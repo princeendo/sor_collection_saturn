@@ -7,10 +7,9 @@ Knuckle*, *Streets of Rage 2* / *Bare Knuckle II*, and *Streets of Rage 3* /
 images. The proposed first baseline is the World release of the first game.
 Regional coverage and collection packaging remain open.
 
-The first Saturn milestone is a bootable test image using original synthetic
-graphics and input. The repository currently provides a research workflow
-and a source identification tool. The target is physical Sega Saturn hardware,
-with emulation for development and regression testing.
+The first Saturn milestone is a [synthetic diagnostic disc](docs/saturn-build.md)
+for checking video output and controller input. The target is physical Sega
+Saturn hardware, with emulation for development and regression testing.
 
 ## Development
 

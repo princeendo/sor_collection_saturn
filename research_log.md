@@ -52,3 +52,14 @@ The two smoke recordings had different BSV header frame counts.
 See [EXP-0001](research/experiments/EXP-0001/README.md) for commands and
 observations. Saturn disc boot remains open in EMU-002 and the retail
 cartridge baseline is ready in REF-002.
+
+## 2026-11-23 — SESSION-0004
+
+Completed SDK-001. Built the original Saturn diagnostic in the pinned
+Yaul 1.0.0 Linux amd64 image. The first two builds isolated a timestamp
+difference to ISO directory records. After fixing the record timestamps
+at the image-building step, two clean builds produced byte-identical
+CUE and ISO files. Verified the ISO startup header and first-read payload
+against the compiler outputs. [EXP-0002](research/experiments/EXP-0002/README.md)
+records versions, commands and hashes. EMU-002 is ready for the boot and
+pad checks.

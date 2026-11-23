@@ -7,16 +7,17 @@ retail cartridge payloads across the trilogy. Start the source baseline with
 the first game's World cartridge as a working choice. Its shared English/Japanese
 dump allows regional behavior to be tested while holding the input bytes fixed.
 Both emulator builds and their separate profiles are recorded in
-[EMU-001](research/experiments/EXP-0001/README.md). SDK bring-up and the source
-baseline are ready. Yaul is the initial SDK candidate.
+[EMU-001](research/experiments/EXP-0001/README.md). The
+[pinned Yaul build](docs/saturn-build.md) produces the synthetic Saturn
+diagnostic. The Saturn emulator boot check and source baseline are ready.
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
 | ENV-001 | Done | | Locked Python environment, source hash tool, synthetic tests, research docs, and local artifact rules are in place. |
-| SDK-001 | Ready | ENV-001 | Pin a Saturn SDK, compiler and image builder. Record exact commands that build a minimal synthetic test image and its checksums. |
+| SDK-001 | Done | ENV-001 | Pin a Saturn SDK, compiler and image builder. Record exact commands that build a minimal synthetic test image and its checksums. |
 | EMU-001 | Done | ENV-001 | Identify exact stock Saturn and Genesis/Mega Drive emulator builds. Document isolated configurations and record the Saturn binary identity. |
 | REF-001 | Done | ENV-001 | Catalog the available cartridge editions and source provenance in `references/`. Hash approved local candidates without modifying them. |
-| EMU-002 | Pending | SDK-001, EMU-001 | Boot the synthetic image using its CUE in the Saturn emulator. Display a build ID and show a visible response to Saturn pad input. |
+| EMU-002 | Ready | SDK-001, EMU-001 | Boot the synthetic image using its CUE in the Saturn emulator. Display a build ID and show a visible response to Saturn pad input. |
 | HW-001 | Pending | EMU-002 | Boot the same hashed image on a real Saturn and record model, region/video mode, boot method and pad result. |
 | SYS-001 | Pending | EMU-002 | Exercise synthetic sprites and a scrolling tile plane, two pads, an SCSP tone, and frame timing. Report memory and timing measurements separately by target. |
 | REF-002 | Ready | REF-001, EMU-001 | Record one baseline for a chosen source release, including cold-start settings, input sequence, and frame-count convention. Confirm repeatability on the pinned reference build. |

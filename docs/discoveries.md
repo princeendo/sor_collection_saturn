@@ -23,3 +23,10 @@ published identities. The pinned RetroArch and Genesis Plus GX pair
 records and replays a neutral input stream with a synthetic cartridge
 under a separate profile. See the [test record](../research/experiments/EXP-0001/README.md)
 for the runtime identities, playback limit and observed results.
+
+## D-004 — The pinned Yaul toolchain builds the synthetic disc
+
+**Host.** Yaul 1.0.0, SH-2 GCC 11.2.0 and xorriso 1.5.4 produced
+byte-identical CUE and ISO files in two clean builds. Fixed timestamps
+covered both the ISO volume and its directory records. The ISO's first-read
+file matched the compiled payload. See [EXP-0002](../research/experiments/EXP-0002/README.md).

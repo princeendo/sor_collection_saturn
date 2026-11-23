@@ -11,10 +11,6 @@
 - [cps2saturn playbook](https://github.com/princeendo/cps2saturn/blob/4efc63ce3cfddfd9009f461fe2c10e55655808ee/playbook/PLAYBOOK.md)
   and [tool catalog](https://github.com/princeendo/cps2saturn/blob/4efc63ce3cfddfd9009f461fe2c10e55655808ee/tools/README.md)
   describe the reference capture method and reusable Saturn checks.
-- [libyaul](https://github.com/yaul-org/libyaul) and its
-  [examples](https://github.com/yaul-org/libyaul-examples) are SDK references.
-  Record the exact dependency revisions and licenses when the test image
-  builds.
 - [Mednafen Saturn documentation](https://mednafen.github.io/documentation/ss.html)
   covers firmware and settings for 1.32.1.
 - [SEGA's Genesis Classics catalog](https://support.sega.com/hc/en-us/articles/29776767664145-SEGA-CLASSICS)
@@ -53,3 +49,17 @@ Record cartridge identities and provenance in the [source catalog](../references
 
 See the [EMU-001 record](../research/experiments/EXP-0001/README.md) for the
 tested executable hashes and build commands.
+
+## Saturn SDK dependencies
+
+- [Yaul Docker 1.0.0 source](https://github.com/yaul-org/libyaul-docker/tree/964b629118a33416215a84582edb74dd7fed9eb2).
+  The build uses the published amd64 image by digest and the contained MIT
+  Yaul package `1.0.0-1`, GNU GCC and Binutils, and GPL-3.0-or-later
+  xorriso. See [EXP-0002](../research/experiments/EXP-0002/README.md) for
+  the exact binaries' package versions and the image digest.
+- [Yaul examples](https://github.com/yaul-org/libyaul-examples/tree/334de65fb189b6498faea7855b614b2f8288228f),
+  MIT according to package `r470.334de65-1`. The diagnostic Makefile
+  follows `_template/Makefile` with local program, region, release date and
+  title settings. The VDP2 and controller setup in `main.c` follows
+  `dbgio-menu/dbgio-menu.c` with original text and a Start press counter.
+  The ISO timestamp wrapper only supplies a date option to xorriso.

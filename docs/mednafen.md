@@ -20,12 +20,12 @@ Place locally supplied firmware in `local/mednafen/saturn/firmware/` according
 to the region and filenames in the
 [Mednafen Saturn documentation](https://mednafen.github.io/documentation/ss.html).
 Verify the firmware SHA-256 against that page before boot testing.
-Once the diagnostic image is built, open its CUE file with the same home. The
-following example assumes the image builder outputs `build/saturn-test.cue`.
+After [building the diagnostic](saturn-build.md), set `cue` to the absolute
+path of `saturn-diagnostic.cue` in the printed build directory.
 
 ```sh
 MEDNAFEN_HOME="$PWD/local/mednafen/saturn" \
-  /opt/homebrew/bin/mednafen -force_module ss "$PWD/build/saturn-test.cue"
+  /opt/homebrew/bin/mednafen -force_module ss "$cue"
 ```
 
 Capture the visible build ID, pad response, exact image hashes and any
