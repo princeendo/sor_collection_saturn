@@ -15,7 +15,8 @@ is repeatable through the opening stage. Its [USA and Japan comparison](research
 records regional differences at boot and during the opening narration.
 The [Saturn subsystem diagnostic](research/experiments/EXP-0006/README.md)
 passed its Mednafen checks. Both Saturn diagnostics are ready for console
-verification.
+verification. Working architecture notes and the [World hardware profile](research/experiments/EXP-0007/README.md)
+are recorded for `ARCH-001`, leaving final closure open until console verification.
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -27,7 +28,7 @@ verification.
 | HW-001 | Ready | EMU-002 | Boot the same hashed image on a real Saturn and record model, region/video mode, boot method and pad result. |
 | SYS-001 | In progress | EMU-002 | Exercise synthetic sprites and a scrolling tile plane, two pads, an SCSP tone, and frame timing. Emulator and static memory results are recorded. Physical observations are pending. |
 | REF-002 | Done | REF-001, EMU-001 | Record one baseline for a chosen source release, including cold-start settings, input sequence, and frame-count convention. Confirm repeatability on the pinned reference build. |
-| ARCH-001 | Pending | HW-001, SYS-001, REF-002 | Record the first title and revision, compatibility approach, initial memory and timing measurements, and unresolved hardware or packaging questions. |
+| ARCH-001 | In progress | HW-001, SYS-001, REF-002 | Working architecture, VDP2 schedule, and trilogy budget are recorded in [architecture.md](docs/architecture.md) and [EXP-0007](research/experiments/EXP-0007/README.md). Console confirmation waits on `HW-001` and `SYS-001`. |
 
 Use the console record to close `HW-001` and the physical portion of
 `SYS-001`. Identify the exact image exercised at each checkpoint.

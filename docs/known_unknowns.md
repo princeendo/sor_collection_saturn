@@ -3,10 +3,11 @@
 | Question | Where to resolve it |
 | --- | --- |
 | Can the Japan beta label be independently verified? | Source catalog follow-up if beta work enters scope |
-| Which title and region should be first, and which regional editions should be supported? | `REF-001`, `ARCH-001` |
+| Which regional editions beyond World (`MK 00001019-00`) should enter release scope? | `ARCH-001` completion, `PORT-003`, `PORT-004` |
 | Does the emulator-verified diagnostic show its build ID and register Start on a physical Saturn? | `HW-001` |
-| Are there additional USA and Japan differences in later stages or endings of the first game? | `PORT-002` |
+| Are there additional USA and Japan differences, HBlank raster effects, or Shadow/Highlight modes in later stages or endings of the first game? | `PORT-002` |
 | Why did the macOS RetroArch recording report different BSV frame counts under the same frame cap? | [EXP-0001](../research/experiments/EXP-0001/README.md). Frame-exact tests now step the pinned core directly. |
-| What timing, memory and loading constraints does the selected Saturn configuration impose? | `HW-001`, `SYS-001` |
+| What timing, memory and loading constraints does the physical Saturn configuration impose? | `HW-001`, `SYS-001` console run |
 | Does the subsystem diagnostic reproduce the Mednafen graphics, pad, tone and VBlank results on the physical Saturn? | `SYS-001` console run |
-| Which compatibility approach and eventual collection packaging fit the measured constraints? | `ARCH-001` and follow-up design work |
+| Which Saturn audio synthesis/playback strategy best handles Mega Drive YM2612 FM, PSG, and Z80 DAC within the SCSP and frame budget? | `PORT-001` |
+| Do the SoR2 and SoR3 cartridges require CD-ROM bank streaming (`stock_cd_bank_stream`) or optional RAM-cart caching, and do they use raster or Shadow/Highlight VDP modes? | `PORT-003`, `PORT-004`, `COLL-001` |

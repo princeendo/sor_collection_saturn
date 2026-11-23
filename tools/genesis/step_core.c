@@ -15,6 +15,7 @@ static unsigned frame;
 static unsigned checkpoint;
 static unsigned video_calls;
 static bool capture_ok;
+static bool dump_state;
 
 static bool
 environment(unsigned command, void *data)
@@ -121,6 +122,55 @@ input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 }
 
 static bool
+save_state(void)
+{
+    char path[4096];
+    int length = snprintf(path, sizeof(path), "%s/frame-%06u.state", run_dir, frame);
+    if (length < 0 || (size_t)length >= sizeof(path)) {
+        fprintf(stderr, "State path too long at frame %u\n", frame);
+        return false;
+    }
+
+    size_t size = retro_serialize_size();
+    if (size == 0) {
+        fprintf(stderr, "Core reported zero serialize size at frame %u\n", frame);
+        return false;
+    }
+
+    void *buffer = malloc(size);
+    if (buffer == NULL) {
+        fprintf(stderr, "Could not allocate %zu bytes for state at frame %u\n", size, frame);
+        return false;
+    }
+
+    if (!retro_serialize(buffer, size)) {
+        fprintf(stderr, "retro_serialize failed at frame %u\n", frame);
+        free(buffer);
+        return false;
+    }
+
+    FILE *output = fopen(path, "wb");
+    if (output == NULL) {
+        perror(path);
+        free(buffer);
+        return false;
+    }
+
+    bool written = fwrite(buffer, 1, size, output) == size;
+    if (!written) {
+        perror(path);
+    }
+    if (fclose(output) != 0) {
+        if (written) {
+            perror(path);
+        }
+        written = false;
+    }
+    free(buffer);
+    return written;
+}
+
+static bool
 run_span(const char *span)
 {
     static const char buttons[] = "SABCUDLR";
@@ -167,15 +217,28 @@ run_span(const char *span)
 
     if (!capture_ok) {
         fprintf(stderr, "Could not save checkpoint at frame %u\n", frame);
+        return false;
     }
-    return capture_ok;
+    if (dump_state && !save_state()) {
+        fprintf(stderr, "Could not save state at frame %u\n", frame);
+        return false;
+    }
+    return true;
 }
 
 int
 main(int argc, char **argv)
 {
-    if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
-        fprintf(stderr, "Usage: %s {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n", argv[0]);
+    int arg_offset = 1;
+    if (argc > 1 && strcmp(argv[1], "--dump-state") == 0) {
+        dump_state = true;
+        arg_offset = 2;
+    }
+    if (argc - arg_offset < 4 ||
+        (strcmp(argv[arg_offset], "ntsc-u") != 0 && strcmp(argv[arg_offset], "ntsc-j") != 0)) {
+        fprintf(stderr,
+            "Usage: %s [--dump-state] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            argv[0]);
         return EXIT_FAILURE;
     }
     if (retro_api_version() != RETRO_API_VERSION) {
@@ -183,8 +246,9 @@ main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    region = argv[1];
-    run_dir = argv[3];
+    region = argv[arg_offset];
+    const char *rom_path = argv[arg_offset + 1];
+    run_dir = argv[arg_offset + 2];
     if (mkdir(run_dir, 0700) != 0) {
         perror(run_dir);
         return EXIT_FAILURE;
@@ -197,9 +261,9 @@ main(int argc, char **argv)
     retro_set_input_state(input_state);
     retro_init();
 
-    struct retro_game_info content = { .path = argv[2] };
+    struct retro_game_info content = { .path = rom_path };
     if (!retro_load_game(&content)) {
-        fprintf(stderr, "Could not load cartridge: %s\n", argv[2]);
+        fprintf(stderr, "Could not load cartridge: %s\n", rom_path);
         retro_deinit();
         return EXIT_FAILURE;
     }
@@ -221,7 +285,7 @@ main(int argc, char **argv)
         core.library_name, core.library_version, region, av.timing.fps, av.timing.sample_rate);
 
     bool ok = true;
-    for (int arg = 4; ok && arg < argc; arg++) {
+    for (int arg = arg_offset + 3; ok && arg < argc; arg++) {
         ok = run_span(argv[arg]);
     }
     retro_unload_game();

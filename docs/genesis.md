@@ -112,13 +112,17 @@ clang -std=c11 -Wall -Wextra -Werror -O2 \
 
 Each invocation cold-loads the cartridge and creates a new directory for
 captures and core data. Supply `ntsc-u` or `ntsc-j`, the ROM path, a new
-output path under an ignored directory, and one or more spans. A span
-holds its pad mask for the given number of frames and saves its last
-frame. Use `-` for neutral, `S` for Start, `A`, `B`, `C` for the Genesis
-buttons, and `U`, `D`, `L`, `R` for directions. Combine letters to hold
-buttons simultaneously. Port 2 stays neutral.
+output path under an ignored directory, and one or more spans. Optional leading
+flag `--dump-state` writes `<run_dir>/frame-%06u.state` alongside each
+checkpoint PPM via `retro_serialize()`. A span holds its pad mask for the
+given number of frames and saves its last frame. Use `-` for neutral, `S` for
+Start, `A`, `B`, `C` for the Genesis buttons, and `U`, `D`, `L`, `R` for
+directions. Combine letters to hold buttons simultaneously. Port 2 stays neutral.
 
 Replay the [USA reference route](../research/experiments/EXP-0004/README.md)
 for the exact command, frame convention, and expected checkpoint hashes.
 The [regional comparison](../research/experiments/EXP-0005/README.md)
 includes the Japan checksums and a neutral intro run for both modes.
+For static cartridge inspection and `GENPLUS-GX` state-dump analysis, run
+`./invenv.sh python -m tools.genesis.inspect_rom` and
+`./invenv.sh python -m tools.genesis.analyze_state`.

@@ -104,3 +104,20 @@ timing. Recorded the memory layout and verified the default HW-001
 disc still rebuilds to its recorded hashes.
 [EXP-0006](research/experiments/EXP-0006/README.md) records the commands,
 hashes, measurements and pending console check.
+
+## 2026-11-23 — SESSION-0009
+
+Advanced `ARCH-001` to in progress while keeping `HW-001` and physical
+`SYS-001` console verification open. Built static ROM inspection tooling
+(`tools/genesis/inspect_rom.py`), added optional `--dump-state` support to
+`tools/genesis/step_core.c` with a packed `GENPLUS-GX 1.7.6` state analyzer
+(`tools/genesis/analyze_state.py`), and added a Saturn VDP2 cycle-pattern and
+trilogy memory-budget verifier (`tools/saturn/vdp2_budget.py`), backed by 40 new
+synthetic unit tests. Executed [EXP-0007](research/experiments/EXP-0007/README.md)
+on *Streets of Rage (World)* (`MK 00001019-00`) in USA and Japan NTSC modes:
+confirmed backward compatibility with `EXP-0004`/`EXP-0005` PPM manifests,
+byte-exact cold-boot state determinism outside `YM2612` host-pointer offsets
+(`0x2256e–0x234c1`), `320×224` non-interlaced output with active Stage 1 Window
+HUD (`V=0x04`) and `Plane A` priority tiles, and recorded the working AOT
+recompilation + VDP2/VDP1 bridge and CD-stream memory architecture in
+[docs/architecture.md](docs/architecture.md).

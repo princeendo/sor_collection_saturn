@@ -62,3 +62,16 @@ controlled VDP1 sprites over a scrolling VDP2 tile plane. The SCSP
 tone measured 441.000 Hz in a muted capture. Three cold boots agreed on
 the first 120 VBlank intervals at 3,509–3,510 SH-2 timer ticks with the
 clock divided by 128. See [EXP-0006](../research/experiments/EXP-0006/README.md).
+
+## D-009 — The World cartridge runs 320×224 non-interlaced with an active Window HUD in Stage 1
+
+**Host & Source emulator.** Static inspection and `GENPLUS-GX 1.7.6` state
+dumps of *Streets of Rage (World)* (`MK 00001019-00`) confirmed valid header
+checksum `0x9409`, absent SRAM, all exception vectors in ROM (VBlank at
+`0x00019D16`), and deterministic CPU/VDP/RAM/Z80 serialization across
+independent cold boots (outside raw `YM2612` host-pointer bytes
+`0x2256e–0x234c1`). All sampled frames used 320×224 (`H40`) non-interlaced
+mode without Shadow/Highlight or HBlank IRQs, `HScroll=line` on intro/title
+(`64×64` planes, up to 68 linked / 471 sprite cells), and `HScroll=full` with
+a 32 px top Window HUD (`V=0x04`) and high-priority `Plane A` tiles in Stage 1.
+See [EXP-0007](../research/experiments/EXP-0007/README.md).
