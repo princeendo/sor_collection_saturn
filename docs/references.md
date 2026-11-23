@@ -66,3 +66,9 @@ tested executable hashes and build commands.
   title settings. The VDP2 and controller setup in `main.c` follows
   `dbgio-menu/dbgio-menu.c` with original text and a Start press counter.
   The ISO timestamp wrapper only supplies a date option to xorriso.
+- The subsystem diagnostic follows the same examples package's
+  `vdp1-balls/balls.c` for VDP1 commands and `vdp2-nbg0/vdp2-nbg0.c`
+  for tile format and VRAM cycles. It generates its own textures, map,
+  and PCM data. The tone uses Sega's
+  [SCSP slot register map](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p04_11.htm)
+  and [master mixer documentation](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_30.htm).

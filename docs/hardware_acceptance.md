@@ -13,7 +13,10 @@ For each console run record:
 - Cold boot outcome, actions performed with the controller, visible response,
   failures and the path to any local evidence.
 
-Add graphics, audio and timing results as the diagnostics gain those
-capabilities. Individual checks stay pending until exercised on hardware.
-Keep captures in an ignored location and record the result in the
+The [SYS-001 diagnostic](../research/experiments/EXP-0006/README.md)
+is a separate CUE and ISO. Record sprite overlap, independent movement
+on both pads, tile scrolling toggled by port 1 Start, and the tone
+toggled by port 2 Start. Copy the FRT minimum, maximum and total after
+120 intervals appear on screen. The static layout is in EXP-0006. Keep
+captures in an ignored location and record the result in the
 [research log](../research_log.md).

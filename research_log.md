@@ -93,3 +93,14 @@ checkpoints from the mode menu through the opening stage matched.
 Repeated both regions' neutral intro and confirmed its language by
 inspection. [EXP-0005](research/experiments/EXP-0005/README.md) records
 the commands and regional hashes.
+
+## 2026-11-23 — SESSION-0008
+
+Built and verified the SYS-001 disc in Mednafen. The two pads moved
+separate sprites. Port 1 Start controlled scrolling and port 2 Start
+controlled a 441.000 Hz tone. The repeat used `-sound.volume 0` and
+preserved the tone in the WAV. Three cold boots agreed on the VBlank
+timing. Recorded the memory layout and verified the default HW-001
+disc still rebuilds to its recorded hashes.
+[EXP-0006](research/experiments/EXP-0006/README.md) records the commands,
+hashes, measurements and pending console check.

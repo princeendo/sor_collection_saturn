@@ -13,7 +13,9 @@ diagnostic, which [booted and registered Start presses in Mednafen](research/exp
 The [World cartridge baseline](research/experiments/EXP-0004/README.md)
 is repeatable through the opening stage. Its [USA and Japan comparison](research/experiments/EXP-0005/README.md)
 records regional differences at boot and during the opening narration.
-The console and Saturn subsystem checks are ready.
+The [Saturn subsystem diagnostic](research/experiments/EXP-0006/README.md)
+passed its Mednafen checks. Both Saturn diagnostics are ready for console
+verification.
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -23,12 +25,12 @@ The console and Saturn subsystem checks are ready.
 | REF-001 | Done | ENV-001 | Catalog the available cartridge editions and source provenance in `references/`. Hash approved local candidates without modifying them. |
 | EMU-002 | Done | SDK-001, EMU-001 | Boot the synthetic image using its CUE in the Saturn emulator. Display a build ID and show a visible response to Saturn pad input. |
 | HW-001 | Ready | EMU-002 | Boot the same hashed image on a real Saturn and record model, region/video mode, boot method and pad result. |
-| SYS-001 | Ready | EMU-002 | Exercise synthetic sprites and a scrolling tile plane, two pads, an SCSP tone, and frame timing. Report memory and timing measurements separately by target. |
+| SYS-001 | In progress | EMU-002 | Exercise synthetic sprites and a scrolling tile plane, two pads, an SCSP tone, and frame timing. Emulator and static memory results are recorded. Physical observations are pending. |
 | REF-002 | Done | REF-001, EMU-001 | Record one baseline for a chosen source release, including cold-start settings, input sequence, and frame-count convention. Confirm repeatability on the pinned reference build. |
 | ARCH-001 | Pending | HW-001, SYS-001, REF-002 | Record the first title and revision, compatibility approach, initial memory and timing measurements, and unresolved hardware or packaging questions. |
 
-An emulator result belongs to `EMU-002`. Use the console record to close
-`HW-001`. Both checkpoints identify the exact image exercised.
+Use the console record to close `HW-001` and the physical portion of
+`SYS-001`. Identify the exact image exercised at each checkpoint.
 
 
 ## Port and collection milestones

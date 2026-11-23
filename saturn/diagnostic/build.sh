@@ -5,8 +5,15 @@ source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH='' cd -- "$source_dir/../.." && pwd)
 sdk_image=docker.io/ijacquez/yaul@sha256:68f7dc6fe3997e84941cc058bbde03c9dd2c79baf66491d502975a57285e9104
 
+diagnostic=${1:-boot}
+case "$diagnostic" in
+    boot) program=saturn-diagnostic ;;
+    subsystems) program=saturn-subsystems ;;
+    *) printf 'Usage: %s [boot|subsystems]\n' "$0" >&2; exit 2 ;;
+esac
+
 mkdir -p "$repo_dir/build"
-output_dir=$(mktemp -d "$repo_dir/build/saturn-diagnostic.XXXXXX")
+output_dir=$(mktemp -d "$repo_dir/build/$program.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
 docker run --rm --platform=linux/amd64 --network=none \
@@ -16,8 +23,10 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env HOME=/tmp --env YAUL_BUILD_ROOT=/work --env YAUL_CDB=0 \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/src/xorriso-fixed-dates.sh \
-    "$sdk_image" /bin/sh -ec 'cp /src/Makefile /src/main.c . && make build NOCOLOR=1'
+    --env DIAGNOSTIC="$diagnostic" \
+    "$sdk_image" /bin/sh -ec 'cp /src/Makefile /src/main.c /src/subsystems.c . &&
+        make build NOCOLOR=1'
 
 cd "$output_dir"
-shasum -a 256 saturn-diagnostic.cue saturn-diagnostic.iso > SHA256SUMS
+shasum -a 256 "$program.cue" "$program.iso" > SHA256SUMS
 cat SHA256SUMS

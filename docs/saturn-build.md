@@ -25,3 +25,17 @@ See [EXP-0003](../research/experiments/EXP-0003/README.md) for the current
 image hashes and tested emulator result. [EXP-0002](../research/experiments/EXP-0002/README.md)
 records the original host build checks. See [Mednafen setup](mednafen.md)
 for the boot procedure.
+
+## Subsystem diagnostic
+
+```sh
+./saturn/diagnostic/build.sh subsystems
+```
+
+This builds `saturn-subsystems.cue` and `saturn-subsystems.iso`. Left
+and Right move each pad's sprite. Port 1 Start toggles tile scrolling.
+Port 2 Start toggles the SCSP tone. The display reports the first 120
+VBlank intervals measured by the SH-2 timer. Use the
+[quiet profile](mednafen.md#unattended-runs) for unattended runs and
+[EXP-0006](../research/experiments/EXP-0006/README.md) for hashes,
+input bindings and results.

@@ -54,3 +54,11 @@ English narration in USA mode and *Bare Knuckle* with Japanese
 narration in Japan mode. Both ran at the same reported NTSC frame rate.
 The 14 sampled checkpoints from the mode menu through the opening
 stage matched across regions. See [EXP-0005](../research/experiments/EXP-0005/README.md).
+
+## D-008 — The Saturn subsystem diagnostic passes in Mednafen
+
+**Saturn emulator.** The diagnostic displayed two independently
+controlled VDP1 sprites over a scrolling VDP2 tile plane. The SCSP
+tone measured 441.000 Hz in a muted capture. Three cold boots agreed on
+the first 120 VBlank intervals at 3,509–3,510 SH-2 timer ticks with the
+clock divided by 128. See [EXP-0006](../research/experiments/EXP-0006/README.md).
