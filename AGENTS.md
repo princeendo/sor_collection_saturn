@@ -16,6 +16,10 @@ from separate output paths under `local/` or `build/`.
   repositories read-only during this project's work.
 - Start with stock emulators and an isolated project configuration. Add
   instrumentation when a specific experiment needs it.
+- Run Mednafen with speaker output muted whenever the user does not need
+  to participate. Use the [quiet profile](docs/mednafen.md#unattended-runs)
+  and pass `-sound.volume 0` on every unattended launch, including audio
+  captures. Keep sound enabled and analyze the recording offline.
 - Use `./invenv.sh` for Python tooling. Keep ordinary tests independent of
   proprietary inputs, firmware, and emulator installation.
 - Keep source media, BIOS files, extracted assets, screenshots, captures, and

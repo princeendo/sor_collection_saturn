@@ -20,19 +20,45 @@ Place locally supplied firmware in `local/mednafen/saturn/firmware/` according
 to the region and filenames in the
 [Mednafen Saturn documentation](https://mednafen.github.io/documentation/ss.html).
 Verify the firmware SHA-256 against that page before boot testing.
+
+## Unattended runs
+
+Use a separate, silent home for unattended boots, replays and captures.
+From the repository root, create it and link the existing firmware.
+Mednafen creates the quiet home's own configuration, saves and states.
+
+```sh
+quiet_home="$PWD/local/mednafen/saturn-quiet"
+mkdir -p "$quiet_home"
+if [ ! -e "$quiet_home/firmware" ]; then
+  ln -s ../saturn/firmware "$quiet_home/firmware"
+fi
+```
+
+Pass `-sound 1 -sound.volume 0` on every unattended launch. Mednafen
+1.32.1 writes WAV and QuickTime capture audio before applying the playback
+volume, so `-soundrecord` and `-qtrecord` can capture audio with the
+speakers silent. The separate quiet home follows the convention already
+documented by the MSHvSF, XvSF and Cyberbots Saturn projects.
+
 After [building the diagnostic](saturn-build.md), set `cue` to the absolute
 path of `saturn-diagnostic.cue` in the printed build directory.
 
 ```sh
-MEDNAFEN_HOME="$PWD/local/mednafen/saturn" \
+MEDNAFEN_HOME="$quiet_home" \
   /opt/homebrew/bin/mednafen -force_module ss \
+  -sound 1 -sound.volume 0 \
   -ss.region_autodetect 0 -ss.region_default na "$cue"
 ```
 
 This selects the North American NTSC configuration tested in
-[EXP-0003](../research/experiments/EXP-0003/README.md). Press Return to
-send Start to the emulated pad on port 1. F9 saves a snapshot in
-`local/mednafen/saturn/snaps/`. Mednafen saves explicit setting overrides
-to the profile on exit. Use the [hardware record](hardware_acceptance.md)
-for console results and the [Genesis reference profile](genesis.md) for
-source cartridge runs.
+[EXP-0003](../research/experiments/EXP-0003/README.md). Return sends Start
+to the emulated pad on port 1. F9 saves a snapshot under the active home's
+`snaps/` directory.
+
+## Interactive runs
+
+Use `local/mednafen/saturn/` when the user is participating in the test.
+Mednafen saves explicit setting overrides to the active profile on exit.
+Use the [hardware record](hardware_acceptance.md) for console results and
+the [Genesis reference profile](genesis.md) for source cartridge runs.
