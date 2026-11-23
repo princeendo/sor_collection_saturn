@@ -1,0 +1,42 @@
+# Research and Development Tasks
+
+## Current state
+
+Source intake is complete. The [catalog](references/README.md) identifies six
+retail cartridge payloads across the trilogy. Start the source baseline with
+the first game's World cartridge as a working choice. Its shared English/Japanese
+dump allows regional behavior to be tested while holding the input bytes fixed.
+Both emulator builds and their separate profiles are recorded in
+[EMU-001](research/experiments/EXP-0001/README.md). SDK bring-up and the source
+baseline are ready. Yaul is the initial SDK candidate.
+
+| ID | Status | Depends on | Acceptance evidence |
+| --- | --- | --- | --- |
+| ENV-001 | Done | | Locked Python environment, source hash tool, synthetic tests, research docs, and local artifact rules are in place. |
+| SDK-001 | Ready | ENV-001 | Pin a Saturn SDK, compiler and image builder. Record exact commands that build a minimal synthetic test image and its checksums. |
+| EMU-001 | Done | ENV-001 | Identify exact stock Saturn and Genesis/Mega Drive emulator builds. Document isolated configurations and record the Saturn binary identity. |
+| REF-001 | Done | ENV-001 | Catalog the available cartridge editions and source provenance in `references/`. Hash approved local candidates without modifying them. |
+| EMU-002 | Pending | SDK-001, EMU-001 | Boot the synthetic image using its CUE in the Saturn emulator. Display a build ID and show a visible response to Saturn pad input. |
+| HW-001 | Pending | EMU-002 | Boot the same hashed image on a real Saturn and record model, region/video mode, boot method and pad result. |
+| SYS-001 | Pending | EMU-002 | Exercise synthetic sprites and a scrolling tile plane, two pads, an SCSP tone, and frame timing. Report memory and timing measurements separately by target. |
+| REF-002 | Ready | REF-001, EMU-001 | Record one baseline for a chosen source release, including cold-start settings, input sequence, and frame-count convention. Confirm repeatability on the pinned reference build. |
+| ARCH-001 | Pending | HW-001, SYS-001, REF-002 | Record the first title and revision, compatibility approach, initial memory and timing measurements, and unresolved hardware or packaging questions. |
+
+An emulator result belongs to `EMU-002`. Use the console record to close
+`HW-001`. Both checkpoints identify the exact image exercised.
+
+
+## Port and collection milestones
+
+| ID | Status | Depends on | Acceptance evidence |
+| --- | --- | --- | --- |
+| REG-001 | Pending | REF-002 | Repeat the World cartridge baseline under USA and Japan settings. Record boot screen, language, timing mode, and a reproducible input sequence for each. |
+| PORT-001 | Pending | ARCH-001, REG-001 | Demonstrate a first-game playable segment from cold boot with movement, combat, scrolling, audio and two pads. Replay a reference route and report the first divergence. |
+| PORT-002 | Pending | PORT-001 | Verify first-game progression through the ending and record two-player, continue, regional and hardware results against named routes. |
+| PORT-003 | Pending | PORT-001 | Establish separate baselines for the two retail game-two payloads. Verify progression, audio, two-player behavior and regional differences against the selected editions. |
+| PORT-004 | Pending | PORT-001 | Establish separate baselines for the three retail game-three payloads. Track routes, endings and regional differences per edition through emulator and console checks. |
+| COLL-001 | Pending | PORT-001 | Prototype title and edition selection. Verify cold launch, return and relaunch with clean input and audio state. Record storage and disc layout decisions. |
+| REL-001 | Pending | PORT-002, PORT-003, PORT-004, COLL-001 | Rebuild the collection from identified local inputs. Verify each supported selection and record image hashes, console configuration, tested routes and outstanding defects. |
+
+The later milestones describe proposed coverage. Record edition and packaging
+decisions in ARCH-001 before promoting them to release requirements.

@@ -1,0 +1,55 @@
+# References and Provenance
+
+## Public references
+
+- [Sonic CD Saturn README](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/README.md)
+  describes the native build and its local-input and validation model. See its
+  [source lock](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/sources.lock.json)
+  for a toolchain pinning example and
+  [hardware record](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/HARDWARE-ACCEPTANCE.md)
+  for console handoff and reporting.
+- [cps2saturn playbook](https://github.com/princeendo/cps2saturn/blob/4efc63ce3cfddfd9009f461fe2c10e55655808ee/playbook/PLAYBOOK.md)
+  and [tool catalog](https://github.com/princeendo/cps2saturn/blob/4efc63ce3cfddfd9009f461fe2c10e55655808ee/tools/README.md)
+  describe the reference capture method and reusable Saturn checks.
+- [libyaul](https://github.com/yaul-org/libyaul) and its
+  [examples](https://github.com/yaul-org/libyaul-examples) are SDK references.
+  Record the exact dependency revisions and licenses when the test image
+  builds.
+- [Mednafen Saturn documentation](https://mednafen.github.io/documentation/ss.html)
+  covers firmware and settings for 1.32.1.
+- [SEGA's Genesis Classics catalog](https://support.sega.com/hc/en-us/articles/29776767664145-SEGA-CLASSICS)
+  identifies the original trilogy by its English titles.
+
+## Sibling checkouts reviewed
+
+| Checkout | Revision | Relevant materials |
+| --- | --- | --- |
+| `msh_vs_sf_saturn_en_translation` | `9fa57f6d29d7216a2aebdf517e96dccf5b71c9eb` | `AGENTS.md`, `TASKS.md`, `docs/research_protocol.md` |
+| `xmen_vs_sf_saturn_en_translation` | `a1c82ba191b8caa227abeba9aa460fe627f685bb` | `AGENTS.md`, `TASKS.md`, `docs/mednafen.md` |
+| `cyberbots_saturn_en_translation` | `bac6fde0744b67e64c580d4f05dc9c7c66a97d9c` | `AGENTS.md`, `TASKS.md`, `research_log.md` |
+| `night_warriors_deluxe` | `8c236757512fe56fcf6b1640fd6b30c95fcd56da` | `AGENTS.md`, `TASKS.md`, `docs/research_protocol.md`, Python setup |
+| `cps2saturn` | `4efc63ce3cfddfd9009f461fe2c10e55655808ee` | `playbook/PLAYBOOK.md`, `tools/README.md`, `saturn/README.md` |
+
+The MIT license file, `setup_venv.sh`, `invenv.sh`,
+`tools/disc/hash_source.py`, and `tests/unit/test_hash_source.py` come from the
+same paths at the reviewed Night Warriors Deluxe revision. The Python files
+retain their behavior with updated provenance docstrings. The shell wrappers
+enforce the checked-in dependency lock. The hash tool traces back via
+Cyberbots and XvSF to `tools/disc/hash_source.py` at MSHvSF revision
+`f871e21`.
+
+Record cartridge identities and provenance in the [source catalog](../references/README.md).
+
+## Emulator dependencies
+
+- Mednafen 1.32.1, [Homebrew formula revision 1](https://formulae.brew.sh/formula/mednafen),
+  GPL-2.0-or-later. The installed arm64 bottle supplies the stock Saturn emulator.
+- [RetroArch 1.22.2](https://github.com/libretro/RetroArch/releases/tag/v1.22.2),
+  Git `69a4f0ea`, GPL-3.0. The installed macOS frontend is used as shipped.
+- [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX/tree/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0),
+  `Makefile.libretro` at revision `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`.
+  Built without source changes as a local reference tool under its
+  [noncommercial license and component licenses](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/LICENSE.txt).
+
+See the [EMU-001 record](../research/experiments/EXP-0001/README.md) for the
+tested executable hashes and build commands.

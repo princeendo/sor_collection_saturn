@@ -1,0 +1,54 @@
+# Research Log
+
+## 2026-11-23 — SESSION-0001
+
+**Task** `ENV-001`, initial environment check for `EMU-001`.
+
+Set up the empty repository following the four Saturn sibling projects.
+Recorded the Sonic CD and cps2saturn revisions consulted and their
+applicable practices in [the references](docs/references.md) and
+[technical direction](docs/architecture.md). Carried over the MIT
+license, uv wrappers, and source identity tool and its tests from Night
+Warriors Deluxe. Enforced the dependency lock in the wrappers.
+
+**Host evidence**
+
+- `./setup_venv.sh` and `uv lock --check` succeeded with uv 0.11.7.
+  The four synthetic tests and mypy passed on CPython 3.12.13 and
+  3.13.13. Ruff lint and format checks passed.
+- The CLI's SHA-256 for a synthetic file matched `shasum -a 256`.
+  Git ignore checks passed for local input files, firmware, build
+  outputs, and raw captures. Documentation and the lockfile are visible to Git.
+- The installed Mednafen 1.32.1 binary on arm64 macOS reported the `ss`
+  module and wrote its configuration under `local/mednafen/saturn/`
+  when started with the [isolated profile](docs/mednafen.md). Binary
+  SHA-256 `bd425e50439cfd332ab30d06a440957828806668e3306f287c13c52926f2d73e`.
+  This verified profile initialization only.
+
+The source catalog has open revision entries. A pinned toolchain, a
+diagnostic image, and both Saturn boot checks are tracked in [TASKS.md](TASKS.md).
+
+## 2026-11-23 — SESSION-0002
+
+Completed REF-001. Read all 14 supplied ZIP archives in place using Python
+zipfile, checked each member's CRC during reading, and recorded archive and
+member identities in the [inventory](references/source_inventory.json).
+Compared Mega Drive members to the [pinned catalog](references/README.md)
+using size, CRC32 and SHA-1. Six distinct retail images matched. The two
+first-game World cartridge members have the same SHA-256. The beta label
+remains unverified. Expanded the ledger through per-title checks, collection
+integration and release verification. No emulator run was part of intake.
+
+## 2026-11-23 — SESSION-0003
+
+Completed EMU-001. Reproduced stock Mednafen profile initialization and
+matched the recorded Saturn executable hash. Verified the locally
+available USA/Europe and Japan firmware against Mednafen's published
+hashes and copied both into the project profile. Built a pinned Genesis
+Plus GX core without source changes and used the installed RetroArch
+frontend to record and replay a neutral synthetic run. A frame cap
+provided a clean process exit after playback reached its end marker.
+The two smoke recordings had different BSV header frame counts.
+See [EXP-0001](research/experiments/EXP-0001/README.md) for commands and
+observations. Saturn disc boot remains open in EMU-002 and the retail
+cartridge baseline is ready in REF-002.

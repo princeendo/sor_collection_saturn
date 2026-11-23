@@ -1,0 +1,28 @@
+# Agent Operating Contract
+
+Read [TASKS.md](TASKS.md) for current state and dependencies. Read
+`local_agent_guidance.md` if present. Preserve original input files and work
+from separate output paths under `local/` or `build/`.
+
+- Debug one step at a time. Test one hypothesis per experiment where practical.
+  Record the exact inputs, tool versions, command, expected and observed
+  results, and any remaining uncertainty.
+- Use the evidence labels and verification tiers in the
+  [research protocol](docs/research_protocol.md). Check each claim against the
+  exact title, release, emulator, or Saturn configuration tested.
+- Treat published references and sibling findings as leads. Revalidate any
+  reused code in this repository and record its source path, revision, license,
+  and local changes in [docs/references.md](docs/references.md). Keep sibling
+  repositories read-only during this project's work.
+- Start with stock emulators and an isolated project configuration. Add
+  instrumentation when a specific experiment needs it.
+- Use `./invenv.sh` for Python tooling. Keep ordinary tests independent of
+  proprietary inputs, firmware, and emulator installation.
+- Keep source media, BIOS files, extracted assets, screenshots, captures, and
+  generated playable builds out of version control. Track non-sensitive
+  metadata, documented experiments, and synthetic fixtures.
+- Update the task ledger and research log after substantial work. Put confirmed
+  findings in [docs/discoveries.md](docs/discoveries.md) and unresolved questions
+  in [docs/known_unknowns.md](docs/known_unknowns.md).
+- Commit and push each completed task. Commit and push intermediate checkpoints
+  when they capture useful, verified progress.

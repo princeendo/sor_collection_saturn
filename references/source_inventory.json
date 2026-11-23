@@ -1,0 +1,277 @@
+[
+  {
+    "archive": "Bare Knuckle - Ikari no Tetsuken ~ Streets of Rage (World) (1).zip",
+    "size_bytes": 370720,
+    "sha256": "efc599085b72a4621cb1c58d6a57b8e07263acc4bc9477f300b90f6a79263675",
+    "members": [
+      {
+        "filename": "Bare Knuckle - Ikari no Tetsuken ~ Streets of Rage (World).md",
+        "size_bytes": 524288,
+        "sha256": "dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0",
+        "crc32": "bff227c6",
+        "sha1": "3d74dbc81f3472a5bde45bf265e636a72a314667",
+        "header_product": "MK 00001019-00",
+        "catalog_name": "Streets of Rage (World) (En,Ja).md"
+      }
+    ]
+  },
+  {
+    "archive": "Bare Knuckle - Ikari no Tetsuken ~ Streets of Rage (World).zip",
+    "size_bytes": 367263,
+    "sha256": "7b67f91d3526b52f27b67f8a50186aa06ff15f241c400cd55eb5ba1698addfec",
+    "members": [
+      {
+        "filename": "Bare Knuckle - Ikari no Tetsuken ~ Streets of Rage (World).md",
+        "size_bytes": 524288,
+        "sha256": "dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0",
+        "crc32": "bff227c6",
+        "sha1": "3d74dbc81f3472a5bde45bf265e636a72a314667",
+        "header_product": "MK 00001019-00",
+        "catalog_name": "Streets of Rage (World) (En,Ja).md"
+      },
+      {
+        "filename": "readme.html",
+        "size_bytes": 730,
+        "sha256": "229745e49b586490b9c30028a1b1dab50982f47cf54235e7d3f25046ae4dd83d",
+        "crc32": "e663ce95",
+        "sha1": "472af38a02f4da1aa822d93ac10ffa9ae34706ec"
+      }
+    ]
+  },
+  {
+    "archive": "Bare Knuckle II (Japan) (Beta).zip",
+    "size_bytes": 334583,
+    "sha256": "5d06aa39152cc86066e8dcb84acc817ad4103ba24dc1aff9f2b7834ad7940168",
+    "members": [
+      {
+        "filename": "Bare Knuckle II (Japan) (Beta).md",
+        "size_bytes": 1245184,
+        "sha256": "63c72920c79de9851910cac64934f931e6e86b2b08b274d51262e98283e48679",
+        "crc32": "0cf2acbe",
+        "sha1": "ee3bee676944bc5a3cab163c209825f678dc8204",
+        "header_product": "GM 00000000-00",
+        "catalog_name": null
+      }
+    ]
+  },
+  {
+    "archive": "Bare Knuckle II - Shitou heno Requiem ~ Streets of Rage II (Japan, Europe).zip",
+    "size_bytes": 1031207,
+    "sha256": "59accbc92adce7dc0a6ce082da604fcf53e8a379c1aec485bd0df6219e7fe1fe",
+    "members": [
+      {
+        "filename": "Bare Knuckle II - Shitou heno Requiem ~ Streets of Rage II (Japan, Europe).md",
+        "size_bytes": 2097152,
+        "sha256": "edeb8a10ab697b4719e3284f7713d8e3a2e06d3aafd077fcb4833fed871b59dc",
+        "crc32": "42e3efdc",
+        "sha1": "a0d3a216278aef5564dcbed83df0dd59222812c8",
+        "header_product": "GM MK-1054 -00",
+        "catalog_name": "Streets of Rage II (Japan, Europe) (En,Ja).md"
+      }
+    ]
+  },
+  {
+    "archive": "Bare Knuckle II ~ Streets of Rage 2 ~ Streets of Rage II (World).zip",
+    "size_bytes": 261421,
+    "sha256": "2c242e17d9d9f775120386825cece11a94920d63041855f7d6f4976c6d854cab",
+    "members": [
+      {
+        "filename": "Bare Knuckle II ~ Streets of Rage 2 ~ Streets of Rage II (World).gg",
+        "size_bytes": 524288,
+        "sha256": "43d27a0d5f823c0fc7390d5c18205a2f73add2645a482bc8fd6d495af503be1c",
+        "crc32": "0b618409",
+        "sha1": "2804b355347bda6e2903078ba30ed6b3a289ebba"
+      }
+    ]
+  },
+  {
+    "archive": "Bare Knuckle III (Japan).zip",
+    "size_bytes": 1768888,
+    "sha256": "607b506d15251b38e95d6d5cfe92d473173fb5a83556262d4b4153937c5d1e4d",
+    "members": [
+      {
+        "filename": "Bare Knuckle III (Japan).md",
+        "size_bytes": 3145728,
+        "sha256": "70d40c55c40a1db40be7e5845aaa60a39b123362b8c48a21cec7ebe6f6d1cd60",
+        "crc32": "5d09236f",
+        "sha1": "b9b2b4a98a9d8f4c49aa1e5395e2279339517fdb",
+        "header_product": "GM   G-4116-00",
+        "catalog_name": "Bare Knuckle III (Japan).md"
+      }
+    ]
+  },
+  {
+    "archive": "Bare Knuckle ~ Streets of Rage (World).zip",
+    "size_bytes": 146896,
+    "sha256": "e835b6a1a6913790fa04c18811cf126fe3822b2e2c3fff38b829a928a9efc644",
+    "members": [
+      {
+        "filename": "Bare Knuckle ~ Streets of Rage (World).gg",
+        "size_bytes": 262144,
+        "sha256": "10e871fc673f4f54b53fd17d3f1117e68cdf5de41a5041aa474bacbe96686f79",
+        "crc32": "3d8bcf1d",
+        "sha1": "ca8c8a00ee838e994b2fa17e595ddd40d898cf42"
+      }
+    ]
+  },
+  {
+    "archive": "Streets of Rage (Europe).zip",
+    "size_bytes": 210131,
+    "sha256": "e37cd043bd54cd1f9596da575302d394055940a98108b2839888666b4543a2ec",
+    "members": [
+      {
+        "filename": "Streets of Rage (Europe).sms",
+        "size_bytes": 524288,
+        "sha256": "ba7f52cafa8dc24b8b05f3ff2a445d6b1a6ecef81af1a3ed2cd3e0f3398a14d1",
+        "crc32": "4ab3790f",
+        "sha1": "5bdec24d9ba0f6ed359dcb3b11910ec86866ec98"
+      }
+    ]
+  },
+  {
+    "archive": "Streets of Rage 2 (USA).zip",
+    "size_bytes": 1031009,
+    "sha256": "2a0f30f0aa6bc2d4e500361d972addf1e98537b14bf8e6cb59d3202d797306c4",
+    "members": [
+      {
+        "filename": "Streets of Rage 2 (USA).md",
+        "size_bytes": 2097152,
+        "sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+        "crc32": "e01fa526",
+        "sha1": "8b656eec9692d88bbbb84787142aa732b44ce0be",
+        "header_product": "GM MK-1054 -00",
+        "catalog_name": "Streets of Rage 2 (USA).md"
+      }
+    ]
+  },
+  {
+    "archive": "Streets of Rage 3 (Europe).zip",
+    "size_bytes": 1681468,
+    "sha256": "bc6616e8807ad62b6d032b7b96a8b916bcd74ff26ec6eeaff803892248dd40d5",
+    "members": [
+      {
+        "filename": "Streets of Rage 3 (Europe).md",
+        "size_bytes": 3145728,
+        "sha256": "e9ab569b114ff1e58fc2fdc44d266858770a5b7a58f6cdd6cb491d3f71cd7a82",
+        "crc32": "3b78135f",
+        "sha1": "5419f5eaf12201a662f03a79298a1b661005f73a",
+        "header_product": "GM MK-1539 -00",
+        "catalog_name": "Streets of Rage 3 (Europe).md"
+      }
+    ]
+  },
+  {
+    "archive": "Streets of Rage 3 (USA).zip",
+    "size_bytes": 1681470,
+    "sha256": "07830d9840d40635a3fbdd7dad4d98ea97e960c68e4ae6326fd3cd123b309850",
+    "members": [
+      {
+        "filename": "Streets of Rage 3 (USA).md",
+        "size_bytes": 3145728,
+        "sha256": "c29f54a1f4aa65e5d2494b9e0b7da66a298fdc35e09e604acac315b5e9aaed7b",
+        "crc32": "d5bb15d9",
+        "sha1": "40a33dd6f9dab0aff26c7525c9b8f342482c7af6",
+        "header_product": "GM MK-1539 -00",
+        "catalog_name": "Streets of Rage 3 (USA).md"
+      }
+    ]
+  },
+  {
+    "archive": "Streets of Rage II (Europe).zip",
+    "size_bytes": 257705,
+    "sha256": "8bf0e0a1eaf26e40eee339f11cb27f89583d792fbd6e2c177d9b9af242627e15",
+    "members": [
+      {
+        "filename": "Streets of Rage II (Europe).sms",
+        "size_bytes": 524288,
+        "sha256": "055947d304695242ded75c49df02d94d22d738f2196273cad495ad37f2f0cdc3",
+        "crc32": "04e9c089",
+        "sha1": "cc18171a860711f6ad18ff89254dd7bd05c54654"
+      }
+    ]
+  },
+  {
+    "archive": "mp_sor2.zip",
+    "size_bytes": 1053873,
+    "sha256": "6e4acbccf1d664d33450985eb80d369704a46905a1f0fed510665242fccbd9f0",
+    "members": [
+      {
+        "filename": "ep15294.ic2",
+        "size_bytes": 131072,
+        "sha256": "e5a56f23e88d9245df4c62b1c69d4a2805aafc11a12ca4bb187a3d733721a036",
+        "crc32": "aa8dc2d8",
+        "sha1": "96771ad7b79dc9c83a1594243250d65052d23176"
+      },
+      {
+        "filename": "epr-15175-05.ic2",
+        "size_bytes": 32768,
+        "sha256": "a9551ce45bcc9c3e6b28cb137b01d43d0fe9e165412ae4149fe59b8985c2f7f2",
+        "crc32": "1df5347c",
+        "sha1": "faced2e875e1914392f61577b5256d006eebeef9"
+      },
+      {
+        "filename": "epr-a15294.ic2",
+        "size_bytes": 131072,
+        "sha256": "911363a715f74e04f97e899d8671a052e8ec2c711e03d0a727fe244980a6d0ca",
+        "crc32": "f97c68aa",
+        "sha1": "bcabc879950bca1ced11c550a484e697ec5706b2"
+      },
+      {
+        "filename": "mpr-15425.ic1",
+        "size_bytes": 2097152,
+        "sha256": "2f213ef5c5338f78d3f1d0c0d115691647dd930c9bd894ff655625676d099221",
+        "crc32": "cd6376af",
+        "sha1": "57ec210975e40505649f152b60ef54f99da31f0e"
+      }
+    ]
+  },
+  {
+    "archive": "mt_srage.zip",
+    "size_bytes": 415938,
+    "sha256": "747dc3e01a6fe984aa74dadaf04d711731ff1238913d1ff46b47aad83da72524",
+    "members": [
+      {
+        "filename": "epr-12263a.20",
+        "size_bytes": 32768,
+        "sha256": "e3de54cbdb0dc054893fde799961f26a59865aad8232c9f212fe6da22892908e",
+        "crc32": "07c3f423",
+        "sha1": "50c28bbc2d4349c820d988ae3f20aae3f808545f"
+      },
+      {
+        "filename": "epr-12263b.20",
+        "size_bytes": 32768,
+        "sha256": "205acc82ac51189630c8429e9c39939da05e5131cc128bdccdf3d76e0f7328e6",
+        "crc32": "ca26c87a",
+        "sha1": "987a18bede6e54cd73c4434426eb6c302a37cdc5"
+      },
+      {
+        "filename": "epr-12368-51.ic2",
+        "size_bytes": 32768,
+        "sha256": "c40e0871f113ff33c505760d395a667266996a46debd4c8610d9e513b2ae3ab4",
+        "crc32": "49b7d6f4",
+        "sha1": "96e69851c92715e7daf35b184cf374147a8d2880"
+      },
+      {
+        "filename": "epr-12604a.20",
+        "size_bytes": 32768,
+        "sha256": "7e896f655e9d14fc7a8a92d9ee31463b03749ec2c45d3a3fe1e94981e4ddf173",
+        "crc32": "884e4aa5",
+        "sha1": "c9008c431a937c084fb475273093ca0b434b5f47"
+      },
+      {
+        "filename": "epr-12664.20",
+        "size_bytes": 32768,
+        "sha256": "93af8c18504b1ebcd0216242c55e43c56e4b61eb3c5e9bfd56912e0d0ed91da4",
+        "crc32": "f71e9526",
+        "sha1": "1c7887541d02c41426992d17f8e3db9e03975953"
+      },
+      {
+        "filename": "mpr-14125-s.ic1",
+        "size_bytes": 524288,
+        "sha256": "c16c700868dbc70eebdb01e82592f073c5e10a15cee0a547a8d7449a4c445c55",
+        "crc32": "db4ac746",
+        "sha1": "c7cc24e2329f279574513fa32bbf79f72f75aeea"
+      }
+    ]
+  }
+]
