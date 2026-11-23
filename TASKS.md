@@ -10,7 +10,9 @@ Both emulator builds and their separate profiles are recorded in
 [EMU-001](research/experiments/EXP-0001/README.md). The
 [pinned Yaul build](docs/saturn-build.md) produces the synthetic Saturn
 diagnostic, which [booted and registered Start presses in Mednafen](research/experiments/EXP-0003/README.md).
-The console check, Saturn subsystem checks and source baseline are ready.
+The [World cartridge USA baseline](research/experiments/EXP-0004/README.md)
+is repeatable through the opening stage. The console check, Saturn
+subsystem checks and regional comparison are ready.
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -21,7 +23,7 @@ The console check, Saturn subsystem checks and source baseline are ready.
 | EMU-002 | Done | SDK-001, EMU-001 | Boot the synthetic image using its CUE in the Saturn emulator. Display a build ID and show a visible response to Saturn pad input. |
 | HW-001 | Ready | EMU-002 | Boot the same hashed image on a real Saturn and record model, region/video mode, boot method and pad result. |
 | SYS-001 | Ready | EMU-002 | Exercise synthetic sprites and a scrolling tile plane, two pads, an SCSP tone, and frame timing. Report memory and timing measurements separately by target. |
-| REF-002 | Ready | REF-001, EMU-001 | Record one baseline for a chosen source release, including cold-start settings, input sequence, and frame-count convention. Confirm repeatability on the pinned reference build. |
+| REF-002 | Done | REF-001, EMU-001 | Record one baseline for a chosen source release, including cold-start settings, input sequence, and frame-count convention. Confirm repeatability on the pinned reference build. |
 | ARCH-001 | Pending | HW-001, SYS-001, REF-002 | Record the first title and revision, compatibility approach, initial memory and timing measurements, and unresolved hardware or packaging questions. |
 
 An emulator result belongs to `EMU-002`. Use the console record to close
@@ -32,7 +34,7 @@ An emulator result belongs to `EMU-002`. Use the console record to close
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
-| REG-001 | Pending | REF-002 | Repeat the World cartridge baseline under USA and Japan settings. Record boot screen, language, timing mode, and a reproducible input sequence for each. |
+| REG-001 | Ready | REF-002 | Repeat the World cartridge baseline under USA and Japan settings. Record boot screen, language, timing mode, and a reproducible input sequence for each. |
 | PORT-001 | Pending | ARCH-001, REG-001 | Demonstrate a first-game playable segment from cold boot with movement, combat, scrolling, audio and two pads. Replay a reference route and report the first divergence. |
 | PORT-002 | Pending | PORT-001 | Verify first-game progression through the ending and record two-player, continue, regional and hardware results against named routes. |
 | PORT-003 | Pending | PORT-001 | Establish separate baselines for the two retail game-two payloads. Verify progression, audio, two-player behavior and regional differences against the selected editions. |

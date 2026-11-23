@@ -46,6 +46,9 @@ Record cartridge identities and provenance in the [source catalog](../references
   `Makefile.libretro` at revision `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`.
   Built without source changes as a local reference tool under its
   [noncommercial license and component licenses](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/LICENSE.txt).
+  The local frame-step frontend compiles against the MIT-licensed
+  [libretro API header](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/libretro/libretro-common/include/libretro.h)
+  in that checkout. The project does not vendor the header or core.
 
 See the [EMU-001 record](../research/experiments/EXP-0001/README.md) for the
 tested executable hashes and build commands.

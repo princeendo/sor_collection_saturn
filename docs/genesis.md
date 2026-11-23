@@ -88,11 +88,7 @@ env HOME="$profile/home" XDG_CONFIG_HOME="$profile/home" \
   -L "$profile/core-src/genesis_plus_gx_libretro.dylib" "$rom"
 ```
 
-For `REF-002`, start each baseline run in a fresh process with clean save
-and state directories. Record the effective settings, the pad inputs and
-the frame-count convention. RetroArch's `-R` records from launch and `-P`
-plays back the recorded session. Run independent cold starts as well to
-test repeatability from power-on state.
+RetroArch's `-R` records from launch and `-P` plays back the recorded session.
 
 In the EMU-001 macOS run, `--eof-exit` left the frontend running after
 playback reached its end marker. For an unattended playback, give
@@ -100,3 +96,27 @@ playback reached its end marker. For an unattended playback, give
 marker in the verbose log. Two recordings with the same requested frame
 cap had different BSV header counts. Verify actual frame counts before
 using a CLI frame cap to define baseline checkpoints.
+
+## Run frame-exact cartridge tests
+
+Use the same pinned Genesis Plus GX binary with the project's small libretro
+frontend for scripted comparisons. Build it from the repository root.
+
+```sh
+core_dir="$PWD/local/retroarch/genesis/core-src"
+mkdir -p local/genesis
+clang -std=c11 -Wall -Wextra -Werror -O2 \
+  -I "$core_dir/libretro/libretro-common/include" tools/genesis/step_core.c \
+  "$core_dir/genesis_plus_gx_libretro.dylib" -o local/genesis/step_core
+```
+
+Each invocation cold-loads the cartridge and creates a new directory for
+captures and core data. Supply `ntsc-u` or `ntsc-j`, the ROM path, a new
+output path under an ignored directory, and one or more spans. A span
+holds its pad mask for the given number of frames and saves its last
+frame. Use `-` for neutral, `S` for Start, `A`, `B`, `C` for the Genesis
+buttons, and `U`, `D`, `L`, `R` for directions. Combine letters to hold
+buttons simultaneously. Port 2 stays neutral.
+
+Replay the [USA reference route](../research/experiments/EXP-0004/README.md)
+for the exact command, frame convention, and expected checkpoint hashes.

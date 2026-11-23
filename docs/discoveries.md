@@ -39,3 +39,10 @@ mode, the `JTUE` diagnostic booted from its CUE and displayed
 port 1 count from 0 to 1 to 2. The `U` variant reached the BIOS disc
 player and was rejected in the same effective emulator region. The two
 ISOs differed only at the area field. See [EXP-0003](../research/experiments/EXP-0003/README.md).
+
+## D-006 — The USA World cartridge baseline repeats frame for frame
+
+**Source emulator.** Two independent Genesis Plus GX cold starts of the
+World cartridge in USA NTSC mode matched all 17 recorded checkpoints.
+The scripted run reaches the opening stage with Axel and verifies Right
+against a neutral-input control. See [EXP-0004](../research/experiments/EXP-0004/README.md).

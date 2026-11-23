@@ -73,3 +73,13 @@ CUE, displayed its build ID and counted two Start presses. Rebuilt the
 tested image with the normal build command and matched its bytes.
 [EXP-0003](research/experiments/EXP-0003/README.md) records both outcomes,
 the input sequence and the checksums for the console run.
+
+## 2026-11-23 — SESSION-0006
+
+Completed REF-002. Verified the World cartridge against the source
+inventory and stepped the pinned Genesis Plus GX core with an explicit
+input mask per frame. Two independent USA cold starts matched all 17
+checkpoints through frame 1920. The route reached the opening stage with
+Axel and confirmed movement against a neutral-input control.
+[EXP-0004](research/experiments/EXP-0004/README.md) records the route,
+frame convention, emulator settings and expected checkpoint hashes.

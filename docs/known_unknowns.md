@@ -5,7 +5,7 @@
 | Can the Japan beta label be independently verified? | Source catalog follow-up if beta work enters scope |
 | Which title and region should be first, and which regional editions should be supported? | `REF-001`, `ARCH-001` |
 | Does the emulator-verified diagnostic show its build ID and register Start on a physical Saturn? | `HW-001` |
-| Are the first game's cold-start checkpoints repeatable with the same input sequence on the pinned Genesis reference build? | `REF-002` |
-| Why did the macOS RetroArch recording report different BSV frame counts under the same frame cap? | `REF-002`, [EXP-0001](../research/experiments/EXP-0001/README.md) |
+| What changes when the verified World cartridge runs in Japan NTSC mode? | `REG-001` |
+| Why did the macOS RetroArch recording report different BSV frame counts under the same frame cap? | [EXP-0001](../research/experiments/EXP-0001/README.md). Frame-exact tests now step the pinned core directly. |
 | What timing, memory and loading constraints does the selected Saturn configuration impose? | `HW-001`, `SYS-001` |
 | Which compatibility approach and eventual collection packaging fit the measured constraints? | `ARCH-001` and follow-up design work |
