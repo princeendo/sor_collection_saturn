@@ -76,5 +76,6 @@ program. The compiler emitted a 32-bit big-endian Renesas SH ELF.
 
 ## Remaining verification
 
-EMU-002 covers the BIOS boot, on-screen build ID and pad response using
-the hashed image. HW-001 covers the physical console.
+The hashes above identify the original host-build candidate with area
+`U`. [EXP-0003](../EXP-0003/README.md) records its BIOS rejection and the
+new `JTUE` image verified in Mednafen. Use the newer record for HW-001.

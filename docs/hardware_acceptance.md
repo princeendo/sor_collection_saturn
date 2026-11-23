@@ -1,8 +1,9 @@
 # Saturn Hardware Acceptance
 
-The first console checkpoint is a cold boot of the synthetic CUE image
-used for the emulator test. Record the on-screen build ID and verify that
-a pad press produces the intended visible response.
+The first console checkpoint is a cold boot of the
+[diagnostic CUE and ISO verified in Mednafen](../research/experiments/EXP-0003/README.md).
+Use that record's checksums to identify the image. Record the on-screen
+build ID and verify that Start advances the port 1 press count.
 
 For each console run record:
 

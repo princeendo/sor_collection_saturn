@@ -63,3 +63,13 @@ CUE and ISO files. Verified the ISO startup header and first-read payload
 against the compiler outputs. [EXP-0002](research/experiments/EXP-0002/README.md)
 records versions, commands and hashes. EMU-002 is ready for the boot and
 pad checks.
+
+## 2026-11-23 — SESSION-0005
+
+Completed EMU-002. North American Mednafen rejected the original `U`
+image in the BIOS. Changed the area field to Yaul's four ordered entries
+(`JTUE`) and kept the program unchanged. The new image booted from the
+CUE, displayed its build ID and counted two Start presses. Rebuilt the
+tested image with the normal build command and matched its bytes.
+[EXP-0003](research/experiments/EXP-0003/README.md) records both outcomes,
+the input sequence and the checksums for the console run.

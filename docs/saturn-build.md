@@ -17,10 +17,11 @@ before using the image.
 
 The build uses Yaul 1.0.0, GCC 11.2.0 for `sh2eb-elf`, GNU Binutils 2.38,
 and xorriso 1.5.4 from the pinned Linux amd64 image. The diagnostic declares
-the USA Saturn region and a standard pad. The screen is designed to show
-`SATURN DIAGNOSTIC SDK-001` and count Start button presses on port 1.
+Yaul's four area entries (`JTUE`) and a standard pad. The screen shows
+`SATURN DIAGNOSTIC SDK-001` and counts Start button presses on port 1.
 The build uses the diagnostic source and SDK only.
 
-See [EXP-0002](../research/experiments/EXP-0002/README.md) for the exact
-image hashes and host checks. See [Mednafen setup](mednafen.md) for the
-emulator boot procedure.
+See [EXP-0003](../research/experiments/EXP-0003/README.md) for the current
+image hashes and tested emulator result. [EXP-0002](../research/experiments/EXP-0002/README.md)
+records the original host build checks. See [Mednafen setup](mednafen.md)
+for the boot procedure.

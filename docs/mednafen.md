@@ -25,10 +25,14 @@ path of `saturn-diagnostic.cue` in the printed build directory.
 
 ```sh
 MEDNAFEN_HOME="$PWD/local/mednafen/saturn" \
-  /opt/homebrew/bin/mednafen -force_module ss "$cue"
+  /opt/homebrew/bin/mednafen -force_module ss \
+  -ss.region_autodetect 0 -ss.region_default na "$cue"
 ```
 
-Capture the visible build ID, pad response, exact image hashes and any
-emulator-specific behavior. Use the separate [hardware record](hardware_acceptance.md)
-for console results. Use the [Genesis reference profile](genesis.md) for
+This selects the North American NTSC configuration tested in
+[EXP-0003](../research/experiments/EXP-0003/README.md). Press Return to
+send Start to the emulated pad on port 1. F9 saves a snapshot in
+`local/mednafen/saturn/snaps/`. Mednafen saves explicit setting overrides
+to the profile on exit. Use the [hardware record](hardware_acceptance.md)
+for console results and the [Genesis reference profile](genesis.md) for
 source cartridge runs.

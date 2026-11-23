@@ -30,3 +30,12 @@ for the runtime identities, playback limit and observed results.
 byte-identical CUE and ISO files in two clean builds. Fixed timestamps
 covered both the ISO volume and its directory records. The ISO's first-read
 file matched the compiled payload. See [EXP-0002](../research/experiments/EXP-0002/README.md).
+
+## D-005 — The diagnostic boots and registers Start in Mednafen
+
+**Saturn emulator.** With stock Mednafen 1.32.1 in North American NTSC
+mode, the `JTUE` diagnostic booted from its CUE and displayed
+`SATURN DIAGNOSTIC SDK-001`. A held Start and a second press advanced the
+port 1 count from 0 to 1 to 2. The `U` variant reached the BIOS disc
+player and was rejected in the same effective emulator region. The two
+ISOs differed only at the area field. See [EXP-0003](../research/experiments/EXP-0003/README.md).
