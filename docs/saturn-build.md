@@ -39,3 +39,15 @@ VBlank intervals measured by the SH-2 timer. Use the
 [quiet profile](mednafen.md#unattended-runs) for unattended runs and
 [EXP-0006](../research/experiments/EXP-0006/README.md) for hashes,
 input bindings and results.
+
+## Converting ISO/CUE to MODE1/2352 BIN/CUE
+
+Yaul emits `MODE1/2048` `.iso`/`.cue` pairs. ODEs such as the Satiator
+officially accept both `ISO`/cooked `CUE` sets and raw `MODE1/2352` `BIN/CUE`
+sets. To generate a verified `MODE1/2352` `.bin`, `.cue`, and `SHA256SUMS`
+under an ignored `build/` directory without altering the source `.iso`:
+
+```sh
+./invenv.sh python -m tools.disc.iso_to_bin \
+  build/<dir>/<image>.iso build/<output-dir>
+```

@@ -7,7 +7,9 @@ build ID and verify that Start advances the port 1 press count.
 
 For each console run record:
 
-- Date, source commit, displayed build ID, and SHA-256 of the CUE and each track.
+- Date, source commit, displayed build ID, and SHA-256 of the CUE and each
+  track (`.iso` or `MODE1/2352` `.bin` converted with `tools.disc.iso_to_bin`;
+  ODEs such as Satiator accept both cooked `ISO/CUE` and raw `BIN/CUE`).
 - Saturn model, region and video mode, loading method and firmware if applicable,
   plus any expansion cartridge or accessories used.
 - Cold boot outcome, actions performed with the controller, visible response,
