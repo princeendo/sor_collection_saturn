@@ -83,3 +83,13 @@ checkpoints through frame 1920. The route reached the opening stage with
 Axel and confirmed movement against a neutral-input control.
 [EXP-0004](research/experiments/EXP-0004/README.md) records the route,
 frame convention, emulator settings and expected checkpoint hashes.
+
+## 2026-11-23 — SESSION-0007
+
+Completed REG-001. Replayed the same World cartridge and input route
+under USA and Japan NTSC settings. The title and opening narration
+changed with region, while the sample rate, frame rate and all sampled
+checkpoints from the mode menu through the opening stage matched.
+Repeated both regions' neutral intro and confirmed its language by
+inspection. [EXP-0005](research/experiments/EXP-0005/README.md) records
+the commands and regional hashes.

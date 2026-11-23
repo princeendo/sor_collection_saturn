@@ -120,3 +120,5 @@ buttons simultaneously. Port 2 stays neutral.
 
 Replay the [USA reference route](../research/experiments/EXP-0004/README.md)
 for the exact command, frame convention, and expected checkpoint hashes.
+The [regional comparison](../research/experiments/EXP-0005/README.md)
+includes the Japan checksums and a neutral intro run for both modes.

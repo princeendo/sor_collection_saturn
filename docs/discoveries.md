@@ -46,3 +46,11 @@ ISOs differed only at the area field. See [EXP-0003](../research/experiments/EXP
 World cartridge in USA NTSC mode matched all 17 recorded checkpoints.
 The scripted run reaches the opening stage with Axel and verifies Right
 against a neutral-input control. See [EXP-0004](../research/experiments/EXP-0004/README.md).
+
+## D-007 — The World cartridge changes its title and narration by region
+
+**Source emulator.** The same cartridge showed *Streets of Rage* with
+English narration in USA mode and *Bare Knuckle* with Japanese
+narration in Japan mode. Both ran at the same reported NTSC frame rate.
+The 14 sampled checkpoints from the mode menu through the opening
+stage matched across regions. See [EXP-0005](../research/experiments/EXP-0005/README.md).

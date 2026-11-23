@@ -10,9 +10,10 @@ Both emulator builds and their separate profiles are recorded in
 [EMU-001](research/experiments/EXP-0001/README.md). The
 [pinned Yaul build](docs/saturn-build.md) produces the synthetic Saturn
 diagnostic, which [booted and registered Start presses in Mednafen](research/experiments/EXP-0003/README.md).
-The [World cartridge USA baseline](research/experiments/EXP-0004/README.md)
-is repeatable through the opening stage. The console check, Saturn
-subsystem checks and regional comparison are ready.
+The [World cartridge baseline](research/experiments/EXP-0004/README.md)
+is repeatable through the opening stage. Its [USA and Japan comparison](research/experiments/EXP-0005/README.md)
+records regional differences at boot and during the opening narration.
+The console and Saturn subsystem checks are ready.
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -34,7 +35,7 @@ An emulator result belongs to `EMU-002`. Use the console record to close
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
-| REG-001 | Ready | REF-002 | Repeat the World cartridge baseline under USA and Japan settings. Record boot screen, language, timing mode, and a reproducible input sequence for each. |
+| REG-001 | Done | REF-002 | Repeat the World cartridge baseline under USA and Japan settings. Record boot screen, language, timing mode, and a reproducible input sequence for each. |
 | PORT-001 | Pending | ARCH-001, REG-001 | Demonstrate a first-game playable segment from cold boot with movement, combat, scrolling, audio and two pads. Replay a reference route and report the first divergence. |
 | PORT-002 | Pending | PORT-001 | Verify first-game progression through the ending and record two-player, continue, regional and hardware results against named routes. |
 | PORT-003 | Pending | PORT-001 | Establish separate baselines for the two retail game-two payloads. Verify progression, audio, two-player behavior and regional differences against the selected editions. |
