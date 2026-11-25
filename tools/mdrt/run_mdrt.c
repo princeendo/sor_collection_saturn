@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 
 #include "md_bus.h"
+#include "mdrt_profile.h"
 #include "md_render.h"
 #include "md_vdp.h"
 
@@ -137,6 +138,11 @@ void mdrt_trace_insn(const m68k_t *cpu) {
                 (long long)md_system_frame_mclk(g_trace_sys));
     }
 }
+#endif
+
+#ifdef MDRT_PROFILE
+/* Host profiling counts events only; the Saturn port supplies a clock. */
+uint16_t mdrt_profile_now(void) { return 0u; }
 #endif
 
 int
@@ -311,6 +317,13 @@ main(int argc, char **argv)
         (unsigned long long)sys->psg_writes,
         sys->cpu.faulted ? 1 : 0);
 
+#ifdef MDRT_PROFILE
+    static const char *const k_names[MDRT_PROF_SLOTS] = { "frame", "run", "aot", "idle", "step", "irq" };
+    for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
+        printf("profile %-5s calls %10lu  per frame %8.1f\n", k_names[i],
+               (unsigned long)mdrt_profile.count[i], frame ? (double)mdrt_profile.count[i] / frame : 0.0);
+    }
+#endif
     if (dac_log != NULL && fclose(dac_log) != 0) {
         perror(dac_log_path);
         ok = false;

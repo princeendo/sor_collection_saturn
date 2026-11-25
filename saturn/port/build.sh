@@ -28,6 +28,12 @@ case "${1-}" in
         ;;
 esac
 
+# PORT_BENCH=1 builds the scripted-route benchmark (EXP-0022).
+port_bench=${PORT_BENCH:-0}
+if [ "$port_bench" = 1 ] && [ "$profile_wram" = 0 ]; then
+    program=saturn-sor1-bench
+fi
+
 rom_path=${1:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
 if [ ! -f "$rom_path" ]; then
     printf 'Missing ROM file: %s\n' "$rom_path" >&2
@@ -45,10 +51,20 @@ mkdir -p "$repo_dir/build"
 output_dir=$(mktemp -d "$repo_dir/build/$program.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
-# The program image, including the cartridge payload, must fit in High WRAM.
-aot_max_insns=${AOT_MAX_INSNS:-2600}
+# The program image must fit in High WRAM; the cartridge image is read from
+# the disc into Low WRAM at boot (EXP-0022).
+aot_max_insns=${AOT_MAX_INSNS:-6000}
+# Entry points profiled on the host route put the translation budget on
+# the code the game runs (EXP-0022).
+aot_profile="$source_dir/sor1_aot_profile.txt"
+if [ "$allow_custom" -eq 0 ]; then
+    profile_args="--profile $aot_profile"
+else
+    profile_args=""
+fi
+# shellcheck disable=SC2086
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
-    "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns"
+    "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" $profile_args
 
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
@@ -61,13 +77,20 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     --env PROFILE_WRAM="$profile_wram" --env PROGRAM="$program" \
+    --env PORT_BENCH="$port_bench" --env VIDEO_FULL_SYNC="${VIDEO_FULL_SYNC:-0}" \
+    --env MDRT_PROFILE="${MDRT_PROFILE:-0}" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
         if [ "$PROFILE_WRAM" = 1 ]; then
             cp /src/frame_timing.c .
         fi
-        cp /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c /mdrt/md_dac.h /mdrt/md_dac.c .
+        cp /mdrt/mdrt_profile.h /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c /mdrt/md_dac.h /mdrt/md_dac.c .
         cp /rom.bin ./rom.bin
+        if [ "$PROFILE_WRAM" != 1 ]; then
+            # The game reads the cartridge image from the disc at boot.
+            mkdir -p cd
+            cp /rom.bin cd/ROM.BIN
+        fi
         make build NOCOLOR=1
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A "build/$PROGRAM.elf"
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-readelf" -l "build/$PROGRAM.elf"

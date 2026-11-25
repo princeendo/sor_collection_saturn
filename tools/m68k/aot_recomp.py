@@ -206,7 +206,7 @@ def _resolve_ea(
             reg,
             2,
             (),
-            f"(cpu->a[{reg}] + aot_idx(cpu, 0x{ext:04X}u))",
+            f"(cpu->a[{reg}] + {_idx_expr(ext)})",
             0,
             reg != 7,
         )
@@ -253,7 +253,7 @@ def _resolve_ea(
                 reg,
                 2,
                 (),
-                f"(0x{ext_pc:08X}u + aot_idx(cpu, 0x{ext:04X}u))",
+                f"(0x{ext_pc:08X}u + {_idx_expr(ext)})",
                 0,
                 True,
             )
@@ -314,6 +314,44 @@ def _ea_write_stmt(loc: EaLoc, sz: int, val_expr: str) -> str:
     fn = {1: "aot_w8", 2: "aot_w16", 4: "aot_w32"}[sz]
     cast = SZ_CTYPE[sz]
     return f"cyc = {fn}(cpu, {loc.addr_expr}, ({cast})({val_expr}), cyc);"
+
+
+# Condition codes as C expressions on cpu->sr (C=1, V=2, Z=4, N=8).
+_NV_DIFF = "((((unsigned)cpu->sr >> 3) ^ ((unsigned)cpu->sr >> 1)) & 1u)"
+_COND_EXPR = (
+    "true",
+    "false",
+    "((cpu->sr & 0x5u) == 0u)",
+    "((cpu->sr & 0x5u) != 0u)",
+    "((cpu->sr & 0x1u) == 0u)",
+    "((cpu->sr & 0x1u) != 0u)",
+    "((cpu->sr & 0x4u) == 0u)",
+    "((cpu->sr & 0x4u) != 0u)",
+    "((cpu->sr & 0x2u) == 0u)",
+    "((cpu->sr & 0x2u) != 0u)",
+    "((cpu->sr & 0x8u) == 0u)",
+    "((cpu->sr & 0x8u) != 0u)",
+    f"({_NV_DIFF} == 0u)",
+    f"({_NV_DIFF} != 0u)",
+    f"(((cpu->sr & 0x4u) == 0u) && ({_NV_DIFF} == 0u))",
+    f"(((cpu->sr & 0x4u) != 0u) || ({_NV_DIFF} != 0u))",
+)
+
+
+def _idx_expr(ext: int) -> str:
+    """Brief-extension index (Xn.W/L + d8) as an inline C expression."""
+    xreg = (ext >> 12) & 7
+    xval = f"cpu->a[{xreg}]" if ext & 0x8000 else f"cpu->d[{xreg}]"
+    if (ext & 0x0800) == 0:
+        xval = f"(uint32_t)(int32_t)(int16_t){xval}"
+    disp = ext & 0xFF
+    disp_s = disp - 256 if disp >= 128 else disp
+    return f"({xval} + 0x{disp_s & 0xFFFFFFFF:08X}u)"
+
+
+def _cond(cc: int) -> str:
+    """Inline C expression for a 68000 condition code (replaces aot_cond)."""
+    return _COND_EXPR[cc & 0x0F]
 
 
 def _decode_sz2(bits: int) -> int | None:
@@ -644,8 +682,23 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
 
-    if (op & 0xFFC0) in (0x44C0, 0x46C0):
-        return None  # MOVE to CCR / SR -> fallback
+    # MOVE <ea>,CCR (MOVE to SR still falls back: it can unmask interrupts)
+    if (op & 0xFFC0) == 0x44C0:
+        loc = _resolve_ea(rom, op & 0x3F, 2, EA_DATA, pc + 2, f"{pfx}_ccr")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(
+            f"cpu->sr = (uint16_t)((cpu->sr & (uint16_t)~AOT_SR_CCR_MASK) | "
+            f"({_ea_read_expr(loc, 2)} & AOT_SR_CCR_MASK));"
+        )
+        cyc = 12 + ea_time(loc.mode, loc.reg, 2)
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    if (op & 0xFFC0) == 0x46C0:
+        return None  # MOVE to SR -> fallback
 
     # NEGX / CLR / NEG / NOT
     if (op & 0xF900) == 0x4000 and (op & 0x00C0) != 0x00C0:
@@ -937,7 +990,7 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
                     "}",
                 ]
             else:
-                cond_expr = f"!aot_cond(cpu->sr, {cc}u)"
+                cond_expr = f"!{_cond(cc)}"
                 lines = [
                     f"if ({cond_expr}) {{",
                     f"    uint16_t {pfx}_cnt = "
@@ -973,12 +1026,12 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             return None
         lines = list(loc.setup_lines)
         if loc.kind == "dn":
-            lines.append(f"bool {pfx}_c = aot_cond(cpu->sr, {cc}u);")
+            lines.append(f"bool {pfx}_c = {_cond(cc)};")
             lines.append(_ea_write_stmt(loc, 1, f"{pfx}_c ? 0xFFu : 0x00u"))
             lines.append(f"cyc += {pfx}_c ? 6u : 4u;")
             return DecodedInsn(pc, 2, op, lines, None, "", [], True, False)
         lines.append(
-            _ea_write_stmt(loc, 1, f"aot_cond(cpu->sr, {cc}u) ? 0xFFu : 0x00u")
+            _ea_write_stmt(loc, 1, f"{_cond(cc)} ? 0xFFu : 0x00u")
         )
         cyc = 8 + ea_time(loc.mode, loc.reg, 1)
         return DecodedInsn(
@@ -1051,7 +1104,7 @@ def _decode_group6(rom: RomReader, pc: int, op: int) -> DecodedInsn | None:
 
     # Conditional Bcc
     lines = [
-        f"if (aot_cond(cpu->sr, {cc}u)) {{",
+        f"if ({_cond(cc)}) {{",
         "    cyc += 10u;",
         f"    exit_pc = 0x{target:08X}u;",
         "} else {",
@@ -1648,10 +1701,15 @@ def generate_aot_c(
     *,
     seeds: list[int] | None = None,
     max_insns: int = 6000,
+    profile: list[int] | None = None,
 ) -> tuple[str, AotStats]:
     """Translate discovered ROM blocks into standalone portable C11 source."""
     rom = RomReader(rom_data)
-    all_seeds = _discover_seeds(rom, seeds or [])
+    static_seeds = _discover_seeds(rom, seeds or [])
+    # Profiled entry points come first, hottest first, so the budget covers them.
+    ordered = [p for p in (profile or []) if 0 <= p < rom.size and (p & 1) == 0]
+    seen = set(ordered)
+    all_seeds = ordered + [p for p in static_seeds if p not in seen]
     blocks = build_blocks(rom, seeds=all_seeds, max_insns=max_insns)
 
     lines: list[str] = [
@@ -1773,13 +1831,24 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         help="Additional ROM entry address (hex/dec)",
     )
+    parser.add_argument(
+        "--profile",
+        type=Path,
+        help="Entry-point profile: lines of 'PC COUNT', hottest first",
+    )
     args = parser.parse_args(argv)
 
+    profile: list[int] = []
+    if args.profile is not None:
+        for line in args.profile.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                profile.append(int(line.split()[0], 16))
     rom_bytes = args.rom.read_bytes()
     c_src, stats = generate_aot_c(
         rom_bytes,
         seeds=args.seed,
         max_insns=args.max_insns,
+        profile=profile,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(c_src, encoding="utf-8")

@@ -1,5 +1,11 @@
 #include "m68k.h"
+#include "mdrt_profile.h"
 
+#ifdef MDRT_PROFILE
+mdrt_profile_t mdrt_profile;
+#endif
+
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -1663,6 +1669,51 @@ static inline bool m68k_irq_ready(const m68k_t *cpu) {
     return cpu->irq_level != 0u && (cpu->irq_level == 7u || cpu->irq_level > mask);
 }
 
+/* A `TST <abs WRAM>; BNE.S/BEQ.S` poll at `pc`, or false. */
+typedef struct {
+    m68k_size_t sz;
+    uint32_t len1;
+    uint32_t target;
+    uint16_t op1;
+    uint16_t op2;
+} idle_poll_t;
+
+static bool idle_poll_at(const m68k_t *cpu, uint32_t pc, idle_poll_t *poll) {
+    if ((pc & 1u) != 0u || (pc + 6u) > cpu->bus.fast_rom_size) {
+        return false;
+    }
+    poll->op1 = fast_be_read16(cpu->bus.fast_rom + pc);
+    switch (poll->op1) {
+    case 0x4A38u: poll->sz = SZ_B; poll->len1 = 4u; break;
+    case 0x4A78u: poll->sz = SZ_W; poll->len1 = 4u; break;
+    case 0x4AB8u: poll->sz = SZ_L; poll->len1 = 4u; break;
+    case 0x4A39u: poll->sz = SZ_B; poll->len1 = 6u; break;
+    case 0x4A79u: poll->sz = SZ_W; poll->len1 = 6u; break;
+    case 0x4AB9u: poll->sz = SZ_L; poll->len1 = 6u; break;
+    default: return false;
+    }
+    if ((pc + poll->len1 + 2u) > cpu->bus.fast_rom_size) {
+        return false;
+    }
+    if (poll->len1 == 4u) {
+        int16_t w = (int16_t)fast_be_read16(cpu->bus.fast_rom + pc + 2u);
+        poll->target = (uint32_t)(int32_t)w & 0x00FFFFFFu;
+    } else {
+        uint32_t hi = fast_be_read16(cpu->bus.fast_rom + pc + 2u);
+        uint32_t lo = fast_be_read16(cpu->bus.fast_rom + pc + 4u);
+        poll->target = ((hi << 16) | lo) & 0x00FFFFFFu;
+    }
+    if (poll->target < 0xE00000u) {
+        return false;
+    }
+    poll->op2 = fast_be_read16(cpu->bus.fast_rom + pc + poll->len1);
+    if ((poll->op2 & 0xFE00u) != 0x6600u) {
+        return false;
+    }
+    int8_t disp8 = (int8_t)(poll->op2 & 0xFFu);
+    return disp8 != 0 && (int32_t)disp8 == -(int32_t)(poll->len1 + 2u);
+}
+
 static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
 #ifdef MDRT_TRACE_HOOK
     (void)remaining;
@@ -1672,98 +1723,85 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
         return 0u;
     }
 
+    /* Start at the TST, or at the branch when a run ended between the two. */
     uint32_t pc = cpu->pc & 0x00FFFFFFu;
-    if ((pc & 1u) != 0u || (pc + 6u) > cpu->bus.fast_rom_size) {
-        return 0u;
-    }
-
-    uint16_t op1 = fast_be_read16(cpu->bus.fast_rom + pc);
-    m68k_size_t sz;
-    uint32_t len1;
-    uint32_t target;
-
-    switch (op1) {
-    case 0x4A38u: sz = SZ_B; len1 = 4u; break;
-    case 0x4A78u: sz = SZ_W; len1 = 4u; break;
-    case 0x4AB8u: sz = SZ_L; len1 = 4u; break;
-    case 0x4A39u: sz = SZ_B; len1 = 6u; break;
-    case 0x4A79u: sz = SZ_W; len1 = 6u; break;
-    case 0x4AB9u: sz = SZ_L; len1 = 6u; break;
-    default: return 0u;
-    }
-
-    if ((pc + len1 + 2u) > cpu->bus.fast_rom_size) {
-        return 0u;
-    }
-
-    if (len1 == 4u) {
-        int16_t w = (int16_t)fast_be_read16(cpu->bus.fast_rom + pc + 2u);
-        target = (uint32_t)(int32_t)w & 0x00FFFFFFu;
+    idle_poll_t poll;
+    uint32_t next;
+    if (idle_poll_at(cpu, pc, &poll)) {
+        next = 0u;
+    } else if (pc >= 4u && idle_poll_at(cpu, pc - 4u, &poll) && poll.len1 == 4u) {
+        pc -= 4u;
+        next = 1u;
+    } else if (pc >= 6u && idle_poll_at(cpu, pc - 6u, &poll) && poll.len1 == 6u) {
+        pc -= 6u;
+        next = 1u;
     } else {
-        uint32_t hi = fast_be_read16(cpu->bus.fast_rom + pc + 2u);
-        uint32_t lo = fast_be_read16(cpu->bus.fast_rom + pc + 4u);
-        target = ((hi << 16) | lo) & 0x00FFFFFFu;
-    }
-
-    if (target < 0xE00000u) {
-        return 0u;
-    }
-
-    uint16_t op2 = fast_be_read16(cpu->bus.fast_rom + pc + len1);
-    if ((op2 & 0xFE00u) != 0x6600u) {
-        return 0u;
-    }
-    int8_t disp8 = (int8_t)(op2 & 0xFFu);
-    if (disp8 == 0 || (int32_t)disp8 != -(int32_t)(len1 + 2u)) {
         return 0u;
     }
 
     uint32_t val;
-    if (sz == SZ_B) {
-        val = cpu->bus.fast_wram[target & 0xFFFFu];
-    } else if (sz == SZ_W) {
-        uint32_t off = target & 0xFFFFu;
+    if (poll.sz == SZ_B) {
+        val = cpu->bus.fast_wram[poll.target & 0xFFFFu];
+    } else if (poll.sz == SZ_W) {
+        uint32_t off = poll.target & 0xFFFFu;
         if (off != 0xFFFFu) {
             val = fast_be_read16(cpu->bus.fast_wram + off);
         } else {
             val = ((uint32_t)cpu->bus.fast_wram[0xFFFFu] << 8) | cpu->bus.fast_wram[0];
         }
     } else {
-        val = read32(cpu, target);
+        val = read32(cpu, poll.target);
     }
 
-    bool is_beq = (op2 & 0xFF00u) == 0x6700u;
+    bool is_beq = (poll.op2 & 0xFF00u) == 0x6700u;
     bool taken = is_beq ? (val == 0u) : (val != 0u);
     if (!taken) {
         return 0u;
     }
 
-    set_nz_vc0(cpu, val, sz);
+    set_nz_vc0(cpu, val, poll.sz);
 
     /*
      * Alternate TST <abs> and a taken BNE.S/BEQ.S (10 cycles) until the budget
-     * is reached, applying bus refresh delays exactly as m68k_step would. No
-     * memory changes while the CPU spins, so only time and PC advance.
+     * is reached, applying bus refresh delays exactly as m68k_step would.
+     * Whole iterations with no refresh and no budget end between them advance
+     * in one step. No memory changes while the CPU spins.
      */
-    const uint32_t cost[2] = { 4u + ea_time((uint8_t)(op1 & 0x3Fu), sz), 10u };
-    uint64_t cycles = cpu->cycles;
-    uint64_t refresh_at = cpu->refresh_at;
+    const uint32_t cost[2] = { 4u + ea_time((uint8_t)(poll.op1 & 0x3Fu), poll.sz), 10u };
+    const uint32_t iter = cost[0] + cost[1];
+    const bool refresh = cpu->refresh_period != 0u;
+    int32_t until_refresh = INT32_MAX;
+    if (refresh) {
+        until_refresh = (cpu->refresh_at > cpu->cycles)
+            ? (int32_t)(uint32_t)(cpu->refresh_at - cpu->cycles) : 0;
+    }
     uint32_t total_cyc = 0u;
     uint32_t insns = 0u;
-    uint32_t next = 0u;
     while (total_cyc < remaining) {
+        if (next == 0u) {
+            /* Iterations whose TST and branch both start before limit. */
+            int32_t limit = (int32_t)remaining < until_refresh ? (int32_t)remaining : until_refresh;
+            int32_t room = limit - (int32_t)total_cyc - (int32_t)cost[0];
+            if (room > 0) {
+                uint32_t k = (uint32_t)(room - 1) / iter + 1u;
+                total_cyc += k * iter;
+                insns += 2u * k;
+                continue;
+            }
+        }
         uint32_t c = cost[next];
-        if (cpu->refresh_period != 0u && cycles >= refresh_at) {
-            refresh_at = cycles + cpu->refresh_period;
+        if (refresh && (int32_t)total_cyc >= until_refresh) {
+            until_refresh = (int32_t)(total_cyc + cpu->refresh_period);
             c += 2u;
         }
-        cycles += c;
         total_cyc += c;
         insns++;
         next ^= 1u;
     }
-    cpu->pc = (next != 0u) ? pc + len1 : pc;
-    cpu->refresh_at = refresh_at;
+    cpu->pc = (next != 0u) ? pc + poll.len1 : pc;
+    if (refresh) {
+        cpu->refresh_at = cpu->cycles + (uint32_t)until_refresh;
+    }
 
     cpu->cycles += total_cyc;
     cpu->instructions += insns;
@@ -1957,7 +1995,16 @@ void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift) {
  * Run until cpu->cycles reaches its starting value plus target_cycles. Bus
  * stalls charged directly to cpu->cycles (VDP DMA) count toward the target.
  */
+static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles);
+
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
+    MDRT_PROF_BEGIN(prof_run);
+    uint32_t ran = m68k_run_inner(cpu, target_cycles);
+    MDRT_PROF_END(prof_run, MDRT_PROF_RUN);
+    return ran;
+}
+
+static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
     const uint64_t start = cpu->cycles;
     const uint64_t end = start + target_cycles;
     if (cpu->irq_on_run_only) {
@@ -1966,7 +2013,9 @@ uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
             return 0u;
         }
         if (m68k_irq_ready(cpu)) {
+            MDRT_PROF_BEGIN(prof_irq);
             (void)take_irq(cpu, cpu->cycles);
+            MDRT_PROF_END(prof_irq, MDRT_PROF_IRQ);
         }
         if (cpu->stopped) {
             if (cpu->cycles < end) cpu->cycles = end;
@@ -1979,7 +2028,9 @@ uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
         bool irq_now = !cpu->irq_on_run_only && m68k_irq_ready(cpu);
         if (!cpu->stopped && !irq_now) {
             if (cpu->aot_run != NULL) {
+                MDRT_PROF_BEGIN(prof_aot);
                 step = cpu->aot_run(cpu, rem);
+                MDRT_PROF_END(prof_aot, MDRT_PROF_AOT);
                 if (cpu->irq_event != 0u) {
                     m68k_service_irq_event(cpu);
                     continue;
@@ -1987,7 +2038,9 @@ uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
             }
             if (step == 0u && cpu->cycles < end && !cpu->faulted && !cpu->stopped &&
                 !(!cpu->irq_on_run_only && m68k_irq_ready(cpu))) {
+                MDRT_PROF_BEGIN(prof_idle);
                 step = try_idle_spin_skip(cpu, (uint32_t)(end - cpu->cycles));
+                MDRT_PROF_END(prof_idle, MDRT_PROF_IDLE);
             }
         }
         if (step == 0u && cpu->stopped && !irq_now) {
@@ -1996,7 +2049,9 @@ uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
             break;
         }
         if (step == 0u) {
+            MDRT_PROF_BEGIN(prof_step);
             step = m68k_step(cpu);
+            MDRT_PROF_END(prof_step, MDRT_PROF_STEP);
             if (step == 0u) break;
         }
     }

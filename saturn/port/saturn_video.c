@@ -33,6 +33,7 @@ enum {
 #define VDP1_CHARS_BASE (0x10000UL)
 
 static vdp1_cmdt_t s_cmdts[MAX_VDP1_SPRITE_CMDS + 3] __aligned(32);
+volatile uint16_t saturn_video_convert_end_frt;
 static uint8_t s_sat_order[MAX_MD_SAT];
 static uint8_t s_prev_reg[24];
 static bool s_force_full_sync;
@@ -287,6 +288,64 @@ range_dirty(const uint32_t dirty[64], uint16_t base, uint16_t byte_len)
     return false;
 }
 
+/* Write one plane A or B entry to every Saturn map cell it covers (EXP-0022). */
+static inline void
+put_plane_entry(const md_vdp_t *vdp, bool plane_a, uint16_t base, uint16_t md_index,
+    uint16_t plane_w, uint16_t plane_h, uint32_t blank)
+{
+    const uint16_t md_cy = (uint16_t)(md_index / plane_w);
+    const uint16_t md_cx = (uint16_t)(md_index % plane_w);
+    if (md_cx >= 64u || md_cy >= plane_h) {
+        return;
+    }
+    const uint16_t entry = read_vram_word(vdp, (uint16_t)(base + (md_index << 1)));
+    const uint32_t pnd = pnd_2word(
+        (plane_a ? B0_CHARS_ADDR : B1_CHARS_ADDR) + ((uint32_t)(entry & 0x07FFu) << 5),
+        (uint8_t)((entry >> 13) & 0x03u),
+        (entry & 0x1000u) != 0u,
+        (entry & 0x0800u) != 0u);
+    volatile uint32_t *const nbg0 = (volatile uint32_t *)NBG0_MAP_ADDR;
+    volatile uint32_t *const nbg1 = (volatile uint32_t *)NBG1_MAP_ADDR;
+    volatile uint32_t *const nbg2 = (volatile uint32_t *)NBG2_MAP_ADDR;
+    for (uint16_t cy = md_cy; cy < 64u; cy = (uint16_t)(cy + plane_h)) {
+        for (uint16_t cx = md_cx; cx < 64u; cx = (uint16_t)(cx + plane_w)) {
+            const uint16_t idx = (uint16_t)((cy << 6) | cx);
+            if (!plane_a) {
+                nbg1[idx] = pnd;
+            } else if (entry & 0x8000u) {
+                nbg0[idx] = blank;
+                nbg2[idx] = pnd;
+            } else {
+                nbg0[idx] = pnd;
+                nbg2[idx] = blank;
+            }
+        }
+    }
+}
+
+/* Convert only the plane entries in VRAM chunks written since the last frame. */
+static void
+update_plane_dirty(const md_vdp_t *vdp, const uint32_t dirty[64], bool plane_a,
+    uint16_t base, uint16_t plane_w, uint16_t plane_h, uint32_t blank)
+{
+    const uint32_t bytes = (uint32_t)plane_w * plane_h * 2u;
+    const uint32_t first = (uint32_t)base >> 5;
+    const uint32_t last = ((uint32_t)base + bytes - 1u) >> 5;
+    for (uint32_t chunk = first; chunk <= last; chunk++) {
+        const uint32_t tile = chunk & 2047u;
+        if ((dirty[tile >> 5] & (1u << (tile & 31u))) == 0u) {
+            continue;
+        }
+        for (uint32_t off = chunk << 5; off < (chunk << 5) + 32u; off += 2u) {
+            if (off < base || off >= (uint32_t)base + bytes) {
+                continue;
+            }
+            put_plane_entry(vdp, plane_a, base, (uint16_t)((off - base) >> 1),
+                plane_w, plane_h, blank);
+        }
+    }
+}
+
 static void
 sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool force_full)
 {
@@ -315,18 +374,14 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
     const bool ab_layout = force_full
         || (vdp->reg[16] != s_prev_reg[16])
         || (vdp->reg[12] != s_prev_reg[12]);
-    const bool update_b = ab_layout
-        || (vdp->reg[4] != s_prev_reg[4])
-        || range_dirty(dirty, ntbb, plane_bytes);
-    const bool update_a = ab_layout
-        || (vdp->reg[2] != s_prev_reg[2])
-        || range_dirty(dirty, ntab, plane_bytes);
+    const bool update_b = ab_layout || (vdp->reg[4] != s_prev_reg[4]);
+    const bool update_a = ab_layout || (vdp->reg[2] != s_prev_reg[2]);
     const bool update_w = force_full
         || (vdp->reg[12] != s_prev_reg[12])
         || (vdp->reg[3] != s_prev_reg[3])
         || (vdp->reg[17] != s_prev_reg[17])
-        || (vdp->reg[18] != s_prev_reg[18])
-        || range_dirty(dirty, ntwb, win_bytes);
+        || (vdp->reg[18] != s_prev_reg[18]);
+    const bool dirty_w = !update_w && range_dirty(dirty, ntwb, win_bytes);
     const bool update_hs = force_full
         || (vdp->reg[11] != s_prev_reg[11])
         || (vdp->reg[12] != s_prev_reg[12])
@@ -344,6 +399,13 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
 
     const uint16_t w_mask = (uint16_t)(plane_w - 1u);
     const uint16_t h_mask = (uint16_t)(plane_h - 1u);
+
+    if (!update_b && range_dirty(dirty, ntbb, plane_bytes)) {
+        update_plane_dirty(vdp, dirty, false, ntbb, plane_w, plane_h, blank_b1);
+    }
+    if (!update_a && range_dirty(dirty, ntab, plane_bytes)) {
+        update_plane_dirty(vdp, dirty, true, ntab, plane_w, plane_h, blank_b0);
+    }
 
     if (update_b) {
         for (uint16_t cy = 0u; cy < 64u; cy++) {
@@ -383,6 +445,37 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
                     nbg0[dst_idx] = a_pnd;
                     nbg2[dst_idx] = blank_b0;
                 }
+            }
+        }
+    }
+
+    if (dirty_w) {
+        /* Only cells inside the window show plane W entries; others stay blank. */
+        const uint32_t first = (uint32_t)ntwb >> 5;
+        const uint32_t last = ((uint32_t)ntwb + win_bytes - 1u) >> 5;
+        for (uint32_t chunk = first; chunk <= last; chunk++) {
+            const uint32_t tile = chunk & 2047u;
+            if ((dirty[tile >> 5] & (1u << (tile & 31u))) == 0u) {
+                continue;
+            }
+            for (uint32_t off = chunk << 5; off < (chunk << 5) + 32u; off += 2u) {
+                if (off < ntwb || off >= (uint32_t)ntwb + win_bytes) {
+                    continue;
+                }
+                const uint16_t index = (uint16_t)((off - ntwb) >> 1);
+                const uint16_t cy = (uint16_t)(index / win_w);
+                const uint16_t cx = (uint16_t)(index % win_w);
+                const bool in_win_v = win_down ? (cy >= win_vp) : (cy < win_vp);
+                const bool in_win_h = (cx < 40u) && (win_right ? (cx >= win_hp) : (cx < win_hp));
+                if (cy >= 28u || !(in_win_v || in_win_h)) {
+                    continue;
+                }
+                const uint16_t w_entry = read_vram_word(vdp, (uint16_t)off);
+                nbg3[(cy << 6) | cx] = pnd_2word(
+                    B1_CHARS_ADDR + ((uint32_t)(w_entry & 0x07FFu) << 5),
+                    (uint8_t)((w_entry >> 13) & 0x03u),
+                    (w_entry & 0x1000u) != 0u,
+                    (w_entry & 0x0800u) != 0u);
             }
         }
     }
@@ -556,7 +649,11 @@ saturn_video_sync(md_vdp_t *vdp)
             const uint8_t bg_idx = vdp->reg[7] & 0x3Fu;
             vdp2_scrn_back_color_set(BACKDROP_ADDR, md_cram_to_rgb1555(vdp->cram[bg_idx]));
         }
+#ifdef SATURN_VIDEO_FULL_SYNC
+        const bool force_full = true; /* reference mode for EXP-0022 checks */
+#else
         const bool force_full = s_force_full_sync || !s_display_on;
+#endif
         s_force_full_sync = false;
         sync_nametables_and_scroll(vdp, dirty_before, force_full);
         cmd_count = build_vdp1_sprites(vdp);
@@ -577,6 +674,7 @@ saturn_video_sync(md_vdp_t *vdp)
         }
     }
 
+    saturn_video_convert_end_frt = cpu_frt_count_get();
     vdp1_sync_wait();
     vdp1_sync_cmdt_put(s_cmdts, cmd_count, 0);
     vdp1_sync_render();
@@ -584,4 +682,24 @@ saturn_video_sync(md_vdp_t *vdp)
 
     vdp2_sync();
     vdp2_sync_wait();
+}
+
+uint32_t
+saturn_video_digest(void)
+{
+    static const struct {
+        uintptr_t addr;
+        uint32_t bytes;
+    } k_regions[] = {
+        { NBG0_MAP_ADDR, 0x4000u }, { NBG2_MAP_ADDR, 0x4000u }, { NBG0_LS_ADDR, 224u * 4u },
+        { NBG1_MAP_ADDR, 0x4000u }, { NBG3_MAP_ADDR, 0x4000u }, { NBG1_LS_ADDR, 224u * 4u },
+    };
+    uint32_t digest = UINT32_C(2166136261);
+    for (size_t r = 0; r < sizeof(k_regions) / sizeof(k_regions[0]); r++) {
+        const volatile uint32_t *p = (const volatile uint32_t *)k_regions[r].addr;
+        for (uint32_t i = 0; i < k_regions[r].bytes / 4u; i++) {
+            digest = (digest ^ p[i]) * UINT32_C(16777619);
+        }
+    }
+    return digest;
 }

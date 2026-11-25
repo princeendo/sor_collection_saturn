@@ -3,15 +3,26 @@ include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 ifeq ($(PROFILE_WRAM),1)
 SH_PROGRAM := saturn-wram-frame
 SH_SRCS := frame_timing.c
+BUILTIN_ASSETS := rom.bin;rom_payload
 IP_TITLE := SATURN WRAM FRAME TIMING
+else ifeq ($(PORT_BENCH),1)
+SH_PROGRAM := saturn-sor1-bench
+SH_SRCS := main.c
+SH_CFLAGS += -DPORT_BENCH
+IP_TITLE := STREETS OF RAGE ROUTE BENCHMARK
 else
 SH_PROGRAM := saturn-sor1
 SH_SRCS := main.c
 IP_TITLE := STREETS OF RAGE SATURN PORT-001
 endif
 SH_SRCS += saturn_video.c aot_gen.c m68k.c md_vdp.c md_bus.c md_dac.c
-BUILTIN_ASSETS := rom.bin;rom_payload
 SH_CFLAGS += -O2
+ifeq ($(MDRT_PROFILE),1)
+SH_CFLAGS += -DMDRT_PROFILE
+endif
+ifeq ($(VIDEO_FULL_SYNC),1)
+SH_CFLAGS += -DSATURN_VIDEO_FULL_SYNC
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261125

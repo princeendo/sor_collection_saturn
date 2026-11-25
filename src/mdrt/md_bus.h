@@ -40,8 +40,13 @@ typedef struct md_system_t {
     uint64_t z80_ram_writes;
     uint64_t ym_writes;
     uint64_t psg_writes;
-    /* cpu.cycles * 7 - frame_mclk0 = master clocks since this frame's line 224. */
-    int64_t frame_mclk0;
+    /*
+     * Master clocks since this frame's line 224 are
+     * (cpu time - cycle_base) * 7 + mclk_base, in 32-bit arithmetic; the
+     * base moves forward once per frame (EXP-0022).
+     */
+    uint64_t cycle_base;
+    int32_t mclk_base;
     /* Frame-relative master clock at the start of the current line. */
     int64_t line_mclk0;
     /* The VDP raises no VInt on the first frame after reset. */

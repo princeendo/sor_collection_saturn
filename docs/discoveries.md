@@ -227,3 +227,14 @@ values of all 71 plays Genesis Plus GX made, starting a median 56 master
 clocks early. Play lengths differ where the reference's bus-request
 pauses move the point at which a new request cuts a sample short. See
 [EXP-0021](../research/experiments/EXP-0021/README.md).
+
+## D-024 — Profile-guided translation and cheaper frame overhead cut Saturn frame time by 40%
+
+**Saturn emulator.** On a scripted 1,920-frame route, the port's Stage 1
+68000 emulation fell from 15,501 to 9,062 FRT/128 ticks per frame (budget
+3,729) and from 5.26 to 3.28 Saturn refreshes per guest frame, with the
+emulation identical to the host. Static discovery had left most executed
+code to the interpreter; seeding the translator with entry points from a
+host trace raised translated coverage of non-idle work from 67% to 98%.
+Video conversion takes under 650 ticks per frame once nametables update
+incrementally. See [EXP-0022](../research/experiments/EXP-0022/README.md).

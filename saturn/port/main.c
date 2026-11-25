@@ -2,15 +2,24 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "md_bus.h"
+#include "mdrt_profile.h"
 #include "saturn_video.h"
 
-/* Keep CPU and VDP state in Low WRAM while the linker places the 68k RAM buffer in High WRAM. */
+/*
+ * Low WRAM holds CPU and VDP state and, from 0x00280000, the cartridge image
+ * read from ROM.BIN on the disc at boot (EXP-0022). High WRAM keeps the
+ * program, translated code and the 68k RAM buffer.
+ */
 #define LOW_WRAM_MD_ADDR 0x00200000UL
+#define LOW_WRAM_ROM_ADDR 0x00280000UL
+#define LOW_WRAM_ROM_MAX 0x00080000UL
 
-extern const uint8_t rom_payload[];
-extern const uint8_t rom_payload_end[];
+_Static_assert(sizeof(md_system_t) <= LOW_WRAM_ROM_ADDR - LOW_WRAM_MD_ADDR,
+    "Low WRAM system state overlaps the cartridge image");
+
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
 static uint8_t wram[MD_WRAM_SIZE] __aligned(32);
@@ -19,10 +28,20 @@ static volatile uint32_t g_perf_step_ticks;
 static volatile uint32_t g_perf_sync_ticks;
 static volatile uint32_t g_perf_frames;
 
+#ifdef PORT_BENCH
+static volatile uint32_t g_vblank_ticks;
+static volatile uint16_t g_vblank_frt;
+#endif
+
 static void
 on_vblank_out(void *context)
 {
     (void)context;
+#ifdef PORT_BENCH
+    const uint16_t tick = cpu_frt_count_get();
+    g_vblank_ticks += (uint16_t)(tick - g_vblank_frt);
+    g_vblank_frt = tick;
+#endif
     g_vblank_count++;
     smpc_peripheral_intback_issue();
 }
@@ -71,9 +90,207 @@ read_saturn_pad_as_md(unsigned int port, bool *out_l_held)
     return mask;
 }
 
+#ifdef PORT_BENCH
+/*
+ * Scripted-route benchmark (EXP-0022): the EXP-0004 route with pad 1 driven
+ * from this table, timing each guest frame with the FRT extended by VBlank.
+ */
+typedef struct {
+    uint16_t frames;
+    uint16_t mask;
+} bench_span_t;
+
+static const bench_span_t k_route[] = {
+    { 360, 0 }, { 12, MD_BTN_START }, { 90, 0 }, { 12, MD_BTN_START }, { 90, 0 },
+    { 12, MD_BTN_START }, { 90, 0 }, { 12, MD_BTN_START }, { 420, 0 },
+    { 60, MD_BTN_RIGHT }, { 60, 0 }, { 12, MD_BTN_START }, { 420, 0 },
+    { 60, MD_BTN_RIGHT }, { 60, 0 }, { 90, MD_BTN_RIGHT }, { 60, 0 },
+};
+
+/* Boot and opening, title and menus, Stage 1 (frame numbers are 1-based). */
+static const uint16_t k_window_end[] = { 360, 1100, 1920 };
+enum { BENCH_WINDOWS = 3, BUDGET_TICKS = 3729 };
+
+typedef struct {
+    uint32_t frames;
+    uint32_t step_ticks;
+    uint32_t step_max;
+    uint32_t video_ticks;
+    uint32_t convert_ticks;
+    uint32_t over_budget;
+    uint32_t vblanks;
+} bench_window_t;
+
+/* VBlank sampling extends the 16-bit FRT across long steps. */
+static uint32_t
+bench_ticks(void)
+{
+    uint32_t count;
+    uint32_t ticks;
+    do {
+        count = g_vblank_count;
+        const uint32_t base = g_vblank_ticks;
+        const uint16_t last = g_vblank_frt;
+        ticks = base + (uint16_t)(cpu_frt_count_get() - last);
+    } while (count != g_vblank_count);
+    return ticks;
+}
+
+#ifdef MDRT_PROFILE
+uint16_t
+mdrt_profile_now(void)
+{
+    return cpu_frt_count_get();
+}
+#endif
+
+static uint32_t
+bench_hash(uint32_t digest, const uint8_t *data, size_t size)
+{
+    for (size_t i = 0; i < size; i++) {
+        digest = (digest ^ data[i]) * UINT32_C(16777619);
+    }
+    return digest;
+}
+
+static void
+bench_run(md_system_t *sys)
+{
+    bench_window_t windows[BENCH_WINDOWS] = { 0 };
+    unsigned frame = 0;
+    unsigned w = 0;
+    uint32_t vblank_start = g_vblank_count;
+    for (size_t span = 0; span < sizeof(k_route) / sizeof(k_route[0]); span++) {
+        md_system_set_pad(sys, 0u, k_route[span].mask);
+        for (unsigned i = 0; i < k_route[span].frames; i++) {
+            frame++;
+            const uint32_t t0 = bench_ticks();
+            md_system_step_frame(sys);
+            const uint32_t t1 = bench_ticks();
+            const uint16_t f1 = cpu_frt_count_get();
+            saturn_video_sync(&sys->vdp);
+            const uint32_t t2 = bench_ticks();
+            const uint16_t convert = (uint16_t)(saturn_video_convert_end_frt - f1);
+            bench_window_t *win = &windows[w];
+            const uint32_t step = t1 - t0;
+            win->frames++;
+            win->step_ticks += step;
+            win->video_ticks += t2 - t1;
+            win->convert_ticks += convert;
+            if (step > win->step_max) {
+                win->step_max = step;
+            }
+            if (t2 - t0 > BUDGET_TICKS) {
+                win->over_budget++;
+            }
+            if (frame == k_window_end[w]) {
+                win->vblanks = g_vblank_count - vblank_start;
+                vblank_start = g_vblank_count;
+                w++;
+            }
+            if (sys->cpu.faulted) {
+                break;
+            }
+        }
+    }
+
+    uint32_t digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
+    const uint32_t video_digest = saturn_video_digest();
+    vdp1_sync_wait();
+    vdp2_scrn_display_clear();
+    dbgio_init();
+    dbgio_dev_default_init(DBGIO_DEV_VDP2_ASYNC);
+    dbgio_dev_font_load();
+    vdp2_scrn_back_color_set(VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL),
+        COLOR_RGB1555(1, 0, 4, 16));
+    vdp2_tvmd_display_set();
+    dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCHMARK  %u FRAMES\n"
+        "  FRT /128 TICKS (BUDGET %u/FRAME)\n\n"
+        "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BUDGET_TICKS);
+    for (unsigned i = 0; i < BENCH_WINDOWS; i++) {
+        const bench_window_t *win = &windows[i];
+        const uint32_t n = win->frames != 0u ? win->frames : 1u;
+        dbgio_printf("  %4lu %7lu %5lu %6lu %6lu %4lu %4lu\n",
+            (unsigned long)win->frames, (unsigned long)(win->step_ticks / n),
+            (unsigned long)win->step_max, (unsigned long)(win->convert_ticks / n),
+            (unsigned long)(win->video_ticks / n),
+            (unsigned long)win->over_budget, (unsigned long)win->vblanks);
+    }
+#ifdef MDRT_PROFILE
+    static const char *const k_names[MDRT_PROF_SLOTS] = {
+        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  " };
+    dbgio_printf("\n  PROFILE  TICKS/F   CALLS/F\n");
+    for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
+        dbgio_printf("  %s %8lu %8lu\n", k_names[i],
+            (unsigned long)(mdrt_profile.ticks[i] / frame),
+            (unsigned long)(mdrt_profile.count[i] / frame));
+    }
+#endif
+    dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n",
+        (unsigned long)sys->cpu.instructions, (unsigned long)sys->cpu.cycles,
+        (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
+        (unsigned long)video_digest);
+    dbgio_flush();
+    for (;;) {
+        vdp2_sync();
+        vdp2_sync_wait();
+    }
+}
+#endif
+
+/* Read ROM.BIN into Low WRAM; returns its size, or 0 if missing or too large. */
+static uint32_t
+load_rom(void)
+{
+    static cdfs_filelist_entry_t entries[16];
+    cdfs_filelist_t filelist;
+    cdfs_filelist_default_init(&filelist, entries, 16);
+    cdfs_filelist_root_read(&filelist);
+    for (uint32_t i = 0; i < filelist.entries_count; i++) {
+        const cdfs_filelist_entry_t *entry = &filelist.entries[i];
+        if (entry->type != CDFS_ENTRY_TYPE_FILE || strcmp(entry->name, "ROM.BIN") != 0) {
+            continue;
+        }
+        if (entry->size == 0u || entry->size > LOW_WRAM_ROM_MAX) {
+            return 0u;
+        }
+        if (cd_block_sectors_read(entry->starting_fad, (void *)LOW_WRAM_ROM_ADDR,
+                entry->size) != 0) {
+            return 0u;
+        }
+        return (uint32_t)entry->size;
+    }
+    return 0u;
+}
+
+/* Mega Drive header checksum: 16-bit sum of the words from 0x200 to the end. */
+static bool
+rom_checksum_ok(const uint8_t *rom, uint32_t size)
+{
+    if (size < 0x200u) {
+        return false;
+    }
+    uint16_t sum = 0u;
+    for (uint32_t a = 0x200u; a + 1u < size; a += 2u) {
+        sum = (uint16_t)(sum + (((uint16_t)rom[a] << 8) | rom[a + 1u]));
+    }
+    return sum == (uint16_t)(((uint16_t)rom[0x18Eu] << 8) | rom[0x18Fu]);
+}
+
+static void
+halt_with_color(color_rgb1555_t color)
+{
+    vdp2_scrn_back_color_set(VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL), color);
+    for (;;) {
+        vdp2_sync();
+        vdp2_sync_wait();
+    }
+}
+
 void
 user_init(void)
 {
+    cd_block_init();
     smpc_peripheral_init();
     cpu_frt_init(CPU_FRT_CLOCK_DIV_128);
     saturn_video_init();
@@ -84,7 +301,14 @@ int
 main(void)
 {
     md_system_t *const sys = (md_system_t *)LOW_WRAM_MD_ADDR;
-    const uint32_t rom_size = (uint32_t)(rom_payload_end - rom_payload);
+    const uint8_t *const rom = (const uint8_t *)LOW_WRAM_ROM_ADDR;
+    const uint32_t rom_size = load_rom();
+    if (rom_size == 0u) {
+        halt_with_color(COLOR_RGB1555(1, 24, 12, 0)); /* orange: ROM.BIN unreadable */
+    }
+    if (!rom_checksum_ok(rom, rom_size)) {
+        halt_with_color(COLOR_RGB1555(1, 24, 0, 24)); /* magenta: checksum mismatch */
+    }
 
     /* Sample port 1 L button for Japan Bare Knuckle mode on cold boot. */
     vdp2_sync();
@@ -93,8 +317,11 @@ main(void)
     bool japan_mode = false;
     (void)read_saturn_pad_as_md(1, &japan_mode);
 
-    md_system_init(sys, wram, rom_payload, rom_size, japan_mode);
+    md_system_init(sys, wram, rom, rom_size, japan_mode);
     m68k_set_aot(&sys->cpu, m68k_aot_run);
+#ifdef PORT_BENCH
+    bench_run(sys);
+#endif
 
     for (;;) {
         smpc_peripheral_process();

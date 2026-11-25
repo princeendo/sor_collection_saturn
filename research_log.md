@@ -292,3 +292,17 @@ requests. Against the reference it produced the same values for all 71
 plays, with a median start offset of about 4 Z80 T-states. 68000 behavior
 was unchanged, all 83 host tests passed, and the Saturn image built and
 booted with the model linked but not yet audible.
+
+## 2026-11-25 — SESSION-0024
+
+Colin asked to prioritize speed, ideally without requiring the 4 MB cart.
+Ran `PORT-001` checkpoint 14 in
+[EXP-0022](research/experiments/EXP-0022/README.md). Added a scripted
+1,920-frame route benchmark to the Saturn port; every run matched the
+host's instruction count and RAM digest. Moving the cartridge image to Low
+WRAM (read from the disc), profile-guided AOT seeding, incremental
+nametable updates, 32-bit frame-time arithmetic and specialized AOT
+helpers took Stage 1 from 5.26 to 3.28 Saturn refreshes per frame. A
+profile shows translated code, per-scanline overhead and the idle
+fast-forward as the main costs; video conversion is under 650 ticks per
+frame. No 4 MB cart is needed so far.

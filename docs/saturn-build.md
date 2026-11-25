@@ -96,13 +96,20 @@ verifies the current memory split on a synthetic cartridge. The linker
 places the 64 KiB writable RAM buffer in High WRAM while CPU and VDP
 state stay in Low WRAM.
 
-The program image, including the 512 KiB cartridge payload, must fit in
-High WRAM below `0x06100000`. The linker does not check this, so the script
-prints the highest section end and fails on overflow. `AOT_MAX_INSNS`
-(default 2,600) sets how many 68000 instructions are translated. With the
-exact timing model of [EXP-0018](../research/experiments/EXP-0018/README.md)
-and [EXP-0019](../research/experiments/EXP-0019/README.md) the default ends
-at `0x060F5C60`; 4,000 instructions overflow.
+The cartridge image is written to the disc as `ROM.BIN` and read into Low
+WRAM at boot; an orange screen means it could not be read and magenta that
+its checksum failed. The program image must fit in High WRAM below
+`0x06100000`. The linker does not check this, so the script prints the
+highest section end and fails on overflow. `AOT_MAX_INSNS` (default 6,000)
+sets how many 68000 instructions are translated, seeded from the profiled
+entry points in `saturn/port/sor1_aot_profile.txt` (regenerate with
+`tools/m68k/profile_entries.py` from a `-DMDRT_TRACE_HOOK` trace). The
+default ends near `0x060CD9C0`. See
+[EXP-0022](../research/experiments/EXP-0022/README.md).
+
+`PORT_BENCH=1` builds the scripted-route benchmark `saturn-sor1-bench`;
+`MDRT_PROFILE=1` adds per-path timing to its report and
+`VIDEO_FULL_SYNC=1` forces full map rebuilds as a reference.
 
 ## Full-frame WRAM profiling
 

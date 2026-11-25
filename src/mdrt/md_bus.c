@@ -1,4 +1,5 @@
 #include "md_bus.h"
+#include "mdrt_profile.h"
 
 #include <string.h>
 
@@ -72,8 +73,12 @@ static void md_z80_bus_wait(md_system_t *sys) {
     }
 }
 
+static inline int32_t md_mclk_at(const md_system_t *sys, uint64_t cycles) {
+    return (int32_t)(uint32_t)(cycles - sys->cycle_base) * MD_MCLK_PER_CPU + sys->mclk_base;
+}
+
 static int64_t md_frame_mclk(const md_system_t *sys) {
-    return (int64_t)m68k_now(&sys->cpu) * MD_MCLK_PER_CPU - sys->frame_mclk0;
+    return md_mclk_at(sys, m68k_now(&sys->cpu));
 }
 
 enum { MD_YM_CLOCK_MCLK = 42, MD_YM_BUSY_CLOCKS = 32 };
@@ -119,7 +124,7 @@ static bool md_h40(const md_system_t *sys) {
 
 /* CPU cycles since the current line started, for the H counter. */
 static uint16_t md_line_cycle(const md_system_t *sys) {
-    int64_t pos = md_frame_mclk(sys) - sys->line_mclk0;
+    int32_t pos = (int32_t)(md_frame_mclk(sys) - sys->line_mclk0);
     if (pos < 0) return 0u;
     pos /= MD_MCLK_PER_CPU;
     return (uint16_t)((pos > 487) ? 487 : pos);
@@ -361,11 +366,12 @@ static void md_cpu_wait_until(md_system_t *sys, int64_t end_mclk) {
     if (end_mclk <= md_frame_mclk(sys)) {
         return;
     }
-    int64_t target = end_mclk + sys->frame_mclk0;
-    uint64_t cycles = (uint64_t)((target + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU);
-    int64_t shift = (int64_t)cycles * MD_MCLK_PER_CPU - target;
+    int32_t rel = (int32_t)end_mclk - sys->mclk_base;
+    uint32_t steps = (uint32_t)(rel + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU;
+    uint64_t cycles = sys->cycle_base + steps;
+    int32_t shift = (int32_t)steps * MD_MCLK_PER_CPU - rel;
     m68k_halt_until(&sys->cpu, cycles, (uint32_t)shift);
-    sys->frame_mclk0 += shift;
+    sys->mclk_base -= shift;
 }
 
 /*
@@ -595,8 +601,8 @@ static void md_bus_irq_ack(void *ctx, uint8_t level) {
 static uint32_t md_bus_irq_wait(void *ctx, uint64_t at) {
     static const uint8_t k_total[10] = { 50u, 59u, 58u, 57u, 56u, 55u, 54u, 53u, 52u, 51u };
     const md_system_t *sys = (const md_system_t *)ctx;
-    int64_t mclk = (int64_t)at * MD_MCLK_PER_CPU - sys->frame_mclk0;
-    int64_t phase = (mclk / MD_MCLK_PER_CPU) % 10;
+    int32_t mclk = md_mclk_at(sys, at);
+    int32_t phase = (mclk / MD_MCLK_PER_CPU) % 10;
     if (phase < 0) phase += 10;
     return (uint32_t)k_total[phase] - 44u;
 }
@@ -606,7 +612,8 @@ static uint32_t md_bus_irq_wait(void *ctx, uint64_t at) {
  * exception and align the first bus refresh to the 128-cycle grid.
  */
 static void md_power_on_timing(md_system_t *sys) {
-    sys->frame_mclk0 = (int64_t)sys->cpu.cycles * MD_MCLK_PER_CPU - MD_POWER_ON_MCLK;
+    sys->cycle_base = sys->cpu.cycles;
+    sys->mclk_base = MD_POWER_ON_MCLK;
     sys->line_mclk0 = 0;
     sys->vint_armed = false;
     sys->dma_remaining = 0u;
@@ -620,9 +627,10 @@ static void md_power_on_timing(md_system_t *sys) {
     sys->ym_busy_mclk = 0;
     md_dac_init(&sys->dac);
     sys->cpu.cycles += MD_RESET_CYCLES;
-    const int64_t grid = (int64_t)MD_REFRESH_PERIOD * MD_MCLK_PER_CPU;
-    int64_t refresh_mclk = (md_frame_mclk(sys) / grid) * grid + grid;
-    sys->cpu.refresh_at = (uint64_t)((refresh_mclk + sys->frame_mclk0) / MD_MCLK_PER_CPU);
+    const int32_t grid = MD_REFRESH_PERIOD * MD_MCLK_PER_CPU;
+    int32_t refresh_mclk = ((int32_t)md_frame_mclk(sys) / grid) * grid + grid;
+    sys->cpu.refresh_at = sys->cycle_base +
+        (uint32_t)((refresh_mclk - sys->mclk_base) / MD_MCLK_PER_CPU);
 }
 
 void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
@@ -686,9 +694,10 @@ void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask) {
 
 /* Run the 68000 until the frame-relative master clock reaches target. */
 static void md_run_to(md_system_t *sys, int64_t target_mclk) {
-    int64_t now = md_frame_mclk(sys);
-    if (now < target_mclk) {
-        m68k_run(&sys->cpu, (uint32_t)((target_mclk - now + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU));
+    int32_t now = (int32_t)md_frame_mclk(sys);
+    int32_t target = (int32_t)target_mclk;
+    if (now < target) {
+        m68k_run(&sys->cpu, (uint32_t)(target - now + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU);
     }
 }
 
@@ -707,7 +716,15 @@ static void md_hint_line(md_system_t *sys) {
  * One frame starts at line 224 (VBlank) and ends after active line 223,
  * matching the line schedule of the reference emulator (EXP-0018).
  */
+static void md_system_step_frame_inner(md_system_t *sys);
+
 void md_system_step_frame(md_system_t *sys) {
+    MDRT_PROF_BEGIN(prof_frame);
+    md_system_step_frame_inner(sys);
+    MDRT_PROF_END(prof_frame, MDRT_PROF_FRAME);
+}
+
+static void md_system_step_frame_inner(md_system_t *sys) {
     md_vdp_t *vdp = &sys->vdp;
 
     /* Line 224: VBlank starts, VInt follows a fixed delay into the line. */
@@ -758,7 +775,10 @@ void md_system_step_frame(md_system_t *sys) {
         md_run_to(sys, sys->line_mclk0 + MD_MCLK_PER_LINE);
     }
 
-    sys->frame_mclk0 += (int64_t)MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
+    /* Rebase so frame time stays small: same instant, next frame's origin. */
+    uint64_t now_cycles = m68k_now(&sys->cpu);
+    sys->mclk_base = md_mclk_at(sys, now_cycles) - MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
+    sys->cycle_base = now_cycles;
     sys->dma_end_mclk = 0;
     sys->ym_busy_mclk -= (int64_t)MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
     if (sys->ym_busy_mclk < 0) sys->ym_busy_mclk = 0;

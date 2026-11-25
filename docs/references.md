@@ -93,6 +93,10 @@ tested executable hashes and build commands.
   title settings. The VDP2 and controller setup in `main.c` follows
   `dbgio-menu/dbgio-menu.c` with original text and a Start press counter.
   The ISO timestamp wrapper only supplies a date option to xorriso.
+- The port's boot loader follows `cd-block/cd-block.c` from the same
+  examples package for `cdfs_filelist_default_init`,
+  `cdfs_filelist_root_read` and `cd_block_sectors_read`, with a static
+  16-entry list instead of the example's heap allocation.
 - The subsystem diagnostic follows the same examples package's
   `vdp1-balls/balls.c` for VDP1 commands and `vdp2-nbg0/vdp2-nbg0.c`
   for tile format and VRAM cycles. It generates its own textures, map,

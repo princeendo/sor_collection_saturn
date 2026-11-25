@@ -208,9 +208,19 @@ AOT_HELPER void aot_nz(m68k_t *cpu, uint32_t val, uint8_t sz) {
     cpu->sr = sr;
 }
 
-static inline void aot_nz_b(m68k_t *cpu, uint32_t val) { aot_nz(cpu, val, 1u); }
-static inline void aot_nz_w(m68k_t *cpu, uint32_t val) { aot_nz(cpu, val, 2u); }
-static inline void aot_nz_l(m68k_t *cpu, uint32_t val) { aot_nz(cpu, val, 4u); }
+/* Set N and Z from a result, clear V and C, keep X (inline: EXP-0022). */
+#define AOT_NZ_INLINE(name, type, msb)                                          \
+    static inline void name(m68k_t *cpu, uint32_t val) {                        \
+        const type v = (type)val;                                               \
+        uint16_t sr = (uint16_t)(cpu->sr & (uint16_t)~(AOT_SR_N | AOT_SR_Z |    \
+                                                       AOT_SR_V | AOT_SR_C));   \
+        if (v == 0u) sr |= AOT_SR_Z;                                            \
+        if ((v & (msb)) != 0u) sr |= AOT_SR_N;                                  \
+        cpu->sr = sr;                                                           \
+    }
+AOT_NZ_INLINE(aot_nz_b, uint8_t, 0x80u)
+AOT_NZ_INLINE(aot_nz_w, uint16_t, 0x8000u)
+AOT_NZ_INLINE(aot_nz_l, uint32_t, 0x80000000u)
 
 static inline uint32_t aot_add_value(
     m68k_t *cpu, uint32_t dst, uint32_t src, uint8_t sz,
@@ -277,15 +287,39 @@ AOT_HELPER uint32_t aot_sub(
     return res;
 }
 
-static inline uint32_t aot_add_b(m68k_t *c, uint32_t d, uint32_t s) { return aot_add(c, d, s, 1u, false, false, true); }
-static inline uint32_t aot_add_w(m68k_t *c, uint32_t d, uint32_t s) { return aot_add(c, d, s, 2u, false, false, true); }
-static inline uint32_t aot_add_l(m68k_t *c, uint32_t d, uint32_t s) { return aot_add(c, d, s, 4u, false, false, true); }
-static inline uint32_t aot_sub_b(m68k_t *c, uint32_t d, uint32_t s) { return aot_sub(c, d, s, 1u, false, false, true); }
-static inline uint32_t aot_sub_w(m68k_t *c, uint32_t d, uint32_t s) { return aot_sub(c, d, s, 2u, false, false, true); }
-static inline uint32_t aot_sub_l(m68k_t *c, uint32_t d, uint32_t s) { return aot_sub(c, d, s, 4u, false, false, true); }
-static inline void aot_cmp_b(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_sub(c, d, s, 1u, false, false, false); }
-static inline void aot_cmp_w(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_sub(c, d, s, 2u, false, false, false); }
-static inline void aot_cmp_l(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_sub(c, d, s, 4u, false, false, false); }
+/*
+ * Size-specialized ADD/SUB/CMP with 32-bit carry logic (EXP-0022). ADD and
+ * SUB set X with C; CMP leaves X. ADDX/SUBX still use aot_add/aot_sub.
+ */
+#define AOT_ADDSUB(name, mask, msb, is_sub, upd_x)                              \
+    AOT_HELPER uint32_t name(m68k_t *cpu, uint32_t dst, uint32_t src) {         \
+        const uint32_t d = dst & (mask);                                        \
+        const uint32_t s = src & (mask);                                        \
+        const uint32_t res = ((is_sub) ? d - s : d + s) & (mask);               \
+        const bool carry = (is_sub) ? (s > d) : (res < d);                      \
+        const bool over = (is_sub) ? ((((d ^ s) & (d ^ res)) & (msb)) != 0u)    \
+                                   : ((((~(d ^ s)) & (d ^ res)) & (msb)) != 0u);\
+        uint16_t sr = (uint16_t)(cpu->sr & (uint16_t)~(AOT_SR_N | AOT_SR_Z |    \
+            AOT_SR_V | AOT_SR_C | ((upd_x) ? AOT_SR_X : 0u)));                  \
+        if (carry) sr |= (uint16_t)(AOT_SR_C | ((upd_x) ? AOT_SR_X : 0u));      \
+        if (over) sr |= AOT_SR_V;                                               \
+        if ((res & (msb)) != 0u) sr |= AOT_SR_N;                                \
+        if (res == 0u) sr |= AOT_SR_Z;                                          \
+        cpu->sr = sr;                                                           \
+        return res;                                                             \
+    }
+AOT_ADDSUB(aot_add_b, 0xFFu, 0x80u, false, true)
+AOT_ADDSUB(aot_add_w, 0xFFFFu, 0x8000u, false, true)
+AOT_ADDSUB(aot_add_l, 0xFFFFFFFFu, 0x80000000u, false, true)
+AOT_ADDSUB(aot_sub_b, 0xFFu, 0x80u, true, true)
+AOT_ADDSUB(aot_sub_w, 0xFFFFu, 0x8000u, true, true)
+AOT_ADDSUB(aot_sub_l, 0xFFFFFFFFu, 0x80000000u, true, true)
+AOT_ADDSUB(aot_cmp_res_b, 0xFFu, 0x80u, true, false)
+AOT_ADDSUB(aot_cmp_res_w, 0xFFFFu, 0x8000u, true, false)
+AOT_ADDSUB(aot_cmp_res_l, 0xFFFFFFFFu, 0x80000000u, true, false)
+static inline void aot_cmp_b(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_cmp_res_b(c, d, s); }
+static inline void aot_cmp_w(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_cmp_res_w(c, d, s); }
+static inline void aot_cmp_l(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_cmp_res_l(c, d, s); }
 
 /* The translator has already latched the address and applied the postincrement. */
 #if defined(__GNUC__) || defined(__clang__)
