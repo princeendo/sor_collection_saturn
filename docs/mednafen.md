@@ -21,6 +21,15 @@ to the region and filenames in the
 [Mednafen Saturn documentation](https://mednafen.github.io/documentation/ss.html).
 Verify the firmware SHA-256 against that page before boot testing.
 
+## Validation cadence
+
+Use pinned Mednafen as the routine Saturn test target. Group physical
+console checks at larger integration or release milestones and keep the
+evidence tier for each result. Beetle Saturn shares Mednafen's Saturn
+emulation lineage. It can check RetroArch-specific behavior, and timing
+agreement between the two provides limited independence.
+[Libretro's Beetle Saturn documentation](https://docs.libretro.com/library/beetle_saturn/)
+
 ## Unattended runs
 
 Use a separate, silent home for unattended boots, replays and captures.

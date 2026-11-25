@@ -199,3 +199,14 @@ entry point puts that 64 KiB buffer in High WRAM. The synthetic DMA test
 matched the prior layout in host counters and frame output, and all four
 muted Mednafen cold boots produced the same green capture. All 71 host
 tests passed. Full-frame timing and retail-route verification remain open.
+
+## 2026-11-25 — SESSION-0016
+
+Completed `PORT-001` checkpoint 6 in
+[EXP-0014](research/experiments/EXP-0014/README.md). Added the separate
+`--profile-wram` build and an original 68000 RAM/DMA fixture. High WRAM
+reduced CPU step time by 2.70% in Mednafen. Both layouts required
+four Saturn refreshes per guest frame. Two cold boots matched exactly.
+Both host frame outputs matched, all 71 tests passed, and the
+EXP-0013 normal build reproduced its hashes. Adopted Mednafen for
+routine validation and grouped console checks at larger milestones.

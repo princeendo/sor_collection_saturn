@@ -9,10 +9,24 @@ sdk_image=docker.io/ijacquez/yaul@sha256:68f7dc6fe3997e84941cc058bbde03c9dd2c79b
 expected_sha="dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0"
 
 allow_custom=0
-if [ "${1-}" = "--allow-custom-rom" ]; then
-    allow_custom=1
-    shift
-fi
+profile_wram=0
+program=saturn-sor1
+case "${1-}" in
+    --allow-custom-rom)
+        allow_custom=1
+        shift
+        ;;
+    --profile-wram)
+        if [ "$#" -ne 2 ]; then
+            printf 'Usage: %s --profile-wram path/to/synthetic-rom.gen\n' "$0" >&2
+            exit 2
+        fi
+        allow_custom=1
+        profile_wram=1
+        program=saturn-wram-frame
+        shift
+        ;;
+esac
 
 rom_path=${1:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
 if [ ! -f "$rom_path" ]; then
@@ -28,7 +42,7 @@ if [ "$allow_custom" -eq 0 ] && [ "$rom_sha" != "$expected_sha" ]; then
 fi
 
 mkdir -p "$repo_dir/build"
-output_dir=$(mktemp -d "$repo_dir/build/saturn-sor1.XXXXXX")
+output_dir=$(mktemp -d "$repo_dir/build/$program.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
@@ -44,20 +58,24 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env HOME=/tmp --env YAUL_BUILD_ROOT=/work --env YAUL_CDB=0 \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
+    --env PROFILE_WRAM="$profile_wram" --env PROGRAM="$program" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
+        if [ "$PROFILE_WRAM" = 1 ]; then
+            cp /src/frame_timing.c .
+        fi
         cp /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c .
         cp /rom.bin ./rom.bin
         make build NOCOLOR=1
-        "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A build/saturn-sor1.elf
-        "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-readelf" -l build/saturn-sor1.elf
+        "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A "build/$PROGRAM.elf"
+        "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-readelf" -l "build/$PROGRAM.elf"
         rm -f ./rom.bin
     '
 
 cd "$output_dir"
-shasum -a 256 saturn-sor1.cue saturn-sor1.iso > SHA256SUMS
+shasum -a 256 "$program.cue" "$program.iso" > SHA256SUMS
 cat SHA256SUMS
 
 cd "$repo_dir"
 "$repo_dir/invenv.sh" python -m tools.disc.iso_to_bin \
-    "$output_dir/saturn-sor1.iso" "$output_dir/satiator"
+    "$output_dir/$program.iso" "$output_dir/satiator"

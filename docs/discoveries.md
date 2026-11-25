@@ -145,3 +145,12 @@ output and guest counters matched. In two cold boots per layout, the
 Saturn AOT build produced four byte-identical captures. The split build
 linked its 64 KiB buffer in High WRAM and kept CPU and VDP state in Low
 WRAM. See [EXP-0013](../research/experiments/EXP-0013/README.md).
+
+## D-016 — WRAM placement and synthetic frame cadence
+
+**Saturn emulator.** With the same AOT code and synthetic RAM/DMA workload
+in Mednafen 1.32.1, putting the 64 KiB buffer in High WRAM reduced mean
+CPU step ticks per guest frame from 10,103 to 9,830 (2.70%). Each placement
+still consumed 128 VBlanks for 32 guest frames. Both cold boots produced
+the same results and all placements matched in guest counters and
+WRAM/VRAM digest. See [EXP-0014](../research/experiments/EXP-0014/README.md).

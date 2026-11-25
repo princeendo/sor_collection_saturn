@@ -84,3 +84,10 @@ and Mednafen boot verification. [EXP-0013](../research/experiments/EXP-0013/READ
 verifies the current memory split on a synthetic cartridge. The linker
 places the 64 KiB writable RAM buffer in High WRAM while CPU and VDP
 state stay in Low WRAM.
+
+## Full-frame WRAM profiling
+
+`./saturn/port/build.sh --profile-wram path/to/synthetic-rom.gen` builds
+a separate `saturn-wram-frame` disc. The report compares High and Low
+WRAM using the same AOT code and Saturn video bridge. Build the fixture
+and use the quiet launch from [EXP-0014](../research/experiments/EXP-0014/README.md).
