@@ -13,6 +13,58 @@ static void md_bus_sync_irq(md_system_t *sys) {
     m68k_set_irq(&sys->cpu, level);
 }
 
+enum {
+    MD_MCLK_PER_CPU = 7,
+    MD_MCLK_PER_LINE = 3420,
+    MD_LINES_PER_FRAME = 262,
+    MD_ACTIVE_LINES = 224,
+    /* 68000 power-on point in the frame, measured on hardware (see EXP-0018). */
+    MD_POWER_ON_MCLK = ((262 - 192 + 159) * 3420 + 1004) / 7 * 7,
+    MD_RESET_CYCLES = 40,
+    MD_REFRESH_PERIOD = 128,
+    MD_VINT_MCLK_H40 = 788,
+    MD_VINT_MCLK_H32 = 770,
+    MD_HBLANK_START_H40 = 228,
+    MD_HBLANK_END_H40 = 872,
+    MD_HBLANK_START_H32 = 280,
+    MD_HBLANK_END_H32 = 860
+};
+
+static int64_t md_frame_mclk(const md_system_t *sys) {
+    return (int64_t)m68k_now(&sys->cpu) * MD_MCLK_PER_CPU - sys->frame_mclk0;
+}
+
+static bool md_h40(const md_system_t *sys) {
+    return (sys->vdp.reg[12] & 0x01u) != 0u;
+}
+
+/* CPU cycles since the current line started, for the H counter. */
+static uint16_t md_line_cycle(const md_system_t *sys) {
+    int64_t pos = md_frame_mclk(sys) - sys->line_mclk0;
+    if (pos < 0) return 0u;
+    pos /= MD_MCLK_PER_CPU;
+    return (uint16_t)((pos > 487) ? 487 : pos);
+}
+
+static uint16_t md_bus_status_read(md_system_t *sys) {
+    int64_t pos = md_frame_mclk(sys) - sys->line_mclk0;
+    bool h40 = md_h40(sys);
+    int64_t start = h40 ? MD_HBLANK_START_H40 : MD_HBLANK_START_H32;
+    int64_t end = h40 ? MD_HBLANK_END_H40 : MD_HBLANK_END_H32;
+    sys->vdp.in_hblank = pos >= start && pos < end;
+    uint16_t st = md_vdp_ctrl_read16(&sys->vdp);
+    if (sys->dma_busy && sys->dma_remaining == 0u && md_frame_mclk(sys) >= sys->dma_end_mclk) {
+        sys->dma_busy = false;
+    }
+    if (sys->dma_busy) {
+        st |= 0x0002u;
+    }
+    if ((sys->vdp.reg[1] & 0x40u) == 0u) {
+        st |= 0x0008u; /* VBlank reads set while the display is disabled. */
+    }
+    return st;
+}
+
 static uint16_t md_bus_dma_read16(void *ctx, uint32_t addr) {
     md_system_t *sys = (md_system_t *)ctx;
     uint32_t a = addr & 0xFFFFFEu;
@@ -164,10 +216,9 @@ static uint8_t md_bus_read8(void *ctx, uint32_t addr) {
         if (voff < 0x04u) {
             word = md_vdp_data_read16(&sys->vdp);
         } else if (voff < 0x08u) {
-            word = md_vdp_ctrl_read16(&sys->vdp);
-            md_bus_sync_irq(sys);
+            word = md_bus_status_read(sys);
         } else if (voff < 0x0Au) {
-            word = md_vdp_hv_read16(&sys->vdp, sys->line_cycle);
+            word = md_vdp_hv_read16(&sys->vdp, md_line_cycle(sys));
         }
         return (a & 1u) ? (uint8_t)(word & 0xFFu) : (uint8_t)(word >> 8);
     }
@@ -205,12 +256,10 @@ static uint16_t md_bus_read16(void *ctx, uint32_t addr) {
             return md_vdp_data_read16(&sys->vdp);
         }
         if (voff < 0x08u) {
-            uint16_t st = md_vdp_ctrl_read16(&sys->vdp);
-            md_bus_sync_irq(sys);
-            return st;
+            return md_bus_status_read(sys);
         }
         if (voff < 0x0Au) {
-            return md_vdp_hv_read16(&sys->vdp, sys->line_cycle);
+            return md_vdp_hv_read16(&sys->vdp, md_line_cycle(sys));
         }
         return 0u;
     }
@@ -223,20 +272,73 @@ static uint32_t md_bus_read32(void *ctx, uint32_t addr) {
     return (hi << 16) | lo;
 }
 
-static void md_bus_charge_dma_stall(md_system_t *sys, uint64_t dma_before) {
-    uint64_t delta = sys->vdp.dma_bytes_total - dma_before;
-    if (delta == 0u) {
+/*
+ * Halt the 68000 until frame master clock end_mclk. The frame origin absorbs
+ * any sub-cycle remainder so later line boundaries stay exact, and the bus
+ * refresh deadline keeps its master clock position.
+ */
+static void md_cpu_wait_until(md_system_t *sys, int64_t end_mclk) {
+    if (end_mclk <= md_frame_mclk(sys)) {
         return;
     }
-    bool h40 = (sys->vdp.reg[12] & 0x01u) != 0u;
-    bool blanking = sys->vdp.in_vblank || !(sys->vdp.reg[1] & 0x40u);
-    uint64_t stall;
-    if (blanking) {
-        stall = h40 ? (delta * 488u) / 204u : (delta * 488u) / 166u;
-    } else {
-        stall = h40 ? (delta * 488u) / 18u : (delta * 488u) / 16u;
+    int64_t target = end_mclk + sys->frame_mclk0;
+    uint64_t cycles = (uint64_t)((target + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU);
+    int64_t shift = (int64_t)cycles * MD_MCLK_PER_CPU - target;
+    m68k_halt_until(&sys->cpu, cycles, (uint32_t)shift);
+    sys->frame_mclk0 += shift;
+}
+
+/*
+ * Advance the DMA timeline from frame master clock `cycles` to the end of the
+ * current window: the rest of VBlank, or the rest of the current line. Rates
+ * are bytes (or words) per line, following the reference emulator (EXP-0018).
+ */
+static void md_dma_update(md_system_t *sys, int64_t cycles, bool fill_start) {
+    static const uint16_t k_rate[2][2] = { { 16u, 18u }, { 166u, 204u } };
+    const md_vdp_t *vdp = &sys->vdp;
+    bool blank = vdp->in_vblank || (vdp->reg[1] & 0x40u) == 0u;
+    int64_t rate = (int64_t)(k_rate[blank ? 1 : 0][md_h40(sys) ? 1 : 0] >> (sys->dma_type & 1u));
+    if (sys->dma_type == 0u) {
+        if (rate == 166) rate = 161; /* refresh slots lost with the display off */
+        else if (rate == 204) rate = 198;
+    } else if (fill_start) {
+        cycles += 2 * (MD_MCLK_PER_LINE / rate); /* initial data port write */
     }
-    sys->cpu.cycles += stall;
+
+    int64_t dma_cycles = vdp->in_vblank
+        ? (int64_t)(MD_LINES_PER_FRAME - MD_ACTIVE_LINES - 1) * MD_MCLK_PER_LINE - cycles
+        : sys->line_mclk0 + MD_MCLK_PER_LINE - cycles;
+    int64_t units = dma_cycles * rate / MD_MCLK_PER_LINE;
+    if ((int64_t)sys->dma_remaining < units) {
+        units = sys->dma_remaining;
+        dma_cycles = units * MD_MCLK_PER_LINE / rate;
+    }
+    sys->dma_end_mclk = cycles + dma_cycles;
+    if (sys->dma_type < 2u) {
+        md_cpu_wait_until(sys, sys->dma_end_mclk);
+    } else {
+        sys->dma_busy = true;
+    }
+    if (units > 0) {
+        sys->dma_remaining -= (uint32_t)units;
+    }
+}
+
+/* DMA progress at a line start, outside any instruction: apply a halt at once. */
+static void md_dma_line_update(md_system_t *sys, int64_t cycles) {
+    md_dma_update(sys, cycles, false);
+    sys->cpu.cycles += sys->cpu.io_cycles;
+    sys->cpu.io_cycles = 0u;
+}
+
+static void md_bus_after_vdp_write(md_system_t *sys) {
+    if (!sys->vdp.dma_started) {
+        return;
+    }
+    sys->vdp.dma_started = false;
+    sys->dma_type = sys->vdp.dma_started_type;
+    sys->dma_remaining = sys->vdp.dma_started_len;
+    md_dma_update(sys, md_frame_mclk(sys), sys->dma_type == 2u);
 }
 
 static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
@@ -275,7 +377,6 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
     if ((a & 0xE700E0u) == 0xC00000u) {
         uint32_t voff = a & 0x1Fu;
         uint16_t dup = (uint16_t)(((uint16_t)val << 8) | val);
-        uint64_t dma_before = sys->vdp.dma_bytes_total;
         if (voff < 0x04u) {
             md_vdp_data_write16(&sys->vdp, dup);
         } else if (voff < 0x08u) {
@@ -284,7 +385,7 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
         } else if (voff == 0x11u) {
             sys->psg_writes++;
         }
-        md_bus_charge_dma_stall(sys, dma_before);
+        md_bus_after_vdp_write(sys);
     }
 }
 
@@ -321,7 +422,6 @@ static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
     }
     if ((a & 0xE700E0u) == 0xC00000u) {
         uint32_t voff = a & 0x1Fu;
-        uint64_t dma_before = sys->vdp.dma_bytes_total;
         if (voff < 0x04u) {
             md_vdp_data_write16(&sys->vdp, val);
         } else if (voff < 0x08u) {
@@ -330,7 +430,7 @@ static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
         } else if (voff == 0x10u || voff == 0x11u) {
             sys->psg_writes++;
         }
-        md_bus_charge_dma_stall(sys, dma_before);
+        md_bus_after_vdp_write(sys);
     }
 }
 
@@ -348,6 +448,24 @@ static void md_bus_irq_ack(void *ctx, uint8_t level) {
         sys->vdp.hint_pending = false;
     }
     md_bus_sync_irq(sys);
+}
+
+/*
+ * Place the 68000 at its power-on point in the first frame, charge the reset
+ * exception and align the first bus refresh to the 128-cycle grid.
+ */
+static void md_power_on_timing(md_system_t *sys) {
+    sys->frame_mclk0 = (int64_t)sys->cpu.cycles * MD_MCLK_PER_CPU - MD_POWER_ON_MCLK;
+    sys->line_mclk0 = 0;
+    sys->vint_armed = false;
+    sys->dma_remaining = 0u;
+    sys->dma_type = 0u;
+    sys->dma_busy = false;
+    sys->dma_end_mclk = 0;
+    sys->cpu.cycles += MD_RESET_CYCLES;
+    const int64_t grid = (int64_t)MD_REFRESH_PERIOD * MD_MCLK_PER_CPU;
+    int64_t refresh_mclk = (md_frame_mclk(sys) / grid) * grid + grid;
+    sys->cpu.refresh_at = (uint64_t)((refresh_mclk + sys->frame_mclk0) / MD_MCLK_PER_CPU);
 }
 
 void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
@@ -378,7 +496,10 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
     bus.fast_wram = sys->wram;
 
     m68k_init(&sys->cpu, &bus);
+    sys->cpu.refresh_period = MD_REFRESH_PERIOD;
+    sys->cpu.subcycle_units = MD_MCLK_PER_CPU;
     m68k_reset(&sys->cpu);
+    md_power_on_timing(sys);
 }
 
 void md_system_reset(md_system_t *sys) {
@@ -393,9 +514,9 @@ void md_system_reset(md_system_t *sys) {
     sys->z80_ram_writes = 0u;
     sys->ym_writes = 0u;
     sys->psg_writes = 0u;
-    sys->line_cycle = 0u;
     md_vdp_reset(&sys->vdp);
     m68k_reset(&sys->cpu);
+    md_power_on_timing(sys);
 }
 
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask) {
@@ -404,54 +525,78 @@ void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask) {
     }
 }
 
-static void md_run_slice(md_system_t *sys, uint32_t budget, int32_t *carry) {
-    int32_t target = (int32_t)budget - *carry;
-    uint64_t start = sys->cpu.cycles;
-    if (target > 0) {
-        m68k_run(&sys->cpu, (uint32_t)target);
+/* Run the 68000 until the frame-relative master clock reaches target. */
+static void md_run_to(md_system_t *sys, int64_t target_mclk) {
+    int64_t now = md_frame_mclk(sys);
+    if (now < target_mclk) {
+        m68k_run(&sys->cpu, (uint32_t)((target_mclk - now + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU));
     }
-    int32_t ran = (int32_t)(sys->cpu.cycles - start);
-    *carry = ran - target;
 }
 
+static void md_hint_line(md_system_t *sys) {
+    md_vdp_t *vdp = &sys->vdp;
+    if (vdp->hint_counter == 0u) {
+        vdp->hint_counter = vdp->reg[10];
+        vdp->hint_pending = true;
+        md_bus_sync_irq(sys);
+    } else {
+        vdp->hint_counter--;
+    }
+}
+
+/*
+ * One frame starts at line 224 (VBlank) and ends after active line 223,
+ * matching the line schedule of the reference emulator (EXP-0018).
+ */
 void md_system_step_frame(md_system_t *sys) {
-    int32_t carry = 0;
-    for (uint16_t step = 0u; step < 262u; step++) {
-        uint16_t line = (uint16_t)((224u + step) % 262u);
-        sys->vdp.scanline = line;
-        sys->vdp.in_hblank = false;
+    md_vdp_t *vdp = &sys->vdp;
 
-        if (line == 0u) {
-            sys->vdp.in_vblank = false;
-            sys->vdp.vint_pending = false;
-            sys->vdp.hint_pending = false;
-            sys->vdp.hint_counter = sys->vdp.reg[10];
-            md_bus_sync_irq(sys);
-        } else if (line == 224u) {
-            sys->vdp.in_vblank = true;
-            sys->vdp.vint_pending = true;
-            md_bus_sync_irq(sys);
-        }
+    /* Line 224: VBlank starts, VInt follows a fixed delay into the line. */
+    sys->line_mclk0 = 0;
+    vdp->scanline = MD_ACTIVE_LINES;
+    vdp->in_vblank = true;
+    sys->dma_busy = false;
+    if (sys->dma_remaining != 0u) {
+        md_dma_line_update(sys, 0);
+    }
+    if (vdp->hint_counter == 0u) {
+        vdp->hint_pending = true;
+        md_bus_sync_irq(sys);
+    }
+    if (sys->vint_armed) {
+        md_run_to(sys, md_h40(sys) ? MD_VINT_MCLK_H40 : MD_VINT_MCLK_H32);
+        vdp->vint_pending = true;
+        md_bus_sync_irq(sys);
+    }
+    sys->vint_armed = true;
+    md_run_to(sys, MD_MCLK_PER_LINE);
 
-        sys->line_cycle = 0u;
-        md_run_slice(sys, 380u, &carry);
-
-        sys->vdp.in_hblank = true;
-        sys->line_cycle = 380u;
-        if (line < 224u) {
-            if (sys->vdp.hint_counter == 0u) {
-                sys->vdp.hint_counter = sys->vdp.reg[10];
-                if (sys->vdp.reg[0] & 0x10u) {
-                    sys->vdp.hint_pending = true;
-                    md_bus_sync_irq(sys);
-                }
-            } else {
-                sys->vdp.hint_counter--;
+    /* Lines 225..261; the H-Int counter reloads and VBlank ends on line 261. */
+    for (uint16_t line = MD_ACTIVE_LINES + 1u; line < MD_LINES_PER_FRAME; line++) {
+        sys->line_mclk0 = (int64_t)(line - MD_ACTIVE_LINES) * MD_MCLK_PER_LINE;
+        vdp->scanline = line;
+        if (line == MD_LINES_PER_FRAME - 1u) {
+            vdp->hint_counter = vdp->reg[10];
+            vdp->in_vblank = false;
+            if (sys->dma_remaining != 0u) {
+                md_dma_line_update(sys, sys->line_mclk0);
             }
         }
-        md_run_slice(sys, 108u, &carry);
-        sys->vdp.in_hblank = false;
+        md_run_to(sys, sys->line_mclk0 + MD_MCLK_PER_LINE);
     }
 
+    /* Active display, H-Int counted at the start of each line. */
+    for (uint16_t line = 0u; line < MD_ACTIVE_LINES; line++) {
+        sys->line_mclk0 = (int64_t)(MD_LINES_PER_FRAME - MD_ACTIVE_LINES + line) * MD_MCLK_PER_LINE;
+        vdp->scanline = line;
+        if (sys->dma_remaining != 0u) {
+            md_dma_line_update(sys, sys->line_mclk0);
+        }
+        md_hint_line(sys);
+        md_run_to(sys, sys->line_mclk0 + MD_MCLK_PER_LINE);
+    }
+
+    sys->frame_mclk0 += (int64_t)MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
+    sys->dma_end_mclk = 0;
     sys->frame_count++;
 }

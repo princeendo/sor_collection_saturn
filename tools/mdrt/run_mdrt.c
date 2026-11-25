@@ -123,14 +123,39 @@ load_rom(const char *path, uint32_t *out_size)
 int
 main(int argc, char **argv)
 {
+    const char *wram_trace_path = NULL;
+    bool cpu_trace = false;
+    for (;;) {
+        if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
+            wram_trace_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
+            cpu_trace = true;
+            argc -= 1;
+            argv += 1;
+        } else {
+            break;
+        }
+    }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
-        fprintf(stderr, "Usage: %s {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n", argv[0]);
+        fprintf(stderr,
+            "Usage: %s [--wram-trace FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            argv[0]);
         return EXIT_FAILURE;
     }
 
     bool is_japan = strcmp(argv[1], "ntsc-j") == 0;
     const char *rom_path = argv[2];
     const char *run_dir = argv[3];
+    FILE *wram_trace = NULL;
+    if (wram_trace_path != NULL) {
+        wram_trace = fopen(wram_trace_path, "wb");
+        if (wram_trace == NULL) {
+            perror(wram_trace_path);
+            return EXIT_FAILURE;
+        }
+    }
 
     uint32_t rom_size = 0;
     uint8_t *rom = load_rom(rom_path, &rom_size);
@@ -181,6 +206,20 @@ main(int argc, char **argv)
                 ok = false;
                 break;
             }
+            if (cpu_trace) {
+                /* One line per frame on stderr: frame, PC, SR, D0-D7, A0-A7, cycles. */
+                fprintf(stderr, "cpu %u %06X %04X", frame, sys->cpu.pc & 0xFFFFFFu, sys->cpu.sr);
+                for (unsigned r = 0; r < 8u; r++) fprintf(stderr, " %08X", sys->cpu.d[r]);
+                for (unsigned r = 0; r < 8u; r++) fprintf(stderr, " %08X", sys->cpu.a[r]);
+                fprintf(stderr, " %llu\n", (unsigned long long)sys->cpu.cycles);
+            }
+            /* Append 64 KiB of 68000 work RAM in big-endian bus order. */
+            if (wram_trace != NULL &&
+                fwrite(wram, 1, MD_WRAM_SIZE, wram_trace) != MD_WRAM_SIZE) {
+                fprintf(stderr, "Failed writing WRAM trace at frame %u\n", frame);
+                ok = false;
+                break;
+            }
         }
         if (ok) {
             md_render_frame(&sys->vdp, rgb);
@@ -205,6 +244,10 @@ main(int argc, char **argv)
         (unsigned long long)sys->psg_writes,
         sys->cpu.faulted ? 1 : 0);
 
+    if (wram_trace != NULL && fclose(wram_trace) != 0) {
+        perror(wram_trace_path);
+        ok = false;
+    }
     free(rgb);
     free(wram);
     free(sys);

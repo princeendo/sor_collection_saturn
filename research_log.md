@@ -244,3 +244,17 @@ all 294,912 samples per output channel. The offline check rejected
 silence and stale-page controls. The maximum measured refill took
 610 SH-2 FRT ticks. All 71 host tests passed and the prior subsystem
 image rebuilt byte for byte.
+
+## 2026-11-25 — SESSION-0020
+
+Ran `PORT-001` checkpoint 10 in
+[EXP-0018](research/experiments/EXP-0018/README.md). Added per-frame work
+RAM and register traces to both drivers and a trace comparator. The first
+RAM divergence from Genesis Plus GX moved from frame 45 to frame 57 after
+adding M68000 instruction and EA timing, bus refresh delays, the reference
+power-on frame position and line schedule, DMA duration and the DMA-busy
+flag. The AOT build matched the interpreter on all 1,920 frames. A
+one-frame lag remains from Nemesis decompression; VDP FIFO stalls are the
+leading hypothesis. The Saturn image had silently overflowed High WRAM;
+the build now fails on overflow and translates 2,800 instructions. The
+image booted to the narration in muted Mednafen. All 75 host tests passed.

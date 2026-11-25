@@ -43,6 +43,26 @@ struct m68k_s {
     uint32_t fault_pc;
     uint64_t cycles;
     uint64_t instructions;
+    /*
+     * Mega Drive bus refresh: when an instruction starts at or after
+     * refresh_at, it is delayed 2 cycles and refresh_at moves to
+     * refresh_period cycles later. A zero period disables the delay.
+     */
+    uint32_t refresh_period;
+    uint64_t refresh_at;
+    /*
+     * Bus timing hooks. The current time is cycles + io_cycles: io_cycles
+     * holds time not yet folded into cycles (inside an AOT block). Bus code
+     * may move the time forward with m68k_halt_until (a DMA halt). Halts can
+     * end between cycles; subcycle_units sub-cycles make one cycle and the
+     * refresh deadline keeps its sub-cycle position (see m68k_refresh_shift).
+     */
+    uint32_t io_cycles;
+    bool io_in_block;
+    uint32_t io_refresh_shift;
+    uint32_t subcycle_units;
+    uint32_t refresh_slack;
+    uint64_t refresh_adjusted_at;
     m68k_bus_t bus;
     m68k_aot_run_fn aot_run;
 };
@@ -53,5 +73,16 @@ void m68k_set_irq(m68k_t *cpu, uint8_t level);
 void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn);
 uint32_t m68k_step(m68k_t *cpu);
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles);
+
+static inline uint64_t m68k_now(const m68k_t *cpu) {
+    return cpu->cycles + cpu->io_cycles;
+}
+
+/*
+ * Move the current time forward to new_now. shift is the number of sub-cycles
+ * the true end time lies before new_now (0 when it falls on a cycle).
+ */
+void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift);
+void m68k_refresh_shift(m68k_t *cpu, uint64_t *deadline, uint32_t shift);
 
 #endif

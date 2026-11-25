@@ -62,6 +62,17 @@ Record cartridge identities and provenance in the [source catalog](../references
   Binary provenance and measurements are in
   [EXP-0015](../research/experiments/EXP-0015/README.md).
 
+The runtime's timing model in [EXP-0018](../research/experiments/EXP-0018/README.md)
+uses the reference emulator's behavior as a lead. Its source at the revision
+above was read, not copied, for the frame line schedule, VInt delay,
+power-on frame position, bus refresh delay, and DMA rates
+(`core/system.c`, `core/genesis.c`, `core/m68k/m68kcpu.c`,
+`core/vdp_ctrl.c`). Instruction and EA times follow the Motorola M68000
+User's Manual, Section 8. DIVU/DIVS times follow Jorge Cwik's published
+analysis of the 68000 division microcode, which the reference also uses.
+mdrt's implementations are original and are checked against the reference
+by per-frame RAM comparison.
+
 See the [EMU-001 record](../research/experiments/EXP-0001/README.md) for the
 tested executable hashes and build commands.
 

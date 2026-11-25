@@ -45,8 +45,10 @@ mkdir -p "$repo_dir/build"
 output_dir=$(mktemp -d "$repo_dir/build/$program.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
+# The program image, including the cartridge payload, must fit in High WRAM.
+aot_max_insns=${AOT_MAX_INSNS:-2800}
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
-    "$rom_abs" "$output_dir/aot_gen.c" --max-insns 4000
+    "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns"
 
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
@@ -69,6 +71,13 @@ docker run --rm --platform=linux/amd64 --network=none \
         make build NOCOLOR=1
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A "build/$PROGRAM.elf"
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-readelf" -l "build/$PROGRAM.elf"
+        # Fail if any High WRAM section ends past 0x06100000 (the linker does not check).
+        "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A -d "build/$PROGRAM.elf" | awk '"'"'
+            $3 >= 100663296 && $3 < 101711872 { end = $3 + $2; if (end > max) max = end }
+            END {
+                printf "High WRAM end: 0x%08X (limit 0x06100000)\n", max
+                if (max > 101711872) { print "High WRAM overflow" > "/dev/stderr"; exit 1 }
+            }'"'"' 
         rm -f ./rom.bin
     '
 

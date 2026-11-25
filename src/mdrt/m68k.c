@@ -259,6 +259,122 @@ static uint32_t calc_index(m68k_t *cpu, uint16_t ext) {
     return (uint32_t)disp + xval;
 }
 
+/*
+ * Instruction timing follows the M68000 User's Manual, Section 8 (clock
+ * periods, no wait states). Index: 0 Dn, 1 An, 2 (An), 3 (An)+, 4 -(An),
+ * 5 d16(An), 6 d8(An,Xn), 7 abs.W, 8 abs.L, 9 d16(PC), 10 d8(PC,Xn), 11 #imm.
+ */
+static inline uint32_t ea_index(uint8_t ea) {
+    uint8_t mode = (uint8_t)((ea >> 3) & 7u);
+    return (mode < 7u) ? mode : 7u + (ea & 7u);
+}
+
+/* Effective address calculation time (Table 8-1). Long adds one bus cycle. */
+static inline uint32_t ea_time(uint8_t ea, m68k_size_t sz) {
+    static const uint8_t k_bw[12] = { 0u, 0u, 4u, 4u, 6u, 8u, 10u, 8u, 12u, 8u, 10u, 4u };
+    uint32_t idx = ea_index(ea);
+    if (idx >= 12u) return 0u;
+    return k_bw[idx] + ((sz == SZ_L && idx >= 2u) ? 4u : 0u);
+}
+
+/* MOVE destination time: -(An) costs the same as (An) (Tables 8-2, 8-3). */
+static inline uint32_t move_dst_time(uint8_t ea, m68k_size_t sz) {
+    return (ea_index(ea) == 4u) ? ea_time((uint8_t)(0x10u | (ea & 7u)), sz) : ea_time(ea, sz);
+}
+
+/* Control addressing totals (Table 8-11): (An), d16(An), d8(An,Xn), abs.W, abs.L, d16(PC), d8(PC,Xn). */
+enum { CTRL_LEA = 0, CTRL_PEA, CTRL_JMP, CTRL_JSR, CTRL_MOVEM_R, CTRL_MOVEM_M };
+static inline uint32_t ctrl_time(uint8_t ea, unsigned kind) {
+    static const uint8_t k_ctrl[6][12] = {
+        /*           Dn An (An) (An)+ -(An) d16 idx  absW absL pc16 pcidx imm */
+        [CTRL_LEA] = { 0, 0, 4,  0,    0,    8,  12,  8,   12,  8,   12,   0 },
+        [CTRL_PEA] = { 0, 0, 12, 0,    0,    16, 20,  16,  20,  16,  20,   0 },
+        [CTRL_JMP] = { 0, 0, 8,  0,    0,    10, 14,  10,  12,  10,  14,   0 },
+        [CTRL_JSR] = { 0, 0, 16, 0,    0,    18, 22,  18,  20,  18,  22,   0 },
+        [CTRL_MOVEM_R] = { 0, 0, 12, 12, 0,  16, 18,  16,  20,  16,  18,   0 },
+        [CTRL_MOVEM_M] = { 0, 0, 8,  0,  8,  12, 14,  12,  16,  0,   0,    0 },
+    };
+    uint32_t idx = ea_index(ea);
+    return (idx < 12u) ? k_ctrl[kind][idx] : 0u;
+}
+
+/* <ea>,Dn long ALU forms take 8 instead of 6 for register and immediate sources. */
+static inline uint32_t alu_long_to_reg_base(uint8_t ea) {
+    uint32_t idx = ea_index(ea);
+    return (idx <= 1u || idx == 11u) ? 8u : 6u;
+}
+
+static inline uint32_t popcount16(uint32_t v) {
+    v &= 0xFFFFu;
+    uint32_t n = 0u;
+    while (v != 0u) {
+        v &= v - 1u;
+        n++;
+    }
+    return n;
+}
+
+/* MULU: 38 + 2n, n = set bits of the source. MULS: n = 01/10 transitions of source:0. */
+static inline uint32_t mul_time(uint16_t src, bool is_signed) {
+    if (!is_signed) return 38u + 2u * popcount16(src);
+    uint32_t v = (uint32_t)src << 1;
+    return 38u + 2u * popcount16((v ^ (v >> 1)) & 0xFFFFu);
+}
+
+/*
+ * Exact DIVU/DIVS times follow the published microcode analysis of the
+ * non-restoring division loop (see docs/references.md, 68000 division timing).
+ */
+static uint32_t divu_time(uint32_t dividend, uint16_t divisor) {
+    if ((dividend >> 16) >= divisor) return 10u;
+    uint32_t hdivisor = (uint32_t)divisor << 16;
+    uint32_t mcycles = 38u;
+    for (int i = 0; i < 15; i++) {
+        uint32_t temp = dividend;
+        dividend <<= 1;
+        if ((temp & 0x80000000u) != 0u) {
+            dividend -= hdivisor;
+        } else {
+            mcycles += 2u;
+            if (dividend >= hdivisor) {
+                dividend -= hdivisor;
+                mcycles--;
+            }
+        }
+    }
+    return mcycles * 2u;
+}
+
+static uint32_t divs_time(int32_t dividend, int16_t divisor) {
+    uint32_t mcycles = 6u;
+    if (dividend < 0) mcycles++;
+    uint32_t adividend = (dividend < 0) ? (uint32_t)0u - (uint32_t)dividend : (uint32_t)dividend;
+    uint32_t adivisor = (divisor < 0) ? (uint32_t)(-(int32_t)divisor) : (uint32_t)divisor;
+    if ((adividend >> 16) >= adivisor) return (mcycles + 2u) * 2u;
+    uint32_t aquot = adividend / adivisor;
+    mcycles += 55u;
+    if (divisor >= 0) {
+        if (dividend >= 0) mcycles--;
+        else mcycles++;
+    }
+    for (int i = 0; i < 15; i++) {
+        if ((aquot & 0x8000u) == 0u) mcycles++;
+        aquot <<= 1;
+    }
+    return mcycles * 2u;
+}
+
+/*
+ * Long-running instructions (DIVU/DIVS, register shifts and MOVEM.L) let one
+ * refresh slot pass without a delay when their variable part reaches it.
+ * cpu->cycles already includes any refresh delay charged at the fetch.
+ */
+static inline void refresh_skip(m68k_t *cpu, uint32_t variable_cycles) {
+    if (cpu->refresh_period != 0u && cpu->cycles + variable_cycles >= cpu->refresh_at) {
+        cpu->refresh_at += cpu->refresh_period;
+    }
+}
+
 static bool ea_resolve(m68k_t *cpu, uint8_t ea, m68k_size_t sz, uint32_t allow, ea_loc_t *loc) {
     uint8_t mode = (uint8_t)((ea >> 3) & 7u);
     uint8_t reg = (uint8_t)(ea & 7u);
@@ -607,6 +723,12 @@ static uint32_t do_shift(m68k_t *cpu, uint8_t type, bool left, m68k_size_t sz, u
     return val;
 }
 
+/* ADD/SUB/AND/OR <ea>,Dn and Dn,<ea> (Table 8-4). */
+static uint32_t logic_time(uint8_t ea, m68k_size_t sz, bool to_ea) {
+    if (to_ea) return ((sz == SZ_L) ? 12u : 8u) + ea_time(ea, sz);
+    return ((sz == SZ_L) ? alu_long_to_reg_base(ea) : 4u) + ea_time(ea, sz);
+}
+
 static uint32_t exec_group0(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     /* MOVEP */
     if ((op & 0xF138u) == 0x0108u) {
@@ -666,7 +788,11 @@ static uint32_t exec_group0(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (bit_op == 1u) ea_write(cpu, &loc, sz, val ^ bmask);
         else if (bit_op == 2u) ea_write(cpu, &loc, sz, val & ~bmask);
         else if (bit_op == 3u) ea_write(cpu, &loc, sz, val | bmask);
-        return (loc.kind == EA_DN) ? 8u : 12u;
+        if (loc.kind == EA_DN) {
+            if (bit_op == 0u) return 6u;
+            return ((bit_op == 2u) ? 8u : 6u) + ((bit >= 16u) ? 2u : 0u);
+        }
+        return ((bit_op == 0u) ? 4u : 8u) + ea_time(ea, SZ_B);
     }
 
     /* Static bit op: BTST/BCHG/BCLR/BSET #imm, <ea> */
@@ -687,7 +813,11 @@ static uint32_t exec_group0(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (bit_op == 1u) ea_write(cpu, &loc, sz, val ^ bmask);
         else if (bit_op == 2u) ea_write(cpu, &loc, sz, val & ~bmask);
         else if (bit_op == 3u) ea_write(cpu, &loc, sz, val | bmask);
-        return (loc.kind == EA_DN) ? 10u : 14u;
+        if (loc.kind == EA_DN) {
+            if (bit_op == 0u) return 10u;
+            return ((bit_op == 2u) ? 12u : 10u) + ((bit >= 16u) ? 2u : 0u);
+        }
+        return ((bit_op == 0u) ? 8u : 12u) + ea_time(ea, SZ_B);
     }
 
     /* CCR / SR immediate variants */
@@ -760,7 +890,12 @@ static uint32_t exec_group0(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     default:
         return fault_op(cpu, op, op_pc);
     }
-    return (sz == SZ_L) ? 16u : 8u;
+    if (loc.kind == EA_DN) {
+        if (sz != SZ_L) return 8u;
+        return (kind == 6u) ? 14u : 16u;
+    }
+    if (kind == 6u) return ((sz == SZ_L) ? 12u : 8u) + ea_time((uint8_t)(op & 0x3Fu), sz);
+    return ((sz == SZ_L) ? 20u : 12u) + ea_time((uint8_t)(op & 0x3Fu), sz);
 }
 
 static uint32_t exec_move(m68k_t *cpu, uint16_t op, uint32_t op_pc, m68k_size_t sz) {
@@ -776,14 +911,14 @@ static uint32_t exec_move(m68k_t *cpu, uint16_t op, uint32_t op_pc, m68k_size_t 
     if (dst_mode == 1u) {
         if (sz == SZ_B) return fault_op(cpu, op, op_pc);
         cpu->a[dst_reg] = (sz == SZ_W) ? sign_extend(val, SZ_W) : val;
-        return (sz == SZ_L) ? 12u : 8u;
+        return 4u + ea_time(src_ea, sz);
     }
 
     ea_loc_t dst_loc;
     if (!ea_resolve(cpu, dst_ea, sz, EA_DATA_ALT, &dst_loc)) return fault_op(cpu, op, op_pc);
     ea_write(cpu, &dst_loc, sz, val);
     set_nz_vc0(cpu, val, sz);
-    return (sz == SZ_L) ? 12u : 8u;
+    return 4u + ea_time(src_ea, sz) + move_dst_time(dst_ea, sz);
 }
 
 static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
@@ -799,14 +934,15 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         int16_t val = (int16_t)(cpu->d[(op >> 9) & 7u] & 0xFFFFu);
         cpu->sr &= (uint16_t)~(SR_N | SR_Z | SR_V | SR_C);
         if (val == 0) cpu->sr |= SR_Z;
+        uint32_t ea_cyc = ea_time((uint8_t)(op & 0x3Fu), SZ_W);
         if (val < 0) {
             cpu->sr |= SR_N;
-            return raise_exception(cpu, 6u, cpu->pc, 40u);
+            return raise_exception(cpu, 6u, cpu->pc, 40u + ea_cyc);
         }
         if (val > bound) {
-            return raise_exception(cpu, 6u, cpu->pc, 40u);
+            return raise_exception(cpu, 6u, cpu->pc, 40u + ea_cyc);
         }
-        return 10u;
+        return 10u + ea_cyc;
     }
 
     /* LEA <ea>, An */
@@ -814,7 +950,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         ea_loc_t loc;
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_L, EA_CTRL, &loc)) return fault_op(cpu, op, op_pc);
         cpu->a[(op >> 9) & 7u] = loc.addr;
-        return 8u;
+        return ctrl_time((uint8_t)(op & 0x3Fu), CTRL_LEA);
     }
 
     /* MOVE from SR / to CCR / to SR */
@@ -822,14 +958,14 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         ea_loc_t loc;
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_W, EA_DATA_ALT, &loc)) return fault_op(cpu, op, op_pc);
         ea_write(cpu, &loc, SZ_W, cpu->sr);
-        return (loc.kind == EA_DN) ? 6u : 12u;
+        return (loc.kind == EA_DN) ? 6u : 8u + ea_time((uint8_t)(op & 0x3Fu), SZ_W);
     }
     if ((op & 0xFFC0u) == 0x44C0u) {
         ea_loc_t loc;
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_W, EA_DATA, &loc)) return fault_op(cpu, op, op_pc);
         uint16_t v = (uint16_t)(ea_read(cpu, &loc, SZ_W) & SR_CCR_MASK);
         set_sr(cpu, (uint16_t)((cpu->sr & (uint16_t)~SR_CCR_MASK) | v));
-        return 12u;
+        return 12u + ea_time((uint8_t)(op & 0x3Fu), SZ_W);
     }
     if ((op & 0xFFC0u) == 0x46C0u) {
         if ((cpu->sr & SR_S) == 0u) return raise_exception(cpu, 8u, op_pc, 34u);
@@ -837,7 +973,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_W, EA_DATA, &loc)) return fault_op(cpu, op, op_pc);
         uint16_t v = (uint16_t)ea_read(cpu, &loc, SZ_W);
         set_sr(cpu, v);
-        return 12u;
+        return 12u + ea_time((uint8_t)(op & 0x3Fu), SZ_W);
     }
 
     /* NEGX / CLR / NEG / NOT */
@@ -863,7 +999,8 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
             }
             ea_write(cpu, &loc, sz, res);
         }
-        return (loc.kind == EA_DN) ? ((sz == SZ_L) ? 6u : 4u) : 12u;
+        if (loc.kind == EA_DN) return (sz == SZ_L) ? 6u : 4u;
+        return ((sz == SZ_L) ? 12u : 8u) + ea_time((uint8_t)(op & 0x3Fu), sz);
     }
 
     /* NBCD */
@@ -873,7 +1010,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         uint8_t v = (uint8_t)ea_read(cpu, &loc, SZ_B);
         uint8_t res = bcd_sub(cpu, 0u, v);
         ea_write(cpu, &loc, SZ_B, res);
-        return (loc.kind == EA_DN) ? 6u : 8u;
+        return (loc.kind == EA_DN) ? 6u : 8u + ea_time((uint8_t)(op & 0x3Fu), SZ_B);
     }
 
     /* SWAP / PEA */
@@ -890,7 +1027,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_L, EA_CTRL, &loc)) return fault_op(cpu, op, op_pc);
         cpu->a[7] -= 4u;
         write32(cpu, cpu->a[7], loc.addr);
-        return 12u;
+        return ctrl_time((uint8_t)(op & 0x3Fu), CTRL_PEA);
     }
 
     /* EXT.W / EXT.L */
@@ -968,7 +1105,9 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
                 cpu->a[reg] = addr;
             }
         }
-        return 12u + count * ((sz == SZ_L) ? 8u : 4u);
+        if (sz == SZ_L) refresh_skip(cpu, count * 8u);
+        return ctrl_time(ea, to_reg ? CTRL_MOVEM_R : CTRL_MOVEM_M) +
+               count * ((sz == SZ_L) ? 8u : 4u);
     }
 
     /* TST / TAS */
@@ -979,7 +1118,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
             uint8_t v = (uint8_t)ea_read(cpu, &loc, SZ_B);
             set_nz_vc0(cpu, v, SZ_B);
             ea_write(cpu, &loc, SZ_B, v | 0x80u);
-            return (loc.kind == EA_DN) ? 4u : 14u;
+            return (loc.kind == EA_DN) ? 4u : 10u + ea_time((uint8_t)(op & 0x3Fu), SZ_B);
         }
         m68k_size_t sz;
         if (!decode_sz2((uint8_t)(op >> 6), &sz)) return fault_op(cpu, op, op_pc);
@@ -987,7 +1126,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), sz, EA_DATA_ALT, &loc)) return fault_op(cpu, op, op_pc);
         uint32_t v = ea_read(cpu, &loc, sz);
         set_nz_vc0(cpu, v, sz);
-        return (loc.kind == EA_DN) ? 4u : 8u;
+        return 4u + ea_time((uint8_t)(op & 0x3Fu), sz);
     }
 
     /* TRAP / LINK / UNLK / MOVE USP / RESET / NOP / STOP / RTE / RTS / TRAPV / RTR */
@@ -1064,13 +1203,13 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         cpu->a[7] -= 4u;
         write32(cpu, cpu->a[7], cpu->pc);
         cpu->pc = loc.addr;
-        return 16u;
+        return ctrl_time((uint8_t)(op & 0x3Fu), CTRL_JSR);
     }
     if ((op & 0xFFC0u) == 0x4EC0u) {
         ea_loc_t loc;
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_L, EA_CTRL, &loc)) return fault_op(cpu, op, op_pc);
         cpu->pc = loc.addr;
-        return 8u;
+        return ctrl_time((uint8_t)(op & 0x3Fu), CTRL_JMP);
     }
 
     return fault_op(cpu, op, op_pc);
@@ -1097,8 +1236,10 @@ static uint32_t exec_group5(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         /* Scc */
         ea_loc_t loc;
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_B, EA_DATA_ALT, &loc)) return fault_op(cpu, op, op_pc);
-        ea_write(cpu, &loc, SZ_B, eval_cc(cpu, cc) ? 0xFFu : 0x00u);
-        return (loc.kind == EA_DN) ? 4u : 8u;
+        bool cond = eval_cc(cpu, cc);
+        ea_write(cpu, &loc, SZ_B, cond ? 0xFFu : 0x00u);
+        if (loc.kind == EA_DN) return cond ? 6u : 4u;
+        return 8u + ea_time((uint8_t)(op & 0x3Fu), SZ_B);
     }
 
     /* ADDQ / SUBQ */
@@ -1119,14 +1260,16 @@ static uint32_t exec_group5(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     uint32_t res = is_sub ? alu_sub(cpu, dst, imm, sz, false, false, true)
                           : alu_add(cpu, dst, imm, sz, false, false, true);
     ea_write(cpu, &loc, sz, res);
-    return (loc.kind == EA_DN) ? ((sz == SZ_L) ? 8u : 4u) : 12u;
+    if (loc.kind == EA_DN) return (sz == SZ_L) ? 8u : 4u;
+    return ((sz == SZ_L) ? 12u : 8u) + ea_time((uint8_t)(op & 0x3Fu), sz);
 }
 
 static uint32_t exec_group6(m68k_t *cpu, uint16_t op) {
     uint8_t cc = (uint8_t)((op >> 8) & 0x0Fu);
     uint32_t base_pc = cpu->pc;
     int32_t disp = (int8_t)(op & 0xFFu);
-    if (disp == 0) {
+    bool word_disp = disp == 0;
+    if (word_disp) {
         disp = (int16_t)fetch16(cpu);
     }
     if (cc == 1u) { /* BSR */
@@ -1139,7 +1282,7 @@ static uint32_t exec_group6(m68k_t *cpu, uint16_t op) {
         cpu->pc = base_pc + (uint32_t)disp;
         return 10u;
     }
-    return 8u;
+    return word_disp ? 12u : 8u;
 }
 
 static uint32_t exec_group8(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
@@ -1168,39 +1311,46 @@ static uint32_t exec_group8(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         ea_loc_t loc;
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_W, EA_DATA, &loc)) return fault_op(cpu, op, op_pc);
         uint16_t raw_div = (uint16_t)ea_read(cpu, &loc, SZ_W);
+        uint32_t ea_cyc = ea_time((uint8_t)(op & 0x3Fu), SZ_W);
         if (raw_div == 0u) {
             cpu->sr &= (uint16_t)~SR_C;
-            return raise_exception(cpu, 5u, cpu->pc, 38u);
+            return raise_exception(cpu, 5u, cpu->pc, 38u + ea_cyc);
         }
         if (!is_signed) {
             uint32_t dividend = cpu->d[dn];
+            uint32_t div_cyc = divu_time(dividend, raw_div);
+            uint32_t cyc = div_cyc + ea_cyc;
             uint32_t q = dividend / raw_div;
             uint32_t r = dividend % raw_div;
+            if (q <= 0xFFFFu) refresh_skip(cpu, div_cyc);
             if (q > 0xFFFFu) {
                 cpu->sr = (uint16_t)((cpu->sr & (uint16_t)~SR_C) | SR_V);
-                return 140u;
+                return cyc;
             }
             cpu->d[dn] = ((r & 0xFFFFu) << 16) | (q & 0xFFFFu);
             set_nz_vc0(cpu, q, SZ_W);
-            return 140u;
+            return cyc;
         } else {
             int32_t dividend = (int32_t)cpu->d[dn];
             int16_t div16 = (int16_t)raw_div;
+            uint32_t div_cyc = divs_time(dividend, div16);
+            uint32_t cyc = div_cyc + ea_cyc;
+            refresh_skip(cpu, div_cyc);
             if (dividend == INT32_MIN && div16 == -1) {
                 cpu->sr = (uint16_t)((cpu->sr & (uint16_t)~SR_C) | SR_V);
-                return 158u;
+                return cyc;
             }
             int32_t q = dividend / div16;
             int32_t r = dividend % div16;
             if (q < -32768 || q > 32767) {
                 cpu->sr = (uint16_t)((cpu->sr & (uint16_t)~SR_C) | SR_V);
-                return 158u;
+                return cyc;
             }
             uint16_t q16 = (uint16_t)(int16_t)q;
             uint16_t r16 = (uint16_t)(int16_t)r;
             cpu->d[dn] = ((uint32_t)r16 << 16) | q16;
             set_nz_vc0(cpu, q16, SZ_W);
-            return 158u;
+            return cyc;
         }
     }
 
@@ -1221,7 +1371,7 @@ static uint32_t exec_group8(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         ea_write(cpu, &dloc, sz, res);
     }
     set_nz_vc0(cpu, res, sz);
-    return (sz == SZ_L) ? 8u : 4u;
+    return logic_time((uint8_t)(op & 0x3Fu), sz, to_ea);
 }
 
 static uint32_t exec_add_sub(m68k_t *cpu, uint16_t op, uint32_t op_pc, bool is_add) {
@@ -1237,7 +1387,8 @@ static uint32_t exec_add_sub(m68k_t *cpu, uint16_t op, uint32_t op_pc, bool is_a
         if (sz == SZ_W) src = sign_extend(src, SZ_W);
         if (is_add) cpu->a[reg] += src;
         else cpu->a[reg] -= src;
-        return 8u;
+        uint8_t ea = (uint8_t)(op & 0x3Fu);
+        return ((sz == SZ_W) ? 8u : alu_long_to_reg_base(ea)) + ea_time(ea, sz);
     }
 
     /* ADDX / SUBX */
@@ -1287,7 +1438,7 @@ static uint32_t exec_add_sub(m68k_t *cpu, uint16_t op, uint32_t op_pc, bool is_a
         ea_loc_t dloc = { .kind = EA_DN, .reg = reg, .addr = 0u, .imm = 0u };
         ea_write(cpu, &dloc, sz, res);
     }
-    return (sz == SZ_L) ? 8u : 4u;
+    return logic_time((uint8_t)(op & 0x3Fu), sz, to_ea);
 }
 
 static uint32_t exec_groupB(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
@@ -1302,7 +1453,7 @@ static uint32_t exec_groupB(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         uint32_t src = ea_read(cpu, &loc, sz);
         if (sz == SZ_W) src = sign_extend(src, SZ_W);
         (void)alu_sub(cpu, cpu->a[reg], src, SZ_L, false, false, false);
-        return 6u;
+        return 6u + ea_time((uint8_t)(op & 0x3Fu), sz);
     }
 
     m68k_size_t sz;
@@ -1313,7 +1464,7 @@ static uint32_t exec_groupB(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), sz, EA_ALL, &loc)) return fault_op(cpu, op, op_pc);
         uint32_t src = ea_read(cpu, &loc, sz);
         (void)alu_sub(cpu, cpu->d[reg], src, sz, false, false, false);
-        return (sz == SZ_L) ? 6u : 4u;
+        return ((sz == SZ_L) ? 6u : 4u) + ea_time((uint8_t)(op & 0x3Fu), sz);
     }
 
     /* CMPM */
@@ -1337,7 +1488,8 @@ static uint32_t exec_groupB(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     uint32_t res = ea_read(cpu, &loc, sz) ^ (cpu->d[reg] & size_mask(sz));
     ea_write(cpu, &loc, sz, res);
     set_nz_vc0(cpu, res, sz);
-    return (loc.kind == EA_DN) ? ((sz == SZ_L) ? 8u : 4u) : 12u;
+    if (loc.kind == EA_DN) return (sz == SZ_L) ? 8u : 4u;
+    return ((sz == SZ_L) ? 12u : 8u) + ea_time((uint8_t)(op & 0x3Fu), sz);
 }
 
 static uint32_t exec_groupC(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
@@ -1375,7 +1527,7 @@ static uint32_t exec_groupC(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         }
         cpu->d[dn] = res;
         set_nz_vc0(cpu, res, SZ_L);
-        return 70u;
+        return mul_time(src, is_signed) + ea_time((uint8_t)(op & 0x3Fu), SZ_W);
     }
 
     /* EXG */
@@ -1421,7 +1573,7 @@ static uint32_t exec_groupC(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         ea_write(cpu, &dloc, sz, res);
     }
     set_nz_vc0(cpu, res, sz);
-    return (sz == SZ_L) ? 8u : 4u;
+    return logic_time((uint8_t)(op & 0x3Fu), sz, to_ea);
 }
 
 static uint32_t exec_groupE(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
@@ -1434,7 +1586,7 @@ static uint32_t exec_groupE(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         uint32_t val = ea_read(cpu, &loc, SZ_W);
         uint32_t res = do_shift(cpu, type, left, SZ_W, val, 1u);
         ea_write(cpu, &loc, SZ_W, res);
-        return 8u;
+        return 8u + ea_time((uint8_t)(op & 0x3Fu), SZ_W);
     }
 
     m68k_size_t sz;
@@ -1445,6 +1597,7 @@ static uint32_t exec_groupE(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     uint32_t count;
     if (op & 0x0020u) {
         count = cpu->d[(op >> 9) & 7u] & 63u;
+        if (count != 0u) refresh_skip(cpu, 2u * count);
     } else {
         count = (op >> 9) & 7u;
         if (count == 0u) count = 8u;
@@ -1466,9 +1619,14 @@ void m68k_init(m68k_t *cpu, const m68k_bus_t *bus) {
 void m68k_reset(m68k_t *cpu) {
     m68k_bus_t saved_bus = cpu->bus;
     m68k_aot_run_fn saved_aot = cpu->aot_run;
+    uint32_t saved_refresh_period = cpu->refresh_period;
+    uint32_t saved_subcycle_units = cpu->subcycle_units;
     memset(cpu, 0, sizeof(*cpu));
     cpu->bus = saved_bus;
     cpu->aot_run = saved_aot;
+    cpu->refresh_period = saved_refresh_period;
+    cpu->subcycle_units = saved_subcycle_units;
+    cpu->refresh_adjusted_at = UINT64_MAX;
     cpu->sr = 0x2700u;
     cpu->ssp = read32(cpu, 0u);
     cpu->a[7] = cpu->ssp;
@@ -1561,23 +1719,30 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
 
     set_nz_vc0(cpu, val, sz);
 
-    uint32_t full = remaining / 18u;
-    uint32_t rem = remaining - full * 18u;
-    uint32_t total_cyc;
-    uint32_t insns;
-    if (rem == 0u) {
-        total_cyc = full * 18u;
-        insns = full * 2u;
-        cpu->pc = pc;
-    } else if (rem <= 8u) {
-        total_cyc = full * 18u + 8u;
-        insns = full * 2u + 1u;
-        cpu->pc = pc + len1;
-    } else {
-        total_cyc = (full + 1u) * 18u;
-        insns = (full + 1u) * 2u;
-        cpu->pc = pc;
+    /*
+     * Alternate TST <abs> and a taken BNE.S/BEQ.S (10 cycles) until the budget
+     * is reached, applying bus refresh delays exactly as m68k_step would. No
+     * memory changes while the CPU spins, so only time and PC advance.
+     */
+    const uint32_t cost[2] = { 4u + ea_time((uint8_t)(op1 & 0x3Fu), sz), 10u };
+    uint64_t cycles = cpu->cycles;
+    uint64_t refresh_at = cpu->refresh_at;
+    uint32_t total_cyc = 0u;
+    uint32_t insns = 0u;
+    uint32_t next = 0u;
+    while (total_cyc < remaining) {
+        uint32_t c = cost[next];
+        if (cpu->refresh_period != 0u && cycles >= refresh_at) {
+            refresh_at = cycles + cpu->refresh_period;
+            c += 2u;
+        }
+        cycles += c;
+        total_cyc += c;
+        insns++;
+        next ^= 1u;
     }
+    cpu->pc = (next != 0u) ? pc + len1 : pc;
+    cpu->refresh_at = refresh_at;
 
     cpu->cycles += total_cyc;
     cpu->instructions += insns;
@@ -1617,6 +1782,12 @@ uint32_t m68k_step(m68k_t *cpu) {
     uint32_t op_pc = cpu->pc;
     uint16_t op = fetch16(cpu);
     uint32_t cyc = 0u;
+    uint32_t refresh = 0u;
+    if (cpu->refresh_period != 0u && cpu->cycles >= cpu->refresh_at) {
+        cpu->refresh_at = cpu->cycles + cpu->refresh_period;
+        cpu->cycles += 2u;
+        refresh = 2u;
+    }
 
     switch (op >> 12) {
     case 0x0: cyc = exec_group0(cpu, op, op_pc); break;
@@ -1649,29 +1820,65 @@ uint32_t m68k_step(m68k_t *cpu) {
 
     if (!cpu->faulted) {
         cpu->instructions++;
-        cpu->cycles += cyc;
+        cpu->cycles += cpu->io_cycles + cyc;
     }
-    return cyc;
+    uint32_t io = cpu->io_cycles;
+    cpu->io_cycles = 0u;
+    return cyc + refresh + io;
 }
 
+void m68k_refresh_shift(m68k_t *cpu, uint64_t *deadline, uint32_t shift) {
+    if (cpu->refresh_period == 0u || shift == 0u || cpu->subcycle_units == 0u) {
+        return;
+    }
+    int64_t u = (int64_t)cpu->subcycle_units;
+    uint32_t slack = (*deadline == cpu->refresh_adjusted_at) ? cpu->refresh_slack : 0u;
+    int64_t need = (int64_t)*deadline * u - (int64_t)slack + (int64_t)shift;
+    uint64_t at = (uint64_t)((need + u - 1) / u);
+    cpu->refresh_slack = (uint32_t)((int64_t)at * u - need);
+    cpu->refresh_adjusted_at = at;
+    *deadline = at;
+}
+
+void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift) {
+    if (new_now <= m68k_now(cpu)) {
+        return;
+    }
+    cpu->io_cycles = (uint32_t)(new_now - cpu->cycles);
+    if (cpu->io_in_block) {
+        cpu->io_refresh_shift = shift;
+    } else {
+        m68k_refresh_shift(cpu, &cpu->refresh_at, shift);
+    }
+}
+
+/*
+ * Run until cpu->cycles reaches its starting value plus target_cycles. Bus
+ * stalls charged directly to cpu->cycles (VDP DMA) count toward the target.
+ */
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
-    uint32_t total = 0u;
-    while (total < target_cycles && !cpu->faulted) {
+    const uint64_t start = cpu->cycles;
+    const uint64_t end = start + target_cycles;
+    while (cpu->cycles < end && !cpu->faulted) {
+        uint32_t rem = (uint32_t)(end - cpu->cycles);
         uint32_t step = 0u;
         if (!cpu->stopped && !m68k_irq_ready(cpu)) {
-            uint32_t rem = target_cycles - total;
             if (cpu->aot_run != NULL) {
                 step = cpu->aot_run(cpu, rem);
             }
-            if (step == 0u && total < target_cycles && !cpu->faulted && !cpu->stopped && !m68k_irq_ready(cpu)) {
-                step = try_idle_spin_skip(cpu, target_cycles - total);
+            if (step == 0u && cpu->cycles < end && !cpu->faulted && !cpu->stopped && !m68k_irq_ready(cpu)) {
+                step = try_idle_spin_skip(cpu, (uint32_t)(end - cpu->cycles));
             }
+        }
+        if (step == 0u && cpu->stopped && !m68k_irq_ready(cpu)) {
+            /* A stopped CPU idles until the end of the budget. */
+            cpu->cycles = end;
+            break;
         }
         if (step == 0u) {
             step = m68k_step(cpu);
             if (step == 0u) break;
         }
-        total += step;
     }
-    return total;
+    return (uint32_t)(cpu->cycles - start);
 }

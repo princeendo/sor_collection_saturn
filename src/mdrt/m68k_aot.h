@@ -47,7 +47,12 @@ static inline bool aot_irq_ready(const m68k_t *cpu) {
     return cpu->irq_level != 0u && (cpu->irq_level == 7u || cpu->irq_level > mask);
 }
 
-AOT_HELPER uint8_t aot_r8(m68k_t *cpu, uint32_t addr) {
+/*
+ * Memory helpers take the block's elapsed cycles. Only the MMIO path uses
+ * them: it publishes the instruction start time in io_cycles for the bus.
+ * Writes return the elapsed cycles, which a DMA halt may have advanced.
+ */
+AOT_HELPER uint8_t aot_r8(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
     if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
         return cpu->bus.fast_rom[a];
@@ -55,10 +60,13 @@ AOT_HELPER uint8_t aot_r8(m68k_t *cpu, uint32_t addr) {
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
         return cpu->bus.fast_wram[a & 0xFFFFu];
     }
-    return cpu->bus.read8(cpu->bus.bus_ctx, a);
+    cpu->io_cycles = cyc;
+    uint8_t v = cpu->bus.read8(cpu->bus.bus_ctx, a);
+    cpu->io_cycles = 0u;
+    return v;
 }
 
-AOT_HELPER uint16_t aot_r16(m68k_t *cpu, uint32_t addr) {
+AOT_HELPER uint16_t aot_r16(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
     if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
         if ((a + 1u) < cpu->bus.fast_rom_size) {
@@ -73,10 +81,13 @@ AOT_HELPER uint16_t aot_r16(m68k_t *cpu, uint32_t addr) {
         }
         return (uint16_t)(((uint16_t)cpu->bus.fast_wram[0xFFFFu] << 8) | cpu->bus.fast_wram[0]);
     }
-    return cpu->bus.read16(cpu->bus.bus_ctx, a);
+    cpu->io_cycles = cyc;
+    uint16_t v = cpu->bus.read16(cpu->bus.bus_ctx, a);
+    cpu->io_cycles = 0u;
+    return v;
 }
 
-AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr) {
+AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
     if ((a + 3u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
         const uint8_t *p = cpu->bus.fast_rom + a;
@@ -88,36 +99,52 @@ AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr) {
             const uint8_t *p = cpu->bus.fast_wram + off;
             return ((uint32_t)aot_be_r16(p) << 16) | aot_be_r16(p + 2u);
         }
-        return ((uint32_t)aot_r16(cpu, a) << 16) | aot_r16(cpu, a + 2u);
+        return ((uint32_t)aot_r16(cpu, a, cyc) << 16) | aot_r16(cpu, a + 2u, cyc);
     }
-    return cpu->bus.read32(cpu->bus.bus_ctx, a);
+    cpu->io_cycles = cyc;
+    uint32_t v = cpu->bus.read32(cpu->bus.bus_ctx, a);
+    cpu->io_cycles = 0u;
+    return v;
 }
 
-AOT_HELPER void aot_w8(m68k_t *cpu, uint32_t addr, uint8_t val) {
+/* Publish the time for an MMIO write and adopt any DMA halt it causes. */
+#define AOT_IO_WRITE(call)                         \
+    do {                                           \
+        cpu->io_cycles = cyc;                      \
+        cpu->io_in_block = true;                   \
+        call;                                      \
+        cpu->io_in_block = false;                  \
+        cyc = cpu->io_cycles;                      \
+        cpu->io_cycles = 0u;                       \
+    } while (0)
+
+AOT_HELPER uint32_t aot_w8(m68k_t *cpu, uint32_t addr, uint8_t val, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
         cpu->bus.fast_wram[a & 0xFFFFu] = val;
-        return;
+        return cyc;
     }
-    cpu->bus.write8(cpu->bus.bus_ctx, a, val);
+    AOT_IO_WRITE(cpu->bus.write8(cpu->bus.bus_ctx, a, val));
+    return cyc;
 }
 
-AOT_HELPER void aot_w16(m68k_t *cpu, uint32_t addr, uint16_t val) {
+AOT_HELPER uint32_t aot_w16(m68k_t *cpu, uint32_t addr, uint16_t val, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
         uint32_t off = a & 0xFFFFu;
         if (off != 0xFFFFu) {
             aot_be_w16(cpu->bus.fast_wram + off, val);
-            return;
+            return cyc;
         }
         cpu->bus.fast_wram[0xFFFFu] = (uint8_t)(val >> 8);
         cpu->bus.fast_wram[0] = (uint8_t)(val & 0xFFu);
-        return;
+        return cyc;
     }
-    cpu->bus.write16(cpu->bus.bus_ctx, a, val);
+    AOT_IO_WRITE(cpu->bus.write16(cpu->bus.bus_ctx, a, val));
+    return cyc;
 }
 
-AOT_HELPER void aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val) {
+AOT_HELPER uint32_t aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
         uint32_t off = a & 0xFFFFu;
@@ -125,13 +152,13 @@ AOT_HELPER void aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val) {
             uint8_t *p = cpu->bus.fast_wram + off;
             aot_be_w16(p, (uint16_t)(val >> 16));
             aot_be_w16(p + 2u, (uint16_t)(val & 0xFFFFu));
-            return;
+            return cyc;
         }
-        aot_w16(cpu, a, (uint16_t)(val >> 16));
-        aot_w16(cpu, a + 2u, (uint16_t)(val & 0xFFFFu));
-        return;
+        cyc = aot_w16(cpu, a, (uint16_t)(val >> 16), cyc);
+        return aot_w16(cpu, a + 2u, (uint16_t)(val & 0xFFFFu), cyc);
     }
-    cpu->bus.write32(cpu->bus.bus_ctx, a, val);
+    AOT_IO_WRITE(cpu->bus.write32(cpu->bus.bus_ctx, a, val));
+    return cyc;
 }
 
 AOT_HELPER void aot_nz(m68k_t *cpu, uint32_t val, uint8_t sz) {
@@ -227,7 +254,7 @@ static inline void aot_cmp_l(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_sub(
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((__always_inline__))
 #endif
-static inline void aot_addq_w_mem(m68k_t *cpu, uint32_t addr, uint8_t increment) {
+static inline uint32_t aot_addq_w_mem(m68k_t *cpu, uint32_t addr, uint8_t increment, uint32_t cyc) {
     const uint32_t address = addr & 0x00FFFFFFu;
     const uint16_t offset = (uint16_t)address;
     if (address >= 0xE00000u && offset != 0xFFFFu && cpu->bus.fast_wram != NULL &&
@@ -237,13 +264,13 @@ static inline void aot_addq_w_mem(m68k_t *cpu, uint32_t addr, uint8_t increment)
         const uint16_t sum = (uint16_t)aot_add_value(cpu, value, increment, 2u,
                                                     false, false, true);
         aot_be_w16(word, sum);
-        return;
+        return cyc;
     }
 
     /* Preserve the bus access order and the existing wrapped-word behavior. */
-    const uint16_t value = aot_r16(cpu, addr);
+    const uint16_t value = aot_r16(cpu, addr, cyc);
     const uint16_t sum = (uint16_t)aot_add_w(cpu, value, increment);
-    aot_w16(cpu, addr, sum);
+    return aot_w16(cpu, addr, sum, cyc);
 }
 
 AOT_HELPER bool aot_cond(uint16_t sr, uint8_t cc) {
@@ -354,10 +381,9 @@ AOT_HELPER uint32_t aot_shift(
 
 AOT_HELPER uint32_t aot_movem_store(
     m68k_t *cpu, uint16_t mask, uint8_t ea_mode, uint8_t ea_reg,
-    uint32_t base_addr, bool is_long
+    uint32_t base_addr, bool is_long, uint32_t cyc
 ) {
     uint32_t step = is_long ? 4u : 2u;
-    uint32_t count = 0u;
     if (ea_mode == 4u) {
         uint32_t orig_an = cpu->a[ea_reg];
         uint32_t addr = orig_an;
@@ -366,9 +392,8 @@ AOT_HELPER uint32_t aot_movem_store(
             uint32_t r = 15u - i;
             addr -= step;
             uint32_t val = (r < 8u) ? cpu->d[r] : ((r - 8u == ea_reg) ? orig_an : cpu->a[r - 8u]);
-            if (is_long) aot_w32(cpu, addr, val);
-            else aot_w16(cpu, addr, (uint16_t)(val & 0xFFFFu));
-            count++;
+            if (is_long) cyc = aot_w32(cpu, addr, val, cyc);
+            else cyc = aot_w16(cpu, addr, (uint16_t)(val & 0xFFFFu), cyc);
         }
         cpu->a[ea_reg] = addr;
     } else {
@@ -376,42 +401,84 @@ AOT_HELPER uint32_t aot_movem_store(
         for (uint32_t i = 0u; i < 16u; i++) {
             if ((mask & (1u << i)) == 0u) continue;
             uint32_t val = (i < 8u) ? cpu->d[i] : cpu->a[i - 8u];
-            if (is_long) aot_w32(cpu, addr, val);
-            else aot_w16(cpu, addr, (uint16_t)(val & 0xFFFFu));
+            if (is_long) cyc = aot_w32(cpu, addr, val, cyc);
+            else cyc = aot_w16(cpu, addr, (uint16_t)(val & 0xFFFFu), cyc);
             addr += step;
-            count++;
         }
     }
-    return 12u + count * (is_long ? 8u : 4u);
+    return cyc;
 }
 
-AOT_HELPER uint32_t aot_movem_load(
+AOT_HELPER void aot_movem_load(
     m68k_t *cpu, uint16_t mask, uint8_t ea_mode, uint8_t ea_reg,
-    uint32_t base_addr, bool is_long
+    uint32_t base_addr, bool is_long, uint32_t cyc
 ) {
     uint32_t step = is_long ? 4u : 2u;
-    uint32_t count = 0u;
     uint32_t addr = base_addr;
     for (uint32_t i = 0u; i < 16u; i++) {
         if ((mask & (1u << i)) == 0u) continue;
         uint32_t val = is_long
-            ? aot_r32(cpu, addr)
-            : (uint32_t)(int32_t)(int16_t)aot_r16(cpu, addr);
+            ? aot_r32(cpu, addr, cyc)
+            : (uint32_t)(int32_t)(int16_t)aot_r16(cpu, addr, cyc);
         addr += step;
         if (i < 8u) cpu->d[i] = val;
         else cpu->a[i - 8u] = val;
-        count++;
     }
     if (ea_mode == 3u && (mask & (1u << (8u + ea_reg))) == 0u) {
         cpu->a[ea_reg] = addr;
     }
-    return 12u + count * (is_long ? 8u : 4u);
 }
 
+/* MULU: 38 + 2n, n = set source bits. MULS: n = 01/10 transitions of source:0. */
+static inline uint32_t aot_mul_time(uint16_t src, bool is_signed) {
+    uint32_t v = is_signed ? ((((uint32_t)src << 1) ^ (uint32_t)src) & 0xFFFFu) : src;
+    uint32_t n = 0u;
+    while (v != 0u) {
+        v &= v - 1u;
+        n++;
+    }
+    return 38u + 2u * n;
+}
+
+/*
+ * Cycles from block entry until the next bus refresh delay, or UINT32_MAX when
+ * refresh is disabled. Blocks keep this window in a local `rdl`.
+ */
+AOT_HELPER uint32_t aot_refresh_window(const m68k_t *cpu) {
+    if (cpu->refresh_period == 0u) return UINT32_MAX;
+    if (cpu->refresh_at <= cpu->cycles) return 0u;
+    return (uint32_t)(cpu->refresh_at - cpu->cycles);
+}
+
+/* Charge the 2-cycle refresh delay at an instruction fetch (see m68k_step). */
+#define AOT_REFRESH()                              \
+    do {                                           \
+        if (cyc >= rdl) {                          \
+            rdl = cyc + cpu->refresh_period;       \
+            cyc += 2u;                             \
+        }                                          \
+    } while (0)
+
+/* Let one refresh pass when the variable part of a long instruction reaches it. */
+#define AOT_REFRESH_SKIP(var_cyc)                  \
+    do {                                           \
+        if (cyc + (var_cyc) >= rdl) {              \
+            rdl += cpu->refresh_period;            \
+        }                                          \
+    } while (0)
+
 AOT_HELPER uint32_t aot_finish(
-    m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint32_t insns
+    m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint32_t insns, uint32_t rdl
 ) {
     cpu->pc = exit_pc;
+    if (cpu->refresh_period != 0u) {
+        cpu->refresh_at = cpu->cycles + rdl;
+        if (cpu->io_refresh_shift != 0u) {
+            /* A DMA halt ended between cycles (see m68k_halt_until). */
+            m68k_refresh_shift(cpu, &cpu->refresh_at, cpu->io_refresh_shift);
+            cpu->io_refresh_shift = 0u;
+        }
+    }
     cpu->cycles += cyc;
     cpu->instructions += insns;
     return cyc;

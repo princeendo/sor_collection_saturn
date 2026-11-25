@@ -575,14 +575,14 @@ static void test_aot_addq_word_postincrement(void) {
                 reference.pc = 0x001000u;
                 reference.a[0] = address;
                 reference.sr = aot.sr = 0x271Fu;
-                aot_w16(&reference, address, words[i]);
-                aot_w16(&aot, address, words[i]);
+                (void)aot_w16(&reference, address, words[i], 0u);
+                (void)aot_w16(&aot, address, words[i], 0u);
 
                 assert(m68k_step(&reference) == 12u);
                 assert(reference.a[0] == address + 2);
-                aot_addq_w_mem(&aot, address, increment);
+                (void)aot_addq_w_mem(&aot, address, increment, 0u);
                 assert(aot.sr == reference.sr);
-                assert(aot_r16(&aot, address) == aot_r16(&reference, address));
+                assert(aot_r16(&aot, address, 0u) == aot_r16(&reference, address, 0u));
             }
         }
     }

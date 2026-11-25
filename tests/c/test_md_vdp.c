@@ -237,8 +237,9 @@ static void test_status_and_hv(void) {
     assert((st & 0x0080u) != 0u); /* VInt pending */
     assert((st & 0x0008u) != 0u); /* VBlank */
     assert((st & 0x0004u) != 0u); /* HBlank */
-    assert(!vdp.vint_pending);
+    assert(vdp.vint_pending); /* F stays set until the 68000 acknowledges VInt. */
 
+    vdp.vint_pending = false;
     st = md_vdp_ctrl_read16(&vdp);
     assert((st & 0x0080u) == 0u);
     assert((st & 0x0008u) != 0u);

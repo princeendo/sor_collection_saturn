@@ -114,7 +114,14 @@ Each invocation cold-loads the cartridge and creates a new directory for
 captures and core data. Supply `ntsc-u` or `ntsc-j`, the ROM path, a new
 output path under an ignored directory, and one or more spans. Optional leading
 flag `--dump-state` writes `<run_dir>/frame-%06u.state` alongside each
-checkpoint PPM via `retro_serialize()`. A span holds its pad mask for the
+checkpoint PPM via `retro_serialize()`. Optional `--wram-trace FILE`
+appends the 64 KiB 68000 work RAM after every frame in big-endian bus order.
+`run_mdrt` accepts the same option, and `--cpu-trace` prints its 68000
+registers per frame. Compare two traces with
+`./invenv.sh python -m tools.mdrt.wram_trace compare A B` and inspect one
+frame pair with `... diff A B FRAME_A FRAME_B`
+([EXP-0018](../research/experiments/EXP-0018/README.md)).
+A span holds its pad mask for the
 given number of frames and saves its last frame. Use `-` for neutral, `S` for
 Start, `A`, `B`, `C` for the Genesis buttons, and `U`, `D`, `L`, `R` for
 directions. Combine letters to hold buttons simultaneously. Port 2 stays neutral.

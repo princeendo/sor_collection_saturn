@@ -39,7 +39,17 @@ typedef struct md_system_t {
     uint64_t z80_ram_writes;
     uint64_t ym_writes;
     uint64_t psg_writes;
-    uint16_t line_cycle;
+    /* cpu.cycles * 7 - frame_mclk0 = master clocks since this frame's line 224. */
+    int64_t frame_mclk0;
+    /* Frame-relative master clock at the start of the current line. */
+    int64_t line_mclk0;
+    /* The VDP raises no VInt on the first frame after reset. */
+    bool vint_armed;
+    /* DMA timeline (see md_dma_update): remaining units, type, end time, busy flag. */
+    uint32_t dma_remaining;
+    uint8_t dma_type;
+    bool dma_busy;
+    int64_t dma_end_mclk;
 } md_system_t;
 
 /* The caller supplies writable WRAM that remains valid for the system's lifetime. */

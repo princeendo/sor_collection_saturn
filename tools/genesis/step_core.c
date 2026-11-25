@@ -16,6 +16,7 @@ static unsigned checkpoint;
 static unsigned video_calls;
 static bool capture_ok;
 static bool dump_state;
+static FILE *wram_trace;
 
 static bool
 environment(unsigned command, void *data)
@@ -170,6 +171,24 @@ save_state(void)
     return written;
 }
 
+// Append 64 KiB of 68000 work RAM in big-endian bus order. The core stores
+// each 16-bit word in host order on little-endian hosts (READ_BYTE uses ^1).
+static bool
+write_wram_trace(void)
+{
+    const uint8_t *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    if (ram == NULL || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x10000) {
+        return false;
+    }
+    uint8_t out[0x10000];
+    const uint16_t probe = 1;
+    const unsigned swap = *(const uint8_t *)&probe ? 1u : 0u;
+    for (unsigned addr = 0; addr < sizeof(out); addr++) {
+        out[addr] = ram[addr ^ swap];
+    }
+    return fwrite(out, 1, sizeof(out), wram_trace) == sizeof(out);
+}
+
 static bool
 run_span(const char *span)
 {
@@ -213,6 +232,10 @@ run_span(const char *span)
                 frame, video_calls);
             return false;
         }
+        if (wram_trace != NULL && !write_wram_trace()) {
+            fprintf(stderr, "Could not write WRAM trace at frame %u\n", frame);
+            return false;
+        }
     } while (frame < checkpoint);
 
     if (!capture_ok) {
@@ -230,14 +253,23 @@ int
 main(int argc, char **argv)
 {
     int arg_offset = 1;
-    if (argc > 1 && strcmp(argv[1], "--dump-state") == 0) {
-        dump_state = true;
-        arg_offset = 2;
+    const char *wram_trace_path = NULL;
+    while (arg_offset < argc && strncmp(argv[arg_offset], "--", 2) == 0) {
+        if (strcmp(argv[arg_offset], "--dump-state") == 0) {
+            dump_state = true;
+            arg_offset++;
+        } else if (strcmp(argv[arg_offset], "--wram-trace") == 0 && arg_offset + 1 < argc) {
+            wram_trace_path = argv[arg_offset + 1];
+            arg_offset += 2;
+        } else {
+            fprintf(stderr, "Unknown option: %s\n", argv[arg_offset]);
+            return EXIT_FAILURE;
+        }
     }
     if (argc - arg_offset < 4 ||
         (strcmp(argv[arg_offset], "ntsc-u") != 0 && strcmp(argv[arg_offset], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--dump-state] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--dump-state] [--wram-trace FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -252,6 +284,14 @@ main(int argc, char **argv)
     if (mkdir(run_dir, 0700) != 0) {
         perror(run_dir);
         return EXIT_FAILURE;
+    }
+
+    if (wram_trace_path != NULL) {
+        wram_trace = fopen(wram_trace_path, "wb");
+        if (wram_trace == NULL) {
+            perror(wram_trace_path);
+            return EXIT_FAILURE;
+        }
     }
 
     retro_set_environment(environment);
@@ -290,5 +330,9 @@ main(int argc, char **argv)
     }
     retro_unload_game();
     retro_deinit();
+    if (wram_trace != NULL && fclose(wram_trace) != 0) {
+        perror(wram_trace_path);
+        ok = false;
+    }
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

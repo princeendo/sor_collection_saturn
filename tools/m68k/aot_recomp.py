@@ -50,6 +50,55 @@ def _popcount16(val: int) -> int:
     return bin(val & 0xFFFF).count("1")
 
 
+# Instruction timing mirrors src/mdrt/m68k.c (M68000 User's Manual, Section 8).
+# Index: 0 Dn, 1 An, 2 (An), 3 (An)+, 4 -(An), 5 d16(An), 6 d8(An,Xn),
+# 7 abs.W, 8 abs.L, 9 d16(PC), 10 d8(PC,Xn), 11 #imm.
+_EA_TIME_BW = (0, 0, 4, 4, 6, 8, 10, 8, 12, 8, 10, 4)
+_CTRL_TIME = {
+    "lea": (0, 0, 4, 0, 0, 8, 12, 8, 12, 8, 12, 0),
+    "pea": (0, 0, 12, 0, 0, 16, 20, 16, 20, 16, 20, 0),
+    "jmp": (0, 0, 8, 0, 0, 10, 14, 10, 12, 10, 14, 0),
+    "jsr": (0, 0, 16, 0, 0, 18, 22, 18, 20, 18, 22, 0),
+    "movem_r": (0, 0, 12, 12, 0, 16, 18, 16, 20, 16, 18, 0),
+    "movem_m": (0, 0, 8, 0, 8, 12, 14, 12, 16, 0, 0, 0),
+}
+
+
+def _ea_index(mode: int, reg: int) -> int:
+    return mode if mode < 7 else 7 + reg
+
+
+def ea_time(mode: int, reg: int, sz: int) -> int:
+    """Effective address calculation time (M68000 UM Table 8-1)."""
+    idx = _ea_index(mode, reg)
+    if idx >= 12:
+        return 0
+    return _EA_TIME_BW[idx] + (4 if sz == 4 and idx >= 2 else 0)
+
+
+def move_dst_time(mode: int, reg: int, sz: int) -> int:
+    """MOVE destination time: -(An) costs the same as (An)."""
+    return ea_time(2 if mode == 4 else mode, reg, sz)
+
+
+def ctrl_time(mode: int, reg: int, kind: str) -> int:
+    idx = _ea_index(mode, reg)
+    return _CTRL_TIME[kind][idx] if idx < 12 else 0
+
+
+def alu_long_to_reg_base(mode: int, reg: int) -> int:
+    idx = _ea_index(mode, reg)
+    return 8 if idx <= 1 or idx == 11 else 6
+
+
+def logic_time(mode: int, reg: int, sz: int, to_ea: bool) -> int:
+    """ADD/SUB/AND/OR <ea>,Dn and Dn,<ea> (Table 8-4)."""
+    if to_ea:
+        return (12 if sz == 4 else 8) + ea_time(mode, reg, sz)
+    base = alu_long_to_reg_base(mode, reg) if sz == 4 else 4
+    return base + ea_time(mode, reg, sz)
+
+
 class RomReader:
     """Bounds-checked big-endian 68000 ROM reader."""
 
@@ -107,7 +156,7 @@ def _resolve_ea(
     if mode == 2:
         if not (allow & EA_ALLOW_MEM):
             return None
-        return EaLoc("mem", mode, reg, 0, (), f"cpu->a[{reg}]", 0, True)
+        return EaLoc("mem", mode, reg, 0, (), f"cpu->a[{reg}]", 0, reg != 7)
     if mode == 3:
         if not (allow & EA_ALLOW_POSTINC):
             return None
@@ -117,7 +166,7 @@ def _resolve_ea(
             f"uint32_t {avar} = cpu->a[{reg}];",
             f"cpu->a[{reg}] += {step}u;",
         )
-        return EaLoc("mem", mode, reg, 0, setup, avar, 0, True)
+        return EaLoc("mem", mode, reg, 0, setup, avar, 0, reg != 7)
     if mode == 4:
         if not (allow & EA_ALLOW_PREDEC):
             return None
@@ -127,7 +176,7 @@ def _resolve_ea(
             f"cpu->a[{reg}] -= {step}u;",
             f"uint32_t {avar} = cpu->a[{reg}];",
         )
-        return EaLoc("mem", mode, reg, 0, setup, avar, 0, True)
+        return EaLoc("mem", mode, reg, 0, setup, avar, 0, reg != 7)
     if mode == 5:
         if not (allow & EA_ALLOW_MEM):
             return None
@@ -143,7 +192,7 @@ def _resolve_ea(
             (),
             f"(cpu->a[{reg}] + 0x{disp_u32:08X}u)",
             0,
-            True,
+            reg != 7,
         )
     if mode == 6:
         if not (allow & EA_ALLOW_MEM):
@@ -159,7 +208,7 @@ def _resolve_ea(
             (),
             f"(cpu->a[{reg}] + aot_idx(cpu, 0x{ext:04X}u))",
             0,
-            True,
+            reg != 7,
         )
     if mode == 7:
         if reg == 0:
@@ -235,7 +284,7 @@ def _ea_read_expr(loc: EaLoc, sz: int) -> str:
         return f"(cpu->a[{loc.reg}] & {SZ_MASK[sz]})"
     if loc.kind == "mem":
         fn = {1: "aot_r8", 2: "aot_r16", 4: "aot_r32"}[sz]
-        return f"{fn}(cpu, {loc.addr_expr})"
+        return f"{fn}(cpu, {loc.addr_expr}, cyc)"
     return f"0x{loc.imm_val:08X}u"
 
 
@@ -261,7 +310,7 @@ def _ea_write_stmt(loc: EaLoc, sz: int, val_expr: str) -> str:
         return f"cpu->a[{loc.reg}] = ({val_expr});"
     fn = {1: "aot_w8", 2: "aot_w16", 4: "aot_w32"}[sz]
     cast = SZ_CTYPE[sz]
-    return f"{fn}(cpu, {loc.addr_expr}, ({cast})({val_expr}));"
+    return f"cyc = {fn}(cpu, {loc.addr_expr}, ({cast})({val_expr}), cyc);"
 
 
 def _decode_sz2(bits: int) -> int | None:
@@ -390,7 +439,17 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v & ~{pfx}_m"))
         elif bit_op == 3:
             lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v | {pfx}_m"))
-        cyc = 8 if loc.kind == "dn" else 12
+        if loc.kind == "dn" and bit_op != 0:
+            # BCHG/BSET take 6 and BCLR 8, plus 2 when the bit number is 16..31.
+            base = 8 if bit_op == 2 else 6
+            lines.append(f"cyc += {base}u + (({pfx}_m >= 0x10000u) ? 2u : 0u);")
+            return DecodedInsn(
+                pc, 2 + loc.ext_len, op, lines, None, "", [], True, loc.may_touch_mmio
+            )
+        if loc.kind == "dn":
+            cyc = 6
+        else:
+            cyc = (4 if bit_op == 0 else 8) + ea_time(loc.mode, loc.reg, 1)
         return DecodedInsn(
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
@@ -421,7 +480,13 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v & ~0x{bmask:08X}u"))
         elif bit_op == 3:
             lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v | 0x{bmask:08X}u"))
-        cyc = 10 if loc.kind == "dn" else 14
+        if loc.kind == "dn":
+            if bit_op == 0:
+                cyc = 10
+            else:
+                cyc = (12 if bit_op == 2 else 10) + (2 if (bitnum & 31) >= 16 else 0)
+        else:
+            cyc = (8 if bit_op == 0 else 12) + ea_time(loc.mode, loc.reg, 1)
         return DecodedInsn(
             pc, 4 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
@@ -480,7 +545,12 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
     else:  # CMPI
         lines.append(f"aot_cmp_{sfx}(cpu, {pfx}_dst, 0x{imm:08X}u);")
 
-    cyc = 16 if sz == 4 else 8
+    if loc.kind == "dn":
+        cyc = (14 if kind == 6 else 16) if sz == 4 else 8
+    elif kind == 6:
+        cyc = (12 if sz == 4 else 8) + ea_time(loc.mode, loc.reg, sz)
+    else:
+        cyc = (20 if sz == 4 else 12) + ea_time(loc.mode, loc.reg, sz)
     return DecodedInsn(
         pc,
         2 + imm_len + loc.ext_len,
@@ -508,7 +578,7 @@ def _decode_move(
     lines = list(src.setup_lines)
     lines.append(f"uint32_t {pfx}_v = {_ea_read_expr(src, sz)};")
 
-    cyc = 12 if sz == 4 else 8
+    cyc = 4 + ea_time(src.mode, src.reg, sz)
     if dst_mode == 1:
         if sz == 1:
             return None
@@ -528,6 +598,7 @@ def _decode_move(
     lines.extend(dst.setup_lines)
     lines.append(_ea_write_stmt(dst, sz, f"{pfx}_v"))
     lines.append(f"aot_nz_{SZ_SUFFIX[sz]}(cpu, {pfx}_v);")
+    cyc += move_dst_time(dst.mode, dst.reg, sz)
     return DecodedInsn(
         pc,
         2 + src.ext_len + dst.ext_len,
@@ -553,7 +624,10 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         an = (op >> 9) & 7
         lines = list(loc.setup_lines)
         lines.append(f"cpu->a[{an}] = {loc.addr_expr};")
-        return DecodedInsn(pc, 2 + loc.ext_len, op, lines, 8, "8u", [], True, False)
+        cyc = ctrl_time(loc.mode, loc.reg, "lea")
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, False
+        )
 
     # MOVE from SR
     if (op & 0xFFC0) == 0x40C0:
@@ -562,7 +636,7 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             return None
         lines = list(loc.setup_lines)
         lines.append(_ea_write_stmt(loc, 2, "cpu->sr"))
-        cyc = 6 if loc.kind == "dn" else 12
+        cyc = 6 if loc.kind == "dn" else 8 + ea_time(loc.mode, loc.reg, 2)
         return DecodedInsn(
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
@@ -597,7 +671,10 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
                 lines.append(f"uint32_t {pfx}_res = (~{pfx}_v) & {SZ_MASK[sz]};")
                 lines.append(f"aot_nz_{sfx}(cpu, {pfx}_res);")
             lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
-        cyc = (6 if sz == 4 else 4) if loc.kind == "dn" else 12
+        if loc.kind == "dn":
+            cyc = 6 if sz == 4 else 4
+        else:
+            cyc = (12 if sz == 4 else 8) + ea_time(loc.mode, loc.reg, sz)
         return DecodedInsn(
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
@@ -623,8 +700,11 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             return None
         lines = list(loc.setup_lines)
         lines.append("cpu->a[7] -= 4u;")
-        lines.append(f"aot_w32(cpu, cpu->a[7], {loc.addr_expr});")
-        return DecodedInsn(pc, 2 + loc.ext_len, op, lines, 12, "12u", [], True, True)
+        lines.append(f"cyc = aot_w32(cpu, cpu->a[7], {loc.addr_expr}, cyc);")
+        cyc = ctrl_time(loc.mode, loc.reg, "pea")
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, False
+        )
 
     # EXT.W / EXT.L
     if (op & 0xFFF8) == 0x4880:
@@ -669,14 +749,18 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
                 ext_len = loc.ext_len
                 setup = loc.setup_lines
                 addr_expr = loc.addr_expr
-            cyc = 12 + _popcount16(mask) * (8 if is_long else 4)
+            cyc = ctrl_time(mode, reg, "movem_m") + _popcount16(mask) * (
+                8 if is_long else 4
+            )
             lines = list(setup)
+            if is_long:
+                lines.append(f"AOT_REFRESH_SKIP({_popcount16(mask) * 8}u);")
             lines.append(
-                f"aot_movem_store(cpu, 0x{mask:04X}u, {mode}u, {reg}u, {addr_expr}, "
-                f"{'true' if is_long else 'false'});"
+                f"cyc = aot_movem_store(cpu, 0x{mask:04X}u, {mode}u, {reg}u, "
+                f"{addr_expr}, {'true' if is_long else 'false'}, cyc);"
             )
             return DecodedInsn(
-                pc, 4 + ext_len, op, lines, cyc, f"{cyc}u", [], True, True
+                pc, 4 + ext_len, op, lines, cyc, f"{cyc}u", [], True, reg != 7
             )
         else:
             if mode == 3:
@@ -690,14 +774,18 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
                 ext_len = loc.ext_len
                 setup = loc.setup_lines
                 addr_expr = loc.addr_expr
-            cyc = 12 + _popcount16(mask) * (8 if is_long else 4)
+            cyc = ctrl_time(mode, reg, "movem_r") + _popcount16(mask) * (
+                8 if is_long else 4
+            )
             lines = list(setup)
+            if is_long:
+                lines.append(f"AOT_REFRESH_SKIP({_popcount16(mask) * 8}u);")
             lines.append(
-                f"aot_movem_load(cpu, 0x{mask:04X}u, {mode}u, {reg}u, {addr_expr}, "
-                f"{'true' if is_long else 'false'});"
+                f"aot_movem_load(cpu, 0x{mask:04X}u, {mode}u, {reg}u, "
+                f"{addr_expr}, {'true' if is_long else 'false'}, cyc);"
             )
             return DecodedInsn(
-                pc, 4 + ext_len, op, lines, cyc, f"{cyc}u", [], True, True
+                pc, 4 + ext_len, op, lines, cyc, f"{cyc}u", [], True, reg != 7
             )
 
     # TST / TAS
@@ -712,7 +800,7 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             return None
         lines = list(loc.setup_lines)
         lines.append(f"aot_nz_{SZ_SUFFIX[sz]}(cpu, {_ea_read_expr(loc, sz)});")
-        cyc = 4 if loc.kind == "dn" else 8
+        cyc = 4 + ea_time(loc.mode, loc.reg, sz)
         return DecodedInsn(
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
@@ -726,30 +814,30 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         disp_u32 = disp & 0xFFFFFFFF
         lines = [
             "cpu->a[7] -= 4u;",
-            f"aot_w32(cpu, cpu->a[7], cpu->a[{reg}]);",
+            f"cyc = aot_w32(cpu, cpu->a[7], cpu->a[{reg}], cyc);",
             f"cpu->a[{reg}] = cpu->a[7];",
             f"cpu->a[7] += 0x{disp_u32:08X}u;",
         ]
-        return DecodedInsn(pc, 4, op, lines, 16, "16u", [], True, True)
+        return DecodedInsn(pc, 4, op, lines, 16, "16u", [], True, False)
 
     if (op & 0xFFF8) == 0x4E58:
         reg = op & 7
         lines = [
             f"cpu->a[7] = cpu->a[{reg}];",
-            f"cpu->a[{reg}] = aot_r32(cpu, cpu->a[7]);",
+            f"cpu->a[{reg}] = aot_r32(cpu, cpu->a[7], cyc);",
             "cpu->a[7] += 4u;",
         ]
-        return DecodedInsn(pc, 2, op, lines, 12, "12u", [], True, True)
+        return DecodedInsn(pc, 2, op, lines, 12, "12u", [], True, False)
 
     if op == 0x4E71:
         return DecodedInsn(pc, 2, op, [], 4, "4u", [], True, False)
 
     if op == 0x4E75:
         lines = [
-            "exit_pc = aot_r32(cpu, cpu->a[7]);",
+            "exit_pc = aot_r32(cpu, cpu->a[7], cyc);",
             "cpu->a[7] += 4u;",
         ]
-        return DecodedInsn(pc, 2, op, lines, 16, "16u", [], False, True)
+        return DecodedInsn(pc, 2, op, lines, 16, "16u", [], False, False)
 
     # JSR <ea>
     if (op & 0xFFC0) == 0x4E80:
@@ -760,7 +848,7 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         next_pc = (pc + length) & 0x00FFFFFF
         lines = list(loc.setup_lines)
         lines.append("cpu->a[7] -= 4u;")
-        lines.append(f"aot_w32(cpu, cpu->a[7], 0x{next_pc:08X}u);")
+        lines.append(f"cyc = aot_w32(cpu, cpu->a[7], 0x{next_pc:08X}u, cyc);")
         lines.append(f"exit_pc = {loc.addr_expr};")
         targets: list[int] = []
         jtab: tuple[int, int] | None = None
@@ -773,16 +861,17 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             if ext_w is not None:
                 jtab = (pc, (pc + 2 + _s8(ext_w & 0xFF)) & 0x00FFFFFF)
         targets.append(next_pc)
+        cyc = ctrl_time(loc.mode, loc.reg, "jsr")
         return DecodedInsn(
             pc,
             length,
             op,
             lines,
-            16,
-            "16u",
+            cyc,
+            f"{cyc}u",
             targets,
             False,
-            True,
+            False,
             indirect_pc_disp=jtab,
         )
 
@@ -804,13 +893,14 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             ext_w = rom.u16(pc + 2)
             if ext_w is not None:
                 jtab = (pc, (pc + 2 + _s8(ext_w & 0xFF)) & 0x00FFFFFF)
+        cyc = ctrl_time(loc.mode, loc.reg, "jmp")
         return DecodedInsn(
             pc,
             length,
             op,
             lines,
-            8,
-            "8u",
+            cyc,
+            f"{cyc}u",
             targets,
             False,
             loc.may_touch_mmio,
@@ -879,10 +969,15 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         if loc is None:
             return None
         lines = list(loc.setup_lines)
+        if loc.kind == "dn":
+            lines.append(f"bool {pfx}_c = aot_cond(cpu->sr, {cc}u);")
+            lines.append(_ea_write_stmt(loc, 1, f"{pfx}_c ? 0xFFu : 0x00u"))
+            lines.append(f"cyc += {pfx}_c ? 6u : 4u;")
+            return DecodedInsn(pc, 2, op, lines, None, "", [], True, False)
         lines.append(
             _ea_write_stmt(loc, 1, f"aot_cond(cpu->sr, {cc}u) ? 0xFFu : 0x00u")
         )
-        cyc = 4 if loc.kind == "dn" else 8
+        cyc = 8 + ea_time(loc.mode, loc.reg, 1)
         return DecodedInsn(
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
@@ -908,10 +1003,16 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
     sfx = SZ_SUFFIX[sz]
     lines.append(f"uint32_t {pfx}_res = {fn}_{sfx}(cpu, {pfx}_dst, {imm}u);")
     lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
-    cyc = (8 if sz == 4 else 4) if loc.kind == "dn" else 12
+    if loc.kind == "dn":
+        cyc = 8 if sz == 4 else 4
+    else:
+        cyc = (12 if sz == 4 else 8) + ea_time(loc.mode, loc.reg, sz)
     loop_lines = None
     if sz == 2 and not is_sub and loc.mode == 3:
-        loop_lines = (*loc.setup_lines, f"aot_addq_w_mem(cpu, {loc.addr_expr}, {imm}u);")
+        loop_lines = (
+            *loc.setup_lines,
+            f"cyc = aot_addq_w_mem(cpu, {loc.addr_expr}, {imm}u, cyc);",
+        )
     return DecodedInsn(
         pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
         loop_lines=loop_lines,
@@ -934,11 +1035,11 @@ def _decode_group6(rom: RomReader, pc: int, op: int) -> DecodedInsn | None:
     if cc == 1:  # BSR
         lines = [
             "cpu->a[7] -= 4u;",
-            f"aot_w32(cpu, cpu->a[7], 0x{next_pc:08X}u);",
+            f"cyc = aot_w32(cpu, cpu->a[7], 0x{next_pc:08X}u, cyc);",
             f"exit_pc = 0x{target:08X}u;",
         ]
         targets = [t for t in (target, next_pc) if t < rom.size and (t & 1) == 0]
-        return DecodedInsn(pc, length, op, lines, 18, "18u", targets, False, True)
+        return DecodedInsn(pc, length, op, lines, 18, "18u", targets, False, False)
 
     if cc == 0:  # BRA
         lines = [f"exit_pc = 0x{target:08X}u;"]
@@ -951,7 +1052,7 @@ def _decode_group6(rom: RomReader, pc: int, op: int) -> DecodedInsn | None:
         "    cyc += 10u;",
         f"    exit_pc = 0x{target:08X}u;",
         "} else {",
-        "    cyc += 8u;",
+        f"    cyc += {12 if length == 4 else 8}u;",
         f"    exit_pc = 0x{next_pc:08X}u;",
         "}",
     ]
@@ -993,7 +1094,7 @@ def _decode_group8(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             _ea_write_stmt(EaLoc("dn", 0, dn, 0, (), "", 0, False), sz, f"{pfx}_r")
         )
     lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
-    cyc = 8 if sz == 4 else 4
+    cyc = logic_time(loc.mode, loc.reg, sz, to_ea)
     return DecodedInsn(
         pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
     )
@@ -1017,8 +1118,10 @@ def _decode_add_sub(
         if sz == 2:
             lines.append(f"{pfx}_s = (uint32_t)(int32_t)(int16_t)({pfx}_s & 0xFFFFu);")
         lines.append(f"cpu->a[{reg}] {'+=' if is_add else '-='} {pfx}_s;")
+        base = 8 if sz == 2 else alu_long_to_reg_base(loc.mode, loc.reg)
+        cyc = base + ea_time(loc.mode, loc.reg, sz)
         return DecodedInsn(
-            pc, 2 + loc.ext_len, op, lines, 8, "8u", [], True, loc.may_touch_mmio
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
 
     # ADDX / SUBX
@@ -1075,7 +1178,7 @@ def _decode_add_sub(
         lines.append(
             _ea_write_stmt(EaLoc("dn", 0, reg, 0, (), "", 0, False), sz, f"{pfx}_r")
         )
-    cyc = 8 if sz == 4 else 4
+    cyc = logic_time(loc.mode, loc.reg, sz, to_ea)
     return DecodedInsn(
         pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
     )
@@ -1096,8 +1199,9 @@ def _decode_group_b(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
         if sz == 2:
             lines.append(f"{pfx}_s = (uint32_t)(int32_t)(int16_t)({pfx}_s & 0xFFFFu);")
         lines.append(f"aot_cmp_l(cpu, cpu->a[{reg}], {pfx}_s);")
+        cyc = 6 + ea_time(loc.mode, loc.reg, sz)
         return DecodedInsn(
-            pc, 2 + loc.ext_len, op, lines, 6, "6u", [], True, loc.may_touch_mmio
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
 
     sz_opt = _decode_sz2(op >> 6)
@@ -1112,7 +1216,7 @@ def _decode_group_b(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
             return None
         lines = list(loc.setup_lines)
         lines.append(f"aot_cmp_{sfx}(cpu, cpu->d[{reg}], {_ea_read_expr(loc, sz)});")
-        cyc = 6 if sz == 4 else 4
+        cyc = (6 if sz == 4 else 4) + ea_time(loc.mode, loc.reg, sz)
         return DecodedInsn(
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
@@ -1144,7 +1248,10 @@ def _decode_group_b(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
     lines.append(f"uint32_t {pfx}_r = {_ea_read_expr(loc, sz)} ^ {dn_expr};")
     lines.append(_ea_write_stmt(loc, sz, f"{pfx}_r"))
     lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
-    cyc = (8 if sz == 4 else 4) if loc.kind == "dn" else 12
+    if loc.kind == "dn":
+        cyc = 8 if sz == 4 else 4
+    else:
+        cyc = (12 if sz == 4 else 8) + ea_time(loc.mode, loc.reg, sz)
     return DecodedInsn(
         pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
     )
@@ -1175,8 +1282,11 @@ def _decode_group_c(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
             )
         lines.append(f"cpu->d[{dn}] = {pfx}_r;")
         lines.append(f"aot_nz_l(cpu, {pfx}_r);")
+        ea_cyc = ea_time(loc.mode, loc.reg, 2)
+        signed_c = "true" if is_signed else "false"
+        lines.append(f"cyc += aot_mul_time({pfx}_s, {signed_c}) + {ea_cyc}u;")
         return DecodedInsn(
-            pc, 2 + loc.ext_len, op, lines, 70, "70u", [], True, loc.may_touch_mmio
+            pc, 2 + loc.ext_len, op, lines, None, "", [], True, loc.may_touch_mmio
         )
 
     # EXG
@@ -1224,7 +1334,7 @@ def _decode_group_c(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
             _ea_write_stmt(EaLoc("dn", 0, rx, 0, (), "", 0, False), sz, f"{pfx}_r")
         )
     lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
-    cyc = 8 if sz == 4 else 4
+    cyc = logic_time(loc.mode, loc.reg, sz, to_ea)
     return DecodedInsn(
         pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
     )
@@ -1247,8 +1357,9 @@ def _decode_group_e(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
             f"2u, {pfx}_v, 1u);"
         )
         lines.append(_ea_write_stmt(loc, 2, f"{pfx}_r"))
+        cyc = 8 + ea_time(loc.mode, loc.reg, 2)
         return DecodedInsn(
-            pc, 2 + loc.ext_len, op, lines, 8, "8u", [], True, loc.may_touch_mmio
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
         )
 
     sz = _decode_sz2(op >> 6)
@@ -1267,6 +1378,7 @@ def _decode_group_e(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
             f"{'true' if left else 'false'}, "
             f"{sz}u, {_ea_read_expr(dloc, sz)}, {pfx}_cnt);",
             _ea_write_stmt(dloc, sz, f"{pfx}_r"),
+            f"if ({pfx}_cnt != 0u) AOT_REFRESH_SKIP(2u * {pfx}_cnt);",
             f"cyc += {base_cyc}u + 2u * {pfx}_cnt;",
         ]
         return DecodedInsn(
@@ -1448,6 +1560,7 @@ def _emit_insn_lines(
     insn: DecodedInsn, out: list[str], indent: str, *, in_self_loop: bool = False
 ) -> None:
     lines = insn.loop_lines if in_self_loop and insn.loop_lines is not None else insn.lines
+    out.append(f"{indent}AOT_REFRESH();")
     if lines:
         out.append(f"{indent}{{")
         for line in lines:
@@ -1464,6 +1577,7 @@ def _emit_block_fn(block: BasicBlock) -> list[str]:
         f"static uint32_t blk_{block.entry_pc:06x}(m68k_t *cpu, uint32_t budget) {{"
     )
     out.append("    uint32_t cyc = 0u;")
+    out.append("    uint32_t rdl = aot_refresh_window(cpu);")
     out.append("    uint32_t insns = 0u;")
     out.append(f"    uint32_t exit_pc = 0x{block.entry_pc:08X}u;")
 
@@ -1517,7 +1631,7 @@ def _emit_block_fn(block: BasicBlock) -> list[str]:
         if used_out:
             out.append("out:")
 
-    out.append("    return aot_finish(cpu, exit_pc, cyc, insns);")
+    out.append("    return aot_finish(cpu, exit_pc, cyc, insns, rdl);")
     out.append("}")
     return out
 
@@ -1535,6 +1649,10 @@ def generate_aot_c(
 
     lines: list[str] = [
         "/* Auto-generated by tools.m68k.aot_recomp. Do not edit by hand. */",
+        "#if defined(__GNUC__) && !defined(__clang__)",
+        "/* Keep one shared exit path per block; reordering duplicates it. */",
+        '#pragma GCC optimize ("no-reorder-blocks")',
+        "#endif",
         '#include "m68k_aot.h"',
         "",
         "typedef uint32_t (*aot_block_fn)(m68k_t *cpu, uint32_t budget);",
@@ -1598,20 +1716,19 @@ def generate_aot_c(
             "}",
             "",
             "uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles) {",
-            "    uint32_t total = 0u;",
-            "    while (total < max_cycles && !cpu->faulted && "
+            "    const uint64_t start = cpu->cycles;",
+            "    const uint64_t end = start + max_cycles;",
+            "    while (cpu->cycles < end && !cpu->faulted && "
             "!cpu->stopped && !aot_irq_ready(cpu)) {",
             "        aot_block_fn fn = aot_lookup(cpu->pc & 0x00FFFFFFu);",
             "        if (fn == NULL) {",
             "            break;",
             "        }",
-            "        uint32_t ran = fn(cpu, max_cycles - total);",
-            "        if (ran == 0u) {",
+            "        if (fn(cpu, (uint32_t)(end - cpu->cycles)) == 0u) {",
             "            break;",
             "        }",
-            "        total += ran;",
             "    }",
-            "    return total;",
+            "    return (uint32_t)(cpu->cycles - start);",
             "}",
             "",
         ]

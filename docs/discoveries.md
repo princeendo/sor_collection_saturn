@@ -183,3 +183,15 @@ samples in order per output channel and rejected copies with a silent
 or stale page. Generating and writing a refill took at most 610 FRT
 ticks, about 2.9 ms for this diagnostic. See
 [EXP-0017](../research/experiments/EXP-0017/README.md).
+
+## D-020 — Exact 68000 timing aligned boot RAM with the reference
+
+**Host and Source emulator.** Comparing 68000 work RAM after every frame
+against Genesis Plus GX v1.7.4, mdrt first diverged at frame 45 because it
+charged no effective-address time. With M68000 User's Manual timing, the
+reference's 2-cycle bus refresh delay every 128 cycles, its power-on frame
+position and line schedule, and DMA duration, RAM matched through frame 56
+on the World cartridge USA route. The reference's checksum loop ran 1.5%
+slower than raw cycle counts predict, which the refresh delay accounts for
+exactly. A VRAM fill does not halt the 68000; the game polls the DMA-busy
+flag at `0x007FE4`. See [EXP-0018](../research/experiments/EXP-0018/README.md).

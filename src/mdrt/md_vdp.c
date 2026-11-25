@@ -52,6 +52,9 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
     if (len == 0u) {
         len = 0x10000u;
     }
+    vdp->dma_started = true;
+    vdp->dma_started_type = ((vdp->code & 0x06u) != 0u) ? 0u : 1u;
+    vdp->dma_started_len = len;
 
     for (uint32_t i = 0; i < len; i++) {
         uint32_t src_addr = base | (src_lo & 0x1FFFEu);
@@ -76,6 +79,9 @@ static void vdp_run_dma_copy(md_vdp_t *vdp) {
     if (len == 0u) {
         len = 0x10000u;
     }
+    vdp->dma_started = true;
+    vdp->dma_started_type = 3u;
+    vdp->dma_started_len = len;
 
     for (uint32_t i = 0; i < len; i++) {
         uint16_t dst = vdp->addr;
@@ -100,6 +106,9 @@ static void vdp_run_dma_fill(md_vdp_t *vdp, uint16_t val) {
     if (len == 0u) {
         len = 0x10000u;
     }
+    vdp->dma_started = true;
+    vdp->dma_started_type = 2u;
+    vdp->dma_started_len = len;
 
     vdp_write_target16(vdp, val);
     if ((vdp->code & 0x0Fu) == 0x01u) {
@@ -150,7 +159,6 @@ uint16_t md_vdp_ctrl_read16(md_vdp_t *vdp) {
         st |= 0x0001u;
     }
     vdp->status = st;
-    vdp->vint_pending = false;
     return st;
 }
 

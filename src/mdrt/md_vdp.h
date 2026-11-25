@@ -36,6 +36,15 @@ typedef struct md_vdp_t {
     bool cram_dirty;
     bool sat_dirty;
     uint64_t dma_bytes_total;
+    /*
+     * The VDP moves DMA data at once and reports each start here so the bus
+     * can model its duration: type 0 is 68000 to CRAM/VSRAM, 1 is 68000 to
+     * VRAM (both halt the 68000), 2 is VRAM fill and 3 is VRAM copy. The length
+     * counts words for 68000 DMA and bytes for fill and copy.
+     */
+    bool dma_started;
+    uint8_t dma_started_type;
+    uint32_t dma_started_len;
 
     /* 68k DMA source callback */
     md_vdp_dma_read16_fn dma_read16;

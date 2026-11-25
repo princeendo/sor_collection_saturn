@@ -96,6 +96,13 @@ verifies the current memory split on a synthetic cartridge. The linker
 places the 64 KiB writable RAM buffer in High WRAM while CPU and VDP
 state stay in Low WRAM.
 
+The program image, including the 512 KiB cartridge payload, must fit in
+High WRAM below `0x06100000`. The linker does not check this, so the script
+prints the highest section end and fails on overflow. `AOT_MAX_INSNS`
+(default 2,800) sets how many 68000 instructions are translated. With the
+exact timing model of [EXP-0018](../research/experiments/EXP-0018/README.md)
+the default ends at `0x060F6C60`; 4,000 instructions overflow.
+
 ## Full-frame WRAM profiling
 
 `./saturn/port/build.sh --profile-wram path/to/synthetic-rom.gen` builds
