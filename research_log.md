@@ -210,3 +210,15 @@ four Saturn refreshes per guest frame. Two cold boots matched exactly.
 Both host frame outputs matched, all 71 tests passed, and the
 EXP-0013 normal build reproduced its hashes. Adopted Mednafen for
 routine validation and grouped console checks at larger milestones.
+
+## 2026-11-25 — SESSION-0017
+
+Completed `PORT-001` checkpoint 7 in
+[EXP-0015](research/experiments/EXP-0015/README.md). Booted the existing
+WRAM diagnostic and frame benchmark twice each in Emir 0.4.0 with
+scripted BIOS setup. Functional checks matched Mednafen. Emir held
+the full-frame benchmark at three refreshes per guest frame for either
+buffer placement, and the shorter diagnostic favored High WRAM for
+CPU state. Recorded the timing differences and corrected the earlier
+digest transcription to `29D16975`. Mednafen remains the routine
+benchmark, with Emir available for functional cross-checks.

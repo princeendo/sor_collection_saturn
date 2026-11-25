@@ -50,6 +50,12 @@ Record cartridge identities and provenance in the [source catalog](../references
   [libretro API header](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/libretro/libretro-common/include/libretro.h)
   in that checkout. The project does not vendor the header or core.
 
+- [Emir](https://docs.libretro.com/library/ymir/) 0.4.0, GPL-3.0, macOS
+  arm64 Libretro buildbot binary used as shipped. The independent
+  frame-step frontend shares the above MIT-licensed libretro API header.
+  Binary provenance and measurements are in
+  [EXP-0015](../research/experiments/EXP-0015/README.md).
+
 See the [EMU-001 record](../research/experiments/EXP-0001/README.md) for the
 tested executable hashes and build commands.
 

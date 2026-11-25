@@ -154,3 +154,13 @@ CPU step ticks per guest frame from 10,103 to 9,830 (2.70%). Each placement
 still consumed 128 VBlanks for 32 guest frames. Both cold boots produced
 the same results and all placements matched in guest counters and
 WRAM/VRAM digest. See [EXP-0014](../research/experiments/EXP-0014/README.md).
+
+## D-017 — Emir reproduced synthetic WRAM behavior with different timing
+
+**Saturn emulator.** Emir 0.4.0 reproduced the synthetic frame benchmark's
+guest counters and memory digest, and the word-update diagnostic passed
+all four rows. In Emir both WRAM buffer placements took three refreshes
+per synthetic guest frame and had equal mean CPU-step time. Mednafen
+took four refreshes and favored the High WRAM buffer. The standalone
+word-update diagnostic in Emir favored High WRAM for CPU state.
+[EXP-0015](../research/experiments/EXP-0015/README.md)

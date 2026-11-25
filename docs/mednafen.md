@@ -30,6 +30,11 @@ emulation lineage. It can check RetroArch-specific behavior, and timing
 agreement between the two provides limited independence.
 [Libretro's Beetle Saturn documentation](https://docs.libretro.com/library/beetle_saturn/)
 
+Use Ymir through its Emir core for an independent check on boot, output
+and guest state. The two emulators agreed on the synthetic WRAM tests'
+functional results and gave different timing results.
+[EXP-0015](../research/experiments/EXP-0015/README.md)
+
 ## Unattended runs
 
 Use a separate, silent home for unattended boots, replays and captures.

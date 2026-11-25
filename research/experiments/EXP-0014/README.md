@@ -100,7 +100,7 @@ frames per second for this workload.
 
 All four measurements reported 4,603,253 guest cycles, 405,633
 instructions, 6,304 DMA bytes, zero faults and WRAM/VRAM FNV-1a
-`25D16975`. This test uses continuous synthetic memory traffic with
+`29D16975`. This test uses continuous synthetic memory traffic with
 one dirty tile per chunk. Gameplay, audio and physical console timing
 have separate workloads and verification.
 
