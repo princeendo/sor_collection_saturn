@@ -185,3 +185,67 @@ the retail ROM sizes (`512 KiB`, `2 MiB`, `3 MiB`):
 3. Static/dynamic profiling of later SoR1 stages (`PORT-002`) and the SoR2/SoR3
    payloads (`PORT-003`, `PORT-004`) to check for raster CRAM splits, Shadow/Highlight
    mode, or HBlank IRQ usage not exercised in SoR1 Stage 1.
+
+### 7. Planned collection scope, curated ROM hacks, and launcher direction *(Design decisions)*
+
+The following edition, packaging, and launcher decisions guide `HACK-001`–`HACK-003`
+and `COLL-001`. They are design targets rather than confirmed implementation
+results; each hack requires its own host and Saturn verification before release.
+
+- **Curated-first ROM hack model (generic user-patchable slot deferred post-v1)**:
+  - Apply optional `.ips`/`.bps` patches locally at build time against the
+    verified retail cartridges cataloged in `references/source_inventory.json`.
+    Keep all ROMs, patches, and proprietary artwork out of version control; omit
+    any optional hack cleanly from the disc manifest when its local patch is
+    absent.
+  - Drive Mega Drive runtime capabilities from per-edition manifest flags
+    (`6-button` TH-toggle pad, cartridge `SRAM` mapped to Saturn internal Backup
+    RAM, `rom_size_bytes`, `z80_driver` profile, region mode) rather than
+    hardcoded title checks, so a future generic user-patchable slot fits without
+    runtime rewrites.
+  - Keep audio authentic Mega Drive FM + PSG + DAC; do not add CD-DA / MD+
+    soundtracks unless forced by a technical constraint.
+- **Planned curated edition roster (alongside the 6 retail trilogy payloads)**:
+  - **Streets of Rage**: Retail (`USA` / `Japan` via World cartridge) + *Streets
+    of Rage Plus* (BillyTime! Games; 6-button shortcuts, sprint/safe-land, SRAM
+    high scores, 1P Bad Ending) as the low-risk `HACK-001` pipeline proof of
+    concept in stock 2 MiB WRAM.
+  - **Streets of Rage 2**: Retail (`USA` / `Japan`) + *Restoration* (SCD),
+    *Revisited / Enhanced* (PPI_Akiko), *Sandbox* (BillyTime! Games), and
+    *Syndicate Wars* (Red Crimson / gsaurus / Daors), included as each passes
+    verification (`HACK-002`).
+  - **Streets of Rage 3 / Bare Knuckle III**: Retail (`USA` / `Japan` /
+    `Europe`) + *Bare Knuckle III — English Translation* (with Fix Patch) and
+    the *SoR1 + SoR2 Music Mix* variant (`HACK-002`).
+  - **Bonus showcase (v1 target with explicit go/no-go gate, `HACK-003`)**:
+    *TMNT: Shredder's Re-Revenge* (savok & PPI_Akiko; 4 MiB total conversion).
+    Gate adoption after retail SoR2 (`PORT-003`) on host-side checks for flat
+    `<= 4 MiB` mapping, Z80 sound driver compatibility, single-stage working set
+    versus Low WRAM paging, and 68000/VDP frame budget; defer or drop if
+    prohibitive.
+- **Memory and streaming direction for 2–4 MiB titles**:
+  - Aim for **stock Saturn** (2 MiB WRAM) across retail and curated hacks using
+    resident AOT SH-2 code/runtime plus a trace-assisted paged ROM cache in Low
+    WRAM backed by CD-ROM.
+  - Support an optional **4 MiB RAM cart** fast-path (load entire ROM into cart
+    RAM at launch to eliminate mid-game seeks) if detected or needed for heavy
+    4 MiB payloads.
+- **Launcher UX (`COLL-001`, *Sonic Jam*-style `320×224` non-interlaced)**:
+  - **Step 1 (Shelf)**: Standing 3D clamshell covers (`SoR 1`, `SoR 2`, `SoR 3`,
+    and `TMNT` bonus when built) rendered as VDP1 RGB1555 scaled sprites over a
+    lightweight VDP2 backdrop; the highlighted cover pops up and scales forward.
+  - **Step 2 (Edition Select)**: The selected 3D cover glides left alongside the
+    edition list and a short 2-line description, swapping per-edition covers
+    (e.g., USA Genesis vs. Japanese *Bare Knuckle* 3D boxes) where available.
+  - **Controls (no per-edition options menus)**: Default 1:1 Saturn 6-button
+    mapping (`A/B/C/X/Y/Z/Start` → Mega Drive `A/B/C/X/Y/Z/Start`; `L`/`R` →
+    Mega Drive `Mode`); universal soft-return to the launcher via `L + R + Start`
+    with clean audio and input reset.
+  - **Cover art override pipeline**: Commit clean-room default covers under
+    `assets/launcher/covers/` and check untracked local overrides under
+    `local/art/covers/` at build time in order (`<edition_id>.png` →
+    `<game_id>.png` → committed default), resizing and converting to RGB1555
+    VDP1 sprites (with dark-edge pre-blending for `0x0000` transparency).
+    Preferred local user art set: angled `3D/` clamshells (USA Genesis trilogy,
+    Japanese *Bare Knuckle I–III* per-edition swaps, and *Shredders Re-Revenge
+    (USA) - Variant 2* red-stripe box for TMNT).

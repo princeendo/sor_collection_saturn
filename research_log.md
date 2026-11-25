@@ -316,3 +316,29 @@ group of blocks, branches as gotos) with one check per segment took Stage 1
 1.58 refreshes per guest frame including video. A size-optimized AOT build
 was slower and was dropped. The emulation stayed identical to the host on
 every run, and 86 host tests passed.
+
+## 2026-11-25 — SESSION-0025
+
+Design and scope planning session (no code changes or emulator runs). Recorded
+curated ROM-hack coverage, memory/streaming targets, and launcher UX decisions
+in [docs/architecture.md](docs/architecture.md) (section 7), added pending
+milestones `HACK-001`–`HACK-003` and updated `COLL-001`/`REL-001` in
+[TASKS.md](TASKS.md), and logged open hack/SRAM integration questions in
+[docs/known_unknowns.md](docs/known_unknowns.md). Decisions captured:
+
+- **Curated ROM hacks (generic user-patchable slot deferred post-v1)**:
+  *Streets of Rage Plus* (`HACK-001` proof of concept on SoR1 World); *SoR2*
+  *Restoration*, *Revisited / Enhanced*, *Sandbox*, and *Syndicate Wars* plus
+  *Bare Knuckle III* English Translation (+ Fix Patch) and *SoR1 + SoR2 Music
+  Mix* (`HACK-002`); and *TMNT: Shredder's Re-Revenge* as an intended v1 Bonus
+  showcase behind an explicit host-side go/no-go gate (`HACK-003`). Authentic
+  Mega Drive audio only (no CD-DA unless forced).
+- **Hardware target**: Stock Saturn (2 MiB WRAM) with trace-assisted paged ROM
+  caching in Low WRAM for 2–4 MiB payloads, plus an optional 4 MiB RAM cart
+  fast-path.
+- **Launcher UX (`COLL-001`)**: *Sonic Jam*-style `320×224` standing 3D
+  clamshell cover shelf → edition-select screen, 1:1 Saturn 6-button mapping
+  (`L`/`R` as `Mode`, `L + R + Start` soft-return), committed clean-room default
+  covers under `assets/launcher/covers/`, and untracked local cover overrides
+  under `local/art/covers/` (preferring angled `3D/` clamshells, including
+  *Shredders Re-Revenge (USA) - Variant 2* red-stripe box art).

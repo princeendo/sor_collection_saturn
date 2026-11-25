@@ -42,8 +42,12 @@ are complete for `ARCH-001`, unblocking `PORT-001`.
 | PORT-002 | Pending | PORT-001 | Verify first-game progression through the ending and record two-player, continue, regional and hardware results against named routes. |
 | PORT-003 | Pending | PORT-001 | Establish separate baselines for the two retail game-two payloads. Verify progression, audio, two-player behavior and regional differences against the selected editions. |
 | PORT-004 | Pending | PORT-001 | Establish separate baselines for the three retail game-three payloads. Track routes, endings and regional differences per edition through emulator and console checks. |
-| COLL-001 | Pending | PORT-001 | Prototype title and edition selection. Verify cold launch, return and relaunch with clean input and audio state. Record storage and disc layout decisions. |
-| REL-001 | Pending | PORT-002, PORT-003, PORT-004, COLL-001 | Rebuild the collection from identified local inputs. Verify each supported selection and record image hashes, console configuration, tested routes and outstanding defects. |
+| HACK-001 | Pending | PORT-002 | Validate the build-time `.ips`/`.bps` patch pipeline, capability-flagged runtime (`6-button` pad, cartridge `SRAM` → Saturn BUP), and per-hack AOT trace seeding using *Streets of Rage Plus* on *SoR1 World* (stock 2 MiB WRAM). |
+| HACK-002 | Pending | HACK-001, PORT-003, PORT-004 | Integrate and verify curated trilogy QOL and remix editions (*SoR2*: *Restoration*, *Revisited / Enhanced*, *Sandbox*, *Syndicate Wars*; *SoR3*: *Bare Knuckle III* English Translation + Fix Patch, *SoR1 + SoR2 Music Mix*) against host and Saturn checks. |
+| HACK-003 | Pending | HACK-001, PORT-003 | Run host-side go/no-go triage (flat `<= 4 MiB` mapper, Z80 sound driver, single-stage ROM working set, 68k/VDP load) for *TMNT: Shredder's Re-Revenge* and integrate as the v1 Bonus showcase if viable on stock Saturn (or optional 4 MiB cart); defer or drop if prohibitive. |
+| COLL-001 | Pending | PORT-001 | Prototype the *Sonic Jam*-style `320×224` 3D-cover shelf → edition-select launcher, table-driven manifest, `local/art/covers/` override fallback to committed defaults, 1:1 6-button mapping + `L + R + Start` return, and stock-Saturn paged ROM streaming (with optional 4 MiB RAM cart fast-path). Verify cold launch, return and relaunch with clean input and audio state. |
+| REL-001 | Pending | PORT-002, PORT-003, PORT-004, HACK-001, HACK-002, HACK-003, COLL-001 | Rebuild the collection from identified local retail inputs, optional local patches, and optional local cover art. Verify each supported selection and record image hashes, console configuration, tested routes and outstanding defects. |
 
-The later milestones describe proposed coverage. Record edition and packaging
-decisions in ARCH-001 before promoting them to release requirements.
+The later milestones describe proposed coverage. Edition, ROM-hack, and launcher
+design decisions are recorded in [architecture.md](docs/architecture.md) (section
+7); generic user-patchable custom slots remain a post-v1 stretch goal.
