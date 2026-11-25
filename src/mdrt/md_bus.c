@@ -350,10 +350,13 @@ static void md_bus_irq_ack(void *ctx, uint8_t level) {
     md_bus_sync_irq(sys);
 }
 
-void md_system_init(md_system_t *sys, const uint8_t *rom, uint32_t rom_size, bool is_japan) {
+void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
+                    const uint8_t *rom, uint32_t rom_size, bool is_japan) {
     m68k_bus_t bus;
 
     memset(sys, 0, sizeof(*sys));
+    memset(wram, 0, MD_WRAM_SIZE);
+    sys->wram = wram;
     sys->rom = rom;
     sys->rom_size = rom_size;
     sys->region_reg = is_japan ? 0x20u : 0xA0u;
@@ -379,7 +382,7 @@ void md_system_init(md_system_t *sys, const uint8_t *rom, uint32_t rom_size, boo
 }
 
 void md_system_reset(md_system_t *sys) {
-    memset(sys->wram, 0, sizeof(sys->wram));
+    memset(sys->wram, 0, MD_WRAM_SIZE);
     memset(sys->zram, 0, sizeof(sys->zram));
     memset(sys->io_data, 0, sizeof(sys->io_data));
     memset(sys->io_ctrl, 0, sizeof(sys->io_ctrl));

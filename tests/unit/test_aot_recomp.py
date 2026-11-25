@@ -133,8 +133,12 @@ def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
 static void run_case(const uint8_t *rom, uint32_t rom_size, bool use_aot,
-                     const uint32_t *budgets, size_t nb, md_system_t *out) {
-    md_system_init(out, rom, rom_size, false);
+                     const uint32_t *budgets, size_t nb, md_system_t *out, uint8_t *wram) {
+    memset(wram, 0xA5, MD_WRAM_SIZE);
+    md_system_init(out, wram, rom, rom_size, false);
+    for (size_t i = 0; i < MD_WRAM_SIZE; i++) {
+        assert(wram[i] == 0);
+    }
     if (use_aot) {
         m68k_set_aot(&out->cpu, m68k_aot_run);
     }
@@ -154,6 +158,9 @@ int main(int argc, char **argv) {
     assert(fread(rom, 1, (size_t)sz, fp) == (size_t)sz);
     fclose(fp);
 
+    static uint8_t interp_wram[MD_WRAM_SIZE];
+    static uint8_t aot_wram[MD_WRAM_SIZE];
+
     /* Test both a single generous slice and tiny mid-block cycle budgets. */
     const uint32_t slice_big[1] = { 2000u };
     const uint32_t slice_tiny[64] = {
@@ -167,8 +174,8 @@ int main(int argc, char **argv) {
     md_system_t *interp = calloc(1, sizeof(*interp));
     md_system_t *aot = calloc(1, sizeof(*aot));
 
-    run_case(rom, (uint32_t)sz, false, slice_big, 1u, interp);
-    run_case(rom, (uint32_t)sz, true, slice_big, 1u, aot);
+    run_case(rom, (uint32_t)sz, false, slice_big, 1u, interp, interp_wram);
+    run_case(rom, (uint32_t)sz, true, slice_big, 1u, aot, aot_wram);
     assert(aot->cpu.faulted && aot->cpu.d[6] == 0x22u && aot->cpu.d[7] == 1u);
     assert(aot->cpu.a[1] == 0xFFFFFF40u);
     assert(memcmp(interp->cpu.d, aot->cpu.d, sizeof(interp->cpu.d)) == 0);
@@ -177,10 +184,10 @@ int main(int argc, char **argv) {
     assert(interp->cpu.sr == aot->cpu.sr);
     assert(interp->cpu.cycles == aot->cpu.cycles);
     assert(interp->cpu.instructions == aot->cpu.instructions);
-    assert(memcmp(interp->wram, aot->wram, sizeof(interp->wram)) == 0);
+    assert(memcmp(interp->wram, aot->wram, MD_WRAM_SIZE) == 0);
 
-    run_case(rom, (uint32_t)sz, false, slice_tiny, 40u, interp);
-    run_case(rom, (uint32_t)sz, true, slice_tiny, 40u, aot);
+    run_case(rom, (uint32_t)sz, false, slice_tiny, 40u, interp, interp_wram);
+    run_case(rom, (uint32_t)sz, true, slice_tiny, 40u, aot, aot_wram);
     assert(aot->cpu.faulted && aot->cpu.d[6] == 0x22u);
     assert(memcmp(interp->cpu.d, aot->cpu.d, sizeof(interp->cpu.d)) == 0);
     assert(memcmp(interp->cpu.a, aot->cpu.a, sizeof(interp->cpu.a)) == 0);
@@ -188,7 +195,23 @@ int main(int argc, char **argv) {
     assert(interp->cpu.sr == aot->cpu.sr);
     assert(interp->cpu.cycles == aot->cpu.cycles);
     assert(interp->cpu.instructions == aot->cpu.instructions);
-    assert(memcmp(interp->wram, aot->wram, sizeof(interp->wram)) == 0);
+    assert(memcmp(interp->wram, aot->wram, MD_WRAM_SIZE) == 0);
+
+    /* The fallback bus and VDP DMA see the same storage as the CPU fast path. */
+    m68k_bus_t *bus = &aot->cpu.bus;
+    assert(bus->fast_wram == aot_wram);
+    bus->write16(bus->bus_ctx, 0x00E0FFFFu, 0x1234u);
+    assert(aot_wram[MD_WRAM_SIZE - 1] == 0x12u && aot_wram[0] == 0x34u);
+    assert(bus->read16(bus->bus_ctx, 0x00FFFFFFu) == 0x1234u);
+    aot_wram[MD_WRAM_SIZE - 2] = 0x56u;
+    assert(aot->vdp.dma_read16(aot->vdp.dma_ctx, 0x00FFFFFEu) == 0x5612u);
+
+    md_system_reset(aot);
+    assert(bus->fast_wram == aot_wram);
+    for (size_t i = 0; i < MD_WRAM_SIZE; i++) {
+        assert(aot_wram[i] == 0);
+    }
+    assert(aot->vdp.dma_read16(aot->vdp.dma_ctx, 0x00FFFFFEu) == 0);
 
     free(interp);
     free(aot);

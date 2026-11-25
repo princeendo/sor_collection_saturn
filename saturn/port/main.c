@@ -6,13 +6,14 @@
 #include "md_bus.h"
 #include "saturn_video.h"
 
-/* Place md_system_t in cached Low WRAM (0x00200000) to reserve High WRAM for AOT .text. */
+/* Keep CPU and VDP state in Low WRAM while the linker places the 68k RAM buffer in High WRAM. */
 #define LOW_WRAM_MD_ADDR 0x00200000UL
 
 extern const uint8_t rom_payload[];
 extern const uint8_t rom_payload_end[];
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
+static uint8_t wram[MD_WRAM_SIZE] __aligned(32);
 static volatile uint32_t g_vblank_count;
 static volatile uint32_t g_perf_step_ticks;
 static volatile uint32_t g_perf_sync_ticks;
@@ -92,7 +93,7 @@ main(void)
     bool japan_mode = false;
     (void)read_saturn_pad_as_md(1, &japan_mode);
 
-    md_system_init(sys, rom_payload, rom_size, japan_mode);
+    md_system_init(sys, wram, rom_payload, rom_size, japan_mode);
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 
     for (;;) {

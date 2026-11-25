@@ -19,12 +19,14 @@ typedef enum {
     MD_BTN_START = (1u << 7)
 } md_button_t;
 
+enum { MD_WRAM_SIZE = 0x10000 };
+
 typedef struct md_system_t {
     m68k_t cpu;
     md_vdp_t vdp;
     const uint8_t *rom;
     uint32_t rom_size;
-    uint8_t wram[0x10000];
+    uint8_t *wram;
     uint8_t zram[0x2000];
     uint8_t io_data[3];
     uint8_t io_ctrl[3];
@@ -40,7 +42,9 @@ typedef struct md_system_t {
     uint16_t line_cycle;
 } md_system_t;
 
-void md_system_init(md_system_t *sys, const uint8_t *rom, uint32_t rom_size, bool is_japan);
+/* The caller supplies writable WRAM that remains valid for the system's lifetime. */
+void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
+                    const uint8_t *rom, uint32_t rom_size, bool is_japan);
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
 void md_system_step_frame(md_system_t *sys);

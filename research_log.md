@@ -189,3 +189,13 @@ Colin reported a physical Saturn boot of the handed-off `saturn-wram`
 diagnostic with `PASS` on all four rows. Recorded the hardware functional
 result in [EXP-0012](research/experiments/EXP-0012/README.md). Numeric FRT
 counts were unrecorded.
+
+## 2026-11-25 — SESSION-0015
+
+Completed `PORT-001` checkpoint 5 in
+[EXP-0013](research/experiments/EXP-0013/README.md). The runtime accepts
+caller-provided WRAM storage for the CPU, bus and VDP DMA. The Saturn
+entry point puts that 64 KiB buffer in High WRAM. The synthetic DMA test
+matched the prior layout in host counters and frame output, and all four
+muted Mednafen cold boots produced the same green capture. All 71 host
+tests passed. Full-frame timing and retail-route verification remain open.

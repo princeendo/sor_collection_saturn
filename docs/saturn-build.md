@@ -80,4 +80,7 @@ and segment tables, and a verified `MODE1/2352` Satiator `BIN/CUE` package
 under `build/saturn-sor1.XXXXXX/satiator/`. See
 [EXP-0010](../research/experiments/EXP-0010/README.md) and
 [EXP-0011](../research/experiments/EXP-0011/README.md) for build hashes
-and Mednafen boot verification.
+and Mednafen boot verification. [EXP-0013](../research/experiments/EXP-0013/README.md)
+verifies the current memory split on a synthetic cartridge. The linker
+places the 64 KiB writable RAM buffer in High WRAM while CPU and VDP
+state stay in Low WRAM.

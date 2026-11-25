@@ -136,3 +136,12 @@ checks passed. See [EXP-0012](../research/experiments/EXP-0012/README.md).
 
 **Saturn hardware.** Colin reported that the same diagnostic booted and
 displayed `PASS` in all four rows. Hardware timer counts were unrecorded.
+
+## D-015 — Split runtime WRAM preserved synthetic CPU-to-VDP DMA
+
+**Host and Saturn emulator.** The interpreter wrote the same green palette
+word and transferred it via VDP DMA with either memory layout. Host frame
+output and guest counters matched. In two cold boots per layout, the
+Saturn AOT build produced four byte-identical captures. The split build
+linked its 64 KiB buffer in High WRAM and kept CPU and VDP state in Low
+WRAM. See [EXP-0013](../research/experiments/EXP-0013/README.md).

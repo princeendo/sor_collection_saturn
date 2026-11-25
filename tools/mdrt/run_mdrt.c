@@ -145,16 +145,18 @@ main(int argc, char **argv)
     }
 
     md_system_t *sys = calloc(1, sizeof(*sys));
+    uint8_t *wram = malloc(MD_WRAM_SIZE);
     uint8_t *rgb = calloc(320u * 240u, 3u);
-    if (sys == NULL || rgb == NULL) {
+    if (sys == NULL || wram == NULL || rgb == NULL) {
         free(rgb);
+        free(wram);
         free(sys);
         free(rom);
         fputs("Out of memory allocating md_system_t\n", stderr);
         return EXIT_FAILURE;
     }
 
-    md_system_init(sys, rom, rom_size, is_japan);
+    md_system_init(sys, wram, rom, rom_size, is_japan);
 #ifdef MDRT_ENABLE_AOT
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 #endif
@@ -204,6 +206,7 @@ main(int argc, char **argv)
         sys->cpu.faulted ? 1 : 0);
 
     free(rgb);
+    free(wram);
     free(sys);
     free(rom);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
