@@ -1,0 +1,64 @@
+#ifndef MDRT_MD_VDP_H
+#define MDRT_MD_VDP_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef uint16_t (*md_vdp_dma_read16_fn)(void *ctx, uint32_t addr);
+
+typedef struct md_vdp_t {
+    uint8_t vram[0x10000];
+    uint16_t cram[64];
+    uint16_t vsram[40];
+    uint16_t sat[512];
+    uint8_t reg[24];
+
+    /* Control port state */
+    bool pending;
+    uint8_t code;
+    uint16_t addr;
+    uint16_t cmd_latch;
+    bool dma_fill_pending;
+
+    /* Display and IRQ state */
+    uint16_t status;
+    uint16_t scanline;
+    bool vint_pending;
+    bool hint_pending;
+    uint8_t hint_counter;
+    bool in_vblank;
+    bool in_hblank;
+    bool pal_mode;
+
+    /* Dirty tracking */
+    uint32_t dirty_tiles[64];
+    bool cram_dirty;
+    bool sat_dirty;
+    uint64_t dma_bytes_total;
+
+    /* 68k DMA source callback */
+    md_vdp_dma_read16_fn dma_read16;
+    void *dma_ctx;
+} md_vdp_t;
+
+void md_vdp_init(md_vdp_t *vdp, md_vdp_dma_read16_fn dma_read16, void *dma_ctx);
+void md_vdp_reset(md_vdp_t *vdp);
+
+uint16_t md_vdp_ctrl_read16(md_vdp_t *vdp);
+void md_vdp_ctrl_write16(md_vdp_t *vdp, uint16_t val);
+
+uint16_t md_vdp_data_read16(md_vdp_t *vdp);
+void md_vdp_data_write16(md_vdp_t *vdp, uint16_t val);
+
+uint16_t md_vdp_hv_read16(const md_vdp_t *vdp, uint16_t line_cycle);
+
+uint16_t md_vdp_width(const md_vdp_t *vdp);
+uint16_t md_vdp_height(const md_vdp_t *vdp);
+uint16_t md_vdp_ntab(const md_vdp_t *vdp);
+uint16_t md_vdp_ntbb(const md_vdp_t *vdp);
+uint16_t md_vdp_ntwb(const md_vdp_t *vdp);
+uint16_t md_vdp_satb(const md_vdp_t *vdp);
+uint16_t md_vdp_hscb(const md_vdp_t *vdp);
+
+#endif /* MDRT_MD_VDP_H */

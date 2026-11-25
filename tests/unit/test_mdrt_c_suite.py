@@ -1,0 +1,61 @@
+"""Host C11 unit-test and portability checks for the clean-room Mega Drive runtime."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MDRT_DIR = REPO_ROOT / "src" / "mdrt"
+FORBIDDEN_PORTABILITY_TOKENS = ("stdio.h", "malloc", "calloc", "realloc", "free")
+
+
+def _find_c_compiler() -> str | None:
+    return shutil.which("clang") or shutil.which("cc")
+
+
+def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
+    files = sorted(MDRT_DIR.glob("*.[ch]"))
+    assert files
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for token in FORBIDDEN_PORTABILITY_TOKENS:
+            assert token not in text, f"{path.name} contains forbidden token {token!r}"
+
+
+@pytest.mark.parametrize(
+    ("test_rel", "srcs"),
+    [
+        ("tests/c/test_m68k.c", ("src/mdrt/m68k.c",)),
+        ("tests/c/test_md_vdp.c", ("src/mdrt/md_vdp.c", "src/mdrt/md_render.c")),
+    ],
+)
+def test_mdrt_c_unit_suites_compile_and_pass(
+    tmp_path: Path, test_rel: str, srcs: tuple[str, ...]
+) -> None:
+    compiler = _find_c_compiler()
+    if compiler is None:
+        pytest.skip("C compiler not available")
+
+    exe = tmp_path / Path(test_rel).stem
+    cmd = [
+        compiler,
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O2",
+        f"-I{MDRT_DIR}",
+        str(REPO_ROOT / test_rel),
+        *(str(REPO_ROOT / src) for src in srcs),
+        "-o",
+        str(exe),
+    ]
+    compile_res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert compile_res.returncode == 0, compile_res.stderr
+
+    run_res = subprocess.run([str(exe)], capture_output=True, text=True, check=False)
+    assert run_res.returncode == 0, run_res.stdout + run_res.stderr

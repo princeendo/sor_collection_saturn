@@ -1,0 +1,49 @@
+#ifndef MDRT_M68K_H
+#define MDRT_M68K_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef uint8_t (*m68k_read8_fn)(void *ctx, uint32_t addr);
+typedef uint16_t (*m68k_read16_fn)(void *ctx, uint32_t addr);
+typedef uint32_t (*m68k_read32_fn)(void *ctx, uint32_t addr);
+typedef void (*m68k_write8_fn)(void *ctx, uint32_t addr, uint8_t val);
+typedef void (*m68k_write16_fn)(void *ctx, uint32_t addr, uint16_t val);
+typedef void (*m68k_write32_fn)(void *ctx, uint32_t addr, uint32_t val);
+typedef void (*m68k_irq_ack_fn)(void *ctx, uint8_t level);
+
+typedef struct {
+    m68k_read8_fn read8;
+    m68k_read16_fn read16;
+    m68k_read32_fn read32;
+    m68k_write8_fn write8;
+    m68k_write16_fn write16;
+    m68k_write32_fn write32;
+    m68k_irq_ack_fn irq_ack;
+    void *bus_ctx;
+} m68k_bus_t;
+
+typedef struct {
+    uint32_t d[8];
+    uint32_t a[8];
+    uint32_t pc;
+    uint32_t usp;
+    uint32_t ssp;
+    uint16_t sr;
+    uint8_t irq_level;
+    bool stopped;
+    bool faulted;
+    uint16_t fault_opcode;
+    uint32_t fault_pc;
+    uint64_t cycles;
+    uint64_t instructions;
+    m68k_bus_t bus;
+} m68k_t;
+
+void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);
+void m68k_reset(m68k_t *cpu);
+void m68k_set_irq(m68k_t *cpu, uint8_t level);
+uint32_t m68k_step(m68k_t *cpu);
+uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles);
+
+#endif

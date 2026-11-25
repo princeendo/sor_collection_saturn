@@ -75,3 +75,25 @@ mode without Shadow/Highlight or HBlank IRQs, `HScroll=line` on intro/title
 (`64×64` planes, up to 68 linked / 471 sprite cells), and `HScroll=full` with
 a 32 px top Window HUD (`V=0x04`) and high-priority `Plane A` tiles in Stage 1.
 See [EXP-0007](../research/experiments/EXP-0007/README.md).
+
+## D-010 — Satiator hardware confirms HW-001 and SYS-001 diagnostics
+
+**Saturn hardware (user-reported Satiator run).** Both `MODE1/2352` `BIN/CUE`
+diagnostic packages (`saturn-diagnostic` in `build/satiator-hw001/` and
+`saturn-subsystems` in `build/satiator-sys001/`, round-trip verified to the
+EXP-0003 and EXP-0006 ISOs) worked as expected on physical Saturn hardware via
+Satiator, closing `HW-001`, `SYS-001`, and `ARCH-001`. Exact console model/region,
+Satiator firmware, expansion cartridge presence, and numeric `FRT /128` tick
+readings were not transcribed. See [EXP-0008](../research/experiments/EXP-0008/README.md).
+
+## D-011 — Clean-room C11 Mega Drive runtime boots Streets of Rage (World) to Stage 1
+
+**Host.** The portable C11 runtime (`src/mdrt/`: `m68k`, `md_vdp`, `md_bus`,
+`md_render`) booted *Streets of Rage (World)* (`MK 00001019-00`) through the
+1,920-frame `EXP-0004` (`ntsc-u`) and `EXP-0005` (`ntsc-j`) routes with zero
+CPU faults (`27.0M` instructions, `1,800,505` DMA bytes) and without stalling on
+Z80 RAM or YM2612 polling. Across the 17 checkpoints, 13 showed 0 non-LUT pixel
+differences (`max_diff <= 17` from 3-bit DAC scaling) and frames `1650/1710/1770`
+matched within a 1–3 frame phase shift. The Right-input control confirmed Stage 1
+Axel movement and USA vs Japan differed only on the Title screen.
+See [EXP-0009](../research/experiments/EXP-0009/README.md).

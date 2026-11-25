@@ -48,13 +48,16 @@ build and budget.
 
 See the pinned [playbook, tool catalog and source references](references.md).
 
-## ARCH-001 Working Architecture (pending console sign-off)
+## ARCH-001 Working Architecture (Satiator hardware confirmed)
 
 > [!NOTE]
-> `ARCH-001` remains **In progress** until physical Saturn measurements from
-> `HW-001` and `SYS-001` confirm target boot, video cadence, and pad behavior.
-> Host/emulator measurements below carry `Confirmed` evidence tiers; memory and
-> VDP2 capacity projections carry `Modelled` evidence.
+> `ARCH-001` is **Done** following Satiator hardware confirmation of `HW-001`
+> and `SYS-001` recorded in [EXP-0008](../research/experiments/EXP-0008/README.md).
+> Host, emulator, and Satiator hardware results carry `Confirmed` evidence tiers;
+> memory and VDP2 capacity projections carry `Modelled` evidence. Exact Saturn
+> console model/region, Satiator firmware version, expansion cartridge presence,
+> and numeric hardware `FRT /128` tick readings remain optional follow-up
+> metadata.
 
 ### 1. First title, revision, and regional coverage
 
@@ -163,10 +166,12 @@ the retail ROM sizes (`512 KiB`, `2 MiB`, `3 MiB`):
      cartridge fast-path is later supported, while `1 MiB` RAM cart still
      overflows SoR3 (`-370,784 B`).
 
-### 6. Open questions feeding into hardware runs and `PORT-001`
+### 6. Open questions feeding into `PORT-001` and later milestones
 
-1. Physical Saturn confirmation (`HW-001` and `SYS-001` console runs) for real
-   BIOS boot, video cadence, dual-pad response, and runtime stack/heap margins.
+1. Optional follow-up hardware metadata from future console runs: exact Saturn
+   model/region, Satiator firmware version, expansion cartridge presence, and
+   numeric `FRT /128` tick readings (`HW-001` and `SYS-001` functional pass
+   confirmed on Satiator in [EXP-0008](../research/experiments/EXP-0008/README.md)).
 2. Audio synthesis strategy for Mega Drive YM2612 + SN76489 PSG + Z80 DAC:
    determine in `PORT-001` whether real-time FM-to-SCSP synthesis/register
    translation, Slave SH-2 PCM mixing, or pre-rendered CD-DA / sequenced SCSP

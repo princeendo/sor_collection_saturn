@@ -1,0 +1,48 @@
+#ifndef MDRT_MD_BUS_H
+#define MDRT_MD_BUS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "m68k.h"
+#include "md_vdp.h"
+
+typedef enum {
+    MD_BTN_UP    = (1u << 0),
+    MD_BTN_DOWN  = (1u << 1),
+    MD_BTN_LEFT  = (1u << 2),
+    MD_BTN_RIGHT = (1u << 3),
+    MD_BTN_A     = (1u << 4),
+    MD_BTN_B     = (1u << 5),
+    MD_BTN_C     = (1u << 6),
+    MD_BTN_START = (1u << 7)
+} md_button_t;
+
+typedef struct md_system_t {
+    m68k_t cpu;
+    md_vdp_t vdp;
+    const uint8_t *rom;
+    uint32_t rom_size;
+    uint8_t wram[0x10000];
+    uint8_t zram[0x2000];
+    uint8_t io_data[3];
+    uint8_t io_ctrl[3];
+    uint16_t pad_state[2];
+    uint8_t region_reg;
+    bool z80_busreq;
+    bool z80_reset;
+    uint64_t frame_count;
+    uint64_t z80_ram_reads;
+    uint64_t z80_ram_writes;
+    uint64_t ym_writes;
+    uint64_t psg_writes;
+    uint16_t line_cycle;
+} md_system_t;
+
+void md_system_init(md_system_t *sys, const uint8_t *rom, uint32_t rom_size, bool is_japan);
+void md_system_reset(md_system_t *sys);
+void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
+void md_system_step_frame(md_system_t *sys);
+
+#endif /* MDRT_MD_BUS_H */

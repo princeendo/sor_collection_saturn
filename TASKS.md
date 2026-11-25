@@ -14,9 +14,11 @@ The [World cartridge baseline](research/experiments/EXP-0004/README.md)
 is repeatable through the opening stage. Its [USA and Japan comparison](research/experiments/EXP-0005/README.md)
 records regional differences at boot and during the opening narration.
 The [Saturn subsystem diagnostic](research/experiments/EXP-0006/README.md)
-passed its Mednafen checks. Both Saturn diagnostics are ready for console
-verification. Working architecture notes and the [World hardware profile](research/experiments/EXP-0007/README.md)
-are recorded for `ARCH-001`, leaving final closure open until console verification.
+passed its Mednafen checks, and both `MODE1/2352` `BIN/CUE` diagnostics
+(`HW-001` and `SYS-001`) passed on physical Sega Saturn hardware via Satiator
+([EXP-0008](research/experiments/EXP-0008/README.md)). Working architecture
+notes and the [World hardware profile](research/experiments/EXP-0007/README.md)
+are complete for `ARCH-001`, unblocking `PORT-001`.
 
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -25,13 +27,10 @@ are recorded for `ARCH-001`, leaving final closure open until console verificati
 | EMU-001 | Done | ENV-001 | Identify exact stock Saturn and Genesis/Mega Drive emulator builds. Document isolated configurations and record the Saturn binary identity. |
 | REF-001 | Done | ENV-001 | Catalog the available cartridge editions and source provenance in `references/`. Hash approved local candidates without modifying them. |
 | EMU-002 | Done | SDK-001, EMU-001 | Boot the synthetic image using its CUE in the Saturn emulator. Display a build ID and show a visible response to Saturn pad input. |
-| HW-001 | Ready | EMU-002 | Boot the same hashed image on a real Saturn and record model, region/video mode, boot method and pad result. |
-| SYS-001 | In progress | EMU-002 | Exercise synthetic sprites and a scrolling tile plane, two pads, an SCSP tone, and frame timing. Emulator and static memory results are recorded. Physical observations are pending. |
+| HW-001 | Done | EMU-002 | User-reported Satiator run of hashed `MODE1/2352` `saturn-diagnostic` BIN/CUE confirmed cold boot and expected diagnostic behavior on physical Saturn hardware ([EXP-0008](research/experiments/EXP-0008/README.md)). |
+| SYS-001 | Done | EMU-002 | Mednafen, static memory, and user-reported physical Saturn Satiator run of hashed `MODE1/2352` `saturn-subsystems` BIN/CUE confirmed expected behavior ([EXP-0006](research/experiments/EXP-0006/README.md), [EXP-0008](research/experiments/EXP-0008/README.md)). |
 | REF-002 | Done | REF-001, EMU-001 | Record one baseline for a chosen source release, including cold-start settings, input sequence, and frame-count convention. Confirm repeatability on the pinned reference build. |
-| ARCH-001 | In progress | HW-001, SYS-001, REF-002 | Working architecture, VDP2 schedule, and trilogy budget are recorded in [architecture.md](docs/architecture.md) and [EXP-0007](research/experiments/EXP-0007/README.md). Console confirmation waits on `HW-001` and `SYS-001`. |
-
-Use the console record to close `HW-001` and the physical portion of
-`SYS-001`. Identify the exact image exercised at each checkpoint.
+| ARCH-001 | Done | HW-001, SYS-001, REF-002 | Working architecture, VDP2 schedule, and trilogy budget recorded in [architecture.md](docs/architecture.md) and [EXP-0007](research/experiments/EXP-0007/README.md), with Satiator hardware confirmation in [EXP-0008](research/experiments/EXP-0008/README.md). |
 
 
 ## Port and collection milestones
@@ -39,7 +38,7 @@ Use the console record to close `HW-001` and the physical portion of
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
 | REG-001 | Done | REF-002 | Repeat the World cartridge baseline under USA and Japan settings. Record boot screen, language, timing mode, and a reproducible input sequence for each. |
-| PORT-001 | Pending | ARCH-001, REG-001 | Demonstrate a first-game playable segment from cold boot with movement, combat, scrolling, audio and two pads. Replay a reference route and report the first divergence. |
+| PORT-001 | In progress | ARCH-001, REG-001 | Demonstrate a first-game playable segment from cold boot with movement, combat, scrolling, audio and two pads. Replay a reference route and report the first divergence. |
 | PORT-002 | Pending | PORT-001 | Verify first-game progression through the ending and record two-player, continue, regional and hardware results against named routes. |
 | PORT-003 | Pending | PORT-001 | Establish separate baselines for the two retail game-two payloads. Verify progression, audio, two-player behavior and regional differences against the selected editions. |
 | PORT-004 | Pending | PORT-001 | Establish separate baselines for the three retail game-three payloads. Track routes, endings and regional differences per edition through emulator and console checks. |

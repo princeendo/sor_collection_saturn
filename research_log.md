@@ -121,3 +121,18 @@ byte-exact cold-boot state determinism outside `YM2612` host-pointer offsets
 HUD (`V=0x04`) and `Plane A` priority tiles, and recorded the working AOT
 recompilation + VDP2/VDP1 bridge and CD-stream memory architecture in
 [docs/architecture.md](docs/architecture.md).
+
+## 2026-11-25 — SESSION-0010
+
+Closed `HW-001`, `SYS-001`, and `ARCH-001` from the user's Satiator hardware
+confirmation recorded in [EXP-0008](research/experiments/EXP-0008/README.md),
+and started `PORT-001`. Built the clean-room portable C11 Mega Drive runtime
+(`src/mdrt/`: 68000 core, VDP/DMA, system bus, and host RGB888 renderer),
+synthetic C unit suites (`tests/c/test_m68k.c`, `tests/c/test_md_vdp.c`),
+host runner (`tools/mdrt/run_mdrt.c`), and PPM diff tool (`tools/mdrt/diff_ppm.py`).
+Executed [EXP-0009](research/experiments/EXP-0009/README.md) on *Streets of Rage
+(World)* across the 1,920-frame `EXP-0004` (`ntsc-u`) and `EXP-0005` (`ntsc-j`)
+routes: both regions booted to Stage 1 with zero CPU faults, 13/17 checkpoints
+matched with 0 non-LUT pixel differences (`max_diff <= 17`), frames `1650/1710/1770`
+matched within a 1–3 frame phase shift, and the Stage 1 Right-input control and
+USA-vs-Japan title check passed cleanly.

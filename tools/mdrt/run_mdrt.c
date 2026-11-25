@@ -1,0 +1,203 @@
+#include <errno.h>
+#include <limits.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "md_bus.h"
+#include "md_render.h"
+#include "md_vdp.h"
+
+static bool
+parse_span(const char *span, unsigned *out_count, uint16_t *out_mask)
+{
+    static const char buttons[] = "SABCUDLR";
+    static const uint16_t masks[] = {
+        MD_BTN_START,
+        MD_BTN_A,
+        MD_BTN_B,
+        MD_BTN_C,
+        MD_BTN_UP,
+        MD_BTN_DOWN,
+        MD_BTN_LEFT,
+        MD_BTN_RIGHT,
+    };
+
+    char *end = NULL;
+    errno = 0;
+    unsigned long count = strtoul(span, &end, 10);
+    if (*span < '0' || *span > '9' || *end != ':' || end[1] == '\0' ||
+        errno != 0 || count == 0 || count > UINT_MAX) {
+        fprintf(stderr, "Invalid input span: %s\n", span);
+        return false;
+    }
+
+    uint16_t mask = 0;
+    if (strcmp(end + 1, "-") != 0) {
+        for (const char *key = end + 1; *key != '\0'; key++) {
+            const char *found = strchr(buttons, *key);
+            if (found == NULL) {
+                fprintf(stderr, "Invalid pad button in span: %s\n", span);
+                return false;
+            }
+            mask |= masks[found - buttons];
+        }
+    }
+
+    *out_count = (unsigned)count;
+    *out_mask = mask;
+    return true;
+}
+
+static bool
+write_ppm(const char *run_dir, unsigned frame, const md_vdp_t *vdp, const uint8_t *rgb)
+{
+    char path[4096];
+    int len = snprintf(path, sizeof(path), "%s/frame-%06u.ppm", run_dir, frame);
+    if (len < 0 || (size_t)len >= sizeof(path)) {
+        return false;
+    }
+
+    FILE *out = fopen(path, "wb");
+    if (out == NULL) {
+        perror(path);
+        return false;
+    }
+
+    uint16_t width = md_vdp_width(vdp);
+    uint16_t height = md_vdp_height(vdp);
+    size_t pixel_bytes = (size_t)width * (size_t)height * 3u;
+    bool ok = fprintf(out, "P6\n%u %u\n255\n", width, height) > 0;
+    if (ok && fwrite(rgb, 1, pixel_bytes, out) != pixel_bytes) {
+        ok = false;
+    }
+    if (fclose(out) != 0) {
+        ok = false;
+    }
+    return ok;
+}
+
+static uint8_t *
+load_rom(const char *path, uint32_t *out_size)
+{
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        perror(path);
+        return NULL;
+    }
+    if (!S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > 4 * 1024 * 1024) {
+        fprintf(stderr, "Unsupported ROM file size: %s\n", path);
+        return NULL;
+    }
+
+    size_t size = (size_t)st.st_size;
+    FILE *fp = fopen(path, "rb");
+    if (fp == NULL) {
+        perror(path);
+        return NULL;
+    }
+    uint8_t *buf = malloc(size);
+    if (buf == NULL) {
+        fclose(fp);
+        fputs("Out of memory loading ROM\n", stderr);
+        return NULL;
+    }
+    if (fread(buf, 1, size, fp) != size) {
+        perror(path);
+        free(buf);
+        fclose(fp);
+        return NULL;
+    }
+    fclose(fp);
+    *out_size = (uint32_t)size;
+    return buf;
+}
+
+int
+main(int argc, char **argv)
+{
+    if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
+        fprintf(stderr, "Usage: %s {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    bool is_japan = strcmp(argv[1], "ntsc-j") == 0;
+    const char *rom_path = argv[2];
+    const char *run_dir = argv[3];
+
+    uint32_t rom_size = 0;
+    uint8_t *rom = load_rom(rom_path, &rom_size);
+    if (rom == NULL) {
+        return EXIT_FAILURE;
+    }
+
+    if (mkdir(run_dir, 0700) != 0) {
+        perror(run_dir);
+        free(rom);
+        return EXIT_FAILURE;
+    }
+
+    md_system_t *sys = calloc(1, sizeof(*sys));
+    uint8_t *rgb = calloc(320u * 240u, 3u);
+    if (sys == NULL || rgb == NULL) {
+        free(rgb);
+        free(sys);
+        free(rom);
+        fputs("Out of memory allocating md_system_t\n", stderr);
+        return EXIT_FAILURE;
+    }
+
+    md_system_init(sys, rom, rom_size, is_japan);
+
+    unsigned frame = 0;
+    bool ok = true;
+    for (int arg = 4; ok && arg < argc; arg++) {
+        unsigned count = 0;
+        uint16_t mask = 0;
+        if (!parse_span(argv[arg], &count, &mask)) {
+            ok = false;
+            break;
+        }
+        md_system_set_pad(sys, 0, mask);
+        for (unsigned i = 0; i < count; i++) {
+            frame++;
+            md_system_step_frame(sys);
+            if (sys->cpu.faulted) {
+                fprintf(stderr,
+                    "CPU FAULT at frame %u: pc=0x%06X opcode=0x%04X sr=0x%04X\n",
+                    frame, sys->cpu.fault_pc, sys->cpu.fault_opcode, sys->cpu.sr);
+                ok = false;
+                break;
+            }
+        }
+        if (ok) {
+            md_render_frame(&sys->vdp, rgb);
+            if (!write_ppm(run_dir, frame, &sys->vdp, rgb)) {
+                fprintf(stderr, "Failed writing frame %u PPM\n", frame);
+                ok = false;
+            }
+        }
+    }
+
+    printf(
+        "mdrt %s, %u frames, %llu insns, %llu cycles, %llu DMA B, "
+        "zram_r=%llu zram_w=%llu ym_w=%llu psg_w=%llu, faulted=%d\n",
+        argv[1],
+        frame,
+        (unsigned long long)sys->cpu.instructions,
+        (unsigned long long)sys->cpu.cycles,
+        (unsigned long long)sys->vdp.dma_bytes_total,
+        (unsigned long long)sys->z80_ram_reads,
+        (unsigned long long)sys->z80_ram_writes,
+        (unsigned long long)sys->ym_writes,
+        (unsigned long long)sys->psg_writes,
+        sys->cpu.faulted ? 1 : 0);
+
+    free(rgb);
+    free(sys);
+    free(rom);
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
