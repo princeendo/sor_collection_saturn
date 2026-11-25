@@ -23,6 +23,7 @@ from tools.saturn.vdp2_budget import (
     calculate_memory_budget,
     calculate_trilogy_budgets,
     main,
+    md_four_plane_2word_layout,
     md_three_plane_layout,
     sys001_layout,
     validate_vdp2_layout,
@@ -80,6 +81,16 @@ def test_md_three_plane_layout_validates_with_expected_free_slots() -> None:
     assert (by_plane["NBG1"].pnd_bank, by_plane["NBG1"].pattern_bank) == ("A1", "B1")
     assert by_plane["NBG1"].line_scroll is True
     assert (by_plane["NBG2"].pnd_bank, by_plane["NBG2"].pattern_bank) == ("A0", "B0")
+
+
+def test_md_four_plane_2word_layout_validates_cleanly() -> None:
+    layout = md_four_plane_2word_layout()
+    result = validate_vdp2_layout(layout)
+
+    assert result.valid is True
+    assert result.errors == ()
+    assert result.warnings == ()
+    assert result.free_slots_by_bank == {"A0": 4, "A1": 4, "B0": 6, "B1": 6}
 
 
 def test_rejects_unknown_slot_token() -> None:

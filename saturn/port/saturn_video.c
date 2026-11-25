@@ -1,0 +1,587 @@
+#include "saturn_video.h"
+
+#include <yaul.h>
+#include <string.h>
+
+enum {
+    SCREEN_WIDTH = 320,
+    SCREEN_HEIGHT = 224,
+    MAX_VDP1_SPRITE_CMDS = 512,
+    MAX_MD_SAT = 80,
+};
+
+/* Bank A0 (128 KiB): NBG0 64x64 map, NBG2 64x64 map, NBG0 H-line scroll */
+#define NBG0_MAP_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_A0, 0x00000UL)
+#define NBG2_MAP_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_A0, 0x04000UL)
+#define NBG0_LS_ADDR  VDP2_VRAM_ADDR(VDP2_VRAM_BANK_A0, 0x08000UL)
+
+/* Bank A1 (128 KiB): NBG1 64x64 map, NBG3 64x64 map, NBG1 H-line scroll */
+#define NBG1_MAP_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_A1, 0x00000UL)
+#define NBG3_MAP_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_A1, 0x04000UL)
+#define NBG1_LS_ADDR  VDP2_VRAM_ADDR(VDP2_VRAM_BANK_A1, 0x08000UL)
+
+/* Bank B0 (128 KiB): 2048 tiles (64 KiB) + 1 blank tile for NBG0 & NBG2 */
+#define B0_CHARS_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B0, 0x00000UL)
+#define B0_BLANK_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B0, 0x10000UL)
+
+/* Bank B1 (128 KiB): 2048 tiles (64 KiB) + 1 blank tile + backdrop color */
+#define B1_CHARS_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x00000UL)
+#define B1_BLANK_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x10000UL)
+#define BACKDROP_ADDR VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL)
+
+/* VDP1 VRAM: 64 KiB tile character store (2048 * 32 B) */
+#define VDP1_CHARS_BASE (0x10000UL)
+
+static vdp1_cmdt_t s_cmdts[MAX_VDP1_SPRITE_CMDS + 3] __aligned(32);
+static uint8_t s_sat_order[MAX_MD_SAT];
+static uint8_t s_prev_reg[24];
+static bool s_force_full_sync;
+static bool s_display_on;
+
+/* 3-bit Genesis channel (0..7) mapped to 5-bit Saturn RGB1555 (0..31). */
+static const uint8_t k_3to5[8] = { 0u, 4u, 9u, 13u, 18u, 22u, 27u, 31u };
+
+static color_rgb1555_t
+md_cram_to_rgb1555(uint16_t cram_word)
+{
+    uint8_t r = k_3to5[(cram_word >> 1) & 0x07u];
+    uint8_t g = k_3to5[(cram_word >> 5) & 0x07u];
+    uint8_t b = k_3to5[(cram_word >> 9) & 0x07u];
+    return COLOR_RGB1555(1, r, g, b);
+}
+
+static uint16_t
+plane_cells(uint8_t code)
+{
+    switch (code & 0x03u) {
+    case 0x01u:
+        return 64u;
+    case 0x03u:
+        return 128u;
+    default:
+        return 32u;
+    }
+}
+
+static uint16_t
+read_vram_word(const md_vdp_t *vdp, uint16_t addr)
+{
+    uint16_t even = addr & 0xFFFEu;
+    return (uint16_t)(((uint16_t)vdp->vram[even] << 8) | vdp->vram[even + 1u]);
+}
+
+static uint32_t
+pnd_2word(uint32_t char_addr, uint8_t pal, bool vflip, bool hflip)
+{
+    return VDP2_SCRN_PND_CONFIG_8(0,
+        char_addr,
+        VDP2_CRAM_MODE_0_OFFSET(0, pal, 0),
+        vflip ? 1u : 0u,
+        hflip ? 1u : 0u,
+        0u,
+        0u);
+}
+
+static void
+configure_nbg_plane(vdp2_scrn_t screen, vdp2_vram_t map_addr, vdp2_vram_t cp_addr)
+{
+    const vdp2_scrn_cell_format_t format = {
+        .scroll_screen = screen,
+        .cc_count = VDP2_SCRN_CCC_PALETTE_16,
+        .character_size = 1,
+        .pnd_size = 2,
+        .auxiliary_mode = 0,
+        .plane_size = 1,
+        .cp_table = cp_addr,
+        .color_palette = VDP2_CRAM_MODE_0_OFFSET(0, 0, 0),
+        .map_bases.plane_a = map_addr,
+        .map_bases.plane_b = map_addr,
+        .map_bases.plane_c = map_addr,
+        .map_bases.plane_d = map_addr,
+    };
+    vdp2_scrn_cell_format_set(&format);
+}
+
+void
+saturn_video_init(void)
+{
+    const vdp2_vram_ctl_t vram_ctl = {
+        .coefficient_table = VDP2_VRAM_CTL_COEFFICIENT_TABLE_VRAM,
+        .vram_mode = VDP2_VRAM_CTL_MODE_PART_BANK_BOTH,
+    };
+    const vdp2_vram_cycp_t cycp = {
+        .pt = {
+            /* A0: NBG0 (T0..T1) and NBG2 (T2..T3) 2-word PND reads */
+            {
+                .t0 = VDP2_VRAM_CYCP_PNDR_NBG0,
+                .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,
+                .t2 = VDP2_VRAM_CYCP_PNDR_NBG2,
+                .t3 = VDP2_VRAM_CYCP_PNDR_NBG2,
+                .t4 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t6 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t7 = VDP2_VRAM_CYCP_CPU_RW,
+            },
+            /* A1: NBG1 (T0..T1) and NBG3 (T2..T3) 2-word PND reads */
+            {
+                .t0 = VDP2_VRAM_CYCP_PNDR_NBG1,
+                .t1 = VDP2_VRAM_CYCP_PNDR_NBG1,
+                .t2 = VDP2_VRAM_CYCP_PNDR_NBG3,
+                .t3 = VDP2_VRAM_CYCP_PNDR_NBG3,
+                .t4 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t6 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t7 = VDP2_VRAM_CYCP_CPU_RW,
+            },
+            /* B0: NBG0 (T4) and NBG2 (T6) character pattern reads */
+            {
+                .t0 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t1 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t2 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG0,
+                .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG2,
+                .t7 = VDP2_VRAM_CYCP_CPU_RW,
+            },
+            /* B1: NBG1 (T4) and NBG3 (T6) character pattern reads */
+            {
+                .t0 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t1 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t2 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG1,
+                .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+                .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG3,
+                .t7 = VDP2_VRAM_CYCP_CPU_RW,
+            },
+        },
+    };
+
+    vdp2_tvmd_display_res_set(VDP2_TVMD_INTERLACE_NONE,
+        VDP2_TVMD_HORZ_NORMAL_A, VDP2_TVMD_VERT_224);
+
+    vdp2_vram_control_set(&vram_ctl);
+    vdp2_vram_cycp_set(&cycp);
+    vdp2_cram_mode_set(0);
+
+    /* Zero out VDP2 tile & blank regions before enabling screens. */
+    memset((void *)B0_CHARS_ADDR, 0, 0x10020UL);
+    memset((void *)B1_CHARS_ADDR, 0, 0x10020UL);
+    memset((void *)VDP1_VRAM(VDP1_CHARS_BASE), 0, 0x10000UL);
+
+    configure_nbg_plane(VDP2_SCRN_NBG0, NBG0_MAP_ADDR, B0_CHARS_ADDR);
+    configure_nbg_plane(VDP2_SCRN_NBG1, NBG1_MAP_ADDR, B1_CHARS_ADDR);
+    configure_nbg_plane(VDP2_SCRN_NBG2, NBG2_MAP_ADDR, B0_CHARS_ADDR);
+    configure_nbg_plane(VDP2_SCRN_NBG3, NBG3_MAP_ADDR, B1_CHARS_ADDR);
+
+    const vdp2_scrn_ls_format_t ls0 = {
+        .scroll_screen = VDP2_SCRN_NBG0,
+        .table = NBG0_LS_ADDR,
+        .interval = 0,
+        .enable = VDP2_SCRN_LS_HORZ,
+    };
+    const vdp2_scrn_ls_format_t ls1 = {
+        .scroll_screen = VDP2_SCRN_NBG1,
+        .table = NBG1_LS_ADDR,
+        .interval = 0,
+        .enable = VDP2_SCRN_LS_HORZ,
+    };
+    vdp2_scrn_ls_set(&ls0);
+    vdp2_scrn_ls_set(&ls1);
+
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG1, 1);
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG0, 2);
+    vdp2_sprite_priority_set(0, 3);
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG2, 5);
+    vdp2_sprite_priority_set(1, 6);
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG3, 7);
+
+    vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, FIX16(0));
+    vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG1, FIX16(0));
+    vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG3, FIX16(0));
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG3, FIX16(0));
+    vdp2_scrn_back_color_set(BACKDROP_ADDR, COLOR_RGB1555(1, 0, 0, 0));
+
+    const vdp1_env_t env = {
+        .bpp = VDP1_ENV_BPP_16,
+        .rotation = VDP1_ENV_ROTATION_0,
+        .color_mode = VDP1_ENV_COLOR_MODE_PALETTE,
+        .sprite_type = 0,
+        .erase_points = { { 0, 0 }, { SCREEN_WIDTH, SCREEN_HEIGHT } },
+    };
+    const int16_vec2_t clip = INT16_VEC2_INITIALIZER(SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1);
+    vdp1_env_set(&env);
+    vdp1_sync_interval_set(0);
+
+    vdp1_cmdt_system_clip_coord_set(&s_cmdts[0]);
+    vdp1_cmdt_param_vertex_set(&s_cmdts[0], CMDT_VTX_SYSTEM_CLIP, &clip);
+    vdp1_cmdt_local_coord_set(&s_cmdts[1]);
+    vdp1_cmdt_end_set(&s_cmdts[2]);
+
+    memset(s_prev_reg, 0, sizeof(s_prev_reg));
+    s_force_full_sync = true;
+    s_display_on = false;
+    vdp2_scrn_display_clear();
+    vdp2_tvmd_display_set();
+}
+
+static void
+sync_cram(md_vdp_t *vdp)
+{
+    volatile uint16_t *const cram_dst = (volatile uint16_t *)VDP2_CRAM_ADDR(0);
+    for (uint32_t i = 0u; i < 64u; i++) {
+        cram_dst[i] = md_cram_to_rgb1555(vdp->cram[i]).raw;
+    }
+    if (vdp->reg[1] & 0x40u) {
+        const uint8_t bg_idx = vdp->reg[7] & 0x3Fu;
+        vdp2_scrn_back_color_set(BACKDROP_ADDR, md_cram_to_rgb1555(vdp->cram[bg_idx]));
+    }
+    vdp->cram_dirty = false;
+}
+
+static void
+sync_dirty_tiles(md_vdp_t *vdp)
+{
+    for (uint32_t word_idx = 0u; word_idx < 64u; word_idx++) {
+        uint32_t mask = vdp->dirty_tiles[word_idx];
+        if (mask == 0u) {
+            continue;
+        }
+        vdp->dirty_tiles[word_idx] = 0u;
+        for (uint32_t bit = 0u; bit < 32u; bit++) {
+            if ((mask & (1u << bit)) == 0u) {
+                continue;
+            }
+            const uint32_t tile_idx = (word_idx << 5) | bit;
+            const uint32_t byte_off = tile_idx << 5;
+            const uint32_t *src = (const uint32_t *)(const void *)(vdp->vram + byte_off);
+            volatile uint32_t *b0 = (volatile uint32_t *)(B0_CHARS_ADDR + byte_off);
+            volatile uint32_t *b1 = (volatile uint32_t *)(B1_CHARS_ADDR + byte_off);
+            volatile uint32_t *v1 =
+                (volatile uint32_t *)VDP1_VRAM(VDP1_CHARS_BASE + byte_off);
+            for (uint32_t w = 0u; w < 8u; w++) {
+                const uint32_t v = src[w];
+                b0[w] = v;
+                b1[w] = v;
+                v1[w] = v;
+            }
+        }
+    }
+}
+
+static bool
+range_dirty(const uint32_t dirty[64], uint16_t base, uint16_t byte_len)
+{
+    if (byte_len == 0u) {
+        return false;
+    }
+    const uint32_t first_tile = (uint32_t)base >> 5;
+    const uint32_t num_tiles = ((uint32_t)(base & 31u) + (uint32_t)byte_len + 31u) >> 5;
+    for (uint32_t i = 0u; i < num_tiles; i++) {
+        const uint32_t tile = (first_tile + i) & 2047u;
+        if ((dirty[tile >> 5] & (1u << (tile & 31u))) != 0u) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void
+sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool force_full)
+{
+    const bool h40 = (vdp->reg[12] & 0x01u) != 0u;
+    const uint16_t ntab = md_vdp_ntab(vdp);
+    const uint16_t ntbb = md_vdp_ntbb(vdp);
+    const uint16_t ntwb = md_vdp_ntwb(vdp);
+    const uint16_t hscb = md_vdp_hscb(vdp);
+
+    uint16_t plane_w = plane_cells(vdp->reg[16]);
+    uint16_t plane_h = plane_cells((uint8_t)(vdp->reg[16] >> 4));
+    if (plane_w == 128u && plane_h > 32u) {
+        plane_h = 32u;
+    } else if (plane_w == 64u && plane_h == 128u) {
+        plane_h = 64u;
+    }
+
+    const uint16_t win_w = h40 ? 64u : 32u;
+    const bool win_right = (vdp->reg[17] & 0x80u) != 0u;
+    const uint16_t win_hp = (uint16_t)(vdp->reg[17] & 0x1Fu) * 2u;
+    const bool win_down = (vdp->reg[18] & 0x80u) != 0u;
+    const uint16_t win_vp = (uint16_t)(vdp->reg[18] & 0x1Fu);
+
+    const uint16_t plane_bytes = (uint16_t)(plane_w * plane_h * 2u);
+    const uint16_t win_bytes = (uint16_t)(win_w * 28u * 2u);
+    const bool ab_layout = force_full
+        || (vdp->reg[16] != s_prev_reg[16])
+        || (vdp->reg[12] != s_prev_reg[12]);
+    const bool update_b = ab_layout
+        || (vdp->reg[4] != s_prev_reg[4])
+        || range_dirty(dirty, ntbb, plane_bytes);
+    const bool update_a = ab_layout
+        || (vdp->reg[2] != s_prev_reg[2])
+        || range_dirty(dirty, ntab, plane_bytes);
+    const bool update_w = force_full
+        || (vdp->reg[12] != s_prev_reg[12])
+        || (vdp->reg[3] != s_prev_reg[3])
+        || (vdp->reg[17] != s_prev_reg[17])
+        || (vdp->reg[18] != s_prev_reg[18])
+        || range_dirty(dirty, ntwb, win_bytes);
+    const bool update_hs = force_full
+        || (vdp->reg[11] != s_prev_reg[11])
+        || (vdp->reg[12] != s_prev_reg[12])
+        || (vdp->reg[13] != s_prev_reg[13])
+        || (vdp->reg[16] != s_prev_reg[16])
+        || range_dirty(dirty, hscb, 1024u);
+
+    volatile uint32_t *const nbg0 = (volatile uint32_t *)NBG0_MAP_ADDR;
+    volatile uint32_t *const nbg1 = (volatile uint32_t *)NBG1_MAP_ADDR;
+    volatile uint32_t *const nbg2 = (volatile uint32_t *)NBG2_MAP_ADDR;
+    volatile uint32_t *const nbg3 = (volatile uint32_t *)NBG3_MAP_ADDR;
+
+    const uint32_t blank_b0 = pnd_2word(B0_BLANK_ADDR, 0u, false, false);
+    const uint32_t blank_b1 = pnd_2word(B1_BLANK_ADDR, 0u, false, false);
+
+    const uint16_t w_mask = (uint16_t)(plane_w - 1u);
+    const uint16_t h_mask = (uint16_t)(plane_h - 1u);
+
+    if (update_b) {
+        for (uint16_t cy = 0u; cy < 64u; cy++) {
+            const uint16_t md_cy = cy & h_mask;
+            const uint16_t row_off = (uint16_t)(md_cy * plane_w);
+            const uint16_t dst_row = (uint16_t)(cy << 6);
+            for (uint16_t cx = 0u; cx < 64u; cx++) {
+                const uint16_t md_off = (uint16_t)((row_off + (cx & w_mask)) << 1);
+                const uint16_t b_entry = read_vram_word(vdp, (uint16_t)(ntbb + md_off));
+                nbg1[dst_row | cx] = pnd_2word(
+                    B1_CHARS_ADDR + ((uint32_t)(b_entry & 0x07FFu) << 5),
+                    (uint8_t)((b_entry >> 13) & 0x03u),
+                    (b_entry & 0x1000u) != 0u,
+                    (b_entry & 0x0800u) != 0u);
+            }
+        }
+    }
+
+    if (update_a) {
+        for (uint16_t cy = 0u; cy < 64u; cy++) {
+            const uint16_t md_cy = cy & h_mask;
+            const uint16_t row_off = (uint16_t)(md_cy * plane_w);
+            const uint16_t dst_row = (uint16_t)(cy << 6);
+            for (uint16_t cx = 0u; cx < 64u; cx++) {
+                const uint16_t dst_idx = (uint16_t)(dst_row | cx);
+                const uint16_t md_off = (uint16_t)((row_off + (cx & w_mask)) << 1);
+                const uint16_t a_entry = read_vram_word(vdp, (uint16_t)(ntab + md_off));
+                const uint32_t a_pnd = pnd_2word(
+                    B0_CHARS_ADDR + ((uint32_t)(a_entry & 0x07FFu) << 5),
+                    (uint8_t)((a_entry >> 13) & 0x03u),
+                    (a_entry & 0x1000u) != 0u,
+                    (a_entry & 0x0800u) != 0u);
+                if (a_entry & 0x8000u) {
+                    nbg0[dst_idx] = blank_b0;
+                    nbg2[dst_idx] = a_pnd;
+                } else {
+                    nbg0[dst_idx] = a_pnd;
+                    nbg2[dst_idx] = blank_b0;
+                }
+            }
+        }
+    }
+
+    if (update_w) {
+        for (uint16_t cy = 0u; cy < 64u; cy++) {
+            const bool in_win_v = (cy < 28u) && (win_down ? (cy >= win_vp) : (cy < win_vp));
+            const uint16_t dst_row = (uint16_t)(cy << 6);
+            for (uint16_t cx = 0u; cx < 64u; cx++) {
+                const uint16_t dst_idx = (uint16_t)(dst_row | cx);
+                const bool in_win_h = (cx < 40u) && (win_right ? (cx >= win_hp) : (cx < win_hp));
+                if ((cy < 28u && cx < win_w) && (in_win_v || in_win_h)) {
+                    const uint16_t w_off = (uint16_t)(((cy * win_w) + cx) << 1);
+                    const uint16_t w_entry = read_vram_word(vdp, (uint16_t)(ntwb + w_off));
+                    nbg3[dst_idx] = pnd_2word(
+                        B1_CHARS_ADDR + ((uint32_t)(w_entry & 0x07FFu) << 5),
+                        (uint8_t)((w_entry >> 13) & 0x03u),
+                        (w_entry & 0x1000u) != 0u,
+                        (w_entry & 0x0800u) != 0u);
+                } else {
+                    nbg3[dst_idx] = blank_b1;
+                }
+            }
+        }
+    }
+
+    const uint16_t mask_x = (uint16_t)(plane_w * 8u - 1u);
+    const uint16_t mask_y = (uint16_t)(plane_h * 8u - 1u);
+    const uint16_t hsa0 = read_vram_word(vdp, hscb) & 0x03FFu;
+    const uint16_t row0_a = (uint16_t)((0u - hsa0) & mask_x);
+
+    if (update_hs) {
+        const uint8_t hscroll_mode = vdp->reg[11] & 0x03u;
+        volatile fix16_t *const ls0 = (volatile fix16_t *)NBG0_LS_ADDR;
+        volatile fix16_t *const ls1 = (volatile fix16_t *)NBG1_LS_ADDR;
+
+        for (uint16_t y = 0u; y < SCREEN_HEIGHT; y++) {
+            uint16_t h_row = 0u;
+            if (hscroll_mode == 1u) {
+                h_row = y & 7u;
+            } else if (hscroll_mode == 2u) {
+                h_row = y & (uint16_t)~7u;
+            } else if (hscroll_mode == 3u) {
+                h_row = y;
+            }
+            const uint16_t hsa = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u)) & 0x03FFu;
+            const uint16_t hsb = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u + 2u)) & 0x03FFu;
+            const uint16_t sx_a = (uint16_t)((0u - hsa) & mask_x);
+            const uint16_t sx_b = (uint16_t)((0u - hsb) & mask_x);
+            ls0[y] = (fix16_t)((uint32_t)sx_a << 16);
+            ls1[y] = (fix16_t)((uint32_t)sx_b << 16);
+        }
+    }
+
+    const uint16_t vs_a = vdp->vsram[0] & mask_y;
+    const uint16_t vs_b = vdp->vsram[1] & mask_y;
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, (fix16_t)((uint32_t)vs_a << 16));
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG1, (fix16_t)((uint32_t)vs_b << 16));
+    vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG2, (fix16_t)((uint32_t)row0_a << 16));
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG2, (fix16_t)((uint32_t)vs_a << 16));
+
+    memcpy(s_prev_reg, vdp->reg, sizeof(s_prev_reg));
+}
+
+static uint16_t
+build_vdp1_sprites(const md_vdp_t *vdp)
+{
+    const bool h40 = (vdp->reg[12] & 0x01u) != 0u;
+    const uint16_t max_sat = h40 ? 80u : 64u;
+    const uint16_t satb = md_vdp_satb(vdp);
+
+    bool visited[MAX_MD_SAT];
+    memset(visited, 0, sizeof(visited));
+
+    uint16_t sat_count = 0u;
+    uint16_t idx = 0u;
+    while (sat_count < max_sat && !visited[idx]) {
+        visited[idx] = true;
+        s_sat_order[sat_count++] = (uint8_t)idx;
+        const uint16_t w1 = vdp->sat[idx * 4u + 1u];
+        const uint16_t next_link = w1 & 0x007Fu;
+        if (next_link == 0u || next_link >= max_sat) {
+            break;
+        }
+        idx = next_link;
+    }
+
+    uint16_t cmd_idx = 2u;
+    const vdp1_cmdt_draw_mode_t mode = {
+        .bits.color_mode = CMDT_PMOD_CM_COLOR_BANK_16_COLORS,
+        .bits.end_code_disable = true,
+    };
+
+    /* Emit Mega Drive SAT back-to-front so sprite 0 draws last (on top). */
+    for (int32_t s = (int32_t)sat_count - 1; s >= 0; s--) {
+        const uint16_t sat_i = s_sat_order[s];
+        const uint16_t entry_addr = (uint16_t)(satb + sat_i * 8u);
+        const uint16_t w0 = vdp->sat[sat_i * 4u + 0u];
+        const uint16_t w1 = vdp->sat[sat_i * 4u + 1u];
+        const uint16_t w2 = read_vram_word(vdp, (uint16_t)(entry_addr + 4u));
+        const uint16_t w3 = read_vram_word(vdp, (uint16_t)(entry_addr + 6u));
+
+        const int16_t sy0 = (int16_t)((int32_t)(w0 & 0x03FFu) - 128);
+        const int16_t sx0 = (int16_t)((int32_t)(w3 & 0x01FFu) - 128);
+        const uint16_t h_cells = (uint16_t)(((w1 >> 10) & 0x03u) + 1u);
+        const uint16_t v_cells = (uint16_t)(((w1 >> 8) & 0x03u) + 1u);
+        const bool prio = (w2 & 0x8000u) != 0u;
+        const uint8_t pal = (uint8_t)((w2 >> 13) & 0x03u);
+        const bool vflip = (w2 & 0x1000u) != 0u;
+        const bool hflip = (w2 & 0x0800u) != 0u;
+        const uint16_t base_tile = w2 & 0x07FFu;
+
+        vdp1_cmdt_color_bank_t cb = { .raw = 0u };
+        cb.type_0.data.pr = prio ? 1u : 0u;
+        cb.type_0.data.cc = 0u;
+        cb.type_0.data.dc = (uint16_t)(pal << 4);
+
+        for (uint16_t col = 0u; col < h_cells; col++) {
+            const uint16_t src_col = hflip ? (uint16_t)(h_cells - 1u - col) : col;
+            const int16_t cx = (int16_t)(sx0 + (int16_t)(col * 8u));
+            if (cx <= -8 || cx >= SCREEN_WIDTH) {
+                continue;
+            }
+            for (uint16_t row = 0u; row < v_cells; row++) {
+                if (cmd_idx >= (uint16_t)(MAX_VDP1_SPRITE_CMDS + 2u)) {
+                    break;
+                }
+                const int16_t cy = (int16_t)(sy0 + (int16_t)(row * 8u));
+                if (cy <= -8 || cy >= SCREEN_HEIGHT) {
+                    continue;
+                }
+                const uint16_t src_row = vflip ? (uint16_t)(v_cells - 1u - row) : row;
+                const uint16_t tile = (uint16_t)((base_tile + src_col * v_cells + src_row) & 0x07FFu);
+
+                vdp1_cmdt_t *const cmd = &s_cmdts[cmd_idx++];
+                memset(cmd, 0, sizeof(*cmd));
+                vdp1_cmdt_normal_sprite_set(cmd);
+                vdp1_cmdt_param_draw_mode_set(cmd, mode);
+                vdp1_cmdt_param_color_mode0_set(cmd, cb);
+                vdp1_cmdt_param_size_set(cmd, 8u, 8u);
+                vdp1_cmdt_param_char_base_set(cmd, VDP1_VRAM(VDP1_CHARS_BASE + ((uint32_t)tile << 5)));
+                vdp1_cmdt_param_horizontal_flip_set(cmd, hflip);
+                vdp1_cmdt_param_vertical_flip_set(cmd, vflip);
+                cmd->cmd_xa = cx;
+                cmd->cmd_ya = cy;
+            }
+        }
+    }
+
+    memset(&s_cmdts[cmd_idx], 0, sizeof(vdp1_cmdt_t));
+    vdp1_cmdt_end_set(&s_cmdts[cmd_idx]);
+    return (uint16_t)(cmd_idx + 1u);
+}
+
+void
+saturn_video_sync(md_vdp_t *vdp)
+{
+    uint32_t dirty_before[64];
+    memcpy(dirty_before, vdp->dirty_tiles, sizeof(dirty_before));
+
+    if (vdp->cram_dirty) {
+        sync_cram(vdp);
+    }
+    sync_dirty_tiles(vdp);
+
+    const bool disp = (vdp->reg[1] & 0x40u) != 0u;
+    uint16_t cmd_count = 3u;
+
+    if (disp) {
+        if (!s_display_on || (vdp->reg[7] != s_prev_reg[7])) {
+            const uint8_t bg_idx = vdp->reg[7] & 0x3Fu;
+            vdp2_scrn_back_color_set(BACKDROP_ADDR, md_cram_to_rgb1555(vdp->cram[bg_idx]));
+        }
+        const bool force_full = s_force_full_sync || !s_display_on;
+        s_force_full_sync = false;
+        sync_nametables_and_scroll(vdp, dirty_before, force_full);
+        cmd_count = build_vdp1_sprites(vdp);
+        if (!s_display_on) {
+            vdp2_scrn_display_set(
+                VDP2_SCRN_NBG0_DISP | VDP2_SCRN_NBG1_DISP |
+                VDP2_SCRN_NBG2_DISP | VDP2_SCRN_NBG3_DISP);
+            s_display_on = true;
+        }
+    } else {
+        memset(&s_cmdts[2], 0, sizeof(vdp1_cmdt_t));
+        vdp1_cmdt_end_set(&s_cmdts[2]);
+        vdp2_scrn_back_color_set(BACKDROP_ADDR, COLOR_RGB1555(1, 0, 0, 0));
+        if (s_display_on) {
+            vdp2_scrn_display_clear();
+            s_display_on = false;
+            s_force_full_sync = true;
+        }
+    }
+
+    vdp1_sync_wait();
+    vdp1_sync_cmdt_put(s_cmdts, cmd_count, 0);
+    vdp1_sync_render();
+    vdp1_sync();
+
+    vdp2_sync();
+    vdp2_sync_wait();
+}

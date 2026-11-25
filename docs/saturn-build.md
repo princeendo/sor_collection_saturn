@@ -51,3 +51,18 @@ under an ignored `build/` directory without altering the source `.iso`:
 ./invenv.sh python -m tools.disc.iso_to_bin \
   build/<dir>/<image>.iso build/<output-dir>
 ```
+
+## Native Saturn Port (`saturn/port/`)
+
+```sh
+./saturn/port/build.sh [path/to/rom.gen]
+```
+
+Mounts `saturn/port/`, `src/mdrt/`, the fixed-timestamp xorriso helper, and
+the verified *Streets of Rage (World)* cartridge input read-only into the
+pinned Yaul 1.0.0 container (pass `--allow-custom-rom` when testing another
+ROM). Outputs `saturn-sor1.iso`, `saturn-sor1.cue`, `SHA256SUMS`, ELF section
+and segment tables, and a verified `MODE1/2352` Satiator `BIN/CUE` package
+under `build/saturn-sor1.XXXXXX/satiator/`. See
+[EXP-0010](../research/experiments/EXP-0010/README.md) for current build hashes
+and Mednafen boot verification.

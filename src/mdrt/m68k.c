@@ -51,38 +51,138 @@ typedef struct {
 #define EA_CTRL     (EA_ALLOW_MEM | EA_ALLOW_PCREL)
 #define EA_CTRL_ALT (EA_ALLOW_MEM)
 
+#if defined(__GNUC__) || defined(__clang__)
+typedef uint16_t __attribute__((__may_alias__)) m68k_u16_alias_t;
+#endif
+
+static inline uint16_t fast_be_read16(const uint8_t *p) {
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && (defined(__GNUC__) || defined(__clang__))
+    if (((uintptr_t)p & 1u) == 0u) {
+        return *(const m68k_u16_alias_t *)(const void *)p;
+    }
+#endif
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+static inline void fast_be_write16(uint8_t *p, uint16_t val) {
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && (defined(__GNUC__) || defined(__clang__))
+    if (((uintptr_t)p & 1u) == 0u) {
+        *(m68k_u16_alias_t *)(void *)p = val;
+        return;
+    }
+#endif
+    p[0] = (uint8_t)(val >> 8);
+    p[1] = (uint8_t)(val & 0xFFu);
+}
+
 static inline uint8_t read8(m68k_t *cpu, uint32_t addr) {
-    return cpu->bus.read8(cpu->bus.bus_ctx, addr & 0x00FFFFFFu);
+    uint32_t a = addr & 0x00FFFFFFu;
+    if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        return cpu->bus.fast_rom[a];
+    }
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        return cpu->bus.fast_wram[a & 0xFFFFu];
+    }
+    return cpu->bus.read8(cpu->bus.bus_ctx, a);
 }
 
 static inline uint16_t read16(m68k_t *cpu, uint32_t addr) {
-    return cpu->bus.read16(cpu->bus.bus_ctx, addr & 0x00FFFFFFu);
+    uint32_t a = addr & 0x00FFFFFFu;
+    if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        if (a + 1u < cpu->bus.fast_rom_size) {
+            return fast_be_read16(cpu->bus.fast_rom + a);
+        }
+        return (uint16_t)(((uint16_t)cpu->bus.fast_rom[a] << 8) | 0xFFu);
+    }
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        uint32_t off = a & 0xFFFFu;
+        if (off != 0xFFFFu) {
+            return fast_be_read16(cpu->bus.fast_wram + off);
+        }
+        return (uint16_t)(((uint16_t)cpu->bus.fast_wram[0xFFFFu] << 8) | cpu->bus.fast_wram[0]);
+    }
+    return cpu->bus.read16(cpu->bus.bus_ctx, a);
 }
 
 static inline uint32_t read32(m68k_t *cpu, uint32_t addr) {
-    return cpu->bus.read32(cpu->bus.bus_ctx, addr & 0x00FFFFFFu);
+    uint32_t a = addr & 0x00FFFFFFu;
+    if ((a + 3u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        const uint8_t *p = cpu->bus.fast_rom + a;
+        return ((uint32_t)fast_be_read16(p) << 16) | fast_be_read16(p + 2u);
+    }
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        uint32_t off = a & 0xFFFFu;
+        if (off <= 0xFFFCu) {
+            const uint8_t *p = cpu->bus.fast_wram + off;
+            return ((uint32_t)fast_be_read16(p) << 16) | fast_be_read16(p + 2u);
+        }
+        return ((uint32_t)read16(cpu, a) << 16) | read16(cpu, a + 2u);
+    }
+    return cpu->bus.read32(cpu->bus.bus_ctx, a);
 }
 
 static inline void write8(m68k_t *cpu, uint32_t addr, uint8_t val) {
-    cpu->bus.write8(cpu->bus.bus_ctx, addr & 0x00FFFFFFu, val);
+    uint32_t a = addr & 0x00FFFFFFu;
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        cpu->bus.fast_wram[a & 0xFFFFu] = val;
+        return;
+    }
+    cpu->bus.write8(cpu->bus.bus_ctx, a, val);
 }
 
 static inline void write16(m68k_t *cpu, uint32_t addr, uint16_t val) {
-    cpu->bus.write16(cpu->bus.bus_ctx, addr & 0x00FFFFFFu, val);
+    uint32_t a = addr & 0x00FFFFFFu;
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        uint32_t off = a & 0xFFFFu;
+        if (off != 0xFFFFu) {
+            fast_be_write16(cpu->bus.fast_wram + off, val);
+            return;
+        }
+        cpu->bus.fast_wram[0xFFFFu] = (uint8_t)(val >> 8);
+        cpu->bus.fast_wram[0] = (uint8_t)(val & 0xFFu);
+        return;
+    }
+    cpu->bus.write16(cpu->bus.bus_ctx, a, val);
 }
 
 static inline void write32(m68k_t *cpu, uint32_t addr, uint32_t val) {
-    cpu->bus.write32(cpu->bus.bus_ctx, addr & 0x00FFFFFFu, val);
+    uint32_t a = addr & 0x00FFFFFFu;
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        uint32_t off = a & 0xFFFFu;
+        if (off <= 0xFFFCu) {
+            uint8_t *p = cpu->bus.fast_wram + off;
+            fast_be_write16(p, (uint16_t)(val >> 16));
+            fast_be_write16(p + 2u, (uint16_t)(val & 0xFFFFu));
+            return;
+        }
+        write16(cpu, a, (uint16_t)(val >> 16));
+        write16(cpu, a + 2u, (uint16_t)(val & 0xFFFFu));
+        return;
+    }
+    cpu->bus.write32(cpu->bus.bus_ctx, a, val);
 }
 
 static inline uint16_t fetch16(m68k_t *cpu) {
-    uint16_t v = read16(cpu, cpu->pc);
+    uint32_t pc = cpu->pc & 0x00FFFFFFu;
+    uint16_t v;
+    if ((pc + 1u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        v = fast_be_read16(cpu->bus.fast_rom + pc);
+    } else {
+        v = read16(cpu, cpu->pc);
+    }
     cpu->pc += 2u;
     return v;
 }
 
 static inline uint32_t fetch32(m68k_t *cpu) {
-    uint32_t v = read32(cpu, cpu->pc);
+    uint32_t pc = cpu->pc & 0x00FFFFFFu;
+    uint32_t v;
+    if ((pc + 3u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        const uint8_t *p = cpu->bus.fast_rom + pc;
+        v = ((uint32_t)fast_be_read16(p) << 16) | fast_be_read16(p + 2u);
+    } else {
+        v = read32(cpu, cpu->pc);
+    }
     cpu->pc += 4u;
     return v;
 }

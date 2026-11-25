@@ -700,6 +700,103 @@ def md_three_plane_layout() -> Vdp2Layout:
     )
 
 
+def md_four_plane_2word_layout() -> Vdp2Layout:
+    """Return the 4-plane 2-word-PND Mega Drive Saturn VDP2 layout.
+
+    Uses 2-word PND (``pnd_size = 2``) so each cell carries full 2,048-tile
+    addressing plus H/V flip and 4-bit palette index:
+    - ``NBG0`` (Plane A low-prio): PND ``A0`` (T0..T1), patterns ``B0`` (T4).
+    - ``NBG1`` (Plane B): PND ``A1`` (T0..T1), patterns ``B1`` (T4).
+    - ``NBG2`` (Plane A high-prio): PND ``A0`` (T2..T3), patterns ``B0`` (T6).
+    - ``NBG3`` (Window / HUD): PND ``A1`` (T2..T3), patterns ``B1`` (T6).
+    Every bank retains at least 4 ``NO_ACCESS``/``CPU`` slots.
+    """
+    return Vdp2Layout(
+        name="md_four_plane_2word",
+        banks={
+            "A0": BankSchedule(
+                slots=(
+                    CycleSlot.PNDR_NBG0.value,
+                    CycleSlot.PNDR_NBG0.value,
+                    CycleSlot.PNDR_NBG2.value,
+                    CycleSlot.PNDR_NBG2.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.CPU.value,
+                )
+            ),
+            "A1": BankSchedule(
+                slots=(
+                    CycleSlot.PNDR_NBG1.value,
+                    CycleSlot.PNDR_NBG1.value,
+                    CycleSlot.PNDR_NBG3.value,
+                    CycleSlot.PNDR_NBG3.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.CPU.value,
+                )
+            ),
+            "B0": BankSchedule(
+                slots=(
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.CHPNDR_NBG0.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.CHPNDR_NBG2.value,
+                    CycleSlot.CPU.value,
+                )
+            ),
+            "B1": BankSchedule(
+                slots=(
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.CHPNDR_NBG1.value,
+                    CycleSlot.NO_ACCESS.value,
+                    CycleSlot.CHPNDR_NBG3.value,
+                    CycleSlot.CPU.value,
+                )
+            ),
+        },
+        planes=(
+            PlaneConfig(
+                plane="NBG0",
+                pnd_bank="A0",
+                pattern_bank="B0",
+                enabled=True,
+                line_scroll=True,
+            ),
+            PlaneConfig(
+                plane="NBG1",
+                pnd_bank="A1",
+                pattern_bank="B1",
+                enabled=True,
+                line_scroll=True,
+            ),
+            PlaneConfig(
+                plane="NBG2",
+                pnd_bank="A0",
+                pattern_bank="B0",
+                enabled=True,
+                line_scroll=False,
+            ),
+            PlaneConfig(
+                plane="NBG3",
+                pnd_bank="A1",
+                pattern_bank="B1",
+                enabled=True,
+                line_scroll=False,
+            ),
+        ),
+        require_cpu_slot=True,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Saturn hardware capacities and modelled memory-budget calculator
 # ---------------------------------------------------------------------------
@@ -940,7 +1037,7 @@ def calculate_trilogy_budgets() -> tuple[MemoryBudgetScenario, ...]:
 
 def build_report_payload() -> dict[str, object]:
     """Build the full JSON-serializable validation and memory-budget payload."""
-    presets = (sys001_layout(), md_three_plane_layout())
+    presets = (sys001_layout(), md_three_plane_layout(), md_four_plane_2word_layout())
     layouts_payload: dict[str, object] = {}
     for layout in presets:
         result = validate_vdp2_layout(layout)
@@ -986,7 +1083,11 @@ def format_text_report() -> str:
     lines: list[str] = [
         "=== VDP2 VRAM Cycle-Pattern Validation (320x224 non-interlaced, 4bpp) ==="
     ]
-    for layout in (sys001_layout(), md_three_plane_layout()):
+    for layout in (
+        sys001_layout(),
+        md_three_plane_layout(),
+        md_four_plane_2word_layout(),
+    ):
         lines.extend(_format_vdp2_section(layout, validate_vdp2_layout(layout)))
 
     lines.append("")

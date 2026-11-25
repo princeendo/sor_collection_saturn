@@ -21,6 +21,9 @@ typedef struct {
     m68k_write32_fn write32;
     m68k_irq_ack_fn irq_ack;
     void *bus_ctx;
+    const uint8_t *fast_rom;
+    uint32_t fast_rom_size;
+    uint8_t *fast_wram;
 } m68k_bus_t;
 
 typedef struct {

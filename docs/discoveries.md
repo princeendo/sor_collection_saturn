@@ -97,3 +97,16 @@ differences (`max_diff <= 17` from 3-bit DAC scaling) and frames `1650/1710/1770
 matched within a 1–3 frame phase shift. The Right-input control confirmed Stage 1
 Axel movement and USA vs Japan differed only on the Title screen.
 See [EXP-0009](../research/experiments/EXP-0009/README.md).
+
+## D-012 — Native Saturn port boots SoR1 SEGA logo on 4-plane VDP2/VDP1 and measures interpreter ceiling
+
+**Saturn emulator.** With `md_system_t` placed in High WRAM, `VDP2` configured
+for 4 planes (`NBG1`/`NBG0`/`NBG2`/`NBG3`, 2-word PNDs), and `VDP1` configured
+in Palette Sprite Type 0 mode, the Yaul build (`saturn-sor1`) booted directly
+from its Satiator `MODE1/2352` `BIN/CUE` package in muted Mednafen `1.32.1`
+past the Saturn BIOS and rendered the *Streets of Rage (World)* SEGA™ logo.
+Timed backdrop probes showed the C11 68000 interpreter advances at ~3.0 MD fps
+in Low WRAM and ~3.6 MD fps with High WRAM plus inline `fast_rom`/`fast_wram`
+and dirty-range VDP2 gating, confirming static AOT 68000-to-C translation is
+required to reach 60 fps on 26.87 MHz SH-2. See
+[EXP-0010](../research/experiments/EXP-0010/README.md).

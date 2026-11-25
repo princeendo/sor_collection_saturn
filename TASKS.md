@@ -38,7 +38,7 @@ are complete for `ARCH-001`, unblocking `PORT-001`.
 | ID | Status | Depends on | Acceptance evidence |
 | --- | --- | --- | --- |
 | REG-001 | Done | REF-002 | Repeat the World cartridge baseline under USA and Japan settings. Record boot screen, language, timing mode, and a reproducible input sequence for each. |
-| PORT-001 | In progress | ARCH-001, REG-001 | Demonstrate a first-game playable segment from cold boot with movement, combat, scrolling, audio and two pads. Replay a reference route and report the first divergence. |
+| PORT-001 | In progress | ARCH-001, REG-001 | Demonstrate a first-game playable segment from cold boot with movement, combat, scrolling, audio and two pads. Replay a reference route and report the first divergence. (Checkpoints 1–2 done: host C11 runtime in [EXP-0009](research/experiments/EXP-0009/README.md) and Saturn VDP2/VDP1 SEGA logo boot in [EXP-0010](research/experiments/EXP-0010/README.md); AOT 68k speedup, SCSP audio, Stage 1 Saturn replay, and Satiator run remain.) |
 | PORT-002 | Pending | PORT-001 | Verify first-game progression through the ending and record two-player, continue, regional and hardware results against named routes. |
 | PORT-003 | Pending | PORT-001 | Establish separate baselines for the two retail game-two payloads. Verify progression, audio, two-player behavior and regional differences against the selected editions. |
 | PORT-004 | Pending | PORT-001 | Establish separate baselines for the three retail game-three payloads. Track routes, endings and regional differences per edition through emulator and console checks. |

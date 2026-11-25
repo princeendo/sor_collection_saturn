@@ -361,6 +361,7 @@ void md_system_init(md_system_t *sys, const uint8_t *rom, uint32_t rom_size, boo
 
     md_vdp_init(&sys->vdp, md_bus_dma_read16, sys);
 
+    memset(&bus, 0, sizeof(bus));
     bus.read8 = md_bus_read8;
     bus.read16 = md_bus_read16;
     bus.read32 = md_bus_read32;
@@ -369,6 +370,9 @@ void md_system_init(md_system_t *sys, const uint8_t *rom, uint32_t rom_size, boo
     bus.write32 = md_bus_write32;
     bus.irq_ack = md_bus_irq_ack;
     bus.bus_ctx = sys;
+    bus.fast_rom = rom;
+    bus.fast_rom_size = rom_size;
+    bus.fast_wram = sys->wram;
 
     m68k_init(&sys->cpu, &bus);
     m68k_reset(&sys->cpu);

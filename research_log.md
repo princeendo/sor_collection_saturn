@@ -136,3 +136,20 @@ routes: both regions booted to Stage 1 with zero CPU faults, 13/17 checkpoints
 matched with 0 non-LUT pixel differences (`max_diff <= 17`), frames `1650/1710/1770`
 matched within a 1–3 frame phase shift, and the Stage 1 Right-input control and
 USA-vs-Japan title check passed cleanly.
+
+## 2026-11-25 — SESSION-0011
+
+Executed Checkpoint 2 of `PORT-001` in
+[EXP-0010](research/experiments/EXP-0010/README.md). Added
+`md_four_plane_2word_layout()` to `tools/saturn/vdp2_budget.py` (with unit
+test coverage) and built the Saturn Yaul VDP2/VDP1/SMPC bridge in
+`saturn/port/` (`main.c`, `saturn_video.{h,c}`, `Makefile`, `build.sh`).
+Isolated initial dark-screen waits to ~3.0 MD fps C interpreter throughput
+using a per-frame backdrop probe (`probe-fps`), then placed `md_system_t` in
+High WRAM, added inline `fast_rom`/`fast_wram` bus paths to `src/mdrt/m68k.{h,c}`
+and `md_bus.c` (regression-matched bit-for-bit on host `EXP-0009`), and gated
+VDP2 nametable/H-scroll updates by dirty tile ranges. Rebuilt the clean image,
+verified `MODE1/2352` `bchunk` round-trip and `SHA256SUMS`, and confirmed in
+muted Mednafen `1.32.1` that `satiator/saturn-sor1.cue` clears Saturn BIOS to a
+clean black screen and renders the SEGA™ logo at ~3.6 MD fps—establishing that
+AOT 68000 translation is required next for 60 fps alongside SCSP audio.
