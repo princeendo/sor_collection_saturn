@@ -70,7 +70,8 @@ power-on frame position, bus refresh delay, and DMA rates
 `core/vdp_ctrl.c`), and in [EXP-0019](../research/experiments/EXP-0019/README.md)
 for interrupt sampling and acknowledge timing (`core/m68k/m68kcpu.h`), VDP
 FIFO slots, Z80-area waits (`core/mem68k.c`) and the YM2612 busy period
-(`core/sound/sound.c`). Instruction and EA times follow the Motorola M68000
+(`core/sound/sound.c`). The Z80 disassembler in `tools/z80/` follows the
+opcode decomposition in the Zilog Z80 CPU User Manual. Instruction and EA times follow the Motorola M68000
 User's Manual, Section 8. DIVU/DIVS times follow Jorge Cwik's published
 analysis of the 68000 division microcode, which the reference also uses.
 mdrt's implementations are original and are checked against the reference

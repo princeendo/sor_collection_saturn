@@ -271,3 +271,14 @@ match within the color-ramp offset. The first remaining difference, at
 frame 665, is a Z80 RAM flag that only a running Z80 sets. AOT and
 interpreter matched on every frame. The Saturn image booted to the
 narration in muted Mednafen with 2,600 translated instructions.
+
+## 2026-11-25 — SESSION-0022
+
+Ran `PORT-001` checkpoint 12 in
+[EXP-0020](research/experiments/EXP-0020/README.md). Disassembled the Z80
+program with a new disassembler: it is a 4-bit DPCM DAC sample player with
+nine samples in Z80 RAM and a mailbox at `$1FF6`–`$1FFF`. A Python model
+reproduced all 118,519 DAC writes the reference made on the route, and a
+per-path timing table matched 97.4% of write intervals exactly; the rest
+were lengthened by 68000 bus requests. This supports decoding samples
+ahead of time for SCSP playback instead of emulating the Z80.

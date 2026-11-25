@@ -208,3 +208,13 @@ of the World cartridge USA route and all 17 screenshots matched within the
 color-ramp offset. The first remaining difference is a Z80 RAM flag at
 `$A01FFD` set by the Z80 sound program. See
 [EXP-0019](../research/experiments/EXP-0019/README.md).
+
+## D-022 — The Z80 program is a DPCM DAC player that a model reproduces exactly
+
+**Source emulator and Host.** The World cartridge's Z80 program plays nine
+4-bit DPCM samples stored in Z80 RAM. The 68000 posts `$81 + index` at
+`$1FFF`; each sample begins with its own 16-entry delta table, and a zero
+nibble repeats the last delta `table[0]` times. A Python model reproduced
+all 118,519 DAC values Genesis Plus GX wrote on the USA route. Write
+intervals are a per-path base plus 13 T-states per delay count; 97.4%
+matched exactly. See [EXP-0020](../research/experiments/EXP-0020/README.md).
