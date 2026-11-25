@@ -26,7 +26,7 @@ def entries_from_trace(
     rom: RomReader, lines: list[str], skip: set[int]
 ) -> Counter[int]:
     counts: Counter[int] = Counter()
-    lengths: dict[int, int | None] = {}
+    step_info: dict[int, tuple[int, bool] | None] = {}
     prev: int | None = None
     entry: int | None = None
     for line in lines:
@@ -34,11 +34,11 @@ def entries_from_trace(
             continue
         pc = int(line.split(" ", 1)[0], 16)
         if prev is not None:
-            if prev not in lengths:
+            if prev not in step_info:
                 insn = decode_insn(rom, prev)
-                lengths[prev] = None if insn is None else insn.length
-            length = lengths[prev]
-            sequential = length is not None and pc == prev + length
+                step_info[prev] = None if insn is None else (insn.length, insn.fallthrough)
+            info = step_info[prev]
+            sequential = info is not None and info[1] and pc == prev + info[0]
             if not sequential:
                 entry = pc
         else:

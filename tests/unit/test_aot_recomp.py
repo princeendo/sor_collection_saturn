@@ -373,3 +373,114 @@ int main(int argc, char **argv) {
         check=True,
     )
     subprocess.run([str(exe), str(rom_bin)], check=True)
+
+
+def test_aot_dead_flags_within_segment_and_x_live(tmp_path: Path) -> None:
+    """Dead-flag elimination drops overwritten CCR updates within a segment,
+    preserves X when read after an NZVC-only instruction, and matches the
+    interpreter across all 128 refresh phases and slice sizes (EXP-0024)."""
+    entry = 0x0400
+    code = [
+        0x7480,  # MOVEQ #-128, D2 (dead NZVC)
+        0x7055,  # MOVEQ #0x55, D0 (dead NZVC)
+        0x223C, 0x1234, 0x5678,  # MOVE.L #0x12345678, D1 (dead NZVC)
+        0xD240,  # ADD.W D0, D1 (dead ALL -> inlined)
+        0xE549,  # LSL.W #2, D1 (dead ALL -> inlined)
+        0xE002,  # ASR.B #8, D2 (dead ALL -> inlined)
+        0x08C3, 0x0003,  # BSET #3, D3 (dead Z)
+        0x5384,  # SUBQ.L #1, D4 (dead ALL -> inlined)
+        0x2A04,  # MOVE.L D4, D5 (dead NZVC)
+        0xD240,  # ADD.W D0, D1 (X live via ROXL.W -> must keep aot_add_w)
+        0x3C01,  # MOVE.W D1, D6 (NZVC overwritten by ROXL.W, X untouched -> dead NZVC)
+        0xE356,  # ROXL.W #1, D6 (reads X, writes ALL)
+        0xDD42,  # ADDX.W D2, D6 (reads X|Z, writes ALL at segment end)
+        0x4AFC,  # ILLEGAL
+    ]
+    rom_bytes = _build_synthetic_rom(entry, code)
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=500)
+    assert c_src.count("aot_add_w") == 1
+    assert "aot_lsl_w" not in c_src
+    assert "aot_asr_b" not in c_src
+    assert "aot_sub_l" not in c_src
+    assert "aot_nz_l" not in c_src
+    assert "aot_nz_w" not in c_src
+
+    aot_c = tmp_path / "aot.c"
+    aot_c.write_text(c_src, encoding="utf-8")
+    rom_bin = tmp_path / "rom.bin"
+    rom_bin.write_bytes(rom_bytes)
+    harness_c = tmp_path / "harness.c"
+    harness_c.write_text(
+        r"""
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "md_bus.h"
+
+extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+static uint8_t g_vram[MD_VRAM_SIZE];
+
+static void run(const uint8_t *rom, uint32_t size, bool aot, uint32_t slice,
+                uint32_t phase, md_system_t *sys, uint8_t *wram) {
+    md_system_init(sys, wram, g_vram, rom, size, false);
+    sys->cpu.d[3] = 0x10u;
+    sys->cpu.d[4] = 0x00010000u;
+    sys->cpu.refresh_at += phase;
+    if (aot) m68k_set_aot(&sys->cpu, m68k_aot_run);
+    for (int i = 0; i < 1000 && !sys->cpu.faulted; i++) {
+        m68k_run(&sys->cpu, slice);
+    }
+}
+
+int main(int argc, char **argv) {
+    (void)argc;
+    FILE *fp = fopen(argv[1], "rb");
+    assert(fp != NULL);
+    fseek(fp, 0, SEEK_END);
+    long sz = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    uint8_t *rom = malloc((size_t)sz);
+    assert(fread(rom, 1, (size_t)sz, fp) == (size_t)sz);
+    fclose(fp);
+    static uint8_t wa[MD_WRAM_SIZE], wb[MD_WRAM_SIZE];
+    md_system_t *a = calloc(1, sizeof(*a));
+    md_system_t *b = calloc(1, sizeof(*b));
+    static const uint32_t slices[] = { 1u, 3u, 7u, 17u, 29u, 64u, 90u, 5000u };
+    for (uint32_t n = 0; n < 128u * 8u; n++) {
+        uint32_t phase = n / 8u;
+        uint32_t slice = slices[n % 8u];
+        run(rom, (uint32_t)sz, false, slice, phase, a, wa);
+        run(rom, (uint32_t)sz, true, slice, phase, b, wb);
+        assert(a->cpu.faulted && b->cpu.faulted);
+        assert(a->cpu.cycles == b->cpu.cycles);
+        assert(a->cpu.instructions == b->cpu.instructions);
+        assert(memcmp(a->cpu.d, b->cpu.d, sizeof(a->cpu.d)) == 0);
+        assert(memcmp(a->cpu.a, b->cpu.a, sizeof(a->cpu.a)) == 0);
+        assert(a->cpu.pc == b->cpu.pc && a->cpu.sr == b->cpu.sr);
+        assert(a->cpu.refresh_at == b->cpu.refresh_at);
+        assert(memcmp(wa, wb, MD_WRAM_SIZE) == 0);
+    }
+    free(a);
+    free(b);
+    free(rom);
+    return 0;
+}
+""",
+        encoding="utf-8",
+    )
+    exe = tmp_path / "harness"
+    subprocess.run(
+        [
+            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            str(harness_c), str(aot_c),
+            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            "-o", str(exe),
+        ],
+        check=True,
+    )
+    subprocess.run([str(exe), str(rom_bin)], check=True)

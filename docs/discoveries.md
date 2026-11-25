@@ -252,3 +252,21 @@ within High WRAM. Stage 1 emulation now fits one refresh (3,686 of 3,729
 ticks); with video a guest frame takes 1.58 refreshes. Compiling the
 translated code with `-Os` was 12% slower. See
 [EXP-0023](../research/experiments/EXP-0023/README.md).
+
+## D-026 — Fallthrough profiling, single-call read helpers and dead-flag elimination cut Stage 1 to 1.37 refreshes/frame
+
+**Host and Saturn emulator.** Fixing `tools/m68k/profile_entries.py` so
+non-fallthrough instructions (`Bcc`, `DBcc`, `BRA`, `BSR`, `JSR`, `JMP`, `RTS`)
+start new profiled entries raised coverage from 1,419 to 1,998 entries (all
+1,998 covered within 6,000 instructions), cutting Stage 1 AOT dispatches from
+100 to 30 per frame and interpreted fallback from 423 to 144 FRT/128 ticks per
+frame. Factoring single-call `aot_r*x` helpers (checking WRAM first after
+measuring a 73.5% WRAM / 18.9% ROM / 7.6% MMIO split) with 32-bit aligned
+helpers and local `aot_wram`/`aot_rom` pointers, plus within-segment dead-flag
+elimination (preserving `X`), brought Stage 1 68000 emulation from 3,686 to
+3,031 ticks/frame (total 3,578 with 547 ticks of video conversion, 1.37
+refreshes/frame, 612/820 frames within one refresh) and Title/Menus from 3,401
+to 2,617 ticks/frame (1.33 refreshes/frame), with identical host/Saturn state.
+Packing regions first-fit to 400 instructions regressed Stage 1 by 75
+ticks/frame and was reverted. See
+[EXP-0024](../research/experiments/EXP-0024/README.md).

@@ -17,6 +17,7 @@
 
 #if defined(__GNUC__) || defined(__clang__)
 typedef uint16_t __attribute__((__may_alias__)) aot_u16_alias_t;
+typedef uint32_t __attribute__((__may_alias__)) aot_u32_alias_t;
 #define AOT_HELPER static __attribute__((__noinline__, __unused__))
 #else
 #define AOT_HELPER static
@@ -42,6 +43,35 @@ static inline void aot_be_w16(uint8_t *p, uint16_t val) {
     p[1] = (uint8_t)(val & 0xFFu);
 }
 
+static inline uint32_t aot_be_r32(const uint8_t *p) {
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && (defined(__GNUC__) || defined(__clang__))
+    if (((uintptr_t)p & 3u) == 0u) {
+        return *(const aot_u32_alias_t *)(const void *)p;
+    }
+    if (((uintptr_t)p & 1u) == 0u) {
+        return ((uint32_t)*(const aot_u16_alias_t *)(const void *)p << 16) |
+               *(const aot_u16_alias_t *)(const void *)(p + 2u);
+    }
+#endif
+    return ((uint32_t)aot_be_r16(p) << 16) | aot_be_r16(p + 2u);
+}
+
+static inline void aot_be_w32(uint8_t *p, uint32_t val) {
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && (defined(__GNUC__) || defined(__clang__))
+    if (((uintptr_t)p & 3u) == 0u) {
+        *(aot_u32_alias_t *)(void *)p = val;
+        return;
+    }
+    if (((uintptr_t)p & 1u) == 0u) {
+        *(aot_u16_alias_t *)(void *)p = (uint16_t)(val >> 16);
+        *(aot_u16_alias_t *)(void *)(p + 2u) = (uint16_t)val;
+        return;
+    }
+#endif
+    aot_be_w16(p, (uint16_t)(val >> 16));
+    aot_be_w16(p + 2u, (uint16_t)val);
+}
+
 static inline bool aot_irq_ready(const m68k_t *cpu) {
     uint8_t mask = (uint8_t)((cpu->sr >> 8) & 7u);
     return cpu->irq_level != 0u && (cpu->irq_level == 7u || cpu->irq_level > mask);
@@ -65,14 +95,62 @@ static inline bool aot_io_break(const m68k_t *cpu) {
  * Memory helpers take the block's elapsed cycles. Only the MMIO path uses
  * them: it publishes the instruction start time in io_cycles for the bus.
  * Writes return the elapsed cycles, which a DMA halt may have advanced.
+ * Check work RAM before ROM: Stage 1 reads hit work RAM ~4x as often.
  */
+static inline bool aot_r8_fast(const m68k_t *cpu, uint32_t a, uint8_t *out) {
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        *out = cpu->bus.fast_wram[a & 0xFFFFu];
+        return true;
+    }
+    if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        *out = cpu->bus.fast_rom[a];
+        return true;
+    }
+    return false;
+}
+
+static inline bool aot_r16_fast(const m68k_t *cpu, uint32_t a, uint16_t *out) {
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        uint32_t off = a & 0xFFFFu;
+        if (off != 0xFFFFu) {
+            *out = aot_be_r16(cpu->bus.fast_wram + off);
+        } else {
+            *out = (uint16_t)(((uint16_t)cpu->bus.fast_wram[0xFFFFu] << 8) | cpu->bus.fast_wram[0]);
+        }
+        return true;
+    }
+    if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        if ((a + 1u) < cpu->bus.fast_rom_size) {
+            *out = aot_be_r16(cpu->bus.fast_rom + a);
+        } else {
+            *out = (uint16_t)(((uint16_t)cpu->bus.fast_rom[a] << 8) | 0xFFu);
+        }
+        return true;
+    }
+    return false;
+}
+
+static inline bool aot_r32_fast(const m68k_t *cpu, uint32_t a, uint32_t *out) {
+    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
+        uint32_t off = a & 0xFFFFu;
+        if (off <= 0xFFFCu) {
+            *out = aot_be_r32(cpu->bus.fast_wram + off);
+            return true;
+        }
+        return false;
+    }
+    if ((a + 3u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        *out = aot_be_r32(cpu->bus.fast_rom + a);
+        return true;
+    }
+    return false;
+}
+
 AOT_HELPER uint8_t aot_r8(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
-    if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
-        return cpu->bus.fast_rom[a];
-    }
-    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
-        return cpu->bus.fast_wram[a & 0xFFFFu];
+    uint8_t fv;
+    if (aot_r8_fast(cpu, a, &fv)) {
+        return fv;
     }
     cpu->io_cycles = cyc;
     uint8_t v = cpu->bus.read8(cpu->bus.bus_ctx, a);
@@ -82,18 +160,9 @@ AOT_HELPER uint8_t aot_r8(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
 
 AOT_HELPER uint16_t aot_r16(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
-    if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
-        if ((a + 1u) < cpu->bus.fast_rom_size) {
-            return aot_be_r16(cpu->bus.fast_rom + a);
-        }
-        return (uint16_t)(((uint16_t)cpu->bus.fast_rom[a] << 8) | 0xFFu);
-    }
-    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
-        uint32_t off = a & 0xFFFFu;
-        if (off != 0xFFFFu) {
-            return aot_be_r16(cpu->bus.fast_wram + off);
-        }
-        return (uint16_t)(((uint16_t)cpu->bus.fast_wram[0xFFFFu] << 8) | cpu->bus.fast_wram[0]);
+    uint16_t fv;
+    if (aot_r16_fast(cpu, a, &fv)) {
+        return fv;
     }
     cpu->io_cycles = cyc;
     uint16_t v = cpu->bus.read16(cpu->bus.bus_ctx, a);
@@ -103,17 +172,9 @@ AOT_HELPER uint16_t aot_r16(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
 
 AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     uint32_t a = addr & 0x00FFFFFFu;
-    if ((a + 3u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
-        const uint8_t *p = cpu->bus.fast_rom + a;
-        return ((uint32_t)aot_be_r16(p) << 16) | aot_be_r16(p + 2u);
-    }
-    if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
-        uint32_t off = a & 0xFFFFu;
-        if (off <= 0xFFFCu) {
-            const uint8_t *p = cpu->bus.fast_wram + off;
-            return ((uint32_t)aot_be_r16(p) << 16) | aot_be_r16(p + 2u);
-        }
-        return ((uint32_t)aot_r16(cpu, a, cyc) << 16) | aot_r16(cpu, a + 2u, cyc);
+    uint32_t fv;
+    if (aot_r32_fast(cpu, a, &fv)) {
+        return fv;
     }
     cpu->io_cycles = cyc;
     uint32_t v = cpu->bus.read32(cpu->bus.bus_ctx, a);
@@ -128,12 +189,12 @@ AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
  */
 #define AOT_RX(call) (aot_t = (call), cyc = (uint32_t)(aot_t >> 32), (uint32_t)aot_t)
 
-#define AOT_READX(name, plain, bus_read)                                        \
+#define AOT_READX(name, fast_fn, val_t, bus_read)                               \
     AOT_HELPER uint64_t name(m68k_t *cpu, uint32_t addr, uint32_t cyc) {        \
         uint32_t a = addr & 0x00FFFFFFu;                                        \
-        if ((a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) ||        \
-            (a >= 0xE00000u && cpu->bus.fast_wram != NULL)) {                   \
-            return ((uint64_t)cyc << 32) | plain(cpu, addr, cyc);               \
+        val_t fv;                                                               \
+        if (fast_fn(cpu, a, &fv)) {                                             \
+            return ((uint64_t)cyc << 32) | fv;                                  \
         }                                                                       \
         cpu->io_cycles = cyc;                                                   \
         uint32_t v = cpu->bus.bus_read(cpu->bus.bus_ctx, a);                    \
@@ -142,9 +203,9 @@ AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
         return ((uint64_t)cyc << 32) | v;                                       \
     }
 
-AOT_READX(aot_r8x, aot_r8, read8)
-AOT_READX(aot_r16x, aot_r16, read16)
-AOT_READX(aot_r32x, aot_r32, read32)
+AOT_READX(aot_r8x, aot_r8_fast, uint8_t, read8)
+AOT_READX(aot_r16x, aot_r16_fast, uint16_t, read16)
+AOT_READX(aot_r32x, aot_r32_fast, uint32_t, read32)
 
 /* Publish the time for an MMIO write and adopt any DMA halt it causes. */
 #define AOT_IO_WRITE(call)                         \
@@ -188,9 +249,7 @@ AOT_HELPER uint32_t aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val, uint32_t c
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
         uint32_t off = a & 0xFFFFu;
         if (off <= 0xFFFCu) {
-            uint8_t *p = cpu->bus.fast_wram + off;
-            aot_be_w16(p, (uint16_t)(val >> 16));
-            aot_be_w16(p + 2u, (uint16_t)(val & 0xFFFFu));
+            aot_be_w32(cpu->bus.fast_wram + off, val);
             return cyc;
         }
         cyc = aot_w16(cpu, a, (uint16_t)(val >> 16), cyc);

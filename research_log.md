@@ -342,3 +342,25 @@ milestones `HACK-001`–`HACK-003` and updated `COLL-001`/`REL-001` in
   covers under `assets/launcher/covers/`, and untracked local cover overrides
   under `local/art/covers/` (preferring angled `3D/` clamshells, including
   *Shredders Re-Revenge (USA) - Variant 2* red-stripe box art).
+
+## 2026-11-25 — SESSION-0026
+
+Ran `PORT-001` checkpoint 16 in
+[EXP-0024](research/experiments/EXP-0024/README.md). Fixed
+`tools/m68k/profile_entries.py` to start new profiled entries after
+non-fallthrough instructions (`Bcc`, `DBcc`, `BRA`, `BSR`, `JSR`, `JMP`, `RTS`)
+and regenerated `saturn/port/sor1_aot_profile.txt` (`1,998/1,998` covered in
+6,000 instructions), cutting Stage 1 AOT dispatches from 100 to 30 per frame
+and `STEP` from 423 to 144 ticks/frame. Streamlined `src/mdrt/m68k_aot.h`
+(`aot_r{8,16,32}_fast` checking WRAM first after measuring a 73.5% WRAM /
+18.9% ROM / 7.6% MMIO read split, single-call `aot_r*x`, `aot_be_r32`/
+`aot_be_w32`, and local `aot_wram`/`aot_rom` pointers) and added within-segment
+dead-flag elimination (preserving `X`) in `tools/m68k/aot_recomp.py`. Together
+these brought Stage 1 68000 emulation from 3,686 to 3,031 FRT/128 ticks/frame
+(3,578 including 547 ticks of video conversion; 1.37 refreshes/frame, 612/820
+frames within one refresh) and Title/Menus from 3,401 to 2,617 ticks/frame
+(1.33 refreshes/frame), with bit-exact host/Saturn parity (`WRAM B1484E6F`,
+`VDP2 MAPS 828B1255`) and 88 passing tests. Tested region packing +
+jump-table edges and reverted it after measuring a 75 tick/frame regression.
+Booted the playable `saturn-sor1` image in muted Mednafen cleanly into the
+Opening cityscape and narration.
