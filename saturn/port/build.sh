@@ -66,7 +66,7 @@ docker run --rm --platform=linux/amd64 --network=none \
         if [ "$PROFILE_WRAM" = 1 ]; then
             cp /src/frame_timing.c .
         fi
-        cp /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c .
+        cp /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c /mdrt/md_dac.h /mdrt/md_dac.c .
         cp /rom.bin ./rom.bin
         make build NOCOLOR=1
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A "build/$PROGRAM.elf"

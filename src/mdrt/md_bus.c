@@ -98,6 +98,10 @@ static void md_z80_area_write8(md_system_t *sys, uint32_t zoff, uint8_t val) {
     if (zoff < 0x4000u) {
         sys->z80_ram_writes++;
         sys->zram[zoff & 0x1FFFu] = val;
+        if ((zoff & 0x1FFFu) == 0x1FFFu && (val & 0x80u) != 0u && !sys->z80_reset) {
+            /* A sample request for the Z80 driver, modelled without a Z80. */
+            md_dac_request(&sys->dac, sys->zram, val, md_system_abs_mclk(sys));
+        }
     } else if (zoff < 0x6000u) {
         sys->ym_writes++;
         if ((zoff & 1u) != 0u) {
@@ -614,6 +618,7 @@ static void md_power_on_timing(md_system_t *sys) {
     }
     sys->fifo_idx = 0u;
     sys->ym_busy_mclk = 0;
+    md_dac_init(&sys->dac);
     sys->cpu.cycles += MD_RESET_CYCLES;
     const int64_t grid = (int64_t)MD_REFRESH_PERIOD * MD_MCLK_PER_CPU;
     int64_t refresh_mclk = (md_frame_mclk(sys) / grid) * grid + grid;
@@ -762,4 +767,13 @@ void md_system_step_frame(md_system_t *sys) {
 
 int64_t md_system_frame_mclk(const md_system_t *sys) {
     return md_frame_mclk(sys);
+}
+
+int64_t md_system_abs_mclk(const md_system_t *sys) {
+    return (int64_t)sys->frame_count * MD_LINES_PER_FRAME * MD_MCLK_PER_LINE + md_frame_mclk(sys);
+}
+
+size_t md_system_dac_drain(md_system_t *sys, md_dac_write_t *out, size_t cap) {
+    int64_t until = (int64_t)sys->frame_count * MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
+    return md_dac_run(&sys->dac, sys->zram, until, out, cap);
 }

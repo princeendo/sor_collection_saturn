@@ -143,10 +143,15 @@ int
 main(int argc, char **argv)
 {
     const char *wram_trace_path = NULL;
+    const char *dac_log_path = NULL;
     bool cpu_trace = false;
     for (;;) {
         if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
             wram_trace_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--dac-log") == 0) {
+            dac_log_path = argv[2];
             argc -= 2;
             argv += 2;
         } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
@@ -159,7 +164,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--dac-log FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -168,6 +173,14 @@ main(int argc, char **argv)
     const char *rom_path = argv[2];
     const char *run_dir = argv[3];
     FILE *wram_trace = NULL;
+    FILE *dac_log = NULL;
+    if (dac_log_path != NULL) {
+        dac_log = fopen(dac_log_path, "w");
+        if (dac_log == NULL) {
+            perror(dac_log_path);
+            return EXIT_FAILURE;
+        }
+    }
     if (wram_trace_path != NULL) {
         wram_trace = fopen(wram_trace_path, "wb");
         if (wram_trace == NULL) {
@@ -247,6 +260,26 @@ main(int argc, char **argv)
                 fprintf(stderr, " %llu %llu\n", (unsigned long long)sys->cpu.cycles,
                         (unsigned long long)sys->cpu.instructions);
             }
+            if (dac_log != NULL) {
+                /*
+                 * Modelled DAC writes as "FRAME MCLK VALUE", frames 1-based;
+                 * a play's first write adds its request byte.
+                 */
+                md_dac_write_t writes[512];
+                size_t n;
+                const int64_t frame_mclk = 262 * 3420;
+                while ((n = md_system_dac_drain(sys, writes, 512u)) != 0u) {
+                    for (size_t w = 0; w < n; w++) {
+                        fprintf(dac_log, "%lld %lld %02X",
+                                (long long)(writes[w].mclk / frame_mclk + 1),
+                                (long long)(writes[w].mclk % frame_mclk), writes[w].value);
+                        if (writes[w].request != 0u) {
+                            fprintf(dac_log, " %02X", writes[w].request);
+                        }
+                        fputc('\n', dac_log);
+                    }
+                }
+            }
             /* Append 64 KiB of 68000 work RAM in big-endian bus order. */
             if (wram_trace != NULL &&
                 fwrite(wram, 1, MD_WRAM_SIZE, wram_trace) != MD_WRAM_SIZE) {
@@ -278,6 +311,10 @@ main(int argc, char **argv)
         (unsigned long long)sys->psg_writes,
         sys->cpu.faulted ? 1 : 0);
 
+    if (dac_log != NULL && fclose(dac_log) != 0) {
+        perror(dac_log_path);
+        ok = false;
+    }
     if (wram_trace != NULL && fclose(wram_trace) != 0) {
         perror(wram_trace_path);
         ok = false;

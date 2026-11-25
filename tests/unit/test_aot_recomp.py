@@ -239,6 +239,7 @@ int main(int argc, char **argv) {
             str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
             str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
             "-o",
             str(exe),
         ],

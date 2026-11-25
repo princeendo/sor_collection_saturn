@@ -9,7 +9,7 @@ SH_PROGRAM := saturn-sor1
 SH_SRCS := main.c
 IP_TITLE := STREETS OF RAGE SATURN PORT-001
 endif
-SH_SRCS += saturn_video.c aot_gen.c m68k.c md_vdp.c md_bus.c
+SH_SRCS += saturn_video.c aot_gen.c m68k.c md_vdp.c md_bus.c md_dac.c
 BUILTIN_ASSETS := rom.bin;rom_payload
 SH_CFLAGS += -O2
 

@@ -282,3 +282,13 @@ reproduced all 118,519 DAC writes the reference made on the route, and a
 per-path timing table matched 97.4% of write intervals exactly; the rest
 were lengthened by 68000 bus requests. This supports decoding samples
 ahead of time for SCSP playback instead of emulating the Z80.
+
+## 2026-11-25 — SESSION-0023
+
+Ran `PORT-001` checkpoint 13 in
+[EXP-0021](research/experiments/EXP-0021/README.md). Added `md_dac.c`, a C
+version of the Z80 DAC driver model, driven by the 68000's `$1FFF`
+requests. Against the reference it produced the same values for all 71
+plays, with a median start offset of about 4 Z80 T-states. 68000 behavior
+was unchanged, all 83 host tests passed, and the Saturn image built and
+booted with the model linked but not yet audible.

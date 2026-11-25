@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "m68k.h"
+#include "md_dac.h"
 #include "md_vdp.h"
 
 typedef enum {
@@ -55,6 +56,8 @@ typedef struct md_system_t {
     uint8_t fifo_idx;
     /* Frame master clock until which the YM2612 status reports busy. */
     int64_t ym_busy_mclk;
+    /* Z80 DAC sample driver model (EXP-0021). */
+    md_dac_t dac;
 } md_system_t;
 
 /* The caller supplies writable WRAM that remains valid for the system's lifetime. */
@@ -65,5 +68,9 @@ void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
 void md_system_step_frame(md_system_t *sys);
 /* Master clocks since the current frame started (line 224). */
 int64_t md_system_frame_mclk(const md_system_t *sys);
+/* Master clocks since power-on (frame_count whole frames plus the above). */
+int64_t md_system_abs_mclk(const md_system_t *sys);
+/* Emit the DAC writes due before the end of the last completed frame. */
+size_t md_system_dac_drain(md_system_t *sys, md_dac_write_t *out, size_t cap);
 
 #endif /* MDRT_MD_BUS_H */
