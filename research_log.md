@@ -258,3 +258,16 @@ one-frame lag remains from Nemesis decompression; VDP FIFO stalls are the
 leading hypothesis. The Saturn image had silently overflowed High WRAM;
 the build now fails on overflow and translates 2,800 instructions. The
 image booted to the narration in muted Mednafen. All 75 host tests passed.
+
+## 2026-11-25 — SESSION-0021
+
+Ran `PORT-001` checkpoint 11 in
+[EXP-0019](research/experiments/EXP-0019/README.md). The VDP FIFO model had
+no effect on the route, disproving the EXP-0018 hypothesis. Per-instruction
+traces from both runtimes then found Z80-area wait states, the reference's
+interrupt sampling and acknowledge timing, and the YM2612 busy flag. Work
+RAM now matches Genesis Plus GX through frame 1223 and all 17 checkpoints
+match within the color-ramp offset. The first remaining difference, at
+frame 665, is a Z80 RAM flag that only a running Z80 sets. AOT and
+interpreter matched on every frame. The Saturn image booted to the
+narration in muted Mednafen with 2,600 translated instructions.

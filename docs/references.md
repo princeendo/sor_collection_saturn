@@ -67,7 +67,10 @@ uses the reference emulator's behavior as a lead. Its source at the revision
 above was read, not copied, for the frame line schedule, VInt delay,
 power-on frame position, bus refresh delay, and DMA rates
 (`core/system.c`, `core/genesis.c`, `core/m68k/m68kcpu.c`,
-`core/vdp_ctrl.c`). Instruction and EA times follow the Motorola M68000
+`core/vdp_ctrl.c`), and in [EXP-0019](../research/experiments/EXP-0019/README.md)
+for interrupt sampling and acknowledge timing (`core/m68k/m68kcpu.h`), VDP
+FIFO slots, Z80-area waits (`core/mem68k.c`) and the YM2612 busy period
+(`core/sound/sound.c`). Instruction and EA times follow the Motorola M68000
 User's Manual, Section 8. DIVU/DIVS times follow Jorge Cwik's published
 analysis of the 68000 division microcode, which the reference also uses.
 mdrt's implementations are original and are checked against the reference

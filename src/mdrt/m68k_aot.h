@@ -48,6 +48,16 @@ static inline bool aot_irq_ready(const m68k_t *cpu) {
 }
 
 /*
+ * Leave the block after an MMIO access that raised an interrupt event or
+ * halted the CPU to a time between cycles (aot_finish then moves the refresh
+ * deadline before the next instruction checks it).
+ */
+static inline bool aot_io_break(const m68k_t *cpu) {
+    return cpu->irq_event != 0u || cpu->io_refresh_shift != 0u ||
+           (!cpu->irq_on_run_only && aot_irq_ready(cpu));
+}
+
+/*
  * Memory helpers take the block's elapsed cycles. Only the MMIO path uses
  * them: it publishes the instruction start time in io_cycles for the bus.
  * Writes return the elapsed cycles, which a DMA halt may have advanced.
@@ -107,6 +117,31 @@ AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     return v;
 }
 
+/*
+ * Reads that may reach MMIO return the elapsed cycles in the upper half so
+ * bus wait states (Z80 area) advance the block's time. AOT_RX unpacks them;
+ * blocks declare `uint64_t aot_t`.
+ */
+#define AOT_RX(call) (aot_t = (call), cyc = (uint32_t)(aot_t >> 32), (uint32_t)aot_t)
+
+#define AOT_READX(name, plain, bus_read)                                        \
+    AOT_HELPER uint64_t name(m68k_t *cpu, uint32_t addr, uint32_t cyc) {        \
+        uint32_t a = addr & 0x00FFFFFFu;                                        \
+        if ((a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) ||        \
+            (a >= 0xE00000u && cpu->bus.fast_wram != NULL)) {                   \
+            return ((uint64_t)cyc << 32) | plain(cpu, addr, cyc);               \
+        }                                                                       \
+        cpu->io_cycles = cyc;                                                   \
+        uint32_t v = cpu->bus.bus_read(cpu->bus.bus_ctx, a);                    \
+        cyc = cpu->io_cycles;                                                   \
+        cpu->io_cycles = 0u;                                                    \
+        return ((uint64_t)cyc << 32) | v;                                       \
+    }
+
+AOT_READX(aot_r8x, aot_r8, read8)
+AOT_READX(aot_r16x, aot_r16, read16)
+AOT_READX(aot_r32x, aot_r32, read32)
+
 /* Publish the time for an MMIO write and adopt any DMA halt it causes. */
 #define AOT_IO_WRITE(call)                         \
     do {                                           \
@@ -157,7 +192,9 @@ AOT_HELPER uint32_t aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val, uint32_t c
         cyc = aot_w16(cpu, a, (uint16_t)(val >> 16), cyc);
         return aot_w16(cpu, a + 2u, (uint16_t)(val & 0xFFFFu), cyc);
     }
+    cpu->io_long_move = true;
     AOT_IO_WRITE(cpu->bus.write32(cpu->bus.bus_ctx, a, val));
+    cpu->io_long_move = false;
     return cyc;
 }
 
@@ -449,6 +486,21 @@ AOT_HELPER uint32_t aot_refresh_window(const m68k_t *cpu) {
     if (cpu->refresh_at <= cpu->cycles) return 0u;
     return (uint32_t)(cpu->refresh_at - cpu->cycles);
 }
+
+#ifdef MDRT_TRACE_HOOK
+/* Debug builds only: report each translated instruction start (EXP-0019). */
+static inline void aot_trace(m68k_t *cpu, uint32_t pc, uint32_t cyc) {
+    uint32_t saved_pc = cpu->pc;
+    cpu->pc = pc;
+    cpu->io_cycles = cyc;
+    mdrt_trace_insn(cpu);
+    cpu->io_cycles = 0u;
+    cpu->pc = saved_pc;
+}
+#define AOT_TRACE(pc) aot_trace(cpu, (pc), cyc)
+#else
+#define AOT_TRACE(pc) ((void)0)
+#endif
 
 /* Charge the 2-cycle refresh delay at an instruction fetch (see m68k_step). */
 #define AOT_REFRESH()                              \

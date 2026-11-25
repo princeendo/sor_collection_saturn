@@ -2,15 +2,46 @@
 
 #include <string.h>
 
-static void md_bus_sync_irq(md_system_t *sys) {
-    uint8_t level = 0u;
-
+/*
+ * The 68000 interrupt level follows the reference emulator's VDP model
+ * (EXP-0019): VInt sets level 6, H-Int adds level 4, and an acknowledge or
+ * a register write recomputes it as below.
+ */
+static uint8_t md_irq_level(const md_system_t *sys) {
     if (sys->vdp.vint_pending && (sys->vdp.reg[1] & 0x20u)) {
-        level = 6u;
-    } else if (sys->vdp.hint_pending && (sys->vdp.reg[0] & 0x10u)) {
-        level = 4u;
+        return 6u;
     }
-    m68k_set_irq(&sys->cpu, level);
+    if (sys->vdp.hint_pending && (sys->vdp.reg[0] & 0x10u)) {
+        return 4u;
+    }
+    return 0u;
+}
+
+static void md_bus_sync_irq(md_system_t *sys) {
+    m68k_set_irq(&sys->cpu, md_irq_level(sys));
+}
+
+/* A register 0/1 write that changes a pending interrupt's enable bit. */
+static void md_bus_irq_enable_changed(md_system_t *sys, uint8_t old_r0, uint8_t old_r1) {
+    const uint8_t *reg = sys->vdp.reg;
+    if (((old_r0 ^ reg[0]) & 0x10u) != 0u && sys->vdp.hint_pending) {
+        if ((reg[1] & 0x20u) && sys->vdp.vint_pending) {
+            m68k_set_irq(&sys->cpu, 6u);
+        } else if (reg[0] & 0x10u) {
+            m68k_set_irq_delayed(&sys->cpu, 4u);
+        } else {
+            m68k_set_irq(&sys->cpu, 0u);
+        }
+    }
+    if (((old_r1 ^ reg[1]) & 0x20u) != 0u && sys->vdp.vint_pending) {
+        if (reg[1] & 0x20u) {
+            m68k_set_irq_delayed(&sys->cpu, 6u);
+        } else if ((reg[0] & 0x10u) && sys->vdp.hint_pending) {
+            m68k_set_irq(&sys->cpu, 4u);
+        } else {
+            m68k_set_irq(&sys->cpu, 0u);
+        }
+    }
 }
 
 enum {
@@ -30,8 +61,52 @@ enum {
     MD_HBLANK_END_H32 = 860
 };
 
+/*
+ * While the 68000 holds the Z80 bus (bus requested, reset released), each
+ * access to the Z80 area waits one cycle, following the reference
+ * emulator (EXP-0019).
+ */
+static void md_z80_bus_wait(md_system_t *sys) {
+    if (sys->z80_busreq && !sys->z80_reset) {
+        m68k_add_wait(&sys->cpu, 1u);
+    }
+}
+
 static int64_t md_frame_mclk(const md_system_t *sys) {
     return (int64_t)m68k_now(&sys->cpu) * MD_MCLK_PER_CPU - sys->frame_mclk0;
+}
+
+enum { MD_YM_CLOCK_MCLK = 42, MD_YM_BUSY_CLOCKS = 32 };
+
+/* Z80 area as the 68000 sees it: RAM (mirrored), YM2612 and open bus. */
+static uint8_t md_z80_area_read8(md_system_t *sys, uint32_t zoff) {
+    if (zoff < 0x4000u) {
+        sys->z80_ram_reads++;
+        return sys->zram[zoff & 0x1FFFu];
+    }
+    if (zoff < 0x6000u) {
+        /* A discrete YM2612 reports status only at address 0. */
+        if ((zoff & 3u) != 0u) {
+            return 0x00u;
+        }
+        return (md_frame_mclk(sys) < sys->ym_busy_mclk) ? 0x80u : 0x00u;
+    }
+    return 0xFFu;
+}
+
+static void md_z80_area_write8(md_system_t *sys, uint32_t zoff, uint8_t val) {
+    if (zoff < 0x4000u) {
+        sys->z80_ram_writes++;
+        sys->zram[zoff & 0x1FFFu] = val;
+    } else if (zoff < 0x6000u) {
+        sys->ym_writes++;
+        if ((zoff & 1u) != 0u) {
+            /* A data write keeps the chip busy for 32 FM clocks. */
+            int64_t now = md_frame_mclk(sys);
+            sys->ym_busy_mclk = ((now + MD_YM_CLOCK_MCLK - 1) / MD_YM_CLOCK_MCLK +
+                                 MD_YM_BUSY_CLOCKS) * MD_YM_CLOCK_MCLK;
+        }
+    }
 }
 
 static bool md_h40(const md_system_t *sys) {
@@ -58,6 +133,13 @@ static uint16_t md_bus_status_read(md_system_t *sys) {
     }
     if (sys->dma_busy) {
         st |= 0x0002u;
+    }
+    int64_t now = md_frame_mclk(sys);
+    st &= (uint16_t)~0x0300u;
+    if (now >= sys->fifo_mclk[(sys->fifo_idx + 3u) & 3u]) {
+        st |= 0x0200u; /* FIFO empty */
+    } else if (now < sys->fifo_mclk[sys->fifo_idx]) {
+        st |= 0x0100u; /* FIFO full */
     }
     if ((sys->vdp.reg[1] & 0x40u) == 0u) {
         st |= 0x0008u; /* VBlank reads set while the display is disabled. */
@@ -191,15 +273,8 @@ static uint8_t md_bus_read8(void *ctx, uint32_t addr) {
         return sys->wram[a & 0xFFFFu];
     }
     if (a >= 0xA00000u && a <= 0xA0FFFFu) {
-        uint32_t zoff = a & 0xFFFFu;
-        if (zoff < 0x2000u) {
-            sys->z80_ram_reads++;
-            return sys->zram[zoff];
-        }
-        if (zoff >= 0x4000u && zoff <= 0x4003u) {
-            return 0x00u;
-        }
-        return 0xFFu;
+        md_z80_bus_wait(sys);
+        return md_z80_area_read8(sys, a & 0xFFFFu);
     }
     if (a >= 0xA10000u && a <= 0xA1001Fu) {
         return md_io_read8(sys, a);
@@ -240,9 +315,10 @@ static uint16_t md_bus_read16(void *ctx, uint32_t addr) {
         return (uint16_t)(((uint16_t)sys->wram[off] << 8) | sys->wram[next]);
     }
     if (a >= 0xA00000u && a <= 0xA0FFFFu) {
-        uint8_t hi = md_bus_read8(ctx, a);
-        uint8_t lo = md_bus_read8(ctx, a + 1u);
-        return (uint16_t)(((uint16_t)hi << 8) | lo);
+        /* The Z80 bus is 8-bit: one access, mirrored to both bytes. */
+        md_z80_bus_wait(sys);
+        uint8_t v = md_z80_area_read8(sys, a & 0xFFFFu);
+        return (uint16_t)(((uint16_t)v << 8) | v);
     }
     if (a >= 0xA10000u && a <= 0xA1001Fu) {
         return (uint16_t)md_io_read8(sys, a);
@@ -331,6 +407,59 @@ static void md_dma_line_update(md_system_t *sys, int64_t cycles) {
     sys->cpu.io_cycles = 0u;
 }
 
+/*
+ * VDP access slots (master clocks from line start) available to FIFO
+ * writes during active display, repeated for the next line, following the
+ * reference emulator (EXP-0019).
+ */
+static const int16_t k_fifo_slots_h32[] = {
+    230, 510, 810, 970, 1130, 1450, 1610, 1770, 2090, 2250, 2410, 2730, 2890, 3050, 3350, 3370,
+    3420 + 230, 3420 + 510, 3420 + 810, 3420 + 970, 3420 + 1130, 3420 + 1450,
+    3420 + 1610, 3420 + 1770, 3420 + 2090, 3420 + 2250, 3420 + 2410, 3420 + 2730
+};
+static const int16_t k_fifo_slots_h40[] = {
+    352, 820, 948, 1076, 1332, 1460, 1588, 1844, 1972, 2100, 2356, 2484, 2612, 2868, 2996, 3124,
+    3364, 3380,
+    3420 + 352, 3420 + 820, 3420 + 948, 3420 + 1076, 3420 + 1332, 3420 + 1460,
+    3420 + 1588, 3420 + 1844, 3420 + 1972, 3420 + 2100, 3420 + 2356, 3420 + 2484
+};
+
+/*
+ * A data port write takes the next open FIFO slot during active display.
+ * VRAM entries need two byte slots. When all four entries are pending, the
+ * 68000 waits until the oldest is written out.
+ */
+static void md_fifo_write(md_system_t *sys) {
+    const md_vdp_t *vdp = &sys->vdp;
+    uint8_t idx = sys->fifo_idx;
+    if (!vdp->in_vblank && (vdp->reg[1] & 0x40u) != 0u) {
+        bool h40 = md_h40(sys);
+        const int16_t *slots = h40 ? k_fifo_slots_h40 : k_fifo_slots_h32;
+        size_t count = h40 ? sizeof(k_fifo_slots_h40) / sizeof(k_fifo_slots_h40[0])
+                           : sizeof(k_fifo_slots_h32) / sizeof(k_fifo_slots_h32[0]);
+        int64_t cycles = md_frame_mclk(sys);
+        int64_t last = sys->fifo_mclk[(idx + 3u) & 3u];
+        if (cycles < last) {
+            if (cycles < sys->fifo_mclk[idx]) {
+                md_cpu_wait_until(sys, (sys->fifo_mclk[idx] + MD_MCLK_PER_CPU - 1) /
+                                       MD_MCLK_PER_CPU * MD_MCLK_PER_CPU);
+            }
+            cycles = last;
+        }
+        cycles -= sys->line_mclk0;
+        size_t slot = 0u;
+        while (slot + 1u < count && cycles >= slots[slot]) {
+            slot++;
+        }
+        size_t out = slot + (((vdp->code & 0x06u) == 0u) ? 1u : 0u);
+        if (out >= count) {
+            out = count - 1u;
+        }
+        sys->fifo_mclk[idx] = sys->line_mclk0 + slots[out];
+    }
+    sys->fifo_idx = (uint8_t)((idx + 1u) & 3u);
+}
+
 static void md_bus_after_vdp_write(md_system_t *sys) {
     if (!sys->vdp.dma_started) {
         return;
@@ -350,13 +479,8 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
         return;
     }
     if (a >= 0xA00000u && a <= 0xA0FFFFu) {
-        uint32_t zoff = a & 0xFFFFu;
-        if (zoff < 0x2000u) {
-            sys->z80_ram_writes++;
-            sys->zram[zoff] = val;
-        } else if (zoff >= 0x4000u && zoff <= 0x4003u) {
-            sys->ym_writes++;
-        }
+        md_z80_bus_wait(sys);
+        md_z80_area_write8(sys, a & 0xFFFFu, val);
         return;
     }
     if (a >= 0xA10000u && a <= 0xA1001Fu) {
@@ -378,10 +502,13 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
         uint32_t voff = a & 0x1Fu;
         uint16_t dup = (uint16_t)(((uint16_t)val << 8) | val);
         if (voff < 0x04u) {
+            md_fifo_write(sys);
             md_vdp_data_write16(&sys->vdp, dup);
         } else if (voff < 0x08u) {
+            uint8_t old_r0 = sys->vdp.reg[0];
+            uint8_t old_r1 = sys->vdp.reg[1];
             md_vdp_ctrl_write16(&sys->vdp, dup);
-            md_bus_sync_irq(sys);
+            md_bus_irq_enable_changed(sys, old_r0, old_r1);
         } else if (voff == 0x11u) {
             sys->psg_writes++;
         }
@@ -401,8 +528,9 @@ static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
         return;
     }
     if (a >= 0xA00000u && a <= 0xA0FFFFu) {
-        md_bus_write8(ctx, a, (uint8_t)(val >> 8));
-        md_bus_write8(ctx, a + 1u, (uint8_t)(val & 0xFFu));
+        /* The Z80 bus is 8-bit: one access with the high byte. */
+        md_z80_bus_wait(sys);
+        md_z80_area_write8(sys, a & 0xFFFFu, (uint8_t)(val >> 8));
         return;
     }
     if (a >= 0xA10000u && a <= 0xA1001Fu) {
@@ -423,10 +551,13 @@ static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
     if ((a & 0xE700E0u) == 0xC00000u) {
         uint32_t voff = a & 0x1Fu;
         if (voff < 0x04u) {
+            md_fifo_write(sys);
             md_vdp_data_write16(&sys->vdp, val);
         } else if (voff < 0x08u) {
+            uint8_t old_r0 = sys->vdp.reg[0];
+            uint8_t old_r1 = sys->vdp.reg[1];
             md_vdp_ctrl_write16(&sys->vdp, val);
-            md_bus_sync_irq(sys);
+            md_bus_irq_enable_changed(sys, old_r0, old_r1);
         } else if (voff == 0x10u || voff == 0x11u) {
             sys->psg_writes++;
         }
@@ -441,13 +572,29 @@ static void md_bus_write32(void *ctx, uint32_t addr, uint32_t val) {
 
 static void md_bus_irq_ack(void *ctx, uint8_t level) {
     md_system_t *sys = (md_system_t *)ctx;
+    (void)level;
 
-    if (level == 6u) {
+    /* VInt has priority when it is enabled and pending. */
+    if ((sys->vdp.reg[1] & 0x20u) && sys->vdp.vint_pending) {
         sys->vdp.vint_pending = false;
-    } else if (level == 4u) {
+    } else {
         sys->vdp.hint_pending = false;
     }
     md_bus_sync_irq(sys);
+}
+
+/*
+ * The autovector acknowledge waits for the 68000 E clock (CPU / 10). The
+ * reference emulator takes 50..59 cycles in total by the frame cycle count
+ * modulo 10 (EXP-0019).
+ */
+static uint32_t md_bus_irq_wait(void *ctx, uint64_t at) {
+    static const uint8_t k_total[10] = { 50u, 59u, 58u, 57u, 56u, 55u, 54u, 53u, 52u, 51u };
+    const md_system_t *sys = (const md_system_t *)ctx;
+    int64_t mclk = (int64_t)at * MD_MCLK_PER_CPU - sys->frame_mclk0;
+    int64_t phase = (mclk / MD_MCLK_PER_CPU) % 10;
+    if (phase < 0) phase += 10;
+    return (uint32_t)k_total[phase] - 44u;
 }
 
 /*
@@ -462,6 +609,11 @@ static void md_power_on_timing(md_system_t *sys) {
     sys->dma_type = 0u;
     sys->dma_busy = false;
     sys->dma_end_mclk = 0;
+    for (unsigned i = 0u; i < 4u; i++) {
+        sys->fifo_mclk[i] = 0;
+    }
+    sys->fifo_idx = 0u;
+    sys->ym_busy_mclk = 0;
     sys->cpu.cycles += MD_RESET_CYCLES;
     const int64_t grid = (int64_t)MD_REFRESH_PERIOD * MD_MCLK_PER_CPU;
     int64_t refresh_mclk = (md_frame_mclk(sys) / grid) * grid + grid;
@@ -490,6 +642,7 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
     bus.write16 = md_bus_write16;
     bus.write32 = md_bus_write32;
     bus.irq_ack = md_bus_irq_ack;
+    bus.irq_wait = md_bus_irq_wait;
     bus.bus_ctx = sys;
     bus.fast_rom = rom;
     bus.fast_rom_size = rom_size;
@@ -497,6 +650,7 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
 
     m68k_init(&sys->cpu, &bus);
     sys->cpu.refresh_period = MD_REFRESH_PERIOD;
+    sys->cpu.irq_on_run_only = true;
     sys->cpu.subcycle_units = MD_MCLK_PER_CPU;
     m68k_reset(&sys->cpu);
     md_power_on_timing(sys);
@@ -556,6 +710,9 @@ void md_system_step_frame(md_system_t *sys) {
     vdp->scanline = MD_ACTIVE_LINES;
     vdp->in_vblank = true;
     sys->dma_busy = false;
+    for (unsigned i = 0u; i < 4u; i++) {
+        sys->fifo_mclk[i] = 0;
+    }
     if (sys->dma_remaining != 0u) {
         md_dma_line_update(sys, 0);
     }
@@ -598,5 +755,11 @@ void md_system_step_frame(md_system_t *sys) {
 
     sys->frame_mclk0 += (int64_t)MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
     sys->dma_end_mclk = 0;
+    sys->ym_busy_mclk -= (int64_t)MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
+    if (sys->ym_busy_mclk < 0) sys->ym_busy_mclk = 0;
     sys->frame_count++;
+}
+
+int64_t md_system_frame_mclk(const md_system_t *sys) {
+    return md_frame_mclk(sys);
 }

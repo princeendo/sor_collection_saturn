@@ -195,3 +195,16 @@ on the World cartridge USA route. The reference's checksum loop ran 1.5%
 slower than raw cycle counts predict, which the refresh delay accounts for
 exactly. A VRAM fill does not halt the 68000; the game polls the DMA-busy
 flag at `0x007FE4`. See [EXP-0018](../research/experiments/EXP-0018/README.md).
+
+## D-021 — Interrupt, Z80-bus and YM2612 timing extended RAM parity to frame 1223
+
+**Host and Source emulator.** Instruction traces against Genesis Plus GX
+v1.7.4 identified three timing rules missing from mdrt: a 1-cycle wait on
+68000 accesses to the Z80 area while it holds the Z80 bus, interrupt
+sampling only at run start, SR writes and one instruction after a VDP
+register write (with a 50–59 cycle acknowledge), and a 32-FM-clock YM2612
+busy flag after data writes. With them, work RAM matched on frames 1–1223
+of the World cartridge USA route and all 17 screenshots matched within the
+color-ramp offset. The first remaining difference is a Z80 RAM flag at
+`$A01FFD` set by the Z80 sound program. See
+[EXP-0019](../research/experiments/EXP-0019/README.md).

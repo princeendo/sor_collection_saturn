@@ -120,6 +120,25 @@ load_rom(const char *path, uint32_t *out_size)
     return buf;
 }
 
+#ifdef MDRT_TRACE_HOOK
+/*
+ * Instruction trace for EXP-0019: with MDRT_TRACE_FILE, MDRT_TRACE_FIRST and
+ * MDRT_TRACE_LAST set, log "PC MCLK" per instruction for those frames.
+ */
+static const md_system_t *g_trace_sys;
+static FILE *g_trace_fp;
+static unsigned g_trace_frame;
+static unsigned g_trace_first;
+static unsigned g_trace_last;
+
+void mdrt_trace_insn(const m68k_t *cpu) {
+    if (g_trace_fp != NULL && g_trace_frame >= g_trace_first && g_trace_frame <= g_trace_last) {
+        fprintf(g_trace_fp, "%06X %lld\n", cpu->pc & 0xFFFFFFu,
+                (long long)md_system_frame_mclk(g_trace_sys));
+    }
+}
+#endif
+
 int
 main(int argc, char **argv)
 {
@@ -182,6 +201,14 @@ main(int argc, char **argv)
     }
 
     md_system_init(sys, wram, rom, rom_size, is_japan);
+#ifdef MDRT_TRACE_HOOK
+    g_trace_sys = sys;
+    if (getenv("MDRT_TRACE_FILE") != NULL) {
+        g_trace_fp = fopen(getenv("MDRT_TRACE_FILE"), "w");
+        g_trace_first = (unsigned)atoi(getenv("MDRT_TRACE_FIRST"));
+        g_trace_last = (unsigned)atoi(getenv("MDRT_TRACE_LAST"));
+    }
+#endif
 #ifdef MDRT_ENABLE_AOT
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 #endif
@@ -198,6 +225,12 @@ main(int argc, char **argv)
         md_system_set_pad(sys, 0, mask);
         for (unsigned i = 0; i < count; i++) {
             frame++;
+#ifdef MDRT_TRACE_HOOK
+            g_trace_frame = frame;
+            if (g_trace_fp != NULL && frame >= g_trace_first && frame <= g_trace_last) {
+                fprintf(g_trace_fp, "F %u\n", frame);
+            }
+#endif
             md_system_step_frame(sys);
             if (sys->cpu.faulted) {
                 fprintf(stderr,
@@ -207,11 +240,12 @@ main(int argc, char **argv)
                 break;
             }
             if (cpu_trace) {
-                /* One line per frame on stderr: frame, PC, SR, D0-D7, A0-A7, cycles. */
+                /* One line per frame on stderr: frame, PC, SR, D0-D7, A0-A7, cycles, instructions. */
                 fprintf(stderr, "cpu %u %06X %04X", frame, sys->cpu.pc & 0xFFFFFFu, sys->cpu.sr);
                 for (unsigned r = 0; r < 8u; r++) fprintf(stderr, " %08X", sys->cpu.d[r]);
                 for (unsigned r = 0; r < 8u; r++) fprintf(stderr, " %08X", sys->cpu.a[r]);
-                fprintf(stderr, " %llu\n", (unsigned long long)sys->cpu.cycles);
+                fprintf(stderr, " %llu %llu\n", (unsigned long long)sys->cpu.cycles,
+                        (unsigned long long)sys->cpu.instructions);
             }
             /* Append 64 KiB of 68000 work RAM in big-endian bus order. */
             if (wram_trace != NULL &&

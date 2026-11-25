@@ -11,6 +11,8 @@ typedef void (*m68k_write8_fn)(void *ctx, uint32_t addr, uint8_t val);
 typedef void (*m68k_write16_fn)(void *ctx, uint32_t addr, uint16_t val);
 typedef void (*m68k_write32_fn)(void *ctx, uint32_t addr, uint32_t val);
 typedef void (*m68k_irq_ack_fn)(void *ctx, uint8_t level);
+/* Extra cycles beyond 44 for an interrupt acknowledged at absolute cycle `at`. */
+typedef uint32_t (*m68k_irq_wait_fn)(void *ctx, uint64_t at);
 
 typedef struct {
     m68k_read8_fn read8;
@@ -20,6 +22,7 @@ typedef struct {
     m68k_write16_fn write16;
     m68k_write32_fn write32;
     m68k_irq_ack_fn irq_ack;
+    m68k_irq_wait_fn irq_wait;
     void *bus_ctx;
     const uint8_t *fast_rom;
     uint32_t fast_rom_size;
@@ -63,6 +66,19 @@ struct m68k_s {
     uint32_t subcycle_units;
     uint32_t refresh_slack;
     uint64_t refresh_adjusted_at;
+    /*
+     * Interrupt sampling. By default an unmasked interrupt is taken before
+     * any instruction. With irq_on_run_only, it is taken only when m68k_run
+     * starts, after an instruction writes SR, or after a request from bus
+     * code (m68k_irq_check_now, m68k_set_irq_delayed), as the reference
+     * emulator does (EXP-0019).
+     */
+    bool irq_on_run_only;
+    uint8_t irq_event;
+    uint8_t irq_delay_level;
+    bool irq_in_delay;
+    bool io_long_move;
+    uint64_t irq_event_at;
     m68k_bus_t bus;
     m68k_aot_run_fn aot_run;
 };
@@ -83,6 +99,27 @@ static inline uint64_t m68k_now(const m68k_t *cpu) {
  * the true end time lies before new_now (0 when it falls on a cycle).
  */
 void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift);
+
+/*
+ * Bus requests while an instruction runs: take an unmasked interrupt as of
+ * now once the instruction ends, or raise `level` after one more instruction
+ * (immediately if the current instruction is MOVE.L, whose second write is
+ * still pending).
+ */
+void m68k_irq_check_now(m68k_t *cpu);
+void m68k_set_irq_delayed(m68k_t *cpu, uint8_t level);
+/* Service a pending request; m68k_run and m68k_step call this. */
+void m68k_service_irq_event(m68k_t *cpu);
+
+/* Add bus wait states to the current instruction. */
+static inline void m68k_add_wait(m68k_t *cpu, uint32_t cycles) {
+    cpu->io_cycles += cycles;
+}
+
+#ifdef MDRT_TRACE_HOOK
+/* Supplied by a debug driver; called before each interpreted instruction. */
+void mdrt_trace_insn(const m68k_t *cpu);
+#endif
 void m68k_refresh_shift(m68k_t *cpu, uint64_t *deadline, uint32_t shift);
 
 #endif

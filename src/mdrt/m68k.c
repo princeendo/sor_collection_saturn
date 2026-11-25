@@ -231,6 +231,18 @@ static void set_nz_vc0(m68k_t *cpu, uint32_t val, m68k_size_t sz) {
     cpu->sr = sr;
 }
 
+enum { IRQ_EVENT_NONE = 0, IRQ_EVENT_CHECK = 1, IRQ_EVENT_DELAY = 2 };
+
+static inline bool m68k_irq_ready(const m68k_t *cpu);
+
+/* An instruction lowered or set the interrupt mask: check once it ends. */
+static void sr_written(m68k_t *cpu) {
+    if (cpu->irq_on_run_only && cpu->irq_event == IRQ_EVENT_NONE) {
+        cpu->irq_event = IRQ_EVENT_CHECK;
+        cpu->irq_event_at = m68k_now(cpu);
+    }
+}
+
 static uint32_t fault_op(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     cpu->faulted = true;
     cpu->fault_opcode = op;
@@ -838,6 +850,7 @@ static uint32_t exec_group0(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (op == 0x007Cu) set_sr(cpu, cpu->sr | imm);
         else if (op == 0x027Cu) set_sr(cpu, cpu->sr & imm);
         else set_sr(cpu, cpu->sr ^ imm);
+        sr_written(cpu);
         return 20u;
     }
 
@@ -973,6 +986,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_W, EA_DATA, &loc)) return fault_op(cpu, op, op_pc);
         uint16_t v = (uint16_t)ea_read(cpu, &loc, SZ_W);
         set_sr(cpu, v);
+        sr_written(cpu);
         return 12u + ea_time((uint8_t)(op & 0x3Fu), SZ_W);
     }
 
@@ -1175,6 +1189,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         cpu->a[7] += 4u;
         set_sr(cpu, new_sr);
         cpu->pc = new_pc;
+        sr_written(cpu);
         return 20u;
     }
     case 0x4E75u: /* RTS */
@@ -1621,7 +1636,9 @@ void m68k_reset(m68k_t *cpu) {
     m68k_aot_run_fn saved_aot = cpu->aot_run;
     uint32_t saved_refresh_period = cpu->refresh_period;
     uint32_t saved_subcycle_units = cpu->subcycle_units;
+    bool saved_irq_on_run_only = cpu->irq_on_run_only;
     memset(cpu, 0, sizeof(*cpu));
+    cpu->irq_on_run_only = saved_irq_on_run_only;
     cpu->bus = saved_bus;
     cpu->aot_run = saved_aot;
     cpu->refresh_period = saved_refresh_period;
@@ -1647,6 +1664,10 @@ static inline bool m68k_irq_ready(const m68k_t *cpu) {
 }
 
 static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
+#ifdef MDRT_TRACE_HOOK
+    (void)remaining;
+    return 0u; /* Trace every instruction. */
+#endif
     if (remaining <= 8u || cpu->bus.fast_rom == NULL || cpu->bus.fast_wram == NULL) {
         return 0u;
     }
@@ -1749,29 +1770,94 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
     return total_cyc;
 }
 
+/*
+ * Enter the autovectored interrupt handler. The acknowledge takes 44 cycles
+ * plus any wait the bus reports for an acknowledge at absolute cycle `at`.
+ */
+static uint32_t take_irq(m68k_t *cpu, uint64_t at) {
+    cpu->stopped = false;
+    uint16_t old_sr = cpu->sr;
+    uint8_t level = cpu->irq_level;
+    set_sr(cpu, (uint16_t)((old_sr & 0xF8FFu) | SR_S | ((uint16_t)level << 8)));
+    cpu->a[7] -= 4u;
+    write32(cpu, cpu->a[7], cpu->pc);
+    cpu->a[7] -= 2u;
+    write16(cpu, cpu->a[7], old_sr);
+    uint32_t cyc = 44u;
+    if (cpu->bus.irq_wait != NULL) {
+        cyc += cpu->bus.irq_wait(cpu->bus.bus_ctx, at);
+    }
+    if (cpu->bus.irq_ack != NULL) {
+        cpu->bus.irq_ack(cpu->bus.bus_ctx, level);
+    } else {
+        cpu->irq_level = 0u;
+    }
+    cpu->pc = read32(cpu, (uint32_t)(24u + level) * 4u);
+    cpu->cycles += cyc;
+    return cyc;
+}
+
+static uint32_t exec_one(m68k_t *cpu, bool refresh_check);
+
+void m68k_irq_check_now(m68k_t *cpu) {
+    if (cpu->irq_on_run_only && cpu->irq_event == IRQ_EVENT_NONE) {
+        cpu->irq_event = IRQ_EVENT_CHECK;
+        cpu->irq_event_at = m68k_now(cpu);
+    }
+}
+
+void m68k_set_irq_delayed(m68k_t *cpu, uint8_t level) {
+    if (!cpu->irq_on_run_only) {
+        cpu->irq_level = (uint8_t)(level & 7u);
+        return;
+    }
+    if (cpu->irq_in_delay || cpu->io_long_move) {
+        cpu->irq_level = (uint8_t)(level & 7u);
+        cpu->irq_event = IRQ_EVENT_CHECK;
+        cpu->irq_event_at = m68k_now(cpu);
+        return;
+    }
+    cpu->irq_event = IRQ_EVENT_DELAY;
+    cpu->irq_delay_level = (uint8_t)(level & 7u);
+}
+
+void m68k_service_irq_event(m68k_t *cpu) {
+    while (cpu->irq_event != IRQ_EVENT_NONE && !cpu->faulted) {
+        uint8_t ev = cpu->irq_event;
+        cpu->irq_event = IRQ_EVENT_NONE;
+        if (ev == IRQ_EVENT_CHECK) {
+            if (m68k_irq_ready(cpu)) {
+                (void)take_irq(cpu, cpu->irq_event_at);
+            }
+            continue;
+        }
+        /*
+         * One more instruction runs before the new level is sampled. Its
+         * cycles count after the acknowledge time, and it gets no refresh
+         * check of its own.
+         */
+        uint64_t at = cpu->cycles;
+        cpu->irq_in_delay = true;
+        uint32_t cyc = cpu->stopped ? 0u : exec_one(cpu, false);
+        cpu->irq_in_delay = false;
+        cpu->irq_level = cpu->irq_delay_level;
+        if (cpu->irq_event == IRQ_EVENT_CHECK) {
+            cpu->irq_event = IRQ_EVENT_NONE;
+        }
+        if (m68k_irq_ready(cpu)) {
+            (void)take_irq(cpu, at);
+        }
+        (void)cyc;
+    }
+}
+
 uint32_t m68k_step(m68k_t *cpu) {
     if (cpu->faulted) {
         return 0u;
     }
 
-    uint8_t mask = (uint8_t)((cpu->sr >> 8) & 7u);
-    if (cpu->irq_level != 0u && (cpu->irq_level == 7u || cpu->irq_level > mask)) {
-        cpu->stopped = false;
-        uint16_t old_sr = cpu->sr;
-        uint8_t level = cpu->irq_level;
-        set_sr(cpu, (uint16_t)((old_sr & 0xF8FFu) | SR_S | ((uint16_t)level << 8)));
-        cpu->a[7] -= 4u;
-        write32(cpu, cpu->a[7], cpu->pc);
-        cpu->a[7] -= 2u;
-        write16(cpu, cpu->a[7], old_sr);
-        if (cpu->bus.irq_ack != NULL) {
-            cpu->bus.irq_ack(cpu->bus.bus_ctx, level);
-        } else {
-            cpu->irq_level = 0u;
-        }
-        cpu->pc = read32(cpu, (uint32_t)(24u + level) * 4u);
-        cpu->cycles += 44u;
-        return 44u;
+    if (!cpu->irq_on_run_only && m68k_irq_ready(cpu)) {
+        return take_irq(cpu, cpu->cycles);
     }
 
     if (cpu->stopped) {
@@ -1779,11 +1865,25 @@ uint32_t m68k_step(m68k_t *cpu) {
         return 4u;
     }
 
+    uint32_t cyc = exec_one(cpu, true);
+    if (cpu->irq_event != IRQ_EVENT_NONE) {
+        m68k_service_irq_event(cpu);
+    }
+    return cyc;
+}
+
+/* Fetch and execute one instruction, adding its cycles to cpu->cycles. */
+static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
+#ifdef MDRT_TRACE_HOOK
+    /* Debug builds only: report each instruction start (EXP-0019). */
+    if (refresh_check) mdrt_trace_insn(cpu);
+#endif
     uint32_t op_pc = cpu->pc;
     uint16_t op = fetch16(cpu);
     uint32_t cyc = 0u;
     uint32_t refresh = 0u;
-    if (cpu->refresh_period != 0u && cpu->cycles >= cpu->refresh_at) {
+    cpu->io_long_move = (op & 0xF000u) == 0x2000u;
+    if (refresh_check && cpu->refresh_period != 0u && cpu->cycles >= cpu->refresh_at) {
         cpu->refresh_at = cpu->cycles + cpu->refresh_period;
         cpu->cycles += 2u;
         refresh = 2u;
@@ -1818,6 +1918,7 @@ uint32_t m68k_step(m68k_t *cpu) {
         break;
     }
 
+    cpu->io_long_move = false;
     if (!cpu->faulted) {
         cpu->instructions++;
         cpu->cycles += cpu->io_cycles + cyc;
@@ -1859,18 +1960,37 @@ void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift) {
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
     const uint64_t start = cpu->cycles;
     const uint64_t end = start + target_cycles;
+    if (cpu->irq_on_run_only) {
+        /* Interrupts are sampled when a run starts (see irq_on_run_only). */
+        if (target_cycles == 0u || cpu->faulted) {
+            return 0u;
+        }
+        if (m68k_irq_ready(cpu)) {
+            (void)take_irq(cpu, cpu->cycles);
+        }
+        if (cpu->stopped) {
+            if (cpu->cycles < end) cpu->cycles = end;
+            return (uint32_t)(cpu->cycles - start);
+        }
+    }
     while (cpu->cycles < end && !cpu->faulted) {
         uint32_t rem = (uint32_t)(end - cpu->cycles);
         uint32_t step = 0u;
-        if (!cpu->stopped && !m68k_irq_ready(cpu)) {
+        bool irq_now = !cpu->irq_on_run_only && m68k_irq_ready(cpu);
+        if (!cpu->stopped && !irq_now) {
             if (cpu->aot_run != NULL) {
                 step = cpu->aot_run(cpu, rem);
+                if (cpu->irq_event != 0u) {
+                    m68k_service_irq_event(cpu);
+                    continue;
+                }
             }
-            if (step == 0u && cpu->cycles < end && !cpu->faulted && !cpu->stopped && !m68k_irq_ready(cpu)) {
+            if (step == 0u && cpu->cycles < end && !cpu->faulted && !cpu->stopped &&
+                !(!cpu->irq_on_run_only && m68k_irq_ready(cpu))) {
                 step = try_idle_spin_skip(cpu, (uint32_t)(end - cpu->cycles));
             }
         }
-        if (step == 0u && cpu->stopped && !m68k_irq_ready(cpu)) {
+        if (step == 0u && cpu->stopped && !irq_now) {
             /* A stopped CPU idles until the end of the budget. */
             cpu->cycles = end;
             break;

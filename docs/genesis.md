@@ -120,7 +120,8 @@ appends the 64 KiB 68000 work RAM after every frame in big-endian bus order.
 registers per frame. Compare two traces with
 `./invenv.sh python -m tools.mdrt.wram_trace compare A B` and inspect one
 frame pair with `... diff A B FRAME_A FRAME_B`
-([EXP-0018](../research/experiments/EXP-0018/README.md)).
+([EXP-0018](../research/experiments/EXP-0018/README.md)). For
+per-instruction traces, see [EXP-0019](../research/experiments/EXP-0019/README.md).
 A span holds its pad mask for the
 given number of frames and saves its last frame. Use `-` for neutral, `S` for
 Start, `A`, `B`, `C` for the Genesis buttons, and `U`, `D`, `L`, `R` for

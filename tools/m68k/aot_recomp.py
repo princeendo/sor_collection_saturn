@@ -283,6 +283,9 @@ def _ea_read_expr(loc: EaLoc, sz: int) -> str:
             return f"cpu->a[{loc.reg}]"
         return f"(cpu->a[{loc.reg}] & {SZ_MASK[sz]})"
     if loc.kind == "mem":
+        if loc.may_touch_mmio:
+            fnx = {1: "aot_r8x", 2: "aot_r16x", 4: "aot_r32x"}[sz]
+            return f"AOT_RX({fnx}(cpu, {loc.addr_expr}, cyc))"
         fn = {1: "aot_r8", 2: "aot_r16", 4: "aot_r32"}[sz]
         return f"{fn}(cpu, {loc.addr_expr}, cyc)"
     return f"0x{loc.imm_val:08X}u"
@@ -1560,6 +1563,7 @@ def _emit_insn_lines(
     insn: DecodedInsn, out: list[str], indent: str, *, in_self_loop: bool = False
 ) -> None:
     lines = insn.loop_lines if in_self_loop and insn.loop_lines is not None else insn.lines
+    out.append(f"{indent}AOT_TRACE(0x{insn.pc:06X}u);")
     out.append(f"{indent}AOT_REFRESH();")
     if lines:
         out.append(f"{indent}{{")
@@ -1578,6 +1582,9 @@ def _emit_block_fn(block: BasicBlock) -> list[str]:
     )
     out.append("    uint32_t cyc = 0u;")
     out.append("    uint32_t rdl = aot_refresh_window(cpu);")
+    if any(insn.may_touch_mmio for insn in block.insns):
+        out.append("    uint64_t aot_t = 0u;")
+        out.append("    (void)aot_t;")
     out.append("    uint32_t insns = 0u;")
     out.append(f"    uint32_t exit_pc = 0x{block.entry_pc:08X}u;")
 
@@ -1595,13 +1602,13 @@ def _emit_block_fn(block: BasicBlock) -> list[str]:
                 if insn.may_touch_mmio:
                     npc = (insn.pc + insn.length) & 0x00FFFFFF
                     out.append(
-                        f"{indent}if (aot_irq_ready(cpu)) "
+                        f"{indent}if (aot_io_break(cpu)) "
                         f"{{ exit_pc = 0x{npc:08X}u; break; }}"
                     )
             else:
                 out.append(
                     f"{indent}if (exit_pc != 0x{block.entry_pc:08X}u || "
-                    "aot_irq_ready(cpu) || cyc >= budget) break;"
+                    "aot_io_break(cpu) || cyc >= budget) break;"
                 )
         out.append("    }")
     else:
@@ -1619,7 +1626,7 @@ def _emit_block_fn(block: BasicBlock) -> list[str]:
                 used_out = True
                 npc = (insn.pc + insn.length) & 0x00FFFFFF
                 out.append(
-                    f"{indent}if (aot_irq_ready(cpu)) "
+                    f"{indent}if (aot_io_break(cpu)) "
                     f"{{ exit_pc = 0x{npc:08X}u; goto out; }}"
                 )
         if not used_out:
@@ -1719,7 +1726,7 @@ def generate_aot_c(
             "    const uint64_t start = cpu->cycles;",
             "    const uint64_t end = start + max_cycles;",
             "    while (cpu->cycles < end && !cpu->faulted && "
-            "!cpu->stopped && !aot_irq_ready(cpu)) {",
+            "!cpu->stopped && !aot_io_break(cpu)) {",
             "        aot_block_fn fn = aot_lookup(cpu->pc & 0x00FFFFFFu);",
             "        if (fn == NULL) {",
             "            break;",

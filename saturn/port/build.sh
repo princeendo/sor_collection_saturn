@@ -46,7 +46,7 @@ output_dir=$(mktemp -d "$repo_dir/build/$program.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
 # The program image, including the cartridge payload, must fit in High WRAM.
-aot_max_insns=${AOT_MAX_INSNS:-2800}
+aot_max_insns=${AOT_MAX_INSNS:-2600}
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
     "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns"
 

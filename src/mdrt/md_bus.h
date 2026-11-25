@@ -50,6 +50,11 @@ typedef struct md_system_t {
     uint8_t dma_type;
     bool dma_busy;
     int64_t dma_end_mclk;
+    /* VDP write FIFO: frame master clock at which each entry is written out. */
+    int64_t fifo_mclk[4];
+    uint8_t fifo_idx;
+    /* Frame master clock until which the YM2612 status reports busy. */
+    int64_t ym_busy_mclk;
 } md_system_t;
 
 /* The caller supplies writable WRAM that remains valid for the system's lifetime. */
@@ -58,5 +63,7 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
 void md_system_step_frame(md_system_t *sys);
+/* Master clocks since the current frame started (line 224). */
+int64_t md_system_frame_mclk(const md_system_t *sys);
 
 #endif /* MDRT_MD_BUS_H */
