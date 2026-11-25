@@ -26,7 +26,10 @@ typedef struct {
     uint8_t *fast_wram;
 } m68k_bus_t;
 
-typedef struct {
+typedef struct m68k_s m68k_t;
+typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
+
+struct m68k_s {
     uint32_t d[8];
     uint32_t a[8];
     uint32_t pc;
@@ -41,11 +44,13 @@ typedef struct {
     uint64_t cycles;
     uint64_t instructions;
     m68k_bus_t bus;
-} m68k_t;
+    m68k_aot_run_fn aot_run;
+};
 
 void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);
 void m68k_reset(m68k_t *cpu);
 void m68k_set_irq(m68k_t *cpu, uint8_t level);
+void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn);
 uint32_t m68k_step(m68k_t *cpu);
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles);
 

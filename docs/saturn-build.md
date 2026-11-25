@@ -61,8 +61,10 @@ under an ignored `build/` directory without altering the source `.iso`:
 Mounts `saturn/port/`, `src/mdrt/`, the fixed-timestamp xorriso helper, and
 the verified *Streets of Rage (World)* cartridge input read-only into the
 pinned Yaul 1.0.0 container (pass `--allow-custom-rom` when testing another
-ROM). Outputs `saturn-sor1.iso`, `saturn-sor1.cue`, `SHA256SUMS`, ELF section
+ROM) after generating `aot_gen.c` via `python -m tools.m68k.aot_recomp`.
+Outputs `saturn-sor1.iso`, `saturn-sor1.cue`, `SHA256SUMS`, ELF section
 and segment tables, and a verified `MODE1/2352` Satiator `BIN/CUE` package
 under `build/saturn-sor1.XXXXXX/satiator/`. See
-[EXP-0010](../research/experiments/EXP-0010/README.md) for current build hashes
+[EXP-0010](../research/experiments/EXP-0010/README.md) and
+[EXP-0011](../research/experiments/EXP-0011/README.md) for build hashes
 and Mednafen boot verification.

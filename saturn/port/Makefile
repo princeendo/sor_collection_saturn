@@ -1,7 +1,7 @@
 include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 
 SH_PROGRAM := saturn-sor1
-SH_SRCS := main.c saturn_video.c m68k.c md_vdp.c md_bus.c
+SH_SRCS := main.c saturn_video.c aot_gen.c m68k.c md_vdp.c md_bus.c
 BUILTIN_ASSETS := rom.bin;rom_payload
 SH_CFLAGS += -O2
 

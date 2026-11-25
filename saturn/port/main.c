@@ -6,10 +6,13 @@
 #include "md_bus.h"
 #include "saturn_video.h"
 
+/* Place md_system_t in cached Low WRAM (0x00200000) to reserve High WRAM for AOT .text. */
+#define LOW_WRAM_MD_ADDR 0x00200000UL
+
 extern const uint8_t rom_payload[];
 extern const uint8_t rom_payload_end[];
+extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
-static md_system_t g_sys __aligned(16);
 static volatile uint32_t g_vblank_count;
 static volatile uint32_t g_perf_step_ticks;
 static volatile uint32_t g_perf_sync_ticks;
@@ -79,7 +82,7 @@ user_init(void)
 int
 main(void)
 {
-    md_system_t *const sys = &g_sys;
+    md_system_t *const sys = (md_system_t *)LOW_WRAM_MD_ADDR;
     const uint32_t rom_size = (uint32_t)(rom_payload_end - rom_payload);
 
     /* Sample port 1 L button for Japan Bare Knuckle mode on cold boot. */
@@ -90,6 +93,7 @@ main(void)
     (void)read_saturn_pad_as_md(1, &japan_mode);
 
     md_system_init(sys, rom_payload, rom_size, japan_mode);
+    m68k_set_aot(&sys->cpu, m68k_aot_run);
 
     for (;;) {
         smpc_peripheral_process();

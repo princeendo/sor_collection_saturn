@@ -153,3 +153,19 @@ verified `MODE1/2352` `bchunk` round-trip and `SHA256SUMS`, and confirmed in
 muted Mednafen `1.32.1` that `satiator/saturn-sor1.cue` clears Saturn BIOS to a
 clean black screen and renders the SEGA™ logo at ~3.6 MD fps—establishing that
 AOT 68000 translation is required next for 60 fps alongside SCSP audio.
+
+## 2026-11-25 — SESSION-0012
+
+Executed Checkpoint 3 of `PORT-001` in
+[EXP-0011](research/experiments/EXP-0011/README.md). Implemented cycle-exact
+`try_idle_spin_skip()` and `m68k_set_aot()` dispatch in `src/mdrt/m68k.{h,c}`,
+shared `noinline` helpers in `src/mdrt/m68k_aot.h`, and the clean-room static
+68000-to-C translator (`tools/m68k/aot_recomp.py`, backed by synthetic bit-exact
+tests in `tests/unit/test_aot_recomp.py`). Verified `17/17 IDENTICAL` host
+parity (`100.00%` match, exact insn/cycle/DMA counts) on both `ntsc-u` and
+`ntsc-j` 1,920-frame routes. Moved `md_system_t` to Low WRAM (`0x00200000`) in
+`saturn/port/main.c` and compiled `aot_gen.c` (`--max-insns 4000`, `1,372`
+blocks) into High WRAM (`< 0x060eb0a0`), verifying the `MODE1/2352` Satiator
+package (`bchunk` + Mednafen `1.32.1`) boots past SEGA™ (`t=22..26 s`) through
+the Opening parallax cityscape (`t=38.5..45 s`) and scrolling narration
+(`t=54..81 s`) cleanly with zero faults.

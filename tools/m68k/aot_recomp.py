@@ -1,0 +1,1663 @@
+"""Clean-room static ahead-of-time 68000-to-C translator for Mega Drive ROMs."""
+
+from __future__ import annotations
+
+import argparse
+import struct
+from collections import deque
+from dataclasses import dataclass
+from pathlib import Path
+
+EA_ALLOW_DN = 1 << 0
+EA_ALLOW_AN = 1 << 1
+EA_ALLOW_MEM = 1 << 2
+EA_ALLOW_PCREL = 1 << 3
+EA_ALLOW_IMM = 1 << 4
+EA_ALLOW_PREDEC = 1 << 5
+EA_ALLOW_POSTINC = 1 << 6
+
+EA_DATA_ALT = EA_ALLOW_DN | EA_ALLOW_MEM | EA_ALLOW_PREDEC | EA_ALLOW_POSTINC
+EA_MEM_ALT = EA_ALLOW_MEM | EA_ALLOW_PREDEC | EA_ALLOW_POSTINC
+EA_ALT = EA_ALLOW_DN | EA_ALLOW_AN | EA_ALLOW_MEM | EA_ALLOW_PREDEC | EA_ALLOW_POSTINC
+EA_DATA = (
+    EA_ALLOW_DN
+    | EA_ALLOW_MEM
+    | EA_ALLOW_PREDEC
+    | EA_ALLOW_POSTINC
+    | EA_ALLOW_PCREL
+    | EA_ALLOW_IMM
+)
+EA_ALL = EA_DATA | EA_ALLOW_AN
+EA_CTRL = EA_ALLOW_MEM | EA_ALLOW_PCREL
+EA_CTRL_ALT = EA_ALLOW_MEM
+
+SZ_SUFFIX = {1: "b", 2: "w", 4: "l"}
+SZ_CTYPE = {1: "uint8_t", 2: "uint16_t", 4: "uint32_t"}
+SZ_MASK = {1: "0xFFu", 2: "0xFFFFu", 4: "0xFFFFFFFFu"}
+
+
+def _s8(val: int) -> int:
+    val &= 0xFF
+    return val - 0x100 if (val & 0x80) else val
+
+
+def _s16(val: int) -> int:
+    val &= 0xFFFF
+    return val - 0x10000 if (val & 0x8000) else val
+
+
+def _popcount16(val: int) -> int:
+    return bin(val & 0xFFFF).count("1")
+
+
+class RomReader:
+    """Bounds-checked big-endian 68000 ROM reader."""
+
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+        self.size = len(data)
+
+    def u16(self, addr: int) -> int | None:
+        if addr < 0 or addr + 2 > self.size:
+            return None
+        return int(struct.unpack(">H", self.data[addr : addr + 2])[0])
+
+    def s16(self, addr: int) -> int | None:
+        val = self.u16(addr)
+        return None if val is None else _s16(val)
+
+    def u32(self, addr: int) -> int | None:
+        if addr < 0 or addr + 4 > self.size:
+            return None
+        return int(struct.unpack(">I", self.data[addr : addr + 4])[0])
+
+
+@dataclass(frozen=True)
+class EaLoc:
+    """Resolved 68000 effective address."""
+
+    kind: str  # "dn", "an", "mem", "imm"
+    mode: int
+    reg: int
+    ext_len: int
+    setup_lines: tuple[str, ...]
+    addr_expr: str
+    imm_val: int
+    may_touch_mmio: bool
+
+
+def _resolve_ea(
+    rom: RomReader,
+    ea: int,
+    sz: int,
+    allow: int,
+    ext_pc: int,
+    var_prefix: str,
+) -> EaLoc | None:
+    mode = (ea >> 3) & 7
+    reg = ea & 7
+    if mode == 0:
+        if not (allow & EA_ALLOW_DN):
+            return None
+        return EaLoc("dn", mode, reg, 0, (), "", 0, False)
+    if mode == 1:
+        if not (allow & EA_ALLOW_AN) or sz == 1:
+            return None
+        return EaLoc("an", mode, reg, 0, (), "", 0, False)
+    if mode == 2:
+        if not (allow & EA_ALLOW_MEM):
+            return None
+        return EaLoc("mem", mode, reg, 0, (), f"cpu->a[{reg}]", 0, True)
+    if mode == 3:
+        if not (allow & EA_ALLOW_POSTINC):
+            return None
+        step = 2 if (sz == 1 and reg == 7) else sz
+        avar = f"{var_prefix}_addr"
+        setup = (
+            f"uint32_t {avar} = cpu->a[{reg}];",
+            f"cpu->a[{reg}] += {step}u;",
+        )
+        return EaLoc("mem", mode, reg, 0, setup, avar, 0, True)
+    if mode == 4:
+        if not (allow & EA_ALLOW_PREDEC):
+            return None
+        step = 2 if (sz == 1 and reg == 7) else sz
+        avar = f"{var_prefix}_addr"
+        setup = (
+            f"cpu->a[{reg}] -= {step}u;",
+            f"uint32_t {avar} = cpu->a[{reg}];",
+        )
+        return EaLoc("mem", mode, reg, 0, setup, avar, 0, True)
+    if mode == 5:
+        if not (allow & EA_ALLOW_MEM):
+            return None
+        d16 = rom.s16(ext_pc)
+        if d16 is None:
+            return None
+        disp_u32 = d16 & 0xFFFFFFFF
+        return EaLoc(
+            "mem",
+            mode,
+            reg,
+            2,
+            (),
+            f"(cpu->a[{reg}] + 0x{disp_u32:08X}u)",
+            0,
+            True,
+        )
+    if mode == 6:
+        if not (allow & EA_ALLOW_MEM):
+            return None
+        ext = rom.u16(ext_pc)
+        if ext is None:
+            return None
+        return EaLoc(
+            "mem",
+            mode,
+            reg,
+            2,
+            (),
+            f"(cpu->a[{reg}] + aot_idx(cpu, 0x{ext:04X}u))",
+            0,
+            True,
+        )
+    if mode == 7:
+        if reg == 0:
+            if not (allow & EA_ALLOW_MEM):
+                return None
+            w = rom.s16(ext_pc)
+            if w is None:
+                return None
+            addr = w & 0xFFFFFFFF
+            addr24 = addr & 0x00FFFFFF
+            mmio = not (addr24 < rom.size or addr24 >= 0xE00000)
+            return EaLoc("mem", mode, reg, 2, (), f"0x{addr:08X}u", 0, mmio)
+        if reg == 1:
+            if not (allow & EA_ALLOW_MEM):
+                return None
+            addr_l = rom.u32(ext_pc)
+            if addr_l is None:
+                return None
+            addr = addr_l & 0xFFFFFFFF
+            addr24 = addr & 0x00FFFFFF
+            mmio = not (addr24 < rom.size or addr24 >= 0xE00000)
+            return EaLoc("mem", mode, reg, 4, (), f"0x{addr:08X}u", 0, mmio)
+        if reg == 2:
+            if not (allow & EA_ALLOW_PCREL):
+                return None
+            d16 = rom.s16(ext_pc)
+            if d16 is None:
+                return None
+            addr = (ext_pc + d16) & 0xFFFFFFFF
+            addr24 = addr & 0x00FFFFFF
+            mmio = not (addr24 < rom.size or addr24 >= 0xE00000)
+            return EaLoc("mem", mode, reg, 2, (), f"0x{addr:08X}u", 0, mmio)
+        if reg == 3:
+            if not (allow & EA_ALLOW_PCREL):
+                return None
+            ext = rom.u16(ext_pc)
+            if ext is None:
+                return None
+            return EaLoc(
+                "mem",
+                mode,
+                reg,
+                2,
+                (),
+                f"(0x{ext_pc:08X}u + aot_idx(cpu, 0x{ext:04X}u))",
+                0,
+                True,
+            )
+        if reg == 4:
+            if not (allow & EA_ALLOW_IMM):
+                return None
+            if sz in (1, 2):
+                w_imm = rom.u16(ext_pc)
+                if w_imm is None:
+                    return None
+                val = w_imm & 0xFF if sz == 1 else w_imm
+                return EaLoc("imm", mode, reg, 2, (), "", val, False)
+            l_imm = rom.u32(ext_pc)
+            if l_imm is None:
+                return None
+            return EaLoc("imm", mode, reg, 4, (), "", l_imm, False)
+    return None
+
+
+def _ea_read_expr(loc: EaLoc, sz: int) -> str:
+    if loc.kind == "dn":
+        if sz == 4:
+            return f"cpu->d[{loc.reg}]"
+        return f"(cpu->d[{loc.reg}] & {SZ_MASK[sz]})"
+    if loc.kind == "an":
+        if sz == 4:
+            return f"cpu->a[{loc.reg}]"
+        return f"(cpu->a[{loc.reg}] & {SZ_MASK[sz]})"
+    if loc.kind == "mem":
+        fn = {1: "aot_r8", 2: "aot_r16", 4: "aot_r32"}[sz]
+        return f"{fn}(cpu, {loc.addr_expr})"
+    return f"0x{loc.imm_val:08X}u"
+
+
+def _ea_write_stmt(loc: EaLoc, sz: int, val_expr: str) -> str:
+    if loc.kind == "dn":
+        if sz == 1:
+            return (
+                f"cpu->d[{loc.reg}] = (cpu->d[{loc.reg}] & 0xFFFFFF00u) | "
+                f"(({val_expr}) & 0x000000FFu);"
+            )
+        if sz == 2:
+            return (
+                f"cpu->d[{loc.reg}] = (cpu->d[{loc.reg}] & 0xFFFF0000u) | "
+                f"(({val_expr}) & 0x0000FFFFu);"
+            )
+        return f"cpu->d[{loc.reg}] = ({val_expr});"
+    if loc.kind == "an":
+        if sz == 2:
+            return (
+                f"cpu->a[{loc.reg}] = "
+                f"(uint32_t)(int32_t)(int16_t)(({val_expr}) & 0xFFFFu);"
+            )
+        return f"cpu->a[{loc.reg}] = ({val_expr});"
+    fn = {1: "aot_w8", 2: "aot_w16", 4: "aot_w32"}[sz]
+    cast = SZ_CTYPE[sz]
+    return f"{fn}(cpu, {loc.addr_expr}, ({cast})({val_expr}));"
+
+
+def _decode_sz2(bits: int) -> int | None:
+    b = bits & 3
+    if b == 0:
+        return 1
+    if b == 1:
+        return 2
+    if b == 2:
+        return 4
+    return None
+
+
+@dataclass
+class DecodedInsn:
+    """One statically decoded 68000 instruction."""
+
+    pc: int
+    length: int
+    op: int
+    lines: list[str]
+    fixed_cycles: int | None
+    cycles_expr: str
+    static_targets: list[int]
+    fallthrough: bool
+    may_touch_mmio: bool
+    branch_target: int | None = None
+    indirect_pc_disp: tuple[int, int] | None = None  # (insn_pc, disp_base_pc)
+
+
+def _is_idle_wram_poll(rom: RomReader, pc: int) -> bool:
+    """Return True if pc starts `TST (wram); B{NE,EQ}.S -disp` handled by spin-skip."""
+    op1 = rom.u16(pc)
+    if op1 not in (0x4A38, 0x4A78, 0x4AB8, 0x4A39, 0x4A79, 0x4AB9):
+        return False
+    len1 = 4 if (op1 & 7) == 0 else 6
+    if len1 == 4:
+        w = rom.s16(pc + 2)
+        if w is None:
+            return False
+        target = w & 0x00FFFFFF
+    else:
+        t32 = rom.u32(pc + 2)
+        if t32 is None:
+            return False
+        target = t32 & 0x00FFFFFF
+    if target < 0xE00000:
+        return False
+    op2 = rom.u16(pc + len1)
+    if op2 is None or (op2 & 0xFE00) != 0x6600:
+        return False
+    return _s8(op2 & 0xFF) == -(len1 + 2)
+
+
+def decode_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
+    """Decode one 68000 instruction at pc, or return None to fall back."""
+    if (pc & 1) != 0 or _is_idle_wram_poll(rom, pc):
+        return None
+    op = rom.u16(pc)
+    if op is None:
+        return None
+
+    hi = op >> 12
+    pfx = f"i_{pc:06x}"
+
+    if hi == 0x0:
+        return _decode_group0(rom, pc, op, pfx)
+    if hi in (0x1, 0x2, 0x3):
+        sz = {0x1: 1, 0x3: 2, 0x2: 4}[hi]
+        return _decode_move(rom, pc, op, sz, pfx)
+    if hi == 0x4:
+        return _decode_group4(rom, pc, op, pfx)
+    if hi == 0x5:
+        return _decode_group5(rom, pc, op, pfx)
+    if hi == 0x6:
+        return _decode_group6(rom, pc, op)
+    if hi == 0x7:
+        if (op & 0x0100) != 0:
+            return None
+        dn = (op >> 9) & 7
+        imm_s32 = _s8(op & 0xFF) & 0xFFFFFFFF
+        lines = [
+            f"cpu->d[{dn}] = 0x{imm_s32:08X}u;",
+            f"aot_nz_l(cpu, 0x{imm_s32:08X}u);",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 4, "4u", [], True, False)
+    if hi == 0x8:
+        return _decode_group8(rom, pc, op, pfx)
+    if hi in (0x9, 0xD):
+        return _decode_add_sub(rom, pc, op, hi == 0xD, pfx)
+    if hi == 0xB:
+        return _decode_group_b(rom, pc, op, pfx)
+    if hi == 0xC:
+        return _decode_group_c(rom, pc, op, pfx)
+    if hi == 0xE:
+        return _decode_group_e(rom, pc, op, pfx)
+    return None
+
+
+def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
+    if (op & 0xF138) == 0x0108:
+        return None  # MOVEP -> fallback
+
+    if (op & 0x0100) != 0:
+        bit_op = (op >> 6) & 3
+        dn = (op >> 9) & 7
+        ea = op & 0x3F
+        mode = (ea >> 3) & 7
+        sz = 4 if mode == 0 else 1
+        allow = EA_DATA if bit_op == 0 else EA_DATA_ALT
+        loc = _resolve_ea(rom, ea, sz, allow, pc + 2, f"{pfx}_b")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(f"uint32_t {pfx}_v = {_ea_read_expr(loc, sz)};")
+        bmask_shift = "31u" if loc.kind == "dn" else "7u"
+        lines.append(f"uint32_t {pfx}_m = 1u << (cpu->d[{dn}] & {bmask_shift});")
+        lines.append(
+            f"if (({pfx}_v & {pfx}_m) == 0u) cpu->sr |= AOT_SR_Z; "
+            "else cpu->sr &= (uint16_t)~AOT_SR_Z;"
+        )
+        if bit_op == 1:
+            lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v ^ {pfx}_m"))
+        elif bit_op == 2:
+            lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v & ~{pfx}_m"))
+        elif bit_op == 3:
+            lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v | {pfx}_m"))
+        cyc = 8 if loc.kind == "dn" else 12
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    if (op & 0xFF00) == 0x0800:
+        bit_op = (op >> 6) & 3
+        bit_imm_w = rom.u16(pc + 2)
+        if bit_imm_w is None:
+            return None
+        bitnum = bit_imm_w & 0xFF
+        ea = op & 0x3F
+        mode = (ea >> 3) & 7
+        sz = 4 if mode == 0 else 1
+        allow = (EA_DATA & ~EA_ALLOW_IMM) if bit_op == 0 else EA_DATA_ALT
+        loc = _resolve_ea(rom, ea, sz, allow, pc + 4, f"{pfx}_b")
+        if loc is None:
+            return None
+        bmask = 1 << (bitnum & (31 if loc.kind == "dn" else 7))
+        lines = list(loc.setup_lines)
+        lines.append(f"uint32_t {pfx}_v = {_ea_read_expr(loc, sz)};")
+        lines.append(
+            f"if (({pfx}_v & 0x{bmask:08X}u) == 0u) cpu->sr |= AOT_SR_Z; "
+            "else cpu->sr &= (uint16_t)~AOT_SR_Z;"
+        )
+        if bit_op == 1:
+            lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v ^ 0x{bmask:08X}u"))
+        elif bit_op == 2:
+            lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v & ~0x{bmask:08X}u"))
+        elif bit_op == 3:
+            lines.append(_ea_write_stmt(loc, sz, f"{pfx}_v | 0x{bmask:08X}u"))
+        cyc = 10 if loc.kind == "dn" else 14
+        return DecodedInsn(
+            pc, 4 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    if op in (0x003C, 0x023C, 0x0A3C, 0x007C, 0x027C, 0x0A7C):
+        return None  # CCR/SR immediate variants -> fallback
+
+    sz_opt = _decode_sz2(op >> 6)
+    kind = (op >> 9) & 7
+    if sz_opt is None or kind in (4, 7):
+        return None
+    sz = sz_opt
+
+    imm_len = 4 if sz == 4 else 2
+    if sz in (1, 2):
+        imm_w = rom.u16(pc + 2)
+        if imm_w is None:
+            return None
+        imm = imm_w & 0xFF if sz == 1 else imm_w
+    else:
+        imm_l = rom.u32(pc + 2)
+        if imm_l is None:
+            return None
+        imm = imm_l
+
+    allow = (EA_DATA & ~EA_ALLOW_IMM) if kind == 6 else EA_DATA_ALT
+    loc = _resolve_ea(rom, op & 0x3F, sz, allow, pc + 2 + imm_len, f"{pfx}_d")
+    if loc is None:
+        return None
+
+    lines = list(loc.setup_lines)
+    lines.append(f"uint32_t {pfx}_dst = {_ea_read_expr(loc, sz)};")
+    sfx = SZ_SUFFIX[sz]
+    if kind == 0:  # ORI
+        lines.append(f"uint32_t {pfx}_res = {pfx}_dst | 0x{imm:08X}u;")
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
+        lines.append(f"aot_nz_{sfx}(cpu, {pfx}_res);")
+    elif kind == 1:  # ANDI
+        lines.append(f"uint32_t {pfx}_res = {pfx}_dst & 0x{imm:08X}u;")
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
+        lines.append(f"aot_nz_{sfx}(cpu, {pfx}_res);")
+    elif kind == 2:  # SUBI
+        lines.append(
+            f"uint32_t {pfx}_res = aot_sub_{sfx}(cpu, {pfx}_dst, 0x{imm:08X}u);"
+        )
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
+    elif kind == 3:  # ADDI
+        lines.append(
+            f"uint32_t {pfx}_res = aot_add_{sfx}(cpu, {pfx}_dst, 0x{imm:08X}u);"
+        )
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
+    elif kind == 5:  # EORI
+        lines.append(f"uint32_t {pfx}_res = {pfx}_dst ^ 0x{imm:08X}u;")
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
+        lines.append(f"aot_nz_{sfx}(cpu, {pfx}_res);")
+    else:  # CMPI
+        lines.append(f"aot_cmp_{sfx}(cpu, {pfx}_dst, 0x{imm:08X}u);")
+
+    cyc = 16 if sz == 4 else 8
+    return DecodedInsn(
+        pc,
+        2 + imm_len + loc.ext_len,
+        op,
+        lines,
+        cyc,
+        f"{cyc}u",
+        [],
+        True,
+        loc.may_touch_mmio,
+    )
+
+
+def _decode_move(
+    rom: RomReader, pc: int, op: int, sz: int, pfx: str
+) -> DecodedInsn | None:
+    src_ea = op & 0x3F
+    dst_reg = (op >> 9) & 7
+    dst_mode = (op >> 6) & 7
+    dst_ea = (dst_mode << 3) | dst_reg
+
+    src = _resolve_ea(rom, src_ea, sz, EA_ALL, pc + 2, f"{pfx}_s")
+    if src is None:
+        return None
+    lines = list(src.setup_lines)
+    lines.append(f"uint32_t {pfx}_v = {_ea_read_expr(src, sz)};")
+
+    cyc = 12 if sz == 4 else 8
+    if dst_mode == 1:
+        if sz == 1:
+            return None
+        if sz == 2:
+            lines.append(
+                f"cpu->a[{dst_reg}] = (uint32_t)(int32_t)(int16_t)({pfx}_v & 0xFFFFu);"
+            )
+        else:
+            lines.append(f"cpu->a[{dst_reg}] = {pfx}_v;")
+        return DecodedInsn(
+            pc, 2 + src.ext_len, op, lines, cyc, f"{cyc}u", [], True, src.may_touch_mmio
+        )
+
+    dst = _resolve_ea(rom, dst_ea, sz, EA_DATA_ALT, pc + 2 + src.ext_len, f"{pfx}_d")
+    if dst is None:
+        return None
+    lines.extend(dst.setup_lines)
+    lines.append(_ea_write_stmt(dst, sz, f"{pfx}_v"))
+    lines.append(f"aot_nz_{SZ_SUFFIX[sz]}(cpu, {pfx}_v);")
+    return DecodedInsn(
+        pc,
+        2 + src.ext_len + dst.ext_len,
+        op,
+        lines,
+        cyc,
+        f"{cyc}u",
+        [],
+        True,
+        src.may_touch_mmio or dst.may_touch_mmio,
+    )
+
+
+def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
+    if op == 0x4AFC or (op & 0xF1C0) == 0x4180:
+        return None  # ILLEGAL, CHK -> fallback
+
+    # LEA <ea>, An
+    if (op & 0xF1C0) == 0x41C0:
+        loc = _resolve_ea(rom, op & 0x3F, 4, EA_CTRL, pc + 2, f"{pfx}_l")
+        if loc is None:
+            return None
+        an = (op >> 9) & 7
+        lines = list(loc.setup_lines)
+        lines.append(f"cpu->a[{an}] = {loc.addr_expr};")
+        return DecodedInsn(pc, 2 + loc.ext_len, op, lines, 8, "8u", [], True, False)
+
+    # MOVE from SR
+    if (op & 0xFFC0) == 0x40C0:
+        loc = _resolve_ea(rom, op & 0x3F, 2, EA_DATA_ALT, pc + 2, f"{pfx}_sr")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(_ea_write_stmt(loc, 2, "cpu->sr"))
+        cyc = 6 if loc.kind == "dn" else 12
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    if (op & 0xFFC0) in (0x44C0, 0x46C0):
+        return None  # MOVE to CCR / SR -> fallback
+
+    # NEGX / CLR / NEG / NOT
+    if (op & 0xF900) == 0x4000 and (op & 0x00C0) != 0x00C0:
+        sz = _decode_sz2(op >> 6)
+        if sz is None:
+            return None
+        loc = _resolve_ea(rom, op & 0x3F, sz, EA_DATA_ALT, pc + 2, f"{pfx}_n")
+        if loc is None:
+            return None
+        subop = (op >> 9) & 3
+        sfx = SZ_SUFFIX[sz]
+        lines = list(loc.setup_lines)
+        if subop == 1:  # CLR
+            lines.append(_ea_write_stmt(loc, sz, "0u"))
+            lines.append(f"aot_nz_{sfx}(cpu, 0u);")
+        else:
+            lines.append(f"uint32_t {pfx}_v = {_ea_read_expr(loc, sz)};")
+            if subop == 0:  # NEGX
+                lines.append(
+                    f"uint32_t {pfx}_res = "
+                    f"aot_sub(cpu, 0u, {pfx}_v, {sz}u, true, true, true);"
+                )
+            elif subop == 2:  # NEG
+                lines.append(f"uint32_t {pfx}_res = aot_sub_{sfx}(cpu, 0u, {pfx}_v);")
+            else:  # NOT
+                lines.append(f"uint32_t {pfx}_res = (~{pfx}_v) & {SZ_MASK[sz]};")
+                lines.append(f"aot_nz_{sfx}(cpu, {pfx}_res);")
+            lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
+        cyc = (6 if sz == 4 else 4) if loc.kind == "dn" else 12
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    if (op & 0xFFC0) == 0x4800:
+        return None  # NBCD -> fallback
+
+    # SWAP
+    if (op & 0xFFF8) == 0x4840:
+        reg = op & 7
+        lines = [
+            f"uint32_t {pfx}_v = cpu->d[{reg}];",
+            f"uint32_t {pfx}_r = ({pfx}_v >> 16) | ({pfx}_v << 16);",
+            f"cpu->d[{reg}] = {pfx}_r;",
+            f"aot_nz_l(cpu, {pfx}_r);",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 4, "4u", [], True, False)
+
+    # PEA
+    if (op & 0xFFC0) == 0x4840:
+        loc = _resolve_ea(rom, op & 0x3F, 4, EA_CTRL, pc + 2, f"{pfx}_p")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append("cpu->a[7] -= 4u;")
+        lines.append(f"aot_w32(cpu, cpu->a[7], {loc.addr_expr});")
+        return DecodedInsn(pc, 2 + loc.ext_len, op, lines, 12, "12u", [], True, True)
+
+    # EXT.W / EXT.L
+    if (op & 0xFFF8) == 0x4880:
+        reg = op & 7
+        lines = [
+            f"uint16_t {pfx}_r = (uint16_t)(int16_t)(int8_t)(cpu->d[{reg}] & 0xFFu);",
+            f"cpu->d[{reg}] = (cpu->d[{reg}] & 0xFFFF0000u) | {pfx}_r;",
+            f"aot_nz_w(cpu, {pfx}_r);",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 4, "4u", [], True, False)
+
+    if (op & 0xFFF8) == 0x48C0:
+        reg = op & 7
+        lines = [
+            f"uint32_t {pfx}_r = "
+            f"(uint32_t)(int32_t)(int16_t)(cpu->d[{reg}] & 0xFFFFu);",
+            f"cpu->d[{reg}] = {pfx}_r;",
+            f"aot_nz_l(cpu, {pfx}_r);",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 4, "4u", [], True, False)
+
+    # MOVEM
+    if (op & 0xFB80) == 0x4880 and (op & 0x0038) != 0:
+        mask = rom.u16(pc + 2)
+        if mask is None:
+            return None
+        to_reg = (op & 0x0400) != 0
+        is_long = (op & 0x0040) != 0
+        sz = 4 if is_long else 2
+        ea = op & 0x3F
+        mode = (ea >> 3) & 7
+        reg = ea & 7
+        if not to_reg:
+            if mode == 4:
+                ext_len = 0
+                setup: tuple[str, ...] = ()
+                addr_expr = f"cpu->a[{reg}]"
+            else:
+                loc = _resolve_ea(rom, ea, sz, EA_CTRL_ALT, pc + 4, f"{pfx}_m")
+                if loc is None:
+                    return None
+                ext_len = loc.ext_len
+                setup = loc.setup_lines
+                addr_expr = loc.addr_expr
+            cyc = 12 + _popcount16(mask) * (8 if is_long else 4)
+            lines = list(setup)
+            lines.append(
+                f"aot_movem_store(cpu, 0x{mask:04X}u, {mode}u, {reg}u, {addr_expr}, "
+                f"{'true' if is_long else 'false'});"
+            )
+            return DecodedInsn(
+                pc, 4 + ext_len, op, lines, cyc, f"{cyc}u", [], True, True
+            )
+        else:
+            if mode == 3:
+                ext_len = 0
+                setup = ()
+                addr_expr = f"cpu->a[{reg}]"
+            else:
+                loc = _resolve_ea(rom, ea, sz, EA_CTRL, pc + 4, f"{pfx}_m")
+                if loc is None:
+                    return None
+                ext_len = loc.ext_len
+                setup = loc.setup_lines
+                addr_expr = loc.addr_expr
+            cyc = 12 + _popcount16(mask) * (8 if is_long else 4)
+            lines = list(setup)
+            lines.append(
+                f"aot_movem_load(cpu, 0x{mask:04X}u, {mode}u, {reg}u, {addr_expr}, "
+                f"{'true' if is_long else 'false'});"
+            )
+            return DecodedInsn(
+                pc, 4 + ext_len, op, lines, cyc, f"{cyc}u", [], True, True
+            )
+
+    # TST / TAS
+    if (op & 0xFF00) == 0x4A00:
+        if (op & 0x00C0) == 0x00C0:
+            return None  # TAS -> fallback
+        sz = _decode_sz2(op >> 6)
+        if sz is None:
+            return None
+        loc = _resolve_ea(rom, op & 0x3F, sz, EA_DATA_ALT, pc + 2, f"{pfx}_t")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(f"aot_nz_{SZ_SUFFIX[sz]}(cpu, {_ea_read_expr(loc, sz)});")
+        cyc = 4 if loc.kind == "dn" else 8
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    # LINK / UNLK / NOP / RTS
+    if (op & 0xFFF8) == 0x4E50:
+        disp = rom.s16(pc + 2)
+        if disp is None:
+            return None
+        reg = op & 7
+        disp_u32 = disp & 0xFFFFFFFF
+        lines = [
+            "cpu->a[7] -= 4u;",
+            f"aot_w32(cpu, cpu->a[7], cpu->a[{reg}]);",
+            f"cpu->a[{reg}] = cpu->a[7];",
+            f"cpu->a[7] += 0x{disp_u32:08X}u;",
+        ]
+        return DecodedInsn(pc, 4, op, lines, 16, "16u", [], True, True)
+
+    if (op & 0xFFF8) == 0x4E58:
+        reg = op & 7
+        lines = [
+            f"cpu->a[7] = cpu->a[{reg}];",
+            f"cpu->a[{reg}] = aot_r32(cpu, cpu->a[7]);",
+            "cpu->a[7] += 4u;",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 12, "12u", [], True, True)
+
+    if op == 0x4E71:
+        return DecodedInsn(pc, 2, op, [], 4, "4u", [], True, False)
+
+    if op == 0x4E75:
+        lines = [
+            "exit_pc = aot_r32(cpu, cpu->a[7]);",
+            "cpu->a[7] += 4u;",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 16, "16u", [], False, True)
+
+    # JSR <ea>
+    if (op & 0xFFC0) == 0x4E80:
+        loc = _resolve_ea(rom, op & 0x3F, 4, EA_CTRL, pc + 2, f"{pfx}_j")
+        if loc is None:
+            return None
+        length = 2 + loc.ext_len
+        next_pc = (pc + length) & 0x00FFFFFF
+        lines = list(loc.setup_lines)
+        lines.append("cpu->a[7] -= 4u;")
+        lines.append(f"aot_w32(cpu, cpu->a[7], 0x{next_pc:08X}u);")
+        lines.append(f"exit_pc = {loc.addr_expr};")
+        targets: list[int] = []
+        jtab: tuple[int, int] | None = None
+        if loc.mode == 7 and loc.reg in (0, 1, 2):
+            tgt = int(loc.addr_expr[:-1], 16) & 0x00FFFFFF
+            if tgt < rom.size and (tgt & 1) == 0:
+                targets.append(tgt)
+        elif loc.mode == 7 and loc.reg == 3:
+            ext_w = rom.u16(pc + 2)
+            if ext_w is not None:
+                jtab = (pc, (pc + 2 + _s8(ext_w & 0xFF)) & 0x00FFFFFF)
+        targets.append(next_pc)
+        return DecodedInsn(
+            pc,
+            length,
+            op,
+            lines,
+            16,
+            "16u",
+            targets,
+            False,
+            True,
+            indirect_pc_disp=jtab,
+        )
+
+    # JMP <ea>
+    if (op & 0xFFC0) == 0x4EC0:
+        loc = _resolve_ea(rom, op & 0x3F, 4, EA_CTRL, pc + 2, f"{pfx}_j")
+        if loc is None:
+            return None
+        length = 2 + loc.ext_len
+        lines = list(loc.setup_lines)
+        lines.append(f"exit_pc = {loc.addr_expr};")
+        targets = []
+        jtab = None
+        if loc.mode == 7 and loc.reg in (0, 1, 2):
+            tgt = int(loc.addr_expr[:-1], 16) & 0x00FFFFFF
+            if tgt < rom.size and (tgt & 1) == 0:
+                targets.append(tgt)
+        elif loc.mode == 7 and loc.reg == 3:
+            ext_w = rom.u16(pc + 2)
+            if ext_w is not None:
+                jtab = (pc, (pc + 2 + _s8(ext_w & 0xFF)) & 0x00FFFFFF)
+        return DecodedInsn(
+            pc,
+            length,
+            op,
+            lines,
+            8,
+            "8u",
+            targets,
+            False,
+            loc.may_touch_mmio,
+            indirect_pc_disp=jtab,
+        )
+
+    return None
+
+
+def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
+    if (op & 0x00C0) == 0x00C0:
+        cc = (op >> 8) & 0x0F
+        if (op & 0x0038) == 0x0008:  # DBcc
+            disp = rom.s16(pc + 2)
+            if disp is None:
+                return None
+            reg = op & 7
+            target = (pc + 2 + disp) & 0x00FFFFFF
+            next_pc = (pc + 4) & 0x00FFFFFF
+            targets = [t for t in (target, next_pc) if t < rom.size and (t & 1) == 0]
+            if cc == 1:  # DBRA / DBF (condition F never holds)
+                lines = [
+                    f"uint16_t {pfx}_cnt = (uint16_t)((cpu->d[{reg}] & 0xFFFFu) - 1u);",
+                    f"cpu->d[{reg}] = (cpu->d[{reg}] & 0xFFFF0000u) | {pfx}_cnt;",
+                    f"if ({pfx}_cnt != 0xFFFFu) {{",
+                    "    cyc += 10u;",
+                    f"    exit_pc = 0x{target:08X}u;",
+                    "} else {",
+                    "    cyc += 14u;",
+                    f"    exit_pc = 0x{next_pc:08X}u;",
+                    "}",
+                ]
+            else:
+                cond_expr = f"!aot_cond(cpu->sr, {cc}u)"
+                lines = [
+                    f"if ({cond_expr}) {{",
+                    f"    uint16_t {pfx}_cnt = "
+                    f"(uint16_t)((cpu->d[{reg}] & 0xFFFFu) - 1u);",
+                    f"    cpu->d[{reg}] = (cpu->d[{reg}] & 0xFFFF0000u) | {pfx}_cnt;",
+                    f"    if ({pfx}_cnt != 0xFFFFu) {{",
+                    "        cyc += 10u;",
+                    f"        exit_pc = 0x{target:08X}u;",
+                    "    } else {",
+                    "        cyc += 14u;",
+                    f"        exit_pc = 0x{next_pc:08X}u;",
+                    "    }",
+                    "} else {",
+                    "    cyc += 12u;",
+                    f"    exit_pc = 0x{next_pc:08X}u;",
+                    "}",
+                ]
+            return DecodedInsn(
+                pc,
+                4,
+                op,
+                lines,
+                None,
+                "",
+                targets,
+                False,
+                False,
+                branch_target=target,
+            )
+        # Scc
+        loc = _resolve_ea(rom, op & 0x3F, 1, EA_DATA_ALT, pc + 2, f"{pfx}_s")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(
+            _ea_write_stmt(loc, 1, f"aot_cond(cpu->sr, {cc}u) ? 0xFFu : 0x00u")
+        )
+        cyc = 4 if loc.kind == "dn" else 8
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    # ADDQ / SUBQ
+    sz = _decode_sz2(op >> 6)
+    if sz is None:
+        return None
+    imm = (op >> 9) & 7
+    if imm == 0:
+        imm = 8
+    is_sub = (op & 0x0100) != 0
+    loc = _resolve_ea(rom, op & 0x3F, sz, EA_ALT, pc + 2, f"{pfx}_q")
+    if loc is None:
+        return None
+    lines = list(loc.setup_lines)
+    if loc.kind == "an":
+        op_ch = "-=" if is_sub else "+="
+        lines.append(f"cpu->a[{loc.reg}] {op_ch} {imm}u;")
+        return DecodedInsn(pc, 2 + loc.ext_len, op, lines, 8, "8u", [], True, False)
+    lines.append(f"uint32_t {pfx}_dst = {_ea_read_expr(loc, sz)};")
+    fn = "aot_sub" if is_sub else "aot_add"
+    sfx = SZ_SUFFIX[sz]
+    lines.append(f"uint32_t {pfx}_res = {fn}_{sfx}(cpu, {pfx}_dst, {imm}u);")
+    lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
+    cyc = (8 if sz == 4 else 4) if loc.kind == "dn" else 12
+    return DecodedInsn(
+        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+    )
+
+
+def _decode_group6(rom: RomReader, pc: int, op: int) -> DecodedInsn | None:
+    cc = (op >> 8) & 0x0F
+    disp = _s8(op & 0xFF)
+    length = 2
+    if disp == 0:
+        disp16 = rom.s16(pc + 2)
+        if disp16 is None:
+            return None
+        disp = disp16
+        length = 4
+    target = (pc + 2 + disp) & 0x00FFFFFF
+    next_pc = (pc + length) & 0x00FFFFFF
+
+    if cc == 1:  # BSR
+        lines = [
+            "cpu->a[7] -= 4u;",
+            f"aot_w32(cpu, cpu->a[7], 0x{next_pc:08X}u);",
+            f"exit_pc = 0x{target:08X}u;",
+        ]
+        targets = [t for t in (target, next_pc) if t < rom.size and (t & 1) == 0]
+        return DecodedInsn(pc, length, op, lines, 18, "18u", targets, False, True)
+
+    if cc == 0:  # BRA
+        lines = [f"exit_pc = 0x{target:08X}u;"]
+        targets = [target] if target < rom.size and (target & 1) == 0 else []
+        return DecodedInsn(pc, length, op, lines, 10, "10u", targets, False, False)
+
+    # Conditional Bcc
+    lines = [
+        f"if (aot_cond(cpu->sr, {cc}u)) {{",
+        "    cyc += 10u;",
+        f"    exit_pc = 0x{target:08X}u;",
+        "} else {",
+        "    cyc += 8u;",
+        f"    exit_pc = 0x{next_pc:08X}u;",
+        "}",
+    ]
+    targets = [t for t in (target, next_pc) if t < rom.size and (t & 1) == 0]
+    return DecodedInsn(
+        pc,
+        length,
+        op,
+        lines,
+        None,
+        "",
+        targets,
+        False,
+        False,
+        branch_target=target,
+    )
+
+
+def _decode_group8(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
+    if (op & 0x01F0) == 0x0100 or (op & 0x00C0) == 0x00C0:
+        return None  # SBCD, DIVU/DIVS -> fallback
+    sz = _decode_sz2(op >> 6)
+    if sz is None:
+        return None
+    dn = (op >> 9) & 7
+    to_ea = (op & 0x0100) != 0
+    allow = EA_MEM_ALT if to_ea else EA_DATA
+    loc = _resolve_ea(rom, op & 0x3F, sz, allow, pc + 2, f"{pfx}_o")
+    if loc is None:
+        return None
+    sfx = SZ_SUFFIX[sz]
+    dn_expr = f"cpu->d[{dn}]" if sz == 4 else f"(cpu->d[{dn}] & {SZ_MASK[sz]})"
+    lines = list(loc.setup_lines)
+    lines.append(f"uint32_t {pfx}_r = {_ea_read_expr(loc, sz)} | {dn_expr};")
+    if to_ea:
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_r"))
+    else:
+        lines.append(
+            _ea_write_stmt(EaLoc("dn", 0, dn, 0, (), "", 0, False), sz, f"{pfx}_r")
+        )
+    lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
+    cyc = 8 if sz == 4 else 4
+    return DecodedInsn(
+        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+    )
+
+
+def _decode_add_sub(
+    rom: RomReader, pc: int, op: int, is_add: bool, pfx: str
+) -> DecodedInsn | None:
+    reg = (op >> 9) & 7
+    opmode = (op >> 6) & 7
+    op_verb = "add" if is_add else "sub"
+
+    # ADDA / SUBA
+    if opmode in (3, 7):
+        sz = 2 if opmode == 3 else 4
+        loc = _resolve_ea(rom, op & 0x3F, sz, EA_ALL, pc + 2, f"{pfx}_a")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(f"uint32_t {pfx}_s = {_ea_read_expr(loc, sz)};")
+        if sz == 2:
+            lines.append(f"{pfx}_s = (uint32_t)(int32_t)(int16_t)({pfx}_s & 0xFFFFu);")
+        lines.append(f"cpu->a[{reg}] {'+=' if is_add else '-='} {pfx}_s;")
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, 8, "8u", [], True, loc.may_touch_mmio
+        )
+
+    # ADDX / SUBX
+    if (op & 0x0130) == 0x0100:
+        sz_opt = _decode_sz2(op >> 6)
+        if sz_opt is None:
+            return None
+        sz = sz_opt
+        ry = op & 7
+        if (op & 0x0008) != 0:
+            step_y = 2 if (sz == 1 and ry == 7) else sz
+            step_x = 2 if (sz == 1 and reg == 7) else sz
+            loc_s = EaLoc("mem", 4, ry, 0, (), f"cpu->a[{ry}]", 0, True)
+            loc_d = EaLoc("mem", 4, reg, 0, (), f"cpu->a[{reg}]", 0, True)
+            lines = [
+                f"cpu->a[{ry}] -= {step_y}u;",
+                f"uint32_t {pfx}_s = {_ea_read_expr(loc_s, sz)};",
+                f"cpu->a[{reg}] -= {step_x}u;",
+                f"uint32_t {pfx}_d = {_ea_read_expr(loc_d, sz)};",
+                f"uint32_t {pfx}_r = "
+                f"aot_{op_verb}(cpu, {pfx}_d, {pfx}_s, {sz}u, true, true, true);",
+                _ea_write_stmt(loc_d, sz, f"{pfx}_r"),
+            ]
+            cyc = 30 if sz == 4 else 18
+            return DecodedInsn(pc, 2, op, lines, cyc, f"{cyc}u", [], True, True)
+        loc_dn = EaLoc("dn", 0, reg, 0, (), "", 0, False)
+        lines = [
+            f"uint32_t {pfx}_r = aot_{op_verb}("
+            f"cpu, cpu->d[{reg}], cpu->d[{ry}], {sz}u, true, true, true);",
+            _ea_write_stmt(loc_dn, sz, f"{pfx}_r"),
+        ]
+        cyc = 8 if sz == 4 else 4
+        return DecodedInsn(pc, 2, op, lines, cyc, f"{cyc}u", [], True, False)
+
+    # ADD / SUB
+    sz_opt = _decode_sz2(op >> 6)
+    if sz_opt is None:
+        return None
+    sz = sz_opt
+    to_ea = (op & 0x0100) != 0
+    allow = EA_MEM_ALT if to_ea else EA_ALL
+    loc = _resolve_ea(rom, op & 0x3F, sz, allow, pc + 2, f"{pfx}_as")
+    if loc is None:
+        return None
+    sfx = SZ_SUFFIX[sz]
+    lines = list(loc.setup_lines)
+    lines.append(f"uint32_t {pfx}_e = {_ea_read_expr(loc, sz)};")
+    lines.append(f"uint32_t {pfx}_dn = cpu->d[{reg}];")
+    if to_ea:
+        lines.append(f"uint32_t {pfx}_r = aot_{op_verb}_{sfx}(cpu, {pfx}_e, {pfx}_dn);")
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_r"))
+    else:
+        lines.append(f"uint32_t {pfx}_r = aot_{op_verb}_{sfx}(cpu, {pfx}_dn, {pfx}_e);")
+        lines.append(
+            _ea_write_stmt(EaLoc("dn", 0, reg, 0, (), "", 0, False), sz, f"{pfx}_r")
+        )
+    cyc = 8 if sz == 4 else 4
+    return DecodedInsn(
+        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+    )
+
+
+def _decode_group_b(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
+    reg = (op >> 9) & 7
+    opmode = (op >> 6) & 7
+
+    # CMPA
+    if opmode in (3, 7):
+        sz = 2 if opmode == 3 else 4
+        loc = _resolve_ea(rom, op & 0x3F, sz, EA_ALL, pc + 2, f"{pfx}_c")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(f"uint32_t {pfx}_s = {_ea_read_expr(loc, sz)};")
+        if sz == 2:
+            lines.append(f"{pfx}_s = (uint32_t)(int32_t)(int16_t)({pfx}_s & 0xFFFFu);")
+        lines.append(f"aot_cmp_l(cpu, cpu->a[{reg}], {pfx}_s);")
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, 6, "6u", [], True, loc.may_touch_mmio
+        )
+
+    sz_opt = _decode_sz2(op >> 6)
+    if sz_opt is None:
+        return None
+    sz = sz_opt
+    sfx = SZ_SUFFIX[sz]
+
+    if (op & 0x0100) == 0:  # CMP
+        loc = _resolve_ea(rom, op & 0x3F, sz, EA_ALL, pc + 2, f"{pfx}_c")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(f"aot_cmp_{sfx}(cpu, cpu->d[{reg}], {_ea_read_expr(loc, sz)});")
+        cyc = 6 if sz == 4 else 4
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        )
+
+    if (op & 0x0038) == 0x0008:  # CMPM
+        ry = op & 7
+        step_y = 2 if (sz == 1 and ry == 7) else sz
+        step_x = 2 if (sz == 1 and reg == 7) else sz
+        loc_y = EaLoc("mem", 3, ry, 0, (), f"{pfx}_ay", 0, True)
+        loc_x = EaLoc("mem", 3, reg, 0, (), f"{pfx}_ax", 0, True)
+        lines = [
+            f"uint32_t {pfx}_ay = cpu->a[{ry}];",
+            f"cpu->a[{ry}] += {step_y}u;",
+            f"uint32_t {pfx}_s = {_ea_read_expr(loc_y, sz)};",
+            f"uint32_t {pfx}_ax = cpu->a[{reg}];",
+            f"cpu->a[{reg}] += {step_x}u;",
+            f"uint32_t {pfx}_d = {_ea_read_expr(loc_x, sz)};",
+            f"aot_cmp_{sfx}(cpu, {pfx}_d, {pfx}_s);",
+        ]
+        cyc = 20 if sz == 4 else 12
+        return DecodedInsn(pc, 2, op, lines, cyc, f"{cyc}u", [], True, True)
+
+    # EOR
+    loc = _resolve_ea(rom, op & 0x3F, sz, EA_DATA_ALT, pc + 2, f"{pfx}_e")
+    if loc is None:
+        return None
+    dn_expr = f"cpu->d[{reg}]" if sz == 4 else f"(cpu->d[{reg}] & {SZ_MASK[sz]})"
+    lines = list(loc.setup_lines)
+    lines.append(f"uint32_t {pfx}_r = {_ea_read_expr(loc, sz)} ^ {dn_expr};")
+    lines.append(_ea_write_stmt(loc, sz, f"{pfx}_r"))
+    lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
+    cyc = (8 if sz == 4 else 4) if loc.kind == "dn" else 12
+    return DecodedInsn(
+        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+    )
+
+
+def _decode_group_c(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
+    if (op & 0x01F0) == 0x0100:
+        return None  # ABCD -> fallback
+
+    # MULU / MULS
+    if (op & 0x00C0) == 0x00C0:
+        is_signed = (op & 0x0100) != 0
+        dn = (op >> 9) & 7
+        loc = _resolve_ea(rom, op & 0x3F, 2, EA_DATA, pc + 2, f"{pfx}_m")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(f"uint16_t {pfx}_s = (uint16_t){_ea_read_expr(loc, 2)};")
+        if is_signed:
+            lines.append(
+                f"uint32_t {pfx}_r = (uint32_t)"
+                f"((int32_t)(int16_t)(cpu->d[{dn}] & 0xFFFFu) * "
+                f"(int32_t)(int16_t){pfx}_s);"
+            )
+        else:
+            lines.append(
+                f"uint32_t {pfx}_r = (cpu->d[{dn}] & 0xFFFFu) * (uint32_t){pfx}_s;"
+            )
+        lines.append(f"cpu->d[{dn}] = {pfx}_r;")
+        lines.append(f"aot_nz_l(cpu, {pfx}_r);")
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, 70, "70u", [], True, loc.may_touch_mmio
+        )
+
+    # EXG
+    rx = (op >> 9) & 7
+    ry = op & 7
+    if (op & 0x01F8) == 0x0140:
+        lines = [
+            f"uint32_t {pfx}_t = cpu->d[{rx}];",
+            f"cpu->d[{rx}] = cpu->d[{ry}];",
+            f"cpu->d[{ry}] = {pfx}_t;",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 6, "6u", [], True, False)
+    if (op & 0x01F8) == 0x0148:
+        lines = [
+            f"uint32_t {pfx}_t = cpu->a[{rx}];",
+            f"cpu->a[{rx}] = cpu->a[{ry}];",
+            f"cpu->a[{ry}] = {pfx}_t;",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 6, "6u", [], True, False)
+    if (op & 0x01F8) == 0x0188:
+        lines = [
+            f"uint32_t {pfx}_t = cpu->d[{rx}];",
+            f"cpu->d[{rx}] = cpu->a[{ry}];",
+            f"cpu->a[{ry}] = {pfx}_t;",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 6, "6u", [], True, False)
+
+    # AND
+    sz = _decode_sz2(op >> 6)
+    if sz is None:
+        return None
+    to_ea = (op & 0x0100) != 0
+    allow = EA_MEM_ALT if to_ea else EA_DATA
+    loc = _resolve_ea(rom, op & 0x3F, sz, allow, pc + 2, f"{pfx}_a")
+    if loc is None:
+        return None
+    sfx = SZ_SUFFIX[sz]
+    dn_expr = f"cpu->d[{rx}]" if sz == 4 else f"(cpu->d[{rx}] & {SZ_MASK[sz]})"
+    lines = list(loc.setup_lines)
+    lines.append(f"uint32_t {pfx}_r = {_ea_read_expr(loc, sz)} & {dn_expr};")
+    if to_ea:
+        lines.append(_ea_write_stmt(loc, sz, f"{pfx}_r"))
+    else:
+        lines.append(
+            _ea_write_stmt(EaLoc("dn", 0, rx, 0, (), "", 0, False), sz, f"{pfx}_r")
+        )
+    lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
+    cyc = 8 if sz == 4 else 4
+    return DecodedInsn(
+        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+    )
+
+
+def _decode_group_e(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
+    if (op & 0x00C0) == 0x00C0:
+        if (op & 0x0800) != 0:
+            return None
+        stype = (op >> 9) & 3
+        left = (op & 0x0100) != 0
+        loc = _resolve_ea(rom, op & 0x3F, 2, EA_MEM_ALT, pc + 2, f"{pfx}_sh")
+        if loc is None:
+            return None
+        lines = list(loc.setup_lines)
+        lines.append(f"uint32_t {pfx}_v = {_ea_read_expr(loc, 2)};")
+        lines.append(
+            f"uint32_t {pfx}_r = aot_shift(cpu, {stype}u, "
+            f"{'true' if left else 'false'}, "
+            f"2u, {pfx}_v, 1u);"
+        )
+        lines.append(_ea_write_stmt(loc, 2, f"{pfx}_r"))
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, 8, "8u", [], True, loc.may_touch_mmio
+        )
+
+    sz = _decode_sz2(op >> 6)
+    if sz is None:
+        return None
+    stype = (op >> 3) & 3
+    left = (op & 0x0100) != 0
+    reg = op & 7
+    dloc = EaLoc("dn", 0, reg, 0, (), "", 0, False)
+    base_cyc = 8 if sz == 4 else 6
+    if (op & 0x0020) != 0:
+        creg = (op >> 9) & 7
+        lines = [
+            f"uint32_t {pfx}_cnt = cpu->d[{creg}] & 63u;",
+            f"uint32_t {pfx}_r = aot_shift(cpu, {stype}u, "
+            f"{'true' if left else 'false'}, "
+            f"{sz}u, {_ea_read_expr(dloc, sz)}, {pfx}_cnt);",
+            _ea_write_stmt(dloc, sz, f"{pfx}_r"),
+            f"cyc += {base_cyc}u + 2u * {pfx}_cnt;",
+        ]
+        return DecodedInsn(
+            pc, 2, op, lines, None, f"{base_cyc}u + 2u * {pfx}_cnt", [], True, False
+        )
+
+    imm_cnt = (op >> 9) & 7
+    if imm_cnt == 0:
+        imm_cnt = 8
+    cyc = base_cyc + 2 * imm_cnt
+    lines = [
+        f"uint32_t {pfx}_r = aot_shift(cpu, {stype}u, {'true' if left else 'false'}, "
+        f"{sz}u, {_ea_read_expr(dloc, sz)}, {imm_cnt}u);",
+        _ea_write_stmt(dloc, sz, f"{pfx}_r"),
+    ]
+    return DecodedInsn(pc, 2, op, lines, cyc, f"{cyc}u", [], True, False)
+
+
+def _scan_pc_jump_table(rom: RomReader, base_addr: int) -> list[int]:
+    """Scan a signed 16-bit PC-relative displacement table for JMP/JSR."""
+    targets: list[int] = []
+    if base_addr < 0x200 or (base_addr & 1) != 0 or base_addr >= rom.size:
+        return targets
+    for i in range(128):
+        off = base_addr + i * 2
+        d16 = rom.s16(off)
+        if d16 is None:
+            break
+        # Mega Drive switch tables immediately follow the JMP/JSR and hold small forward
+        # signed offsets (occasionally backwards inside the same routine).
+        if d16 == 0 or abs(d16) > 0x4000 or (d16 & 1) != 0:
+            break
+        tgt = (base_addr + d16) & 0x00FFFFFF
+        if tgt < 0x200 or tgt >= rom.size or (tgt & 1) != 0:
+            break
+        if rom.u16(tgt) is None:
+            break
+        targets.append(tgt)
+    return targets
+
+
+def _scan_ptr_jump_table(rom: RomReader, base_addr: int, entry_bytes: int) -> list[int]:
+    """Scan a 16-bit or 32-bit ROM jump table referenced via MOVE.{W,L} d8(PC,Xn)."""
+    targets: list[int] = []
+    if base_addr < 0x200 or (base_addr & 1) != 0 or base_addr >= rom.size:
+        return targets
+    for i in range(64):
+        off = base_addr + i * entry_bytes
+        if entry_bytes == 4:
+            tgt_opt = rom.u32(off)
+            if tgt_opt is None:
+                break
+            tgt = tgt_opt
+        else:
+            w_opt = rom.u16(off)
+            if w_opt is None:
+                break
+            if 0x0200 <= w_opt < min(0x10000, rom.size):
+                tgt = w_opt
+            else:
+                tgt = (base_addr + _s16(w_opt)) & 0x00FFFFFF
+        if tgt < 0x200 or tgt >= rom.size or (tgt & 1) != 0:
+            break
+        if rom.u16(tgt) is None:
+            break
+        targets.append(tgt)
+    return targets
+
+
+@dataclass
+class BasicBlock:
+    """Linear basic block compiled into one AOT C function."""
+
+    entry_pc: int
+    insns: list[DecodedInsn]
+    targets: list[int]
+    is_self_loop: bool
+    has_mmio: bool
+
+
+@dataclass
+class AotStats:
+    """Summary metrics emitted by AOT block discovery and C generation."""
+
+    blocks_compiled: int
+    insns_compiled: int
+    self_loops: int
+    active_pages: int
+    total_pages: int
+
+
+def _discover_seeds(rom: RomReader, extra_seeds: list[int]) -> list[int]:
+    seeds: set[int] = set()
+    for vec_idx in range(1, 64):
+        addr = rom.u32(vec_idx * 4)
+        if addr is not None and 0 < addr < rom.size and (addr & 1) == 0:
+            seeds.add(addr)
+    for seed in extra_seeds:
+        if 0 <= seed < rom.size and (seed & 1) == 0:
+            seeds.add(seed)
+    return sorted(seeds)
+
+
+def build_blocks(
+    rom: RomReader,
+    *,
+    seeds: list[int],
+    max_insns: int = 6000,
+) -> list[BasicBlock]:
+    """Discover and decode static 68000 basic blocks up to the instruction budget."""
+    queue: deque[int] = deque(seeds)
+    visited_entries: set[int] = set()
+    blocks: list[BasicBlock] = []
+    total_insns = 0
+
+    while queue and total_insns < max_insns:
+        entry = queue.popleft()
+        if (
+            entry in visited_entries
+            or entry < 0
+            or entry >= rom.size
+            or (entry & 1) != 0
+        ):
+            continue
+        visited_entries.add(entry)
+
+        insns: list[DecodedInsn] = []
+        pc = entry
+        block_targets: list[int] = []
+        pending_tables: list[tuple[int, int]] = []
+        while len(insns) < 64 and total_insns + len(insns) < max_insns:
+            decoded = decode_insn(rom, pc)
+            if decoded is None:
+                break
+            insns.append(decoded)
+            if (decoded.op >> 12) in (2, 3) and (decoded.op & 0x3F) == 0x3B:
+                ext_w = rom.u16(decoded.pc + 2)
+                if ext_w is not None:
+                    tbase = (decoded.pc + 2 + _s8(ext_w & 0xFF)) & 0x00FFFFFF
+                    pending_tables.append((4 if (decoded.op >> 12) == 2 else 2, tbase))
+            for tgt in decoded.static_targets:
+                if tgt not in visited_entries:
+                    block_targets.append(tgt)
+            if decoded.indirect_pc_disp is not None:
+                _, table_base = decoded.indirect_pc_disp
+                for jtgt in _scan_pc_jump_table(rom, table_base):
+                    if jtgt not in visited_entries:
+                        block_targets.append(jtgt)
+            if (decoded.op & 0xFFF8) in (0x4E90, 0x4ED0) and pending_tables:
+                for esz, tbase in pending_tables:
+                    for jtgt in _scan_ptr_jump_table(rom, tbase, esz):
+                        if jtgt not in visited_entries:
+                            block_targets.append(jtgt)
+                pending_tables.clear()
+            if not decoded.fallthrough:
+                break
+            pc = (pc + decoded.length) & 0x00FFFFFF
+            if pc in visited_entries:
+                break
+
+        if not insns:
+            continue
+
+        total_insns += len(insns)
+        last = insns[-1]
+        has_mmio = any(ins.may_touch_mmio for ins in insns)
+        # Allow C self-loop when terminating conditional/DBcc targets block entry.
+        self_loop = last.branch_target == entry
+        blocks.append(BasicBlock(entry, insns, block_targets, self_loop, has_mmio))
+
+        for tgt in block_targets:
+            if tgt not in visited_entries:
+                queue.append(tgt)
+
+    return blocks
+
+
+def _emit_insn_lines(insn: DecodedInsn, out: list[str], indent: str) -> None:
+    if insn.lines:
+        out.append(f"{indent}{{")
+        for line in insn.lines:
+            out.append(f"{indent}    {line}")
+        out.append(f"{indent}}}")
+    if insn.fixed_cycles is not None:
+        out.append(f"{indent}cyc += {insn.fixed_cycles}u;")
+    out.append(f"{indent}insns++;")
+
+
+def _emit_block_fn(block: BasicBlock) -> list[str]:
+    out: list[str] = []
+    out.append(
+        f"static uint32_t blk_{block.entry_pc:06x}(m68k_t *cpu, uint32_t budget) {{"
+    )
+    out.append("    uint32_t cyc = 0u;")
+    out.append("    uint32_t insns = 0u;")
+    out.append(f"    uint32_t exit_pc = 0x{block.entry_pc:08X}u;")
+
+    if block.is_self_loop:
+        out.append("    for (;;) {")
+        indent = "        "
+        for idx, insn in enumerate(block.insns):
+            if idx > 0 or len(block.insns) > 1:
+                out.append(
+                    f"{indent}if (cyc >= budget) "
+                    f"{{ exit_pc = 0x{insn.pc:08X}u; break; }}"
+                )
+            _emit_insn_lines(insn, out, indent)
+            if idx + 1 < len(block.insns):
+                if insn.may_touch_mmio:
+                    npc = (insn.pc + insn.length) & 0x00FFFFFF
+                    out.append(
+                        f"{indent}if (aot_irq_ready(cpu)) "
+                        f"{{ exit_pc = 0x{npc:08X}u; break; }}"
+                    )
+            else:
+                out.append(
+                    f"{indent}if (exit_pc != 0x{block.entry_pc:08X}u || "
+                    "aot_irq_ready(cpu) || cyc >= budget) break;"
+                )
+        out.append("    }")
+    else:
+        indent = "    "
+        used_out = False
+        for idx, insn in enumerate(block.insns):
+            if idx > 0:
+                used_out = True
+                out.append(
+                    f"{indent}if (cyc >= budget) "
+                    f"{{ exit_pc = 0x{insn.pc:08X}u; goto out; }}"
+                )
+            _emit_insn_lines(insn, out, indent)
+            if idx + 1 < len(block.insns) and insn.may_touch_mmio:
+                used_out = True
+                npc = (insn.pc + insn.length) & 0x00FFFFFF
+                out.append(
+                    f"{indent}if (aot_irq_ready(cpu)) "
+                    f"{{ exit_pc = 0x{npc:08X}u; goto out; }}"
+                )
+        if not used_out:
+            out.append("    (void)budget;")
+        last = block.insns[-1]
+        if last.fallthrough:
+            next_pc = (last.pc + last.length) & 0x00FFFFFF
+            out.append(f"    exit_pc = 0x{next_pc:08X}u;")
+        if used_out:
+            out.append("out:")
+
+    out.append("    return aot_finish(cpu, exit_pc, cyc, insns);")
+    out.append("}")
+    return out
+
+
+def generate_aot_c(
+    rom_data: bytes,
+    *,
+    seeds: list[int] | None = None,
+    max_insns: int = 6000,
+) -> tuple[str, AotStats]:
+    """Translate discovered ROM blocks into standalone portable C11 source."""
+    rom = RomReader(rom_data)
+    all_seeds = _discover_seeds(rom, seeds or [])
+    blocks = build_blocks(rom, seeds=all_seeds, max_insns=max_insns)
+
+    lines: list[str] = [
+        "/* Auto-generated by tools.m68k.aot_recomp. Do not edit by hand. */",
+        '#include "m68k_aot.h"',
+        "",
+        "typedef uint32_t (*aot_block_fn)(m68k_t *cpu, uint32_t budget);",
+        "",
+    ]
+
+    for blk in blocks:
+        lines.extend(_emit_block_fn(blk))
+        lines.append("")
+
+    # Emit compact 2-level 256-byte page lookup table covering the ROM image.
+    num_pages = max(1, (rom.size + 255) // 256)
+    lines.append("static const aot_block_fn k_blocks[] = {")
+    for blk in blocks:
+        lines.append(f"    blk_{blk.entry_pc:06x},")
+    if not blocks:
+        lines.append("    NULL,")
+    lines.append("};")
+    lines.append("")
+
+    pages_map: dict[int, list[int]] = {}
+    for idx, blk in enumerate(blocks, start=1):
+        p = blk.entry_pc >> 8
+        if p >= num_pages:
+            continue
+        arr = pages_map.setdefault(p, [0] * 128)
+        arr[(blk.entry_pc >> 1) & 127] = idx
+
+    sorted_pages = sorted(pages_map.keys())
+    lines.append(
+        f"static const uint16_t k_pages[{max(1, len(sorted_pages))}][128] = {{"
+    )
+    if not sorted_pages:
+        lines.append("    { 0 },")
+    else:
+        for p in sorted_pages:
+            vals = ", ".join(str(v) for v in pages_map[p])
+            lines.append(f"    {{ {vals} }}, /* page 0x{p:03X} */")
+    lines.append("};")
+    lines.append("")
+
+    dir_idx_by_page = {p: i + 1 for i, p in enumerate(sorted_pages)}
+    dir_entries = [str(dir_idx_by_page.get(p, 0)) for p in range(num_pages)]
+    lines.append(f"#define AOT_NUM_PAGES {num_pages}u")
+    lines.append("static const uint16_t k_page_dir[AOT_NUM_PAGES] = {")
+    for i in range(0, len(dir_entries), 16):
+        lines.append("    " + ", ".join(dir_entries[i : i + 16]) + ",")
+    lines.append("};")
+    lines.append("")
+
+    lines.extend(
+        [
+            "static inline aot_block_fn aot_lookup(uint32_t pc) {",
+            "    if ((pc & 1u) != 0u) return NULL;",
+            "    uint32_t p = pc >> 8;",
+            "    if (p >= AOT_NUM_PAGES) return NULL;",
+            "    uint16_t dir = k_page_dir[p];",
+            "    if (dir == 0u) return NULL;",
+            "    uint16_t idx = k_pages[dir - 1u][(pc >> 1) & 127u];",
+            "    return (idx != 0u) ? k_blocks[idx - 1u] : NULL;",
+            "}",
+            "",
+            "uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles) {",
+            "    uint32_t total = 0u;",
+            "    while (total < max_cycles && !cpu->faulted && "
+            "!cpu->stopped && !aot_irq_ready(cpu)) {",
+            "        aot_block_fn fn = aot_lookup(cpu->pc & 0x00FFFFFFu);",
+            "        if (fn == NULL) {",
+            "            break;",
+            "        }",
+            "        uint32_t ran = fn(cpu, max_cycles - total);",
+            "        if (ran == 0u) {",
+            "            break;",
+            "        }",
+            "        total += ran;",
+            "    }",
+            "    return total;",
+            "}",
+            "",
+        ]
+    )
+
+    stats = AotStats(
+        blocks_compiled=len(blocks),
+        insns_compiled=sum(len(b.insns) for b in blocks),
+        self_loops=sum(1 for b in blocks if b.is_self_loop),
+        active_pages=len(sorted_pages),
+        total_pages=num_pages,
+    )
+    return "\n".join(lines), stats
+
+
+def _parse_hex_addr(value: str) -> int:
+    return int(value, 0) & 0x00FFFFFF
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for static AOT 68000-to-C generation."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path, help="Input Mega Drive ROM binary")
+    parser.add_argument("output", type=Path, help="Output generated C source file")
+    parser.add_argument(
+        "--max-insns",
+        type=int,
+        default=6000,
+        help="Maximum decoded 68000 instructions to emit (default: 6000)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=_parse_hex_addr,
+        action="append",
+        default=[],
+        help="Additional ROM entry address (hex/dec)",
+    )
+    args = parser.parse_args(argv)
+
+    rom_bytes = args.rom.read_bytes()
+    c_src, stats = generate_aot_c(
+        rom_bytes,
+        seeds=args.seed,
+        max_insns=args.max_insns,
+    )
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(c_src, encoding="utf-8")
+    print(
+        f"AOT generated {args.output}: blocks={stats.blocks_compiled} "
+        f"insns={stats.insns_compiled} self_loops={stats.self_loops} "
+        f"pages={stats.active_pages}/{stats.total_pages}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

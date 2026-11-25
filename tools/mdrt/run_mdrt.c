@@ -11,6 +11,10 @@
 #include "md_render.h"
 #include "md_vdp.h"
 
+#ifdef MDRT_ENABLE_AOT
+extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+#endif
+
 static bool
 parse_span(const char *span, unsigned *out_count, uint16_t *out_mask)
 {
@@ -151,6 +155,9 @@ main(int argc, char **argv)
     }
 
     md_system_init(sys, rom, rom_size, is_japan);
+#ifdef MDRT_ENABLE_AOT
+    m68k_set_aot(&sys->cpu, m68k_aot_run);
+#endif
 
     unsigned frame = 0;
     bool ok = true;

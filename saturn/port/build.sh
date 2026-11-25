@@ -31,6 +31,9 @@ mkdir -p "$repo_dir/build"
 output_dir=$(mktemp -d "$repo_dir/build/saturn-sor1.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
+"$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
+    "$rom_abs" "$output_dir/aot_gen.c" --max-insns 4000
+
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
     --mount "type=bind,source=$source_dir,target=/src,readonly" \
@@ -43,7 +46,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
-        cp /mdrt/m68k.h /mdrt/m68k.c /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c .
+        cp /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c .
         cp /rom.bin ./rom.bin
         make build NOCOLOR=1
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A build/saturn-sor1.elf

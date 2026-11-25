@@ -1465,8 +1465,10 @@ void m68k_init(m68k_t *cpu, const m68k_bus_t *bus) {
 
 void m68k_reset(m68k_t *cpu) {
     m68k_bus_t saved_bus = cpu->bus;
+    m68k_aot_run_fn saved_aot = cpu->aot_run;
     memset(cpu, 0, sizeof(*cpu));
     cpu->bus = saved_bus;
+    cpu->aot_run = saved_aot;
     cpu->sr = 0x2700u;
     cpu->ssp = read32(cpu, 0u);
     cpu->a[7] = cpu->ssp;
@@ -1475,6 +1477,111 @@ void m68k_reset(m68k_t *cpu) {
 
 void m68k_set_irq(m68k_t *cpu, uint8_t level) {
     cpu->irq_level = (uint8_t)(level & 7u);
+}
+
+void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn) {
+    cpu->aot_run = fn;
+}
+
+static inline bool m68k_irq_ready(const m68k_t *cpu) {
+    uint8_t mask = (uint8_t)((cpu->sr >> 8) & 7u);
+    return cpu->irq_level != 0u && (cpu->irq_level == 7u || cpu->irq_level > mask);
+}
+
+static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
+    if (remaining <= 8u || cpu->bus.fast_rom == NULL || cpu->bus.fast_wram == NULL) {
+        return 0u;
+    }
+
+    uint32_t pc = cpu->pc & 0x00FFFFFFu;
+    if ((pc & 1u) != 0u || (pc + 6u) > cpu->bus.fast_rom_size) {
+        return 0u;
+    }
+
+    uint16_t op1 = fast_be_read16(cpu->bus.fast_rom + pc);
+    m68k_size_t sz;
+    uint32_t len1;
+    uint32_t target;
+
+    switch (op1) {
+    case 0x4A38u: sz = SZ_B; len1 = 4u; break;
+    case 0x4A78u: sz = SZ_W; len1 = 4u; break;
+    case 0x4AB8u: sz = SZ_L; len1 = 4u; break;
+    case 0x4A39u: sz = SZ_B; len1 = 6u; break;
+    case 0x4A79u: sz = SZ_W; len1 = 6u; break;
+    case 0x4AB9u: sz = SZ_L; len1 = 6u; break;
+    default: return 0u;
+    }
+
+    if ((pc + len1 + 2u) > cpu->bus.fast_rom_size) {
+        return 0u;
+    }
+
+    if (len1 == 4u) {
+        int16_t w = (int16_t)fast_be_read16(cpu->bus.fast_rom + pc + 2u);
+        target = (uint32_t)(int32_t)w & 0x00FFFFFFu;
+    } else {
+        uint32_t hi = fast_be_read16(cpu->bus.fast_rom + pc + 2u);
+        uint32_t lo = fast_be_read16(cpu->bus.fast_rom + pc + 4u);
+        target = ((hi << 16) | lo) & 0x00FFFFFFu;
+    }
+
+    if (target < 0xE00000u) {
+        return 0u;
+    }
+
+    uint16_t op2 = fast_be_read16(cpu->bus.fast_rom + pc + len1);
+    if ((op2 & 0xFE00u) != 0x6600u) {
+        return 0u;
+    }
+    int8_t disp8 = (int8_t)(op2 & 0xFFu);
+    if (disp8 == 0 || (int32_t)disp8 != -(int32_t)(len1 + 2u)) {
+        return 0u;
+    }
+
+    uint32_t val;
+    if (sz == SZ_B) {
+        val = cpu->bus.fast_wram[target & 0xFFFFu];
+    } else if (sz == SZ_W) {
+        uint32_t off = target & 0xFFFFu;
+        if (off != 0xFFFFu) {
+            val = fast_be_read16(cpu->bus.fast_wram + off);
+        } else {
+            val = ((uint32_t)cpu->bus.fast_wram[0xFFFFu] << 8) | cpu->bus.fast_wram[0];
+        }
+    } else {
+        val = read32(cpu, target);
+    }
+
+    bool is_beq = (op2 & 0xFF00u) == 0x6700u;
+    bool taken = is_beq ? (val == 0u) : (val != 0u);
+    if (!taken) {
+        return 0u;
+    }
+
+    set_nz_vc0(cpu, val, sz);
+
+    uint32_t full = remaining / 18u;
+    uint32_t rem = remaining - full * 18u;
+    uint32_t total_cyc;
+    uint32_t insns;
+    if (rem == 0u) {
+        total_cyc = full * 18u;
+        insns = full * 2u;
+        cpu->pc = pc;
+    } else if (rem <= 8u) {
+        total_cyc = full * 18u + 8u;
+        insns = full * 2u + 1u;
+        cpu->pc = pc + len1;
+    } else {
+        total_cyc = (full + 1u) * 18u;
+        insns = (full + 1u) * 2u;
+        cpu->pc = pc;
+    }
+
+    cpu->cycles += total_cyc;
+    cpu->instructions += insns;
+    return total_cyc;
 }
 
 uint32_t m68k_step(m68k_t *cpu) {
@@ -1550,8 +1657,20 @@ uint32_t m68k_step(m68k_t *cpu) {
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
     uint32_t total = 0u;
     while (total < target_cycles && !cpu->faulted) {
-        uint32_t step = m68k_step(cpu);
-        if (step == 0u) break;
+        uint32_t step = 0u;
+        if (!cpu->stopped && !m68k_irq_ready(cpu)) {
+            uint32_t rem = target_cycles - total;
+            if (cpu->aot_run != NULL) {
+                step = cpu->aot_run(cpu, rem);
+            }
+            if (step == 0u && total < target_cycles && !cpu->faulted && !cpu->stopped && !m68k_irq_ready(cpu)) {
+                step = try_idle_spin_skip(cpu, target_cycles - total);
+            }
+        }
+        if (step == 0u) {
+            step = m68k_step(cpu);
+            if (step == 0u) break;
+        }
         total += step;
     }
     return total;

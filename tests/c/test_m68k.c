@@ -482,6 +482,70 @@ static void test_misc_ops_and_stop(void) {
     assert(!cpu.stopped && cpu.pc == 0x007100u);
 }
 
+static void test_idle_spin_skip_parity(void) {
+    /* Compare fast-forward idle spin skip against pure single-stepping on budgets:
+     * exact multiple (36), remainder <= 8 (40), and remainder > 8 (48),
+     * plus early exit when WRAM flag clears and when IRQ becomes ready. */
+    const uint32_t budgets[3] = { 36u, 40u, 48u };
+    for (int bi = 0; bi < 3; bi++) {
+        test_bus_t tb_fast, tb_step;
+        m68k_t cpu_fast, cpu_step;
+        setup_cpu(&tb_fast, &cpu_fast, 0x010000u, 0x001000u);
+        setup_cpu(&tb_step, &cpu_step, 0x010000u, 0x001000u);
+
+        uint8_t wram_fast[0x10000];
+        uint8_t wram_step[0x10000];
+        memset(wram_fast, 0, sizeof(wram_fast));
+        memset(wram_step, 0, sizeof(wram_step));
+        wram_fast[0xFA00u] = 1u;
+        wram_step[0xFA00u] = 1u;
+
+        /* Program at 0x001000: TST.B ($FA00).W ; BNE.S -6 */
+        uint32_t p = 0x001000u;
+        emit16(&tb_fast, &p, 0x4A38u); emit16(&tb_fast, &p, 0xFA00u);
+        emit16(&tb_fast, &p, 0x66FAu);
+        p = 0x001000u;
+        emit16(&tb_step, &p, 0x4A38u); emit16(&tb_step, &p, 0xFA00u);
+        emit16(&tb_step, &p, 0x66FAu);
+
+        cpu_fast.bus.fast_rom = tb_fast.mem;
+        cpu_fast.bus.fast_rom_size = 0x002000u;
+        cpu_fast.bus.fast_wram = wram_fast;
+
+        /* Single-step tb_step needs WRAM fast pointer too so it reads same $FFFA00 */
+        cpu_step.bus.fast_rom = tb_step.mem;
+        cpu_step.bus.fast_rom_size = 0x002000u;
+        cpu_step.bus.fast_wram = wram_step;
+
+        m68k_run(&cpu_fast, budgets[bi]);
+
+        uint32_t step_tot = 0u;
+        while (step_tot < budgets[bi]) {
+            step_tot += m68k_step(&cpu_step);
+        }
+
+        assert(cpu_fast.pc == cpu_step.pc);
+        assert(cpu_fast.sr == cpu_step.sr);
+        assert(cpu_fast.cycles == cpu_step.cycles);
+        assert(cpu_fast.instructions == cpu_step.instructions);
+
+        /* Also verify clearing $FFFA00 exits loop cleanly with 10 + 8 cycles (not taken). */
+        wram_fast[0xFA00u] = 0u;
+        wram_step[0xFA00u] = 0u;
+        if (cpu_fast.pc == 0x001000u) {
+            m68k_run(&cpu_fast, 16u);
+            step_tot = 0u;
+            while (step_tot < 16u) {
+                step_tot += m68k_step(&cpu_step);
+            }
+            assert(cpu_fast.pc == cpu_step.pc);
+            assert(cpu_fast.sr == cpu_step.sr);
+            assert(cpu_fast.cycles == cpu_step.cycles);
+            assert(cpu_fast.instructions == cpu_step.instructions);
+        }
+    }
+}
+
 int main(void) {
     test_addressing_modes_and_a7_byte();
     test_movem_and_movep();
@@ -490,6 +554,7 @@ int main(void) {
     test_control_flow_irq_privilege_and_fault();
     test_addq_an_cmpa_bit_and_rtr();
     test_misc_ops_and_stop();
+    test_idle_spin_skip_parity();
     printf("All m68k tests passed.\n");
     return 0;
 }

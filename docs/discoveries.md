@@ -110,3 +110,17 @@ in Low WRAM and ~3.6 MD fps with High WRAM plus inline `fast_rom`/`fast_wram`
 and dirty-range VDP2 gating, confirming static AOT 68000-to-C translation is
 required to reach 60 fps on 26.87 MHz SH-2. See
 [EXP-0010](../research/experiments/EXP-0010/README.md).
+
+## D-013 — Cycle-exact WRAM idle-spin skip and static AOT 68000 translation boot SoR1 through Opening cityscape & narration
+
+**Host & Saturn emulator.** Adding `try_idle_spin_skip()` (`TST (wram); B{NE,EQ}.S -disp`)
+and the static AOT 68000-to-C translator (`tools/m68k/aot_recomp.py`,
+`src/mdrt/m68k_aot.h`) preserved `100.00%` bit-exact host parity across all 17
+checkpoints (`0/71,680` differing px, exact instruction and cycle telemetry) in
+both `ntsc-u` and `ntsc-j` 1,920-frame runs. Integrated into `saturn-sor1` with
+`md_system_t` in cached Low WRAM (`0x00200000`, `4,000` AOT instructions fitting
+below `0x060eb0a0`), the Satiator `MODE1/2352` image booted in muted Mednafen
+`1.32.1` past the SEGA™ logo (`t=22..26 s`) into the parallax Opening night
+cityscape and vertically scrolling narration crawl (`t=38.5..81 s`) with zero
+faults or VDP2/VDP1 rendering artifacts. See
+[EXP-0011](../research/experiments/EXP-0011/README.md).
