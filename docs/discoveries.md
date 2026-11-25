@@ -164,3 +164,13 @@ per synthetic guest frame and had equal mean CPU-step time. Mednafen
 took four refreshes and favored the High WRAM buffer. The standalone
 word-update diagnostic in Emir favored High WRAM for CPU state.
 [EXP-0015](../research/experiments/EXP-0015/README.md)
+
+## D-018 — Inline ADDQ.W improved synthetic AOT loop timing
+
+**Host and Saturn emulator.** In the synthetic WRAM/DMA benchmark,
+inlining postincrement `ADDQ.W` inside AOT self-loops reduced CPU-step
+ticks by 11.1–11.5% in Mednafen and 12.4% in Emir. The Mednafen sample
+fell from 128 to 96 refreshes per 32 guest frames. Both emulators
+reproduced the guest counters and memory digest. The shared-helper
+variant increased Mednafen CPU-step time. See
+[EXP-0016](../research/experiments/EXP-0016/README.md).

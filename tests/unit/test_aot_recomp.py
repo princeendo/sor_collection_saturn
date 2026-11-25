@@ -41,7 +41,7 @@ def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
         0x1000,
         # MOVEQ #0x05, D0
         0x7005,
-        # loop @ 0x0408: ADDQ.W #3, D1 ; MOVE.W D1, (A0)+ ; DBRA D0, loop
+        # loop @ 0x0408: ADDQ.W D1 ; MOVE.W D1, (A0)+ ; ADDQ.W (A0)+ ; DBRA
     ]
 
     # Let's track exact byte offset while building so branch displacements are exact.
@@ -49,7 +49,7 @@ def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
         return entry + len(words) * 2
 
     loop_pc = cur_pc(code)
-    code.extend([0x5641, 0x30C1])  # ADDQ.W #3, D1 ; MOVE.W D1, (A0)+
+    code.extend([0x5641, 0x30C1, 0x5058])  # ADDQ.W, MOVE.W, ADDQ.W #8, (A0)+
     dbra_ext_pc = cur_pc(code) + 2
     code.extend([0x51C8, (loop_pc - dbra_ext_pc) & 0xFFFF])  # DBRA D0, loop
 
@@ -88,7 +88,7 @@ def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
     rom_ba = bytearray(_build_synthetic_rom(entry, code))
     struct.pack_into(">I", rom_ba, 32 * 4, trap_pc)
 
-    # sub_pc @ 0x0500: LEA, MOVE.B #-1, NOT.B, ADDQ.B #1, RTS
+    # sub_pc @ 0x0500: LEA, MOVE.B, NOT.B, ADDQ.B, ADDQ.W (A2)+, RTS
     sub_words = [
         0x45F9,
         0x00FF,
@@ -97,6 +97,7 @@ def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
         0x00FF,
         0x4612,
         0x5212,
+        0x505A,
         0x4E75,
     ]
     rom_ba[sub_pc : sub_pc + len(sub_words) * 2] = _assemble_words(sub_words)
@@ -115,6 +116,7 @@ def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
     c_src, stats = generate_aot_c(rom_bytes, max_insns=2000)
     assert stats.blocks_compiled >= 5
     assert stats.self_loops >= 1
+    assert c_src.count("aot_addq_w_mem") == 1
 
     aot_c = tmp_path / "aot.c"
     aot_c.write_text(c_src, encoding="utf-8")

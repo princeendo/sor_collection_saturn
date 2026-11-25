@@ -1,4 +1,4 @@
-#include "m68k.h"
+#include "m68k_aot.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -546,6 +546,48 @@ static void test_idle_spin_skip_parity(void) {
     }
 }
 
+static void test_aot_addq_word_postincrement(void) {
+    static const struct {
+        uint32_t address;
+        bool fast_wram;
+    } routes[] = {
+        { 0x01FF0022u, true },
+        { 0x00E00023u, true },
+        { 0x00E0FFFFu, true },
+        { 0x00C01234u, true },
+        { 0x00FF0022u, false },
+    };
+    static const uint16_t words[] = { 0u, 0x7FF8u, 0x7FFFu, 0x8000u, 0xFFF8u, 0xFFFFu };
+    test_bus_t reference_bus, aot_bus;
+    m68k_t reference, aot;
+    uint8_t reference_wram[0x10000], aot_wram[0x10000];
+    setup_cpu(&reference_bus, &reference, 0x010000u, 0x001000u);
+    setup_cpu(&aot_bus, &aot, 0x010000u, 0x001000u);
+
+    for (size_t route = 0; route < sizeof(routes) / sizeof(routes[0]); route++) {
+        const uint32_t address = routes[route].address;
+        reference.bus.fast_wram = routes[route].fast_wram ? reference_wram : NULL;
+        aot.bus.fast_wram = routes[route].fast_wram ? aot_wram : NULL;
+        for (uint8_t increment = 1; increment <= 8; increment++) {
+            const uint16_t opcode = (uint16_t)(0x5058u | ((increment & 7u) << 9));
+            bus_write16(&reference_bus, 0x001000u, opcode);
+            for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+                reference.pc = 0x001000u;
+                reference.a[0] = address;
+                reference.sr = aot.sr = 0x271Fu;
+                aot_w16(&reference, address, words[i]);
+                aot_w16(&aot, address, words[i]);
+
+                assert(m68k_step(&reference) == 12u);
+                assert(reference.a[0] == address + 2);
+                aot_addq_w_mem(&aot, address, increment);
+                assert(aot.sr == reference.sr);
+                assert(aot_r16(&aot, address) == aot_r16(&reference, address));
+            }
+        }
+    }
+}
+
 int main(void) {
     test_addressing_modes_and_a7_byte();
     test_movem_and_movep();
@@ -555,6 +597,7 @@ int main(void) {
     test_addq_an_cmpa_bit_and_rtr();
     test_misc_ops_and_stop();
     test_idle_spin_skip_parity();
+    test_aot_addq_word_postincrement();
     printf("All m68k tests passed.\n");
     return 0;
 }

@@ -148,7 +148,7 @@ static inline void aot_nz_b(m68k_t *cpu, uint32_t val) { aot_nz(cpu, val, 1u); }
 static inline void aot_nz_w(m68k_t *cpu, uint32_t val) { aot_nz(cpu, val, 2u); }
 static inline void aot_nz_l(m68k_t *cpu, uint32_t val) { aot_nz(cpu, val, 4u); }
 
-AOT_HELPER uint32_t aot_add(
+static inline uint32_t aot_add_value(
     m68k_t *cpu, uint32_t dst, uint32_t src, uint8_t sz,
     bool with_x, bool keep_z, bool upd_x
 ) {
@@ -175,6 +175,13 @@ AOT_HELPER uint32_t aot_add(
     }
     cpu->sr = sr;
     return res;
+}
+
+AOT_HELPER uint32_t aot_add(
+    m68k_t *cpu, uint32_t dst, uint32_t src, uint8_t sz,
+    bool with_x, bool keep_z, bool upd_x
+) {
+    return aot_add_value(cpu, dst, src, sz, with_x, keep_z, upd_x);
 }
 
 AOT_HELPER uint32_t aot_sub(
@@ -215,6 +222,29 @@ static inline uint32_t aot_sub_l(m68k_t *c, uint32_t d, uint32_t s) { return aot
 static inline void aot_cmp_b(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_sub(c, d, s, 1u, false, false, false); }
 static inline void aot_cmp_w(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_sub(c, d, s, 2u, false, false, false); }
 static inline void aot_cmp_l(m68k_t *c, uint32_t d, uint32_t s) { (void)aot_sub(c, d, s, 4u, false, false, false); }
+
+/* The translator has already latched the address and applied the postincrement. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((__always_inline__))
+#endif
+static inline void aot_addq_w_mem(m68k_t *cpu, uint32_t addr, uint8_t increment) {
+    const uint32_t address = addr & 0x00FFFFFFu;
+    const uint16_t offset = (uint16_t)address;
+    if (address >= 0xE00000u && offset != 0xFFFFu && cpu->bus.fast_wram != NULL &&
+        (address >= cpu->bus.fast_rom_size || cpu->bus.fast_rom == NULL)) {
+        uint8_t *const word = cpu->bus.fast_wram + offset;
+        const uint16_t value = aot_be_r16(word);
+        const uint16_t sum = (uint16_t)aot_add_value(cpu, value, increment, 2u,
+                                                    false, false, true);
+        aot_be_w16(word, sum);
+        return;
+    }
+
+    /* Preserve the bus access order and the existing wrapped-word behavior. */
+    const uint16_t value = aot_r16(cpu, addr);
+    const uint16_t sum = (uint16_t)aot_add_w(cpu, value, increment);
+    aot_w16(cpu, addr, sum);
+}
 
 AOT_HELPER bool aot_cond(uint16_t sr, uint8_t cc) {
     bool c = (sr & AOT_SR_C) != 0u;

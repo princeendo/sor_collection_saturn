@@ -290,6 +290,7 @@ class DecodedInsn:
     may_touch_mmio: bool
     branch_target: int | None = None
     indirect_pc_disp: tuple[int, int] | None = None  # (insn_pc, disp_base_pc)
+    loop_lines: tuple[str, ...] | None = None
 
 
 def _is_idle_wram_poll(rom: RomReader, pc: int) -> bool:
@@ -908,8 +909,12 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
     lines.append(f"uint32_t {pfx}_res = {fn}_{sfx}(cpu, {pfx}_dst, {imm}u);")
     lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
     cyc = (8 if sz == 4 else 4) if loc.kind == "dn" else 12
+    loop_lines = None
+    if sz == 2 and not is_sub and loc.mode == 3:
+        loop_lines = (*loc.setup_lines, f"aot_addq_w_mem(cpu, {loc.addr_expr}, {imm}u);")
     return DecodedInsn(
-        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
+        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+        loop_lines=loop_lines,
     )
 
 
@@ -1439,10 +1444,13 @@ def build_blocks(
     return blocks
 
 
-def _emit_insn_lines(insn: DecodedInsn, out: list[str], indent: str) -> None:
-    if insn.lines:
+def _emit_insn_lines(
+    insn: DecodedInsn, out: list[str], indent: str, *, in_self_loop: bool = False
+) -> None:
+    lines = insn.loop_lines if in_self_loop and insn.loop_lines is not None else insn.lines
+    if lines:
         out.append(f"{indent}{{")
-        for line in insn.lines:
+        for line in lines:
             out.append(f"{indent}    {line}")
         out.append(f"{indent}}}")
     if insn.fixed_cycles is not None:
@@ -1468,7 +1476,7 @@ def _emit_block_fn(block: BasicBlock) -> list[str]:
                     f"{indent}if (cyc >= budget) "
                     f"{{ exit_pc = 0x{insn.pc:08X}u; break; }}"
                 )
-            _emit_insn_lines(insn, out, indent)
+            _emit_insn_lines(insn, out, indent, in_self_loop=True)
             if idx + 1 < len(block.insns):
                 if insn.may_touch_mmio:
                     npc = (insn.pc + insn.length) & 0x00FFFFFF

@@ -222,3 +222,14 @@ buffer placement, and the shorter diagnostic favored High WRAM for
 CPU state. Recorded the timing differences and corrected the earlier
 digest transcription to `29D16975`. Mednafen remains the routine
 benchmark, with Emir available for functional cross-checks.
+
+## 2026-11-25 — SESSION-0018
+
+Completed `PORT-001` checkpoint 8 in
+[EXP-0016](research/experiments/EXP-0016/README.md). The first shared
+helper increased Mednafen CPU-step time. The retained version inlines
+postincrement `ADDQ.W` in AOT self-loops, reducing CPU-step time by
+11.1–11.5% in Mednafen and 12.4% in Emir on the same synthetic ROM.
+Mednafen dropped from four refreshes to three per guest frame.
+Guest counters, memory digest and host frame output matched the
+baseline. All 71 tests passed.
