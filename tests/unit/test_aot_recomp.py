@@ -137,7 +137,8 @@ extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 static void run_case(const uint8_t *rom, uint32_t rom_size, bool use_aot,
                      const uint32_t *budgets, size_t nb, md_system_t *out, uint8_t *wram) {
     memset(wram, 0xA5, MD_WRAM_SIZE);
-    md_system_init(out, wram, rom, rom_size, false);
+    static uint8_t vram[MD_VRAM_SIZE];
+    md_system_init(out, wram, vram, rom, rom_size, false);
     for (size_t i = 0; i < MD_WRAM_SIZE; i++) {
         assert(wram[i] == 0);
     }
@@ -257,3 +258,118 @@ def test_aot_idle_poll_and_rom_reader_bounds(tmp_path: Path) -> None:
     assert "blk_000400" in c_src
     assert "blk_000402" not in c_src
     assert RomReader(rom).u16(len(rom)) is None
+
+
+def test_aot_regions_and_segments_match_interpreter(tmp_path: Path) -> None:
+    """Region gotos, once-per-segment checks and overlapping blocks match the
+    interpreter for every refresh phase and a range of slice sizes (EXP-0023)."""
+    entry = 0x0400
+    sub_pc = 0x0500
+    sub_mid = 0x0506
+    code = [0x207C, 0x00FF, 0x1000, 0x7E14]  # MOVEA.L #$FF1000,A0 ; MOVEQ #20,D7
+    loop_pc = entry + len(code) * 2
+    code += [
+        0x5280, 0xD280, 0xB382, 0xE79A,  # ADDQ.L #1,D0 ; ADD.L D0,D1 ; EOR.L D1,D2 ; ROL.L #3,D2
+        0x30C2,  # MOVE.W D2,(A0)+ (may be MMIO: ends a segment)
+        0x5643, 0x9883, 0xE96B,  # ADDQ.W #3,D3 ; SUB.L D3,D4 ; LSL.W D4,D3 (variable)
+        0x48E7, 0xE000, 0x4CDF, 0x0070,  # MOVEM.L D0-D2,-(A7) ; MOVEM.L (A7)+,D4-D6
+        0x4685, 0x3C10,  # NOT.L D5 ; MOVE.W (A0),D6
+    ]
+    dbra_ext = entry + len(code) * 2 + 2
+    code += [0x51CF, (loop_pc - dbra_ext) & 0xFFFF]  # DBRA D7,loop
+    for target in (sub_pc, sub_mid):  # BSR.W sub ; BSR.W sub_mid
+        ext = entry + len(code) * 2 + 2
+        code += [0x6100, (target - ext) & 0xFFFF]
+    code += [0x4AFC]  # ILLEGAL
+    rom_ba = bytearray(_build_synthetic_rom(entry, code))
+    # The block at sub_pc runs through sub_mid, which is also an entry.
+    sub_words = [0x7001, 0xD280, 0x3080, 0xD481, 0xD682, 0x7005, 0x4E75]
+    rom_ba[sub_pc : sub_pc + len(sub_words) * 2] = _assemble_words(sub_words)
+    rom_bytes = bytes(rom_ba)
+
+    c_src, stats = generate_aot_c(rom_bytes, max_insns=2000)
+    assert "blk_000500:" in c_src and "blk_000506:" in c_src
+    assert "k_off_000500_000506" in c_src and "k_off_000506_000506" in c_src
+    assert "AOT_REFRESH_BLOCK" in c_src and "goto blk_" in c_src
+
+    aot_c = tmp_path / "aot.c"
+    aot_c.write_text(c_src, encoding="utf-8")
+    rom_bin = tmp_path / "rom.bin"
+    rom_bin.write_bytes(rom_bytes)
+    harness_c = tmp_path / "harness.c"
+    harness_c.write_text(
+        r"""
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "md_bus.h"
+
+extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+
+static uint8_t g_vram[MD_VRAM_SIZE];
+
+static void run(const uint8_t *rom, uint32_t size, bool aot, uint32_t slice,
+                uint32_t phase, md_system_t *sys, uint8_t *wram) {
+    md_system_init(sys, wram, g_vram, rom, size, false);
+    sys->cpu.refresh_at += phase;
+    if (aot) {
+        m68k_set_aot(&sys->cpu, m68k_aot_run);
+    }
+    for (int i = 0; i < 100000 && !sys->cpu.faulted; i++) {
+        m68k_run(&sys->cpu, slice);
+    }
+}
+
+int main(int argc, char **argv) {
+    (void)argc;
+    FILE *fp = fopen(argv[1], "rb");
+    assert(fp != NULL);
+    fseek(fp, 0, SEEK_END);
+    long sz = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    uint8_t *rom = malloc((size_t)sz);
+    assert(fread(rom, 1, (size_t)sz, fp) == (size_t)sz);
+    fclose(fp);
+    static uint8_t wa[MD_WRAM_SIZE];
+    static uint8_t wb[MD_WRAM_SIZE];
+    md_system_t *a = calloc(1, sizeof(*a));
+    md_system_t *b = calloc(1, sizeof(*b));
+    static const uint32_t slices[] = { 1u, 3u, 7u, 17u, 29u, 64u, 90u, 5000u };
+    for (uint32_t n = 0; n < 128u * 8u; n++) {
+        uint32_t phase = n / 8u;
+        uint32_t slice = slices[n % 8u];
+        run(rom, (uint32_t)sz, false, slice, phase, a, wa);
+        run(rom, (uint32_t)sz, true, slice, phase, b, wb);
+        assert(a->cpu.faulted && b->cpu.faulted);
+        assert(a->cpu.cycles == b->cpu.cycles);
+        assert(a->cpu.instructions == b->cpu.instructions);
+        assert(memcmp(a->cpu.d, b->cpu.d, sizeof(a->cpu.d)) == 0);
+        assert(memcmp(a->cpu.a, b->cpu.a, sizeof(a->cpu.a)) == 0);
+        assert(a->cpu.pc == b->cpu.pc && a->cpu.sr == b->cpu.sr);
+        assert(a->cpu.refresh_at == b->cpu.refresh_at);
+        assert(memcmp(wa, wb, MD_WRAM_SIZE) == 0);
+    }
+    free(a);
+    free(b);
+    free(rom);
+    return 0;
+}
+""",
+        encoding="utf-8",
+    )
+    exe = tmp_path / "harness"
+    subprocess.run(
+        [
+            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            str(harness_c), str(aot_c),
+            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            "-o", str(exe),
+        ],
+        check=True,
+    )
+    subprocess.run([str(exe), str(rom_bin)], check=True)

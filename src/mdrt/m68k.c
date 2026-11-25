@@ -1791,6 +1791,47 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
         }
         uint32_t c = cost[next];
         if (refresh && (int32_t)total_cyc >= until_refresh) {
+            /*
+             * A refresh is due at instruction `next`. From here the gap to the
+             * next refresh depends only on which instruction takes it, so the
+             * pattern repeats with period 1 or 2: skip whole repeats that end
+             * by the budget, then take this refresh normally.
+             */
+            uint32_t gap[2];
+            uint32_t gap_insns[2];
+            uint32_t follow[2];
+            for (uint32_t st = 0u; st < 2u; st++) {
+                uint32_t t = cost[st] + 2u;
+                uint32_t n = 1u;
+                uint32_t at = st ^ 1u;
+                while (t < cpu->refresh_period) {
+                    t += cost[at];
+                    n++;
+                    at ^= 1u;
+                }
+                gap[st] = t;
+                gap_insns[st] = n;
+                follow[st] = at;
+            }
+            uint32_t cycle_t = gap[next];
+            uint32_t cycle_i = gap_insns[next];
+            if (follow[next] != next) {
+                cycle_t += gap[follow[next]];
+                cycle_i += gap_insns[follow[next]];
+            }
+            uint32_t repeats = (remaining - total_cyc) / cycle_t;
+            if (repeats > 0u && follow[follow[next]] == next) {
+                total_cyc += repeats * cycle_t;
+                insns += repeats * cycle_i;
+                /*
+                 * The refresh stays due; recheck the budget before taking it.
+                 * The deadline is the one the last skipped refresh set.
+                 */
+                const uint32_t last_gap =
+                    (follow[next] == next) ? gap[next] : gap[follow[next]];
+                until_refresh = (int32_t)(total_cyc - last_gap + cpu->refresh_period);
+                continue;
+            }
             until_refresh = (int32_t)(total_cyc + cpu->refresh_period);
             c += 2u;
         }
@@ -2012,17 +2053,18 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         if (target_cycles == 0u || cpu->faulted) {
             return 0u;
         }
-        if (m68k_irq_ready(cpu)) {
+        if (!cpu->skip_entry_sample && m68k_irq_ready(cpu)) {
             MDRT_PROF_BEGIN(prof_irq);
             (void)take_irq(cpu, cpu->cycles);
             MDRT_PROF_END(prof_irq, MDRT_PROF_IRQ);
         }
+        cpu->skip_entry_sample = false;
         if (cpu->stopped) {
             if (cpu->cycles < end) cpu->cycles = end;
             return (uint32_t)(cpu->cycles - start);
         }
     }
-    while (cpu->cycles < end && !cpu->faulted) {
+    while (cpu->cycles < end && !cpu->faulted && !cpu->run_break) {
         uint32_t rem = (uint32_t)(end - cpu->cycles);
         uint32_t step = 0u;
         bool irq_now = !cpu->irq_on_run_only && m68k_irq_ready(cpu);

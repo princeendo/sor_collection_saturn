@@ -81,6 +81,25 @@ static int64_t md_frame_mclk(const md_system_t *sys) {
     return md_mclk_at(sys, m68k_now(&sys->cpu));
 }
 
+/* Frame line index (0 = line 224) containing the current time. */
+static uint16_t md_line_index_now(const md_system_t *sys) {
+    int32_t mclk = (int32_t)md_frame_mclk(sys);
+    if (mclk < 0) return 0u;
+    int32_t k = mclk / 3420;
+    return (uint16_t)(k > 261 ? 261 : k);
+}
+
+static void md_catch_up_lines(md_system_t *sys);
+static void md_merge_break(md_system_t *sys);
+
+/* Start of the current line: tracked per line, or derived while merged. */
+static int64_t md_line_start(const md_system_t *sys) {
+    if (sys->lazy_lines) {
+        return (int64_t)md_line_index_now(sys) * 3420;
+    }
+    return sys->line_mclk0;
+}
+
 enum { MD_YM_CLOCK_MCLK = 42, MD_YM_BUSY_CLOCKS = 32 };
 
 /* Z80 area as the 68000 sees it: RAM (mirrored), YM2612 and open bus. */
@@ -124,14 +143,23 @@ static bool md_h40(const md_system_t *sys) {
 
 /* CPU cycles since the current line started, for the H counter. */
 static uint16_t md_line_cycle(const md_system_t *sys) {
-    int32_t pos = (int32_t)(md_frame_mclk(sys) - sys->line_mclk0);
+    int32_t pos = (int32_t)(md_frame_mclk(sys) - md_line_start(sys));
     if (pos < 0) return 0u;
     pos /= MD_MCLK_PER_CPU;
     return (uint16_t)((pos > 487) ? 487 : pos);
 }
 
+/* The VDP with its scanline brought up to date for an HV counter read. */
+static const md_vdp_t *md_hv_vdp(md_system_t *sys) {
+    if (sys->lazy_lines) {
+        uint16_t k = md_line_index_now(sys);
+        sys->vdp.scanline = (uint16_t)((224u + k) % 262u);
+    }
+    return &sys->vdp;
+}
+
 static uint16_t md_bus_status_read(md_system_t *sys) {
-    int64_t pos = md_frame_mclk(sys) - sys->line_mclk0;
+    int64_t pos = md_frame_mclk(sys) - md_line_start(sys);
     bool h40 = md_h40(sys);
     int64_t start = h40 ? MD_HBLANK_START_H40 : MD_HBLANK_START_H32;
     int64_t end = h40 ? MD_HBLANK_END_H40 : MD_HBLANK_END_H32;
@@ -302,7 +330,7 @@ static uint8_t md_bus_read8(void *ctx, uint32_t addr) {
         } else if (voff < 0x08u) {
             word = md_bus_status_read(sys);
         } else if (voff < 0x0Au) {
-            word = md_vdp_hv_read16(&sys->vdp, md_line_cycle(sys));
+            word = md_vdp_hv_read16(md_hv_vdp(sys), md_line_cycle(sys));
         }
         return (a & 1u) ? (uint8_t)(word & 0xFFu) : (uint8_t)(word >> 8);
     }
@@ -344,7 +372,7 @@ static uint16_t md_bus_read16(void *ctx, uint32_t addr) {
             return md_bus_status_read(sys);
         }
         if (voff < 0x0Au) {
-            return md_vdp_hv_read16(&sys->vdp, md_line_cycle(sys));
+            return md_vdp_hv_read16(md_hv_vdp(sys), md_line_cycle(sys));
         }
         return 0u;
     }
@@ -393,7 +421,7 @@ static void md_dma_update(md_system_t *sys, int64_t cycles, bool fill_start) {
 
     int64_t dma_cycles = vdp->in_vblank
         ? (int64_t)(MD_LINES_PER_FRAME - MD_ACTIVE_LINES - 1) * MD_MCLK_PER_LINE - cycles
-        : sys->line_mclk0 + MD_MCLK_PER_LINE - cycles;
+        : md_line_start(sys) + MD_MCLK_PER_LINE - cycles;
     int64_t units = dma_cycles * rate / MD_MCLK_PER_LINE;
     if ((int64_t)sys->dma_remaining < units) {
         units = sys->dma_remaining;
@@ -456,7 +484,8 @@ static void md_fifo_write(md_system_t *sys) {
             }
             cycles = last;
         }
-        cycles -= sys->line_mclk0;
+        const int64_t line_start = md_line_start(sys);
+        cycles -= line_start;
         size_t slot = 0u;
         while (slot + 1u < count && cycles >= slots[slot]) {
             slot++;
@@ -465,7 +494,7 @@ static void md_fifo_write(md_system_t *sys) {
         if (out >= count) {
             out = count - 1u;
         }
-        sys->fifo_mclk[idx] = sys->line_mclk0 + slots[out];
+        sys->fifo_mclk[idx] = line_start + slots[out];
     }
     sys->fifo_idx = (uint8_t)((idx + 1u) & 3u);
 }
@@ -475,6 +504,8 @@ static void md_bus_after_vdp_write(md_system_t *sys) {
         return;
     }
     sys->vdp.dma_started = false;
+    md_catch_up_lines(sys);
+    md_merge_break(sys);
     sys->dma_type = sys->vdp.dma_started_type;
     sys->dma_remaining = sys->vdp.dma_started_len;
     md_dma_update(sys, md_frame_mclk(sys), sys->dma_type == 2u);
@@ -517,8 +548,14 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
         } else if (voff < 0x08u) {
             uint8_t old_r0 = sys->vdp.reg[0];
             uint8_t old_r1 = sys->vdp.reg[1];
+            uint8_t old_r10 = sys->vdp.reg[10];
+            md_catch_up_lines(sys);
             md_vdp_ctrl_write16(&sys->vdp, dup);
             md_bus_irq_enable_changed(sys, old_r0, old_r1);
+            if (sys->vdp.reg[0] != old_r0 || sys->vdp.reg[1] != old_r1 ||
+                sys->vdp.reg[10] != old_r10) {
+                md_merge_break(sys);
+            }
         } else if (voff == 0x11u) {
             sys->psg_writes++;
         }
@@ -526,7 +563,21 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
     }
 }
 
+static void md_bus_write16_inner(void *ctx, uint32_t addr, uint16_t val);
+
 static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
+#ifdef MDRT_PROFILE
+    if (((addr & 0xFFFFFFu) & 0xE700E0u) == 0xC00000u) {
+        MDRT_PROF_BEGIN(prof_vdp);
+        md_bus_write16_inner(ctx, addr, val);
+        MDRT_PROF_END(prof_vdp, MDRT_PROF_VDPW);
+        return;
+    }
+#endif
+    md_bus_write16_inner(ctx, addr, val);
+}
+
+static void md_bus_write16_inner(void *ctx, uint32_t addr, uint16_t val) {
     md_system_t *sys = (md_system_t *)ctx;
     uint32_t a = addr & 0xFFFFFFu;
 
@@ -566,8 +617,14 @@ static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
         } else if (voff < 0x08u) {
             uint8_t old_r0 = sys->vdp.reg[0];
             uint8_t old_r1 = sys->vdp.reg[1];
+            uint8_t old_r10 = sys->vdp.reg[10];
+            md_catch_up_lines(sys);
             md_vdp_ctrl_write16(&sys->vdp, val);
             md_bus_irq_enable_changed(sys, old_r0, old_r1);
+            if (sys->vdp.reg[0] != old_r0 || sys->vdp.reg[1] != old_r1 ||
+                sys->vdp.reg[10] != old_r10) {
+                md_merge_break(sys);
+            }
         } else if (voff == 0x10u || voff == 0x11u) {
             sys->psg_writes++;
         }
@@ -583,6 +640,7 @@ static void md_bus_write32(void *ctx, uint32_t addr, uint32_t val) {
 static void md_bus_irq_ack(void *ctx, uint8_t level) {
     md_system_t *sys = (md_system_t *)ctx;
     (void)level;
+    md_catch_up_lines(sys);
 
     /* VInt has priority when it is enabled and pending. */
     if ((sys->vdp.reg[1] & 0x20u) && sys->vdp.vint_pending) {
@@ -634,6 +692,7 @@ static void md_power_on_timing(md_system_t *sys) {
 }
 
 void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
+                    uint8_t vram[static MD_VRAM_SIZE],
                     const uint8_t *rom, uint32_t rom_size, bool is_japan) {
     m68k_bus_t bus;
 
@@ -645,7 +704,10 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
     sys->region_reg = is_japan ? 0x20u : 0xA0u;
     sys->z80_reset = true;
 
-    md_vdp_init(&sys->vdp, md_bus_dma_read16, sys);
+    md_vdp_init(&sys->vdp, vram, md_bus_dma_read16, sys);
+    sys->vdp.dma_rom = rom;
+    sys->vdp.dma_rom_size = rom_size;
+    sys->vdp.dma_wram = sys->wram;
 
     memset(&bus, 0, sizeof(bus));
     bus.read8 = md_bus_read8;
@@ -724,11 +786,74 @@ void md_system_step_frame(md_system_t *sys) {
     MDRT_PROF_END(prof_frame, MDRT_PROF_FRAME);
 }
 
+/* Line-start events for frame line index k (1..261; 0 = line 224 is separate). */
+static void md_line_events(md_system_t *sys, uint16_t k) {
+    md_vdp_t *vdp = &sys->vdp;
+    sys->line_mclk0 = (int64_t)k * MD_MCLK_PER_LINE;
+    vdp->scanline = (uint16_t)((MD_ACTIVE_LINES + k) % MD_LINES_PER_FRAME);
+    if (k == MD_LINES_PER_FRAME - MD_ACTIVE_LINES - 1u) {
+        /* Line 261: the H-Int counter reloads and VBlank ends. */
+        vdp->hint_counter = vdp->reg[10];
+        vdp->in_vblank = false;
+        if (sys->dma_remaining != 0u) {
+            md_dma_line_update(sys, sys->line_mclk0);
+        }
+    } else if (k >= MD_LINES_PER_FRAME - MD_ACTIVE_LINES) {
+        /* Active display: DMA progress, then the H-Int counter. */
+        if (sys->dma_remaining != 0u) {
+            md_dma_line_update(sys, sys->line_mclk0);
+        }
+        md_hint_line(sys);
+    }
+}
+
+/* Apply line-start events for lines that began during a merged run. */
+static void md_catch_up_lines(md_system_t *sys) {
+    if (!sys->lazy_lines) {
+        return;
+    }
+    uint16_t now = md_line_index_now(sys);
+    if (now >= sys->lazy_end) {
+        now = (uint16_t)(sys->lazy_end - 1u);
+    }
+    while (sys->lines_done < now) {
+        sys->lines_done++;
+        md_line_events(sys, sys->lines_done);
+    }
+}
+
+static void md_merge_break(md_system_t *sys) {
+    if (sys->lazy_lines) {
+        sys->cpu.run_break = true;
+    }
+}
+
+/*
+ * End (exclusive) of the lines that can run as one slice from line k: no
+ * line between needs an event or an interrupt sample of its own.
+ */
+static uint16_t md_merge_end(const md_system_t *sys, uint16_t k) {
+    const uint16_t last_vblank = MD_LINES_PER_FRAME - MD_ACTIVE_LINES - 1u; /* 37 */
+    if (k < last_vblank) {
+        return last_vblank;
+    }
+    if (k > last_vblank && (sys->vdp.reg[0] & 0x10u) == 0u && sys->dma_remaining == 0u) {
+        return MD_LINES_PER_FRAME;
+    }
+    return (uint16_t)(k + 1u);
+}
+
+/*
+ * One frame starts at line 224 (VBlank) and ends after active line 223,
+ * matching the line schedule of the reference emulator (EXP-0018). Lines
+ * without events run as merged slices (EXP-0023).
+ */
 static void md_system_step_frame_inner(md_system_t *sys) {
     md_vdp_t *vdp = &sys->vdp;
 
     /* Line 224: VBlank starts, VInt follows a fixed delay into the line. */
     sys->line_mclk0 = 0;
+    sys->lines_done = 0u;
     vdp->scanline = MD_ACTIVE_LINES;
     vdp->in_vblank = true;
     sys->dma_busy = false;
@@ -750,29 +875,40 @@ static void md_system_step_frame_inner(md_system_t *sys) {
     sys->vint_armed = true;
     md_run_to(sys, MD_MCLK_PER_LINE);
 
-    /* Lines 225..261; the H-Int counter reloads and VBlank ends on line 261. */
-    for (uint16_t line = MD_ACTIVE_LINES + 1u; line < MD_LINES_PER_FRAME; line++) {
-        sys->line_mclk0 = (int64_t)(line - MD_ACTIVE_LINES) * MD_MCLK_PER_LINE;
-        vdp->scanline = line;
-        if (line == MD_LINES_PER_FRAME - 1u) {
-            vdp->hint_counter = vdp->reg[10];
-            vdp->in_vblank = false;
-            if (sys->dma_remaining != 0u) {
-                md_dma_line_update(sys, sys->line_mclk0);
-            }
+    uint16_t k = 1u;
+    while (k < MD_LINES_PER_FRAME) {
+        if (sys->lines_done < k) {
+            sys->lines_done = k;
+            md_line_events(sys, k);
         }
-        md_run_to(sys, sys->line_mclk0 + MD_MCLK_PER_LINE);
-    }
-
-    /* Active display, H-Int counted at the start of each line. */
-    for (uint16_t line = 0u; line < MD_ACTIVE_LINES; line++) {
-        sys->line_mclk0 = (int64_t)(MD_LINES_PER_FRAME - MD_ACTIVE_LINES + line) * MD_MCLK_PER_LINE;
-        vdp->scanline = line;
-        if (sys->dma_remaining != 0u) {
-            md_dma_line_update(sys, sys->line_mclk0);
+        uint16_t end = md_merge_end(sys, k);
+        if (end <= k + 1u) {
+            md_run_to(sys, (int64_t)(k + 1u) * MD_MCLK_PER_LINE);
+            k++;
+            continue;
         }
-        md_hint_line(sys);
-        md_run_to(sys, sys->line_mclk0 + MD_MCLK_PER_LINE);
+        sys->lazy_lines = true;
+        sys->lazy_end = end;
+        md_run_to(sys, (int64_t)end * MD_MCLK_PER_LINE);
+        md_catch_up_lines(sys);
+        sys->lazy_lines = false;
+        if (!sys->cpu.run_break) {
+            k = end;
+            continue;
+        }
+        /*
+         * A register write or DMA ended the slice. Finish the current line
+         * without the interrupt sample a new line would take, then go on
+         * line by line.
+         */
+        sys->cpu.run_break = false;
+        uint16_t cur = sys->lines_done;
+        sys->line_mclk0 = (int64_t)cur * MD_MCLK_PER_LINE;
+        vdp->scanline = (uint16_t)((MD_ACTIVE_LINES + cur) % MD_LINES_PER_FRAME);
+        sys->cpu.skip_entry_sample = true;
+        md_run_to(sys, (int64_t)(cur + 1u) * MD_MCLK_PER_LINE);
+        sys->cpu.skip_entry_sample = false;
+        k = (uint16_t)(cur + 1u);
     }
 
     /* Rebase so frame time stays small: same instant, next frame's origin. */

@@ -56,6 +56,53 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
     vdp->dma_started_type = ((vdp->code & 0x06u) != 0u) ? 0u : 1u;
     vdp->dma_started_len = len;
 
+    if ((vdp->code & 0x0Fu) == 0x01u && vdp->reg[15] == 2u && (vdp->addr & 1u) == 0u &&
+        ((base >= 0xE00000u && vdp->dma_wram != NULL) ||
+         (base < 0x400000u && vdp->dma_rom != NULL))) {
+        /* VRAM from ROM or work RAM in word steps: the same result, no calls. */
+        const bool from_wram = base >= 0xE00000u;
+        const uint8_t *rom = vdp->dma_rom;
+        const uint32_t rom_size = vdp->dma_rom_size;
+        const uint16_t satb = md_vdp_satb(vdp);
+        const uint32_t sat_end = (uint32_t)satb + ((vdp->reg[12] & 0x01u) ? 0x400u : 0x200u);
+        uint8_t *vram = vdp->vram;
+        uint16_t addr = vdp->addr;
+        for (uint32_t i = 0; i < len; i++) {
+            const uint32_t src = base | src_lo;
+            uint8_t hi;
+            uint8_t lo;
+            if (from_wram) {
+                const uint8_t *p = vdp->dma_wram + (src & 0xFFFEu);
+                hi = p[0];
+                lo = p[1];
+            } else if (src + 1u < rom_size) {
+                hi = rom[src];
+                lo = rom[src + 1u];
+            } else {
+                hi = (src < rom_size) ? rom[src] : 0xFFu;
+                lo = 0xFFu;
+            }
+            src_lo = (src_lo + 2u) & 0x1FFFEu;
+            vram[addr] = hi;
+            vram[addr + 1u] = lo;
+            const uint16_t tile = addr >> 5;
+            vdp->dirty_tiles[tile >> 5] |= (uint32_t)1u << (tile & 31u);
+            if (addr >= satb && (uint32_t)addr < sat_end) {
+                vdp->sat[(addr - satb) >> 1] = (uint16_t)(((uint16_t)hi << 8) | lo);
+                vdp->sat_dirty = true;
+            }
+            addr = (uint16_t)(addr + 2u);
+        }
+        vdp->addr = addr;
+        vdp->dma_bytes_total += 2u * (uint64_t)len;
+        vdp->reg[19] = 0u;
+        vdp->reg[20] = 0u;
+        vdp->reg[21] = (uint8_t)((src_lo >> 1) & 0xFFu);
+        vdp->reg[22] = (uint8_t)((src_lo >> 9) & 0xFFu);
+        vdp->code &= 0x0Fu;
+        return;
+    }
+
     for (uint32_t i = 0; i < len; i++) {
         uint32_t src_addr = base | (src_lo & 0x1FFFEu);
         uint16_t word = vdp->dma_read16 ? vdp->dma_read16(vdp->dma_ctx, src_addr) : 0u;
@@ -126,7 +173,12 @@ static void vdp_run_dma_fill(md_vdp_t *vdp, uint16_t val) {
     vdp->code &= 0x0Fu;
 }
 
-void md_vdp_init(md_vdp_t *vdp, md_vdp_dma_read16_fn dma_read16, void *dma_ctx) {
+void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],
+                 md_vdp_dma_read16_fn dma_read16, void *dma_ctx) {
+    vdp->vram = vram;
+    vdp->dma_rom = NULL;
+    vdp->dma_rom_size = 0u;
+    vdp->dma_wram = NULL;
     vdp->dma_read16 = dma_read16;
     vdp->dma_ctx = dma_ctx;
     md_vdp_reset(vdp);
@@ -135,8 +187,17 @@ void md_vdp_init(md_vdp_t *vdp, md_vdp_dma_read16_fn dma_read16, void *dma_ctx) 
 void md_vdp_reset(md_vdp_t *vdp) {
     md_vdp_dma_read16_fn dma_read16 = vdp->dma_read16;
     void *dma_ctx = vdp->dma_ctx;
+    uint8_t *vram = vdp->vram;
+    const uint8_t *dma_rom = vdp->dma_rom;
+    uint32_t dma_rom_size = vdp->dma_rom_size;
+    const uint8_t *dma_wram = vdp->dma_wram;
 
     memset(vdp, 0, sizeof(*vdp));
+    memset(vram, 0, MD_VRAM_SIZE);
+    vdp->vram = vram;
+    vdp->dma_rom = dma_rom;
+    vdp->dma_rom_size = dma_rom_size;
+    vdp->dma_wram = dma_wram;
     vdp->dma_read16 = dma_read16;
     vdp->dma_ctx = dma_ctx;
     vdp->status = 0x3600u;

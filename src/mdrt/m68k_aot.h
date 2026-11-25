@@ -53,8 +53,12 @@ static inline bool aot_irq_ready(const m68k_t *cpu) {
  * deadline before the next instruction checks it).
  */
 static inline bool aot_io_break(const m68k_t *cpu) {
-    return cpu->irq_event != 0u || cpu->io_refresh_shift != 0u ||
-           (!cpu->irq_on_run_only && aot_irq_ready(cpu));
+    /* Bitwise form of the conditions so translated code branches once. */
+    uint32_t mask = (cpu->sr >> 8) & 7u;
+    uint32_t lvl = cpu->irq_level;
+    uint32_t ready = (uint32_t)(lvl > mask) | (uint32_t)(lvl == 7u);
+    return ((uint32_t)cpu->irq_event | cpu->io_refresh_shift | (uint32_t)cpu->run_break |
+            (ready & (uint32_t)!cpu->irq_on_run_only)) != 0u;
 }
 
 /*
@@ -379,6 +383,83 @@ AOT_HELPER uint32_t aot_idx(const m68k_t *cpu, uint16_t ext) {
     return (uint32_t)disp + xval;
 }
 
+/*
+ * Closed-form LSL/LSR/ASL/ASR for one size (EXP-0023): result, then C and X
+ * from the last bit shifted out, V for ASL when the sign changed during the
+ * shift. A zero count clears C and keeps X.
+ */
+static inline uint32_t aot_shift_fast(
+    m68k_t *cpu, bool arith, bool left, uint32_t bits, uint32_t val, uint32_t n
+) {
+    const uint32_t mask = (bits == 32u) ? 0xFFFFFFFFu : ((1u << bits) - 1u);
+    const uint32_t msb = 1u << (bits - 1u);
+    val &= mask;
+    uint32_t res;
+    bool c = false;
+    bool v = false;
+    if (n == 0u) {
+        res = val;
+    } else if (left) {
+        if (n < bits) {
+            res = (val << n) & mask;
+            c = ((val >> (bits - n)) & 1u) != 0u;
+            if (arith) {
+                /* The top n+1 bits must all match for the sign to stay put. */
+                const uint32_t top = val >> (bits - n - 1u);
+                const uint32_t all = (n + 1u == 32u) ? 0xFFFFFFFFu : ((1u << (n + 1u)) - 1u);
+                v = top != 0u && top != all;
+            }
+        } else {
+            res = 0u;
+            c = (n == bits) && ((val & 1u) != 0u);
+            v = arith && val != 0u;
+        }
+    } else if (!arith) {
+        if (n < bits) {
+            res = val >> n;
+            c = ((val >> (n - 1u)) & 1u) != 0u;
+        } else {
+            res = 0u;
+            c = (n == bits) && ((val & msb) != 0u);
+        }
+    } else {
+        const bool neg = (val & msb) != 0u;
+        if (n < bits) {
+            res = (val >> n) | (neg ? (mask & ~(mask >> n)) : 0u);
+            c = ((val >> (n - 1u)) & 1u) != 0u;
+        } else {
+            res = neg ? mask : 0u;
+            c = neg;
+        }
+    }
+    uint16_t sr = (uint16_t)(cpu->sr & (uint16_t)~(AOT_SR_N | AOT_SR_Z | AOT_SR_V | AOT_SR_C));
+    if (n != 0u) {
+        sr = (uint16_t)((sr & (uint16_t)~AOT_SR_X) | (c ? (AOT_SR_X | AOT_SR_C) : 0u));
+    }
+    if (v) sr |= AOT_SR_V;
+    if ((res & msb) != 0u) sr |= AOT_SR_N;
+    if (res == 0u) sr |= AOT_SR_Z;
+    cpu->sr = sr;
+    return res;
+}
+
+#define AOT_SHIFT_FN(name, arith, left, bits)                                   \
+    AOT_HELPER uint32_t name(m68k_t *cpu, uint32_t val, uint32_t n) {           \
+        return aot_shift_fast(cpu, arith, left, bits, val, n);                  \
+    }
+AOT_SHIFT_FN(aot_lsl_b, false, true, 8u)
+AOT_SHIFT_FN(aot_lsl_w, false, true, 16u)
+AOT_SHIFT_FN(aot_lsl_l, false, true, 32u)
+AOT_SHIFT_FN(aot_lsr_b, false, false, 8u)
+AOT_SHIFT_FN(aot_lsr_w, false, false, 16u)
+AOT_SHIFT_FN(aot_lsr_l, false, false, 32u)
+AOT_SHIFT_FN(aot_asl_b, true, true, 8u)
+AOT_SHIFT_FN(aot_asl_w, true, true, 16u)
+AOT_SHIFT_FN(aot_asl_l, true, true, 32u)
+AOT_SHIFT_FN(aot_asr_b, true, false, 8u)
+AOT_SHIFT_FN(aot_asr_w, true, false, 16u)
+AOT_SHIFT_FN(aot_asr_l, true, false, 32u)
+
 AOT_HELPER uint32_t aot_shift(
     m68k_t *cpu, uint8_t type, bool left, uint8_t sz, uint32_t val, uint32_t count
 ) {
@@ -545,11 +626,50 @@ static inline void aot_trace(m68k_t *cpu, uint32_t pc, uint32_t cyc) {
         }                                          \
     } while (0)
 
+/*
+ * Cold path of the per-instruction check (cyc >= lim, lim = min(budget,
+ * rdl)) once the budget check has passed: charge a due refresh, then
+ * recompute lim.
+ */
+#define AOT_REFRESH_SLOW()                         \
+    do {                                           \
+        AOT_REFRESH();                             \
+        lim = (rdl < budget) ? rdl : budget;       \
+    } while (0)
+
+/*
+ * Charge the refresh delays due at the n instruction starts cyc + offs[k]
+ * of a block whose instructions before the last do not read the time, as
+ * AOT_REFRESH would at each start (EXP-0023). Returns (rdl << 32) | delay.
+ */
+AOT_HELPER uint64_t aot_refresh_block(
+    const m68k_t *cpu, uint32_t cyc, uint32_t rdl, const uint16_t *offs, uint32_t n
+) {
+    uint32_t extra = 0u;
+    for (uint32_t k = 0; k < n; k++) {
+        uint32_t at = cyc + offs[k] + extra;
+        if (at >= rdl) {
+            rdl = at + cpu->refresh_period;
+            extra += 2u;
+        }
+    }
+    return ((uint64_t)rdl << 32) | extra;
+}
+
+#define AOT_REFRESH_BLOCK(offs, n)                                  \
+    do {                                                            \
+        uint64_t aot_rb = aot_refresh_block(cpu, cyc, rdl, (offs), (n)); \
+        rdl = (uint32_t)(aot_rb >> 32);                             \
+        cyc += (uint32_t)aot_rb;                                    \
+        lim = (rdl < budget) ? rdl : budget;                        \
+    } while (0)
+
 /* Let one refresh pass when the variable part of a long instruction reaches it. */
 #define AOT_REFRESH_SKIP(var_cyc)                  \
     do {                                           \
         if (cyc + (var_cyc) >= rdl) {              \
             rdl += cpu->refresh_period;            \
+            lim = (rdl < budget) ? rdl : budget;   \
         }                                          \
     } while (0)
 

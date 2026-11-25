@@ -7,8 +7,11 @@
 
 typedef uint16_t (*md_vdp_dma_read16_fn)(void *ctx, uint32_t addr);
 
+enum { MD_VRAM_SIZE = 0x10000 };
+
 typedef struct md_vdp_t {
-    uint8_t vram[0x10000];
+    /* Caller-provided 64 KiB VRAM, so ports can place it (EXP-0023). */
+    uint8_t *vram;
     uint16_t cram[64];
     uint16_t vsram[40];
     uint16_t sat[512];
@@ -49,9 +52,18 @@ typedef struct md_vdp_t {
     /* 68k DMA source callback */
     md_vdp_dma_read16_fn dma_read16;
     void *dma_ctx;
+    /*
+     * Optional direct DMA sources with the same mapping as the callback:
+     * ROM below 0x400000 (0xFF past rom_size), 64 KiB work RAM mirrored from
+     * 0xE00000. When set, VRAM DMA runs as a tight loop (EXP-0023).
+     */
+    const uint8_t *dma_rom;
+    uint32_t dma_rom_size;
+    const uint8_t *dma_wram;
 } md_vdp_t;
 
-void md_vdp_init(md_vdp_t *vdp, md_vdp_dma_read16_fn dma_read16, void *dma_ctx);
+void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],
+                 md_vdp_dma_read16_fn dma_read16, void *dma_ctx);
 void md_vdp_reset(md_vdp_t *vdp);
 
 uint16_t md_vdp_ctrl_read16(md_vdp_t *vdp);

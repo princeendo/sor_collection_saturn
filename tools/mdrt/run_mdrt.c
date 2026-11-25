@@ -219,7 +219,8 @@ main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    md_system_init(sys, wram, rom, rom_size, is_japan);
+    static uint8_t vram[MD_VRAM_SIZE];
+    md_system_init(sys, wram, vram, rom, rom_size, is_japan);
 #ifdef MDRT_TRACE_HOOK
     g_trace_sys = sys;
     if (getenv("MDRT_TRACE_FILE") != NULL) {
@@ -318,7 +319,7 @@ main(int argc, char **argv)
         sys->cpu.faulted ? 1 : 0);
 
 #ifdef MDRT_PROFILE
-    static const char *const k_names[MDRT_PROF_SLOTS] = { "frame", "run", "aot", "idle", "step", "irq" };
+    static const char *const k_names[MDRT_PROF_SLOTS] = { "frame", "run", "aot", "idle", "step", "irq", "vdpw" };
     for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
         printf("profile %-5s calls %10lu  per frame %8.1f\n", k_names[i],
                (unsigned long)mdrt_profile.count[i], frame ? (double)mdrt_profile.count[i] / frame : 0.0);

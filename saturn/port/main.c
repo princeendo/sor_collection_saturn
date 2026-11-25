@@ -9,16 +9,19 @@
 #include "saturn_video.h"
 
 /*
- * Low WRAM holds CPU and VDP state and, from 0x00280000, the cartridge image
- * read from ROM.BIN on the disc at boot (EXP-0022). High WRAM keeps the
- * program, translated code and the 68k RAM buffer.
+ * Low WRAM holds the guest VRAM copy and, from 0x00280000, the cartridge
+ * image read from ROM.BIN on the disc at boot (EXP-0022). High WRAM keeps
+ * the program, translated code, the CPU/VDP state and the 68k RAM buffer,
+ * since the CPU state is stored to on almost every instruction (EXP-0023).
  */
-#define LOW_WRAM_MD_ADDR 0x00200000UL
+#define LOW_WRAM_VRAM_ADDR 0x00200000UL
 #define LOW_WRAM_ROM_ADDR 0x00280000UL
 #define LOW_WRAM_ROM_MAX 0x00080000UL
 
-_Static_assert(sizeof(md_system_t) <= LOW_WRAM_ROM_ADDR - LOW_WRAM_MD_ADDR,
-    "Low WRAM system state overlaps the cartridge image");
+_Static_assert(MD_VRAM_SIZE <= LOW_WRAM_ROM_ADDR - LOW_WRAM_VRAM_ADDR,
+    "Low WRAM VRAM overlaps the cartridge image");
+
+static md_system_t s_system __aligned(16);
 
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
@@ -187,6 +190,11 @@ bench_run(md_system_t *sys)
                 win->vblanks = g_vblank_count - vblank_start;
                 vblank_start = g_vblank_count;
                 w++;
+#ifdef MDRT_PROFILE
+                if (w == BENCH_WINDOWS - 1u) {
+                    memset(&mdrt_profile, 0, sizeof(mdrt_profile));
+                }
+#endif
             }
             if (sys->cpu.faulted) {
                 break;
@@ -218,12 +226,14 @@ bench_run(md_system_t *sys)
     }
 #ifdef MDRT_PROFILE
     static const char *const k_names[MDRT_PROF_SLOTS] = {
-        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  " };
-    dbgio_printf("\n  PROFILE  TICKS/F   CALLS/F\n");
+        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW " };
+    /* Profile counters cover the Stage 1 window only (reset at frame 1100). */
+    const uint32_t stage_frames = windows[BENCH_WINDOWS - 1].frames ? windows[BENCH_WINDOWS - 1].frames : 1u;
+    dbgio_printf("\n  STAGE1   TICKS/F   CALLS/F\n");
     for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
         dbgio_printf("  %s %8lu %8lu\n", k_names[i],
-            (unsigned long)(mdrt_profile.ticks[i] / frame),
-            (unsigned long)(mdrt_profile.count[i] / frame));
+            (unsigned long)(mdrt_profile.ticks[i] / stage_frames),
+            (unsigned long)(mdrt_profile.count[i] / stage_frames));
     }
 #endif
     dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n",
@@ -300,7 +310,7 @@ user_init(void)
 int
 main(void)
 {
-    md_system_t *const sys = (md_system_t *)LOW_WRAM_MD_ADDR;
+    md_system_t *const sys = &s_system;
     const uint8_t *const rom = (const uint8_t *)LOW_WRAM_ROM_ADDR;
     const uint32_t rom_size = load_rom();
     if (rom_size == 0u) {
@@ -317,7 +327,9 @@ main(void)
     bool japan_mode = false;
     (void)read_saturn_pad_as_md(1, &japan_mode);
 
-    md_system_init(sys, wram, rom, rom_size, japan_mode);
+    uint8_t *vram = (uint8_t *)LOW_WRAM_VRAM_ADDR;
+    __asm__("" : "+r"(vram)); /* a fixed address, not an object GCC can size */
+    md_system_init(sys, wram, vram, rom, rom_size, japan_mode);
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 #ifdef PORT_BENCH
     bench_run(sys);

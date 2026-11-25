@@ -104,8 +104,13 @@ highest section end and fails on overflow. `AOT_MAX_INSNS` (default 6,000)
 sets how many 68000 instructions are translated, seeded from the profiled
 entry points in `saturn/port/sor1_aot_profile.txt` (regenerate with
 `tools/m68k/profile_entries.py` from a `-DMDRT_TRACE_HOOK` trace). The
-default ends near `0x060CD9C0`. See
-[EXP-0022](../research/experiments/EXP-0022/README.md).
+translated blocks are grouped into region functions (EXP-0023). The
+default ends near `0x060E58B0`; the script fails unless at least 32 KiB of
+High WRAM stays free after the image, since an image at the limit did not
+boot. `AOT_OPT=Os` compiles the translated code for size (slower; kept for
+experiments). The 64 KiB VDP VRAM buffer sits in Low WRAM at
+`0x00200000`. See [EXP-0022](../research/experiments/EXP-0022/README.md)
+and [EXP-0023](../research/experiments/EXP-0023/README.md).
 
 `PORT_BENCH=1` builds the scripted-route benchmark `saturn-sor1-bench`;
 `MDRT_PROFILE=1` adds per-path timing to its report and

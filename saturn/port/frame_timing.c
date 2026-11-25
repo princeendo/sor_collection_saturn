@@ -72,7 +72,8 @@ static __attribute__((noinline, noclone)) sample_t
 measure(uint8_t *buffer)
 {
     md_system_t *const system = (md_system_t *)SYSTEM_ADDRESS;
-    md_system_init(system, buffer, rom_payload,
+    static uint8_t vram[MD_VRAM_SIZE];
+    md_system_init(system, buffer, vram, rom_payload,
         (uint32_t)(rom_payload_end - rom_payload), false);
     m68k_set_aot(&system->cpu, m68k_aot_run);
     vdp1_sync_wait();
@@ -105,7 +106,7 @@ measure(uint8_t *buffer)
     sample.instructions = (uint32_t)system->cpu.instructions;
     sample.dma_bytes = (uint32_t)system->vdp.dma_bytes_total;
     sample.digest = hash_bytes(UINT32_C(2166136261), buffer, MD_WRAM_SIZE);
-    sample.digest = hash_bytes(sample.digest, system->vdp.vram, sizeof(system->vdp.vram));
+    sample.digest = hash_bytes(sample.digest, system->vdp.vram, MD_VRAM_SIZE);
     sample.faulted = system->cpu.faulted;
     return sample;
 }

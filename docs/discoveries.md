@@ -238,3 +238,17 @@ code to the interpreter; seeding the translator with entry points from a
 host trace raised translated coverage of non-idle work from 67% to 98%.
 Video conversion takes under 650 ticks per frame once nametables update
 incrementally. See [EXP-0022](../research/experiments/EXP-0022/README.md).
+
+## D-025 — Translated-block overhead, not instruction work, dominated Saturn emulation time
+
+**Saturn emulator.** Stage 1 ran 872 translated blocks per frame averaging
+3.4 68000 instructions and about 650 SH-2 cycles each. Grouping blocks into
+regions of up to 400 instructions, where branches between them are `goto`s,
+cut region calls to 114 per frame and translated-code time from 4,208 to
+2,987 FRT/128 ticks per frame. In large SH-2 functions every
+per-instruction exit is a far jump; checking the budget and refresh
+deadline once per run of time-independent instructions kept the image
+within High WRAM. Stage 1 emulation now fits one refresh (3,686 of 3,729
+ticks); with video a guest frame takes 1.58 refreshes. Compiling the
+translated code with `-Os` was 12% slower. See
+[EXP-0023](../research/experiments/EXP-0023/README.md).

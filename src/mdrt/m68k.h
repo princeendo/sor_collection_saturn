@@ -74,6 +74,10 @@ struct m68k_s {
      * emulator does (EXP-0019).
      */
     bool irq_on_run_only;
+    /* Bus requests: end the current m68k_run after this instruction, and skip
+     * the interrupt sample at the start of the next run (EXP-0023). */
+    bool run_break;
+    bool skip_entry_sample;
     uint8_t irq_event;
     uint8_t irq_delay_level;
     bool irq_in_delay;

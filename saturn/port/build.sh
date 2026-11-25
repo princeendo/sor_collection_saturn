@@ -65,6 +65,12 @@ fi
 # shellcheck disable=SC2086
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
     "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" $profile_args
+# AOT_OPT=Os compiles the translated code for size (EXP-0023 experiment).
+if [ "${AOT_OPT:-}" = Os ]; then
+    sed -i.bak 's/#pragma GCC optimize ("no-reorder-blocks")/#pragma GCC optimize ("Os")/' \
+        "$output_dir/aot_gen.c"
+    rm -f "$output_dir/aot_gen.c.bak"
+fi
 
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
@@ -94,12 +100,14 @@ docker run --rm --platform=linux/amd64 --network=none \
         make build NOCOLOR=1
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A "build/$PROGRAM.elf"
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-readelf" -l "build/$PROGRAM.elf"
-        # Fail if any High WRAM section ends past 0x06100000 (the linker does not check).
+        # Fail unless High WRAM sections end at least 32 KiB below 0x06100000:
+        # the linker does not check, and Yaul needs heap space after .bss
+        # (an image at the limit did not boot; one with 1.6 KiB left hung).
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A -d "build/$PROGRAM.elf" | awk '"'"'
             $3 >= 100663296 && $3 < 101711872 { end = $3 + $2; if (end > max) max = end }
             END {
-                printf "High WRAM end: 0x%08X (limit 0x06100000)\n", max
-                if (max > 101711872) { print "High WRAM overflow" > "/dev/stderr"; exit 1 }
+                printf "High WRAM end: 0x%08X (limit 0x060F8000)\n", max
+                if (max > 101679104) { print "High WRAM overflow" > "/dev/stderr"; exit 1 }
             }'"'"' 
         rm -f ./rom.bin
     '

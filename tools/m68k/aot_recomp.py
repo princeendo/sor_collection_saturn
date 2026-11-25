@@ -283,6 +283,17 @@ def _ea_read_expr(loc: EaLoc, sz: int) -> str:
             return f"cpu->a[{loc.reg}]"
         return f"(cpu->a[{loc.reg}] & {SZ_MASK[sz]})"
     if loc.kind == "mem":
+        direct = _direct_mem(loc, sz)
+        if direct is not None:
+            base, off = direct
+            if sz == 1:
+                return f"(uint32_t){base}[0x{off:05X}u]"
+            if sz == 2:
+                return f"(uint32_t)aot_be_r16({base} + 0x{off:05X}u)"
+            return (
+                f"(((uint32_t)aot_be_r16({base} + 0x{off:05X}u) << 16) | "
+                f"aot_be_r16({base} + 0x{off + 2:05X}u))"
+            )
         if loc.may_touch_mmio:
             fnx = {1: "aot_r8x", 2: "aot_r16x", 4: "aot_r32x"}[sz]
             return f"AOT_RX({fnx}(cpu, {loc.addr_expr}, cyc))"
@@ -311,9 +322,45 @@ def _ea_write_stmt(loc: EaLoc, sz: int, val_expr: str) -> str:
                 f"(uint32_t)(int32_t)(int16_t)(({val_expr}) & 0xFFFFu);"
             )
         return f"cpu->a[{loc.reg}] = ({val_expr});"
+    direct = _direct_mem(loc, sz)
+    if direct is not None and direct[0] == "cpu->bus.fast_wram":
+        base, off = direct
+        if sz == 1:
+            return f"{base}[0x{off:04X}u] = (uint8_t)({val_expr});"
+        if sz == 2:
+            return f"aot_be_w16({base} + 0x{off:04X}u, (uint16_t)({val_expr}));"
+        return (
+            f"{{ const uint32_t aot_v = ({val_expr}); "
+            f"aot_be_w16({base} + 0x{off:04X}u, (uint16_t)(aot_v >> 16)); "
+            f"aot_be_w16({base} + 0x{off + 2:04X}u, (uint16_t)aot_v); }}"
+        )
     fn = {1: "aot_w8", 2: "aot_w16", 4: "aot_w32"}[sz]
     cast = SZ_CTYPE[sz]
     return f"cyc = {fn}(cpu, {loc.addr_expr}, ({cast})({val_expr}), cyc);"
+
+
+_ROM_SIZE: list[int] = [0]
+
+
+def _direct_mem(loc: EaLoc, sz: int) -> tuple[str, int] | None:
+    """Base pointer and offset for an absolute work RAM or ROM address.
+
+    The runtime always supplies fast_wram and fast_rom with the AOT (EXP-0023),
+    so constant addresses there need no helper call.
+    """
+    if loc.kind != "mem" or loc.mode != 7 or loc.reg not in (0, 1):
+        return None
+    addr = int(loc.addr_expr[:-1], 16) & 0x00FFFFFF
+    if sz > 1 and (addr & 1) != 0:
+        return None  # odd word/long access: keep the helper's behavior
+    if addr >= 0xE00000:
+        off = addr & 0xFFFF
+        if off + sz > 0x10000:
+            return None
+        return "cpu->bus.fast_wram", off
+    if addr + sz <= _ROM_SIZE[0]:
+        return "cpu->bus.fast_rom", addr
+    return None
 
 
 # Condition codes as C expressions on cpu->sr (C=1, V=2, Z=4, N=8).
@@ -347,6 +394,15 @@ def _idx_expr(ext: int) -> str:
     disp = ext & 0xFF
     disp_s = disp - 256 if disp >= 128 else disp
     return f"({xval} + 0x{disp_s & 0xFFFFFFFF:08X}u)"
+
+
+def _shift_call(stype: int, left: bool, sz: int, val: str, count: str) -> str:
+    """Shift helper call: closed form for LSx/ASx, generic for rotates."""
+    if stype in (0, 1):
+        kind = ("as" if stype == 0 else "ls") + ("l" if left else "r")
+        return f"aot_{kind}_{SZ_SUFFIX[sz]}(cpu, {val}, {count})"
+    side = "true" if left else "false"
+    return f"aot_shift(cpu, {stype}u, {side}, {sz}u, {val}, {count})"
 
 
 def _cond(cc: int) -> str:
@@ -1408,9 +1464,7 @@ def _decode_group_e(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
         lines = list(loc.setup_lines)
         lines.append(f"uint32_t {pfx}_v = {_ea_read_expr(loc, 2)};")
         lines.append(
-            f"uint32_t {pfx}_r = aot_shift(cpu, {stype}u, "
-            f"{'true' if left else 'false'}, "
-            f"2u, {pfx}_v, 1u);"
+            f"uint32_t {pfx}_r = " + _shift_call(stype, left, 2, f"{pfx}_v", "1u") + ";"
         )
         lines.append(_ea_write_stmt(loc, 2, f"{pfx}_r"))
         cyc = 8 + ea_time(loc.mode, loc.reg, 2)
@@ -1430,9 +1484,9 @@ def _decode_group_e(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
         creg = (op >> 9) & 7
         lines = [
             f"uint32_t {pfx}_cnt = cpu->d[{creg}] & 63u;",
-            f"uint32_t {pfx}_r = aot_shift(cpu, {stype}u, "
-            f"{'true' if left else 'false'}, "
-            f"{sz}u, {_ea_read_expr(dloc, sz)}, {pfx}_cnt);",
+            f"uint32_t {pfx}_r = "
+            + _shift_call(stype, left, sz, _ea_read_expr(dloc, sz), f"{pfx}_cnt")
+            + ";",
             _ea_write_stmt(dloc, sz, f"{pfx}_r"),
             f"if ({pfx}_cnt != 0u) AOT_REFRESH_SKIP(2u * {pfx}_cnt);",
             f"cyc += {base_cyc}u + 2u * {pfx}_cnt;",
@@ -1446,8 +1500,9 @@ def _decode_group_e(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
         imm_cnt = 8
     cyc = base_cyc + 2 * imm_cnt
     lines = [
-        f"uint32_t {pfx}_r = aot_shift(cpu, {stype}u, {'true' if left else 'false'}, "
-        f"{sz}u, {_ea_read_expr(dloc, sz)}, {imm_cnt}u);",
+        f"uint32_t {pfx}_r = "
+        + _shift_call(stype, left, sz, _ea_read_expr(dloc, sz), f"{imm_cnt}u")
+        + ";",
         _ea_write_stmt(dloc, sz, f"{pfx}_r"),
     ]
     return DecodedInsn(pc, 2, op, lines, cyc, f"{cyc}u", [], True, False)
@@ -1613,11 +1668,29 @@ def build_blocks(
 
 
 def _emit_insn_lines(
-    insn: DecodedInsn, out: list[str], indent: str, *, in_self_loop: bool = False
+    insn: DecodedInsn,
+    out: list[str],
+    indent: str,
+    *,
+    in_self_loop: bool = False,
+    budget_exit: str | None = None,
+    checked: bool = True,
 ) -> None:
+    """Emit one instruction. budget_exit is the statement that leaves the
+    block when the cycle budget is spent before it ("goto out" or "break").
+    Unchecked instructions belong to a block checked once at its entry."""
     lines = insn.loop_lines if in_self_loop and insn.loop_lines is not None else insn.lines
     out.append(f"{indent}AOT_TRACE(0x{insn.pc:06X}u);")
-    out.append(f"{indent}AOT_REFRESH();")
+    # One compare against min(budget, refresh deadline) on the hot path.
+    if not checked:
+        pass
+    elif budget_exit is not None:
+        out.append(
+            f"{indent}if (cyc >= lim) {{ if (cyc >= budget) "
+            f"{{ exit_pc = 0x{insn.pc:08X}u; {budget_exit}; }} AOT_REFRESH_SLOW(); }}"
+        )
+    else:
+        out.append(f"{indent}if (cyc >= lim) AOT_REFRESH_SLOW();")
     if lines:
         out.append(f"{indent}{{")
         for line in lines:
@@ -1625,72 +1698,184 @@ def _emit_insn_lines(
         out.append(f"{indent}}}")
     if insn.fixed_cycles is not None:
         out.append(f"{indent}cyc += {insn.fixed_cycles}u;")
-    out.append(f"{indent}insns++;")
+    if checked:
+        out.append(f"{indent}insns++;")
 
 
-def _emit_block_fn(block: BasicBlock) -> list[str]:
-    out: list[str] = []
-    out.append(
-        f"static uint32_t blk_{block.entry_pc:06x}(m68k_t *cpu, uint32_t budget) {{"
+def _segment_ends(insn: DecodedInsn) -> bool:
+    """True when an instruction must end a check segment: it reads the time
+    (MMIO), takes a variable number of cycles, or lets a refresh pass inside
+    itself (MOVEM's AOT_REFRESH_SKIP)."""
+    return (
+        insn.fixed_cycles is None
+        or insn.may_touch_mmio
+        or any("AOT_REFRESH" in line for line in (insn.loop_lines or ()) + tuple(insn.lines))
     )
+
+
+def _segments(block: BasicBlock) -> list[list[DecodedInsn]]:
+    """Split a block into runs checked once at their start (EXP-0023): no
+    instruction before a run's last one reads the time, so refresh delays
+    due at any of its starts can be charged up front."""
+    segs: list[list[DecodedInsn]] = [[]]
+    for insn in block.insns:
+        segs[-1].append(insn)
+        if _segment_ends(insn):
+            segs.append([])
+    return [seg for seg in segs if seg]
+
+
+def _start_offsets(seg: list[DecodedInsn]) -> list[int]:
+    offs = [0]
+    for insn in seg[:-1]:
+        assert insn.fixed_cycles is not None
+        offs.append(offs[-1] + insn.fixed_cycles)
+    return offs
+
+
+# Blocks joined into one C function so branches between them are gotos
+# (EXP-0023). Larger regions save more dispatch but compile into larger,
+# slower-to-allocate functions.
+MAX_REGION_INSNS = 400
+
+
+def _block_successors(block: BasicBlock) -> list[int]:
+    """Possible next PCs after a block's last instruction, including the
+    return address of a call (reached later through RTS)."""
+    last = block.insns[-1]
+    succ = list(last.static_targets)
+    if last.branch_target is not None:
+        succ.append(last.branch_target)
+    succ.append((last.pc + last.length) & 0x00FFFFFF)
+    return list(dict.fromkeys(succ))
+
+
+def build_regions(blocks: list[BasicBlock], max_insns: int = MAX_REGION_INSNS) -> list[list[int]]:
+    """Group block indices into regions by breadth-first growth along
+    successor edges, in block order (hottest first)."""
+    by_entry = {blk.entry_pc: i for i, blk in enumerate(blocks)}
+    region_of: dict[int, int] = {}
+    regions: list[list[int]] = []
+    for start in range(len(blocks)):
+        if start in region_of:
+            continue
+        rid = len(regions)
+        members: list[int] = []
+        size = 0
+        queue = deque([start])
+        while queue:
+            bi = queue.popleft()
+            if bi in region_of:
+                continue
+            n = len(blocks[bi].insns)
+            if members and size + n > max_insns:
+                continue
+            region_of[bi] = rid
+            members.append(bi)
+            size += n
+            for tgt in _block_successors(blocks[bi]):
+                ti = by_entry.get(tgt)
+                if ti is not None and ti not in region_of:
+                    queue.append(ti)
+        regions.append(members)
+    return regions
+
+
+def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int]) -> list[str]:
+    out: list[str] = []
+    in_region = {blocks[bi].entry_pc for bi in members}
+    for bi in members:
+        for seg in _segments(blocks[bi]):
+            if len(seg) > 1:
+                offs = ", ".join(f"{o}u" for o in _start_offsets(seg))
+                name = f"k_off_{blocks[bi].entry_pc:06x}_{seg[0].pc:06x}"
+                out.append(f"static const uint16_t {name}[] = {{ {offs} }};")
+    out.append(f"static uint32_t rgn_{rid}(m68k_t *cpu, uint32_t budget, uint32_t lab) {{")
     out.append("    uint32_t cyc = 0u;")
     out.append("    uint32_t rdl = aot_refresh_window(cpu);")
-    if any(insn.may_touch_mmio for insn in block.insns):
+    out.append("    uint32_t lim = (rdl < budget) ? rdl : budget;")
+    if any(insn.may_touch_mmio for bi in members for insn in blocks[bi].insns):
         out.append("    uint64_t aot_t = 0u;")
         out.append("    (void)aot_t;")
     out.append("    uint32_t insns = 0u;")
-    out.append(f"    uint32_t exit_pc = 0x{block.entry_pc:08X}u;")
-
-    if block.is_self_loop:
-        out.append("    for (;;) {")
-        indent = "        "
-        for idx, insn in enumerate(block.insns):
-            if idx > 0 or len(block.insns) > 1:
-                out.append(
-                    f"{indent}if (cyc >= budget) "
-                    f"{{ exit_pc = 0x{insn.pc:08X}u; break; }}"
+    out.append("    uint32_t exit_pc = 0u;")
+    out.append("    goto dispatch;")
+    indent = "    "
+    for bi in members:
+        block = blocks[bi]
+        out.append(f"blk_{block.entry_pc:06x}:")
+        for seg in _segments(block):
+            n = len(seg)
+            first = seg[0]
+            if n == 1:
+                _emit_insn_lines(
+                    first, out, indent, in_self_loop=block.is_self_loop, budget_exit="goto out"
                 )
-            _emit_insn_lines(insn, out, indent, in_self_loop=True)
-            if idx + 1 < len(block.insns):
-                if insn.may_touch_mmio:
-                    npc = (insn.pc + insn.length) & 0x00FFFFFF
-                    out.append(
-                        f"{indent}if (aot_io_break(cpu)) "
-                        f"{{ exit_pc = 0x{npc:08X}u; break; }}"
-                    )
             else:
+                # The run's last instruction starts at cyc + last_off; at most
+                # one refresh per instruction adds 2 cycles each. A run that
+                # may reach the budget is left to the interpreter (the
+                # dispatcher returns 0 when it makes no progress); refresh
+                # delays due in the run are charged here.
+                last_off = _start_offsets(seg)[-1]
+                out.append(f"{indent}if (cyc + {last_off}u >= lim) {{")
                 out.append(
-                    f"{indent}if (exit_pc != 0x{block.entry_pc:08X}u || "
-                    "aot_io_break(cpu) || cyc >= budget) break;"
+                    f"{indent}    if (cyc + {last_off + 2 * n}u >= budget) "
+                    f"{{ exit_pc = 0x{first.pc:08X}u; goto out; }}"
                 )
-        out.append("    }")
-    else:
-        indent = "    "
-        used_out = False
-        for idx, insn in enumerate(block.insns):
-            if idx > 0:
-                used_out = True
                 out.append(
-                    f"{indent}if (cyc >= budget) "
-                    f"{{ exit_pc = 0x{insn.pc:08X}u; goto out; }}"
+                    f"{indent}    AOT_REFRESH_BLOCK(k_off_{block.entry_pc:06x}_{first.pc:06x}, {n}u);"
                 )
-            _emit_insn_lines(insn, out, indent)
-            if idx + 1 < len(block.insns) and insn.may_touch_mmio:
-                used_out = True
-                npc = (insn.pc + insn.length) & 0x00FFFFFF
+                out.append(f"{indent}}}")
+                for insn in seg:
+                    _emit_insn_lines(
+                        insn, out, indent, in_self_loop=block.is_self_loop, checked=False
+                    )
+                out.append(f"{indent}insns += {n}u;")
+            tail = seg[-1]
+            if tail is not block.insns[-1] and tail.may_touch_mmio:
+                npc = (tail.pc + tail.length) & 0x00FFFFFF
                 out.append(
-                    f"{indent}if (aot_io_break(cpu)) "
-                    f"{{ exit_pc = 0x{npc:08X}u; goto out; }}"
+                    f"{indent}if (aot_io_break(cpu)) {{ exit_pc = 0x{npc:08X}u; goto out; }}"
                 )
-        if not used_out:
-            out.append("    (void)budget;")
         last = block.insns[-1]
+        # Only MMIO accesses change the break conditions: SR writes and RTE
+        # are never translated, and earlier MMIO instructions check after
+        # themselves.
+        brk = f"{indent}if (aot_io_break(cpu)) goto out;" if last.may_touch_mmio else None
         if last.fallthrough:
             next_pc = (last.pc + last.length) & 0x00FFFFFF
-            out.append(f"    exit_pc = 0x{next_pc:08X}u;")
-        if used_out:
-            out.append("out:")
-
+            out.append(f"{indent}exit_pc = 0x{next_pc:08X}u;")
+            if next_pc in in_region:
+                if brk:
+                    out.append(brk)
+                out.append(f"{indent}goto blk_{next_pc:06x};")
+            else:
+                out.append(f"{indent}goto out;")
+            continue
+        targets = [t for t in _block_successors(block) if t in in_region]
+        if targets and brk:
+            out.append(brk)
+        for tgt in targets:
+            out.append(f"{indent}if (exit_pc == 0x{tgt:08X}u) goto blk_{tgt:06x};")
+        out.append(f"{indent}goto next;")
+    # Dynamic exits (returns, jumps through registers or tables) stay in the
+    # region when the target block is one of its members.
+    if any(line.endswith("goto next;") for line in out):
+        out.append("next:")
+        out.append("    if (aot_io_break(cpu)) goto out;")
+        out.append("    {")
+        out.append("        uint32_t idx = aot_lookup_idx(exit_pc);")
+        out.append(f"        if (idx == 0u || k_blk_rgn[idx - 1u] != {rid}u) goto out;")
+        out.append("        lab = k_blk_lab[idx - 1u];")
+        out.append("    }")
+    out.append("dispatch:")
+    out.append("    switch (lab) {")
+    for li, bi in enumerate(members):
+        out.append(f"    case {li}u: goto blk_{blocks[bi].entry_pc:06x};")
+    out.append("    default: break;")
+    out.append("    }")
+    out.append("out:")
     out.append("    return aot_finish(cpu, exit_pc, cyc, insns, rdl);")
     out.append("}")
     return out
@@ -1705,6 +1890,7 @@ def generate_aot_c(
 ) -> tuple[str, AotStats]:
     """Translate discovered ROM blocks into standalone portable C11 source."""
     rom = RomReader(rom_data)
+    _ROM_SIZE[0] = rom.size
     static_seeds = _discover_seeds(rom, seeds or [])
     # Profiled entry points come first, hottest first, so the budget covers them.
     ordered = [p for p in (profile or []) if 0 <= p < rom.size and (p & 1) == 0]
@@ -1720,24 +1906,20 @@ def generate_aot_c(
         "#endif",
         '#include "m68k_aot.h"',
         "",
-        "typedef uint32_t (*aot_block_fn)(m68k_t *cpu, uint32_t budget);",
+        "typedef uint32_t (*aot_region_fn)(m68k_t *cpu, uint32_t budget, uint32_t lab);",
         "",
     ]
 
-    for blk in blocks:
-        lines.extend(_emit_block_fn(blk))
-        lines.append("")
+    regions = build_regions(blocks)
+    blk_rgn = [0] * len(blocks)
+    blk_lab = [0] * len(blocks)
+    for rid, members in enumerate(regions):
+        for li, bi in enumerate(members):
+            blk_rgn[bi] = rid
+            blk_lab[bi] = li
 
-    # Emit compact 2-level 256-byte page lookup table covering the ROM image.
+    # Two-level 256-byte page lookup from PC to block index (1-based).
     num_pages = max(1, (rom.size + 255) // 256)
-    lines.append("static const aot_block_fn k_blocks[] = {")
-    for blk in blocks:
-        lines.append(f"    blk_{blk.entry_pc:06x},")
-    if not blocks:
-        lines.append("    NULL,")
-    lines.append("};")
-    lines.append("")
-
     pages_map: dict[int, list[int]] = {}
     for idx, blk in enumerate(blocks, start=1):
         p = blk.entry_pc >> 8
@@ -1768,28 +1950,53 @@ def generate_aot_c(
     lines.append("};")
     lines.append("")
 
+    for name, vals in (("k_blk_rgn", blk_rgn), ("k_blk_lab", blk_lab)):
+        lines.append(f"static const uint16_t {name}[{max(1, len(blocks))}] = {{")
+        for i in range(0, max(1, len(vals)), 16):
+            chunk = vals[i : i + 16] or [0]
+            lines.append("    " + ", ".join(str(v) for v in chunk) + ",")
+        lines.append("};")
+        lines.append("")
+
     lines.extend(
         [
-            "static inline aot_block_fn aot_lookup(uint32_t pc) {",
-            "    if ((pc & 1u) != 0u) return NULL;",
+            "static inline uint32_t aot_lookup_idx(uint32_t pc) {",
+            "    if ((pc & 1u) != 0u) return 0u;",
             "    uint32_t p = pc >> 8;",
-            "    if (p >= AOT_NUM_PAGES) return NULL;",
+            "    if (p >= AOT_NUM_PAGES) return 0u;",
             "    uint16_t dir = k_page_dir[p];",
-            "    if (dir == 0u) return NULL;",
-            "    uint16_t idx = k_pages[dir - 1u][(pc >> 1) & 127u];",
-            "    return (idx != 0u) ? k_blocks[idx - 1u] : NULL;",
+            "    if (dir == 0u) return 0u;",
+            "    return k_pages[dir - 1u][(pc >> 1) & 127u];",
             "}",
             "",
+        ]
+    )
+
+    for rid, members in enumerate(regions):
+        lines.extend(_emit_region_fn(rid, blocks, members))
+        lines.append("")
+
+    lines.append("static const aot_region_fn k_regions[] = {")
+    for rid in range(len(regions)):
+        lines.append(f"    rgn_{rid},")
+    if not regions:
+        lines.append("    NULL,")
+    lines.append("};")
+    lines.append("")
+
+    lines.extend(
+        [
             "uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles) {",
             "    const uint64_t start = cpu->cycles;",
             "    const uint64_t end = start + max_cycles;",
             "    while (cpu->cycles < end && !cpu->faulted && "
             "!cpu->stopped && !aot_io_break(cpu)) {",
-            "        aot_block_fn fn = aot_lookup(cpu->pc & 0x00FFFFFFu);",
-            "        if (fn == NULL) {",
+            "        uint32_t idx = aot_lookup_idx(cpu->pc & 0x00FFFFFFu);",
+            "        if (idx == 0u) {",
             "            break;",
             "        }",
-            "        if (fn(cpu, (uint32_t)(end - cpu->cycles)) == 0u) {",
+            "        if (k_regions[k_blk_rgn[idx - 1u]](cpu, (uint32_t)(end - cpu->cycles),",
+            "                                          k_blk_lab[idx - 1u]) == 0u) {",
             "            break;",
             "        }",
             "    }",

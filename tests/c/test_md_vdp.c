@@ -7,6 +7,8 @@
 #include "md_render.h"
 #include "md_vdp.h"
 
+static uint8_t g_vram[MD_VRAM_SIZE];
+
 typedef struct {
     uint16_t words[256];
 } test_dma_src_t;
@@ -15,6 +17,26 @@ static uint16_t test_dma_read16(void *ctx, uint32_t addr) {
     const test_dma_src_t *src = (const test_dma_src_t *)ctx;
     uint32_t idx = (addr >> 1) & 0xFFu;
     return src->words[idx];
+}
+
+/* Direct-source DMA parity (EXP-0023): ROM and work RAM mapped as md_bus does. */
+static uint8_t g_vram2[MD_VRAM_SIZE];
+static uint8_t g_rom[0x20003];
+static uint8_t g_wram[0x10000];
+
+static uint16_t test_bus_read16(void *ctx, uint32_t addr) {
+    (void)ctx;
+    uint32_t a = addr & 0xFFFFFEu;
+    if (a < 0x400000u) {
+        uint8_t hi = (a < sizeof(g_rom)) ? g_rom[a] : 0xFFu;
+        uint8_t lo = ((a + 1u) < sizeof(g_rom)) ? g_rom[a + 1u] : 0xFFu;
+        return (uint16_t)(((uint16_t)hi << 8) | lo);
+    }
+    if (a >= 0xE00000u) {
+        uint16_t off = (uint16_t)(a & 0xFFFEu);
+        return (uint16_t)(((uint16_t)g_wram[off] << 8) | g_wram[off + 1u]);
+    }
+    return 0u;
 }
 
 static void vdp_set_reg(md_vdp_t *vdp, uint8_t reg, uint8_t val) {
@@ -74,7 +96,7 @@ static void assert_pixel_at(const uint8_t *rgb,
 
 static void test_registers_and_getters(void) {
     md_vdp_t vdp;
-    md_vdp_init(&vdp, NULL, NULL);
+    md_vdp_init(&vdp, g_vram, NULL, NULL);
 
     vdp_set_reg(&vdp, 1, 0x44);  /* Display on, V28 */
     vdp_set_reg(&vdp, 2, 0x30);  /* NTAB = 0xC000 */
@@ -102,7 +124,7 @@ static void test_registers_and_getters(void) {
 
 static void test_vram_cram_vsram_and_sat_mirror(void) {
     md_vdp_t vdp;
-    md_vdp_init(&vdp, NULL, NULL);
+    md_vdp_init(&vdp, g_vram, NULL, NULL);
 
     vdp_set_reg(&vdp, 12, 0x81); /* H40 */
     vdp_set_reg(&vdp, 5, 0x7C);  /* SATB = 0xF800 */
@@ -165,7 +187,7 @@ static void test_dma_68k_fill_and_copy(void) {
         dma_src.words[i] = (uint16_t)(0x1000u + i);
     }
 
-    md_vdp_init(&vdp, test_dma_read16, &dma_src);
+    md_vdp_init(&vdp, g_vram, test_dma_read16, &dma_src);
     vdp_set_reg(&vdp, 12, 0x81); /* H40 */
     vdp_set_reg(&vdp, 5, 0x7E);  /* SATB = 0xFC00 */
     vdp_set_reg(&vdp, 15, 2);
@@ -226,7 +248,7 @@ static void test_status_and_hv(void) {
     md_vdp_t vdp;
     uint16_t st;
 
-    md_vdp_init(&vdp, NULL, NULL);
+    md_vdp_init(&vdp, g_vram, NULL, NULL);
     vdp.vint_pending = true;
     vdp.in_vblank = true;
     vdp.in_hblank = true;
@@ -254,7 +276,7 @@ static void test_render_planes_window_scroll_and_sprites(void) {
     uint8_t *rgb = (uint8_t *)calloc(320u * 224u * 3u, 1u);
     assert(rgb != NULL);
 
-    md_vdp_init(&vdp, NULL, NULL);
+    md_vdp_init(&vdp, g_vram, NULL, NULL);
     vdp_set_reg(&vdp, 2, 0x30);  /* NTAB = 0xC000 */
     vdp_set_reg(&vdp, 3, 0x28);  /* NTWB = 0xA000 */
     vdp_set_reg(&vdp, 4, 0x07);  /* NTBB = 0xE000 */
@@ -402,7 +424,70 @@ static void test_render_planes_window_scroll_and_sprites(void) {
     free(rgb);
 }
 
+static void dma_case(md_vdp_t *vdp, uint32_t src, uint16_t len, uint16_t dst, uint8_t step) {
+    vdp_set_reg(vdp, 15, step);
+    vdp_set_reg(vdp, 19, (uint8_t)(len & 0xFFu));
+    vdp_set_reg(vdp, 20, (uint8_t)(len >> 8));
+    vdp_set_reg(vdp, 21, (uint8_t)((src >> 1) & 0xFFu));
+    vdp_set_reg(vdp, 22, (uint8_t)((src >> 9) & 0xFFu));
+    vdp_set_reg(vdp, 23, (uint8_t)((src >> 17) & 0x7Fu));
+    vdp_set_cmd(vdp, 0x21u, dst);
+}
+
+static void test_direct_dma_matches_callback(void) {
+    static const struct {
+        uint32_t src;
+        uint16_t len;
+        uint16_t dst;
+        uint8_t step;
+    } cases[] = {
+        {0x000100u, 0x0040u, 0x0000u, 2u}, /* ROM to tiles */
+        {0x01FFF0u, 0x0010u, 0xFBF0u, 2u}, /* 128 KiB source wrap, into the SAT */
+        {0x020000u, 0x0008u, 0xFFF8u, 2u}, /* odd ROM end and past it, VRAM wrap */
+        {0xFF0000u, 0x0200u, 0xFC00u, 2u}, /* work RAM, whole SAT */
+        {0xFFFFF0u, 0x0010u, 0x4000u, 2u}, /* work RAM wrap */
+        {0xFF8000u, 0x0020u, 0x2001u, 2u}, /* odd VRAM address: callback path */
+        {0xFF8000u, 0x0020u, 0x3000u, 4u}, /* other step: callback path */
+        {0x500000u, 0x0004u, 0x5000u, 2u}, /* unmapped: callback path */
+    };
+    for (uint32_t i = 0; i < sizeof(g_rom); i++) {
+        g_rom[i] = (uint8_t)(i * 7u + (i >> 8));
+    }
+    for (uint32_t i = 0; i < sizeof(g_wram); i++) {
+        g_wram[i] = (uint8_t)(i * 13u + 5u);
+    }
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    assert(a != NULL && b != NULL);
+    md_vdp_init(a, g_vram, test_bus_read16, NULL);
+    md_vdp_init(b, g_vram2, test_bus_read16, NULL);
+    b->dma_rom = g_rom;
+    b->dma_rom_size = sizeof(g_rom);
+    b->dma_wram = g_wram;
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        vdp_set_reg(v, 1, 0x54);
+        vdp_set_reg(v, 12, 0x81);
+        vdp_set_reg(v, 5, 0x7E); /* SATB = 0xFC00 */
+    }
+    for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
+        dma_case(a, cases[c].src, cases[c].len, cases[c].dst, cases[c].step);
+        dma_case(b, cases[c].src, cases[c].len, cases[c].dst, cases[c].step);
+        assert(memcmp(g_vram, g_vram2, MD_VRAM_SIZE) == 0);
+        assert(memcmp(a->sat, b->sat, sizeof(a->sat)) == 0);
+        assert(memcmp(a->dirty_tiles, b->dirty_tiles, sizeof(a->dirty_tiles)) == 0);
+        assert(memcmp(a->reg, b->reg, sizeof(a->reg)) == 0);
+        assert(a->addr == b->addr && a->code == b->code);
+        assert(a->sat_dirty == b->sat_dirty);
+        assert(a->dma_bytes_total == b->dma_bytes_total);
+        assert(a->dma_started_len == b->dma_started_len);
+    }
+    free(a);
+    free(b);
+}
+
 int main(void) {
+    test_direct_dma_matches_callback();
     test_registers_and_getters();
     test_vram_cram_vsram_and_sat_mirror();
     test_dma_68k_fill_and_copy();

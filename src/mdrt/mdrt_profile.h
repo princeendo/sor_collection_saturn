@@ -15,6 +15,7 @@ enum {
     MDRT_PROF_IDLE,    /* idle-loop fast-forward */
     MDRT_PROF_STEP,    /* interpreted instructions */
     MDRT_PROF_IRQ,     /* interrupt entry */
+    MDRT_PROF_VDPW,    /* VDP port writes, including DMA they start */
     MDRT_PROF_SLOTS
 };
 

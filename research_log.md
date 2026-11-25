@@ -306,3 +306,13 @@ helpers took Stage 1 from 5.26 to 3.28 Saturn refreshes per frame. A
 profile shows translated code, per-scanline overhead and the idle
 fast-forward as the main costs; video conversion is under 650 ticks per
 frame. No 4 MB cart is needed so far.
+
+Continued in [EXP-0023](research/experiments/EXP-0023/README.md).
+Merging event-free scanlines into one slice, moving system state to High
+WRAM and VRAM to Low WRAM, cheaper translated instructions, a direct VRAM
+DMA loop and, above all, translating code into regions (one C function per
+group of blocks, branches as gotos) with one check per segment took Stage 1
+68000 emulation to 3,686 ticks per frame, under the 3,729-tick budget, and
+1.58 refreshes per guest frame including video. A size-optimized AOT build
+was slower and was dropped. The emulation stayed identical to the host on
+every run, and 86 host tests passed.

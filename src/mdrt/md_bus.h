@@ -51,6 +51,15 @@ typedef struct md_system_t {
     int64_t line_mclk0;
     /* The VDP raises no VInt on the first frame after reset. */
     bool vint_armed;
+    /*
+     * Scanline merging (EXP-0023): while lazy_lines is set, several lines
+     * run as one slice, the current line comes from the time, and line-start
+     * events up to lines_done (frame line index, 0 = line 224) are applied
+     * on demand.
+     */
+    bool lazy_lines;
+    uint16_t lines_done;
+    uint16_t lazy_end;
     /* DMA timeline (see md_dma_update): remaining units, type, end time, busy flag. */
     uint32_t dma_remaining;
     uint8_t dma_type;
@@ -65,8 +74,9 @@ typedef struct md_system_t {
     md_dac_t dac;
 } md_system_t;
 
-/* The caller supplies writable WRAM that remains valid for the system's lifetime. */
+/* The caller supplies writable WRAM and VRAM that remain valid for the system's lifetime. */
 void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
+                    uint8_t vram[static MD_VRAM_SIZE],
                     const uint8_t *rom, uint32_t rom_size, bool is_japan);
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);

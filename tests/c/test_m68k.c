@@ -482,16 +482,59 @@ static void test_misc_ops_and_stop(void) {
     assert(!cpu.stopped && cpu.pc == 0x007100u);
 }
 
+static void test_fast_shifts_match_generic(void) {
+    /* Closed-form LSx/ASx against the bit-by-bit helper (EXP-0023). */
+    static const uint32_t values[] = { 0u, 1u, 0x80u, 0xFFu, 0x7Fu, 0x8000u, 0xFFFFu,
+        0x7FFFu, 0x80000000u, 0xFFFFFFFFu, 0x7FFFFFFFu, 0x12345678u, 0xC0000001u,
+        0x40u, 0x4000u, 0x40000000u, 0xA5A5A5A5u, 0x00010000u };
+    m68k_t a;
+    m68k_t b;
+    memset(&a, 0, sizeof(a));
+    memset(&b, 0, sizeof(b));
+    for (unsigned sz = 1u; sz <= 4u; sz *= 2u) {
+        for (unsigned arith = 0u; arith < 2u; arith++) {
+            for (unsigned left = 0u; left < 2u; left++) {
+                for (size_t vi = 0; vi < sizeof(values) / sizeof(values[0]); vi++) {
+                    for (uint32_t n = 0u; n < 64u; n++) {
+                        for (uint16_t x = 0u; x < 2u; x++) {
+                            a.sr = b.sr = (uint16_t)(0x2700u | (x ? 0x10u : 0u) | 0x0Fu);
+                            uint32_t ra = aot_shift_fast(&a, arith != 0u, left != 0u,
+                                sz * 8u, values[vi], n);
+                            uint32_t rb = aot_shift(&b, arith ? 0u : 1u, left != 0u,
+                                (uint8_t)sz, values[vi], n);
+                            assert(ra == rb);
+                            assert(a.sr == b.sr);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 static void test_idle_spin_skip_parity(void) {
     /* Compare fast-forward idle spin skip against pure single-stepping on budgets:
      * exact multiple (36), remainder <= 8 (40), and remainder > 8 (48),
      * plus early exit when WRAM flag clears and when IRQ becomes ready. */
-    const uint32_t budgets[3] = { 36u, 40u, 48u };
-    for (int bi = 0; bi < 3; bi++) {
+    /* Every budget from 9 to 1,500 cycles (so some end exactly where whole
+     * refresh cycles end), plus long ones. */
+    enum { SWEEP = 1492, EXTRA = 3, BUDGETS = SWEEP + EXTRA };
+    uint32_t budgets[BUDGETS];
+    for (uint32_t i = 0u; i < SWEEP; i++) budgets[i] = 9u + i;
+    budgets[SWEEP] = 5000u;
+    budgets[SWEEP + 1] = 20011u;
+    budgets[SWEEP + 2] = 100000u;
+    /* Refresh off, and on at several phases (period 128 as on the Mega Drive). */
+    const uint32_t refresh_period[4] = { 0u, 128u, 128u, 128u };
+    const uint32_t refresh_at[4] = { 0u, 0u, 37u, 127u };
+    for (int ri = 0; ri < 4; ri++)
+    for (int bi = 0; bi < BUDGETS; bi++) {
         test_bus_t tb_fast, tb_step;
         m68k_t cpu_fast, cpu_step;
         setup_cpu(&tb_fast, &cpu_fast, 0x010000u, 0x001000u);
         setup_cpu(&tb_step, &cpu_step, 0x010000u, 0x001000u);
+        cpu_fast.refresh_period = cpu_step.refresh_period = refresh_period[ri];
+        cpu_fast.refresh_at = cpu_step.refresh_at = refresh_at[ri];
 
         uint8_t wram_fast[0x10000];
         uint8_t wram_step[0x10000];
@@ -528,6 +571,7 @@ static void test_idle_spin_skip_parity(void) {
         assert(cpu_fast.sr == cpu_step.sr);
         assert(cpu_fast.cycles == cpu_step.cycles);
         assert(cpu_fast.instructions == cpu_step.instructions);
+        assert(refresh_period[ri] == 0u || cpu_fast.refresh_at == cpu_step.refresh_at);
 
         /* Also verify clearing $FFFA00 exits loop cleanly with 10 + 8 cycles (not taken). */
         wram_fast[0xFA00u] = 0u;
@@ -597,6 +641,7 @@ int main(void) {
     test_addq_an_cmpa_bit_and_rtr();
     test_misc_ops_and_stop();
     test_idle_spin_skip_parity();
+    test_fast_shifts_match_generic();
     test_aot_addq_word_postincrement();
     printf("All m68k tests passed.\n");
     return 0;
