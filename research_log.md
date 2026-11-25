@@ -182,3 +182,10 @@ median ticks by 5.5–5.6%. CPU placement changed the median by under 0.2%
 with the buffer held in place. Both older diagnostic builds reproduced
 their recorded hashes and all 71 host tests passed. Console timing and
 full-frame measurements are pending.
+
+## 2026-11-25 — SESSION-0014
+
+Colin reported a physical Saturn boot of the handed-off `saturn-wram`
+diagnostic with `PASS` on all four rows. Recorded the hardware functional
+result in [EXP-0012](research/experiments/EXP-0012/README.md). Numeric FRT
+counts were unrecorded.

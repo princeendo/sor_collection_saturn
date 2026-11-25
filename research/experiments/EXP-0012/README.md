@@ -2,7 +2,7 @@
 
 - **Date** 2026-11-25
 - **Task** PORT-001, checkpoint 4
-- **Evidence** Confirmed, Saturn emulator. Hardware timing unknown.
+- **Evidence** Confirmed, Saturn emulator. User-reported functional pass on Saturn hardware. Hardware timing unknown.
 - **Host** Apple Silicon, macOS 26.7.3 (25G342)
 - **SDK** [Pinned Yaul 1.0.0](../EXP-0002/README.md), `sh2eb-elf-gcc` 11.2.0 at `-O2`
 
@@ -79,7 +79,7 @@ for repeat in 1 2; do
 done
 ```
 
-## Results
+## Emulator results
 
 Both independent cold boots displayed identical results. Values are
 timer ticks per 32,768 word updates.
@@ -108,3 +108,12 @@ alignment and other runtime allocations. This is a modelled budget.
 **Host regression.** `./invenv.sh pytest -q` passed all 71 tests. Clean
 rebuilds of both existing diagnostics reproduced the image hashes in
 [EXP-0003](../EXP-0003/README.md) and [EXP-0006](../EXP-0006/README.md).
+
+## Saturn hardware report
+
+On 2026-11-25 Colin reported booting the handed-off `saturn-wram`
+diagnostic from source commit `bd74b7a` and seeing `PASS` on all four rows.
+Each row aggregates the data checks for all four placements, so the
+report covers all 16 measurements' validation checks. The handed-off
+package is the raw BIN/CUE listed above. The console copy's hashes,
+loader and console details, and numeric FRT counts were unrecorded.

@@ -133,3 +133,6 @@ same timer counts for 32,768 word updates per placement. Putting the
 5.5–5.6%, depending on CPU location. Moving the CPU structure with the
 buffer held in place changed the median by less than 0.2%. All validation
 checks passed. See [EXP-0012](../research/experiments/EXP-0012/README.md).
+
+**Saturn hardware.** Colin reported that the same diagnostic booted and
+displayed `PASS` in all four rows. Hardware timer counts were unrecorded.
