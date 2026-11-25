@@ -40,6 +40,19 @@ VBlank intervals measured by the SH-2 timer. Use the
 [EXP-0006](../research/experiments/EXP-0006/README.md) for hashes,
 input bindings and results.
 
+## WRAM timing diagnostic
+
+```sh
+./saturn/diagnostic/build.sh wram
+```
+
+This builds `saturn-wram.cue` and `saturn-wram.iso` from synthetic data and
+the shared 68000 AOT helpers. The diagnostic runs automatically after
+cold boot. It displays four rows of master SH-2 timer totals for every
+High/Low placement of the emulated CPU state and 64 KiB RAM buffer.
+See [EXP-0012](../research/experiments/EXP-0012/README.md) for the image
+hashes, workload and emulator results.
+
 ## Converting ISO/CUE to MODE1/2352 BIN/CUE
 
 Yaul emits `MODE1/2048` `.iso`/`.cue` pairs. ODEs such as the Satiator

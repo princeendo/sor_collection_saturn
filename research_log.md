@@ -169,3 +169,16 @@ blocks) into High WRAM (`< 0x060eb0a0`), verifying the `MODE1/2352` Satiator
 package (`bchunk` + Mednafen `1.32.1`) boots past SEGA™ (`t=22..26 s`) through
 the Opening parallax cityscape (`t=38.5..45 s`) and scrolling narration
 (`t=54..81 s`) cleanly with zero faults.
+
+## 2026-11-25 — SESSION-0013
+
+Ran `PORT-001` checkpoint 4 in
+[EXP-0012](research/experiments/EXP-0012/README.md). Added `saturn-wram`, a
+synthetic diagnostic that independently places the 68000 CPU state and
+64 KiB RAM buffer in High or Low WRAM. Two cold boots of its verified
+`MODE1/2352` image in muted Mednafen 1.32.1 gave identical timings and
+passed all state and memory checks. Moving the buffer to High WRAM cut
+median ticks by 5.5–5.6%. CPU placement changed the median by under 0.2%
+with the buffer held in place. Both older diagnostic builds reproduced
+their recorded hashes and all 71 host tests passed. Console timing and
+full-frame measurements are pending.

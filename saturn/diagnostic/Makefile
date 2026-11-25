@@ -4,12 +4,20 @@ ifeq ($(DIAGNOSTIC),subsystems)
 SH_PROGRAM := saturn-subsystems
 SH_SRCS := subsystems.c
 IP_TITLE := SATURN SUBSYSTEMS SYS-001
+else ifeq ($(DIAGNOSTIC),wram)
+SH_PROGRAM := saturn-wram
+SH_SRCS := wram.c
+IP_TITLE := SATURN WRAM TIMING
 else
 SH_PROGRAM := saturn-diagnostic
 SH_SRCS := main.c
 IP_TITLE := SATURN DIAGNOSTIC SDK-001
 endif
+ifeq ($(DIAGNOSTIC),wram)
+SH_CFLAGS += -O2
+else
 SH_CFLAGS += -Os
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261123

@@ -124,3 +124,12 @@ below `0x060eb0a0`), the Satiator `MODE1/2352` image booted in muted Mednafen
 cityscape and vertically scrolling narration crawl (`t=38.5..81 s`) with zero
 faults or VDP2/VDP1 rendering artifacts. See
 [EXP-0011](../research/experiments/EXP-0011/README.md).
+
+## D-014 — High WRAM reduced the cost of synthetic AOT word updates
+
+**Saturn emulator.** Two cold boots in Mednafen 1.32.1 reproduced the
+same timer counts for 32,768 word updates per placement. Putting the
+64 KiB RAM buffer in High WRAM reduced median SH-2 timer ticks by
+5.5–5.6%, depending on CPU location. Moving the CPU structure with the
+buffer held in place changed the median by less than 0.2%. All validation
+checks passed. See [EXP-0012](../research/experiments/EXP-0012/README.md).

@@ -22,3 +22,9 @@ toggled by port 2 Start. Copy the FRT minimum, maximum and total after
 120 intervals appear on screen. The static layout is in EXP-0006. Keep
 captures in an ignored location and record the result in the
 [research log](../research_log.md).
+
+For the [WRAM timing diagnostic](../research/experiments/EXP-0012/README.md),
+cold boot the `saturn-wram` BIN/CUE and photograph the four rows of `HH`,
+`HL`, `LH`, and `LL` ticks and their `PASS` or `FAIL` status. The two
+letters identify the placement of CPU state and the RAM buffer in that
+order. The image runs automatically with no controller input.

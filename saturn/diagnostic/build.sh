@@ -9,7 +9,8 @@ diagnostic=${1:-boot}
 case "$diagnostic" in
     boot) program=saturn-diagnostic ;;
     subsystems) program=saturn-subsystems ;;
-    *) printf 'Usage: %s [boot|subsystems]\n' "$0" >&2; exit 2 ;;
+    wram) program=saturn-wram ;;
+    *) printf 'Usage: %s [boot|subsystems|wram]\n' "$0" >&2; exit 2 ;;
 esac
 
 mkdir -p "$repo_dir/build"
@@ -19,13 +20,19 @@ printf 'Build directory: %s\n' "$output_dir"
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
     --mount "type=bind,source=$source_dir,target=/src,readonly" \
+    --mount "type=bind,source=$repo_dir/src/mdrt,target=/mdrt,readonly" \
     --mount "type=bind,source=$output_dir,target=/work" \
     --env HOME=/tmp --env YAUL_BUILD_ROOT=/work --env YAUL_CDB=0 \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/src/xorriso-fixed-dates.sh \
     --env DIAGNOSTIC="$diagnostic" \
-    "$sdk_image" /bin/sh -ec 'cp /src/Makefile /src/main.c /src/subsystems.c . &&
-        make build NOCOLOR=1'
+    "$sdk_image" /bin/sh -ec '
+        cp /src/Makefile /src/main.c /src/subsystems.c .
+        if [ "$DIAGNOSTIC" = wram ]; then
+            cp /src/wram.c /mdrt/m68k.h /mdrt/m68k_aot.h .
+        fi
+        make build NOCOLOR=1
+    '
 
 cd "$output_dir"
 shasum -a 256 "$program.cue" "$program.iso" > SHA256SUMS
