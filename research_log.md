@@ -233,3 +233,14 @@ postincrement `ADDQ.W` in AOT self-loops, reducing CPU-step time by
 Mednafen dropped from four refreshes to three per guest frame.
 Guest counters, memory digest and host frame output matched the
 baseline. All 71 tests passed.
+
+## 2026-11-25 — SESSION-0019
+
+Completed `PORT-001` checkpoint 9 in
+[EXP-0017](research/experiments/EXP-0017/README.md). A synthetic SCSP
+diagnostic played 72 consecutive pages in Mednafen through a 16 KiB
+buffer. Two muted captures matched the expected PCM sequence across
+all 294,912 samples per output channel. The offline check rejected
+silence and stale-page controls. The maximum measured refill took
+610 SH-2 FRT ticks. All 71 host tests passed and the prior subsystem
+image rebuilt byte for byte.

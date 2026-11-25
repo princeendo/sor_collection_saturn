@@ -16,6 +16,12 @@
 - [SEGA's Genesis Classics catalog](https://support.sega.com/hc/en-us/articles/29776767664145-SEGA-CLASSICS)
   identifies the original trilogy by its English titles.
 
+- The SCSP common register map identifies the slot monitor and address bits.
+  [Sega SCSP User's Manual](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p04_12.htm)
+- The manual specifies the monitor's page size and buffer refill procedure.
+  [Slot status register](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p04_28.htm)
+  [PCM stream playback](https://docs.exodusemulator.com/Archives/SSDDV1R1E/c/c08/hon/p037.htm)
+
 ## Sibling checkouts reviewed
 
 | Checkout | Revision | Relevant materials |

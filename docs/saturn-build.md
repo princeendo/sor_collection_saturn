@@ -53,6 +53,17 @@ High/Low placement of the emulated CPU state and 64 KiB RAM buffer.
 See [EXP-0012](../research/experiments/EXP-0012/README.md) for the image
 hashes, workload and emulator results.
 
+## SCSP PCM streaming diagnostic
+
+```sh
+./saturn/diagnostic/build.sh pcm-stream
+```
+
+This builds `saturn-pcm-stream.cue` and `saturn-pcm-stream.iso`.
+The diagnostic runs automatically and reports page counts and refill
+timing. [EXP-0017](../research/experiments/EXP-0017/README.md) documents
+the quiet capture and sample-by-sample verification.
+
 ## Converting ISO/CUE to MODE1/2352 BIN/CUE
 
 Yaul emits `MODE1/2048` `.iso`/`.cue` pairs. ODEs such as the Satiator

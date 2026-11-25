@@ -10,7 +10,8 @@ case "$diagnostic" in
     boot) program=saturn-diagnostic ;;
     subsystems) program=saturn-subsystems ;;
     wram) program=saturn-wram ;;
-    *) printf 'Usage: %s [boot|subsystems|wram]\n' "$0" >&2; exit 2 ;;
+    pcm-stream) program=saturn-pcm-stream ;;
+    *) printf 'Usage: %s [boot|subsystems|wram|pcm-stream]\n' "$0" >&2; exit 2 ;;
 esac
 
 mkdir -p "$repo_dir/build"
@@ -30,6 +31,8 @@ docker run --rm --platform=linux/amd64 --network=none \
         cp /src/Makefile /src/main.c /src/subsystems.c .
         if [ "$DIAGNOSTIC" = wram ]; then
             cp /src/wram.c /mdrt/m68k.h /mdrt/m68k_aot.h .
+        elif [ "$DIAGNOSTIC" = pcm-stream ]; then
+            cp /src/pcm_stream.c .
         fi
         make build NOCOLOR=1
     '

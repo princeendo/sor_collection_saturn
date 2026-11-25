@@ -8,12 +8,16 @@ else ifeq ($(DIAGNOSTIC),wram)
 SH_PROGRAM := saturn-wram
 SH_SRCS := wram.c
 IP_TITLE := SATURN WRAM TIMING
+else ifeq ($(DIAGNOSTIC),pcm-stream)
+SH_PROGRAM := saturn-pcm-stream
+SH_SRCS := pcm_stream.c
+IP_TITLE := SATURN SCSP PCM STREAM
 else
 SH_PROGRAM := saturn-diagnostic
 SH_SRCS := main.c
 IP_TITLE := SATURN DIAGNOSTIC SDK-001
 endif
-ifeq ($(DIAGNOSTIC),wram)
+ifneq ($(filter wram pcm-stream,$(DIAGNOSTIC)),)
 SH_CFLAGS += -O2
 else
 SH_CFLAGS += -Os

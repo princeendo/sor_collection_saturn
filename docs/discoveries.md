@@ -174,3 +174,12 @@ fell from 128 to 96 refreshes per 32 guest frames. Both emulators
 reproduced the guest counters and memory digest. The shared-helper
 variant increased Mednafen CPU-step time. See
 [EXP-0016](../research/experiments/EXP-0016/README.md).
+
+## D-019 — SCSP PCM streamed 72 pages through a two-page buffer
+
+**Saturn emulator.** Two muted Mednafen 1.32.1 cold boots completed 72
+mono 16-bit PCM pages at 44.1 kHz. A host check matched all 294,912
+samples in order per output channel and rejected copies with a silent
+or stale page. Generating and writing a refill took at most 610 FRT
+ticks, about 2.9 ms for this diagnostic. See
+[EXP-0017](../research/experiments/EXP-0017/README.md).

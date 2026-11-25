@@ -119,6 +119,12 @@ or Mega Drive VDP/IO hardware; the SCSP 68000 should remain dedicated to audio
 mixing/PCM/FM synthesis, while game logic executes on Master SH-2 (with Slave
 SH-2 available for VDP command list preparation or audio synthesis).
 
+The master SH-2 can refill a 16 KiB SCSP mono PCM buffer from the slot's
+page monitor. The synthetic diagnostic streamed 72 consecutive pages at
+44.1 kHz in Mednafen, with about 2.9 ms maximum to generate and write a
+page. Gameplay load and audio synthesis still need their own measurements.
+[EXP-0017](../research/experiments/EXP-0017/README.md)
+
 ### 4. VDP2 / VDP1 mapping and cycle validation (`Modelled`)
 
 `tools/saturn/vdp2_budget.py` validates the `md_three_plane` 320×224
