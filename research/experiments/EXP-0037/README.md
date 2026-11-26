@@ -215,12 +215,47 @@ Frames 1–1920 add:
   `FFF002` (`TST.B $F002.w`), which the driver writes at `0x072FD0`, in frames
   1281–1920.
 
-**Driver code outside its calls (Review Focus 3).** The driver's code ran
-from `0x072914` to `0x073A62` (783–924 distinct PCs per part). In all four
-parts, no instruction outside the per-frame calls had a PC in that range
-(Confirmed, Host, frames 1–2580). The game called no driver routine
-directly on this route. It reached the driver only through the request
-slots, the status byte and the RAM clears.
+**Driver code outside its calls (Review Focus 3).** There are two checks.
+
+1. **PC range (Confirmed, Host, frames 1–2580).** Inside the calls the
+   driver's code ran from `0x072914` to `0x073A62` (783–924 distinct PCs per
+   part). In all four parts, no instruction outside the calls had a PC in that
+   range. This check is bound to that range. It cannot see a driver routine
+   that lies elsewhere and runs only outside the calls, such as an init
+   routine.
+2. **Writers (Confirmed, Host, frames 1–2580).** This listing covers every
+   instruction outside the calls that wrote the YM2612 (`A04000`–`A04003`),
+   the PSG (`C00011`) or the driver's RAM area (`FFF000`–`FFF340`). It found
+   36 PCs. They are the boot clear `000266` (209 writes), the boot PSG writes
+   at `000290` (4), the stage-load clear `0103D0`–`01040E` (32 PCs, 24–28
+   writes each), and the request writers `0106C2` (41) and `011B2A` (1).
+
+   ```sh
+   ./invenv.sh python -c "
+   import sys
+   from collections import Counter
+   from pathlib import Path
+   from tools.mdrt.access_census import WRITE, address, size, call_spans, load_records, _inside_flags
+   tot = Counter()
+   for p in sys.argv[1:]:
+       recs = list(load_records(Path(p)))
+       spans = call_spans(recs, 0x72914)
+       for r, f in zip(recs, _inside_flags(recs, spans), strict=True):
+           if f or r.kind != WRITE:
+               continue
+           a = address(r)
+           if a in (0xA04000, 0xA04001, 0xA04002, 0xA04003, 0xC00011) or (a + size(r) > 0xFFF000 and a <= 0xFFF340):
+               tot[r.pc] += 1
+   print(len(tot), 'PCs:', ' '.join(f'{pc:06X}:{n}' for pc, n in sorted(tot.items())))
+   " $O/access-1-640.bin $O/access-641-1280.bin $O/access-1281-1920.bin $O/access.bin
+   ```
+
+**So no driver-like code ran outside the per-frame calls on this route
+(Supported, Host).** Outside the calls, no code wrote the sound ports or the
+driver's state except clears, boot PSG writes and requests. A routine that
+only reads driver state, or that writes other memory, would pass both
+checks. The game reached the driver through the request slots, the status
+byte and the RAM clears.
 
 ## Interpretation
 
