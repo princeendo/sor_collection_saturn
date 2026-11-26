@@ -1106,6 +1106,9 @@ AOT_HELPER uint32_t aot_finish(
 AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint32_t insns) {
     cpu->pc = exit_pc;
     cpu->io_refresh_shift = 0u;
+#if AOT_TIMING == 2
+    cpu->aot_insn_index = 0u; /* the interpreter's bus requests see none */
+#endif
     cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles + cyc);
     cpu->cycles += cyc;
     cpu->instructions += insns;

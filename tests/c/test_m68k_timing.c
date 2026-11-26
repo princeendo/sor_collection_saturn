@@ -348,8 +348,73 @@ static void test_transfer_delayed_irq_waits_for_test_point(void) {
         /* Transfer: MOVE, NOP, NOP, BRA, then the MOVE again. */
         assert(cpu.instructions == (mode == M68K_TIMING_TRANSFER ? 5u : 2u));
         assert(cpu.irq_event == 0u);
+        assert(cpu.irq_deferred_lost_total == 0u);
         check_accounting(&cpu, 0u);
     }
+}
+
+/*
+ * A delayed request that waits for the test point at a mask-raising SR write
+ * takes no interrupt there, although it would have after its own
+ * instruction: transfer mode counts it as lost.
+ */
+static void test_transfer_counts_lost_irq_request(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    for (int mode = M68K_TIMING_BULK; mode <= M68K_TIMING_TRANSFER; mode++) {
+        setup_event_loop(&tb, &cpu, (m68k_timing_t)mode, IRQ_ADDR);
+        bus_write16(&tb, CODE_START + 4u, 0x4E71u);  /* NOP */
+        bus_write16(&tb, CODE_START + 6u, 0x46FCu);  /* MOVE #$2700,SR */
+        bus_write16(&tb, CODE_START + 8u, 0x2700u);
+        bus_write16(&tb, CODE_START + 10u, 0x60FEu); /* BRA.S self */
+        cpu.irq_on_run_only = true;
+        cpu.sr = 0x2000u;
+        bus_write32(&tb, 30u * 4u, 0x8000u);
+        (void)m68k_run(&cpu, 1u);
+        if (mode == M68K_TIMING_TRANSFER) {
+            assert(cpu.pc == CODE_START + 10u && cpu.irq_level == 6u);
+            assert(cpu.irq_deferred_lost_total == 1u);
+        } else {
+            assert(cpu.pc == 0x8000u);
+            assert(cpu.irq_deferred_lost_total == 0u);
+        }
+    }
+}
+
+/*
+ * A delayed request whose next instruction is the SR write that raises the
+ * mask takes no interrupt in any mode: nothing is lost.
+ */
+static void test_transfer_request_before_mask_write_is_not_lost(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    setup_event_loop(&tb, &cpu, M68K_TIMING_TRANSFER, IRQ_ADDR);
+    bus_write16(&tb, CODE_START + 4u, 0x46FCu);  /* MOVE #$2700,SR */
+    bus_write16(&tb, CODE_START + 6u, 0x2700u);
+    bus_write16(&tb, CODE_START + 8u, 0x60FEu);  /* BRA.S self */
+    cpu.irq_on_run_only = true;
+    cpu.sr = 0x2000u;
+    bus_write32(&tb, 30u * 4u, 0x8000u);
+    (void)m68k_run(&cpu, 1u);
+    assert(cpu.pc == CODE_START + 8u && cpu.irq_level == 6u);
+    assert(cpu.irq_deferred_lost_total == 0u);
+}
+
+/* A DMA halt inside the late stretch of a run is not lateness. */
+static void test_transfer_lateness_excludes_halt(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    setup_mode_cpu(&tb, &cpu, M68K_TIMING_TRANSFER);
+    bus_write16(&tb, CODE_START + 6u, 0x31C0u); /* after 3 NOPs: MOVE.W D0,(HALT_ADDR).W */
+    bus_write16(&tb, CODE_START + 8u, (uint16_t)HALT_ADDR);
+    bus_write16(&tb, CODE_START + 42u, 0x60D4u); /* after 16 more NOPs: BRA.S start */
+    g_halt_cpu = &cpu;
+    (void)m68k_run(&cpu, 10u);
+    g_halt_cpu = NULL;
+    assert(cpu.pc == CODE_START && cpu.instructions == 21u);
+    /* Bulk would end at 12; then MOVE 12, 16 NOPs 64, BRA 10. */
+    assert(cpu.lateness_max == 86u);
+    check_accounting(&cpu, HALT_CYCLES);
 }
 
 int main(void) {
@@ -368,6 +433,9 @@ int main(void) {
     test_transfer_sr_write_ends_run();
     test_transfer_break_waits_for_test_point();
     test_transfer_delayed_irq_waits_for_test_point();
+    test_transfer_counts_lost_irq_request();
+    test_transfer_request_before_mask_write_is_not_lost();
+    test_transfer_lateness_excludes_halt();
     printf("All m68k timing tests passed.\n");
     return 0;
 }

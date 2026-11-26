@@ -104,11 +104,36 @@ struct m68k_s {
      */
     bool between_test_points;
     /*
-     * Transfer mode, interpreter only: the most cycles a run went on past
-     * the first instruction boundary at or after its target (where a bulk
-     * run would end). Translated code hides the boundaries inside it.
+     * Transfer mode, interpreter only: the most cycles a run went on running
+     * past the first instruction boundary at or after its target (where a
+     * bulk run would end): instruction cycles, with their wait states and
+     * interrupt acknowledges, and the bulk delay settled on them, as counted
+     * in insn_cycles_total and delay_cycles_total. Halted and stopped time
+     * do not count. Translated code hides the boundaries inside it.
      */
     uint32_t lateness_max;
+    /*
+     * Transfer mode: interrupt requests from bus code (m68k_irq_check_now,
+     * m68k_set_irq_delayed) that waited for a test point and took no
+     * interrupt there, although honouring them after their own instruction
+     * would have taken one. A check samples the level and mask of its
+     * request; a delayed request samples its level after one more
+     * instruction, against the mask that instruction leaves (only a test
+     * point, where the request is then served, can change the mask).
+     * For the pending request: whether one was noted, the instructions run
+     * before the one that raised it, and its verdict against the mask of
+     * that time.
+     */
+    uint64_t irq_deferred_lost_total;
+    uint64_t irq_request_insns;
+    bool irq_request_noted;
+    bool irq_would_take;
+    /*
+     * Transfer timing: instructions translated code has run in the current
+     * region call before the one making an out-of-line bus access. Set on
+     * those paths only, so bus requests know their instruction; 0 elsewhere.
+     */
+    uint32_t aot_insn_index;
     /* Idle-loop fast-forwards the interpreter has taken (not in trace builds). */
     uint64_t idle_skips_total;
     /*

@@ -2001,10 +2001,25 @@ static uint32_t take_irq(m68k_t *cpu, uint64_t at) {
 
 static uint32_t exec_one(m68k_t *cpu, bool refresh_check);
 
+static inline bool irq_level_taken(uint8_t level, uint16_t sr) {
+    uint8_t mask = (uint8_t)((sr >> 8) & 7u);
+    return level != 0u && (level == 7u || level > mask);
+}
+
+/* Transfer mode: note a bus request for interrupt level `level` (see m68k_t). */
+static inline void note_irq_request(m68k_t *cpu, uint8_t level) {
+    if (cpu->timing == M68K_TIMING_TRANSFER) {
+        cpu->irq_request_noted = true;
+        cpu->irq_request_insns = cpu->instructions + cpu->aot_insn_index;
+        cpu->irq_would_take = irq_level_taken(level, cpu->sr);
+    }
+}
+
 void m68k_irq_check_now(m68k_t *cpu) {
     if (cpu->irq_on_run_only && cpu->irq_event == IRQ_EVENT_NONE) {
         cpu->irq_event = IRQ_EVENT_CHECK;
         cpu->irq_event_at = m68k_now(cpu);
+        note_irq_request(cpu, cpu->irq_level);
     }
 }
 
@@ -2017,19 +2032,39 @@ void m68k_set_irq_delayed(m68k_t *cpu, uint8_t level) {
         cpu->irq_level = (uint8_t)(level & 7u);
         cpu->irq_event = IRQ_EVENT_CHECK;
         cpu->irq_event_at = m68k_now(cpu);
+        if (!cpu->irq_in_delay) note_irq_request(cpu, cpu->irq_level);
         return;
     }
     cpu->irq_event = IRQ_EVENT_DELAY;
     cpu->irq_delay_level = (uint8_t)(level & 7u);
+    note_irq_request(cpu, cpu->irq_delay_level);
 }
 
 void m68k_service_irq_event(m68k_t *cpu) {
+    /*
+     * Transfer mode: whether a noted request that waited would have taken
+     * an interrupt after its own instruction. The instructions run since it
+     * was raised include its own; when the one after it is this test point,
+     * a delayed request samples against the mask this test point left.
+     */
+    bool would_take = false;
+    bool taken = false;
+    if (cpu->irq_request_noted) {
+        const uint64_t since = cpu->instructions - cpu->irq_request_insns;
+        cpu->irq_request_noted = false;
+        if (since == 2u && cpu->irq_event == IRQ_EVENT_DELAY) {
+            would_take = irq_level_taken(cpu->irq_delay_level, cpu->sr);
+        } else {
+            would_take = since > 1u && cpu->irq_would_take;
+        }
+    }
     while (cpu->irq_event != IRQ_EVENT_NONE && !cpu->faulted) {
         uint8_t ev = cpu->irq_event;
         cpu->irq_event = IRQ_EVENT_NONE;
         if (ev == IRQ_EVENT_CHECK) {
             if (m68k_irq_ready(cpu)) {
                 (void)take_irq(cpu, cpu->irq_event_at);
+                taken = true;
             }
             continue;
         }
@@ -2048,8 +2083,12 @@ void m68k_service_irq_event(m68k_t *cpu) {
         }
         if (m68k_irq_ready(cpu)) {
             (void)take_irq(cpu, at);
+            taken = true;
         }
         (void)cyc;
+    }
+    if (would_take && !taken) {
+        cpu->irq_deferred_lost_total++;
     }
 }
 
@@ -2197,7 +2236,11 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
      */
     const bool bulk = cpu->timing != M68K_TIMING_EXACT;
     const bool transfer = cpu->timing == M68K_TIMING_TRANSFER;
-    /* Transfer mode: the first boundary at or after the target, once seen. */
+    /*
+     * Transfer mode: the running time (instruction and settled delay cycles,
+     * not halted or stopped time) at the first boundary at or after the
+     * target, once seen.
+     */
     uint64_t target_at = UINT64_MAX;
     if (bulk) (void)bulk_settle_now(cpu);
     if (cpu->irq_on_run_only) {
@@ -2229,7 +2272,9 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         if (!transfer) {
             if (cpu->cycles >= end || cpu->run_break) break;
         } else {
-            if (cpu->cycles >= end && target_at == UINT64_MAX) target_at = cpu->cycles;
+            if (cpu->cycles >= end && target_at == UINT64_MAX) {
+                target_at = cpu->insn_cycles_total + cpu->delay_cycles_total;
+            }
             if (!cpu->between_test_points) {
                 if (cpu->cycles >= end || cpu->run_break) break;
             } else if (cpu->cycles >= end || cpu->run_break || cpu->irq_event != 0u ||
@@ -2298,8 +2343,9 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         }
         if (bulk) (void)bulk_settle_now(cpu);
     }
-    if (target_at != UINT64_MAX && cpu->cycles - target_at > cpu->lateness_max) {
-        cpu->lateness_max = (uint32_t)(cpu->cycles - target_at);
+    if (target_at != UINT64_MAX) {
+        const uint64_t late = cpu->insn_cycles_total + cpu->delay_cycles_total - target_at;
+        if (late > cpu->lateness_max) cpu->lateness_max = (uint32_t)late;
     }
     return (uint32_t)(cpu->cycles - start);
 }

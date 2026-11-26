@@ -616,6 +616,9 @@ main(int argc, char **argv)
         /* Complete only in the interpreter build (see m68k_t). */
         printf(", lateness_max=%lu", (unsigned long)sys->cpu.lateness_max);
     }
+    if (timing == M68K_TIMING_TRANSFER) {
+        printf(", irq_lost=%llu", (unsigned long long)sys->cpu.irq_deferred_lost_total);
+    }
     printf("\n");
 
 #ifdef MDRT_PROFILE

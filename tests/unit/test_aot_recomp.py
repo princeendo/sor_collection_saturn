@@ -110,6 +110,7 @@ extern const uint8_t m68k_aot_timing;
 static uint8_t g_vram[MD_VRAM_SIZE];
 
 static uint64_t g_aot_insns;
+static uint64_t g_lost;
 HITS_DECL
 
 /* m68k_aot_run, counting the instructions translated code runs. */
@@ -142,6 +143,7 @@ static void check_same(const md_system_t *a, const md_system_t *b) {
     assert(a->cpu.pc == b->cpu.pc);
     assert(a->cpu.delay_cycles_total == b->cpu.delay_cycles_total);
     assert(a->cpu.bulk_carry == b->cpu.bulk_carry);
+    assert(a->cpu.irq_deferred_lost_total == b->cpu.irq_deferred_lost_total);
 }
 
 int main(int argc, char **argv) {
@@ -179,7 +181,9 @@ int main(int argc, char **argv) {
         assert(a->cpu.sr == b->cpu.sr);
         assert(memcmp(wa, wb, MD_WRAM_SIZE) == 0);
         assert(memcmp(a->zram, b->zram, sizeof(a->zram)) == 0);
+        g_lost += b->cpu.irq_deferred_lost_total;
     }
+    assert(g_lost >= LOST_MIN);
     assert(g_aot_insns > 0u);
 HITS_CHECK
     /* Code generated for a relaxed timing refuses to run an exact-timing CPU. */
@@ -202,6 +206,7 @@ def _run_bulk_harness(
     slices: list[int],
     hits: tuple[str, ...] = (),
     timing: str = "bulk",
+    lost_min: int = 0,
 ) -> None:
     """Run translated code for a relaxed timing beside the interpreter, in
     lockstep, for every bulk carry and each run length (0: a whole frame).
@@ -217,6 +222,7 @@ def _run_bulk_harness(
     text = (
         _BULK_HARNESS.replace("TIMING_MODE", f"M68K_TIMING_{timing.upper()}")
         .replace("FAULT_PC", f"0x{fault_pc:04X}u")
+        .replace("LOST_MIN", f"{lost_min}u")
         .replace("SLICES", ", ".join(f"{n}u" for n in slices))
         .replace("HITS_DECL", "".join(f"extern unsigned long {h};\n" for h in hits))
         .replace("HITS_CHECK", "".join(f"    assert({h} > 0u);\n" for h in hits))
@@ -357,6 +363,59 @@ def test_relaxed_interrupt_requests_match_interpreter(
     c_src, _ = generate_aot_c(bytes(rom), max_insns=100, timing=timing)
     c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
     _run_bulk_harness(tmp_path, bytes(rom), c_src, [0], ("g_hits_vint",), timing)
+
+
+@pytest.mark.parametrize(
+    "timing",
+    [
+        pytest.param(
+            "bulk",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="found in Task 4: when translated code raises a delayed "
+                "interrupt request, the interrupt is acknowledged at settled "
+                "time, while the interpreter acknowledges it before the settle",
+            ),
+        ),
+        "transfer",
+    ],
+)
+def test_relaxed_lost_interrupt_requests_match_interpreter(
+    tmp_path: Path, timing: str
+) -> None:
+    """Translated code and the interpreter count the same interrupt requests
+    lost to waiting for a test point (EXP-0035). The requests come from
+    translated blocks (seeded at 0x412 and 0x426); the SR writes are left to
+    the interpreter. Enabling V-Int right before MOVE #$2700,SR loses
+    nothing (the SR write is the instruction after the request); with a NOP
+    between, transfer timing loses the request."""
+    rom = bytearray(_build_synthetic_rom(0x400, [
+        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
+        0x3E3C, 0x0FFF,  # MOVE.W #$0FFF,D7
+        0x46FC, 0x2000,  # 0x40A: MOVE #$2000,SR
+        0x6002, 0x4E71,  # BRA.S 0x412 ; NOP
+        0x3CBC, 0x8164,  # 0x412: MOVE.W #$8164,(A6): V-Int on
+        0x46FC, 0x2700,  # MOVE #$2700,SR
+        0x3CBC, 0x8104,  # MOVE.W #$8104,(A6): V-Int off
+        0x46FC, 0x2000,  # MOVE #$2000,SR
+        0x6002, 0x4E71,  # BRA.S 0x426 ; NOP
+        0x3CBC, 0x8164,  # 0x426: MOVE.W #$8164,(A6): V-Int on
+        0x4E71,  # NOP
+        0x46FC, 0x2700,  # MOVE #$2700,SR
+        0x3CBC, 0x8104,  # MOVE.W #$8104,(A6): V-Int off
+        0x51CF, 0xFFD4,  # DBRA D7,0x40A
+        0x4AFC,  # ILLEGAL
+    ]))
+    struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
+    rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
+    c_src, _ = generate_aot_c(
+        bytes(rom), seeds=[0x412, 0x426], max_insns=100, timing=timing
+    )
+    assert ("aot_insn_index" in c_src) == (timing == "transfer")
+    _run_bulk_harness(
+        tmp_path, bytes(rom), c_src, [0], timing=timing,
+        lost_min=1 if timing == "transfer" else 0,
+    )
 
 
 def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:

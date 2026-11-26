@@ -1951,6 +1951,17 @@ class _FnCtx:
     serial: int = 0
     emitted: dict[int, int] = field(default_factory=dict)
     timing: Timing = Timing.EXACT
+    # Transfer timing: instructions of the current run before the one being
+    # emitted, not yet added to insns (see m68k_t.aot_insn_index).
+    run_index: int = 0
+
+    def insn_index(self) -> str:
+        """Statement publishing the current instruction's index in the
+        region call before a bus access that may raise a request; empty
+        outside transfer timing."""
+        if self.timing is not Timing.TRANSFER:
+            return ""
+        return f"cpu->aot_insn_index = insns + {self.run_index}u; "
 
     def label(self) -> int:
         self.serial += 1
@@ -2049,14 +2060,20 @@ def _expand_mem(lines: list[str], indent: str, ctx: _FnCtx) -> list[str]:
                 out.append(f"{indent}{pad}{v} = {val};")
                 fast = f"aot_ww{bits}(aot_wram, {a}, {v});"
                 ctype = SZ_CTYPE[int(bits) // 8]
-                slow = f"cyc = aot_w{bits}(cpu, {a}, ({ctype}){v}, cyc); AOT_SLOW_BRK();"
+                slow = (
+                    f"{ctx.insn_index()}"
+                    f"cyc = aot_w{bits}(cpu, {a}, ({ctype}){v}, cyc); AOT_SLOW_BRK();"
+                )
                 line = None
             else:
                 (addr,) = args
                 out.append(f"{indent}{pad}{a} = {addr};")
                 fast = f"{v} = aot_wr{bits}(aot_wram, {a});"
                 if kind == "RX":
-                    slow = f"{v} = aot_r{bits}s(cpu, {a}, cyc); AOT_SLOW_TAIL();"
+                    slow = (
+                        f"{ctx.insn_index()}"
+                        f"{v} = aot_r{bits}s(cpu, {a}, cyc); AOT_SLOW_TAIL();"
+                    )
                 else:
                     slow = f"{v} = aot_r{bits}(cpu, {a}, cyc);"
                 line = line[: m.start()] + v + line[end:]
@@ -2135,11 +2152,14 @@ def _emit_insn_lines(
         if copy:
             name = f"i_{insn.pc:06x}"
             body = [ln.replace(name, f"{name}_c{copy}") for ln in body]
+        opaque = insn.may_touch_mmio and any(fn in ln for ln in body for fn in _OPAQUE_MEM)
         if ctx.timing is Timing.TRANSFER:
             # Leaving before DIVU/DIVS by zero is not at a test point.
             body = [ln.replace("goto out;", "goto out_open;") for ln in body]
+            if opaque:
+                out.append(f"{indent}{ctx.insn_index().strip()}")
         out.extend(_expand_mem(body, indent, ctx))
-        if insn.may_touch_mmio and any(fn in ln for ln in body for fn in _OPAQUE_MEM):
+        if opaque:
             clear = "budget = 0u;" if ctx.timing.relaxed else "budget = 0u; lim = 0u;"
             out.append(f"{indent}if (aot_io_break(cpu)) {{ {clear} }}")
     if insn.fixed_cycles is not None:
@@ -2279,11 +2299,13 @@ def _emit_run(
         live_after[si] = live
         r_flags, w_flags = _ccr_rw(seg[si].op)
         live = (live & ~w_flags) | r_flags
-    for insn, live_f in zip(seg, live_after, strict=True):
+    for si, (insn, live_f) in enumerate(zip(seg, live_after, strict=True)):
+        ctx.run_index = si
         _emit_insn_lines(
             insn, body, indent, ctx, in_self_loop=in_self_loop,
             checked=False, live_flags=live_f,
         )
+    ctx.run_index = 0
     body.append(f"{indent}insns += {n}u;")
 
 
