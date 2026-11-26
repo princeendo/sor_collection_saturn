@@ -76,3 +76,5 @@ time fell from 2,318 to 2,168 ticks per frame.
 DAC samples on the sound CPU from play requests. Combat step time is 1,656
 ticks per frame (1,553 without sound), with digests and 100% speed
 unchanged.
+[EXP-0034](research/experiments/EXP-0034/README.md) packages the playable
+and route-benchmark images for the first console run.
