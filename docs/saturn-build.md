@@ -64,6 +64,23 @@ The diagnostic runs automatically and reports page counts and refill
 timing. [EXP-0017](../research/experiments/EXP-0017/README.md) documents
 the quiet capture and sample-by-sample verification.
 
+## Hardware cost image
+
+```sh
+./saturn/hwcost/build.sh
+```
+
+This builds `saturn-hwcost.cue` and `saturn-hwcost.iso`, the disassembly
+`saturn-hwcost.dis`, and the Satiator `MODE1/2352` BIN/CUE under
+`satiator/`, from tracked source only. At boot the image times SH-2 code
+fetch, data reads and writes and B-bus stores, then shows cycles per unit
+on one screen and the raw timer ticks on another; any pad 1 button
+switches them, and they also switch every 5 seconds. Run it unattended
+with `tools/saturn/run_bench.sh`, or with `saturn/hwcost/run_cemfull.sh`
+for Mednafen's full cache emulation. See
+[EXP-0035](../research/experiments/EXP-0035/hwcost.md) for the rows,
+hashes and emulator results.
+
 ## Converting ISO/CUE to MODE1/2352 BIN/CUE
 
 Yaul emits `MODE1/2048` `.iso`/`.cue` pairs. ODEs such as the Satiator
