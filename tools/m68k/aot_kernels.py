@@ -71,6 +71,63 @@ _REFRESH_ONLY = re.compile(
     r"\s*(AOT_REFRESH\(\);|/\*[^*]*refresh[^*]*\*/|if \([^;]*>= rdl\) rdl \+= \d+u;)\s*"
 )
 _LATEST = re.compile(r"\(uint32_t\)cpu->cycles \+ cyc \+ ([^()]*)\)")
+# A YM2612 driver call site in bulk timing passes no refresh deadline.
+_YM_CALL_BULK = (("cyc, rdl);", "cyc);"), ("        rdl = ym.rdl;\n", ""))
+# The YM2612 driver in bulk timing: no refresh deadline, and an instruction
+# that reaches the Z80 area settles the delay owed at its start, as the
+# interpreter has by then.
+_YM_DRIVER_BULK = (
+    (
+        " * translated code charges it: the refresh delay at its start, then any Z80\n"
+        " * bus wait, which is also when its access happens, then its cost.",
+        " * translated code charges it in bulk timing (EXP-0035): the delay owed\n"
+        " * settled at its start if it reaches the Z80 area, then any Z80 bus\n"
+        " * wait, which is also when its access happens, then its cost.",
+    ),
+    ("    uint32_t cyc;\n    uint32_t rdl;\n    uint32_t insns;\n} aot_ym_t;",
+     "    uint32_t cyc;\n    uint32_t insns;\n} aot_ym_t;"),
+    (
+        "/* Start an instruction: the refresh delay, as AOT_REFRESH. */\n"
+        "static inline void aot_ym_insn(aot_ym_t *k) {\n"
+        "    if (k->cyc >= k->rdl) {\n"
+        "        k->rdl = k->cyc + k->cpu->refresh_period;\n"
+        "        k->cyc += 2u;\n"
+        "    }\n",
+        "/* Start an instruction. */\n"
+        "static inline void aot_ym_insn(aot_ym_t *k) {\n",
+    ),
+    (
+        "/* A Z80-area access of the current instruction: the wait, then its time. */\n"
+        "static inline int32_t aot_ym_access(aot_ym_t *k) {\n",
+        "/* A Z80-area access of the current instruction: the settle, the wait, then\n"
+        " * its time. */\n"
+        "static inline int32_t aot_ym_access(aot_ym_t *k) {\n"
+        "    aot_bulk_settle(k->cpu, k->cyc);\n",
+    ),
+    ("cpu->refresh_period != 128u || ", ""),
+    (
+        " * JSR to `routine` returning to `ret`. Returns the elapsed cycles, refresh\n"
+        " * deadline and instruction count by value:",
+        " * JSR to `routine` returning to `ret`. Returns the elapsed cycles and\n"
+        " * instruction count by value:",
+    ),
+    ("    uint32_t cyc;\n    uint32_t rdl;\n    uint32_t insns;\n} aot_ym_out_t;",
+     "    uint32_t cyc;\n    uint32_t insns;\n} aot_ym_out_t;"),
+    ("uint32_t cyc, uint32_t rdl) {", "uint32_t cyc) {"),
+    ("cyc, rdl, 0u };", "cyc, 0u };"),
+    ("{ k.cyc, k.rdl, k.insns }", "{ k.cyc, k.insns }"),
+)
+
+
+def _ym_driver_bulk() -> list[str]:
+    text = (_ROOT / "ym_driver.h.inc").read_text()
+    for old, new in _YM_DRIVER_BULK:
+        if text.count(old) != 1:
+            raise ValueError(f"YM2612 driver has changed: {old!r}")
+        text = text.replace(old, new)
+    if "rdl" in text or "refresh" in text:
+        raise ValueError("YM2612 driver keeps refresh code in bulk timing")
+    return text.splitlines()
 
 
 def _stream(rom: bytes, pc: int) -> str | None:
@@ -149,13 +206,20 @@ class Kernels:
         self.bulk = bulk
         self.bulk_emitted = False
         self.entries: dict[int, str] = {}
+        # Entries with their own bulk template, used as written (EXP-0035).
+        self.bulk_forms: set[int] = set()
         self.tables: dict[tuple[int, ...], str] = {}
         start, end, digest = _YM_DRIVER
         self.ym = hashlib.sha256(rom[start:end]).hexdigest() == digest
         for start, end, digest, entries in _ROUTINES:
             if hashlib.sha256(rom[start:end]).hexdigest() == digest:
                 for pc, name in entries.items():
-                    self.entries[pc] = (_ROOT / f"{name}.inc").read_text()
+                    path = _ROOT / f"{name}.inc"
+                    bulk_path = _ROOT / f"{name}_bulk.inc"
+                    if bulk and bulk_path.exists():
+                        path = bulk_path
+                        self.bulk_forms.add(pc)
+                    self.entries[pc] = path.read_text()
 
     def _template(self, pc: int) -> str | None:
         template = self.entries.get(pc) or _stream(self.rom, pc)
@@ -185,7 +249,7 @@ class Kernels:
         if template is None:
             return []
         if self.bulk:
-            return self._emit_bulk(template, region)
+            return self._emit_bulk(template, region, pc in self.bulk_forms)
 
         def timing(m: re.Match[str]) -> str:
             costs = tuple(map(int, m[1].split(",")))
@@ -209,11 +273,12 @@ class Kernels:
         body = _EXIT.sub(finish, _TIMING.sub(timing, template))
         return ["#ifndef MDRT_TRACE_HOOK", *body.splitlines(), "#endif"]
 
-    def _emit_bulk(self, template: str, region: set[int]) -> list[str]:
+    def _emit_bulk(self, template: str, region: set[int], own_form: bool) -> list[str]:
         """A kernel in bulk timing (EXP-0035): each instruction costs its plain
-        cycles and lim is the budget. A kernel that keeps its own refresh
-        deadline or reads the time otherwise (the DMA wait, the YM2612
-        driver) has no bulk form and is not emitted."""
+        cycles and lim is the budget. A template written for bulk timing
+        (own_form) is used as it is; any other one that still keeps a
+        refresh deadline or reads the time in a way not rewritten here is an
+        error."""
 
         def timing(m: re.Match[str]) -> str:
             costs = tuple(map(int, m[1].split(",")))
@@ -230,18 +295,23 @@ class Kernels:
         body = _EXIT.sub(finish, _TIMING.sub(timing, template))
         body = body.replace(_REFRESH_GUARD, "")
         body = _LATEST.sub(r"aot_bulk_time(cpu, cyc + \1))", body)
+        for old, new in _YM_CALL_BULK:
+            body = body.replace(old, new)
         lines = [ln for ln in body.splitlines() if not _REFRESH_ONLY.fullmatch(ln)]
-        timed = ("rdl", "refresh", "cpu->cycles")
+        timed = ("rdl", "refresh") if own_form else ("rdl", "refresh", "cpu->cycles")
         if any(word in line for line in lines for word in timed):
-            return []
+            raise ValueError(f"kernel without a bulk form: {lines}")
         self.bulk_emitted = True
         return ["#ifndef MDRT_TRACE_HOOK", *lines, "#endif"]
 
     def declarations(self) -> list[str]:
         if self.bulk:
-            if not self.bulk_emitted:
+            if not self.bulk_emitted and not self.ym:
                 return []
-            return ["#include <string.h>", '#include "md_bus.h"']
+            out = ["#include <string.h>", '#include "md_bus.h"']
+            if self.ym:
+                out.extend(["#ifndef MDRT_TRACE_HOOK", *_ym_driver_bulk(), "#endif"])
+            return out
         out = (
             ["#include <string.h>", '#include "md_bus.h"', "#ifndef MDRT_TRACE_HOOK"]
             if self.tables

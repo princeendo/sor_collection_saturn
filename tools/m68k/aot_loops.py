@@ -111,8 +111,37 @@ def ym_poll_loop(ops: Sequence[int], rom: object) -> tuple[int, int] | None:
     return (btst & 7, 0)
 
 
-def emit_ym_poll_loop(an: int) -> list[str]:
-    """Skip busy YM2612 poll iterations until ym_busy_mclk or slice end."""
+def emit_ym_poll_loop(an: int, *, bulk: bool = False) -> list[str]:
+    """Skip busy YM2612 poll iterations until ym_busy_mclk or slice end.
+
+    In bulk timing (EXP-0035) each BTST samples at the settled time of its
+    start plus the Z80 bus wait, and a skipped BTST leaves Z clear.
+    """
+    if bulk:
+        return [
+            "#ifndef MDRT_TRACE_HOOK",
+            "    if (cpu->bus.fast_md != NULL &&",
+            "        cpu->irq_on_run_only && "
+            f"(cpu->a[{an}] & 0xFFFFFFu) == 0xA04000u) {{",
+            "        const md_system_t *md = cpu->bus.fast_md;",
+            "        const uint32_t wait = "
+            "(md->z80_busreq && !md->z80_reset) ? 1u : 0u;",
+            "        uint32_t spun = 0u;",
+            "        while (cyc < budget && budget - cyc >= 30u) {",
+            "            uint32_t sample = aot_bulk_time(cpu, cyc) + wait;",
+            "            int32_t mclk = "
+            "(int32_t)(sample - (uint32_t)md->cycle_base) * 7 + md->mclk_base;",
+            "            if (mclk >= md->ym_busy_mclk) break;",
+            "            cyc += 22u + wait;",
+            "            spun += 2u;",
+            "        }",
+            "        if (spun != 0u) {",
+            "            insns += spun;",
+            "            cpu->sr &= (uint16_t)~AOT_SR_Z;",
+            "        }",
+            "    }",
+            "#endif",
+        ]
     return [
         "#ifndef MDRT_TRACE_HOOK",
         "    if (cpu->bus.fast_md != NULL && cpu->refresh_period == 128u &&",

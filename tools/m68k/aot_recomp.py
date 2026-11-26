@@ -2294,11 +2294,9 @@ def _emit_region_fn(
         checksum = checksum_loop([insn.op for insn in block.insns])
         if checksum is not None:
             body.extend(emit_checksum_loop(checksum, bulk=bulk))
-        # The YM2612 poll skip times its samples against the refresh deadline;
-        # bulk timing polls instruction by instruction.
-        ym_an = None if bulk else _is_ym_poll_block(rom, block)
+        ym_an = _is_ym_poll_block(rom, block)
         if ym_an is not None:
-            body.extend(emit_ym_poll_loop(ym_an))
+            body.extend(emit_ym_poll_loop(ym_an, bulk=bulk))
         for seg in _segments(block, bulk):
             n = len(seg)
             first = seg[0]
@@ -2429,9 +2427,7 @@ def generate_aot_c(
     if not bulk and any(checksum_loop([i.op for i in b.insns]) for b in blocks):
         table = timing_table("k_checksum_time", CHECKSUM_COSTS)
         lines.extend(["#ifndef MDRT_TRACE_HOOK", *table, "#endif"])
-    has_ym_poll = not bulk and any(
-        _is_ym_poll_block(rom, b) is not None for b in blocks
-    )
+    has_ym_poll = any(_is_ym_poll_block(rom, b) is not None for b in blocks)
     if has_ym_poll and not kernels.tables:
         lines.extend(["#ifndef MDRT_TRACE_HOOK", '#include "md_bus.h"', "#endif"])
 

@@ -96,32 +96,7 @@ def test_cli_rejects_unknown_timing(tmp_path: Path) -> None:
     assert out.startswith("#define AOT_TIMING 1\n")
 
 
-@pytest.mark.parametrize("block_regions", [False, True])
-def test_bulk_output_matches_interpreter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, block_regions: bool
-) -> None:
-    """In bulk timing, translated code and the interpreter end every run on
-    the same instruction with the same state, for every bulk carry and a
-    range of slice sizes, and in whole frames, where the HV counter read
-    depends on the settled time (EXP-0035). With one block per region, the
-    dispatcher passes the rest of a budget from region to region."""
-    if block_regions:
-        build = aot_recomp.build_regions
-        monkeypatch.setattr(
-            aot_recomp, "build_regions",
-            lambda blocks, kernels=None: build(blocks, max_insns=1, kernels=kernels),
-        )
-    rom_bytes = _timing_rom()
-    fault_pc = rom_bytes.index(b"\x4a\xfc", 0x400)
-    c_src, _ = generate_aot_c(rom_bytes, max_insns=2000, timing="bulk")
-    assert ("rgn_1(" in c_src) == block_regions
-    aot_c = tmp_path / "aot.c"
-    aot_c.write_text(c_src, encoding="utf-8")
-    rom_bin = tmp_path / "rom.bin"
-    rom_bin.write_bytes(rom_bytes)
-    harness_c = tmp_path / "harness.c"
-    harness_c.write_text(
-        r"""
+_BULK_HARNESS = r"""
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -133,6 +108,7 @@ extern const uint8_t m68k_aot_timing;
 static uint8_t g_vram[MD_VRAM_SIZE];
 
 static uint64_t g_aot_insns;
+HITS_DECL
 
 /* m68k_aot_run, counting the instructions translated code runs. */
 static uint32_t counted_aot_run(m68k_t *cpu, uint32_t budget) {
@@ -180,11 +156,12 @@ int main(int argc, char **argv) {
     static uint8_t wa[MD_WRAM_SIZE], wb[MD_WRAM_SIZE];
     md_system_t *a = calloc(1, sizeof(*a));
     md_system_t *b = calloc(1, sizeof(*b));
-    /* Slices 1 to 64, longer ones, and whole frames (0). */
-    static const uint32_t longer[] = { 90u, 200u, 5000u, 0u };
-    for (uint32_t n = 0; n < 128u * 68u; n++) {
-        uint32_t carry = n / 68u;
-        uint32_t slice = (n % 68u < 64u) ? n % 68u + 1u : longer[n % 68u - 64u];
+    /* Run lengths; 0 is a whole frame. */
+    static const uint32_t slices[] = { SLICES };
+    const uint32_t nslices = sizeof(slices) / sizeof(slices[0]);
+    for (uint32_t n = 0; n < 128u * nslices; n++) {
+        uint32_t carry = n / nslices;
+        uint32_t slice = slices[n % nslices];
         init(rom, (uint32_t)sz, false, carry, a, wa);
         init(rom, (uint32_t)sz, true, carry, b, wb);
         /* Every run ends on the same instruction boundary. */
@@ -202,6 +179,7 @@ int main(int argc, char **argv) {
         assert(memcmp(a->zram, b->zram, sizeof(a->zram)) == 0);
     }
     assert(g_aot_insns > 0u);
+HITS_CHECK
     /* Code generated for bulk timing refuses to run an exact-timing CPU. */
     md_system_init(a, wa, g_vram, rom, (uint32_t)sz, false);
     uint64_t cycles = a->cpu.cycles;
@@ -212,9 +190,34 @@ int main(int argc, char **argv) {
     free(rom);
     return 0;
 }
-""".replace("FAULT_PC", f"0x{fault_pc:04X}u"),
-        encoding="utf-8",
+"""
+
+
+def _run_bulk_harness(
+    tmp_path: Path,
+    rom_bytes: bytes,
+    c_src: str,
+    slices: list[int],
+    hits: tuple[str, ...] = (),
+) -> None:
+    """Run bulk-timing translated code beside the interpreter, in lockstep,
+    for every bulk carry and each run length (0: a whole frame). Every run
+    must end on the same instruction boundary; the ROM must end at its first
+    ILLEGAL. Each name in hits is a counter the caller put into c_src, which
+    must have counted at least once."""
+    fault_pc = rom_bytes.index(b"\x4a\xfc", 0x400)
+    aot_c = tmp_path / "aot.c"
+    aot_c.write_text(c_src, encoding="utf-8")
+    rom_bin = tmp_path / "rom.bin"
+    rom_bin.write_bytes(rom_bytes)
+    harness_c = tmp_path / "harness.c"
+    text = (
+        _BULK_HARNESS.replace("FAULT_PC", f"0x{fault_pc:04X}u")
+        .replace("SLICES", ", ".join(f"{n}u" for n in slices))
+        .replace("HITS_DECL", "".join(f"extern unsigned long {h};\n" for h in hits))
+        .replace("HITS_CHECK", "".join(f"    assert({h} > 0u);\n" for h in hits))
     )
+    harness_c.write_text(text, encoding="utf-8")
     exe = tmp_path / "harness"
     subprocess.run(
         [
@@ -230,6 +233,81 @@ int main(int argc, char **argv) {
         check=True,
     )
     subprocess.run([str(exe), str(rom_bin)], check=True)
+
+
+def _count_hits(c_src: str, marks: dict[str, str]) -> str:
+    """c_src with a counter incremented after each line equal to a mark."""
+    decls = "".join(f"unsigned long {name};\n" for name in marks)
+    for name, line in marks.items():
+        assert line in c_src, line
+        indent = line[: len(line) - len(line.lstrip())]
+        c_src = c_src.replace(line, f"{line}{indent}    {name}++;\n")
+    head = '#include "m68k_aot.h"\n'
+    return c_src.replace(head, head + decls, 1)
+
+
+@pytest.mark.parametrize("block_regions", [False, True])
+def test_bulk_output_matches_interpreter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, block_regions: bool
+) -> None:
+    """In bulk timing, translated code and the interpreter end every run on
+    the same instruction with the same state, for every bulk carry and a
+    range of slice sizes, and in whole frames, where the HV counter read
+    depends on the settled time (EXP-0035). With one block per region, the
+    dispatcher passes the rest of a budget from region to region."""
+    if block_regions:
+        build = aot_recomp.build_regions
+        monkeypatch.setattr(
+            aot_recomp, "build_regions",
+            lambda blocks, kernels=None: build(blocks, max_insns=1, kernels=kernels),
+        )
+    rom_bytes = _timing_rom()
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=2000, timing="bulk")
+    assert ("rgn_1(" in c_src) == block_regions
+    slices = [*range(1, 65), 90, 200, 5000, 0]
+    _run_bulk_harness(tmp_path, rom_bytes, c_src, slices)
+
+
+def test_bulk_poll_kernels_match_interpreter(tmp_path: Path) -> None:
+    """The YM2612 poll loop and the DMA wait kernel (0x7FE4) end their polls
+    on the same iteration, time and state as the interpreter in bulk timing,
+    in whole frames for every bulk carry (EXP-0035). The program writes the
+    YM2612 and polls its busy flag six times, then starts a short and a long
+    VRAM fill and waits for each in the 0x7FE4 loop."""
+    rom = bytearray(b"\x4e\x71" * 0x8000)  # 64 KiB NOP-filled ROM
+    struct.pack_into(">II", rom, 0, 0x00FFF000, 0x0400)
+    code = [
+        0x45F9, 0x00A0, 0x4000,  # LEA $A04000,A2
+        0x7605,  # MOVEQ #5,D3
+        0x14BC, 0x002A,  # 0x408: MOVE.B #$2A,(A2) (YM2612 address)
+        0x1543, 0x0001,  # MOVE.B D3,1(A2) (YM2612 data: busy)
+        0x0812, 0x0007, 0x66FA,  # 0x410: BTST.B #7,(A2) ; BNE.S 0x410
+        0x51CB, 0xFFF0,  # DBRA D3,0x408
+        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
+        0x3CBC, 0x8114,  # MOVE.W #$8114,(A6): display off, DMA on
+        0x3CBC, 0x8F02,  # MOVE.W #$8F02,(A6): increment 2
+    ]
+    for length in (0x0020, 0x2000):
+        code += [
+            0x3CBC, 0x9780,  # MOVE.W #$9780,(A6): DMA fill
+            0x3CBC, 0x9300 | (length & 0xFF),  # length, low
+            0x3CBC, 0x9400 | (length >> 8),  # length, high
+            0x2CBC, 0x4000, 0x0080,  # MOVE.L #$40000080,(A6): VRAM 0, DMA
+            0x3D7C, 0x1234, 0xFFFC,  # MOVE.W #$1234,-4(A6): fill starts
+            0x4EB9, 0x0000, 0x7FE4,  # JSR $7FE4
+        ]
+    code += [0x4AFC]  # ILLEGAL
+    rom[0x400 : 0x400 + 2 * len(code)] = _assemble_words(code)
+    # The DMA wait loop: MOVE.W (A6),D7 ; ANDI.W #2,D7 ; BNE.S ; RTS
+    rom[0x7FE4:0x7FEE] = _assemble_words([0x3E16, 0x0247, 0x0002, 0x66F8, 0x4E75])
+    rom_bytes = bytes(rom)
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=500, timing="bulk")
+    marks = {
+        "g_hits_ym_poll": "        if (spun != 0u) {\n",
+        "g_hits_dma_wait": "        if (polls != 0u) {\n",
+    }
+    c_src = _count_hits(c_src, marks)
+    _run_bulk_harness(tmp_path, rom_bytes, c_src, [0], tuple(marks))
 
 
 def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
