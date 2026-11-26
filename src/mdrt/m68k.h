@@ -56,6 +56,17 @@ typedef struct {
  * the first run.
  */
 typedef enum { M68K_TIMING_EXACT = 0, M68K_TIMING_BULK = 1, M68K_TIMING_TRANSFER = 2 } m68k_timing_t;
+/*
+ * The CPU's timing mode. A build that defines MDRT_TIMING (the Saturn port,
+ * which runs only the mode its translated code was made for) folds it to that
+ * constant, so the other modes' code compiles away; other builds read the
+ * field m68k_set_timing sets (EXP-0035).
+ */
+#ifdef MDRT_TIMING
+#define M68K_TIMING_OF(cpu) ((m68k_timing_t)(MDRT_TIMING))
+#else
+#define M68K_TIMING_OF(cpu) ((m68k_timing_t)(cpu)->timing)
+#endif
 enum { M68K_BULK_PERIOD = 128 }; /* instruction cycles per 2-cycle delay; Task 5 may retune */
 
 typedef struct m68k_s m68k_t;
@@ -205,7 +216,10 @@ void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn);
 uint32_t m68k_step(m68k_t *cpu);
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles);
 
-/* Select the timing mode; a relaxed mode also sets refresh_period to 0. */
+/*
+ * Select the timing mode; a relaxed mode also sets refresh_period to 0. In a
+ * build that defines MDRT_TIMING, any other mode faults the CPU instead.
+ */
 void m68k_set_timing(m68k_t *cpu, m68k_timing_t mode);
 /*
  * Charge the delay owed for instruction cycles run up to absolute cycle

@@ -1664,7 +1664,7 @@ void m68k_reset(m68k_t *cpu) {
 
 void m68k_set_irq(m68k_t *cpu, uint8_t level) {
     cpu->irq_level = (uint8_t)(level & 7u);
-    if (cpu->timing == M68K_TIMING_TRANSFER && cpu->irq_event == IRQ_EVENT_DELAY) {
+    if (M68K_TIMING_OF(cpu) == M68K_TIMING_TRANSFER && cpu->irq_event == IRQ_EVENT_DELAY) {
         /*
          * A delayed request waiting for a test point raises the level the
          * device raises then, not the one it asked for (EXP-0035).
@@ -1678,6 +1678,12 @@ void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn) {
 }
 
 void m68k_set_timing(m68k_t *cpu, m68k_timing_t mode) {
+#ifdef MDRT_TIMING
+    if (mode != (m68k_timing_t)(MDRT_TIMING)) {
+        cpu->faulted = true; /* this build runs only its compiled mode */
+        return;
+    }
+#endif
     cpu->timing = (uint8_t)mode;
     if (mode != M68K_TIMING_EXACT) {
         cpu->refresh_period = 0u;
@@ -1725,7 +1731,7 @@ static inline uint32_t bulk_settle_now(m68k_t *cpu) {
 
 /* Time the CPU spends halted or stopped earns no bulk delay. */
 static inline void bulk_skip(m68k_t *cpu, uint64_t span) {
-    if (cpu->timing != M68K_TIMING_EXACT) {
+    if (M68K_TIMING_OF(cpu) != M68K_TIMING_EXACT) {
         cpu->bulk_base += span;
     }
 }
@@ -1783,7 +1789,7 @@ static bool at_static_test_point(const m68k_t *cpu) {
  * requests and unmasked interrupts wait for the next test point.
  */
 static inline bool held_to_test_point(const m68k_t *cpu) {
-    return cpu->timing == M68K_TIMING_TRANSFER && cpu->between_test_points;
+    return M68K_TIMING_OF(cpu) == M68K_TIMING_TRANSFER && cpu->between_test_points;
 }
 
 static inline bool m68k_irq_ready(const m68k_t *cpu) {
@@ -1896,7 +1902,7 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
     if (!taken) {
         return 0u;
     }
-    if (cpu->timing != M68K_TIMING_EXACT) {
+    if (M68K_TIMING_OF(cpu) != M68K_TIMING_EXACT) {
         remaining = m68k_bulk_budget(cpu, remaining);
         if (remaining <= 8u) {
             return 0u;
@@ -2040,7 +2046,7 @@ static inline bool irq_level_taken(uint8_t level, uint16_t sr) {
 
 /* Transfer mode: note a bus request for interrupt level `level` (see m68k_t). */
 static inline void note_irq_request(m68k_t *cpu, uint8_t level) {
-    if (cpu->timing == M68K_TIMING_TRANSFER) {
+    if (M68K_TIMING_OF(cpu) == M68K_TIMING_TRANSFER) {
         cpu->irq_request_noted = true;
         cpu->irq_request_insns = cpu->instructions + cpu->aot_insn_index;
         cpu->irq_would_take = irq_level_taken(level, cpu->sr);
@@ -2099,7 +2105,7 @@ void m68k_service_irq_event(m68k_t *cpu) {
                  * Exact mode acknowledges at the request's time; the relaxed
                  * modes at the settled time of the boundary serving it.
                  */
-                (void)take_irq(cpu, cpu->timing == M68K_TIMING_EXACT
+                (void)take_irq(cpu, M68K_TIMING_OF(cpu) == M68K_TIMING_EXACT
                                         ? cpu->irq_event_at : cpu->cycles);
                 taken = true;
             }
@@ -2150,7 +2156,7 @@ uint32_t m68k_step(m68k_t *cpu) {
          * Relaxed modes settle, then serve: the acknowledge time is settled
          * time, as when translated code raised the request (EXP-0035).
          */
-        if (cpu->timing != M68K_TIMING_EXACT) (void)bulk_settle_now(cpu);
+        if (M68K_TIMING_OF(cpu) != M68K_TIMING_EXACT) (void)bulk_settle_now(cpu);
         m68k_service_irq_event(cpu);
     }
     return cyc;
@@ -2207,7 +2213,7 @@ static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
     }
 
     cpu->io_long_move = false;
-    if (cpu->timing == M68K_TIMING_TRANSFER) {
+    if (M68K_TIMING_OF(cpu) == M68K_TIMING_TRANSFER) {
         cpu->between_test_points = !m68k_is_test_point(op);
     }
     if (!cpu->faulted) {
@@ -2261,7 +2267,7 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles);
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
     MDRT_PROF_BEGIN(prof_run);
     uint32_t ran = m68k_run_inner(cpu, target_cycles);
-    if (cpu->timing != M68K_TIMING_EXACT) {
+    if (M68K_TIMING_OF(cpu) != M68K_TIMING_EXACT) {
         ran += bulk_settle_now(cpu);
     }
     MDRT_PROF_END(prof_run, MDRT_PROF_RUN);
@@ -2276,8 +2282,8 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
      * settle time added since the last settle (outside m68k_run, or by an
      * interrupt taken on entry) before the first one.
      */
-    const bool bulk = cpu->timing != M68K_TIMING_EXACT;
-    const bool transfer = cpu->timing == M68K_TIMING_TRANSFER;
+    const bool bulk = M68K_TIMING_OF(cpu) != M68K_TIMING_EXACT;
+    const bool transfer = M68K_TIMING_OF(cpu) == M68K_TIMING_TRANSFER;
     /*
      * Transfer mode: the running time (instruction and settled delay cycles,
      * not halted or stopped time) at the first boundary at or after the
