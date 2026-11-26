@@ -1,0 +1,123 @@
+/*
+ * Function replay harness (EXP-0036): the reference replay of a routine on
+ * a synthetic ROM, its stop rule, its bus write log, and the comparison.
+ */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#define REPLAY_NO_MAIN
+#include "../../tools/mdrt/replay_run.c"
+
+enum { ROUTINE = 0x100u, RETURN = 0x200u, SPIN = 0x300u, STACK = 0xFFFE00u };
+
+static uint8_t g_rom[0x400];
+static replay_state_t g_in;
+static replay_result_t g_ref;
+static replay_result_t g_got;
+
+static void put16(uint8_t *p, uint16_t v) {
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+
+/* A routine at ROUTINE, called with RETURN on the stack, in supervisor mode. */
+static void setup(const uint16_t *code, size_t words) {
+    memset(g_rom, 0, sizeof(g_rom));
+    for (size_t i = 0; i < words; i++) {
+        put16(g_rom + ROUTINE + 2u * i, code[i]);
+    }
+    put16(g_rom + SPIN, 0x60FEu); /* BRA.S * */
+    memset(&g_in, 0, sizeof(g_in));
+    g_in.frame = 7u;
+    g_in.sr = 0x2700u;
+    g_in.pc = ROUTINE;
+    g_in.a[7] = STACK;
+    put16(g_in.wram + (STACK & 0xFFFFu), 0x0000u);
+    put16(g_in.wram + (STACK & 0xFFFFu) + 2u, RETURN);
+}
+
+static void test_increment_word(void) {
+    static const uint16_t code[] = { 0x5250u, 0x4E75u }; /* ADDQ.W #1,(A0); RTS */
+    setup(code, 2);
+    g_in.a[0] = 0xFF1000u;
+    put16(g_in.wram + 0x1000u, 0x1234u);
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    assert(g_ref.supported);
+    assert(g_ref.end.wram[0x1000u] == 0x12u && g_ref.end.wram[0x1001u] == 0x35u);
+    assert(g_ref.end.pc == RETURN);
+    assert(g_ref.end.a[7] == STACK + 4u);
+    assert(g_ref.end.frame == 7u);
+    /* ADDQ.W #1,(An) 12 + RTS 16; the first refresh is 128 cycles away. */
+    assert(g_ref.cycles == 28u);
+    assert(g_ref.write_count == 0u);
+    assert(g_in.wram[0x1001u] == 0x34u); /* the input is not changed */
+}
+
+static void test_mmio_write_logged(void) {
+    /* MOVE.W D0,$C00000; RTS */
+    static const uint16_t code[] = { 0x33C0u, 0x00C0u, 0x0000u, 0x4E75u };
+    setup(code, 4);
+    g_in.d[0] = 0x8F02u;
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    assert(g_ref.supported);
+    assert(g_ref.write_count == 1u);
+    assert(g_ref.writes[0].addr == 0xC00000u);
+    assert(g_ref.writes[0].value == 0x8F02u);
+    assert(g_ref.writes[0].size == 2u);
+}
+
+static void test_mmio_read_unsupported(void) {
+    /* MOVE.W $C00004,D0; RTS */
+    static const uint16_t code[] = { 0x3039u, 0x00C0u, 0x0004u, 0x4E75u };
+    setup(code, 4);
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    assert(!g_ref.supported);
+}
+
+static void test_no_return_unsupported(void) {
+    /* ADDQ.L #4,A7; JMP (A1): drops the return address and jumps elsewhere. */
+    static const uint16_t code[] = { 0x588Fu, 0x4ED1u };
+    setup(code, 2);
+    g_in.a[1] = SPIN;
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    assert(!g_ref.supported);
+}
+
+static void test_compare(void) {
+    static const uint16_t code[] = { 0x33C0u, 0x00C0u, 0x0000u, 0x4E75u };
+    setup(code, 4);
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    assert(g_ref.supported);
+
+    g_got = g_ref;
+    assert(replay_compare(&g_ref, &g_got) == 0u);
+    g_got.end.wram[0x1234u] ^= 0x01u;
+    assert(replay_compare(&g_ref, &g_got) == 4u);
+
+    g_got = g_ref;
+    g_got.cycles++;
+    assert(replay_compare(&g_ref, &g_got) == 8u);
+
+    g_got = g_ref;
+    g_got.writes[0].value ^= 1u;
+    assert(replay_compare(&g_ref, &g_got) == 16u);
+
+    g_got = g_ref;
+    g_got.end.d[3] = 1u;
+    assert(replay_compare(&g_ref, &g_got) == 1u);
+
+    g_got = g_ref;
+    g_got.end.sr ^= 0x0001u;
+    assert(replay_compare(&g_ref, &g_got) == 2u);
+}
+
+int main(void) {
+    test_increment_word();
+    test_mmio_write_logged();
+    test_mmio_read_unsupported();
+    test_no_return_unsupported();
+    test_compare();
+    puts("test_replay: ok");
+    return 0;
+}

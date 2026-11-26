@@ -554,3 +554,7 @@ runs of the port, with Colin on a Satiator.
 ## 2026-11-26 — SESSION-0040
 
 Read the published Satiator sources for [EXP-0040](research/experiments/EXP-0040/README.md): a disc-booted program can switch the card to its public-domain file API and write a file in 2048-byte pieces (Supported, not run on hardware); a test image is proposed, awaiting approval.
+
+## 2026-11-26 — SESSION-0036
+
+Ran [EXP-0036](research/experiments/EXP-0036/README.md): the function replay harness; translated $85A2 (with its `token` and `backref` kernels) matched the interpreter on all 21 route captures, and a one-byte fault was caught in all 21.
