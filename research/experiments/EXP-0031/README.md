@@ -123,6 +123,9 @@ Genesis Plus GX. It covers route seconds 11–43: Saturn recording from
   0.17% slower than the Mega Drive. A periodic bass line still makes the
   low band lock one beat off in a few windows, in every recording.
 
+Colin listened to `8-steered-route-saturn.wav` against the reference and
+confirmed that it sounds right.
+
 Loudness agreement, realigned every 4 s:
 
 | Route seconds | 11–15 | 15–19 | 19–23 | 23–27 | 27–31 | 31–35 | 35–39 | 39–43 |
