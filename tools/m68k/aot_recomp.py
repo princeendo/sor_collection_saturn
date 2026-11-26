@@ -1843,10 +1843,15 @@ def build_blocks(
         pc = entry
         block_targets: list[int] = []
         pending_tables: list[tuple[int, int]] = []
+        call_split: int | None = None
         while len(insns) < 64 and (
             total_insns + len(insns) < max_insns or entry in forced_entries
         ):
             if insns and pc in k_targets:
+                break
+            if insns and kernels is not None and kernels.is_call_entry(pc):
+                # A kernel call site starts its own block (EXP-0027).
+                call_split = pc
                 break
             decoded = decode_insn(rom, pc)
             if decoded is None:
@@ -1894,6 +1899,9 @@ def build_blocks(
             if ktgt not in visited_entries:
                 forced_entries.add(ktgt)
                 queue.appendleft(ktgt)
+        if call_split is not None and call_split not in visited_entries:
+            forced_entries.add(call_split)
+            queue.appendleft(call_split)
 
     return blocks
 

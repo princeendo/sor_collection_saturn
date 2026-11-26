@@ -178,6 +178,77 @@ lockstep `BENCH_VERIFY=1` run (raw `verify.Sil1ec`) matched the reference,
 with 0 tile-store mismatches and frame digest `283C8AA5`, so the video output
 is identical on every frame.
 
+## Native YM2612 register writes at their call sites
+
+Hypothesis: the sound driver's register writes are slow because each call
+leaves its translated region twice. The JSR target and the RTS are in
+another region, and each memory-mapped access goes through the generic bus
+helpers. Running each call natively where it is made should remove that
+cost.
+
+Profiling found the cost here. Frame 289 spends about 6,000 ticks in the
+routines at `0x731FA`–`0x732D2`, about 1 tick per instruction against the
+usual 0.24. The four combat overruns (1974, 2352, 2494 and 2554) call them
+90–180 times more than their neighbours do.
+
+`tools/m68k/aot_kernels.py` now recognises a `JSR d16(PC)` to one of five
+entries:
+
+| Entry | Name | What it does |
+| --- | --- | --- |
+| `0x73298` | BUS | Requests the Z80 bus and waits for the grant and the YM2612 |
+| `0x73206` | R1 | Part I register and data write |
+| `0x731FA` | R2 | Part I or II, chosen by bit 2 of `1(A3)` |
+| `0x73286` | BUS+R1 | BUS, R1, then releases the bus |
+| `0x7326E` | CHK+R2 | Unless bit 0 of `(A3)`: BUS, R2, then releases the bus |
+
+The driver bytes must match SHA-256
+`f45634a900dbbd6bf9ba4e2688065e9aa16c26aefbdbc581b8adfdff871ea0f5`.
+`aot_recomp` starts a block at each such call site. The kernel
+(`tools/m68k/kernels/ym_driver.h.inc`) first checks that nothing can stop
+it partway, before any side effect:
+
+- at least 3,000 cycles remain in the slice;
+- interrupts are taken only between runs, and no break is pending;
+- the stack and `A3` point into work RAM;
+- the Z80 retry flag at `0xA01FFD` is clear.
+
+It then runs every instruction in order, as the translated code would:
+
+- the refresh delay at the start of the instruction;
+- the Z80 bus wait, which is also when the access happens;
+- the instruction's cost;
+- its flags, using the same helpers;
+- the work RAM stack writes, YM busy time, and Z80 RAM and YM write
+  counters.
+
+Execution then continues at the return address in the same region. The
+kernel returns its counters by value. A first version passed `&cyc`, which
+spilled the region's counters to memory and added 18 KiB, so the image
+overflowed High WRAM. The final image is 6 KiB larger (High WRAM end
+`0x060F56F0`).
+
+On the 2,580-frame host route the kernel ran 14,174 times. Host parity
+passed on both routes: CPU, work RAM and picture digests were identical to
+the interpreter. The Saturn run (raw `ym.Me02u0`, build
+`build/saturn-sor1-bench.fxpaHH`, ISO SHA-256 `937ef2ea6c31e8bed9fb5483ea368ec437cf0cfb634dcb9342026d51548f30d2`, BIN `4a4ec827b5b827088bbc58746c10f454678797dc510d9e6a1095abb128ab48f1`)
+matched the reference totals, with 0 tile mismatches.
+
+| Frame | Step before | Step after | Whole frame before | Whole frame after |
+| ---: | ---: | ---: | ---: | ---: |
+| 289 | 7,434 | 5,397 | 7,719 | 5,668 |
+| 2352 | 3,009 | 2,432 | 7,015 | 3,507 |
+| 2494 | 3,509 | 2,790 | 3,900 | 3,507 |
+| 2554 | 3,206 | 2,626 | 7,015 | 3,507 |
+| 2354 | 4,137 | 3,416 | 4,561 | 3,862 |
+| 1974 | 2,322 | 2,197 | 7,015 | 7,016 |
+
+Total 68000 step time fell 4.8% (3,909,633 to 3,721,610 ticks). No combat
+frame's emulation now exceeds a refresh. Frames shown: boot 353/360, title
+732/740, stage1 808/820, load 47/54, busy 115/116 and combat 658/660. Each
+window still used one VBlank per frame. Frame 1974 now misses by about 7
+ticks, with a 1,317-tick conversion.
+
 ## Remaining uncertainty
 
 - The burst frames are no faster. They now cost dropped displayed frames:

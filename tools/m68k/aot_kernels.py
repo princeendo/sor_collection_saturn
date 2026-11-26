@@ -46,6 +46,20 @@ _ROUTINES = (
     (0x19808, 0x19846, "cd0266f4e253a1746b26212cac799b051c36c1d036999519b92259bb5bbc5126", {0x19808: "plane_col", 0x1982A: "plane_rows"}),
     (0x1955A, 0x1956E, "faafcde39842fd663a7e81e8b444f15e154f3afc007d320880a1e808cd5dabf4", {0x1955A: "col_pairs"}),
 )
+# The World sound driver's YM2612 write routines (EXP-0027): called with
+# JSR d16(PC), they run natively at the call site and return there.
+_YM_DRIVER = (
+    0x731FA,
+    0x732D2,
+    "f45634a900dbbd6bf9ba4e2688065e9aa16c26aefbdbc581b8adfdff871ea0f5",
+)
+_YM_ROUTINES = {
+    0x73298: "AOT_YM_BUS",
+    0x73206: "AOT_YM_R1",
+    0x731FA: "AOT_YM_R2",
+    0x73286: "AOT_YM_BUSR1",
+    0x7326E: "AOT_YM_CHKR2",
+}
 _ROOT = Path(__file__).with_name("kernels")
 _TIMING = re.compile(r"T\(([\d, ]+)\);")
 _EXIT = re.compile(r"NEXT\((0x[\da-f]+)\);")
@@ -81,6 +95,24 @@ def _stream(rom: bytes, pc: int) -> str | None:
     return body
 
 
+def _ym_call(rom: bytes, pc: int) -> str | None:
+    """A guarded native call at a JSR d16(PC) to a YM2612 write routine."""
+    if rom[pc:pc + 2] != b"\x4e\xba" or pc + 4 > len(rom):
+        return None
+    target = pc + 2 + int.from_bytes(rom[pc + 2:pc + 4], "big", signed=True)
+    routine = _YM_ROUTINES.get(target)
+    if routine is None:
+        return None
+    ret = pc + 4
+    return f"""    if (cyc < budget && aot_ym_ready(cpu, {routine}, budget - cyc)) {{
+        const aot_ym_out_t ym = aot_ym_call(cpu, {routine}, {ret:#x}u, cyc, rdl);
+        cyc = ym.cyc;
+        rdl = ym.rdl;
+        insns += ym.insns;
+        NEXT({ret:#x});
+    }}"""
+
+
 def _descriptor_bit(save: bool) -> str:
     cycles = "8, 6" if save else "8"
     snapshot = (
@@ -108,13 +140,25 @@ class Kernels:
         self.rom = rom
         self.entries: dict[int, str] = {}
         self.tables: dict[tuple[int, ...], str] = {}
+        start, end, digest = _YM_DRIVER
+        self.ym = hashlib.sha256(rom[start:end]).hexdigest() == digest
         for start, end, digest, entries in _ROUTINES:
             if hashlib.sha256(rom[start:end]).hexdigest() == digest:
                 for pc, name in entries.items():
                     self.entries[pc] = (_ROOT / f"{name}.inc").read_text()
 
-    def targets_for_entry(self, pc: int) -> list[int]:
+    def _template(self, pc: int) -> str | None:
         template = self.entries.get(pc) or _stream(self.rom, pc)
+        if template is None and self.ym:
+            template = _ym_call(self.rom, pc)
+        return template
+
+    def is_call_entry(self, pc: int) -> bool:
+        """A call site translated as its own block so its kernel can run."""
+        return self.ym and _ym_call(self.rom, pc) is not None
+
+    def targets_for_entry(self, pc: int) -> list[int]:
+        template = self._template(pc)
         if template is None:
             return []
         return list(dict.fromkeys(int(m[1], 16) for m in _EXIT.finditer(template)))
@@ -127,7 +171,7 @@ class Kernels:
         return list(seen)
 
     def emit(self, pc: int, region: set[int]) -> list[str]:
-        template = self.entries.get(pc) or _stream(self.rom, pc)
+        template = self._template(pc)
         if template is None:
             return []
 
@@ -161,6 +205,10 @@ class Kernels:
         )
         if 0x7FE4 in self.entries:
             out.extend(timing_table("k_poll_time", (8, 8, 10) * 16))
+        if self.ym:
+            if not self.tables:
+                out.append('#include "md_bus.h"')
+            out.extend((_ROOT / "ym_driver.h.inc").read_text().splitlines())
         for starts, name in self.tables.items():
             values = [
                 next(s for s in starts if s >= phase) for phase in range(starts[-1] + 1)

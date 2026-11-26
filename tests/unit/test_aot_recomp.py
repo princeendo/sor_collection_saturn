@@ -600,3 +600,27 @@ int main(int argc, char **argv) {
         check=True,
     )
     subprocess.run([str(exe), str(rom_bin)], check=True)
+
+
+def test_ym_call_sites_need_the_driver_signature() -> None:
+    """JSR d16(PC) sites of the YM2612 write routines (EXP-0027)."""
+    from tools.m68k.aot_kernels import Kernels, _ym_call
+
+    rom = bytearray(0x74000)
+    site = 0x73100
+    # JSR $73206(PC): displacement from site + 2.
+    rom[site : site + 4] = b"\x4e\xba" + (0x73206 - site - 2).to_bytes(2, "big")
+    template = _ym_call(bytes(rom), site)
+    assert template is not None
+    assert "AOT_YM_R1" in template
+    assert f"NEXT({site + 4:#x});" in template
+    # Another target or opcode is not a call site.
+    assert _ym_call(bytes(rom), site + 4) is None
+    rom[site + 2 : site + 4] = (0x73208 - site - 2).to_bytes(2, "big")
+    assert _ym_call(bytes(rom), site) is None
+    # Without the driver's exact code, no site becomes a kernel entry.
+    rom[site + 2 : site + 4] = (0x73206 - site - 2).to_bytes(2, "big")
+    kernels = Kernels(bytes(rom))
+    assert not kernels.ym
+    assert not kernels.is_call_entry(site)
+    assert kernels.emit(site, set()) == []
