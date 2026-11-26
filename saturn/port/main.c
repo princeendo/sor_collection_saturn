@@ -18,13 +18,15 @@
 
 /*
  * Low WRAM holds the guest VRAM copy and, from 0x00280000, the cartridge
- * image read from ROM.BIN on the disc at boot (EXP-0022). High WRAM keeps
+ * image read from ROM.BIN on the disc at boot (EXP-0022). Benchmark builds
+ * keep their per-frame timing dump between the two (EXP-0032). High WRAM keeps
  * the program, translated code, the CPU/VDP state and the 68k RAM buffer,
  * since the CPU state is stored to on almost every instruction (EXP-0023).
  */
 #define LOW_WRAM_VRAM_ADDR 0x00200000UL
 #define LOW_WRAM_ROM_ADDR 0x00280000UL
 #define LOW_WRAM_ROM_MAX 0x00080000UL
+#define LOW_WRAM_DUMP_ADDR 0x00210000UL
 
 _Static_assert(MD_VRAM_SIZE <= LOW_WRAM_ROM_ADDR - LOW_WRAM_VRAM_ADDR,
     "Low WRAM VRAM overlaps the cartridge image");
@@ -326,8 +328,14 @@ enum {
     BENCH_DUMP_FIELDS = 4,
 #endif
 };
-static uint16_t s_dump[BENCH_DUMP_FRAMES][BENCH_DUMP_FIELDS];
-_Static_assert(sizeof(s_dump) + 32u <= 32768u, "timing dump exceeds backup RAM");
+/* In Low WRAM: in High WRAM its 20 KiB pushed the image past its limit. */
+static uint16_t (*const s_dump)[BENCH_DUMP_FIELDS] =
+    (uint16_t (*)[BENCH_DUMP_FIELDS])LOW_WRAM_DUMP_ADDR;
+enum { BENCH_DUMP_BYTES = 2 * BENCH_DUMP_FRAMES * BENCH_DUMP_FIELDS };
+_Static_assert(BENCH_DUMP_BYTES + 32u <= 32768u, "timing dump exceeds backup RAM");
+_Static_assert(LOW_WRAM_VRAM_ADDR + MD_VRAM_SIZE <= LOW_WRAM_DUMP_ADDR &&
+        LOW_WRAM_DUMP_ADDR + BENCH_DUMP_BYTES <= LOW_WRAM_ROM_ADDR,
+    "timing dump overlaps Low WRAM data");
 
 static uint16_t
 bench_sat16(uint32_t value)
@@ -382,6 +390,9 @@ bench_run(md_system_t *sys)
     uint32_t vblank_mark = g_vblank_in_count;
 #endif
     uint32_t video_seq = UINT32_C(2166136261);
+#ifdef BENCH_DUMP
+    memset(s_dump, 0, BENCH_DUMP_BYTES);
+#endif
 #ifdef BENCH_PACED
     pace_t pace;
     pace_init(&pace);

@@ -501,3 +501,16 @@ the beat as off in EXP-0030's recording.
   jumps on the route fell from 29 to 4.
 - Digests, 100% speed and step cost unchanged. Per-4 s loudness r against
   the reference rose from 0.41–0.98 to 0.69–0.995.
+
+## 2026-11-26 — SESSION-0032
+
+Ran [EXP-0032](research/experiments/EXP-0032/README.md) after Colin chose to
+move the DAC ring writes to the sound CPU.
+
+- The 68000 now fills the DAC ring from 2-byte runs. A 4-byte, one-event-
+  per-pass first version fell behind in Mednafen; combat ran at 79%.
+- Probe builds showed that the SH-2's DAC cost was the per-sample C call
+  chain, not the sound RAM stores. A batch call cut combat step time from
+  2,318 to 2,168 ticks, with digests and 100% speed unchanged.
+- Moved the bench dump to Low WRAM: Yaul aligns `.bss` to 1 KiB, and the
+  bench image sat at the High WRAM limit.

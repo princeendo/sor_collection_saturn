@@ -69,3 +69,7 @@ sequencer on the sound CPU, so FM, PSG and DAC changes share the SCSP's
 clock. Drums and bass now agree within about 1 ms, where they drifted up to
 tens of ms apart. Gentler pacing cuts timeline jumps on the route from 29 to
 4, with emulation, speed and step cost unchanged.
+[EXP-0032](research/experiments/EXP-0032/README.md) has the sound CPU fill
+the DAC ring from 2-byte runs and batches the SH-2's DAC path. Combat step
+time fell from 2,318 to 2,168 ticks per frame. The Z80 DAC model's 340
+ticks are the largest remaining sound cost.

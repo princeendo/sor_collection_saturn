@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +16,12 @@ static uint32_t g_scsp_samples;
 static unsigned g_key_executes;
 
 /* The sequencer's layout in sound RAM (tools/audio/scsp_seq68k.py). */
-enum { SEQ_CONTROL = 0x0F00, SEQ_QUEUE = 0x11000, SEQ_ENTRIES = 1024 };
+enum {
+    SEQ_CONTROL = 0x0F00, SEQ_QUEUE = 0x11000, SEQ_ENTRIES = 1024,
+    DAC_RING = 0x2000, DAC_QUEUE = 0x0800, DAC_ENTRIES = 512,
+    DAC_WRITE = SEQ_CONTROL + 8, DAC_READ = SEQ_CONTROL + 10,
+    DAC_FILLED = SEQ_CONTROL + 12, DAC_HELD = SEQ_CONTROL + 16,
+};
 
 static void rec_reg16(void *ctx, uint32_t offset, uint16_t value)
 {
@@ -66,12 +72,43 @@ static void rec_wait(void *ctx)
     g_waits++;
 }
 
+/* One DAC run as the 68000 program applies it, on `ring`; `filled` is a
+ * ring offset. */
+static void dac_apply(uint8_t *ring, uint16_t *filled, uint8_t *held, uint16_t word)
+{
+    const unsigned count = word >> 8;
+    if (count == 0xFFu) {
+        *filled = (uint16_t)((*filled - (word & 0xFFu)) & 0xFFFu);
+        return;
+    }
+    for (unsigned i = 0; i < count; i++) {
+        ring[*filled] = *held;
+        *filled = (uint16_t)((*filled + 1u) & 0xFFFu);
+    }
+    *held = (uint8_t)word;
+}
+
 /*
- * A reference sequencer in C: publish the time, then apply queued entries
- * due by `now` as the 68000 program does (busy-waits count as g_waits).
+ * A reference sequencer in C: publish the time, apply every queued DAC
+ * event, then the register entries due by `now`, as the 68000 program does
+ * (busy-waits count as g_waits).
  */
 static void seq_drain(uint32_t now)
 {
+    uint16_t dac_read = be16(DAC_READ);
+    uint16_t filled = (uint16_t)(be16(DAC_FILLED) - DAC_RING);
+    uint8_t held = g_ram[DAC_HELD + 1u];
+    while (dac_read != be16(DAC_WRITE)) {
+        dac_apply(g_ram + DAC_RING, &filled, &held, be16(dac_read));
+        dac_read = (uint16_t)(dac_read + 2u);
+        if (dac_read == DAC_QUEUE + 2u * DAC_ENTRIES) {
+            dac_read = DAC_QUEUE;
+        }
+    }
+    put_be16(DAC_READ, dac_read);
+    put_be16(DAC_FILLED, (uint16_t)(DAC_RING + filled));
+    g_ram[DAC_HELD + 1u] = held;
+
     put_be16(SEQ_CONTROL + 4u, (uint16_t)now);
     uint16_t read = be16(SEQ_CONTROL + 2u);
     while (read != be16(SEQ_CONTROL)) {
@@ -255,6 +292,7 @@ static void test_dac_lead_is_paced_by_the_sequencer_clock(void)
             ym_scsp_dac(&s, ym_end - 400u, (uint8_t)(0x80u + f));
             seq_drain(g_scsp_samples);
             ym_scsp_flush(&s, ym_end);
+            seq_drain(g_scsp_samples);
             const int32_t lead = (int32_t)(s.dac_filled - g_scsp_samples);
             assert(lead >= 400 - 128 && lead <= 3300 + 32);
             /* Unless a burst pulled the ring back into older samples, the
@@ -294,6 +332,75 @@ static void test_dac_drift_is_steered_gradually(void)
         const int32_t lead = (int32_t)(s.dac_filled - now);
         assert(lead > 1800 - 400 && lead < 1800 + 400);
     }
+}
+
+/* One run of DAC traffic: per-sample calls, or batches of up to 32. The
+ * ring the reference sequencer fills is returned in `ring`. */
+static void dac_traffic(bool batched, uint8_t *ring, uint32_t *filled, uint16_t *write)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&s, &io);
+    seq_drain(0u);
+    uint32_t seed = 12345u;
+    uint32_t now = 0u;
+    for (unsigned f = 0; f < 120u; f++) {
+        if (f == 3u) {
+            ym(&s, 0, 0x2B, 0x80);
+        } else if (f == 50u || f == 52u) {
+            ym(&s, 0, 0x2B, f == 50u ? 0x00 : 0x80);
+        }
+        /* Busy frames, sparse frames (long runs) and repeated values. */
+        const unsigned n = (f % 10u == 7u) ? 2u : 150u + (f % 90u);
+        ym_scsp_dac_t batch[32];
+        unsigned k = 0;
+        for (unsigned i = 0; i < n; i++) {
+            seed = seed * 1103515245u + 12345u;
+            const uint32_t ym = f * 889u + (889u * i) / n;
+            const uint8_t value = (seed >> 24) < 40u ? 0x80u : (uint8_t)(seed >> 16);
+            if (!batched) {
+                ym_scsp_dac(&s, ym, value);
+                continue;
+            }
+            batch[k].ym_sample = ym;
+            batch[k].value = value;
+            if (++k == 32u) {
+                ym_scsp_dacs(&s, batch, k);
+                k = 0;
+            }
+        }
+        if (batched && k != 0u) {
+            ym_scsp_dacs(&s, batch, k);
+        }
+        now += 735u;
+        seq_drain(now);
+        ym_scsp_flush(&s, (f + 1u) * 889u);
+        seq_drain(now);
+    }
+    memcpy(ring, g_ram + DAC_RING, 4096u);
+    *filled = s.dac_filled;
+    *write = s.dac_write;
+}
+
+/* The batch call queues exactly what per-sample calls do. */
+static void test_dac_batches_match_single_samples(void)
+{
+    static uint8_t single[4096];
+    static uint8_t batched[4096];
+    uint32_t filled_a;
+    uint32_t filled_b;
+    uint16_t write_a;
+    uint16_t write_b;
+    dac_traffic(false, single, &filled_a, &write_a);
+    dac_traffic(true, batched, &filled_b, &write_b);
+    assert(filled_a == filled_b && write_a == write_b);
+    assert(memcmp(single, batched, sizeof(single)) == 0);
+    unsigned distinct = 0u;
+    for (unsigned i = 1; i < sizeof(single); i++) {
+        distinct += single[i] != single[i - 1u];
+    }
+    assert(distinct > 500u);
 }
 
 /*
@@ -397,7 +504,12 @@ static void test_sequencer_on_68000(void)
     assert(be16(SEQ_CONTROL + 6u) == 0x5351u);  /* running */
     assert((slot_reg(24, 0) & 0x0800u) != 0u);  /* DAC keyed on at once */
 
-    /* Frame 1: a note on channel 1 written 300 YM samples in. */
+    /* Frame 1: a note on channel 1 written 300 YM samples in, and DAC
+     * samples. */
+    ym(&s, 0, 0x2B, 0x80);
+    for (unsigned i = 0; i < 40u; i++) {
+        ym_scsp_dac(&s, 20u * i, (uint8_t)(0x90u + (i % 7u) * 9u));
+    }
     ym(&s, 0, 0xB0, 7u);
     ym(&s, 0, 0xB4, 0xC0);
     ym(&s, 0, 0xA4, (4u << 3) | 4u);
@@ -421,11 +533,33 @@ static void test_sequencer_on_68000(void)
     ym(&s, 0, 0x28, 0x00);
     ym(&s, 0, 0x28, 0xF0);
     ym_scsp_at(&s, 889u + 10u);
+    for (unsigned i = 0; i < 30u; i++) {
+        ym_scsp_dac(&s, 889u + 25u * i, (uint8_t)(0x70u + (i % 5u) * 11u));
+    }
     ym_scsp_flush(&s, 2u * 889u);
     g_key_exec_count = 0u;
     cpu_run_samples(2000u);
     assert(g_key_exec_count == 2u);
     assert(g_key_exec_samples[1] > g_key_exec_samples[0]);
+
+    /* The 68000 filled the DAC ring exactly as the C model of its events
+     * does. */
+    assert(be16(DAC_READ) == be16(DAC_WRITE));
+    assert(s.dac_write > 60u && s.dac_write < DAC_ENTRIES);
+    static uint8_t ring[4096];
+    memset(ring, 0, sizeof(ring));
+    uint16_t filled = 1800u;
+    uint8_t held = 0u;
+    for (unsigned i = 0; i < s.dac_write; i++) {
+        dac_apply(ring, &filled, &held, be16(DAC_QUEUE + 2u * i));
+    }
+    assert(filled == be16(DAC_FILLED) - DAC_RING && filled == (s.dac_filled & 0xFFFu));
+    assert(memcmp(ring, g_ram + DAC_RING, sizeof(ring)) == 0);
+    unsigned distinct = 0u;
+    for (unsigned i = 1; i < sizeof(ring); i++) {
+        distinct += ring[i] != ring[i - 1u];
+    }
+    assert(distinct > 40u);
 
     /* Every queued write reached the registers: they match the shadow. */
     assert(be16(SEQ_CONTROL + 2u) == be16(SEQ_CONTROL));
@@ -439,12 +573,31 @@ static void test_sequencer_on_68000(void)
     const int16_t off = (int16_t)(uint16_t)(cpu_sample() - be16(SEQ_CONTROL + 4u));
     assert(off >= -32 && off <= 40);
     assert(s.seq_dropped == 0u);
+
+    /*
+     * A combat-like frame: 220 DAC value changes, 735 ring samples. The
+     * sound CPU (256 cycles per sample, 188,160 per frame) must drain it in
+     * well under a frame; Mednafen adds wait states this core does not.
+     */
+    const uint32_t frame_ym = 3u * 889u;
+    for (unsigned i = 0; i < 220u; i++) {
+        ym_scsp_dac(&s, frame_ym + (889u * i) / 220u, (uint8_t)(0x40u + (i * 37u) % 128u));
+    }
+    ym_scsp_flush(&s, frame_ym + 889u);
+    const uint64_t start = g_cpu.cycles;
+    while (be16(DAC_READ) != be16(DAC_WRITE)) {
+        m68k_step(&g_cpu);
+    }
+    const uint64_t spent = g_cpu.cycles - start;
+    printf("68000 cycles for a 220-event DAC frame: %llu\n", (unsigned long long)spent);
+    assert(spent < 188160u / 3u);
 }
 
 int main(void)
 {
     test_dac_lead_is_paced_by_the_sequencer_clock();
     test_dac_drift_is_steered_gradually();
+    test_dac_batches_match_single_samples();
     test_sequencer_on_68000();
     test_pitch_matches_ym_frequency();
     test_rate_conversion();

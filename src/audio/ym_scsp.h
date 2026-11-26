@@ -28,6 +28,8 @@
  *    applied here.
  *  - The DAC streams 8-bit samples through a ring in sound RAM at 44,100 Hz,
  *    holding the last value between writes, about 41 ms ahead of playback.
+ *    The SH-2 queues one event per change of value; the sequencer fills the
+ *    ring (EXP-0032).
  *    A silent slot running at 128x speed is a clock: its monitored play
  *    position advances one step per 32 SCSP samples. The sequencer counts
  *    the steps and publishes SCSP time; each flush reads it and keeps the
@@ -51,8 +53,8 @@ typedef struct {
     void *ctx;
     /*
      * Optional direct view of sound RAM (big-endian, as the SH-2 sees it):
-     * when set, the DAC ring is written through it in 32-bit words instead
-     * of ram8 calls.
+     * when set, DAC events are written through it in single 32-bit stores
+     * instead of two ram16 calls.
      */
     volatile uint8_t *ram;
 } ym_scsp_io_t;
@@ -90,6 +92,11 @@ typedef struct {
      * and the offset from guest time to ring time. */
     uint32_t dac_filled;
     int32_t dac_shift;
+    /* DAC event queue (EXP-0032): our write index, its last read index
+     * seen, and the value the sound CPU holds after our last event. */
+    uint16_t dac_write;
+    uint16_t dac_read;
+    uint8_t dac_sent;
     int32_t dac_lead_avg;        /* average lead at flush, x16 */
     /* Ring sample at the YM sample where the current frame started: DAC
      * events convert their offset from it in 32 bits (EXP-0029). */
@@ -122,6 +129,12 @@ void ym_scsp_psg_write(ym_scsp_t *s, uint8_t value);
  * start; samples must arrive in time order, before the flush of their frame.
  */
 void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value);
+/* A batch of DAC samples, as ym_scsp_dac in order but cheaper (EXP-0032). */
+typedef struct {
+    uint32_t ym_sample;
+    uint8_t value;
+} ym_scsp_dac_t;
+void ym_scsp_dacs(ym_scsp_t *s, const ym_scsp_dac_t *dac, unsigned count);
 /*
  * The time of the sound writes that follow, in YM2612 samples from the
  * start. The frame's first such time places its register changes; without

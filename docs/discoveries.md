@@ -402,3 +402,14 @@ cost are unchanged. Steering the ring's lead by at most 8 samples a frame,
 and jumping forward only to a low lead after a late frame, cut timeline
 jumps from 29 to 4. See
 [EXP-0031](../research/experiments/EXP-0031/README.md).
+
+## D-036 — The SH-2's DAC cost is per-sample call overhead; the sound CPU can fill the ring
+
+**Saturn emulator.** About 207 DAC runs per combat frame cost the master
+SH-2 about 1 tick each through the C call chain. The sound RAM store was
+about 12 ticks per frame of that. The 68000 fills the DAC ring from 2-byte
+runs at about 31% of its time on mdrt's core, and keeps up in Mednafen. A
+batch call on the SH-2 cut combat from 2,318 to 2,168 ticks per frame.
+Yaul's linker script aligns `.bss` to 1 KiB, so a few bytes of code can
+cost 2 KiB of High WRAM. See
+[EXP-0032](../research/experiments/EXP-0032/README.md).

@@ -12,6 +12,17 @@ enum {
     DAC_BATCH = 32,
 };
 
+/*
+ * YM2612 samples in `mclk` master clocks: floor(mclk / SAMPLE_MCLK), exact
+ * below four frames, by a multiply (one dmulu.l) instead of a library
+ * division per DAC sample (EXP-0032).
+ */
+static inline uint32_t
+ym_samples_in(uint32_t mclk)
+{
+    return (uint32_t)(((uint64_t)mclk * 4260881u) >> 32);
+}
+
 static ym_scsp_t s_ym;
 /* YM2612 samples elapsed at the start of the next frame, and the remainder
  * in master clocks, so frames alternate 888 and 889 samples exactly. */
@@ -61,7 +72,7 @@ sound_write(void *ctx, uint8_t port, uint8_t value)
 {
     /* The write's time places the frame's register changes (EXP-0031). */
     const int64_t in_frame = md_system_frame_mclk((const md_system_t *)ctx);
-    ym_scsp_at(&s_ym, s_ym_sample + (in_frame > 0 ? (uint32_t)in_frame / SAMPLE_MCLK : 0u));
+    ym_scsp_at(&s_ym, s_ym_sample + (in_frame > 0 ? ym_samples_in((uint32_t)in_frame) : 0u));
     if (port < 4u) {
         ym_scsp_write(&s_ym, port, value);
     } else {
@@ -91,14 +102,15 @@ saturn_sound_frame(md_system_t *sys)
     const int64_t start = (int64_t)(sys->frame_count - 1u) * FRAME_MCLK;
     /* Static: a large local array overflows the master SH-2 stack (EXP-0030). */
     static md_dac_write_t writes[DAC_BATCH];
+    static ym_scsp_dac_t dac[DAC_BATCH];
     size_t n;
     while ((n = md_system_dac_drain(sys, writes, DAC_BATCH)) != 0u) {
         for (size_t i = 0; i < n; i++) {
             const int64_t at = writes[i].mclk - start;
-            /* 32-bit division by a constant: no library call. */
-            const uint32_t offset = at > 0 ? (uint32_t)at / SAMPLE_MCLK : 0u;
-            ym_scsp_dac(&s_ym, s_ym_sample + offset, writes[i].value);
+            dac[i].ym_sample = s_ym_sample + (at > 0 ? ym_samples_in((uint32_t)at) : 0u);
+            dac[i].value = writes[i].value;
         }
+        ym_scsp_dacs(&s_ym, dac, (unsigned)n);
     }
     s_ym_rem += FRAME_MCLK;
     s_ym_sample += s_ym_rem / SAMPLE_MCLK;
