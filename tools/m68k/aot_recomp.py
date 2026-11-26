@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tools.m68k.aot_kernels import Kernels
-from tools.m68k.aot_loops import checksum_loop, emit_checksum_loop, timing_table
+from tools.m68k.aot_loops import checksum_loop, emit_checksum_loop, emit_ym_poll_loop, timing_table, ym_poll_loop
 
 EA_ALLOW_DN = 1 << 0
 EA_ALLOW_AN = 1 << 1
@@ -2164,7 +2164,17 @@ def build_regions(
     return regions
 
 
-def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kernels: Kernels) -> list[str]:
+def _is_ym_poll_block(rom: RomReader, block: BasicBlock) -> int | None:
+    if len(block.insns) != 2 or not block.is_self_loop:
+        return None
+    if ym_poll_loop([i.op for i in block.insns], rom) is None:
+        return None
+    if rom.u16(block.insns[0].pc + 2) != 0x0007:
+        return None
+    return block.insns[0].op & 7
+
+
+def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kernels: Kernels, rom: RomReader) -> list[str]:
     out: list[str] = []
     in_region = {blocks[bi].entry_pc for bi in members}
     for bi in members:
@@ -2198,6 +2208,9 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kern
         checksum = checksum_loop([insn.op for insn in block.insns])
         if checksum is not None:
             body.extend(emit_checksum_loop(checksum))
+        ym_an = _is_ym_poll_block(rom, block)
+        if ym_an is not None:
+            body.extend(emit_ym_poll_loop(ym_an))
         for seg in _segments(block):
             n = len(seg)
             first = seg[0]
@@ -2316,6 +2329,9 @@ def generate_aot_c(
 
     if any(checksum_loop([i.op for i in b.insns]) for b in blocks):
         lines.extend(["#ifndef MDRT_TRACE_HOOK", *timing_table("k_checksum_time", (8, 6, 10) * 16), "#endif"])
+    has_ym_poll = any(_is_ym_poll_block(rom, b) is not None for b in blocks)
+    if has_ym_poll and not kernels.tables:
+        lines.extend(["#ifndef MDRT_TRACE_HOOK", '#include "md_bus.h"', "#endif"])
 
     regions = build_regions(blocks, kernels=kernels)
     blk_rgn = [0] * len(blocks)
@@ -2381,7 +2397,7 @@ def generate_aot_c(
 
     declarations_at = len(lines)
     for rid, members in enumerate(regions):
-        lines.extend(_emit_region_fn(rid, blocks, members, kernels))
+        lines.extend(_emit_region_fn(rid, blocks, members, kernels, rom))
         lines.append("")
 
     lines[declarations_at:declarations_at] = kernels.declarations()

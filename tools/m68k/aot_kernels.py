@@ -43,6 +43,8 @@ _ROUTINES = (
     (0xB9F0, 0xB9FA, "b1dce0941e482da65a2d711012efdda61abd71e95062578f6378758c9301a500", {0xB9F0: "offset_words"}),
     (0x19B34, 0x19B48, "aedb6ddc693d55a5b05fa0c1793c9812d721adba30c6c3feb2f2be2dec36a1c9", {0x19B34: "map_pairs"}),
     (0x8394, 0x83E4, "81ee5a740ef72aea8b95a6beb55c4d05c8a0a0dac0093e2750fb837802439493", {0x8394: "attributes"}),
+    (0x19808, 0x19846, "cd0266f4e253a1746b26212cac799b051c36c1d036999519b92259bb5bbc5126", {0x19808: "plane_col", 0x1982A: "plane_rows"}),
+    (0x1955A, 0x1956E, "faafcde39842fd663a7e81e8b444f15e154f3afc007d320880a1e808cd5dabf4", {0x1955A: "col_pairs"}),
 )
 _ROOT = Path(__file__).with_name("kernels")
 _TIMING = re.compile(r"T\(([\d, ]+)\);")

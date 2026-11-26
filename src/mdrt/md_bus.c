@@ -646,6 +646,33 @@ bool md_bus_write_stream(md_system_t *sys, uint32_t port, const uint8_t *src,
     return true;
 }
 
+bool md_bus_can_write_vram_pairs(const md_system_t *sys, uint32_t ctrl_port,
+                                 uint32_t data_port, uint16_t ctrl_hi, uint32_t latest) {
+    const md_vdp_t *vdp = &sys->vdp;
+    if ((ctrl_port & 0xE700FFu) != 0xC00004u || (data_port & 0xE700FFu) != 0xC00000u) {
+        return false;
+    }
+    if (sys->dma_remaining != 0u || vdp->pending || vdp->dma_fill_pending ||
+        vdp->reg[15] != 2u || (ctrl_hi & 0x00F0u) != 0u) {
+        return false;
+    }
+    return vdp->in_vblank ? (int32_t)(latest - sys->vblank_end_at) < 0
+                          : (vdp->reg[1] & 0x40u) == 0u;
+}
+
+void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,
+                              uint16_t ctrl_hi, uint32_t data) {
+    md_vdp_t *vdp = &sys->vdp;
+    vdp->cmd_latch = ctrl_lo;
+    vdp->code = 0x01u;
+    vdp->addr = (uint16_t)(((ctrl_hi & 3u) << 14) | (ctrl_lo & 0x3FFFu));
+    (void)md_vdp_data_write_vram(vdp, (uint16_t)(data >> 16));
+    (void)md_vdp_data_write_vram(vdp, (uint16_t)data);
+    sys->fifo_idx = (uint8_t)((sys->fifo_idx + 2u) & 3u);
+    MDRT_PROF_EVENT(MDRT_EV_VDP_CTRL, 2u);
+    MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, 2u);
+}
+
 static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
 #ifdef MDRT_PROFILE
     if (((addr & 0xFFFFFFu) & 0xE700E0u) == 0xC00000u) {

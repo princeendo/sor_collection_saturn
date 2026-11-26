@@ -86,6 +86,10 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
                     const uint8_t *rom, uint32_t rom_size, bool is_japan);
 bool md_bus_write_stream(md_system_t *sys, uint32_t port, const uint8_t *src,
                          uint32_t bytes, uint32_t latest);
+bool md_bus_can_write_vram_pairs(const md_system_t *sys, uint32_t ctrl_port,
+                                 uint32_t data_port, uint16_t ctrl_hi, uint32_t latest);
+void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,
+                              uint16_t ctrl_hi, uint32_t data);
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
 void md_system_step_frame(md_system_t *sys);

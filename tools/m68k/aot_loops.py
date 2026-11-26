@@ -78,3 +78,42 @@ def emit_checksum_loop(regs: tuple[int, int, int]) -> list[str]:
         "    }",
         "#endif",
     ]
+
+
+def ym_poll_loop(ops: Sequence[int], rom: object) -> tuple[int, int] | None:
+    """BTST.B #7,(An) / BNE.S -6 polling the YM2612 busy flag."""
+    if len(ops) != 2:
+        return None
+    btst, branch = ops
+    if (btst & 0xFFF8) != 0x0810 or branch != 0x66FA:
+        return None
+    return (btst & 7, 0)
+
+
+def emit_ym_poll_loop(an: int) -> list[str]:
+    """Skip busy YM2612 poll iterations until ym_busy_mclk or slice end."""
+    return [
+        "#ifndef MDRT_TRACE_HOOK",
+        "    if (cpu->bus.fast_md != NULL && cpu->refresh_period == 128u &&",
+        f"        cpu->irq_on_run_only && (cpu->a[{an}] & 0xFFFFFFu) == 0xA04000u) {{",
+        "        const md_system_t *md = cpu->bus.fast_md;",
+        "        const uint32_t wait = (md->z80_busreq && !md->z80_reset) ? 1u : 0u;",
+        "        uint32_t spun = 0u;",
+        "        while (cyc < budget && budget - cyc >= 30u) {",
+        "            uint32_t r_cyc = cyc + (cyc >= rdl ? 2u : 0u);",
+        "            uint32_t sample = r_cyc + wait;",
+        "            int32_t mclk = (int32_t)(uint32_t)(cpu->cycles + sample - md->cycle_base) * 7 + md->mclk_base;",
+        "            if (mclk >= md->ym_busy_mclk) break;",
+        "            if (cyc >= rdl) { rdl = cyc + 128u; cyc += 2u; }",
+        "            cyc += 12u + wait;",
+        "            AOT_REFRESH();",
+        "            cyc += 10u;",
+        "            spun += 2u;",
+        "        }",
+        "        if (spun != 0u) {",
+        "            insns += spun;",
+        "            lim = rdl < budget ? rdl : budget;",
+        "        }",
+        "    }",
+        "#endif",
+    ]
