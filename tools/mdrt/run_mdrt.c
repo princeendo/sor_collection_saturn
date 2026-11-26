@@ -217,6 +217,9 @@ main(int argc, char **argv)
     const char *dac_log_path = NULL;
     const char *frame_stats_path = NULL;
     const char *sound_log_path = NULL;
+    const char *timing_stats_path = NULL;
+    m68k_timing_t timing = M68K_TIMING_EXACT;
+    const char *timing_name = "exact";
     bool cpu_trace = false;
     for (;;) {
         if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
@@ -235,6 +238,24 @@ main(int argc, char **argv)
             sound_log_path = argv[2];
             argc -= 2;
             argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--timing-stats") == 0) {
+            timing_stats_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--timing") == 0) {
+            timing_name = argv[2];
+            if (strcmp(timing_name, "exact") == 0) {
+                timing = M68K_TIMING_EXACT;
+            } else if (strcmp(timing_name, "bulk") == 0) {
+                timing = M68K_TIMING_BULK;
+            } else if (strcmp(timing_name, "transfer") == 0) {
+                timing = M68K_TIMING_TRANSFER;
+            } else {
+                fprintf(stderr, "--timing takes exact, bulk or transfer\n");
+                return EXIT_FAILURE;
+            }
+            argc -= 2;
+            argv += 2;
         } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
             cpu_trace = true;
             argc -= 1;
@@ -245,7 +266,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--dac-log FILE] [--frame-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -269,6 +290,19 @@ main(int argc, char **argv)
 #else
         fputs("--frame-stats needs a -DMDRT_PROFILE build\n", stderr);
         return EXIT_FAILURE;
+#endif
+    }
+    FILE *timing_stats = NULL;
+    if (timing_stats_path != NULL) {
+#ifdef MDRT_ENABLE_AOT
+        fputs("--timing-stats needs the interpreter build\n", stderr);
+        return EXIT_FAILURE;
+#else
+        timing_stats = fopen(timing_stats_path, "w");
+        if (timing_stats == NULL) {
+            perror(timing_stats_path);
+            return EXIT_FAILURE;
+        }
 #endif
     }
     FILE *sound_log = NULL;
@@ -324,6 +358,7 @@ main(int argc, char **argv)
 
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(sys, wram, vram, rom, rom_size, is_japan);
+    md_system_set_timing(sys, timing);
     if (sound_log != NULL) {
         sys->sound_write = sound_write;
         sys->sound_ctx = sys;
@@ -364,7 +399,17 @@ main(int argc, char **argv)
             const uint64_t cycles0 = sys->cpu.cycles;
             const uint64_t dma0 = sys->vdp.dma_bytes_total;
 #endif
+            const uint64_t delay0 = sys->cpu.delay_cycles_total;
+            const uint64_t insn_cyc0 = sys->cpu.insn_cycles_total;
+            const uint64_t idle0 = sys->cpu.idle_skips_total;
             md_system_step_frame(sys);
+            if (timing_stats != NULL) {
+                /* lag: no idle loop was fast-forwarded this frame. */
+                fprintf(timing_stats, "%u %llu %llu %d\n", frame,
+                    (unsigned long long)(sys->cpu.delay_cycles_total - delay0),
+                    (unsigned long long)(sys->cpu.insn_cycles_total - insn_cyc0),
+                    sys->cpu.idle_skips_total == idle0 ? 1 : 0);
+            }
 #ifdef MDRT_PROFILE
             if (frame_stats != NULL) {
                 fprintf(frame_stats, "%u,%llu,%llu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%llu\n",
@@ -457,7 +502,7 @@ main(int argc, char **argv)
     }
     printf(
         "mdrt %s, %u frames, %llu insns, %llu cycles, %llu DMA B, "
-        "zram_r=%llu zram_w=%llu ym_w=%llu psg_w=%llu, vdp=%08lX, faulted=%d\n",
+        "zram_r=%llu zram_w=%llu ym_w=%llu psg_w=%llu, vdp=%08lX, timing=%s, faulted=%d\n",
         argv[1],
         frame,
         (unsigned long long)sys->cpu.instructions,
@@ -468,6 +513,7 @@ main(int argc, char **argv)
         (unsigned long long)sys->ym_writes,
         (unsigned long long)sys->psg_writes,
         (unsigned long)vdp_digest,
+        timing_name,
         sys->cpu.faulted ? 1 : 0);
 
 #ifdef MDRT_PROFILE
@@ -479,6 +525,10 @@ main(int argc, char **argv)
 #endif
     if (frame_stats != NULL && fclose(frame_stats) != 0) {
         perror(frame_stats_path);
+        ok = false;
+    }
+    if (timing_stats != NULL && fclose(timing_stats) != 0) {
+        perror(timing_stats_path);
         ok = false;
     }
     if (sound_log != NULL && fclose(sound_log) != 0) {

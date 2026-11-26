@@ -5,6 +5,8 @@
 # trace and the checkpoint PPMs. With a REFERENCE file (a previous run's
 # output), exit nonzero unless every digest matches it.
 #
+# TIMING (exact, bulk or transfer; default exact) selects the 68000 timing mode.
+#
 # Usage: tools/mdrt/route_parity.sh [--combat] OUT_DIR [REFERENCE]
 set -eu
 
@@ -28,6 +30,7 @@ if [ "$combat" = 1 ]; then
     route="$route 180:R 120:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB"
 fi
 srcs="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
+timing=${TIMING:-exact}
 cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
 
 cd "$repo_dir"
@@ -42,7 +45,7 @@ clang $cflags -DMDRT_ENABLE_AOT $srcs "$out_dir/aot_gen.c" -o "$out_dir/aot"
 for kind in interp aot; do
     rm -rf "$out_dir/$kind-run"
     # shellcheck disable=SC2086
-    "$out_dir/$kind" --cpu-trace --wram-trace "$out_dir/$kind.wram" ntsc-u "$rom" \
+    "$out_dir/$kind" --timing "$timing" --cpu-trace --wram-trace "$out_dir/$kind.wram" ntsc-u "$rom" \
         "$out_dir/$kind-run" $route > "$out_dir/$kind.out" 2> "$out_dir/$kind.cpu"
     {
         printf '%s summary %s\n' "$kind" "$(cat "$out_dir/$kind.out")"

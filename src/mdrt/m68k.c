@@ -1905,6 +1905,7 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
     cpu->instructions += insns;
     cpu->delay_cycles_total += 2u * delays;
     cpu->insn_cycles_total += total_cyc - 2u * delays;
+    cpu->idle_skips_total++;
     return total_cyc;
 }
 

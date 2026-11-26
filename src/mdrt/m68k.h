@@ -90,6 +90,8 @@ struct m68k_s {
     uint32_t bulk_carry;
     uint64_t delay_cycles_total;
     uint64_t insn_cycles_total;
+    /* Idle-loop fast-forwards the interpreter has taken (not in trace builds). */
+    uint64_t idle_skips_total;
     /*
      * Bus timing hooks. The current time is cycles + io_cycles: io_cycles
      * holds time not yet folded into cycles (inside an AOT block). Bus code
