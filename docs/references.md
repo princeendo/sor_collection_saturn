@@ -115,3 +115,28 @@ tested executable hashes and build commands.
   and PCM data. The tone uses Sega's
   [SCSP slot register map](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p04_11.htm)
   and [master mixer documentation](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_30.htm).
+
+## Satiator sources read (not included)
+
+Read through the web for [EXP-0040](../research/experiments/EXP-0040/README.md).
+No code from these is in the repository.
+
+- [libsatiator](https://github.com/satiator/libsatiator/tree/36199689204cf5cf3c53344888be606d05828789)
+  at revision `36199689204cf5cf3c53344888be606d05828789`, `satiator.c` and
+  `satiator.h`. Public domain, stated in each file's header; the repository
+  has no license file. The Saturn-side client of the card's file API. A test
+  image would include these two files only after Colin approves.
+- [satiator-menu](https://github.com/satiator/satiator-menu/tree/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0)
+  at revision `75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0`,
+  [MPL-2.0](https://github.com/satiator/satiator-menu/blob/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0/COPYING).
+  Read for its use of the API (`init.c`, `main.c`, `syscall.c`).
+- [Save Game Copier](https://github.com/slinga-homebrew/Save-Game-Copier/tree/59e80b5617982b40ba48e422a448596439475708)
+  at revision `59e80b5617982b40ba48e422a448596439475708`,
+  [GPL-3.0](https://github.com/slinga-homebrew/Save-Game-Copier/blob/59e80b5617982b40ba48e422a448596439475708/LICENSE).
+  Read for a disc-booted program's use of the API (`backends/satiator.c`,
+  `README.md`).
+- [satiator-yabause](https://github.com/satiator/satiator-yabause/tree/3b75bfed39b79c340140211e633735eccda9a179)
+  at revision `3b75bfed39b79c340140211e633735eccda9a179`. `yabause/src/satisfier.c`
+  is GPL-2.0-or-later. `yabause/src/satisfier/cdb_command_impl.c` may not be
+  incorporated in other software without its author's written permission.
+  Read as a model of the card's command side only.

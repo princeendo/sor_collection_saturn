@@ -550,3 +550,7 @@ runs of the port, with Colin on a Satiator.
   once-per-frame code is 1.6–1.7 times slower than in Mednafen, and small
   hot routines 1.2–1.3 times, which supports a code-fetch (cache) cost that
   Mednafen undercounts.
+
+## 2026-11-26 — SESSION-0040
+
+Read the published Satiator sources for [EXP-0040](research/experiments/EXP-0040/README.md): a disc-booted program can switch the card to its public-domain file API and write a file in 2048-byte pieces (Supported, not run on hardware); a test image is proposed, awaiting approval.
