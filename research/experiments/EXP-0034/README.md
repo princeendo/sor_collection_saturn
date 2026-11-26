@@ -207,6 +207,20 @@ The first console bench's different work RAM did not repeat. Either
 something read as pad 1's L button at that boot (Japanese mode), or the
 divergence depends on timing; the unpaced run may tell.
 
+**`SOUND-CHK` sound** (Colin): the direct tone played, and the music played
+but sounded off, which fits a 68000 running behind.
+
+**`SOR1-CHECK-FREE`, unpaced** (photo `check-free-console.webp`):
+- Also exactly the reference: `INSNS 29947588`, `WRAM 20D29C91`,
+  `REGION A0`, all 258 checks OK.
+- VB 377, 881, 953 and 769 for 360, 740, 820 and 660 frames: unpaced,
+  every frame waits for its display.
+- Step/F 1,833, 2,235, 2,276 and 2,656, as when paced.
+
+Both checks matched. The first bench's divergence has not repeated, paced or
+not. The likeliest cause is pad 1's L button read as held at that boot
+(Japanese mode); a rare timing race is not ruled out.
+
 ## Sound CPU measurements
 
 `SOUND-CHK2` (`build/hardware-check/SOUND-CHK2`, BIN SHA-256 below) adds a
