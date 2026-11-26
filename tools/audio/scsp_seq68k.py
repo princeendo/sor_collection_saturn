@@ -19,7 +19,8 @@ Sound RAM, as the 68000 sees it (SCSP registers at 0x100000):
     0x0400  this program (the generated include holds only the program)
     0x0F00  control: +0 write index (SH-2), +2 read index (68000),
             +4 SCSP samples now, low 16 bits (68000), +6 0x5351 once running,
-            +8 DAC queue write index (SH-2), +A DAC queue read index
+            +8 DAC queue write index (SH-2), +A DAC queue read index, +C main
+            loop passes (wrapping; the console sound check measures them)
     0x0F40  DAC player state (STATE_* offsets below)
     0x2000  DAC ring: 4,096 8-bit samples
     0x11000 queue: 1,024 entries of 8 bytes: time (SCSP samples, 32 bits),
@@ -63,7 +64,7 @@ DAC_RING = 0x16000  # 4 KiB ring, then 4 KiB a pass may run into
 DAC_RING_END = 0x17000
 STATE = 0x0F40
 DAC_WRITES = 32  # decoded writes per release pass
-DAC_WRITE, DAC_READ = 8, 10  # control block offsets
+DAC_WRITE, DAC_READ, LOOPS = 8, 10, 12  # control block offsets
 # DAC player state, words unless noted (byte values in the low byte). While
 # a sample plays, the next write is decoded ahead: VALUE, PATH (x8) and TIME
 # are that write's, unless FIRST (none decoded yet). NEXT is the step to
@@ -209,6 +210,7 @@ PROGRAM: list[tuple] = [
     ("w", 0x0246, 0x000F),  # andi.w  #$F,d6
     ("w", 0x357C, MAGIC, 0x0006),  # move.w  #MAGIC,6(a2)
     ("label", "poll"),
+    ("w", 0x526A, LOOPS),  # addq.w  #1,LOOPS(a2) (passes, for measuring)
     ("w", 0x3028, 0x0408),  # move.w  $408(a0),d0
     ("w", 0xEE48),  # lsr.w   #7,d0
     ("w", 0x0240, 0x000F),  # andi.w  #$F,d0

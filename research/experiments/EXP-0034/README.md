@@ -177,3 +177,47 @@ What the results would mean:
   the problem is elsewhere.
 - **`SOR1-EXP30` with sound:** the translation works on the console and the
   sound CPU path is at fault.
+
+## Results: diagnostics on the console
+
+**`SOR1-EXP30` has sound** (Colin). The YM2612-to-SCSP translation works on
+the console when the SH-2 writes the registers itself. The fault is in the
+sound CPU path (EXP-0031 on).
+
+**`SOUND-CHK`** (photo `local/mdrt/exp34/photos/sound-chk-console.webp`) at
+frame 540 showed:
+- `RUNNING 5351`: the 68000 starts.
+- `NOW 3A60`.
+- `REG Q 1D0/1DD`: 13 entries waiting.
+- `DAC Q 7B/79`: 254 entries waiting, the queue nearly full. Mednafen had 1
+  waiting at frame 240.
+- `MONITOR 0180`, `DROPPED 0`.
+
+The 68000 runs, but far slower than in Mednafen. A 68000 that polls its
+clock less than every 512 samples misses wraps, and its timed register writes
+then come late or not at all.
+
+**`SOR1-CHECK`, paced** (photo `check-paced-console.webp`):
+- Exactly the reference: `INSNS 29947588`, `CYCLES 330144588`,
+  `WRAM 20D29C91`, `REGION A0`, all 258 checks OK.
+- Speed: VB 360, 751, 826 and 660 for 360, 740, 820 and 660 frames.
+- Step/F: 1,820, 2,229, 2,270 and 2,657.
+
+The first console bench's different work RAM did not repeat. Either
+something read as pad 1's L button at that boot (Japanese mode), or the
+divergence depends on timing; the unpaced run may tell.
+
+## Sound CPU measurements
+
+`SOUND-CHK2` (`build/hardware-check/SOUND-CHK2`, BIN SHA-256 below) adds a
+loop-pass counter to the 68000 program and, after the music, measures:
+- main loop passes and the published clock over 60 VBlanks while idle;
+- the same while decoding a synthetic delay-1 sample, timed by the FRT,
+  giving 68000 cycles per decoded write and the clock against true time.
+
+In Mednafen:
+- **Idle:** 21,045 passes; clock 44,224 (true 44,225).
+- **Decoding:** 4,164 writes in 15,604 ticks, 201 cycles per write; 70
+  passes; clock 3,264 against 3,279 true.
+
+BIN SHA-256 `150665982b002297e06e088c79fbb94590a74921f98277caaeea9449705fb5f2`.

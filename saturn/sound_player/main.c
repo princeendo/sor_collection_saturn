@@ -146,6 +146,70 @@ static void show_status(uint32_t frame)
     vdp2_sync();
 }
 
+/*
+ * Measurements of the sound CPU on the console (EXP-0034): its main loop
+ * passes and published clock over 60 VBlanks while idle, then while it
+ * decodes a synthetic DAC sample (delay 1, as the game's busiest), timed by
+ * the FRT. 68000 cycles per decoded write: FRT/128 ticks x 11,289,600 /
+ * 209,816 (3,507 ticks a 59.83 Hz refresh).
+ */
+static uint8_t s_zram[0x2000];
+
+static uint16_t sound_ram16(uint32_t offset)
+{
+    return MEMORY_READ(16, SOUND_RAM + offset);
+}
+
+static void measure(uint32_t *ym_end)
+{
+    wait_vblanks(30u);
+    uint16_t loops = sound_ram16(0x0F0Cu);
+    uint16_t now = sound_ram16(0x0F04u);
+    wait_vblanks(60u);
+    const unsigned idle_loops = (uint16_t)(sound_ram16(0x0F0Cu) - loops);
+    const unsigned idle_now = (uint16_t)(sound_ram16(0x0F04u) - now);
+
+    /* A sample at 0x0400: repeats of 4, small deltas, few zero nibbles. */
+    uint8_t *const table = s_zram + 0x0400u;
+    table[0] = 4u;
+    for (unsigned n = 1; n < 16u; n++) {
+        table[n] = (uint8_t)(n < 8u ? n * 5u : 256u - (n - 7u) * 5u);
+    }
+    uint32_t seed = 7u;
+    for (unsigned i = 16; i < 16u + 6000u; i++) {
+        seed = seed * 1103515245u + 12345u;
+        table[i] = (uint8_t)((seed >> 16) | 0x11u);
+    }
+    ym_scsp_dac_play(&s_ym, 0u, s_zram, 0x0400u, 16u + 6000u, 1u);
+    const uint16_t pos = sound_ram16(0x0F42u);
+    loops = sound_ram16(0x0F0Cu);
+    now = sound_ram16(0x0F04u);
+    const uint16_t t0 = cpu_frt_count_get();
+    uint32_t ticks = 0u;
+    uint16_t last = t0;
+    *ym_end += 8u * 889u; /* about 5,900 ring samples, 2,300 writes */
+    ym_scsp_flush(&s_ym, *ym_end);
+    while (sound_ram16(0x0F0Au) != sound_ram16(0x0F08u) && ticks < 4u * 209816u) {
+        const uint16_t t = cpu_frt_count_get();
+        ticks += (uint16_t)(t - last);
+        last = t;
+    }
+    const unsigned busy_loops = (uint16_t)(sound_ram16(0x0F0Cu) - loops);
+    const unsigned busy_now = (uint16_t)(sound_ram16(0x0F04u) - now);
+    const unsigned bytes = (uint16_t)(sound_ram16(0x0F42u) - pos);
+    const unsigned writes = 2u * bytes;
+    const uint32_t true_samples = (uint32_t)(((uint64_t)ticks * 44100u) / 209816u);
+    dbgio_printf("\x1B[H\x1B[2J\n  SOUND CPU MEASURED\n\n"
+                 "  IDLE, 60 VBLANKS\n  LOOPS %u\n  CLOCK %u\n  (TRUE 44225)\n\n"
+                 "  DECODING\n  WRITES %u\n  TICKS %lu\n  CYC/WRITE %lu\n"
+                 "  LOOPS %u\n  CLOCK %u\n  TRUE %lu\n",
+        idle_loops, idle_now, writes, (unsigned long)ticks,
+        (unsigned long)(writes != 0u ? ((uint64_t)ticks * 11289600u / 209816u) / writes : 0u),
+        busy_loops, busy_now, (unsigned long)true_samples);
+    dbgio_flush();
+    vdp2_sync();
+}
+
 static void dump(uint32_t frames)
 {
     volatile uint8_t *const bup = (volatile uint8_t *)0x00180001UL;
@@ -243,6 +307,11 @@ int main(void)
         }
     }
 
+    {
+        uint32_t ym_end = (uint32_t)(((uint64_t)frames * FRAME_MCLK) / SAMPLE_MCLK);
+        measure(&ym_end);
+    }
+
     /* Silence: stop the sequencer, then all keys off, DAC and PSG sends off. */
     smpc_smc_sndoff_call();
     for (unsigned slot = 0; slot < 32u; slot++) {
@@ -260,7 +329,6 @@ int main(void)
             peak = s_ticks[f];
         }
     }
-    show_status(frames);
     dbgio_printf("\n  YM2612 ON SCSP  %u FRAMES\n  FRT /128 TICKS (3507/REFRESH)\n\n"
                  "  MEAN %5u\n  PEAK %5u\n  DONE\n",
         (unsigned)frames, (unsigned)(sum / frames), (unsigned)peak);
