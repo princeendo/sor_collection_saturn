@@ -565,3 +565,7 @@ Read Mednafen 1.32.1 and Ymir (Emir 0.4.0) source for SH-2 cache timing
 ([EXP-0039](research/experiments/EXP-0039/README.md)): Mednafen's default
 data-only mode charges no instruction cache misses, `-ss.dbg_cem full`
 models them, and Ymir never charges fetch time.
+
+## 2026-11-26 — SESSION-0038
+
+Ran [EXP-0038](research/experiments/EXP-0038/README.md): a 5,680-frame route whose busiest 660 frames (4741–5400, the police special at the L'Devo bar) average 4,069.6 non-idle instructions per frame, 61% above the combat window.
