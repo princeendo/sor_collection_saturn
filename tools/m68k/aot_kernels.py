@@ -11,7 +11,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from tools.m68k.aot_loops import timing_table
+from tools.m68k.aot_loops import Timing, timing_table
 
 # Instruction spans, verified code signatures, and their optimized entry points.
 _ROUTINES = (
@@ -201,9 +201,10 @@ def _descriptor_bit(save: bool) -> str:
 
 
 class Kernels:
-    def __init__(self, rom: bytes, *, bulk: bool = False) -> None:
+    def __init__(self, rom: bytes, *, timing: Timing = Timing.EXACT) -> None:
         self.rom = rom
-        self.bulk = bulk
+        # Bulk and transfer timing emit the same kernels (EXP-0035).
+        self.relaxed = timing.relaxed
         self.bulk_emitted = False
         self.entries: dict[int, str] = {}
         # Entries with their own bulk template, used as written (EXP-0035).
@@ -216,7 +217,7 @@ class Kernels:
                 for pc, name in entries.items():
                     path = _ROOT / f"{name}.inc"
                     bulk_path = _ROOT / f"{name}_bulk.inc"
-                    if bulk and bulk_path.exists():
+                    if self.relaxed and bulk_path.exists():
                         path = bulk_path
                         self.bulk_forms.add(pc)
                     self.entries[pc] = path.read_text()
@@ -248,7 +249,7 @@ class Kernels:
         template = self._template(pc)
         if template is None:
             return []
-        if self.bulk:
+        if self.relaxed:
             return self._emit_bulk(template, region, pc in self.bulk_forms)
 
         def timing(m: re.Match[str]) -> str:
@@ -305,7 +306,7 @@ class Kernels:
         return ["#ifndef MDRT_TRACE_HOOK", *lines, "#endif"]
 
     def declarations(self) -> list[str]:
-        if self.bulk:
+        if self.relaxed:
             if not self.bulk_emitted and not self.ym:
                 return []
             out = ["#include <string.h>", '#include "md_bus.h"']

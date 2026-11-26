@@ -3,6 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from enum import IntEnum
+
+
+class Timing(IntEnum):
+    """The m68k_timing_t mode translated code is generated for (EXP-0035)."""
+
+    EXACT = 0
+    BULK = 1
+    TRANSFER = 2
+
+    @property
+    def relaxed(self) -> bool:
+        """Bulk and transfer charge the refresh delay in bulk: no deadline."""
+        return self is not Timing.EXACT
 
 
 def timing_table(name: str, costs: Sequence[int]) -> list[str]:
@@ -43,14 +57,16 @@ def checksum_loop(ops: Sequence[int]) -> tuple[int, int, int] | None:
 CHECKSUM_COSTS = (8, 6, 10) * 16  # one group: sixteen ADD.W, CMP.L, BCC.S
 
 
-def emit_checksum_loop(regs: tuple[int, int, int], *, bulk: bool = False) -> list[str]:
+def emit_checksum_loop(
+    regs: tuple[int, int, int], *, timing: Timing = Timing.EXACT
+) -> list[str]:
     """Add sixteen ROM words, leaving short runs and the final branch to AOT.
 
-    In bulk timing (EXP-0035) a group costs its plain cycle sum: there is no
-    refresh deadline to track.
+    In a relaxed timing (EXP-0035) a group costs its plain cycle sum: there
+    is no refresh deadline to track.
     """
     addr, accum, limit = regs
-    if bulk:
+    if timing.relaxed:
         guard = ["    {"]
         phase = []
         charge = [f"            cyc += {sum(CHECKSUM_COSTS)}u;"]
@@ -111,13 +127,13 @@ def ym_poll_loop(ops: Sequence[int], rom: object) -> tuple[int, int] | None:
     return (btst & 7, 0)
 
 
-def emit_ym_poll_loop(an: int, *, bulk: bool = False) -> list[str]:
+def emit_ym_poll_loop(an: int, *, timing: Timing = Timing.EXACT) -> list[str]:
     """Skip busy YM2612 poll iterations until ym_busy_mclk or slice end.
 
-    In bulk timing (EXP-0035) each BTST samples at the settled time of its
-    start plus the Z80 bus wait, and a skipped BTST leaves Z clear.
+    In a relaxed timing (EXP-0035) each BTST samples at the settled time of
+    its start plus the Z80 bus wait, and a skipped BTST leaves Z clear.
     """
-    if bulk:
+    if timing.relaxed:
         return [
             "#ifndef MDRT_TRACE_HOOK",
             "    if (cpu->bus.fast_md != NULL &&",
