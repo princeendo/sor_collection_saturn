@@ -2109,6 +2109,11 @@ uint32_t m68k_step(m68k_t *cpu) {
 
     uint32_t cyc = exec_one(cpu, true);
     if (cpu->irq_event != IRQ_EVENT_NONE && !held_to_test_point(cpu)) {
+        /*
+         * Relaxed modes settle, then serve: the acknowledge time is settled
+         * time, as when translated code raised the request (EXP-0035).
+         */
+        if (cpu->timing != M68K_TIMING_EXACT) (void)bulk_settle_now(cpu);
         m68k_service_irq_event(cpu);
     }
     return cyc;
@@ -2309,6 +2314,8 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
                 MDRT_PROF_END(prof_aot, MDRT_PROF_AOT);
                 MDRT_PROF_EVENT(MDRT_EV_AOT_INSNS, cpu->instructions - prof_aot_insns);
                 if (cpu->irq_event != 0u && !held_to_test_point(cpu)) {
+                    /* Settle, then serve (aot_finish has settled already). */
+                    if (bulk) (void)bulk_settle_now(cpu);
                     m68k_service_irq_event(cpu);
                     if (bulk) (void)bulk_settle_now(cpu);
                     continue;

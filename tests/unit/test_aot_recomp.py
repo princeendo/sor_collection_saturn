@@ -170,8 +170,10 @@ int main(int argc, char **argv) {
         init(rom, (uint32_t)sz, true, carry, b, wb);
         /* Every run ends on the same instruction boundary. */
         for (int i = 0; i < 100000 && !a->cpu.faulted; i++) {
-            step(a, slice);
-            step(b, slice);
+            /* With FRAMES_BETWEEN, whole frames alternate with the slices. */
+            const uint32_t run = (FRAMES_BETWEEN && (i & 1) == 0) ? 0u : slice;
+            step(a, run);
+            step(b, run);
             check_same(a, b);
         }
         assert(a->cpu.faulted && b->cpu.faulted);
@@ -207,6 +209,7 @@ def _run_bulk_harness(
     hits: tuple[str, ...] = (),
     timing: str = "bulk",
     lost_min: int = 0,
+    frames_between: bool = False,
 ) -> None:
     """Run translated code for a relaxed timing beside the interpreter, in
     lockstep, for every bulk carry and each run length (0: a whole frame).
@@ -223,6 +226,7 @@ def _run_bulk_harness(
         _BULK_HARNESS.replace("TIMING_MODE", f"M68K_TIMING_{timing.upper()}")
         .replace("FAULT_PC", f"0x{fault_pc:04X}u")
         .replace("LOST_MIN", f"{lost_min}u")
+        .replace("FRAMES_BETWEEN", str(int(frames_between)))
         .replace("SLICES", ", ".join(f"{n}u" for n in slices))
         .replace("HITS_DECL", "".join(f"extern unsigned long {h};\n" for h in hits))
         .replace("HITS_CHECK", "".join(f"    assert({h} > 0u);\n" for h in hits))
@@ -365,21 +369,7 @@ def test_relaxed_interrupt_requests_match_interpreter(
     _run_bulk_harness(tmp_path, bytes(rom), c_src, [0], ("g_hits_vint",), timing)
 
 
-@pytest.mark.parametrize(
-    "timing",
-    [
-        pytest.param(
-            "bulk",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="found in Task 4: when translated code raises a delayed "
-                "interrupt request, the interrupt is acknowledged at settled "
-                "time, while the interpreter acknowledges it before the settle",
-            ),
-        ),
-        "transfer",
-    ],
-)
+@pytest.mark.parametrize("timing", ["bulk", "transfer"])
 def test_relaxed_lost_interrupt_requests_match_interpreter(
     tmp_path: Path, timing: str
 ) -> None:
@@ -415,6 +405,38 @@ def test_relaxed_lost_interrupt_requests_match_interpreter(
     _run_bulk_harness(
         tmp_path, bytes(rom), c_src, [0], timing=timing,
         lost_min=1 if timing == "transfer" else 0,
+    )
+
+
+@pytest.mark.parametrize("timing", ["bulk", "transfer"])
+def test_relaxed_translated_request_served_in_translated_code(
+    tmp_path: Path, timing: str
+) -> None:
+    """A delayed V-Int request raised by translated code and served at a
+    translated test point (the BRA, in transfer timing) is acknowledged at
+    the same settled time as in the interpreter, which settles, then serves
+    (EXP-0035). Whole frames (which raise V-Int) alternate with short
+    slices, for every bulk carry; the handler runs in translated code."""
+    rom = bytearray(_build_synthetic_rom(0x400, [
+        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
+        0x3E3C, 0x7FFF,  # MOVE.W #$7FFF,D7 (about 12 frames)
+        0x46FC, 0x2000,  # MOVE #$2000,SR
+        0x3CBC, 0x8164,  # 0x40E: MOVE.W #$8164,(A6): V-Int on
+        0x4E71,  # NOP
+        0x6000, 0x0002,  # BRA.W 0x418 (a test point)
+        0x3CBC, 0x8104,  # 0x418: MOVE.W #$8104,(A6): V-Int off
+        0x51CF, 0xFFF0,  # DBRA D7,0x40E
+        0x4AFC,  # ILLEGAL
+    ]))
+    struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
+    rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
+    c_src, _ = generate_aot_c(bytes(rom), seeds=[0x40E], max_insns=100, timing=timing)
+    block = c_src[c_src.index("blk_00040e:") :]
+    assert "goto blk_000418" in block.split("blk_000418:")[0]  # BRA translated
+    c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
+    _run_bulk_harness(
+        tmp_path, bytes(rom), c_src, [1, 3, 8, 21, 55],
+        ("g_hits_vint",), timing, frames_between=True,
     )
 
 
