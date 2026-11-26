@@ -1,6 +1,7 @@
 # First console card: instruments and relaxed-timing variants
 
-Design, 2026-11-26. Status: awaiting Colin's approval. It follows the
+Design, 2026-11-26. Status: approved by Colin, 2026-11-26; the T2 rule
+was changed while planning (see "Relaxed timing"). It follows the
 `SOR1-PROF` console result in
 [EXP-0034](../../../research/experiments/EXP-0034/README.md). The session it
 prepares is EXP-0035.
@@ -165,7 +166,7 @@ console, Mednafen and Ymir figures per row.
 - An FRT output-compare interrupt fires every 37 FRT/128 ticks (about 95
   samples per frame) during the combat window. It does not clear the
   counter, which the benchmark also reads.
-- The handler records the interrupted PC in a histogram of 256-byte buckets
+- The handler records the interrupted PC in a histogram of 64-byte buckets
   covering the program image, plus one bucket for any other address. The
   histogram is in Low WRAM.
 - The final screen shows:
@@ -220,9 +221,19 @@ the refresh deadline; its time limit is the slice budget alone.
 
 - at 68000 control-transfer instructions, taken or not (`Bcc`, `DBcc`,
   `BRA`, `BSR`, `JSR`, `JMP`, `RTS`, `RTE`, `RTR`, `TRAP`);
-- at accesses that already end a block today because they observe or
-  change timed state (VDP ports, the HV counter, I/O, the Z80 area, SR
-  writes, `STOP`).
+- after instructions that write SR, and after `STOP`.
+
+A bus access that asks for the slice to end (a VDP register write that
+raises an interrupt, a DMA start) is honoured at the next test point, not
+after its own instruction. Time itself is still brought up to date at
+every bus access.
+
+*Changed while planning, 2026-11-26.* The first version also tested after
+every access that can end a block today. Most 68000 memory instructions
+can reach such an address through a register, so that rule would have
+kept a test after nearly every memory instruction and T2 would have saved
+little over T1. Honouring bus requests at the next control transfer stays
+inside the lateness limit.
 
 The rule is a property of the 68000 program, not of what the translator
 covered. The interpreter follows the same rule, so host and Saturn stay
