@@ -66,3 +66,6 @@ htmlcov/
 /.vscode/
 /graphify-out/
 /local_agent_guidance.md
+
+# Plan execution scratch (ledgers, briefs, review packages)
+/.superpowers/
