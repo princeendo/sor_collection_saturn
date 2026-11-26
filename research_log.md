@@ -529,3 +529,19 @@ move the Z80 DAC decoding to the sound CPU.
   cycles per write.
 - Combat step time fell from 2,168 to 1,656 ticks per frame; sound now
   costs the master about 100 ticks there.
+
+## 2026-11-26 — SESSION-0034
+
+Ran [EXP-0034](research/experiments/EXP-0034/README.md), the first console
+runs of the port, with Colin on a Satiator.
+
+- The route benchmark ran, but one run's emulation diverged, and the
+  playable had no sound and slowed down in busy scenes.
+- Diagnostic images showed:
+  - the SCSP translation plays when the SH-2 writes registers (EXP-0030);
+  - the sound CPU is only 8–18% slower than in Mednafen and keeps true time;
+  - its start was not reliable.
+- Fixed the sound by starting the sound CPU before the INTBACK handler and
+  retrying until it runs. Fixed the divergence by saving MACH/MACL around
+  BIOS-dispatched SCU interrupts. Three console runs then matched exactly.
+- Next: master SH-2 performance on the console.

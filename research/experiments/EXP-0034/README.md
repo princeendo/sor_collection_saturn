@@ -364,3 +364,35 @@ In Mednafen, `SOR1-BENCH3`:
 
 Since the divergence struck in two of five console runs, `SOR1-BENCH3`
 needs several runs before the fix counts as confirmed.
+
+## Results: `SOR1-BENCH3` and `SOR1-PLAY3` on the console
+
+Three cold boots of `SOR1-BENCH3` (photos
+`local/mdrt/exp34/photos/bench3-console-{1,2,3}.webp`):
+
+| Run | INSNS | CYCLES | WRAM | Checks | Sound | VB (360/740/820/660) | Step/F combat |
+| --- | --- | --- | --- | --- | --- | --- | ---: |
+| 1 | 29,947,588 | 330,144,588 | `20D29C91` | 258, all OK | `5351`, tries 2 | 360/752/826/660 | 2,664 |
+| 2 | 29,947,588 | 330,144,588 | `20D29C91` | 258, all OK | `5351`, tries 2 | 360/752/826/661 | 2,665 |
+| 3 | 29,947,588 | 330,144,588 | `20D29C91` | 258, all OK | `5351`, tries 2 | 360/752/826/661 | 2,664 |
+
+- **The emulation matched the reference in all three runs.** Before the
+  guard, two of five console runs diverged. The MACH/MACL guard is
+  confirmed as far as three runs can show.
+- **The sound CPU started on the second try every time.** The first try
+  does not report the sequencer running within 0.1 s; it may only need
+  longer.
+- **Speed:**
+  - combat averages 2,664 ticks per frame on the console, against 1,651 in
+    Mednafen;
+  - the heaviest frames take 6,380–11,777 ticks, against a 3,507-tick
+    budget;
+  - the title runs 12 refreshes behind, and Stage 1 6.
+
+**`SOR1-PLAY3`** (Colin): it started well. As the level went on, the sound
+drifted off and the slowdown became very noticeable.
+- On a Mega Drive the sound driver keeps time while the game lags; here the
+  whole emulated console slows, so the music slows with it and the DAC
+  pacing jumps.
+- The remaining problem is master SH-2 speed on the console: Mednafen
+  underestimates its cost per frame by about 60%.

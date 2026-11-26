@@ -424,3 +424,15 @@ and an unrolled loop, the busiest sample costs about 40% of the sound CPU
 on mdrt's core, and Mednafen keeps up. The master SH-2's sound cost in
 combat fell to about 100 ticks per frame (1,656 against 1,553 without
 sound). See [EXP-0033](../research/experiments/EXP-0033/README.md).
+
+## D-038 — The BIOS does not save MACH/MACL around SCU interrupts
+
+**Saturn hardware.** The BIOS dispatcher for SCU interrupts (vectors
+`0x40`–`0x5F`, handlers registered with `SYS_SETSINT`, as Yaul does for
+VBlank, SMPC and DMA) saves r0–r7, PR and GBR, but not MACH/MACL. Yaul's
+handlers multiply. An interrupt between a multiply and the read of its result
+corrupted the port's emulation at random on the console, in two of five
+runs, and never under Mednafen. Wrapping every SCU handler to save MACH/MACL
+gave three of three exact runs. Also on hardware: an SNDON sent once is not
+always seen running within 0.1 s; the port waits for the sequencer and
+retries. See [EXP-0034](../research/experiments/EXP-0034/README.md).
