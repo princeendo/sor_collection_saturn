@@ -85,6 +85,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env PROFILE_WRAM="$profile_wram" --env PROGRAM="$program" \
     --env PORT_BENCH="$port_bench" --env VIDEO_FULL_SYNC="${VIDEO_FULL_SYNC:-0}" \
     --env MDRT_PROFILE="${MDRT_PROFILE:-0}" \
+    --env BENCH_COMBAT="${BENCH_COMBAT:-0}" \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" \

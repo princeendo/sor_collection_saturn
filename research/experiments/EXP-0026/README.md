@@ -64,3 +64,29 @@ Both matched host parity and Saturn totals with zero tile mismatches.
 The next host parity gate (`bus`) also passed with batched Z80 RAM
 upload and DMA-busy polling. The latter preserves the final status read
 at its actual emulated time; the upload excludes the DAC mailbox.
+
+## Checkpoint at stop
+
+Batching unrolled MOVE.L transfers to RAM and the blanked VDP data port
+brought the paced 1,920-frame route to 95.4% at boot, 98.4% in menus,
+97.5% across Stage 1, and 75.0% over the stage load. The stream build
+matched the host per-frame reference and all Saturn end totals, with zero
+tile-store mismatches. Reproduce with the same build options above;
+the stream run used build/saturn-sor1-bench.jXJjZW, label stream, 56 s.
+
+BENCH_COMBAT=1 extends that route to 2,580 frames. After frame 1920,
+hold Right for 180 frames, Right+B for 120, then alternate Right and
+Right+B for 30 frames each six times. The host image at 2580 shows
+enemies and a score of 500. The stream build's 660 additional frames
+ran at 99.85% of real time in Mednafen, with 623 handed to the display.
+The host and Saturn both ended at 29,947,588 instructions and 330,144,588
+cycles; the Saturn reported zero tile-store mismatches. The extended
+route uses different end totals from the original dump reader reference.
+Combat benchmark BIN SHA-256:
+`eb5f1dbb730bb618acaad5fbba9d8a2528353396e34a65d369b6200c155bb425`.
+
+Subsequent descriptor refills, map transfers, attribute decoding and
+blank-display DMA line merging passed the original route's host parity
+gate. The final sixteen-iteration DMA poll batch was added after that
+gate and is unverified. The last measured numbers above apply to the
+stream build. A final Saturn run and physical console validation remain.

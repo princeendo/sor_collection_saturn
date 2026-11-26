@@ -78,6 +78,8 @@ void md_vdp_data_write16(md_vdp_t *vdp, uint16_t val);
  */
 bool md_vdp_data_write_vram(md_vdp_t *vdp, uint16_t val);
 
+bool md_vdp_write_stream(md_vdp_t *vdp, const uint8_t *from, uint32_t bytes);
+
 uint16_t md_vdp_hv_read16(const md_vdp_t *vdp, uint16_t line_cycle);
 
 uint16_t md_vdp_width(const md_vdp_t *vdp);

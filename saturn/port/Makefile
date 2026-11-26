@@ -20,6 +20,9 @@ SH_CFLAGS += -O2
 ifeq ($(MDRT_PROFILE),1)
 SH_CFLAGS += -DMDRT_PROFILE
 endif
+ifeq ($(BENCH_COMBAT),1)
+SH_CFLAGS += -DBENCH_COMBAT
+endif
 ifeq ($(BENCH_DUMP),1)
 SH_CFLAGS += -DBENCH_DUMP
 endif

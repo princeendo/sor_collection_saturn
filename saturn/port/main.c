@@ -201,16 +201,26 @@ static const bench_span_t k_route[] = {
     { 12, MD_BTN_START }, { 90, 0 }, { 12, MD_BTN_START }, { 420, 0 },
     { 60, MD_BTN_RIGHT }, { 60, 0 }, { 12, MD_BTN_START }, { 420, 0 },
     { 60, MD_BTN_RIGHT }, { 60, 0 }, { 90, MD_BTN_RIGHT }, { 60, 0 },
+#ifdef BENCH_COMBAT
+    { 180, MD_BTN_RIGHT }, { 120, MD_BTN_RIGHT | MD_BTN_B },
+#define ATTACK { 30, MD_BTN_RIGHT }, { 30, MD_BTN_RIGHT | MD_BTN_B }
+    ATTACK, ATTACK, ATTACK, ATTACK, ATTACK, ATTACK,
+#undef ATTACK
+#endif
 };
 
 /* Boot and opening, title and menus, Stage 1 (frame numbers are 1-based). */
-static const uint16_t k_window_end[] = { 360, 1100, 1920 };
+static const uint16_t k_window_end[] = { 360, 1100, 1920,
+#ifdef BENCH_COMBAT
+    2580,
+#endif
+};
 /*
  * One refresh is 3,507 FRT/128 ticks in the 320-pixel mode (26.8 MHz system
  * clock), measured as the time between display syncs (EXP-0025). EXP-0022 to
  * EXP-0024 used 3,729, the figure for the 352-pixel mode's 28.6 MHz clock.
  */
-enum { BENCH_WINDOWS = 3, BUDGET_TICKS = 3507 };
+enum { BENCH_WINDOWS = sizeof(k_window_end) / sizeof(k_window_end[0]), BUDGET_TICKS = 3507 };
 
 typedef struct {
     uint32_t frames;
@@ -266,14 +276,21 @@ bench_hash(uint32_t digest, const uint8_t *data, size_t size)
  * MDRT_PROFILE the RUN, AOT, IDLE, STEP and VDPW profile slots for that frame.
  */
 enum {
+#ifdef BENCH_COMBAT
+    BENCH_DUMP_FRAMES = 2580,
+#else
     BENCH_DUMP_FRAMES = 1920,
-#ifdef MDRT_PROFILE
+#endif
+#if defined(MDRT_PROFILE) && !defined(BENCH_COMBAT)
+#define BENCH_DUMP_PROFILE
+
     BENCH_DUMP_FIELDS = 8,
 #else
     BENCH_DUMP_FIELDS = 3,
 #endif
 };
 static uint16_t s_dump[BENCH_DUMP_FRAMES][BENCH_DUMP_FIELDS];
+_Static_assert(sizeof(s_dump) + 32u <= 32768u, "timing dump exceeds backup RAM");
 
 static uint16_t
 bench_sat16(uint32_t value)
@@ -329,7 +346,7 @@ bench_run(md_system_t *sys)
         md_system_set_pad(sys, 0u, k_route[span].mask);
         for (unsigned i = 0; i < k_route[span].frames; i++) {
             frame++;
-#if defined(BENCH_DUMP) && defined(MDRT_PROFILE)
+#ifdef BENCH_DUMP_PROFILE
             const mdrt_profile_t prof0 = mdrt_profile;
 #endif
             const uint32_t t0 = bench_ticks();
@@ -369,7 +386,7 @@ bench_run(md_system_t *sys)
                 rec[0] = bench_sat16(step);
                 rec[1] = convert;
                 rec[2] = bench_sat16(t2 - t0);
-#ifdef MDRT_PROFILE
+#ifdef BENCH_DUMP_PROFILE
                 static const uint8_t k_slots[5] = { MDRT_PROF_RUN, MDRT_PROF_AOT,
                     MDRT_PROF_IDLE, MDRT_PROF_STEP, MDRT_PROF_VDPW };
                 for (unsigned k = 0; k < 5u; k++) {
@@ -434,7 +451,7 @@ bench_run(md_system_t *sys)
         "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW " };
     /* Profile counters cover the Stage 1 window only (reset at frame 1100). */
     const uint32_t stage_frames = windows[BENCH_WINDOWS - 1].frames ? windows[BENCH_WINDOWS - 1].frames : 1u;
-    dbgio_printf("\n  STAGE1   TICKS/F   CALLS/F\n");
+    dbgio_printf("\n  LAST WINDOW   TICKS/F   CALLS/F\n");
     for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
         dbgio_printf("  %s %8lu %8lu\n", k_names[i],
             (unsigned long)(mdrt_profile.ticks[i] / stage_frames),

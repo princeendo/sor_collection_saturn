@@ -12,6 +12,13 @@
             else if ((uint32_t)until < stop) stop = (uint32_t)until;
         }
         if (md->dma_busy && stop > cyc && stop - cyc >= 32u) {
+            while (stop - cyc >= 460u) {
+                uint32_t phase = rdl > cyc ? rdl - cyc : 0u;
+                if (phase > 128u) break;
+                rdl = cyc + k_poll_time[phase][1];
+                cyc += k_poll_time[phase][0];
+                insns += 48u;
+            }
             uint32_t last;
             do {
                 last = cyc + (cyc >= rdl ? 2u : 0u);

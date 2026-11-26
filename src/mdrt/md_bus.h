@@ -84,6 +84,8 @@ typedef struct md_system_t {
 void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
                     uint8_t vram[static MD_VRAM_SIZE],
                     const uint8_t *rom, uint32_t rom_size, bool is_japan);
+bool md_bus_write_stream(md_system_t *sys, uint32_t port, const uint8_t *src,
+                         uint32_t bytes, uint32_t latest);
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
 void md_system_step_frame(md_system_t *sys);

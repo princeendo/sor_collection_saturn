@@ -11,6 +11,8 @@ import hashlib
 import re
 from pathlib import Path
 
+from tools.m68k.aot_loops import timing_table
+
 # Instruction spans, verified code signatures, and their optimized entry points.
 _ROUTINES = (
     (
@@ -37,14 +39,71 @@ _ROUTINES = (
         "fab5a9521e4b836c7a0e075a4faf4a91af6df7f59e03c7640678199e7fa58fb0",
         {0x10658: "zram_copy"},
     ),
+    (0x807E, 0x8084, "c5aea7c9adda7555de1fec73106108a34eeb48c59bcf65400f8037d52f5a1947", {0x807E: "words"}),
+    (0xB9F0, 0xB9FA, "b1dce0941e482da65a2d711012efdda61abd71e95062578f6378758c9301a500", {0xB9F0: "offset_words"}),
+    (0x19B34, 0x19B48, "aedb6ddc693d55a5b05fa0c1793c9812d721adba30c6c3feb2f2be2dec36a1c9", {0x19B34: "map_pairs"}),
+    (0x8394, 0x83E4, "81ee5a740ef72aea8b95a6beb55c4d05c8a0a0dac0093e2750fb837802439493", {0x8394: "attributes"}),
 )
 _ROOT = Path(__file__).with_name("kernels")
 _TIMING = re.compile(r"T\(([\d, ]+)\);")
 _EXIT = re.compile(r"NEXT\((0x[\da-f]+)\);")
 
 
+def _stream(rom: bytes, pc: int) -> str | None:
+    # Consecutive MOVE.L D1,(A1)[+] or (A1)+,(A2)[+].
+    op = rom[pc:pc + 2]
+    if op not in (b"\x22\xc1", b"\x22\x81", b"\x24\xd9", b"\x24\x99"):
+        return None
+    count = 1
+    while count < 32 and rom[pc + 2*count:pc + 2*count + 2] == op:
+        count += 1
+    if count < 8:
+        return None
+    reads = op[0] == 0x24
+    cost = 20 if reads else 12
+    chunk = 6 if reads else 10
+    charges = []
+    for i in range(0, count, chunk):
+        costs = ", ".join([str(cost)] * min(count-i, chunk))
+        charges.append(f"T({costs});")
+    values = {
+        "COUNT": str(count), "BYTES": str(4 * count) + "u",
+        "DEST_REG": "2" if reads else "1", "READS": str(int(reads)),
+        "ADVANCE": str(int(bool(op[1] & 0x40))),
+        "MAX_TIME": str((cost + 2) * count) + "u",
+        "CHARGE": "\n            ".join(charges), "TARGET": hex(pc + count * 2),
+    }
+    body = (_ROOT / "stream.inc").read_text()
+    for name, value in values.items():
+        body = body.replace(name, value)
+    return body
+
+
+def _descriptor_bit(save: bool) -> str:
+    cycles = "8, 6" if save else "8"
+    snapshot = (
+        "AOT_DW(6) = control | (bit ? AOT_SR_C | AOT_SR_X : 0u) | "
+        "(bits == 0u ? AOT_SR_Z : 0u);"
+        if save else ""
+    )
+    return f"""bit = bits & 1u;
+            bits >>= 1;
+            {snapshot}
+            if (left == 0u) {{
+                T({cycles}, 14, 16, 12, 8, 4);
+                bits = (uint32_t)stream[0] | ((uint32_t)stream[1] << 8);
+                stream += 2;
+                aot_ww16(aot_wram, sp, bits);
+                left = 15u;
+            }} else {{
+                T({cycles}, 10);
+                left--;
+            }}"""
+
+
 class Kernels:
     def __init__(self, rom: bytes) -> None:
+        self.rom = rom
         self.entries: dict[int, str] = {}
         self.tables: dict[tuple[int, ...], str] = {}
         for start, end, digest, entries in _ROUTINES:
@@ -53,7 +112,8 @@ class Kernels:
                     self.entries[pc] = (_ROOT / f"{name}.inc").read_text()
 
     def emit(self, pc: int, region: set[int]) -> list[str]:
-        if pc not in self.entries:
+        template = self.entries.get(pc) or _stream(self.rom, pc)
+        if template is None:
             return []
 
         def timing(m: re.Match[str]) -> str:
@@ -72,15 +132,20 @@ class Kernels:
             jump = f"blk_{target:06x}" if target in region else "next"
             return f"{{ lim = rdl < budget ? rdl : budget; exit_pc = {target}u; goto {jump}; }}"
 
-        body = _EXIT.sub(finish, _TIMING.sub(timing, self.entries[pc]))
+        if "TAKE_BIT" in template:
+            template = template.replace("TAKE_BIT_SAVE", _descriptor_bit(True))
+            template = template.replace("TAKE_BIT", _descriptor_bit(False))
+        body = _EXIT.sub(finish, _TIMING.sub(timing, template))
         return ["#ifndef MDRT_TRACE_HOOK", *body.splitlines(), "#endif"]
 
     def declarations(self) -> list[str]:
         out = (
             ["#include <string.h>", '#include "md_bus.h"', "#ifndef MDRT_TRACE_HOOK"]
-            if self.entries
+            if self.tables
             else ["#ifndef MDRT_TRACE_HOOK"]
         )
+        if 0x7FE4 in self.entries:
+            out.extend(timing_table("k_poll_time", (8, 8, 10) * 16))
         for starts, name in self.tables.items():
             values = [
                 next(s for s in starts if s >= phase) for phase in range(starts[-1] + 1)

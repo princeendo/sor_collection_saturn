@@ -583,12 +583,14 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
             uint8_t old_r0 = sys->vdp.reg[0];
             uint8_t old_r1 = sys->vdp.reg[1];
             uint8_t old_r10 = sys->vdp.reg[10];
+            uint8_t old_r12 = sys->vdp.reg[12];
             MDRT_PROF_EVENT(MDRT_EV_VDP_CTRL, 1u);
             md_catch_up_lines(sys);
             md_vdp_ctrl_write16(&sys->vdp, dup);
             md_bus_irq_enable_changed(sys, old_r0, old_r1);
             if (sys->vdp.reg[0] != old_r0 || sys->vdp.reg[1] != old_r1 ||
-                sys->vdp.reg[10] != old_r10) {
+                sys->vdp.reg[10] != old_r10 ||
+                (sys->dma_remaining != 0u && sys->vdp.reg[12] != old_r12)) {
                 md_merge_break(sys);
             }
         } else if (voff == 0x11u) {
@@ -607,10 +609,17 @@ static void md_bus_write16_inner(void *ctx, uint32_t addr, uint16_t val);
  */
 static bool md_bus_quick_write16(void *ctx, uint32_t addr, uint16_t val, uint32_t now) {
     md_system_t *sys = (md_system_t *)ctx;
-    if ((addr & 0xE700FCu) != 0xC00000u) {
-        return false;
-    }
     md_vdp_t *vdp = &sys->vdp;
+    if ((addr & 0xE700FCu) == 0xC00004u) {
+        /* Address commands alone change neither line events nor IRQ state.
+         * Leave register writes and possible DMA starts to the timed path. */
+        if (sys->dma_remaining != 0u || (vdp->pending ? (val & 0x0080u) != 0u :
+                                              (val & 0xc000u) == 0x8000u)) return false;
+        md_vdp_ctrl_write16(vdp, val);
+        MDRT_PROF_EVENT(MDRT_EV_VDP_CTRL, 1u);
+        return true;
+    }
+    if ((addr & 0xE700FCu) != 0xC00000u) return false;
     if (vdp->in_vblank) {
         if ((int32_t)(now - sys->vblank_end_at) >= 0) {
             return false;
@@ -623,6 +632,17 @@ static bool md_bus_quick_write16(void *ctx, uint32_t addr, uint16_t val, uint32_
     }
     MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, 1u);
     sys->fifo_idx = (uint8_t)((sys->fifo_idx + 1u) & 3u);
+    return true;
+}
+
+bool md_bus_write_stream(md_system_t *sys, uint32_t port, const uint8_t *src,
+                         uint32_t bytes, uint32_t latest) {
+    if ((port & 0xe700ffu) != 0xc00000u) return false;
+    if (sys->vdp.in_vblank ? (int32_t)(latest - sys->vblank_end_at) >= 0 :
+                             (sys->vdp.reg[1] & 0x40u) != 0u) return false;
+    if (!md_vdp_write_stream(&sys->vdp, src, bytes)) return false;
+    MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, bytes / 2u);
+    sys->fifo_idx = (uint8_t)((sys->fifo_idx + bytes / 2u) & 3u);
     return true;
 }
 
@@ -660,12 +680,14 @@ static void md_bus_write16_inner(void *ctx, uint32_t addr, uint16_t val) {
             uint8_t old_r0 = sys->vdp.reg[0];
             uint8_t old_r1 = sys->vdp.reg[1];
             uint8_t old_r10 = sys->vdp.reg[10];
+            uint8_t old_r12 = sys->vdp.reg[12];
             MDRT_PROF_EVENT(MDRT_EV_VDP_CTRL, 1u);
             md_catch_up_lines(sys);
             md_vdp_ctrl_write16(&sys->vdp, val);
             md_bus_irq_enable_changed(sys, old_r0, old_r1);
             if (sys->vdp.reg[0] != old_r0 || sys->vdp.reg[1] != old_r1 ||
-                sys->vdp.reg[10] != old_r10) {
+                sys->vdp.reg[10] != old_r10 ||
+                (sys->dma_remaining != 0u && sys->vdp.reg[12] != old_r12)) {
                 md_merge_break(sys);
             }
         } else if (voff == 0x10u || voff == 0x11u) {
@@ -874,6 +896,15 @@ static void md_line_events(md_system_t *sys, uint16_t k) {
     }
 }
 
+/* The active-line rate is constant while a fill/copy runs with display
+ * disabled. Never merge the line that can finish the transfer: its last
+ * busy status read still needs the exact fractional-line deadline. */
+static uint32_t md_blank_dma_rate(const md_system_t *sys) {
+    if ((sys->vdp.reg[1] & 0x40u) || sys->dma_type < 2u ||
+        (sys->vdp.reg[0] & 0x10u)) return 0u;
+    return (md_h40(sys) ? 204u : 166u) >> (sys->dma_type & 1u);
+}
+
 /* Apply line-start events for lines that began during a merged run. */
 static void md_catch_up_lines(md_system_t *sys) {
     if (!sys->lazy_lines) {
@@ -886,7 +917,14 @@ static void md_catch_up_lines(md_system_t *sys) {
     if (sys->lines_done >= now) {
         return;
     }
-    if (sys->dma_remaining != 0u) {
+    if (sys->dma_remaining != 0u && sys->lines_done >= MD_LINES_PER_FRAME - MD_ACTIVE_LINES - 1u &&
+        md_blank_dma_rate(sys) != 0u) {
+        uint32_t units = (uint32_t)(now - sys->lines_done) * md_blank_dma_rate(sys);
+        /* md_merge_end bounded this interval to complete lines. */
+        sys->dma_remaining -= units;
+        sys->dma_end_mclk = (int32_t)(now + 1u) * MD_MCLK_PER_LINE;
+        sys->dma_busy = true;
+    } else if (sys->dma_remaining != 0u) {
         while (sys->lines_done < now) {
             sys->lines_done++;
             md_line_events(sys, sys->lines_done);
@@ -947,6 +985,11 @@ static uint16_t md_merge_end(const md_system_t *sys, uint16_t k) {
     }
     if (k < last_vblank) {
         return last_vblank;
+    }
+    uint32_t rate = md_blank_dma_rate(sys);
+    if (rate != 0u && sys->dma_remaining > rate) {
+        uint32_t end = k + 1u + (sys->dma_remaining - 1u) / rate;
+        return (uint16_t)(end < MD_LINES_PER_FRAME ? end : MD_LINES_PER_FRAME);
     }
     return (uint16_t)(k + 1u);
 }

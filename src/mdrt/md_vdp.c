@@ -109,6 +109,52 @@ static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
     }
 }
 
+static void vdp_copy_tiles(md_vdp_t *vdp, uint32_t addr, uint32_t end, const uint8_t *from) {
+    uint8_t *vram = vdp->vram;
+    /* One 32-byte dirty unit at a time, marking those that change. */
+    uint32_t at = addr;
+    while (at < end) {
+        uint32_t stop = (at | 31u) + 1u;
+        if (stop > end) {
+            stop = end;
+        }
+        if (vdp_copy_words(vram + at, from + (at - addr), (stop - at) >> 1)) {
+            vdp->dirty_tiles[at >> 10] |= k_bit32[(at >> 5) & 31u];
+        }
+        at = stop;
+    }
+}
+
+static void vdp_sync_sat_range(md_vdp_t *vdp, uint32_t addr, uint32_t end,
+                               uint32_t satb, uint32_t sat_end) {
+    uint8_t *vram = vdp->vram;
+    const uint32_t sat_lo = (addr > satb) ? addr : satb;
+    const uint32_t sat_hi = (end < sat_end) ? end : sat_end;
+    for (uint32_t a = sat_lo; a < sat_hi; a += 2u) {
+        const uint16_t word = (uint16_t)(((uint16_t)vram[a] << 8) | vram[a + 1u]);
+        if (vdp->sat[(a - satb) >> 1] != word) {
+            vdp->sat[(a - satb) >> 1] = word;
+            vdp->sat_dirty = true;
+        }
+    }
+}
+
+/* Blank-display port burst from a nonaliasing buffer in bus byte order. */
+bool md_vdp_write_stream(md_vdp_t *vdp, const uint8_t *from, uint32_t bytes) {
+    const uint32_t addr = vdp->addr;
+    if (vdp->reg[15] != 2u || (addr & 1u) || bytes > MD_VRAM_SIZE - addr ||
+        vdp->dma_fill_pending || (vdp->code & 0x0fu) != 1u || !bytes || (bytes & 1u)) {
+        return false;
+    }
+    const uint32_t end = addr + bytes;
+    const uint32_t satb = md_vdp_satb(vdp);
+    vdp_copy_tiles(vdp, addr, end, from);
+    vdp_sync_sat_range(vdp, addr, end, satb, satb + (vdp->reg[12] & 1u ? 0x400u : 0x200u));
+    vdp->pending = false;
+    vdp->addr = (uint16_t)end;
+    return true;
+}
+
 static void vdp_run_dma_68k(md_vdp_t *vdp) {
     uint32_t len = ((uint32_t)vdp->reg[20] << 8) | vdp->reg[19];
     uint32_t base = ((uint32_t)(vdp->reg[23] & 0x7Fu)) << 17;
@@ -164,18 +210,7 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
             }
             const uint32_t end = addr + 2u * run;
             if (from != NULL) {
-                /* One 32-byte dirty unit at a time, marking those that change. */
-                uint32_t at = addr;
-                while (at < end) {
-                    uint32_t stop = (at | 31u) + 1u;
-                    if (stop > end) {
-                        stop = end;
-                    }
-                    if (vdp_copy_words(vram + at, from + (at - addr), (stop - at) >> 1)) {
-                        vdp->dirty_tiles[at >> 10] |= k_bit32[(at >> 5) & 31u];
-                    }
-                    at = stop;
-                }
+                vdp_copy_tiles(vdp, addr, end, from);
             } else {
                 const uint8_t hi = (src < rom_size) ? rom[src] : 0xFFu;
                 if (vram[addr] != hi || vram[addr + 1u] != 0xFFu) {
@@ -184,15 +219,7 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
                 vram[addr] = hi;
                 vram[addr + 1u] = 0xFFu;
             }
-            const uint32_t sat_lo = (addr > satb) ? addr : satb;
-            const uint32_t sat_hi = (end < sat_end) ? end : sat_end;
-            for (uint32_t a = sat_lo; a < sat_hi; a += 2u) {
-                const uint16_t word = (uint16_t)(((uint16_t)vram[a] << 8) | vram[a + 1u]);
-                if (vdp->sat[(a - satb) >> 1] != word) {
-                    vdp->sat[(a - satb) >> 1] = word;
-                    vdp->sat_dirty = true;
-                }
-            }
+            vdp_sync_sat_range(vdp, addr, end, satb, sat_end);
             addr = end & 0xFFFFu;
             src_lo = (src_lo + 2u * run) & 0x1FFFEu;
             left -= run;
