@@ -393,3 +393,9 @@ to their tests, and block reordering costs 71 KiB; a covered Mednafen
 window stalls unless host vsync and blit time sync are off. Booted the
 playable `saturn-sor1` image with pacing through the SEGA logo, Opening
 cityscape and narration.
+
+### PORT-001 cold-boot route speed (EXP-0026)
+
+Reproduced the previous paced baseline. The ROM checksum fits one refresh
+with exact CPU and memory parity. Measurements and subsequent checkpoints
+are in [EXP-0026](research/experiments/EXP-0026/README.md).

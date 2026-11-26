@@ -313,3 +313,7 @@ its busiest section at 99.9% of full speed, from 84.9% and 51.1%; the
 stage load remains at 42.9%. The SH-2 has no variable shift: `1u << n` and
 shifts by a register count are library calls, replaced by table masks and
 multiplies. See [EXP-0025](../research/experiments/EXP-0025/README.md).
+
+The SoR1 World boot checksum runs inside a refresh in Mednafen when the
+translator batches sixteen ROM words. Frame 20 fell from 8,476 to 1,013
+CPU ticks with unchanged per-frame host traces ([EXP-0026](../research/experiments/EXP-0026/README.md)).

@@ -9,6 +9,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from tools.m68k.aot_loops import checksum_loop, emit_checksum_loop, timing_table
+
 EA_ALLOW_DN = 1 << 0
 EA_ALLOW_AN = 1 << 1
 EA_ALLOW_MEM = 1 << 2
@@ -2133,6 +2135,9 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int]) -> l
     for bi in members:
         block = blocks[bi]
         body.append(f"blk_{block.entry_pc:06x}:")
+        checksum = checksum_loop([insn.op for insn in block.insns])
+        if checksum is not None:
+            body.extend(emit_checksum_loop(checksum))
         for seg in _segments(block):
             n = len(seg)
             first = seg[0]
@@ -2244,6 +2249,9 @@ def generate_aot_c(
         "typedef uint32_t (*aot_region_fn)(m68k_t *cpu, uint32_t budget, uint32_t lab);",
         "",
     ]
+
+    if any(checksum_loop([i.op for i in b.insns]) for b in blocks):
+        lines.extend(["#ifndef MDRT_TRACE_HOOK", *timing_table("k_checksum_time", (8, 6, 10) * 16), "#endif"])
 
     regions = build_regions(blocks)
     blk_rgn = [0] * len(blocks)

@@ -51,3 +51,5 @@ are complete for `ARCH-001`, unblocking `PORT-001`.
 The later milestones describe proposed coverage. Edition, ROM-hack, and launcher
 design decisions are recorded in [architecture.md](docs/architecture.md) (section
 7); generic user-patchable custom slots remain a post-v1 stretch goal.
+
+PORT-001 speed checkpoints continue in [EXP-0026](research/experiments/EXP-0026/README.md).
