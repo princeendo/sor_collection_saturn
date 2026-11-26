@@ -249,6 +249,74 @@ frame's emulation now exceeds a refresh. Frames shown: boot 353/360, title
 window still used one VBlank per frame. Frame 1974 now misses by about 7
 ticks, with a 1,317-tick conversion.
 
+## Where video conversion time goes
+
+A temporary instrumented build timed the three conversion phases on the
+1,920-frame route. It was not committed; raw `phase.*`. Over all shown
+frames, nametables took 52,442 ticks, tiles 43,080 and sprites 30,023. The
+largest conversions are nametable rewrites on the frame that turns the
+display back on after a load:
+
+| Frame | Conversion | Maps | Tiles | Sprites |
+| ---: | ---: | ---: | ---: | ---: |
+| 324 | 8,363 | 8,296 | 52 | 6 |
+| 80 | 6,135 | 6,095 | 26 | 6 |
+| 1358 | 5,714 | 5,693 | 6 | 6 |
+| 468 | 5,180 | 5,075 | 87 | 10 |
+| 380 | 4,155 | 3,853 | 289 | 6 |
+| 664 | 2,655 | 2,634 | 7 | 5 |
+
+A host register log shows that register 1 changes to `0x74` (display on) at
+each of these frames, and the plane bases stay the same. While the display
+is off, the port only collects dirty map chunks. Frame 324 also follows a
+plane size change (register 16) at frame 292.
+
+## Negative result: converting maps while the display is off
+
+Hypothesis: while the display is off, convert dirty plane chunks in the time
+each frame has left. The frame that turns the display on would then have
+little left to convert. The change had these parts:
+
+- A per-chunk loop with a time limit.
+- A separate record of the plane-layout registers that the maps hold, so
+  blank frames could adopt a new layout.
+- A spare-time budget from pacing, left out of the conversion time used to
+  predict lateness.
+- A frame digest that counts maps and scroll tables only while they are
+  shown.
+
+The change was saved as `local/mdrt/exp27/ahead-of-time.patch` and not
+committed.
+
+Output was equivalent. The lockstep `BENCH_VERIFY=1` incremental build and
+the `VIDEO_FULL_SYNC=1` build both gave frame digest `CC2C4631`, with 0 tile
+mismatches. Raw `verify-inc.XOW7J6` and `verify-full.m6XomI`.
+
+Speed did not improve. Raw `ahead.nDEYjL`, build
+`build/saturn-sor1-bench.6dvPEU`. Every window still used one VBlank per
+frame, but 30 frames were dropped against 29 in the `ym` run:
+
+| Frame | Conversion before | After |
+| ---: | ---: | ---: |
+| 664 | 2,653 | 30 |
+| 1358 | 5,710 | 691 |
+| 324 | 8,357 | 9,386 |
+| 80, 380, 468 | unchanged | unchanged |
+
+During frames 310–323, the port spent about 1,100 ticks per frame on early
+conversion, about 15,000 ticks in total. Frame 324 still had more left to
+convert than the original whole conversion. The game rewrites the same
+nametable areas several times while the screen is blank, so early work
+converts states that are then overwritten. Frames 80, 380 and 468 turn the
+display on with no idle blank frames before them. Frame 311 overran its
+VBlank because its spare time was estimated from the previous frame's
+conversion cost. That dropped frame 314, and frame 329 dropped as a knock-on.
+
+The code was reverted. It helps only when the maps are written once and the
+display turns on several idle frames later. The remaining conversion cost is
+mostly throttled VDP2 writes during active display. Moving it off the master
+SH-2 is still untried: [known unknowns](../../../docs/known_unknowns.md).
+
 ## Remaining uncertainty
 
 - The burst frames are no faster. They now cost dropped displayed frames:

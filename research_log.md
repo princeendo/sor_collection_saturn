@@ -434,4 +434,15 @@ them `bench_dump summary` counts refreshes exactly: every window used exactly
 one refresh per frame (`360/360`, `740/740`, `820/820`, `54/54`, `116/116`,
 `660/660`). The earlier 99.995–99.998% came from one refresh being about
 3,507.09 ticks, not from lost time.
+Continued EXP-0027 with per-frame cost work:
+
+- Known-fill VRAM tiles brought four fill frames inside one refresh. The
+  lockstep video digest stayed `283C8AA5`.
+- Native YM2612 register writes at the sound driver's call sites cut 68000
+  step time 4.8%. No combat frame's emulation now exceeds a refresh.
+- A conversion-phase profile found that the largest remaining conversions are
+  nametable rewrites when the display turns on.
+- Converting maps while the display was off gave identical output (digest
+  `CC2C4631` in both modes), but it dropped 30 frames against 29. It was
+  reverted and recorded as a negative result.
 
