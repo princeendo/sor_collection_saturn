@@ -28,7 +28,8 @@ differences are reported, with no limit.
 
 - **Tool revision.** Branch `exp-0035-console-card` at `da73453`, plus the
   commit that adds this record (it also adds the `held` counter described
-  below). Host: macOS, clang `-O2`.
+  below). The transfer runs were redone at `6c801d0`, which adds static test
+  points (see "Static test points"). Host: macOS, clang `-O2`.
 - **Input.** `local/inputs/streets-of-rage-world.gen` (the world cartridge).
 - **Routes.** The span strings are in `tools/mdrt/route_parity.sh`.
   - USA: `ntsc-u`, 2,580 frames (the base route and its `--combat` spans).
@@ -39,13 +40,21 @@ differences are reported, with no limit.
   `clang -std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt -DMDRT_IRQ_LOST
   tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c
   src/mdrt/md_render.c src/mdrt/md_dac.c -o interp`.
-  `--timing-stats` and the complete `lateness_max` need this build.
+  `--timing-stats` and the complete `lateness_max` need this build. The
+  transfer runs used the same build with the static test point table
+  linked in: `python -m tools.m68k.test_points ROM --profile
+  saturn/port/sor1_aot_profile.txt > test_points.c`, then the same command
+  with `-DMDRT_TEST_POINTS` and `test_points.c` added. The table is ignored
+  in exact and bulk mode.
 - **Runs.** Six runs (two routes, three modes), each with
   `interp --timing MODE --wram-trace wram.trace --timing-stats timing.stats
   REGION ROM DIR SPANS`. The summary line went to `run.out`. They are in the
   ignored folder `local/mdrt/exp35/dist/<route>-<mode>/`; the work RAM traces
   (about 170 MB each on the USA route) were deleted after the reports used
-  them.
+  them. For the transfer reports with static test points both exact runs
+  were made again (their `run.out` and `timing.stats` matched the first
+  runs byte for byte). The transfer runs without static test points are in
+  `<route>-transfer.before-5b/`.
 - **Reports.**
   `python -m tools.mdrt.timing_distance --exact DIR --mode DIR --windows W
   --reference-stats local/mdrt/exp35/dist/usa-exact/timing.stats`. The
@@ -59,9 +68,16 @@ differences are reported, with no limit.
 ```
 usa exact:    mdrt ntsc-u, 2580 frames, 29947588 insns, 330144588 cycles, 2115513 DMA B, ..., vdp=0CC2B1CC, timing=exact, faulted=0
 usa bulk:     mdrt ntsc-u, 2580 frames, 29934375 insns, 330144576 cycles, 2115513 DMA B, ..., vdp=0CC2B1CC, timing=bulk, faulted=0, lateness_max=0
-usa transfer: mdrt ntsc-u, 2580 frames, 29934423 insns, 330144576 cycles, 2115513 DMA B, ..., vdp=0CC2B1CC, timing=transfer, faulted=0, lateness_max=422, irq_lost=0, held=0
+usa transfer: mdrt ntsc-u, 2580 frames, 29934401 insns, 330144588 cycles, 2115513 DMA B, ..., vdp=0CC2B1CC, timing=transfer, faulted=0, lateness_max=86, irq_lost=0, held=0
 jp exact:     mdrt ntsc-j, 1920 frames, 22457459 insns, 245660686 cycles, 1772537 DMA B, ..., vdp=373BEA16, timing=exact, faulted=0
 jp bulk:      mdrt ntsc-j, 1920 frames, 22447839 insns, 245660678 cycles, 1772537 DMA B, ..., vdp=373BEA16, timing=bulk, faulted=0, lateness_max=0
+jp transfer:  mdrt ntsc-j, 1920 frames, 22447890 insns, 245660689 cycles, 1772537 DMA B, ..., vdp=373BEA16, timing=transfer, faulted=0, lateness_max=88, irq_lost=0, held=0
+```
+
+Before static test points, the transfer lines were:
+
+```
+usa transfer: mdrt ntsc-u, 2580 frames, 29934423 insns, 330144576 cycles, 2115513 DMA B, ..., vdp=0CC2B1CC, timing=transfer, faulted=0, lateness_max=422, irq_lost=0, held=0
 jp transfer:  mdrt ntsc-j, 1920 frames, 22448953 insns, 245660677 cycles, 1774329 DMA B, ..., vdp=373BEA16, timing=transfer, faulted=0, lateness_max=424, irq_lost=0, held=0
 ```
 
@@ -97,27 +113,31 @@ All limits pass.
 
 ### USA route, transfer
 
-| Row | exact | transfer |
-| --- | --- | --- |
-| reference rate (delay / insn cycles) | 0.01516 | 0.01516 |
-| mean rate (total delay / total insn cycles) | 0.01516 | 0.01562 |
-| min / max frame rate | 0.01439 / 0.01563 | 0.01554 / 0.01564 |
-| frames outside the speed limit (+-0.005) | 0 (not a limit) | 0 |
-| first differing work RAM frame / count | - | 57 / 438 |
-| insn cycles to frame 360 | 44709674 | 44692751 (-0.038%) |
-| insn cycles to frame 1100 | 91910252 | 91869635 (-0.044%) |
-| insn cycles to frame 1920 | 102280240 | 102231055 (-0.048%) |
-| insn cycles to frame 2580 | 82430014 | 82391630 (-0.047%) |
-| lag frames to frame 360 (of 360) | 114 | 114 |
-| lag frames to frame 1100 (of 740) | 34 | 34 |
-| lag frames to frame 1920 (of 820) | 53 | 53 |
-| lag frames to frame 2580 (of 660) | 0 | 0 |
-| pixels differing at the 31 checkpoints | - | 0 at all |
-| lateness_max | - | 422 |
-| irq_lost | - | 0 |
-| faulted | 0 | 0 |
+With static test points (limit 100). The last column is the run before
+them, which failed the lateness limit.
 
-FAIL lateness: lateness_max 422 above 100
+| Row | exact | transfer | transfer before static points |
+| --- | --- | --- | --- |
+| reference rate (delay / insn cycles) | 0.01516 | 0.01516 | 0.01516 |
+| mean rate (total delay / total insn cycles) | 0.01516 | 0.01562 | 0.01562 |
+| min / max frame rate | 0.01439 / 0.01563 | 0.01554 / 0.01564 | 0.01554 / 0.01564 |
+| frames outside the speed limit (+-0.005) | 0 (not a limit) | 0 | 0 |
+| first differing work RAM frame / count | - | 57 / 438 | 57 / 438 |
+| insn cycles to frame 360 | 44709674 | 44692677 (-0.038%) | 44692751 (-0.038%) |
+| insn cycles to frame 1100 | 91910252 | 91869458 (-0.044%) | 91869635 (-0.044%) |
+| insn cycles to frame 1920 | 102280240 | 102231060 (-0.048%) | 102231055 (-0.048%) |
+| insn cycles to frame 2580 | 82430014 | 82391641 (-0.047%) | 82391630 (-0.047%) |
+| lag frames to frame 360 (of 360) | 114 | 114 | 114 |
+| lag frames to frame 1100 (of 740) | 34 | 34 | 34 |
+| lag frames to frame 1920 (of 820) | 53 | 53 | 53 |
+| lag frames to frame 2580 (of 660) | 0 | 0 | 0 |
+| pixels differing at the 31 checkpoints | - | 0 at all | 0 at all |
+| lateness_max | - | 86 | 422 |
+| irq_lost | - | 0 | 0 |
+| faulted | 0 | 0 | 0 |
+
+All limits pass (before static points: `FAIL lateness: lateness_max 422
+above 100`).
 
 ### Japan route, bulk
 
@@ -142,36 +162,39 @@ All limits pass.
 
 ### Japan route, transfer
 
-| Row | exact | transfer |
-| --- | --- | --- |
-| reference rate (delay / insn cycles) | 0.01516 | 0.01516 |
-| mean rate (total delay / total insn cycles) | 0.01517 | 0.01562 |
-| min / max frame rate | 0.01439 / 0.01563 | 0.01554 / 0.01564 |
-| frames outside the speed limit (+-0.005) | 0 (not a limit) | 0 |
-| first differing work RAM frame / count | - | 57 / 744 |
-| insn cycles to frame 360 | 44682531 | 44677084 (-0.012%) |
-| insn cycles to frame 1100 | 91910230 | 91869571 (-0.044%) |
-| insn cycles to frame 1920 | 102280240 | 102231045 (-0.048%) |
-| lag frames to frame 360 (of 360) | 115 | 114 |
-| lag frames to frame 1100 (of 740) | 34 | 34 |
-| lag frames to frame 1920 (of 820) | 53 | 53 |
-| pixels differing at frame-000360.ppm | - | 16595 of 71680 |
-| pixels differing at the 17 checkpoints | - | 0 at the other 16 |
-| lateness_max | - | 424 |
-| irq_lost | - | 0 |
-| faulted | 0 | 0 |
+With static test points (limit 100), and the run before them.
 
-FAIL lateness: lateness_max 424 above 100
+| Row | exact | transfer | transfer before static points |
+| --- | --- | --- | --- |
+| reference rate (delay / insn cycles) | 0.01516 | 0.01516 | 0.01516 |
+| mean rate (total delay / total insn cycles) | 0.01517 | 0.01562 | 0.01562 |
+| min / max frame rate | 0.01439 / 0.01563 | 0.01554 / 0.01564 | 0.01554 / 0.01564 |
+| frames outside the speed limit (+-0.005) | 0 (not a limit) | 0 | 0 |
+| first differing work RAM frame / count | - | 57 / 437 | 57 / 744 |
+| insn cycles to frame 360 | 44682531 | 44666928 (-0.035%) | 44677084 (-0.012%) |
+| insn cycles to frame 1100 | 91910230 | 91869447 (-0.044%) | 91869571 (-0.044%) |
+| insn cycles to frame 1920 | 102280240 | 102231053 (-0.048%) | 102231045 (-0.048%) |
+| lag frames to frame 360 (of 360) | 115 | 115 | 114 |
+| lag frames to frame 1100 (of 740) | 34 | 34 | 34 |
+| lag frames to frame 1920 (of 820) | 53 | 53 | 53 |
+| pixels differing at frame-000360.ppm | - | 0 of 71680 | 16595 of 71680 |
+| pixels differing at the other 16 checkpoints | - | 0 at all | 0 at all |
+| lateness_max | - | 88 | 424 |
+| irq_lost | - | 0 | 0 |
+| faulted | 0 | 0 | 0 |
+
+All limits pass (before static points: `FAIL lateness: lateness_max 424
+above 100`).
 
 ## Interpretation
 
 | Limit | USA | Japan | Verdict |
 | --- | --- | --- | --- |
 | Speed (+-0.005 of 0.01516, every frame) | bulk and transfer: 0 frames outside | bulk and transfer: 0 frames outside | pass |
-| Lateness (`lateness_max` at most 100, transfer) | 422 | 424 | **FAIL** |
+| Lateness (`lateness_max` at most 100, transfer) | 86 (422 before static test points) | 88 (424 before) | pass |
 | Health (`faulted=0`; last window's lag frames below its frames) | pass | pass | pass |
 
-The relaxed modes are not accepted until the lateness limit is met.
+All three limits pass on both routes since static test points were added.
 
 - **Speed limit: passes (Confirmed for these two routes).** No frame of
   either relaxed mode is outside 0.005 of the reference rate 0.01516. The
@@ -181,20 +204,23 @@ The relaxed modes are not accepted until the lateness limit is met.
   retune of `M68K_BULK_PERIOD` was therefore not needed.
 - **Health: passes.** `faulted=0` in all six runs. The last window's lag
   frames equal exact's on the USA route (0 of 660) and on Japan (53 of 820).
-- **Lateness limit: fails.** Transfer's `lateness_max` is 422 on the USA
-  route and 424 on Japan, against a limit of 100. Task 5b addresses it.
+- **Lateness limit: passes with static test points (Confirmed for these two
+  routes).** Transfer's `lateness_max` was 422 on the USA route and 424 on
+  Japan, against a limit of 100. With the static test point table at its
+  default limit of 100 worst-case cycles it is 86 and 88 (see "Static test
+  points").
 - **Instruction cycles:** every window is within 0.05% of exact, far
   inside the 3% mark.
 - **Work RAM differs from exact** in both relaxed modes from frame 57: 223
-  frames in bulk and 438 in transfer (USA); 223 and 744 (Japan). The
-  checkpoint pixels match on the USA route in both modes and on Japan in
-  bulk. Work RAM is not part of the limits; the cause is not investigated.
-- **Japan, transfer: a pixel difference to explain.** The frame 360
-  checkpoint differs in 16,595 of 71,680 pixels (the next checkpoint, frame
-  372, matches), and the run's DMA total (1,774,329 B) differs from exact's
-  and bulk's (1,772,537 B). The frame 360 lag count is 114 against 115. The
-  final VDP digest is the same. Unexplained (Unknown); the USA route shows no
-  such difference.
+  frames in bulk and 438 in transfer (USA); 223 and 437 (Japan; 744 before
+  static test points). The checkpoint pixels match on both routes in both
+  modes. Work RAM is not part of the limits; the cause is not investigated.
+- **Japan, transfer, before static test points: a pixel difference.** The
+  frame 360 checkpoint differed in 16,595 of 71,680 pixels (the next
+  checkpoint, frame 372, matched), and the run's DMA total (1,774,329 B)
+  differed from exact's and bulk's (1,772,537 B); the frame 360 lag count
+  was 114 against 115. With static test points all three match exact. Why
+  the late run ends changed this frame was not investigated (Unknown).
 
 ## Held steps in transfer mode (Host)
 
@@ -212,13 +238,67 @@ local/mdrt/exp35/parity-transfer-t5`, translated runner `aot`, USA route,
 mdrt ntsc-u, 2580 frames, 29934423 insns, 330144576 cycles, 2115513 DMA B, zram_r=7452 zram_w=31752 ym_w=25466 psg_w=760, vdp=0CC2B1CC, timing=transfer, faulted=0, lateness_max=24, irq_lost=0, held=1617
 ```
 
-- **Held steps: 1,617 over 2,580 frames, 0.63 per frame.** The path is cheap.
-- **`lateness_max=24` in that line is not complete** in the translated build
-  (it hides the instruction boundaries); the interpreter's 422 is the figure.
+With static test points (`TIMING=transfer tools/mdrt/route_parity.sh --combat
+local/mdrt/exp35/parity-transfer-5b`, at `6c801d0`):
+
+```
+mdrt ntsc-u, 2580 frames, 29934401 insns, 330144588 cycles, 2115513 DMA B, zram_r=7452 zram_w=31752 ym_w=25466 psg_w=760, vdp=0CC2B1CC, timing=transfer, faulted=0, lateness_max=76, irq_lost=0, held=1466
+```
+
+- **Held steps: 1,466 over 2,580 frames, 0.57 per frame** (1,617, 0.63 per
+  frame, before static test points). The path is cheap.
+- **`lateness_max` in these lines is not complete** in the translated build
+  (it hides the instruction boundaries); the interpreter's figure (86, 422
+  before) is the one that counts.
 - The parity script compares the two builds' summary lines without
   `lateness_max` and `held`. Exact mode prints neither.
   `route_parity.sh --combat` on exact and with `TIMING=transfer` both end in
   `PARITY OK`; exact still gives 29,947,588 insns and 330,144,588 cycles.
+
+## Static test points (Host)
+
+Evidence: host emulation, the two routes above; Confirmed for this ROM and
+profile.
+
+`python -m tools.m68k.test_points ROM --profile
+saturn/port/sor1_aot_profile.txt [--limit N]` writes a C table
+(`mdrt_test_points`, ascending, and `mdrt_test_point_count`) of 68000
+addresses at which transfer mode also tests the budget, before the
+instruction there runs. It walks every straight-line run from every entry
+the translator knows (the profile's entries, the vectors, the kernel exits
+and everything static discovery reaches from them, with the translator's
+decoder), counting worst-case cycles from 0 at each entry and after each
+test point instruction; an instruction is listed when the count is above 0
+and adding it would pass the limit. The interpreter gets the table with
+`m68k_set_test_points` and treats a listed PC as a test point while it holds
+for one; translated transfer code calls the same Python function and tests
+the budget before each listed instruction. Exact and bulk ignore the table.
+
+- **Table:** 351 addresses at the default limit of 100 (1,404 bytes of
+  table). 236 of them are inside translated code; the rest are in code the
+  interpreter runs.
+- **Translated transfer output:** 2,079 budget tests (1,793 before: 286
+  static tests added, some instructions being emitted in two blocks);
+  2,506,314 bytes (2,482,741 before), or 2,429,762 without the diagnostic
+  `AOT_INSN_INDEX` calls (2,406,187 before). All 65 kernels are still
+  emitted; exact and bulk output is byte-identical.
+- **Measured `lateness_max`** (interpreter build) against the generation
+  limit. The measure includes bus wait states and the bulk delay, which
+  the walk does not count. A generation limit of 100 keeps it within the
+  lateness limit, so no lower limit was needed; 110 would not.
+
+| Generation limit | Addresses | USA | Japan |
+| ---: | ---: | ---: | ---: |
+| none | 0 | 422 | 424 |
+| 90 | 411 | 80 | 80 |
+| **100** (default) | 351 | **86** | **88** |
+| 110 | 302 | 102 | 102 |
+| 120 | 248 | 112 | 110 |
+
+- **Parity:** `route_parity.sh --combat` gives `PARITY OK` in all three
+  modes (`local/mdrt/exp35/parity-{exact,bulk,transfer}-5b`); exact still
+  gives 29,947,588 insns and 330,144,588 cycles, bulk 29,934,375 and
+  330,144,576.
 
 ## Mednafen's full cache mode against the console
 
@@ -287,5 +367,5 @@ and the image stops it.
 
 - Why work RAM differs from exact in the relaxed modes from frame 57
   (not a limit).
-- The Japan transfer frame 360 checkpoint.
-- Transfer's lateness (422 and 424 cycles against a limit of 100).
+- Why the Japan transfer frame 360 checkpoint differed before static test
+  points.
