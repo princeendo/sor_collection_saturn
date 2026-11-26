@@ -429,4 +429,9 @@ matched the reference, with 0 tile mismatches. 98 tests passed. The
 playable image booted cleanly into the opening narration in muted Mednafen.
 Each window displays 1–3 fewer frames. The burst frames themselves remain
 candidates for per-frame work.
+Added per-frame VBlank counts to non-profiled benchmark dumps (`SBD4`). With
+them `bench_dump summary` counts refreshes exactly: every window used exactly
+one refresh per frame (`360/360`, `740/740`, `820/820`, `54/54`, `116/116`,
+`660/660`). The earlier 99.995–99.998% came from one refresh being about
+3,507.09 ticks, not from lost time.
 

@@ -6,7 +6,10 @@ Mednafen saves as a raw 32 KiB ``.bkr`` file on exit. The dump starts with
 16-bit value per field and frame, in FRT/128 ticks (EXP-0025). ``SBD2`` dumps
 add the run's instruction and cycle counts and its work RAM and VDP2 map
 digests after the header, so a dump also shows whether the emulation still
-matched the reference.
+matched the reference. ``SBD4`` dumps end each frame record with the number
+of VBlanks since the previous frame ended (EXP-0027): their sum over a window
+is the refreshes it used, exactly. The FRT tick total only estimates it,
+because one refresh is slightly more than ``BUDGET_TICKS`` ticks.
 
 ``summary`` prints the distribution of frame times per route window.
 ``fit`` joins the dump with ``run_mdrt --frame-stats`` event counts from the
@@ -79,26 +82,32 @@ class Dump:
 
 def parse_dump(data: bytes) -> Dump:
     """Decode a backup RAM image holding a benchmark dump."""
-    if data[:4] not in (b"SBD1", b"SBD2", b"SBD3"):
+    if data[:4] not in (b"SBD1", b"SBD2", b"SBD3", b"SBD4"):
         raise ValueError("no SBD benchmark dump in this backup RAM image")
     count = int.from_bytes(data[4:6], "big")
     width = int.from_bytes(data[6:8], "big")
     header = HEADER_SIZE
     totals = None
     if data[:4] != b"SBD1":
-        names = TOTALS + (VIDEO_TOTALS if data[:4] == b"SBD3" else ())
+        names = TOTALS + (VIDEO_TOTALS if data[:4] in (b"SBD3", b"SBD4") else ())
         totals = {
             name: int.from_bytes(data[header + 4 * k : header + 4 * k + 4], "big")
             for k, name in enumerate(names)
         }
         header += 4 * len(names)
     fields: tuple[str, ...]
+    counted = data[:4] == b"SBD4"
+    if counted:
+        width -= 1
     if width == len(BASE_FIELDS):
         fields = BASE_FIELDS
     elif width == len(BASE_FIELDS) + len(PROFILE_FIELDS):
         fields = BASE_FIELDS + PROFILE_FIELDS
     else:
         raise ValueError(f"unsupported field count {width}")
+    if counted:
+        fields += ("vblanks",)
+        width += 1
     end = header + count * width * 2
     if end > len(data):
         raise ValueError("benchmark dump is truncated")
@@ -182,6 +191,21 @@ def window_frames(first: int, last: int, count: int) -> range:
     return range(first - 1, min(last, count))
 
 
+def _speed(dump: Dump, frames: range) -> str:
+    """Refreshes used by a window and its speed, counted by VBlank if recorded."""
+    total = dump.column("total")
+    estimate = sum(total[f] for f in frames) / BUDGET_TICKS
+    if "vblanks" not in dump.fields:
+        return f"{estimate:.0f} refreshes, speed {100.0 * len(frames) / estimate:.1f}%"
+    vblanks = dump.column("vblanks")
+    counted = sum(vblanks[f] for f in frames)
+    return (
+        f"{counted} refreshes (VBlanks), speed {100.0 * len(frames) / counted:.1f}% "
+        f"(exact {len(frames)}/{counted}; tick estimate "
+        f"{100.0 * len(frames) / estimate:.3f}%)"
+    )
+
+
 def cmd_summary(dump: Dump, budget: int) -> None:
     step = dump.column("step")
     conv = dump.column("conv")
@@ -197,11 +221,7 @@ def cmd_summary(dump: Dump, budget: int) -> None:
             continue
         shown = [f for f in frames if conv[f] != SKIPPED]
         work = [step[f] + conv[f] for f in shown]
-        refreshes = sum(total[f] for f in frames) / BUDGET_TICKS
-        print(
-            f"{name:7s} {len(frames):6d}  shown {len(shown)}, "
-            f"{refreshes:.0f} refreshes, speed {100.0 * len(frames) / refreshes:.1f}%"
-        )
+        print(f"{name:7s} {len(frames):6d}  shown {len(shown)}, {_speed(dump, frames)}")
         for label, values in (
             ("step", [step[f] for f in frames]),
             ("conv", [conv[f] for f in shown]),
@@ -219,12 +239,10 @@ def cmd_summary(dump: Dump, budget: int) -> None:
         for name, first, last in SUB_WINDOWS:
             frames = window_frames(first, last, len(dump.frames))
             shown = [f for f in frames if conv[f] != SKIPPED]
-            refreshes = sum(total[f] for f in frames) / BUDGET_TICKS
             step_mean = sum(step[f] for f in frames) / len(frames)
             print(
                 f"{name:7s} {len(frames):6d}  shown {len(shown)}, "
-                f"{refreshes:.0f} refreshes, speed {100.0 * len(frames) / refreshes:.1f}%, "
-                f"step {step_mean:.0f}"
+                f"{_speed(dump, frames)}, step {step_mean:.0f}"
             )
 
 

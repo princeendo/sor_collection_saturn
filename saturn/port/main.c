@@ -299,6 +299,9 @@ bench_hash(uint32_t digest, const uint8_t *data, size_t size)
  * host. Each record holds big-endian 16-bit FRT/128 ticks (saturating): the
  * 68000 step, the video conversion and the whole frame, then with
  * MDRT_PROFILE the RUN, AOT, IDLE, STEP and VDPW profile slots for that frame.
+ * Builds without them ("SBD4", EXP-0027) end each record with the VBlanks
+ * counted since the previous frame ended: summed over a window, the refreshes
+ * it used. Profiled records leave it out to fit the backup RAM ("SBD3").
  */
 enum {
 #ifdef BENCH_COMBAT
@@ -311,7 +314,8 @@ enum {
 
     BENCH_DUMP_FIELDS = 8,
 #else
-    BENCH_DUMP_FIELDS = 3,
+#define BENCH_DUMP_VBLANKS
+    BENCH_DUMP_FIELDS = 4,
 #endif
 };
 static uint16_t s_dump[BENCH_DUMP_FRAMES][BENCH_DUMP_FIELDS];
@@ -329,7 +333,11 @@ bench_dump_write(unsigned frames, const uint32_t totals[6])
     /* Backup RAM is 32 KiB of bytes on the odd addresses from 0x00180001. */
     volatile uint8_t *const bup = (volatile uint8_t *)0x00180001UL;
     uint32_t at = 0u;
+#ifdef BENCH_DUMP_VBLANKS
+    static const uint8_t k_magic[4] = { 'S', 'B', 'D', '4' };
+#else
     static const uint8_t k_magic[4] = { 'S', 'B', 'D', '3' };
+#endif
     for (unsigned i = 0; i < 4u; i++) {
         bup[2u * at++] = k_magic[i];
     }
@@ -362,6 +370,9 @@ bench_run(md_system_t *sys)
     unsigned frame = 0;
     unsigned w = 0;
     uint32_t vblank_start = g_vblank_count;
+#ifdef BENCH_DUMP_VBLANKS
+    uint32_t vblank_mark = g_vblank_in_count;
+#endif
     uint32_t video_seq = UINT32_C(2166136261);
 #ifdef BENCH_PACED
     pace_t pace;
@@ -387,6 +398,11 @@ bench_run(md_system_t *sys)
             saturn_video_sync(&sys->vdp);
 #endif
             const uint32_t t2 = bench_ticks();
+#ifdef BENCH_DUMP_VBLANKS
+            const uint32_t vblank_now = g_vblank_in_count;
+            const uint16_t vblanks = (uint16_t)(vblank_now - vblank_mark);
+            vblank_mark = vblank_now;
+#endif
             const uint16_t convert = shown ? (uint16_t)(saturn_video_convert_end_frt - f1)
                                            : (uint16_t)0xFFFFu;
 #ifdef BENCH_VERIFY
@@ -411,6 +427,9 @@ bench_run(md_system_t *sys)
                 rec[0] = bench_sat16(step);
                 rec[1] = convert;
                 rec[2] = bench_sat16(t2 - t0);
+#ifdef BENCH_DUMP_VBLANKS
+                rec[3] = vblanks;
+#endif
 #ifdef BENCH_DUMP_PROFILE
                 static const uint8_t k_slots[5] = { MDRT_PROF_RUN, MDRT_PROF_AOT,
                     MDRT_PROF_IDLE, MDRT_PROF_STEP, MDRT_PROF_VDPW };

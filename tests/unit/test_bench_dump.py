@@ -108,3 +108,28 @@ def test_combat_totals_and_summary_windows(capsys: pytest.CaptureFixture[str]) -
     totals[0] += 1
     mismatch = parse_dump(_dump(b"SBD3", frames, [*totals, 0, 0x811C9DC5]))
     assert "MISMATCH with the reference route" in totals_line(mismatch)
+
+
+def test_fourth_format_counts_refreshes_by_vblank(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    totals = [ROUTE_TOTALS[name] for name in ("insns", "cycles", "wram", "vdp2")]
+    # Every frame shown on time: ticks read 3507 or 3508 against a refresh
+    # slightly longer than 3507 ticks, and each frame spans one VBlank.
+    frames = [[1500, 30, 3507 + (k % 9 == 0), 1] for k in range(1920)]
+    # One burst in the load window: three refreshes, repaid by two frames
+    # that start late and share the following refreshes.
+    frames[1309] = [9000, 30, 3 * 3507, 3]
+    frames[1310] = [1000, SKIPPED, 1000, 0]
+    frames[1311] = [1000, SKIPPED, 1000, 0]
+    dump = parse_dump(_dump(b"SBD4", frames, [*totals, 0, 0x811C9DC5]))
+    assert dump.fields == ("step", "conv", "total", "vblanks")
+    cmd_summary(dump, 3507)
+    out = capsys.readouterr().out
+    assert "stage1     820  shown 818, 820 refreshes (VBlanks), speed 100.0%" in out
+    assert "load        54  shown 52, 54 refreshes (VBlanks), speed 100.0%" in out
+
+    profiled = [[*frame[:3], 1, 2, 3, 4, 5, frame[3]] for frame in frames[:2]]
+    dump = parse_dump(_dump(b"SBD4", profiled, [*totals, 0, 0]))
+    assert dump.fields[-1] == "vblanks"
+    assert dump.column("vblanks") == [1, 1]

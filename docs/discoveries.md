@@ -346,5 +346,5 @@ conversion lost a whole refresh. With an absolute schedule and up to six
 refreshes of catch-up, the 2,580-frame paced route runs at `boot 100.2%`,
 `title 100.0%`, `stage1 100.0%`, `load 100.0%`, `busy 100.0%` and
 `combat 100.0%` in Mednafen. Emulation totals and digests were unchanged,
-with 0 tile mismatches. Each window displays 1–3 fewer frames than before.
+with 0 tile mismatches. Counted by VBlank interrupt (`SBD4` dumps), every window used exactly one refresh per frame (`boot 360/360` through `combat 660/660`). One refresh is about 3,507.09 FRT/128 ticks, not 3,507, so the older tick-based figure reads about 0.003% low. Each window displays 1–3 fewer frames than before.
 See [EXP-0027](../research/experiments/EXP-0027/README.md).

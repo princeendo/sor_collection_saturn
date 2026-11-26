@@ -95,6 +95,43 @@ repays debt from frames before its first measured frame. `pytest` passed
 98 tests. In muted Mednafen, the playable image showed clean opening cityscape
 and narration captures at 20, 32 and 44 s (raw `playable.73Qmo5`).
 
+## Counting refreshes by VBlank
+
+The tick-based speed divides each window's FRT total by 3,507. On-time frames
+in the `debt` run measured 3,507 ticks 2,179 times, 3,508 ticks 258 times and
+3,506 ticks 18 times. That is a mean of about 3,507.09 ticks, so a perfectly
+paced window reads about 99.997%. To measure the refreshes exactly,
+non-profiled `BENCH_DUMP=1` builds now write `SBD4` dumps. Each frame record
+ends with the number of VBlank-in interrupts since the previous frame ended.
+`bench_dump summary` reports a window's speed as frames divided by the sum of
+those counts, and also prints the tick estimate. Profiled builds keep `SBD3`,
+because nine fields for 1,920 frames do not fit in backup RAM.
+
+```sh
+PORT_BENCH=1 BENCH_DUMP=1 BENCH_PACED=1 BENCH_COMBAT=1 ./saturn/port/build.sh
+tools/saturn/run_bench.sh build/saturn-sor1-bench.Qb1LiN "$raw" vblank 110
+./invenv.sh python -m tools.saturn.bench_dump summary "$raw"/vblank.*/sav/*.bkr
+```
+
+ISO SHA-256 `e76be38e9ec1ab64dd4cdcd9e2a52fc029feb44bffc810a7beb93fa3a3f2312b`,
+BIN `30c97eaae3112a773f4704c8edbdc0222a3925a751579a8af79c3c094e1a88ff`
+(High WRAM end `0x060F36F0`). The run (raw `vblank.FHgIq9`) matched the
+reference totals, with 0 tile-store mismatches:
+
+| Window | Frames / VBlanks | Speed | Tick estimate | Shown |
+| --- | ---: | ---: | ---: | ---: |
+| boot | 360 / 360 | **100%** | 100.206% | 348 |
+| title | 740 / 740 | **100%** | 99.999% | 727 |
+| stage1 | 820 / 820 | **100%** | 100.001% | 808 |
+| load | 54 / 54 | **100%** | 99.999% | 47 |
+| busy | 116 / 116 | **100%** | 100.001% | 115 |
+| combat | 660 / 660 | **100%** | 100.001% | 656 |
+
+Every window used exactly one refresh per frame. The tick estimates fall
+on both sides of 100%, so the residue in the `debt` run was the constant's
+rounding, not lost time. Boot's tick estimate is high because its first
+frame starts during the VBlank interval before the route. 99 tests pass.
+
 ## Remaining uncertainty
 
 - The burst frames are no faster. They now cost dropped displayed frames:
