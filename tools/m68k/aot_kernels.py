@@ -210,8 +210,12 @@ def _descriptor_bit(save: bool) -> str:
 class Kernels:
     def __init__(self, rom: bytes, *, timing: Timing = Timing.EXACT) -> None:
         self.rom = rom
-        # Bulk and transfer timing emit the same kernels (EXP-0035).
+        # Bulk and transfer timing emit the same kernels (EXP-0035). A path
+        # ends before the budget and raises no bus request, so a transfer
+        # run never ends inside or right after it; it leaves the region
+        # through out_open, as code between test points does.
         self.relaxed = timing.relaxed
+        self.out = "out_open" if timing is Timing.TRANSFER else "out"
         self.bulk_emitted = False
         self.entries: dict[int, str] = {}
         # Entries with their own bulk template, used as written (EXP-0035).
@@ -294,7 +298,7 @@ class Kernels:
 
         def finish(m: re.Match[str]) -> str:
             target = int(m[1], 16)
-            jump = f"blk_{target:06x}" if target in region else "out"
+            jump = f"blk_{target:06x}" if target in region else self.out
             return f"{{ exit_pc = {target}u; goto {jump}; }}"
 
         if "TAKE_BIT" in template:

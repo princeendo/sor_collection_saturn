@@ -60,8 +60,11 @@ done
 cat "$out_dir/digests.txt"
 
 status=0
-if ! [ "$(grep '^interp' "$out_dir/digests.txt" | cut -d' ' -f2-)" = \
-       "$(grep '^aot' "$out_dir/digests.txt" | cut -d' ' -f2-)" ]; then
+# lateness_max is complete only in the interpreter build: not compared.
+same() {
+    grep "^$1" "$out_dir/digests.txt" | cut -d' ' -f2- | sed 's/, lateness_max=[0-9]*$//'
+}
+if ! [ "$(same interp)" = "$(same aot)" ]; then
     echo "MISMATCH: interpreter and translated code differ" >&2
     status=1
 fi

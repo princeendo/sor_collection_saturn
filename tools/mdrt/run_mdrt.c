@@ -599,7 +599,7 @@ main(int argc, char **argv)
     }
     printf(
         "mdrt %s, %u frames, %llu insns, %llu cycles, %llu DMA B, "
-        "zram_r=%llu zram_w=%llu ym_w=%llu psg_w=%llu, vdp=%08lX, timing=%s, faulted=%d\n",
+        "zram_r=%llu zram_w=%llu ym_w=%llu psg_w=%llu, vdp=%08lX, timing=%s, faulted=%d",
         argv[1],
         frame,
         (unsigned long long)sys->cpu.instructions,
@@ -612,6 +612,11 @@ main(int argc, char **argv)
         (unsigned long)vdp_digest,
         timing_name,
         sys->cpu.faulted ? 1 : 0);
+    if (timing != M68K_TIMING_EXACT) {
+        /* Complete only in the interpreter build (see m68k_t). */
+        printf(", lateness_max=%lu", (unsigned long)sys->cpu.lateness_max);
+    }
+    printf("\n");
 
 #ifdef MDRT_PROFILE
     static const char *const k_names[MDRT_PROF_SLOTS] = { "frame", "run", "aot", "idle", "step", "irq", "vdpw" };

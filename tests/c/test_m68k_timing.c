@@ -237,6 +237,121 @@ static void test_bulk_budget_is_exact(void) {
     }
 }
 
+/* Opcodes after which transfer mode tests the budget (EXP-0035). */
+static void test_is_test_point_table(void) {
+    static const uint16_t yes[] = {
+        0x6000u, 0x6700u, 0x51C8u, 0x4E75u, 0x4E73u, 0x4EB9u,
+        0x4ED0u, 0x4E40u, 0x46FCu, 0x007Cu, 0x4E72u,
+        0x6100u, 0x4E77u, 0x027Cu, 0x0A7Cu, 0x4E4Fu, 0x50C9u,
+    };
+    static const uint16_t no[] = {
+        0x4E71u, 0x3080u, 0x4CDFu, 0x80FCu,
+        0x44FCu, 0x003Cu, 0x4E76u, 0x4E70u, 0x4AFCu, 0x50C0u, 0x4E68u,
+    };
+    for (size_t i = 0u; i < sizeof(yes) / sizeof(yes[0]); i++) {
+        assert(m68k_is_test_point(yes[i]));
+    }
+    for (size_t i = 0u; i < sizeof(no) / sizeof(no[0]); i++) {
+        assert(!m68k_is_test_point(no[i]));
+    }
+}
+
+/* 20 NOPs, then BRA.S back to the first. */
+static void setup_nop_loop(test_bus_t *tb, m68k_t *cpu, m68k_timing_t mode) {
+    setup_mode_cpu(tb, cpu, mode);
+    bus_write16(tb, CODE_START + 40u, 0x60D6u);
+}
+
+static void test_transfer_runs_past_target_to_next_branch(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    setup_nop_loop(&tb, &cpu, M68K_TIMING_TRANSFER);
+    (void)m68k_run(&cpu, 10u);
+    assert(cpu.instructions == 21u);
+    assert(cpu.pc == CODE_START);
+    /* Bulk would end after the third NOP, at 12 cycles; this run ends at 90. */
+    assert(cpu.lateness_max == 78u);
+    check_accounting(&cpu, 0u);
+    setup_nop_loop(&tb, &cpu, M68K_TIMING_BULK);
+    (void)m68k_run(&cpu, 10u);
+    assert(cpu.instructions == 3u);
+    assert(cpu.lateness_max == 0u);
+}
+
+static void test_transfer_sr_write_ends_run(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    setup_mode_cpu(&tb, &cpu, M68K_TIMING_TRANSFER);
+    bus_write16(&tb, CODE_START, 0x46FCu); /* MOVE #$2000,SR */
+    bus_write16(&tb, CODE_START + 2u, 0x2000u);
+    (void)m68k_run(&cpu, 1u);
+    assert(cpu.instructions == 1u);
+    assert(cpu.sr == 0x2000u);
+}
+
+/*
+ * Bus requests: a word write to BREAK_ADDR ends the run, one to IRQ_ADDR
+ * raises interrupt level 6 after one more instruction.
+ */
+#define BREAK_ADDR 0x202u
+#define IRQ_ADDR 0x204u
+static m68k_t *g_event_cpu;
+
+static void bus_write16_events(void *ctx, uint32_t addr, uint16_t val) {
+    if ((addr & MEM_MASK) == BREAK_ADDR) {
+        g_event_cpu->run_break = true;
+    } else if ((addr & MEM_MASK) == IRQ_ADDR) {
+        m68k_set_irq_delayed(g_event_cpu, 6u);
+    }
+    bus_write16(ctx, addr, val);
+}
+
+/* MOVE.W D0,(addr).W, NOP, NOP, BRA.S back to the MOVE. */
+static void setup_event_loop(test_bus_t *tb, m68k_t *cpu, m68k_timing_t mode, uint16_t addr) {
+    setup_mode_cpu(tb, cpu, mode);
+    cpu->bus.write16 = bus_write16_events;
+    g_event_cpu = cpu;
+    bus_write16(tb, CODE_START, 0x31C0u);
+    bus_write16(tb, CODE_START + 2u, addr);
+    bus_write16(tb, CODE_START + 8u, 0x60F6u);
+}
+
+static void test_transfer_break_waits_for_test_point(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    setup_event_loop(&tb, &cpu, M68K_TIMING_TRANSFER, BREAK_ADDR);
+    (void)m68k_run(&cpu, 100000u);
+    assert(cpu.run_break && cpu.instructions == 4u && cpu.pc == CODE_START);
+    setup_event_loop(&tb, &cpu, M68K_TIMING_BULK, BREAK_ADDR);
+    (void)m68k_run(&cpu, 100000u);
+    assert(cpu.run_break && cpu.instructions == 1u);
+}
+
+/*
+ * A delayed interrupt request waits for the next test point, then takes
+ * effect after one more instruction, as it does after its own instruction
+ * in the other modes; the interrupt is taken once.
+ */
+static void test_transfer_delayed_irq_waits_for_test_point(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    for (int mode = M68K_TIMING_BULK; mode <= M68K_TIMING_TRANSFER; mode++) {
+        setup_event_loop(&tb, &cpu, (m68k_timing_t)mode, IRQ_ADDR);
+        cpu.irq_on_run_only = true;
+        cpu.sr = 0x2000u;
+        bus_write32(&tb, 30u * 4u, 0x8000u); /* level 6 autovector */
+        bus_write16(&tb, 0x8008u, 0x60FEu);  /* handler: 4 NOPs, BRA.S self */
+        const uint32_t sp = cpu.a[7];
+        (void)m68k_run(&cpu, 1u);
+        assert(cpu.pc == 0x8000u && (cpu.sr & 0x0700u) == 0x0600u);
+        assert(cpu.a[7] == sp - 6u);
+        /* Transfer: MOVE, NOP, NOP, BRA, then the MOVE again. */
+        assert(cpu.instructions == (mode == M68K_TIMING_TRANSFER ? 5u : 2u));
+        assert(cpu.irq_event == 0u);
+        check_accounting(&cpu, 0u);
+    }
+}
+
 int main(void) {
     test_exact_is_default();
     test_bulk_nop_run_lands_on_target();
@@ -248,6 +363,11 @@ int main(void) {
     test_interrupt_counts_as_cpu_time();
     test_halt_in_bulk_run_is_not_counted();
     test_budget_after_entry_interrupt();
+    test_is_test_point_table();
+    test_transfer_runs_past_target_to_next_branch();
+    test_transfer_sr_write_ends_run();
+    test_transfer_break_waits_for_test_point();
+    test_transfer_delayed_irq_waits_for_test_point();
     printf("All m68k timing tests passed.\n");
     return 0;
 }

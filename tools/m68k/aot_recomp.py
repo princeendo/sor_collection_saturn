@@ -471,6 +471,22 @@ class DecodedInsn:
     loop_lines: tuple[str, ...] | None = None
     dead_nzvc_lines: tuple[str, ...] | None = None
     dead_all_lines: tuple[str, ...] | None = None
+    # Transfer timing tests the budget after it (is_test_point, EXP-0035).
+    test_point: bool = False
+
+
+def is_test_point(op: int) -> bool:
+    """True when transfer timing tests the budget after this opcode
+    (m68k_is_test_point): Bcc, BRA, BSR, DBcc, JSR, JMP, RTS, RTE, RTR,
+    TRAP, STOP and the instructions that write SR."""
+    return (
+        (op & 0xF000) == 0x6000
+        or (op & 0xF0F8) == 0x50C8
+        or (op & 0xFF80) == 0x4E80
+        or (op & 0xFFF0) == 0x4E40
+        or (op & 0xFFC0) == 0x46C0
+        or op in (0x4E72, 0x4E73, 0x4E75, 0x4E77, 0x007C, 0x027C, 0x0A7C)
+    )
 
 
 def _ccr_rw(op: int) -> tuple[int, int]:
@@ -576,6 +592,13 @@ def _is_idle_wram_poll(rom: RomReader, pc: int) -> bool:
 
 def decode_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
     """Decode one 68000 instruction at pc, or return None to fall back."""
+    insn = _decode_insn(rom, pc)
+    if insn is not None:
+        insn.test_point = is_test_point(insn.op)
+    return insn
+
+
+def _decode_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
     if (pc & 1) != 0 or _is_idle_wram_poll(rom, pc):
         return None
     op = rom.u16(pc)
@@ -1988,6 +2011,13 @@ def _expand_mem(lines: list[str], indent: str, ctx: _FnCtx) -> list[str]:
     tested inline; other addresses jump to a stub placed after the block, so
     the hot path stays short. Accesses inside a nested statement keep the
     slow call inline instead.
+
+    Every access is passed cyc as it stands at its instruction's start (or
+    as an earlier access of the same instruction left it), and the
+    instruction adds its own cycles, at least 4, only after its lines. In
+    relaxed timing aot_bulk_settle relies on this to tell a second access of
+    one instruction from the next instruction's (aot_bulk_at, m68k_aot.h);
+    transfer timing moves budget tests, not accesses.
     """
     out: list[str] = []
     depth = 0
@@ -2076,9 +2106,10 @@ def _emit_insn_lines(
             lines = insn.lines
     out.append(f"{indent}AOT_TRACE(0x{insn.pc:06X}u);")
     # One compare against min(budget, refresh deadline) on the hot path; the
-    # rest sits after the block. Relaxed timing compares against the budget
-    # alone and has no rest (EXP-0035).
-    if not checked:
+    # rest sits after the block. Bulk timing compares against the budget
+    # alone and has no rest; transfer timing tests it only after a block's
+    # last instruction (_emit_region_fn, EXP-0035).
+    if not checked or ctx.timing is Timing.TRANSFER:
         pass
     elif ctx.timing.relaxed:
         assert budget_exit is not None
@@ -2104,6 +2135,9 @@ def _emit_insn_lines(
         if copy:
             name = f"i_{insn.pc:06x}"
             body = [ln.replace(name, f"{name}_c{copy}") for ln in body]
+        if ctx.timing is Timing.TRANSFER:
+            # Leaving before DIVU/DIVS by zero is not at a test point.
+            body = [ln.replace("goto out;", "goto out_open;") for ln in body]
         out.extend(_expand_mem(body, indent, ctx))
         if insn.may_touch_mmio and any(fn in ln for ln in body for fn in _OPAQUE_MEM):
             clear = "budget = 0u;" if ctx.timing.relaxed else "budget = 0u; lim = 0u;"
@@ -2262,8 +2296,12 @@ def _emit_region_fn(
     timing: Timing = Timing.EXACT,
 ) -> list[str]:
     """One region function. In relaxed timing (EXP-0035) budget is in time
-    that earns the bulk delay, and there is no refresh deadline to track."""
+    that earns the bulk delay, and there is no refresh deadline to track.
+    Transfer timing tests the budget only after a block's last instruction,
+    when that is a test point, and leaves through out_open, which marks the
+    CPU as between test points, everywhere else."""
     relaxed = timing.relaxed
+    transfer = timing is Timing.TRANSFER
     out: list[str] = []
     in_region = {blocks[bi].entry_pc for bi in members}
     for bi in members:
@@ -2312,11 +2350,12 @@ def _emit_region_fn(
             elif relaxed:
                 # Every start in the run is before the budget, or the run is
                 # left to the interpreter (EXP-0035).
-                last_off = _start_offsets(seg)[-1]
-                body.append(
-                    f"{indent}if (AOT_UNLIKELY(cyc + {last_off}u >= budget)) "
-                    f"{{ exit_pc = 0x{first.pc:08X}u; goto out; }}"
-                )
+                if not transfer:
+                    last_off = _start_offsets(seg)[-1]
+                    body.append(
+                        f"{indent}if (AOT_UNLIKELY(cyc + {last_off}u >= budget)) "
+                        f"{{ exit_pc = 0x{first.pc:08X}u; goto out; }}"
+                    )
                 _emit_run(seg, body, indent, ctx, block.is_self_loop)
             else:
                 # The run's last instruction starts at cyc + last_off; at most
@@ -2341,14 +2380,25 @@ def _emit_region_fn(
         # An MMIO access that must end the block clears budget and lim
         # (AOT_SLOW_BRK), so the next segment check leaves with exit_pc set
         # to its instruction: no test is needed here (EXP-0025). Every block
-        # starts with such a check.
+        # starts with such a check. In transfer timing the next test is the
+        # one after the block's last instruction, with exit_pc set to its
+        # successor.
+        if transfer:
+            if last.fallthrough == last.test_point or any(
+                insn.test_point for insn in block.insns[:-1]
+            ):
+                raise ValueError(
+                    f"block at {block.entry_pc:#x} has a test point inside"
+                )
+            if last.test_point:
+                body.append(f"{indent}if (AOT_UNLIKELY(cyc >= budget)) goto out;")
         if last.fallthrough:
             next_pc = (last.pc + last.length) & 0x00FFFFFF
             body.append(f"{indent}exit_pc = 0x{next_pc:08X}u;")
             if next_pc in in_region:
                 body.append(f"{indent}goto blk_{next_pc:06x};")
             else:
-                body.append(f"{indent}goto out;")
+                body.append(f"{indent}goto {'out_open' if transfer else 'out'};")
             flush_cold()
             continue
         targets = [t for t in _block_successors(block) if t in in_region]
@@ -2356,6 +2406,10 @@ def _emit_region_fn(
             body.append(f"{indent}if (exit_pc == 0x{tgt:08X}u) goto blk_{tgt:06x};")
         body.append(f"{indent}goto next;")
         flush_cold()
+    if any("goto out_open;" in line for line in body):
+        body.append("out_open:")
+        body.append("    cpu->between_test_points = true;")
+        body.append("    goto out;")
     # Dynamic exits (returns, jumps through registers or tables) stay in the
     # region when the target block is one of its members.
     if any("goto next;" in line for line in body):
@@ -2379,6 +2433,9 @@ def _emit_region_fn(
     body.append("}")
     out.append("    uint8_t *const aot_wram = cpu->bus.fast_wram;")
     out.append("    (void)aot_wram;")
+    if transfer:
+        # A region may hold no test point.
+        out.append("    (void)budget;")
     if any("aot_rom" in line for line in body):
         out.append("    const uint8_t *const aot_rom = cpu->bus.fast_rom;")
     out.extend(body)
@@ -2515,6 +2572,13 @@ def generate_aot_c(
         # region gets what is left of it: the time run since the start, less
         # the delay settled meanwhile. That is the exact budget again, or a
         # smaller one after a halt, whose time earns no delay (EXP-0035).
+        # A region leaves through out_open when it stops between test points
+        # (transfer timing): the interpreter then goes on to the next one.
+        at_test_point = (
+            ["        cpu->between_test_points = false;"]
+            if mode is Timing.TRANSFER
+            else []
+        )
         loop = [
             "    const uint64_t delay_start = cpu->delay_cycles_total;",
             "    uint32_t used = 0u;",
@@ -2524,6 +2588,7 @@ def generate_aot_c(
             "        if (idx == 0u) {",
             "            break;",
             "        }",
+            *at_test_point,
             "        if (k_regions[k_blk_rgn[idx - 1u]](cpu, max_cycles - used,",
             "                                          k_blk_lab[idx - 1u]) == 0u) {",
             "            break;",

@@ -1673,6 +1673,7 @@ void m68k_set_timing(m68k_t *cpu, m68k_timing_t mode) {
     }
     cpu->bulk_base = m68k_now(cpu);
     cpu->bulk_carry = 0u;
+    cpu->between_test_points = false;
 }
 
 uint32_t m68k_bulk_settle(m68k_t *cpu, uint64_t now) {
@@ -1716,6 +1717,41 @@ static inline void bulk_skip(m68k_t *cpu, uint64_t span) {
     if (cpu->timing != M68K_TIMING_EXACT) {
         cpu->bulk_base += span;
     }
+}
+
+bool m68k_is_test_point(uint16_t op) {
+    if ((op & 0xF000u) == 0x6000u) {
+        return true; /* Bcc, BRA, BSR */
+    }
+    if ((op & 0xF0F8u) == 0x50C8u) {
+        return true; /* DBcc */
+    }
+    if ((op & 0xFF80u) == 0x4E80u) {
+        return true; /* JSR, JMP */
+    }
+    if ((op & 0xFFF0u) == 0x4E40u) {
+        return true; /* TRAP */
+    }
+    switch (op) {
+    case 0x4E72u: /* STOP */
+    case 0x4E73u: /* RTE */
+    case 0x4E75u: /* RTS */
+    case 0x4E77u: /* RTR */
+    case 0x007Cu: /* ORI to SR */
+    case 0x027Cu: /* ANDI to SR */
+    case 0x0A7Cu: /* EORI to SR */
+        return true;
+    default:
+        return (op & 0xFFC0u) == 0x46C0u; /* MOVE to SR */
+    }
+}
+
+/*
+ * Transfer mode between test points: the run cannot end yet, and bus
+ * requests and unmasked interrupts wait for the next test point.
+ */
+static inline bool held_to_test_point(const m68k_t *cpu) {
+    return cpu->timing == M68K_TIMING_TRANSFER && cpu->between_test_points;
 }
 
 static inline bool m68k_irq_ready(const m68k_t *cpu) {
@@ -1928,6 +1964,8 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
     cpu->delay_cycles_total += 2u * delays;
     cpu->insn_cycles_total += total_cyc - 2u * delays;
     cpu->idle_skips_total++;
+    /* Stopped after the TST, the loop's branch is still to come. */
+    cpu->between_test_points = next != 0u;
     return total_cyc;
 }
 
@@ -1937,6 +1975,8 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
  */
 static uint32_t take_irq(m68k_t *cpu, uint64_t at) {
     cpu->stopped = false;
+    /* Exception processing writes SR, as TRAP does: a test point. */
+    cpu->between_test_points = false;
     uint16_t old_sr = cpu->sr;
     uint8_t level = cpu->irq_level;
     set_sr(cpu, (uint16_t)((old_sr & 0xF8FFu) | SR_S | ((uint16_t)level << 8)));
@@ -2018,7 +2058,7 @@ uint32_t m68k_step(m68k_t *cpu) {
         return 0u;
     }
 
-    if (!cpu->irq_on_run_only && m68k_irq_ready(cpu)) {
+    if (!cpu->irq_on_run_only && m68k_irq_ready(cpu) && !held_to_test_point(cpu)) {
         return take_irq(cpu, cpu->cycles);
     }
 
@@ -2029,7 +2069,7 @@ uint32_t m68k_step(m68k_t *cpu) {
     }
 
     uint32_t cyc = exec_one(cpu, true);
-    if (cpu->irq_event != IRQ_EVENT_NONE) {
+    if (cpu->irq_event != IRQ_EVENT_NONE && !held_to_test_point(cpu)) {
         m68k_service_irq_event(cpu);
     }
     return cyc;
@@ -2086,6 +2126,9 @@ static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
     }
 
     cpu->io_long_move = false;
+    if (cpu->timing == M68K_TIMING_TRANSFER) {
+        cpu->between_test_points = !m68k_is_test_point(op);
+    }
     if (!cpu->faulted) {
         cpu->instructions++;
         cpu->cycles += cpu->io_cycles + cyc;
@@ -2153,6 +2196,9 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
      * interrupt taken on entry) before the first one.
      */
     const bool bulk = cpu->timing != M68K_TIMING_EXACT;
+    const bool transfer = cpu->timing == M68K_TIMING_TRANSFER;
+    /* Transfer mode: the first boundary at or after the target, once seen. */
+    uint64_t target_at = UINT64_MAX;
     if (bulk) (void)bulk_settle_now(cpu);
     if (cpu->irq_on_run_only) {
         /* Interrupts are sampled when a run starts (see irq_on_run_only). */
@@ -2179,7 +2225,32 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
      * the target once settled, computed only where a step uses it, and
      * every step is settled before the loop tests the target.
      */
-    while (cpu->cycles < end && !cpu->faulted && !cpu->run_break) {
+    while (!cpu->faulted) {
+        if (!transfer) {
+            if (cpu->cycles >= end || cpu->run_break) break;
+        } else {
+            if (cpu->cycles >= end && target_at == UINT64_MAX) target_at = cpu->cycles;
+            if (!cpu->between_test_points) {
+                if (cpu->cycles >= end || cpu->run_break) break;
+            } else if (cpu->cycles >= end || cpu->run_break || cpu->irq_event != 0u ||
+                       (!cpu->irq_on_run_only && m68k_irq_ready(cpu))) {
+                /*
+                 * Something waits for the next test point: go on to it one
+                 * instruction at a time, so translated code and the idle
+                 * skip cannot pass it.
+                 */
+                MDRT_PROF_BEGIN(prof_hold);
+#ifdef MDRT_PROFILE
+                const uint64_t prof_hold_insns = cpu->instructions;
+#endif
+                const uint32_t held = m68k_step(cpu);
+                MDRT_PROF_END(prof_hold, MDRT_PROF_STEP);
+                MDRT_PROF_EVENT(MDRT_EV_STEP_INSNS, cpu->instructions - prof_hold_insns);
+                if (held == 0u) break;
+                (void)bulk_settle_now(cpu);
+                continue;
+            }
+        }
         const uint32_t rem = (uint32_t)(end - cpu->cycles);
         uint32_t step = 0u;
         bool irq_now = !cpu->irq_on_run_only && m68k_irq_ready(cpu);
@@ -2192,7 +2263,7 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
                 step = cpu->aot_run(cpu, bulk ? m68k_bulk_budget(cpu, rem) : rem);
                 MDRT_PROF_END(prof_aot, MDRT_PROF_AOT);
                 MDRT_PROF_EVENT(MDRT_EV_AOT_INSNS, cpu->instructions - prof_aot_insns);
-                if (cpu->irq_event != 0u) {
+                if (cpu->irq_event != 0u && !held_to_test_point(cpu)) {
                     m68k_service_irq_event(cpu);
                     if (bulk) (void)bulk_settle_now(cpu);
                     continue;
@@ -2226,6 +2297,9 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
             if (step == 0u) break;
         }
         if (bulk) (void)bulk_settle_now(cpu);
+    }
+    if (target_at != UINT64_MAX && cpu->cycles - target_at > cpu->lateness_max) {
+        cpu->lateness_max = (uint32_t)(cpu->cycles - target_at);
     }
     return (uint32_t)(cpu->cycles - start);
 }

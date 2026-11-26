@@ -79,8 +79,10 @@ def test_bulk_output_has_no_refresh_code() -> None:
         assert c_src.splitlines()[0] == f"#define AOT_TIMING {value}"
         for word in ("rdl", "AOT_REFRESH", "k_off_", "lim", "cold_", "k_fetch_"):
             assert word not in c_src, word
-        # One comparison per segment, leaving with the segment's first PC.
-        assert "if (AOT_UNLIKELY(cyc + 4u >= budget)) { exit_pc = 0x" in c_src
+        # Bulk: one comparison per segment, leaving with the segment's first
+        # PC. Transfer: none before an instruction.
+        segment_check = "if (AOT_UNLIKELY(cyc + 4u >= budget)) { exit_pc = 0x"
+        assert (segment_check in c_src) == (timing == "bulk")
         # The stream kernel still runs, timed without a refresh table.
         assert "md_bus_write_stream" in c_src and "goto blk_" in c_src
 
@@ -121,7 +123,7 @@ static uint32_t counted_aot_run(m68k_t *cpu, uint32_t budget) {
 static void init(const uint8_t *rom, uint32_t size, bool aot, uint32_t carry,
                  md_system_t *sys, uint8_t *wram) {
     md_system_init(sys, wram, g_vram, rom, size, false);
-    md_system_set_timing(sys, M68K_TIMING_BULK);
+    md_system_set_timing(sys, TIMING_MODE);
     sys->cpu.bulk_carry = carry;
     if (aot) m68k_set_aot(&sys->cpu, counted_aot_run);
 }
@@ -144,7 +146,7 @@ static void check_same(const md_system_t *a, const md_system_t *b) {
 
 int main(int argc, char **argv) {
     (void)argc;
-    assert(m68k_aot_timing == M68K_TIMING_BULK);
+    assert(m68k_aot_timing == TIMING_MODE);
     FILE *fp = fopen(argv[1], "rb");
     assert(fp != NULL);
     fseek(fp, 0, SEEK_END);
@@ -180,7 +182,7 @@ int main(int argc, char **argv) {
     }
     assert(g_aot_insns > 0u);
 HITS_CHECK
-    /* Code generated for bulk timing refuses to run an exact-timing CPU. */
+    /* Code generated for a relaxed timing refuses to run an exact-timing CPU. */
     md_system_init(a, wa, g_vram, rom, (uint32_t)sz, false);
     uint64_t cycles = a->cpu.cycles;
     assert(m68k_aot_run(&a->cpu, 1000u) == 0u);
@@ -199,12 +201,13 @@ def _run_bulk_harness(
     c_src: str,
     slices: list[int],
     hits: tuple[str, ...] = (),
+    timing: str = "bulk",
 ) -> None:
-    """Run bulk-timing translated code beside the interpreter, in lockstep,
-    for every bulk carry and each run length (0: a whole frame). Every run
-    must end on the same instruction boundary; the ROM must end at its first
-    ILLEGAL. Each name in hits is a counter the caller put into c_src, which
-    must have counted at least once."""
+    """Run translated code for a relaxed timing beside the interpreter, in
+    lockstep, for every bulk carry and each run length (0: a whole frame).
+    Every run must end on the same instruction boundary; the ROM must end at
+    its first ILLEGAL. Each name in hits is a counter the caller put into
+    c_src, which must have counted at least once."""
     fault_pc = rom_bytes.index(b"\x4a\xfc", 0x400)
     aot_c = tmp_path / "aot.c"
     aot_c.write_text(c_src, encoding="utf-8")
@@ -212,7 +215,8 @@ def _run_bulk_harness(
     rom_bin.write_bytes(rom_bytes)
     harness_c = tmp_path / "harness.c"
     text = (
-        _BULK_HARNESS.replace("FAULT_PC", f"0x{fault_pc:04X}u")
+        _BULK_HARNESS.replace("TIMING_MODE", f"M68K_TIMING_{timing.upper()}")
+        .replace("FAULT_PC", f"0x{fault_pc:04X}u")
         .replace("SLICES", ", ".join(f"{n}u" for n in slices))
         .replace("HITS_DECL", "".join(f"extern unsigned long {h};\n" for h in hits))
         .replace("HITS_CHECK", "".join(f"    assert({h} > 0u);\n" for h in hits))
@@ -246,15 +250,17 @@ def _count_hits(c_src: str, marks: dict[str, str]) -> str:
     return c_src.replace(head, head + decls, 1)
 
 
+@pytest.mark.parametrize("timing", ["bulk", "transfer"])
 @pytest.mark.parametrize("block_regions", [False, True])
 def test_bulk_output_matches_interpreter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, block_regions: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, block_regions: bool, timing: str
 ) -> None:
-    """In bulk timing, translated code and the interpreter end every run on
-    the same instruction with the same state, for every bulk carry and a
-    range of slice sizes, and in whole frames, where the HV counter read
-    depends on the settled time (EXP-0035). With one block per region, the
-    dispatcher passes the rest of a budget from region to region."""
+    """In bulk and transfer timing, translated code and the interpreter end
+    every run on the same instruction with the same state, for every bulk
+    carry and a range of slice sizes (short ones end runs inside blocks),
+    and in whole frames, where the HV counter read depends on the settled
+    time (EXP-0035). With one block per region, the dispatcher passes the
+    rest of a budget from region to region."""
     if block_regions:
         build = aot_recomp.build_regions
         monkeypatch.setattr(
@@ -262,18 +268,19 @@ def test_bulk_output_matches_interpreter(
             lambda blocks, kernels=None: build(blocks, max_insns=1, kernels=kernels),
         )
     rom_bytes = _timing_rom()
-    c_src, _ = generate_aot_c(rom_bytes, max_insns=2000, timing="bulk")
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=2000, timing=timing)
     assert ("rgn_1(" in c_src) == block_regions
     slices = [*range(1, 65), 90, 200, 5000, 0]
-    _run_bulk_harness(tmp_path, rom_bytes, c_src, slices)
+    _run_bulk_harness(tmp_path, rom_bytes, c_src, slices, timing=timing)
 
 
-def test_bulk_poll_kernels_match_interpreter(tmp_path: Path) -> None:
+@pytest.mark.parametrize("timing", ["bulk", "transfer"])
+def test_bulk_poll_kernels_match_interpreter(tmp_path: Path, timing: str) -> None:
     """The YM2612 poll loop and the DMA wait kernel (0x7FE4) end their polls
-    on the same iteration, time and state as the interpreter in bulk timing,
-    in whole frames for every bulk carry (EXP-0035). The program writes the
-    YM2612 and polls its busy flag six times, then starts a short and a long
-    VRAM fill and waits for each in the 0x7FE4 loop."""
+    on the same iteration, time and state as the interpreter in bulk and
+    transfer timing, in whole frames for every bulk carry (EXP-0035). The
+    program writes the YM2612 and polls its busy flag six times, then starts
+    a short and a long VRAM fill and waits for each in the 0x7FE4 loop."""
     rom = bytearray(b"\x4e\x71" * 0x8000)  # 64 KiB NOP-filled ROM
     struct.pack_into(">II", rom, 0, 0x00FFF000, 0x0400)
     code = [
@@ -301,13 +308,55 @@ def test_bulk_poll_kernels_match_interpreter(tmp_path: Path) -> None:
     # The DMA wait loop: MOVE.W (A6),D7 ; ANDI.W #2,D7 ; BNE.S ; RTS
     rom[0x7FE4:0x7FEE] = _assemble_words([0x3E16, 0x0247, 0x0002, 0x66F8, 0x4E75])
     rom_bytes = bytes(rom)
-    c_src, _ = generate_aot_c(rom_bytes, max_insns=500, timing="bulk")
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=500, timing=timing)
     marks = {
         "g_hits_ym_poll": "        if (spun != 0u) {\n",
         "g_hits_dma_wait": "        if (polls != 0u) {\n",
     }
     c_src = _count_hits(c_src, marks)
-    _run_bulk_harness(tmp_path, rom_bytes, c_src, [0], tuple(marks))
+    _run_bulk_harness(tmp_path, rom_bytes, c_src, [0], tuple(marks), timing)
+
+
+@pytest.mark.parametrize("timing", ["bulk", "transfer"])
+def test_relaxed_short_loop_matches_interpreter(tmp_path: Path, timing: str) -> None:
+    """A loop of four work RAM stores and a DBRA (42 cycles) ends every run
+    of 1 to 200 cycles where the interpreter does, for every bulk carry: in
+    transfer timing, at the first DBRA at or after the target (EXP-0035)."""
+    rom = _build_synthetic_rom(0x400, [
+        0x207C, 0x00FF, 0x0000,  # MOVEA.L #$FF0000,A0
+        0x3E3C, 0x00FF,  # MOVE.W #$00FF,D7
+        0x3080, 0x3080, 0x3080, 0x3080,  # 0x40A: MOVE.W D0,(A0) x4
+        0x51CF, 0xFFF6,  # DBRA D7,0x40A
+        0x4AFC,  # ILLEGAL
+    ])
+    c_src, _ = generate_aot_c(rom, max_insns=100, timing=timing)
+    _run_bulk_harness(tmp_path, rom, c_src, list(range(1, 201)), timing=timing)
+
+
+@pytest.mark.parametrize("timing", ["bulk", "transfer"])
+def test_relaxed_interrupt_requests_match_interpreter(
+    tmp_path: Path, timing: str
+) -> None:
+    """VDP writes from translated code that raise and drop the V-Int level
+    (a delayed interrupt request and a slice break, EXP-0035) end every
+    frame with the interpreter's state. In transfer timing the request waits
+    for the DBRA, which ends the loop's only block."""
+    rom = bytearray(_build_synthetic_rom(0x400, [
+        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
+        0x3E3C, 0x7FFF,  # MOVE.W #$7FFF,D7
+        0x46FC, 0x2000,  # MOVE #$2000,SR
+        0x3CBC, 0x8164,  # 0x40E: MOVE.W #$8164,(A6): V-Int on
+        0x4E71, 0x4E71, 0x4E71,  # NOP x3
+        0x3CBC, 0x8104,  # MOVE.W #$8104,(A6): V-Int off
+        0x4E71,  # NOP
+        0x51CF, 0xFFEE,  # DBRA D7,0x40E
+        0x4AFC,  # ILLEGAL
+    ]))
+    struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
+    rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
+    c_src, _ = generate_aot_c(bytes(rom), max_insns=100, timing=timing)
+    c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
+    _run_bulk_harness(tmp_path, bytes(rom), c_src, [0], ("g_hits_vint",), timing)
 
 
 def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
@@ -1045,3 +1094,56 @@ def test_ym_driver_bulk_form_has_one_time_read(
     monkeypatch.setattr(aot_kernels, "_ROOT", tmp_path)
     with pytest.raises(ValueError, match="reads the time"):
         aot_kernels._ym_driver_bulk()
+
+
+def test_transfer_output_tests_only_at_transfers() -> None:
+    """Transfer timing tests the budget once per block, after its last
+    instruction when that is a control transfer (EXP-0035): a loop of four
+    MOVE.W D0,(A0) and a BNE gets one test, after the BNE."""
+    entry = 0x0400
+    rom = _build_synthetic_rom(entry, [0x3080] * 4 + [0x66F6, 0x4AFC])
+    c_src, _ = generate_aot_c(rom, max_insns=100, timing="transfer")
+    lines = c_src.splitlines()
+    start = lines.index(f"blk_{entry:06x}:")
+    end = next(i for i in range(start + 1, len(lines)) if lines[i] == "dispatch:")
+    block = lines[start:end]
+    tests = [i for i, ln in enumerate(block) if ">= budget" in ln]
+    assert len(tests) == 1
+    # After both outcomes of the BNE, before the jump to its successor.
+    taken = max(i for i, ln in enumerate(block) if "exit_pc = 0x0000040Au;" in ln)
+    jump = block.index(f"    if (exit_pc == 0x{entry:08X}u) goto blk_{entry:06x};")
+    assert taken < tests[0] < jump
+    assert sum(ln.count("aot_w16(") for ln in block) == 4
+
+
+def test_test_point_predicate_matches_runtime(tmp_path: Path) -> None:
+    """The decoder's test points are the runtime's (m68k_is_test_point) for
+    every opcode, and decoded instructions carry them (EXP-0035)."""
+    prog = tmp_path / "tp.c"
+    prog.write_text(
+        '#include <stdio.h>\n#include "m68k.h"\n'
+        "int main(void) {\n"
+        "    for (unsigned op = 0; op < 0x10000u; op++) {\n"
+        "        putchar(m68k_is_test_point((uint16_t)op) ? '1' : '0');\n"
+        "    }\n"
+        "    return 0;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    exe = tmp_path / "tp"
+    subprocess.run(
+        [
+            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror",
+            f"-I{REPO_ROOT / 'src' / 'mdrt'}", str(prog),
+            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"), "-o", str(exe),
+        ],
+        check=True,
+    )
+    run = subprocess.run([str(exe)], check=True, capture_output=True, text=True)
+    table = run.stdout
+    assert table == "".join(
+        "1" if aot_recomp.is_test_point(op) else "0" for op in range(0x10000)
+    )
+    rom = RomReader(_build_synthetic_rom(0x400, [0x3080, 0x66FC, 0x4E75]))
+    decoded = [aot_recomp.decode_insn(rom, pc) for pc in (0x400, 0x402, 0x404)]
+    assert [d.test_point for d in decoded if d is not None] == [False, True, True]

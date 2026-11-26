@@ -44,8 +44,15 @@ typedef struct {
  * Timing modes (EXP-0035). Exact charges the Mega Drive bus refresh at its
  * deadlines. Bulk and transfer are relaxed modes: refresh_period is 0 and
  * the refresh is charged in bulk instead, 2 cycles per M68K_BULK_PERIOD
- * cycles of instruction time (see m68k_bulk_settle). Set the mode once,
- * after init and before the first run.
+ * cycles of instruction time (see m68k_bulk_settle). A bulk run ends at the
+ * first instruction boundary where the settled time reaches its target. A
+ * transfer run ends at the first test point at or after that boundary, and
+ * a bus request to end the run (run_break) or to sample interrupts
+ * (irq_event), or an unmasked interrupt without irq_on_run_only, also waits
+ * for a test point: the boundary after an instruction for which
+ * m68k_is_test_point is true, or after an interrupt is taken. A stopped CPU
+ * and a fault end a run at once. Set the mode once, after init and before
+ * the first run.
  */
 typedef enum { M68K_TIMING_EXACT = 0, M68K_TIMING_BULK = 1, M68K_TIMING_TRANSFER = 2 } m68k_timing_t;
 enum { M68K_BULK_PERIOD = 128 }; /* instruction cycles per 2-cycle delay; Task 5 may retune */
@@ -91,6 +98,17 @@ struct m68k_s {
     uint32_t bulk_carry;
     uint64_t delay_cycles_total;
     uint64_t insn_cycles_total;
+    /*
+     * Transfer mode: true while the CPU is not at a test point. Kept by the
+     * interpreter and set by translated code when it leaves a block.
+     */
+    bool between_test_points;
+    /*
+     * Transfer mode, interpreter only: the most cycles a run went on past
+     * the first instruction boundary at or after its target (where a bulk
+     * run would end). Translated code hides the boundaries inside it.
+     */
+    uint32_t lateness_max;
     /* Idle-loop fast-forwards the interpreter has taken (not in trace builds). */
     uint64_t idle_skips_total;
     /*
@@ -125,8 +143,9 @@ struct m68k_s {
      * emulator does (EXP-0019).
      */
     bool irq_on_run_only;
-    /* Bus requests: end the current m68k_run after this instruction, and skip
-     * the interrupt sample at the start of the next run (EXP-0023). */
+    /* Bus requests: end the current m68k_run after this instruction (in
+     * transfer mode, at the next test point), and skip the interrupt sample
+     * at the start of the next run (EXP-0023). */
     bool run_break;
     bool skip_entry_sample;
     uint8_t irq_event;
@@ -160,6 +179,8 @@ uint32_t m68k_bulk_settle(m68k_t *cpu, uint64_t now);
  * boundary as the interpreter.
  */
 uint32_t m68k_bulk_budget(const m68k_t *cpu, uint32_t remaining);
+/* True when the budget is tested after this opcode in transfer mode. */
+bool m68k_is_test_point(uint16_t op);
 
 static inline uint64_t m68k_now(const m68k_t *cpu) {
     return cpu->cycles + cpu->io_cycles;

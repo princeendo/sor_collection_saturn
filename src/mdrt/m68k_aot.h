@@ -200,7 +200,10 @@ static inline bool aot_io_break(const m68k_t *cpu) {
  * earns delay, which the region's budget is measured in. aot_bulk_at is the
  * time the last bus access ended: a later access at that same time belongs
  * to the same instruction, and the interpreter settles that instruction's
- * wait states only after it, so it settles nothing.
+ * wait states only after it, so it settles nothing. This holds because each
+ * instruction adds its cycles, at least 4, after its accesses, which are
+ * passed its start time (the generator's _expand_mem). Transfer timing
+ * moves budget tests, not accesses or settles.
  */
 static inline void aot_bulk_settle(m68k_t *cpu, uint32_t cyc) {
     const uint64_t now = cpu->cycles + cyc;
@@ -348,7 +351,12 @@ AOT_READS(aot_r8s, aot_r8_fast, uint8_t, read8)
 AOT_READS(aot_r16s, aot_r16_fast, uint16_t, read16)
 AOT_READS(aot_r32s, aot_r32_fast, uint32_t, read32)
 
-/* After an out-of-line access: adopt its time, and end the block if asked. */
+/*
+ * After an out-of-line access: adopt its time, and end the block if asked.
+ * A zero budget makes the next budget test leave: before the next segment
+ * in exact and bulk timing, after the next test point in transfer timing,
+ * whose generated code tests the budget only there (EXP-0035).
+ */
 #if AOT_TIMING == 0
 #define AOT_SLOW_BRK()                             \
     do {                                           \
