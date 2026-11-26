@@ -92,19 +92,49 @@ sound_write(void *ctx, uint8_t port, uint8_t value)
     }
 }
 
-void
-saturn_sound_init(md_system_t *sys)
+/* The sequencer's "running" word, set once the sound CPU has started. */
+enum { SEQ_RUNNING = 0x0F06, SEQ_MAGIC = 0x5351, START_TRIES = 4, START_WAIT_TICKS = 21000 };
+
+unsigned
+saturn_sound_start(void)
 {
-    smpc_smc_sndoff_call();
     const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample,
         NULL, (volatile uint8_t *)SOUND_RAM };
-    ym_scsp_init(&s_ym, &io);
-    /* The sound CPU runs the register sequencer ym_scsp_init loaded. */
-    smpc_smc_sndon_call();
+    for (unsigned tries = 1; tries <= START_TRIES; tries++) {
+        smpc_smc_sndoff_call();
+        ym_scsp_init(&s_ym, &io);
+        /* The sound CPU runs the register sequencer ym_scsp_init loaded. */
+        smpc_smc_sndon_call();
+        const uint16_t start = cpu_frt_count_get();
+        while ((uint16_t)(cpu_frt_count_get() - start) < START_WAIT_TICKS) {
+            if (MEMORY_READ(16, SOUND_RAM + SEQ_RUNNING) == SEQ_MAGIC) {
+                return tries;
+            }
+        }
+    }
+    return 0u;
+}
+
+void
+saturn_sound_connect(md_system_t *sys)
+{
     s_ym_sample = 0u;
     s_ym_rem = 0u;
     sys->sound_write = sound_write;
     sys->sound_ctx = sys;
+}
+
+void
+saturn_sound_status(uint16_t out[SATURN_SOUND_STATUS_WORDS])
+{
+    /* Running word, published time, register queue read and write, DAC
+     * queue read and write (sound RAM 0x0F06, 0x0F04, 0x0F02, 0x0F00,
+     * 0x0F0A, 0x0F08). */
+    static const uint16_t k_at[SATURN_SOUND_STATUS_WORDS] = { 0x0F06, 0x0F04, 0x0F02, 0x0F00,
+        0x0F0A, 0x0F08 };
+    for (unsigned i = 0; i < SATURN_SOUND_STATUS_WORDS; i++) {
+        out[i] = MEMORY_READ(16, SOUND_RAM + k_at[i]);
+    }
 }
 
 void

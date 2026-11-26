@@ -32,6 +32,9 @@ _Static_assert(MD_VRAM_SIZE <= LOW_WRAM_ROM_ADDR - LOW_WRAM_VRAM_ADDR,
     "Low WRAM VRAM overlaps the cartridge image");
 
 static md_system_t s_system __aligned(16);
+#if PORT_SOUND
+static unsigned s_sound_tries; /* SNDON tries the sound CPU took; 0: never ran */
+#endif
 
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
@@ -569,6 +572,14 @@ bench_run(md_system_t *sys)
         (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
         (unsigned long)video_digest, (unsigned long)tile_mismatches,
         (unsigned long)video_seq);
+#if PORT_SOUND
+    {
+        uint16_t st[SATURN_SOUND_STATUS_WORDS];
+        saturn_sound_status(st);
+        dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X\n  RQ %03X/%03X\n  DQ %02X/%02X\n",
+            st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5]);
+    }
+#endif
 #ifdef BENCH_CHECK
     /* Short lines: the final frame's sprites cover the right half. */
     dbgio_printf("  REGION %02X\n  CHECKS %u\n", sys->region_reg, check_done);
@@ -645,7 +656,9 @@ user_init(void)
     cpu_frt_init(CPU_FRT_CLOCK_DIV_128);
     saturn_video_init();
     vdp_sync_vblank_in_set(on_vblank_in, NULL);
-    vdp_sync_vblank_out_set(on_vblank_out, NULL);
+    /* The VBlank-out handler issues the peripheral INTBACK: main installs it
+     * after starting the sound CPU, whose SMPC commands it could collide
+     * with (EXP-0034). */
 }
 
 int
@@ -661,9 +674,16 @@ main(void)
         halt_with_color(COLOR_RGB1555(1, 24, 0, 24)); /* magenta: checksum mismatch */
     }
 
+#if PORT_SOUND
+    s_sound_tries = saturn_sound_start();
+#endif
+    vdp_sync_vblank_out_set(on_vblank_out, NULL);
+
     /* Sample port 1 L button for Japan Bare Knuckle mode on cold boot. */
-    vdp2_sync();
-    vdp2_sync_wait();
+    for (unsigned i = 0; i < 3u; i++) {
+        vdp2_sync();
+        vdp2_sync_wait();
+    }
     smpc_peripheral_process();
     bool japan_mode = false;
     (void)read_saturn_pad_as_md(1, &japan_mode);
@@ -673,7 +693,18 @@ main(void)
     md_system_init(sys, wram, vram, rom, rom_size, japan_mode);
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 #if PORT_SOUND
-    saturn_sound_init(sys);
+    saturn_sound_connect(sys);
+#ifndef PORT_BENCH
+    if (s_sound_tries == 0u) {
+        /* The sound CPU never started: one second of red. */
+        vdp2_scrn_back_color_set(VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL),
+            COLOR_RGB1555(1, 31, 0, 0));
+        for (unsigned i = 0; i < 60u; i++) {
+            vdp2_sync();
+            vdp2_sync_wait();
+        }
+    }
+#endif
 #endif
 #ifdef PORT_BENCH
     bench_run(sys);

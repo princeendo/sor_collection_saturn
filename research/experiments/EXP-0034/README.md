@@ -235,3 +235,64 @@ In Mednafen:
   passes; clock 3,264 against 3,279 true.
 
 BIN SHA-256 `150665982b002297e06e088c79fbb94590a74921f98277caaeea9449705fb5f2`.
+
+## Result: sound CPU measured on the console
+
+Frames from Colin's video of `SOUND-CHK2`
+(`local/mdrt/exp34/video/`, from `PXL_20261126_173159508.mp4`):
+
+| Measure | Console | Mednafen |
+| --- | ---: | ---: |
+| Idle loop passes in 60 VBlanks | 19,456 | 21,045 |
+| Clock, idle (true 44,225) | 44,224 | 44,224 |
+| Decoded writes | 4,164 | 4,164 |
+| FRT ticks for them | 18,431 | 15,604 |
+| 68000 cycles per write | **238** | 201 |
+| Clock while decoding (true) | 3,872 (3,873) | 3,264 (3,279) |
+
+- **The sound CPU is fit for the work.** It is only 8–18% slower than in
+  Mednafen, and its clock keeps true time while idle and while decoding.
+  The game's busiest sample (about 288 writes a frame) would take about 36%
+  of it.
+- **The `DAC Q` reading was misread.** A read index one past the write
+  index (a full queue) also appears in Mednafen: the standalone player
+  queues every DAC sample as a value entry, and the queue stays full. The
+  game queues one release a frame instead.
+- The phone's audio is too faint to compare with Mednafen's recording.
+
+## Suspected cause of the silent game
+
+SNDOFF and SNDON are SMPC commands. Yaul's `smpc_smc_call` waits for the
+SMPC to be free, then writes the command register, with a window between the
+two.
+
+In the port, the VBlank-out handler issues the peripheral INTBACK every
+frame. `user_init` installs it before `saturn_sound_init` sends
+SNDOFF/SNDON. The sound player has no INTBACK.
+
+A lost SNDON would leave the 68000 stopped. Every SCSP change after start-up
+would then wait in its queue forever, which is silence. Mednafen's SMPC
+timing may hide the collision.
+
+## Change: start the sound CPU before the INTBACK, and confirm it runs
+
+- `saturn_sound_start` sends SNDOFF, sets up the SCSP and the sequencer,
+  sends SNDON, then waits up to about 0.1 s for the sequencer's running word
+  (`5351`). It retries up to four times and returns the tries it took, or 0.
+- `main` calls it before installing the VBlank-out handler, and connects the
+  emulated system with `saturn_sound_connect` after `md_system_init`.
+- The playable shows one second of red at boot if the sound CPU never
+  started.
+- The route benchmark's final screen adds:
+  - `SOUND` (running word) and `TRIES`;
+  - `NOW`;
+  - the register queue (`RQ`) and DAC queue (`DQ`) read/write positions.
+
+In Mednafen the benchmark (`build/hardware-check/SOR1-BENCH2`, paced, with
+checks) showed `SOUND 5351 TRIES 1`, with both queues drained. All 258
+checks were OK, at the same speed, and sound ran through the route.
+
+| Folder | Image | BIN SHA-256 |
+| --- | --- | --- |
+| `SOR1-BENCH2` | route benchmark with checks and sound status | `a9b691694b6dbab3ddecca36d641e1c5450e8b5f4c6975c3e8c669f4cf36bedf` |
+| `SOR1-PLAY2` | playable | `1221b05e802ebe887c576d1e791e8e63f95fc0e3df3a33612ea788018117c7ad` |
