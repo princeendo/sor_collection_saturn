@@ -15,11 +15,36 @@ enum {
     NOISE_SAMPLES = 57337,
     PERIODIC_OFFSET = 0x01900,
     PERIODIC_SAMPLES = 16,
-    /* The DAC ring is filled this many samples ahead of playback, and moved
-     * back to it when the lead leaves [DAC_MIN_LEAD, DAC_MAX_LEAD]. */
-    DAC_LEAD = 1104,
-    DAC_MIN_LEAD = 800,
-    DAC_MAX_LEAD = 2400,
+    /*
+     * The DAC ring is filled about DAC_LEAD samples ahead of playback,
+     * measured at each flush, which puts a frame's sound about a refresh
+     * after its picture is due. Its average is steered back by up to
+     * DAC_NUDGE samples a frame (EXP-0031). Below DAC_MIN_LEAD the frame's
+     * data was late: the timeline jumps forward to DAC_RESUME_LEAD, low, so
+     * the frames that catch up do not push it past DAC_MAX_LEAD, near the
+     * ring's size, where it jumps back.
+     */
+    DAC_LEAD = 1800,
+    DAC_MIN_LEAD = 400,
+    DAC_RESUME_LEAD = 900,
+    DAC_MAX_LEAD = 3300,
+    DAC_NUDGE = 8,
+    /* The sound CPU's register sequencer (tools/audio/scsp_seq68k.py). */
+    SEQ_ORIGIN = 0x00400,   /* program; vectors below it */
+    SEQ_STACK = 0x00E00,
+    SEQ_CONTROL = 0x00F00,  /* write index, read index, samples now, magic */
+    SEQ_QUEUE = 0x11000,    /* entries: time (32 bits), offset, value */
+    SEQ_ENTRIES = 1024,
+    SEQ_DELAY = 0xFFFF,     /* offset of a busy-wait entry */
+    /* Loop iterations (10 cycles each at 11.3 MHz) for a key-off to take
+     * effect before the key-on: over one SCSP sample (256 cycles). */
+    SEQ_KEY_DELAY = 40,
+    /* Wait this many samples for queue space before dropping writes. */
+    SEQ_WAIT_SAMPLES = 4096,
+};
+
+static const uint8_t k_seq68k[] = {
+#include "scsp_seq68k.inc"
 };
 
 /* Slot assignments. */
@@ -117,19 +142,64 @@ static int32_t sine_q15(uint32_t index, uint32_t samples)
     return sign * (int32_t)y;
 }
 
-static void reg_write(ym_scsp_t *s, unsigned slot, unsigned reg, uint16_t value)
+/* Make queued entries visible to the sound CPU. */
+static void seq_commit(ym_scsp_t *s)
+{
+    s->io.ram16(s->io.ctx, SEQ_CONTROL, s->seq_write);
+}
+
+/* Queue one timed register write (or busy-wait) for the sound CPU. */
+static void seq_push(ym_scsp_t *s, uint16_t offset, uint16_t value)
+{
+    const uint16_t next = (uint16_t)((s->seq_write + 1u) & (SEQ_ENTRIES - 1u));
+    if (next == s->seq_read) {
+        s->seq_read = s->io.ram_read16(s->io.ctx, SEQ_CONTROL + 2u);
+        if (next == s->seq_read && !s->seq_stalled) {
+            seq_commit(s);
+            for (unsigned i = 0; i < SEQ_WAIT_SAMPLES && next == s->seq_read; i++) {
+                s->io.wait_sample(s->io.ctx);
+                s->seq_read = s->io.ram_read16(s->io.ctx, SEQ_CONTROL + 2u);
+            }
+        }
+        if (next == s->seq_read) {
+            /* The sound CPU is not draining: drop, and stop waiting. */
+            s->seq_stalled = true;
+            s->seq_dropped++;
+            return;
+        }
+    }
+    const uint32_t at = SEQ_QUEUE + 8u * s->seq_write;
+    s->io.ram16(s->io.ctx, at, (uint16_t)(s->seq_time >> 16));
+    s->io.ram16(s->io.ctx, at + 2u, (uint16_t)s->seq_time);
+    s->io.ram16(s->io.ctx, at + 4u, offset);
+    s->io.ram16(s->io.ctx, at + 6u, value);
+    s->seq_write = next;
+}
+
+static void reg_out(ym_scsp_t *s, uint32_t offset, uint16_t value)
+{
+    if (s->seq_running) {
+        seq_push(s, (uint16_t)offset, value);
+    } else {
+        s->io.reg16(s->io.ctx, offset, value);
+    }
+}
+
+/* Out of line: inlined at every call it costs High WRAM (EXP-0031). */
+__attribute__((noinline)) static void reg_write(ym_scsp_t *s, unsigned slot, unsigned reg, uint16_t value)
 {
     if (s->slot[slot][reg >> 1] == value) {
         return;
     }
     s->slot[slot][reg >> 1] = value;
-    s->io.reg16(s->io.ctx, slot * 0x20u + reg, value);
+    reg_out(s, slot * 0x20u + reg, value);
 }
 
-static void reg_force(ym_scsp_t *s, unsigned slot, unsigned reg, uint16_t value)
+/* Out of line: inlined at every call it costs High WRAM (EXP-0031). */
+__attribute__((noinline)) static void reg_force(ym_scsp_t *s, unsigned slot, unsigned reg, uint16_t value)
 {
     s->slot[slot][reg >> 1] = value;
-    s->io.reg16(s->io.ctx, slot * 0x20u + reg, value);
+    reg_out(s, slot * 0x20u + reg, value);
 }
 
 /* SCSP OCT and FNS that advance num / den wave samples per SCSP sample:
@@ -354,6 +424,20 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
 {
     memset(s, 0, sizeof(*s));
     s->io = *io;
+    /* The sound CPU's sequencer and an empty queue; it starts later. Its
+     * reset vectors, then every other vector to its last word, `halt`. */
+    const uint32_t halt = SEQ_ORIGIN + sizeof(k_seq68k) - 2u;
+    for (unsigned v = 0; v < 256u; v++) {
+        const uint32_t to = v == 0u ? SEQ_STACK : v == 1u ? SEQ_ORIGIN : halt;
+        s->io.ram16(s->io.ctx, 4u * v, (uint16_t)(to >> 16));
+        s->io.ram16(s->io.ctx, 4u * v + 2u, (uint16_t)to);
+    }
+    for (unsigned i = 0; i + 1u < sizeof(k_seq68k); i += 2u) {
+        s->io.ram16(s->io.ctx, SEQ_ORIGIN + i, (uint16_t)((k_seq68k[i] << 8) | k_seq68k[i + 1u]));
+    }
+    for (unsigned i = 0; i < 8u; i += 2u) {
+        s->io.ram16(s->io.ctx, SEQ_CONTROL + i, 0u);
+    }
     for (unsigned i = 0; i < 24u; i++) {
         s->step[i] = 0xFFFFFFFFu;
     }
@@ -410,17 +494,27 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
         reg_force(s, slot, R_EG2, 0x1Fu);
         reg_force(s, slot, R_MIX, (uint16_t)(PSG_LEVEL << 13));
     }
-    /* Clock: a 65,535-sample loop at OCT 5 (32 samples per SCSP sample);
-     * EG bypass keeps it reading, no send keeps it silent. */
+    /* Clock: a 16-bit address at OCT 7 (128 wave samples per SCSP sample)
+     * wraps every 512 SCSP samples, so its monitored step (address bits
+     * 15-12) counts 32 samples; EG bypass keeps it reading, no send keeps it
+     * silent. The sound CPU's sequencer keeps time with it. */
     reg_force(s, CLOCK_SLOT, R_SA, SINE_OFFSET);
     reg_force(s, CLOCK_SLOT, R_LSA, 0u);
     reg_force(s, CLOCK_SLOT, R_LEA, 0xFFFFu);
     reg_force(s, CLOCK_SLOT, R_EG2, EG_BYPASS);
     reg_force(s, CLOCK_SLOT, R_TL, 0x1FFu);
-    reg_force(s, CLOCK_SLOT, R_PITCH, (uint16_t)(5u << 11));
-    reg_force(s, CLOCK_SLOT, R_CTRL, CTRL_LOOP | CTRL_KEY_ON);
+    reg_force(s, CLOCK_SLOT, R_PITCH, (uint16_t)(7u << 11));
+    reg_force(s, CLOCK_SLOT, R_CTRL, CTRL_LOOP | CTRL_KEY_ON | CTRL_KEY_EXECUTE);
+    s->slot[CLOCK_SLOT][0] = CTRL_LOOP | CTRL_KEY_ON;
     s->io.reg16(s->io.ctx, SLOT_MONITOR, (uint16_t)(CLOCK_SLOT << 11));
     s->io.wait_sample(s->io.ctx);
+    /*
+     * From here register writes go through the queue. The DAC and PSG key
+     * on at sequencer time 0, as soon as the sound CPU runs, so the DAC
+     * ring's play position and the sequencer's clock share an origin.
+     */
+    s->seq_running = true;
+    s->seq_time = 0u;
     for (unsigned k = 0; k < 4u; k++) {
         const uint16_t ctrl = (uint16_t)(CTRL_LOOP | CTRL_KEY_ON | (k == 3u ? CTRL_PCM8 : 0u));
         reg_force(s, PSG_SLOT + k, R_CTRL, ctrl);
@@ -433,10 +527,12 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
     s->dac_value = 0x80u;
     s->dac_filled = DAC_LEAD;
     s->dac_shift = DAC_LEAD;
+    s->dac_lead_avg = DAC_LEAD * 16;
     s->frame_ym = 0u;
     s->frame_ring = DAC_LEAD;
     s->scsp_now = 0u;
-    s->clock_ca = 0u;
+    s->seq_now = 0u;
+    seq_commit(s);
 }
 
 void ym_scsp_write(ym_scsp_t *s, uint8_t port, uint8_t value)
@@ -576,25 +672,46 @@ static uint32_t dac_sample_in_frame(const ym_scsp_t *s, uint32_t ym_sample)
 }
 
 /*
- * Measure playback with the clock slot and keep the DAC ring's lead within
+ * Measure playback with the sequencer's clock and keep the DAC ring's lead within
  * bounds: guest frames and SCSP samples run at slightly different rates, and
  * frames may be late or come in bursts.
  */
 static void dac_pace(ym_scsp_t *s)
 {
-    const uint8_t ca = (uint8_t)((s->io.reg_read16(s->io.ctx, SLOT_MONITOR) >> 7) & 0xFu);
-    s->scsp_now += (uint32_t)((ca - s->clock_ca) & 0xFu) * 128u;
-    s->clock_ca = ca;
+    const uint16_t now = s->io.ram_read16(s->io.ctx, SEQ_CONTROL + 4u);
+    s->scsp_now += (uint16_t)(now - s->seq_now);
+    s->seq_now = now;
     const uint32_t play = s->scsp_now; /* the ring plays at 44,100 Hz */
     const int32_t lead = (int32_t)(s->dac_filled - play);
     if (lead < DAC_MIN_LEAD) {
-        /* Behind: hold the last value up to the target lead. */
-        s->dac_shift += (int32_t)DAC_LEAD - lead;
-        dac_fill(s, play + DAC_LEAD);
+        /* Behind: hold the last value up to the resume lead. */
+        s->dac_shift += (int32_t)DAC_RESUME_LEAD - lead;
+        dac_fill(s, play + DAC_RESUME_LEAD);
+        s->dac_lead_avg = DAC_RESUME_LEAD * 16;
     } else if (lead > DAC_MAX_LEAD) {
         /* Ahead: the unplayed excess is overwritten by later samples. */
         s->dac_shift -= lead - (int32_t)DAC_LEAD;
         s->dac_filled = play + DAC_LEAD;
+        s->dac_lead_avg = DAC_LEAD * 16;
+    } else {
+        /*
+         * Steer the average lead (over about 16 frames; a frame's lead
+         * varies with when its emulation ends) to the target by a few
+         * samples: frames and SCSP samples run at slightly different rates.
+         * A later timeline holds the last value a little longer; an earlier
+         * one overwrites a few unplayed samples.
+         */
+        s->dac_lead_avg += lead - s->dac_lead_avg / 16;
+        int32_t nudge = ((int32_t)DAC_LEAD - s->dac_lead_avg / 16) / 16;
+        if (nudge > DAC_NUDGE) {
+            nudge = DAC_NUDGE;
+        } else if (nudge < -DAC_NUDGE) {
+            nudge = -DAC_NUDGE;
+        }
+        s->dac_shift += nudge;
+        if (nudge < 0) {
+            s->dac_filled += (uint32_t)nudge;
+        }
     }
 }
 
@@ -604,8 +721,24 @@ void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value)
     s->dac_value = value;
 }
 
+void ym_scsp_at(ym_scsp_t *s, uint32_t ym_sample)
+{
+    if (!s->batch_set) {
+        s->batch_ym = ym_sample;
+        s->batch_set = true;
+    }
+}
+
 void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
 {
+    /*
+     * This frame's register changes take effect on the DAC ring's
+     * timeline, at the time of its first sound write, when the sound CPU's
+     * clock reaches that point.
+     */
+    s->seq_time = dac_sample_in_frame(s, s->batch_set ? s->batch_ym : ym_sample_end);
+    s->batch_set = false;
+    s->seq_stalled = false;
     for (unsigned ch = 0; ch < 6u; ch++) {
         if ((s->dirty & (1u << ch)) != 0u || s->key_on_edge[ch] != 0u) {
             update_channel(s, ch);
@@ -639,7 +772,7 @@ void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
         reg_force(s, 0u, R_CTRL, (uint16_t)(s->slot[0][0] | CTRL_KEY_EXECUTE));
         s->slot[0][0] &= (uint16_t)~CTRL_KEY_EXECUTE;
         if (on) {
-            s->io.wait_sample(s->io.ctx);
+            seq_push(s, SEQ_DELAY, SEQ_KEY_DELAY);
         }
     }
     if (on) {
@@ -656,6 +789,7 @@ void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
         s->slot[0][0] &= (uint16_t)~CTRL_KEY_EXECUTE;
     }
     memset(s->key_on_edge, 0, sizeof(s->key_on_edge));
+    seq_commit(s);
 
     dac_fill(s, dac_sample_at(s, ym_sample_end));
     dac_pace(s);

@@ -389,3 +389,16 @@ translation, mostly DAC ring byte writes. A 2 KiB local array overflowed the
 master SH-2 stack and corrupted work RAM, with the instruction and cycle
 counts unchanged. See [EXP-0030](../research/experiments/EXP-0030/README.md).
 
+## D-035 — FM changes must follow the DAC ring's clock; the sound CPU can sequence them
+
+**Saturn emulator.** When FM changes reached the SCSP at each frame's flush
+and DAC samples played on the ring's own clock, drums trailed the music by
+about 10–33 ms and the gap wandered. A 136-byte 68000 program on the sound
+CPU applies timed register writes queued by the SH-2. It reads the time
+from a silent slot at OCT 7, whose 16-bit address wraps every 512 samples
+and steps every 32. That puts FM, PSG and DAC on one timeline: drums and
+bass agree within about 1 ms, and the paced route's digests, speed and step
+cost are unchanged. Steering the ring's lead by at most 8 samples a frame,
+and jumping forward only to a low lead after a late frame, cut timeline
+jumps from 29 to 4. See
+[EXP-0031](../research/experiments/EXP-0031/README.md).

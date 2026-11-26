@@ -10,6 +10,12 @@
  * and turned into SCSP slot settings at its end, so the SH-2 only keeps
  * registers; the SCSP generates every sample.
  *
+ * After ym_scsp_init the caller starts the sound CPU (EXP-0031): a small
+ * 68000 sequencer in sound RAM (tools/audio/scsp_seq68k.py) applies each
+ * frame's slot changes when the SCSP clock reaches the frame's time on the
+ * DAC ring's timeline, so FM and PSG changes stay in step with DAC samples
+ * however late or early the SH-2 finishes a frame.
+ *
  *  - Each YM operator is one slot playing a 1,024-sample sine loop with
  *    the SCSP's short-wave read mask, so phase modulation wraps inside it.
  *    Operator stage k of channel c is slot 6k + c: a modulator is six slots
@@ -21,10 +27,11 @@
  *    converted for the SCSP's 44.1 kHz envelope clock with the YM key scaling
  *    applied here.
  *  - The DAC streams 8-bit samples through a ring in sound RAM at 44,100 Hz,
- *    holding the last value between writes, about 25 ms ahead of playback.
- *    A silent slot running a long loop at 32x speed is a clock: its monitored
- *    play position advances one step per 128 SCSP samples, so each flush
- *    measures playback and keeps the ring's lead between bounds.
+ *    holding the last value between writes, about 41 ms ahead of playback.
+ *    A silent slot running at 128x speed is a clock: its monitored play
+ *    position advances one step per 32 SCSP samples. The sequencer counts
+ *    the steps and publishes SCSP time; each flush reads it and keeps the
+ *    ring's lead between bounds.
  *  - PSG tones play a square loop; noise plays the SN76489 shift register
  *    sequence from sound RAM at its shift rate.
  *
@@ -33,12 +40,13 @@
 typedef struct {
     /* 16-bit write to the SCSP register space (offset 0x000-0xEFF). */
     void (*reg16)(void *ctx, uint32_t offset, uint16_t value);
-    /* 16-bit read of the SCSP register space (the slot monitor). */
-    uint16_t (*reg_read16)(void *ctx, uint32_t offset);
+    /* 16-bit read of sound RAM at a byte offset (the sequencer's state). */
+    uint16_t (*ram_read16)(void *ctx, uint32_t offset);
     /* Writes to sound RAM at a byte offset. */
     void (*ram8)(void *ctx, uint32_t offset, uint8_t value);
     void (*ram16)(void *ctx, uint32_t offset, uint16_t value);
-    /* Wait at least one SCSP sample (23 microseconds). */
+    /* Wait at least one SCSP sample (23 microseconds): before the sound CPU
+     * runs, and while its queue is full. */
     void (*wait_sample)(void *ctx);
     void *ctx;
     /*
@@ -82,14 +90,26 @@ typedef struct {
      * and the offset from guest time to ring time. */
     uint32_t dac_filled;
     int32_t dac_shift;
+    int32_t dac_lead_avg;        /* average lead at flush, x16 */
     /* Ring sample at the YM sample where the current frame started: DAC
      * events convert their offset from it in 32 bits (EXP-0029). */
     uint32_t frame_ym;
     uint32_t frame_ring;
-    /* SCSP samples since the DAC started, from the clock slot's monitor. The
+    /* SCSP samples since the DAC started, from the sequencer's clock. The
      * DAC ring plays one sample per SCSP sample. */
     uint32_t scsp_now;
-    uint8_t clock_ca;
+    uint16_t seq_now;            /* the sequencer's last published time */
+    /* Sequencer queue: our write index, its last read index seen, the time
+     * of entries being queued, and writes dropped while it was not draining. */
+    bool seq_running;
+    bool seq_stalled;
+    uint16_t seq_write;
+    uint16_t seq_read;
+    uint32_t seq_time;
+    uint32_t seq_dropped;
+    /* YM sample of the frame's first sound write (ym_scsp_at). */
+    uint32_t batch_ym;
+    bool batch_set;
     uint32_t dac_frames;         /* frames flushed */
 } ym_scsp_t;
 
@@ -102,7 +122,13 @@ void ym_scsp_psg_write(ym_scsp_t *s, uint8_t value);
  * start; samples must arrive in time order, before the flush of their frame.
  */
 void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value);
-/* End of guest frame: apply this frame's changes. `ym_sample_end` is the
+/*
+ * The time of the sound writes that follow, in YM2612 samples from the
+ * start. The frame's first such time places its register changes; without
+ * one they take effect at the frame's end.
+ */
+void ym_scsp_at(ym_scsp_t *s, uint32_t ym_sample);
+/* End of guest frame: queue this frame's changes. `ym_sample_end` is the
  * YM2612 sample count at the end of the frame. */
 void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end);
 

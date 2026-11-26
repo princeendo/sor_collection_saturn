@@ -64,3 +64,8 @@ calibration. [EXP-0030](research/experiments/EXP-0030/README.md) puts that
 sound in the port: emulation is unchanged and every window keeps 100%. Sound
 costs up to 0.22 refresh of master time per frame in combat (DAC model and
 ring writes), and the playable image boots with music.
+[EXP-0031](research/experiments/EXP-0031/README.md) runs a 68000 register
+sequencer on the sound CPU, so FM, PSG and DAC changes share the SCSP's
+clock. Drums and bass now agree within about 1 ms, where they drifted up to
+tens of ms apart. Gentler pacing cuts timeline jumps on the route from 29 to
+4, with emulation, speed and step cost unchanged.

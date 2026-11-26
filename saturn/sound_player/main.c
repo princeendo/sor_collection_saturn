@@ -38,10 +38,10 @@ static void io_reg16(void *ctx, uint32_t offset, uint16_t value)
     MEMORY_WRITE(16, SCSP_REGS + offset, value);
 }
 
-static uint16_t io_reg_read16(void *ctx, uint32_t offset)
+static uint16_t io_ram_read16(void *ctx, uint32_t offset)
 {
     (void)ctx;
-    return MEMORY_READ(16, SCSP_REGS + offset);
+    return MEMORY_READ(16, SOUND_RAM + offset);
 }
 
 static void io_ram8(void *ctx, uint32_t offset, uint8_t value)
@@ -145,9 +145,10 @@ int main(void)
     }
 
     smpc_smc_sndoff_call();
-    const ym_scsp_io_t io = { io_reg16, io_reg_read16, io_ram8, io_ram16, io_wait_sample, NULL,
+    const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
         (volatile uint8_t *)SOUND_RAM };
     ym_scsp_init(&s_ym, &io);
+    smpc_smc_sndon_call(); /* the register sequencer (EXP-0031) */
 
     /* Start on a VBlank, then one guest frame per VBlank. */
     uint32_t next = 0u;
@@ -165,6 +166,9 @@ int main(void)
             }
             const uint8_t port = (uint8_t)((rec >> 8) & 7u);
             const uint8_t value = (uint8_t)rec;
+            if (port < 5u) {
+                ym_scsp_at(&s_ym, index);
+            }
             if (port < 4u) {
                 ym_scsp_write(&s_ym, port, value);
             } else if (port == 4u) {
@@ -181,7 +185,8 @@ int main(void)
         }
     }
 
-    /* Silence: all keys off, DAC and PSG sends off. */
+    /* Silence: stop the sequencer, then all keys off, DAC and PSG sends off. */
+    smpc_smc_sndoff_call();
     for (unsigned slot = 0; slot < 32u; slot++) {
         MEMORY_WRITE(16, SCSP_REGS + slot * 0x20u + 0x16u, 0u);
         MEMORY_WRITE(16, SCSP_REGS + slot * 0x20u, 0u);

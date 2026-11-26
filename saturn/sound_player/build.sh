@@ -31,7 +31,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     "$sdk_image" /bin/sh -ec '
-        cp /src/Makefile /src/main.c /audio/ym_scsp.h /audio/ym_scsp.c .
+        cp /src/Makefile /src/main.c /audio/ym_scsp.h /audio/ym_scsp.c /audio/scsp_seq68k.inc .
         mkdir -p cd
         cp /window.snd cd/SND.BIN
         make build NOCOLOR=1

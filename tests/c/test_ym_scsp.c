@@ -3,16 +3,19 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "m68k.h"
 #include "ym_scsp.h"
 
 /* Recording backend: the SCSP register file and sound RAM as plain arrays. */
 static uint16_t g_regs[0x800];
 static uint8_t g_ram[0x20000] __attribute__((aligned(4)));
 static unsigned g_waits;
-/* SCSP samples since the DAC started; the clock slot's monitored address
- * advances one step (4,096 samples at 32x) per 128 of them. */
+/* SCSP samples since the DAC started. */
 static uint32_t g_scsp_samples;
 static unsigned g_key_executes;
+
+/* The sequencer's layout in sound RAM (tools/audio/scsp_seq68k.py). */
+enum { SEQ_CONTROL = 0x0F00, SEQ_QUEUE = 0x11000, SEQ_ENTRIES = 1024 };
 
 static void rec_reg16(void *ctx, uint32_t offset, uint16_t value)
 {
@@ -24,13 +27,22 @@ static void rec_reg16(void *ctx, uint32_t offset, uint16_t value)
     }
 }
 
-static uint16_t rec_read16(void *ctx, uint32_t offset)
+static uint16_t be16(uint32_t offset)
+{
+    return (uint16_t)((g_ram[offset] << 8) | g_ram[offset + 1u]);
+}
+
+static void put_be16(uint32_t offset, uint16_t value)
+{
+    g_ram[offset] = (uint8_t)(value >> 8);
+    g_ram[offset + 1u] = (uint8_t)value;
+}
+
+static uint16_t rec_ram_read16(void *ctx, uint32_t offset)
 {
     (void)ctx;
-    if (offset == 0x408u) {
-        return (uint16_t)(((g_scsp_samples / 128u) & 0xFu) << 7);
-    }
-    return g_regs[offset >> 1];
+    assert(offset + 1u < sizeof(g_ram));
+    return be16(offset);
 }
 
 static void rec_ram8(void *ctx, uint32_t offset, uint8_t value)
@@ -52,6 +64,30 @@ static void rec_wait(void *ctx)
 {
     (void)ctx;
     g_waits++;
+}
+
+/*
+ * A reference sequencer in C: publish the time, then apply queued entries
+ * due by `now` as the 68000 program does (busy-waits count as g_waits).
+ */
+static void seq_drain(uint32_t now)
+{
+    put_be16(SEQ_CONTROL + 4u, (uint16_t)now);
+    uint16_t read = be16(SEQ_CONTROL + 2u);
+    while (read != be16(SEQ_CONTROL)) {
+        const uint32_t at = SEQ_QUEUE + 8u * read;
+        const uint32_t time = ((uint32_t)be16(at) << 16) | be16(at + 2u);
+        if ((int32_t)(time - now) > 0) {
+            break;
+        }
+        if (be16(at + 4u) == 0xFFFFu) {
+            g_waits++;
+        } else {
+            rec_reg16(NULL, be16(at + 4u), be16(at + 6u));
+        }
+        read = (uint16_t)((read + 1u) & (SEQ_ENTRIES - 1u));
+        put_be16(SEQ_CONTROL + 2u, read);
+    }
 }
 
 static uint16_t slot_reg(unsigned slot, unsigned word)
@@ -112,10 +148,15 @@ static void test_rate_conversion(void)
 static void test_algorithm_feedback_keys_and_dac(void)
 {
     static ym_scsp_t s;
-    const ym_scsp_io_t io = { rec_reg16, rec_read16, rec_ram8, rec_ram16, rec_wait, NULL, NULL };
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, NULL };
     g_scsp_samples = 0u;
     memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
     ym_scsp_init(&s, &io);
+    /* The sequencer image starts with its stack and entry vectors. */
+    assert(be16(0) == 0u && be16(2) == 0x0E00u && be16(6) == 0x0400u);
+    seq_drain(0u);
+    assert((slot_reg(24, 0) & 0x0800u) != 0u); /* DAC keyed on at time 0 */
     /* The sine table peaks near full scale at a quarter cycle. */
     const int16_t peak = (int16_t)((g_ram[0x1000 + 2 * 256] << 8) | g_ram[0x1000 + 2 * 256 + 1]);
     assert(peak > 32000);
@@ -130,7 +171,14 @@ static void test_algorithm_feedback_keys_and_dac(void)
     ym(&s, 0, 0x28, 0xF0);       /* all operators on */
     g_key_executes = 0u;
     g_scsp_samples += 735u;
+    ym_scsp_at(&s, 300u);
     ym_scsp_flush(&s, 889u);
+    /* Queued at the first write's time on the DAC ring's timeline, so not
+     * applied before it. */
+    const uint32_t due = 1800u + (300u * 44100u) / 53267u;
+    seq_drain(due - 2u);
+    assert((slot_reg(0, 0) & 0x0800u) == 0u);
+    seq_drain(due + 1u);
 
     /* Slots 0, 6, 12, 18 hold O1..O4 of channel 1, all keyed on. */
     for (unsigned op = 0; op < 4u; op++) {
@@ -158,6 +206,7 @@ static void test_algorithm_feedback_keys_and_dac(void)
     g_key_executes = 0u;
     g_scsp_samples += 735u;
     ym_scsp_flush(&s, 2u * 889u);
+    seq_drain(s.dac_filled);
     assert(g_waits == 1u && g_key_executes == 2u);
     assert((slot_reg(0, 0) & 0x0800u) != 0u);
 
@@ -166,6 +215,7 @@ static void test_algorithm_feedback_keys_and_dac(void)
     g_waits = 0u;
     g_scsp_samples += 735u;
     ym_scsp_flush(&s, 3u * 889u);
+    seq_drain(s.dac_filled);
     assert(g_waits == 0u && (slot_reg(0, 0) & 0x0800u) == 0u);
 
     /* DAC on: channel 6 is muted and the ring holds the samples, offset. */
@@ -173,6 +223,7 @@ static void test_algorithm_feedback_keys_and_dac(void)
     ym_scsp_dac(&s, 3u * 889u + 100u, 0xC0);
     g_scsp_samples += 735u;
     ym_scsp_flush(&s, 4u * 889u);
+    seq_drain(s.dac_filled);
     assert((slot_reg(5u + 18u, 11) >> 13) == 0u);
     uint32_t c0 = 0u;
     uint32_t cc0 = 0u;
@@ -185,13 +236,15 @@ static void test_algorithm_feedback_keys_and_dac(void)
 
 /* The DAC ring's lead over playback stays bounded when frames come slower
  * than SCSP time, faster, or in a burst. */
-static void test_dac_lead_is_paced_by_the_clock_slot(void)
+static void test_dac_lead_is_paced_by_the_sequencer_clock(void)
 {
     static ym_scsp_t s;
     /* This test writes the DAC ring through the direct view. */
-    const ym_scsp_io_t io = { rec_reg16, rec_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
     g_scsp_samples = 0u;
+    memset(g_ram, 0, sizeof(g_ram));
     ym_scsp_init(&s, &io);
+    seq_drain(0u);
     ym(&s, 0, 0x2B, 0x80);
     const uint32_t per_frame[] = { 736u, 734u, 1500u, 100u };
     uint32_t ym_end = 0u;
@@ -200,9 +253,10 @@ static void test_dac_lead_is_paced_by_the_clock_slot(void)
             ym_end += 889u;
             g_scsp_samples += per_frame[phase];
             ym_scsp_dac(&s, ym_end - 400u, (uint8_t)(0x80u + f));
+            seq_drain(g_scsp_samples);
             ym_scsp_flush(&s, ym_end);
             const int32_t lead = (int32_t)(s.dac_filled - g_scsp_samples);
-            assert(lead >= 800 - 128 && lead <= 2400 + 800);
+            assert(lead >= 400 - 128 && lead <= 3300 + 32);
             /* Unless a burst pulled the ring back into older samples, the
              * newest sample is the held value just written. */
             if (phase < 3u) {
@@ -213,9 +267,185 @@ static void test_dac_lead_is_paced_by_the_clock_slot(void)
     }
 }
 
+/* Steady drift between frames and SCSP time is absorbed a few samples at a
+ * time, with no jumps, and the lead settles near its target. */
+static void test_dac_drift_is_steered_gradually(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&s, &io);
+    seq_drain(0u);
+    const uint32_t per_frame[] = { 737u, 734u };
+    uint32_t ym_end = 0u;
+    uint32_t now = 0u;
+    for (unsigned phase = 0; phase < 2u; phase++) {
+        for (unsigned f = 0; f < 3000u; f++) {
+            ym_end += 889u;
+            /* Each frame's emulation ends at a different point. */
+            now += per_frame[phase];
+            const uint32_t jitter = (f * 7919u) % 300u;
+            const int32_t before = s.dac_shift;
+            seq_drain(now + jitter);
+            ym_scsp_flush(&s, ym_end);
+            const int32_t step = s.dac_shift - before;
+            assert(step >= -8 && step <= 8);
+        }
+        const int32_t lead = (int32_t)(s.dac_filled - now);
+        assert(lead > 1800 - 400 && lead < 1800 + 400);
+    }
+}
+
+/*
+ * The 68000 sequencer itself, run on the mdrt 68000 core against sound RAM
+ * and a register file whose slot monitor follows a clock slot at OCT 7: one
+ * SCSP sample per 256 cycles, the monitored step every 32 samples.
+ */
+static m68k_t g_cpu;
+static uint32_t g_cpu_start; /* cycles at which the sound CPU was released */
+static uint32_t g_key_on_sample;
+static uint32_t g_key_exec_samples[8];
+static unsigned g_key_exec_count;
+
+static uint32_t cpu_sample(void)
+{
+    return (uint32_t)((g_cpu.cycles - g_cpu_start) / 256u);
+}
+
+static uint16_t snd_read16(void *ctx, uint32_t addr)
+{
+    (void)ctx;
+    if (addr >= 0x100000u && addr < 0x100F00u) {
+        if (addr == 0x100408u) {
+            /* Clock address = 128 x samples (16 bits), plus a start phase. */
+            const uint32_t address = (cpu_sample() + 7u) * 128u;
+            return (uint16_t)(((address >> 12) & 0xFu) << 7);
+        }
+        return g_regs[(addr - 0x100000u) >> 1];
+    }
+    assert(addr + 1u < sizeof(g_ram));
+    return be16(addr);
+}
+
+static uint8_t snd_read8(void *ctx, uint32_t addr)
+{
+    const uint16_t w = snd_read16(ctx, addr & ~1u);
+    return (addr & 1u) ? (uint8_t)w : (uint8_t)(w >> 8);
+}
+
+static uint32_t snd_read32(void *ctx, uint32_t addr)
+{
+    return ((uint32_t)snd_read16(ctx, addr) << 16) | snd_read16(ctx, addr + 2u);
+}
+
+static void snd_write16(void *ctx, uint32_t addr, uint16_t value)
+{
+    (void)ctx;
+    if (addr >= 0x100000u && addr < 0x100F00u) {
+        const uint32_t offset = addr - 0x100000u;
+        if (offset < 0x400u && (offset & 0x1Fu) == 0u && (value & 0x1000u) != 0u &&
+            g_key_exec_count < 8u) {
+            g_key_exec_samples[g_key_exec_count++] = cpu_sample();
+        }
+        if (offset == 0u && (value & 0x0800u) != 0u && g_key_on_sample == 0u) {
+            g_key_on_sample = cpu_sample();
+        }
+        rec_reg16(NULL, offset, value);
+        return;
+    }
+    assert(addr + 1u < sizeof(g_ram));
+    put_be16(addr, value);
+}
+
+static void snd_write8(void *ctx, uint32_t addr, uint8_t value)
+{
+    (void)ctx;
+    assert(addr < sizeof(g_ram));
+    g_ram[addr] = value;
+}
+
+static void snd_write32(void *ctx, uint32_t addr, uint32_t value)
+{
+    snd_write16(ctx, addr, (uint16_t)(value >> 16));
+    snd_write16(ctx, addr + 2u, (uint16_t)value);
+}
+
+static void cpu_run_samples(uint32_t samples)
+{
+    const uint64_t until = g_cpu.cycles + (uint64_t)samples * 256u;
+    while (g_cpu.cycles < until) {
+        m68k_step(&g_cpu);
+        assert(!g_cpu.faulted);
+    }
+}
+
+static void test_sequencer_on_68000(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&s, &io);
+
+    const m68k_bus_t bus = { snd_read8, snd_read16, snd_read32, snd_write8, snd_write16,
+        snd_write32, NULL, NULL, NULL, NULL, NULL, 0u, NULL, NULL };
+    m68k_init(&g_cpu, &bus);
+    m68k_reset(&g_cpu);
+    g_cpu_start = (uint32_t)g_cpu.cycles;
+    assert(g_cpu.pc == 0x0400u && g_cpu.a[7] == 0x0E00u);
+    cpu_run_samples(16u);
+    assert(be16(SEQ_CONTROL + 6u) == 0x5351u);  /* running */
+    assert((slot_reg(24, 0) & 0x0800u) != 0u);  /* DAC keyed on at once */
+
+    /* Frame 1: a note on channel 1 written 300 YM samples in. */
+    ym(&s, 0, 0xB0, 7u);
+    ym(&s, 0, 0xB4, 0xC0);
+    ym(&s, 0, 0xA4, (4u << 3) | 4u);
+    ym(&s, 0, 0xA0, 0x0E);
+    ym(&s, 0, 0x28, 0xF0);
+    ym_scsp_at(&s, 300u);
+    cpu_run_samples(735u);
+    ym_scsp_flush(&s, 889u);
+    const uint32_t due = 1800u + (300u * 44100u) / 53267u;
+    g_key_on_sample = 0u;
+    g_key_exec_count = 0u;
+    cpu_run_samples(due + 100u - cpu_sample());
+    /* Applied from its time: within one 32-sample clock step, plus about
+     * a sample for each of the frame's entries queued before the key-on. */
+    assert(s.seq_write < 64u);
+    assert(g_key_on_sample >= due && g_key_on_sample <= due + 32u + s.seq_write);
+    assert((slot_reg(0, 0) & 0x0800u) != 0u && (slot_reg(18, 0) & 0x0800u) != 0u);
+
+    /* Frame 2: a re-trigger: the key-on executes at least a sample after
+     * the key-off. */
+    ym(&s, 0, 0x28, 0x00);
+    ym(&s, 0, 0x28, 0xF0);
+    ym_scsp_at(&s, 889u + 10u);
+    ym_scsp_flush(&s, 2u * 889u);
+    g_key_exec_count = 0u;
+    cpu_run_samples(2000u);
+    assert(g_key_exec_count == 2u);
+    assert(g_key_exec_samples[1] > g_key_exec_samples[0]);
+
+    /* Every queued write reached the registers: they match the shadow. */
+    assert(be16(SEQ_CONTROL + 2u) == be16(SEQ_CONTROL));
+    for (unsigned slot = 0; slot < 32u; slot++) {
+        for (unsigned word = 0; word < 12u; word++) {
+            assert((slot_reg(slot, word) & ~0x1000u) == (s.slot[slot][word] & ~0x1000u));
+        }
+    }
+    /* The published time follows the clock, within the step phase at which
+     * the sound CPU started. */
+    const int16_t off = (int16_t)(uint16_t)(cpu_sample() - be16(SEQ_CONTROL + 4u));
+    assert(off >= -32 && off <= 40);
+    assert(s.seq_dropped == 0u);
+}
+
 int main(void)
 {
-    test_dac_lead_is_paced_by_the_clock_slot();
+    test_dac_lead_is_paced_by_the_sequencer_clock();
+    test_dac_drift_is_steered_gradually();
+    test_sequencer_on_68000();
     test_pitch_matches_ym_frequency();
     test_rate_conversion();
     test_algorithm_feedback_keys_and_dac();

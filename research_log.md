@@ -486,3 +486,18 @@ port.
 - Sound costs up to 0.22 refresh per frame in combat. Combat displays 644/660
   frames, against 658 before.
 
+## 2026-11-26 — SESSION-0031
+
+Ran [EXP-0031](research/experiments/EXP-0031/README.md) after Colin heard
+the beat as off in EXP-0030's recording.
+
+- Replaying EXP-0030's frame timing showed FM reaching the SCSP 5–12 ms into
+  each frame, at its flush, while DAC samples played on the ring's own
+  clock. Drums trailed the music by about 10–33 ms and wandered.
+- Added a hand-encoded 68000 register sequencer (`tools/audio/scsp_seq68k.py`)
+  that applies queued, timed SCSP writes on the clock slot's time. Tested
+  on mdrt's 68000 core and in Mednafen.
+- Steered the DAC lead (target 1,800 samples) by small nudges: timeline
+  jumps on the route fell from 29 to 4.
+- Digests, 100% speed and step cost unchanged. Per-4 s loudness r against
+  the reference rose from 0.41–0.98 to 0.69–0.995.

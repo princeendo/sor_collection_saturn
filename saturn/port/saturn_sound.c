@@ -26,10 +26,10 @@ io_reg16(void *ctx, uint32_t offset, uint16_t value)
 }
 
 static uint16_t
-io_reg_read16(void *ctx, uint32_t offset)
+io_ram_read16(void *ctx, uint32_t offset)
 {
     (void)ctx;
-    return MEMORY_READ(16, SCSP_REGS + offset);
+    return MEMORY_READ(16, SOUND_RAM + offset);
 }
 
 static void
@@ -59,7 +59,9 @@ io_wait_sample(void *ctx)
 static void
 sound_write(void *ctx, uint8_t port, uint8_t value)
 {
-    (void)ctx;
+    /* The write's time places the frame's register changes (EXP-0031). */
+    const int64_t in_frame = md_system_frame_mclk((const md_system_t *)ctx);
+    ym_scsp_at(&s_ym, s_ym_sample + (in_frame > 0 ? (uint32_t)in_frame / SAMPLE_MCLK : 0u));
     if (port < 4u) {
         ym_scsp_write(&s_ym, port, value);
     } else {
@@ -71,13 +73,15 @@ void
 saturn_sound_init(md_system_t *sys)
 {
     smpc_smc_sndoff_call();
-    const ym_scsp_io_t io = { io_reg16, io_reg_read16, io_ram8, io_ram16, io_wait_sample,
+    const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample,
         NULL, (volatile uint8_t *)SOUND_RAM };
     ym_scsp_init(&s_ym, &io);
+    /* The sound CPU runs the register sequencer ym_scsp_init loaded. */
+    smpc_smc_sndon_call();
     s_ym_sample = 0u;
     s_ym_rem = 0u;
     sys->sound_write = sound_write;
-    sys->sound_ctx = NULL;
+    sys->sound_ctx = sys;
 }
 
 void
