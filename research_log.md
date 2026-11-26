@@ -396,6 +396,18 @@ cityscape and narration.
 
 ### PORT-001 cold-boot route speed (EXP-0026)
 
-Reproduced the previous paced baseline. The ROM checksum fits one refresh
-with exact CPU and memory parity. Measurements and subsequent checkpoints
-are in [EXP-0026](research/experiments/EXP-0026/README.md).
+Completed `EXP-0026` across four verified iterations (`dmalines`, `coverage`,
+`vdp_loops`, and final VDP2 conversion fast paths in `saturn_video.c`). Added
+expanded AOT coverage (`2,567` entries across `boot`, `stage1`, and `combat`
+traces), `BasicBlock` splitting at kernel `NEXT()` targets, `DIVU.W`/`DIVS.W`
+translation, YM2612 busy-poll fast-forwarding, plane-strip/column-metatile
+kernels, persistent `s_map_dirty` tracking, pre-tiled `update_a`/`update_b`
+writes, and `NBG3` blank skip. Rejected a 64 KiB Low WRAM nametable shadow
+after it regressed `boot` (`99.1% -> 98.6%`) and `combat` conversion (`104 -> 113`)
+via write-through stalls. Verified `98 passed` in `./invenv.sh pytest -q`,
+bit-exact `route_parity.sh` parity on both 1,920- (`vdp=373BEA16`) and 2,580-frame
+(`vdp=0CC2B1CC`) routes, `BENCH_VERIFY=1` lockstep digest `283C8AA5` (`0` tile
+mismatches), clean playable boot in muted Mednafen (`playable.2lnJ4N`), and
+paced Mednafen speeds: `boot 99.4%`, `title 99.7%`, `stage1 99.9%`, `load 98.2%`,
+`busy 100.0%`, and `combat 99.5%`. Details in
+[EXP-0026](research/experiments/EXP-0026/README.md).

@@ -36,6 +36,10 @@ static vdp1_cmdt_t s_cmdts[MAX_VDP1_SPRITE_CMDS + 3] __aligned(32);
 volatile uint16_t saturn_video_convert_end_frt;
 static uint8_t s_sat_order[MAX_MD_SAT];
 static uint8_t s_prev_reg[24];
+static uint32_t s_map_dirty[64];
+static bool s_has_map_dirty;
+static bool s_nbg3_cleared;
+static bool s_nbg3_has_win;
 static bool s_force_full_sync;
 static bool s_display_on;
 /* Commands in s_cmdts while it matches the sprite table; 0 when stale. */
@@ -225,6 +229,10 @@ saturn_video_init(void)
     vdp1_cmdt_end_set(&s_cmdts[2]);
 
     memset(s_prev_reg, 0, sizeof(s_prev_reg));
+    memset(s_map_dirty, 0, sizeof(s_map_dirty));
+    s_has_map_dirty = false;
+    s_nbg3_cleared = false;
+    s_nbg3_has_win = false;
     s_force_full_sync = true;
     s_display_on = false;
     s_sprite_cmds = 0u;
@@ -254,6 +262,8 @@ sync_dirty_tiles(md_vdp_t *vdp)
         if (mask == 0u) {
             continue;
         }
+        s_map_dirty[word_idx] |= mask;
+        s_has_map_dirty = true;
         vdp->dirty_tiles[word_idx] = 0u;
         for (uint32_t bit = 0u; mask != 0u; bit++, mask >>= 1) {
             if ((mask & 1u) == 0u) {
@@ -446,9 +456,6 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
     const uint32_t blank_b0 = pnd_2word(B0_BLANK_ADDR, 0u, false, false);
     const uint32_t blank_b1 = pnd_2word(B1_BLANK_ADDR, 0u, false, false);
 
-    const uint16_t w_mask = (uint16_t)(plane_w - 1u);
-    const uint16_t h_mask = (uint16_t)(plane_h - 1u);
-
     if (!update_b && range_dirty(dirty, ntbb, plane_bytes)) {
         update_plane_dirty(vdp, dirty, false, ntbb, plane_w, plane_h, blank_b1);
     }
@@ -456,43 +463,50 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
         update_plane_dirty(vdp, dirty, true, ntab, plane_w, plane_h, blank_b0);
     }
 
+    const uint16_t tile_rows = plane_h < 64u ? plane_h : 64u;
+    const uint16_t tile_cols = plane_w < 64u ? plane_w : 64u;
+
     if (update_b) {
-        for (uint16_t cy = 0u; cy < 64u; cy++) {
-            const uint16_t md_cy = cy & h_mask;
+        for (uint16_t md_cy = 0u; md_cy < tile_rows; md_cy++) {
             const uint16_t row_off = (uint16_t)(md_cy * plane_w);
-            const uint16_t dst_row = (uint16_t)(cy << 6);
-            for (uint16_t cx = 0u; cx < 64u; cx++) {
-                const uint16_t md_off = (uint16_t)((row_off + (cx & w_mask)) << 1);
+            for (uint16_t md_cx = 0u; md_cx < tile_cols; md_cx++) {
+                const uint16_t md_off = (uint16_t)((row_off + md_cx) << 1);
                 const uint16_t b_entry = read_vram_word(vdp, (uint16_t)(ntbb + md_off));
-                nbg1[dst_row | cx] = pnd_2word(
+                const uint32_t b_pnd = pnd_2word(
                     B1_CHARS_ADDR + ((uint32_t)(b_entry & 0x07FFu) << 5),
                     (uint8_t)((b_entry >> 13) & 0x03u),
                     (b_entry & 0x1000u) != 0u,
                     (b_entry & 0x0800u) != 0u);
+                for (uint16_t cy = md_cy; cy < 64u; cy = (uint16_t)(cy + plane_h)) {
+                    const uint16_t dst_row = (uint16_t)(cy << 6);
+                    for (uint16_t cx = md_cx; cx < 64u; cx = (uint16_t)(cx + plane_w)) {
+                        nbg1[dst_row | cx] = b_pnd;
+                    }
+                }
             }
         }
     }
 
     if (update_a) {
-        for (uint16_t cy = 0u; cy < 64u; cy++) {
-            const uint16_t md_cy = cy & h_mask;
+        for (uint16_t md_cy = 0u; md_cy < tile_rows; md_cy++) {
             const uint16_t row_off = (uint16_t)(md_cy * plane_w);
-            const uint16_t dst_row = (uint16_t)(cy << 6);
-            for (uint16_t cx = 0u; cx < 64u; cx++) {
-                const uint16_t dst_idx = (uint16_t)(dst_row | cx);
-                const uint16_t md_off = (uint16_t)((row_off + (cx & w_mask)) << 1);
+            for (uint16_t md_cx = 0u; md_cx < tile_cols; md_cx++) {
+                const uint16_t md_off = (uint16_t)((row_off + md_cx) << 1);
                 const uint16_t a_entry = read_vram_word(vdp, (uint16_t)(ntab + md_off));
                 const uint32_t a_pnd = pnd_2word(
                     B0_CHARS_ADDR + ((uint32_t)(a_entry & 0x07FFu) << 5),
                     (uint8_t)((a_entry >> 13) & 0x03u),
                     (a_entry & 0x1000u) != 0u,
                     (a_entry & 0x0800u) != 0u);
-                if (a_entry & 0x8000u) {
-                    nbg0[dst_idx] = blank_b0;
-                    nbg2[dst_idx] = a_pnd;
-                } else {
-                    nbg0[dst_idx] = a_pnd;
-                    nbg2[dst_idx] = blank_b0;
+                const uint32_t p0 = (a_entry & 0x8000u) ? blank_b0 : a_pnd;
+                const uint32_t p2 = (a_entry & 0x8000u) ? a_pnd : blank_b0;
+                for (uint16_t cy = md_cy; cy < 64u; cy = (uint16_t)(cy + plane_h)) {
+                    const uint16_t dst_row = (uint16_t)(cy << 6);
+                    for (uint16_t cx = md_cx; cx < 64u; cx = (uint16_t)(cx + plane_w)) {
+                        const uint16_t dst_idx = (uint16_t)(dst_row | cx);
+                        nbg0[dst_idx] = p0;
+                        nbg2[dst_idx] = p2;
+                    }
                 }
             }
         }
@@ -530,24 +544,35 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
     }
 
     if (update_w) {
-        for (uint16_t cy = 0u; cy < 64u; cy++) {
-            const bool in_win_v = (cy < 28u) && (win_down ? (cy >= win_vp) : (cy < win_vp));
-            const uint16_t dst_row = (uint16_t)(cy << 6);
-            for (uint16_t cx = 0u; cx < 64u; cx++) {
-                const uint16_t dst_idx = (uint16_t)(dst_row | cx);
-                const bool in_win_h = (cx < 40u) && (win_right ? (cx >= win_hp) : (cx < win_hp));
-                if ((cy < 28u && cx < win_w) && (in_win_v || in_win_h)) {
-                    const uint16_t w_off = (uint16_t)(((cy * win_w) + cx) << 1);
-                    const uint16_t w_entry = read_vram_word(vdp, (uint16_t)(ntwb + w_off));
-                    nbg3[dst_idx] = pnd_2word(
-                        B1_CHARS_ADDR + ((uint32_t)(w_entry & 0x07FFu) << 5),
-                        (uint8_t)((w_entry >> 13) & 0x03u),
-                        (w_entry & 0x1000u) != 0u,
-                        (w_entry & 0x0800u) != 0u);
-                } else {
-                    nbg3[dst_idx] = blank_b1;
+        const bool has_win = win_down || win_vp != 0u || win_right || win_hp != 0u;
+#ifndef SATURN_VIDEO_FULL_SYNC
+        if (!s_nbg3_cleared || has_win || s_nbg3_has_win) {
+            const uint16_t rows = s_nbg3_cleared ? 28u : 64u;
+#else
+        {
+            const uint16_t rows = 64u;
+#endif
+            for (uint16_t cy = 0u; cy < rows; cy++) {
+                const bool in_win_v = (cy < 28u) && (win_down ? (cy >= win_vp) : (cy < win_vp));
+                const uint16_t dst_row = (uint16_t)(cy << 6);
+                for (uint16_t cx = 0u; cx < 64u; cx++) {
+                    const uint16_t dst_idx = (uint16_t)(dst_row | cx);
+                    const bool in_win_h = (cx < 40u) && (win_right ? (cx >= win_hp) : (cx < win_hp));
+                    if ((cy < 28u && cx < win_w) && (in_win_v || in_win_h)) {
+                        const uint16_t w_off = (uint16_t)(((cy * win_w) + cx) << 1);
+                        const uint16_t w_entry = read_vram_word(vdp, (uint16_t)(ntwb + w_off));
+                        nbg3[dst_idx] = pnd_2word(
+                            B1_CHARS_ADDR + ((uint32_t)(w_entry & 0x07FFu) << 5),
+                            (uint8_t)((w_entry >> 13) & 0x03u),
+                            (w_entry & 0x1000u) != 0u,
+                            (w_entry & 0x0800u) != 0u);
+                    } else {
+                        nbg3[dst_idx] = blank_b1;
+                    }
                 }
             }
+            s_nbg3_cleared = true;
+            s_nbg3_has_win = has_win;
         }
     }
 
@@ -695,9 +720,6 @@ saturn_video_sync(md_vdp_t *vdp)
 void
 saturn_video_present(md_vdp_t *vdp)
 {
-    uint32_t dirty_before[64];
-    memcpy(dirty_before, vdp->dirty_tiles, sizeof(dirty_before));
-
     if (vdp->cram_dirty) {
         sync_cram(vdp);
     }
@@ -714,7 +736,7 @@ saturn_video_present(md_vdp_t *vdp)
 #ifdef SATURN_VIDEO_FULL_SYNC
         const bool force_full = true; /* reference mode for EXP-0022 checks */
 #else
-        const bool force_full = s_force_full_sync || !s_display_on;
+        const bool force_full = s_force_full_sync;
 #endif
         s_force_full_sync = false;
         /*
@@ -724,7 +746,11 @@ saturn_video_present(md_vdp_t *vdp)
          */
         const bool sprites_stale = force_full || s_sprite_cmds == 0u || vdp->sat_dirty ||
             vdp->reg[5] != s_prev_reg[5] || vdp->reg[12] != s_prev_reg[12];
-        sync_nametables_and_scroll(vdp, dirty_before, force_full);
+        sync_nametables_and_scroll(vdp, s_map_dirty, force_full);
+        if (s_has_map_dirty) {
+            memset(s_map_dirty, 0, sizeof(s_map_dirty));
+            s_has_map_dirty = false;
+        }
         if (sprites_stale) {
             s_sprite_cmds = build_vdp1_sprites(vdp);
             vdp->sat_dirty = false;
@@ -744,7 +770,6 @@ saturn_video_present(md_vdp_t *vdp)
         if (s_display_on) {
             vdp2_scrn_display_clear();
             s_display_on = false;
-            s_force_full_sync = true;
         }
     }
 

@@ -317,3 +317,20 @@ multiplies. See [EXP-0025](../research/experiments/EXP-0025/README.md).
 The SoR1 World boot checksum runs inside a refresh in Mednafen when the
 translator batches sixteen ROM words. Frame 20 fell from 8,476 to 1,013
 CPU ticks with unchanged per-frame host traces ([EXP-0026](../research/experiments/EXP-0026/README.md)).
+
+## D-030 — Transfer kernels, extended AOT coverage, division translation, and direct VDP2 map fast paths bring boot, stage load, and Stage 1 combat to 98.2–100.0%
+
+**Host and Saturn emulator.** Expanding the AOT profile across boot, Stage 1,
+and combat traces (`2,567` entry points), splitting `BasicBlock`s at kernel
+`NEXT()` exit points, translating `DIVU.W`/`DIVS.W` with exact cycle timing,
+batching decompression/DMA/YM2612 busy-poll/plane-strip/column-metatile paths
+in [EXP-0026](../research/experiments/EXP-0026/README.md), and optimizing direct
+VDP2 map/window sync brought every measured paced window in Mednafen to
+98.2–100.0% (`boot 99.4%`, `title 99.7%`, `stage1 99.9%`, `load 98.2%`,
+`busy 100.0%`, `combat 99.5%` with `step>3507 = 1`), with exact 1,920- and
+2,580-frame host parity (`vdp=373BEA16`, `vdp=0CC2B1CC`) and `BENCH_VERIFY=1`
+lockstep Saturn parity (`0` tile store mismatches, frame digest `283C8AA5`).
+A 64 KiB Low WRAM nametable shadow (`0x00240000`) regressed boot (`99.1% ->
+98.6%`) and combat conversion (`104 -> 113` ticks) because the SH-2 data cache
+is write-through, so shadow writes stall on the 16-bit Low WRAM bus; direct
+VDP2 VRAM writes with per-tile PND hoisting and `NBG3` blank skip won instead.
