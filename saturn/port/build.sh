@@ -90,9 +90,9 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
     --env SOUND="${SOUND:-}" \
-    --env BENCH_VERIFY="${BENCH_VERIFY:-0}" \
+    --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     "$sdk_image" /bin/sh -ec '
-        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
+        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c /src/bench_check.inc .
         cp /src/saturn_sound.h /src/saturn_sound.c /audio/ym_scsp.h /audio/ym_scsp.c /audio/scsp_seq68k.inc .
         if [ "$PROFILE_WRAM" = 1 ]; then
             cp /src/frame_timing.c .

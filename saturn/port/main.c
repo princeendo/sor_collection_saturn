@@ -379,6 +379,26 @@ bench_dump_write(unsigned frames, const uint32_t totals[6])
 }
 #endif
 
+#ifdef BENCH_CHECK
+/*
+ * BENCH_CHECK=1 compares a checksum of the work RAM every BENCH_CHECK_EVERY
+ * frames with the host route's (tools/saturn/bench_check.py) and reports the
+ * first frame that differs (EXP-0034).
+ */
+#include "bench_check.inc"
+
+static uint32_t
+bench_wram_checksum(const uint8_t *ram)
+{
+    const uint32_t *const words = (const uint32_t *)(const void *)ram;
+    uint32_t s = 0u;
+    for (unsigned i = 0; i < MD_WRAM_SIZE / 4u; i++) {
+        s = ((s << 1) | (s >> 31)) ^ words[i];
+    }
+    return s;
+}
+#endif
+
 static void
 bench_run(md_system_t *sys)
 {
@@ -392,6 +412,12 @@ bench_run(md_system_t *sys)
     uint32_t video_seq = UINT32_C(2166136261);
 #ifdef BENCH_DUMP
     memset(s_dump, 0, BENCH_DUMP_BYTES);
+#endif
+#ifdef BENCH_CHECK
+    unsigned check_first_bad = 0u;
+    unsigned check_bad = 0u;
+    unsigned check_done = 0u;
+    uint32_t check_got = 0u;
 #endif
 #ifdef BENCH_PACED
     pace_t pace;
@@ -462,6 +488,19 @@ bench_run(md_system_t *sys)
 #endif
             }
 #endif
+#ifdef BENCH_CHECK
+            if (frame % BENCH_CHECK_EVERY == 0u &&
+                frame / BENCH_CHECK_EVERY <= BENCH_CHECK_COUNT) {
+                const uint32_t sum = bench_wram_checksum(wram);
+                check_done++;
+                if (sum != k_bench_check[frame / BENCH_CHECK_EVERY - 1u]) {
+                    if (check_bad++ == 0u) {
+                        check_first_bad = frame;
+                        check_got = sum;
+                    }
+                }
+            }
+#endif
             if (frame == k_window_end[w]) {
                 win->vblanks = g_vblank_count - vblank_start;
                 vblank_start = g_vblank_count;
@@ -530,6 +569,17 @@ bench_run(md_system_t *sys)
         (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
         (unsigned long)video_digest, (unsigned long)tile_mismatches,
         (unsigned long)video_seq);
+#ifdef BENCH_CHECK
+    /* Short lines: the final frame's sprites cover the right half. */
+    dbgio_printf("  REGION %02X\n  CHECKS %u\n", sys->region_reg, check_done);
+    if (check_bad == 0u) {
+        dbgio_printf("  ALL OK\n");
+    } else {
+        dbgio_printf("  BAD %u\n  FIRST %u\n  GOT %08lX\n  WANT %08lX\n", check_bad,
+            check_first_bad, (unsigned long)check_got,
+            (unsigned long)k_bench_check[check_first_bad / BENCH_CHECK_EVERY - 1u]);
+    }
+#endif
     dbgio_flush();
     for (;;) {
         vdp2_sync();

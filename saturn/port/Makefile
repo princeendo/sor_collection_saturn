@@ -29,6 +29,9 @@ endif
 ifeq ($(BENCH_PACED),1)
 SH_CFLAGS += -DBENCH_PACED
 endif
+ifeq ($(BENCH_CHECK),1)
+SH_CFLAGS += -DBENCH_CHECK
+endif
 ifeq ($(BENCH_VERIFY),1)
 SH_CFLAGS += -DBENCH_VERIFY
 endif
