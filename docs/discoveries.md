@@ -348,3 +348,17 @@ refreshes of catch-up, the 2,580-frame paced route runs at `boot 100.2%`,
 `combat 100.0%` in Mednafen. Emulation totals and digests were unchanged,
 with 0 tile mismatches. Counted by VBlank interrupt (`SBD4` dumps), every window used exactly one refresh per frame (`boot 360/360` through `combat 660/660`). One refresh is about 3,507.09 FRT/128 ticks, not 3,507, so the older tick-based figure reads about 0.003% low. Each window displays 1–3 fewer frames than before.
 See [EXP-0027](../research/experiments/EXP-0027/README.md).
+
+## D-032 — Unmodified ymfm YM2612 synthesis needs about 11 SH-2s
+
+**Host and Saturn emulator.** The game's YM2612, PSG and modelled DAC
+writes were replayed through ymfm (BSD-3-Clause) and a project SN76489. The
+result tracks Genesis Plus GX on the route: loudness r = 0.986. On the
+master SH-2 in Mednafen, 120 combat frames cost 39,731 ticks per frame for
+FM (11.3 refreshes) and 4,404 for the PSG (1.26). Mixing and sound RAM
+writes cost 0.17 refreshes. The Saturn samples matched the host digest
+`B820BA8D`. Real-time FM needs about a 15× cheaper core, for example a lower
+output rate, skipping silent operators and code that fits the cache, or
+SCSP FM register translation. See
+[EXP-0028](../research/experiments/EXP-0028/README.md).
+

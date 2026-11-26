@@ -17,6 +17,8 @@ static unsigned video_calls;
 static bool capture_ok;
 static bool dump_state;
 static FILE *wram_trace;
+/* --audio FILE: the core's interleaved 16-bit stereo output, raw (EXP-0028). */
+static FILE *audio_out;
 
 static bool
 environment(unsigned command, void *data)
@@ -100,7 +102,10 @@ video_refresh(const void *pixels, unsigned width, unsigned height, size_t pitch)
 static size_t
 audio_batch(const int16_t *samples, size_t count)
 {
-    (void)samples;
+    if (audio_out != NULL && fwrite(samples, 2u * sizeof(int16_t), count, audio_out) != count) {
+        perror("audio");
+        exit(EXIT_FAILURE);
+    }
     return count;
 }
 
@@ -261,6 +266,13 @@ main(int argc, char **argv)
         } else if (strcmp(argv[arg_offset], "--wram-trace") == 0 && arg_offset + 1 < argc) {
             wram_trace_path = argv[arg_offset + 1];
             arg_offset += 2;
+        } else if (strcmp(argv[arg_offset], "--audio") == 0 && arg_offset + 1 < argc) {
+            audio_out = fopen(argv[arg_offset + 1], "wb");
+            if (audio_out == NULL) {
+                perror(argv[arg_offset + 1]);
+                return EXIT_FAILURE;
+            }
+            arg_offset += 2;
         } else {
             fprintf(stderr, "Unknown option: %s\n", argv[arg_offset]);
             return EXIT_FAILURE;
@@ -269,7 +281,7 @@ main(int argc, char **argv)
     if (argc - arg_offset < 4 ||
         (strcmp(argv[arg_offset], "ntsc-u") != 0 && strcmp(argv[arg_offset], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--dump-state] [--wram-trace FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--dump-state] [--wram-trace FILE] [--audio FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -330,6 +342,10 @@ main(int argc, char **argv)
     }
     retro_unload_game();
     retro_deinit();
+    if (audio_out != NULL && fclose(audio_out) != 0) {
+        perror("audio");
+        return EXIT_FAILURE;
+    }
     if (wram_trace != NULL && fclose(wram_trace) != 0) {
         perror(wram_trace_path);
         ok = false;

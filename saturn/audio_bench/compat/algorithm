@@ -1,0 +1,10 @@
+#pragma once
+#include <stddef.h>
+namespace std {
+template <typename T> constexpr const T &min(const T &a, const T &b) { return b < a ? b : a; }
+template <typename T> constexpr const T &max(const T &a, const T &b) { return a < b ? b : a; }
+template <typename It, typename N, typename T> It fill_n(It first, N count, const T &value) {
+    for (N i = 0; i < count; i++) *first++ = value;
+    return first;
+}
+}  // namespace std

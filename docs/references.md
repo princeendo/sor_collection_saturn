@@ -56,6 +56,18 @@ Record cartridge identities and provenance in the [source catalog](../references
   [libretro API header](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/libretro/libretro-common/include/libretro.h)
   in that checkout. The project does not vendor the header or core.
 
+- [ymfm](https://github.com/aaronsgiles/ymfm/tree/81aec25ccbb98f4873a255f7551ac4dadac59b4a)
+  at revision `81aec25ccbb98f4873a255f7551ac4dadac59b4a`,
+  [BSD-3-Clause](https://github.com/aaronsgiles/ymfm/blob/81aec25ccbb98f4873a255f7551ac4dadac59b4a/LICENSE).
+  The checkout is kept untracked at `local/vendor-src/ymfm` and compiled
+  without source changes. These files use it: the host renderer
+  `tools/audio/render_sound.cpp`, the host benchmark build
+  `tools/audio/audio_bench_host.cpp`, and the Saturn audio cost benchmark
+  `saturn/audio_bench/`. That benchmark supplies minimal C++ header shims in
+  `saturn/audio_bench/compat/`, and `saturn/audio_bench/build.sh` checks the
+  revision ([EXP-0028](../research/experiments/EXP-0028/README.md)). A Saturn
+  image built with it carries ymfm's BSD-3-Clause notice requirements.
+
 - [Emir](https://docs.libretro.com/library/ymir/) 0.4.0, GPL-3.0, macOS
   arm64 Libretro buildbot binary used as shipped. The independent
   frame-step frontend shares the above MIT-licensed libretro API header.

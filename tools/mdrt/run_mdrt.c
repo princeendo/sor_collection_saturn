@@ -121,6 +121,69 @@ load_rom(const char *path, uint32_t *out_size)
     return buf;
 }
 
+#ifdef MDRT_SOUND_LOG
+/*
+ * Sound event log for EXP-0028: YM2612 port writes (ports 0-3) and SN76489
+ * writes (port 4) as the bus makes them, merged each frame with the modelled
+ * DAC writes (port 5, the value the Z80 driver writes to register $2A).
+ */
+typedef struct {
+    int64_t mclk;
+    uint32_t seq;
+    uint8_t port;
+    uint8_t value;
+} sound_event_t;
+
+static sound_event_t *g_sound;
+static size_t g_sound_count;
+static size_t g_sound_cap;
+
+static void sound_push(int64_t mclk, uint8_t port, uint8_t value) {
+    if (g_sound_count == g_sound_cap) {
+        g_sound_cap = g_sound_cap ? 2u * g_sound_cap : 4096u;
+        g_sound = realloc(g_sound, g_sound_cap * sizeof(*g_sound));
+        if (g_sound == NULL) {
+            fputs("Out of memory logging sound\n", stderr);
+            exit(EXIT_FAILURE);
+        }
+    }
+    g_sound[g_sound_count] = (sound_event_t){ mclk, (uint32_t)g_sound_count, port, value };
+    g_sound_count++;
+}
+
+void mdrt_sound_write(const md_system_t *sys, uint8_t port, uint8_t value) {
+    sound_push(md_system_abs_mclk(sys), port, value);
+}
+
+static int sound_cmp(const void *a, const void *b) {
+    const sound_event_t *x = a;
+    const sound_event_t *y = b;
+    if (x->mclk != y->mclk) return x->mclk < y->mclk ? -1 : 1;
+    /* Same time: bus writes before DAC writes, otherwise in arrival order. */
+    const int xd = x->port == 5u;
+    const int yd = y->port == 5u;
+    if (xd != yd) return xd - yd;
+    return x->seq < y->seq ? -1 : (x->seq > y->seq ? 1 : 0);
+}
+
+/* Append this frame's DAC writes, then write all events in time order. */
+static void sound_flush(md_system_t *sys, FILE *out) {
+    md_dac_write_t writes[512];
+    size_t n;
+    while ((n = md_system_dac_drain(sys, writes, 512u)) != 0u) {
+        for (size_t w = 0; w < n; w++) {
+            sound_push(writes[w].mclk, 5u, writes[w].value);
+        }
+    }
+    qsort(g_sound, g_sound_count, sizeof(*g_sound), sound_cmp);
+    for (size_t i = 0; i < g_sound_count; i++) {
+        fprintf(out, "%lld %u %02X\n", (long long)g_sound[i].mclk,
+                g_sound[i].port, g_sound[i].value);
+    }
+    g_sound_count = 0;
+}
+#endif
+
 #ifdef MDRT_TRACE_HOOK
 /*
  * Instruction trace for EXP-0019: with MDRT_TRACE_FILE, MDRT_TRACE_FIRST and
@@ -151,6 +214,7 @@ main(int argc, char **argv)
     const char *wram_trace_path = NULL;
     const char *dac_log_path = NULL;
     const char *frame_stats_path = NULL;
+    const char *sound_log_path = NULL;
     bool cpu_trace = false;
     for (;;) {
         if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
@@ -163,6 +227,10 @@ main(int argc, char **argv)
             argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--frame-stats") == 0) {
             frame_stats_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--sound-log") == 0) {
+            sound_log_path = argv[2];
             argc -= 2;
             argv += 2;
         } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
@@ -198,6 +266,23 @@ main(int argc, char **argv)
               "aot_insns,idle_insns,step_insns,vdp_data,vdp_ctrl,vdp_active,dma_bytes\n", frame_stats);
 #else
         fputs("--frame-stats needs a -DMDRT_PROFILE build\n", stderr);
+        return EXIT_FAILURE;
+#endif
+    }
+    FILE *sound_log = NULL;
+    if (sound_log_path != NULL) {
+#ifdef MDRT_SOUND_LOG
+        if (dac_log_path != NULL) {
+            fputs("--sound-log and --dac-log both drain the DAC writes\n", stderr);
+            return EXIT_FAILURE;
+        }
+        sound_log = fopen(sound_log_path, "w");
+        if (sound_log == NULL) {
+            perror(sound_log_path);
+            return EXIT_FAILURE;
+        }
+#else
+        fputs("--sound-log needs a -DMDRT_SOUND_LOG build\n", stderr);
         return EXIT_FAILURE;
 #endif
     }
@@ -314,6 +399,11 @@ main(int argc, char **argv)
                 fprintf(stderr, " %llu %llu\n", (unsigned long long)sys->cpu.cycles,
                         (unsigned long long)sys->cpu.instructions);
             }
+#ifdef MDRT_SOUND_LOG
+            if (sound_log != NULL) {
+                sound_flush(sys, sound_log);
+            }
+#endif
             if (dac_log != NULL) {
                 /*
                  * Modelled DAC writes as "FRAME MCLK VALUE", frames 1-based;
@@ -390,6 +480,10 @@ main(int argc, char **argv)
 #endif
     if (frame_stats != NULL && fclose(frame_stats) != 0) {
         perror(frame_stats_path);
+        ok = false;
+    }
+    if (sound_log != NULL && fclose(sound_log) != 0) {
+        perror(sound_log_path);
         ok = false;
     }
     if (dac_log != NULL && fclose(dac_log) != 0) {

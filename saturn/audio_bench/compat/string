@@ -1,0 +1,23 @@
+#pragma once
+#include <stdlib.h>
+#include <string.h>
+namespace std {
+class string {
+public:
+    string() : s_(dup("")) {}
+    string(const char *s) : s_(dup(s)) {}
+    string(const string &o) : s_(dup(o.s_)) {}
+    string &operator=(const string &o) { if (this != &o) { free(s_); s_ = dup(o.s_); } return *this; }
+    ~string() { free(s_); }
+    const char *c_str() const { return s_; }
+    size_t size() const { return strlen(s_); }
+private:
+    static char *dup(const char *s) {
+        const size_t n = strlen(s) + 1;
+        char *d = static_cast<char *>(malloc(n));
+        if (d != nullptr) memcpy(d, s, n);
+        return d;
+    }
+    char *s_;
+};
+}  // namespace std

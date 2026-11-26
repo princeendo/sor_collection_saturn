@@ -1,0 +1,11 @@
+#pragma once
+#include <stddef.h>
+namespace std {
+template <typename T, size_t N> struct array {
+    T elems[N];
+    T &operator[](size_t i) { return elems[i]; }
+    const T &operator[](size_t i) const { return elems[i]; }
+    constexpr size_t size() const { return N; }
+    T *data() { return elems; }
+};
+}  // namespace std

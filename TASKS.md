@@ -53,3 +53,7 @@ design decisions are recorded in [architecture.md](docs/architecture.md) (sectio
 7); generic user-patchable custom slots remain a post-v1 stretch goal.
 
 PORT-001 speed checkpoints continue in [EXP-0027](research/experiments/EXP-0027/README.md).
+[EXP-0028](research/experiments/EXP-0028/README.md) measured audio synthesis.
+Unmodified ymfm YM2612 at 53 kHz plus the PSG takes 12.7 refreshes of one
+SH-2 per guest frame, so real-time FM needs a cache-sized lower-rate core or
+SCSP FM translation before the slave SH-2's time is shared out.

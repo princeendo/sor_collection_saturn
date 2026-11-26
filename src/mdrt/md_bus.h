@@ -97,6 +97,14 @@ void md_system_step_frame(md_system_t *sys);
 int64_t md_system_frame_mclk(const md_system_t *sys);
 /* Master clocks since power-on (frame_count whole frames plus the above). */
 int64_t md_system_abs_mclk(const md_system_t *sys);
+#ifdef MDRT_SOUND_LOG
+/*
+ * Debug builds only (EXP-0028): called for each YM2612 port write (port 0-3)
+ * and SN76489 write (MDRT_SOUND_PSG), at md_system_abs_mclk time.
+ */
+enum { MDRT_SOUND_PSG = 4 };
+void mdrt_sound_write(const md_system_t *sys, uint8_t port, uint8_t value);
+#endif
 /* Emit the DAC writes due before the end of the last completed frame. */
 size_t md_system_dac_drain(md_system_t *sys, md_dac_write_t *out, size_t cap);
 

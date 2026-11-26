@@ -1,0 +1,29 @@
+#pragma once
+#include <stddef.h>
+#include <stdlib.h>
+namespace std {
+template <typename T> class vector {
+public:
+    vector() : d_(nullptr), n_(0), cap_(0) {}
+    vector(const vector &) = delete;
+    vector &operator=(const vector &) = delete;
+    ~vector() { free(d_); }
+    size_t size() const { return n_; }
+    bool empty() const { return n_ == 0; }
+    T &operator[](size_t i) { return d_[i]; }
+    const T &operator[](size_t i) const { return d_[i]; }
+    void push_back(const T &v) { reserve(n_ + 1); d_[n_++] = v; }
+    void resize(size_t n) { reserve(n); for (size_t i = n_; i < n; i++) d_[i] = T(); n_ = n; }
+private:
+    void reserve(size_t n) {
+        if (n <= cap_) return;
+        size_t c = cap_ ? 2 * cap_ : 16;
+        while (c < n) c *= 2;
+        d_ = static_cast<T *>(realloc(d_, c * sizeof(T)));
+        cap_ = c;
+    }
+    T *d_;
+    size_t n_;
+    size_t cap_;
+};
+}  // namespace std

@@ -446,3 +446,19 @@ Continued EXP-0027 with per-frame cost work:
   `CC2C4631` in both modes), but it dropped 30 frames against 29. It was
   reverted and recorded as a negative result.
 
+## 2026-11-25 — SESSION-0029
+
+Ran [EXP-0028](research/experiments/EXP-0028/README.md) to cost audio
+synthesis before assigning the slave SH-2.
+
+- Added a compile-time sound event hook (`MDRT_SOUND_LOG`) and
+  `run_mdrt --sound-log`. Its counts match the emulator's YM, PSG and DAC
+  totals, and host parity is unchanged.
+- Added `--audio` to the Genesis Plus GX frame-step frontend, a ymfm-based
+  host renderer, a project SN76489 and a comparison tool. The rendering tracks
+  the reference: loudness r = 0.986 over the route, 0.818 in combat.
+- Built `saturn/audio_bench`, which runs ymfm unmodified through C++ header
+  shims. Its samples matched the host digest `B820BA8D`. Per guest frame:
+  FM 11.33 refreshes, PSG 1.26, mixing and sound RAM writes 0.17.
+- Real-time FM needs a cache-sized lower-rate core or SCSP FM translation.
+
