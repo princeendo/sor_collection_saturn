@@ -1643,7 +1643,9 @@ void m68k_reset(m68k_t *cpu) {
     uint32_t saved_refresh_period = cpu->refresh_period;
     uint32_t saved_subcycle_units = cpu->subcycle_units;
     bool saved_irq_on_run_only = cpu->irq_on_run_only;
+    uint8_t saved_timing = cpu->timing;
     memset(cpu, 0, sizeof(*cpu));
+    cpu->timing = saved_timing;
     cpu->irq_on_run_only = saved_irq_on_run_only;
     cpu->bus = saved_bus;
     cpu->aot_run = saved_aot;
@@ -1662,6 +1664,46 @@ void m68k_set_irq(m68k_t *cpu, uint8_t level) {
 
 void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn) {
     cpu->aot_run = fn;
+}
+
+void m68k_set_timing(m68k_t *cpu, m68k_timing_t mode) {
+    cpu->timing = (uint8_t)mode;
+    if (mode != M68K_TIMING_EXACT) {
+        cpu->refresh_period = 0u;
+    }
+    cpu->bulk_base = m68k_now(cpu);
+    cpu->bulk_carry = 0u;
+}
+
+uint32_t m68k_bulk_settle(m68k_t *cpu, uint64_t now) {
+    uint64_t elapsed = now - cpu->bulk_base + cpu->bulk_carry;
+    uint32_t delay = 2u * (uint32_t)(elapsed / M68K_BULK_PERIOD);
+    cpu->bulk_carry = (uint32_t)(elapsed % M68K_BULK_PERIOD);
+    cpu->bulk_base = now + delay;
+    cpu->delay_cycles_total += delay;
+    return delay;
+}
+
+uint32_t m68k_bulk_budget(const m68k_t *cpu, uint32_t remaining) {
+    const uint32_t c = cpu->bulk_carry;
+    /* f(n) is the settled time after n instruction cycles; it never decreases. */
+#define BULK_SETTLED(n) ((uint64_t)(n) + 2u * (((uint64_t)(n) + c) / M68K_BULK_PERIOD))
+    uint32_t n = (uint32_t)((uint64_t)remaining * M68K_BULK_PERIOD / (M68K_BULK_PERIOD + 2u));
+    while (BULK_SETTLED(n) < remaining) {
+        n++;
+    }
+    while (n > 0u && BULK_SETTLED(n - 1u) >= remaining) {
+        n--;
+    }
+#undef BULK_SETTLED
+    return n;
+}
+
+/* Time the CPU spends halted or stopped earns no bulk delay. */
+static inline void bulk_skip(m68k_t *cpu, uint64_t span) {
+    if (cpu->timing != M68K_TIMING_EXACT) {
+        cpu->bulk_base += span;
+    }
 }
 
 static inline bool m68k_irq_ready(const m68k_t *cpu) {
@@ -1789,6 +1831,7 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
     }
     uint32_t total_cyc = 0u;
     uint32_t insns = 0u;
+    uint32_t delays = 0u;
     while (total_cyc < remaining) {
         if (next == 0u) {
             /* Iterations whose TST and branch both start before limit. */
@@ -1835,6 +1878,7 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
             if (repeats > 0u && follow[follow[next]] == next) {
                 total_cyc += repeats * cycle_t;
                 insns += repeats * cycle_i;
+                delays += repeats * ((follow[next] != next) ? 2u : 1u);
                 /*
                  * The refresh stays due; recheck the budget before taking it.
                  * The deadline is the one the last skipped refresh set.
@@ -1846,6 +1890,7 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
             }
             until_refresh = (int32_t)(total_cyc + cpu->refresh_period);
             c += 2u;
+            delays++;
         }
         total_cyc += c;
         insns++;
@@ -1858,6 +1903,8 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
 
     cpu->cycles += total_cyc;
     cpu->instructions += insns;
+    cpu->delay_cycles_total += 2u * delays;
+    cpu->insn_cycles_total += total_cyc - 2u * delays;
     return total_cyc;
 }
 
@@ -1952,6 +1999,7 @@ uint32_t m68k_step(m68k_t *cpu) {
     }
 
     if (cpu->stopped) {
+        bulk_skip(cpu, 4u);
         cpu->cycles += 4u;
         return 4u;
     }
@@ -1977,6 +2025,7 @@ static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
     if (refresh_check && cpu->refresh_period != 0u && cpu->cycles >= cpu->refresh_at) {
         cpu->refresh_at = cpu->cycles + cpu->refresh_period;
         cpu->cycles += 2u;
+        cpu->delay_cycles_total += 2u;
         refresh = 2u;
     }
 
@@ -2013,6 +2062,7 @@ static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
     if (!cpu->faulted) {
         cpu->instructions++;
         cpu->cycles += cpu->io_cycles + cyc;
+        cpu->insn_cycles_total += cpu->io_cycles + cyc;
     }
     uint32_t io = cpu->io_cycles;
     cpu->io_cycles = 0u;
@@ -2036,6 +2086,7 @@ void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift) {
     if (new_now <= m68k_now(cpu)) {
         return;
     }
+    bulk_skip(cpu, new_now - m68k_now(cpu));
     cpu->io_cycles = (uint32_t)(new_now - cpu->cycles);
     if (cpu->io_in_block) {
         cpu->io_refresh_shift = shift;
@@ -2053,6 +2104,11 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles);
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
     MDRT_PROF_BEGIN(prof_run);
     uint32_t ran = m68k_run_inner(cpu, target_cycles);
+    if (cpu->timing != M68K_TIMING_EXACT) {
+        uint32_t delay = m68k_bulk_settle(cpu, cpu->cycles);
+        cpu->cycles += delay;
+        ran += delay;
+    }
     MDRT_PROF_END(prof_run, MDRT_PROF_RUN);
     return ran;
 }
@@ -2072,12 +2128,22 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         }
         cpu->skip_entry_sample = false;
         if (cpu->stopped) {
-            if (cpu->cycles < end) cpu->cycles = end;
+            if (cpu->cycles < end) {
+                bulk_skip(cpu, end - cpu->cycles);
+                cpu->cycles = end;
+            }
             return (uint32_t)(cpu->cycles - start);
         }
     }
+    /*
+     * In a relaxed mode cpu->cycles is settled time here: multi-instruction
+     * steps get the instruction-cycle budget that reaches the target once
+     * settled, and every step is settled before the loop tests the target.
+     */
+    const bool bulk = cpu->timing != M68K_TIMING_EXACT;
     while (cpu->cycles < end && !cpu->faulted && !cpu->run_break) {
         uint32_t rem = (uint32_t)(end - cpu->cycles);
+        if (bulk) rem = m68k_bulk_budget(cpu, rem);
         uint32_t step = 0u;
         bool irq_now = !cpu->irq_on_run_only && m68k_irq_ready(cpu);
         if (!cpu->stopped && !irq_now) {
@@ -2091,6 +2157,7 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
                 MDRT_PROF_EVENT(MDRT_EV_AOT_INSNS, cpu->instructions - prof_aot_insns);
                 if (cpu->irq_event != 0u) {
                     m68k_service_irq_event(cpu);
+                    if (bulk) cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles);
                     continue;
                 }
             }
@@ -2100,13 +2167,15 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
 #ifdef MDRT_PROFILE
                 const uint64_t prof_idle_insns = cpu->instructions;
 #endif
-                step = try_idle_spin_skip(cpu, (uint32_t)(end - cpu->cycles));
+                step = try_idle_spin_skip(cpu, bulk ? m68k_bulk_budget(cpu, (uint32_t)(end - cpu->cycles))
+                                                    : (uint32_t)(end - cpu->cycles));
                 MDRT_PROF_END(prof_idle, MDRT_PROF_IDLE);
                 MDRT_PROF_EVENT(MDRT_EV_IDLE_INSNS, cpu->instructions - prof_idle_insns);
             }
         }
         if (step == 0u && cpu->stopped && !irq_now) {
             /* A stopped CPU idles until the end of the budget. */
+            bulk_skip(cpu, end - cpu->cycles);
             cpu->cycles = end;
             break;
         }
@@ -2120,6 +2189,7 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
             MDRT_PROF_EVENT(MDRT_EV_STEP_INSNS, cpu->instructions - prof_step_insns);
             if (step == 0u) break;
         }
+        if (bulk) cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles);
     }
     return (uint32_t)(cpu->cycles - start);
 }

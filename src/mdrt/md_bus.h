@@ -101,6 +101,8 @@ bool md_bus_can_write_vram_pairs(const md_system_t *sys, uint32_t ctrl_port,
                                  uint32_t data_port, uint16_t ctrl_hi, uint32_t latest);
 void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,
                               uint16_t ctrl_hi, uint32_t data);
+/* Select the 68000 timing mode: after md_system_init, before the first frame. */
+void md_system_set_timing(md_system_t *sys, m68k_timing_t mode);
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
 void md_system_step_frame(md_system_t *sys);

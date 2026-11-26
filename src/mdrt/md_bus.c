@@ -860,6 +860,11 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
     md_power_on_timing(sys);
 }
 
+void md_system_set_timing(md_system_t *sys, m68k_timing_t mode) {
+    /* A relaxed mode also clears the refresh period md_system_init set. */
+    m68k_set_timing(&sys->cpu, mode);
+}
+
 void md_system_reset(md_system_t *sys) {
     memset(sys->wram, 0, MD_WRAM_SIZE);
     memset(sys->zram, 0, sizeof(sys->zram));

@@ -40,6 +40,16 @@ typedef struct {
     struct md_system_t *fast_md;
 } m68k_bus_t;
 
+/*
+ * Timing modes (EXP-0035). Exact charges the Mega Drive bus refresh at its
+ * deadlines. Bulk and transfer are relaxed modes: refresh_period is 0 and
+ * the refresh is charged in bulk instead, 2 cycles per M68K_BULK_PERIOD
+ * cycles of instruction time (see m68k_bulk_settle). Set the mode once,
+ * after init and before the first run.
+ */
+typedef enum { M68K_TIMING_EXACT = 0, M68K_TIMING_BULK = 1, M68K_TIMING_TRANSFER = 2 } m68k_timing_t;
+enum { M68K_BULK_PERIOD = 128 }; /* instruction cycles per 2-cycle delay; Task 5 may retune */
+
 typedef struct m68k_s m68k_t;
 typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
 
@@ -64,6 +74,19 @@ struct m68k_s {
      */
     uint32_t refresh_period;
     uint64_t refresh_at;
+    /*
+     * Timing mode (m68k_timing_t). In a relaxed mode, bulk_base is the time
+     * up to which the delay is settled (halted and stopped time move it
+     * forward) and bulk_carry the instruction cycles not yet charged.
+     * delay_cycles_total counts the refresh delays the interpreter charges
+     * in any mode, insn_cycles_total the cycles of the instructions it runs
+     * or skips as idle; translated code updates neither.
+     */
+    uint8_t timing;
+    uint64_t bulk_base;
+    uint32_t bulk_carry;
+    uint64_t delay_cycles_total;
+    uint64_t insn_cycles_total;
     /*
      * Bus timing hooks. The current time is cycles + io_cycles: io_cycles
      * holds time not yet folded into cycles (inside an AOT block). Bus code
@@ -111,6 +134,22 @@ void m68k_set_irq(m68k_t *cpu, uint8_t level);
 void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn);
 uint32_t m68k_step(m68k_t *cpu);
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles);
+
+/* Select the timing mode; a relaxed mode also sets refresh_period to 0. */
+void m68k_set_timing(m68k_t *cpu, m68k_timing_t mode);
+/*
+ * Charge the delay owed for instruction cycles run up to absolute cycle
+ * `now`; returns it. The caller adds the result to its time.
+ */
+uint32_t m68k_bulk_settle(m68k_t *cpu, uint64_t now);
+/*
+ * Instruction-cycle budget for a settled CPU that must reach `remaining`
+ * cycles of settled time: the least n with
+ * n + 2 * floor((n + bulk_carry) / M68K_BULK_PERIOD) >= remaining.
+ * Code that runs to this budget, then settles, ends on the same instruction
+ * boundary as the interpreter.
+ */
+uint32_t m68k_bulk_budget(const m68k_t *cpu, uint32_t remaining);
 
 static inline uint64_t m68k_now(const m68k_t *cpu) {
     return cpu->cycles + cpu->io_cycles;
