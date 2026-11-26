@@ -35,13 +35,25 @@ ROUTE_TOTALS = {
     "wram": 0xB1484E6F,
     "vdp2": 0x828B1255,
 }
+COMBAT_ROUTE_TOTALS = {
+    "insns": 29947588,
+    "cycles": 330144588,
+    "wram": 0x20D29C91,
+    "vdp2": 0x61F5428E,
+}
 BASE_FIELDS = ("step", "conv", "total")
 PROFILE_FIELDS = ("run", "aot", "idle", "interp", "vdpw")
 BUDGET_TICKS = 3507
 # Conversion time recorded for a frame that pacing did not show (BENCH_PACED).
 SKIPPED = 0xFFFF
 # Route windows as (name, first frame, last frame), frames 1-based.
-WINDOWS = (("boot", 1, 360), ("title", 361, 1100), ("stage1", 1101, 1920))
+WINDOWS = (
+    ("boot", 1, 360),
+    ("title", 361, 1100),
+    ("stage1", 1101, 1920),
+    ("combat", 1921, 2580),
+)
+SUB_WINDOWS = (("load", 1304, 1357), ("busy", 1693, 1808))
 DEFAULT_TERMS = (
     "aot_insns",
     "step_insns",
@@ -110,7 +122,8 @@ def totals_line(dump: Dump) -> str:
         f"insns {dump.totals['insns']} cycles {dump.totals['cycles']} "
         f"wram {dump.totals['wram']:08X} vdp2 {dump.totals['vdp2']:08X}"
     )
-    same = all(dump.totals[name] == value for name, value in ROUTE_TOTALS.items())
+    expected = COMBAT_ROUTE_TOTALS if len(dump.frames) == 2580 else ROUTE_TOTALS
+    same = all(dump.totals[name] == value for name, value in expected.items())
     verdict = "MATCH" if same else "MISMATCH"
     line = f"totals: {text} -> {verdict} with the reference route"
     if "tiles_bad" in dump.totals:
@@ -201,6 +214,17 @@ def cmd_summary(dump: Dump, budget: int) -> None:
                 f"{sum(values) / len(values):6.0f} {percentile(values, 0.5):6d} "
                 f"{percentile(values, 0.75):6d} {percentile(values, 0.9):6d} "
                 f"{percentile(values, 0.99):6d} {max(values):6d} {over:5d}"
+            )
+    if len(dump.frames) >= 1920:
+        for name, first, last in SUB_WINDOWS:
+            frames = window_frames(first, last, len(dump.frames))
+            shown = [f for f in frames if conv[f] != SKIPPED]
+            refreshes = sum(total[f] for f in frames) / BUDGET_TICKS
+            step_mean = sum(step[f] for f in frames) / len(frames)
+            print(
+                f"{name:7s} {len(frames):6d}  shown {len(shown)}, "
+                f"{refreshes:.0f} refreshes, speed {100.0 * len(frames) / refreshes:.1f}%, "
+                f"step {step_mean:.0f}"
             )
 
 

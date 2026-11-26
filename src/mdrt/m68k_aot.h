@@ -834,6 +834,82 @@ static inline uint32_t aot_mul_time(uint16_t src, bool is_signed) {
     return 38u + 2u * n;
 }
 
+static inline uint32_t aot_divu_time(uint32_t dividend, uint16_t divisor) {
+    if ((dividend >> 16) >= divisor) return 10u;
+    uint32_t hdivisor = (uint32_t)divisor << 16;
+    uint32_t mcycles = 38u;
+    for (int i = 0; i < 15; i++) {
+        uint32_t temp = dividend;
+        dividend <<= 1;
+        if ((temp & 0x80000000u) != 0u) {
+            dividend -= hdivisor;
+        } else {
+            mcycles += 2u;
+            if (dividend >= hdivisor) {
+                dividend -= hdivisor;
+                mcycles--;
+            }
+        }
+    }
+    return mcycles * 2u;
+}
+
+static inline uint32_t aot_divs_time(int32_t dividend, int16_t divisor) {
+    uint32_t mcycles = 6u;
+    if (dividend < 0) mcycles++;
+    uint32_t adividend = (dividend < 0) ? (uint32_t)0u - (uint32_t)dividend : (uint32_t)dividend;
+    uint32_t adivisor = (divisor < 0) ? (uint32_t)(-(int32_t)divisor) : (uint32_t)divisor;
+    if ((adividend >> 16) >= adivisor) return (mcycles + 2u) * 2u;
+    uint32_t aquot = adividend / adivisor;
+    mcycles += 55u;
+    if (divisor >= 0) {
+        if (dividend >= 0) mcycles--;
+        else mcycles++;
+    }
+    for (int i = 0; i < 15; i++) {
+        if ((aquot & 0x8000u) == 0u) mcycles++;
+        aquot <<= 1;
+    }
+    return mcycles * 2u;
+}
+
+AOT_HELPER uint32_t aot_divu(
+    m68k_t *cpu, uint32_t dn, uint16_t divisor, uint32_t *out_div_cyc
+) {
+    uint32_t dividend = cpu->d[dn];
+    *out_div_cyc = aot_divu_time(dividend, divisor);
+    uint32_t q = dividend / divisor;
+    uint32_t r = dividend % divisor;
+    if (q > 0xFFFFu) {
+        cpu->sr = (uint16_t)((cpu->sr & (uint16_t)~AOT_SR_C) | AOT_SR_V);
+        return 0u;
+    }
+    cpu->d[dn] = ((r & 0xFFFFu) << 16) | (q & 0xFFFFu);
+    aot_nz_w(cpu, q);
+    return 1u;
+}
+
+AOT_HELPER void aot_divs(
+    m68k_t *cpu, uint32_t dn, int16_t divisor, uint32_t *out_div_cyc
+) {
+    int32_t dividend = (int32_t)cpu->d[dn];
+    *out_div_cyc = aot_divs_time(dividend, divisor);
+    if (dividend == INT32_MIN && divisor == -1) {
+        cpu->sr = (uint16_t)((cpu->sr & (uint16_t)~AOT_SR_C) | AOT_SR_V);
+        return;
+    }
+    int32_t q = dividend / divisor;
+    int32_t r = dividend % divisor;
+    if (q < -32768 || q > 32767) {
+        cpu->sr = (uint16_t)((cpu->sr & (uint16_t)~AOT_SR_C) | AOT_SR_V);
+        return;
+    }
+    uint16_t q16 = (uint16_t)(int16_t)q;
+    uint16_t r16 = (uint16_t)(int16_t)r;
+    cpu->d[dn] = ((uint32_t)r16 << 16) | q16;
+    aot_nz_w(cpu, q16);
+}
+
 /*
  * Cycles from block entry until the next bus refresh delay, or UINT32_MAX when
  * refresh is disabled. Blocks keep this window in a local `rdl`.

@@ -12,7 +12,7 @@
             if (carry) {
                 T(4, 8, 4, 6);
                 bits = (uint16_t)(bits - 1u);
-                if (source & (1u << (bits & 31u))) {
+                if (source & aot_pow2[bits & 31u]) {
                     T(8, 8);
                     uint32_t mask = 0x8000u >> i;
                     value = (i == 1u || i == 2u) ? (uint16_t)(value + mask) : value | mask;

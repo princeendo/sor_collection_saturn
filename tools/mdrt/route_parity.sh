@@ -5,11 +5,17 @@
 # trace and the checkpoint PPMs. With a REFERENCE file (a previous run's
 # output), exit nonzero unless every digest matches it.
 #
-# Usage: tools/mdrt/route_parity.sh OUT_DIR [REFERENCE]
+# Usage: tools/mdrt/route_parity.sh [--combat] OUT_DIR [REFERENCE]
 set -eu
 
+combat=0
+if [ "${1-}" = "--combat" ]; then
+    combat=1
+    shift
+fi
+
 if [ "$#" -lt 1 ]; then
-    printf 'Usage: %s OUT_DIR [REFERENCE]\n' "$0" >&2
+    printf 'Usage: %s [--combat] OUT_DIR [REFERENCE]\n' "$0" >&2
     exit 2
 fi
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -18,6 +24,9 @@ out_dir=$(CDPATH='' cd -- "$1" && pwd)
 reference=${2-}
 rom="$repo_dir/local/inputs/streets-of-rage-world.gen"
 route="360:- 12:S 90:- 12:S 90:- 12:S 90:- 12:S 420:- 60:R 60:- 12:S 420:- 60:R 60:- 90:R 60:-"
+if [ "$combat" = 1 ]; then
+    route="$route 180:R 120:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB"
+fi
 srcs="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
 cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
 

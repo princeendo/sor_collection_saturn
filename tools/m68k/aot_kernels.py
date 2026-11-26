@@ -57,7 +57,7 @@ def _stream(rom: bytes, pc: int) -> str | None:
     count = 1
     while count < 32 and rom[pc + 2*count:pc + 2*count + 2] == op:
         count += 1
-    if count < 8:
+    if count < 4:
         return None
     reads = op[0] == 0x24
     cost = 20 if reads else 12
@@ -111,6 +111,19 @@ class Kernels:
                 for pc, name in entries.items():
                     self.entries[pc] = (_ROOT / f"{name}.inc").read_text()
 
+    def targets_for_entry(self, pc: int) -> list[int]:
+        template = self.entries.get(pc) or _stream(self.rom, pc)
+        if template is None:
+            return []
+        return list(dict.fromkeys(int(m[1], 16) for m in _EXIT.finditer(template)))
+
+    def static_target_seeds(self) -> list[int]:
+        seen: dict[int, None] = {}
+        for template in self.entries.values():
+            for m in _EXIT.finditer(template):
+                seen[int(m[1], 16)] = None
+        return list(seen)
+
     def emit(self, pc: int, region: set[int]) -> list[str]:
         template = self.entries.get(pc) or _stream(self.rom, pc)
         if template is None:
@@ -129,7 +142,7 @@ class Kernels:
 
         def finish(m: re.Match[str]) -> str:
             target = int(m[1], 16)
-            jump = f"blk_{target:06x}" if target in region else "next"
+            jump = f"blk_{target:06x}" if target in region else "out"
             return f"{{ lim = rdl < budget ? rdl : budget; exit_pc = {target}u; goto {jump}; }}"
 
         if "TAKE_BIT" in template:

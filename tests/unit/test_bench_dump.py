@@ -5,8 +5,10 @@ from __future__ import annotations
 import pytest
 
 from tools.saturn.bench_dump import (
+    COMBAT_ROUTE_TOTALS,
     ROUTE_TOTALS,
     SKIPPED,
+    cmd_summary,
     parse_dump,
     percentile,
     solve_least_squares,
@@ -87,3 +89,22 @@ def test_percentile_and_fit_recover_known_costs() -> None:
         solve_least_squares(
             [[1.0, 2.0, 2.0], [1.0, 3.0, 3.0], [1.0, 5.0, 5.0]], [1.0, 2.0, 3.0]
         )
+
+
+def test_combat_totals_and_summary_windows(capsys: pytest.CaptureFixture[str]) -> None:
+    totals = [COMBAT_ROUTE_TOTALS[name] for name in ("insns", "cycles", "wram", "vdp2")]
+    frames = [[1500, 30, 3507] for _ in range(2580)]
+    dump = parse_dump(_dump(b"SBD3", frames, [*totals, 0, 0x811C9DC5]))
+    line = totals_line(dump)
+    assert "MATCH with the reference route" in line
+    assert "0 tile store mismatches" in line
+
+    cmd_summary(dump, 3507)
+    out = capsys.readouterr().out
+    assert "combat     660  shown 660" in out
+    assert "load        54  shown 54" in out
+    assert "busy       116  shown 116" in out
+
+    totals[0] += 1
+    mismatch = parse_dump(_dump(b"SBD3", frames, [*totals, 0, 0x811C9DC5]))
+    assert "MISMATCH with the reference route" in totals_line(mismatch)

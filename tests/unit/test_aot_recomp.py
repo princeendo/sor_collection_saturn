@@ -484,3 +484,119 @@ int main(int argc, char **argv) {
         check=True,
     )
     subprocess.run([str(exe), str(rom_bin)], check=True)
+
+
+def test_aot_stream_kernel_splits_block_at_exit_target() -> None:
+    """_stream kernel splits its block before NEXT(target) and emits goto blk_."""
+    # Four consecutive MOVE.L D1,(A1)+ followed by RTS at 0x0408.
+    rom = _build_synthetic_rom(0x0400, [0x22C1, 0x22C1, 0x22C1, 0x22C1, 0x4E75])
+    c_src, _ = generate_aot_c(rom, max_insns=100)
+    assert "blk_000400:" in c_src
+    assert "blk_000408:" in c_src
+    assert "goto blk_000408;" in c_src
+
+
+def test_aot_divu_divs_match_interpreter(tmp_path: Path) -> None:
+    """Translated DIVU.W/DIVS.W match the interpreter including overflow and /0."""
+    entry = 0x0400
+    div0_vec = 0x0500
+    code = [
+        # D0 = 100, D1 = 7 -> DIVU.W D1, D0
+        0x7064, 0x7207, 0x80C1,
+        # D2 = 0xFFFF0000, DIVU.W #1, D2 (overflow -> sets V, clears C, keeps N/Z/X)
+        0x243C, 0xFFFF, 0x0000, 0x84FC, 0x0001,
+        # D3 = -100 (0xFFFFFF9C), D4 = 7 -> DIVS.W D4, D3
+        0x769C, 0x7807, 0x87C4,
+        # D5 = 0x80000000, DIVS.W #-1, D5 (INT32_MIN / -1 overflow)
+        0x2A3C, 0x8000, 0x0000, 0x8BFC, 0xFFFF,
+        # D6 = 0 -> DIVU.W D6, D0 (vector 5 divide-by-zero after prior insn)
+        0x7C00, 0x80C6,
+        0x4AFC,  # ILLEGAL
+    ]
+    rom_ba = bytearray(_build_synthetic_rom(entry, code))
+    struct.pack_into(">I", rom_ba, 5 * 4, div0_vec)
+    # div0 handler: ADDQ.L #1, D7 ; RTE
+    rom_ba[div0_vec : div0_vec + 4] = _assemble_words([0x5287, 0x4E73])
+    rom_bytes = bytes(rom_ba)
+
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=500)
+    assert "aot_divu" in c_src and "aot_divs" in c_src
+
+    aot_c = tmp_path / "aot.c"
+    aot_c.write_text(c_src, encoding="utf-8")
+    rom_bin = tmp_path / "rom.bin"
+    rom_bin.write_bytes(rom_bytes)
+    harness_c = tmp_path / "harness.c"
+    harness_c.write_text(
+        r"""
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "md_bus.h"
+
+extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+static uint8_t g_vram[MD_VRAM_SIZE];
+
+static void run(const uint8_t *rom, uint32_t size, bool aot, uint32_t slice,
+                uint32_t phase, md_system_t *sys, uint8_t *wram) {
+    md_system_init(sys, wram, g_vram, rom, size, false);
+    sys->cpu.refresh_at += phase;
+    if (aot) m68k_set_aot(&sys->cpu, m68k_aot_run);
+    for (int i = 0; i < 1000 && !sys->cpu.faulted; i++) {
+        m68k_run(&sys->cpu, slice);
+    }
+}
+
+int main(int argc, char **argv) {
+    (void)argc;
+    FILE *fp = fopen(argv[1], "rb");
+    assert(fp != NULL);
+    fseek(fp, 0, SEEK_END);
+    long sz = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    uint8_t *rom = malloc((size_t)sz);
+    assert(fread(rom, 1, (size_t)sz, fp) == (size_t)sz);
+    fclose(fp);
+    static uint8_t wa[MD_WRAM_SIZE], wb[MD_WRAM_SIZE];
+    md_system_t *a = calloc(1, sizeof(*a));
+    md_system_t *b = calloc(1, sizeof(*b));
+    static const uint32_t slices[] = { 1u, 5u, 17u, 64u, 5000u };
+    for (uint32_t n = 0; n < 128u * 5u; n++) {
+        uint32_t phase = n / 5u;
+        uint32_t slice = slices[n % 5u];
+        run(rom, (uint32_t)sz, false, slice, phase, a, wa);
+        run(rom, (uint32_t)sz, true, slice, phase, b, wb);
+        assert(a->cpu.faulted && b->cpu.faulted);
+        assert(a->cpu.d[7] == 1u && b->cpu.d[7] == 1u);
+        assert(a->cpu.cycles == b->cpu.cycles);
+        assert(a->cpu.instructions == b->cpu.instructions);
+        assert(memcmp(a->cpu.d, b->cpu.d, sizeof(a->cpu.d)) == 0);
+        assert(memcmp(a->cpu.a, b->cpu.a, sizeof(a->cpu.a)) == 0);
+        assert(a->cpu.pc == b->cpu.pc && a->cpu.sr == b->cpu.sr);
+        assert(a->cpu.refresh_at == b->cpu.refresh_at);
+        assert(memcmp(wa, wb, MD_WRAM_SIZE) == 0);
+    }
+    free(a);
+    free(b);
+    free(rom);
+    return 0;
+}
+""",
+        encoding="utf-8",
+    )
+    exe = tmp_path / "harness"
+    subprocess.run(
+        [
+            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            str(harness_c), str(aot_c),
+            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            "-o", str(exe),
+        ],
+        check=True,
+    )
+    subprocess.run([str(exe), str(rom_bin)], check=True)

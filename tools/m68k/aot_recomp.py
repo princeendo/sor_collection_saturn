@@ -505,6 +505,8 @@ def _ccr_rw(op: int) -> tuple[int, int]:
             return (0, FLAG_ALL)
         return (FLAG_ALL, 0)
     if hi == 8:
+        if (op & 0x00C0) == 0x00C0:
+            return (FLAG_N | FLAG_Z, FLAG_NZVC)
         return (0, FLAG_NZVC)
     if hi in (9, 0xD):
         if ((op >> 6) & 7) in (3, 7):
@@ -1336,8 +1338,31 @@ def _decode_group6(rom: RomReader, pc: int, op: int) -> DecodedInsn | None:
 
 
 def _decode_group8(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
-    if (op & 0x01F0) == 0x0100 or (op & 0x00C0) == 0x00C0:
-        return None  # SBCD, DIVU/DIVS -> fallback
+    if (op & 0x01F0) == 0x0100:
+        return None  # SBCD -> fallback
+    if (op & 0x00C0) == 0x00C0:
+        is_signed = (op & 0x0100) != 0
+        dn = (op >> 9) & 7
+        loc = _resolve_ea(rom, op & 0x3F, 2, EA_DATA, pc + 2, f"{pfx}_div")
+        if loc is None or loc.mode in (3, 4):
+            return None
+        ea_cyc = ea_time(loc.mode, loc.reg, 2)
+        lines = [
+            f"uint16_t {pfx}_dv = (uint16_t)({_ea_read_expr(loc, 2)});",
+            f"if (AOT_UNLIKELY({pfx}_dv == 0u)) {{ exit_pc = 0x{pc:08X}u; goto out; }}",
+            f"uint32_t {pfx}_dc = 0u;",
+        ]
+        if is_signed:
+            lines.append(f"aot_divs(cpu, {dn}u, (int16_t){pfx}_dv, &{pfx}_dc);")
+            lines.append(f"AOT_REFRESH_SKIP({pfx}_dc);")
+        else:
+            lines.append(
+                f"if (aot_divu(cpu, {dn}u, {pfx}_dv, &{pfx}_dc)) AOT_REFRESH_SKIP({pfx}_dc);"
+            )
+        lines.append(f"cyc += {pfx}_dc + {ea_cyc}u;")
+        return DecodedInsn(
+            pc, 2 + loc.ext_len, op, lines, None, "", [], True, loc.may_touch_mmio
+        )
     sz = _decode_sz2(op >> 6)
     if sz is None:
         return None
@@ -1789,14 +1814,16 @@ def build_blocks(
     *,
     seeds: list[int],
     max_insns: int = 6000,
+    kernels: Kernels | None = None,
 ) -> list[BasicBlock]:
     """Discover and decode static 68000 basic blocks up to the instruction budget."""
     queue: deque[int] = deque(seeds)
     visited_entries: set[int] = set()
+    forced_entries: set[int] = set()
     blocks: list[BasicBlock] = []
     total_insns = 0
 
-    while queue and total_insns < max_insns:
+    while queue and (total_insns < max_insns or queue[0] in forced_entries):
         entry = queue.popleft()
         if (
             entry in visited_entries
@@ -1806,12 +1833,21 @@ def build_blocks(
         ):
             continue
         visited_entries.add(entry)
+        k_targets = [
+            t
+            for t in (kernels.targets_for_entry(entry) if kernels is not None else ())
+            if t != entry and 0 <= t < rom.size and (t & 1) == 0
+        ]
 
         insns: list[DecodedInsn] = []
         pc = entry
         block_targets: list[int] = []
         pending_tables: list[tuple[int, int]] = []
-        while len(insns) < 64 and total_insns + len(insns) < max_insns:
+        while len(insns) < 64 and (
+            total_insns + len(insns) < max_insns or entry in forced_entries
+        ):
+            if insns and pc in k_targets:
+                break
             decoded = decode_insn(rom, pc)
             if decoded is None:
                 break
@@ -1854,6 +1890,10 @@ def build_blocks(
         for tgt in block_targets:
             if tgt not in visited_entries:
                 queue.append(tgt)
+        for ktgt in reversed(k_targets):
+            if ktgt not in visited_entries:
+                forced_entries.add(ktgt)
+                queue.appendleft(ktgt)
 
     return blocks
 
@@ -2038,12 +2078,24 @@ def _segment_ends(insn: DecodedInsn) -> bool:
     )
 
 
+def _segment_own(insn: DecodedInsn) -> bool:
+    """True when an instruction can exit to out mid-body (DIVU/DIVS /0)
+    and must run in its own 1-instruction segment."""
+    return any("goto out;" in line for line in insn.lines)
+
+
 def _segments(block: BasicBlock) -> list[list[DecodedInsn]]:
     """Split a block into runs checked once at their start (EXP-0023): no
     instruction before a run's last one reads the time, so refresh delays
     due at any of its starts can be charged up front."""
     segs: list[list[DecodedInsn]] = [[]]
     for insn in block.insns:
+        if _segment_own(insn):
+            if segs[-1]:
+                segs.append([])
+            segs[-1].append(insn)
+            segs.append([])
+            continue
         segs[-1].append(insn)
         if _segment_ends(insn):
             segs.append([])
@@ -2064,7 +2116,7 @@ def _start_offsets(seg: list[DecodedInsn]) -> list[int]:
 MAX_REGION_INSNS = 400
 
 
-def _block_successors(block: BasicBlock) -> list[int]:
+def _block_successors(block: BasicBlock, kernels: Kernels | None = None) -> list[int]:
     """Possible next PCs after a block's last instruction, including the
     return address of a call (reached later through RTS)."""
     last = block.insns[-1]
@@ -2072,10 +2124,16 @@ def _block_successors(block: BasicBlock) -> list[int]:
     if last.branch_target is not None:
         succ.append(last.branch_target)
     succ.append((last.pc + last.length) & 0x00FFFFFF)
+    if kernels is not None:
+        succ.extend(kernels.targets_for_entry(block.entry_pc))
     return list(dict.fromkeys(succ))
 
 
-def build_regions(blocks: list[BasicBlock], max_insns: int = MAX_REGION_INSNS) -> list[list[int]]:
+def build_regions(
+    blocks: list[BasicBlock],
+    max_insns: int = MAX_REGION_INSNS,
+    kernels: Kernels | None = None,
+) -> list[list[int]]:
     """Group block indices into regions by breadth-first growth along
     successor edges, in block order (hottest first)."""
     by_entry = {blk.entry_pc: i for i, blk in enumerate(blocks)}
@@ -2098,7 +2156,7 @@ def build_regions(blocks: list[BasicBlock], max_insns: int = MAX_REGION_INSNS) -
             region_of[bi] = rid
             members.append(bi)
             size += n
-            for tgt in _block_successors(blocks[bi]):
+            for tgt in _block_successors(blocks[bi], kernels):
                 ti = by_entry.get(tgt)
                 if ti is not None and ti not in region_of:
                     queue.append(ti)
@@ -2199,7 +2257,7 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kern
         flush_cold()
     # Dynamic exits (returns, jumps through registers or tables) stay in the
     # region when the target block is one of its members.
-    if any(line.endswith("goto next;") for line in body):
+    if any("goto next;" in line for line in body):
         body.append("next:")
         body.append("    {")
         body.append("        uint32_t idx = aot_lookup_idx(exit_pc);")
@@ -2233,12 +2291,16 @@ def generate_aot_c(
     """Translate discovered ROM blocks into standalone portable C11 source."""
     rom = RomReader(rom_data)
     _ROM_SIZE[0] = rom.size
+    kernels = Kernels(rom_data)
     static_seeds = _discover_seeds(rom, seeds or [])
     # Profiled entry points come first, hottest first, so the budget covers them.
+    kernel_seeds = [p for p in kernels.static_target_seeds() if 0 <= p < rom.size and (p & 1) == 0]
     ordered = [p for p in (profile or []) if 0 <= p < rom.size and (p & 1) == 0]
-    seen = set(ordered)
-    all_seeds = ordered + [p for p in static_seeds if p not in seen]
-    blocks = build_blocks(rom, seeds=all_seeds, max_insns=max_insns)
+    seen = set(kernel_seeds) | set(ordered)
+    all_seeds = list(dict.fromkeys([*kernel_seeds, *ordered])) + [
+        p for p in static_seeds if p not in seen
+    ]
+    blocks = build_blocks(rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels)
 
     lines: list[str] = [
         "/* Auto-generated by tools.m68k.aot_recomp. Do not edit by hand. */",
@@ -2255,7 +2317,7 @@ def generate_aot_c(
     if any(checksum_loop([i.op for i in b.insns]) for b in blocks):
         lines.extend(["#ifndef MDRT_TRACE_HOOK", *timing_table("k_checksum_time", (8, 6, 10) * 16), "#endif"])
 
-    regions = build_regions(blocks)
+    regions = build_regions(blocks, kernels=kernels)
     blk_rgn = [0] * len(blocks)
     blk_lab = [0] * len(blocks)
     for rid, members in enumerate(regions):
@@ -2317,7 +2379,6 @@ def generate_aot_c(
         ]
     )
 
-    kernels = Kernels(rom_data)
     declarations_at = len(lines)
     for rid, members in enumerate(regions):
         lines.extend(_emit_region_fn(rid, blocks, members, kernels))
