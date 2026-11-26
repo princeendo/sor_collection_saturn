@@ -44,6 +44,11 @@ extern const uint8_t m68k_aot_timing;
 #ifndef MDRT_TIMING
 #define MDRT_TIMING 0
 #endif
+#if MDRT_TIMING == 2
+/* Transfer timing's static test points, from tools.m68k.test_points (build.sh). */
+extern const uint32_t mdrt_test_points[];
+extern const uint32_t mdrt_test_point_count;
+#endif
 
 static uint8_t wram[MD_WRAM_SIZE] __aligned(32);
 static volatile uint32_t g_vblank_count;
@@ -809,6 +814,9 @@ main(void)
         halt_with_color(COLOR_RGB1555(1, 31, 31, 31)); /* white: code for another timing */
     }
     md_system_set_timing(sys, (m68k_timing_t)MDRT_TIMING);
+#if MDRT_TIMING == 2
+    m68k_set_test_points(&sys->cpu, mdrt_test_points, mdrt_test_point_count);
+#endif
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 #if PORT_SOUND
     saturn_sound_connect(sys);

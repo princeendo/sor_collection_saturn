@@ -85,6 +85,13 @@ fi
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
     "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" $profile_args \
     --timing "$timing"
+# Transfer timing's static test points, from the same ROM and profile the
+# translator is given (EXP-0035).
+if [ "$timing" = transfer ]; then
+    # shellcheck disable=SC2086
+    "$repo_dir/invenv.sh" python -m tools.m68k.test_points "$rom_abs" $profile_args \
+        > "$output_dir/test_points.c"
+fi
 # AOT_OPT=Os compiles the translated code for size (EXP-0023 experiment).
 if [ "${AOT_OPT:-}" = Os ]; then
     sed -i.bak 's/#pragma GCC optimize ("no-reorder-blocks")/#pragma GCC optimize ("Os")/' \
