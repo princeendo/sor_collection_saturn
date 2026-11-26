@@ -1,7 +1,7 @@
 # EXP-0034 — First console run of the port
 
-PORT-001, 2026-11-26. Route benchmark run on the console by Colin
-(Satiator); playable run in progress.
+PORT-001, 2026-11-26. Route benchmark and playable run on the console by
+Colin (Satiator).
 
 ## Images
 
@@ -127,3 +127,53 @@ Packaged in `build/hardware-check/`:
   region.
 - **First bad check later:** it brackets the divergence to 10 frames.
 - **Paced bad, unpaced good:** the divergence depends on timing.
+
+## Result: playable on the console
+
+Colin's report:
+- **No sound at all**, in the game or in the menu's sound test.
+- **Slowdown** when the police car's bazooka special attack fires (button
+  A), and at other points of play.
+
+**Sound.** In this build every SCSP register change after start-up goes
+through the sound CPU's queue (EXP-0031), applied when the sequencer's clock
+reaches its time. That includes the FM slots, the PSG levels and the DAC
+slot's send level. If the 68000 never starts, or its clock (the slot monitor
+of the OCT 7 clock slot, only checked in Mednafen) does not advance,
+everything stays silent. The SCSP's output itself worked on this console in
+SYS-001.
+
+**Speed.** This matches the route benchmark: the master SH-2 needs 36–53%
+more time per frame than in Mednafen, so heavy frames run over.
+
+## Sound check images
+
+Added to `build/hardware-check/`:
+
+| Folder | Image | BIN SHA-256 |
+| --- | --- | --- |
+| `SOUND-CHK` | the standalone player (EXP-0029 window) as a sound check | `fb91328ccc2a4f413ff1f4eee78e378d5ae5129c1ed553ce390796e02069728a` |
+| `SOR1-EXP30` | the EXP-0030 playable (commit `27d412d`): register writes from the SH-2, no sound CPU | `008242d4085bcbc4de8ded10b8a0bdc45ab9f1b3ca8411ad12db33c6865422e9` (as recorded in EXP-0030) |
+
+**`SOUND-CHK`** first plays a one-second 440 Hz tone, written by the SH-2
+straight to slot 0. It then starts the sound CPU and plays 13 s of combat
+music, showing every half second:
+- `RUNNING`: `5351` once the 68000 runs;
+- `NOW`: its published clock, which should keep changing;
+- `REG Q` and `DAC Q`: queue read/write positions, equal when drained;
+- `MONITOR`: the raw slot monitor word;
+- `DROPPED`: writes given up on a full queue.
+
+In Mednafen it played the tone and the music. At frame 240 it showed
+`RUNNING 5351`, `NOW EC40`, `REG Q 01B/01B`, `DAC Q BA/B9` and
+`MONITOR 0100`.
+
+What the results would mean:
+- **Tone heard, music silent and `RUNNING` not `5351`:** the 68000 does
+  not start.
+- **`RUNNING 5351` but `NOW` stuck:** the clock (the slot monitor) does not
+  work on hardware.
+- **`NOW` advancing and `REG Q` drained but silence:** the writes land and
+  the problem is elsewhere.
+- **`SOR1-EXP30` with sound:** the translation works on the console and the
+  sound CPU path is at fault.

@@ -4,6 +4,11 @@
  * src/audio/ym_scsp.c, one guest frame per VBlank, so the SCSP generates the
  * game's music and effects. The translation time of each frame is written
  * over backup RAM ("SPB1", FRT/128 ticks) for tools/audio/player_dump.py.
+ *
+ * As a console sound check (EXP-0034) it first plays a one-second tone
+ * written straight to the SCSP by the SH-2, then shows the sound CPU's state
+ * every half second while it plays: whether it runs, its published clock,
+ * both queues and the raw slot monitor word it reads its clock from.
  */
 #include <yaul.h>
 
@@ -99,6 +104,48 @@ static void halt_with_color(color_rgb1555_t color)
     }
 }
 
+static void wait_vblanks(uint32_t n)
+{
+    const uint32_t until = g_vblanks + n;
+    while ((int32_t)(g_vblanks - until) < 0) {
+    }
+}
+
+/* A 440 Hz square on slot 0, written straight to the SCSP by the SH-2. */
+static void direct_tone(void)
+{
+    for (unsigned i = 0; i < 32u; i++) {
+        MEMORY_WRITE(16, SOUND_RAM + 0x8000u + 2u * i, i < 16u ? 0x5000u : 0xB000u);
+    }
+    MEMORY_WRITE(16, SCSP_REGS + 0x400u, 0x020Fu);          /* 4 Mbit, volume 15 */
+    MEMORY_WRITE(16, SCSP_REGS + 0x02u, 0x8000u);           /* SA */
+    MEMORY_WRITE(16, SCSP_REGS + 0x04u, 0u);                /* LSA */
+    MEMORY_WRITE(16, SCSP_REGS + 0x06u, 32u);               /* LEA */
+    MEMORY_WRITE(16, SCSP_REGS + 0x08u, 0x001Fu);           /* AR 31 */
+    MEMORY_WRITE(16, SCSP_REGS + 0x0Au, 0x001Fu);           /* RR 31 */
+    MEMORY_WRITE(16, SCSP_REGS + 0x0Cu, 0x0000u);           /* TL 0 */
+    MEMORY_WRITE(16, SCSP_REGS + 0x0Eu, 0u);                /* no modulation */
+    MEMORY_WRITE(16, SCSP_REGS + 0x10u, (0xEu << 11) | 284u); /* OCT -2: 440 Hz */
+    MEMORY_WRITE(16, SCSP_REGS + 0x16u, 7u << 13);          /* DISDL 7, centre */
+    MEMORY_WRITE(16, SCSP_REGS + 0x00u, 0x1000u | 0x0800u | 0x0020u); /* key on */
+    wait_vblanks(60u);
+    MEMORY_WRITE(16, SCSP_REGS + 0x00u, 0x1000u | 0x0020u); /* key off */
+    wait_vblanks(15u);
+}
+
+static void show_status(uint32_t frame)
+{
+    dbgio_printf("\x1B[H\x1B[2J\n  SOUND CHECK  FRAME %u\n\n"
+                 "  RUNNING %04X\n  NOW     %04X\n  REG Q   %03X/%03X\n"
+                 "  DAC Q   %02X/%02X\n  MONITOR %04X\n  DROPPED %u\n",
+        (unsigned)frame, MEMORY_READ(16, SOUND_RAM + 0x0F06u), MEMORY_READ(16, SOUND_RAM + 0x0F04u),
+        MEMORY_READ(16, SOUND_RAM + 0x0F02u), MEMORY_READ(16, SOUND_RAM + 0x0F00u),
+        MEMORY_READ(16, SOUND_RAM + 0x0F0Au), MEMORY_READ(16, SOUND_RAM + 0x0F08u),
+        MEMORY_READ(16, SCSP_REGS + 0x408u), (unsigned)s_ym.seq_dropped);
+    dbgio_flush();
+    vdp2_sync();
+}
+
 static void dump(uint32_t frames)
 {
     volatile uint8_t *const bup = (volatile uint8_t *)0x00180001UL;
@@ -144,6 +191,14 @@ int main(void)
         frames = MAX_FRAMES;
     }
 
+    dbgio_init();
+    dbgio_dev_default_init(DBGIO_DEV_VDP2_ASYNC);
+    dbgio_dev_font_load();
+    dbgio_printf("\x1B[H\x1B[2J\n  SOUND CHECK\n\n  DIRECT TONE: 1 S\n");
+    dbgio_flush();
+    vdp2_sync();
+    smpc_smc_sndoff_call();
+    direct_tone();
     smpc_smc_sndoff_call();
     const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
         (volatile uint8_t *)SOUND_RAM };
@@ -180,6 +235,9 @@ int main(void)
         }
         ym_scsp_flush(&s_ym, end);
         s_ticks[f] = (uint16_t)(cpu_frt_count_get() - t0);
+        if (f % 30u == 0u) {
+            show_status(f);
+        }
         vb = g_vblanks;
         while (g_vblanks == vb) {
         }
@@ -202,10 +260,8 @@ int main(void)
             peak = s_ticks[f];
         }
     }
-    dbgio_init();
-    dbgio_dev_default_init(DBGIO_DEV_VDP2_ASYNC);
-    dbgio_dev_font_load();
-    dbgio_printf("\x1B[H\x1B[2J\n  YM2612 ON SCSP  %u FRAMES\n  FRT /128 TICKS (3507/REFRESH)\n\n"
+    show_status(frames);
+    dbgio_printf("\n  YM2612 ON SCSP  %u FRAMES\n  FRT /128 TICKS (3507/REFRESH)\n\n"
                  "  MEAN %5u\n  PEAK %5u\n  DONE\n",
         (unsigned)frames, (unsigned)(sum / frames), (unsigned)peak);
     dbgio_flush();
