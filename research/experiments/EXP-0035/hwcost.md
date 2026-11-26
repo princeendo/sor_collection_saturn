@@ -22,14 +22,50 @@ This image measures the costs themselves.
   There is no cartridge or other input data. The image builds from the
   repository alone.
 - At boot the image runs every row once, with interrupts masked
-  throughout, before the text screen is set up. The sound CPU is stopped
-  (`SNDOFF`), the slave SH-2 is idle, and `vdp2_tvmd_display_clear()` has
-  been called in `user_init` (whether VDP2 has already stopped the display
-  when the rows run is not verified).
+  throughout, before the text screen is set up. The slave SH-2 is idle.
 - Screen 1/2 shows SH-2 cycles per unit with two decimals. Screen 2/2 shows
-  each row's total FRT ticks, its empty-loop ticks and its largest chunk in
-  ticks. Any pad 1 button switches screens. They also switch by themselves
-  every 300 VBlanks (about 5 s).
+  a state line, then each row's total FRT ticks, its empty-loop ticks and
+  its largest chunk in ticks. Any pad 1 button switches screens. They also
+  switch by themselves every 300 VBlanks (about 5 s).
+
+### Hardware state during the rows
+
+`main.c` sets this state up before the first row. Interrupts stay masked
+from the first row to the last, so nothing changes it while the rows run.
+It applies to every row; the B-bus rows (`WR VDP2`, `WR VDP1`, `WR SND`)
+depend on it.
+
+1. **Sound CPU off.** `smpc_smc_sndoff_call()` sends `SNDOFF`. The SDK
+   waits for the SMPC to clear SF before writing the command, and again
+   afterwards, so the call returns only once the SMPC has finished it. The
+   sound CPU stays off after the rows, because sound RAM then holds the
+   `WR SND` garbage.
+2. **VDP1 idle.** `vdp1_env_stop()` (SDK) writes 0 to TVMR, FBCR and PTMR,
+   so there is no plot trigger. It also writes ENDR, which ends any plot
+   in progress. Two VBlanks then pass (below) before the rows start.
+   Afterwards `vdp1_env_default_set()` gives VDP1 back the SDK's default
+   environment.
+3. **VDP2 display off.** `user_init` calls `vdp2_tvmd_display_clear()`.
+   That only clears TVMD.DISP in the SDK's shadow registers (checked in the
+   disassembly). `main` then calls `vdp2_sync(); vdp2_sync_wait();` twice,
+   which commits the shadow registers, TVMD included, to VDP2 at a VBlank.
+   The display is switched back on only after the rows, when the text
+   screen is set up. The rows write VDP2 VRAM bank B0 at `0x25E40000`,
+   before the text screen exists.
+
+The state line reads TVMD and VDP1's EDSR once before the first row and
+once after the last, and shows SNDOFF's OREG31 value:
+`TVMD before after EDSR before after SND oreg31`, in hex. All three
+emulators show `TVMD 0000 0000 EDSR 0000 0000 SND 07`. DISP (bit 15) reads
+0 before and after the rows. EDSR's plot-end flags (CEF, BEF) are 0
+before and after, so no plot completed while the rows ran. Whether TVMD
+can be read back on the console is not established, so the console's
+TVMD value is a check on the readback, not proof of the state.
+
+An earlier attempt waited for a frame boundary by polling TVSTAT for
+VBlank-out after the display commit. It hung in Mednafen, consistent with
+Yaul's own `vdp2_tvmd_vblank_in_next_wait`, which skips that wait when DISP
+is clear. The VBlank-interrupt-driven sync replaced it.
 
 ## Measurement rules
 
@@ -38,6 +74,9 @@ This image measures the costs themselves.
   `FTCSR.OVF` and `CCLRA` are cleared. A chunk that reads more than 60,000
   ticks, or that sets `OVF`, makes the row show `OVF`. The largest chunk
   in any run here was 18,166 ticks (`CODE LO CT`, Mednafen full).
+- These figures move by up to about 10% in Mednafen between builds that
+  only shift code and data addresses (see "Earlier build" below). Compare
+  configurations on the same BIN only.
 - Before each row the cache is set to four-way with both replacements
   enabled (`cpu_cache_way_mode_set(CPU_CACHE_MODE_4_WAY)`), then the row's
   own setting is applied and the cache purged. The row's empty version runs
@@ -67,9 +106,9 @@ This image measures the costs themselves.
 | `RD HI CT`, `RD LO CT` | `SEQ` through the cache-through addresses | 4 | read (16,384) |
 | `WR32 HI SEQ`, `WR32 HI HOT`, `WR32 LO SEQ`, `WR32 LO HOT` | `mov.l r0,@(disp,r4)` ×16 per 64 bytes, shaped as the reads | 4 | store (16,384) |
 | `WR8 HI SEQ`, `WR8 LO SEQ` | `mov.b r0,@(disp,r4)` ×16 per 16 bytes, 4 KiB per chunk over 64 KiB | 16 | store (65,536) |
-| `WR VDP2` | `mov.w r0,@(disp,r4)` ×16 per 32 bytes, 8 KiB per chunk, VDP2 VRAM `0x25E40000` | 4 | store (16,384) |
-| `WR VDP1` | As `WR VDP2` at VDP1 VRAM `0x25C40000` | 4 | store (16,384) |
-| `WR SND` | As `WR VDP2` at sound RAM `0x25A10000`, sound CPU off | 4 | store (16,384) |
+| `WR VDP2` | `mov.w r0,@(disp,r4)` ×16 per 32 bytes, 8 KiB per chunk, VDP2 VRAM `0x25E40000`; display off (state 3) | 4 | store (16,384) |
+| `WR VDP1` | As `WR VDP2` at VDP1 VRAM `0x25C40000`; VDP1 stopped, PTMR 0 (state 2) | 4 | store (16,384) |
+| `WR SND` | As `WR VDP2` at sound RAM `0x25A10000`; sound CPU off (state 1) | 4 | store (16,384) |
 | `MIX NORM` | A second 32 KiB High WRAM run whose every 16th instruction is `mov.l @(disp,r4),r1`, stepping through a 64-byte block; normal cache | 8 | instruction (131,072) |
 | `MIX OD` | The same with data replacement disabled (`cpu_cache_repl_disable(CPU_CACHE_TYPE_D)`) | 8 | instruction (131,072) |
 | `MIX ID` | The same with instruction replacement disabled (`CPU_CACHE_TYPE_I`) | 8 | instruction (131,072) |
@@ -107,13 +146,14 @@ From the worktree or repository root, with Docker running:
 ```
 
 The script prints its build folder. The figures below came from
-`build/saturn-hwcost.lrKOJk`. A second build gave the same BIN.
+`build/saturn-hwcost.coZxJ4`. Every build of the same source gave the same
+BIN.
 
 | File | SHA-256 |
 | --- | --- |
-| `saturn-hwcost.iso` | `636d42e50f29a889dd7f069a360fb54febd7b8a73212b09604571f057e58c2a4` |
+| `saturn-hwcost.iso` | `b624e132284ed3e8fe91ea29c816eb60b944f3f5984de64b94a0fdbc07e06c7b` |
 | `saturn-hwcost.cue` (cooked) | `41ef5b1e9a4ee91f6e65442cf28c0621f9c9ad3de5df78c5bde576b2a08e401b` |
-| `satiator/saturn-hwcost.bin` (MODE1/2352) | `6fc2b485363eb2455348bef5dd80f92872fbefa0422d7657d0211e8b0322caaf` |
+| `satiator/saturn-hwcost.bin` (MODE1/2352) | `0d08e8e490fe84498c02cf3c2e186820ad6a05058d7ac6987cebca6561c5c708` |
 | `satiator/saturn-hwcost.cue` | `230b1f7e32619857ee4f0b5307a9f06508831f68c1a6831f5bb8189de2449fee` |
 | `mpr-17933.bin` (BIOS, both emulators) | `96e106f740ab448cf89f0dd49dfbac7fe5391cb6bd6e14ad5e3061c13330266f` |
 
@@ -128,7 +168,7 @@ Mednafen, default mode (log: `CPU Cache Emulation Mode: Data only`):
 
 ```sh
 FRAME_TIMES="12 14 16 18 20 22 24 26 28" tools/saturn/run_bench.sh \
-  build/saturn-hwcost.lrKOJk local/mdrt/exp35/raw hwcost-mdf-default 30
+  build/saturn-hwcost.coZxJ4 local/mdrt/exp35/raw hwcost-mdf-default 30
 ```
 
 Mednafen, full cache emulation (the script stops unless the log shows
@@ -136,7 +176,7 @@ Mednafen, full cache emulation (the script stops unless the log shows
 
 ```sh
 FRAME_TIMES="12 14 16 18 20 22 24 26 28" saturn/hwcost/run_cemfull.sh \
-  build/saturn-hwcost.lrKOJk local/mdrt/exp35/raw hwcost-mdf-full 30
+  build/saturn-hwcost.coZxJ4 local/mdrt/exp35/raw hwcost-mdf-full 30
 ```
 
 `saturn/hwcost/run_cemfull.sh` is `tools/saturn/run_bench.sh` with the one
@@ -158,13 +198,13 @@ clang -std=c11 -Wall -Wextra -Werror -O2 \
   "-Wl,-rpath,$core_dir" -o "$tool/step_emir"
 run=$(mktemp -d "$PWD/local/mdrt/exp35/raw/hwcost-emir.XXXXXX")
 ln -s "$PWD/local/mednafen/saturn/firmware/mpr-17933.bin" "$run/mpr-17933.bin"
-"$tool/step_emir" "$PWD/build/saturn-hwcost.lrKOJk/satiator/saturn-hwcost.cue" "$run" \
+"$tool/step_emir" "$PWD/build/saturn-hwcost.coZxJ4/satiator/saturn-hwcost.cue" "$run" \
   420:- 2:R 15:- 2:A 95:- 2:A 100:- 2:L 30:- 2:A 180:- 2:S 900:- \
   150:- 150:- 150:- 150:- 150:- 150:-
 ```
 
 `core_dir` is the absolute folder of the verified dylib. Frames 1752, 2202
-and 2352 show screen 2/2; 1902, 2052 and 2502 show screen 1/2.
+and 2352 show screen 2/2; 1902, 2052, 2502 and 2652 show screen 1/2.
 
 Each configuration ran twice. Both runs gave byte-identical screens
 (Mednafen PNG captures, Emir PPMs). Every screen 1 figure was checked
@@ -173,34 +213,35 @@ against the screen 2 ticks by recomputing it.
 ## Results
 
 SH-2 cycles per unit. Evidence tier **Saturn emulator** for the three
-emulator columns: **Confirmed** for this BIN and these settings.
+emulator columns: **Confirmed** for this BIN and these settings. All
+three show the state line `TVMD 0000 0000 EDSR 0000 0000 SND 07`.
 
 | Row | Mednafen default | Mednafen full | Emir | Console |
 | --- | ---: | ---: | ---: | ---: |
 | `CAL LOOP` | 4.00 | 4.00 | 4.00 | |
 | `CODE HOT` | 1.00 | 1.00 | 1.00 | |
-| `CODE HI` | 1.00 | 1.98 | 1.00 | |
-| `CODE HI CT` | 1.00 | 5.19 | 1.00 | |
+| `CODE HI` | 1.00 | 2.05 | 1.00 | |
+| `CODE HI CT` | 1.00 | 5.18 | 1.00 | |
 | `CODE LO` | 1.00 | 8.19 | 1.00 | |
-| `CODE LO CT` | 1.00 | 8.87 | 1.00 | |
-| `RD HI SEQ` | 3.05 | 3.27 | 1.25 | |
-| `RD HI HOT` | 1.52 | 1.52 | 1.00 | |
-| `RD LO SEQ` | 15.32 | 15.85 | 1.75 | |
+| `CODE LO CT` | 1.00 | 8.86 | 1.00 | |
+| `RD HI SEQ` | 3.05 | 3.28 | 1.25 | |
+| `RD HI HOT` | 1.52 | 1.53 | 1.00 | |
+| `RD LO SEQ` | 15.34 | 15.85 | 1.75 | |
 | `RD LO HOT` | 1.71 | 1.72 | 1.01 | |
-| `RD HI CT` | 8.97 | 9.01 | 2.00 | |
-| `RD LO CT` | 15.73 | 16.50 | 4.00 | |
-| `WR32 HI SEQ` | 3.95 | 4.24 | 2.00 | |
-| `WR32 HI HOT` | 4.12 | 4.74 | 2.00 | |
-| `WR32 LO SEQ` | 14.22 | 15.32 | 4.00 | |
-| `WR32 LO HOT` | 14.32 | 15.79 | 4.00 | |
-| `WR8 HI SEQ` | 3.96 | 4.24 | 2.00 | |
-| `WR8 LO SEQ` | 7.16 | 8.24 | 2.00 | |
-| `WR VDP2` | 5.26 | 5.16 | 2.00 | |
+| `RD HI CT` | 8.54 | 8.83 | 2.00 | |
+| `RD LO CT` | 16.03 | 16.71 | 4.00 | |
+| `WR32 HI SEQ` | 3.96 | 4.24 | 2.00 | |
+| `WR32 HI HOT` | 3.95 | 4.24 | 2.00 | |
+| `WR32 LO SEQ` | 14.34 | 15.81 | 4.00 | |
+| `WR32 LO HOT` | 14.08 | 15.56 | 4.00 | |
+| `WR8 HI SEQ` | 4.02 | 4.24 | 2.00 | |
+| `WR8 LO SEQ` | 7.16 | 8.37 | 2.00 | |
+| `WR VDP2` | 5.09 | 5.15 | 2.00 | |
 | `WR VDP1` | 10.68 | 10.83 | 2.00 | |
 | `WR SND` | 18.68 | 18.68 | 2.00 | |
 | `MIX NORM` | 1.06 | 2.11 | 1.00 | |
-| `MIX OD` | 1.50 | 2.68 | 1.06 | |
-| `MIX ID` | 1.06 | 5.50 | 1.00 | |
+| `MIX OD` | 1.50 | 2.60 | 1.06 | |
+| `MIX ID` | 1.06 | 5.69 | 1.00 | |
 
 No row showed `OVF`. `CODE HOT` is below `CODE HI` only in Mednafen full;
 in the other two configurations both read 1.00, because neither charges for
@@ -210,38 +251,58 @@ Screen 2/2 (FRT ticks: row, empty, largest chunk):
 
 | Row | Mednafen default | Mednafen full | Emir |
 | --- | --- | --- | --- |
-| `CAL LOOP` | 50018 / 20 / 12505 | 50021 / 23 / 12508 | 50014 / 17 / 12504 |
-| `CODE HOT` | 4100 / 2053 / 4100 | 4107 / 2059 / 4107 | 4100 / 2052 / 4100 |
-| `CODE HI` | 16423 / 40 / 2053 | 32534 / 43 / 4071 | 16418 / 33 / 2053 |
-| `CODE HI CT` | 2053 / 5 / 2053 | 10632 / 9 / 10632 | 2053 / 4 / 2053 |
-| `CODE LO` | 16422 / 40 / 2053 | 134294 / 49 / 17014 | 16418 / 33 / 2053 |
-| `CODE LO CT` | 2053 / 5 / 2053 | 18166 / 9 / 18166 | 2052 / 4 / 2052 |
-| `RD HI SEQ` | 6905 / 659 / 1727 | 7370 / 663 / 1849 | 3216 / 656 / 804 |
-| `RD HI HOT` | 3848 / 726 / 1000 | 3852 / 731 / 1003 | 2780 / 723 / 701 |
-| `RD LO SEQ` | 32039 / 659 / 8042 | 33130 / 663 / 8606 | 4240 / 654 / 1060 |
-| `RD LO HOT` | 4239 / 728 / 1391 | 4253 / 731 / 1404 | 2795 / 722 / 717 |
-| `RD HI CT` | 19023 / 660 / 5405 | 19120 / 665 / 5038 | 4752 / 656 / 1188 |
-| `RD LO CT` | 32876 / 658 / 8440 | 34450 / 665 / 9411 | 8847 / 656 / 2212 |
-| `WR32 HI SEQ` | 8758 / 659 / 2191 | 9353 / 664 / 2341 | 4752 / 656 / 1188 |
-| `WR32 HI HOT` | 9167 / 728 / 2544 | 10445 / 733 / 3388 | 4819 / 723 / 1205 |
-| `WR32 LO SEQ` | 29790 / 659 / 7707 | 32045 / 665 / 8714 | 8848 / 654 / 2212 |
-| `WR32 LO HOT` | 30056 / 728 / 7943 | 33060 / 731 / 9279 | 8915 / 722 / 2229 |
-| `WR8 HI SEQ` | 35053 / 2626 / 2200 | 37387 / 2637 / 2343 | 19008 / 2622 / 1188 |
-| `WR8 LO SEQ` | 61272 / 2634 / 4357 | 70181 / 2640 / 6270 | 19007 / 2622 / 1188 |
-| `WR VDP2` | 11424 / 657 / 2949 | 11221 / 663 / 2809 | 4752 / 656 / 1188 |
-| `WR VDP1` | 22542 / 660 / 5636 | 22840 / 660 / 5713 | 4752 / 656 / 1188 |
-| `WR SND` | 38916 / 659 / 9729 | 38924 / 663 / 9736 | 4752 / 656 / 1188 |
-| `MIX NORM` | 17450 / 40 / 2184 | 34569 / 46 / 4877 | 16419 / 33 / 2053 |
-| `MIX OD` | 24616 / 40 / 3078 | 43988 / 43 / 6752 | 17442 / 34 / 2181 |
-| `MIX ID` | 17465 / 55 / 2186 | 90344 / 285 / 14395 | 16420 / 33 / 2053 |
+| `CAL LOOP` | 50018 / 20 / 12505 | 50024 / 26 / 12511 | 50016 / 17 / 12504 |
+| `CODE HOT` | 4100 / 2053 / 4100 | 4105 / 2056 / 4105 | 4100 / 2052 / 4100 |
+| `CODE HI` | 16422 / 39 / 2053 | 33561 / 40 / 4880 | 16418 / 34 / 2053 |
+| `CODE HI CT` | 2053 / 5 / 2053 | 10619 / 11 / 10619 | 2052 / 4 / 2052 |
+| `CODE LO` | 16423 / 39 / 2053 | 134284 / 49 / 17011 | 16418 / 33 / 2053 |
+| `CODE LO CT` | 2053 / 5 / 2053 | 18165 / 10 / 18165 | 2052 / 4 / 2052 |
+| `RD HI SEQ` | 6904 / 656 / 1727 | 7374 / 663 / 1847 | 3216 / 656 / 804 |
+| `RD HI HOT` | 3847 / 726 / 999 | 3866 / 731 / 1018 | 2779 / 723 / 700 |
+| `RD LO SEQ` | 32068 / 660 / 8044 | 33122 / 662 / 8632 | 4240 / 655 / 1060 |
+| `RD LO HOT` | 4240 / 728 / 1392 | 4253 / 731 / 1404 | 2795 / 723 / 717 |
+| `RD HI CT` | 18147 / 656 / 4544 | 18754 / 661 / 4696 | 4752 / 654 / 1188 |
+| `RD LO CT` | 33495 / 660 / 8998 | 34879 / 660 / 9248 | 8848 / 654 / 2212 |
+| `WR32 HI SEQ` | 8767 / 658 / 2196 | 9345 / 663 / 2337 | 4752 / 656 / 1188 |
+| `WR32 HI HOT` | 8824 / 728 / 2214 | 9409 / 731 / 2356 | 4818 / 723 / 1205 |
+| `WR32 LO SEQ` | 30031 / 656 / 7671 | 33047 / 663 / 8763 | 8848 / 656 / 2212 |
+| `WR32 LO HOT` | 29554 / 728 / 7457 | 32595 / 733 / 9250 | 8915 / 723 / 2229 |
+| `WR8 HI SEQ` | 35577 / 2636 / 2565 | 37380 / 2639 / 2342 | 19000 / 2622 / 1188 |
+| `WR8 LO SEQ` | 61266 / 2638 / 4357 | 71192 / 2639 / 5727 | 19000 / 2622 / 1188 |
+| `WR VDP2` | 11076 / 658 / 2948 | 11217 / 663 / 2809 | 4752 / 654 / 1188 |
+| `WR VDP1` | 22540 / 658 / 5635 | 22840 / 663 / 5712 | 4752 / 656 / 1188 |
+| `WR SND` | 38917 / 658 / 9730 | 38925 / 663 / 9736 | 4752 / 654 / 1188 |
+| `MIX NORM` | 17449 / 39 / 2184 | 34574 / 46 / 4811 | 16418 / 33 / 2053 |
+| `MIX OD` | 24645 / 39 / 3082 | 42622 / 44 / 5341 | 17442 / 32 / 2181 |
+| `MIX ID` | 17462 / 53 / 2186 | 93425 / 146 / 14420 | 16420 / 37 / 2053 |
 
-Raw evidence (untracked): `local/mdrt/exp35/raw/hwcost-mdf-default.IdRhS1`
-and `.XE5qps`, `hwcost-mdf-full.r8qgET` and `.GT3oOI`,
-`hwcost-emir.KwxUmK` and `.QX1TLF`. Earlier runs of a first build, whose
-`CAL LOOP` ran as one 50,000-tick chunk, are in `hwcost-mdf-default.O0L91J`
-and `hwcost-mdf-full.EVrSDW`. That margin to 60,000 was too thin for a
-console that might run the loop slower, so the row was split into four
-chunks.
+Raw evidence (untracked), all under `local/mdrt/exp35/raw/`:
+`hwcost-mdf-default.AlDTH8` and `.45N0Wq`, `hwcost-mdf-full.oqGCTL` and
+`.hoTqMY`, `hwcost-emir.uaqOKR` and `.8SFgdN`.
+
+### Earlier builds
+
+- The first build ran `CAL LOOP` as one 50,000-tick chunk
+  (`hwcost-mdf-default.O0L91J`, `hwcost-mdf-full.EVrSDW`). That leaves too
+  little margin below 60,000 if the console runs the loop slower, so the
+  row was split into four chunks.
+- The second build (BIN `6fc2b485…22caaf`; runs `hwcost-mdf-default.IdRhS1`
+  and `.XE5qps`, `hwcost-mdf-full.r8qgET` and `.GT3oOI`, `hwcost-emir.KwxUmK`
+  and `.QX1TLF`) only called `vdp2_tvmd_display_clear()`. That never reached
+  VDP2 before the rows, and it did not stop VDP1. Its Emir figures equal
+  the current ones. Some Mednafen figures differ:
+  - default `RD HI CT` 8.97, `RD LO CT` 15.73, `WR32 HI HOT` 4.12,
+    `WR VDP2` 5.26;
+  - full `CODE HI` 1.98, `WR32 HI HOT` 4.74, `MIX ID` 5.50.
+
+  The full-mode `WR VDP2` barely moved (5.16 against 5.15), while rows that
+  never touch the B-bus moved by up to 10%. Most of the change is therefore
+  the shifted code and data addresses, not the hardware state
+  (**Supported**; the two effects were not separated).
+- A third build (BIN `6e408d21…5de2`, runs `hwcost-mdf-default.FSFvEm` and
+  `.qUSIWG`, `hwcost-mdf-full.xDxKiC` and `.16N7LG`) waited for a frame by
+  polling TVSTAT after the display commit. It stayed on a black screen in
+  both Mednafen modes.
 
 ## Interpretation
 
@@ -257,47 +318,58 @@ known about the console yet.
 - **Code fetch (`CODE HI`, `CODE HI CT`, `CODE LO`, `CODE LO CT`).** This
   is the largest disagreement. Mednafen default and Emir charge nothing for
   fetch: 1.00 everywhere, matching EXP-0039 (Mednafen fetches from host
-  memory; Ymir never charges fetch time). Mednafen full charges about 7.9
-  extra cycles per 16-byte High WRAM line (1.98), 4.2 per instruction
-  through the cache-through High WRAM address, about 57 per Low WRAM line
-  (8.19) and 7.9 per instruction cache-through in Low WRAM. These match
-  EXP-0039's reading of a 7-cycle High WRAM burst and a 56-cycle Low WRAM
-  fill. Which of these the console matches is the main question for the
-  hardware column.
-- **Data reads.** Mednafen's two modes agree within about 7%, as expected:
-  the data cache is modelled in both. Emir charges far less: a missed line
-  costs one 2-cycle (High) or 4-cycle (Low) access instead of a fill
-  (`RD HI SEQ` 1.25 against 3.05; `RD LO SEQ` 1.75 against 15.32), and a
-  cache-through read 2 or 4 cycles against 9 or 16. Mednafen also charges
-  about half a cycle more per read that hits (`RD HI HOT` 1.52 against
-  1.00); the cause was not traced (**Hypothesis**: contention between the
-  load's memory access and the instruction fetch).
+  memory; Ymir never charges fetch time). Mednafen full charges:
+  - about 8 extra cycles per 16-byte High WRAM line (2.05);
+  - 4.2 per instruction through the cache-through High WRAM address;
+  - about 57 per Low WRAM line (8.19);
+  - 7.9 per instruction cache-through in Low WRAM.
+
+  These match EXP-0039's reading of a 7-cycle High WRAM burst and a
+  56-cycle Low WRAM fill. Which of these the console matches is the main
+  question for the hardware column.
+- **Data reads.** Mednafen's two modes agree within about 8%, as expected:
+  the data cache is modelled in both. Emir charges far less:
+  - a missed line costs one 2-cycle (High) or 4-cycle (Low) access instead
+    of a fill (`RD HI SEQ` 1.25 against 3.05; `RD LO SEQ` 1.75 against
+    15.34);
+  - a cache-through read costs 2 or 4 cycles against about 9 or 16.
+
+  Mednafen also charges about half a cycle more per read that hits
+  (`RD HI HOT` 1.52 against 1.00). The cause was not traced
+  (**Hypothesis**: contention between the load's memory access and the
+  instruction fetch).
 - **Data writes.** Mednafen charges about 4 cycles per 32-bit High WRAM
   store, about 14–16 per 32-bit Low WRAM store and about 7–8 per byte in
   Low WRAM. Emir charges a flat 2 (High WRAM, all sizes; Low WRAM bytes)
   or 4 (Low WRAM 32-bit). `HOT` and `SEQ` stores cost about the same in
   every configuration, consistent with a write-through cache that never
-  allocates on a store. Mednafen full is 7–15% above default on stores,
-  not traced (**Unknown**).
-- **B-bus stores.** Mednafen charges 5.2 (VDP2), 10.7–10.8 (VDP1) and 18.7
-  (sound RAM) cycles per 16-bit store in back-to-back runs, from its
-  per-region write-recovery waits. Emir charges 2 for all three. The
-  display state during these rows is not verified (see Image), which may
-  matter on the console for VDP2 VRAM.
-- **Interference (`MIX`).** In Mednafen default the code costs nothing, so
-  `MIX NORM` (1.06) is the loads alone and `MIX ID` equals it: instruction
-  replacement has no effect when fetches never use the cache, as EXP-0039
-  predicted. `MIX OD` (1.50) shows each load going to the bus (about 7
-  extra cycles per load). Mednafen full: `MIX NORM` 2.11 is `CODE HI` plus
-  the loads, `MIX OD` adds the uncached loads (2.68), and `MIX ID` (5.50)
-  fetches every instruction from the bus, close to `CODE HI CT` (5.19) plus
-  the loads. Emir honours OD only as one 2-cycle access per load (1.06)
-  and shows no effect of ID.
+  allocates on a store. Mednafen full is 5–17% above default on stores;
+  the cause was not traced (**Unknown**).
+- **B-bus stores.** With the display off, VDP1 stopped and the sound CPU
+  off, Mednafen charges per 16-bit store, in back-to-back runs:
+  - 5.1–5.2 cycles for VDP2 VRAM;
+  - 10.7–10.8 for VDP1 VRAM;
+  - 18.7 for sound RAM.
+
+  These come from its per-region write-recovery waits. Emir charges 2 for
+  all three.
+- **Interference (`MIX`).**
+  - Mednafen default: code costs nothing, so `MIX NORM` (1.06) is the
+    loads alone. `MIX ID` equals it: instruction replacement has no effect
+    when fetches never use the cache, as EXP-0039 predicted. `MIX OD`
+    (1.50) shows each load going to the bus, about 7 extra cycles per load.
+  - Mednafen full: `MIX NORM` 2.11 is `CODE HI` plus the loads. `MIX OD`
+    (2.60) adds the uncached loads. `MIX ID` (5.69) fetches every
+    instruction from the bus, close to `CODE HI CT` (5.18) plus the loads.
+  - Emir honours OD only as one 2-cycle access per load (1.06), and shows
+    no effect of ID.
 
 ## Unknown
 
 - All console figures, including whether `CAL LOOP` reads 4.00 there.
-- Whether the display was already off when the B-bus rows ran, and what
-  VDP1 was doing; both may affect `WR VDP2` and `WR VDP1` on the console.
+- Whether TVMD reads back on the console. The display-off state rests on
+  the SDK commit described under "Hardware state during the rows".
 - Why Mednafen charges about 0.5 cycle more per hitting load, and why its
-  full mode adds 7–15% to stores.
+  full mode adds 5–17% to stores.
+- How much of the build-to-build movement in Mednafen comes from the
+  address of each buffer, such as the SDRAM page or cache set.

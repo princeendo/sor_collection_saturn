@@ -123,6 +123,36 @@ hwcost_format_raw(char *out, size_t cap, const char *label, uint32_t ticks,
     return (int)at;
 }
 
+/* Appends text and then v as `digits` upper-case hex digits. */
+static size_t
+put_hex(char *out, size_t at, const char *text, uint32_t v, unsigned digits)
+{
+    for (; *text != '\0'; text++) {
+        out[at++] = *text;
+    }
+    for (unsigned i = digits; i-- > 0;) {
+        out[at++] = "0123456789ABCDEF"[(v >> (4u * i)) & 0xFu];
+    }
+    return at;
+}
+
+int
+hwcost_format_state(char *out, size_t cap, uint16_t tvmd_before, uint16_t tvmd_after,
+                    uint16_t edsr_before, uint16_t edsr_after, uint8_t sndoff)
+{
+    enum { LENGTH = 36 };
+    if (cap <= LENGTH) {
+        return refuse(out, cap);
+    }
+    size_t at = put_hex(out, 0, "TVMD ", tvmd_before, 4u);
+    at = put_hex(out, at, " ", tvmd_after, 4u);
+    at = put_hex(out, at, " EDSR ", edsr_before, 4u);
+    at = put_hex(out, at, " ", edsr_after, 4u);
+    at = put_hex(out, at, " SND ", sndoff, 2u);
+    out[at] = '\0';
+    return (int)at;
+}
+
 void
 hwcost_code_fill(uint16_t *code, bool mix)
 {

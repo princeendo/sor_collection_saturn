@@ -29,6 +29,12 @@ int hwcost_format(char *out, size_t cap, const char *label, uint32_t cycles_x100
 int hwcost_format_raw(char *out, size_t cap, const char *label, uint32_t ticks,
                       uint32_t overhead_ticks, uint32_t max_chunk_ticks);
 /*
+ * The B-bus state line, hex: "TVMD bbbb aaaa EDSR bbbb aaaa SND oo", with
+ * each register read before (b) and after (a) the rows, and SNDOFF's OREG31.
+ */
+int hwcost_format_state(char *out, size_t cap, uint16_t tvmd_before, uint16_t tvmd_after,
+                        uint16_t edsr_before, uint16_t edsr_after, uint8_t sndoff);
+/*
  * Fill HWCOST_CODE_WORDS words with `add #1,r0`, ending in rts and nop.
  * With mix, every 16th instruction is instead `mov.l @(disp,r4),r1`, the
  * displacement stepping through a 64-byte block.

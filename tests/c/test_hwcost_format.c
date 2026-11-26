@@ -43,6 +43,15 @@ static void test_format_raw(void) {
     assert(hwcost_format_raw(line, 32u, "CODE HI", 1u, 2u, 3u) == -1);
 }
 
+static void test_format_state(void) {
+    char line[64];
+    assert(hwcost_format_state(line, sizeof(line), 0x0000u, 0x7EF0u, 0x0002u, 0x0003u, 0x07u) ==
+           36);
+    assert(strcmp(line, "TVMD 0000 7EF0 EDSR 0002 0003 SND 07") == 0);
+    assert(hwcost_format_state(line, 36u, 1u, 2u, 3u, 4u, 5u) == -1);
+    assert(line[0] == '\0');
+}
+
 static void test_code_fill(void) {
     static uint16_t code[HWCOST_CODE_WORDS];
     hwcost_code_fill(code, false);
@@ -70,6 +79,7 @@ int main(void) {
     test_cycles();
     test_format();
     test_format_raw();
+    test_format_state();
     test_code_fill();
     return 0;
 }

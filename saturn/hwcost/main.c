@@ -35,6 +35,7 @@ static uint32_t mix_block[16] __aligned(64);
 
 static char result_lines[ROWS][LINE_CAP];
 static char raw_lines[ROWS][LINE_CAP];
+static char state_line[LINE_CAP];
 static volatile uint32_t vblanks;
 
 #define END(code) ((uintptr_t)&(code)[HWCOST_CODE_INSNS])
@@ -84,7 +85,9 @@ draw(unsigned screen)
                    "  SH-2 CYCLES PER UNIT\n\n");
     } else {
         dbgio_puts("  SATURN HW COST EXP-0035      2/2\n"
-                   "  FRT/8 TICKS: ROW, EMPTY, MAX CHUNK\n\n");
+                   "  FRT/8 TICKS: ROW, EMPTY, MAX CHUNK\n  ");
+        dbgio_puts(state_line);
+        dbgio_puts("\n");
     }
     for (unsigned i = 0; i < ROWS; i++) {
         dbgio_puts("  ");
@@ -99,7 +102,26 @@ main(void)
     hwcost_code_fill(code_hi, false);
     hwcost_code_fill(code_mix, true);
     memcpy((void *)LOW_CODE, code_hi, sizeof(code_hi));
-    smpc_smc_sndoff_call();
+
+    /*
+     * Hardware state for all rows (the B-bus rows depend on it), held until
+     * the last row because interrupts stay masked:
+     * - sound CPU off: SNDOFF returns once the SMPC clears SF, i.e. the
+     *   command has completed; it stays off afterwards.
+     * - VDP1 idle: vdp1_env_stop() writes PTMR = 0 (no plot trigger) and
+     *   ENDR (ends any plot in progress).
+     * - VDP2 display off: user_init cleared TVMD.DISP in the SDK's shadow
+     *   registers; vdp2_sync() commits them to VDP2 at the next VBlank.
+     *   Two syncs let two VBlanks pass after the VDP1 stop. (Polling TVSTAT
+     *   for VBlank-out hung in Mednafen once the display was off; Yaul's
+     *   own wait skips that step when DISP is clear.)
+     */
+    const uint8_t sndoff = smpc_smc_sndoff_call();
+    vdp1_env_stop();
+    for (unsigned i = 0; i < 2; i++) {
+        vdp2_sync();
+        vdp2_sync_wait();
+    }
 
     /* Built at run time: cache-through addresses are not link-time constants. */
     const hwcost_row_t rows[ROWS] = {
@@ -134,6 +156,8 @@ main(void)
      * (the BIOS dispatcher does not keep MACH/MACL, EXP-0034). */
     const uint8_t mask = cpu_intc_mask_get();
     cpu_intc_mask_set(15);
+    const uint16_t tvmd_before = MEMORY_READ(16, VDP2(TVMD));
+    const uint16_t edsr_before = MEMORY_READ(16, VDP1(EDSR));
     for (unsigned i = 0; i < ROWS; i++) {
         hwcost_result_t result;
         hwcost_measure(&rows[i], &result);
@@ -143,7 +167,11 @@ main(void)
         hwcost_format_raw(raw_lines[i], LINE_CAP, rows[i].label, result.ticks,
             result.overhead_ticks, result.max_chunk_ticks);
     }
+    hwcost_format_state(state_line, LINE_CAP, tvmd_before, MEMORY_READ(16, VDP2(TVMD)),
+        edsr_before, MEMORY_READ(16, VDP1(EDSR)), sndoff);
     cpu_intc_mask_set(mask);
+    /* Give VDP1 back the SDK's default environment; the sound CPU stays off. */
+    vdp1_env_default_set();
 
     dbgio_init();
     dbgio_dev_default_init(DBGIO_DEV_VDP2_ASYNC);
