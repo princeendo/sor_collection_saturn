@@ -1,0 +1,60 @@
+#!/bin/sh
+# Host parity gate for the SoR1 USA route (EXP-0025): build the interpreter
+# and the translated-code runner from the working tree, play the 1,920-frame
+# route, and print digests of the per-frame CPU trace, the per-frame work RAM
+# trace and the checkpoint PPMs. With a REFERENCE file (a previous run's
+# output), exit nonzero unless every digest matches it.
+#
+# Usage: tools/mdrt/route_parity.sh OUT_DIR [REFERENCE]
+set -eu
+
+if [ "$#" -lt 1 ]; then
+    printf 'Usage: %s OUT_DIR [REFERENCE]\n' "$0" >&2
+    exit 2
+fi
+repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+mkdir -p "$1"
+out_dir=$(CDPATH='' cd -- "$1" && pwd)
+reference=${2-}
+rom="$repo_dir/local/inputs/streets-of-rage-world.gen"
+route="360:- 12:S 90:- 12:S 90:- 12:S 90:- 12:S 420:- 60:R 60:- 12:S 420:- 60:R 60:- 90:R 60:-"
+srcs="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
+cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
+
+cd "$repo_dir"
+"$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp "$rom" "$out_dir/aot_gen.c" \
+    --max-insns "${AOT_MAX_INSNS:-6000}" --profile saturn/port/sor1_aot_profile.txt >/dev/null
+# shellcheck disable=SC2086
+clang $cflags $srcs -o "$out_dir/interp"
+# shellcheck disable=SC2086
+clang $cflags -DMDRT_ENABLE_AOT $srcs "$out_dir/aot_gen.c" -o "$out_dir/aot"
+
+: > "$out_dir/digests.txt"
+for kind in interp aot; do
+    rm -rf "$out_dir/$kind-run"
+    # shellcheck disable=SC2086
+    "$out_dir/$kind" --cpu-trace --wram-trace "$out_dir/$kind.wram" ntsc-u "$rom" \
+        "$out_dir/$kind-run" $route > "$out_dir/$kind.out" 2> "$out_dir/$kind.cpu"
+    {
+        printf '%s summary %s\n' "$kind" "$(cat "$out_dir/$kind.out")"
+        printf '%s cpu %s\n' "$kind" "$(shasum -a 256 < "$out_dir/$kind.cpu" | cut -d' ' -f1)"
+        printf '%s wram %s\n' "$kind" "$(shasum -a 256 < "$out_dir/$kind.wram" | cut -d' ' -f1)"
+        printf '%s ppm %s\n' "$kind" \
+            "$(cat "$out_dir/$kind-run"/frame-*.ppm | shasum -a 256 | cut -d' ' -f1)"
+    } >> "$out_dir/digests.txt"
+    rm -f "$out_dir/$kind.wram"
+done
+cat "$out_dir/digests.txt"
+
+status=0
+if ! [ "$(grep '^interp' "$out_dir/digests.txt" | cut -d' ' -f2-)" = \
+       "$(grep '^aot' "$out_dir/digests.txt" | cut -d' ' -f2-)" ]; then
+    echo "MISMATCH: interpreter and translated code differ" >&2
+    status=1
+fi
+if [ -n "$reference" ] && ! cmp -s "$reference" "$out_dir/digests.txt"; then
+    echo "MISMATCH: digests differ from $reference" >&2
+    status=1
+fi
+[ "$status" -eq 0 ] && echo "PARITY OK"
+exit "$status"

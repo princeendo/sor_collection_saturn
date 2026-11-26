@@ -19,9 +19,21 @@ enum {
     MDRT_PROF_SLOTS
 };
 
+/* Event counters for per-frame cost attribution (EXP-0025). */
+enum {
+    MDRT_EV_AOT_INSNS,   /* instructions run as translated code */
+    MDRT_EV_IDLE_INSNS,  /* instructions covered by the idle fast-forward */
+    MDRT_EV_STEP_INSNS,  /* interpreted instructions */
+    MDRT_EV_VDP_DATA,    /* VDP data port writes */
+    MDRT_EV_VDP_CTRL,    /* VDP control port writes */
+    MDRT_EV_VDP_ACTIVE,  /* data port writes that take a FIFO slot in active display */
+    MDRT_EV_SLOTS
+};
+
 typedef struct {
     uint32_t ticks[MDRT_PROF_SLOTS];
     uint32_t count[MDRT_PROF_SLOTS];
+    uint32_t events[MDRT_EV_SLOTS];
 } mdrt_profile_t;
 
 #ifdef MDRT_PROFILE
@@ -33,9 +45,11 @@ uint16_t mdrt_profile_now(void);
         mdrt_profile.ticks[slot] += (uint16_t)(mdrt_profile_now() - (var));       \
         mdrt_profile.count[slot]++;                                               \
     } while (0)
+#define MDRT_PROF_EVENT(ev, n) (mdrt_profile.events[ev] += (uint32_t)(n))
 #else
 #define MDRT_PROF_BEGIN(var) ((void)0)
 #define MDRT_PROF_END(var, slot) ((void)0)
+#define MDRT_PROF_EVENT(ev, n) ((void)0)
 #endif
 
 #endif /* MDRT_PROFILE_H */

@@ -71,6 +71,12 @@ void md_vdp_ctrl_write16(md_vdp_t *vdp, uint16_t val);
 
 uint16_t md_vdp_data_read16(md_vdp_t *vdp);
 void md_vdp_data_write16(md_vdp_t *vdp, uint16_t val);
+/*
+ * The common data port write alone: a word to an even VRAM address with no
+ * fill pending. Returns false, changing nothing, in any other state; the
+ * result is that of md_vdp_data_write16 (EXP-0025).
+ */
+bool md_vdp_data_write_vram(md_vdp_t *vdp, uint16_t val);
 
 uint16_t md_vdp_hv_read16(const md_vdp_t *vdp, uint16_t line_cycle);
 

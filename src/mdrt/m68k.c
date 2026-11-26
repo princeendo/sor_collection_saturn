@@ -1727,6 +1727,18 @@ static uint32_t try_idle_spin_skip(m68k_t *cpu, uint32_t remaining) {
     uint32_t pc = cpu->pc & 0x00FFFFFFu;
     idle_poll_t poll;
     uint32_t next;
+    /*
+     * This runs before every interpreted instruction, so reject other code
+     * with one read: the instruction here must be the poll's TST (0x4Axx)
+     * or its short BNE/BEQ (0x66xx, 0x67xx) (EXP-0025).
+     */
+    if ((pc & 1u) != 0u || (pc + 2u) > cpu->bus.fast_rom_size) {
+        return 0u;
+    }
+    const uint16_t first_op = fast_be_read16(cpu->bus.fast_rom + pc);
+    if ((first_op & 0xFF00u) != 0x4A00u && (first_op & 0xFE00u) != 0x6600u) {
+        return 0u;
+    }
     if (idle_poll_at(cpu, pc, &poll)) {
         next = 0u;
     } else if (pc >= 4u && idle_poll_at(cpu, pc - 4u, &poll) && poll.len1 == 4u) {
@@ -2071,8 +2083,12 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         if (!cpu->stopped && !irq_now) {
             if (cpu->aot_run != NULL) {
                 MDRT_PROF_BEGIN(prof_aot);
+#ifdef MDRT_PROFILE
+                const uint64_t prof_aot_insns = cpu->instructions;
+#endif
                 step = cpu->aot_run(cpu, rem);
                 MDRT_PROF_END(prof_aot, MDRT_PROF_AOT);
+                MDRT_PROF_EVENT(MDRT_EV_AOT_INSNS, cpu->instructions - prof_aot_insns);
                 if (cpu->irq_event != 0u) {
                     m68k_service_irq_event(cpu);
                     continue;
@@ -2081,8 +2097,12 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
             if (step == 0u && cpu->cycles < end && !cpu->faulted && !cpu->stopped &&
                 !(!cpu->irq_on_run_only && m68k_irq_ready(cpu))) {
                 MDRT_PROF_BEGIN(prof_idle);
+#ifdef MDRT_PROFILE
+                const uint64_t prof_idle_insns = cpu->instructions;
+#endif
                 step = try_idle_spin_skip(cpu, (uint32_t)(end - cpu->cycles));
                 MDRT_PROF_END(prof_idle, MDRT_PROF_IDLE);
+                MDRT_PROF_EVENT(MDRT_EV_IDLE_INSNS, cpu->instructions - prof_idle_insns);
             }
         }
         if (step == 0u && cpu->stopped && !irq_now) {
@@ -2092,8 +2112,12 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         }
         if (step == 0u) {
             MDRT_PROF_BEGIN(prof_step);
+#ifdef MDRT_PROFILE
+            const uint64_t prof_step_insns = cpu->instructions;
+#endif
             step = m68k_step(cpu);
             MDRT_PROF_END(prof_step, MDRT_PROF_STEP);
+            MDRT_PROF_EVENT(MDRT_EV_STEP_INSNS, cpu->instructions - prof_step_insns);
             if (step == 0u) break;
         }
     }

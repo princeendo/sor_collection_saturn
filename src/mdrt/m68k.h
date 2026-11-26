@@ -10,6 +10,14 @@ typedef uint32_t (*m68k_read32_fn)(void *ctx, uint32_t addr);
 typedef void (*m68k_write8_fn)(void *ctx, uint32_t addr, uint8_t val);
 typedef void (*m68k_write16_fn)(void *ctx, uint32_t addr, uint16_t val);
 typedef void (*m68k_write32_fn)(void *ctx, uint32_t addr, uint32_t val);
+/*
+ * Optional short path for a 16-bit MMIO write from translated code. `now` is
+ * the low 32 bits of the absolute cycle at which the instruction started.
+ * Returns true when it did the whole write and nothing else changed: no
+ * wait state, halt, interrupt request or slice break. Otherwise it must
+ * leave everything untouched and the caller uses write16 (EXP-0025).
+ */
+typedef bool (*m68k_quick_write16_fn)(void *ctx, uint32_t addr, uint16_t val, uint32_t now);
 typedef void (*m68k_irq_ack_fn)(void *ctx, uint8_t level);
 /* Extra cycles beyond 44 for an interrupt acknowledged at absolute cycle `at`. */
 typedef uint32_t (*m68k_irq_wait_fn)(void *ctx, uint64_t at);
@@ -23,6 +31,7 @@ typedef struct {
     m68k_write32_fn write32;
     m68k_irq_ack_fn irq_ack;
     m68k_irq_wait_fn irq_wait;
+    m68k_quick_write16_fn quick_write16;
     void *bus_ctx;
     const uint8_t *fast_rom;
     uint32_t fast_rom_size;
@@ -62,6 +71,13 @@ struct m68k_s {
      */
     uint32_t io_cycles;
     bool io_in_block;
+    /*
+     * Results of a translated-code memory access that left the inline work
+     * RAM path (EXP-0025): the block's elapsed cycles after the access, and
+     * whether the block must end before its next instruction.
+     */
+    bool aot_brk;
+    uint32_t aot_cyc;
     uint32_t io_refresh_shift;
     uint32_t subcycle_units;
     uint32_t refresh_slack;

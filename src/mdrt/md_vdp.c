@@ -2,17 +2,73 @@
 
 #include <string.h>
 
-static void vdp_mark_vram_word(md_vdp_t *vdp, uint16_t even_addr) {
+/*
+ * Single-bit masks by bit number: the SH-2 has no variable shift
+ * instruction, so `1u << n` is a library call there (EXP-0025).
+ */
+static const uint32_t k_bit32[32] = {
+    0x00000001u, 0x00000002u, 0x00000004u, 0x00000008u,
+    0x00000010u, 0x00000020u, 0x00000040u, 0x00000080u,
+    0x00000100u, 0x00000200u, 0x00000400u, 0x00000800u,
+    0x00001000u, 0x00002000u, 0x00004000u, 0x00008000u,
+    0x00010000u, 0x00020000u, 0x00040000u, 0x00080000u,
+    0x00100000u, 0x00200000u, 0x00400000u, 0x00800000u,
+    0x01000000u, 0x02000000u, 0x04000000u, 0x08000000u,
+    0x10000000u, 0x20000000u, 0x40000000u, 0x80000000u,
+};
+
+#if defined(__GNUC__) || defined(__clang__)
+typedef uint16_t __attribute__((__may_alias__)) vdp_u16_alias_t;
+#endif
+
+/*
+ * Copy whole 16-bit words between distinct buffers, in bus byte order;
+ * returns whether any byte changed.
+ */
+static inline bool vdp_copy_words(uint8_t *dst, const uint8_t *src, uint32_t words) {
+    uint32_t diff = 0u;
+#if defined(__GNUC__) || defined(__clang__)
+    if ((((uintptr_t)dst | (uintptr_t)src) & 1u) == 0u) {
+        const vdp_u16_alias_t *s = (const vdp_u16_alias_t *)(const void *)src;
+        vdp_u16_alias_t *d = (vdp_u16_alias_t *)(void *)dst;
+        for (uint32_t i = 0; i < words; i++) {
+            const uint16_t v = s[i];
+            diff |= (uint32_t)(d[i] ^ v);
+            d[i] = v;
+        }
+        return diff != 0u;
+    }
+#endif
+    for (uint32_t i = 0; i < 2u * words; i++) {
+        diff |= (uint32_t)(dst[i] ^ src[i]);
+        dst[i] = src[i];
+    }
+    return diff != 0u;
+}
+
+/*
+ * Bookkeeping for a VRAM word write. dirty_tiles and sat_dirty tell a video
+ * back end what to convert again, so they are set only when the stored
+ * bytes (or the sprite table cache) really changed: games rewrite status
+ * bars and the sprite table with the same contents every frame (EXP-0025).
+ * The sprite table cache itself follows every write inside the table.
+ */
+static void vdp_mark_vram_word(md_vdp_t *vdp, uint16_t even_addr, bool changed) {
     uint16_t tile = even_addr >> 5;
     uint16_t satb = md_vdp_satb(vdp);
     uint16_t sat_size = (vdp->reg[12] & 0x01u) ? 0x400u : 0x200u;
 
-    vdp->dirty_tiles[tile >> 5] |= (uint32_t)1u << (tile & 31u);
+    if (changed) {
+        vdp->dirty_tiles[tile >> 5] |= k_bit32[tile & 31u];
+    }
     if (even_addr >= satb && (uint32_t)even_addr < (uint32_t)satb + sat_size) {
         uint16_t sat_idx = (uint16_t)((even_addr - satb) >> 1);
-        vdp->sat[sat_idx] =
+        uint16_t word =
             (uint16_t)(((uint16_t)vdp->vram[even_addr] << 8) | vdp->vram[even_addr + 1u]);
-        vdp->sat_dirty = true;
+        if (vdp->sat[sat_idx] != word) {
+            vdp->sat[sat_idx] = word;
+            vdp->sat_dirty = true;
+        }
     }
 }
 
@@ -23,15 +79,23 @@ static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
             uint16_t stored = (vdp->addr & 1u)
                                   ? (uint16_t)(((val & 0xFFu) << 8) | (val >> 8))
                                   : val;
-            vdp->vram[even] = (uint8_t)(stored >> 8);
-            vdp->vram[even + 1u] = (uint8_t)(stored & 0xFFu);
-            vdp_mark_vram_word(vdp, even);
+            const uint8_t hi = (uint8_t)(stored >> 8);
+            const uint8_t lo = (uint8_t)(stored & 0xFFu);
+            const bool changed = vdp->vram[even] != hi || vdp->vram[even + 1u] != lo;
+            vdp->vram[even] = hi;
+            vdp->vram[even + 1u] = lo;
+            vdp_mark_vram_word(vdp, even, changed);
             break;
         }
-        case 0x03u:
-            vdp->cram[(vdp->addr >> 1) & 0x3Fu] = val & 0x0EEEu;
-            vdp->cram_dirty = true;
+        case 0x03u: {
+            const uint16_t idx = (vdp->addr >> 1) & 0x3Fu;
+            const uint16_t color = val & 0x0EEEu;
+            if (vdp->cram[idx] != color) {
+                vdp->cram[idx] = color;
+                vdp->cram_dirty = true;
+            }
             break;
+        }
         case 0x05u: {
             uint16_t idx = (vdp->addr >> 1) & 0x3Fu;
             if (idx < 40u) {
@@ -59,41 +123,80 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
     if ((vdp->code & 0x0Fu) == 0x01u && vdp->reg[15] == 2u && (vdp->addr & 1u) == 0u &&
         ((base >= 0xE00000u && vdp->dma_wram != NULL) ||
          (base < 0x400000u && vdp->dma_rom != NULL))) {
-        /* VRAM from ROM or work RAM in word steps: the same result, no calls. */
+        /*
+         * VRAM from ROM or work RAM in word steps: the same result as the
+         * loop below, moved in runs that wrap in neither the source window,
+         * the source memory nor VRAM (EXP-0023, EXP-0025).
+         */
         const bool from_wram = base >= 0xE00000u;
         const uint8_t *rom = vdp->dma_rom;
         const uint32_t rom_size = vdp->dma_rom_size;
-        const uint16_t satb = md_vdp_satb(vdp);
-        const uint32_t sat_end = (uint32_t)satb + ((vdp->reg[12] & 0x01u) ? 0x400u : 0x200u);
+        const uint32_t satb = md_vdp_satb(vdp);
+        const uint32_t sat_end = satb + ((vdp->reg[12] & 0x01u) ? 0x400u : 0x200u);
         uint8_t *vram = vdp->vram;
-        uint16_t addr = vdp->addr;
-        for (uint32_t i = 0; i < len; i++) {
+        uint32_t addr = vdp->addr;
+        uint32_t left = len;
+        while (left != 0u) {
             const uint32_t src = base | src_lo;
-            uint8_t hi;
-            uint8_t lo;
+            uint32_t run = left;
+            if (run > ((0x20000u - src_lo) >> 1)) {
+                run = (0x20000u - src_lo) >> 1;
+            }
+            if (run > ((0x10000u - addr) >> 1)) {
+                run = (0x10000u - addr) >> 1;
+            }
+            const uint8_t *from = NULL;
             if (from_wram) {
-                const uint8_t *p = vdp->dma_wram + (src & 0xFFFEu);
-                hi = p[0];
-                lo = p[1];
+                const uint32_t off = src & 0xFFFEu;
+                if (run > ((0x10000u - off) >> 1)) {
+                    run = (0x10000u - off) >> 1;
+                }
+                from = vdp->dma_wram + off;
             } else if (src + 1u < rom_size) {
-                hi = rom[src];
-                lo = rom[src + 1u];
+                if (run > ((rom_size - src) >> 1)) {
+                    run = (rom_size - src) >> 1;
+                }
+                from = rom + src;
             } else {
-                hi = (src < rom_size) ? rom[src] : 0xFFu;
-                lo = 0xFFu;
+                /* Past the end of the cartridge: open bus reads as 0xFF. */
+                run = 1u;
             }
-            src_lo = (src_lo + 2u) & 0x1FFFEu;
-            vram[addr] = hi;
-            vram[addr + 1u] = lo;
-            const uint16_t tile = addr >> 5;
-            vdp->dirty_tiles[tile >> 5] |= (uint32_t)1u << (tile & 31u);
-            if (addr >= satb && (uint32_t)addr < sat_end) {
-                vdp->sat[(addr - satb) >> 1] = (uint16_t)(((uint16_t)hi << 8) | lo);
-                vdp->sat_dirty = true;
+            const uint32_t end = addr + 2u * run;
+            if (from != NULL) {
+                /* One 32-byte dirty unit at a time, marking those that change. */
+                uint32_t at = addr;
+                while (at < end) {
+                    uint32_t stop = (at | 31u) + 1u;
+                    if (stop > end) {
+                        stop = end;
+                    }
+                    if (vdp_copy_words(vram + at, from + (at - addr), (stop - at) >> 1)) {
+                        vdp->dirty_tiles[at >> 10] |= k_bit32[(at >> 5) & 31u];
+                    }
+                    at = stop;
+                }
+            } else {
+                const uint8_t hi = (src < rom_size) ? rom[src] : 0xFFu;
+                if (vram[addr] != hi || vram[addr + 1u] != 0xFFu) {
+                    vdp->dirty_tiles[addr >> 10] |= k_bit32[(addr >> 5) & 31u];
+                }
+                vram[addr] = hi;
+                vram[addr + 1u] = 0xFFu;
             }
-            addr = (uint16_t)(addr + 2u);
+            const uint32_t sat_lo = (addr > satb) ? addr : satb;
+            const uint32_t sat_hi = (end < sat_end) ? end : sat_end;
+            for (uint32_t a = sat_lo; a < sat_hi; a += 2u) {
+                const uint16_t word = (uint16_t)(((uint16_t)vram[a] << 8) | vram[a + 1u]);
+                if (vdp->sat[(a - satb) >> 1] != word) {
+                    vdp->sat[(a - satb) >> 1] = word;
+                    vdp->sat_dirty = true;
+                }
+            }
+            addr = end & 0xFFFFu;
+            src_lo = (src_lo + 2u * run) & 0x1FFFEu;
+            left -= run;
         }
-        vdp->addr = addr;
+        vdp->addr = (uint16_t)addr;
         vdp->dma_bytes_total += 2u * (uint64_t)len;
         vdp->reg[19] = 0u;
         vdp->reg[20] = 0u;
@@ -132,8 +235,10 @@ static void vdp_run_dma_copy(md_vdp_t *vdp) {
 
     for (uint32_t i = 0; i < len; i++) {
         uint16_t dst = vdp->addr;
-        vdp->vram[dst] = vdp->vram[src];
-        vdp_mark_vram_word(vdp, dst & 0xFFFEu);
+        const uint8_t byte = vdp->vram[src];
+        const bool changed = vdp->vram[dst] != byte;
+        vdp->vram[dst] = byte;
+        vdp_mark_vram_word(vdp, dst & 0xFFFEu, changed);
         src = (uint16_t)(src + 1u);
         vdp->addr = (uint16_t)(vdp->addr + vdp->reg[15]);
     }
@@ -161,8 +266,9 @@ static void vdp_run_dma_fill(md_vdp_t *vdp, uint16_t val) {
     if ((vdp->code & 0x0Fu) == 0x01u) {
         for (uint32_t i = 0; i < len; i++) {
             uint16_t dst = (uint16_t)(vdp->addr ^ 1u);
+            const bool changed = vdp->vram[dst] != fill_byte;
             vdp->vram[dst] = fill_byte;
-            vdp_mark_vram_word(vdp, dst & 0xFFFEu);
+            vdp_mark_vram_word(vdp, dst & 0xFFFEu, changed);
             vdp->addr = (uint16_t)(vdp->addr + vdp->reg[15]);
         }
     }
@@ -283,6 +389,32 @@ uint16_t md_vdp_data_read16(md_vdp_t *vdp) {
     }
     vdp->addr = (uint16_t)(vdp->addr + vdp->reg[15]);
     return val;
+}
+
+bool md_vdp_data_write_vram(md_vdp_t *vdp, uint16_t val) {
+    const uint32_t addr = vdp->addr;
+    if (vdp->dma_fill_pending || (vdp->code & 0x0Fu) != 0x01u || (addr & 1u) != 0u) {
+        return false;
+    }
+    vdp->pending = false;
+    uint8_t *p = vdp->vram + addr;
+    const uint8_t hi = (uint8_t)(val >> 8);
+    const uint8_t lo = (uint8_t)val;
+    if (p[0] != hi || p[1] != lo) {
+        p[0] = hi;
+        p[1] = lo;
+        vdp->dirty_tiles[addr >> 10] |= k_bit32[(addr >> 5) & 31u];
+    }
+    const bool h40 = (vdp->reg[12] & 0x01u) != 0u;
+    const uint32_t satb = (uint32_t)(vdp->reg[5] & (h40 ? 0x7Eu : 0x7Fu)) << 9;
+    if (addr - satb < (h40 ? 0x400u : 0x200u)) {
+        if (vdp->sat[(addr - satb) >> 1] != val) {
+            vdp->sat[(addr - satb) >> 1] = val;
+            vdp->sat_dirty = true;
+        }
+    }
+    vdp->addr = (uint16_t)(addr + vdp->reg[15]);
+    return true;
 }
 
 void md_vdp_data_write16(md_vdp_t *vdp, uint16_t val) {

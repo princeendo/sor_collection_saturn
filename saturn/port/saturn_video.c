@@ -38,6 +38,10 @@ static uint8_t s_sat_order[MAX_MD_SAT];
 static uint8_t s_prev_reg[24];
 static bool s_force_full_sync;
 static bool s_display_on;
+/* Commands in s_cmdts while it matches the sprite table; 0 when stale. */
+static uint16_t s_sprite_cmds;
+/* Commands given to the VDP1 by the last sync. */
+static uint16_t s_last_cmds;
 
 /* 3-bit Genesis channel (0..7) mapped to 5-bit Saturn RGB1555 (0..31). */
 static const uint8_t k_3to5[8] = { 0u, 4u, 9u, 13u, 18u, 22u, 27u, 31u };
@@ -223,6 +227,7 @@ saturn_video_init(void)
     memset(s_prev_reg, 0, sizeof(s_prev_reg));
     s_force_full_sync = true;
     s_display_on = false;
+    s_sprite_cmds = 0u;
     vdp2_scrn_display_clear();
     vdp2_tvmd_display_set();
 }
@@ -250,8 +255,8 @@ sync_dirty_tiles(md_vdp_t *vdp)
             continue;
         }
         vdp->dirty_tiles[word_idx] = 0u;
-        for (uint32_t bit = 0u; bit < 32u; bit++) {
-            if ((mask & (1u << bit)) == 0u) {
+        for (uint32_t bit = 0u; mask != 0u; bit++, mask >>= 1) {
+            if ((mask & 1u) == 0u) {
                 continue;
             }
             const uint32_t tile_idx = (word_idx << 5) | bit;
@@ -271,19 +276,56 @@ sync_dirty_tiles(md_vdp_t *vdp)
     }
 }
 
+/*
+ * Bit masks by number: the SH-2 has no variable shift, so `1u << n` is a
+ * library call (EXP-0025). k_low_mask[n] has the n lowest bits set.
+ */
+static const uint32_t k_bit32[32] = {
+    0x00000001u, 0x00000002u, 0x00000004u, 0x00000008u,
+    0x00000010u, 0x00000020u, 0x00000040u, 0x00000080u,
+    0x00000100u, 0x00000200u, 0x00000400u, 0x00000800u,
+    0x00001000u, 0x00002000u, 0x00004000u, 0x00008000u,
+    0x00010000u, 0x00020000u, 0x00040000u, 0x00080000u,
+    0x00100000u, 0x00200000u, 0x00400000u, 0x00800000u,
+    0x01000000u, 0x02000000u, 0x04000000u, 0x08000000u,
+    0x10000000u, 0x20000000u, 0x40000000u, 0x80000000u,
+};
+static const uint32_t k_low_mask[33] = {
+    0x00000000u,
+    0x00000001u, 0x00000003u, 0x00000007u, 0x0000000Fu,
+    0x0000001Fu, 0x0000003Fu, 0x0000007Fu, 0x000000FFu,
+    0x000001FFu, 0x000003FFu, 0x000007FFu, 0x00000FFFu,
+    0x00001FFFu, 0x00003FFFu, 0x00007FFFu, 0x0000FFFFu,
+    0x0001FFFFu, 0x0003FFFFu, 0x0007FFFFu, 0x000FFFFFu,
+    0x001FFFFFu, 0x003FFFFFu, 0x007FFFFFu, 0x00FFFFFFu,
+    0x01FFFFFFu, 0x03FFFFFFu, 0x07FFFFFFu, 0x0FFFFFFFu,
+    0x1FFFFFFFu, 0x3FFFFFFFu, 0x7FFFFFFFu, 0xFFFFFFFFu,
+};
+
+static inline bool
+tile_dirty(const uint32_t dirty[64], uint32_t tile)
+{
+    return (dirty[tile >> 5] & k_bit32[tile & 31u]) != 0u;
+}
+
+/* Whether any 32-byte unit touched by [base, base + byte_len) is dirty. */
 static bool
 range_dirty(const uint32_t dirty[64], uint16_t base, uint16_t byte_len)
 {
     if (byte_len == 0u) {
         return false;
     }
-    const uint32_t first_tile = (uint32_t)base >> 5;
-    const uint32_t num_tiles = ((uint32_t)(base & 31u) + (uint32_t)byte_len + 31u) >> 5;
-    for (uint32_t i = 0u; i < num_tiles; i++) {
-        const uint32_t tile = (first_tile + i) & 2047u;
-        if ((dirty[tile >> 5] & (1u << (tile & 31u))) != 0u) {
+    uint32_t tile = (uint32_t)base >> 5;
+    uint32_t left = ((uint32_t)(base & 31u) + (uint32_t)byte_len + 31u) >> 5;
+    while (left != 0u) {
+        tile &= 2047u;
+        const uint32_t bit = tile & 31u;
+        const uint32_t count = (left < 32u - bit) ? left : 32u - bit;
+        if ((dirty[tile >> 5] & (k_low_mask[bit + count] & ~k_low_mask[bit])) != 0u) {
             return true;
         }
+        tile += count;
+        left -= count;
     }
     return false;
 }
@@ -293,8 +335,16 @@ static inline void
 put_plane_entry(const md_vdp_t *vdp, bool plane_a, uint16_t base, uint16_t md_index,
     uint16_t plane_w, uint16_t plane_h, uint32_t blank)
 {
-    const uint16_t md_cy = (uint16_t)(md_index / plane_w);
-    const uint16_t md_cx = (uint16_t)(md_index % plane_w);
+    /* plane_w is 32, 64 or 128 cells: split the index without a division. */
+    uint16_t md_cy;
+    if (plane_w == 32u) {
+        md_cy = (uint16_t)(md_index >> 5);
+    } else if (plane_w == 64u) {
+        md_cy = (uint16_t)(md_index >> 6);
+    } else {
+        md_cy = (uint16_t)(md_index >> 7);
+    }
+    const uint16_t md_cx = (uint16_t)(md_index & (uint16_t)(plane_w - 1u));
     if (md_cx >= 64u || md_cy >= plane_h) {
         return;
     }
@@ -332,8 +382,7 @@ update_plane_dirty(const md_vdp_t *vdp, const uint32_t dirty[64], bool plane_a,
     const uint32_t first = (uint32_t)base >> 5;
     const uint32_t last = ((uint32_t)base + bytes - 1u) >> 5;
     for (uint32_t chunk = first; chunk <= last; chunk++) {
-        const uint32_t tile = chunk & 2047u;
-        if ((dirty[tile >> 5] & (1u << (tile & 31u))) == 0u) {
+        if (!tile_dirty(dirty, chunk & 2047u)) {
             continue;
         }
         for (uint32_t off = chunk << 5; off < (chunk << 5) + 32u; off += 2u) {
@@ -454,17 +503,17 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
         const uint32_t first = (uint32_t)ntwb >> 5;
         const uint32_t last = ((uint32_t)ntwb + win_bytes - 1u) >> 5;
         for (uint32_t chunk = first; chunk <= last; chunk++) {
-            const uint32_t tile = chunk & 2047u;
-            if ((dirty[tile >> 5] & (1u << (tile & 31u))) == 0u) {
+            if (!tile_dirty(dirty, chunk & 2047u)) {
                 continue;
             }
             for (uint32_t off = chunk << 5; off < (chunk << 5) + 32u; off += 2u) {
                 if (off < ntwb || off >= (uint32_t)ntwb + win_bytes) {
                     continue;
                 }
+                /* win_w is 32 or 64 cells. */
                 const uint16_t index = (uint16_t)((off - ntwb) >> 1);
-                const uint16_t cy = (uint16_t)(index / win_w);
-                const uint16_t cx = (uint16_t)(index % win_w);
+                const uint16_t cy = (uint16_t)(h40 ? index >> 6 : index >> 5);
+                const uint16_t cx = (uint16_t)(index & (uint16_t)(win_w - 1u));
                 const bool in_win_v = win_down ? (cy >= win_vp) : (cy < win_vp);
                 const bool in_win_h = (cx < 40u) && (win_right ? (cx >= win_hp) : (cx < win_hp));
                 if (cy >= 28u || !(in_win_v || in_win_h)) {
@@ -631,7 +680,20 @@ build_vdp1_sprites(const md_vdp_t *vdp)
 }
 
 void
+saturn_video_wait(void)
+{
+    vdp2_sync_wait();
+}
+
+void
 saturn_video_sync(md_vdp_t *vdp)
+{
+    saturn_video_present(vdp);
+    saturn_video_wait();
+}
+
+void
+saturn_video_present(md_vdp_t *vdp)
 {
     uint32_t dirty_before[64];
     memcpy(dirty_before, vdp->dirty_tiles, sizeof(dirty_before));
@@ -655,8 +717,19 @@ saturn_video_sync(md_vdp_t *vdp)
         const bool force_full = s_force_full_sync || !s_display_on;
 #endif
         s_force_full_sync = false;
+        /*
+         * The command list depends on the sprite table cache, its base and
+         * the display width: rebuild it only when one of them changed
+         * (EXP-0025). Tile pixels are uploaded separately.
+         */
+        const bool sprites_stale = force_full || s_sprite_cmds == 0u || vdp->sat_dirty ||
+            vdp->reg[5] != s_prev_reg[5] || vdp->reg[12] != s_prev_reg[12];
         sync_nametables_and_scroll(vdp, dirty_before, force_full);
-        cmd_count = build_vdp1_sprites(vdp);
+        if (sprites_stale) {
+            s_sprite_cmds = build_vdp1_sprites(vdp);
+            vdp->sat_dirty = false;
+        }
+        cmd_count = s_sprite_cmds;
         if (!s_display_on) {
             vdp2_scrn_display_set(
                 VDP2_SCRN_NBG0_DISP | VDP2_SCRN_NBG1_DISP |
@@ -664,6 +737,7 @@ saturn_video_sync(md_vdp_t *vdp)
             s_display_on = true;
         }
     } else {
+        s_sprite_cmds = 0u;
         memset(&s_cmdts[2], 0, sizeof(vdp1_cmdt_t));
         vdp1_cmdt_end_set(&s_cmdts[2]);
         vdp2_scrn_back_color_set(BACKDROP_ADDR, COLOR_RGB1555(1, 0, 0, 0));
@@ -674,6 +748,7 @@ saturn_video_sync(md_vdp_t *vdp)
         }
     }
 
+    s_last_cmds = cmd_count;
     saturn_video_convert_end_frt = cpu_frt_count_get();
     vdp1_sync_wait();
     vdp1_sync_cmdt_put(s_cmdts, cmd_count, 0);
@@ -681,7 +756,41 @@ saturn_video_sync(md_vdp_t *vdp)
     vdp1_sync();
 
     vdp2_sync();
-    vdp2_sync_wait();
+}
+
+static uint32_t
+digest_words(uint32_t digest, const volatile uint32_t *p, uint32_t words)
+{
+    for (uint32_t i = 0; i < words; i++) {
+        digest = (digest ^ p[i]) * UINT32_C(16777619);
+    }
+    return digest;
+}
+
+uint32_t
+saturn_video_frame_digest(uint32_t digest)
+{
+    digest = (digest ^ s_last_cmds) * UINT32_C(16777619);
+    digest = digest_words(digest, (const volatile uint32_t *)(const void *)s_cmdts,
+        (uint32_t)s_last_cmds * (sizeof(vdp1_cmdt_t) / 4u));
+    digest = digest_words(digest, (const volatile uint32_t *)VDP2_CRAM_ADDR(0), 32u);
+    digest ^= saturn_video_digest();
+    return digest * UINT32_C(16777619);
+}
+
+uint32_t
+saturn_video_tile_mismatches(const md_vdp_t *vdp)
+{
+    const uint32_t *src = (const uint32_t *)(const void *)vdp->vram;
+    const volatile uint32_t *b0 = (const volatile uint32_t *)B0_CHARS_ADDR;
+    const volatile uint32_t *b1 = (const volatile uint32_t *)B1_CHARS_ADDR;
+    const volatile uint32_t *v1 = (const volatile uint32_t *)VDP1_VRAM(VDP1_CHARS_BASE);
+    uint32_t bad = 0u;
+    for (uint32_t i = 0; i < MD_VRAM_SIZE / 4u; i++) {
+        const uint32_t v = src[i];
+        bad += (b0[i] != v) + (b1[i] != v) + (v1[i] != v);
+    }
+    return bad;
 }
 
 uint32_t

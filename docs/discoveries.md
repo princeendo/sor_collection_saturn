@@ -270,3 +270,46 @@ to 2,617 ticks/frame (1.33 refreshes/frame), with identical host/Saturn state.
 Packing regions first-fit to 400 instructions regressed Stage 1 by 75
 ticks/frame and was reverted. See
 [EXP-0024](../research/experiments/EXP-0024/README.md).
+
+## D-027 — One Saturn refresh is 3,507 FRT/128 ticks in the 320-pixel mode
+
+**Saturn emulator.** Every frame shown on time measures 3,506 or 3,507
+ticks between display syncs, and 7,014 to 7,016 when it takes two. The
+3,729-tick budget of EXP-0022 to EXP-0024 is the 352-pixel mode's 28.6 MHz
+clock; the port displays in the 320-pixel mode at 26.8 MHz, so the real
+budget is 6% smaller. See
+[EXP-0025](../research/experiments/EXP-0025/README.md).
+
+## D-028 — Per-frame timings joined with host event counts located the costs averages hid
+
+**Host and Saturn emulator.** The route benchmark now writes per-frame
+timings to backup RAM, and the host counts each frame's events (translated,
+interpreted and idle instructions, slices, VDP port writes, DMA bytes); the
+emulation is identical, so frame N is the same work on both. The Stage 1
+window turned out to be four workloads from 700 to 13,587 instructions per
+frame. Scanline bookkeeping cost 190 ticks per frame, each VDP data port
+write 450 SH-2 cycles (the game rewrites its 120-word status bar every
+update), each interpreted instruction about 1,000, and video conversion
+620–690 ticks on update frames because unchanged status bar words and the
+whole sprite table were converted again. Translated code made 0.46
+out-of-line memory helper calls and 0.30 break tests per instruction.
+See [EXP-0025](../research/experiments/EXP-0025/README.md).
+
+## D-029 — Inline work RAM access, changed-contents tracking and frame pacing bring the route's gameplay to full speed
+
+**Host and Saturn emulator.** Translated code now tests a memory address
+inline and reads or writes work RAM directly; a helper access that must end
+the block clears the block's cycle budget instead of being tested for
+after every instruction. Line events of a merged slice are applied in
+closed form and a slice runs to the end of the frame when nothing needs a
+line of its own (6.0 slices and 16.7 interpreted instructions per frame,
+from 9.0 and 24.3). VDP writes mark video data dirty only when it changes,
+which cut conversion from 552 to 69 ticks per frame. Stage 1 emulation
+fell from 3,034 to 2,115 ticks per frame with identical host and Saturn
+state and identical per-frame video output. With frame pacing (a late
+frame is handed to the VDPs without waiting for the display, or dropped
+when they are still busy) the route's light gameplay runs at 100.1% and
+its busiest section at 99.9% of full speed, from 84.9% and 51.1%; the
+stage load remains at 42.9%. The SH-2 has no variable shift: `1u << n` and
+shifts by a register count are library calls, replaced by table masks and
+multiplies. See [EXP-0025](../research/experiments/EXP-0025/README.md).

@@ -150,6 +150,7 @@ main(int argc, char **argv)
 {
     const char *wram_trace_path = NULL;
     const char *dac_log_path = NULL;
+    const char *frame_stats_path = NULL;
     bool cpu_trace = false;
     for (;;) {
         if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
@@ -158,6 +159,10 @@ main(int argc, char **argv)
             argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--dac-log") == 0) {
             dac_log_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--frame-stats") == 0) {
+            frame_stats_path = argv[2];
             argc -= 2;
             argv += 2;
         } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
@@ -170,7 +175,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--dac-log FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--dac-log FILE] [--frame-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -180,6 +185,22 @@ main(int argc, char **argv)
     const char *run_dir = argv[3];
     FILE *wram_trace = NULL;
     FILE *dac_log = NULL;
+    FILE *frame_stats = NULL;
+    if (frame_stats_path != NULL) {
+#ifdef MDRT_PROFILE
+        frame_stats = fopen(frame_stats_path, "w");
+        if (frame_stats == NULL) {
+            perror(frame_stats_path);
+            return EXIT_FAILURE;
+        }
+        /* Per-frame event counts for cost attribution (EXP-0025). */
+        fputs("frame,insns,cycles,runs,aot_calls,idle_calls,step_calls,irqs,"
+              "aot_insns,idle_insns,step_insns,vdp_data,vdp_ctrl,vdp_active,dma_bytes\n", frame_stats);
+#else
+        fputs("--frame-stats needs a -DMDRT_PROFILE build\n", stderr);
+        return EXIT_FAILURE;
+#endif
+    }
     if (dac_log_path != NULL) {
         dac_log = fopen(dac_log_path, "w");
         if (dac_log == NULL) {
@@ -251,7 +272,33 @@ main(int argc, char **argv)
                 fprintf(g_trace_fp, "F %u\n", frame);
             }
 #endif
+#ifdef MDRT_PROFILE
+            const mdrt_profile_t prof0 = mdrt_profile;
+            const uint64_t insns0 = sys->cpu.instructions;
+            const uint64_t cycles0 = sys->cpu.cycles;
+            const uint64_t dma0 = sys->vdp.dma_bytes_total;
+#endif
             md_system_step_frame(sys);
+#ifdef MDRT_PROFILE
+            if (frame_stats != NULL) {
+                fprintf(frame_stats, "%u,%llu,%llu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%llu\n",
+                    frame,
+                    (unsigned long long)(sys->cpu.instructions - insns0),
+                    (unsigned long long)(sys->cpu.cycles - cycles0),
+                    (unsigned long)(mdrt_profile.count[MDRT_PROF_RUN] - prof0.count[MDRT_PROF_RUN]),
+                    (unsigned long)(mdrt_profile.count[MDRT_PROF_AOT] - prof0.count[MDRT_PROF_AOT]),
+                    (unsigned long)(mdrt_profile.count[MDRT_PROF_IDLE] - prof0.count[MDRT_PROF_IDLE]),
+                    (unsigned long)(mdrt_profile.count[MDRT_PROF_STEP] - prof0.count[MDRT_PROF_STEP]),
+                    (unsigned long)(mdrt_profile.count[MDRT_PROF_IRQ] - prof0.count[MDRT_PROF_IRQ]),
+                    (unsigned long)(mdrt_profile.events[MDRT_EV_AOT_INSNS] - prof0.events[MDRT_EV_AOT_INSNS]),
+                    (unsigned long)(mdrt_profile.events[MDRT_EV_IDLE_INSNS] - prof0.events[MDRT_EV_IDLE_INSNS]),
+                    (unsigned long)(mdrt_profile.events[MDRT_EV_STEP_INSNS] - prof0.events[MDRT_EV_STEP_INSNS]),
+                    (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_DATA] - prof0.events[MDRT_EV_VDP_DATA]),
+                    (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_CTRL] - prof0.events[MDRT_EV_VDP_CTRL]),
+                    (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_ACTIVE] - prof0.events[MDRT_EV_VDP_ACTIVE]),
+                    (unsigned long long)(sys->vdp.dma_bytes_total - dma0));
+            }
+#endif
             if (sys->cpu.faulted) {
                 fprintf(stderr,
                     "CPU FAULT at frame %u: pc=0x%06X opcode=0x%04X sr=0x%04X\n",
@@ -304,9 +351,24 @@ main(int argc, char **argv)
         }
     }
 
+    /* FNV-1a digest of the final VDP memories: VRAM, CRAM, VSRAM and the
+     * sprite table cache (EXP-0025). */
+    uint32_t vdp_digest = UINT32_C(2166136261);
+    for (size_t i = 0; i < MD_VRAM_SIZE; i++) {
+        vdp_digest = (vdp_digest ^ vram[i]) * UINT32_C(16777619);
+    }
+    for (size_t i = 0; i < 64u; i++) {
+        vdp_digest = (vdp_digest ^ sys->vdp.cram[i]) * UINT32_C(16777619);
+    }
+    for (size_t i = 0; i < 40u; i++) {
+        vdp_digest = (vdp_digest ^ sys->vdp.vsram[i]) * UINT32_C(16777619);
+    }
+    for (size_t i = 0; i < 512u; i++) {
+        vdp_digest = (vdp_digest ^ sys->vdp.sat[i]) * UINT32_C(16777619);
+    }
     printf(
         "mdrt %s, %u frames, %llu insns, %llu cycles, %llu DMA B, "
-        "zram_r=%llu zram_w=%llu ym_w=%llu psg_w=%llu, faulted=%d\n",
+        "zram_r=%llu zram_w=%llu ym_w=%llu psg_w=%llu, vdp=%08lX, faulted=%d\n",
         argv[1],
         frame,
         (unsigned long long)sys->cpu.instructions,
@@ -316,6 +378,7 @@ main(int argc, char **argv)
         (unsigned long long)sys->z80_ram_writes,
         (unsigned long long)sys->ym_writes,
         (unsigned long long)sys->psg_writes,
+        (unsigned long)vdp_digest,
         sys->cpu.faulted ? 1 : 0);
 
 #ifdef MDRT_PROFILE
@@ -325,6 +388,10 @@ main(int argc, char **argv)
                (unsigned long)mdrt_profile.count[i], frame ? (double)mdrt_profile.count[i] / frame : 0.0);
     }
 #endif
+    if (frame_stats != NULL && fclose(frame_stats) != 0) {
+        perror(frame_stats_path);
+        ok = false;
+    }
     if (dac_log != NULL && fclose(dac_log) != 0) {
         perror(dac_log_path);
         ok = false;

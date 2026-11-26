@@ -115,6 +115,12 @@ and [EXP-0023](../research/experiments/EXP-0023/README.md).
 `PORT_BENCH=1` builds the scripted-route benchmark `saturn-sor1-bench`;
 `MDRT_PROFILE=1` adds per-path timing to its report and
 `VIDEO_FULL_SYNC=1` forces full map rebuilds as a reference.
+`BENCH_DUMP=1` writes per-frame timings and the final digests over the
+internal backup RAM for [emulator runs](mednafen.md#route-benchmark-runs),
+`BENCH_PACED=1` runs the route with frame pacing instead of waiting for
+the display after every frame, and `BENCH_VERIFY=1` digests each frame's
+video output ([EXP-0025](../research/experiments/EXP-0025/README.md)).
+`PACING=0` builds the playable image without frame pacing.
 
 ## Full-frame WRAM profiling
 

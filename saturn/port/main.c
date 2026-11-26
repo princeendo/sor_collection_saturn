@@ -36,6 +36,99 @@ static volatile uint32_t g_vblank_ticks;
 static volatile uint16_t g_vblank_frt;
 #endif
 
+/*
+ * Frame pacing (EXP-0025). A guest frame is due at the VBlank after the one
+ * it started at. A frame that is ready in time is handed to the VDPs and
+ * the display is waited for, as before. A late frame is handed over without
+ * waiting, so it shows at the next VBlank and the following frame starts at
+ * once; when the VDPs still hold the previous hand-over it is dropped
+ * instead. The game keeps its speed while single frames run over, and when
+ * every frame runs over it slows only by the overrun. PORT_PACING=0 waits
+ * for the display after every frame.
+ */
+#ifndef PORT_PACING
+#define PORT_PACING 1
+#endif
+
+enum { REFRESH_TICKS = 3507, PACE_SLACK_TICKS = 150 };
+
+static volatile uint32_t g_vblank_in_count;
+static volatile uint16_t g_vblank_in_frt;
+
+typedef struct {
+    uint32_t due;        /* VBlank-in count at which the current frame is shown */
+    uint32_t handed;     /* VBlank-in count at the last hand-over to the VDPs */
+    uint16_t convert;    /* the last conversion's FRT/128 ticks */
+} pace_t;
+
+static void
+on_vblank_in(void *context)
+{
+    (void)context;
+    g_vblank_in_frt = cpu_frt_count_get();
+    g_vblank_in_count++;
+}
+
+static void
+pace_init(pace_t *pace)
+{
+    pace->due = g_vblank_in_count + 1u;
+    pace->handed = g_vblank_in_count - 1u;
+    pace->convert = 0u;
+}
+
+static void
+pace_hand_over(pace_t *pace, md_vdp_t *vdp)
+{
+    const uint16_t start = cpu_frt_count_get();
+    saturn_video_present(vdp);
+    pace->convert = (uint16_t)(saturn_video_convert_end_frt - start);
+    pace->handed = g_vblank_in_count;
+}
+
+/* Show the frame just emulated; returns false when it was dropped. */
+static bool
+pace_present(pace_t *pace, md_vdp_t *vdp, bool pacing)
+{
+    uint32_t count;
+    uint16_t since;
+    do {
+        count = g_vblank_in_count;
+        since = (uint16_t)(cpu_frt_count_get() - g_vblank_in_frt);
+    } while (count != g_vblank_in_count);
+    const int32_t behind = (int32_t)(count - pace->due);
+    const uint32_t needed = (uint32_t)since + pace->convert + PACE_SLACK_TICKS;
+    const bool late = behind >= 0 || (behind == -1 && needed > REFRESH_TICKS);
+    const bool held = count == pace->handed;
+
+    if (!pacing || (!late && !held)) {
+        /* In time: hand over and wait for the display. */
+        pace_hand_over(pace, vdp);
+        saturn_video_wait();
+        pace->due = g_vblank_in_count + 1u;
+        return true;
+    }
+    if (!late) {
+        /*
+         * Caught up while the VDPs hold a late frame: let that one show and
+         * drop this one, so the display does not stay a frame behind.
+         */
+        saturn_video_wait();
+        pace->due = g_vblank_in_count + 1u;
+        return false;
+    }
+    /* Late: never wait. Allow one refresh of catching up, no more. */
+    pace->due++;
+    if ((int32_t)(count - pace->due) > 0) {
+        pace->due = count;
+    }
+    if (held) {
+        return false;
+    }
+    pace_hand_over(pace, vdp);
+    return true;
+}
+
 static void
 on_vblank_out(void *context)
 {
@@ -112,7 +205,12 @@ static const bench_span_t k_route[] = {
 
 /* Boot and opening, title and menus, Stage 1 (frame numbers are 1-based). */
 static const uint16_t k_window_end[] = { 360, 1100, 1920 };
-enum { BENCH_WINDOWS = 3, BUDGET_TICKS = 3729 };
+/*
+ * One refresh is 3,507 FRT/128 ticks in the 320-pixel mode (26.8 MHz system
+ * clock), measured as the time between display syncs (EXP-0025). EXP-0022 to
+ * EXP-0024 used 3,729, the figure for the 352-pixel mode's 28.6 MHz clock.
+ */
+enum { BENCH_WINDOWS = 3, BUDGET_TICKS = 3507 };
 
 typedef struct {
     uint32_t frames;
@@ -156,6 +254,65 @@ bench_hash(uint32_t digest, const uint8_t *data, size_t size)
     return digest;
 }
 
+#ifdef BENCH_DUMP
+/*
+ * Per-frame timing dump (EXP-0025), emulator runs only: after the route the
+ * records are written over the internal backup RAM, which Mednafen saves to
+ * its .bkr file on exit. tools/saturn/bench_dump.py reads it back. The
+ * header carries the final instruction and cycle counts and the two digests
+ * of the report, so each dump shows whether the emulation still matches the
+ * host. Each record holds big-endian 16-bit FRT/128 ticks (saturating): the
+ * 68000 step, the video conversion and the whole frame, then with
+ * MDRT_PROFILE the RUN, AOT, IDLE, STEP and VDPW profile slots for that frame.
+ */
+enum {
+    BENCH_DUMP_FRAMES = 1920,
+#ifdef MDRT_PROFILE
+    BENCH_DUMP_FIELDS = 8,
+#else
+    BENCH_DUMP_FIELDS = 3,
+#endif
+};
+static uint16_t s_dump[BENCH_DUMP_FRAMES][BENCH_DUMP_FIELDS];
+
+static uint16_t
+bench_sat16(uint32_t value)
+{
+    return (value > 0xFFFFu) ? 0xFFFFu : (uint16_t)value;
+}
+
+static void
+bench_dump_write(unsigned frames, const uint32_t totals[6])
+{
+    /* Backup RAM is 32 KiB of bytes on the odd addresses from 0x00180001. */
+    volatile uint8_t *const bup = (volatile uint8_t *)0x00180001UL;
+    uint32_t at = 0u;
+    static const uint8_t k_magic[4] = { 'S', 'B', 'D', '3' };
+    for (unsigned i = 0; i < 4u; i++) {
+        bup[2u * at++] = k_magic[i];
+    }
+    bup[2u * at++] = (uint8_t)(frames >> 8);
+    bup[2u * at++] = (uint8_t)frames;
+    bup[2u * at++] = 0u;
+    bup[2u * at++] = (uint8_t)BENCH_DUMP_FIELDS;
+    /*
+     * Instructions, cycles, work RAM digest, VDP2 map digest, tile store
+     * mismatches, and the per-frame video digest of BENCH_VERIFY builds.
+     */
+    for (unsigned i = 0; i < 6u; i++) {
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            bup[2u * at++] = (uint8_t)(totals[i] >> shift);
+        }
+    }
+    for (unsigned f = 0; f < frames; f++) {
+        for (unsigned k = 0; k < (unsigned)BENCH_DUMP_FIELDS; k++) {
+            bup[2u * at++] = (uint8_t)(s_dump[f][k] >> 8);
+            bup[2u * at++] = (uint8_t)s_dump[f][k];
+        }
+    }
+}
+#endif
+
 static void
 bench_run(md_system_t *sys)
 {
@@ -163,29 +320,65 @@ bench_run(md_system_t *sys)
     unsigned frame = 0;
     unsigned w = 0;
     uint32_t vblank_start = g_vblank_count;
+    uint32_t video_seq = UINT32_C(2166136261);
+#ifdef BENCH_PACED
+    pace_t pace;
+    pace_init(&pace);
+#endif
     for (size_t span = 0; span < sizeof(k_route) / sizeof(k_route[0]); span++) {
         md_system_set_pad(sys, 0u, k_route[span].mask);
         for (unsigned i = 0; i < k_route[span].frames; i++) {
             frame++;
+#if defined(BENCH_DUMP) && defined(MDRT_PROFILE)
+            const mdrt_profile_t prof0 = mdrt_profile;
+#endif
             const uint32_t t0 = bench_ticks();
             md_system_step_frame(sys);
             const uint32_t t1 = bench_ticks();
             const uint16_t f1 = cpu_frt_count_get();
+#ifdef BENCH_PACED
+            /* BENCH_PACED=1 measures speed with frame pacing: a skipped frame
+             * records 0xFFFF as its conversion time. */
+            const bool shown = pace_present(&pace, &sys->vdp, PORT_PACING != 0);
+#else
+            const bool shown = true;
             saturn_video_sync(&sys->vdp);
+#endif
             const uint32_t t2 = bench_ticks();
-            const uint16_t convert = (uint16_t)(saturn_video_convert_end_frt - f1);
+            const uint16_t convert = shown ? (uint16_t)(saturn_video_convert_end_frt - f1)
+                                           : (uint16_t)0xFFFFu;
+#ifdef BENCH_VERIFY
+            /* BENCH_VERIFY=1 digests every frame's video output; it is slow. */
+            video_seq = saturn_video_frame_digest(video_seq);
+#endif
             bench_window_t *win = &windows[w];
             const uint32_t step = t1 - t0;
             win->frames++;
             win->step_ticks += step;
             win->video_ticks += t2 - t1;
-            win->convert_ticks += convert;
+            win->convert_ticks += shown ? convert : 0u;
             if (step > win->step_max) {
                 win->step_max = step;
             }
             if (t2 - t0 > BUDGET_TICKS) {
                 win->over_budget++;
             }
+#ifdef BENCH_DUMP
+            if (frame <= (unsigned)BENCH_DUMP_FRAMES) {
+                uint16_t *const rec = s_dump[frame - 1u];
+                rec[0] = bench_sat16(step);
+                rec[1] = convert;
+                rec[2] = bench_sat16(t2 - t0);
+#ifdef MDRT_PROFILE
+                static const uint8_t k_slots[5] = { MDRT_PROF_RUN, MDRT_PROF_AOT,
+                    MDRT_PROF_IDLE, MDRT_PROF_STEP, MDRT_PROF_VDPW };
+                for (unsigned k = 0; k < 5u; k++) {
+                    rec[3u + k] = bench_sat16(mdrt_profile.ticks[k_slots[k]] -
+                        prof0.ticks[k_slots[k]]);
+                }
+#endif
+            }
+#endif
             if (frame == k_window_end[w]) {
                 win->vblanks = g_vblank_count - vblank_start;
                 vblank_start = g_vblank_count;
@@ -203,7 +396,19 @@ bench_run(md_system_t *sys)
     }
 
     uint32_t digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
+#ifdef BENCH_PACED
+    /* Pacing may have dropped the last frames: convert what is pending. */
+    saturn_video_wait();
+    saturn_video_sync(&sys->vdp);
+#endif
     const uint32_t video_digest = saturn_video_digest();
+    const uint32_t tile_mismatches = saturn_video_tile_mismatches(&sys->vdp);
+#ifdef BENCH_DUMP
+    const uint32_t totals[6] = { (uint32_t)sys->cpu.instructions, (uint32_t)sys->cpu.cycles,
+        digest, video_digest, tile_mismatches, video_seq };
+    bench_dump_write(frame < (unsigned)BENCH_DUMP_FRAMES ? frame : (unsigned)BENCH_DUMP_FRAMES,
+        totals);
+#endif
     vdp1_sync_wait();
     vdp2_scrn_display_clear();
     dbgio_init();
@@ -236,10 +441,12 @@ bench_run(md_system_t *sys)
             (unsigned long)(mdrt_profile.count[i] / stage_frames));
     }
 #endif
-    dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n",
+    dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n"
+        "  TILES BAD %lu  VSEQ %08lX\n",
         (unsigned long)sys->cpu.instructions, (unsigned long)sys->cpu.cycles,
         (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
-        (unsigned long)video_digest);
+        (unsigned long)video_digest, (unsigned long)tile_mismatches,
+        (unsigned long)video_seq);
     dbgio_flush();
     for (;;) {
         vdp2_sync();
@@ -304,6 +511,7 @@ user_init(void)
     smpc_peripheral_init();
     cpu_frt_init(CPU_FRT_CLOCK_DIV_128);
     saturn_video_init();
+    vdp_sync_vblank_in_set(on_vblank_in, NULL);
     vdp_sync_vblank_out_set(on_vblank_out, NULL);
 }
 
@@ -335,6 +543,8 @@ main(void)
     bench_run(sys);
 #endif
 
+    pace_t pace;
+    pace_init(&pace);
     for (;;) {
         smpc_peripheral_process();
         md_system_set_pad(sys, 0u, read_saturn_pad_as_md(1, NULL));
@@ -344,7 +554,7 @@ main(void)
         md_system_step_frame(sys);
         const uint16_t t1 = cpu_frt_count_get();
 
-        saturn_video_sync(&sys->vdp);
+        (void)pace_present(&pace, &sys->vdp, PORT_PACING != 0);
         const uint16_t t2 = cpu_frt_count_get();
 
         g_perf_step_ticks = (uint16_t)(t1 - t0);

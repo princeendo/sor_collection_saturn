@@ -19,8 +19,20 @@
 typedef uint16_t __attribute__((__may_alias__)) aot_u16_alias_t;
 typedef uint32_t __attribute__((__may_alias__)) aot_u32_alias_t;
 #define AOT_HELPER static __attribute__((__noinline__, __unused__))
+#define AOT_INLINE static inline __attribute__((__always_inline__, __unused__))
+#define AOT_LIKELY(x) __builtin_expect(!!(x), 1)
+#define AOT_UNLIKELY(x) __builtin_expect(!!(x), 0)
 #else
 #define AOT_HELPER static
+#define AOT_INLINE static inline
+#define AOT_LIKELY(x) (x)
+#define AOT_UNLIKELY(x) (x)
+#endif
+
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && (defined(__GNUC__) || defined(__clang__))
+#define AOT_BIG_ENDIAN 1
+#else
+#define AOT_BIG_ENDIAN 0
 #endif
 
 static inline uint16_t aot_be_r16(const uint8_t *p) {
@@ -72,6 +84,86 @@ static inline void aot_be_w32(uint8_t *p, uint32_t val) {
     aot_be_w16(p + 2u, (uint16_t)val);
 }
 
+/*
+ * Inline work RAM path of translated code (EXP-0025). A 32-bit 68000
+ * address is in work RAM when bits 23..21 are set (0xE00000-0xFFFFFF). Word
+ * and long accesses also need an even address, and a long must not wrap
+ * past 0xFFFFFF; anything else takes the out-of-line helpers. The runtime
+ * supplies a 4-byte aligned fast_wram (checked in m68k_aot_run).
+ */
+#define AOT_WRAM_OK8(a) (((~(a)) & 0x00E00000u) == 0u)
+#define AOT_WRAM_OK16(a) (((~(a)) & 0x00E00001u) == 1u)
+#define AOT_WRAM_OK32(a) (((~((a) & ((a) + 2u))) & 0x00E00001u) == 1u)
+
+static inline uint32_t aot_wr8(const uint8_t *wram, uint32_t a) {
+    return wram[a & 0xFFFFu];
+}
+
+static inline uint32_t aot_wr16(const uint8_t *wram, uint32_t a) {
+    const uint8_t *p = wram + (a & 0xFFFFu);
+#if AOT_BIG_ENDIAN
+    return *(const aot_u16_alias_t *)(const void *)p;
+#else
+    return ((uint32_t)p[0] << 8) | p[1];
+#endif
+}
+
+static inline uint32_t aot_wr32(const uint8_t *wram, uint32_t a) {
+    const uint8_t *p = wram + (a & 0xFFFFu);
+#if AOT_BIG_ENDIAN
+    if (((uintptr_t)p & 3u) == 0u) {
+        return *(const aot_u32_alias_t *)(const void *)p;
+    }
+    return ((uint32_t)*(const aot_u16_alias_t *)(const void *)p << 16) |
+           *(const aot_u16_alias_t *)(const void *)(p + 2u);
+#else
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+#endif
+}
+
+static inline void aot_ww8(uint8_t *wram, uint32_t a, uint32_t val) {
+    wram[a & 0xFFFFu] = (uint8_t)val;
+}
+
+static inline void aot_ww16(uint8_t *wram, uint32_t a, uint32_t val) {
+    uint8_t *p = wram + (a & 0xFFFFu);
+#if AOT_BIG_ENDIAN
+    *(aot_u16_alias_t *)(void *)p = (uint16_t)val;
+#else
+    p[0] = (uint8_t)(val >> 8);
+    p[1] = (uint8_t)val;
+#endif
+}
+
+static inline void aot_ww32(uint8_t *wram, uint32_t a, uint32_t val) {
+    uint8_t *p = wram + (a & 0xFFFFu);
+#if AOT_BIG_ENDIAN
+    if (((uintptr_t)p & 3u) == 0u) {
+        *(aot_u32_alias_t *)(void *)p = val;
+        return;
+    }
+    *(aot_u16_alias_t *)(void *)p = (uint16_t)(val >> 16);
+    *(aot_u16_alias_t *)(void *)(p + 2u) = (uint16_t)val;
+#else
+    p[0] = (uint8_t)(val >> 24);
+    p[1] = (uint8_t)(val >> 16);
+    p[2] = (uint8_t)(val >> 8);
+    p[3] = (uint8_t)val;
+#endif
+}
+
+/*
+ * The low word or byte of a data register as an lvalue: a narrow store
+ * replaces the load, mask, merge and store of the full register.
+ */
+#if AOT_BIG_ENDIAN
+#define AOT_DW(n) (((aot_u16_alias_t *)(void *)&cpu->d[n])[1])
+#define AOT_DB(n) (((uint8_t *)(void *)&cpu->d[n])[3])
+#else
+#define AOT_DW(n) (((aot_u16_alias_t *)(void *)&cpu->d[n])[0])
+#define AOT_DB(n) (((uint8_t *)(void *)&cpu->d[n])[0])
+#endif
+
 static inline bool aot_irq_ready(const m68k_t *cpu) {
     uint8_t mask = (uint8_t)((cpu->sr >> 8) & 7u);
     return cpu->irq_level != 0u && (cpu->irq_level == 7u || cpu->irq_level > mask);
@@ -94,7 +186,8 @@ static inline bool aot_io_break(const m68k_t *cpu) {
 /*
  * Memory helpers take the block's elapsed cycles. Only the MMIO path uses
  * them: it publishes the instruction start time in io_cycles for the bus.
- * Writes return the elapsed cycles, which a DMA halt may have advanced.
+ * Writes return the elapsed cycles, which a DMA halt may have advanced,
+ * and set cpu->aot_brk like the out-of-line reads below.
  * Check work RAM before ROM: Stage 1 reads hit work RAM ~4x as often.
  */
 static inline bool aot_r8_fast(const m68k_t *cpu, uint32_t a, uint8_t *out) {
@@ -183,29 +276,46 @@ AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
 }
 
 /*
- * Reads that may reach MMIO return the elapsed cycles in the upper half so
- * bus wait states (Z80 area) advance the block's time. AOT_RX unpacks them;
- * blocks declare `uint64_t aot_t`.
+ * Out-of-line reads for addresses the inline path rejects: ROM, odd or
+ * wrapping work RAM, and MMIO. They leave the block's elapsed cycles in
+ * cpu->aot_cyc (bus wait states advance it) and set cpu->aot_brk when the
+ * access raised a condition that ends the block (see aot_io_break).
  */
-#define AOT_RX(call) (aot_t = (call), cyc = (uint32_t)(aot_t >> 32), (uint32_t)aot_t)
-
-#define AOT_READX(name, fast_fn, val_t, bus_read)                               \
-    AOT_HELPER uint64_t name(m68k_t *cpu, uint32_t addr, uint32_t cyc) {        \
+#define AOT_READS(name, fast_fn, val_t, bus_read)                               \
+    AOT_HELPER uint32_t name(m68k_t *cpu, uint32_t addr, uint32_t cyc) {        \
         uint32_t a = addr & 0x00FFFFFFu;                                        \
         val_t fv;                                                               \
         if (fast_fn(cpu, a, &fv)) {                                             \
-            return ((uint64_t)cyc << 32) | fv;                                  \
+            cpu->aot_cyc = cyc;                                                 \
+            cpu->aot_brk = false;                                               \
+            return fv;                                                          \
         }                                                                       \
         cpu->io_cycles = cyc;                                                   \
         uint32_t v = cpu->bus.bus_read(cpu->bus.bus_ctx, a);                    \
-        cyc = cpu->io_cycles;                                                   \
+        cpu->aot_cyc = cpu->io_cycles;                                          \
         cpu->io_cycles = 0u;                                                    \
-        return ((uint64_t)cyc << 32) | v;                                       \
+        cpu->aot_brk = aot_io_break(cpu);                                       \
+        return v;                                                               \
     }
 
-AOT_READX(aot_r8x, aot_r8_fast, uint8_t, read8)
-AOT_READX(aot_r16x, aot_r16_fast, uint16_t, read16)
-AOT_READX(aot_r32x, aot_r32_fast, uint32_t, read32)
+AOT_READS(aot_r8s, aot_r8_fast, uint8_t, read8)
+AOT_READS(aot_r16s, aot_r16_fast, uint16_t, read16)
+AOT_READS(aot_r32s, aot_r32_fast, uint32_t, read32)
+
+/* After an out-of-line access: adopt its time, and end the block if asked. */
+#define AOT_SLOW_BRK()                             \
+    do {                                           \
+        if (cpu->aot_brk) {                        \
+            budget = 0u;                           \
+            lim = 0u;                              \
+        }                                          \
+    } while (0)
+
+#define AOT_SLOW_TAIL()                            \
+    do {                                           \
+        cyc = cpu->aot_cyc;                        \
+        AOT_SLOW_BRK();                            \
+    } while (0)
 
 /* Publish the time for an MMIO write and adopt any DMA halt it causes. */
 #define AOT_IO_WRITE(call)                         \
@@ -222,9 +332,11 @@ AOT_HELPER uint32_t aot_w8(m68k_t *cpu, uint32_t addr, uint8_t val, uint32_t cyc
     uint32_t a = addr & 0x00FFFFFFu;
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
         cpu->bus.fast_wram[a & 0xFFFFu] = val;
+        cpu->aot_brk = false;
         return cyc;
     }
     AOT_IO_WRITE(cpu->bus.write8(cpu->bus.bus_ctx, a, val));
+    cpu->aot_brk = aot_io_break(cpu);
     return cyc;
 }
 
@@ -232,6 +344,7 @@ AOT_HELPER uint32_t aot_w16(m68k_t *cpu, uint32_t addr, uint16_t val, uint32_t c
     uint32_t a = addr & 0x00FFFFFFu;
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
         uint32_t off = a & 0xFFFFu;
+        cpu->aot_brk = false;
         if (off != 0xFFFFu) {
             aot_be_w16(cpu->bus.fast_wram + off, val);
             return cyc;
@@ -240,7 +353,13 @@ AOT_HELPER uint32_t aot_w16(m68k_t *cpu, uint32_t addr, uint16_t val, uint32_t c
         cpu->bus.fast_wram[0] = (uint8_t)(val & 0xFFu);
         return cyc;
     }
+    if (cpu->bus.quick_write16 != NULL &&
+        cpu->bus.quick_write16(cpu->bus.bus_ctx, a, val, (uint32_t)cpu->cycles + cyc)) {
+        cpu->aot_brk = false;
+        return cyc;
+    }
     AOT_IO_WRITE(cpu->bus.write16(cpu->bus.bus_ctx, a, val));
+    cpu->aot_brk = aot_io_break(cpu);
     return cyc;
 }
 
@@ -250,14 +369,29 @@ AOT_HELPER uint32_t aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val, uint32_t c
         uint32_t off = a & 0xFFFFu;
         if (off <= 0xFFFCu) {
             aot_be_w32(cpu->bus.fast_wram + off, val);
+            cpu->aot_brk = false;
             return cyc;
         }
         cyc = aot_w16(cpu, a, (uint16_t)(val >> 16), cyc);
         return aot_w16(cpu, a + 2u, (uint16_t)(val & 0xFFFFu), cyc);
     }
+    if (cpu->bus.quick_write16 != NULL &&
+        cpu->bus.quick_write16(cpu->bus.bus_ctx, a, (uint16_t)(val >> 16),
+                               (uint32_t)cpu->cycles + cyc)) {
+        /*
+         * A quick first word changed nothing but the device, so the second
+         * word is a 16-bit write at the same time, still inside a long
+         * move (it may be another port, such as the VDP control port).
+         */
+        cpu->io_long_move = true;
+        cyc = aot_w16(cpu, a + 2u, (uint16_t)val, cyc);
+        cpu->io_long_move = false;
+        return cyc;
+    }
     cpu->io_long_move = true;
     AOT_IO_WRITE(cpu->bus.write32(cpu->bus.bus_ctx, a, val));
     cpu->io_long_move = false;
+    cpu->aot_brk = aot_io_break(cpu);
     return cyc;
 }
 
@@ -443,11 +577,30 @@ AOT_HELPER uint32_t aot_idx(const m68k_t *cpu, uint16_t ext) {
 }
 
 /*
+ * Powers of two by exponent. The SH-2 shifts only by fixed amounts, so a
+ * shift by a variable count is a library call there; a multiply by 2^n is
+ * one or two instructions (EXP-0025).
+ */
+static const uint32_t aot_pow2[32] = {
+    0x00000001u, 0x00000002u, 0x00000004u, 0x00000008u,
+    0x00000010u, 0x00000020u, 0x00000040u, 0x00000080u,
+    0x00000100u, 0x00000200u, 0x00000400u, 0x00000800u,
+    0x00001000u, 0x00002000u, 0x00004000u, 0x00008000u,
+    0x00010000u, 0x00020000u, 0x00040000u, 0x00080000u,
+    0x00100000u, 0x00200000u, 0x00400000u, 0x00800000u,
+    0x01000000u, 0x02000000u, 0x04000000u, 0x08000000u,
+    0x10000000u, 0x20000000u, 0x40000000u, 0x80000000u,
+};
+
+/*
  * Closed-form LSL/LSR/ASL/ASR for one size (EXP-0023): result, then C and X
  * from the last bit shifted out, V for ASL when the sign changed during the
- * shift. A zero count clears C and keeps X.
+ * shift. A zero count clears C and keeps X. Logical shifts multiply by a
+ * power of two: the product holds the result and, next to it, the last bit
+ * shifted out (EXP-0025). Always inline: the translator calls it directly
+ * for an immediate count, which folds to a fixed shift.
  */
-static inline uint32_t aot_shift_fast(
+AOT_INLINE uint32_t aot_shift_fast(
     m68k_t *cpu, bool arith, bool left, uint32_t bits, uint32_t val, uint32_t n
 ) {
     const uint32_t mask = (bits == 32u) ? 0xFFFFFFFFu : ((1u << bits) - 1u);
@@ -458,6 +611,36 @@ static inline uint32_t aot_shift_fast(
     bool v = false;
     if (n == 0u) {
         res = val;
+    } else if (!arith && bits != 32u) {
+        /* val < 2^16: a 32-bit product holds val << n or val << (16 - n). */
+        if (n > 16u) {
+            res = 0u;
+        } else if (left) {
+            const uint32_t p = val * aot_pow2[n];
+            res = p & mask;
+            c = (p & (mask + 1u)) != 0u;
+        } else {
+            const uint32_t p = val * aot_pow2[16u - n];
+            res = p >> 16;
+            c = (p & 0x8000u) != 0u;
+        }
+    } else if (!arith) {
+        if (n > 32u) {
+            res = 0u;
+        } else if (left) {
+            if (n == 32u) {
+                res = 0u;
+                c = (val & 1u) != 0u;
+            } else {
+                const uint64_t p = (uint64_t)val * aot_pow2[n];
+                res = (uint32_t)p;
+                c = ((uint32_t)(p >> 32) & 1u) != 0u;
+            }
+        } else {
+            const uint64_t p = (uint64_t)val * aot_pow2[32u - n];
+            res = (uint32_t)(p >> 32);
+            c = ((uint32_t)p & 0x80000000u) != 0u;
+        }
     } else if (left) {
         if (n < bits) {
             res = (val << n) & mask;

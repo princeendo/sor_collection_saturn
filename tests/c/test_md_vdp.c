@@ -449,6 +449,10 @@ static void test_direct_dma_matches_callback(void) {
         {0xFF8000u, 0x0020u, 0x2001u, 2u}, /* odd VRAM address: callback path */
         {0xFF8000u, 0x0020u, 0x3000u, 4u}, /* other step: callback path */
         {0x500000u, 0x0004u, 0x5000u, 2u}, /* unmapped: callback path */
+        {0xFF0100u, 0x0300u, 0xFB00u, 2u}, /* across the SAT start and the VRAM wrap */
+        {0xFFFE00u, 0x0180u, 0xFFF0u, 2u}, /* work RAM wrap and VRAM wrap in one run */
+        {0x000000u, 0x0000u, 0x0020u, 2u}, /* length 0 = 65,536 words: every wrap twice */
+        {0x01FFFEu, 0x0003u, 0xFDFEu, 2u}, /* single words around the SAT end */
     };
     for (uint32_t i = 0; i < sizeof(g_rom); i++) {
         g_rom[i] = (uint8_t)(i * 7u + (i >> 8));
@@ -486,7 +490,79 @@ static void test_direct_dma_matches_callback(void) {
     free(b);
 }
 
+/* md_vdp_data_write_vram must act exactly like md_vdp_data_write16 or decline. */
+static void test_quick_vram_write_matches_general(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    assert(a != NULL && b != NULL);
+    md_vdp_init(a, g_vram, test_bus_read16, NULL);
+    md_vdp_init(b, g_vram2, test_bus_read16, NULL);
+    static const struct {
+        uint8_t code;
+        uint16_t addr;
+        uint8_t step;
+        bool quick;
+    } cases[] = {
+        {0x01u, 0x1000u, 2u, true},  /* tiles */
+        {0x01u, 0xFC00u, 2u, true},  /* into the sprite table */
+        {0x01u, 0xFFFEu, 2u, true},  /* address wraps */
+        {0x01u, 0x2000u, 1u, true},  /* odd step: every second write declines */
+        {0x01u, 0x2001u, 2u, false}, /* odd address */
+        {0x03u, 0x0000u, 2u, false}, /* CRAM */
+        {0x05u, 0x0000u, 2u, false}, /* VSRAM */
+    };
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        vdp_set_reg(v, 1, 0x54);
+        vdp_set_reg(v, 12, 0x81);
+        vdp_set_reg(v, 5, 0x7E);
+    }
+    uint32_t taken = 0u;
+    for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
+        for (int n = 0; n < 2; n++) {
+            md_vdp_t *v = n ? b : a;
+            vdp_set_reg(v, 15, cases[c].step);
+            vdp_set_cmd(v, cases[c].code, cases[c].addr);
+        }
+        for (uint16_t i = 0; i < 40u; i++) {
+            /* Repeat some values so unchanged words are covered too. */
+            const uint16_t val = (uint16_t)(0x1234u + (i / 3u) * 0x0101u);
+            md_vdp_data_write16(a, val);
+            const bool quick = md_vdp_data_write_vram(b, val);
+            if (!quick) {
+                md_vdp_data_write16(b, val);
+            }
+            taken += quick ? 1u : 0u;
+            assert(cases[c].quick || !quick);
+            assert(memcmp(g_vram, g_vram2, MD_VRAM_SIZE) == 0);
+            assert(memcmp(a->sat, b->sat, sizeof(a->sat)) == 0);
+            assert(memcmp(a->dirty_tiles, b->dirty_tiles, sizeof(a->dirty_tiles)) == 0);
+            assert(memcmp(a->cram, b->cram, sizeof(a->cram)) == 0);
+            assert(memcmp(a->vsram, b->vsram, sizeof(a->vsram)) == 0);
+            assert(a->addr == b->addr && a->code == b->code && a->pending == b->pending);
+            assert(a->sat_dirty == b->sat_dirty && a->cram_dirty == b->cram_dirty);
+        }
+    }
+    assert(taken == 3u * 40u + 20u);
+
+    /* A pending fill is left to the general path. */
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        vdp_set_reg(v, 15, 1);
+        vdp_set_reg(v, 19, 0x10);
+        vdp_set_reg(v, 20, 0x00);
+        vdp_set_reg(v, 23, 0x80);
+        vdp_set_cmd(v, 0x21u, 0x3000u);
+    }
+    assert(a->dma_fill_pending && b->dma_fill_pending);
+    assert(!md_vdp_data_write_vram(b, 0xAA00u));
+    assert(b->dma_fill_pending);
+    free(a);
+    free(b);
+}
+
 int main(void) {
+    test_quick_vram_write_matches_general();
     test_direct_dma_matches_callback();
     test_registers_and_getters();
     test_vram_cram_vsram_and_sat_mirror();

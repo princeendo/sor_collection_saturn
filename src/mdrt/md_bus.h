@@ -43,12 +43,18 @@ typedef struct md_system_t {
     /*
      * Master clocks since this frame's line 224 are
      * (cpu time - cycle_base) * 7 + mclk_base, in 32-bit arithmetic; the
-     * base moves forward once per frame (EXP-0022).
+     * base moves forward once per frame (EXP-0022). Frame-relative times
+     * stay below 2^21, so they are kept as 32-bit values (EXP-0025).
      */
     uint64_t cycle_base;
     int32_t mclk_base;
+    /*
+     * Low 32 bits of the CPU cycle at which line 261 starts and VBlank
+     * ends this frame; follows cycle_base and mclk_base (EXP-0025).
+     */
+    uint32_t vblank_end_at;
     /* Frame-relative master clock at the start of the current line. */
-    int64_t line_mclk0;
+    int32_t line_mclk0;
     /* The VDP raises no VInt on the first frame after reset. */
     bool vint_armed;
     /*
@@ -64,12 +70,12 @@ typedef struct md_system_t {
     uint32_t dma_remaining;
     uint8_t dma_type;
     bool dma_busy;
-    int64_t dma_end_mclk;
+    int32_t dma_end_mclk;
     /* VDP write FIFO: frame master clock at which each entry is written out. */
-    int64_t fifo_mclk[4];
+    int32_t fifo_mclk[4];
     uint8_t fifo_idx;
     /* Frame master clock until which the YM2612 status reports busy. */
-    int64_t ym_busy_mclk;
+    int32_t ym_busy_mclk;
     /* Z80 DAC sample driver model (EXP-0021). */
     md_dac_t dac;
 } md_system_t;

@@ -364,3 +364,32 @@ frames within one refresh) and Title/Menus from 3,401 to 2,617 ticks/frame
 jump-table edges and reverted it after measuring a 75 tick/frame regression.
 Booted the playable `saturn-sor1` image in muted Mednafen cleanly into the
 Opening cityscape and narration.
+
+## 2026-11-25 — SESSION-0027
+
+Ran `PORT-001` checkpoint 17 in
+[EXP-0025](research/experiments/EXP-0025/README.md). Added a per-frame
+timing dump to the route benchmark (`BENCH_DUMP=1`, written over backup RAM
+and read with `tools/saturn/bench_dump.py`), per-frame host event counts
+(`run_mdrt --frame-stats`), an unattended runner
+(`tools/saturn/run_bench.sh`) and a host parity gate
+(`tools/mdrt/route_parity.sh`: CPU trace, work RAM trace, PPMs and final
+VDP memory digest against the previous commit). The dump showed one refresh
+is 3,507 ticks, not 3,729, and that the Stage 1 window mixes four workloads.
+Measured costs led to: closed-form line events and 32-bit frame times,
+run-based DMA, table masks and multiply-based shifts (the SH-2 has no
+variable shift), an inline work RAM path in translated code with
+out-of-line helpers that end a block by clearing its budget, narrow
+register stores, a quick path for VRAM data port writes, slices that run to
+the end of the frame, dirty marking only on changed video data, a cached
+sprite command list, and frame pacing in the port. Stage 1 emulation went
+from 3,034 to 2,115 ticks per frame and conversion from 552 to 69; with
+pacing the route's gameplay sections run at 99.9–100.1% of full speed
+(from 51.1% and 84.9%) and the stage load at 42.9% (from 27.2%). Host and
+Saturn state stayed identical on every run (`WRAM B1484E6F`,
+`VDP2 MAPS 828B1255`), the per-frame video digest matches a full-rebuild
+build (`283C8AA5`), and 94 tests pass. GCC keeps the out-of-line stubs next
+to their tests, and block reordering costs 71 KiB; a covered Mednafen
+window stalls unless host vsync and blit time sync are off. Booted the
+playable `saturn-sor1` image with pacing through the SEGA logo, Opening
+cityscape and narration.

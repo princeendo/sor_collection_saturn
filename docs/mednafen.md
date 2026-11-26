@@ -70,6 +70,23 @@ This selects the North American NTSC configuration tested in
 to the emulated pad on port 1. F9 saves a snapshot under the active home's
 `snaps/` directory.
 
+### Route benchmark runs
+
+`tools/saturn/run_bench.sh BUILD_DIR RAW_DIR LABEL [SECONDS]` boots a
+`saturn-sor1-bench` image in a working copy of the quiet profile, keeps the
+final report frame as `report.png` and leaves Mednafen's backup RAM file in
+`sav/`. A `BENCH_DUMP=1` build writes its per-frame timings and final
+digests there; read them with
+`./invenv.sh python -m tools.saturn.bench_dump summary RUN/sav/*.bkr`
+([EXP-0025](../research/experiments/EXP-0025/README.md)). The dump
+overwrites the internal backup RAM, so keep such builds to emulator runs.
+
+The script passes `-video.glvsync 0 -video.blit_timesync 0`. With the
+defaults, a Mednafen window that is hidden or covered on macOS 26.7.3 stays
+near 2% CPU and never finishes the route, which also stalls two instances
+started together (EXP-0025). Emulated timing does not depend on host
+presentation or load. Run one instance at a time.
+
 ## Interactive runs
 
 Use `local/mednafen/saturn/` when the user is participating in the test.
