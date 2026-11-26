@@ -42,7 +42,9 @@ static volatile uint16_t g_vblank_frt;
  * the display is waited for, as before. A late frame is handed over without
  * waiting, so it shows at the next VBlank and the following frame starts at
  * once; when the VDPs still hold the previous hand-over it is dropped
- * instead. The game keeps its speed while single frames run over, and when
+ * instead. The schedule is absolute: late frames run back to back until the
+ * game is on time again, by up to PACE_MAX_DEBT refreshes (EXP-0027), so
+ * the game keeps its speed through short bursts of slow frames, and when
  * every frame runs over it slows only by the overrun. PORT_PACING=0 waits
  * for the display after every frame.
  */
@@ -50,7 +52,7 @@ static volatile uint16_t g_vblank_frt;
 #define PORT_PACING 1
 #endif
 
-enum { REFRESH_TICKS = 3507, PACE_SLACK_TICKS = 150 };
+enum { REFRESH_TICKS = 3507, PACE_SLACK_TICKS = 150, PACE_MAX_DEBT = 6 };
 
 static volatile uint32_t g_vblank_in_count;
 static volatile uint16_t g_vblank_in_frt;
@@ -86,6 +88,20 @@ pace_hand_over(pace_t *pace, md_vdp_t *vdp)
     pace->handed = g_vblank_in_count;
 }
 
+/*
+ * Forget lateness beyond PACE_MAX_DEBT refreshes when the next frame would
+ * otherwise be due before `now`. Within the limit, late frames run without
+ * waiting and drop their display until the schedule is met again, so short
+ * bursts of slow frames do not slow the game (EXP-0027).
+ */
+static void
+pace_limit_debt(pace_t *pace, uint32_t now)
+{
+    if ((int32_t)(now - pace->due) > (int32_t)PACE_MAX_DEBT) {
+        pace->due = now - PACE_MAX_DEBT;
+    }
+}
+
 /* Show the frame just emulated; returns false when it was dropped. */
 static bool
 pace_present(pace_t *pace, md_vdp_t *vdp, bool pacing)
@@ -101,11 +117,22 @@ pace_present(pace_t *pace, md_vdp_t *vdp, bool pacing)
     const bool late = behind >= 0 || (behind == -1 && needed > REFRESH_TICKS);
     const bool held = count == pace->handed;
 
-    if (!pacing || (!late && !held)) {
-        /* In time: hand over and wait for the display. */
+    if (!pacing) {
         pace_hand_over(pace, vdp);
         saturn_video_wait();
         pace->due = g_vblank_in_count + 1u;
+        return true;
+    }
+    if (!late && !held) {
+        /*
+         * In time: hand over and wait for the display. The schedule stays
+         * absolute (EXP-0027): when the conversion runs past the VBlank the
+         * frame was due at, the next frames start late and catch up.
+         */
+        pace_hand_over(pace, vdp);
+        saturn_video_wait();
+        pace->due++;
+        pace_limit_debt(pace, g_vblank_in_count + 1u);
         return true;
     }
     if (!late) {
@@ -117,11 +144,9 @@ pace_present(pace_t *pace, md_vdp_t *vdp, bool pacing)
         pace->due = g_vblank_in_count + 1u;
         return false;
     }
-    /* Late: never wait. Allow one refresh of catching up, no more. */
+    /* Late: never wait, and catch up by up to PACE_MAX_DEBT refreshes. */
     pace->due++;
-    if ((int32_t)(count - pace->due) > 0) {
-        pace->due = count;
-    }
+    pace_limit_debt(pace, count);
     if (held) {
         return false;
     }

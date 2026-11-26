@@ -411,3 +411,22 @@ mismatches), clean playable boot in muted Mednafen (`playable.2lnJ4N`), and
 paced Mednafen speeds: `boot 99.4%`, `title 99.7%`, `stage1 99.9%`, `load 98.2%`,
 `busy 100.0%`, and `combat 99.5%`. Details in
 [EXP-0026](research/experiments/EXP-0026/README.md).
+
+## 2026-11-25 — SESSION-0028
+
+Ran `PORT-001` checkpoint 19 in
+[EXP-0027](research/experiments/EXP-0027/README.md). Profiled the burst
+frames left after EXP-0026 with a `MDRT_PROFILE=1` paced dump, host
+`--frame-stats` counts and per-frame host instruction traces. The causes were
+64 KiB VRAM fills in Low WRAM, sound driver YM2612 initialisation, the
+`0x8394` bit-stream decoder, active-display VDP port streams and scene-change
+conversions. `pace_present` re-based its schedule after each wait and allowed
+only one refresh of catch-up. Made the schedule absolute with
+`PACE_MAX_DEBT = 6`. The paced 2,580-frame route now reads `boot 100.2%`,
+`title 100.0%`, `stage1 100.0%`, `load 100.0%`, `busy 100.0%` and `combat
+100.0%` (unrounded 99.995–99.998% in the paced windows). Emulation totals
+matched the reference, with 0 tile mismatches. 98 tests passed. The
+playable image booted cleanly into the opening narration in muted Mednafen.
+Each window displays 1–3 fewer frames. The burst frames themselves remain
+candidates for per-frame work.
+

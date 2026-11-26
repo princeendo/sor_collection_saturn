@@ -334,3 +334,17 @@ A 64 KiB Low WRAM nametable shadow (`0x00240000`) regressed boot (`99.1% ->
 98.6%`) and combat conversion (`104 -> 113` ticks) because the SH-2 data cache
 is write-through, so shadow writes stall on the 16-bit Low WRAM bus; direct
 VDP2 VRAM writes with per-tile PND hoisting and `NBG3` blank skip won instead.
+
+## D-031 — Absolute frame pacing with six refreshes of catch-up holds every route window at full speed
+
+**Saturn emulator.** The refreshes still missing after D-030 came from about 40
+burst frames: 64 KiB VRAM fills (3,900–7,900 ticks with the guest VRAM in Low
+WRAM), sound driver initialisation, a bit-stream decoder, active-display VDP
+port streams and scene-change conversions. Pacing could catch up by only one
+refresh. It also re-based its schedule after each wait, so an overrunning
+conversion lost a whole refresh. With an absolute schedule and up to six
+refreshes of catch-up, the 2,580-frame paced route runs at `boot 100.2%`,
+`title 100.0%`, `stage1 100.0%`, `load 100.0%`, `busy 100.0%` and
+`combat 100.0%` in Mednafen. Emulation totals and digests were unchanged,
+with 0 tile mismatches. Each window displays 1–3 fewer frames than before.
+See [EXP-0027](../research/experiments/EXP-0027/README.md).

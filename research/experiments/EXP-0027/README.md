@@ -1,0 +1,109 @@
+# EXP-0027 — Absolute frame pacing with bounded catch-up
+
+PORT-001, 2026-11-25. Confirmed on the Saturn emulator. Source, SDK, host,
+NA BIOS, cold reset, route and timing fields are as in
+[EXP-0025](../EXP-0025/README.md) and [EXP-0026](../EXP-0026/README.md).
+Mednafen 1.32.1, quiet profile, `-sound.volume 0`. One refresh is 3,507
+FRT/128 ticks.
+
+## Where the last refreshes went
+
+After EXP-0026 every route window ran at 98.2–100.0%. A window's speed is its
+frame count divided by the refreshes it used, so each missing tenth of a
+percent is a burst frame that took more than one refresh. The final 2,580-frame
+dump (`EXP-0026/raw/final2580b.PZz3AY`) has about 40 such frames. A
+profiled 1,920-frame build (`MDRT_PROFILE=1`, build
+`build/saturn-sor1-bench.UW89xX`, raw `prof.UKFp4V`) joined with host
+`run_mdrt --frame-stats` counts and host instruction traces of each burst
+frame shows these causes:
+
+| Frames | Cause | Cost |
+| --- | --- | --- |
+| 1, 56, 64, 289, 464, 632, 1304 | 64 KiB VRAM fill (`vdpw` slot), while the 68000 polls DMA busy at `0x7FE4` | 3,894–7,936 ticks in the fill |
+| 289, 1304 | Sound driver initialisation: about 400 YM2612 register writes through `0x731FA` | about 6,000 ticks |
+| 1325–1327, 1317, 307 | Bit-stream decoder at `0x8394`, copy loop at `0x8622` | 0.42 ticks per instruction (normal 0.24) |
+| 307, 379, 1317, 1325 | 7,000–10,000 VDP data port writes in active display | 4,000–6,000 ticks |
+| 80, 324, 380, 469, 1358 | Video conversion of a scene change | 4,100–8,400 ticks |
+| 1974, 2352, 2554 | `step + conv` just over one refresh | 3,600–3,900 ticks |
+
+The guest VRAM copy is in Low WRAM. A fill that changes nothing costs about
+3,900 ticks to read 64 KiB, and one that changes most tiles costs about 7,900.
+
+The pacing code also lost time. It re-based its schedule after each wait.
+When a frame was predicted in time but its conversion ran past the VBlank,
+the wait lasted a second refresh, and that refresh was lost. Frames 1974,
+2352 and 2554 each recorded 7,015 ticks for 3,600–3,900 ticks of work. A late
+frame could also catch up by only one refresh. A three-refresh burst
+therefore lost two refreshes, even though the average frame used less than
+half a refresh.
+
+## Hypothesis
+
+If pacing keeps an absolute schedule and lets late frames run back to back
+for up to six refreshes, the bursts are repaid within each window. The game
+then keeps full speed, and only the display drops frames.
+
+## Change
+
+`saturn/port/main.c`: on the in-time path, `pace_present` now advances `due`
+by one after the wait. Previously it re-based `due` from the current VBlank
+count. Both the in-time and late paths call `pace_limit_debt`, which allows
+a debt of up to `PACE_MAX_DEBT = 6` refreshes (100 ms). Before, the late path
+allowed one refresh. The emulation, conversion and drop rules are unchanged.
+
+## Method
+
+```sh
+raw=research/experiments/EXP-0027/raw
+PORT_BENCH=1 BENCH_DUMP=1 BENCH_PACED=1 BENCH_COMBAT=1 ./saturn/port/build.sh
+tools/saturn/run_bench.sh build/saturn-sor1-bench.a2loxe "$raw" debt 110
+./invenv.sh python -m tools.saturn.bench_dump summary "$raw"/debt.*/sav/*.bkr
+./saturn/port/build.sh
+FRAME_TIMES="20 32 44" tools/saturn/run_bench.sh build/saturn-sor1.XU8wtx "$raw" playable 50
+./invenv.sh pytest -q
+```
+
+Combat benchmark ISO SHA-256
+`fa1f52f94cf4f07875d6f329a96aa80ef9e36d84e3ae1cdbf478a1c2139b5b49`, BIN
+`5125e2d8e9527bc7d982df857953eb619eb17483eb60f70c32dd553a5fe98d85` (High
+WRAM end `0x060F1EF0`). Playable ISO
+`298e57a69722f4df7463fbfabf384b58db43551a6fbb8e3eaf13cde05c6a3cf7`, BIN
+`b8c2a9315dd2f1aacf38411f2782a9c005140c9d1818f6fb8b03d8e2b36432fa` (High
+WRAM end `0x060EDF00`).
+
+## Result
+
+Confirmed. The run (raw `debt.yBPwuB`) ended at 29,947,588 instructions and
+330,144,588 cycles. It matched the reference WRAM `20D29C91` and VDP2
+`61F5428E`, with 0 tile-store mismatches. The emulation is unchanged: only the
+Saturn-side wait policy changed.
+
+| Window | EXP-0026 final | EXP-0027 | Unrounded | Frames shown (before → after) |
+| --- | ---: | ---: | ---: | ---: |
+| boot 1–360 | 99.4% | **100.2%** | 100.202% | 351 → 348 |
+| title 361–1100 | 99.7% | **100.0%** | 99.996% | 729 → 727 |
+| stage1 1101–1920 | 99.9% | **100.0%** | 99.997% | 808 → 807 |
+| load 1304–1357 | 98.2% | **100.0%** | 99.995% | 47 → 46 |
+| busy 1693–1808 | 100.0% | **100.0%** | 99.998% | 115 → 115 |
+| combat 1921–2580 | 99.5% | **100.0%** | 99.998% | 658 → 656 |
+
+The 0.002–0.005% left in each paced window is less than 0.2 ticks per frame.
+That is consistent with the true refresh period being slightly longer than
+the 3,507-tick constant, not with a lost refresh: one lost refresh in the
+54-frame load window would show as 98.2%. Boot reads above 100% because it
+repays debt from frames before its first measured frame. `pytest` passed
+98 tests. In muted Mednafen, the playable image showed clean opening cityscape
+and narration captures at 20, 32 and 44 s (raw `playable.73Qmo5`).
+
+## Remaining uncertainty
+
+- The burst frames are no faster. They now cost dropped displayed frames:
+  2–3 per window, 1–2% of each window. The causes in the table above remain
+  candidates for per-frame work, chiefly the VRAM fill (a per-tile
+  known-fill summary would avoid the Low WRAM read) and the YM2612 write
+  routine.
+- A sustained overrun of more than six refreshes is still slow by its
+  excess. No route window reaches the limit.
+- The policy keeps game time locked to the display, as audio output will need
+  once DAC playback reaches the SCSP. It has not been checked on physical
+  hardware.
