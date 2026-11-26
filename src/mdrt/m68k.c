@@ -2126,15 +2126,23 @@ uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
 static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
     const uint64_t start = cpu->cycles;
     const uint64_t end = start + target_cycles;
+    /*
+     * In a relaxed mode cpu->cycles is settled time before every budget:
+     * settle time added since the last settle (outside m68k_run, or by an
+     * interrupt taken on entry) before the first one.
+     */
+    const bool bulk = cpu->timing != M68K_TIMING_EXACT;
+    if (bulk) cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles);
     if (cpu->irq_on_run_only) {
         /* Interrupts are sampled when a run starts (see irq_on_run_only). */
         if (target_cycles == 0u || cpu->faulted) {
-            return 0u;
+            return (uint32_t)(cpu->cycles - start);
         }
         if (!cpu->skip_entry_sample && m68k_irq_ready(cpu)) {
             MDRT_PROF_BEGIN(prof_irq);
             (void)take_irq(cpu, cpu->cycles);
             MDRT_PROF_END(prof_irq, MDRT_PROF_IRQ);
+            if (bulk) cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles);
         }
         cpu->skip_entry_sample = false;
         if (cpu->stopped) {
@@ -2146,11 +2154,10 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         }
     }
     /*
-     * In a relaxed mode cpu->cycles is settled time here: multi-instruction
-     * steps get the instruction-cycle budget that reaches the target once
-     * settled, and every step is settled before the loop tests the target.
+     * Multi-instruction steps get the instruction-cycle budget that reaches
+     * the target once settled, and every step is settled before the loop
+     * tests the target.
      */
-    const bool bulk = cpu->timing != M68K_TIMING_EXACT;
     while (cpu->cycles < end && !cpu->faulted && !cpu->run_break) {
         uint32_t rem = (uint32_t)(end - cpu->cycles);
         if (bulk) rem = m68k_bulk_budget(cpu, rem);

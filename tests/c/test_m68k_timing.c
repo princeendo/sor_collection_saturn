@@ -183,6 +183,41 @@ static void test_halt_in_bulk_run_is_not_counted(void) {
     }
 }
 
+/*
+ * A translated-code stand-in that runs nothing and checks each budget it is
+ * given against the definition, using the CPU's true unsettled time.
+ */
+static uint64_t g_run_end;
+static unsigned g_budget_calls;
+
+static uint32_t aot_check_budget(m68k_t *cpu, uint32_t budget) {
+    const uint64_t rem = g_run_end - cpu->cycles;
+    const uint64_t carry = cpu->cycles - cpu->bulk_base + cpu->bulk_carry;
+#define SETTLED(n) ((uint64_t)(n) + 2u * (((uint64_t)(n) + carry) / M68K_BULK_PERIOD))
+    assert(SETTLED(budget) >= rem);
+    assert(budget == 0u || SETTLED(budget - 1u) < rem);
+#undef SETTLED
+    g_budget_calls++;
+    return 0u;
+}
+
+static void test_budget_after_entry_interrupt(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    setup_bulk_cpu(&tb, &cpu);
+    cpu.irq_on_run_only = true;
+    bus_write32(&tb, 31u * 4u, 0x8000u);
+    m68k_set_aot(&cpu, aot_check_budget);
+    m68k_set_irq(&cpu, 7u);
+    /* 44 acknowledge cycles leave 100 to go: the exact budget is 98, not 100. */
+    g_budget_calls = 0u;
+    g_run_end = cpu.cycles + 144u;
+    (void)m68k_run(&cpu, 144u);
+    assert(g_budget_calls > 0u);
+    assert(cpu.insn_cycles_total == 4u * cpu.instructions + 44u);
+    check_accounting(&cpu, 0u);
+}
+
 /* The budget is the least n with n + 2 * floor((n + carry) / PERIOD) >= remaining. */
 static void test_bulk_budget_is_exact(void) {
     static test_bus_t tb;
@@ -212,6 +247,7 @@ int main(void) {
     test_bulk_budget_is_exact();
     test_interrupt_counts_as_cpu_time();
     test_halt_in_bulk_run_is_not_counted();
+    test_budget_after_entry_interrupt();
     printf("All m68k timing tests passed.\n");
     return 0;
 }
