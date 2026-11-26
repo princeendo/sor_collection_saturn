@@ -1026,3 +1026,22 @@ def test_ym_call_sites_need_the_driver_signature() -> None:
     assert not kernels.ym
     assert not kernels.is_call_entry(site)
     assert kernels.emit(site, set()) == []
+
+
+def test_ym_driver_bulk_form_has_one_time_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The YM2612 driver's relaxed form reads the time only in aot_ym_access,
+    which settles first; a second read of cpu->cycles fails generation."""
+    from tools.m68k import aot_kernels
+
+    assert any("aot_bulk_settle" in ln for ln in aot_kernels._ym_driver_bulk())
+    driver = (aot_kernels._ROOT / "ym_driver.h.inc").read_text()
+    anchor = "static void aot_ym_rts(aot_ym_t *k) {\n"
+    assert anchor in driver
+    (tmp_path / "ym_driver.h.inc").write_text(
+        driver.replace(anchor, anchor + "    (void)k->cpu->cycles;\n")
+    )
+    monkeypatch.setattr(aot_kernels, "_ROOT", tmp_path)
+    with pytest.raises(ValueError, match="reads the time"):
+        aot_kernels._ym_driver_bulk()

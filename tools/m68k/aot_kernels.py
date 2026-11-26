@@ -127,6 +127,13 @@ def _ym_driver_bulk() -> list[str]:
         text = text.replace(old, new)
     if "rdl" in text or "refresh" in text:
         raise ValueError("YM2612 driver keeps refresh code in bulk timing")
+    # Its one read of the time is in aot_ym_access, after the settle added
+    # above; any other would read unsettled time.
+    reads = [m.start() for m in re.finditer(r"cpu->cycles\b", text)]
+    access = text.index("static inline int32_t aot_ym_access(")
+    access_end = text.index("\n}\n", access)
+    if len(reads) != 1 or not access < reads[0] < access_end:
+        raise ValueError("YM2612 driver reads the time outside aot_ym_access")
     return text.splitlines()
 
 
