@@ -428,3 +428,24 @@ Mednafen may undercount.
 
 The EXP-0012 WRAM timing diagnostic no longer builds: `aot_w16` gained a
 cycle argument. It is left for later.
+
+## Next steps (agreed with Colin, 2026-11-26)
+
+1. **Console profile.** `SOR1-PROF` is on the Satiator card. Photograph its
+   final screen and compare it with Mednafen's table above.
+2. **Slave SH-2.**
+   - Move the video conversion and the YM2612/PSG translation off the
+     master.
+   - Expected relief: about 250–400 ticks per combat frame on the console,
+     about 10–15%. The translated game code, about 90% of the frame, is
+     sequential and stays on the master.
+3. **Translated code.**
+   - Whole-function translation.
+   - 68000 registers held in SH-2 registers.
+   - Cycle and flag work dropped where the game cannot observe it.
+   - Smaller code for the 4 KiB cache.
+   - Guided by the console profile, with the work RAM checks proving each
+     change.
+4. **A rewrite stays an option.** That means decompiling and re-expressing
+   the game natively, as Sonic Jam reportedly was. AI assistance may make
+   it far cheaper than a manual effort; decide with the profile in hand.

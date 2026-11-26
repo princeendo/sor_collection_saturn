@@ -82,4 +82,6 @@ with retries. A random emulation divergence came from the BIOS not saving
 MACH/MACL around SCU interrupts; with every handler wrapped, three runs
 matched the reference exactly. The console's master SH-2 is the remaining
 problem: it takes about 60% more time per frame than Mednafen predicts, and
-the game slows down as Stage 1 gets busy.
+the game slows down as Stage 1 gets busy. Next: profile on the console (`SOR1-PROF`),
+then move video conversion and sound translation to the slave SH-2, then
+speed up the translated code; a native rewrite stays an option (EXP-0034).
