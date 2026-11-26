@@ -17,6 +17,15 @@ extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 /* The m68k_timing_t mode the translated code was generated for (EXP-0035). */
 extern const uint8_t m68k_aot_timing;
 #endif
+#ifdef MDRT_TEST_POINTS
+/*
+ * Static test points for transfer timing (EXP-0035): a C file written by
+ * tools.m68k.test_points for the ROM, linked in when this is defined. Without
+ * it a transfer run has no static test points.
+ */
+extern const uint32_t mdrt_test_points[];
+extern const uint32_t mdrt_test_point_count;
+#endif
 
 static bool
 parse_span(const char *span, unsigned *out_count, uint16_t *out_mask)
@@ -445,6 +454,11 @@ main(int argc, char **argv)
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(sys, wram, vram, rom, rom_size, is_japan);
     md_system_set_timing(sys, timing);
+#ifdef MDRT_TEST_POINTS
+    if (timing == M68K_TIMING_TRANSFER) {
+        m68k_set_test_points(&sys->cpu, mdrt_test_points, mdrt_test_point_count);
+    }
+#endif
     if (sound_log != NULL) {
         sys->sound_write = sound_write;
         sys->sound_ctx = sys;

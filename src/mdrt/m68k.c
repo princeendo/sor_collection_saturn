@@ -1644,8 +1644,12 @@ void m68k_reset(m68k_t *cpu) {
     uint32_t saved_subcycle_units = cpu->subcycle_units;
     bool saved_irq_on_run_only = cpu->irq_on_run_only;
     uint8_t saved_timing = cpu->timing;
+    const uint32_t *saved_test_points = cpu->test_points;
+    uint32_t saved_test_point_count = cpu->test_point_count;
     memset(cpu, 0, sizeof(*cpu));
     cpu->timing = saved_timing;
+    cpu->test_points = saved_test_points;
+    cpu->test_point_count = saved_test_point_count;
     cpu->irq_on_run_only = saved_irq_on_run_only;
     cpu->bus = saved_bus;
     cpu->aot_run = saved_aot;
@@ -1751,6 +1755,27 @@ bool m68k_is_test_point(uint16_t op) {
     default:
         return (op & 0xFFC0u) == 0x46C0u; /* MOVE to SR */
     }
+}
+
+void m68k_set_test_points(m68k_t *cpu, const uint32_t *points, uint32_t count) {
+    cpu->test_points = points;
+    cpu->test_point_count = points != NULL ? count : 0u;
+}
+
+/* Transfer mode: whether the boundary before the instruction at the PC is listed. */
+static bool at_static_test_point(const m68k_t *cpu) {
+    const uint32_t pc = cpu->pc & 0x00FFFFFFu;
+    uint32_t lo = 0u;
+    uint32_t hi = cpu->test_point_count;
+    while (lo < hi) {
+        const uint32_t mid = lo + (hi - lo) / 2u;
+        if (cpu->test_points[mid] < pc) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo < cpu->test_point_count && cpu->test_points[lo] == pc;
 }
 
 /*
@@ -2298,6 +2323,20 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
                 if (cpu->cycles >= end || cpu->run_break) break;
             } else if (cpu->cycles >= end || cpu->run_break || cpu->irq_event != 0u ||
                        (!cpu->irq_on_run_only && m68k_irq_ready(cpu))) {
+                if (at_static_test_point(cpu)) {
+                    /*
+                     * A listed boundary is a test point: serve a waiting
+                     * request as after a test point instruction (settle,
+                     * then serve), then end the run or go on.
+                     */
+                    cpu->between_test_points = false;
+                    if (cpu->irq_event != 0u) {
+                        (void)bulk_settle_now(cpu);
+                        m68k_service_irq_event(cpu);
+                        (void)bulk_settle_now(cpu);
+                    }
+                    continue;
+                }
                 /*
                  * Something waits for the next test point: go on to it one
                  * instruction at a time, so translated code and the idle

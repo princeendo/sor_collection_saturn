@@ -504,6 +504,68 @@ static void test_transfer_lateness_excludes_halt(void) {
     check_accounting(&cpu, HALT_CYCLES);
 }
 
+/*
+ * Static test points (EXP-0035): in transfer mode a run past its target
+ * stops at a listed address, before the instruction there; the table is
+ * ignored in the other modes and kept by a reset.
+ */
+static void test_transfer_stops_at_static_test_point(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    static const uint32_t points[] = { CODE_START + 16u, CODE_START + 30u };
+    setup_nop_loop(&tb, &cpu, M68K_TIMING_TRANSFER);
+    m68k_set_test_points(&cpu, points, 2u);
+    m68k_reset(&cpu);
+    assert(cpu.test_points == points && cpu.test_point_count == 2u);
+    (void)m68k_run(&cpu, 10u);
+    /* Bulk would end after the third NOP, at 12; it stops before the ninth. */
+    assert(cpu.pc == CODE_START + 16u && cpu.instructions == 8u);
+    assert(cpu.lateness_max == 20u && !cpu.between_test_points);
+    check_accounting(&cpu, 0u);
+    /* Passing a listed address before the target does not end the run. */
+    (void)m68k_run(&cpu, 100u);
+    assert(cpu.pc == CODE_START + 30u && cpu.instructions == 8u + 12u + 1u + 15u);
+    /* No table: on to the BRA, as before. */
+    setup_nop_loop(&tb, &cpu, M68K_TIMING_TRANSFER);
+    m68k_set_test_points(&cpu, NULL, 0u);
+    (void)m68k_run(&cpu, 10u);
+    assert(cpu.pc == CODE_START && cpu.instructions == 21u && cpu.lateness_max == 78u);
+    /* Bulk and exact ignore the table: runs end as they do without one. */
+    for (int mode = M68K_TIMING_EXACT; mode <= M68K_TIMING_BULK; mode++) {
+        static test_bus_t tb2;
+        m68k_t plain;
+        setup_nop_loop(&tb2, &plain, (m68k_timing_t)mode);
+        setup_nop_loop(&tb, &cpu, (m68k_timing_t)mode);
+        m68k_set_test_points(&cpu, points, 2u);
+        for (uint32_t run = 1u; run < 300u; run += 7u) {
+            (void)m68k_run(&plain, run);
+            (void)m68k_run(&cpu, run);
+            assert(cpu.pc == plain.pc && cpu.instructions == plain.instructions);
+            assert(cpu.cycles == plain.cycles);
+        }
+        assert(cpu.lateness_max == 0u);
+    }
+}
+
+/* A bus break and a delayed interrupt request are served at a listed address. */
+static void test_transfer_serves_requests_at_static_test_point(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    static const uint32_t points[] = { CODE_START + 6u };
+    setup_event_loop(&tb, &cpu, M68K_TIMING_TRANSFER, BREAK_ADDR);
+    m68k_set_test_points(&cpu, points, 1u);
+    (void)m68k_run(&cpu, 100000u);
+    assert(cpu.run_break && cpu.instructions == 2u && cpu.pc == CODE_START + 6u);
+    /* MOVE raises the request, NOP; at the listed NOP it is served: that
+     * NOP runs, then the interrupt is taken. */
+    setup_irq_cpu(&tb, &cpu, M68K_TIMING_TRANSFER, 0x2000u);
+    m68k_set_test_points(&cpu, points, 1u);
+    (void)m68k_run(&cpu, 1u);
+    assert(cpu.pc == 0x8000u && cpu.instructions == 3u && cpu.irq_event == 0u);
+    assert(cpu.irq_deferred_lost_total == 0u);
+    check_accounting(&cpu, 0u);
+}
+
 int main(void) {
     test_exact_is_default();
     test_bulk_nop_run_lands_on_target();
@@ -525,6 +587,8 @@ int main(void) {
     test_transfer_lateness_excludes_halt();
     test_transfer_delayed_request_follows_level();
     test_relaxed_ack_time_is_serving_boundary();
+    test_transfer_stops_at_static_test_point();
+    test_transfer_serves_requests_at_static_test_point();
     printf("All m68k timing tests passed.\n");
     return 0;
 }

@@ -1843,6 +1843,46 @@ def _discover_seeds(rom: RomReader, extra_seeds: list[int]) -> list[int]:
     return sorted(seeds)
 
 
+def insn_targets(
+    rom: RomReader, decoded: DecodedInsn, pending_tables: list[tuple[int, int]]
+) -> list[int]:
+    """Entries static discovery finds at an instruction: its static targets
+    and the jump tables it reaches. pending_tables holds the tables read by
+    earlier MOVE d8(PC,Xn) instructions of the same straight-line run, for a
+    later JSR or JMP (An)."""
+    targets: list[int] = []
+    if (decoded.op >> 12) in (2, 3) and (decoded.op & 0x3F) == 0x3B:
+        ext_w = rom.u16(decoded.pc + 2)
+        if ext_w is not None:
+            tbase = (decoded.pc + 2 + _s8(ext_w & 0xFF)) & 0x00FFFFFF
+            pending_tables.append((4 if (decoded.op >> 12) == 2 else 2, tbase))
+    targets.extend(decoded.static_targets)
+    if decoded.indirect_pc_disp is not None:
+        _, table_base = decoded.indirect_pc_disp
+        targets.extend(_scan_pc_jump_table(rom, table_base))
+    if (decoded.op & 0xFFF8) in (0x4E90, 0x4ED0) and pending_tables:
+        for esz, tbase in pending_tables:
+            targets.extend(_scan_ptr_jump_table(rom, tbase, esz))
+        pending_tables.clear()
+    return targets
+
+
+def translator_seeds(
+    rom: RomReader, kernels: Kernels, seeds: list[int], profile: list[int]
+) -> list[int]:
+    """Discovery seeds, in the translator's order: kernel exits, then
+    profiled entries (hottest first), then vectors and extra seeds."""
+    static_seeds = _discover_seeds(rom, seeds)
+    kernel_seeds = [
+        p for p in kernels.static_target_seeds() if 0 <= p < rom.size and (p & 1) == 0
+    ]
+    ordered = [p for p in profile if 0 <= p < rom.size and (p & 1) == 0]
+    seen = set(kernel_seeds) | set(ordered)
+    return list(dict.fromkeys([*kernel_seeds, *ordered])) + [
+        p for p in static_seeds if p not in seen
+    ]
+
+
 def build_blocks(
     rom: RomReader,
     *,
@@ -1891,25 +1931,9 @@ def build_blocks(
             if decoded is None:
                 break
             insns.append(decoded)
-            if (decoded.op >> 12) in (2, 3) and (decoded.op & 0x3F) == 0x3B:
-                ext_w = rom.u16(decoded.pc + 2)
-                if ext_w is not None:
-                    tbase = (decoded.pc + 2 + _s8(ext_w & 0xFF)) & 0x00FFFFFF
-                    pending_tables.append((4 if (decoded.op >> 12) == 2 else 2, tbase))
-            for tgt in decoded.static_targets:
+            for tgt in insn_targets(rom, decoded, pending_tables):
                 if tgt not in visited_entries:
                     block_targets.append(tgt)
-            if decoded.indirect_pc_disp is not None:
-                _, table_base = decoded.indirect_pc_disp
-                for jtgt in _scan_pc_jump_table(rom, table_base):
-                    if jtgt not in visited_entries:
-                        block_targets.append(jtgt)
-            if (decoded.op & 0xFFF8) in (0x4E90, 0x4ED0) and pending_tables:
-                for esz, tbase in pending_tables:
-                    for jtgt in _scan_ptr_jump_table(rom, tbase, esz):
-                        if jtgt not in visited_entries:
-                            block_targets.append(jtgt)
-                pending_tables.clear()
             if not decoded.fallthrough:
                 break
             pc = (pc + decoded.length) & 0x00FFFFFF
@@ -2193,13 +2217,18 @@ def _segment_own(insn: DecodedInsn) -> bool:
 
 
 def _segments(
-    block: BasicBlock, timing: Timing = Timing.EXACT
+    block: BasicBlock,
+    timing: Timing = Timing.EXACT,
+    points: frozenset[int] = frozenset(),
 ) -> list[list[DecodedInsn]]:
     """Split a block into runs checked once at their start (EXP-0023): no
     instruction before a run's last one reads the time, so refresh delays
-    due at any of its starts can be charged up front."""
+    due at any of its starts can be charged up front. A run also starts at
+    each static test point in points (transfer timing, EXP-0035)."""
     segs: list[list[DecodedInsn]] = [[]]
     for insn in block.insns:
+        if insn.pc in points and segs[-1]:
+            segs.append([])
         if _segment_own(insn):
             if segs[-1]:
                 segs.append([])
@@ -2317,18 +2346,20 @@ def _emit_region_fn(
     kernels: Kernels,
     rom: RomReader,
     timing: Timing = Timing.EXACT,
+    points: frozenset[int] = frozenset(),
 ) -> list[str]:
     """One region function. In relaxed timing (EXP-0035) budget is in time
     that earns the bulk delay, and there is no refresh deadline to track.
     Transfer timing tests the budget only after a block's last instruction,
-    when that is a test point, and leaves through out_open, which marks the
-    CPU as between test points, everywhere else."""
+    when that is a test point, and before each instruction listed in points
+    (static test points, tools/m68k/test_points.py), and leaves through
+    out_open, which marks the CPU as between test points, everywhere else."""
     relaxed = timing.relaxed
     transfer = timing is Timing.TRANSFER
     out: list[str] = []
     in_region = {blocks[bi].entry_pc for bi in members}
     for bi in members:
-        for seg in _segments(blocks[bi], timing):
+        for seg in _segments(blocks[bi], timing, points):
             if len(seg) > 1 and not relaxed:
                 offs = ", ".join(f"{o}u" for o in _start_offsets(seg))
                 name = f"k_off_{blocks[bi].entry_pc:06x}_{seg[0].pc:06x}"
@@ -2347,6 +2378,13 @@ def _emit_region_fn(
     indent = "    "
     ctx = _FnCtx(timing=timing)
 
+    def static_test(pc: int) -> None:
+        # At a static test point: leave before the instruction at pc.
+        body.append(
+            f"{indent}if (AOT_UNLIKELY(cyc >= budget)) "
+            f"{{ exit_pc = 0x{pc:08X}u; goto out; }}"
+        )
+
     def flush_cold() -> None:
         # Stubs follow the block's last jump: close enough for short branches.
         body.extend(f"{indent}{stub}" for stub in ctx.cold)
@@ -2355,6 +2393,8 @@ def _emit_region_fn(
     for bi in members:
         block = blocks[bi]
         body.append(f"blk_{block.entry_pc:06x}:")
+        if block.entry_pc in points:
+            static_test(block.entry_pc)
         body.extend(kernels.emit(block.entry_pc, in_region))
         checksum = checksum_loop([insn.op for insn in block.insns])
         if checksum is not None:
@@ -2362,9 +2402,11 @@ def _emit_region_fn(
         ym_an = _is_ym_poll_block(rom, block)
         if ym_an is not None:
             body.extend(emit_ym_poll_loop(ym_an, timing=timing))
-        for seg in _segments(block, timing):
+        for seg in _segments(block, timing, points):
             n = len(seg)
             first = seg[0]
+            if first.pc in points and first.pc != block.entry_pc:
+                static_test(first.pc)
             if n == 1:
                 _emit_insn_lines(
                     first, body, indent, ctx,
@@ -2472,11 +2514,15 @@ def generate_aot_c(
     max_insns: int = 6000,
     profile: list[int] | None = None,
     timing: str = "exact",
+    test_point_limit: int | None = None,
 ) -> tuple[str, AotStats]:
     """Translate discovered ROM blocks into standalone portable C11 source.
 
     timing names the m68k_timing_t mode the code is for (EXP-0035); the code
-    runs only on a CPU in that mode.
+    runs only on a CPU in that mode. Transfer code also tests the budget at
+    the static test points tools.m68k.test_points lists for the same seeds
+    and profile and test_point_limit (None: its default); the interpreter
+    must be given the same table (m68k_set_test_points).
     """
     if timing not in TIMINGS:
         raise ValueError(f"unknown timing {timing!r}")
@@ -2484,15 +2530,17 @@ def generate_aot_c(
     rom = RomReader(rom_data)
     _ROM_SIZE[0] = rom.size
     kernels = Kernels(rom_data, timing=mode)
-    static_seeds = _discover_seeds(rom, seeds or [])
     # Profiled entry points come first, hottest first, so the budget covers them.
-    kernel_seeds = [p for p in kernels.static_target_seeds() if 0 <= p < rom.size and (p & 1) == 0]
-    ordered = [p for p in (profile or []) if 0 <= p < rom.size and (p & 1) == 0]
-    seen = set(kernel_seeds) | set(ordered)
-    all_seeds = list(dict.fromkeys([*kernel_seeds, *ordered])) + [
-        p for p in static_seeds if p not in seen
-    ]
+    all_seeds = translator_seeds(rom, kernels, seeds or [], profile or [])
     blocks = build_blocks(rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels)
+    points: frozenset[int] = frozenset()
+    if mode is Timing.TRANSFER:
+        from tools.m68k.test_points import DEFAULT_LIMIT, test_points
+
+        limit = DEFAULT_LIMIT if test_point_limit is None else test_point_limit
+        points = frozenset(
+            test_points(rom_data, [*(seeds or []), *(profile or [])], limit)
+        )
 
     lines: list[str] = [
         f"#define AOT_TIMING {mode.value}",
@@ -2578,7 +2626,7 @@ def generate_aot_c(
 
     declarations_at = len(lines)
     for rid, members in enumerate(regions):
-        lines.extend(_emit_region_fn(rid, blocks, members, kernels, rom, mode))
+        lines.extend(_emit_region_fn(rid, blocks, members, kernels, rom, mode, points))
         lines.append("")
 
     lines[declarations_at:declarations_at] = kernels.declarations()

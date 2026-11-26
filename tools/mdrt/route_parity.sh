@@ -6,6 +6,8 @@
 # output), exit nonzero unless every digest matches it.
 #
 # TIMING (exact, bulk or transfer; default exact) selects the 68000 timing mode.
+# Transfer builds also link the ROM's static test point table, generated
+# here with the translator's profile (tools.m68k.test_points, EXP-0035).
 #
 # Usage: tools/mdrt/route_parity.sh [--combat] OUT_DIR [REFERENCE]
 set -eu
@@ -39,6 +41,12 @@ cd "$repo_dir"
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp "$rom" "$out_dir/aot_gen.c" \
     --max-insns "${AOT_MAX_INSNS:-6000}" --profile saturn/port/sor1_aot_profile.txt \
     --timing "$timing" >/dev/null
+if [ "$timing" = transfer ]; then
+    "$repo_dir/invenv.sh" python -m tools.m68k.test_points "$rom" \
+        --profile saturn/port/sor1_aot_profile.txt > "$out_dir/test_points.c"
+    cflags="$cflags -DMDRT_TEST_POINTS"
+    srcs="$srcs $out_dir/test_points.c"
+fi
 # shellcheck disable=SC2086
 clang $cflags $srcs -o "$out_dir/interp"
 # shellcheck disable=SC2086

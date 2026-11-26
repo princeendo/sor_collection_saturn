@@ -10,6 +10,8 @@ import pytest
 
 from tools.m68k import aot_recomp
 from tools.m68k.aot_recomp import RomReader, generate_aot_c, main
+from tools.m68k.test_points import DEFAULT_LIMIT
+from tools.m68k.test_points import test_points as find_test_points
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -111,6 +113,10 @@ static uint8_t g_vram[MD_VRAM_SIZE];
 
 static uint64_t g_aot_insns;
 static uint64_t g_lost;
+/* Static test points (transfer timing), and runs that ended at one. */
+static const uint32_t g_points[] = { POINTS };
+static const uint32_t g_npoints = NPOINTS;
+static uint64_t g_point_ends;
 HITS_DECL
 
 /* m68k_aot_run, counting the instructions translated code runs. */
@@ -125,6 +131,7 @@ static void init(const uint8_t *rom, uint32_t size, bool aot, uint32_t carry,
                  md_system_t *sys, uint8_t *wram) {
     md_system_init(sys, wram, g_vram, rom, size, false);
     md_system_set_timing(sys, TIMING_MODE);
+    m68k_set_test_points(&sys->cpu, g_points, g_npoints);
     sys->cpu.bulk_carry = carry;
     if (aot) m68k_set_aot(&sys->cpu, counted_aot_run);
 }
@@ -175,6 +182,9 @@ int main(int argc, char **argv) {
             step(a, run);
             step(b, run);
             check_same(a, b);
+            for (uint32_t p = 0u; p < g_npoints; p++) {
+                if (b->cpu.pc == g_points[p]) g_point_ends++;
+            }
         }
         assert(a->cpu.faulted && b->cpu.faulted);
         assert(a->cpu.fault_pc == FAULT_PC && b->cpu.fault_pc == FAULT_PC);
@@ -186,6 +196,7 @@ int main(int argc, char **argv) {
         g_lost += b->cpu.irq_deferred_lost_total;
     }
     assert(g_lost >= LOST_MIN);
+    assert(g_point_ends >= POINT_ENDS_MIN);
     assert(g_aot_insns > 0u);
 HITS_CHECK
     /* Code generated for a relaxed timing refuses to run an exact-timing CPU. */
@@ -210,12 +221,21 @@ def _run_bulk_harness(
     timing: str = "bulk",
     lost_min: int = 0,
     frames_between: bool = False,
+    seeds: list[int] | None = None,
+    point_ends_min: int = 0,
 ) -> None:
     """Run translated code for a relaxed timing beside the interpreter, in
     lockstep, for every bulk carry and each run length (0: a whole frame).
     Every run must end on the same instruction boundary; the ROM must end at
     its first ILLEGAL. Each name in hits is a counter the caller put into
-    c_src, which must have counted at least once."""
+    c_src, which must have counted at least once. In transfer timing both
+    CPUs get the static test points generate_aot_c used (the same seeds and
+    the default limit); at least point_ends_min runs must end at one."""
+    points = (
+        find_test_points(rom_bytes, seeds or [], DEFAULT_LIMIT)
+        if timing == "transfer"
+        else []
+    )
     fault_pc = rom_bytes.index(b"\x4a\xfc", 0x400)
     aot_c = tmp_path / "aot.c"
     aot_c.write_text(c_src, encoding="utf-8")
@@ -226,6 +246,9 @@ def _run_bulk_harness(
         _BULK_HARNESS.replace("TIMING_MODE", f"M68K_TIMING_{timing.upper()}")
         .replace("FAULT_PC", f"0x{fault_pc:04X}u")
         .replace("LOST_MIN", f"{lost_min}u")
+        .replace("POINT_ENDS_MIN", f"{point_ends_min}u")
+        .replace("NPOINTS", f"{len(points)}u")
+        .replace("POINTS", ", ".join(f"0x{p:06X}u" for p in points) or "0u")
         .replace("FRAMES_BETWEEN", str(int(frames_between)))
         .replace("SLICES", ", ".join(f"{n}u" for n in slices))
         .replace("HITS_DECL", "".join(f"extern unsigned long {h};\n" for h in hits))
@@ -409,7 +432,7 @@ def test_relaxed_lost_interrupt_requests_match_interpreter(
     assert ("AOT_INSN_INDEX" in c_src) == (timing == "transfer")
     _run_bulk_harness(
         tmp_path, bytes(rom), c_src, [0], timing=timing,
-        lost_min=1 if timing == "transfer" else 0,
+        lost_min=1 if timing == "transfer" else 0, seeds=[0x412, 0x426],
     )
 
 
@@ -441,7 +464,48 @@ def test_relaxed_translated_request_served_in_translated_code(
     c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
     _run_bulk_harness(
         tmp_path, bytes(rom), c_src, [1, 3, 8, 21, 55],
-        ("g_hits_vint",), timing, frames_between=True,
+        ("g_hits_vint",), timing, frames_between=True, seeds=[0x40E],
+    )
+
+
+def test_transfer_static_test_points_match_interpreter(tmp_path: Path) -> None:
+    """A loop whose straight-line body (about 340 cycles) gets static test
+    points: translated code tests the budget before each listed instruction,
+    and runs end there exactly where the interpreter's do, in short slices
+    alternating with whole frames, for every bulk carry (EXP-0035). The body
+    enables V-Int with the mask at 0 and disables it 120 cycles later: the
+    request waits for the static test point between, and the handler runs."""
+    loop = 0x412
+    body = (
+        [0x30C0] * 12  # MOVE.W D0,(A0)+ x12
+        + [0x3CBC, 0x8164]  # MOVE.W #$8164,(A6): V-Int on
+        + [0x5240] * 30  # ADDQ.W #1,D0 x30
+        + [0x3CBC, 0x8104]  # MOVE.W #$8104,(A6): V-Int off
+        + [0x3100] * 12  # MOVE.W D0,-(A0) x12
+    )
+    dbra_ext = loop + 2 * len(body) + 2
+    rom = bytearray(_build_synthetic_rom(0x400, [
+        0x207C, 0x00FF, 0x0000,  # MOVEA.L #$FF0000,A0
+        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
+        0x3E3C, 0x03FF,  # MOVE.W #$03FF,D7
+        0x46FC, 0x2000,  # MOVE #$2000,SR
+        *body,  # 0x412
+        0x51CF, (loop - dbra_ext) & 0xFFFF,  # DBRA D7,loop
+        0x4AFC,  # ILLEGAL
+    ]))
+    struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
+    rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
+    rom_bytes = bytes(rom)
+    points = find_test_points(rom_bytes, [loop], DEFAULT_LIMIT)
+    assert len(points) >= 2 and all(loop < p < dbra_ext for p in points)
+    # The SR write is left to the interpreter; the loop is seeded.
+    c_src, _ = generate_aot_c(rom_bytes, seeds=[loop], max_insns=200, timing="transfer")
+    for p in points:
+        assert f"{{ exit_pc = 0x{p:08X}u; goto out; }}" in c_src
+    c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
+    _run_bulk_harness(
+        tmp_path, rom_bytes, c_src, list(range(1, 201)), ("g_hits_vint",),
+        timing="transfer", frames_between=True, seeds=[loop], point_ends_min=1,
     )
 
 

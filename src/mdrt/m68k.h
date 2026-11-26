@@ -50,7 +50,8 @@ typedef struct {
  * a bus request to end the run (run_break) or to sample interrupts
  * (irq_event), or an unmasked interrupt without irq_on_run_only, also waits
  * for a test point: the boundary after an instruction for which
- * m68k_is_test_point is true, or after an interrupt is taken. A stopped CPU
+ * m68k_is_test_point is true, or after an interrupt is taken, or before an
+ * instruction listed by m68k_set_test_points. A stopped CPU
  * and a fault end a run at once. Set the mode once, after init and before
  * the first run.
  */
@@ -103,6 +104,12 @@ struct m68k_s {
      * interpreter and set by translated code when it leaves a block.
      */
     bool between_test_points;
+    /*
+     * Transfer mode: static test points (m68k_set_test_points), ascending
+     * 68000 addresses, or NULL. Kept by m68k_reset.
+     */
+    const uint32_t *test_points;
+    uint32_t test_point_count;
     /*
      * Transfer mode, interpreter only: the most cycles a run went on running
      * past the first instruction boundary at or after its target (where a
@@ -215,6 +222,16 @@ uint32_t m68k_bulk_settle(m68k_t *cpu, uint64_t now);
 uint32_t m68k_bulk_budget(const m68k_t *cpu, uint32_t remaining);
 /* True when the budget is tested after this opcode in transfer mode. */
 bool m68k_is_test_point(uint16_t op);
+/*
+ * Static test points for transfer mode (EXP-0035): `points` holds `count`
+ * ascending 68000 addresses (tools/m68k/test_points.py) and must outlive the
+ * CPU. The boundary before the instruction at a listed address is a test
+ * point: a run past its target ends there, and a bus request waiting for a
+ * test point is served there. The interpreter looks the PC up only while it
+ * holds for a test point. Exact and bulk modes ignore the table. NULL or a
+ * zero count: none.
+ */
+void m68k_set_test_points(m68k_t *cpu, const uint32_t *points, uint32_t count);
 
 static inline uint64_t m68k_now(const m68k_t *cpu) {
     return cpu->cycles + cpu->io_cycles;
