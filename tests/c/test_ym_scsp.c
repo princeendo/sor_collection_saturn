@@ -7,8 +7,11 @@
 
 /* Recording backend: the SCSP register file and sound RAM as plain arrays. */
 static uint16_t g_regs[0x800];
-static uint8_t g_ram[0x10000];
+static uint8_t g_ram[0x20000] __attribute__((aligned(4)));
 static unsigned g_waits;
+/* SCSP samples since the DAC started; the clock slot's monitored address
+ * advances one step (4,096 samples at 32x) per 128 of them. */
+static uint32_t g_scsp_samples;
 static unsigned g_key_executes;
 
 static void rec_reg16(void *ctx, uint32_t offset, uint16_t value)
@@ -19,6 +22,15 @@ static void rec_reg16(void *ctx, uint32_t offset, uint16_t value)
     if (offset < 0x400u && (offset & 0x1Fu) == 0u && (value & 0x1000u) != 0u) {
         g_key_executes++;
     }
+}
+
+static uint16_t rec_read16(void *ctx, uint32_t offset)
+{
+    (void)ctx;
+    if (offset == 0x408u) {
+        return (uint16_t)(((g_scsp_samples / 128u) & 0xFu) << 7);
+    }
+    return g_regs[offset >> 1];
 }
 
 static void rec_ram8(void *ctx, uint32_t offset, uint8_t value)
@@ -100,7 +112,8 @@ static void test_rate_conversion(void)
 static void test_algorithm_feedback_keys_and_dac(void)
 {
     static ym_scsp_t s;
-    const ym_scsp_io_t io = { rec_reg16, rec_ram8, rec_ram16, rec_wait, NULL };
+    const ym_scsp_io_t io = { rec_reg16, rec_read16, rec_ram8, rec_ram16, rec_wait, NULL, NULL };
+    g_scsp_samples = 0u;
     memset(g_regs, 0, sizeof(g_regs));
     ym_scsp_init(&s, &io);
     /* The sine table peaks near full scale at a quarter cycle. */
@@ -116,6 +129,7 @@ static void test_algorithm_feedback_keys_and_dac(void)
     ym(&s, 0, 0xA0, 0x0E);
     ym(&s, 0, 0x28, 0xF0);       /* all operators on */
     g_key_executes = 0u;
+    g_scsp_samples += 735u;
     ym_scsp_flush(&s, 889u);
 
     /* Slots 0, 6, 12, 18 hold O1..O4 of channel 1, all keyed on. */
@@ -142,6 +156,7 @@ static void test_algorithm_feedback_keys_and_dac(void)
     ym(&s, 0, 0x28, 0xF0);
     g_waits = 0u;
     g_key_executes = 0u;
+    g_scsp_samples += 735u;
     ym_scsp_flush(&s, 2u * 889u);
     assert(g_waits == 1u && g_key_executes == 2u);
     assert((slot_reg(0, 0) & 0x0800u) != 0u);
@@ -149,12 +164,14 @@ static void test_algorithm_feedback_keys_and_dac(void)
     /* Key-off only: no wait. */
     ym(&s, 0, 0x28, 0x00);
     g_waits = 0u;
+    g_scsp_samples += 735u;
     ym_scsp_flush(&s, 3u * 889u);
     assert(g_waits == 0u && (slot_reg(0, 0) & 0x0800u) == 0u);
 
     /* DAC on: channel 6 is muted and the ring holds the samples, offset. */
     ym(&s, 0, 0x2B, 0x80);
     ym_scsp_dac(&s, 3u * 889u + 100u, 0xC0);
+    g_scsp_samples += 735u;
     ym_scsp_flush(&s, 4u * 889u);
     assert((slot_reg(5u + 18u, 11) >> 13) == 0u);
     uint32_t c0 = 0u;
@@ -163,11 +180,42 @@ static void test_algorithm_feedback_keys_and_dac(void)
         c0 += g_ram[0x2000 + i] == 0x00u;
         cc0 += g_ram[0x2000 + i] == 0x40u;
     }
-    assert(cc0 > 300u && c0 > 0u);
+    assert(cc0 > 600u && c0 > 0u);
+}
+
+/* The DAC ring's lead over playback stays bounded when frames come slower
+ * than SCSP time, faster, or in a burst. */
+static void test_dac_lead_is_paced_by_the_clock_slot(void)
+{
+    static ym_scsp_t s;
+    /* This test writes the DAC ring through the direct view. */
+    const ym_scsp_io_t io = { rec_reg16, rec_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    g_scsp_samples = 0u;
+    ym_scsp_init(&s, &io);
+    ym(&s, 0, 0x2B, 0x80);
+    const uint32_t per_frame[] = { 736u, 734u, 1500u, 100u };
+    uint32_t ym_end = 0u;
+    for (unsigned phase = 0; phase < 4u; phase++) {
+        for (unsigned f = 0; f < 200u; f++) {
+            ym_end += 889u;
+            g_scsp_samples += per_frame[phase];
+            ym_scsp_dac(&s, ym_end - 400u, (uint8_t)(0x80u + f));
+            ym_scsp_flush(&s, ym_end);
+            const int32_t lead = (int32_t)(s.dac_filled - g_scsp_samples);
+            assert(lead >= 800 - 128 && lead <= 2400 + 800);
+            /* Unless a burst pulled the ring back into older samples, the
+             * newest sample is the held value just written. */
+            if (phase < 3u) {
+                const uint32_t last = (s.dac_filled - 1u) & (YM_SCSP_DAC_RING - 1u);
+                assert(g_ram[0x2000 + last] == (uint8_t)f);
+            }
+        }
+    }
 }
 
 int main(void)
 {
+    test_dac_lead_is_paced_by_the_clock_slot();
     test_pitch_matches_ym_frequency();
     test_rate_conversion();
     test_algorithm_feedback_keys_and_dac();

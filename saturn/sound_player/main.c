@@ -38,6 +38,12 @@ static void io_reg16(void *ctx, uint32_t offset, uint16_t value)
     MEMORY_WRITE(16, SCSP_REGS + offset, value);
 }
 
+static uint16_t io_reg_read16(void *ctx, uint32_t offset)
+{
+    (void)ctx;
+    return MEMORY_READ(16, SCSP_REGS + offset);
+}
+
 static void io_ram8(void *ctx, uint32_t offset, uint8_t value)
 {
     (void)ctx;
@@ -139,7 +145,8 @@ int main(void)
     }
 
     smpc_smc_sndoff_call();
-    const ym_scsp_io_t io = { io_reg16, io_ram8, io_ram16, io_wait_sample, NULL };
+    const ym_scsp_io_t io = { io_reg16, io_reg_read16, io_ram8, io_ram16, io_wait_sample, NULL,
+        (volatile uint8_t *)SOUND_RAM };
     ym_scsp_init(&s_ym, &io);
 
     /* Start on a VBlank, then one guest frame per VBlank. */

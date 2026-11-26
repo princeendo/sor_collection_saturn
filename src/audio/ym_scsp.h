@@ -20,26 +20,38 @@
  *    FB uses MDL = FB + 4. TL doubles; sustain level becomes DL; rates are
  *    converted for the SCSP's 44.1 kHz envelope clock with the YM key scaling
  *    applied here.
- *  - The DAC streams 8-bit samples through a ring in sound RAM at 22,050 Hz,
- *    holding the last value between writes, one frame behind real time.
- *  - PSG tones play a square loop; the noise channel uses the SCSP noise.
+ *  - The DAC streams 8-bit samples through a ring in sound RAM at 44,100 Hz,
+ *    holding the last value between writes, about 25 ms ahead of playback.
+ *    A silent slot running a long loop at 32x speed is a clock: its monitored
+ *    play position advances one step per 128 SCSP samples, so each flush
+ *    measures playback and keeps the ring's lead between bounds.
+ *  - PSG tones play a square loop; noise plays the SN76489 shift register
+ *    sequence from sound RAM at its shift rate.
  *
- * Not modelled yet: LFO (AM/PM), SSG-EG, timers, PSG periodic noise.
+ * Not modelled yet: LFO (AM/PM), SSG-EG, timers.
  */
 typedef struct {
     /* 16-bit write to the SCSP register space (offset 0x000-0xEFF). */
     void (*reg16)(void *ctx, uint32_t offset, uint16_t value);
+    /* 16-bit read of the SCSP register space (the slot monitor). */
+    uint16_t (*reg_read16)(void *ctx, uint32_t offset);
     /* Writes to sound RAM at a byte offset. */
     void (*ram8)(void *ctx, uint32_t offset, uint8_t value);
     void (*ram16)(void *ctx, uint32_t offset, uint16_t value);
     /* Wait at least one SCSP sample (23 microseconds). */
     void (*wait_sample)(void *ctx);
     void *ctx;
+    /*
+     * Optional direct view of sound RAM (big-endian, as the SH-2 sees it):
+     * when set, the DAC ring is written through it in 32-bit words instead
+     * of ram8 calls.
+     */
+    volatile uint8_t *ram;
 } ym_scsp_io_t;
 
 enum {
     YM_SCSP_DAC_RING = 4096,     /* bytes (8-bit samples) */
-    YM_SCSP_DAC_RATE = 22050,
+    YM_SCSP_DAC_RATE = 44100,
 };
 
 typedef struct {
@@ -61,11 +73,23 @@ typedef struct {
     uint8_t psg_atten[4];
     uint8_t psg_latch;
     bool psg_dirty;
+    /* Each FM slot's last phase step, to skip unchanged pitch conversions. */
+    uint32_t step[24];
     /* Slot registers as last written (words 0-11 of 32 slots). */
     uint16_t slot[32][12];
     uint8_t slot_key[32];
-    /* DAC ring: next sample to fill, as an absolute 22,050 Hz sample count. */
+    /* DAC ring: next sample to fill, as an absolute 22,050 Hz sample count,
+     * and the offset from guest time to ring time. */
     uint32_t dac_filled;
+    int32_t dac_shift;
+    /* Ring sample at the YM sample where the current frame started: DAC
+     * events convert their offset from it in 32 bits (EXP-0029). */
+    uint32_t frame_ym;
+    uint32_t frame_ring;
+    /* SCSP samples since the DAC started, from the clock slot's monitor. The
+     * DAC ring plays one sample per SCSP sample. */
+    uint32_t scsp_now;
+    uint8_t clock_ca;
     uint32_t dac_frames;         /* frames flushed */
 } ym_scsp_t;
 
