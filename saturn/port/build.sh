@@ -51,6 +51,25 @@ mkdir -p "$repo_dir/build"
 output_dir=$(mktemp -d "$repo_dir/build/$program.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
+# TIMING (exact, bulk or transfer; default exact) selects the 68000 timing
+# mode the code is translated for and the runtime runs in, and the work RAM
+# checks of BENCH_CHECK=1 builds made in that mode (EXP-0035).
+# PORT_SSHOFF=1 stops the unused slave SH-2 at boot (EXP-0035).
+timing=${TIMING:-exact}
+case "$timing" in
+    exact) mdrt_timing=0; check_inc=bench_check.inc ;;
+    bulk) mdrt_timing=1; check_inc=bench_check_bulk.inc ;;
+    transfer) mdrt_timing=2; check_inc=bench_check_transfer.inc ;;
+    *)
+        printf 'Unknown TIMING: %s (exact, bulk or transfer)\n' "$timing" >&2
+        exit 2
+        ;;
+esac
+if [ "${BENCH_CHECK:-0}" = 1 ] && [ ! -f "$source_dir/$check_inc" ]; then
+    printf 'Missing work RAM checks for TIMING=%s: %s\n' "$timing" "$source_dir/$check_inc" >&2
+    exit 2
+fi
+
 # The program image must fit in High WRAM; the cartridge image is read from
 # the disc into Low WRAM at boot (EXP-0022).
 aot_max_insns=${AOT_MAX_INSNS:-6000}
@@ -64,7 +83,8 @@ else
 fi
 # shellcheck disable=SC2086
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
-    "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" $profile_args
+    "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" $profile_args \
+    --timing "$timing"
 # AOT_OPT=Os compiles the translated code for size (EXP-0023 experiment).
 if [ "${AOT_OPT:-}" = Os ]; then
     sed -i.bak 's/#pragma GCC optimize ("no-reorder-blocks")/#pragma GCC optimize ("Os")/' \
@@ -91,8 +111,13 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
     --env SOUND="${SOUND:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
+    --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
+    --env PORT_SSHOFF="${PORT_SSHOFF:-0}" \
     "$sdk_image" /bin/sh -ec '
-        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c /src/bench_check.inc .
+        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
+        if [ -f "/src/$CHECK_INC" ]; then
+            cp "/src/$CHECK_INC" bench_check.inc
+        fi
         cp /src/saturn_sound.h /src/saturn_sound.c /audio/ym_scsp.h /audio/ym_scsp.c /audio/scsp_seq68k.inc .
         if [ "$PROFILE_WRAM" = 1 ]; then
             cp /src/frame_timing.c .

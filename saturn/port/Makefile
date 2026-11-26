@@ -44,6 +44,14 @@ endif
 ifeq ($(VIDEO_FULL_SYNC),1)
 SH_CFLAGS += -DSATURN_VIDEO_FULL_SYNC
 endif
+# 68000 timing mode (m68k_timing_t) the translated code was generated for
+# (build.sh TIMING, EXP-0035).
+ifneq ($(MDRT_TIMING),)
+SH_CFLAGS += -DMDRT_TIMING=$(MDRT_TIMING)
+endif
+ifeq ($(PORT_SSHOFF),1)
+SH_CFLAGS += -DPORT_SSHOFF
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261125

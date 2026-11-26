@@ -37,6 +37,13 @@ static unsigned s_sound_tries; /* SNDON tries the sound CPU took; 0: never ran *
 #endif
 
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+/* The timing mode the translated code was generated for (aot_gen.c). */
+extern const uint8_t m68k_aot_timing;
+
+/* The 68000 timing mode, an m68k_timing_t (build.sh TIMING, EXP-0035). */
+#ifndef MDRT_TIMING
+#define MDRT_TIMING 0
+#endif
 
 static uint8_t wram[MD_WRAM_SIZE] __aligned(32);
 static volatile uint32_t g_vblank_count;
@@ -669,7 +676,14 @@ bench_run(md_system_t *sys)
         saturn_sound_stop(); /* the ring would otherwise loop its last 93 ms */
     }
 #endif
-#ifdef BENCH_CHECK
+#if defined(BENCH_CHECK) && defined(MDRT_PROFILE)
+    /* One line: the profile fills the screen. */
+    if (check_bad == 0u) {
+        dbgio_printf("  CHK %u OK\n", check_done);
+    } else {
+        dbgio_printf("  CHK BAD %u FIRST %u\n", check_bad, check_first_bad);
+    }
+#elif defined(BENCH_CHECK)
     /* Short lines: the final frame's sprites cover the right half. */
     dbgio_printf("  REGION %02X\n  CHECKS %u\n", sys->region_reg, check_done);
     if (check_bad == 0u) {
@@ -764,6 +778,15 @@ main(void)
         halt_with_color(COLOR_RGB1555(1, 24, 0, 24)); /* magenta: checksum mismatch */
     }
 
+#ifdef PORT_SSHOFF
+    /*
+     * The port never uses the slave SH-2, which runs under this SDK and in
+     * Mednafen cost the master bus time (EXP-0035). SSHOFF stops it for good.
+     * Like SNDOFF/SNDON, it is sent before the VBlank-out handler starts the
+     * per-VBlank INTBACK, which an SMPC command could collide with (EXP-0034).
+     */
+    (void)smpc_smc_sshoff_call();
+#endif
 #if PORT_SOUND
     s_sound_tries = saturn_sound_start();
 #endif
@@ -782,6 +805,10 @@ main(void)
     uint8_t *vram = (uint8_t *)LOW_WRAM_VRAM_ADDR;
     __asm__("" : "+r"(vram)); /* a fixed address, not an object GCC can size */
     md_system_init(sys, wram, vram, rom, rom_size, japan_mode);
+    if (m68k_aot_timing != (uint8_t)MDRT_TIMING) {
+        halt_with_color(COLOR_RGB1555(1, 31, 31, 31)); /* white: code for another timing */
+    }
+    md_system_set_timing(sys, (m68k_timing_t)MDRT_TIMING);
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 #if PORT_SOUND
     saturn_sound_connect(sys);

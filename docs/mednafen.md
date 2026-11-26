@@ -81,6 +81,13 @@ digests there; read them with
 ([EXP-0025](../research/experiments/EXP-0025/README.md)). The dump
 overwrites the internal backup RAM, so keep such builds to emulator runs.
 
+`MEDNAFEN_ARGS` adds its words to the emulator's command line. With
+`MEDNAFEN_ARGS='-ss.dbg_cem full'` Mednafen emulates the SH-2 caches fully,
+which predicted the console's route benchmark step times within about 2%
+([EXP-0035](../research/experiments/EXP-0035/README.md)); check that
+`mednafen.log` shows `CPU Cache Emulation Mode: Full`. Such a run is slower:
+give it 200 seconds (the script's fourth argument).
+
 The script passes `-video.glvsync 0 -video.blit_timesync 0`. With the
 defaults, a Mednafen window that is hidden or covered on macOS 26.7.3 stays
 near 2% CPU and never finishes the route, which also stalls two instances
