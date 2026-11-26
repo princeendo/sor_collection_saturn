@@ -558,3 +558,10 @@ Read the published Satiator sources for [EXP-0040](research/experiments/EXP-0040
 ## 2026-11-26 — SESSION-0036
 
 Ran [EXP-0036](research/experiments/EXP-0036/README.md): the function replay harness; translated $85A2 (with its `token` and `backref` kernels) matched the interpreter on all 21 route captures, and a one-byte fault was caught in all 21.
+
+## 2026-11-26 — SESSION-0039
+
+Read Mednafen 1.32.1 and Ymir (Emir 0.4.0) source for SH-2 cache timing
+([EXP-0039](research/experiments/EXP-0039/README.md)): Mednafen's default
+data-only mode charges no instruction cache misses, `-ss.dbg_cem full`
+models them, and Ymir never charges fetch time.

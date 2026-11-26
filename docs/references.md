@@ -92,6 +92,21 @@ by per-frame RAM comparison.
 See the [EMU-001 record](../research/experiments/EXP-0001/README.md) for the
 tested executable hashes and build commands.
 
+- [Mednafen source mirror](https://github.com/libretro-mirrors/mednafen-git/tree/f0ee9d595db68ad5247ba5ac6a8367fdced9c3fc)
+  at revision `f0ee9d595db68ad5247ba5ac6a8367fdced9c3fc`, the import of
+  Mednafen 1.32.1, GPL-2.0. Read, not copied, for SH-2 cache and bus timing
+  (`src/ss/sh7095.inc`, `src/ss/ss.cpp`, `src/ss/scu.inc`, `src/ss/db.cpp`)
+  in [EXP-0039](../research/experiments/EXP-0039/README.md). Byte identity
+  with the official 1.32.1 tarball was not checked.
+- [Emir](https://github.com/warmenhoven/Emir/tree/8174cbbeea4070654841cdd4604361b3eee8fdd1),
+  a fork of [Ymir](https://github.com/ymir-emu/Ymir), `libretro` branch at
+  revision `8174cbbeea4070654841cdd4604361b3eee8fdd1` (Ymir 0.4.0), GPL-3.0.
+  Read, not copied, for SH-2 cache and bus timing
+  (`libs/ymir-core/src/ymir/hw/sh2/sh2.cpp`, `sh2_cache.hpp`,
+  `libs/ymir-core/src/ymir/sys/saturn.cpp`) and the libretro option
+  (`apps/ymir-libretro/src/libretro.cpp`) in
+  [EXP-0039](../research/experiments/EXP-0039/README.md).
+
 ## Saturn SDK dependencies
 
 - [Yaul Docker 1.0.0 source](https://github.com/yaul-org/libyaul-docker/tree/964b629118a33416215a84582edb74dd7fed9eb2).
