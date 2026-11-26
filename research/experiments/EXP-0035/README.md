@@ -165,6 +165,14 @@ FAIL lateness: lateness_max 424 above 100
 
 ## Interpretation
 
+| Limit | USA | Japan | Verdict |
+| --- | --- | --- | --- |
+| Speed (+-0.005 of 0.01516, every frame) | bulk and transfer: 0 frames outside | bulk and transfer: 0 frames outside | pass |
+| Lateness (`lateness_max` at most 100, transfer) | 422 | 424 | **FAIL** |
+| Health (`faulted=0`; last window's lag frames below its frames) | pass | pass | pass |
+
+The relaxed modes are not accepted until the lateness limit is met.
+
 - **Speed limit: passes (Confirmed for these two routes).** No frame of
   either relaxed mode is outside 0.005 of the reference rate 0.01516. The
   relaxed modes charge a steady 2/128 = 0.01563 per instruction cycle (frame
@@ -214,8 +222,9 @@ mdrt ntsc-u, 2580 frames, 29934423 insns, 330144576 cycles, 2115513 DMA B, zram_
 
 ## Mednafen's full cache mode against the console
 
-Evidence: Saturn emulator and Saturn hardware. The comparison is Confirmed
-for this image, one run each.
+Evidence: Saturn emulator and Saturn hardware. The figures below are
+Confirmed for this image on this console, one run each. The general claim
+that Mednafen's full mode predicts the console's time is only Supported.
 
 The image is `SOR1-PROF` from [EXP-0034](../EXP-0034/README.md) (BIN SHA-256
 `adc07fa972060d207f58d7e3d31d77b3cbdf19faa5402a0420f4a565b87d6aba`). It ran
@@ -224,6 +233,17 @@ in stock Mednafen 1.32.1, quiet profile, muted, with the added option
 files are in `local/mdrt/exp35/raw/prof-cemfull.vSRvEu/`. The option came from
 the source study in [EXP-0039](../EXP-0039/README.md). Figures are FRT/128
 ticks per frame unless noted; the windows are boot, title, stage1, combat.
+
+Command (RUN is a new folder holding a copy of
+`local/mednafen/saturn-quiet/mednafen.cfg` and a link to its `firmware`, as
+`tools/saturn/run_bench.sh` sets it up):
+
+```
+MEDNAFEN_HOME=RUN /opt/homebrew/bin/mednafen -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 -ss.dbg_cem full -qtrecord RUN/capture.mov build/saturn-sor1-bench.eIXxsm/satiator/saturn-sor1-bench.cue
+```
+
+The emulator was stopped after 200 seconds and the last frame of the capture
+was extracted with `ffmpeg`, exactly as that script does.
 
 | | Console (EXP-0034) | Mednafen full | Mednafen default |
 | --- | --- | --- | --- |
@@ -237,11 +257,19 @@ ticks per frame unless noted; the windows are boot, title, stage1, combat.
 
 The emulation was exact in full mode (`WRAM 20D29C91`, `INSNS 29947588`).
 
-What the table shows:
-- Full mode is 2.0–2.3% below the console on step time in every window.
-- It is within 3% on every profile slot.
-- Video conversion (Conv/F) is 13–35% below the console.
-- Default mode is 27–38% below the console on step time.
+What the table shows, as full mode's difference from the console:
+- **Step/F:** -2.0%, -2.2%, -2.3%, -2.3% (boot, title, stage1, combat).
+- **Max:** -2.3%, -2.3%, -2.7%, -3.3%. The combat window is outside 3%.
+- **Conv/F:** -12.9%, -34.6%, -30.1%, -28.7%. Video conversion is far
+  below the console in every window.
+- **Combat profile slots:** FRAME -2.3%, RUN -2.3%, AOT -2.1%, IDLE -1.7%,
+  STEP -3.2%, IRQ 0.0%, VDPW -2.7%, SOUND -2.2%, SNDW -5.3%. Seven of the
+  nine are within 3%; STEP (-3.2%) and SNDW (-5.3%) are not. The small slots
+  are few ticks (SNDW is 38 against 36), so one tick is several percent.
+- **VB:** full mode is nearer the console than default mode in the title and
+  stage1 windows (744 and 822 against the console's 750 and 828; default
+  740 and 820) but still 6 short of it in each.
+- **Default mode** is 27-38% below the console on step time.
 
 Consequence adopted for this experiment: every bench image is run in
 Mednafen in both modes.

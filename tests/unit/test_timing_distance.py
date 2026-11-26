@@ -10,6 +10,7 @@ from tools.mdrt.timing_distance import (
     FRAME_SIZE,
     frame_rates,
     lag_frames_by_window,
+    main,
     parse_summary,
     read_stats,
     reference_rate,
@@ -68,3 +69,67 @@ def test_read_stats_and_parse_summary(tmp_path: Path) -> None:
     assert summary["faulted"] == "0"
     assert summary["lateness_max"] == "422"
     assert summary["insns"] == "100"
+
+
+def _summary(timing: str, extra: str = "") -> str:
+    return (
+        f"mdrt ntsc-u, 3 frames, 9 insns, 9 cycles, vdp=00000000, "
+        f"timing={timing}, faulted=0{extra}\n"
+    )
+
+
+def _run_dir(path: Path, summary: str, frames: int = 3, lag_last: int = 0) -> Path:
+    path.mkdir()
+    (path / "run.out").write_text(summary)
+    lines = [
+        f"{i} 150 10000 {lag_last if i == frames else 0}" for i in range(1, frames + 1)
+    ]
+    (path / "timing.stats").write_text("\n".join(lines) + "\n")
+    (path / "wram.trace").write_bytes(bytes(FRAME_SIZE * frames))
+    return path
+
+
+def _run_main(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    mode_summary: str,
+    mode_frames: int = 3,
+) -> tuple[int, str]:
+    exact = _run_dir(tmp_path / "exact", _summary("exact"))
+    mode = _run_dir(tmp_path / "mode", mode_summary, frames=mode_frames)
+    status = main(["--exact", str(exact), "--mode", str(mode), "--windows", "2,3"])
+    return status, capsys.readouterr().out
+
+
+def test_clean_synthetic_runs_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out = _run_main(tmp_path, capsys, _summary("bulk", ", lateness_max=0"))
+    assert status == 0
+    assert "All limits pass." in out
+
+
+def test_truncated_mode_run_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out = _run_main(
+        tmp_path, capsys, _summary("bulk", ", lateness_max=0"), mode_frames=2
+    )
+    assert status == 1
+    assert "FAIL health: mode run has 2 frames, expected 3" in out
+
+
+def test_missing_lateness_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out = _run_main(tmp_path, capsys, _summary("bulk"))
+    assert status == 1
+    assert "FAIL health: mode summary lacks lateness_max" in out
+
+
+def test_missing_irq_lost_fails_in_transfer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out = _run_main(tmp_path, capsys, _summary("transfer", ", lateness_max=0"))
+    assert status == 1
+    assert "FAIL health: mode summary lacks irq_lost" in out

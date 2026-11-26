@@ -144,6 +144,21 @@ def build_report(
     reference = reference_rate(ref_stats)
     failures: list[str] = []
 
+    expected = window_ends[-1]
+    for name, stats in (("exact", exact_stats), ("mode", mode_stats)):
+        if len(stats) != expected:
+            failures.append(
+                f"health: {name} run has {len(stats)} frames, expected {expected}"
+            )
+    if failures:
+        return "\n".join(f"FAIL {f}" for f in failures), failures
+    for field in ("lateness_max", "irq_lost"):
+        needed = mode_sum.get("timing") == "transfer" or (
+            field == "lateness_max" and mode_sum.get("timing") != "exact"
+        )
+        if needed and field not in mode_sum:
+            failures.append(f"health: mode summary lacks {field}")
+
     diff_frames = wram_diff_frames(
         (exact_dir / "wram.trace").read_bytes(), (mode_dir / "wram.trace").read_bytes()
     )
