@@ -6,7 +6,10 @@ import struct
 import subprocess
 from pathlib import Path
 
-from tools.m68k.aot_recomp import RomReader, generate_aot_c
+import pytest
+
+from tools.m68k import aot_recomp
+from tools.m68k.aot_recomp import RomReader, generate_aot_c, main
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,6 +24,212 @@ def _build_synthetic_rom(entry_pc: int, code_words: list[int]) -> bytes:
     for i, w in enumerate(code_words):
         struct.pack_into(">H", rom, entry_pc + i * 2, w & 0xFFFF)
     return bytes(rom)
+
+
+def _timing_rom() -> bytes:
+    """Code that exercises every refresh-related output: multi-instruction
+    segments, MOVEM.L, a variable shift, DIVU, bus accesses (the VDP HV
+    counter and Z80 RAM) and the stream kernel (EXP-0035)."""
+    entry = 0x0400
+    code = [
+        0x207C, 0x00FF, 0x1000,  # MOVEA.L #$FF1000,A0
+        0x227C, 0x00FF, 0x2000,  # MOVEA.L #$FF2000,A1
+        0x247C, 0x00A0, 0x0100,  # MOVEA.L #$A00100,A2
+        0x267C, 0x00C0, 0x0008,  # MOVEA.L #$C00008,A3
+        0x7E14,  # MOVEQ #20,D7
+    ]
+    loop_pc = entry + len(code) * 2
+    code += [
+        0x5280, 0xD280,  # ADDQ.L #1,D0 ; ADD.L D0,D1
+        0xB382, 0xE79A,  # EOR.L D1,D2 ; ROL.L #3,D2
+        0x30C2,  # MOVE.W D2,(A0)+
+        0x5643, 0x9883, 0xE96B,  # ADDQ.W #3,D3 ; SUB.L D3,D4 ; LSL.W D4,D3 (variable)
+        0x48E7, 0xE000, 0x4CDF, 0x0070,  # MOVEM.L D0-D2,-(A7) ; MOVEM.L (A7)+,D4-D6
+        0x4685,  # NOT.L D5
+        0x3C13, 0xD246,  # MOVE.W (A3),D6 (HV counter) ; ADD.W D6,D1
+        0x14C1,  # MOVE.B D1,(A2)+ (Z80 RAM)
+        0x7A07, 0x82C5,  # MOVEQ #7,D5 ; DIVU.W D5,D1
+    ]
+    dbra_ext = entry + len(code) * 2 + 2
+    code += [0x51CF, (loop_pc - dbra_ext) & 0xFFFF]  # DBRA D7,loop
+    code += [0x22C1, 0x22C1, 0x22C1, 0x22C1]  # MOVE.L D1,(A1)+ x4 (stream kernel)
+    code += [0x4AFC]  # ILLEGAL
+    return _build_synthetic_rom(entry, code)
+
+
+GOLDEN = Path(__file__).with_name("data") / "aot_exact_golden.c"
+
+
+def test_exact_output_unchanged_but_for_timing_header() -> None:
+    """Exact output stays as it was before bulk output existed (EXP-0035).
+
+    The golden file was written from the generator once the timing header,
+    m68k_aot_timing and the dispatcher's mode guard were in place, and before
+    any refresh-related generation changed."""
+    c_src, _ = generate_aot_c(_timing_rom(), max_insns=2000)
+    assert c_src.splitlines()[0] == "#define AOT_TIMING 0"
+    assert "const uint8_t m68k_aot_timing = AOT_TIMING;" in c_src
+    assert c_src == GOLDEN.read_text(encoding="utf-8")
+
+
+def test_bulk_output_has_no_refresh_code() -> None:
+    """Bulk output drops the refresh deadline, its tables and its stubs."""
+    for timing, value in (("bulk", 1), ("transfer", 2)):
+        c_src, _ = generate_aot_c(_timing_rom(), max_insns=2000, timing=timing)
+        assert c_src.splitlines()[0] == f"#define AOT_TIMING {value}"
+        for word in ("rdl", "AOT_REFRESH", "k_off_", "lim", "cold_", "k_fetch_"):
+            assert word not in c_src, word
+        # One comparison per segment, leaving with the segment's first PC.
+        assert "if (AOT_UNLIKELY(cyc + 4u >= budget)) { exit_pc = 0x" in c_src
+        # The stream kernel still runs, timed without a refresh table.
+        assert "md_bus_write_stream" in c_src and "goto blk_" in c_src
+
+
+def test_cli_rejects_unknown_timing(tmp_path: Path) -> None:
+    rom = tmp_path / "rom.bin"
+    rom.write_bytes(_timing_rom())
+    with pytest.raises(SystemExit) as exc:
+        main([str(rom), str(tmp_path / "out.c"), "--timing", "fast"])
+    assert exc.value.code != 0
+    assert main([str(rom), str(tmp_path / "out.c"), "--timing", "bulk"]) == 0
+    out = (tmp_path / "out.c").read_text(encoding="utf-8")
+    assert out.startswith("#define AOT_TIMING 1\n")
+
+
+@pytest.mark.parametrize("block_regions", [False, True])
+def test_bulk_output_matches_interpreter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, block_regions: bool
+) -> None:
+    """In bulk timing, translated code and the interpreter end every run on
+    the same instruction with the same state, for every bulk carry and a
+    range of slice sizes, and in whole frames, where the HV counter read
+    depends on the settled time (EXP-0035). With one block per region, the
+    dispatcher passes the rest of a budget from region to region."""
+    if block_regions:
+        build = aot_recomp.build_regions
+        monkeypatch.setattr(
+            aot_recomp, "build_regions",
+            lambda blocks, kernels=None: build(blocks, max_insns=1, kernels=kernels),
+        )
+    rom_bytes = _timing_rom()
+    fault_pc = rom_bytes.index(b"\x4a\xfc", 0x400)
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=2000, timing="bulk")
+    assert ("rgn_1(" in c_src) == block_regions
+    aot_c = tmp_path / "aot.c"
+    aot_c.write_text(c_src, encoding="utf-8")
+    rom_bin = tmp_path / "rom.bin"
+    rom_bin.write_bytes(rom_bytes)
+    harness_c = tmp_path / "harness.c"
+    harness_c.write_text(
+        r"""
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "md_bus.h"
+
+extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+extern const uint8_t m68k_aot_timing;
+static uint8_t g_vram[MD_VRAM_SIZE];
+
+static uint64_t g_aot_insns;
+
+/* m68k_aot_run, counting the instructions translated code runs. */
+static uint32_t counted_aot_run(m68k_t *cpu, uint32_t budget) {
+    uint64_t before = cpu->instructions;
+    uint32_t ran = m68k_aot_run(cpu, budget);
+    g_aot_insns += cpu->instructions - before;
+    return ran;
+}
+
+static void init(const uint8_t *rom, uint32_t size, bool aot, uint32_t carry,
+                 md_system_t *sys, uint8_t *wram) {
+    md_system_init(sys, wram, g_vram, rom, size, false);
+    md_system_set_timing(sys, M68K_TIMING_BULK);
+    sys->cpu.bulk_carry = carry;
+    if (aot) m68k_set_aot(&sys->cpu, counted_aot_run);
+}
+
+static void step(md_system_t *sys, uint32_t slice) {
+    if (slice == 0u) {
+        md_system_step_frame(sys); /* line by line: the HV counter moves */
+    } else {
+        m68k_run(&sys->cpu, slice);
+    }
+}
+
+static void check_same(const md_system_t *a, const md_system_t *b) {
+    assert(a->cpu.cycles == b->cpu.cycles);
+    assert(a->cpu.instructions == b->cpu.instructions);
+    assert(a->cpu.pc == b->cpu.pc);
+    assert(a->cpu.delay_cycles_total == b->cpu.delay_cycles_total);
+    assert(a->cpu.bulk_carry == b->cpu.bulk_carry);
+}
+
+int main(int argc, char **argv) {
+    (void)argc;
+    assert(m68k_aot_timing == M68K_TIMING_BULK);
+    FILE *fp = fopen(argv[1], "rb");
+    assert(fp != NULL);
+    fseek(fp, 0, SEEK_END);
+    long sz = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    uint8_t *rom = malloc((size_t)sz);
+    assert(fread(rom, 1, (size_t)sz, fp) == (size_t)sz);
+    fclose(fp);
+    static uint8_t wa[MD_WRAM_SIZE], wb[MD_WRAM_SIZE];
+    md_system_t *a = calloc(1, sizeof(*a));
+    md_system_t *b = calloc(1, sizeof(*b));
+    /* Slices 1 to 64, longer ones, and whole frames (0). */
+    static const uint32_t longer[] = { 90u, 200u, 5000u, 0u };
+    for (uint32_t n = 0; n < 128u * 68u; n++) {
+        uint32_t carry = n / 68u;
+        uint32_t slice = (n % 68u < 64u) ? n % 68u + 1u : longer[n % 68u - 64u];
+        init(rom, (uint32_t)sz, false, carry, a, wa);
+        init(rom, (uint32_t)sz, true, carry, b, wb);
+        /* Every run ends on the same instruction boundary. */
+        for (int i = 0; i < 100000 && !a->cpu.faulted; i++) {
+            step(a, slice);
+            step(b, slice);
+            check_same(a, b);
+        }
+        assert(a->cpu.faulted && b->cpu.faulted);
+        assert(a->cpu.fault_pc == FAULT_PC && b->cpu.fault_pc == FAULT_PC);
+        assert(memcmp(a->cpu.d, b->cpu.d, sizeof(a->cpu.d)) == 0);
+        assert(memcmp(a->cpu.a, b->cpu.a, sizeof(a->cpu.a)) == 0);
+        assert(a->cpu.sr == b->cpu.sr);
+        assert(memcmp(wa, wb, MD_WRAM_SIZE) == 0);
+        assert(memcmp(a->zram, b->zram, sizeof(a->zram)) == 0);
+    }
+    assert(g_aot_insns > 0u);
+    /* Code generated for bulk timing refuses to run an exact-timing CPU. */
+    md_system_init(a, wa, g_vram, rom, (uint32_t)sz, false);
+    uint64_t cycles = a->cpu.cycles;
+    assert(m68k_aot_run(&a->cpu, 1000u) == 0u);
+    assert(a->cpu.faulted && a->cpu.cycles == cycles && a->cpu.instructions == 0u);
+    free(a);
+    free(b);
+    free(rom);
+    return 0;
+}
+""".replace("FAULT_PC", f"0x{fault_pc:04X}u"),
+        encoding="utf-8",
+    )
+    exe = tmp_path / "harness"
+    subprocess.run(
+        [
+            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            str(harness_c), str(aot_c),
+            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            "-o", str(exe),
+        ],
+        check=True,
+    )
+    subprocess.run([str(exe), str(rom_bin)], check=True)
 
 
 def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
@@ -247,6 +456,121 @@ int main(int argc, char **argv) {
         check=True,
     )
     subprocess.run([str(exe), str(rom_bin)], check=True)
+
+
+def test_bulk_settles_once_per_instruction(tmp_path: Path) -> None:
+    """A second bus access in one instruction sees the time after the first
+    one's wait state with no bulk delay added, as in the interpreter, which
+    settles only between instructions (EXP-0035). Every access waits one
+    cycle and records the time it sees."""
+    entry = 0x0400
+    code = [
+        0x247C, 0x0020, 0x0000,  # MOVEA.L #$200000,A2
+        0x287C, 0x0030, 0x0000,  # MOVEA.L #$300000,A4
+        0xB90A, 0x4E71, 0x60FA,  # loop: CMPM.B (A2)+,(A4)+ ; NOP ; BRA.S loop
+    ]
+    rom_bytes = _build_synthetic_rom(entry, code)
+    c_src, _ = generate_aot_c(rom_bytes, max_insns=100, timing="bulk")
+    assert "blk_00040c:" in c_src
+    aot_c = tmp_path / "aot.c"
+    aot_c.write_text(c_src, encoding="utf-8")
+    harness_c = tmp_path / "harness.c"
+    harness_c.write_text(
+        r"""
+#include <assert.h>
+#include <string.h>
+#include "m68k.h"
+
+extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+
+#define ROM_SIZE 0x2000u
+static const uint8_t g_rom[ROM_SIZE] = { ROM_BYTES };
+static _Alignas(4) uint8_t g_wram[0x10000];
+static m68k_t *g_cpu;
+static uint64_t g_seen[1024];
+static unsigned g_count;
+static uint64_t g_aot_insns;
+
+static uint32_t counted_aot_run(m68k_t *cpu, uint32_t budget) {
+    uint64_t before = cpu->instructions;
+    uint32_t ran = m68k_aot_run(cpu, budget);
+    g_aot_insns += cpu->instructions - before;
+    return ran;
+}
+
+static uint8_t rd8(void *ctx, uint32_t a) {
+    (void)ctx;
+    a &= 0xFFFFFFu;
+    if (a < ROM_SIZE) return g_rom[a];
+    if (a >= 0xE00000u) return g_wram[a & 0xFFFFu];
+    m68k_add_wait(g_cpu, 1u);
+    if (g_count < 1024u) g_seen[g_count++] = m68k_now(g_cpu);
+    return (uint8_t)a;
+}
+static uint16_t rd16(void *ctx, uint32_t a) {
+    return (uint16_t)((rd8(ctx, a) << 8) | rd8(ctx, a + 1u));
+}
+static uint32_t rd32(void *ctx, uint32_t a) {
+    return ((uint32_t)rd16(ctx, a) << 16) | rd16(ctx, a + 2u);
+}
+static void wr8(void *ctx, uint32_t a, uint8_t v) {
+    (void)ctx;
+    if ((a & 0xFFFFFFu) >= 0xE00000u) g_wram[a & 0xFFFFu] = v;
+}
+static void wr16(void *ctx, uint32_t a, uint16_t v) {
+    wr8(ctx, a, (uint8_t)(v >> 8));
+    wr8(ctx, a + 1u, (uint8_t)v);
+}
+static void wr32(void *ctx, uint32_t a, uint32_t v) {
+    wr16(ctx, a, (uint16_t)(v >> 16));
+    wr16(ctx, a + 2u, (uint16_t)v);
+}
+
+static void run(m68k_t *cpu, bool aot, uint32_t carry, uint64_t *seen) {
+    m68k_bus_t bus = {
+        .read8 = rd8, .read16 = rd16, .read32 = rd32,
+        .write8 = wr8, .write16 = wr16, .write32 = wr32,
+        .fast_rom = g_rom, .fast_rom_size = ROM_SIZE, .fast_wram = g_wram,
+    };
+    g_cpu = cpu;
+    g_count = 0u;
+    m68k_init(cpu, &bus);
+    m68k_reset(cpu);
+    m68k_set_timing(cpu, M68K_TIMING_BULK);
+    cpu->bulk_carry = carry;
+    if (aot) m68k_set_aot(cpu, counted_aot_run);
+    while (g_count < 1024u && !cpu->faulted) {
+        (void)m68k_run(cpu, 1000u);
+    }
+    memcpy(seen, g_seen, sizeof(g_seen));
+}
+
+int main(void) {
+    static m68k_t a, b;
+    static uint64_t sa[1024], sb[1024];
+    for (uint32_t carry = 0u; carry < M68K_BULK_PERIOD; carry++) {
+        run(&a, false, carry, sa);
+        g_aot_insns = 0u;
+        run(&b, true, carry, sb);
+        assert(g_aot_insns > b.instructions / 2u);
+        assert(memcmp(sa, sb, sizeof(sa)) == 0);
+    }
+    return 0;
+}
+""".replace("ROM_BYTES", ", ".join(str(x) for x in rom_bytes)),
+        encoding="utf-8",
+    )
+    exe = tmp_path / "harness"
+    subprocess.run(
+        [
+            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            str(harness_c), str(aot_c), str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
+            "-o", str(exe),
+        ],
+        check=True,
+    )
+    subprocess.run([str(exe)], check=True)
 
 
 def test_aot_idle_poll_and_rom_reader_bounds(tmp_path: Path) -> None:

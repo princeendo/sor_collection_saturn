@@ -14,6 +14,8 @@
 
 #ifdef MDRT_ENABLE_AOT
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
+/* The m68k_timing_t mode the translated code was generated for (EXP-0035). */
+extern const uint8_t m68k_aot_timing;
 #endif
 
 static bool
@@ -348,6 +350,12 @@ main(int argc, char **argv)
             argv[0]);
         return EXIT_FAILURE;
     }
+#ifdef MDRT_ENABLE_AOT
+    if (m68k_aot_timing != (uint8_t)timing) {
+        fprintf(stderr, "translated code was generated for timing %u\n", (unsigned)m68k_aot_timing);
+        return EXIT_FAILURE;
+    }
+#endif
 
     bool is_japan = strcmp(argv[1], "ntsc-j") == 0;
     const char *rom_path = argv[2];

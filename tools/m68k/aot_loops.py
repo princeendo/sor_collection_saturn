@@ -40,12 +40,35 @@ def checksum_loop(ops: Sequence[int]) -> tuple[int, int, int] | None:
     return (addr, accum, limit) if accum != limit else None
 
 
-def emit_checksum_loop(regs: tuple[int, int, int]) -> list[str]:
-    """Add sixteen ROM words, leaving short runs and the final branch to AOT."""
+CHECKSUM_COSTS = (8, 6, 10) * 16  # one group: sixteen ADD.W, CMP.L, BCC.S
+
+
+def emit_checksum_loop(regs: tuple[int, int, int], *, bulk: bool = False) -> list[str]:
+    """Add sixteen ROM words, leaving short runs and the final branch to AOT.
+
+    In bulk timing (EXP-0035) a group costs its plain cycle sum: there is no
+    refresh deadline to track.
+    """
     addr, accum, limit = regs
+    if bulk:
+        guard = ["    {"]
+        phase = []
+        charge = [f"            cyc += {sum(CHECKSUM_COSTS)}u;"]
+        relimit = []
+    else:
+        guard = ["    if (cpu->refresh_period == 128u) {"]
+        phase = [
+            "            uint32_t phase = rdl > cyc ? rdl - cyc : 0u;",
+            "            if (phase > 128u) break;",
+        ]
+        charge = [
+            "            rdl = cyc + k_checksum_time[phase][1];",
+            "            cyc += k_checksum_time[phase][0];",
+        ]
+        relimit = ["            lim = rdl < budget ? rdl : budget;"]
     return [
         "#ifndef MDRT_TRACE_HOOK",
-        "    if (cpu->refresh_period == 128u) {",
+        *guard,
         f"        uint32_t addr = cpu->a[{addr}];",
         f"        uint32_t sum = (uint16_t)cpu->d[{accum}];",
         "        uint32_t before_last = sum;",
@@ -54,14 +77,12 @@ def emit_checksum_loop(regs: tuple[int, int, int]) -> list[str]:
         "               addr < cpu->bus.fast_rom_size && (addr & 1u) == 0u &&",
         "               cpu->bus.fast_rom_size - addr >= 32u &&",
         f"               cpu->d[{limit}] >= addr + 32u) {{",
-        "            uint32_t phase = rdl > cyc ? rdl - cyc : 0u;",
-        "            if (phase > 128u) break;",
+        *phase,
         "            const uint8_t *p = cpu->bus.fast_rom + addr;",
         "            for (unsigned i = 0; i < 15u; i++) sum += aot_be_r16(p + 2u * i);",
         "            before_last = (uint16_t)sum;",
         "            sum = (uint16_t)(sum + aot_be_r16(p + 30u));",
-        "            rdl = cyc + k_checksum_time[phase][1];",
-        "            cyc += k_checksum_time[phase][0];",
+        *charge,
         "            addr += 32u;",
         "            groups++;",
         "        }",
@@ -73,7 +94,7 @@ def emit_checksum_loop(regs: tuple[int, int, int]) -> list[str]:
         f"            AOT_DW({accum}) = (uint16_t)sum;",
         f"            aot_cmp_l(cpu, cpu->d[{limit}], addr);",
         "            insns += groups * 48u;",
-        "            lim = rdl < budget ? rdl : budget;",
+        *relimit,
         "        }",
         "    }",
         "#endif",

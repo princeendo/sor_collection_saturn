@@ -81,7 +81,8 @@ struct m68k_s {
      * delay_cycles_total counts the refresh delays the interpreter charges
      * in any mode, insn_cycles_total the cycles of the instructions it runs
      * or skips as idle and of the interrupts it takes, without halted or
-     * stopped time; translated code updates neither. In a relaxed mode,
+     * stopped time. Translated code updates neither, except that its bulk
+     * settles (m68k_bulk_settle) add to delay_cycles_total. In a relaxed mode,
      * delay_cycles_total is 2 * floor(insn_cycles_total / M68K_BULK_PERIOD)
      * at every settle when no translated code runs.
      */
@@ -110,6 +111,8 @@ struct m68k_s {
      */
     bool aot_brk;
     uint32_t aot_cyc;
+    /* Bulk timing: the time translated code's last bus access ended (m68k_aot.h). */
+    uint64_t aot_bulk_at;
     uint32_t io_refresh_shift;
     uint32_t subcycle_units;
     uint32_t refresh_slack;

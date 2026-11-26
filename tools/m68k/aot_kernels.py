@@ -63,6 +63,14 @@ _YM_ROUTINES = {
 _ROOT = Path(__file__).with_name("kernels")
 _TIMING = re.compile(r"T\(([\d, ]+)\);")
 _EXIT = re.compile(r"NEXT\((0x[\da-f]+)\);")
+# Bulk timing (EXP-0035): the exact-mode guard, lines that only charge or
+# pass a refresh, and the latest time of a device write, which becomes the
+# settled time (aot_bulk_time).
+_REFRESH_GUARD = "cpu->refresh_period == 128u && "
+_REFRESH_ONLY = re.compile(
+    r"\s*(AOT_REFRESH\(\);|/\*[^*]*refresh[^*]*\*/|if \([^;]*>= rdl\) rdl \+= \d+u;)\s*"
+)
+_LATEST = re.compile(r"\(uint32_t\)cpu->cycles \+ cyc \+ ([^()]*)\)")
 
 
 def _stream(rom: bytes, pc: int) -> str | None:
@@ -136,8 +144,10 @@ def _descriptor_bit(save: bool) -> str:
 
 
 class Kernels:
-    def __init__(self, rom: bytes) -> None:
+    def __init__(self, rom: bytes, *, bulk: bool = False) -> None:
         self.rom = rom
+        self.bulk = bulk
+        self.bulk_emitted = False
         self.entries: dict[int, str] = {}
         self.tables: dict[tuple[int, ...], str] = {}
         start, end, digest = _YM_DRIVER
@@ -174,6 +184,8 @@ class Kernels:
         template = self._template(pc)
         if template is None:
             return []
+        if self.bulk:
+            return self._emit_bulk(template, region)
 
         def timing(m: re.Match[str]) -> str:
             costs = tuple(map(int, m[1].split(",")))
@@ -197,7 +209,39 @@ class Kernels:
         body = _EXIT.sub(finish, _TIMING.sub(timing, template))
         return ["#ifndef MDRT_TRACE_HOOK", *body.splitlines(), "#endif"]
 
+    def _emit_bulk(self, template: str, region: set[int]) -> list[str]:
+        """A kernel in bulk timing (EXP-0035): each instruction costs its plain
+        cycles and lim is the budget. A kernel that keeps its own refresh
+        deadline or reads the time otherwise (the DMA wait, the YM2612
+        driver) has no bulk form and is not emitted."""
+
+        def timing(m: re.Match[str]) -> str:
+            costs = tuple(map(int, m[1].split(",")))
+            return f"cyc += {sum(costs)}u; insns += {len(costs)}u;"
+
+        def finish(m: re.Match[str]) -> str:
+            target = int(m[1], 16)
+            jump = f"blk_{target:06x}" if target in region else "out"
+            return f"{{ exit_pc = {target}u; goto {jump}; }}"
+
+        if "TAKE_BIT" in template:
+            template = template.replace("TAKE_BIT_SAVE", _descriptor_bit(True))
+            template = template.replace("TAKE_BIT", _descriptor_bit(False))
+        body = _EXIT.sub(finish, _TIMING.sub(timing, template))
+        body = body.replace(_REFRESH_GUARD, "")
+        body = _LATEST.sub(r"aot_bulk_time(cpu, cyc + \1))", body)
+        lines = [ln for ln in body.splitlines() if not _REFRESH_ONLY.fullmatch(ln)]
+        timed = ("rdl", "refresh", "cpu->cycles")
+        if any(word in line for line in lines for word in timed):
+            return []
+        self.bulk_emitted = True
+        return ["#ifndef MDRT_TRACE_HOOK", *lines, "#endif"]
+
     def declarations(self) -> list[str]:
+        if self.bulk:
+            if not self.bulk_emitted:
+                return []
+            return ["#include <string.h>", '#include "md_bus.h"']
         out = (
             ["#include <string.h>", '#include "md_bus.h"', "#ifndef MDRT_TRACE_HOOK"]
             if self.tables

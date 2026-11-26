@@ -10,7 +10,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tools.m68k.aot_kernels import Kernels
-from tools.m68k.aot_loops import checksum_loop, emit_checksum_loop, emit_ym_poll_loop, timing_table, ym_poll_loop
+from tools.m68k.aot_loops import (
+    CHECKSUM_COSTS,
+    checksum_loop,
+    emit_checksum_loop,
+    emit_ym_poll_loop,
+    timing_table,
+    ym_poll_loop,
+)
 
 EA_ALLOW_DN = 1 << 0
 EA_ALLOW_AN = 1 << 1
@@ -39,6 +46,9 @@ SZ_SUFFIX = {1: "b", 2: "w", 4: "l"}
 SZ_CTYPE = {1: "uint8_t", 2: "uint16_t", 4: "uint32_t"}
 SZ_MASK = {1: "0xFFu", 2: "0xFFFFu", 4: "0xFFFFFFFFu"}
 SZ_MSB = {1: "0x80u", 2: "0x8000u", 4: "0x80000000u"}
+
+# m68k_timing_t modes, by value (EXP-0035).
+TIMINGS = ("exact", "bulk", "transfer")
 
 FLAG_C = 1 << 0
 FLAG_V = 1 << 1
@@ -1909,12 +1919,14 @@ def build_blocks(
 @dataclass
 class _FnCtx:
     """Emission state of one region function: out-of-line stubs waiting for
-    the end of the current block, label numbers, and instructions already
-    emitted (a second copy needs fresh local names)."""
+    the end of the current block, label numbers, instructions already
+    emitted (a second copy needs fresh local names), and whether the code is
+    for bulk timing (EXP-0035)."""
 
     cold: list[str] = field(default_factory=list)
     serial: int = 0
     emitted: dict[int, int] = field(default_factory=dict)
+    bulk: bool = False
 
     def label(self) -> int:
         self.serial += 1
@@ -1947,6 +1959,24 @@ def _split_call(text: str, start: int) -> tuple[list[str], int]:
             arg_start = i + 1
         i += 1
     return args, i
+
+
+_REFRESH_SKIP = re.compile(r"(?:if \((?P<cond>.*)\) )?AOT_REFRESH_SKIP\([^;]*\);")
+
+
+def _without_refresh(lines: list[str]) -> list[str]:
+    """An instruction's lines for bulk timing (EXP-0035): without the refresh
+    a long instruction lets pass, keeping a condition that calls a helper."""
+    out: list[str] = []
+    for line in lines:
+        m = _REFRESH_SKIP.fullmatch(line.strip())
+        if m is None:
+            out.append(line)
+        elif m["cond"] is not None and "(" in m["cond"]:
+            out.append(f"{line[: len(line) - len(line.lstrip())]}(void){m['cond']};")
+    if any("AOT_REFRESH" in line for line in out):
+        raise ValueError(f"refresh code without a bulk form: {out}")
+    return out
 
 
 def _expand_mem(lines: list[str], indent: str, ctx: _FnCtx) -> list[str]:
@@ -2045,9 +2075,16 @@ def _emit_insn_lines(
             lines = insn.lines
     out.append(f"{indent}AOT_TRACE(0x{insn.pc:06X}u);")
     # One compare against min(budget, refresh deadline) on the hot path; the
-    # rest sits after the block.
+    # rest sits after the block. Bulk timing compares against the budget
+    # alone and has no rest (EXP-0035).
     if not checked:
         pass
+    elif ctx.bulk:
+        assert budget_exit is not None
+        out.append(
+            f"{indent}if (AOT_UNLIKELY(cyc >= budget)) "
+            f"{{ exit_pc = 0x{insn.pc:08X}u; {budget_exit}; }}"
+        )
     elif budget_exit is not None:
         n = ctx.label()
         out.append(f"{indent}if (AOT_UNLIKELY(cyc >= lim)) goto cold_{n};")
@@ -2060,7 +2097,7 @@ def _emit_insn_lines(
     else:
         out.append(f"{indent}if (cyc >= lim) AOT_REFRESH_SLOW();")
     if lines:
-        body = list(lines)
+        body = _without_refresh(list(lines)) if ctx.bulk else list(lines)
         copy = ctx.emitted.get(insn.pc, 0)
         ctx.emitted[insn.pc] = copy + 1
         if copy:
@@ -2068,21 +2105,28 @@ def _emit_insn_lines(
             body = [ln.replace(name, f"{name}_c{copy}") for ln in body]
         out.extend(_expand_mem(body, indent, ctx))
         if insn.may_touch_mmio and any(fn in ln for ln in body for fn in _OPAQUE_MEM):
-            out.append(f"{indent}if (aot_io_break(cpu)) {{ budget = 0u; lim = 0u; }}")
+            clear = "budget = 0u;" if ctx.bulk else "budget = 0u; lim = 0u;"
+            out.append(f"{indent}if (aot_io_break(cpu)) {{ {clear} }}")
     if insn.fixed_cycles is not None:
         out.append(f"{indent}cyc += {insn.fixed_cycles}u;")
     if checked:
         out.append(f"{indent}insns++;")
 
 
-def _segment_ends(insn: DecodedInsn) -> bool:
+def _segment_ends(insn: DecodedInsn, bulk: bool = False) -> bool:
     """True when an instruction must end a check segment: it reads the time
     (MMIO), takes a variable number of cycles, or lets a refresh pass inside
-    itself (MOVEM's AOT_REFRESH_SKIP)."""
+    itself (MOVEM's AOT_REFRESH_SKIP, which bulk timing drops)."""
     return (
         insn.fixed_cycles is None
         or insn.may_touch_mmio
-        or any("AOT_REFRESH" in line for line in (insn.loop_lines or ()) + tuple(insn.lines))
+        or (
+            not bulk
+            and any(
+                "AOT_REFRESH" in line
+                for line in (insn.loop_lines or ()) + tuple(insn.lines)
+            )
+        )
     )
 
 
@@ -2092,7 +2136,7 @@ def _segment_own(insn: DecodedInsn) -> bool:
     return any("goto out;" in line for line in insn.lines)
 
 
-def _segments(block: BasicBlock) -> list[list[DecodedInsn]]:
+def _segments(block: BasicBlock, bulk: bool = False) -> list[list[DecodedInsn]]:
     """Split a block into runs checked once at their start (EXP-0023): no
     instruction before a run's last one reads the time, so refresh delays
     due at any of its starts can be charged up front."""
@@ -2105,7 +2149,7 @@ def _segments(block: BasicBlock) -> list[list[DecodedInsn]]:
             segs.append([])
             continue
         segs[-1].append(insn)
-        if _segment_ends(insn):
+        if _segment_ends(insn, bulk):
             segs.append([])
     return [seg for seg in segs if seg]
 
@@ -2182,19 +2226,53 @@ def _is_ym_poll_block(rom: RomReader, block: BasicBlock) -> int | None:
     return block.insns[0].op & 7
 
 
-def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kernels: Kernels, rom: RomReader) -> list[str]:
+def _emit_run(
+    seg: list[DecodedInsn],
+    body: list[str],
+    indent: str,
+    ctx: _FnCtx,
+    in_self_loop: bool,
+) -> None:
+    """The instructions of a multi-instruction segment, after its check, with
+    flags no later instruction of the run reads left uncomputed."""
+    n = len(seg)
+    live_after = [FLAG_ALL] * n
+    live = FLAG_ALL
+    for si in range(n - 1, -1, -1):
+        live_after[si] = live
+        r_flags, w_flags = _ccr_rw(seg[si].op)
+        live = (live & ~w_flags) | r_flags
+    for insn, live_f in zip(seg, live_after, strict=True):
+        _emit_insn_lines(
+            insn, body, indent, ctx, in_self_loop=in_self_loop,
+            checked=False, live_flags=live_f,
+        )
+    body.append(f"{indent}insns += {n}u;")
+
+
+def _emit_region_fn(
+    rid: int,
+    blocks: list[BasicBlock],
+    members: list[int],
+    kernels: Kernels,
+    rom: RomReader,
+    bulk: bool = False,
+) -> list[str]:
+    """One region function. In bulk timing (EXP-0035) budget is in time that
+    earns the bulk delay, and there is no refresh deadline to track."""
     out: list[str] = []
     in_region = {blocks[bi].entry_pc for bi in members}
     for bi in members:
-        for seg in _segments(blocks[bi]):
-            if len(seg) > 1:
+        for seg in _segments(blocks[bi], bulk):
+            if len(seg) > 1 and not bulk:
                 offs = ", ".join(f"{o}u" for o in _start_offsets(seg))
                 name = f"k_off_{blocks[bi].entry_pc:06x}_{seg[0].pc:06x}"
                 out.append(f"static const uint16_t {name}[] = {{ {offs} }};")
     out.append(f"static uint32_t rgn_{rid}(m68k_t *cpu, uint32_t budget, uint32_t lab) {{")
     out.append("    uint32_t cyc = 0u;")
-    out.append("    uint32_t rdl = aot_refresh_window(cpu);")
-    out.append("    uint32_t lim = (rdl < budget) ? rdl : budget;")
+    if not bulk:
+        out.append("    uint32_t rdl = aot_refresh_window(cpu);")
+        out.append("    uint32_t lim = (rdl < budget) ? rdl : budget;")
     out.append("    uint32_t insns = 0u;")
     out.append("    uint32_t exit_pc = 0u;")
     # Address and value of the memory access being made (see _expand_mem).
@@ -2202,7 +2280,7 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kern
     out.append("    (void)aot_a0; (void)aot_a1; (void)aot_v0; (void)aot_v1;")
     body: list[str] = ["    goto dispatch;"]
     indent = "    "
-    ctx = _FnCtx()
+    ctx = _FnCtx(bulk=bulk)
 
     def flush_cold() -> None:
         # Stubs follow the block's last jump: close enough for short branches.
@@ -2215,11 +2293,13 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kern
         body.extend(kernels.emit(block.entry_pc, in_region))
         checksum = checksum_loop([insn.op for insn in block.insns])
         if checksum is not None:
-            body.extend(emit_checksum_loop(checksum))
-        ym_an = _is_ym_poll_block(rom, block)
+            body.extend(emit_checksum_loop(checksum, bulk=bulk))
+        # The YM2612 poll skip times its samples against the refresh deadline;
+        # bulk timing polls instruction by instruction.
+        ym_an = None if bulk else _is_ym_poll_block(rom, block)
         if ym_an is not None:
             body.extend(emit_ym_poll_loop(ym_an))
-        for seg in _segments(block):
+        for seg in _segments(block, bulk):
             n = len(seg)
             first = seg[0]
             if n == 1:
@@ -2227,6 +2307,15 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kern
                     first, body, indent, ctx,
                     in_self_loop=block.is_self_loop, budget_exit="goto out",
                 )
+            elif bulk:
+                # Every start in the run is before the budget, or the run is
+                # left to the interpreter (EXP-0035).
+                last_off = _start_offsets(seg)[-1]
+                body.append(
+                    f"{indent}if (AOT_UNLIKELY(cyc + {last_off}u >= budget)) "
+                    f"{{ exit_pc = 0x{first.pc:08X}u; goto out; }}"
+                )
+                _emit_run(seg, body, indent, ctx, block.is_self_loop)
             else:
                 # The run's last instruction starts at cyc + last_off; at most
                 # one refresh per instruction adds 2 cycles each. A run that
@@ -2245,18 +2334,7 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kern
                     f"{{ exit_pc = 0x{first.pc:08X}u; goto out; }} "
                     f"AOT_REFRESH_BLOCK({offs_name}, {n}u); goto warm_{cn};"
                 )
-                live_after = [FLAG_ALL] * n
-                live = FLAG_ALL
-                for si in range(n - 1, -1, -1):
-                    live_after[si] = live
-                    r_flags, w_flags = _ccr_rw(seg[si].op)
-                    live = (live & ~w_flags) | r_flags
-                for insn, live_f in zip(seg, live_after):
-                    _emit_insn_lines(
-                        insn, body, indent, ctx, in_self_loop=block.is_self_loop,
-                        checked=False, live_flags=live_f,
-                    )
-                body.append(f"{indent}insns += {n}u;")
+                _emit_run(seg, body, indent, ctx, block.is_self_loop)
         last = block.insns[-1]
         # An MMIO access that must end the block clears budget and lim
         # (AOT_SLOW_BRK), so the next segment check leaves with exit_pc set
@@ -2292,7 +2370,10 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kern
     body.append("    default: break;")
     body.append("    }")
     body.append("out:")
-    body.append("    return aot_finish(cpu, exit_pc, cyc, insns, rdl);")
+    if bulk:
+        body.append("    return aot_finish(cpu, exit_pc, cyc, insns);")
+    else:
+        body.append("    return aot_finish(cpu, exit_pc, cyc, insns, rdl);")
     body.append("}")
     out.append("    uint8_t *const aot_wram = cpu->bus.fast_wram;")
     out.append("    (void)aot_wram;")
@@ -2308,11 +2389,20 @@ def generate_aot_c(
     seeds: list[int] | None = None,
     max_insns: int = 6000,
     profile: list[int] | None = None,
+    timing: str = "exact",
 ) -> tuple[str, AotStats]:
-    """Translate discovered ROM blocks into standalone portable C11 source."""
+    """Translate discovered ROM blocks into standalone portable C11 source.
+
+    timing names the m68k_timing_t mode the code is for (EXP-0035); the code
+    runs only on a CPU in that mode.
+    """
+    if timing not in TIMINGS:
+        raise ValueError(f"unknown timing {timing!r}")
+    mode = TIMINGS.index(timing)
+    bulk = mode != 0
     rom = RomReader(rom_data)
     _ROM_SIZE[0] = rom.size
-    kernels = Kernels(rom_data)
+    kernels = Kernels(rom_data, bulk=bulk)
     static_seeds = _discover_seeds(rom, seeds or [])
     # Profiled entry points come first, hottest first, so the budget covers them.
     kernel_seeds = [p for p in kernels.static_target_seeds() if 0 <= p < rom.size and (p & 1) == 0]
@@ -2324,6 +2414,7 @@ def generate_aot_c(
     blocks = build_blocks(rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels)
 
     lines: list[str] = [
+        f"#define AOT_TIMING {mode}",
         "/* Auto-generated by tools.m68k.aot_recomp. Do not edit by hand. */",
         "#if defined(__GNUC__) && !defined(__clang__)",
         "/* Keep one shared exit path per block; reordering duplicates it. */",
@@ -2335,9 +2426,12 @@ def generate_aot_c(
         "",
     ]
 
-    if any(checksum_loop([i.op for i in b.insns]) for b in blocks):
-        lines.extend(["#ifndef MDRT_TRACE_HOOK", *timing_table("k_checksum_time", (8, 6, 10) * 16), "#endif"])
-    has_ym_poll = any(_is_ym_poll_block(rom, b) is not None for b in blocks)
+    if not bulk and any(checksum_loop([i.op for i in b.insns]) for b in blocks):
+        table = timing_table("k_checksum_time", CHECKSUM_COSTS)
+        lines.extend(["#ifndef MDRT_TRACE_HOOK", *table, "#endif"])
+    has_ym_poll = not bulk and any(
+        _is_ym_poll_block(rom, b) is not None for b in blocks
+    )
     if has_ym_poll and not kernels.tables:
         lines.extend(["#ifndef MDRT_TRACE_HOOK", '#include "md_bus.h"', "#endif"])
 
@@ -2405,7 +2499,7 @@ def generate_aot_c(
 
     declarations_at = len(lines)
     for rid, members in enumerate(regions):
-        lines.extend(_emit_region_fn(rid, blocks, members, kernels, rom))
+        lines.extend(_emit_region_fn(rid, blocks, members, kernels, rom, bulk))
         lines.append("")
 
     lines[declarations_at:declarations_at] = kernels.declarations()
@@ -2417,15 +2511,30 @@ def generate_aot_c(
     lines.append("};")
     lines.append("")
 
-    lines.extend(
-        [
-            "uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles) {",
-            "    /* Translated code reads work RAM and ROM directly, word aligned. */",
-            "    if (cpu->bus.fast_wram == NULL || cpu->bus.fast_rom == NULL ||",
-            "        ((uintptr_t)cpu->bus.fast_wram & 3u) != 0u) {",
-            "        return 0u;",
+    if bulk:
+        # max_cycles is an instruction-cycle budget (m68k_bulk_budget). Each
+        # region gets what is left of it: the time run since the start, less
+        # the delay settled meanwhile. That is the exact budget again, or a
+        # smaller one after a halt, whose time earns no delay (EXP-0035).
+        loop = [
+            "    const uint64_t delay_start = cpu->delay_cycles_total;",
+            "    uint32_t used = 0u;",
+            "    while (used < max_cycles && !cpu->faulted && "
+            "!cpu->stopped && !aot_io_break(cpu)) {",
+            "        uint32_t idx = aot_lookup_idx(cpu->pc & 0x00FFFFFFu);",
+            "        if (idx == 0u) {",
+            "            break;",
+            "        }",
+            "        if (k_regions[k_blk_rgn[idx - 1u]](cpu, max_cycles - used,",
+            "                                          k_blk_lab[idx - 1u]) == 0u) {",
+            "            break;",
+            "        }",
+            "        used = (uint32_t)(cpu->cycles - start - "
+            "(cpu->delay_cycles_total - delay_start));",
             "    }",
-            "    const uint64_t start = cpu->cycles;",
+        ]
+    else:
+        loop = [
             "    const uint64_t end = start + max_cycles;",
             "    while (cpu->cycles < end && !cpu->faulted && "
             "!cpu->stopped && !aot_io_break(cpu)) {",
@@ -2438,6 +2547,24 @@ def generate_aot_c(
             "            break;",
             "        }",
             "    }",
+        ]
+    lines.extend(
+        [
+            "const uint8_t m68k_aot_timing = AOT_TIMING;",
+            "",
+            "uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles) {",
+            "    if (cpu->timing != AOT_TIMING) {",
+            "        /* Generated for another timing mode: run nothing. */",
+            "        cpu->faulted = true;",
+            "        return 0u;",
+            "    }",
+            "    /* Translated code reads work RAM and ROM directly, word aligned. */",
+            "    if (cpu->bus.fast_wram == NULL || cpu->bus.fast_rom == NULL ||",
+            "        ((uintptr_t)cpu->bus.fast_wram & 3u) != 0u) {",
+            "        return 0u;",
+            "    }",
+            "    const uint64_t start = cpu->cycles;",
+            *loop,
             "    return (uint32_t)(cpu->cycles - start);",
             "}",
             "",
@@ -2481,6 +2608,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Entry-point profile: lines of 'PC COUNT', hottest first",
     )
+    parser.add_argument(
+        "--timing",
+        choices=TIMINGS,
+        default="exact",
+        help="68000 timing mode the code is for (default: exact)",
+    )
     args = parser.parse_args(argv)
 
     profile: list[int] = []
@@ -2494,6 +2627,7 @@ def main(argv: list[str] | None = None) -> int:
         seeds=args.seed,
         max_insns=args.max_insns,
         profile=profile,
+        timing=args.timing,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(c_src, encoding="utf-8")

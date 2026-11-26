@@ -7,6 +7,14 @@
 
 #include "m68k.h"
 
+/*
+ * The m68k_timing_t mode the including code was generated for (EXP-0035):
+ * generated code defines it before this header. Exact by default.
+ */
+#ifndef AOT_TIMING
+#define AOT_TIMING 0
+#endif
+
 #define AOT_SR_C        0x0001u
 #define AOT_SR_V        0x0002u
 #define AOT_SR_Z        0x0004u
@@ -183,6 +191,36 @@ static inline bool aot_io_break(const m68k_t *cpu) {
             (ready & (uint32_t)!cpu->irq_on_run_only)) != 0u;
 }
 
+#if AOT_TIMING != 0
+/*
+ * Bulk timing (EXP-0035). Before a bus access at block time cyc, charge the
+ * delay owed for the time run so far, as the interpreter does between
+ * instructions. The delay goes into cpu->cycles, so the block's time
+ * (cpu->cycles + cyc) stays current while cyc keeps counting time that
+ * earns delay, which the region's budget is measured in. aot_bulk_at is the
+ * time the last bus access ended: a later access at that same time belongs
+ * to the same instruction, and the interpreter settles that instruction's
+ * wait states only after it, so it settles nothing.
+ */
+static inline void aot_bulk_settle(m68k_t *cpu, uint32_t cyc) {
+    const uint64_t now = cpu->cycles + cyc;
+    if (now != cpu->aot_bulk_at) {
+        cpu->cycles += m68k_bulk_settle(cpu, now);
+    }
+}
+#define AOT_BULK_SETTLE(cyc) aot_bulk_settle(cpu, (cyc))
+#define AOT_BULK_END(cyc) (cpu->aot_bulk_at = cpu->cycles + (cyc))
+
+/* The settled time at block time t, without settling: a kernel's device time. */
+static inline uint32_t aot_bulk_time(const m68k_t *cpu, uint32_t t) {
+    const uint64_t now = cpu->cycles + t;
+    return (uint32_t)(now + 2u * ((now - cpu->bulk_base + cpu->bulk_carry) / M68K_BULK_PERIOD));
+}
+#else
+#define AOT_BULK_SETTLE(cyc) ((void)0)
+#define AOT_BULK_END(cyc) ((void)0)
+#endif
+
 /*
  * Memory helpers take the block's elapsed cycles. Only the MMIO path uses
  * them: it publishes the instruction start time in io_cycles for the bus.
@@ -245,9 +283,11 @@ AOT_HELPER uint8_t aot_r8(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     if (aot_r8_fast(cpu, a, &fv)) {
         return fv;
     }
+    AOT_BULK_SETTLE(cyc);
     cpu->io_cycles = cyc;
     uint8_t v = cpu->bus.read8(cpu->bus.bus_ctx, a);
     cpu->io_cycles = 0u;
+    AOT_BULK_END(cyc);
     return v;
 }
 
@@ -257,9 +297,11 @@ AOT_HELPER uint16_t aot_r16(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     if (aot_r16_fast(cpu, a, &fv)) {
         return fv;
     }
+    AOT_BULK_SETTLE(cyc);
     cpu->io_cycles = cyc;
     uint16_t v = cpu->bus.read16(cpu->bus.bus_ctx, a);
     cpu->io_cycles = 0u;
+    AOT_BULK_END(cyc);
     return v;
 }
 
@@ -269,9 +311,11 @@ AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
     if (aot_r32_fast(cpu, a, &fv)) {
         return fv;
     }
+    AOT_BULK_SETTLE(cyc);
     cpu->io_cycles = cyc;
     uint32_t v = cpu->bus.read32(cpu->bus.bus_ctx, a);
     cpu->io_cycles = 0u;
+    AOT_BULK_END(cyc);
     return v;
 }
 
@@ -290,10 +334,12 @@ AOT_HELPER uint32_t aot_r32(m68k_t *cpu, uint32_t addr, uint32_t cyc) {
             cpu->aot_brk = false;                                               \
             return fv;                                                          \
         }                                                                       \
+        AOT_BULK_SETTLE(cyc);                                                   \
         cpu->io_cycles = cyc;                                                   \
         uint32_t v = cpu->bus.bus_read(cpu->bus.bus_ctx, a);                    \
         cpu->aot_cyc = cpu->io_cycles;                                          \
         cpu->io_cycles = 0u;                                                    \
+        AOT_BULK_END(cpu->aot_cyc);                                             \
         cpu->aot_brk = aot_io_break(cpu);                                       \
         return v;                                                               \
     }
@@ -303,6 +349,7 @@ AOT_READS(aot_r16s, aot_r16_fast, uint16_t, read16)
 AOT_READS(aot_r32s, aot_r32_fast, uint32_t, read32)
 
 /* After an out-of-line access: adopt its time, and end the block if asked. */
+#if AOT_TIMING == 0
 #define AOT_SLOW_BRK()                             \
     do {                                           \
         if (cpu->aot_brk) {                        \
@@ -310,6 +357,14 @@ AOT_READS(aot_r32s, aot_r32_fast, uint32_t, read32)
             lim = 0u;                              \
         }                                          \
     } while (0)
+#else
+#define AOT_SLOW_BRK()                             \
+    do {                                           \
+        if (cpu->aot_brk) {                        \
+            budget = 0u;                           \
+        }                                          \
+    } while (0)
+#endif
 
 #define AOT_SLOW_TAIL()                            \
     do {                                           \
@@ -335,7 +390,9 @@ AOT_HELPER uint32_t aot_w8(m68k_t *cpu, uint32_t addr, uint8_t val, uint32_t cyc
         cpu->aot_brk = false;
         return cyc;
     }
+    AOT_BULK_SETTLE(cyc);
     AOT_IO_WRITE(cpu->bus.write8(cpu->bus.bus_ctx, a, val));
+    AOT_BULK_END(cyc);
     cpu->aot_brk = aot_io_break(cpu);
     return cyc;
 }
@@ -353,12 +410,15 @@ AOT_HELPER uint32_t aot_w16(m68k_t *cpu, uint32_t addr, uint16_t val, uint32_t c
         cpu->bus.fast_wram[0] = (uint8_t)(val & 0xFFu);
         return cyc;
     }
+    AOT_BULK_SETTLE(cyc);
     if (cpu->bus.quick_write16 != NULL &&
         cpu->bus.quick_write16(cpu->bus.bus_ctx, a, val, (uint32_t)cpu->cycles + cyc)) {
+        AOT_BULK_END(cyc);
         cpu->aot_brk = false;
         return cyc;
     }
     AOT_IO_WRITE(cpu->bus.write16(cpu->bus.bus_ctx, a, val));
+    AOT_BULK_END(cyc);
     cpu->aot_brk = aot_io_break(cpu);
     return cyc;
 }
@@ -375,6 +435,7 @@ AOT_HELPER uint32_t aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val, uint32_t c
         cyc = aot_w16(cpu, a, (uint16_t)(val >> 16), cyc);
         return aot_w16(cpu, a + 2u, (uint16_t)(val & 0xFFFFu), cyc);
     }
+    AOT_BULK_SETTLE(cyc);
     if (cpu->bus.quick_write16 != NULL &&
         cpu->bus.quick_write16(cpu->bus.bus_ctx, a, (uint16_t)(val >> 16),
                                (uint32_t)cpu->cycles + cyc)) {
@@ -383,6 +444,7 @@ AOT_HELPER uint32_t aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val, uint32_t c
          * word is a 16-bit write at the same time, still inside a long
          * move (it may be another port, such as the VDP control port).
          */
+        AOT_BULK_END(cyc);
         cpu->io_long_move = true;
         cyc = aot_w16(cpu, a + 2u, (uint16_t)val, cyc);
         cpu->io_long_move = false;
@@ -391,6 +453,7 @@ AOT_HELPER uint32_t aot_w32(m68k_t *cpu, uint32_t addr, uint32_t val, uint32_t c
     cpu->io_long_move = true;
     AOT_IO_WRITE(cpu->bus.write32(cpu->bus.bus_ctx, a, val));
     cpu->io_long_move = false;
+    AOT_BULK_END(cyc);
     cpu->aot_brk = aot_io_break(cpu);
     return cyc;
 }
@@ -910,6 +973,7 @@ AOT_HELPER void aot_divs(
     aot_nz_w(cpu, q16);
 }
 
+#if AOT_TIMING == 0
 /*
  * Cycles from block entry until the next bus refresh delay, or UINT32_MAX when
  * refresh is disabled. Blocks keep this window in a local `rdl`.
@@ -919,10 +983,15 @@ AOT_HELPER uint32_t aot_refresh_window(const m68k_t *cpu) {
     if (cpu->refresh_at <= cpu->cycles) return 0u;
     return (uint32_t)(cpu->refresh_at - cpu->cycles);
 }
+#endif /* AOT_TIMING == 0 */
 
 #ifdef MDRT_TRACE_HOOK
 /* Debug builds only: report each translated instruction start (EXP-0019). */
 static inline void aot_trace(m68k_t *cpu, uint32_t pc, uint32_t cyc) {
+#if AOT_TIMING != 0
+    /* The interpreter settles the bulk delay before every instruction. */
+    cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles + cyc);
+#endif
     uint32_t saved_pc = cpu->pc;
     cpu->pc = pc;
     cpu->io_cycles = cyc;
@@ -935,6 +1004,7 @@ static inline void aot_trace(m68k_t *cpu, uint32_t pc, uint32_t cyc) {
 #define AOT_TRACE(pc) ((void)0)
 #endif
 
+#if AOT_TIMING == 0
 /* Charge the 2-cycle refresh delay at an instruction fetch (see m68k_step). */
 #define AOT_REFRESH()                              \
     do {                                           \
@@ -1019,5 +1089,20 @@ AOT_HELPER uint32_t aot_finish(
     cpu->instructions += insns;
     return cyc;
 }
+#else
+/*
+ * Bulk timing: settle the delay owed up to the block's end, then fold in the
+ * block's time. A DMA halt that ended between cycles moves no refresh
+ * deadline here; it only ended the block.
+ */
+AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint32_t insns) {
+    cpu->pc = exit_pc;
+    cpu->io_refresh_shift = 0u;
+    cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles + cyc);
+    cpu->cycles += cyc;
+    cpu->instructions += insns;
+    return cyc;
+}
+#endif /* AOT_TIMING */
 
 #endif /* MDRT_M68K_AOT_H */

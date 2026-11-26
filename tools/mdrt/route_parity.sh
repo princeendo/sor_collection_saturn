@@ -35,7 +35,8 @@ cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
 
 cd "$repo_dir"
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp "$rom" "$out_dir/aot_gen.c" \
-    --max-insns "${AOT_MAX_INSNS:-6000}" --profile saturn/port/sor1_aot_profile.txt >/dev/null
+    --max-insns "${AOT_MAX_INSNS:-6000}" --profile saturn/port/sor1_aot_profile.txt \
+    --timing "$timing" >/dev/null
 # shellcheck disable=SC2086
 clang $cflags $srcs -o "$out_dir/interp"
 # shellcheck disable=SC2086
