@@ -375,3 +375,17 @@ with Genesis Plus GX was r = 0.803 (ymfm r = 0.818). Brightness was 0.542
 (ymfm 0.739). FM alone against ymfm reached loudness 0.912 and brightness
 0.975. See [EXP-0029](../research/experiments/EXP-0029/README.md).
 
+## D-034 — The port plays the game's sound on the SCSP; the master SH-2 stack is small
+
+**Saturn emulator.** A `sound_write` callback reports each YM2612 and PSG
+write from both the bus and the native YM kernel. The kernel's log is
+identical to the interpreter's, timestamps included. Each frame,
+`saturn/port/saturn_sound.c` passes the writes and the Z80 DAC model's
+samples to the SCSP translator. The 2,580-frame paced route kept exactly one
+VBlank per frame in every window, with unchanged emulation digests. Its
+sound tracked Genesis Plus GX over the route (loudness r = 0.974). Sound
+costs up to 763 ticks per frame in combat: 340 for the DAC model and 420 for
+translation, mostly DAC ring byte writes. A 2 KiB local array overflowed the
+master SH-2 stack and corrupted work RAM, with the instruction and cycle
+counts unchanged. See [EXP-0030](../research/experiments/EXP-0030/README.md).
+

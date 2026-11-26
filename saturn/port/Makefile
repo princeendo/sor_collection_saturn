@@ -15,7 +15,7 @@ SH_PROGRAM := saturn-sor1
 SH_SRCS := main.c
 IP_TITLE := STREETS OF RAGE SATURN PORT-001
 endif
-SH_SRCS += saturn_video.c aot_gen.c m68k.c md_vdp.c md_bus.c md_dac.c
+SH_SRCS += saturn_video.c saturn_sound.c ym_scsp.c aot_gen.c m68k.c md_vdp.c md_bus.c md_dac.c
 SH_CFLAGS += -O2
 ifeq ($(MDRT_PROFILE),1)
 SH_CFLAGS += -DMDRT_PROFILE
@@ -31,6 +31,9 @@ SH_CFLAGS += -DBENCH_PACED
 endif
 ifeq ($(BENCH_VERIFY),1)
 SH_CFLAGS += -DBENCH_VERIFY
+endif
+ifneq ($(SOUND),)
+SH_CFLAGS += -DPORT_SOUND=$(SOUND)
 endif
 ifneq ($(PACING),)
 SH_CFLAGS += -DPORT_PACING=$(PACING)

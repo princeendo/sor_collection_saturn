@@ -76,6 +76,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
     --mount "type=bind,source=$source_dir,target=/src,readonly" \
     --mount "type=bind,source=$mdrt_dir,target=/mdrt,readonly" \
+    --mount "type=bind,source=$repo_dir/src/audio,target=/audio,readonly" \
     --mount "type=bind,source=$diag_dir,target=/diag,readonly" \
     --mount "type=bind,source=$rom_abs,target=/rom.bin,readonly" \
     --mount "type=bind,source=$output_dir,target=/work" \
@@ -88,9 +89,11 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_COMBAT="${BENCH_COMBAT:-0}" \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
+    --env SOUND="${SOUND:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
+        cp /src/saturn_sound.h /src/saturn_sound.c /audio/ym_scsp.h /audio/ym_scsp.c .
         if [ "$PROFILE_WRAM" = 1 ]; then
             cp /src/frame_timing.c .
         fi

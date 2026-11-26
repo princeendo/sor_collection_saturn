@@ -101,6 +101,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="ignore the candidate before this time (e.g. console boot sounds)",
     )
     parser.add_argument(
+        "--reference-skip-silence",
+        action="store_true",
+        help="with --skip-silence, also drop the reference's leading silence",
+    )
+    parser.add_argument(
         "--skip-silence",
         action="store_true",
         help="drop the candidate's leading windows quieter than 30 dB",
@@ -120,6 +125,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         start = next((i for i, v in enumerate(cand_loud) if v > 30.0), 0)
         cand_loud, cand_zcr = cand_loud[start:], cand_zcr[start:]
         print(f"skipped {start * WINDOW_S:.2f} s of leading silence")
+        if args.reference_skip_silence:
+            start = next((i for i, v in enumerate(ref_loud) if v > 30.0), 0)
+            ref_loud, ref_zcr = ref_loud[start:], ref_zcr[start:]
+            print(f"skipped {start * WINDOW_S:.2f} s of the reference's leading silence")
     max_lag = int(args.max_lag_ms / 1000 / WINDOW_S)
     best = max(
         range(-max_lag, max_lag + 1),

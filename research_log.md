@@ -472,3 +472,17 @@ time free.
 - Translation cost 0.21 refresh per frame. Loudness agreement with the
   reference was 0.803, close to ymfm's 0.818. Timbre needs calibration.
 
+## 2026-11-26 — SESSION-0030
+
+Ran [EXP-0030](research/experiments/EXP-0030/README.md): game sound in the
+port.
+
+- Replaced `MDRT_SOUND_LOG` with a `sound_write` callback, reported by the bus
+  and the YM kernel; the host logs are byte-identical.
+- Added `saturn/port/saturn_sound.c`.
+- Found and fixed a master-stack overflow from a 2 KiB DAC buffer.
+- The paced combat route stayed at 100% with matching digests.
+- The in-game sound tracks the reference (loudness r = 0.974).
+- Sound costs up to 0.22 refresh per frame in combat. Combat displays 644/660
+  frames, against 658 before.
+

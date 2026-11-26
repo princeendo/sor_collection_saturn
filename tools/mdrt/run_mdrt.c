@@ -121,7 +121,6 @@ load_rom(const char *path, uint32_t *out_size)
     return buf;
 }
 
-#ifdef MDRT_SOUND_LOG
 /*
  * Sound event log for EXP-0028: YM2612 port writes (ports 0-3) and SN76489
  * writes (port 4) as the bus makes them, merged each frame with the modelled
@@ -151,8 +150,9 @@ static void sound_push(int64_t mclk, uint8_t port, uint8_t value) {
     g_sound_count++;
 }
 
-void mdrt_sound_write(const md_system_t *sys, uint8_t port, uint8_t value) {
-    sound_push(md_system_abs_mclk(sys), port, value);
+/* md_system_t sound_write callback; ctx is the system. */
+static void sound_write(void *ctx, uint8_t port, uint8_t value) {
+    sound_push(md_system_abs_mclk((const md_system_t *)ctx), port, value);
 }
 
 static int sound_cmp(const void *a, const void *b) {
@@ -182,7 +182,6 @@ static void sound_flush(md_system_t *sys, FILE *out) {
     }
     g_sound_count = 0;
 }
-#endif
 
 #ifdef MDRT_TRACE_HOOK
 /*
@@ -271,7 +270,6 @@ main(int argc, char **argv)
     }
     FILE *sound_log = NULL;
     if (sound_log_path != NULL) {
-#ifdef MDRT_SOUND_LOG
         if (dac_log_path != NULL) {
             fputs("--sound-log and --dac-log both drain the DAC writes\n", stderr);
             return EXIT_FAILURE;
@@ -281,10 +279,6 @@ main(int argc, char **argv)
             perror(sound_log_path);
             return EXIT_FAILURE;
         }
-#else
-        fputs("--sound-log needs a -DMDRT_SOUND_LOG build\n", stderr);
-        return EXIT_FAILURE;
-#endif
     }
     if (dac_log_path != NULL) {
         dac_log = fopen(dac_log_path, "w");
@@ -327,6 +321,10 @@ main(int argc, char **argv)
 
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(sys, wram, vram, rom, rom_size, is_japan);
+    if (sound_log != NULL) {
+        sys->sound_write = sound_write;
+        sys->sound_ctx = sys;
+    }
 #ifdef MDRT_TRACE_HOOK
     g_trace_sys = sys;
     if (getenv("MDRT_TRACE_FILE") != NULL) {
@@ -399,11 +397,9 @@ main(int argc, char **argv)
                 fprintf(stderr, " %llu %llu\n", (unsigned long long)sys->cpu.cycles,
                         (unsigned long long)sys->cpu.instructions);
             }
-#ifdef MDRT_SOUND_LOG
             if (sound_log != NULL) {
                 sound_flush(sys, sound_log);
             }
-#endif
             if (dac_log != NULL) {
                 /*
                  * Modelled DAC writes as "FRAME MCLK VALUE", frames 1-based;

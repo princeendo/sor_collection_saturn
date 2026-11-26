@@ -8,6 +8,14 @@
 #include "mdrt_profile.h"
 #include "saturn_video.h"
 
+/* PORT_SOUND=0 builds without game sound (EXP-0030). */
+#ifndef PORT_SOUND
+#define PORT_SOUND 1
+#endif
+#if PORT_SOUND
+#include "saturn_sound.h"
+#endif
+
 /*
  * Low WRAM holds the guest VRAM copy and, from 0x00280000, the cartridge
  * image read from ROM.BIN on the disc at boot (EXP-0022). High WRAM keeps
@@ -387,6 +395,9 @@ bench_run(md_system_t *sys)
 #endif
             const uint32_t t0 = bench_ticks();
             md_system_step_frame(sys);
+#if PORT_SOUND
+            saturn_sound_frame(sys);
+#endif
             const uint32_t t1 = bench_ticks();
             const uint16_t f1 = cpu_frt_count_get();
 #ifdef BENCH_PACED
@@ -600,6 +611,9 @@ main(void)
     __asm__("" : "+r"(vram)); /* a fixed address, not an object GCC can size */
     md_system_init(sys, wram, vram, rom, rom_size, japan_mode);
     m68k_set_aot(&sys->cpu, m68k_aot_run);
+#if PORT_SOUND
+    saturn_sound_init(sys);
+#endif
 #ifdef PORT_BENCH
     bench_run(sys);
 #endif
@@ -613,6 +627,9 @@ main(void)
 
         const uint16_t t0 = cpu_frt_count_get();
         md_system_step_frame(sys);
+#if PORT_SOUND
+        saturn_sound_frame(sys);
+#endif
         const uint16_t t1 = cpu_frt_count_get();
 
         (void)pace_present(&pace, &sys->vdp, PORT_PACING != 0);

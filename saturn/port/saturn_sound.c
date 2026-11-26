@@ -1,0 +1,103 @@
+#include "saturn_sound.h"
+
+#include <yaul.h>
+
+#include "ym_scsp.h"
+
+enum {
+    SOUND_RAM = 0x25A00000UL,
+    SCSP_REGS = 0x25B00000UL,
+    FRAME_MCLK = 262 * 3420,  /* one NTSC Mega Drive frame */
+    SAMPLE_MCLK = 7 * 144,    /* one YM2612 output sample */
+    DAC_BATCH = 32,
+};
+
+static ym_scsp_t s_ym;
+/* YM2612 samples elapsed at the start of the next frame, and the remainder
+ * in master clocks, so frames alternate 888 and 889 samples exactly. */
+static uint32_t s_ym_sample;
+static uint32_t s_ym_rem;
+
+static void
+io_reg16(void *ctx, uint32_t offset, uint16_t value)
+{
+    (void)ctx;
+    MEMORY_WRITE(16, SCSP_REGS + offset, value);
+}
+
+static uint16_t
+io_reg_read16(void *ctx, uint32_t offset)
+{
+    (void)ctx;
+    return MEMORY_READ(16, SCSP_REGS + offset);
+}
+
+static void
+io_ram8(void *ctx, uint32_t offset, uint8_t value)
+{
+    (void)ctx;
+    MEMORY_WRITE(8, SOUND_RAM + offset, value);
+}
+
+static void
+io_ram16(void *ctx, uint32_t offset, uint16_t value)
+{
+    (void)ctx;
+    MEMORY_WRITE(16, SOUND_RAM + offset, value);
+}
+
+/* One SCSP sample is 22.7 us; an FRT/128 tick is about 4.5 us. */
+static void
+io_wait_sample(void *ctx)
+{
+    (void)ctx;
+    const uint16_t start = cpu_frt_count_get();
+    while ((uint16_t)(cpu_frt_count_get() - start) < 7u) {
+    }
+}
+
+static void
+sound_write(void *ctx, uint8_t port, uint8_t value)
+{
+    (void)ctx;
+    if (port < 4u) {
+        ym_scsp_write(&s_ym, port, value);
+    } else {
+        ym_scsp_psg_write(&s_ym, value);
+    }
+}
+
+void
+saturn_sound_init(md_system_t *sys)
+{
+    smpc_smc_sndoff_call();
+    const ym_scsp_io_t io = { io_reg16, io_reg_read16, io_ram8, io_ram16, io_wait_sample,
+        NULL, (volatile uint8_t *)SOUND_RAM };
+    ym_scsp_init(&s_ym, &io);
+    s_ym_sample = 0u;
+    s_ym_rem = 0u;
+    sys->sound_write = sound_write;
+    sys->sound_ctx = NULL;
+}
+
+void
+saturn_sound_frame(md_system_t *sys)
+{
+    /* The frame just emulated started at (frame_count - 1) whole frames. */
+    const int64_t start = (int64_t)(sys->frame_count - 1u) * FRAME_MCLK;
+    /* Static: a large local array overflows the master SH-2 stack (EXP-0030). */
+    static md_dac_write_t writes[DAC_BATCH];
+    size_t n;
+    while ((n = md_system_dac_drain(sys, writes, DAC_BATCH)) != 0u) {
+        for (size_t i = 0; i < n; i++) {
+            const int64_t at = writes[i].mclk - start;
+            /* 32-bit division by a constant: no library call. */
+            const uint32_t offset = at > 0 ? (uint32_t)at / SAMPLE_MCLK : 0u;
+            ym_scsp_dac(&s_ym, s_ym_sample + offset, writes[i].value);
+        }
+    }
+    s_ym_rem += FRAME_MCLK;
+    s_ym_sample += s_ym_rem / SAMPLE_MCLK;
+    s_ym_rem %= SAMPLE_MCLK;
+    ym_scsp_flush(&s_ym, s_ym_sample);
+}

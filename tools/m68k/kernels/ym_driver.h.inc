@@ -93,6 +93,12 @@ static void aot_ym_write(aot_ym_t *k, uint32_t port, uint32_t value, uint32_t co
     aot_ym_insn(k);
     const int32_t now = aot_ym_access(k);
     k->md->ym_writes++;
+    if (k->md->sound_write != NULL) {
+        /* Report the write at its own time, as the bus would (EXP-0030). */
+        k->cpu->io_cycles = k->cyc;
+        k->md->sound_write(k->md->sound_ctx, (uint8_t)port, (uint8_t)value);
+        k->cpu->io_cycles = 0u;
+    }
     if ((port & 1u) != 0u) {
         k->md->ym_busy_mclk = ((now + 42 - 1) / 42 + 32) * 42;
     }

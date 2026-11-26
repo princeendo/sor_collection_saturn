@@ -148,9 +148,9 @@ static void md_z80_area_write8(md_system_t *sys, uint32_t zoff, uint8_t val) {
         }
     } else if (zoff < 0x6000u) {
         sys->ym_writes++;
-#ifdef MDRT_SOUND_LOG
-        mdrt_sound_write(sys, (uint8_t)(zoff & 3u), val);
-#endif
+        if (sys->sound_write != NULL) {
+            sys->sound_write(sys->sound_ctx, (uint8_t)(zoff & 3u), val);
+        }
         if ((zoff & 1u) != 0u) {
             /* A data write keeps the chip busy for 32 FM clocks. */
             int32_t now = md_frame_mclk(sys);
@@ -598,9 +598,9 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
             }
         } else if (voff == 0x11u) {
             sys->psg_writes++;
-#ifdef MDRT_SOUND_LOG
-            mdrt_sound_write(sys, MDRT_SOUND_PSG, val);
-#endif
+            if (sys->sound_write != NULL) {
+                sys->sound_write(sys->sound_ctx, MD_SOUND_PSG, val);
+            }
         }
         md_bus_after_vdp_write(sys);
     }
@@ -725,9 +725,9 @@ static void md_bus_write16_inner(void *ctx, uint32_t addr, uint16_t val) {
             }
         } else if (voff == 0x10u || voff == 0x11u) {
             sys->psg_writes++;
-#ifdef MDRT_SOUND_LOG
-            mdrt_sound_write(sys, MDRT_SOUND_PSG, (uint8_t)val);
-#endif
+            if (sys->sound_write != NULL) {
+                sys->sound_write(sys->sound_ctx, MD_SOUND_PSG, (uint8_t)val);
+            }
         }
         md_bus_after_vdp_write(sys);
         return;

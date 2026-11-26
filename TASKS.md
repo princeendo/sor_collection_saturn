@@ -60,4 +60,7 @@ SCSP FM translation before the slave SH-2's time is shared out.
 [EXP-0029](research/experiments/EXP-0029/README.md) translates the YM2612
 writes into SCSP FM slots for 0.21 refresh per frame. Its loudness agreement
 with Genesis Plus GX (0.80) is close to ymfm's (0.82), and timbre needs
-calibration.
+calibration. [EXP-0030](research/experiments/EXP-0030/README.md) puts that
+sound in the port: emulation is unchanged and every window keeps 100%. Sound
+costs up to 0.22 refresh of master time per frame in combat (DAC model and
+ring writes), and the playable image boots with music.
