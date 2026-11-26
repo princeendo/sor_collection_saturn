@@ -125,6 +125,17 @@ saturn_sound_connect(md_system_t *sys)
 }
 
 void
+saturn_sound_stop(void)
+{
+    smpc_smc_sndoff_call();
+    for (unsigned slot = 0; slot < 32u; slot++) {
+        MEMORY_WRITE(16, SCSP_REGS + slot * 0x20u + 0x16u, 0u); /* no send */
+        MEMORY_WRITE(16, SCSP_REGS + slot * 0x20u, 0u);         /* key off */
+    }
+    MEMORY_WRITE(16, SCSP_REGS, 0x1000u); /* KYONEX */
+}
+
+void
 saturn_sound_status(uint16_t out[SATURN_SOUND_STATUS_WORDS])
 {
     /* Running word, published time, register queue read and write, DAC

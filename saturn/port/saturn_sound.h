@@ -26,5 +26,7 @@ unsigned saturn_sound_start(void);
 void saturn_sound_connect(md_system_t *sys);
 void saturn_sound_frame(md_system_t *sys);
 void saturn_sound_status(uint16_t out[SATURN_SOUND_STATUS_WORDS]);
+/* Stop the sound CPU and silence every slot. */
+void saturn_sound_stop(void);
 
 #endif /* SATURN_PORT_SOUND_H */

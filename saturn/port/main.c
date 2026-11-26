@@ -76,6 +76,80 @@ typedef struct {
     uint16_t convert;    /* the last conversion's FRT/128 ticks */
 } pace_t;
 
+/*
+ * The BIOS calls SCU interrupt handlers (vectors 0x40-0x5F, registered with
+ * SYS_SETSINT, its table at 0x06000900) saving r0-r7, PR and GBR but not
+ * MACH/MACL. Yaul's VBlank and peripheral handlers multiply, so an interrupt
+ * between a multiply and the read of its result corrupted it, and with it
+ * the emulated game, at random on the console (EXP-0034). Each handler in the
+ * table is called through a wrapper that saves them. Call scu_ihr_guard
+ * after the handlers are registered, and every frame for later ones.
+ */
+#define BIOS_SCU_IHR_TABLE 0x06000900UL
+#define SCU_VECTOR_FIRST 0x40u
+#define SCU_VECTORS 32u
+typedef void (*scu_ihr_t)(void);
+static volatile scu_ihr_t s_scu_ihr[SCU_VECTORS];
+
+static inline __attribute__((always_inline)) void
+scu_ihr_call(unsigned vector)
+{
+    uint32_t mach;
+    uint32_t macl;
+    __asm__ volatile("sts mach,%0\n\tsts macl,%1" : "=r"(mach), "=r"(macl));
+    s_scu_ihr[vector]();
+    __asm__ volatile("lds %0,mach\n\tlds %1,macl" : : "r"(mach), "r"(macl));
+}
+
+#define SCU_WRAP(n) static void scu_wrap_##n(void) { scu_ihr_call(n); }
+SCU_WRAP(0)
+SCU_WRAP(1)
+SCU_WRAP(2)
+SCU_WRAP(3)
+SCU_WRAP(4)
+SCU_WRAP(5)
+SCU_WRAP(6)
+SCU_WRAP(7)
+SCU_WRAP(8)
+SCU_WRAP(9)
+SCU_WRAP(10)
+SCU_WRAP(11)
+SCU_WRAP(12)
+SCU_WRAP(13)
+SCU_WRAP(14)
+SCU_WRAP(15)
+SCU_WRAP(16)
+SCU_WRAP(17)
+SCU_WRAP(18)
+SCU_WRAP(19)
+SCU_WRAP(20)
+SCU_WRAP(21)
+SCU_WRAP(22)
+SCU_WRAP(23)
+SCU_WRAP(24)
+SCU_WRAP(25)
+SCU_WRAP(26)
+SCU_WRAP(27)
+SCU_WRAP(28)
+SCU_WRAP(29)
+SCU_WRAP(30)
+SCU_WRAP(31)
+static const scu_ihr_t k_scu_wraps[SCU_VECTORS] = { scu_wrap_0, scu_wrap_1, scu_wrap_2, scu_wrap_3, scu_wrap_4, scu_wrap_5, scu_wrap_6, scu_wrap_7, scu_wrap_8, scu_wrap_9, scu_wrap_10, scu_wrap_11, scu_wrap_12, scu_wrap_13, scu_wrap_14, scu_wrap_15, scu_wrap_16, scu_wrap_17, scu_wrap_18, scu_wrap_19, scu_wrap_20, scu_wrap_21, scu_wrap_22, scu_wrap_23, scu_wrap_24, scu_wrap_25, scu_wrap_26, scu_wrap_27, scu_wrap_28, scu_wrap_29, scu_wrap_30, scu_wrap_31 };
+
+static void
+scu_ihr_guard(void)
+{
+    volatile uint32_t *const table =
+        (volatile uint32_t *)(BIOS_SCU_IHR_TABLE + 4u * SCU_VECTOR_FIRST);
+    for (unsigned v = 0; v < SCU_VECTORS; v++) {
+        const scu_ihr_t handler = (scu_ihr_t)table[v];
+        if (handler != k_scu_wraps[v]) {
+            s_scu_ihr[v] = handler; /* before the wrapper can be called */
+            table[v] = (uint32_t)k_scu_wraps[v];
+        }
+    }
+}
+
 static void
 on_vblank_in(void *context)
 {
@@ -427,6 +501,7 @@ bench_run(md_system_t *sys)
     pace_init(&pace);
 #endif
     for (size_t span = 0; span < sizeof(k_route) / sizeof(k_route[0]); span++) {
+        scu_ihr_guard();
         md_system_set_pad(sys, 0u, k_route[span].mask);
         for (unsigned i = 0; i < k_route[span].frames; i++) {
             frame++;
@@ -578,6 +653,7 @@ bench_run(md_system_t *sys)
         saturn_sound_status(st);
         dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X\n  RQ %03X/%03X\n  DQ %02X/%02X\n",
             st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5]);
+        saturn_sound_stop(); /* the ring would otherwise loop its last 93 ms */
     }
 #endif
 #ifdef BENCH_CHECK
@@ -666,6 +742,7 @@ main(void)
 {
     md_system_t *const sys = &s_system;
     const uint8_t *const rom = (const uint8_t *)LOW_WRAM_ROM_ADDR;
+    scu_ihr_guard();
     const uint32_t rom_size = load_rom();
     if (rom_size == 0u) {
         halt_with_color(COLOR_RGB1555(1, 24, 12, 0)); /* orange: ROM.BIN unreadable */
@@ -678,6 +755,7 @@ main(void)
     s_sound_tries = saturn_sound_start();
 #endif
     vdp_sync_vblank_out_set(on_vblank_out, NULL);
+    scu_ihr_guard();
 
     /* Sample port 1 L button for Japan Bare Knuckle mode on cold boot. */
     for (unsigned i = 0; i < 3u; i++) {
@@ -713,6 +791,7 @@ main(void)
     pace_t pace;
     pace_init(&pace);
     for (;;) {
+        scu_ihr_guard();
         smpc_peripheral_process();
         md_system_set_pad(sys, 0u, read_saturn_pad_as_md(1, NULL));
         md_system_set_pad(sys, 1u, read_saturn_pad_as_md(2, NULL));

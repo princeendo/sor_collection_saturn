@@ -296,3 +296,71 @@ checks were OK, at the same speed, and sound ran through the route.
 | --- | --- | --- |
 | `SOR1-BENCH2` | route benchmark with checks and sound status | `a9b691694b6dbab3ddecca36d641e1c5450e8b5f4c6975c3e8c669f4cf36bedf` |
 | `SOR1-PLAY2` | playable | `1221b05e802ebe887c576d1e791e8e63f95fc0e3df3a33612ea788018117c7ad` |
+
+## Results: `SOR1-BENCH2` and `SOR1-PLAY2` on the console
+
+**`SOR1-BENCH2`** (photo `local/mdrt/exp34/photos/bench2-console.webp`):
+- **Sound played.** The final screen showed `SOUND 5351 TRIES 2`: the
+  first SNDON did not bring the sequencer up within 0.1 s, and the second
+  did.
+- **Queues drained:** `RQ 35F/35F`, `DQ BB/BB`.
+- **At the end it looped a short fragment.** Nothing refills the DAC ring
+  once the route stops, so the SCSP replays its last 93 ms (Mednafen does
+  the same).
+- Speed: VB 360, 751, 820 and 660; Colin noticed slowdown in the level.
+- **The emulation diverged again:**
+  - `INSNS 30202147`, `CYCLES 330144578`, `WRAM 100830FF`, `REGION A0`;
+  - first bad check at frame **1230**, 130 bad;
+  - `CHECKS 259`, one more than there are checkpoints. The bench's own
+    `frame / 10` and `frame % 10` arithmetic came out wrong once.
+
+**`SOR1-PLAY2`** (video `PXL_20261126_175115969.mp4`, frames and audio in
+`local/mdrt/exp34/video-play2/`):
+- No red screen at boot: the sound CPU started.
+- The video's audio rises from about 37–40 dB (room) to 48–54 dB from the
+  opening narration on, through the title, character select and Stage 1.
+- **The game has sound.** Starting the sound CPU before the INTBACK, with
+  retries, fixed the silence.
+
+## Cause of the divergence: MACH/MACL across SCU interrupts
+
+Yaul registers its SCU interrupt handlers (VBlank-in, VBlank-out, SMPC,
+DMA) through the BIOS `SYS_SETSINT` service at `0x06000300`.
+
+The BIOS dispatcher for vectors `0x40`–`0x5F` (`sega_101.bin`
+`0x0EF4`–`0x0F4A`) saves r0–r7, PR and GBR, calls the handler from its table
+at `0x06000900` as a subroutine, and returns with `rte`. **It does not save
+MACH/MACL.**
+
+GCC treats MACH/MACL as call-clobbered, and Yaul's handlers multiply:
+- `__vblank_in_handler`;
+- the VDP1 sync-mode VBlank handlers;
+- `peripheral_alloc`.
+
+An interrupt between a multiply (`mul.l`, `dmulu.l`) and the `sts` that
+reads its result hands the interrupted code a wrong value. The emulated
+68000's multiplies, address arithmetic and the bench's counters are all
+exposed. That fits a divergence that strikes at random on the console (two
+runs in five) but never under Mednafen's timing.
+
+**Fix (main.c).** `scu_ihr_guard` replaces each entry of the BIOS table
+with a wrapper that saves MACH/MACL (in r8 and r9), calls the original
+handler and restores them. It checks the table at the start of `main`,
+after the VBlank handlers are installed, and every route span or game frame,
+so handlers registered later are wrapped too.
+
+The benchmark also silences the SCSP when it finishes
+(`saturn_sound_stop`).
+
+In Mednafen, `SOR1-BENCH3`:
+- the reference result (`WRAM 20D29C91`, all 258 checks OK);
+- `SOUND 5351 TRIES 1`;
+- silence after the route.
+
+| Folder | Image | BIN SHA-256 |
+| --- | --- | --- |
+| `SOR1-BENCH3` | route benchmark: checks, sound status, MACH/MACL guard | `2e9fd8dcc45a52bde60b53c5ae7a2a6fde7263ceaf11e71f7811ba8eb79cb74d` |
+| `SOR1-PLAY3` | playable with the guard | `82077db91d07ffa955f68338a5222860fac48412265d89dcfbc7c9368834309a` |
+
+Since the divergence struck in two of five console runs, `SOR1-BENCH3`
+needs several runs before the fix counts as confirmed.
