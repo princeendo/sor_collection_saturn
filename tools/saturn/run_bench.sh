@@ -8,7 +8,8 @@
 # the CUE in BUILD_DIR/satiator for SECONDS (default 90), then writes
 # report.png (the last captured frame) and, for BENCH_DUMP=1 builds, leaves
 # the per-frame dump in sav/*.bkr for tools/saturn/bench_dump.py. FRAME_TIMES
-# ("20 35.5") also saves frame-<seconds>.png at those capture times.
+# ("20 35.5") also saves frame-<seconds>.png at those capture times, and
+# KEEP_AUDIO=1 saves the recorded sound as audio.wav.
 # Host vsync and blit time sync are off: with them a hidden or covered
 # window stalls the emulator on macOS. Emulated timing does not depend on
 # either. Run one instance at a time.
@@ -46,5 +47,9 @@ for t in ${FRAME_TIMES-}; do
     ffmpeg -nostdin -loglevel error -ss "$t" -i "$run/capture.mov" -frames:v 1 \
         -vf 'scale=704:480:flags=neighbor,setsar=1' "$run/frame-$t.png"
 done
+if [ "${KEEP_AUDIO-}" = 1 ]; then
+    # The emulator's own audio output, as 16-bit stereo WAV (EXP-0029).
+    ffmpeg -nostdin -loglevel error -i "$run/capture.mov" -vn -c:a pcm_s16le "$run/audio.wav"
+fi
 rm -f "$run/capture.mov"
 printf '%s\n' "$run"

@@ -34,6 +34,7 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
         ("tests/c/test_md_dac.c", ("src/mdrt/md_dac.c",)),
         ("tests/c/test_aot_shift.c", ()),
         ("tests/c/test_aot_div.c", ("src/mdrt/m68k.c",)),
+        ("tests/c/test_ym_scsp.c", ("src/audio/ym_scsp.c",)),
     ],
 )
 def test_mdrt_c_unit_suites_compile_and_pass(
@@ -52,6 +53,7 @@ def test_mdrt_c_unit_suites_compile_and_pass(
         "-Werror",
         "-O2",
         f"-I{MDRT_DIR}",
+        f"-I{REPO_ROOT / 'src' / 'audio'}",
         str(REPO_ROOT / test_rel),
         *(str(REPO_ROOT / src) for src in srcs),
         "-o",

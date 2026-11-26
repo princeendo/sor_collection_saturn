@@ -1,0 +1,91 @@
+#ifndef MDRT_YM_SCSP_H
+#define MDRT_YM_SCSP_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * Mega Drive sound on the Saturn SCSP's own FM (EXP-0029). YM2612 register
+ * writes, SN76489 writes and DAC samples are collected during a guest frame
+ * and turned into SCSP slot settings at its end, so the SH-2 only keeps
+ * registers; the SCSP generates every sample.
+ *
+ *  - Each YM operator is one slot playing a 1,024-sample sine loop with
+ *    the SCSP's short-wave read mask, so phase modulation wraps inside it.
+ *    Operator stage k of channel c is slot 6k + c: a modulator is six slots
+ *    ahead, so the SCSP sound stack holds its output for the current sample.
+ *    Feedback reads the operator's own last two outputs, as the YM2612 does.
+ *  - Modulation level 13 matches the YM's operator modulation (output / 2
+ *    added to a 1,024-step phase) with 16-bit SCSP samples; feedback level
+ *    FB uses MDL = FB + 4. TL doubles; sustain level becomes DL; rates are
+ *    converted for the SCSP's 44.1 kHz envelope clock with the YM key scaling
+ *    applied here.
+ *  - The DAC streams 8-bit samples through a ring in sound RAM at 22,050 Hz,
+ *    holding the last value between writes, one frame behind real time.
+ *  - PSG tones play a square loop; the noise channel uses the SCSP noise.
+ *
+ * Not modelled yet: LFO (AM/PM), SSG-EG, timers, PSG periodic noise.
+ */
+typedef struct {
+    /* 16-bit write to the SCSP register space (offset 0x000-0xEFF). */
+    void (*reg16)(void *ctx, uint32_t offset, uint16_t value);
+    /* Writes to sound RAM at a byte offset. */
+    void (*ram8)(void *ctx, uint32_t offset, uint8_t value);
+    void (*ram16)(void *ctx, uint32_t offset, uint16_t value);
+    /* Wait at least one SCSP sample (23 microseconds). */
+    void (*wait_sample)(void *ctx);
+    void *ctx;
+} ym_scsp_io_t;
+
+enum {
+    YM_SCSP_DAC_RING = 4096,     /* bytes (8-bit samples) */
+    YM_SCSP_DAC_RATE = 22050,
+};
+
+typedef struct {
+    ym_scsp_io_t io;
+    /* YM2612 */
+    uint8_t regs[2][256];
+    uint8_t addr[2];
+    uint8_t fnum_hi[2][4];       /* $A4-$A6 and $AC-$AE latches */
+    uint16_t block_fnum[6];
+    uint16_t ch3_block_fnum[3];  /* special mode: $A9/$AD, $AA/$AE, $A8/$AC */
+    uint8_t key[6];              /* operator key bits, O1..O4 in bits 0..3 */
+    uint8_t key_on_edge[6];      /* key-ons seen this frame */
+    uint8_t dirty;               /* channels whose slot settings changed */
+    bool dac_enable;
+    uint8_t dac_value;
+    /* SN76489 */
+    uint16_t psg_period[3];
+    uint8_t psg_noise;
+    uint8_t psg_atten[4];
+    uint8_t psg_latch;
+    bool psg_dirty;
+    /* Slot registers as last written (words 0-11 of 32 slots). */
+    uint16_t slot[32][12];
+    uint8_t slot_key[32];
+    /* DAC ring: next sample to fill, as an absolute 22,050 Hz sample count. */
+    uint32_t dac_filled;
+    uint32_t dac_frames;         /* frames flushed */
+} ym_scsp_t;
+
+void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io);
+/* A YM2612 port write (port 0-3). */
+void ym_scsp_write(ym_scsp_t *s, uint8_t port, uint8_t value);
+void ym_scsp_psg_write(ym_scsp_t *s, uint8_t value);
+/*
+ * A DAC sample at `ym_sample`, YM2612 output samples (clock / 144) from the
+ * start; samples must arrive in time order, before the flush of their frame.
+ */
+void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value);
+/* End of guest frame: apply this frame's changes. `ym_sample_end` is the
+ * YM2612 sample count at the end of the frame. */
+void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end);
+
+/* Conversions, exposed for tests. */
+/* SCSP OCT (signed, -8..7) and FNS for a YM phase step on the sine loop. */
+void ym_scsp_pitch(uint32_t phase_step, int *oct, unsigned *fns);
+/* SCSP 5-bit rate for a YM effective rate (0-63). */
+unsigned ym_scsp_rate(unsigned ym_rate);
+
+#endif /* MDRT_YM_SCSP_H */

@@ -1,0 +1,17 @@
+include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
+
+# YM2612-to-SCSP translation player (EXP-0029).
+SH_PROGRAM := saturn-sound-player
+SH_SRCS := main.c ym_scsp.c
+SH_CFLAGS += -O2 -I.
+
+IP_VERSION := V1.000
+IP_RELEASE_DATE := 20261125
+IP_AREAS := JTUE
+IP_PERIPHERALS := J
+IP_TITLE := SOR1 YM2612 ON SCSP
+IP_MASTER_STACK_ADDR := 0x06004000
+IP_SLAVE_STACK_ADDR := 0x06001E00
+IP_1ST_READ_ADDR := 0x06004000
+
+include $(YAUL_INSTALL_ROOT)/share/post.common.mk

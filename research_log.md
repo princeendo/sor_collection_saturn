@@ -461,4 +461,14 @@ synthesis before assigning the slave SH-2.
   shims. Its samples matched the host digest `B820BA8D`. Per guest frame:
   FM 11.33 refreshes, PSG 1.26, mixing and sound RAM writes 0.17.
 - Real-time FM needs a cache-sized lower-rate core or SCSP FM translation.
+Ran [EXP-0029](research/experiments/EXP-0029/README.md) after Colin chose
+SCSP FM translation, keeping a project core as the fallback, to keep SH-2
+time free.
+
+- Read Mednafen's SCSP FM pipeline: sound stack, `MDL`, short-wave mask,
+  envelope and pitch.
+- Wrote `src/audio/ym_scsp.c` with host C tests, `saturn/sound_player` and
+  `KEEP_AUDIO=1` audio capture in `run_bench.sh`.
+- Translation cost 0.21 refresh per frame. Loudness agreement with the
+  reference was 0.803, close to ymfm's 0.818. Timbre needs calibration.
 

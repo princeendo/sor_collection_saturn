@@ -94,6 +94,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--candidate-raw-rate", type=int)
     parser.add_argument("--max-lag-ms", type=int, default=200)
     parser.add_argument("--span-s", type=float, default=5.0)
+    parser.add_argument(
+        "--candidate-start-s",
+        type=float,
+        default=0.0,
+        help="ignore the candidate before this time (e.g. console boot sounds)",
+    )
+    parser.add_argument(
+        "--skip-silence",
+        action="store_true",
+        help="drop the candidate's leading windows quieter than 30 dB",
+    )
     args = parser.parse_args(argv)
     try:
         ref, ref_rate = read_stereo(args.reference, args.reference_raw_rate)
@@ -103,6 +114,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     ref_loud, ref_zcr = windows(ref, ref_rate)
     cand_loud, cand_zcr = windows(cand, cand_rate)
+    first = int(args.candidate_start_s / WINDOW_S)
+    cand_loud, cand_zcr = cand_loud[first:], cand_zcr[first:]
+    if args.skip_silence:
+        start = next((i for i, v in enumerate(cand_loud) if v > 30.0), 0)
+        cand_loud, cand_zcr = cand_loud[start:], cand_zcr[start:]
+        print(f"skipped {start * WINDOW_S:.2f} s of leading silence")
     max_lag = int(args.max_lag_ms / 1000 / WINDOW_S)
     best = max(
         range(-max_lag, max_lag + 1),

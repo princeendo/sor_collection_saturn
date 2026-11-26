@@ -362,3 +362,16 @@ output rate, skipping silent operators and code that fits the cache, or
 SCSP FM register translation. See
 [EXP-0028](../research/experiments/EXP-0028/README.md).
 
+## D-033 — The SCSP's own FM can play the YM2612 music for about 0.2 refresh of SH-2 time
+
+**Saturn emulator.** Each YM operator maps to one SCSP slot playing a
+short-wave sine loop. Operator stages are six slots apart, so the sound stack
+carries modulators within the sample. Feedback reads the slot's own last two
+outputs. Modulation levels are `MDL` 13 for operators and `FB + 4` for
+feedback. YM pitch, levels and key-scaled rates are converted on the SH-2.
+In Mednafen this took 739 ticks per frame on average (max 1,064), against
+44,703 for software synthesis. For combat-route audio, loudness agreement
+with Genesis Plus GX was r = 0.803 (ymfm r = 0.818). Brightness was 0.542
+(ymfm 0.739). FM alone against ymfm reached loudness 0.912 and brightness
+0.975. See [EXP-0029](../research/experiments/EXP-0029/README.md).
+

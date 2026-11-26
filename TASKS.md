@@ -57,3 +57,7 @@ PORT-001 speed checkpoints continue in [EXP-0027](research/experiments/EXP-0027/
 Unmodified ymfm YM2612 at 53 kHz plus the PSG takes 12.7 refreshes of one
 SH-2 per guest frame, so real-time FM needs a cache-sized lower-rate core or
 SCSP FM translation before the slave SH-2's time is shared out.
+[EXP-0029](research/experiments/EXP-0029/README.md) translates the YM2612
+writes into SCSP FM slots for 0.21 refresh per frame. Its loudness agreement
+with Genesis Plus GX (0.80) is close to ymfm's (0.82), and timbre needs
+calibration.
