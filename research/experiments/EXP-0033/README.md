@@ -86,6 +86,8 @@ ticks per frame in combat, against 763 in EXP-0030.
   - Loudness r against the reference, realigned every 4 s, is 0.74–0.996
     (EXP-0032: 0.75–0.995).
   - Drums and bass agree within 1 ms through combat.
+  - Colin listened to it against the reference and confirmed that it sounds
+    right.
 - **Playable image** (raw `playable.ufMCls`, High WRAM end `0x060F4810`):
   boots with the same loudness envelope as before.
 - The standalone player builds.
