@@ -429,6 +429,70 @@ Mednafen may undercount.
 The EXP-0012 WRAM timing diagnostic no longer builds: `aot_w16` gained a
 cycle argument. It is left for later.
 
+## Result: `SOR1-PROF` on the console
+
+**Saturn hardware.** Colin's photo of the final screen (untracked copy:
+`local/mdrt/exp34/photos/prof-console.jpg`), against Mednafen's
+(`local/mdrt/exp34/raw/prof.V3P8XY/report.png`). One cold boot.
+
+- **Emulation exact:** `WRAM 20D29C91`, `INSNS 29947588`. This is the
+  fourth exact console run in four since the MACH/MACL guard.
+- **Sound CPU:** `SOUND 5351 TRIES 2`, as in every console run.
+
+| Window | Step/F console | Mednafen | Ratio | Max console | Mednafen | Conv/F console | Mednafen | VB / frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| boot | 1,965 | 1,438 | 1.37 | 10,151 | 6,750 | 93 | 73 | 359 / 360 |
+| title | 2,357 | 1,555 | 1.52 | 9,006 | 6,248 | 127 | 73 | 750 / 740 |
+| stage1 | 2,393 | 1,568 | 1.53 | 11,939 | 7,249 | 103 | 62 | 828 / 820 |
+| combat | 2,746 | 1,704 | 1.61 | 6,562 | 4,172 | 160 | 102 | 661 / 660 |
+
+Mednafen kept one VBlank per frame in the three later windows (359, 740,
+820, 660). The profiled build's step time is 82 ticks above `SOR1-BENCH3`'s
+on the console (2,664) and 53 above it in Mednafen (1,651).
+
+Profile slots, ticks per combat frame:
+
+| Slot | Console | Mednafen | Ratio | Extra ticks |
+| --- | ---: | ---: | ---: | ---: |
+| FRAME | 2,653 | 1,635 | 1.62 | 1,018 |
+| RUN | 2,628 | 1,621 | 1.62 | 1,007 |
+| AOT, VDP and sound writes included | 2,419 | 1,493 | 1.62 | 926 |
+| AOT less VDPW and SNDW | 2,234 | 1,341 | 1.67 | 893 |
+| STEP (interpreted) | 93 | 56 | 1.66 | 37 |
+| IDLE | 59 | 36 | 1.64 | 23 |
+| IRQ | 11 | 5 | 2.2 | 6 |
+| VDPW | 147 | 122 | 1.20 | 25 |
+| SOUND (per-frame flush) | 90 | 68 | 1.32 | 22 |
+| SNDW | 38 | 30 | 1.27 | 8 |
+
+"AOT less VDPW and SNDW" assumes both run inside translated code; the few
+made from interpreted instructions are not separated.
+
+- **The translated game code carries the loss.** 893 of the 1,018 extra
+  ticks per combat frame (88%) are in the translated code itself, about
+  114,000 SH-2 cycles per frame.
+- **The console's penalty depends on the kind of code.**
+  - Large code that runs once per frame or per object is 1.6–1.7 times
+    slower than in Mednafen: the translated regions (736 KiB of `.text`),
+    the interpreter (`exec_one` is 8 KiB) and the video conversion
+    (`saturn_video_present` is 5 KiB).
+  - Small routines called many times per frame are 1.2–1.3 times slower:
+    the VDP port writes and the sound callbacks.
+  - The boot window, which is mostly the batch kernels' tight loops, is
+    1.37 times slower.
+- **Supported, not confirmed:** Mednafen undercounts the cost of fetching
+  code that does not stay in the SH-2's 4 KiB cache. The cache is shared by
+  code and data, so the same result would follow if long code runs evict
+  the CPU state and work RAM lines; this run cannot tell the two apart.
+  A uniform bus or clock factor is ruled out by the spread of ratios.
+- **`OVER` is not usable in a paced build.** It counts frames whose step
+  and wait together exceed 3,507 ticks, and a frame shown on time measures
+  3,506–3,508. Mednafen shows more of them (124–266) than the console
+  (14–145).
+- **Headroom.** Step and conversion together take 2,906 of 3,507 ticks in
+  this window (83%), against 1,806 (51%) in Mednafen. The route's combat is
+  light; Colin's play in `SOR1-PLAY3` was heavier and slowed down.
+
 ## Next steps (agreed with Colin, 2026-11-26)
 
 1. **Console profile.** `SOR1-PROF` is on the Satiator card. Photograph its

@@ -545,3 +545,8 @@ runs of the port, with Colin on a Satiator.
   retrying until it runs. Fixed the divergence by saving MACH/MACL around
   BIOS-dispatched SCU interrupts. Three console runs then matched exactly.
 - Next: master SH-2 performance on the console.
+- Colin ran `SOR1-PROF` on the console: emulation exact again, and 88% of
+  the console's extra time is in the translated code itself. Large,
+  once-per-frame code is 1.6–1.7 times slower than in Mednafen, and small
+  hot routines 1.2–1.3 times, which supports a code-fetch (cache) cost that
+  Mednafen undercounts.
