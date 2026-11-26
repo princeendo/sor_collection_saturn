@@ -1932,6 +1932,7 @@ static uint32_t take_irq(m68k_t *cpu, uint64_t at) {
     }
     cpu->pc = read32(cpu, (uint32_t)(24u + level) * 4u);
     cpu->cycles += cyc;
+    cpu->insn_cycles_total += cyc;
     return cyc;
 }
 
@@ -2017,6 +2018,9 @@ static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
     /* Debug builds only: report each instruction start (EXP-0019). */
     if (refresh_check) mdrt_trace_insn(cpu);
 #endif
+    if (cpu->io_cycles == 0u) {
+        cpu->io_halt_cycles = 0u; /* a halt already folded into cycles */
+    }
     uint32_t op_pc = cpu->pc;
     uint16_t op = fetch16(cpu);
     uint32_t cyc = 0u;
@@ -2062,10 +2066,13 @@ static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
     if (!cpu->faulted) {
         cpu->instructions++;
         cpu->cycles += cpu->io_cycles + cyc;
-        cpu->insn_cycles_total += cpu->io_cycles + cyc;
+        uint32_t halted = cpu->io_halt_cycles < cpu->io_cycles
+            ? cpu->io_halt_cycles : cpu->io_cycles;
+        cpu->insn_cycles_total += cpu->io_cycles - halted + cyc;
     }
     uint32_t io = cpu->io_cycles;
     cpu->io_cycles = 0u;
+    cpu->io_halt_cycles = 0u;
     return cyc + refresh + io;
 }
 
@@ -2087,6 +2094,9 @@ void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift) {
         return;
     }
     bulk_skip(cpu, new_now - m68k_now(cpu));
+    if (!cpu->io_in_block) {
+        cpu->io_halt_cycles += (uint32_t)(new_now - m68k_now(cpu));
+    }
     cpu->io_cycles = (uint32_t)(new_now - cpu->cycles);
     if (cpu->io_in_block) {
         cpu->io_refresh_shift = shift;

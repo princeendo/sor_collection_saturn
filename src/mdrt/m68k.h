@@ -80,7 +80,10 @@ struct m68k_s {
      * forward) and bulk_carry the instruction cycles not yet charged.
      * delay_cycles_total counts the refresh delays the interpreter charges
      * in any mode, insn_cycles_total the cycles of the instructions it runs
-     * or skips as idle; translated code updates neither.
+     * or skips as idle and of the interrupts it takes, without halted or
+     * stopped time; translated code updates neither. In a relaxed mode,
+     * delay_cycles_total is 2 * floor(insn_cycles_total / M68K_BULK_PERIOD)
+     * at every settle when no translated code runs.
      */
     uint8_t timing;
     uint64_t bulk_base;
@@ -95,6 +98,8 @@ struct m68k_s {
      * refresh deadline keeps its sub-cycle position (see m68k_refresh_shift).
      */
     uint32_t io_cycles;
+    /* The part of io_cycles the interpreter's current instruction spent halted. */
+    uint32_t io_halt_cycles;
     bool io_in_block;
     /*
      * Results of a translated-code memory access that left the inline work

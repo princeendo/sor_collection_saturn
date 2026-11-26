@@ -472,6 +472,7 @@ static void md_dma_line_update(md_system_t *sys, int32_t cycles) {
     md_dma_update(sys, cycles, false);
     sys->cpu.cycles += sys->cpu.io_cycles;
     sys->cpu.io_cycles = 0u;
+    sys->cpu.io_halt_cycles = 0u;
 }
 
 /*

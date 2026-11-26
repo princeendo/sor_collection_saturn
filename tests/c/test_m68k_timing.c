@@ -42,6 +42,18 @@ static void bus_write32(void *ctx, uint32_t addr, uint32_t val) {
     bus_write16(ctx, addr + 2u, (uint16_t)(val & 0xFFFFu));
 }
 
+/* A word write to HALT_ADDR halts the CPU for HALT_CYCLES (a DMA stand-in). */
+#define HALT_ADDR 0x200u
+#define HALT_CYCLES 1000u
+static m68k_t *g_halt_cpu;
+
+static void bus_write16_halting(void *ctx, uint32_t addr, uint16_t val) {
+    if ((addr & MEM_MASK) == HALT_ADDR && g_halt_cpu != NULL) {
+        m68k_halt_until(g_halt_cpu, m68k_now(g_halt_cpu) + HALT_CYCLES, 0u);
+    }
+    bus_write16(ctx, addr, val);
+}
+
 /* A flat bus whose code from CODE_START on is all NOP (4 cycles). */
 static void setup_nop_cpu(test_bus_t *tb, m68k_t *cpu) {
     memset(tb, 0, sizeof(*tb));
@@ -55,7 +67,7 @@ static void setup_nop_cpu(test_bus_t *tb, m68k_t *cpu) {
         .read16 = bus_read16,
         .read32 = bus_read32,
         .write8 = bus_write8,
-        .write16 = bus_write16,
+        .write16 = bus_write16_halting,
         .write32 = bus_write32,
         .bus_ctx = tb,
     };
@@ -122,6 +134,55 @@ static void test_reset_keeps_timing(void) {
     assert(cpu.timing == M68K_TIMING_BULK);
 }
 
+/*
+ * Time accounting: instruction and interrupt cycles are counted, halted
+ * time is not, and in bulk mode the delay matches the counted time exactly.
+ */
+static void check_accounting(const m68k_t *cpu, uint64_t untimed) {
+    assert(cpu->cycles == cpu->insn_cycles_total + cpu->delay_cycles_total + untimed);
+    if (cpu->timing != M68K_TIMING_EXACT) {
+        assert(cpu->delay_cycles_total == 2u * (cpu->insn_cycles_total / M68K_BULK_PERIOD));
+    }
+}
+
+static void setup_mode_cpu(test_bus_t *tb, m68k_t *cpu, m68k_timing_t mode) {
+    setup_nop_cpu(tb, cpu);
+    cpu->refresh_period = 128u;
+    m68k_set_timing(cpu, mode);
+}
+
+static void test_interrupt_counts_as_cpu_time(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    for (int mode = M68K_TIMING_EXACT; mode <= M68K_TIMING_BULK; mode++) {
+        setup_mode_cpu(&tb, &cpu, (m68k_timing_t)mode);
+        bus_write32(&tb, 31u * 4u, 0x8000u); /* level 7 autovector: NOPs */
+        (void)m68k_run(&cpu, 3001u);
+        m68k_set_irq(&cpu, 7u);
+        (void)m68k_run(&cpu, 3001u);
+        assert(cpu.pc > 0x8000u && cpu.pc < 0x9000u);
+        assert(cpu.insn_cycles_total == 4u * cpu.instructions + 44u);
+        check_accounting(&cpu, 0u);
+    }
+}
+
+static void test_halt_in_bulk_run_is_not_counted(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    for (int mode = M68K_TIMING_EXACT; mode <= M68K_TIMING_BULK; mode++) {
+        setup_mode_cpu(&tb, &cpu, (m68k_timing_t)mode);
+        uint32_t pc = CODE_START + 200u; /* after 100 NOPs */
+        bus_write16(&tb, pc, 0x31C0u);   /* MOVE.W D0,(HALT_ADDR).W: 12 cycles */
+        bus_write16(&tb, pc + 2u, (uint16_t)HALT_ADDR);
+        g_halt_cpu = &cpu;
+        (void)m68k_run(&cpu, 13000u);
+        g_halt_cpu = NULL;
+        assert(cpu.pc > pc);
+        assert(cpu.insn_cycles_total == 4u * (cpu.instructions - 1u) + 12u);
+        check_accounting(&cpu, HALT_CYCLES);
+    }
+}
+
 /* The budget is the least n with n + 2 * floor((n + carry) / PERIOD) >= remaining. */
 static void test_bulk_budget_is_exact(void) {
     static test_bus_t tb;
@@ -149,6 +210,8 @@ int main(void) {
     test_halt_earns_no_delay();
     test_reset_keeps_timing();
     test_bulk_budget_is_exact();
+    test_interrupt_counts_as_cpu_time();
+    test_halt_in_bulk_run_is_not_counted();
     printf("All m68k timing tests passed.\n");
     return 0;
 }
