@@ -1660,6 +1660,13 @@ void m68k_reset(m68k_t *cpu) {
 
 void m68k_set_irq(m68k_t *cpu, uint8_t level) {
     cpu->irq_level = (uint8_t)(level & 7u);
+    if (cpu->timing == M68K_TIMING_TRANSFER && cpu->irq_event == IRQ_EVENT_DELAY) {
+        /*
+         * A delayed request waiting for a test point raises the level the
+         * device raises then, not the one it asked for (EXP-0035).
+         */
+        cpu->irq_delay_level = cpu->irq_level;
+    }
 }
 
 void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn) {
@@ -2063,7 +2070,12 @@ void m68k_service_irq_event(m68k_t *cpu) {
         cpu->irq_event = IRQ_EVENT_NONE;
         if (ev == IRQ_EVENT_CHECK) {
             if (m68k_irq_ready(cpu)) {
-                (void)take_irq(cpu, cpu->irq_event_at);
+                /*
+                 * Exact mode acknowledges at the request's time; the relaxed
+                 * modes at the settled time of the boundary serving it.
+                 */
+                (void)take_irq(cpu, cpu->timing == M68K_TIMING_EXACT
+                                        ? cpu->irq_event_at : cpu->cycles);
                 taken = true;
             }
             continue;

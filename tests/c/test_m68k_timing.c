@@ -295,6 +295,9 @@ static void test_transfer_sr_write_ends_run(void) {
  */
 #define BREAK_ADDR 0x202u
 #define IRQ_ADDR 0x204u
+/* DROP_ADDR drops the level at once; CHECK_ADDR raises 6 and asks for a check. */
+#define DROP_ADDR 0x206u
+#define CHECK_ADDR 0x208u
 static m68k_t *g_event_cpu;
 
 static void bus_write16_events(void *ctx, uint32_t addr, uint16_t val) {
@@ -302,6 +305,11 @@ static void bus_write16_events(void *ctx, uint32_t addr, uint16_t val) {
         g_event_cpu->run_break = true;
     } else if ((addr & MEM_MASK) == IRQ_ADDR) {
         m68k_set_irq_delayed(g_event_cpu, 6u);
+    } else if ((addr & MEM_MASK) == DROP_ADDR) {
+        m68k_set_irq(g_event_cpu, 0u);
+    } else if ((addr & MEM_MASK) == CHECK_ADDR) {
+        m68k_set_irq(g_event_cpu, 6u);
+        m68k_irq_check_now(g_event_cpu);
     }
     bus_write16(ctx, addr, val);
 }
@@ -400,6 +408,85 @@ static void test_transfer_request_before_mask_write_is_not_lost(void) {
     assert(cpu.irq_deferred_lost_total == 0u);
 }
 
+/* Writes a program of words at CODE_START for an event loop CPU. */
+static void put_code(test_bus_t *tb, const uint16_t *words, size_t n) {
+    for (size_t i = 0u; i < n; i++) {
+        bus_write16(tb, CODE_START + 2u * (uint32_t)i, words[i]);
+    }
+}
+
+static void setup_irq_cpu(test_bus_t *tb, m68k_t *cpu, m68k_timing_t mode, uint16_t sr) {
+    setup_event_loop(tb, cpu, mode, IRQ_ADDR);
+    cpu->irq_on_run_only = true;
+    cpu->sr = sr;
+    bus_write32(tb, 30u * 4u, 0x8000u);
+    bus_write16(tb, 0x8000u, 0x60FEu); /* handler: BRA.S self */
+}
+
+/*
+ * With the mask at 7, V-Int is enabled (a delayed request), then disabled
+ * (level 0 at once), then the mask is lowered. The device no longer raises
+ * the level when the request is served, so no mode takes an interrupt; in
+ * the mirror case the level is still raised and the interrupt is taken.
+ */
+static void test_transfer_delayed_request_follows_level(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    static const uint16_t dropped[] = {
+        0x31C0u, IRQ_ADDR, 0x4E71u, 0x31C0u, DROP_ADDR, 0x46FCu, 0x2000u, 0x60FEu,
+    };
+    static const uint16_t raised[] = {
+        0x31C0u, IRQ_ADDR, 0x4E71u, 0x4E71u, 0x46FCu, 0x2000u, 0x60FEu,
+    };
+    for (int mode = M68K_TIMING_EXACT; mode <= M68K_TIMING_TRANSFER; mode++) {
+        setup_irq_cpu(&tb, &cpu, (m68k_timing_t)mode, 0x2700u);
+        put_code(&tb, dropped, sizeof(dropped) / sizeof(dropped[0]));
+        (void)m68k_run(&cpu, 200u);
+        assert(cpu.pc == CODE_START + 14u && cpu.irq_level == 0u);
+        assert((cpu.sr & 0x0700u) == 0u);
+        setup_irq_cpu(&tb, &cpu, (m68k_timing_t)mode, 0x2700u);
+        put_code(&tb, raised, sizeof(raised) / sizeof(raised[0]));
+        (void)m68k_run(&cpu, 200u);
+        assert(cpu.pc == 0x8000u && (cpu.sr & 0x0700u) == 0x0600u);
+    }
+}
+
+/* irq_wait stand-in recording the acknowledge time. */
+static uint64_t g_ack_at;
+static uint32_t irq_wait_record(void *ctx, uint64_t at) {
+    (void)ctx;
+    g_ack_at = at;
+    return 0u;
+}
+
+/*
+ * The acknowledge time of a served request: the request's own time in exact
+ * mode; in the relaxed modes the settled time of the boundary serving it,
+ * which in transfer mode is the test point after two NOPs (EXP-0035).
+ */
+static void test_relaxed_ack_time_is_serving_boundary(void) {
+    static test_bus_t tb;
+    m68k_t cpu;
+    for (uint16_t addr = IRQ_ADDR; addr <= CHECK_ADDR; addr = (uint16_t)(addr + 4u)) {
+        for (int mode = M68K_TIMING_EXACT; mode <= M68K_TIMING_TRANSFER; mode++) {
+            setup_irq_cpu(&tb, &cpu, (m68k_timing_t)mode, 0x2000u);
+            bus_write16(&tb, CODE_START + 2u, addr); /* MOVE, NOP, NOP, BRA */
+            cpu.bus.irq_wait = irq_wait_record;
+            const uint64_t start = cpu.cycles;
+            g_ack_at = UINT64_MAX;
+            (void)m68k_run(&cpu, 1u);
+            assert(cpu.pc == 0x8000u);
+            if (mode == M68K_TIMING_TRANSFER) {
+                assert(g_ack_at == start + 12u + 4u + 4u + 10u);
+            } else if (mode == M68K_TIMING_BULK) {
+                assert(g_ack_at == start + 12u);
+            } else if (addr == CHECK_ADDR) {
+                assert(g_ack_at == cpu.irq_event_at && g_ack_at < start + 12u);
+            }
+        }
+    }
+}
+
 /* A DMA halt inside the late stretch of a run is not lateness. */
 static void test_transfer_lateness_excludes_halt(void) {
     static test_bus_t tb;
@@ -436,6 +523,8 @@ int main(void) {
     test_transfer_counts_lost_irq_request();
     test_transfer_request_before_mask_write_is_not_lost();
     test_transfer_lateness_excludes_halt();
+    test_transfer_delayed_request_follows_level();
+    test_relaxed_ack_time_is_serving_boundary();
     printf("All m68k timing tests passed.\n");
     return 0;
 }

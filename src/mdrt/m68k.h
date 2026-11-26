@@ -132,6 +132,9 @@ struct m68k_s {
      * Transfer timing: instructions translated code has run in the current
      * region call before the one making an out-of-line bus access. Set on
      * those paths only, so bus requests know their instruction; 0 elsewhere.
+     * Translated code keeps it only when built with MDRT_IRQ_LOST (host
+     * builds; m68k_aot.h); without it, irq_deferred_lost_total misjudges
+     * requests raised in translated code and may be incomplete.
      */
     uint32_t aot_insn_index;
     /* Idle-loop fast-forwards the interpreter has taken (not in trace builds). */

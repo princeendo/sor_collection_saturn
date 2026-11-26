@@ -1957,11 +1957,12 @@ class _FnCtx:
 
     def insn_index(self) -> str:
         """Statement publishing the current instruction's index in the
-        region call before a bus access that may raise a request; empty
-        outside transfer timing."""
+        region call before a bus access that may raise a request (compiled
+        only with MDRT_IRQ_LOST, m68k_aot.h); empty outside transfer
+        timing."""
         if self.timing is not Timing.TRANSFER:
             return ""
-        return f"cpu->aot_insn_index = insns + {self.run_index}u; "
+        return f"AOT_INSN_INDEX(insns + {self.run_index}u); "
 
     def label(self) -> int:
         self.serial += 1

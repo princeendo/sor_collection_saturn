@@ -236,7 +236,7 @@ def _run_bulk_harness(
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'src' / 'mdrt'}",
             str(harness_c), str(aot_c),
             str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
@@ -349,8 +349,10 @@ def test_relaxed_interrupt_requests_match_interpreter(
 ) -> None:
     """VDP writes from translated code that raise and drop the V-Int level
     (a delayed interrupt request and a slice break, EXP-0035) end every
-    frame with the interpreter's state. In transfer timing the request waits
-    for the DBRA, which ends the loop's only block."""
+    frame with the interpreter's state. Bulk timing takes V-Int after the
+    NOP that follows the request. In transfer timing the request waits for
+    the DBRA, which ends the loop's only block; V-Int is off again by then,
+    so no interrupt is taken and the request counts as lost."""
     rom = bytearray(_build_synthetic_rom(0x400, [
         0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
         0x3E3C, 0x7FFF,  # MOVE.W #$7FFF,D7
@@ -365,8 +367,11 @@ def test_relaxed_interrupt_requests_match_interpreter(
     struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
     rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
     c_src, _ = generate_aot_c(bytes(rom), max_insns=100, timing=timing)
-    c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
-    _run_bulk_harness(tmp_path, bytes(rom), c_src, [0], ("g_hits_vint",), timing)
+    if timing == "bulk":
+        c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
+        _run_bulk_harness(tmp_path, bytes(rom), c_src, [0], ("g_hits_vint",), timing)
+    else:
+        _run_bulk_harness(tmp_path, bytes(rom), c_src, [0], (), timing, lost_min=1)
 
 
 @pytest.mark.parametrize("timing", ["bulk", "transfer"])
@@ -401,7 +406,7 @@ def test_relaxed_lost_interrupt_requests_match_interpreter(
     c_src, _ = generate_aot_c(
         bytes(rom), seeds=[0x412, 0x426], max_insns=100, timing=timing
     )
-    assert ("aot_insn_index" in c_src) == (timing == "transfer")
+    assert ("AOT_INSN_INDEX" in c_src) == (timing == "transfer")
     _run_bulk_harness(
         tmp_path, bytes(rom), c_src, [0], timing=timing,
         lost_min=1 if timing == "transfer" else 0,

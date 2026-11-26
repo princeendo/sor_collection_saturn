@@ -352,6 +352,18 @@ AOT_READS(aot_r16s, aot_r16_fast, uint16_t, read16)
 AOT_READS(aot_r32s, aot_r32_fast, uint32_t, read32)
 
 /*
+ * Transfer timing: publish the index of the instruction making an
+ * out-of-line bus access, for irq_deferred_lost_total (m68k_t.aot_insn_index).
+ * A diagnostic: host builds define MDRT_IRQ_LOST; elsewhere it compiles away,
+ * keeping the stores out of the cold stubs between hot blocks.
+ */
+#ifdef MDRT_IRQ_LOST
+#define AOT_INSN_INDEX(n) (cpu->aot_insn_index = (n))
+#else
+#define AOT_INSN_INDEX(n) ((void)0)
+#endif
+
+/*
  * After an out-of-line access: adopt its time, and end the block if asked.
  * A zero budget makes the next budget test leave: before the next segment
  * in exact and bulk timing, after the next test point in transfer timing,
@@ -1106,7 +1118,7 @@ AOT_HELPER uint32_t aot_finish(
 AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint32_t insns) {
     cpu->pc = exit_pc;
     cpu->io_refresh_shift = 0u;
-#if AOT_TIMING == 2
+#if AOT_TIMING == 2 && defined(MDRT_IRQ_LOST)
     cpu->aot_insn_index = 0u; /* the interpreter's bus requests see none */
 #endif
     cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles + cyc);

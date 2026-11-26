@@ -31,7 +31,9 @@ if [ "$combat" = 1 ]; then
 fi
 srcs="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
 timing=${TIMING:-exact}
-cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
+# MDRT_IRQ_LOST: translated code reports which instruction raised an
+# interrupt request, so irq_lost compares between the two builds.
+cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt -DMDRT_IRQ_LOST"
 
 cd "$repo_dir"
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp "$rom" "$out_dir/aot_gen.c" \
