@@ -10,8 +10,13 @@ static void test_cycles(void) {
     assert(hwcost_cycles_x100(50000u, 100000u, 0u, false) == 400u);
     assert(hwcost_cycles_x100(50000u, 100000u, 12500u, false) == 300u);
     assert(hwcost_cycles_x100(1u, 1u, 0u, true) == UINT32_MAX);
-    /* Overhead larger than the measurement reads as zero, not a wrapped value. */
-    assert(hwcost_cycles_x100(10u, 100u, 20u, false) == 0u);
+    /* An empty version at or above the measurement is flagged, not shown as 0.00. */
+    assert(hwcost_cycles_x100(10u, 100u, 20u, false) == HWCOST_X100_NEG);
+    assert(hwcost_cycles_x100(20u, 100u, 20u, false) == HWCOST_X100_NEG);
+    assert(hwcost_cycles_x100(21u, 100u, 20u, false) == 8u);
+    /* Overflow wins over a negative difference. */
+    assert(hwcost_cycles_x100(10u, 100u, 20u, true) == HWCOST_X100_OVF);
+    assert(HWCOST_X100_OVF == UINT32_MAX);
     /* Rounded to the nearest hundredth: 1 tick over 3 units is 2.666... */
     assert(hwcost_cycles_x100(1u, 3u, 0u, false) == 267u);
     /* Eight chunks of 60,000 ticks over 16,384 units stay exact in 64 bits. */
@@ -31,6 +36,8 @@ static void test_format(void) {
     assert(length == 22);
     assert(strcmp(line + length - 3, "OVF") == 0);
     assert(strcmp(line, "CODE LO CT         OVF") == 0);
+    assert(hwcost_format(line, sizeof(line), "RD HI HOT", HWCOST_X100_NEG) == 22);
+    assert(strcmp(line, "RD HI HOT          NEG") == 0);
     /* Too small a buffer writes an empty string and reports failure. */
     assert(hwcost_format(line, 22u, "CAL LOOP", 400u) == -1);
     assert(line[0] == '\0');
@@ -45,11 +52,19 @@ static void test_format_raw(void) {
 
 static void test_format_state(void) {
     char line[64];
-    assert(hwcost_format_state(line, sizeof(line), 0x0000u, 0x7EF0u, 0x0002u, 0x0003u, 0x07u) ==
-           36);
-    assert(strcmp(line, "TVMD 0000 7EF0 EDSR 0002 0003 SND 07") == 0);
-    assert(hwcost_format_state(line, 36u, 1u, 2u, 3u, 4u, 5u) == -1);
+    assert(hwcost_format_state(line, sizeof(line), 0x0000u, 0x7EF0u, 0x0002u, 0x0003u, 0x07u,
+                               0x03u) == 37);
+    assert(strcmp(line, "TV 0000 7EF0 ED 0002 0003 SN 07 SS 03") == 0);
+    assert(hwcost_format_state(line, 37u, 1u, 2u, 3u, 4u, 5u, 6u) == -1);
     assert(line[0] == '\0');
+}
+
+static void test_chunk_overflowed(void) {
+    assert(!hwcost_chunk_overflowed(0u, false));
+    assert(!hwcost_chunk_overflowed(HWCOST_OVF_TICKS, false));
+    assert(hwcost_chunk_overflowed(HWCOST_OVF_TICKS + 1u, false));
+    /* A wrapped counter (FTCSR.OVF) overflows whatever the count reads. */
+    assert(hwcost_chunk_overflowed(5u, true));
 }
 
 static void test_code_fill(void) {
@@ -80,6 +95,7 @@ int main(void) {
     test_format();
     test_format_raw();
     test_format_state();
+    test_chunk_overflowed();
     test_code_fill();
     return 0;
 }

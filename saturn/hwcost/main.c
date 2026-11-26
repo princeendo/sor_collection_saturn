@@ -42,21 +42,22 @@ static volatile uint32_t vblanks;
 #define LOW_END (LOW_CODE + 2u * HWCOST_CODE_INSNS)
 
 /* 16,384 reads or 32-bit stores: four chunks of 16 KiB (SEQ), or four
- * chunks that each cover the same 1 KiB 16 times (HOT). */
+ * chunks that each cover the same 1 KiB 16 times (HOT, after one untimed
+ * warm-up chunk so that only hits are timed). */
 #define SEQ(label, fn, base) { label, fn, hwcost_skip, (uintptr_t)(base), SEQ_CHUNK_BYTES, \
     SEQ_CHUNK_BYTES / 64, SEQ_CHUNK_BYTES / 64, 1, DATA_BYTES / SEQ_CHUNK_BYTES, 16384, \
-    HWCOST_CCR_NORMAL }
+    HWCOST_CCR_NORMAL, false }
 #define HOT(label, fn, base) { label, fn, hwcost_skip, (uintptr_t)(base), 0, HOT_BYTES / 64, \
-    HOT_BYTES / 64, 16, 4, 16384, HWCOST_CCR_NORMAL }
+    HOT_BYTES / 64, 16, 4, 16384, HWCOST_CCR_NORMAL, true }
 /* 65,536 byte stores: 16 chunks of 4 KiB. */
 #define SEQ8(label, base) { label, hwcost_wr8, hwcost_skip, (uintptr_t)(base), 0x1000, 256, \
-    256, 1, 16, 65536, HWCOST_CCR_NORMAL }
+    256, 1, 16, 65536, HWCOST_CCR_NORMAL, false }
 /* 16,384 16-bit stores: four chunks of 8 KiB. */
 #define BUS16(label, base) { label, hwcost_wr16, hwcost_skip, (uintptr_t)(base), 0x2000, 256, \
-    256, 1, 4, 16384, HWCOST_CCR_NORMAL }
+    256, 1, 4, 16384, HWCOST_CCR_NORMAL, false }
 /* The 16,384-instruction run, one pass per chunk, against its own rts. */
 #define RUN(label, start, end, passes, base, ccr) { label, FN(start), FN(end), \
-    (uintptr_t)(base), 0, 0, 0, 1, passes, (passes) * HWCOST_CODE_INSNS, ccr }
+    (uintptr_t)(base), 0, 0, 0, 1, passes, (passes) * HWCOST_CODE_INSNS, ccr, false }
 
 static void
 on_vblank_out(void *context)
@@ -108,6 +109,7 @@ main(void)
      * the last row because interrupts stay masked:
      * - sound CPU off: SNDOFF returns once the SMPC clears SF, i.e. the
      *   command has completed; it stays off afterwards.
+     * - slave SH-2 off: SSHOFF, completed the same way; never restarted.
      * - VDP1 idle: vdp1_env_stop() writes PTMR = 0 (no plot trigger) and
      *   ENDR (ends any plot in progress).
      * - VDP2 display off: user_init cleared TVMD.DISP in the SDK's shadow
@@ -117,6 +119,7 @@ main(void)
      *   own wait skips that step when DISP is clear.)
      */
     const uint8_t sndoff = smpc_smc_sndoff_call();
+    const uint8_t sshoff = smpc_smc_sshoff_call();
     vdp1_env_stop();
     for (unsigned i = 0; i < 2; i++) {
         vdp2_sync();
@@ -126,8 +129,8 @@ main(void)
     /* Built at run time: cache-through addresses are not link-time constants. */
     const hwcost_row_t rows[ROWS] = {
         /* Four chunks of 25,000 iterations keep a slow loop clear of OVF. */
-        { "CAL LOOP", hwcost_cal, hwcost_ret, 0, 0, 25000, 0, 1, 4, 100000, HWCOST_CCR_NORMAL },
-        { "CODE HOT", hwcost_add4, hwcost_cal, 0, 0, 4096, 4096, 1, 1, 16384, HWCOST_CCR_NORMAL },
+        { "CAL LOOP", hwcost_cal, hwcost_ret, 0, 0, 25000, 0, 1, 4, 100000, HWCOST_CCR_NORMAL, false },
+        { "CODE HOT", hwcost_add4, hwcost_cal, 0, 0, 4096, 4096, 1, 1, 16384, HWCOST_CCR_NORMAL, true },
         RUN("CODE HI", code_hi, END(code_hi), CODE_PASSES, 0, HWCOST_CCR_NORMAL),
         RUN("CODE HI CT", CT(code_hi), CT(END(code_hi)), 1, 0, HWCOST_CCR_NORMAL),
         RUN("CODE LO", LOW_CODE, LOW_END, CODE_PASSES, 0, HWCOST_CCR_NORMAL),
@@ -168,7 +171,7 @@ main(void)
             result.overhead_ticks, result.max_chunk_ticks);
     }
     hwcost_format_state(state_line, LINE_CAP, tvmd_before, MEMORY_READ(16, VDP2(TVMD)),
-        edsr_before, MEMORY_READ(16, VDP1(EDSR)), sndoff);
+        edsr_before, MEMORY_READ(16, VDP1(EDSR)), sndoff, sshoff);
     cpu_intc_mask_set(mask);
     /* Give VDP1 back the SDK's default environment; the sound CPU stays off. */
     vdp1_env_default_set();

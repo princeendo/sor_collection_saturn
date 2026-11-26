@@ -11,12 +11,21 @@ uint32_t
 hwcost_cycles_x100(uint32_t ticks, uint32_t units, uint32_t overhead_ticks, bool overflowed)
 {
     if (overflowed || units == 0u) {
-        return UINT32_MAX;
+        return HWCOST_X100_OVF;
     }
-    const uint64_t net = ticks > overhead_ticks ? ticks - overhead_ticks : 0u;
+    if (ticks <= overhead_ticks) {
+        return HWCOST_X100_NEG;
+    }
+    const uint64_t net = ticks - overhead_ticks;
     /* One FRT clock/8 tick is 8 SH-2 cycles. */
     const uint64_t value = (net * 800u + units / 2u) / units;
-    return value < UINT32_MAX ? (uint32_t)value : UINT32_MAX - 1u;
+    return value < HWCOST_X100_NEG ? (uint32_t)value : HWCOST_X100_NEG - 1u;
+}
+
+bool
+hwcost_chunk_overflowed(uint32_t ticks, bool counter_wrapped)
+{
+    return counter_wrapped || ticks > HWCOST_OVF_TICKS;
 }
 
 /* Writes v in decimal; returns its length (at most 10). */
@@ -75,11 +84,11 @@ hwcost_format(char *out, size_t cap, const char *label, uint32_t cycles_x100)
 {
     char value[16];
     size_t length;
-    if (cycles_x100 == UINT32_MAX) {
-        value[0] = 'O';
-        value[1] = 'V';
-        value[2] = 'F';
-        length = 3u;
+    if (cycles_x100 == HWCOST_X100_OVF || cycles_x100 == HWCOST_X100_NEG) {
+        const char *marker = cycles_x100 == HWCOST_X100_OVF ? "OVF" : "NEG";
+        for (length = 0; length < 3u; length++) {
+            value[length] = marker[length];
+        }
     } else {
         length = put_uint(value, cycles_x100 / 100u);
         const uint32_t hundredths = cycles_x100 % 100u;
@@ -138,17 +147,19 @@ put_hex(char *out, size_t at, const char *text, uint32_t v, unsigned digits)
 
 int
 hwcost_format_state(char *out, size_t cap, uint16_t tvmd_before, uint16_t tvmd_after,
-                    uint16_t edsr_before, uint16_t edsr_after, uint8_t sndoff)
+                    uint16_t edsr_before, uint16_t edsr_after, uint8_t sndoff,
+                    uint8_t sshoff)
 {
-    enum { LENGTH = 36 };
+    enum { LENGTH = 37 };
     if (cap <= LENGTH) {
         return refuse(out, cap);
     }
-    size_t at = put_hex(out, 0, "TVMD ", tvmd_before, 4u);
+    size_t at = put_hex(out, 0, "TV ", tvmd_before, 4u);
     at = put_hex(out, at, " ", tvmd_after, 4u);
-    at = put_hex(out, at, " EDSR ", edsr_before, 4u);
+    at = put_hex(out, at, " ED ", edsr_before, 4u);
     at = put_hex(out, at, " ", edsr_after, 4u);
-    at = put_hex(out, at, " SND ", sndoff, 2u);
+    at = put_hex(out, at, " SN ", sndoff, 2u);
+    at = put_hex(out, at, " SS ", sshoff, 2u);
     out[at] = '\0';
     return (int)at;
 }
@@ -345,8 +356,17 @@ chunk_ticks(hwcost_fn_t fn, uintptr_t p, uint32_t n, uint32_t calls, bool *overf
     }
     const uint16_t ticks = cpu_frt_count_get();
     const bool wrapped = (MEMORY_READ(8, CPU(FTCSR)) & FTCSR_OVF) != 0u;
-    *overflowed |= wrapped || ticks > HWCOST_OVF_TICKS;
+    *overflowed |= hwcost_chunk_overflowed(ticks, wrapped);
     return ticks;
+}
+
+/* One untimed chunk's worth of calls at the row's first address (HOT rows). */
+static void
+warm_up(bool warm, hwcost_fn_t fn, uintptr_t p, uint32_t n, uint32_t calls)
+{
+    for (uint32_t i = 0; warm && i < calls; i++) {
+        fn(p, n);
+    }
 }
 
 void
@@ -358,11 +378,13 @@ hwcost_measure(const hwcost_row_t *row, hwcost_result_t *result)
 
     *result = (hwcost_result_t){ 0 };
     cpu_cache_purge();
+    warm_up(row->warm, row->empty, row->base, row->empty_n, row->calls);
     for (uint32_t c = 0; c < row->chunks; c++) {
         result->overhead_ticks += chunk_ticks(row->empty, row->base + c * row->chunk_stride,
             row->empty_n, row->calls, &result->overflowed);
     }
     cpu_cache_purge();
+    warm_up(row->warm, row->fn, row->base, row->n, row->calls);
     for (uint32_t c = 0; c < row->chunks; c++) {
         const uint32_t ticks = chunk_ticks(row->fn, row->base + c * row->chunk_stride,
             row->n, row->calls, &result->overflowed);

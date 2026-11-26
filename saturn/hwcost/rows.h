@@ -17,11 +17,20 @@ enum {
     HWCOST_CODE_WORDS = HWCOST_CODE_INSNS + 2,
 };
 
-/* SH-2 cycles x100 per unit, from FRT clock/8 ticks; UINT32_MAX when any chunk overflowed. */
+/* Markers returned by hwcost_cycles_x100 and shown by hwcost_format. */
+#define HWCOST_X100_OVF UINT32_MAX        /* a chunk overflowed: "OVF" */
+#define HWCOST_X100_NEG (UINT32_MAX - 1u) /* empty ticks >= row ticks: "NEG" */
+
+/*
+ * SH-2 cycles x100 per unit, from FRT clock/8 ticks; HWCOST_X100_OVF when any
+ * chunk overflowed, HWCOST_X100_NEG when overhead_ticks >= ticks.
+ */
 uint32_t hwcost_cycles_x100(uint32_t ticks, uint32_t units, uint32_t overhead_ticks, bool overflowed);
+/* A chunk overflows when it reads more than HWCOST_OVF_TICKS or the counter wrapped. */
+bool hwcost_chunk_overflowed(uint32_t ticks, bool counter_wrapped);
 /*
  * The label left-aligned in 12 columns, then the value right-aligned in 10:
- * "CAL LOOP          4.00" or "CODE LO CT         OVF". Returns the length
+ * "CAL LOOP          4.00", or "OVF" / "NEG" for the markers. Returns the length
  * written, or -1 (with an empty string when cap > 0) if out is too small.
  */
 int hwcost_format(char *out, size_t cap, const char *label, uint32_t cycles_x100);
@@ -29,11 +38,13 @@ int hwcost_format(char *out, size_t cap, const char *label, uint32_t cycles_x100
 int hwcost_format_raw(char *out, size_t cap, const char *label, uint32_t ticks,
                       uint32_t overhead_ticks, uint32_t max_chunk_ticks);
 /*
- * The B-bus state line, hex: "TVMD bbbb aaaa EDSR bbbb aaaa SND oo", with
- * each register read before (b) and after (a) the rows, and SNDOFF's OREG31.
+ * The state line, hex: "TV bbbb aaaa ED bbbb aaaa SN oo SS oo": VDP2 TVMD and
+ * VDP1 EDSR read before (b) and after (a) the rows, then OREG31 after the
+ * SNDOFF and SSHOFF commands.
  */
 int hwcost_format_state(char *out, size_t cap, uint16_t tvmd_before, uint16_t tvmd_after,
-                        uint16_t edsr_before, uint16_t edsr_after, uint8_t sndoff);
+                        uint16_t edsr_before, uint16_t edsr_after, uint8_t sndoff,
+                        uint8_t sshoff);
 /*
  * Fill HWCOST_CODE_WORDS words with `add #1,r0`, ending in rts and nop.
  * With mix, every 16th instruction is instead `mov.l @(disp,r4),r1`, the
@@ -55,7 +66,8 @@ typedef enum {
 /*
  * Each chunk c calls fn(base + c * chunk_stride, n) `calls` times, timed as
  * one interval with interrupts masked. The empty version makes the same
- * calls to `empty` with `empty_n`.
+ * calls to `empty` with `empty_n`. With warm, one untimed chunk's worth of
+ * calls (to each) runs after the purge, so the timed chunks see a warm cache.
  */
 typedef struct {
     const char *label;
@@ -69,6 +81,7 @@ typedef struct {
     uint32_t chunks;
     uint32_t units;
     hwcost_ccr_t ccr;
+    bool warm;
 } hwcost_row_t;
 
 typedef struct {
