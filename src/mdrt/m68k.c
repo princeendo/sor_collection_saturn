@@ -2259,6 +2259,8 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
      * target, once seen.
      */
     uint64_t target_at = UINT64_MAX;
+    /* True once translated code has run instructions in this call. */
+    bool aot_ran = false;
     if (bulk) (void)bulk_settle_now(cpu);
     if (cpu->irq_on_run_only) {
         /* Interrupts are sampled when a run starts (see irq_on_run_only). */
@@ -2305,7 +2307,9 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
 #ifdef MDRT_PROFILE
                 const uint64_t prof_hold_insns = cpu->instructions;
 #endif
+                const uint64_t held_insns0 = cpu->instructions;
                 const uint32_t held = m68k_step(cpu);
+                if (aot_ran) cpu->held_insns_total += cpu->instructions - held_insns0;
                 MDRT_PROF_END(prof_hold, MDRT_PROF_STEP);
                 MDRT_PROF_EVENT(MDRT_EV_STEP_INSNS, cpu->instructions - prof_hold_insns);
                 if (held == 0u) break;
@@ -2322,7 +2326,9 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
 #ifdef MDRT_PROFILE
                 const uint64_t prof_aot_insns = cpu->instructions;
 #endif
+                const uint64_t aot_insns0 = cpu->instructions;
                 step = cpu->aot_run(cpu, bulk ? m68k_bulk_budget(cpu, rem) : rem);
+                if (cpu->instructions != aot_insns0) aot_ran = true;
                 MDRT_PROF_END(prof_aot, MDRT_PROF_AOT);
                 MDRT_PROF_EVENT(MDRT_EV_AOT_INSNS, cpu->instructions - prof_aot_insns);
                 if (cpu->irq_event != 0u && !held_to_test_point(cpu)) {

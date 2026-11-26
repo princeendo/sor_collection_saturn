@@ -617,7 +617,9 @@ main(int argc, char **argv)
         printf(", lateness_max=%lu", (unsigned long)sys->cpu.lateness_max);
     }
     if (timing == M68K_TIMING_TRANSFER) {
-        printf(", irq_lost=%llu", (unsigned long long)sys->cpu.irq_deferred_lost_total);
+        printf(", irq_lost=%llu, held=%llu",
+               (unsigned long long)sys->cpu.irq_deferred_lost_total,
+               (unsigned long long)sys->cpu.held_insns_total);
     }
     printf("\n");
 

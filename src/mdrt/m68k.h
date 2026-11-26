@@ -113,6 +113,12 @@ struct m68k_s {
      */
     uint32_t lateness_max;
     /*
+     * Transfer mode: instructions the interpreter stepped to hold at a test
+     * point after translated code had run in the same m68k_run call. Counts
+     * only in a build with translated code.
+     */
+    uint64_t held_insns_total;
+    /*
      * Transfer mode: interrupt requests from bus code (m68k_irq_check_now,
      * m68k_set_irq_delayed) that waited for a test point and took no
      * interrupt there, although honouring them after their own instruction
