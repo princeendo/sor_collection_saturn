@@ -19,6 +19,7 @@ static const uint32_t k_bit32[32] = {
 
 #if defined(__GNUC__) || defined(__clang__)
 typedef uint16_t __attribute__((__may_alias__)) vdp_u16_alias_t;
+typedef uint32_t __attribute__((__may_alias__)) vdp_u32_alias_t;
 #endif
 
 /*
@@ -251,6 +252,44 @@ static void vdp_run_dma_copy(md_vdp_t *vdp) {
     vdp->code &= 0x0Fu;
 }
 
+/* Each aligned pair in a unit-stride fill writes both bytes in reverse
+ * order. Outside the sprite table only the final tile contents matter. */
+static void vdp_fill_tiles(md_vdp_t *vdp, uint8_t byte, uint32_t len) {
+    const uint32_t satb = md_vdp_satb(vdp);
+    const uint32_t sat_size = (vdp->reg[12] & 1u) ? 0x400u : 0x200u;
+    const uint32_t pattern = UINT32_C(0x01010101) * byte;
+    uint32_t addr = vdp->addr;
+    while (len != 0u) {
+        if ((addr & 31u) == 0u && len >= 32u && addr - satb >= sat_size) {
+            uint8_t *p = vdp->vram + addr;
+            uint32_t diff = 0u;
+#if defined(__GNUC__) || defined(__clang__)
+            if (((uintptr_t)p & 3u) == 0u) {
+                vdp_u32_alias_t *words = (vdp_u32_alias_t *)(void *)p;
+                for (unsigned k = 0; k < 8u; k++) diff |= words[k] ^ pattern;
+            } else
+#endif
+            {
+                for (unsigned k = 0; k < 32u; k++) diff |= p[k] ^ byte;
+            }
+            if (diff != 0u) {
+                memset(p, byte, 32u);
+                vdp->dirty_tiles[addr >> 10] |= k_bit32[(addr >> 5) & 31u];
+            }
+            addr = (uint16_t)(addr + 32u);
+            len -= 32u;
+        } else {
+            uint32_t dst = addr ^ 1u;
+            bool changed = vdp->vram[dst] != byte;
+            vdp->vram[dst] = byte;
+            vdp_mark_vram_word(vdp, addr & 0xFFFEu, changed);
+            addr = (uint16_t)(addr + 1u);
+            len--;
+        }
+    }
+    vdp->addr = (uint16_t)addr;
+}
+
 static void vdp_run_dma_fill(md_vdp_t *vdp, uint16_t val) {
     uint32_t len = ((uint32_t)vdp->reg[20] << 8) | vdp->reg[19];
     uint8_t fill_byte = (uint8_t)(val >> 8);
@@ -263,7 +302,9 @@ static void vdp_run_dma_fill(md_vdp_t *vdp, uint16_t val) {
     vdp->dma_started_len = len;
 
     vdp_write_target16(vdp, val);
-    if ((vdp->code & 0x0Fu) == 0x01u) {
+    if ((vdp->code & 0x0Fu) == 0x01u && vdp->reg[15] == 1u) {
+        vdp_fill_tiles(vdp, fill_byte, len);
+    } else if ((vdp->code & 0x0Fu) == 0x01u) {
         for (uint32_t i = 0; i < len; i++) {
             uint16_t dst = (uint16_t)(vdp->addr ^ 1u);
             const bool changed = vdp->vram[dst] != fill_byte;

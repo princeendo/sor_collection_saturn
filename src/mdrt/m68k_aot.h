@@ -868,6 +868,18 @@ static inline void aot_trace(m68k_t *cpu, uint32_t pc, uint32_t cyc) {
         }                                          \
     } while (0)
 
+/* Fixed instruction path shorter than one refresh interval. The table
+ * maps a due phase to the instruction fetch that first reaches it. */
+#define AOT_PATH(table, last, cost)                         \
+    do {                                                    \
+        if (cyc + (last) >= rdl) {                          \
+            uint32_t phase = rdl > cyc ? rdl - cyc : 0u;   \
+            rdl = cyc + (table)[phase] + 128u;              \
+            cyc += 2u;                                      \
+        }                                                   \
+        cyc += (cost);                                      \
+    } while (0)
+
 /*
  * Cold path of the per-instruction check (cyc >= lim, lim = min(budget,
  * rdl)) once the budget check has passed: charge a due refresh, then

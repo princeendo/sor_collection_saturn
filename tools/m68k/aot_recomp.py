@@ -9,6 +9,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from tools.m68k.aot_kernels import Kernels
 from tools.m68k.aot_loops import checksum_loop, emit_checksum_loop, timing_table
 
 EA_ALLOW_DN = 1 << 0
@@ -2105,7 +2106,7 @@ def build_regions(blocks: list[BasicBlock], max_insns: int = MAX_REGION_INSNS) -
     return regions
 
 
-def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int]) -> list[str]:
+def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int], kernels: Kernels) -> list[str]:
     out: list[str] = []
     in_region = {blocks[bi].entry_pc for bi in members}
     for bi in members:
@@ -2135,6 +2136,7 @@ def _emit_region_fn(rid: int, blocks: list[BasicBlock], members: list[int]) -> l
     for bi in members:
         block = blocks[bi]
         body.append(f"blk_{block.entry_pc:06x}:")
+        body.extend(kernels.emit(block.entry_pc, in_region))
         checksum = checksum_loop([insn.op for insn in block.insns])
         if checksum is not None:
             body.extend(emit_checksum_loop(checksum))
@@ -2315,10 +2317,13 @@ def generate_aot_c(
         ]
     )
 
+    kernels = Kernels(rom_data)
+    declarations_at = len(lines)
     for rid, members in enumerate(regions):
-        lines.extend(_emit_region_fn(rid, blocks, members))
+        lines.extend(_emit_region_fn(rid, blocks, members, kernels))
         lines.append("")
 
+    lines[declarations_at:declarations_at] = kernels.declarations()
     lines.append("static const aot_region_fn k_regions[] = {")
     for rid in range(len(regions)):
         lines.append(f"    rgn_{rid},")

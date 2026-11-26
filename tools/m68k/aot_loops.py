@@ -24,7 +24,7 @@ def timing_table(name: str, costs: Sequence[int]) -> list[str]:
         rows.append(f"{{{elapsed}u, {deadline}u}}")
     return [
         f"static const uint16_t {name}[129][2] = {{",
-        *["    " + ", ".join(rows[i:i + 8]) + "," for i in range(0, 129, 8)],
+        *["    " + ", ".join(rows[i : i + 8]) + "," for i in range(0, 129, 8)],
         "};",
     ]
 

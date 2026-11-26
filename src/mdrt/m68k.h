@@ -36,6 +36,8 @@ typedef struct {
     const uint8_t *fast_rom;
     uint32_t fast_rom_size;
     uint8_t *fast_wram;
+    /* Optional direct device paths for translated Mega Drive code. */
+    struct md_system_t *fast_md;
 } m68k_bus_t;
 
 typedef struct m68k_s m68k_t;

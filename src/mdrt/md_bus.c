@@ -789,6 +789,7 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
     bus.fast_rom = rom;
     bus.fast_rom_size = rom_size;
     bus.fast_wram = sys->wram;
+    bus.fast_md = sys;
 
     m68k_init(&sys->cpu, &bus);
     sys->cpu.refresh_period = MD_REFRESH_PERIOD;
