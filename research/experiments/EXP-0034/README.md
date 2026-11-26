@@ -396,3 +396,35 @@ drifted off and the slowdown became very noticeable.
   pacing jumps.
 - The remaining problem is master SH-2 speed on the console: Mednafen
   underestimates its cost per frame by about 60%.
+
+## Profiling bench
+
+`SOR1-PROF` (`build/hardware-check/SOR1-PROF`, BIN SHA-256
+`adc07fa972060d207f58d7e3d31d77b3cbdf19faa5402a0420f4a565b87d6aba`) is
+the route benchmark built with `MDRT_PROFILE=1`. Two slots are new:
+- `SOUND`: the port's per-frame sound flush;
+- `SNDW`: its sound write callback, inside `RUN`.
+
+The final screen shows ticks per frame for the combat window.
+
+In Mednafen (raw `local/mdrt/exp34/raw/prof.V3P8XY`):
+
+| Slot | Ticks per combat frame |
+| --- | ---: |
+| FRAME (`md_system_step_frame`) | 1,635 |
+| RUN (`m68k_run`) | 1,621 |
+| AOT (translated code, VDP and sound writes included) | 1,493 |
+| VDPW (VDP port writes) | 122 |
+| STEP (interpreted) | 56 |
+| IDLE | 36 |
+| IRQ | 5 |
+| SOUND | 68 |
+| SNDW | 30 |
+
+About 90% of a combat frame is the game's own code, translated to SH-2.
+That code is 736 KiB of `.text`, against the SH-2's 4 KiB cache. The first
+suspect for the console's extra 60% is instruction cache misses, which
+Mednafen may undercount.
+
+The EXP-0012 WRAM timing diagnostic no longer builds: `aot_w16` gained a
+cycle argument. It is left for later.

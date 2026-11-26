@@ -16,6 +16,8 @@ enum {
     MDRT_PROF_STEP,    /* interpreted instructions */
     MDRT_PROF_IRQ,     /* interrupt entry */
     MDRT_PROF_VDPW,    /* VDP port writes, including DMA they start */
+    MDRT_PROF_SOUND,   /* the Saturn port's per-frame sound flush (EXP-0034) */
+    MDRT_PROF_SNDW,    /* the Saturn port's sound write callback, inside RUN */
     MDRT_PROF_SLOTS
 };
 

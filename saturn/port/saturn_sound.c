@@ -2,6 +2,7 @@
 
 #include <yaul.h>
 
+#include "mdrt_profile.h"
 #include "ym_scsp.h"
 
 enum {
@@ -67,7 +68,19 @@ io_wait_sample(void *ctx)
 }
 
 static void
+sound_write_body(void *ctx, uint8_t port, uint8_t value);
+
+/* Profiled builds time each sound write (EXP-0034). */
+static void
 sound_write(void *ctx, uint8_t port, uint8_t value)
+{
+    MDRT_PROF_BEGIN(prof);
+    sound_write_body(ctx, port, value);
+    MDRT_PROF_END(prof, MDRT_PROF_SNDW);
+}
+
+static void
+sound_write_body(void *ctx, uint8_t port, uint8_t value)
 {
     const md_system_t *const sys = (const md_system_t *)ctx;
     const int64_t at = md_system_frame_mclk(sys);

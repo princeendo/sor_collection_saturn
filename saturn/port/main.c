@@ -511,7 +511,9 @@ bench_run(md_system_t *sys)
             const uint32_t t0 = bench_ticks();
             md_system_step_frame(sys);
 #if PORT_SOUND
+            MDRT_PROF_BEGIN(prof_sound);
             saturn_sound_frame(sys);
+            MDRT_PROF_END(prof_sound, MDRT_PROF_SOUND);
 #endif
             const uint32_t t1 = bench_ticks();
             const uint16_t f1 = cpu_frt_count_get();
@@ -631,15 +633,21 @@ bench_run(md_system_t *sys)
     }
 #ifdef MDRT_PROFILE
     static const char *const k_names[MDRT_PROF_SLOTS] = {
-        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW " };
-    /* Profile counters cover the Stage 1 window only (reset at frame 1100). */
+        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW ", "SOUND", "SNDW " };
+    /* Profile counters cover the last window only (reset as it starts). */
     const uint32_t stage_frames = windows[BENCH_WINDOWS - 1].frames ? windows[BENCH_WINDOWS - 1].frames : 1u;
-    dbgio_printf("\n  LAST WINDOW   TICKS/F   CALLS/F\n");
+    dbgio_printf("  LAST WINDOW TICKS/F CALLS/F\n");
     for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
-        dbgio_printf("  %s %8lu %8lu\n", k_names[i],
+        dbgio_printf("  %s %7lu %7lu\n", k_names[i],
             (unsigned long)(mdrt_profile.ticks[i] / stage_frames),
             (unsigned long)(mdrt_profile.count[i] / stage_frames));
     }
+#endif
+#ifdef MDRT_PROFILE
+    /* One line: the profile fills the screen. */
+    dbgio_printf("  WRAM %08lX INSNS %lu\n", (unsigned long)bench_hash(UINT32_C(2166136261), wram,
+        MD_WRAM_SIZE), (unsigned long)sys->cpu.instructions);
+    if (0)
 #endif
     dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n"
         "  TILES BAD %lu  VSEQ %08lX\n",
@@ -651,8 +659,13 @@ bench_run(md_system_t *sys)
     {
         uint16_t st[SATURN_SOUND_STATUS_WORDS];
         saturn_sound_status(st);
+#ifdef MDRT_PROFILE
+        /* One line: the profile fills the screen. */
+        dbgio_printf("  SOUND %04X TRIES %u\n", st[0], s_sound_tries);
+#else
         dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X\n  RQ %03X/%03X\n  DQ %02X/%02X\n",
             st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5]);
+#endif
         saturn_sound_stop(); /* the ring would otherwise loop its last 93 ms */
     }
 #endif
