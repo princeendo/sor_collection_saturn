@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "m68k.h"
+#include "md_dac.h"
 #include "ym_scsp.h"
 
 /* Recording backend: the SCSP register file and sound RAM as plain arrays. */
@@ -18,9 +19,14 @@ static unsigned g_key_executes;
 /* The sequencer's layout in sound RAM (tools/audio/scsp_seq68k.py). */
 enum {
     SEQ_CONTROL = 0x0F00, SEQ_QUEUE = 0x11000, SEQ_ENTRIES = 1024,
-    DAC_RING = 0x2000, DAC_QUEUE = 0x0800, DAC_ENTRIES = 512,
-    DAC_WRITE = SEQ_CONTROL + 8, DAC_READ = SEQ_CONTROL + 10,
-    DAC_FILLED = SEQ_CONTROL + 12, DAC_HELD = SEQ_CONTROL + 16,
+    DAC_RING = 0x16000, DAC_QUEUE = 0x13000, DAC_ENTRIES = 256, MIRROR = 0x14000,
+    DAC_WRITE = SEQ_CONTROL + 8, DAC_READ = SEQ_CONTROL + 10, STATE = 0x0F40,
+};
+/* The DAC player's state (word offsets from STATE). */
+enum {
+    S_ACTIVE = 0, S_POS = 2, S_NEXT = 4, S_REPEAT = 6, S_VALUE = 8, S_DELTA = 10,
+    S_PATH = 12, S_FIRST = 14, S_FILLED = 16, S_HELD = 18, S_PTR = 20, S_TIME = 24,
+    S_END = 28, S_PERIODS = 32, S_LUT = 64, S_SIZE = 120,
 };
 
 static void rec_reg16(void *ctx, uint32_t offset, uint16_t value)
@@ -72,43 +78,212 @@ static void rec_wait(void *ctx)
     g_waits++;
 }
 
-/* One DAC run as the 68000 program applies it, on `ring`; `filled` is a
- * ring offset. */
-static void dac_apply(uint8_t *ring, uint16_t *filled, uint8_t *held, uint16_t word)
+/*
+ * A reference of the 68000 DAC sample player in C, on the same sound RAM
+ * state, step for step (tools/audio/scsp_seq68k.py; md_dac.c's model).
+ */
+static uint16_t stw(unsigned o) { return be16(STATE + o); }
+static void stw_set(unsigned o, uint16_t v) { put_be16(STATE + o, v); }
+static uint32_t stl(unsigned o) { return ((uint32_t)stw(o) << 16) | stw(o + 2u); }
+static void stl_set(unsigned o, uint32_t v)
 {
-    const unsigned count = word >> 8;
-    if (count == 0xFFu) {
-        *filled = (uint16_t)((*filled - (word & 0xFFu)) & 0xFFFu);
+    stw_set(o, (uint16_t)(v >> 16));
+    stw_set(o + 2u, (uint16_t)v);
+}
+
+static const uint16_t k_base_t[7] = { 219, 242, 218, 194, 294, 266, 238 };
+enum { P_H, P_L, P_H0F, P_L0F, P_H0R, P_L0R, P_NONE };
+enum { K24 = 206695 };
+
+static unsigned base_index(unsigned prev, unsigned next)
+{
+    if (next == P_H0R || next == P_L0R) {
+        return 0u;
+    }
+    const bool prev_low = prev == P_L || prev == P_L0F || prev == P_L0R;
+    const bool prev_repeat = prev != P_H && prev != P_L;
+    const bool first_repeat = next == P_H0F || next == P_L0F;
+    if (!prev_low) {
+        return prev_repeat ? (first_repeat ? 1u : 2u) : (first_repeat ? 2u : 3u);
+    }
+    return prev_repeat ? (first_repeat ? 4u : 5u) : (first_repeat ? 5u : 6u);
+}
+
+/* Writes the reference emitted: ring sample and value (for test_player_*). */
+static uint32_t g_ref_log_count;
+static uint16_t g_ref_log_at[65536];
+static uint8_t g_ref_log_value[65536];
+static uint16_t g_ref_log_play[65536];
+static uint16_t g_ref_plays; /* plays started */
+
+static void ref_fill_to(uint16_t target, uint8_t held)
+{
+    const int16_t n = (int16_t)(uint16_t)(target - stw(S_FILLED));
+    if (n <= 0) {
         return;
     }
-    for (unsigned i = 0; i < count; i++) {
-        ring[*filled] = *held;
-        *filled = (uint16_t)((*filled + 1u) & 0xFFFu);
+    const uint16_t at = stw(S_FILLED);
+    for (int i = 0; i < n; i++) {
+        g_ram[DAC_RING + ((at + (unsigned)i) & 0xFFFu)] = held;
     }
-    *held = (uint8_t)word;
+    stw_set(S_FILLED, target);
+}
+
+/* Period offset in the state block between paths (NONE: the zero period). */
+static unsigned period_at(unsigned prev, unsigned next)
+{
+    return S_PERIODS + 4u * (prev == P_NONE ? 7u : base_index(prev, next));
+}
+
+/* Steps the release resumes at (S_NEXT). */
+enum { STEP_H, STEP_HR, STEP_L, STEP_LR };
+
+/* One pass over the DAC queue; false when it is empty. */
+static bool ref_dac_pass(void)
+{
+    const uint16_t read = be16(DAC_READ);
+    if (read == be16(DAC_WRITE)) {
+        return false;
+    }
+    const uint32_t e = DAC_QUEUE + 16u * read;
+    const uint8_t op = g_ram[e];
+    const uint8_t arg = g_ram[e + 1u];
+    const uint16_t target = be16(e + 8u);
+    const uint32_t time = ((uint32_t)be16(e + 8u) << 16) | be16(e + 10u);
+    if (op == 1u) {
+        if (stw(S_ACTIVE) != 0u) {
+            uint32_t t = stl(S_TIME);
+            uint8_t value = (uint8_t)stw(S_VALUE);
+            uint8_t held = (uint8_t)stw(S_HELD);
+            unsigned prev = stw(S_PATH) / 8u;
+            uint16_t pos = stw(S_POS);
+            unsigned step = stw(S_NEXT);
+            bool emit = true;
+            if (stw(S_FIRST) != 0u) {
+                stw_set(S_FIRST, 0u);
+                prev = P_NONE;
+                step = STEP_H;
+                emit = false;
+            }
+            enum { GO, BUDGET, STOP, ENDED } how = GO;
+            for (unsigned k = 0; how == GO; emit = true) {
+                if (emit) {
+                    if ((int32_t)(t - ((uint32_t)target << 16)) >= 0) {
+                        how = STOP;
+                        break;
+                    }
+                    ref_fill_to((uint16_t)(t >> 16), held);
+                    held = (uint8_t)(value ^ 0x80u);
+                    if (g_ref_log_count < 65536u) {
+                        g_ref_log_at[g_ref_log_count] = (uint16_t)(t >> 16);
+                        g_ref_log_value[g_ref_log_count] = value;
+                        g_ref_log_play[g_ref_log_count] = g_ref_plays;
+                        g_ref_log_count++;
+                    }
+                }
+                /* Decode the next write. */
+                unsigned path;
+                unsigned then;
+                if ((step == STEP_HR || step == STEP_LR) && stw(S_REPEAT) != 0u) {
+                    stw_set(S_REPEAT, (uint16_t)(stw(S_REPEAT) - 1u));
+                    path = step == STEP_HR ? P_H0R : P_L0R;
+                    then = step;
+                } else {
+                    const bool high = step == STEP_H || step == STEP_LR;
+                    if (high && MIRROR + pos >= stl(S_END)) {
+                        how = ENDED;
+                        break;
+                    }
+                    const uint8_t byte = g_ram[MIRROR + pos];
+                    const uint8_t nibble = high ? (uint8_t)(byte >> 4) : (uint8_t)(byte & 0x0Fu);
+                    if (!high) {
+                        pos++;
+                    }
+                    if (nibble != 0u) {
+                        stw_set(S_DELTA, g_ram[MIRROR + stw(S_PTR) + nibble]);
+                        path = high ? P_H : P_L;
+                        then = high ? STEP_L : STEP_H;
+                    } else {
+                        unsigned repeats = g_ram[MIRROR + stw(S_PTR)];
+                        if (repeats == 0u) {
+                            repeats = 256u;
+                        }
+                        stw_set(S_REPEAT, (uint16_t)(repeats - 1u));
+                        path = high ? P_H0F : P_L0F;
+                        then = high ? STEP_HR : STEP_LR;
+                    }
+                }
+                value = (uint8_t)(value + stw(S_DELTA));
+                t += stl(period_at(prev, path));
+                prev = path;
+                step = then;
+                if (++k == 32u) {
+                    how = BUDGET;
+                }
+            }
+            if (how == ENDED) {
+                stw_set(S_ACTIVE, 0u);
+            }
+            stl_set(S_TIME, t);
+            stw_set(S_VALUE, value);
+            stw_set(S_HELD, held);
+            stw_set(S_PATH, (uint16_t)(prev * 8u));
+            stw_set(S_POS, pos);
+            if (how != ENDED) {
+                stw_set(S_NEXT, (uint16_t)step);
+            }
+            if (how == BUDGET) {
+                return true; /* resumed on the next pass */
+            }
+        }
+        ref_fill_to(target, (uint8_t)stw(S_HELD));
+    } else if (op == 2u) {
+        uint32_t start = time;
+        if (stw(S_ACTIVE) != 0u && (int32_t)(stl(S_TIME) - start) > 0) {
+            start = stl(S_TIME);
+        }
+        start += (1060u * K24) >> 8;
+        stw_set(S_ACTIVE, 0u);
+        if (arg != 0u) {
+            stl_set(S_TIME, start);
+            stw_set(S_PTR, be16(e + 2u));
+            stw_set(S_POS, (uint16_t)(be16(e + 2u) + 16u));
+            stl_set(S_END, MIRROR + be16(e + 4u));
+            stw_set(S_REPEAT, 0u);
+            stw_set(S_VALUE, 0x80u);
+            stw_set(S_FIRST, 1u);
+            const uint32_t delay = be16(e + 6u);
+            for (unsigned i = 0; i < 7u; i++) {
+                const uint32_t t = k_base_t[i] + 13u * delay;
+                stl_set(S_PERIODS + 4u * i, (t * K24) >> 8);
+            }
+            stl_set(S_PERIODS + 28u, 0u);
+            stw_set(S_ACTIVE, 1u);
+            g_ref_plays++;
+        }
+    } else if (op == 3u) {
+        const int32_t d = (int32_t)time;
+        stl_set(S_TIME, stl(S_TIME) + ((uint32_t)d << 16));
+        if (d < 0) {
+            stw_set(S_FILLED, (uint16_t)(stw(S_FILLED) + (uint16_t)d));
+        }
+    } else {
+        ref_fill_to(target, (uint8_t)stw(S_HELD));
+        stw_set(S_HELD, (uint8_t)(arg ^ 0x80u));
+    }
+    put_be16(DAC_READ, (uint16_t)((read + 1u) & (DAC_ENTRIES - 1u)));
+    return true;
 }
 
 /*
- * A reference sequencer in C: publish the time, apply every queued DAC
- * event, then the register entries due by `now`, as the 68000 program does
- * (busy-waits count as g_waits).
+ * A reference sequencer in C: publish the time, play every queued DAC
+ * entry, then apply the register entries due by `now`, as the 68000 program
+ * does (busy-waits count as g_waits).
  */
 static void seq_drain(uint32_t now)
 {
-    uint16_t dac_read = be16(DAC_READ);
-    uint16_t filled = (uint16_t)(be16(DAC_FILLED) - DAC_RING);
-    uint8_t held = g_ram[DAC_HELD + 1u];
-    while (dac_read != be16(DAC_WRITE)) {
-        dac_apply(g_ram + DAC_RING, &filled, &held, be16(dac_read));
-        dac_read = (uint16_t)(dac_read + 2u);
-        if (dac_read == DAC_QUEUE + 2u * DAC_ENTRIES) {
-            dac_read = DAC_QUEUE;
-        }
+    while (ref_dac_pass()) {
     }
-    put_be16(DAC_READ, dac_read);
-    put_be16(DAC_FILLED, (uint16_t)(DAC_RING + filled));
-    g_ram[DAC_HELD + 1u] = held;
-
     put_be16(SEQ_CONTROL + 4u, (uint16_t)now);
     uint16_t read = be16(SEQ_CONTROL + 2u);
     while (read != be16(SEQ_CONTROL)) {
@@ -125,6 +300,53 @@ static void seq_drain(uint32_t now)
         read = (uint16_t)((read + 1u) & (SEQ_ENTRIES - 1u));
         put_be16(SEQ_CONTROL + 2u, read);
     }
+}
+
+/* Z80 RAM with the driver's sample table and three samples: 0x81 (repeats
+ * of 256, delay 3), 0x82 (repeats of 4, delay 1, as the game's busiest),
+ * 0x83 zero-length. */
+static uint8_t g_zram[MD_DAC_ZRAM_SIZE];
+
+static void make_zram(void)
+{
+    memset(g_zram, 0, sizeof(g_zram));
+    static const struct { uint16_t ptr, len; uint8_t delay, repeats; } k_samples[3] = {
+        { 0x0400, 16 + 1200, 3, 0 }, { 0x0A00, 16 + 700, 1, 4 }, { 0x0D00, 0, 0, 0 },
+    };
+    uint32_t seed = 7u;
+    for (unsigned k = 0; k < 3u; k++) {
+        const uint32_t entry = 0x019Bu + 5u * k;
+        g_zram[entry] = (uint8_t)k_samples[k].ptr;
+        g_zram[entry + 1u] = (uint8_t)(k_samples[k].ptr >> 8);
+        g_zram[entry + 2u] = (uint8_t)k_samples[k].len;
+        g_zram[entry + 3u] = (uint8_t)(k_samples[k].len >> 8);
+        g_zram[entry + 4u] = k_samples[k].delay;
+        uint8_t *const table = g_zram + k_samples[k].ptr;
+        table[0] = k_samples[k].repeats;
+        for (unsigned n = 1; n < 16u; n++) {
+            table[n] = (uint8_t)(n < 8u ? n * 5u : 256u - (n - 7u) * 5u);
+        }
+        for (unsigned i = 16; i < k_samples[k].len; i++) {
+            seed = seed * 1103515245u + 12345u;
+            uint8_t byte = (uint8_t)(seed >> 16);
+            if ((seed >> 28) == 0u) {
+                byte &= 0x0Fu; /* a zero nibble: repeats */
+            }
+            table[i] = byte;
+        }
+    }
+}
+
+/* Post a request to the DAC player as the port does (saturn_sound.c). */
+static void play(ym_scsp_t *s, uint32_t frame_mclk, uint8_t request)
+{
+    uint16_t ptr = 0u;
+    uint16_t len = 0u;
+    uint8_t delay = 0u;
+    if (!md_dac_sample(g_zram, request, &ptr, &len, &delay)) {
+        len = 0u;
+    }
+    ym_scsp_dac_play(s, frame_mclk, g_zram, ptr, len, delay);
 }
 
 static uint16_t slot_reg(unsigned slot, unsigned word)
@@ -265,8 +487,8 @@ static void test_algorithm_feedback_keys_and_dac(void)
     uint32_t c0 = 0u;
     uint32_t cc0 = 0u;
     for (unsigned i = 0; i < YM_SCSP_DAC_RING; i++) {
-        c0 += g_ram[0x2000 + i] == 0x00u;
-        cc0 += g_ram[0x2000 + i] == 0x40u;
+        c0 += g_ram[DAC_RING + i] == 0x00u;
+        cc0 += g_ram[DAC_RING + i] == 0x40u;
     }
     assert(cc0 > 600u && c0 > 0u);
 }
@@ -299,7 +521,7 @@ static void test_dac_lead_is_paced_by_the_sequencer_clock(void)
              * newest sample is the held value just written. */
             if (phase < 3u) {
                 const uint32_t last = (s.dac_filled - 1u) & (YM_SCSP_DAC_RING - 1u);
-                assert(g_ram[0x2000 + last] == (uint8_t)f);
+                assert(g_ram[DAC_RING + last] == (uint8_t)f);
             }
         }
     }
@@ -334,73 +556,97 @@ static void test_dac_drift_is_steered_gradually(void)
     }
 }
 
-/* One run of DAC traffic: per-sample calls, or batches of up to 32. The
- * ring the reference sequencer fills is returned in `ring`. */
-static void dac_traffic(bool batched, uint8_t *ring, uint32_t *filled, uint16_t *write)
+/* A request schedule (frame, master clocks into it, request) with plays
+ * cut short by later requests, a stop and an unsupported request. */
+static const struct { unsigned frame; uint32_t mclk; uint8_t request; } k_plays[] = {
+    { 2, 100000, 0x81 }, { 8, 300000, 0x82 }, { 11, 50000, 0x83 }, { 15, 700000, 0x81 },
+    { 24, 10000, 0x90 }, { 26, 400000, 0x82 }, { 28, 890000, 0x81 },
+};
+enum { FRAME_MCLK = 262 * 3420, PLAY_FRAMES = 45 };
+
+/*
+ * The player reproduces md_dac's writes: the same values, each within two
+ * ring samples of its master-clock time (EXP-0033). Pacing is held still:
+ * the published time keeps the lead at its target.
+ */
+static void test_player_matches_md_dac(void)
 {
     static ym_scsp_t s;
+    static md_dac_t dac;
     const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
     memset(g_ram, 0, sizeof(g_ram));
+    make_zram();
     ym_scsp_init(&s, &io);
     seq_drain(0u);
-    uint32_t seed = 12345u;
-    uint32_t now = 0u;
-    for (unsigned f = 0; f < 120u; f++) {
-        if (f == 3u) {
-            ym(&s, 0, 0x2B, 0x80);
-        } else if (f == 50u || f == 52u) {
-            ym(&s, 0, 0x2B, f == 50u ? 0x00 : 0x80);
+    md_dac_init(&dac);
+    ym(&s, 0, 0x2B, 0x80);
+    g_ref_log_count = 0u;
+    g_ref_plays = 0u;
+    static md_dac_write_t writes[65536];
+    size_t n_writes = 0u;
+    unsigned next = 0u;
+    uint32_t ym_end = 0u;
+    uint32_t rem = 0u;
+    for (unsigned f = 0; f < PLAY_FRAMES; f++) {
+        while (next < sizeof(k_plays) / sizeof(k_plays[0]) && k_plays[next].frame == f) {
+            md_dac_request(&dac, g_zram, k_plays[next].request,
+                (int64_t)f * FRAME_MCLK + k_plays[next].mclk);
+            play(&s, k_plays[next].mclk, k_plays[next].request);
+            next++;
         }
-        /* Busy frames, sparse frames (long runs) and repeated values. */
-        const unsigned n = (f % 10u == 7u) ? 2u : 150u + (f % 90u);
-        ym_scsp_dac_t batch[32];
-        unsigned k = 0;
-        for (unsigned i = 0; i < n; i++) {
-            seed = seed * 1103515245u + 12345u;
-            const uint32_t ym = f * 889u + (889u * i) / n;
-            const uint8_t value = (seed >> 24) < 40u ? 0x80u : (uint8_t)(seed >> 16);
-            if (!batched) {
-                ym_scsp_dac(&s, ym, value);
-                continue;
-            }
-            batch[k].ym_sample = ym;
-            batch[k].value = value;
-            if (++k == 32u) {
-                ym_scsp_dacs(&s, batch, k);
-                k = 0;
-            }
-        }
-        if (batched && k != 0u) {
-            ym_scsp_dacs(&s, batch, k);
-        }
-        now += 735u;
-        seq_drain(now);
-        ym_scsp_flush(&s, (f + 1u) * 889u);
-        seq_drain(now);
+        n_writes += md_dac_run(&dac, g_zram, (int64_t)(f + 1u) * FRAME_MCLK, writes + n_writes,
+            sizeof(writes) / sizeof(writes[0]) - n_writes);
+        rem += FRAME_MCLK;
+        ym_end += rem / 1008u;
+        rem %= 1008u;
+        const uint32_t end_ring = (uint32_t)(((uint64_t)ym_end * 44100u) / 53267u) + 1800u;
+        put_be16(SEQ_CONTROL + 4u, (uint16_t)(end_ring - 1800u));
+        ym_scsp_flush(&s, ym_end);
+        seq_drain(end_ring - 1800u);
+        assert(s.dac_shift == 1800);
     }
-    memcpy(ring, g_ram + DAC_RING, 4096u);
-    *filled = s.dac_filled;
-    *write = s.dac_write;
-}
-
-/* The batch call queues exactly what per-sample calls do. */
-static void test_dac_batches_match_single_samples(void)
-{
-    static uint8_t single[4096];
-    static uint8_t batched[4096];
-    uint32_t filled_a;
-    uint32_t filled_b;
-    uint16_t write_a;
-    uint16_t write_b;
-    dac_traffic(false, single, &filled_a, &write_a);
-    dac_traffic(true, batched, &filled_b, &write_b);
-    assert(filled_a == filled_b && write_a == write_b);
-    assert(memcmp(single, batched, sizeof(single)) == 0);
-    unsigned distinct = 0u;
-    for (unsigned i = 1; i < sizeof(single); i++) {
-        distinct += single[i] != single[i - 1u];
+    assert(n_writes > 5000u);
+    /*
+     * Play by play: the same values, each within two ring samples of its
+     * master-clock time. md_dac emits a frame's writes up to its end in
+     * master clocks, the player up to its end on the ring, which can fall
+     * up to two samples earlier: a write at a frame's end that the next
+     * request cuts may be in one and not the other.
+     */
+    size_t n = 0u;
+    unsigned off_by_two = 0u;
+    size_t k = 0u;
+    size_t r = 0u;
+    unsigned plays = 0u;
+    while (k < n_writes && r < g_ref_log_count) {
+        assert(writes[k].request != 0u);
+        const uint16_t play = g_ref_log_play[r];
+        size_t md_len = 1u;
+        while (k + md_len < n_writes && writes[k + md_len].request == 0u) {
+            md_len++;
+        }
+        size_t ref_len = 0u;
+        while (r + ref_len < g_ref_log_count && g_ref_log_play[r + ref_len] == play) {
+            ref_len++;
+        }
+        const size_t common = md_len < ref_len ? md_len : ref_len;
+        for (size_t i = 0; i < common; i++) {
+            assert(g_ref_log_value[r + i] == writes[k + i].value);
+            const uint32_t expect =
+                1800u + (uint32_t)((writes[k + i].mclk * 44100) / 53693136);
+            const int16_t d = (int16_t)(uint16_t)(g_ref_log_at[r + i] - (uint16_t)expect);
+            assert(d >= -2 && d <= 2);
+            off_by_two += d == -2 || d == 2;
+        }
+        assert(md_len <= ref_len + 1u && ref_len <= md_len + 1u);
+        n += common;
+        k += md_len;
+        r += ref_len;
+        plays++;
     }
-    assert(distinct > 500u);
+    assert(plays >= 5u && k == n_writes && r == g_ref_log_count);
+    printf("DAC player: %u plays, %zu writes match md_dac (%u off by 2 samples)\n", plays, n,
+        off_by_two);
 }
 
 /*
@@ -492,6 +738,7 @@ static void test_sequencer_on_68000(void)
     const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
     memset(g_regs, 0, sizeof(g_regs));
     memset(g_ram, 0, sizeof(g_ram));
+    make_zram();
     ym_scsp_init(&s, &io);
 
     const m68k_bus_t bus = { snd_read8, snd_read16, snd_read32, snd_write8, snd_write16,
@@ -504,12 +751,10 @@ static void test_sequencer_on_68000(void)
     assert(be16(SEQ_CONTROL + 6u) == 0x5351u);  /* running */
     assert((slot_reg(24, 0) & 0x0800u) != 0u);  /* DAC keyed on at once */
 
-    /* Frame 1: a note on channel 1 written 300 YM samples in, and DAC
-     * samples. */
+    /* Frame 1: a note on channel 1 written 300 YM samples in, and a DAC
+     * sample played. */
     ym(&s, 0, 0x2B, 0x80);
-    for (unsigned i = 0; i < 40u; i++) {
-        ym_scsp_dac(&s, 20u * i, (uint8_t)(0x90u + (i % 7u) * 9u));
-    }
+    play(&s, 50000u, 0x81);
     ym(&s, 0, 0xB0, 7u);
     ym(&s, 0, 0xB4, 0xC0);
     ym(&s, 0, 0xA4, (4u << 3) | 4u);
@@ -533,33 +778,44 @@ static void test_sequencer_on_68000(void)
     ym(&s, 0, 0x28, 0x00);
     ym(&s, 0, 0x28, 0xF0);
     ym_scsp_at(&s, 889u + 10u);
-    for (unsigned i = 0; i < 30u; i++) {
-        ym_scsp_dac(&s, 889u + 25u * i, (uint8_t)(0x70u + (i % 5u) * 11u));
-    }
+    play(&s, 400000u, 0x82); /* cuts 0x81 short */
     ym_scsp_flush(&s, 2u * 889u);
     g_key_exec_count = 0u;
     cpu_run_samples(2000u);
     assert(g_key_exec_count == 2u);
     assert(g_key_exec_samples[1] > g_key_exec_samples[0]);
 
-    /* The 68000 filled the DAC ring exactly as the C model of its events
-     * does. */
-    assert(be16(DAC_READ) == be16(DAC_WRITE));
-    assert(s.dac_write > 60u && s.dac_write < DAC_ENTRIES);
-    static uint8_t ring[4096];
-    memset(ring, 0, sizeof(ring));
-    uint16_t filled = 1800u;
-    uint8_t held = 0u;
-    for (unsigned i = 0; i < s.dac_write; i++) {
-        dac_apply(ring, &filled, &held, be16(DAC_QUEUE + 2u * i));
+    /* Frames 3-6: the sample plays on; DAC output off and on again. */
+    for (unsigned f = 3; f <= 6u; f++) {
+        if (f == 4u || f == 5u) {
+            ym(&s, 0, 0x2B, f == 4u ? 0x00 : 0x80);
+        }
+        cpu_run_samples(735u);
+        ym_scsp_flush(&s, f * 889u);
     }
-    assert(filled == be16(DAC_FILLED) - DAC_RING && filled == (s.dac_filled & 0xFFFu));
+    cpu_run_samples(3000u);
+
+    /* The 68000 played exactly what the C reference plays from the same
+     * queue entries. */
+    assert(be16(DAC_READ) == be16(DAC_WRITE) && s.dac_write < DAC_ENTRIES);
+    static uint8_t ring[4096];
+    static uint8_t state[S_LUT];
+    memcpy(ring, g_ram + DAC_RING, sizeof(ring));
+    memcpy(state, g_ram + STATE, sizeof(state));
+    assert(stw(S_FILLED) == (uint16_t)s.dac_filled);
+    memset(g_ram + DAC_RING, 0, sizeof(ring));
+    memset(g_ram + STATE, 0, S_LUT);
+    stw_set(S_FILLED, 1800u);
+    put_be16(DAC_READ, 0u);
+    while (ref_dac_pass()) {
+    }
     assert(memcmp(ring, g_ram + DAC_RING, sizeof(ring)) == 0);
+    assert(memcmp(state, g_ram + STATE, sizeof(state)) == 0);
     unsigned distinct = 0u;
     for (unsigned i = 1; i < sizeof(ring); i++) {
         distinct += ring[i] != ring[i - 1u];
     }
-    assert(distinct > 40u);
+    assert(distinct > 500u);
 
     /* Every queued write reached the registers: they match the shadow. */
     assert(be16(SEQ_CONTROL + 2u) == be16(SEQ_CONTROL));
@@ -574,31 +830,58 @@ static void test_sequencer_on_68000(void)
     assert(off >= -32 && off <= 40);
     assert(s.seq_dropped == 0u);
 
-    /*
-     * A combat-like frame: 220 DAC value changes, 735 ring samples. The
-     * sound CPU (256 cycles per sample, 188,160 per frame) must drain it in
-     * well under a frame; Mednafen adds wait states this core does not.
-     */
-    const uint32_t frame_ym = 3u * 889u;
-    for (unsigned i = 0; i < 220u; i++) {
-        ym_scsp_dac(&s, frame_ym + (889u * i) / 220u, (uint8_t)(0x40u + (i * 37u) % 128u));
+}
+
+/*
+ * A busy frame: sample 0x82 at delay 1 writes about every 2.6 ring samples,
+ * about 285 writes a frame. With frames at the SCSP's rate, the sound CPU
+ * (256 cycles per sample, 188,160 per frame) must decode and fill a frame
+ * well within that; Mednafen adds wait states this core does not.
+ */
+static void test_player_keeps_up_on_68000(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    make_zram();
+    ym_scsp_init(&s, &io);
+    const m68k_bus_t bus = { snd_read8, snd_read16, snd_read32, snd_write8, snd_write16,
+        snd_write32, NULL, NULL, NULL, NULL, NULL, 0u, NULL, NULL };
+    m68k_init(&g_cpu, &bus);
+    m68k_reset(&g_cpu);
+    g_cpu_start = (uint32_t)g_cpu.cycles;
+    ym(&s, 0, 0x2B, 0x80);
+    play(&s, 0u, 0x82);
+    uint64_t worst = 0u;
+    for (unsigned f = 1; f <= 4u; f++) {
+            const uint16_t pos = stw(S_POS);
+        ym_scsp_flush(&s, f * 889u);
+        const uint64_t start = g_cpu.cycles;
+        while (be16(DAC_READ) != be16(DAC_WRITE)) {
+            m68k_step(&g_cpu);
+        }
+        const uint64_t spent = g_cpu.cycles - start;
+        printf("68000 cycles for frame %u of sample 0x82: %llu (%u sample bytes)\n", f,
+            (unsigned long long)spent, (unsigned)(stw(S_POS) - pos));
+        if (f >= 2u) {
+            assert(stw(S_ACTIVE) != 0u && stw(S_POS) - pos > 80u);
+            worst = spent > worst ? spent : worst;
+        }
+        assert(cpu_sample() < f * 735u);
+        cpu_run_samples(f * 735u - cpu_sample());
     }
-    ym_scsp_flush(&s, frame_ym + 889u);
-    const uint64_t start = g_cpu.cycles;
-    while (be16(DAC_READ) != be16(DAC_WRITE)) {
-        m68k_step(&g_cpu);
-    }
-    const uint64_t spent = g_cpu.cycles - start;
-    printf("68000 cycles for a 220-event DAC frame: %llu\n", (unsigned long long)spent);
-    assert(spent < 188160u / 3u);
+    assert(s.dac_shift >= 1800 - 4 * 8 && s.dac_shift <= 1800 + 4 * 8); /* nudges only */
+    assert(worst < 188160u / 2u);
 }
 
 int main(void)
 {
     test_dac_lead_is_paced_by_the_sequencer_clock();
     test_dac_drift_is_steered_gradually();
-    test_dac_batches_match_single_samples();
+    test_player_matches_md_dac();
     test_sequencer_on_68000();
+    test_player_keeps_up_on_68000();
     test_pitch_matches_ym_frequency();
     test_rate_conversion();
     test_algorithm_feedback_keys_and_dac();

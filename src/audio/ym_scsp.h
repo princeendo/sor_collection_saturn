@@ -62,6 +62,7 @@ typedef struct {
 enum {
     YM_SCSP_DAC_RING = 4096,     /* bytes (8-bit samples) */
     YM_SCSP_DAC_RATE = 44100,
+    YM_SCSP_ZRAM = 0x2000,       /* Z80 RAM */
 };
 
 typedef struct {
@@ -92,11 +93,11 @@ typedef struct {
      * and the offset from guest time to ring time. */
     uint32_t dac_filled;
     int32_t dac_shift;
-    /* DAC event queue (EXP-0032): our write index, its last read index
-     * seen, and the value the sound CPU holds after our last event. */
+    /* DAC queue (EXP-0033): our write index and its last read index seen,
+     * and the Z80 RAM bytes the sound CPU has. */
     uint16_t dac_write;
     uint16_t dac_read;
-    uint8_t dac_sent;
+    uint8_t zram_sent[YM_SCSP_ZRAM];
     int32_t dac_lead_avg;        /* average lead at flush, x16 */
     /* Ring sample at the YM sample where the current frame started: DAC
      * events convert their offset from it in 32 bits (EXP-0029). */
@@ -129,12 +130,15 @@ void ym_scsp_psg_write(ym_scsp_t *s, uint8_t value);
  * start; samples must arrive in time order, before the flush of their frame.
  */
 void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value);
-/* A batch of DAC samples, as ym_scsp_dac in order but cheaper (EXP-0032). */
-typedef struct {
-    uint32_t ym_sample;
-    uint8_t value;
-} ym_scsp_dac_t;
-void ym_scsp_dacs(ym_scsp_t *s, const ym_scsp_dac_t *dac, unsigned count);
+/*
+ * A sample request to the Streets of Rage Z80 DAC driver (md_dac), made
+ * `frame_mclk` master clocks into the current frame: the sound CPU decodes
+ * the sample from its delta table at Z80 RAM `ptr`, `len` bytes in all, at
+ * the driver's rate for `delay` (EXP-0033). `len` 0 stops playback. `zram`
+ * is the 8 KiB of Z80 RAM; changed sample bytes are sent along.
+ */
+void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *zram, uint16_t ptr,
+    uint16_t len, uint8_t delay);
 /*
  * The time of the sound writes that follow, in YM2612 samples from the
  * start. The frame's first such time places its register changes; without

@@ -40,6 +40,19 @@ void md_dac_init(md_dac_t *dac) {
     dac->prev_path = PATH_NONE;
 }
 
+bool md_dac_sample(const uint8_t zram[MD_DAC_ZRAM_SIZE], uint8_t request, uint16_t *ptr,
+                   uint16_t *len, uint8_t *delay) {
+    if (request < DAC_REQUEST_FIRST || request >= DAC_REQUEST_FIRST + DAC_LOCAL_SAMPLES) {
+        return false;
+    }
+    uint32_t entry = DAC_TABLE_BASE + 5u * (uint32_t)(request - DAC_REQUEST_FIRST);
+    *ptr = (uint16_t)(zram[entry] | (zram[entry + 1u] << 8));
+    *len = (uint16_t)(zram[entry + 2u] | (zram[entry + 3u] << 8));
+    *delay = zram[entry + 4u];
+    /* Zero-length entries stop playback. */
+    return *len > 16u && (uint32_t)*ptr + *len <= MD_DAC_ZRAM_SIZE;
+}
+
 void md_dac_request(md_dac_t *dac, const uint8_t zram[MD_DAC_ZRAM_SIZE], uint8_t request,
                     int64_t now) {
     dac->requests++;
@@ -55,14 +68,14 @@ void md_dac_request(md_dac_t *dac, const uint8_t zram[MD_DAC_ZRAM_SIZE], uint8_t
         dac->unsupported++;
         return;
     }
-    uint32_t entry = DAC_TABLE_BASE + 5u * (uint32_t)(request - DAC_REQUEST_FIRST);
-    uint16_t ptr = (uint16_t)(zram[entry] | (zram[entry + 1u] << 8));
-    uint16_t len = (uint16_t)(zram[entry + 2u] | (zram[entry + 3u] << 8));
-    if (len <= 16u || (uint32_t)ptr + len > MD_DAC_ZRAM_SIZE) {
-        return; /* zero-length entries stop playback */
+    uint16_t ptr;
+    uint16_t len;
+    uint8_t delay;
+    if (!md_dac_sample(zram, request, &ptr, &len, &delay)) {
+        return;
     }
     memcpy(dac->table, zram + ptr, sizeof(dac->table));
-    dac->delay = zram[entry + 4u];
+    dac->delay = delay;
     dac->pos = (uint16_t)(ptr + 16u);
     dac->end = (uint16_t)(ptr + len);
     dac->low_next = false;

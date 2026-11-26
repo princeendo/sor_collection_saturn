@@ -22,7 +22,9 @@ typedef enum {
 
 enum { MD_WRAM_SIZE = 0x10000 };
 
-enum { MD_SOUND_PSG = 4 };
+/* sound_write ports beyond the YM2612's 0-3: an SN76489 write, and a DAC
+ * sample request posted to the Z80 driver (EXP-0033). */
+enum { MD_SOUND_PSG = 4, MD_SOUND_DAC_REQUEST = 6 };
 
 typedef struct md_system_t {
     m68k_t cpu;

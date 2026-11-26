@@ -145,6 +145,9 @@ static void md_z80_area_write8(md_system_t *sys, uint32_t zoff, uint8_t val) {
         if ((zoff & 0x1FFFu) == 0x1FFFu && (val & 0x80u) != 0u && !sys->z80_reset) {
             /* A sample request for the Z80 driver, modelled without a Z80. */
             md_dac_request(&sys->dac, sys->zram, val, md_system_abs_mclk(sys));
+            if (sys->sound_write != NULL) {
+                sys->sound_write(sys->sound_ctx, MD_SOUND_DAC_REQUEST, val);
+            }
         }
     } else if (zoff < 0x6000u) {
         sys->ym_writes++;

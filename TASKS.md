@@ -71,5 +71,8 @@ tens of ms apart. Gentler pacing cuts timeline jumps on the route from 29 to
 4, with emulation, speed and step cost unchanged.
 [EXP-0032](research/experiments/EXP-0032/README.md) has the sound CPU fill
 the DAC ring from 2-byte runs and batches the SH-2's DAC path. Combat step
-time fell from 2,318 to 2,168 ticks per frame. The Z80 DAC model's 340
-ticks are the largest remaining sound cost.
+time fell from 2,318 to 2,168 ticks per frame.
+[EXP-0033](research/experiments/EXP-0033/README.md) decodes the Z80 driver's
+DAC samples on the sound CPU from play requests. Combat step time is 1,656
+ticks per frame (1,553 without sound), with digests and 100% speed
+unchanged.

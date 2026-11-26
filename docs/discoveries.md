@@ -413,3 +413,14 @@ batch call on the SH-2 cut combat from 2,318 to 2,168 ticks per frame.
 Yaul's linker script aligns `.bss` to 1 KiB, so a few bytes of code can
 cost 2 KiB of High WRAM. See
 [EXP-0032](../research/experiments/EXP-0032/README.md).
+
+## D-037 — The sound CPU can play the Z80 driver's DAC samples
+
+**Saturn emulator.** A 68000 program reproduces md_dac's DPCM decoding and
+write timing from play requests and an image of Z80 RAM. Its C reference
+matched md_dac's values over 8,036 writes, each within two ring samples.
+The 68000 matched the reference byte for byte. With its state in registers
+and an unrolled loop, the busiest sample costs about 40% of the sound CPU
+on mdrt's core, and Mednafen keeps up. The master SH-2's sound cost in
+combat fell to about 100 ticks per frame (1,656 against 1,553 without
+sound). See [EXP-0033](../research/experiments/EXP-0033/README.md).

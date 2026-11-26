@@ -44,6 +44,14 @@ typedef struct {
 
 void md_dac_init(md_dac_t *dac);
 
+/*
+ * The sample a request plays, from the driver's table in Z80 RAM: its delta
+ * table address, length in bytes (delta table included) and delay. False
+ * for a request that stops playback: unsupported or zero-length.
+ */
+bool md_dac_sample(const uint8_t zram[MD_DAC_ZRAM_SIZE], uint8_t request, uint16_t *ptr,
+                   uint16_t *len, uint8_t *delay);
+
 /* A 68000 write of `request` to `$1FFF` at master clock `now`. */
 void md_dac_request(md_dac_t *dac, const uint8_t zram[MD_DAC_ZRAM_SIZE], uint8_t request,
                     int64_t now);

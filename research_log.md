@@ -514,3 +514,18 @@ move the DAC ring writes to the sound CPU.
   2,318 to 2,168 ticks, with digests and 100% speed unchanged.
 - Moved the bench dump to Low WRAM: Yaul aligns `.bss` to 1 KiB, and the
   bench image sat at the High WRAM limit.
+
+## 2026-11-26 — SESSION-0033
+
+Ran [EXP-0033](research/experiments/EXP-0033/README.md) after Colin chose to
+move the Z80 DAC decoding to the sound CPU.
+
+- The bus reports sample requests; the port sends them, with changed sample
+  bytes, to a 68000 sample player that reproduces md_dac.
+- A C reference matched md_dac's values over 8,036 writes, each within two
+  ring samples; the 68000 matched the reference byte for byte.
+- Getting the 68000 fast enough took a register-resident, unrolled decode
+  loop with a spill area after the ring: 750, then 450, then about 260
+  cycles per write.
+- Combat step time fell from 2,168 to 1,656 ticks per frame; sound now
+  costs the master about 100 ticks there.

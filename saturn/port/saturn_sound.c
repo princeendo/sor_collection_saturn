@@ -9,13 +9,12 @@ enum {
     SCSP_REGS = 0x25B00000UL,
     FRAME_MCLK = 262 * 3420,  /* one NTSC Mega Drive frame */
     SAMPLE_MCLK = 7 * 144,    /* one YM2612 output sample */
-    DAC_BATCH = 32,
 };
 
 /*
  * YM2612 samples in `mclk` master clocks: floor(mclk / SAMPLE_MCLK), exact
  * below four frames, by a multiply (one dmulu.l) instead of a library
- * division per DAC sample (EXP-0032).
+ * division (EXP-0032).
  */
 static inline uint32_t
 ym_samples_in(uint32_t mclk)
@@ -70,9 +69,22 @@ io_wait_sample(void *ctx)
 static void
 sound_write(void *ctx, uint8_t port, uint8_t value)
 {
+    const md_system_t *const sys = (const md_system_t *)ctx;
+    const int64_t at = md_system_frame_mclk(sys);
+    const uint32_t in_frame = at > 0 ? (uint32_t)at : 0u;
+    if (port == MD_SOUND_DAC_REQUEST) {
+        /* The sound CPU plays the Z80 driver's sample (EXP-0033). */
+        uint16_t ptr = 0u;
+        uint16_t len = 0u;
+        uint8_t delay = 0u;
+        if (!md_dac_sample(sys->zram, value, &ptr, &len, &delay)) {
+            len = 0u; /* stop */
+        }
+        ym_scsp_dac_play(&s_ym, in_frame, sys->zram, ptr, len, delay);
+        return;
+    }
     /* The write's time places the frame's register changes (EXP-0031). */
-    const int64_t in_frame = md_system_frame_mclk((const md_system_t *)ctx);
-    ym_scsp_at(&s_ym, s_ym_sample + (in_frame > 0 ? ym_samples_in((uint32_t)in_frame) : 0u));
+    ym_scsp_at(&s_ym, s_ym_sample + ym_samples_in(in_frame));
     if (port < 4u) {
         ym_scsp_write(&s_ym, port, value);
     } else {
@@ -98,20 +110,9 @@ saturn_sound_init(md_system_t *sys)
 void
 saturn_sound_frame(md_system_t *sys)
 {
-    /* The frame just emulated started at (frame_count - 1) whole frames. */
-    const int64_t start = (int64_t)(sys->frame_count - 1u) * FRAME_MCLK;
-    /* Static: a large local array overflows the master SH-2 stack (EXP-0030). */
-    static md_dac_write_t writes[DAC_BATCH];
-    static ym_scsp_dac_t dac[DAC_BATCH];
-    size_t n;
-    while ((n = md_system_dac_drain(sys, writes, DAC_BATCH)) != 0u) {
-        for (size_t i = 0; i < n; i++) {
-            const int64_t at = writes[i].mclk - start;
-            dac[i].ym_sample = s_ym_sample + (at > 0 ? ym_samples_in((uint32_t)at) : 0u);
-            dac[i].value = writes[i].value;
-        }
-        ym_scsp_dacs(&s_ym, dac, (unsigned)n);
-    }
+    /* DAC samples come from the sound CPU's player: md_dac's writes are not
+     * drained (EXP-0033). */
+    (void)sys;
     s_ym_rem += FRAME_MCLK;
     s_ym_sample += s_ym_rem / SAMPLE_MCLK;
     s_ym_rem %= SAMPLE_MCLK;

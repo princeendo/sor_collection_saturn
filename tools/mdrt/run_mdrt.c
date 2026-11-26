@@ -152,6 +152,9 @@ static void sound_push(int64_t mclk, uint8_t port, uint8_t value) {
 
 /* md_system_t sound_write callback; ctx is the system. */
 static void sound_write(void *ctx, uint8_t port, uint8_t value) {
+    if (port == MD_SOUND_DAC_REQUEST) {
+        return; /* the log has the modelled DAC samples (port 5) instead */
+    }
     sound_push(md_system_abs_mclk((const md_system_t *)ctx), port, value);
 }
 
