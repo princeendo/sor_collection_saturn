@@ -197,11 +197,76 @@ static unsigned g_trace_frame;
 static unsigned g_trace_first;
 static unsigned g_trace_last;
 
+/*
+ * Access log for EXP-0037 (--access-log FILE FIRST LAST): 9-byte records
+ * {u32 pc, u32 addr, u8 kind}, little-endian, for frames FIRST..LAST.
+ * kind 0: instruction start; addr holds the low 32 bits of the 68000 cycle
+ * count. kind 1/2: a data read/write at or above $A00000 (work RAM, Z80
+ * area, I/O, VDP) by the instruction at pc; addr bits 0-23 hold the address
+ * and bits 24-31 the access size in bytes. kind 3: frame start, pc = frame.
+ * Work RAM accesses leave the CPU's inline path so the bus sees them all.
+ * Interpreter builds only: translated code bypasses these callbacks.
+ */
+static FILE *g_acc_fp;
+static unsigned g_acc_first;
+static unsigned g_acc_last;
+static uint32_t g_acc_pc;
+static m68k_bus_t g_acc_bus;
+
+static void acc_put(uint32_t pc, uint32_t addr, uint8_t kind) {
+    if (g_acc_fp == NULL || g_trace_frame < g_acc_first || g_trace_frame > g_acc_last) {
+        return;
+    }
+    const uint8_t rec[9] = {
+        (uint8_t)pc, (uint8_t)(pc >> 8), (uint8_t)(pc >> 16), (uint8_t)(pc >> 24),
+        (uint8_t)addr, (uint8_t)(addr >> 8), (uint8_t)(addr >> 16), (uint8_t)(addr >> 24),
+        kind,
+    };
+    if (fwrite(rec, 1, sizeof(rec), g_acc_fp) != sizeof(rec)) {
+        perror("access log");
+        exit(EXIT_FAILURE);
+    }
+}
+
+static void acc_data(uint32_t addr, uint32_t size, uint8_t kind) {
+    const uint32_t a = addr & 0xFFFFFFu;
+    if (a >= 0xA00000u) {
+        acc_put(g_acc_pc, (size << 24) | a, kind);
+    }
+}
+
+static uint8_t acc_read8(void *ctx, uint32_t addr) {
+    acc_data(addr, 1u, 1u);
+    return g_acc_bus.read8(ctx, addr);
+}
+static uint16_t acc_read16(void *ctx, uint32_t addr) {
+    acc_data(addr, 2u, 1u);
+    return g_acc_bus.read16(ctx, addr);
+}
+static uint32_t acc_read32(void *ctx, uint32_t addr) {
+    acc_data(addr, 4u, 1u);
+    return g_acc_bus.read32(ctx, addr);
+}
+static void acc_write8(void *ctx, uint32_t addr, uint8_t val) {
+    acc_data(addr, 1u, 2u);
+    g_acc_bus.write8(ctx, addr, val);
+}
+static void acc_write16(void *ctx, uint32_t addr, uint16_t val) {
+    acc_data(addr, 2u, 2u);
+    g_acc_bus.write16(ctx, addr, val);
+}
+static void acc_write32(void *ctx, uint32_t addr, uint32_t val) {
+    acc_data(addr, 4u, 2u);
+    g_acc_bus.write32(ctx, addr, val);
+}
+
 void mdrt_trace_insn(const m68k_t *cpu) {
     if (g_trace_fp != NULL && g_trace_frame >= g_trace_first && g_trace_frame <= g_trace_last) {
         fprintf(g_trace_fp, "%06X %lld\n", cpu->pc & 0xFFFFFFu,
                 (long long)md_system_frame_mclk(g_trace_sys));
     }
+    g_acc_pc = cpu->pc & 0xFFFFFFu;
+    acc_put(g_acc_pc, (uint32_t)m68k_now(cpu), 0u);
 }
 #endif
 
@@ -256,6 +321,19 @@ main(int argc, char **argv)
             }
             argc -= 2;
             argv += 2;
+
+#ifdef MDRT_TRACE_HOOK
+        } else if (argc > 4 && strcmp(argv[1], "--access-log") == 0) {
+            g_acc_fp = fopen(argv[2], "wb");
+            if (g_acc_fp == NULL) {
+                perror(argv[2]);
+                return EXIT_FAILURE;
+            }
+            g_acc_first = (unsigned)atoi(argv[3]);
+            g_acc_last = (unsigned)atoi(argv[4]);
+            argc -= 4;
+            argv += 4;
+#endif
         } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
             cpu_trace = true;
             argc -= 1;
@@ -370,6 +448,16 @@ main(int argc, char **argv)
         g_trace_first = (unsigned)atoi(getenv("MDRT_TRACE_FIRST"));
         g_trace_last = (unsigned)atoi(getenv("MDRT_TRACE_LAST"));
     }
+    if (g_acc_fp != NULL) {
+        g_acc_bus = sys->cpu.bus;
+        sys->cpu.bus.read8 = acc_read8;
+        sys->cpu.bus.read16 = acc_read16;
+        sys->cpu.bus.read32 = acc_read32;
+        sys->cpu.bus.write8 = acc_write8;
+        sys->cpu.bus.write16 = acc_write16;
+        sys->cpu.bus.write32 = acc_write32;
+        sys->cpu.bus.fast_wram = NULL;
+    }
 #endif
 #ifdef MDRT_ENABLE_AOT
     m68k_set_aot(&sys->cpu, m68k_aot_run);
@@ -392,6 +480,7 @@ main(int argc, char **argv)
             if (g_trace_fp != NULL && frame >= g_trace_first && frame <= g_trace_last) {
                 fprintf(g_trace_fp, "F %u\n", frame);
             }
+            acc_put(frame, 0u, 3u);
 #endif
 #ifdef MDRT_PROFILE
             const mdrt_profile_t prof0 = mdrt_profile;

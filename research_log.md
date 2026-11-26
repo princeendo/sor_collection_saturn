@@ -569,3 +569,7 @@ models them, and Ymir never charges fetch time.
 ## 2026-11-26 — SESSION-0038
 
 Ran [EXP-0038](research/experiments/EXP-0038/README.md): a 5,680-frame route whose busiest 660 frames (4741–5400, the police special at the L'Devo bar) average 4,069.6 non-idle instructions per frame, 61% above the combat window; plain fighting at the bar (3246–3905) averages 3,169.3, 26% above.
+
+## 2026-11-26 — SESSION-0037
+
+Ran [EXP-0037](research/experiments/EXP-0037/README.md), the music driver census: the driver at `0x072914` runs once per frame from the VBlank handler, takes 4.95% of the 68000's combat-window cycles (peak 28.95%), and shares only the request slots `FFF00A`–`FFF00C`, the status byte `FFF002`, the RAM clears and the Z80 bus with the game.
