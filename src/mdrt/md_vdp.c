@@ -47,6 +47,15 @@ static inline bool vdp_copy_words(uint8_t *dst, const uint8_t *src, uint32_t wor
     return diff != 0u;
 }
 
+/* A tile's stored bytes changed: convert it again, and it is no longer
+ * known to hold one fill byte. */
+static inline void vdp_tile_changed(md_vdp_t *vdp, uint32_t addr) {
+    const uint32_t word = addr >> 10;
+    const uint32_t mask = k_bit32[(addr >> 5) & 31u];
+    vdp->dirty_tiles[word] |= mask;
+    vdp->mixed_tiles[word] |= mask;
+}
+
 /*
  * Bookkeeping for a VRAM word write. dirty_tiles and sat_dirty tell a video
  * back end what to convert again, so they are set only when the stored
@@ -55,12 +64,11 @@ static inline bool vdp_copy_words(uint8_t *dst, const uint8_t *src, uint32_t wor
  * The sprite table cache itself follows every write inside the table.
  */
 static void vdp_mark_vram_word(md_vdp_t *vdp, uint16_t even_addr, bool changed) {
-    uint16_t tile = even_addr >> 5;
     uint16_t satb = md_vdp_satb(vdp);
     uint16_t sat_size = (vdp->reg[12] & 0x01u) ? 0x400u : 0x200u;
 
     if (changed) {
-        vdp->dirty_tiles[tile >> 5] |= k_bit32[tile & 31u];
+        vdp_tile_changed(vdp, even_addr);
     }
     if (even_addr >= satb && (uint32_t)even_addr < (uint32_t)satb + sat_size) {
         uint16_t sat_idx = (uint16_t)((even_addr - satb) >> 1);
@@ -119,7 +127,7 @@ static void vdp_copy_tiles(md_vdp_t *vdp, uint32_t addr, uint32_t end, const uin
             stop = end;
         }
         if (vdp_copy_words(vram + at, from + (at - addr), (stop - at) >> 1)) {
-            vdp->dirty_tiles[at >> 10] |= k_bit32[(at >> 5) & 31u];
+            vdp_tile_changed(vdp, at);
         }
         at = stop;
     }
@@ -214,7 +222,7 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
             } else {
                 const uint8_t hi = (src < rom_size) ? rom[src] : 0xFFu;
                 if (vram[addr] != hi || vram[addr + 1u] != 0xFFu) {
-                    vdp->dirty_tiles[addr >> 10] |= k_bit32[(addr >> 5) & 31u];
+                    vdp_tile_changed(vdp, addr);
                 }
                 vram[addr] = hi;
                 vram[addr + 1u] = 0xFFu;
@@ -279,30 +287,73 @@ static void vdp_run_dma_copy(md_vdp_t *vdp) {
     vdp->code &= 0x0Fu;
 }
 
+/* Whether all 32 tiles of a 1 KiB block are known to hold `byte`. */
+static bool vdp_block_holds(const md_vdp_t *vdp, uint32_t addr, uint32_t pattern) {
+    if (vdp->mixed_tiles[addr >> 10] != 0u) {
+        return false;
+    }
+    const uint8_t *bytes = vdp->fill_byte + (addr >> 5);
+    uint32_t diff = 0u;
+    for (unsigned k = 0; k < 32u; k += 4u) {
+        const uint32_t four = ((uint32_t)bytes[k] << 24) | ((uint32_t)bytes[k + 1u] << 16) |
+                              ((uint32_t)bytes[k + 2u] << 8) | bytes[k + 3u];
+        diff |= four ^ pattern;
+    }
+    return diff == 0u;
+}
+
 /* Each aligned pair in a unit-stride fill writes both bytes in reverse
- * order. Outside the sprite table only the final tile contents matter. */
+ * order, so only the final contents of whole tiles matter; the sprite table
+ * cache is brought up to date from them (EXP-0027). */
 static void vdp_fill_tiles(md_vdp_t *vdp, uint8_t byte, uint32_t len) {
     const uint32_t satb = md_vdp_satb(vdp);
     const uint32_t sat_size = (vdp->reg[12] & 1u) ? 0x400u : 0x200u;
     const uint32_t pattern = UINT32_C(0x01010101) * byte;
     uint32_t addr = vdp->addr;
     while (len != 0u) {
-        if ((addr & 31u) == 0u && len >= 32u && addr - satb >= sat_size) {
+        if ((addr & 1023u) == 0u && len >= 1024u && vdp_block_holds(vdp, addr, pattern)) {
+            /* Nothing to write, and the sprite table cache already matches. */
+            addr = (addr + 1024u) & 0xFFFFu;
+            len -= 1024u;
+        } else if ((addr & 31u) == 0u && len >= 32u) {
             uint8_t *p = vdp->vram + addr;
-            uint32_t diff = 0u;
+            const uint32_t tile = addr >> 5;
+            const uint32_t word = addr >> 10;
+            const uint32_t mask = k_bit32[tile & 31u];
+            bool differs;
+            if ((vdp->mixed_tiles[word] & mask) == 0u) {
+                /* Known contents: no need to read them. */
+                differs = vdp->fill_byte[tile] != byte;
+            } else {
+                uint32_t diff = 0u;
 #if defined(__GNUC__) || defined(__clang__)
-            if (((uintptr_t)p & 3u) == 0u) {
-                vdp_u32_alias_t *words = (vdp_u32_alias_t *)(void *)p;
-                for (unsigned k = 0; k < 8u; k++) diff |= words[k] ^ pattern;
-            } else
+                if (((uintptr_t)p & 3u) == 0u) {
+                    vdp_u32_alias_t *words = (vdp_u32_alias_t *)(void *)p;
+                    for (unsigned k = 0; k < 8u; k++) diff |= words[k] ^ pattern;
+                } else
 #endif
-            {
-                for (unsigned k = 0; k < 32u; k++) diff |= p[k] ^ byte;
+                {
+                    for (unsigned k = 0; k < 32u; k++) diff |= p[k] ^ byte;
+                }
+                differs = diff != 0u;
+                vdp->mixed_tiles[word] &= ~mask;
             }
-            if (diff != 0u) {
-                memset(p, byte, 32u);
-                vdp->dirty_tiles[addr >> 10] |= k_bit32[(addr >> 5) & 31u];
+            if (differs) {
+#if defined(__GNUC__) || defined(__clang__)
+                if (((uintptr_t)p & 3u) == 0u) {
+                    vdp_u32_alias_t *words = (vdp_u32_alias_t *)(void *)p;
+                    for (unsigned k = 0; k < 8u; k++) words[k] = pattern;
+                } else
+#endif
+                {
+                    memset(p, byte, 32u);
+                }
+                vdp->dirty_tiles[word] |= mask;
+                if (addr - satb < sat_size) {
+                    vdp_sync_sat_range(vdp, addr, addr + 32u, satb, satb + sat_size);
+                }
             }
+            vdp->fill_byte[tile] = byte;
             addr = (uint16_t)(addr + 32u);
             len -= 32u;
         } else {
@@ -471,7 +522,7 @@ bool md_vdp_data_write_vram(md_vdp_t *vdp, uint16_t val) {
     if (p[0] != hi || p[1] != lo) {
         p[0] = hi;
         p[1] = lo;
-        vdp->dirty_tiles[addr >> 10] |= k_bit32[(addr >> 5) & 31u];
+        vdp_tile_changed(vdp, addr);
     }
     const bool h40 = (vdp->reg[12] & 0x01u) != 0u;
     const uint32_t satb = (uint32_t)(vdp->reg[5] & (h40 ? 0x7Eu : 0x7Fu)) << 9;

@@ -132,6 +132,52 @@ on both sides of 100%, so the residue in the `debt` run was the constant's
 rounding, not lost time. Boot's tick estimate is high because its first
 frame starts during the VBlank interval before the route. 99 tests pass.
 
+## Known-fill tiles
+
+Hypothesis: a 64 KiB VRAM fill is slow because it reads every Low WRAM tile
+before it writes. Remembering which tiles hold a single byte would let a fill
+skip those tiles or overwrite them without reading.
+
+`md_vdp_t` gains `mixed_tiles` (a 2,048-bit map) and `fill_byte` (one byte per
+tile). Every site that marks a tile dirty because its bytes changed now calls
+`vdp_tile_changed`, which also marks the tile mixed. A fill does one of these
+for each tile:
+
+- It skips a 1 KiB block when all 32 tiles in it are known to hold the fill
+  byte.
+- It overwrites a tile known to hold a different byte without comparing.
+- It compares an unknown tile as before.
+
+Sprite-table tiles now take the whole-tile path, followed by
+`vdp_sync_sat_range`. Before, they took the per-byte path. Reset zeroes VRAM,
+so every tile starts known as `0x00`.
+
+`tests/c/test_md_vdp.c` checks the change. It runs 1,500 random fills, port
+writes and DMA copies against a byte model. After each operation it checks
+VRAM, that every changed tile is dirty, and the sprite table cache. A mutant
+without the sprite-table resync fails the test. The original code marks a
+tile dirty when only a fill's first word differs. That is harmless, and the
+test allows it.
+
+| Frame | Before (step ticks) | After |
+| ---: | ---: | ---: |
+| 1 | 4,665 | 997 |
+| 56 | 5,890 | 2,223 |
+| 64 | 6,146 | 2,475 |
+| 289 | 11,065 | 7,434 |
+| 464 | 8,690 | 5,617 |
+| 632 | 5,037 | 1,428 |
+| 1304 | 7,907 | 4,552 |
+
+Frames 1, 56, 64 and 632 now fit in one refresh. Frame 464 still rewrites
+most of its tiles. Displayed frames rose to boot 352/360, title 729/740,
+stage1 809/820 and load 48/54. Combat stayed at 656/660. Each window still
+used exactly one VBlank per frame (raw `fill2.ZcIS1Y`, build
+`build/saturn-sor1-bench.PXlxZz`, ISO SHA-256 `edf397ae300f77dc142c60397bf6d0d807d370f7d129b32adfd097caaac5266b`, BIN `3757c2049772dcf5c67b2770afaf0ad0c327919708e1147ba2fc819959814da7`). Host parity passed on both routes. The
+lockstep `BENCH_VERIFY=1` run (raw `verify.Sil1ec`) matched the reference,
+with 0 tile-store mismatches and frame digest `283C8AA5`, so the video output
+is identical on every frame.
+
 ## Remaining uncertainty
 
 - The burst frames are no faster. They now cost dropped displayed frames:

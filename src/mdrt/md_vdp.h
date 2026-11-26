@@ -36,6 +36,13 @@ typedef struct md_vdp_t {
 
     /* Dirty tracking */
     uint32_t dirty_tiles[64];
+    /*
+     * A clear bit in mixed_tiles means the 32-byte tile holds fill_byte in
+     * every byte, so a VRAM fill can skip or overwrite it without reading
+     * the (slow, Low WRAM on the Saturn) VRAM copy first (EXP-0027).
+     */
+    uint32_t mixed_tiles[64];
+    uint8_t fill_byte[MD_VRAM_SIZE / 32];
     bool cram_dirty;
     bool sat_dirty;
     uint64_t dma_bytes_total;

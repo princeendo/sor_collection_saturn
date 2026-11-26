@@ -561,7 +561,114 @@ static void test_quick_vram_write_matches_general(void) {
     free(b);
 }
 
+/*
+ * Fills skip or overwrite tiles known to hold one byte (EXP-0027): VRAM must
+ * still match a plain byte model, and every changed tile must be dirty, with
+ * fills, port writes and DMA copies interleaved.
+ */
+static uint8_t g_fill_model[MD_VRAM_SIZE];
+static uint8_t g_fill_before[MD_VRAM_SIZE];
+
+static uint32_t fill_rand(uint32_t *state) {
+    *state = *state * 1103515245u + 12345u;
+    return *state >> 8;
+}
+
+static void fill_check(const md_vdp_t *vdp) {
+    assert(memcmp(vdp->vram, g_fill_model, MD_VRAM_SIZE) == 0);
+    for (uint32_t tile = 0; tile < MD_VRAM_SIZE / 32u; tile++) {
+        const bool changed =
+            memcmp(g_fill_before + 32u * tile, g_fill_model + 32u * tile, 32u) != 0;
+        const bool dirty = (vdp->dirty_tiles[tile >> 5] >> (tile & 31u)) & 1u;
+        /* A fill's first word lands before the fill bytes replace it, so a
+         * tile may be dirty with its bytes unchanged; never the reverse. */
+        assert(dirty || !changed);
+    }
+    /* The sprite table cache (H40, SATB 0xFC00) follows VRAM. */
+    for (uint32_t i = 0; i < 0x200u; i++) {
+        const uint32_t a = 0xFC00u + 2u * i;
+        assert(vdp->sat[i] == (uint16_t)((g_fill_model[a] << 8) | g_fill_model[a + 1u]));
+    }
+}
+
+static void test_fill_known_tiles_match_model(void) {
+    md_vdp_t vdp;
+    uint32_t state = 27u;
+    md_vdp_init(&vdp, g_vram, test_dma_read16, NULL);
+    memset(g_fill_model, 0, sizeof(g_fill_model));
+    vdp_set_reg(&vdp, 12, 0x81);
+    vdp_set_reg(&vdp, 5, 0x7E); /* SATB = 0xFC00 */
+    vdp_set_reg(&vdp, 1, 0x54);
+    for (int op = 0; op < 1500; op++) {
+        memcpy(g_fill_before, g_fill_model, MD_VRAM_SIZE);
+        memset(vdp.dirty_tiles, 0, sizeof(vdp.dirty_tiles));
+        const uint32_t kind = fill_rand(&state) % 4u;
+        uint16_t addr = (uint16_t)(fill_rand(&state) & 0xFFFFu);
+        if (kind == 0u || kind == 1u) {
+            /* Fill, mostly tile aligned and long, with few distinct bytes. */
+            if (kind == 0u) addr &= 0xFFE0u;
+            if (fill_rand(&state) % 4u == 0u) addr = (uint16_t)(0xF800u + (addr & 0x7E0u));
+            const uint32_t len = (kind == 0u) ? 32u * (1u + fill_rand(&state) % 96u)
+                                              : 1u + fill_rand(&state) % 300u;
+            const uint8_t inc = (fill_rand(&state) % 8u == 0u) ? 2u : 1u;
+            const uint8_t byte = (uint8_t)(0x11u * (fill_rand(&state) % 3u));
+            vdp_set_reg(&vdp, 15, inc);
+            vdp_set_reg(&vdp, 19, (uint8_t)len);
+            vdp_set_reg(&vdp, 20, (uint8_t)(len >> 8));
+            vdp_set_reg(&vdp, 23, 0x80);
+            vdp_set_cmd(&vdp, 0x21u, addr);
+            const uint16_t lead = (uint16_t)(((uint16_t)byte << 8) | (fill_rand(&state) & 0xFFu));
+            md_vdp_data_write16(&vdp, lead);
+            /* The fill's first word goes to the target, then each byte. */
+            const uint16_t even = addr & 0xFFFEu;
+            const uint16_t stored = (addr & 1u)
+                ? (uint16_t)(((lead & 0xFFu) << 8) | (lead >> 8)) : lead;
+            g_fill_model[even] = (uint8_t)(stored >> 8);
+            g_fill_model[(uint16_t)(even + 1u)] = (uint8_t)stored;
+            uint16_t at = addr;
+            for (uint32_t i = 0; i < len; i++) {
+                g_fill_model[(uint16_t)(at ^ 1u)] = byte;
+                at = (uint16_t)(at + inc);
+            }
+        } else if (kind == 2u) {
+            /* Port writes of one tile's worth of words. */
+            addr &= 0xFFFEu;
+            vdp_set_reg(&vdp, 15, 2);
+            vdp_set_cmd(&vdp, 0x01u, addr);
+            const uint32_t words = 1u + fill_rand(&state) % 24u;
+            for (uint32_t i = 0; i < words; i++) {
+                const uint16_t v = (fill_rand(&state) % 2u) ? 0x1111u
+                                                             : (uint16_t)fill_rand(&state);
+                md_vdp_data_write16(&vdp, v);
+                g_fill_model[addr] = (uint8_t)(v >> 8);
+                g_fill_model[(uint16_t)(addr + 1u)] = (uint8_t)v;
+                addr = (uint16_t)(addr + 2u);
+            }
+        } else {
+            /* DMA copy within VRAM. */
+            const uint16_t src = (uint16_t)fill_rand(&state);
+            const uint32_t len = 1u + fill_rand(&state) % 200u;
+            vdp_set_reg(&vdp, 15, 1);
+            vdp_set_reg(&vdp, 19, (uint8_t)len);
+            vdp_set_reg(&vdp, 20, 0);
+            vdp_set_reg(&vdp, 21, (uint8_t)src);
+            vdp_set_reg(&vdp, 22, (uint8_t)(src >> 8));
+            vdp_set_reg(&vdp, 23, 0xC0);
+            vdp_set_cmd(&vdp, 0x21u, addr);
+            uint16_t from = src;
+            uint16_t to = addr;
+            for (uint32_t i = 0; i < len; i++) {
+                g_fill_model[to] = g_fill_model[from];
+                from = (uint16_t)(from + 1u);
+                to = (uint16_t)(to + 1u);
+            }
+        }
+        fill_check(&vdp);
+    }
+}
+
 int main(void) {
+    test_fill_known_tiles_match_model();
     test_quick_vram_write_matches_general();
     test_direct_dma_matches_callback();
     test_registers_and_getters();
