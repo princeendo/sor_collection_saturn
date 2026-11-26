@@ -158,9 +158,8 @@ busy-wait routines (`0x07320C`–`0x07326C`).
 
 Outside combat the peak was higher: 89,801 cycles (70% of the frame) in
 frame 289. Most of that call's time again went to the YM2612 write and
-busy-wait routines. Over
-frames 1–1920 the mean shares of all cycles were 1.46%, 5.41% and 3.41% in the
-three parts.
+busy-wait routines. Over frames 1–1920 the mean shares of all cycles were
+1.46%, 5.41% and 3.41% in the three parts.
 
 ## Memory it touches
 
@@ -180,8 +179,7 @@ The driver reads music data from ROM too. The log does not hold ROM reads.
 
 ## Overlap with the rest of the game
 
-The three overlap lists in the combat window, with the PCs on each side. Run
-of bytes per line:
+The three overlap lists in the combat window, with the PCs on each side:
 
 | List | Work RAM outside the stack | Outside work RAM |
 | --- | --- | --- |
