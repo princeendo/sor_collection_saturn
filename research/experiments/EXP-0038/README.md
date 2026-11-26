@@ -178,6 +178,30 @@ beside Axel and one at the right edge. The play descriptions in the table
 above come from checkpoints of a run with the same summary line
 (the 240-frame walk written as four 60-frame spans).
 
+The plain-fighting window 3246–3905 has its own images. They came from a
+fourth run of the same route with the spans that contain frames 3246, 3576
+(start + 330) and 3905 each split in two at that frame:
+
+```sh
+cd local/mdrt/exp38
+./run_mdrt_prof --wram-trace images2.wram ntsc-u \
+    ../../inputs/streets-of-rage-world.gen images2 $route_split_3246_3576_3905 > images2.out
+for f in 3246 3576 3905; do
+    cp "$(printf 'images2/frame-%06u.ppm' $f)" window-$f.ppm
+    sips -s format png window-$f.ppm --out window-$f.png
+done
+```
+
+That run had the same summary line and the same work RAM trace digest
+(`14c0c60f…5ee6f0de`) as run1. The health bar is 72 (full) at all three
+frames.
+
+| Frame | PPM SHA-256 | What it shows |
+| --- | --- | --- |
+| 3246 (start) | `200e00fb…6109693c` | L'Devo bar. Axel stands at the right; a punk faces him from the left. Special 1, score 1,600, time 32, lives 3. |
+| 3576 (middle) | `4e1a19e0…a95a5fac` | Two punks: one holds Axel from behind, the other stands just left of them. Time 30, lives 3. |
+| 3905 (end) | `1ca82582…06c0e698` | Two punks again: one holds Axel, the other stands lower left. Time 28, special 1, lives 3. |
+
 ## Interpretation
 
 - **Confirmed (Host):** the busiest 660-frame window from frame 1921 on is
@@ -187,8 +211,32 @@ above come from checkpoints of a run with the same summary line
   stage (about 5,200–5,700 per frame) and the fire that follows. Plain
   fighting with two or three punks at the bar reaches 3,169.3 at best
   (+26%).
-- The heavy window has enemies on screen for its first half only. A
-  benchmark of it measures the special and a scroll, not a crowd.
+- The heavy window has no enemies or players on screen for about its
+  first 240 frames (4741–4980: the camera pans to the police car and
+  back). Punks are on screen, standing, down or burning, in about
+  4981–5280. The last 120 frames (5281–5400) show Axel alone. A benchmark
+  of it measures the special and the scrolling, not a crowd.
+
+## Benchmark candidates
+
+| Window | Mean | Max | What it measures |
+| --- | ---: | ---: | --- |
+| 4741–5400 | 4,069.6 (+61%) | 9,870 | The police special: its two camera pans, the fire, and the load after it |
+| 3246–3905 | 3,169.3 (+26%) | 6,462 | Plain fighting at the L'Devo bar, one or two punks on screen, Axel at full health |
+
+Both clear the 20% bar over the combat window (2,524.4 mean, 5,383 max).
+
+- **To reproduce the reported console slowdown, use 4741–5400.** Colin saw
+  slowdown on the console when the police car's bazooka fires
+  ([EXP-0034](../EXP-0034/README.md#result-playable-on-the-console)), and
+  this window holds that scene.
+- **To measure ordinary combat with enemies on screen, use 3246–3905.**
+  All three of its images show punks on screen, and no special or scroll
+  inflates it.
+
+A benchmark of both covers both cases. If only one is run, I recommend
+4741–5400, because it is the case already seen to slow down on the
+console.
 - Axel lands few hits: the score rises only from the special. Enemies stay
   on other rows, so the stretch at the bar is many enemies alive rather
   than a fast fight.
