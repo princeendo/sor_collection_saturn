@@ -150,6 +150,21 @@ then with the map that `tools/saturn/sample_map.py` writes from the first
 link's symbols. The build fails unless the second link gives the same map
 ([EXP-0035](../research/experiments/EXP-0035/samp.md)).
 
+`BENCH_CCR=n` runs the route benchmark under one setting of the master
+SH-2's cache control register: 0 normal, 1 data replacement disabled (the
+cache keeps code only), 2 instruction replacement disabled (data only),
+3 two-way mode (half the cache). The setting is applied, and the cache
+purged, just before the route starts, after the boot work. The normal
+setting is restored, with another purge, before the report is drawn. The
+report's title line ends with `CCR <n>`. `BENCH_CCR_MATRIX=1` runs the
+route four times, settings 0 to 3. Between runs it restarts the sound CPU
+and the emulated system, and resets the video conversion. The report gives
+one line per setting: step ticks per frame for each window, the work RAM
+digest and, with `BENCH_CHECK=1`, `OK` or `BAD<frame>`. The two switches
+cannot be combined with each other, or with `BENCH_SAMPLE`, `MDRT_PROFILE`
+or `BENCH_DUMP`. With neither set, none of their code is compiled
+([EXP-0035](../research/experiments/EXP-0035/cache.md)).
+
 ## Full-frame WRAM profiling
 
 `./saturn/port/build.sh --profile-wram path/to/synthetic-rom.gen` builds

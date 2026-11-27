@@ -55,6 +55,8 @@ printf 'Build directory: %s\n' "$output_dir"
 # mode the code is translated for and the runtime runs in, and the work RAM
 # checks of BENCH_CHECK=1 builds made in that mode (EXP-0035).
 # PORT_SSHOFF=1 stops the unused slave SH-2 at boot (EXP-0035).
+# BENCH_CCR=0..3 runs the route under one cache control register setting,
+# BENCH_CCR_MATRIX=1 under all four in turn (EXP-0035, cache.md).
 # BENCH_SAMPLE=1 adds the sampling profiler (EXP-0035). Its function map is
 # written from the image's own symbols: the image is linked with a map of
 # padding entries, the map is written from that link's symbols
@@ -67,6 +69,13 @@ case "$timing" in
     transfer) mdrt_timing=2; check_inc=bench_check_transfer.inc ;;
     *)
         printf 'Unknown TIMING: %s (exact, bulk or transfer)\n' "$timing" >&2
+        exit 2
+        ;;
+esac
+case "${BENCH_CCR-}" in
+    '' | 0 | 1 | 2 | 3) ;;
+    *)
+        printf 'Unknown BENCH_CCR: %s (0, 1, 2 or 3)\n' "$BENCH_CCR" >&2
         exit 2
         ;;
 esac
@@ -126,6 +135,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
     --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env BENCH_SAMPLE="${BENCH_SAMPLE:-0}" \
+    --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
         if [ -f "/src/$CHECK_INC" ]; then

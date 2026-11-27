@@ -96,8 +96,15 @@ tested executable hashes and build commands.
   at revision `f0ee9d595db68ad5247ba5ac6a8367fdced9c3fc`, the import of
   Mednafen 1.32.1, GPL-2.0. Read, not copied, for SH-2 cache and bus timing
   (`src/ss/sh7095.inc`, `src/ss/ss.cpp`, `src/ss/scu.inc`, `src/ss/db.cpp`)
-  in [EXP-0039](../research/experiments/EXP-0039/README.md). Byte identity
+  in [EXP-0039](../research/experiments/EXP-0039/README.md), and
+  `src/ss/sh7095_ops.inc` (the PC-relative loads) in
+  [EXP-0035 cache.md](../research/experiments/EXP-0035/cache.md). Byte identity
   with the official 1.32.1 tarball was not checked.
+- Hitachi SH7604 hardware manual, cache section: not read. For EXP-0035
+  `cache.md`, one fetch of a PDF at `antime.kapsi.fi/sega/files/h12p0.pdf`
+  returned LZW-compressed pages that could not be rendered or extracted
+  here, so it is not even confirmed to be that manual. The cache
+  settings' meaning there rests on the Yaul header and Mednafen's source.
 - [Emir](https://github.com/warmenhoven/Emir/tree/8174cbbeea4070654841cdd4604361b3eee8fdd1),
   a fork of [Ymir](https://github.com/ymir-emu/Ymir), `libretro` branch at
   revision `8174cbbeea4070654841cdd4604361b3eee8fdd1` (Ymir 0.4.0), GPL-3.0.

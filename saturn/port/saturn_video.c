@@ -249,6 +249,27 @@ saturn_video_init(void)
     vdp2_tvmd_display_set();
 }
 
+#ifdef BENCH_CCR_MATRIX
+void
+saturn_video_reset(void)
+{
+    vdp1_sync_wait();
+    memset((void *)B0_CHARS_ADDR, 0, 0x10020UL);
+    memset((void *)B1_CHARS_ADDR, 0, 0x10020UL);
+    memset((void *)VDP1_VRAM(VDP1_CHARS_BASE), 0, 0x10000UL);
+    memset(s_prev_reg, 0, sizeof(s_prev_reg));
+    memset(s_map_dirty, 0, sizeof(s_map_dirty));
+    s_has_map_dirty = false;
+    s_nbg3_cleared = false;
+    s_nbg3_has_win = false;
+    s_force_full_sync = true;
+    s_display_on = false;
+    s_sprite_cmds = 0u;
+    s_last_cmds = 0u;
+    vdp2_scrn_display_clear();
+}
+#endif
+
 static void
 sync_cram(md_vdp_t *vdp)
 {

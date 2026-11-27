@@ -4,6 +4,15 @@
 #include "md_vdp.h"
 
 void saturn_video_init(void);
+#ifdef BENCH_CCR_MATRIX
+/*
+ * Return the conversion to the state saturn_video_init leaves, for a guest
+ * system restarted from power-on (main.c's cache matrix): blank tile stores,
+ * display off, everything converted anew at the next present. Call it with
+ * no presentation pending.
+ */
+void saturn_video_reset(void);
+#endif
 /*
  * saturn_video_present converts the guest display and asks the VDPs to take
  * it at the next VBlank; saturn_video_wait blocks until they have.

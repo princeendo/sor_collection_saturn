@@ -57,6 +57,13 @@ endif
 ifeq ($(PORT_SSHOFF),1)
 SH_CFLAGS += -DPORT_SSHOFF
 endif
+# Cache control register setting for the route (EXP-0035, cache.md).
+ifneq ($(BENCH_CCR),)
+SH_CFLAGS += -DBENCH_CCR=$(BENCH_CCR)
+endif
+ifeq ($(BENCH_CCR_MATRIX),1)
+SH_CFLAGS += -DBENCH_CCR_MATRIX
+endif
 # Sampling profiler (EXP-0035); build.sh links twice to fill its map.
 ifeq ($(BENCH_SAMPLE),1)
 SH_SRCS += sampler.c

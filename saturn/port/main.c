@@ -62,6 +62,34 @@ static volatile uint16_t g_vblank_frt;
 #endif
 
 /*
+ * BENCH_CCR=n runs the benchmark route under one setting of the master
+ * SH-2's cache control register: 0 normal, 1 data replacement disabled (the
+ * cache holds code only), 2 instruction replacement disabled (data only),
+ * 3 two-way mode (half the cache). BENCH_CCR_MATRIX=1 runs the route four
+ * times, settings 0 to 3, restarting the emulated system between runs
+ * (EXP-0035, cache.md).
+ */
+#if defined(BENCH_CCR) || defined(BENCH_CCR_MATRIX)
+#if !defined(PORT_BENCH)
+#error "BENCH_CCR and BENCH_CCR_MATRIX need PORT_BENCH"
+#endif
+#if defined(BENCH_CCR) && defined(BENCH_CCR_MATRIX)
+#error "BENCH_CCR and BENCH_CCR_MATRIX are exclusive"
+#endif
+#if defined(BENCH_SAMPLE) || defined(MDRT_PROFILE) || defined(BENCH_DUMP)
+#error "BENCH_CCR and BENCH_CCR_MATRIX do not combine with BENCH_SAMPLE, MDRT_PROFILE or BENCH_DUMP"
+#endif
+#if defined(BENCH_CCR) && (BENCH_CCR < 0 || BENCH_CCR > 3)
+#error "BENCH_CCR is 0, 1, 2 or 3"
+#endif
+#endif
+#ifdef BENCH_CCR_MATRIX
+/* Set while the matrix restarts the sound CPU: SNDOFF and SNDON are SMPC
+ * commands, which the per-VBlank INTBACK could collide with (EXP-0034). */
+static volatile bool s_intback_paused;
+#endif
+
+/*
  * Frame pacing (EXP-0025). A guest frame is due at the VBlank after the one
  * it started at. A frame that is ready in time is handed to the VDPs and
  * the display is waited for, as before. A late frame is handed over without
@@ -263,6 +291,11 @@ on_vblank_out(void *context)
     g_vblank_frt = tick;
 #endif
     g_vblank_count++;
+#ifdef BENCH_CCR_MATRIX
+    if (s_intback_paused) {
+        return;
+    }
+#endif
     smpc_peripheral_intback_issue();
 }
 
@@ -502,10 +535,30 @@ bench_wram_checksum(const uint8_t *ram)
 }
 #endif
 
+/* What one run of the route leaves for the report. */
+typedef struct {
+    bench_window_t windows[BENCH_WINDOWS];
+    unsigned frame;
+    uint32_t digest;
+    uint32_t video_seq;
+#ifdef BENCH_CHECK
+    unsigned check_first_bad;
+    unsigned check_bad;
+    unsigned check_done;
+    uint32_t check_got;
+#endif
+#ifdef BENCH_CCR_MATRIX
+    uint32_t insns;
+    unsigned sound_tries;
+#endif
+} bench_result_t;
+
+/* Run the route from the system's current state. */
 static void
-bench_run(md_system_t *sys)
+bench_route(md_system_t *sys, bench_result_t *res)
 {
-    bench_window_t windows[BENCH_WINDOWS] = { 0 };
+    bench_window_t *const windows = res->windows;
+    memset(windows, 0, sizeof(res->windows));
     unsigned frame = 0;
     unsigned w = 0;
     uint32_t vblank_start = g_vblank_count;
@@ -631,20 +684,26 @@ bench_run(md_system_t *sys)
     sampler_stop();
 #endif
 
-    uint32_t digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
+    res->frame = frame;
+    res->digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
+    res->video_seq = video_seq;
+#ifdef BENCH_CHECK
+    res->check_first_bad = check_first_bad;
+    res->check_bad = check_bad;
+    res->check_done = check_done;
+    res->check_got = check_got;
+#endif
 #ifdef BENCH_PACED
     /* Pacing may have dropped the last frames: convert what is pending. */
     saturn_video_wait();
     saturn_video_sync(&sys->vdp);
 #endif
-    const uint32_t video_digest = saturn_video_digest();
-    const uint32_t tile_mismatches = saturn_video_tile_mismatches(&sys->vdp);
-#ifdef BENCH_DUMP
-    const uint32_t totals[6] = { (uint32_t)sys->cpu.instructions, (uint32_t)sys->cpu.cycles,
-        digest, video_digest, tile_mismatches, video_seq };
-    bench_dump_write(frame < (unsigned)BENCH_DUMP_FRAMES ? frame : (unsigned)BENCH_DUMP_FRAMES,
-        totals);
-#endif
+}
+
+/* Clear the screen for a report in the debug font. */
+static void
+bench_screen_init(void)
+{
     vdp1_sync_wait();
     vdp2_scrn_display_clear();
     dbgio_init();
@@ -653,9 +712,47 @@ bench_run(md_system_t *sys)
     vdp2_scrn_back_color_set(VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL),
         COLOR_RGB1555(1, 0, 4, 16));
     vdp2_tvmd_display_set();
+}
+
+static void
+bench_report_hold(void)
+{
+    dbgio_flush();
+    for (;;) {
+        vdp2_sync();
+        vdp2_sync_wait();
+    }
+}
+
+#ifndef BENCH_CCR_MATRIX
+/* Show one run's results; never returns. */
+static void
+bench_report(md_system_t *sys, const bench_result_t *res)
+{
+    const bench_window_t *const windows = res->windows;
+    const unsigned frame = res->frame;
+    const uint32_t digest = res->digest;
+    const uint32_t video_seq = res->video_seq;
+    const uint32_t video_digest = saturn_video_digest();
+    const uint32_t tile_mismatches = saturn_video_tile_mismatches(&sys->vdp);
+#ifdef BENCH_DUMP
+    const uint32_t totals[6] = { (uint32_t)sys->cpu.instructions, (uint32_t)sys->cpu.cycles,
+        digest, video_digest, tile_mismatches, video_seq };
+    bench_dump_write(frame < (unsigned)BENCH_DUMP_FRAMES ? frame : (unsigned)BENCH_DUMP_FRAMES,
+        totals);
+#endif
+    bench_screen_init();
+#ifdef BENCH_CCR
+    /* The title line ends with the setting; it fits 40 columns. */
+    dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCH  %u FRAMES  CCR %u\n"
+        "  FRT /128 TICKS (BUDGET %u/FRAME)\n\n"
+        "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BENCH_CCR,
+        (unsigned)BUDGET_TICKS);
+#else
     dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCHMARK  %u FRAMES\n"
         "  FRT /128 TICKS (BUDGET %u/FRAME)\n\n"
         "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BUDGET_TICKS);
+#endif
     for (unsigned i = 0; i < BENCH_WINDOWS; i++) {
         const bench_window_t *win = &windows[i];
         const uint32_t n = win->frames != 0u ? win->frames : 1u;
@@ -708,27 +805,157 @@ bench_run(md_system_t *sys)
 #endif
 #if defined(BENCH_CHECK) && (defined(MDRT_PROFILE) || defined(BENCH_SAMPLE))
     /* One line: the profile fills the screen. */
-    if (check_bad == 0u) {
-        dbgio_printf("  CHK %u OK\n", check_done);
+    if (res->check_bad == 0u) {
+        dbgio_printf("  CHK %u OK\n", res->check_done);
     } else {
-        dbgio_printf("  CHK BAD %u FIRST %u\n", check_bad, check_first_bad);
+        dbgio_printf("  CHK BAD %u FIRST %u\n", res->check_bad, res->check_first_bad);
     }
 #elif defined(BENCH_CHECK)
     /* Short lines: the final frame's sprites cover the right half. */
-    dbgio_printf("  REGION %02X\n  CHECKS %u\n", sys->region_reg, check_done);
-    if (check_bad == 0u) {
+    dbgio_printf("  REGION %02X\n  CHECKS %u\n", sys->region_reg, res->check_done);
+    if (res->check_bad == 0u) {
         dbgio_printf("  ALL OK\n");
     } else {
-        dbgio_printf("  BAD %u\n  FIRST %u\n  GOT %08lX\n  WANT %08lX\n", check_bad,
-            check_first_bad, (unsigned long)check_got,
-            (unsigned long)k_bench_check[check_first_bad / BENCH_CHECK_EVERY - 1u]);
+        dbgio_printf("  BAD %u\n  FIRST %u\n  GOT %08lX\n  WANT %08lX\n", res->check_bad,
+            res->check_first_bad, (unsigned long)res->check_got,
+            (unsigned long)k_bench_check[res->check_first_bad / BENCH_CHECK_EVERY - 1u]);
     }
 #endif
-    dbgio_flush();
-    for (;;) {
-        vdp2_sync();
-        vdp2_sync_wait();
+    bench_report_hold();
+}
+#endif
+
+#if defined(BENCH_CCR) || defined(BENCH_CCR_MATRIX)
+enum { CCR_NORMAL = 0, CCR_OD = 1, CCR_ID = 2, CCR_TW = 3, CCR_SETTINGS = 4 };
+
+/*
+ * Set the master's cache control register as saturn/hwcost/rows.c does, and
+ * purge the cache. Interrupts are masked meanwhile: the SDK's calls clear
+ * the cache enable bit for a moment, and stores made then would leave stale
+ * lines until the purge.
+ */
+static void
+bench_ccr_set(unsigned ccr)
+{
+    const uint8_t mask = cpu_intc_mask_get();
+    cpu_intc_mask_set(15);
+    cpu_cache_way_mode_set(ccr == CCR_TW ? CPU_CACHE_MODE_2_WAY : CPU_CACHE_MODE_4_WAY);
+    if (ccr == CCR_OD) {
+        cpu_cache_repl_disable(CPU_CACHE_TYPE_D);
+    } else if (ccr == CCR_ID) {
+        cpu_cache_repl_disable(CPU_CACHE_TYPE_I);
     }
+    cpu_cache_purge();
+    cpu_intc_mask_set(mask);
+}
+#endif
+
+#ifdef BENCH_CCR_MATRIX
+/*
+ * Restart the emulated system from the cold state main gives it: the sound
+ * CPU, the system, its timing, the translated-code hook, the sound
+ * connection and the video conversion state.
+ */
+static void
+bench_matrix_reset(md_system_t *sys)
+{
+    s_intback_paused = true;
+    /* Two VBlanks: any INTBACK issued before the pause has finished. */
+    const uint32_t vblank = g_vblank_count;
+    while ((uint32_t)(g_vblank_count - vblank) < 2u) {
+    }
+#if PORT_SOUND
+    s_sound_tries = saturn_sound_start();
+#endif
+    s_intback_paused = false;
+
+    const bool japan_mode = sys->region_reg == 0x20u;
+    md_system_init(sys, sys->wram, sys->vdp.vram, sys->rom, sys->rom_size, japan_mode);
+    md_system_set_timing(sys, (m68k_timing_t)MDRT_TIMING);
+#if MDRT_TIMING == 2
+    m68k_set_test_points(&sys->cpu, mdrt_test_points, mdrt_test_point_count);
+#endif
+    m68k_set_aot(&sys->cpu, m68k_aot_run);
+#if PORT_SOUND
+    saturn_sound_connect(sys);
+#endif
+    saturn_video_reset();
+}
+
+/* One line per setting: step ticks per frame per window, the work RAM digest
+ * and the checks; then each run's instruction count and sound tries. */
+static void
+bench_matrix_report(const bench_result_t res[CCR_SETTINGS])
+{
+    bench_screen_init();
+    /* The final frame's sprites would cover the right half: hide them. */
+    for (unsigned i = 0u; i < 8u; i++) {
+        vdp2_sprite_priority_set((vdp2_sprite_register_t)i, 0);
+    }
+    dbgio_printf("\x1B[H\x1B[2J\n  SOR1 CACHE MATRIX  %u FRAMES\n"
+        "  STEP/F: BOOT TITLE STAGE1 COMBAT\n\n", res[0].frame);
+    for (unsigned c = 0u; c < CCR_SETTINGS; c++) {
+        dbgio_printf("  C%u", c);
+        for (unsigned i = 0u; i < BENCH_WINDOWS; i++) {
+            const bench_window_t *const win = &res[c].windows[i];
+            const uint32_t n = win->frames != 0u ? win->frames : 1u;
+            dbgio_printf(" %lu", (unsigned long)(win->step_ticks / n));
+        }
+        dbgio_printf(" %08lX", (unsigned long)res[c].digest);
+#ifdef BENCH_CHECK
+        if (res[c].check_bad == 0u) {
+            dbgio_printf(" OK");
+        } else {
+            dbgio_printf(" BAD%u", res[c].check_first_bad);
+        }
+#endif
+        dbgio_printf("\n");
+    }
+    dbgio_printf("\n");
+    for (unsigned c = 0u; c < CCR_SETTINGS; c++) {
+        dbgio_printf("  C%u INSNS %lu", c, (unsigned long)res[c].insns);
+#ifdef BENCH_CHECK
+        dbgio_printf(" CHK %u", res[c].check_done);
+#endif
+#if PORT_SOUND
+        dbgio_printf(" SND %u", res[c].sound_tries);
+#endif
+        dbgio_printf("\n");
+    }
+#if PORT_SOUND
+    saturn_sound_stop(); /* the ring would otherwise loop its last 93 ms */
+#endif
+    bench_report_hold();
+}
+#endif
+
+static void
+bench_run(md_system_t *sys)
+{
+#ifdef BENCH_CCR_MATRIX
+    bench_result_t res[CCR_SETTINGS];
+    for (unsigned c = 0u; c < CCR_SETTINGS; c++) {
+        if (c != 0u) {
+            bench_matrix_reset(sys);
+        }
+        res[c].sound_tries = s_sound_tries;
+        bench_ccr_set(c);
+        bench_route(sys, &res[c]);
+        bench_ccr_set(CCR_NORMAL);
+        res[c].insns = (uint32_t)sys->cpu.instructions;
+    }
+    bench_matrix_report(res);
+#else
+    bench_result_t res;
+#ifdef BENCH_CCR
+    bench_ccr_set(BENCH_CCR);
+#endif
+    bench_route(sys, &res);
+#ifdef BENCH_CCR
+    bench_ccr_set(CCR_NORMAL);
+#endif
+    bench_report(sys, &res);
+#endif
 }
 #endif
 
