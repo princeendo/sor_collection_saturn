@@ -320,23 +320,19 @@ static inline void nat_jsr(m68k_t *cpu, uint32_t entry, uint32_t *cycles) {
 /*
  * Hand the whole routine at `entry` back to the 68000 code, before the
  * native routine has changed anything (registers, memory, time): for a
- * case it leaves to the original (task 7). When the interpreter's hook is
- * calling it, the hook then makes the call as the 68000 does, so the
- * original runs with a real return address and interrupts, and returns
- * through its own RTS. Called any other way (translated code's direct
- * call, nat_jsr, from another native routine's C), the routine runs on the
- * interpreter from its entry (nat_tail). The native routine returns what
- * this returns.
+ * case it leaves to the original (task 7). When the interpreter's hook or
+ * translated code's direct call is calling it, the caller then makes the
+ * call as the 68000 does (EXP-0050), so the original runs with a real
+ * return address and interrupts, and returns through its own RTS or drops
+ * its return address. Called any other way (nat_jsr, from another native
+ * routine's C), the routine runs from its entry inside the call
+ * (nat_tail), where it must return. The native routine returns what this
+ * returns.
  */
 static inline uint32_t nat_decline(m68k_t *cpu, uint32_t entry) {
     if (cpu->native_decline_pc == (entry & NAT_ADDR_MASK)) {
         cpu->native_declined = true;
         return 0u;
-    }
-    if (cpu->native_direct_pc == (entry & NAT_ADDR_MASK)) {
-        cpu->native_direct_pc = 0u;
-        cpu->native_calls_total--;
-        cpu->native_declines_total++;
     }
     uint32_t cycles = 0u;
     nat_tail(cpu, entry, &cycles);

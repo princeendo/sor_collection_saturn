@@ -245,9 +245,16 @@ static void see(const m68k_t *cpu) {
     s->bulk_carry = cpu->bulk_carry;
 }
 
-/* Changes registers and every flag; time depends on D0. */
+/* Changes registers and every flag; time depends on D0. With DECLINE it
+ * hands every fourth call back to the 68000 routine (native.h's
+ * nat_decline): whoever called it must then make the call as the 68000. */
 uint32_t nat_a(m68k_t *cpu) {
     see(cpu);
+    if (DECLINE && (cpu->d[0] & 3u) == 1u) {
+        assert(cpu->native_decline_pc == NATIVE_A_PC);
+        cpu->native_declined = true;
+        return 0u;
+    }
     cpu->d[3] += cpu->d[0] * 3u;
     cpu->sr = (uint16_t)((cpu->sr & 0xFFE0u) | ((cpu->d[0] * 7u) & 0x1Fu));
     return 30u + (cpu->d[0] & 7u) * 26u;
@@ -315,6 +322,8 @@ int main(int argc, char **argv) {
             assert(a->cpu.pc == b->cpu.pc);
             assert(a->cpu.sr == b->cpu.sr);
             assert(a->cpu.native_calls_total == b->cpu.native_calls_total);
+            assert(a->cpu.native_declines_total == b->cpu.native_declines_total);
+            assert(memcmp(a->cpu.a, b->cpu.a, sizeof(a->cpu.a)) == 0);
             if (a->cpu.timing != (uint8_t)M68K_TIMING_EXACT) {
                 assert(a->cpu.delay_cycles_total == b->cpu.delay_cycles_total);
                 assert(a->cpu.bulk_carry == b->cpu.bulk_carry);
@@ -327,7 +336,13 @@ int main(int argc, char **argv) {
         assert(memcmp(a->cpu.d, b->cpu.d, sizeof(a->cpu.d)) == 0);
         assert(memcmp(a->cpu.a, b->cpu.a, sizeof(a->cpu.a)) == 0);
         assert(memcmp(wa, wb, MD_WRAM_SIZE) == 0);
-        assert(a->cpu.native_calls_total == 3u * 41u);
+        if (DECLINE) {
+            /* D0 counts 1..41 and A is called twice a pass: 11 passes hand back. */
+            assert(a->cpu.native_declines_total == 2u * 11u);
+            assert(a->cpu.native_calls_total == 3u * 41u - 2u * 11u);
+        } else {
+            assert(a->cpu.native_calls_total == 3u * 41u && a->cpu.native_declines_total == 0u);
+        }
         /* Every native call saw the same CPU in both runs. */
         assert(g_nseen[0] == g_nseen[1] && g_nseen[0] == 4u * 41u);
         for (uint32_t k = 0; k < g_nseen[0]; k++) {
@@ -348,9 +363,10 @@ int main(int argc, char **argv) {
 """
 
 
+@pytest.mark.parametrize("decline", [False, True])
 @pytest.mark.parametrize("timing", ["exact", "bulk", "transfer"])
 def test_translated_native_calls_match_the_interpreter_hook(
-    tmp_path: Path, timing: str
+    tmp_path: Path, timing: str, decline: bool
 ) -> None:
     """The interpreter with the native hook and translated code calling the
     natives directly end every run on the same instruction with the same
@@ -358,7 +374,10 @@ def test_translated_native_calls_match_the_interpreter_hook(
     for run lengths that end runs before, at and after the calls, and every
     native call sees the same CPU: time, instruction count, refresh
     deadline, settled delay, PC and registers, also around a routine that
-    runs 68000 code on the interpreter from inside the call."""
+    runs 68000 code on the interpreter from inside the call. With `decline`
+    a routine hands some calls back (EXP-0050): both then make the call as
+    the 68000 does, pushing the return address and running the routine's
+    68000 code as ordinary code."""
     rom, illegal = _rom()
     c_src, _ = generate_aot_c(rom, max_insns=2000, timing=timing, natives=NATIVES)
     points = find_test_points(rom, [], DEFAULT_LIMIT) if timing == "transfer" else []
@@ -370,6 +389,7 @@ def test_translated_native_calls_match_the_interpreter_hook(
         .replace("NATIVE_B_PC", f"0x{NATIVE_B:06X}u")
         .replace("ILLEGAL_PC", f"0x{illegal:06X}u")
         .replace("CARRIES", "1u" if timing == "exact" else "8u")
+        .replace("DECLINE", "1" if decline else "0")
         .replace("NPOINTS", f"{len(points)}u")
         .replace("POINTS", ", ".join(f"0x{p:06X}u" for p in points) or "0u")
         .replace("SLICES", ", ".join(f"{n}u" for n in slices))
