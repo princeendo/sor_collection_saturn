@@ -490,6 +490,80 @@ static void test_direct_dma_matches_callback(void) {
     free(b);
 }
 
+/* A DMA from work RAM to colour RAM moved directly must equal the callback path (EXP-0050). */
+static void test_direct_cram_dma_matches_callback(void) {
+    static const struct {
+        uint32_t src;
+        uint16_t len;
+        uint16_t dst;
+        uint8_t step;
+    } cases[] = {
+        {0xFFEC00u, 0x0040u, 0x0000u, 2u}, /* the whole palette */
+        {0xFF0100u, 0x0050u, 0x0010u, 2u}, /* past entry 63: the index wraps */
+        {0xFFFFF0u, 0x0020u, 0x0040u, 2u}, /* work RAM wrap */
+        {0xFF8000u, 0x0010u, 0xFFF0u, 2u}, /* the address register wraps */
+        {0xFF8000u, 0x0010u, 0x0001u, 2u}, /* odd address */
+        {0xFF8000u, 0x0010u, 0x0000u, 4u}, /* other step: callback path */
+        {0x000100u, 0x0010u, 0x0020u, 2u}, /* from ROM: callback path */
+    };
+    for (uint32_t i = 0; i < sizeof(g_wram); i++) {
+        g_wram[i] = (uint8_t)(i * 29u + 3u);
+    }
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    assert(a != NULL && b != NULL);
+    md_vdp_init(a, g_vram, test_bus_read16, NULL);
+    md_vdp_init(b, g_vram2, test_bus_read16, NULL);
+    b->dma_rom = g_rom;
+    b->dma_rom_size = sizeof(g_rom);
+    b->dma_wram = g_wram;
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        vdp_set_reg(v, 1, 0x54);
+        vdp_set_reg(v, 12, 0x81);
+    }
+    for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
+        for (int n = 0; n < 2; n++) {
+            md_vdp_t *v = n ? b : a;
+            v->cram_dirty = false;
+            vdp_set_reg(v, 15, cases[c].step);
+            vdp_set_reg(v, 19, (uint8_t)(cases[c].len & 0xFFu));
+            vdp_set_reg(v, 20, (uint8_t)(cases[c].len >> 8));
+            vdp_set_reg(v, 21, (uint8_t)((cases[c].src >> 1) & 0xFFu));
+            vdp_set_reg(v, 22, (uint8_t)((cases[c].src >> 9) & 0xFFu));
+            vdp_set_reg(v, 23, (uint8_t)((cases[c].src >> 17) & 0x7Fu));
+            vdp_set_cmd(v, 0x23u, cases[c].dst); /* colour RAM write, DMA */
+        }
+        assert(memcmp(a->cram, b->cram, sizeof(a->cram)) == 0);
+        assert(a->cram_dirty && b->cram_dirty);
+        assert(memcmp(a->reg, b->reg, sizeof(a->reg)) == 0);
+        assert(a->addr == b->addr && a->code == b->code);
+        assert(a->dma_bytes_total == b->dma_bytes_total);
+        assert(a->dma_started_len == b->dma_started_len && a->dma_started_type == b->dma_started_type);
+        assert(memcmp(g_vram, g_vram2, MD_VRAM_SIZE) == 0);
+    }
+    /* The same palette again changes nothing: not dirty on either path. */
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        dma_case(v, 0xFFEC00u, 0x0040u, 0x0000u, 2u); /* (to VRAM: sets the registers) */
+        v->cram_dirty = false;
+        vdp_set_reg(v, 19, 0x40u);
+        vdp_set_reg(v, 21, (uint8_t)((0xFFEC00u >> 1) & 0xFFu));
+        vdp_set_reg(v, 22, (uint8_t)((0xFFEC00u >> 9) & 0xFFu));
+        vdp_set_reg(v, 23, (uint8_t)((0xFFEC00u >> 17) & 0x7Fu));
+        vdp_set_cmd(v, 0x23u, 0x0000u);
+        v->cram_dirty = false;
+        vdp_set_reg(v, 19, 0x40u);
+        vdp_set_reg(v, 21, (uint8_t)((0xFFEC00u >> 1) & 0xFFu));
+        vdp_set_reg(v, 22, (uint8_t)((0xFFEC00u >> 9) & 0xFFu));
+        vdp_set_cmd(v, 0x23u, 0x0000u);
+    }
+    assert(!a->cram_dirty && !b->cram_dirty);
+    assert(memcmp(a->cram, b->cram, sizeof(a->cram)) == 0);
+    free(a);
+    free(b);
+}
+
 /* md_vdp_data_write_vram must act exactly like md_vdp_data_write16 or decline. */
 static void test_quick_vram_write_matches_general(void) {
     md_vdp_t *a = calloc(1, sizeof(*a));
@@ -671,6 +745,7 @@ int main(void) {
     test_fill_known_tiles_match_model();
     test_quick_vram_write_matches_general();
     test_direct_dma_matches_callback();
+    test_direct_cram_dma_matches_callback();
     test_registers_and_getters();
     test_vram_cram_vsram_and_sat_mirror();
     test_dma_68k_fill_and_copy();

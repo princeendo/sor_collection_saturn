@@ -496,3 +496,63 @@ IDLE 55, STEP 397 (20), IRQ 8, VDPW 745 (84), SOUND 158, SNDW 35, NATIV
 One run of each image; final screens in `local/mdrt/exp48/SOR2-T2S-NAT49*`
 (not tracked).
 
+## VDP port writes: what they cost and two experiments (2026-11-27)
+
+### The split (Confirmed, Saturn emulator)
+
+The profile build now times two parts of VDPW: data port writes (VDPD) and
+control port writes that run a DMA (DMA). Image `SOR2-T2S-NAT49-VPROF`
+(main at `8d1f57f` plus the split), frames 8401–9000, ticks per frame
+(calls): VDPW 769 (84), of which VDPD 418 (52) and DMA 242 (2); the other
+30 control writes take about 110. Host counts for the same window: 55 data
+writes a frame, 47.5 of them during active display, 37 control writes, 941
+DMA bytes.
+
+A data port write during active display costs about 8 ticks, 1,000 SH-2
+cycles: each goes through the exact model of the VDP's write FIFO
+(`md_fifo_write_active` in `md_bus.c`: the next free access slot of the
+line, and a halt of the 68000 when four entries are pending), with
+divisions the SH-2 does in software. The plane rows and columns the scroll
+routines write land there.
+
+### Experiment: FIFO slot timing off in the relaxed timing modes (not adopted)
+
+A scratch copy of main (`git archive`, not kept) with one change: in bulk
+and transfer timing a data port write during active display only takes the
+next FIFO entry, as it already does in VBlank or with the display off — no
+slot timing, no halt. Its own check table (`sor2_bench_check.sh`), images
+`SOR2-T2S-NAT49-NOFIFO` (and `-PROF`): `CHECKS 900`, `ALL OK`, work RAM
+`3CE1334A` (the game's state differs from the FIFO-timed run's `D6F41BDC`,
+as expected: the 68000 no longer stalls).
+
+| Window | 49 entries | FIFO timing off | Change in step | Share and speed |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 3396 + 681, 724 | 3190 + 655, 684 | −206 | 110%, 87.7% |
+| 6001–6600 | 2396 + 136, 600 | 2369 + 136, 599 | −27 | 71%, 100% |
+| 8401–9000 | 3336 + 478, 678 | 3129 + 470, 641 | −207 | 103%, 93.6% |
+
+Profile, 8401–9000: VDPW 524, VDPD 172 (52), DMA 241 (2); `$00385C` 110
+(was 198 without the split's overhead, 214 with), `$003162` 109 (194, 210).
+
+**Confirmed, Saturn emulator:** the FIFO model costs about 205 ticks a
+frame in the busy windows. Dropping it is a deviation from the Mega Drive:
+the 68000 would not lose the time a full FIFO costs it, so the game's own
+work would finish slightly earlier in a frame than on the original
+hardware. The stored VRAM contents are the same writes in the same order.
+It changes the transfer-mode reference for both games (their check tables
+and the first game's transfer-mode digests would be regenerated). Not
+adopted; a decision for the project owner. The host parity of the scratch
+copy (interpreter against translated) was not run.
+
+### Colour RAM DMA from work RAM moved directly (adopted, exact)
+
+`vdp_run_dma_68k` moved VRAM DMA in runs already; a DMA to colour RAM (the
+game's palette upload, 64 words a frame through `$00191C`, 132–137 ticks)
+went word by word through the bus read callback. It now reads work RAM
+directly, with the same result: `tests/c/test_md_vdp.c`
+(`test_direct_cram_dma_matches_callback`: seven cases against the callback
+path, and a wrong index mask is caught). `NATIVES=1
+tools/mdrt/sor2_parity.sh` in transfer timing gives the same digests as
+before the change; exact `PARITY OK` with `NATIVE PARITY OK`; pytest 277.
+Not yet timed on the Saturn build.
+

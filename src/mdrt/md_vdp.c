@@ -242,6 +242,36 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
         return;
     }
 
+    if ((vdp->code & 0x0Fu) == 0x03u && vdp->reg[15] == 2u && base >= 0xE00000u &&
+        vdp->dma_wram != NULL) {
+        /*
+         * Colour RAM from work RAM in word steps (a palette upload): the
+         * same result as the loop below without a bus read per word
+         * (EXP-0050). Work RAM repeats every 64 KiB.
+         */
+        const uint8_t *wram = vdp->dma_wram;
+        uint32_t addr = vdp->addr;
+        for (uint32_t i = 0; i < len; i++) {
+            const uint32_t off = src_lo & 0xFFFEu;
+            const uint16_t color = (uint16_t)((((uint16_t)wram[off] << 8) | wram[off + 1u]) & 0x0EEEu);
+            const uint32_t idx = (addr >> 1) & 0x3Fu;
+            if (vdp->cram[idx] != color) {
+                vdp->cram[idx] = color;
+                vdp->cram_dirty = true;
+            }
+            addr = (addr + 2u) & 0xFFFFu;
+            src_lo = (src_lo + 2u) & 0x1FFFEu;
+        }
+        vdp->addr = (uint16_t)addr;
+        vdp->dma_bytes_total += 2u * (uint64_t)len;
+        vdp->reg[19] = 0u;
+        vdp->reg[20] = 0u;
+        vdp->reg[21] = (uint8_t)((src_lo >> 1) & 0xFFu);
+        vdp->reg[22] = (uint8_t)((src_lo >> 9) & 0xFFu);
+        vdp->code &= 0x0Fu;
+        return;
+    }
+
     for (uint32_t i = 0; i < len; i++) {
         uint32_t src_addr = base | (src_lo & 0x1FFFEu);
         uint16_t word = vdp->dma_read16 ? vdp->dma_read16(vdp->dma_ctx, src_addr) : 0u;
