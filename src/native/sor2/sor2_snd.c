@@ -44,9 +44,8 @@ enum {
     FLAGS = 0x00FFA00Cu,      /* bit 0: driver paused (no channels) */
     Z80_FLAG = 0x00A01FF6u,   /* Z80 RAM byte read with the bus held */
     SAMPLE_BLOCK = 0x00FFA514u,
-    FM_CHANNEL = 0x00040E46u,
-    PSG_CHANNEL = 0x00042030u,
     SAMPLE_CHANNEL = 0x0004262Eu,
+    FM_CHANNEL = 0x00040E46u,
 };
 
 /*
@@ -125,10 +124,11 @@ uint32_t sor2_040000_sound_frame(m68k_t *cpu) {
         cpu->a[3] = SND_PSG;
         cpu->d[7] = 0u;
         s.cyc += 12u + 4u; /* LEA, MOVEQ */
+        uint32_t d7 = 0u;
         for (uint32_t n = 0u; n < 3u; n++) {
-            cpu->d[7] = nat_with_b(cpu->d[7], (uint8_t)(0x80u + 0x20u * n));
-            s.cyc += 8u; /* MOVE.B #imm,D7 */
-            channel(&s, PSG_CHANNEL, 0x00FFA1F4u + 0xA0u * n);
+            d7 = nat_with_b(d7, (uint8_t)(0x80u + 0x20u * n));
+            s.cyc += 8u + 12u + 18u; /* MOVE.B #imm,D7; LEA; BSR */
+            snd_psg_channel(&s, 0x00FFA1F4u + 0xA0u * n, d7);
             if (cpu->faulted) return 0u;
         }
     }
@@ -174,14 +174,11 @@ uint32_t sor2_040004_sound_effects(m68k_t *cpu) {
     s.cyc += 4u;
     channel(&s, FM_CHANNEL, 0x00FFA654u);
     if (cpu->faulted) return 0u;
-    cpu->a[3] = SND_PSG;
-    cpu->d[7] = 0x800000A0u;
-    s.cyc += 12u + 12u; /* LEA, MOVE.L */
-    channel(&s, PSG_CHANNEL, 0x00FFA6F4u);
+    s.cyc += 12u + 12u + 12u + 18u; /* LEA, MOVE.L, LEA, BSR */
+    snd_psg_channel(&s, 0x00FFA6F4u, 0x800000A0u);
     if (cpu->faulted) return 0u;
-    cpu->d[7] = nat_with_b(cpu->d[7], 0xC0u);
-    s.cyc += 8u;
-    channel(&s, PSG_CHANNEL, 0x00FFA794u);
+    s.cyc += 8u + 12u + 18u; /* MOVE.B #$C0,D7; LEA; BSR */
+    snd_psg_channel(&s, 0x00FFA794u, 0x800000C0u);
     if (cpu->faulted) return 0u;
     return end(&s, regs, sr);
 }

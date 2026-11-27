@@ -28,7 +28,8 @@
 #   the gaps pseudo-random around REPLAY_EVERY (replay_capture.c).
 #   REPLAY_POKE changes every capture's work RAM before both runs, to take
 #   paths the route did not (for example "FC42=0004 a2+49|=20"; the format
-#   is in replay_run.c).
+#   is in replay_run.c). REPLAY_RUN_OPTS adds run_mdrt options to the
+#   capture run (for example "--snd-inject 2401 240 256", EXP-0049).
 # Exit 0 when every candidate gives its expected result.
 set -eu
 
@@ -91,7 +92,7 @@ done
 rm -rf "$out_dir/capture-run"
 # shellcheck disable=SC2086
 "$out_dir/capture" --capture "$addr:${REPLAY_EVERY:-1}:${REPLAY_MAX:-256}${REPLAY_RANDOM:+:r}" \
-    "$out_dir/captures.bin" ntsc-u "$rom" "$out_dir/capture-run" $route > "$out_dir/capture.out"
+    "$out_dir/captures.bin" ${REPLAY_RUN_OPTS-} ntsc-u "$rom" "$out_dir/capture-run" $route > "$out_dir/capture.out"
 cat "$out_dir/capture.out"
 rm -rf "$out_dir/capture-run"
 
