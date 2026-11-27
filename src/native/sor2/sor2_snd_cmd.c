@@ -3,8 +3,10 @@
  * modulation step and the sequence commands that several channel types'
  * command tables share. Each function is the original from its entry to its
  * RTS, that included, and adds its instruction times to the channel's
- * pending time. Registers other than A0 and D7 (snd_ch_t) are not kept: no
- * channel routine reads a scratch register a callee leaves (EXP-0049).
+ * pending time. Registers other than A0, D7 (snd_ch_t) and D0 are not
+ * kept: no channel routine reads a scratch register a callee leaves
+ * (EXP-0049). D0 is left in the CPU as the original leaves it, because the
+ * FM channel routine can read the D0 an earlier one left (stage D).
  *
  * Channel block fields used here (A6):
  *   +$00 byte  bit 6: pitch modulation on
@@ -16,6 +18,11 @@
  */
 #include "../native.h"
 #include "sor2_snd.h"
+
+/* D0 as the original leaves it: its low byte, its low word, or all of it. */
+static inline void d0_b(snd_t *s, uint8_t v) { s->cpu->d[0] = nat_with_b(s->cpu->d[0], v); }
+static inline void d0_w(snd_t *s, uint16_t v) { s->cpu->d[0] = nat_with_w(s->cpu->d[0], v); }
+static inline void d0_l(snd_t *s, uint32_t v) { s->cpu->d[0] = v; }
 
 /* MULS #imm / MULU time: 38 + 2 per 1 bit (MULU) or per 01/10 pair (MULS). */
 static uint32_t mul_time(uint16_t src, bool is_signed) {
@@ -77,14 +84,18 @@ void snd_mod_step(snd_ch_t *c) {
         s->cyc += 8u + 16u + 20u;
     }
     snd_w16(s, a6 + 0x88u, (uint16_t)(snd_r16(s, a6 + 0x88u) - 1u));
-    snd_w16(s, a6 + 0x7Cu, (uint16_t)(snd_r16(s, a6 + 0x7Cu) + snd_r16(s, a6 + 0x86u)));
+    const uint16_t step = snd_r16(s, a6 + 0x86u);
+    snd_w16(s, a6 + 0x7Cu, (uint16_t)(snd_r16(s, a6 + 0x7Cu) + step));
+    d0_w(s, step); /* MOVE.W $86(A6),D0 */
     s->cyc += 16u + 12u + 16u + 16u;
 }
 
 /* $041BF4 (FM, samples): the instrument +$14 from the next byte; bit 0 of +$01 set. */
 void snd_cmd_instrument(snd_ch_t *c) {
     snd_t *s = c->s;
-    snd_w8(s, c->a6 + 0x14u, nat_r8(s->cpu, c->a0));
+    const uint8_t v = nat_r8(s->cpu, c->a0);
+    snd_w8(s, c->a6 + 0x14u, v);
+    d0_b(s, v);
     c->a0 += 1u;
     snd_w8(s, c->a6 + 0x01u, (uint8_t)(snd_r8(s, c->a6 + 0x01u) | 0x01u));
     s->cyc += 8u + 12u + 20u + 16u;
@@ -93,7 +104,9 @@ void snd_cmd_instrument(snd_ch_t *c) {
 /* $041C28: the attenuation +$15 from the table at $04291A by the volume; bit 1 of +$01 set. */
 static void fm_attenuation(snd_ch_t *c, uint8_t volume) {
     snd_t *s = c->s;
-    snd_w8(s, c->a6 + 0x15u, nat_r8(s->cpu, 0x0004291Au + volume));
+    const uint8_t att = nat_r8(s->cpu, 0x0004291Au + volume);
+    snd_w8(s, c->a6 + 0x15u, att);
+    d0_l(s, att); /* D0 was cleared (MOVEQ #0) by both callers */
     snd_w8(s, c->a6 + 0x01u, (uint8_t)(snd_r8(s, c->a6 + 0x01u) | 0x02u));
     s->cyc += 8u + 14u + 12u + 20u + 16u;
 }
@@ -144,7 +157,9 @@ void snd_cmd_fm_volume_add(snd_ch_t *c) {
 /* $041C66 (FM, samples): the panning +$17 from the next byte; bit 2 of +$01 set. */
 void snd_cmd_pan(snd_ch_t *c) {
     snd_t *s = c->s;
-    snd_w8(s, c->a6 + 0x17u, nat_r8(s->cpu, c->a0));
+    const uint8_t v = nat_r8(s->cpu, c->a0);
+    snd_w8(s, c->a6 + 0x17u, v);
+    d0_b(s, v);
     c->a0 += 1u;
     snd_w8(s, c->a6 + 0x01u, (uint8_t)(snd_r8(s, c->a6 + 0x01u) | 0x04u));
     s->cyc += 8u + 12u + 20u + 16u;
@@ -152,7 +167,9 @@ void snd_cmd_pan(snd_ch_t *c) {
 
 /* $041C5E: +$18 = the next byte (the gate: frames cut from each note). */
 void snd_cmd_set_gate(snd_ch_t *c) {
-    snd_w8(c->s, c->a6 + 0x18u, nat_r8(c->s->cpu, c->a0));
+    const uint8_t v = nat_r8(c->s->cpu, c->a0);
+    snd_w8(c->s, c->a6 + 0x18u, v);
+    d0_b(c->s, v);
     c->a0 += 1u;
     c->s->cyc += 8u + 12u + 16u;
 }
@@ -166,6 +183,7 @@ void snd_cmd_loop_start(snd_ch_t *c) {
     snd_w8(s, a6 + 0x28u + level, 0u);
     snd_w32(s, a6 + 0x30u + 4u * level, c->a0);
     snd_w8(s, a6 + 0x27u, (uint8_t)(level + 1u));
+    d0_l(s, 4u * level);
     s->cyc += 8u + 4u + 12u + 8u + 8u + 18u + 10u + 18u + 16u + 16u;
 }
 
@@ -181,6 +199,7 @@ void snd_cmd_loop_end(snd_ch_t *c, uint32_t sp) {
     const uint32_t a6 = c->a6;
     const uint8_t level = (uint8_t)(snd_r8(s, a6 + 0x27u) - 1u);
     const uint32_t counter = a6 + 0x28u + level;
+    d0_l(s, level);
     s->cyc += 4u + 12u + 4u + 8u + 8u + 4u + 10u + 14u;
     if (snd_r8(s, counter) != 0u) {
         s->cyc += 10u;
@@ -210,6 +229,7 @@ void snd_cmd_loop_exit(snd_ch_t *c) {
     const uint32_t a6 = c->a6;
     c->a0 += 2u;
     const uint8_t level = (uint8_t)(snd_r8(s, a6 + 0x27u) - 1u);
+    d0_l(s, level);
     s->cyc += 8u + 4u + 12u + 4u + 8u + 8u + 4u + 10u + 18u;
     if (snd_r8(s, a6 + 0x28u + level) != 1u) {
         s->cyc += 10u + 16u;
@@ -231,6 +251,7 @@ static uint16_t le_word(snd_ch_t *c) {
 static void mod_delay(snd_ch_t *c, uint32_t field) {
     const uint8_t v = nat_r8(c->s->cpu, c->a0);
     c->a0 += 1u;
+    d0_b(c->s, v);
     snd_w8(c->s, c->a6 + field, v);
     snd_w8(c->s, c->a6 + field + 6u, v);
     c->s->cyc += 8u + 12u + 12u + 16u;
@@ -257,6 +278,7 @@ static void mod_step_size(snd_ch_t *c) {
 static void mod_steps(snd_ch_t *c) {
     const uint8_t v = nat_r8(c->s->cpu, c->a0);
     c->a0 += 1u;
+    d0_l(c->s, (uint32_t)(v >> 1));
     snd_w16(c->s, c->a6 + 0x80u, v);
     snd_w16(c->s, c->a6 + 0x88u, (uint16_t)(v >> 1));
     c->s->cyc += 4u + 8u + 12u + 8u + 12u + 16u;
@@ -272,6 +294,7 @@ void snd_cmd_modulation(snd_ch_t *c) {
     snd_t *s = c->s;
     const uint8_t sub = nat_r8(s->cpu, c->a0);
     c->a0 += 1u;
+    d0_l(s, nat_r16(s->cpu, 0x00041E88u + 2u * sub)); /* the table word */
     s->cyc += 4u + 8u + 4u + 14u + 22u; /* ..., JSR (PC,D0.W) */
     switch (sub) {
     case 0u: /* $041E96: all four parameters, modulation on */
@@ -321,6 +344,7 @@ void snd_cmd_extended(snd_ch_t *c) {
     const uint8_t sub = nat_r8(s->cpu, c->a0);
     const uint8_t arg = nat_r8(s->cpu, c->a0 + 1u);
     c->a0 += 2u;
+    d0_b(s, arg);
     s->cyc += 4u + 8u + 8u + 4u + 14u + 22u + 8u; /* ..., JSR, MOVE.B (A0)+,D0 */
     if (sub == 0xF3u) {
         snd_w8(s, a6 + 0x73u, arg);

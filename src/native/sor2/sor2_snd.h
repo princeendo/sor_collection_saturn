@@ -4,10 +4,11 @@
  *
  * The driver keeps its state in work RAM from $FFA000 (A5 in the 68000
  * code): a header of $14 bytes and $A0-byte channel blocks (A6). The
- * channel routines are static C functions called with C arguments; they
- * leave no registers behind (both entries restore every register and SR
- * from their stack frame), so only work RAM, the stack below the frame, the
- * bus accesses and the time are reproduced.
+ * channel routines are C functions called with C arguments; both entries
+ * restore every register and SR from their stack frame, so only work RAM,
+ * the stack below the frame, the bus accesses and the time are reproduced,
+ * and the registers one routine leaves for the next: D7 and D0 of the FM
+ * channels (sor2_snd_fm.c; the shared routines leave D0 as the original).
  *
  * Time. `cyc` is the original's instruction time not yet passed to the bus.
  * Before each access to a device (the Z80 area, the YM2612, the Z80 bus
@@ -52,13 +53,6 @@ static inline void snd_dev_w8(snd_t *s, uint32_t addr, uint8_t v) {
 static inline void snd_dev_w16(snd_t *s, uint32_t addr, uint16_t v) {
     snd_sync(s);
     nat_w16(s->cpu, addr, v);
-}
-
-/* A BSR to 68000 code at `entry` from the original's A7 `sp`. */
-static inline void snd_call68k(snd_t *s, uint32_t entry, uint32_t sp) {
-    s->cyc += 18u; /* BSR */
-    s->cpu->a[7] = sp;
-    nat_call(s->cpu, entry, &s->cyc);
 }
 
 /* Work RAM bytes, words and longs of the driver (addresses $FFxxxx). */
@@ -162,6 +156,12 @@ void snd_cmd_extended(snd_ch_t *c);            /* $041B94 */
 /* The channel routines (sor2_snd_psg.c, ...), each with its RTS. */
 void snd_psg_channel(snd_t *s, uint32_t block, uint32_t d7); /* $042030 */
 void snd_dac_channel(snd_t *s, uint32_t block, uint32_t d7, uint32_t a3, uint32_t a4); /* $04262E */
+/*
+ * $040E46 (sor2_snd_fm.c). Unlike the others it leaves D7 (and A0) in the
+ * CPU as the original does, and D0 as the original does on every path: the
+ * next FM channel can read it.
+ */
+void snd_fm_channel(snd_t *s, uint32_t block, uint32_t d7, uint32_t a3, uint32_t a4); /* $040E46 */
 
 /* Forced hand-overs for the replay candidate `forced` (sor2.h SOR2_FORCE). */
 #ifdef SOR2_FORCE_INTERPRETER

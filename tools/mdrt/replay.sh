@@ -26,10 +26,13 @@
 #   REPLAY_EVERY (default 1) and REPLAY_MAX (default 256) set the capture
 #   spacing and count; each capture is about 64 KiB. REPLAY_RANDOM=1 makes
 #   the gaps pseudo-random around REPLAY_EVERY (replay_capture.c).
-#   REPLAY_POKE changes every capture's work RAM before both runs, to take
-#   paths the route did not (for example "FC42=0004 a2+49|=20"; the format
-#   is in replay_run.c). REPLAY_RUN_OPTS adds run_mdrt options to the
-#   capture run (for example "--snd-inject 2401 240 256", EXP-0049).
+#   REPLAY_POKE changes every capture's work RAM (or a data register) before
+#   both runs, to take paths the route did not (for example "FC42=0004
+#   a2+49|=20", or "d0=1234"; the format is in replay_run.c).
+#   REPLAY_RUN_OPTS adds run_mdrt options to the capture run (for example
+#   "--snd-inject 2401 240 256", EXP-0049).
+#   REPLAY_Z80_FREE=1 answers the Z80's busy flag ($A01FFD) as clear in
+#   both runs (replay_run.c), as at run time.
 # Exit 0 when every candidate gives its expected result.
 set -eu
 

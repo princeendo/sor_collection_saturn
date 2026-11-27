@@ -46,9 +46,16 @@ typedef struct {
  * pad's two reads are then equal, the case the pad routine leaves to the
  * interpreter ($001A0C); later reads vary again, so a loop that waits for
  * a device bit (the sound driver's) still ends.
+ *
+ * REPLAY_Z80_FREE=1 (EXP-0049 stage D) answers reads of the Z80's busy
+ * flag ($A01FFD, bit 7) as clear, as the bus model does at run time: with
+ * random answers the sound driver retries about every other YM2612 write,
+ * and a native routine hands its rest to the 68000 code there, so its long
+ * paths would rarely be replayed natively.
  */
 bool replay_device_reads;
 uint32_t replay_read_seed;
+static bool replay_z80_free;
 static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
     replay_bus_t *bus = ctx;
     if (!replay_device_reads ||
@@ -72,6 +79,7 @@ static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
     }
     if (size == 1u) value &= 0xFFu;
     else if (size == 2u) value &= 0xFFFFu;
+    if (replay_z80_free && size == 1u && (addr & 0x00FFFFFFu) == 0x00A01FFDu) value &= 0x7Fu;
     bus->out->writes[bus->out->write_count++] =
         (replay_write_t){ addr & 0x00FFFFFFu, value, size, 1u };
     return value;
@@ -232,8 +240,9 @@ unsigned replay_compare(const replay_result_t *ref, const replay_result_t *got) 
  * `[aN+]HEX|=VALUE` (OR): work RAM at offset HEX (its low 16 bits), or at
  * HEX past the capture's register AN, which must point into work RAM; VALUE
  * is hex and its digit count sets the size (2 byte, 4 word, 8 long), stored
- * big-endian. Returns the number of pokes applied, or -1 for a malformed
- * list (nothing is changed then).
+ * big-endian. `dN=VALUE` (EXP-0049 stage D) sets data register DN's low
+ * byte, low word or all of it the same way. Returns the number of pokes
+ * applied, or -1 for a malformed list (nothing is changed then).
  */
 static int replay_hex(const char **s, uint32_t *out, unsigned *digits) {
     uint32_t v = 0u;
@@ -259,6 +268,21 @@ static int replay_poke_pass(const char *spec, replay_state_t *st, bool apply) {
     while (*s != '\0') {
         if (*s == ' ') {
             s++;
+            continue;
+        }
+        if ((s[0] == 'd' || s[0] == 'D') && s[1] >= '0' && s[1] <= '7' && s[2] == '=') {
+            const unsigned n = (unsigned)(s[1] - '0');
+            uint32_t value;
+            unsigned digits;
+            s += 3;
+            if (replay_hex(&s, &value, &digits) != 0) return -1;
+            if (digits != 2u && digits != 4u && digits != 8u) return -1;
+            if (*s != '\0' && *s != ' ') return -1;
+            if (apply) {
+                const uint32_t mask = digits == 2u ? 0xFFu : digits == 4u ? 0xFFFFu : 0xFFFFFFFFu;
+                st->d[n] = (st->d[n] & ~mask) | (value & mask);
+            }
+            count++;
             continue;
         }
         uint32_t base = 0u;
@@ -528,6 +552,7 @@ int main(int argc, char **argv) {
     uint64_t cycles_abs_error = 0u;
     uint64_t cycles_max_error = 0u;
     uint64_t ref_insn_cycles = 0u;
+    replay_z80_free = getenv("REPLAY_Z80_FREE") != NULL && strcmp(getenv("REPLAY_Z80_FREE"), "1") == 0;
     const char *pokes = getenv("REPLAY_POKE");
     if (pokes != NULL && *pokes != '\0') {
         printf("pokes %s\n", pokes);

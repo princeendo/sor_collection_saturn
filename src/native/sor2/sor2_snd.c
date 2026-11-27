@@ -22,8 +22,11 @@
  * $80000002 (bit 31 marks the sound-effect set) and two PSG blocks
  * ($FFA6F4, $FFA794) with D7 = $800000A0 and $800000C0.
  *
- * Stage A of EXP-0049: the top level in C, the channel routines as 68000
- * code (nat_call) with the registers the original passes.
+ * EXP-0049: the top level in C (stage A), the channel routines as C
+ * functions (stages B-D), each called with the registers the original
+ * passes. The FM channels leave D0 and D7 in the CPU as the original does:
+ * the top level goes on from D7, and an FM channel can read the D0 the
+ * previous one (or, for the first, the entry's caller) left.
  *
  * Stack: as the original's: SR at A7 - 6 (A7 at the hook, which pushes no
  * return address), D0-D7/A0-A6 from A7 - 66, and the channel routines run
@@ -44,7 +47,6 @@ enum {
     FLAGS = 0x00FFA00Cu,      /* bit 0: driver paused (no channels) */
     Z80_FLAG = 0x00A01FF6u,   /* Z80 RAM byte read with the bus held */
     SAMPLE_BLOCK = 0x00FFA514u,
-    FM_CHANNEL = 0x00040E46u,
 };
 
 /*
@@ -79,11 +81,12 @@ static uint32_t end(snd_t *s, const uint32_t regs[15], uint16_t sr) {
     return s->cyc + 132u + 16u - CALL_TIME;
 }
 
-/* A channel routine from the top level, as 68000 code. */
-static void channel(snd_t *s, uint32_t entry, uint32_t block) {
-    s->cpu->a[6] = block;
-    s->cyc += 12u; /* LEA block,A6 */
-    snd_call68k(s, entry, s->sp);
+/* An FM channel from the top level (LEA block,A6; BSR $040E46). */
+static void channel(snd_t *s, uint32_t block) {
+    m68k_t *cpu = s->cpu;
+    cpu->a[6] = block;
+    s->cyc += 12u + 18u;
+    snd_fm_channel(s, block, cpu->d[7], cpu->a[3], cpu->a[4]);
 }
 
 /* The music's FM channel blocks (YM2612 channels 1-3, then 4-5). */
@@ -111,7 +114,7 @@ uint32_t sor2_040000_sound_frame(m68k_t *cpu) {
                 cpu->d[7] = 4u;
                 s.cyc += 8u + 4u; /* ADDQ.L #2,A3; MOVEQ #4,D7 */
             }
-            channel(&s, FM_CHANNEL, FM_BLOCKS[n]);
+            channel(&s, FM_BLOCKS[n]);
             if (cpu->faulted) return 0u;
             if (n != 2u) {
                 cpu->d[7] = nat_with_w(cpu->d[7], (uint16_t)(cpu->d[7] + 1u));
@@ -168,11 +171,11 @@ uint32_t sor2_040004_sound_effects(m68k_t *cpu) {
     cpu->a[4] = SND_YM;
     cpu->d[7] = 0x80000001u;
     s.cyc += 12u + 12u + 4u + 12u; /* LEA, LEA, MOVEA, MOVE.L */
-    channel(&s, FM_CHANNEL, 0x00FFA5B4u);
+    channel(&s, 0x00FFA5B4u);
     if (cpu->faulted) return 0u;
     cpu->d[7] = nat_with_w(cpu->d[7], (uint16_t)(cpu->d[7] + 1u));
     s.cyc += 4u;
-    channel(&s, FM_CHANNEL, 0x00FFA654u);
+    channel(&s, 0x00FFA654u);
     if (cpu->faulted) return 0u;
     s.cyc += 12u + 12u + 12u + 18u; /* LEA, MOVE.L, LEA, BSR */
     snd_psg_channel(&s, 0x00FFA6F4u, 0x800000A0u);
