@@ -457,10 +457,13 @@ bench_hash(uint32_t digest, const uint8_t *data, size_t size)
  * the bytes from BENCH_STACK_LOW up to BENCH_STACK_MARGIN below the stack
  * pointer are set to 0x5A; before the report the lowest byte that changed
  * gives the deepest use, interrupt frames included. Use before main (crt0,
- * user_init) is not seen.
+ * user_init) is not seen. The fill stops at 0x06003000: the BIOS loads the
+ * disc's initial program at 0x06002000, and whether a console still reads
+ * it after boot is not established, so it is left alone. A reading of 4096
+ * therefore means "4 KiB or more".
  */
 #define BENCH_STACK_TOP 0x06004000UL
-#define BENCH_STACK_LOW 0x06002000UL
+#define BENCH_STACK_LOW 0x06003000UL
 enum { BENCH_STACK_MARGIN = 256 };
 static uint32_t s_stack_fill_top;
 static uint32_t s_stack_used;
