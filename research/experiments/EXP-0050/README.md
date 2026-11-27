@@ -324,3 +324,136 @@ through the emulated VDP port, not their own instructions. VDP port
 writes are 712 ticks a frame in all. The busy windows still need 899 and
 610 ticks a frame less.
 
+
+## Batch 5: native gameplay routines (2026-11-27)
+
+**Confirmed, Host** for the replay, whole-route and load results;
+**Hypothesis** for any Saturn cost. Base: main at `532bad9` (35 entries),
+with the translated-code hand-back of `b010f69`. Inputs, route and tools as
+batch 4. 49 native entries after this batch.
+
+### Routines
+
+| Entry | File | What it does | Calls on route |
+| --- | --- | --- | ---: |
+| `$00552C` | `sor2_00552c.c` | held or holding (`+$49` bits 4, 5): start the throw, else return | 24,759 |
+| `$00541A` | `sor2_00541a.c` | hit (`+$49` bit 2): start the reaction, else return | 27,684 |
+| `$00191C` | `sor2_00191c.c` | vertical blank: palette DMA to colour RAM when `$FFFC4B` is set, Z80 bus held | 9,138 |
+| `$00DE6A` | `sor2_00de6a.c` | the section's object scripts: `$00E21A`, `$00DF6E` twice, `$00E508`, all as C | 7,337 |
+| `$00DF6E` | `sor2_00df6e.c` | one enemy script: delay, section search, player count, triggers 1 and 2 | 14,674 |
+| `$00E21A` | `sor2_00e21a.c` | the placement script while it waits for the camera | 7,337 |
+| `$001DAE` | `sor2_001dae.c` | both players' enemy life bars (`$001DCC` as C, twice) | 7,336 |
+| `$001DCC` | `sor2_001dcc.c` | one player's enemy life bar: links, bar time | 14,672 |
+| `$0077D4` | `sor2_0077d4.c` | a player's shown life when it equals the life | 14,854 |
+| `$0019AE` | `sor2_0019ae.c` | vertical blank: Z80 bus request, pads (`$0019CC` as C), release | 9,138 |
+| `$001B3C` | `sor2_001b3c.c` | score redraw flag test | 14,857 |
+| `$008188` | `sor2_008188.c` | the `$FFFA40` sound timer when idle | 7,336 |
+| `$00E610`, `$00E624` | `sor2_00e610.c` | player 1 / 2 in play (carry clear) | 4,486 / 3,318 |
+
+`$00DD8A` now calls `$00DE6A` as C (it used `nat_call`), with A7 at the
+original's depth.
+
+Hand-overs (paths left to the 68000 code):
+
+| Routine | Path | How | Proof |
+| --- | --- | --- | --- |
+| `$00552C`, `$00541A` | the taken paths, which drop the caller's return address (7 + 7 and 66 on the route) | `nat_decline` at entry | the replay cannot compare them (the reference never returns to its return address: unsupported, 1 and 10 captures); the whole-route runs take all 80 and pass |
+| `$00191C` | PAL wait (`$001932`, never on NTSC) | `nat_tail` from `$001932` | the replay's device reads set the version bit in 1,155 of 3,027 captures: 0 different |
+| `$00DE6A` | a new section (`$FFFCCE`; 2 on the route): its header's commands can call `$00F6D0`, which calls the frame end `$001A18` and waits for the vertical blank | `nat_decline` at entry | poke `FCCE=0063`: 672 compared, all handed back, 0 different (1,757 unsupported in the reference too) |
+| `$00DE6A` | no object in use (`$00DF02`, 27) | `nat_tail` | poke `F100..F600=0000`: 2,429 |
+| `$00DF6E` | a record fires (`$00E05C`), trigger 0 (`$00DFEE`, 3); never ran: `$00DFB4`, `$00DFDA`, `$00E018`, `$00E050` | `nat_tail` from there | route 111; pokes `F000=0002` (366, reaches `$00DFB4` and `$00E018`), `EF00=0040 F000=0010` (238), `EF00=0000`, `FCD0=FFFF`, `FC6A=0000`, `FC3C=0000`. `$00DFDA` and `$00E050` need script records the route's stages do not have: not reached |
+| `$00E21A` | a record on screen (`$00E246`, 4) | `nat_tail` | poke `FC22=FC00`: 477 |
+| `$001DAE`, `$001DCC`, `$0077D4` | drawing or clearing a bar on the VDP | `nat_decline` at entry (`$001DAE` tests both players first) | pokes below |
+| `$001B3C`, `$008188` | VDP digits; timer running or `$FFFC4A` set | `nat_decline` at entry | pokes `a2+99=01`; `FA40=0005`, `FC4A=01` |
+
+### Finding: 68000 code that writes the VDP inside a native call from translated code
+
+`$001DCC` and `$0077D4` were first written with their drawing paths
+continued as 68000 code (`nat_tail`). Replay, `native_parity.sh` and the
+transfer and bulk runs passed, but `sor2_parity.sh` in exact timing failed:
+the interpreter and translated runs differ in frame end time (frame 2187:
+10 cycles, one more pass of the wait loop; work RAM, pictures and totals
+equal). Each routine alone gave it; with the drawing handed back at entry
+instead (a real call), both runs agree. The routines are called from the
+translated block at `$00767A`-`$0076AC`, where batch 4's `$003162`
+difference also was. **Hypothesis** (not traced): VDP accesses made by
+68000 code under `m68k_resume` inside a native call made by translated code
+are timed differently from the same code under the interpreter's hook. The
+paths that continue as 68000 code in this batch (`$00DF6E`, `$00E21A`,
+`$00DE6A`'s `$00DF02`) do not touch the VDP. Not changed (`src/mdrt` is
+outside this task).
+
+### Replay (Confirmed, Host)
+
+`CANDIDATES=native` (DD8A also `forced`), `REPLAY_RANDOM=1`,
+`REPLAY_MAX=5000`; 0 different and every compared capture's cycles exact
+in every run, pokes included.
+
+| Entry | EVERY | Captured | Frames | In 2400-3600 | In 8400-9300 | Unsupported | Pokes |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | --- |
+| `$00552C` | 8 | 3,105 | 1844-9298 | 705 | 570 | 1 | |
+| `$00541A` | 8 | 3,473 | 1844-9300 | 807 | 578 | 10 | |
+| `$00191C` | 3 | 3,027 | 158-9298 | 391 | 309 | 0 | |
+| `$00DE6A` | 3 | 2,429 | 1960-9298 | 396 | 313 | 0 | 5 lines |
+| `$00DF6E` | 6 | 2,476 | 1960-9298 | 399 | 294 | 0 | 9 lines |
+| `$00E21A` | 3 | 2,430 | 1795-9299 | 395 | 314 | 0 | 4 lines |
+| `$00DD8A` | 3 | 2,429 (+ forced) | 1961-9299 | 396 | 314 | 0 | |
+| `$001DAE` | 3 | 2,429 | 1961-9299 | 396 | 314 | 0 | 4 lines |
+| `$001DCC` | 6 | 2,472 | 1961-9300 | 400 | 293 | 0 | 5 lines |
+| `$0077D4` | 6 | 2,500 | 1839-9299 | 397 | 293 | 0 | 2 lines |
+| `$0019AE` | 3 | 3,027 | 158-9298 | 391 | 309 | 0 | |
+| `$001B3C` | 6 | 2,501 | 1838-9300 | 398 | 294 | 0 | 1 line |
+| `$008188` | 3 | 2,429 | 1961-9299 | 396 | 314 | 0 | 2 lines |
+| `$00E610` | 2 | 2,237 | 1984-9284 | 1,228 | 254 | 0 | 3 lines |
+| `$00E624` | 1 | 3,318 (all) | 1984-9299 | 1,666 | 401 | 0 | 2 lines |
+
+### Whole route (Confirmed, Host)
+
+- `native_parity.sh`: `NATIVE PARITY OK`; plain 1,190,347,262 cycles,
+  native 1,190,347,267 (main 264); 35 excused frames and 5 settling frames
+  (1650, 1657, 2103, 2551, 8823, as main). Excused: main's list less
+  1790 (now 1791-1793), plus 1796: both runs end that frame at `$00070E`
+  (a vertical-blank VRAM DMA), the work RAM difference is the stack
+  (the interrupted instruction's return address), equal the next frame.
+  The vertical-blank routines `$00191C`/`$0019AE` move the interrupt's
+  phase by a few cycles; pictures equal. 293,111 native calls, 1,371
+  hand-backs.
+- `NATIVES=1 sor2_parity.sh`: `PARITY OK` in exact (and its `NATIVE PARITY
+  OK`), transfer and bulk timing.
+- `./invenv.sh python -m pytest -q`: 277 passed.
+- Each commit passed all three before it was made.
+
+### Load (Confirmed, Host)
+
+Non-idle interpreted instructions per frame (mean / max), as batch 4:
+
+| Window | Main (35 entries) | Batch 5 (49 entries) | Change |
+| --- | --- | --- | --- |
+| 2401-3000 | 795.1 / 1,492 | 597.3 / 1,320 | −198 (−25%) |
+| 6001-6600 | 556.6 / 712 | 423.2 / 578 | −133 (−24%) |
+| 8401-9000 | 708.2 / 1,317 | 536.7 / 1,205 | −172 (−24%) |
+
+### SH-2 size (Hypothesis for cost)
+
+`.text` bytes (all `.text` sections), each file alone, `sh2eb-elf-gcc`
+11.2.0 from the pinned image, `-std=c11 -Wall -Wextra -Werror -O2 -m2 -mb
+-specs=yaul.specs`: `sor2_00552c.c` 208; `sor2_00541a.c` 208;
+`sor2_00191c.c` 1,024; `sor2_00de6a.c` 1,304; `sor2_00df6e.c` 2,372;
+`sor2_00e21a.c` 852; `sor2_001dae.c` 248; `sor2_001dcc.c` 2,688;
+`sor2_0077d4.c` 600; `sor2_0019ae.c` 272; `sor2_001b3c.c` 188;
+`sor2_008188.c` 356; `sor2_00e610.c` 300; `sor2_00dd8a.c` (changed) 2,796.
+
+### Skipped, not reached
+
+- **`$001A18` (item 5): skipped.** It is the frame end: the sprite pass
+  (native), the last sprite's link, then it enables interrupts and waits
+  for the vertical blank (`TST.B $FC10; BNE` at `$001A4E`, the main loop's
+  wait loop). A native routine cannot wait for an interrupt; the part
+  before the wait is eight instructions around a native call.
+- **`$00E526` (item 9): skipped.** One call on the route (`$00DD8A`'s
+  `$FFFC4D` path).
+- `$00DFDA`, `$00E050` in `$00DF6E` continue as 68000 code but no replay
+  reached them (no such records on the route's stages).
+
+Run folders, captures and binaries were in a scratch directory and are
+deleted.
