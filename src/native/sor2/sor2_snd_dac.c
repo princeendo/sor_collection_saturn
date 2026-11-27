@@ -31,30 +31,12 @@ enum {
 
 /* Request the Z80 bus and wait for it (MOVE.W #$100; BTST #0; BNE). */
 static void bus_hold(snd_t *s) {
-    snd_dev_w16(s, SND_BUSREQ, 0x0100u);
-    s->cyc += 20u;
-    for (;;) {
-        const uint8_t held = snd_dev_r8(s, SND_BUSREQ);
-        s->cyc += 20u;
-        if ((held & 1u) == 0u) {
-            s->cyc += 8u;
-            return;
-        }
-        s->cyc += 10u;
-    }
+    snd_bus_hold(s);
 }
 
 /* Wait while the YM2612 is busy (TST.B (A4); BMI). */
 static void ym_wait(snd_t *s, uint32_t port) {
-    for (;;) {
-        const uint8_t status = snd_dev_r8(s, port);
-        s->cyc += 8u;
-        if ((status & 0x80u) == 0u) {
-            s->cyc += 8u;
-            return;
-        }
-        s->cyc += 10u;
-    }
+    snd_ym_wait(s, port);
 }
 
 /*
@@ -69,7 +51,7 @@ static bool cmd_ym_write(snd_ch_t *c, uint32_t sp) {
     c->a0 += 2u;
     s->cyc += 8u + 8u + 16u + 8u; /* the BNE to the RTS (port masked) never ran: peeked */
     bus_hold(s);
-    const uint8_t busy = snd_dev_r8(s, Z80_BUSY);
+    const uint8_t busy = snd_zram_r8(s, Z80_BUSY);
     s->cyc += 20u;
     if ((busy & 0x80u) != 0u) {
         s->cyc += 8u;
@@ -80,13 +62,13 @@ static bool cmd_ym_write(snd_ch_t *c, uint32_t sp) {
     }
     s->cyc += 10u;
     ym_wait(s, c->a4);
-    snd_dev_w8(s, c->a4, reg);
+    snd_ym_w8(s, c->a4, reg);
     s->cyc += 8u + 5u * 4u;
     ym_wait(s, c->a4);
-    snd_dev_w8(s, c->a4 + 1u, val);
+    snd_ym_w8(s, c->a4 + 1u, val);
     s->cyc += 12u + 5u * 4u;
-    snd_dev_w16(s, SND_BUSREQ, 0x0000u);
-    s->cyc += 20u + 16u;
+    snd_bus_release(s);
+    s->cyc += 16u;
     return true;
 }
 
@@ -270,7 +252,7 @@ static bool dac_pan(snd_ch_t *c, uint8_t d7) {
     } else {
         s->cyc += 8u;
         bus_hold(s);
-        const uint8_t busy = snd_dev_r8(s, Z80_BUSY);
+        const uint8_t busy = snd_zram_r8(s, Z80_BUSY);
         s->cyc += 20u;
         if ((busy & 0x80u) != 0u) {
             s->cyc += 8u;
@@ -281,13 +263,12 @@ static bool dac_pan(snd_ch_t *c, uint8_t d7) {
         }
         s->cyc += 10u;
         ym_wait(s, c->a4);
-        snd_dev_w8(s, c->a3, reg);
+        snd_ym_w8(s, c->a3, reg);
         s->cyc += 8u + 5u * 4u;
         ym_wait(s, c->a4);
-        snd_dev_w8(s, c->a3 + 1u, value);
+        snd_ym_w8(s, c->a3 + 1u, value);
         s->cyc += 12u + 5u * 4u;
-        snd_dev_w16(s, SND_BUSREQ, 0x0000u);
-        s->cyc += 20u;
+        snd_bus_release(s);
     }
     s->cyc += 8u + 10u; /* SUBI.B #$B4,D7; BRA.W */
     return true;
@@ -383,8 +364,7 @@ void snd_dac_channel(snd_t *s, uint32_t block, uint32_t d7, uint32_t a3, uint32_
         bus_hold(s);
         snd_dev_w8(s, Z80_REQUEST, number);
         s->cyc += 16u;
-        snd_dev_w16(s, SND_BUSREQ, 0x0000u);
-        s->cyc += 20u;
+        snd_bus_release(s);
     }
     s->cyc += 12u + 16u; /* MOVE.B $12(A5),D7; RTS */
 }

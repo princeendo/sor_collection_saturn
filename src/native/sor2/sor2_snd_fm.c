@@ -75,18 +75,8 @@ static inline void d7_w(snd_ch_t *c, uint16_t v) { c->d7 = nat_with_w(c->d7, v);
  * ran; the caller hands over at the retry.
  */
 static bool ym_hold(snd_t *s) {
-    snd_dev_w16(s, SND_BUSREQ, 0x0100u);
-    s->cyc += 20u;
-    for (;;) {
-        const uint8_t held = snd_dev_r8(s, SND_BUSREQ);
-        s->cyc += 20u;
-        if ((held & 1u) == 0u) {
-            s->cyc += 8u;
-            break;
-        }
-        s->cyc += 10u;
-    }
-    const uint8_t busy = snd_dev_r8(s, Z80_BUSY);
+    snd_bus_hold(s);
+    const uint8_t busy = snd_zram_r8(s, Z80_BUSY);
     s->cyc += 20u;
     if ((busy & 0x80u) != 0u) {
         s->cyc += 8u;
@@ -99,23 +89,14 @@ static bool ym_hold(snd_t *s) {
 /* TST.B (A4); BMI until the YM2612 is ready, the write (an instruction of `time`), five NOPs. */
 static void ym_put(snd_ch_t *c, uint32_t addr, uint8_t v, uint32_t time) {
     snd_t *s = c->s;
-    for (;;) {
-        const uint8_t status = snd_dev_r8(s, c->a4);
-        s->cyc += 8u;
-        if ((status & 0x80u) == 0u) {
-            s->cyc += 8u;
-            break;
-        }
-        s->cyc += 10u;
-    }
-    snd_dev_w8(s, addr, v);
+    snd_ym_wait(s, c->a4);
+    snd_ym_w8(s, addr, v);
     s->cyc += time + 5u * 4u;
 }
 
 /* Release the Z80 bus. */
 static void ym_release(snd_t *s) {
-    snd_dev_w16(s, SND_BUSREQ, 0x0000u);
-    s->cyc += 20u;
+    snd_bus_release(s);
 }
 
 /*

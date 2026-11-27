@@ -58,6 +58,7 @@ static bool begin(m68k_t *cpu, snd_t *s, uint32_t regs[15], uint16_t *sr) {
     const uint32_t sp = cpu->a[7];
     if (!nat_in_wram(sp) || nat_wram(cpu) == 0) return false;
     s->cpu = cpu;
+    s->md = SND_FORCE ? (md_system_t *)0 : cpu->bus.fast_md;
     s->ram = nat_wram(cpu);
     *sr = cpu->sr;
     for (unsigned i = 0u; i < 8u; i++) regs[i] = cpu->d[i];
@@ -136,18 +137,8 @@ uint32_t sor2_040000_sound_frame(m68k_t *cpu) {
         }
     }
     /* The Z80 part: bus request, wait, the flag, release. */
-    snd_dev_w16(&s, SND_BUSREQ, 0x0100u);
-    s.cyc += 20u;
-    for (;;) {
-        const uint8_t held = snd_dev_r8(&s, SND_BUSREQ);
-        s.cyc += 20u; /* BTST #0 */
-        if ((held & 1u) == 0u) {
-            s.cyc += 8u;
-            break;
-        }
-        s.cyc += 10u; /* BNE.S back */
-    }
-    const uint8_t flag = snd_dev_r8(&s, Z80_FLAG);
+    snd_bus_hold(&s);
+    const uint8_t flag = snd_zram_r8(&s, Z80_FLAG);
     s.cyc += 16u; /* TST.B */
     if (flag != 0u) {
         s.cyc += 10u;
@@ -156,8 +147,7 @@ uint32_t sor2_040000_sound_frame(m68k_t *cpu) {
         cpu->a[6] = SAMPLE_BLOCK;
         nat_ram_w8(s.ram, SAMPLE_BLOCK + 0x19u, 0x00u);
     }
-    snd_dev_w16(&s, SND_BUSREQ, 0x0000u);
-    s.cyc += 20u;
+    snd_bus_release(&s);
     return end(&s, regs, sr);
 }
 

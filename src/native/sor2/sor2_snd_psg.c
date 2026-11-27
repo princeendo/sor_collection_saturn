@@ -54,7 +54,7 @@ static void psg_silence(snd_ch_t *c) {
         s->cyc += 10u;
     } else {
         s->cyc += 8u;
-        snd_dev_w8(s, c->a3, (uint8_t)(0x1Fu | (uint8_t)c->d7));
+        snd_psg_w8(s, c->a3, (uint8_t)(0x1Fu | (uint8_t)c->d7));
         s->cyc += 8u;
     }
     s->cyc += 16u;
@@ -85,7 +85,7 @@ static void psg_attenuation(snd_ch_t *c) {
         s->cyc += 10u;
     } else {
         s->cyc += 8u;
-        snd_dev_w8(s, c->a3, v);
+        snd_psg_w8(s, c->a3, v);
         s->cyc += 8u;
     }
     s->cyc += 16u;
@@ -367,7 +367,7 @@ static void cmd_noise(snd_ch_t *c) {
             s->cyc += 10u;
         } else {
             s->cyc += 8u;
-            snd_dev_w8(s, c->a3, (uint8_t)c->d7);
+            snd_psg_w8(s, c->a3, (uint8_t)c->d7);
             s->cyc += 8u;
         }
         s->cyc += 16u;
@@ -378,7 +378,7 @@ static void cmd_noise(snd_ch_t *c) {
         s->cyc += 10u;
     } else {
         s->cyc += 8u;
-        snd_dev_w8(s, c->a3, (uint8_t)c->d7);
+        snd_psg_w8(s, c->a3, (uint8_t)c->d7);
         s->cyc += 8u;
     }
     s->cyc += 10u + 10u + 12u + 10u; /* BTST #31, BNE, TST.B $13(A5), BEQ */
@@ -389,7 +389,7 @@ static void cmd_noise(snd_ch_t *c) {
         s->cyc += 10u;
     } else {
         s->cyc += 8u;
-        snd_dev_w8(s, c->a3, 0xE4u);
+        snd_psg_w8(s, c->a3, 0xE4u);
         s->cyc += 8u;
     }
     s->cyc += 16u;
@@ -419,7 +419,7 @@ static void cmd_noise_mode(snd_ch_t *c) {
         s->cyc += 10u;
     } else {
         s->cyc += 8u;
-        snd_dev_w8(s, c->a3, (uint8_t)c->d7);
+        snd_psg_w8(s, c->a3, (uint8_t)c->d7);
         s->cyc += 8u;
     }
     snd_w8(s, a6 + 0x1Bu, mode);
@@ -429,7 +429,7 @@ static void cmd_noise_mode(snd_ch_t *c) {
         s->cyc += 10u;
     } else {
         s->cyc += 8u;
-        snd_dev_w8(s, c->a3, out);
+        snd_psg_w8(s, c->a3, out);
         s->cyc += 8u;
     }
     c->d7 = nat_with_b(c->d7, snd_r8(s, a6 + 0x1Au));
@@ -819,8 +819,8 @@ void snd_psg_channel(snd_t *s, uint32_t block, uint32_t d7) {
         return;
     }
     s->cyc += 8u + 4u + 8u + 12u;
-    snd_dev_w8(s, c->a3, (uint8_t)((tone & 0x0Fu) | snd_r8(s, SND_BASE + 0x12u)));
+    snd_psg_w8(s, c->a3, (uint8_t)((tone & 0x0Fu) | snd_r8(s, SND_BASE + 0x12u)));
     s->cyc += 8u + 14u + 8u;
-    snd_dev_w8(s, c->a3, (uint8_t)((tone >> 4) & 0x3Fu));
+    snd_psg_w8(s, c->a3, (uint8_t)((tone >> 4) & 0x3Fu));
     s->cyc += 8u + 16u;
 }

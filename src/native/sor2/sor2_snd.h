@@ -22,12 +22,14 @@
 #include <stdint.h>
 
 #include "../native.h"
+#include "md_bus.h"
 
 typedef struct {
     m68k_t *cpu;
-    uint8_t *ram;  /* work RAM (nat_wram) */
-    uint32_t cyc;  /* the original's time not yet passed to the bus */
-    uint32_t sp;   /* the original's A7 at the top level (below the saved registers) */
+    md_system_t *md; /* fast MD system handle (NULL under forced 68000 / mock bus) */
+    uint8_t *ram;    /* work RAM (nat_wram) */
+    uint32_t cyc;    /* the original's time not yet passed to the bus */
+    uint32_t sp;     /* the original's A7 at the top level (below the saved registers) */
 } snd_t;
 
 enum {
@@ -53,6 +55,118 @@ static inline void snd_dev_w8(snd_t *s, uint32_t addr, uint8_t v) {
 static inline void snd_dev_w16(snd_t *s, uint32_t addr, uint16_t v) {
     snd_sync(s);
     nat_w16(s->cpu, addr, v);
+}
+
+static inline int32_t snd_mclk(const md_system_t *md, const m68k_t *cpu) {
+    return (int32_t)(uint32_t)(m68k_now(cpu) - md->cycle_base) * 7 + md->mclk_base;
+}
+
+static inline void snd_bus_hold(snd_t *s) {
+    if (s->md != 0) {
+        s->md->z80_busreq = true;
+        s->cyc += 48u;
+        return;
+    }
+    snd_dev_w16(s, SND_BUSREQ, 0x0100u);
+    s->cyc += 20u;
+    for (;;) {
+        const uint8_t held = snd_dev_r8(s, SND_BUSREQ);
+        s->cyc += 20u;
+        if ((held & 1u) == 0u) {
+            s->cyc += 8u;
+            return;
+        }
+        s->cyc += 10u;
+    }
+}
+
+static inline void snd_bus_release(snd_t *s) {
+    if (s->md != 0) {
+        s->md->z80_busreq = false;
+        s->cyc += 20u;
+        return;
+    }
+    snd_dev_w16(s, SND_BUSREQ, 0x0000u);
+    s->cyc += 20u;
+}
+
+static inline uint8_t snd_zram_r8(snd_t *s, uint32_t addr) {
+    md_system_t *md = s->md;
+    if (md != 0 && (addr - 0x00A00000u) < 0x4000u) {
+        snd_sync(s);
+        if (md->z80_busreq && !md->z80_reset) s->cpu->io_cycles += 1u;
+        md->z80_ram_reads++;
+        return md->zram[addr & 0x1FFFu];
+    }
+    return snd_dev_r8(s, addr);
+}
+
+static inline void snd_ym_wait(snd_t *s, uint32_t port) {
+    md_system_t *md = s->md;
+    if (md != 0 && (port - 0x00A04000u) < 0x2000u) {
+        m68k_t *cpu = s->cpu;
+        const uint32_t wait = (md->z80_busreq && !md->z80_reset) ? 1u : 0u;
+        snd_sync(s);
+        cpu->io_cycles += wait;
+        if ((port & 3u) == 0u) {
+            int32_t mclk = snd_mclk(md, cpu);
+            const int32_t busy_mclk = md->ym_busy_mclk;
+            if (mclk < busy_mclk) {
+                const int32_t step = (int32_t)(18u + wait) * 7;
+                uint32_t spins = 0u;
+                do {
+                    spins++;
+                    mclk += step;
+                } while (mclk < busy_mclk);
+                nat_spend(cpu, spins * 18u);
+                cpu->io_cycles += spins * wait;
+            }
+        }
+        s->cyc = 16u;
+        return;
+    }
+    for (;;) {
+        const uint8_t status = snd_dev_r8(s, port);
+        s->cyc += 8u;
+        if ((status & 0x80u) == 0u) {
+            s->cyc += 8u;
+            return;
+        }
+        s->cyc += 10u;
+    }
+}
+
+static inline void snd_ym_w8(snd_t *s, uint32_t addr, uint8_t v) {
+    md_system_t *md = s->md;
+    if (md != 0 && (addr - 0x00A04000u) < 0x2000u) {
+        m68k_t *cpu = s->cpu;
+        snd_sync(s);
+        if (md->z80_busreq && !md->z80_reset) cpu->io_cycles += 1u;
+        const uint8_t port = (uint8_t)(addr & 3u);
+        md->ym_writes++;
+        if (md->sound_write != 0) md->sound_write(md->sound_ctx, port, v);
+        if ((port & 1u) != 0u) {
+            const int32_t now = snd_mclk(md, cpu);
+            const int32_t num = now + 41;
+            const int32_t q = (num >= 0 && num < 4000000)
+                ? (int32_t)(((uint64_t)(uint32_t)num * UINT64_C(102261127)) >> 32)
+                : (num / 42);
+            md->ym_busy_mclk = (q + 32) * 42;
+        }
+        return;
+    }
+    snd_dev_w8(s, addr, v);
+}
+
+static inline void snd_psg_w8(snd_t *s, uint32_t addr, uint8_t v) {
+    md_system_t *md = s->md;
+    if (md != 0 && addr == SND_PSG && !md->vdp.dma_started) {
+        snd_sync(s);
+        md->psg_writes++;
+        if (md->sound_write != 0) md->sound_write(md->sound_ctx, MD_SOUND_PSG, v);
+        return;
+    }
+    snd_dev_w8(s, addr, v);
 }
 
 /* Work RAM bytes, words and longs of the driver (addresses $FFxxxx). */
@@ -91,6 +205,13 @@ static inline void snd_ch_regs(const snd_ch_t *c) {
     cpu->a[6] = c->a6;
     cpu->d[7] = c->d7;
 }
+
+/* Forced hand-overs for the replay candidate `forced` (sor2.h SOR2_FORCE). */
+#ifdef SOR2_FORCE_INTERPRETER
+#define SND_FORCE true
+#else
+#define SND_FORCE false
+#endif
 
 /*
  * Hand the rest of the channel routine to the 68000 code at `pc` (a path
@@ -162,12 +283,5 @@ void snd_dac_channel(snd_t *s, uint32_t block, uint32_t d7, uint32_t a3, uint32_
  * next FM channel can read it.
  */
 void snd_fm_channel(snd_t *s, uint32_t block, uint32_t d7, uint32_t a3, uint32_t a4); /* $040E46 */
-
-/* Forced hand-overs for the replay candidate `forced` (sor2.h SOR2_FORCE). */
-#ifdef SOR2_FORCE_INTERPRETER
-#define SND_FORCE true
-#else
-#define SND_FORCE false
-#endif
 
 #endif

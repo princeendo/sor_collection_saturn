@@ -728,6 +728,7 @@ main(int argc, char **argv)
         sys->cpu.bus.write16 = acc_write16;
         sys->cpu.bus.write32 = acc_write32;
         sys->cpu.bus.fast_wram = NULL;
+        sys->cpu.bus.fast_md = NULL;
     }
 #endif
     if (bus_log_path != NULL) {
@@ -741,6 +742,7 @@ main(int argc, char **argv)
         sys->cpu.bus.write8 = bus_write8;
         sys->cpu.bus.write16 = bus_write16;
         sys->cpu.bus.write32 = bus_write32;
+        sys->cpu.bus.fast_md = NULL;
     }
 #ifdef MDRT_TRACE_HOOK
     if (cover_path != NULL) {
