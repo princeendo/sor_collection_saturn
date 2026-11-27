@@ -94,6 +94,55 @@ struct m68k_s {
     uint32_t refresh_period;
     uint64_t refresh_at;
     /*
+     * Bus timing hooks. The current time is cycles + io_cycles: io_cycles
+     * holds time not yet folded into cycles (inside an AOT block). Bus code
+     * may move the time forward with m68k_halt_until (a DMA halt). Halts can
+     * end between cycles; subcycle_units sub-cycles make one cycle and the
+     * refresh deadline keeps its sub-cycle position (see m68k_refresh_shift).
+     */
+    uint32_t io_cycles;
+    bool io_in_block;
+    /*
+     * Results of a translated-code memory access that left the inline work
+     * RAM path (EXP-0025): the block's elapsed cycles after the access, and
+     * whether the block must end before its next instruction.
+     */
+    bool aot_brk;
+    uint32_t aot_cyc;
+    uint32_t io_refresh_shift;
+    uint32_t subcycle_units;
+    uint32_t refresh_slack;
+    uint64_t refresh_adjusted_at;
+    /*
+     * Interrupt sampling. By default an unmasked interrupt is taken before
+     * any instruction. With irq_on_run_only, it is taken only when m68k_run
+     * starts, after an instruction writes SR, or after a request from bus
+     * code (m68k_irq_check_now, m68k_set_irq_delayed), as the reference
+     * emulator does (EXP-0019).
+     */
+    bool irq_on_run_only;
+    /* Bus requests: end the current m68k_run after this instruction (in
+     * transfer mode, at the next test point), and skip the interrupt sample
+     * at the start of the next run (EXP-0023). */
+    bool run_break;
+    bool skip_entry_sample;
+    uint8_t irq_event;
+    uint8_t irq_delay_level;
+    bool irq_in_delay;
+    bool io_long_move;
+    uint64_t irq_event_at;
+    m68k_bus_t bus;
+    m68k_aot_run_fn aot_run;
+    /*
+     * Fields added since EXP-0034 (timing modes and diagnostics, EXP-0035)
+     * come after the earlier ones, which keep their offsets: the SH-2 reaches
+     * small offsets with shorter code, in translated code above all.
+     */
+    /* The part of io_cycles the interpreter's current instruction spent halted. */
+    uint32_t io_halt_cycles;
+    /* Bulk timing: the time translated code's last bus access ended (m68k_aot.h). */
+    uint64_t aot_bulk_at;
+    /*
      * Timing mode (m68k_timing_t). In a relaxed mode, bulk_base is the time
      * up to which the delay is settled (halted and stopped time move it
      * forward) and bulk_carry the instruction cycles not yet charged.
@@ -163,50 +212,6 @@ struct m68k_s {
     uint32_t aot_insn_index;
     /* Idle-loop fast-forwards the interpreter has taken (not in trace builds). */
     uint64_t idle_skips_total;
-    /*
-     * Bus timing hooks. The current time is cycles + io_cycles: io_cycles
-     * holds time not yet folded into cycles (inside an AOT block). Bus code
-     * may move the time forward with m68k_halt_until (a DMA halt). Halts can
-     * end between cycles; subcycle_units sub-cycles make one cycle and the
-     * refresh deadline keeps its sub-cycle position (see m68k_refresh_shift).
-     */
-    uint32_t io_cycles;
-    /* The part of io_cycles the interpreter's current instruction spent halted. */
-    uint32_t io_halt_cycles;
-    bool io_in_block;
-    /*
-     * Results of a translated-code memory access that left the inline work
-     * RAM path (EXP-0025): the block's elapsed cycles after the access, and
-     * whether the block must end before its next instruction.
-     */
-    bool aot_brk;
-    uint32_t aot_cyc;
-    /* Bulk timing: the time translated code's last bus access ended (m68k_aot.h). */
-    uint64_t aot_bulk_at;
-    uint32_t io_refresh_shift;
-    uint32_t subcycle_units;
-    uint32_t refresh_slack;
-    uint64_t refresh_adjusted_at;
-    /*
-     * Interrupt sampling. By default an unmasked interrupt is taken before
-     * any instruction. With irq_on_run_only, it is taken only when m68k_run
-     * starts, after an instruction writes SR, or after a request from bus
-     * code (m68k_irq_check_now, m68k_set_irq_delayed), as the reference
-     * emulator does (EXP-0019).
-     */
-    bool irq_on_run_only;
-    /* Bus requests: end the current m68k_run after this instruction (in
-     * transfer mode, at the next test point), and skip the interrupt sample
-     * at the start of the next run (EXP-0023). */
-    bool run_break;
-    bool skip_entry_sample;
-    uint8_t irq_event;
-    uint8_t irq_delay_level;
-    bool irq_in_delay;
-    bool io_long_move;
-    uint64_t irq_event_at;
-    m68k_bus_t bus;
-    m68k_aot_run_fn aot_run;
 };
 
 void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);
