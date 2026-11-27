@@ -128,3 +128,9 @@ model the VDP's write FIFO: the street costs 109% of a frame, the alley
 102% and the quieter fight 71% in Mednafen. Left: the player and enemy
 handlers, the remaining VDP write and DMA cost, the music driver's device
 polling, video conversion, and the console.
+Batch 6 ([EXP-0051](research/experiments/EXP-0051/README.md)) made the
+player's and the enemies' walk handlers native (53 entries): the route's
+three windows now average 98%, 65% and 91% of a frame in Mednafen. Next:
+frames that still go over in the street, a console run, and routes that
+cover more of the game.
+

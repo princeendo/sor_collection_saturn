@@ -524,3 +524,18 @@ street to 109% and the alley to 102%. The first game's routes do not
 depend on the FIFO model. See
 [EXP-0050](../research/experiments/EXP-0050/README.md).
 
+## D-045 — The second game's Stage 1 route averages under a frame in the emulator with 53 native routines
+
+**Confirmed, Saturn emulator (Mednafen 1.32.1, full cache mode).** With
+the player's main handler and stand/walk state and the two enemy walk
+handlers native (53 entries in all), the USA cartridge's 9,000-frame Stage
+1 route costs 98% of a frame in the crowded street, 91% in the alley and
+65% in the quieter fight (step plus conversion), against 234%, 226% and
+147% for the translated game. The alley and the quieter fight run at full
+speed; the street at 95.5%, because single frames still go over. Non-idle
+68000 instructions a frame are about 310 / 200 / 235, from 7,179 / 4,605 /
+7,131. The native code covers what this route runs: other characters,
+enemies, moves and stages still run as translated 68000 code, and nothing
+is measured on the console. See
+[EXP-0051](../research/experiments/EXP-0051/README.md).
+

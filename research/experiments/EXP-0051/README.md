@@ -198,3 +198,42 @@ COUNTS=.../sor2-pcs.txt NATIVES=1 TIMING=exact tools/mdrt/sor2_parity.sh OUT/ex
 # SH-2 (docker --platform linux/amd64, PATH=/opt/tool-chains/sh2eb-elf/bin:$PATH):
 sh2eb-elf-gcc -std=c11 -Wall -Wextra -Werror -O2 -m2 -mb -specs=yaul.specs -Isrc/mdrt -c FILE
 ```
+
+## Saturn timing with batch 6 (2026-11-27, Confirmed, Saturn emulator)
+
+Main at `7b3d03d` (53 native entries). On main after the merge:
+`NATIVES=1 tools/mdrt/sor2_parity.sh` `PARITY OK` in exact (with `NATIVE
+PARITY OK`), transfer and bulk timing; pytest 278 passed. Image
+`SOR2-T2S-NAT53` (and `-PROF`), built and run as EXP-0050's images
+(`TIMING=transfer PORT_SSHOFF=1 NATIVES=1`, Mednafen 1.32.1, muted,
+unthrottled, 4 MiB RAM cartridge). BIN SHA-256 `8e6a99c6…a6b3a96c`, `.text`
+629,072, High WRAM end `0x060DD6F0`, work RAM `3CE1334A`, 57,501,790
+instructions, `CHECKS 900`, `ALL OK`.
+
+Full cache mode, step + conversion ticks per frame (a frame is 3,507),
+VBlanks per 600 frames:
+
+| Window | 49 entries (EXP-0050, FIFO untimed) | 53 entries | Change in step | Share and speed |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 3149 + 657, 677 | 2804 + 630, 628 | −345 | 98%, 95.5% |
+| 6001–6600 | 2344 + 137, 600 | 2150 + 139, 600 | −194 | 65%, 100% |
+| 8401–9000 | 3100 + 474, 637 | 2748 + 454, 599 | −352 | 91%, 100% |
+
+Profile, 8401–9000 (calls per frame): FRAME 2971, RUN 2938, AOT 2342 (24),
+IDLE 55, STEP 392 (19), IRQ 8, VDPW 497 (82), VDPD 184 (51), DMA 204 (2),
+SOUND 154, SNDW 38, NATIV 1772 (18). Native entries by time: `$040000`
+356, `$00DD8A` 342, `$020BDC` 265, `$00B4CC` 258, `$003162` 123, `$00385C`
+121, `$00191C` 98, `$010AF0` 73, `$040004` 43, `$0007C8` 29, `$0019AE` 24,
+`$001DAE` 11.
+
+**Confirmed, Saturn emulator:** on this route all three windows now
+average under one frame; the alley and the quieter fight run at full
+speed, and the street reaches 95.5% (its average is under a frame but some
+frames are over: 628 VBlanks for 600 frames). The four routines took
+about 290–300 68000 instructions a frame out of the busy windows (host)
+and about 350 ticks out of the step; the object loop's subtree fell from
+627 to 342 ticks. The step maximum per window (5,969–7,613 ticks in single
+frames) is not addressed. Not measured on the console, where EXP-0035
+found the step about 2% and the conversion 13–35% slower than this mode;
+one route, one player, Stage 1, three enemy types.
+
