@@ -48,6 +48,7 @@
 #include "m68k.h"
 
 uint32_t sor2_00eddc_move_in_area(m68k_t *cpu);
+uint32_t sor2_00efa0_walk_step(m68k_t *cpu);
 uint32_t sor2_00f234_pick_target(m68k_t *cpu);
 uint32_t sor2_00f342_pick_target_strict(m68k_t *cpu);
 uint32_t sor2_020d0e_build_sprites(m68k_t *cpu);
