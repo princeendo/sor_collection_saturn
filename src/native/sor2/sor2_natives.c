@@ -47,6 +47,7 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x00F5B2u, sor2_00f5b2_keep_distance },
     { 0x010AF0u, sor2_010af0_run_group_f700 },
     { 0x010F0Cu, sor2_010f0c_move_by_speed },
+    { 0x013DAAu, sor2_013daa_enemy_walk },
     { 0x020BDCu, sor2_020bdc_object_pass },
     { 0x020D0Eu, sor2_020d0e_build_sprites },
     { 0x020DF4u, sor2_020df4_animate },
