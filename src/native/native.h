@@ -242,6 +242,32 @@ static inline uint32_t nat_call(m68k_t *cpu, uint32_t entry) {
 }
 
 /*
+ * A JSR to `entry` (an address from a table or register): the native
+ * routine there called as C when there is one, else the 68000 code
+ * (nat_call). Returns the routine's cycles, its RTS included.
+ */
+static inline uint32_t nat_jsr(m68k_t *cpu, uint32_t entry) {
+    const m68k_native_fn fn = m68k_native_at(cpu, entry);
+    if (fn != 0) {
+        cpu->native_calls_total++;
+        return fn(cpu) + 16u;
+    }
+    return m68k_call(cpu, entry);
+}
+
+/*
+ * The rest of the routine on the interpreter from `pc` (m68k_resume), for
+ * a path the native code does not cover that starts with the routine's own
+ * data on the stack: `entry_sp` is A7 at the native routine's entry, and
+ * A7 and the stack below entry_sp - 4 must be as the original has them at
+ * `pc` (its return address slot gets the sentinel). Returns the cycles to
+ * the routine's RTS, included.
+ */
+static inline uint32_t nat_resume(m68k_t *cpu, uint32_t pc, uint32_t entry_sp) {
+    return m68k_resume(cpu, pc, entry_sp);
+}
+
+/*
  * Time inside a native routine stands still for the bus unless the routine
  * moves it: before a device access (the VDP), a routine passes the
  * instruction time the original has spent since the last such call, so

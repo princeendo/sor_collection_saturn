@@ -53,11 +53,15 @@ uint32_t sor2_00efa0_walk_step(m68k_t *cpu);
 uint32_t sor2_00f234_pick_target(m68k_t *cpu);
 uint32_t sor2_00f342_pick_target_strict(m68k_t *cpu);
 
+uint32_t sor2_0019cc_read_pads(m68k_t *cpu);
+uint32_t sor2_0019dc_read_pad(m68k_t *cpu);
 uint32_t sor2_001af2_draw_text_at(m68k_t *cpu);
 uint32_t sor2_001afc_draw_text(m68k_t *cpu);
 uint32_t sor2_004b18_find_touching(m68k_t *cpu);
 uint32_t sor2_0053ea_depth_overlap(m68k_t *cpu);
 uint32_t sor2_00b558_start_prompt(m68k_t *cpu);
+uint32_t sor2_00dd8a_run_group(m68k_t *cpu);
+uint32_t sor2_010f0c_move_by_speed(m68k_t *cpu);
 uint32_t sor2_020bdc_object_pass(m68k_t *cpu);
 uint32_t sor2_020d0e_build_sprites(m68k_t *cpu);
 uint32_t sor2_020df4_animate(m68k_t *cpu);

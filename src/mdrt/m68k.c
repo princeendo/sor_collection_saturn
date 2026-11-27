@@ -2221,6 +2221,14 @@ uint32_t m68k_step(m68k_t *cpu) {
 uint32_t m68k_call(m68k_t *cpu, uint32_t entry) {
     if (cpu->faulted) return 0u;
     const uint32_t sp = cpu->a[7];
+    cpu->a[7] = sp - 4u;
+    return m68k_resume(cpu, entry, sp);
+}
+
+/* The rest of a routine run on the interpreter (see m68k.h). */
+uint32_t m68k_resume(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
+    if (cpu->faulted) return 0u;
+    const uint32_t sp = ret_sp;
     const uint32_t resume_pc = cpu->pc;
     const uint64_t cycles0 = cpu->cycles;
     const uint64_t insn_cycles0 = cpu->insn_cycles_total;
@@ -2234,14 +2242,13 @@ uint32_t m68k_call(m68k_t *cpu, uint32_t entry) {
      * no refresh here, in these instructions or in native calls they make.
      */
     cpu->refresh_period = 0u;
-    cpu->a[7] = sp - 4u;
-    write32(cpu, cpu->a[7], M68K_CALL_SENTINEL);
+    write32(cpu, sp - 4u, M68K_CALL_SENTINEL); /* the return address slot */
     /* Bus time goes on from the native routine's present (cycles + io_cycles). */
     const uint64_t from = cpu->cycles + cpu->io_cycles;
     cpu->cycles = from;
     cpu->io_cycles = 0u;
     cpu->io_halt_cycles = 0u;
-    cpu->pc = entry;
+    cpu->pc = pc;
     uint32_t n = 0u;
     while (!cpu->faulted) {
         if (cpu->pc == M68K_CALL_SENTINEL) {

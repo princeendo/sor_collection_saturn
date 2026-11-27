@@ -31,21 +31,36 @@ typedef struct {
     bool bad; /* an unsupported read, or too many writes to log */
 } replay_bus_t;
 
-/* Only accesses the CPU's fast ROM and work RAM paths do not serve land here. */
+/*
+ * Only accesses the CPU's fast ROM and work RAM paths do not serve land
+ * here: device reads. By default they make the replay unsupported. With
+ * replay_device_reads set (the native candidates, EXP-0045), each read is
+ * logged and answered with a value made from its address and its place in
+ * the sequence, the same for the reference and the candidate, so a routine
+ * that reads a device (a pad port) can be compared: its reads must be the
+ * same, in the same order.
+ */
+bool replay_device_reads;
+static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
+    replay_bus_t *bus = ctx;
+    if (!replay_device_reads ||
+        bus->out->read_count >= sizeof(bus->out->reads) / sizeof(bus->out->reads[0])) {
+        bus->bad = true;
+        return 0u;
+    }
+    const uint32_t index = bus->out->read_count;
+    const uint32_t value = (addr & 0x00FFFFFFu) * 2654435761u + index * 40503u + 0x9E37u;
+    bus->out->reads[bus->out->read_count++] = (replay_write_t){ addr & 0x00FFFFFFu, value, size };
+    return value;
+}
 static uint8_t replay_read8(void *ctx, uint32_t addr) {
-    (void)addr;
-    ((replay_bus_t *)ctx)->bad = true;
-    return 0u;
+    return (uint8_t)(replay_read(ctx, addr, 1u) >> 8);
 }
 static uint16_t replay_read16(void *ctx, uint32_t addr) {
-    (void)addr;
-    ((replay_bus_t *)ctx)->bad = true;
-    return 0u;
+    return (uint16_t)replay_read(ctx, addr, 2u);
 }
 static uint32_t replay_read32(void *ctx, uint32_t addr) {
-    (void)addr;
-    ((replay_bus_t *)ctx)->bad = true;
-    return 0u;
+    return replay_read(ctx, addr, 4u);
 }
 static void replay_log(void *ctx, uint32_t addr, uint32_t value, uint8_t size) {
     replay_bus_t *bus = ctx;
@@ -79,6 +94,7 @@ static void replay_begin(m68k_t *cpu, replay_bus_t *bus, const uint8_t *rom, uin
     out->cycles = 0u;
     out->delay_cycles = 0u;
     out->write_count = 0u;
+    out->read_count = 0u;
     out->supported = false;
     bus->out = out;
     bus->bad = false;
@@ -164,7 +180,12 @@ unsigned replay_compare(const replay_result_t *ref, const replay_result_t *got) 
         const replay_write_t *y = &got->writes[i];
         writes_equal = x->addr == y->addr && x->value == y->value && x->size == y->size;
     }
-    if (!writes_equal) {
+    /* Device reads (replay_device_reads): the same addresses and sizes, in order. */
+    bool reads_equal = ref->read_count == got->read_count;
+    for (uint32_t i = 0u; reads_equal && i < ref->read_count; i++) {
+        reads_equal = ref->reads[i].addr == got->reads[i].addr && ref->reads[i].size == got->reads[i].size;
+    }
+    if (!writes_equal || !reads_equal) {
         mask |= 16u;
     }
     return mask;
@@ -336,13 +357,18 @@ static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay
     }
     /* Calls it makes on the interpreter (m68k_call) reach natives as at run time. */
     m68k_set_natives(&cpu, sor2_natives, sor2_native_count);
+    /*
+     * The hook calls a native routine with A7 where the caller had it (the
+     * return address not pushed): take the capture's return address off.
+     */
+    const uint32_t ret = replay_wram32(in->wram, in->a[7]);
+    cpu.a[7] += 4u;
+    cpu.pc = ret;
     /* Its cycles: what it returns and the time it passed to the bus (nat_spend). */
     g_native_cycles = g_native->fn(&cpu);
     g_native_cycles += cpu.io_cycles;
     cpu.io_cycles = 0u;
     cpu.cycles += g_native_cycles + 16u;
-    cpu.pc = replay_wram32(out->end.wram, cpu.a[7]);
-    cpu.a[7] += 4u;
     replay_end(&cpu, out);
     out->supported = !bus.bad && !cpu.faulted;
 }
@@ -375,16 +401,16 @@ static uint8_t *read_rom(const char *path, size_t *out_size) {
  * up to its A7 at return (EXP-0045). There the reference's calls pushed
  * return addresses and saved registers that a native routine calling C
  * functions does not push; nothing reads below A7 without writing it first
- * (an interrupt would overwrite it). The range reaches one long lower too:
- * a native routine that hands its whole body to the interpreter (nat_call
- * from its entry) pushes the sentinel return address there. A candidate
- * write below that is still compared. Returns whether the dead stack
- * differed.
+ * (an interrupt would overwrite it). The native candidate runs with A7 as
+ * the hook leaves it, above the return address, so a sentinel it pushes to
+ * run 68000 code lands in the return address slot, inside the range. A
+ * candidate write below the range is still compared. Returns whether the
+ * dead stack differed.
  */
 static bool native_mask(const replay_result_t *ref, replay_result_t *got) {
     got->cycles = ref->cycles;
     bool differed = false;
-    for (uint32_t at = ref->stack_low - 4u; at < ref->end.a[7]; at++) {
+    for (uint32_t at = ref->stack_low; at < ref->end.a[7]; at++) {
         const uint32_t i = at & 0xFFFFu;
         differed |= got->end.wram[i] != ref->end.wram[i];
         got->end.wram[i] = ref->end.wram[i];
@@ -406,6 +432,7 @@ int main(int argc, char **argv) {
     if (argc == 4 && strcmp(argv[3], "native") == 0) {
         candidate = candidate_native;
         native = true;
+        replay_device_reads = true;
     }
 #endif
     if (candidate == NULL) {

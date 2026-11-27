@@ -406,6 +406,39 @@ static void test_call_refresh_charged_once(void) {
     assert(cpu.insn_cycles_total == 102u);
 }
 
+/*
+ * nat_resume: the routine's own word is on the stack below its return
+ * address slot; the 68000 tail at RESUME pops it into D4 and returns.
+ * nat_jsr: a JSR through a table reaches the native routine as C.
+ */
+enum { RESUME = 0x600u };
+static uint32_t native_resumes(m68k_t *cpu) {
+    const uint32_t sp = cpu->a[7];
+    cpu->a[7] = sp - 6u;
+    nat_w16(cpu, sp - 6u, 0xBEEFu);
+    const uint32_t jsr = nat_jsr(cpu, 0x280u); /* native_set_d0: 40 + RTS */
+    assert(jsr == 40u + 16u && cpu->native_calls_total == 2u);
+    return 10u + nat_resume(cpu, RESUME, sp) - 16u;
+}
+static void test_resume_and_jsr(void) {
+    static const m68k_native_entry_t table[] = {
+        { ROUTINE, native_resumes },
+        { 0x280u, native_set_d0 },
+    };
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u) };
+    m68k_t cpu;
+    setup(&cpu, code, 2u);
+    put16(g_rom + RESUME, 0x381Fu);     /* MOVE.W (A7)+,D4 (8) */
+    put16(g_rom + RESUME + 2u, 0x4E75u); /* RTS (16) */
+    m68k_set_natives(&cpu, table, 2u);
+    cpu.d[0] = 0x55550000u;
+    /* 18 + (10 + 8 + 16 - 16) + 16 */
+    assert(m68k_step(&cpu) == 18u + 18u + 16u);
+    assert(!cpu.faulted && cpu.pc == ENTRY + 4u && cpu.a[7] == STACK);
+    assert((cpu.d[4] & 0xFFFFu) == 0xBEEFu && cpu.d[0] == 0x55551234u);
+    assert(g_wram[0xFEFC] == 0x00u && g_wram[0xFEFF] == 0xFFu); /* sentinel in the slot */
+}
+
 /* nat_spend: bus time moves inside the routine; the hook charges it once. */
 static uint32_t g_seen_now;
 static uint32_t native_spends(m68k_t *cpu) {
@@ -457,6 +490,7 @@ int main(void) {
     test_call_refresh_charged_once();
     test_call_never_returns();
     test_spend();
+    test_resume_and_jsr();
     puts("test_native: ok");
     return 0;
 }

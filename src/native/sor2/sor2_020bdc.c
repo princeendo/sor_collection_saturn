@@ -37,9 +37,12 @@
  * Registers left as the original leaves them: when the pass runs, D6.W =
  * $FFFF, A4 = $FFFFFCE0, A5 past the last marker object ($FFFFF700
  * forwards, $FFFFEE00 backwards), D0.B the +$1F byte of the last small
- * object, and the rest as the routines it calls leave them. The two words
- * below A7 hold the saved pause byte and priority word, as the original
- * leaves them in the dead stack.
+ * object, and the rest as the routines it calls leave them.
+ *
+ * Stack: as the original's frame below its return address slot (A7 - 4 at
+ * the hook, which pushes no return address): the saved pause byte at
+ * A7 - 6 and priority word at A7 - 8, and $01101A runs with A7 - 4, so its
+ * return address goes where the original's JSR puts it.
  *
  * Condition codes: as the original leaves them: from TST.B $FFFC17 when the
  * pass does not run, else from the last marker sprite routine.
@@ -120,8 +123,10 @@ static uint32_t animate_large(m68k_t *cpu, uint8_t *ram) {
             cycles += 16u + 8u + 16u;               /* BTST, BNE, RTS */
         } else {
             cpu->d[6] = nat_with_w(cpu->d[6], count);
+            cpu->a[7] -= 4u; /* the pass's own return address slot */
             cycles += nat_call(cpu, CHECK_HELD);
             if (cpu->faulted) return 0u;
+            cpu->a[7] += 4u;
             count = nat_dw(cpu, 6u);
             obj = cpu->a[5];
         }
@@ -194,7 +199,7 @@ static uint32_t draw_small(m68k_t *cpu, uint8_t *ram) {
 uint32_t sor2_020bdc_object_pass(m68k_t *cpu) {
     uint8_t *const ram = nat_wram(cpu);
     const uint32_t sp = cpu->a[7];
-    if (ram == 0 || !nat_in_wram(sp) || !nat_in_wram(sp - 4u)) {
+    if (ram == 0 || !nat_in_wram(sp) || !nat_in_wram(sp - 8u)) {
         return nat_fault(cpu);
     }
     nat_ram_w8(ram, PASS_RUNNING, 0xFFu);
@@ -208,9 +213,9 @@ uint32_t sor2_020bdc_object_pass(m68k_t *cpu) {
     /* Step 1, with the pause byte and the priority word saved on the stack. */
     const uint8_t paused = nat_ram_r8(ram, PAUSED);
     const uint16_t priority = nat_ram_r16(ram, PRIORITY);
-    nat_ram_w8(ram, sp - 2u, paused);
+    nat_ram_w8(ram, sp - 6u, paused);
     nat_ram_w8(ram, PAUSED, 0u);
-    nat_ram_w16(ram, sp - 4u, priority);
+    nat_ram_w16(ram, sp - 8u, priority);
     nat_ram_w16(ram, PRIORITY, 0x8000u);
     move_ccr(cpu, NAT_N);
     cycles += 16u + 16u + 8u + 8u + 16u + 16u + 3u * (CALL + CALL + 8u + 10u) + 4u;

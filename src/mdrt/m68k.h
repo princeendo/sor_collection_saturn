@@ -340,6 +340,19 @@ m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc);
 #define M68K_CALL_SENTINEL 0x00FFFFFFu /* odd: no 68000 code returns there */
 #define M68K_CALL_MAX_INSNS 1000000u
 uint32_t m68k_call(m68k_t *cpu, uint32_t entry);
+/*
+ * The rest of a native routine on the interpreter (EXP-0045), for a path
+ * its C code does not cover that starts where the routine's own data is on
+ * the stack. `ret_sp` is A7 at the native routine's entry (where the hook
+ * left it: no return address pushed); the native routine has put A7 and
+ * the stack below ret_sp - 4 as the original has them at `pc`. Writes the
+ * sentinel into the return address slot at ret_sp - 4, interprets from
+ * `pc` until the routine's RTS returns to it with A7 == ret_sp, and
+ * returns the cycles, that RTS included, as m68k_call does (which is
+ * m68k_resume(cpu, entry, A7) after A7 -= 4). Everything else as for
+ * m68k_call.
+ */
+uint32_t m68k_resume(m68k_t *cpu, uint32_t pc, uint32_t ret_sp);
 
 static inline uint64_t m68k_now(const m68k_t *cpu) {
     return cpu->cycles + cpu->io_cycles;
