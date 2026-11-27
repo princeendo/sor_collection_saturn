@@ -6,8 +6,8 @@
  * it and calls $00E526 first; the routine then hands itself back to the
  * 68000 code before anything changes (nat_decline), as it does when an
  * object with a handler would take one of the two paths below that never
- * ran (checked for all six at entry). Otherwise it calls $00DE6A (68000
- * code, nat_call), then for each object (A2), with its loop counter D0.W
+ * ran (checked for all six at entry). Otherwise it calls $00DE6A (its
+ * native routine, as C), then for each object (A2), with its loop counter D0.W
  * saved on the stack:
  *  - the object's +$0C & $0FFE selects a handler table: the long at
  *    $00DDF0 + 2 * that (A0);
@@ -45,7 +45,6 @@
 enum {
     ENTRY = 0x0000DD8Au,
     START_FLAG = 0xFFFFFC4Du,
-    PREPARE = 0x0000DE6Au,      /* 68000 code */
     HANDLER_SETS = 0x0000DDF0u, /* the long table the 68000 reads PC-relative */
     GROUP = 0xFFFFF100u,
     COUNT_DOWN = 0x0000DDC6u,   /* +$50 nonzero: never ran */
@@ -80,7 +79,9 @@ uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
     nat_set_ccr(cpu, (nat_ccr(cpu) & NAT_X) | NAT_Z); /* TST.B of zero */
     uint32_t cycles = 12u + 10u + 18u;                 /* TST, BEQ, BSR */
     cpu->a[7] = sp - 4u;                               /* the return address slot */
-    nat_call(cpu, PREPARE, &cycles);
+    /* $00DE6A, its time and ours passed to the bus first, in case it runs 68000 code */
+    nat_spend(cpu, cycles);
+    cycles = sor2_00de6a_run_scripts(cpu) + 16u; /* and its RTS */
     if (cpu->faulted) return 0u;
     cpu->a[2] = GROUP;
     cpu->d[0] = 5u;
