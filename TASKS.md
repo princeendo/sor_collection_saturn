@@ -153,3 +153,9 @@ while SoR2 uses `0x01BF` + banked 68000 ROM samples, plus missing LFO in
 `ym_scsp.c`). Next: SoR2 local+banked PCM & LFO audio fix, full-Stage-1 AOT +
 native coverage (8-way moves, specials, Jack), and Slave SH-2 conversion offload.
 
+[EXP-0054](research/experiments/EXP-0054/README.md) fixed the second game's
+missing drums and voices: the DAC model follows its driver's banked ROM
+samples (table `$01BF`, banks from `$060000`), the Saturn caches them in sound
+RAM, the port applies the Z80's own `$2B`/`$B6` writes and clears the BIOS's
+SCSP DSP program. Emulation and pacing unchanged. Open: the pitched kit
+`$8B`/`$8C`, YM2612 LFO, console listening.

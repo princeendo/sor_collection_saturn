@@ -63,7 +63,15 @@ enum {
     YM_SCSP_DAC_RING = 4096,     /* bytes (8-bit samples) */
     YM_SCSP_DAC_RATE = 44100,
     YM_SCSP_ZRAM = 0x2000,       /* Z80 RAM */
+    /* Banked DAC samples (EXP-0054): 32 KiB ROM banks cached in sound RAM,
+     * sent in chunks as samples first use them. */
+    YM_SCSP_DAC_BANKS = 8,
+    YM_SCSP_BANK = 0x8000,
+    YM_SCSP_BANK_CHUNK = 256,
 };
+
+/* ym_scsp_dac_play's `bank` for a sample in Z80 RAM. */
+#define YM_SCSP_DAC_LOCAL UINT32_C(0xFFFFFFFF)
 
 typedef struct {
     ym_scsp_io_t io;
@@ -98,6 +106,11 @@ typedef struct {
     uint16_t dac_write;
     uint16_t dac_read;
     uint8_t zram_sent[YM_SCSP_ZRAM];
+    /* The ROM bank in each cache slot (its 68000 address + 1; 0: none),
+     * its chunks sent, and the slot to reuse next. */
+    uint32_t bank_tag[YM_SCSP_DAC_BANKS];
+    uint8_t bank_sent[YM_SCSP_DAC_BANKS][YM_SCSP_BANK / YM_SCSP_BANK_CHUNK / 8];
+    uint8_t bank_next;
     int32_t dac_lead_avg;        /* average lead at flush, x16 */
     /* Ring sample at the YM sample where the current frame started: DAC
      * events convert their offset from it in 32 bits (EXP-0029). */
@@ -124,6 +137,11 @@ typedef struct {
 void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io);
 /* A YM2612 port write (port 0-3). */
 void ym_scsp_write(ym_scsp_t *s, uint8_t port, uint8_t value);
+/*
+ * A register write by another master (the Z80 driver's own $2B and $B6
+ * writes, EXP-0054): it leaves the 68000's address latches as they were.
+ */
+void ym_scsp_reg(ym_scsp_t *s, unsigned part, uint8_t reg, uint8_t value);
 void ym_scsp_psg_write(ym_scsp_t *s, uint8_t value);
 /*
  * A DAC sample at `ym_sample`, YM2612 output samples (clock / 144) from the
@@ -133,12 +151,15 @@ void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value);
 /*
  * A sample request to the Streets of Rage Z80 DAC driver (md_dac), made
  * `frame_mclk` master clocks into the current frame: the sound CPU decodes
- * the sample from its delta table at Z80 RAM `ptr`, `len` bytes in all, at
- * the driver's rate for `delay` (EXP-0033). `len` 0 stops playback. `zram`
- * is the 8 KiB of Z80 RAM; changed sample bytes are sent along.
+ * the sample from its delta table at Z80 address `ptr`, `len` bytes in all,
+ * at the driver's rate for `delay` (EXP-0033). `len` 0 stops playback.
+ * With `bank` YM_SCSP_DAC_LOCAL, `data` is the 8 KiB of Z80 RAM and changed
+ * sample bytes are sent along. Otherwise `data` is the 32 KiB ROM bank at
+ * Z80 $8000 and `bank` its 68000 address: the bank is cached in sound RAM
+ * and the sample's chunks sent on first use (EXP-0054).
  */
-void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *zram, uint16_t ptr,
-    uint16_t len, uint8_t delay);
+void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *data, uint32_t bank,
+    uint16_t ptr, uint16_t len, uint8_t delay);
 /*
  * The time of the sound writes that follow, in YM2612 samples from the
  * start. The frame's first such time places its register changes; without

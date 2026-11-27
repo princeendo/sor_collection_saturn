@@ -577,3 +577,17 @@ for drums, Axel voices, and enemy deaths), muting all PCM while `ym_scsp.c` also
 drops YM2612 LFO (`$22`/`$B4`). See
 [EXP-0053](../research/experiments/EXP-0053/README.md).
 
+
+## D-048 — The second game's Z80 driver keeps most samples in 32 KiB ROM banks and turns the DAC on itself
+
+**Confirmed, Host; Confirmed, Saturn emulator (Mednafen 1.32.1) except `$8B`/`$8C`.**
+The second game's DAC driver is the first game's with the table at `$01BF`
+and a loop that steps the 32 KiB ROM window by the per-bank sample counts at
+`$0010`; requests `$8A` up read tables at `$8000` in banks from ROM `$060000`.
+Its 68000 never writes YM `$2B = $80`: the Z80 does on every request, and
+sets `$B6 = $C0` for requests `$86` up. The model now finds the layout in the
+driver's code, the Saturn caches banked samples in sound RAM from `0x20000`,
+and the port applies the driver's own YM writes. The port also inherits a
+100-step SCSP DSP program from the BIOS, which it now clears. Drums, voices
+and death cries sound in Mednafen; the pitched kit `$8B`/`$8C` is not yet
+shown to. See [EXP-0054](../research/experiments/EXP-0054/README.md).

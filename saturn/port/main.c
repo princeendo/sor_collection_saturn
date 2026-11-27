@@ -1190,8 +1190,8 @@ bench_report(md_system_t *sys, const bench_result_t *res)
         /* One line: the profile fills the screen. */
         dbgio_printf("  SOUND %04X TRIES %u\n", st[0], s_sound_tries);
 #else
-        dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X\n  RQ %03X/%03X\n  DQ %02X/%02X\n",
-            st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5]);
+        dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X\n  RQ %03X/%03X\n  DQ %02X/%02X  DSP %04X/%u\n",
+            st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5], st[6], (unsigned)st[7]);
 #endif
         saturn_sound_stop(); /* the ring would otherwise loop its last 93 ms */
     }

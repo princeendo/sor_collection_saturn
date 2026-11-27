@@ -146,7 +146,7 @@ static void md_z80_area_write8(md_system_t *sys, uint32_t zoff, uint8_t val) {
         sys->zram[zoff & 0x1FFFu] = val;
         if ((zoff & 0x1FFFu) == 0x1FFFu && (val & 0x80u) != 0u && !sys->z80_reset) {
             /* A sample request for the Z80 driver, modelled without a Z80. */
-            md_dac_request(&sys->dac, sys->zram, val, md_system_abs_mclk(sys));
+            md_dac_request(&sys->dac, sys->zram, sys->rom, sys->rom_size, val, md_system_abs_mclk(sys));
             if (sys->sound_write != NULL) {
                 sys->sound_write(sys->sound_ctx, MD_SOUND_DAC_REQUEST, val);
             }
@@ -1154,5 +1154,5 @@ int64_t md_system_abs_mclk(const md_system_t *sys) {
 
 size_t md_system_dac_drain(md_system_t *sys, md_dac_write_t *out, size_t cap) {
     int64_t until = (int64_t)sys->frame_count * MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
-    return md_dac_run(&sys->dac, sys->zram, until, out, cap);
+    return md_dac_run(&sys->dac, until, out, cap);
 }

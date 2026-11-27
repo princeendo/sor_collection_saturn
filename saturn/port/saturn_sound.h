@@ -20,7 +20,7 @@
  * saturn_sound_status reads the sequencer's running word, time and queue
  * positions.
  */
-enum { SATURN_SOUND_STATUS_WORDS = 6 };
+enum { SATURN_SOUND_STATUS_WORDS = 8 };
 
 unsigned saturn_sound_start(void);
 void saturn_sound_connect(md_system_t *sys);

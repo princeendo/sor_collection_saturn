@@ -10,7 +10,7 @@
 
 /* Recording backend: the SCSP register file and sound RAM as plain arrays. */
 static uint16_t g_regs[0x800];
-static uint8_t g_ram[0x20000] __attribute__((aligned(4)));
+static uint8_t g_ram[0x80000] __attribute__((aligned(4)));
 static unsigned g_waits;
 /* SCSP samples since the DAC started. */
 static uint32_t g_scsp_samples;
@@ -26,7 +26,7 @@ enum {
 enum {
     S_ACTIVE = 0, S_POS = 2, S_NEXT = 4, S_REPEAT = 6, S_VALUE = 8, S_DELTA = 10,
     S_PATH = 12, S_FIRST = 14, S_FILLED = 16, S_HELD = 18, S_PTR = 20, S_TIME = 24,
-    S_END = 28, S_PERIODS = 32, S_LUT = 64, S_SIZE = 120,
+    S_END = 28, S_PERIODS = 32, S_LUT = 64, S_BASE = 120, S_SIZE = 124,
 };
 
 static void rec_reg16(void *ctx, uint32_t offset, uint16_t value)
@@ -190,21 +190,21 @@ static bool ref_dac_pass(void)
                     then = step;
                 } else {
                     const bool high = step == STEP_H || step == STEP_LR;
-                    if (high && MIRROR + pos >= stl(S_END)) {
+                    if (high && stl(S_BASE) + pos >= stl(S_END)) {
                         how = ENDED;
                         break;
                     }
-                    const uint8_t byte = g_ram[MIRROR + pos];
+                    const uint8_t byte = g_ram[stl(S_BASE) + pos];
                     const uint8_t nibble = high ? (uint8_t)(byte >> 4) : (uint8_t)(byte & 0x0Fu);
                     if (!high) {
                         pos++;
                     }
                     if (nibble != 0u) {
-                        stw_set(S_DELTA, g_ram[MIRROR + stw(S_PTR) + nibble]);
+                        stw_set(S_DELTA, g_ram[stl(S_BASE) + stw(S_PTR) + nibble]);
                         path = high ? P_H : P_L;
                         then = high ? STEP_L : STEP_H;
                     } else {
-                        unsigned repeats = g_ram[MIRROR + stw(S_PTR)];
+                        unsigned repeats = g_ram[stl(S_BASE) + stw(S_PTR)];
                         if (repeats == 0u) {
                             repeats = 256u;
                         }
@@ -248,7 +248,9 @@ static bool ref_dac_pass(void)
             stl_set(S_TIME, start);
             stw_set(S_PTR, be16(e + 2u));
             stw_set(S_POS, (uint16_t)(be16(e + 2u) + 16u));
-            stl_set(S_END, MIRROR + be16(e + 4u));
+            const uint32_t base = ((uint32_t)be16(e + 12u) << 16) | be16(e + 14u);
+            stl_set(S_BASE, base);
+            stl_set(S_END, base + be16(e + 4u));
             stw_set(S_REPEAT, 0u);
             stw_set(S_VALUE, 0x80u);
             stw_set(S_FIRST, 1u);
@@ -304,49 +306,70 @@ static void seq_drain(uint32_t now)
 
 /* Z80 RAM with the driver's sample table and three samples: 0x81 (repeats
  * of 256, delay 3), 0x82 (repeats of 4, delay 1, as the game's busiest),
- * 0x83 zero-length. */
+ * 0x83 zero-length; and a ROM bank in the window at ($1FFA) = $008000 with
+ * the banked table at ($1FF8) = $8000 (EXP-0054): 0x8A (delay 2) and 0x8B,
+ * which ends at the bank's end (Z80 $10000). */
 static uint8_t g_zram[MD_DAC_ZRAM_SIZE];
+static uint8_t g_rom[0x10000];
+
+/* A table entry at `entry` and its sample at `sample`: delta table, then
+ * pseudo-random bytes with some zero nibbles. */
+static void make_sample(uint8_t *entry, uint16_t ptr, uint8_t *sample, uint16_t len,
+    uint8_t delay, uint8_t repeats, uint32_t *seed)
+{
+    entry[0] = (uint8_t)ptr;
+    entry[1] = (uint8_t)(ptr >> 8);
+    entry[2] = (uint8_t)len;
+    entry[3] = (uint8_t)(len >> 8);
+    entry[4] = delay;
+    if (len == 0u) {
+        return;
+    }
+    sample[0] = repeats;
+    for (unsigned n = 1; n < 16u; n++) {
+        sample[n] = (uint8_t)(n < 8u ? n * 5u : 256u - (n - 7u) * 5u);
+    }
+    for (unsigned i = 16; i < len; i++) {
+        *seed = *seed * 1103515245u + 12345u;
+        uint8_t byte = (uint8_t)(*seed >> 16);
+        if ((*seed >> 28) == 0u) {
+            byte &= 0x0Fu; /* a zero nibble: repeats */
+        }
+        sample[i] = byte;
+    }
+}
 
 static void make_zram(void)
 {
     memset(g_zram, 0, sizeof(g_zram));
+    memset(g_rom, 0, sizeof(g_rom));
     static const struct { uint16_t ptr, len; uint8_t delay, repeats; } k_samples[3] = {
         { 0x0400, 16 + 1200, 3, 0 }, { 0x0A00, 16 + 700, 1, 4 }, { 0x0D00, 0, 0, 0 },
     };
     uint32_t seed = 7u;
     for (unsigned k = 0; k < 3u; k++) {
-        const uint32_t entry = 0x019Bu + 5u * k;
-        g_zram[entry] = (uint8_t)k_samples[k].ptr;
-        g_zram[entry + 1u] = (uint8_t)(k_samples[k].ptr >> 8);
-        g_zram[entry + 2u] = (uint8_t)k_samples[k].len;
-        g_zram[entry + 3u] = (uint8_t)(k_samples[k].len >> 8);
-        g_zram[entry + 4u] = k_samples[k].delay;
-        uint8_t *const table = g_zram + k_samples[k].ptr;
-        table[0] = k_samples[k].repeats;
-        for (unsigned n = 1; n < 16u; n++) {
-            table[n] = (uint8_t)(n < 8u ? n * 5u : 256u - (n - 7u) * 5u);
-        }
-        for (unsigned i = 16; i < k_samples[k].len; i++) {
-            seed = seed * 1103515245u + 12345u;
-            uint8_t byte = (uint8_t)(seed >> 16);
-            if ((seed >> 28) == 0u) {
-                byte &= 0x0Fu; /* a zero nibble: repeats */
-            }
-            table[i] = byte;
-        }
+        make_sample(g_zram + 0x019Bu + 5u * k, k_samples[k].ptr, g_zram + k_samples[k].ptr,
+            k_samples[k].len, k_samples[k].delay, k_samples[k].repeats, &seed);
     }
+    g_zram[0x1FF8] = 0x00u;
+    g_zram[0x1FF9] = 0x80u;
+    g_zram[0x1FFA] = 0x00u;
+    g_zram[0x1FFB] = 0x80u;
+    uint8_t *const bank = g_rom + 0x8000u;
+    make_sample(bank, 0x0400u, bank + 0x0400u, 16u + 900u, 2u, 2u, &seed);
+    const uint16_t tail = 16u + 400u;
+    make_sample(bank + 5u, (uint16_t)(0x8000u - tail), bank + 0x8000u - tail, tail, 1u, 3u, &seed);
 }
 
 /* Post a request to the DAC player as the port does (saturn_sound.c). */
 static void play(ym_scsp_t *s, uint32_t frame_mclk, uint8_t request)
 {
-    uint16_t ptr = 0u;
-    uint16_t len = 0u;
-    uint8_t delay = 0u;
-    if (!md_dac_sample(g_zram, request, &ptr, &len, &delay)) {
-        len = 0u;
+    md_dac_play_t p;
+    if (!md_dac_lookup(g_zram, g_rom, sizeof(g_rom), request, &p)) {
+        p.len = 0u;
     }
-    ym_scsp_dac_play(s, frame_mclk, g_zram, ptr, len, delay);
+    ym_scsp_dac_play(s, frame_mclk, p.data, p.bank == MD_DAC_LOCAL ? YM_SCSP_DAC_LOCAL : p.bank,
+        p.ptr, p.len, p.delay);
 }
 
 static uint16_t slot_reg(unsigned slot, unsigned word)
@@ -557,12 +580,14 @@ static void test_dac_drift_is_steered_gradually(void)
 }
 
 /* A request schedule (frame, master clocks into it, request) with plays
- * cut short by later requests, a stop and an unsupported request. */
+ * cut short by later requests, a stop, a request with an empty banked
+ * entry, and banked samples (one ending at its bank's end). */
 static const struct { unsigned frame; uint32_t mclk; uint8_t request; } k_plays[] = {
     { 2, 100000, 0x81 }, { 8, 300000, 0x82 }, { 11, 50000, 0x83 }, { 15, 700000, 0x81 },
-    { 24, 10000, 0x90 }, { 26, 400000, 0x82 }, { 28, 890000, 0x81 },
+    { 24, 10000, 0x90 }, { 26, 400000, 0x82 }, { 28, 890000, 0x81 }, { 33, 20000, 0x8A },
+    { 37, 600000, 0x8B }, { 41, 80000, 0x8A },
 };
-enum { FRAME_MCLK = 262 * 3420, PLAY_FRAMES = 45 };
+enum { FRAME_MCLK = 262 * 3420, PLAY_FRAMES = 52 };
 
 /*
  * The player reproduces md_dac's writes: the same values, each within two
@@ -589,12 +614,12 @@ static void test_player_matches_md_dac(void)
     uint32_t rem = 0u;
     for (unsigned f = 0; f < PLAY_FRAMES; f++) {
         while (next < sizeof(k_plays) / sizeof(k_plays[0]) && k_plays[next].frame == f) {
-            md_dac_request(&dac, g_zram, k_plays[next].request,
+            md_dac_request(&dac, g_zram, g_rom, sizeof(g_rom), k_plays[next].request,
                 (int64_t)f * FRAME_MCLK + k_plays[next].mclk);
             play(&s, k_plays[next].mclk, k_plays[next].request);
             next++;
         }
-        n_writes += md_dac_run(&dac, g_zram, (int64_t)(f + 1u) * FRAME_MCLK, writes + n_writes,
+        n_writes += md_dac_run(&dac, (int64_t)(f + 1u) * FRAME_MCLK, writes + n_writes,
             sizeof(writes) / sizeof(writes[0]) - n_writes);
         rem += FRAME_MCLK;
         ym_end += rem / 1008u;
@@ -785,10 +810,16 @@ static void test_sequencer_on_68000(void)
     assert(g_key_exec_count == 2u);
     assert(g_key_exec_samples[1] > g_key_exec_samples[0]);
 
-    /* Frames 3-6: the sample plays on; DAC output off and on again. */
+    /* Frames 3-6: the sample plays on; DAC output off and on again; then
+     * banked samples from the cached ROM bank (EXP-0054). */
     for (unsigned f = 3; f <= 6u; f++) {
         if (f == 4u || f == 5u) {
             ym(&s, 0, 0x2B, f == 4u ? 0x00 : 0x80);
+        }
+        if (f == 5u) {
+            play(&s, 100000u, 0x8Bu);
+        } else if (f == 6u) {
+            play(&s, 700000u, 0x8Au);
         }
         cpu_run_samples(735u);
         ym_scsp_flush(&s, f * 889u);
@@ -875,8 +906,24 @@ static void test_player_keeps_up_on_68000(void)
     assert(worst < 188160u / 2u);
 }
 
+/* A DSP program left running (by the BIOS) would write its ring buffer
+ * into sound RAM over the banked sample cache: init clears it (EXP-0054). */
+static void test_init_clears_dsp_program(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    for (unsigned i = 0x800u / 2u; i < 0xC00u / 2u; i++) {
+        g_regs[i] = 0xA5A5u;
+    }
+    ym_scsp_init(&s, &io);
+    for (unsigned i = 0x800u / 2u; i < 0xC00u / 2u; i++) {
+        assert(g_regs[i] == 0u);
+    }
+}
+
 int main(void)
 {
+    test_init_clears_dsp_program();
     test_dac_lead_is_paced_by_the_sequencer_clock();
     test_dac_drift_is_steered_gradually();
     test_player_matches_md_dac();

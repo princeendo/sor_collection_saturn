@@ -4,7 +4,8 @@ The SH-2 queues timed SCSP register writes in sound RAM; this 68000
 program applies each one when the SCSP's own sample clock reaches its time,
 so FM changes land on the same timeline as the DAC ring. It also plays the
 Streets of Rage Z80 driver's DAC samples (EXP-0033): from an image of Z80
-RAM it decodes each sample's 4-bit deltas at the driver's rate (the
+RAM, or of a ROM bank the SH-2 copies in (EXP-0054), it decodes each
+sample's 4-bit deltas at the driver's rate (the
 md_dac model: T-states per write by code path and delay) and fills the DAC
 ring, up to the point each frame releases. There is no 68000 toolchain in
 the build image, so the program is written here as hand-encoded instruction
@@ -27,13 +28,16 @@ Sound RAM, as the 68000 sees it (SCSP registers at 0x100000):
             register offset (or 0xFFFF: busy-wait `value` loop iterations),
             value
     0x13000 DAC queue: 256 entries of 16 bytes: op, argument, three words,
-            then a time (16.16 ring samples; a signed count for a shift).
+            a time (16.16 ring samples; a signed count for a shift), then a
+            long.
             1 release: fill the ring with decoded samples up to the time.
-            2 play (argument 1; delta table and end addresses in Z80 RAM,
-            delay) or stop (argument 0), requested at the time. 3 shift the
-            timeline; back drops unplayed samples. 4 output on or off from
-            the time. 5 output the argument from the time.
+            2 play (argument 1; delta table and end offsets, delay, and the
+            sound RAM address the offsets count from) or stop (argument 0),
+            requested at the time. 3 shift the timeline; back drops
+            unplayed samples. 4 output on or off from the time. 5 output
+            the argument from the time.
     0x14000 Z80 RAM image (8 KiB): the driver's samples
+    0x20000 ROM bank images (32 KiB each): banked samples (ym_scsp.c)
 
 Clock: slot 29 plays a 65,536-sample loop at OCT 7 (128 wave samples per
 SCSP sample), so its monitored address (bits 15-12, read at 0x408 bits 10-7)
@@ -74,10 +78,11 @@ DAC_WRITE, DAC_READ, LOOPS = 8, 10, 12  # control block offsets
     0, 22, 2
 )
 TIME = 24  # long, 16.16 ring samples
-END = 28  # long: the sample's end in the Z80 RAM image
+END = 28  # long: the sample's end in sound RAM
 PERIODS = 32  # 8 longs: 16.16 ring samples between writes, by base; then 0
 LUT_OFFSET = 64  # 56 bytes: offset of the period by (previous, next) path
-STATE_SIZE = 120
+BASE = 120  # long: the sound RAM address PTR and POS count from
+STATE_SIZE = 124
 # Code paths of a write: high or low nibble, first or later zero-nibble
 # repeat; NONE before a play's first write. Z80 T-states between writes are
 # BASE_T[index] + 13 * delay, the index set by the previous and next paths.
@@ -303,8 +308,9 @@ PROGRAM: list[tuple] = [
     ("w", 0x3941, POS),  # move.w  d1,POS(a4)
     ("w", 0x7200),  # moveq   #0,d1
     ("w", 0x322B, 0x0004),  # move.w  4(a3),d1
-    ("w", 0x0681, MIRROR >> 16, MIRROR & 0xFFFF),  # addi.l  #MIRROR,d1
+    ("w", 0xD2AB, 0x000C),  # add.l   12(a3),d1  (the base)
     ("w", 0x2941, END),  # move.l  d1,END(a4)
+    ("w", 0x296B, 0x000C, BASE),  # move.l  12(a3),BASE(a4)
     ("w", 0x426C, REPEAT),  # clr.w   REPEAT(a4)
     ("w", 0x397C, 0x0080, VALUE),  # move.w  #$80,VALUE(a4)
     ("w", 0x397C, 0x0001, FIRST),  # move.w  #1,FIRST(a4)
@@ -352,10 +358,14 @@ PROGRAM: list[tuple] = [
     ("w", 0x182C, VALUE + 1),  # move.b  VALUE+1(a4),d4
     ("w", 0x162C, HELD + 1),  # move.b  HELD+1(a4),d3
     ("w", 0x322C, PATH),  # move.w  PATH(a4),d1
-    ("w", 0x227C, MIRROR >> 16, MIRROR & 0xFFFF),  # movea.l #MIRROR,a1
-    ("w", 0xD2EC, POS),  # adda.w  POS(a4),a1
-    ("w", 0x207C, MIRROR >> 16, MIRROR & 0xFFFF),  # movea.l #MIRROR,a0
-    ("w", 0xD0EC, PTR),  # adda.w  PTR(a4),a0
+    # Offsets reach $8000 at a bank's end: add them zero-extended.
+    ("w", 0x7000),  # moveq   #0,d0
+    ("w", 0x226C, BASE),  # movea.l BASE(a4),a1
+    ("w", 0x302C, POS),  # move.w  POS(a4),d0
+    ("w", 0xD3C0),  # adda.l  d0,a1
+    ("w", 0x206C, BASE),  # movea.l BASE(a4),a0
+    ("w", 0x302C, PTR),  # move.w  PTR(a4),d0
+    ("w", 0xD1C0),  # adda.l  d0,a0
     ("w", 0x266C, END),  # movea.l END(a4),a3
     ("w", 0x3A6C, FILLED),  # movea.w FILLED(a4),a5
     ("w", 0x7E00 | (DAC_WRITES - 1)),  # moveq   #31,d7
@@ -446,7 +456,7 @@ PROGRAM: list[tuple] = [
     ("w", 0x1943, HELD + 1),  # move.b  d3,HELD+1(a4)
     ("w", 0x3941, PATH),  # move.w  d1,PATH(a4)
     ("w", 0x2009),  # move.l  a1,d0
-    ("w", 0x0480, MIRROR >> 16, MIRROR & 0xFFFF),  # subi.l  #MIRROR,d0
+    ("w", 0x90AC, BASE),  # sub.l   BASE(a4),d0
     ("w", 0x3940, POS),  # move.w  d0,POS(a4)
     ("w", 0x394D, FILLED),  # move.w  a5,FILLED(a4)
     ("w", 0xBDFC, DAC_RING_END >> 16, DAC_RING_END & 0xFFFF),  # cmpa.l  #RING_END,a6

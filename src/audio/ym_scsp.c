@@ -47,6 +47,7 @@ enum {
     SEQ_DAC_QUEUE = 0x13000,
     SEQ_DAC_ENTRIES = 256,
     SEQ_DAC_MIRROR = 0x14000,
+    SEQ_DAC_BANKS = 0x20000, /* YM_SCSP_DAC_BANKS images of 32 KiB */
     SEQ_DAC_STATE = 0x00F40,
     SEQ_DAC_WRITE = SEQ_CONTROL + 8,
     SEQ_DAC_READ = SEQ_CONTROL + 10,
@@ -54,8 +55,9 @@ enum {
     SEQ_CONTROL_SIZE = 0xC0,
     /* Fill the ring with the decoded samples up to the time. */
     DAC_RELEASE = 1,
-    /* Play a sample (argument 1; words: delta table and end addresses in
-     * Z80 RAM, delay) or stop (argument 0), as requested at the time. */
+    /* Play a sample (argument 1; words: delta table and end offsets, delay;
+     * the long after the time: the sound RAM address they count from) or
+     * stop (argument 0), as requested at the time. */
     DAC_PLAY = 2,
     /* Move the timeline by the signed count; back overwrites unplayed
      * samples. */
@@ -97,6 +99,8 @@ enum {
     CTRL_PCM8 = 1u << 4,
     PITCH_SHORT_WAVE = 1u << 15,
     MASTER_CONTROL = 0x400,
+    DSP_MPRO = 0x800,          /* DSP program: 128 steps of four words */
+    DSP_MPRO_WORDS = 512,
     SLOT_MONITOR = 0x408,      /* MSLC in bits 15-11; CA (address >> 12) in 10-7 */
     EG_BYPASS = 1u << 15,
     /* Direct send level for every voice (7 is unity, each step -6 dB). */
@@ -330,6 +334,7 @@ static void update_channel(ym_scsp_t *s, unsigned ch)
     const unsigned fb = (r[0xB0 + c] >> 3) & 7u;
     const uint8_t pan = r[0xB4 + c];
     const bool muted = ch == 5u && s->dac_enable;
+    /* The DAC is mixed through channel 6's panning, as on the YM2612. */
     unsigned dipan = 0u;
     unsigned level = FM_LEVEL;
     if ((pan & 0xC0u) == 0x80u) {
@@ -344,7 +349,9 @@ static void update_channel(ym_scsp_t *s, unsigned ch)
     }
     if (ch == 5u) {
         /* The DAC replaces channel 6 while register $2B has it on. */
-        reg_write(s, DAC_SLOT, R_MIX, s->dac_enable ? (uint16_t)(DAC_LEVEL << 13) : 0u);
+        const unsigned dac_level = (pan & 0xC0u) != 0u ? DAC_LEVEL : 0u;
+        reg_write(s, DAC_SLOT, R_MIX,
+            s->dac_enable ? (uint16_t)((dac_level << 13) | (dipan << 8)) : 0u);
     }
 
     for (unsigned op = 0; op < 4u; op++) {
@@ -470,6 +477,12 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
 {
     memset(s, 0, sizeof(*s));
     s->io = *io;
+    /* The YM2612 resets with every channel sent to both outputs (ymfm). */
+    for (unsigned part = 0; part < 2u; part++) {
+        for (unsigned c = 0; c < 3u; c++) {
+            s->regs[part][0xB4u + c] = 0xC0u;
+        }
+    }
     /* The sound CPU's sequencer and an empty queue; it starts later. Its
      * reset vectors, then every other vector to its last word, `halt`. */
     const uint32_t halt = SEQ_ORIGIN + sizeof(k_seq68k) - 2u;
@@ -510,6 +523,14 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
         s->io.ram8(s->io.ctx, PERIODIC_OFFSET + i, i == 0u ? 0x60u : 0xA0u);
     }
     s->io.reg16(s->io.ctx, MASTER_CONTROL, 0x020Fu); /* 4 Mbit RAM, master volume 15 */
+    /*
+     * No DSP program: one left running (by the BIOS) keeps writing its ring
+     * buffer into sound RAM, over the banked sample cache (EXP-0054). An
+     * all-zero step writes nothing.
+     */
+    for (unsigned i = 0; i < DSP_MPRO_WORDS; i++) {
+        s->io.reg16(s->io.ctx, DSP_MPRO + 2u * i, 0u);
+    }
     for (unsigned slot = 0; slot < 32u; slot++) {
         reg_force(s, slot, R_CTRL, 0u);
         reg_force(s, slot, R_MIX, 0u);
@@ -588,7 +609,15 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
 
 static uint32_t dac_sample_in_frame(const ym_scsp_t *s, uint32_t ym_sample);
 static void dac_entry(ym_scsp_t *s, uint8_t op, uint8_t arg, uint16_t ptr, uint16_t end,
-    uint16_t delay, uint32_t time);
+    uint16_t delay, uint32_t time, uint32_t base);
+
+void ym_scsp_reg(ym_scsp_t *s, unsigned part, uint8_t reg, uint8_t value)
+{
+    const uint8_t latch = s->addr[part & 1u];
+    ym_scsp_write(s, (uint8_t)((part & 1u) * 2u), reg);
+    ym_scsp_write(s, (uint8_t)((part & 1u) * 2u + 1u), value);
+    s->addr[part & 1u] = latch;
+}
 
 void ym_scsp_write(ym_scsp_t *s, uint8_t port, uint8_t value)
 {
@@ -696,7 +725,7 @@ static uint32_t dac_sample_in_frame(const ym_scsp_t *s, uint32_t ym_sample)
 
 /* Queue an entry for the sound CPU's DAC sample player. */
 static void dac_entry(ym_scsp_t *s, uint8_t op, uint8_t arg, uint16_t ptr, uint16_t end,
-    uint16_t delay, uint32_t time)
+    uint16_t delay, uint32_t time, uint32_t base)
 {
     const uint16_t next = (uint16_t)((s->dac_write + 1u) & (SEQ_DAC_ENTRIES - 1u));
     if (next == s->dac_read && !seq_room(s, next, &s->dac_read, SEQ_DAC_READ)) {
@@ -709,13 +738,17 @@ static void dac_entry(ym_scsp_t *s, uint8_t op, uint8_t arg, uint16_t ptr, uint1
     s->io.ram16(s->io.ctx, at + 6u, delay);
     s->io.ram16(s->io.ctx, at + 8u, (uint16_t)(time >> 16));
     s->io.ram16(s->io.ctx, at + 10u, (uint16_t)time);
+    if (op == DAC_PLAY) {
+        s->io.ram16(s->io.ctx, at + 12u, (uint16_t)(base >> 16));
+        s->io.ram16(s->io.ctx, at + 14u, (uint16_t)base);
+    }
     s->dac_write = next;
 }
 
 /* Ring samples the sound CPU fills up to `n` (its decoded samples, held). */
 static void dac_release(ym_scsp_t *s, uint32_t n)
 {
-    dac_entry(s, DAC_RELEASE, 0u, 0u, 0u, 0u, n << 16);
+    dac_entry(s, DAC_RELEASE, 0u, 0u, 0u, 0u, n << 16, 0u);
     if ((int32_t)(n - s->dac_filled) > 0) {
         s->dac_filled = n;
     }
@@ -725,7 +758,7 @@ static void dac_release(ym_scsp_t *s, uint32_t n)
 static void dac_shift(ym_scsp_t *s, int32_t d)
 {
     s->dac_shift += d;
-    dac_entry(s, DAC_SHIFT, 0u, 0u, 0u, 0u, (uint32_t)d);
+    dac_entry(s, DAC_SHIFT, 0u, 0u, 0u, 0u, (uint32_t)d, 0u);
     if (d < 0) {
         s->dac_filled += (uint32_t)d;
     }
@@ -775,29 +808,74 @@ static void dac_pace(ym_scsp_t *s)
 
 void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value)
 {
-    dac_entry(s, DAC_VALUE, value, 0u, 0u, 0u, dac_sample_in_frame(s, ym_sample) << 16);
+    dac_entry(s, DAC_VALUE, value, 0u, 0u, 0u, dac_sample_in_frame(s, ym_sample) << 16, 0u);
 }
 
-void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *zram, uint16_t ptr,
-    uint16_t len, uint8_t delay)
+/*
+ * The cache slot holding ROM bank `bank`, taking over the oldest if it is
+ * not there yet. The second game's driver reaches five banks, fewer than
+ * the slots, so a playing sample's bank is never taken over there.
+ */
+static unsigned dac_bank_slot(ym_scsp_t *s, uint32_t bank)
+{
+    for (unsigned i = 0; i < YM_SCSP_DAC_BANKS; i++) {
+        if (s->bank_tag[i] == bank + 1u) {
+            return i;
+        }
+    }
+    const unsigned i = s->bank_next;
+    s->bank_next = (uint8_t)((i + 1u) % YM_SCSP_DAC_BANKS);
+    s->bank_tag[i] = bank + 1u;
+    memset(s->bank_sent[i], 0, sizeof(s->bank_sent[i]));
+    return i;
+}
+
+void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *data, uint32_t bank,
+    uint16_t ptr, uint16_t len, uint8_t delay)
 {
     const uint32_t time = (s->frame_ring << 16) +
         (uint32_t)(((uint64_t)frame_mclk * DAC_MCLK_TO_RING_Q24) >> 24);
     if (len == 0u) {
-        dac_entry(s, DAC_PLAY, 0u, 0u, 0u, 0u, time);
+        dac_entry(s, DAC_PLAY, 0u, 0u, 0u, 0u, time, 0u);
         return;
     }
-    /* Bring the sample's bytes in the sound CPU's image of Z80 RAM up to
-     * date: they rarely change, so compare with what was sent. */
     const uint32_t end = (uint32_t)ptr + len;
-    for (uint32_t a = ptr & ~1u; a < end && a + 1u < YM_SCSP_ZRAM; a += 2u) {
-        if (s->zram_sent[a] != zram[a] || s->zram_sent[a + 1u] != zram[a + 1u]) {
-            s->zram_sent[a] = zram[a];
-            s->zram_sent[a + 1u] = zram[a + 1u];
-            s->io.ram16(s->io.ctx, SEQ_DAC_MIRROR + a, (uint16_t)((zram[a] << 8) | zram[a + 1u]));
+    if (bank == YM_SCSP_DAC_LOCAL) {
+        /* Bring the sample's bytes in the sound CPU's image of Z80 RAM up
+         * to date: they rarely change, so compare with what was sent. */
+        for (uint32_t a = ptr & ~1u; a < end && a + 1u < YM_SCSP_ZRAM; a += 2u) {
+            if (s->zram_sent[a] != data[a] || s->zram_sent[a + 1u] != data[a + 1u]) {
+                s->zram_sent[a] = data[a];
+                s->zram_sent[a + 1u] = data[a + 1u];
+                s->io.ram16(s->io.ctx, SEQ_DAC_MIRROR + a, (uint16_t)((data[a] << 8) | data[a + 1u]));
+            }
+        }
+        dac_entry(s, DAC_PLAY, 1u, ptr, (uint16_t)end, delay, time, SEQ_DAC_MIRROR);
+        return;
+    }
+    /* A banked sample: offsets in its bank, whose image holds the ROM's
+     * bytes; send the chunks it covers that were not sent yet. */
+    const uint32_t from = (uint32_t)ptr - YM_SCSP_BANK;
+    const uint32_t to = end - YM_SCSP_BANK;
+    if (ptr < YM_SCSP_BANK || to > YM_SCSP_BANK) {
+        dac_entry(s, DAC_PLAY, 0u, 0u, 0u, 0u, time, 0u);
+        return;
+    }
+    const unsigned slot = dac_bank_slot(s, bank);
+    const uint32_t image = SEQ_DAC_BANKS + slot * (uint32_t)YM_SCSP_BANK;
+    for (uint32_t c = from / YM_SCSP_BANK_CHUNK; c * YM_SCSP_BANK_CHUNK < to; c++) {
+        uint8_t *const sent = &s->bank_sent[slot][c >> 3];
+        if ((*sent & (1u << (c & 7u))) != 0u) {
+            continue;
+        }
+        *sent = (uint8_t)(*sent | (1u << (c & 7u)));
+        const uint8_t *const src = data + c * YM_SCSP_BANK_CHUNK;
+        for (uint32_t i = 0; i < YM_SCSP_BANK_CHUNK; i += 2u) {
+            s->io.ram16(s->io.ctx, image + c * YM_SCSP_BANK_CHUNK + i,
+                (uint16_t)((src[i] << 8) | src[i + 1u]));
         }
     }
-    dac_entry(s, DAC_PLAY, 1u, ptr, (uint16_t)end, delay, time);
+    dac_entry(s, DAC_PLAY, 1u, (uint16_t)from, (uint16_t)to, delay, time, image);
 }
 
 void ym_scsp_at(ym_scsp_t *s, uint32_t ym_sample)
