@@ -100,6 +100,8 @@ fit in the Saturn's work RAM. The first console card (EXP-0035) is suspended.
 The direction is now a [native rewrite](docs/superpowers/specs/2026-11-26-native-rewrite-design.md):
 hot 68000 routines become C written for the SH-2, working on the game's own
 work RAM and installed by entry address, each checked against the Mega
-Drive runtime; code not yet rewritten keeps running on that runtime. First
-step: the second game's sprite routines on the host (EXP-0043, in
-progress), then their SH-2 cost.
+Drive runtime; code not yet rewritten keeps running on that runtime. [EXP-0043](research/experiments/EXP-0043/README.md) made five of the
+second game's sprite routines native on the host: equal to the original on
+about 4,000 captured calls each and over the 9,300-frame route, removing
+33–42% of the interpreted instructions per frame. Next: their SH-2 cost in
+Mednafen (EXP-0044, in progress), then the rest of the top twelve routines.

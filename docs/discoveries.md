@@ -459,3 +459,16 @@ instruction addresses against 8,362), all of it in ROM. The runtime's
 output for these games has not been compared with a reference emulator.
 See [EXP-0042](../research/experiments/EXP-0042/README.md).
 
+## D-040 — Native C routines can replace 68000 routines inside the running game and be proved equal
+
+**Host runtime, second game, USA cartridge.** The interpreter calls a C
+function in place of a `BSR`/`JSR` to a listed entry address. Five sprite
+routines of the second game written this way leave registers, SR, work RAM
+and bus writes exactly as the 68000 code does on about 4,000 captured
+calls each, and the 9,300-frame route draws the same picture on every
+frame. They remove 33–42% of the interpreted instructions per frame.
+Registers that look like scratch are not: callers pass them further up, so
+a native routine must reproduce every register. A 68000 long is only
+word-aligned, so native code must not use 32-bit loads on the SH-2. See
+[EXP-0043](../research/experiments/EXP-0043/README.md).
+

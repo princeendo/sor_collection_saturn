@@ -28,3 +28,6 @@
 | Do the second and third games match a reference emulator frame for frame in the host runtime, and what does their Z80 sound driver need from the port? | `PORT-003`, `PORT-004`. EXP-0042 only showed that they boot and play plausibly without a Z80. |
 | Where do the 2 MiB and 3 MiB cartridges live on the Saturn: the 4 MiB extended RAM cartridge (does it work beside the Satiator?) or loading from disc in parts? | `PORT-003`, `PORT-004`, EXP-0042. |
 | How heavy are later stages and two-player play in the second and third games? | `PORT-003`, `PORT-004`. EXP-0042 measured one scripted route through part of Stage 1 with one player. |
+| How should native routines behave while line (horizontal) interrupts are enabled? | Native rewrite. A native call is one step, so interrupts raised inside it can be lost ([EXP-0043](../research/experiments/EXP-0043/README.md)); the measured second-game route has them disabled. |
+| How does a native routine call 68000 code that is not rewritten (needed for `$020BDC` in the second game)? | Native rewrite, EXP-0043. |
+
