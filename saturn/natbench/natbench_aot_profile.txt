@@ -1,0 +1,7 @@
+# AOT entry points: PC COUNT (EXP-0044: the five native entries; counts are
+# the calls on the 9,300-frame route, EXP-0043)
+020D0E 245190
+020DF4 243810
+021E98 113778
+021DD8 65016
+021F6A 8127
