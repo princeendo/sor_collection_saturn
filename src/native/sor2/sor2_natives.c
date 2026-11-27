@@ -34,6 +34,8 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x00DF6Eu, sor2_00df6e_enemy_script },
     { 0x00E21Au, sor2_00e21a_place_script },
     { 0x00E508u, sor2_00e508_count_group },
+    { 0x00E610u, sor2_00e610_player1_in_play },
+    { 0x00E624u, sor2_00e624_player2_in_play },
     { 0x00EDDCu, sor2_00eddc_move_in_area },
     { 0x00EFA0u, sor2_00efa0_walk_step },
     { 0x00F06Au, sor2_00f06a_face_target },

@@ -77,6 +77,8 @@ uint32_t sor2_00de6a_run_scripts(m68k_t *cpu);
 uint32_t sor2_00df6e_enemy_script(m68k_t *cpu);
 uint32_t sor2_00e21a_place_script(m68k_t *cpu);
 uint32_t sor2_00e508_count_group(m68k_t *cpu);
+uint32_t sor2_00e610_player1_in_play(m68k_t *cpu);
+uint32_t sor2_00e624_player2_in_play(m68k_t *cpu);
 uint32_t sor2_00eddc_move_in_area(m68k_t *cpu);
 uint32_t sor2_00efa0_walk_step(m68k_t *cpu);
 uint32_t sor2_00f06a_face_target(m68k_t *cpu);
@@ -96,6 +98,7 @@ uint32_t sor2_021f6a_sort_draw_order(m68k_t *cpu);
 uint32_t sor2_040000_sound_frame(m68k_t *cpu);
 uint32_t sor2_040004_sound_effects(m68k_t *cpu);
 uint32_t sor2_nearest_player(m68k_t *cpu, bool strict);
+uint32_t sor2_player_in_play(m68k_t *cpu, uint32_t player);
 
 /*
  * A replay check of the interpreter paths (SOR2_FORCE_INTERPRETER, replay

@@ -24,8 +24,7 @@
  * trigger 2 with +$06 below 7 $00E050) continue as 68000 code from there
  * (nat_tail), which runs the rest of the routine.
  *
- * $00E610 / $00E624 (player 1 / player 2 in play: +$00 of $FFEF00 /
- * $FFF000 nonzero and below $32, carry clear) are written in line.
+ * $00E610 / $00E624 (player 1 / player 2 in play) are native, called as C.
  *
  * Registers left as the original leaves them: A4 = the record that waits
  * (or the $FF); D0, D1, D3 and, through $00E508, D2 and A1 as the path
@@ -65,24 +64,14 @@ static unsigned ccr_cmp8(uint8_t a, uint8_t b) {
 }
 
 /*
- * $00E610 / $00E624: is the player at `obj` in play? The CCR it leaves
- * (carry set when not); its cycles with the BSR and RTS added to *cycles.
+ * BSR $00E610 / $00E624 (native, as C): is the player at `obj` in play?
+ * The CCR it leaves (carry set when not); its cycles with the BSR and RTS
+ * added to *cycles.
  */
 static unsigned player_absent(m68k_t *cpu, uint32_t obj, unsigned x, uint32_t *cycles) {
-    const uint16_t state = nat_r16(cpu, obj);
-    *cycles += 18u + 12u; /* BSR, TST.W */
-    if (state == 0u) {
-        *cycles += 10u + 20u + 16u; /* BEQ, ORI #1,CCR, RTS */
-        return x | NAT_Z | NAT_C;
-    }
-    const unsigned ccr = x | nat_ccr_cmp16(state, 0x32u);
-    *cycles += 8u + 16u; /* BEQ not taken, CMPI.W */
-    if (state >= 0x32u) {
-        *cycles += 10u + 20u + 16u; /* BCC, ORI #1,CCR, RTS */
-        return ccr | NAT_C;
-    }
-    *cycles += 8u + 20u + 16u; /* BCC not taken, ANDI #$FE,CCR, RTS */
-    return ccr & ~NAT_C;
+    nat_set_ccr(cpu, (nat_ccr(cpu) & ~NAT_X) | x);
+    *cycles += 18u + sor2_player_in_play(cpu, obj) + 16u;
+    return nat_ccr(cpu);
 }
 
 /* The rest as 68000 code from `pc`. */
