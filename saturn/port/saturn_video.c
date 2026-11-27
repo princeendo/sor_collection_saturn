@@ -3,6 +3,15 @@
 #include <yaul.h>
 #include <string.h>
 
+/* BENCH_SAMPLE=1 counts samples taken while the display is waited for apart
+ * (sampler.h, EXP-0035). */
+#ifdef BENCH_SAMPLE
+#include "sampler.h"
+#define VIDEO_WAIT(stmt) SAMPLER_WAITING(stmt)
+#else
+#define VIDEO_WAIT(stmt) stmt
+#endif
+
 enum {
     SCREEN_WIDTH = 320,
     SCREEN_HEIGHT = 224,
@@ -707,7 +716,7 @@ build_vdp1_sprites(const md_vdp_t *vdp)
 void
 saturn_video_wait(void)
 {
-    vdp2_sync_wait();
+    VIDEO_WAIT(vdp2_sync_wait());
 }
 
 void
@@ -775,7 +784,7 @@ saturn_video_present(md_vdp_t *vdp)
 
     s_last_cmds = cmd_count;
     saturn_video_convert_end_frt = cpu_frt_count_get();
-    vdp1_sync_wait();
+    VIDEO_WAIT(vdp1_sync_wait());
     vdp1_sync_cmdt_put(s_cmdts, cmd_count, 0);
     vdp1_sync_render();
     vdp1_sync();

@@ -139,6 +139,17 @@ the display after every frame, and `BENCH_VERIFY=1` digests each frame's
 video output ([EXP-0025](../research/experiments/EXP-0025/README.md)).
 `PACING=0` builds the playable image without frame pacing.
 
+`BENCH_SAMPLE=1` adds a sampling profiler to the route benchmark
+(`saturn/port/sampler.c`). During the last window an FRT interrupt records
+where the master SH-2 is every 37 ticks. Samples taken while the benchmark
+waits for the display are counted as WAIT. The report shows totals by class
+and the busiest translated regions in place of the profile. It cannot be
+combined with `MDRT_PROFILE` or `BENCH_DUMP`. The function map comes from
+the image's own symbols. `build.sh` links twice: once with a padding map,
+then with the map that `tools/saturn/sample_map.py` writes from the first
+link's symbols. The build fails unless the second link gives the same map
+([EXP-0035](../research/experiments/EXP-0035/samp.md)).
+
 ## Full-frame WRAM profiling
 
 `./saturn/port/build.sh --profile-wram path/to/synthetic-rom.gen` builds

@@ -21,12 +21,13 @@
 enum {
     SAMPLER_REGIONS = 512,   /* region ids counted for the report */
     SAMPLER_FN_MAX = 512,    /* tools/saturn/sample_map.py TABLE_SIZE */
-    SAMPLER_CLASSES = 6,
-    SAMPLER_TOP_ROWS = 8,    /* two columns of regions */
+    SAMPLER_CLASSES = 9,     /* tools/saturn/sample_map.py CLASS_NAMES */
+    SAMPLER_CLASS_OTHER = 8,
+    SAMPLER_TOP_ROWS = 7,    /* two columns of regions */
     /* Below VBlank-in (15) and VBlank-out (14): see sampler_start. */
     SAMPLER_LEVEL = 13
 };
-_Static_assert(SAMPLER_HIST_ADDR + 2u * (SAMPLER_BUCKETS + 1u) <= SAMPLER_REGION_ADDR,
+_Static_assert(SAMPLER_HIST_ADDR + 2u * (SAMPLER_BUCKETS + 2u) <= SAMPLER_REGION_ADDR,
     "region totals overlap the histogram");
 _Static_assert(SAMPLER_REGION_ADDR + 4u * SAMPLER_REGIONS <= 0x00240000UL,
     "region totals overlap the text buffer");
@@ -51,8 +52,10 @@ static const sampler_fn_t k_sampler_fn[SAMPLER_FN_MAX] = {
  * FRT output compare A handler, entered straight from the vector table
  * (the BIOS call behind cpu_intc_ihr_set writes the vector, as for Yaul's
  * own __frt_oci_handler), so the CPU's exception frame is on the stack: the
- * interrupted PC, then SR. It also counts every sample in sampler_samples
- * (High WRAM), apart from the saturating buckets. It saves the four registers it uses, does not
+ * interrupted PC, then SR. While sampler_waiting is set the sample goes to
+ * the WAIT bucket, whatever the PC. It also counts every sample in
+ * sampler_samples (High WRAM; sampler_waiting is the byte after it), apart
+ * from the saturating buckets. It saves the four registers it uses, does not
  * multiply and calls nothing (MACH, MACL, PR and GBR are untouched; T is in
  * the SR that rte restores). It raises its own mask to 15 so that no
  * interrupt splits its FRT accesses (rte restores the mask).
@@ -80,6 +83,11 @@ __asm__(
     "    stc     sr,r0\n"
     "    or      #0xF0,r0\n"
     "    ldc     r0,sr\n"
+    /* Waiting for the display: the WAIT bucket (out of line, below). */
+    "    mov.l   .Lsamp_data,r3\n"
+    "    mov.b   @(4,r3),r0\n"
+    "    tst     r0,r0\n"
+    "    bf      3f\n"
     /* Bucket: ((PC & 0x1FFFFFFF) - BASE) >> 6, or OTHER (SPAN >> 6). */
     "    mov.l   @(16,r15),r1\n"
     "    mov.l   .Lsamp_mask,r0\n"
@@ -94,18 +102,16 @@ __asm__(
     "    shlr2   r1\n"
     "    shlr2   r1\n"
     "    add     r1,r1\n"
-    /* Count it unless the bucket is full (0xFFFF reads as -1). */
-    "    mov.l   .Lsamp_hist,r0\n"
+    /* Count it unless the bucket is full (0xFFFF reads as -1, +1 is 0). */
+    "2:  mov.l   .Lsamp_hist,r0\n"
     "    mov.w   @(r0,r1),r2\n"
-    "    mov     #-1,r3\n"
-    "    cmp/eq  r3,r2\n"
-    "    bt      2f\n"
     "    add     #1,r2\n"
+    "    tst     r2,r2\n"
+    "    bt      4f\n"
     "    mov.w   r2,@(r0,r1)\n"
-    "2:  mov.l   .Lsamp_total,r1\n"
-    "    mov.l   @r1,r2\n"
+    "4:  mov.l   @r3,r2\n"
     "    add     #1,r2\n"
-    "    mov.l   r2,@r1\n"
+    "    mov.l   r2,@r3\n"
     /* Next compare: FRC + period, keeping the interrupted code's latch. */
     "    mov.l   .Lsamp_frt,r1\n"
     "    mov.b   @(3,r1),r0\n"          /* FRCL alone: the latch (TEMP) */
@@ -134,23 +140,31 @@ __asm__(
     "    mov.l   @r15+,r0\n"
     "    rte\n"
     "    nop\n"
+    "3:  mov.w   .Lsamp_wait,r1\n"     /* WAIT's byte offset */
+    "    bra     2b\n"
+    "    nop\n"
     "    .balign 4\n"
     ".Lsamp_mask:  .long 0x1FFFFFFF\n"
     ".Lsamp_base:  .long 0x06004000\n"
     ".Lsamp_span:  .long 0x000FC000\n"
     ".Lsamp_hist:  .long 0x20220000\n"     /* cache-through */
-    ".Lsamp_total: .long _sampler_samples\n"
+    ".Lsamp_data:  .long _sampler_samples\n"
     ".Lsamp_frt:   .long 0xFFFFFE10\n"
+    ".Lsamp_wait:  .short 0x7E02\n"
     "    .popsection\n"
     "    .pushsection .bss\n"
     "    .balign 4\n"
     "    .global _sampler_samples\n"
     "_sampler_samples:\n"
     "    .space 4\n"
+    "    .global _sampler_waiting\n"
+    "_sampler_waiting:\n"
+    "    .space 4\n"
     "    .popsection\n");
 _Static_assert(SAMPLER_PERIOD_TICKS == 37 && SAMPLER_BASE == 0x06004000 &&
         SAMPLER_SPAN == 0x000FC000 &&
-        (SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH) == 0x20220000UL,
+        (SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH) == 0x20220000UL &&
+        2 * SAMPLER_WAIT == 0x7E02,
     "sampler_isr's constants differ from sampler.h");
 
 extern void sampler_isr(void);
@@ -189,7 +203,8 @@ void
 sampler_start(void)
 {
     memset((void *)(SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH), 0,
-        2u * (SAMPLER_BUCKETS + 1u));
+        2u * (SAMPLER_BUCKETS + 2u));
+    sampler_waiting = 0u;
     sampler_samples = 0u;
     const uint8_t mask = cpu_intc_mask_get();
     cpu_intc_mask_set(15);
@@ -225,14 +240,15 @@ sampler_total(void)
 uint16_t
 sampler_count(unsigned index)
 {
-    return index <= (unsigned)SAMPLER_OTHER ? s_hist[index] : 0u;
+    return index <= (unsigned)SAMPLER_WAIT ? s_hist[index] : 0u;
 }
 
 /*
- * Totals by class (sample_map.py: region, interpreter, bus and VDP, video,
- * sound, other code in the image) and the regions with the most samples. Each
- * bucket goes to the function that contains its first byte. The class totals
- * plus OTHER equal SAMPLES unless a bucket saturated.
+ * Totals by class (sample_map.py CLASS_NAMES: R region, I interpreter, B bus
+ * and VDP, V video, S sound, A translated-code helpers, M main, L library,
+ * O other code in the image) and the regions with the most samples. Each
+ * bucket goes to the function that contains its first byte. The class
+ * totals plus OTHER plus WAIT equal SAMPLES unless a bucket saturated.
  */
 void
 sampler_report(void)
@@ -255,7 +271,7 @@ sampler_report(void)
         if (n == 0u) {
             continue;
         }
-        const unsigned cls = (cur != NULL && cur->cls < SAMPLER_CLASSES) ? cur->cls : 5u;
+        const unsigned cls = (cur != NULL && cur->cls < SAMPLER_CLASSES) ? cur->cls : (unsigned)SAMPLER_CLASS_OTHER;
         classes[cls] += n;
         if (cls == 0u && cur->id < SAMPLER_REGIONS) {
             regions[cur->id] += n;
@@ -280,11 +296,13 @@ sampler_report(void)
     for (unsigned i = 0u; i < 8u; i++) {
         vdp2_sprite_priority_set((vdp2_sprite_register_t)i, 0);
     }
-    dbgio_printf("  SAMPLES %lu OTHER %u\n", (unsigned long)sampler_total(),
-        (unsigned)s_hist[SAMPLER_OTHER]);
-    dbgio_printf("  R%lu I%lu B%lu V%lu S%lu O%lu\n", (unsigned long)classes[0],
+    dbgio_printf("  SAMPLES %lu OTHER %u WAIT %u\n", (unsigned long)sampler_total(),
+        (unsigned)s_hist[SAMPLER_OTHER], (unsigned)s_hist[SAMPLER_WAIT]);
+    dbgio_printf("  R%lu I%lu B%lu V%lu S%lu\n", (unsigned long)classes[0],
         (unsigned long)classes[1], (unsigned long)classes[2], (unsigned long)classes[3],
-        (unsigned long)classes[4], (unsigned long)classes[5]);
+        (unsigned long)classes[4]);
+    dbgio_printf("  A%lu M%lu L%lu O%lu\n", (unsigned long)classes[5],
+        (unsigned long)classes[6], (unsigned long)classes[7], (unsigned long)classes[8]);
     for (unsigned row = 0u; row < SAMPLER_TOP_ROWS; row++) {
         const unsigned right = row + SAMPLER_TOP_ROWS;
         if (top_n[row] == 0u) {

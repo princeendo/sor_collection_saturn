@@ -2,9 +2,11 @@
 
 A BENCH_SAMPLE=1 image counts timer samples in 64-byte buckets of High WRAM
 and names them with a table of function start addresses, written from the
-image's own symbols. build.sh links twice: first with a table of padding
-entries, then with the table made from the first link's symbols, and fails
-unless the second link's symbols give the same table:
+image's own symbols. Each function gets one of the CLASS_NAMES classes, by
+name prefix or, for static functions, by the names in its source file.
+build.sh links twice: first with a table of padding entries, then with the
+table made from the first link's symbols, and fails unless the second link's
+symbols give the same table:
 
     python -m tools.saturn.sample_map inc NM_OUTPUT > sampler_map.inc
     python -m tools.saturn.sample_map check NM_OUTPUT sampler_map.inc
@@ -25,15 +27,85 @@ from pathlib import Path
 
 TABLE_SIZE = 512
 ADDRESS_MASK = 0x1FFFFFFF  # cache-through addresses fold onto the cached ones
-PAD = (0xFFFFFFFF, 0, 5)
-CLASS_NAMES = ("region", "interpreter", "bus and VDP", "video", "sound", "other")
+OTHER = 8
+PAD = (0xFFFFFFFF, 0, OTHER)
+CLASS_NAMES = (
+    "region",
+    "interpreter",
+    "bus and VDP",
+    "video",
+    "sound",
+    "translated-code helpers",
+    "main",
+    "library",
+    "other",
+)
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(text.split())
+
+
+# Static functions keep their own names in the image; these are the ones in
+# each class's source files (EXP-0035). LTO suffixes (.constprop.0 and so on)
+# and leading underscores are ignored.
+_NAMES = {
+    1: _words(  # src/mdrt/m68k.c
+        "alu_add alu_long_to_reg_base alu_sub at_static_test_point bcd_add bcd_sub"
+        " bulk_settle_now bulk_skip calc_index ctrl_time decode_sz2 divs_time"
+        " divu_time do_shift ea_index ea_read ea_resolve ea_time ea_write eval_cc"
+        " fast_be_read16 fast_be_write16 fault_op fetch16 fetch32"
+        " held_to_test_point idle_poll_at irq_level_taken logic_time move_dst_time"
+        " mul_time note_irq_request popcount16 raise_exception read16 read32 read8"
+        " refresh_skip set_nz_vc0 set_sr sign_extend size_mask size_msb sr_written"
+        " take_irq try_idle_spin_skip write16 write32 write8"
+    ),
+    2: _words(  # src/mdrt/md_vdp.c
+        "vdp_block_holds vdp_copy_tiles vdp_copy_words vdp_fill_tiles"
+        " vdp_mark_vram_word vdp_run_dma_68k vdp_run_dma_copy vdp_run_dma_fill"
+        " vdp_sync_sat_range vdp_tile_changed vdp_write_target16"
+    ),
+    3: _words(  # saturn/port/saturn_video.c
+        "build_vdp1_sprites configure_nbg_plane digest_words md_cram_to_rgb1555"
+        " plane_cells pnd_2word put_plane_entry range_dirty read_vram_word"
+        " sync_cram sync_dirty_tiles sync_nametables_and_scroll tile_dirty"
+        " update_plane_dirty"
+    ),
+    4: _words(  # saturn_sound.c, src/audio/ym_scsp.c, src/mdrt/md_dac.c
+        "sound_write sound_write_body io_ram16 io_ram8 io_ram_read16 io_reg16"
+        " io_wait_sample ym_samples_in block_fnum_for dac_entry dac_pace"
+        " dac_release dac_sample_at dac_sample_in_frame dac_shift pitch_word"
+        " ratio_pitch reg_force reg_out reg_write seq_commit seq_push seq_room"
+        " sine_q15 slot_of stack_select update_channel update_psg dac_next"
+    ),
+    6: frozenset(["main"]),
+    7: frozenset(["div0", "memset", "memcpy", "memmove"]),
+}
 _PREFIXES = (
+    (("saturn_sound_", "ym_scsp_", "md_dac_"), 4),
     (("exec_", "m68k_"), 1),
     (("md_",), 2),
-    (("saturn_video_",), 3),
-    (("saturn_sound_", "ym_scsp_"), 4),
+    (("saturn_video_", "vdp1_", "vdp2_"), 3),  # the port's and the SDK's video
+    (("aot_",), 5),
+    # libgcc's shift, division and block-move helpers
+    (
+        (
+            "ashlsi3",
+            "ashrsi3",
+            "lshrsi3",
+            "ashiftrt_r4_",
+            "udiv",
+            "sdiv",
+            "divdi3",
+            "movmem",
+            "movstr",
+            "clzsi2",
+            "ffssi2",
+        ),
+        7,
+    ),
 )
-_RGN = re.compile(r"rgn_(\d+)(?:\.|$)")
+_RGN = re.compile(r"rgn_(\d+)$")
 _NM_LINE = re.compile(r"^([0-9A-Fa-f]+)\s+([Tt])\s+(\S+)$")
 _RGN_DEF = re.compile(r"^static uint32_t rgn_(\d+)\(")
 _LABEL = re.compile(r"^blk_([0-9a-fA-F]+):")
@@ -43,14 +115,17 @@ Entry = tuple[int, int, int]  # start, id, class
 
 def classify(name: str) -> tuple[int, int]:
     """(class, region id) of a symbol; the id is 0 outside class 0."""
-    bare = name[1:] if name.startswith("_") else name
-    match = _RGN.match(bare)
+    base = name.lstrip("_").split(".", 1)[0]
+    match = _RGN.match(base)
     if match:
         return 0, int(match.group(1))
-    for prefixes, cls in _PREFIXES:
-        if bare.startswith(prefixes):
+    for cls, names in _NAMES.items():
+        if base in names:
             return cls, 0
-    return 5, 0
+    for prefixes, cls in _PREFIXES:
+        if base.startswith(prefixes):
+            return cls, 0
+    return OTHER, 0
 
 
 def parse_nm(text: str) -> list[tuple[int, str]]:
