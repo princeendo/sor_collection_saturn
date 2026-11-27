@@ -482,3 +482,12 @@ costs the natives 16–18% of their time. The figure omits the hook's table
 lookup. Not measured on the console. See
 [EXP-0044](../research/experiments/EXP-0044/README.md).
 
+## D-042 — SoR2 gameplay and music account for most of the busy master step
+
+**Confirmed, Saturn emulator.** On the USA cartridge's five-native route
+build, the crowded street spends 3,273 of 6,413 step ticks in the Stage 1
+update and 1,192 in the guest music driver. The six-object group takes
+1,691 ticks inside the update. The separate animation and sprite pass
+takes 456. The alley gives 3,156, 1,228 and 464 ticks for update, music
+and sprite pass. Two Mednafen 1.32.1 full-cache runs reproduced the same
+screen and all 900 work-RAM checks. [Phase timings and limits](../research/experiments/EXP-0048/phase-audit.md)

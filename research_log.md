@@ -598,3 +598,12 @@ Merged two more batches of native routines for the second game: [EXP-0045](resea
 
 [EXP-0048](research/experiments/EXP-0048/README.md): the second game runs in the Saturn port (`GAME=sor2`, cartridge in the 4 MiB RAM cartridge, Mednafen) with all 900 work RAM checks passing. Full cache mode, transfer timing, slave off: frames 2401–3000 cost 234% of a frame plain and 201% with five natives; step time is 1.04–1.09 ticks per non-idle 68000 instruction plain. The five natives cut step time 15% for 33–42% fewer instructions. Video conversion is 500–700 ticks per frame in busy windows and the interpreter's step slot about 840. With all 22 entries the image is slower (273%), because `m68k_call` runs callees on the interpreter instead of translated code; being fixed. A review of EXP-0045/0046 found the replay and whole-route checks loosened too far (dead stack, device reads, settling frames, cycles) and timing defects in `m68k_call`; being fixed.
 
+## 2026-11-27 — SoR2 performance audit
+
+A paired five-native control and two identical full-cache Mednafen runs timed
+the Stage 1 update, the six-object group inside it, the sprite pass and the
+guest music driver. The busy street costs 3,273 ticks per frame for gameplay
+and 1,192 for the music driver. Moving those two phases would leave about
+860 master ticks for their replacements at the observed video cost.
+The [audit](research/experiments/EXP-0048/phase-audit.md) records the
+reproduction, alternative plan and decision criteria. No port code changed.

@@ -1,0 +1,51 @@
+--- a/saturn/port/main.c
++++ b/saturn/port/main.c
+@@ -811,0 +812,18 @@
++/* Inclusive wall time of spans that begin and end during one guest step. */
++static struct phase_result { uint32_t ticks, starts, ends; } phase_res[6][4];
++static uint32_t phase_frame, phase_window, phase_open[4];
++static uint16_t phase_start[4];
++void phase_mark(unsigned phase, unsigned start) {
++    struct phase_result *r = &phase_res[phase_window][phase];
++    if (start) {
++        if (phase_open[phase] != phase_frame) {
++            r->starts++;
++            phase_open[phase] = phase_frame;
++            phase_start[phase] = cpu_frt_count_get();
++        }
++    } else if (phase_open[phase] == phase_frame && phase_frame != 0u) {
++        r->ticks += (uint16_t)(cpu_frt_count_get() - phase_start[phase]);
++        r->ends++;
++        phase_open[phase] = 0u;
++    }
++}
+@@ -849,0 +868,2 @@
++            phase_frame = frame;
++            phase_window = w;
+@@ -1091,0 +1112,16 @@
++    for (unsigned i=0; i<8; ++i) vdp2_sprite_priority_set((vdp2_sprite_register_t)i, 0);
++    dbgio_printf("\x1B[H\x1B[2J\n  SOR2 PHASE AUDIT %u FRAMES\n", frame);
++    dbgio_printf("  WIN STEP CONV VBLANKS\n");
++    for (unsigned w=1;w<6;w+=2) {
++        const bench_window_t *v = &windows[w];
++        dbgio_printf("  %u %lu %lu %lu\n",w,(unsigned long)(v->step_ticks/v->frames),
++          (unsigned long)(v->convert_ticks/v->frames),(unsigned long)v->vblanks);
++    }
++    dbgio_printf("  WIN PHASE TICKS/F STARTS COMPLETE\n");
++    for (unsigned w=1;w<6;w+=2) for(unsigned p=0;p<4;p++) {
++        struct phase_result *r=&phase_res[w][p];
++        dbgio_printf("  %u %s %lu %lu %lu\n",w,p==0?"DRAW ":p==1?"GROUP":p==2?"MUSIC":"LOGIC",
++          (unsigned long)(r->ticks/windows[w].frames),(unsigned long)r->starts,(unsigned long)r->ends);
++    }
++    dbgio_printf("  CHK %u BAD %u WRAM %08lX\n",res->check_done,res->check_bad,(unsigned long)digest);
++    bench_report_hold();
+--- a/tools/m68k/aot_recomp.py
++++ b/tools/m68k/aot_recomp.py
+@@ -2471,0 +2472,7 @@
++        phase_marks = {0x020bdc: (0, 1), 0x001a20: (0, 0),
++                       0x00dd8a: (1, 1), 0x007696: (1, 0),
++                       0x040000: (2, 1), 0x0007a0: (2, 0),
++                       0x007666: (3, 1), 0x0076b0: (3, 0)}
++        if block.entry_pc in phase_marks:
++            phase, start = phase_marks[block.entry_pc]
++            body.append(f"    {{ extern void phase_mark(unsigned, unsigned); phase_mark({phase}u, {start}u); }}")

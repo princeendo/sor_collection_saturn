@@ -110,6 +110,9 @@ about 4,000 captured calls each and over the 9,300-frame route, removing
 entries to 22: interpreted instructions per frame are 2,513 in the busy
 window against 7,179 plain. [EXP-0047](research/experiments/EXP-0047/README.md)
 runs the second game translated on the host with natives called directly.
-In progress: calls to natives through a register from translated code,
-review of the relaxed checks in EXP-0045, and a Saturn benchmark build of
-the second game (EXP-0048) so that frame cost is measured, not projected.
+Translated indirect calls and the first Saturn-emulator route measurements are in
+[EXP-0047](research/experiments/EXP-0047/README.md) and [EXP-0048](research/experiments/EXP-0048/README.md).
+The native-to-guest call repair and stricter parity review are in progress.
+A [performance audit and alternative plan](research/experiments/EXP-0048/phase-audit.md)
+times the busy street's gameplay update at 3,273 ticks and its guest music
+driver at 1,192 with five natives. The proposed scene-level port is under consideration.
