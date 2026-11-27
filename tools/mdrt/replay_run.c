@@ -263,6 +263,10 @@ static int replay_poke_pass(const char *spec, replay_state_t *st, bool apply) {
     return count;
 }
 
+/* Unused when a tool includes this file for its helpers only. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((unused))
+#endif
 static int replay_poke(const char *spec, replay_state_t *st) {
     if (replay_poke_pass(spec, st, false) < 0) return -1;
     return replay_poke_pass(spec, st, true);

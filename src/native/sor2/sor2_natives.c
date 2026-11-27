@@ -5,12 +5,6 @@
 #include "sor2.h"
 
 const m68k_native_entry_t sor2_natives[] = {
-    { 0x007B20u, sor2_007b20_type6c_timer },
-    { 0x00EDDCu, sor2_00eddc_move_in_area },
-    { 0x00EFA0u, sor2_00efa0_walk_step },
-    { 0x00F234u, sor2_00f234_pick_target },
-    { 0x00F342u, sor2_00f342_pick_target_strict },
-
     { 0x0007C8u, sor2_0007c8_player_buttons },
     { 0x000800u, sor2_000800_button_timers },
     { 0x0019CCu, sor2_0019cc_read_pads },
@@ -19,8 +13,13 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x001AFCu, sor2_001afc_draw_text },
     { 0x004B18u, sor2_004b18_find_touching },
     { 0x0053EAu, sor2_0053ea_depth_overlap },
+    { 0x007B20u, sor2_007b20_type6c_timer },
     { 0x00B558u, sor2_00b558_start_prompt },
     { 0x00DD8Au, sor2_00dd8a_run_group },
+    { 0x00EDDCu, sor2_00eddc_move_in_area },
+    { 0x00EFA0u, sor2_00efa0_walk_step },
+    { 0x00F234u, sor2_00f234_pick_target },
+    { 0x00F342u, sor2_00f342_pick_target_strict },
     { 0x010F0Cu, sor2_010f0c_move_by_speed },
     { 0x020BDCu, sor2_020bdc_object_pass },
     { 0x020D0Eu, sor2_020d0e_build_sprites },
