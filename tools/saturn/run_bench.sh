@@ -10,8 +10,10 @@
 # the per-frame dump in sav/*.bkr for tools/saturn/bench_dump.py. FRAME_TIMES
 # ("20 35.5") also saves frame-<seconds>.png at those capture times, and
 # KEEP_AUDIO=1 saves the recorded sound as audio.wav. MEDNAFEN_ARGS adds its
-# words to the emulator's command line, for example "-ss.dbg_cem full" for
-# full SH-2 cache emulation (EXP-0035), which needs a longer run (200 s).
+# words to the emulator's command line, before the script's own options so
+# that those win, for example "-ss.dbg_cem full" for full SH-2 cache
+# emulation (EXP-0035), which needs a longer run (200 s). Words starting with
+# -sound are refused: the run stays muted.
 # Host vsync and blit time sync are off: with them a hidden or covered
 # window stalls the emulator on macOS. Emulated timing does not depend on
 # either. Run one instance at a time.
@@ -30,19 +32,32 @@ seconds=${4:-90}
 quiet_home="$repo_dir/local/mednafen/saturn-quiet"
 cue=$(ls "$build_dir"/satiator/*.cue)
 extra_args=${MEDNAFEN_ARGS-}
+set -f # the words are not glob patterns
+for word in $extra_args; do
+    case "$word" in
+        -sound* | --sound*)
+            printf '%s: MEDNAFEN_ARGS may not set sound options (%s): runs stay muted\n' \
+                "$0" "$word" >&2
+            exit 2
+            ;;
+    esac
+done
+set +f
 
 (cd "$build_dir/satiator" && shasum -a 256 -c SHA256SUMS >/dev/null)
 run=$(mktemp -d "$raw_dir/$label.XXXXXX")
 cp "$quiet_home/mednafen.cfg" "$run/"
 ln -s "$quiet_home/firmware" "$run/firmware"
+set -f
 # shellcheck disable=SC2086
 MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen \
+    $extra_args \
     -force_module ss -sound 1 -sound.volume 0 \
     -ss.region_autodetect 0 -ss.region_default na \
     -video.glvsync 0 -video.blit_timesync 0 \
-    $extra_args \
     -qtrecord "$run/capture.mov" "$cue" > "$run/mednafen.log" 2>&1 &
 emulator_pid=$!
+set +f
 sleep "$seconds"
 kill -INT "$emulator_pid"
 wait "$emulator_pid" || true

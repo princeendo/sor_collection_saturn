@@ -9,8 +9,9 @@ so that each change is scored before a console session.
 - **Tool revision.** Branch `exp-0035-console-card` at `70eeab3` (static
   test points for transfer timing), merged into this task's branch, plus
   this task's commits: the `TIMING` and `PORT_SSHOFF` build switches, the
-  work RAM check tables, the one-line check report, `MEDNAFEN_ARGS`, and the
-  compile-time timing mode (below).
+  work RAM check tables, the one-line check report, `MEDNAFEN_ARGS`, the
+  compile-time timing mode (below), and the `m68k_t` reorder of commit
+  `6727077` (below). Rows measured before that commit are marked as such.
 - **Input.** `local/inputs/streets-of-rage-world.gen` (SHA-256
   `dd44f120…a95c0`). The route is the 2,580-frame USA combat route of
   `tools/mdrt/route_parity.sh --combat` (windows end at 360, 1100, 1920 and
@@ -53,6 +54,22 @@ a run-loop overhead (RUN minus AOT, IDLE, STEP and IRQ) of 59 ticks against
 repeat run), against 120-123 in every other image. Raw:
 `local/mdrt/exp35/raw/t6-exact-*`.
 
+## Boot check: translated code for another timing mode
+
+`main.c` halts on a white screen when `m68k_aot_timing` (the mode the
+translated code was generated for) differs from `MDRT_TIMING`. Check, run
+once on the tree of the first commit of this task (`92d677b`, before the
+fold): the `Makefile` line was changed by hand to `-DMDRT_TIMING=1` and the
+image built with `TIMING=exact` (translated code for mode 0):
+`PORT_BENCH=1 BENCH_PACED=1 BENCH_COMBAT=1 MDRT_PROFILE=1 BENCH_CHECK=1 saturn/port/build.sh`
+(BIN `7e2b40a2b2ddb657b2394ac49620a93b54c83acb87fc90f23cf7dd7b15a965b8`).
+It ran in Mednafen default mode for 30 seconds:
+`FRAME_TIMES="5 15" tools/saturn/run_bench.sh BUILD local/mdrt/exp35/raw t6-mismatch-default 30`
+(raw `t6-mismatch-default.DwBilZ`). Predicted: a white screen. Observed:
+`frame-15.png` and `report.png` (30 s) are plain white (`frame-5.png` is
+still the dark boot screen). Confirmed (Saturn emulator). The `Makefile` was
+restored and that build deleted.
+
 ## `m68k_t` fields restored to their pre-branch offsets
 
 After the fold, `PROF-EQ` (below) was still 1.8-2.6% slower than
@@ -90,6 +107,7 @@ Windows (Step/F, Max, Conv/F, Video/F, Over, VB; runs
 | --- | --- | --- | --- | --- |
 | `PROF-EQ`, default (`1r8SeL`) | 1448, 6800, 73, 2051, 42, 359 | 1566, 6294, 72, 1940, 99, 740 | 1578, 7267, 62, 1928, 70, 820 | 1713, 4195, 101, 1793, 48, 660 |
 | `PROF-EQ`, full (`mZjXYe`) | 1941, 9964, 81, 1555, 10, 359 | 2326, 8835, 82, 1201, 127, 745 | 2354, 11496, 72, 1155, 123, 821 | 2699, 6390, 114, 806, 100, 661 |
+| exact, default (`yCciLb`) | 1444, 6803, 74, 1941, 58, 360 | 1561, 6279, 72, 1829, 118, 740 | 1573, 7271, 62, 1816, 94, 820 | 1709, 4193, 101, 1680, 57, 660 |
 | exact, full (`k3k4zd`) | 1929, 9954, 81, 1455, 13, 360 | 2317, 8850, 82, 1110, 128, 748 | 2343, 11508, 71, 1072, 125, 826 | 2690, 6443, 113, 702, 114, 660 |
 
 Combat-window profile slots, with `PROF-EQ`'s change from `SOR1-PROF`:
@@ -98,17 +116,21 @@ Combat-window profile slots, with `PROF-EQ`'s change from `SOR1-PROF`:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `PROF-EQ`, default | 1645 (+0.6%) | 1631 (+0.6%) | 1498 (+0.3%) | 38 (+5.6%) | 60 (+7.1%) | 5 (0) | 121 (-0.8%) | 66 (-2.9%) | 30 (0) |
 | `PROF-EQ`, full | 2613 (+0.8%) | 2588 (+0.8%) | 2377 (+0.4%) | 61 (+5.2%) | 96 (+6.7%) | 11 (0) | 146 (+2.1%) | 84 (-4.5%) | 37 (+2.8%) |
+| exact, default | 1641 | 1628 | 1495 | 38 | 59 | 5 | 121 | 66 | 29 |
 | exact, full | 2602 | 2578 | 2368 | 60 | 97 | 10 | 242 | 85 | 37 |
 
 `PROF-EQ` Step/F against `SOR1-PROF`: default +0.7%, +0.7%, +0.6%, +0.5%;
 full +0.8%, +0.9%, +0.7%, +0.6%. Full-mode run-loop overhead 43 ticks
-against 42. All three runs end with `WRAM 20D29C91 INSNS 29947588` and
-`SOUND 5351 TRIES 1`; the exact image shows `CHK 258 OK`.
+against 42. The exact image's Step/F against `SOR1-PROF` (which was built
+without `BENCH_CHECK`): default +0.4%, +0.4%, +0.3%, +0.3%; full +0.2%,
++0.5%, +0.2%, +0.3%. All four runs end with `WRAM 20D29C91 INSNS 29947588`
+and `SOUND 5351 TRIES 1`; the exact image shows `CHK 258 OK` in both modes.
 
 **The hypothesis is supported** (Saturn emulator): restoring the offsets
 brought Step/F within 1% of `SOR1-PROF` in every window in both modes, and
-AOT within 0.4%. In full mode three slots are still more than 2% off, all
-small: IDLE +3 ticks, STEP +6, SNDW +1, with SOUND -4 and VDPW +3. Remaining
+AOT within 0.4%. In full mode five slots are still more than 2% off, all
+small: IDLE +3 ticks (+5.2%), STEP +6 (+6.7%), VDPW +3 (+2.1%), SOUND -4
+(-4.5%) and SNDW +1 (+2.8%). Remaining
 candidates, not acted on: the interpreter's extra code for the folded-away
 modes that the compiler could not drop (`.text` is still 800 bytes larger),
 and the shifted placement of the translated regions that this causes.
@@ -116,8 +138,8 @@ and the shifted placement of the translated regions that this causes.
 The exact image's full-mode VDPW slot is 242, against 146 in `PROF-EQ`
 from the same tree and in every other image's full-mode run. It is the same
 kind of outlier as the 221 the exact image showed in default mode before the
-fold, now in the other mode and a different image. Its cause is Unknown;
-code placement is the Hypothesis.
+fold, now in the other mode. In default mode the same image's VDPW is 121,
+not an outlier. Its cause is Unknown; code placement is the Hypothesis.
 
 **The `SOR1-T1`, `SOR1-T2`, `SOR1-OS` and `SOR1-SSH` tables below, and the
 first `PROF-EQ` and exact tables, were measured on the tree before this
@@ -161,6 +183,9 @@ Flags common to all: `PORT_BENCH=1 BENCH_PACED=1 BENCH_COMBAT=1 MDRT_PROFILE=1`.
 | `SOR1-OS` | `AOT_OPT=Os` | `c330dc31475b70114c57aa69e05fcebf70eea78707332bec46b61164666ccc40` | `0x060E3EA0` | 669,312 |
 | `SOR1-SSH` | `BENCH_CHECK=1 PORT_SSHOFF=1` | `6778f984faa63a9b7d290a9e7bdca4245b740c042067e6f6e22632fb616042df` | `0x060F7800` | 750,016 |
 
+These six images were built from the tree before the `m68k_t` reorder
+(`aa92aa0`); the images after it are in the section above.
+
 Each build command is `<flags> saturn/port/build.sh`. The exact image ends
 2,048 bytes under the build script's limit (`0x060F8000`); folding the mode
 saved 2,096 bytes of `.text`. `SOR1-PROF` (EXP-0034) had 742,768 bytes.
@@ -170,6 +195,9 @@ without the `PORT_SSHOFF` lines in `main.c` and the `Makefile` (checked
 before the fold, BIN `967e3b92…02e08` both).
 
 ## Results
+
+These results are for the images built before the `m68k_t` reorder
+(`aa92aa0`); `PROF-EQ` and exact after it are in the section above.
 
 Every image ends with `WRAM 20D29C91`, `SOUND 5351 TRIES 1`, and its
 mode's instruction count (`INSNS 29947588` exact, `29934375` bulk,
@@ -261,10 +289,16 @@ will show for these images is a Hypothesis.
 - **The images run the route correctly.** All six end with the expected
   work RAM digest and instruction count in both modes, and the five
   `BENCH_CHECK` images pass all 258 checks. Confirmed (Saturn emulator).
-- **Folding the mode removed most of the regression.** Against the image
-  built before the fold, exact's combat Step/F fell 0.4% (default) and 1.5%
-  (full), its full-mode run-loop overhead from 59 to 45 ticks, and its
-  `.text` by 2,096 bytes. Confirmed for these images.
+- **Folding the mode removed about half of the full-mode regression and
+  little of the default-mode one; the reorder removed nearly all the rest.**
+  The exact image's combat Step/F against `SOR1-PROF` (1704 default, 2682
+  full) was 1738 (+2.0%) and 2767 (+3.2%) before the fold, 1731 (+1.6%) and
+  2726 (+1.6%) after it, and 1709 (+0.3%) and 2690 (+0.3%) after the
+  reorder. The fold removed 7 of the 34 extra ticks in default mode and 41
+  of the 85 in full mode; the reorder removed 22 and 36 more. The fold also
+  cut the full-mode run-loop overhead from 59 to 45 ticks (43 after the
+  reorder) and `.text` by 2,096 bytes (the reorder by 6,240 more).
+  Confirmed for these images.
 - **Before the `m68k_t` reorder, `PROF-EQ` was still 1-3% slower than
   `SOR1-PROF`** (the reorder, described above, brought it within 1%). Step/F was within 2%
   in default mode in every window and 1.8-2.6% above in full mode. In full

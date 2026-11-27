@@ -81,7 +81,9 @@ digests there; read them with
 ([EXP-0025](../research/experiments/EXP-0025/README.md)). The dump
 overwrites the internal backup RAM, so keep such builds to emulator runs.
 
-`MEDNAFEN_ARGS` adds its words to the emulator's command line. With
+`MEDNAFEN_ARGS` adds its words to the emulator's command line, before the
+script's own options so that those take precedence. Words starting with
+`-sound` are refused, so a run cannot be unmuted. With
 `MEDNAFEN_ARGS='-ss.dbg_cem full'` Mednafen emulates the SH-2 caches fully,
 which predicted the console's route benchmark step times within about 2%
 ([EXP-0035](../research/experiments/EXP-0035/README.md)); check that
