@@ -208,7 +208,8 @@ static void sound_flush(md_system_t *sys, FILE *out) {
  * mirrors), as the bus receives it. One line per frame: the frame, the
  * number of such writes, and FNV-1a 64 hashes of the sequence of (address,
  * size, value), of (address, size, value, 68000 cycle time at the access),
- * and of (address, size, value, time since the frame's first such write).
+ * of (address, size, value, time since the frame's first such write), and
+ * of the whole run's (address, size, value) sequence so far.
  * With --bus-log-frames FIRST LAST, those frames' writes are also listed,
  * one line each: "W FRAME CYCLES ADDRESS SIZE VALUE".
  */
@@ -220,6 +221,7 @@ static uint64_t g_bus_count;
 static uint64_t g_bus_seq;
 static uint64_t g_bus_timed;
 static uint64_t g_bus_rel;
+static uint64_t g_bus_cum = UINT64_C(14695981039346656037); /* never reset */
 static uint64_t g_bus_t0;
 static m68k_bus_t g_bus_inner;
 static const m68k_t *g_bus_cpu;
@@ -244,6 +246,7 @@ static void bus_note(uint32_t addr, unsigned size, uint32_t val) {
     g_bus_count++;
     const uint64_t key = (uint64_t)a | ((uint64_t)size << 24) | ((uint64_t)val << 32);
     g_bus_seq = bus_fnv(g_bus_seq, key, 8u);
+    g_bus_cum = bus_fnv(g_bus_cum, key, 8u);
     g_bus_timed = bus_fnv(bus_fnv(g_bus_timed, key, 8u), now, 8u);
     if (g_bus_count == 1u) g_bus_t0 = now;
     g_bus_rel = bus_fnv(bus_fnv(g_bus_rel, key, 8u), now - g_bus_t0, 8u);
@@ -262,8 +265,9 @@ static void bus_frame_start(unsigned frame) {
 }
 
 static void bus_frame_end(void) {
-    fprintf(g_bus_fp, "%u %llu %016llx %016llx %016llx\n", g_bus_frame, (unsigned long long)g_bus_count,
-            (unsigned long long)g_bus_seq, (unsigned long long)g_bus_timed, (unsigned long long)g_bus_rel);
+    fprintf(g_bus_fp, "%u %llu %016llx %016llx %016llx %016llx\n", g_bus_frame, (unsigned long long)g_bus_count,
+            (unsigned long long)g_bus_seq, (unsigned long long)g_bus_timed, (unsigned long long)g_bus_rel,
+            (unsigned long long)g_bus_cum);
 }
 
 static void bus_write8(void *ctx, uint32_t addr, uint8_t val) {
@@ -287,7 +291,8 @@ static void bus_write32(void *ctx, uint32_t addr, uint32_t val) {
  * sound driver's request entry with D0 = 0, 1, ... COUNT - 1 through
  * m68k_call, as a native routine would. The entry saves and restores every
  * other register and SR; D0 is put back afterwards, so the game's own code
- * sees no register changed.
+ * sees no register changed. --snd-base N starts the numbers at N;
+ * --snd-list FILE requests the numbers listed there (hex) in order instead.
  */
 enum { SND_REQUEST_ENTRY = 0x040008u };
 
@@ -423,6 +428,10 @@ main(int argc, char **argv)
     unsigned inject_first = 0u;
     unsigned inject_every = 1u;
     unsigned inject_count = 0u;
+    unsigned inject_base = 0u; /* --snd-base N: the first number is N */
+    /* --snd-list FILE: the numbers to request, in order (hex), instead of a range */
+    static uint16_t inject_list[0x10000];
+    unsigned inject_list_n = 0u;
     const char *bus_log_path = NULL;
     /*
      * --no-refresh (EXP-0049): exact timing without the bus refresh delays.
@@ -446,6 +455,27 @@ main(int argc, char **argv)
             }
             argc -= 4;
             argv += 4;
+            continue;
+        }
+        if (argc > 2 && strcmp(argv[1], "--snd-base") == 0) {
+            inject_base = (unsigned)strtoul(argv[2], NULL, 0);
+            argc -= 2;
+            argv += 2;
+            continue;
+        }
+        if (argc > 2 && strcmp(argv[1], "--snd-list") == 0) {
+            FILE *list = fopen(argv[2], "r");
+            if (list == NULL) {
+                perror(argv[2]);
+                return EXIT_FAILURE;
+            }
+            unsigned v;
+            while (inject_list_n < 0x10000u && fscanf(list, "%x", &v) == 1) {
+                inject_list[inject_list_n++] = (uint16_t)v;
+            }
+            fclose(list);
+            argc -= 2;
+            argv += 2;
             continue;
         }
         if (argc > 1 && strcmp(argv[1], "--no-refresh") == 0) {
@@ -552,7 +582,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -764,7 +794,11 @@ main(int argc, char **argv)
             if (g_bus_fp != NULL) bus_frame_start(frame);
             if (inject_count != 0u && frame >= inject_first && (frame - inject_first) % inject_every == 0u &&
                 (frame - inject_first) / inject_every < inject_count) {
-                const uint32_t number = (frame - inject_first) / inject_every;
+                const uint32_t index = (frame - inject_first) / inject_every;
+                const uint32_t number = inject_list_n != 0u
+                    ? (index < inject_list_n ? inject_list[index] : 0xFFFFFFFFu)
+                    : (inject_base + index) & 0xFFFFu;
+                if (number == 0xFFFFFFFFu) goto stepped; /* past the list */
                 const uint32_t d0 = sys->cpu.d[0];
                 sys->cpu.d[0] = number;
 #ifdef MDRT_TRACE_HOOK
@@ -777,12 +811,13 @@ main(int argc, char **argv)
 #endif
                 sys->cpu.d[0] = d0;
                 if (sys->cpu.faulted) {
-                    fprintf(stderr, "CPU FAULT in sound request %02X at frame %u: pc=0x%06X\n",
+                    fprintf(stderr, "CPU FAULT in sound request %04X at frame %u: pc=0x%06X\n",
                             (unsigned)number, frame, sys->cpu.fault_pc);
                     ok = false;
                     break;
                 }
             }
+        stepped:
             md_system_step_frame(sys);
             if (g_bus_fp != NULL) bus_frame_end();
             if (timing_stats != NULL) {

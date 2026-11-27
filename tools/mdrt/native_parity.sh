@@ -45,7 +45,9 @@
 #       ... (run_mdrt --snd-inject); the pre-hook totals are then not checked
 #   NO_REFRESH=1  both runs without bus refresh delays (run_mdrt
 #       --no-refresh); the pre-hook totals are not checked
-#   TIMED=1  also fail on a frame whose timed hashes differ
+#   TIMED=1  also fail on a frame whose frame-relative timed hash differs
+#       (absolute times are only counted: after a straddle above, or a
+#       vertical interrupt a native routine delays, the runs' phase differs)
 #   BASE_NATIVES=DIR  the reference run is a native run too, with the native
 #       routines in DIR (for example an export of an earlier commit's
 #       src/native/sor2), instead of the plain interpreter; the pre-hook
@@ -171,23 +173,44 @@ printf 'cycles: plain %s, native %s\n' \
 printf 'sound writes: plain %s, native %s\n' \
     "$(sed -n 's/.*\(zram_w=[0-9]* ym_w=[0-9]* psg_w=[0-9]*\).*/\1/p' "$out_dir/plain.out")" \
     "$(sed -n 's/.*\(zram_w=[0-9]* ym_w=[0-9]* psg_w=[0-9]*\).*/\1/p' "$out_dir/native.out")"
+# Columns: frame count sequence timed relative cumulative. A frame whose
+# sequence differs is accepted when the run's whole sequence so far
+# (cumulative) is equal again within the next two frames: the driver's work
+# straddled a frame's end in one run (its 68000 code is cut by the frame end,
+# the native routine is one step), so writes moved to the next frame. Those
+# frames are listed and left out of the relative-time comparison.
 paste -d' ' "$out_dir/plain.bus" "$out_dir/native.bus" | awk -v timed="${TIMED-0}" '
     {
-        if ($1 != $6) { print "FAIL: sound log frame numbers differ at line " NR; bad = 1; exit }
-        if ($2 != $7 || $3 != $8) {
-            if (seq < 5) printf "FAIL: frame %s: sound write sequence differs (%s and %s writes)\n", $1, $2, $7
-            seq++
-            bad = 1
+        if ($1 != $7) { print "FAIL: sound log frame numbers differ at line " NR; bad = 1; exit }
+        if (open && $6 == $12) {
+            printf "  frames %s-%s: sound writes moved across the frame end, sequence equal again\n", start, $1
+            open = 0; straddle++
+            next
         }
-        if ($4 != $9) { t++; if (t <= 20) tl = tl " " $1 }
-        if ($5 != $10) { r++; if (r <= 20) rl = rl " " $1 }
+        if (open && $1 - start >= 2) {
+            printf "FAIL: frame %s: sound write sequence differs and is not equal again by frame %s\n", start, $1
+            bad = 1; open = 0
+        }
+        if (open) next
+        if ($2 != $8 || $3 != $9) {
+            if ($6 == $12) {
+                printf "FAIL: frame %s: sound write sequence differs\n", $1
+                bad = 1
+            } else {
+                open = 1; start = $1
+            }
+            next
+        }
+        if ($4 != $10) { t++; if (t <= 20) tl = tl " " $1 }
+        if ($5 != $11) { r++; if (r <= 20) rl = rl " " $1 }
     }
     END {
-        printf "sound log: frames %d, sequence differences %d, timed differences %d, relative-time differences %d\n", \
-            NR, seq, t, r
+        if (open) { printf "FAIL: frame %s: sound write sequence never equal again\n", start; bad = 1 }
+        printf "sound log: frames %d, sequence straddles %d, timed differences %d, relative-time differences %d\n", \
+            NR, straddle, t, r
         if (t > 0) printf "  timed differ (first 20):%s\n", tl
         if (r > 0) printf "  relative-time differ (first 20):%s\n", rl
-        if (timed + 0 && t + r > 0) { print "FAIL: timed sound writes differ (TIMED=1)"; bad = 1 }
+        if (timed + 0 && r > 0) { print "FAIL: frame-relative sound write times differ (TIMED=1)"; bad = 1 }
         exit bad
     }' > "$out_dir/sound.txt" || status=1
 cat "$out_dir/sound.txt"

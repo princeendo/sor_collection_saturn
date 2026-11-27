@@ -1,0 +1,359 @@
+# EXP-0049 — Native sound driver entries: top level, PSG and sample channels
+
+Native rewrite, task 8 (after [EXP-0045](../EXP-0045/README.md),
+[EXP-0046](../EXP-0046/README.md) and [EXP-0048](../EXP-0048/README.md)),
+2026-11-27. **Confirmed, Host** for the replay, whole-route and soak results
+on this route and these request lists; **Hypothesis** for every Saturn cost
+figure (sizes only).
+
+## Question
+
+The second game's music driver (68000 code at `$040000`-`$04291A`, run from
+the vertical interrupt by `JSR $40000` and `JSR $40004`) costs about 970
+interpreted instructions a frame. Can its two per-frame entries run as
+native C that is exact in work RAM, stack, bus write sequence and time,
+and how much of the driver can be covered that way in stages?
+
+## Setup
+
+- **Host** Apple M4 Pro, macOS 26.7.3, Apple clang 21.0.0, Python 3.13.13.
+  SH-2: `sh2eb-elf-gcc` 11.2.0 in `docker.io/ijacquez/yaul@sha256:68f7dc6f…285e9104`
+  (`--platform linux/amd64`, compiler under `/opt/tool-chains/sh2eb-elf/bin`).
+- **Base** commit `22db41c` (22 native entries, none in the driver).
+- **Inputs**: the second game's USA cartridge (SHA-256 `4a314edb…1369b1`),
+  EXP-0042's 9,300-frame route `R` (as in `native_parity.sh`), EXP-0042's
+  executed-address counts `sor2-pcs.txt`.
+
+## What was built
+
+### Stages and commits
+
+| Stage | Commit | What is native |
+| --- | --- | --- |
+| A | `f998a4a` | the soak and sound-log tools; both entries' top level (frame, interrupt mask, saved registers, the Z80 part of `$040000`); every channel routine as 68000 code through `nat_call` |
+| B | `620e347` | PSG channels `$042030` and their subroutines (`sor2_snd_psg.c`); the shared commands and modulation (`sor2_snd_cmd.c`) |
+| C | `67cb8d6` | the sample (DAC) channel `$04262E` (`sor2_snd_dac.c`) and the FM/sample command handlers it shares |
+| D | not done | FM channels `$040E46` still run as 68000 code (`nat_call`) |
+
+### Tools (`tools/mdrt/run_mdrt.c`, `native_parity.sh`, `replay.sh`)
+
+- `--snd-inject FIRST EVERY COUNT`: before frames FIRST, FIRST + EVERY, …
+  the runner calls the driver's request entry `$040008` through `m68k_call`
+  with D0 = 0, 1, … (`--snd-base N`: from N; `--snd-list FILE`: the hex
+  numbers listed). D0 is put back afterwards; `$040008` saves and restores
+  every other register and SR.
+- `--bus-log FILE`: every 68000 write to the Z80 area (`$A00000`-`$A0FFFF`),
+  the Z80 bus request and reset registers and the PSG, per frame: the count
+  and FNV-1a 64 hashes of the (address, size, value) sequence, of the
+  sequence with each write's 68000 cycle time, and with the time from the
+  frame's first such write. `--bus-log-frames FIRST LAST` lists those
+  frames' writes.
+- `--no-refresh`: exact timing without the bus refresh delays.
+- `--pc-cover FILE` (`-DMDRT_TRACE_HOOK` builds): executed instruction
+  addresses, including the injected requests' (seen through a stand-in
+  translated runner during the `m68k_call`).
+- `native_parity.sh`: compares the sound logs (count and sequence must be
+  equal every frame; timed hashes counted, or required with `TIMED=1`) and
+  takes `SND_INJECT`, `NO_REFRESH=1` and `BASE_NATIVES=DIR` (the reference
+  run is a native run with an earlier commit's routines). `replay.sh` takes
+  `REPLAY_RUN_OPTS` for the capture run (the soak's injection).
+
+### Why the timed comparison needs refresh off, and a native reference
+
+On main, before any driver change, a plain run and a native run (the 22
+routines) already write the same sound sequence in every frame but at
+different times in 9,141 of 9,300 frames (and with the frame-relative time in
+most of them): a native routine charges the bus refreshes due inside it
+after it returns (`m68k.h`), so the run's phase moves by a few cycles and
+YM2612 status polls spin a different number of times (each spin about 20
+cycles). With `--no-refresh` the plain and 22-native runs are cycle-equal
+over the route except in 8 frames (6 with the frame-relative time): the
+vertical interrupt delayed by an atomic native routine (1656-1657, EXP-0045's
+settling frames) and request writes from the game's main loop (`$040008`
+called by the game) 18 cycles early after a native routine, at 2328, 2420,
+2953, 3250, 3300 and 3573. These are outside the driver and unchanged by
+this task. So the strict check is **the new natives against main's natives,
+both without refresh**: every frame's work RAM, picture, cycle totals and
+the timed sound sequence equal (`NO_REFRESH=1 TIMED=1 BASE_NATIVES=…`).
+
+A related observation, not changed here: a native routine's device accesses
+are early by its call instruction's time, because the hook and the
+translated direct call charge the call instruction after the routine. The
+driver's entries pass the `JSR abs.l` time (20 cycles, the only call to
+either entry) to the bus at entry and return 20 less, so their accesses
+come at the original's bus time. The pad routines' port writes (`$0019DC`)
+are 18 cycles early this way (seen in the bus log before the filter was
+narrowed to sound devices).
+
+### Routines (`src/native/sor2/sor2_snd*.c`)
+
+- `sor2_snd.c`: `$040000` (`sor2_040000_sound_frame`) and `$040004`
+  (`sor2_040004_sound_effects`): MOVE SR / ORI #$700 / MOVEM.L D0-D7/A0-A6
+  written to the stack as the original writes them; channel routines with
+  the registers the top level sets (A3, A4, A5, A6, D7); the Z80 part (bus
+  request, poll, `$A01FF6`, `SF $19(A6)`, release); every register and SR
+  put back. Hands itself back (`nat_decline`) when A7 is not in work RAM.
+- `sor2_snd_psg.c`: `$042030` with `$0422B4` (silence), `$0422C4`
+  (attenuation), `$042388` (volume), `$042376` (release), `$0422F8`
+  (envelope), `$0425A0` (sequence end), the fade, the tone, and the PSG-only
+  commands `$F0`, `$F1`, `$F2`, `$F7`, `$F8`, `$FB`.
+- `sor2_snd_dac.c`: `$04262E` with its fade, panning to YM register `$B6`,
+  the sample request to Z80 RAM `$1FFF`, `$04289A`, and command `$FA` (a YM
+  register write with the Z80 bus held).
+- `sor2_snd_cmd.c`: `$040DE4`/`$040E08` (modulation) and the commands the
+  tables share: `$041BF4`, `$041C02`, `$041C5E`, `$041C66`, `$041DC0`,
+  `$041DEC`, `$041E0C`, `$041E50`, `$041E78` (and its sub-commands),
+  `$041B94`.
+
+The channel routines are C functions called with C arguments; they keep no
+scratch registers. Device accesses (YM2612 status and data, Z80 bus request
+and its poll, Z80 RAM, PSG) are made through the bus accessors in the
+original order, each after `nat_spend` of the instruction time before it
+(`sor2_snd.h`), so poll counts and Z80-area wait states come from the bus
+model. Stack data the original pushes is written where it pushes it:
+`MOVEM.L D2-D3,-(A7)` before the PSG volume (`$04210A`) and `MOVE.L
+A2,-(A7)` in the loop command `$041E0C`.
+
+### No channel routine reads a register a previous one left
+
+Checked with a register liveness pass over the translator's C for every
+instruction reachable from `$040E46`, `$042030` and `$04262E` (calls and the
+six `JSR (PC,Dn)` command tables followed, callee summaries with must-write
+sets, byte/word/long parts of data registers tracked separately; a
+throwaway script, not kept). Registers a routine may read before writing:
+`$042030`: A3, A5, A6, D7 and D0 bits 8-15; `$04262E`: A3, A4, A5, A6, D7;
+`$040E46`: A3, A4, A5, A6, D7, D0 bits 0-15 and D2 bits 8-15. The D0 bits
+8-15 of the PSG are a false positive (`LSL.W #8,D0` in `$042408` shifts
+them out); the FM exposures were not resolved, which is one more reason the
+FM routine stays 68000 code (stage D). Nothing in the driver reads the X
+flag. All PSG and sample command handlers read only A0, A3, A5, A6, D7 (and
+D0 bits 8-15 as above).
+
+### Paths that never ran in any test
+
+"Ran" means the instruction executed on the route or on a soak (instruction
+coverage; individual edges between instructions that ran were not checked
+separately). Nothing that never ran is written as C: it goes to the 68000
+code with the stack and the registers it reads as the original has them.
+
+| Where | Never ran | How |
+| --- | --- | --- |
+| PSG dispatch | commands `$F9`, `$FA`, `$FC`, `$FD`; `$F4` sub-commands 2, 5, 7+; `$FF` sub-commands other than `$F3` and `$F5 00`; `$F0` with bit 7 of +$01; `$F1` clamping to 0; `$F7` other than operand 8 unless an effect channel with header +$13 zero; `$F8` above `$16`; `$FB` clamping | handler as 68000 code at the dispatch (`snd_ch_call68k`), decided before it changes anything |
+| `$042030` | `$042076`, `$04213E`, `$0421AA`, `$0421CE` | rest of the routine from there (`snd_ch_resume`) |
+| `$0422F8`, `$042388`, `$0425A0` | `$042364`, `$04236E`, `$0423AA`, `$0425DC`, `$04260E` | rest from there, with the subroutine's return address (`$0421A0`, `$042112`, `$042098`, `$0420BE`) written at its slot |
+| sample dispatch | `$F2`, `$F7`, `$F9`, `$FC`, `$FD`, `$FF`; `$F4` as above; `$FA` with the port masked; `$FB` clamping | handler as 68000 code |
+| `$04262E` | `$04263A` (channel off), `$04269A`, `$0426D4`, `$0427F4` (Z80 busy), `$042854` | rest from there |
+| `$04289A`, `$0428B6` | `$0428AE`, `$0428DE` (Z80 busy) | rest from there (return address `$042670`, `$042844`) |
+
+The hand-overs are proven on paths that run with the `forced` candidate
+(`SOR2_FORCE_INTERPRETER`): every PSG and sample command through
+`snd_ch_call68k`, the PSG routine from `$042098`, the sample routine from
+`$04264C`, and `$042388` from `$0423B0` (nested, in all three of its
+calling contexts). A check of the check: resuming at `$0420A0` instead of
+`$042098` makes the forced replay fail.
+
+## Commands
+
+From the worktree root, with `R` the route of `native_parity.sh` (12 blocks;
+`B100`, `B345`: the same with 100 and 345 blocks) and `local/inputs` a link
+to the main checkout's inputs:
+
+```sh
+./invenv.sh python -m pytest -q
+# Replay, each entry, route and soaks (CANDIDATES native and forced):
+ROM=local/inputs/streets-of-rage-2-usa.md ROUTE="$R" REPLAY_RANDOM=1 REPLAY_MAX=5000 \
+  REPLAY_EVERY=4 CANDIDATES="native forced" tools/mdrt/replay.sh 40000 OUT/rp
+#   ... 40004; soak: ROUTE="$B100" REPLAY_EVERY=28 REPLAY_RUN_OPTS="--snd-inject 2401 240 256";
+#   extended soak: ROUTE="$B345" REPLAY_EVERY=95 REPLAY_RUN_OPTS="--snd-inject 2401 240 896 --snd-list LIST"
+# Whole route and soaks, three ways:
+tools/mdrt/native_parity.sh OUT/plain
+NO_REFRESH=1 TIMED=1 BASE_NATIVES=MAIN/src/native/sor2 tools/mdrt/native_parity.sh OUT/base-nr
+NO_REFRESH=1 tools/mdrt/native_parity.sh OUT/plain-nr
+#   ... each again with ROUTE="$B100" SND_INJECT="2401 240 256"
+#   and ROUTE="$B345" SND_INJECT="2401 240 896 --snd-list LIST"
+#   (MAIN: git archive 22db41c src/native in a scratch folder;
+#    LIST: $0100-$017F, $0200-$027F, ..., $0700-$077F, one per line)
+COUNTS=.../sor2-pcs.txt NATIVES=1 TIMING=exact tools/mdrt/sor2_parity.sh OUT/aot-exact
+#   ... TIMING=transfer, TIMING=bulk
+# Per-number effect: --snd-inject 2401 1 1 --snd-base N on 3,100 frames of R,
+#   frames 2401-2640 of --bus-log against a run without the request
+# Coverage: -DMDRT_TRACE_HOOK run_mdrt with --pc-cover, route and soaks
+# Load: as EXP-0043 (-DMDRT_PROFILE, --frame-stats, route_load --window 600
+#   --at 2401 --at 6001 --at 8401) for plain, 22db41c's natives and stages A-C
+# SH-2, in the image above, each new file:
+sh2eb-elf-gcc -std=c11 -Wall -Wextra -Werror -O2 -m2 -mb -specs=yaul.specs -Isrc/mdrt -c FILE
+```
+
+## Results
+
+### Replay (Confirmed, Host)
+
+Every register, SR, work RAM outside the reference's return address slots,
+the sequence of bus writes and device reads, and cycles compared;
+`NAT_CHECK_ALIGN` on. Candidates `native` and `forced` gave the same counts.
+
+| Captures from | Entry | Captured | Frames | Unsupported | Different | Cycle mismatches | 68000 code |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: |
+| route, stage C | `$040000` | 2,300 | 159-9298 (314 in 2400-3600, 224 in 8400-9300) | 0 | 0 | 0 | 2,151 |
+| route, stage C | `$040004` | 2,300 | 159-9298 | 0 | 0 | 0 | 2,300 |
+| soak (256 numbers) | `$040000` | 2,260 | 183-63850 | 0 | 0 | 0 | 64 |
+| soak | `$040004` | 2,260 | 183-63850 | 0 | 0 | 0 | 2,260 |
+| extended soak | `$040000` | 2,279 | 250-215697 | 0 | 0 | 0 | 2,273 |
+| extended soak | `$040004` | 2,279 | 250-215697 | 0 | 0 | 0 | 2,279 |
+
+Stages A and B passed the same route replays (2,300 each, native and
+forced) and stage B the soak replay. "68000 code" is the FM channels (and
+in `forced` runs the hand-overs). In the 256-number soak the music is
+stopped from request `$00E0` on for most of the run (`$040000` mean 808
+cycles), hence the extended soak.
+
+### Soaks (Confirmed, Host)
+
+- **Requested soak**: `--snd-inject 2401 240 256` (D0 = `$0000`-`$00FF`),
+  route of 100 blocks, 63,860 frames. No fault. But in this driver D0's
+  high byte selects the request kind (`$01xx`-`$07xx` start music and
+  effects, `$00xx` are commands: 1-6 and `$E0`-`$E7`); a single request of
+  each `$00xx` changes the sound writes of the next 240 frames for only 10
+  numbers (`$0000`-`$0004`, `$00E0`-`$00E2`, `$00E6`, `$00E7`).
+- **Extended soak (decided here)**: every `$0000`-`$07FF` was first
+  requested alone at frame 2401 (3,100 frames of `R`, frames 2401-2640 of
+  the sound log against a run without it): 58 numbers make the plain run
+  fault (all with low byte `$80` or more, in kinds 1, 3, 4, 6, 7: their
+  tables are shorter); per kind, of the numbers below `$80`, these change
+  the sound writes (and add writes): 1: 128 (57), 2: 128 (128), 3: 83 (83),
+  4: 83 (83), 5: 0, 6: 83 (1), 7: 83 (83). Requesting every non-faulting
+  number in a row still faulted the plain run (a song with a high number
+  runs into bad data later), so the extended soak requests `$0100`-`$017F`,
+  `$0200`-`$027F`, …, `$0700`-`$077F` (896 numbers) every 240 frames: 345
+  blocks, 215,760 frames, no fault.
+
+Whole-route tool on the soaks (stage C):
+
+| Run | Reference | Frames | Work RAM / picture | Cycles | Sound sequence | Timed (relative) |
+| --- | --- | ---: | --- | --- | --- | --- |
+| soak, refresh on | plain | 63,860 | OK (36 excused, 5 settling) | 8,174,366,910 / …918 | equal every frame | 63,702 (63,700) differ: refresh |
+| soak, no refresh | main's natives | 63,860 | OK (0 excused) | equal | equal | **0 (0)** |
+| soak, no refresh | plain | 63,860 | OK (1 excused) | equal | equal | 38 (36): as main |
+| extended, refresh on | plain | 215,760 | OK (61 excused, 4 settling) | 27,618,507,910 / …897 | equal (3 straddles) | 215,596 differ: refresh |
+| extended, no refresh | main's natives | 215,760 | OK (2 excused) | …084 / …085 | equal (2 straddles) | 212,876 (**0**) |
+| extended, no refresh | plain | 215,760 | **FAIL** at 3841-3842 (as main) | …079 / …085 | equal (2 straddles) | 212,882 (192, as main) |
+
+Straddles: in frames 2881 and 5041 (and 3841 with refresh) the plain run's
+frame ends inside the driver (PC `$0418B4`, `$042266`): after some music
+requests the driver's work exceeds what is left of the frame. The 68000 code
+is cut by the frame's end, the native entry is one step, so writes move to
+the next frame and the run's phase moves by a cycle afterwards (hence the
+absolute time differences after 2881). `native_parity.sh` now accepts a
+frame whose sequence differs when the run's whole sequence so far is equal
+again within two frames (a cumulative hash in `--bus-log`), lists it, and
+with `TIMED=1` requires the frame-relative times equal elsewhere.
+
+The extended soak's failure without refresh against plain (work RAM at
+frame 3842, both runs in the wait loop) and its 192 relative-time
+differences are main's: plain against main's 22 natives (`22db41c`'s
+sources with this task's runner and script) fails the same way at the same
+frame with the same 192; against main's natives this task's entries are
+equal there. Not investigated (outside the driver; frame 3841 ends at
+`$00B518`, in the text and prompt code).
+
+Sound write totals are equal in every run (route: `zram_w=8636 ym_w=193470
+psg_w=48384`; soak: `8389 / 243626 / 7259`).
+
+**Finding (fixed, stage C)**: the first run of the soak against main's
+natives without refresh found the sample channel's panning path (which ran
+only in the soak) 28 cycles long: after the panning the original's `BRA.W`
+returns to the `NOP` after the panning test, the C went back to the test.
+No replay capture had taken that path.
+
+### Whole route (Confirmed, Host)
+
+Stage C (and A and B the same):
+
+- `native_parity.sh`: `NATIVE PARITY OK`; plain 1,190,347,262 cycles,
+  native 1,190,347,268; 36 excused frames (19 on main; the new ones are
+  menu frames before 1800 whose plain run ends in the busy loop at
+  `$0030FA`-`$003140`), 5 settling frames as on main; pictures equal.
+- `NO_REFRESH=1 TIMED=1 BASE_NATIVES=main`: `NATIVE PARITY OK`, 0 excused,
+  cycles equal (1,190,346,604), sound log equal in every frame including
+  absolute times.
+- `NO_REFRESH=1` against plain: `NATIVE PARITY OK`, cycles equal, timed
+  differences in the 8 frames main's natives already give.
+- `NATIVES=1 sor2_parity.sh` (translated code calling the natives):
+  **exact: `PARITY OK`** (and its `native_parity.sh` step `NATIVE PARITY
+  OK`, 1,190,347,268 cycles). **transfer and bulk: MISMATCH** — see below.
+
+### Translated code in relaxed timing: not passing
+
+With stage A's natives already (top level native, FM, PSG and sample
+channels as 68000 code through `nat_call`), the interpreter and translated
+runs with natives part at frame 485 in transfer timing (2 cycles, 11
+instructions: a status poll spinning differently) and stay apart (cycles
+1,190,347,277 against …273, pictures equal); bulk likewise. Main passes
+(checked from an export of `22db41c`). Removing the entries' 20-cycle call
+lead does not change it. The cause is in running device-polling 68000 code
+through `m68k_call` in a relaxed mode, where the interpreter and the
+translated runner settle bus time at different points (`m68k.c`
+`run_from_native`); not investigated further or fixed here. Until it is,
+these entries should not be enabled in a relaxed-timing build, or the FM
+channels must become native too (stage D) so that no polling 68000 code runs
+inside the call.
+
+### Coverage (Confirmed, Host)
+
+Executed instruction addresses in `$040060`-`$04291A` (`--pc-cover`,
+the injected requests included): route 2,330 (as `sor2-pcs.txt`), soak
+2,431 (22 of the route's not among them), extended soak 2,464; all three
+2,587. Native code covers what ran on the route or the 256-number soak;
+paths that first ran in the extended soak are still handed over.
+
+### Load (Confirmed, Host)
+
+Non-idle interpreted instructions per frame (mean / max), and the 68000
+instructions still run inside the two entries (main's `call_interp_insns`
+subtracted; before: the driver interpreted in full).
+
+| Window | Plain | Main (22 natives) | Stage A | Stage B | Stage C |
+| --- | --- | --- | --- | --- | --- |
+| 2401-3000 | 7,179 / 11,303 | 2,221 / 6,517 | 2,151 / 6,496 | 1,825 / 5,455 | 1,802 / 5,299 |
+| 6001-6600 | 4,605 / 7,417 | 1,691 / 4,345 | 1,620 / 4,290 | 1,342 / 3,700 | 1,318 / 3,596 |
+| 8401-9000 | 7,131 / 11,373 | 2,188 / 6,344 | 2,118 / 6,315 | 1,786 / 5,513 | 1,763 / 5,390 |
+| in the entries, 2401-3000 | | 971 | 901 | 576 | 552 |
+| in the entries, 6001-6600 | | 909 | 839 | 561 | 537 |
+| in the entries, 8401-9000 | | 1,001 | 931 | 600 | 576 |
+
+(971 = the 908 + 63 measured before.) What remains in the entries is the
+FM channels.
+
+### SH-2 size (Hypothesis for cost)
+
+`.text` bytes, each file alone at `-O2`, `-Wall -Wextra -Werror` clean:
+`sor2_snd.c` 1,764; `sor2_snd_cmd.c` 3,488; `sor2_snd_psg.c` 7,596;
+`sor2_snd_dac.c` 4,352; `sor2_natives.c` 196 (24 entries).
+
+### What a relaxed version could drop
+
+All device accesses are kept, in order and at the original's bus time. The
+bus model grants the Z80 bus at once, so every `BTST #0,$A11100` poll ends
+on its first read; a relaxed version could drop those polls, the
+`$A01FFD` busy reads with their never-taken retry loops, the YM2612 status
+polls (`TST.B (A4); BMI`) if the YM writes are timed some other way, the
+`NOP` padding, and the bus request/release pairs around each YM write
+(keeping one pair around the frame's writes); the PSG writes have no waits.
+
+## What this shows and does not show
+
+- **Confirmed (Host):** the two entries' top level, the PSG channels and
+  the sample channel are exact against the 68000 code on 2,300 route
+  captures of each entry and 2,260 and 2,279 soak captures, and over the
+  route, the 63,860-frame soak and the 215,760-frame extended soak against
+  main's natives without refresh: work RAM, pictures, cycles and the timed
+  sound sequence.
+- **Not done:** stage D (FM, `$040E46`, about 550 of the remaining
+  instructions a frame).
+- **Not passing:** `sor2_parity.sh` with natives in transfer and bulk
+  timing (above).
+- **Not shown:** the never-ran paths as C (none written); the edges between
+  instructions that ran individually.
+
+Run folders, captures and binaries were in a scratch directory and are
+deleted.
