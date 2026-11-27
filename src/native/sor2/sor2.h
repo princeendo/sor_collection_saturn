@@ -59,6 +59,8 @@ uint32_t sor2_003be0_draw_column(m68k_t *cpu);
 uint32_t sor2_003cca_draw_row(m68k_t *cpu);
 uint32_t sor2_004b18_find_touching(m68k_t *cpu);
 uint32_t sor2_0052b4_find_grab(m68k_t *cpu);
+uint32_t sor2_00541a_hit_check(m68k_t *cpu);
+uint32_t sor2_00552c_grab_check(m68k_t *cpu);
 uint32_t sor2_0053ea_depth_overlap(m68k_t *cpu);
 uint32_t sor2_007b20_type6c_timer(m68k_t *cpu);
 uint32_t sor2_00b558_start_prompt(m68k_t *cpu);

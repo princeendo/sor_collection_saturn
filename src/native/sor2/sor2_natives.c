@@ -18,6 +18,8 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x004B18u, sor2_004b18_find_touching },
     { 0x0052B4u, sor2_0052b4_find_grab },
     { 0x0053EAu, sor2_0053ea_depth_overlap },
+    { 0x00541Au, sor2_00541a_hit_check },
+    { 0x00552Cu, sor2_00552c_grab_check },
     { 0x007B20u, sor2_007b20_type6c_timer },
     { 0x00B558u, sor2_00b558_start_prompt },
     { 0x00DD8Au, sor2_00dd8a_run_group },
