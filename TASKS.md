@@ -96,5 +96,10 @@ frame in ordinary fights against the first game's 2,500–3,200. Scaled by
 the first game's cost per instruction, the engine as it stands would run
 them at about half speed (Hypothesis); full speed needs 2 to 3 times less
 SH-2 time per 68000 instruction. Their 2 MiB and 3 MiB cartridges do not
-fit in the Saturn's work RAM. The first console card (EXP-0035) is not yet
-packaged; decide the engine's direction first.
+fit in the Saturn's work RAM. The first console card (EXP-0035) is suspended.
+The direction is now a [native rewrite](docs/superpowers/specs/2026-11-26-native-rewrite-design.md):
+hot 68000 routines become C written for the SH-2, working on the game's own
+work RAM and installed by entry address, each checked against the Mega
+Drive runtime; code not yet rewritten keeps running on that runtime. First
+step: the second game's sprite routines on the host (EXP-0043, in
+progress), then their SH-2 cost.

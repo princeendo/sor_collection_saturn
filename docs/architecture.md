@@ -107,6 +107,14 @@ See the pinned [playbook, tool catalog and source references](references.md).
 
 ### 3. Compatibility approach trade-off and selection
 
+> **Superseded on 2026-11-26.** The selected direction below (static
+> recompilation with emulated timing) is too slow for the second and third
+> games ([EXP-0042](../research/experiments/EXP-0042/README.md)). The
+> project now follows the
+> [native rewrite design](superpowers/specs/2026-11-26-native-rewrite-design.md):
+> native routines replace 68000 routines one at a time, and this table's
+> runtime remains as the fallback and the checking tool.
+
 | Approach | Strengths | Risks / Costs | Fit for 6-payload trilogy |
 | --- | --- | --- | --- |
 | Full native SH-2 C rewrite | Lowest runtime CPU overhead | Requires reverse-engineering and rewriting three separate 68000 codebases; high divergence risk against reference routes | Poor for multi-title parity |
