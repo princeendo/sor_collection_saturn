@@ -51,6 +51,9 @@ static bool s_nbg3_cleared;
 static bool s_nbg3_has_win;
 static bool s_force_full_sync;
 static bool s_display_on;
+static bool s_ls_uniform;
+static uint16_t s_ls_sx_a;
+static uint16_t s_ls_sx_b;
 /* Commands in s_cmdts while it matches the sprite table; 0 when stale. */
 static uint16_t s_sprite_cmds;
 /* Commands given to the VDP1 by the last sync. */
@@ -81,11 +84,21 @@ plane_cells(uint8_t code)
     }
 }
 
-static uint16_t
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && \
+    (defined(__GNUC__) || defined(__clang__))
+typedef uint16_t __attribute__((__may_alias__)) sv_u16_alias_t;
+#endif
+
+static inline uint16_t
 read_vram_word(const md_vdp_t *vdp, uint16_t addr)
 {
     uint16_t even = addr & 0xFFFEu;
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && \
+    (defined(__GNUC__) || defined(__clang__))
+    return *(const sv_u16_alias_t *)(const void *)(vdp->vram + even);
+#else
     return (uint16_t)(((uint16_t)vdp->vram[even] << 8) | vdp->vram[even + 1u]);
+#endif
 }
 
 static uint32_t
@@ -244,6 +257,9 @@ saturn_video_init(void)
     s_nbg3_has_win = false;
     s_force_full_sync = true;
     s_display_on = false;
+    s_ls_uniform = false;
+    s_ls_sx_a = 0u;
+    s_ls_sx_b = 0u;
     s_sprite_cmds = 0u;
     vdp2_scrn_display_clear();
     vdp2_tvmd_display_set();
@@ -264,6 +280,9 @@ saturn_video_reset(void)
     s_nbg3_has_win = false;
     s_force_full_sync = true;
     s_display_on = false;
+    s_ls_uniform = false;
+    s_ls_sx_a = 0u;
+    s_ls_sx_b = 0u;
     s_sprite_cmds = 0u;
     s_last_cmds = 0u;
     vdp2_scrn_display_clear();
@@ -459,7 +478,10 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
     const uint16_t win_vp = (uint16_t)(vdp->reg[18] & 0x1Fu);
 
     const uint16_t plane_bytes = (uint16_t)(plane_w * plane_h * 2u);
-    const uint16_t win_bytes = (uint16_t)(win_w * 28u * 2u);
+    const uint16_t win_scan_rows = (!win_right && win_hp == 0u && !win_down)
+        ? (win_vp < 28u ? win_vp : 28u)
+        : 28u;
+    const uint16_t win_scan_bytes = (uint16_t)(win_w * win_scan_rows * 2u);
     const bool ab_layout = force_full
         || (vdp->reg[16] != s_prev_reg[16])
         || (vdp->reg[12] != s_prev_reg[12]);
@@ -470,7 +492,7 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
         || (vdp->reg[3] != s_prev_reg[3])
         || (vdp->reg[17] != s_prev_reg[17])
         || (vdp->reg[18] != s_prev_reg[18]);
-    const bool dirty_w = !update_w && range_dirty(dirty, ntwb, win_bytes);
+    const bool dirty_w = !update_w && range_dirty(dirty, ntwb, win_scan_bytes);
     const bool update_hs = force_full
         || (vdp->reg[11] != s_prev_reg[11])
         || (vdp->reg[12] != s_prev_reg[12])
@@ -545,13 +567,13 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
     if (dirty_w) {
         /* Only cells inside the window show plane W entries; others stay blank. */
         const uint32_t first = (uint32_t)ntwb >> 5;
-        const uint32_t last = ((uint32_t)ntwb + win_bytes - 1u) >> 5;
+        const uint32_t last = ((uint32_t)ntwb + win_scan_bytes - 1u) >> 5;
         for (uint32_t chunk = first; chunk <= last; chunk++) {
             if (!tile_dirty(dirty, chunk & 2047u)) {
                 continue;
             }
             for (uint32_t off = chunk << 5; off < (chunk << 5) + 32u; off += 2u) {
-                if (off < ntwb || off >= (uint32_t)ntwb + win_bytes) {
+                if (off < ntwb || off >= (uint32_t)ntwb + win_scan_bytes) {
                     continue;
                 }
                 /* win_w is 32 or 64 cells. */
@@ -616,21 +638,46 @@ sync_nametables_and_scroll(const md_vdp_t *vdp, const uint32_t dirty[64], bool f
         volatile fix16_t *const ls0 = (volatile fix16_t *)NBG0_LS_ADDR;
         volatile fix16_t *const ls1 = (volatile fix16_t *)NBG1_LS_ADDR;
 
-        for (uint16_t y = 0u; y < SCREEN_HEIGHT; y++) {
-            uint16_t h_row = 0u;
-            if (hscroll_mode == 1u) {
-                h_row = y & 7u;
-            } else if (hscroll_mode == 2u) {
-                h_row = y & (uint16_t)~7u;
-            } else if (hscroll_mode == 3u) {
-                h_row = y;
+        if (hscroll_mode == 0u) {
+            const uint16_t sx_a = row0_a;
+            const uint16_t hsb0 = read_vram_word(vdp, (uint16_t)(hscb + 2u)) & 0x03FFu;
+            const uint16_t sx_b = (uint16_t)((0u - hsb0) & mask_x);
+            if (force_full || !s_ls_uniform || sx_a != s_ls_sx_a || sx_b != s_ls_sx_b) {
+                const fix16_t va = (fix16_t)((uint32_t)sx_a << 16);
+                const fix16_t vb = (fix16_t)((uint32_t)sx_b << 16);
+                for (uint16_t y = 0u; y < SCREEN_HEIGHT; y++) {
+                    ls0[y] = va;
+                }
+                for (uint16_t y = 0u; y < SCREEN_HEIGHT; y++) {
+                    ls1[y] = vb;
+                }
+                s_ls_uniform = true;
+                s_ls_sx_a = sx_a;
+                s_ls_sx_b = sx_b;
             }
-            const uint16_t hsa = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u)) & 0x03FFu;
-            const uint16_t hsb = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u + 2u)) & 0x03FFu;
-            const uint16_t sx_a = (uint16_t)((0u - hsa) & mask_x);
-            const uint16_t sx_b = (uint16_t)((0u - hsb) & mask_x);
-            ls0[y] = (fix16_t)((uint32_t)sx_a << 16);
-            ls1[y] = (fix16_t)((uint32_t)sx_b << 16);
+        } else if (hscroll_mode == 2u) {
+            s_ls_uniform = false;
+            for (uint16_t cell = 0u; cell < SCREEN_HEIGHT; cell = (uint16_t)(cell + 8u)) {
+                const uint16_t hsa = read_vram_word(vdp, (uint16_t)(hscb + cell * 4u)) & 0x03FFu;
+                const uint16_t hsb = read_vram_word(vdp, (uint16_t)(hscb + cell * 4u + 2u)) & 0x03FFu;
+                const fix16_t va = (fix16_t)((uint32_t)((0u - hsa) & mask_x) << 16);
+                const fix16_t vb = (fix16_t)((uint32_t)((0u - hsb) & mask_x) << 16);
+                for (uint16_t dy = 0u; dy < 8u; dy++) {
+                    ls0[cell + dy] = va;
+                    ls1[cell + dy] = vb;
+                }
+            }
+        } else {
+            s_ls_uniform = false;
+            for (uint16_t y = 0u; y < SCREEN_HEIGHT; y++) {
+                const uint16_t h_row = (hscroll_mode == 1u) ? (y & 7u) : y;
+                const uint16_t hsa = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u)) & 0x03FFu;
+                const uint16_t hsb = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u + 2u)) & 0x03FFu;
+                const uint16_t sx_a = (uint16_t)((0u - hsa) & mask_x);
+                const uint16_t sx_b = (uint16_t)((0u - hsb) & mask_x);
+                ls0[y] = (fix16_t)((uint32_t)sx_a << 16);
+                ls1[y] = (fix16_t)((uint32_t)sx_b << 16);
+            }
         }
     }
 
@@ -672,6 +719,9 @@ build_vdp1_sprites(const md_vdp_t *vdp)
         .bits.color_mode = CMDT_PMOD_CM_COLOR_BANK_16_COLORS,
         .bits.end_code_disable = true,
     };
+    vdp1_cmdt_t base_cmd = { 0 };
+    vdp1_cmdt_normal_sprite_set(&base_cmd);
+    vdp1_cmdt_param_draw_mode_set(&base_cmd, mode);
 
     /* Emit Mega Drive SAT back-to-front so sprite 0 draws last (on top). */
     for (int32_t s = (int32_t)sat_count - 1; s >= 0; s--) {
@@ -683,9 +733,15 @@ build_vdp1_sprites(const md_vdp_t *vdp)
         const uint16_t w3 = read_vram_word(vdp, (uint16_t)(entry_addr + 6u));
 
         const int16_t sy0 = (int16_t)((int32_t)(w0 & 0x03FFu) - 128);
+        const uint16_t v_cells = (uint16_t)(((w1 >> 8) & 0x03u) + 1u);
+        if (sy0 >= SCREEN_HEIGHT || sy0 + (int16_t)(v_cells * 8u) <= 0) {
+            continue;
+        }
         const int16_t sx0 = (int16_t)((int32_t)(w3 & 0x01FFu) - 128);
         const uint16_t h_cells = (uint16_t)(((w1 >> 10) & 0x03u) + 1u);
-        const uint16_t v_cells = (uint16_t)(((w1 >> 8) & 0x03u) + 1u);
+        if (sx0 >= SCREEN_WIDTH || sx0 + (int16_t)(h_cells * 8u) <= 0) {
+            continue;
+        }
         const bool prio = (w2 & 0x8000u) != 0u;
         const uint8_t pal = (uint8_t)((w2 >> 13) & 0x03u);
         const bool vflip = (w2 & 0x1000u) != 0u;
@@ -697,10 +753,29 @@ build_vdp1_sprites(const md_vdp_t *vdp)
         cb.type_0.data.cc = 0u;
         cb.type_0.data.dc = (uint16_t)(pal << 4);
 
+        vdp1_cmdt_t sp_cmd = base_cmd;
+        vdp1_cmdt_param_color_mode0_set(&sp_cmd, cb);
+        vdp1_cmdt_param_horizontal_flip_set(&sp_cmd, hflip);
+        vdp1_cmdt_param_vertical_flip_set(&sp_cmd, vflip);
+
         for (uint16_t col = 0u; col < h_cells; col++) {
             const uint16_t src_col = hflip ? (uint16_t)(h_cells - 1u - col) : col;
             const int16_t cx = (int16_t)(sx0 + (int16_t)(col * 8u));
             if (cx <= -8 || cx >= SCREEN_WIDTH) {
+                continue;
+            }
+            const uint16_t col_tile = (uint16_t)((base_tile + src_col * v_cells) & 0x07FFu);
+            if (col_tile + v_cells <= 2048u) {
+                /* Mega Drive sprites are column-major, so each 8 px column is contiguous. */
+                if (cmd_idx >= (uint16_t)(MAX_VDP1_SPRITE_CMDS + 2u)) {
+                    break;
+                }
+                vdp1_cmdt_param_size_set(&sp_cmd, 8u, (uint16_t)(v_cells * 8u));
+                vdp1_cmdt_param_char_base_set(
+                    &sp_cmd, VDP1_VRAM(VDP1_CHARS_BASE + ((uint32_t)col_tile << 5)));
+                sp_cmd.cmd_xa = cx;
+                sp_cmd.cmd_ya = sy0;
+                s_cmdts[cmd_idx++] = sp_cmd;
                 continue;
             }
             for (uint16_t row = 0u; row < v_cells; row++) {
@@ -712,25 +787,21 @@ build_vdp1_sprites(const md_vdp_t *vdp)
                     continue;
                 }
                 const uint16_t src_row = vflip ? (uint16_t)(v_cells - 1u - row) : row;
-                const uint16_t tile = (uint16_t)((base_tile + src_col * v_cells + src_row) & 0x07FFu);
+                const uint16_t tile = (uint16_t)((col_tile + src_row) & 0x07FFu);
 
-                vdp1_cmdt_t *const cmd = &s_cmdts[cmd_idx++];
-                memset(cmd, 0, sizeof(*cmd));
-                vdp1_cmdt_normal_sprite_set(cmd);
-                vdp1_cmdt_param_draw_mode_set(cmd, mode);
-                vdp1_cmdt_param_color_mode0_set(cmd, cb);
-                vdp1_cmdt_param_size_set(cmd, 8u, 8u);
-                vdp1_cmdt_param_char_base_set(cmd, VDP1_VRAM(VDP1_CHARS_BASE + ((uint32_t)tile << 5)));
-                vdp1_cmdt_param_horizontal_flip_set(cmd, hflip);
-                vdp1_cmdt_param_vertical_flip_set(cmd, vflip);
-                cmd->cmd_xa = cx;
-                cmd->cmd_ya = cy;
+                vdp1_cmdt_param_size_set(&sp_cmd, 8u, 8u);
+                vdp1_cmdt_param_char_base_set(
+                    &sp_cmd, VDP1_VRAM(VDP1_CHARS_BASE + ((uint32_t)tile << 5)));
+                sp_cmd.cmd_xa = cx;
+                sp_cmd.cmd_ya = cy;
+                s_cmdts[cmd_idx++] = sp_cmd;
             }
         }
     }
 
-    memset(&s_cmdts[cmd_idx], 0, sizeof(vdp1_cmdt_t));
-    vdp1_cmdt_end_set(&s_cmdts[cmd_idx]);
+    vdp1_cmdt_t end_cmd = { 0 };
+    vdp1_cmdt_end_set(&end_cmd);
+    s_cmdts[cmd_idx] = end_cmd;
     return (uint16_t)(cmd_idx + 1u);
 }
 
