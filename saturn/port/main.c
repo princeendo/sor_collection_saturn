@@ -31,6 +31,37 @@
 _Static_assert(MD_VRAM_SIZE <= LOW_WRAM_ROM_ADDR - LOW_WRAM_VRAM_ADDR,
     "Low WRAM VRAM overlaps the cartridge image");
 
+#ifdef PORT_GAME_SOR2
+/*
+ * The second game (build.sh GAME=sor2, EXP-0048). Its 2 MiB cartridge does
+ * not fit beside the program in work RAM: it is read from ROM.BIN in parts
+ * of LOW_WRAM_ROM_MAX through Low WRAM at LOW_WRAM_ROM_ADDR and copied to
+ * the 4 MiB extended RAM cartridge (A-bus CS0, 0x02400000-0x027FFFFF, ID
+ * byte 0x5C at 0x24FFFFFF: libyaul's dram-cart.h; docs/references.md). The
+ * game reads it through the cache; nothing writes it after the copy.
+ */
+#define CART_RAM_ADDR 0x02400000UL
+#define CART_RAM_THROUGH 0x22400000UL
+#define CART_RAM_SIZE 0x00400000UL
+#ifdef PORT_NATIVES
+/* The second game's native routines (src/native/sor2, EXP-0043, EXP-0047). */
+#include "native/sor2/sor2.h"
+#endif
+#if defined(BENCH_HEAVY) || defined(BENCH_DUMP) || defined(BENCH_CARD) || defined(BENCH_CCR_MATRIX)
+#error "PORT_GAME_SOR2 takes none of BENCH_HEAVY, BENCH_DUMP, BENCH_CARD and BENCH_CCR_MATRIX"
+#endif
+#ifdef PORT_NATIVES
+#define BENCH_GAME_TAG "SOR2 NAT"
+#else
+#define BENCH_GAME_TAG "SOR2"
+#endif
+#else
+#if defined(PORT_NATIVES)
+#error "PORT_NATIVES needs PORT_GAME_SOR2"
+#endif
+#define BENCH_GAME_TAG "SOR1"
+#endif
+
 static md_system_t s_system __aligned(16);
 #if PORT_SOUND
 static unsigned s_sound_tries; /* SNDON tries the sound CPU took; 0: never ran */
@@ -388,6 +419,40 @@ typedef struct {
     uint16_t mask;
 } bench_span_t;
 
+#ifdef PORT_GAME_SOR2
+/*
+ * The second game: EXP-0042's 9,300-frame route (tools/mdrt/sor2_parity.sh)
+ * cut at frame 9,000. Boot and menus (1,860 frames), eleven 620-frame blocks
+ * of walking right and punching, and the first 320 frames of a twelfth.
+ */
+#define R_ MD_BTN_RIGHT
+#define B_ MD_BTN_B
+#define RB_ (MD_BTN_RIGHT | MD_BTN_B)
+#define BLOCK_HEAD { 200, R_ }, { 20, RB_ }, { 20, R_ }, { 20, RB_ }, { 20, R_ }, \
+    { 20, RB_ }, { 20, R_ },
+#define BLOCK BLOCK_HEAD { 20, B_ }, { 20, B_ }, { 20, RB_ }, { 20, R_ }, { 20, RB_ }, \
+    { 20, B_ }, { 20, RB_ }, { 20, R_ }, { 20, B_ }, { 20, RB_ }, { 20, B_ }, { 20, RB_ }, \
+    { 20, B_ }, { 40, R_ },
+static const bench_span_t k_route[] = {
+    { 300, 0 }, { 300, 0 }, { 300, 0 }, { 12, MD_BTN_START }, { 200, 0 },
+    { 12, MD_BTN_START }, { 200, 0 }, { 12, MD_BTN_START }, { 200, 0 },
+    { 12, MD_BTN_START }, { 300, 0 }, { 12, MD_BTN_START },
+    BLOCK BLOCK BLOCK BLOCK BLOCK BLOCK BLOCK BLOCK BLOCK BLOCK BLOCK
+    BLOCK_HEAD
+};
+#undef BLOCK
+#undef BLOCK_HEAD
+#undef RB_
+#undef B_
+#undef R_
+/*
+ * Six windows in BENCH_HEAVY's compact rows: boot to the first fights, three
+ * or four enemies (EXP-0042's 2401-3000), the walk on, one or two enemies
+ * (6001-6600), the walk on, the alley (8401-9000).
+ */
+#define BENCH_SIX_ROWS
+static const uint16_t k_window_end[] = { 2400, 3000, 6000, 6600, 8400, 9000 };
+#else
 static const bench_span_t k_route[] = {
     { 360, 0 }, { 12, MD_BTN_START }, { 90, 0 }, { 12, MD_BTN_START }, { 90, 0 },
     { 12, MD_BTN_START }, { 90, 0 }, { 12, MD_BTN_START }, { 420, 0 },
@@ -430,6 +495,7 @@ static const bench_span_t k_route[] = {
  * fight at the bar (EXP-0038's 3246-3905), the stretch before the special,
  * the police special (4741-5400).
  */
+#define BENCH_SIX_ROWS
 static const uint16_t k_window_end[] = { 1920, 2580, 3245, 3905, 4740, 5400 };
 #else
 static const uint16_t k_window_end[] = { 360, 1100, 1920,
@@ -438,6 +504,7 @@ static const uint16_t k_window_end[] = { 360, 1100, 1920,
 #endif
 };
 #endif
+#endif /* PORT_GAME_SOR2 */
 /*
  * One refresh is 3,507 FRT/128 ticks in the 320-pixel mode (26.8 MHz system
  * clock), measured as the time between display syncs (EXP-0025). EXP-0022 to
@@ -998,7 +1065,7 @@ bench_report_hold(void)
 }
 
 #ifndef BENCH_CCR_MATRIX
-#ifdef BENCH_HEAVY
+#ifdef BENCH_SIX_ROWS
 /* Six windows: one 34-column line each, without VIDEO/F and OVER. */
 #define BENCH_ROW_HEADER "  FRAMES STEP/F   MAX CONV/F    VB\n"
 #else
@@ -1022,14 +1089,20 @@ bench_report(md_system_t *sys, const bench_result_t *res)
         totals);
 #endif
     bench_screen_init();
+#ifdef PORT_GAME_SOR2
+    /* The final frame's sprites would cover the left columns: hide them. */
+    for (unsigned i = 0u; i < 8u; i++) {
+        vdp2_sprite_priority_set((vdp2_sprite_register_t)i, 0);
+    }
+#endif
 #ifdef BENCH_CCR
     /* The title line ends with the setting; it fits 40 columns. */
-    dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCH  %u FRAMES  CCR %u\n"
+    dbgio_printf("\x1B[H\x1B[2J\n  " BENCH_GAME_TAG " ROUTE BENCH  %u FRAMES  CCR %u\n"
         "  FRT /128 TICKS (BUDGET %u/FRAME)\n  STACK %lu" BENCH_CHAOS_TAG "\n"
         BENCH_ROW_HEADER, frame, (unsigned)BENCH_CCR,
         (unsigned)BUDGET_TICKS, (unsigned long)s_stack_used);
 #else
-    dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCHMARK  %u FRAMES\n"
+    dbgio_printf("\x1B[H\x1B[2J\n  " BENCH_GAME_TAG " ROUTE BENCHMARK  %u FRAMES\n"
         "  FRT /128 TICKS (BUDGET %u/FRAME)\n  STACK %lu" BENCH_CHAOS_TAG "\n"
         BENCH_ROW_HEADER, frame, (unsigned)BUDGET_TICKS,
         (unsigned long)s_stack_used);
@@ -1037,7 +1110,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     for (unsigned i = 0; i < BENCH_WINDOWS; i++) {
         const bench_window_t *win = &windows[i];
         const uint32_t n = win->frames != 0u ? win->frames : 1u;
-#ifdef BENCH_HEAVY
+#ifdef BENCH_SIX_ROWS
         dbgio_printf("  %6lu %6lu %5lu %6lu %5lu\n",
             (unsigned long)win->frames, (unsigned long)(win->step_ticks / n),
             (unsigned long)win->step_max, (unsigned long)(win->convert_ticks / n),
@@ -1263,6 +1336,26 @@ load_rom(void)
         if (entry->type != CDFS_ENTRY_TYPE_FILE || strcmp(entry->name, "ROM.BIN") != 0) {
             continue;
         }
+#ifdef PORT_GAME_SOR2
+        /* Through Low WRAM in parts, then to the RAM cartridge (EXP-0048). */
+        if (entry->size == 0u || entry->size > CART_RAM_SIZE) {
+            return 0u;
+        }
+        for (uint32_t done = 0u; done < entry->size; done += LOW_WRAM_ROM_MAX) {
+            const uint32_t part = entry->size - done < LOW_WRAM_ROM_MAX
+                ? entry->size - done : LOW_WRAM_ROM_MAX;
+            if (cd_block_sectors_read(entry->starting_fad + done / 2048u,
+                    (void *)LOW_WRAM_ROM_ADDR, part) != 0) {
+                return 0u;
+            }
+            const volatile uint16_t *const from = (const volatile uint16_t *)LOW_WRAM_ROM_ADDR;
+            volatile uint16_t *const to = (volatile uint16_t *)(CART_RAM_THROUGH + done);
+            for (uint32_t i = 0u; i < (part + 1u) / 2u; i++) {
+                to[i] = from[i];
+            }
+        }
+        cpu_cache_purge(); /* nothing of the cartridge's range stays cached */
+#else
         if (entry->size == 0u || entry->size > LOW_WRAM_ROM_MAX) {
             return 0u;
         }
@@ -1270,6 +1363,7 @@ load_rom(void)
                 entry->size) != 0) {
             return 0u;
         }
+#endif
         return (uint32_t)entry->size;
     }
     return 0u;
@@ -1316,11 +1410,22 @@ int
 main(void)
 {
     md_system_t *const sys = &s_system;
+#ifdef PORT_GAME_SOR2
+    const uint8_t *const rom = (const uint8_t *)CART_RAM_ADDR;
+#else
     const uint8_t *const rom = (const uint8_t *)LOW_WRAM_ROM_ADDR;
+#endif
 #ifdef PORT_BENCH
     bench_stack_fill(); /* first: the watermark (EXP-0041) */
 #endif
     scu_ihr_guard();
+#ifdef PORT_GAME_SOR2
+    /* The cartridge goes to the 4 MiB extended RAM cartridge: cyan without it. */
+    dram_cart_init();
+    if (dram_cart_id_get() != DRAM_CART_ID_4MIB) {
+        halt_with_color(COLOR_RGB1555(1, 0, 24, 24));
+    }
+#endif
     const uint32_t rom_size = load_rom();
     if (rom_size == 0u) {
         halt_with_color(COLOR_RGB1555(1, 24, 12, 0)); /* orange: ROM.BIN unreadable */
@@ -1364,6 +1469,10 @@ main(void)
     m68k_set_test_points(&sys->cpu, mdrt_test_points, mdrt_test_point_count);
 #endif
     m68k_set_aot(&sys->cpu, m68k_aot_run);
+#ifdef PORT_NATIVES
+    /* Code left to the interpreter may call a native entry too (EXP-0047). */
+    m68k_set_natives(&sys->cpu, sor2_natives, sor2_native_count);
+#endif
 #if PORT_SOUND
     saturn_sound_connect(sys);
 #ifndef PORT_BENCH

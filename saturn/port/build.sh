@@ -6,7 +6,55 @@ repo_dir=$(CDPATH='' cd -- "$source_dir/../.." && pwd)
 mdrt_dir="$repo_dir/src/mdrt"
 diag_dir="$repo_dir/saturn/diagnostic"
 sdk_image=docker.io/ijacquez/yaul@sha256:68f7dc6fe3997e84941cc058bbde03c9dd2c79baf66491d502975a57285e9104
-expected_sha="dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0"
+
+# GAME (sor1 or sor2; default sor1) selects the cartridge. GAME=sor2 is the
+# second game's route benchmark build (EXP-0048): its 2 MiB cartridge is read
+# from the disc into the 4 MiB extended RAM cartridge (run Mednafen with
+# -ss.cart extram4), the code is translated with sor2_aot_profile.txt, and
+# PORT_BENCH=1 plays EXP-0042's route cut at frame 9,000 in six windows.
+# NATIVES=1 (GAME=sor2 only) translates with --natives from
+# src/native/sor2/sor2_natives.c, compiles every src/native/sor2/*.c in and
+# installs the table for the interpreter.
+game=${GAME:-sor1}
+natives=${NATIVES:-0}
+case "$game" in
+    sor1)
+        expected_sha="dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0"
+        default_rom=streets-of-rage-world.gen
+        ;;
+    sor2)
+        expected_sha="4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1"
+        default_rom=streets-of-rage-2-usa.md
+        ;;
+    *)
+        printf 'Unknown GAME: %s (sor1 or sor2)\n' "$game" >&2
+        exit 2
+        ;;
+esac
+case "$natives" in
+    0) ;;
+    1)
+        if [ "$game" != sor2 ]; then
+            printf 'NATIVES=1 needs GAME=sor2\n' >&2
+            exit 2
+        fi
+        ;;
+    *)
+        printf 'Unknown NATIVES: %s (0 or 1)\n' "$natives" >&2
+        exit 2
+        ;;
+esac
+if [ "$game" = sor2 ]; then
+    # The second game's route has its own six windows; its 9,000 records do
+    # not fit the per-frame record space of BENCH_DUMP and BENCH_CARD.
+    for switch in BENCH_HEAVY BENCH_DUMP BENCH_CARD BENCH_CCR_MATRIX; do
+        eval "value=\${$switch:-0}"
+        if [ "$value" = 1 ]; then
+            printf 'GAME=sor2 does not take %s=1\n' "$switch" >&2
+            exit 2
+        fi
+    done
+fi
 
 allow_custom=0
 profile_wram=0
@@ -21,6 +69,10 @@ case "${1-}" in
             printf 'Usage: %s --profile-wram path/to/synthetic-rom.gen\n' "$0" >&2
             exit 2
         fi
+        if [ "$game" != sor1 ]; then
+            printf '%s needs GAME=sor1\n' "$1" >&2
+            exit 2
+        fi
         allow_custom=1
         profile_wram=1
         program=saturn-wram-frame
@@ -30,11 +82,14 @@ esac
 
 # PORT_BENCH=1 builds the scripted-route benchmark (EXP-0022).
 port_bench=${PORT_BENCH:-0}
+if [ "$game" = sor2 ]; then
+    program=saturn-sor2
+fi
 if [ "$port_bench" = 1 ] && [ "$profile_wram" = 0 ]; then
-    program=saturn-sor1-bench
+    program=$program-bench
 fi
 
-rom_path=${1:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
+rom_path=${1:-"$repo_dir/local/inputs/$default_rom"}
 if [ ! -f "$rom_path" ]; then
     printf 'Missing ROM file: %s\n' "$rom_path" >&2
     exit 2
@@ -150,6 +205,14 @@ if [ "$bench_card" = 1 ]; then
     bench_card_id="$image_name ${card_flags#,}"
     printf 'Card file ID: %s\n' "$bench_card_id"
 fi
+# The second game's tables come from tools/saturn/sor2_bench_check.sh.
+if [ "$game" = sor2 ]; then
+    if [ "$natives" = 1 ]; then
+        check_inc=bench_check_sor2_${timing}_natives.inc
+    else
+        check_inc=bench_check_sor2_$timing.inc
+    fi
+fi
 if [ "${BENCH_CHECK:-0}" = 1 ] && [ ! -f "$source_dir/$check_inc" ]; then
     printf 'Missing work RAM checks for TIMING=%s: %s\n' "$timing" "$source_dir/$check_inc" >&2
     exit 2
@@ -160,16 +223,22 @@ fi
 aot_max_insns=${AOT_MAX_INSNS:-6000}
 # Entry points profiled on the host route put the translation budget on
 # the code the game runs (EXP-0022).
-aot_profile="$source_dir/sor1_aot_profile.txt"
+aot_profile="$source_dir/${game}_aot_profile.txt"
 if [ "$allow_custom" -eq 0 ]; then
     profile_args="--profile $aot_profile"
 else
     profile_args=""
 fi
+natives_args=""
+if [ "$natives" = 1 ]; then
+    "$repo_dir/invenv.sh" python -m tools.m68k.native_list \
+        "$repo_dir/src/native/sor2/sor2_natives.c" > "$output_dir/natives.txt"
+    natives_args="--natives $output_dir/natives.txt"
+fi
 # shellcheck disable=SC2086
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
     "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" $profile_args \
-    --timing "$timing"
+    --timing "$timing" $natives_args
 # Transfer timing's static test points, from the same ROM and profile the
 # translator is given (EXP-0035).
 if [ "$timing" = transfer ]; then
@@ -189,6 +258,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --mount "type=bind,source=$source_dir,target=/src,readonly" \
     --mount "type=bind,source=$mdrt_dir,target=/mdrt,readonly" \
     --mount "type=bind,source=$repo_dir/src/audio,target=/audio,readonly" \
+    --mount "type=bind,source=$repo_dir/src/native,target=/native,readonly" \
     --mount "type=bind,source=$diag_dir,target=/diag,readonly" \
     --mount "type=bind,source=$rom_abs,target=/rom.bin,readonly" \
     --mount "type=bind,source=$repo_dir/tools/saturn/sample_map.py,target=/tools/sample_map.py,readonly" \
@@ -211,6 +281,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_CHAOS="${BENCH_CHAOS-}" \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     --env BENCH_CARD="$bench_card" --env BENCH_CARD_ID="$bench_card_id" \
+    --env GAME="$game" --env NATIVES="$natives" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
         if [ -f "/src/$CHECK_INC" ]; then
@@ -229,6 +300,12 @@ docker run --rm --platform=linux/amd64 --network=none \
             cp /card/card_write.h /card/card_write.c /card/card_text.h /card/card_text.c \
                 /card/card_bench.h /card/card_bench.c /card/satiator_os.c card/
             cp /libsat/satiator.h /libsat/satiator.c vendor/libsatiator/
+        fi
+        if [ "$NATIVES" = 1 ]; then
+            # Every routine file: the Makefile compiles native/sor2/*.c.
+            mkdir -p native/sor2
+            cp /native/native.h native/
+            cp /native/sor2/*.h /native/sor2/*.c native/sor2/
         fi
         cp /mdrt/mdrt_profile.h /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c /mdrt/md_dac.h /mdrt/md_dac.c .
         cp /rom.bin ./rom.bin

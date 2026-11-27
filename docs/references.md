@@ -22,6 +22,20 @@
   [Slot status register](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p04_28.htm)
   [PCM stream playback](https://docs.exodusemulator.com/Archives/SSDDV1R1E/c/c08/hon/p037.htm)
 
+- The extended RAM cartridge's map (DRAM0 from `22400000h`, DRAM1 from
+  `22600000h`, 32 Mbit up to `227FFFFFh`), its read-only ID byte at
+  `24FFFFFFh` (`5Ah` 8 Mbit, `5Ch` 32 Mbit), the word write of 1 to
+  `257EFFFEh` and the A-bus setting and refresh values (`25FE00B0h` =
+  `23301FF0h`, `25FE00B8h` = `13h`) come from SEGA's technical bulletin
+  ST-TECH #47, used by EXP-0048's second-game image.
+  [Extended RAM Cartridge (STN-47)](https://infochunk.com/saturn/segahtml_en/info/hon/stn47.htm)
+  libyaul's `dram_cart_init` in the pinned SDK image (disassembled from
+  `libyaul.a`, header `scu/bus/a/cs0/dram-cart/dram-cart.h`) does exactly
+  these writes and reads; the port calls it. Mednafen's `ss.cart` setting
+  takes `extram4` for the 4 MiB cartridge
+  ([Mednafen Saturn documentation](https://mednafen.github.io/documentation/ss.html));
+  1.32.1 logs `Cart: 4MiB Extended RAM` when it is set.
+
 ## Sibling checkouts reviewed
 
 | Checkout | Revision | Relevant materials |

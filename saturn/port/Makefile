@@ -5,6 +5,24 @@ SH_PROGRAM := saturn-wram-frame
 SH_SRCS := frame_timing.c
 BUILTIN_ASSETS := rom.bin;rom_payload
 IP_TITLE := SATURN WRAM FRAME TIMING
+else ifeq ($(GAME),sor2)
+# The second game (build.sh GAME=sor2, EXP-0048): the route benchmark, or
+# the plain build, with the cartridge in the extended RAM cartridge.
+SH_SRCS := main.c
+SH_CFLAGS += -DPORT_GAME_SOR2
+ifeq ($(PORT_BENCH),1)
+SH_PROGRAM := saturn-sor2-bench
+SH_CFLAGS += -DPORT_BENCH
+IP_TITLE := STREETS OF RAGE 2 ROUTE BENCHMARK
+else
+SH_PROGRAM := saturn-sor2
+IP_TITLE := STREETS OF RAGE 2 SATURN PORT
+endif
+# NATIVES=1: every native routine build.sh copied to native/sor2/.
+ifeq ($(NATIVES),1)
+SH_SRCS += $(wildcard native/sor2/*.c)
+SH_CFLAGS += -DPORT_NATIVES -I.
+endif
 else ifeq ($(PORT_BENCH),1)
 SH_PROGRAM := saturn-sor1-bench
 SH_SRCS := main.c
