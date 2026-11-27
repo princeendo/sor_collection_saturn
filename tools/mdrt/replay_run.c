@@ -1,14 +1,22 @@
 /*
- * Function replay harness (EXP-0036): replay captured routine entries on the
- * interpreter (the reference) and on a candidate, and report differences.
+ * Function replay harness (EXP-0036, EXP-0043): replay captured routine
+ * entries on the interpreter (the reference) and on a candidate, and report
+ * differences.
  *
- * Usage: replay_run ROM CAPTURES {aot|fault}
+ * Usage: replay_run ROM CAPTURES {aot|fault|native}
  *   aot    the translated code (m68k_aot_run), with the interpreter for
  *          anything it leaves, as the runtime runs it
  *   fault  aot with one work RAM byte flipped at the end (a harness check)
+ *   native the second game's native routine for the captured entry
+ *          (src/native/sor2), called as the runtime calls it at a BSR/JSR.
+ *          SR, cycles and the routine's scratch registers are not compared;
+ *          the cycle estimate is reported against the reference's
+ *          instruction cycles (its time without bus refresh delays).
  *
- * Build with the generated translation unit (tools/mdrt/replay.sh). Define
- * REPLAY_NO_MAIN to include only the reference and the comparison.
+ * aot and fault need the generated translation unit (tools/mdrt/replay.sh)
+ * unless REPLAY_NO_AOT is defined; native needs MDRT_NATIVE_SOR2 and the
+ * src/native/sor2 sources. Define REPLAY_NO_MAIN to include only the
+ * reference and the comparison.
  */
 #include <string.h>
 
@@ -69,6 +77,7 @@ static void replay_begin(m68k_t *cpu, replay_bus_t *bus, const uint8_t *rom, uin
                          const replay_state_t *in, replay_result_t *out) {
     out->end = *in;
     out->cycles = 0u;
+    out->delay_cycles = 0u;
     out->write_count = 0u;
     out->supported = false;
     bus->out = out;
@@ -105,6 +114,7 @@ static void replay_end(const m68k_t *cpu, replay_result_t *out) {
     out->end.sr = cpu->sr;
     out->end.pc = cpu->pc & 0x00FFFFFFu;
     out->cycles = cpu->cycles;
+    out->delay_cycles = cpu->delay_cycles_total;
 }
 
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
@@ -162,18 +172,19 @@ unsigned replay_compare(const replay_result_t *ref, const replay_result_t *got) 
 #include <stdio.h>
 #include <stdlib.h>
 
+enum { REPLAY_MAX_INSNS = 10000000 };
+static uint64_t g_insns;     /* candidate instructions in all */
+static uint64_t g_stepped;   /* of those, run by the interpreter */
+
+#ifndef REPLAY_NO_AOT
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
-enum { REPLAY_MAX_INSNS = 10000000 };
 /*
  * The candidate returns here instead of to its caller. Translated code keeps
  * running across a return into the caller's block when both are in one
  * region, so it must not see the real return address. No block starts here.
  */
 #define REPLAY_SENTINEL 0x00FFFFFEu
-
-static uint64_t g_insns;     /* candidate instructions in all */
-static uint64_t g_stepped;   /* of those, run by the interpreter */
 
 static void candidate_aot(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
                           replay_result_t *out) {
@@ -219,6 +230,39 @@ static void candidate_fault(const uint8_t *rom, uint32_t rom_size, const replay_
     candidate_aot(rom, rom_size, in, out);
     out->end.wram[0] ^= 0x01u;
 }
+#endif
+
+#ifdef MDRT_NATIVE_SOR2
+#include "sor2/sor2.h"
+
+static const m68k_native_entry_t *g_native;  /* the entry of the current capture */
+static uint64_t g_native_cycles;             /* its estimate, call and RTS excluded */
+
+static const m68k_native_entry_t *native_entry(uint32_t pc) {
+    for (uint32_t i = 0u; i < sor2_native_count; i++) {
+        if (sor2_natives[i].pc == pc) return &sor2_natives[i];
+    }
+    return NULL;
+}
+
+/* As the runtime runs it at a BSR or JSR: the routine, then an RTS. */
+static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
+                             replay_result_t *out) {
+    static m68k_t cpu;
+    replay_bus_t bus;
+    replay_begin(&cpu, &bus, rom, rom_size, in, out);
+    g_native = native_entry(in->pc);
+    if (g_native == NULL || !replay_in_wram(in->a[7])) {
+        return;
+    }
+    g_native_cycles = g_native->fn(&cpu);
+    cpu.cycles += g_native_cycles + 16u;
+    cpu.pc = replay_wram32(out->end.wram, cpu.a[7]);
+    cpu.a[7] += 4u;
+    replay_end(&cpu, out);
+    out->supported = !bus.bad && !cpu.faulted;
+}
+#endif
 
 static uint8_t *read_rom(const char *path, size_t *out_size) {
     const size_t max = 4u * 1024u * 1024u;
@@ -240,15 +284,38 @@ static uint8_t *read_rom(const char *path, size_t *out_size) {
     return buf;
 }
 
+/* Native candidate: hand the scratch registers, SR and cycles to the comparison. */
+static void native_mask(const replay_result_t *ref, replay_result_t *got) {
+#ifdef MDRT_NATIVE_SOR2
+    if (g_native != NULL) {
+        for (unsigned r = 0u; r < 8u; r++) {
+            if ((g_native->scratch_d >> r) & 1u) got->end.d[r] = ref->end.d[r];
+            if ((g_native->scratch_a >> r) & 1u) got->end.a[r] = ref->end.a[r];
+        }
+    }
+#endif
+    got->end.sr = ref->end.sr;
+    got->cycles = ref->cycles;
+}
+
 int main(int argc, char **argv) {
     replay_candidate_fn candidate = NULL;
+    bool native = false;
+#ifndef REPLAY_NO_AOT
     if (argc == 4 && strcmp(argv[3], "aot") == 0) {
         candidate = candidate_aot;
     } else if (argc == 4 && strcmp(argv[3], "fault") == 0) {
         candidate = candidate_fault;
     }
+#endif
+#ifdef MDRT_NATIVE_SOR2
+    if (argc == 4 && strcmp(argv[3], "native") == 0) {
+        candidate = candidate_native;
+        native = true;
+    }
+#endif
     if (candidate == NULL) {
-        fprintf(stderr, "Usage: %s ROM CAPTURES {aot|fault}\n", argv[0]);
+        fprintf(stderr, "Usage: %s ROM CAPTURES {aot|fault|native} (as built)\n", argv[0]);
         return 2;
     }
     size_t rom_size = 0u;
@@ -269,12 +336,41 @@ int main(int argc, char **argv) {
     size_t unsupported = 0u;
     size_t different = 0u;
     size_t got_bytes;
+    /* Where the captures fall, and how close the native cycle estimate is. */
+    unsigned first_frame = UINT32_MAX;
+    unsigned last_frame = 0u;
+    size_t in_busy[2] = { 0u, 0u };
+    size_t cycles_exact = 0u;
+    size_t cycles_missed = 0u;
+    uint64_t cycles_abs_error = 0u;
+    uint64_t cycles_max_error = 0u;
+    uint64_t ref_insn_cycles = 0u;
     while ((got_bytes = fread(&in, 1, sizeof(in), caps)) == sizeof(in)) {
+        if (in.frame < first_frame) first_frame = in.frame;
+        if (in.frame > last_frame) last_frame = in.frame;
+        if (in.frame >= 2400u && in.frame <= 3600u) in_busy[0]++;
+        if (in.frame >= 8400u && in.frame <= 9300u) in_busy[1]++;
         replay_reference(rom, (uint32_t)rom_size, &in, REPLAY_MAX_INSNS, &ref);
         if (!ref.supported) {
             unsupported++;
         } else {
             candidate(rom, (uint32_t)rom_size, &in, &got);
+            if (native) {
+                /* The reference's own time: the routine and its RTS, no refresh. */
+                const uint64_t want = ref.cycles - ref.delay_cycles;
+                const uint64_t have = got.cycles;
+                const uint64_t error = want > have ? want - have : have - want;
+                cycles_exact += error == 0u;
+                if (error != 0u && ++cycles_missed <= 5u) {
+                    /* The first few misses, for finding the path. */
+                    printf("cycles capture %zu frame %u reference %llu native %llu\n", count,
+                           (unsigned)in.frame, (unsigned long long)want, (unsigned long long)have);
+                }
+                cycles_abs_error += error;
+                if (error > cycles_max_error) cycles_max_error = error;
+                ref_insn_cycles += want;
+                native_mask(&ref, &got);
+            }
             unsigned mask = replay_compare(&ref, &got);
             if (mask != 0u) {
                 printf("capture %zu frame %u mask %u\n", count, (unsigned)in.frame, mask);
@@ -290,8 +386,19 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s: read error or a partial capture record\n", argv[2]);
         return 2;
     }
-    printf("candidate %s insns %llu interpreted %llu\n", argv[3],
-           (unsigned long long)g_insns, (unsigned long long)g_stepped);
+    if (native) {
+        const size_t compared = count - unsupported;
+        printf("candidate native frames %u-%u, %zu in 2400-3600, %zu in 8400-9300\n",
+               count != 0u ? first_frame : 0u, last_frame, in_busy[0], in_busy[1]);
+        printf("cycles exact %zu of %zu, mean abs error %.2f, max error %llu, reference mean %.1f\n",
+               cycles_exact, compared,
+               compared != 0u ? (double)cycles_abs_error / (double)compared : 0.0,
+               (unsigned long long)cycles_max_error,
+               compared != 0u ? (double)ref_insn_cycles / (double)compared : 0.0);
+    } else {
+        printf("candidate %s insns %llu interpreted %llu\n", argv[3],
+               (unsigned long long)g_insns, (unsigned long long)g_stepped);
+    }
     printf("captures %zu unsupported %zu different %zu\n", count, unsupported, different);
     return different > 0u ? 1 : 0;
 }

@@ -3,10 +3,14 @@
  * captures. Needs the cartridge; build with -DMDRT_TRACE_HOOK and without
  * translated code, so every instruction start passes the hook (replay.sh).
  *
- * Usage: replay_capture [--capture ADDR:EVERY:MAX FILE] RUN_MDRT_ARGS...
+ * Usage: replay_capture [--capture ADDR:EVERY:MAX[:r] FILE] RUN_MDRT_ARGS...
  *
  * Each time the PC reaches ADDR at an instruction start is one entry. Every
- * EVERYth entry, up to MAX, appends a replay_state_t to FILE.
+ * EVERYth entry, up to MAX, appends a replay_state_t to FILE. With ":r" the
+ * gaps between captures are pseudo-random, 1 to 2 * EVERY - 1 entries (a
+ * fixed seed, so a rerun captures the same entries): a fixed gap can fall
+ * in step with the order the game calls a routine in each frame and capture
+ * the same object again and again (EXP-0043).
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -24,6 +28,9 @@ static unsigned long g_cap_every;
 static unsigned long g_cap_max;
 static unsigned long g_cap_entries;
 static unsigned long g_cap_written;
+static unsigned long g_cap_next;
+static bool g_cap_random;
+static uint64_t g_cap_seed = 0x43u;
 static bool g_cap_failed;
 
 void mdrt_trace_insn(const m68k_t *cpu) {
@@ -32,8 +39,15 @@ void mdrt_trace_insn(const m68k_t *cpu) {
         return;
     }
     g_cap_entries++;
-    if (g_cap_entries % g_cap_every != 0u || g_cap_written >= g_cap_max || g_cap_failed) {
+    if (g_cap_entries != g_cap_next || g_cap_written >= g_cap_max || g_cap_failed) {
         return;
+    }
+    if (g_cap_random) {
+        /* 1 to 2 * EVERY - 1 entries to the next capture, EVERY on average. */
+        g_cap_seed = g_cap_seed * 6364136223846793005ull + 1442695040888963407ull;
+        g_cap_next += 1u + (unsigned long)((g_cap_seed >> 33) % (2u * g_cap_every - 1u));
+    } else {
+        g_cap_next += g_cap_every;
     }
     static replay_state_t st;
     st.frame = g_trace_frame;
@@ -63,10 +77,16 @@ static bool parse_capture(const char *spec) {
     }
     p = end + 1;
     g_cap_max = strtoul(p, &end, 10);
-    if (end == p || *end != '\0' || errno != 0) {
+    if (end == p || errno != 0) {
+        return false;
+    }
+    if (strcmp(end, ":r") == 0) {
+        g_cap_random = true;
+    } else if (*end != '\0') {
         return false;
     }
     g_cap_addr = (uint32_t)addr;
+    g_cap_next = g_cap_every;
     return true;
 }
 
@@ -74,7 +94,7 @@ int main(int argc, char **argv) {
     const char *path = NULL;
     if (argc > 3 && strcmp(argv[1], "--capture") == 0) {
         if (!parse_capture(argv[2])) {
-            fprintf(stderr, "Invalid capture spec (hex ADDR:EVERY:MAX): %s\n", argv[2]);
+            fprintf(stderr, "Invalid capture spec (hex ADDR:EVERY:MAX[:r]): %s\n", argv[2]);
             return EXIT_FAILURE;
         }
         path = argv[3];
@@ -87,7 +107,7 @@ int main(int argc, char **argv) {
         argc -= 3;
         argv += 3;
     } else if (argc > 1 && strcmp(argv[1], "--capture") == 0) {
-        fprintf(stderr, "Usage: %s [--capture ADDR:EVERY:MAX FILE] RUN_MDRT_ARGS...\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--capture ADDR:EVERY:MAX[:r] FILE] RUN_MDRT_ARGS...\n", argv[0]);
         return EXIT_FAILURE;
     }
     int rc = run_mdrt_main(argc, argv);

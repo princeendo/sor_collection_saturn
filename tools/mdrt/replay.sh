@@ -1,13 +1,25 @@
 #!/bin/sh
-# Function replay harness (EXP-0036). Needs the cartridge. Generate the
-# translated code, build the capture runner and the replay tool, capture
-# entries to the routine at ADDR (hex) on the 2,580-frame USA route (the
-# route_parity.sh --combat route), and replay them against both candidates.
-# Exit 0 when candidate aot shows no difference and candidate fault does.
+# Function replay harness (EXP-0036, EXP-0043). Needs the cartridge. Build
+# the capture runner and the replay tool, capture entries to the routine at
+# ADDR (hex) on a route, and replay them against each candidate.
 #
 # Usage: tools/mdrt/replay.sh ADDR OUT_DIR
-# Environment: REPLAY_EVERY (default 1) and REPLAY_MAX (default 256) set the
-# capture spacing and count; each capture is about 64 KiB.
+#
+# Environment:
+#   ROM         cartridge (default: the first game's World cartridge)
+#   ROUTE       route spans (default: the 2,580-frame USA route of
+#               route_parity.sh --combat)
+#   CANDIDATES  candidates to replay (default "aot fault"):
+#                 aot     translated code; must show no difference
+#                 fault   aot with a flipped work RAM byte; must differ
+#                 native  the second game's native routine for ADDR
+#                         (src/native/sor2); must show no difference
+#                 mutant  native built with SOR2_MUTANT (a broken copy of
+#                         020D0E); must differ (use with ADDR 20D0E)
+#   REPLAY_EVERY (default 1) and REPLAY_MAX (default 256) set the capture
+#   spacing and count; each capture is about 64 KiB. REPLAY_RANDOM=1 makes
+#   the gaps pseudo-random around REPLAY_EVERY (replay_capture.c).
+# Exit 0 when every candidate gives its expected result.
 set -eu
 
 if [ "$#" -ne 2 ]; then
@@ -18,33 +30,68 @@ addr=$1
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 mkdir -p "$2"
 out_dir=$(CDPATH='' cd -- "$2" && pwd)
-rom="$repo_dir/local/inputs/streets-of-rage-world.gen"
-route="360:- 12:S 90:- 12:S 90:- 12:S 90:- 12:S 420:- 60:R 60:- 12:S 420:- 60:R 60:- 90:R 60:-"
-route="$route 180:R 120:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB"
+rom=${ROM:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
+default_route="360:- 12:S 90:- 12:S 90:- 12:S 90:- 12:S 420:- 60:R 60:- 12:S 420:- 60:R 60:- 90:R 60:-"
+default_route="$default_route 180:R 120:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB"
+route=${ROUTE:-$default_route}
+candidates=${CANDIDATES:-aot fault}
 srcs="src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
+native_srcs="src/native/sor2/sor2_natives.c src/native/sor2/sor2_020d0e.c src/native/sor2/sor2_020df4.c"
+native_srcs="$native_srcs src/native/sor2/sor2_021dd8.c src/native/sor2/sor2_021e98.c src/native/sor2/sor2_021f6a.c"
 cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt -Itools/mdrt"
+native_flags="-DREPLAY_NO_AOT -DMDRT_NATIVE_SOR2 -Isrc/native"
 
 cd "$repo_dir"
-"$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp "$rom" "$out_dir/aot_gen.c" \
-    --max-insns "${AOT_MAX_INSNS:-6000}" --profile saturn/port/sor1_aot_profile.txt >/dev/null
 # shellcheck disable=SC2086
 clang $cflags -DMDRT_TRACE_HOOK tools/mdrt/replay_capture.c $srcs -o "$out_dir/capture"
-# shellcheck disable=SC2086
-clang $cflags tools/mdrt/replay_run.c $srcs "$out_dir/aot_gen.c" -o "$out_dir/replay_run"
+for kind in $candidates; do
+    case $kind in
+    aot | fault)
+        if ! [ -x "$out_dir/replay_run" ]; then
+            "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp "$rom" "$out_dir/aot_gen.c" \
+                --max-insns "${AOT_MAX_INSNS:-6000}" --profile saturn/port/sor1_aot_profile.txt >/dev/null
+            # shellcheck disable=SC2086
+            clang $cflags tools/mdrt/replay_run.c $srcs "$out_dir/aot_gen.c" -o "$out_dir/replay_run"
+        fi
+        ;;
+    native)
+        # shellcheck disable=SC2086
+        clang $cflags $native_flags tools/mdrt/replay_run.c src/mdrt/m68k.c $native_srcs \
+            -o "$out_dir/replay_native"
+        ;;
+    mutant)
+        # shellcheck disable=SC2086
+        clang $cflags $native_flags -DSOR2_MUTANT tools/mdrt/replay_run.c src/mdrt/m68k.c $native_srcs \
+            -o "$out_dir/replay_mutant"
+        ;;
+    *)
+        printf 'Unknown candidate: %s\n' "$kind" >&2
+        exit 2
+        ;;
+    esac
+done
 
 rm -rf "$out_dir/capture-run"
 # shellcheck disable=SC2086
-"$out_dir/capture" --capture "$addr:${REPLAY_EVERY:-1}:${REPLAY_MAX:-256}" \
+"$out_dir/capture" --capture "$addr:${REPLAY_EVERY:-1}:${REPLAY_MAX:-256}${REPLAY_RANDOM:+:r}" \
     "$out_dir/captures.bin" ntsc-u "$rom" "$out_dir/capture-run" $route > "$out_dir/capture.out"
 cat "$out_dir/capture.out"
+rm -rf "$out_dir/capture-run"
 
 status=0
-for kind in aot fault; do
+for kind in $candidates; do
+    case $kind in
+    aot | fault) tool="$out_dir/replay_run" arg=$kind want=0 ;;
+    native) tool="$out_dir/replay_native" arg=native want=0 ;;
+    mutant) tool="$out_dir/replay_mutant" arg=native want=1 ;;
+    esac
+    if [ "$kind" = fault ]; then want=1; fi
     rc=0
-    "$out_dir/replay_run" "$rom" "$out_dir/captures.bin" "$kind" > "$out_dir/$kind.txt" || rc=$?
-    cat "$out_dir/$kind.txt"
-    echo "$kind exit $rc"
-    if [ "$kind" = aot ] && [ "$rc" -ne 0 ]; then status=1; fi
-    if [ "$kind" = fault ] && [ "$rc" -ne 1 ]; then status=1; fi
+    "$tool" "$rom" "$out_dir/captures.bin" "$arg" > "$out_dir/$kind.txt" || rc=$?
+    # Differences are listed one per line; show the summary and the first few.
+    grep -v '^capture [0-9]' "$out_dir/$kind.txt" || true
+    grep '^capture [0-9]' "$out_dir/$kind.txt" | head -5 || true
+    echo "$kind exit $rc (expected $want)"
+    if [ "$rc" -ne "$want" ]; then status=1; fi
 done
 exit "$status"

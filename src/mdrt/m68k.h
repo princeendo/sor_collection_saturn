@@ -72,6 +72,36 @@ enum { M68K_BULK_PERIOD = 128 }; /* instruction cycles per 2-cycle delay; Task 5
 typedef struct m68k_s m68k_t;
 typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
 
+/*
+ * Native routines (EXP-0043, the native rewrite). A native routine replaces
+ * the 68000 routine at `pc`: it reads its arguments from the registers in
+ * `cpu`, works on the game's memory, leaves the registers its callers read
+ * and returns the emulated cycles to charge for the routine body (without
+ * the call and the RTS).
+ *
+ * When the interpreter executes a BSR or JSR whose target is in the table,
+ * it does not push a return address or branch: it calls the routine and
+ * continues at the instruction after the call, charging the call
+ * instruction's cycles, the routine's cycles and an RTS (16). In exact
+ * timing the bus refreshes due inside the routine body are charged as well
+ * (2 cycles each, as if each fell on an instruction start). Entries reached
+ * any other way (JMP, a branch, falling through, an RTS) run on the
+ * interpreter as before. Translated code (MDRT_ENABLE_AOT) does not consult
+ * the table yet: it runs its own BSR and JSR.
+ *
+ * scratch_d and scratch_a (bit n: Dn or An) name the registers the routine
+ * leaves with values other than the original's because no caller reads
+ * them. The runtime ignores them; the replay harness (tools/mdrt) does not
+ * compare them.
+ */
+typedef uint32_t (*m68k_native_fn)(m68k_t *cpu);
+typedef struct {
+    uint32_t pc;
+    m68k_native_fn fn;
+    uint8_t scratch_d;
+    uint8_t scratch_a;
+} m68k_native_entry_t;
+
 struct m68k_s {
     uint32_t d[8];
     uint32_t a[8];
@@ -212,6 +242,13 @@ struct m68k_s {
     uint32_t aot_insn_index;
     /* Idle-loop fast-forwards the interpreter has taken (not in trace builds). */
     uint64_t idle_skips_total;
+    /*
+     * Native routines (m68k_set_natives), ascending by pc, or NULL. Kept by
+     * m68k_reset. native_calls_total counts the calls the interpreter made.
+     */
+    const m68k_native_entry_t *natives;
+    uint32_t native_count;
+    uint64_t native_calls_total;
 };
 
 void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);
@@ -251,6 +288,14 @@ bool m68k_is_test_point(uint16_t op);
  * zero count: none.
  */
 void m68k_set_test_points(m68k_t *cpu, const uint32_t *points, uint32_t count);
+/*
+ * Install native routines: `table` holds `count` entries sorted by ascending
+ * pc (24-bit addresses) and must outlive the CPU. NULL or a zero count
+ * removes them. With none installed, behaviour and timing are unchanged.
+ */
+void m68k_set_natives(m68k_t *cpu, const m68k_native_entry_t *table, uint32_t count);
+/* The native routine for a 68000 entry address, or NULL. */
+m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc);
 
 static inline uint64_t m68k_now(const m68k_t *cpu) {
     return cpu->cycles + cpu->io_cycles;

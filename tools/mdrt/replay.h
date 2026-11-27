@@ -2,7 +2,9 @@
  * Function replay harness (EXP-0036). A capture is the CPU state and work RAM
  * at the entry of one call to a 68000 routine. The reference replays it on
  * the interpreter; a candidate replays it its own way. Both must end with the
- * same registers, work RAM, cycle count and bus writes.
+ * same registers, work RAM, cycle count and bus writes. A native routine
+ * (EXP-0043) is held to less: SR, cycles and its scratch registers are not
+ * compared.
  *
  * Capture files are a sequence of replay_state_t records in host byte order;
  * wram holds 68000 work RAM ($FF0000-$FFFFFF) in bus order.
@@ -30,6 +32,7 @@ typedef struct { uint32_t addr; uint32_t value; uint8_t size; } replay_write_t;
 typedef struct {
     replay_state_t end;               /* state at return */
     uint64_t cycles;                  /* from entry to return */
+    uint64_t delay_cycles;            /* of those, bus refresh delays */
     uint32_t write_count;             /* bus writes outside work RAM, in order */
     replay_write_t writes[4096];
     bool supported;                   /* false: did not return to its caller */

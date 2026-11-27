@@ -1,0 +1,282 @@
+/*
+ * Native routine hooks (EXP-0043): the interpreter's BSR/JSR dispatch to
+ * m68k_set_natives tables, its timing, and the src/native memory accessors.
+ * Synthetic ROM and work RAM only.
+ */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "../../src/native/native.h"
+
+enum { ROM_SIZE = 0x1000u, ENTRY = 0x100u, ROUTINE = 0x200u, OTHER = 0x300u, STACK = 0xFFFF00u };
+
+static uint8_t g_rom[ROM_SIZE];
+static uint8_t g_wram[0x10000];
+static uint32_t g_dev_addr;
+static uint32_t g_dev_value;
+static unsigned g_dev_writes;
+static unsigned g_dev_reads;
+static unsigned g_calls;
+
+static uint8_t dev_read8(void *ctx, uint32_t addr) {
+    (void)ctx;
+    g_dev_reads++;
+    g_dev_addr = addr;
+    return 0x5Au;
+}
+static uint16_t dev_read16(void *ctx, uint32_t addr) {
+    (void)ctx;
+    g_dev_reads++;
+    g_dev_addr = addr;
+    return 0x1357u;
+}
+static uint32_t dev_read32(void *ctx, uint32_t addr) {
+    (void)ctx;
+    g_dev_reads++;
+    g_dev_addr = addr;
+    return 0x2468ACE0u;
+}
+static void dev_write8(void *ctx, uint32_t addr, uint8_t v) {
+    (void)ctx;
+    g_dev_writes++;
+    g_dev_addr = addr;
+    g_dev_value = v;
+}
+static void dev_write16(void *ctx, uint32_t addr, uint16_t v) {
+    (void)ctx;
+    g_dev_writes++;
+    g_dev_addr = addr;
+    g_dev_value = v;
+}
+static void dev_write32(void *ctx, uint32_t addr, uint32_t v) {
+    (void)ctx;
+    g_dev_writes++;
+    g_dev_addr = addr;
+    g_dev_value = v;
+}
+
+static void put16(uint8_t *p, uint16_t v) {
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+
+/* A routine that sets D0.W and returns a 40-cycle body. */
+static uint32_t native_set_d0(m68k_t *cpu) {
+    g_calls++;
+    cpu->d[0] = (cpu->d[0] & 0xFFFF0000u) | 0x1234u;
+    return 40u;
+}
+static uint32_t native_long(m68k_t *cpu) {
+    (void)cpu;
+    g_calls++;
+    return 300u;
+}
+static uint32_t native_other(m68k_t *cpu) {
+    (void)cpu;
+    return 1u;
+}
+
+static const m68k_native_entry_t k_table[] = {
+    { 0x080u, native_other, 0u, 0u },
+    { ROUTINE, native_set_d0, 0x01u, 0u },
+    { 0x280u, native_other, 0u, 0u },
+};
+static const m68k_native_entry_t k_long[] = { { ROUTINE, native_long, 0u, 0u } };
+
+/* CPU at ENTRY in supervisor mode, A7 = STACK, no refresh. */
+static void setup(m68k_t *cpu, const uint16_t *code, size_t words) {
+    memset(g_rom, 0, sizeof(g_rom));
+    memset(g_wram, 0, sizeof(g_wram));
+    for (size_t i = 0; i < words; i++) {
+        put16(g_rom + ENTRY + 2u * i, code[i]);
+    }
+    put16(g_rom + ROUTINE, 0x4E75u); /* RTS, for the interpreted path */
+    m68k_bus_t bus = { 0 };
+    bus.read8 = dev_read8;
+    bus.read16 = dev_read16;
+    bus.read32 = dev_read32;
+    bus.write8 = dev_write8;
+    bus.write16 = dev_write16;
+    bus.write32 = dev_write32;
+    bus.fast_rom = g_rom;
+    bus.fast_rom_size = ROM_SIZE;
+    bus.fast_wram = g_wram;
+    m68k_init(cpu, &bus);
+    cpu->sr = 0x2700u;
+    cpu->a[7] = STACK;
+    cpu->ssp = STACK;
+    cpu->pc = ENTRY;
+    cpu->irq_on_run_only = true;
+    g_calls = 0u;
+    g_dev_reads = 0u;
+    g_dev_writes = 0u;
+}
+
+static void test_lookup(void) {
+    m68k_t cpu;
+    setup(&cpu, NULL, 0u);
+    assert(m68k_native_at(&cpu, ROUTINE) == NULL);
+    m68k_set_natives(&cpu, k_table, 3u);
+    assert(m68k_native_at(&cpu, 0x080u) == native_other);
+    assert(m68k_native_at(&cpu, ROUTINE) == native_set_d0);
+    assert(m68k_native_at(&cpu, 0xFF000000u | ROUTINE) == native_set_d0); /* 24-bit */
+    assert(m68k_native_at(&cpu, 0x280u) == native_other);
+    assert(m68k_native_at(&cpu, 0x282u) == NULL);
+    assert(m68k_native_at(&cpu, 0x000u) == NULL);
+    m68k_set_natives(&cpu, k_table, 0u);
+    assert(cpu.natives == NULL && m68k_native_at(&cpu, ROUTINE) == NULL);
+}
+
+static void test_bsr_calls_native(void) {
+    /* BSR.W ROUTINE; NOP */
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u), 0x4E71u };
+    m68k_t cpu;
+    setup(&cpu, code, 3u);
+    m68k_set_natives(&cpu, k_table, 3u);
+    cpu.d[0] = 0xABCD0000u;
+    const uint32_t cyc = m68k_step(&cpu);
+    assert(g_calls == 1u && cpu.native_calls_total == 1u);
+    assert(cpu.pc == ENTRY + 4u);           /* continues after the call */
+    assert(cpu.a[7] == STACK);              /* nothing pushed */
+    assert(g_wram[0xFEFC] == 0u && g_wram[0xFEFF] == 0u);
+    assert(cpu.d[0] == 0xABCD1234u);
+    assert(cyc == 18u + 40u + 16u && cpu.cycles == 74u);
+    assert(cpu.instructions == 1u);
+    (void)m68k_step(&cpu);                  /* the NOP after it */
+    assert(cpu.pc == ENTRY + 6u);
+}
+
+static void test_bsr_short_and_jsr(void) {
+    /* BSR.S ROUTINE from ROUTINE - $40: displacement $3E. */
+    m68k_t cpu;
+    setup(&cpu, NULL, 0u);
+    m68k_set_natives(&cpu, k_table, 3u);
+    put16(g_rom + ROUTINE - 0x40u, 0x613Eu);
+    cpu.pc = ROUTINE - 0x40u;
+    assert(m68k_step(&cpu) == 18u + 40u + 16u);
+    assert(cpu.pc == ROUTINE - 0x3Eu && cpu.a[7] == STACK && g_calls == 1u);
+
+    /* JSR ROUTINE (absolute long): 20 cycles */
+    static const uint16_t jsr[] = { 0x4EB9u, 0x0000u, ROUTINE };
+    setup(&cpu, jsr, 3u);
+    m68k_set_natives(&cpu, k_table, 3u);
+    assert(m68k_step(&cpu) == 20u + 40u + 16u);
+    assert(cpu.pc == ENTRY + 6u && cpu.a[7] == STACK && g_calls == 1u);
+
+    /* JSR (A0): 16 cycles */
+    static const uint16_t jsr_a0[] = { 0x4E90u };
+    setup(&cpu, jsr_a0, 1u);
+    m68k_set_natives(&cpu, k_table, 3u);
+    cpu.a[0] = ROUTINE;
+    assert(m68k_step(&cpu) == 16u + 40u + 16u);
+    assert(cpu.pc == ENTRY + 2u && g_calls == 1u);
+}
+
+static void test_without_table_or_entry(void) {
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u) };
+    m68k_t cpu;
+    /* No table: an ordinary BSR. */
+    setup(&cpu, code, 2u);
+    assert(m68k_step(&cpu) == 18u);
+    assert(cpu.pc == ROUTINE && cpu.a[7] == STACK - 4u);
+    assert(g_wram[0xFEFE] == 0x01u && g_wram[0xFEFF] == 0x04u); /* return address $104 */
+    (void)m68k_step(&cpu); /* RTS */
+    assert(cpu.pc == ENTRY + 4u && cpu.cycles == 34u);
+    /* A table without the target: an ordinary BSR. */
+    setup(&cpu, code, 2u);
+    m68k_set_natives(&cpu, k_long, 0u);
+    m68k_set_natives(&cpu, &k_table[2], 1u);
+    assert(m68k_step(&cpu) == 18u && cpu.pc == ROUTINE && g_calls == 0u);
+    /* JMP to a hooked entry runs it on the interpreter. */
+    static const uint16_t jmp[] = { 0x4EF9u, 0x0000u, ROUTINE };
+    setup(&cpu, jmp, 3u);
+    m68k_set_natives(&cpu, k_table, 3u);
+    (void)m68k_step(&cpu);
+    assert(cpu.pc == ROUTINE && g_calls == 0u);
+    /* m68k_reset keeps the table. */
+    put16(g_rom + 4u, ENTRY);
+    m68k_reset(&cpu);
+    assert(cpu.natives == k_table && cpu.native_count == 3u);
+}
+
+static void test_refresh_inside_the_routine(void) {
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u) };
+    m68k_t cpu;
+    setup(&cpu, code, 2u);
+    m68k_set_natives(&cpu, k_long, 1u);
+    cpu.refresh_period = 128u;
+    cpu.refresh_at = 128u;
+    /* 18 + 300 + 16 = 334 cycles; refreshes due at 128 and 256 add 2 each. */
+    assert(m68k_step(&cpu) == 334u);
+    assert(cpu.cycles == 338u && cpu.delay_cycles_total == 4u);
+    assert(cpu.refresh_at == 384u);
+}
+
+static void test_accessors(void) {
+    m68k_t cpu;
+    setup(&cpu, NULL, 0u);
+    put16(g_wram + 0x1234u, 0xBEEFu);
+    put16(g_rom + 0x400u, 0x0123u);
+    put16(g_rom + 0x402u, 0x4567u);
+    assert(nat_r16(&cpu, 0xFF1234u) == 0xBEEFu);
+    assert(nat_r16(&cpu, 0xFFFF1234u) == 0xBEEFu);     /* 24-bit addresses */
+    assert(nat_r16(&cpu, 0xE01234u) == 0xBEEFu);       /* mirror */
+    assert(nat_r8(&cpu, 0xFF1235u) == 0xEFu);
+    assert(nat_r32(&cpu, 0x400u) == 0x01234567u);
+    assert(g_dev_reads == 0u);
+    assert(nat_r16(&cpu, 0xC00004u) == 0x1357u && g_dev_reads == 1u && g_dev_addr == 0xC00004u);
+    assert(nat_r8(&cpu, 0xA10001u) == 0x5Au && g_dev_reads == 2u);
+    assert(nat_r32(&cpu, 0x2000u) == 0x2468ACE0u && g_dev_reads == 3u); /* past the ROM */
+    nat_w32(&cpu, 0xFF2000u, 0x11223344u);
+    assert(g_wram[0x2000] == 0x11u && g_wram[0x2003] == 0x44u);
+    nat_w16(&cpu, 0xFF2000u, 0xA1B2u);
+    assert(nat_r32(&cpu, 0xFF2000u) == 0xA1B23344u);
+    nat_w8(&cpu, 0xFF2003u, 0x99u);
+    assert(nat_r16(&cpu, 0xFF2002u) == 0x3399u);
+    assert(g_dev_writes == 0u);
+    nat_w16(&cpu, 0xC00000u, 0x8F02u);
+    assert(g_dev_writes == 1u && g_dev_addr == 0xC00000u && g_dev_value == 0x8F02u);
+    nat_w8(&cpu, 0x000100u, 0x12u); /* a ROM write goes to the bus */
+    assert(g_dev_writes == 2u && g_rom[0x100] == 0u);
+    /* A long at the end of work RAM wraps within it, as in the interpreter. */
+    nat_w32(&cpu, 0xFFFFFEu, 0xCAFEF00Du);
+    assert(g_wram[0xFFFE] == 0xCAu && g_wram[0xFFFF] == 0xFEu);
+    assert(g_wram[0x0000] == 0xF0u && g_wram[0x0001] == 0x0Du);
+    assert(nat_r32(&cpu, 0xFFFFFEu) == 0xCAFEF00Du);
+
+    uint8_t *ram = nat_wram(&cpu);
+    assert(nat_ram_r16(ram, 0xFFFF1234u) == 0xBEEFu);
+    nat_ram_w16(ram, 0xFFFFEC80u, 0x0102u);
+    nat_ram_w32(ram, 0xFFEC84u, 0x03040506u);
+    nat_ram_w8(ram, 0xEC88u, 0x07u);
+    assert(nat_ram_r16(ram, 0xFFEC80u) == 0x0102u && nat_ram_r32(ram, 0xFFEC84u) == 0x03040506u);
+    assert(nat_ram_r8(ram, 0xFFEC88u) == 0x07u);
+    assert(nat_in_wram(0xFFFFEF00u) && nat_in_wram(0xE00000u) && !nat_in_wram(0xC00000u));
+
+    assert(nat_host(&cpu, 0x400u, 4u) == g_rom + 0x400u);
+    assert(nat_host(&cpu, ROM_SIZE - 2u, 2u) == g_rom + ROM_SIZE - 2u);
+    assert(nat_host(&cpu, ROM_SIZE - 2u, 3u) == NULL);
+    assert(nat_host(&cpu, 0xFFFFF0u, 16u) == g_wram + 0xFFF0u);
+    assert(nat_host(&cpu, 0xFFFFF0u, 17u) == NULL);
+    assert(nat_host(&cpu, 0xC00000u, 2u) == NULL);
+
+    assert(nat_sx16(0x8000u) == 0xFFFF8000u && nat_sx16(0x7FFFu) == 0x7FFFu);
+    cpu.d[3] = 0x12345678u;
+    nat_set_dw(&cpu, 3u, 0xABCDu);
+    assert(cpu.d[3] == 0x1234ABCDu && nat_dw(&cpu, 3u) == 0xABCDu);
+
+    cpu.pc = 0x1234u;
+    assert(nat_fault(&cpu) == 0u && cpu.faulted && cpu.fault_pc == 0x1234u);
+}
+
+int main(void) {
+    test_lookup();
+    test_bsr_calls_native();
+    test_bsr_short_and_jsr();
+    test_without_table_or_entry();
+    test_refresh_inside_the_routine();
+    test_accessors();
+    puts("test_native: ok");
+    return 0;
+}

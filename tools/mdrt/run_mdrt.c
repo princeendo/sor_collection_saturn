@@ -17,6 +17,10 @@ extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 /* The m68k_timing_t mode the translated code was generated for (EXP-0035). */
 extern const uint8_t m68k_aot_timing;
 #endif
+#ifdef MDRT_NATIVE_SOR2
+/* The second game's native routines (src/native/sor2, EXP-0043). */
+#include "../../src/native/sor2/sor2.h"
+#endif
 #ifdef MDRT_TEST_POINTS
 /*
  * Static test points for transfer timing (EXP-0035): a C file written by
@@ -297,9 +301,25 @@ main(int argc, char **argv)
     m68k_timing_t timing = M68K_TIMING_EXACT;
     const char *timing_name = "exact";
     bool cpu_trace = false;
+    const char *wram_hash_path = NULL;
+    const char *natives_name = NULL;
+    /* Work RAM offset of the lowest stack address (--wram-hash); 0x10000: none. */
+    uint32_t stack_floor = 0x10000u;
     for (;;) {
         if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
             wram_trace_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--wram-hash") == 0) {
+            wram_hash_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--stack-floor") == 0) {
+            stack_floor = (uint32_t)strtoul(argv[2], NULL, 16) & 0xFFFFu;
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--natives") == 0) {
+            natives_name = argv[2];
             argc -= 2;
             argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--dac-log") == 0) {
@@ -355,7 +375,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-hash FILE [--stack-floor HEX]] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -365,6 +385,26 @@ main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 #endif
+
+    if (natives_name != NULL) {
+#ifdef MDRT_NATIVE_SOR2
+        if (strcmp(natives_name, "sor2") != 0) {
+            fprintf(stderr, "--natives takes sor2\n");
+            return EXIT_FAILURE;
+        }
+#else
+        fputs("--natives needs a -DMDRT_NATIVE_SOR2 build\n", stderr);
+        return EXIT_FAILURE;
+#endif
+    }
+    FILE *wram_hash = NULL;
+    if (wram_hash_path != NULL) {
+        wram_hash = fopen(wram_hash_path, "w");
+        if (wram_hash == NULL) {
+            perror(wram_hash_path);
+            return EXIT_FAILURE;
+        }
+    }
 
     bool is_japan = strcmp(argv[1], "ntsc-j") == 0;
     const char *rom_path = argv[2];
@@ -381,7 +421,8 @@ main(int argc, char **argv)
         }
         /* Per-frame event counts for cost attribution (EXP-0025). */
         fputs("frame,insns,cycles,runs,aot_calls,idle_calls,step_calls,irqs,"
-              "aot_insns,idle_insns,step_insns,vdp_data,vdp_ctrl,vdp_active,dma_bytes\n", frame_stats);
+              "aot_insns,idle_insns,step_insns,vdp_data,vdp_ctrl,vdp_active,dma_bytes,"
+              "native_calls\n", frame_stats);
 #else
         fputs("--frame-stats needs a -DMDRT_PROFILE build\n", stderr);
         return EXIT_FAILURE;
@@ -484,6 +525,11 @@ main(int argc, char **argv)
 #ifdef MDRT_ENABLE_AOT
     m68k_set_aot(&sys->cpu, m68k_aot_run);
 #endif
+#ifdef MDRT_NATIVE_SOR2
+    if (natives_name != NULL) {
+        m68k_set_natives(&sys->cpu, sor2_natives, sor2_native_count);
+    }
+#endif
 
     unsigned frame = 0;
     bool ok = true;
@@ -509,6 +555,7 @@ main(int argc, char **argv)
             const uint64_t insns0 = sys->cpu.instructions;
             const uint64_t cycles0 = sys->cpu.cycles;
             const uint64_t dma0 = sys->vdp.dma_bytes_total;
+            const uint64_t native0 = sys->cpu.native_calls_total;
 #endif
             const uint64_t delay0 = sys->cpu.delay_cycles_total;
             const uint64_t insn_cyc0 = sys->cpu.insn_cycles_total;
@@ -523,7 +570,7 @@ main(int argc, char **argv)
             }
 #ifdef MDRT_PROFILE
             if (frame_stats != NULL) {
-                fprintf(frame_stats, "%u,%llu,%llu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%llu\n",
+                fprintf(frame_stats, "%u,%llu,%llu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%llu,%llu\n",
                     frame,
                     (unsigned long long)(sys->cpu.instructions - insns0),
                     (unsigned long long)(sys->cpu.cycles - cycles0),
@@ -538,7 +585,8 @@ main(int argc, char **argv)
                     (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_DATA] - prof0.events[MDRT_EV_VDP_DATA]),
                     (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_CTRL] - prof0.events[MDRT_EV_VDP_CTRL]),
                     (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_ACTIVE] - prof0.events[MDRT_EV_VDP_ACTIVE]),
-                    (unsigned long long)(sys->vdp.dma_bytes_total - dma0));
+                    (unsigned long long)(sys->vdp.dma_bytes_total - dma0),
+                    (unsigned long long)(sys->cpu.native_calls_total - native0));
             }
 #endif
             if (sys->cpu.faulted) {
@@ -578,6 +626,28 @@ main(int argc, char **argv)
                         fputc('\n', dac_log);
                     }
                 }
+            }
+            if (wram_hash != NULL) {
+                /*
+                 * One line per frame (EXP-0043): the frame and three FNV-1a
+                 * 64 hashes of work RAM: whole; live, with the dead stack
+                 * (from the --stack-floor offset up to A7) read as zero; and
+                 * data, with the whole stack area (from the floor up) read
+                 * as zero.
+                 */
+                const uint32_t sp = sys->cpu.a[7] & 0xFFFFu;
+                const bool in_stack = (sys->cpu.a[7] & 0xFF0000u) == 0xFF0000u && sp > stack_floor;
+                uint64_t h = UINT64_C(14695981039346656037);
+                uint64_t live = h;
+                uint64_t data = h;
+                for (size_t i = 0; i < MD_WRAM_SIZE; i++) {
+                    const bool dead = in_stack && i >= stack_floor && i < sp;
+                    h = (h ^ wram[i]) * UINT64_C(1099511628211);
+                    live = (live ^ (dead ? 0u : wram[i])) * UINT64_C(1099511628211);
+                    data = (data ^ (i >= stack_floor ? 0u : wram[i])) * UINT64_C(1099511628211);
+                }
+                fprintf(wram_hash, "%u %016llx %016llx %016llx\n", frame, (unsigned long long)h,
+                        (unsigned long long)live, (unsigned long long)data);
             }
             /* Append 64 KiB of 68000 work RAM in big-endian bus order. */
             if (wram_trace != NULL &&
@@ -635,6 +705,9 @@ main(int argc, char **argv)
                (unsigned long long)sys->cpu.irq_deferred_lost_total,
                (unsigned long long)sys->cpu.held_insns_total);
     }
+    if (natives_name != NULL) {
+        printf(", native_calls=%llu", (unsigned long long)sys->cpu.native_calls_total);
+    }
     printf("\n");
 
 #ifdef MDRT_PROFILE
@@ -658,6 +731,10 @@ main(int argc, char **argv)
     }
     if (dac_log != NULL && fclose(dac_log) != 0) {
         perror(dac_log_path);
+        ok = false;
+    }
+    if (wram_hash != NULL && fclose(wram_hash) != 0) {
+        perror(wram_hash_path);
         ok = false;
     }
     if (wram_trace != NULL && fclose(wram_trace) != 0) {

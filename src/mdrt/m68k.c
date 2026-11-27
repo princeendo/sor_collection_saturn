@@ -747,6 +747,43 @@ static uint32_t logic_time(uint8_t ea, m68k_size_t sz, bool to_ea) {
     return ((sz == SZ_L) ? alu_long_to_reg_base(ea) : 4u) + ea_time(ea, sz);
 }
 
+m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc) {
+    const uint32_t key = pc & 0x00FFFFFFu;
+    uint32_t lo = 0u;
+    uint32_t hi = cpu->native_count;
+    while (lo < hi) {
+        const uint32_t mid = lo + (hi - lo) / 2u;
+        const uint32_t at = cpu->natives[mid].pc;
+        if (at == key) return cpu->natives[mid].fn;
+        if (at < key) lo = mid + 1u;
+        else hi = mid;
+    }
+    return NULL;
+}
+
+/*
+ * A BSR or JSR to a native routine (see m68k_native_fn): run it in place of
+ * the call, the body and the RTS. call_cyc is the call instruction's own
+ * time; returns it plus the body's and the RTS's. Bus refreshes due inside
+ * that time are charged here as if each fell on an instruction start.
+ */
+static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc) {
+    cpu->native_calls_total++;
+    const uint32_t total = call_cyc + fn(cpu) + 16u;
+    if (cpu->refresh_period != 0u) {
+        const uint64_t start = cpu->cycles + cpu->io_cycles;
+        uint64_t end = start + total;
+        while (cpu->refresh_at < end) {
+            const uint64_t at = cpu->refresh_at > start ? cpu->refresh_at : start;
+            cpu->refresh_at = at + cpu->refresh_period;
+            cpu->cycles += 2u;
+            cpu->delay_cycles_total += 2u;
+            end += 2u;
+        }
+    }
+    return total;
+}
+
 static uint32_t exec_group0(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     /* MOVEP */
     if ((op & 0xF138u) == 0x0108u) {
@@ -1221,6 +1258,10 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
     if ((op & 0xFFC0u) == 0x4E80u) {
         ea_loc_t loc;
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_L, EA_CTRL, &loc)) return fault_op(cpu, op, op_pc);
+        if (cpu->natives != NULL) {
+            m68k_native_fn fn = m68k_native_at(cpu, loc.addr);
+            if (fn != NULL) return native_call(cpu, fn, ctrl_time((uint8_t)(op & 0x3Fu), CTRL_JSR));
+        }
         cpu->a[7] -= 4u;
         write32(cpu, cpu->a[7], cpu->pc);
         cpu->pc = loc.addr;
@@ -1294,6 +1335,10 @@ static uint32_t exec_group6(m68k_t *cpu, uint16_t op) {
         disp = (int16_t)fetch16(cpu);
     }
     if (cc == 1u) { /* BSR */
+        if (cpu->natives != NULL) {
+            m68k_native_fn fn = m68k_native_at(cpu, base_pc + (uint32_t)disp);
+            if (fn != NULL) return native_call(cpu, fn, 18u);
+        }
         cpu->a[7] -= 4u;
         write32(cpu, cpu->a[7], cpu->pc);
         cpu->pc = base_pc + (uint32_t)disp;
@@ -1646,7 +1691,11 @@ void m68k_reset(m68k_t *cpu) {
     uint8_t saved_timing = cpu->timing;
     const uint32_t *saved_test_points = cpu->test_points;
     uint32_t saved_test_point_count = cpu->test_point_count;
+    const m68k_native_entry_t *saved_natives = cpu->natives;
+    uint32_t saved_native_count = cpu->native_count;
     memset(cpu, 0, sizeof(*cpu));
+    cpu->natives = saved_natives;
+    cpu->native_count = saved_native_count;
     cpu->timing = saved_timing;
     cpu->test_points = saved_test_points;
     cpu->test_point_count = saved_test_point_count;
@@ -1766,6 +1815,11 @@ bool m68k_is_test_point(uint16_t op) {
 void m68k_set_test_points(m68k_t *cpu, const uint32_t *points, uint32_t count) {
     cpu->test_points = points;
     cpu->test_point_count = points != NULL ? count : 0u;
+}
+
+void m68k_set_natives(m68k_t *cpu, const m68k_native_entry_t *table, uint32_t count) {
+    cpu->natives = (table != NULL && count != 0u) ? table : NULL;
+    cpu->native_count = cpu->natives != NULL ? count : 0u;
 }
 
 /* Transfer mode: whether the boundary before the instruction at the PC is listed. */

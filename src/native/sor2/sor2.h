@@ -1,0 +1,59 @@
+/*
+ * Native routines for the second game (Streets of Rage 2, USA cartridge,
+ * SHA-256 4a314edb...1369b1), EXP-0043. Each routine replaces the 68000
+ * routine at the address in its name; see its file for what it does, its
+ * inputs and the registers it leaves.
+ *
+ * Work RAM the routines share (as far as the code shows):
+ *   $FFEC80  sprite buffer: 80 Mega Drive sprite table entries, 8 bytes each
+ *            (Y, size << 8 | link, tile attributes, X), filled in this order
+ *   $FFFC14  word: sprites in the buffer; the builders stop at $50
+ *   $FFFC1A  two camera records 8 bytes apart (bit 3 of an object's flags
+ *            selects one): X scroll at +0, Y scroll at +4
+ *   $FFFC3F  byte: nonzero while the game is paused (animation stops)
+ *   $FFFC5E  word: added to every sprite's tile attributes (priority)
+ *   $FFFC64  word: Y offset subtracted from scrolled objects
+ *   $FFFCE0  14 words: draw order, object offsets (+$24) sorted by depth
+ *   $FFEF00  8 objects of $100 bytes; $FFF700 6 objects of $80 bytes;
+ *            $FFFA00 and $FFFA60 small objects of $20 bytes
+ *
+ * Object fields used here (A5 is the object):
+ *   +$00 word  nonzero when the object is in use
+ *   +$02 word  X position; +$06 word Y position (screen units, see 020D0E)
+ *   +$0A word  tile attributes base (palette, pattern)
+ *   +$0C word  animation set (index into the table at $020EAC, even)
+ *   +$0E word  requested animation (bit 0 ignored); +$10 current animation
+ *   +$0F byte  bit 0: facing left (sprites mirrored)
+ *   +$12 long  current animation script; +$16 word frame timer;
+ *   +$18 word  frames left in the script; +$1A word script position;
+ *   +$1C word  offset of the current frame in the script
+ *   +$1E byte  flags: 0 last frame shown, 1 animation held, 2 scrolls with
+ *              the camera, 3 camera select, 4 visible, 5 script event
+ *              pending, 7 frames carry extra data
+ *   +$1F byte  (small objects) nonzero: not drawn by 020D0E's last pass
+ *   +$20/+$24  word  a second position (X, Y) used for the shadow (021E98)
+ *   +$3C long  pointer into the script past an event frame
+ *   +$49 byte  bit 1 cleared on a new frame; bit 3 effect sprite active
+ *   +$5E word  nonzero: draw the marker of 021DD8
+ *   +$6C/+$6D  bytes: effect sprite frame and lifetime (021E98)
+ *   +$6E/+$70  words: effect sprite X and Y offsets
+ *   +$B4 long  extra frame data (frames with flag 7)
+ * The names are guesses from use; the code is the authority.
+ */
+#ifndef NATIVE_SOR2_H
+#define NATIVE_SOR2_H
+
+#include <stdint.h>
+
+#include "m68k.h"
+
+uint32_t sor2_020d0e_build_sprites(m68k_t *cpu);
+uint32_t sor2_020df4_animate(m68k_t *cpu);
+uint32_t sor2_021dd8_marker_sprite(m68k_t *cpu);
+uint32_t sor2_021e98_effect_sprite(m68k_t *cpu);
+uint32_t sor2_021f6a_sort_draw_order(m68k_t *cpu);
+
+extern const m68k_native_entry_t sor2_natives[];
+extern const uint32_t sor2_native_count;
+
+#endif
