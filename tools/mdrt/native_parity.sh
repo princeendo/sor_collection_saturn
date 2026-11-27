@@ -1,35 +1,40 @@
 #!/bin/sh
 # Whole-route check for the second game's native routines (EXP-0043). Needs
-# the cartridge. Build the interpreter runner twice from the working tree:
-# plain, and with src/native/sor2 compiled in (-DMDRT_NATIVE_SOR2). Play the
-# route with the plain build, with the native build without its natives
-# (which must equal the plain run exactly) and with --natives sor2. Compare
-# the work RAM after every frame (a hash per frame) and the checkpoint
-# pictures (one PPM at the end of each route span), and print the first
-# differing frame or that there is none.
+# the cartridge. Builds the interpreter runner twice from the working tree:
+# plain, and with src/native/sor2 compiled in (-DMDRT_NATIVE_SOR2, with
+# NAT_CHECK_ALIGN so every native memory access is checked as a strict
+# big-endian target needs it). Plays the route with the plain build and with
+# the native build under --natives sor2, and compares every frame: work RAM
+# except the dead stack, and the picture rendered at the end of the frame.
 #
-# Work RAM is compared three ways: whole; live, with the dead stack read as
-# zero (from STACK_FLOOR up to A7 at the end of the frame); and outside the
-# stack area (below STACK_FLOOR). A native routine pushes no return address
-# and cannot be interrupted, so the bytes below the stack pointer differ
-# where an interrupt's stack frame landed (nothing reads them), and register
-# copies an interrupt saves above it can hold a native routine's scratch
-# registers. STACK_FLOOR (default FEC8) is the lowest stack address the
-# interpreter used on EXP-0042's route (EXP-0043).
+# The dead stack of a frame is the bytes from STACK_FLOOR up to, not
+# including, that run's A7 at the end of the frame; the live stack from A7
+# upward is compared. A differing frame is excused only when the plain run
+# was outside its wait loop at that frame's end (work in progress, which the
+# two runs, a few cycles apart, stop at different points) and the runs are
+# equal again, work RAM and picture, at the next frame where both are in the
+# wait loop. Anything else fails.
 #
-# A frame that differs outside the stack is listed with both runs' PC at the
-# end of the frame. When the plain run is not in its wait loop (IDLE_PCS,
-# default the second game's 001A4E 001A52) the frame ended with work in
-# progress, and the runs, a few cycles apart, stopped it at different
-# points; such a frame is "in progress", any other is a defect.
+# The plain run must also reproduce the totals this route gave before any
+# native hook existed (EXP-0042), the proof that the path without a table
+# is unchanged for this game.
 #
 # Usage: tools/mdrt/native_parity.sh OUT_DIR
-# Environment: ROM (default the second game's USA cartridge), ROUTE
-# (default EXP-0042's 9,300-frame route), STACK_FLOOR and IDLE_PCS. Exit 0
-# when the plain and off runs are identical, and the on run has the same
-# pictures, the same work RAM outside the stack at the last frame, and no
-# differing frame outside the stack that is not in progress.
+# Environment: ROM and ROUTE (defaults: the second game and EXP-0042's route;
+# with others, set the parameters below to match). Exit 0 when the check
+# passes.
 set -eu
+
+# Parameters of this game and route (the second game's USA cartridge, the
+# 9,300-frame route of EXP-0042):
+# - the wait loop of the main loop (TST.B $FC10 / BNE), PCs seen at a
+#   frame's end when the frame's work is done;
+IDLE_PCS=${IDLE_PCS:-"001A4E 001A52"}
+# - the lowest stack address the interpreter reached on the route (work RAM
+#   offset; a throwaway trace probe, EXP-0043);
+STACK_FLOOR=${STACK_FLOOR:-FEC8}
+# - the plain run's totals before any native hook (EXP-0042, commit eccb90c).
+EXPECT_PLAIN=${EXPECT_PLAIN:-"9300 frames, 102791254 insns, 1190347262 cycles,|vdp=F52AC1BE,"}
 
 if [ "$#" -ne 1 ]; then
     printf 'Usage: %s OUT_DIR\n' "$0" >&2
@@ -58,7 +63,7 @@ cd "$repo_dir"
 # shellcheck disable=SC2086
 clang $cflags $srcs -o "$out_dir/interp"
 # shellcheck disable=SC2086
-clang $cflags -DMDRT_NATIVE_SOR2 $srcs $native_srcs -o "$out_dir/native"
+clang $cflags -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN $srcs $native_srcs -o "$out_dir/native"
 
 play() { # NAME BINARY [OPTIONS...]
     name=$1
@@ -66,72 +71,69 @@ play() { # NAME BINARY [OPTIONS...]
     shift 2
     rm -rf "$out_dir/$name-run"
     # shellcheck disable=SC2086
-    "$out_dir/$bin" "$@" --cpu-trace --wram-hash "$out_dir/$name.wram" \
-        --stack-floor "${STACK_FLOOR:-FEC8}" ntsc-u "$rom" \
-        "$out_dir/$name-run" $ROUTE > "$out_dir/$name.out" 2> "$out_dir/$name.cpu"
+    "$out_dir/$bin" "$@" --no-ppm --frame-hash "$out_dir/$name.hash" --stack-floor "$STACK_FLOOR" \
+        ntsc-u "$rom" "$out_dir/$name-run" $ROUTE > "$out_dir/$name.out"
+    rm -rf "$out_dir/$name-run"
     printf '%s %s\n' "$name" "$(cat "$out_dir/$name.out")"
 }
-play interp interp
-play off native
-play on native --natives sor2
-
-# First frame where column COL (2 whole, 3 live, 4 data) of two hash files differs.
-first_diff() {
-    paste -d' ' "$1" "$2" | awk -v c="$3" '$1 != $5 || $c != $(c + 4) { print $1; exit }'
-}
-# Frames where column COL differs.
-count_diff() {
-    paste -d' ' "$1" "$2" | awk -v c="$3" '$c != $(c + 4) { n++ } END { print n + 0 }'
-}
-# First checkpoint picture that differs, by name, or nothing.
-first_ppm_diff() {
-    for f in "$out_dir/$1-run"/frame-*.ppm; do
-        g="$out_dir/$2-run/$(basename "$f")"
-        if ! cmp -s "$f" "$g"; then
-            basename "$f"
-            return 0
-        fi
-    done
-}
+play plain interp
+play native native --natives sor2
 
 status=0
-for pair in "interp off" "interp on"; do
-    set -- $pair
-    a="$out_dir/$1.wram"
-    b="$out_dir/$2.wram"
-    whole=$(first_diff "$a" "$b" 2)
-    live=$(first_diff "$a" "$b" 3)
-    data=$(first_diff "$a" "$b" 4)
-    ppm=$(first_ppm_diff "$1" "$2")
-    echo "$1 vs $2: first differing frame (frames differing):"
-    echo "  work RAM whole       ${whole:-none} ($(count_diff "$a" "$b" 2))"
-    echo "  live (dead stack 0)  ${live:-none} ($(count_diff "$a" "$b" 3))"
-    echo "  outside the stack    ${data:-none} ($(count_diff "$a" "$b" 4))"
-    echo "  checkpoint pictures  ${ppm:-none}"
-    if [ "$2" = off ] && [ -n "$whole$ppm" ]; then status=1; fi
-    if [ "$2" = on ] && [ -n "$ppm" ]; then status=1; fi
+summary=$(cat "$out_dir/plain.out")
+old_ifs=$IFS
+IFS='|'
+for want in $EXPECT_PLAIN; do
+    case $summary in
+    *"$want"*) ;;
+    *)
+        echo "FAIL: the plain run does not reproduce the pre-hook totals ($want)"
+        status=1
+        ;;
+    esac
 done
+IFS=$old_ifs
 
-# Frames differing outside the stack: frame, PC at the end of the frame in
-# each run, and whether the plain run was at its wait loop.
-idle_pcs=${IDLE_PCS:-001A4E 001A52}
-paste -d' ' "$out_dir/interp.wram" "$out_dir/on.wram" | awk '$4 != $8 { print $1 }' \
-    > "$out_dir/differing.txt"
-awk -v idle="$idle_pcs" '
+# Lines: frame pc a7 ram picture. Classify every frame.
+paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PCS" '
     BEGIN { n = split(idle, list, " "); for (i = 1; i <= n; i++) is_idle[list[i]] = 1 }
-    FILENAME == ARGV[1] { want[$1] = 1; next }
-    FILENAME == ARGV[2] && ($2 in want) { pc_a[$2] = $3; next }
-    FILENAME == ARGV[3] && ($2 in want) {
-        state = ($2 in pc_a && !(pc_a[$2] in is_idle)) ? "in progress" : "DEFECT"
-        printf "  frame %s: plain PC %s, native PC %s, %s\n", $2, pc_a[$2], $3, state
-    }' "$out_dir/differing.txt" "$out_dir/interp.cpu" "$out_dir/on.cpu" > "$out_dir/differing-pc.txt"
-cat "$out_dir/differing-pc.txt"
-if grep -q DEFECT "$out_dir/differing-pc.txt"; then status=1; fi
-if [ "$(tail -n 1 "$out_dir/interp.wram" | cut -d' ' -f4)" != \
-     "$(tail -n 1 "$out_dir/on.wram" | cut -d' ' -f4)" ]; then
-    echo "  the last frame differs outside the stack"
-    status=1
-fi
+    {
+        frame = $1
+        if ($6 != frame) { print "FAIL: frame numbers differ at line " NR; bad = 1; exit }
+        ram_diff = $4 != $9
+        pic_diff = $5 != $10
+        both_idle = ($2 in is_idle) && ($7 in is_idle)
+        if (open && both_idle) {
+            # The first frame since the stretch began where both are waiting.
+            if (ram_diff || pic_diff) {
+                printf "FAIL: frames %s-%s: not equal again at frame %s (both in the wait loop)\n", \
+                    start, last, frame
+                bad = 1
+            } else {
+                printf "  excused frames %s-%s: equal again at frame %s\n", start, last, frame
+            }
+            open = 0
+        }
+        if (ram_diff || pic_diff) {
+            if (!($2 in is_idle)) {
+                excused++
+                printf "  frame %s: plain PC %s, native PC %s, work RAM %s, picture %s\n", \
+                    frame, $2, $7, ram_diff ? "differs" : "equal", pic_diff ? "differs" : "equal"
+                if (!open) { open = 1; start = frame }
+                last = frame
+                if (pic_diff) pictures++
+            } else {
+                printf "FAIL: frame %s differs with the plain run in its wait loop (PC %s)\n", frame, $2
+                bad = 1
+            }
+        }
+    }
+    END {
+        if (open) { printf "FAIL: frames %s-%s never equal again\n", start, last; bad = 1 }
+        printf "frames compared %d, excused %d (picture differing in %d)\n", NR, excused, pictures
+        exit bad
+    }' > "$out_dir/compare.txt" || status=1
+cat "$out_dir/compare.txt"
 if [ "$status" -eq 0 ]; then
     echo "NATIVE PARITY OK"
 fi

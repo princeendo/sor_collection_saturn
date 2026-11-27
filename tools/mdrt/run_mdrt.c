@@ -301,19 +301,24 @@ main(int argc, char **argv)
     m68k_timing_t timing = M68K_TIMING_EXACT;
     const char *timing_name = "exact";
     bool cpu_trace = false;
-    const char *wram_hash_path = NULL;
+    const char *frame_hash_path = NULL;
     const char *natives_name = NULL;
-    /* Work RAM offset of the lowest stack address (--wram-hash); 0x10000: none. */
+    bool no_ppm = false;
+    /* Work RAM offset of the lowest stack address (--frame-hash); 0x10000: none. */
     uint32_t stack_floor = 0x10000u;
     for (;;) {
         if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
             wram_trace_path = argv[2];
             argc -= 2;
             argv += 2;
-        } else if (argc > 2 && strcmp(argv[1], "--wram-hash") == 0) {
-            wram_hash_path = argv[2];
+        } else if (argc > 2 && strcmp(argv[1], "--frame-hash") == 0) {
+            frame_hash_path = argv[2];
             argc -= 2;
             argv += 2;
+        } else if (argc > 1 && strcmp(argv[1], "--no-ppm") == 0) {
+            no_ppm = true;
+            argc -= 1;
+            argv += 1;
         } else if (argc > 2 && strcmp(argv[1], "--stack-floor") == 0) {
             stack_floor = (uint32_t)strtoul(argv[2], NULL, 16) & 0xFFFFu;
             argc -= 2;
@@ -375,7 +380,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-hash FILE [--stack-floor HEX]] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--frame-hash FILE [--stack-floor HEX]] [--no-ppm] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -397,11 +402,11 @@ main(int argc, char **argv)
         return EXIT_FAILURE;
 #endif
     }
-    FILE *wram_hash = NULL;
-    if (wram_hash_path != NULL) {
-        wram_hash = fopen(wram_hash_path, "w");
-        if (wram_hash == NULL) {
-            perror(wram_hash_path);
+    FILE *frame_hash = NULL;
+    if (frame_hash_path != NULL) {
+        frame_hash = fopen(frame_hash_path, "w");
+        if (frame_hash == NULL) {
+            perror(frame_hash_path);
             return EXIT_FAILURE;
         }
     }
@@ -627,27 +632,29 @@ main(int argc, char **argv)
                     }
                 }
             }
-            if (wram_hash != NULL) {
+            if (frame_hash != NULL) {
                 /*
-                 * One line per frame (EXP-0043): the frame and three FNV-1a
-                 * 64 hashes of work RAM: whole; live, with the dead stack
-                 * (from the --stack-floor offset up to A7) read as zero; and
-                 * data, with the whole stack area (from the floor up) read
-                 * as zero.
+                 * One line per frame (EXP-0043): frame, PC and A7 at the end
+                 * of the frame, the FNV-1a 64 of work RAM with the dead stack
+                 * (from the --stack-floor offset up to, not including, A7)
+                 * read as zero, and the FNV-1a 64 of the picture rendered now.
                  */
                 const uint32_t sp = sys->cpu.a[7] & 0xFFFFu;
                 const bool in_stack = (sys->cpu.a[7] & 0xFF0000u) == 0xFF0000u && sp > stack_floor;
-                uint64_t h = UINT64_C(14695981039346656037);
-                uint64_t live = h;
-                uint64_t data = h;
+                uint64_t live = UINT64_C(14695981039346656037);
                 for (size_t i = 0; i < MD_WRAM_SIZE; i++) {
                     const bool dead = in_stack && i >= stack_floor && i < sp;
-                    h = (h ^ wram[i]) * UINT64_C(1099511628211);
                     live = (live ^ (dead ? 0u : wram[i])) * UINT64_C(1099511628211);
-                    data = (data ^ (i >= stack_floor ? 0u : wram[i])) * UINT64_C(1099511628211);
                 }
-                fprintf(wram_hash, "%u %016llx %016llx %016llx\n", frame, (unsigned long long)h,
-                        (unsigned long long)live, (unsigned long long)data);
+                md_render_frame(&sys->vdp, rgb);
+                const size_t pixel_bytes = (size_t)md_vdp_width(&sys->vdp) * md_vdp_height(&sys->vdp) * 3u;
+                uint64_t picture = UINT64_C(14695981039346656037) ^ md_vdp_width(&sys->vdp);
+                for (size_t i = 0; i < pixel_bytes; i++) {
+                    picture = (picture ^ rgb[i]) * UINT64_C(1099511628211);
+                }
+                fprintf(frame_hash, "%u %06X %08X %016llx %016llx\n", frame,
+                        (unsigned)(sys->cpu.pc & 0xFFFFFFu), (unsigned)sys->cpu.a[7],
+                        (unsigned long long)live, (unsigned long long)picture);
             }
             /* Append 64 KiB of 68000 work RAM in big-endian bus order. */
             if (wram_trace != NULL &&
@@ -657,7 +664,7 @@ main(int argc, char **argv)
                 break;
             }
         }
-        if (ok) {
+        if (ok && !no_ppm) {
             md_render_frame(&sys->vdp, rgb);
             if (!write_ppm(run_dir, frame, &sys->vdp, rgb)) {
                 fprintf(stderr, "Failed writing frame %u PPM\n", frame);
@@ -733,8 +740,8 @@ main(int argc, char **argv)
         perror(dac_log_path);
         ok = false;
     }
-    if (wram_hash != NULL && fclose(wram_hash) != 0) {
-        perror(wram_hash_path);
+    if (frame_hash != NULL && fclose(frame_hash) != 0) {
+        perror(frame_hash_path);
         ok = false;
     }
     if (wram_trace != NULL && fclose(wram_trace) != 0) {

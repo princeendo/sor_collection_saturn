@@ -1,8 +1,10 @@
 # EXP-0043 — Native routines for the second game's sprite cluster
 
 Native rewrite, step 1 ([design](../../../docs/superpowers/specs/2026-11-26-native-rewrite-design.md)),
-2026-11-26. **Confirmed, Host** for the hook, the replay and whole-route
-results on this route; **Hypothesis** for every Saturn cost figure.
+2026-11-26, revised after review the same day (alignment, exact registers
+and condition codes, a stricter whole-route rule). **Confirmed, Host** for
+the hook, the replay and the whole-route results on this route;
+**Hypothesis** for every Saturn cost figure.
 
 ## Question
 
@@ -33,8 +35,7 @@ SH-2 code?
 ## What was built
 
 - **Hook** (`src/mdrt/m68k.h`, `m68k.c`): `m68k_native_fn`,
-  `m68k_native_entry_t` (`pc`, `fn`, and scratch masks `scratch_d`,
-  `scratch_a` for the replay), `m68k_set_natives`, `m68k_native_at`
+  `m68k_native_entry_t { pc, fn }`, `m68k_set_natives`, `m68k_native_at`
   (binary search). A BSR or JSR whose target is in the table calls the
   routine and continues after the call, charging the call's cycles, the
   routine's and an RTS (16); bus refreshes due inside that time are charged
@@ -42,25 +43,41 @@ SH-2 code?
   only cost is a NULL test in BSR and JSR. New `m68k_t` fields are at the
   end (`natives`, `native_count`, `native_calls_total`). Translated code does
   not consult the table.
-- **Native routines** (`src/native/native.h`, `src/native/sor2/`):
-  accessors that are one load or store on a big-endian target and assemble
-  bytes on the host; direct work RAM access (`nat_ram_*`) and a host pointer
-  for data in the cartridge (`nat_host`) for the hot paths, the bus for
-  anything else. A routine whose input lies outside the memory it was
-  written for stops the CPU (`nat_fault`) instead of guessing.
+- **Interrupts.** A native call is one step: no interrupt is taken inside
+  it, so one that falls due there is taken late, up to the routine's whole
+  time, and interrupts raised and dropped again inside it (several
+  horizontal interrupts during a long routine) fold into one acknowledge or
+  are lost. This route has the horizontal interrupt disabled throughout:
+  VDP register 0 is `$00` for the first 17 instructions after reset and
+  `$04` for the other 102,791,236 instruction starts (a throwaway trace
+  probe), both with IE1 clear, as EXP-0042 found. **Native routines while
+  line interrupts are enabled are not handled.**
+- **Native routines** (`src/native/native.h`, `src/native/sor2/`). The only
+  memory primitives are a 16-bit load and store (one instruction each on a
+  big-endian target, bytes on the host); a long is two of them, because a
+  68000 long is only word-aligned and the SH-2 faults on a 32-bit access at
+  an address that is 2 mod 4 (an object's +$12, a frame's +2). Words are
+  assumed at even addresses only, where the original makes a word or long
+  access at that address (it would have faulted on an odd one). Hot paths
+  use direct work RAM access (`nat_ram_*`) and a host pointer for cartridge
+  data (`nat_host`, checked per piece); the bus serves anything else. A
+  routine whose input lies outside the memory it was written for stops the
+  CPU (`nat_fault`) instead of guessing. With `NAT_CHECK_ALIGN` (the replay
+  and whole-route builds) every primitive checks its pointer's alignment
+  and traps on a miss.
+- **Every routine leaves D0-D7, A0-A6 and the condition codes exactly as
+  the original does on every path**, and returns the original's
+  instruction time summed for the path it took (constants per branch and
+  per loop pass). Their files say which registers change on which path;
+  `sor2.h` lists the shared work RAM.
 
-| Entry | File | What it does | Scratch |
-| --- | --- | --- | --- |
-| `$020D0E` | `sor2_020d0e.c` | sprite table entries for one object's animation frame | D0-D5, D7, A0-A3 |
-| `$020DF4` | `sor2_020df4.c` | one animation tick (new animation, frame timer, next frame) | D0, D1, A1, A6 |
-| `$021DD8` | `sor2_021dd8.c` | one fixed marker sprite for an object | D0-D3, A0, A3 |
-| `$021E98` | `sor2_021e98.c` | an object's effect sprite and its countdown | D0-D4, D7, A3 |
-| `$021F6A` | `sor2_021f6a.c` | draw order of the 14 large objects, sorted by depth | D0, D4-D6, A1-A5 |
-
-Each routine returns the original's instruction time summed for the path
-it took (constants per branch and per loop pass, no per-instruction
-counting). Their files give inputs, outputs and the fields as far as the
-code shows them; `sor2.h` lists the shared work RAM.
+| Entry | File | What it does |
+| --- | --- | --- |
+| `$020D0E` | `sor2_020d0e.c` | sprite table entries for one object's animation frame |
+| `$020DF4` | `sor2_020df4.c` | one animation tick (new animation, frame timer, next frame) |
+| `$021DD8` | `sor2_021dd8.c` | one fixed marker sprite for an object |
+| `$021E98` | `sor2_021e98.c` | an object's effect sprite and its countdown |
+| `$021F6A` | `sor2_021f6a.c` | draw order of the 14 large objects, sorted by depth |
 
 `$020BDC` (the per-frame object pass that calls all of these, 6.0% of
 executed instructions) was **not** rewritten: it calls `$01101A`, whose
@@ -70,24 +87,34 @@ run such a path on the interpreter from C, which this task did not build.
 The interpreter runs `$020BDC` and its calls reach the natives through the
 hook.
 
+- **Condition-code check** `python -m tools.m68k.ccr_use ROM --counts FILE
+  [--returns-of ROUTINE]... ENTRY...`: for each executed call site of the
+  entries, follows every path from the instruction after the call (into
+  callees that are not native, across static branches, and with
+  `--returns-of` past the calling routine's RTS to its callers) and reports
+  whether a flag is read before it is written.
 - **Replay** (`tools/mdrt/replay.sh`, `replay_run.c`, `replay_capture.c`,
   `replay.h`): `ROM`, `ROUTE` and `CANDIDATES` from the environment (defaults
   unchanged: the first game, its combat route, `aot fault`). Candidate
   `native` calls the table's routine for the captured entry and performs
-  the RTS; compared are work RAM, bus writes outside work RAM, PC, A7 and
-  every register but the routine's scratch; SR and cycles are not compared,
-  and the cycle estimate is reported against the reference's instruction
-  cycles (its time less refresh delays). Candidate `mutant` is `native` built
-  with `-DSOR2_MUTANT`, a copy of `$020D0E` that places every piece one line
-  lower. `replay_capture --capture ADDR:EVERY:MAX:r` (`REPLAY_RANDOM=1`)
-  spaces captures pseudo-randomly around EVERY: a fixed EVERY of 120 fell
-  in step with the game's per-frame call order and captured the same
-  object every fourth frame.
-- **Whole route** (`tools/mdrt/native_parity.sh OUT_DIR`): builds
-  `run_mdrt` plain and with `-DMDRT_NATIVE_SOR2`, plays the route plain, with
-  the native build without `--natives` and with `--natives sor2`, and
-  compares per-frame work RAM hashes (`run_mdrt --wram-hash`, three FNV-1a
-  64 hashes per frame, see below) and the checkpoint pictures.
+  the RTS; compared are work RAM, bus writes outside work RAM, every
+  register, PC and SR; only the cycle count is not compared, and it is
+  reported against the reference's instruction cycles (its time less
+  refresh delays). Candidate `mutant` is `native` built with
+  `-DSOR2_MUTANT`, a copy of `$020D0E` that places every piece one line
+  lower. Both are built with `NAT_CHECK_ALIGN`.
+  `replay_capture --capture ADDR:EVERY:MAX:r` (`REPLAY_RANDOM=1`) spaces
+  captures pseudo-randomly around EVERY: a fixed EVERY of 120 fell in step
+  with the game's per-frame call order and captured the same object every
+  fourth frame.
+- **Whole route** (`tools/mdrt/native_parity.sh OUT_DIR`): builds `run_mdrt`
+  plain and with `-DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN`, plays the route
+  with each (`--natives sor2` for the second), and compares every frame
+  with `run_mdrt --frame-hash` (per frame: PC, A7, a hash of work RAM with
+  the dead stack read as zero, a hash of the picture rendered then) and
+  `--no-ppm`. Rule below. The wait-loop PCs, the stack floor and the
+  plain run's pre-hook totals are named parameters at the top of the
+  script, marked as belonging to this game and route.
 - `run_mdrt` also gained `native_calls` as the last `--frame-stats` column.
   Its summary line is unchanged unless `--natives` is given.
 - **Listing** `python -m tools.m68k.listing ROM FIRST LAST [--counts FILE]`
@@ -99,6 +126,9 @@ From the repository root, with `R` the second game's route as above:
 
 ```sh
 ./invenv.sh python -m pytest -q
+./invenv.sh python -m tools.m68k.ccr_use local/inputs/streets-of-rage-2-usa.md \
+  --counts local/mdrt/sizing/sor2-pcs.txt 020D0E 020DF4 021DD8 021E98 021F6A
+#   ... and again with --returns-of 020BDC --returns-of 001A18
 # Replay, per routine (EVERY 60, 60, 16, 28, 2):
 ROM=local/inputs/streets-of-rage-2-usa.md ROUTE="$R" REPLAY_RANDOM=1 REPLAY_MAX=5000 \
   REPLAY_EVERY=60 CANDIDATES="native mutant" tools/mdrt/replay.sh 20D0E OUT/20D0E
@@ -117,10 +147,36 @@ sh2eb-elf-gcc -std=c11 -Wall -Wextra -Werror -O2 -m2 -mb -specs=yaul.specs -Isrc
 
 ## Results
 
+### Condition codes after the calls (Host)
+
+Executed call sites only (13; their counts add up to every call to the five
+entries on the route).
+
+| Routine | Call sites | Verdict, following into callees | With `--returns-of 020BDC 001A18` |
+| --- | --- | --- | --- |
+| `$020D0E` | `$020C08`, `$020C9C`, `$020CCA` | not proven: `$020BDC` returns with all flags unwritten | reads X |
+| `$020D0E` | `$022F6E` | proven | proven |
+| `$020DF4` | `$020C04`, `$020C4C`, `$020C60`, `$020C7A` | not proven, as above | reads X |
+| `$021DD8` | `$020CE6`, `$020CFC` | not proven, as above | reads X |
+| `$021E98` | `$020C24`, `$020C38` | not proven, as above | reads X |
+| `$021F6A` | `$020C86` | not proven, as above | reads X |
+
+`$020BDC` ends with a loop of `$021DD8` calls, so its RTS hands the caller
+whatever a native routine left. Followed into `$020BDC`'s caller
+(`$001A18`) and its 46 executed callers, a path reaches `MOVE SR,-(A7)` at
+`$040192` with X still unwritten: a save of SR on the stack (the code just
+before it ends with `MOVE (A7)+,SR`, the matching restore; where this save
+is restored was not traced). A saved SR can come back, so that counts as a
+read. So
+the routines set the CCR as the original leaves it (computed from the
+last instructions that write each flag on each path: a CMPI, BTST/BSET,
+TST, MOVE, SUBQ or ADDQ; X from the last add, subtract or shift), and the
+replay compares SR.
+
 ### Replay (Confirmed, Host)
 
-Captures spread over the whole route (pseudo-random gaps). Two runs of each
-gave the same output.
+Captures spread over the whole route (pseudo-random gaps). Two runs gave
+the same output.
 
 | Routine | Calls on route | Captured | Frames | In 2400-3600 | In 8400-9300 | Different | Cycle estimate exact |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
@@ -130,80 +186,76 @@ gave the same output.
 | `$021E98` | 113,778 | 4,079 | 1139-9299 | 599 | 448 | 0 | 4,079 |
 | `$021F6A` | 8,127 | 4,049 | 1139-9300 | 592 | 446 | 0 | 4,049 |
 
-No capture was unsupported. The mutant `$020D0E` was reported different in
-486 of 4,096 captures (work RAM, mask 4): the others draw no piece (most
-calls are for hidden objects, 208,721 of 245,190 return at once). The first
-attempt, before the cycle sums were checked, was 4 cycles high per piece
-(a mis-summed constant); the replay's cycle report found it.
+Compared: every register, PC, SR, work RAM and bus writes. No capture was
+unsupported and no alignment check fired. The mutant `$020D0E` was reported
+different in 587 of 4,096 captures (registers and work RAM): the others
+place no piece (208,721 of 245,190 calls are for hidden objects and return
+at once). An earlier `$020D0E` was 4 cycles high per piece (a mis-summed
+constant); the replay's cycle report found it.
 
 The first game's EXP-0036 replay (`replay.sh 85A2`) still gives `aot`
 0 different, `fault` 21 of 21, and the same capture file (SHA-256
 `4f172f21…4053022`).
 
-### Whole route (Confirmed, Host, with the differences below)
+### Whole route (Confirmed, Host)
 
-`native_parity.sh`: the native build without `--natives` equals the plain
-build in every frame (all three hashes) and every picture. With
-`--natives sor2`, 675,921 native calls (every call to the five routines on
-the route; 83 per gameplay frame), final instructions 84,604,861 against
-102,791,254, final cycles 1,190,347,275 against 1,190,347,262 (13 more),
-the same final VDP digest (`F52AC1BE`), and:
+Rule (`native_parity.sh`): every frame, all of work RAM except the dead
+stack (from the floor `$FFFEC8` up to, not including, that run's A7 at the
+frame's end; the live stack is compared) and the picture rendered at the
+frame's end must be equal. A differing frame is excused only when the
+plain run was outside its wait loop (`$001A4E`/`$001A52`) at that frame's
+end and the runs are equal again, work RAM and picture, at the next frame
+where both are in the wait loop. The plain run must reproduce EXP-0042's
+pre-hook totals. `$FFFEC8` is the lowest A7 the interpreter reached on the
+route (a throwaway trace probe, frame 1787).
 
-| Comparison | First differing frame | Frames differing |
-| --- | ---: | ---: |
-| Work RAM, whole | 500 | 8,801 |
-| Work RAM, dead stack read as zero | 824 | 180 |
-| Work RAM outside the stack area | 903 | 11 |
-| Checkpoint pictures (264) | none | 0 |
+Result, `NATIVE PARITY OK`:
 
-Why, one step at a time:
+- Plain: `9300 frames, 102791254 insns, 1190347262 cycles`, `vdp=F52AC1BE`,
+  the pre-hook totals.
+- Native: 675,921 native calls (every call to the five routines; 83 per
+  gameplay frame), 84,604,861 instructions, 1,190,347,275 cycles, the same
+  final VDP digest.
+- Pictures equal on all 9,300 frames.
+- Work RAM differs in 15 frames, all excused, none with a differing
+  picture:
 
-1. **Dead stack.** From frame 500 the bytes that differ in most frames lie
-   between `$FFFEC8` and A7 at the end of the frame: below the stack
-   pointer, where interrupt frames landed at other depths (a native routine
-   pushes no return address and cannot be interrupted). Writing the return
-   address into the dead slot, as a test, changed nothing: the differences
-   come from interrupt and callee frames. `$FFFEC8` is the lowest A7 the
-   interpreter reached on the route (a throwaway trace probe, frame 1787).
-   `--wram-hash`'s second hash reads `[STACK_FLOOR, A7)` as zero.
-2. **Saved scratch registers.** 169 more frames differ only in the stack
-   above A7. At frame 824 (A7 `$FFFFB4`, in the wait loop) the long at
-   `$FFFFE0` is `$000233B2` plain and `$FFFFF500` native: a register copy
-   saved by code higher up the stack, holding A2, which `$020D0E` leaves as
-   scratch. So scratch values do reach memory through register saves; on
-   this route nothing outside the stack ever came to differ because of one.
-3. **Work in progress at the end of a frame.** The 11 frames that differ
-   outside the stack (903, 1632, 1638-1640, 1642, 1643, 1786, 1793, 2102,
-   2550) all end with the plain run outside its wait loop (`$001A4E`/`$001A52`):
-   in a loop at `$003130`-`$003136` or `$0030FA`, or, in frames 2102 and
-   2550, inside `$020D0E` itself (PC `$020DE4`, `$020DDA`) where the native
-   run, which finishes the routine in one step, is already back at
-   `$020CA0`. A frame ends at the first instruction boundary after a fixed
-   cycle count, and the runs reach it at slightly different times, so a
-   loop still running is caught at different iterations: at frame 903 the
-   plain run's pointers are one byte further (A0 `$FFFFBCA5` against
-   `$FFFFBCA4`) and work RAM at `$FFBCA4` differs. Each stretch lasts one to
-   three frames and is equal again the frame after, and from frame 2551 to
-   the end (6,750 frames) work RAM outside the stack is equal every frame.
-4. **Frame ends and interrupt latency.** The native run's frames end −9 to
-   +23 cycles from the plain run's (refreshes inside a native routine are
-   approximated, and a native call is one step). Five frames (1649, 1656,
-   2102, 2550, 8822) end inside `$020D0E` in the plain run; the native run
-   ends after the whole routine, 425 to 2,747 cycles later. A native routine
-   cannot be interrupted, so an interrupt due during it is taken up to the
-   routine's length late (here up to about 5 scan lines). On this route
-   that changed no picture and no lasting state.
+| Frames | Plain PC at the end | Native PC | Equal again at |
+| --- | --- | --- | ---: |
+| 903 | `$003132` | `$003130` | 906 |
+| 1632 | `$003132` | `$003130` | 1633 |
+| 1638-1640, 1642, 1643 | `$003130`/`$003132` | `$003132`/`$003130` | 1650 (one stretch, 1638-1649) |
+| 1649 | `$020D92` (in `$020D0E`) | `$020CA0` | 1650 |
+| 1656 | `$020D9A` (in `$020D0E`) | `$020CA0` | 1657 |
+| 1786 | `$0030FA` | `$0030FA` | 1788 |
+| 1790, 1793 | `$00070E`, `$0030FA` | same | 1794 |
+| 2102 | `$020DE4` (in `$020D0E`) | `$020CA0` | 2103 |
+| 2550 | `$020DDA` (in `$020D0E`) | `$020CA0` | 2551 |
+| 8822 | `$020D92` (in `$020D0E`) | `$020CA0` | 8823 |
 
-`native_parity.sh` exits 0 under its stated rule: identical pictures,
-identical work RAM outside the stack at the last frame, and every differing
-frame outside the stack ending with the plain run out of its wait loop. It
-lists each such frame with both PCs.
+These frames end with work in progress (a loop at `$003130`-`$003136` or
+`$0030FA`, code at `$00070E`, or `$020D0E` itself). A frame
+ends at the first instruction boundary after a fixed cycle count; the runs
+reach it a few cycles apart (−9 to +23 cycles; refreshes inside a native
+routine are approximated) so a running loop is caught at different
+iterations, and a native routine finishes in one step where the plain run
+is still inside it (its return address on the live stack, its loop
+registers). At frame 903 the plain run's pointers are one byte further (A0
+`$FFFFBCA5` against `$FFFFBCA4`).
+
+The first version, with scratch registers, differed in 169 more frames
+above A7: register copies saved by outer code held a scratch A2 of
+`$020D0E`. With exact registers those copies match.
+
+In the five frames that end inside `$020D0E`, the native run reaches the
+frame's end 425 to 2,747 cycles later (after the whole routine): the
+interrupt latency of an atomic routine.
 
 ### Load (Confirmed, Host)
 
 Non-idle interpreted 68000 instructions per frame (`insns - idle_insns`,
 `-DMDRT_PROFILE`, `--frame-stats`). Native routines count as the one BSR or
-JSR that calls them.
+JSR that calls them. Unchanged by the revision.
 
 | Window | Plain mean | median | 95th | max | Native mean | median | 95th | max | Native calls per frame |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -221,55 +273,68 @@ The plain means equal EXP-0042's. The five routines remove 41%, 33% and
 
 Compiled alone at `-O2` with the Saturn build's compiler and specs:
 
-| File | `.text` bytes |
-| --- | ---: |
-| `sor2_020d0e.c` | 1,296 |
-| `sor2_020df4.c` | 916 |
-| `sor2_021dd8.c` | 336 |
-| `sor2_021e98.c` | 688 |
-| `sor2_021f6a.c` | 356 |
-| `sor2_natives.c` (table) | 64 |
-| `m68k.c` | 28,804 (28,196 at the base: +608 for the hook) |
+| File | `.text` bytes | First version |
+| --- | ---: | ---: |
+| `sor2_020d0e.c` | 1,608 | 1,296 |
+| `sor2_020df4.c` | 1,476 | 916 |
+| `sor2_021dd8.c` | 792 | 336 |
+| `sor2_021e98.c` | 988 | 688 |
+| `sor2_021f6a.c` | 636 | 356 |
+| `sor2_natives.c` (table) | 44 | 64 |
+| `m68k.c` | 28,804 (28,196 at the base: +608 for the hook) | |
 
-`$020D0E`'s per-piece loop (counted by hand in the disassembly) runs 102
-SH-2 instructions for a drawn piece of a scrolling, unmirrored object and
-56 for one culled at the first test (37 when the object does not scroll).
-The original runs 43 68000 instructions for the same piece; at
-EXP-0042's 111-134 SH-2 cycles per translated 68000 instruction that is
-about 4,800-5,800 cycles. Instruction counts are not cycles: wait states,
-the cache and branch costs are not measured. The first build, with every
-access through the general accessors, was 3,664 bytes for `$020D0E`.
+The growth is the exact registers and condition codes; the generic long
+read is now an out-of-line function (`nat_r32`) in `$020D0E`'s file.
+
+`$020D0E`'s per-piece loop, counted by hand in the disassembly: 168 SH-2
+instructions for a drawn piece of a scrolling, unmirrored object, 114 for
+one culled at the first test (90 when the object does not scroll); the
+first version, with scratch registers and one memory check per call, took
+102 and 56. The extra work is the per-piece memory check (18), keeping
+D0-D2, D4, D5 and D7 as the 68000 leaves them (several spilled to the
+stack) and the extra loop bookkeeping. The original runs 43 68000
+instructions for a drawn piece; at EXP-0042's 111-134 SH-2 cycles per
+translated 68000 instruction that is about 4,800-5,800 cycles.
+Instruction counts are not cycles: wait states, the cache and branch costs
+are not measured. On the SH-2 a 16-bit test of bit 15 compiled to a
+library call (`__ashiftrt_r4_12/14`), so the condition codes are computed
+only at the routine's exits.
 
 ### First game (Confirmed, Host)
 
-`route_parity.sh --combat` printed the same digests at the base and after
-(interpreter and translated code, cpu `2924ca8a…3c0daf`, wram
-`7cfb73de…3c2d6b`, ppm `d61814f5…b9e7d3`): `PARITY OK`, `cmp` identical.
+`route_parity.sh --combat` at `2b0ed71` and after this change printed the
+same `digests.txt` (`cmp` identical, `PARITY OK`):
+
+```text
+interp summary mdrt ntsc-u, 2580 frames, 29947588 insns, 330144588 cycles, 2115513 DMA B, zram_r=7452 zram_w=31752 ym_w=25466 psg_w=760, vdp=0CC2B1CC, timing=exact, faulted=0
+interp cpu 2924ca8a2783ca6beb2829435f074c590fb7900b372618fbb95e0ca5923c0daf
+interp wram 7cfb73de8fccaad4e55d4bdd2bc9936529deb1a9a9fa503df08ab349ab3c2d6b
+interp ppm d61814f56f281afaec15490c751d98af90772018650185c32294ab4791b9e7d3
+aot summary mdrt ntsc-u, 2580 frames, 29947588 insns, 330144588 cycles, 2115513 DMA B, zram_r=7452 zram_w=31752 ym_w=25466 psg_w=760, vdp=0CC2B1CC, timing=exact, faulted=0
+aot cpu 2924ca8a2783ca6beb2829435f074c590fb7900b372618fbb95e0ca5923c0daf
+aot wram 7cfb73de8fccaad4e55d4bdd2bc9936529deb1a9a9fa503df08ab349ab3c2d6b
+aot ppm d61814f56f281afaec15490c751d98af90772018650185c32294ab4791b9e7d3
+```
 
 ## What this shows and does not show
 
 - **Confirmed (Host):** the hook replaces the five routines on every call
   on this route, and each routine ends 4,000+ captured calls exactly as the
-  interpreter does in work RAM, bus writes and non-scratch registers, with
-  the interpreter's own cycle count.
-- **Confirmed (Host):** over 9,300 frames the game state outside the stack
-  and every checkpoint picture are the same, except frames that end with
-  work in progress, which re-converge within three frames.
-- **Supported:** the scratch lists are safe. Scratch values reach saved
-  register copies on the stack; on this route nothing showed an effect
-  beyond them. A scan of the cartridge for BSR/JSR (absolute and
-  PC-relative) to each entry found only the call sites in `$020BDC` and,
-  for `$020D0E`, `$022F6E`, and their counts add up to every call on the
-  route; reading the code after each, none reads a scratch register before
-  writing it. Calls through a register or a table were not searched.
+  interpreter does in work RAM, bus writes, every register and SR, with the
+  interpreter's own cycle count, and without a misaligned access.
+- **Confirmed (Host):** over 9,300 frames every picture is the same, and
+  work RAM (all but the dead stack) is the same at every frame that does
+  not end with work in progress; the 15 that do are equal again at the next
+  frame both runs spend in the wait loop.
+- **Confirmed (Host):** the routines' callers may observe their condition
+  codes (`ccr_use`), so the routines set them; the replay checks them.
 - **Unknown:** later stages, two players, and paths this route does not
   take: `$020D0E`'s exit at $50 sprites never ran (the count never reached
-  it), `$021E98` appends without that check, and so could push the count
-  past it; `$020DF4` read the animation table at `$020EAC` only for the
-  sets used here.
-- **Consequence to carry forward:** a native routine is one step for
-  interrupts. Long ones (`$021F6A` takes 4,115 cycles on average) delay an
-  interrupt by up to their length.
+  it), `$021E98` appends without that check and so could push the count
+  past it; `$020DF4` read the animation table at `$020EAC` only for the sets
+  used here. Calls through a register or a table were not searched for.
+- **Not handled:** native routines while line interrupts are enabled
+  (interrupts raised inside a native call can be lost, not only delayed).
 - **Hypothesis:** the SH-2 cost. Only code size and an instruction count
   were measured; Mednafen timing is the next step of the design.
 - Not explained: what the marker sprite of `$021DD8` shows, and the purpose
