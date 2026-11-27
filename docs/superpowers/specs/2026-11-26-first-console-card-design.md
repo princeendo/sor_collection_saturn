@@ -33,6 +33,14 @@ code by region, and the first measure of what exact timing costs.
   requirement of the shipped game**, within the limits below.
 - **The first card carries both** the instruments and bench variants of the
   relaxed timing model ("one card, both").
+- **The branch is merged to `main`** as work passes review (2026-11-26).
+- **The Satiator library may be used** to write results to the SD card
+  (2026-11-26). The screens stay complete; the file is an addition, and a
+  small probe image checks the write path first. See the plan's Task 12.
+- **Added while executing:** every bench image is scored in Mednafen's
+  default and full cache modes; the card also carries an image with the
+  second SH-2 stopped and a combined candidate (transfer timing with the
+  second SH-2 stopped).
 
 ## Goals
 

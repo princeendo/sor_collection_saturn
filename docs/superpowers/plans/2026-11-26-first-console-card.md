@@ -417,12 +417,62 @@ Measurement rules:
 
 ---
 
+### Task 12: Results to the SD card
+
+Added 2026-11-26. Colin approved using the Satiator library
+([EXP-0040](../../../research/experiments/EXP-0040/README.md)). The on-screen
+report stays complete and is shown first; the file is an addition.
+
+**Files:**
+- Create: `saturn/vendor/libsatiator/satiator.c`, `satiator.h` (from `satiator/libsatiator` at `36199689204cf5cf3c53344888be606d05828789`, public domain by file header), `saturn/vendor/libsatiator/README.md` (source, revision, license, every local change)
+- Create: `saturn/card/card_write.h`, `saturn/card/card_write.c`, `saturn/card/card_text.h`, `saturn/card/card_text.c`
+- Create: `saturn/card_probe/Makefile`, `saturn/card_probe/build.sh`, `saturn/card_probe/main.c`
+- Create: `tools/saturn/card_result.py`, `tests/unit/test_card_result.py`, `tests/c/test_card_text.c`
+- Modify: `saturn/port/build.sh`, `saturn/port/Makefile`, `saturn/port/main.c`, `tests/unit/test_mdrt_c_suite.py`, `docs/references.md`, `docs/saturn-build.md`
+
+**Interfaces:**
+- `card_text.h` (compiles on the host, no Yaul include):
+  ```c
+  uint32_t card_crc32(const void *data, uint32_t size);          /* CRC-32, IEEE, as zlib */
+  /* "SORB0001.TXT" for ("SORB", 1); n is 1..9999; out holds 13 bytes. */
+  void card_name(const char prefix[4], unsigned n, char out[13]);
+  /* Append "END xxxxxxxx\n" (the CRC-32 of everything before it, 8 hex digits); returns the new size, or 0 if it does not fit. */
+  uint32_t card_seal(char *buf, uint32_t size, uint32_t cap);
+  ```
+- `card_write.h`:
+  ```c
+  enum { CARD_OK = 0, CARD_NONE = -1, CARD_OPEN = -2, CARD_WRITE = -3, CARD_CLOSE = -4 };
+  /* Write a new file PREFIXnnnn.TXT, stepping nnnn from 0001 while the name exists.
+   * Call only after the final screen is shown: disc emulation ends. Returns a CARD_ code;
+   * *detail receives the library's code of the failing call, or the firmware version on success. */
+  int card_write_new(const char prefix[4], const void *data, uint32_t size, char out_name[13], int *detail);
+  ```
+- `BENCH_CARD=1` for `saturn/port/build.sh` (`-DBENCH_CARD`): after the report is drawn, flushed and shown for one VBlank, the bench formats a text file and calls `card_write_new("SORB", ...)`, then prints one line: `CARD SORB0001.TXT <bytes> OK`, `CARD NONE`, or `CARD <step> <code>`.
+- File format (text, at most 64 KiB, built in Low WRAM at `0x00240000`): line 1 `SORB1 <image name> <flags>`; then the report's lines as on screen; then, one per frame, `F <frame> <step> <convert> <vblanks>` in decimal; with `BENCH_SAMPLE`, `H <address hex> <count>` for every non-empty bucket; last line `END <crc32>`.
+- `python -m tools.saturn.card_result FILE` checks the end line and prints the window table recomputed from the `F` lines; `parse(data: bytes) -> CardResult` raises `ValueError` on a missing or wrong end line.
+
+Rules:
+- The only local change allowed in the vendored files is a bound on each wait, so that a console without a Satiator, or an emulator, returns an error where the original would wait forever. Record it in the vendor README and `docs/references.md`.
+- Low WRAM layout for bench builds: per-frame records at `0x00210000`, the sampler histogram at `0x00220000`, the text buffer at `0x00240000`; the cartridge starts at `0x00280000`. `BENCH_CARD` with `BENCH_DUMP` is a compile error.
+- No new interrupt handler. Nothing writes backup RAM.
+
+- [ ] **Step 1: Vendor the two files** at the pinned revision, with the README. Check each file's header states the public domain dedication.
+- [ ] **Step 2: Write the failing host tests.** C: `card_crc32("123456789", 9) == 0xCBF43926`; `card_name("SORB", 1, out)` gives `"SORB0001.TXT"` and `("SORB", 9999)` gives `"SORB9999.TXT"`; `card_seal` on `"A\n"` appends `END ` and the CRC of `"A\n"` and returns 15; with `cap` too small it returns 0. Python: `parse` accepts a sealed synthetic file and returns its frames; a changed byte raises `ValueError`; a file cut before the end line raises `ValueError`.
+- [ ] **Step 3: Run to fail, implement, run to pass.**
+- [ ] **Step 4: Build the probe image** (`saturn/card_probe/build.sh`; no cartridge data). It shows each step on screen, writes 40 KiB of a fixed pattern in 2048-byte pieces with a header line (build ID, firmware version) and the end line, and ends on `OK <name>` or the failing step.
+- [ ] **Step 5: Run the probe in Mednafen.** Expected: it does not hang; the screen shows the no-card result. If the first card command never returns even with bounded waits, stop and report.
+- [ ] **Step 6: Add `BENCH_CARD` to the port.** Build the exact bench with it and run it in both Mednafen modes. Expected: the report, digest and check line as without it, then the `CARD` line showing the no-card result.
+- [ ] **Step 7: Record** the build commands, hashes and Mednafen results in `research/experiments/EXP-0035/card.md`.
+- [ ] **Step 8: Commit** (`Write bench results to the Satiator's SD card (EXP-0035)`).
+
+---
+
 ### Task 10: Package the card and write the session sheet
 
 **Files:**
 - Modify: `research/experiments/EXP-0035/README.md`, `TASKS.md`, `research_log.md`, `docs/known_unknowns.md`
 
-- [ ] **Step 1: Assemble** `build/hardware-card-035/` with one folder per image (`HW-COST`, `SOR1-SAMP`, `SOR1-CACHE` or `SOR1-CCR1`–`3`, `SOR1-T1`, `SOR1-T2`, `SOR1-OS`), each holding the BIN and CUE from that build's `satiator/` folder, and a top-level `SHA256SUMS`. Verify with `shasum -a 256 -c`.
+- [ ] **Step 1: Rebuild every card image from the final tree** with `BENCH_CARD=1` (bench images) and run each in Mednafen default and `-ss.dbg_cem full`; the record's tables come from these final runs. Then assemble `build/hardware-card-035/` with one folder per image (`CARD-PROBE`, `HW-COST`, `SOR1-T2S` (transfer timing with the slave SH-2 stopped: the candidate), `SOR1-SSH`, `SOR1-T2`, `SOR1-T1`, `SOR1-SAMP`, `SOR1-CACHE` or `SOR1-CCR1`–`3`, `SOR1-OS`, and the exact image as the control), each holding the BIN and CUE from that build's `satiator/` folder, and a top-level `SHA256SUMS`. Verify with `shasum -a 256 -c`.
 - [ ] **Step 2: Confirm every image's Mednafen run** is in the record with its expected result (Tasks 6–9). Rerun any image rebuilt since its run.
 - [ ] **Step 3: Write the session sheet** in the record: boot order (`HW-COST` first), about how long each image runs, exactly which screen or screens to photograph, Mednafen's values beside an empty console column, and what to listen for (nothing new: sound is not under test).
 - [ ] **Step 4: Update** `TASKS.md` (PORT-001 paragraph), `research_log.md` (a SESSION-0035 entry) and `docs/known_unknowns.md` (the hardware timing question now points at EXP-0035).
