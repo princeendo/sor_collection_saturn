@@ -590,8 +590,12 @@ static void run_relaxed(m68k_timing_t mode) {
      * second after the first call's read and RTS, 20 more and the same. */
     assert(g_seen[0] == 30u + 16u + 100u);
     assert(g_seen[1] == g_seen[0] + 16u + 16u + 20u + 16u + 100u);
-    /* Instruction time 30 + 48 + 20 + 48, the hook's 18 + 10 + 16; the halts not. */
-    assert(cpu.insn_cycles_total == 190u && cpu.cycles == 390u && cpu.delay_cycles_total == 0u);
+    /* Instruction time 30 + 48 + 20 + 48, the hook's 18 + 10 + 16; the halts not.
+     * A relaxed mode settles inside the call (EXP-0049): the delay owed after
+     * the second read (130 instruction cycles) is charged there. */
+    const uint32_t settled = (mode != M68K_TIMING_EXACT) ? 2u : 0u;
+    assert(cpu.insn_cycles_total == 190u && cpu.cycles == 390u + settled &&
+           cpu.delay_cycles_total == settled);
     (void)m68k_run(&cpu, 600u);
     assert(!cpu.faulted);
     if (mode != M68K_TIMING_EXACT) {
@@ -604,6 +608,59 @@ static void test_call_relaxed_timing(void) {
     run_relaxed(M68K_TIMING_BULK);
     run_relaxed(M68K_TIMING_TRANSFER);
     run_relaxed(M68K_TIMING_EXACT); /* refresh off in this setup: the same totals, no delay */
+}
+
+/*
+ * EXP-0049: 68000 code run from a native routine on the interpreter sees
+ * settled time at its bus accesses in a relaxed mode, as translated code
+ * does (it settles before each access): the delay owed for the time run so
+ * far, the native routine's own included, is charged between instructions.
+ */
+enum { LONGC = 0x700u };
+static uint32_t native_calls_long(m68k_t *cpu) {
+    uint32_t cycles = 30u;
+    nat_call(cpu, LONGC, &cycles);
+    return cycles + 10u;
+}
+static void run_relaxed_settles(m68k_timing_t mode) {
+    static const m68k_native_entry_t table[] = { { ROUTINE, native_calls_long } };
+    /* BSR.W ROUTINE; BRA.S * */
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u), 0x60FEu };
+    m68k_t cpu;
+    setup(&cpu, code, 3u);
+    cpu.bus.read16 = seen_read16;
+    g_halt_cpu = &cpu;
+    g_seen_count = 0u;
+    /* LONGC: 40 NOPs (160); MOVE.W $C00004,D1 (16); 40 NOPs; the read again; RTS */
+    unsigned at = LONGC;
+    for (unsigned pass = 0u; pass < 2u; pass++) {
+        for (unsigned i = 0u; i < 40u; i++, at += 2u) put16(g_rom + at, 0x4E71u);
+        put16(g_rom + at, 0x3239u);
+        put16(g_rom + at + 2u, 0x00C0u);
+        put16(g_rom + at + 4u, 0x0004u);
+        at += 6u;
+    }
+    put16(g_rom + at, 0x4E75u);
+    m68k_set_natives(&cpu, table, 1u);
+    m68k_set_timing(&cpu, mode);
+    (void)m68k_step(&cpu); /* the BSR: the native call */
+    assert(!cpu.faulted && g_seen_count == 2u);
+    const bool relaxed = mode != M68K_TIMING_EXACT;
+    /* 30 + 160 instruction cycles before the first read: one delay owed. */
+    assert(g_seen[0] == 190u + (relaxed ? 2u : 0u));
+    /* 16 + 160 more before the second: 366 instruction cycles, two delays. */
+    assert(g_seen[1] == 366u + (relaxed ? 4u : 0u));
+    (void)m68k_run(&cpu, 300u);
+    assert(!cpu.faulted);
+    if (relaxed) {
+        assert(cpu.delay_cycles_total == 2u * (cpu.insn_cycles_total / M68K_BULK_PERIOD));
+    }
+    assert(cpu.cycles == cpu.insn_cycles_total + cpu.delay_cycles_total);
+}
+static void test_call_relaxed_settles(void) {
+    run_relaxed_settles(M68K_TIMING_BULK);
+    run_relaxed_settles(M68K_TIMING_TRANSFER);
+    run_relaxed_settles(M68K_TIMING_EXACT); /* refresh off in this setup: no delay */
 }
 
 /*
@@ -660,6 +717,7 @@ int main(void) {
     test_resume_and_jsr();
     test_decline();
     test_call_relaxed_timing();
+    test_call_relaxed_settles();
     test_call_uses_translated_code();
     puts("test_native: ok");
     return 0;

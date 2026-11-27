@@ -2265,6 +2265,14 @@ static uint32_t run_from_native(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
     const uint64_t from = cpu->cycles;
     const uint64_t insns0 = cpu->instructions;
     cpu->pc = pc;
+    /*
+     * Relaxed timing: the code's bus accesses see settled time, as under
+     * m68k_run, where the interpreter settles between instructions and
+     * translated code before each access (EXP-0049). So settle the native
+     * routine's time so far here and each interpreted instruction below; a
+     * translated run settles its own.
+     */
+    if (relaxed) (void)bulk_settle_now(cpu);
     while (!cpu->faulted) {
         if (cpu->pc == M68K_CALL_SENTINEL && cpu->a[7] == ret_sp) {
             break;
@@ -2304,6 +2312,7 @@ static uint32_t run_from_native(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
         const uint64_t i0 = cpu->instructions;
         const uint64_t nested0 = cpu->call_interp_insns_total + cpu->call_aot_insns_total;
         (void)exec_one(cpu, false);
+        if (relaxed) (void)bulk_settle_now(cpu);
         const uint64_t nested = cpu->call_interp_insns_total + cpu->call_aot_insns_total - nested0;
         cpu->call_interp_insns_total += cpu->instructions - i0 - nested;
     }
