@@ -30,6 +30,7 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x008188u, sor2_008188_sound_timer },
     { 0x00B4CCu, sor2_00b4cc_player },
     { 0x00B558u, sor2_00b558_start_prompt },
+    { 0x00BD06u, sor2_00bd06_player_walk },
     { 0x00DD8Au, sor2_00dd8a_run_group },
     { 0x00DE6Au, sor2_00de6a_run_scripts },
     { 0x00DF6Eu, sor2_00df6e_enemy_script },

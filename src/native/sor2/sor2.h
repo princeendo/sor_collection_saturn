@@ -73,6 +73,7 @@ uint32_t sor2_007b20_type6c_timer(m68k_t *cpu);
 uint32_t sor2_008188_sound_timer(m68k_t *cpu);
 uint32_t sor2_00b4cc_player(m68k_t *cpu);
 uint32_t sor2_00b558_start_prompt(m68k_t *cpu);
+uint32_t sor2_00bd06_player_walk(m68k_t *cpu);
 uint32_t sor2_00dd8a_run_group(m68k_t *cpu);
 uint32_t sor2_00de6a_run_scripts(m68k_t *cpu);
 uint32_t sor2_00df6e_enemy_script(m68k_t *cpu);
