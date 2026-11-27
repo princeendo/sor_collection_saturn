@@ -741,7 +741,37 @@ static void test_fill_known_tiles_match_model(void) {
     }
 }
 
+static void test_stream_aligned_and_odd_words(void) {
+    _Alignas(4) static uint8_t vram_buf[MD_VRAM_SIZE];
+    _Alignas(4) static const uint8_t src[10] = {
+        0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA
+    };
+    _Alignas(4) static const uint8_t src_tail[6] = {
+        0x11, 0x22, 0x33, 0x44, 0x55, 0xFF
+    };
+    md_vdp_t vdp;
+    md_vdp_init(&vdp, vram_buf, NULL, NULL);
+    vdp_set_reg(&vdp, 15, 2);
+    vdp_set_cmd(&vdp, 0x01u, 0x0040u); /* tile 2, 4-byte aligned */
+    assert(md_vdp_write_stream(&vdp, src, 6u));
+    assert(memcmp(vram_buf + 0x0040u, src, 6u) == 0);
+    assert((vdp.dirty_tiles[0] & (1u << 2)) != 0u);
+
+    /* Identical write leaves dirty_tiles clear. */
+    memset(vdp.dirty_tiles, 0, sizeof(vdp.dirty_tiles));
+    vdp_set_cmd(&vdp, 0x01u, 0x0040u);
+    assert(md_vdp_write_stream(&vdp, src, 6u));
+    assert(vdp.dirty_tiles[0] == 0u);
+
+    /* Changing only the trailing 16-bit word marks dirty_tiles. */
+    vdp_set_cmd(&vdp, 0x01u, 0x0040u);
+    assert(md_vdp_write_stream(&vdp, src_tail, 6u));
+    assert(vram_buf[0x0045u] == 0xFFu);
+    assert((vdp.dirty_tiles[0] & (1u << 2)) != 0u);
+}
+
 int main(void) {
+    test_stream_aligned_and_odd_words();
     test_fill_known_tiles_match_model();
     test_quick_vram_write_matches_general();
     test_direct_dma_matches_callback();

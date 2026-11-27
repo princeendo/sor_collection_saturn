@@ -85,7 +85,9 @@ static inline int32_t md_frame_mclk(const md_system_t *sys) {
 static uint16_t md_line_index_now(const md_system_t *sys) {
     int32_t mclk = md_frame_mclk(sys);
     if (mclk < 0) return 0u;
-    int32_t k = mclk / 3420;
+    int32_t k = (mclk < 2000000)
+        ? (int32_t)(((uint64_t)(uint32_t)mclk * UINT64_C(1255839)) >> 32)
+        : (mclk / 3420);
     return (uint16_t)(k > 261 ? 261 : k);
 }
 
@@ -156,9 +158,12 @@ static void md_z80_area_write8(md_system_t *sys, uint32_t zoff, uint8_t val) {
         }
         if ((zoff & 1u) != 0u) {
             /* A data write keeps the chip busy for 32 FM clocks. */
-            int32_t now = md_frame_mclk(sys);
-            sys->ym_busy_mclk = ((now + MD_YM_CLOCK_MCLK - 1) / MD_YM_CLOCK_MCLK +
-                                 MD_YM_BUSY_CLOCKS) * MD_YM_CLOCK_MCLK;
+            const int32_t now = md_frame_mclk(sys);
+            const int32_t num = now + MD_YM_CLOCK_MCLK - 1;
+            const int32_t q = (num >= 0 && num < 4000000)
+                ? (int32_t)(((uint64_t)(uint32_t)num * UINT64_C(102261127)) >> 32)
+                : (num / MD_YM_CLOCK_MCLK);
+            sys->ym_busy_mclk = (q + MD_YM_BUSY_CLOCKS) * MD_YM_CLOCK_MCLK;
         }
     }
 }

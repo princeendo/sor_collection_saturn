@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "md_bus.h"
+#include "../../src/native/native.h"
 
 static uint8_t g_wram[MD_WRAM_SIZE];
 static uint8_t g_vram[MD_VRAM_SIZE];
@@ -57,8 +58,30 @@ static void test_fifo_timing_by_mode(void) {
     assert(fifo_burst(M68K_TIMING_TRANSFER) == 0u);
 }
 
+static void test_native_quick_write16(void) {
+    md_system_t *sys = calloc(1, sizeof(*sys));
+    assert(sys != NULL);
+    memset(g_vram, 0, sizeof(g_vram));
+    md_system_init(sys, g_wram, g_vram, g_rom, sizeof(g_rom), false);
+    md_system_set_timing(sys, M68K_TIMING_TRANSFER);
+    assert(sys->cpu.bus.quick_write16 != NULL);
+
+    /* Control address write + data words through nat_w32 / nat_w16. */
+    nat_w16(&sys->cpu, 0xC00004u, 0x8F02u); /* reg 15 = 2 (declined by quick_write16) */
+    nat_w32(&sys->cpu, 0xC00004u, 0x50000000u); /* VRAM write at 0x1000 */
+    nat_w16(&sys->cpu, 0xC00000u, 0x1234u);
+    nat_w32(&sys->cpu, 0xC00000u, 0x56789ABCu);
+    assert(g_vram[0x1000u] == 0x12u && g_vram[0x1001u] == 0x34u);
+    assert(g_vram[0x1002u] == 0x56u && g_vram[0x1003u] == 0x78u);
+    assert(g_vram[0x1004u] == 0x9Au && g_vram[0x1005u] == 0xBCu);
+    assert(sys->vdp.addr == 0x1006u);
+    assert(!sys->cpu.io_long_move);
+    free(sys);
+}
+
 int main(void) {
     test_fifo_timing_by_mode();
+    test_native_quick_write16();
     puts("test_md_bus: ok");
     return 0;
 }

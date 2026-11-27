@@ -167,8 +167,12 @@ saturn_sound_frame(md_system_t *sys)
     /* DAC samples come from the sound CPU's player: md_dac's writes are not
      * drained (EXP-0033). */
     (void)sys;
-    s_ym_rem += FRAME_MCLK;
-    s_ym_sample += s_ym_rem / SAMPLE_MCLK;
-    s_ym_rem %= SAMPLE_MCLK;
+    /* FRAME_MCLK = 888 * SAMPLE_MCLK + 936 */
+    s_ym_sample += 888u;
+    s_ym_rem += FRAME_MCLK - 888u * SAMPLE_MCLK;
+    if (s_ym_rem >= SAMPLE_MCLK) {
+        s_ym_sample++;
+        s_ym_rem -= SAMPLE_MCLK;
+    }
     ym_scsp_flush(&s_ym, s_ym_sample);
 }

@@ -146,6 +146,10 @@ static inline void nat_w16(m68k_t *cpu, uint32_t addr, uint16_t v) {
         }
         return;
     }
+    if (cpu->bus.quick_write16 != 0 &&
+        cpu->bus.quick_write16(cpu->bus.bus_ctx, a, v, (uint32_t)cpu->cycles)) {
+        return;
+    }
     cpu->bus.write16(cpu->bus.bus_ctx, a, v);
 }
 
@@ -159,6 +163,14 @@ static inline void nat_w32(m68k_t *cpu, uint32_t addr, uint32_t v) {
             nat_w16(cpu, a, (uint16_t)(v >> 16));
             nat_w16(cpu, (a & ~NAT_WRAM_MASK) | ((off + 2u) & NAT_WRAM_MASK), (uint16_t)v);
         }
+        return;
+    }
+    if (cpu->bus.quick_write16 != 0 &&
+        cpu->bus.quick_write16(cpu->bus.bus_ctx, a, (uint16_t)(v >> 16), (uint32_t)cpu->cycles)) {
+        const bool prev_lm = cpu->io_long_move;
+        cpu->io_long_move = true;
+        nat_w16(cpu, a + 2u, (uint16_t)v);
+        cpu->io_long_move = prev_lm;
         return;
     }
     cpu->bus.write32(cpu->bus.bus_ctx, a, v);

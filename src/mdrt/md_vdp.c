@@ -29,6 +29,23 @@ typedef uint32_t __attribute__((__may_alias__)) vdp_u32_alias_t;
 static inline bool vdp_copy_words(uint8_t *dst, const uint8_t *src, uint32_t words) {
     uint32_t diff = 0u;
 #if defined(__GNUC__) || defined(__clang__)
+    if ((((uintptr_t)dst | (uintptr_t)src) & 3u) == 0u) {
+        const vdp_u32_alias_t *s32 = (const vdp_u32_alias_t *)(const void *)src;
+        vdp_u32_alias_t *d32 = (vdp_u32_alias_t *)(void *)dst;
+        const uint32_t n32 = words >> 1;
+        for (uint32_t i = 0; i < n32; i++) {
+            const uint32_t v = s32[i];
+            diff |= d32[i] ^ v;
+            d32[i] = v;
+        }
+        if ((words & 1u) != 0u) {
+            const uint16_t v16 = ((const vdp_u16_alias_t *)(const void *)(s32 + n32))[0];
+            vdp_u16_alias_t *const d16 = (vdp_u16_alias_t *)(void *)(d32 + n32);
+            diff |= (uint32_t)(d16[0] ^ v16);
+            d16[0] = v16;
+        }
+        return diff != 0u;
+    }
     if ((((uintptr_t)dst | (uintptr_t)src) & 1u) == 0u) {
         const vdp_u16_alias_t *s = (const vdp_u16_alias_t *)(const void *)src;
         vdp_u16_alias_t *d = (vdp_u16_alias_t *)(void *)dst;
@@ -88,11 +105,22 @@ static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
             uint16_t stored = (vdp->addr & 1u)
                                   ? (uint16_t)(((val & 0xFFu) << 8) | (val >> 8))
                                   : val;
-            const uint8_t hi = (uint8_t)(stored >> 8);
-            const uint8_t lo = (uint8_t)(stored & 0xFFu);
-            const bool changed = vdp->vram[even] != hi || vdp->vram[even + 1u] != lo;
-            vdp->vram[even] = hi;
-            vdp->vram[even + 1u] = lo;
+            bool changed;
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && \
+    (defined(__GNUC__) || defined(__clang__))
+            if (((uintptr_t)(vdp->vram + even) & 1u) == 0u) {
+                vdp_u16_alias_t *const p = (vdp_u16_alias_t *)(void *)(vdp->vram + even);
+                changed = *p != stored;
+                *p = stored;
+            } else
+#endif
+            {
+                const uint8_t hi = (uint8_t)(stored >> 8);
+                const uint8_t lo = (uint8_t)(stored & 0xFFu);
+                changed = vdp->vram[even] != hi || vdp->vram[even + 1u] != lo;
+                vdp->vram[even] = hi;
+                vdp->vram[even + 1u] = lo;
+            }
             vdp_mark_vram_word(vdp, even, changed);
             break;
         }
@@ -135,6 +163,9 @@ static void vdp_copy_tiles(md_vdp_t *vdp, uint32_t addr, uint32_t end, const uin
 
 static void vdp_sync_sat_range(md_vdp_t *vdp, uint32_t addr, uint32_t end,
                                uint32_t satb, uint32_t sat_end) {
+    if (end <= satb || addr >= sat_end) {
+        return;
+    }
     uint8_t *vram = vdp->vram;
     const uint32_t sat_lo = (addr > satb) ? addr : satb;
     const uint32_t sat_hi = (end < sat_end) ? end : sat_end;
@@ -547,12 +578,24 @@ bool md_vdp_data_write_vram(md_vdp_t *vdp, uint16_t val) {
     }
     vdp->pending = false;
     uint8_t *p = vdp->vram + addr;
-    const uint8_t hi = (uint8_t)(val >> 8);
-    const uint8_t lo = (uint8_t)val;
-    if (p[0] != hi || p[1] != lo) {
-        p[0] = hi;
-        p[1] = lo;
-        vdp_tile_changed(vdp, addr);
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && \
+    (defined(__GNUC__) || defined(__clang__))
+    if (((uintptr_t)p & 1u) == 0u) {
+        vdp_u16_alias_t *const wp = (vdp_u16_alias_t *)(void *)p;
+        if (*wp != val) {
+            *wp = val;
+            vdp_tile_changed(vdp, addr);
+        }
+    } else
+#endif
+    {
+        const uint8_t hi = (uint8_t)(val >> 8);
+        const uint8_t lo = (uint8_t)val;
+        if (p[0] != hi || p[1] != lo) {
+            p[0] = hi;
+            p[1] = lo;
+            vdp_tile_changed(vdp, addr);
+        }
     }
     const bool h40 = (vdp->reg[12] & 0x01u) != 0u;
     const uint32_t satb = (uint32_t)(vdp->reg[5] & (h40 ? 0x7Eu : 0x7Fu)) << 9;
