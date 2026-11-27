@@ -44,7 +44,6 @@ enum {
     FLAGS = 0x00FFA00Cu,      /* bit 0: driver paused (no channels) */
     Z80_FLAG = 0x00A01FF6u,   /* Z80 RAM byte read with the bus held */
     SAMPLE_BLOCK = 0x00FFA514u,
-    SAMPLE_CHANNEL = 0x0004262Eu,
     FM_CHANNEL = 0x00040E46u,
 };
 
@@ -119,7 +118,8 @@ uint32_t sor2_040000_sound_frame(m68k_t *cpu) {
                 s.cyc += 4u; /* ADDQ.W #1,D7 */
             }
         }
-        channel(&s, SAMPLE_CHANNEL, SAMPLE_BLOCK);
+        s.cyc += 12u + 18u; /* LEA, BSR */
+        snd_dac_channel(&s, SAMPLE_BLOCK, cpu->d[7], cpu->a[3], cpu->a[4]);
         if (cpu->faulted) return 0u;
         cpu->a[3] = SND_PSG;
         cpu->d[7] = 0u;

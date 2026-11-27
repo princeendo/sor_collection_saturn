@@ -161,6 +161,7 @@ void snd_cmd_extended(snd_ch_t *c);            /* $041B94 */
 
 /* The channel routines (sor2_snd_psg.c, ...), each with its RTS. */
 void snd_psg_channel(snd_t *s, uint32_t block, uint32_t d7); /* $042030 */
+void snd_dac_channel(snd_t *s, uint32_t block, uint32_t d7, uint32_t a3, uint32_t a4); /* $04262E */
 
 /* Forced hand-overs for the replay candidate `forced` (sor2.h SOR2_FORCE). */
 #ifdef SOR2_FORCE_INTERPRETER
