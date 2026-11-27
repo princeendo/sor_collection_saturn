@@ -234,3 +234,40 @@ image, `-std=c11 -Wall -Wextra -Werror -O2 -m2 -mb`: `sor2_010af0.c`
 
 Run folders, captures and binaries were in a scratch directory and are
 deleted.
+
+## Saturn timing with batch 4 (2026-11-27, Confirmed, Saturn emulator)
+
+Main at `afe6459` (34 native entries). On main after the merge:
+`NATIVES=1 tools/mdrt/sor2_parity.sh` `PARITY OK` in exact (with `NATIVE
+PARITY OK`), transfer and bulk timing; pytest 274 passed. Image
+`SOR2-T2S-NAT34` (and `-PROF`), built and run as EXP-0049's images. BIN
+SHA-256 `1e5bf1f4…a600252f`, `.text` 582,544, High WRAM end `0x060D16F0`,
+work RAM `D6F41BDC`, 60,561,937 instructions, `CHECKS 900`, `ALL OK`.
+
+Full cache mode, step + conversion ticks per frame (a frame is 3,507),
+VBlanks per 600 frames:
+
+| Window | 24 entries (EXP-0049) | 34 entries | Change in step | Share and speed |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 4149 + 689, 853 | 3756 + 685, 785 | −393 | 127%, 76.4% |
+| 6001–6600 | 2765 + 131, 600 | 2723 + 133, 600 | −42 | 81%, 100% |
+| 8401–9000 | 4082 + 494, 808 | 3728 + 496, 748 | −354 | 120%, 80.2% |
+
+Profile, 8401–9000 (calls per frame): FRAME 3932, RUN 3901, AOT 3008 (34),
+IDLE 69, STEP 622 (30), IRQ 8, VDPW 733 (84), SOUND 155, SNDW 38, NATIV
+2081 (30). Native entries by time: `$00DD8A` 678, `$020BDC` 267, `$00385C`
+187, `$00B558` 119, `$003BE0` 102, `$010AF0` 73, `$00EFA0` 41, `$00F342`
+33, `$004B18` 30, `$0007C8` 30, `$00F496` 20, `$0019CC` 18. The two sound
+entries are missing from this list only because the per-entry table held
+32 entries and they are the 33rd and 34th; raised afterwards.
+
+The ten routines took about 427 68000 instructions a frame out of the busy
+windows (host) and 354–393 ticks out of the step: about 0.9 tick an
+instruction, as for the music driver, and less than the 1.9 that the
+remaining code averaged in the profile above, because part of that cost
+(calls in and out, the handlers under `$00DD8A`) stays. `$00385C` (camera
+scroll) costs 187 ticks as native code, most of it the plane column and
+row it writes to the VDP. The busy windows still need 934 and 717 ticks a
+frame less. One run of each image; final screens in
+`local/mdrt/exp48/SOR2-T2S-NAT34*` (not tracked).
+

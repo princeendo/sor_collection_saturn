@@ -34,7 +34,7 @@ enum {
 };
 
 /* Native routines timed one by one: the first entries of the CPU's table. */
-enum { MDRT_PROF_NATIVES = 32 };
+enum { MDRT_PROF_NATIVES = 64 };
 
 typedef struct {
     uint32_t ticks[MDRT_PROF_SLOTS];

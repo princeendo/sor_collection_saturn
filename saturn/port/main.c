@@ -1142,7 +1142,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
         const m68k_t *cpu = &sys->cpu;
         const uint32_t n = cpu->native_count < MDRT_PROF_NATIVES
             ? cpu->native_count : (uint32_t)MDRT_PROF_NATIVES;
-        uint32_t shown = 0u; /* bit i: entry i printed */
+        uint64_t shown = 0u; /* bit i: entry i printed */
         for (unsigned k = 0u; k < 12u && k < n; k++) {
             uint32_t best = n;
             for (uint32_t i = 0u; i < n; i++) {
@@ -1151,7 +1151,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
                     best = i;
                 }
             }
-            shown |= UINT32_C(1) << best;
+            shown |= UINT64_C(1) << best;
             dbgio_printf("%s%05lX %4lu", k == 0u ? "  " : (k % 3u) == 0u ? "\n  " : "  ",
                 (unsigned long)(cpu->natives[best].pc & 0xFFFFFu),
                 (unsigned long)(mdrt_profile.native_ticks[best] / stage_frames));
