@@ -25,6 +25,11 @@ from separate output paths under `local/` or `build/`.
 - Keep source media, BIOS files, extracted assets, screenshots, captures, and
   generated playable builds out of version control. Track non-sensitive
   metadata, documented experiments, and synthetic fixtures.
+- Keep the working folder small. When a task's figures are recorded, delete
+  its build folders (`build/<program>.XXXXXX`), emulator captures (`.mov`,
+  `.wav`) and traces. Keep only small evidence: final-screen images, logs,
+  console photos and videos, and the card images under `build/hardware-*`.
+  Remove an agent worktree and its branch once its work is on `main`.
 - Update the task ledger and research log after substantial work. Put confirmed
   findings in [docs/discoveries.md](docs/discoveries.md) and unresolved questions
   in [docs/known_unknowns.md](docs/known_unknowns.md).
