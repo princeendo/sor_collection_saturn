@@ -71,7 +71,19 @@ typedef enum {
 
 typedef uint16_t cmd_t[4];
 
+/* LOCAL CHANGE (see README.md): every wait below gives up after this many
+   polls. A real Satiator answers long before; a console or emulator without
+   one does not. */
+#ifndef SAT_WAIT_POLLS
+#define SAT_WAIT_POLLS      0x40000000UL
+#endif
+/* Returned (negated) by the calls that wait, when a wait gave up. */
+#define SAT_ERR_TIMEOUT     100
+static int sat_timed_out;
+
 static void exec_cmd(cmd_t cr, uint16_t wait) {
+    if (sat_timed_out)
+        return;
     // mask all irqs
     uint32_t sr;
     asm("stc sr, %0" : "=r"(sr));
@@ -84,9 +96,14 @@ static void exec_cmd(cmd_t cr, uint16_t wait) {
     CDB_REG_CR2 = cr[1];
     CDB_REG_CR3 = cr[2];
     CDB_REG_CR4 = cr[3];
-    while (!(CDB_REG_HIRQ & HIRQ_CMOK));
-    if (wait)
-        while (!(CDB_REG_HIRQ & wait));
+    uint32_t polls = SAT_WAIT_POLLS;
+    while (!(CDB_REG_HIRQ & HIRQ_CMOK))
+        if (!polls--) { sat_timed_out = 1; break; }
+    if (wait && !sat_timed_out) {
+        polls = SAT_WAIT_POLLS;
+        while (!(CDB_REG_HIRQ & wait))
+            if (!polls--) { sat_timed_out = 1; break; }
+    }
 
     // put interrupt level mask back
     asm("ldc %0,sr": : "r" (sr));
@@ -109,7 +126,9 @@ static inline int buffer_xfer(void *buf, int len, int dir) {
     if (CDB_REG_CR1)  // error
         return -1;
 
-    while (!(CDB_REG_HIRQ & HIRQ_DRDY));
+    uint32_t polls = SAT_WAIT_POLLS;
+    while (!(CDB_REG_HIRQ & HIRQ_DRDY))
+        if (!polls--) { sat_timed_out = 1; return -1; }
 
     uint32_t *p = buf;
     uint16_t n = (len+3)/4;
@@ -144,6 +163,10 @@ static inline void set_cmd(cmd_t cmd, int op, int fd, int flags, int len) {
 // Most API returns a negative number for errors
 #define get_check_stat() do {               \
     get_stat();                             \
+    if (sat_timed_out) {                    \
+        sat_timed_out = 0;                  \
+        return -SAT_ERR_TIMEOUT;            \
+    }                                       \
     uint8_t __retval = sat_result[0] >> 8;  \
     if (__retval)                           \
         return -__retval;                   \
@@ -320,6 +343,7 @@ int s_mode(enum satiator_mode mode) {
     if (cur_mode == s_unknown) {
         cur_mode = s_api;
         s_mode(s_cdrom);
+        sat_timed_out = 0;  // the answer comes from the switch below
     }
 
     if (mode == cur_mode)
@@ -333,12 +357,18 @@ int s_mode(enum satiator_mode mode) {
         exec_cmd(cmd, HIRQ_EFLS);
 
         // is there actually a Satiator attached?
-        if (!is_satiator_present())
+        if (sat_timed_out || !is_satiator_present() || sat_timed_out) {
+            sat_timed_out = 0;
             return -1;
+        }
 
         // stop CD "drive"
         cmd_t cmd_stop = {0x0400, 0x0001, 0x0000, 0x040f};
         exec_cmd(cmd_stop, 0);
+        if (sat_timed_out) {
+            sat_timed_out = 0;
+            return -1;
+        }
     }
     cur_mode = mode;
     return 0;
