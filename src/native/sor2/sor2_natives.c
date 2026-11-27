@@ -5,6 +5,7 @@
 #include "sor2.h"
 
 const m68k_native_entry_t sor2_natives[] = {
+    { 0x007B20u, sor2_007b20_type6c_timer },
     { 0x00EDDCu, sor2_00eddc_move_in_area },
     { 0x00EFA0u, sor2_00efa0_walk_step },
     { 0x00F234u, sor2_00f234_pick_target },

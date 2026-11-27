@@ -47,6 +47,7 @@
 
 #include "m68k.h"
 
+uint32_t sor2_007b20_type6c_timer(m68k_t *cpu);
 uint32_t sor2_00eddc_move_in_area(m68k_t *cpu);
 uint32_t sor2_00efa0_walk_step(m68k_t *cpu);
 uint32_t sor2_00f234_pick_target(m68k_t *cpu);
