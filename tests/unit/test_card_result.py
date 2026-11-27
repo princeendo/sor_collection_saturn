@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tools.saturn import card_result
-from tools.saturn.card_result import check_probe, parse, probe_bytes
+from tools.saturn.card_result import MAX_FILE_BYTES, check_probe, parse, probe_bytes
 
 
 def seal(body: bytes) -> bytes:
@@ -91,7 +91,7 @@ def test_repeated_histogram_address_and_early_end() -> None:
 
 
 def test_oversize_file_is_rejected() -> None:
-    body = b"SORB1 img f\n" + b"x" * 70000 + b"\n"
+    body = b"SORB1 img f\n" + b"x" * (MAX_FILE_BYTES + 1) + b"\n"
     with pytest.raises(ValueError, match="limit"):
         parse(seal(body))
 

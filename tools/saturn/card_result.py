@@ -2,7 +2,7 @@
 
 EXP-0035, Task 12.
 
-The file is text with LF line ends, at most 64 KiB:
+The file is text with LF line ends, at most 192 KiB:
 
 * line 1: ``SORB1 <image name> <flags>``;
 * free-form report lines (any line not starting with ``F ``, ``H `` or ``END ``);
@@ -30,7 +30,7 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-MAX_FILE_BYTES = 64 * 1024
+MAX_FILE_BYTES = 192 * 1024
 SKIPPED = 65535  # convert value of a frame that pacing did not show
 DEFAULT_WINDOWS = (360, 1100, 1920, 2580)
 PROBE_BLOCK = 2048

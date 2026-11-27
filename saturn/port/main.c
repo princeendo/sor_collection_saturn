@@ -538,9 +538,10 @@ bench_stack_used(void)
 #define BENCH_CARD_ID "bench"
 #endif
 #define LOW_WRAM_CARD_ADDR 0x00240000UL
-/* At most 64 KiB, with 4 bytes of slack after the end (card_write.h). */
-enum { BENCH_CARD_CAP = 0x10000 - 4 };
-_Static_assert(LOW_WRAM_CARD_ADDR + 0x10000UL <= LOW_WRAM_ROM_ADDR,
+/* At most 192 KiB (room for every frame line and the whole histogram),
+ * with 4 bytes of slack after the end (card_write.h). */
+enum { BENCH_CARD_CAP = 0x30000 - 4 };
+_Static_assert(LOW_WRAM_CARD_ADDR + 0x30000UL <= LOW_WRAM_ROM_ADDR,
     "card text buffer overlaps the cartridge image");
 
 static card_bench_t s_card_text;
