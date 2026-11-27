@@ -4,15 +4,15 @@
  * every call on the route).
  *
  * Input: A2 an object below $FFFFF700 (an object at or above it takes a
- * path that never ran on the route: the routine then runs on the
- * interpreter from its entry, before anything changes).
+ * path that never ran on the route: the routine then hands itself back to
+ * the 68000 code before anything changes, nat_decline).
  *
  * For each object b at $FFF700 ($80 apart), unless bit 7 of A2's +$48 is
  * set: when bit 6 of b's +$32 and bit 7 of b's +$49 are set, the depth
  * test $0053EA (native, called as C) compares the two. If they overlap in
  * depth (C set; never on the route), the original goes on at $004B54 with
- * a further test; that and the rest of the routine run on the interpreter
- * (nat_call), the stack then holding nothing of the routine.
+ * a further test; that and the rest of the routine run as 68000 code
+ * (nat_tail), the stack then holding nothing of the routine.
  *
  * Registers left as the original leaves them: D6.W = $FFFF, A3 =
  * $FFFFFA00, and D0-D3 as the last depth test left them.
@@ -39,8 +39,7 @@ static inline unsigned btst(unsigned ccr, uint8_t value, uint8_t bit) {
 uint32_t sor2_004b18_find_touching(m68k_t *cpu) {
     const uint32_t self = cpu->a[2];
     if (self >= OTHERS) {
-        const uint32_t cycles = nat_call(cpu, ENTRY);
-        return cpu->faulted ? 0u : cycles - 16u; /* the hook charges the RTS */
+        return nat_decline(cpu, ENTRY);
     }
     uint32_t cycles = 14u + 10u + 8u + 8u + 4u + 20u; /* CMPA, BCS, MOVE, LEA; DBF exit, ANDI */
     unsigned ccr = nat_ccr(cpu) & NAT_X;              /* MOVE.W #5,D6 */
@@ -71,11 +70,11 @@ uint32_t sor2_004b18_find_touching(m68k_t *cpu) {
                         /* BCC not taken (12), and from $004B54 on as the original */
                         cpu->d[6] = nat_with_w(cpu->d[6], count);
                         const uint32_t from = (ccr & NAT_C) != 0u ? TOUCHING : 0x00004B84u;
-                        const uint32_t rest = nat_call(cpu, from);
-                        if (cpu->faulted) return 0u;
                         /* Not yet spent: this pass's LEA and DBF and the exit's 4 + 20. */
                         cycles -= 8u + 10u + 4u + 20u;
-                        return cycles + ((ccr & NAT_C) != 0u ? 12u : 10u) + rest - 16u;
+                        cycles += (ccr & NAT_C) != 0u ? 12u : 10u;
+                        nat_tail(cpu, from, &cycles);
+                        return cpu->faulted ? 0u : cycles;
                     }
                     cycles += 10u;
                 }

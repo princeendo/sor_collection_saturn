@@ -281,3 +281,25 @@ No SH-2 timing was measured.
 
 Run folders, captures, coverage builds and binaries were in the scratch
 directory and are deleted.
+
+## Rules in force, and task 7 (2026-11-27)
+
+The replay results above were obtained at `b95ed65`, before batch 2's
+harness changes: all of work RAM was compared, but the native candidate
+was called with the capture's return address still on the stack (A7 at
+the routine's entry as the 68000 sees it), cycle counts were reported and
+could not fail a capture, and device reads made a capture unsupported.
+After the merge the replay and the hook call a native routine with A7
+above the return address, and batch 2's dead-stack mask (lowest A7 to exit
+A7 not compared) hid that `$00F234`/`$00F342` and `$00EFA0` then wrote
+their saved registers and inner return addresses 4 bytes too high.
+
+Under task 7's tightened rules ([EXP-0045](../EXP-0045/README.md#task-7-tightened-rules-results-again-2026-11-27):
+only return address slots masked, reads and writes one sequence, cycle
+mismatches fail) that offset showed in every capture and is fixed; the
+five routines and the 51 poke lines are replayed again there: 0 different,
+0 cycle mismatches. The out-of-range cases that called `nat_fault` (the
+object or A7 outside work RAM, the area list or row outside the cartridge
+and work RAM, no fast work RAM) now hand the routine back to the 68000
+code before anything changes (`nat_decline`), so the original reads
+whatever it would.

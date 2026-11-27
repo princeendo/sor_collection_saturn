@@ -316,18 +316,25 @@ static void test_alignment(void) {
 }
 
 /*
- * m68k_call (EXP-0045): a native routine that runs a 68000 subroutine.
- * native_calls_68k sets D1, runs the subroutine at g_callee and returns a
- * 40-cycle body plus the subroutine's cycles.
+ * m68k_call (EXP-0045, task 7): a native routine that runs a 68000
+ * subroutine. native_calls_68k sets D1, spends 30 cycles of its own, runs
+ * the subroutine at g_callee (nat_call: its own 30 passed to the bus first,
+ * the subroutine's time then in the present) and returns 10 more. g_took is
+ * how far the present moved during the subroutine.
  */
-enum { CALLEE = 0x400u, NESTED = 0x480u, SPIN = 0x500u, BAD = 0x540u, STOPS = 0x580u };
+enum { CALLEE = 0x400u, NESTED = 0x480u, SPIN = 0x500u, BAD = 0x540u, STOPS = 0x580u,
+       UNWIND = 0x5C0u };
 static uint32_t g_callee;
 static uint32_t g_took;
 static uint32_t native_calls_68k(m68k_t *cpu) {
     cpu->d[1] = 0x11u;
-    g_took = nat_call(cpu, g_callee);
+    uint32_t cycles = 30u;
+    const uint64_t before = m68k_now(cpu);
+    nat_call(cpu, g_callee, &cycles);
     if (cpu->faulted) return 0u;
-    return 40u + g_took;
+    assert(cycles == 0u);
+    g_took = (uint32_t)(m68k_now(cpu) - before) - 30u;
+    return cycles + 10u;
 }
 static const m68k_native_entry_t k_call[] = {
     { ROUTINE, native_calls_68k },
@@ -357,6 +364,9 @@ static void setup_call(m68k_t *cpu, uint32_t callee) {
     /* STOPS: STOP #$2700 */
     put16(g_rom + STOPS, 0x4E72u);
     put16(g_rom + STOPS + 2u, 0x2700u);
+    /* UNWIND: ADDQ.L #4,A7; RTS (drops its return address, returns further up) */
+    put16(g_rom + UNWIND, 0x588Fu);
+    put16(g_rom + UNWIND + 2u, 0x4E75u);
     m68k_set_natives(cpu, k_call, 2u);
     g_callee = callee;
     g_took = 0u;
@@ -368,7 +378,8 @@ static void test_call_68k_subroutine(void) {
     cpu.d[2] = 0xAAAA0000u;
     const uint32_t cyc = m68k_step(&cpu);
     assert(g_took == 8u + 4u + 16u);
-    assert(cyc == 18u + 40u + 28u + 16u && cpu.cycles == cyc);
+    /* The step's value leaves out time that went into the present inside it. */
+    assert(cyc == 18u + 10u + 16u && cpu.cycles == 18u + 30u + 28u + 10u + 16u);
     assert(!cpu.faulted);
     assert(cpu.pc == ENTRY + 4u && cpu.a[7] == STACK); /* after the BSR */
     assert(cpu.d[1] == 0x11u && cpu.d[2] == 0xAAAA1234u && cpu.d[3] == 7u);
@@ -389,7 +400,7 @@ static void test_call_reaches_native(void) {
     const uint32_t cyc = m68k_step(&cpu);
     /* NESTED: a BSR to the native routine (18 + 40 + 16), then its RTS (16) */
     assert(g_took == 18u + 40u + 16u + 16u);
-    assert(cyc == 18u + 40u + g_took + 16u && cpu.cycles == cyc);
+    assert(cyc == 18u + 10u + 16u && cpu.cycles == 18u + 30u + g_took + 10u + 16u);
     assert(cpu.d[0] == 0xABCD1234u && g_calls == 1u && cpu.native_calls_total == 2u);
     assert(cpu.pc == ENTRY + 4u && cpu.a[7] == STACK && !cpu.faulted);
     assert(cpu.instructions == 1u + 2u);
@@ -401,7 +412,7 @@ static void test_call_refresh_charged_once(void) {
     cpu.refresh_period = 128u;
     cpu.refresh_at = 50u;
     /* 102 cycles; one refresh due at 50, charged by the native call alone */
-    assert(m68k_step(&cpu) == 102u);
+    (void)m68k_step(&cpu);
     assert(cpu.cycles == 104u && cpu.delay_cycles_total == 2u && cpu.refresh_at == 178u);
     assert(cpu.insn_cycles_total == 102u);
 }
@@ -416,9 +427,12 @@ static uint32_t native_resumes(m68k_t *cpu) {
     const uint32_t sp = cpu->a[7];
     cpu->a[7] = sp - 6u;
     nat_w16(cpu, sp - 6u, 0xBEEFu);
-    const uint32_t jsr = nat_jsr(cpu, 0x280u); /* native_set_d0: 40 + RTS */
-    assert(jsr == 40u + 16u && cpu->native_calls_total == 2u);
-    return 10u + nat_resume(cpu, RESUME, sp) - 16u;
+    uint32_t cycles = 0u;
+    nat_jsr(cpu, 0x280u, &cycles); /* native_set_d0: 40 + RTS, not yet passed on */
+    assert(cycles == 40u + 16u && cpu->native_calls_total == 2u);
+    cycles += 10u;
+    nat_resume(cpu, RESUME, sp, &cycles); /* its RTS is the hook's to charge */
+    return cycles;
 }
 static void test_resume_and_jsr(void) {
     static const m68k_native_entry_t table[] = {
@@ -432,8 +446,9 @@ static void test_resume_and_jsr(void) {
     put16(g_rom + RESUME + 2u, 0x4E75u); /* RTS (16) */
     m68k_set_natives(&cpu, table, 2u);
     cpu.d[0] = 0x55550000u;
-    /* 18 + (10 + 8 + 16 - 16) + 16 */
-    assert(m68k_step(&cpu) == 18u + 18u + 16u);
+    /* 18 + 56 + 10 + (8 + 16 - 16) + 16 */
+    (void)m68k_step(&cpu);
+    assert(cpu.cycles == 18u + 56u + 10u + 8u + 16u);
     assert(!cpu.faulted && cpu.pc == ENTRY + 4u && cpu.a[7] == STACK);
     assert((cpu.d[4] & 0xFFFFu) == 0xBEEFu && cpu.d[0] == 0x55551234u);
     assert(g_wram[0xFEFC] == 0x00u && g_wram[0xFEFF] == 0xFFu); /* sentinel in the slot */
@@ -454,8 +469,9 @@ static void test_spend(void) {
     m68k_set_natives(&cpu, table, 1u);
     cpu.refresh_period = 128u;
     cpu.refresh_at = 50u;
-    /* 18 + 100 + 20 + 16 = 154 cycles from 0; one refresh due at 50 */
-    assert(m68k_step(&cpu) == 154u);
+    /* 18 + 100 + 20 + 16 = 154 cycles from 0; one refresh due at 50. The
+     * step's value leaves out the 100 (already in the present). */
+    assert(m68k_step(&cpu) == 54u);
     assert(g_seen_now == 100u);
     assert(cpu.cycles == 156u && cpu.refresh_at == 178u && cpu.insn_cycles_total == 154u);
 }
@@ -475,6 +491,157 @@ static void test_call_never_returns(void) {
     setup_call(&cpu, STOPS); /* waits for an interrupt that cannot come */
     (void)m68k_step(&cpu);
     assert(cpu.faulted && cpu.fault_pc == STOPS + 4u && !cpu.stopped);
+
+    /* Unwinds the native routine's frame: stopped at once (task 7), not after the bound. */
+    setup_call(&cpu, UNWIND);
+    put16(g_wram + 0xFF00u, 0x0000u);
+    put16(g_wram + 0xFF02u, 0x0700u); /* what the RTS pops: $000700 */
+    (void)m68k_step(&cpu);
+    assert(cpu.faulted && cpu.fault_pc == 0x700u && cpu.a[7] == STACK + 4u);
+    assert(cpu.instructions == 2u);
+}
+
+/*
+ * Task 7: a native routine hands itself back before changing anything.
+ * Called by the interpreter's hook, the hook makes the call as the 68000
+ * does; called through nat_jsr, it runs as 68000 code from its entry.
+ */
+static uint32_t native_declines(m68k_t *cpu) {
+    return nat_decline(cpu, ROUTINE);
+}
+static uint32_t native_jsr_to_decliner(m68k_t *cpu) {
+    uint32_t cycles = 4u;
+    nat_jsr(cpu, ROUTINE, &cycles);
+    return cycles;
+}
+static void test_decline(void) {
+    static const m68k_native_entry_t table[] = {
+        { ROUTINE, native_declines },
+        { 0x280u, native_jsr_to_decliner },
+    };
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u), 0x4E71u };
+    m68k_t cpu;
+    setup(&cpu, code, 3u);
+    m68k_set_natives(&cpu, table, 2u);
+    assert(m68k_step(&cpu) == 18u); /* the BSR as the 68000 makes it */
+    assert(cpu.pc == ROUTINE && cpu.a[7] == STACK - 4u);
+    assert(g_wram[0xFEFE] == 0x01u && g_wram[0xFEFF] == 0x04u); /* return address $104 */
+    assert(cpu.native_calls_total == 0u && cpu.native_declines_total == 1u);
+    assert(cpu.native_decline_pc == 0u && !cpu.native_declined);
+    (void)m68k_step(&cpu); /* ROUTINE's RTS, interpreted */
+    assert(cpu.pc == ENTRY + 4u && cpu.a[7] == STACK && cpu.cycles == 18u + 16u);
+
+    /* Through nat_jsr: not the hook's call, so ROUTINE runs as 68000 code (its RTS). */
+    static const uint16_t code2[] = { 0x6100u, (uint16_t)(0x280u - ENTRY - 2u) };
+    setup(&cpu, code2, 2u);
+    m68k_set_natives(&cpu, table, 2u);
+    (void)m68k_step(&cpu);
+    assert(!cpu.faulted && cpu.pc == ENTRY + 4u && cpu.a[7] == STACK);
+    assert(cpu.native_declines_total == 0u && cpu.native_calls_total == 2u);
+    /* BSR 18 + 4 + RTS 16 (interpreted) + 0 + the hook's RTS 16 */
+    assert(cpu.cycles == 18u + 4u + 16u + 16u);
+}
+
+/*
+ * Task 7, relaxed timing: 68000 code run from a native routine that halts
+ * the CPU (a DMA) keeps the relaxed modes' totals consistent, and time
+ * only moves forward from one call to the next.
+ */
+enum { HALTS = 0x640u };
+static uint64_t g_seen[4];
+static unsigned g_seen_count;
+static m68k_t *g_halt_cpu;
+static void halt_write16(void *ctx, uint32_t addr, uint16_t v) {
+    dev_write16(ctx, addr, v);
+    m68k_halt_until(g_halt_cpu, m68k_now(g_halt_cpu) + 100u, 0u);
+}
+static uint16_t seen_read16(void *ctx, uint32_t addr) {
+    if (g_seen_count < 4u) g_seen[g_seen_count++] = m68k_now(g_halt_cpu);
+    return dev_read16(ctx, addr);
+}
+static uint32_t native_calls_twice(m68k_t *cpu) {
+    uint32_t cycles = 30u;
+    nat_call(cpu, HALTS, &cycles);
+    cycles += 20u;
+    nat_call(cpu, HALTS, &cycles);
+    return cycles + 10u;
+}
+static void run_relaxed(m68k_timing_t mode) {
+    static const m68k_native_entry_t table[] = { { ROUTINE, native_calls_twice } };
+    uint16_t code[2 + 120 + 1];
+    code[0] = 0x6100u;
+    code[1] = (uint16_t)(ROUTINE - ENTRY - 2u);
+    for (unsigned i = 2u; i < 2u + 120u; i++) code[i] = 0x4E71u; /* NOPs */
+    code[2 + 120] = 0x60FEu;                                       /* BRA.S * */
+    m68k_t cpu;
+    setup(&cpu, code, 2u + 120u + 1u);
+    cpu.bus.write16 = halt_write16;
+    cpu.bus.read16 = seen_read16;
+    g_halt_cpu = &cpu;
+    g_seen_count = 0u;
+    /* HALTS: MOVE.W D0,$C00000 (16, halts 100); MOVE.W $C00004,D1 (16); RTS */
+    static const uint16_t halts[] = { 0x33C0u, 0x00C0u, 0x0000u, 0x3239u, 0x00C0u, 0x0004u, 0x4E75u };
+    for (unsigned i = 0u; i < 7u; i++) put16(g_rom + HALTS + 2u * i, halts[i]);
+    m68k_set_natives(&cpu, table, 1u);
+    m68k_set_timing(&cpu, mode);
+    (void)m68k_step(&cpu); /* the BSR: the native call */
+    assert(!cpu.faulted && g_seen_count == 2u);
+    /* The first read after the routine's 30, the write and its halt; the
+     * second after the first call's read and RTS, 20 more and the same. */
+    assert(g_seen[0] == 30u + 16u + 100u);
+    assert(g_seen[1] == g_seen[0] + 16u + 16u + 20u + 16u + 100u);
+    /* Instruction time 30 + 48 + 20 + 48, the hook's 18 + 10 + 16; the halts not. */
+    assert(cpu.insn_cycles_total == 190u && cpu.cycles == 390u && cpu.delay_cycles_total == 0u);
+    (void)m68k_run(&cpu, 600u);
+    assert(!cpu.faulted);
+    if (mode != M68K_TIMING_EXACT) {
+        /* No translated code: 2 per 128 instruction cycles, halted time excluded. */
+        assert(cpu.delay_cycles_total == 2u * (cpu.insn_cycles_total / M68K_BULK_PERIOD));
+    }
+    assert(cpu.cycles == cpu.insn_cycles_total + cpu.delay_cycles_total + 200u);
+}
+static void test_call_relaxed_timing(void) {
+    run_relaxed(M68K_TIMING_BULK);
+    run_relaxed(M68K_TIMING_TRANSFER);
+    run_relaxed(M68K_TIMING_EXACT); /* refresh off in this setup: the same totals, no delay */
+}
+
+/*
+ * B6 of task 7: with a translated runner installed, 68000 code run from a
+ * native routine uses it. The stand-in runner has one block, CALLEE.
+ */
+static unsigned g_blocks_run;
+static uint32_t fake_aot_run(m68k_t *cpu, uint32_t max_cycles) {
+    (void)max_cycles;
+    if ((cpu->pc & 0x00FFFFFFu) != CALLEE) return 0u;
+    /* CALLEE as translated code: MOVE.W #$1234,D2; MOVEQ #7,D3; RTS */
+    cpu->d[2] = (cpu->d[2] & 0xFFFF0000u) | 0x1234u;
+    cpu->d[3] = 7u;
+    cpu->sr &= 0xFFF0u;
+    cpu->pc = nat_r32(cpu, cpu->a[7]) & 0x00FFFFFFu;
+    cpu->a[7] += 4u;
+    cpu->cycles += 28u;
+    cpu->instructions += 3u;
+    g_blocks_run++;
+    return 28u;
+}
+static void test_call_uses_translated_code(void) {
+    m68k_t cpu;
+    setup_call(&cpu, CALLEE);
+    m68k_set_aot(&cpu, fake_aot_run);
+    g_blocks_run = 0u;
+    cpu.d[2] = 0xAAAA0000u;
+    (void)m68k_step(&cpu);
+    assert(!cpu.faulted && g_blocks_run == 1u && g_took == 28u);
+    assert(cpu.d[2] == 0xAAAA1234u && cpu.d[3] == 7u && cpu.d[1] == 0x11u);
+    assert(cpu.pc == ENTRY + 4u && cpu.a[7] == STACK);
+    assert(cpu.cycles == 18u + 30u + 28u + 10u + 16u);
+    /* Not translated (NESTED): the interpreter, which reaches the native through the hook. */
+    setup_call(&cpu, NESTED);
+    m68k_set_aot(&cpu, fake_aot_run);
+    g_blocks_run = 0u;
+    (void)m68k_step(&cpu);
+    assert(!cpu.faulted && g_blocks_run == 0u && cpu.native_calls_total == 2u);
 }
 
 int main(void) {
@@ -491,6 +658,9 @@ int main(void) {
     test_call_never_returns();
     test_spend();
     test_resume_and_jsr();
+    test_decline();
+    test_call_relaxed_timing();
+    test_call_uses_translated_code();
     puts("test_native: ok");
     return 0;
 }

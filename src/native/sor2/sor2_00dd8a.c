@@ -3,24 +3,28 @@
  * (EXP-0045).
  *
  * When the byte $FFFC4D is nonzero (once on the route) the original clears
- * it and calls $00E526 first; the routine then runs on the interpreter from
- * its entry (nat_call), before anything changes. Otherwise it calls $00DE6A
- * (68000 code, nat_call), then for each object (A2), with its loop counter
- * D0.W saved on the stack:
+ * it and calls $00E526 first; the routine then hands itself back to the
+ * 68000 code before anything changes (nat_decline), as it does when an
+ * object with a handler would take one of the two paths below that never
+ * ran (checked for all six at entry). Otherwise it calls $00DE6A (68000
+ * code, nat_call), then for each object (A2), with its loop counter D0.W
+ * saved on the stack:
  *  - the object's +$0C & $0FFE selects a handler table: the long at
  *    $00DDF0 + 2 * that (A0);
  *  - when its +$00 & $0FFE is nonzero, the handler is the long at
  *    A0 + 2 * that - 4; the word +$A8 counts down toward +$80 when it is
  *    above it, and the handler is called (JSR (A0): natively when it is a
- *    native routine, else on the interpreter);
- *  - bit 4 of +$DE is cleared; when it was clear, $00EDDC runs (68000).
+ *    native routine, else as 68000 code: nat_jsr);
+ *  - bit 4 of +$DE is cleared; when it was clear, $00EDDC runs (its native
+ *    routine, called as C).
  * Handlers may change any register; the loop goes on from A2 and the saved
  * D0 as the original does.
  *
  * Two paths never ran on the route: a nonzero +$50 (counted down first)
- * and +$80 above +$A8 (counted up by 2). At either, the rest of the routine
- * runs on the interpreter (nat_resume) with the stack as the original has
- * it there.
+ * and +$80 above +$A8 (counted up by 2). Seen at entry, the routine hands
+ * itself back; met later (a handler changed a later object), the rest of
+ * the routine runs as 68000 code (nat_resume) with the stack as the
+ * original has it there.
  *
  * Stack: as the original's frame below its return address slot (A7 - 4 at
  * the hook): D0.W saved at A7 - 6 while an object runs, so 68000 callees
@@ -42,7 +46,6 @@ enum {
     ENTRY = 0x0000DD8Au,
     START_FLAG = 0xFFFFFC4Du,
     PREPARE = 0x0000DE6Au,      /* 68000 code */
-    AFTER = 0x0000EDDCu,        /* 68000 code */
     HANDLER_SETS = 0x0000DDF0u, /* the long table the 68000 reads PC-relative */
     GROUP = 0xFFFFF100u,
     COUNT_DOWN = 0x0000DDC6u,   /* +$50 nonzero: never ran */
@@ -50,23 +53,34 @@ enum {
     COUNT_UP = 0x0000DDDAu,     /* +$80 above +$A8: never ran */
 };
 
-/* The rest on the interpreter from `pc`; `cycles` so far. */
+/* The rest as 68000 code from `pc`; `cycles` so far. */
 static uint32_t rest_from(m68k_t *cpu, uint32_t pc, uint32_t sp, uint32_t cycles, unsigned ccr) {
     nat_set_ccr(cpu, ccr);
-    const uint32_t rest = nat_resume(cpu, pc, sp);
-    return cpu->faulted ? 0u : cycles + rest - 16u; /* the hook charges the RTS */
+    nat_resume(cpu, pc, sp, &cycles);
+    return cpu->faulted ? 0u : cycles;
+}
+
+/* Would an object with a handler take a path that never ran? */
+static bool never_ran_path(m68k_t *cpu) {
+    for (uint32_t obj = GROUP; obj < GROUP + 6u * 0x100u; obj += 0x100u) {
+        if ((nat_r16(cpu, obj) & 0x0FFEu) == 0u) continue;
+        if (nat_r16(cpu, obj + 0x50u) != 0u ||
+            (int16_t)nat_r16(cpu, obj + 0x80u) > (int16_t)nat_r16(cpu, obj + 0xA8u)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
     const uint32_t sp = cpu->a[7];
-    if (nat_r8(cpu, START_FLAG) != 0u) {
-        const uint32_t cycles = nat_call(cpu, ENTRY);
-        return cpu->faulted ? 0u : cycles - 16u;
+    if (nat_r8(cpu, START_FLAG) != 0u || (!SOR2_FORCE && never_ran_path(cpu))) {
+        return nat_decline(cpu, ENTRY);
     }
     nat_set_ccr(cpu, (nat_ccr(cpu) & NAT_X) | NAT_Z); /* TST.B of zero */
     uint32_t cycles = 12u + 10u + 18u;                 /* TST, BEQ, BSR */
     cpu->a[7] = sp - 4u;                               /* the return address slot */
-    cycles += nat_call(cpu, PREPARE);
+    nat_call(cpu, PREPARE, &cycles);
     if (cpu->faulted) return 0u;
     cpu->a[2] = GROUP;
     cpu->d[0] = 5u;
@@ -114,7 +128,8 @@ uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
                 return rest_from(cpu, COUNT_UP, sp, cycles + 8u + 8u, ccr);
             }
             nat_set_ccr(cpu, ccr);
-            cycles += 16u + nat_jsr(cpu, cpu->a[0]); /* JSR (A0) */
+            cycles += 16u; /* JSR (A0) */
+            nat_jsr(cpu, cpu->a[0], &cycles);
             if (cpu->faulted) return 0u;
             ccr = nat_ccr(cpu);
         }
@@ -127,7 +142,9 @@ uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
             cycles += 10u;
         } else {
             nat_set_ccr(cpu, ccr | NAT_Z);
-            cycles += 8u + 18u + nat_call(cpu, AFTER);
+            /* BEQ, BSR; the time so far to the bus first, in case it hands back */
+            nat_spend(cpu, cycles + 8u + 18u);
+            cycles = sor2_00eddc_move_in_area(cpu) + 16u; /* and its RTS */
             if (cpu->faulted) return 0u;
             ccr = nat_ccr(cpu);
         }

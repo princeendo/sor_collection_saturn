@@ -84,7 +84,10 @@ typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
  * When the interpreter executes a BSR or JSR whose target is in the table,
  * it does not push a return address or branch: it calls the routine and
  * continues at the instruction after the call, charging the call
- * instruction's cycles, the routine's cycles and an RTS (16). In exact
+ * instruction's cycles, the routine's cycles and an RTS (16). A routine
+ * called this way may instead hand itself back before it changes anything
+ * (native_declined, task 7): the interpreter then makes the call as the
+ * 68000 does (push, branch) and charges the call instruction only. In exact
  * timing the bus refreshes due inside the routine body are charged as well
  * (2 cycles each, as if each fell on an instruction start). Entries reached
  * any other way (JMP, a branch, falling through, an RTS) run on the
@@ -254,6 +257,23 @@ struct m68k_s {
     const m68k_native_entry_t *natives;
     uint32_t native_count;
     uint64_t native_calls_total;
+    /*
+     * Native routines handing themselves back (task 7, nat_decline in
+     * native.h): the entry the interpreter's hook is calling now, 0 at any
+     * other time (translated code's direct calls, nat_jsr, C calls, and
+     * once 68000 code has run inside the routine); set by a routine that
+     * hands itself back before changing anything; and how many did.
+     */
+    uint32_t native_decline_pc;
+    bool native_declined;
+    uint64_t native_declines_total;
+    /*
+     * Instructions 68000 code run from native routines (m68k_call,
+     * m68k_resume) ran on the interpreter and as translated code, each
+     * counted once however the calls nest (task 7, a diagnostic).
+     */
+    uint64_t call_interp_insns_total;
+    uint64_t call_aot_insns_total;
 };
 
 void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);
@@ -303,54 +323,71 @@ void m68k_set_natives(m68k_t *cpu, const m68k_native_entry_t *table, uint32_t co
 m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc);
 
 /*
- * Run a 68000 subroutine from a native routine (EXP-0045): push
- * M68K_CALL_SENTINEL as the return address, interpret from `entry` until
- * the code returns to the sentinel with A7 back at its value before the
- * push, then put PC back. Returns the 68000 cycles the subroutine took,
- * its RTS included and the push not (the native routine adds the call
- * instruction's own time), with wait states and halts but without bus
- * refresh delays: the native call that contains it charges those over its
- * whole time, as for the rest of the native routine. Registers, SR and
- * memory are as the subroutine left them; the sentinel stays in the dead
- * stack below A7. A BSR or JSR inside it to a native routine runs that
- * routine through the hook, as anywhere else.
+ * Run a 68000 subroutine from a native routine (EXP-0045, task 7): push
+ * M68K_CALL_SENTINEL as the return address, run from `entry` until the
+ * code returns to the sentinel with A7 back at its value before the push,
+ * then put PC back. Registers, SR and memory are as the subroutine left
+ * them; the sentinel stays in the dead stack below A7. A BSR or JSR inside
+ * it to a native routine runs that routine through the hook (or translated
+ * code's direct call), as anywhere else.
  *
- * Time. The subroutine's instructions run on the interpreter with bus time
- * moving forward from the native routine's present (cycles + io_cycles);
- * afterwards the CPU's time is set back to where the native routine stood,
- * so the hook charges the whole native call once. The
- * instructions count in cpu->instructions (they are interpreted).
+ * Execution. With a translated runner installed (aot_run), the code runs as
+ * m68k_run runs it: translated blocks where they exist, the interpreter
+ * one instruction at a time elsewhere. Without one, on the interpreter.
+ *
+ * Time moves only forward. Bus time the native routine has added so far
+ * (io_cycles: wait states, halts) is folded into cycles first (nat_spend's
+ * time is there already), then the subroutine runs from that present, and
+ * the CPU's time stays where it ended: the next bus access, call or
+ * nat_spend of the native routine sees a later time. So the native routine
+ * must not count the subroutine's time again (native.h's nat_call passes
+ * the routine's own time first and counts nothing after). A step that
+ * makes a native call therefore returns less than the time it took
+ * (m68k_step's value is only tested against zero). Returns the cycles the subroutine took, its RTS
+ * included and the push not, for information. Bus refresh is off inside
+ * (refresh_period 0): the native call that contains it charges the refresh
+ * over its whole time. Instruction cycles the interpreter runs count in
+ * insn_cycles_total, halted time does not, and relaxed timing settles its
+ * delay before each translated run, as m68k_run does, so the totals the
+ * relaxed modes keep stay consistent (delay_cycles_total,
+ * insn_cycles_total, bulk_base).
  *
  * Interrupts. None is taken inside the call, as for the rest of a native
  * routine: a request raised by bus code in it stays pending and is served
- * after the native call. A subroutine that waits for an interrupt (a STOP,
- * or a loop on a flag the handler sets) cannot return.
+ * after the native call (translated code stops at such a request, and the
+ * interpreter runs the rest of the call).
  *
- * Faults. A subroutine that has not returned after M68K_CALL_MAX_INSNS
- * instructions, executes STOP, reaches the sentinel with A7 elsewhere, or
- * faults itself, leaves the CPU faulted (fault_pc where it stopped,
- * fault_opcode 0 unless the interpreter faulted on an opcode), and the call
- * returns the cycles run so far. A native routine checks cpu->faulted
- * after the call and returns at once if it is set; the runner reports the
- * fault as it reports any other.
- *
- * Exact timing (the mode native routines are proved in). Relaxed modes are
- * not handled; translated code (aot_run) is not used inside the call.
+ * Not returning (task 7). Code that waits for an interrupt (a STOP, or a
+ * loop on a flag an interrupt handler sets) cannot return here, and code
+ * that unwinds the native routine's frame (drops its return address and
+ * returns further up) cannot go back into the native routine's C code. The
+ * call stops and leaves the CPU faulted (fault_pc where it stopped,
+ * fault_opcode 0, or the opcode if the interpreter faulted on one) as soon
+ * as it sees it: on STOP, when A7 rises above the return address slot
+ * before the return (checked between instructions on the interpreter and
+ * between translated runs), when it reaches the sentinel with A7 elsewhere,
+ * or after M68K_CALL_MAX_INSNS instructions. A native routine checks
+ * cpu->faulted after the call and returns at once. To avoid this, a native
+ * routine hands itself back to the 68000 code before it changes anything
+ * when it can see at its entry that it would take a path it leaves to the
+ * 68000 code (native.h's nat_decline), so that code runs with a real
+ * return address and interrupts.
  */
 #define M68K_CALL_SENTINEL 0x00FFFFFFu /* odd: no 68000 code returns there */
 #define M68K_CALL_MAX_INSNS 1000000u
 uint32_t m68k_call(m68k_t *cpu, uint32_t entry);
 /*
- * The rest of a native routine on the interpreter (EXP-0045), for a path
- * its C code does not cover that starts where the routine's own data is on
- * the stack. `ret_sp` is A7 at the native routine's entry (where the hook
- * left it: no return address pushed); the native routine has put A7 and
- * the stack below ret_sp - 4 as the original has them at `pc`. Writes the
- * sentinel into the return address slot at ret_sp - 4, interprets from
- * `pc` until the routine's RTS returns to it with A7 == ret_sp, and
- * returns the cycles, that RTS included, as m68k_call does (which is
- * m68k_resume(cpu, entry, A7) after A7 -= 4). Everything else as for
- * m68k_call.
+ * The rest of a native routine as 68000 code (EXP-0045), for a path its C
+ * code does not cover that starts where the routine's own data is on the
+ * stack. `ret_sp` is A7 at the native routine's entry (where the hook left
+ * it: no return address pushed); the native routine has put A7 and the
+ * stack below ret_sp - 4 as the original has them at `pc`. Writes the
+ * sentinel into the return address slot at ret_sp - 4 and runs from `pc`
+ * until the routine's RTS returns to it with A7 == ret_sp. As m68k_call
+ * otherwise. The final RTS is the native routine's own, which the hook
+ * charges again: the native routine returns 16 less (modulo 2^32; native.h's
+ * nat_tail). Time is never set back, which in a relaxed mode would leave it
+ * behind the settled time (bulk_base).
  */
 uint32_t m68k_resume(m68k_t *cpu, uint32_t pc, uint32_t ret_sp);
 

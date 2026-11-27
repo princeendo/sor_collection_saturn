@@ -23,8 +23,8 @@
  * second player, or none, were checked by replay with the players' state
  * words changed in the captures (EXP-0046).
  *
- * Needs: the enemy in work RAM, and A7 in work RAM; otherwise the CPU
- * faults.
+ * Needs: the enemy in work RAM, and A7 in work RAM; otherwise it hands
+ * itself back to the 68000 code before anything changes (nat_decline).
  *
  * Registers left as the original leaves them: D0, D2, D3 low words (D2 and
  * D3 all of them, -1 in the upper word, when the target is picked anew), D1,
@@ -121,7 +121,7 @@ uint32_t sor2_nearest_player(m68k_t *cpu, bool strict) {
     const variant_t *const v = &VARIANTS[strict ? 1 : 0];
     ctx_t c = { cpu, ram, cpu->a[2], cpu->a[7] - 4u, 0u };
     if (ram == 0 || !nat_in_wram(c.self) || !nat_in_wram(c.sp)) {
-        return nat_fault(cpu);
+        return nat_decline(cpu, strict ? 0x0000F342u : 0x0000F234u);
     }
     /* MOVEM.L D4-D7/A1,-(A7) */
     for (unsigned i = 0u; i < 4u; i++) {

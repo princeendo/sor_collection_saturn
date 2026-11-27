@@ -28,6 +28,7 @@
 #include "sor2.h"
 
 enum {
+    ENTRY = 0x00007B20u,
     TIMER = 0xFC4Cu,
     TIMER_VALUE = 0xFC4Eu,
     TIMER_TABLE = 0x00007B44u, /* in the cartridge, beside the code */
@@ -40,7 +41,7 @@ enum {
 uint32_t sor2_007b20_type6c_timer(m68k_t *cpu) {
     uint8_t *const ram = nat_wram(cpu);
     if (ram == 0) {
-        return nat_fault(cpu);
+        return nat_decline(cpu, ENTRY);
     }
     const uint8_t timer = nat_ram_r8(ram, TIMER);
     unsigned x = nat_ccr(cpu) & NAT_X;

@@ -24,8 +24,8 @@
  * Paths that never ran on the route, or ran too rarely for the replay to
  * check them (a new press of bit 6, a nonzero second timer byte, +$AE
  * nonzero at a new press: once, +$58 at $3C on release: 36 times, bits 5-6
- * of 1(A1) while held), run on the interpreter from where they start
- * (nat_call); the routine has nothing of its own on the stack.
+ * of 1(A1) while held), run as 68000 code from where they start
+ * (nat_tail); the routine has nothing of its own on the stack.
  *
  * Registers left as the original leaves them: D1 = 6, or D0.B & $0C
  * after it; A0 one past the timer; D0.B from 1(A1) & $60 when held.
@@ -70,11 +70,11 @@ static inline unsigned add8(uint8_t a, uint8_t b) {
     return nat_ccr_nz8(r) | (((~(a ^ b) & (a ^ r)) & 0x80u) ? NAT_V : 0u) | c;
 }
 
-/* The rest of $000800 on the interpreter from `pc`; `cycles` so far. */
+/* The rest of $000800 as 68000 code from `pc`; `cycles` so far. */
 static uint32_t rest_from(m68k_t *cpu, uint32_t pc, uint32_t cycles, unsigned ccr) {
     nat_set_ccr(cpu, ccr);
-    const uint32_t rest = nat_call(cpu, pc);
-    return cpu->faulted ? 0u : cycles + rest - 16u; /* the RTS is the caller's to charge */
+    nat_tail(cpu, pc, &cycles); /* its RTS is the caller's to charge */
+    return cpu->faulted ? 0u : cycles;
 }
 
 /* $000800 for the player in the registers; the RTS excluded. */
@@ -198,7 +198,8 @@ uint32_t sor2_000800_button_timers(m68k_t *cpu) {
 uint32_t sor2_0007c8_player_buttons(m68k_t *cpu) {
     const uint32_t sp = cpu->a[7];
     cpu->a[7] = sp - 4u; /* the original's frame: its return address slot */
-    uint32_t cycles = 18u + nat_call(cpu, BEFORE);
+    uint32_t cycles = 18u;
+    nat_call(cpu, BEFORE, &cycles);
     if (cpu->faulted) return 0u;
     nat_w16(cpu, HELD_COPY, nat_r16(cpu, PADS));
     nat_w16(cpu, HELD_COPY + 2u, nat_r16(cpu, PADS + 2u));
@@ -214,7 +215,8 @@ uint32_t sor2_0007c8_player_buttons(m68k_t *cpu) {
     cpu->a[1] = HELD_COPY;
     cpu->a[2] = PLAYER_1;
     cycles += 10u + 8u + 12u + 8u + 8u + 18u;
-    cycles += player_buttons(cpu) + 16u;
+    nat_spend(cpu, cycles); /* before it, in case it runs 68000 code */
+    cycles = player_buttons(cpu) + 16u;
     cpu->a[7] = sp;
     if (cpu->faulted) return 0u;
     cpu->d[0] = nat_with_b(cpu->d[0], nat_r8(cpu, PADS + 3u));

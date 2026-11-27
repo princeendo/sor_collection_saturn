@@ -10,8 +10,9 @@
  * the buttons held (active high) at (A5)+ and the newly pressed ones (held
  * now, not before) at (A5)+. Clears $FFFC6D.
  *
- * When the two reads are equal (never on the route) the original sets
- * $FFFC6D instead: that ending (ST, RTS) runs on the interpreter.
+ * When the two reads are equal (never on the route; the replay's device
+ * reads make it happen) the original sets $FFFC6D instead: that ending
+ * (ST, RTS) runs as 68000 code (nat_tail).
  *
  * The port accesses go through the bus, each at the time the original
  * makes it (nat_spend): the NOPs before the first read are part of that.
@@ -63,8 +64,9 @@ static uint32_t read_pad(m68k_t *cpu) {
     /* after the second read: ANDI.W through CMP.B (8 + 8 + 4 + 4 + 4 + 8 + 4 + 8 + 4 + 8 + 4) */
     const uint32_t rest = 64u;
     if (low == first) {
-        const uint32_t tail = nat_call(cpu, SAME_READS);
-        return cpu->faulted ? 0u : rest + 8u + tail - 16u; /* BNE not taken */
+        uint32_t cycles = rest + 8u; /* BNE not taken */
+        nat_tail(cpu, SAME_READS, &cycles);
+        return cpu->faulted ? 0u : cycles;
     }
     nat_w8(cpu, PAD_ID_FLAG, 0x00u);
     return rest + 10u + 16u; /* BNE, SF */

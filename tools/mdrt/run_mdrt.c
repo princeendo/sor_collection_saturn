@@ -433,7 +433,7 @@ main(int argc, char **argv)
         /* Per-frame event counts for cost attribution (EXP-0025). */
         fputs("frame,insns,cycles,runs,aot_calls,idle_calls,step_calls,irqs,"
               "aot_insns,idle_insns,step_insns,vdp_data,vdp_ctrl,vdp_active,dma_bytes,"
-              "native_calls\n", frame_stats);
+              "native_calls,call_interp_insns,call_aot_insns\n", frame_stats);
 #else
         fputs("--frame-stats needs a -DMDRT_PROFILE build\n", stderr);
         return EXIT_FAILURE;
@@ -567,6 +567,8 @@ main(int argc, char **argv)
             const uint64_t cycles0 = sys->cpu.cycles;
             const uint64_t dma0 = sys->vdp.dma_bytes_total;
             const uint64_t native0 = sys->cpu.native_calls_total;
+            const uint64_t call_interp0 = sys->cpu.call_interp_insns_total;
+            const uint64_t call_aot0 = sys->cpu.call_aot_insns_total;
 #endif
             const uint64_t delay0 = sys->cpu.delay_cycles_total;
             const uint64_t insn_cyc0 = sys->cpu.insn_cycles_total;
@@ -581,7 +583,7 @@ main(int argc, char **argv)
             }
 #ifdef MDRT_PROFILE
             if (frame_stats != NULL) {
-                fprintf(frame_stats, "%u,%llu,%llu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%llu,%llu\n",
+                fprintf(frame_stats, "%u,%llu,%llu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%llu,%llu,%llu,%llu\n",
                     frame,
                     (unsigned long long)(sys->cpu.instructions - insns0),
                     (unsigned long long)(sys->cpu.cycles - cycles0),
@@ -597,7 +599,9 @@ main(int argc, char **argv)
                     (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_CTRL] - prof0.events[MDRT_EV_VDP_CTRL]),
                     (unsigned long)(mdrt_profile.events[MDRT_EV_VDP_ACTIVE] - prof0.events[MDRT_EV_VDP_ACTIVE]),
                     (unsigned long long)(sys->vdp.dma_bytes_total - dma0),
-                    (unsigned long long)(sys->cpu.native_calls_total - native0));
+                    (unsigned long long)(sys->cpu.native_calls_total - native0),
+                    (unsigned long long)(sys->cpu.call_interp_insns_total - call_interp0),
+                    (unsigned long long)(sys->cpu.call_aot_insns_total - call_aot0));
             }
 #endif
             if (sys->cpu.faulted) {
@@ -725,7 +729,8 @@ main(int argc, char **argv)
                (unsigned long long)sys->cpu.held_insns_total);
     }
     if (natives_name != NULL) {
-        printf(", native_calls=%llu", (unsigned long long)sys->cpu.native_calls_total);
+        printf(", native_calls=%llu, native_declines=%llu", (unsigned long long)sys->cpu.native_calls_total,
+               (unsigned long long)sys->cpu.native_declines_total);
     }
     printf("\n");
 

@@ -12,7 +12,8 @@
  * the velocity inside the walkable area; when that clamped X, or the
  * position did not change, the walk counter +$D0 is cleared.
  *
- * Needs: the enemy and A7 in work RAM; otherwise the CPU faults.
+ * Needs: the enemy and A7 in work RAM; otherwise it hands itself back to
+ * the 68000 code before anything changes (nat_decline).
  *
  * Registers left as the original leaves them: as $00EDDC leaves them
  * (sor2_00eddc.c), except that D6 and D7 are saved and restored around it,
@@ -30,6 +31,7 @@
 #include "sor2.h"
 
 enum {
+    ENTRY = 0x0000EFA0u,
     STEP_SIGNS = 0x0000EF90u, /* in the cartridge, beside the code */
 };
 
@@ -57,7 +59,7 @@ uint32_t sor2_00efa0_walk_step(m68k_t *cpu) {
     const uint32_t obj = cpu->a[2];
     const uint32_t sp = cpu->a[7] - 4u; /* the original's A7: the hook pushes no return address */
     if (ram == 0 || !nat_in_wram(obj) || !nat_in_wram(sp)) {
-        return nat_fault(cpu);
+        return nat_decline(cpu, ENTRY);
     }
     uint32_t cycles = 12u + 4u + 12u + 4u + 16u + 8u + 4u;
     const uint16_t direction = (uint16_t)((nat_ram_r16(ram, obj + 0xD2u) & 7u) * 2u);
@@ -89,7 +91,12 @@ uint32_t sor2_00efa0_walk_step(m68k_t *cpu) {
     cpu->d[1] = step_x;
     cpu->d[2] = speed;
     cycles += 16u + 16u + 16u + 24u + 18u + 16u + 28u + 4u; /* OR.W ... TST.B, the RTS included */
+    /* $00EDDC as C at the original's depth (below the saved D6/D7), so its
+     * hand-back, if any, runs where the original's BSR would. */
+    const uint32_t hook_sp = cpu->a[7];
+    cpu->a[7] = sp - 8u;
     cycles += sor2_00eddc_move_in_area(cpu);
+    cpu->a[7] = hook_sp;
     if (cpu->faulted) {
         return 0u;
     }

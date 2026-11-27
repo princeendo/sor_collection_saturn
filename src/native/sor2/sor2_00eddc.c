@@ -29,8 +29,9 @@
  * with the stage and the object's flags changed in the captures (EXP-0046).
  *
  * Needs: the object in work RAM, and the stage's list and row in the
- * cartridge or work RAM (they are in the cartridge); otherwise the CPU
- * faults, before anything is changed.
+ * cartridge or work RAM (they are in the cartridge); otherwise, before
+ * anything is changed, it hands itself back to the 68000 code (nat_decline;
+ * task 7), which reads wherever the original would.
  *
  * Registers left as the original leaves them: D0 = the new Y long plus
  * +$5E; D1.W the row's +$0 (or +$2); D2.W $FFFC26 + $D8; D3.B, D5.B as
@@ -47,6 +48,7 @@
 #include "sor2.h"
 
 enum {
+    ENTRY = 0x0000EDDCu,
     AREA_TABLE = 0x0000D890u,
     STAGE = 0xFC42u,
     SECTION = 0xFC44u,
@@ -66,7 +68,7 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
     uint8_t *const ram = nat_wram(cpu);
     const uint32_t obj = cpu->a[2];
     if (ram == 0 || !nat_in_wram(obj)) {
-        return nat_fault(cpu);
+        return nat_decline(cpu, ENTRY);
     }
     uint32_t cycles = 174u;
     uint8_t clamped = 0u;  /* D5.B */
@@ -78,13 +80,13 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
     uint32_t list = AREA_TABLE + nat_sx16(nat_ram_r16(ram, STAGE));
     const uint8_t *const list_head = nat_host(cpu, list, 2u);
     if (list_head == 0) {
-        return nat_fault(cpu);
+        return nat_decline(cpu, ENTRY);
     }
     list += nat_sx16(nat_be16(list_head));
     const uint16_t d7 = (uint16_t)(nat_ram_r16(ram, SECTION) << 3);
     const uint8_t *const row = nat_host(cpu, list + nat_sx16(d7), ROW_BYTES);
     if (row == 0) {
-        return nat_fault(cpu);
+        return nat_decline(cpu, ENTRY);
     }
     uint16_t d6 = nat_be16(row + 0x0Cu);
 

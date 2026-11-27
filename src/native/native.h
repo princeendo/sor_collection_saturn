@@ -220,6 +220,8 @@ static inline const uint8_t *nat_host(m68k_t *cpu, uint32_t addr, uint32_t len) 
  * A native routine met a case it does not handle (its input outside the
  * memory it was written for): stop the CPU as an illegal instruction at the
  * call's return address would, so the run ends visibly. Returns 0 cycles.
+ * (Where the original would go on, with open bus reads or wrapping, a
+ * routine hands itself back instead: nat_decline below.)
  */
 static inline uint32_t nat_fault(m68k_t *cpu) {
     cpu->faulted = true;
@@ -229,54 +231,111 @@ static inline uint32_t nat_fault(m68k_t *cpu) {
 }
 
 /*
- * Run the 68000 subroutine at `entry` on the interpreter, as a JSR to it
- * would (m68k_call in m68k.h, EXP-0045): for a callee that is not native, or
- * a path of the routine itself that its native code does not cover, entered
- * where the routine's own stack holds nothing (A7 at its entry value) so
- * the 68000 code runs to the routine's RTS. Returns the subroutine's cycles,
- * its RTS included. Afterwards the registers, SR and memory are as the
- * 68000 code left them; on cpu->faulted the native routine returns at once.
- */
-static inline uint32_t nat_call(m68k_t *cpu, uint32_t entry) {
-    return m68k_call(cpu, entry);
-}
-
-/*
- * A JSR to `entry` (an address from a table or register): the native
- * routine there called as C when there is one, else the 68000 code
- * (nat_call). Returns the routine's cycles, its RTS included.
- */
-static inline uint32_t nat_jsr(m68k_t *cpu, uint32_t entry) {
-    const m68k_native_fn fn = m68k_native_at(cpu, entry);
-    if (fn != 0) {
-        cpu->native_calls_total++;
-        return fn(cpu) + 16u;
-    }
-    return m68k_call(cpu, entry);
-}
-
-/*
- * The rest of the routine on the interpreter from `pc` (m68k_resume), for
- * a path the native code does not cover that starts with the routine's own
- * data on the stack: `entry_sp` is A7 at the native routine's entry, and
- * A7 and the stack below entry_sp - 4 must be as the original has them at
- * `pc` (its return address slot gets the sentinel). Returns the cycles to
- * the routine's RTS, included.
- */
-static inline uint32_t nat_resume(m68k_t *cpu, uint32_t pc, uint32_t entry_sp) {
-    return m68k_resume(cpu, pc, entry_sp);
-}
-
-/*
  * Time inside a native routine stands still for the bus unless the routine
  * moves it: before a device access (the VDP), a routine passes the
  * instruction time the original has spent since the last such call, so
  * the device sees the time the original's access would have (FIFO and DMA
  * waits depend on it). The routine then returns its cycles less the time
- * it moved this way: the hook charges both (EXP-0045).
+ * it moved this way (EXP-0045). The time goes straight into cycles, as
+ * instruction time (task 7): the interpreter's hook and translated code's
+ * direct call both keep it from there (translated code does not fold
+ * io_cycles after a native call, so time left there was lost and stayed
+ * behind for the next settle).
  */
 static inline void nat_spend(m68k_t *cpu, uint32_t cycles) {
-    cpu->io_cycles += cycles;
+    cpu->cycles += cycles;
+    cpu->insn_cycles_total += cycles;
+}
+
+/*
+ * Running 68000 code from a native routine (m68k_call and m68k_resume in
+ * m68k.h; task 7). `*cycles` is the native routine's own time not yet
+ * passed to the bus (what it would return so far): it is passed first, so
+ * the 68000 code starts when the original's would, and *cycles is then 0.
+ * The 68000 code's time stays in the present (it moves forward), so the
+ * native routine counts nothing for it: it goes on adding its own
+ * instruction times to *cycles and returns that. Afterwards the registers,
+ * SR and memory are as the 68000 code left them; on cpu->faulted the
+ * native routine returns at once.
+ *
+ * nat_call: a JSR or BSR to the subroutine at `entry` (its RTS included).
+ */
+static inline void nat_call(m68k_t *cpu, uint32_t entry, uint32_t *cycles) {
+    nat_spend(cpu, *cycles);
+    *cycles = 0u;
+    (void)m68k_call(cpu, entry);
+}
+
+/*
+ * The routine's own RTS ran as 68000 code: the hook (or a native caller)
+ * adds 16 for it again, so the routine returns 16 less, modulo 2^32 (all
+ * routine cycle counts are uint32_t sums, so the two cancel).
+ */
+#define NAT_RTS_RAN (0u - 16u)
+
+/*
+ * The routine itself from `pc` (its entry, or a point of its own code)
+ * where the stack holds nothing of it (A7 at the routine's entry value, the
+ * return address slot below it): the 68000 code returns through the
+ * routine's own RTS. The native routine then returns *cycles (NAT_RTS_RAN).
+ */
+static inline void nat_tail(m68k_t *cpu, uint32_t pc, uint32_t *cycles) {
+    nat_spend(cpu, *cycles);
+    *cycles = NAT_RTS_RAN;
+    const uint32_t sp = cpu->a[7];
+    cpu->a[7] = sp - 4u;
+    (void)m68k_resume(cpu, pc, sp);
+}
+
+/*
+ * The rest of the routine from `pc` with its own data on the stack:
+ * `entry_sp` is A7 at the native routine's entry, and A7 and the stack
+ * below entry_sp - 4 must be as the original has them at `pc` (its return
+ * address slot gets the sentinel). As nat_tail otherwise.
+ */
+static inline void nat_resume(m68k_t *cpu, uint32_t pc, uint32_t entry_sp, uint32_t *cycles) {
+    nat_spend(cpu, *cycles);
+    *cycles = NAT_RTS_RAN;
+    (void)m68k_resume(cpu, pc, entry_sp);
+}
+
+/*
+ * A JSR to `entry` (an address from a table or register): the native
+ * routine there called as C when there is one (*cycles then gets its body
+ * and RTS, not yet passed to the bus), else the 68000 code (nat_call).
+ */
+static inline void nat_jsr(m68k_t *cpu, uint32_t entry, uint32_t *cycles) {
+    const m68k_native_fn fn = m68k_native_at(cpu, entry);
+    nat_spend(cpu, *cycles);
+    *cycles = 0u;
+    if (fn != 0) {
+        cpu->native_calls_total++;
+        cpu->native_decline_pc = 0u; /* only the hook's own call may hand back */
+        *cycles = fn(cpu) + 16u;
+        return;
+    }
+    (void)m68k_call(cpu, entry);
+}
+
+/*
+ * Hand the whole routine at `entry` back to the 68000 code, before the
+ * native routine has changed anything (registers, memory, time): for a
+ * case it leaves to the original (task 7). When the interpreter's hook is
+ * calling it, the hook then makes the call as the 68000 does, so the
+ * original runs with a real return address and interrupts, and returns
+ * through its own RTS. Called any other way (translated code's direct
+ * call, nat_jsr, from another native routine's C), the routine runs on the
+ * interpreter from its entry (nat_tail). The native routine returns what
+ * this returns.
+ */
+static inline uint32_t nat_decline(m68k_t *cpu, uint32_t entry) {
+    if (cpu->native_decline_pc == (entry & NAT_ADDR_MASK)) {
+        cpu->native_declined = true;
+        return 0u;
+    }
+    uint32_t cycles = 0u;
+    nat_tail(cpu, entry, &cycles);
+    return cycles;
 }
 
 /* The low word of a data register, and a write of only the low word. */

@@ -26,11 +26,13 @@
  *     ($FFFC6C is read by no code that ran on the route.)
  *
  * $01101A tests bit 0 of the object's +$32 and returns when it is clear (as
- * on every call on the route); when it is set, the routine runs on the
- * interpreter (nat_call). An object's positive +$1F in step 4 (never on the
- * route) hands the rest of the pass to the interpreter from $020CA6, where
- * the 68000 code would go on; the stack then holds nothing of the pass, so
- * the 68000 code returns through the pass's own RTS.
+ * on every call on the route). When it is set for one of the eight, or an
+ * object of the draw order has a positive +$1F (step 4; neither on the
+ * route), the pass hands itself back to the 68000 code at its entry, before
+ * anything changes (nat_decline): nothing in the pass before those points
+ * writes +$32 or +$1F. (The paths that run them as 68000 code from inside
+ * the pass, $01101A by nat_call and the rest from $020CA6 by nat_tail, are
+ * kept for SOR2_FORCE, which replays them at equivalent points.)
  *
  * Needs: A7 in work RAM; otherwise the CPU faults.
  *
@@ -65,6 +67,7 @@ enum {
     SMALL = 0xFFFFFA00u,
     SMALL_REST = 0xFFFFFA60u,
     MARKERS_BACK = 0xFFFFF600u,
+    ENTRY = 0x00020BDCu,
     CHECK_HELD = 0x0001101Au,  /* not native */
     FALLBACK = 0x00020CA6u,    /* the positive +$1F path of step 4 */
     NEXT_LARGE = 0x00020CB8u,  /* step 4's DBF */
@@ -107,11 +110,12 @@ static uint32_t each_object(m68k_t *cpu, uint32_t first, uint32_t stride, uint32
 
 /*
  * Step 3's large objects: an animation tick, then JSR $01101A, for each.
- * $01101A may change any register when it runs on the interpreter, so the
- * loop takes D6 and A5 back from the CPU after it. Returns the cycles.
+ * $01101A may change any register when it runs as 68000 code, so the loop
+ * takes D6 and A5 back from the CPU after it. Adds to *cycles (the pass's
+ * time not yet passed to the bus).
  */
-static uint32_t animate_large(m68k_t *cpu, uint8_t *ram) {
-    uint32_t cycles = 8u + 8u + 4u;
+static void animate_large(m68k_t *cpu, uint8_t *ram, uint32_t *total) {
+    uint32_t cycles = *total + 8u + 8u + 4u;
     move_ccr(cpu, 0u);
     uint32_t obj = LARGE;
     uint16_t count = 7u;
@@ -124,8 +128,8 @@ static uint32_t animate_large(m68k_t *cpu, uint8_t *ram) {
         } else {
             cpu->d[6] = nat_with_w(cpu->d[6], count);
             cpu->a[7] -= 4u; /* the pass's own return address slot */
-            cycles += nat_call(cpu, CHECK_HELD);
-            if (cpu->faulted) return 0u;
+            nat_call(cpu, CHECK_HELD, &cycles);
+            if (cpu->faulted) return;
             cpu->a[7] += 4u;
             count = nat_dw(cpu, 6u);
             obj = cpu->a[5];
@@ -135,16 +139,15 @@ static uint32_t animate_large(m68k_t *cpu, uint8_t *ram) {
     }
     cpu->a[5] = obj;
     cpu->d[6] = nat_with_w(cpu->d[6], 0xFFFFu);
-    return cycles;
+    *total = cycles;
 }
 
 /*
- * Step 4's sprites, back to front. Returns the cycles; *done is set when
- * the interpreter ran the rest of the pass (its cycles, less the final RTS
- * that the hook charges, are then included).
+ * Step 4's sprites, back to front. Adds to *cycles as animate_large; *done
+ * is set when the rest of the pass ran as 68000 code.
  */
-static uint32_t draw_large(m68k_t *cpu, uint8_t *ram, bool *done) {
-    uint32_t cycles = 8u + 8u;
+static void draw_large(m68k_t *cpu, uint8_t *ram, uint32_t *total, bool *done) {
+    uint32_t cycles = *total + 8u + 8u;
     uint32_t entry = DRAW_ORDER_END;
     uint16_t count = 13u;
     for (;;) {
@@ -162,17 +165,35 @@ static uint32_t draw_large(m68k_t *cpu, uint8_t *ram, bool *done) {
         if (positive || SOR2_FORCE) {
             cpu->a[4] = entry;
             cpu->d[6] = nat_with_w(cpu->d[6], count);
-            const uint32_t rest = nat_call(cpu, positive ? FALLBACK : NEXT_LARGE);
+            cycles += positive ? 8u : 10u; /* BLE not taken or taken */
+            nat_tail(cpu, positive ? FALLBACK : NEXT_LARGE, &cycles);
             *done = true;
-            /* BLE not taken (8) or taken (10); the hook charges the final RTS. */
-            return cpu->faulted ? 0u : cycles + (positive ? 8u : 10u) + rest - 16u;
+            *total = cycles;
+            return;
         }
         cycles += 10u + 10u; /* BLE, DBF */
         if (count-- == 0u) break;
     }
     cpu->a[4] = entry;
     cpu->d[6] = nat_with_w(cpu->d[6], 0xFFFFu);
-    return cycles + 4u; /* the last DBF falls through: 14 */
+    *total = cycles + 4u; /* the last DBF falls through: 14 */
+}
+
+/* Would the pass reach $01101A's taken path or a positive +$1F (step 4)? */
+static bool never_ran_path(const uint8_t *ram) {
+    for (uint32_t obj = LARGE; obj < LARGE + 8u * 0x100u; obj += 0x100u) {
+        const uint8_t child = nat_ram_r8(ram, obj + 0x1Fu);
+        if ((nat_ram_r8(ram, obj + 0x32u) & 0x01u) != 0u || (child != 0u && (child & 0x80u) == 0u)) {
+            return true;
+        }
+    }
+    for (uint32_t obj = MEDIUM; obj < MEDIUM + 6u * 0x80u; obj += 0x80u) {
+        const uint8_t child = nat_ram_r8(ram, obj + 0x1Fu);
+        if (child != 0u && (child & 0x80u) == 0u) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /* Step 5: the small objects whose +$1F is zero. Returns the cycles. */
@@ -202,8 +223,11 @@ uint32_t sor2_020bdc_object_pass(m68k_t *cpu) {
     if (ram == 0 || !nat_in_wram(sp) || !nat_in_wram(sp - 8u)) {
         return nat_fault(cpu);
     }
-    nat_ram_w8(ram, PASS_RUNNING, 0xFFu);
     const uint8_t on = nat_ram_r8(ram, OBJECTS_ON);
+    if (on != 0u && !SOR2_FORCE && never_ran_path(ram)) {
+        return nat_decline(cpu, ENTRY);
+    }
+    nat_ram_w8(ram, PASS_RUNNING, 0xFFu);
     move_ccr(cpu, nat_ccr_nz8(on));
     if (on == 0u) {
         return 16u + 12u + 12u; /* ST, TST, BNE not taken */
@@ -237,13 +261,13 @@ uint32_t sor2_020bdc_object_pass(m68k_t *cpu) {
     cycles += each_object(cpu, MEDIUM, 0x80u, 6u, sor2_021e98_effect_sprite);
     /* Step 3 */
     cycles += each_object(cpu, SMALL_REST, 0x20u, 13u, sor2_020df4_animate);
-    cycles += animate_large(cpu, ram);
+    animate_large(cpu, ram, &cycles);
     if (cpu->faulted) return 0u;
     cycles += each_object(cpu, MEDIUM, 0x80u, 6u, sor2_020df4_animate);
     /* Step 4 */
     cycles += CALL + sor2_021f6a_sort_draw_order(cpu);
     bool done = false;
-    cycles += draw_large(cpu, ram, &done);
+    draw_large(cpu, ram, &cycles, &done);
     if (done || cpu->faulted) {
         return cpu->faulted ? 0u : cycles;
     }

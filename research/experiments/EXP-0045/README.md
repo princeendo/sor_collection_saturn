@@ -322,3 +322,269 @@ cycles, vdp=0CC2B1CC`).
 
 Run folders, captures and binaries were in a scratch directory and are
 deleted.
+
+## Rules in force for the results above
+
+The replay and whole-route results above (2026-11-26/27) were obtained
+under the rules of that time, which a review of main at `5ee0f8c` found too
+loose:
+
+- **Replay, native candidates:** work RAM from the reference's lowest A7 up
+  to its exit A7 was not compared (only counted); device reads were
+  answered with values made from address and position only (every capture
+  saw the same pad buttons) and logged apart from the writes (order between
+  a read and a write not checked); the native's cycles were copied into the
+  result before comparing, so "cycles exact" was reported but could not
+  fail a capture.
+- **Whole route:** a settling frame (`SETTLE_FRAMES=1`) accepted any work
+  RAM difference while both runs were in the wait loop; "only `$FFFC6C`"
+  was checked by hand, not by the script.
+- **Runtime:** `m68k_call`/`m68k_resume` set the CPU's time back after the
+  68000 code ran (each call from a native routine started at the same bus
+  time), relaxed timing and translated code inside the call were not
+  handled.
+
+## Task 7: tightened rules, results again (2026-11-27)
+
+**Confirmed, Host** for everything in this section; **Hypothesis** for the
+Saturn cost.
+
+### What changed
+
+- **Replay** (`tools/mdrt/replay_run.c`, `replay.h`):
+  - work RAM is compared everywhere except the 4-byte slots below the
+    reference's exit A7 where its BSR or JSR pushed a return address, and
+    its entry slot (the reference marks them as it runs); a native routine
+    calling natives as C pushes none, and `m68k_call` puts its sentinel
+    where the original put one. Saved registers and other data the
+    original leaves below A7 are compared;
+  - device reads and bus writes are one sequence, compared in order (a read
+    before the write that selects the pad half fails);
+  - read values are made from the capture number, the address and the
+    read's place, so captures see different pad buttons; in one capture of
+    four the first eight reads are equal, which makes the pad routine's two
+    reads equal and takes its `$001A0C` ending;
+  - the native routine's time (68000 code it ran, its return value, time
+    passed to the bus) must equal the reference's less its refresh delays
+    on every capture, else the capture fails (mask 8);
+  - a routine may hand itself back at entry (below); the replay then does
+    what the hook does (the call made as the 68000 makes it, on the
+    interpreter) and compares that;
+  - printed per run: captures where a return address slot differed (not a
+    failure), captures that ran 68000 code through `m68k_call`, captures
+    handed back at entry, unsupported captures with where the reference
+    stopped, and the first differing work RAM bytes.
+- **Whole route** (`native_parity.sh`, `run_mdrt.c --hash-skip`): the
+  runner writes a second work RAM hash leaving out one byte
+  (`SETTLE_SKIP=FC6C`); a settling frame must have that hash equal, the
+  picture equal, and the plain run's last frame in the open stretch must
+  have ended inside `SETTLE_PCS` (`$020BDC`-`$021FFF`). Both runs' cycle
+  totals are printed. Checked: `SETTLE_SKIP=0000` or `SETTLE_PCS="000000
+  000100"` makes the five settling frames fail.
+- **Runtime** (`src/mdrt/m68k.c`, `m68k.h`, `src/native/native.h`):
+  - time only moves forward: `m68k_call`/`m68k_resume` fold the native
+    routine's pending bus time into `cycles`, run the 68000 code from that
+    present and leave the time where it ended. `nat_call`, `nat_tail`,
+    `nat_resume` and `nat_jsr` take the routine's own unspent cycles
+    (`&cycles`), pass them to the bus first and count nothing for the 68000
+    code afterwards; `nat_spend` puts its time into `cycles` directly
+    (translated code's direct call never folded `io_cycles`, so spent time
+    was lost there and left behind for the next relaxed-timing settle,
+    which then ran backwards);
+  - a routine whose own RTS ran as 68000 code returns `NAT_RTS_RAN`
+    (16 less, modulo 2^32) instead of setting the time back 16 cycles,
+    which in a relaxed mode put the present behind the settled time;
+  - relaxed timing: inside a call, instruction time the interpreter runs
+    counts in `insn_cycles_total` and halted time does not, the delay is
+    settled before each translated run as `m68k_run` does; unit tests in
+    bulk and transfer timing (a callee that halts the CPU 100 cycles):
+    `delay_cycles_total == 2 * floor(insn_cycles_total / 128)` and the
+    second call sees a later time than the first;
+  - translated code inside a call: with a translated runner installed the
+    68000 code runs as `m68k_run` runs it (blocks where they exist, the
+    interpreter elsewhere); unit test with a stand-in runner;
+  - not returning: STOP, the return address dropped (A7 above its slot
+    before the return), the sentinel reached with A7 elsewhere, or
+    1,000,000 instructions stop the call with a fault at once (unwinding
+    used to run on until the bound);
+  - hand-back at entry (`nat_decline`, `native_decline_pc`): a routine
+    that sees at its entry, before changing anything, that it would take a
+    path it leaves to the 68000 code hands itself back; the interpreter's
+    hook then makes the call as the 68000 does (push, branch), so that code
+    runs with a real return address and interrupts. Called any other way
+    (translated code's direct call, `nat_jsr`, a C call) it runs as 68000
+    code from its entry through `m68k_call` as before.
+    `run_mdrt` prints `native_declines`.
+- **Routines:**
+  - `$00DD8A` calls `$00EDDC` as C (was 68000 code through `nat_call`);
+    hands back when `$FFFC4D` is set (as before, now a real call) or when
+    an object with a handler would take one of the two never-ran paths
+    (+$50 nonzero, +$80 above +$A8), checked for the six at entry;
+  - `$020BDC` hands back when one of the eight large objects has bit 0 of
+    +$32 set (`$01101A`'s taken path) or one of the fourteen in the draw
+    order has a positive +$1F (`$020CA6`); nothing in the pass writes those
+    bytes before it reads them, so the check at entry is exact. The paths
+    from inside the pass stay for `SOR2_FORCE`;
+  - `$00B558` and `$004B18` hand back (were `nat_call` of their entry);
+  - `$00EDDC`, `$00EFA0`, `$00F234`/`$00F342` and `$007B20` hand back
+    instead of faulting when their inputs are outside the memory they were
+    written for (all before any change); `$00EFA0` calls `$00EDDC` at the
+    original's stack depth so a hand-back there runs where the original's
+    BSR would.
+
+### What the tightened replay exposed
+
+`$00F234`/`$00F342` and `$00EFA0` wrote their saved registers and the
+return addresses of their inner calls 4 bytes above where the original
+leaves them, in every capture (4,842, 4,206 and 4,138 differing; through
+the handlers also 2,196 of `$00DD8A`'s). They were written (EXP-0046) for a
+replay that called them with the return address still on the stack; after
+the merge the replay and the hook call natives with A7 above it, and the
+dead-stack mask hid the offset. Fixed (the original's A7 is the hook's A7
+- 4). No other routine differed; every cycle count was exact already.
+
+### Replay under the tightened rules (all 22 entries)
+
+Commands as in EXP-0043/EXP-0045/EXP-0046 (the same EVERY values,
+`REPLAY_MAX=5000`, `REPLAY_RANDOM=1`; forced and mutant where listed). The
+captures are the same as before (same seed). "Slots" is the number of
+captures where a masked return address slot differed (not a failure);
+"68000 code" is captures that ran 68000 code through `m68k_call`; "back"
+captures handed back at entry.
+
+| Entry | Candidate | Captured | Frames | In 2400-3600 | In 8400-9300 | Unsupported | Different | Cycle mismatches | 68000 code | Back |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `$020D0E` | native | 4,096 | 529-9298 | 611 | 452 | 0 | 0 | 0 | 0 | 0 |
+| `$020D0E` | forced | 4,096 | 529-9298 | 611 | 452 | 0 | 0 | 0 | 0 | 0 |
+| `$020DF4` | native | 4,075 | 1139-9299 | 614 | 455 | 0 | 0 | 0 | 0 | 0 |
+| `$021DD8` | native | 4,037 | 1139-9299 | 594 | 454 | 0 | 0 | 0 | 0 | 0 |
+| `$021E98` | native | 4,079 | 1139-9299 | 599 | 448 | 0 | 0 | 0 | 0 | 0 |
+| `$021F6A` | native | 4,049 | 1139-9300 | 592 | 446 | 0 | 0 | 0 | 0 | 0 |
+| `$020BDC` | native | 2,286 | 160-9297 | 312 | 221 | 0 | 0 | 0 | 0 | 0 |
+| `$020BDC` | forced | 2,286 | 160-9297 | 312 | 221 | 0 | 0 | 0 | 2,046 | 0 |
+| `$001AFC` | native | 2,541 | 938-9299 | 364 | 295 | 0 | 0 | 0 | 0 | 0 |
+| `$001AF2` | native | 752 | 906-1413 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `$00B558` | native | 2,461 | 1839-9299 | 398 | 312 | 0 | 0 | 0 | 0 | 0 |
+| `$00B558` | forced | 2,461 | 1839-9299 | 398 | 312 | 0 | 0 | 0 | 0 | 2,461 |
+| `$004B18` | native | 2,465 | 1961-9297 | 398 | 301 | 0 | 0 | 0 | 0 | 0 |
+| `$004B18` | forced | 2,465 | 1961-9297 | 398 | 301 | 0 | 0 | 0 | 497 | 0 |
+| `$0053EA` | native | 2,383 | 1960-9300 | 516 | 876 | 0 | 0 | 0 | 0 | 0 |
+| `$00DD8A` | native | 2,429 | 1961-9299 | 396 | 314 | 0 | 0 | 0 | 2,429 | 0 |
+| `$00DD8A` | forced | 2,429 | 1961-9299 | 396 | 314 | 0 | 0 | 0 | 2,429 | 0 |
+| `$010F0C` | native | 2,763 | 1839-9297 | 445 | 322 | 0 | 0 | 0 | 0 | 0 |
+| `$0019DC` | native | 4,570 | 157-9299 | 603 | 450 | 0 | 0 | 0 | 1,154 | 0 |
+| `$0019DC` | forced | 4,570 | 157-9299 | 603 | 450 | 0 | 0 | 0 | 1,154 | 0 |
+| `$0019CC` | native | 4,556 | 157-9298 | 595 | 447 | 0 | 0 | 0 | 1,162 | 0 |
+| `$0019CC` | forced | 4,556 | 157-9298 | 595 | 447 | 0 | 0 | 0 | 1,162 | 0 |
+| `$000800` | native | 2,723 | 464-9299 | 403 | 304 | 0 | 0 | 0 | 9 | 0 |
+| `$000800` | forced | 2,723 | 464-9299 | 403 | 304 | 0 | 0 | 0 | 2,723 | 0 |
+| `$0007C8` | native | 2,667 | 464-9299 | 390 | 296 | 0 | 0 | 0 | 2,667 | 0 |
+| `$0007C8` | forced | 2,667 | 464-9299 | 390 | 296 | 0 | 0 | 0 | 2,667 | 0 |
+| `$00EDDC` | native | 4,204 | 1960-9298 | 893 | 578 | 0 | 0 | 0 | 0 | 0 |
+| `$00F342` | native | 4,206 | 1987-9300 | 1,280 | 871 | 0 | 0 | 0 | 0 | 0 |
+| `$00F234` | native | 4,842 | 1988-9300 | 1,295 | 1,049 | 0 | 0 | 0 | 0 | 0 |
+| `$00EFA0` | native | 4,138 | 1988-9298 | 1,419 | 805 | 0 | 0 | 0 | 0 | 0 |
+| `$007B20` | native | 3,658 | 1960-9300 | 601 | 448 | 0 | 0 | 0 | 0 | 0 |
+| `$020D0E` | mutant | 4,096 | 529-9298 | 611 | 452 | 0 | 587 (must differ) | 1 | 0 | 0 |
+
+All runs: no alignment check fired. `$0019DC`/`$0019CC`: 1,154 and 1,162
+captures took the `$001A0C` ending (equal reads), which never ran on the
+route. `$000800`: 9 captures took a hand-off (from `$000840`/`$00085E`).
+
+Poked replays (EXP-0046's 51 lines, the same EVERY and `REPLAY_MAX=2000`),
+under the tightened rules: `$00EDDC` 13 lines 26,000 captures, `$00F234`
+11 / 22,000, `$00F342` 19 / 38,000, `$00EFA0` 2 / 4,000, `$007B20`
+6 / 11,082: 0 unsupported, 0 different, 0 cycle mismatches. Hand-back
+pokes (`REPLAY_MAX=500`): `$020BDC` with `EF32|=01`, `F11F=05`, `F71F=01`
+and `$00DD8A` with `F100=0002 F150=0001`, `F100=0002 F180=0010 F1A8=0000`:
+500 captures each, 0 different; 260, 260, 260, 500 and 500 handed back
+(the `$020BDC` captures where the pass runs).
+
+### Whole route under the tightened rules
+
+`tools/mdrt/native_parity.sh`: `NATIVE PARITY OK`.
+
+- Plain: `9300 frames, 102791254 insns, 1190347262 cycles`, `vdp=F52AC1BE`.
+- Native (interpreter): 71,995,897 instructions, 1,190,347,266 cycles, the
+  same VDP digest, 179,236 native calls, 1 hand-back (`$00DD8A` with
+  `$FFFC4D` set).
+- Pictures equal on all frames; 19 excused frames (the same as before) and
+  5 settling frames (1650, 1657, 2103, 2551, 8823), each differing in
+  `$FFFC6C` only after a stretch the plain run ended inside `$020D0E`
+  (`$020D92`, `$020D9A`, `$020DE4`, `$020DDA`, `$020D92`).
+- **The 4 cycles** (plain 1,190,347,262, native 1,190,347,266): the CPU's
+  time at a frame's end is the frame's target plus how far the instruction
+  that crosses it runs over. Per frame (a `-DMDRT_PROFILE` build with
+  `--frame-stats`, both runs), the native run's time at the end of a frame
+  is between 14 cycles earlier and 13 later than the plain run's in every
+  frame except the five where the plain run ended inside the object pass
+  (native up to 13,485 later: it ends after the whole atomic pass), and
+  equal in 799 frames; it does not accumulate. The runs drift a few
+  cycles apart because a native call charges the bus refreshes due inside
+  it as if each fell on an instruction start, where the 68000 takes each
+  at the next instruction start after it is due, so the refresh phase, and
+  with it the wait loop's phase, moves. The route's total is the last
+  frame's end: both runs in the wait loop, 4 cycles apart. Not fixed (a
+  native routine has no instruction starts to place the refreshes on).
+- Translated code with natives (`AOT_C`, exact timing, translator output
+  with `--natives`): `NATIVE PARITY OK`, 1,190,347,270 cycles, 15 excused
+  frames and the same 5 settling frames (the same
+  build at `294f8ca`, under its looser rule, gave 46 excused frames, 1,190,347,262 cycles; the
+  translated path kept no `nat_spend` time then).
+
+### Translated code inside `m68k_call` (B6)
+
+Translated runner with natives and `-DMDRT_PROFILE` (`MDRT_ENABLE_AOT`,
+`--natives`, the Saturn's profile), per frame, before (`294f8ca`, with a
+throwaway probe counting the instructions `m68k_call` interpreted) and
+after:
+
+| Timing | Frames | Native calls | In `m68k_call`, interpreted before | after: interpreted / translated | Interpreter steps outside calls, before / after |
+| --- | --- | ---: | ---: | --- | --- |
+| transfer | 2401-3000 | 29.1 | 663 | 7 / 364 | 85 / 85 |
+| transfer | 6001-6600 | 17.5 | 411 | 1 / 118 | 83 / 83 |
+| transfer | 8401-9000 | 27.9 | 618 | 4 / 309 | 87 / 87 |
+| exact | 2401-3000 | 29.1 | 663 | 7 / 364 | 94 / 96 |
+| bulk | 2401-3000 | 29.1 | 663 | 7 / 364 | 94 / 96 |
+
+Without natives the translated runner steps 61, 39 and 60 instructions per
+frame in those windows. The 68000 code still interpreted inside calls is
+what has no translated block (the sentinel return, code not in the
+profile). Totals after: transfer 1,190,347,273 cycles (before 273), bulk
+1,190,347,275 (before 261), exact 1,190,347,270 (before 262), same VDP
+digest. A first version that set the time back 16 cycles after a routine's
+own RTS ran as 68000 code, and left `nat_spend` time in `io_cycles`, ran
+the relaxed modes' settle backwards (2^32 cycles in one frame); both fixed
+as above.
+
+### Callees run through `m68k_call` on the route, and hand-offs that never ran
+
+Every call returned (no fault on the route). Entries run by `m68k_call`
+over the 9,300 frames (interpreter run): `$013DAA` 10,561, `$00089E`
+8,075, `$00DE6A` 7,335, `$0165B2` 5,893, `$00E63E` 2,269, `$00E964` 886,
+`$00F03A` 794, `$00E7E0` 681, `$00E692` 600, `$00E908` 478, `$00EBB0` 440,
+`$00EC54` 261, `$00085E` 36, `$00ED46` 29, `$013AB2` 10, `$01639C` 4,
+`$000840` 1 (the eleven others than `$00089E`, `$00DE6A` and `$000800`'s
+two are object handlers reached through `$00DD8A`'s table). These are
+known to return on the states the route produced, not on all states.
+Never on the route: `$01101A`'s taken path and `$020CA6` (now handed back
+at entry), `$00DDC6` and `$00DDDA` (handed back at entry; reachable from
+inside only if a handler changes a later object), `$004B54`, `$00080C`,
+`$000814`, `$00087C`, `$001A0C` (reached in the replay, above). Not
+handled: a handler or callee that waits for an interrupt or unwinds the
+routine's frame still stops the CPU (at once now, not after the bound);
+under translated code a hand-back at entry also runs through `m68k_call`,
+since the translated direct call (`m68k_aot.h`) cannot make the 68000 call
+in its place.
+
+### Other checks
+
+- `./invenv.sh python -m pytest -q`: 264 passed.
+- First game `route_parity.sh --combat`: `PARITY OK`, `digests.txt`
+  identical (`cmp`) to the run at `294f8ca` (summary `2580 frames,
+  29947588 insns, 330144588 cycles, vdp=0CC2B1CC`).
+- `tools/mdrt/sor2_parity.sh` (no natives): `PARITY OK` (interpreter and translated runs: `9300 frames, 102791254 insns,
+  1190347262 cycles`, `vdp=F52AC1BE`).
+
+Run folders, captures and binaries were in a scratch directory and are
+deleted.

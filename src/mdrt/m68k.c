@@ -767,11 +767,26 @@ m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc) {
  * time; returns it plus the body's and the RTS's. Bus refreshes due inside
  * that time are charged here as if each fell on an instruction start.
  */
-static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc) {
+static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uint32_t call_cyc) {
     cpu->native_calls_total++;
     /* Bus time the routine moved forward (wait states, halts, nat_spend) is in io_cycles. */
     const uint64_t start = cpu->cycles + cpu->io_cycles;
-    const uint32_t total = call_cyc + fn(cpu) + 16u;
+    /* The routine may hand itself back before it changes anything (nat_decline). */
+    cpu->native_decline_pc = target & 0x00FFFFFFu;
+    cpu->native_declined = false;
+    const uint32_t body = fn(cpu);
+    cpu->native_decline_pc = 0u;
+    if (cpu->native_declined) {
+        /* The 68000 routine runs instead: the call as the 68000 makes it. */
+        cpu->native_declined = false;
+        cpu->native_calls_total--;
+        cpu->native_declines_total++;
+        cpu->a[7] -= 4u;
+        write32(cpu, cpu->a[7], cpu->pc);
+        cpu->pc = target & 0x00FFFFFFu;
+        return call_cyc;
+    }
+    const uint32_t total = call_cyc + body + 16u;
     if (cpu->refresh_period != 0u) {
         uint64_t end = cpu->cycles + cpu->io_cycles + total;
         while (cpu->refresh_at < end) {
@@ -1261,7 +1276,7 @@ static uint32_t exec_group4(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
         if (!ea_resolve(cpu, (uint8_t)(op & 0x3Fu), SZ_L, EA_CTRL, &loc)) return fault_op(cpu, op, op_pc);
         if (cpu->natives != NULL) {
             m68k_native_fn fn = m68k_native_at(cpu, loc.addr);
-            if (fn != NULL) return native_call(cpu, fn, ctrl_time((uint8_t)(op & 0x3Fu), CTRL_JSR));
+            if (fn != NULL) return native_call(cpu, fn, loc.addr, ctrl_time((uint8_t)(op & 0x3Fu), CTRL_JSR));
         }
         cpu->a[7] -= 4u;
         write32(cpu, cpu->a[7], cpu->pc);
@@ -1338,7 +1353,7 @@ static uint32_t exec_group6(m68k_t *cpu, uint16_t op) {
     if (cc == 1u) { /* BSR */
         if (cpu->natives != NULL) {
             m68k_native_fn fn = m68k_native_at(cpu, base_pc + (uint32_t)disp);
-            if (fn != NULL) return native_call(cpu, fn, 18u);
+            if (fn != NULL) return native_call(cpu, fn, base_pc + (uint32_t)disp, 18u);
         }
         cpu->a[7] -= 4u;
         write32(cpu, cpu->a[7], cpu->pc);
@@ -2217,68 +2232,100 @@ uint32_t m68k_step(m68k_t *cpu) {
     return cyc;
 }
 
-/* A 68000 subroutine run from a native routine (see m68k.h). */
-uint32_t m68k_call(m68k_t *cpu, uint32_t entry) {
+/*
+ * 68000 code run from a native routine until it returns to the sentinel in
+ * the slot at ret_sp - 4 (m68k_call and m68k_resume in m68k.h).
+ */
+static uint32_t run_from_native(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
     if (cpu->faulted) return 0u;
-    const uint32_t sp = cpu->a[7];
-    cpu->a[7] = sp - 4u;
-    return m68k_resume(cpu, entry, sp);
-}
-
-/* The rest of a routine run on the interpreter (see m68k.h). */
-uint32_t m68k_resume(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
-    if (cpu->faulted) return 0u;
-    const uint32_t sp = ret_sp;
     const uint32_t resume_pc = cpu->pc;
-    const uint64_t cycles0 = cpu->cycles;
-    const uint64_t insn_cycles0 = cpu->insn_cycles_total;
-    const uint32_t io0 = cpu->io_cycles;
-    const uint32_t halt0 = cpu->io_halt_cycles;
     const uint32_t period = cpu->refresh_period;
     const bool long_move = cpu->io_long_move;
     const bool between = cpu->between_test_points;
+    const bool relaxed = M68K_TIMING_OF(cpu) != M68K_TIMING_EXACT;
+    /* Nothing is handed back once 68000 code has run (nat_decline). */
+    cpu->native_decline_pc = 0u;
     /*
      * The containing native call charges the refresh over its whole time:
      * no refresh here, in these instructions or in native calls they make.
      */
     cpu->refresh_period = 0u;
-    write32(cpu, sp - 4u, M68K_CALL_SENTINEL); /* the return address slot */
-    /* Bus time goes on from the native routine's present (cycles + io_cycles). */
-    const uint64_t from = cpu->cycles + cpu->io_cycles;
-    cpu->cycles = from;
+    write32(cpu, ret_sp - 4u, M68K_CALL_SENTINEL); /* the return address slot */
+    /*
+     * The present: bus time the native routine's own accesses added so far
+     * (io_cycles: wait states, halts) goes into cycles, as the hook would
+     * put it there, the part not spent halted counting as instruction time.
+     * (nat_spend puts its time into cycles directly.)
+     */
+    const uint32_t halted0 = cpu->io_halt_cycles < cpu->io_cycles ? cpu->io_halt_cycles : cpu->io_cycles;
+    cpu->insn_cycles_total += cpu->io_cycles - halted0;
+    cpu->cycles += cpu->io_cycles;
     cpu->io_cycles = 0u;
     cpu->io_halt_cycles = 0u;
+    const uint64_t from = cpu->cycles;
+    const uint64_t insns0 = cpu->instructions;
     cpu->pc = pc;
-    uint32_t n = 0u;
     while (!cpu->faulted) {
-        if (cpu->pc == M68K_CALL_SENTINEL) {
-            if (cpu->a[7] != sp) {
-                cpu->faulted = true;
-                cpu->fault_pc = cpu->pc;
-                cpu->fault_opcode = 0u;
-            }
+        if (cpu->pc == M68K_CALL_SENTINEL && cpu->a[7] == ret_sp) {
             break;
         }
-        if (cpu->stopped || n >= M68K_CALL_MAX_INSNS) {
+        /*
+         * Not returning: the sentinel reached with A7 elsewhere, the return
+         * address dropped (A7 above its slot: the code unwinds the native
+         * routine's frame), a STOP, or too many instructions. The native
+         * routine cannot go on; the CPU faults here (m68k.h).
+         */
+        if (cpu->pc == M68K_CALL_SENTINEL || cpu->a[7] > ret_sp || cpu->stopped ||
+            cpu->instructions - insns0 >= M68K_CALL_MAX_INSNS) {
             cpu->stopped = false;
             cpu->faulted = true;
             cpu->fault_pc = cpu->pc;
             cpu->fault_opcode = 0u;
             break;
         }
+        if (cpu->aot_run != NULL) {
+            /*
+             * Translated code where there is some, as m68k_run runs it (in a
+             * relaxed mode, from settled time). It stops at the sentinel,
+             * where no block starts, and at anything aot_io_break reports;
+             * the interpreter then runs the next instruction.
+             */
+            if (relaxed) (void)bulk_settle_now(cpu);
+            const uint64_t i0 = cpu->instructions;
+            const uint64_t nested0 = cpu->call_interp_insns_total + cpu->call_aot_insns_total;
+            const uint32_t ran = cpu->aot_run(cpu, UINT32_C(1) << 20);
+            const uint64_t nested = cpu->call_interp_insns_total + cpu->call_aot_insns_total - nested0;
+            cpu->call_aot_insns_total += cpu->instructions - i0 - nested;
+            if (ran != 0u) {
+                continue;
+            }
+            if (cpu->faulted || cpu->pc == M68K_CALL_SENTINEL) continue;
+        }
+        const uint64_t i0 = cpu->instructions;
+        const uint64_t nested0 = cpu->call_interp_insns_total + cpu->call_aot_insns_total;
         (void)exec_one(cpu, false);
-        n++;
+        const uint64_t nested = cpu->call_interp_insns_total + cpu->call_aot_insns_total - nested0;
+        cpu->call_interp_insns_total += cpu->instructions - i0 - nested;
     }
     const uint32_t took = (uint32_t)(cpu->cycles - from);
-    cpu->cycles = cycles0;
-    cpu->insn_cycles_total = insn_cycles0;
-    cpu->io_cycles = io0;
-    cpu->io_halt_cycles = halt0;
     cpu->refresh_period = period;
     cpu->io_long_move = long_move;
     cpu->between_test_points = between;
     if (!cpu->faulted) cpu->pc = resume_pc;
     return took;
+}
+
+/* A 68000 subroutine run from a native routine (see m68k.h). */
+uint32_t m68k_call(m68k_t *cpu, uint32_t entry) {
+    if (cpu->faulted) return 0u;
+    const uint32_t sp = cpu->a[7];
+    cpu->a[7] = sp - 4u;
+    return run_from_native(cpu, entry, sp);
+}
+
+/* The rest of a native routine on the interpreter (see m68k.h). */
+uint32_t m68k_resume(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
+    return run_from_native(cpu, pc, ret_sp);
 }
 
 /* Fetch and execute one instruction, adding its cycles to cpu->cycles. */

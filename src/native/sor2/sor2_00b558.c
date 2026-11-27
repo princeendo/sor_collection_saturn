@@ -9,8 +9,8 @@
  * $001AFC (a JMP there; its RTS returns for this routine).
  *
  * When the byte $FFFC6D is nonzero, or bit 7 of D7 is set, the original
- * takes other paths that never ran on the route; the routine then runs on
- * the interpreter (nat_call) from its entry, before anything has changed.
+ * takes other paths that never ran on the route; the routine then hands
+ * itself back to the 68000 code before anything has changed (nat_decline).
  *
  * Registers left as the original leaves them: D0 = 0, A0 past the text's
  * zero byte, A1 = $C00000.
@@ -36,8 +36,7 @@ enum {
 
 uint32_t sor2_00b558_start_prompt(m68k_t *cpu) {
     if (SOR2_FORCE || nat_r8(cpu, OTHER_MODE) != 0u || (cpu->d[7] & 0x80u) != 0u) {
-        const uint32_t cycles = nat_call(cpu, ENTRY);
-        return cpu->faulted ? 0u : cycles - 16u; /* the hook charges the RTS */
+        return nat_decline(cpu, ENTRY);
     }
     const uint32_t obj = cpu->a[2];
     const uint16_t phase = (uint16_t)(nat_r16(cpu, obj + 0x3Au) + 1u);
