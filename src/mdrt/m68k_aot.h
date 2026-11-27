@@ -1147,7 +1147,14 @@ AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint
  * before its next instruction (exact, bulk) or at the test point after
  * the call (transfer), where the run loop serves it as the interpreter
  * does after the call. After a fault the call counts no time and no
- * instruction, as in the interpreter.
+ * instruction, and PC stays where the routine left it, as in the
+ * interpreter (AOT_NATIVE_FAULT_EXIT).
+ *
+ * The translator emits AOT_NATIVE_CALL for a BSR or JSR whose static
+ * target is listed and, behind a perfect-hash test of the run-time target
+ * (AOT_NAT_SLOT, aot_nat_slots in the generated file), for a JSR through a
+ * register or table, so every call the interpreter's hook would take is
+ * taken.
  */
 AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc) {
 #if AOT_TIMING == 2 && defined(MDRT_IRQ_LOST)
@@ -1175,6 +1182,21 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
     }
 }
 
+/*
+ * After a native routine faulted: leave the block at once with PC where
+ * the routine left it (where a 68000 subroutine it ran stopped, or after the
+ * call), as the interpreter does. The call is not counted; the instructions
+ * of its run before it are (a run counts them only after its last one).
+ */
+#define AOT_NATIVE_FAULT_EXIT(run_idx)                                          \
+    do {                                                                        \
+        if (cpu->faulted) {                                                     \
+            insns += (run_idx);                                                 \
+            exit_pc = cpu->pc;                                                  \
+            goto out;                                                           \
+        }                                                                       \
+    } while (0)
+
 #if AOT_TIMING == 0
 #define AOT_NATIVE_CALL(fn, call_cyc, run_idx, next_pc)                         \
     do {                                                                        \
@@ -1192,7 +1214,7 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         cpu->instructions = aot_ni;                                             \
         lim = (rdl < budget) ? rdl : budget;                                    \
         if (AOT_UNLIKELY(cpu->faulted || aot_io_break(cpu))) {                  \
-            if (cpu->faulted) insns--; /* the call is not counted */            \
+            AOT_NATIVE_FAULT_EXIT(run_idx);                                     \
             budget = 0u;                                                        \
             lim = 0u;                                                           \
         }                                                                       \
@@ -1214,7 +1236,7 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         cpu->cycles = aot_nc + aot_nds;                                         \
         cpu->instructions = aot_ni;                                             \
         if (AOT_UNLIKELY(cpu->faulted || aot_io_break(cpu))) {                  \
-            if (cpu->faulted) insns--; /* the call is not counted */            \
+            AOT_NATIVE_FAULT_EXIT(run_idx);                                     \
             budget = 0u;                                                        \
         }                                                                       \
     } while (0)

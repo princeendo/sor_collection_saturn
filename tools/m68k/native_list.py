@@ -14,7 +14,9 @@ import re
 import sys
 from pathlib import Path
 
-_ENTRY = re.compile(r"\{\s*0[xX]([0-9A-Fa-f]+)[uU]?\s*,\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}")
+_ENTRY = re.compile(
+    r"\{\s*0[xX]([0-9A-Fa-f]+)[uU]?\s*,\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}"
+)
 
 
 def natives_from_table(text: str) -> list[tuple[int, str]]:
@@ -37,7 +39,9 @@ def to_list(entries: list[tuple[int, str]]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("table", type=Path, help="C file holding the m68k_native_entry_t table")
+    parser.add_argument(
+        "table", type=Path, help="C file holding the m68k_native_entry_t table"
+    )
     args = parser.parse_args(argv)
     entries = natives_from_table(args.table.read_text(encoding="utf-8"))
     if not entries:

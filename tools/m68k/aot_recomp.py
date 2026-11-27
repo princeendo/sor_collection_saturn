@@ -6,7 +6,8 @@ import argparse
 import re
 import struct
 from collections import deque
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from tools.m68k.aot_kernels import Kernels
@@ -1929,7 +1930,8 @@ def native_call_insn(insn: DecodedInsn, symbol: str) -> DecodedInsn:
     assert insn.fixed_cycles is not None
     next_pc = (insn.pc + insn.length) & 0x00FFFFFF
     lines = [
-        f"AOT_NATIVE_CALL({symbol}, {insn.fixed_cycles}u, AOT_RUN_INDEX, 0x{next_pc:08X}u);",
+        f"AOT_NATIVE_CALL({symbol}, {insn.fixed_cycles}u, AOT_RUN_INDEX, "
+        f"0x{next_pc:08X}u);",
         f"exit_pc = 0x{next_pc:08X}u;",
     ]
     return DecodedInsn(
@@ -1946,6 +1948,97 @@ def native_call_insn(insn: DecodedInsn, symbol: str) -> DecodedInsn:
     )
 
 
+def is_dynamic_jsr(insn: DecodedInsn) -> bool:
+    """A JSR whose target is known only at run time: (An), d16(An),
+    d8(An,Xn) or d8(PC,Xn) (a jump table)."""
+    op = insn.op
+    if (op & 0xFFC0) != 0x4E80:
+        return False
+    mode, reg = (op >> 3) & 7, op & 7
+    return mode in (2, 5, 6) or (mode == 7 and reg == 3)
+
+
+def dynamic_native_jsr(insn: DecodedInsn) -> DecodedInsn:
+    """A JSR to a run-time target when native routines are listed
+    (EXP-0047): call the native routine when the target is one, as the
+    interpreter's hook does for every JSR, else the plain JSR. The test is a
+    lookup in a perfect hash of the listed entries (AOT_NAT_SLOT and
+    aot_nat_slots, emitted by generate_aot_c): one slot load and a compare
+    on the non-native path. The instruction's time moves into its lines."""
+    assert insn.fixed_cycles is not None and is_dynamic_jsr(insn)
+    cyc = insn.fixed_cycles
+    next_pc = (insn.pc + insn.length) & 0x00FFFFFF
+    setup = insn.lines[:-3]
+    push = insn.lines[-3:-1]
+    assert push[0] == "cpu->a[7] -= 4u;" and insn.lines[-1].startswith("exit_pc = ")
+    addr = insn.lines[-1][len("exit_pc = ") : -1]
+    t, e = f"i_{insn.pc:06x}_jt", f"i_{insn.pc:06x}_jn"
+    lines = [
+        *setup,
+        f"uint32_t {t} = {addr};",
+        f"const m68k_native_entry_t *{e} = "
+        f"&aot_nat_slots[AOT_NAT_SLOT({t} & 0x00FFFFFFu)];",
+        f"if (AOT_UNLIKELY({e}->pc == ({t} & 0x00FFFFFFu))) {{",
+        f"    AOT_NATIVE_CALL({e}->fn, {cyc}u, AOT_RUN_INDEX, 0x{next_pc:08X}u);",
+        f"    exit_pc = 0x{next_pc:08X}u;",
+        "} else {",
+        *(f"    {ln}" for ln in push),
+        f"    exit_pc = {t};",
+        f"    cyc += {cyc}u;",
+        "}",
+    ]
+    return replace(insn, lines=lines, fixed_cycles=None, cycles_expr="")
+
+
+def native_slot_hash(addrs: list[int]) -> tuple[int, str, Callable[[int], int]]:
+    """A perfect hash of 24-bit native entry addresses for the run-time
+    test of dynamic JSRs: (table size, C expression of t, the same in
+    Python). The first fit, by table size from the smallest power of two
+    that holds them, of one shift and a mask, then the XOR of two shifts;
+    else a multiplicative hash (a multiply, then a shift)."""
+    keys = sorted(set(addrs))
+    size = 8
+    while size < len(keys):
+        size *= 2
+    while size <= 4096:
+        m = size - 1
+        for a in range(1, 24):
+            if len({(k >> a) & m for k in keys}) == len(keys):
+                return size, f"(((t) >> {a}) & {m}u)", lambda k, a=a, m=m: (k >> a) & m
+        for a in range(1, 12):
+            for b in range(a + 1, 24):
+                if len({((k >> a) ^ (k >> b)) & m for k in keys}) == len(keys):
+                    return (
+                        size,
+                        f"((((t) >> {a}) ^ ((t) >> {b})) & {m}u)",
+                        lambda k, a=a, b=b, m=m: ((k >> a) ^ (k >> b)) & m,
+                    )
+        size *= 2
+    for mult in range(0x9E3779B1, 0x9E3779B1 + 200000, 2):
+        def mul(k: int, mult: int = mult) -> int:
+            return ((k * mult) & 0xFFFFFFFF) >> 20
+
+        if len({mul(k) for k in keys}) == len(keys):
+            return 4096, f"((uint32_t)((t) * 0x{mult:08X}u) >> 20)", mul
+    raise ValueError("no perfect hash for the native entries")
+
+
+def native_slot_table(natives: dict[int, str]) -> list[str]:
+    """C for AOT_NAT_SLOT and aot_nat_slots (see dynamic_native_jsr). An
+    empty slot holds an address no 24-bit target equals."""
+    size, expr, slot_of = native_slot_hash(list(natives))
+    slots = ["{ 0xFFFFFFFFu, NULL }"] * size
+    for addr, symbol in natives.items():
+        slots[slot_of(addr)] = f"{{ 0x{addr:06X}u, {symbol} }}"
+    return [
+        "/* Native entries by a perfect hash of a 24-bit JSR target (EXP-0047). */",
+        f"#define AOT_NAT_SLOT(t) {expr}",
+        f"static const m68k_native_entry_t aot_nat_slots[{size}] = {{",
+        *(f"    {s}," for s in slots),
+        "};",
+    ]
+
+
 def build_blocks(
     rom: RomReader,
     *,
@@ -1956,7 +2049,9 @@ def build_blocks(
 ) -> list[BasicBlock]:
     """Discover and decode static 68000 basic blocks up to the instruction
     budget. A BSR or JSR to a static target in natives becomes a direct call
-    of that native routine, and no block starts at a native entry."""
+    of that native routine, a JSR to a run-time target tests it against
+    natives first (dynamic_native_jsr), and no block starts at a native
+    entry."""
     queue: deque[int] = deque(seeds)
     visited_entries: set[int] = set()
     forced_entries: set[int] = set()
@@ -2001,6 +2096,8 @@ def build_blocks(
                 target = static_call_target(decoded)
                 if target is not None and target in natives:
                     decoded = native_call_insn(decoded, natives[target])
+                elif is_dynamic_jsr(decoded):
+                    decoded = dynamic_native_jsr(decoded)
             insns.append(decoded)
             for tgt in insn_targets(rom, decoded, pending_tables):
                 if tgt not in visited_entries:
@@ -2601,8 +2698,10 @@ def generate_aot_c(
 
     natives maps 68000 entry addresses to C functions that replace them
     (EXP-0047): a BSR or JSR with a static target among them calls the
-    function directly, as the interpreter does with m68k_set_natives, which
-    the runtime must be given too. None or empty: the output is as before.
+    function directly, and a JSR through a register or table calls it when
+    its run-time target is one, as the interpreter does with
+    m68k_set_natives, which the runtime must be given too. None or empty:
+    the output is as before.
     """
     if timing not in TIMINGS:
         raise ValueError(f"unknown timing {timing!r}")
@@ -2640,6 +2739,9 @@ def generate_aot_c(
         lines.append("/* Native routines called directly (EXP-0047). */")
         lines.extend(f"uint32_t {natives[a]}(m68k_t *cpu);" for a in sorted(natives))
         lines.append("")
+        lines_all = (ln for b in blocks for i in b.insns for ln in i.lines)
+        if any("aot_nat_slots" in ln for ln in lines_all):
+            lines.extend([*native_slot_table(natives), ""])
 
     if not mode.relaxed and any(checksum_loop([i.op for i in b.insns]) for b in blocks):
         table = timing_table("k_checksum_time", CHECKSUM_COSTS)
@@ -2840,7 +2942,8 @@ def main(argv: list[str] | None = None) -> int:
         "--natives",
         type=Path,
         help="Native routines: lines 'ADDR SYMBOL' (tools.m68k.native_list); "
-        "static BSR/JSR to them call the C function directly",
+        "BSR/JSR to them call the C function directly (JSR through a "
+        "register or table after a run-time test)",
     )
     parser.add_argument(
         "--counts",
