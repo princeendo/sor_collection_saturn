@@ -21,7 +21,7 @@ write the benchmark's results to the SD card ([EXP-0040](../../../research/exper
 
 The first commit that added them holds these bytes. `satiator.h` is still
 unchanged. `satiator.c` as committed now has SHA-256
-`dca44bd0a0da943c7b3e9d77650bcb063a19869f8ecae7d67170e792c0c6751e`; the diff
+`c20765062662bc876b6c0ec11394e5f643c57d9c935e104ae61913bfd8bbfe2a`; the diff
 between the two commits is the local change below.
 
 ## Local change: a bound on every wait
@@ -35,9 +35,15 @@ Task 12 requires an error instead.
 **What changed** (all in `satiator.c`; `satiator.h` and every call's signature
 are as before):
 
-1. `SAT_WAIT_POLLS` (default `0x40000000`, overridable with `-DSAT_WAIT_POLLS=n`)
-   and `SAT_ERR_TIMEOUT` (100) are defined at the top, with a static flag
-   `sat_timed_out`.
+1. Two bounds, both overridable with `-D`: `SAT_WAIT_POLLS` (default
+   `0x40000000`) for every wait, and `SAT_WAIT_POLLS_PRESENCE` (default
+   `0x02D00000`) for the commands of `s_mode`. `SAT_ERR_TIMEOUT` (100) and a
+   static flag `sat_timed_out` are defined with them, and a static
+   `sat_wait_polls` holds the bound in force (initially `SAT_WAIT_POLLS`).
+   `exec_cmd` and `buffer_xfer` read it, so no call signature changes.
+   `s_mode` sets it to the presence bound around its commands (the switch to CD
+   mode, and the switch to API mode with the presence check and the stop-drive
+   command) and back to the long bound after them, on every path out.
 2. `exec_cmd`: each of its two wait loops counts polls and, on expiry, sets the
    flag and leaves the loop. The interrupt mask is then restored as before. If
    the flag is already set, `exec_cmd` returns at once without touching the
@@ -50,7 +56,7 @@ are as before):
    `s_get_fw_version`, ...) therefore returns -100 after any expired wait,
    including one inside its `buffer_write`, whose own return value the original
    ignores. -100 cannot be a FatFs-style code (they run 1 to 19).
-5. `s_mode`: after each command, a set flag is cleared and the call returns -1
+5. `s_mode` (bounds as in 1): after each command, a set flag is cleared and the call returns -1
    ("Satiator not detected"), the value it already used for a missing card.
    The first call's switch back to CD mode (`s_mode(s_cdrom)`) clears the flag
    after it returns, so that its outcome never decides the result; the switch to
@@ -65,18 +71,29 @@ any real value (the bus read alone is slower than a cached access). On a
 28.4 MHz SH-2 (PAL; NTSC is 28.64 MHz) that is at most 4.7 million polls per
 second.
 
-- `0x40000000` = 1,073,741,824 polls: at least 227 s at the fastest possible
+- `SAT_WAIT_POLLS` = `0x40000000` = 1,073,741,824 polls, for every wait outside `s_mode`: at least 227 s at the fastest possible
   poll rate. At a more realistic 16 cycles per poll, about 600 s.
 - The slowest case on record is a first transfer of about 90 s
   ([Save Game Copier README L107](https://github.com/slinga-homebrew/Save-Game-Copier/blob/59e80b5617982b40ba48e422a448596439475708/README.md#L106-L107)).
   90 s is at most 426 million polls, so the bound is at least 2.5 times that,
   even at the fastest poll rate.
-- One value serves every wait. The mode-switch waits could use a smaller bound,
-  but no evidence says how long the firmware takes to enter API mode, and a
-  wrong guess would report "no card" for a present one. The cost of the large
-  value is time only, and only where the original would have hung for ever:
-  a console with no Satiator reports "no card" after at least 227 s, and an
-  emulator after the same number of emulated polls.
+- `SAT_WAIT_POLLS_PRESENCE` = `0x02D00000` = 47,185,920 polls: about 10.0 s at
+  the fastest possible poll rate, and about 27 s at 16 cycles per poll. It
+  applies to each wait in `s_mode`. The first call sends the switch back to CD
+  mode (result ignored) and then the switch to API mode. Once a wait expires,
+  the flag makes the rest of that command skip its waits, so each of the two
+  switches costs one bound in the expected case (a later command in the API
+  switch could in principle cost another). On a console or emulator without a
+  Satiator, "no card" is therefore reported after at most about 20 s at the
+  fastest poll rate (about 54 s at 16 cycles per poll). An emulator whose CD
+  block never answers takes the same number of emulated polls.
+- **Assumption, unverified until a console run.** A present Satiator answers
+  the mode-switch commands promptly (well inside 10 s). The slow first transfer
+  of about 90 s that EXP-0040 cites is a later file operation (SD card access),
+  which keeps the long bound. No evidence was found on how long the firmware
+  takes to enter API mode. If a console run with a Satiator present reports "no
+  card" (`s_mode` returning -1), look here first and raise
+  `SAT_WAIT_POLLS_PRESENCE`.
 - Each wait has its own count, so a card that answers some commands and then
   stops can take the bound once per command. That is still finite.
 

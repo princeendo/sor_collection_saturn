@@ -19,10 +19,13 @@ enum { CARD_OK = 0, CARD_NONE = -1, CARD_OPEN = -2, CARD_WRITE = -3, CARD_CLOSE 
  * needs interrupts enabled (the library masks them inside each command).
  *
  * Returns a CARD_ code. out_name receives the name once a file is open.
- * *detail (may be NULL) receives, on failure, the library's code of the
- * failing call: negative for an error (-100 means a wait timed out), or the
- * byte count of a short write; and on success the firmware version number
- * (the first number in the library's version text), or 0 if it cannot be read.
+ * *detail (may be NULL) receives:
+ *   CARD_OK:    the first decimal number in the firmware version text, or 0 if
+ *               there is none or the text cannot be read;
+ *   CARD_WRITE: the library's return of the failed write: a negative code, or
+ *               the byte count of a short write;
+ *   otherwise:  the negative code of the failing call (-1 from the mode switch
+ *               means no Satiator; -100 means a wait timed out).
  */
 int card_write_new(const char prefix[4], const void *data, uint32_t size, char out_name[13],
                    int *detail);

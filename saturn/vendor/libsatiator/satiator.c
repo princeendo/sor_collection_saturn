@@ -77,6 +77,11 @@ typedef uint16_t cmd_t[4];
 #ifndef SAT_WAIT_POLLS
 #define SAT_WAIT_POLLS      0x40000000UL
 #endif
+/* The same for the commands of s_mode, which also detect a missing Satiator. */
+#ifndef SAT_WAIT_POLLS_PRESENCE
+#define SAT_WAIT_POLLS_PRESENCE 0x02D00000UL
+#endif
+static uint32_t sat_wait_polls = SAT_WAIT_POLLS;
 /* Returned (negated) by the calls that wait, when a wait gave up. */
 #define SAT_ERR_TIMEOUT     100
 static int sat_timed_out;
@@ -96,11 +101,11 @@ static void exec_cmd(cmd_t cr, uint16_t wait) {
     CDB_REG_CR2 = cr[1];
     CDB_REG_CR3 = cr[2];
     CDB_REG_CR4 = cr[3];
-    uint32_t polls = SAT_WAIT_POLLS;
+    uint32_t polls = sat_wait_polls;
     while (!(CDB_REG_HIRQ & HIRQ_CMOK))
         if (!polls--) { sat_timed_out = 1; break; }
     if (wait && !sat_timed_out) {
-        polls = SAT_WAIT_POLLS;
+        polls = sat_wait_polls;
         while (!(CDB_REG_HIRQ & wait))
             if (!polls--) { sat_timed_out = 1; break; }
     }
@@ -126,7 +131,7 @@ static inline int buffer_xfer(void *buf, int len, int dir) {
     if (CDB_REG_CR1)  // error
         return -1;
 
-    uint32_t polls = SAT_WAIT_POLLS;
+    uint32_t polls = sat_wait_polls;
     while (!(CDB_REG_HIRQ & HIRQ_DRDY))
         if (!polls--) { sat_timed_out = 1; return -1; }
 
@@ -351,13 +356,17 @@ int s_mode(enum satiator_mode mode) {
 
     if (mode == s_cdrom) {
         cmd_t cmd = {0x9300, 1, 0, 0};
+        sat_wait_polls = SAT_WAIT_POLLS_PRESENCE;
         exec_cmd(cmd, HIRQ_MPED);
+        sat_wait_polls = SAT_WAIT_POLLS;
     } else {
         cmd_t cmd = {0xe000, 0x0000, 0x00c1, 0x05e7};
+        sat_wait_polls = SAT_WAIT_POLLS_PRESENCE;
         exec_cmd(cmd, HIRQ_EFLS);
 
         // is there actually a Satiator attached?
         if (sat_timed_out || !is_satiator_present() || sat_timed_out) {
+            sat_wait_polls = SAT_WAIT_POLLS;
             sat_timed_out = 0;
             return -1;
         }
@@ -365,6 +374,7 @@ int s_mode(enum satiator_mode mode) {
         // stop CD "drive"
         cmd_t cmd_stop = {0x0400, 0x0001, 0x0000, 0x040f};
         exec_cmd(cmd_stop, 0);
+        sat_wait_polls = SAT_WAIT_POLLS;
         if (sat_timed_out) {
             sat_timed_out = 0;
             return -1;
