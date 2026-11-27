@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "m68k.h"
+#include "mdrt_profile.h"
 
 /*
  * The m68k_timing_t mode the including code was generated for (EXP-0035):
@@ -1172,7 +1173,9 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
     cpu->io_halt_cycles = 0u;
     const uint64_t start = cpu->cycles;
     cpu->native_direct_pc = target & 0x00FFFFFFu; /* a hand-back is counted as one */
+    MDRT_PROF_BEGIN(prof_native);
     const uint32_t total = call_cyc + fn(cpu) + 16u;
+    MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
     cpu->native_direct_pc = 0u;
 #if AOT_TIMING == 0
     if (cpu->refresh_period != 0u) {

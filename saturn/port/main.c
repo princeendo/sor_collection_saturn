@@ -1125,7 +1125,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     }
 #ifdef MDRT_PROFILE
     static const char *const k_names[MDRT_PROF_SLOTS] = {
-        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW ", "SOUND", "SNDW " };
+        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW ", "SOUND", "SNDW ", "NATIV" };
     /* Profile counters cover the last window only (reset as it starts). */
     const uint32_t stage_frames = windows[BENCH_WINDOWS - 1].frames ? windows[BENCH_WINDOWS - 1].frames : 1u;
     dbgio_printf("  LAST WINDOW TICKS/F CALLS/F\n");
@@ -1133,6 +1133,30 @@ bench_report(md_system_t *sys, const bench_result_t *res)
         dbgio_printf("  %s %7lu %7lu\n", k_names[i],
             (unsigned long)(mdrt_profile.ticks[i] / stage_frames),
             (unsigned long)(mdrt_profile.count[i] / stage_frames));
+    }
+    /*
+     * The twelve native routines with the most time in the last window:
+     * the entry address's low five digits and ticks per frame (EXP-0050).
+     */
+    {
+        const m68k_t *cpu = &sys->cpu;
+        const uint32_t n = cpu->native_count < MDRT_PROF_NATIVES
+            ? cpu->native_count : (uint32_t)MDRT_PROF_NATIVES;
+        uint32_t shown = 0u; /* bit i: entry i printed */
+        for (unsigned k = 0u; k < 12u && k < n; k++) {
+            uint32_t best = n;
+            for (uint32_t i = 0u; i < n; i++) {
+                if ((shown >> i & 1u) == 0u && (best == n ||
+                        mdrt_profile.native_ticks[i] > mdrt_profile.native_ticks[best])) {
+                    best = i;
+                }
+            }
+            shown |= UINT32_C(1) << best;
+            dbgio_printf("%s%05lX %4lu", k == 0u ? "  " : (k % 3u) == 0u ? "\n  " : "  ",
+                (unsigned long)(cpu->natives[best].pc & 0xFFFFFu),
+                (unsigned long)(mdrt_profile.native_ticks[best] / stage_frames));
+        }
+        if (n != 0u) dbgio_printf("\n");
     }
 #endif
 #ifdef BENCH_SAMPLE

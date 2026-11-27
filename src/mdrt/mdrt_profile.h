@@ -18,6 +18,7 @@ enum {
     MDRT_PROF_VDPW,    /* VDP port writes, including DMA they start */
     MDRT_PROF_SOUND,   /* the Saturn port's per-frame sound flush (EXP-0034) */
     MDRT_PROF_SNDW,    /* the Saturn port's sound write callback, inside RUN */
+    MDRT_PROF_NATIVE,  /* native routines called from 68000 code, inside AOT or STEP (EXP-0050) */
     MDRT_PROF_SLOTS
 };
 
@@ -32,10 +33,17 @@ enum {
     MDRT_EV_SLOTS
 };
 
+/* Native routines timed one by one: the first entries of the CPU's table. */
+enum { MDRT_PROF_NATIVES = 32 };
+
 typedef struct {
     uint32_t ticks[MDRT_PROF_SLOTS];
     uint32_t count[MDRT_PROF_SLOTS];
     uint32_t events[MDRT_EV_SLOTS];
+    /* Per table entry, as MDRT_PROF_NATIVE: a native routine reached again
+     * through 68000 code it calls is counted in both. */
+    uint32_t native_ticks[MDRT_PROF_NATIVES];
+    uint32_t native_calls[MDRT_PROF_NATIVES];
 } mdrt_profile_t;
 
 #ifdef MDRT_PROFILE
@@ -48,10 +56,26 @@ uint16_t mdrt_profile_now(void);
         mdrt_profile.count[slot]++;                                               \
     } while (0)
 #define MDRT_PROF_EVENT(ev, n) (mdrt_profile.events[ev] += (uint32_t)(n))
+/* End of a call to native routine `fn` of `cpu`'s table (an m68k_t). */
+#define MDRT_PROF_NATIVE_END(var, cpu, fn_)                                       \
+    do {                                                                          \
+        const uint16_t prof_d_ = (uint16_t)(mdrt_profile_now() - (var));          \
+        mdrt_profile.ticks[MDRT_PROF_NATIVE] += prof_d_;                          \
+        mdrt_profile.count[MDRT_PROF_NATIVE]++;                                   \
+        for (uint32_t prof_i_ = 0u;                                               \
+             prof_i_ < (cpu)->native_count && prof_i_ < MDRT_PROF_NATIVES; prof_i_++) { \
+            if ((cpu)->natives[prof_i_].fn == (fn_)) {                            \
+                mdrt_profile.native_ticks[prof_i_] += prof_d_;                    \
+                mdrt_profile.native_calls[prof_i_]++;                             \
+                break;                                                            \
+            }                                                                     \
+        }                                                                         \
+    } while (0)
 #else
 #define MDRT_PROF_BEGIN(var) ((void)0)
 #define MDRT_PROF_END(var, slot) ((void)0)
 #define MDRT_PROF_EVENT(ev, n) ((void)0)
+#define MDRT_PROF_NATIVE_END(var, cpu, fn_) ((void)0)
 #endif
 
 #endif /* MDRT_PROFILE_H */

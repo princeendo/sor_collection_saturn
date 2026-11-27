@@ -774,7 +774,9 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
     /* The routine may hand itself back before it changes anything (nat_decline). */
     cpu->native_decline_pc = target & 0x00FFFFFFu;
     cpu->native_declined = false;
+    MDRT_PROF_BEGIN(prof_native);
     const uint32_t body = fn(cpu);
+    MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
     cpu->native_decline_pc = 0u;
     if (cpu->native_declined) {
         /* The 68000 routine runs instead: the call as the 68000 makes it. */
