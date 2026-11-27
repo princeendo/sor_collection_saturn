@@ -406,6 +406,27 @@ static void test_call_refresh_charged_once(void) {
     assert(cpu.insn_cycles_total == 102u);
 }
 
+/* nat_spend: bus time moves inside the routine; the hook charges it once. */
+static uint32_t g_seen_now;
+static uint32_t native_spends(m68k_t *cpu) {
+    nat_spend(cpu, 100u);
+    g_seen_now = (uint32_t)m68k_now(cpu);
+    return 20u;
+}
+static void test_spend(void) {
+    static const m68k_native_entry_t table[] = { { ROUTINE, native_spends } };
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u) };
+    m68k_t cpu;
+    setup(&cpu, code, 2u);
+    m68k_set_natives(&cpu, table, 1u);
+    cpu.refresh_period = 128u;
+    cpu.refresh_at = 50u;
+    /* 18 + 100 + 20 + 16 = 154 cycles from 0; one refresh due at 50 */
+    assert(m68k_step(&cpu) == 154u);
+    assert(g_seen_now == 100u);
+    assert(cpu.cycles == 156u && cpu.refresh_at == 178u && cpu.insn_cycles_total == 154u);
+}
+
 static void test_call_never_returns(void) {
     m68k_t cpu;
     setup_call(&cpu, SPIN);
@@ -435,6 +456,7 @@ int main(void) {
     test_call_reaches_native();
     test_call_refresh_charged_once();
     test_call_never_returns();
+    test_spend();
     puts("test_native: ok");
     return 0;
 }

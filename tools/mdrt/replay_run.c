@@ -336,7 +336,10 @@ static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay
     }
     /* Calls it makes on the interpreter (m68k_call) reach natives as at run time. */
     m68k_set_natives(&cpu, sor2_natives, sor2_native_count);
+    /* Its cycles: what it returns and the time it passed to the bus (nat_spend). */
     g_native_cycles = g_native->fn(&cpu);
+    g_native_cycles += cpu.io_cycles;
+    cpu.io_cycles = 0u;
     cpu.cycles += g_native_cycles + 16u;
     cpu.pc = replay_wram32(out->end.wram, cpu.a[7]);
     cpu.a[7] += 4u;
@@ -372,13 +375,16 @@ static uint8_t *read_rom(const char *path, size_t *out_size) {
  * up to its A7 at return (EXP-0045). There the reference's calls pushed
  * return addresses and saved registers that a native routine calling C
  * functions does not push; nothing reads below A7 without writing it first
- * (an interrupt would overwrite it). A candidate write below that range is
- * still compared. Returns whether the dead stack differed.
+ * (an interrupt would overwrite it). The range reaches one long lower too:
+ * a native routine that hands its whole body to the interpreter (nat_call
+ * from its entry) pushes the sentinel return address there. A candidate
+ * write below that is still compared. Returns whether the dead stack
+ * differed.
  */
 static bool native_mask(const replay_result_t *ref, replay_result_t *got) {
     got->cycles = ref->cycles;
     bool differed = false;
-    for (uint32_t at = ref->stack_low; at < ref->end.a[7]; at++) {
+    for (uint32_t at = ref->stack_low - 4u; at < ref->end.a[7]; at++) {
         const uint32_t i = at & 0xFFFFu;
         differed |= got->end.wram[i] != ref->end.wram[i];
         got->end.wram[i] = ref->end.wram[i];

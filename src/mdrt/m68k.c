@@ -769,10 +769,11 @@ m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc) {
  */
 static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc) {
     cpu->native_calls_total++;
+    /* Bus time the routine moved forward (wait states, halts, nat_spend) is in io_cycles. */
+    const uint64_t start = cpu->cycles + cpu->io_cycles;
     const uint32_t total = call_cyc + fn(cpu) + 16u;
     if (cpu->refresh_period != 0u) {
-        const uint64_t start = cpu->cycles + cpu->io_cycles;
-        uint64_t end = start + total;
+        uint64_t end = cpu->cycles + cpu->io_cycles + total;
         while (cpu->refresh_at < end) {
             const uint64_t at = cpu->refresh_at > start ? cpu->refresh_at : start;
             cpu->refresh_at = at + cpu->refresh_period;
@@ -2233,11 +2234,13 @@ uint32_t m68k_call(m68k_t *cpu, uint32_t entry) {
      * no refresh here, in these instructions or in native calls they make.
      */
     cpu->refresh_period = 0u;
-    cpu->io_cycles = 0u;
-    cpu->io_halt_cycles = 0u;
     cpu->a[7] = sp - 4u;
     write32(cpu, cpu->a[7], M68K_CALL_SENTINEL);
-    cpu->io_cycles = 0u; /* the push is part of the caller's call instruction */
+    /* Bus time goes on from the native routine's present (cycles + io_cycles). */
+    const uint64_t from = cpu->cycles + cpu->io_cycles;
+    cpu->cycles = from;
+    cpu->io_cycles = 0u;
+    cpu->io_halt_cycles = 0u;
     cpu->pc = entry;
     uint32_t n = 0u;
     while (!cpu->faulted) {
@@ -2259,7 +2262,7 @@ uint32_t m68k_call(m68k_t *cpu, uint32_t entry) {
         (void)exec_one(cpu, false);
         n++;
     }
-    const uint32_t took = (uint32_t)(cpu->cycles - cycles0);
+    const uint32_t took = (uint32_t)(cpu->cycles - from);
     cpu->cycles = cycles0;
     cpu->insn_cycles_total = insn_cycles0;
     cpu->io_cycles = io0;

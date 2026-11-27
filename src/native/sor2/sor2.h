@@ -53,6 +53,9 @@ uint32_t sor2_00efa0_walk_step(m68k_t *cpu);
 uint32_t sor2_00f234_pick_target(m68k_t *cpu);
 uint32_t sor2_00f342_pick_target_strict(m68k_t *cpu);
 
+uint32_t sor2_001af2_draw_text_at(m68k_t *cpu);
+uint32_t sor2_001afc_draw_text(m68k_t *cpu);
+uint32_t sor2_00b558_start_prompt(m68k_t *cpu);
 uint32_t sor2_020bdc_object_pass(m68k_t *cpu);
 uint32_t sor2_020d0e_build_sprites(m68k_t *cpu);
 uint32_t sor2_020df4_animate(m68k_t *cpu);
@@ -62,6 +65,17 @@ uint32_t sor2_021f6a_sort_draw_order(m68k_t *cpu);
 
 /* $00F234 and $00F342's shared code (sor2_00f234.c). */
 uint32_t sor2_nearest_player(m68k_t *cpu, bool strict);
+
+/*
+ * A replay check of the interpreter paths (SOR2_FORCE_INTERPRETER, replay
+ * candidate `forced`, never in a real build): routines that hand a path to
+ * the interpreter (nat_call) take that path whenever it is equivalent.
+ */
+#ifdef SOR2_FORCE_INTERPRETER
+#define SOR2_FORCE true
+#else
+#define SOR2_FORCE false
+#endif
 
 extern const m68k_native_entry_t sor2_natives[];
 extern const uint32_t sor2_native_count;

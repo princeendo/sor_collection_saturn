@@ -316,8 +316,9 @@ m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc);
  * routine through the hook, as anywhere else.
  *
  * Time. The subroutine's instructions run on the interpreter with bus time
- * moving forward; afterwards the CPU's time is set back to where the native
- * routine stood, so the hook charges the whole native call once. The
+ * moving forward from the native routine's present (cycles + io_cycles);
+ * afterwards the CPU's time is set back to where the native routine stood,
+ * so the hook charges the whole native call once. The
  * instructions count in cpu->instructions (they are interpreted).
  *
  * Interrupts. None is taken inside the call, as for the rest of a native

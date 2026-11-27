@@ -68,15 +68,9 @@ enum {
 };
 
 /*
- * A replay check of the interpreter paths (SOR2_FORCE_INTERPRETER, never in
- * a real build): every $01101A call runs on the interpreter, and so does
- * the rest of the pass from step 4's first DBF.
+ * Under SOR2_FORCE (sor2.h) every $01101A call runs on the interpreter, and
+ * so does the rest of the pass from step 4's first DBF.
  */
-#ifdef SOR2_FORCE_INTERPRETER
-#define FORCE_INTERPRETER true
-#else
-#define FORCE_INTERPRETER false
-#endif
 
 /* A BSR to a native routine and its RTS, around the routine's body. */
 enum { CALL = 18u + 16u };
@@ -121,7 +115,7 @@ static uint32_t animate_large(m68k_t *cpu, uint8_t *ram) {
     for (;;) {
         cpu->a[5] = obj;
         cycles += CALL + sor2_020df4_animate(cpu) + 20u + 8u + 10u; /* BSR, JSR, LEA, DBF */
-        if ((nat_ram_r8(ram, obj + 0x32u) & 0x01u) == 0u && !FORCE_INTERPRETER) {
+        if ((nat_ram_r8(ram, obj + 0x32u) & 0x01u) == 0u && !SOR2_FORCE) {
             nat_set_ccr(cpu, nat_ccr(cpu) | NAT_Z); /* BTST: clear */
             cycles += 16u + 8u + 16u;               /* BTST, BNE, RTS */
         } else {
@@ -160,7 +154,7 @@ static uint32_t draw_large(m68k_t *cpu, uint8_t *ram, bool *done) {
         cpu->d[0] = nat_with_b(cpu->d[0], child);
         move_ccr(cpu, nat_ccr_nz8(child));
         const bool positive = child != 0u && (child & 0x80u) == 0u;
-        if (positive || FORCE_INTERPRETER) {
+        if (positive || SOR2_FORCE) {
             cpu->a[4] = entry;
             cpu->d[6] = nat_with_w(cpu->d[6], count);
             const uint32_t rest = nat_call(cpu, positive ? FALLBACK : NEXT_LARGE);

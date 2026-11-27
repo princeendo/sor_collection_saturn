@@ -241,6 +241,18 @@ static inline uint32_t nat_call(m68k_t *cpu, uint32_t entry) {
     return m68k_call(cpu, entry);
 }
 
+/*
+ * Time inside a native routine stands still for the bus unless the routine
+ * moves it: before a device access (the VDP), a routine passes the
+ * instruction time the original has spent since the last such call, so
+ * the device sees the time the original's access would have (FIFO and DMA
+ * waits depend on it). The routine then returns its cycles less the time
+ * it moved this way: the hook charges both (EXP-0045).
+ */
+static inline void nat_spend(m68k_t *cpu, uint32_t cycles) {
+    cpu->io_cycles += cycles;
+}
+
 /* The low word of a data register, and a write of only the low word. */
 static inline uint16_t nat_dw(const m68k_t *cpu, unsigned n) {
     return (uint16_t)cpu->d[n];
