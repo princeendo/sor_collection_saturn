@@ -607,3 +607,8 @@ and 1,192 for the music driver. Moving those two phases would leave about
 860 master ticks for their replacements at the observed video cost.
 The [audit](research/experiments/EXP-0048/phase-audit.md) records the
 reproduction, alternative plan and decision criteria. No port code changed.
+
+## 2026-11-27 — SESSION-0049
+
+Merged the review fixes for EXP-0045/0046 (replay compares all of the stack but return-address slots, device accesses as one ordered sequence with varied reads, cycle mismatches fail, settling frames restricted to `$FFFC6C`; `m68k_call` moves time forward, is tested in all timing modes and runs translated code; two stack-frame errors found and fixed in `$00F234`/`$00F342` and `$00EFA0`) and made translated code count a native hand-back as the interpreter does: `NATIVES=1 tools/mdrt/sor2_parity.sh` is PARITY OK in exact, transfer and bulk timing with 22 entries. Re-measured in Mednafen ([EXP-0048](research/experiments/EXP-0048/README.md)): with 22 entries the street costs 5013 + 698 ticks (163% of a frame, 60% speed) against 6408 + 699 for a same-revision five-entry control and 7527 + 697 plain; the quieter fight is 106%. The busy windows still need about 2,000–2,200 ticks less per frame.
+

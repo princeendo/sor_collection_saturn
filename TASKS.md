@@ -112,7 +112,9 @@ window against 7,179 plain. [EXP-0047](research/experiments/EXP-0047/README.md)
 runs the second game translated on the host with natives called directly.
 Translated indirect calls and the first Saturn-emulator route measurements are in
 [EXP-0047](research/experiments/EXP-0047/README.md) and [EXP-0048](research/experiments/EXP-0048/README.md).
-The native-to-guest call repair and stricter parity review are in progress.
+The native-to-guest call repair and stricter parity rules are merged; with
+22 entries the busy street costs 163% of a frame in Mednafen (203% for a
+same-revision five-entry control, 234% plain) and the quieter fight 106%.
 A [performance audit and alternative plan](research/experiments/EXP-0048/phase-audit.md)
 times the busy street's gameplay update at 3,273 ticks and its guest music
 driver at 1,192 with five natives. The proposed scene-level port is under consideration.

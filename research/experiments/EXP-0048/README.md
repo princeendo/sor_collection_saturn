@@ -239,6 +239,44 @@ IDLE 80 (31), STEP 690 (36), VDPW 744 (81), SOUND 156. Still slower than
 with five natives; the AOT slot holds the natives and what `m68k_call`
 interprets inside them.
 
+## 22 entries after the `m68k_call` fix, with a same-revision control (2026-11-27)
+
+`m68k_call` now runs translated code (EXP-0045's review fixes, main at
+`1459a1f`). Two images from that revision, `TIMING=transfer PORT_SSHOFF=1
+NATIVES=1`, each with its own check table and each ending `CHECKS 900`,
+`ALL OK`:
+
+- `SOR2-T2S-NAT22C` (and `-PROF`): all 22 entries. BIN SHA-256
+  `0f56cfe2…ad7b62e5`, `.text` 523,392, High WRAM end `0x060C2850`, work
+  RAM `2846AD1A`, 70,300,554 instructions.
+- `SOR2-T2S-CTL5`: a `git archive` of the same revision with
+  `sor2_natives.c` cut to the first five entries (`$020D0E`, `$020DF4`,
+  `$021DD8`, `$021E98`, `$021F6A`); everything else identical. BIN
+  `0e9f4194…84f440`, work RAM `6D9DCD9E`, 82,298,913 instructions (as the
+  original five-entry image).
+
+Full cache mode, step + conversion ticks per frame, VBlanks per 600 frames:
+
+| Window | Five entries (control) | 22 entries | Change in step | Share and speed with 22 |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 6408 + 699, 1,242 | 5013 + 698, 1,003 | −21.8% | 163%, 59.8% |
+| 6001–6600 | 4310 + 143, 785 | 3586 + 142, 664 | −16.8% | 106%, 90.4% |
+| 8401–9000 | 6298 + 505, 1,189 | 4958 + 504, 959 | −21.3% | 156%, 62.6% |
+
+Against the plain image (7527, 5015, 7423) the 22 entries cut step time by
+33%, 28% and 33%. Profile slots with 22 entries, 8401–9000, full mode
+(calls per frame): FRAME 5090, RUN 5056, AOT 4033 (46), IDLE 77 (31), STEP
+712 (36), IRQ 8, VDPW 758 (81), SOUND 154, SNDW 46.
+
+**Confirmed, Saturn emulator:** the earlier 22-entry slowdown was
+`m68k_call` interpreting; with it fixed the 22 entries are the fastest
+configuration measured. The busy windows still need 2,204 and 1,955 ticks
+per frame less to reach one refresh per frame. The
+[phase audit](phase-audit.md) (another session's measurement on the
+five-entry image) puts the guest music driver at about 1,190 ticks and the
+Stage 1 gameplay update at about 3,270 in the street; neither was
+re-timed on the 22-entry image.
+
 ## What did and did not work
 
 - **Sound:** the port's sound path runs unchanged (the sound CPU started,
