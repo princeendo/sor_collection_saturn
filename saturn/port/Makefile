@@ -57,6 +57,11 @@ endif
 ifeq ($(PORT_SSHOFF),1)
 SH_CFLAGS += -DPORT_SSHOFF
 endif
+# Sampling profiler (EXP-0035); build.sh links twice to fill its map.
+ifeq ($(BENCH_SAMPLE),1)
+SH_SRCS += sampler.c
+SH_CFLAGS += -DBENCH_SAMPLE
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261125

@@ -55,6 +55,11 @@ printf 'Build directory: %s\n' "$output_dir"
 # mode the code is translated for and the runtime runs in, and the work RAM
 # checks of BENCH_CHECK=1 builds made in that mode (EXP-0035).
 # PORT_SSHOFF=1 stops the unused slave SH-2 at boot (EXP-0035).
+# BENCH_SAMPLE=1 adds the sampling profiler (EXP-0035). Its function map is
+# written from the image's own symbols: the image is linked with a map of
+# padding entries, the map is written from that link's symbols
+# (tools/saturn/sample_map.py inc), the image is linked again, and the build
+# fails unless the second link's symbols give the same map (check).
 timing=${TIMING:-exact}
 case "$timing" in
     exact) mdrt_timing=0; check_inc=bench_check.inc ;;
@@ -106,6 +111,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --mount "type=bind,source=$repo_dir/src/audio,target=/audio,readonly" \
     --mount "type=bind,source=$diag_dir,target=/diag,readonly" \
     --mount "type=bind,source=$rom_abs,target=/rom.bin,readonly" \
+    --mount "type=bind,source=$repo_dir/tools/saturn/sample_map.py,target=/tools/sample_map.py,readonly" \
     --mount "type=bind,source=$output_dir,target=/work" \
     --env HOME=/tmp --env YAUL_BUILD_ROOT=/work --env YAUL_CDB=0 \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
@@ -119,7 +125,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env SOUND="${SOUND:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
-    --env PORT_SSHOFF="${PORT_SSHOFF:-0}" \
+    --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env BENCH_SAMPLE="${BENCH_SAMPLE:-0}" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
         if [ -f "/src/$CHECK_INC" ]; then
@@ -129,6 +135,10 @@ docker run --rm --platform=linux/amd64 --network=none \
         if [ "$PROFILE_WRAM" = 1 ]; then
             cp /src/frame_timing.c .
         fi
+        if [ "$BENCH_SAMPLE" = 1 ]; then
+            cp /src/sampler.h /src/sampler.c .
+            python3 -I /tools/sample_map.py inc /dev/null > sampler_map.inc
+        fi
         cp /mdrt/mdrt_profile.h /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c /mdrt/md_dac.h /mdrt/md_dac.c .
         cp /rom.bin ./rom.bin
         if [ "$PROFILE_WRAM" != 1 ]; then
@@ -137,6 +147,16 @@ docker run --rm --platform=linux/amd64 --network=none \
             cp /rom.bin cd/ROM.BIN
         fi
         make build NOCOLOR=1
+        if [ "$BENCH_SAMPLE" = 1 ]; then
+            nm="$YAUL_INSTALL_ROOT/bin/sh2eb-elf-nm"
+            "$nm" -n "build/$PROGRAM.elf" > sampler.nm
+            python3 -I /tools/sample_map.py inc sampler.nm > sampler_map.inc
+            rm -f build/*sampler.o
+            make build NOCOLOR=1
+            "$nm" -n "build/$PROGRAM.elf" > sampler.nm
+            python3 -I /tools/sample_map.py check sampler.nm sampler_map.inc
+            echo "Sampler map matches the second link"
+        fi
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A "build/$PROGRAM.elf"
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-readelf" -l "build/$PROGRAM.elf"
         # Fail unless High WRAM sections end at least 32 KiB below 0x06100000:

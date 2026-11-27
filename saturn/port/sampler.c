@@ -1,0 +1,299 @@
+#include <yaul.h>
+
+#include <stdint.h>
+#include <string.h>
+
+#include "sampler.h"
+
+/*
+ * Sampling profiler (BENCH_SAMPLE=1, EXP-0035); see sampler.h.
+ *
+ * Low WRAM: the histogram at SAMPLER_HIST_ADDR and, after it, the
+ * per-region totals of the report. Bench builds keep per-frame records at
+ * 0x00210000 and the cartridge from 0x00280000; 0x00240000 is kept for a
+ * text buffer. The histogram is reached through its cache-through address
+ * (0x20000000 above): a cached read of Low WRAM would fill a whole line,
+ * which costs several times one uncached read, and evict a line of the
+ * game's.
+ */
+#define SAMPLER_CACHE_THROUGH 0x20000000UL
+#define SAMPLER_REGION_ADDR (SAMPLER_HIST_ADDR + 0x8000UL)
+enum {
+    SAMPLER_REGIONS = 512,   /* region ids counted for the report */
+    SAMPLER_FN_MAX = 512,    /* tools/saturn/sample_map.py TABLE_SIZE */
+    SAMPLER_CLASSES = 6,
+    SAMPLER_TOP_ROWS = 8,    /* two columns of regions */
+    /* Below VBlank-in (15) and VBlank-out (14): see sampler_start. */
+    SAMPLER_LEVEL = 13
+};
+_Static_assert(SAMPLER_HIST_ADDR + 2u * (SAMPLER_BUCKETS + 1u) <= SAMPLER_REGION_ADDR,
+    "region totals overlap the histogram");
+_Static_assert(SAMPLER_REGION_ADDR + 4u * SAMPLER_REGIONS <= 0x00240000UL,
+    "region totals overlap the text buffer");
+
+/* Function map: start (masked as the PC is), region id, class (sample_map.py). */
+typedef struct {
+    uint32_t start;
+    uint16_t id;
+    uint8_t cls;
+} sampler_fn_t;
+
+static const sampler_fn_t k_sampler_fn[SAMPLER_FN_MAX] = {
+#include "sampler_map.inc"
+};
+
+/* FRT registers (byte offsets from TIER, 0xFFFFFE10). */
+#define FRT_OCIAE 0x08u /* TIER: output compare A interrupt enable */
+#define FRT_OCFA 0x08u  /* FTCSR: output compare A flag */
+#define FRT_OCRS 0x10u  /* TOCR: 0 selects OCRA at OCRAH/OCRAL */
+
+/*
+ * FRT output compare A handler, entered straight from the vector table
+ * (the BIOS call behind cpu_intc_ihr_set writes the vector, as for Yaul's
+ * own __frt_oci_handler), so the CPU's exception frame is on the stack: the
+ * interrupted PC, then SR. It also counts every sample in sampler_samples
+ * (High WRAM), apart from the saturating buckets. It saves the four registers it uses, does not
+ * multiply and calls nothing (MACH, MACL, PR and GBR are untouched; T is in
+ * the SR that rte restores). It raises its own mask to 15 so that no
+ * interrupt splits its FRT accesses (rte restores the mask).
+ *
+ * The FRT's 16-bit registers share one byte latch (TEMP): reading FRCH
+ * latches FRCL there, reading FRCL returns it, and writing OCRAH stores
+ * into it until OCRAL is written. Interrupted code may be between its FRCH
+ * and FRCL reads (cpu_frt_count_get), so the handler reads the latch first
+ * and puts it back last through OCRAH, which writes nothing else.
+ *
+ * The next compare is the counter now plus SAMPLER_PERIOD_TICKS, so a sample
+ * held off by a masked interrupt is taken late and the next follows a period
+ * later. The counter is only read: never written, and clear-on-match
+ * (FTCSR CCLRA) is written back as read, 0.
+ */
+__asm__(
+    "    .pushsection .text\n"
+    "    .balign 4\n"
+    "    .global _sampler_isr\n"
+    "_sampler_isr:\n"
+    "    mov.l   r0,@-r15\n"
+    "    mov.l   r1,@-r15\n"
+    "    mov.l   r2,@-r15\n"
+    "    mov.l   r3,@-r15\n"
+    "    stc     sr,r0\n"
+    "    or      #0xF0,r0\n"
+    "    ldc     r0,sr\n"
+    /* Bucket: ((PC & 0x1FFFFFFF) - BASE) >> 6, or OTHER (SPAN >> 6). */
+    "    mov.l   @(16,r15),r1\n"
+    "    mov.l   .Lsamp_mask,r0\n"
+    "    and     r0,r1\n"
+    "    mov.l   .Lsamp_base,r0\n"
+    "    sub     r0,r1\n"
+    "    mov.l   .Lsamp_span,r0\n"
+    "    cmp/hs  r0,r1\n"
+    "    bf      1f\n"
+    "    mov     r0,r1\n"
+    "1:  shlr2   r1\n"
+    "    shlr2   r1\n"
+    "    shlr2   r1\n"
+    "    add     r1,r1\n"
+    /* Count it unless the bucket is full (0xFFFF reads as -1). */
+    "    mov.l   .Lsamp_hist,r0\n"
+    "    mov.w   @(r0,r1),r2\n"
+    "    mov     #-1,r3\n"
+    "    cmp/eq  r3,r2\n"
+    "    bt      2f\n"
+    "    add     #1,r2\n"
+    "    mov.w   r2,@(r0,r1)\n"
+    "2:  mov.l   .Lsamp_total,r1\n"
+    "    mov.l   @r1,r2\n"
+    "    add     #1,r2\n"
+    "    mov.l   r2,@r1\n"
+    /* Next compare: FRC + period, keeping the interrupted code's latch. */
+    "    mov.l   .Lsamp_frt,r1\n"
+    "    mov.b   @(3,r1),r0\n"          /* FRCL alone: the latch (TEMP) */
+    "    mov     r0,r3\n"
+    "    mov.b   @(2,r1),r0\n"          /* FRCH, latching FRCL */
+    "    extu.b  r0,r2\n"
+    "    shll8   r2\n"
+    "    mov.b   @(3,r1),r0\n"          /* FRCL */
+    "    extu.b  r0,r0\n"
+    "    or      r0,r2\n"
+    "    add     #37,r2\n"              /* SAMPLER_PERIOD_TICKS */
+    "    mov     r2,r0\n"
+    "    shlr8   r0\n"
+    "    mov.b   r0,@(4,r1)\n"          /* OCRAH (to the latch) */
+    "    mov     r2,r0\n"
+    "    mov.b   r0,@(5,r1)\n"          /* OCRAL: OCRA written */
+    "    mov.b   @(1,r1),r0\n"          /* FTCSR, OCFA read as 1 */
+    "    and     #0xF7,r0\n"            /* clear OCFA only */
+    "    mov.b   r0,@(1,r1)\n"
+    "    mov     r3,r0\n"
+    "    mov.b   r0,@(4,r1)\n"          /* OCRAH: the latch restored */
+    "    mov.b   @(1,r1),r0\n"          /* read back: the clear lands before rte */
+    "    mov.l   @r15+,r3\n"
+    "    mov.l   @r15+,r2\n"
+    "    mov.l   @r15+,r1\n"
+    "    mov.l   @r15+,r0\n"
+    "    rte\n"
+    "    nop\n"
+    "    .balign 4\n"
+    ".Lsamp_mask:  .long 0x1FFFFFFF\n"
+    ".Lsamp_base:  .long 0x06004000\n"
+    ".Lsamp_span:  .long 0x000FC000\n"
+    ".Lsamp_hist:  .long 0x20220000\n"     /* cache-through */
+    ".Lsamp_total: .long _sampler_samples\n"
+    ".Lsamp_frt:   .long 0xFFFFFE10\n"
+    "    .popsection\n"
+    "    .pushsection .bss\n"
+    "    .balign 4\n"
+    "    .global _sampler_samples\n"
+    "_sampler_samples:\n"
+    "    .space 4\n"
+    "    .popsection\n");
+_Static_assert(SAMPLER_PERIOD_TICKS == 37 && SAMPLER_BASE == 0x06004000 &&
+        SAMPLER_SPAN == 0x000FC000 &&
+        (SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH) == 0x20220000UL,
+    "sampler_isr's constants differ from sampler.h");
+
+extern void sampler_isr(void);
+/* Defined by the handler's assembly: LTO does not see its uses. */
+extern volatile uint32_t sampler_samples;
+
+static volatile uint16_t *const s_hist =
+    (volatile uint16_t *)(SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH);
+
+static uint16_t
+frt_count(void)
+{
+    const uint16_t high = MEMORY_READ(8, CPU(FRCH));
+    return (uint16_t)((high << 8) | MEMORY_READ(8, CPU(FRCL)));
+}
+
+static void
+frt_oca_flag_clear(void)
+{
+    const uint8_t ftcsr = MEMORY_READ(8, CPU(FTCSR));
+    MEMORY_WRITE(8, CPU(FTCSR), ftcsr & (uint8_t)~FRT_OCFA);
+}
+
+/*
+ * The vector is installed with the SDK's cpu_intc_ihr_set (BIOS service at
+ * 0x06000310) for CPU_INTC_INTERRUPT_FRT_OCI (0x65, the vector number
+ * cpu_frt_init writes to VCRC), not cpu_frt_oca_set, whose C handler hides
+ * the interrupted PC. IPRB bits 8-11 set the level of every FRT interrupt;
+ * cpu_frt_init sets 15 and the SDK's setter cannot lower it (it clears only
+ * bit 11), so it is written here. Level 13 is below the VBlank interrupts,
+ * so the VBlank counts and pacing are unaffected, and above the SCU's other
+ * sources (SMPC 8, DMA 5-6, sprite end 2), whose handlers are then sampled
+ * where they run.
+ */
+void
+sampler_start(void)
+{
+    memset((void *)(SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH), 0,
+        2u * (SAMPLER_BUCKETS + 1u));
+    sampler_samples = 0u;
+    const uint8_t mask = cpu_intc_mask_get();
+    cpu_intc_mask_set(15);
+    MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) & (uint8_t)~FRT_OCIAE);
+    cpu_intc_ihr_set(CPU_INTC_INTERRUPT_FRT_OCI, sampler_isr);
+    MEMORY_WRITE(16, CPU(IPRB),
+        (uint16_t)((MEMORY_READ(16, CPU(IPRB)) & 0xF0FFu) | (SAMPLER_LEVEL << 8)));
+    MEMORY_WRITE(8, CPU(TOCR), MEMORY_READ(8, CPU(TOCR)) & (uint8_t)~FRT_OCRS);
+    const uint16_t next = (uint16_t)(frt_count() + SAMPLER_PERIOD_TICKS);
+    MEMORY_WRITE(8, CPU(OCRAH), (uint8_t)(next >> 8));
+    MEMORY_WRITE(8, CPU(OCRAL), (uint8_t)next);
+    frt_oca_flag_clear();
+    MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) | FRT_OCIAE);
+    cpu_intc_mask_set(mask);
+}
+
+void
+sampler_stop(void)
+{
+    const uint8_t mask = cpu_intc_mask_get();
+    cpu_intc_mask_set(15);
+    MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) & (uint8_t)~FRT_OCIAE);
+    frt_oca_flag_clear();
+    cpu_intc_mask_set(mask);
+}
+
+uint32_t
+sampler_total(void)
+{
+    return sampler_samples;
+}
+
+uint16_t
+sampler_count(unsigned index)
+{
+    return index <= (unsigned)SAMPLER_OTHER ? s_hist[index] : 0u;
+}
+
+/*
+ * Totals by class (sample_map.py: region, interpreter, bus and VDP, video,
+ * sound, other code in the image) and the regions with the most samples. Each
+ * bucket goes to the function that contains its first byte. The class totals
+ * plus OTHER equal SAMPLES unless a bucket saturated.
+ */
+void
+sampler_report(void)
+{
+    /* Opaque to the optimizer: both links compile the same code. */
+    const sampler_fn_t *fn = k_sampler_fn;
+    __asm__("" : "+r"(fn));
+    uint32_t *const regions = (uint32_t *)SAMPLER_REGION_ADDR;
+    uint32_t classes[SAMPLER_CLASSES] = { 0 };
+    memset(regions, 0, 4u * SAMPLER_REGIONS);
+
+    unsigned next = 0u;
+    const sampler_fn_t *cur = NULL;
+    for (unsigned b = 0u; b < (unsigned)SAMPLER_BUCKETS; b++) {
+        const uint32_t addr = (uint32_t)SAMPLER_BASE + ((uint32_t)b << SAMPLER_BUCKET_SHIFT);
+        while (next < (unsigned)SAMPLER_FN_MAX && fn[next].start <= addr) {
+            cur = &fn[next++];
+        }
+        const uint16_t n = s_hist[b];
+        if (n == 0u) {
+            continue;
+        }
+        const unsigned cls = (cur != NULL && cur->cls < SAMPLER_CLASSES) ? cur->cls : 5u;
+        classes[cls] += n;
+        if (cls == 0u && cur->id < SAMPLER_REGIONS) {
+            regions[cur->id] += n;
+        }
+    }
+
+    unsigned top_id[2u * SAMPLER_TOP_ROWS];
+    uint32_t top_n[2u * SAMPLER_TOP_ROWS];
+    for (unsigned k = 0u; k < 2u * SAMPLER_TOP_ROWS; k++) {
+        unsigned best = 0u;
+        for (unsigned r = 1u; r < (unsigned)SAMPLER_REGIONS; r++) {
+            if (regions[r] > regions[best]) {
+                best = r;
+            }
+        }
+        top_id[k] = best;
+        top_n[k] = regions[best];
+        regions[best] = 0u;
+    }
+
+    /* The final frame's sprites would cover the right half: hide them. */
+    for (unsigned i = 0u; i < 8u; i++) {
+        vdp2_sprite_priority_set((vdp2_sprite_register_t)i, 0);
+    }
+    dbgio_printf("  SAMPLES %lu OTHER %u\n", (unsigned long)sampler_total(),
+        (unsigned)s_hist[SAMPLER_OTHER]);
+    dbgio_printf("  R%lu I%lu B%lu V%lu S%lu O%lu\n", (unsigned long)classes[0],
+        (unsigned long)classes[1], (unsigned long)classes[2], (unsigned long)classes[3],
+        (unsigned long)classes[4], (unsigned long)classes[5]);
+    for (unsigned row = 0u; row < SAMPLER_TOP_ROWS; row++) {
+        const unsigned right = row + SAMPLER_TOP_ROWS;
+        if (top_n[row] == 0u) {
+            break;
+        }
+        dbgio_printf("  R%-3u %5lu", top_id[row], (unsigned long)top_n[row]);
+        if (top_n[right] != 0u) {
+            dbgio_printf("     R%-3u %5lu", top_id[right], (unsigned long)top_n[right]);
+        }
+        dbgio_printf("\n");
+    }
+}

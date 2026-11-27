@@ -388,6 +388,20 @@ bench_hash(uint32_t digest, const uint8_t *data, size_t size)
     return digest;
 }
 
+#ifdef BENCH_SAMPLE
+/*
+ * BENCH_SAMPLE=1 samples where the master SH-2 runs during the last window
+ * (sampler.h, EXP-0035) and shows the result in place of the profile.
+ */
+#include "sampler.h"
+#if defined(BENCH_DUMP)
+#error "BENCH_SAMPLE and BENCH_DUMP both use Low WRAM from 0x00210000"
+#endif
+#if defined(MDRT_PROFILE)
+#error "BENCH_SAMPLE replaces the MDRT_PROFILE report"
+#endif
+#endif
+
 #ifdef BENCH_DUMP
 /*
  * Per-frame timing dump (EXP-0025), emulator runs only: after the route the
@@ -602,12 +616,20 @@ bench_run(md_system_t *sys)
                     memset(&mdrt_profile, 0, sizeof(mdrt_profile));
                 }
 #endif
+#ifdef BENCH_SAMPLE
+                if (w == BENCH_WINDOWS - 1u) {
+                    sampler_start();
+                }
+#endif
             }
             if (sys->cpu.faulted) {
                 break;
             }
         }
     }
+#ifdef BENCH_SAMPLE
+    sampler_stop();
+#endif
 
     uint32_t digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
 #ifdef BENCH_PACED
@@ -655,7 +677,10 @@ bench_run(md_system_t *sys)
             (unsigned long)(mdrt_profile.count[i] / stage_frames));
     }
 #endif
-#ifdef MDRT_PROFILE
+#ifdef BENCH_SAMPLE
+    sampler_report();
+#endif
+#if defined(MDRT_PROFILE) || defined(BENCH_SAMPLE)
     /* One line: the profile fills the screen. */
     dbgio_printf("  WRAM %08lX INSNS %lu\n", (unsigned long)bench_hash(UINT32_C(2166136261), wram,
         MD_WRAM_SIZE), (unsigned long)sys->cpu.instructions);
@@ -671,7 +696,7 @@ bench_run(md_system_t *sys)
     {
         uint16_t st[SATURN_SOUND_STATUS_WORDS];
         saturn_sound_status(st);
-#ifdef MDRT_PROFILE
+#if defined(MDRT_PROFILE) || defined(BENCH_SAMPLE)
         /* One line: the profile fills the screen. */
         dbgio_printf("  SOUND %04X TRIES %u\n", st[0], s_sound_tries);
 #else
@@ -681,7 +706,7 @@ bench_run(md_system_t *sys)
         saturn_sound_stop(); /* the ring would otherwise loop its last 93 ms */
     }
 #endif
-#if defined(BENCH_CHECK) && defined(MDRT_PROFILE)
+#if defined(BENCH_CHECK) && (defined(MDRT_PROFILE) || defined(BENCH_SAMPLE))
     /* One line: the profile fills the screen. */
     if (check_bad == 0u) {
         dbgio_printf("  CHK %u OK\n", check_done);
