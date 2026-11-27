@@ -1829,6 +1829,8 @@ class AotStats:
     self_loops: int
     active_pages: int
     total_pages: int
+    # Addresses of the translated instructions.
+    insn_pcs: frozenset[int] = frozenset()
 
 
 def _discover_seeds(rom: RomReader, extra_seeds: list[int]) -> list[int]:
@@ -1883,14 +1885,78 @@ def translator_seeds(
     ]
 
 
+_C_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def read_natives(text: str) -> dict[int, str]:
+    """Native routines from a list (EXP-0047): lines 'ADDR SYMBOL', the
+    68000 entry address in hex and the C function that replaces it
+    (tools.m68k.native_list writes one from a runtime table). Blank lines
+    and lines starting with '#' are ignored."""
+    natives: dict[int, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split()
+        if len(fields) != 2 or _C_IDENT.fullmatch(fields[1]) is None:
+            raise ValueError(f"bad native routine line: {raw!r}")
+        addr = int(fields[0], 16) & 0x00FFFFFF
+        if (addr & 1) != 0 or addr in natives:
+            raise ValueError(f"bad or repeated native entry: {raw!r}")
+        natives[addr] = fields[1]
+    return natives
+
+
+def static_call_target(insn: DecodedInsn) -> int | None:
+    """The target of a BSR, or of a JSR to an absolute or PC-relative
+    address, when it is a static target in the cartridge; else None."""
+    op = insn.op
+    is_bsr = (op & 0xFF00) == 0x6100
+    is_static_jsr = (op & 0xFFC0) == 0x4E80 and (op & 0x3F) in (0x38, 0x39, 0x3A)
+    if (is_bsr or is_static_jsr) and len(insn.static_targets) == 2:
+        return insn.static_targets[0]
+    return None
+
+
+def native_call_insn(insn: DecodedInsn, symbol: str) -> DecodedInsn:
+    """A BSR or JSR to a native routine (EXP-0047): call the C function
+    directly and continue after the call, as the interpreter's hook does
+    (native_call in src/mdrt/m68k.c): no push, no jump, the call's cycles,
+    the routine's and an RTS charged (AOT_NATIVE_CALL, m68k_aot.h). The
+    instruction still ends its block, so the code after it is a block of its
+    own and the routine's entry is never a translated block."""
+    assert insn.fixed_cycles is not None
+    next_pc = (insn.pc + insn.length) & 0x00FFFFFF
+    lines = [
+        f"AOT_NATIVE_CALL({symbol}, {insn.fixed_cycles}u, AOT_RUN_INDEX, 0x{next_pc:08X}u);",
+        f"exit_pc = 0x{next_pc:08X}u;",
+    ]
+    return DecodedInsn(
+        insn.pc,
+        insn.length,
+        insn.op,
+        lines,
+        None,
+        "",
+        [next_pc],
+        False,
+        False,
+        test_point=insn.test_point,
+    )
+
+
 def build_blocks(
     rom: RomReader,
     *,
     seeds: list[int],
     max_insns: int = 6000,
     kernels: Kernels | None = None,
+    natives: dict[int, str] | None = None,
 ) -> list[BasicBlock]:
-    """Discover and decode static 68000 basic blocks up to the instruction budget."""
+    """Discover and decode static 68000 basic blocks up to the instruction
+    budget. A BSR or JSR to a static target in natives becomes a direct call
+    of that native routine, and no block starts at a native entry."""
     queue: deque[int] = deque(seeds)
     visited_entries: set[int] = set()
     forced_entries: set[int] = set()
@@ -1904,6 +1970,7 @@ def build_blocks(
             or entry < 0
             or entry >= rom.size
             or (entry & 1) != 0
+            or (natives is not None and entry in natives)
         ):
             continue
         visited_entries.add(entry)
@@ -1930,6 +1997,10 @@ def build_blocks(
             decoded = decode_insn(rom, pc)
             if decoded is None:
                 break
+            if natives:
+                target = static_call_target(decoded)
+                if target is not None and target in natives:
+                    decoded = native_call_insn(decoded, natives[target])
             insns.append(decoded)
             for tgt in insn_targets(rom, decoded, pending_tables):
                 if tgt not in visited_entries:
@@ -2177,6 +2248,9 @@ def _emit_insn_lines(
         if copy:
             name = f"i_{insn.pc:06x}"
             body = [ln.replace(name, f"{name}_c{copy}") for ln in body]
+        # A native call needs the instructions of its run before it (insns
+        # counts a run only after its last instruction).
+        body = [ln.replace("AOT_RUN_INDEX", f"{ctx.run_index}u") for ln in body]
         opaque = insn.may_touch_mmio and any(fn in ln for ln in body for fn in _OPAQUE_MEM)
         if ctx.timing is Timing.TRANSFER:
             # Leaving before DIVU/DIVS by zero is not at a test point.
@@ -2515,6 +2589,7 @@ def generate_aot_c(
     profile: list[int] | None = None,
     timing: str = "exact",
     test_point_limit: int | None = None,
+    natives: dict[int, str] | None = None,
 ) -> tuple[str, AotStats]:
     """Translate discovered ROM blocks into standalone portable C11 source.
 
@@ -2523,6 +2598,11 @@ def generate_aot_c(
     the static test points tools.m68k.test_points lists for the same seeds
     and profile and test_point_limit (None: its default); the interpreter
     must be given the same table (m68k_set_test_points).
+
+    natives maps 68000 entry addresses to C functions that replace them
+    (EXP-0047): a BSR or JSR with a static target among them calls the
+    function directly, as the interpreter does with m68k_set_natives, which
+    the runtime must be given too. None or empty: the output is as before.
     """
     if timing not in TIMINGS:
         raise ValueError(f"unknown timing {timing!r}")
@@ -2532,7 +2612,9 @@ def generate_aot_c(
     kernels = Kernels(rom_data, timing=mode)
     # Profiled entry points come first, hottest first, so the budget covers them.
     all_seeds = translator_seeds(rom, kernels, seeds or [], profile or [])
-    blocks = build_blocks(rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels)
+    blocks = build_blocks(
+        rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels, natives=natives
+    )
     points: frozenset[int] = frozenset()
     if mode is Timing.TRANSFER:
         from tools.m68k.test_points import DEFAULT_LIMIT, test_points
@@ -2554,6 +2636,10 @@ def generate_aot_c(
         "typedef uint32_t (*aot_region_fn)(m68k_t *cpu, uint32_t budget, uint32_t lab);",
         "",
     ]
+    if natives:
+        lines.append("/* Native routines called directly (EXP-0047). */")
+        lines.extend(f"uint32_t {natives[a]}(m68k_t *cpu);" for a in sorted(natives))
+        lines.append("")
 
     if not mode.relaxed and any(checksum_loop([i.op for i in b.insns]) for b in blocks):
         table = timing_table("k_checksum_time", CHECKSUM_COSTS)
@@ -2712,6 +2798,7 @@ def generate_aot_c(
         self_loops=sum(1 for b in blocks if b.is_self_loop),
         active_pages=len(sorted_pages),
         total_pages=num_pages,
+        insn_pcs=frozenset(i.pc for b in blocks for i in b.insns),
     )
     return "\n".join(lines), stats
 
@@ -2749,6 +2836,25 @@ def main(argv: list[str] | None = None) -> int:
         default="exact",
         help="68000 timing mode the code is for (default: exact)",
     )
+    parser.add_argument(
+        "--natives",
+        type=Path,
+        help="Native routines: lines 'ADDR SYMBOL' (tools.m68k.native_list); "
+        "static BSR/JSR to them call the C function directly",
+    )
+    parser.add_argument(
+        "--counts",
+        type=Path,
+        help="Executed-address counts (lines 'PC COUNT ...'): report the share "
+        "of executed instructions that were translated",
+    )
+    parser.add_argument(
+        "--idle",
+        type=_parse_hex_addr,
+        action="append",
+        default=[],
+        help="With --counts: an idle-loop address (hex) left out of the second share",
+    )
     args = parser.parse_args(argv)
 
     profile: list[int] = []
@@ -2757,12 +2863,18 @@ def main(argv: list[str] | None = None) -> int:
             if line.strip() and not line.startswith("#"):
                 profile.append(int(line.split()[0], 16))
     rom_bytes = args.rom.read_bytes()
+    natives = (
+        read_natives(args.natives.read_text(encoding="utf-8"))
+        if args.natives is not None
+        else None
+    )
     c_src, stats = generate_aot_c(
         rom_bytes,
         seeds=args.seed,
         max_insns=args.max_insns,
         profile=profile,
         timing=args.timing,
+        natives=natives,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(c_src, encoding="utf-8")
@@ -2771,7 +2883,32 @@ def main(argv: list[str] | None = None) -> int:
         f"insns={stats.insns_compiled} self_loops={stats.self_loops} "
         f"pages={stats.active_pages}/{stats.total_pages}"
     )
+    if args.counts is not None:
+        _print_coverage(args.counts, stats.insn_pcs, set(args.idle))
     return 0
+
+
+def _print_coverage(path: Path, pcs: frozenset[int], idle: set[int]) -> None:
+    """Print the share of executed instructions at translated addresses,
+    of all and of those outside the idle loop."""
+    total = covered = idle_total = idle_covered = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split()
+        pc, count = int(fields[0], 16), int(fields[1])
+        total += count
+        hit = pc in pcs
+        covered += count if hit else 0
+        if pc in idle:
+            idle_total += count
+            idle_covered += count if hit else 0
+    busy, busy_covered = total - idle_total, covered - idle_covered
+    print(
+        f"coverage: {covered}/{total} executed instructions "
+        f"({100.0 * covered / max(total, 1):.2f}%); outside the idle loop "
+        f"{busy_covered}/{busy} ({100.0 * busy_covered / max(busy, 1):.2f}%)"
+    )
 
 
 if __name__ == "__main__":

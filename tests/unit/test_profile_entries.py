@@ -35,3 +35,22 @@ def test_not_taken_branch_fallthrough_becomes_entry() -> None:
     trace = ["F 1", "000400 0", "000402 1", "000404 2", "000406 3"]
     counts = entries_from_trace(RomReader(bytes(rom)), trace, set())
     assert counts == {0x400: 2, 0x404: 2}
+
+
+def test_cli_skip_replaces_defaults_and_reads_lines(tmp_path) -> None:
+    """--skip replaces the first game's default skips; a trace file is read
+    line by line (EXP-0047)."""
+    from tools.m68k.profile_entries import main
+
+    rom = bytearray(b"\x4e\x71" * 0x10000)  # NOP-filled, past the default skips
+    rom_path = tmp_path / "rom.bin"
+    rom_path.write_bytes(bytes(rom))
+    trace = tmp_path / "trace.txt"
+    trace.write_text("F 1\n001A4E 0\n001A52 1\n01050C 2\n01050E 3\n", encoding="utf-8")
+    out = tmp_path / "profile.txt"
+    assert main([str(rom_path), str(trace), "--output", str(out),
+                 "--skip", "001A4E", "--skip", "001A52"]) == 0
+    lines = out.read_text(encoding="utf-8").splitlines()[1:]
+    # The given addresses are dropped; the first game's poll at $01050C,
+    # skipped by default, is now an entry.
+    assert lines == ["01050C 2"]

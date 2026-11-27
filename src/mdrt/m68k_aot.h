@@ -1128,4 +1128,96 @@ AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint
 }
 #endif /* AOT_TIMING */
 
+/*
+ * A BSR or JSR to a native routine (EXP-0047; the translator's --natives).
+ * The interpreter's hook (native_call in m68k.c) runs inside the call
+ * instruction; translated code calls the routine directly and charges the
+ * same: the call's cycles, the routine's, 16 for the RTS and, in exact
+ * timing, 2 for each bus refresh due inside that time. No push, no jump.
+ *
+ * The CPU is made current first, as the interpreter has it at that point:
+ * PC after the call, the time at the call's start in cycles (io_cycles 0),
+ * the instructions before it, the refresh deadline (exact) or the bulk
+ * delay settled to the call's start (relaxed timing). So a routine that
+ * runs 68000 code on the interpreter (m68k_call) sees the state it would
+ * under the interpreter. Afterwards the block takes its time, count and
+ * deadline back from the CPU; delay a relaxed-timing routine settled
+ * itself stays in cycles, as aot_bulk_settle leaves it. A fault, an
+ * interrupt request or anything else aot_io_break reports ends the block
+ * before its next instruction (exact, bulk) or at the test point after
+ * the call (transfer), where the run loop serves it as the interpreter
+ * does after the call. After a fault the call counts no time and no
+ * instruction, as in the interpreter.
+ */
+AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc) {
+#if AOT_TIMING == 2 && defined(MDRT_IRQ_LOST)
+    cpu->aot_insn_index = 0u; /* the interpreter's bus requests see none */
+#endif
+    cpu->native_calls_total++;
+    const uint32_t total = call_cyc + fn(cpu) + 16u;
+#if AOT_TIMING == 0
+    if (cpu->refresh_period != 0u) {
+        const uint64_t start = cpu->cycles + cpu->io_cycles;
+        uint64_t end = start + total;
+        while (cpu->refresh_at < end) {
+            const uint64_t at = cpu->refresh_at > start ? cpu->refresh_at : start;
+            cpu->refresh_at = at + cpu->refresh_period;
+            cpu->cycles += 2u;
+            end += 2u;
+        }
+    }
+#endif
+#if AOT_TIMING == 2
+    cpu->between_test_points = false; /* the call is a test point */
+#endif
+    if (!cpu->faulted) {
+        cpu->cycles += total;
+    }
+}
+
+#if AOT_TIMING == 0
+#define AOT_NATIVE_CALL(fn, call_cyc, run_idx, next_pc)                         \
+    do {                                                                        \
+        const uint64_t aot_nc = cpu->cycles;                                    \
+        const uint64_t aot_ni = cpu->instructions;                              \
+        cpu->pc = (next_pc);                                                    \
+        cpu->cycles = aot_nc + cyc;                                             \
+        cpu->instructions = aot_ni + insns + (run_idx);                         \
+        if (cpu->refresh_period != 0u) cpu->refresh_at = aot_nc + rdl;          \
+        aot_native_call(cpu, (fn), (call_cyc));                                 \
+        cyc = (uint32_t)(cpu->cycles - aot_nc);                                 \
+        insns = (uint32_t)(cpu->instructions - aot_ni) - (run_idx);             \
+        if (cpu->refresh_period != 0u) rdl = (uint32_t)(cpu->refresh_at - aot_nc); \
+        cpu->cycles = aot_nc;                                                   \
+        cpu->instructions = aot_ni;                                             \
+        lim = (rdl < budget) ? rdl : budget;                                    \
+        if (AOT_UNLIKELY(cpu->faulted || aot_io_break(cpu))) {                  \
+            if (cpu->faulted) insns--; /* the call is not counted */            \
+            budget = 0u;                                                        \
+            lim = 0u;                                                           \
+        }                                                                       \
+    } while (0)
+#else
+#define AOT_NATIVE_CALL(fn, call_cyc, run_idx, next_pc)                         \
+    do {                                                                        \
+        cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles + cyc);                \
+        const uint64_t aot_nc = cpu->cycles;                                    \
+        const uint64_t aot_ni = cpu->instructions;                              \
+        const uint64_t aot_nd = cpu->delay_cycles_total;                        \
+        cpu->pc = (next_pc);                                                    \
+        cpu->cycles = aot_nc + cyc;                                             \
+        cpu->instructions = aot_ni + insns + (run_idx);                         \
+        aot_native_call(cpu, (fn), (call_cyc));                                 \
+        const uint32_t aot_nds = (uint32_t)(cpu->delay_cycles_total - aot_nd);  \
+        cyc = (uint32_t)(cpu->cycles - aot_nc) - aot_nds;                       \
+        insns = (uint32_t)(cpu->instructions - aot_ni) - (run_idx);             \
+        cpu->cycles = aot_nc + aot_nds;                                         \
+        cpu->instructions = aot_ni;                                             \
+        if (AOT_UNLIKELY(cpu->faulted || aot_io_break(cpu))) {                  \
+            if (cpu->faulted) insns--; /* the call is not counted */            \
+            budget = 0u;                                                        \
+        }                                                                       \
+    } while (0)
+#endif
+
 #endif /* MDRT_M68K_AOT_H */

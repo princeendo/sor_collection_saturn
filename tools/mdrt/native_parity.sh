@@ -21,7 +21,10 @@
 #
 # Usage: tools/mdrt/native_parity.sh OUT_DIR
 # Environment: ROM and ROUTE (defaults: the second game and EXP-0042's route;
-# with others, set the parameters below to match). Exit 0 when the check
+# with others, set the parameters below to match). AOT_C, a translator output
+# for exact timing made with --natives, builds the native runner with that
+# translated code (-DMDRT_ENABLE_AOT), so the candidate is the translated run
+# with natives (EXP-0047, tools/mdrt/sor2_parity.sh). Exit 0 when the check
 # passes.
 set -eu
 
@@ -62,6 +65,9 @@ cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
 cd "$repo_dir"
 # shellcheck disable=SC2086
 clang $cflags $srcs -o "$out_dir/interp"
+if [ -n "${AOT_C-}" ]; then
+    native_srcs="$native_srcs -DMDRT_ENABLE_AOT $AOT_C"
+fi
 # shellcheck disable=SC2086
 clang $cflags -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN $srcs $native_srcs -o "$out_dir/native"
 

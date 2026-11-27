@@ -88,8 +88,9 @@ typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
  * timing the bus refreshes due inside the routine body are charged as well
  * (2 cycles each, as if each fell on an instruction start). Entries reached
  * any other way (JMP, a branch, falling through, an RTS) run on the
- * interpreter as before. Translated code (MDRT_ENABLE_AOT) does not consult
- * the table yet: it runs its own BSR and JSR.
+ * interpreter as before. Translated code does not consult the table: code
+ * generated with the translator's --natives calls the routines of its list
+ * directly at static BSR/JSR targets, the same way (m68k_aot.h, EXP-0047).
  *
  * Interrupts. The call is one step: no interrupt is taken inside a native
  * routine, so one that falls due there is taken after it, up to the
