@@ -130,7 +130,14 @@ handlers, the remaining VDP write and DMA cost, the music driver's device
 polling, video conversion, and the console.
 Batch 6 ([EXP-0051](research/experiments/EXP-0051/README.md)) made the
 player's and the enemies' walk handlers native (53 entries): the route's
-three windows now average 98%, 65% and 91% of a frame in Mednafen. Next:
-frames that still go over in the street, a console run, and routes that
-cover more of the game.
+three windows averaged 98%, 65% and 91% of a frame in Mednafen.
+[EXP-0052](research/experiments/EXP-0052/README.md) landed four system-wide
+pre-console speedups (video conversion fast paths in `saturn_video.c`,
+native-aware AOT profile `sor2_aot_profile_natives.txt`, aligned VDP
+transfers / bus reciprocals / `nat_w16` `quick_write16`, and direct
+`fast_md` sound device access): all gameplay segments now pace at 100% in
+Mednafen full-cache mode (82.9% Street, 59.3% quieter fight, 77.8% Alley;
+`600/3000/600/1800/600` V-Blanks, `CHECKS 900 ALL OK`, bit-identical
+`3CE1334A` host/Saturn WRAM parity). Next: a physical Saturn console test,
+routes covering more of the game, and the third game.
 

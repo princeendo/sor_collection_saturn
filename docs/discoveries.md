@@ -539,3 +539,22 @@ enemies, moves and stages still run as translated 68000 code, and nothing
 is measured on the console. See
 [EXP-0051](../research/experiments/EXP-0051/README.md).
 
+## D-046 — System-wide video, AOT-profile, VDP/bus and direct-sound speedups bring the second game's Stage 1 route to 100% pacing in Mednafen
+
+**Confirmed, Host and Saturn emulator (Mednafen 1.32.1, default & full cache modes).**
+With the 53 native routines in place, most remaining frame time sat in video
+conversion, stale native-covered entries evicting live AOT blocks, generic VDP/bus
+dispatch and sound driver bus callbacks rather than unrewritten 68000 logic. Four
+isolated changes — column-strip VDP1 packing and tight window/hscroll bounds in
+`saturn_video.c`, a native-aware AOT profile (`sor2_aot_profile_natives.txt`),
+exact SH-2 `dmulu.l` bus reciprocals + aligned VDP copies + `nat_w16`
+`quick_write16`, and direct `fast_md` sound device access in `sor2_snd*.[ch]` —
+reduced full-cache Street cost from `2804 Step/F + 630 Conv/F` (`628` VB,
+`97.9%` of budget) to `2610 Step/F + 298 Conv/F` (`600` VB, `82.9%` of budget)
+and Alley from `2748 + 454` (`91.3%`) to `2528 + 200` (`77.8%`, `MAX` `6266` to
+`3958`). Every gameplay window hits 100% pacing in both cache modes with
+`CHECKS 900 ALL OK`, `TILES BAD 0`, byte-identical `WRAM 3CE1334A`, and `NATIVE
+PARITY OK` / `PARITY OK` across `exact`, `transfer`, and `bulk`. Real-Saturn
+hardware cost remains **Hypothesis** pending console testing. See
+[EXP-0052](../research/experiments/EXP-0052/README.md).
+
