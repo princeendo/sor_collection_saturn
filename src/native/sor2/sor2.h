@@ -53,6 +53,7 @@ uint32_t sor2_0019cc_read_pads(m68k_t *cpu);
 uint32_t sor2_0019dc_read_pad(m68k_t *cpu);
 uint32_t sor2_001af2_draw_text_at(m68k_t *cpu);
 uint32_t sor2_001afc_draw_text(m68k_t *cpu);
+uint32_t sor2_003162_background_scroll(m68k_t *cpu);
 uint32_t sor2_00385c_scroll_camera(m68k_t *cpu);
 uint32_t sor2_003be0_draw_column(m68k_t *cpu);
 uint32_t sor2_003cca_draw_row(m68k_t *cpu);

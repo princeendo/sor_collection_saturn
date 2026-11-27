@@ -11,6 +11,7 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x0019DCu, sor2_0019dc_read_pad },
     { 0x001AF2u, sor2_001af2_draw_text_at },
     { 0x001AFCu, sor2_001afc_draw_text },
+    { 0x003162u, sor2_003162_background_scroll },
     { 0x00385Cu, sor2_00385c_scroll_camera },
     { 0x003BE0u, sor2_003be0_draw_column },
     { 0x003CCAu, sor2_003cca_draw_row },

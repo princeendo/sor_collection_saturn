@@ -271,3 +271,31 @@ row it writes to the VDP. The busy windows still need 934 and 717 ticks a
 frame less. One run of each image; final screens in
 `local/mdrt/exp48/SOR2-T2S-NAT34*` (not tracked).
 
+## Hand-back from translated code as a real call; `$003162` added (2026-11-27, Confirmed, Host)
+
+Batch 4 left three routines out for one runtime reason: a native routine
+called directly from translated code that hands itself back
+(`nat_decline`) ran its 68000 code inside the call through `m68k_call`,
+with bus refresh off, where the interpreter's hook makes a real call. That
+shifted the refresh phase between the two runs in exact timing (`$003162`'s
+failure above) and faulted on routines that drop their return address
+(`$00552C`, `$00541A`).
+
+Commit `b010f69`: `aot_native_call`
+now lets the routine hand back as the hook does, and `AOT_NATIVE_CALL`
+then pushes the return address and leaves the block for the routine's
+entry, where no block starts, so the interpreter runs the 68000 routine as
+ordinary code. The interpreter-against-translated harness
+(`tests/unit/test_aot_natives.py`) gained a routine that hands back every
+fourth call; it failed before the change in all three timing modes and
+passes after. `native_direct_pc` is gone (the hand-back is counted where
+it happens).
+
+With that, `$003162` (the background plane's scroll, written in batch 4)
+is committed unchanged: replay 2,473 captures, 0 different, cycles exact
+(rerun on main); `NATIVES=1 tools/mdrt/sor2_parity.sh` `PARITY OK` in exact
+(with `NATIVE PARITY OK`), transfer and bulk; pytest 277 passed. This
+confirms the batch's hypothesis about the frame-8531 difference: it was
+the runtime's hand-back, not the routine. 35 native entries. Not yet
+timed on the Saturn build.
+
