@@ -9,17 +9,27 @@
 # Transfer builds also link the ROM's static test point table, generated
 # here with the translator's profile (tools.m68k.test_points, EXP-0035).
 #
-# Usage: tools/mdrt/route_parity.sh [--combat] OUT_DIR [REFERENCE]
+# --combat plays the 2,580-frame combat route (EXP-0026); --heavy plays the
+# 5,400-frame heavy route (EXP-0038's route cut at frame 5400: the combat
+# route, then the fight at the L'Devo bar and the police special), the route
+# of BENCH_HEAVY=1 benchmark images.
+#
+# Usage: tools/mdrt/route_parity.sh [--combat | --heavy] OUT_DIR [REFERENCE]
 set -eu
 
 combat=0
+heavy=0
 if [ "${1-}" = "--combat" ]; then
     combat=1
+    shift
+elif [ "${1-}" = "--heavy" ]; then
+    combat=1
+    heavy=1
     shift
 fi
 
 if [ "$#" -lt 1 ]; then
-    printf 'Usage: %s [--combat] OUT_DIR [REFERENCE]\n' "$0" >&2
+    printf 'Usage: %s [--combat | --heavy] OUT_DIR [REFERENCE]\n' "$0" >&2
     exit 2
 fi
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -30,6 +40,20 @@ rom="$repo_dir/local/inputs/streets-of-rage-world.gen"
 route="360:- 12:S 90:- 12:S 90:- 12:S 90:- 12:S 420:- 60:R 60:- 12:S 420:- 60:R 60:- 90:R 60:-"
 if [ "$combat" = 1 ]; then
     route="$route 180:R 120:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB"
+fi
+if [ "$heavy" = 1 ]; then
+    # One mash is 80 frames: left, B three times, right, B three times.
+    mash="4:L 6:B 6:- 6:B 6:- 6:B 6:- 4:R 6:B 6:- 6:B 6:- 6:B 6:-"
+    mashes() {
+        i=0
+        while [ "$i" -lt "$1" ]; do
+            printf '%s ' "$mash"
+            i=$((i + 1))
+        done
+    }
+    # Frames 2581-5400: mash x5, walk to the bar, mash x18, the special,
+    # mash x8 and the first half of a ninth (40 frames).
+    route="$route $(mashes 5)240:R $(mashes 18)12:A 48:- $(mashes 8)4:L 6:B 6:- 6:B 6:- 6:B 6:-"
 fi
 srcs="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
 timing=${TIMING:-exact}

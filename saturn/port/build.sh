@@ -72,6 +72,22 @@ case "$timing" in
         exit 2
         ;;
 esac
+# BENCH_HEAVY=1 (with BENCH_COMBAT=1) plays the 5,400-frame heavy route
+# (EXP-0038, route_parity.sh --heavy) and checks it against the heavy
+# route's tables. There is no bulk-mode heavy table.
+bench_heavy=${BENCH_HEAVY:-0}
+if [ "$bench_heavy" = 1 ]; then
+    case "$timing" in
+        exact) check_inc=bench_check_heavy.inc ;;
+        transfer) check_inc=bench_check_heavy_transfer.inc ;;
+        bulk)
+            if [ "${BENCH_CHECK:-0}" = 1 ]; then
+                printf 'BENCH_HEAVY=1 has no work RAM checks for TIMING=bulk: build without BENCH_CHECK=1 or use exact or transfer\n' >&2
+                exit 2
+            fi
+            ;;
+    esac
+fi
 case "${BENCH_CCR-}" in
     '' | 0 | 1 | 2 | 3) ;;
     *)
@@ -119,7 +135,7 @@ if [ "$bench_card" = 1 ]; then
     esac
     card_flags=
     for switch in PORT_BENCH BENCH_PACED BENCH_COMBAT BENCH_CHECK BENCH_VERIFY BENCH_SAMPLE \
-        BENCH_CCR_MATRIX MDRT_PROFILE VIDEO_FULL_SYNC PORT_SSHOFF BENCH_CARD; do
+        BENCH_CCR_MATRIX MDRT_PROFILE VIDEO_FULL_SYNC PORT_SSHOFF BENCH_CARD BENCH_HEAVY; do
         eval "value=\${$switch:-0}"
         if [ "$value" = 1 ]; then
             card_flags="$card_flags,$switch"
@@ -185,7 +201,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env PROFILE_WRAM="$profile_wram" --env PROGRAM="$program" \
     --env PORT_BENCH="$port_bench" --env VIDEO_FULL_SYNC="${VIDEO_FULL_SYNC:-0}" \
     --env MDRT_PROFILE="${MDRT_PROFILE:-0}" \
-    --env BENCH_COMBAT="${BENCH_COMBAT:-0}" \
+    --env BENCH_COMBAT="${BENCH_COMBAT:-0}" --env BENCH_HEAVY="$bench_heavy" \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
     --env SOUND="${SOUND:-}" \

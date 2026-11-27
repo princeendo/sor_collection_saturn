@@ -371,6 +371,13 @@ read_saturn_pad_as_md(unsigned int port, bool *out_l_held)
     return mask;
 }
 
+#if defined(BENCH_HEAVY) && !defined(BENCH_COMBAT)
+#error "BENCH_HEAVY needs BENCH_COMBAT: the heavy route continues the combat route"
+#endif
+#if defined(BENCH_HEAVY) && defined(BENCH_DUMP)
+#error "BENCH_HEAVY's 5,400 records do not fit the backup RAM of BENCH_DUMP"
+#endif
+
 #ifdef PORT_BENCH
 /*
  * Scripted-route benchmark (EXP-0022): the EXP-0004 route with pad 1 driven
@@ -391,15 +398,46 @@ static const bench_span_t k_route[] = {
 #define ATTACK { 30, MD_BTN_RIGHT }, { 30, MD_BTN_RIGHT | MD_BTN_B }
     ATTACK, ATTACK, ATTACK, ATTACK, ATTACK, ATTACK,
 #undef ATTACK
+#ifdef BENCH_HEAVY
+/*
+ * BENCH_HEAVY=1: EXP-0038's heavy route cut at frame 5400 (route_parity.sh
+ * --heavy). One mash is 80 frames: left, B three times, right, B three times.
+ */
+#define MASH { 4, MD_BTN_LEFT }, { 6, MD_BTN_B }, { 6, 0 }, { 6, MD_BTN_B }, { 6, 0 }, \
+    { 6, MD_BTN_B }, { 6, 0 }, { 4, MD_BTN_RIGHT }, { 6, MD_BTN_B }, { 6, 0 },          \
+    { 6, MD_BTN_B }, { 6, 0 }, { 6, MD_BTN_B }, { 6, 0 },
+    /* 2581-2980: the first group of enemies; 2981-3220: walk to the bar. */
+    MASH MASH MASH MASH MASH
+    { 240, MD_BTN_RIGHT },
+    /* 3221-4660: waves of punks at the L'Devo bar. */
+    MASH MASH MASH MASH MASH MASH MASH MASH MASH
+    MASH MASH MASH MASH MASH MASH MASH MASH MASH
+    /* 4661-4672: the police special. */
+    { 12, MD_BTN_A }, { 48, 0 },
+    /* 4721-5400: eight and a half mashes. */
+    MASH MASH MASH MASH MASH MASH MASH MASH
+    { 4, MD_BTN_LEFT }, { 6, MD_BTN_B }, { 6, 0 }, { 6, MD_BTN_B }, { 6, 0 },
+    { 6, MD_BTN_B }, { 6, 0 },
+#undef MASH
+#endif
 #endif
 };
 
 /* Boot and opening, title and menus, Stage 1 (frame numbers are 1-based). */
+#ifdef BENCH_HEAVY
+/*
+ * Boot to Stage 1 as one window, combat, the stretch before the fight, the
+ * fight at the bar (EXP-0038's 3246-3905), the stretch before the special,
+ * the police special (4741-5400).
+ */
+static const uint16_t k_window_end[] = { 1920, 2580, 3245, 3905, 4740, 5400 };
+#else
 static const uint16_t k_window_end[] = { 360, 1100, 1920,
 #ifdef BENCH_COMBAT
     2580,
 #endif
 };
+#endif
 /*
  * One refresh is 3,507 FRT/128 ticks in the 320-pixel mode (26.8 MHz system
  * clock), measured as the time between display syncs (EXP-0025). EXP-0022 to
@@ -595,7 +633,9 @@ bench_tee_printf(const char *format, ...)
  * it used. Profiled records leave it out to fit the backup RAM ("SBD3").
  */
 enum {
-#ifdef BENCH_COMBAT
+#if defined(BENCH_HEAVY)
+    BENCH_DUMP_FRAMES = 5400,
+#elif defined(BENCH_COMBAT)
     BENCH_DUMP_FRAMES = 2580,
 #else
     BENCH_DUMP_FRAMES = 1920,
@@ -613,7 +653,9 @@ enum {
 static uint16_t (*const s_dump)[BENCH_DUMP_FIELDS] =
     (uint16_t (*)[BENCH_DUMP_FIELDS])LOW_WRAM_DUMP_ADDR;
 enum { BENCH_DUMP_BYTES = 2 * BENCH_DUMP_FRAMES * BENCH_DUMP_FIELDS };
+#ifndef BENCH_HEAVY /* BENCH_HEAVY refuses BENCH_DUMP; its records stay in Low WRAM */
 _Static_assert(BENCH_DUMP_BYTES + 32u <= 32768u, "timing dump exceeds backup RAM");
+#endif
 _Static_assert(LOW_WRAM_VRAM_ADDR + MD_VRAM_SIZE <= LOW_WRAM_DUMP_ADDR &&
         LOW_WRAM_DUMP_ADDR + BENCH_DUMP_BYTES <= LOW_WRAM_ROM_ADDR,
     "timing dump overlaps Low WRAM data");
@@ -956,6 +998,13 @@ bench_report_hold(void)
 }
 
 #ifndef BENCH_CCR_MATRIX
+#ifdef BENCH_HEAVY
+/* Six windows: one 38-column line each, without VIDEO/F and OVER. */
+#define BENCH_ROW_HEADER "  FRAMES STEP/F   MAX CONV/F    VB\n"
+#else
+#define BENCH_ROW_HEADER "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n"
+#endif
+
 /* Show one run's results; never returns. */
 static void
 bench_report(md_system_t *sys, const bench_result_t *res)
@@ -977,22 +1026,29 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     /* The title line ends with the setting; it fits 40 columns. */
     dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCH  %u FRAMES  CCR %u\n"
         "  FRT /128 TICKS (BUDGET %u/FRAME)\n  STACK %lu" BENCH_CHAOS_TAG "\n"
-        "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BENCH_CCR,
+        BENCH_ROW_HEADER, frame, (unsigned)BENCH_CCR,
         (unsigned)BUDGET_TICKS, (unsigned long)s_stack_used);
 #else
     dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCHMARK  %u FRAMES\n"
         "  FRT /128 TICKS (BUDGET %u/FRAME)\n  STACK %lu" BENCH_CHAOS_TAG "\n"
-        "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BUDGET_TICKS,
+        BENCH_ROW_HEADER, frame, (unsigned)BUDGET_TICKS,
         (unsigned long)s_stack_used);
 #endif
     for (unsigned i = 0; i < BENCH_WINDOWS; i++) {
         const bench_window_t *win = &windows[i];
         const uint32_t n = win->frames != 0u ? win->frames : 1u;
+#ifdef BENCH_HEAVY
+        dbgio_printf("  %6lu %6lu %5lu %6lu %5lu\n",
+            (unsigned long)win->frames, (unsigned long)(win->step_ticks / n),
+            (unsigned long)win->step_max, (unsigned long)(win->convert_ticks / n),
+            (unsigned long)win->vblanks);
+#else
         dbgio_printf("  %4lu %7lu %5lu %6lu %6lu %4lu %4lu\n",
             (unsigned long)win->frames, (unsigned long)(win->step_ticks / n),
             (unsigned long)win->step_max, (unsigned long)(win->convert_ticks / n),
             (unsigned long)(win->video_ticks / n),
             (unsigned long)win->over_budget, (unsigned long)win->vblanks);
+#endif
     }
 #ifdef MDRT_PROFILE
     static const char *const k_names[MDRT_PROF_SLOTS] = {

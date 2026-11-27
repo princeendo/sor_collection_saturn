@@ -195,6 +195,25 @@ end. In an emulator, which has no Satiator, `CARD NONE` appears 43 to 45
 emulated seconds after the report
 ([EXP-0035](../research/experiments/EXP-0035/card.md)).
 
+`BENCH_HEAVY=1` (needs `BENCH_COMBAT=1`; a compile error otherwise) plays
+the 5,400-frame heavy route: EXP-0038's route cut at frame 5400, whose first
+2,580 frames are the combat route, then the fight at the L'Devo bar and the
+police special (`tools/mdrt/route_parity.sh --heavy` plays the same route on
+the host). The windows end at frames 1920, 2580, 3245, 3905, 4740 and 5400:
+boot to Stage 1, combat, the stretch before the fight, the fight (EXP-0038's
+3246-3905), the stretch before the special, and the special (4741-5400).
+`MDRT_PROFILE=1` profiles the last window, the special. Each window row is
+one line, `FRAMES STEP/F MAX CONV/F VB` (no video or over-budget column), so
+that six rows fit beside the profile. The per-frame records of `BENCH_CARD`
+cover all 5,400 frames (Low WRAM `0x00210000`-`0x0021A8C0`); read a card
+file with `card_result FILE --windows 1920,2580,3245,3905,4740,5400`.
+`BENCH_CHECK=1` uses `bench_check_heavy.inc` (exact) or
+`bench_check_heavy_transfer.inc` (transfer), 540 checks each; there is no
+bulk table, and `build.sh` refuses `BENCH_HEAVY=1 TIMING=bulk BENCH_CHECK=1`.
+`BENCH_HEAVY` cannot be combined with `BENCH_DUMP` (the records would not fit
+the backup RAM). With it unset the images are byte-identical to those before
+it ([EXP-0035](../research/experiments/EXP-0035/heavy.md)).
+
 ## Satiator card probe
 
 ```sh

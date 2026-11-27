@@ -23,6 +23,10 @@ endif
 ifeq ($(BENCH_COMBAT),1)
 SH_CFLAGS += -DBENCH_COMBAT
 endif
+# The 5,400-frame heavy route (EXP-0038); main.c requires BENCH_COMBAT.
+ifeq ($(BENCH_HEAVY),1)
+SH_CFLAGS += -DBENCH_HEAVY
+endif
 ifeq ($(BENCH_DUMP),1)
 SH_CFLAGS += -DBENCH_DUMP
 endif
