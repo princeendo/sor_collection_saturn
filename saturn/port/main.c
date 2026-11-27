@@ -1125,15 +1125,23 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     }
 #ifdef MDRT_PROFILE
     static const char *const k_names[MDRT_PROF_SLOTS] = {
-        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW ", "SOUND", "SNDW ", "NATIV" };
+        "FRAME", "RUN  ", "AOT  ", "IDLE ", "STEP ", "IRQ  ", "VDPW ", "SOUND", "SNDW ", "NATIV",
+        "VDPD ", "DMA  " };
     /* Profile counters cover the last window only (reset as it starts). */
     const uint32_t stage_frames = windows[BENCH_WINDOWS - 1].frames ? windows[BENCH_WINDOWS - 1].frames : 1u;
     dbgio_printf("  LAST WINDOW TICKS/F CALLS/F\n");
-    for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
+    for (unsigned i = 0; i < MDRT_PROF_VDPD; i++) {
         dbgio_printf("  %s %7lu %7lu\n", k_names[i],
             (unsigned long)(mdrt_profile.ticks[i] / stage_frames),
             (unsigned long)(mdrt_profile.count[i] / stage_frames));
     }
+    /* The two parts of VDPW on one line: ticks/calls a frame each. */
+    dbgio_printf("  %s%lu/%lu %s%lu/%lu\n", k_names[MDRT_PROF_VDPD],
+        (unsigned long)(mdrt_profile.ticks[MDRT_PROF_VDPD] / stage_frames),
+        (unsigned long)(mdrt_profile.count[MDRT_PROF_VDPD] / stage_frames),
+        k_names[MDRT_PROF_DMA],
+        (unsigned long)(mdrt_profile.ticks[MDRT_PROF_DMA] / stage_frames),
+        (unsigned long)(mdrt_profile.count[MDRT_PROF_DMA] / stage_frames));
     /*
      * The twelve native routines with the most time in the last window:
      * the entry address's low five digits and ticks per frame (EXP-0050).

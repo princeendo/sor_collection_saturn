@@ -981,7 +981,8 @@ main(int argc, char **argv)
     printf("\n");
 
 #ifdef MDRT_PROFILE
-    static const char *const k_names[MDRT_PROF_SLOTS] = { "frame", "run", "aot", "idle", "step", "irq", "vdpw" };
+    static const char *const k_names[MDRT_PROF_SLOTS] = { "frame", "run", "aot", "idle", "step", "irq",
+        "vdpw", "sound", "sndw", "nativ", "vdpd", "dma" };
     for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
         printf("profile %-5s calls %10lu  per frame %8.1f\n", k_names[i],
                (unsigned long)mdrt_profile.count[i], frame ? (double)mdrt_profile.count[i] / frame : 0.0);

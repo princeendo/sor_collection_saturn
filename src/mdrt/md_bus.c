@@ -686,9 +686,17 @@ void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,
 static void md_bus_write16(void *ctx, uint32_t addr, uint16_t val) {
 #ifdef MDRT_PROFILE
     if (((addr & 0xFFFFFFu) & 0xE700E0u) == 0xC00000u) {
+        const md_system_t *prof_sys = (const md_system_t *)ctx;
+        const uint64_t prof_dma = prof_sys->vdp.dma_bytes_total;
         MDRT_PROF_BEGIN(prof_vdp);
         md_bus_write16_inner(ctx, addr, val);
         MDRT_PROF_END(prof_vdp, MDRT_PROF_VDPW);
+        /* The same span again under its part (the end reading is a little later). */
+        if ((addr & 0x1Fu) < 0x04u) {
+            MDRT_PROF_END(prof_vdp, MDRT_PROF_VDPD);
+        } else if (prof_sys->vdp.dma_bytes_total != prof_dma) {
+            MDRT_PROF_END(prof_vdp, MDRT_PROF_DMA);
+        }
         return;
     }
 #endif

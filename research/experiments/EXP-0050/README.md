@@ -482,13 +482,14 @@ IDLE 55, STEP 397 (20), IRQ 8, VDPW 745 (84), SOUND 158, SNDW 35, NATIV
 
 - Batch 5 took about 170–200 68000 instructions a frame out of the busy
   windows (host) and about 290–320 ticks out of the step.
-- `$00191C` (the pad read with the Z80 stopped, 26 instructions) costs 132
-  ticks as native code: the time is in its device accesses (Z80 bus
-  request, the two pad ports), not its instructions. Not investigated.
+- `$00191C` (the palette upload: a DMA of 64 words from `$FFEC00` to
+  colour RAM when the palette changed, 26 instructions) costs 132 ticks as
+  native code: the time is in the VDP writes and the DMA, about a tick
+  (128 SH-2 cycles) per byte transferred, not in its instructions.
 - What is left in the alley's 3,336-tick step: native routines 2,276
   (of which the object handlers under `$00DD8A` about 620, the music
-  driver 385, the two plane scrolls 392, the sprite pass 265, the pad read
-  132), translated and interpreted code outside them about 1,070, with
+  driver 385, the two plane scrolls 392, the sprite pass 265, the palette
+  upload 132), translated and interpreted code outside them about 1,070, with
   VDP port writes (745) spread over both.
 - The busy windows still need 570 and 307 ticks a frame less.
 

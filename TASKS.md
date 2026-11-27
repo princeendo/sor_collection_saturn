@@ -125,5 +125,4 @@ fight 83%; the busy scenes still need about 1,100–1,300 ticks a frame less.
 Gameplay batches 4 and 5 ([EXP-0050](research/experiments/EXP-0050/README.md))
 brought the native entries to 49: the street costs 116% of a frame, the
 alley 109% and the quieter fight 72% in Mednafen. Left: VDP port writes
-(about 745 ticks a frame), the player and enemy handlers, the pad read's
-device accesses, video conversion.
+(about 745 ticks a frame), the player and enemy handlers, the palette upload, video conversion.
