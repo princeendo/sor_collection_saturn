@@ -105,6 +105,11 @@ second game's sprite routines native on the host: equal to the original on
 about 4,000 captured calls each and over the 9,300-frame route, removing
 33–42% of the interpreted instructions per frame. [EXP-0044](research/experiments/EXP-0044/README.md) timed them in Mednafen:
 9.3 SH-2 cycles per 68000 instruction warm and 18.1 cold, against 55.3 and
-71.0 for the translated code. Next: more routines (EXP-0045 and EXP-0046,
-in progress), native calls from translated code, and a Saturn build of the
-second game so that frame cost is measured rather than projected.
+71.0 for the translated code. [EXP-0045](research/experiments/EXP-0045/README.md) and
+[EXP-0046](research/experiments/EXP-0046/README.md) brought the native
+entries to 22: interpreted instructions per frame are 2,513 in the busy
+window against 7,179 plain. [EXP-0047](research/experiments/EXP-0047/README.md)
+runs the second game translated on the host with natives called directly.
+In progress: calls to natives through a register from translated code,
+review of the relaxed checks in EXP-0045, and a Saturn benchmark build of
+the second game (EXP-0048) so that frame cost is measured, not projected.
