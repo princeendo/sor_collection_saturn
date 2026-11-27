@@ -28,7 +28,9 @@
  * on EXP-0042's route (the first stage); the others were checked by replay
  * with the stage and the object's flags changed in the captures (EXP-0046).
  *
- * Needs: the object in work RAM; otherwise the CPU faults.
+ * Needs: the object in work RAM, and the stage's list and row in the
+ * cartridge or work RAM (they are in the cartridge); otherwise the CPU
+ * faults, before anything is changed.
  *
  * Registers left as the original leaves them: D0 = the new Y long plus
  * +$5E; D1.W the row's +$0 (or +$2); D2.W $FFFC26 + $D8; D3.B, D5.B as
@@ -53,6 +55,7 @@ enum {
     X_MAX = 0x1000u,
     HELD_OFFSETS_SAME = 0x00005692u,
     HELD_OFFSETS_OTHER = 0x0000561Au,
+    ROW_BYTES = 14u,
 };
 
 static inline int16_t s16(uint16_t v) {
@@ -73,10 +76,17 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
 
     /* The row: A0 = the stage's list, D7.W = section * 8. */
     uint32_t list = AREA_TABLE + nat_sx16(nat_ram_r16(ram, STAGE));
-    list += nat_sx16(nat_r16(cpu, list));
+    const uint8_t *const list_head = nat_host(cpu, list, 2u);
+    if (list_head == 0) {
+        return nat_fault(cpu);
+    }
+    list += nat_sx16(nat_be16(list_head));
     const uint16_t d7 = (uint16_t)(nat_ram_r16(ram, SECTION) << 3);
-    const uint32_t row = list + nat_sx16(d7);
-    uint16_t d6 = nat_r16(cpu, row + 0x0Cu);
+    const uint8_t *const row = nat_host(cpu, list + nat_sx16(d7), ROW_BYTES);
+    if (row == 0) {
+        return nat_fault(cpu);
+    }
+    uint16_t d6 = nat_be16(row + 0x0Cu);
 
     /* X: D0 = position + velocity, swapped (integer part in the low word). */
     const uint32_t x_long = nat_ram_r32(ram, obj + 0x20u) + nat_ram_r32(ram, obj + 0x40u);
@@ -85,7 +95,7 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
     if ((d6 & 0x01u) != 0u) {
         cycles += 8u + 10u;
         if ((d6 & 0x04u) != 0u) {
-            const uint16_t wall = nat_r16(cpu, row + 4u);
+            const uint16_t wall = nat_be16(row + 4u);
             cycles += 8u + 14u;
             if (s16(x) < s16(wall)) {
                 x = wall;
@@ -96,8 +106,8 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
                 cycles += 10u;
             }
         } else {
-            const uint16_t lo = nat_r16(cpu, row + 4u);
-            const uint16_t hi = nat_r16(cpu, row + 6u);
+            const uint16_t lo = nat_be16(row + 4u);
+            const uint16_t hi = nat_be16(row + 6u);
             cycles += 10u + 14u;
             if (s16(x) < s16(lo)) {
                 cycles += 10u;
@@ -105,7 +115,7 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
                 cycles += 10u;
             } else {
                 /* The edge's X at the object's Y: hi - 2 * (Y - top). */
-                d4 = (uint16_t)(nat_ram_r16(ram, obj + 0x24u) - nat_r16(cpu, row));
+                d4 = (uint16_t)(nat_ram_r16(ram, obj + 0x24u) - nat_be16(row));
                 d4 = (uint16_t)(hi - (uint16_t)(d4 + d4));
                 d4_set = true;
                 cycles += 8u + 12u + 14u + 4u + 4u + 14u + 4u;
@@ -139,8 +149,8 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
     cycles += 10u;
     bool skip_max = false;
     if ((d6 & 0x02u) != 0u) {
-        const uint16_t lo = nat_r16(cpu, row + 8u);
-        const uint16_t hi = nat_r16(cpu, row + 0x0Au);
+        const uint16_t lo = nat_be16(row + 8u);
+        const uint16_t hi = nat_be16(row + 0x0Au);
         cycles += 8u + 14u;
         if (s16(x) < s16(lo)) {
             cycles += 10u;
@@ -148,7 +158,7 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
             cycles += 10u;
         } else {
             /* The edge's X at the object's Y: lo + 2 * (Y - top). */
-            d4 = (uint16_t)(nat_ram_r16(ram, obj + 0x24u) - nat_r16(cpu, row));
+            d4 = (uint16_t)(nat_ram_r16(ram, obj + 0x24u) - nat_be16(row));
             d4 = (uint16_t)((uint16_t)(d4 + d4) + lo);
             d4_set = true;
             cycles += 8u + 12u + 14u + 4u + 14u + 4u;
@@ -217,7 +227,7 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
 
     /* Y. */
     const uint16_t bottom = (uint16_t)(nat_ram_r16(ram, BOTTOM) + 0xD8u);
-    uint16_t d1 = nat_r16(cpu, row);
+    uint16_t d1 = nat_be16(row);
     const uint32_t y_long = nat_ram_r32(ram, obj + 0x24u) + nat_ram_r32(ram, obj + 0x44u);
     uint16_t y = (uint16_t)(y_long >> 16);
     cycles += 12u + 14u + 8u + 16u + 18u + 4u + 12u;
@@ -235,21 +245,21 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu) {
         cycles += 10u + 10u;
         const uint16_t x_now = nat_ram_r16(ram, obj + 0x20u);
         if ((d6 & 0x01u) != 0u) {
-            d6 = nat_r16(cpu, row + 4u);
+            d6 = nat_be16(row + 4u);
             cycles += 10u + 14u + 12u;
             if (s16(d6) > s16(x_now)) {
                 cycles += 10u;
             } else {
-                d1 = nat_r16(cpu, row + 2u);
+                d1 = nat_be16(row + 2u);
                 cycles += 8u + 14u;
             }
         } else if (cycles += 8u + 10u, (d6 & 0x02u) != 0u) {
-            d6 = nat_r16(cpu, row + 0x0Au);
+            d6 = nat_be16(row + 0x0Au);
             cycles += 8u + 14u + 12u;
             if (s16(d6) > s16(x_now)) {
                 cycles += 10u;
             } else {
-                d1 = nat_r16(cpu, row + 2u);
+                d1 = nat_be16(row + 2u);
                 cycles += 8u + 14u + 10u;
             }
         } else {
