@@ -7,6 +7,7 @@
 const m68k_native_entry_t sor2_natives[] = {
     { 0x0007C8u, sor2_0007c8_player_buttons },
     { 0x000800u, sor2_000800_button_timers },
+    { 0x00191Cu, sor2_00191c_palette_dma },
     { 0x0019CCu, sor2_0019cc_read_pads },
     { 0x0019DCu, sor2_0019dc_read_pad },
     { 0x001AF2u, sor2_001af2_draw_text_at },

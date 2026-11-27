@@ -49,6 +49,7 @@
 
 uint32_t sor2_0007c8_player_buttons(m68k_t *cpu);
 uint32_t sor2_000800_button_timers(m68k_t *cpu);
+uint32_t sor2_00191c_palette_dma(m68k_t *cpu);
 uint32_t sor2_0019cc_read_pads(m68k_t *cpu);
 uint32_t sor2_0019dc_read_pad(m68k_t *cpu);
 uint32_t sor2_001af2_draw_text_at(m68k_t *cpu);
