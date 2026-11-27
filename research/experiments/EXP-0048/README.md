@@ -229,6 +229,16 @@ before. The time shows up in the AOT slot because translated code calls
 the natives. `m68k_call` is being changed to run translated code; these
 figures say nothing about what 22 native entries cost once it does.
 
+After the translator fixes of EXP-0047 (calls through a register, bus time
+charged; main at `c647215`) the table was regenerated and the two images
+rebuilt as `SOR2-T2S-NAT22B` and `-PROF`: `CHECKS 900`, `ALL OK`, work RAM
+`098CAE5B`, 72,290,864 instructions. Full mode, step + conversion:
+8042 + 698, 5717 + 143 and 7853 + 504 for the three windows (249%, 167%
+and 238% of a frame). Slots, 8401–9000: FRAME 8009, AOT 6957 (46 calls),
+IDLE 80 (31), STEP 690 (36), VDPW 744 (81), SOUND 156. Still slower than
+with five natives; the AOT slot holds the natives and what `m68k_call`
+interprets inside them.
+
 ## What did and did not work
 
 - **Sound:** the port's sound path runs unchanged (the sound CPU started,
