@@ -556,3 +556,51 @@ tools/mdrt/sor2_parity.sh` in transfer timing gives the same digests as
 before the change; exact `PARITY OK` with `NATIVE PARITY OK`; pytest 277.
 Not yet timed on the Saturn build.
 
+### FIFO slot timing off in the relaxed modes: adopted (2026-11-27)
+
+Decided by the project owner on 2026-11-27 ("Yes, drop it") after the
+experiment above. `md_bus.c`: in bulk and transfer timing a data port
+write only takes the next FIFO entry (`md_fifo_untimed`), and the direct
+paths translated code uses for VRAM words, streams and pairs no longer
+decline during active display. Exact timing is unchanged.
+
+- Test: `tests/c/test_md_bus.c` (eight VRAM words at one instant in a
+  visible line: the 68000 loses time in exact timing and none in bulk or
+  transfer; the words are stored the same). It failed for bulk before the
+  change.
+- Host gates after the change: second game `NATIVES=1
+  tools/mdrt/sor2_parity.sh` exact — the same digests as before the change,
+  with `NATIVE PARITY OK` — and `PARITY OK` in transfer and bulk; plain
+  transfer `PARITY OK`. First game `tools/mdrt/route_parity.sh`: `--heavy`
+  exact and transfer, `--combat` transfer and bulk, all `PARITY OK`. pytest
+  278 passed.
+- Check tables: the first game's three relaxed-mode tables
+  (`bench_check_transfer.inc`, `bench_check_bulk.inc`,
+  `bench_check_heavy_transfer.inc`) regenerate byte-identical — its
+  routes' work RAM does not depend on the FIFO model. The second game's two
+  transfer tables changed and are regenerated.
+
+Saturn, image `SOR2-T2S-NAT49B` (and `-PROF`), main with this change and
+the direct colour RAM DMA; work RAM `3CE1334A` (as the scratch experiment),
+59,294,932 instructions, `CHECKS 900`, `ALL OK`. Full cache mode, step +
+conversion ticks per frame, VBlanks per 600 frames:
+
+| Window | 49 entries, before | After | Change in step | Share and speed |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 3396 + 681, 724 | 3149 + 657, 677 | −247 | 109%, 88.6% |
+| 6001–6600 | 2396 + 136, 600 | 2344 + 137, 600 | −52 | 71%, 100% |
+| 8401–9000 | 3336 + 478, 678 | 3100 + 474, 637 | −236 | 102%, 94.2% |
+
+Profile, 8401–9000 (calls per frame): FRAME 3385, RUN 3354, AOT 2734 (26),
+IDLE 57, STEP 404 (19), IRQ 8, VDPW 484 (82), VDPD 168 (51), DMA 204 (2),
+SOUND 155, SNDW 36, NATIV 2057 (46). Native entries by time: `$00DD8A`
+627, `$040000` 356, `$020BDC` 266, `$00385C` 110, `$003162` 108, `$00191C`
+98, `$00B558` 90, `$010AF0` 72, `$040004` 43, `$00EFA0` 41, `$00F342` 33,
+`$004B18` 30. The direct colour RAM DMA took the palette upload from about
+134 to 98 ticks.
+
+**Confirmed, Saturn emulator:** the busy windows now need 299 and 67 ticks
+a frame less to reach one frame per refresh in Mednafen. Not measured on
+the console, where EXP-0035 found the step about 2% and the conversion
+13–35% slower than full cache mode.
+

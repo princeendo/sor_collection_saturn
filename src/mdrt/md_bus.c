@@ -527,11 +527,20 @@ static void md_fifo_write_active(md_system_t *sys) {
     sys->fifo_idx = (uint8_t)((idx + 1u) & 3u);
 }
 
-/* Outside active display a write only takes the next FIFO entry (EXP-0025). */
+/*
+ * Outside active display a write only takes the next FIFO entry (EXP-0025).
+ * So does every write in the relaxed timing modes (EXP-0050): they do not
+ * model the access slots of active display or the wait of a full FIFO, a
+ * deliberate difference from the Mega Drive that the exact mode keeps.
+ */
+static inline bool md_fifo_untimed(const md_system_t *sys) {
+    return M68K_TIMING_OF(&sys->cpu) != M68K_TIMING_EXACT;
+}
+
 static inline void md_fifo_write(md_system_t *sys) {
     md_vblank_end_sync(sys);
     const md_vdp_t *vdp = &sys->vdp;
-    if (vdp->in_vblank || (vdp->reg[1] & 0x40u) == 0u) {
+    if (vdp->in_vblank || (vdp->reg[1] & 0x40u) == 0u || md_fifo_untimed(sys)) {
         sys->fifo_idx = (uint8_t)((sys->fifo_idx + 1u) & 3u);
     } else {
         MDRT_PROF_EVENT(MDRT_EV_VDP_ACTIVE, 1u);
@@ -634,7 +643,7 @@ static bool md_bus_quick_write16(void *ctx, uint32_t addr, uint16_t val, uint32_
         if ((int32_t)(now - sys->vblank_end_at) >= 0) {
             return false;
         }
-    } else if ((vdp->reg[1] & 0x40u) != 0u) {
+    } else if ((vdp->reg[1] & 0x40u) != 0u && !md_fifo_untimed(sys)) {
         return false;
     }
     if (!md_vdp_data_write_vram(vdp, val)) {
@@ -649,7 +658,7 @@ bool md_bus_write_stream(md_system_t *sys, uint32_t port, const uint8_t *src,
                          uint32_t bytes, uint32_t latest) {
     if ((port & 0xe700ffu) != 0xc00000u) return false;
     if (sys->vdp.in_vblank ? (int32_t)(latest - sys->vblank_end_at) >= 0 :
-                             (sys->vdp.reg[1] & 0x40u) != 0u) return false;
+                             ((sys->vdp.reg[1] & 0x40u) != 0u && !md_fifo_untimed(sys))) return false;
     if (!md_vdp_write_stream(&sys->vdp, src, bytes)) return false;
     MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, bytes / 2u);
     sys->fifo_idx = (uint8_t)((sys->fifo_idx + bytes / 2u) & 3u);
@@ -667,7 +676,7 @@ bool md_bus_can_write_vram_pairs(const md_system_t *sys, uint32_t ctrl_port,
         return false;
     }
     return vdp->in_vblank ? (int32_t)(latest - sys->vblank_end_at) < 0
-                          : (vdp->reg[1] & 0x40u) == 0u;
+                          : ((vdp->reg[1] & 0x40u) == 0u || md_fifo_untimed(sys));
 }
 
 void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,

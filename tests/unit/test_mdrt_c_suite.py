@@ -34,6 +34,10 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
         ("tests/c/test_m68k_timing.c", ("src/mdrt/m68k.c",)),
         ("tests/c/test_md_vdp.c", ("src/mdrt/md_vdp.c", "src/mdrt/md_render.c")),
         ("tests/c/test_md_dac.c", ("src/mdrt/md_dac.c",)),
+        (
+            "tests/c/test_md_bus.c",
+            ("src/mdrt/md_bus.c", "src/mdrt/m68k.c", "src/mdrt/md_vdp.c", "src/mdrt/md_dac.c"),
+        ),
         ("tests/c/test_aot_shift.c", ()),
         ("tests/c/test_aot_div.c", ("src/mdrt/m68k.c",)),
         ("tests/c/test_ym_scsp.c", ("src/audio/ym_scsp.c", "src/mdrt/m68k.c", "src/mdrt/md_dac.c")),

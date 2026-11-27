@@ -508,3 +508,19 @@ alley from 156% to 130%, and the quieter fight to 83% (full speed). Not
 measured on the console; nothing was listened to. See
 [EXP-0049](../research/experiments/EXP-0049/README.md).
 
+## D-044 — The second game's remaining cost is spread thin; the VDP write FIFO model was a tenth of it
+
+**Confirmed, Host and Saturn emulator.** With the music driver native, a
+per-routine profile of the Saturn build shows the native routines are
+cheap (the sprite pass, half the game's instructions, costs 266 ticks of a
+3,507-tick frame) and the time is in the 68000 code still translated,
+about 50 routines none above 18%, and in VDP port writes. Twenty-five more
+native routines (49 entries) take the crowded street from 138% to 116% of
+a frame. A data port write during active display cost about 1,000 SH-2
+cycles in the exact model of the VDP's write FIFO; the relaxed timing
+modes now leave that model out (a deliberate difference from the Mega
+Drive, decided 2026-11-27), which with a direct colour RAM DMA brings the
+street to 109% and the alley to 102%. The first game's routes do not
+depend on the FIFO model. See
+[EXP-0050](../research/experiments/EXP-0050/README.md).
+

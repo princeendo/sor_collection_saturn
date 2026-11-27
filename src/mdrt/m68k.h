@@ -53,7 +53,8 @@ typedef struct {
  * m68k_is_test_point is true, or after an interrupt is taken, or before an
  * instruction listed by m68k_set_test_points. A stopped CPU
  * and a fault end a run at once. Set the mode once, after init and before
- * the first run.
+ * the first run. The Mega Drive bus model also leaves out the VDP write
+ * FIFO's slot timing in the relaxed modes (md_bus.c, EXP-0050).
  */
 typedef enum { M68K_TIMING_EXACT = 0, M68K_TIMING_BULK = 1, M68K_TIMING_TRANSFER = 2 } m68k_timing_t;
 /*
