@@ -1981,7 +1981,8 @@ def dynamic_native_jsr(insn: DecodedInsn) -> DecodedInsn:
         f"const m68k_native_entry_t *{e} = "
         f"&aot_nat_slots[AOT_NAT_SLOT({t} & 0x00FFFFFFu)];",
         f"if (AOT_UNLIKELY({e}->pc == ({t} & 0x00FFFFFFu))) {{",
-        f"    AOT_NATIVE_CALL({e}->fn, {cyc}u, AOT_RUN_INDEX, 0x{next_pc:08X}u, {e}->pc);",
+        f"    AOT_NATIVE_CALL({e}->fn, {cyc}u, AOT_RUN_INDEX, 0x{next_pc:08X}u, "
+        f"{e}->pc);",
         f"    exit_pc = 0x{next_pc:08X}u;",
         "} else {",
         *(f"    {ln}" for ln in push),
