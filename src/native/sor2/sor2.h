@@ -62,6 +62,7 @@ uint32_t sor2_0053ea_depth_overlap(m68k_t *cpu);
 uint32_t sor2_007b20_type6c_timer(m68k_t *cpu);
 uint32_t sor2_00b558_start_prompt(m68k_t *cpu);
 uint32_t sor2_00dd8a_run_group(m68k_t *cpu);
+uint32_t sor2_00e508_count_group(m68k_t *cpu);
 uint32_t sor2_00eddc_move_in_area(m68k_t *cpu);
 uint32_t sor2_00efa0_walk_step(m68k_t *cpu);
 uint32_t sor2_00f234_pick_target(m68k_t *cpu);
