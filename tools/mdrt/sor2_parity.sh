@@ -56,6 +56,7 @@ run_flags=""
 
 cd "$repo_dir"
 if [ "$natives" = 1 ]; then
+    profile=saturn/port/sor2_aot_profile_natives.txt
     "$repo_dir/invenv.sh" python -m tools.m68k.native_list src/native/sor2/sor2_natives.c \
         > "$out_dir/natives.txt"
     aot_flags="--natives $out_dir/natives.txt"

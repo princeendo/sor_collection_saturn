@@ -224,6 +224,9 @@ aot_max_insns=${AOT_MAX_INSNS:-6000}
 # Entry points profiled on the host route put the translation budget on
 # the code the game runs (EXP-0022).
 aot_profile="$source_dir/${game}_aot_profile.txt"
+if [ "$game" = sor2 ] && [ "$natives" = 1 ]; then
+    aot_profile="$source_dir/sor2_aot_profile_natives.txt"
+fi
 if [ "$allow_custom" -eq 0 ]; then
     profile_args="--profile $aot_profile"
 else
