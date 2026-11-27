@@ -118,7 +118,8 @@ same-revision five-entry control, 234% plain) and the quieter fight 106%.
 A [performance audit and alternative plan](research/experiments/EXP-0048/phase-audit.md)
 times the busy street's gameplay update at 3,273 ticks and its guest music
 driver at 1,192 with five natives. The proposed scene-level port is under consideration.
-The music driver is being made native instead ([EXP-0049](research/experiments/EXP-0049/README.md)):
-its top level, PSG and sample channels are native and proven (24 entries;
-street 152% of a frame, quieter fight 96%, alley 145% in Mednafen); the FM
-channels are the stage in progress.
+The music driver is native instead ([EXP-0049](research/experiments/EXP-0049/README.md)):
+all four parts are C and proven against the 68000 driver (24 entries). In
+Mednafen the street costs 138% of a frame, the alley 130% and the quieter
+fight 83%; the busy scenes still need about 1,100–1,300 ticks a frame less.
+Next: decide between the gameplay update and the video path.

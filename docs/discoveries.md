@@ -491,3 +491,20 @@ update and 1,192 in the guest music driver. The six-object group takes
 takes 456. The alley gives 3,156, 1,228 and 464 ticks for update, music
 and sprite pass. Two Mednafen 1.32.1 full-cache runs reproduced the same
 screen and all 900 work-RAM checks. [Phase timings and limits](../research/experiments/EXP-0048/phase-audit.md)
+
+## D-043 — The second game's music driver runs as native C, exact, for a quarter of its cost
+
+**Confirmed, Host (equality) and Saturn emulator (cost).** The USA
+cartridge's sound driver is self-contained: its two per-frame entries
+(`$040000`, `$040004`) restore every register and share three work RAM
+bytes with the game. Rewritten as native C (top level, FM, PSG and sample
+channels), they equal the 68000 code in work RAM, stack, cycles and the
+timed sequence of sound-chip writes on replay, on the 9,300-frame route and
+on soaks that request every sound number (63,860 and 215,760 frames);
+paths that never ran hand over to the 68000 code. In Mednafen 1.32.1 full
+cache mode the step falls by 820–880 ticks a frame (the 68000 driver cost
+1,140–1,240): the crowded street goes from 163% to 138% of a frame, the
+alley from 156% to 130%, and the quieter fight to 83% (full speed). Not
+measured on the console; nothing was listened to. See
+[EXP-0049](../research/experiments/EXP-0049/README.md).
+

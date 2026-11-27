@@ -558,6 +558,39 @@ called from C, not through a native table entry), so its blocks are dead
 weight in the 6,000-instruction budget of `saturn/port/sor2_aot_profile.txt`;
 the profile is not changed here.
 
+## Saturn timing with the whole driver native (2026-11-27, Confirmed, Saturn emulator)
+
+Main at `0e1098d` (stage D merged; 24 native entries, no 68000 code left
+inside the two sound entries on the route). On main after the merge:
+`NATIVES=1 tools/mdrt/sor2_parity.sh` `PARITY OK` in exact (with `NATIVE
+PARITY OK`), transfer and bulk timing; pytest 274 passed. Image
+`SOR2-T2S-NAT24D` (and `-PROF`), built and run as `SOR2-T2S-NAT24` above.
+BIN SHA-256 `d72a927e…8b29e73845`, `.text` 554,464, High WRAM end
+`0x060C9EF0`, work RAM `BC8544EB`, 62,566,850 instructions, `CHECKS 900`,
+`ALL OK`, sound `TRIES 1`.
+
+Full cache mode, step + conversion ticks per frame (a frame is 3,507),
+VBlanks per 600 frames:
+
+| Window | 22 entries (EXP-0048) | Stages A–C | Whole driver native | Share and speed |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 5013 + 698, 1,003 | 4631 + 695, 937 | 4149 + 689, 853 | 138%, 70.3% |
+| 6001–6600 | 3586 + 142, 664 | 3237 + 136, 605 | 2765 + 131, 600 | 83%, 100% |
+| 8401–9000 | 4958 + 504, 959 | 4581 + 500, 895 | 4082 + 494, 808 | 130%, 74.3% |
+
+Profile slots, 8401–9000, full mode (calls per frame): FRAME 4221, RUN
+4189, AOT 3241 (38), IDLE 73 (27), STEP 654 (32), IRQ 8, VDPW 740 (81),
+SOUND 154, SNDW 36.
+
+The native driver took 864, 821 and 876 ticks a frame out of the step
+against the 22-entry image, of the 1,136–1,238 the 68000 driver cost there
+(EXP-0048's spans): about 340 ticks remain for the native driver, which
+still makes every device access of the original (bus requests, polls,
+status reads). The quiet window runs at full speed; the busy windows still
+need 1,331 and 1,069 ticks a frame less. Stage D's gain (482, 472, 499)
+matched the projection made from stages A–C (about 500). One run of each
+image; final screens in `local/mdrt/exp48/SOR2-T2S-NAT24D*` (not tracked).
+
 ## What this shows and does not show
 
 - **Confirmed (Host):** the two entries' top level, the PSG channels and
