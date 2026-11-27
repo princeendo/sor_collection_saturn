@@ -299,3 +299,28 @@ confirms the batch's hypothesis about the frame-8531 difference: it was
 the runtime's hand-back, not the routine. 35 native entries. Not yet
 timed on the Saturn build.
 
+### Saturn timing with 35 entries (2026-11-27, Confirmed, Saturn emulator)
+
+Main at `532bad9`. Image `SOR2-T2S-NAT35` (and `-PROF`), as before; work
+RAM `D6F41BDC`, 60,356,364 instructions, `CHECKS 900`, `ALL OK`. Full cache
+mode, step + conversion ticks per frame, VBlanks per 600 frames:
+
+| Window | 34 entries | 35 entries | Share and speed |
+| --- | ---: | ---: | --- |
+| 2401–3000 | 3756 + 685, 785 | 3717 + 689, 780 | 126%, 76.9% |
+| 6001–6600 | 2723 + 133, 600 | 2698 + 133, 600 | 81%, 100% |
+| 8401–9000 | 3728 + 496, 748 | 3623 + 494, 730 | 117%, 82.2% |
+
+Profile, 8401–9000 (calls per frame): FRAME 3840, RUN 3808, AOT 2932 (33),
+IDLE 68, STEP 612 (29), IRQ 8, VDPW 712 (84), SOUND 157, SNDW 35, NATIV
+2136 (30). Native entries by time (the table now holds 64, so the sound
+entries show): `$00DD8A` 687, `$040000` 358, `$020BDC` 266, `$003162` 173,
+`$00385C` 172, `$00B558` 117, `$010AF0` 74, `$040004` 43, `$00EFA0` 41,
+`$00F342` 33, `$004B18` 30, `$0007C8` 30.
+
+The two plane-scroll routines (`$003162`, `$00385C`) cost 345 ticks a
+frame as native code: their time is the rows and columns they write
+through the emulated VDP port, not their own instructions. VDP port
+writes are 712 ticks a frame in all. The busy windows still need 899 and
+610 ticks a frame less.
+
