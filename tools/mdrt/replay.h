@@ -36,6 +36,7 @@ typedef struct {
     uint32_t write_count;             /* bus writes outside work RAM, in order */
     replay_write_t writes[4096];
     bool supported;                   /* false: did not return to its caller */
+    uint32_t stack_low;               /* reference: the lowest A7 it reached */
 } replay_result_t;
 /* Run from `in` until the routine returns to its caller (PC == the return
  * address on the entry stack and A7 == entry A7 + 4) or `max_insns` pass. */

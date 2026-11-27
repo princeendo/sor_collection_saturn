@@ -101,7 +101,7 @@ def test_native_routines_and_their_replay_tool_compile(tmp_path: Path) -> None:
         ],
     ]
     for index, extra in enumerate(builds):
-        for mutant in ([], ["-DSOR2_MUTANT"]):
+        for mutant in ([], ["-DSOR2_MUTANT"], ["-DSOR2_FORCE_INTERPRETER"]):
             cmd = [compiler, *flags, *mutant, *extra, *natives, "-o",
                    str(tmp_path / f"build{index}")]
             res = subprocess.run(cmd, capture_output=True, text=True, check=False)

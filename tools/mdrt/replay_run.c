@@ -127,8 +127,10 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
     }
     const uint32_t ret = replay_wram32(in->wram, in->a[7]) & 0x00FFFFFFu;
     const uint32_t sp = in->a[7] + 4u;
+    out->stack_low = in->a[7];
     for (uint32_t n = 0u; n < max_insns; n++) {
         (void)m68k_step(&cpu);
+        if (cpu.a[7] < out->stack_low) out->stack_low = cpu.a[7];
         if (cpu.faulted || bus.bad) {
             break;
         }
@@ -332,6 +334,8 @@ static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay
     if (g_native == NULL || !replay_in_wram(in->a[7])) {
         return;
     }
+    /* Calls it makes on the interpreter (m68k_call) reach natives as at run time. */
+    m68k_set_natives(&cpu, sor2_natives, sor2_native_count);
     g_native_cycles = g_native->fn(&cpu);
     cpu.cycles += g_native_cycles + 16u;
     cpu.pc = replay_wram32(out->end.wram, cpu.a[7]);
@@ -363,10 +367,23 @@ static uint8_t *read_rom(const char *path, size_t *out_size) {
 
 /*
  * Native candidate: cycles are not compared (they are reported separately).
- * Every register and SR, condition codes included, are.
+ * Every register and SR, condition codes included, are. So is work RAM,
+ * except the dead stack the reference left: from the lowest A7 it reached
+ * up to its A7 at return (EXP-0045). There the reference's calls pushed
+ * return addresses and saved registers that a native routine calling C
+ * functions does not push; nothing reads below A7 without writing it first
+ * (an interrupt would overwrite it). A candidate write below that range is
+ * still compared. Returns whether the dead stack differed.
  */
-static void native_mask(const replay_result_t *ref, replay_result_t *got) {
+static bool native_mask(const replay_result_t *ref, replay_result_t *got) {
     got->cycles = ref->cycles;
+    bool differed = false;
+    for (uint32_t at = ref->stack_low; at < ref->end.a[7]; at++) {
+        const uint32_t i = at & 0xFFFFu;
+        differed |= got->end.wram[i] != ref->end.wram[i];
+        got->end.wram[i] = ref->end.wram[i];
+    }
+    return differed;
 }
 
 int main(int argc, char **argv) {
@@ -420,6 +437,8 @@ int main(int argc, char **argv) {
     if (pokes != NULL && *pokes != '\0') {
         printf("pokes %s\n", pokes);
     }
+
+    size_t dead_stack_differs = 0u;
     while ((got_bytes = fread(&in, 1, sizeof(in), caps)) == sizeof(in)) {
         if (pokes != NULL && replay_poke(pokes, &in) < 0) {
             fprintf(stderr, "REPLAY_POKE: malformed list: %s\n", pokes);
@@ -450,7 +469,7 @@ int main(int argc, char **argv) {
                 cycles_abs_error += error;
                 if (error > cycles_max_error) cycles_max_error = error;
                 ref_insn_cycles += want;
-                native_mask(&ref, &got);
+                dead_stack_differs += native_mask(&ref, &got);
             }
             unsigned mask = replay_compare(&ref, &got);
             if (mask != 0u) {
@@ -476,6 +495,7 @@ int main(int argc, char **argv) {
                compared != 0u ? (double)cycles_abs_error / (double)compared : 0.0,
                (unsigned long long)cycles_max_error,
                compared != 0u ? (double)ref_insn_cycles / (double)compared : 0.0);
+        printf("dead stack (not compared) differed in %zu\n", dead_stack_differs);
     } else {
         printf("candidate %s insns %llu interpreted %llu\n", argv[3],
                (unsigned long long)g_insns, (unsigned long long)g_stepped);

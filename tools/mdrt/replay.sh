@@ -16,6 +16,9 @@
 #                         (src/native/sor2); must show no difference
 #                 mutant  native built with SOR2_MUTANT (a broken copy of
 #                         020D0E); must differ (use with ADDR 20D0E)
+#                 forced  native built with SOR2_FORCE_INTERPRETER (routines
+#                         take their m68k_call paths where they have one,
+#                         EXP-0045); must show no difference
 #   REPLAY_EVERY (default 1) and REPLAY_MAX (default 256) set the capture
 #   spacing and count; each capture is about 64 KiB. REPLAY_RANDOM=1 makes
 #   the gaps pseudo-random around REPLAY_EVERY (replay_capture.c).
@@ -69,6 +72,11 @@ for kind in $candidates; do
         clang $cflags $native_flags -DSOR2_MUTANT tools/mdrt/replay_run.c src/mdrt/m68k.c $native_srcs \
             -o "$out_dir/replay_mutant"
         ;;
+    forced)
+        # shellcheck disable=SC2086
+        clang $cflags $native_flags -DSOR2_FORCE_INTERPRETER tools/mdrt/replay_run.c src/mdrt/m68k.c \
+            $native_srcs -o "$out_dir/replay_forced"
+        ;;
     *)
         printf 'Unknown candidate: %s\n' "$kind" >&2
         exit 2
@@ -89,6 +97,7 @@ for kind in $candidates; do
     aot | fault) tool="$out_dir/replay_run" arg=$kind want=0 ;;
     native) tool="$out_dir/replay_native" arg=native want=0 ;;
     mutant) tool="$out_dir/replay_mutant" arg=native want=1 ;;
+    forced) tool="$out_dir/replay_forced" arg=native want=0 ;;
     esac
     if [ "$kind" = fault ]; then want=1; fi
     rc=0

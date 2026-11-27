@@ -13,7 +13,8 @@
 # was outside its wait loop at that frame's end (work in progress, which the
 # two runs, a few cycles apart, stop at different points) and the runs are
 # equal again, work RAM and picture, at the next frame where both are in the
-# wait loop. Anything else fails.
+# wait loop, or at most SETTLE_FRAMES such frames later (each listed; the
+# picture must be equal in them). Anything else fails.
 #
 # The plain run must also reproduce the totals this route gave before any
 # native hook existed (EXP-0042), the proof that the path without a table
@@ -38,6 +39,14 @@ IDLE_PCS=${IDLE_PCS:-"001A4E 001A52"}
 STACK_FLOOR=${STACK_FLOOR:-FEC8}
 # - the plain run's totals before any native hook (EXP-0042, commit eccb90c).
 EXPECT_PLAIN=${EXPECT_PLAIN:-"9300 frames, 102791254 insns, 1190347262 cycles,|vdp=F52AC1BE,"}
+# - wait-loop frames a stretch may stay unequal before it must close
+#   (EXP-0045): when the plain run's frame ends inside the object pass
+#   ($020BDC), its vertical interrupt lands inside the pass, and the frame
+#   counter that the pass reads ($FFFC11, bit 0) changes before the pass
+#   reads it; the native pass, one step, reads it first. The two runs then
+#   take the two marker orders and leave $FFFC6C (written, never read on the
+#   route) differently until the next pass, one frame later.
+SETTLE_FRAMES=${SETTLE_FRAMES:-1}
 
 if [ "$#" -ne 1 ]; then
     printf 'Usage: %s OUT_DIR\n' "$0" >&2
@@ -101,7 +110,7 @@ done
 IFS=$old_ifs
 
 # Lines: frame pc a7 ram picture. Classify every frame.
-paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PCS" '
+paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PCS" -v settle="$SETTLE_FRAMES" '
     BEGIN { n = split(idle, list, " "); for (i = 1; i <= n; i++) is_idle[list[i]] = 1 }
     {
         frame = $1
@@ -109,6 +118,14 @@ paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PC
         ram_diff = $4 != $9
         pic_diff = $5 != $10
         both_idle = ($2 in is_idle) && ($7 in is_idle)
+        if (open && both_idle && ram_diff && !pic_diff && settled < settle + 0) {
+            # Both waiting, work RAM still unequal: allowed SETTLE_FRAMES times.
+            settled++
+            settling++
+            printf "  frame %s: both in the wait loop, work RAM differs, picture equal (settling %d of %d)\n", \
+                frame, settled, settle
+            next
+        }
         if (open && both_idle) {
             # The first frame since the stretch began where both are waiting.
             if (ram_diff || pic_diff) {
@@ -125,7 +142,7 @@ paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PC
                 excused++
                 printf "  frame %s: plain PC %s, native PC %s, work RAM %s, picture %s\n", \
                     frame, $2, $7, ram_diff ? "differs" : "equal", pic_diff ? "differs" : "equal"
-                if (!open) { open = 1; start = frame }
+                if (!open) { open = 1; start = frame; settled = 0 }
                 last = frame
                 if (pic_diff) pictures++
             } else {
@@ -136,7 +153,8 @@ paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PC
     }
     END {
         if (open) { printf "FAIL: frames %s-%s never equal again\n", start, last; bad = 1 }
-        printf "frames compared %d, excused %d (picture differing in %d)\n", NR, excused, pictures
+        printf "frames compared %d, excused %d (picture differing in %d), settling %d\n", \
+            NR, excused, pictures, settling
         exit bad
     }' > "$out_dir/compare.txt" || status=1
 cat "$out_dir/compare.txt"

@@ -52,6 +52,8 @@ uint32_t sor2_00eddc_move_in_area(m68k_t *cpu);
 uint32_t sor2_00efa0_walk_step(m68k_t *cpu);
 uint32_t sor2_00f234_pick_target(m68k_t *cpu);
 uint32_t sor2_00f342_pick_target_strict(m68k_t *cpu);
+
+uint32_t sor2_020bdc_object_pass(m68k_t *cpu);
 uint32_t sor2_020d0e_build_sprites(m68k_t *cpu);
 uint32_t sor2_020df4_animate(m68k_t *cpu);
 uint32_t sor2_021dd8_marker_sprite(m68k_t *cpu);
