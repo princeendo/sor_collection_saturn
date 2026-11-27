@@ -87,8 +87,7 @@ script's own options so that those take precedence. Words starting with
 `MEDNAFEN_ARGS='-ss.dbg_cem full'` Mednafen emulates the SH-2 caches fully,
 which predicted the console's route benchmark step times within about 2%
 ([EXP-0035](../research/experiments/EXP-0035/README.md)); check that
-`mednafen.log` shows `CPU Cache Emulation Mode: Full`. Such a run is slower:
-give it 200 seconds (the script's fourth argument).
+`mednafen.log` shows `CPU Cache Emulation Mode: Full`. It needs no longer run than the default mode.
 
 The script passes `-video.glvsync 0 -video.blit_timesync 0`. With the
 defaults, a Mednafen window that is hidden or covered on macOS 26.7.3 stays

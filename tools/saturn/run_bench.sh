@@ -12,7 +12,7 @@
 # KEEP_AUDIO=1 saves the recorded sound as audio.wav. MEDNAFEN_ARGS adds its
 # words to the emulator's command line, before the script's own options so
 # that those win, for example "-ss.dbg_cem full" for full SH-2 cache
-# emulation (EXP-0035), which needs a longer run (200 s). Words starting with
+# emulation (EXP-0035). Words starting with
 # -sound are refused: the run stays muted.
 #
 # FAST=1 runs with sound off and the speed throttle off (-sound 0
