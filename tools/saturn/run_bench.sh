@@ -14,9 +14,18 @@
 # that those win, for example "-ss.dbg_cem full" for full SH-2 cache
 # emulation (EXP-0035), which needs a longer run (200 s). Words starting with
 # -sound are refused: the run stays muted.
+#
+# FAST=1 runs with sound off and the speed throttle off (-sound 0
+# -nothrottle 1), so the emulator runs as fast as the host allows. Emulated
+# timing does not depend on host speed, so the report is the same. SECONDS
+# is then EMULATED seconds: the script waits SECONDS / FAST_DIV wall seconds
+# (FAST_DIV defaults to 2), prints the emulated seconds captured, and exits 3
+# if the capture is shorter than SECONDS. FAST=1 cannot be used with
+# KEEP_AUDIO=1.
+#
 # Host vsync and blit time sync are off: with them a hidden or covered
 # window stalls the emulator on macOS. Emulated timing does not depend on
-# either. Run one instance at a time.
+# either. Several instances may run at once (EXP-0035).
 set -eu
 
 if [ "$#" -lt 3 ]; then
@@ -29,6 +38,19 @@ mkdir -p "$2"
 raw_dir=$(CDPATH='' cd -- "$2" && pwd)
 label=$3
 seconds=${4:-90}
+fast=${FAST:-0}
+fast_div=${FAST_DIV:-2}
+if [ "$fast" = 1 ] && [ "${KEEP_AUDIO-}" = 1 ]; then
+    printf '%s: FAST=1 records no sound; do not combine it with KEEP_AUDIO=1\n' "$0" >&2
+    exit 2
+fi
+if [ "$fast" = 1 ]; then
+    sound_args="-sound 0 -nothrottle 1"
+    wall_seconds=$(( (seconds + fast_div - 1) / fast_div ))
+else
+    sound_args="-sound 1 -sound.volume 0"
+    wall_seconds=$seconds
+fi
 quiet_home="$repo_dir/local/mednafen/saturn-quiet"
 cue=$(ls "$build_dir"/satiator/*.cue)
 extra_args=${MEDNAFEN_ARGS-}
@@ -52,15 +74,17 @@ set -f
 # shellcheck disable=SC2086
 MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen \
     $extra_args \
-    -force_module ss -sound 1 -sound.volume 0 \
+    -force_module ss $sound_args \
     -ss.region_autodetect 0 -ss.region_default na \
     -video.glvsync 0 -video.blit_timesync 0 \
     -qtrecord "$run/capture.mov" "$cue" > "$run/mednafen.log" 2>&1 &
 emulator_pid=$!
 set +f
-sleep "$seconds"
+sleep "$wall_seconds"
 kill -INT "$emulator_pid"
 wait "$emulator_pid" || true
+captured=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$run/capture.mov")
+printf 'captured %s emulated seconds in %s wall seconds\n' "$captured" "$wall_seconds" >&2
 ffmpeg -nostdin -loglevel error -sseof -1 -i "$run/capture.mov" -frames:v 1 \
     -vf 'scale=704:480:flags=neighbor,setsar=1' "$run/report.png"
 for t in ${FRAME_TIMES-}; do
@@ -73,3 +97,8 @@ if [ "${KEEP_AUDIO-}" = 1 ]; then
 fi
 rm -f "$run/capture.mov"
 printf '%s\n' "$run"
+if [ "$fast" = 1 ] && [ "${captured%.*}" -lt "$seconds" ]; then
+    printf '%s: captured %s emulated seconds, fewer than the %s asked for; lower FAST_DIV\n' \
+        "$0" "$captured" "$seconds" >&2
+    exit 3
+fi

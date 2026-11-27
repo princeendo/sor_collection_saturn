@@ -20,6 +20,9 @@ from separate output paths under `local/` or `build/`.
   to participate. Use the [quiet profile](docs/mednafen.md#unattended-runs)
   and pass `-sound.volume 0` on every unattended launch, including audio
   captures. Keep sound enabled and analyze the recording offline.
+  A timing run that captures no audio may instead run with sound off and
+  unthrottled (`FAST=1` in `tools/saturn/run_bench.sh`); several such runs
+  may go at once.
 - Use `./invenv.sh` for Python tooling. Keep ordinary tests independent of
   proprietary inputs, firmware, and emulator installation.
 - Keep source media, BIOS files, extracted assets, screenshots, captures, and

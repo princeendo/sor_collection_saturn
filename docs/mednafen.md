@@ -94,7 +94,17 @@ The script passes `-video.glvsync 0 -video.blit_timesync 0`. With the
 defaults, a Mednafen window that is hidden or covered on macOS 26.7.3 stays
 near 2% CPU and never finishes the route, which also stalls two instances
 started together (EXP-0025). Emulated timing does not depend on host
-presentation or load. Run one instance at a time.
+presentation or load.
+
+`FAST=1` runs a timing image with sound off and the speed throttle off
+(`-sound 0 -nothrottle 1`). `SECONDS` is then emulated seconds, and the
+script waits `SECONDS / FAST_DIV` wall seconds (default 2). On this host the
+emulator ran at about 3 times real time. The final screens of a `FAST=1` run
+and a throttled run of the same image were pixel-identical in both cache
+modes, also with two instances running at once
+([EXP-0035](../research/experiments/EXP-0035/README.md)). So timing runs use
+`FAST=1`, need 90 emulated seconds in either cache mode, and may run several
+at a time. A run that captures audio stays throttled with sound on and muted.
 
 ## Interactive runs
 
