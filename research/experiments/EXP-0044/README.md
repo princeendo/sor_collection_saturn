@@ -269,6 +269,41 @@ fits. Full speed in the busy windows needs the rest of the frame
 (4,131-4,233 instructions) at 0.68-0.76 ticks or less per instruction
 (87-97 SH-2 cycles), or more of it native.
 
+## Review notes (2026-11-26)
+
+An independent review checked the timer arithmetic, the divisor, the
+self-check, the compiler flags and all six screens against the tables, and
+found the cycle counts sound. Its caveats:
+
+- **The native figure leaves out the hook.** The table lookup
+  (`m68k_native_at`, a binary search) and `native_call`'s bookkeeping
+  happen outside the timed region. The reviewer's estimate, not measured,
+  is 30–50 cycles per call: 8–12% of the warm native time, which would put
+  the warm ratio at about 5.3–5.5.
+- **Which ratio is the fair one.** Translated code does not consult the
+  native table yet, so today a native routine runs only under an
+  interpreted caller, where the translated code would pay its entry on
+  every call: 5.9 warm and 3.9 cold is that comparison. The "about 4 times"
+  figure describes a translated caller, which needs a translator change
+  first.
+- **The projection's inputs are weaker than its table suggests.** The
+  0.87–1.05 ticks per instruction is the first game's whole-frame rate
+  (EXP-0035), which EXP-0042 only applied to the second game as a
+  hypothesis. These five routines cost 0.43–0.55 ticks per instruction
+  translated, less than that average. If the plain column's total is
+  right, the code that remains must cost about 1.18–1.40 ticks per
+  instruction, and the last column becomes roughly 150–190%, 103–132% and
+  150–184% instead of 115–145%, 84–111% and 113–142%. Which reading is
+  right cannot be told without timing the second game itself on the
+  Saturn; neither has been measured.
+- **Cold figures.** The empty region is measured warm only, so each cold
+  run is charged a few cache misses of the harness itself: perhaps 6–13%
+  of the native cold time and 2–3% of the translated, so the cold ratio of
+  3.9 is slightly understated.
+- **Unverified.** That the translated candidate never falls back to an
+  interpreter step on the Saturn (transfer timing) is shown on the host
+  with exact timing only; there is no counter in the image.
+
 ## What this does not cover
 
 - **Console hardware.** Mednafen only; EXP-0035 found the console about 2%

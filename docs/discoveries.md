@@ -472,3 +472,13 @@ a native routine must reproduce every register. A 68000 long is only
 word-aligned, so native code must not use 32-bit loads on the SH-2. See
 [EXP-0043](../research/experiments/EXP-0043/README.md).
 
+## D-041 — Native routines cost a fifth of the translated code on the SH-2
+
+**Mednafen 1.32.1, full cache mode, second game.** One busy frame's 83
+calls to five native routines (3,489 68000 instructions) take 18.1 SH-2
+cycles per 68000 instruction cold and 9.3 warm; the translator's code for
+the same calls takes 71.0 and 55.3. Keeping the 68000's condition codes
+costs the natives 16–18% of their time. The figure omits the hook's table
+lookup. Not measured on the console. See
+[EXP-0044](../research/experiments/EXP-0044/README.md).
+

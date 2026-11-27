@@ -103,5 +103,8 @@ work RAM and installed by entry address, each checked against the Mega
 Drive runtime; code not yet rewritten keeps running on that runtime. [EXP-0043](research/experiments/EXP-0043/README.md) made five of the
 second game's sprite routines native on the host: equal to the original on
 about 4,000 captured calls each and over the 9,300-frame route, removing
-33–42% of the interpreted instructions per frame. Next: their SH-2 cost in
-Mednafen (EXP-0044, in progress), then the rest of the top twelve routines.
+33–42% of the interpreted instructions per frame. [EXP-0044](research/experiments/EXP-0044/README.md) timed them in Mednafen:
+9.3 SH-2 cycles per 68000 instruction warm and 18.1 cold, against 55.3 and
+71.0 for the translated code. Next: more routines (EXP-0045 and EXP-0046,
+in progress), native calls from translated code, and a Saturn build of the
+second game so that frame cost is measured rather than projected.
