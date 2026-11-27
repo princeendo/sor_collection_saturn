@@ -48,11 +48,16 @@
 #include "m68k.h"
 
 uint32_t sor2_00eddc_move_in_area(m68k_t *cpu);
+uint32_t sor2_00f234_pick_target(m68k_t *cpu);
+uint32_t sor2_00f342_pick_target_strict(m68k_t *cpu);
 uint32_t sor2_020d0e_build_sprites(m68k_t *cpu);
 uint32_t sor2_020df4_animate(m68k_t *cpu);
 uint32_t sor2_021dd8_marker_sprite(m68k_t *cpu);
 uint32_t sor2_021e98_effect_sprite(m68k_t *cpu);
 uint32_t sor2_021f6a_sort_draw_order(m68k_t *cpu);
+
+/* $00F234 and $00F342's shared code (sor2_00f234.c). */
+uint32_t sor2_nearest_player(m68k_t *cpu, bool strict);
 
 extern const m68k_native_entry_t sor2_natives[];
 extern const uint32_t sor2_native_count;

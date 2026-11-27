@@ -6,6 +6,8 @@
 
 const m68k_native_entry_t sor2_natives[] = {
     { 0x00EDDCu, sor2_00eddc_move_in_area },
+    { 0x00F234u, sor2_00f234_pick_target },
+    { 0x00F342u, sor2_00f342_pick_target_strict },
     { 0x020D0Eu, sor2_020d0e_build_sprites },
     { 0x020DF4u, sor2_020df4_animate },
     { 0x021DD8u, sor2_021dd8_marker_sprite },
