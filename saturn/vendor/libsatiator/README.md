@@ -120,5 +120,17 @@ gets longer) that is at most 4.77 million polls per second.
 - Each wait has its own count, so a card that answers some commands and then
   stops can take the bound once per command. That is still finite.
 
-**Not verified.** The change has been read and compiled for syntax only
-(`clang -fsyntax-only` on the host). It has not been built for the SH-2 or run.
+**Not verified on a Satiator.** The change was first read and compiled for
+syntax only (`clang -fsyntax-only` on the host).
+
+**Task 12b: built for the SH-2 with no further change.** The images build it
+with Yaul 1.0.0's GCC 11.2.0 through `saturn/card/satiator_os.c`, which
+`#include`s this `satiator.c` unchanged under `#pragma GCC optimize ("Os")`
+(the benchmark's High WRAM is tight). At `-O2` it compiled with one warning,
+`-Warray-bounds` at line 144 (`buffer_xfer` reading the 2-byte literal `"."`
+of `s_getcwd` as a 32-bit word); `s_getcwd` is not called. In Mednafen 1.32.1,
+with no Satiator, `s_mode(s_api)` returns -1 after about 42 emulated seconds
+(default cache mode; about 44 s in full cache mode), so each expired presence
+wait costs about 21 s there, about 2.2 million polls per second
+([EXP-0035 card.md](../../../research/experiments/EXP-0035/card.md)).
+Nothing has run on a Satiator.

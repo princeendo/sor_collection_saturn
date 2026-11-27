@@ -160,7 +160,12 @@ sources were read only.
   that a console or emulator without a Satiator returns an error instead of
   waiting for ever. The arithmetic, the flag's behaviour and the assumption
   behind the short bound are in the vendor README. Used by
-  `saturn/card/card_write.c`.
+  `saturn/card/card_write.c`. Task 12b built it for the SH-2 (Yaul 1.0.0, GCC
+  11.2.0) with no further change: the images compile it through
+  `saturn/card/satiator_os.c`, which includes the vendored file unchanged
+  under `#pragma GCC optimize ("Os")` to save High WRAM. The probe and the
+  `BENCH_CARD=1` images run its no-card path in Mednafen
+  ([EXP-0035 card.md](../research/experiments/EXP-0035/card.md)).
 - [satiator-menu](https://github.com/satiator/satiator-menu/tree/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0)
   at revision `75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0`,
   [MPL-2.0](https://github.com/satiator/satiator-menu/blob/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0/COPYING).

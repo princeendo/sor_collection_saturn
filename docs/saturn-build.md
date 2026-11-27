@@ -176,6 +176,43 @@ from a `0x5A` fill made early in `main` down to `0x06002000`. Chaos builds
 add `CHAOS <n>` to that line
 ([EXP-0041](../research/experiments/EXP-0041/README.md)).
 
+`BENCH_CARD=1` writes the route benchmark's results to the Satiator's SD
+card. After the report has been drawn and shown for two VBlanks, with the
+sound and the sampler stopped, the image writes `SORBnnnn.TXT` (the first
+free number from 0001) and prints one more line: `CARD SORB0001.TXT <bytes>
+OK FW<n>`, `CARD NONE` (no Satiator), or `CARD <step> <code> <detail>`. The
+file holds a first line `SORB1 <image name> <flags>` (`IMAGE_NAME`, default
+`bench`, and the switches that are on), the report's lines as drawn, one
+`F <frame> <step> <convert> <vblanks>` line per frame (the last pass of the
+cache matrix), with `BENCH_SAMPLE` one `H <address> <count>` line per
+non-empty bucket, `TRUNCATED` if the 64 KiB buffer (Low WRAM `0x00240000`)
+ran out, and a CRC-32 end line. `python -m tools.saturn.card_result FILE`
+checks it and prints the window table. It needs `PORT_BENCH` and cannot be
+combined with `BENCH_DUMP`; nothing writes backup RAM. With it unset no card
+code is compiled and the images are byte-identical to those before it. The
+switch to the card's file API ends disc emulation, so it runs only at the
+end. In an emulator, which has no Satiator, `CARD NONE` appears 43 to 45
+emulated seconds after the report
+([EXP-0035](../research/experiments/EXP-0035/card.md)).
+
+## Satiator card probe
+
+```sh
+./saturn/card_probe/build.sh
+```
+
+This builds `saturn-card-probe` from tracked source only (no cartridge
+data), with the Satiator `MODE1/2352` BIN/CUE under `satiator/`. The image
+writes one file, `SORPnnnn.TXT`: the line `SORP1 card-probe <commit>`, 40,960
+bytes of a fixed pattern and a CRC-32 end line. It shows each step as it goes
+(`MODE`, `OPEN <name>`, `WRITE <bytes>`, `CLOSE`) and ends on
+`OK <name> FW <n>` or the failing step with its code and detail
+(`NONE -1 -1` without a Satiator). Check a file copied off the card with
+`python -m tools.saturn.card_result --probe FILE`. Both images use
+`saturn/card/` over the vendored
+[libsatiator](../saturn/vendor/libsatiator/README.md)
+([EXP-0035](../research/experiments/EXP-0035/card.md)).
+
 ## Full-frame WRAM profiling
 
 `./saturn/port/build.sh --profile-wram path/to/synthetic-rom.gen` builds
