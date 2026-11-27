@@ -277,6 +277,32 @@ five-entry image) puts the guest music driver at about 1,190 ticks and the
 Stage 1 gameplay update at about 3,270 in the street; neither was
 re-timed on the 22-entry image.
 
+### The audit's spans on the 22-entry image
+
+The [phase audit](phase-audit.md)'s timers were applied to a `git archive`
+of main at `db40044` (its patch places the translator hunk by line number,
+which no longer fits; the seven lines were moved to follow
+`body.append(f"blk_{block.entry_pc:06x}:")` in `build_regions`) and the
+image built and run as the others (`SOR2-T2S-NAT22-PHASE`,
+`CHK 900 BAD 0`, work RAM `2846AD1A`). Full cache mode, ticks per frame
+over 600 frames; the audit's five-entry figures in brackets:
+
+| Window | Step | Gameplay update `$007666`–`$0076B0` | Music driver `$040000`–`$0007A0` | Conversion | VBlanks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2401–3000 | 4985 (6413) | 2047 (3273) | 1203 (1192) | 696 | 998 |
+| 6001–6600 | 3562 (4305) | 822 (1362) | 1136 (1124) | 141 | 661 |
+| 8401–9000 | 4934 (6320) | 1974 (3156) | 1238 (1228) | 503 | 955 |
+
+The sprite pass and the six-object group could not be timed this way:
+their start marks sit on entries that are native now (no translated
+block). The 17 added entries took 1,180–1,230 ticks out of the busy
+windows' gameplay update. The music driver is untouched and is now the
+largest single span, about a third of a frame in every window. In the
+street the step is 2,047 gameplay + 1,203 music + about 1,735 of
+everything else (sprite pass, VBlank handler and VDP work, waiting).
+**Confirmed, Saturn emulator**, one run; the timers add 18–43 ticks to the
+step according to the audit.
+
 ## What did and did not work
 
 - **Sound:** the port's sound path runs unchanged (the sound CPU started,
