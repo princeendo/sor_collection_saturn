@@ -19,6 +19,9 @@
 #   REPLAY_EVERY (default 1) and REPLAY_MAX (default 256) set the capture
 #   spacing and count; each capture is about 64 KiB. REPLAY_RANDOM=1 makes
 #   the gaps pseudo-random around REPLAY_EVERY (replay_capture.c).
+#   REPLAY_POKE changes every capture's work RAM before both runs, to take
+#   paths the route did not (for example "FC42=0004 a2+49|=20"; the format
+#   is in replay_run.c).
 # Exit 0 when every candidate gives its expected result.
 set -eu
 
@@ -36,14 +39,14 @@ default_route="$default_route 180:R 120:RB 30:R 30:RB 30:R 30:RB 30:R 30:RB 30:R
 route=${ROUTE:-$default_route}
 candidates=${CANDIDATES:-aot fault}
 srcs="src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
-native_srcs="src/native/sor2/sor2_natives.c src/native/sor2/sor2_020d0e.c src/native/sor2/sor2_020df4.c"
-native_srcs="$native_srcs src/native/sor2/sor2_021dd8.c src/native/sor2/sor2_021e98.c src/native/sor2/sor2_021f6a.c"
 cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt -Itools/mdrt"
 # NAT_CHECK_ALIGN: every native memory access is checked as a strict
 # big-endian target needs it (src/native/native.h); a miss traps.
 native_flags="-DREPLAY_NO_AOT -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN -Isrc/native"
 
 cd "$repo_dir"
+# Every native routine of the second game (src/native/sor2).
+native_srcs=$(echo src/native/sor2/*.c)
 # shellcheck disable=SC2086
 clang $cflags -DMDRT_TRACE_HOOK tools/mdrt/replay_capture.c $srcs -o "$out_dir/capture"
 for kind in $candidates; do

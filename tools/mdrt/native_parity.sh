@@ -58,11 +58,11 @@ if [ -z "${ROUTE-}" ]; then
     done
 fi
 srcs="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
-native_srcs="src/native/sor2/sor2_natives.c src/native/sor2/sor2_020d0e.c src/native/sor2/sor2_020df4.c"
-native_srcs="$native_srcs src/native/sor2/sor2_021dd8.c src/native/sor2/sor2_021e98.c src/native/sor2/sor2_021f6a.c"
 cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
 
 cd "$repo_dir"
+# Every native routine of the second game (src/native/sor2).
+native_srcs=$(echo src/native/sor2/*.c)
 # shellcheck disable=SC2086
 clang $cflags $srcs -o "$out_dir/interp"
 if [ -n "${AOT_C-}" ]; then

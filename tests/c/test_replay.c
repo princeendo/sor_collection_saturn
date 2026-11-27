@@ -112,12 +112,31 @@ static void test_compare(void) {
     assert(replay_compare(&g_ref, &g_got) == 2u);
 }
 
+static void test_poke(void) {
+    memset(&g_in, 0, sizeof(g_in));
+    g_in.a[2] = 0xFFFF1000u;
+    g_in.wram[0x1049u] = 0x41u;
+    assert(replay_poke("FC42=0004 a2+49|=20 a2+40=12345678 E0=AB", &g_in) == 4);
+    assert(g_in.wram[0xFC42u] == 0x00u && g_in.wram[0xFC43u] == 0x04u);
+    assert(g_in.wram[0x1049u] == 0x61u);
+    assert(g_in.wram[0x1040u] == 0x12u && g_in.wram[0x1043u] == 0x78u);
+    assert(g_in.wram[0x00E0u] == 0xABu);
+    /* A malformed list changes nothing. */
+    assert(replay_poke("FC40=0001 FC42=004", &g_in) == -1);
+    assert(replay_poke("FC40=0001 FC42", &g_in) == -1);
+    assert(g_in.wram[0xFC41u] == 0x00u);
+    g_in.a[3] = 0x00001000u;
+    assert(replay_poke("a3+0=01", &g_in) == -1);
+    assert(replay_poke("", &g_in) == 0);
+}
+
 int main(void) {
     test_increment_word();
     test_mmio_write_logged();
     test_mmio_read_unsupported();
     test_no_return_unsupported();
     test_compare();
+    test_poke();
     puts("test_replay: ok");
     return 0;
 }

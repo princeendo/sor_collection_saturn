@@ -168,6 +168,83 @@ unsigned replay_compare(const replay_result_t *ref, const replay_result_t *got) 
     return mask;
 }
 
+/*
+ * Pokes (EXP-0046): changes applied to every capture before the reference
+ * and the candidate run it, to take paths the route never took. A list of
+ * specs separated by spaces, each `[aN+]HEX=VALUE` (store) or
+ * `[aN+]HEX|=VALUE` (OR): work RAM at offset HEX (its low 16 bits), or at
+ * HEX past the capture's register AN, which must point into work RAM; VALUE
+ * is hex and its digit count sets the size (2 byte, 4 word, 8 long), stored
+ * big-endian. Returns the number of pokes applied, or -1 for a malformed
+ * list (nothing is changed then).
+ */
+static int replay_hex(const char **s, uint32_t *out, unsigned *digits) {
+    uint32_t v = 0u;
+    unsigned n = 0u;
+    for (;; (*s)++, n++) {
+        const char c = **s;
+        unsigned d;
+        if (c >= '0' && c <= '9') d = (unsigned)(c - '0');
+        else if (c >= 'a' && c <= 'f') d = (unsigned)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') d = (unsigned)(c - 'A' + 10);
+        else break;
+        if (n == 8u) return -1;
+        v = (v << 4) | d;
+    }
+    *out = v;
+    *digits = n;
+    return n != 0u ? 0 : -1;
+}
+
+static int replay_poke_pass(const char *spec, replay_state_t *st, bool apply) {
+    int count = 0;
+    const char *s = spec;
+    while (*s != '\0') {
+        if (*s == ' ') {
+            s++;
+            continue;
+        }
+        uint32_t base = 0u;
+        if ((s[0] == 'a' || s[0] == 'A') && s[1] >= '0' && s[1] <= '7' && s[2] == '+') {
+            base = st->a[s[1] - '0'];
+            s += 3;
+        }
+        uint32_t offset;
+        uint32_t value;
+        unsigned digits;
+        if (replay_hex(&s, &offset, &digits) != 0) return -1;
+        bool or_mode = false;
+        if (s[0] == '|' && s[1] == '=') {
+            or_mode = true;
+            s += 2;
+        } else if (s[0] == '=') {
+            s += 1;
+        } else {
+            return -1;
+        }
+        if (replay_hex(&s, &value, &digits) != 0) return -1;
+        if (digits != 2u && digits != 4u && digits != 8u) return -1;
+        if (*s != '\0' && *s != ' ') return -1;
+        const uint32_t addr = base + offset;
+        if (!replay_in_wram(addr) && base != 0u) return -1;
+        if (apply) {
+            const unsigned size = digits / 2u;
+            for (unsigned i = 0u; i < size; i++) {
+                const uint32_t at = (addr + i) & 0xFFFFu;
+                const uint8_t byte = (uint8_t)(value >> (8u * (size - 1u - i)));
+                st->wram[at] = or_mode ? (uint8_t)(st->wram[at] | byte) : byte;
+            }
+        }
+        count++;
+    }
+    return count;
+}
+
+static int replay_poke(const char *spec, replay_state_t *st) {
+    if (replay_poke_pass(spec, st, false) < 0) return -1;
+    return replay_poke_pass(spec, st, true);
+}
+
 #ifndef REPLAY_NO_MAIN
 #include <stdio.h>
 #include <stdlib.h>
@@ -339,7 +416,17 @@ int main(int argc, char **argv) {
     uint64_t cycles_abs_error = 0u;
     uint64_t cycles_max_error = 0u;
     uint64_t ref_insn_cycles = 0u;
+    const char *pokes = getenv("REPLAY_POKE");
+    if (pokes != NULL && *pokes != '\0') {
+        printf("pokes %s\n", pokes);
+    }
     while ((got_bytes = fread(&in, 1, sizeof(in), caps)) == sizeof(in)) {
+        if (pokes != NULL && replay_poke(pokes, &in) < 0) {
+            fprintf(stderr, "REPLAY_POKE: malformed list: %s\n", pokes);
+            fclose(caps);
+            free(rom);
+            return 2;
+        }
         if (in.frame < first_frame) first_frame = in.frame;
         if (in.frame > last_frame) last_frame = in.frame;
         if (in.frame >= 2400u && in.frame <= 3600u) in_busy[0]++;
