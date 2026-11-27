@@ -55,6 +55,8 @@ uint32_t sor2_00f342_pick_target_strict(m68k_t *cpu);
 
 uint32_t sor2_001af2_draw_text_at(m68k_t *cpu);
 uint32_t sor2_001afc_draw_text(m68k_t *cpu);
+uint32_t sor2_004b18_find_touching(m68k_t *cpu);
+uint32_t sor2_0053ea_depth_overlap(m68k_t *cpu);
 uint32_t sor2_00b558_start_prompt(m68k_t *cpu);
 uint32_t sor2_020bdc_object_pass(m68k_t *cpu);
 uint32_t sor2_020d0e_build_sprites(m68k_t *cpu);
