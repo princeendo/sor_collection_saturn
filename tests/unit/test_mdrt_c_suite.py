@@ -39,6 +39,9 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
         ("tests/c/test_replay.c", ("src/mdrt/m68k.c",)),
         ("tests/c/test_hwcost_format.c", ("saturn/hwcost/rows.c",)),
         ("tests/c/test_sampler_index.c", ()),
+
+        ("tests/c/test_card_text.c", ("saturn/card/card_text.c",)),
+        ("tests/c/test_card_write.c", ("saturn/card/card_write.c", "saturn/card/card_text.c")),
     ],
 )
 def test_mdrt_c_unit_suites_compile_and_pass(

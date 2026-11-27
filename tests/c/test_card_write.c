@@ -1,0 +1,329 @@
+/*
+ * Host tests for card_write_new's logic against a fake of the Satiator
+ * library's calls (EXP-0035, Task 12). The real library is not compiled here.
+ */
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "../../saturn/card/card_write.h"
+#include "../../saturn/vendor/libsatiator/satiator.h"
+
+/* ---- the fake library ---- */
+
+enum { MAX_PIECES = 64, MAX_EXIST = 16 };
+
+static struct {
+    int mode_result;
+    int mode_calls;
+    int open_calls;
+    char last_open_name[32];
+    int last_open_flags;
+    int exist_count;                /* names SORBnnnn.TXT for n <= exist_count exist */
+    int always_exist;               /* every name exists */
+    int open_error;                 /* returned for a name that does not exist, if < 0 */
+    int handle;
+    int write_calls;
+    int piece_len[MAX_PIECES];
+    uint8_t written[200000];
+    uint32_t written_size;
+    int fail_write_at;              /* 1-based index of the write that misbehaves, 0 = none */
+    int fail_write_result;
+    int sync_result;
+    int sync_calls;
+    int close_result;
+    int close_calls;
+    int fd_closed_with;
+    int fw_result;
+    const char *fw_text;
+    int order_ok;                   /* mode, open, writes, sync, close in order */
+    int stage;
+} fake;
+
+static void fake_reset(void) {
+    memset(&fake, 0, sizeof(fake));
+    fake.handle = 3;
+    fake.fw_result = -1;
+    fake.order_ok = 1;
+}
+
+int s_mode(enum satiator_mode mode) {
+    assert(mode == s_api);
+    fake.mode_calls++;
+    if (fake.stage != 0) {
+        fake.order_ok = 0;
+    }
+    fake.stage = 1;
+    return fake.mode_result;
+}
+
+int s_open(const char *filename, int flags) {
+    fake.open_calls++;
+    assert(strlen(filename) < sizeof(fake.last_open_name));
+    strcpy(fake.last_open_name, filename);
+    fake.last_open_flags = flags;
+    if (fake.stage < 1) {
+        fake.order_ok = 0;
+    }
+    int n = 0;
+    if (strlen(filename) == 12u) {
+        for (int i = 4; i < 8; i++) {
+            n = n * 10 + (filename[i] - '0');
+        }
+    }
+    if (fake.always_exist || n <= fake.exist_count) {
+        return -FR_EXIST;
+    }
+    if (fake.open_error < 0) {
+        return fake.open_error;
+    }
+    fake.stage = 2;
+    return fake.handle;
+}
+
+int s_write(int fd, const void *buf, int len) {
+    assert(fd == fake.handle);
+    assert(len >= 0 && len <= S_MAXBUF);
+    if (fake.stage != 2) {
+        fake.order_ok = 0;
+    }
+    assert(fake.write_calls < MAX_PIECES);
+    fake.piece_len[fake.write_calls] = len;
+    fake.write_calls++;
+    if (fake.fail_write_at == fake.write_calls) {
+        return fake.fail_write_result;
+    }
+    assert(fake.written_size + (uint32_t)len <= sizeof(fake.written));
+    memcpy(fake.written + fake.written_size, buf, (size_t)len);
+    fake.written_size += (uint32_t)len;
+    return len;
+}
+
+int s_sync(int fd) {
+    assert(fd == fake.handle);
+    fake.sync_calls++;
+    if (fake.stage != 2) {
+        fake.order_ok = 0;
+    }
+    fake.stage = 3;
+    return fake.sync_result;
+}
+
+int s_close(int fd) {
+    fake.close_calls++;
+    fake.fd_closed_with = fd;
+    if (fake.stage < 2) {
+        fake.order_ok = 0;
+    }
+    fake.stage = 4;
+    return fake.close_result;
+}
+
+int s_get_fw_version(char *buf, int buflen) {
+    if (fake.fw_result < 0) {
+        return fake.fw_result;
+    }
+    assert((int)strlen(fake.fw_text) < buflen);
+    strcpy(buf, fake.fw_text);
+    return fake.fw_result;
+}
+
+/* ---- tests ---- */
+
+static uint8_t data[6000];
+
+static void fill_data(void) {
+    for (unsigned i = 0; i < sizeof(data); i++) {
+        data[i] = (uint8_t)(i * 13u + 5u);
+    }
+}
+
+static void test_no_card(void) {
+    fake_reset();
+    fake.mode_result = -1;
+    char name[13] = "untouched";
+    int detail = 99;
+    assert(card_write_new("SORB", data, 100, name, &detail) == CARD_NONE);
+    assert(detail == -1);
+    assert(fake.open_calls == 0 && fake.write_calls == 0 && fake.close_calls == 0);
+    assert(strcmp(name, "untouched") == 0);
+}
+
+static void test_success_chunks(void) {
+    fake_reset();
+    fake.fw_result = 3;
+    fake.fw_text = "v71";
+    char name[13];
+    int detail = 0;
+    assert(card_write_new("SORB", data, 5000, name, &detail) == CARD_OK);
+    assert(strcmp(name, "SORB0001.TXT") == 0);
+    assert(strcmp(fake.last_open_name, "SORB0001.TXT") == 0);
+    assert(fake.last_open_flags == (FA_WRITE | FA_CREATE_NEW));
+    assert(fake.write_calls == 3);
+    assert(fake.piece_len[0] == 2048 && fake.piece_len[1] == 2048 && fake.piece_len[2] == 904);
+    assert(fake.written_size == 5000u && memcmp(fake.written, data, 5000) == 0);
+    assert(fake.sync_calls == 1 && fake.close_calls == 1 && fake.fd_closed_with == fake.handle);
+    assert(fake.order_ok);
+    assert(detail == 71);
+}
+
+static void test_exact_multiple_and_empty(void) {
+    fake_reset();
+    char name[13];
+    int detail = -1;
+    assert(card_write_new("SORP", data, 4096, name, &detail) == CARD_OK);
+    assert(strcmp(name, "SORP0001.TXT") == 0);
+    assert(fake.write_calls == 2 && fake.piece_len[0] == 2048 && fake.piece_len[1] == 2048);
+    assert(detail == 0); /* the firmware version could not be read */
+
+    fake_reset();
+    assert(card_write_new("SORB", data, 0, name, &detail) == CARD_OK);
+    assert(fake.write_calls == 0 && fake.close_calls == 1);
+}
+
+static void test_fw_version_parsing(void) {
+    char name[13];
+    int detail;
+
+    fake_reset();
+    fake.fw_result = 12;
+    fake.fw_text = "Satiator v71";
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(detail == 71);
+
+    fake_reset();
+    fake.fw_result = 4;
+    fake.fw_text = "none";
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(detail == 0);
+
+    fake_reset();
+    fake.fw_result = 0;
+    fake.fw_text = "";
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(detail == 0);
+
+    /* A huge number does not overflow into garbage. */
+    fake_reset();
+    fake.fw_result = 20;
+    fake.fw_text = "99999999999999999999";
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(detail >= 0);
+}
+
+static void test_name_stepping(void) {
+    fake_reset();
+    fake.exist_count = 3;
+    char name[13];
+    int detail = 0;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(strcmp(name, "SORB0004.TXT") == 0);
+    assert(fake.open_calls == 4);
+    assert(fake.mode_calls == 1);
+}
+
+static void test_all_names_exist(void) {
+    fake_reset();
+    fake.always_exist = 1;
+    char name[13];
+    int detail = 0;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OPEN);
+    assert(detail == -FR_EXIST);
+    assert(fake.open_calls == 9999);
+    assert(strcmp(fake.last_open_name, "SORB9999.TXT") == 0);
+    assert(fake.write_calls == 0 && fake.close_calls == 0);
+}
+
+static void test_last_free_name(void) {
+    fake_reset();
+    fake.exist_count = 9998;
+    char name[13];
+    int detail = 0;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(strcmp(name, "SORB9999.TXT") == 0);
+    assert(fake.open_calls == 9999);
+}
+
+static void test_open_error_stops(void) {
+    fake_reset();
+    fake.open_error = -FR_DENIED;
+    char name[13];
+    int detail = 0;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OPEN);
+    assert(detail == -FR_DENIED);
+    assert(fake.open_calls == 1);
+    assert(fake.write_calls == 0);
+
+    /* A timeout code from the library is passed through. */
+    fake_reset();
+    fake.open_error = -100;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OPEN);
+    assert(detail == -100);
+}
+
+static void test_short_write_stops(void) {
+    fake_reset();
+    fake.fail_write_at = 2;
+    fake.fail_write_result = 1000;
+    char name[13];
+    int detail = 0;
+    assert(card_write_new("SORB", data, 6000, name, &detail) == CARD_WRITE);
+    assert(detail == 1000);
+    assert(fake.write_calls == 2);
+    assert(fake.close_calls == 1); /* the handle is released */
+}
+
+static void test_failed_write_stops(void) {
+    fake_reset();
+    fake.fail_write_at = 1;
+    fake.fail_write_result = -FR_DISK_ERR;
+    char name[13];
+    int detail = 0;
+    assert(card_write_new("SORB", data, 6000, name, &detail) == CARD_WRITE);
+    assert(detail == -FR_DISK_ERR);
+    assert(fake.write_calls == 1);
+    assert(fake.sync_calls == 0);
+    assert(fake.close_calls == 1);
+}
+
+static void test_sync_and_close_failures(void) {
+    char name[13];
+    int detail = 0;
+
+    fake_reset();
+    fake.sync_result = -FR_DISK_ERR;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_CLOSE);
+    assert(detail == -FR_DISK_ERR);
+    assert(fake.close_calls == 1); /* still closed */
+
+    fake_reset();
+    fake.close_result = -FR_INVALID_OBJECT;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_CLOSE);
+    assert(detail == -FR_INVALID_OBJECT);
+}
+
+static void test_null_detail(void) {
+    fake_reset();
+    char name[13];
+    assert(card_write_new("SORB", data, 10, name, NULL) == CARD_OK);
+    fake_reset();
+    fake.mode_result = -1;
+    assert(card_write_new("SORB", data, 10, name, NULL) == CARD_NONE);
+}
+
+int main(void) {
+    fill_data();
+    test_no_card();
+    test_success_chunks();
+    test_exact_multiple_and_empty();
+    test_fw_version_parsing();
+    test_name_stepping();
+    test_all_names_exist();
+    test_last_free_name();
+    test_open_error_stops();
+    test_short_write_stops();
+    test_failed_write_stops();
+    test_sync_and_close_failures();
+    test_null_detail();
+    return 0;
+}

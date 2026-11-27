@@ -1,0 +1,30 @@
+/*
+ * Write a results file to the Satiator's SD card (EXP-0035, Task 12), over the
+ * vendored libsatiator (saturn/vendor/libsatiator). The logic compiles on the
+ * host against a fake of the library's calls (tests/c/test_card_write.c).
+ */
+#ifndef CARD_WRITE_H
+#define CARD_WRITE_H
+
+#include <stdint.h>
+
+enum { CARD_OK = 0, CARD_NONE = -1, CARD_OPEN = -2, CARD_WRITE = -3, CARD_CLOSE = -4 };
+
+/*
+ * Write a new file PREFIXnnnn.TXT, stepping nnnn from 0001 while the name
+ * exists (CARD_OPEN with -FR_EXIST after 9999). Data goes out in pieces of at
+ * most 2048 bytes, stopping at the first short or failed write; then the file
+ * is synced and closed. Call only after the final screen is shown: disc
+ * emulation ends and the disc must not be read again. It calls nothing that
+ * needs interrupts enabled (the library masks them inside each command).
+ *
+ * Returns a CARD_ code. out_name receives the name once a file is open.
+ * *detail (may be NULL) receives, on failure, the library's code of the
+ * failing call: negative for an error (-100 means a wait timed out), or the
+ * byte count of a short write; and on success the firmware version number
+ * (the first number in the library's version text), or 0 if it cannot be read.
+ */
+int card_write_new(const char prefix[4], const void *data, uint32_t size, char out_name[13],
+                   int *detail);
+
+#endif

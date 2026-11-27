@@ -131,16 +131,25 @@ tested executable hashes and build commands.
   [SCSP slot register map](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p04_11.htm)
   and [master mixer documentation](https://www.infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_30.htm).
 
-## Satiator sources read (not included)
+## Satiator sources
 
 Read through the web for [EXP-0040](../research/experiments/EXP-0040/README.md).
-No code from these is in the repository.
+Only libsatiator's two files are included in the repository (below); the other
+sources were read only.
 
 - [libsatiator](https://github.com/satiator/libsatiator/tree/36199689204cf5cf3c53344888be606d05828789)
   at revision `36199689204cf5cf3c53344888be606d05828789`, `satiator.c` and
   `satiator.h`. Public domain, stated in each file's header; the repository
-  has no license file. The Saturn-side client of the card's file API. A test
-  image would include these two files only after Colin approves.
+  has no license file. The Saturn-side client of the card's file API. **Included**
+  with Colin's approval, in `saturn/vendor/libsatiator/` (see its
+  [README](../saturn/vendor/libsatiator/README.md)): `satiator.h` unchanged
+  (SHA-256 `23bfb70e8fe3de0a844845b33599894a437aca2723e4382b9d1355e29d4a951e`);
+  `satiator.c` from SHA-256
+  `7676e0b651592e6162cf380e58dc3240526523eff79bc7d6566c60d517d35138` with one
+  local change: every wait for a CD block flag is bounded (`SAT_WAIT_POLLS`
+  polls, then the call returns -100, and `s_mode` returns -1), so that a console
+  or emulator without a Satiator returns an error instead of waiting for ever.
+  Used by `saturn/card/card_write.c`.
 - [satiator-menu](https://github.com/satiator/satiator-menu/tree/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0)
   at revision `75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0`,
   [MPL-2.0](https://github.com/satiator/satiator-menu/blob/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0/COPYING).
