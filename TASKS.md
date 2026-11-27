@@ -141,3 +141,15 @@ Mednafen full-cache mode (82.9% Street, 59.3% quieter fight, 77.8% Alley;
 `3CE1334A` host/Saturn WRAM parity). Next: a physical Saturn console test,
 routes covering more of the game, and the third game.
 
+The first SoR2 console test ([EXP-0053](research/experiments/EXP-0053/README.md))
+ran on a physical Saturn (Satiator + 4 MiB RAM cart, images from `2c7ad78`):
+`SOR2-BENCH` matched all 900 work RAM checks (`3CE1334A`), `VDP2 MAPS 9C7EB20B`,
+and `TILES BAD 0`, with hardware `STEP/F` within `1.5%–2.1%` of Mednafen's
+full-cache model (`2,662 + 415 = 3,077 / 3,507` ticks in Street, `603` VBs).
+Playtesting `SOR2-PLAY` through Stage 1's Jack encounter hit severe off-route
+slowdown (non-AOT interpreter fallback and `$00B4CC`/`$00BD06`/enemy hand-backs)
+and silent PCM drums/voices (`md_dac.c` hardcoded to SoR1's `0x019B` Z80 table
+while SoR2 uses `0x01BF` + banked 68000 ROM samples, plus missing LFO in
+`ym_scsp.c`). Next: SoR2 local+banked PCM & LFO audio fix, full-Stage-1 AOT +
+native coverage (8-way moves, specials, Jack), and Slave SH-2 conversion offload.
+

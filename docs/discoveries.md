@@ -558,3 +558,22 @@ PARITY OK` / `PARITY OK` across `exact`, `transfer`, and `bulk`. Real-Saturn
 hardware cost remains **Hypothesis** pending console testing. See
 [EXP-0052](../research/experiments/EXP-0052/README.md).
 
+## D-047 — Physical Saturn hardware runs SoR2's 53 native routines within 2% of Mednafen full-cache speed, while off-route gameplay and SoR2 banked PCM expose the remaining gaps
+
+**Confirmed, Saturn hardware (`2c7ad78`, Satiator + 4 MiB extended RAM cartridge).**
+`SOR2-BENCH` reproduced `WRAM 3CE1334A`, `VDP2 MAPS 9C7EB20B`, `TILES BAD 0`, and
+`CHECKS 900 ALL OK`, proving 4 MiB extended RAM cart + Satiator operation on real
+hardware. Unlike SoR1's 736 KiB AOT build (`1.37×–1.61×` hardware penalty in
+`D-034`), SoR2's native C `STEP/F` ran within `1.5%–2.1%` of Mednafen full-cache
+(`2,662` vs `2,610` in Street; `2,580` vs `2,528` in Alley), while `CONV/F` was
+`1.39×–1.49×` higher (`415` vs `298` in Street). Free play on `SOR2-PLAY`
+through Stage 1's Jack fight revealed two structural blockers: (1) any code or
+player/enemy state outside the 9,300-frame `R/RB` route falls out of the
+6,000-insn AOT profile (`sor2_aot_profile_natives.txt`) and/or declines from
+`$00B4CC`/`$00BD06`/`$00DD8A` straight into the uncached C interpreter, and
+(2) `src/mdrt/md_dac.c` hardcodes SoR1's `0x019B` 9-sample Z80 table, whereas
+SoR2 uses table base `0x01BF` plus `$6000`-banked 68000 ROM PCM streams (`$85+`
+for drums, Axel voices, and enemy deaths), muting all PCM while `ym_scsp.c` also
+drops YM2612 LFO (`$22`/`$B4`). See
+[EXP-0053](../research/experiments/EXP-0053/README.md).
+
