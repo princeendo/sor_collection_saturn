@@ -146,10 +146,14 @@ sources were read only.
   (SHA-256 `23bfb70e8fe3de0a844845b33599894a437aca2723e4382b9d1355e29d4a951e`);
   `satiator.c` from SHA-256
   `7676e0b651592e6162cf380e58dc3240526523eff79bc7d6566c60d517d35138` with one
-  local change: every wait for a CD block flag is bounded (`SAT_WAIT_POLLS`
-  polls, then the call returns -100, and `s_mode` returns -1), so that a console
-  or emulator without a Satiator returns an error instead of waiting for ever.
-  Used by `saturn/card/card_write.c`.
+  local change: every wait for a CD block flag is bounded, with two bounds
+  (`SAT_WAIT_POLLS` = `0x40000000` polls, at least 225 s, for every wait except
+  those of `s_mode`; `SAT_WAIT_POLLS_PRESENCE` = `0x02D00000` polls, about 10 s,
+  for `s_mode`'s). On expiry a call returns -100 and `s_mode` returns -1, so
+  that a console or emulator without a Satiator returns an error instead of
+  waiting for ever. The arithmetic, the flag's behaviour and the assumption
+  behind the short bound are in the vendor README. Used by
+  `saturn/card/card_write.c`.
 - [satiator-menu](https://github.com/satiator/satiator-menu/tree/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0)
   at revision `75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0`,
   [MPL-2.0](https://github.com/satiator/satiator-menu/blob/75bf6e58cb801baeba9cf0159f6c7c73a8e0edb0/COPYING).

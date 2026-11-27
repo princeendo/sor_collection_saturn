@@ -131,6 +131,8 @@ static inline int buffer_xfer(void *buf, int len, int dir) {
     if (CDB_REG_CR1)  // error
         return -1;
 
+    if (sat_timed_out)
+        return -1;
     uint32_t polls = sat_wait_polls;
     while (!(CDB_REG_HIRQ & HIRQ_DRDY))
         if (!polls--) { sat_timed_out = 1; return -1; }

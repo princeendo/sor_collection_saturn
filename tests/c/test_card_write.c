@@ -44,6 +44,7 @@ static void fake_reset(void) {
     memset(&fake, 0, sizeof(fake));
     fake.handle = 3;
     fake.fw_result = -1;
+    fake.sync_result = 4242; /* the real call returns the file offset */
     fake.order_ok = 1;
 }
 
@@ -59,6 +60,7 @@ int s_mode(enum satiator_mode mode) {
 
 int s_open(const char *filename, int flags) {
     fake.open_calls++;
+    assert(((uintptr_t)filename & 3u) == 0u); /* the library reads words */
     assert(strlen(filename) < sizeof(fake.last_open_name));
     strcpy(fake.last_open_name, filename);
     fake.last_open_flags = flags;
@@ -84,6 +86,7 @@ int s_open(const char *filename, int flags) {
 int s_write(int fd, const void *buf, int len) {
     assert(fd == fake.handle);
     assert(len >= 0 && len <= S_MAXBUF);
+    assert(((uintptr_t)buf & 3u) == 0u);
     if (fake.stage != 2) {
         fake.order_ok = 0;
     }
@@ -123,6 +126,9 @@ int s_get_fw_version(char *buf, int buflen) {
     if (fake.fw_result < 0) {
         return fake.fw_result;
     }
+    /* The real call stores whole words: ceil(min(buflen - 1, length) / 4). */
+    assert(((uintptr_t)buf & 3u) == 0u && buflen % 4 == 0);
+    assert((((int)strlen(fake.fw_text) + 3) / 4) * 4 <= buflen);
     assert((int)strlen(fake.fw_text) < buflen);
     strcpy(buf, fake.fw_text);
     return fake.fw_result;
@@ -130,7 +136,7 @@ int s_get_fw_version(char *buf, int buflen) {
 
 /* ---- tests ---- */
 
-static uint8_t data[6000];
+static _Alignas(4) uint8_t data[6000];
 
 static void fill_data(void) {
     for (unsigned i = 0; i < sizeof(data); i++) {
@@ -163,6 +169,7 @@ static void test_success_chunks(void) {
     assert(fake.piece_len[0] == 2048 && fake.piece_len[1] == 2048 && fake.piece_len[2] == 904);
     assert(fake.written_size == 5000u && memcmp(fake.written, data, 5000) == 0);
     assert(fake.sync_calls == 1 && fake.close_calls == 1 && fake.fd_closed_with == fake.handle);
+    assert(fake.sync_result > 0); /* a positive offset from s_sync is success */
     assert(fake.order_ok);
     assert(detail == 71);
 }
@@ -302,6 +309,38 @@ static void test_sync_and_close_failures(void) {
     assert(detail == -FR_INVALID_OBJECT);
 }
 
+static void test_misaligned_data_is_refused(void) {
+    fake_reset();
+    char name[13] = "untouched";
+    int detail = 0;
+    assert(card_write_new("SORB", data + 1, 100, name, &detail) == CARD_ALIGN);
+    assert(detail == 1);
+    assert(card_write_new("SORB", data + 2, 100, name, &detail) == CARD_ALIGN);
+    assert(detail == 2);
+    assert(card_write_new("SORB", data + 3, 100, name, NULL) == CARD_ALIGN);
+    /* No card command is sent. */
+    assert(fake.mode_calls == 0 && fake.open_calls == 0 && fake.close_calls == 0);
+    assert(strcmp(name, "untouched") == 0);
+    /* An aligned address at an odd offset of pieces is fine. */
+    assert(card_write_new("SORB", data + 4, 100, name, &detail) == CARD_OK);
+}
+
+static void test_timed_out_version_read_is_unknown(void) {
+    char name[13];
+    int detail = -1;
+    /* A timed-out read returns -100: unknown. */
+    fake_reset();
+    fake.fw_result = -100;
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(detail == 0);
+    /* A length that does not fit the buffer is implausible: unknown. */
+    fake_reset();
+    fake.fw_result = 32;
+    fake.fw_text = "7";
+    assert(card_write_new("SORB", data, 10, name, &detail) == CARD_OK);
+    assert(detail == 0);
+}
+
 static void test_null_detail(void) {
     fake_reset();
     char name[13];
@@ -324,6 +363,8 @@ int main(void) {
     test_short_write_stops();
     test_failed_write_stops();
     test_sync_and_close_failures();
+    test_misaligned_data_is_refused();
+    test_timed_out_version_read_is_unknown();
     test_null_detail();
     return 0;
 }

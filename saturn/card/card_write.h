@@ -8,7 +8,14 @@
 
 #include <stdint.h>
 
-enum { CARD_OK = 0, CARD_NONE = -1, CARD_OPEN = -2, CARD_WRITE = -3, CARD_CLOSE = -4 };
+enum {
+    CARD_OK = 0,
+    CARD_NONE = -1,
+    CARD_OPEN = -2,
+    CARD_WRITE = -3,
+    CARD_CLOSE = -4,
+    CARD_ALIGN = -5
+};
 
 /*
  * Write a new file PREFIXnnnn.TXT, stepping nnnn from 0001 while the name
@@ -18,12 +25,18 @@ enum { CARD_OK = 0, CARD_NONE = -1, CARD_OPEN = -2, CARD_WRITE = -3, CARD_CLOSE 
  * emulation ends and the disc must not be read again. It calls nothing that
  * needs interrupts enabled (the library masks them inside each command).
  *
+ * `data` must be 4-byte aligned (CARD_ALIGN is returned, before any card
+ * command, if it is not): the library moves data in 32-bit words. It may also
+ * read up to 3 bytes past data + size, so the caller's buffer must have that
+ * much slack (round its size up to a multiple of 4).
+ *
  * Returns a CARD_ code. out_name receives the name once a file is open.
  * *detail (may be NULL) receives:
  *   CARD_OK:    the first decimal number in the firmware version text, or 0 if
  *               there is none or the text cannot be read;
  *   CARD_WRITE: the library's return of the failed write: a negative code, or
  *               the byte count of a short write;
+ *   CARD_ALIGN: the low two bits of the address of `data`;
  *   otherwise:  the negative code of the failing call (-1 from the mode switch
  *               means no Satiator; -100 means a wait timed out).
  */

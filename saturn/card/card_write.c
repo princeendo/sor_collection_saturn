@@ -6,7 +6,14 @@
 #include "../vendor/libsatiator/satiator.h"
 #include "card_text.h"
 
-enum { MAX_NAMES = 9999, FW_TEXT = 32 };
+/*
+ * The library moves buffers in 32-bit words: its buffers must be 4-aligned,
+ * and it reads (writes) up to 3 bytes past the length it is given. NAME_BUF
+ * holds the 13-byte name rounded up to a multiple of 4. FW_TEXT is a multiple
+ * of 4, and s_get_fw_version(text, FW_TEXT) stores at most FW_TEXT - 1 bytes
+ * plus a terminator in whole words, so it cannot write past text.
+ */
+enum { MAX_NAMES = 9999, NAME_BUF = 16, FW_TEXT = 32 };
 
 /* The first run of decimal digits in a version text, 0 if there is none. */
 static int
@@ -29,9 +36,11 @@ first_number(const char *text, int length)
 static int
 firmware_version(void)
 {
-    char text[FW_TEXT];
+    /* Zeroed first: a timed-out read leaves it as it was, so it cannot
+     * look like a version. Negative or implausible results mean "unknown". */
+    _Alignas(4) char text[FW_TEXT] = {0};
     const int length = s_get_fw_version(text, (int)sizeof(text));
-    return length > 0 ? first_number(text, length) : 0;
+    return length > 0 && length < FW_TEXT ? first_number(text, length) : 0;
 }
 
 int
@@ -44,13 +53,18 @@ card_write_new(const char prefix[4], const void *data, uint32_t size, char out_n
     }
     *detail = 0;
 
+    if (((uintptr_t)data & 3u) != 0u) {
+        *detail = (int)((uintptr_t)data & 3u);
+        return CARD_ALIGN;
+    }
+
     const int mode = s_mode(s_api);
     if (mode != 0) {
         *detail = mode;
         return CARD_NONE;
     }
 
-    char name[13];
+    _Alignas(4) char name[NAME_BUF] = {0};
     int fd = -FR_EXIST;
     for (unsigned n = 1; n <= MAX_NAMES && fd == -FR_EXIST; n++) {
         card_name(prefix, n, name);
