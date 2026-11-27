@@ -1132,8 +1132,9 @@ AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint
  * A BSR or JSR to a native routine (EXP-0047; the translator's --natives).
  * The interpreter's hook (native_call in m68k.c) runs inside the call
  * instruction; translated code calls the routine directly and charges the
- * same: the call's cycles, the routine's, 16 for the RTS and, in exact
- * timing, 2 for each bus refresh due inside that time. No push, no jump.
+ * same: the call's cycles, the routine's, the bus time it moved forward
+ * (io_cycles), 16 for the RTS and, in exact timing, 2 for each bus refresh
+ * due inside that time. No push, no jump.
  *
  * The CPU is made current first, as the interpreter has it at that point:
  * PC after the call, the time at the call's start in cycles (io_cycles 0),
@@ -1161,11 +1162,18 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
     cpu->aot_insn_index = 0u; /* the interpreter's bus requests see none */
 #endif
     cpu->native_calls_total++;
+    /*
+     * As exec_one around the call: io_cycles holds the bus time the routine
+     * moves forward (nat_spend, wait states, halts), charged after it with
+     * the routine's own time, and both start at 0.
+     */
+    cpu->io_cycles = 0u;
+    cpu->io_halt_cycles = 0u;
+    const uint64_t start = cpu->cycles;
     const uint32_t total = call_cyc + fn(cpu) + 16u;
 #if AOT_TIMING == 0
     if (cpu->refresh_period != 0u) {
-        const uint64_t start = cpu->cycles + cpu->io_cycles;
-        uint64_t end = start + total;
+        uint64_t end = cpu->cycles + cpu->io_cycles + total;
         while (cpu->refresh_at < end) {
             const uint64_t at = cpu->refresh_at > start ? cpu->refresh_at : start;
             cpu->refresh_at = at + cpu->refresh_period;
@@ -1178,8 +1186,13 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
     cpu->between_test_points = false; /* the call is a test point */
 #endif
     if (!cpu->faulted) {
-        cpu->cycles += total;
+        cpu->cycles += cpu->io_cycles + total;
     }
+    cpu->io_cycles = 0u;
+    cpu->io_halt_cycles = 0u;
+#if AOT_TIMING != 0
+    (void)start;
+#endif
 }
 
 /*

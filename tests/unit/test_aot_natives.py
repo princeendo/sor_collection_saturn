@@ -541,12 +541,14 @@ uint32_t nat_a(m68k_t *cpu) {
 
 /* Bus requests during the call: every second call ends the run, every
  * other pair raises an interrupt request (the instruction it notes is the
- * call's). It also leaves the CPU marked between test points, as a routine
- * that stepped 68000 code up to a plain instruction would; the call is a
- * test point all the same. */
+ * call's). It moves the bus time forward before them (nat_spend in
+ * native.h: the hook charges it with the routine's time). It also leaves
+ * the CPU marked between test points, as a routine that stepped 68000 code
+ * up to a plain instruction would; the call is a test point all the same. */
 uint32_t nat_c(m68k_t *cpu) {
     see(cpu);
     const uint32_t k = g_calls[g_side]++;
+    cpu->io_cycles += 6u + (k & 7u) * 4u;
     cpu->between_test_points = true;
     if ((k & 1u) != 0u) cpu->run_break = true;
     if ((k & 2u) != 0u) {
@@ -716,11 +718,12 @@ def test_indirect_native_calls_with_bus_requests_match_the_interpreter(
     tmp_path: Path, timing: str
 ) -> None:
     """Indirect JSRs reach native routines from translated code as through
-    the interpreter's hook, and a routine that ends the run or raises an
-    interrupt request during the call leaves both in the same state after
-    every run and at every call: the run ends after the call, the interrupt
-    is taken there, the request notes the call's instruction (transfer
-    timing), and the CPU is at a test point."""
+    the interpreter's hook, and a routine that moves the bus time forward
+    and ends the run or raises an interrupt request during the call leaves
+    both in the same state after every run and at every call: the time
+    includes the bus time, the run ends after the call, the interrupt is
+    taken there, the request notes the call's instruction (transfer timing),
+    and the CPU is at a test point."""
     rom, illegal = _event_rom()
     # 41 passes: NATIVE_C twice, NATIVE_A once or twice (61 times).
     expect = {
