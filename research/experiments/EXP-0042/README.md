@@ -195,14 +195,20 @@ Why this is only a hypothesis:
   in memory whole without the 4 MiB extended RAM cartridge, or else must
   be loaded from disc in parts. **Confirmed** as arithmetic; which way to
   go is open.
-- **Sound.** The first game's music driver is 68000 code (about 5% of a
-  frame, [EXP-0037](../EXP-0037/README.md)), and only its DAC samples are
-  played by the Z80. The later games' sound driver runs on the Z80. The
-  port has no Z80; its sound for them needs a design of its own. The
-  host counters show 193,470 writes in the YM2612 address range and 48,384
-  PSG writes from the 68000 in the second game against 4 and 78 in the
-  third; these were not examined, and the first game's DAC model may be
-  reacting to the second game's Z80 RAM writes. **Unknown.**
+- **Sound.** Corrected on 2026-11-26: the second game's sound driver is
+  68000 code, as the first game's is. The module at `0x040000` is called
+  twice per frame from the VBlank handler (`JSR $40000`, `JSR $40004` at
+  `0x000794`), writes the YM2612 at `$A04000` and the PSG at `$C00011`
+  itself, and takes the Z80 bus to pass requests at `$A01FF6`/`$A01FFD`.
+  That explains the 193,470 YM2612 and 48,384 PSG writes counted on the
+  route. Its routines are about 15% of the executed instructions
+  (`0x040E46` alone 6.7%). The Z80 program (8,636 bytes uploaded) was not
+  examined; in the first game it plays DAC samples only
+  ([EXP-0020](../EXP-0020/README.md)). The third game wrote the YM2612 4
+  times and the PSG 78 times on its route, so its driver is arranged
+  differently. **Supported** for the second game; **Unknown** for the
+  third. An earlier version of this record said the later games' driver
+  runs on the Z80; that was an assumption, not a measurement.
 
 ## Remaining uncertainty
 
