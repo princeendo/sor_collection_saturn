@@ -115,6 +115,25 @@ first game. The translator's 6,000-instruction limit would cover more than
 99.9% of this route in each. New code keeps appearing as play goes on, so
 this says nothing about a whole game.
 
+### Where the work is
+
+`python -m tools.m68k.hot_routines ROM COUNTS --skip WAIT ...` groups the
+executed addresses by call entry (the wait-loop instructions skipped).
+Share of all executed instructions on the route, boot and menus included:
+
+| Second game | Share | Size | | Third game | Share | Size |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| `0x020D0E` (builds one object's sprites) | 22.8% | 68 | | `0x001A98` | 18.9% | 111 |
+| `0x021F6A` | 7.1% | 35 | | start-up code below the first entry | 10.5% | 111 |
+| `0x040E46` | 6.7% | 512 | | `0x00149C` | 7.2% | 59 |
+| `0x020BDC` | 6.0% | 74 | | `0x010A34` | 5.0% | 59 |
+| `0x00EDDC` | 5.6% | 85 | | `0x001FBA` | 3.0% | 26 |
+| Top 12 routines | 70.1% | 1,845 | | Top 12 routines | 60.0% | 855 |
+
+Size is distinct executed instructions. The work is concentrated in a few
+short routines in both games. Only `0x020D0E` has been read; the purposes
+of the others are not known yet.
+
 ### Video registers
 
 Both later games stay in the 320-pixel mode (`reg 12 = 0x81`) with 64×32
