@@ -65,7 +65,7 @@ typedef struct {
     m68k_t *cpu;
     uint8_t *ram;
     uint32_t self;
-    uint32_t sp; /* A7 on entry */
+    uint32_t sp; /* the original's A7 on entry: the hook's A7 - 4 (its return address there) */
     uint32_t cycles;
 } ctx_t;
 
@@ -119,7 +119,7 @@ static void offset_to(ctx_t *c, uint32_t target, uint16_t *adx, uint16_t *ady, u
 uint32_t sor2_nearest_player(m68k_t *cpu, bool strict) {
     uint8_t *const ram = nat_wram(cpu);
     const variant_t *const v = &VARIANTS[strict ? 1 : 0];
-    ctx_t c = { cpu, ram, cpu->a[2], cpu->a[7], 0u };
+    ctx_t c = { cpu, ram, cpu->a[2], cpu->a[7] - 4u, 0u };
     if (ram == 0 || !nat_in_wram(c.self) || !nat_in_wram(c.sp)) {
         return nat_fault(cpu);
     }

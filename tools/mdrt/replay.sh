@@ -13,7 +13,11 @@
 #                 aot     translated code; must show no difference
 #                 fault   aot with a flipped work RAM byte; must differ
 #                 native  the second game's native routine for ADDR
-#                         (src/native/sor2); must show no difference
+#                         (src/native/sor2); must show no difference in
+#                         registers, SR, work RAM (all of it except the
+#                         return address slots the reference's BSR/JSR
+#                         filled), the sequence of bus writes and device
+#                         reads, and cycles (replay_run.c)
 #                 mutant  native built with SOR2_MUTANT (a broken copy of
 #                         020D0E); must differ (use with ADDR 20D0E)
 #                 forced  native built with SOR2_FORCE_INTERPRETER (routines

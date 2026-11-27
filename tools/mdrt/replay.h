@@ -2,9 +2,11 @@
  * Function replay harness (EXP-0036). A capture is the CPU state and work RAM
  * at the entry of one call to a 68000 routine. The reference replays it on
  * the interpreter; a candidate replays it its own way. Both must end with the
- * same registers, work RAM, cycle count and bus writes. A native routine
- * (EXP-0043) is held to less: its cycle count is not
- * compared.
+ * same registers, work RAM, cycle count and bus accesses. A native routine
+ * (EXP-0043) is held to the same, with two differences (replay_run.c): its
+ * cycles are compared with the reference's less bus refresh delays, and the
+ * return address slots the reference's BSR and JSR pushed below its exit A7
+ * (and the entry slot) are not compared (task 7 of the native rewrite).
  *
  * Capture files are a sequence of replay_state_t records in host byte order;
  * wram holds 68000 work RAM ($FF0000-$FFFFFF) in bus order.
@@ -12,7 +14,10 @@
  * A replay has no interrupts and no devices. Writes outside work RAM are
  * logged and otherwise ignored. A read outside ROM and work RAM returns 0 and
  * makes the replay unsupported, unless replay_device_reads is set (the
- * native candidates): it is then logged and answered with a synthetic value. The bus refresh period is 128 cycles and the
+ * native candidates): it is then logged in the same sequence as the writes
+ * and answered with a synthetic value that depends on replay_read_seed (the
+ * capture number), the address and its place among the reads. The bus
+ * refresh period is 128 cycles and the
  * first refresh is due 128 cycles after entry: the capture does not hold the
  * refresh phase, so every replay uses this one.
  */
@@ -29,21 +34,27 @@ typedef struct {
     uint32_t pc;                      /* the routine's entry */
     uint8_t wram[0x10000];
 } replay_state_t;
-typedef struct { uint32_t addr; uint32_t value; uint8_t size; } replay_write_t;
+/* A bus access outside work RAM: a write, or (read set) a device read. */
+typedef struct { uint32_t addr; uint32_t value; uint8_t size; uint8_t read; } replay_write_t;
 typedef struct {
     replay_state_t end;               /* state at return */
     uint64_t cycles;                  /* from entry to return */
     uint64_t delay_cycles;            /* of those, bus refresh delays */
-    uint32_t write_count;             /* bus writes outside work RAM, in order */
-    replay_write_t writes[4096];
+    uint32_t write_count;             /* bus accesses outside work RAM, in order */
+    replay_write_t writes[4096];      /* writes and device reads, one sequence */
+    uint32_t read_count;              /* of those, device reads */
     bool supported;                   /* false: did not return to its caller */
     uint32_t stack_low;               /* reference: the lowest A7 it reached */
-    uint32_t read_count;              /* device reads (replay_device_reads), in order */
-    replay_write_t reads[256];
+    /* Reference: work RAM bytes (bit per offset) in a return address slot a
+     * BSR or JSR pushed, or the entry slot. */
+    uint8_t ret_slots[0x10000 / 8];
 } replay_result_t;
 /* Answer device reads with logged synthetic values instead of making the
  * replay unsupported (replay_run.c; the native candidates set it). */
 extern bool replay_device_reads;
+/* Seeds the synthetic device read values (the native candidates set it to
+ * the capture number before each capture's two runs). */
+extern uint32_t replay_read_seed;
 /* Run from `in` until the routine returns to its caller (PC == the return
  * address on the entry stack and A7 == entry A7 + 4) or `max_insns` pass. */
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
@@ -52,7 +63,7 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
 typedef void (*replay_candidate_fn)(const uint8_t *rom, uint32_t rom_size,
                                     const replay_state_t *in, replay_result_t *out);
 /* 0 when equal; otherwise a bit mask: 1 registers, 2 SR, 4 work RAM, 8 cycles,
- * 16 bus writes or device reads.
+ * 16 the sequence of bus writes and device reads.
  * Registers include PC and whether the replay returned to its caller. */
 unsigned replay_compare(const replay_result_t *ref, const replay_result_t *got);
 

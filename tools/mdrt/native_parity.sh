@@ -14,7 +14,10 @@
 # two runs, a few cycles apart, stop at different points) and the runs are
 # equal again, work RAM and picture, at the next frame where both are in the
 # wait loop, or at most SETTLE_FRAMES such frames later (each listed; the
-# picture must be equal in them). Anything else fails.
+# picture must be equal in them, and work RAM too apart from the one byte
+# SETTLE_SKIP, after a stretch the plain run left inside SETTLE_PCS; see
+# the parameters). Anything else fails. Both runs' cycle totals are
+# printed.
 #
 # The plain run must also reproduce the totals this route gave before any
 # native hook existed (EXP-0042), the proof that the path without a table
@@ -45,8 +48,15 @@ EXPECT_PLAIN=${EXPECT_PLAIN:-"9300 frames, 102791254 insns, 1190347262 cycles,|v
 #   counter that the pass reads ($FFFC11, bit 0) changes before the pass
 #   reads it; the native pass, one step, reads it first. The two runs then
 #   take the two marker orders and leave $FFFC6C (written, never read on the
-#   route) differently until the next pass, one frame later.
+#   route) differently until the next pass, one frame later. A settling
+#   frame is accepted only when (task 7) work RAM is equal apart from the
+#   byte at SETTLE_SKIP (the runner's second hash leaves it out), the
+#   picture is equal, and the plain run's last frame in the open stretch
+#   ended with its PC inside SETTLE_PCS (the object pass and the routines it
+#   calls, $020BDC-$021FFF).
 SETTLE_FRAMES=${SETTLE_FRAMES:-1}
+SETTLE_SKIP=${SETTLE_SKIP:-FC6C}
+SETTLE_PCS=${SETTLE_PCS:-"020BDC 021FFF"}
 
 if [ "$#" -ne 1 ]; then
     printf 'Usage: %s OUT_DIR\n' "$0" >&2
@@ -87,6 +97,7 @@ play() { # NAME BINARY [OPTIONS...]
     rm -rf "$out_dir/$name-run"
     # shellcheck disable=SC2086
     "$out_dir/$bin" "$@" --no-ppm --frame-hash "$out_dir/$name.hash" --stack-floor "$STACK_FLOOR" \
+        --hash-skip "$SETTLE_SKIP" \
         ntsc-u "$rom" "$out_dir/$name-run" $ROUTE > "$out_dir/$name.out"
     rm -rf "$out_dir/$name-run"
     printf '%s %s\n' "$name" "$(cat "$out_dir/$name.out")"
@@ -109,21 +120,42 @@ for want in $EXPECT_PLAIN; do
 done
 IFS=$old_ifs
 
-# Lines: frame pc a7 ram picture. Classify every frame.
-paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PCS" -v settle="$SETTLE_FRAMES" '
-    BEGIN { n = split(idle, list, " "); for (i = 1; i <= n; i++) is_idle[list[i]] = 1 }
+# Both runs' cycle totals. They need not be equal (task 7): a native call
+# charges the bus refreshes due inside it as if each fell on an instruction
+# start, so the refresh phase, and with it the wait loop's phase at the
+# end of a frame, can move by a few cycles.
+printf 'cycles: plain %s, native %s\n' \
+    "$(sed -n 's/.* insns, \([0-9]*\) cycles,.*/\1/p' "$out_dir/plain.out")" \
+    "$(sed -n 's/.* insns, \([0-9]*\) cycles,.*/\1/p' "$out_dir/native.out")"
+
+# Lines: frame pc a7 ram picture ram-without-SETTLE_SKIP. Classify every frame.
+paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PCS" \
+    -v settle="$SETTLE_FRAMES" -v pcs="$SETTLE_PCS" -v skip="$SETTLE_SKIP" '
+    BEGIN {
+        n = split(idle, list, " "); for (i = 1; i <= n; i++) is_idle[list[i]] = 1
+        split(pcs, range, " "); lo = "x" range[1]; hi = "x" range[2]
+    }
     {
         frame = $1
-        if ($6 != frame) { print "FAIL: frame numbers differ at line " NR; bad = 1; exit }
-        ram_diff = $4 != $9
-        pic_diff = $5 != $10
-        both_idle = ($2 in is_idle) && ($7 in is_idle)
+        if ($7 != frame) { print "FAIL: frame numbers differ at line " NR; bad = 1; exit }
+        ram_diff = $4 != $10
+        pic_diff = $5 != $11
+        skip_diff = $6 != $12
+        both_idle = ($2 in is_idle) && ($8 in is_idle)
         if (open && both_idle && ram_diff && !pic_diff && settled < settle + 0) {
-            # Both waiting, work RAM still unequal: allowed SETTLE_FRAMES times.
+            # Both waiting, work RAM still unequal: allowed SETTLE_FRAMES times,
+            # only in the SETTLE_SKIP byte, after a stretch ending in SETTLE_PCS.
+            if (skip_diff || ("x" last_pc) < lo || ("x" last_pc) > hi) {
+                printf "FAIL: frame %s: both in the wait loop, work RAM differs (outside %s: %s; plain PC %s at frame %s)\n", \
+                    frame, skip, skip_diff ? "yes" : "no", last_pc, last
+                bad = 1
+                open = 0
+                next
+            }
             settled++
             settling++
-            printf "  frame %s: both in the wait loop, work RAM differs, picture equal (settling %d of %d)\n", \
-                frame, settled, settle
+            printf "  frame %s: both in the wait loop, work RAM differs in %s only, picture equal (settling %d of %d)\n", \
+                frame, skip, settled, settle
             next
         }
         if (open && both_idle) {
@@ -141,9 +173,10 @@ paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PC
             if (!($2 in is_idle)) {
                 excused++
                 printf "  frame %s: plain PC %s, native PC %s, work RAM %s, picture %s\n", \
-                    frame, $2, $7, ram_diff ? "differs" : "equal", pic_diff ? "differs" : "equal"
+                    frame, $2, $8, ram_diff ? "differs" : "equal", pic_diff ? "differs" : "equal"
                 if (!open) { open = 1; start = frame; settled = 0 }
                 last = frame
+                last_pc = $2
                 if (pic_diff) pictures++
             } else {
                 printf "FAIL: frame %s differs with the plain run in its wait loop (PC %s)\n", frame, $2

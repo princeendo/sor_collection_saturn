@@ -55,7 +55,7 @@ static uint32_t step_for(uint8_t sign, uint32_t step, uint32_t *cycles) {
 uint32_t sor2_00efa0_walk_step(m68k_t *cpu) {
     uint8_t *const ram = nat_wram(cpu);
     const uint32_t obj = cpu->a[2];
-    const uint32_t sp = cpu->a[7];
+    const uint32_t sp = cpu->a[7] - 4u; /* the original's A7: the hook pushes no return address */
     if (ram == 0 || !nat_in_wram(obj) || !nat_in_wram(sp)) {
         return nat_fault(cpu);
     }

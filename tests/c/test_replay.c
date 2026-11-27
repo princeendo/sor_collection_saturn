@@ -130,7 +130,50 @@ static void test_poke(void) {
     assert(replay_poke("", &g_in) == 0);
 }
 
+/* Task 7: the reference marks the entry slot and each slot a BSR or JSR pushed. */
+static void test_return_slots(void) {
+    /* BSR.S +2 (to the RTS after the next word); RTS; RTS */
+    static const uint16_t code[] = { 0x6102u, 0x4E75u, 0x4E75u };
+    setup(code, 3);
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    assert(g_ref.supported);
+    for (uint32_t i = 0u; i < 0x10000u; i++) {
+        const bool marked = (g_ref.ret_slots[i >> 3] & (1u << (i & 7u))) != 0u;
+        const uint32_t at = STACK & 0xFFFFu;
+        assert(marked == (i >= at - 4u && i < at + 4u)); /* the BSR's slot and the entry slot */
+    }
+}
+
+/* Task 7: device reads and writes are one sequence; their order counts. */
+static void test_device_sequence(void) {
+    /* MOVE.B D0,$A10003; MOVE.B $A10003,D1; RTS */
+    static const uint16_t code[] = { 0x13C0u, 0x00A1u, 0x0003u, 0x1239u, 0x00A1u, 0x0003u, 0x4E75u };
+    setup(code, 7);
+    replay_device_reads = true;
+    replay_read_seed = 1u;
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    assert(g_ref.supported);
+    assert(g_ref.write_count == 2u && g_ref.read_count == 1u);
+    assert(g_ref.writes[0].read == 0u && g_ref.writes[1].read == 1u);
+    assert((g_ref.end.d[1] & 0xFFu) == g_ref.writes[1].value);
+    const uint32_t first = g_ref.writes[1].value;
+    g_got = g_ref;
+    g_got.writes[0] = g_ref.writes[1];
+    g_got.writes[1] = g_ref.writes[0];
+    assert(replay_compare(&g_ref, &g_got) == 16u); /* read before the write */
+    /* Another capture number gives other values; seed % 4 == 3 equal ones. */
+    replay_read_seed = 2u;
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_ref);
+    replay_read_seed = 3u;
+    replay_reference(g_rom, sizeof(g_rom), &g_in, 100u, &g_got);
+    assert(g_got.writes[1].value <= 0x3Fu);
+    assert(g_ref.writes[1].value != first || g_got.writes[1].value != first);
+    replay_device_reads = false;
+}
+
 int main(void) {
+    test_return_slots();
+    test_device_sequence();
     test_increment_word();
     test_mmio_write_logged();
     test_mmio_read_unsupported();
