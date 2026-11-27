@@ -53,6 +53,77 @@ a run-loop overhead (RUN minus AOT, IDLE, STEP and IRQ) of 59 ticks against
 repeat run), against 120-123 in every other image. Raw:
 `local/mdrt/exp35/raw/t6-exact-*`.
 
+## `m68k_t` fields restored to their pre-branch offsets
+
+After the fold, `PROF-EQ` (below) was still 1.8-2.6% slower than
+`SOR1-PROF` in full mode, and its `.text` 7,008 bytes larger although its
+generated C was the same. Hypothesis: the fields this branch added to
+`m68k_t` after `refresh_at` moved every later field to larger offsets, which
+the SH-2 reaches with longer code. Commit `6727077` moves every field added
+since `b6e9e2f` (`io_halt_cycles`, `aot_bulk_at`, the timing-mode, transfer
+and diagnostic fields) to the end of the struct; nothing else changes.
+
+- **Offsets.** A scratch program printing `offsetof` for each pre-branch
+  field, built against `b6e9e2f`'s header and the new one, gives identical
+  offsets for all 33 fields on the host (64-bit) and with the Yaul SH-2
+  compiler (`sh2eb-elf-gcc -S`; for example `bus` at 164, `aot_run` at 220);
+  only `sizeof` grows (SH-2: 224 to 324). Files:
+  `local/mdrt/exp35/t6/offsets/`.
+- **Host.** `pytest` 186 passed; the three `route_parity.sh --combat` runs
+  print `PARITY OK` with `digests.txt` byte-identical to the runs before
+  the reorder (exact `29947588 insns, 330144588 cycles`; bulk `29934375
+  insns, 330144576 cycles`; transfer `29934401 insns, 330144588 cycles,
+  lateness_max=86, irq_lost=0`).
+
+| Image | BIN SHA-256 | High WRAM end | `.text` |
+| --- | --- | --- | --- |
+| `PROF-EQ` | `bad91f1194dee5d1d9b91abff9192a109e1e6a846ad01f351ab5c3d756985f3f` | `0x060F6000` | 743,568 |
+| exact (`BENCH_CHECK=1`) | `e07263f6e6b450551317de92ccc99fedf5d3c8c40e11a05eff9813436aceb4ec` | `0x060F6000` | 743,696 |
+
+`.text` fell by 6,208 bytes (`PROF-EQ`), to 800 bytes above `SOR1-PROF`'s
+742,768. The exact image now ends 8,192 bytes under the limit.
+
+Windows (Step/F, Max, Conv/F, Video/F, Over, VB; runs
+`local/mdrt/exp35/raw/t6r3-*`):
+
+| Image, mode | 360 frames | 740 frames | 820 frames | 660 frames |
+| --- | --- | --- | --- | --- |
+| `PROF-EQ`, default (`1r8SeL`) | 1448, 6800, 73, 2051, 42, 359 | 1566, 6294, 72, 1940, 99, 740 | 1578, 7267, 62, 1928, 70, 820 | 1713, 4195, 101, 1793, 48, 660 |
+| `PROF-EQ`, full (`mZjXYe`) | 1941, 9964, 81, 1555, 10, 359 | 2326, 8835, 82, 1201, 127, 745 | 2354, 11496, 72, 1155, 123, 821 | 2699, 6390, 114, 806, 100, 661 |
+| exact, full (`k3k4zd`) | 1929, 9954, 81, 1455, 13, 360 | 2317, 8850, 82, 1110, 128, 748 | 2343, 11508, 71, 1072, 125, 826 | 2690, 6443, 113, 702, 114, 660 |
+
+Combat-window profile slots, with `PROF-EQ`'s change from `SOR1-PROF`:
+
+| Image, mode | FRAME | RUN | AOT | IDLE | STEP | IRQ | VDPW | SOUND | SNDW |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `PROF-EQ`, default | 1645 (+0.6%) | 1631 (+0.6%) | 1498 (+0.3%) | 38 (+5.6%) | 60 (+7.1%) | 5 (0) | 121 (-0.8%) | 66 (-2.9%) | 30 (0) |
+| `PROF-EQ`, full | 2613 (+0.8%) | 2588 (+0.8%) | 2377 (+0.4%) | 61 (+5.2%) | 96 (+6.7%) | 11 (0) | 146 (+2.1%) | 84 (-4.5%) | 37 (+2.8%) |
+| exact, full | 2602 | 2578 | 2368 | 60 | 97 | 10 | 242 | 85 | 37 |
+
+`PROF-EQ` Step/F against `SOR1-PROF`: default +0.7%, +0.7%, +0.6%, +0.5%;
+full +0.8%, +0.9%, +0.7%, +0.6%. Full-mode run-loop overhead 43 ticks
+against 42. All three runs end with `WRAM 20D29C91 INSNS 29947588` and
+`SOUND 5351 TRIES 1`; the exact image shows `CHK 258 OK`.
+
+**The hypothesis is supported** (Saturn emulator): restoring the offsets
+brought Step/F within 1% of `SOR1-PROF` in every window in both modes, and
+AOT within 0.4%. In full mode three slots are still more than 2% off, all
+small: IDLE +3 ticks, STEP +6, SNDW +1, with SOUND -4 and VDPW +3. Remaining
+candidates, not acted on: the interpreter's extra code for the folded-away
+modes that the compiler could not drop (`.text` is still 800 bytes larger),
+and the shifted placement of the translated regions that this causes.
+
+The exact image's full-mode VDPW slot is 242, against 146 in `PROF-EQ`
+from the same tree and in every other image's full-mode run. It is the same
+kind of outlier as the 221 the exact image showed in default mode before the
+fold, now in the other mode and a different image. Its cause is Unknown;
+code placement is the Hypothesis.
+
+**The `SOR1-T1`, `SOR1-T2`, `SOR1-OS` and `SOR1-SSH` tables below, and the
+first `PROF-EQ` and exact tables, were measured on the tree before this
+reorder** (commit `aa92aa0`). Every card image is rebuilt and measured again
+when the card is packaged.
+
 ## Work RAM checks and transfer test points
 
 The translated-code host runner, built as `route_parity.sh` builds it
@@ -194,7 +265,8 @@ will show for these images is a Hypothesis.
   built before the fold, exact's combat Step/F fell 0.4% (default) and 1.5%
   (full), its full-mode run-loop overhead from 59 to 45 ticks, and its
   `.text` by 2,096 bytes. Confirmed for these images.
-- **`PROF-EQ` is still 1-3% slower than `SOR1-PROF`.** Step/F is within 2%
+- **Before the `m68k_t` reorder, `PROF-EQ` was still 1-3% slower than
+  `SOR1-PROF`** (the reorder, described above, brought it within 1%). Step/F was within 2%
   in default mode in every window and 1.8-2.6% above in full mode. In full
   mode FRAME, RUN, VDPW (all +2.1 to +2.3%) and the small IDLE, STEP, SOUND
   and SNDW slots are more than 2% off; AOT (+1.8%) is within. The generated
@@ -204,7 +276,8 @@ will show for these images is a Hypothesis.
   `refresh_at` (the timing and transfer-mode state), which move every later
   field (bus pointers, `aot_*` state, `io_*` counters) to larger offsets, so
   more of the SH-2's accesses to them need longer address sequences in the
-  translated code and the interpreter. Hypothesis, not tested here.
+  translated code and the interpreter. Hypothesis, then supported by the
+  reorder above.
 - **The exact image's default-mode VDPW slot is no longer an outlier:** it
   is 122, as in `PROF-EQ` and `SOR1-PROF`, against 221 before the fold.
   Its cause was not found; code placement remains the Hypothesis.
