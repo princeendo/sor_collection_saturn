@@ -200,6 +200,35 @@ full mode, 11–13% of the frame: about 14 ticks (1,800 cycles) per stepped
 instruction. Why a stepped instruction costs so much here was not
 examined.
 
+## With all 22 native entries (2026-11-27): slower, because `m68k_call` interprets
+
+After EXP-0045 and EXP-0046 were merged (22 entries, main at `294f8ca`) the
+check table was regenerated (`NATIVES=1 tools/saturn/sor2_bench_check.sh`)
+and two images built and run as above: `SOR2-T2S-NAT22` and
+`SOR2-T2S-NAT22-PROF` (`TIMING=transfer PORT_SSHOFF=1 NATIVES=1`, the
+second with `MDRT_PROFILE=1`). Both end with `CHECKS 900`, `ALL OK`, work
+RAM `57D0A1E6` and 73,293,188 instructions, as the host run. Full cache
+mode, step + conversion ticks per frame:
+
+| Window | Five natives | 22 entries | Share, speed with 22 |
+| --- | ---: | ---: | --- |
+| 2401–3000 | 6362 + 699 | 8888 + 696 | 273%, 36% (1,665 VBlanks) |
+| 6001–6600 | 4286 + 144 | 6597 + 143 | 192%, 51% (1,176) |
+| 8401–9000 | 6279 + 505 | 8741 + 503 | 264%, 37% (1,606) |
+
+Profile slots, 8401–9000, full mode (calls per frame): FRAME 9196, RUN
+9163, AOT 7435 (115), IDLE 222 (83), STEP 1009 (86), IRQ 8, VDPW 795 (77),
+SOUND 156, SNDW 46.
+
+Step time rose by about 40% although the host counts 1,650 fewer
+interpreted instructions per frame. **Supported, not yet proved:** the
+native object pass (`$020BDC`) and `$00DD8A` reach every object handler
+through `m68k_call`, which steps the interpreter (720–800 SH-2 cycles per
+68000 instruction in EXP-0044) for code that ran as translated blocks
+before. The time shows up in the AOT slot because translated code calls
+the natives. `m68k_call` is being changed to run translated code; these
+figures say nothing about what 22 native entries cost once it does.
+
 ## What did and did not work
 
 - **Sound:** the port's sound path runs unchanged (the sound CPU started,

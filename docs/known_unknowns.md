@@ -30,5 +30,5 @@
 | How heavy are later stages and two-player play in the second and third games? | `PORT-003`, `PORT-004`. EXP-0042 measured one scripted route through part of Stage 1 with one player. |
 | How should native routines behave while line (horizontal) interrupts are enabled? | Native rewrite. A native call is one step, so interrupts raised inside it can be lost ([EXP-0043](../research/experiments/EXP-0043/README.md)); the measured second-game route has them disabled. |
 | How does a native routine call 68000 code that is not rewritten (needed for `$020BDC` in the second game)? | Native rewrite, EXP-0043. |
-| What does the second game's remaining (not native) code cost per 68000 instruction on the Saturn? | Native rewrite. [EXP-0044](../research/experiments/EXP-0044/README.md)'s projection uses the first game's rate; a Saturn build of the second game is needed to measure it. |
+| What does the second game's remaining (not native) code cost per 68000 instruction on the Saturn? | **Measured in Mednafen ([EXP-0048](../research/experiments/EXP-0048/README.md)):** 1.04–1.09 ticks plain, 1.38–1.52 for what remains beside five natives. Open: why the interpreter's step slot costs about 840 ticks for about 60 instructions, why conversion is 500–700 ticks in busy windows, and the cost with 22 entries once `m68k_call` runs translated code. |
 
