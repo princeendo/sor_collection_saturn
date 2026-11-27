@@ -577,3 +577,7 @@ Ran [EXP-0038](research/experiments/EXP-0038/README.md): a 5,680-frame route who
 ## 2026-11-26 — SESSION-0037
 
 Ran [EXP-0037](research/experiments/EXP-0037/README.md), the music driver census: the driver at `0x072914` runs once per frame from the VBlank handler, takes 4.95% of the 68000's combat-window cycles (peak 28.95%), and shares only the request slots `FFF00A`–`FFF00C`, the status byte `FFF002`, the RAM clears and the Z80 bus with the game.
+
+## 2026-11-26 — SESSION-0042
+
+Added the 5,400-frame heavy benchmark route ([EXP-0035 heavy record](research/experiments/EXP-0035/heavy.md)): in Mednafen's full cache mode the exact image takes 112% of a frame in the fight and 130% in the special, the candidate (transfer timing, slave SH-2 off) 98% and 120%. Ran [EXP-0042](research/experiments/EXP-0042/README.md): the second and third games' USA cartridges boot and play Stage 1 in the host runtime without a Z80; ordinary fights cost 4,600–7,600 non-idle 68000 instructions per frame (first game 2,500–3,200, special 4,070); one stage executes about as much distinct code as the first game (8,632 and 9,308 addresses against 8,362). Hypothesis: with the present cost of 111–134 SH-2 cycles per 68000 instruction the later games run at about half speed, and full speed needs 56 or fewer. Their cartridges (2 and 3 MiB) exceed the Saturn's work RAM.

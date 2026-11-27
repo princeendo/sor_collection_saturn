@@ -369,3 +369,8 @@ and the image stops it.
   (not a limit).
 - Why the Japan transfer frame 360 checkpoint differed before static test
   points.
+
+## Heavy route
+
+The 5,400-frame route (`BENCH_HEAVY=1`), its check tables, images and
+Mednafen figures in both cache modes are in [heavy.md](heavy.md).

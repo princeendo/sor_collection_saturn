@@ -79,7 +79,9 @@ Nothing else lives there, so `0x06002000` is the lower bound.
 
 **Method.**
 - First thing in `main`, `bench_stack_fill` reads r15 and sets every word
-  from `0x06002000` up to 256 bytes below r15 to `0x5A5A5A5A`.
+  from `0x06002000` up to 256 bytes below r15 to `0x5A5A5A5A`. (Since
+  commit `68cf943` the fill starts at `0x06003000`, `BENCH_STACK_LOW`, to
+  stay off the initial program area; the figures here used `0x06002000`.)
 - After the route, before the report, `bench_stack_used` finds the lowest
   byte that is no longer `0x5A`. It reports `0x06004000` less that address.
 - Interrupt frames count, since they use the same stack. Stack use before

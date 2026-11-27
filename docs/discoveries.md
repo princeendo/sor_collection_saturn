@@ -446,3 +446,16 @@ runs, and never under Mednafen. Wrapping every SCU handler to save MACH/MACL
 gave three of three exact runs. Also on hardware: an SNDON sent once is not
 always seen running within 0.1 s; the port waits for the sequencer and
 retries. See [EXP-0034](../research/experiments/EXP-0034/README.md).
+
+## D-039 — The later games run in the host runtime and need 1.5 to 3 times the first game's 68000 work
+
+**Host runtime, interpreter, USA cartridges.** The second and third games
+boot, reach Stage 1 and play for 9,300 frames in `run_mdrt` with no fault
+and no Z80. Ordinary Stage 1 fights execute 4,600–7,600 non-idle 68000
+instructions per frame, against 2,500–3,200 for the first game's fights
+and 4,070 for its police special; a full frame is about 11,000. One stage
+executes about as much distinct code as the first game's (8,632 and 9,308
+instruction addresses against 8,362), all of it in ROM. The runtime's
+output for these games has not been compared with a reference emulator.
+See [EXP-0042](../research/experiments/EXP-0042/README.md).
+

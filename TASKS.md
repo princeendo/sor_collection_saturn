@@ -85,3 +85,16 @@ problem: it takes about 60% more time per frame than Mednafen predicts, and
 the game slows down as Stage 1 gets busy. Next: profile on the console (`SOR1-PROF`),
 then move video conversion and sound translation to the slave SH-2, then
 speed up the translated code; a native rewrite stays an option (EXP-0034).
+[EXP-0035's heavy record](research/experiments/EXP-0035/heavy.md) adds a
+5,400-frame benchmark route (`BENCH_HEAVY=1`): in Mednafen's full cache
+mode the candidate image takes 98% of a frame in the fight at the bar and
+120% in the police special.
+[EXP-0042](research/experiments/EXP-0042/README.md) ran the second and
+third games' USA cartridges in the host runtime. Both boot and play Stage 1
+without a Z80, and ask for 4,600–7,600 non-idle 68000 instructions per
+frame in ordinary fights against the first game's 2,500–3,200. Scaled by
+the first game's cost per instruction, the engine as it stands would run
+them at about half speed (Hypothesis); full speed needs 2 to 3 times less
+SH-2 time per 68000 instruction. Their 2 MiB and 3 MiB cartridges do not
+fit in the Saturn's work RAM. The first console card (EXP-0035) is not yet
+packaged; decide the engine's direction first.
