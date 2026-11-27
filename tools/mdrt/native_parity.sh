@@ -30,6 +30,26 @@
 # translated code (-DMDRT_ENABLE_AOT), so the candidate is the translated run
 # with natives (EXP-0047, tools/mdrt/sor2_parity.sh). Exit 0 when the check
 # passes.
+#
+# Sound (EXP-0049). Both runs log their sound writes (run_mdrt --bus-log: the
+# Z80 area, the Z80 bus request and reset registers, the PSG), and the
+# number of writes and the hash of their (address, size, value) sequence
+# must be equal in every frame. The hashes of the sequence with each write's
+# 68000 cycle time, absolute and from the frame's first sound write, are
+# compared and the frames where they differ counted (with refresh on they
+# differ in most frames: a native routine charges the bus refreshes due
+# inside it after it returns, so its device accesses come earlier; and YM2612
+# status polls then spin a different number of times). Further options:
+#   SND_INJECT="FIRST EVERY COUNT"  both runs call the driver's request
+#       entry $040008 with D0 = 0, 1, ... before frames FIRST, FIRST + EVERY,
+#       ... (run_mdrt --snd-inject); the pre-hook totals are then not checked
+#   NO_REFRESH=1  both runs without bus refresh delays (run_mdrt
+#       --no-refresh); the pre-hook totals are not checked
+#   TIMED=1  also fail on a frame whose timed hashes differ
+#   BASE_NATIVES=DIR  the reference run is a native run too, with the native
+#       routines in DIR (for example an export of an earlier commit's
+#       src/native/sor2), instead of the plain interpreter; the pre-hook
+#       totals are not checked
 set -eu
 
 # Parameters of this game and route (the second game's USA cartridge, the
@@ -58,6 +78,17 @@ SETTLE_FRAMES=${SETTLE_FRAMES:-1}
 SETTLE_SKIP=${SETTLE_SKIP:-FC6C}
 SETTLE_PCS=${SETTLE_PCS:-"020BDC 021FFF"}
 
+extra=""
+if [ -n "${SND_INJECT-}" ]; then
+    extra="$extra --snd-inject $SND_INJECT"
+fi
+if [ "${NO_REFRESH-0}" = 1 ]; then
+    extra="$extra --no-refresh"
+fi
+if [ -n "$extra" ] || [ -n "${BASE_NATIVES-}" ]; then
+    EXPECT_PLAIN=${EXPECT_PLAIN_OTHER-}
+fi
+
 if [ "$#" -ne 1 ]; then
     printf 'Usage: %s OUT_DIR\n' "$0" >&2
     exit 2
@@ -82,8 +113,15 @@ cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt"
 cd "$repo_dir"
 # Every native routine of the second game (src/native/sor2).
 native_srcs=$(echo src/native/sor2/*.c)
-# shellcheck disable=SC2086
-clang $cflags $srcs -o "$out_dir/interp"
+if [ -n "${BASE_NATIVES-}" ]; then
+    # shellcheck disable=SC2086
+    clang $cflags -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN $srcs "$BASE_NATIVES"/*.c -o "$out_dir/interp"
+    base_opts="--natives sor2"
+else
+    # shellcheck disable=SC2086
+    clang $cflags $srcs -o "$out_dir/interp"
+    base_opts=""
+fi
 if [ -n "${AOT_C-}" ]; then
     native_srcs="$native_srcs -DMDRT_ENABLE_AOT $AOT_C"
 fi
@@ -96,13 +134,14 @@ play() { # NAME BINARY [OPTIONS...]
     shift 2
     rm -rf "$out_dir/$name-run"
     # shellcheck disable=SC2086
-    "$out_dir/$bin" "$@" --no-ppm --frame-hash "$out_dir/$name.hash" --stack-floor "$STACK_FLOOR" \
-        --hash-skip "$SETTLE_SKIP" \
+    "$out_dir/$bin" "$@" $extra --no-ppm --frame-hash "$out_dir/$name.hash" --stack-floor "$STACK_FLOOR" \
+        --hash-skip "$SETTLE_SKIP" --bus-log "$out_dir/$name.bus" \
         ntsc-u "$rom" "$out_dir/$name-run" $ROUTE > "$out_dir/$name.out"
     rm -rf "$out_dir/$name-run"
     printf '%s %s\n' "$name" "$(cat "$out_dir/$name.out")"
 }
-play plain interp
+# shellcheck disable=SC2086
+play plain interp $base_opts
 play native native --natives sor2
 
 status=0
@@ -127,6 +166,31 @@ IFS=$old_ifs
 printf 'cycles: plain %s, native %s\n' \
     "$(sed -n 's/.* insns, \([0-9]*\) cycles,.*/\1/p' "$out_dir/plain.out")" \
     "$(sed -n 's/.* insns, \([0-9]*\) cycles,.*/\1/p' "$out_dir/native.out")"
+
+# Sound writes, per frame: count, sequence, timed and frame-relative hashes.
+printf 'sound writes: plain %s, native %s\n' \
+    "$(sed -n 's/.*\(zram_w=[0-9]* ym_w=[0-9]* psg_w=[0-9]*\).*/\1/p' "$out_dir/plain.out")" \
+    "$(sed -n 's/.*\(zram_w=[0-9]* ym_w=[0-9]* psg_w=[0-9]*\).*/\1/p' "$out_dir/native.out")"
+paste -d' ' "$out_dir/plain.bus" "$out_dir/native.bus" | awk -v timed="${TIMED-0}" '
+    {
+        if ($1 != $6) { print "FAIL: sound log frame numbers differ at line " NR; bad = 1; exit }
+        if ($2 != $7 || $3 != $8) {
+            if (seq < 5) printf "FAIL: frame %s: sound write sequence differs (%s and %s writes)\n", $1, $2, $7
+            seq++
+            bad = 1
+        }
+        if ($4 != $9) { t++; if (t <= 20) tl = tl " " $1 }
+        if ($5 != $10) { r++; if (r <= 20) rl = rl " " $1 }
+    }
+    END {
+        printf "sound log: frames %d, sequence differences %d, timed differences %d, relative-time differences %d\n", \
+            NR, seq, t, r
+        if (t > 0) printf "  timed differ (first 20):%s\n", tl
+        if (r > 0) printf "  relative-time differ (first 20):%s\n", rl
+        if (timed + 0 && t + r > 0) { print "FAIL: timed sound writes differ (TIMED=1)"; bad = 1 }
+        exit bad
+    }' > "$out_dir/sound.txt" || status=1
+cat "$out_dir/sound.txt"
 
 # Lines: frame pc a7 ram picture ram-without-SETTLE_SKIP. Classify every frame.
 paste -d' ' "$out_dir/plain.hash" "$out_dir/native.hash" | awk -v idle="$IDLE_PCS" \

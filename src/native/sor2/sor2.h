@@ -69,6 +69,8 @@ uint32_t sor2_020df4_animate(m68k_t *cpu);
 uint32_t sor2_021dd8_marker_sprite(m68k_t *cpu);
 uint32_t sor2_021e98_effect_sprite(m68k_t *cpu);
 uint32_t sor2_021f6a_sort_draw_order(m68k_t *cpu);
+uint32_t sor2_040000_sound_frame(m68k_t *cpu);
+uint32_t sor2_040004_sound_effects(m68k_t *cpu);
 uint32_t sor2_nearest_player(m68k_t *cpu, bool strict);
 
 /*

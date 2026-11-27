@@ -201,6 +201,116 @@ static void sound_flush(md_system_t *sys, FILE *out) {
     g_sound_count = 0;
 }
 
+/*
+ * Sound bus write log (EXP-0049, --bus-log FILE): every 68000 write to the
+ * Z80 area ($A00000-$A0FFFF: Z80 RAM, the YM2612), the Z80 bus request and
+ * reset registers ($A11100, $A11200) and the PSG ($C00010-$C00017 and its
+ * mirrors), as the bus receives it. One line per frame: the frame, the
+ * number of such writes, and FNV-1a 64 hashes of the sequence of (address,
+ * size, value), of (address, size, value, 68000 cycle time at the access),
+ * and of (address, size, value, time since the frame's first such write).
+ * With --bus-log-frames FIRST LAST, those frames' writes are also listed,
+ * one line each: "W FRAME CYCLES ADDRESS SIZE VALUE".
+ */
+static FILE *g_bus_fp;
+static unsigned g_bus_first = 1u;
+static unsigned g_bus_last;
+static unsigned g_bus_frame;
+static uint64_t g_bus_count;
+static uint64_t g_bus_seq;
+static uint64_t g_bus_timed;
+static uint64_t g_bus_rel;
+static uint64_t g_bus_t0;
+static m68k_bus_t g_bus_inner;
+static const m68k_t *g_bus_cpu;
+
+static bool bus_is_sound(uint32_t a) {
+    a &= 0xFFFFFFu;
+    return (a >= 0xA00000u && a <= 0xA0FFFFu) || (a & ~1u) == 0xA11100u || (a & ~1u) == 0xA11200u ||
+           ((a & 0xE700E0u) == 0xC00000u && (a & 0x18u) == 0x10u);
+}
+
+static uint64_t bus_fnv(uint64_t h, uint64_t v, unsigned bytes) {
+    for (unsigned i = 0; i < bytes; i++) {
+        h = (h ^ ((v >> (8u * i)) & 0xFFu)) * UINT64_C(1099511628211);
+    }
+    return h;
+}
+
+static void bus_note(uint32_t addr, unsigned size, uint32_t val) {
+    const uint32_t a = addr & 0xFFFFFFu;
+    if (!bus_is_sound(a)) return;
+    const uint64_t now = m68k_now(g_bus_cpu);
+    g_bus_count++;
+    const uint64_t key = (uint64_t)a | ((uint64_t)size << 24) | ((uint64_t)val << 32);
+    g_bus_seq = bus_fnv(g_bus_seq, key, 8u);
+    g_bus_timed = bus_fnv(bus_fnv(g_bus_timed, key, 8u), now, 8u);
+    if (g_bus_count == 1u) g_bus_t0 = now;
+    g_bus_rel = bus_fnv(bus_fnv(g_bus_rel, key, 8u), now - g_bus_t0, 8u);
+    if (g_bus_frame >= g_bus_first && g_bus_frame <= g_bus_last) {
+        fprintf(g_bus_fp, "W %u %llu %06X %u %0*X\n", g_bus_frame, (unsigned long long)now, a, size,
+                (int)(2u * size), val);
+    }
+}
+
+static void bus_frame_start(unsigned frame) {
+    g_bus_frame = frame;
+    g_bus_count = 0u;
+    g_bus_seq = UINT64_C(14695981039346656037);
+    g_bus_timed = g_bus_seq;
+    g_bus_rel = g_bus_seq;
+}
+
+static void bus_frame_end(void) {
+    fprintf(g_bus_fp, "%u %llu %016llx %016llx %016llx\n", g_bus_frame, (unsigned long long)g_bus_count,
+            (unsigned long long)g_bus_seq, (unsigned long long)g_bus_timed, (unsigned long long)g_bus_rel);
+}
+
+static void bus_write8(void *ctx, uint32_t addr, uint8_t val) {
+    bus_note(addr, 1u, val);
+    g_bus_inner.write8(ctx, addr, val);
+}
+
+static void bus_write16(void *ctx, uint32_t addr, uint16_t val) {
+    bus_note(addr, 2u, val);
+    g_bus_inner.write16(ctx, addr, val);
+}
+
+static void bus_write32(void *ctx, uint32_t addr, uint32_t val) {
+    bus_note(addr, 4u, val);
+    g_bus_inner.write32(ctx, addr, val);
+}
+
+/*
+ * Sound request soak (EXP-0049, --snd-inject FIRST EVERY COUNT): before
+ * frames FIRST, FIRST + EVERY, ... (COUNT of them) are stepped, call the
+ * sound driver's request entry with D0 = 0, 1, ... COUNT - 1 through
+ * m68k_call, as a native routine would. The entry saves and restores every
+ * other register and SR; D0 is put back afterwards, so the game's own code
+ * sees no register changed.
+ */
+enum { SND_REQUEST_ENTRY = 0x040008u };
+
+#ifdef MDRT_TRACE_HOOK
+/*
+ * Executed-address coverage (EXP-0049, --pc-cover FILE): one bit per even
+ * address below $400000 for every instruction start the interpreter's hook
+ * reports, and for the instructions m68k_call runs for --snd-inject (seen
+ * through a stand-in translated runner that runs nothing). Written as
+ * "PC 1" lines, the format of the sizing counts files.
+ */
+static uint8_t *g_cover;
+static void cover_mark(uint32_t pc) {
+    pc &= 0xFFFFFFu;
+    if (g_cover != NULL && pc < 0x400000u) g_cover[pc >> 4] |= (uint8_t)(1u << ((pc >> 1) & 7u));
+}
+static uint32_t cover_probe(m68k_t *cpu, uint32_t max_cycles) {
+    (void)max_cycles;
+    cover_mark(cpu->pc);
+    return 0u;
+}
+#endif
+
 #ifdef MDRT_TRACE_HOOK
 /*
  * Instruction trace for EXP-0019: with MDRT_TRACE_FILE, MDRT_TRACE_FIRST and
@@ -282,6 +392,7 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     }
     g_acc_pc = cpu->pc & 0xFFFFFFu;
     acc_put(g_acc_pc, (uint32_t)m68k_now(cpu), 0u);
+    cover_mark(cpu->pc);
 }
 #endif
 
@@ -308,7 +419,62 @@ main(int argc, char **argv)
     uint32_t stack_floor = 0x10000u;
     /* Work RAM offset the second --frame-hash work RAM hash leaves out; 0x10000: none. */
     uint32_t hash_skip = 0x10000u;
+    /* --snd-inject FIRST EVERY COUNT (EXP-0049); COUNT 0: none. */
+    unsigned inject_first = 0u;
+    unsigned inject_every = 1u;
+    unsigned inject_count = 0u;
+    const char *bus_log_path = NULL;
+    /*
+     * --no-refresh (EXP-0049): exact timing without the bus refresh delays.
+     * A native routine charges the refreshes due inside it after it returns
+     * (m68k.h), so its device accesses come up to a few refresh delays
+     * earlier than the 68000 code's would, and the timed sound write
+     * sequences of a plain and a native run cannot be compared with them on.
+     */
+    bool no_refresh = false;
+#ifdef MDRT_TRACE_HOOK
+    const char *cover_path = NULL;
+#endif
     for (;;) {
+        if (argc > 4 && strcmp(argv[1], "--snd-inject") == 0) {
+            inject_first = (unsigned)atoi(argv[2]);
+            inject_every = (unsigned)atoi(argv[3]);
+            inject_count = (unsigned)atoi(argv[4]);
+            if (inject_every == 0u) {
+                fputs("--snd-inject: EVERY must be at least 1\n", stderr);
+                return EXIT_FAILURE;
+            }
+            argc -= 4;
+            argv += 4;
+            continue;
+        }
+        if (argc > 1 && strcmp(argv[1], "--no-refresh") == 0) {
+            no_refresh = true;
+            argc -= 1;
+            argv += 1;
+            continue;
+        }
+        if (argc > 2 && strcmp(argv[1], "--bus-log") == 0) {
+            bus_log_path = argv[2];
+            argc -= 2;
+            argv += 2;
+            continue;
+        }
+        if (argc > 3 && strcmp(argv[1], "--bus-log-frames") == 0) {
+            g_bus_first = (unsigned)atoi(argv[2]);
+            g_bus_last = (unsigned)atoi(argv[3]);
+            argc -= 3;
+            argv += 3;
+            continue;
+        }
+#ifdef MDRT_TRACE_HOOK
+        if (argc > 2 && strcmp(argv[1], "--pc-cover") == 0) {
+            cover_path = argv[2];
+            argc -= 2;
+            argv += 2;
+            continue;
+        }
+#endif
         if (argc > 2 && strcmp(argv[1], "--wram-trace") == 0) {
             wram_trace_path = argv[2];
             argc -= 2;
@@ -386,7 +552,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -506,6 +672,7 @@ main(int argc, char **argv)
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(sys, wram, vram, rom, rom_size, is_japan);
     md_system_set_timing(sys, timing);
+    if (no_refresh) sys->cpu.refresh_period = 0u;
 #ifdef MDRT_TEST_POINTS
     if (timing == M68K_TIMING_TRANSFER) {
         m68k_set_test_points(&sys->cpu, mdrt_test_points, mdrt_test_point_count);
@@ -531,6 +698,27 @@ main(int argc, char **argv)
         sys->cpu.bus.write16 = acc_write16;
         sys->cpu.bus.write32 = acc_write32;
         sys->cpu.bus.fast_wram = NULL;
+    }
+#endif
+    if (bus_log_path != NULL) {
+        g_bus_fp = fopen(bus_log_path, "w");
+        if (g_bus_fp == NULL) {
+            perror(bus_log_path);
+            return EXIT_FAILURE;
+        }
+        g_bus_cpu = &sys->cpu;
+        g_bus_inner = sys->cpu.bus;
+        sys->cpu.bus.write8 = bus_write8;
+        sys->cpu.bus.write16 = bus_write16;
+        sys->cpu.bus.write32 = bus_write32;
+    }
+#ifdef MDRT_TRACE_HOOK
+    if (cover_path != NULL) {
+        g_cover = calloc(0x400000u >> 4, 1u);
+        if (g_cover == NULL) {
+            fputs("Out of memory for --pc-cover\n", stderr);
+            return EXIT_FAILURE;
+        }
     }
 #endif
 #ifdef MDRT_ENABLE_AOT
@@ -573,7 +761,30 @@ main(int argc, char **argv)
             const uint64_t delay0 = sys->cpu.delay_cycles_total;
             const uint64_t insn_cyc0 = sys->cpu.insn_cycles_total;
             const uint64_t idle0 = sys->cpu.idle_skips_total;
+            if (g_bus_fp != NULL) bus_frame_start(frame);
+            if (inject_count != 0u && frame >= inject_first && (frame - inject_first) % inject_every == 0u &&
+                (frame - inject_first) / inject_every < inject_count) {
+                const uint32_t number = (frame - inject_first) / inject_every;
+                const uint32_t d0 = sys->cpu.d[0];
+                sys->cpu.d[0] = number;
+#ifdef MDRT_TRACE_HOOK
+                m68k_aot_run_fn aot = sys->cpu.aot_run;
+                if (g_cover != NULL) sys->cpu.aot_run = cover_probe;
+#endif
+                (void)m68k_call(&sys->cpu, SND_REQUEST_ENTRY);
+#ifdef MDRT_TRACE_HOOK
+                sys->cpu.aot_run = aot;
+#endif
+                sys->cpu.d[0] = d0;
+                if (sys->cpu.faulted) {
+                    fprintf(stderr, "CPU FAULT in sound request %02X at frame %u: pc=0x%06X\n",
+                            (unsigned)number, frame, sys->cpu.fault_pc);
+                    ok = false;
+                    break;
+                }
+            }
             md_system_step_frame(sys);
+            if (g_bus_fp != NULL) bus_frame_end();
             if (timing_stats != NULL) {
                 /* lag: no idle loop was fast-forwarded this frame. */
                 fprintf(timing_stats, "%u %llu %llu %d\n", frame,
@@ -765,6 +976,28 @@ main(int argc, char **argv)
         perror(wram_trace_path);
         ok = false;
     }
+    if (g_bus_fp != NULL && fclose(g_bus_fp) != 0) {
+        perror(bus_log_path);
+        ok = false;
+    }
+#ifdef MDRT_TRACE_HOOK
+    if (g_cover != NULL) {
+        FILE *cover = fopen(cover_path, "w");
+        if (cover == NULL) {
+            perror(cover_path);
+            ok = false;
+        } else {
+            for (uint32_t pc = 0u; pc < 0x400000u; pc += 2u) {
+                if ((g_cover[pc >> 4] & (1u << ((pc >> 1) & 7u))) != 0u) fprintf(cover, "%06X 1\n", pc);
+            }
+            if (fclose(cover) != 0) {
+                perror(cover_path);
+                ok = false;
+            }
+        }
+        free(g_cover);
+    }
+#endif
     free(rgb);
     free(wram);
     free(sys);

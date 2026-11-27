@@ -27,6 +27,8 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x021DD8u, sor2_021dd8_marker_sprite },
     { 0x021E98u, sor2_021e98_effect_sprite },
     { 0x021F6Au, sor2_021f6a_sort_draw_order },
+    { 0x040000u, sor2_040000_sound_frame },
+    { 0x040004u, sor2_040004_sound_effects },
 };
 
 const uint32_t sor2_native_count = sizeof(sor2_natives) / sizeof(sor2_natives[0]);
