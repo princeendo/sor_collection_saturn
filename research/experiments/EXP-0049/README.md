@@ -298,6 +298,25 @@ these entries should not be enabled in a relaxed-timing build, or the FM
 channels must become native too (stage D) so that no polling 68000 code runs
 inside the call.
 
+**Fixed afterwards (2026-11-27, commit `93a0db3`, Confirmed, Host).** The
+cause was as suspected. In bulk and transfer timing `m68k_run` settles the
+refresh delay (2 cycles per 128 instruction cycles) after every interpreted
+instruction, and translated code settles before every bus access, so both
+show a device the same time. `run_from_native` settled only before a
+translated run: the interpreter ran a called subroutine with the delay
+unsettled, and the FM routine's first YM2612 write of frame 485 came 6
+cycles earlier in the interpreter run than in the translated run (bus log:
+`$A11100` at 61,848,372 against 61,848,378), after which a status poll
+spun differently. `run_from_native` now settles at the start of the call
+and after each interpreted instruction. A unit test with synthetic code
+(`tests/c/test_native.c`, `test_call_relaxed_settles`) failed before the
+change and passes after. With it, `NATIVES=1 tools/mdrt/sor2_parity.sh`
+prints `PARITY OK` in exact (with `NATIVE PARITY OK`), transfer and bulk
+timing; the translated run's digests did not change, the interpreter's now
+equal them. `TIMING=transfer` without natives: `PARITY OK`. pytest: 274
+passed. The earlier 22 routines passed before the fix because none of their
+called subroutines reads a device whose answer depends on the time.
+
 ### Coverage (Confirmed, Host)
 
 Executed instruction addresses in `$040060`-`$04291A` (`--pc-cover`,
@@ -340,6 +359,40 @@ polls (`TST.B (A4); BMI`) if the YM writes are timed some other way, the
 `NOP` padding, and the bus request/release pairs around each YM write
 (keeping one pair around the frame's writes); the PSG writes have no waits.
 
+## Saturn timing with stages A–C (2026-11-27, Confirmed, Saturn emulator)
+
+Main at `93a0db3` (24 native entries: the 22 of EXP-0048 and the two sound
+entries, FM channels still 68000 code inside them). Image `SOR2-T2S-NAT24`
+(and `-PROF`), built and run as EXP-0048's `SOR2-T2S-NAT22C`:
+`NATIVES=1 tools/saturn/sor2_bench_check.sh`, then
+`tools/saturn/sor2_bench_image.sh NAME TIMING=transfer PORT_SSHOFF=1
+NATIVES=1` (`MDRT_PROFILE=1` for the second), Mednafen 1.32.1, muted,
+unthrottled, 4 MiB RAM cartridge. BIN SHA-256 `4ec94273…b2e93c3d`, `.text`
+542,720, High WRAM end `0x060C6EF0`, work RAM `CED0318D`, 67,066,371
+instructions, `CHECKS 900`, `ALL OK`, sound `TRIES 1`.
+
+Full cache mode, step + conversion ticks per frame (a frame is 3,507),
+VBlanks per 600 frames:
+
+| Window | 22 entries (EXP-0048) | 24 entries | Change in step | Share and speed with 24 |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 5013 + 698, 1,003 | 4631 + 695, 937 | −382 (−7.6%) | 152%, 64.0% |
+| 6001–6600 | 3586 + 142, 664 | 3237 + 136, 605 | −349 (−9.7%) | 96%, 99.2% |
+| 8401–9000 | 4958 + 504, 959 | 4581 + 500, 895 | −377 (−7.6%) | 145%, 67.0% |
+
+Profile slots, 8401–9000, full mode (calls per frame), 22 → 24 entries:
+FRAME 5090 → 4688, AOT 4033 (46) → 3725 (38), STEP 712 (36) → 643 (32),
+VDPW 758 → 740 (81), IDLE 77 → 70, SOUND 154 → 155, SNDW 46 → 43.
+
+The PSG and sample channels and the top level took 419 68000 instructions a
+frame out of the translated code in the street (971 → 552, host) and 382
+ticks out of the step: about 0.9 tick (117 SH-2 cycles) per instruction
+removed, net of the native code that replaced them. The quiet window now
+fits a frame on average. **Hypothesis:** at the same rate the FM stage
+(552 instructions) is worth about 500 ticks more, which would leave the
+street near 138% and the alley near 131%; not measured. One run of each
+image; final screens in `local/mdrt/exp48/SOR2-T2S-NAT24*` (not tracked).
+
 ## What this shows and does not show
 
 - **Confirmed (Host):** the two entries' top level, the PSG channels and
@@ -350,8 +403,8 @@ polls (`TST.B (A4); BMI`) if the YM writes are timed some other way, the
   sound sequence.
 - **Not done:** stage D (FM, `$040E46`, about 550 of the remaining
   instructions a frame).
-- **Not passing:** `sor2_parity.sh` with natives in transfer and bulk
-  timing (above).
+- **Fixed afterwards:** `sor2_parity.sh` with natives in transfer and bulk
+  timing did not pass with these commits alone; `93a0db3` fixes it (above).
 - **Not shown:** the never-ran paths as C (none written); the edges between
   instructions that ran individually.
 
