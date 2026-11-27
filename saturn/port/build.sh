@@ -92,6 +92,48 @@ case "${BENCH_CHAOS-}" in
         exit 2
         ;;
 esac
+
+# BENCH_CARD=1 writes the report, per-frame records and (with BENCH_SAMPLE)
+# the histogram to the Satiator's SD card after the report is shown
+# (EXP-0035, Task 12b). The file's first line names the image, IMAGE_NAME
+# (default bench; letters, digits, '.', '_' and '-'), and the switches that
+# are on.
+bench_card=${BENCH_CARD:-0}
+bench_card_id=
+if [ "$bench_card" = 1 ]; then
+    if [ "$port_bench" != 1 ] || [ "$profile_wram" = 1 ]; then
+        printf 'BENCH_CARD=1 needs PORT_BENCH=1\n' >&2
+        exit 2
+    fi
+    if [ "${BENCH_DUMP:-0}" = 1 ]; then
+        printf 'BENCH_CARD=1 cannot be combined with BENCH_DUMP=1\n' >&2
+        exit 2
+    fi
+    image_name=${IMAGE_NAME:-bench}
+    case "$image_name" in
+        '' | *[!A-Za-z0-9._-]*)
+            printf 'IMAGE_NAME may hold only letters, digits, ".", "_" and "-": %s\n' \
+                "$image_name" >&2
+            exit 2
+            ;;
+    esac
+    card_flags=
+    for switch in PORT_BENCH BENCH_PACED BENCH_COMBAT BENCH_CHECK BENCH_VERIFY BENCH_SAMPLE \
+        BENCH_CCR_MATRIX MDRT_PROFILE VIDEO_FULL_SYNC PORT_SSHOFF BENCH_CARD; do
+        eval "value=\${$switch:-0}"
+        if [ "$value" = 1 ]; then
+            card_flags="$card_flags,$switch"
+        fi
+    done
+    if [ -n "${BENCH_CCR-}" ]; then card_flags="$card_flags,BENCH_CCR=$BENCH_CCR"; fi
+    if [ "$timing" != exact ]; then card_flags="$card_flags,TIMING=$timing"; fi
+    if [ -n "${SOUND-}" ]; then card_flags="$card_flags,SOUND=$SOUND"; fi
+    if [ -n "${PACING-}" ]; then card_flags="$card_flags,PACING=$PACING"; fi
+    if [ -n "${AOT_MAX_INSNS-}" ]; then card_flags="$card_flags,AOT_MAX_INSNS=$AOT_MAX_INSNS"; fi
+    if [ -n "${AOT_OPT-}" ]; then card_flags="$card_flags,AOT_OPT=$AOT_OPT"; fi
+    bench_card_id="$image_name ${card_flags#,}"
+    printf 'Card file ID: %s\n' "$bench_card_id"
+fi
 if [ "${BENCH_CHECK:-0}" = 1 ] && [ ! -f "$source_dir/$check_inc" ]; then
     printf 'Missing work RAM checks for TIMING=%s: %s\n' "$timing" "$source_dir/$check_inc" >&2
     exit 2
@@ -134,6 +176,8 @@ docker run --rm --platform=linux/amd64 --network=none \
     --mount "type=bind,source=$diag_dir,target=/diag,readonly" \
     --mount "type=bind,source=$rom_abs,target=/rom.bin,readonly" \
     --mount "type=bind,source=$repo_dir/tools/saturn/sample_map.py,target=/tools/sample_map.py,readonly" \
+    --mount "type=bind,source=$repo_dir/saturn/card,target=/card,readonly" \
+    --mount "type=bind,source=$repo_dir/saturn/vendor/libsatiator,target=/libsat,readonly" \
     --mount "type=bind,source=$output_dir,target=/work" \
     --env HOME=/tmp --env YAUL_BUILD_ROOT=/work --env YAUL_CDB=0 \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
@@ -150,6 +194,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env BENCH_SAMPLE="$bench_sample" \
     --env BENCH_CHAOS="${BENCH_CHAOS-}" \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
+    --env BENCH_CARD="$bench_card" --env BENCH_CARD_ID="$bench_card_id" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
         if [ -f "/src/$CHECK_INC" ]; then
@@ -162,6 +207,12 @@ docker run --rm --platform=linux/amd64 --network=none \
         if [ "$BENCH_SAMPLE" = 1 ]; then
             cp /src/sampler.h /src/sampler.c .
             python3 -I /tools/sample_map.py inc /dev/null > sampler_map.inc
+        fi
+        if [ "$BENCH_CARD" = 1 ]; then
+            mkdir -p card vendor/libsatiator
+            cp /card/card_write.h /card/card_write.c /card/card_text.h /card/card_text.c \
+                /card/card_bench.h /card/card_bench.c /card/satiator_os.c card/
+            cp /libsat/satiator.h /libsat/satiator.c vendor/libsatiator/
         fi
         cp /mdrt/mdrt_profile.h /mdrt/m68k.h /mdrt/m68k.c /mdrt/m68k_aot.h /mdrt/md_vdp.h /mdrt/md_vdp.c /mdrt/md_bus.h /mdrt/md_bus.c /mdrt/md_dac.h /mdrt/md_dac.c .
         cp /rom.bin ./rom.bin

@@ -74,6 +74,17 @@ ifneq ($(BENCH_CHAOS),)
 SH_CFLAGS += -DBENCH_CHAOS=$(BENCH_CHAOS)
 endif
 
+# Results to the Satiator's SD card (EXP-0035, Task 12b). build.sh copies
+# saturn/card/ to card/ and saturn/vendor/libsatiator/ to vendor/libsatiator/
+# and passes BENCH_CARD_ID, "<image name> <flags>", for the file's first line.
+ifeq ($(BENCH_CARD),1)
+SH_SRCS += card/card_write.c card/card_text.c card/card_bench.c card/satiator_os.c
+SH_CFLAGS += -DBENCH_CARD
+ifneq ($(BENCH_CARD_ID),)
+SH_CFLAGS += -DBENCH_CARD_ID='"$(BENCH_CARD_ID)"'
+endif
+endif
+
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261125
 IP_AREAS := JTUE

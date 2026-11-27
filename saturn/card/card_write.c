@@ -6,6 +6,11 @@
 #include "../vendor/libsatiator/satiator.h"
 #include "card_text.h"
 
+/* Run once, at the end: compiled for size on the SH-2 (High WRAM is tight). */
+#if defined(__GNUC__) && !defined(__clang__) && defined(__sh__)
+#pragma GCC optimize ("Os")
+#endif
+
 /*
  * The library moves buffers in 32-bit words: its buffers must be 4-aligned,
  * and it reads (writes) up to 3 bytes past the length it is given. NAME_BUF
@@ -14,6 +19,16 @@
  * plus a terminator in whole words, so it cannot write past text.
  */
 enum { MAX_NAMES = 9999, NAME_BUF = 16, FW_TEXT = 32 };
+
+void (*card_write_progress)(int step, const char *name, uint32_t bytes);
+
+static void
+progress(int step, const char *name, uint32_t bytes)
+{
+    if (card_write_progress != NULL) {
+        card_write_progress(step, name, bytes);
+    }
+}
 
 /* The first run of decimal digits in a version text, 0 if there is none. */
 static int
@@ -58,6 +73,7 @@ card_write_new(const char prefix[4], const void *data, uint32_t size, char out_n
         return CARD_ALIGN;
     }
 
+    progress(CARD_NONE, NULL, 0);
     const int mode = s_mode(s_api);
     if (mode != 0) {
         *detail = mode;
@@ -68,6 +84,7 @@ card_write_new(const char prefix[4], const void *data, uint32_t size, char out_n
     int fd = -FR_EXIST;
     for (unsigned n = 1; n <= MAX_NAMES && fd == -FR_EXIST; n++) {
         card_name(prefix, n, name);
+        progress(CARD_OPEN, name, 0);
         fd = s_open(name, FA_WRITE | FA_CREATE_NEW);
     }
     if (fd < 0) {
@@ -82,6 +99,7 @@ card_write_new(const char prefix[4], const void *data, uint32_t size, char out_n
     for (uint32_t done = 0; done < size;) {
         const uint32_t left = size - done;
         const int piece = (int)(left < S_MAXBUF ? left : S_MAXBUF);
+        progress(CARD_WRITE, name, done);
         const int written = s_write(fd, bytes + done, piece);
         if (written != piece) {
             *detail = written;
@@ -91,6 +109,8 @@ card_write_new(const char prefix[4], const void *data, uint32_t size, char out_n
         done += (uint32_t)piece;
     }
 
+    progress(CARD_WRITE, name, size);
+    progress(CARD_CLOSE, name, size);
     const int synced = s_sync(fd);
     const int closed = s_close(fd);
     if (synced < 0 || closed < 0) {

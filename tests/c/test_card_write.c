@@ -350,6 +350,56 @@ static void test_null_detail(void) {
     assert(card_write_new("SORB", data, 10, name, NULL) == CARD_NONE);
 }
 
+/* The progress hook: the steps in order, between library calls. */
+enum { MAX_EVENTS = 32 };
+static struct {
+    int count;
+    int step[MAX_EVENTS];
+    uint32_t bytes[MAX_EVENTS];
+    char name[MAX_EVENTS][13];
+    int writes_before[MAX_EVENTS];
+} events;
+
+static void record_progress(int step, const char *name, uint32_t bytes) {
+    assert(events.count < MAX_EVENTS);
+    events.step[events.count] = step;
+    events.bytes[events.count] = bytes;
+    strcpy(events.name[events.count], name != NULL ? name : "");
+    events.writes_before[events.count] = fake.write_calls;
+    events.count++;
+}
+
+static void test_progress_hook(void) {
+    char name[13];
+    int detail = 0;
+    memset(&events, 0, sizeof(events));
+    fake_reset();
+    fake.exist_count = 1;
+    card_write_progress = record_progress;
+    assert(card_write_new("SORP", data, 5000, name, &detail) == CARD_OK);
+    static const int k_steps[] = { CARD_NONE, CARD_OPEN, CARD_OPEN, CARD_WRITE, CARD_WRITE,
+        CARD_WRITE, CARD_WRITE, CARD_CLOSE };
+    static const uint32_t k_bytes[] = { 0, 0, 0, 0, 2048, 4096, 5000, 5000 };
+    assert(events.count == 8);
+    for (int i = 0; i < 8; i++) {
+        assert(events.step[i] == k_steps[i]);
+        assert(events.bytes[i] == k_bytes[i]);
+    }
+    assert(strcmp(events.name[0], "") == 0);
+    assert(strcmp(events.name[1], "SORP0001.TXT") == 0);
+    assert(strcmp(events.name[2], "SORP0002.TXT") == 0);
+    assert(strcmp(events.name[7], "SORP0002.TXT") == 0);
+    assert(events.writes_before[3] == 0 && events.writes_before[6] == 3);
+
+    /* No card: only the mode step. */
+    memset(&events, 0, sizeof(events));
+    fake_reset();
+    fake.mode_result = -1;
+    assert(card_write_new("SORP", data, 5000, name, &detail) == CARD_NONE);
+    assert(events.count == 1 && events.step[0] == CARD_NONE);
+    card_write_progress = NULL;
+}
+
 int main(void) {
     fill_data();
     test_no_card();
@@ -366,5 +416,6 @@ int main(void) {
     test_misaligned_data_is_refused();
     test_timed_out_version_read_is_unknown();
     test_null_detail();
+    test_progress_hook();
     return 0;
 }

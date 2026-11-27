@@ -8,6 +8,8 @@ The file is text with LF line ends, at most 64 KiB:
 * free-form report lines (any line not starting with ``F ``, ``H `` or ``END ``);
 * ``F <frame> <step> <convert> <vblanks>`` lines in decimal, frames 1, 2, 3, ...;
 * optional ``H <address hex without 0x> <count>`` lines;
+* ``TRUNCATED`` as the line before the end line when the writer left out
+  ``F`` or ``H`` lines that did not fit (``saturn/card/card_bench.c``);
 * last line ``END <crc32>``: eight lowercase hex digits, the CRC-32 (IEEE, as
   ``zlib.crc32``) of every byte before the ``E`` of ``END``.
 
@@ -16,6 +18,7 @@ The file is text with LF line ends, at most 64 KiB:
 holds the same pattern in C.
 
 Usage: ``python -m tools.saturn.card_result FILE [--windows 360,1100,1920,2580]``
+or ``python -m tools.saturn.card_result --probe FILE`` for the probe's file.
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ class CardResult:
     report: list[str] = field(default_factory=list)
     frames: list[tuple[int, int, int, int]] = field(default_factory=list)
     histogram: dict[int, int] = field(default_factory=dict)
+    truncated: bool = False
 
 
 def _split_end(data: bytes) -> bytes:
@@ -77,7 +81,11 @@ def parse(data: bytes) -> CardResult:
         raise ValueError(f"wrong first-line tag: {lines[0][:40]!r}")
     result = CardResult(image=head[1], flags=head[2] if len(head) > 2 else "")
     for number, line in enumerate(lines[1:], start=2):
-        if line.startswith("F "):
+        if result.truncated:
+            raise ValueError(f"line {number}: line after TRUNCATED")
+        if line == "TRUNCATED":
+            result.truncated = True
+        elif line.startswith("F "):
             match = _FRAME_RE.fullmatch(line)
             if match is None:
                 raise ValueError(f"line {number}: malformed F line")
@@ -165,11 +173,26 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check a bench results file.")
     parser.add_argument("file", type=Path)
     parser.add_argument(
+        "--probe",
+        action="store_true",
+        help="check the card probe's SORP file (check_probe) instead",
+    )
+    parser.add_argument(
         "--windows",
         default=",".join(str(w) for w in DEFAULT_WINDOWS),
         help="comma-separated last frame of each window (default %(default)s)",
     )
     args = parser.parse_args(argv)
+    if args.probe:
+        try:
+            data = args.file.read_bytes()
+            check_probe(data)
+        except (ValueError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        header = data[: data.find(b"\n")].decode("ascii", "replace")
+        print(f"probe OK: {len(data)} bytes, {header}")
+        return 0
     try:
         ends = tuple(int(w) for w in args.windows.split(","))
         result = parse(args.file.read_bytes())
@@ -179,6 +202,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"image {result.image} flags {result.flags}")
     for line in window_table(result, ends):
         print(line)
+    if result.histogram:
+        print(f"histogram {len(result.histogram)} buckets")
+    if result.truncated:
+        print("TRUNCATED: the writer left out lines that did not fit")
     return 0
 
 

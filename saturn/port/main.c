@@ -514,7 +514,72 @@ bench_stack_used(void)
 #endif
 #endif
 
-#ifdef BENCH_DUMP
+#ifdef BENCH_CARD
+/*
+ * BENCH_CARD=1 (EXP-0035, Task 12b): once the report has been shown, write it
+ * to the Satiator's SD card as SORBnnnn.TXT (saturn/card/card_bench.h has the
+ * format), then print one CARD status line under it. Every report line is
+ * also kept, as printed, in the file's text buffer in Low WRAM; the per-frame
+ * records are kept as BENCH_DUMP keeps them, but never written to backup RAM.
+ */
+#include <stdarg.h>
+#include <stdio.h>
+
+#include "card/card_bench.h"
+#include "card/card_write.h"
+#if !defined(PORT_BENCH)
+#error "BENCH_CARD needs PORT_BENCH"
+#endif
+#if defined(BENCH_DUMP)
+#error "BENCH_CARD and BENCH_DUMP both keep per-frame records at 0x00210000; nothing may write backup RAM"
+#endif
+/* "<image name> <flags>" from build.sh. */
+#ifndef BENCH_CARD_ID
+#define BENCH_CARD_ID "bench"
+#endif
+#define LOW_WRAM_CARD_ADDR 0x00240000UL
+/* At most 64 KiB, with 4 bytes of slack after the end (card_write.h). */
+enum { BENCH_CARD_CAP = 0x10000 - 4 };
+_Static_assert(LOW_WRAM_CARD_ADDR + 0x10000UL <= LOW_WRAM_ROM_ADDR,
+    "card text buffer overlaps the cartridge image");
+
+static card_bench_t s_card_text;
+static bool s_card_capturing;
+static unsigned s_card_frames;
+
+/* The card code runs once, after the route: kept small, out of line. */
+#define BENCH_CARD_FN __attribute__((noinline, optimize("Os")))
+
+/* dbgio_printf, also keeping the text for the card file while capturing. */
+void bench_tee_printf(const char *format, ...) __printflike(1, 2) BENCH_CARD_FN;
+void
+bench_tee_printf(const char *format, ...)
+{
+    char text[512];
+    va_list args;
+    va_start(args, format);
+    int n = vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    if (n < 0) {
+        return;
+    }
+    if ((size_t)n >= sizeof(text)) {
+        n = (int)sizeof(text) - 1;
+    }
+    dbgio_puts(text);
+    if (s_card_capturing) {
+        card_bench_screen(&s_card_text, text, (uint32_t)n);
+    }
+}
+#define dbgio_printf bench_tee_printf
+#endif
+
+/* Per-frame records: kept by BENCH_DUMP and BENCH_CARD builds. */
+#if defined(BENCH_DUMP) || defined(BENCH_CARD)
+#define BENCH_RECORD
+#endif
+
+#ifdef BENCH_RECORD
 /*
  * Per-frame timing dump (EXP-0025), emulator runs only: after the route the
  * records are written over the internal backup RAM, which Mednafen saves to
@@ -534,7 +599,7 @@ enum {
 #else
     BENCH_DUMP_FRAMES = 1920,
 #endif
-#if defined(MDRT_PROFILE) && !defined(BENCH_COMBAT)
+#if defined(MDRT_PROFILE) && !defined(BENCH_COMBAT) && !defined(BENCH_CARD)
 #define BENCH_DUMP_PROFILE
 
     BENCH_DUMP_FIELDS = 8,
@@ -558,6 +623,7 @@ bench_sat16(uint32_t value)
     return (value > 0xFFFFu) ? 0xFFFFu : (uint16_t)value;
 }
 
+#ifdef BENCH_DUMP
 static void
 bench_dump_write(unsigned frames, const uint32_t totals[6])
 {
@@ -592,7 +658,8 @@ bench_dump_write(unsigned frames, const uint32_t totals[6])
         }
     }
 }
-#endif
+#endif /* BENCH_DUMP */
+#endif /* BENCH_RECORD */
 
 #ifdef BENCH_CHECK
 /*
@@ -645,7 +712,7 @@ bench_route(md_system_t *sys, bench_result_t *res)
     uint32_t vblank_mark = g_vblank_in_count;
 #endif
     uint32_t video_seq = UINT32_C(2166136261);
-#ifdef BENCH_DUMP
+#ifdef BENCH_RECORD
     memset(s_dump, 0, BENCH_DUMP_BYTES);
 #endif
 #ifdef BENCH_CHECK
@@ -710,7 +777,7 @@ bench_route(md_system_t *sys, bench_result_t *res)
             if (t2 - t0 > BUDGET_TICKS) {
                 win->over_budget++;
             }
-#ifdef BENCH_DUMP
+#ifdef BENCH_RECORD
             if (frame <= (unsigned)BENCH_DUMP_FRAMES) {
                 uint16_t *const rec = s_dump[frame - 1u];
                 rec[0] = bench_sat16(step);
@@ -766,6 +833,9 @@ bench_route(md_system_t *sys, bench_result_t *res)
     sampler_stop();
 #endif
 
+#ifdef BENCH_CARD
+    s_card_frames = frame; /* the records hold this run's frames */
+#endif
     res->frame = frame;
     res->digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
     res->video_seq = video_seq;
@@ -794,12 +864,90 @@ bench_screen_init(void)
     vdp2_scrn_back_color_set(VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL),
         COLOR_RGB1555(1, 0, 4, 16));
     vdp2_tvmd_display_set();
+#ifdef BENCH_CARD
+    /* From here every report line is also kept for the card file. */
+    char *text = (char *)LOW_WRAM_CARD_ADDR;
+    __asm__("" : "+r"(text)); /* a fixed address, not an object GCC can size */
+    s_card_capturing = card_bench_begin(&s_card_text, text, BENCH_CARD_CAP, BENCH_CARD_ID) != 0;
+#endif
 }
+
+#ifdef BENCH_CARD
+static BENCH_CARD_FN const char *
+bench_card_step(int code)
+{
+    switch (code) {
+    case CARD_OPEN:
+        return "OPEN";
+    case CARD_WRITE:
+        return "WRITE";
+    case CARD_CLOSE:
+        return "CLOSE";
+    case CARD_ALIGN:
+        return "ALIGN";
+    default:
+        return "CODE";
+    }
+}
+
+/*
+ * After the report is flushed: show it for two VBlanks, finish the file (F
+ * lines from the records, H lines from the sampler's histogram), write it and
+ * print one status line. The sound and the sampler's interrupt are already
+ * stopped; the library masks interrupts inside each card command.
+ */
+static BENCH_CARD_FN void
+bench_card_write(void)
+{
+    s_card_capturing = false;
+    for (unsigned i = 0; i < 2u; i++) {
+        vdp2_sync();
+        vdp2_sync_wait();
+    }
+    _Static_assert(BENCH_DUMP_FIELDS == 4, "records hold step, convert, frame, vblanks");
+    _Static_assert(LOW_WRAM_DUMP_ADDR + BENCH_DUMP_BYTES <= 0x00220000UL,
+        "per-frame records overlap the sampler's histogram");
+    card_bench_t *const t = &s_card_text;
+    const unsigned frames = s_card_frames < (unsigned)BENCH_DUMP_FRAMES
+        ? s_card_frames : (unsigned)BENCH_DUMP_FRAMES;
+    for (unsigned f = 0; f < frames; f++) {
+        card_bench_frame(t, f + 1u, s_dump[f][0], s_dump[f][1], s_dump[f][3]);
+    }
+#ifdef BENCH_SAMPLE
+    for (unsigned b = 0; b < (unsigned)SAMPLER_BUCKETS; b++) {
+        const uint16_t n = sampler_count(b);
+        if (n != 0u) {
+            card_bench_bucket(t, (uint32_t)SAMPLER_BASE + ((uint32_t)b << SAMPLER_BUCKET_SHIFT), n);
+        }
+    }
+#endif
+    const uint32_t size = card_bench_end(t);
+    if (size == 0u) {
+        dbgio_printf("  CARD FORMAT\n");
+        dbgio_flush();
+        return;
+    }
+    char name[13] = "";
+    int detail = 0;
+    const int code = card_write_new("SORB", (const void *)LOW_WRAM_CARD_ADDR, size, name, &detail);
+    if (code == CARD_OK) {
+        dbgio_printf("  CARD %s %lu OK FW%d\n", name, (unsigned long)size, detail);
+    } else if (code == CARD_NONE) {
+        dbgio_printf("  CARD NONE\n");
+    } else {
+        dbgio_printf("  CARD %s %d %d\n", bench_card_step(code), code, detail);
+    }
+    dbgio_flush();
+}
+#endif
 
 static void
 bench_report_hold(void)
 {
     dbgio_flush();
+#ifdef BENCH_CARD
+    bench_card_write();
+#endif
     for (;;) {
         vdp2_sync();
         vdp2_sync_wait();

@@ -43,4 +43,16 @@ enum {
 int card_write_new(const char prefix[4], const void *data, uint32_t size, char out_name[13],
                    int *detail);
 
+/*
+ * Optional progress hook (the card probe shows each step with it; NULL, the
+ * default, calls nothing). card_write_new calls it between library calls,
+ * never inside one:
+ *   CARD_NONE  before the mode switch (name NULL, bytes 0);
+ *   CARD_OPEN  before each open, with the name it tries;
+ *   CARD_WRITE before each piece and after the last, with the bytes written so
+ *              far (once, with 0, for an empty file);
+ *   CARD_CLOSE before the sync and close.
+ */
+extern void (*card_write_progress)(int step, const char *name, uint32_t bytes);
+
 #endif

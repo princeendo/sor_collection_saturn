@@ -5,6 +5,12 @@
 
 #include "sampler.h"
 
+#ifdef BENCH_CARD
+/* The report's lines also go to the card file (main.c, Task 12b). */
+void bench_tee_printf(const char *format, ...) __printflike(1, 2);
+#define dbgio_printf bench_tee_printf
+#endif
+
 /*
  * Sampling profiler (BENCH_SAMPLE=1, EXP-0035); see sampler.h.
  *

@@ -1,6 +1,11 @@
 /* The bench results file's text helpers (EXP-0035, Task 12); host and Saturn. */
 #include "card_text.h"
 
+/* Run once, at the end: compiled for size on the SH-2 (High WRAM is tight). */
+#if defined(__GNUC__) && !defined(__clang__) && defined(__sh__)
+#pragma GCC optimize ("Os")
+#endif
+
 enum { SEAL_LINE = 13 }; /* "END " + 8 hex characters + "\n" */
 
 uint32_t

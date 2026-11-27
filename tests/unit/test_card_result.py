@@ -183,3 +183,33 @@ def test_check_probe_rejects_damage() -> None:
     flipped[100] ^= 1
     with pytest.raises(ValueError, match="end line"):
         check_probe(bytes(flipped))
+
+
+# ---- truncation and the probe CLI (Task 12b) ----
+
+
+def test_truncated_line_sets_flag_and_must_be_last() -> None:
+    result = parse(seal(b"SORB1 img f\nreport\nF 1 1 1 1\nTRUNCATED\n"))
+    assert result.truncated
+    assert result.report == ["report"]
+    assert result.frames == [(1, 1, 1, 1)]
+    assert not parse(synthetic()).truncated
+    with pytest.raises(ValueError, match="after TRUNCATED"):
+        parse(seal(b"SORB1 img f\nTRUNCATED\nF 1 1 1 1\n"))
+
+
+def test_cli_probe_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "SORP0001.TXT"
+    path.write_bytes(probe_file(header=b"SORP1 card-probe abc1234\n"))
+    assert card_result.main(["--probe", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("probe OK: ")
+    assert "SORP1 card-probe abc1234" in out
+    path.write_bytes(probe_file()[:-3])
+    assert card_result.main(["--probe", str(path)]) == 1
+    assert capsys.readouterr().err.startswith("error: ")
+    # A bench file is not a probe file, and the reverse.
+    path.write_bytes(synthetic())
+    assert card_result.main(["--probe", str(path)]) == 1
+    path.write_bytes(probe_file())
+    assert card_result.main([str(path)]) == 1
