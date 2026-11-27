@@ -39,7 +39,9 @@ srcs="src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c s
 native_srcs="src/native/sor2/sor2_natives.c src/native/sor2/sor2_020d0e.c src/native/sor2/sor2_020df4.c"
 native_srcs="$native_srcs src/native/sor2/sor2_021dd8.c src/native/sor2/sor2_021e98.c src/native/sor2/sor2_021f6a.c"
 cflags="-std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt -Itools/mdrt"
-native_flags="-DREPLAY_NO_AOT -DMDRT_NATIVE_SOR2 -Isrc/native"
+# NAT_CHECK_ALIGN: every native memory access is checked as a strict
+# big-endian target needs it (src/native/native.h); a miss traps.
+native_flags="-DREPLAY_NO_AOT -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN -Isrc/native"
 
 cd "$repo_dir"
 # shellcheck disable=SC2086

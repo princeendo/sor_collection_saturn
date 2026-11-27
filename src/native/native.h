@@ -3,16 +3,28 @@
  *
  * A native routine works on the game's own memory through 68000 addresses:
  * work RAM ($E00000-$FFFFFF, 64 KiB mirrored) in bus order and the
- * cartridge image from address 0. On a big-endian target (the SH-2) a
- * read or write is one load or store; on the host it assembles bytes. Any
- * other address goes through the CPU's bus callbacks, so device access
- * keeps working and wait states are charged as usual.
+ * cartridge image from address 0. On a big-endian target (the SH-2) a word
+ * read or write is one 16-bit load or store; on the host it assembles
+ * bytes. Any other address goes through the CPU's bus callbacks, so device
+ * access keeps working and wait states are charged as usual.
  *
- * As on the 68000, addresses are 24 bits. Word and long accesses at odd
- * addresses are the caller's business: the original code never makes them
- * (they would be address errors), and on the host they are well defined.
- * A word or long access that runs off the end of work RAM wraps within it,
- * as in the interpreter.
+ * Alignment. The 68000 needs words and longs at even addresses only, and
+ * faults (address error) on odd ones; the SH-2 needs a 32-bit access at a
+ * multiple of 4. So every long here is two 16-bit accesses, and the only
+ * memory primitives are nat_be16 and nat_put16, which assume an even
+ * address: callers use them only where the original 68000 code makes a
+ * word or long access at that address (it would have faulted on an odd
+ * one). The work RAM and cartridge buffers must be at least 2-byte aligned
+ * on the host and 4-byte aligned on the Saturn.
+ *
+ * With NAT_CHECK_ALIGN defined (host check builds: the replay harness and
+ * native_parity.sh), each primitive checks its host pointer against the
+ * strictest rule of a target that has its access width (2 bytes) and
+ * calls nat_align_fail on a miss: a trap, or the test's own function when
+ * NAT_ALIGN_FAIL_HOOK is defined.
+ *
+ * As on the 68000, addresses are 24 bits. A word or long access that runs
+ * off the end of work RAM wraps within it, as in the interpreter.
  */
 #ifndef NATIVE_NATIVE_H
 #define NATIVE_NATIVE_H
@@ -29,12 +41,34 @@
     (defined(__GNUC__) || defined(__clang__))
 #define NAT_BIG_ENDIAN 1
 typedef uint16_t nat_u16_alias __attribute__((may_alias));
-typedef uint32_t nat_u32_alias __attribute__((may_alias));
 #else
 #define NAT_BIG_ENDIAN 0
 #endif
 
+#ifdef NAT_CHECK_ALIGN
+#ifdef NAT_ALIGN_FAIL_HOOK
+void nat_align_fail(const void *p, unsigned width);
+#else
+static inline void nat_align_fail(const void *p, unsigned width) {
+    (void)p;
+    (void)width;
+    __builtin_trap();
+}
+#endif
+/* An access of `width` bytes at host pointer p must be `width`-aligned. */
+#define NAT_ALIGN_CHECK(p, width)                                              \
+    do {                                                                       \
+        if (((uintptr_t)(const void *)(p) & ((width) - 1u)) != 0u) {         \
+            nat_align_fail((const void *)(p), (width));                        \
+        }                                                                      \
+    } while (0)
+#else
+#define NAT_ALIGN_CHECK(p, width) ((void)0)
+#endif
+
+/* The two memory primitives: a big-endian word at an even address. */
 static inline uint16_t nat_be16(const uint8_t *p) {
+    NAT_ALIGN_CHECK(p, 2u);
 #if NAT_BIG_ENDIAN
     return *(const nat_u16_alias *)(const void *)p;
 #else
@@ -42,15 +76,8 @@ static inline uint16_t nat_be16(const uint8_t *p) {
 #endif
 }
 
-static inline uint32_t nat_be32(const uint8_t *p) {
-#if NAT_BIG_ENDIAN
-    return *(const nat_u32_alias *)(const void *)p;
-#else
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
-#endif
-}
-
 static inline void nat_put16(uint8_t *p, uint16_t v) {
+    NAT_ALIGN_CHECK(p, 2u);
 #if NAT_BIG_ENDIAN
     *(nat_u16_alias *)(void *)p = v;
 #else
@@ -59,15 +86,14 @@ static inline void nat_put16(uint8_t *p, uint16_t v) {
 #endif
 }
 
+/* A long is two words: a 68000 long is only word-aligned. */
+static inline uint32_t nat_be32(const uint8_t *p) {
+    return ((uint32_t)nat_be16(p) << 16) | nat_be16(p + 2);
+}
+
 static inline void nat_put32(uint8_t *p, uint32_t v) {
-#if NAT_BIG_ENDIAN
-    *(nat_u32_alias *)(void *)p = v;
-#else
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
-    p[3] = (uint8_t)v;
-#endif
+    nat_put16(p, (uint16_t)(v >> 16));
+    nat_put16(p + 2, (uint16_t)v);
 }
 
 static inline uint8_t nat_r8(m68k_t *cpu, uint32_t addr) {
@@ -207,6 +233,67 @@ static inline uint16_t nat_dw(const m68k_t *cpu, unsigned n) {
 }
 static inline void nat_set_dw(m68k_t *cpu, unsigned n, uint16_t v) {
     cpu->d[n] = (cpu->d[n] & 0xFFFF0000u) | v;
+}
+
+/*
+ * Register values as the 68000 leaves them: a byte or word operation
+ * replaces only the low byte or word of a data register.
+ */
+static inline uint32_t nat_with_w(uint32_t reg, uint16_t v) {
+    return (reg & 0xFFFF0000u) | v;
+}
+static inline uint32_t nat_with_b(uint32_t reg, uint8_t v) {
+    return (reg & 0xFFFFFF00u) | v;
+}
+
+/*
+ * Condition codes (CCR, the low 5 bits of SR) as an instruction leaves
+ * them. A native routine sets the CCR its original leaves on each path from
+ * the last instructions that write it (tools/m68k/ccr_use.py found callers
+ * that may read it).
+ */
+enum { NAT_C = 0x01u, NAT_V = 0x02u, NAT_Z = 0x04u, NAT_N = 0x08u, NAT_X = 0x10u };
+
+static inline unsigned nat_ccr(const m68k_t *cpu) {
+    return cpu->sr & 0x1Fu;
+}
+static inline void nat_set_ccr(m68k_t *cpu, unsigned ccr) {
+    cpu->sr = (uint16_t)((cpu->sr & 0xFFE0u) | (ccr & 0x1Fu));
+}
+/* MOVE, TST, AND, OR, EOR, CLR: N and Z of the result, V and C clear. */
+static inline unsigned nat_ccr_nz8(uint8_t r) {
+    return ((r & 0x80u) ? NAT_N : 0u) | (r == 0u ? NAT_Z : 0u);
+}
+static inline unsigned nat_ccr_nz16(uint16_t r) {
+    return ((r & 0x8000u) ? NAT_N : 0u) | (r == 0u ? NAT_Z : 0u);
+}
+static inline unsigned nat_ccr_nz32(uint32_t r) {
+    return ((r & 0x80000000u) ? NAT_N : 0u) | (r == 0u ? NAT_Z : 0u);
+}
+/* CMP a - b (word, long): N Z V C; X is not touched. */
+static inline unsigned nat_ccr_cmp16(uint16_t a, uint16_t b) {
+    const uint16_t r = (uint16_t)(a - b);
+    return nat_ccr_nz16(r) | ((((a ^ b) & (a ^ r)) & 0x8000u) ? NAT_V : 0u) | (b > a ? NAT_C : 0u);
+}
+static inline unsigned nat_ccr_cmp32(uint32_t a, uint32_t b) {
+    const uint32_t r = a - b;
+    return nat_ccr_nz32(r) | ((((a ^ b) & (a ^ r)) & 0x80000000u) ? NAT_V : 0u) | (b > a ? NAT_C : 0u);
+}
+/* SUB/SUBQ a - b: N Z V C, and X = C. */
+static inline unsigned nat_ccr_sub16(uint16_t a, uint16_t b) {
+    const unsigned f = nat_ccr_cmp16(a, b);
+    return f | ((f & NAT_C) ? NAT_X : 0u);
+}
+static inline unsigned nat_ccr_sub8(uint8_t a, uint8_t b) {
+    const uint8_t r = (uint8_t)(a - b);
+    const unsigned c = b > a ? (NAT_C | NAT_X) : 0u;
+    return nat_ccr_nz8(r) | ((((a ^ b) & (a ^ r)) & 0x80u) ? NAT_V : 0u) | c;
+}
+/* ADD/ADDQ/ADDI a + b: N Z V C, and X = C. */
+static inline unsigned nat_ccr_add16(uint16_t a, uint16_t b) {
+    const uint16_t r = (uint16_t)(a + b);
+    const unsigned c = ((uint32_t)a + b > 0xFFFFu) ? (NAT_C | NAT_X) : 0u;
+    return nat_ccr_nz16(r) | (((~(a ^ b) & (a ^ r)) & 0x8000u) ? NAT_V : 0u) | c;
 }
 
 /* A 16-bit index register value as the 68000 adds it: sign-extended. */

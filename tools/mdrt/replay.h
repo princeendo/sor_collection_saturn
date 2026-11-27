@@ -3,7 +3,7 @@
  * at the entry of one call to a 68000 routine. The reference replays it on
  * the interpreter; a candidate replays it its own way. Both must end with the
  * same registers, work RAM, cycle count and bus writes. A native routine
- * (EXP-0043) is held to less: SR, cycles and its scratch registers are not
+ * (EXP-0043) is held to less: its cycle count is not
  * compared.
  *
  * Capture files are a sequence of replay_state_t records in host byte order;

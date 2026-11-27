@@ -20,8 +20,13 @@
  *
  * Needs: the object in work RAM; otherwise the CPU faults.
  *
- * Leaves: D5, D6, A0-A2, A4-A7 unchanged.
- * Scratch: D0-D4, D7, A3 (no caller reads them after the call).
+ * Registers left as the original leaves them: none change without an
+ * effect sprite; with one, A3 = the buffer slot (after the sprite when one
+ * is written), D4.W = the frame byte & $FE, D7.W = the tile attributes,
+ * D2.W = the size byte << 8 (+ link when written), D3.W = the half extent,
+ * D0.W/D1.W = X/Y.
+ *
+ * Condition codes: as the original leaves them on each path.
  *
  * Cycles: the original's instruction times summed per path.
  */
@@ -29,7 +34,6 @@
 #include "sor2.h"
 
 enum {
-    SPRITE_BUFFER = 0xEC80u,
     SPRITE_COUNT = 0xFC14u,
     PAUSED = 0xFC3Fu,
     CAMERA2_X = 0xFC22u,
@@ -40,15 +44,19 @@ enum {
     EFFECT_SIZES = 0x00021E82u, /* in the cartridge */
 };
 
-/* Draw the effect sprite; returns its cycles. */
-static uint32_t draw_effect(m68k_t *cpu, uint8_t *ram, uint32_t obj) {
+/* Draw the effect sprite; returns its cycles and the X flag it leaves. */
+static uint32_t draw_effect(m68k_t *cpu, uint8_t *ram, uint32_t obj, unsigned *x_flag) {
     uint32_t cycles = 136u;
-    const uint32_t out = SPRITE_BUFFER + nat_sx16((uint16_t)(nat_ram_r16(ram, SPRITE_COUNT) << 3));
+    uint32_t a3 = 0xFFFFEC80u + nat_sx16((uint16_t)(nat_ram_r16(ram, SPRITE_COUNT) << 3));
     const uint8_t frame = nat_ram_r8(ram, obj + 0x6Cu);
     const uint16_t index = (uint16_t)(frame & 0xFEu);
     const uint16_t attr = (uint16_t)(nat_r16(cpu, EFFECT_ATTRS + index) | nat_ram_r16(ram, SPRITE_BASE_ATTR));
     const uint16_t size = nat_r16(cpu, EFFECT_SIZES + index);
     const uint16_t half = (uint16_t)(size & 0x00FFu);
+    cpu->d[4] = nat_with_w(cpu->d[4], index);
+    cpu->d[7] = nat_with_w(cpu->d[7], attr);
+    cpu->d[3] = nat_with_w(cpu->d[3], half);
+    uint16_t size_link = (uint16_t)(size & 0xFF00u);
     uint16_t x;
     uint16_t y;
     if (frame >= 0x0Cu) {
@@ -70,20 +78,35 @@ static uint32_t draw_effect(m68k_t *cpu, uint8_t *ram, uint32_t obj) {
         x = (uint16_t)(x - half);
         cycles += 4u;
     }
+    *x_flag = nat_ccr_sub16(y, half) & NAT_X; /* SUB.W D3,D1 */
     y = (uint16_t)(y - half);
     cycles += 4u;
 
-    if (x < 0x60u) return cycles + 18u;
-    if (x >= 0x1C0u) return cycles + 34u;
-    if (y < 0x60u) return cycles + 50u;
-    if (y >= 0x170u) return cycles + 66u;
-    const uint16_t link = (uint16_t)(nat_ram_r16(ram, SPRITE_COUNT) + 1u);
-    nat_ram_w16(ram, SPRITE_COUNT, link);
-    nat_ram_w16(ram, out, y);
-    nat_ram_w16(ram, out + 2u, (uint16_t)((size & 0xFF00u) + link));
-    nat_ram_w16(ram, out + 4u, attr);
-    nat_ram_w16(ram, out + 6u, x);
-    return cycles + 64u + 60u;
+    if (x < 0x60u) {
+        cycles += 18u;
+    } else if (x >= 0x1C0u) {
+        cycles += 34u;
+    } else if (y < 0x60u) {
+        cycles += 50u;
+    } else if (y >= 0x170u) {
+        cycles += 66u;
+    } else {
+        const uint16_t link = (uint16_t)(nat_ram_r16(ram, SPRITE_COUNT) + 1u);
+        nat_ram_w16(ram, SPRITE_COUNT, link);
+        *x_flag = nat_ccr_add16(size_link, link) & NAT_X; /* ADD.W $FC14,D2 */
+        size_link = (uint16_t)(size_link + link);
+        nat_ram_w16(ram, a3, y);
+        nat_ram_w16(ram, a3 + 2u, size_link);
+        nat_ram_w16(ram, a3 + 4u, attr);
+        nat_ram_w16(ram, a3 + 6u, x);
+        a3 += 8u;
+        cycles += 64u + 60u;
+    }
+    cpu->d[0] = nat_with_w(cpu->d[0], x);
+    cpu->d[1] = nat_with_w(cpu->d[1], y);
+    cpu->d[2] = nat_with_w(cpu->d[2], size_link);
+    cpu->a[3] = a3;
+    return cycles;
 }
 
 uint32_t sor2_021e98_effect_sprite(m68k_t *cpu) {
@@ -93,20 +116,28 @@ uint32_t sor2_021e98_effect_sprite(m68k_t *cpu) {
         return nat_fault(cpu);
     }
     uint32_t cycles;
+    unsigned x_flag = nat_ccr(cpu) & NAT_X;
     if ((nat_ram_r8(ram, obj + 0x49u) & 0x08u) == 0u) {
         cycles = 26u;
     } else {
-        cycles = 28u + draw_effect(cpu, ram, obj);
+        cycles = 28u + draw_effect(cpu, ram, obj, &x_flag);
     }
-    if (nat_ram_r8(ram, PAUSED) != 0u) {
+    const uint8_t paused = nat_ram_r8(ram, PAUSED);
+    if (paused != 0u) {
+        nat_set_ccr(cpu, x_flag | nat_ccr_nz8(paused)); /* TST.B */
         return cycles + 22u;
     }
     nat_ram_w8(ram, obj + 0x6Cu, (uint8_t)(nat_ram_r8(ram, obj + 0x6Cu) - 1u));
-    const uint8_t life = (uint8_t)(nat_ram_r8(ram, obj + 0x6Du) - 1u);
-    nat_ram_w8(ram, obj + 0x6Du, life);
-    if ((life & 0x80u) != 0u) {
-        nat_ram_w8(ram, obj + 0x49u, (uint8_t)(nat_ram_r8(ram, obj + 0x49u) & ~0x08u));
+    const uint8_t life = nat_ram_r8(ram, obj + 0x6Du);
+    const unsigned sub = nat_ccr_sub8(life, 1u); /* SUBQ.B #1,$6D(A5) */
+    nat_ram_w8(ram, obj + 0x6Du, (uint8_t)(life - 1u));
+    if ((sub & NAT_N) != 0u) {
+        const uint8_t effects = nat_ram_r8(ram, obj + 0x49u);
+        nat_ram_w8(ram, obj + 0x49u, (uint8_t)(effects & ~0x08u));
+        /* Z from BCLR #3: set when the bit was clear */
+        nat_set_ccr(cpu, (sub & ~NAT_Z) | ((effects & 0x08u) ? 0u : NAT_Z));
         return cycles + 82u;
     }
+    nat_set_ccr(cpu, sub);
     return cycles + 60u;
 }

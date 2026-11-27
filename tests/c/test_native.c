@@ -7,12 +7,24 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Check every memory primitive's alignment as a strict target would. */
+#define NAT_CHECK_ALIGN
+#define NAT_ALIGN_FAIL_HOOK
 #include "../../src/native/native.h"
+
+static unsigned g_align_fails;
+static unsigned g_align_width;
+void nat_align_fail(const void *p, unsigned width) {
+    (void)p;
+    g_align_fails++;
+    g_align_width = width;
+}
 
 enum { ROM_SIZE = 0x1000u, ENTRY = 0x100u, ROUTINE = 0x200u, OTHER = 0x300u, STACK = 0xFFFF00u };
 
-static uint8_t g_rom[ROM_SIZE];
-static uint8_t g_wram[0x10000];
+/* 4-byte aligned, as the Saturn's buffers are: host pointer parity = address parity. */
+static _Alignas(4) uint8_t g_rom[ROM_SIZE];
+static _Alignas(4) uint8_t g_wram[0x10000];
 static uint32_t g_dev_addr;
 static uint32_t g_dev_value;
 static unsigned g_dev_writes;
@@ -78,11 +90,11 @@ static uint32_t native_other(m68k_t *cpu) {
 }
 
 static const m68k_native_entry_t k_table[] = {
-    { 0x080u, native_other, 0u, 0u },
-    { ROUTINE, native_set_d0, 0x01u, 0u },
-    { 0x280u, native_other, 0u, 0u },
+    { 0x080u, native_other },
+    { ROUTINE, native_set_d0 },
+    { 0x280u, native_other },
 };
-static const m68k_native_entry_t k_long[] = { { ROUTINE, native_long, 0u, 0u } };
+static const m68k_native_entry_t k_long[] = { { ROUTINE, native_long } };
 
 /* CPU at ENTRY in supervisor mode, A7 = STACK, no refresh. */
 static void setup(m68k_t *cpu, const uint16_t *code, size_t words) {
@@ -270,7 +282,36 @@ static void test_accessors(void) {
     assert(nat_fault(&cpu) == 0u && cpu.faulted && cpu.fault_pc == 0x1234u);
 }
 
+/*
+ * A 68000 long is only word-aligned; a strict big-endian target (the SH-2)
+ * faults on a 32-bit access at an address that is 2 mod 4. Longs at such
+ * addresses must go through without any access wider than its alignment,
+ * and a word at an odd address (which the 68000 would also fault on) is
+ * reported.
+ */
+static void test_alignment(void) {
+    m68k_t cpu;
+    setup(&cpu, NULL, 0u);
+    g_align_fails = 0u;
+    put16(g_rom + 0x402u, 0x0123u);
+    put16(g_rom + 0x404u, 0x4567u);
+    assert(nat_r32(&cpu, 0x402u) == 0x01234567u);                 /* ROM, 2 mod 4 */
+    nat_w32(&cpu, 0xFF2002u, 0x89ABCDEFu);                         /* work RAM, 2 mod 4 */
+    assert(nat_r32(&cpu, 0xFF2002u) == 0x89ABCDEFu);
+    uint8_t *ram = nat_wram(&cpu);
+    nat_ram_w32(ram, 0xFFFF2012u, 0x10203040u);                    /* an object's +$12 */
+    assert(nat_ram_r32(ram, 0xFF2012u) == 0x10203040u);
+    assert(nat_be32(g_rom + 0x402u) == 0x01234567u);
+    nat_put32(g_wram + 0x3006u, 0xA5A55A5Au);
+    assert(nat_be32(g_wram + 0x3006u) == 0xA5A55A5Au);
+    assert(g_align_fails == 0u);
+    (void)nat_be16(g_wram + 0x3001u);                               /* odd: reported */
+    assert(g_align_fails == 1u && g_align_width == 2u);
+    g_align_fails = 0u;
+}
+
 int main(void) {
+    test_alignment();
     test_lookup();
     test_bsr_calls_native();
     test_bsr_short_and_jsr();

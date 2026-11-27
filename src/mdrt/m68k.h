@@ -75,9 +75,11 @@ typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
 /*
  * Native routines (EXP-0043, the native rewrite). A native routine replaces
  * the 68000 routine at `pc`: it reads its arguments from the registers in
- * `cpu`, works on the game's memory, leaves the registers its callers read
- * and returns the emulated cycles to charge for the routine body (without
- * the call and the RTS).
+ * `cpu`, works on the game's memory, leaves D0-D7 and A0-A6 exactly as the
+ * original does on every path, and returns the emulated cycles to charge
+ * for the routine body (without the call and the RTS). It also leaves the
+ * condition codes as the original does: tools/m68k/ccr_use.py could not
+ * show that every caller writes them before reading them.
  *
  * When the interpreter executes a BSR or JSR whose target is in the table,
  * it does not push a return address or branch: it calls the routine and
@@ -89,17 +91,19 @@ typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
  * interpreter as before. Translated code (MDRT_ENABLE_AOT) does not consult
  * the table yet: it runs its own BSR and JSR.
  *
- * scratch_d and scratch_a (bit n: Dn or An) name the registers the routine
- * leaves with values other than the original's because no caller reads
- * them. The runtime ignores them; the replay harness (tools/mdrt) does not
- * compare them.
+ * Interrupts. The call is one step: no interrupt is taken inside a native
+ * routine, so one that falls due there is taken after it, up to the
+ * routine's whole time late. Interrupts that are raised and dropped again
+ * inside that time (several horizontal interrupts in a long routine) fold
+ * into one acknowledge or are lost. Native routines are not handled while
+ * line interrupts are enabled; the second game keeps them off on the
+ * measured route (VDP register 0 = $04 after the first 17 instructions,
+ * $00 before: IE1 clear throughout, EXP-0042 and EXP-0043).
  */
 typedef uint32_t (*m68k_native_fn)(m68k_t *cpu);
 typedef struct {
     uint32_t pc;
     m68k_native_fn fn;
-    uint8_t scratch_d;
-    uint8_t scratch_a;
 } m68k_native_entry_t;
 
 struct m68k_s {

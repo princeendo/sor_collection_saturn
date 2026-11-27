@@ -16,8 +16,12 @@
  * (largest depth) go to the sprite buffer first. Equal depths are exchanged
  * too, which is what the original does.
  *
- * Leaves: D1-D3, D7, A0, A6, A7 unchanged.
- * Scratch: D0, D4-D6, A1-A5 (the caller reloads all of them).
+ * Registers left as the original leaves them: A5 = $FFFFEF00, A3 =
+ * $FFFFFCFA, D4.W = D5.W = $FFFF, and A4, D6.W, A1, A2, D0.W as the last
+ * comparison left them (A2 = $FFFFFCFC if no pair was ever compared).
+ *
+ * Condition codes: as the original leaves them (the last TST, CMP or MOVE
+ * of the last comparison; X clear from the list's last ADDI).
  *
  * Cycles: the original's instruction times summed per path.
  */
@@ -52,24 +56,47 @@ uint32_t sor2_021f6a_sort_draw_order(m68k_t *cpu) {
         order[6u + i] = (uint16_t)(0x0024u + 0x100u * i);
     }
     uint32_t cycles = 432u;
+    /* The registers the original leaves: see above. */
+    const uint32_t objects = 0xFFFF0000u | OBJECTS;
+    uint16_t d0 = 0x0824u;
+    uint16_t d6 = (uint16_t)cpu->d[6];
+    uint32_t a1 = cpu->a[1];
+    uint32_t a2 = 0xFFFF0000u | (DRAW_ORDER + 2u * ENTRIES);
+    uint32_t a4 = cpu->a[4];
+    unsigned ccr = 0u; /* of the last TST, CMP or MOVE; X = 0 from the last ADDI */
 
     for (uint32_t i = 0u; i + 1u < ENTRIES; i++) {
         cycles += 12u;
+        d6 = (uint16_t)(ENTRIES - 2u - i);
+        a4 = 0xFFFF0000u | (DRAW_ORDER + 2u * (i + 1u));
         for (uint32_t j = i + 1u; j < ENTRIES; j++) {
-            if (!in_use(ram, order[i])) {
+            d0 = order[i];
+            if (!in_use(ram, d0)) {
+                ccr = NAT_Z;
                 cycles += 32u; /* ends this position's pass */
                 break;
             }
-            if (!in_use(ram, order[j])) {
+            a1 = objects + nat_sx16(d0);
+            d0 = order[j];
+            if (!in_use(ram, d0)) {
+                ccr = NAT_Z;
                 cycles += 74u;
-            } else if (depth(ram, order[i]) < depth(ram, order[j])) {
-                cycles += 110u;
             } else {
-                const uint16_t swap = order[i];
-                order[i] = order[j];
-                order[j] = swap;
-                cycles += 136u;
+                a2 = objects + nat_sx16(d0);
+                d0 = depth(ram, order[i]);
+                ccr = nat_ccr_cmp16(d0, depth(ram, order[j]));
+                if (d0 < depth(ram, order[j])) {
+                    cycles += 110u;
+                } else {
+                    d0 = order[i];
+                    order[i] = order[j];
+                    order[j] = d0;
+                    ccr = nat_ccr_nz16(d0);
+                    cycles += 136u;
+                }
             }
+            a4 += 2u;
+            d6 = (uint16_t)(d6 - 1u);
             cycles += 8u + (j + 1u == ENTRIES ? 14u : 10u);
         }
         cycles += 8u + (i + 2u == ENTRIES ? 14u : 10u);
@@ -77,5 +104,15 @@ uint32_t sor2_021f6a_sort_draw_order(m68k_t *cpu) {
     for (uint32_t i = 0u; i < ENTRIES; i++) {
         nat_ram_w16(ram, DRAW_ORDER + 2u * i, order[i]);
     }
+    cpu->d[0] = nat_with_w(cpu->d[0], d0);
+    cpu->d[4] = nat_with_w(cpu->d[4], 0xFFFFu);
+    cpu->d[5] = nat_with_w(cpu->d[5], 0xFFFFu);
+    cpu->d[6] = nat_with_w(cpu->d[6], d6);
+    cpu->a[1] = a1;
+    cpu->a[2] = a2;
+    cpu->a[3] = 0xFFFF0000u | (DRAW_ORDER + 2u * (ENTRIES - 1u));
+    cpu->a[4] = a4;
+    cpu->a[5] = objects;
+    nat_set_ccr(cpu, ccr);
     return cycles;
 }

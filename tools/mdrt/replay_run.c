@@ -9,7 +9,7 @@
  *   fault  aot with one work RAM byte flipped at the end (a harness check)
  *   native the second game's native routine for the captured entry
  *          (src/native/sor2), called as the runtime calls it at a BSR/JSR.
- *          SR, cycles and the routine's scratch registers are not compared;
+ *          Cycles are not compared (every register and SR are);
  *          the cycle estimate is reported against the reference's
  *          instruction cycles (its time without bus refresh delays).
  *
@@ -284,17 +284,11 @@ static uint8_t *read_rom(const char *path, size_t *out_size) {
     return buf;
 }
 
-/* Native candidate: hand the scratch registers, SR and cycles to the comparison. */
+/*
+ * Native candidate: cycles are not compared (they are reported separately).
+ * Every register and SR, condition codes included, are.
+ */
 static void native_mask(const replay_result_t *ref, replay_result_t *got) {
-#ifdef MDRT_NATIVE_SOR2
-    if (g_native != NULL) {
-        for (unsigned r = 0u; r < 8u; r++) {
-            if ((g_native->scratch_d >> r) & 1u) got->end.d[r] = ref->end.d[r];
-            if ((g_native->scratch_a >> r) & 1u) got->end.a[r] = ref->end.a[r];
-        }
-    }
-#endif
-    got->end.sr = ref->end.sr;
     got->cycles = ref->cycles;
 }
 
