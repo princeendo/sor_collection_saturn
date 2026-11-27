@@ -292,6 +292,36 @@ unsigned ym_scsp_rate(unsigned ym_rate)
     return r > 31u ? 31u : r;
 }
 
+/*
+ * YM2612 LFO on the SCSP's per-slot LFO (EXP-0054): the nearest SCSP rate
+ * (LFOF) to each YM rate (3.98, 5.56, 6.02, 6.37, 6.88, 9.63, 48.1, 72.2 Hz),
+ * the nearest pitch depth (PLFOS: 7, 13.5, 27, 55, 112 cents) to each FMS
+ * (3.4, 6.7, 10, 14, 20, 40, 80 cents) and amplitude depth (ALFOS: 1.5, 6,
+ * 12 dB) to each AMS (1.4, 5.9, 11.8 dB), on a ratio scale. SCSP steps from
+ * MAME's scsp.cpp (LFOFreq, PSCALE, ASCALE). The YM2612's LFO is one shared
+ * triangle; each SCSP slot runs its own.
+ */
+static const uint8_t k_lfo_rate[8] = { 18, 20, 20, 20, 21, 22, 28, 30 };
+static const uint8_t k_lfo_pm[8] = { 0, 1, 1, 2, 2, 3, 4, 5 };
+static const uint8_t k_lfo_am[4] = { 0, 3, 5, 6 };
+enum { LFO_TRIANGLE = 2 };
+
+static uint16_t lfo_word(const ym_scsp_t *s, uint8_t pan_ams_fms, bool am_on)
+{
+    const uint8_t lfo = s->regs[0][0x22];
+    if ((lfo & 0x08u) == 0u) {
+        return 0u;
+    }
+    const unsigned pm = k_lfo_pm[pan_ams_fms & 7u];
+    const unsigned am = am_on ? k_lfo_am[(pan_ams_fms >> 4) & 3u] : 0u;
+    if (pm == 0u && am == 0u) {
+        return 0u;
+    }
+    return (uint16_t)(((unsigned)k_lfo_rate[lfo & 7u] << 10) |
+        (pm != 0u ? (LFO_TRIANGLE << 8) | (pm << 5) : 0u) |
+        (am != 0u ? (LFO_TRIANGLE << 3) | am : 0u));
+}
+
 static unsigned slot_of(unsigned stage, unsigned ch)
 {
     return stage * 6u + ch;
@@ -395,6 +425,7 @@ static void update_channel(ym_scsp_t *s, unsigned ch)
         reg_write(s, slot, R_EG1, (uint16_t)((eff[2] << 11) | (eff[1] << 6) | eff[0]));
         reg_write(s, slot, R_EG2, (uint16_t)((0xFu << 10) | (sl << 5) | eff[3]));
         reg_write(s, slot, R_TL, (uint16_t)((r[0x40 + base] & 0x7Fu) * 2u));
+        reg_write(s, slot, R_LFO, lfo_word(s, pan, (r[0x60 + base] & 0x80u) != 0u));
 
         /* Modulation inputs. */
         unsigned mdl = 0u;
@@ -648,6 +679,8 @@ void ym_scsp_write(ym_scsp_t *s, uint8_t port, uint8_t value)
             s->dac_value = value;
         } else if (reg == 0x27u) {
             s->dirty |= 1u << 2;
+        } else if (reg == 0x22u) {
+            s->dirty = 0x3Fu; /* every channel's LFO depth follows it */
         }
         return;
     }

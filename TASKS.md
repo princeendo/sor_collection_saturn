@@ -157,5 +157,5 @@ native coverage (8-way moves, specials, Jack), and Slave SH-2 conversion offload
 missing drums and voices: the DAC model follows its driver's banked ROM
 samples (table `$01BF`, banks from `$060000`), the Saturn caches them in sound
 RAM, the port applies the Z80's own `$2B`/`$B6` writes and clears the BIOS's
-SCSP DSP program. Emulation and pacing unchanged. Open: the pitched kit
-`$8B`/`$8C`, YM2612 LFO, console listening.
+SCSP DSP program. Emulation and pacing unchanged. YM2612 LFO maps to the SCSP slot LFO. Open: the pitched kit `$8B`/`$8C`,
+console listening.

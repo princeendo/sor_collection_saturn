@@ -136,9 +136,29 @@ and timeline nudges every frame).
 
 Listening clips (local, untracked): `local/mdrt/exp54/sor2-{before,after}-fix{,-street}.wav`.
 
+## YM2612 LFO (Confirmed, Host; Saturn emulator for no regression)
+
+On the route the second game uses pitch LFO only: FMS 4 on channels 1–2
+(`$B4`/`$B5` = `$C4`, `$84`, `$44`), FMS 3 on channel 4, AMS always 0, and
+`$22` = `$08`, `$0C`, `$0D` (3.98, 6.88, 9.63 Hz). `ym_scsp` now maps it to
+each slot's LFO word (slot offset `0x12`): rate to the nearest SCSP step,
+pitch depth (FMS) on all four slots of the channel, amplitude depth (AMS)
+on operators with AM on (`$60` bit 7), triangle waves. SCSP steps from
+MAME's `src/devices/sound/scsp.cpp` (`LFOFreq`, `PSCALE` in cents,
+`ASCALE` in dB; read 2026-11-27, no revision shown on the raw page):
+YM rates 0–7 → LFOF 18, 20, 20, 20, 21, 22, 28, 30; FMS 1–7 → PLFOS 1, 1,
+2, 2, 3, 4, 5; AMS 1–3 → ALFOS 3, 5, 6. The YM2612 has one shared LFO; each
+SCSP slot runs its own, so the operators of a channel are not phase-locked
+(not modelled). Test: `test_lfo` in `tests/c/test_ym_scsp.c`.
+
+Mednafen, full cache, image BIN `9491565e…`: digests and `CHECKS 900 ALL OK`
+unchanged; street 2632 + 296 ticks (14 more than without the LFO: more
+queued register writes, `RQ 16A`). Listening clips
+`local/mdrt/exp54/sor2-after-lfo{,-street}.wav`. Whether the vibrato depth
+and rate sound right is not measured.
+
 ## Next
 
 - Listen to the clips and the console; if `$8B`/`$8C` are still missing,
   move the bank cache above `0x40000` or read the DSP ring buffer address,
   one change at a time.
-- YM2612 LFO (pitch only in this route: FMS 3–4, `$22` = 3.98/6.88/9.63 Hz).

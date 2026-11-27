@@ -921,9 +921,41 @@ static void test_init_clears_dsp_program(void)
     }
 }
 
+/*
+ * YM2612 LFO on the SCSP's per-slot LFO (EXP-0054): pitch depth (FMS) on
+ * all four slots of the channel, amplitude depth (AMS) on operators with AM
+ * on; rate and depths from the nearest SCSP steps (MAME's tables). Word:
+ * LFOF bits 14-10, PLFOWS 9-8 (2: triangle), PLFOS 7-5, ALFOWS 4-3, ALFOS 2-0.
+ */
+static void test_lfo(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_regs, 0, sizeof(g_regs));
+    ym_scsp_init(&s, &io);
+    ym(&s, 0, 0x22, 0x0C);       /* on, 6.88 Hz: LFOF 21 (7.18 Hz) */
+    ym(&s, 0, 0xB4, 0xC4);       /* channel 1: FMS 4 (14 cents): PLFOS 2 (13.5) */
+    ym(&s, 1, 0xB4, 0xF3);       /* channel 4: AMS 3 (11.8 dB): ALFOS 6; FMS 3: PLFOS 2 */
+    ym(&s, 1, 0x60, 0x80);       /* channel 4 O1: AM on */
+    ym_scsp_flush(&s, 889u);
+    const uint16_t pm = (uint16_t)((21u << 10) | (2u << 8) | (2u << 5));
+    for (unsigned op = 0; op < 4u; op++) {
+        assert(s.slot[op * 6u + 0u][9] == pm);
+        const uint16_t am = op == 0u ? (uint16_t)((2u << 3) | 6u) : 0u;
+        assert(s.slot[op * 6u + 3u][9] == (uint16_t)(pm | am));
+        assert(s.slot[op * 6u + 1u][9] == 0u); /* FMS 0, AMS 0 */
+    }
+    ym(&s, 0, 0x22, 0x00);       /* LFO off: no modulation anywhere */
+    ym_scsp_flush(&s, 2u * 889u);
+    for (unsigned op = 0; op < 4u; op++) {
+        assert(s.slot[op * 6u + 0u][9] == 0u && s.slot[op * 6u + 3u][9] == 0u);
+    }
+}
+
 int main(void)
 {
     test_init_clears_dsp_program();
+    test_lfo();
     test_dac_lead_is_paced_by_the_sequencer_clock();
     test_dac_drift_is_steered_gradually();
     test_player_matches_md_dac();
