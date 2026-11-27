@@ -68,9 +68,12 @@ stays as a development tool that says what the original does.
 1. **Replay.** The function replay harness
    ([EXP-0036](../../../research/experiments/EXP-0036/README.md)) captures
    real calls on a route and replays each on the interpreter and on the
-   native routine. Work RAM, bus writes and the registers named as outputs
-   must be equal. Registers the callers never read are listed per routine
-   as scratch, and the list is itself checked in step 2.
+   native routine. Work RAM, bus writes and the registers
+   must be equal: D0–D7 and A0–A6 on every path, with no scratch
+   registers (callers were found passing "unused" registers further up,
+   EXP-0043). The condition codes are not compared; a static check shows,
+   for every executed call site, that they are written before they are
+   read.
 2. **Whole route.** The route is played with the native routines installed
    and compared with the interpreter alone: work RAM after every frame and
    the checkpoint pictures. A difference is a defect unless it starts at a
@@ -99,4 +102,5 @@ Saturn build of the second game.
 - The rewrite is incremental (approach 3), not a from-scratch port.
 - Work starts with the second game, the heaviest measured.
 - The existing interpreter and translator are kept for unrewritten code.
-- Scratch registers are not reproduced.
+- Registers are reproduced exactly; the first review showed that
+  leaving scratch registers alone was not safe.
