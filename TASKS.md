@@ -122,4 +122,8 @@ The music driver is native instead ([EXP-0049](research/experiments/EXP-0049/REA
 all four parts are C and proven against the 68000 driver (24 entries). In
 Mednafen the street costs 138% of a frame, the alley 130% and the quieter
 fight 83%; the busy scenes still need about 1,100–1,300 ticks a frame less.
-Next: decide between the gameplay update and the video path.
+Gameplay batches 4 and 5 ([EXP-0050](research/experiments/EXP-0050/README.md))
+brought the native entries to 49: the street costs 116% of a frame, the
+alley 109% and the quieter fight 72% in Mednafen. Left: VDP port writes
+(about 745 ticks a frame), the player and enemy handlers, the pad read's
+device accesses, video conversion.

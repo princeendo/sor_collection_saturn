@@ -457,3 +457,41 @@ Non-idle interpreted instructions per frame (mean / max), as batch 4:
 
 Run folders, captures and binaries were in a scratch directory and are
 deleted.
+
+## Saturn timing with batch 5 (2026-11-27, Confirmed, Saturn emulator)
+
+Main at `2d0f96c` (49 native entries). On main after the merge:
+`NATIVES=1 tools/mdrt/sor2_parity.sh` `PARITY OK` in exact (with `NATIVE
+PARITY OK`), transfer and bulk timing (293,111 native calls and 1,371
+hand-backs on the route in both runs); pytest 277 passed. Image
+`SOR2-T2S-NAT49` (and `-PROF`), as before; work RAM `D6F41BDC`, 59,124,131
+instructions, `CHECKS 900`, `ALL OK`. Full cache mode, step + conversion
+ticks per frame (a frame is 3,507), VBlanks per 600 frames:
+
+| Window | 35 entries | 49 entries | Change in step | Share and speed |
+| --- | ---: | ---: | ---: | --- |
+| 2401–3000 | 3717 + 689, 780 | 3396 + 681, 724 | −321 | 116%, 82.9% |
+| 6001–6600 | 2698 + 133, 600 | 2396 + 136, 600 | −302 | 72%, 100% |
+| 8401–9000 | 3623 + 494, 730 | 3336 + 478, 678 | −287 | 109%, 88.5% |
+
+Profile, 8401–9000 (calls per frame): FRAME 3584, RUN 3552, AOT 2949 (26),
+IDLE 55, STEP 397 (20), IRQ 8, VDPW 745 (84), SOUND 158, SNDW 35, NATIV
+2276 (46). Native entries by time: `$00DD8A` 623, `$040000` 343, `$020BDC`
+265, `$00385C` 198, `$003162` 194, `$00191C` 132, `$00B558` 124, `$010AF0`
+72, `$040004` 42, `$00EFA0` 41, `$00F342` 32, `$004B18` 31.
+
+- Batch 5 took about 170–200 68000 instructions a frame out of the busy
+  windows (host) and about 290–320 ticks out of the step.
+- `$00191C` (the pad read with the Z80 stopped, 26 instructions) costs 132
+  ticks as native code: the time is in its device accesses (Z80 bus
+  request, the two pad ports), not its instructions. Not investigated.
+- What is left in the alley's 3,336-tick step: native routines 2,276
+  (of which the object handlers under `$00DD8A` about 620, the music
+  driver 385, the two plane scrolls 392, the sprite pass 265, the pad read
+  132), translated and interpreted code outside them about 1,070, with
+  VDP port writes (745) spread over both.
+- The busy windows still need 570 and 307 ticks a frame less.
+
+One run of each image; final screens in `local/mdrt/exp48/SOR2-T2S-NAT49*`
+(not tracked).
+
