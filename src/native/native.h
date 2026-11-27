@@ -170,9 +170,9 @@ static inline void nat_w32(m68k_t *cpu, uint32_t addr, uint32_t v) {
  * a routine that needs them and finds them missing faults (nat_fault).
  *
  * nat_ram_*: `ram` is nat_wram(cpu); the address is a 68000 address in work
- * RAM, of which only the low 16 bits count (the 64 KiB mirror). Words and
- * longs must not straddle the end of work RAM (the original's never do:
- * they would be odd).
+ * RAM, of which only the low 16 bits count (the 64 KiB mirror). A word
+ * must not straddle the end of work RAM (it would be odd). A long at
+ * $FFFE is even and legal: its low word wraps to the start, as on the bus.
  */
 static inline uint8_t *nat_wram(m68k_t *cpu) {
     return cpu->bus.fast_wram;
@@ -184,7 +184,7 @@ static inline uint16_t nat_ram_r16(const uint8_t *ram, uint32_t addr) {
     return nat_be16(ram + (addr & NAT_WRAM_MASK));
 }
 static inline uint32_t nat_ram_r32(const uint8_t *ram, uint32_t addr) {
-    return nat_be32(ram + (addr & NAT_WRAM_MASK));
+    return ((uint32_t)nat_ram_r16(ram, addr) << 16) | nat_ram_r16(ram, addr + 2u);
 }
 static inline void nat_ram_w8(uint8_t *ram, uint32_t addr, uint8_t v) {
     ram[addr & NAT_WRAM_MASK] = v;
@@ -193,7 +193,8 @@ static inline void nat_ram_w16(uint8_t *ram, uint32_t addr, uint16_t v) {
     nat_put16(ram + (addr & NAT_WRAM_MASK), v);
 }
 static inline void nat_ram_w32(uint8_t *ram, uint32_t addr, uint32_t v) {
-    nat_put32(ram + (addr & NAT_WRAM_MASK), v);
+    nat_ram_w16(ram, addr, (uint16_t)(v >> 16));
+    nat_ram_w16(ram, addr + 2u, (uint16_t)v);
 }
 
 static inline bool nat_in_wram(uint32_t addr) {

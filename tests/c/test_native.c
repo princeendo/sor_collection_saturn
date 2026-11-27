@@ -246,6 +246,11 @@ static void test_accessors(void) {
     assert(nat_r32(&cpu, 0xFF2000u) == 0xA1B23344u);
     nat_w8(&cpu, 0xFF2003u, 0x99u);
     assert(nat_r16(&cpu, 0xFF2002u) == 0x3399u);
+    /* A long at the last word of work RAM wraps to the first (review of EXP-0043). */
+    nat_ram_w32(g_wram, 0xFFFFFEu, 0xCAFE5678u);
+    assert(g_wram[0xFFFE] == 0xCAu && g_wram[0xFFFF] == 0xFEu);
+    assert(g_wram[0x0000] == 0x56u && g_wram[0x0001] == 0x78u);
+    assert(nat_ram_r32(g_wram, 0xFFFFFEu) == 0xCAFE5678u);
     assert(g_dev_writes == 0u);
     nat_w16(&cpu, 0xC00000u, 0x8F02u);
     assert(g_dev_writes == 1u && g_dev_addr == 0xC00000u && g_dev_value == 0x8F02u);
