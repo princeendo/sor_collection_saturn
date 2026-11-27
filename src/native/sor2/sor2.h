@@ -53,6 +53,7 @@ uint32_t sor2_0019cc_read_pads(m68k_t *cpu);
 uint32_t sor2_0019dc_read_pad(m68k_t *cpu);
 uint32_t sor2_001af2_draw_text_at(m68k_t *cpu);
 uint32_t sor2_001afc_draw_text(m68k_t *cpu);
+uint32_t sor2_003be0_draw_column(m68k_t *cpu);
 uint32_t sor2_004b18_find_touching(m68k_t *cpu);
 uint32_t sor2_0053ea_depth_overlap(m68k_t *cpu);
 uint32_t sor2_007b20_type6c_timer(m68k_t *cpu);
