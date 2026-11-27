@@ -273,6 +273,13 @@ struct m68k_s {
      * counted once however the calls nest (task 7, a diagnostic).
      */
     uint64_t call_interp_insns_total;
+    /*
+     * The entry translated code is calling directly now (aot_native_call),
+     * 0 at any other time. A routine that hands itself back at that entry
+     * (nat_decline) still runs its 68000 code from C, but is counted as the
+     * interpreter's hook counts it: a hand-back, not a native call.
+     */
+    uint32_t native_direct_pc;
     uint64_t call_aot_insns_total;
 };
 

@@ -1928,10 +1928,12 @@ def native_call_insn(insn: DecodedInsn, symbol: str) -> DecodedInsn:
     instruction still ends its block, so the code after it is a block of its
     own and the routine's entry is never a translated block."""
     assert insn.fixed_cycles is not None
+    target = static_call_target(insn)
+    assert target is not None
     next_pc = (insn.pc + insn.length) & 0x00FFFFFF
     lines = [
         f"AOT_NATIVE_CALL({symbol}, {insn.fixed_cycles}u, AOT_RUN_INDEX, "
-        f"0x{next_pc:08X}u);",
+        f"0x{next_pc:08X}u, 0x{target:08X}u);",
         f"exit_pc = 0x{next_pc:08X}u;",
     ]
     return DecodedInsn(
@@ -1979,7 +1981,7 @@ def dynamic_native_jsr(insn: DecodedInsn) -> DecodedInsn:
         f"const m68k_native_entry_t *{e} = "
         f"&aot_nat_slots[AOT_NAT_SLOT({t} & 0x00FFFFFFu)];",
         f"if (AOT_UNLIKELY({e}->pc == ({t} & 0x00FFFFFFu))) {{",
-        f"    AOT_NATIVE_CALL({e}->fn, {cyc}u, AOT_RUN_INDEX, 0x{next_pc:08X}u);",
+        f"    AOT_NATIVE_CALL({e}->fn, {cyc}u, AOT_RUN_INDEX, 0x{next_pc:08X}u, {e}->pc);",
         f"    exit_pc = 0x{next_pc:08X}u;",
         "} else {",
         *(f"    {ln}" for ln in push),

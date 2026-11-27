@@ -333,6 +333,11 @@ static inline uint32_t nat_decline(m68k_t *cpu, uint32_t entry) {
         cpu->native_declined = true;
         return 0u;
     }
+    if (cpu->native_direct_pc == (entry & NAT_ADDR_MASK)) {
+        cpu->native_direct_pc = 0u;
+        cpu->native_calls_total--;
+        cpu->native_declines_total++;
+    }
     uint32_t cycles = 0u;
     nat_tail(cpu, entry, &cycles);
     return cycles;

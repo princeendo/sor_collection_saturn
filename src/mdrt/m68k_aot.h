@@ -1157,7 +1157,8 @@ AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint
  * register or table, so every call the interpreter's hook would take is
  * taken.
  */
-AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc) {
+AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc,
+                                uint32_t target) {
 #if AOT_TIMING == 2 && defined(MDRT_IRQ_LOST)
     cpu->aot_insn_index = 0u; /* the interpreter's bus requests see none */
 #endif
@@ -1170,7 +1171,9 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
     cpu->io_cycles = 0u;
     cpu->io_halt_cycles = 0u;
     const uint64_t start = cpu->cycles;
+    cpu->native_direct_pc = target & 0x00FFFFFFu; /* a hand-back is counted as one */
     const uint32_t total = call_cyc + fn(cpu) + 16u;
+    cpu->native_direct_pc = 0u;
 #if AOT_TIMING == 0
     if (cpu->refresh_period != 0u) {
         uint64_t end = cpu->cycles + cpu->io_cycles + total;
@@ -1211,7 +1214,7 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
     } while (0)
 
 #if AOT_TIMING == 0
-#define AOT_NATIVE_CALL(fn, call_cyc, run_idx, next_pc)                         \
+#define AOT_NATIVE_CALL(fn, call_cyc, run_idx, next_pc, target)                         \
     do {                                                                        \
         const uint64_t aot_nc = cpu->cycles;                                    \
         const uint64_t aot_ni = cpu->instructions;                              \
@@ -1219,7 +1222,7 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         cpu->cycles = aot_nc + cyc;                                             \
         cpu->instructions = aot_ni + insns + (run_idx);                         \
         if (cpu->refresh_period != 0u) cpu->refresh_at = aot_nc + rdl;          \
-        aot_native_call(cpu, (fn), (call_cyc));                                 \
+        aot_native_call(cpu, (fn), (call_cyc), (target));                                 \
         cyc = (uint32_t)(cpu->cycles - aot_nc);                                 \
         insns = (uint32_t)(cpu->instructions - aot_ni) - (run_idx);             \
         if (cpu->refresh_period != 0u) rdl = (uint32_t)(cpu->refresh_at - aot_nc); \
@@ -1233,7 +1236,7 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         }                                                                       \
     } while (0)
 #else
-#define AOT_NATIVE_CALL(fn, call_cyc, run_idx, next_pc)                         \
+#define AOT_NATIVE_CALL(fn, call_cyc, run_idx, next_pc, target)                         \
     do {                                                                        \
         cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles + cyc);                \
         const uint64_t aot_nc = cpu->cycles;                                    \
@@ -1242,7 +1245,7 @@ AOT_HELPER void aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         cpu->pc = (next_pc);                                                    \
         cpu->cycles = aot_nc + cyc;                                             \
         cpu->instructions = aot_ni + insns + (run_idx);                         \
-        aot_native_call(cpu, (fn), (call_cyc));                                 \
+        aot_native_call(cpu, (fn), (call_cyc), (target));                                 \
         const uint32_t aot_nds = (uint32_t)(cpu->delay_cycles_total - aot_nd);  \
         cyc = (uint32_t)(cpu->cycles - aot_nc) - aot_nds;                       \
         insns = (uint32_t)(cpu->instructions - aot_ni) - (run_idx);             \

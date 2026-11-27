@@ -119,7 +119,7 @@ def test_generator_calls_natives_directly() -> None:
         # the call's own cycles (18, 18, 20) and continuing after the call
         # (a call site can sit in more than one block).
         loop = ENTRY + 14
-        call = r"AOT_NATIVE_CALL\((\w+), (\d+)u, \d+u, 0x([0-9A-F]+)u\);"
+        call = r"AOT_NATIVE_CALL\((\w+), (\d+)u, \d+u, 0x([0-9A-F]+)u, 0x[0-9A-F]+u\);"
         sites = set(re.findall(call, c_src))
         assert sites == {
             ("nat_a", "18", f"{loop + 6:08X}"),
@@ -149,7 +149,7 @@ def test_dynamic_jsr_tests_its_target() -> None:
     c_src, _ = generate_aot_c(bytes(rom), max_insns=100, natives=NATIVES)
     assert "#define AOT_NAT_SLOT(t)" in c_src
     assert "{ 0x000600u, nat_a }," in c_src and "{ 0x000640u, nat_b }," in c_src
-    call = r"AOT_NATIVE_CALL\((i_\w+_jn)->fn, (\d+)u, \d+u, 0x([0-9A-F]+)u\);"
+    call = r"AOT_NATIVE_CALL\((i_\w+_jn)->fn, (\d+)u, \d+u, 0x([0-9A-F]+)u, i_\w+_jn->pc\);"
     assert set(re.findall(call, c_src)) == {
         ("i_000406_jn", "16", f"{ENTRY + 8:08X}"),
         ("i_000408_jn", "18", f"{ENTRY + 12:08X}"),
