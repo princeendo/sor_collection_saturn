@@ -389,6 +389,16 @@ translation, mostly DAC ring byte writes. A 2 KiB local array overflowed the
 master SH-2 stack and corrupted work RAM, with the instruction and cycle
 counts unchanged. See [EXP-0030](../research/experiments/EXP-0030/README.md).
 
+**Saturn emulator, stack depth (EXP-0041).** A watermark in every bench
+build fills the master stack below the stack pointer, down to `0x06002000`,
+early in `main` and finds the deepest changed byte after the route. Over the
+2,580-frame route the deepest use was 1,320 bytes in the exact bench, 1,372
+profiled and 1,404 with the sampler's interrupt: at most 17% of the 8 KiB
+between `0x06002000` and `0x06004000`. Yaul's linker script reserves that
+range for the master stack and nothing else lives there. A 2 KiB buffer on
+top of that would still fit, so EXP-0030's overflow account is in doubt.
+See [EXP-0041](../research/experiments/EXP-0041/README.md).
+
 ## D-035 — FM changes must follow the DAC ring's clock; the sound CPU can sequence them
 
 **Saturn emulator.** When FM changes reached the SCSP at each frame's flush

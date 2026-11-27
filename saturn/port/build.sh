@@ -79,6 +79,19 @@ case "${BENCH_CCR-}" in
         exit 2
         ;;
 esac
+# BENCH_CHAOS=1 or 2 builds a chaos bench for emulator runs only (EXP-0041):
+# the sampler's interrupt at a varying period through the whole route, and
+# with 2 the SCU wrappers' MACH/MACL restore replaced by junk. It implies
+# BENCH_SAMPLE=1; main.c refuses it without PORT_BENCH=1 and BENCH_CHECK=1.
+bench_sample=${BENCH_SAMPLE:-0}
+case "${BENCH_CHAOS-}" in
+    '') ;;
+    1 | 2) bench_sample=1 ;;
+    *)
+        printf 'Unknown BENCH_CHAOS: %s (1 or 2)\n' "$BENCH_CHAOS" >&2
+        exit 2
+        ;;
+esac
 if [ "${BENCH_CHECK:-0}" = 1 ] && [ ! -f "$source_dir/$check_inc" ]; then
     printf 'Missing work RAM checks for TIMING=%s: %s\n' "$timing" "$source_dir/$check_inc" >&2
     exit 2
@@ -134,7 +147,8 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env SOUND="${SOUND:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
-    --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env BENCH_SAMPLE="${BENCH_SAMPLE:-0}" \
+    --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env BENCH_SAMPLE="$bench_sample" \
+    --env BENCH_CHAOS="${BENCH_CHAOS-}" \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .

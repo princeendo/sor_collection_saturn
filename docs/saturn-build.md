@@ -165,6 +165,17 @@ cannot be combined with each other, or with `BENCH_SAMPLE`, `MDRT_PROFILE`
 or `BENCH_DUMP`. With neither set, none of their code is compiled
 ([EXP-0035](../research/experiments/EXP-0035/cache.md)).
 
+`BENCH_CHAOS=1` or `2` builds a chaos bench, **for emulator runs only**;
+never put one on a card. It implies `BENCH_SAMPLE=1` and needs
+`BENCH_CHECK=1`. With 1, the sampler's interrupt runs through the whole
+route, its period changing on every interrupt (5 to 60 ticks, from a 16-bit
+LFSR). With 2, each SCU handler wrapper also writes junk to MACH/MACL
+instead of restoring them, forcing the fault of EXP-0034. Every bench report
+shows `STACK <bytes>` on its fourth line: the master stack's deepest use,
+from a `0x5A` fill made early in `main` down to `0x06002000`. Chaos builds
+add `CHAOS <n>` to that line
+([EXP-0041](../research/experiments/EXP-0041/README.md)).
+
 ## Full-frame WRAM profiling
 
 `./saturn/port/build.sh --profile-wram path/to/synthetic-rom.gen` builds

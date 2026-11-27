@@ -13,12 +13,17 @@
  * with a function map written from the image's own symbols
  * (tools/saturn/sample_map.py). This header needs no SDK include, so the
  * host tests can use sampler_index.
+ *
+ * BENCH_CHAOS builds (EXP-0041, emulator runs only) run the same handler
+ * through the whole route and change its period on every interrupt, 5 to 60
+ * ticks from a 16-bit LFSR seeded with SAMPLER_CHAOS_SEED (sampler.c).
  */
 
 #include <stdint.h>
 
 enum {
     SAMPLER_PERIOD_TICKS = 37,
+    SAMPLER_CHAOS_SEED = 0xACE1,              /* BENCH_CHAOS: the LFSR's first state */
     SAMPLER_BUCKET_SHIFT = 6,                 /* 64-byte buckets */
     SAMPLER_BASE = 0x06004000,
     SAMPLER_SPAN = 0x000FC000,                /* to 0x06100000 */

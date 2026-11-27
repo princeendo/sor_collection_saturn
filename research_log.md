@@ -551,6 +551,10 @@ runs of the port, with Colin on a Satiator.
   hot routines 1.2–1.3 times, which supports a code-fetch (cache) cost that
   Mednafen undercounts.
 
+## 2026-11-26 — SESSION-0041
+
+Ran [EXP-0041](research/experiments/EXP-0041/README.md), the chaos build: with the MACH/MACL guard, a 5–60-tick jittered FRT interrupt through the whole route left the emulation exact (three identical runs); with the guard's restore replaced by junk the checks failed from frame 1230; the master stack's deepest use was 1,320–1,404 bytes of 8 KiB.
+
 ## 2026-11-26 — SESSION-0040
 
 Read the published Satiator sources for [EXP-0040](research/experiments/EXP-0040/README.md): a disc-booted program can switch the card to its public-domain file API and write a file in 2048-byte pieces (Supported, not run on hardware); a test image is proposed, awaiting approval.

@@ -69,6 +69,10 @@ ifeq ($(BENCH_SAMPLE),1)
 SH_SRCS += sampler.c
 SH_CFLAGS += -DBENCH_SAMPLE
 endif
+# Chaos build, emulator runs only (EXP-0041); build.sh sets BENCH_SAMPLE.
+ifneq ($(BENCH_CHAOS),)
+SH_CFLAGS += -DBENCH_CHAOS=$(BENCH_CHAOS)
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261125

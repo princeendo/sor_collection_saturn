@@ -83,6 +83,26 @@ static volatile uint16_t g_vblank_frt;
 #error "BENCH_CCR is 0, 1, 2 or 3"
 #endif
 #endif
+/*
+ * BENCH_CHAOS=n, for emulator runs only (EXP-0041). 1: the sampler's FRT
+ * interrupt runs through the whole route with a period that changes on every
+ * interrupt (5 to 60 ticks, sampler.c), so the route meets interrupts at
+ * varying phases. 2: the same, and every wrapper of a BIOS-dispatched SCU
+ * handler writes junk to MACH/MACL where the guard would restore them,
+ * forcing the fault of EXP-0034. The report says CHAOS n.
+ */
+#ifdef BENCH_CHAOS
+#if BENCH_CHAOS != 1 && BENCH_CHAOS != 2
+#error "BENCH_CHAOS is 1 or 2"
+#endif
+#if !defined(PORT_BENCH) || !defined(BENCH_CHECK)
+#error "BENCH_CHAOS needs PORT_BENCH and BENCH_CHECK: the checks are what it tests"
+#endif
+#if !defined(BENCH_SAMPLE)
+#error "BENCH_CHAOS drives the sampler's interrupt: build with BENCH_SAMPLE (build.sh sets it)"
+#endif
+#endif
+
 #ifdef BENCH_CCR_MATRIX
 /* Set while the matrix restarts the sound CPU: SNDOFF and SNDON are SMPC
  * commands, which the per-VBlank INTBACK could collide with (EXP-0034). */
@@ -138,7 +158,15 @@ scu_ihr_call(unsigned vector)
     uint32_t macl;
     __asm__ volatile("sts mach,%0\n\tsts macl,%1" : "=r"(mach), "=r"(macl));
     s_scu_ihr[vector]();
+#if defined(BENCH_CHAOS) && BENCH_CHAOS == 2
+    /* BENCH_CHAOS=2: the fault of EXP-0034, forced (no restore). */
+    (void)mach;
+    (void)macl;
+    __asm__ volatile("lds %0,mach\n\tlds %1,macl"
+        : : "r"(UINT32_C(0xDEADBEEF)), "r"(UINT32_C(0x0BADF00D)));
+#else
     __asm__ volatile("lds %0,mach\n\tlds %1,macl" : : "r"(mach), "r"(macl));
+#endif
 }
 
 #define SCU_WRAP(n) static void scu_wrap_##n(void) { scu_ihr_call(n); }
@@ -421,6 +449,54 @@ bench_hash(uint32_t digest, const uint8_t *data, size_t size)
     return digest;
 }
 
+/*
+ * Stack watermark (EXP-0041), every bench build. Yaul's linker script gives
+ * the master stack 0x06002000-0x06004000 (__master_stack_end to
+ * __master_stack; IP_MASTER_STACK_ADDR in the Makefile) and puts nothing
+ * else there; the slave's stack grows down from 0x06001E00. Early in main
+ * the bytes from BENCH_STACK_LOW up to BENCH_STACK_MARGIN below the stack
+ * pointer are set to 0x5A; before the report the lowest byte that changed
+ * gives the deepest use, interrupt frames included. Use before main (crt0,
+ * user_init) is not seen.
+ */
+#define BENCH_STACK_TOP 0x06004000UL
+#define BENCH_STACK_LOW 0x06002000UL
+enum { BENCH_STACK_MARGIN = 256 };
+static uint32_t s_stack_fill_top;
+static uint32_t s_stack_used;
+
+static void __attribute__((noinline))
+bench_stack_fill(void)
+{
+    uint32_t sp;
+    __asm__ volatile("mov r15,%0" : "=r"(sp));
+    const uint32_t top = (sp - BENCH_STACK_MARGIN) & ~UINT32_C(3);
+    for (uint32_t a = BENCH_STACK_LOW; a < top; a += 4u) {
+        *(volatile uint32_t *)a = UINT32_C(0x5A5A5A5A);
+    }
+    s_stack_fill_top = top;
+}
+
+/* Bytes from the top of the stack to the lowest byte no longer 0x5A. */
+static uint32_t
+bench_stack_used(void)
+{
+    uint32_t a = BENCH_STACK_LOW;
+    while (a < s_stack_fill_top && *(const volatile uint8_t *)a == 0x5Au) {
+        a++;
+    }
+    return BENCH_STACK_TOP - a;
+}
+
+/* The report's STACK line ends with the chaos setting (EXP-0041). */
+#define BENCH_STR_(x) #x
+#define BENCH_STR(x) BENCH_STR_(x)
+#ifdef BENCH_CHAOS
+#define BENCH_CHAOS_TAG "  CHAOS " BENCH_STR(BENCH_CHAOS)
+#else
+#define BENCH_CHAOS_TAG ""
+#endif
+
 #ifdef BENCH_SAMPLE
 /*
  * BENCH_SAMPLE=1 samples where the master SH-2 runs during the last window
@@ -579,6 +655,9 @@ bench_route(md_system_t *sys, bench_result_t *res)
     pace_t pace;
     pace_init(&pace);
 #endif
+#ifdef BENCH_CHAOS
+    sampler_start(); /* jitter through the whole route (EXP-0041) */
+#endif
     for (size_t span = 0; span < sizeof(k_route) / sizeof(k_route[0]); span++) {
         scu_ihr_guard();
         md_system_set_pad(sys, 0u, k_route[span].mask);
@@ -669,7 +748,7 @@ bench_route(md_system_t *sys, bench_result_t *res)
                     memset(&mdrt_profile, 0, sizeof(mdrt_profile));
                 }
 #endif
-#ifdef BENCH_SAMPLE
+#if defined(BENCH_SAMPLE) && !defined(BENCH_CHAOS)
                 if (w == BENCH_WINDOWS - 1u) {
                     sampler_start();
                 }
@@ -745,13 +824,14 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #ifdef BENCH_CCR
     /* The title line ends with the setting; it fits 40 columns. */
     dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCH  %u FRAMES  CCR %u\n"
-        "  FRT /128 TICKS (BUDGET %u/FRAME)\n\n"
+        "  FRT /128 TICKS (BUDGET %u/FRAME)\n  STACK %lu" BENCH_CHAOS_TAG "\n"
         "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BENCH_CCR,
-        (unsigned)BUDGET_TICKS);
+        (unsigned)BUDGET_TICKS, (unsigned long)s_stack_used);
 #else
     dbgio_printf("\x1B[H\x1B[2J\n  SOR1 ROUTE BENCHMARK  %u FRAMES\n"
-        "  FRT /128 TICKS (BUDGET %u/FRAME)\n\n"
-        "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BUDGET_TICKS);
+        "  FRT /128 TICKS (BUDGET %u/FRAME)\n  STACK %lu" BENCH_CHAOS_TAG "\n"
+        "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n", frame, (unsigned)BUDGET_TICKS,
+        (unsigned long)s_stack_used);
 #endif
     for (unsigned i = 0; i < BENCH_WINDOWS; i++) {
         const bench_window_t *win = &windows[i];
@@ -893,7 +973,8 @@ bench_matrix_report(const bench_result_t res[CCR_SETTINGS])
         vdp2_sprite_priority_set((vdp2_sprite_register_t)i, 0);
     }
     dbgio_printf("\x1B[H\x1B[2J\n  SOR1 CACHE MATRIX  %u FRAMES\n"
-        "  STEP/F: BOOT TITLE STAGE1 COMBAT\n\n", res[0].frame);
+        "  STEP/F: BOOT TITLE STAGE1 COMBAT\n  STACK %lu\n", res[0].frame,
+        (unsigned long)s_stack_used);
     for (unsigned c = 0u; c < CCR_SETTINGS; c++) {
         dbgio_printf("  C%u", c);
         for (unsigned i = 0u; i < BENCH_WINDOWS; i++) {
@@ -944,6 +1025,7 @@ bench_run(md_system_t *sys)
         bench_ccr_set(CCR_NORMAL);
         res[c].insns = (uint32_t)sys->cpu.instructions;
     }
+    s_stack_used = bench_stack_used();
     bench_matrix_report(res);
 #else
     bench_result_t res;
@@ -954,6 +1036,7 @@ bench_run(md_system_t *sys)
 #ifdef BENCH_CCR
     bench_ccr_set(CCR_NORMAL);
 #endif
+    s_stack_used = bench_stack_used();
     bench_report(sys, &res);
 #endif
 }
@@ -1026,6 +1109,9 @@ main(void)
 {
     md_system_t *const sys = &s_system;
     const uint8_t *const rom = (const uint8_t *)LOW_WRAM_ROM_ADDR;
+#ifdef PORT_BENCH
+    bench_stack_fill(); /* first: the watermark (EXP-0041) */
+#endif
     scu_ihr_guard();
     const uint32_t rom_size = load_rom();
     if (rom_size == 0u) {

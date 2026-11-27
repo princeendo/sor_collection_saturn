@@ -112,6 +112,31 @@ __asm__(
     "4:  mov.l   @r3,r2\n"
     "    add     #1,r2\n"
     "    mov.l   r2,@r3\n"
+#ifdef BENCH_CHAOS
+    /*
+     * BENCH_CHAOS (EXP-0041): the next period comes from a 16-bit Galois
+     * LFSR (taps 0xB400, period 65535) stepped once per interrupt: its low
+     * six bits, less 8 above 55, plus 5, so 5 to 60 ticks. The period is
+     * kept beside the state and read back below, where every register is
+     * busy. No multiply, no further register.
+     */
+    "    mov.w   @(8,r3),r0\n"          /* the LFSR state */
+    "    extu.w  r0,r2\n"
+    "    shlr    r2\n"                  /* T: the bit shifted out */
+    "    bf      5f\n"
+    "    mov.w   .Lchaos_taps,r0\n"
+    "    xor     r0,r2\n"
+    "    extu.w  r2,r2\n"
+    "5:  mov     r2,r0\n"
+    "    mov.w   r0,@(8,r3)\n"
+    "    and     #63,r0\n"
+    "    mov     #55,r2\n"
+    "    cmp/hi  r2,r0\n"
+    "    bf      6f\n"
+    "    add     #-8,r0\n"
+    "6:  add     #5,r0\n"
+    "    mov.w   r0,@(10,r3)\n"          /* the period, 5 to 60 */
+#endif
     /* Next compare: FRC + period, keeping the interrupted code's latch. */
     "    mov.l   .Lsamp_frt,r1\n"
     "    mov.b   @(3,r1),r0\n"          /* FRCL alone: the latch (TEMP) */
@@ -122,7 +147,13 @@ __asm__(
     "    mov.b   @(3,r1),r0\n"          /* FRCL */
     "    extu.b  r0,r0\n"
     "    or      r0,r2\n"
+#ifdef BENCH_CHAOS
+    "    mov.l   .Lsamp_data,r0\n"
+    "    mov.w   @(10,r0),r0\n"          /* the period chosen above */
+    "    add     r0,r2\n"
+#else
     "    add     #37,r2\n"              /* SAMPLER_PERIOD_TICKS */
+#endif
     "    mov     r2,r0\n"
     "    shlr8   r0\n"
     "    mov.b   r0,@(4,r1)\n"          /* OCRAH (to the latch) */
@@ -151,6 +182,9 @@ __asm__(
     ".Lsamp_data:  .long _sampler_samples\n"
     ".Lsamp_frt:   .long 0xFFFFFE10\n"
     ".Lsamp_wait:  .short 0x7E02\n"
+#ifdef BENCH_CHAOS
+    ".Lchaos_taps: .short 0xB400\n"
+#endif
     "    .popsection\n"
     "    .pushsection .bss\n"
     "    .balign 4\n"
@@ -160,6 +194,14 @@ __asm__(
     "    .global _sampler_waiting\n"
     "_sampler_waiting:\n"
     "    .space 4\n"
+#ifdef BENCH_CHAOS
+    "    .global _sampler_lfsr\n"
+    "_sampler_lfsr:\n"                  /* at _sampler_samples + 8 */
+    "    .space 2\n"
+    "    .global _sampler_period\n"
+    "_sampler_period:\n"                /* at _sampler_samples + 10 */
+    "    .space 2\n"
+#endif
     "    .popsection\n");
 _Static_assert(SAMPLER_PERIOD_TICKS == 37 && SAMPLER_BASE == 0x06004000 &&
         SAMPLER_SPAN == 0x000FC000 &&
@@ -170,6 +212,10 @@ _Static_assert(SAMPLER_PERIOD_TICKS == 37 && SAMPLER_BASE == 0x06004000 &&
 extern void sampler_isr(void);
 /* Defined by the handler's assembly: LTO does not see its uses. */
 extern volatile uint32_t sampler_samples;
+#ifdef BENCH_CHAOS
+extern volatile uint16_t sampler_lfsr;
+extern volatile uint16_t sampler_period;
+#endif
 
 static volatile uint16_t *const s_hist =
     (volatile uint16_t *)(SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH);
@@ -206,6 +252,10 @@ sampler_start(void)
         2u * (SAMPLER_BUCKETS + 2u));
     sampler_waiting = 0u;
     sampler_samples = 0u;
+#ifdef BENCH_CHAOS
+    sampler_lfsr = SAMPLER_CHAOS_SEED;
+    sampler_period = SAMPLER_PERIOD_TICKS;
+#endif
     const uint8_t mask = cpu_intc_mask_get();
     cpu_intc_mask_set(15);
     MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) & (uint8_t)~FRT_OCIAE);
