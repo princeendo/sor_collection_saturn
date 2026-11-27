@@ -999,7 +999,7 @@ bench_report_hold(void)
 
 #ifndef BENCH_CCR_MATRIX
 #ifdef BENCH_HEAVY
-/* Six windows: one 38-column line each, without VIDEO/F and OVER. */
+/* Six windows: one 34-column line each, without VIDEO/F and OVER. */
 #define BENCH_ROW_HEADER "  FRAMES STEP/F   MAX CONV/F    VB\n"
 #else
 #define BENCH_ROW_HEADER "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n"
