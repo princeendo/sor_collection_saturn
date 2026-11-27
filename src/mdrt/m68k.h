@@ -302,6 +302,44 @@ void m68k_set_natives(m68k_t *cpu, const m68k_native_entry_t *table, uint32_t co
 /* The native routine for a 68000 entry address, or NULL. */
 m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc);
 
+/*
+ * Run a 68000 subroutine from a native routine (EXP-0045): push
+ * M68K_CALL_SENTINEL as the return address, interpret from `entry` until
+ * the code returns to the sentinel with A7 back at its value before the
+ * push, then put PC back. Returns the 68000 cycles the subroutine took,
+ * its RTS included and the push not (the native routine adds the call
+ * instruction's own time), with wait states and halts but without bus
+ * refresh delays: the native call that contains it charges those over its
+ * whole time, as for the rest of the native routine. Registers, SR and
+ * memory are as the subroutine left them; the sentinel stays in the dead
+ * stack below A7. A BSR or JSR inside it to a native routine runs that
+ * routine through the hook, as anywhere else.
+ *
+ * Time. The subroutine's instructions run on the interpreter with bus time
+ * moving forward; afterwards the CPU's time is set back to where the native
+ * routine stood, so the hook charges the whole native call once. The
+ * instructions count in cpu->instructions (they are interpreted).
+ *
+ * Interrupts. None is taken inside the call, as for the rest of a native
+ * routine: a request raised by bus code in it stays pending and is served
+ * after the native call. A subroutine that waits for an interrupt (a STOP,
+ * or a loop on a flag the handler sets) cannot return.
+ *
+ * Faults. A subroutine that has not returned after M68K_CALL_MAX_INSNS
+ * instructions, executes STOP, reaches the sentinel with A7 elsewhere, or
+ * faults itself, leaves the CPU faulted (fault_pc where it stopped,
+ * fault_opcode 0 unless the interpreter faulted on an opcode), and the call
+ * returns the cycles run so far. A native routine checks cpu->faulted
+ * after the call and returns at once if it is set; the runner reports the
+ * fault as it reports any other.
+ *
+ * Exact timing (the mode native routines are proved in). Relaxed modes are
+ * not handled; translated code (aot_run) is not used inside the call.
+ */
+#define M68K_CALL_SENTINEL 0x00FFFFFFu /* odd: no 68000 code returns there */
+#define M68K_CALL_MAX_INSNS 1000000u
+uint32_t m68k_call(m68k_t *cpu, uint32_t entry);
+
 static inline uint64_t m68k_now(const m68k_t *cpu) {
     return cpu->cycles + cpu->io_cycles;
 }

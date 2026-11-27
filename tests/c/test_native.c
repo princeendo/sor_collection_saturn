@@ -315,6 +315,114 @@ static void test_alignment(void) {
     g_align_fails = 0u;
 }
 
+/*
+ * m68k_call (EXP-0045): a native routine that runs a 68000 subroutine.
+ * native_calls_68k sets D1, runs the subroutine at g_callee and returns a
+ * 40-cycle body plus the subroutine's cycles.
+ */
+enum { CALLEE = 0x400u, NESTED = 0x480u, SPIN = 0x500u, BAD = 0x540u, STOPS = 0x580u };
+static uint32_t g_callee;
+static uint32_t g_took;
+static uint32_t native_calls_68k(m68k_t *cpu) {
+    cpu->d[1] = 0x11u;
+    g_took = nat_call(cpu, g_callee);
+    if (cpu->faulted) return 0u;
+    return 40u + g_took;
+}
+static const m68k_native_entry_t k_call[] = {
+    { ROUTINE, native_calls_68k },
+    { 0x280u, native_set_d0 },
+};
+
+static void setup_call(m68k_t *cpu, uint32_t callee) {
+    /* BSR.W ROUTINE; NOP */
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u), 0x4E71u };
+    setup(cpu, code, 3u);
+    /* CALLEE: MOVE.W #$1234,D2 (8); MOVEQ #7,D3 (4); RTS (16) */
+    put16(g_rom + CALLEE, 0x343Cu);
+    put16(g_rom + CALLEE + 2u, 0x1234u);
+    put16(g_rom + CALLEE + 4u, 0x7607u);
+    put16(g_rom + CALLEE + 6u, 0x4E75u);
+    /* NESTED: BSR.W $280 (a native routine); RTS */
+    put16(g_rom + NESTED, 0x6100u);
+    put16(g_rom + NESTED + 2u, (uint16_t)(0x280u - (NESTED + 2u)));
+    put16(g_rom + NESTED + 4u, 0x4E75u);
+    /* SPIN: BRA.S * */
+    put16(g_rom + SPIN, 0x60FEu);
+    /* BAD: MOVE.L #sentinel,-(A7); RTS (to the sentinel, A7 4 bytes low) */
+    put16(g_rom + BAD, 0x2F3Cu);
+    put16(g_rom + BAD + 2u, (uint16_t)(M68K_CALL_SENTINEL >> 16));
+    put16(g_rom + BAD + 4u, (uint16_t)M68K_CALL_SENTINEL);
+    put16(g_rom + BAD + 6u, 0x4E75u);
+    /* STOPS: STOP #$2700 */
+    put16(g_rom + STOPS, 0x4E72u);
+    put16(g_rom + STOPS + 2u, 0x2700u);
+    m68k_set_natives(cpu, k_call, 2u);
+    g_callee = callee;
+    g_took = 0u;
+}
+
+static void test_call_68k_subroutine(void) {
+    m68k_t cpu;
+    setup_call(&cpu, CALLEE);
+    cpu.d[2] = 0xAAAA0000u;
+    const uint32_t cyc = m68k_step(&cpu);
+    assert(g_took == 8u + 4u + 16u);
+    assert(cyc == 18u + 40u + 28u + 16u && cpu.cycles == cyc);
+    assert(!cpu.faulted);
+    assert(cpu.pc == ENTRY + 4u && cpu.a[7] == STACK); /* after the BSR */
+    assert(cpu.d[1] == 0x11u && cpu.d[2] == 0xAAAA1234u && cpu.d[3] == 7u);
+    assert((cpu.sr & 0x1Fu) == 0u);                    /* MOVEQ #7: N Z V C clear */
+    assert(cpu.instructions == 1u + 3u);
+    assert(cpu.native_calls_total == 1u);
+    /* the sentinel is left in the dead stack */
+    assert(g_wram[0xFEFC] == 0x00u && g_wram[0xFEFD] == 0xFFu);
+    assert(g_wram[0xFEFE] == 0xFFu && g_wram[0xFEFF] == 0xFFu);
+    (void)m68k_step(&cpu); /* the NOP */
+    assert(cpu.pc == ENTRY + 6u);
+}
+
+static void test_call_reaches_native(void) {
+    m68k_t cpu;
+    setup_call(&cpu, NESTED);
+    cpu.d[0] = 0xABCD0000u;
+    const uint32_t cyc = m68k_step(&cpu);
+    /* NESTED: a BSR to the native routine (18 + 40 + 16), then its RTS (16) */
+    assert(g_took == 18u + 40u + 16u + 16u);
+    assert(cyc == 18u + 40u + g_took + 16u && cpu.cycles == cyc);
+    assert(cpu.d[0] == 0xABCD1234u && g_calls == 1u && cpu.native_calls_total == 2u);
+    assert(cpu.pc == ENTRY + 4u && cpu.a[7] == STACK && !cpu.faulted);
+    assert(cpu.instructions == 1u + 2u);
+}
+
+static void test_call_refresh_charged_once(void) {
+    m68k_t cpu;
+    setup_call(&cpu, CALLEE);
+    cpu.refresh_period = 128u;
+    cpu.refresh_at = 50u;
+    /* 102 cycles; one refresh due at 50, charged by the native call alone */
+    assert(m68k_step(&cpu) == 102u);
+    assert(cpu.cycles == 104u && cpu.delay_cycles_total == 2u && cpu.refresh_at == 178u);
+    assert(cpu.insn_cycles_total == 102u);
+}
+
+static void test_call_never_returns(void) {
+    m68k_t cpu;
+    setup_call(&cpu, SPIN);
+    (void)m68k_step(&cpu);
+    assert(cpu.faulted && cpu.fault_pc == SPIN && cpu.fault_opcode == 0u);
+    assert(cpu.instructions == M68K_CALL_MAX_INSNS); /* the BSR itself is not counted */
+    assert(m68k_step(&cpu) == 0u);                   /* a faulted CPU stays stopped */
+
+    setup_call(&cpu, BAD); /* returns to the sentinel with A7 elsewhere */
+    (void)m68k_step(&cpu);
+    assert(cpu.faulted && cpu.fault_pc == M68K_CALL_SENTINEL && cpu.a[7] == STACK - 4u);
+
+    setup_call(&cpu, STOPS); /* waits for an interrupt that cannot come */
+    (void)m68k_step(&cpu);
+    assert(cpu.faulted && cpu.fault_pc == STOPS + 4u && !cpu.stopped);
+}
+
 int main(void) {
     test_alignment();
     test_lookup();
@@ -323,6 +431,10 @@ int main(void) {
     test_without_table_or_entry();
     test_refresh_inside_the_routine();
     test_accessors();
+    test_call_68k_subroutine();
+    test_call_reaches_native();
+    test_call_refresh_charged_once();
+    test_call_never_returns();
     puts("test_native: ok");
     return 0;
 }

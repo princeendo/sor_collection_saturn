@@ -2216,6 +2216,61 @@ uint32_t m68k_step(m68k_t *cpu) {
     return cyc;
 }
 
+/* A 68000 subroutine run from a native routine (see m68k.h). */
+uint32_t m68k_call(m68k_t *cpu, uint32_t entry) {
+    if (cpu->faulted) return 0u;
+    const uint32_t sp = cpu->a[7];
+    const uint32_t resume_pc = cpu->pc;
+    const uint64_t cycles0 = cpu->cycles;
+    const uint64_t insn_cycles0 = cpu->insn_cycles_total;
+    const uint32_t io0 = cpu->io_cycles;
+    const uint32_t halt0 = cpu->io_halt_cycles;
+    const uint32_t period = cpu->refresh_period;
+    const bool long_move = cpu->io_long_move;
+    const bool between = cpu->between_test_points;
+    /*
+     * The containing native call charges the refresh over its whole time:
+     * no refresh here, in these instructions or in native calls they make.
+     */
+    cpu->refresh_period = 0u;
+    cpu->io_cycles = 0u;
+    cpu->io_halt_cycles = 0u;
+    cpu->a[7] = sp - 4u;
+    write32(cpu, cpu->a[7], M68K_CALL_SENTINEL);
+    cpu->io_cycles = 0u; /* the push is part of the caller's call instruction */
+    cpu->pc = entry;
+    uint32_t n = 0u;
+    while (!cpu->faulted) {
+        if (cpu->pc == M68K_CALL_SENTINEL) {
+            if (cpu->a[7] != sp) {
+                cpu->faulted = true;
+                cpu->fault_pc = cpu->pc;
+                cpu->fault_opcode = 0u;
+            }
+            break;
+        }
+        if (cpu->stopped || n >= M68K_CALL_MAX_INSNS) {
+            cpu->stopped = false;
+            cpu->faulted = true;
+            cpu->fault_pc = cpu->pc;
+            cpu->fault_opcode = 0u;
+            break;
+        }
+        (void)exec_one(cpu, false);
+        n++;
+    }
+    const uint32_t took = (uint32_t)(cpu->cycles - cycles0);
+    cpu->cycles = cycles0;
+    cpu->insn_cycles_total = insn_cycles0;
+    cpu->io_cycles = io0;
+    cpu->io_halt_cycles = halt0;
+    cpu->refresh_period = period;
+    cpu->io_long_move = long_move;
+    cpu->between_test_points = between;
+    if (!cpu->faulted) cpu->pc = resume_pc;
+    return took;
+}
+
 /* Fetch and execute one instruction, adding its cycles to cpu->cycles. */
 static uint32_t exec_one(m68k_t *cpu, bool refresh_check) {
 #ifdef MDRT_TRACE_HOOK

@@ -228,6 +228,19 @@ static inline uint32_t nat_fault(m68k_t *cpu) {
     return 0u;
 }
 
+/*
+ * Run the 68000 subroutine at `entry` on the interpreter, as a JSR to it
+ * would (m68k_call in m68k.h, EXP-0045): for a callee that is not native, or
+ * a path of the routine itself that its native code does not cover, entered
+ * where the routine's own stack holds nothing (A7 at its entry value) so
+ * the 68000 code runs to the routine's RTS. Returns the subroutine's cycles,
+ * its RTS included. Afterwards the registers, SR and memory are as the
+ * 68000 code left them; on cpu->faulted the native routine returns at once.
+ */
+static inline uint32_t nat_call(m68k_t *cpu, uint32_t entry) {
+    return m68k_call(cpu, entry);
+}
+
 /* The low word of a data register, and a write of only the low word. */
 static inline uint16_t nat_dw(const m68k_t *cpu, unsigned n) {
     return (uint16_t)cpu->d[n];
