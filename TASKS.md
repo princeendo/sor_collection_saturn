@@ -203,5 +203,6 @@ Next: reproduce the lounge hang on a route, then the sound and sprite faults.
 section's script waited for a frame, which stops the CPU there. `$00DD8A`
 now hands itself back at entry first; the route runs to the end in Mednafen
 (`CHECKS 2232 ALL OK`, lounge at 99.8% speed), and free play shows a guest
-CPU fault on screen. Next: console check of the fix, then the cut-short
-voices and the wrong walking tiles.
+CPU fault on screen. On the console `SOR2-LOUNGE` ran all 22,320 frames
+past the old stop with all checks passing (lounge 99.0% speed on this route).
+Next: the cut-short voices and the wrong walking tiles.

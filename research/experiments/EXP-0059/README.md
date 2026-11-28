@@ -121,3 +121,31 @@ Built at `f5993db` into the ignored `build/hardware-sor2-f5993db/`:
 
 `SOR2-LOUNGE` plays 22,320 frames (about six minutes) and should end with
 `CHECKS 2232 ALL OK`, WRAM `0E76AE9E` and VDP2 maps `8BF674BC`.
+
+## Console results
+
+**Confirmed, Saturn hardware (Colin's run of `SOR2-LOUNGE`, photo kept as
+the ignored `local/mdrt/exp59/photos/sor2-lounge-console.webp`).** Satiator
+and 4 MiB extended RAM cartridge, image `b8abc51d...`. The first boot
+stopped on the magenta screen (cartridge image checksum after loading it
+into the RAM cartridge); after a cold restart with the cartridge reseated
+it ran. It played all 22,320 frames, past the section change where the
+old build stopped: `CHECKS 2232 ALL OK`, WRAM `0E76AE9E`, VDP2 maps
+`8BF674BC`, `TILES BAD 0`, `CACHE BAD 0`, `SOUND 5351 TRIES 2`, guest
+totals as Mednafen's. Console step / max / conversion / refreshes against
+Mednafen's step and conversion:
+
+| Frames | Console | Mednafen | Step ratio | Conversion ratio | Speed |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1–2,400 | 2150 / 21413 / 110 / 2654 | 2118 / 80 | 1.015 | 1.38 | (boot) |
+| 2,401–9,000 | 2355 / 7428 / 226 / 6600 | 2314 / 153 | 1.018 | 1.48 | 100.0% |
+| 9,001–9,600 | 2635 / 4759 / 311 / 599 | 2586 / 232 | 1.019 | 1.34 | 100.0% |
+| 9,601–13,560 (to Jack) | 2893 / 8457 / 342 / 4003 | 2839 / 227 | 1.019 | 1.51 | 98.9% |
+| 13,561–14,160 (Jack) | 3179 / 6824 / 351 / 644 | 3119 / 239 | 1.019 | 1.47 | 93.2% |
+| 14,161–16,270 (rest of Jack) | 3191 / 18649 / 286 / 2205 | 3130 / 180 | 1.019 | 1.59 | 95.7% |
+| 16,271–22,268 (lounge) | 2594 / 14563 / 197 / 6056 | 2548 / 134 | 1.018 | 1.47 | 99.0% |
+| 22,269–22,320 (section 10) | 2862 / 4879 / 487 / 53 | 2806 / 302 | 1.020 | 1.61 | 98.1% |
+
+The lounge ran at 99.0% speed on this route and the rest of Jack's fight
+at 95.7%; as before, the console's step time is 1.5–2.0% above Mednafen's
+and its conversion 1.3–1.6 times.

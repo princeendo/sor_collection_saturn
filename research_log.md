@@ -701,4 +701,6 @@ Fix: `$00DD8A` hands back at entry in that case. Replays exact; SoR2 parity
 in all timings; Mednafen before/after: `FAULT` at frame 22,272 / `CHECKS
 2232 ALL OK`. Free play now prints guest CPU faults. Lounge native parity
 shows two late frames where the atomic object pass changes one frame's
-sprite buffer (pre-existing).
+sprite buffer (pre-existing). Console (Colin): `SOR2-LOUNGE` `CHECKS 2232 ALL
+OK` past the old stop; lounge 99.0% speed; one boot first stopped on the
+magenta checksum screen until the RAM cartridge was reseated.
