@@ -679,3 +679,21 @@ route, up to where the game itself diverges from the reference (frame
 hold `$FFA52D` equal on every frame; all 45 voice spans end within 0.15
 frame. A cut sample also keeps its last frame on the host and the Saturn.
 See [EXP-0061](../research/experiments/EXP-0061/README.md).
+
+## D-055 — Native routines must charge the bus refresh before their device accesses
+
+**Confirmed, Host.** The native and plain runs of two bot routes parted for
+good because one frame lagged in one run only: the main loop finished the
+frame's work within 44–86 cycles of the vertical interrupt in the plain run
+and after it in the native run. A native routine charged the 68000's bus
+refresh delays (2 cycles per 128) only after it returned, so its device
+accesses saw a time without the refreshes due so far: the sound driver's
+YM2612 busy polls spun more and its call took 226 cycles longer in a heavy
+frame. `nat_spend` now charges the refreshes due before each access, a
+DMA or FIFO wait folds the deadlines it spans into one delay as on the
+interpreter, and 68000 code run by a native has the refresh on. Native runs
+are still a few dozen cycles late per frame: the original takes each
+refresh at the next instruction start (5.0 cycles after the deadline on
+average), which a native routine does not know. Without the refresh the
+native routines are exact on both routes. See
+[EXP-0063](../research/experiments/EXP-0063/README.md).

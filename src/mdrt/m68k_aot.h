@@ -1135,7 +1135,8 @@ AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint
  * instruction; translated code calls the routine directly and charges the
  * same: the call's cycles, the routine's, the bus time it moved forward
  * (io_cycles), 16 for the RTS and, in exact timing, 2 for each bus refresh
- * due inside that time. No push, no jump.
+ * due inside that time (m68k_native_refresh, which also counts them in
+ * delay_cycles_total). No push, no jump.
  *
  * The CPU is made current first, as the interpreter has it at that point:
  * PC after the call, the time at the call's start in cycles (io_cycles 0),
@@ -1174,13 +1175,13 @@ AOT_HELPER uint32_t aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t cal
      */
     cpu->io_cycles = 0u;
     cpu->io_halt_cycles = 0u;
-    const uint64_t start = cpu->cycles;
     /* The routine may hand itself back before it changes anything (nat_decline). */
     cpu->native_decline_pc = target & 0x00FFFFFFu;
     cpu->native_declined = false;
     cpu->native_handoff_pc = 0u;
     const uint32_t outer = cpu->native_active;
     cpu->native_active = target & 0x00FFFFFFu;
+    cpu->native_halts_seen = cpu->halts_total;
     MDRT_PROF_BEGIN(prof_native);
     const uint32_t body = fn(cpu);
     MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
@@ -1208,29 +1209,17 @@ AOT_HELPER uint32_t aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t cal
         }
 #endif
         cpu->cycles += call_cyc;
-        (void)start;
         return AOT_NATIVE_DECLINED;
     }
     const uint32_t total = call_cyc + body + (handed_off ? 0u : 16u);
 #if AOT_TIMING == 0
-    if (cpu->refresh_period != 0u) {
-        uint64_t end = cpu->cycles + cpu->io_cycles + total;
-        while (cpu->refresh_at < end) {
-            const uint64_t at = cpu->refresh_at > start ? cpu->refresh_at : start;
-            cpu->refresh_at = at + cpu->refresh_period;
-            cpu->cycles += 2u;
-            end += 2u;
-        }
-    }
+    m68k_native_refresh(cpu, total, true);
 #endif
     if (!cpu->faulted) {
         cpu->cycles += cpu->io_cycles + total;
     }
     cpu->io_cycles = 0u;
     cpu->io_halt_cycles = 0u;
-#if AOT_TIMING != 0
-    (void)start;
-#endif
     return handed_off ? AOT_NATIVE_HANDED_OFF : AOT_NATIVE_RAN;
 }
 

@@ -253,9 +253,15 @@ static inline uint32_t nat_fault(m68k_t *cpu) {
  * instruction time (task 7): the interpreter's hook and translated code's
  * direct call both keep it from there (translated code does not fold
  * io_cycles after a native call, so time left there was lost and stayed
- * behind for the next settle).
+ * behind for the next settle). In exact timing the bus refreshes due up to
+ * the access are charged first (EXP-0063, m68k_native_refresh), so the
+ * device sees them as it does the original's: YM2612 busy polls, VDP FIFO
+ * waits and the Z80's $1FF6 timeline depend on that time.
  */
 static inline void nat_spend(m68k_t *cpu, uint32_t cycles) {
+#if !defined(MDRT_TIMING) || MDRT_TIMING == 0
+    m68k_native_refresh(cpu, cycles, false);
+#endif
     cpu->cycles += cycles;
     cpu->insn_cycles_total += cycles;
 }

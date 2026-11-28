@@ -240,3 +240,14 @@ Three play styles cleared Stage 1 with no fault in about 80,000 tries each.
 Native parity passes for one style; two diverge after a Grand Upper and a
 special, though every native call there replays exactly (a time-dependent read
 is the lead). Under the bot's play Stage 1 runs at 93–100% speed in Mednafen.
+
+[EXP-0063](research/experiments/EXP-0063/README.md) explains that divergence:
+timing, through the bus refresh. Native routines charged it only after they
+returned, so their YM2612 polls and FIFO waits came early; they now charge
+it before each device access. The `air` route's first divergence moves from
+frame 4,119 to 20,596 and its final picture now matches; `brawl` still
+diverges at 5,967, because natives charge each refresh at its deadline and
+the original at its next instruction start (a residual of tens of cycles a
+frame). Without the refresh the natives are exact on both routes; relaxed
+timing (the Saturn's) is unaffected. SoR2 parity passes in all timings and
+the check table is unchanged.

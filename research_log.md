@@ -745,3 +745,18 @@ try, `--hold-life`), `sor2_bot.py` (three play styles), `sor2_route_prep.py`
 fault reports, `REPLAY_FIRST_FRAME`. Stage 1 cleared three ways without a
 fault; native parity diverges in two styles after a special (lead: a
 time-dependent read); Mednafen 93–100% speed under bot play.
+
+Native/plain divergence on the bot routes
+([EXP-0063](research/experiments/EXP-0063/README.md)). Bus logs and
+instruction traces of frame 4,118 of `air`: the native run's object pass
+returned after the vertical interrupt, the plain run's before, so only the
+plain run did the frame's VBlank DMA; the native run was 291 cycles late,
+226 of them in the sound driver, whose refreshes were charged after it
+returned (its YM polls spun more). `NO_REFRESH=1`: `brawl` exact, `air`
+exact apart from the interrupt-inside-the-object-pass case at 7,029.
+`nat_spend` now charges the refreshes due (`m68k_native_refresh`; a halt
+folds its deadlines into one; 68000 code run by natives has the refresh on);
+`air` now first differs at 20,596 and ends with the plain run's picture,
+`brawl` still at 5,967 (deadline against instruction-start refresh; mean
+lateness 5.0 cycles). pytest 278; SoR2 parity exact (36 excused), transfer,
+bulk; check table unchanged; replays of all 54 natives on both routes.

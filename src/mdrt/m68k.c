@@ -766,12 +766,12 @@ m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc) {
  * A BSR or JSR to a native routine (see m68k_native_fn): run it in place of
  * the call, the body and the RTS. call_cyc is the call instruction's own
  * time; returns it plus the body's and the RTS's. Bus refreshes due inside
- * that time are charged here as if each fell on an instruction start.
+ * that time are charged as the routine passes time to the bus (nat_spend)
+ * and here for the rest (m68k_native_refresh).
  */
 static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uint32_t call_cyc) {
     cpu->native_calls_total++;
-    /* Bus time the routine moved forward (wait states, halts, nat_spend) is in io_cycles. */
-    const uint64_t start = cpu->cycles + cpu->io_cycles;
+    /* Bus time the routine moves forward (wait states, halts) goes into io_cycles. */
     /* The routine may hand itself back before it changes anything (nat_decline). */
     cpu->native_decline_pc = target & 0x00FFFFFFu;
     cpu->native_declined = false;
@@ -779,6 +779,7 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
     const uint32_t entry_sp = cpu->a[7];
     const uint32_t outer = cpu->native_active;
     cpu->native_active = target & 0x00FFFFFFu;
+    cpu->native_halts_seen = cpu->halts_total;
     MDRT_PROF_BEGIN(prof_native);
     const uint32_t body = fn(cpu);
     MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
@@ -798,16 +799,7 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
     }
     /* Handed off part way (EXP-0060): the RTS is the 68000 code's to run. */
     const uint32_t total = call_cyc + body + (handoff != 0u ? 0u : 16u);
-    if (cpu->refresh_period != 0u) {
-        uint64_t end = cpu->cycles + cpu->io_cycles + total;
-        while (cpu->refresh_at < end) {
-            const uint64_t at = cpu->refresh_at > start ? cpu->refresh_at : start;
-            cpu->refresh_at = at + cpu->refresh_period;
-            cpu->cycles += 2u;
-            cpu->delay_cycles_total += 2u;
-            end += 2u;
-        }
-    }
+    m68k_native_refresh(cpu, total, true);
     if (handoff != 0u) {
         /* The rest as 68000 code, with the return address the call pushes. */
         write32(cpu, entry_sp - 4u, cpu->pc);
@@ -2256,17 +2248,16 @@ uint32_t m68k_step(m68k_t *cpu) {
 static uint32_t run_from_native(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
     if (cpu->faulted) return 0u;
     const uint32_t resume_pc = cpu->pc;
-    const uint32_t period = cpu->refresh_period;
     const bool long_move = cpu->io_long_move;
     const bool between = cpu->between_test_points;
     const bool relaxed = M68K_TIMING_OF(cpu) != M68K_TIMING_EXACT;
     /* Nothing is handed back once 68000 code has run (nat_decline). */
     cpu->native_decline_pc = 0u;
     /*
-     * The containing native call charges the refresh over its whole time:
-     * no refresh here, in these instructions or in native calls they make.
+     * Exact timing: the bus refresh as m68k_run charges it, at these
+     * instructions' starts (EXP-0063). The native routine has charged the
+     * refreshes due before (nat_spend) and goes on from refresh_at after.
      */
-    cpu->refresh_period = 0u;
     write32(cpu, ret_sp - 4u, M68K_CALL_SENTINEL); /* the return address slot */
     /*
      * The present: bus time the native routine's own accesses added so far
@@ -2329,13 +2320,14 @@ static uint32_t run_from_native(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
         }
         const uint64_t i0 = cpu->instructions;
         const uint64_t nested0 = cpu->call_interp_insns_total + cpu->call_aot_insns_total;
-        (void)exec_one(cpu, false);
+        (void)exec_one(cpu, true);
         if (relaxed) (void)bulk_settle_now(cpu);
         const uint64_t nested = cpu->call_interp_insns_total + cpu->call_aot_insns_total - nested0;
         cpu->call_interp_insns_total += cpu->instructions - i0 - nested;
     }
     const uint32_t took = (uint32_t)(cpu->cycles - from);
-    cpu->refresh_period = period;
+    /* The 68000 code's halts are not the native routine's (m68k_native_refresh). */
+    cpu->native_halts_seen = cpu->halts_total;
     cpu->io_long_move = long_move;
     cpu->between_test_points = between;
     if (!cpu->faulted) cpu->pc = resume_pc;
@@ -2440,6 +2432,7 @@ void m68k_halt_until(m68k_t *cpu, uint64_t new_now, uint32_t shift) {
         return;
     }
     bulk_skip(cpu, new_now - m68k_now(cpu));
+    cpu->halts_total++;
     if (!cpu->io_in_block) {
         cpu->io_halt_cycles += (uint32_t)(new_now - m68k_now(cpu));
     }

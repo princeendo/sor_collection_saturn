@@ -441,10 +441,11 @@ main(int argc, char **argv)
     const char *bus_log_path = NULL;
     /*
      * --no-refresh (EXP-0049): exact timing without the bus refresh delays.
-     * A native routine charges the refreshes due inside it after it returns
-     * (m68k.h), so its device accesses come up to a few refresh delays
-     * earlier than the 68000 code's would, and the timed sound write
-     * sequences of a plain and a native run cannot be compared with them on.
+     * A native routine charges each refresh at its deadline, not at the
+     * original's next instruction start (m68k.h, EXP-0063), so its device
+     * accesses come a few cycles off the 68000 code's, and the timed sound
+     * write sequences of a plain and a native run cannot be compared with
+     * them on.
      */
     bool no_refresh = false;
 #ifdef MDRT_TRACE_HOOK

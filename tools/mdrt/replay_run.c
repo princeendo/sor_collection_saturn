@@ -447,8 +447,7 @@ static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay
             (void)m68k_step(&cpu);
             if ((cpu.pc & 0x00FFFFFFu) == ret && cpu.a[7] == in->a[7] + 4u) break;
         }
-        cpu.cycles -= cpu.delay_cycles_total; /* the reference's are taken off too */
-        replay_end(&cpu, out);
+        replay_end(&cpu, out); /* main takes its refresh delays off, as the reference's */
         out->supported = !bus.bad && !cpu.faulted && (cpu.pc & 0x00FFFFFFu) == ret;
         return;
     }
@@ -471,7 +470,6 @@ static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay
             (void)m68k_step(&cpu);
             if ((cpu.pc & 0x00FFFFFFu) == ret && cpu.a[7] == in->a[7] + 4u) break;
         }
-        cpu.cycles -= cpu.delay_cycles_total;
         replay_end(&cpu, out);
         out->supported = !bus.bad && !cpu.faulted && (cpu.pc & 0x00FFFFFFu) == ret;
         return;
@@ -609,7 +607,8 @@ int main(int argc, char **argv) {
             if (native) {
                 /* The reference's own time: the routine and its RTS, no refresh. */
                 const uint64_t want = ref.cycles - ref.delay_cycles;
-                const uint64_t have = got.cycles;
+                /* Less the refresh delays it charged itself (nat_spend, EXP-0063). */
+                const uint64_t have = got.cycles - got.delay_cycles;
                 const uint64_t error = want > have ? want - have : have - want;
                 cycles_exact += error == 0u;
                 if (error != 0u && ++cycles_missed <= 5u) {

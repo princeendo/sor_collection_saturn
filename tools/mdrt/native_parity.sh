@@ -39,9 +39,10 @@
 # must be equal in every frame. The hashes of the sequence with each write's
 # 68000 cycle time, absolute and from the frame's first sound write, are
 # compared and the frames where they differ counted (with refresh on they
-# differ in most frames: a native routine charges the bus refreshes due
-# inside it after it returns, so its device accesses come earlier; and YM2612
-# status polls then spin a different number of times). Further options:
+# differ in most frames: a native routine charges each bus refresh at the
+# deadline, not at the original's next instruction start (EXP-0063), so its
+# device accesses come a few cycles off; and YM2612 status polls then spin
+# a different number of times). Further options:
 #   SND_INJECT="FIRST EVERY COUNT"  both runs call the driver's request
 #       entry $040008 with D0 = 0, 1, ... before frames FIRST, FIRST + EVERY,
 #       ... (run_mdrt --snd-inject); the pre-hook totals are then not checked
@@ -173,7 +174,10 @@ IFS=$old_ifs
 # Both runs' cycle totals. They need not be equal (task 7): a native call
 # charges the bus refreshes due inside it as if each fell on an instruction
 # start, so the refresh phase, and with it the wait loop's phase at the
-# end of a frame, can move by a few cycles.
+# end of a frame, can move by a few cycles. On a long route that is enough,
+# now and then, to move the end of the frame's work across the vertical
+# interrupt (EXP-0063: a frame whose work the plain run finishes within
+# tens of cycles of it); NO_REFRESH=1 runs show the native routines exact.
 printf 'cycles: plain %s, native %s\n' \
     "$(sed -n 's/.* insns, \([0-9]*\) cycles,.*/\1/p' "$out_dir/plain.out")" \
     "$(sed -n 's/.* insns, \([0-9]*\) cycles,.*/\1/p' "$out_dir/native.out")"

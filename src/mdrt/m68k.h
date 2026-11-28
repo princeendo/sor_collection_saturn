@@ -94,7 +94,12 @@ typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
  * below A7 at the call and continues at that point, charging the call and
  * the routine's time so far (no RTS: the 68000 code runs it). In exact
  * timing the bus refreshes due inside the routine body are charged as well
- * (2 cycles each, as if each fell on an instruction start). Entries reached
+ * (2 cycles each, as if each fell on an instruction start), each before the
+ * first device access after it (nat_spend) or after the routine (EXP-0063;
+ * m68k_native_refresh). The original takes each at the first instruction
+ * start at or after its deadline and counts the next deadline from there,
+ * so the native routine's refreshes can come a few cycles early and its
+ * time differ from the original's by a few delays. Entries reached
  * any other way (JMP, a branch, falling through, an RTS) run on the
  * interpreter as before. Translated code does not consult the table: code
  * generated with the translator's --natives calls the routines of its list
@@ -299,6 +304,13 @@ struct m68k_s {
      */
     uint64_t call_interp_insns_total;
     uint64_t call_aot_insns_total;
+    /*
+     * Exact timing, native routines (EXP-0063): halts so far
+     * (m68k_halt_until), and the count a native routine's refresh accounting
+     * last saw (m68k_native_refresh).
+     */
+    uint32_t halts_total;
+    uint32_t native_halts_seen;
 };
 
 void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);
@@ -369,9 +381,10 @@ m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc);
  * the routine's own time first and counts nothing after). A step that
  * makes a native call therefore returns less than the time it took
  * (m68k_step's value is only tested against zero). Returns the cycles the subroutine took, its RTS
- * included and the push not, for information. Bus refresh is off inside
- * (refresh_period 0): the native call that contains it charges the refresh
- * over its whole time. Instruction cycles the interpreter runs count in
+ * included and the push not, for information. In exact timing the bus
+ * refresh is charged inside as m68k_run charges it, at the instruction
+ * starts (EXP-0063; before, it was off there and the containing native
+ * call charged it as if each fell on an instruction start). Instruction cycles the interpreter runs count in
  * insn_cycles_total, halted time does not, and relaxed timing settles its
  * delay before each translated run, as m68k_run does, so the totals the
  * relaxed modes keep stay consistent (delay_cycles_total,
@@ -418,6 +431,42 @@ uint32_t m68k_resume(m68k_t *cpu, uint32_t pc, uint32_t ret_sp);
 
 static inline uint64_t m68k_now(const m68k_t *cpu) {
     return cpu->cycles + cpu->io_cycles;
+}
+
+/*
+ * Exact timing: the bus refresh delays due in a native routine's time
+ * (EXP-0063). The interpreter delays an instruction 2 cycles when it starts
+ * at or after refresh_at and moves refresh_at to that start plus
+ * refresh_period; a native routine knows the original's instruction starts
+ * only where it passes time to the bus. So, with the time passed up to now:
+ * after a halt (a DMA or FIFO wait) since the last call, the deadlines
+ * before the halt's end fold into one delay, as at the first instruction
+ * after it; then each deadline at or before now + `ahead` (before it when
+ * `at_end`: the next instruction's own check takes that one) is charged as
+ * if it fell on an instruction start. Called before each device access
+ * (nat_spend) and at the end of the call with the time not yet passed.
+ * Does nothing with refresh off (relaxed timing, and inside 68000 code a
+ * native routine runs, whose time the containing call charges).
+ */
+static inline void m68k_native_refresh(m68k_t *cpu, uint32_t ahead, bool at_end) {
+    if (cpu->refresh_period == 0u) return;
+    uint64_t end = cpu->cycles + cpu->io_cycles;
+    if (cpu->halts_total != cpu->native_halts_seen) {
+        cpu->native_halts_seen = cpu->halts_total;
+        if (cpu->refresh_at <= end) {
+            cpu->refresh_at = end + cpu->refresh_period;
+            cpu->cycles += 2u;
+            cpu->delay_cycles_total += 2u;
+            end += 2u;
+        }
+    }
+    end += ahead;
+    while (at_end ? cpu->refresh_at < end : cpu->refresh_at <= end) {
+        cpu->refresh_at += cpu->refresh_period;
+        cpu->cycles += 2u;
+        cpu->delay_cycles_total += 2u;
+        end += 2u;
+    }
 }
 
 /*

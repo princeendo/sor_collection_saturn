@@ -469,11 +469,39 @@ static void test_spend(void) {
     m68k_set_natives(&cpu, table, 1u);
     cpu.refresh_period = 128u;
     cpu.refresh_at = 50u;
-    /* 18 + 100 + 20 + 16 = 154 cycles from 0; one refresh due at 50. The
-     * step's value leaves out the 100 (already in the present). */
+    /* 18 + 100 + 20 + 16 = 154 cycles from 0; one refresh due at 50, which
+     * the spend charges, so the bus sees it (EXP-0063). The step's value
+     * leaves out the 100 (already in the present). */
     assert(m68k_step(&cpu) == 54u);
-    assert(g_seen_now == 100u);
+    assert(g_seen_now == 102u);
     assert(cpu.cycles == 156u && cpu.refresh_at == 178u && cpu.insn_cycles_total == 154u);
+    assert(cpu.delay_cycles_total == 2u);
+}
+
+/*
+ * A halt inside a native routine (a DMA or FIFO wait): the refresh deadlines
+ * before its end fold into one delay, as at the interpreter's first
+ * instruction after it (EXP-0063).
+ */
+static uint32_t native_halts(m68k_t *cpu) {
+    nat_spend(cpu, 20u);              /* 20: before the deadline at 50 */
+    m68k_halt_until(cpu, 400u, 0u);   /* past 50, 178 and 306 */
+    nat_spend(cpu, 10u);              /* one delay at 400, the next due at 528 */
+    g_seen_now = (uint32_t)m68k_now(cpu);
+    return 20u;
+}
+static void test_spend_after_halt(void) {
+    static const m68k_native_entry_t table[] = { { ROUTINE, native_halts } };
+    static const uint16_t code[] = { 0x6100u, (uint16_t)(ROUTINE - ENTRY - 2u) };
+    m68k_t cpu;
+    setup(&cpu, code, 2u);
+    m68k_set_natives(&cpu, table, 1u);
+    cpu.refresh_period = 128u;
+    cpu.refresh_at = 50u;
+    (void)m68k_step(&cpu);
+    assert(g_seen_now == 412u);
+    /* 400 + 2 + 10, then the BSR, the routine's 20 and the RTS: 466. */
+    assert(cpu.cycles == 466u && cpu.delay_cycles_total == 2u && cpu.refresh_at == 528u);
 }
 
 static void test_call_never_returns(void) {
@@ -714,6 +742,7 @@ int main(void) {
     test_call_refresh_charged_once();
     test_call_never_returns();
     test_spend();
+    test_spend_after_halt();
     test_resume_and_jsr();
     test_decline();
     test_call_relaxed_timing();
