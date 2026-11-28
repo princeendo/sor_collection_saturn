@@ -109,3 +109,15 @@ fight at 98.9%, with single frames up to 4–5 refreshes.
 - Other native calls that run 68000 code inside the call (`nat_call`,
   `nat_tail`, `nat_decline` from C) could meet a frame wait the same way
   on paths no route has taken.
+
+## Console images
+
+Built at `f5993db` into the ignored `build/hardware-sor2-f5993db/`:
+
+| Folder | Build | MODE1/2352 BIN SHA-256 |
+| --- | --- | --- |
+| `SOR2-LOUNGE` | this route, as timed above (fixed) | `b8abc51d607d2bf5d6e0f427a63380accb1b950433235e5d3229c496b4de52c7` |
+| `SOR2-PLAY3` | free play with the fix and the fault screen | `5bfd84ea2753687131052d2f94698e6ef02ba77ded0c92c36cd61dda80d9e363` |
+
+`SOR2-LOUNGE` plays 22,320 frames (about six minutes) and should end with
+`CHECKS 2232 ALL OK`, WRAM `0E76AE9E` and VDP2 maps `8BF674BC`.
