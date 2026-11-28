@@ -4,6 +4,11 @@
 # block entries of each, sum them, and add the base profile's entries that
 # no route reached (its zero-weight fallbacks among them). Sorted by weight.
 #
+# The trace runner links the transfer test point table made from
+# BASE_PROFILE (EXP-0069): without it the runs leave the routes (transfer
+# timing takes interrupts at test points), and EXP-0068's first profile was
+# traced that way.
+#
 # Usage: profile.sh BASE_PROFILE OUT_PROFILE ROUTE_FILE...
 set -eu
 if [ "$#" -lt 3 ]; then
@@ -22,9 +27,11 @@ cd "$repo_dir"
 work=$(mktemp -d "$repo_dir/local/exp68-profile.XXXXXX")
 rom=local/inputs/streets-of-rage-2-usa.md
 sources="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
+./invenv.sh python -m tools.m68k.test_points "$rom" --profile "$base" > "$work/points.c"
 # shellcheck disable=SC2086
 clang -std=c11 -Wall -Wextra -Werror -O2 -Isrc/mdrt -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN \
-    -DMDRT_TRACE_HOOK $sources src/native/sor2/*.c -o "$work/trace-runner"
+    -DMDRT_TRACE_HOOK -DMDRT_TEST_POINTS $sources src/native/sor2/*.c "$work/points.c" \
+    -o "$work/trace-runner"
 n=0
 for route in $routes; do
     n=$((n + 1))

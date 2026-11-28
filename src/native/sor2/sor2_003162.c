@@ -26,6 +26,15 @@
  * D0.W is left as the section and A0 as $00322C, the condition codes from
  * the last MOVE.W (X as at entry).
  *
+ * The one at $003448 (EXP-0069; stage $06 section 0, the heaviest 68000
+ * code of the whole-game routes): the background Y = the camera's, D1.W =
+ * the camera's X and D3.W = that >> 1 (ASR); from A0 = $FFEBB0 down, 144
+ * line pairs (D1.W, then D2.W = the word at $2098 + D5.W plus D3.W, with
+ * D5.W = $FFFC72 and its low byte stepping by 2), ADDQ.B #2,$FFFC73, then
+ * 14 groups of 8 (D1.W, D3.W) pairs; its RTS returns from this routine.
+ * An odd $FFFC73 (an address error in the original) or a table outside the
+ * cartridge hands the routine back.
+ *
  * Any other handler, or a table outside the cartridge and work RAM, hands
  * the routine back at entry (nat_decline).
  *
@@ -47,6 +56,10 @@ enum {
     HANDLER = 0x00003218u,      /* sections 0 and 2: X = 2 * camera */
     HANDLER_COPY = 0x0000322Cu, /* sections 4 and 6: copy, no tail */
     HANDLER_5_4 = 0x0000323Au,  /* sections 8 and 10: X = camera * 5 / 4 */
+    HANDLER_WAVE = 0x00003448u, /* stage $06 section 0: line scroll wave */
+    WAVE_TABLE = 0x00002098u,   /* LEA $2098(PC),A1 at $00345A */
+    WAVE_END = 0xFFFFEBB0u,     /* LEA $EBB0.W,A0 */
+    WAVE_PHASE = 0xFFFFFC72u,
     TAIL_LISTS = 0x00003DF6u,
     STAGE = 0xFFFFFC42u,
     SECTION = 0xFFFFFC44u,
@@ -69,12 +82,70 @@ static uint32_t follow(m68k_t *cpu, uint32_t base, uint16_t index) {
     return at + nat_sx16(nat_r16(cpu, at));
 }
 
+/* The handler at $003448, with the dispatch before it (see the header). */
+static uint32_t wave_handler(m68k_t *cpu) {
+    uint8_t *const ram = nat_wram(cpu);
+    const uint16_t phase = nat_r16(cpu, WAVE_PHASE);
+    /* D5.W's high byte stays; its low byte runs through one 256-byte page. */
+    const uint32_t page = WAVE_TABLE + nat_sx16((uint16_t)(phase & 0xFF00u));
+    const uint8_t *const table = nat_host(cpu, page, 256u);
+    if (ram == 0 || table == 0 || (phase & 1u) != 0u || (page & 1u) != 0u) {
+        return nat_decline(cpu, ENTRY);
+    }
+    nat_ram_w16(ram, BACK_Y, nat_ram_r16(ram, CAMERA_Y)); /* MOVE.W $FC26,$FC1E */
+    const uint16_t d1 = nat_ram_r16(ram, CAMERA_X);       /* MOVE.W $FC22,D1 */
+    const uint16_t d3 = (uint16_t)((int16_t)d1 >> 1);     /* MOVE.W D1,D3; ASR.W #1,D3 */
+    uint32_t a0 = WAVE_END;
+    uint8_t low = (uint8_t)phase;
+    uint16_t d2 = 0u;
+    for (unsigned i = 0u; i < 144u; i++) { /* MOVE.W #$8F,D0 ... DBRA D0 */
+        d2 = (uint16_t)(nat_be16(table + low) + d3); /* MOVE.W (A1,D5.W),D2; ADD.W D3,D2 */
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, d1); /* MOVE.W D1,-(A0) */
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, d2); /* MOVE.W D2,-(A0) */
+        low = (uint8_t)(low + 2u); /* ADDQ.B #2,D5 */
+    }
+    const uint8_t step = nat_ram_r8(ram, WAVE_PHASE + 1u);
+    nat_ram_w8(ram, WAVE_PHASE + 1u, (uint8_t)(step + 2u)); /* ADDQ.B #2,$FC73 */
+    const unsigned x = step >= 0xFEu ? NAT_X : 0u;
+    for (unsigned i = 0u; i < 14u * 8u; i++) { /* MOVE.W #$D,D0; 8 x (D1, D3) ... DBRA D0 */
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, d1);
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, d3);
+    }
+    cpu->d[0] = nat_with_w(cpu->d[0], 0xFFFFu);
+    cpu->d[1] = nat_with_w(cpu->d[1], d1);
+    cpu->d[2] = nat_with_w(cpu->d[2], d2);
+    cpu->d[3] = nat_with_w(cpu->d[3], d3);
+    cpu->d[5] = nat_with_w(cpu->d[5], (uint16_t)((phase & 0xFF00u) | low));
+    cpu->a[0] = a0;
+    cpu->a[1] = WAVE_TABLE;
+    nat_set_ccr(cpu, x | nat_ccr_nz16(d3)); /* the last MOVE.W D3,-(A0) */
+    /*
+     * The dispatch (MOVE.W, LEA, ADDA.W, MOVE.W, LEA, ADDA.W, JMP (A0)), then
+     * MOVE.W abs,abs; MOVE.W abs,D1; MOVE.W; ASR.W #1; LEA; LEA; MOVE.W #;
+     * MOVE.W abs,D5; 144 x (14 + 4 + 8 + 8 + 4) with 143 DBRA taken (10) and
+     * one expired (14); ADDQ.B #2,abs; MOVE.W #; 14 x 8 x (8 + 8) with 13
+     * DBRA taken and one expired. The RTS is the caller's to add.
+     */
+    return (12u + 12u + 12u + 12u + 12u + 12u + 8u) +
+           (20u + 12u + 4u + 8u + 8u + 8u + 8u + 12u) +
+           (144u * 38u + 143u * 10u + 14u) + (16u + 8u) +
+           (14u * 128u + 13u * 10u + 14u);
+}
+
 uint32_t sor2_003162_background_scroll(m68k_t *cpu) {
     const uint32_t list = follow(cpu, HANDLERS, nat_r16(cpu, STAGE));
     const uint16_t section = nat_r16(cpu, SECTION);
     const uint32_t handler = list == 0u ? 0u : follow(cpu, list, section);
-    if (handler != HANDLER && handler != HANDLER_COPY && handler != HANDLER_5_4) {
+    if (handler != HANDLER && handler != HANDLER_COPY && handler != HANDLER_5_4 &&
+        handler != HANDLER_WAVE) {
         return nat_decline(cpu, ENTRY);
+    }
+    if (handler == HANDLER_WAVE) {
+        return wave_handler(cpu);
     }
     const uint32_t sp = cpu->a[7];
     /* MOVE.W, LEA, ADDA.W, MOVE.W, LEA, ADDA.W, JMP (A0) */
