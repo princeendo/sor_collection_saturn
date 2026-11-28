@@ -774,10 +774,14 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
     /* The routine may hand itself back before it changes anything (nat_decline). */
     cpu->native_decline_pc = target & 0x00FFFFFFu;
     cpu->native_declined = false;
+    cpu->native_handoff_pc = 0u;
+    const uint32_t entry_sp = cpu->a[7];
     MDRT_PROF_BEGIN(prof_native);
     const uint32_t body = fn(cpu);
     MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
     cpu->native_decline_pc = 0u;
+    const uint32_t handoff = cpu->faulted ? 0u : cpu->native_handoff_pc;
+    cpu->native_handoff_pc = 0u;
     if (cpu->native_declined) {
         /* The 68000 routine runs instead: the call as the 68000 makes it. */
         cpu->native_declined = false;
@@ -788,7 +792,8 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
         cpu->pc = target & 0x00FFFFFFu;
         return call_cyc;
     }
-    const uint32_t total = call_cyc + body + 16u;
+    /* Handed off part way (EXP-0060): the RTS is the 68000 code's to run. */
+    const uint32_t total = call_cyc + body + (handoff != 0u ? 0u : 16u);
     if (cpu->refresh_period != 0u) {
         uint64_t end = cpu->cycles + cpu->io_cycles + total;
         while (cpu->refresh_at < end) {
@@ -798,6 +803,12 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
             cpu->delay_cycles_total += 2u;
             end += 2u;
         }
+    }
+    if (handoff != 0u) {
+        /* The rest as 68000 code, with the return address the call pushes. */
+        write32(cpu, entry_sp - 4u, cpu->pc);
+        cpu->pc = handoff;
+        cpu->native_handoffs_total++;
     }
     return total;
 }

@@ -88,7 +88,11 @@ typedef uint32_t (*m68k_aot_run_fn)(m68k_t *cpu, uint32_t max_cycles);
  * instruction's cycles, the routine's cycles and an RTS (16). A routine
  * called this way may instead hand itself back before it changes anything
  * (native_declined, task 7): the interpreter then makes the call as the
- * 68000 does (push, branch) and charges the call instruction only. In exact
+ * 68000 does (push, branch) and charges the call instruction only. Or it
+ * may hand the rest of itself to the 68000 code part way (native_handoff_pc,
+ * EXP-0060): the interpreter then writes the return address into the slot
+ * below A7 at the call and continues at that point, charging the call and
+ * the routine's time so far (no RTS: the 68000 code runs it). In exact
  * timing the bus refreshes due inside the routine body are charged as well
  * (2 cycles each, as if each fell on an instruction start). Entries reached
  * any other way (JMP, a branch, falling through, an RTS) run on the
@@ -268,6 +272,18 @@ struct m68k_s {
     uint32_t native_decline_pc;
     bool native_declined;
     uint64_t native_declines_total;
+    /*
+     * A routine the hook or translated code is calling (nat_top_level in
+     * native.h, read at its entry) may hand the rest of itself to the 68000
+     * code part way (EXP-0060, nat_rest): it leaves the registers, SR, A7
+     * and the stack below its return address slot as the original has them
+     * at native_handoff_pc, sets that and returns its time so far. The
+     * caller writes the return address into the slot (A7 at the call - 4)
+     * and continues there as 68000 code, which can take interrupts and wait
+     * for a frame. 0: none. Counted in native_handoffs_total.
+     */
+    uint32_t native_handoff_pc;
+    uint64_t native_handoffs_total;
     /*
      * Instructions 68000 code run from native routines (m68k_call,
      * m68k_resume) ran on the interpreter and as translated code, each

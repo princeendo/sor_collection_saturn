@@ -14,7 +14,12 @@
  *    state +$00 & $FE the word offsets at A0 - 2 + state; JSR to it. On
  *    the route the handlers are the twelve in HANDLERS below: $00B558 (the
  *    second player's start prompt, a native routine, called as C) and
- *    eleven 68000 handlers, run as 68000 code (nat_jsr);
+ *    eleven 68000 handlers. Called from the hook or translated code, a
+ *    handler that is not native is not run inside this call: the rest of
+ *    the routine is handed off at its JSR (A0) at $00B516 (EXP-0060,
+ *    nat_rest), so it and the area limits after it run as ordinary 68000
+ *    code, which can wait for a frame; called from C, it runs inside
+ *    (nat_jsr);
  *  - $001B3C, the score redraw test (native, called as C);
  *  - then (BRA $00D6C8) keeps the player inside the area: the X limits are
  *    the camera $FFFC22 + $10 and + $130, narrowed by the section's record
@@ -36,7 +41,7 @@
  *    bit 7); the section's flags bit 0 (the other X edge, $00D704);
  *  - later, the rest as 68000 code from the instruction whose branch would
  *    go the never-ran way, registers and stack as the original has them
- *    there (nat_resume): $00D6C8 when bit 0 of the flags is set by then (a
+ *    there (nat_rest: handed off, or inside the call from C): $00D6C8 when bit 0 of the flags is set by then (a
  *    handler changed the stage or section), $00D7A4 and $00D87C when
  *    $004B18 returns C set, $00D7DA when the two players' facing differs
  *    in the hold path, $00D81E when the Y speed is negative.
@@ -65,6 +70,7 @@
 
 enum {
     ENTRY = 0x0000B4CCu,
+    CALL_HANDLER = 0x0000B516u, /* JSR (A0) */
     NO_BUTTONS = 0xFFFFFCC9u,
     SET_TABLE = 0x0000B4C4u,
     PROMPT = 0x0000B558u,
@@ -126,11 +132,16 @@ static unsigned forced_point(m68k_t *cpu) {
     return SOR2_FORCE ? (unsigned)nat_r8(cpu, FRAME) % 5u : 5u;
 }
 
-/* The rest as 68000 code from `pc`, A7 there `a7`, CCR `ccr`. */
-static uint32_t rest_from(m68k_t *cpu, uint32_t pc, uint32_t sp, uint32_t a7, unsigned ccr, uint32_t cycles) {
+/*
+ * The rest as 68000 code from `pc`, A7 there `a7`, CCR `ccr`: handed off
+ * when `top` (called from the hook or translated code, EXP-0060), else
+ * inside the call.
+ */
+static uint32_t rest_from(m68k_t *cpu, bool top, uint32_t pc, uint32_t sp, uint32_t a7, unsigned ccr,
+                          uint32_t cycles) {
     cpu->a[7] = a7;
     nat_set_ccr(cpu, ccr);
-    nat_resume(cpu, pc, sp, &cycles);
+    cycles = nat_rest(cpu, top, pc, sp, cycles);
     return cpu->faulted ? 0u : cycles;
 }
 
@@ -140,6 +151,7 @@ static uint32_t add32_x(uint32_t a, uint32_t b) {
 
 uint32_t sor2_00b4cc_player(m68k_t *cpu) {
     const uint32_t sp = cpu->a[7];
+    const bool top = nat_top_level(cpu, ENTRY) && !SOR2_FORCE;
     const uint32_t player = cpu->a[2];
     const uint32_t handler = handler_of(cpu, player);
     if (nat_r8(cpu, NO_BUTTONS) != 0u ||
@@ -173,8 +185,14 @@ uint32_t sor2_00b4cc_player(m68k_t *cpu) {
     cpu->d[0] = nat_with_w(cpu->d[0], state);
     cpu->a[0] = handler;
     nat_set_ccr(cpu, x | nat_ccr_nz16(state));
-    cycles += 12u + 8u + 12u + 12u + 12u + 8u + 8u + 12u + 12u + 16u;
+    cycles += 12u + 8u + 12u + 12u + 12u + 8u + 8u + 12u + 12u;
     cpu->a[7] = sp - 4u; /* our return address slot */
+    if (top && m68k_native_at(cpu, handler) == 0) {
+        /* Not native: the rest as ordinary 68000 code from the JSR (EXP-0060). */
+        cycles = nat_rest(cpu, top, CALL_HANDLER, sp, cycles);
+        return cpu->faulted ? 0u : cycles;
+    }
+    cycles += 16u; /* JSR (A0) */
     nat_jsr(cpu, handler, &cycles);
     if (cpu->faulted) return 0u;
 
@@ -186,7 +204,7 @@ uint32_t sor2_00b4cc_player(m68k_t *cpu) {
 
     /* $00D6C8: the X limits */
     if ((area_flags(cpu) & 1u) != 0u || force == 0u) {
-        return rest_from(cpu, AT_AREA, sp, sp - 4u, nat_ccr(cpu), cycles);
+        return rest_from(cpu, top, AT_AREA, sp, sp - 4u, nat_ccr(cpu), cycles);
     }
     uint8_t clamped_y = 0u; /* D3.B */
     uint8_t clamped = 0u;   /* D5.B */
@@ -289,7 +307,7 @@ uint32_t sor2_00b4cc_player(m68k_t *cpu) {
     cycles = sor2_004b18_find_touching(cpu) + 16u;
     if (cpu->faulted) return 0u;
     if ((nat_ccr(cpu) & NAT_C) != 0u || force == 1u) {
-        return rest_from(cpu, AFTER_X_TOUCH, sp, sp - 12u, nat_ccr(cpu), cycles);
+        return rest_from(cpu, top, AFTER_X_TOUCH, sp, sp - 12u, nat_ccr(cpu), cycles);
     }
     x = nat_ccr(cpu) & NAT_X;
     cycles += 10u; /* BCC */
@@ -315,7 +333,7 @@ uint32_t sor2_00b4cc_player(m68k_t *cpu) {
             cycles += 8u + 16u + 12u + 12u + 4u + 10u;
             const unsigned ccr = x | (nat_ccr_nz16(facing) & ~NAT_Z) | ((facing & 1u) == 0u ? NAT_Z : 0u);
             if ((facing & 1u) != 0u || force == 2u) {
-                return rest_from(cpu, HOLD_FACING, sp, sp - 4u, ccr, cycles);
+                return rest_from(cpu, top, HOLD_FACING, sp, sp - 4u, ccr, cycles);
             }
             cpu->a[1] = HOLD_OFFSETS;
             cycles += 8u + 12u + 10u; /* BNE, MOVEA.L, BRA */
@@ -345,7 +363,7 @@ uint32_t sor2_00b4cc_player(m68k_t *cpu) {
     cpu->d[0] = y_pos;
     cycles += 12u + 14u + 8u + 16u + 18u + 4u + 12u + 8u; /* .. TST.W, BMI */
     if ((int16_t)(y_speed >> 16) < 0 || force == 3u) {
-        return rest_from(cpu, Y_SPEED_TEST, sp, sp - 4u, x | nat_ccr_nz16((uint16_t)(y_speed >> 16)), cycles - 8u);
+        return rest_from(cpu, top, Y_SPEED_TEST, sp, sp - 4u, x | nat_ccr_nz16((uint16_t)(y_speed >> 16)), cycles - 8u);
     }
     uint16_t yw = (uint16_t)y_pos;
     cycles += 4u; /* CMP.W D2,D0 */
@@ -373,7 +391,7 @@ uint32_t sor2_00b4cc_player(m68k_t *cpu) {
     cycles = sor2_004b18_find_touching(cpu) + 16u;
     if (cpu->faulted) return 0u;
     if ((nat_ccr(cpu) & NAT_C) != 0u || force == 4u) {
-        return rest_from(cpu, AFTER_Y_TOUCH, sp, sp - 8u, nat_ccr(cpu), cycles);
+        return rest_from(cpu, top, AFTER_Y_TOUCH, sp, sp - 8u, nat_ccr(cpu), cycles);
     }
     cycles += 10u + 12u; /* BCC, MOVE.L (A7)+,D0 */
     cpu->d[0] = nat_r32(cpu, sp - 8u);

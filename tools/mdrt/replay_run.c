@@ -401,6 +401,7 @@ static const m68k_native_entry_t *g_native;  /* the entry of the current capture
 static uint64_t g_native_cycles;             /* its estimate, call and RTS excluded */
 static size_t g_handed_off;                  /* captures where it ran 68000 code (m68k_call) */
 static size_t g_declined;                    /* captures where it handed itself back */
+static size_t g_handoffs;                    /* captures where it handed the rest off (EXP-0060) */
 
 static const m68k_native_entry_t *native_entry(uint32_t pc) {
     for (uint32_t i = 0u; i < sor2_native_count; i++) {
@@ -447,6 +448,30 @@ static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay
             if ((cpu.pc & 0x00FFFFFFu) == ret && cpu.a[7] == in->a[7] + 4u) break;
         }
         cpu.cycles -= cpu.delay_cycles_total; /* the reference's are taken off too */
+        replay_end(&cpu, out);
+        out->supported = !bus.bad && !cpu.faulted && (cpu.pc & 0x00FFFFFFu) == ret;
+        return;
+    }
+    if (cpu.native_handoff_pc != 0u && !cpu.faulted) {
+        /*
+         * Handed the rest off part way (EXP-0060), as the hook then does: the
+         * return address in its slot, the rest on the interpreter.
+         */
+        g_handoffs++;
+        const uint32_t pc = cpu.native_handoff_pc;
+        cpu.native_handoff_pc = 0u;
+        cpu.cycles += (uint32_t)(body + cpu.io_cycles);
+        cpu.io_cycles = 0u;
+        const uint32_t slot = in->a[7]; /* A7 at the call (+ 4 here), less 4 */
+        for (uint32_t i = 0u; i < 4u; i++) {
+            cpu.bus.fast_wram[(slot + i) & 0xFFFFu] = (uint8_t)(ret >> (24u - 8u * i));
+        }
+        cpu.pc = pc;
+        for (uint32_t n = 0u; n < REPLAY_MAX_INSNS && !cpu.faulted && !bus.bad; n++) {
+            (void)m68k_step(&cpu);
+            if ((cpu.pc & 0x00FFFFFFu) == ret && cpu.a[7] == in->a[7] + 4u) break;
+        }
+        cpu.cycles -= cpu.delay_cycles_total;
         replay_end(&cpu, out);
         out->supported = !bus.bad && !cpu.faulted && (cpu.pc & 0x00FFFFFFu) == ret;
         return;
@@ -636,8 +661,8 @@ int main(int argc, char **argv) {
                compared != 0u ? (double)ref_insn_cycles / (double)compared : 0.0);
         printf("return address slots (not compared) differed in %zu\n", slots_differ);
 #ifdef MDRT_NATIVE_SOR2
-        printf("captures that ran 68000 code through m68k_call: %zu, handed back at entry: %zu\n",
-               g_handed_off, g_declined);
+        printf("captures that ran 68000 code through m68k_call: %zu, handed back at entry: %zu, "
+               "handed off part way: %zu\n", g_handed_off, g_declined, g_handoffs);
 #endif
     } else {
         printf("candidate %s insns %llu interpreted %llu\n", argv[3],

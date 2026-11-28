@@ -7,8 +7,11 @@
  *  - D0 = (+$0C & $FFFE) * 2 selects a handler table: the long at
  *    $010ADA + D0.W (A0), for D0.W of $78 or more;
  *  - when +$00 & $0FFE is nonzero, the handler is the long at
- *    A0 + 2 * that - 4, called with JSR (A0) (natively when it is a native
- *    routine, else as 68000 code: nat_jsr);
+ *    A0 + 2 * that - 4, called with JSR (A0): natively when it is a native
+ *    routine; else, called from the hook or translated code, the rest of
+ *    the routine is handed off at that JSR at $010B1E (EXP-0060, nat_rest),
+ *    so the handler runs as ordinary 68000 code that can wait for a frame
+ *    (inside the call from C: nat_jsr);
  *  - then $010F0C moves the object by its speed (its native routine, as C).
  * Handlers may change any register; the loop goes on from A2 and the saved
  * counter as the original does.
@@ -19,7 +22,7 @@
  * whatever is there). Seen at entry for all six, it hands itself back
  * (nat_decline); met later (a handler changed a later object), the rest
  * runs as 68000 code from $010AF8, after that object's counter push
- * (nat_resume), with the stack as the original has it there.
+ * (nat_rest), with the stack as the original has it there.
  *
  * Stack: the original's frame below its return address slot (A7 - 4 at
  * the hook): the counter long at A7 - 8 while an object runs, so 68000
@@ -42,6 +45,7 @@
 enum {
     ENTRY = 0x00010AF0u,
     AFTER_PUSH = 0x00010AF8u, /* the loop body after MOVE.L D0,-(A7) */
+    CALL_HANDLER = 0x00010B1Eu, /* JSR (A0) */
     TABLES = 0x00010ADAu,     /* MOVEA.L $CE(PC,D0.W),A0 at $010B0A */
     GROUP = 0xFFFFF700u,
     STRIDE = 0x80u,
@@ -68,6 +72,7 @@ static bool ordinary(m68k_t *cpu, uint32_t obj) {
 
 uint32_t sor2_010af0_run_group_f700(m68k_t *cpu) {
     const uint32_t sp = cpu->a[7];
+    const bool top = nat_top_level(cpu, ENTRY) && !SOR2_FORCE;
     if (!SOR2_FORCE) {
         for (uint32_t obj = GROUP; obj < GROUP + 6u * STRIDE; obj += STRIDE) {
             if (!ordinary(cpu, obj)) return nat_decline(cpu, ENTRY);
@@ -85,7 +90,7 @@ uint32_t sor2_010af0_run_group_f700(m68k_t *cpu) {
         cycles += 12u;
         if (!ordinary(cpu, obj) || (SOR2_FORCE && (uint16_t)cpu->d[0] == 0u)) {
             nat_set_ccr(cpu, ccr);
-            nat_resume(cpu, AFTER_PUSH, sp, &cycles);
+            cycles = nat_rest(cpu, top, AFTER_PUSH, sp, cycles);
             return cpu->faulted ? 0u : cycles;
         }
         const uint16_t set = (uint16_t)(nat_r16(cpu, obj + 0x0Cu) & 0xFFFEu);
@@ -104,7 +109,13 @@ uint32_t sor2_010af0_run_group_f700(m68k_t *cpu) {
             cpu->a[0] = nat_r32(cpu, cpu->a[0] + nat_sx16(state2) - 4u);
             ccr = nat_ccr_add16(state, state);
             nat_set_ccr(cpu, ccr);
-            cycles += 8u + 4u + 18u + 16u; /* BEQ, ADD.W, MOVEA.L, JSR (A0) */
+            cycles += 8u + 4u + 18u; /* BEQ, ADD.W, MOVEA.L */
+            if (top && m68k_native_at(cpu, cpu->a[0]) == 0) {
+                /* Not native: the rest as ordinary 68000 code (EXP-0060). */
+                cycles = nat_rest(cpu, top, CALL_HANDLER, sp, cycles);
+                return cpu->faulted ? 0u : cycles;
+            }
+            cycles += 16u; /* JSR (A0) */
             nat_jsr(cpu, cpu->a[0], &cycles);
             if (cpu->faulted) return 0u;
             cycles += 10u; /* BRA */

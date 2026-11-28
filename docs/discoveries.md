@@ -647,3 +647,18 @@ console. `$00DD8A` now hands itself back at entry in that case. A 22,320-frame
 route through the lounge faults at frame 22,272 before the fix and runs to
 the end with all 2,232 checks after it. See
 [EXP-0059](../research/experiments/EXP-0059/README.md).
+
+## D-053 — Native routines can hand the rest of themselves to the 68000 code part way
+
+**Confirmed, Host, Saturn emulator.** Enemy code calls a one-frame hit-stop
+(`$001A5E`, from `$00E6A2` and `$00E816`); run inside the native group
+runner's call it stopped the CPU in the Stage 1 boss fight (console fault
+screen PC `$001A70`, A7 `$FFFFFFEE`, reproduced on the host). A native
+routine called by the interpreter's hook or translated code may now set
+`native_handoff_pc` with the 68000 state of that point and return its time
+so far; the caller writes the return address into the routine's slot and
+continues there as ordinary code (`nat_rest`). `$00DD8A`, `$010AF0` and
+`$00B4CC` hand off at a non-native handler's `JSR (A0)`. The code after a
+hand-off must be in the translation profile: without it Jack's window cost
+4,380 step ticks a frame in Mednafen, with it 2,920. See
+[EXP-0060](../research/experiments/EXP-0060/README.md).

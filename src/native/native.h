@@ -351,6 +351,35 @@ static inline uint32_t nat_decline(m68k_t *cpu, uint32_t entry) {
     return cycles;
 }
 
+/*
+ * Called at a routine's entry (before any 68000 code runs inside it): is
+ * the interpreter's hook or translated code's direct call calling it, so
+ * that it may hand the rest of itself off part way (nat_rest)? False when
+ * another native routine calls it from C (nat_jsr, a direct call).
+ */
+static inline bool nat_top_level(const m68k_t *cpu, uint32_t entry) {
+    return cpu->native_decline_pc == (entry & NAT_ADDR_MASK);
+}
+
+/*
+ * The rest of the routine from `pc` as 68000 code (EXP-0060), with A7, the
+ * stack below entry_sp - 4, the registers and SR as the original has them
+ * at `pc`; `cycles` is the routine's own time so far, not yet passed to the
+ * bus. Top-level (nat_top_level at entry), it is handed off: the caller
+ * writes the return address into the slot and goes on at `pc` as ordinary
+ * code, which can take interrupts and wait for a frame (a hit-stop, a
+ * section's script). Otherwise it runs inside the call (nat_resume), where
+ * such a wait stops the CPU. The routine returns what this returns.
+ */
+static inline uint32_t nat_rest(m68k_t *cpu, bool top, uint32_t pc, uint32_t entry_sp, uint32_t cycles) {
+    if (top) {
+        cpu->native_handoff_pc = pc & NAT_ADDR_MASK;
+        return cycles;
+    }
+    nat_resume(cpu, pc, entry_sp, &cycles);
+    return cycles;
+}
+
 /* The low word of a data register, and a write of only the low word. */
 static inline uint16_t nat_dw(const m68k_t *cpu, unsigned n) {
     return (uint16_t)cpu->d[n];

@@ -206,3 +206,13 @@ now hands itself back at entry first; the route runs to the end in Mednafen
 CPU fault on screen. On the console `SOR2-LOUNGE` ran all 22,320 frames
 past the old stop with all checks passing (lounge 99.0% speed on this route).
 Next: the cut-short voices and the wrong walking tiles.
+
+Free play then stopped in the boss fight on the new fault screen (PC
+`$001A70`): an enemy hit-stop waiting a frame inside `$00DD8A`'s call.
+[EXP-0060](research/experiments/EXP-0060/README.md) lets a native routine
+hand the rest of itself to the 68000 code part way (`nat_rest`); the three
+group and player runners hand off at a non-native handler's JSR. A 28,740-frame
+route into the boss fight runs in Mednafen (`CHECKS 2874 ALL OK`), and with a
+profile widened over it every window is at 97–100% speed. High WRAM is now
+within 10 KiB of its limit in the benchmark image. Next: console check of
+the boss fight, then the voices and walking tiles.

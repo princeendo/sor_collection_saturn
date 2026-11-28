@@ -704,3 +704,18 @@ shows two late frames where the atomic object pass changes one frame's
 sprite buffer (pre-existing). Console (Colin): `SOR2-LOUNGE` `CHECKS 2232 ALL
 OK` past the old stop; lounge 99.0% speed; one boot first stopped on the
 magenta checksum screen until the RAM cartridge was reseated.
+
+## 2026-11-27 — SESSION-0063
+
+Boss-fight hang ([EXP-0060](research/experiments/EXP-0060/README.md)). The
+console fault screen showed PC `$001A70` (the second frame wait, `$001A5E`)
+and A7 `$FFFFFFEE`; a route search into the Barbon fight with an
+instrumented core reproduced both: the hit-stop at `$00E816` in an enemy
+handler run inside `$00DD8A`'s native call. Added a part-way hand-off
+(`native_handoff_pc`, `nat_top_level`, `nat_rest`; hook, translated code and
+replay harness) and used it at the non-native handler JSRs of `$00DD8A`,
+`$010AF0` and `$00B4CC`. Replays exact with about 3,200 hand-offs; parity in
+all timings; pytest 278. Mednafen: the route runs to the end with all checks;
+the old profile costs up to 1,700 ticks a frame after the hand-off, a profile
+widened over the route recovers it (walk to Jack 2,796, Jack 2,920, boss
+3,131). Default check table rewritten (one return address slot).

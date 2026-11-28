@@ -1158,8 +1158,11 @@ AOT_HELPER uint32_t aot_finish(m68k_t *cpu, uint32_t exit_pc, uint32_t cyc, uint
  * register or table, so every call the interpreter's hook would take is
  * taken.
  */
-AOT_HELPER bool aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc,
-                                uint32_t target) {
+/* What aot_native_call reports: ran, handed back at entry, handed off part way. */
+enum { AOT_NATIVE_RAN = 0u, AOT_NATIVE_DECLINED = 1u, AOT_NATIVE_HANDED_OFF = 2u };
+
+AOT_HELPER uint32_t aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cyc,
+                                    uint32_t target) {
 #if AOT_TIMING == 2 && defined(MDRT_IRQ_LOST)
     cpu->aot_insn_index = 0u; /* the interpreter's bus requests see none */
 #endif
@@ -1175,10 +1178,13 @@ AOT_HELPER bool aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
     /* The routine may hand itself back before it changes anything (nat_decline). */
     cpu->native_decline_pc = target & 0x00FFFFFFu;
     cpu->native_declined = false;
+    cpu->native_handoff_pc = 0u;
     MDRT_PROF_BEGIN(prof_native);
     const uint32_t body = fn(cpu);
     MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
     cpu->native_decline_pc = 0u;
+    /* Handed off part way (EXP-0060): the RTS is the 68000 code's to run. */
+    const bool handed_off = !cpu->faulted && cpu->native_handoff_pc != 0u;
 #if AOT_TIMING == 2
     cpu->between_test_points = false; /* the call is a test point */
 #endif
@@ -1200,9 +1206,9 @@ AOT_HELPER bool aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
 #endif
         cpu->cycles += call_cyc;
         (void)start;
-        return true;
+        return AOT_NATIVE_DECLINED;
     }
-    const uint32_t total = call_cyc + body + 16u;
+    const uint32_t total = call_cyc + body + (handed_off ? 0u : 16u);
 #if AOT_TIMING == 0
     if (cpu->refresh_period != 0u) {
         uint64_t end = cpu->cycles + cpu->io_cycles + total;
@@ -1222,7 +1228,7 @@ AOT_HELPER bool aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
 #if AOT_TIMING != 0
     (void)start;
 #endif
-    return false;
+    return handed_off ? AOT_NATIVE_HANDED_OFF : AOT_NATIVE_RAN;
 }
 
 /*
@@ -1240,6 +1246,23 @@ AOT_HELPER bool aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         cyc = aot_w32(cpu, cpu->a[7], (next_pc), cyc - (call_cyc)) + (call_cyc); \
         insns += (run_idx) + 1u;                                                \
         exit_pc = (target) & 0x00FFFFFFu;                                       \
+        goto out;                                                               \
+    } while (0)
+
+/*
+ * After a routine handed the rest of itself off (EXP-0060; aot_native_call
+ * returned AOT_NATIVE_HANDED_OFF, its time charged): write the return
+ * address into its slot, below A7 at the call (sp0), and leave the block for
+ * the point it named, where the 68000 code goes on as ordinary code. The
+ * call instruction is counted, with the instructions of its run before it.
+ */
+#define AOT_NATIVE_HAND_OFF(run_idx, next_pc, sp0)                              \
+    do {                                                                        \
+        cyc = aot_w32(cpu, (sp0) - 4u, (next_pc), cyc);                         \
+        insns += (run_idx) + 1u;                                                \
+        exit_pc = cpu->native_handoff_pc;                                       \
+        cpu->native_handoff_pc = 0u;                                            \
+        cpu->native_handoffs_total++;                                           \
         goto out;                                                               \
     } while (0)
 
@@ -1267,14 +1290,18 @@ AOT_HELPER bool aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         cpu->cycles = aot_nc + cyc;                                             \
         cpu->instructions = aot_ni + insns + (run_idx);                         \
         if (cpu->refresh_period != 0u) cpu->refresh_at = aot_nc + rdl;          \
-        const bool aot_nh = aot_native_call(cpu, (fn), (call_cyc), (target));   \
+        const uint32_t aot_sp0 = cpu->a[7];                                     \
+        const uint32_t aot_nh = aot_native_call(cpu, (fn), (call_cyc), (target)); \
         cyc = (uint32_t)(cpu->cycles - aot_nc);                                 \
         insns = (uint32_t)(cpu->instructions - aot_ni) - (run_idx);             \
         if (cpu->refresh_period != 0u) rdl = (uint32_t)(cpu->refresh_at - aot_nc); \
         cpu->cycles = aot_nc;                                                   \
         cpu->instructions = aot_ni;                                             \
         lim = (rdl < budget) ? rdl : budget;                                    \
-        if (AOT_UNLIKELY(aot_nh)) AOT_NATIVE_HAND_BACK(call_cyc, run_idx, next_pc, target); \
+        if (AOT_UNLIKELY(aot_nh == AOT_NATIVE_DECLINED))                        \
+            AOT_NATIVE_HAND_BACK(call_cyc, run_idx, next_pc, target);           \
+        if (AOT_UNLIKELY(aot_nh == AOT_NATIVE_HANDED_OFF))                      \
+            AOT_NATIVE_HAND_OFF(run_idx, next_pc, aot_sp0);                     \
         if (AOT_UNLIKELY(cpu->faulted || aot_io_break(cpu))) {                  \
             AOT_NATIVE_FAULT_EXIT(run_idx);                                     \
             budget = 0u;                                                        \
@@ -1291,13 +1318,17 @@ AOT_HELPER bool aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t call_cy
         cpu->pc = (next_pc);                                                    \
         cpu->cycles = aot_nc + cyc;                                             \
         cpu->instructions = aot_ni + insns + (run_idx);                         \
-        const bool aot_nh = aot_native_call(cpu, (fn), (call_cyc), (target));   \
+        const uint32_t aot_sp0 = cpu->a[7];                                     \
+        const uint32_t aot_nh = aot_native_call(cpu, (fn), (call_cyc), (target)); \
         const uint32_t aot_nds = (uint32_t)(cpu->delay_cycles_total - aot_nd);  \
         cyc = (uint32_t)(cpu->cycles - aot_nc) - aot_nds;                       \
         insns = (uint32_t)(cpu->instructions - aot_ni) - (run_idx);             \
         cpu->cycles = aot_nc + aot_nds;                                         \
         cpu->instructions = aot_ni;                                             \
-        if (AOT_UNLIKELY(aot_nh)) AOT_NATIVE_HAND_BACK(call_cyc, run_idx, next_pc, target); \
+        if (AOT_UNLIKELY(aot_nh == AOT_NATIVE_DECLINED))                        \
+            AOT_NATIVE_HAND_BACK(call_cyc, run_idx, next_pc, target);           \
+        if (AOT_UNLIKELY(aot_nh == AOT_NATIVE_HANDED_OFF))                      \
+            AOT_NATIVE_HAND_OFF(run_idx, next_pc, aot_sp0);                     \
         if (AOT_UNLIKELY(cpu->faulted || aot_io_break(cpu))) {                  \
             AOT_NATIVE_FAULT_EXIT(run_idx);                                     \
             budget = 0u;                                                        \

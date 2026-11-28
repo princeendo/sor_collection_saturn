@@ -22,13 +22,18 @@
  *  - bit 4 of +$DE is cleared; when it was clear, $00EDDC runs (its native
  *    routine, called as C).
  * Handlers may change any register; the loop goes on from A2 and the saved
- * D0 as the original does.
+ * D0 as the original does. A handler that is not native, called from the
+ * hook or translated code, is not run inside this call: the rest of the
+ * routine is handed off at its JSR (A0) at $00DDE6 (EXP-0060, nat_rest), so
+ * the handler and the objects after it run as ordinary 68000 code, which can
+ * wait for a frame (the one-frame hit-stop at $00E6A2 and $00E816 stopped
+ * the CPU in the boss fight otherwise).
  *
  * Two paths never ran on the route: a nonzero +$50 (counted down first)
  * and +$80 above +$A8 (counted up by 2). Seen at entry, the routine hands
  * itself back; met later (a handler changed a later object), the rest of
- * the routine runs as 68000 code (nat_resume) with the stack as the
- * original has it there.
+ * the routine runs as 68000 code with the stack as the original has it
+ * there (nat_rest: handed off, or inside the call when called from C).
  *
  * Stack: as the original's frame below its return address slot (A7 - 4 at
  * the hook): D0.W saved at A7 - 6 while an object runs, so 68000 callees
@@ -57,12 +62,14 @@ enum {
     COUNT_DOWN = 0x0000DDC6u,   /* +$50 nonzero: never ran */
     AFTER_COUNT = 0x0000DDCAu,
     COUNT_UP = 0x0000DDDAu,     /* +$80 above +$A8: never ran */
+    CALL_HANDLER = 0x0000DDE6u, /* JSR (A0) */
 };
 
 /* The rest as 68000 code from `pc`; `cycles` so far. */
-static uint32_t rest_from(m68k_t *cpu, uint32_t pc, uint32_t sp, uint32_t cycles, unsigned ccr) {
+static uint32_t rest_from(m68k_t *cpu, bool top, uint32_t pc, uint32_t sp, uint32_t cycles,
+                          unsigned ccr) {
     nat_set_ccr(cpu, ccr);
-    nat_resume(cpu, pc, sp, &cycles);
+    cycles = nat_rest(cpu, top, pc, sp, cycles);
     return cpu->faulted ? 0u : cycles;
 }
 
@@ -85,6 +92,7 @@ static bool new_section(m68k_t *cpu) {
 
 uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
     const uint32_t sp = cpu->a[7];
+    const bool top = nat_top_level(cpu, ENTRY) && !SOR2_FORCE;
     if (nat_r8(cpu, START_FLAG) != 0u || new_section(cpu) ||
         (!SOR2_FORCE && never_ran_path(cpu))) {
         return nat_decline(cpu, ENTRY);
@@ -121,10 +129,10 @@ uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
             ccr = (nat_ccr_add16(state, state) & NAT_X) | nat_ccr_nz16(delay);
             cycles += 8u + 4u + 12u;
             if (delay != 0u) {
-                return rest_from(cpu, COUNT_DOWN, sp, cycles + 8u, ccr);
+                return rest_from(cpu, top, COUNT_DOWN, sp, cycles + 8u, ccr);
             }
             if (SOR2_FORCE) {
-                return rest_from(cpu, AFTER_COUNT, sp, cycles + 10u, ccr);
+                return rest_from(cpu, top, AFTER_COUNT, sp, cycles + 10u, ccr);
             }
             cpu->a[0] = nat_r32(cpu, cpu->a[0] + nat_sx16(state2) - 4u);
             const uint16_t target = nat_r16(cpu, obj + 0x80u);
@@ -139,7 +147,10 @@ uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
                 ccr = nat_ccr_sub16(level, 1u);
                 cycles += 8u + 10u + 16u;
             } else {
-                return rest_from(cpu, COUNT_UP, sp, cycles + 8u + 8u, ccr);
+                return rest_from(cpu, top, COUNT_UP, sp, cycles + 8u + 8u, ccr);
+            }
+            if (top && m68k_native_at(cpu, cpu->a[0]) == 0) {
+                return rest_from(cpu, top, CALL_HANDLER, sp, cycles, ccr);
             }
             nat_set_ccr(cpu, ccr);
             cycles += 16u; /* JSR (A0) */
