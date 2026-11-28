@@ -424,6 +424,8 @@ main(int argc, char **argv)
     unsigned ppm_every = 1u;
     /* --wram-final FILE: 64 KiB of work RAM after the last frame. */
     const char *wram_final_path = NULL;
+    /* --hold-life: player 1's life held at 104 (SoR2 coverage runs, EXP-0062). */
+    bool hold_life = false;
     /* Work RAM offset of the lowest stack address (--frame-hash); 0x10000: none. */
     uint32_t stack_floor = 0x10000u;
     /* Work RAM offset the second --frame-hash work RAM hash leaves out; 0x10000: none. */
@@ -521,6 +523,10 @@ main(int argc, char **argv)
             no_ppm = true;
             argc -= 1;
             argv += 1;
+        } else if (argc > 1 && strcmp(argv[1], "--hold-life") == 0) {
+            hold_life = true;
+            argc -= 1;
+            argv += 1;
         } else if (argc > 2 && strcmp(argv[1], "--wram-final") == 0) {
             wram_final_path = argv[2];
             argc -= 2;
@@ -600,7 +606,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -839,6 +845,19 @@ main(int argc, char **argv)
             }
         stepped:
             md_system_step_frame(sys);
+            if (hold_life) {
+                /*
+                 * Coverage runs only (EXP-0062, as tools/mdrt/bot_server.c):
+                 * player 1's life (+$80 of $FFEF00) back to 104 while the
+                 * object is in use and the life is 1-103.
+                 */
+                const uint16_t in_use = (uint16_t)((wram[0xEF00] << 8) | wram[0xEF01]);
+                const uint16_t life = (uint16_t)((wram[0xEF80] << 8) | wram[0xEF81]);
+                if (in_use != 0u && life >= 1u && life < 104u) {
+                    wram[0xEF80] = 0u;
+                    wram[0xEF81] = 104u;
+                }
+            }
             if (g_bus_fp != NULL) bus_frame_end();
             if (timing_stats != NULL) {
                 /* lag: no idle loop was fast-forwarded this frame. */
@@ -872,8 +891,9 @@ main(int argc, char **argv)
 #endif
             if (sys->cpu.faulted) {
                 fprintf(stderr,
-                    "CPU FAULT at frame %u: pc=0x%06X opcode=0x%04X sr=0x%04X\n",
-                    frame, sys->cpu.fault_pc, sys->cpu.fault_opcode, sys->cpu.sr);
+                    "CPU FAULT at frame %u: pc=0x%06X opcode=0x%04X sr=0x%04X native=0x%06X\n",
+                    frame, sys->cpu.fault_pc, sys->cpu.fault_opcode, sys->cpu.sr,
+                    (unsigned)sys->cpu.fault_native);
                 ok = false;
                 break;
             }

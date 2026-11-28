@@ -223,3 +223,10 @@ a whole-game coverage bot finds slow code and faults automatically, then
 memory, profile, natives, picture timing (sprite tiles, scroll tables) and
 sound (the `$A01FF6` flag behind cut voices, pacing during slowdown), with
 console timing runs only at milestones.
+
+[EXP-0062](research/experiments/EXP-0062/README.md) adds the coverage bot (a
+forking bot server and a two-chunk lookahead driver, life held on the host).
+Three play styles cleared Stage 1 with no fault in about 80,000 tries each.
+Native parity passes for one style; two diverge after a Grand Upper and a
+special, though every native call there replays exactly (a time-dependent read
+is the lead). Under the bot's play Stage 1 runs at 93–100% speed in Mednafen.

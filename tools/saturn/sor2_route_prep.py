@@ -1,0 +1,100 @@
+"""Prepare a Saturn benchmark of a coverage-bot route (EXP-0062).
+
+Writes OUT_DIR/route.inc (spans, window ends, and BENCH_HOLD_LIFE when the
+route was played with the life held) and OUT_DIR/check.inc from a host run of
+the translated code with the default native-aware profile, as the Saturn
+image will run it. Windows end at the boot (frame 1,860) and at each stage
+section change in the bot's progress.log, at most eight (the report's rows);
+the last window ends with the route.
+
+Usage: invenv.sh python -m tools.saturn.sor2_route_prep BOT_DIR OUT_DIR [--no-hold-life]
+Then build with BENCH_ROUTE_INC=OUT_DIR/route.inc BENCH_CHECK_INC=OUT_DIR/check.inc.
+"""
+import argparse
+import hashlib
+import subprocess
+from pathlib import Path
+
+from tools.mdrt.route_load import spans_to_c
+
+ROM = "local/inputs/streets-of-rage-2-usa.md"
+PROFILE = "saturn/port/sor2_aot_profile_natives.txt"
+SOURCES = ["tools/mdrt/run_mdrt.c", "src/mdrt/m68k.c", "src/mdrt/md_bus.c", "src/mdrt/md_vdp.c",
+           "src/mdrt/md_render.c", "src/mdrt/md_dac.c"]
+BOOT_END = 1860
+MAX_WINDOWS = 8
+
+
+def windows(log, total):
+    ends, last = [BOOT_END], None
+    for line in log.read_text().splitlines():
+        fields = line.split()
+        if "section" not in fields:
+            continue
+        frame = int(fields[0])
+        key = (fields[fields.index("stage") + 1], fields[fields.index("section") + 1])
+        if last is not None and key != last and frame - 60 > ends[-1]:
+            ends.append(frame - 60)  # the chunk that crossed ends the window
+        last = key
+    ends = [e for e in ends if e < total] + [total]
+    while len(ends) > MAX_WINDOWS:  # merge the two shortest neighbours
+        sizes = [b - a for a, b in zip([0] + ends[:-1], ends)]
+        i = min(range(1, len(ends) - 1), key=lambda k: sizes[k] + sizes[k + 1])
+        del ends[i]
+    return ends
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("bot_dir")
+    parser.add_argument("out_dir")
+    parser.add_argument("--no-hold-life", action="store_true")
+    options = parser.parse_args()
+    bot, out = Path(options.bot_dir), Path(options.out_dir)
+    out.mkdir(parents=True)
+    spans = (bot / "route.txt").read_text().split()
+    total = sum(int(s.partition(":")[0]) for s in spans)
+    if total > 65535:
+        raise SystemExit("route longer than the 16-bit window table allows")
+    ends = windows(bot / "progress.log", total)
+    hold = not options.no_hold_life
+    entries = "\n".join(f"    {spans_to_c(s)}" for s in spans)
+    (out / "route.inc").write_text(
+        ("#define BENCH_HOLD_LIFE 1\n" if hold else "")
+        + "static const bench_span_t k_route[] = {\n" + entries + "\n};\n"
+        + "static const uint16_t k_window_end[] = { " + ", ".join(map(str, ends)) + " };\n")
+    natives = subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.native_list",
+                              "src/native/sor2/sor2_natives.c"],
+                             check=True, capture_output=True, text=True).stdout
+    (out / "natives.txt").write_text(natives)
+    subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.aot_recomp", ROM, str(out / "aot.c"),
+                    "--max-insns", "6000", "--profile", PROFILE, "--timing", "transfer",
+                    "--natives", str(out / "natives.txt")], check=True, capture_output=True)
+    points = subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.test_points", ROM,
+                             "--profile", PROFILE], check=True, capture_output=True, text=True).stdout
+    (out / "points.c").write_text(points)
+    subprocess.run(["clang", "-std=c11", "-O2", "-Isrc/mdrt", "-DMDRT_ENABLE_AOT", "-DMDRT_TEST_POINTS",
+                    "-DMDRT_NATIVE_SOR2", "-DNAT_CHECK_ALIGN", "-DMDRT_PROFILE", *SOURCES,
+                    *sorted(str(p) for p in Path("src/native/sor2").glob("*.c")),
+                    str(out / "aot.c"), str(out / "points.c"), "-o", str(out / "host")], check=True)
+    run = [str(out / "host"), "--natives", "sor2", "--timing", "transfer", "--no-ppm",
+           "--frame-stats", str(out / "host.stats"), "--wram-trace", str(out / "host.wram")]
+    if hold:
+        run.append("--hold-life")
+    result = subprocess.run(run + ["ntsc-u", ROM, str(out / "run"), *spans],
+                            check=True, capture_output=True, text=True)
+    (out / "host.out").write_text(result.stdout)
+    check = subprocess.run(["./invenv.sh", "python", "-m", "tools.saturn.bench_check", str(out / "host.wram")],
+                           check=True, capture_output=True, text=True).stdout
+    (out / "check.inc").write_text(check)
+    digest = hashlib.sha256((out / "host.wram").read_bytes()).hexdigest()
+    (out / "host.wram.sha").write_text(digest + "\n")
+    for name in ("host.wram", "aot.c", "points.c", "host"):
+        (out / name).unlink()
+    (out / "run").rmdir()
+    print("windows", ends)
+    print(result.stdout.splitlines()[0])
+
+
+if __name__ == "__main__":
+    main()

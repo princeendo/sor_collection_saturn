@@ -236,6 +236,7 @@ static inline const uint8_t *nat_host(m68k_t *cpu, uint32_t addr, uint32_t len) 
  * routine hands itself back instead: nat_decline below.)
  */
 static inline uint32_t nat_fault(m68k_t *cpu) {
+    cpu->fault_native = cpu->native_active;
     cpu->faulted = true;
     cpu->fault_pc = cpu->pc;
     cpu->fault_opcode = 0u;
@@ -323,7 +324,10 @@ static inline void nat_jsr(m68k_t *cpu, uint32_t entry, uint32_t *cycles) {
     if (fn != 0) {
         cpu->native_calls_total++;
         cpu->native_decline_pc = 0u; /* only the hook's own call may hand back */
+        const uint32_t outer = cpu->native_active;
+        cpu->native_active = entry & NAT_ADDR_MASK;
         *cycles = fn(cpu) + 16u;
+        cpu->native_active = outer;
         return;
     }
     (void)m68k_call(cpu, entry);

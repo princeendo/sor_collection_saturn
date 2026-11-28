@@ -858,6 +858,19 @@ bench_route(md_system_t *sys, bench_result_t *res)
 #endif
             const uint32_t t0 = bench_ticks();
             md_system_step_frame(sys);
+#ifdef BENCH_HOLD_LIFE
+            /*
+             * A coverage-bot route (EXP-0062), defined by its route include:
+             * player 1's life held at 104 as run_mdrt --hold-life does, at
+             * the same point, so the host's checks match.
+             */
+            if (((wram[0xEF00] << 8) | wram[0xEF01]) != 0 &&
+                ((wram[0xEF80] << 8) | wram[0xEF81]) >= 1 &&
+                ((wram[0xEF80] << 8) | wram[0xEF81]) < 104) {
+                wram[0xEF80] = 0u;
+                wram[0xEF81] = 104u;
+            }
+#endif
 #if PORT_SOUND
             MDRT_PROF_BEGIN(prof_sound);
             saturn_sound_frame(sys);
@@ -1459,9 +1472,10 @@ play_fault_report(const md_system_t *sys)
         COLOR_RGB1555(1, 16, 0, 0));
     vdp2_tvmd_display_set();
     dbgio_printf("\x1B[H\x1B[2J\n  GUEST CPU FAULT\n  PC %06lX OP %04X SR %04X\n"
-        "  FRAME %lu\n  A7 %08lX\n",
+        "  FRAME %lu\n  A7 %08lX\n  NATIVE %06lX\n",
         (unsigned long)(sys->cpu.fault_pc & 0xFFFFFFu), (unsigned)sys->cpu.fault_opcode,
-        (unsigned)sys->cpu.sr, (unsigned long)g_perf_frames, (unsigned long)sys->cpu.a[7]);
+        (unsigned)sys->cpu.sr, (unsigned long)g_perf_frames, (unsigned long)sys->cpu.a[7],
+        (unsigned long)sys->cpu.fault_native);
     dbgio_flush();
     for (;;) {
         vdp2_sync();

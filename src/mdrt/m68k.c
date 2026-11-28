@@ -250,6 +250,7 @@ static void sr_written(m68k_t *cpu) {
 }
 
 static uint32_t fault_op(m68k_t *cpu, uint16_t op, uint32_t op_pc) {
+    cpu->fault_native = cpu->native_active;
     cpu->faulted = true;
     cpu->fault_opcode = op;
     cpu->fault_pc = op_pc;
@@ -776,9 +777,12 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
     cpu->native_declined = false;
     cpu->native_handoff_pc = 0u;
     const uint32_t entry_sp = cpu->a[7];
+    const uint32_t outer = cpu->native_active;
+    cpu->native_active = target & 0x00FFFFFFu;
     MDRT_PROF_BEGIN(prof_native);
     const uint32_t body = fn(cpu);
     MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
+    cpu->native_active = outer;
     cpu->native_decline_pc = 0u;
     const uint32_t handoff = cpu->faulted ? 0u : cpu->native_handoff_pc;
     cpu->native_handoff_pc = 0u;
@@ -2302,6 +2306,7 @@ static uint32_t run_from_native(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
             cpu->faulted = true;
             cpu->fault_pc = cpu->pc;
             cpu->fault_opcode = 0u;
+            cpu->fault_native = cpu->native_active;
             break;
         }
         if (cpu->aot_run != NULL) {

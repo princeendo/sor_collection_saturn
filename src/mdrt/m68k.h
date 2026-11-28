@@ -285,6 +285,14 @@ struct m68k_s {
     uint32_t native_handoff_pc;
     uint64_t native_handoffs_total;
     /*
+     * Diagnostics (EXP-0062): the entry of the native routine the hook or
+     * translated code is running now (0: none), and at a fault, the one
+     * whose call the fault happened in (0: none), so a fault report can
+     * name it.
+     */
+    uint32_t native_active;
+    uint32_t fault_native;
+    /*
      * Instructions 68000 code run from native routines (m68k_call,
      * m68k_resume) ran on the interpreter and as translated code, each
      * counted once however the calls nest (task 7, a diagnostic).

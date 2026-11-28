@@ -719,3 +719,13 @@ all timings; pytest 278. Mednafen: the route runs to the end with all checks;
 the old profile costs up to 1,700 ticks a frame after the hand-off, a profile
 widened over the route recovers it (walk to Jack 2,796, Jack 2,920, boss
 3,131). Default check table rewritten (one return address slot).
+
+## 2026-11-28 — SESSION-0064
+
+Wrote the speed and quality plan and started Part A
+([EXP-0062](research/experiments/EXP-0062/README.md)): `bot_server.c` (fork per
+try, `--hold-life`), `sor2_bot.py` (three play styles), `sor2_route_prep.py`
+(bot routes as Saturn benchmarks with `BENCH_HOLD_LIFE`), `fault_native` in
+fault reports, `REPLAY_FIRST_FRAME`. Stage 1 cleared three ways without a
+fault; native parity diverges in two styles after a special (lead: a
+time-dependent read); Mednafen 93–100% speed under bot play.

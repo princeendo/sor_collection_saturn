@@ -32,10 +32,12 @@ static unsigned long g_cap_next;
 static bool g_cap_random;
 static uint64_t g_cap_seed = 0x43u;
 static bool g_cap_failed;
+/* REPLAY_FIRST_FRAME (EXP-0062): entries before this frame are not counted. */
+static unsigned g_cap_first;
 
 void mdrt_trace_insn(const m68k_t *cpu) {
     run_mdrt_trace_insn(cpu);
-    if (g_cap_fp == NULL || (cpu->pc & 0x00FFFFFFu) != g_cap_addr) {
+    if (g_cap_fp == NULL || (cpu->pc & 0x00FFFFFFu) != g_cap_addr || g_trace_frame < g_cap_first) {
         return;
     }
     g_cap_entries++;
@@ -92,6 +94,9 @@ static bool parse_capture(const char *spec) {
 
 int main(int argc, char **argv) {
     const char *path = NULL;
+    if (getenv("REPLAY_FIRST_FRAME") != NULL) {
+        g_cap_first = (unsigned)strtoul(getenv("REPLAY_FIRST_FRAME"), NULL, 10);
+    }
     if (argc > 3 && strcmp(argv[1], "--capture") == 0) {
         if (!parse_capture(argv[2])) {
             fprintf(stderr, "Invalid capture spec (hex ADDR:EVERY:MAX[:r]): %s\n", argv[2]);

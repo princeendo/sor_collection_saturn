@@ -48,6 +48,9 @@
 #   TIMED=1  also fail on a frame whose frame-relative timed hash differs
 #       (absolute times are only counted: after a straddle above, or a
 #       vertical interrupt a native routine delays, the runs' phase differs)
+#   HOLD_LIFE=1  both runs hold player 1's life (run_mdrt --hold-life), for
+#       the coverage bot's routes (EXP-0062); the pre-hook totals are not
+#       checked
 #   BASE_NATIVES=DIR  the reference run is a native run too, with the native
 #       routines in DIR (for example an export of an earlier commit's
 #       src/native/sor2), instead of the plain interpreter; the pre-hook
@@ -86,6 +89,9 @@ if [ -n "${SND_INJECT-}" ]; then
 fi
 if [ "${NO_REFRESH-0}" = 1 ]; then
     extra="$extra --no-refresh"
+fi
+if [ "${HOLD_LIFE:-0}" = 1 ]; then
+    extra="$extra --hold-life"
 fi
 if [ -n "$extra" ] || [ -n "${BASE_NATIVES-}" ]; then
     EXPECT_PLAIN=${EXPECT_PLAIN_OTHER-}

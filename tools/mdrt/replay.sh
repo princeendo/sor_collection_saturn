@@ -29,6 +29,8 @@
 #   REPLAY_POKE changes every capture's work RAM (or a data register) before
 #   both runs, to take paths the route did not (for example "FC42=0004
 #   a2+49|=20", or "d0=1234"; the format is in replay_run.c).
+#   REPLAY_FIRST_FRAME=N counts and captures only entries from frame N on
+#   (EXP-0062), to look at one stretch of a long route.
 #   REPLAY_RUN_OPTS adds run_mdrt options to the capture run (for example
 #   "--snd-inject 2401 240 256", EXP-0049).
 #   REPLAY_Z80_FREE=1 answers the Z80's busy flag ($A01FFD) as clear in
