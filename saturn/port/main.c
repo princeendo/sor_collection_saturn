@@ -426,6 +426,10 @@ typedef struct {
 } bench_span_t;
 
 #ifdef PORT_GAME_SOR2
+#define BENCH_SIX_ROWS
+#if __has_include("bench_route.inc")
+#include "bench_route.inc"
+#else
 /*
  * The second game: EXP-0042's 9,300-frame route (tools/mdrt/sor2_parity.sh)
  * cut at frame 9,000. Boot and menus (1,860 frames), eleven 620-frame blocks
@@ -456,8 +460,8 @@ static const bench_span_t k_route[] = {
  * or four enemies (EXP-0042's 2401-3000), the walk on, one or two enemies
  * (6001-6600), the walk on, the alley (8401-9000).
  */
-#define BENCH_SIX_ROWS
 static const uint16_t k_window_end[] = { 2400, 3000, 6000, 6600, 8400, 9000 };
+#endif
 #else
 static const bench_span_t k_route[] = {
     { 360, 0 }, { 12, MD_BTN_START }, { 90, 0 }, { 12, MD_BTN_START }, { 90, 0 },

@@ -593,3 +593,14 @@ EXP-0033), and the 100-step SCSP DSP program the BIOS leaves running writes
 its ring buffer from about `0x30000` (now cleared). Mednafen: drums, voices
 and death cries sound and the cache matches the ROM; banked samples play
 about 5% high (the Z80's ROM-window waits, not modelled). See [EXP-0054](../research/experiments/EXP-0054/README.md).
+
+## D-049 — Wider AOT coverage cuts SoR2 alley combat step time by 6%
+
+**Confirmed, Host and Saturn emulator.** The new 600-frame fight in
+[EXP-0056](../research/experiments/EXP-0056/README.md) exercised 47 entry
+addresses absent from the EXP-0052 profile. Reweighting the same
+6,000-instruction budget cut interpreter work per frame from 29.27 to 20.00
+in the main loop and 9.01 to 4.46 in calls from native code. Mednafen full
+cache measured 2,753 → 2,587 mean and 5,125 → 4,643 maximum step ticks
+during the new fight. Both builds held 600 refreshes there and passed all
+960 WRAM checks. The route covers the alley before Jack.

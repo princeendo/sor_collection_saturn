@@ -164,3 +164,11 @@ had been overwriting the cache (the "horn"). Open: console listening.
 conversion to the slave SH-2, a running slave costs the master 11% in
 Mednafen even asleep, about what the conversion costs. Next: the console A/B
 (slave stopped vs asleep) decides whether the offload can pay.
+
+[EXP-0056](research/experiments/EXP-0056/README.md) starts SoR2's off-route
+speed work with a deterministic 600-frame alley fight including direction
+changes, a special and a jump. At the same 6,000-instruction AOT budget the
+expanded default profile cut the added window from 2,753 to 2,587 step
+ticks/frame in Mednafen full-cache mode. Both builds held 600 VBlanks and
+matched all 960 host WRAM checks. Next off-route checkpoint is a replay
+that reaches Jack and measures his encounter.

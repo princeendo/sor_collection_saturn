@@ -89,6 +89,24 @@ if [ "$port_bench" = 1 ] && [ "$profile_wram" = 0 ]; then
     program=$program-bench
 fi
 
+# An experimental SoR2 route can supply its own C span and window tables.
+# A checked run of that route needs the matching host-generated checks.
+bench_route_inc=${BENCH_ROUTE_INC:-}
+bench_check_inc=${BENCH_CHECK_INC:-}
+if [ -n "$bench_route_inc" ]; then
+    if [ "$game" != sor2 ] || [ "$port_bench" != 1 ] || [ ! -f "$bench_route_inc" ]; then
+        printf 'BENCH_ROUTE_INC needs a readable route include, GAME=sor2 and PORT_BENCH=1\n' >&2
+        exit 2
+    fi
+    if [ "${BENCH_CHECK:-0}" = 1 ] && [ ! -f "$bench_check_inc" ]; then
+        printf 'The custom route needs a matching BENCH_CHECK_INC with BENCH_CHECK=1\n' >&2
+        exit 2
+    fi
+elif [ -n "$bench_check_inc" ]; then
+    printf 'BENCH_CHECK_INC needs BENCH_ROUTE_INC\n' >&2
+    exit 2
+fi
+
 rom_path=${1:-"$repo_dir/local/inputs/$default_rom"}
 if [ ! -f "$rom_path" ]; then
     printf 'Missing ROM file: %s\n' "$rom_path" >&2
@@ -216,7 +234,7 @@ if [ "$game" = sor2 ]; then
         check_inc=bench_check_sor2_$timing.inc
     fi
 fi
-if [ "${BENCH_CHECK:-0}" = 1 ] && [ ! -f "$source_dir/$check_inc" ]; then
+if [ "${BENCH_CHECK:-0}" = 1 ] && [ -z "$bench_check_inc" ] && [ ! -f "$source_dir/$check_inc" ]; then
     printf 'Missing work RAM checks for TIMING=%s: %s\n' "$timing" "$source_dir/$check_inc" >&2
     exit 2
 fi
@@ -230,27 +248,32 @@ aot_profile="$source_dir/${game}_aot_profile.txt"
 if [ "$game" = sor2 ] && [ "$natives" = 1 ]; then
     aot_profile="$source_dir/sor2_aot_profile_natives.txt"
 fi
-if [ "$allow_custom" -eq 0 ]; then
-    profile_args="--profile $aot_profile"
-else
-    profile_args=""
+if [ -n "${AOT_PROFILE:-}" ]; then
+    aot_profile=$AOT_PROFILE
+elif [ "$allow_custom" -eq 1 ]; then
+    aot_profile=""
 fi
-natives_args=""
+set --
+if [ -n "$aot_profile" ]; then
+    set -- --profile "$aot_profile"
+fi
+if [ "$timing" = transfer ]; then
+    "$repo_dir/invenv.sh" python -m tools.m68k.test_points "$rom_abs" "$@" \
+        > "$output_dir/test_points.c"
+fi
 if [ "$natives" = 1 ]; then
     "$repo_dir/invenv.sh" python -m tools.m68k.native_list \
         "$repo_dir/src/native/sor2/sor2_natives.c" > "$output_dir/natives.txt"
-    natives_args="--natives $output_dir/natives.txt"
+    set -- "$@" --natives "$output_dir/natives.txt"
 fi
-# shellcheck disable=SC2086
+# AOT_PROFILE overrides the route's default profile for both tools.
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
-    "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" $profile_args \
-    --timing "$timing" $natives_args
-# Transfer timing's static test points, from the same ROM and profile the
-# translator is given (EXP-0035).
-if [ "$timing" = transfer ]; then
-    # shellcheck disable=SC2086
-    "$repo_dir/invenv.sh" python -m tools.m68k.test_points "$rom_abs" $profile_args \
-        > "$output_dir/test_points.c"
+    "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" --timing "$timing" "$@"
+if [ -n "$bench_route_inc" ]; then
+    cp "$bench_route_inc" "$output_dir/bench_route.inc"
+fi
+if [ -n "$bench_check_inc" ]; then
+    cp "$bench_check_inc" "$output_dir/bench_check.inc"
 fi
 # AOT_OPT=Os compiles the translated code for size (EXP-0023 experiment).
 if [ "${AOT_OPT:-}" = Os ]; then
@@ -292,7 +315,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env GAME="$game" --env NATIVES="$natives" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
-        if [ -f "/src/$CHECK_INC" ]; then
+        if [ ! -f bench_check.inc ] && [ -f "/src/$CHECK_INC" ]; then
             cp "/src/$CHECK_INC" bench_check.inc
         fi
         cp /src/saturn_sound.h /src/saturn_sound.c /audio/ym_scsp.h /audio/ym_scsp.c /audio/scsp_seq68k.inc .

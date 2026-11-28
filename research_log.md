@@ -647,3 +647,14 @@ Second-game DAC audio ([EXP-0054](research/experiments/EXP-0054/README.md)). Thr
 ## 2026-11-27 — SESSION-0058
 
 Slave SH-2 cost before a video offload ([EXP-0055](research/experiments/EXP-0055/README.md)). In Mednafen full cache mode, any running slave costs the master 11% in every window (street 2,914 against 2,624 step ticks), whether Yaul's idle loop runs with the slave's cache off or on, or the slave sleeps (`SLEEP`, confirmed to run on the slave). So the offload cannot be judged in Mednafen; it needs the console A/B of the stopped and sleeping slave.
+
+## 2026-11-27 — SESSION-0059
+
+Started SoR2 off-route speed work ([EXP-0056](research/experiments/EXP-0056/README.md)).
+Added a reproducible pad-1 replay extending the 9,000-frame benchmark through
+600 frames of varied alley combat. At the same 6,000-instruction budget, the
+expanded AOT profile reduced the added window's interpreter work and cut
+Mednafen full-cache step time from 2,753 to 2,587 ticks/frame (maximum
+5,125 → 4,643). Both completed that window in 600 VBlanks, passed 960 WRAM
+checks and matched the host's full WRAM trace. Promoted the widened profile
+to the SoR2 native build. Jack and physical Saturn timing remain open.
