@@ -23,6 +23,12 @@
 # with the translated runner as its candidate (AOT_C): the translated run
 # with natives against the plain interpreter, under that script's rule.
 #
+# ROUTE_FILE replaces EXP-0042's route with a saved route (spans separated by
+# white space), and HOLD_LIFE=1 plays both runs with --hold-life, for the
+# whole-game coverage-bot routes (EXP-0067, EXP-0068). AOT_PROFILE replaces
+# the default profile. PPM_EVERY=N keeps every Nth frame's picture instead of
+# every frame's (a whole-game route at every frame would write about 36 GB).
+#
 # Needs the cartridge. Usage: tools/mdrt/sor2_parity.sh OUT_DIR [REFERENCE]
 set -eu
 
@@ -44,6 +50,9 @@ while [ "$i" -lt 12 ]; do
     route="$route $block"
     i=$((i + 1))
 done
+if [ -n "${ROUTE_FILE-}" ]; then
+    route=$(cat "$ROUTE_FILE")
+fi
 srcs="tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c"
 timing=${TIMING:-exact}
 natives=${NATIVES:-0}
@@ -63,6 +72,15 @@ if [ "$natives" = 1 ]; then
     cflags="$cflags -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN"
     srcs="$srcs $(ls src/native/sor2/*.c | tr '\n' ' ')"
     run_flags="--natives sor2"
+fi
+if [ -n "${AOT_PROFILE-}" ]; then
+    profile=$AOT_PROFILE
+fi
+if [ "${HOLD_LIFE:-0}" = 1 ]; then
+    run_flags="$run_flags --hold-life"
+fi
+if [ -n "${PPM_EVERY-}" ]; then
+    run_flags="$run_flags --ppm-every $PPM_EVERY"
 fi
 cover=""
 if [ -f "$counts" ]; then

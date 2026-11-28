@@ -863,3 +863,14 @@ secondary Python 3.12 environment had the same packages as a fresh
 environment, current benchmark builds and pending console images remain local.
 SHA-256 checks confirmed the original cartridge inputs and firmware were
 unchanged. Plex and File Browser were healthy after the transfer.
+Whole-game profile ([EXP-0068](research/experiments/EXP-0068/README.md)).
+Traced the three whole-game routes (4 min 18 s): 6,940 entries, 4,425 new.
+Coverage of executed instructions at 9,000: 66.2% (old) → 98.6%; full
+coverage needs 25,638 instructions for 98.76%. Cold 6,000 overflowed the
+512 KiB, so 4,000 hot (3,000 before). Parity OK exact/bulk/transfer on
+EXP-0042's route (17 excused frames in native parity, was 36) and transfer
+on all three whole-game routes (`sor2_parity.sh` ROUTE_FILE, HOLD_LIFE,
+AOT_PROFILE, PPM_EVERY). Mednafen: every stage 82.1–99.7% (was 17.5–87%),
+refreshes `brawl` 351,591 → 180,368, final work RAM equal to the host's.
+Cost model over about 55,000 frames a route: translated 17–21 cycles,
+interpreted 2,062–2,345, native call 380, VDP data write 380. Next: B5.

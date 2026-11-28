@@ -86,7 +86,7 @@ def main():
                              check=True, capture_output=True, text=True).stdout
     (out / "natives.txt").write_text(natives)
     subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.aot_recomp", ROM, str(out / "aot.c"),
-                    "--max-insns", "6000", "--profile", PROFILE, "--timing", "transfer",
+                    "--max-insns", "9000", "--profile", PROFILE, "--timing", "transfer",
                     "--natives", str(out / "natives.txt")], check=True, capture_output=True)
     points = subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.test_points", ROM,
                              "--profile", PROFILE], check=True, capture_output=True, text=True).stdout

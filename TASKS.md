@@ -321,3 +321,12 @@ code is mostly not translated (the profile came from Stage 1 routes), and
 each interpreted instruction costs about 2,000 SH-2 cycles. Next: a
 whole-game translation profile (EXP-0068), then the interpreter's step
 cost.
+[EXP-0068](research/experiments/EXP-0068/README.md) makes the second game's
+translation profile from the whole-game routes: at the same 9,000-instruction
+budget it covers 98.6% of the executed 68000 instructions (66.2% before), and
+every stage now runs at 82–100% in Mednafen (17.5–87% before), with parity in
+every timing and over the whole-game routes. A cost model from the per-frame
+records shows an interpreted instruction costs about 2,000 SH-2 cycles,
+100 times a translated one, so the remaining 30–150 interpreted
+instructions a frame are the largest cost left. Next: B5, the interpreter
+step.

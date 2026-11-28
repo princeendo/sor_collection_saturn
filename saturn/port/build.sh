@@ -261,8 +261,9 @@ fi
 # above 0x00280000, which stages the cartridge only during boot; the first
 # game's the 92 KiB between the sampler's region totals and the card text
 # (main.c). AOT_MAX_INSNS is the translation budget. Defaults: the second
-# game 9,000 instructions, 3,000 hot (its whole profile fits; EXP-0066
-# measured 4,000 hot and 10,000 in all); the first game 6,000, 5,500 hot
+# game 9,000 instructions, 4,000 hot (EXP-0068: with the whole-game profile
+# 3,000 hot overflows the 512 KiB; 9,000 cover 98.6% of the whole game's
+# executed 68000 instructions); the first game 6,000, 5,500 hot
 # (its bulk and transfer check tables were made with 6,000). AOT_SPLIT=0
 # keeps all of it in High WRAM, as before, with a default budget of 6,000.
 aot_split=${AOT_SPLIT:-1}
@@ -276,7 +277,7 @@ case "$aot_split" in
     1)
         if [ "$game" = sor2 ]; then
             aot_max_insns=${AOT_MAX_INSNS:-9000}
-            aot_hot_insns=${AOT_HOT_INSNS:-3000}
+            aot_hot_insns=${AOT_HOT_INSNS:-4000}
             aot_cold_addr=0x00280000
             aot_cold_limit=0x00300000
         else

@@ -783,3 +783,18 @@ means up to 20,064 ticks a frame), because their slow stretches run
 cycles each: the translation profile was trained on Stage 1 only.
 Per-frame records come back from Mednafen's save state (`BENCH_FRAMES=1`,
 `-autosave 1`). See [EXP-0067](../research/experiments/EXP-0067/README.md).
+
+## D-061 — A whole-game profile brings every stage to 82–100% speed; an interpreted instruction costs 2,000 cycles
+
+**Confirmed, Saturn emulator and host.** Block entries traced over EXP-0067's
+three whole-game routes make the second game's profile. At the same
+9,000-instruction budget (4,000 hot) the translated blocks cover 98.6% of the
+executed 68000 instructions, against 66.2% with the Stage 1 profile. Parity
+holds in every timing and over all three whole-game routes. In Mednafen with
+full cache emulation every stage now runs at 82.1–99.7% (was 17.5–87%),
+refreshes per route fall by about half, and every route ends with the host's
+work RAM. Fitting each frame's Saturn step time to the host's counts (R² 0.82)
+gives about 20 cycles per translated instruction and 2,000–2,350 per
+interpreted one, so the remaining interpreted instructions (about 30 a frame
+on average, up to 150) are the largest single cost left. See
+[EXP-0068](../research/experiments/EXP-0068/README.md).
