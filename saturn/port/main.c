@@ -32,8 +32,15 @@
 
 _Static_assert(MD_VRAM_SIZE <= LOW_WRAM_ROM_ADDR - LOW_WRAM_VRAM_ADDR,
     "Low WRAM VRAM overlaps the cartridge image");
+#ifdef PORT_VRAM_HIGH
+#ifndef PORT_GAME_SOR2
+#error "VRAM_HIGH=1 is for the second game (EXP-0069)"
+#endif
+_Static_assert(SATURN_VIDEO_SHADOW_ADDR + SATURN_VIDEO_SHADOW_SIZE <= LOW_WRAM_ROM_ADDR,
+#else
 _Static_assert(LOW_WRAM_VRAM_ADDR + MD_VRAM_SIZE <= SATURN_VIDEO_SHADOW_ADDR &&
         SATURN_VIDEO_SHADOW_ADDR + SATURN_VIDEO_SHADOW_SIZE <= LOW_WRAM_ROM_ADDR,
+#endif
     "the video conversion's VRAM mirror overlaps Low WRAM in use");
 
 #ifdef PORT_GAME_SOR2
@@ -1577,13 +1584,23 @@ extern uint8_t aot_cold_end[] __asm__("__aot_cold_end");
 extern uint8_t aot_cold_tail_at[] __asm__("__aot_cold_tail_at");
 extern const uint32_t aot_cold_tag;
 
+#ifdef PORT_VRAM_HIGH
+/* The guest VRAM is in High WRAM; the mirror sits at the bottom (EXP-0069). */
+_Static_assert(AOT_COLD_ADDR >= SATURN_VIDEO_SHADOW_ADDR + SATURN_VIDEO_SHADOW_SIZE &&
+        AOT_COLD_LIMIT <= 0x00300000UL,
+    "cold translated code overlaps Low WRAM in use");
+#else
 _Static_assert(AOT_COLD_ADDR >= LOW_WRAM_VRAM_ADDR + MD_VRAM_SIZE && AOT_COLD_LIMIT <= 0x00300000UL &&
         (AOT_COLD_LIMIT <= SATURN_VIDEO_SHADOW_ADDR || AOT_COLD_ADDR >= SATURN_VIDEO_SHADOW_ADDR +
             SATURN_VIDEO_SHADOW_SIZE),
     "cold translated code overlaps Low WRAM in use");
-#ifdef PORT_GAME_SOR2
+#endif
+#if defined(PORT_GAME_SOR2) && !defined(PORT_VRAM_HIGH)
 _Static_assert(AOT_COLD_LIMIT <= SATURN_VIDEO_SHADOW_ADDR || AOT_COLD_ADDR >= LOW_WRAM_ROM_ADDR,
     "cold translated code overlaps Low WRAM in use");
+#elif defined(PORT_GAME_SOR2)
+/* COLD.BIN is read after the cartridge image has been staged through
+ * 0x00280000 and copied to the RAM cartridge, so the two may share it. */
 #else
 _Static_assert(AOT_COLD_LIMIT <= SATURN_VIDEO_SHADOW_ADDR,
     "cold translated code overlaps the cartridge image");
@@ -1774,8 +1791,18 @@ main(void)
     bool japan_mode = false;
     (void)read_saturn_pad_as_md(1, &japan_mode);
 
+#ifdef PORT_VRAM_HIGH
+    /*
+     * VRAM_HIGH=1 (EXP-0069): the guest VRAM in High WRAM, where a read miss
+     * costs about 3.3 cycles a long word against 15.7 in Low WRAM and a
+     * store 3.8 against 14.3 on the console (D-059). Only the CPU touches it.
+     */
+    static uint8_t s_md_vram[MD_VRAM_SIZE] __attribute__((aligned(16)));
+    uint8_t *vram = s_md_vram;
+#else
     uint8_t *vram = (uint8_t *)LOW_WRAM_VRAM_ADDR;
     __asm__("" : "+r"(vram)); /* a fixed address, not an object GCC can size */
+#endif
     md_system_init(sys, wram, vram, rom, rom_size, japan_mode);
     if (m68k_aot_timing != (uint8_t)MDRT_TIMING) {
         halt_with_color(COLOR_RGB1555(1, 31, 31, 31)); /* white: code for another timing */

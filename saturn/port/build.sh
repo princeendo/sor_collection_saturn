@@ -196,6 +196,18 @@ if [ "${BENCH_FRAMES:-0}" = 1 ] && [ "$game" != sor2 ]; then
     printf 'BENCH_FRAMES=1 needs GAME=sor2 (its records go in the RAM cartridge)\n' >&2
     exit 2
 fi
+# VRAM_HIGH (second game; default 1 there, 0 keeps the EXP-0068 layout) keeps the guest VRAM in High WRAM instead of
+# Low WRAM, moves the video mirror to 0x00200000 and gives the cold
+# translated code 0x00229000-0x00300000 with 3,000 instructions hot (EXP-0069).
+if [ "$game" = sor2 ]; then
+    vram_high=${VRAM_HIGH:-1}
+else
+    vram_high=${VRAM_HIGH:-0}
+fi
+if [ "$vram_high" = 1 ] && [ "$game" != sor2 ]; then
+    printf 'VRAM_HIGH=1 needs GAME=sor2\n' >&2
+    exit 2
+fi
 # BENCH_CARD=1 writes the report, per-frame records and (with BENCH_SAMPLE)
 # the histogram to the Satiator's SD card after the report is shown
 # (EXP-0035, Task 12b). The file's first line names the image, IMAGE_NAME
@@ -275,7 +287,16 @@ aot_cold_limit=
 case "$aot_split" in
     0) aot_max_insns=${AOT_MAX_INSNS:-6000} ;;
     1)
-        if [ "$game" = sor2 ]; then
+        if [ "$game" = sor2 ] && [ "$vram_high" = 1 ]; then
+            # EXP-0069: the guest VRAM in High WRAM and the video mirror at
+            # 0x00200000 leave 0x00229000-0x00300000 (860 KiB, above the
+            # sampler's area) for cold code, so fewer instructions need to
+            # stay hot.
+            aot_max_insns=${AOT_MAX_INSNS:-9000}
+            aot_hot_insns=${AOT_HOT_INSNS:-3000}
+            aot_cold_addr=0x00229000
+            aot_cold_limit=0x00300000
+        elif [ "$game" = sor2 ]; then
             aot_max_insns=${AOT_MAX_INSNS:-9000}
             aot_hot_insns=${AOT_HOT_INSNS:-4000}
             aot_cold_addr=0x00280000
@@ -357,7 +378,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
     --env SOUND="${SOUND:-}" \
-    --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_FRAMES="${BENCH_FRAMES:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
+    --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_FRAMES="${BENCH_FRAMES:-0}" --env VRAM_HIGH="$vram_high" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
     --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env PORT_SLAVE_CACHE="${PORT_SLAVE_CACHE:-0}" \
     --env PORT_SLAVE_SLEEP="${PORT_SLAVE_SLEEP:-0}" \

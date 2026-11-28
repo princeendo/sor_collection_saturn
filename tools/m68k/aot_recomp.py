@@ -525,6 +525,8 @@ def _ccr_rw(op: int) -> tuple[int, int]:
             return (0, FLAG_NZVC)  # TST
         return (0, 0)  # PEA, MOVEM, LINK, UNLK, NOP, RTS, JSR, JMP
     if hi == 0:
+        if op in (0x003C, 0x023C, 0x0A3C):
+            return (FLAG_ALL, FLAG_ALL)  # ORI / ANDI / EORI to CCR keep the other bits
         if (op & 0x0100) != 0 or (op & 0xFF00) == 0x0800:
             return (0, FLAG_Z)
         kind = (op >> 9) & 7
@@ -534,6 +536,8 @@ def _ccr_rw(op: int) -> tuple[int, int]:
             return (0, FLAG_ALL)
         return (FLAG_ALL, 0)
     if hi == 8:
+        if (op & 0x01F0) == 0x0100:
+            return (FLAG_X | FLAG_Z, FLAG_ALL)  # SBCD: X in, Z only cleared
         if (op & 0x00C0) == 0x00C0:
             return (FLAG_N | FLAG_Z, FLAG_NZVC)
         return (0, FLAG_NZVC)
@@ -546,6 +550,8 @@ def _ccr_rw(op: int) -> tuple[int, int]:
     if hi == 0xB:
         return (0, FLAG_NZVC)
     if hi == 0xC:
+        if (op & 0x01F0) == 0x0100:
+            return (FLAG_X | FLAG_Z, FLAG_ALL)  # ABCD: X in, Z only cleared
         if (op & 0x01F8) in (0x0140, 0x0148, 0x0188):
             return (0, 0)  # EXG
         return (0, FLAG_NZVC)
@@ -650,6 +656,21 @@ def _decode_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
 def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
     if (op & 0xF138) == 0x0108:
         return None  # MOVEP -> fallback
+
+    # ORI / ANDI / EORI #imm,CCR (EXP-0069). The SR forms still fall back:
+    # they can unmask interrupts and are test points.
+    if op in (0x003C, 0x023C, 0x0A3C):
+        imm = rom.u16(pc + 2)
+        if imm is None:
+            return None
+        imm &= 0x1F
+        if op == 0x003C:
+            lines = [f"cpu->sr = (uint16_t)(cpu->sr | 0x{imm:02X}u);"]
+        elif op == 0x023C:
+            lines = [f"cpu->sr = (uint16_t)(cpu->sr & (uint16_t)~(AOT_SR_CCR_MASK & ~0x{imm:02X}u));"]
+        else:
+            lines = [f"cpu->sr = (uint16_t)(cpu->sr ^ 0x{imm:02X}u);"]
+        return DecodedInsn(pc, 4, op, lines, 20, "20u", [], True, False)
 
     if (op & 0x0100) != 0:
         bit_op = (op >> 6) & 3
@@ -1373,9 +1394,32 @@ def _decode_group6(rom: RomReader, pc: int, op: int) -> DecodedInsn | None:
     )
 
 
+def _decode_bcd(pc: int, op: int, pfx: str, verb: str) -> DecodedInsn:
+    """ABCD / SBCD (EXP-0069), as the interpreter's exec_group8 and exec_group_c."""
+    rx = (op >> 9) & 7
+    ry = op & 7
+    if (op & 0x0008) != 0:
+        loc_s = EaLoc("mem", 4, ry, 0, (), f"cpu->a[{ry}]", 0, True)
+        loc_d = EaLoc("mem", 4, rx, 0, (), f"cpu->a[{rx}]", 0, True)
+        lines = [
+            f"cpu->a[{ry}] -= {2 if ry == 7 else 1}u;",
+            f"uint8_t {pfx}_s = (uint8_t)({_ea_read_expr(loc_s, 1)});",
+            f"cpu->a[{rx}] -= {2 if rx == 7 else 1}u;",
+            f"uint8_t {pfx}_d = (uint8_t)({_ea_read_expr(loc_d, 1)});",
+            f"uint8_t {pfx}_r = aot_bcd_{verb}(cpu, {pfx}_d, {pfx}_s);",
+            _ea_write_stmt(loc_d, 1, f"{pfx}_r"),
+        ]
+        return DecodedInsn(pc, 2, op, lines, 18, "18u", [], True, True)
+    lines = [
+        f"cpu->d[{rx}] = (cpu->d[{rx}] & 0xFFFFFF00u) | aot_bcd_{verb}(cpu, "
+        f"(uint8_t)(cpu->d[{rx}] & 0xFFu), (uint8_t)(cpu->d[{ry}] & 0xFFu));",
+    ]
+    return DecodedInsn(pc, 2, op, lines, 6, "6u", [], True, False)
+
+
 def _decode_group8(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
     if (op & 0x01F0) == 0x0100:
-        return None  # SBCD -> fallback
+        return _decode_bcd(pc, op, pfx, "sub")
     if (op & 0x00C0) == 0x00C0:
         is_signed = (op & 0x0100) != 0
         dn = (op >> 9) & 7
@@ -1599,7 +1643,7 @@ def _decode_group_b(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
 
 def _decode_group_c(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | None:
     if (op & 0x01F0) == 0x0100:
-        return None  # ABCD -> fallback
+        return _decode_bcd(pc, op, pfx, "add")
 
     # MULU / MULS
     if (op & 0x00C0) == 0x00C0:
@@ -2056,8 +2100,10 @@ def build_blocks(
     """Discover and decode static 68000 basic blocks up to the instruction
     budget. A BSR or JSR to a static target in natives becomes a direct call
     of that native routine, a JSR to a run-time target tests it against
-    natives first (dynamic_native_jsr), and no block starts at a native
-    entry."""
+    natives first (dynamic_native_jsr). A block may start at a native entry
+    (EXP-0069): both the interpreter and translated code call a native at
+    the call instruction, so its entry is reached only after the routine
+    declined or by a jump, where the 68000 code runs as written."""
     queue: deque[int] = deque(seeds)
     visited_entries: set[int] = set()
     forced_entries: set[int] = set()
@@ -2071,7 +2117,6 @@ def build_blocks(
             or entry < 0
             or entry >= rom.size
             or (entry & 1) != 0
-            or (natives is not None and entry in natives)
         ):
             continue
         visited_entries.add(entry)

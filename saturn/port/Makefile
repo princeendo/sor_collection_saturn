@@ -60,6 +60,9 @@ endif
 ifeq ($(BENCH_FRAMES),1)
 SH_CFLAGS += -DBENCH_FRAMES
 endif
+ifeq ($(VRAM_HIGH),1)
+SH_CFLAGS += -DPORT_VRAM_HIGH
+endif
 ifneq ($(SOUND),)
 SH_CFLAGS += -DPORT_SOUND=$(SOUND)
 endif

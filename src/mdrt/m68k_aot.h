@@ -625,6 +625,45 @@ static inline uint32_t aot_addq_w_mem(m68k_t *cpu, uint32_t addr, uint8_t increm
     return aot_w16(cpu, addr, sum, cyc);
 }
 
+/* ABCD / SBCD (EXP-0069): as the interpreter's bcd_add and bcd_sub in m68k.c. */
+AOT_HELPER uint8_t aot_bcd_add(m68k_t *cpu, uint8_t dst, uint8_t src) {
+    int x = (cpu->sr & AOT_SR_X) ? 1 : 0;
+    int lo = (int)(dst & 0x0Fu) + (int)(src & 0x0Fu) + x;
+    int hi = (int)(dst & 0xF0u) + (int)(src & 0xF0u);
+    int res = hi + lo;
+    if (lo > 9) res += 6;
+    bool c = false;
+    if (res > 0x99) {
+        res += 0x60;
+        c = true;
+    }
+    uint8_t out = (uint8_t)(res & 0xFF);
+    cpu->sr &= (uint16_t)~(AOT_SR_X | AOT_SR_C | AOT_SR_V | AOT_SR_N);
+    if (c) cpu->sr |= (AOT_SR_X | AOT_SR_C);
+    if (out != 0u) cpu->sr &= (uint16_t)~AOT_SR_Z;
+    if (out & 0x80u) cpu->sr |= AOT_SR_N;
+    return out;
+}
+
+AOT_HELPER uint8_t aot_bcd_sub(m68k_t *cpu, uint8_t dst, uint8_t src) {
+    int x = (cpu->sr & AOT_SR_X) ? 1 : 0;
+    int lo = (int)(dst & 0x0Fu) - (int)(src & 0x0Fu) - x;
+    int hi = (int)(dst & 0xF0u) - (int)(src & 0xF0u);
+    int res = hi + lo;
+    if (lo < 0) res -= 6;
+    bool c = false;
+    if (res < 0) {
+        res -= 0x60;
+        c = true;
+    }
+    uint8_t out = (uint8_t)(res & 0xFF);
+    cpu->sr &= (uint16_t)~(AOT_SR_X | AOT_SR_C | AOT_SR_V | AOT_SR_N);
+    if (c) cpu->sr |= (AOT_SR_X | AOT_SR_C);
+    if (out != 0u) cpu->sr &= (uint16_t)~AOT_SR_Z;
+    if (out & 0x80u) cpu->sr |= AOT_SR_N;
+    return out;
+}
+
 AOT_HELPER bool aot_cond(uint16_t sr, uint8_t cc) {
     bool c = (sr & AOT_SR_C) != 0u;
     bool v = (sr & AOT_SR_V) != 0u;
@@ -1226,8 +1265,8 @@ AOT_HELPER uint32_t aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t cal
 /*
  * After a routine handed itself back (aot_native_call returned true): push
  * the return address at the call instruction's start time and leave the
- * block for the routine's entry, where no block starts, so the interpreter
- * runs the 68000 routine as ordinary code with a real return address
+ * block for the routine's entry, where the dispatcher runs the 68000 routine
+ * as ordinary code (translated, EXP-0069, or interpreted) with a real return address
  * (it may drop it, wait for an interrupt, or return through its RTS). The
  * call instruction is counted here, with the instructions of its run
  * before it.

@@ -7,7 +7,13 @@
  * Low WRAM the conversion keeps for itself: a mirror of the guest VRAM's
  * map ranges as last converted (EXP-0064). Programs keep their own Low WRAM use clear of it.
  */
+#ifdef PORT_VRAM_HIGH
+/* With the guest VRAM in High WRAM (EXP-0069) the mirror takes its old place,
+ * so the cold translated code can have the rest of Low WRAM in one piece. */
+#define SATURN_VIDEO_SHADOW_ADDR 0x00200000UL
+#else
 #define SATURN_VIDEO_SHADOW_ADDR 0x00270000UL
+#endif
 #define SATURN_VIDEO_SHADOW_SIZE 0x00010000UL
 
 void saturn_video_init(void);
