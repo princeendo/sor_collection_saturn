@@ -829,6 +829,21 @@ all 24 rows within 0–10% of Mednafen full (`CAL LOOP` 4.00, `CODE LO` 8.01,
 `CODE HI` 1.93, `RD HI HOT` 1.50, `WR VDP2` 5.15); screen 1 recomputed from
 screen 2's ticks.
 
+Whole-game coverage ([EXP-0067](research/experiments/EXP-0067/README.md)).
+Colin: no hardware until full speed; plan gate moved to Mednafen full cache.
+Tools: `BENCH_FRAMES=1` per-frame records in the RAM cart's top 2 MiB read
+from Mednafen's save state (`-autosave 1`, which holds both work RAMs and the
+cart); `BENCH_SAMPLE_FROM/TO` and `sample_profile.py`; route prep streams the
+trace, 32-bit windows, `--every`, `host.digest`; `run_bench.sh NO_CAPTURE=1`
+after three 13 GB captures filled the disk (deleted). Bot, life held: all
+three styles reach the ending (165,960 / 174,180 / 171,180 frames), no
+faults. Stage 1 `brawl`: 103 episodes, 2,403 refreshes lost (268 at boot);
+boss stretch sampled: glue 20%, translated 18%, natives 14%, bus/VDP 11%,
+interpreter 8%, conversion 8%, `flag_sync` 4.4%. Whole game in Mednafen:
+final work RAM equals the host's in all three; Stages 2–8 at 17.5–87% speed,
+slow stretches running 900–2,000 interpreted instructions a frame at about
+2,000 cycles each (Stage 1: 20–40). Next: whole-game profile (EXP-0068).
+
 ## 2026-11-28 Workspace cleanup
 
 **Confirmed, Host.** Archived 17,050 files (982,492,694 bytes) from older
@@ -848,17 +863,3 @@ secondary Python 3.12 environment had the same packages as a fresh
 environment, current benchmark builds and pending console images remain local.
 SHA-256 checks confirmed the original cartridge inputs and firmware were
 unchanged. Plex and File Browser were healthy after the transfer.
-Whole-game coverage ([EXP-0067](research/experiments/EXP-0067/README.md)).
-Colin: no hardware until full speed; plan gate moved to Mednafen full cache.
-Tools: `BENCH_FRAMES=1` per-frame records in the RAM cart's top 2 MiB read
-from Mednafen's save state (`-autosave 1`, which holds both work RAMs and the
-cart); `BENCH_SAMPLE_FROM/TO` and `sample_profile.py`; route prep streams the
-trace, 32-bit windows, `--every`, `host.digest`; `run_bench.sh NO_CAPTURE=1`
-after three 13 GB captures filled the disk (deleted). Bot, life held: all
-three styles reach the ending (165,960 / 174,180 / 171,180 frames), no
-faults. Stage 1 `brawl`: 103 episodes, 2,403 refreshes lost (268 at boot);
-boss stretch sampled: glue 20%, translated 18%, natives 14%, bus/VDP 11%,
-interpreter 8%, conversion 8%, `flag_sync` 4.4%. Whole game in Mednafen:
-final work RAM equals the host's in all three; Stages 2–8 at 17.5–87% speed,
-slow stretches running 900–2,000 interpreted instructions a frame at about
-2,000 cycles each (Stage 1: 20–40). Next: whole-game profile (EXP-0068).
