@@ -92,6 +92,28 @@ typedef struct {
 
 enum { MD_DAC_QUEUE = 8 };
 
+/*
+ * A sample from the cartridge (whose bytes do not change) as the $1FF6
+ * timeline walks it at delay 0: its writes and the time from the first to
+ * the last, and checkpoints for finding the write in progress (md_dac.c).
+ */
+enum { MD_DAC_SPANS = 32, MD_DAC_CHECKS = 32 };
+
+typedef struct {
+    uint32_t mclk;  /* the last write taken, after the first */
+    uint32_t taken; /* writes taken; its path in the top 3 bits */
+} md_dac_check_t;
+
+typedef struct {
+    const uint8_t *at; /* its delta table; NULL for an empty slot */
+    uint16_t len;
+    uint16_t stride; /* data bytes from one checkpoint to the next */
+    uint8_t checks;
+    uint32_t writes;
+    int64_t last;
+    md_dac_check_t check[MD_DAC_CHECKS];
+} md_dac_span_t;
+
 typedef struct {
     md_dac_cursor_t out; /* the writes md_dac_run emits */
     md_dac_queued_t queue[MD_DAC_QUEUE];
@@ -115,6 +137,24 @@ typedef struct {
     uint8_t flag_next;
     int64_t flag_at;
     md_dac_cursor_t voice;
+    /*
+     * `voice_first` is the play's first write, moved on by the bus holds.
+     * A play from the cartridge whose sample has a span (`voice_skip`) has
+     * its last write's time in `voice_last`: the timeline then ends it in
+     * one step, and walks `voice` only when a request needs the write in
+     * progress, from the nearest checkpoint in its span. Other plays from
+     * the cartridge walk at every read and learn their sample's span.
+     */
+    bool voice_skip;
+    bool voice_learn;
+    uint8_t voice_span; /* its sample in `spans` */
+    uint8_t span_next;  /* the slot a new span takes */
+    int64_t voice_first;
+    int64_t voice_last;
+    md_dac_span_t spans[MD_DAC_SPANS];
+    md_dac_span_t learn; /* the span a learning play is walking */
+    uint32_t learn_taken;
+    uint32_t learn_mark; /* where its next checkpoint is */
 } md_dac_t;
 
 void md_dac_init(md_dac_t *dac);

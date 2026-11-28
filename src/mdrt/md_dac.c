@@ -204,24 +204,167 @@ static void flag_settle(md_dac_t *dac, int64_t now) {
 static bool cursor_peek(md_dac_cursor_t *c);
 static void cursor_take(md_dac_cursor_t *c);
 
-/* Bring the $1FF6 timeline up to `now`. */
+/* The voice's last write was at `last`: the driver clears $1FF6 after it. */
+static void flag_end(md_dac_t *dac, int64_t last) {
+    dac->flag_next = 0u;
+    dac->flag_at = last +
+        (int64_t)(DAC_END_T + DAC_DJNZ_T * (uint32_t)dac->voice.delay) * DAC_MCLK_PER_T;
+    dac->flag_pending = true;
+}
+
+/*
+ * A cartridge sample's walk, kept in `spans` from its first play that ends
+ * by itself (`voice_learn`), whose walk then goes on at every read as for
+ * a sample in Z80 RAM. A write's time is the one before's plus its period,
+ * and a period is a number of T-states that depends on the two writes'
+ * paths, plus 13 per delay count; so a span holds the walk at delay 0, and
+ * a play at delay d adds 13 * d T-states for each write after the first.
+ * Its checkpoints hold the walk where data byte `stride * (i + 1)` is
+ * next: the writes taken (the last one's path in the top bits) and the
+ * last one's time after the first write.
+ */
+enum { CHECK_PATH_SHIFT = 29 };
+
+/* Master clocks a delay count adds to each write period. */
+static int64_t delay_mclk(uint8_t delay) {
+    return (int64_t)(DAC_DJNZ_T * DAC_MCLK_PER_T) * delay;
+}
+
+/*
+ * A learning play took a write. Its time is `voice_first` plus its time in
+ * the walk: every bus hold before the walk took it moved both on.
+ */
+static void learn_take(md_dac_t *dac) {
+    const md_dac_cursor_t *c = &dac->voice;
+    md_dac_span_t *s = &dac->learn;
+    const uint32_t taken = ++dac->learn_taken;
+    if (c->pos == dac->learn_mark && !c->low_next && c->repeat_left == 0u) {
+        const int64_t mclk = c->last_mclk - dac->voice_first - delay_mclk(c->delay) * (taken - 1u);
+        /* Once a time or count is too large, so are all later ones. */
+        if (s->checks < MD_DAC_CHECKS && mclk <= (int64_t)UINT32_MAX &&
+            taken < (UINT32_C(1) << CHECK_PATH_SHIFT)) {
+            s->check[s->checks].mclk = (uint32_t)mclk;
+            s->check[s->checks].taken = taken | (uint32_t)c->prev_path << CHECK_PATH_SHIFT;
+            s->checks++;
+        }
+        dac->learn_mark += s->stride;
+    }
+}
+
+/* A learning play ended by itself: its sample's span takes the next slot. */
+static void learn_end(md_dac_t *dac) {
+    const md_dac_cursor_t *c = &dac->voice;
+    md_dac_span_t *s = &dac->learn;
+    s->writes = dac->learn_taken;
+    s->last = c->last_mclk - dac->voice_first - delay_mclk(c->delay) * (s->writes - 1u);
+    dac->spans[dac->span_next] = *s;
+    dac->span_next = (uint8_t)((dac->span_next + 1u) % MD_DAC_SPANS);
+    dac->voice_learn = false;
+}
+
+/*
+ * Bring the $1FF6 timeline up to `now`. A play whose sample has a span
+ * (`voice_skip`) ends at the first call after its last write, as the walk
+ * would find it: every write before `now` is taken, and the end found, in
+ * one step. Its cursor stays behind until flag_request needs it.
+ */
 static void flag_sync(md_dac_t *dac, int64_t now) {
     flag_settle(dac, now);
     md_dac_cursor_t *c = &dac->voice;
-    while (c->active) {
-        if (!cursor_peek(c)) {
-            dac->flag_next = 0u;
-            dac->flag_at = c->last_mclk +
-                (int64_t)(DAC_END_T + DAC_DJNZ_T * (uint32_t)c->delay) * DAC_MCLK_PER_T;
-            dac->flag_pending = true;
-            break;
+    if (c->active && dac->voice_skip) {
+        if (dac->voice_last < now) {
+            c->active = false;
+            flag_end(dac, dac->voice_last);
         }
-        if (c->next_mclk >= now) {
-            break;
+    } else {
+        while (c->active) {
+            if (!cursor_peek(c)) {
+                if (dac->voice_learn) {
+                    learn_end(dac);
+                }
+                flag_end(dac, c->last_mclk);
+                break;
+            }
+            if (c->next_mclk >= now) {
+                break;
+            }
+            cursor_take(c);
+            if (dac->voice_learn) {
+                learn_take(dac);
+            }
         }
-        cursor_take(c);
     }
     flag_settle(dac, now);
+}
+
+/*
+ * A play just started on `voice`. One from the cartridge skips its walk if
+ * its sample has a span, or learns one; Z80 RAM may change under a play,
+ * so a play from there walks.
+ */
+static void voice_begin(md_dac_t *dac, const md_dac_play_t *play) {
+    md_dac_cursor_t *c = &dac->voice;
+    dac->voice_skip = false;
+    dac->voice_learn = false;
+    dac->voice_first = c->next_mclk;
+    if (c->base != MD_DAC_WINDOW) {
+        return;
+    }
+    const uint8_t *at = play->data + (play->ptr - play->base);
+    for (unsigned i = 0; i < MD_DAC_SPANS; i++) {
+        const md_dac_span_t *s = &dac->spans[i];
+        if (s->at == at && s->len == play->len) {
+            dac->voice_skip = true;
+            dac->voice_span = (uint8_t)i;
+            dac->voice_last = c->next_mclk + s->last + delay_mclk(c->delay) * (s->writes - 1u);
+            return;
+        }
+    }
+    md_dac_span_t *s = &dac->learn;
+    s->at = at;
+    s->len = play->len;
+    s->stride = (uint16_t)((play->len - 16u) / (MD_DAC_CHECKS + 1u) + 1u);
+    s->checks = 0u;
+    dac->learn_taken = 0u;
+    dac->learn_mark = c->pos + s->stride;
+    dac->voice_learn = true;
+}
+
+/*
+ * Walk a cartridge play's cursor to its write in progress at `now`, which
+ * is not past its last: from the last checkpoint whose write before it
+ * came before `now`, if the cursor is not already beyond it. The cursor's
+ * writes all moved on with the bus holds since the play started (in a walk
+ * at every read, those before a hold did not, but they come before `now`
+ * either way), so they are at `voice_first` plus their time in the walk.
+ * The walk leaves the cursor's values aside: only their times count here.
+ */
+static void voice_seek(md_dac_t *dac, int64_t now) {
+    md_dac_cursor_t *c = &dac->voice;
+    const md_dac_span_t *s = &dac->spans[dac->voice_span];
+    const uint32_t data = c->end - s->len + 16u;
+    for (unsigned i = s->checks; i != 0u; i--) {
+        if (data + i * s->stride <= c->pos) {
+            break;
+        }
+        const md_dac_check_t *k = &s->check[i - 1u];
+        const uint32_t taken = k->taken & ((UINT32_C(1) << CHECK_PATH_SHIFT) - 1u);
+        const int64_t last = dac->voice_first + k->mclk + delay_mclk(c->delay) * (taken - 1u);
+        if (last < now) {
+            c->pos = data + i * s->stride;
+            c->low_next = false;
+            c->repeat_left = 0u;
+            c->prev_path = (uint8_t)(k->taken >> CHECK_PATH_SHIFT);
+            c->first = false;
+            c->has_pending = false;
+            c->next_mclk = last;
+            c->last_mclk = last;
+            break;
+        }
+    }
+    while (cursor_peek(c) && c->next_mclk < now) {
+        cursor_take(c);
+    }
 }
 
 /* The Z80's time: it stands still while the 68000 holds its bus. */
@@ -261,6 +404,8 @@ void md_dac_bus(md_dac_t *dac, bool held, int64_t now) {
     }
     if (dac->voice.active) {
         dac->voice.next_mclk += wait;
+        dac->voice_first += wait;
+        dac->voice_last += wait;
     }
 }
 
@@ -284,8 +429,13 @@ static void flag_request(md_dac_t *dac, uint8_t request, int how, const md_dac_p
     int64_t pick = now;
     if (dac->flag_pending && dac->flag_at > now) {
         pick = dac->flag_at;
-    } else if (c->active && c->has_pending && c->next_mclk > now) {
-        pick = c->next_mclk;
+    } else if (c->active) {
+        if (dac->voice_skip) {
+            voice_seek(dac, now);
+        }
+        if (c->has_pending && c->next_mclk > now) {
+            pick = c->next_mclk;
+        }
     }
     const unsigned index = (unsigned)(request - DAC_REQUEST_FIRST);
     const bool sets = index >= DAC_FLAG_FIRST && how != LOOKUP_UNREADABLE;
@@ -296,6 +446,7 @@ static void flag_request(md_dac_t *dac, uint8_t request, int how, const md_dac_p
     c->active = false;
     if (sets && how == LOOKUP_PLAY) {
         cursor_start(c, play, request, pick + (int64_t)DAC_START_T * DAC_MCLK_PER_T);
+        voice_begin(dac, play);
     }
 }
 
