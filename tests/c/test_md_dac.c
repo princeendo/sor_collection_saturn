@@ -101,6 +101,74 @@ static void test_second_game_layout(void) {
         assert(w[i].value == expect[i]);
     }
     assert(dac.unsupported == 0u);
+
+    /*
+     * The $1FF6 timeline counts the Z80's waits on the ROM window (EXP-0061):
+     * after the first write, 6 T for each write that reads a nibble (L0f,
+     * H0f, L) and 3 for each repeat (four), 30 T in all; then the driver
+     * clears the byte 101 + 13 * delay T after the last write.
+     */
+    md_dac_init(&dac);
+    md_dac_request(&dac, zram, rom, sizeof(rom), 0x8Au, 0);
+    assert(dac.flag_live && md_dac_flag(&dac, 0) == 0x09u);
+    assert(run_all(&dac, w, 16u) == 8u);
+    const int64_t end = w[7].mclk + 30 * 15 + (101 + 13 * 2) * 15;
+    assert(md_dac_flag(&dac, end - 1) == 0x09u);
+    assert(md_dac_flag(&dac, end) == 0u);
+}
+
+/* The driver's $1FF6 byte (EXP-0061), with the first game's local table. */
+static void test_flag(const uint8_t *sample) {
+    md_dac_t dac;
+    md_dac_write_t w[16];
+    memset(zram, 0, sizeof(zram));
+    put_entry(0, 0x0400u, sample, 18u, 1u);
+    put_entry(4, 0x0400u, sample, 0u, 1u);
+    put_entry(5, 0x0400u, sample, 18u, 1u);
+    put_entry(6, 0x0400u, sample, 0u, 1u);
+
+    /* Index 5 sets it at the pick-up; the end clears it. */
+    md_dac_init(&dac);
+    assert(!dac.flag_live);
+    md_dac_request(&dac, zram, NULL, 0u, 0x86u, 1000);
+    assert(dac.flag_live && md_dac_flag(&dac, 1000) == 5u);
+    assert(run_all(&dac, w, 16u) == 8u);
+    const int64_t end = w[7].mclk + (101 + 13) * 15;
+    assert(md_dac_flag(&dac, end - 1) == 5u && md_dac_flag(&dac, end) == 0u);
+
+    /* While the 68000 holds the bus, the Z80 and the byte wait. */
+    md_dac_init(&dac);
+    md_dac_request(&dac, zram, NULL, 0u, 0x86u, 1000);
+    md_dac_bus(&dac, true, 2000);
+    md_dac_request(&dac, zram, NULL, 0u, 0x86u, 2500); /* seen as at 2000 */
+    assert(md_dac_flag(&dac, end + 9000) == 5u);
+    md_dac_bus(&dac, false, 7000);
+    /* The second request is picked up at the first's first write (16,900). */
+    const int64_t end2 = end - 1000 + (1000 + 1060 * 15) + 5000;
+    assert(md_dac_flag(&dac, end2 - 1) == 5u && md_dac_flag(&dac, end2) == 0u);
+
+    /* A drum (index 0) picked up after the byte in progress clears it. */
+    md_dac_init(&dac);
+    md_dac_request(&dac, zram, NULL, 0u, 0x86u, 1000);
+    assert(md_dac_flag(&dac, 2000) == 5u);
+    md_dac_request(&dac, zram, NULL, 0u, 0x81u, 3000);
+    assert(md_dac_flag(&dac, 1000 + 1060 * 15 - 1) == 5u);
+    assert(md_dac_flag(&dac, 1000 + 1060 * 15) == 0u);
+
+    /* A stop ($80) leaves it; index 4 (zero length) clears it; index 6
+     * with zero length sets it until the next request. */
+    md_dac_init(&dac);
+    md_dac_request(&dac, zram, NULL, 0u, 0x86u, 1000);
+    md_dac_request(&dac, zram, NULL, 0u, 0x80u, 2000);
+    assert(md_dac_flag(&dac, 10000000) == 5u);
+    md_dac_request(&dac, zram, NULL, 0u, 0x85u, 10000000);
+    assert(md_dac_flag(&dac, 10000000) == 0u);
+    md_dac_request(&dac, zram, NULL, 0u, 0x87u, 10000001);
+    assert(md_dac_flag(&dac, 20000000) == 6u);
+
+    /* A Z80 reset hands the byte back to Z80 RAM. */
+    md_dac_flag_reset(&dac);
+    assert(!dac.flag_live);
 }
 
 int main(void) {
@@ -128,19 +196,20 @@ int main(void) {
     assert(w[0].mclk == 1000 + 1060 * 15);
     assert(w[1].mclk - w[0].mclk == 231 * 15);
     assert(w[2].mclk - w[1].mclk == 232 * 15);
-    assert(!dac.active);
+    assert(!dac.out.active);
 
     /* A stop request (zero length) ends playback without writes. */
     md_dac_request(&dac, zram, NULL, 0u, 0x81u, 0);
     assert(md_dac_run(&dac, 1000 + 1060 * 15 + 1, w, 16u) == 1u);
     md_dac_request(&dac, zram, NULL, 0u, 0x85u, 2000);
-    assert(run_all(&dac, w, 16u) == 0u && !dac.active);
+    assert(run_all(&dac, w, 16u) == 0u && !dac.out.active);
 
     /* Banked requests with no ROM to read are counted and stop playback. */
     put16(zram + 0x1FF8u, 0x8000u);
     md_dac_request(&dac, zram, NULL, 0u, 0x8Au, 0);
-    assert(dac.unsupported == 1u && !dac.active);
+    assert(dac.unsupported == 1u && !dac.out.active);
 
+    test_flag(sample);
     test_second_game_layout();
     return 0;
 }

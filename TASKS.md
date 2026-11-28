@@ -224,6 +224,16 @@ memory, profile, natives, picture timing (sprite tiles, scroll tables) and
 sound (the `$A01FF6` flag behind cut voices, pacing during slowdown), with
 console timing runs only at milestones.
 
+[EXP-0061](research/experiments/EXP-0061/README.md) fixes the cut voices on
+the host: the Z80 driver's `$A01FF6`, which holds the music's drums back
+while a voice plays, now comes from the DAC model on its own timeline (with
+the ROM window's waits and the Z80's stops during bus holds). Up to where
+the game diverges from Genesis Plus GX (frame 5,238 of EXP-0057's route) the
+sample requests and `$FFA52D` agree frame by frame; cut samples keep their
+tails on the host and the Saturn. All parity gates pass; the second game's
+plain totals and all seven work RAM check tables (both games) changed and
+were regenerated. Next: hear it on the console.
+
 [EXP-0062](research/experiments/EXP-0062/README.md) adds the coverage bot (a
 forking bot server and a two-chunk lookahead driver, life held on the host).
 Three play styles cleared Stage 1 with no fault in about 80,000 tries each.

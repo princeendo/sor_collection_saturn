@@ -79,8 +79,42 @@ static void test_native_quick_write16(void) {
     free(sys);
 }
 
+/*
+ * A 68000 read of Z80 RAM $1FF6 answers with the DAC model's flag once a
+ * request has reached the driver (EXP-0061), and the 68000's hold on the
+ * Z80 bus reaches the model.
+ */
+static void test_z80_driver_flag(void) {
+    md_system_t *sys = calloc(1, sizeof(*sys));
+    assert(sys != NULL);
+    md_system_init(sys, g_wram, g_vram, g_rom, sizeof(g_rom), false);
+    m68k_bus_t *bus = &sys->cpu.bus;
+    bus->write16(bus->bus_ctx, 0xA11200u, 0x0100u); /* Z80 out of reset */
+    /* Index 5 in the first game's table at $019B: 18 bytes at $0400, delay 1. */
+    static const uint8_t entry[5] = { 0x00, 0x04, 18u, 0x00, 0x01 };
+    for (unsigned i = 0u; i < 5u; i++) {
+        bus->write8(bus->bus_ctx, 0xA00000u + 0x019Bu + 25u + i, entry[i]);
+    }
+    for (unsigned i = 0u; i < 18u; i++) {
+        bus->write8(bus->bus_ctx, 0xA00400u + i, (uint8_t)(i < 16u ? i + 1u : 0x11u));
+    }
+    bus->write8(bus->bus_ctx, 0xA01FF6u, 0x5Au);
+    assert(bus->read8(bus->bus_ctx, 0xA01FF6u) == 0x5Au); /* Z80 RAM until a request */
+    bus->write16(bus->bus_ctx, 0xA11100u, 0x0100u);
+    assert(sys->dac.held);
+    bus->write8(bus->bus_ctx, 0xA01FFFu, 0x86u);
+    assert(bus->read8(bus->bus_ctx, 0xA01FF6u) == 5u);
+    bus->write16(bus->bus_ctx, 0xA11100u, 0x0000u);
+    assert(!sys->dac.held);
+    /* A Z80 reset hands the byte back to Z80 RAM. */
+    bus->write16(bus->bus_ctx, 0xA11200u, 0x0000u);
+    assert(!sys->dac.flag_live);
+    free(sys);
+}
+
 int main(void) {
     test_fifo_timing_by_mode();
+    test_z80_driver_flag();
     test_native_quick_write16();
     puts("test_md_bus: ok");
     return 0;

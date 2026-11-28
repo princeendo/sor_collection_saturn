@@ -104,6 +104,10 @@ _YM_DRIVER_BULK = (
         "static inline int32_t aot_ym_access(aot_ym_t *k) {\n"
         "    aot_bulk_settle(k->cpu, k->cyc);\n",
     ),
+    (
+        "    const uint32_t t = (uint32_t)(k->cpu->cycles + k->cyc);\n",
+        "    const uint32_t t = aot_bulk_time(k->cpu, k->cyc); /* settled */\n",
+    ),
     ("cpu->refresh_period != 128u || ", ""),
     (
         " * JSR to `routine` returning to `ret`. Returns the elapsed cycles, refresh\n"

@@ -47,6 +47,7 @@ typedef struct {
     bool pan;
 } md_dac_play_t;
 
+/* A play's position: the next write's value and time. */
 typedef struct {
     bool active;
     uint8_t delay;
@@ -64,12 +65,56 @@ typedef struct {
     bool first;
     uint8_t request;
     int64_t next_mclk;
+    int64_t last_mclk; /* the last write taken */
     uint8_t pending_value;
     uint8_t pending_path;
     bool has_pending;
+    /*
+     * Count the Z80's waits for the 68000 bus when it reads a sample from
+     * the ROM window (EXP-0061); md_dac_run's writes leave them out.
+     */
+    bool window_waits;
+} md_dac_cursor_t;
+
+/* Z80 RAM byte the driver keeps nonzero while a sample from index 5 plays. */
+enum { MD_DAC_FLAG = 0x1FF6 };
+
+/*
+ * A request md_dac_run has not reached yet (EXP-0061): the play it starts
+ * after the writes due before `at`.
+ */
+typedef struct {
+    int64_t at;
+    md_dac_play_t play;
+    uint8_t request;
+    bool plays;
+} md_dac_queued_t;
+
+enum { MD_DAC_QUEUE = 8 };
+
+typedef struct {
+    md_dac_cursor_t out; /* the writes md_dac_run emits */
+    md_dac_queued_t queue[MD_DAC_QUEUE];
+    uint8_t queued;
     uint64_t writes;
     uint32_t requests;
     uint32_t unsupported;
+    /*
+     * The driver's $1FF6 byte (EXP-0061) on a timeline of its own, so that
+     * it does not depend on whether or when md_dac_run is called: `flag`
+     * holds the byte as of the last md_dac_flag or md_dac_request, and
+     * `flag_next` is a write of the driver still to come at `flag_at` (the
+     * request's pick-up or the end of a sample). `voice` follows only the
+     * plays that set the byte, to find where they end.
+     */
+    bool flag_live; /* a request reached the driver since its reset */
+    bool held;      /* the 68000 holds the Z80 bus: the Z80 waits from held_at */
+    int64_t held_at;
+    bool flag_pending;
+    uint8_t flag;
+    uint8_t flag_next;
+    int64_t flag_at;
+    md_dac_cursor_t voice;
 } md_dac_t;
 
 void md_dac_init(md_dac_t *dac);
@@ -90,7 +135,32 @@ void md_dac_request(md_dac_t *dac, const uint8_t zram[MD_DAC_ZRAM_SIZE], const u
 /*
  * Emit DAC writes due before `until` into out (at most cap); returns the
  * count. The sample's bytes are read from where md_dac_request found them.
+ * A request cuts the play in progress after the writes due before it, and
+ * its own play starts after the write in progress (EXP-0061). Requests
+ * wait in a queue for md_dac_run; when more than MD_DAC_QUEUE wait (a
+ * caller that never runs the model), the oldest takes effect at once.
  */
 size_t md_dac_run(md_dac_t *dac, int64_t until, md_dac_write_t *out, size_t cap);
+
+/*
+ * The driver's $1FF6 byte at master clock `now` (EXP-0061): at a request's
+ * pick-up it writes 0, then the sample index (request - $81) when that is 5
+ * or more; it writes 0 again when the sample ends, but not when a stop
+ * request ($80) or a zero-length entry ends it. Valid once `flag_live` is
+ * set; `now` must not go back in time.
+ */
+uint8_t md_dac_flag(md_dac_t *dac, int64_t now);
+
+/* The Z80 was reset: the driver restarts and $1FF6 is Z80 RAM again. */
+void md_dac_flag_reset(md_dac_t *dac);
+
+/*
+ * The 68000 takes (held) or releases the Z80 bus at master clock `now`.
+ * The Z80 waits while the bus is held, so the $1FF6 timeline stops: reads
+ * and requests meanwhile happen at the time the bus was taken, and the
+ * timeline's later events move on by the time it was held. md_dac_run's
+ * writes keep their nominal times.
+ */
+void md_dac_bus(md_dac_t *dac, bool held, int64_t now);
 
 #endif /* MDRT_MD_DAC_H */

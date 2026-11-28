@@ -64,10 +64,17 @@ static void aot_ym_nops(aot_ym_t *k) {
     }
 }
 
+/* The frame master clock of a bus request write (no Z80 wait). */
+static inline int32_t aot_ym_busreq_time(const aot_ym_t *k) {
+    const uint32_t t = (uint32_t)(k->cpu->cycles + k->cyc);
+    return (int32_t)(t - (uint32_t)k->md->cycle_base) * 7 + k->md->mclk_base;
+}
+
 /* MOVE.W #imm,$A11100.l (20): request or release the Z80 bus. */
 static void aot_ym_busreq(aot_ym_t *k, uint16_t value) {
     aot_ym_insn(k);
-    k->md->z80_busreq = (value & 0x0100u) != 0u;
+    /* The DAC model sees the Z80 wait from the write's time (EXP-0061). */
+    md_system_set_busreq_at(k->md, (value & 0x0100u) != 0u, aot_ym_busreq_time(k));
     aot_nz_w(k->cpu, value);
     k->cyc += 20u;
 }

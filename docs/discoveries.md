@@ -662,3 +662,20 @@ continues there as ordinary code (`nat_rest`). `$00DD8A`, `$010AF0` and
 hand-off must be in the translation profile: without it Jack's window cost
 4,380 step ticks a frame in Mednafen, with it 2,920. See
 [EXP-0060](../research/experiments/EXP-0060/README.md).
+
+## D-054 — The Z80 driver's `$1FF6` holds the music's drums back while a voice plays
+
+**Confirmed, Source emulator and Host.** The second game's Z80 driver writes
+the sample index to `$A01FF6` when it picks up a request of index 5 or more
+(every voice and cry) and 0 when that sample ends; the 68000 voice request
+sets `$FFA52D`, the music's sample channel skips its drum while that is set,
+and the driver clears it in a VBlank where `$A01FF6` reads 0. mdrt never set
+`$A01FF6`, so the next drum cut the voice. The DAC model now keeps that byte
+on its own timeline, which must count the ROM window's waits (6 T-states a
+nibble, 3 a repeat) and the Z80 stopping while the 68000 holds its bus (about
+4.5% of the time); without them a voice ended 0.7 frame early. On EXP-0057's
+route, up to where the game itself diverges from the reference (frame
+5,238), mdrt and Genesis Plus GX now make the same 159 sample requests and
+hold `$FFA52D` equal on every frame; all 45 voice spans end within 0.15
+frame. A cut sample also keeps its last frame on the host and the Saturn.
+See [EXP-0061](../research/experiments/EXP-0061/README.md).

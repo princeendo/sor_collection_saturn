@@ -63,7 +63,9 @@ static inline int32_t snd_mclk(const md_system_t *md, const m68k_t *cpu) {
 
 static inline void snd_bus_hold(snd_t *s) {
     if (s->md != 0) {
-        s->md->z80_busreq = true;
+        /* The write through the bus, so that the DAC model sees the Z80
+         * wait (EXP-0061); the bus is granted at once, so no poll. */
+        snd_dev_w16(s, SND_BUSREQ, 0x0100u);
         s->cyc += 48u;
         return;
     }
@@ -82,7 +84,7 @@ static inline void snd_bus_hold(snd_t *s) {
 
 static inline void snd_bus_release(snd_t *s) {
     if (s->md != 0) {
-        s->md->z80_busreq = false;
+        snd_dev_w16(s, SND_BUSREQ, 0x0000u);
         s->cyc += 20u;
         return;
     }
@@ -92,7 +94,8 @@ static inline void snd_bus_release(snd_t *s) {
 
 static inline uint8_t snd_zram_r8(snd_t *s, uint32_t addr) {
     md_system_t *md = s->md;
-    if (md != 0 && (addr - 0x00A00000u) < 0x4000u) {
+    /* The driver's $1FF6 comes from the DAC model, through the bus (EXP-0061). */
+    if (md != 0 && (addr - 0x00A00000u) < 0x4000u && (addr & 0x1FFFu) != MD_DAC_FLAG) {
         snd_sync(s);
         if (md->z80_busreq && !md->z80_reset) s->cpu->io_cycles += 1u;
         md->z80_ram_reads++;

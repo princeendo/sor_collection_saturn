@@ -722,6 +722,22 @@ widened over the route recovers it (walk to Jack 2,796, Jack 2,920, boss
 
 ## 2026-11-28 — SESSION-0064
 
+Cut voices ([EXP-0061](research/experiments/EXP-0061/README.md)). An
+instrumented Genesis Plus GX on EXP-0057's route showed the Z80 driver
+writing the voice's index to `$1FF6` for the voice's length and no drum
+requested meanwhile; mdrt cleared `$FFA52D` at the next VBlank and made 30
+extra drum requests before frame 5,238. The DAC model now answers `$1FF6`
+(set at pick-up for index 5+, cleared after the sample's last write), on a
+timeline that counts the ROM window's waits (+6/+3 T-states, measured) and
+stops during the 68000's bus holds (native driver and the first game's YM
+kernel pass their holds through). Requests and `$FFA52D` now match the
+reference on every frame before 5,238 (where the game diverges anyway,
+before and after); 45 voice spans within 0.15 frame. `md_dac_run` and the
+Saturn player keep a cut sample's tail. pytest 278; SoR2 parity exact
+(native parity, same excused frames), transfer, bulk; SoR1 route parity
+combat/heavy in all its timings. Plain totals and the seven check tables
+updated. The audio timeline still runs at the nominal rate (3–9% short).
+
 Wrote the speed and quality plan and started Part A
 ([EXP-0062](research/experiments/EXP-0062/README.md)): `bot_server.c` (fork per
 try, `--hold-life`), `sor2_bot.py` (three play styles), `sor2_route_prep.py`

@@ -15,7 +15,14 @@ enum {
     /* Z80 T-states from picking up a request to its first DAC write. */
     DAC_START_T = 1060,
     DAC_DJNZ_T = 13,
-    DAC_REPEAT_T = 219
+    DAC_REPEAT_T = 219,
+    /*
+     * Extra T-states per write of a sample read from the ROM window, as the
+     * reference core counts them (EXP-0061): a write that reads a new
+     * nibble, and a zero-nibble repeat.
+     */
+    DAC_WINDOW_WAIT_T = 6,
+    DAC_WINDOW_REPEAT_WAIT_T = 3
 };
 
 /* Code path of a DAC write: nonzero high/low nibble, first or later zero-nibble repeat. */
@@ -41,7 +48,9 @@ static uint32_t dac_period_t(uint8_t prev, uint8_t next, uint8_t delay) {
 
 void md_dac_init(md_dac_t *dac) {
     memset(dac, 0, sizeof(*dac));
-    dac->prev_path = PATH_NONE;
+    dac->out.prev_path = PATH_NONE;
+    dac->voice.prev_path = PATH_NONE;
+    dac->voice.window_waits = true;
 }
 
 static uint16_t rd16(const uint8_t *z, uint32_t a) {
@@ -157,101 +166,259 @@ bool md_dac_lookup(const uint8_t zram[MD_DAC_ZRAM_SIZE], const uint8_t *rom, uin
     return lookup(zram, rom, rom_size, request, play) == LOOKUP_PLAY;
 }
 
+/* Set a cursor at a sample's start: its first write at `start`. */
+static void cursor_start(md_dac_cursor_t *c, const md_dac_play_t *play, uint8_t request,
+                         int64_t start) {
+    c->data = play->data;
+    c->base = play->base;
+    memcpy(c->table, play->data + (play->ptr - play->base), sizeof(c->table));
+    c->delay = play->delay;
+    c->pos = (uint32_t)play->ptr + 16u;
+    c->end = (uint32_t)play->ptr + play->len;
+    c->low_next = false;
+    c->repeat_left = 0u;
+    c->value = 0x80u;
+    c->prev_path = PATH_NONE;
+    c->first = true;
+    c->request = request;
+    c->next_mclk = start;
+    c->has_pending = false;
+    c->active = true;
+}
+
+/*
+ * The time after a sample's last DAC write at which the driver writes 0 to
+ * $1FF6 (EXP-0061): from the write (`LD (HL),C` at $0174) through the delay
+ * loop, the abort test and the end of the byte loop to `LD (HL),A` at
+ * $018F, 101 T-states plus 13 per delay count.
+ */
+enum { DAC_END_T = 101, DAC_FLAG_FIRST = 5 };
+
+static void flag_settle(md_dac_t *dac, int64_t now) {
+    if (dac->flag_pending && dac->flag_at <= now) {
+        dac->flag = dac->flag_next;
+        dac->flag_pending = false;
+    }
+}
+
+static bool cursor_peek(md_dac_cursor_t *c);
+static void cursor_take(md_dac_cursor_t *c);
+
+/* Bring the $1FF6 timeline up to `now`. */
+static void flag_sync(md_dac_t *dac, int64_t now) {
+    flag_settle(dac, now);
+    md_dac_cursor_t *c = &dac->voice;
+    while (c->active) {
+        if (!cursor_peek(c)) {
+            dac->flag_next = 0u;
+            dac->flag_at = c->last_mclk +
+                (int64_t)(DAC_END_T + DAC_DJNZ_T * (uint32_t)c->delay) * DAC_MCLK_PER_T;
+            dac->flag_pending = true;
+            break;
+        }
+        if (c->next_mclk >= now) {
+            break;
+        }
+        cursor_take(c);
+    }
+    flag_settle(dac, now);
+}
+
+/* The Z80's time: it stands still while the 68000 holds its bus. */
+static int64_t z80_now(const md_dac_t *dac, int64_t now) {
+    return dac->held ? dac->held_at : now;
+}
+
+uint8_t md_dac_flag(md_dac_t *dac, int64_t now) {
+    flag_sync(dac, z80_now(dac, now));
+    return dac->flag;
+}
+
+void md_dac_flag_reset(md_dac_t *dac) {
+    dac->flag_live = false;
+    dac->flag_pending = false;
+    dac->voice.active = false;
+}
+
+void md_dac_bus(md_dac_t *dac, bool held, int64_t now) {
+    if (held == dac->held) {
+        return;
+    }
+    if (held) {
+        flag_sync(dac, now);
+        dac->held_at = now;
+        dac->held = true;
+        return;
+    }
+    /* Everything still to come waits as long as the bus was held. */
+    const int64_t wait = now - dac->held_at;
+    dac->held = false;
+    if (wait <= 0) {
+        return;
+    }
+    if (dac->flag_pending) {
+        dac->flag_at += wait;
+    }
+    if (dac->voice.active) {
+        dac->voice.next_mclk += wait;
+    }
+}
+
+/*
+ * The request on the $1FF6 timeline. The driver picks a request up when it
+ * is idle, or after the byte in progress, or after it has ended a sample;
+ * the timeline follows only the plays that set $1FF6, so a request during
+ * one of the others counts as picked up at once (at most one write period
+ * early). An entry the model cannot read counts as one that does not set
+ * $1FF6, so that it cannot hold back the music's samples.
+ */
+static void flag_request(md_dac_t *dac, uint8_t request, int how, const md_dac_play_t *play,
+                         int64_t now) {
+    flag_sync(dac, now);
+    md_dac_cursor_t *c = &dac->voice;
+    if (request < DAC_REQUEST_FIRST) {
+        /* The driver stops after the byte in progress and waits; $1FF6 stays. */
+        c->active = false;
+        return;
+    }
+    int64_t pick = now;
+    if (dac->flag_pending && dac->flag_at > now) {
+        pick = dac->flag_at;
+    } else if (c->active && c->has_pending && c->next_mclk > now) {
+        pick = c->next_mclk;
+    }
+    const unsigned index = (unsigned)(request - DAC_REQUEST_FIRST);
+    const bool sets = index >= DAC_FLAG_FIRST && how != LOOKUP_UNREADABLE;
+    dac->flag_live = true;
+    dac->flag_next = sets ? (uint8_t)index : 0u;
+    dac->flag_at = pick;
+    dac->flag_pending = true;
+    c->active = false;
+    if (sets && how == LOOKUP_PLAY) {
+        cursor_start(c, play, request, pick + (int64_t)DAC_START_T * DAC_MCLK_PER_T);
+    }
+}
+
+/* The oldest queued request takes effect for md_dac_run's writes. */
+static void out_switch(md_dac_t *dac) {
+    md_dac_cursor_t *c = &dac->out;
+    const md_dac_queued_t *q = &dac->queue[0];
+    /* A request takes effect after the byte in progress, then the driver sets up. */
+    int64_t start = q->at;
+    if (c->active && c->next_mclk > start) {
+        start = c->next_mclk;
+    }
+    start += (int64_t)DAC_START_T * DAC_MCLK_PER_T;
+    c->active = false;
+    c->has_pending = false;
+    if (q->plays) {
+        cursor_start(c, &q->play, q->request, start);
+    }
+    dac->queued--;
+    memmove(&dac->queue[0], &dac->queue[1], dac->queued * sizeof(dac->queue[0]));
+}
+
 void md_dac_request(md_dac_t *dac, const uint8_t zram[MD_DAC_ZRAM_SIZE], const uint8_t *rom,
                     uint32_t rom_size, uint8_t request, int64_t now) {
     dac->requests++;
-    /* A request takes effect after the byte in progress, then the driver sets up. */
-    int64_t start = now;
-    if (dac->active && dac->next_mclk > start) {
-        start = dac->next_mclk;
+    md_dac_queued_t *q;
+    if (dac->queued == MD_DAC_QUEUE) {
+        out_switch(dac);
     }
-    start += (int64_t)DAC_START_T * DAC_MCLK_PER_T;
-    dac->active = false;
-    dac->has_pending = false;
-    md_dac_play_t play;
-    const int how = lookup(zram, rom, rom_size, request, &play);
+    q = &dac->queue[dac->queued++];
+    const int how = lookup(zram, rom, rom_size, request, &q->play);
+    flag_request(dac, request, how, &q->play, z80_now(dac, now));
     if (how == LOOKUP_UNREADABLE) {
         dac->unsupported++;
     }
-    if (how != LOOKUP_PLAY) {
-        return;
-    }
-    dac->data = play.data;
-    dac->base = play.base;
-    memcpy(dac->table, play.data + (play.ptr - play.base), sizeof(dac->table));
-    dac->delay = play.delay;
-    dac->pos = (uint32_t)play.ptr + 16u;
-    dac->end = (uint32_t)play.ptr + play.len;
-    dac->low_next = false;
-    dac->repeat_left = 0u;
-    dac->value = 0x80u;
-    dac->prev_path = PATH_NONE;
-    dac->first = true;
-    dac->request = request;
-    dac->next_mclk = start;
-    dac->active = true;
+    q->at = now;
+    q->request = request;
+    q->plays = how == LOOKUP_PLAY;
 }
 
 /* Decode the next write's value and path; false at the end of the sample. */
-static bool dac_next(md_dac_t *dac, uint8_t *value, uint8_t *path) {
-    if (dac->repeat_left != 0u) {
-        dac->repeat_left--;
-        dac->value = (uint8_t)(dac->value + dac->last_delta);
-        *value = dac->value;
-        *path = dac->repeat_low ? PATH_L0R : PATH_H0R;
+static bool dac_next(md_dac_cursor_t *c, uint8_t *value, uint8_t *path) {
+    if (c->repeat_left != 0u) {
+        c->repeat_left--;
+        c->value = (uint8_t)(c->value + c->last_delta);
+        *value = c->value;
+        *path = c->repeat_low ? PATH_L0R : PATH_H0R;
         return true;
     }
-    if (dac->pos >= dac->end) {
+    if (c->pos >= c->end) {
         return false;
     }
-    uint8_t byte = dac->data[dac->pos - dac->base];
-    bool low = dac->low_next;
+    uint8_t byte = c->data[c->pos - c->base];
+    bool low = c->low_next;
     uint8_t nibble = low ? (uint8_t)(byte & 0x0Fu) : (uint8_t)(byte >> 4);
-    dac->low_next = !low;
+    c->low_next = !low;
     if (low) {
-        dac->pos++;
+        c->pos++;
     }
     if (nibble != 0u) {
-        dac->last_delta = dac->table[nibble];
-        dac->value = (uint8_t)(dac->value + dac->last_delta);
-        *value = dac->value;
+        c->last_delta = c->table[nibble];
+        c->value = (uint8_t)(c->value + c->last_delta);
+        *value = c->value;
         *path = low ? PATH_L : PATH_H;
         return true;
     }
-    uint16_t repeats = dac->table[0] != 0u ? dac->table[0] : 256u;
-    dac->repeat_left = (uint16_t)(repeats - 1u);
-    dac->repeat_low = low ? 1u : 0u;
-    dac->value = (uint8_t)(dac->value + dac->last_delta);
-    *value = dac->value;
+    uint16_t repeats = c->table[0] != 0u ? c->table[0] : 256u;
+    c->repeat_left = (uint16_t)(repeats - 1u);
+    c->repeat_low = low ? 1u : 0u;
+    c->value = (uint8_t)(c->value + c->last_delta);
+    *value = c->value;
     *path = low ? PATH_L0F : PATH_H0F;
     return true;
 }
 
-size_t md_dac_run(md_dac_t *dac, int64_t until, md_dac_write_t *out, size_t cap) {
-    size_t n = 0u;
-    while (dac->active && n < cap) {
-        if (!dac->has_pending) {
-            if (!dac_next(dac, &dac->pending_value, &dac->pending_path)) {
-                dac->active = false;
-                break;
-            }
-            if (!dac->first) {
-                dac->next_mclk += (int64_t)dac_period_t(dac->prev_path, dac->pending_path,
-                                                        dac->delay) * DAC_MCLK_PER_T;
-            }
-            dac->has_pending = true;
+/* Decode the next write and its time if not yet done; false (and inactive) at the end. */
+static bool cursor_peek(md_dac_cursor_t *c) {
+    if (c->has_pending) {
+        return true;
+    }
+    if (!dac_next(c, &c->pending_value, &c->pending_path)) {
+        c->active = false;
+        return false;
+    }
+    if (!c->first) {
+        uint32_t t = dac_period_t(c->prev_path, c->pending_path, c->delay);
+        if (c->window_waits && c->base == MD_DAC_WINDOW) {
+            const bool repeat = c->pending_path == PATH_H0R || c->pending_path == PATH_L0R;
+            t += repeat ? DAC_WINDOW_REPEAT_WAIT_T : DAC_WINDOW_WAIT_T;
         }
-        if (dac->next_mclk >= until) {
+        c->next_mclk += (int64_t)t * DAC_MCLK_PER_T;
+    }
+    c->has_pending = true;
+    return true;
+}
+
+/* The pending write has happened. */
+static void cursor_take(md_dac_cursor_t *c) {
+    c->last_mclk = c->next_mclk;
+    c->prev_path = c->pending_path;
+    c->first = false;
+    c->has_pending = false;
+}
+
+size_t md_dac_run(md_dac_t *dac, int64_t until, md_dac_write_t *out, size_t cap) {
+    md_dac_cursor_t *c = &dac->out;
+    size_t n = 0u;
+    while (n < cap) {
+        /* The next request cuts the play once its writes before it are out. */
+        if (dac->queued != 0u && dac->queue[0].at < until &&
+            (!c->active || !cursor_peek(c) || c->next_mclk >= dac->queue[0].at)) {
+            out_switch(dac);
+            continue;
+        }
+        if (!c->active || !cursor_peek(c) || c->next_mclk >= until) {
             break;
         }
-        out[n].value = dac->pending_value;
-        out[n].request = dac->first ? dac->request : 0u;
-        out[n].mclk = dac->next_mclk;
+        out[n].value = c->pending_value;
+        out[n].request = c->first ? c->request : 0u;
+        out[n].mclk = c->next_mclk;
         n++;
         dac->writes++;
-        dac->prev_path = dac->pending_path;
-        dac->first = false;
-        dac->has_pending = false;
+        cursor_take(c);
     }
     return n;
 }

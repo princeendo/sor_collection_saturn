@@ -633,16 +633,19 @@ static void test_player_matches_md_dac(void)
     assert(n_writes > 5000u);
     /*
      * Play by play: the same values, each within two ring samples of its
-     * master-clock time. md_dac emits a frame's writes up to its end in
-     * master clocks, the player up to its end on the ring, which can fall
-     * up to two samples earlier: a write at a frame's end that the next
-     * request cuts may be in one and not the other.
+     * master-clock time. A request cuts the play in progress at its time
+     * (EXP-0061), which md_dac takes in master clocks and the player on the
+     * ring, up to two samples apart: a write next to the request may be in
+     * one and not the other. The next play then starts after that write in
+     * the one that has it, at most a write period (under 8 samples) later,
+     * and so may hold one write more or less again when it is cut.
      */
     size_t n = 0u;
     unsigned off_by_two = 0u;
     size_t k = 0u;
     size_t r = 0u;
     unsigned plays = 0u;
+    int16_t slack = 2;
     while (k < n_writes && r < g_ref_log_count) {
         assert(writes[k].request != 0u);
         const uint16_t play = g_ref_log_play[r];
@@ -660,10 +663,12 @@ static void test_player_matches_md_dac(void)
             const uint32_t expect =
                 1800u + (uint32_t)((writes[k + i].mclk * 44100) / 53693136);
             const int16_t d = (int16_t)(uint16_t)(g_ref_log_at[r + i] - (uint16_t)expect);
-            assert(d >= -2 && d <= 2);
+            assert(d >= -slack && d <= slack);
             off_by_two += d == -2 || d == 2;
         }
-        assert(md_len <= ref_len + 1u && ref_len <= md_len + 1u);
+        const size_t len_slack = slack == 2 ? 1u : 2u;
+        assert(md_len <= ref_len + len_slack && ref_len <= md_len + len_slack);
+        slack = md_len == ref_len ? 2 : 2 + 8;
         n += common;
         k += md_len;
         r += ref_len;

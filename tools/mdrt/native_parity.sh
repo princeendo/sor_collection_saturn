@@ -21,7 +21,9 @@
 #
 # The plain run must also reproduce the totals this route gave before any
 # native hook existed (EXP-0042), the proof that the path without a table
-# is unchanged for this game.
+# is unchanged for this game. (EXP-0061 changed them: the Z80 driver's
+# $1FF6 now comes from the DAC model, so the music holds its drums back
+# while a voice plays, as on the reference.)
 #
 # Usage: tools/mdrt/native_parity.sh OUT_DIR
 # Environment: ROM and ROUTE (defaults: the second game and EXP-0042's route;
@@ -65,8 +67,9 @@ IDLE_PCS=${IDLE_PCS:-"001A4E 001A52"}
 # - the lowest stack address the interpreter reached on the route (work RAM
 #   offset; a throwaway trace probe, EXP-0043);
 STACK_FLOOR=${STACK_FLOOR:-FEC8}
-# - the plain run's totals before any native hook (EXP-0042, commit eccb90c).
-EXPECT_PLAIN=${EXPECT_PLAIN:-"9300 frames, 102791254 insns, 1190347262 cycles,|vdp=F52AC1BE,"}
+# - the plain run's totals before any native hook (EXP-0042, commit eccb90c;
+#   with the Z80 driver's $1FF6 from the DAC model since EXP-0061).
+EXPECT_PLAIN=${EXPECT_PLAIN:-"9300 frames, 102791946 insns, 1190347266 cycles,|vdp=F52AC1BE,"}
 # - wait-loop frames a stretch may stay unequal before it must close
 #   (EXP-0045): when the plain run's frame ends inside the object pass
 #   ($020BDC), its vertical interrupt lands inside the pass, and the frame

@@ -778,13 +778,19 @@ static void dac_entry(ym_scsp_t *s, uint8_t op, uint8_t arg, uint16_t ptr, uint1
     s->dac_write = next;
 }
 
-/* Ring samples the sound CPU fills up to `n` (its decoded samples, held). */
-static void dac_release(ym_scsp_t *s, uint32_t n)
+/* Ring samples the sound CPU fills up to `n` (its decoded samples, held),
+ * from the fraction `frac` (16 bits) of sample `n` on. */
+static void dac_release_frac(ym_scsp_t *s, uint32_t n, uint32_t frac)
 {
-    dac_entry(s, DAC_RELEASE, 0u, 0u, 0u, 0u, n << 16, 0u);
+    dac_entry(s, DAC_RELEASE, 0u, 0u, 0u, 0u, (n << 16) + frac, 0u);
     if ((int32_t)(n - s->dac_filled) > 0) {
         s->dac_filled = n;
     }
+}
+
+static void dac_release(ym_scsp_t *s, uint32_t n)
+{
+    dac_release_frac(s, n, 0u);
 }
 
 /* Move the DAC timeline by `d` samples; back drops unplayed samples. */
@@ -866,8 +872,11 @@ static unsigned dac_bank_slot(ym_scsp_t *s, uint32_t bank)
 void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *data, uint32_t bank,
     uint16_t ptr, uint16_t len, uint8_t delay)
 {
-    const uint32_t time = (s->frame_ring << 16) +
-        (uint32_t)(((uint64_t)frame_mclk * DAC_MCLK_TO_RING_Q24) >> 24);
+    const uint32_t offset = (uint32_t)(((uint64_t)frame_mclk * DAC_MCLK_TO_RING_Q24) >> 24);
+    const uint32_t time = (s->frame_ring << 16) + offset;
+    /* The play in progress fills the ring up to the request first, so that
+     * the request cuts it there and not at the last frame's end (EXP-0061). */
+    dac_release_frac(s, s->frame_ring + (offset >> 16), offset & 0xFFFFu);
     if (len == 0u) {
         dac_entry(s, DAC_PLAY, 0u, 0u, 0u, 0u, time, 0u);
         return;

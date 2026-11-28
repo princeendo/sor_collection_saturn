@@ -110,6 +110,15 @@ void md_system_step_frame(md_system_t *sys);
 int64_t md_system_frame_mclk(const md_system_t *sys);
 /* Master clocks since power-on (frame_count whole frames plus the above). */
 int64_t md_system_abs_mclk(const md_system_t *sys);
+/*
+ * A 68000 read of Z80 RAM at offset zoff (mirrored): the byte, with the
+ * driver's $1FF6 brought up to date from the DAC model first (EXP-0061).
+ */
+uint8_t md_system_zram_read(md_system_t *sys, uint32_t zoff);
+/* The 68000 takes or releases the Z80 bus ($A11100) now, or at the given
+ * master clock of this frame (for code that keeps its own time). */
+void md_system_set_busreq(md_system_t *sys, bool held);
+void md_system_set_busreq_at(md_system_t *sys, bool held, int32_t frame_mclk);
 /* Emit the DAC writes due before the end of the last completed frame. */
 size_t md_system_dac_drain(md_system_t *sys, md_dac_write_t *out, size_t cap);
 

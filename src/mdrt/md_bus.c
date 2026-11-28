@@ -124,11 +124,41 @@ static int32_t md_line_start(const md_system_t *sys) {
 
 enum { MD_YM_CLOCK_MCLK = 42, MD_YM_BUSY_CLOCKS = 32 };
 
+/* The Z80 reset line: while reset, the driver model no longer owns $1FF6. */
+static void md_z80_set_reset(md_system_t *sys, bool reset) {
+    if (reset && !sys->z80_reset) {
+        md_dac_flag_reset(&sys->dac);
+    }
+    sys->z80_reset = reset;
+}
+
+void md_system_set_busreq_at(md_system_t *sys, bool held, int32_t frame_mclk) {
+    if (held != sys->z80_busreq) {
+        /* The Z80 waits while the 68000 holds its bus (EXP-0061). */
+        md_dac_bus(&sys->dac, held,
+                   (int64_t)sys->frame_count * MD_LINES_PER_FRAME * MD_MCLK_PER_LINE + frame_mclk);
+        sys->z80_busreq = held;
+    }
+}
+
+void md_system_set_busreq(md_system_t *sys, bool held) {
+    md_system_set_busreq_at(sys, held, md_frame_mclk(sys));
+}
+
+uint8_t md_system_zram_read(md_system_t *sys, uint32_t zoff) {
+    const uint32_t z = zoff & 0x1FFFu;
+    if (z == MD_DAC_FLAG && sys->dac.flag_live) {
+        /* The driver's flag as the Z80 would have written it by now (EXP-0061). */
+        sys->zram[z] = md_dac_flag(&sys->dac, md_system_abs_mclk(sys));
+    }
+    return sys->zram[z];
+}
+
 /* Z80 area as the 68000 sees it: RAM (mirrored), YM2612 and open bus. */
 static uint8_t md_z80_area_read8(md_system_t *sys, uint32_t zoff) {
     if (zoff < 0x4000u) {
         sys->z80_ram_reads++;
-        return sys->zram[zoff & 0x1FFFu];
+        return md_system_zram_read(sys, zoff);
     }
     if (zoff < 0x6000u) {
         /* A discrete YM2612 reports status only at address 0. */
@@ -583,11 +613,11 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
         return;
     }
     if (a == 0xA11100u) {
-        sys->z80_busreq = (val & 0x01u) != 0u;
+        md_system_set_busreq(sys, (val & 0x01u) != 0u);
         return;
     }
     if (a == 0xA11200u) {
-        sys->z80_reset = (val & 0x01u) == 0u;
+        md_z80_set_reset(sys, (val & 0x01u) == 0u);
         return;
     }
     if (a >= 0xA14000u && a <= 0xA14003u) {
@@ -769,11 +799,11 @@ static void md_bus_write16_inner(void *ctx, uint32_t addr, uint16_t val) {
         return;
     }
     if (a >= 0xA11100u && a <= 0xA11101u) {
-        sys->z80_busreq = (val & 0x0100u) != 0u;
+        md_system_set_busreq(sys, (val & 0x0100u) != 0u);
         return;
     }
     if (a >= 0xA11200u && a <= 0xA11201u) {
-        sys->z80_reset = (val & 0x0100u) == 0u;
+        md_z80_set_reset(sys, (val & 0x0100u) == 0u);
         return;
     }
     if (a >= 0xA14000u && a <= 0xA14003u) {
@@ -895,6 +925,7 @@ void md_system_reset(md_system_t *sys) {
     memset(sys->io_ctrl, 0, sizeof(sys->io_ctrl));
     sys->z80_busreq = false;
     sys->z80_reset = true;
+    md_dac_flag_reset(&sys->dac);
     sys->frame_count = 0u;
     sys->z80_ram_reads = 0u;
     sys->z80_ram_writes = 0u;
