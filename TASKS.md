@@ -267,3 +267,19 @@ seen, and the first six windows ran within 2% of Mednafen's whole frame
 time (three are 89–93% speed). The last window was 65% slower with the sound
 register queue full (`RQ 2C7/2C6`): the stall after the boss that looked
 like a hang. Next: fix the sound queue stall, then Part B speed.
+
+[EXP-0065](research/experiments/EXP-0065/README.md) finds the sound queue
+stall: the sound CPU's sequencer compared an entry's time with its clock (128
+wave samples per SCSP sample, 32 bits) by a signed comparison, so an entry due
+just before the clock passed 2^31, 380 s after the sound CPU started, never
+came due and the queue stopped; each frame then waited 93 ms for room. A host
+test on the real sequencer stalls with the old program and drains with the
+fix; the parent `air` image stalls in Mednafen exactly where its clock crosses
+and not with only the sequencer changed. The sequencer now tests the sign of
+the difference; a frame waits at most 64 samples for queue space, and after a
+drop every slot is sent again. The report shows the 32-bit clock and the
+pacing counts. All Mednafen checks pass; 17 of 21 bot windows are 1–17 ticks
+faster, four 1–3 slower. The counts show the audio tearing is the lead
+steering's jumps (about one forward jump in ten frames), a separate cause
+(D3). Console image `SOR2-S1-BRAWL` (`5018b9b`) built for a rerun. Next: the
+console rerun, then Part B speed.

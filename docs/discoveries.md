@@ -719,3 +719,18 @@ RAM, `VDP2 MAPS` and the final frame's video digest are unchanged; Mednafen
 speed is 0.4–1.4% lower on the bot routes. See
 [EXP-0064](../research/experiments/EXP-0064/README.md).
 
+
+## D-057 — The sound queue stalled where the sound CPU's clock passes 2^31
+
+**Confirmed, host (68000 core) and Saturn emulator; Supported, Saturn
+hardware.** The sequencer keeps time in wave samples of its clock slot (128
+per SCSP sample) in 32 bits and tested an entry with `sub.l d5,d3; bgt.s`, a
+signed comparison of the two times rather than the sign of their difference.
+They disagree only where the clock passes 2^31 wave samples, 16,777,216 SCSP
+samples (380.4 s) after the sound CPU starts: an entry timed in the last
+32-sample clock step before it is never due again (for 761 s), and the FIFO
+queue stops behind it. Then each frame waited 4,096 samples for room. Whether
+a run stalls depends on its length and on where a frame's write time falls,
+so only some images stalled. The test is now `neg.l d3; bmi.s`; the SH-2
+waits at most 64 samples a frame and resends every slot after a drop. See
+[EXP-0065](../research/experiments/EXP-0065/README.md).

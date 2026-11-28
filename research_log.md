@@ -779,3 +779,25 @@ routes, none on the default route. The parent's `air` boss windows were a
 sound queue stall, not game cost. SoR1's exact-timing budget 5,850 to fit.
 pytest 278. Console image `SOR2-S1-BRAWL` built for milestone 1.
 
+
+## 2026-11-28 — SESSION-0065
+
+Sound queue stall ([EXP-0065](research/experiments/EXP-0065/README.md)). The
+sequencer's due test was `sub.l d5,d3; bgt.s`: a signed comparison, wrong only
+where the wave-sample clock passes 2^31 (380.4 s), where an entry queued in the
+last 32-sample step never comes due. Host test (real 68000 program, clock and
+timeline moved on by 255 x 65,536 samples): old program stalls at `178/200`,
+control (entry after the crossing) drains, fixed program drains. Mednafen:
+`bc4771a`'s `air` image rebuilt reproduces `RQ 0E5/0E4`, 24,926 and 32,004
+ticks exactly; with only the sequencer changed it ends `RQ 156/156`, window 7
+at 3,327, earlier windows identical; the crossing falls about 845 frames into
+window 7, and the rest of the window's mean gives 31,850 ticks a stalled frame
+(window 8: 32,004). Fix: `neg.l d3; bmi.s`. SH-2: at most 64 samples' wait a
+frame, drops counted, `seq_resend` after a drop. A first version restored slot
+copies on a drop through the write path and cost 4–23 ticks a frame; the
+sequencer change alone costs nothing (`brawl` identical to `8091193`). Report:
+`CLK`, `QUEUE WAIT/DROP`, `DAC JUMP +/- UNDER`, REGION/CHECKS/ALL OK on one row.
+Four images: all checks, maps, no waits or drops; `air` crossed 2^31 cleanly.
+DAC forward jumps about one in ten frames on the bot routes, 159 underruns even
+on the default route: tearing is the lead steering, left for D3. pytest 278.
+Console image `build/hardware-sor2-5018b9b/SOR2-S1-BRAWL`.
