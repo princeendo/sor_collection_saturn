@@ -1,11 +1,11 @@
-# EXP-0054 — The second game's DAC samples: banked ROM samples, the Z80's own YM writes, and the SCSP DSP
+# EXP-0054 — The second game's DAC samples: banked ROM samples, the Z80's own YM writes, and two writers over the cache
 
 2026-11-27, after [EXP-0053](../EXP-0053/README.md), where the console playtest
 of `SOR2-PLAY` had no drums, voices or death cries. **Confirmed, Host** for
 the driver layout, the model and the Saturn sound path on the real request
 stream; **Confirmed, Saturn emulator (Mednafen 1.32.1)** that the samples
-now sound for every request type except `$8B` and `$8C`, which are
-**Supported** only; **Unknown** on hardware.
+sound and the cache holds the ROM's bytes at the end of the route;
+**Unknown** on hardware.
 
 ## Root causes (Confirmed, Host)
 
@@ -65,8 +65,8 @@ model leaves out (about 1% of a period; not measured).
   so a banked sample may end at its bank's end (offset `$8000`).
 - `saturn/port/saturn_sound.c`: requests use `md_dac_lookup` with the
   cartridge and apply the driver's `$2B`/`$B6` writes. The bench report's
-  `DQ` line adds `DSP rrrr/n`: register `0x402` and the number of non-empty
-  DSP program steps found at start.
+  report adds `CACHE BAD n AT x`: cached bytes that differ from the ROM at
+  the end of the route (see the horn, below).
 
 ## Host checks (Confirmed, Host)
 
@@ -126,15 +126,55 @@ with it. Analysis in `analysis/` (numpy from the uv cache:
   +0.02 (one play).
 
 So drums, voices and cries now sound (Confirmed, Saturn emulator). The
-pitched kit `$8A`–`$8D` (one sample at delays 1, 3, 5, 7; bank 0 offsets
-`$0064`–`$0A2F`, sound RAM `0x20064`–`0x20A2F`) is the open part: `$8D` sounds
-only with the DSP cleared, `$8B`/`$8C` do not show. Hypothesis: the BIOS DSP
-program writes its ring buffer over the start of the cache at `0x20000`; the
-evidence is the inherited program and `$8D`'s change, not a reading of the
-ring buffer address. The analysis is noisy under the music (single plays,
-and timeline nudges every frame).
+weak results for `$8A`–`$8D` and the change between runs were the cache
+being overwritten, found next.
 
-Listening clips (local, untracked): `local/mdrt/exp54/sor2-{before,after}-fix{,-street}.wav`.
+## The horn: two writers over the cache (Confirmed, Host and Saturn emulator)
+
+Colin heard a horn-like sound 2 s into the street clips. It is a 197 Hz
+sawtooth (harmonics 393, 590 Hz) where the Genesis Plus GX reference
+(`local/genesis/step_core --audio`, rebuilt from `tools/genesis/step_core.c`;
+`--dump-state` per frame shows the Z80 playing index `$14` = `$95` at frames
+2,328 and 3,408, as the model) has the `$95` sample at about 355 Hz. DPCM
+decoded from zero bytes gives such a sawtooth. The first `$95` (frame 2,328)
+sounded right on the Saturn; the second did not.
+
+A bench report check of every uploaded chunk against the ROM
+(`ym_scsp_dac_cache_check`) showed `CACHE BAD 11768 AT 20000`: all of slot 0
+(bank `$060000`) wrong, slots 1 and 2 right; uploads read back right at
+once; the region first went bad at frame 2,899–3,015 and then held what
+sound RAM held before the upload (boot-time BIOS text "DSP - 3 Band
+Ana…", or a test pattern written at start). Two causes:
+
+1. **The ring wrap's zero count.** On the host, the sound CPU program run
+   over the game's real requests from boot (`analysis/long68.c`, with
+   stray-write logging) wrote 114,688 bytes above the ring from SCSP sample
+   1,158,533, at `wrap_copy` (PC `$08D6`). When the ring pointer ends a pass
+   exactly at the ring's end, the spill count is 0; `subq.w #1` makes it
+   `$FFFF` and `dbra` copies 65,536 bytes from `0x17000` down by 4 KiB, over
+   `0x16000`–`0x26FFF`. The bug dates from EXP-0033 (before the cache it
+   only put about 93 ms of stray data into the ring now and then). Fixed: a
+   zero count copies nothing. A separate overrun of the ring fill on long
+   idle gaps (9,000–20,000 samples) was also fixed: gaps of 128 samples or
+   more go through a fill that wraps (`fill_n`), and `fill_to` uses it. The
+   busiest synthetic sample's sound CPU cost is at most 83,184 cycles a
+   frame (76,566 before) of 188,160. Tests: `test_wrap_at_ring_end` and
+   `test_player_long_gap_stays_in_ring` fail on the old program and pass.
+2. **The BIOS DSP program.** With the wrap fixed and the DSP program clear
+   removed, `CACHE BAD 2806 AT 36C00` (slot 2); with the clear, `CACHE BAD 0`.
+   The program the BIOS leaves (100 steps) writes its ring buffer from about
+   `0x30000`. Register `0x402` reads 0 in Mednafen, so its exact range is
+   not known. Moving the ring buffer to `0x7C000` changed nothing measurable
+   and was dropped.
+
+Final image (BIN `87b6cb83…`): `CACHE BAD 0`, `CHECKS 900 ALL OK`, digests
+unchanged, street 2624 + 296 ticks (full cache). At the horn's place the
+fixed build has 363–380 Hz (RMS 2,532) where the reference has 343–363 Hz
+(RMS 2,663). Banked samples play about 5% high: the reference prefers
+0.93–0.96× speed on 11 banked plays, while local samples match at 1.0×
+(Supported): the Z80's 68000-bus waits on ROM-window reads, not modelled.
+Clips: `local/mdrt/exp54/sor2-fixed2{,-street}.wav`,
+`sor2-reference-gpgx-street.wav`.
 
 ## YM2612 LFO (Confirmed, Host; Saturn emulator for no regression)
 
@@ -159,6 +199,5 @@ and rate sound right is not measured.
 
 ## Next
 
-- Listen to the clips and the console; if `$8B`/`$8C` are still missing,
-  move the bank cache above `0x40000` or read the DSP ring buffer address,
-  one change at a time.
+- Listen on the console.
+- Model the ROM-window read waits (about 5% on banked samples).

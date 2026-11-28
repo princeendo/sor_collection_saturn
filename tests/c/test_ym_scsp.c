@@ -670,6 +670,12 @@ static void test_player_matches_md_dac(void)
         plays++;
     }
     assert(plays >= 5u && k == n_writes && r == g_ref_log_count);
+    /* The cache holds the ROM's bytes; a changed byte is found. */
+    uint32_t first;
+    assert(ym_scsp_dac_cache_check(&s, g_rom, sizeof(g_rom), &first) == 0u);
+    g_ram[0x20000u + 0x400u] ^= 0xFFu;
+    assert(ym_scsp_dac_cache_check(&s, g_rom, sizeof(g_rom), &first) == 1u && first == 0x20400u);
+    g_ram[0x20000u + 0x400u] ^= 0xFFu;
     printf("DAC player: %u plays, %zu writes match md_dac (%u off by 2 samples)\n", plays, n,
         off_by_two);
 }
@@ -716,6 +722,10 @@ static uint32_t snd_read32(void *ctx, uint32_t addr)
     return ((uint32_t)snd_read16(ctx, addr) << 16) | snd_read16(ctx, addr + 2u);
 }
 
+/* 68000 writes above the DAC ring's spill area (0x18000) in sound RAM:
+ * none belong there (the banked sample cache starts at 0x20000). */
+static uint32_t g_stray_writes;
+
 static void snd_write16(void *ctx, uint32_t addr, uint16_t value)
 {
     (void)ctx;
@@ -732,12 +742,14 @@ static void snd_write16(void *ctx, uint32_t addr, uint16_t value)
         return;
     }
     assert(addr + 1u < sizeof(g_ram));
+    g_stray_writes += addr >= 0x18000u && addr < 0x80000u;
     put_be16(addr, value);
 }
 
 static void snd_write8(void *ctx, uint32_t addr, uint8_t value)
 {
     (void)ctx;
+    g_stray_writes += addr >= 0x18000u && addr < 0x80000u;
     assert(addr < sizeof(g_ram));
     g_ram[addr] = value;
 }
@@ -906,8 +918,8 @@ static void test_player_keeps_up_on_68000(void)
     assert(worst < 188160u / 2u);
 }
 
-/* A DSP program left running (by the BIOS) would write its ring buffer
- * into sound RAM over the banked sample cache: init clears it (EXP-0054). */
+/* The DSP program the BIOS leaves running writes into sound RAM over the
+ * banked sample cache: init clears it (EXP-0054). */
 static void test_init_clears_dsp_program(void)
 {
     static ym_scsp_t s;
@@ -952,9 +964,84 @@ static void test_lfo(void)
     }
 }
 
+/*
+ * A long stall with the DAC idle (no frames while the SCSP runs on, as at
+ * boot or loading) once made the sound CPU fill run on through sound RAM,
+ * over the banked sample cache (EXP-0054).
+ */
+static void test_player_long_gap_stays_in_ring(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&s, &io);
+    const m68k_bus_t bus = { snd_read8, snd_read16, snd_read32, snd_write8, snd_write16,
+        snd_write32, NULL, NULL, NULL, NULL, NULL, 0u, NULL, NULL };
+    m68k_init(&g_cpu, &bus);
+    m68k_reset(&g_cpu);
+    g_cpu_start = (uint32_t)g_cpu.cycles;
+    cpu_run_samples(16u);
+    g_stray_writes = 0u;
+    uint32_t ym_end = 0u;
+    for (unsigned f = 1; f <= 60u; f++) {
+        cpu_run_samples(f == 20u ? 20000u : 735u);
+        ym_end += 889u;
+        ym_scsp_flush(&s, ym_end);
+    }
+    cpu_run_samples(3000u);
+    assert(g_stray_writes == 0u);
+    assert(be16(DAC_READ) == be16(DAC_WRITE));
+}
+
+/*
+ * The sound CPU's wrap routine with the ring pointer exactly at the ring's
+ * end: nothing to copy (EXP-0054: a zero count made dbra copy 65,536 bytes,
+ * over the banked sample cache). Called directly on the 68000 core.
+ */
+static void test_wrap_at_ring_end(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&s, &io);
+    /* cmpa.l #$17000,a6: the routine's first instruction, once in the program. */
+    static const uint8_t k_wrap[6] = { 0xBD, 0xFC, 0x00, 0x01, 0x70, 0x00 };
+    uint32_t wrap = 0u;
+    unsigned found = 0u;
+    for (uint32_t at = 0x400u; at + 6u < 0x1000u; at += 2u) {
+        if (memcmp(g_ram + at, k_wrap, sizeof(k_wrap)) == 0) {
+            wrap = at;
+            found++;
+        }
+    }
+    assert(found == 1u);
+    const uint32_t halt = ((uint32_t)be16(8u) << 16) | be16(10u); /* every other vector */
+    const m68k_bus_t bus = { snd_read8, snd_read16, snd_read32, snd_write8, snd_write16,
+        snd_write32, NULL, NULL, NULL, NULL, NULL, 0u, NULL, NULL };
+    m68k_init(&g_cpu, &bus);
+    m68k_reset(&g_cpu);
+    g_cpu_start = (uint32_t)g_cpu.cycles;
+    g_cpu.a[6] = 0x17000u;
+    g_cpu.a[7] -= 4u;
+    put_be16(g_cpu.a[7], (uint16_t)(halt >> 16));
+    put_be16(g_cpu.a[7] + 2u, (uint16_t)halt);
+    g_cpu.pc = wrap;
+    g_stray_writes = 0u;
+    for (unsigned i = 0; i < 1000u && g_cpu.pc != halt; i++) {
+        m68k_step(&g_cpu);
+        assert(!g_cpu.faulted);
+    }
+    assert(g_cpu.pc == halt);
+    assert(g_stray_writes == 0u && g_cpu.a[6] == 0x16000u);
+}
+
 int main(void)
 {
     test_init_clears_dsp_program();
+    test_wrap_at_ring_end();
+    test_player_long_gap_stays_in_ring();
     test_lfo();
     test_dac_lead_is_paced_by_the_sequencer_clock();
     test_dac_drift_is_steered_gradually();

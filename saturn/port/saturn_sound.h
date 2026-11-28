@@ -20,7 +20,11 @@
  * saturn_sound_status reads the sequencer's running word, time and queue
  * positions.
  */
-enum { SATURN_SOUND_STATUS_WORDS = 8 };
+enum { SATURN_SOUND_STATUS_WORDS = 6 };
+
+/* Banked sample cache bytes that differ from the ROM, and the first offset
+ * (EXP-0054). */
+uint32_t saturn_sound_cache_check(const md_system_t *sys, uint32_t *first);
 
 unsigned saturn_sound_start(void);
 void saturn_sound_connect(md_system_t *sys);

@@ -68,6 +68,7 @@ DAC_RING = 0x16000  # 4 KiB ring, then 4 KiB a pass may run into
 DAC_RING_END = 0x17000
 STATE = 0x0F40
 DAC_WRITES = 32  # decoded writes per release pass
+SPILL_GAP = 128  # longest gap between writes filled without wrapping
 DAC_WRITE, DAC_READ, LOOPS = 8, 10, 12  # control block offsets
 # DAC player state, words unless noted (byte values in the low byte). While
 # a sample plays, the next write is decoded ahead: VALUE, PATH (x8) and TIME
@@ -134,10 +135,21 @@ def _emit(step: int) -> list[tuple]:
         ("b", 0x67, f"{t}_held"),  # beq.s   held
         ("b", 0x6B, f"{t}_held"),  # bmi.s   held
         ("w", 0x3A40),  # movea.w d0,a5
+        # Gaps under SPILL_GAP samples spill past the ring's end, at most
+        # 32 x 127 bytes a pass, which save wraps; longer ones (timeline
+        # jumps) go through fill_n (EXP-0054).
+        ("w", 0x0C42, SPILL_GAP),  # cmpi.w  #SPILL_GAP,d2
+        ("b", 0x64, f"{t}_long"),  # bcc.s   long
         ("w", 0x5342),  # subq.w  #1,d2
         ("label", f"{t}_fill"),
         ("w", 0x1CC3),  # move.b  d3,(a6)+   (may run past the ring's end)
         ("dbra", 2, f"{t}_fill"),  # dbra    d2,fill
+        ("b", 0x60, f"{t}_held"),  # bra.s   held
+        ("label", f"{t}_long"),
+        ("w", 0x48E7, 0x00C0),  # movem.l a0-a1,-(sp)
+        ("bw", 0x61, "wrap"),  # bsr.w   wrap       (any spill first)
+        ("w", 0x4CDF, 0x0300),  # movem.l (sp)+,a0-a1
+        ("bw", 0x61, "fill_n"),  # bsr.w   fill_n
         ("label", f"{t}_held"),
         ("w", 0x1604),  # move.b  d4,d3
         ("w", 0x0A03, 0x0080),  # eori.b  #$80,d3
@@ -459,45 +471,69 @@ PROGRAM: list[tuple] = [
     ("w", 0x90AC, BASE),  # sub.l   BASE(a4),d0
     ("w", 0x3940, POS),  # move.w  d0,POS(a4)
     ("w", 0x394D, FILLED),  # move.w  a5,FILLED(a4)
+    # wrap: bytes written past the ring's end go to its start. Uses d0, a0, a1.
+    # Exactly at the end there is nothing to copy (EXP-0054: a zero count
+    # made dbra copy 65,536 bytes, over the banked sample cache).
+    ("label", "wrap"),
     ("w", 0xBDFC, DAC_RING_END >> 16, DAC_RING_END & 0xFFFF),  # cmpa.l  #RING_END,a6
     ("b", 0x65, "save_done"),  # bcs.s   save_done
     ("w", 0x200E),  # move.l  a6,d0
     ("w", 0x0480, DAC_RING_END >> 16, DAC_RING_END & 0xFFFF),  # subi.l  #RING_END,d0
+    ("b", 0x67, "wrap_none"),  # beq.s   wrap_none
     ("w", 0x5340),  # subq.w  #1,d0
     ("w", 0x207C, DAC_RING_END >> 16, DAC_RING_END & 0xFFFF),  # movea.l #RING_END,a0
     ("w", 0x227C, DAC_RING >> 16, DAC_RING & 0xFFFF),  # movea.l #RING,a1
     ("label", "wrap_copy"),
     ("w", 0x12D8),  # move.b  (a0)+,(a1)+
     ("dbra", 0, "wrap_copy"),  # dbra    d0,wrap_copy
+    ("label", "wrap_none"),
     ("w", 0x9CFC, DAC_RING_END - DAC_RING),  # suba.w  #$1000,a6
     ("label", "save_done"),
     ("w", 0x4E75),  # rts
     # fill_to: fill the ring with the held value up to sample d0.w.
     ("label", "fill_to"),
-    ("w", 0x3200),  # move.w  d0,d1
-    ("w", 0x926C, FILLED),  # sub.w   FILLED(a4),d1
+    ("w", 0x3400),  # move.w  d0,d2
+    ("w", 0x946C, FILLED),  # sub.w   FILLED(a4),d2
     ("b", 0x67, "fill_done"),  # beq.s   fill_done
     ("b", 0x6B, "fill_done"),  # bmi.s   fill_done
     ("w", 0x3940, FILLED),  # move.w  d0,FILLED(a4)
-    ("w", 0x142C, HELD + 1),  # move.b  HELD+1(a4),d2
+    ("w", 0x2F03),  # move.l  d3,-(sp)
+    ("w", 0x162C, HELD + 1),  # move.b  HELD+1(a4),d3
+    ("bw", 0x61, "fill_n"),  # bsr.w   fill_n
+    ("w", 0x261F),  # move.l  (sp)+,d3
+    ("label", "fill_done"),
+    ("w", 0x4E75),  # rts
+    # fill_n: d2 (1 or more) bytes of d3 from a6 (below the ring's end),
+    # wrapping at the end; a gap of a whole ring or more fills all of it
+    # (EXP-0054: a longer gap used to run on through sound RAM). Uses d0.
+    ("label", "fill_n"),
     ("w", 0x203C, DAC_RING_END >> 16, DAC_RING_END & 0xFFFF),  # move.l  #RING_END,d0
     ("w", 0x908E),  # sub.l   a6,d0      (room before the ring's end)
-    ("w", 0xB240),  # cmp.w   d0,d1
-    ("b", 0x65, "fill_inner"),  # bcs.s   fill_inner
-    ("w", 0x9240),  # sub.w   d0,d1      (left after wrapping)
+    ("w", 0xB440),  # cmp.w   d0,d2
+    ("b", 0x65, "fill_n_short"),  # bcs.s   fill_n_short
+    ("w", 0x9440),  # sub.w   d0,d2      (left after the end)
     ("w", 0x5340),  # subq.w  #1,d0
-    ("label", "fill_to_end"),
-    ("w", 0x1CC2),  # move.b  d2,(a6)+
-    ("dbra", 0, "fill_to_end"),  # dbra    d0,fill_to_end
+    ("label", "fill_n_end"),
+    ("w", 0x1CC3),  # move.b  d3,(a6)+
+    ("dbra", 0, "fill_n_end"),  # dbra    d0,fill_n_end
     ("w", 0x2C7C, DAC_RING >> 16, DAC_RING & 0xFFFF),  # movea.l #RING,a6
-    ("w", 0x4A41),  # tst.w   d1
-    ("b", 0x67, "fill_done"),  # beq.s   fill_done
-    ("label", "fill_inner"),
-    ("w", 0x5341),  # subq.w  #1,d1
-    ("label", "fill_loop"),
-    ("w", 0x1CC2),  # move.b  d2,(a6)+
-    ("dbra", 1, "fill_loop"),  # dbra    d1,fill_loop
-    ("label", "fill_done"),
+    ("w", 0x0C42, DAC_RING_END - DAC_RING),  # cmpi.w  #$1000,d2
+    ("b", 0x65, "fill_n_rest"),  # bcs.s   fill_n_rest
+    ("w", 0x303C, DAC_RING_END - DAC_RING - 1),  # move.w  #$0FFF,d0
+    ("label", "fill_n_all"),
+    ("w", 0x1CC3),  # move.b  d3,(a6)+
+    ("dbra", 0, "fill_n_all"),  # dbra    d0,fill_n_all
+    ("w", 0x2C7C, DAC_RING >> 16, DAC_RING & 0xFFFF),  # movea.l #RING,a6
+    ("w", 0x0242, DAC_RING_END - DAC_RING - 1),  # andi.w  #$0FFF,d2
+    ("label", "fill_n_rest"),
+    ("w", 0x4A42),  # tst.w   d2
+    ("b", 0x67, "fill_n_done"),  # beq.s   fill_n_done
+    ("label", "fill_n_short"),
+    ("w", 0x5342),  # subq.w  #1,d2
+    ("label", "fill_n_loop"),
+    ("w", 0x1CC3),  # move.b  d3,(a6)+
+    ("dbra", 2, "fill_n_loop"),  # dbra    d2,fill_n_loop
+    ("label", "fill_n_done"),
     ("w", 0x4E75),  # rts
     ("label", "lut_data"),
     ("w", *[(LUT[i] << 8) | LUT[i + 1] for i in range(0, len(LUT), 2)]),

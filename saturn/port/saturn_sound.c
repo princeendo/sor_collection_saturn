@@ -24,10 +24,6 @@ ym_samples_in(uint32_t mclk)
 }
 
 static ym_scsp_t s_ym;
-/* The DSP as the port found it: ring buffer register (0x402) and the number
- * of nonzero program steps (EXP-0054). */
-static uint16_t s_dsp_ring;
-static uint16_t s_dsp_steps;
 /* YM2612 samples elapsed at the start of the next frame, and the remainder
  * in master clocks, so frames alternate 888 and 889 samples exactly. */
 static uint32_t s_ym_sample;
@@ -128,15 +124,6 @@ saturn_sound_start(void)
 {
     const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample,
         NULL, (volatile uint8_t *)SOUND_RAM };
-    s_dsp_ring = MEMORY_READ(16, SCSP_REGS + 0x402u);
-    s_dsp_steps = 0u;
-    for (uint32_t step = 0; step < 128u; step++) {
-        uint16_t any = 0u;
-        for (uint32_t w = 0; w < 4u; w++) {
-            any |= MEMORY_READ(16, SCSP_REGS + 0x800u + step * 8u + w * 2u);
-        }
-        s_dsp_steps += any != 0u ? 1u : 0u;
-    }
     for (unsigned tries = 1; tries <= START_TRIES; tries++) {
         smpc_smc_sndoff_call();
         ym_scsp_init(&s_ym, &io);
@@ -177,13 +164,18 @@ saturn_sound_status(uint16_t out[SATURN_SOUND_STATUS_WORDS])
 {
     /* Running word, published time, register queue read and write, DAC
      * queue read and write (sound RAM 0x0F06, 0x0F04, 0x0F02, 0x0F00,
-     * 0x0F0A, 0x0F08), then the DSP as found at start. */
-    static const uint16_t k_at[6] = { 0x0F06, 0x0F04, 0x0F02, 0x0F00, 0x0F0A, 0x0F08 };
-    for (unsigned i = 0; i < 6u; i++) {
+     * 0x0F0A, 0x0F08). */
+    static const uint16_t k_at[SATURN_SOUND_STATUS_WORDS] = { 0x0F06, 0x0F04, 0x0F02, 0x0F00,
+        0x0F0A, 0x0F08 };
+    for (unsigned i = 0; i < SATURN_SOUND_STATUS_WORDS; i++) {
         out[i] = MEMORY_READ(16, SOUND_RAM + k_at[i]);
     }
-    out[6] = s_dsp_ring;
-    out[7] = s_dsp_steps;
+}
+
+uint32_t
+saturn_sound_cache_check(const md_system_t *sys, uint32_t *first)
+{
+    return ym_scsp_dac_cache_check(&s_ym, sys->rom, sys->rom_size, first);
 }
 
 void

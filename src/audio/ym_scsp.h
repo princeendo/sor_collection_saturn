@@ -170,6 +170,15 @@ void ym_scsp_at(ym_scsp_t *s, uint32_t ym_sample);
  * YM2612 sample count at the end of the frame. */
 void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end);
 
+/*
+ * Compare the banked sample cache with the ROM (EXP-0054): every chunk sent
+ * is read back from sound RAM. `rom` is the cartridge. Returns the number of
+ * differing bytes and sets *first to the sound RAM offset of the first.
+ */
+uint32_t ym_scsp_dac_cache_check(const ym_scsp_t *s, const uint8_t *rom, uint32_t rom_size,
+    uint32_t *first);
+
+
 /* Conversions, exposed for tests. */
 /* SCSP OCT (signed, -8..7) and FNS for a YM phase step on the sine loop. */
 void ym_scsp_pitch(uint32_t phase_step, int *oct, unsigned *fns);

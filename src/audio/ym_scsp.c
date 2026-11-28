@@ -555,9 +555,9 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
     }
     s->io.reg16(s->io.ctx, MASTER_CONTROL, 0x020Fu); /* 4 Mbit RAM, master volume 15 */
     /*
-     * No DSP program: one left running (by the BIOS) keeps writing its ring
-     * buffer into sound RAM, over the banked sample cache (EXP-0054). An
-     * all-zero step writes nothing.
+     * No DSP program: the one the BIOS leaves running writes its ring buffer
+     * into sound RAM from 0x30000, over the banked sample cache (EXP-0054).
+     * An all-zero step writes nothing.
      */
     for (unsigned i = 0; i < DSP_MPRO_WORDS; i++) {
         s->io.reg16(s->io.ctx, DSP_MPRO + 2u * i, 0u);
@@ -909,6 +909,40 @@ void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *data, ui
         }
     }
     dac_entry(s, DAC_PLAY, 1u, (uint16_t)from, (uint16_t)to, delay, time, image);
+}
+
+uint32_t ym_scsp_dac_cache_check(const ym_scsp_t *s, const uint8_t *rom, uint32_t rom_size,
+    uint32_t *first)
+{
+    uint32_t bad = 0u;
+    *first = 0u;
+    for (unsigned slot = 0; slot < YM_SCSP_DAC_BANKS; slot++) {
+        if (s->bank_tag[slot] == 0u) {
+            continue;
+        }
+        const uint32_t bank = s->bank_tag[slot] - 1u;
+        const uint32_t image = SEQ_DAC_BANKS + slot * (uint32_t)YM_SCSP_BANK;
+        for (uint32_t c = 0; c < YM_SCSP_BANK / YM_SCSP_BANK_CHUNK; c++) {
+            if ((s->bank_sent[slot][c >> 3] & (1u << (c & 7u))) == 0u) {
+                continue;
+            }
+            for (uint32_t i = 0; i < YM_SCSP_BANK_CHUNK; i += 2u) {
+                const uint32_t at = c * YM_SCSP_BANK_CHUNK + i;
+                if (bank + at + 1u >= rom_size) {
+                    break;
+                }
+                const uint16_t want = (uint16_t)((rom[bank + at] << 8) | rom[bank + at + 1u]);
+                const uint16_t got = s->io.ram_read16(s->io.ctx, image + at);
+                if (got != want) {
+                    if (bad == 0u) {
+                        *first = image + at;
+                    }
+                    bad += (uint32_t)((got >> 8) != (want >> 8)) + (uint32_t)((got & 0xFFu) != (want & 0xFFu));
+                }
+            }
+        }
+    }
+    return bad;
 }
 
 void ym_scsp_at(ym_scsp_t *s, uint32_t ym_sample)

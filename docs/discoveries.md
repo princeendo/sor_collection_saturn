@@ -587,7 +587,9 @@ and a loop that steps the 32 KiB ROM window by the per-bank sample counts at
 Its 68000 never writes YM `$2B = $80`: the Z80 does on every request, and
 sets `$B6 = $C0` for requests `$86` up. The model now finds the layout in the
 driver's code, the Saturn caches banked samples in sound RAM from `0x20000`,
-and the port applies the driver's own YM writes. The port also inherits a
-100-step SCSP DSP program from the BIOS, which it now clears. Drums, voices
-and death cries sound in Mednafen; the pitched kit `$8B`/`$8C` is not yet
-shown to. See [EXP-0054](../research/experiments/EXP-0054/README.md).
+and the port applies the driver's own YM writes. Two writers spoiled the cache until fixed: the sound CPU's
+ring wrap copied 65,536 bytes when its spill count was 0 (a bug since
+EXP-0033), and the 100-step SCSP DSP program the BIOS leaves running writes
+its ring buffer from about `0x30000` (now cleared). Mednafen: drums, voices
+and death cries sound and the cache matches the ROM; banked samples play
+about 5% high (the Z80's ROM-window waits, not modelled). See [EXP-0054](../research/experiments/EXP-0054/README.md).
