@@ -127,3 +127,15 @@ The free-play image booted in Mednafen to the opening.
   `$013DAA`, `$0165B2`, `$00BD06`, and `nat_tail` paths) still run 68000
   code inside the outer call when they hand back; a frame wait there would
   stop the CPU as before.
+
+## Console images
+
+Built at `6f19af1` into the ignored `build/hardware-sor2-6f19af1/`:
+
+| Folder | Build | MODE1/2352 BIN SHA-256 |
+| --- | --- | --- |
+| `SOR2-BOSS` | this route, as timed above (new profile) | `9c85eecfb9878a88431a6851db73ad4ae0a270f85802c12f8cfb2fa0c389e93e` |
+| `SOR2-PLAY4` | free play with the hand-off and the new profile | `674efcc3c58be8a4f2e959564416f96132c5b59b8cd84ec8ca6c3af1e579d556` |
+
+`SOR2-BOSS` plays 28,740 frames (about eight minutes) and should end with
+`CHECKS 2874 ALL OK`, WRAM `9C44C93D` and VDP2 maps `8DE6568E`.
