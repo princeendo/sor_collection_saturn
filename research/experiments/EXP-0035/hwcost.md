@@ -4,8 +4,8 @@ This section belongs in the EXP-0035 record. It covers the standalone
 `HW-COST` image, which measures what the master SH-2 pays to fetch code,
 read and write data, and store to the B-bus. The same BIN ran in Mednafen
 1.32.1 in its default cache mode, in Mednafen with full cache emulation
-(`-ss.dbg_cem full`), and in Emir 0.4.0. The console column is left empty
-for the hardware session.
+(`-ss.dbg_cem full`), and in Emir 0.4.0. The console column comes from
+the same BIN on the console (2026-11-28, see "Console").
 
 The port runs 1.4–1.7 times slower on the console than Mednafen's default
 timing predicts ([EXP-0034](../EXP-0034/README.md)).
@@ -145,10 +145,8 @@ The `hwcost_cal` routine as linked (`saturn-hwcost.dis`):
 `CAL LOOP` should read 4.00 if `dt` takes 1 cycle and a taken `bf` 3,
 with the loop's line in the cache. Both emulators' instruction tables give
 those figures ([EXP-0039](../EXP-0039/README.md) cites Ymir's `BT` taken
-= 3), and all three runs read 4.00. The SH-1/SH-2 programming manual's
-execution-state table was not read in this session (the copies found
-online could not be rendered here). The console's figure is **Supported**,
-not confirmed, until the hardware column is filled.
+= 3), and all three runs read 4.00. The console reads 4.00 too
+(**Confirmed, Console**).
 
 ## Build and run
 
@@ -225,35 +223,36 @@ against the screen 2 ticks by recomputing it.
 ## Results
 
 SH-2 cycles per unit. Evidence tier **Saturn emulator** for the three
-emulator columns: **Confirmed** for this BIN and these settings. All
-three show the state line `TV 0000 0000 ED 0000 0000 SN 07 SS 03`.
+emulator columns and **Console** for the last: **Confirmed** for this BIN
+and these settings. All four show the state line `TV 0000 0000 ED 0000
+0000 SN 07 SS 03`.
 
 | Row | Mednafen default | Mednafen full | Emir | Console |
 | --- | ---: | ---: | ---: | ---: |
-| `CAL LOOP` | 4.00 | 4.00 | 4.00 | |
-| `CODE HOT` | 1.00 | 1.00 | 1.00 | |
-| `CODE HI` | 1.00 | 1.88 | 1.00 | |
-| `CODE HI CT` | 1.00 | 4.50 | 1.00 | |
-| `CODE LO` | 1.00 | 8.00 | 1.00 | |
-| `CODE LO CT` | 1.00 | 8.00 | 1.00 | |
-| `RD HI SEQ` | 3.00 | 3.01 | 1.25 | |
-| `RD HI HOT` | 1.50 | 1.50 | 1.00 | |
-| `RD LO SEQ` | 15.25 | 15.26 | 1.75 | |
-| `RD LO HOT` | 1.50 | 1.50 | 1.00 | |
-| `RD HI CT` | 8.00 | 8.00 | 2.00 | |
-| `RD LO CT` | 15.00 | 15.00 | 4.00 | |
-| `WR32 HI SEQ` | 3.75 | 3.75 | 2.00 | |
-| `WR32 HI HOT` | 3.75 | 3.75 | 2.00 | |
-| `WR32 LO SEQ` | 13.69 | 13.69 | 4.00 | |
-| `WR32 LO HOT` | 13.66 | 13.66 | 4.00 | |
-| `WR8 HI SEQ` | 3.75 | 3.75 | 2.00 | |
-| `WR8 LO SEQ` | 6.69 | 6.69 | 2.00 | |
-| `WR VDP2` | 4.69 | 4.69 | 2.00 | |
-| `WR VDP1` | 10.68 | 10.68 | 2.00 | |
-| `WR SND` | 18.68 | 18.68 | 2.00 | |
-| `MIX NORM` | 1.06 | 1.94 | 1.00 | |
-| `MIX OD` | 1.50 | 2.38 | 1.06 | |
-| `MIX ID` | 1.06 | 4.56 | 1.00 | |
+| `CAL LOOP` | 4.00 | 4.00 | 4.00 | 4.00 |
+| `CODE HOT` | 1.00 | 1.00 | 1.00 | 1.00 |
+| `CODE HI` | 1.00 | 1.88 | 1.00 | 1.93 |
+| `CODE HI CT` | 1.00 | 4.50 | 1.00 | 4.60 |
+| `CODE LO` | 1.00 | 8.00 | 1.00 | 8.01 |
+| `CODE LO CT` | 1.00 | 8.00 | 1.00 | 8.27 |
+| `RD HI SEQ` | 3.00 | 3.01 | 1.25 | 3.29 |
+| `RD HI HOT` | 1.50 | 1.50 | 1.00 | 1.50 |
+| `RD LO SEQ` | 15.25 | 15.26 | 1.75 | 15.71 |
+| `RD LO HOT` | 1.50 | 1.50 | 1.00 | 1.50 |
+| `RD HI CT` | 8.00 | 8.00 | 2.00 | 8.16 |
+| `RD LO CT` | 15.00 | 15.00 | 4.00 | 15.46 |
+| `WR32 HI SEQ` | 3.75 | 3.75 | 2.00 | 3.81 |
+| `WR32 HI HOT` | 3.75 | 3.75 | 2.00 | 3.80 |
+| `WR32 LO SEQ` | 13.69 | 13.69 | 4.00 | 14.33 |
+| `WR32 LO HOT` | 13.66 | 13.66 | 4.00 | 14.29 |
+| `WR8 HI SEQ` | 3.75 | 3.75 | 2.00 | 3.80 |
+| `WR8 LO SEQ` | 6.69 | 6.69 | 2.00 | 7.01 |
+| `WR VDP2` | 4.69 | 4.69 | 2.00 | 5.15 |
+| `WR VDP1` | 10.68 | 10.68 | 2.00 | 10.81 |
+| `WR SND` | 18.68 | 18.68 | 2.00 | 18.72 |
+| `MIX NORM` | 1.06 | 1.94 | 1.00 | 1.95 |
+| `MIX OD` | 1.50 | 2.38 | 1.06 | 2.40 |
+| `MIX ID` | 1.06 | 4.56 | 1.00 | 4.67 |
 
 No row showed `OVF` or `NEG`. `CODE HOT` is below `CODE HI` only in
 Mednafen full; in the other two configurations both read 1.00, because
@@ -261,32 +260,32 @@ neither charges for instruction fetch.
 
 Screen 2/2 (FRT ticks: row, empty, largest chunk):
 
-| Row | Mednafen default | Mednafen full | Emir |
-| --- | --- | --- | --- |
-| `CAL LOOP` | 50020 / 20 / 12505 | 50023 / 23 / 12508 | 50014 / 16 / 12504 |
-| `CODE HOT` | 4101 / 2053 / 4101 | 4103 / 2055 / 4103 | 4100 / 2052 / 4100 |
-| `CODE HI` | 16424 / 40 / 2053 | 30797 / 44 / 3851 | 16418 / 32 / 2053 |
-| `CODE HI CT` | 2053 / 5 / 2053 | 9224 / 9 / 9224 | 2052 / 5 / 2052 |
-| `CODE LO` | 16424 / 40 / 2053 | 131195 / 49 / 16400 | 16418 / 33 / 2053 |
-| `CODE LO CT` | 2053 / 4 / 2053 | 16394 / 9 / 16394 | 2052 / 4 / 2052 |
-| `RD HI SEQ` | 6806 / 659 / 1702 | 6820 / 660 / 1708 | 3216 / 655 / 804 |
-| `RD HI HOT` | 3800 / 727 / 950 | 3802 / 731 / 952 | 2770 / 723 / 693 |
-| `RD LO SEQ` | 31894 / 659 / 7974 | 31909 / 663 / 7980 | 4240 / 655 / 1060 |
-| `RD LO HOT` | 3800 / 724 / 950 | 3799 / 730 / 952 | 2770 / 723 / 693 |
-| `RD HI CT` | 17040 / 660 / 4260 | 17049 / 663 / 4266 | 4750 / 656 / 1188 |
-| `RD LO CT` | 31376 / 660 / 7844 | 31385 / 663 / 7850 | 8848 / 655 / 2212 |
-| `WR32 HI SEQ` | 8336 / 660 / 2084 | 8345 / 664 / 2090 | 4752 / 655 / 1188 |
-| `WR32 HI HOT` | 8404 / 728 / 2101 | 8411 / 731 / 2105 | 4819 / 723 / 1205 |
-| `WR32 LO SEQ` | 28687 / 660 / 7172 | 28694 / 663 / 7178 | 8848 / 655 / 2212 |
-| `WR32 LO HOT` | 28700 / 728 / 7175 | 28707 / 727 / 7179 | 8913 / 724 / 2229 |
-| `WR8 HI SEQ` | 33360 / 2640 / 2085 | 33365 / 2644 / 2090 | 19006 / 2623 / 1188 |
-| `WR8 LO SEQ` | 57424 / 2640 / 3589 | 57429 / 2628 / 3594 | 19006 / 2621 / 1188 |
-| `WR VDP2` | 10260 / 660 / 2565 | 10262 / 663 / 2570 | 4752 / 656 / 1188 |
-| `WR VDP1` | 22542 / 660 / 5636 | 22544 / 664 / 5638 | 4752 / 655 / 1188 |
-| `WR SND` | 38918 / 660 / 9730 | 38921 / 663 / 9734 | 4752 / 655 / 1188 |
-| `MIX NORM` | 17452 / 40 / 2185 | 31823 / 44 / 3982 | 16419 / 39 / 2053 |
-| `MIX OD` | 24616 / 36 / 3077 | 38991 / 43 / 4874 | 17442 / 33 / 2181 |
-| `MIX ID` | 17464 / 52 / 2186 | 74896 / 142 / 9365 | 16421 / 35 / 2053 |
+| Row | Mednafen default | Mednafen full | Emir | Console |
+| --- | --- | --- | --- | --- |
+| `CAL LOOP` | 50020 / 20 / 12505 | 50023 / 23 / 12508 | 50014 / 16 / 12504 | 50025 / 25 / 12510 |
+| `CODE HOT` | 4101 / 2053 / 4101 | 4103 / 2055 / 4103 | 4100 / 2052 / 4100 | 4105 / 2057 / 4105 |
+| `CODE HI` | 16424 / 40 / 2053 | 30797 / 44 / 3851 | 16418 / 32 / 2053 | 31677 / 45 / 3961 |
+| `CODE HI CT` | 2053 / 5 / 2053 | 9224 / 9 / 9224 | 2052 / 5 / 2052 | 9422 / 10 / 9422 |
+| `CODE LO` | 16424 / 40 / 2053 | 131195 / 49 / 16400 | 16418 / 33 / 2053 | 131251 / 53 / 16407 |
+| `CODE LO CT` | 2053 / 4 / 2053 | 16394 / 9 / 16394 | 2052 / 4 / 2052 | 16943 / 11 / 16943 |
+| `RD HI SEQ` | 6806 / 659 / 1702 | 6820 / 660 / 1708 | 3216 / 655 / 804 | 7413 / 665 / 1856 |
+| `RD HI HOT` | 3800 / 727 / 950 | 3802 / 731 / 952 | 2770 / 723 / 693 | 3804 / 733 / 954 |
+| `RD LO SEQ` | 31894 / 659 / 7974 | 31909 / 663 / 7980 | 4240 / 655 / 1060 | 32831 / 665 / 8212 |
+| `RD LO HOT` | 3800 / 724 / 950 | 3799 / 730 / 952 | 2770 / 723 / 693 | 3804 / 733 / 954 |
+| `RD HI CT` | 17040 / 660 / 4260 | 17049 / 663 / 4266 | 4750 / 656 / 1188 | 17374 / 665 / 4349 |
+| `RD LO CT` | 31376 / 660 / 7844 | 31385 / 663 / 7850 | 8848 / 655 / 2212 | 32317 / 665 / 8084 |
+| `WR32 HI SEQ` | 8336 / 660 / 2084 | 8345 / 664 / 2090 | 4752 / 655 / 1188 | 8459 / 666 / 2120 |
+| `WR32 HI HOT` | 8404 / 728 / 2101 | 8411 / 731 / 2105 | 4819 / 723 / 1205 | 8510 / 733 / 2130 |
+| `WR32 LO SEQ` | 28687 / 660 / 7172 | 28694 / 663 / 7178 | 8848 / 655 / 2212 | 30011 / 665 / 7509 |
+| `WR32 LO HOT` | 28700 / 728 / 7175 | 28707 / 727 / 7179 | 8913 / 724 / 2229 | 30008 / 732 / 7507 |
+| `WR8 HI SEQ` | 33360 / 2640 / 2085 | 33365 / 2644 / 2090 | 19006 / 2623 / 1188 | 33812 / 2646 / 2120 |
+| `WR8 LO SEQ` | 57424 / 2640 / 3589 | 57429 / 2628 / 3594 | 19006 / 2621 / 1188 | 60054 / 2645 / 3761 |
+| `WR VDP2` | 10260 / 660 / 2565 | 10262 / 663 / 2570 | 4752 / 656 / 1188 | 11205 / 666 / 2807 |
+| `WR VDP1` | 22542 / 660 / 5636 | 22544 / 664 / 5638 | 4752 / 655 / 1188 | 22814 / 666 / 5706 |
+| `WR SND` | 38918 / 660 / 9730 | 38921 / 663 / 9734 | 4752 / 655 / 1188 | 39002 / 666 / 9755 |
+| `MIX NORM` | 17452 / 40 / 2185 | 31823 / 44 / 3982 | 16419 / 39 / 2053 | 31928 / 46 / 3996 |
+| `MIX OD` | 24616 / 36 / 3077 | 38991 / 43 / 4874 | 17442 / 33 / 2181 | 39405 / 46 / 4926 |
+| `MIX ID` | 17464 / 52 / 2186 | 74896 / 142 / 9365 | 16421 / 35 / 2053 | 76730 / 164 / 9593 |
 
 Raw evidence (untracked), all under `local/mdrt/exp35/raw/`:
 `hwcost-mdf-default.g0lkI0` and `.q83C0u`, `hwcost-mdf-full.3Bqzys` and
@@ -344,8 +343,8 @@ separated row by row.
 Evidence labels follow the [research protocol](../../../docs/research_protocol.md).
 Statements about what the emulators do are **Confirmed** at the **Saturn
 emulator** tier for this BIN. Statements about why are **Supported** by
-the source reading in EXP-0039 unless marked otherwise. Nothing here is
-known about the console yet.
+the source reading in EXP-0039 unless marked otherwise. The console's figures
+are in "Console" below.
 
 - **`CAL LOOP`, `CODE HOT`.** All three agree: 4 cycles per `dt`/`bf`
   iteration and 1 cycle per cached `add`. The harness and its overhead
@@ -399,11 +398,53 @@ known about the console yet.
   - Emir honours OD only as one 2-cycle access per load (1.06), and shows
     no effect of ID.
 
+## Console (Confirmed, Console)
+
+The BIN above (`3b77bac1…`, folder `HW-COST` on the Satiator, no
+cartridge needed) ran on the console on 2026-11-28. The photos of both
+screens are in `build/hardware-sor2-1640842/HW-COST/`. Every screen 1
+figure was recomputed from the screen 2 ticks and matched. No row showed
+`OVF` or `NEG`, and the state line matched the emulators'.
+
+- **Mednafen with full cache emulation is the right model.** Every
+  console row is within 0–10% of it, and most rows are 0–4% slower than
+  it. Emir and Mednafen's default mode do not charge for code fetch, and
+  Emir undercharges data access by up to 9×. Neither should be used to
+  predict console timing.
+- **Code fetch** matches Mednafen full to within 3% in Low WRAM: 8.01
+  cycles per instruction from cold lines (56 cycles a 16-byte line) and
+  8.27 through the cache-through address (about 14.5 a 32-bit fetch).
+  The High WRAM line costs a little more than Mednafen's 7 cycles (1.93:
+  about 7.4) and so does the cache-through fetch (4.60: about 7.2).
+  Cached code costs 1.00, as in every emulator.
+- **What this means for EXP-0066:** Low WRAM code that misses the cache
+  costs about 4× High WRAM code that misses (8.01 against 1.93 a
+  straight-line instruction). It costs nothing extra once its lines are in
+  the cache. That is why the cold code runs at no measurable extra cost on
+  the route (console/Mednafen 1.017–1.021, as before the split): it runs
+  rarely, and Mednafen already charges the same fill.
+- **A load that hits really costs 1.50 cycles** (`RD HI HOT`, `RD LO
+  HOT`), as in Mednafen. Emir's 1.00 is wrong.
+- **Misses and uncached reads** cost 3–9% more than in Mednafen: `RD HI
+  SEQ` 3.29 (3.01), `RD LO SEQ` 15.71 (15.26), `RD HI CT` 8.16 (8.00),
+  `RD LO CT` 15.46 (15.00).
+- **Stores:** High WRAM 3.80–3.81 (3.75). Low WRAM 32-bit 14.29–14.33
+  (13.66–13.69), about 5% more. Low WRAM bytes 7.01 (6.69).
+- **B-bus stores:** VDP2 VRAM 5.15 against Mednafen's 4.69 (10% more,
+  the largest gap). VDP1 VRAM 10.81 (10.68). Sound RAM 18.72 (18.68).
+- **`MIX`:** 1.95, 2.40 and 4.67, within 2.5% of Mednafen full (1.94,
+  2.38 and 4.56).
+
+The console's whole frame on the route benchmark has been 1.7–2.1%
+slower than Mednafen full's since EXP-0064. The small extra costs above
+(misses, Low WRAM stores, VDP2 stores) are a **Likely** explanation; they
+were not attributed per frame.
+
 ## Unknown
 
-- All console figures, including whether `CAL LOOP` reads 4.00 there.
-- Whether TVMD reads back on the console. The display-off state rests on
-  the SDK commit described under "Hardware state during the rows".
+- Whether TVMD reads back on the console. It read `0000` before and after
+  the rows, as in the emulators. That is consistent with the display
+  being off but does not prove the register reads back.
 - Why Mednafen charges 0.5 cycle more per load that hits.
 - What the slave SH-2 runs before `SSHOFF` (BIOS or Yaul idle code), and
   whether a running slave costs the console's master as much as it cost

@@ -340,12 +340,69 @@ Mednafen's 2,217). The `HW-COST` image's `CODE LO` and `CODE LO CT` rows
 measure the fetch cost directly; its console column in
 [EXP-0035's hwcost.md](../EXP-0035/hwcost.md) is still empty, so it has
 not been run on the console. Its BIN (`3b77bac1…`, rebuilt unchanged) is
-beside this image in `build/hardware-sor2-ce17b24/HW-COST`.
+beside this image in `build/hardware-sor2-ce17b24/HW-COST`. Both ran on the
+console in the merged form; see "Console result".
+
+## Console result (Confirmed, Console)
+
+The image that went to the console is the merged one: EXP-0065's sound
+fix plus this split with the review's sampler fixes, code revision
+`1640842`, folder `SOR2-S1-BRAWL2` on the card. It is
+`build/hardware-sor2-1640842/SOR2-S1-BRAWL` here, with BIN SHA-256
+`48b6a99da26cac4cfa923a75f4f0339013346edb5d56c912f43ac335a709ce16`
+(CUE `f41d5b86…`). It ran with the 4 MiB RAM cartridge from the Satiator
+on 2026-11-28, and the photo is kept beside the image.
+
+Every expected value matched:
+- `21180 FRAMES`, `INSNS 118256233 CYC 2711060901`
+- `WRAM 09530CF6 DONE`, `VDP2 MAPS 71299693`
+- `TILES BAD 0  VFIN 0FE16BAD`
+- `WAIT 0 LATE 0`, `SPILL 0`
+- `QUEUE WAIT 0 DROP 0`, `RQ 321/321`, `CACHE 0`
+- `REGION A0 CHECKS 2118 ALL OK`
+
+There was no yellow screen, so `COLD.BIN` loaded and passed its check.
+Other counters: `STACK 1712`, `CONV 19472 DISP 18700 XVB 902`,
+`V1 BUSY 2620`, `TILE 254145/13137`, `MAP 59539/14/16`, `LINE UP 148
+HO 131`, `SOUND 5351/2`, `CLK 00FC32A0`, `DAC JUMP +1433 -93 UNDER 211`.
+
+Step + conversion ticks per frame, against the same BIN in Mednafen
+(`local/merge66`) and against milestone 1 on the console (EXP-0064):
+
+| frames | console step | conv | total | Mednafen total | console / Mednafen | milestone 1 total | refreshes (console / Mednafen) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,860 (boot) | 2,222 | 78 | 2,300 | 2,260 | 1.018 | 2,251 | 2,131 / 2,122 |
+| 1,440 | 3,021 | 215 | 3,236 | 3,175 | 1.019 | 3,317 | 1,494 / 1,482 |
+| 1,920 | 3,237 | 274 | 3,511 | 3,445 | 1.019 | 3,790 | 2,046 / 2,018 |
+| 1,380 | 3,174 | 266 | 3,440 | 3,381 | 1.017 | 3,551 | 1,457 / 1,437 |
+| 5,340 | 3,045 | 214 | 3,259 | 3,197 | 1.019 | 3,379 | 5,431 / 5,400 |
+| 2,220 | 3,216 | 233 | 3,449 | 3,388 | 1.018 | 3,607 | 2,353 / 2,320 |
+| 4,380 | 3,056 | 201 | 3,257 | 3,198 | 1.018 | 3,520 | 4,542 / 4,511 |
+| 2,640 | 3,162 | 227 | 3,389 | 3,320 | 1.021 | 5,568 | 2,967 / 2,923 |
+
+- **The console pays no extra cost for Low WRAM code at this split.**
+  The console/Mednafen ratio is 1.017–1.021, the same as milestone 1's
+  1.017–1.020, which had all of its translated code in High WRAM. The
+  boot window runs the most cold code, and its ratio is 1.018.
+- Every window after boot is faster than milestone 1: 2.4–7.5% faster in
+  the first six, and the last window drops from 5,568 to 3,389 ticks
+  because the sound stall is gone. Window 2 is the only one whose mean
+  is still over the 3,507-tick budget, by 4 ticks.
+- The windows still overrun on some frames. The refresh counts give
+  89.0–98.3% speed (frames ÷ refreshes), the lowest in the last window
+  (2,640 frames in 2,967 refreshes). The longest frame there is 24,167
+  ticks, in the stage's end, and Mednafen shows the same (24,146).
+- `CLK 00FC32A0` is 250,208 samples (5.7 s) short of the clock's 2^31
+  crossing. Because the route is now faster, it ends before the crossing
+  and does not test EXP-0065's fix on the console (see EXP-0065).
 
 ## Remaining uncertainty
 
-- The console's Low WRAM fetch cost is not measured (the image above and
-  `HW-COST` measure it). Mednafen shows none at this split.
+- `HW-COST` on the console (EXP-0035 `hwcost.md`) gives 8.01 cycles an
+  instruction for Low WRAM code from cold lines, as Mednafen charges
+  (8.00). Cold code costs that only when it misses the cache, so hotter
+  code moved there would cost about 4× its High WRAM miss cost (1.93).
+  Mednafen would show that too.
 - Why fewer hot instructions run faster in Mednafen is inferred (denser
   hot code), not traced; EXP-0035 saw Mednafen figures move by up to 10%
   with addresses alone.

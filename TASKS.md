@@ -295,3 +295,12 @@ transfer images fit again at 6,000. Console image `SOR2-S1-BRAWL-B1`
 measures the console's cost for Low WRAM code; the `HW-COST` image
 (`CODE LO`) has never run on the console. Next: B2, a profile from the
 bot's play.
+On the console the merged image (`SOR2-S1-BRAWL2`, `1640842`) passed every
+check, and its frames ran 1.017–1.021 times Mednafen's, the same ratio as
+before the split, so Low WRAM code costs nothing extra on the route. The
+boss window went from 5,568 to 3,389 ticks, and only window 2's mean is
+over budget, by 4 ticks. The route ended 5.7 s before the sound clock's
+2^31 crossing, so the EXP-0065 fix is not yet tested on the console; the
+`air` route crosses it and is the next console check. `HW-COST` ran on the
+console for the first time: all 24 rows are within 0–10% of Mednafen
+with full cache emulation (D-059). Next: the `air` console run, then B2.

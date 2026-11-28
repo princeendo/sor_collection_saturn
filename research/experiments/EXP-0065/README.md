@@ -121,6 +121,16 @@ stalled at about 32,000 ticks, starting near frame 20,980: the boss's
 defeat and the stage end, as seen. The new report shows the 32-bit clock
 (`CLK`), so the next console run shows whether it passed the crossing.
 
+That run (`SOR2-S1-BRAWL2`, the merged image with EXP-0066, `1640842`,
+2026-11-28) did not reach the crossing. It ended with `CLK 00FC32A0`
+(Mednafen `00F9DEC0`), 250,208 samples (5.7 s) short, because
+EXP-0066 made the route faster. It still shows `QUEUE WAIT 0 DROP 0`,
+`RQ 321/321`, and a last window of 3,389 ticks (milestone 1: 5,568).
+The fix is therefore not yet tested on the console. The `air` route
+crosses the clock's 2^31 point in Mednafen (`CLK 0121E7E0`, about 50 s
+past it) and is the next console check. The DAC counts on the console
+were `+1433 -93 UNDER 211` (Mednafen, same BIN: `+1202 -91 UNDER 203`).
+
 ## Change
 
 1. **Sequencer** (`tools/audio/scsp_seq68k.py`, regenerated
@@ -283,9 +293,11 @@ final work RAM unchanged), so the parity scripts were not rerun.
 
 ## Remaining uncertainty
 
-- The console stall is attributed to the crossing from the Mednafen
-  reproduction, the matching timing and the code; the console run of the
-  new image confirms it if `CLK` passes `01000000` with `QUEUE WAIT 0`.
+- The console stall is attributed to the crossing based on the Mednafen
+  reproduction, the matching timing and the code. The console's
+  `SOR2-S1-BRAWL2` run ended 5.7 s before the crossing (`CLK 00FC32A0`),
+  so a console run past `01000000` with `QUEUE WAIT 0` (the `air` route)
+  is still needed to confirm it.
 - A dropped key-on (only after a drop, which should not happen now) is
   resent with the key execute; the SCSP keys on only slots whose key bit
   changed, as MAME's model has it, not checked on the console.

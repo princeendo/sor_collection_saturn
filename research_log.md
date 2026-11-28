@@ -816,4 +816,15 @@ maps; bot windows now 90.5–99.1% speed. Free play boots; the first game's
 three timings pass at 6,000 (5,500 hot). Parity at 9,000: transfer, bulk,
 exact and native. pytest 283. Console image `SOR2-S1-BRAWL-B1` built; the
 `HW-COST` image has never run on the console.
-
+Console batch, 2026-11-28 ([EXP-0066](research/experiments/EXP-0066/README.md),
+[EXP-0065](research/experiments/EXP-0065/README.md),
+[EXP-0035 hwcost](research/experiments/EXP-0035/hwcost.md)). `SOR2-S1-BRAWL2`
+(merged `1640842`, BIN `48b6a99d…`): every check and digest as expected,
+`QUEUE WAIT 0 DROP 0`, `RQ 321/321`; step + conversion 3,236/3,511/3,440/
+3,259/3,449/3,257/3,389 after boot, 1.017–1.021 times Mednafen's on the same
+BIN (milestone 1: 1.017–1.020), so no Low WRAM cost; the boss window 5,568 →
+3,389. `CLK 00FC32A0`: 5.7 s short of the 2^31 crossing, so the sound fix is
+not yet tested on the console; `air` crosses it (image built). `HW-COST`:
+all 24 rows within 0–10% of Mednafen full (`CAL LOOP` 4.00, `CODE LO` 8.01,
+`CODE HI` 1.93, `RD HI HOT` 1.50, `WR VDP2` 5.15); screen 1 recomputed from
+screen 2's ticks.

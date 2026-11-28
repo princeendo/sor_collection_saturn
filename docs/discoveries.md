@@ -751,7 +751,22 @@ and the 9,000 budget cut 39–205 more: the bot routes' windows ran at
 at 90.5–99.1%, every window under the frame budget on average. Translated
 code still ends every run as the interpreter does (parity in all three
 timings), so the route check tables made at 6,000 hold. The first game's
-images fit again at 6,000 in every timing. The console's cost for Low
-WRAM code is not measured yet. See
+images fit again at 6,000 in every timing. On the console (merged image
+`1640842`) the route passes every check, and its frames are 1.017–1.021
+times Mednafen's, the same as before the split, so the cold code costs
+nothing extra there (D-059). See
 [EXP-0066](../research/experiments/EXP-0066/README.md).
 
+## D-059 — Mednafen's full cache emulation predicts the console's SH-2 costs
+
+**Confirmed, Console.** The `HW-COST` microbenchmark (EXP-0035 BIN
+`3b77bac1…`) ran on the console on 2026-11-28. Every one of its 24 rows
+is within 0–10% of Mednafen 1.32.1 with `-ss.dbg_cem full`, and most are
+0–4% slower. Code from Low WRAM costs 8.01 cycles an instruction from cold
+lines (Mednafen 8.00, 56 cycles a line), High WRAM 1.93 (1.88), and cached
+code 1.00. A load that hits costs 1.50, as in Mednafen. The largest gap is
+VDP2 VRAM stores (5.15 against 4.69). Emir and Mednafen's default mode
+charge nothing for code fetch and undercharge data access, so neither
+predicts console timing. This is consistent with the route benchmark's
+console frames being about 2% slower than Mednafen full's since EXP-0064.
+See [hwcost.md](../research/experiments/EXP-0035/hwcost.md).
