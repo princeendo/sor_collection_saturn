@@ -30,6 +30,22 @@ unsigned saturn_sound_start(void);
 void saturn_sound_connect(md_system_t *sys);
 void saturn_sound_frame(md_system_t *sys);
 void saturn_sound_status(uint16_t out[SATURN_SOUND_STATUS_WORDS]);
+
+/*
+ * Sound pacing counts (EXP-0065): SCSP samples since the sound CPU started
+ * as the SH-2 counted them at the last frame (32 bits), full queues waited
+ * for, entries dropped, DAC timeline jumps forward and back, and forward
+ * jumps from an underrun.
+ */
+typedef struct {
+    uint32_t clock;
+    uint32_t waits;
+    uint32_t dropped;
+    uint32_t jumps_fwd;
+    uint32_t jumps_back;
+    uint32_t underruns;
+} saturn_sound_pacing_t;
+void saturn_sound_pacing(saturn_sound_pacing_t *out);
 /* Stop the sound CPU and silence every slot. */
 void saturn_sound_stop(void);
 

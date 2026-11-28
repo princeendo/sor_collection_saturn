@@ -70,8 +70,13 @@ enum {
     /* Loop iterations (10 cycles each at 11.3 MHz) for a key-off to take
      * effect before the key-on: over one SCSP sample (256 cycles). */
     SEQ_KEY_DELAY = 40,
-    /* Wait this many samples for queue space before dropping writes. */
-    SEQ_WAIT_SAMPLES = 4096,
+    /*
+     * Wait at most this many samples a frame, in all, for queue space
+     * before dropping entries (EXP-0065: 4,096 a frame was the "hang" when
+     * the queue stalled). The queues hold two or more frames ahead, so a
+     * full one means the sound CPU is not draining it.
+     */
+    SEQ_WAIT_SAMPLES = 64,
 };
 
 static const uint8_t k_seq68k[] = {
@@ -185,23 +190,25 @@ static void seq_commit(ym_scsp_t *s)
 /*
  * A queue looked full: its next write index is `next` and the sound CPU
  * keeps its read position at `read_offset`. Commit and wait for it to
- * drain; false, dropping the entry, if it does not (and stop waiting until
- * the next flush). Out of line: it is rare.
+ * drain, within what is left of the frame's wait; false, dropping the
+ * entry, if it does not. Out of line: it is rare.
  */
 __attribute__((noinline)) static bool seq_room(ym_scsp_t *s, uint16_t next, uint16_t *read,
     uint32_t read_offset)
 {
     *read = s->io.ram_read16(s->io.ctx, read_offset);
-    if (next == *read && !s->seq_stalled) {
+    if (next == *read && s->seq_wait_left != 0u) {
+        s->seq_waits++;
         seq_commit(s);
-        for (unsigned i = 0; i < SEQ_WAIT_SAMPLES && next == *read; i++) {
+        while (s->seq_wait_left != 0u && next == *read) {
+            s->seq_wait_left--;
             s->io.wait_sample(s->io.ctx);
             *read = s->io.ram_read16(s->io.ctx, read_offset);
         }
     }
     if (next == *read) {
-        s->seq_stalled = true;
         s->seq_dropped++;
+        s->seq_resync = true;
         return false;
     }
     return true;
@@ -229,6 +236,30 @@ static void reg_out(ym_scsp_t *s, uint32_t offset, uint16_t value)
     } else {
         s->io.reg16(s->io.ctx, offset, value);
     }
+}
+
+/*
+ * Entries were dropped, so the SCSP may lack settings the slot copies
+ * hold: once the register queue has room for them all, queue every slot's
+ * registers again (key settings first, then the key execute, which only
+ * changes slots whose key setting changed). Out of line: it is rare.
+ */
+__attribute__((noinline)) static void seq_resend(ym_scsp_t *s)
+{
+    enum { SLOTS = CLOCK_SLOT, WORDS = SLOTS * 12u + 1u };
+    const uint16_t read = s->io.ram_read16(s->io.ctx, SEQ_CONTROL + 2u);
+    const uint16_t used = (uint16_t)((s->seq_write - read) & (SEQ_ENTRIES - 1u));
+    if (SEQ_ENTRIES - 1u - used < WORDS) {
+        return; /* still not draining: try at the next frame */
+    }
+    s->seq_resync = false;
+    for (unsigned slot = 0; slot < SLOTS; slot++) {
+        for (unsigned word = 0; word < 12u; word++) {
+            seq_push(s, (uint16_t)(slot * 0x20u + 2u * word),
+                (uint16_t)(s->slot[slot][word] & ~CTRL_KEY_EXECUTE));
+        }
+    }
+    seq_push(s, R_CTRL, (uint16_t)(s->slot[0][0] | CTRL_KEY_EXECUTE));
 }
 
 /* Out of line: inlined at every call it costs High WRAM (EXP-0031). */
@@ -617,6 +648,7 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
      */
     s->seq_running = true;
     s->seq_time = 0u;
+    s->seq_wait_left = SEQ_WAIT_SAMPLES;
     for (unsigned k = 0; k < 4u; k++) {
         const uint16_t ctrl = (uint16_t)(CTRL_LOOP | CTRL_KEY_ON | (k == 3u ? CTRL_PCM8 : 0u));
         reg_force(s, PSG_SLOT + k, R_CTRL, ctrl);
@@ -816,12 +848,16 @@ static void dac_pace(ym_scsp_t *s)
     const uint32_t play = s->scsp_now; /* the ring plays at 44,100 Hz */
     const int32_t lead = (int32_t)(s->dac_filled - play);
     if (lead < DAC_MIN_LEAD) {
-        /* Behind: hold the last value up to the resume lead. */
+        /* Behind: hold the last value up to the resume lead. Below zero
+         * the ring played samples not filled this time round. */
+        s->dac_jumps_fwd++;
+        s->dac_underruns += lead < 0;
         dac_shift(s, (int32_t)DAC_RESUME_LEAD - lead);
         dac_release(s, play + DAC_RESUME_LEAD);
         s->dac_lead_avg = DAC_RESUME_LEAD * 16;
     } else if (lead > DAC_MAX_LEAD) {
         /* Ahead: the unplayed excess is overwritten by later samples. */
+        s->dac_jumps_back++;
         dac_shift(s, (int32_t)DAC_LEAD - lead);
         s->dac_lead_avg = DAC_LEAD * 16;
     } else {
@@ -971,7 +1007,10 @@ void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
      */
     s->seq_time = dac_sample_in_frame(s, s->batch_set ? s->batch_ym : ym_sample_end);
     s->batch_set = false;
-    s->seq_stalled = false;
+    s->seq_wait_left = SEQ_WAIT_SAMPLES;
+    if (s->seq_resync) {
+        seq_resend(s);
+    }
     for (unsigned ch = 0; ch < 6u; ch++) {
         if ((s->dirty & (1u << ch)) != 0u || s->key_on_edge[ch] != 0u) {
             update_channel(s, ch);

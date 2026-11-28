@@ -249,8 +249,11 @@ PROGRAM: list[tuple] = [
     ("w", 0x47F1, 0x2000),  # lea     0(a1,d2.w),a3
     ("w", 0x2613),  # move.l  (a3),d3
     ("w", 0xEF8B),  # lsl.l   #7,d3
-    ("w", 0x9685),  # sub.l   d5,d3
-    ("b", 0x6E, "dac"),  # bgt.s   dac        (not due yet)
+    ("w", 0x9685),  # sub.l   d5,d3      (until due, modulo 2^32)
+    # The sign of the difference, not a signed comparison of the times:
+    # bgt.s here stalled the queue when the clock passed 2^31 (EXP-0065).
+    ("w", 0x4483),  # neg.l   d3         (since due)
+    ("b", 0x6B, "dac"),  # bmi.s   dac        (not due yet)
     ("w", 0x342B, 0x0004),  # move.w  4(a3),d2
     ("b", 0x6B, "delay"),  # bmi.s   delay
     ("w", 0x31AB, 0x0006, 0x2000),  # move.w  6(a3),0(a0,d2.w)

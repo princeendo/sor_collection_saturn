@@ -172,6 +172,17 @@ saturn_sound_status(uint16_t out[SATURN_SOUND_STATUS_WORDS])
     }
 }
 
+void
+saturn_sound_pacing(saturn_sound_pacing_t *out)
+{
+    out->clock = s_ym.scsp_now;
+    out->waits = s_ym.seq_waits;
+    out->dropped = s_ym.seq_dropped;
+    out->jumps_fwd = s_ym.dac_jumps_fwd;
+    out->jumps_back = s_ym.dac_jumps_back;
+    out->underruns = s_ym.dac_underruns;
+}
+
 uint32_t
 saturn_sound_cache_check(const md_system_t *sys, uint32_t *first)
 {

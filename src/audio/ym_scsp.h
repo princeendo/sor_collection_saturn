@@ -121,13 +121,23 @@ typedef struct {
     uint32_t scsp_now;
     uint16_t seq_now;            /* the sequencer's last published time */
     /* Sequencer queue: our write index, its last read index seen, the time
-     * of entries being queued, and writes dropped while it was not draining. */
+     * of entries being queued, and the samples this frame may still wait
+     * for queue space. */
     bool seq_running;
-    bool seq_stalled;
+    bool seq_resync;             /* entries dropped: send all slots again */
     uint16_t seq_write;
     uint16_t seq_read;
+    uint16_t seq_wait_left;
     uint32_t seq_time;
+    /* Pacing counts (EXP-0065): full queues waited for, entries dropped
+     * (either queue), DAC timeline jumps forward (lead below DAC_MIN_LEAD)
+     * and back (above DAC_MAX_LEAD), and forward jumps from below zero
+     * (the ring played samples not yet filled). */
+    uint32_t seq_waits;
     uint32_t seq_dropped;
+    uint32_t dac_jumps_fwd;
+    uint32_t dac_jumps_back;
+    uint32_t dac_underruns;
     /* YM sample of the frame's first sound write (ym_scsp_at). */
     uint32_t batch_ym;
     bool batch_set;

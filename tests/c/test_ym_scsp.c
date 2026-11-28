@@ -1042,8 +1042,148 @@ static void test_wrap_at_ring_end(void)
     assert(g_stray_writes == 0u && g_cpu.a[6] == 0x16000u);
 }
 
+/*
+ * EXP-0065: the sequencer keeps time in wave samples (128 per SCSP sample)
+ * in 32 bits, so its clock passes 2^31 after 16,777,216 SCSP samples (380 s
+ * after the sound CPU starts). An entry due in the clock step that crosses
+ * it must still be applied and the queue keep draining. The sound CPU's
+ * clock and the SH-2's timeline are moved on together by whole turns of
+ * 65,536 samples, so the published time, the DAC times and the ring
+ * positions are as they were; then a frame's writes are timed just before
+ * the crossing.
+ */
+static void test_queue_drains_across_clock_sign_change(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    make_zram();
+    ym_scsp_init(&s, &io);
+    const m68k_bus_t bus = { snd_read8, snd_read16, snd_read32, snd_write8, snd_write16,
+        snd_write32, NULL, NULL, NULL, NULL, NULL, 0u, NULL, NULL };
+    m68k_init(&g_cpu, &bus);
+    m68k_reset(&g_cpu);
+    g_cpu_start = (uint32_t)g_cpu.cycles;
+    cpu_run_samples(16u); /* running, idle: d5 is only the clock */
+    const uint32_t jump = 255u * 65536u;
+    const uint32_t crossing = 0x01000000u; /* SCSP samples: 2^31 wave samples */
+    g_cpu.d[5] += jump << 7;
+    s.scsp_now += jump;
+    s.dac_filled += jump;
+    s.frame_ring += jump;
+    s.dac_shift += (int32_t)jump;
+
+    ym(&s, 0, 0xB0, 7u);
+    ym(&s, 0, 0xB4, 0xC0);
+    ym(&s, 0, 0x28, 0xF0);
+    uint32_t ym_end = 0u;
+    uint32_t placed = 0u;
+    for (unsigned f = 1; f <= 120u; f++) {
+        cpu_run_samples(735u);
+        /* A pitch change every frame: four slot writes. */
+        ym(&s, 0, 0xA4, (4u << 3) | 4u);
+        ym(&s, 0, 0xA0, (uint8_t)(f * 7u));
+        uint32_t at = ym_end + 100u;
+        if (placed == 0u) {
+            for (uint32_t y = ym_end; y < ym_end + 889u; y++) {
+                const uint32_t t = s.frame_ring + (((y - s.frame_ym) * 54260u) >> 16);
+                if (t >= crossing - 8u && t < crossing) {
+                    at = y;
+                    placed = f;
+                    break;
+                }
+            }
+        }
+        ym_scsp_at(&s, at);
+        ym_end += 889u;
+        ym_scsp_flush(&s, ym_end);
+    }
+    cpu_run_samples(3000u);
+    printf("clock sign change: entry before it queued in frame %u; clock %08X; queue %03X/%03X\n",
+        placed, g_cpu.d[5], be16(SEQ_CONTROL + 2u), be16(SEQ_CONTROL));
+    assert(placed != 0u);
+    assert((g_cpu.d[5] >> 7) - crossing > 20000u && (g_cpu.d[5] >> 7) - crossing < 0x100000u);
+    assert(be16(SEQ_CONTROL + 2u) == be16(SEQ_CONTROL));
+    assert(s.seq_dropped == 0u);
+    for (unsigned slot = 0; slot < 32u; slot++) {
+        for (unsigned word = 0; word < 12u; word++) {
+            assert((slot_reg(slot, word) & ~0x1000u) == (s.slot[slot][word] & ~0x1000u));
+        }
+    }
+}
+
+/*
+ * EXP-0065: with a sound CPU that does not drain, a frame waits at most a
+ * small, fixed number of samples for queue space (it was 4,096 a frame),
+ * drops what does not fit and counts it; once the queue drains again, the
+ * next frame sends the settings that were dropped.
+ */
+static void burst_frames(ym_scsp_t *s, bool drain, unsigned *worst_waits)
+{
+    ym(s, 0, 0x28, 0xF0);
+    ym(s, 0, 0x28, 0xF1);
+    ym(s, 0, 0x28, 0xF2);
+    for (unsigned f = 1; f <= 80u; f++) {
+        for (unsigned part = 0; part < 2u; part++) {
+            for (unsigned c = 0; c < 3u; c++) {
+                ym(s, part, (uint8_t)(0xA4u + c), (uint8_t)((3u << 3) | (f & 3u)));
+                ym(s, part, (uint8_t)(0xA0u + c), (uint8_t)(f * 11u + c));
+                ym(s, part, (uint8_t)(0x40u + c), (uint8_t)(f & 0x3Fu));
+            }
+        }
+        const unsigned before = g_waits;
+        ym_scsp_flush(s, f * 889u);
+        const unsigned waits = g_waits - before;
+        *worst_waits = waits > *worst_waits ? waits : *worst_waits;
+        if (drain) {
+            seq_drain(s->seq_time + 100000u);
+        }
+    }
+}
+
+static void test_full_queue_wait_is_bounded(void)
+{
+    static ym_scsp_t ok;
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, NULL };
+    unsigned worst = 0u;
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&ok, &io);
+    g_waits = 0u;
+    burst_frames(&ok, true, &worst);
+    assert(ok.seq_waits == 0u && ok.seq_dropped == 0u && worst == 0u);
+
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&s, &io);
+    g_waits = 0u;
+    worst = 0u;
+    burst_frames(&s, false, &worst);
+    printf("full queue: %u waits, %u dropped, at most %u samples waited a frame; "
+           "DAC jumps %u forward, %u back\n", (unsigned)s.seq_waits, (unsigned)s.seq_dropped,
+        worst, (unsigned)s.dac_jumps_fwd, (unsigned)s.dac_jumps_back);
+    assert(s.seq_waits > 0u && s.seq_dropped > 0u);
+    assert(worst > 0u && worst <= 64u);
+    assert(s.dac_jumps_back > 0u); /* its clock stood still while the ring filled */
+    /* The sound CPU catches up; the next frame sends what was dropped. */
+    seq_drain(s.seq_time + 100000u);
+    ym_scsp_flush(&s, 81u * 889u);
+    seq_drain(s.seq_time + 100000u);
+    assert(be16(SEQ_CONTROL + 2u) == be16(SEQ_CONTROL));
+    for (unsigned slot = 0; slot < 24u; slot++) {
+        for (unsigned word = 0; word < 12u; word++) {
+            assert(s.slot[slot][word] == ok.slot[slot][word]);
+            assert((slot_reg(slot, word) & ~0x1000u) == (s.slot[slot][word] & ~0x1000u));
+        }
+    }
+}
+
 int main(void)
 {
+    test_full_queue_wait_is_bounded();
+    test_queue_drains_across_clock_sign_change();
     test_init_clears_dsp_program();
     test_wrap_at_ring_end();
     test_player_long_gap_stays_in_ring();

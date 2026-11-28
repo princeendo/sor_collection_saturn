@@ -1262,10 +1262,20 @@ bench_report(md_system_t *sys, const bench_result_t *res)
         uint32_t cache_first;
         const uint32_t cache_bad = saturn_sound_cache_check(sys, &cache_first);
 #ifdef PORT_GAME_SOR2
-        dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X RQ %03X/%03X DQ %02X/%02X\n"
-            "  CACHE BAD %lu AT %05lX\n",
-            st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5],
-            (unsigned long)cache_bad, (unsigned long)cache_first);
+        /* Running word/tries, published time and the SH-2's 32-bit count;
+         * queues and cache; pacing counts (EXP-0065). */
+        saturn_sound_pacing_t pace;
+        saturn_sound_pacing(&pace);
+        dbgio_printf("  SOUND %04X/%u NOW %04X CLK %08lX\n  RQ %03X/%03X DQ %02X/%02X CACHE %lu",
+            st[0], s_sound_tries, st[1], (unsigned long)pace.clock, st[2], st[3], st[4], st[5],
+            (unsigned long)cache_bad);
+        if (cache_bad != 0u) {
+            dbgio_printf(" AT %05lX", (unsigned long)cache_first);
+        }
+        dbgio_printf("\n  QUEUE WAIT %lu DROP %lu\n  DAC JUMP +%lu -%lu UNDER %lu\n",
+            (unsigned long)pace.waits, (unsigned long)pace.dropped,
+            (unsigned long)pace.jumps_fwd, (unsigned long)pace.jumps_back,
+            (unsigned long)pace.underruns);
 #else
         dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X\n  RQ %03X/%03X\n  DQ %02X/%02X\n"
             "  CACHE BAD %lu AT %05lX\n",
@@ -1289,10 +1299,10 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     dbgio_printf("  SLAVE %08lX\n", (unsigned long)SLAVE_RAN);
 #endif
 #ifdef PORT_GAME_SOR2
-    dbgio_printf("  REGION %02X CHECKS %u\n", sys->region_reg, res->check_done);
-    if (res->check_bad == 0u) {
-        dbgio_printf("  ALL OK\n");
-    } else {
+    /* One row when all pass: the sound pacing counts took one (EXP-0065). */
+    dbgio_printf("  REGION %02X CHECKS %u%s", sys->region_reg, res->check_done,
+        res->check_bad == 0u ? " ALL OK\n" : "\n");
+    if (res->check_bad != 0u) {
         dbgio_printf("  BAD %u FIRST %u\n  GOT %08lX WANT %08lX\n", res->check_bad,
             res->check_first_bad, (unsigned long)res->check_got,
             (unsigned long)k_bench_check[res->check_first_bad / BENCH_CHECK_EVERY - 1u]);
