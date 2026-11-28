@@ -1505,6 +1505,71 @@ load_rom(void)
     return 0u;
 }
 
+#ifdef AOT_COLD_SPLIT
+/*
+ * Cold translated code (EXP-0066): the regions tools/m68k/aot_recomp.py
+ * marked AOT_COLD are linked at AOT_COLD_ADDR in Low WRAM (aot_cold.x) and
+ * stored on the disc as COLD.BIN. Read it there after the cartridge image
+ * (the second game stages that through Low WRAM from 0x00280000) and check
+ * its size and the tags at both ends against this build's aot_cold_tag.
+ */
+extern uint8_t aot_cold_start[] __asm__("__aot_cold_start");
+extern uint8_t aot_cold_end[] __asm__("__aot_cold_end");
+extern uint8_t aot_cold_tail_at[] __asm__("__aot_cold_tail_at");
+extern const uint32_t aot_cold_tag;
+
+_Static_assert(AOT_COLD_ADDR >= LOW_WRAM_VRAM_ADDR + MD_VRAM_SIZE && AOT_COLD_LIMIT <= 0x00300000UL &&
+        (AOT_COLD_LIMIT <= SATURN_VIDEO_SHADOW_ADDR || AOT_COLD_ADDR >= SATURN_VIDEO_SHADOW_ADDR +
+            SATURN_VIDEO_SHADOW_SIZE),
+    "cold translated code overlaps Low WRAM in use");
+#ifdef PORT_GAME_SOR2
+_Static_assert(AOT_COLD_LIMIT <= SATURN_VIDEO_SHADOW_ADDR || AOT_COLD_ADDR >= LOW_WRAM_ROM_ADDR,
+    "cold translated code overlaps Low WRAM in use");
+#else
+_Static_assert(AOT_COLD_LIMIT <= SATURN_VIDEO_SHADOW_ADDR,
+    "cold translated code overlaps the cartridge image");
+#endif
+#if defined(BENCH_DUMP) || defined(BENCH_CARD)
+/* Per-frame records at 0x00210000-0x00220000, card text from 0x00240000. */
+_Static_assert(AOT_COLD_ADDR >= 0x00220000UL && AOT_COLD_LIMIT <= 0x00240000UL,
+    "cold translated code overlaps the benchmark's records");
+#endif
+#ifdef BENCH_SAMPLE
+_Static_assert(AOT_COLD_ADDR >= SAMPLER_HIST_ADDR + 2UL * (SAMPLER_BUCKETS + 2) ||
+        AOT_COLD_LIMIT <= SAMPLER_HIST_ADDR,
+    "cold translated code overlaps the sampler's histogram");
+#endif
+
+static bool
+load_aot_cold(void)
+{
+    const uint32_t size = (uint32_t)(aot_cold_end - aot_cold_start);
+    if ((uintptr_t)aot_cold_start != AOT_COLD_ADDR || size < 16u) {
+        return false;
+    }
+    static cdfs_filelist_entry_t entries[16];
+    cdfs_filelist_t filelist;
+    cdfs_filelist_default_init(&filelist, entries, 16);
+    cdfs_filelist_root_read(&filelist);
+    for (uint32_t i = 0; i < filelist.entries_count; i++) {
+        const cdfs_filelist_entry_t *entry = &filelist.entries[i];
+        if (entry->type != CDFS_ENTRY_TYPE_FILE || strcmp(entry->name, "COLD.BIN") != 0) {
+            continue;
+        }
+        if (entry->size != size ||
+            cd_block_sectors_read(entry->starting_fad, aot_cold_start, size) != 0) {
+            return false;
+        }
+        cpu_cache_purge(); /* no stale line of the code's range stays cached */
+        const volatile uint32_t *const head = (const volatile uint32_t *)aot_cold_start;
+        const volatile uint32_t *const tail = (const volatile uint32_t *)aot_cold_tail_at;
+        return head[0] == 0x434F4C44UL && head[1] == aot_cold_tag &&
+            tail[0] == 0x454E4421UL && tail[1] == aot_cold_tag;
+    }
+    return false;
+}
+#endif
+
 /* Mega Drive header checksum: 16-bit sum of the words from 0x200 to the end. */
 static bool
 rom_checksum_ok(const uint8_t *rom, uint32_t size)
@@ -1613,6 +1678,11 @@ main(void)
     if (!rom_checksum_ok(rom, rom_size)) {
         halt_with_color(COLOR_RGB1555(1, 24, 0, 24)); /* magenta: checksum mismatch */
     }
+#ifdef AOT_COLD_SPLIT
+    if (!load_aot_cold()) {
+        halt_with_color(COLOR_RGB1555(1, 24, 24, 0)); /* yellow: COLD.BIN missing or not this build's */
+    }
+#endif
 
 #ifdef PORT_SLAVE_CACHE
     /*

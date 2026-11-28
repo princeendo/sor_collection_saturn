@@ -9,7 +9,9 @@
 # runner built with src/native/sor2 and played with --natives sor2, the code
 # translated with --natives) select the configuration; the table goes to
 # saturn/port/bench_check_sor2_<timing>[_natives].inc, the name build.sh
-# looks for. AOT_MAX_INSNS (default 6000) must match the image's.
+# looks for. AOT_MAX_INSNS (default 6000) is the host translation budget;
+# translated code ends every run as the interpreter does, so the table does
+# not depend on it (the images use 9,000: EXP-0066, sor2_parity.sh).
 #
 # Needs the cartridge. Usage: tools/saturn/sor2_bench_check.sh WORK_DIR
 # (WORK_DIR is made; its 590 MB trace is deleted after use.)

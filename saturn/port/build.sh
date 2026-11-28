@@ -223,6 +223,8 @@ if [ "$bench_card" = 1 ]; then
     if [ -n "${PACING-}" ]; then card_flags="$card_flags,PACING=$PACING"; fi
     if [ -n "${AOT_MAX_INSNS-}" ]; then card_flags="$card_flags,AOT_MAX_INSNS=$AOT_MAX_INSNS"; fi
     if [ -n "${AOT_OPT-}" ]; then card_flags="$card_flags,AOT_OPT=$AOT_OPT"; fi
+    if [ -n "${AOT_SPLIT-}" ]; then card_flags="$card_flags,AOT_SPLIT=$AOT_SPLIT"; fi
+    if [ -n "${AOT_HOT_INSNS-}" ]; then card_flags="$card_flags,AOT_HOT_INSNS=$AOT_HOT_INSNS"; fi
     bench_card_id="$image_name ${card_flags#,}"
     printf 'Card file ID: %s\n' "$bench_card_id"
 fi
@@ -240,18 +242,44 @@ if [ "${BENCH_CHECK:-0}" = 1 ] && [ -z "$bench_check_inc" ] && [ ! -f "$source_d
 fi
 
 # The program image must fit in High WRAM; the cartridge image is read from
-# the disc into Low WRAM at boot (EXP-0022). The first game's budget in
-# exact timing is 150 instructions smaller since the VBlank queues and
-# second VDP1 tile store of EXP-0064 (about 6 KiB; it had 2 KiB to spare):
-# the coldest instructions run on the interpreter, and exact-timing checks
-# do not depend on the budget. Its bulk and transfer check tables were made
-# with 6,000; those images no longer fit until the tables are made again
-# with a smaller budget (tools/mdrt/route_parity.sh, AOT_MAX_INSNS).
-if [ "$game" = sor1 ] && [ "${TIMING:-exact}" = exact ]; then
-    aot_max_insns=${AOT_MAX_INSNS:-5850}
-else
-    aot_max_insns=${AOT_MAX_INSNS:-6000}
+# the disc into Low WRAM at boot (EXP-0022). Cold translated code goes to
+# Low WRAM too (EXP-0066): the code is emitted hottest first, and blocks
+# after the first AOT_HOT_INSNS instructions go into cold regions, linked at
+# a Low WRAM address (saturn/port/aot_cold.x), written to the disc as
+# COLD.BIN and loaded at boot. The second game's cold code takes the 512 KiB
+# above 0x00280000, which stages the cartridge only during boot; the first
+# game's the 96 KiB between the sampler's histogram and the card text
+# (main.c). AOT_MAX_INSNS is the translation budget. Defaults: the second
+# game 9,000 instructions, 3,000 hot (its whole profile fits; EXP-0066
+# measured 4,000 hot and 10,000 in all); the first game 6,000, 5,500 hot
+# (its bulk and transfer check tables were made with 6,000). AOT_SPLIT=0
+# keeps all of it in High WRAM, as before, with a default budget of 6,000.
+aot_split=${AOT_SPLIT:-1}
+if [ "$profile_wram" = 1 ]; then
+    aot_split=0
 fi
+aot_cold_addr=
+aot_cold_limit=
+case "$aot_split" in
+    0) aot_max_insns=${AOT_MAX_INSNS:-6000} ;;
+    1)
+        if [ "$game" = sor2 ]; then
+            aot_max_insns=${AOT_MAX_INSNS:-9000}
+            aot_hot_insns=${AOT_HOT_INSNS:-3000}
+            aot_cold_addr=0x00280000
+            aot_cold_limit=0x00300000
+        else
+            aot_max_insns=${AOT_MAX_INSNS:-6000}
+            aot_hot_insns=${AOT_HOT_INSNS:-5500}
+            aot_cold_addr=0x00228000
+            aot_cold_limit=0x00240000
+        fi
+        ;;
+    *)
+        printf 'Unknown AOT_SPLIT: %s (0 or 1)\n' "$aot_split" >&2
+        exit 2
+        ;;
+esac
 # Entry points profiled on the host route put the translation budget on
 # the code the game runs (EXP-0022).
 aot_profile="$source_dir/${game}_aot_profile.txt"
@@ -275,6 +303,9 @@ if [ "$natives" = 1 ]; then
     "$repo_dir/invenv.sh" python -m tools.m68k.native_list \
         "$repo_dir/src/native/sor2/sor2_natives.c" > "$output_dir/natives.txt"
     set -- "$@" --natives "$output_dir/natives.txt"
+fi
+if [ -n "$aot_cold_addr" ]; then
+    set -- "$@" --hot-insns "$aot_hot_insns"
 fi
 # AOT_PROFILE overrides the route's default profile for both tools.
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
@@ -323,8 +354,9 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     --env BENCH_CARD="$bench_card" --env BENCH_CARD_ID="$bench_card_id" \
     --env GAME="$game" --env NATIVES="$natives" \
+    --env AOT_COLD_ADDR="$aot_cold_addr" --env AOT_COLD_LIMIT="$aot_cold_limit" \
     "$sdk_image" /bin/sh -ec '
-        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c .
+        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c /src/aot_cold.x .
         if [ ! -f bench_check.inc ] && [ -f "/src/$CHECK_INC" ]; then
             cp "/src/$CHECK_INC" bench_check.inc
         fi
@@ -377,6 +409,17 @@ docker run --rm --platform=linux/amd64 --network=none \
                 printf "High WRAM end: 0x%08X (limit 0x060F8000)\n", max
                 if (max > 101679104) { print "High WRAM overflow" > "/dev/stderr"; exit 1 }
             }'"'"' 
+        if [ -n "$AOT_COLD_ADDR" ]; then
+            # The cold code (EXP-0066): where it is, and where the regions are.
+            "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A -d "build/$PROGRAM.elf" | awk '"'"'
+                $1 == ".aot_cold" { printf "Low WRAM cold code: 0x%08X-0x%08X (%d bytes)\n", $3, $3 + $2, $2 }'"'"'
+            "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-nm" "build/$PROGRAM.elf" | awk -v lo="$AOT_COLD_ADDR" -v hi="$AOT_COLD_LIMIT" '"'"'
+                function hex(s,   i, v, c) { v = 0; s = tolower(s); sub(/^0x/, "", s)
+                    for (i = 1; i <= length(s); i++) { c = index("0123456789abcdef", substr(s, i, 1)) - 1; v = v * 16 + c }
+                    return v }
+                $3 ~ /^_rgn_[0-9]+/ { a = hex($1); if (a >= hex(lo) && a < hex(hi)) cold++; else hot++ }
+                END { printf "Translated regions: %d in High WRAM, %d in Low WRAM\n", hot, cold }'"'"'
+        fi
         rm -f ./rom.bin
     '
 

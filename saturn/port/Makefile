@@ -102,6 +102,18 @@ ifneq ($(BENCH_CHAOS),)
 SH_CFLAGS += -DBENCH_CHAOS=$(BENCH_CHAOS)
 endif
 
+# Cold translated code in Low WRAM (EXP-0066): build.sh sets AOT_COLD_ADDR
+# and AOT_COLD_LIMIT and translates with --hot-insns. The regions marked
+# AOT_COLD are linked there by aot_cold.x, left out of the program binary
+# and written to the disc as COLD.BIN, which main.c loads at boot.
+ifneq ($(AOT_COLD_ADDR),)
+SH_CFLAGS += -DAOT_COLD_SPLIT -DAOT_COLD_ADDR=$(AOT_COLD_ADDR)UL -DAOT_COLD_LIMIT=$(AOT_COLD_LIMIT)UL
+SH_LDFLAGS += -Wl,--defsym=__aot_cold_addr=$(AOT_COLD_ADDR) \
+	-Wl,--defsym=__aot_cold_limit=$(AOT_COLD_LIMIT) -Wl,-T,aot_cold.x
+AOT_COLD_OBJCOPY := $(SH_OBJCOPY)
+SH_OBJCOPY := $(SH_OBJCOPY) -R .aot_cold
+endif
+
 # Results to the Satiator's SD card (EXP-0035, Task 12b). build.sh copies
 # saturn/card/ to card/ and saturn/vendor/libsatiator/ to vendor/libsatiator/
 # and passes BENCH_CARD_ID, "<image name> <flags>", for the file's first line.
@@ -122,3 +134,10 @@ IP_SLAVE_STACK_ADDR := 0x06001E00
 IP_1ST_READ_ADDR := 0x06004000
 
 include $(YAUL_INSTALL_ROOT)/share/post.common.mk
+
+ifneq ($(AOT_COLD_ADDR),)
+$(SH_BUILD_PATH)/$(SH_PROGRAM).bin: $(IMAGE_DIRECTORY)/COLD.BIN
+$(IMAGE_DIRECTORY)/COLD.BIN: $(SH_BUILD_PATH)/$(SH_PROGRAM).elf
+	mkdir -p $(IMAGE_DIRECTORY)
+	$(AOT_COLD_OBJCOPY) -O binary -j .aot_cold $< $@
+endif

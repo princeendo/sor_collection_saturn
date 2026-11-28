@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import re
 import struct
+import zlib
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -1832,6 +1833,8 @@ class AotStats:
     total_pages: int
     # Addresses of the translated instructions.
     insn_pcs: frozenset[int] = frozenset()
+    # Instructions in cold regions (generate_aot_c hot_insns, EXP-0066).
+    cold_insns: int = 0
 
 
 def _discover_seeds(rom: RomReader, extra_seeds: list[int]) -> list[int]:
@@ -2446,9 +2449,12 @@ def build_regions(
     blocks: list[BasicBlock],
     max_insns: int = MAX_REGION_INSNS,
     kernels: Kernels | None = None,
+    hot: list[bool] | None = None,
 ) -> list[list[int]]:
     """Group block indices into regions by breadth-first growth along
-    successor edges, in block order (hottest first)."""
+    successor edges, in block order (hottest first). With hot (one flag per
+    block, EXP-0066), a region grows only into blocks of its own kind, so
+    every region is wholly hot or wholly cold."""
     by_entry = {blk.entry_pc: i for i, blk in enumerate(blocks)}
     region_of: dict[int, int] = {}
     regions: list[list[int]] = []
@@ -2471,7 +2477,9 @@ def build_regions(
             size += n
             for tgt in _block_successors(blocks[bi], kernels):
                 ti = by_entry.get(tgt)
-                if ti is not None and ti not in region_of:
+                if ti is not None and ti not in region_of and (
+                    hot is None or hot[ti] == hot[start]
+                ):
                     queue.append(ti)
         regions.append(members)
     return regions
@@ -2521,8 +2529,10 @@ def _emit_region_fn(
     rom: RomReader,
     timing: Timing = Timing.EXACT,
     points: frozenset[int] = frozenset(),
+    cold: bool = False,
 ) -> list[str]:
-    """One region function. In relaxed timing (EXP-0035) budget is in time
+    """One region function; a cold one (EXP-0066) and its tables are marked
+    AOT_COLD and AOT_COLD_DATA. In relaxed timing (EXP-0035) budget is in time
     that earns the bulk delay, and there is no refresh deadline to track.
     Transfer timing tests the budget only after a block's last instruction,
     when that is a test point, and before each instruction listed in points
@@ -2537,8 +2547,12 @@ def _emit_region_fn(
             if len(seg) > 1 and not relaxed:
                 offs = ", ".join(f"{o}u" for o in _start_offsets(seg))
                 name = f"k_off_{blocks[bi].entry_pc:06x}_{seg[0].pc:06x}"
-                out.append(f"static const uint16_t {name}[] = {{ {offs} }};")
-    out.append(f"static uint32_t rgn_{rid}(m68k_t *cpu, uint32_t budget, uint32_t lab) {{")
+                data = " AOT_COLD_DATA" if cold else ""
+                out.append(f"static const uint16_t {name}[]{data} = {{ {offs} }};")
+    mark = "AOT_COLD " if cold else ""
+    out.append(
+        f"{mark}static uint32_t rgn_{rid}(m68k_t *cpu, uint32_t budget, uint32_t lab) {{"
+    )
     out.append("    uint32_t cyc = 0u;")
     if not relaxed:
         out.append("    uint32_t rdl = aot_refresh_window(cpu);")
@@ -2690,8 +2704,19 @@ def generate_aot_c(
     timing: str = "exact",
     test_point_limit: int | None = None,
     natives: dict[int, str] | None = None,
+    hot_insns: int | None = None,
 ) -> tuple[str, AotStats]:
     """Translate discovered ROM blocks into standalone portable C11 source.
+
+    hot_insns splits the code (EXP-0066): blocks starting within the first
+    hot_insns translated instructions, in block order (hottest first), are
+    hot; the rest are cold, grouped into regions of their own and marked
+    AOT_COLD (functions) and AOT_COLD_DATA (their tables). Both expand to
+    nothing unless AOT_COLD_SPLIT is defined, when they name the sections
+    .aot_cold and .aot_cold_data, which a program may link and load
+    elsewhere; .aot_cold_head and .aot_cold_tail then hold a tag of the
+    source (a CRC-32) to check the loaded copy against aot_cold_tag. None:
+    the output is as before.
 
     timing names the m68k_timing_t mode the code is for (EXP-0035); the code
     runs only on a CPU in that mode. Transfer code also tests the budget at
@@ -2753,7 +2778,26 @@ def generate_aot_c(
     if has_ym_poll and not kernels.tables:
         lines.extend(["#ifndef MDRT_TRACE_HOOK", '#include "md_bus.h"', "#endif"])
 
-    regions = build_regions(blocks, kernels=kernels)
+    hot: list[bool] | None = None
+    if hot_insns is not None:
+        hot = []
+        start_insn = 0
+        for blk in blocks:
+            hot.append(start_insn < hot_insns)
+            start_insn += len(blk.insns)
+        regions = build_regions(blocks, kernels=kernels, hot=hot)
+        lines[0:0] = [
+            "/* Cold code split (EXP-0066): see generate_aot_c. */",
+            "#if defined(AOT_COLD_SPLIT) && defined(__GNUC__)",
+            '#define AOT_COLD __attribute__((section(".aot_cold"), noinline, noclone))',
+            '#define AOT_COLD_DATA __attribute__((section(".aot_cold_data")))',
+            "#else",
+            "#define AOT_COLD",
+            "#define AOT_COLD_DATA",
+            "#endif",
+        ]
+    else:
+        regions = build_regions(blocks, kernels=kernels)
     blk_rgn = [0] * len(blocks)
     blk_lab = [0] * len(blocks)
     for rid, members in enumerate(regions):
@@ -2817,7 +2861,10 @@ def generate_aot_c(
 
     declarations_at = len(lines)
     for rid, members in enumerate(regions):
-        lines.extend(_emit_region_fn(rid, blocks, members, kernels, rom, mode, points))
+        cold = hot is not None and not hot[members[0]]
+        lines.extend(
+            _emit_region_fn(rid, blocks, members, kernels, rom, mode, points, cold=cold)
+        )
         lines.append("")
 
     lines[declarations_at:declarations_at] = kernels.declarations()
@@ -2897,6 +2944,24 @@ def generate_aot_c(
         ]
     )
 
+    if hot is not None:
+        tag = zlib.crc32("\n".join(lines).encode("utf-8"))
+        lines.extend(
+            [
+                "#ifdef AOT_COLD_SPLIT",
+                "/* The cold code's tag, at both ends of its sections (EXP-0066). */",
+                f"const uint32_t aot_cold_tag = 0x{tag:08X}u;",
+                "__attribute__((section(\".aot_cold_head\"), used))",
+                f"const uint32_t aot_cold_head[2] = {{ 0x434F4C44u, 0x{tag:08X}u }};",
+                "__attribute__((section(\".aot_cold_tail\"), used))",
+                f"const uint32_t aot_cold_tail[2] = {{ 0x454E4421u, 0x{tag:08X}u }};",
+                "#endif",
+                "",
+            ]
+        )
+    cold_insns = (
+        sum(len(b.insns) for b, h in zip(blocks, hot) if not h) if hot is not None else 0
+    )
     stats = AotStats(
         blocks_compiled=len(blocks),
         insns_compiled=sum(len(b.insns) for b in blocks),
@@ -2904,6 +2969,7 @@ def generate_aot_c(
         active_pages=len(sorted_pages),
         total_pages=num_pages,
         insn_pcs=frozenset(i.pc for b in blocks for i in b.insns),
+        cold_insns=cold_insns,
     )
     return "\n".join(lines), stats
 
@@ -2949,6 +3015,12 @@ def main(argv: list[str] | None = None) -> int:
         "register or table after a run-time test)",
     )
     parser.add_argument(
+        "--hot-insns",
+        type=int,
+        help="Split the code (EXP-0066): blocks after the first HOT_INSNS "
+        "translated instructions (hottest first) go into AOT_COLD regions",
+    )
+    parser.add_argument(
         "--counts",
         type=Path,
         help="Executed-address counts (lines 'PC COUNT ...'): report the share "
@@ -2981,6 +3053,7 @@ def main(argv: list[str] | None = None) -> int:
         profile=profile,
         timing=args.timing,
         natives=natives,
+        hot_insns=args.hot_insns,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(c_src, encoding="utf-8")
@@ -2988,6 +3061,7 @@ def main(argv: list[str] | None = None) -> int:
         f"AOT generated {args.output}: blocks={stats.blocks_compiled} "
         f"insns={stats.insns_compiled} self_loops={stats.self_loops} "
         f"pages={stats.active_pages}/{stats.total_pages}"
+        + (f" cold_insns={stats.cold_insns}" if args.hot_insns is not None else "")
     )
     if args.counts is not None:
         _print_coverage(args.counts, stats.insn_pcs, set(args.idle))

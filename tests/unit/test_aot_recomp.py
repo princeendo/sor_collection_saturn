@@ -308,6 +308,71 @@ def test_bulk_output_matches_interpreter(
 
 
 @pytest.mark.parametrize("timing", ["bulk", "transfer"])
+def test_cold_split_output_matches_interpreter(tmp_path: Path, timing: str) -> None:
+    """With the code split into hot and cold regions (EXP-0066), translated
+    code still ends every run as the interpreter does: on the host AOT_COLD
+    expands to nothing, so only the region boundaries differ."""
+    rom_bytes = _timing_rom()
+    c_src, stats = generate_aot_c(rom_bytes, max_insns=2000, timing=timing, hot_insns=5)
+    assert 0 < stats.cold_insns < stats.insns_compiled
+    assert "AOT_COLD static uint32_t rgn_" in c_src
+    assert "\nstatic uint32_t rgn_0(" in c_src
+    slices = [*range(1, 65), 90, 200, 5000, 0]
+    _run_bulk_harness(tmp_path, rom_bytes, c_src, slices, timing=timing)
+
+
+def test_cold_split_regions_are_wholly_hot_or_cold() -> None:
+    """hot_insns (EXP-0066) marks only regions of blocks after the first
+    hot_insns instructions, never mixes hot and cold blocks in a region,
+    puts one tag of the source at both ends of the cold sections, and leaves
+    the output as it was when not given."""
+    rom = _timing_rom()
+    plain, _ = generate_aot_c(rom, max_insns=2000)
+    assert "AOT_COLD" not in plain
+    for hot_insns in (1, 5, 13, 100000):
+        c_src, stats = generate_aot_c(rom, max_insns=2000, hot_insns=hot_insns)
+        lines = c_src.splitlines()
+        tags = [ln for ln in lines if ln.startswith("const uint32_t aot_cold_")]
+        assert len(tags) == 3 and len({t.split("0x")[-1][:8] for t in tags}) == 1
+        assert (
+            '#define AOT_COLD __attribute__((section(".aot_cold"), noinline, noclone))'
+            in lines
+        )
+        cold = {int(ln.split("rgn_")[1].split("(")[0])
+                for ln in lines if ln.startswith("AOT_COLD static uint32_t rgn_")}
+        hot = {int(ln.split("rgn_")[1].split("(")[0])
+               for ln in lines if ln.startswith("static uint32_t rgn_")}
+        assert hot and not cold & hot
+        assert (stats.cold_insns == 0) == (not cold)
+        if hot_insns >= stats.insns_compiled:
+            assert not cold
+    # Regions grouped by kind cover every block once.
+    r = RomReader(rom)
+    aot_recomp._ROM_SIZE[0] = r.size
+    kernels = aot_recomp.Kernels(rom)
+    seeds = aot_recomp.translator_seeds(r, kernels, [], [])
+    blocks = aot_recomp.build_blocks(r, seeds=seeds, max_insns=2000, kernels=kernels)
+    assert len(blocks) > 2
+    flags = [i < 2 for i in range(len(blocks))]
+    regions = aot_recomp.build_regions(blocks, kernels=kernels, hot=flags)
+    assert sorted(bi for m in regions for bi in m) == list(range(len(blocks)))
+    for members in regions:
+        assert len({flags[bi] for bi in members}) == 1
+
+
+def test_cli_hot_insns_reports_cold_instructions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--hot-insns passes the split through and reports the cold share."""
+    rom_path = tmp_path / "rom.bin"
+    rom_path.write_bytes(_timing_rom())
+    out = tmp_path / "aot.c"
+    assert main([str(rom_path), str(out), "--max-insns", "2000", "--hot-insns", "5"]) == 0
+    assert "cold_insns=" in capsys.readouterr().out
+    assert "AOT_COLD static uint32_t rgn_" in out.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("timing", ["bulk", "transfer"])
 def test_bulk_poll_kernels_match_interpreter(tmp_path: Path, timing: str) -> None:
     """The YM2612 poll loop and the DMA wait kernel (0x7FE4) end their polls
     on the same iteration, time and state as the interpreter in bulk and
@@ -861,9 +926,13 @@ def test_aot_idle_poll_and_rom_reader_bounds(tmp_path: Path) -> None:
     assert RomReader(rom).u16(len(rom)) is None
 
 
-def test_aot_regions_and_segments_match_interpreter(tmp_path: Path) -> None:
+@pytest.mark.parametrize("hot_insns", [None, 6])
+def test_aot_regions_and_segments_match_interpreter(
+    tmp_path: Path, hot_insns: int | None
+) -> None:
     """Region gotos, once-per-segment checks and overlapping blocks match the
-    interpreter for every refresh phase and a range of slice sizes (EXP-0023)."""
+    interpreter for every refresh phase and a range of slice sizes (EXP-0023),
+    also with the code split into hot and cold regions (EXP-0066)."""
     entry = 0x0400
     sub_pc = 0x0500
     sub_mid = 0x0506
@@ -888,10 +957,12 @@ def test_aot_regions_and_segments_match_interpreter(tmp_path: Path) -> None:
     rom_ba[sub_pc : sub_pc + len(sub_words) * 2] = _assemble_words(sub_words)
     rom_bytes = bytes(rom_ba)
 
-    c_src, stats = generate_aot_c(rom_bytes, max_insns=2000)
+    c_src, stats = generate_aot_c(rom_bytes, max_insns=2000, hot_insns=hot_insns)
     assert "blk_000500:" in c_src and "blk_000506:" in c_src
     assert "k_off_000500_000506" in c_src and "k_off_000506_000506" in c_src
     assert "AOT_REFRESH_BLOCK" in c_src and "goto blk_" in c_src
+    assert ("AOT_COLD static uint32_t rgn_" in c_src) == (hot_insns is not None)
+    assert ("[] AOT_COLD_DATA = {" in c_src) == (hot_insns is not None)
 
     aot_c = tmp_path / "aot.c"
     aot_c.write_text(c_src, encoding="utf-8")
