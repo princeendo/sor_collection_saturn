@@ -283,3 +283,15 @@ faster, four 1–3 slower. The counts show the audio tearing is the lead
 steering's jumps (about one forward jump in ten frames), a separate cause
 (D3). Console image `SOR2-S1-BRAWL` (`5018b9b`) built for a rerun. Next: the
 console rerun, then Part B speed.
+[EXP-0066](research/experiments/EXP-0066/README.md) (Part B1) moves the
+cold translated code to Low WRAM: `aot_recomp --hot-insns` keeps the
+hottest 3,000 instructions in High WRAM and links the rest at `0x00280000`
+from a `COLD.BIN` loaded at boot. The second game's budget is now 9,000
+instructions (its whole profile) and its images still keep about 240 KiB
+of High WRAM free (5.5 KiB before). In Mednafen every route passes with
+the same final work RAM and maps, and the bot routes' windows run at
+90.5–99.1% speed (88.8–98.7% before). The first game's exact, bulk and
+transfer images fit again at 6,000. Console image `SOR2-S1-BRAWL-B1`
+measures the console's cost for Low WRAM code; the `HW-COST` image
+(`CODE LO`) has never run on the console. Next: B2, a profile from the
+bot's play.

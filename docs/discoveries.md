@@ -734,3 +734,24 @@ a run stalls depends on its length and on where a frame's write time falls,
 so only some images stalled. The test is now `neg.l d3; bmi.s`; the SH-2
 waits at most 64 samples a frame and resends every slot after a drop. See
 [EXP-0065](../research/experiments/EXP-0065/README.md).
+## D-058 — Cold translated code runs from Low WRAM; the whole profile fits
+
+**Confirmed, Saturn emulator and host.** The translated code is emitted
+hottest first and dispatched through one table, and no region calls
+another, so regions can live anywhere. `aot_recomp --hot-insns` puts the
+blocks after the first N instructions into regions of their own, linked in
+Low WRAM by `saturn/port/aot_cold.x`, stored on the disc as `COLD.BIN` and
+loaded at boot. In the second game's images 6,000 of 9,000 translated
+instructions (474 KiB) now sit at `0x00280000`, High WRAM keeps about
+240 KiB below its limit instead of 5.5 KiB, and the budget covers the whole
+profile. In Mednafen full cache the split alone made the hot loop up to
+57 ticks a frame faster (denser hot regions, likely; one window 4 slower),
+and the 9,000 budget cut 39–205 more: the bot routes' windows ran at
+88.8–98.7% speed and now
+at 90.5–99.1%, every window under the frame budget on average. Translated
+code still ends every run as the interpreter does (parity in all three
+timings), so the route check tables made at 6,000 hold. The first game's
+images fit again at 6,000 in every timing. The console's cost for Low
+WRAM code is not measured yet. See
+[EXP-0066](../research/experiments/EXP-0066/README.md).
+

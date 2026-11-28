@@ -801,3 +801,19 @@ Four images: all checks, maps, no waits or drops; `air` crossed 2^31 cleanly.
 DAC forward jumps about one in ten frames on the bot routes, 159 underruns even
 on the default route: tearing is the lead steering, left for D3. pytest 278.
 Console image `build/hardware-sor2-5018b9b/SOR2-S1-BRAWL`.
+Room in High WRAM ([EXP-0066](research/experiments/EXP-0066/README.md)).
+Layout read from the build, `aot_gen.c` and `nm`: translated regions were
+52% of the `brawl` image's High WRAM (501 KiB for 6,000 instructions, about
+84 bytes each), all in one unit, dispatched through one table. Added
+`aot_recomp --hot-insns` (regions wholly hot or cold, cold ones in section
+`.aot_cold`), a second `SECTIONS` script after Yaul's (`INSERT AFTER` is
+refused there), `COLD.BIN` on the disc and its loader with tag checks.
+Mednafen, `brawl`: split alone at 6,000 faster by 5–57 ticks; budgets 9,000
+and 10,000 faster by 39–205 more; 3,000 hot better than 4,000 by 9–29,
+2,600 no better. Kept 9,000 / 3,000: High WRAM end `0x060F6A70` →
+`0x060BC440`; all four routes pass with EXP-0064's final work RAM and
+maps; bot windows now 90.5–99.1% speed. Free play boots; the first game's
+three timings pass at 6,000 (5,500 hot). Parity at 9,000: transfer, bulk,
+exact and native. pytest 283. Console image `SOR2-S1-BRAWL-B1` built; the
+`HW-COST` image has never run on the console.
+
