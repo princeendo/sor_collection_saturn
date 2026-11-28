@@ -1442,6 +1442,33 @@ halt_with_color(color_rgb1555_t color)
     }
 }
 
+/*
+ * The guest CPU stopped in free play (an illegal instruction, or a native
+ * routine meeting a case it does not handle): show where on a red screen
+ * so a console hang can be read (EXP-0059). Never returns.
+ */
+static void
+play_fault_report(const md_system_t *sys)
+{
+    vdp1_sync_wait();
+    vdp2_scrn_display_clear();
+    dbgio_init();
+    dbgio_dev_default_init(DBGIO_DEV_VDP2_ASYNC);
+    dbgio_dev_font_load();
+    vdp2_scrn_back_color_set(VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL),
+        COLOR_RGB1555(1, 16, 0, 0));
+    vdp2_tvmd_display_set();
+    dbgio_printf("\x1B[H\x1B[2J\n  GUEST CPU FAULT\n  PC %06lX OP %04X SR %04X\n"
+        "  FRAME %lu\n  A7 %08lX\n",
+        (unsigned long)(sys->cpu.fault_pc & 0xFFFFFFu), (unsigned)sys->cpu.fault_opcode,
+        (unsigned)sys->cpu.sr, (unsigned long)g_perf_frames, (unsigned long)sys->cpu.a[7]);
+    dbgio_flush();
+    for (;;) {
+        vdp2_sync();
+        vdp2_sync_wait();
+    }
+}
+
 void
 user_init(void)
 {
@@ -1587,13 +1614,7 @@ main(void)
         g_perf_frames++;
 
         if (sys->cpu.faulted) {
-            vdp2_scrn_back_color_set(
-                VDP2_VRAM_ADDR(VDP2_VRAM_BANK_B1, 0x1FFFEUL),
-                COLOR_RGB1555(1, 24, 0, 0));
-            for (;;) {
-                vdp2_sync();
-                vdp2_sync_wait();
-            }
+            play_fault_report(sys);
         }
     }
 }

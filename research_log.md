@@ -689,3 +689,16 @@ natives, so it is the default again (image reproduced byte for byte).
 Console (Colin): `SOR2-JACK` `CHECKS 1416 ALL OK`, walk to Jack 98.9% speed,
 Jack 93.2%; `SOR2-PLAY` cut-short voices, wrong walking tiles, and in the
 lounge slowdown, torn audio and a hang after about a minute.
+
+## 2026-11-27 — SESSION-0062
+
+Lounge hang ([EXP-0059](research/experiments/EXP-0059/README.md)). Extended
+the route search (`--goal lounge`: Jack's second bar in `+$82`, a walk-left
+chunk) to 22,320 frames; a special pressed at the change to section 10
+stopped the host CPU at the frame wait. Cause: `$00DE6A` handed back inside
+`$00DD8A`'s native call on a section change whose script waits for a frame.
+Fix: `$00DD8A` hands back at entry in that case. Replays exact; SoR2 parity
+in all timings; Mednafen before/after: `FAULT` at frame 22,272 / `CHECKS
+2232 ALL OK`. Free play now prints guest CPU faults. Lounge native parity
+shows two late frames where the atomic object pass changes one frame's
+sprite buffer (pre-existing).

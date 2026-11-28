@@ -196,3 +196,12 @@ walk to Jack at 98.9% speed and Jack at 93.2%, step time 1.5–2.0% above
 Mednafen's. Free play (`SOR2-PLAY`) showed sound clips cut short, wrong
 walking tiles, and in the lounge after Jack slowdown, torn audio and a hang.
 Next: reproduce the lounge hang on a route, then the sound and sprite faults.
+
+[EXP-0059](research/experiments/EXP-0059/README.md) reproduced the hang on a
+22,320-frame route through the lounge: at the change to Barbon's section,
+`$00DE6A` handed itself back inside `$00DD8A`'s native call and the new
+section's script waited for a frame, which stops the CPU there. `$00DD8A`
+now hands itself back at entry first; the route runs to the end in Mednafen
+(`CHECKS 2232 ALL OK`, lounge at 99.8% speed), and free play shows a guest
+CPU fault on screen. Next: console check of the fix, then the cut-short
+voices and the wrong walking tiles.

@@ -6,7 +6,11 @@
  * it and calls $00E526 first; the routine then hands itself back to the
  * 68000 code before anything changes (nat_decline), as it does when an
  * object with a handler would take one of the two paths below that never
- * ran (checked for all six at entry). Otherwise it calls $00DE6A (its
+ * ran (checked for all six at entry), and when $00DE6A would hand itself
+ * back (the section changed while scripts run: the new section's header
+ * may wait for the next frame, which 68000 code run inside this call
+ * cannot do; EXP-0059 found it in the lounge after Jack, where it stopped
+ * the CPU). Otherwise it calls $00DE6A (its
  * native routine, as C), then for each object (A2), with its loop counter D0.W
  * saved on the stack:
  *  - the object's +$0C & $0FFE selects a handler table: the long at
@@ -45,6 +49,9 @@
 enum {
     ENTRY = 0x0000DD8Au,
     START_FLAG = 0xFFFFFC4Du,
+    SCRIPTS_PAUSED = 0xFFFFFC4Au, /* $00DE6A's tests */
+    SECTION = 0xFFFFFC44u,
+    LAST_SECTION = 0xFFFFFCCEu,
     HANDLER_SETS = 0x0000DDF0u, /* the long table the 68000 reads PC-relative */
     GROUP = 0xFFFFF100u,
     COUNT_DOWN = 0x0000DDC6u,   /* +$50 nonzero: never ran */
@@ -71,9 +78,15 @@ static bool never_ran_path(m68k_t *cpu) {
     return false;
 }
 
+/* Would $00DE6A hand itself back (scripts running, the section changed)? */
+static bool new_section(m68k_t *cpu) {
+    return nat_r8(cpu, SCRIPTS_PAUSED) == 0u && nat_r16(cpu, SECTION) != nat_r16(cpu, LAST_SECTION);
+}
+
 uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
     const uint32_t sp = cpu->a[7];
-    if (nat_r8(cpu, START_FLAG) != 0u || (!SOR2_FORCE && never_ran_path(cpu))) {
+    if (nat_r8(cpu, START_FLAG) != 0u || new_section(cpu) ||
+        (!SOR2_FORCE && never_ran_path(cpu))) {
         return nat_decline(cpu, ENTRY);
     }
     nat_set_ccr(cpu, (nat_ccr(cpu) & NAT_X) | NAT_Z); /* TST.B of zero */

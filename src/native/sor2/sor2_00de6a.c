@@ -8,9 +8,9 @@
  * may wait for the next frame ($00F6D0 calls the frame end $001A18, which
  * waits for the vertical blank): that case is handed back at entry
  * (nat_decline), before anything changes, so the original runs as a real
- * call. (From $00DD8A's C, the one caller that is not a 68000 call, it
- * then runs from the entry inside the call, as $00DD8A's nat_call ran all
- * of it before.)
+ * call. ($00DD8A, the one caller that calls it from C, hands itself back
+ * first in that case (EXP-0059), since 68000 code run inside its call
+ * cannot wait for a frame.)
  * Otherwise it runs the placement script from $FFFCCA ($00E21A) and the
  * two enemy scripts from $FFFCD2 and $FFFCD6 ($00DF6E), each with A4 the
  * script position, stored back afterwards; then counts the objects in use

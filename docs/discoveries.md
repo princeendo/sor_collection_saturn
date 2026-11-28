@@ -633,3 +633,17 @@ the walk to Jack runs at 2,837 step ticks/frame (full speed) and Jack's
 first 600 frames at 3,113 (618 refreshes). EXP-0056's profile is then faster
 than EXP-0057's larger one, whose extra entries covered the pass's 68000
 body. See [EXP-0058](../research/experiments/EXP-0058/README.md).
+
+## D-052 — A native hand-back that waits for a frame stops the CPU; the lounge hang was one
+
+**Confirmed, Host and Saturn emulator.** A native routine called from
+another native routine's C that hands itself back (`nat_decline`) runs the
+68000 routine inside the outer native call, where code cannot wait for the
+vertical blank. `$00DE6A` did so on a stage section change, and at the change
+from the lounge (section 8) to section 10 the new section's script waits for
+a frame (`$00F6D0` → `$001A18`): the nested run stopped at `$001A52` after a
+million instructions and the CPU faulted, which froze free play on the
+console. `$00DD8A` now hands itself back at entry in that case. A 22,320-frame
+route through the lounge faults at frame 22,272 before the fix and runs to
+the end with all 2,232 checks after it. See
+[EXP-0059](../research/experiments/EXP-0059/README.md).
