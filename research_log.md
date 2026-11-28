@@ -863,6 +863,12 @@ secondary Python 3.12 environment had the same packages as a fresh
 environment, current benchmark builds and pending console images remain local.
 SHA-256 checks confirmed the original cartridge inputs and firmware were
 unchanged. Plex and File Browser were healthy after the transfer.
+
+A second batch archived 1,594 EXP-0062 frame images and CPU and bus traces
+(357,800,216 bytes) under the same archive at `2026-11-28T211539Z-exp62/`.
+The server verified each file against the SHA-256 manifest, and a sample
+image restored byte for byte before the local copies were removed. The
+Stage 1 routes, preparation files, logs and parity summaries remain local.
 Whole-game profile ([EXP-0068](research/experiments/EXP-0068/README.md)).
 Traced the three whole-game routes (4 min 18 s): 6,940 entries, 4,425 new.
 Coverage of executed instructions at 9,000: 66.2% (old) → 98.6%; full
