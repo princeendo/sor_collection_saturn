@@ -1,5 +1,31 @@
 # Research Log
 
+## 2026-11-28 Workspace cleanup
+
+**Confirmed, Host.** Archived 17,050 files (982,492,694 bytes) from older
+experiments, retired console cards and implementation scratch from the
+`4c5bb44` checkout. The private homelab copy is on `plex-thin` at
+`/mnt/HD/Seagate22TB/filebrowser-inbox/Archives/StreetsOfRageCollection-Saturn/2026-11-28T200520Z/`.
+The archive preserves paths relative to the checkout root. Its `README.md`
+explains how to verify and restore a single path or the entire archive.
+
+Verified the uploaded bundle with `sha256sum -c SHA256SUMS` and checked every
+member against `MANIFEST.tsv` with `python3 verify.py`. A sample diagnostic
+CUE extracted with the documented command matched the original byte for byte.
+Removed the verified local copies, 26,732 RetroArch files whose contents
+matched the active profile, and obsolete emulator links and caches. The
+secondary Python 3.12 environment had the same packages as a fresh
+`uv sync --locked --offline --python 3.12` and was moved to Trash. The active
+environment, current benchmark builds and pending console images remain local.
+SHA-256 checks confirmed the original cartridge inputs and firmware were
+unchanged. Plex and File Browser were healthy after the transfer.
+
+A second batch archived 1,594 EXP-0062 frame images and CPU and bus traces
+(357,800,216 bytes) under the same archive at `2026-11-28T211539Z-exp62/`.
+The server verified each file against the SHA-256 manifest, and a sample
+image restored byte for byte before the local copies were removed. The
+Stage 1 routes, preparation files, logs and parity summaries remain local.
+
 ## 2026-11-23 — SESSION-0001
 
 **Task** `ENV-001`, initial environment check for `EMU-001`.
@@ -844,31 +870,6 @@ final work RAM equals the host's in all three; Stages 2–8 at 17.5–87% speed,
 slow stretches running 900–2,000 interpreted instructions a frame at about
 2,000 cycles each (Stage 1: 20–40). Next: whole-game profile (EXP-0068).
 
-## 2026-11-28 Workspace cleanup
-
-**Confirmed, Host.** Archived 17,050 files (982,492,694 bytes) from older
-experiments, retired console cards and implementation scratch from the
-`4c5bb44` checkout. The private homelab copy is on `plex-thin` at
-`/mnt/HD/Seagate22TB/filebrowser-inbox/Archives/StreetsOfRageCollection-Saturn/2026-11-28T200520Z/`.
-The archive preserves paths relative to the checkout root. Its `README.md`
-explains how to verify and restore a single path or the entire archive.
-
-Verified the uploaded bundle with `sha256sum -c SHA256SUMS` and checked every
-member against `MANIFEST.tsv` with `python3 verify.py`. A sample diagnostic
-CUE extracted with the documented command matched the original byte for byte.
-Removed the verified local copies, 26,732 RetroArch files whose contents
-matched the active profile, and obsolete emulator links and caches. The
-secondary Python 3.12 environment had the same packages as a fresh
-`uv sync --locked --offline --python 3.12` and was moved to Trash. The active
-environment, current benchmark builds and pending console images remain local.
-SHA-256 checks confirmed the original cartridge inputs and firmware were
-unchanged. Plex and File Browser were healthy after the transfer.
-
-A second batch archived 1,594 EXP-0062 frame images and CPU and bus traces
-(357,800,216 bytes) under the same archive at `2026-11-28T211539Z-exp62/`.
-The server verified each file against the SHA-256 manifest, and a sample
-image restored byte for byte before the local copies were removed. The
-Stage 1 routes, preparation files, logs and parity summaries remain local.
 Whole-game profile ([EXP-0068](research/experiments/EXP-0068/README.md)).
 Traced the three whole-game routes (4 min 18 s): 6,940 entries, 4,425 new.
 Coverage of executed instructions at 9,000: 66.2% (old) → 98.6%; full
