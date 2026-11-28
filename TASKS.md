@@ -261,5 +261,9 @@ Now: two VDP1 tile stores, VBlank queues for map entries, tiles, colors and
 the backdrop, uniform scroll in registers, second map and line scroll
 copies for full rewrites, and video timing counts plus a last-frame digest
 (VFIN) in the report. All Mednafen checks pass with the picture unchanged;
-the bot routes run 0.4–1.4% slower. Next: console milestone 1, the
-`SOR2-S1-BRAWL` image (photo of the report).
+the bot routes run 0.4–1.4% slower. Console milestone 1 (`SOR2-S1-BRAWL`):
+every check and digest matched, no garbled sprites or line distortion were
+seen, and the first six windows ran within 2% of Mednafen's whole frame
+time (three are 89–93% speed). The last window was 65% slower with the sound
+register queue full (`RQ 2C7/2C6`): the stall after the boss that looked
+like a hang. Next: fix the sound queue stall, then Part B speed.

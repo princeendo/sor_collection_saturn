@@ -227,6 +227,48 @@ report; watch Axel's walk and the street's horizontal lines.
 - High WRAM: 9.1 KiB used; the first game's relaxed-timing tables need
   remaking at the smaller budget.
 
+## Console milestone 1 (Confirmed, Console)
+
+`SOR2-S1-BRAWL` (BIN `db446cd5…`) on the console with the 4 MiB RAM
+cartridge, from the Satiator, 2026-11-28 (photo kept with the image under
+`build/hardware-sor2-5a1c4e7/`). Every expected value matched: `21180
+FRAMES`, `INSNS 118256233 CYC 2711060901`, `WRAM 09530CF6 DONE`, `VDP2 MAPS
+71299693`, `TILES BAD 0`, `VFIN 0FE16BAD`, `CACHE BAD 0`, `CHECKS 2118 ALL
+OK`, `WAIT 0 LATE 0 SPILL 0`. The player watched the whole route and saw
+no garbled sprites and no line distortion. Counters: `CONV 19757 DISP
+18999 XVB 983`, `V1 BUSY 2669`, `TILE 255416/12909`, `MAP 59340/15/17`,
+`LINE UP 147 HO 130`.
+
+Step + conversion ticks per frame, console against this image in
+Mednafen:
+
+| frames | console step | console conv | console total | Mednafen | console / Mednafen |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,860 (boot) | 2,173 | 78 | 2,251 | | |
+| 1,440 | 3,100 | 217 | 3,317 | 3,257 | 1.018 |
+| 1,920 | 3,510 | 280 | 3,790 | 3,717 | 1.020 |
+| 1,380 | 3,278 | 273 | 3,551 | 3,487 | 1.018 |
+| 5,340 | 3,161 | 218 | 3,379 | 3,317 | 1.019 |
+| 2,220 | 3,371 | 236 | 3,607 | 3,545 | 1.017 |
+| 4,380 | 3,315 | 205 | 3,520 | 3,456 | 1.019 |
+| 2,640 | 5,341 | 227 | 5,568 | 3,376 | 1.649 |
+
+- In the first six windows the console's whole frame is within 2% of
+  Mednafen's. Earlier images converted 1.3–1.6 times slower on the
+  console (EXP-0058, EXP-0059). **Likely:** writing the VDP2 in the VBlank
+  removed that difference, so Mednafen now predicts the console's frame
+  time, not only its step. Windows 2, 5 and 6 are over the 3,507-tick
+  budget (about 89–93% speed): the slowdown the player saw.
+- The last window (the boss and the stage end) is 65% slower than in
+  Mednafen, with `RQ 2C7/2C6`: the sound CPU's register queue read
+  position is one past the write position, so the queue is full. This is
+  the stall Mednafen showed once on the parent `air` image (`RQ 0E5/0E4`,
+  24,926 ticks a frame). **Likely:** the queue stalled after the boss was
+  defeated, and each frame then waited for the sound CPU (`seq_room` in
+  `src/audio/ym_scsp.c`). That is the "hang" the player saw before the
+  report appeared. **Estimate:** at about 25,000 ticks a stalled frame,
+  some 260 frames (about 30 seconds) stalled. The cause is open (Part D).
+
 ## Reproduction
 
 ```sh
