@@ -420,6 +420,10 @@ main(int argc, char **argv)
     const char *frame_hash_path = NULL;
     const char *natives_name = NULL;
     bool no_ppm = false;
+    /* --ppm-every N: write one picture every N frames (1: every frame). */
+    unsigned ppm_every = 1u;
+    /* --wram-final FILE: 64 KiB of work RAM after the last frame. */
+    const char *wram_final_path = NULL;
     /* Work RAM offset of the lowest stack address (--frame-hash); 0x10000: none. */
     uint32_t stack_floor = 0x10000u;
     /* Work RAM offset the second --frame-hash work RAM hash leaves out; 0x10000: none. */
@@ -517,6 +521,20 @@ main(int argc, char **argv)
             no_ppm = true;
             argc -= 1;
             argv += 1;
+        } else if (argc > 2 && strcmp(argv[1], "--wram-final") == 0) {
+            wram_final_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--ppm-every") == 0) {
+            char *end = NULL;
+            unsigned long every = strtoul(argv[2], &end, 10);
+            if (end == argv[2] || *end != '\0' || every == 0 || every > 1000000ul) {
+                fputs("--ppm-every takes a frame count from 1 to 1000000\n", stderr);
+                return EXIT_FAILURE;
+            }
+            ppm_every = (unsigned)every;
+            argc -= 2;
+            argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--hash-skip") == 0) {
             hash_skip = (uint32_t)strtoul(argv[2], NULL, 16) & 0xFFFFu;
             argc -= 2;
@@ -582,7 +600,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -928,12 +946,24 @@ main(int argc, char **argv)
                 break;
             }
         }
-        if (ok && !no_ppm) {
+        if (ok && !no_ppm && frame % ppm_every == 0) {
             md_render_frame(&sys->vdp, rgb);
             if (!write_ppm(run_dir, frame, &sys->vdp, rgb)) {
                 fprintf(stderr, "Failed writing frame %u PPM\n", frame);
                 ok = false;
             }
+        }
+    }
+
+    if (ok && wram_final_path != NULL) {
+        FILE *final = fopen(wram_final_path, "wb");
+        if (final == NULL || fwrite(wram, 1, MD_WRAM_SIZE, final) != MD_WRAM_SIZE) {
+            perror(wram_final_path);
+            ok = false;
+        }
+        if (final != NULL && fclose(final) != 0) {
+            perror(wram_final_path);
+            ok = false;
         }
     }
 

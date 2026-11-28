@@ -172,3 +172,14 @@ expanded default profile cut the added window from 2,753 to 2,587 step
 ticks/frame in Mednafen full-cache mode. Both builds held 600 VBlanks and
 matched all 960 host WRAM checks. Next off-route checkpoint is a replay
 that reaches Jack and measures his encounter.
+
+[EXP-0057](research/experiments/EXP-0057/README.md) adds a searched 14,160-frame
+replay that reaches Jack (on screen from frame 13,556). With EXP-0056's
+profile the walk there ran at about half speed in Mednafen full cache
+(6,327 step ticks/frame) and Jack's first 600 frames at 61% (5,258): the
+console slowdown, reproduced. The route's profile, now the default, brings
+them to 3,212 and 3,380 ticks (95% and 91% speed), with `CHECKS 1416 ALL OK`.
+What remains is translated code: the native object pass `$020BDC` hands back
+whenever `$01101A`'s linked-object path is live (byte `+$32` bit 0), and the
+background scroll `$003162` covers only one section handler. Next: make those
+native, then a console run of the route.

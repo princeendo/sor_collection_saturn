@@ -604,3 +604,18 @@ in the main loop and 9.01 to 4.46 in calls from native code. Mednafen full
 cache measured 2,753 → 2,587 mean and 5,125 → 4,643 maximum step ticks
 during the new fight. Both builds held 600 refreshes there and passed all
 960 WRAM checks. The route covers the alley before Jack.
+
+## D-050 — Profile coverage caused most of the slowdown by Jack; the object pass now hands back on linked objects
+
+**Confirmed, Host and Saturn emulator.** A searched 14,160-frame replay
+([EXP-0057](../research/experiments/EXP-0057/README.md)) reaches Jack, a
+Stage 1 enemy type (`$0C`, spawn record `$1F0F34`), on screen from frame
+13,556. In Mednafen full cache, EXP-0056's profile ran the walk to him at
+6,327 step ticks/frame (about half speed) and his first 600 frames at 5,258;
+about 300 68000 instructions a frame ran interpreted. Tracing the route's
+frames 9,601–14,160 into the profile (117 new entries, same 6,000-instruction
+budget) brought them to 3,212 and 3,380, with all 1,416 work RAM checks
+passing. What remains in Jack's window is translated code: the native object
+pass `$020BDC` hands itself back whenever an object has bit 0 of byte `+$32`
+set (`$01101A` then places the object at `+$34` relative to it), and the
+native background scroll `$003162` covers only the handler at `$003218`.

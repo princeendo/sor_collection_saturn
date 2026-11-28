@@ -658,3 +658,19 @@ Mednafen full-cache step time from 2,753 to 2,587 ticks/frame (maximum
 5,125 → 4,643). Both completed that window in 600 VBlanks, passed 960 WRAM
 checks and matched the host's full WRAM trace. Promoted the widened profile
 to the SoR2 native build. Jack and physical Saturn timing remain open.
+
+## 2026-11-27 — SESSION-0060
+
+Reached Jack ([EXP-0057](research/experiments/EXP-0057/README.md)). Found his
+spawn record from the ROM name table (Stage 1 records at `$1F0DB4`, Jack's
+`$1F0F34`, type `$0C`) and the work RAM state for a search (`$FFFCD2` spawn
+record, player `+$80` life and `+$82` lives). A beam search over 60-frame
+chunks, replaying from boot in the host runner (new `--wram-final` and
+`--ppm-every` options), produced a 14,160-frame route; Jack is on screen from
+frame 13,556. Mednafen full cache with EXP-0056's profile: walk to Jack 6,327
+step ticks/frame (7,725 refreshes for 3,960 frames), Jack 5,258 (980 for
+600); with the route's profile 3,212 and 3,380 (4,181 and 656). All 1,416
+checks pass; parity gates pass; the route's profile is the new default.
+Profiling Jack's window: translated code outside natives about 1,150 ticks,
+twice the alley's; the object pass `$020BDC` declines on `$01101A`'s
+linked-object path and `$003162` on section handlers it lacks.
