@@ -147,3 +147,40 @@ Satiator with the 4 MiB extended RAM cartridge:
 `SOR2-JACK` plays 14,160 frames (about four minutes) and should end with
 `CHECKS 1416 ALL OK`, WRAM `067715AA`, VDP2 maps `204CD674` and
 `TILES BAD 0`; its last two rows are the walk to Jack and Jack's window.
+
+## Console results
+
+**Confirmed, Saturn hardware (Colin's run of `SOR2-JACK`, photo kept as
+the ignored `local/mdrt/exp58/photos/sor2-jack-console.webp`).** Satiator
+and 4 MiB extended RAM cartridge, image `3725790d...`. The run ended with
+`CHECKS 1416 ALL OK`, WRAM `067715AA`, VDP2 maps `204CD674`, `TILES BAD 0`,
+`CACHE BAD 0`, `SOUND 5351 TRIES 2`, 81,367,561 instructions and
+1,812,456,243 cycles: the same emulation as Mednafen and the host.
+Console step / max / conversion / refreshes against Mednafen's step and
+conversion (full cache):
+
+| Frames | Console | Mednafen | Step ratio | Conversion ratio | Speed |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1–2,400 | 2148 / 21422 / 110 / 2655 | 2117 / 81 | 1.015 | 1.36 | (boot) |
+| 2,401–3,000 | 2670 / 5790 / 412 / 603 | 2620 / 297 | 1.019 | 1.39 | 99.5% |
+| 3,001–6,600 | 2255 / 7127 / 177 / 3597 | 2217 / 116 | 1.017 | 1.53 | 100% |
+| 6,601–8,400 | 2370 / 7358 / 246 / 1800 | 2329 / 165 | 1.018 | 1.49 | 100% |
+| 8,401–9,000 | 2589 / 4337 / 285 / 601 | 2539 / 200 | 1.020 | 1.43 | 99.8% |
+| 9,001–9,600 | 2634 / 4737 / 312 / 599 | 2584 / 233 | 1.019 | 1.34 | 100% |
+| 9,601–13,560 | 2892 / 8357 / 344 / 4004 | 2837 / 228 | 1.019 | 1.51 | 98.9% |
+| 13,561–14,160 | 3174 / 6794 / 353 / 644 | 3113 / 236 | 1.020 | 1.50 | 93.2% |
+
+As in EXP-0053, the console's step time is 1.5–2.0% above Mednafen's and
+its conversion 1.3–1.5 times. The walk to Jack ran at 98.9% of full speed
+and Jack's first 600 frames at 93.2% (step plus conversion 3,527 ticks, 20
+over budget). EXP-0053's console run of the 9,000-frame route, before
+these natives, was much slower off the route.
+
+**Observed, Saturn hardware (Colin's free play of `SOR2-PLAY`, image
+`46a690ab...`).**
+- Sound clips sometimes end early: the second half of Axel's Grand Upper
+  voice, whether or not it hits, and some enemy death cries.
+- Axel's walking sprite is sometimes drawn with the wrong tiles.
+- Slight slowdown when Jack appears.
+- After Jack, in the lounge: clear slowdown and torn audio, then the game
+  hung after about a minute.

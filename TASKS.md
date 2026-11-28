@@ -191,5 +191,8 @@ to Jack fall from 11,413 to 5,182. In Mednafen full cache the walk to Jack
 now runs at full speed (2,837 step ticks/frame, 3,960 refreshes) and Jack's
 first 600 frames at 97% (3,113, 618 refreshes). With the natives EXP-0056's
 smaller profile is faster than EXP-0057's, so it is the default again.
-Next: a console run of the route; then the interpreter slot's cost and
-the remaining hand-backs in Jack's window.
+On the console (`SOR2-JACK`) the route passed all 1,416 checks and ran the
+walk to Jack at 98.9% speed and Jack at 93.2%, step time 1.5–2.0% above
+Mednafen's. Free play (`SOR2-PLAY`) showed sound clips cut short, wrong
+walking tiles, and in the lounge after Jack slowdown, torn audio and a hang.
+Next: reproduce the lounge hang on a route, then the sound and sprite faults.

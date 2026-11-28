@@ -686,3 +686,6 @@ pass; pytest 278. Hand-backs on the route 11,413 → 5,182. Mednafen full
 cache: walk to Jack 2,837 step ticks/frame at full speed, Jack 3,113 (618
 refreshes for 600 frames). EXP-0056's profile beats EXP-0057's with the new
 natives, so it is the default again (image reproduced byte for byte).
+Console (Colin): `SOR2-JACK` `CHECKS 1416 ALL OK`, walk to Jack 98.9% speed,
+Jack 93.2%; `SOR2-PLAY` cut-short voices, wrong walking tiles, and in the
+lounge slowdown, torn audio and a hang after about a minute.
