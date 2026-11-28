@@ -27,6 +27,11 @@ from pathlib import Path
 
 TABLE_SIZE = 512
 ADDRESS_MASK = 0x1FFFFFFF  # cache-through addresses fold onto the cached ones
+# The sampled span (sampler.h SAMPLER_BASE, SAMPLER_SPAN): High WRAM. Samples
+# elsewhere, such as cold translated code in Low WRAM (EXP-0066), count as
+# "other", so the map leaves those symbols out.
+SPAN_START = 0x06004000
+SPAN_END = 0x06100000
 OTHER = 8
 PAD = (0xFFFFFFFF, 0, OTHER)
 CLASS_NAMES = (
@@ -143,10 +148,12 @@ def parse_nm(text: str) -> list[tuple[int, str]]:
 def table(symbols: Sequence[tuple[int, str]]) -> list[Entry]:
     """Sorted (start, id, class) entries, one per run of the same class and id.
 
-    Addresses are masked as the sampler masks the program counter. Where
-    several symbols share an address the lowest class and id win.
+    Addresses are masked as the sampler masks the program counter, and only
+    those in the sampled span are kept. Where several symbols share an
+    address the lowest class and id win.
     """
-    keyed = sorted((addr & ADDRESS_MASK, *classify(name)) for addr, name in symbols)
+    keyed = sorted((addr & ADDRESS_MASK, *classify(name)) for addr, name in symbols
+                   if SPAN_START <= addr & ADDRESS_MASK < SPAN_END)
     entries: list[Entry] = []
     for start, cls, rid in keyed:
         if entries and entries[-1][0] == start:

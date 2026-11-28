@@ -114,6 +114,25 @@ lower at a larger budget (less interpreted code).
     `0x00228000`–`0x00240000` (96 KiB, between the sampler's histogram and
     the card text; the cartridge image stays at `0x00280000`). 5,000 hot
     overflowed it in exact timing (999 cold instructions).
+  - Review at merge: the sampler's region totals (`BENCH_SAMPLE`) sit at
+    `0x00228000`–`0x00228800`, which the first game's cold code overlapped,
+    and the build's check covered only the histogram. The first game's cold
+    code now starts at `0x00229000` (92 KiB; it uses 47.7 KiB), and the
+    check covers the whole sampler area (`SAMPLER_LOW_END`).
+  - Also at merge: `BENCH_SAMPLE` images no longer linked, because the
+    split doubles the translated regions and the first game's sampler map
+    had 561 entries for a 512-entry table. The sampler counts only High
+    WRAM (samples elsewhere are "other"), so `tools/saturn/sample_map.py`
+    now leaves symbols outside 0x06004000–0x06100000 out of the map. Both
+    games' sampler images build (first game exact, High WRAM end
+    `0x060EE970`; second game `brawl`, `0x060BD440`).
+  - Merged on top of EXP-0065 (the sound queue fix) and checked again in
+    Mednafen: `brawl` passes all 2,118 checks with `WRAM 09530CF6`,
+    `VDP2 MAPS 71299693`, `VFIN 0FE16BAD`, `QUEUE WAIT 0 DROP 0`, step +
+    conversion 3,175/3,445/3,381/3,197/3,388/3,198/3,320 ticks a frame
+    after boot; the first game's exact image passes `CHECKS 192 ALL OK`
+    with its cold code at `0x00229000`; free play builds (High WRAM end
+    `0x060B7BF0`); pytest 284 passed.
 - `tools/saturn/sor2_bench_check.sh`: its comment no longer says the budget
   must match the image's (see the parity results below).
 

@@ -248,7 +248,7 @@ fi
 # a Low WRAM address (saturn/port/aot_cold.x), written to the disc as
 # COLD.BIN and loaded at boot. The second game's cold code takes the 512 KiB
 # above 0x00280000, which stages the cartridge only during boot; the first
-# game's the 96 KiB between the sampler's histogram and the card text
+# game's the 92 KiB between the sampler's region totals and the card text
 # (main.c). AOT_MAX_INSNS is the translation budget. Defaults: the second
 # game 9,000 instructions, 3,000 hot (its whole profile fits; EXP-0066
 # measured 4,000 hot and 10,000 in all); the first game 6,000, 5,500 hot
@@ -271,7 +271,7 @@ case "$aot_split" in
         else
             aot_max_insns=${AOT_MAX_INSNS:-6000}
             aot_hot_insns=${AOT_HOT_INSNS:-5500}
-            aot_cold_addr=0x00228000
+            aot_cold_addr=0x00229000
             aot_cold_limit=0x00240000
         fi
         ;;

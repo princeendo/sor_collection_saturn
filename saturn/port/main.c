@@ -1535,9 +1535,8 @@ _Static_assert(AOT_COLD_ADDR >= 0x00220000UL && AOT_COLD_LIMIT <= 0x00240000UL,
     "cold translated code overlaps the benchmark's records");
 #endif
 #ifdef BENCH_SAMPLE
-_Static_assert(AOT_COLD_ADDR >= SAMPLER_HIST_ADDR + 2UL * (SAMPLER_BUCKETS + 2) ||
-        AOT_COLD_LIMIT <= SAMPLER_HIST_ADDR,
-    "cold translated code overlaps the sampler's histogram");
+_Static_assert(AOT_COLD_ADDR >= SAMPLER_LOW_END || AOT_COLD_LIMIT <= SAMPLER_HIST_ADDR,
+    "cold translated code overlaps the sampler's histogram or region totals");
 #endif
 
 static bool

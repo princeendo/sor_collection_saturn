@@ -71,6 +71,18 @@ def test_table_merges_runs_and_folds_cache_through_addresses() -> None:
     ]
 
 
+def test_table_leaves_out_code_outside_the_sampled_high_wram() -> None:
+    # Cold translated code in Low WRAM (EXP-0066) is never in a bucket.
+    symbols = [
+        (0x00229000, "_rgn_7"),
+        (0x00229100, "_rgn_8"),
+        (0x06004000, "_start"),
+        (0x06004100, "_rgn_1"),
+        (0x06100000, "_past_the_span"),
+    ]
+    assert table(symbols) == [(0x06004000, 0, 8), (0x06004100, 1, 0)]
+
+
 def test_include_is_padded_to_a_fixed_size() -> None:
     text = c_include(table([(0x06004000, "_main")]))
     assert text.count("{ 0x") == TABLE_SIZE

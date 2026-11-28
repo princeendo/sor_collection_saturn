@@ -32,6 +32,9 @@ enum {
     SAMPLER_WAIT = SAMPLER_BUCKETS + 1        /* samples taken while waiting */
 };
 #define SAMPLER_HIST_ADDR 0x00220000UL        /* uint16_t[SAMPLER_BUCKETS + 2], saturating */
+/* End of the sampler's Low WRAM: the histogram, then the region totals
+ * (sampler.c). Cold translated code starts above it (EXP-0066). */
+#define SAMPLER_LOW_END (SAMPLER_HIST_ADDR + 0x8800UL)
 
 /* The bucket of a program counter; cache-through addresses fold onto cached. */
 static inline unsigned

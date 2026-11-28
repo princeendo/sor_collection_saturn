@@ -35,8 +35,8 @@ enum {
 };
 _Static_assert(SAMPLER_HIST_ADDR + 2u * (SAMPLER_BUCKETS + 2u) <= SAMPLER_REGION_ADDR,
     "region totals overlap the histogram");
-_Static_assert(SAMPLER_REGION_ADDR + 4u * SAMPLER_REGIONS <= 0x00240000UL,
-    "region totals overlap the text buffer");
+_Static_assert(SAMPLER_REGION_ADDR + 4u * SAMPLER_REGIONS <= SAMPLER_LOW_END,
+    "region totals pass the sampler's Low WRAM end");
 
 /* Function map: start (masked as the PC is), region id, class (sample_map.py). */
 typedef struct {
