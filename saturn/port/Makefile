@@ -79,6 +79,12 @@ endif
 ifeq ($(PORT_SSHOFF),1)
 SH_CFLAGS += -DPORT_SSHOFF
 endif
+ifeq ($(PORT_SLAVE_CACHE),1)
+SH_CFLAGS += -DPORT_SLAVE_CACHE
+endif
+ifeq ($(PORT_SLAVE_SLEEP),1)
+SH_CFLAGS += -DPORT_SLAVE_CACHE -DPORT_SLAVE_SLEEP
+endif
 # Cache control register setting for the route (EXP-0035, cache.md).
 ifneq ($(BENCH_CCR),)
 SH_CFLAGS += -DBENCH_CCR=$(BENCH_CCR)

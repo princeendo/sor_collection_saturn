@@ -82,6 +82,12 @@ extern const uint32_t mdrt_test_point_count;
 #endif
 
 static uint8_t wram[MD_WRAM_SIZE] __aligned(32);
+#ifdef PORT_SLAVE_CACHE
+/* Set by the slave when it runs slave_cache_on, read through the cache-through
+ * address (EXP-0055). */
+static volatile uint32_t s_slave_ran;
+#define SLAVE_RAN (*(volatile uint32_t *)((uintptr_t)&s_slave_ran | 0x20000000UL))
+#endif
 static volatile uint32_t g_vblank_count;
 static volatile uint32_t g_perf_step_ticks;
 static volatile uint32_t g_perf_sync_ticks;
@@ -1209,6 +1215,9 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     }
 #elif defined(BENCH_CHECK)
     /* Short lines: the final frame's sprites cover the right half. */
+#ifdef PORT_SLAVE_CACHE
+    dbgio_printf("  SLAVE %08lX\n", (unsigned long)SLAVE_RAN);
+#endif
     dbgio_printf("  REGION %02X\n  CHECKS %u\n", sys->region_reg, res->check_done);
     if (res->check_bad == 0u) {
         dbgio_printf("  ALL OK\n");
@@ -1442,6 +1451,22 @@ user_init(void)
      * with (EXP-0034). */
 }
 
+#ifdef PORT_SLAVE_CACHE
+/* Runs on the slave SH-2: its cache starts off (EXP-0055). */
+static void
+slave_cache_on(void)
+{
+    SLAVE_RAN = 0x51A7E000UL | (uint32_t)cpu_dual_executor_get();
+    cpu_cache_enable();
+#ifdef PORT_SLAVE_SLEEP
+    /* Park it: SLEEP until an interrupt, none of which it takes. */
+    for (;;) {
+        __asm__ volatile("sleep");
+    }
+#endif
+}
+#endif
+
 int
 main(void)
 {
@@ -1470,6 +1495,14 @@ main(void)
         halt_with_color(COLOR_RGB1555(1, 24, 0, 24)); /* magenta: checksum mismatch */
     }
 
+#ifdef PORT_SLAVE_CACHE
+    /*
+     * The slave keeps running Yaul's idle loop, which polls an on-chip
+     * register; with its cache on it fetches nothing over the bus (EXP-0055).
+     */
+    cpu_dual_slave_set(slave_cache_on);
+    cpu_dual_slave_notify();
+#endif
 #ifdef PORT_SSHOFF
     /*
      * The port never uses the slave SH-2, which runs under this SDK and in

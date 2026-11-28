@@ -159,3 +159,8 @@ samples (table `$01BF`, banks from `$060000`), the Saturn caches them in sound
 RAM, the port applies the Z80's own `$2B`/`$B6` writes and clears the BIOS's
 SCSP DSP program. Emulation and pacing unchanged. YM2612 LFO maps to the SCSP slot LFO. A ring-wrap bug from EXP-0033 and the BIOS DSP program
 had been overwriting the cache (the "horn"). Open: console listening.
+
+[EXP-0055](research/experiments/EXP-0055/README.md): before moving video
+conversion to the slave SH-2, a running slave costs the master 11% in
+Mednafen even asleep, about what the conversion costs. Next: the console A/B
+(slave stopped vs asleep) decides whether the offload can pay.

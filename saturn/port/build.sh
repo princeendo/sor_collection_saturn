@@ -110,6 +110,9 @@ printf 'Build directory: %s\n' "$output_dir"
 # mode the code is translated for and the runtime runs in, and the work RAM
 # checks of BENCH_CHECK=1 builds made in that mode (EXP-0035).
 # PORT_SSHOFF=1 stops the unused slave SH-2 at boot (EXP-0035).
+# PORT_SLAVE_CACHE=1 leaves it running Yaul's idle loop with its cache on
+# (EXP-0055); use without PORT_SSHOFF. PORT_SLAVE_SLEEP=1 also parks it in
+# SLEEP.
 # BENCH_CCR=0..3 runs the route under one cache control register setting,
 # BENCH_CCR_MATRIX=1 under all four in turn (EXP-0035, cache.md).
 # BENCH_SAMPLE=1 adds the sampling profiler (EXP-0035). Its function map is
@@ -190,7 +193,7 @@ if [ "$bench_card" = 1 ]; then
     esac
     card_flags=
     for switch in PORT_BENCH BENCH_PACED BENCH_COMBAT BENCH_CHECK BENCH_VERIFY BENCH_SAMPLE \
-        BENCH_CCR_MATRIX MDRT_PROFILE VIDEO_FULL_SYNC PORT_SSHOFF BENCH_CARD BENCH_HEAVY; do
+        BENCH_CCR_MATRIX MDRT_PROFILE VIDEO_FULL_SYNC PORT_SSHOFF PORT_SLAVE_CACHE BENCH_CARD BENCH_HEAVY; do
         eval "value=\${$switch:-0}"
         if [ "$value" = 1 ]; then
             card_flags="$card_flags,$switch"
@@ -280,7 +283,9 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env SOUND="${SOUND:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
-    --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env BENCH_SAMPLE="$bench_sample" \
+    --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env PORT_SLAVE_CACHE="${PORT_SLAVE_CACHE:-0}" \
+    --env PORT_SLAVE_SLEEP="${PORT_SLAVE_SLEEP:-0}" \
+    --env BENCH_SAMPLE="$bench_sample" \
     --env BENCH_CHAOS="${BENCH_CHAOS-}" \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     --env BENCH_CARD="$bench_card" --env BENCH_CARD_ID="$bench_card_id" \
