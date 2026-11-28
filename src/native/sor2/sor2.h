@@ -91,6 +91,7 @@ uint32_t sor2_00f520_step_direction(m68k_t *cpu);
 uint32_t sor2_00f5b2_keep_distance(m68k_t *cpu);
 uint32_t sor2_010af0_run_group_f700(m68k_t *cpu);
 uint32_t sor2_010f0c_move_by_speed(m68k_t *cpu);
+uint32_t sor2_01101a_place_linked(m68k_t *cpu);
 uint32_t sor2_013daa_enemy_walk(m68k_t *cpu);
 uint32_t sor2_0165b2_enemy_walk2(m68k_t *cpu);
 uint32_t sor2_020bdc_object_pass(m68k_t *cpu);

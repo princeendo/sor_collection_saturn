@@ -191,7 +191,9 @@ fight, 563 in frames 12,961–13,560 and 466 in Jack's window. The new work:
 - The off-route slowdown by Jack is profile coverage first: with the old
   profile the walk to him spends about 300 interpreted instructions a
   frame. The widened profile is the new `NATIVES=1` default for SoR2
-  (`saturn/port/sor2_aot_profile_natives.txt`).
+  (`saturn/port/sor2_aot_profile_natives.txt`). (Superseded by
+  [EXP-0058](../EXP-0058/README.md): once the two paths below are native,
+  EXP-0056's profile is faster and is the default again.)
 - What remains over budget in Jack's window is translated code, mainly
   the object pass running as 68000 code whenever `$01101A`'s linked-object
   path is live, and the background scroll in sections 4 and 6. Making

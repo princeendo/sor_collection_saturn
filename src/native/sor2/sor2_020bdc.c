@@ -25,14 +25,15 @@
  *     backwards from $FFF600, in which case $FFFC6C is cleared at the end.
  *     ($FFFC6C is read by no code that ran on the route.)
  *
- * $01101A tests bit 0 of the object's +$32 and returns when it is clear (as
- * on every call on the route). When it is set for one of the eight, or an
- * object of the draw order has a positive +$1F (step 4; neither on the
- * route), the pass hands itself back to the 68000 code at its entry, before
- * anything changes (nat_decline): nothing in the pass before those points
- * writes +$32 or +$1F. (The paths that run them as 68000 code from inside
- * the pass, $01101A by nat_call and the rest from $020CA6 by nat_tail, are
- * kept for SOR2_FORCE, which replays them at equivalent points.)
+ * $01101A tests bit 0 of the object's +$32 and returns when it is clear;
+ * when it is set (a linked object, EXP-0057's route to Jack) the native
+ * $01101A is called as C (EXP-0058). When an object of the draw order has
+ * a positive +$1F (step 4; never on the routes), the pass hands itself
+ * back to the 68000 code at its entry, before anything changes
+ * (nat_decline): nothing in the pass before that point writes +$1F. (The
+ * paths that run them as 68000 code from inside the pass, $01101A by
+ * nat_call and the rest from $020CA6 by nat_tail, are kept for SOR2_FORCE,
+ * which replays them at equivalent points.)
  *
  * Needs: A7 in work RAM; otherwise the CPU faults.
  *
@@ -68,7 +69,7 @@ enum {
     SMALL_REST = 0xFFFFFA60u,
     MARKERS_BACK = 0xFFFFF600u,
     ENTRY = 0x00020BDCu,
-    CHECK_HELD = 0x0001101Au,  /* not native */
+    CHECK_HELD = 0x0001101Au,  /* native (EXP-0058); called as C */
     FALLBACK = 0x00020CA6u,    /* the positive +$1F path of step 4 */
     NEXT_LARGE = 0x00020CB8u,  /* step 4's DBF */
 };
@@ -125,6 +126,8 @@ static void animate_large(m68k_t *cpu, uint8_t *ram, uint32_t *total) {
         if ((nat_ram_r8(ram, obj + 0x32u) & 0x01u) == 0u && !SOR2_FORCE) {
             nat_set_ccr(cpu, nat_ccr(cpu) | NAT_Z); /* BTST: clear */
             cycles += 16u + 8u + 16u;               /* BTST, BNE, RTS */
+        } else if (!SOR2_FORCE) {
+            cycles += sor2_01101a_place_linked(cpu) + 16u; /* its RTS */
         } else {
             cpu->d[6] = nat_with_w(cpu->d[6], count);
             cpu->a[7] -= 4u; /* the pass's own return address slot */
@@ -179,11 +182,11 @@ static void draw_large(m68k_t *cpu, uint8_t *ram, uint32_t *total, bool *done) {
     *total = cycles + 4u; /* the last DBF falls through: 14 */
 }
 
-/* Would the pass reach $01101A's taken path or a positive +$1F (step 4)? */
+/* Would the pass reach a positive +$1F (step 4)? */
 static bool never_ran_path(const uint8_t *ram) {
     for (uint32_t obj = LARGE; obj < LARGE + 8u * 0x100u; obj += 0x100u) {
         const uint8_t child = nat_ram_r8(ram, obj + 0x1Fu);
-        if ((nat_ram_r8(ram, obj + 0x32u) & 0x01u) != 0u || (child != 0u && (child & 0x80u) == 0u)) {
+        if (child != 0u && (child & 0x80u) == 0u) {
             return true;
         }
     }

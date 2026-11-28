@@ -4,10 +4,12 @@
  * Called once a frame (from $0076A4; also $008968, $00A566).
  *
  * The original jumps through a two-level table (stage $FFFC42, section
- * $FFFC44, from $003178) to a handler per section. On the route every
- * call reached the handler at $003218, the only one written here: the
+ * $FFFC44, from $003178) to a handler per section. Three are written
+ * here. The handler at $003218 (EXP-0050; Stage 1 sections 0 and 2): the
  * background's Y ($FFFC1E) = the camera's ($FFFC26), its X ($FFFC1A) =
- * twice the camera's ($FFFC22), then the common tail at $0037FC:
+ * twice the camera's ($FFFC22). The one at $00323A (EXP-0058; sections 8
+ * and 10): the same Y, X = the camera's + the camera's >> 2 (ASR; D1.W =
+ * the camera's X). Both go on to the common tail at $0037FC:
  *  - when the background X differs from the last column drawn
  *    ($FFFC80): that is updated, $FFFC46/$FFFC48 = X/Y and $003BE0 draws
  *    a column with the command at $FFFC78 (D5) and the list at $003DF6
@@ -19,15 +21,20 @@
  * $003BE0 and $003CCA are native and called as C, with the time so far
  * passed to the bus first and the stack as the original has it.
  *
- * Any other handler (none ran on the route), or a table outside the
- * cartridge and work RAM, hands the routine back at entry (nat_decline).
+ * The one at $00322C (EXP-0058; sections 4 and 6, EXP-0057's route to
+ * Jack) only copies the camera's Y and X to the background's and returns:
+ * D0.W is left as the section and A0 as $00322C, the condition codes from
+ * the last MOVE.W (X as at entry).
+ *
+ * Any other handler, or a table outside the cartridge and work RAM, hands
+ * the routine back at entry (nat_decline).
  *
  * Registers left as the original leaves them: D0.W the background Y (or
  * $FFFF after $003CCA), D4.W = $F0, A0 the tail's list (or $003CCA's), and
  * D5 and the callees' registers when they draw.
  *
  * Condition codes: from CMP.W $FFFC82,D0, or the SR $003CCA restores
- * (MOVE.L $FFFC78,D5); X from ADD.W D0,D0.
+ * (MOVE.L $FFFC78,D5); X from the handler's ADD.W.
  *
  * Cycles: the original's per path, callees included.
  */
@@ -37,7 +44,9 @@
 enum {
     ENTRY = 0x00003162u,
     HANDLERS = 0x00003178u, /* LEA $10(PC,D0.W),A0 at $003166 */
-    HANDLER = 0x00003218u,
+    HANDLER = 0x00003218u,      /* sections 0 and 2: X = 2 * camera */
+    HANDLER_COPY = 0x0000322Cu, /* sections 4 and 6: copy, no tail */
+    HANDLER_5_4 = 0x0000323Au,  /* sections 8 and 10: X = camera * 5 / 4 */
     TAIL_LISTS = 0x00003DF6u,
     STAGE = 0xFFFFFC42u,
     SECTION = 0xFFFFFC44u,
@@ -62,21 +71,40 @@ static uint32_t follow(m68k_t *cpu, uint32_t base, uint16_t index) {
 
 uint32_t sor2_003162_background_scroll(m68k_t *cpu) {
     const uint32_t list = follow(cpu, HANDLERS, nat_r16(cpu, STAGE));
-    if (list == 0u || follow(cpu, list, nat_r16(cpu, SECTION)) != HANDLER) {
+    const uint16_t section = nat_r16(cpu, SECTION);
+    const uint32_t handler = list == 0u ? 0u : follow(cpu, list, section);
+    if (handler != HANDLER && handler != HANDLER_COPY && handler != HANDLER_5_4) {
         return nat_decline(cpu, ENTRY);
     }
     const uint32_t sp = cpu->a[7];
     /* MOVE.W, LEA, ADDA.W, MOVE.W, LEA, ADDA.W, JMP (A0) */
     uint32_t cycles = 12u + 12u + 12u + 12u + 12u + 12u + 8u;
 
-    /* The handler at $003218. */
     const uint16_t back_y = nat_r16(cpu, CAMERA_Y);
-    nat_w16(cpu, BACK_Y, back_y);
+    nat_w16(cpu, BACK_Y, back_y); /* MOVE.W $FC26,$FC1E */
     const uint16_t camera_x = nat_r16(cpu, CAMERA_X);
-    const uint16_t back_x = (uint16_t)(camera_x * 2u);
+    if (handler == HANDLER_COPY) {
+        nat_w16(cpu, BACK_X, camera_x); /* MOVE.W $FC22,$FC1A; RTS */
+        cpu->d[0] = nat_with_w(cpu->d[0], section);
+        cpu->a[0] = HANDLER_COPY;
+        nat_set_ccr(cpu, (nat_ccr(cpu) & NAT_X) | nat_ccr_nz16(camera_x));
+        return cycles + 20u + 20u;
+    }
+    uint16_t back_x;
+    unsigned x;
+    if (handler == HANDLER) {
+        back_x = (uint16_t)(camera_x * 2u);
+        x = nat_ccr_add16(camera_x, camera_x) & NAT_X;
+        cycles += 20u + 12u + 4u + 12u + 10u; /* MOVE.W, MOVE.W, ADD.W, MOVE.W, BRA.W */
+    } else {
+        const uint16_t quarter = (uint16_t)((int16_t)camera_x >> 2); /* ASR.W #2,D0 */
+        back_x = (uint16_t)(quarter + camera_x);
+        x = nat_ccr_add16(quarter, camera_x) & NAT_X;
+        cpu->d[1] = nat_with_w(cpu->d[1], camera_x); /* MOVE.W D0,D1 */
+        /* MOVE.W, MOVE.W, MOVE.W, ASR.W, ADD.W, MOVE.W, BRA.W */
+        cycles += 20u + 12u + 4u + 10u + 4u + 12u + 10u;
+    }
     nat_w16(cpu, BACK_X, back_x);
-    const unsigned x = nat_ccr_add16(camera_x, camera_x) & NAT_X;
-    cycles += 20u + 12u + 4u + 12u + 10u; /* MOVE.W, MOVE.W, ADD.W, MOVE.W, BRA.W */
 
     /* The tail at $0037FC. */
     uint32_t tail = TAIL_LISTS + nat_sx16(nat_r16(cpu, STAGE));

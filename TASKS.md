@@ -183,3 +183,13 @@ What remains is translated code: the native object pass `$020BDC` hands back
 whenever `$01101A`'s linked-object path is live (byte `+$32` bit 0), and the
 background scroll `$003162` covers only one section handler. Next: make those
 native, then a console run of the route.
+
+[EXP-0058](research/experiments/EXP-0058/README.md) made them native (`$01101A`
+as entry 54, called as C from the object pass; `$003162` handlers for
+sections 4–10). Parity holds on both routes and the hand-backs on the route
+to Jack fall from 11,413 to 5,182. In Mednafen full cache the walk to Jack
+now runs at full speed (2,837 step ticks/frame, 3,960 refreshes) and Jack's
+first 600 frames at 97% (3,113, 618 refreshes). With the natives EXP-0056's
+smaller profile is faster than EXP-0057's, so it is the default again.
+Next: a console run of the route; then the interpreter slot's cost and
+the remaining hand-backs in Jack's window.

@@ -619,3 +619,17 @@ passing. What remains in Jack's window is translated code: the native object
 pass `$020BDC` hands itself back whenever an object has bit 0 of byte `+$32`
 set (`$01101A` then places the object at `+$34` relative to it), and the
 native background scroll `$003162` covers only the handler at `$003218`.
+
+## D-051 — With the object pass's linked-object path native, the route to Jack runs at full speed in the emulator
+
+**Confirmed, Host and Saturn emulator.** `$01101A` positions an object's
+linked object (`+$34`, when byte `+$32` bit 0 is set) from frame records in
+a per-animation-set table at `$011024`: X, Y and flag bytes indexed by the
+holder's `+$0E` and `+$18`; flag bit 3 lowers it one unit, bit 4 turns it,
+a zero entry or negative flags hide it. Made native and called as C from
+the object pass, with `$003162`'s section 4–10 scroll handlers, it removes
+the hand-backs behind EXP-0057's interpreter work: in Mednafen full cache
+the walk to Jack runs at 2,837 step ticks/frame (full speed) and Jack's
+first 600 frames at 3,113 (618 refreshes). EXP-0056's profile is then faster
+than EXP-0057's larger one, whose extra entries covered the pass's 68000
+body. See [EXP-0058](../research/experiments/EXP-0058/README.md).

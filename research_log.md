@@ -674,3 +674,15 @@ checks pass; parity gates pass; the route's profile is the new default.
 Profiling Jack's window: translated code outside natives about 1,150 ticks,
 twice the alley's; the object pass `$020BDC` declines on `$01101A`'s
 linked-object path and `$003162` on section handlers it lacks.
+
+## 2026-11-27 — SESSION-0061
+
+Made those paths native ([EXP-0058](research/experiments/EXP-0058/README.md)):
+`$01101A` (place a linked object from per-animation frame records; entry 54)
+called as C from `$020BDC`, and `$003162`'s handlers `$00322C` (sections 4/6)
+and `$00323A` (8/10). Replay harness exact on every capture, poked branches
+included; native parity on the route to Jack and SoR2 parity in all timings
+pass; pytest 278. Hand-backs on the route 11,413 → 5,182. Mednafen full
+cache: walk to Jack 2,837 step ticks/frame at full speed, Jack 3,113 (618
+refreshes for 600 frames). EXP-0056's profile beats EXP-0057's with the new
+natives, so it is the default again (image reproduced byte for byte).
