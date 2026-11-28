@@ -2,6 +2,10 @@
 
 ## Current state
 
+Workspace maintenance is complete for the November 28 cleanup. Older local
+evidence and retired card images are recoverable from the verified homelab
+archive documented in the [research log](research_log.md#2026-11-28-workspace-cleanup).
+
 Source intake is complete. The [catalog](references/README.md) identifies six
 retail cartridge payloads across the trilogy. Start the source baseline with
 the first game's World cartridge as a working choice. Its shared English/Japanese
@@ -304,3 +308,16 @@ over budget, by 4 ticks. The route ended 5.7 s before the sound clock's
 `air` route crosses it and is the next console check. `HW-COST` ran on the
 console for the first time: all 24 rows are within 0–10% of Mednafen
 with full cache emulation (D-059). Next: the `air` console run, then B2.
+
+Colin will not run hardware again until the image plays at full speed, so
+the speed plan's gate is now measured in Mednafen with full cache
+emulation (within about 2% of the console). [EXP-0067](research/experiments/EXP-0067/README.md)
+builds the instruments: per-frame records read from Mednafen's save state,
+ranged sampling, and whole-game benchmark routes. The coverage bot plays
+all eight stages to the ending in three styles with no fault, and the
+Saturn image ends each with the host's work RAM, so the whole game plays
+correctly. Stage 1 runs at 96% speed, Stages 2–8 at 17.5–87%: their 68000
+code is mostly not translated (the profile came from Stage 1 routes), and
+each interpreted instruction costs about 2,000 SH-2 cycles. Next: a
+whole-game translation profile (EXP-0068), then the interpreter's step
+cost.
