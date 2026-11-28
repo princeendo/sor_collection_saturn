@@ -128,7 +128,15 @@ EXP-0066 made the route faster. It still shows `QUEUE WAIT 0 DROP 0`,
 `RQ 321/321`, and a last window of 3,389 ticks (milestone 1: 5,568).
 The fix is therefore not yet tested on the console. The `air` route
 crosses the clock's 2^31 point in Mednafen (`CLK 0121E7E0`, about 50 s
-past it) and is the next console check. The DAC counts on the console
+past it) and is the next console check. Its image from the same revision
+is `build/hardware-sor2-1640842/SOR2-AIR` (route and checks from
+`local/exp66/prep-air`, otherwise built like `brawl`), BIN SHA-256
+`75d7837da84468688ab89f2b5cf3b3ae894d57ed1cd85b0347d79d7bcdebf535`. In
+Mednafen it reads `23820 FRAMES`, `INSNS 132132264 CYC 3048997352`,
+`WRAM 555C0CCF DONE`, `VDP2 MAPS 3BA211DE`, `TILES BAD 0  VFIN F9568030`,
+`QUEUE WAIT 0 DROP 0`, `RQ 156/156`, `CLK 01185CC0` (36 s past the
+crossing) and `REGION A0 CHECKS 2382 ALL OK`. Step + conversion after
+boot: 3,360/3,285/3,133/3,312/3,346/3,318. The DAC counts on the console
 were `+1433 -93 UNDER 211` (Mednafen, same BIN: `+1202 -91 UNDER 203`).
 
 ## Change
