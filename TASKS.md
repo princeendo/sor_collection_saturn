@@ -216,3 +216,10 @@ route into the boss fight runs in Mednafen (`CHECKS 2874 ALL OK`), and with a
 profile widened over it every window is at 97–100% speed. High WRAM is now
 within 10 KiB of its limit in the benchmark image. Next: console check of
 the boss fight, then the voices and walking tiles.
+
+The work from here follows the
+[speed and quality plan](docs/superpowers/specs/2026-11-28-sor2-speed-and-quality-plan.md):
+a whole-game coverage bot finds slow code and faults automatically, then
+memory, profile, natives, picture timing (sprite tiles, scroll tables) and
+sound (the `$A01FF6` flag behind cut voices, pacing during slowdown), with
+console timing runs only at milestones.
