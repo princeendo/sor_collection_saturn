@@ -133,3 +133,17 @@ profiling image: `FRAME` 3238 (3729), `AOT` 2511 (2971), `NATIV` 1756
   translated code. The remaining 5,182 hand-backs on the route are not
   yet located.
 - The console needs a run of this route.
+
+## Console images
+
+Built at `a80b98c` into the ignored `build/hardware-sor2-a80b98c/` for a
+Satiator with the 4 MiB extended RAM cartridge:
+
+| Folder | Build | MODE1/2352 BIN SHA-256 |
+| --- | --- | --- |
+| `SOR2-JACK` | the route to Jack, as timed above (`GAME=sor2 PORT_BENCH=1 BENCH_PACED=1 BENCH_CHECK=1 TIMING=transfer PORT_SSHOFF=1 NATIVES=1`, EXP-0057's `route.inc` and this experiment's check table) | `3725790de0a74711253a42f90f5bf20ba811c6fb0bb5f2dcb4593ed021b0576c` |
+| `SOR2-PLAY` | free play (`GAME=sor2 TIMING=transfer PORT_SSHOFF=1 NATIVES=1`) | `46a690aba37ed4dc52b07d7e476661fd3630d3b8c6966414df0af9b8365ac4cd` |
+
+`SOR2-JACK` plays 14,160 frames (about four minutes) and should end with
+`CHECKS 1416 ALL OK`, WRAM `067715AA`, VDP2 maps `204CD674` and
+`TILES BAD 0`; its last two rows are the walk to Jack and Jack's window.
