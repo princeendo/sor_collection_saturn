@@ -23,6 +23,12 @@
 # if the capture is shorter than SECONDS. FAST=1 cannot be used with
 # KEEP_AUDIO=1.
 #
+# NO_CAPTURE=1 records no video or sound (EXP-0067): a capture of a
+# whole-game route runs to about 13 GB. There is then no report.png and no
+# check of the emulated seconds; use it with BENCH_FRAMES=1 images and
+# MEDNAFEN_ARGS containing -autosave 1, whose save state (mcs/*.mca) holds
+# the per-frame records (tools/saturn/frame_records.py).
+#
 # Host vsync and blit time sync are off: with them a hidden or covered
 # window stalls the emulator on macOS. Emulated timing does not depend on
 # either. Several instances may run at once (EXP-0035).
@@ -65,6 +71,16 @@ for word in $extra_args; do
     esac
 done
 set +f
+no_capture=${NO_CAPTURE:-0}
+if [ "$no_capture" = 1 ] && { [ -n "${FRAME_TIMES-}" ] || [ "${KEEP_AUDIO-}" = 1 ]; }; then
+    printf '%s: NO_CAPTURE=1 keeps no frames or sound; drop FRAME_TIMES and KEEP_AUDIO\n' "$0" >&2
+    exit 2
+fi
+if [ "$no_capture" = 1 ]; then
+    capture_args=
+else
+    capture_args="-qtrecord"
+fi
 
 (cd "$build_dir/satiator" && shasum -a 256 -c SHA256SUMS >/dev/null)
 run=$(mktemp -d "$raw_dir/$label.XXXXXX")
@@ -77,12 +93,17 @@ MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen \
     -force_module ss $sound_args \
     -ss.region_autodetect 0 -ss.region_default na \
     -video.glvsync 0 -video.blit_timesync 0 \
-    -qtrecord "$run/capture.mov" "$cue" > "$run/mednafen.log" 2>&1 &
+    ${capture_args:+$capture_args "$run/capture.mov"} "$cue" > "$run/mednafen.log" 2>&1 &
 emulator_pid=$!
 set +f
 sleep "$wall_seconds"
 kill -INT "$emulator_pid"
 wait "$emulator_pid" || true
+if [ "$no_capture" = 1 ]; then
+    printf 'ran %s wall seconds without a capture\n' "$wall_seconds" >&2
+    printf '%s\n' "$run"
+    exit 0
+fi
 captured=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$run/capture.mov")
 printf 'captured %s emulated seconds in %s wall seconds\n' "$captured" "$wall_seconds" >&2
 ffmpeg -nostdin -loglevel error -sseof -1 -i "$run/capture.mov" -frames:v 1 \

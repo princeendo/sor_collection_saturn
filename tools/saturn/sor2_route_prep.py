@@ -99,7 +99,8 @@ def main():
     fifo = os.path.join(pipe_dir, "host.wram")
     os.mkfifo(fifo)
     run = [str(out / "host"), "--natives", "sor2", "--timing", "transfer", "--no-ppm",
-           "--frame-stats", str(out / "host.stats"), "--wram-trace", fifo]
+           "--frame-stats", str(out / "host.stats"), "--wram-trace", fifo,
+           "--wram-final", str(out / "host.final")]
     if hold:
         run.append("--hold-life")
     with open(out / "check.inc", "w") as check_out:
@@ -110,6 +111,13 @@ def main():
         if checker.wait() != 0:
             raise SystemExit("bench_check failed")
     (out / "host.out").write_text(result.stdout)
+    # The image's digest of the final work RAM (main.c bench_hash, FNV-1a),
+    # which BENCH_FRAMES=1 records end with (frame_records.py prints it).
+    digest = 2166136261
+    for byte in (out / "host.final").read_bytes():
+        digest = ((digest ^ byte) * 16777619) & 0xFFFFFFFF
+    (out / "host.digest").write_text(f"{digest:08X}\n")
+    (out / "host.final").unlink()
     os.unlink(fifo)
     os.rmdir(pipe_dir)
     for name in ("aot.c", "points.c", "host"):

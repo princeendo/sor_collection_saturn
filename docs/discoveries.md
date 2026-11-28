@@ -770,3 +770,16 @@ charge nothing for code fetch and undercharge data access, so neither
 predicts console timing. This is consistent with the route benchmark's
 console frames being about 2% slower than Mednafen full's since EXP-0064.
 See [hwcost.md](../research/experiments/EXP-0035/hwcost.md).
+
+## D-060 — The whole game plays correctly on the Saturn image; Stages 2–8 run interpreted
+
+**Confirmed, Saturn emulator and host.** EXP-0062's coverage bot, with the
+life held, plays all eight stages to the ending in three styles (166,000–
+174,000 frames, no fault). Each route as a Saturn benchmark image in
+Mednafen 1.32.1 with full cache emulation ends with the host's final work
+RAM. Stage 1 runs at 96% speed, but Stages 2–8 run at 17.5–87% (window
+means up to 20,064 ticks a frame), because their slow stretches run
+900–2,000 interpreted 68000 instructions a frame at about 2,000 SH-2
+cycles each: the translation profile was trained on Stage 1 only.
+Per-frame records come back from Mednafen's save state (`BENCH_FRAMES=1`,
+`-autosave 1`). See [EXP-0067](../research/experiments/EXP-0067/README.md).
