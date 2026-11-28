@@ -57,6 +57,9 @@ endif
 ifeq ($(BENCH_VERIFY),1)
 SH_CFLAGS += -DBENCH_VERIFY
 endif
+ifeq ($(BENCH_FRAMES),1)
+SH_CFLAGS += -DBENCH_FRAMES
+endif
 ifneq ($(SOUND),)
 SH_CFLAGS += -DPORT_SOUND=$(SOUND)
 endif
@@ -96,6 +99,9 @@ endif
 ifeq ($(BENCH_SAMPLE),1)
 SH_SRCS += sampler.c
 SH_CFLAGS += -DBENCH_SAMPLE
+ifneq ($(BENCH_SAMPLE_FROM),)
+SH_CFLAGS += -DBENCH_SAMPLE_FROM=$(BENCH_SAMPLE_FROM) -DBENCH_SAMPLE_TO=$(BENCH_SAMPLE_TO)
+endif
 endif
 # Chaos build, emulator runs only (EXP-0041); build.sh sets BENCH_SAMPLE.
 ifneq ($(BENCH_CHAOS),)

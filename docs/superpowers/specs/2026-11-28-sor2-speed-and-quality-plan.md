@@ -3,8 +3,17 @@
 2026-11-28. Goal: the second game runs at full speed, with a correct picture
 and sound, everywhere in the game, before any more console playtesting.
 Problems are found by automated whole-game coverage on the host and in
-Mednafen, not by play. Colin is asked only for console timing runs of
-benchmark images at the milestones below.
+Mednafen, not by play.
+
+**Amended 2026-11-28 after console milestone 1 and the B1 batch:** no more
+console runs or play sessions until the Mednafen measurements below show
+full speed. Colin's words: "I refuse to test on hardware until you are
+convinced the image will play at full speed." Console milestone 2 is
+dropped. The next hardware build is the playtest build, and it waits for
+the gate in Part E. Mednafen with full cache emulation predicts the console
+to within about 2% (EXP-0064's route frames, D-059's HW-COST rows), so the
+gate is measured there. Checks that only the console can make, such as the
+sound clock's 2^31 crossing (EXP-0065), ride along with that build.
 
 Sources: the surveys of 2026-11-28 (video path, sound path, memory layout)
 and EXP-0053 to EXP-0060. Labels follow the
@@ -159,9 +168,17 @@ make it start at any beam position, and the console converts more slowly.
 3. B1 memory, then B2 whole-game profile as the bot reaches each stage.
 4. Bot stages 2–8; B4 native batches by the whole-game ranking; B3 and B5
    as the measurements direct.
-5. D3 sound pacing, B6 conversion. **Console milestone 2:** per-stage
-   benchmark images.
-6. Only then a build for playtesting, for feel rather than fault finding.
+5. D3 sound pacing, B6 conversion.
+6. **The full-speed gate**, measured in Mednafen 1.32.1 with `-ss.dbg_cem
+   full` on bot routes covering stages 1–8 in each play style:
+   - every route passes its checks with no fault;
+   - every window uses one refresh per frame (frames = refreshes) outside
+     the stage-load and stage-end transitions the original also stalls in;
+   - mean step + conversion at most 3,400 ticks a frame in every window
+     (3% under the 3,507-tick budget, covering the console's 2%), and no
+     frame in play over the budget by more than the pacing catch-up
+     absorbs.
+7. Only then a build for playtesting, for feel rather than fault finding.
 
 Each step is an experiment with a record, committed and pushed, under the
 usage limits (check before dispatching agents; stop before the limits).

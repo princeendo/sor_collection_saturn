@@ -138,6 +138,9 @@ printf 'Build directory: %s\n' "$output_dir"
 # padding entries, the map is written from that link's symbols
 # (tools/saturn/sample_map.py inc), the image is linked again, and the build
 # fails unless the second link's symbols give the same map (check).
+# BENCH_SAMPLE_FROM=N BENCH_SAMPLE_TO=M sample frames N+1 to M instead of the
+# last window (EXP-0067); read the histogram from a save state with
+# tools/saturn/sample_profile.py.
 timing=${TIMING:-exact}
 case "$timing" in
     exact) mdrt_timing=0; check_inc=bench_check.inc ;;
@@ -185,6 +188,14 @@ case "${BENCH_CHAOS-}" in
         ;;
 esac
 
+# BENCH_FRAMES=1 (second game, emulator runs only, EXP-0067) records every
+# frame's step, conversion and whole-frame ticks and its refreshes in the
+# RAM cartridge's spare upper 2 MiB. Run with MEDNAFEN_ARGS containing
+# `-autosave 1`; tools/saturn/frame_records.py reads the save state.
+if [ "${BENCH_FRAMES:-0}" = 1 ] && [ "$game" != sor2 ]; then
+    printf 'BENCH_FRAMES=1 needs GAME=sor2 (its records go in the RAM cartridge)\n' >&2
+    exit 2
+fi
 # BENCH_CARD=1 writes the report, per-frame records and (with BENCH_SAMPLE)
 # the histogram to the Satiator's SD card after the report is shown
 # (EXP-0035, Task 12b). The file's first line names the image, IMAGE_NAME
@@ -345,11 +356,12 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
     --env SOUND="${SOUND:-}" \
-    --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
+    --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_FRAMES="${BENCH_FRAMES:-0}" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
     --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env PORT_SLAVE_CACHE="${PORT_SLAVE_CACHE:-0}" \
     --env PORT_SLAVE_SLEEP="${PORT_SLAVE_SLEEP:-0}" \
     --env BENCH_SAMPLE="$bench_sample" \
+    --env BENCH_SAMPLE_FROM="${BENCH_SAMPLE_FROM:-}" --env BENCH_SAMPLE_TO="${BENCH_SAMPLE_TO:-}" \
     --env BENCH_CHAOS="${BENCH_CHAOS-}" \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     --env BENCH_CARD="$bench_card" --env BENCH_CARD_ID="$bench_card_id" \

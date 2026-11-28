@@ -22,3 +22,12 @@ def test_checks_take_every_nth_frame_and_format() -> None:
     assert values == [checksum(bytes([f]) * WRAM_SIZE) for f in (10, 20)]
     text = c_include(values, every=10)
     assert "BENCH_CHECK_EVERY = 10, BENCH_CHECK_COUNT = 2" in text
+
+
+def test_streamed_checks_match_and_drop_a_partial_last_frame() -> None:
+    import io
+
+    from tools.saturn.bench_check import stream_checks
+
+    trace = b"".join(bytes([f]) * WRAM_SIZE for f in range(1, 13)) + b"\1" * 100
+    assert list(stream_checks(io.BytesIO(trace), every=4)) == checks(trace[:12 * WRAM_SIZE], every=4)

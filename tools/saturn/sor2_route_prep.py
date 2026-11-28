@@ -9,14 +9,19 @@ the last window ends with the route.
 
 Usage: invenv.sh python -m tools.saturn.sor2_route_prep BOT_DIR OUT_DIR [--no-hold-life]
        invenv.sh python -m tools.saturn.sor2_route_prep ROUTE_FILE OUT_DIR --ends E1,E2,...
+Long routes (whole-game bot routes, EXP-0067): the window table is 32-bit,
+the host's work RAM trace goes through a pipe into the check writer instead
+of a file, and --every sets the frames between checks (default 10; 60 keeps
+a 170,000-frame route's table at 11 KiB).
 The second form takes a saved route (bot_dir/route.txt or a copy such as
 research/experiments/EXP-0062/route-brawl.txt) and the window ends
 explicitly, for routes whose progress.log was not kept (EXP-0064).
 Then build with BENCH_ROUTE_INC=OUT_DIR/route.inc BENCH_CHECK_INC=OUT_DIR/check.inc.
 """
 import argparse
-import hashlib
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 from tools.mdrt.route_load import spans_to_c
@@ -54,13 +59,12 @@ def main():
     parser.add_argument("out_dir")
     parser.add_argument("--no-hold-life", action="store_true")
     parser.add_argument("--ends", help="comma-separated window ends instead of progress.log")
+    parser.add_argument("--every", type=int, default=10, help="frames between work RAM checks")
     options = parser.parse_args()
     bot, out = Path(options.bot_dir), Path(options.out_dir)
     route = bot / "route.txt" if bot.is_dir() else bot
     spans = route.read_text().split()
     total = sum(int(s.partition(":")[0]) for s in spans)
-    if total > 65535:
-        raise SystemExit("route longer than the 16-bit window table allows")
     if options.ends:
         ends = [int(e) for e in options.ends.split(",")]
         if (len(ends) > MAX_WINDOWS or ends[-1] != total
@@ -76,7 +80,7 @@ def main():
     (out / "route.inc").write_text(
         ("#define BENCH_HOLD_LIFE 1\n" if hold else "")
         + "static const bench_span_t k_route[] = {\n" + entries + "\n};\n"
-        + "static const uint16_t k_window_end[] = { " + ", ".join(map(str, ends)) + " };\n")
+        + "static const uint32_t k_window_end[] = { " + ", ".join(map(str, ends)) + " };\n")
     natives = subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.native_list",
                               "src/native/sor2/sor2_natives.c"],
                              check=True, capture_output=True, text=True).stdout
@@ -91,19 +95,24 @@ def main():
                     "-DMDRT_NATIVE_SOR2", "-DNAT_CHECK_ALIGN", "-DMDRT_PROFILE", *SOURCES,
                     *sorted(str(p) for p in Path("src/native/sor2").glob("*.c")),
                     str(out / "aot.c"), str(out / "points.c"), "-o", str(out / "host")], check=True)
+    pipe_dir = tempfile.mkdtemp(prefix="trace-", dir=out)
+    fifo = os.path.join(pipe_dir, "host.wram")
+    os.mkfifo(fifo)
     run = [str(out / "host"), "--natives", "sor2", "--timing", "transfer", "--no-ppm",
-           "--frame-stats", str(out / "host.stats"), "--wram-trace", str(out / "host.wram")]
+           "--frame-stats", str(out / "host.stats"), "--wram-trace", fifo]
     if hold:
         run.append("--hold-life")
-    result = subprocess.run(run + ["ntsc-u", ROM, str(out / "run"), *spans],
-                            check=True, capture_output=True, text=True)
+    with open(out / "check.inc", "w") as check_out:
+        checker = subprocess.Popen(["./invenv.sh", "python", "-m", "tools.saturn.bench_check", fifo,
+                                    "--every", str(options.every)], stdout=check_out)
+        result = subprocess.run(run + ["ntsc-u", ROM, str(out / "run"), *spans],
+                                check=True, capture_output=True, text=True)
+        if checker.wait() != 0:
+            raise SystemExit("bench_check failed")
     (out / "host.out").write_text(result.stdout)
-    check = subprocess.run(["./invenv.sh", "python", "-m", "tools.saturn.bench_check", str(out / "host.wram")],
-                           check=True, capture_output=True, text=True).stdout
-    (out / "check.inc").write_text(check)
-    digest = hashlib.sha256((out / "host.wram").read_bytes()).hexdigest()
-    (out / "host.wram.sha").write_text(digest + "\n")
-    for name in ("host.wram", "aot.c", "points.c", "host"):
+    os.unlink(fifo)
+    os.rmdir(pipe_dir)
+    for name in ("aot.c", "points.c", "host"):
         (out / name).unlink()
     (out / "run").rmdir()
     print("windows", ends)

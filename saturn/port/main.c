@@ -48,9 +48,26 @@ _Static_assert(LOW_WRAM_VRAM_ADDR + MD_VRAM_SIZE <= SATURN_VIDEO_SHADOW_ADDR &&
 #define CART_RAM_ADDR 0x02400000UL
 #define CART_RAM_THROUGH 0x22400000UL
 #define CART_RAM_SIZE 0x00400000UL
+#ifdef BENCH_FRAMES
+/*
+ * BENCH_FRAMES=1 (EXP-0067), emulator runs only: every frame's step,
+ * conversion and whole-frame FRT/128 ticks (saturating) and the VBlanks
+ * since the previous frame, as four big-endian 16-bit words, in the RAM
+ * cartridge's upper 2 MiB, which the 2 MiB game image leaves free. After the
+ * route a 16-byte header goes in front: "SFR1", the frame count and the final
+ * work RAM digest (32-bit each), then 4 bytes of zero. Mednafen's save state
+ * (-autosave 1) holds the cartridge's RAM; tools/saturn/frame_records.py
+ * reads it.
+ */
+#define BENCH_FRAMES_ADDR (CART_RAM_THROUGH + 0x00200000UL)
+enum { BENCH_FRAMES_HEADER = 16u, BENCH_FRAMES_MAX = (0x00200000u - 16u) / 8u };
+#endif
 #ifdef PORT_NATIVES
 /* The second game's native routines (src/native/sor2, EXP-0043, EXP-0047). */
 #include "native/sor2/sor2.h"
+#endif
+#if defined(BENCH_FRAMES) && !defined(PORT_BENCH)
+#error "BENCH_FRAMES=1 needs PORT_BENCH=1"
 #endif
 #if defined(BENCH_HEAVY) || defined(BENCH_DUMP) || defined(BENCH_CARD) || defined(BENCH_CCR_MATRIX)
 #error "PORT_GAME_SOR2 takes none of BENCH_HEAVY, BENCH_DUMP, BENCH_CARD and BENCH_CCR_MATRIX"
@@ -837,6 +854,9 @@ bench_route(md_system_t *sys, bench_result_t *res)
 #ifdef BENCH_DUMP_VBLANKS
     uint32_t vblank_mark = g_vblank_in_count;
 #endif
+#ifdef BENCH_FRAMES
+    uint32_t frames_vblank_mark = g_vblank_in_count;
+#endif
     uint32_t video_seq = UINT32_C(2166136261);
 #ifdef BENCH_RECORD
     memset(s_dump, 0, BENCH_DUMP_BYTES);
@@ -916,6 +936,20 @@ bench_route(md_system_t *sys, bench_result_t *res)
             if (t2 - t0 > BUDGET_TICKS) {
                 win->over_budget++;
             }
+#ifdef BENCH_FRAMES
+            {
+                const uint32_t vblank_now = g_vblank_in_count;
+                if (frame <= (unsigned)BENCH_FRAMES_MAX) {
+                    volatile uint16_t *const rec = (volatile uint16_t *)(BENCH_FRAMES_ADDR +
+                        BENCH_FRAMES_HEADER) + 4u * (frame - 1u);
+                    rec[0] = (step > 0xFFFFu) ? 0xFFFFu : (uint16_t)step;
+                    rec[1] = convert;
+                    rec[2] = (t2 - t0 > 0xFFFFu) ? 0xFFFFu : (uint16_t)(t2 - t0);
+                    rec[3] = (uint16_t)(vblank_now - frames_vblank_mark);
+                }
+                frames_vblank_mark = vblank_now;
+            }
+#endif
 #ifdef BENCH_RECORD
             if (frame <= (unsigned)BENCH_DUMP_FRAMES) {
                 uint16_t *const rec = s_dump[frame - 1u];
@@ -957,12 +991,21 @@ bench_route(md_system_t *sys, bench_result_t *res)
                     memset(&mdrt_profile, 0, sizeof(mdrt_profile));
                 }
 #endif
-#if defined(BENCH_SAMPLE) && !defined(BENCH_CHAOS)
+#if defined(BENCH_SAMPLE) && !defined(BENCH_CHAOS) && !defined(BENCH_SAMPLE_FROM)
                 if (w == BENCH_WINDOWS - 1u) {
                     sampler_start();
                 }
 #endif
             }
+#if defined(BENCH_SAMPLE_FROM) && defined(BENCH_SAMPLE_TO)
+            /* EXP-0067: sample the frames after BENCH_SAMPLE_FROM up to and
+             * including BENCH_SAMPLE_TO instead of the last window. */
+            if (frame == (unsigned)BENCH_SAMPLE_FROM) {
+                sampler_start();
+            } else if (frame == (unsigned)BENCH_SAMPLE_TO) {
+                sampler_stop();
+            }
+#endif
             if (sys->cpu.faulted) {
                 break;
             }
@@ -977,6 +1020,17 @@ bench_route(md_system_t *sys, bench_result_t *res)
 #endif
     res->frame = frame;
     res->digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
+#ifdef BENCH_FRAMES
+    {
+        volatile uint16_t *const head = (volatile uint16_t *)BENCH_FRAMES_ADDR;
+        const uint32_t kept = (frame < (unsigned)BENCH_FRAMES_MAX) ? frame : BENCH_FRAMES_MAX;
+        const uint16_t words[8] = { 0x5346u, 0x5231u, (uint16_t)(kept >> 16), (uint16_t)kept,
+            (uint16_t)(res->digest >> 16), (uint16_t)res->digest, 0u, 0u };
+        for (unsigned i = 0; i < 8u; i++) {
+            head[i] = words[i];
+        }
+    }
+#endif
     res->video_seq = video_seq;
 #ifdef BENCH_CHECK
     res->check_first_bad = check_first_bad;
@@ -1477,6 +1531,11 @@ load_rom(void)
         if (entry->size == 0u || entry->size > CART_RAM_SIZE) {
             return 0u;
         }
+#ifdef BENCH_FRAMES
+        if (entry->size > BENCH_FRAMES_ADDR - CART_RAM_THROUGH) {
+            return 0u; /* the frame records would overwrite the game image */
+        }
+#endif
         for (uint32_t done = 0u; done < entry->size; done += LOW_WRAM_ROM_MAX) {
             const uint32_t part = entry->size - done < LOW_WRAM_ROM_MAX
                 ? entry->size - done : LOW_WRAM_ROM_MAX;
