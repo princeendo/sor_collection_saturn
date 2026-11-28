@@ -66,10 +66,12 @@ _NAMES = {
         " vdp_sync_sat_range vdp_tile_changed vdp_write_target16"
     ),
     3: _words(  # saturn/port/saturn_video.c
-        "build_vdp1_sprites configure_nbg_plane digest_words md_cram_to_rgb1555"
-        " plane_cells pnd_2word put_plane_entry range_dirty read_vram_word"
-        " sync_cram sync_dirty_tiles sync_nametables_and_scroll tile_dirty"
-        " update_plane_dirty"
+        "build_vdp1_sprites commit_staged configure_line_scroll configure_map_copy"
+        " configure_nbg_plane convert_cram digest_words ls_regs_access map_regs_access"
+        " md_cram_to_rgb1555 plane_cells plane_size pnd_2word put_map put_plane_entry"
+        " range_dirty read_vram_word reset_state retarget_sprite_cmds select_line_scroll"
+        " select_map_copy shadow_copy stage_back_color sync_planes sync_scroll_registers"
+        " shadow_update tile_dirty update_plane_dirty upload_tiles video_line chunk_in"
     ),
     4: _words(  # saturn_sound.c, src/audio/ym_scsp.c, src/mdrt/md_dac.c
         "sound_write sound_write_body io_ram16 io_ram8 io_ram_read16 io_reg16"

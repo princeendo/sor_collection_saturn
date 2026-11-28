@@ -12,6 +12,8 @@ enum {
 
 _Static_assert(sizeof(md_system_t) <= LOW_BUFFER_ADDRESS - SYSTEM_ADDRESS,
     "Low WRAM system state overlaps the benchmark buffer");
+_Static_assert(LOW_BUFFER_ADDRESS + MD_WRAM_SIZE <= SATURN_VIDEO_SHADOW_ADDR,
+    "the benchmark buffer overlaps the video conversion's VRAM mirror");
 
 extern const uint8_t rom_payload[];
 extern const uint8_t rom_payload_end[];
@@ -111,10 +113,18 @@ measure(uint8_t *buffer)
     return sample;
 }
 
+static void
+on_vblank_in(void *context)
+{
+    (void)context;
+    saturn_video_vblank_in(); /* the conversion's VBlank writes (EXP-0064) */
+}
+
 void
 user_init(void)
 {
     cpu_frt_init(CPU_FRT_CLOCK_DIV_128);
+    vdp_sync_vblank_in_set(on_vblank_in, NULL);
     vdp_sync_vblank_out_set(on_vblank_out, NULL);
 }
 

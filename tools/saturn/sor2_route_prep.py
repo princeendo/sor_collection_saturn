@@ -8,6 +8,10 @@ section change in the bot's progress.log, at most eight (the report's rows);
 the last window ends with the route.
 
 Usage: invenv.sh python -m tools.saturn.sor2_route_prep BOT_DIR OUT_DIR [--no-hold-life]
+       invenv.sh python -m tools.saturn.sor2_route_prep ROUTE_FILE OUT_DIR --ends E1,E2,...
+The second form takes a saved route (bot_dir/route.txt or a copy such as
+research/experiments/EXP-0062/route-brawl.txt) and the window ends
+explicitly, for routes whose progress.log was not kept (EXP-0064).
 Then build with BENCH_ROUTE_INC=OUT_DIR/route.inc BENCH_CHECK_INC=OUT_DIR/check.inc.
 """
 import argparse
@@ -49,14 +53,24 @@ def main():
     parser.add_argument("bot_dir")
     parser.add_argument("out_dir")
     parser.add_argument("--no-hold-life", action="store_true")
+    parser.add_argument("--ends", help="comma-separated window ends instead of progress.log")
     options = parser.parse_args()
     bot, out = Path(options.bot_dir), Path(options.out_dir)
-    out.mkdir(parents=True)
-    spans = (bot / "route.txt").read_text().split()
+    route = bot / "route.txt" if bot.is_dir() else bot
+    spans = route.read_text().split()
     total = sum(int(s.partition(":")[0]) for s in spans)
     if total > 65535:
         raise SystemExit("route longer than the 16-bit window table allows")
-    ends = windows(bot / "progress.log", total)
+    if options.ends:
+        ends = [int(e) for e in options.ends.split(",")]
+        if (len(ends) > MAX_WINDOWS or ends[-1] != total
+                or any(b <= a for a, b in zip([0] + ends[:-1], ends))):
+            raise SystemExit(f"--ends must rise to the route's {total} frames in at most {MAX_WINDOWS} windows")
+    elif bot.is_dir():
+        ends = windows(bot / "progress.log", total)
+    else:
+        raise SystemExit("a route file needs --ends")
+    out.mkdir(parents=True)
     hold = not options.no_hold_life
     entries = "\n".join(f"    {spans_to_c(s)}" for s in spans)
     (out / "route.inc").write_text(

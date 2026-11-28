@@ -697,3 +697,25 @@ refresh at the next instruction start (5.0 cycles after the deadline on
 average), which a native routine does not know. Without the refresh the
 native routines are exact on both routes. See
 [EXP-0063](../research/experiments/EXP-0063/README.md).
+
+## D-056 — The conversion wrote what the VDPs were reading; now it writes only what they are not
+
+**Confirmed, code reading and SDK disassembly; Observed, Saturn emulator.**
+With `vdp1_sync_interval_set(0)` Yaul runs the VDP1 in automatic mode: it
+redraws the whole command table every field, and `vdp1_sync_cmdt_put`
+DMAs a new table at once, not at a VBlank. `vdp2_sync` defers only the
+register buffer to the VBlank-in handler; tile, map, line scroll, color
+and backdrop writes took effect at once, mostly during the display. So a
+field starting between a frame's tile upload and its table drew the old
+table with the new tiles (4.6% of conversions crossed a VBlank in
+Mednafen on a bot route), and line scroll tables changed below the beam
+while the other scroll values waited for the VBlank. The conversion now
+uses two VDP1 tile stores (the new table points at the one just written),
+queues changed map entries, VDP2 tiles, colors and the backdrop for the
+VBlank-in callback (before Yaul's register commit), puts a uniform
+horizontal scroll in the scroll registers, and writes full map rewrites
+and per-line scroll into second copies selected at the commit. Final work
+RAM, `VDP2 MAPS` and the final frame's video digest are unchanged; Mednafen
+speed is 0.4–1.4% lower on the bot routes. See
+[EXP-0064](../research/experiments/EXP-0064/README.md).
+

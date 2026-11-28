@@ -251,3 +251,15 @@ the original at its next instruction start (a residual of tens of cycles a
 frame). Without the refresh the natives are exact on both routes; relaxed
 timing (the Saturn's) is unaffected. SoR2 parity passes in all timings and
 the check table is unchanged.
+
+[EXP-0064](research/experiments/EXP-0064/README.md) addresses the console's
+picture faults (Part C). The VDP1 redraws its whole command table every
+field and the table's DMA starts at once, so tiles uploaded before a new
+table were drawn with the old one; VDP2 tiles, maps, line scroll tables and
+colors changed mid-screen while the scroll registers waited for the VBlank.
+Now: two VDP1 tile stores, VBlank queues for map entries, tiles, colors and
+the backdrop, uniform scroll in registers, second map and line scroll
+copies for full rewrites, and video timing counts plus a last-frame digest
+(VFIN) in the report. All Mednafen checks pass with the picture unchanged;
+the bot routes run 0.4–1.4% slower. Next: console milestone 1, the
+`SOR2-S1-BRAWL` image (photo of the report).

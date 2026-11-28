@@ -240,8 +240,18 @@ if [ "${BENCH_CHECK:-0}" = 1 ] && [ -z "$bench_check_inc" ] && [ ! -f "$source_d
 fi
 
 # The program image must fit in High WRAM; the cartridge image is read from
-# the disc into Low WRAM at boot (EXP-0022).
-aot_max_insns=${AOT_MAX_INSNS:-6000}
+# the disc into Low WRAM at boot (EXP-0022). The first game's budget in
+# exact timing is 150 instructions smaller since the VBlank queues and
+# second VDP1 tile store of EXP-0064 (about 6 KiB; it had 2 KiB to spare):
+# the coldest instructions run on the interpreter, and exact-timing checks
+# do not depend on the budget. Its bulk and transfer check tables were made
+# with 6,000; those images no longer fit until the tables are made again
+# with a smaller budget (tools/mdrt/route_parity.sh, AOT_MAX_INSNS).
+if [ "$game" = sor1 ] && [ "${TIMING:-exact}" = exact ]; then
+    aot_max_insns=${AOT_MAX_INSNS:-5850}
+else
+    aot_max_insns=${AOT_MAX_INSNS:-6000}
+fi
 # Entry points profiled on the host route put the translation budget on
 # the code the game runs (EXP-0022).
 aot_profile="$source_dir/${game}_aot_profile.txt"

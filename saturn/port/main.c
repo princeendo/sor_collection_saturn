@@ -19,7 +19,9 @@
 /*
  * Low WRAM holds the guest VRAM copy and, from 0x00280000, the cartridge
  * image read from ROM.BIN on the disc at boot (EXP-0022). Benchmark builds
- * keep their per-frame timing dump between the two (EXP-0032). High WRAM keeps
+ * keep their per-frame timing dump between the two (EXP-0032), and the
+ * video conversion its VRAM mirror just below the cartridge image
+ * (saturn_video.h, EXP-0064). High WRAM keeps
  * the program, translated code, the CPU/VDP state and the 68k RAM buffer,
  * since the CPU state is stored to on almost every instruction (EXP-0023).
  */
@@ -30,6 +32,9 @@
 
 _Static_assert(MD_VRAM_SIZE <= LOW_WRAM_ROM_ADDR - LOW_WRAM_VRAM_ADDR,
     "Low WRAM VRAM overlaps the cartridge image");
+_Static_assert(LOW_WRAM_VRAM_ADDR + MD_VRAM_SIZE <= SATURN_VIDEO_SHADOW_ADDR &&
+        SATURN_VIDEO_SHADOW_ADDR + SATURN_VIDEO_SHADOW_SIZE <= LOW_WRAM_ROM_ADDR,
+    "the video conversion's VRAM mirror overlaps Low WRAM in use");
 
 #ifdef PORT_GAME_SOR2
 /*
@@ -261,6 +266,7 @@ on_vblank_in(void *context)
     (void)context;
     g_vblank_in_frt = cpu_frt_count_get();
     g_vblank_in_count++;
+    saturn_video_vblank_in(); /* the conversion's VBlank writes (EXP-0064) */
 }
 
 static void
@@ -656,7 +662,7 @@ bench_stack_used(void)
 /* At most 192 KiB (room for every frame line and the whole histogram),
  * with 4 bytes of slack after the end (card_write.h). */
 enum { BENCH_CARD_CAP = 0x30000 - 4 };
-_Static_assert(LOW_WRAM_CARD_ADDR + 0x30000UL <= LOW_WRAM_ROM_ADDR,
+_Static_assert(LOW_WRAM_CARD_ADDR + 0x30000UL <= SATURN_VIDEO_SHADOW_ADDR,
     "card text buffer overlaps the cartridge image");
 
 static card_bench_t s_card_text;
@@ -983,6 +989,15 @@ bench_route(md_system_t *sys, bench_result_t *res)
     saturn_video_wait();
     saturn_video_sync(&sys->vdp);
 #endif
+#ifndef BENCH_VERIFY
+    /*
+     * Without BENCH_VERIFY: the digest of the last frame's video output
+     * (VFIN). Which frames pacing drops differs between the console and the
+     * emulator, so a per-frame sequence is comparable only in unpaced
+     * BENCH_VERIFY runs; the last frame is converted in every run (EXP-0064).
+     */
+    res->video_seq = saturn_video_frame_digest(UINT32_C(2166136261));
+#endif
 }
 
 /* Clear the screen for a report in the debug font. */
@@ -1095,6 +1110,13 @@ bench_report_hold(void)
 #define BENCH_ROW_HEADER "  FRAMES  STEP/F   MAX  CONV/F VIDEO/F OVER  VB\n"
 #endif
 
+/* The video digest: per frame with BENCH_VERIFY, else the last frame's. */
+#ifdef BENCH_VERIFY
+#define BENCH_VSEQ_TAG "VSEQ"
+#else
+#define BENCH_VSEQ_TAG "VFIN"
+#endif
+
 /* Show one run's results; never returns. */
 static void
 bench_report(md_system_t *sys, const bench_result_t *res)
@@ -1197,14 +1219,38 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     /* One line: the profile fills the screen. */
     dbgio_printf("  WRAM %08lX INSNS %lu\n", (unsigned long)bench_hash(UINT32_C(2166136261), wram,
         MD_WRAM_SIZE), (unsigned long)sys->cpu.instructions);
-    if (0)
-#endif
-    dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n"
-        "  TILES BAD %lu  VSEQ %08lX\n",
+#elif defined(PORT_GAME_SOR2)
+    /*
+     * The final frame's sprites are hidden, so lines may be long; the video
+     * timing counts take four rows (EXP-0064). Up to 27 of the 28 rows.
+     */
+    dbgio_printf("  INSNS %lu CYC %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n"
+        "  TILES BAD %lu  " BENCH_VSEQ_TAG " %08lX\n",
         (unsigned long)sys->cpu.instructions, (unsigned long)sys->cpu.cycles,
         (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
         (unsigned long)video_digest, (unsigned long)tile_mismatches,
         (unsigned long)video_seq);
+    {
+        const saturn_video_stats_t *const vs = &saturn_video_stats;
+        const uint32_t n = vs->presents != 0u ? vs->presents : 1u;
+        dbgio_printf("  CONV %lu DISP %lu XVB %lu\n  V1 BUSY %lu WAIT %lu LATE %lu\n"
+            "  TILE %lu/%lu MAP %lu/%lu/%lu\n  SPILL %lu LINE UP %lu HO %lu\n",
+            (unsigned long)vs->presents, (unsigned long)vs->in_display,
+            (unsigned long)vs->crossed, (unsigned long)vs->v1_busy,
+            (unsigned long)vs->v1_waits, (unsigned long)vs->late_commits,
+            (unsigned long)vs->staged, (unsigned long)vs->stage_over,
+            (unsigned long)vs->map_staged, (unsigned long)vs->map_over,
+            (unsigned long)vs->map_flips, (unsigned long)vs->commit_spill,
+            (unsigned long)(vs->up_lines / n), (unsigned long)(vs->ho_lines / n));
+    }
+#else
+    dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n"
+        "  TILES BAD %lu  " BENCH_VSEQ_TAG " %08lX\n",
+        (unsigned long)sys->cpu.instructions, (unsigned long)sys->cpu.cycles,
+        (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
+        (unsigned long)video_digest, (unsigned long)tile_mismatches,
+        (unsigned long)video_seq);
+#endif
 #if PORT_SOUND
     {
         uint16_t st[SATURN_SOUND_STATUS_WORDS];
@@ -1215,10 +1261,17 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #else
         uint32_t cache_first;
         const uint32_t cache_bad = saturn_sound_cache_check(sys, &cache_first);
+#ifdef PORT_GAME_SOR2
+        dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X RQ %03X/%03X DQ %02X/%02X\n"
+            "  CACHE BAD %lu AT %05lX\n",
+            st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5],
+            (unsigned long)cache_bad, (unsigned long)cache_first);
+#else
         dbgio_printf("  SOUND %04X TRIES %u\n  NOW %04X\n  RQ %03X/%03X\n  DQ %02X/%02X\n"
             "  CACHE BAD %lu AT %05lX\n",
             st[0], s_sound_tries, st[1], st[2], st[3], st[4], st[5],
             (unsigned long)cache_bad, (unsigned long)cache_first);
+#endif
 #endif
         saturn_sound_stop(); /* the ring would otherwise loop its last 93 ms */
     }
@@ -1235,6 +1288,16 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #ifdef PORT_SLAVE_CACHE
     dbgio_printf("  SLAVE %08lX\n", (unsigned long)SLAVE_RAN);
 #endif
+#ifdef PORT_GAME_SOR2
+    dbgio_printf("  REGION %02X CHECKS %u\n", sys->region_reg, res->check_done);
+    if (res->check_bad == 0u) {
+        dbgio_printf("  ALL OK\n");
+    } else {
+        dbgio_printf("  BAD %u FIRST %u\n  GOT %08lX WANT %08lX\n", res->check_bad,
+            res->check_first_bad, (unsigned long)res->check_got,
+            (unsigned long)k_bench_check[res->check_first_bad / BENCH_CHECK_EVERY - 1u]);
+    }
+#else
     dbgio_printf("  REGION %02X\n  CHECKS %u\n", sys->region_reg, res->check_done);
     if (res->check_bad == 0u) {
         dbgio_printf("  ALL OK\n");
@@ -1243,6 +1306,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
             res->check_first_bad, (unsigned long)res->check_got,
             (unsigned long)k_bench_check[res->check_first_bad / BENCH_CHECK_EVERY - 1u]);
     }
+#endif
 #endif
     bench_report_hold();
 }

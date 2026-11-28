@@ -760,3 +760,22 @@ folds its deadlines into one; 68000 code run by natives has the refresh on);
 `brawl` still at 5,967 (deadline against instruction-start refresh; mean
 lateness 5.0 cycles). pytest 278; SoR2 parity exact (36 excused), transfer,
 bulk; check table unchanged; replays of all 54 natives on both routes.
+
+Picture faults ([EXP-0064](research/experiments/EXP-0064/README.md)).
+Disassembly of Yaul's `vdp_sync.o`: interval 0 is the VDP1's automatic
+mode (the whole table redrawn every field), the table's DMA starts at
+`vdp1_sync_cmdt_put`, and only the VDP2 register buffer waits for the
+VBlank. Two VDP1 tile stores (store guard on CEF or a VBlank since the
+hand-over), VBlank queues for map entries, VDP2 tiles, colors and the
+backdrop (written by `saturn_video_vblank_in` before the register commit),
+a Low WRAM mirror of the map ranges (column writes convert 32 entries, not
+512), uniform scroll in the scroll registers, second map and line scroll
+copies for full rewrites. Tried first: both map copies kept current (86
+ticks a present for planes against 47); queues in Low WRAM (+5–17).
+Report: video counts and VFIN (last frame's digest; equals the parent
+code's). Mednafen, three bot routes and the default route: all checks,
+`TILES BAD 0`, `CACHE BAD 0`, maps unchanged, 0.4–1.4% slower on the bot
+routes, none on the default route. The parent's `air` boss windows were a
+sound queue stall, not game cost. SoR1's exact-timing budget 5,850 to fit.
+pytest 278. Console image `SOR2-S1-BRAWL` built for milestone 1.
+
