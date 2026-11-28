@@ -426,6 +426,15 @@ main(int argc, char **argv)
     const char *wram_final_path = NULL;
     /* --hold-life: player 1's life held at 104 (SoR2 coverage runs, EXP-0062). */
     bool hold_life = false;
+    /* --hold-byte OFFSET FILL (EXP-0070): work RAM byte OFFSET back to FILL
+     * after each frame while it is 1 to FILL-1; 0x10000: none. */
+    uint32_t hold_byte_off = 0x10000u;
+    uint8_t hold_byte_fill = 0u;
+    /* --frame-extra FILE OFFSETS (EXP-0070): per frame, the VDP registers,
+     * that frame's YM, PSG and Z80 RAM writes and the listed work RAM bytes. */
+    const char *frame_extra_path = NULL;
+    uint32_t extra_off[16];
+    unsigned extra_n = 0u;
     /* Work RAM offset of the lowest stack address (--frame-hash); 0x10000: none. */
     uint32_t stack_floor = 0x10000u;
     /* Work RAM offset the second --frame-hash work RAM hash leaves out; 0x10000: none. */
@@ -528,6 +537,21 @@ main(int argc, char **argv)
             hold_life = true;
             argc -= 1;
             argv += 1;
+        } else if (argc > 3 && strcmp(argv[1], "--hold-byte") == 0) {
+            hold_byte_off = (uint32_t)strtoul(argv[2], NULL, 16) & 0xFFFFu;
+            hold_byte_fill = (uint8_t)strtoul(argv[3], NULL, 0);
+            argc -= 3;
+            argv += 3;
+        } else if (argc > 3 && strcmp(argv[1], "--frame-extra") == 0) {
+            frame_extra_path = argv[2];
+            for (char *p = argv[3]; *p != '\0' && extra_n < 16u;) {
+                char *end = NULL;
+                extra_off[extra_n++] = (uint32_t)strtoul(p, &end, 16) & 0xFFFFu;
+                if (end == p) break;
+                p = *end == ',' ? end + 1 : end;
+            }
+            argc -= 3;
+            argv += 3;
         } else if (argc > 2 && strcmp(argv[1], "--wram-final") == 0) {
             wram_final_path = argv[2];
             argc -= 2;
@@ -607,7 +631,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -787,6 +811,14 @@ main(int argc, char **argv)
     }
 #endif
 
+    FILE *frame_extra = NULL;
+    if (frame_extra_path != NULL) {
+        frame_extra = fopen(frame_extra_path, "w");
+        if (frame_extra == NULL) {
+            perror(frame_extra_path);
+            return EXIT_FAILURE;
+        }
+    }
     unsigned frame = 0;
     bool ok = true;
     for (int arg = 4; ok && arg < argc; arg++) {
@@ -818,6 +850,9 @@ main(int argc, char **argv)
             const uint64_t delay0 = sys->cpu.delay_cycles_total;
             const uint64_t insn_cyc0 = sys->cpu.insn_cycles_total;
             const uint64_t idle0 = sys->cpu.idle_skips_total;
+            const uint64_t ym0 = sys->ym_writes;
+            const uint64_t psg0 = sys->psg_writes;
+            const uint64_t zw0 = sys->z80_ram_writes;
             if (g_bus_fp != NULL) bus_frame_start(frame);
             if (inject_count != 0u && frame >= inject_first && (frame - inject_first) % inject_every == 0u &&
                 (frame - inject_first) / inject_every < inject_count) {
@@ -858,6 +893,20 @@ main(int argc, char **argv)
                     wram[0xEF80] = 0u;
                     wram[0xEF81] = 104u;
                 }
+            }
+            if (hold_byte_off < 0x10000u && wram[hold_byte_off] >= 1u &&
+                wram[hold_byte_off] < hold_byte_fill) {
+                /* Coverage runs only (EXP-0070: the third game's player 1 life, $FFDF6C). */
+                wram[hold_byte_off] = hold_byte_fill;
+            }
+            if (frame_extra != NULL) {
+                fprintf(frame_extra, "%u ", frame);
+                for (unsigned r = 0; r < 24u; r++) fprintf(frame_extra, "%02X", sys->vdp.reg[r]);
+                fprintf(frame_extra, " %llu %llu %llu", (unsigned long long)(sys->ym_writes - ym0),
+                        (unsigned long long)(sys->psg_writes - psg0),
+                        (unsigned long long)(sys->z80_ram_writes - zw0));
+                for (unsigned k = 0; k < extra_n; k++) fprintf(frame_extra, " %02X", wram[extra_off[k]]);
+                fputc('\n', frame_extra);
             }
             if (g_bus_fp != NULL) bus_frame_end();
             if (timing_stats != NULL) {
@@ -1041,6 +1090,10 @@ main(int argc, char **argv)
                (unsigned long)mdrt_profile.count[i], frame ? (double)mdrt_profile.count[i] / frame : 0.0);
     }
 #endif
+    if (frame_extra != NULL && fclose(frame_extra) != 0) {
+        perror(frame_extra_path);
+        ok = false;
+    }
     if (frame_stats != NULL && fclose(frame_stats) != 0) {
         perror(frame_stats_path);
         ok = false;

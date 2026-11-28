@@ -798,3 +798,20 @@ gives about 20 cycles per translated instruction and 2,000–2,350 per
 interpreted one, so the remaining interpreted instructions (about 30 a frame
 on average, up to 150) are the largest single cost left. See
 [EXP-0068](../research/experiments/EXP-0068/README.md).
+
+## D-062 — The third game does 10–17% more 68000 work than the second, and its music runs on the Z80
+
+**Confirmed, host.** The host runtime plays the third game's title, attract
+demos and Stage 1 without a fault. Its frame wait (`$0011B8`, `TST.B
+$FFF501.w; BNE.S`) has the second game's form and is already fast-forwarded.
+In steady play of six attract-demo stages it runs 6,851 busy 68000
+instructions and 84,807 busy cycles a frame, against 5,928 and 72,653 for the
+second game's Stage 1 demo and 76,911 cycles over the second game's whole
+game; it writes the VDP data port 1.7–2.6 times as often and moves 1.5–2.1
+times the DMA bytes, without the second game's large DMA spikes. Its Stage 1
+street fights are lighter than the second game's. The 68000 writes the YM2612
+4 times in 60,000 frames: the music driver is the Z80 program it loads at
+boot. It uses per-cell and per-line horizontal scroll, no window plane, a
+3 MiB ROM and no SRAM. EXP-0068's cost model puts it at about 64% speed with
+the second game's coverage and no natives, and 84–87% fully translated (Modelled).
+See [EXP-0070](../research/experiments/EXP-0070/README.md).

@@ -881,3 +881,22 @@ AOT_PROFILE, PPM_EVERY). Mednafen: every stage 82.1–99.7% (was 17.5–87%),
 refreshes `brawl` 351,591 → 180,368, final work RAM equal to the host's.
 Cost model over about 55,000 frames a route: translated 17–21 cycles,
 interpreted 2,062–2,345, native call 380, VDP data write 380. Next: B5.
+
+## 2026-11-28 — Third-game intensity (EXP-0070)
+
+[EXP-0070](research/experiments/EXP-0070/README.md), host only. The third game
+boots and plays title, attract and Stage 1 in `run_mdrt` with no fault. Frame
+wait `$0011B8` (`TST.B $FFF501.w; BNE.S`), already fast-forwarded. Life at
+`$FFDF6C` (max `$FFDF6D`). New flag-gated `run_mdrt` options `--hold-byte` and
+`--frame-extra`. Steady demo play (six stages): 6,851 busy instructions and
+84,807 busy cycles a frame against the second game's 5,928 / 72,653 (Stage 1
+demo) and 76,911 cycles over its whole game (natives): +10–17%. VDP data
+writes 69 against 27–40, DMA 2,099 against 986–1,398 bytes. Scripted Stage 1
+fights: 16–21% lighter. Stage starts saturate the 68000 for about 70 frames in
+a decompressor (`$00149E`). Hot code (demo 1): `$001A00–$001CFF` 33%,
+decompressor 9%, depth sort 8%. Coverage per instruction: 3,676 for 98.6%
+(second game's Stage 1 demo 2,454). Music runs on the Z80 (68000 YM writes:
+4 in 60,000 frames). Line/cell scroll (register 11 `$02`/`$03`), no window
+plane, 3 MiB, no SRAM. Model: about 64% speed at the second game's coverage
+without natives, 84–87% fully translated; full speed needs natives taking
+about 60% of its instructions.
