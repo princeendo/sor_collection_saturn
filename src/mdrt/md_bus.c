@@ -73,6 +73,9 @@ static void md_z80_bus_wait(md_system_t *sys) {
     }
 }
 
+_Static_assert(MD_SYSTEM_FRAME_MCLK == MD_LINES_PER_FRAME * MD_MCLK_PER_LINE,
+               "md_bus.h's frame length");
+
 static inline int32_t md_mclk_at(const md_system_t *sys, uint64_t cycles) {
     return (int32_t)(uint32_t)(cycles - sys->cycle_base) * MD_MCLK_PER_CPU + sys->mclk_base;
 }
@@ -133,12 +136,13 @@ static void md_z80_set_reset(md_system_t *sys, bool reset) {
 }
 
 void md_system_set_busreq_at(md_system_t *sys, bool held, int32_t frame_mclk) {
-    if (held != sys->z80_busreq) {
-        /* The Z80 waits while the 68000 holds its bus (EXP-0061). */
-        md_dac_bus(&sys->dac, held,
-                   (int64_t)sys->frame_count * MD_LINES_PER_FRAME * MD_MCLK_PER_LINE + frame_mclk);
-        sys->z80_busreq = held;
+    /* The Z80 waits while the 68000 holds its bus (EXP-0061). */
+    if (md_system_set_busreq_quick(sys, held, frame_mclk)) {
+        return;
     }
+    md_dac_bus(&sys->dac, held,
+               (int64_t)sys->frame_count * MD_LINES_PER_FRAME * MD_MCLK_PER_LINE + frame_mclk);
+    sys->z80_busreq = held;
 }
 
 void md_system_set_busreq(md_system_t *sys, bool held) {

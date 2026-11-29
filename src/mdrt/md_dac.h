@@ -203,4 +203,39 @@ void md_dac_flag_reset(md_dac_t *dac);
  */
 void md_dac_bus(md_dac_t *dac, bool held, int64_t now);
 
+/*
+ * md_dac_bus's work when it needs no call (EXP-0075): a release, or a
+ * take while nothing on the $1FF6 timeline is due by `now` (no flag
+ * change pending at or before it, and no voice to walk or end). Returns
+ * true when done; false (nothing changed) when md_dac_bus must run.
+ */
+static inline bool md_dac_bus_quick(md_dac_t *dac, bool held, int64_t now) {
+    if (held == dac->held) {
+        return true;
+    }
+    if (held) {
+        if ((dac->flag_pending && dac->flag_at <= now) ||
+            (dac->voice.active && (!dac->voice_skip || dac->voice_last < now))) {
+            return false;
+        }
+        dac->held_at = now;
+        dac->held = true;
+        return true;
+    }
+    /* Everything still to come waits as long as the bus was held. */
+    const int64_t wait = now - dac->held_at;
+    dac->held = false;
+    if (wait > 0) {
+        if (dac->flag_pending) {
+            dac->flag_at += wait;
+        }
+        if (dac->voice.active) {
+            dac->voice.next_mclk += wait;
+            dac->voice_first += wait;
+            dac->voice_last += wait;
+        }
+    }
+    return true;
+}
+
 #endif /* MDRT_MD_DAC_H */

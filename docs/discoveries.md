@@ -885,3 +885,14 @@ and every store. Cache hits and sound RAM stores cost the same. So the
 slave's 11% (EXP-0055) follows the master's bus traffic, and no slave setup
 avoids it. The mechanism in the emulator was not found. See
 [EXP-0074](../research/experiments/EXP-0074/README.md).
+
+## D-068 — The Z80 bus request without a call saves 62–87 ticks in every whole-game window
+
+**Confirmed, Saturn emulator and host.** Since EXP-0069 the DAC model's
+`$1FF6` timeline almost never walks a sample, yet every Z80 bus request and
+release still went through the bus decode, `md_system_set_busreq`,
+`md_dac_bus` and `flag_sync` with 64-bit time arithmetic, about 40 times a
+frame. 98.7% of requests find nothing due. Handling those and every release
+inline left emulation unchanged and made every whole-game window 62–87
+ticks faster (worst now 3,072). See
+[EXP-0075](../research/experiments/EXP-0075/README.md).

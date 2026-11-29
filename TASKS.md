@@ -366,3 +366,7 @@ asleep, adds about 0.5-2 cycles to every master access that leaves the cache
 slave setup avoids EXP-0055's 11% and an offload of video conversion and sound
 would about break even there. Next: the DAC model's bus hook, the remaining
 dispatch glue, and VDP emulation.
+[EXP-0075](research/experiments/EXP-0075/README.md) handles the Z80 bus request
+in place when the DAC model has nothing due (98.7% of requests; releases always):
+emulation unchanged, every whole-game window another 62-87 ticks faster (worst
+3,072), refreshes lost 9,808 / 9,935 / 8,676. Next: dispatch glue.

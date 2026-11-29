@@ -119,6 +119,26 @@ uint8_t md_system_zram_read(md_system_t *sys, uint32_t zoff);
  * master clock of this frame (for code that keeps its own time). */
 void md_system_set_busreq(md_system_t *sys, bool held);
 void md_system_set_busreq_at(md_system_t *sys, bool held, int32_t frame_mclk);
+
+enum { MD_SYSTEM_FRAME_MCLK = 262 * 3420 }; /* master clocks in a frame */
+
+/*
+ * md_system_set_busreq_at's work when the DAC model needs no call
+ * (md_dac_bus_quick): true when done, false (nothing changed) when the
+ * caller must make the request through md_system_set_busreq_at or the bus
+ * (EXP-0075). Inline, so that native routines need not link md_bus.c.
+ */
+static inline bool md_system_set_busreq_quick(md_system_t *sys, bool held, int32_t frame_mclk) {
+    if (held == sys->z80_busreq) {
+        return true;
+    }
+    if (!md_dac_bus_quick(&sys->dac, held,
+                          (int64_t)sys->frame_count * MD_SYSTEM_FRAME_MCLK + frame_mclk)) {
+        return false;
+    }
+    sys->z80_busreq = held;
+    return true;
+}
 /* Emit the DAC writes due before the end of the last completed frame. */
 size_t md_system_dac_drain(md_system_t *sys, md_dac_write_t *out, size_t cap);
 

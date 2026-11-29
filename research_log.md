@@ -962,3 +962,12 @@ master external access costs more (RD HI CT 8.00 -> 8.85, WR32 HI 3.75 ->
 (CAL LOOP, HOT rows), nor do sound RAM stores. Idle loop = SLEEP. Mednafen
 1.32.1 source (sibling vendored copy): SlavePenalty applies only to the
 slave's accesses; the master-side mechanism is not found.
+
+DAC model bus hook ([EXP-0075](research/experiments/EXP-0075/README.md)).
+Host counters over the air route: 20.2 bus requests a frame, 98.7% with
+nothing due on the $1FF6 timeline; walking 2.1 writes a frame; no Z80 RAM
+plays. md_dac_bus_quick / md_system_set_busreq_quick (inline) do the idle
+take and every release in place; the sound native calls them directly.
+Parity digests identical; windows 62-87 ticks faster; lost refreshes
+9,808 / 9,935 / 8,676. Native exact parity excuses 36 frames on the
+committed code and after the change alike (EXP-0069 recorded 17).

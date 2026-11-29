@@ -384,29 +384,13 @@ void md_dac_flag_reset(md_dac_t *dac) {
 }
 
 void md_dac_bus(md_dac_t *dac, bool held, int64_t now) {
-    if (held == dac->held) {
+    if (md_dac_bus_quick(dac, held, now)) {
         return;
     }
-    if (held) {
-        flag_sync(dac, now);
-        dac->held_at = now;
-        dac->held = true;
-        return;
-    }
-    /* Everything still to come waits as long as the bus was held. */
-    const int64_t wait = now - dac->held_at;
-    dac->held = false;
-    if (wait <= 0) {
-        return;
-    }
-    if (dac->flag_pending) {
-        dac->flag_at += wait;
-    }
-    if (dac->voice.active) {
-        dac->voice.next_mclk += wait;
-        dac->voice_first += wait;
-        dac->voice_last += wait;
-    }
+    /* A take with the timeline due: bring it up to `now` first. */
+    flag_sync(dac, now);
+    dac->held_at = now;
+    dac->held = true;
 }
 
 /*

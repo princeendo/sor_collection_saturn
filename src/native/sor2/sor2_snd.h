@@ -63,11 +63,14 @@ static inline int32_t snd_mclk(const md_system_t *md, const m68k_t *cpu) {
 
 static inline void snd_bus_hold(snd_t *s) {
     if (s->md != 0) {
-        /* The write through the bus, so that the DAC model sees the Z80
-         * wait (EXP-0061), straight to its handler (EXP-0073: no work RAM
-         * or VDP test); the bus is granted at once, so no poll. */
+        /* The request as the bus makes it, so that the DAC model sees the
+         * Z80 wait (EXP-0061): in place when the model has nothing due
+         * (EXP-0075), else through the bus's handler (EXP-0073); the bus is
+         * granted at once, so no poll. */
         snd_sync(s);
-        s->cpu->bus.write16(s->cpu->bus.bus_ctx, SND_BUSREQ, 0x0100u);
+        if (!md_system_set_busreq_quick(s->md, true, snd_mclk(s->md, s->cpu))) {
+            s->cpu->bus.write16(s->cpu->bus.bus_ctx, SND_BUSREQ, 0x0100u);
+        }
         s->cyc += 48u;
         return;
     }
@@ -87,7 +90,9 @@ static inline void snd_bus_hold(snd_t *s) {
 static inline void snd_bus_release(snd_t *s) {
     if (s->md != 0) {
         snd_sync(s);
-        s->cpu->bus.write16(s->cpu->bus.bus_ctx, SND_BUSREQ, 0x0000u);
+        if (!md_system_set_busreq_quick(s->md, false, snd_mclk(s->md, s->cpu))) {
+            s->cpu->bus.write16(s->cpu->bus.bus_ctx, SND_BUSREQ, 0x0000u);
+        }
         s->cyc += 20u;
         return;
     }
