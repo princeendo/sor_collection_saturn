@@ -2628,75 +2628,6 @@ def build_regions(
     return regions
 
 
-# Regions joined along profiled dynamic edges stay at most this size (EXP-0072).
-MAX_MERGED_INSNS = 1600
-# Edges taken fewer times than this in the edge profile are left out.
-EDGE_MIN_COUNT = 1000
-
-
-def read_edges(text: str, min_count: int = EDGE_MIN_COUNT) -> list[tuple[int, int, int]]:
-    """(count, source block entry, target) of an edge profile, heaviest first:
-    lines 'SRC DST COUNT' (hex, hex, decimal), '#' comments."""
-    edges = []
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        src, dst, count = line.split()
-        if int(count) >= min_count:
-            edges.append((int(count), int(src, 16), int(dst, 16)))
-    return sorted(edges, reverse=True)
-
-
-def merge_regions(
-    regions: list[list[int]],
-    blocks: list[BasicBlock],
-    edges: list[tuple[int, int, int]],
-    max_insns: int = MAX_MERGED_INSNS,
-    hot: list[bool] | None = None,
-) -> tuple[list[list[int]], dict[int, list[int]]]:
-    """Join regions along profiled dynamic edges (EXP-0072), heaviest first.
-
-    A return, or a jump through a register or table, whose target block is in
-    another region leaves its region and enters the other through the run
-    loop. Each edge (heaviest first) joins its source and target blocks'
-    regions while the two stay within max_insns and are both hot or both
-    cold. Returns the regions, in order of their lowest original id, and for
-    each source block entry the targets now in its region (heaviest first),
-    which the emitter tests before the lookup."""
-    by_entry = {blk.entry_pc: i for i, blk in enumerate(blocks)}
-    region_of = {bi: rid for rid, members in enumerate(regions) for bi in members}
-    parent = list(range(len(regions)))
-    size = [sum(len(blocks[bi].insns) for bi in members) for members in regions]
-
-    def find(r: int) -> int:
-        while parent[r] != r:
-            parent[r] = parent[parent[r]]
-            r = parent[r]
-        return r
-
-    joined: list[tuple[int, int]] = []
-    for _count, src, dst in edges:
-        si, di = by_entry.get(src), by_entry.get(dst)
-        if si is None or di is None or (hot is not None and hot[si] != hot[di]):
-            continue
-        a, b = find(region_of[si]), find(region_of[di])
-        if a != b:
-            if size[a] + size[b] > max_insns:
-                continue
-            a, b = min(a, b), max(a, b)
-            parent[b] = a
-            size[a] += size[b]
-        joined.append((src, dst))
-    groups: dict[int, list[int]] = {}
-    for rid, members in enumerate(regions):
-        groups.setdefault(find(rid), []).extend(members)
-    targets: dict[int, list[int]] = {}
-    for src, dst in joined:
-        if find(region_of[by_entry[src]]) == find(region_of[by_entry[dst]]):
-            targets.setdefault(src, []).append(dst)
-    return [groups[r] for r in sorted(groups)], targets
-
-
 def _is_ym_poll_block(rom: RomReader, block: BasicBlock) -> int | None:
     if len(block.insns) != 2 or not block.is_self_loop:
         return None
@@ -2742,13 +2673,9 @@ def _emit_region_fn(
     timing: Timing = Timing.EXACT,
     points: frozenset[int] = frozenset(),
     cold: bool = False,
-    dyn_targets: dict[int, list[int]] | None = None,
-    edge_profile: bool = False,
 ) -> list[str]:
     """One region function; a cold one (EXP-0066) and its tables are marked
-    AOT_COLD and AOT_COLD_DATA. dyn_targets (merge_regions) adds, per block
-    entry, profiled targets of its dynamic exit tested before the lookup.
-    In relaxed timing (EXP-0035) budget is in time
+    AOT_COLD and AOT_COLD_DATA. In relaxed timing (EXP-0035) budget is in time
     that earns the bulk delay, and there is no refresh deadline to track.
     Transfer timing tests the budget only after a block's last instruction,
     when that is a test point, and before each instruction listed in points
@@ -2871,13 +2798,8 @@ def _emit_region_fn(
             flush_cold()
             continue
         targets = [t for t in _block_successors(block) if t in in_region]
-        for tgt in (dyn_targets or {}).get(block.entry_pc, ()):
-            if tgt in in_region and tgt not in targets:
-                targets.append(tgt)
         for tgt in targets:
             body.append(f"{indent}if (exit_pc == 0x{tgt:08X}u) goto blk_{tgt:06x};")
-        if edge_profile:
-            body.append(f"{indent}AOT_EDGE_SRC(0x{block.entry_pc:06X}u);")
         body.append(f"{indent}goto next;")
         flush_cold()
     if any("goto out_open;" in line for line in body):
@@ -2890,13 +2812,7 @@ def _emit_region_fn(
         body.append("next:")
         body.append("    {")
         body.append("        uint32_t idx = aot_lookup_idx(exit_pc);")
-        if edge_profile:
-            body.append(f"        if (idx == 0u || k_blk_rgn[idx - 1u] != {rid}u) {{")
-            body.append("            AOT_EDGE_NOTE(exit_pc);")
-            body.append("            goto out;")
-            body.append("        }")
-        else:
-            body.append(f"        if (idx == 0u || k_blk_rgn[idx - 1u] != {rid}u) goto out;")
+        body.append(f"        if (idx == 0u || k_blk_rgn[idx - 1u] != {rid}u) goto out;")
         body.append("        lab = k_blk_lab[idx - 1u];")
         body.append("    }")
     body.append("dispatch:")
@@ -2932,8 +2848,6 @@ def generate_aot_c(
     test_point_limit: int | None = None,
     natives: dict[int, str] | None = None,
     hot_insns: int | None = None,
-    edges: list[tuple[int, int, int]] | None = None,
-    edge_profile: bool = False,
 ) -> tuple[str, AotStats]:
     """Translate discovered ROM blocks into standalone portable C11 source.
 
@@ -2959,11 +2873,6 @@ def generate_aot_c(
     its run-time target is one, as the interpreter does with
     m68k_set_natives, which the runtime must be given too. None or empty:
     the output is as before.
-
-    edges (read_edges, EXP-0072) joins regions along profiled dynamic edges
-    (merge_regions). edge_profile instead marks every dynamic exit that
-    leaves its region with AOT_EDGE_SRC and AOT_EDGE_NOTE, which an
-    MDRT_EDGE_PROFILE build counts (m68k_aot.h) to make that profile.
     """
     if timing not in TIMINGS:
         raise ValueError(f"unknown timing {timing!r}")
@@ -3035,9 +2944,6 @@ def generate_aot_c(
         ]
     else:
         regions = build_regions(blocks, kernels=kernels)
-    dyn_targets: dict[int, list[int]] = {}
-    if edges:
-        regions, dyn_targets = merge_regions(regions, blocks, edges, hot=hot)
     blk_rgn = [0] * len(blocks)
     blk_lab = [0] * len(blocks)
     for rid, members in enumerate(regions):
@@ -3103,8 +3009,7 @@ def generate_aot_c(
     for rid, members in enumerate(regions):
         cold = hot is not None and not hot[members[0]]
         lines.extend(
-            _emit_region_fn(rid, blocks, members, kernels, rom, mode, points, cold=cold,
-                            dyn_targets=dyn_targets, edge_profile=edge_profile)
+            _emit_region_fn(rid, blocks, members, kernels, rom, mode, points, cold=cold)
         )
         lines.append("")
 
@@ -3262,23 +3167,6 @@ def main(argv: list[str] | None = None) -> int:
         "translated instructions (hottest first) go into AOT_COLD regions",
     )
     parser.add_argument(
-        "--edges",
-        type=Path,
-        help="Edge profile (EXP-0072): lines 'SRC DST COUNT'; regions are joined "
-        "along dynamic exits taken at least --edge-min times",
-    )
-    parser.add_argument(
-        "--edge-min",
-        type=int,
-        default=EDGE_MIN_COUNT,
-        help=f"With --edges: the least count an edge needs (default {EDGE_MIN_COUNT})",
-    )
-    parser.add_argument(
-        "--edge-profile",
-        action="store_true",
-        help="Mark dynamic exits that leave their region for an MDRT_EDGE_PROFILE build",
-    )
-    parser.add_argument(
         "--counts",
         type=Path,
         help="Executed-address counts (lines 'PC COUNT ...'): report the share "
@@ -3312,12 +3200,6 @@ def main(argv: list[str] | None = None) -> int:
         timing=args.timing,
         natives=natives,
         hot_insns=args.hot_insns,
-        edges=(
-            read_edges(args.edges.read_text(encoding="utf-8"), args.edge_min)
-            if args.edges is not None
-            else None
-        ),
-        edge_profile=args.edge_profile,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(c_src, encoding="utf-8")

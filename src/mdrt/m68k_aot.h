@@ -38,23 +38,6 @@ typedef uint32_t __attribute__((__may_alias__)) aot_u32_alias_t;
 #define AOT_UNLIKELY(x) (x)
 #endif
 
-/*
- * Edge profile (EXP-0072; the translator's --edge-profile): in a host build
- * with MDRT_EDGE_PROFILE, each dynamic exit that leaves its region is counted
- * by the block it left and the PC it went to (mdrt_edge_note, in
- * tools/mdrt/run_mdrt.c, which writes the counts for the translator's
- * --edges).
- */
-#ifdef MDRT_EDGE_PROFILE
-void mdrt_edge_note(uint32_t src, uint32_t dst);
-static uint32_t aot_edge_src;
-#define AOT_EDGE_SRC(pc) (aot_edge_src = (pc))
-#define AOT_EDGE_NOTE(dst) mdrt_edge_note(aot_edge_src, (dst))
-#else
-#define AOT_EDGE_SRC(pc) ((void)0)
-#define AOT_EDGE_NOTE(dst) ((void)0)
-#endif
-
 #if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && (defined(__GNUC__) || defined(__clang__))
 #define AOT_BIG_ENDIAN 1
 #else

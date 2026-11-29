@@ -17,40 +17,6 @@ extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 /* The m68k_timing_t mode the translated code was generated for (EXP-0035). */
 extern const uint8_t m68k_aot_timing;
 #endif
-#ifdef MDRT_EDGE_PROFILE
-/*
- * EXP-0072: translated code made with --edge-profile counts each dynamic exit
- * that leaves its region here, and the counts go to the file MDRT_EDGES
- * names as lines 'SRC DST COUNT' when the runner exits.
- */
-enum { EDGE_SLOTS = 1u << 16 };
-static uint32_t g_edge_key[EDGE_SLOTS][2];
-static uint64_t g_edge_count[EDGE_SLOTS];
-
-void mdrt_edge_note(uint32_t src, uint32_t dst);
-void mdrt_edge_note(uint32_t src, uint32_t dst) {
-    uint32_t h = (src * 2654435761u ^ dst * 40503u) & (EDGE_SLOTS - 1u);
-    while (g_edge_count[h] != 0u && (g_edge_key[h][0] != src || g_edge_key[h][1] != dst)) {
-        h = (h + 1u) & (EDGE_SLOTS - 1u);
-    }
-    g_edge_key[h][0] = src;
-    g_edge_key[h][1] = dst;
-    g_edge_count[h]++;
-}
-
-static void edge_dump(void) {
-    const char *path = getenv("MDRT_EDGES");
-    FILE *fp = path != NULL ? fopen(path, "w") : NULL;
-    if (fp == NULL) return;
-    for (uint32_t i = 0u; i < EDGE_SLOTS; i++) {
-        if (g_edge_count[i] != 0u) {
-            fprintf(fp, "%06X %06X %llu\n", (unsigned)g_edge_key[i][0],
-                    (unsigned)g_edge_key[i][1], (unsigned long long)g_edge_count[i]);
-        }
-    }
-    fclose(fp);
-}
-#endif
 #ifdef MDRT_NATIVE_SOR2
 /* The second game's native routines (src/native/sor2, EXP-0043). */
 #include "../../src/native/sor2/sor2.h"
@@ -446,9 +412,6 @@ uint16_t mdrt_profile_now(void) { return 0u; }
 int
 main(int argc, char **argv)
 {
-#ifdef MDRT_EDGE_PROFILE
-    atexit(edge_dump);
-#endif
     const char *wram_trace_path = NULL;
     const char *dac_log_path = NULL;
     const char *frame_stats_path = NULL;
