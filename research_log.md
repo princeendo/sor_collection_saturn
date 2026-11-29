@@ -913,3 +913,15 @@ the frame; now native, 768 forced replay captures exact (a first version wrote
 7 pairs a group and the replay caught it). Mednafen: whole-game windows
 280-720 ticks lower than EXP-0068; 22 of 24 at or under 3,400 (`air` S7 3,512,
 S3 3,424); speed 94.7-100%. pytest 296.
+Slow frames and SR writes ([EXP-0071](research/experiments/EXP-0071/README.md)).
+Frame records: the game runs up to a frame ahead, so a refresh is lost only
+when slow frames bunch up; spikes are irregular. New spike sampler
+(BENCH_SAMPLE_SPIKE) shows slow frames have the average frame's profile.
+New host PC count of interpreted steps (MDRT_STEP_HIST): air S7-8 26.6 a
+frame, nearly all in the interrupt code's DMA uploads (SR writes, RTE,
+budget stops at static test points with no block entry, held steps after
+the DMA start). Transfer-only translation of SR writes/RTE plus block splits
+at static test points: 26.6 → 7.3 a frame; exact/bulk code and test points
+byte-identical; parity on all routes. Mednafen: every window 170-320 ticks
+lower; all 24 whole-game windows at or under 3,400 (worst air S7 3,241);
+refreshes lost 0.9-1.8%.

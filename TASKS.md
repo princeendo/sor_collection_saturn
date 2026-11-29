@@ -340,3 +340,11 @@ host's work RAM. 22 of the 24 whole-game windows now meet the gate's
 ticks, and no window yet runs one refresh a frame (94.7-100%). Next: the
 remaining heavy handlers and loops, per-frame peaks, and the interrupt code's
 SR writes.
+[EXP-0071](research/experiments/EXP-0071/README.md) studies the frames that
+cost refreshes: they do more of everything, so the steady cost is the target.
+The interrupt code's DMA uploads still ran in the interpreter. Translating SR
+writes and `RTE` in transfer timing, and making each static test point a block
+entry, cuts interpreted instructions from 26.6 to 7.3 a frame in `air` Stages
+7–8 with parity on every route. All 24 whole-game windows now meet the gate's
+3,400-tick mean (worst 3,241); the routes still lose 0.9–1.8% of refreshes.
+Next: the sound driver path and dispatch glue.

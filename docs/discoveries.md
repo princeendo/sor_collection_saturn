@@ -816,7 +816,7 @@ boot. It uses per-cell and per-line horizontal scroll, no window plane, a
 the second game's coverage and no natives, and 84–87% fully translated (Modelled).
 See [EXP-0070](../research/experiments/EXP-0070/README.md).
 
-## D-062 — Four cuts bring 22 of 24 whole-game windows under the gate's mean
+## D-063 — Four cuts bring 22 of 24 whole-game windows under the gate's mean
 
 **Confirmed, Saturn emulator and host.** On top of EXP-0068 the second game
 now translates `ORI`/`ANDI`/`EORI #,CCR`, `ABCD`/`SBCD` and native entries
@@ -830,3 +830,21 @@ at or under 3,400 (`air` Stage 7 3,512 and Stage 3 3,424 miss), and
 frames/refreshes is 94.7–100%. A host trace must link the transfer test
 point table to stay on a route. See
 [EXP-0069](../research/experiments/EXP-0069/README.md).
+
+## D-064 — Translating the interrupt code's SR writes brings every whole-game window under the gate's mean
+
+**Confirmed, Saturn emulator and host.** The second game's slow frames
+have the same profile as its average frames: they do more of everything.
+So the steady cost is what to cut. The largest piece was the interrupt
+code's DMA uploads, which still ran in the interpreter (about 25
+instructions a frame). Translated code did not handle their SR writes or
+`RTE`, and a run that stopped at a static test point inside a block went
+on in the interpreter. In transfer timing the translator now translates
+`ORI`/`ANDI`/`EORI #,SR`, `MOVE <ea>,SR` and `RTE` as block ends that write
+SR as the interpreter does. It also splits blocks at their static test
+points. Exact and bulk code and the test point table are unchanged, and
+parity passes on every route. Interpreted instructions in `air` Stages 7–8
+fall from 26.6 to 7.3 a frame. In Mednafen every window fell 170–320
+ticks, and all 24 whole-game windows are at or under 3,400 (worst `air`
+Stage 7, 3,241). The routes still lose 0.9–1.8% of their refreshes to slow
+frames. See [EXP-0071](../research/experiments/EXP-0071/README.md).
