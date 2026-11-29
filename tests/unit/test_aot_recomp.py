@@ -1368,3 +1368,52 @@ def test_test_point_predicate_matches_runtime(tmp_path: Path) -> None:
     rom = RomReader(_build_synthetic_rom(0x400, [0x3080, 0x66FC, 0x4E75]))
     decoded = [aot_recomp.decode_insn(rom, pc) for pc in (0x400, 0x402, 0x404)]
     assert [d.test_point for d in decoded if d is not None] == [False, True, True]
+
+
+def test_sr_writes_translate_only_for_transfer_and_end_their_block() -> None:
+    """EXP-0071: ORI #,SR, MOVE (A7)+,SR and RTE stay with the interpreter in
+    decode_insn; build_blocks(sr_writes=True) translates them as block ends
+    that clear the budget, guard supervisor mode and continue at the next
+    instruction (RTE: its popped PC)."""
+    code = [
+        0x40E7,          # $400 MOVE SR,-(A7)
+        0x007C, 0x0700,  # $402 ORI #$0700,SR
+        0x7001,          # $406 MOVEQ #1,D0
+        0x46DF,          # $408 MOVE (A7)+,SR
+        0x4E73,          # $40A RTE
+    ]
+    rom = RomReader(_build_synthetic_rom(0x400, code))
+    assert aot_recomp.decode_insn(rom, 0x402) is None
+    assert aot_recomp.decode_insn(rom, 0x408) is None
+    assert aot_recomp.decode_insn(rom, 0x40A) is None
+    plain = aot_recomp.build_blocks(rom, seeds=[0x400], max_insns=50)
+    assert [len(b.insns) for b in plain] == [1]
+    blocks = aot_recomp.build_blocks(rom, seeds=[0x400], max_insns=50, sr_writes=True)
+    assert [(b.entry_pc, len(b.insns)) for b in blocks] == [(0x400, 2), (0x406, 2), (0x40A, 1)]
+    ori, move, rte = blocks[0].insns[1], blocks[1].insns[1], blocks[2].insns[0]
+    for insn in (ori, move, rte):
+        assert insn.test_point and not insn.fallthrough
+        assert "budget = 0u;" in insn.lines
+        assert insn.lines[0].startswith("if (AOT_UNLIKELY((cpu->sr & AOT_SR_S) == 0u))")
+    assert (ori.fixed_cycles, move.fixed_cycles, rte.fixed_cycles) == (20, 16, 20)
+    assert ori.static_targets == [0x406] and move.static_targets == [0x40A]
+    assert rte.static_targets == [] and rte.lines[-1] == "exit_pc = i_00040a_pc;"
+    assert aot_recomp._ccr_rw(0x007C) == (aot_recomp.FLAG_ALL, aot_recomp.FLAG_ALL)
+    assert aot_recomp._ccr_rw(0x46DF) == (aot_recomp.FLAG_ALL, aot_recomp.FLAG_ALL)
+
+
+def test_split_at_points_makes_each_static_test_point_a_block_entry() -> None:
+    """EXP-0071: a block with a static test point inside becomes pieces that
+    fall through to each other, each starting at a test point; the last keeps
+    the targets. Self-loops are left whole."""
+    code = [0x7001, 0x7002, 0x7003, 0x7004, 0x4E75]  # MOVEQ x4, RTS at $400
+    rom = RomReader(_build_synthetic_rom(0x400, code))
+    blocks = aot_recomp.build_blocks(rom, seeds=[0x400], max_insns=50)
+    assert len(blocks) == 1
+    split = aot_recomp.split_at_points(blocks, frozenset({0x400, 0x404, 0x406}))
+    assert [(b.entry_pc, len(b.insns)) for b in split] == [(0x400, 2), (0x404, 1), (0x406, 2)]
+    assert split[0].insns[-1].fallthrough and split[-1].insns[-1].op == 0x4E75
+    loop = RomReader(_build_synthetic_rom(0x400, [0x7001, 0x7002, 0x66FA]))  # BNE.S $400
+    looped = aot_recomp.build_blocks(loop, seeds=[0x400], max_insns=50)
+    assert looped[0].is_self_loop
+    assert aot_recomp.split_at_points(looped, frozenset({0x402})) == looped

@@ -493,6 +493,8 @@ def is_test_point(op: int) -> bool:
 
 def _ccr_rw(op: int) -> tuple[int, int]:
     """Return (reads_mask, writes_mask) over CCR bits {C,V,Z,N,X} for op."""
+    if op in (0x007C, 0x027C, 0x0A7C, 0x4E73) or (op & 0xFFC0) == 0x46C0:
+        return (FLAG_ALL, FLAG_ALL)  # SR writes and RTE (EXP-0071): every flag
     hi = op >> 12
     if hi in (1, 2, 3):
         return (0, 0) if ((op >> 6) & 7) == 1 else (0, FLAG_NZVC)
@@ -1997,6 +1999,69 @@ def native_call_insn(insn: DecodedInsn, symbol: str) -> DecodedInsn:
     )
 
 
+def sr_write_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
+    """Transfer timing only (EXP-0071): ORI, ANDI or EORI #imm,SR, MOVE
+    <ea>,SR or RTE, which decode_insn leaves to the interpreter. Each is a
+    test point that can unmask interrupts, so it ends its block: the write
+    goes through aot_sr_write (the interpreter's set_sr and sr_written),
+    the budget is cleared so that the test after it leaves the region, and
+    the code after it (or RTE's return address) is the next block. Outside
+    supervisor mode the instruction is left to the interpreter, which raises
+    the privilege exception. None for any other opcode."""
+    op = rom.u16(pc)
+    if op is None:
+        return None
+    pfx = f"i_{pc:06x}"
+    guard = (
+        f"if (AOT_UNLIKELY((cpu->sr & AOT_SR_S) == 0u)) "
+        f"{{ exit_pc = 0x{pc:08X}u; goto out; }}"
+    )  # its own segment (_segment_own); transfer timing leaves through out_open
+    if op in (0x007C, 0x027C, 0x0A7C):
+        imm = rom.u16(pc + 2)
+        if imm is None:
+            return None
+        expr = {0x007C: "|", 0x027C: "&", 0x0A7C: "^"}[op]
+        next_pc = (pc + 4) & 0x00FFFFFF
+        lines = [
+            guard,
+            f"aot_sr_write(cpu, (uint16_t)(cpu->sr {expr} 0x{imm:04X}u), cyc);",
+            "budget = 0u;",
+            f"exit_pc = 0x{next_pc:08X}u;",
+        ]
+        return DecodedInsn(pc, 4, op, lines, 20, "20u", [next_pc], False, False,
+                           test_point=True)
+    if (op & 0xFFC0) == 0x46C0:
+        loc = _resolve_ea(rom, op & 0x3F, 2, EA_DATA, pc + 2, f"{pfx}_sr")
+        if loc is None:
+            return None
+        length = 2 + loc.ext_len
+        next_pc = (pc + length) & 0x00FFFFFF
+        cyc = 12 + ea_time(loc.mode, loc.reg, 2)
+        lines = [
+            guard,
+            *loc.setup_lines,
+            f"uint32_t {pfx}_v = {_ea_read_expr(loc, 2)};",
+            f"aot_sr_write(cpu, (uint16_t){pfx}_v, cyc);",
+            "budget = 0u;",
+            f"exit_pc = 0x{next_pc:08X}u;",
+        ]
+        return DecodedInsn(pc, length, op, lines, cyc, f"{cyc}u", [next_pc], False,
+                           loc.may_touch_mmio, test_point=True)
+    if op == 0x4E73:
+        lines = [
+            guard,
+            f"uint32_t {pfx}_sp = cpu->a[7];",
+            f"uint32_t {pfx}_sr = AOT_MR16({pfx}_sp);",
+            f"uint32_t {pfx}_pc = AOT_MR32(({pfx}_sp + 2u));",
+            "cpu->a[7] += 6u;",
+            f"aot_sr_write(cpu, (uint16_t){pfx}_sr, cyc);",
+            "budget = 0u;",
+            f"exit_pc = {pfx}_pc;",
+        ]
+        return DecodedInsn(pc, 2, op, lines, 20, "20u", [], False, False, test_point=True)
+    return None
+
+
 def is_dynamic_jsr(insn: DecodedInsn) -> bool:
     """A JSR whose target is known only at run time: (An), d16(An),
     d8(An,Xn) or d8(PC,Xn) (a jump table)."""
@@ -2096,9 +2161,11 @@ def build_blocks(
     max_insns: int = 6000,
     kernels: Kernels | None = None,
     natives: dict[int, str] | None = None,
+    sr_writes: bool = False,
 ) -> list[BasicBlock]:
     """Discover and decode static 68000 basic blocks up to the instruction
-    budget. A BSR or JSR to a static target in natives becomes a direct call
+    budget. With sr_writes (transfer timing, EXP-0071) SR writes and RTE are
+    translated too (sr_write_insn). A BSR or JSR to a static target in natives becomes a direct call
     of that native routine, a JSR to a run-time target tests it against
     natives first (dynamic_native_jsr). A block may start at a native entry
     (EXP-0069): both the interpreter and translated code call a native at
@@ -2141,6 +2208,8 @@ def build_blocks(
                 call_split = pc
                 break
             decoded = decode_insn(rom, pc)
+            if decoded is None and sr_writes:
+                decoded = sr_write_insn(rom, pc)
             if decoded is None:
                 break
             if natives:
@@ -2181,6 +2250,35 @@ def build_blocks(
             queue.appendleft(call_split)
 
     return blocks
+
+
+def split_at_points(
+    blocks: list[BasicBlock], points: frozenset[int], kernels: Kernels | None = None
+) -> list[BasicBlock]:
+    """Transfer timing (EXP-0071): split each block at the static test points
+    inside it, so that every place a region can stop at a test point is a
+    block entry the dispatcher finds again. Before, a run that ran out of
+    budget there went on in the interpreter up to the next block entry. The
+    pieces keep the original's order (hot pieces stay hot) and fall through
+    to each other; self-loops and kernel entries are left whole."""
+    out: list[BasicBlock] = []
+    for blk in blocks:
+        cuts = [i for i, insn in enumerate(blk.insns) if i > 0 and insn.pc in points]
+        if (not cuts or blk.is_self_loop
+                or (kernels is not None and kernels._template(blk.entry_pc) is not None)):
+            out.append(blk)
+            continue
+        bounds = [0, *cuts, len(blk.insns)]
+        for a, b in zip(bounds, bounds[1:]):
+            insns = blk.insns[a:b]
+            last = insns[-1]
+            targets = blk.targets if b == len(blk.insns) else []
+            out.append(BasicBlock(
+                insns[0].pc, insns, targets,
+                b == len(blk.insns) and last.branch_target == insns[0].pc,
+                any(i.may_touch_mmio for i in insns),
+            ))
+    return out
 
 
 @dataclass
@@ -2784,17 +2882,20 @@ def generate_aot_c(
     kernels = Kernels(rom_data, timing=mode)
     # Profiled entry points come first, hottest first, so the budget covers them.
     all_seeds = translator_seeds(rom, kernels, seeds or [], profile or [])
+    transfer = mode is Timing.TRANSFER
     blocks = build_blocks(
-        rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels, natives=natives
+        rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels, natives=natives,
+        sr_writes=transfer,
     )
     points: frozenset[int] = frozenset()
-    if mode is Timing.TRANSFER:
+    if transfer:
         from tools.m68k.test_points import DEFAULT_LIMIT, test_points
 
         limit = DEFAULT_LIMIT if test_point_limit is None else test_point_limit
         points = frozenset(
             test_points(rom_data, [*(seeds or []), *(profile or [])], limit)
         )
+        blocks = split_at_points(blocks, points, kernels)
 
     lines: list[str] = [
         f"#define AOT_TIMING {mode.value}",

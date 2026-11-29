@@ -625,6 +625,31 @@ static inline uint32_t aot_addq_w_mem(m68k_t *cpu, uint32_t addr, uint8_t increm
     return aot_w16(cpu, addr, sum, cyc);
 }
 
+/*
+ * A write to SR in transfer-timing code (EXP-0071): as the interpreter's
+ * set_sr and sr_written in m68k.c. The valid bits only; a change of the S
+ * bit swaps the stack pointers; with interrupts sampled at runs only, an
+ * interrupt check is raised (IRQ_EVENT_CHECK, 1 in m68k.c) unless one is
+ * already waiting. The caller ends the block at this test point.
+ */
+AOT_HELPER void aot_sr_write(m68k_t *cpu, uint16_t new_sr, uint32_t cyc) {
+    new_sr &= 0xA71Fu;
+    if (((cpu->sr ^ new_sr) & AOT_SR_S) != 0u) {
+        if ((cpu->sr & AOT_SR_S) != 0u) {
+            cpu->ssp = cpu->a[7];
+            cpu->a[7] = cpu->usp;
+        } else {
+            cpu->usp = cpu->a[7];
+            cpu->a[7] = cpu->ssp;
+        }
+    }
+    cpu->sr = new_sr;
+    if (cpu->irq_on_run_only && cpu->irq_event == 0u) {
+        cpu->irq_event = 1u;
+        cpu->irq_event_at = cpu->cycles + cyc;
+    }
+}
+
 /* ABCD / SBCD (EXP-0069): as the interpreter's bcd_add and bcd_sub in m68k.c. */
 AOT_HELPER uint8_t aot_bcd_add(m68k_t *cpu, uint8_t dst, uint8_t src) {
     int x = (cpu->sr & AOT_SR_X) ? 1 : 0;
