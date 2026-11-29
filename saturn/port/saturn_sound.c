@@ -83,37 +83,41 @@ static void
 sound_write_body(void *ctx, uint8_t port, uint8_t value)
 {
     const md_system_t *const sys = (const md_system_t *)ctx;
-    const int64_t at = md_system_frame_mclk(sys);
-    const uint32_t in_frame = at > 0 ? (uint32_t)at : 0u;
-    if (port == MD_SOUND_DAC_REQUEST) {
-        /* The sound CPU plays the Z80 driver's sample (EXP-0033), from Z80
-         * RAM or a cached ROM bank (EXP-0054). */
-        md_dac_play_t play;
-        if (!md_dac_lookup(sys->zram, sys->rom, sys->rom_size, value, &play)) {
-            play.len = 0u; /* stop */
+    if (port != MD_SOUND_DAC_REQUEST) {
+        /* The frame's first write places its register changes (EXP-0031);
+         * the time of the others is unused (EXP-0073). */
+        if (!s_ym.batch_set) {
+            const int64_t at = md_system_frame_mclk(sys);
+            ym_scsp_at(&s_ym, s_ym_sample + ym_samples_in(at > 0 ? (uint32_t)at : 0u));
         }
-        if (value >= 0x81u) {
-            /* The driver turns the DAC on for every sample, and centres
-             * channel 6 for those that map the ROM window: the second
-             * game's 68000 leaves both to it. */
-            ym_scsp_at(&s_ym, s_ym_sample + ym_samples_in(in_frame));
-            ym_scsp_reg(&s_ym, 0u, 0x2Bu, 0x80u);
-            if (play.pan) {
-                ym_scsp_reg(&s_ym, 1u, 0xB6u, 0xC0u);
-            }
+        if (port < 4u) {
+            ym_scsp_write(&s_ym, port, value);
+        } else {
+            ym_scsp_psg_write(&s_ym, value);
         }
-        ym_scsp_dac_play(&s_ym, in_frame, play.data,
-            play.bank == MD_DAC_LOCAL ? YM_SCSP_DAC_LOCAL : play.bank, play.ptr, play.len,
-            play.delay);
         return;
     }
-    /* The write's time places the frame's register changes (EXP-0031). */
-    ym_scsp_at(&s_ym, s_ym_sample + ym_samples_in(in_frame));
-    if (port < 4u) {
-        ym_scsp_write(&s_ym, port, value);
-    } else {
-        ym_scsp_psg_write(&s_ym, value);
+    /* The sound CPU plays the Z80 driver's sample (EXP-0033), from Z80 RAM
+     * or a cached ROM bank (EXP-0054). */
+    const int64_t at = md_system_frame_mclk(sys);
+    const uint32_t in_frame = at > 0 ? (uint32_t)at : 0u;
+    md_dac_play_t play;
+    if (!md_dac_lookup(sys->zram, sys->rom, sys->rom_size, value, &play)) {
+        play.len = 0u; /* stop */
     }
+    if (value >= 0x81u) {
+        /* The driver turns the DAC on for every sample, and centres
+         * channel 6 for those that map the ROM window: the second game's
+         * 68000 leaves both to it. */
+        ym_scsp_at(&s_ym, s_ym_sample + ym_samples_in(in_frame));
+        ym_scsp_reg(&s_ym, 0u, 0x2Bu, 0x80u);
+        if (play.pan) {
+            ym_scsp_reg(&s_ym, 1u, 0xB6u, 0xC0u);
+        }
+    }
+    ym_scsp_dac_play(&s_ym, in_frame, play.data,
+        play.bank == MD_DAC_LOCAL ? YM_SCSP_DAC_LOCAL : play.bank, play.ptr, play.len,
+        play.delay);
 }
 
 /* The sequencer's "running" word, set once the sound CPU has started. */

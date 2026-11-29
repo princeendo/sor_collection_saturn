@@ -92,6 +92,11 @@ typedef struct {
     uint8_t psg_atten[4];
     uint8_t psg_latch;
     bool psg_dirty;
+    /* Each PSG slot's last period (tones) or 32 * shift period (noise),
+     * 0 when silent, and its pitch word: unchanged ones skip the 64-bit
+     * conversion (EXP-0073). */
+    uint32_t psg_units[4];
+    uint16_t psg_pitch[4];
     /* Each FM slot's last phase step, to skip unchanged pitch conversions. */
     uint32_t step[24];
     /* Slot registers as last written (words 0-11 of 32 slots). */

@@ -50,7 +50,6 @@ enum {
     FREQUENCIES = 0x0004293Eu, /* 12 words */
     ATTENUATION = 0x0004291Au, /* volume to attenuation */
     CARRIERS = 0x00041A88u,    /* carrier operators per algorithm */
-    Z80_BUSY = 0x00A01FFDu,
     R_AFTER_GATE_VOLUME = 0x00040EF8u,
     R_AFTER_VOLUME = 0x00041A96u,
     R_AFTER_RELEASE = 0x00041728u,
@@ -70,46 +69,12 @@ static inline void d7_b(snd_ch_t *c, uint8_t v) { c->d7 = nat_with_b(c->d7, v); 
 static inline void d7_w(snd_ch_t *c, uint16_t v) { c->d7 = nat_with_w(c->d7, v); }
 
 /*
- * Request the Z80 bus and wait for it (MOVE.W #$100; BTST #0; BNE), then
- * read the Z80's busy flag (BTST #7,$A01FFD; BEQ). False when busy: never
- * ran; the caller hands over at the retry.
- */
-static bool ym_hold(snd_t *s) {
-    snd_bus_hold(s);
-    const uint8_t busy = snd_zram_r8(s, Z80_BUSY);
-    s->cyc += 20u;
-    if ((busy & 0x80u) != 0u) {
-        s->cyc += 8u;
-        return false;
-    }
-    s->cyc += 10u;
-    return true;
-}
-
-/* TST.B (A4); BMI until the YM2612 is ready, the write (an instruction of `time`), five NOPs. */
-static void ym_put(snd_ch_t *c, uint32_t addr, uint8_t v, uint32_t time) {
-    snd_t *s = c->s;
-    snd_ym_wait(s, c->a4);
-    snd_ym_w8(s, addr, v);
-    s->cyc += time + 5u * 4u;
-}
-
-/* Release the Z80 bus. */
-static void ym_release(snd_t *s) {
-    snd_bus_release(s);
-}
-
-/*
- * One YM2612 register write with the Z80 bus held: the register byte to
- * `port` by an instruction of `treg` cycles, the value to `port` + 1 by one
- * of `tval`. False when the Z80 was busy: nothing written.
+ * One YM2612 register write with the Z80 bus held (snd_ym_pair): the
+ * register byte to `port` by an instruction of `treg` cycles, the value to
+ * `port` + 1 by one of `tval`. False when the Z80 was busy: nothing written.
  */
 static bool ym_write(snd_ch_t *c, uint32_t port, uint8_t reg, uint32_t treg, uint8_t val, uint32_t tval) {
-    if (!ym_hold(c->s)) return false;
-    ym_put(c, port, reg, treg);
-    ym_put(c, port + 1u, val, tval);
-    ym_release(c->s);
-    return true;
+    return snd_ym_pair(c->s, c->a4, port, reg, treg, val, tval);
 }
 
 /* A key off (register $28, value header +$12: the channel) to part 1; MOVE.B $12(A5),1(A4). */
@@ -129,14 +94,11 @@ static bool fm_release(snd_ch_t *c, uint32_t sp, uint32_t ret) {
     s->cyc += 8u + 4u + 4u; /* ADD.W #$80,D7; MOVEQ #-1,D1; MOVEQ #3,D0 */
     s->cpu->d[1] = 0xFFFFFFFFu;
     for (uint32_t n = 3u;; n--) {
-        if (SND_FORCE || !ym_hold(s)) {
+        if (SND_FORCE || !snd_ym_pair(s, c->a4, c->a3, (uint8_t)c->d7, 8u, 0xFFu, 12u)) {
             s->cpu->d[0] = n;
             snd_ch_resume(c, SND_FORCE ? 0x0004164Eu : 0x0004166Au, sp, ret);
             return false;
         }
-        ym_put(c, c->a3, (uint8_t)c->d7, 8u);
-        ym_put(c, c->a3 + 1u, 0xFFu, 12u);
-        ym_release(s);
         d7_w(c, (uint16_t)(c->d7 + 4u));
         s->cyc += 4u;
         if (n == 0u) {
@@ -218,7 +180,7 @@ static bool fm_volume(snd_ch_t *c, uint32_t sp, uint32_t ret) {
                 s->cyc += 8u;
             }
         }
-        if (!ym_hold(s)) {
+        if (!snd_ym_pair(s, c->a4, c->a3, reg, 8u, v, 12u)) {
             s->cpu->a[1] = a1;
             reg_b(s, 1u, v);
             reg_w(s, 2u, carriers);
@@ -227,9 +189,6 @@ static bool fm_volume(snd_ch_t *c, uint32_t sp, uint32_t ret) {
             snd_ch_resume(c, 0x00041B08u, sp, ret);
             return false;
         }
-        ym_put(c, c->a3, reg, 8u);
-        ym_put(c, c->a3 + 1u, v, 12u);
-        ym_release(s);
         reg = (uint8_t)(reg + 4u);
         carriers = (uint8_t)((carriers << 1) | (carriers >> 7)); /* ROL.B #1 */
         s->cyc += 4u + 8u;
@@ -724,16 +683,13 @@ static bool fm_instrument(snd_ch_t *c) {
             const uint8_t v = nat_r8(s->cpu, c->a0);
             c->a0 += 1u;
             s->cyc += 8u;
-            if (!ym_hold(s)) {
+            if (!snd_ym_pair(s, c->a4, c->a3, (uint8_t)c->d7, 8u, v, 12u)) {
                 static const uint32_t retry[4] = { 0x00041766u, 0x000417C0u, 0x0004181Au, 0x00041874u };
                 reg_b(s, 1u, v);
                 if (k >= 4u) reg_w(s, 5u, (uint16_t)(19u - k));
                 snd_ch_resume(c, k < 4u ? retry[k] : 0x000418D6u, c->sp, 0u);
                 return false;
             }
-            ym_put(c, c->a3, (uint8_t)c->d7, 8u);
-            ym_put(c, c->a3 + 1u, v, 12u);
-            ym_release(s);
             d7_w(c, (uint16_t)(c->d7 + 4u));
             s->cyc += 4u;
             if (k >= 4u) s->cyc += k == 19u ? 14u : 10u; /* DBF D5 */
@@ -780,15 +736,13 @@ static bool fm_queued(snd_ch_t *c) {
     uint32_t a1 = a6 + 0x90u;
     s->cyc += 8u + 12u + 4u + 8u;
     for (;;) {
-        if (!ym_hold(s)) {
+        /* Work RAM: reading the pair before the bus request changes nothing. */
+        if (!snd_ym_pair(s, c->a4, c->a3, nat_r8(s->cpu, a1), 12u, nat_r8(s->cpu, a1 + 1u), 16u)) {
             s->cpu->a[1] = a1;
             reg_w(s, 2u, n);
             snd_ch_resume(c, 0x000419C4u, c->sp, 0u);
             return false;
         }
-        ym_put(c, c->a3, nat_r8(s->cpu, a1), 12u);
-        ym_put(c, c->a3 + 1u, nat_r8(s->cpu, a1 + 1u), 16u);
-        ym_release(s);
         a1 += 2u;
         if (n == 0u) {
             s->cyc += 14u;

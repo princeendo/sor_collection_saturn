@@ -25,18 +25,12 @@ enum {
     COMMANDS = 0x0004285Au,
     R_AFTER_END = 0x00042670u,
     R_AFTER_COMMAND = 0x00042844u,
-    Z80_BUSY = 0x00A01FFDu,
     Z80_REQUEST = 0x00A01FFFu,
 };
 
 /* Request the Z80 bus and wait for it (MOVE.W #$100; BTST #0; BNE). */
 static void bus_hold(snd_t *s) {
     snd_bus_hold(s);
-}
-
-/* Wait while the YM2612 is busy (TST.B (A4); BMI). */
-static void ym_wait(snd_t *s, uint32_t port) {
-    snd_ym_wait(s, port);
 }
 
 /*
@@ -50,24 +44,12 @@ static bool cmd_ym_write(snd_ch_t *c, uint32_t sp) {
     const uint8_t val = nat_r8(s->cpu, c->a0 + 1u);
     c->a0 += 2u;
     s->cyc += 8u + 8u + 16u + 8u; /* the BNE to the RTS (port masked) never ran: peeked */
-    bus_hold(s);
-    const uint8_t busy = snd_zram_r8(s, Z80_BUSY);
-    s->cyc += 20u;
-    if ((busy & 0x80u) != 0u) {
-        s->cyc += 8u;
+    if (!snd_ym_pair(s, c->a4, c->a4, reg, 8u, val, 12u)) {
         s->cpu->d[0] = reg;
         s->cpu->d[1] = val;
         snd_ch_resume(c, 0x000428DEu, sp, R_AFTER_COMMAND);
         return false;
     }
-    s->cyc += 10u;
-    ym_wait(s, c->a4);
-    snd_ym_w8(s, c->a4, reg);
-    s->cyc += 8u + 5u * 4u;
-    ym_wait(s, c->a4);
-    snd_ym_w8(s, c->a4 + 1u, val);
-    s->cyc += 12u + 5u * 4u;
-    snd_bus_release(s);
     s->cyc += 16u;
     return true;
 }
@@ -251,24 +233,12 @@ static bool dac_pan(snd_ch_t *c, uint8_t d7) {
         s->cyc += 10u;
     } else {
         s->cyc += 8u;
-        bus_hold(s);
-        const uint8_t busy = snd_zram_r8(s, Z80_BUSY);
-        s->cyc += 20u;
-        if ((busy & 0x80u) != 0u) {
-            s->cyc += 8u;
+        if (!snd_ym_pair(s, c->a4, c->a3, reg, 8u, value, 12u)) {
             s->cpu->d[2] = value;
             c->d7 = nat_with_b(c->d7, reg);
             snd_ch_resume(c, 0x000427F4u, c->sp, 0u); /* Z80 busy: never ran */
             return false;
         }
-        s->cyc += 10u;
-        ym_wait(s, c->a4);
-        snd_ym_w8(s, c->a3, reg);
-        s->cyc += 8u + 5u * 4u;
-        ym_wait(s, c->a4);
-        snd_ym_w8(s, c->a3 + 1u, value);
-        s->cyc += 12u + 5u * 4u;
-        snd_bus_release(s);
     }
     s->cyc += 8u + 10u; /* SUBI.B #$B4,D7; BRA.W */
     return true;

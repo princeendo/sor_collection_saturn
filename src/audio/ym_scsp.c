@@ -502,6 +502,24 @@ static void update_channel(ym_scsp_t *s, unsigned ch)
     }
 }
 
+/* PSG slot `k`'s pitch word for `units` (see psg_units): 3,579,545 /
+ * (44,100 * units) samples per SCSP sample, or the lowest pitch for 0. */
+static uint16_t psg_pitch_word(ym_scsp_t *s, unsigned k, uint32_t units)
+{
+    if (units == s->psg_units[k]) {
+        return s->psg_pitch[k];
+    }
+    int oct = -8;
+    unsigned fns = 0u;
+    if (units != 0u) {
+        ratio_pitch(3579545u, (uint64_t)SCSP_RATE * units, &oct, &fns);
+    }
+    const uint16_t word = (uint16_t)((((unsigned)oct & 0xFu) << 11) | fns);
+    s->psg_units[k] = units;
+    s->psg_pitch[k] = word;
+    return word;
+}
+
 static void update_psg(ym_scsp_t *s)
 {
     for (unsigned ch = 0; ch < 3u; ch++) {
@@ -509,12 +527,7 @@ static void update_psg(ym_scsp_t *s)
         const uint16_t period = s->psg_period[ch];
         /* f = 3,579,545 / (32 * period): on the 32-sample square loop,
          * 3,579,545 / (44,100 * period) samples per SCSP sample. */
-        int oct = -8;
-        unsigned fns = 0u;
-        if (period > 1u) {
-            ratio_pitch(3579545u, (uint64_t)SCSP_RATE * period, &oct, &fns);
-        }
-        reg_write(s, slot, R_PITCH, (uint16_t)((((unsigned)oct & 0xFu) << 11) | fns));
+        reg_write(s, slot, R_PITCH, psg_pitch_word(s, ch, period > 1u ? period : 0u));
         const uint8_t atten = (period > 1u) ? s->psg_atten[ch] : 15u;
         reg_write(s, slot, R_TL, k_psg_tl[atten]);
     }
@@ -523,15 +536,11 @@ static void update_psg(ym_scsp_t *s)
     const unsigned nslot = PSG_SLOT + 3u;
     const unsigned rate = s->psg_noise & 3u;
     const uint32_t n = rate == 3u ? s->psg_period[2] : (16u << rate);
-    int oct = -8;
-    unsigned fns = 0u;
-    if (n != 0u) {
-        ratio_pitch(3579545u, (uint64_t)SCSP_RATE * 32u * n, &oct, &fns);
-    }
+    const uint16_t pitch = psg_pitch_word(s, 3u, n != 0u ? 32u * n : 0u);
     const bool white = (s->psg_noise & 4u) != 0u;
     reg_write(s, nslot, R_SA, white ? NOISE_OFFSET : PERIODIC_OFFSET);
     reg_write(s, nslot, R_LEA, white ? NOISE_SAMPLES : PERIODIC_SAMPLES);
-    reg_write(s, nslot, R_PITCH, (uint16_t)((((unsigned)oct & 0xFu) << 11) | fns));
+    reg_write(s, nslot, R_PITCH, pitch);
     reg_write(s, nslot, R_TL, k_psg_tl[s->psg_atten[3]]);
 }
 
@@ -539,6 +548,9 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
 {
     memset(s, 0, sizeof(*s));
     s->io = *io;
+    for (unsigned k = 0; k < 4u; k++) {
+        s->psg_pitch[k] = (uint16_t)((0xFu & (unsigned)-8) << 11); /* units 0 */
+    }
     /* The YM2612 resets with every channel sent to both outputs (ymfm). */
     for (unsigned part = 0; part < 2u; part++) {
         for (unsigned c = 0; c < 3u; c++) {

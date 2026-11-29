@@ -64,8 +64,10 @@ static inline int32_t snd_mclk(const md_system_t *md, const m68k_t *cpu) {
 static inline void snd_bus_hold(snd_t *s) {
     if (s->md != 0) {
         /* The write through the bus, so that the DAC model sees the Z80
-         * wait (EXP-0061); the bus is granted at once, so no poll. */
-        snd_dev_w16(s, SND_BUSREQ, 0x0100u);
+         * wait (EXP-0061), straight to its handler (EXP-0073: no work RAM
+         * or VDP test); the bus is granted at once, so no poll. */
+        snd_sync(s);
+        s->cpu->bus.write16(s->cpu->bus.bus_ctx, SND_BUSREQ, 0x0100u);
         s->cyc += 48u;
         return;
     }
@@ -84,7 +86,8 @@ static inline void snd_bus_hold(snd_t *s) {
 
 static inline void snd_bus_release(snd_t *s) {
     if (s->md != 0) {
-        snd_dev_w16(s, SND_BUSREQ, 0x0000u);
+        snd_sync(s);
+        s->cpu->bus.write16(s->cpu->bus.bus_ctx, SND_BUSREQ, 0x0000u);
         s->cyc += 20u;
         return;
     }
@@ -159,6 +162,96 @@ static inline void snd_ym_w8(snd_t *s, uint32_t addr, uint8_t v) {
         return;
     }
     snd_dev_w8(s, addr, v);
+}
+
+/*
+ * One YM2612 register write as the FM and sample channels make it: the Z80
+ * bus requested (snd_bus_hold), the Z80's busy flag ($A01FFD) read
+ * (BTST #7, 20 cycles; BEQ, 10 not taken), the YM status on `status` (A4)
+ * polled before the register byte to `port` (an instruction of `treg`
+ * cycles and five NOPs) and before the value byte to `port` + 1 (`tval`
+ * and five NOPs), the bus released (snd_bus_release). False when the Z80
+ * was busy: then only the request and the read happened (and the BEQ
+ * taken, 8 cycles), and the caller hands over at its retry.
+ *
+ * The same accesses at the same times as those calls one by one; with the
+ * fast MD system it is one function with the state at hand (EXP-0073).
+ */
+static inline void snd_ym_put_fast(snd_t *s, uint32_t status, uint32_t port, uint8_t v,
+                                   uint32_t wait) {
+    md_system_t *md = s->md;
+    m68k_t *cpu = s->cpu;
+    /* TST.B (A4); BMI: the status read, then the spins while busy. */
+    snd_sync(s);
+    cpu->io_cycles += wait;
+    if ((status & 3u) == 0u) {
+        int32_t mclk = snd_mclk(md, cpu);
+        const int32_t busy_mclk = md->ym_busy_mclk;
+        if (mclk < busy_mclk) {
+            const int32_t step = (int32_t)(18u + wait) * 7;
+            uint32_t spins = 0u;
+            do {
+                spins++;
+                mclk += step;
+            } while (mclk < busy_mclk);
+            nat_spend(cpu, spins * 18u);
+            cpu->io_cycles += spins * wait;
+        }
+    }
+    /* The write, 16 cycles after the poll's start. */
+    nat_spend(cpu, 16u);
+    s->cyc = 0u;
+    cpu->io_cycles += wait;
+    md->ym_writes++;
+    if (md->sound_write != 0) md->sound_write(md->sound_ctx, (uint8_t)(port & 3u), v);
+    if ((port & 1u) != 0u) {
+        const int32_t num = snd_mclk(md, cpu) + 41;
+        const int32_t q = (num >= 0 && num < 4000000)
+            ? (int32_t)(((uint64_t)(uint32_t)num * UINT64_C(102261127)) >> 32)
+            : (num / 42);
+        md->ym_busy_mclk = (q + 32) * 42;
+    }
+}
+
+static inline bool snd_ym_pair(snd_t *s, uint32_t status, uint32_t port, uint8_t reg,
+                               uint32_t treg, uint8_t val, uint32_t tval) {
+    md_system_t *md = s->md;
+    if (md != 0 && (status - 0x00A04000u) < 0x2000u && (port - 0x00A04000u) < 0x1FFFu) {
+        snd_bus_hold(s);
+        /* snd_zram_r8 of $1FFD with the bus held. */
+        snd_sync(s);
+        const uint32_t wait = md->z80_reset ? 0u : 1u;
+        s->cpu->io_cycles += wait;
+        md->z80_ram_reads++;
+        const uint8_t busy = md->zram[0x1FFDu];
+        if ((busy & 0x80u) != 0u) {
+            s->cyc = 20u + 8u;
+            return false;
+        }
+        s->cyc = 20u + 10u;
+        snd_ym_put_fast(s, status, port, reg, wait);
+        s->cyc = treg + 5u * 4u;
+        snd_ym_put_fast(s, status, port + 1u, val, wait);
+        s->cyc = tval + 5u * 4u;
+        snd_bus_release(s);
+        return true;
+    }
+    snd_bus_hold(s);
+    const uint8_t busy = snd_zram_r8(s, 0x00A01FFDu);
+    s->cyc += 20u;
+    if ((busy & 0x80u) != 0u) {
+        s->cyc += 8u;
+        return false;
+    }
+    s->cyc += 10u;
+    snd_ym_wait(s, status);
+    snd_ym_w8(s, port, reg);
+    s->cyc += treg + 5u * 4u;
+    snd_ym_wait(s, status);
+    snd_ym_w8(s, port + 1u, val);
+    s->cyc += tval + 5u * 4u;
+    snd_bus_release(s);
+    return true;
 }
 
 static inline void snd_psg_w8(snd_t *s, uint32_t addr, uint8_t v) {
