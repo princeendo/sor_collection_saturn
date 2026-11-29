@@ -353,3 +353,16 @@ Next: the sound driver path and dispatch glue.
 region entries halved with parity on every route, but Mednafen timed it no
 faster (slower with large regions), so it was reverted. Next: the sound
 driver path.
+[EXP-0073](research/experiments/EXP-0073/README.md) makes each of the sound
+driver's YM2612 register writes one native call instead of six, writes the bus
+request straight to its handler, caches the PSG pitches the YM conversion
+divided for every frame, and times only a frame's first sound write. Emulation
+is unchanged on every route; every whole-game window is 60-87 ticks faster
+(worst now `air` Stage 7, 3,154) and about 9% fewer refreshes are lost.
+[EXP-0074](research/experiments/EXP-0074/README.md) ran the HW-COST rows with
+the slave SH-2 idle, sleeping and stopped: in Mednafen a present slave, even
+asleep, adds about 0.5-2 cycles to every master access that leaves the cache
+(misses, cache-through reads, every store) and nothing to cache hits, so no
+slave setup avoids EXP-0055's 11% and an offload of video conversion and sound
+would about break even there. Next: the DAC model's bus hook, the remaining
+dispatch glue, and VDP emulation.

@@ -4,6 +4,10 @@ include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 SH_PROGRAM := saturn-hwcost
 SH_SRCS := main.c rows.c
 SH_CFLAGS += -O2
+# EXP-0073: every row with the slave idle, parked in SLEEP, and stopped.
+ifeq ($(HWCOST_SLAVE_MODES),1)
+SH_CFLAGS += -DHWCOST_SLAVE_MODES
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261126

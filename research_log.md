@@ -940,3 +940,25 @@ Slave SH-2 note: Mednafen's source (libretro mirror) shows the slave stepped
 in lockstep after every master instruction in full cache mode, but no path
 that charges the master emulated time for a sleeping slave; EXP-0055's 11%
 stays unexplained.
+
+Sound driver path ([EXP-0073](research/experiments/EXP-0073/README.md)).
+Stage 7 sample: sound functions about 12% (md_system_set_busreq 1.86%,
+snd_ym_w8 1.51%, snd_ym_wait 1.46%, sound_write 1.24%, flag_sync 1.05%,
+__udivdi3 0.48% from update_psg's ratio_pitch). Host: 30.7 YM bytes and
+5.0 PSG writes a frame. Each register write was six calls of about 200
+cycles. Changes: snd_ym_pair (one call per register write, same accesses
+and times), bus request through bus.write16 (md_system_set_busreq direct
+breaks the replay/natbench links), PSG pitch cache in ym_scsp, only the
+frame's first sound write computes its time. Parity digests identical to
+EXP-0072's on all four routes; whole-game windows 60-87 ticks faster, lost
+refreshes 12,065/12,325/10,845 -> 10,939/11,274/9,911. Mistake: edited
+sor2_snd.h while the image chain was queued; stopped it and rebuilt.
+
+Slave SH-2 in Mednafen ([EXP-0074](research/experiments/EXP-0074/README.md)).
+HW-COST with HWCOST_SLAVE_MODES=1 (idle loop, SLEEP with cache on, SSHOFF in
+one BIN; the default BIN keeps EXP-0035's hash). With the slave present every
+master external access costs more (RD HI CT 8.00 -> 8.85, WR32 HI 3.75 ->
+4.24-4.89, WR32 LO 13.69 -> 15.22, CODE HI 1.88 -> 2.02); hits do not
+(CAL LOOP, HOT rows), nor do sound RAM stores. Idle loop = SLEEP. Mednafen
+1.32.1 source (sibling vendored copy): SlavePenalty applies only to the
+slave's accesses; the master-side mechanism is not found.

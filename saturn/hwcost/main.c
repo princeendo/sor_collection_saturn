@@ -3,6 +3,12 @@
  * B-bus stores, as cycles per unit. Every row runs once at boot before the
  * text screen is set up. The results fill two screens; any pad 1 button
  * switches them, and they also switch every 5 seconds by themselves.
+ *
+ * Built with HWCOST_SLAVE_MODES (EXP-0073), the image runs every row three
+ * times: with the slave SH-2 in Yaul's idle loop (as booted), parked in
+ * SLEEP with its cache on (EXP-0055's PORT_SLAVE_SLEEP), and stopped by
+ * SSHOFF (the default image's state). One screen shows each, then the raw
+ * ticks of the last. The default image's code is unchanged.
  */
 #include <yaul.h>
 
@@ -33,9 +39,22 @@ static uint16_t code_hi[HWCOST_CODE_WORDS] __aligned(16);
 static uint16_t code_mix[HWCOST_CODE_WORDS] __aligned(16);
 static uint32_t mix_block[16] __aligned(64);
 
+#ifndef HWCOST_SLAVE_MODES
 static char result_lines[ROWS][LINE_CAP];
+#endif
 static char raw_lines[ROWS][LINE_CAP];
 static char state_line[LINE_CAP];
+#ifdef HWCOST_SLAVE_MODES
+enum { MODES = 3, SLAVE_WAIT_POLLS = 1000000 };
+static const char *const k_mode_name[MODES] = {
+    "  SLAVE: YAUL IDLE LOOP\n", "  SLAVE: SLEEP, CACHE ON\n", "  SLAVE: OFF (SSHOFF)\n",
+};
+static char mode_lines[MODES][ROWS][LINE_CAP];
+static char slave_line[LINE_CAP];
+/* Set by the slave in slave_park, read through the cache-through address. */
+static volatile uint32_t s_slave_ran;
+#define SLAVE_RAN (*(volatile uint32_t *)((uintptr_t)&s_slave_ran | CPU_CACHE_THROUGH))
+#endif
 static volatile uint32_t vblanks;
 
 #define END(code) ((uintptr_t)&(code)[HWCOST_CODE_INSNS])
@@ -77,6 +96,43 @@ user_init(void)
     vdp2_tvmd_display_clear();
 }
 
+#ifdef HWCOST_SLAVE_MODES
+/* Runs on the slave SH-2: its cache on, then SLEEP for good (EXP-0055). */
+static void
+slave_park(void)
+{
+    SLAVE_RAN = 0x51A7E000UL | (uint32_t)cpu_dual_executor_get();
+    cpu_cache_enable();
+    for (;;) {
+        __asm__ volatile("sleep");
+    }
+}
+
+static void
+draw(unsigned screen)
+{
+    static const char k_page[MODES + 1][4] = { "1/4", "2/4", "3/4", "4/4" };
+    dbgio_puts("\x1B[H\x1B[2J");
+    dbgio_puts("  SATURN HW COST EXP-0073      ");
+    dbgio_puts(k_page[screen]);
+    dbgio_puts("\n");
+    if (screen < MODES) {
+        dbgio_puts(k_mode_name[screen]);
+        dbgio_puts("  SH-2 CYCLES PER UNIT\n");
+    } else {
+        dbgio_puts("  OFF: ROW, EMPTY, MAX CHUNK TICKS\n  ");
+        dbgio_puts(state_line);
+        dbgio_puts("\n  ");
+        dbgio_puts(slave_line);
+        dbgio_puts("\n");
+    }
+    for (unsigned i = 0; i < ROWS; i++) {
+        dbgio_puts("  ");
+        dbgio_puts(screen < MODES ? mode_lines[screen][i] : raw_lines[i]);
+        dbgio_puts("\n");
+    }
+}
+#else
 static void
 draw(unsigned screen)
 {
@@ -96,6 +152,7 @@ draw(unsigned screen)
         dbgio_puts("\n");
     }
 }
+#endif
 
 int
 main(void)
@@ -119,7 +176,11 @@ main(void)
      *   own wait skips that step when DISP is clear.)
      */
     const uint8_t sndoff = smpc_smc_sndoff_call();
+#ifdef HWCOST_SLAVE_MODES
+    uint8_t sshoff = 0u; /* sent before the last mode */
+#else
     const uint8_t sshoff = smpc_smc_sshoff_call();
+#endif
     vdp1_env_stop();
     for (unsigned i = 0; i < 2; i++) {
         vdp2_sync();
@@ -161,6 +222,35 @@ main(void)
     cpu_intc_mask_set(15);
     const uint16_t tvmd_before = MEMORY_READ(16, VDP2(TVMD));
     const uint16_t edsr_before = MEMORY_READ(16, VDP1(EDSR));
+#ifdef HWCOST_SLAVE_MODES
+    for (unsigned mode = 0; mode < MODES; mode++) {
+        if (mode == 1u) {
+            /* Interrupts back on while the slave is handed slave_park. */
+            cpu_intc_mask_set(mask);
+            cpu_dual_slave_set(slave_park);
+            cpu_dual_slave_notify();
+            for (uint32_t i = 0; i < SLAVE_WAIT_POLLS && SLAVE_RAN == 0u; i++) {
+            }
+            cpu_intc_mask_set(15);
+        } else if (mode == 2u) {
+            cpu_intc_mask_set(mask);
+            sshoff = smpc_smc_sshoff_call();
+            cpu_intc_mask_set(15);
+        }
+        for (unsigned i = 0; i < ROWS; i++) {
+            hwcost_result_t result;
+            hwcost_measure(&rows[i], &result);
+            hwcost_format(mode_lines[mode][i], LINE_CAP, rows[i].label,
+                hwcost_cycles_x100(result.ticks, rows[i].units, result.overhead_ticks,
+                    result.overflowed));
+            hwcost_format_raw(raw_lines[i], LINE_CAP, rows[i].label, result.ticks,
+                result.overhead_ticks, result.max_chunk_ticks);
+        }
+    }
+    /* "SLAVE RAN" 20903 57345 (0x51A7, 0xE001) when the slave ran slave_park. */
+    hwcost_format_raw(slave_line, LINE_CAP, "SLAVE RAN", SLAVE_RAN >> 16, SLAVE_RAN & 0xFFFFu,
+        0u);
+#else
     for (unsigned i = 0; i < ROWS; i++) {
         hwcost_result_t result;
         hwcost_measure(&rows[i], &result);
@@ -170,6 +260,7 @@ main(void)
         hwcost_format_raw(raw_lines[i], LINE_CAP, rows[i].label, result.ticks,
             result.overhead_ticks, result.max_chunk_ticks);
     }
+#endif
     hwcost_format_state(state_line, LINE_CAP, tvmd_before, MEMORY_READ(16, VDP2(TVMD)),
         edsr_before, MEMORY_READ(16, VDP1(EDSR)), sndoff, sshoff);
     cpu_intc_mask_set(mask);
@@ -191,7 +282,11 @@ main(void)
         smpc_peripheral_digital_port(1, &pad);
         const uint16_t down = pad.connected ? (pad.pressed.raw & PERIPHERAL_DIGITAL_ALL) : 0;
         if ((down & ~previous) != 0 || (int32_t)(vblanks - switch_at) >= 0) {
+#ifdef HWCOST_SLAVE_MODES
+            screen = (screen + 1u) % (MODES + 1u);
+#else
             screen ^= 1u;
+#endif
             switch_at = vblanks + SWITCH_VBLANKS;
         }
         previous = down;

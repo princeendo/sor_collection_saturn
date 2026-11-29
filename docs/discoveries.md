@@ -862,3 +862,26 @@ jumps 575 → 2,025), and joins of 400–600 instructions came out within about
 15 ticks of no merge. The change was reverted. Bigger region functions cost
 the SH-2 more than region entries do. See
 [EXP-0072](../research/experiments/EXP-0072/README.md).
+
+## D-066 — The sound driver's register writes in one call save 60–87 ticks in every whole-game window
+
+**Confirmed, Saturn emulator and host.** The second game's sound path was
+about 12% of `air` Stage 7, spread over six calls of about 200 SH-2
+cycles for each YM2612 register write (30.7 bytes a frame) and a 64-bit
+pitch division for every PSG channel in every frame. One native call per
+register write with the same accesses and times, the bus request straight
+to its handler, a PSG pitch cache and timing only a frame's first sound
+write left emulation unchanged on every route and made every whole-game
+window 60–87 ticks faster (worst now 3,154). See
+[EXP-0073](../research/experiments/EXP-0073/README.md).
+
+## D-067 — In Mednafen a present slave SH-2 slows every master access that leaves the cache
+
+**Confirmed, Saturn emulator.** With the slave in Yaul's idle loop or
+parked in `SLEEP` with its cache on, Mednafen 1.32.1 (full cache) charges
+the master about 0.5–1 more cycle per High WRAM or VDP2 access and 1.3–2.1
+per Low WRAM access that leaves the cache: line fills, cache-through reads
+and every store. Cache hits and sound RAM stores cost the same. So the
+slave's 11% (EXP-0055) follows the master's bus traffic, and no slave setup
+avoids it. The mechanism in the emulator was not found. See
+[EXP-0074](../research/experiments/EXP-0074/README.md).

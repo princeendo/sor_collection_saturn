@@ -1,7 +1,9 @@
 #!/bin/sh
 # Build the hardware cost image (EXP-0035) with the pinned Yaul SDK.
 #
-# Usage: saturn/hwcost/build.sh
+# Usage: [HWCOST_SLAVE_MODES=1] saturn/hwcost/build.sh
+# HWCOST_SLAVE_MODES=1 runs every row with the slave SH-2 idle, sleeping
+# and stopped (EXP-0073); the default image is EXP-0035's.
 # Builds from the tracked source alone. Prints a new folder under build/
 # holding saturn-hwcost.{cue,iso}, SHA256SUMS, the disassembly in
 # saturn-hwcost.dis and the Satiator MODE1/2352 BIN/CUE under satiator/.
@@ -23,6 +25,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --mount "type=bind,source=$output_dir,target=/work" \
     --env HOME=/tmp --env YAUL_BUILD_ROOT=/work --env YAUL_CDB=0 \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
+    --env HWCOST_SLAVE_MODES="${HWCOST_SLAVE_MODES:-0}" \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/rows.c /src/rows.h .
