@@ -2117,6 +2117,21 @@ static uint32_t take_irq(m68k_t *cpu, uint64_t at) {
 }
 
 static uint32_t exec_one(m68k_t *cpu, bool refresh_check);
+#ifdef MDRT_STEP_HIST
+/*
+ * Host builds only (EXP-0071): interpreted instruction starts by PC below
+ * $400000. [0]: the run loop found no translated block; [1]: held to the
+ * next test point; [2]: inside a native routine's call into 68000 code.
+ */
+uint32_t mdrt_step_hist[3][0x200000];
+#define STEP_HIST(kind, pc_) \
+    do { \
+        const uint32_t step_hist_pc_ = (pc_); \
+        if (step_hist_pc_ < 0x400000u) mdrt_step_hist[kind][step_hist_pc_ >> 1]++; \
+    } while (0)
+#else
+#define STEP_HIST(kind, pc_) ((void)0)
+#endif
 
 static inline bool irq_level_taken(uint8_t level, uint16_t sr) {
     uint8_t mask = (uint8_t)((sr >> 8) & 7u);
@@ -2320,6 +2335,7 @@ static uint32_t run_from_native(m68k_t *cpu, uint32_t pc, uint32_t ret_sp) {
         }
         const uint64_t i0 = cpu->instructions;
         const uint64_t nested0 = cpu->call_interp_insns_total + cpu->call_aot_insns_total;
+        STEP_HIST(2, cpu->pc);
         (void)exec_one(cpu, true);
         if (relaxed) (void)bulk_settle_now(cpu);
         const uint64_t nested = cpu->call_interp_insns_total + cpu->call_aot_insns_total - nested0;
@@ -2539,6 +2555,7 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
                 const uint64_t prof_hold_insns = cpu->instructions;
 #endif
                 const uint64_t held_insns0 = cpu->instructions;
+                STEP_HIST(1, cpu->pc);
                 const uint32_t held = m68k_step(cpu);
                 if (aot_ran) cpu->held_insns_total += cpu->instructions - held_insns0;
                 MDRT_PROF_END(prof_hold, MDRT_PROF_STEP);
@@ -2592,6 +2609,7 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
 #ifdef MDRT_PROFILE
             const uint64_t prof_step_insns = cpu->instructions;
 #endif
+            STEP_HIST(0, cpu->pc);
             step = m68k_step(cpu);
             MDRT_PROF_END(prof_step, MDRT_PROF_STEP);
             MDRT_PROF_EVENT(MDRT_EV_STEP_INSNS, cpu->instructions - prof_step_insns);

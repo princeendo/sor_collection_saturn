@@ -94,6 +94,21 @@ __asm__(
     "    mov.b   @(4,r3),r0\n"
     "    tst     r0,r0\n"
     "    bf      3f\n"
+#ifdef BENCH_SAMPLE_SPIKE
+    /* EXP-0071: append the PC to the frame's buffer unless it is full. */
+    "    mov.l   .Lspk_buf,r0\n"
+    "    mov.l   @r0,r2\n"            /* entries so far */
+    "    mov.w   .Lspk_cap,r1\n"
+    "    cmp/hs  r1,r2\n"
+    "    bt      4f\n"
+    "    mov.l   @(16,r15),r1\n"      /* the interrupted PC */
+    "    add     #1,r2\n"
+    "    mov.l   r2,@r0\n"
+    "    shll2   r2\n"                /* pc[n] sits at 4 * (n + 1) */
+    "    mov.l   r1,@(r0,r2)\n"
+    "    bra     4f\n"
+    "    nop\n"
+#endif
     /* Bucket: ((PC & 0x1FFFFFFF) - BASE) >> 6, or OTHER (SPAN >> 6). */
     "    mov.l   @(16,r15),r1\n"
     "    mov.l   .Lsamp_mask,r0\n"
@@ -188,6 +203,11 @@ __asm__(
     ".Lsamp_data:  .long _sampler_samples\n"
     ".Lsamp_frt:   .long 0xFFFFFE10\n"
     ".Lsamp_wait:  .short 0x7E02\n"
+#ifdef BENCH_SAMPLE_SPIKE
+    ".Lspk_cap:    .short 256\n"
+    "    .balign 4\n"
+    ".Lspk_buf:    .long _sampler_spike\n"
+#endif
 #ifdef BENCH_CHAOS
     ".Lchaos_taps: .short 0xB400\n"
 #endif
@@ -226,6 +246,55 @@ extern volatile uint16_t sampler_period;
 static volatile uint16_t *const s_hist =
     (volatile uint16_t *)(SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH);
 
+#ifdef BENCH_SAMPLE_SPIKE
+_Static_assert(SAMPLER_SPIKE_CAP == 256, "sampler_isr's buffer size differs from sampler.h");
+_Static_assert(SAMPLER_LOW_END <= 0x00229000UL, "the Low WRAM histogram reaches cold code");
+/* [0]: entries, then the PCs; the handler writes it (High WRAM, cached). */
+volatile uint32_t sampler_spike[1 + SAMPLER_SPIKE_CAP] __attribute__((used));
+static volatile uint16_t *const s_low_hist =
+    (volatile uint16_t *)(SAMPLER_LOW_HIST_ADDR | SAMPLER_CACHE_THROUGH);
+/* After the Low WRAM histogram: frames kept, samples kept, samples dropped (full). */
+static volatile uint32_t *const s_spike_totals =
+    (volatile uint32_t *)((SAMPLER_LOW_HIST_ADDR + 2UL * SAMPLER_LOW_BUCKETS) | SAMPLER_CACHE_THROUGH);
+
+void
+sampler_spike_reset(void)
+{
+    sampler_spike[0] = 0u;
+}
+
+static void
+hist_add(volatile uint16_t *hist, unsigned index)
+{
+    const uint16_t n = hist[index];
+    if (n != 0xFFFFu) {
+        hist[index] = (uint16_t)(n + 1u);
+    }
+}
+
+void
+sampler_spike_keep(void)
+{
+    const uint32_t n = sampler_spike[0];
+    for (uint32_t i = 0u; i < n; i++) {
+        const uint32_t pc = sampler_spike[1u + i];
+        const unsigned index = sampler_index(pc);
+        hist_add(s_hist, index);
+        const uint32_t low = (pc & UINT32_C(0x1FFFFFFF)) - (uint32_t)SAMPLER_LOW_BASE;
+        if (index == (unsigned)SAMPLER_OTHER &&
+            low < ((uint32_t)SAMPLER_LOW_BUCKETS << SAMPLER_LOW_SHIFT)) {
+            hist_add(s_low_hist, (unsigned)(low >> SAMPLER_LOW_SHIFT));
+        }
+    }
+    s_spike_totals[0]++;
+    s_spike_totals[1] += n;
+    if (n >= (uint32_t)SAMPLER_SPIKE_CAP) {
+        s_spike_totals[2]++;
+    }
+    sampler_spike[0] = 0u;
+}
+#endif
+
 static uint16_t
 frt_count(void)
 {
@@ -256,6 +325,11 @@ sampler_start(void)
 {
     memset((void *)(SAMPLER_HIST_ADDR | SAMPLER_CACHE_THROUGH), 0,
         2u * (SAMPLER_BUCKETS + 2u));
+#ifdef BENCH_SAMPLE_SPIKE
+    memset((void *)(SAMPLER_LOW_HIST_ADDR | SAMPLER_CACHE_THROUGH), 0,
+        2u * SAMPLER_LOW_BUCKETS + 12u);
+    sampler_spike[0] = 0u;
+#endif
     sampler_waiting = 0u;
     sampler_samples = 0u;
 #ifdef BENCH_CHAOS

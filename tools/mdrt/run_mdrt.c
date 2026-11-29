@@ -20,6 +20,9 @@ extern const uint8_t m68k_aot_timing;
 #ifdef MDRT_NATIVE_SOR2
 /* The second game's native routines (src/native/sor2, EXP-0043). */
 #include "../../src/native/sor2/sor2.h"
+#ifdef MDRT_STEP_HIST
+extern uint32_t mdrt_step_hist[3][0x200000];
+#endif
 #endif
 #ifdef MDRT_TEST_POINTS
 /*
@@ -847,6 +850,15 @@ main(int argc, char **argv)
             const uint64_t call_interp0 = sys->cpu.call_interp_insns_total;
             const uint64_t call_aot0 = sys->cpu.call_aot_insns_total;
 #endif
+#ifdef MDRT_STEP_HIST
+            {
+                /* EXP-0071: count from frame MDRT_STEP_HIST_FROM on. */
+                const char *from = getenv("MDRT_STEP_HIST_FROM");
+                if (from != NULL && frame == (unsigned)strtoul(from, NULL, 10)) {
+                    memset(mdrt_step_hist, 0, sizeof(mdrt_step_hist));
+                }
+            }
+#endif
             const uint64_t delay0 = sys->cpu.delay_cycles_total;
             const uint64_t insn_cyc0 = sys->cpu.insn_cycles_total;
             const uint64_t idle0 = sys->cpu.idle_skips_total;
@@ -1088,6 +1100,23 @@ main(int argc, char **argv)
     for (unsigned i = 0; i < MDRT_PROF_SLOTS; i++) {
         printf("profile %-5s calls %10lu  per frame %8.1f\n", k_names[i],
                (unsigned long)mdrt_profile.count[i], frame ? (double)mdrt_profile.count[i] / frame : 0.0);
+    }
+#endif
+#ifdef MDRT_STEP_HIST
+    {
+        /* EXP-0071: "kind pc count" lines to the file MDRT_STEP_HIST names. */
+        const char *path = getenv("MDRT_STEP_HIST");
+        FILE *fp = path != NULL ? fopen(path, "w") : NULL;
+        if (fp != NULL) {
+            for (unsigned k = 0u; k < 3u; k++) {
+                for (uint32_t i = 0u; i < 0x200000u; i++) {
+                    if (mdrt_step_hist[k][i] != 0u) {
+                        fprintf(fp, "%u %06X %u\n", k, (unsigned)(i << 1), (unsigned)mdrt_step_hist[k][i]);
+                    }
+                }
+            }
+            fclose(fp);
+        }
     }
 #endif
     if (frame_extra != NULL && fclose(frame_extra) != 0) {

@@ -12,6 +12,10 @@ Low WRAM. The build folder keeps `sampler.nm` (`sh2eb-elf-nm -n` of the ELF).
 Each bucket is credited to the text symbol its start address falls in. The
 output lists the functions by samples, then the class totals of
 tools/saturn/sample_map.py.
+
+`--spike` reads a BENCH_SAMPLE_SPIKE=N image (EXP-0071): only the samples of
+frames slower than N ticks, plus the cold translated code's Low WRAM
+histogram (1 KiB buckets from 0x00229000), credited to its region symbols.
 """
 
 from __future__ import annotations
@@ -33,6 +37,10 @@ SHIFT = 6
 BUCKETS = SPAN >> SHIFT
 HIST_OFFSET = 0x00220000 - 0x00200000  # in Low WRAM
 SATURATED = 0xFFFF
+LOW_BASE = 0x00229000
+LOW_SHIFT = 10
+LOW_BUCKETS = (0x00300000 - LOW_BASE) >> LOW_SHIFT
+LOW_HIST_OFFSET = 0x00228800 - 0x00200000
 
 
 def histogram(low_wram: bytes) -> tuple[list[int], int, int]:
@@ -41,14 +49,26 @@ def histogram(low_wram: bytes) -> tuple[list[int], int, int]:
     return list(words[:BUCKETS]), words[BUCKETS], words[BUCKETS + 1]
 
 
-def by_function(buckets: Sequence[int], symbols: Sequence[tuple[int, str]]) -> Counter[str]:
+def spike_histogram(low_wram: bytes) -> tuple[list[int], int, int, int]:
+    """(cold code buckets, frames kept, samples kept, frames that filled the buffer).
+
+    The 32-bit totals are big-endian on the SH-2, so each is two of
+    Mednafen's little-endian words, high word first."""
+    words = struct.unpack_from(f"<{LOW_BUCKETS + 6}H", low_wram, LOW_HIST_OFFSET)
+    t = words[LOW_BUCKETS:]
+    return (list(words[:LOW_BUCKETS]), (t[0] << 16) | t[1], (t[2] << 16) | t[3],
+            (t[4] << 16) | t[5])
+
+
+def by_function(buckets: Sequence[int], symbols: Sequence[tuple[int, str]],
+                base: int = BASE, shift: int = SHIFT) -> Counter[str]:
     starts = [addr & ADDRESS_MASK for addr, _ in symbols]
     names = [name for _, name in symbols]
     totals: Counter[str] = Counter()
     for index, count in enumerate(buckets):
         if not count:
             continue
-        addr = BASE + (index << SHIFT)
+        addr = base + (index << shift)
         at = bisect.bisect_right(starts, addr) - 1
         totals[names[at] if at >= 0 else "?"] += count
     return totals
@@ -80,11 +100,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("state", type=Path)
     parser.add_argument("nm", type=Path)
     parser.add_argument("--top", type=int, default=40)
+    parser.add_argument("--spike", action="store_true",
+                        help="a BENCH_SAMPLE_SPIKE image: also the cold code histogram")
     args = parser.parse_args(argv)
     low = read_state(args.state)["MAIN"]["WorkRAML"]
     buckets, other, wait = histogram(low)
     symbols = parse_nm(args.nm.read_text(encoding="utf-8"))
+    if args.spike:
+        cold, frames, kept, full = spike_histogram(low)
+        sys.stdout.write(f"{frames} slow frames, {kept} samples kept"
+                         f" ({kept / max(frames, 1):.1f} a frame), {full} filled the buffer;"
+                         f" the WAIT bucket counts every frame\n")
     sys.stdout.write(report(buckets, other, wait, symbols, args.top))
+    if args.spike:
+        funcs = by_function(cold, symbols, LOW_BASE, LOW_SHIFT)
+        total = sum(cold)
+        sys.stdout.write(f"cold code, {total} of the {other} samples outside High WRAM:\n")
+        for name, count in funcs.most_common(args.top):
+            sys.stdout.write(f"{count:10} {100.0 * count / max(total, 1):6.2f}  {name}\n")
     return 0
 
 

@@ -140,7 +140,9 @@ printf 'Build directory: %s\n' "$output_dir"
 # fails unless the second link's symbols give the same map (check).
 # BENCH_SAMPLE_FROM=N BENCH_SAMPLE_TO=M sample frames N+1 to M instead of the
 # last window (EXP-0067); read the histogram from a save state with
-# tools/saturn/sample_profile.py.
+# tools/saturn/sample_profile.py. BENCH_SAMPLE_SPIKE=N with them keeps only
+# the samples of frames whose step plus presentation took more than N ticks
+# (EXP-0071).
 timing=${TIMING:-exact}
 case "$timing" in
     exact) mdrt_timing=0; check_inc=bench_check.inc ;;
@@ -384,6 +386,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env PORT_SLAVE_SLEEP="${PORT_SLAVE_SLEEP:-0}" \
     --env BENCH_SAMPLE="$bench_sample" \
     --env BENCH_SAMPLE_FROM="${BENCH_SAMPLE_FROM:-}" --env BENCH_SAMPLE_TO="${BENCH_SAMPLE_TO:-}" \
+    --env BENCH_SAMPLE_SPIKE="${BENCH_SAMPLE_SPIKE:-}" \
     --env BENCH_CHAOS="${BENCH_CHAOS-}" \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     --env BENCH_CARD="$bench_card" --env BENCH_CARD_ID="$bench_card_id" \

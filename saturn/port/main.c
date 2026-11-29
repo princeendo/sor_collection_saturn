@@ -657,6 +657,9 @@ bench_stack_used(void)
 #if defined(MDRT_PROFILE)
 #error "BENCH_SAMPLE replaces the MDRT_PROFILE report"
 #endif
+#if defined(BENCH_SAMPLE_SPIKE) && (defined(BENCH_CHAOS) || !defined(BENCH_SAMPLE_FROM))
+#error "BENCH_SAMPLE_SPIKE needs BENCH_SAMPLE_FROM and BENCH_SAMPLE_TO and no BENCH_CHAOS"
+#endif
 #endif
 
 #ifdef BENCH_CARD
@@ -889,6 +892,9 @@ bench_route(md_system_t *sys, bench_result_t *res)
 #ifdef BENCH_DUMP_PROFILE
             const mdrt_profile_t prof0 = mdrt_profile;
 #endif
+#ifdef BENCH_SAMPLE_SPIKE
+            sampler_spike_reset();
+#endif
             const uint32_t t0 = bench_ticks();
             md_system_step_frame(sys);
 #ifdef BENCH_HOLD_LIFE
@@ -943,6 +949,12 @@ bench_route(md_system_t *sys, bench_result_t *res)
             if (t2 - t0 > BUDGET_TICKS) {
                 win->over_budget++;
             }
+#ifdef BENCH_SAMPLE_SPIKE
+            /* EXP-0071: keep this frame's samples only if it was slow. */
+            if (t2 - t0 > (uint32_t)BENCH_SAMPLE_SPIKE) {
+                sampler_spike_keep();
+            }
+#endif
 #ifdef BENCH_FRAMES
             {
                 const uint32_t vblank_now = g_vblank_in_count;

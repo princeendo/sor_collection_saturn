@@ -36,6 +36,29 @@ enum {
  * (sampler.c). Cold translated code starts above it (EXP-0066). */
 #define SAMPLER_LOW_END (SAMPLER_HIST_ADDR + 0x8800UL)
 
+#ifdef BENCH_SAMPLE_SPIKE
+/*
+ * BENCH_SAMPLE_SPIKE=N (EXP-0071): the handler puts each sample's program
+ * counter in a per-frame buffer instead of the histogram; the benchmark
+ * clears it before each frame and, when the frame's step plus presentation
+ * took more than N FRT/128 ticks, adds its samples to the histogram and to a
+ * Low WRAM histogram of 1 KiB buckets of 0x00229000-0x00300000 (cold
+ * translated code) at SAMPLER_LOW_HIST_ADDR, then counts the frame. Samples taken while waiting for
+ * the display still go to the WAIT bucket of every frame.
+ */
+enum {
+    SAMPLER_SPIKE_CAP = 256,                  /* samples kept per frame */
+    SAMPLER_LOW_SHIFT = 10,
+    SAMPLER_LOW_BASE = 0x00229000,            /* the cold code's Low WRAM, to 0x00300000 */
+    SAMPLER_LOW_BUCKETS = (0x00300000 - SAMPLER_LOW_BASE) >> SAMPLER_LOW_SHIFT
+};
+#define SAMPLER_LOW_HIST_ADDR (SAMPLER_HIST_ADDR + 0x8800UL) /* uint16_t[860], then 3 uint32_t */
+#undef SAMPLER_LOW_END
+#define SAMPLER_LOW_END (SAMPLER_LOW_HIST_ADDR + 2UL * SAMPLER_LOW_BUCKETS + 12UL)
+void sampler_spike_reset(void);
+void sampler_spike_keep(void);
+#endif
+
 /* The bucket of a program counter; cache-through addresses fold onto cached. */
 static inline unsigned
 sampler_index(uint32_t pc)
