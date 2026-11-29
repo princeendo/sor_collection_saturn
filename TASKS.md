@@ -384,7 +384,10 @@ VRAM changes. Emulation unchanged; every whole-game window another 34-41 ticks
 faster (worst 2,968), refreshes lost 8,702 / 8,669 / 7,231. Next: conversion.
 [EXP-0078](research/experiments/EXP-0078/README.md) wrote the line scroll tables
 only where a line changes: no gain (line-scrolled windows up to 14 ticks
-slower: scrolling changes most lines), reverted. It also found that the
-`BENCH_VERIFY` VSEQ depends on conversion timing (maps are committed at the next
-VBlank), so conversion changes need a digest taken after the commit. Next:
-conversion's sprite command build and tile staging, the run loop's lookup.
+slower: scrolling changes most lines), reverted.
+[EXP-0079](research/experiments/EXP-0079/README.md) settles how to check
+conversion changes: EXP-0078's moving VSEQ came from pacing (late frames are
+not waited for, or dropped); unpaced BENCH_VERIFY images give the same VSEQ with
+a delay added to every conversion. `tools/saturn/bench_vseq.py` reads VSEQ from
+the save state (unpaced captures reach 19 GB). Next: conversion's sprite command
+build and tile staging, checked this way; the run loop's lookup.

@@ -995,3 +995,11 @@ windows up to 14 ticks slower; reverted (diff in local/mdrt/exp78). VSEQ is
 timing-dependent: 39A8CB84 twice for the same image, 272D43E6 and 5207C16F
 with time-only changes; map writes commit at the next VBlank-in. Stage 1
 uses no per-line scroll.
+
+Picture check for conversion ([EXP-0079](research/experiments/EXP-0079/README.md)).
+EXP-0078's VSEQ changes came from BENCH_PACED (pace_present hands late frames
+over without saturn_video_wait, or drops them). Unpaced Stage 1 BENCH_VERIFY
+images: committed code D3B6AC3D with and without a 300-tick delay per
+conversion; a commit-first digest gave the same and was not kept. Unpaced
+captures (~19 GB each) filled the disk; tools/saturn/bench_vseq.py reads VSEQ
+from the state's High WRAM (16-bit words little-endian).

@@ -2,9 +2,9 @@
 
 2026-11-29, parent revision `0d178f8` (EXP-0077). Video conversion
 (`saturn_video_present`) is about 9% of `air` Stage 7. **Result: no gain;
-reverted.** Also: the `BENCH_VERIFY` video sequence (`VSEQ`) depends on
-conversion timing, so it cannot verify a change that makes conversion
-faster or slower.
+reverted.** Also: the paced `BENCH_VERIFY` images used here gave a video
+sequence (`VSEQ`) that moves with conversion timing; unpaced images do not
+(corrected by [EXP-0079](../EXP-0079/README.md)).
 
 ## Where conversion time goes (Confirmed, Saturn emulator)
 
@@ -49,19 +49,18 @@ to 14 ticks slower: the values change on most lines each frame (scrolling
 moves every line), so the compares and the 3.5 KiB shadow cost more than
 the stores they save. The sampled 1.9% for the loop is the loop's own work.
 
-## Verification note (Confirmed, Saturn emulator)
+## Verification note (Confirmed, Saturn emulator; cause corrected by EXP-0079)
 
 `BENCH_VERIFY=1` digests each frame's video output (`saturn_video_frame_digest`)
 into `VSEQ`. The Stage 1 route image of the EXP-0077 tree gave `39A8CB84`
 twice (the run repeats exactly). With the shadow it gave `272D43E6`, and with
 the shadow plus a read-back check of the tables (time added only) `5207C16F`,
 while work RAM (`09530CF6`), the final map digest (`71299693`) and `TILES BAD
-0` stayed the same. The digest reads the maps back from VDP2 VRAM after each
-conversion, but map writes are queued and committed in the next VBlank-in
-interrupt (`put_map`, `saturn_video_vblank_in`), so whether a frame's
-writes are in VRAM when it is digested depends on conversion timing. A
-picture check for conversion changes needs the digest taken at a fixed
-point (after the commit) or the queue included. The Stage 1 route never
+0` stayed the same. These images were paced (`BENCH_PACED=1`): a late
+frame is handed over without waiting for its VBlank commit, or dropped, so
+which frames the digest sees committed depends on timing. Unpaced images
+wait for every commit and give the same sequence with a delay added to
+every conversion ([EXP-0079](../EXP-0079/README.md)). The Stage 1 route never
 uses per-line scroll (the read-back check counted 0 lines), so it does not
 exercise the line scroll code at all.
 
