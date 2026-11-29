@@ -377,3 +377,8 @@ the run loop skips translated code at PCs with no block (the frame-wait poll).
 Emulation unchanged; every whole-game window another 36-70 ticks faster (worst
 3,006), refreshes lost 9,117 / 9,149 / 7,696. Next: the remaining slow frames
 (VDP control writes and DMA, conversion, the run loop's lookup).
+[EXP-0077](research/experiments/EXP-0077/README.md) takes the DMA start out of
+`md_vdp_ctrl_write16` (its inlined copy loops gave every control write a large
+prologue), tightens the sprite table compare, and stores DMA words only where
+VRAM changes. Emulation unchanged; every whole-game window another 34-41 ticks
+faster (worst 2,968), refreshes lost 8,702 / 8,669 / 7,231. Next: conversion.

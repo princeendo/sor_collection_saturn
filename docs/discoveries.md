@@ -908,3 +908,14 @@ call at PCs known to have no block, cut calls into translated code from 16.9
 to 9.2 a frame with emulation unchanged, and every whole-game window became
 36–70 ticks faster (worst now 3,006). See
 [EXP-0076](../research/experiments/EXP-0076/README.md).
+
+## D-070 — An inlined DMA made every VDP control write pay a large prologue
+
+**Confirmed, Saturn emulator and host.** `md_vdp_ctrl_write16` inlined the
+DMA copy loops, so each of about 41 control writes a frame saved eight
+registers and set up a 72-byte frame, though most only set a register or an
+address. Moving the DMA start out of line, rewriting the sprite table
+compare with local pointers (aliasing had made it about 19 instructions a
+word) and storing DMA words only where VRAM changes (69% are unchanged) left
+emulation unchanged and made every whole-game window 34–41 ticks faster
+(worst now 2,968). See [EXP-0077](../research/experiments/EXP-0077/README.md).

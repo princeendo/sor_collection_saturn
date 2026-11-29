@@ -24,7 +24,9 @@ typedef uint32_t __attribute__((__may_alias__)) vdp_u32_alias_t;
 
 /*
  * Copy whole 16-bit words between distinct buffers, in bus byte order;
- * returns whether any byte changed.
+ * returns whether any byte changed. A word is stored only when it differs
+ * (EXP-0077: most DMA rewrites tables with the same contents, and every
+ * SH-2 store goes through to memory).
  */
 static inline bool vdp_copy_words(uint8_t *dst, const uint8_t *src, uint32_t words) {
     uint32_t diff = 0u;
@@ -35,8 +37,11 @@ static inline bool vdp_copy_words(uint8_t *dst, const uint8_t *src, uint32_t wor
         const uint32_t n32 = words >> 1;
         for (uint32_t i = 0; i < n32; i++) {
             const uint32_t v = s32[i];
-            diff |= d32[i] ^ v;
-            d32[i] = v;
+            const uint32_t d = d32[i] ^ v;
+            if (d != 0u) {
+                diff |= d;
+                d32[i] = v;
+            }
         }
         if ((words & 1u) != 0u) {
             const uint16_t v16 = ((const vdp_u16_alias_t *)(const void *)(s32 + n32))[0];
@@ -51,8 +56,10 @@ static inline bool vdp_copy_words(uint8_t *dst, const uint8_t *src, uint32_t wor
         vdp_u16_alias_t *d = (vdp_u16_alias_t *)(void *)dst;
         for (uint32_t i = 0; i < words; i++) {
             const uint16_t v = s[i];
-            diff |= (uint32_t)(d[i] ^ v);
-            d[i] = v;
+            if (d[i] != v) {
+                diff = 1u;
+                d[i] = v;
+            }
         }
         return diff != 0u;
     }
@@ -166,15 +173,23 @@ static void vdp_sync_sat_range(md_vdp_t *vdp, uint32_t addr, uint32_t end,
     if (end <= satb || addr >= sat_end) {
         return;
     }
-    uint8_t *vram = vdp->vram;
     const uint32_t sat_lo = (addr > satb) ? addr : satb;
     const uint32_t sat_hi = (end < sat_end) ? end : sat_end;
-    for (uint32_t a = sat_lo; a < sat_hi; a += 2u) {
-        const uint16_t word = (uint16_t)(((uint16_t)vram[a] << 8) | vram[a + 1u]);
-        if (vdp->sat[(a - satb) >> 1] != word) {
-            vdp->sat[(a - satb) >> 1] = word;
-            vdp->sat_dirty = true;
+    /* Local pointers and flag: a store to the cache may alias VRAM bytes,
+     * which made the compiler recompute both each word (EXP-0077). */
+    const uint8_t *v = vdp->vram + sat_lo;
+    const uint8_t *const v_end = vdp->vram + sat_hi;
+    uint16_t *s = &vdp->sat[(sat_lo - satb) >> 1];
+    bool dirty = false;
+    for (; v < v_end; v += 2, s++) {
+        const uint16_t word = (uint16_t)(((uint16_t)v[0] << 8) | v[1]);
+        if (*s != word) {
+            *s = word;
+            dirty = true;
         }
+    }
+    if (dirty) {
+        vdp->sat_dirty = true;
     }
 }
 
@@ -509,6 +524,25 @@ uint16_t md_vdp_ctrl_read16(md_vdp_t *vdp) {
     return st;
 }
 
+/*
+ * A DMA the second command word starts. Out of line (EXP-0077): inlined, its
+ * copy loops gave every control write a large prologue and stack frame,
+ * and most control writes are register writes or address commands.
+ */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((__noinline__))
+#endif
+static void vdp_start_dma(md_vdp_t *vdp) {
+    uint8_t mode = (uint8_t)((vdp->reg[23] >> 6) & 0x03u);
+    if (mode == 0u || mode == 1u) {
+        vdp_run_dma_68k(vdp);
+    } else if (mode == 2u) {
+        vdp->dma_fill_pending = true;
+    } else {
+        vdp_run_dma_copy(vdp);
+    }
+}
+
 void md_vdp_ctrl_write16(md_vdp_t *vdp, uint16_t val) {
     if (!vdp->pending && (val & 0xC000u) == 0x8000u) {
         uint8_t r = (uint8_t)((val >> 8) & 0x1Fu);
@@ -533,14 +567,7 @@ void md_vdp_ctrl_write16(md_vdp_t *vdp, uint16_t val) {
     vdp->addr = (uint16_t)(((val & 0x0003u) << 14) | (vdp->cmd_latch & 0x3FFFu));
 
     if ((vdp->reg[1] & 0x10u) && (vdp->code & 0x20u)) {
-        uint8_t mode = (uint8_t)((vdp->reg[23] >> 6) & 0x03u);
-        if (mode == 0u || mode == 1u) {
-            vdp_run_dma_68k(vdp);
-        } else if (mode == 2u) {
-            vdp->dma_fill_pending = true;
-        } else {
-            vdp_run_dma_copy(vdp);
-        }
+        vdp_start_dma(vdp);
     }
 }
 

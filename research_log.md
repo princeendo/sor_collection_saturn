@@ -980,3 +980,10 @@ check readiness first; m68k_aot_run reports a lookup miss and the run loop
 keeps two miss PCs. Calls 16.9 -> 9.2 a frame. Parity identical in transfer
 (reference digests) and exact; golden file updated for the one line.
 Windows 36-70 ticks faster; lost refreshes 9,117 / 9,149 / 7,696.
+
+VDP control writes ([EXP-0077](research/experiments/EXP-0077/README.md)).
+Sample of EXP-0076: md_vdp_ctrl_write16 5.3% (copy loop 2.3%, entry 0.7%),
+vdp_sync_sat_range 2.9% (19 insns/word: aliasing). Host: 293 DMA longs a
+frame, 69% unchanged; 316 SAT words compared, 12% changed. vdp_start_dma out
+of line, pointer SAT loop, compare-then-store copy. Parity identical; windows
+34-41 ticks faster; lost 8,702 / 8,669 / 7,231.
