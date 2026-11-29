@@ -342,6 +342,17 @@ fi
 if [ -n "$aot_cold_addr" ]; then
     set -- "$@" --hot-insns "$aot_hot_insns"
 fi
+# Regions joined along the hot dynamic exits of the edge profile (EXP-0072):
+# the second game's NATIVES=1 transfer images by default; AOT_EDGES names
+# another profile, or none when empty.
+aot_edges=
+if [ "$game" = sor2 ] && [ "$natives" = 1 ] && [ "$timing" = transfer ]; then
+    aot_edges="$source_dir/sor2_aot_edges.txt"
+fi
+aot_edges=${AOT_EDGES-$aot_edges}
+if [ -n "$aot_edges" ]; then
+    set -- "$@" --edges "$aot_edges"
+fi
 # AOT_PROFILE overrides the route's default profile for both tools.
 "$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp \
     "$rom_abs" "$output_dir/aot_gen.c" --max-insns "$aot_max_insns" --timing "$timing" "$@"

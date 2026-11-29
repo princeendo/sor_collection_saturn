@@ -82,6 +82,20 @@ fi
 if [ -n "${PPM_EVERY-}" ]; then
     run_flags="$run_flags --ppm-every $PPM_EVERY"
 fi
+# NATIVES=1 transfer runs translate with the edge profile, as the Saturn
+# image does (EXP-0072): AOT_EDGES names another, or none when empty.
+# AOT_HOT_INSNS splits the code as the image does (--hot-insns).
+edges=""
+if [ "$natives" = 1 ] && [ "$timing" = transfer ]; then
+    edges=saturn/port/sor2_aot_edges.txt
+fi
+edges=${AOT_EDGES-$edges}
+if [ -n "$edges" ]; then
+    aot_flags="$aot_flags --edges $edges"
+fi
+if [ -n "${AOT_HOT_INSNS-}" ]; then
+    aot_flags="$aot_flags --hot-insns $AOT_HOT_INSNS"
+fi
 cover=""
 if [ -f "$counts" ]; then
     cover="--counts $counts --idle 0x001A4E --idle 0x001A52"
