@@ -348,3 +348,8 @@ entry, cuts interpreted instructions from 26.6 to 7.3 a frame in `air` Stages
 7–8 with parity on every route. All 24 whole-game windows now meet the gate's
 3,400-tick mean (worst 3,241); the routes still lose 0.9–1.8% of refreshes.
 Next: the sound driver path and dispatch glue.
+[EXP-0072](research/experiments/EXP-0072/README.md) measured dispatch (about
+14% of Stage 7) and joined translated regions along their hot dynamic exits:
+region entries halved with parity on every route, but Mednafen timed it no
+faster (slower with large regions), so it was reverted. Next: the sound
+driver path.

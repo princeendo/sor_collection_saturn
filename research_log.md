@@ -925,3 +925,18 @@ at static test points: 26.6 → 7.3 a frame; exact/bulk code and test points
 byte-identical; parity on all routes. Mednafen: every window 170-320 ticks
 lower; all 24 whole-game windows at or under 3,400 (worst air S7 3,241);
 refreshes lost 0.9-1.8%.
+
+Dispatch cost and region merging ([EXP-0072](research/experiments/EXP-0072/README.md)).
+Stage 7 sample: dispatch functions about 14% (m68k_aot_run 3.5%, md_run_to
+3.4%, aot_native_call 2.3%, aot_finish 1.2%, m68k_bulk_budget 0.8%,
+exec_one 0.9%). Host counts: 6.2 slices, 22.8 runs, 54.6 region entries,
+41.9 native calls a frame; 37 entries come from dynamic exits into another
+region (MAX_REGION_INSNS never binds). Joined regions along an edge profile
+of those exits (merge_regions, --edges, sor2_edge_profile.sh): entries
+58 → 27, parity on all routes, but Mednafen 6-50 ticks slower at 1,600
+instructions and even at 400-600 (Stage 1 sweep). Reverted (4527a12).
+Region entries are cheap; bigger functions cost far jumps and code size.
+Slave SH-2 note: Mednafen's source (libretro mirror) shows the slave stepped
+in lockstep after every master instruction in full cache mode, but no path
+that charges the master emulated time for a sleeping slave; EXP-0055's 11%
+stays unexplained.

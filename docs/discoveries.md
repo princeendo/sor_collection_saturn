@@ -848,3 +848,17 @@ fall from 26.6 to 7.3 a frame. In Mednafen every window fell 170–320
 ticks, and all 24 whole-game windows are at or under 3,400 (worst `air`
 Stage 7, 3,241). The routes still lose 0.9–1.8% of their refreshes to slow
 frames. See [EXP-0071](../research/experiments/EXP-0071/README.md).
+
+## D-065 — Region entries are cheap: joining regions along hot dynamic exits saves no time
+
+**Confirmed, Saturn emulator and host.** A sample put the second game's
+dispatch functions at about 14% of `air` Stage 7, and 37 of its 55 region
+entries a frame were returns or jumps through registers or tables into
+another region. Joining regions along an edge profile of those exits halved
+the entries (58 → 27 a frame with the image's layout) with identical
+emulation, but timed no faster in Mednafen: joined regions of up to 1,600
+instructions made nearly every whole-game window 6–50 ticks slower (far
+jumps 575 → 2,025), and joins of 400–600 instructions came out within about
+15 ticks of no merge. The change was reverted. Bigger region functions cost
+the SH-2 more than region entries do. See
+[EXP-0072](../research/experiments/EXP-0072/README.md).
