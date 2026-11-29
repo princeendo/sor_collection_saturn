@@ -630,7 +630,10 @@ static inline uint32_t aot_addq_w_mem(m68k_t *cpu, uint32_t addr, uint8_t increm
  * set_sr and sr_written in m68k.c. The valid bits only; a change of the S
  * bit swaps the stack pointers; with interrupts sampled at runs only, an
  * interrupt check is raised (IRQ_EVENT_CHECK, 1 in m68k.c) unless one is
- * already waiting. The caller ends the block at this test point.
+ * already waiting or no interrupt is ready under the new mask (EXP-0076:
+ * the check, served at this test point, would take nothing; the level
+ * changes in a run only with a check of its own). The caller ends the
+ * block at this test point.
  */
 AOT_HELPER void aot_sr_write(m68k_t *cpu, uint16_t new_sr, uint32_t cyc) {
     new_sr &= 0xA71Fu;
@@ -644,7 +647,9 @@ AOT_HELPER void aot_sr_write(m68k_t *cpu, uint16_t new_sr, uint32_t cyc) {
         }
     }
     cpu->sr = new_sr;
-    if (cpu->irq_on_run_only && cpu->irq_event == 0u) {
+    const uint8_t level = cpu->irq_level;
+    if (cpu->irq_on_run_only && cpu->irq_event == 0u && level != 0u &&
+        (level == 7u || level > ((new_sr >> 8) & 7u))) {
         cpu->irq_event = 1u;
         cpu->irq_event_at = cpu->cycles + cyc;
     }

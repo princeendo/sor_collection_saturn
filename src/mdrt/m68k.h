@@ -311,6 +311,16 @@ struct m68k_s {
      */
     uint32_t halts_total;
     uint32_t native_halts_seen;
+    /*
+     * EXP-0076: the translated code found no block at the PC (set by
+     * m68k_aot_run when its lookup fails; the run loop clears it first), and
+     * the last two PCs where it did, as PC | 1 (0: none), for aot_miss_fn.
+     * Translation is fixed, so the run loop skips the call there.
+     */
+    bool aot_missed;
+    uint8_t aot_miss_next;
+    uint32_t aot_miss_pc[2];
+    m68k_aot_run_fn aot_miss_fn;
 };
 
 void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);

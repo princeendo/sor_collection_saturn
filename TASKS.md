@@ -370,3 +370,10 @@ dispatch glue, and VDP emulation.
 in place when the DAC model has nothing due (98.7% of requests; releases always):
 emulation unchanged, every whole-game window another 62-87 ticks faster (worst
 3,072), refreshes lost 9,808 / 9,935 / 8,676. Next: dispatch glue.
+[EXP-0076](research/experiments/EXP-0076/README.md) cuts trips between the run
+loop and translated code from 16.9 to 9.2 a frame: SR writes raise an interrupt
+check only when an interrupt is ready (58 of 1.07 million checks took one), and
+the run loop skips translated code at PCs with no block (the frame-wait poll).
+Emulation unchanged; every whole-game window another 36-70 ticks faster (worst
+3,006), refreshes lost 9,117 / 9,149 / 7,696. Next: the remaining slow frames
+(VDP control writes and DMA, conversion, the run loop's lookup).

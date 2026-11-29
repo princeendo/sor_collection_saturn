@@ -518,6 +518,7 @@ uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles) {
     while (cpu->cycles < end && !cpu->faulted && !cpu->stopped && !aot_io_break(cpu)) {
         uint32_t idx = aot_lookup_idx(cpu->pc & 0x00FFFFFFu);
         if (idx == 0u) {
+            cpu->aot_missed = true; /* no block at this PC (EXP-0076) */
             break;
         }
         if (k_regions[k_blk_rgn[idx - 1u]](cpu, (uint32_t)(end - cpu->cycles),

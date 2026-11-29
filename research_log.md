@@ -971,3 +971,12 @@ take and every release in place; the sound native calls them directly.
 Parity digests identical; windows 62-87 ticks faster; lost refreshes
 9,808 / 9,935 / 8,676. Native exact parity excuses 36 frames on the
 committed code and after the change alike (EXP-0069 recorded 17).
+
+Run loop trips ([EXP-0076](research/experiments/EXP-0076/README.md)). Host
+counters (m68k.c copy, parity-identical summary): 16.9 translated calls a
+frame, 6.2 ended by SR-write interrupt checks (58 of 1,073,971 took one),
+5.9 ran nothing (692k at the frame-wait poll $001A4E/$001A52). SR writes now
+check readiness first; m68k_aot_run reports a lookup miss and the run loop
+keeps two miss PCs. Calls 16.9 -> 9.2 a frame. Parity identical in transfer
+(reference digests) and exact; golden file updated for the one line.
+Windows 36-70 ticks faster; lost refreshes 9,117 / 9,149 / 7,696.

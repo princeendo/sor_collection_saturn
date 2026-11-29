@@ -241,9 +241,13 @@ enum { IRQ_EVENT_NONE = 0, IRQ_EVENT_CHECK = 1, IRQ_EVENT_DELAY = 2 };
 
 static inline bool m68k_irq_ready(const m68k_t *cpu);
 
-/* An instruction lowered or set the interrupt mask: check once it ends. */
+/*
+ * An instruction lowered or set the interrupt mask: check once it ends, if
+ * an interrupt is ready under the new mask (EXP-0076: otherwise the check
+ * takes nothing; the level changes in a run only with a check of its own).
+ */
 static void sr_written(m68k_t *cpu) {
-    if (cpu->irq_on_run_only && cpu->irq_event == IRQ_EVENT_NONE) {
+    if (cpu->irq_on_run_only && cpu->irq_event == IRQ_EVENT_NONE && m68k_irq_ready(cpu)) {
         cpu->irq_event = IRQ_EVENT_CHECK;
         cpu->irq_event_at = m68k_now(cpu);
     }
@@ -2569,14 +2573,28 @@ static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
         uint32_t step = 0u;
         bool irq_now = !cpu->irq_on_run_only && m68k_irq_ready(cpu);
         if (!cpu->stopped && !irq_now) {
-            if (cpu->aot_run != NULL) {
+            const uint32_t miss_key = cpu->pc | 1u;
+            if (cpu->aot_run != NULL &&
+                !(cpu->aot_run == cpu->aot_miss_fn &&
+                  (miss_key == cpu->aot_miss_pc[0] || miss_key == cpu->aot_miss_pc[1]))) {
                 MDRT_PROF_BEGIN(prof_aot);
 #ifdef MDRT_PROFILE
                 const uint64_t prof_aot_insns = cpu->instructions;
 #endif
                 const uint64_t aot_insns0 = cpu->instructions;
+                cpu->aot_missed = false;
                 step = cpu->aot_run(cpu, bulk ? m68k_bulk_budget(cpu, rem) : rem);
                 if (cpu->instructions != aot_insns0) aot_ran = true;
+                if (step == 0u && cpu->aot_missed) {
+                    /* No block here, ever: skip the call at this PC from now on. */
+                    if (cpu->aot_miss_fn != cpu->aot_run) {
+                        cpu->aot_miss_fn = cpu->aot_run;
+                        cpu->aot_miss_pc[0] = 0u;
+                        cpu->aot_miss_pc[1] = 0u;
+                    }
+                    cpu->aot_miss_pc[cpu->aot_miss_next] = miss_key;
+                    cpu->aot_miss_next ^= 1u;
+                }
                 MDRT_PROF_END(prof_aot, MDRT_PROF_AOT);
                 MDRT_PROF_EVENT(MDRT_EV_AOT_INSNS, cpu->instructions - prof_aot_insns);
                 if (cpu->irq_event != 0u && !held_to_test_point(cpu)) {

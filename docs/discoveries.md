@@ -896,3 +896,15 @@ frame. 98.7% of requests find nothing due. Handling those and every release
 inline left emulation unchanged and made every whole-game window 62–87
 ticks faster (worst now 3,072). See
 [EXP-0075](../research/experiments/EXP-0075/README.md).
+
+## D-069 — Interrupt checks that take nothing and calls into code with no block cost 36–70 ticks a window
+
+**Confirmed, Saturn emulator and host.** Every translated SR write raised an
+interrupt check that ended the run, and only 58 of 1.07 million found an
+interrupt to take; and the frame-wait poll, left untranslated, made the run
+loop compute a budget and call translated code for nothing several times a
+frame. Raising the check only when an interrupt is ready, and skipping the
+call at PCs known to have no block, cut calls into translated code from 16.9
+to 9.2 a frame with emulation unchanged, and every whole-game window became
+36–70 ticks faster (worst now 3,006). See
+[EXP-0076](../research/experiments/EXP-0076/README.md).
