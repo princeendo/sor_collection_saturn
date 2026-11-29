@@ -815,3 +815,18 @@ boot. It uses per-cell and per-line horizontal scroll, no window plane, a
 3 MiB ROM and no SRAM. EXP-0068's cost model puts it at about 64% speed with
 the second game's coverage and no natives, and 84–87% fully translated (Modelled).
 See [EXP-0070](../research/experiments/EXP-0070/README.md).
+
+## D-062 — Four cuts bring 22 of 24 whole-game windows under the gate's mean
+
+**Confirmed, Saturn emulator and host.** On top of EXP-0068 the second game
+now translates `ORI`/`ANDI`/`EORI #,CCR`, `ABCD`/`SBCD` and native entries
+(untranslated instructions in a heavy stretch 23 → 8.8 a frame), keeps its
+guest VRAM in High WRAM with an 860 KiB cold-code area in Low WRAM, ends
+`$1FF6` voice plays in one step (decode steps 65.6 → 1.9 a frame), and runs
+the line-scroll handler at `$003448` natively (about 10% of the worst
+window). Every gate and replay passes, and every route ends with the host's
+work RAM. The whole-game windows' means fell by 280–720 ticks; 22 of 24 are
+at or under 3,400 (`air` Stage 7 3,512 and Stage 3 3,424 miss), and
+frames/refreshes is 94.7–100%. A host trace must link the transfer test
+point table to stay on a route. See
+[EXP-0069](../research/experiments/EXP-0069/README.md).

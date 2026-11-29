@@ -330,3 +330,13 @@ records shows an interpreted instruction costs about 2,000 SH-2 cycles,
 100 times a translated one, so the remaining 30–150 interpreted
 instructions a frame are the largest cost left. Next: B5, the interpreter
 step.
+[EXP-0069](research/experiments/EXP-0069/README.md) makes four cuts: the
+translator handles CCR immediates, BCD and native entries; the guest VRAM moves
+to High WRAM with a larger cold-code area; the `$1FF6` voice model ends plays in
+one step; and the heaviest 68000 code of the routes, the line-scroll handler at
+`$003448`, runs natively. Every check passes and every route ends with the
+host's work RAM. 22 of the 24 whole-game windows now meet the gate's
+3,400-tick mean (none did before); `air`'s Stages 7 and 3 miss by 112 and 24
+ticks, and no window yet runs one refresh a frame (94.7-100%). Next: the
+remaining heavy handlers and loops, per-frame peaks, and the interrupt code's
+SR writes.

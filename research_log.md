@@ -900,3 +900,16 @@ decompressor 9%, depth sort 8%. Coverage per instruction: 3,676 for 98.6%
 plane, 3 MiB, no SRAM. Model: about 64% speed at the second game's coverage
 without natives, 84–87% fully translated; full speed needs natives taking
 about 60% of its instructions.
+Four cuts ([EXP-0069](research/experiments/EXP-0069/README.md)). Translator:
+CCR immediates, ABCD/SBCD with correct flag liveness, blocks at native entries
+(untranslated 23 → 8.8 a frame in a Stage 2 stretch); parity in all timings and
+whole-game routes. Layout: guest VRAM in High WRAM (VRAM_HIGH default for the
+second game), mirror at 0x00200000, cold 0x00229000-0x00300000, 3,000 hot.
+`$1FF6` voice cache from a worktree agent (ab2dfdb; decode steps 65.6 → 1.9 a
+frame, randomized comparison test). Faithful host traces need the test point
+table; profile.sh fixed. Worst window (`air` 140,000-146,000): `$003162`'s
+handler `$003448` (144 wave line pairs + 14 x 8 constant pairs), about 10% of
+the frame; now native, 768 forced replay captures exact (a first version wrote
+7 pairs a group and the replay caught it). Mednafen: whole-game windows
+280-720 ticks lower than EXP-0068; 22 of 24 at or under 3,400 (`air` S7 3,512,
+S3 3,424); speed 94.7-100%. pytest 296.
