@@ -919,3 +919,16 @@ compare with local pointers (aliasing had made it about 19 instructions a
 word) and storing DMA words only where VRAM changes (69% are unchanged) left
 emulation unchanged and made every whole-game window 34–41 ticks faster
 (worst now 2,968). See [EXP-0077](../research/experiments/EXP-0077/README.md).
+
+## D-071 — The BENCH_VERIFY video sequence moves with conversion timing
+
+**Confirmed, Saturn emulator.** `BENCH_VERIFY=1` digests each frame's video
+output into `VSEQ`, reading the maps back from VDP2 VRAM right after the
+conversion. Map writes are queued and committed in the next VBlank-in
+interrupt, so the digest of a frame depends on whether that commit came
+first. The same image gives the same `VSEQ` every run, but changes that only
+add or remove conversion time change it (`39A8CB84` → `272D43E6`,
+`5207C16F`) with work RAM, the final maps and the tiles unchanged. It cannot
+verify a conversion speed-up. Writing the line scroll tables only where a
+line changes saved nothing (most lines change while scrolling) and was
+reverted. See [EXP-0078](../research/experiments/EXP-0078/README.md).

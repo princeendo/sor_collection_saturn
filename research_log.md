@@ -987,3 +987,11 @@ vdp_sync_sat_range 2.9% (19 insns/word: aliasing). Host: 293 DMA longs a
 frame, 69% unchanged; 316 SAT words compared, 12% changed. vdp_start_dma out
 of line, pointer SAT loop, compare-then-store copy. Parity identical; windows
 34-41 ticks faster; lost 8,702 / 8,669 / 7,231.
+
+Line scroll shadow ([EXP-0078](research/experiments/EXP-0078/README.md)).
+Conversion hot buckets: line scroll loop 1.9%, tile staging 0.7%, sprite
+command build 1.6%. Writing only changed lines: no gain, line-scrolled
+windows up to 14 ticks slower; reverted (diff in local/mdrt/exp78). VSEQ is
+timing-dependent: 39A8CB84 twice for the same image, 272D43E6 and 5207C16F
+with time-only changes; map writes commit at the next VBlank-in. Stage 1
+uses no per-line scroll.

@@ -382,3 +382,9 @@ Emulation unchanged; every whole-game window another 36-70 ticks faster (worst
 prologue), tightens the sprite table compare, and stores DMA words only where
 VRAM changes. Emulation unchanged; every whole-game window another 34-41 ticks
 faster (worst 2,968), refreshes lost 8,702 / 8,669 / 7,231. Next: conversion.
+[EXP-0078](research/experiments/EXP-0078/README.md) wrote the line scroll tables
+only where a line changes: no gain (line-scrolled windows up to 14 ticks
+slower: scrolling changes most lines), reverted. It also found that the
+`BENCH_VERIFY` VSEQ depends on conversion timing (maps are committed at the next
+VBlank), so conversion changes need a digest taken after the commit. Next:
+conversion's sprite command build and tile staging, the run loop's lookup.
