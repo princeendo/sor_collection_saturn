@@ -973,3 +973,17 @@ bit from the PND, so plane B low and high are 2 and 3; plane A low and the
 low sprites share 2 and win the tie (the VDP2 draws sprites over NBG0 over
 NBG1 at equal priority). No timing cost. See
 [EXP-0083](../research/experiments/EXP-0083/README.md).
+
+## D-075 — On the console a running slave slows the master, even asleep
+
+**Confirmed, Saturn hardware.** `HW-DUAL` on a Saturn: with the slave
+polling or working in its cache, the master's external accesses cost about
+what Mednafen charges or more (`RD HI CT` +1.23 cycles, `WR32 HI` +0.74,
+`MIX NORM` +0.21 against Mednafen's +0.84, +0.49, +0.17); the slave in
+`SLEEP` costs as much as Yaul's idle loop; only `SSHOFF` restores the
+master's speed (EXP-0035's console figures to ±0.01). The slave's own
+external accesses are slower than Mednafen models (`WR32 HI` 6.71 against
+the master's 3.81, `MIX NORM` +32%), and a handoff costs 326 cycles. So
+Mednafen's dual-CPU penalty is real, D-073 holds on hardware, and no slave
+job in the current port can repay the ~294 step ticks a frame of enabling
+the slave. See [EXP-0082](../research/experiments/EXP-0082/README.md).

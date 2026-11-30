@@ -412,8 +412,12 @@ next 68000 step. [EXP-0082](research/experiments/EXP-0082/README.md) prepares
 that console run: `HW-DUAL` times the master's accesses with the slave idle,
 working in its cache, streaming over the bus, asleep and off, the slave's own
 accesses and the handoff; the Stage 1 A/B/C/E discs repeat EXP-0081 on the
-game. Emulator figures recorded; console run pending. Found on the way: Stage 8's
-floor is not drawn in Emir (known unknowns).
+game. Emulator figures recorded. On the console (2026-11-30), `HW-DUAL`
+shows a running slave slowing the master as much as Mednafen charges or
+more, even in `SLEEP`; the slave's own accesses are slower and a handoff
+costs 326 cycles. Mednafen's penalty is real, so no slave job in the
+current port can pay (D-075). Stage 1 A/B/C/E discs not yet run. Found on
+the way: Stage 8's floor is not drawn in Emir (fixed in EXP-0083).
 
 [EXP-0083](research/experiments/EXP-0083/README.md) fixes Stage 8's missing
 floor: the conversion put all of plane B on NBG1 below plane A, but Stage 8

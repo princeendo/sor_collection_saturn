@@ -1,7 +1,10 @@
 # EXP-0082 — Console images for master/slave SH-2 costs
 
-2026-11-29, after [EXP-0081](../EXP-0081/README.md). **Emulator results
-recorded; console Unknown until the run below.**
+2026-11-29, after [EXP-0081](../EXP-0081/README.md). **`HW-DUAL` run on
+the console 2026-11-30 (Confirmed, Saturn hardware): a running slave costs
+the master at least as much as Mednafen charges, idle or asleep, and the
+slave's own memory accesses are slower still. Stage 1 A/B/C/E discs not yet
+run.**
 
 ## Question
 
@@ -119,6 +122,87 @@ the states): all four `WRAM 09530CF6 DONE`, `VFIN 0FE16BAD`, `TILES BAD 0`,
 `CHECKS 2118 ALL OK`; `SLV A- J0/14469 W0`, `SLV BS J0/14339 W0`, `SLV CS
 J14476/14476 W3433405`, `SLV ES R7224/7223 T235469/2173787` (empty
 handoff 32.6 ticks; a job of 256 slave ticks 300.9).
+
+## Console results (Confirmed, Saturn hardware)
+
+`HW-DUAL` (BIN `2de66cd1…598a80`) cold booted from the Satiator,
+2026-11-30; nine photographs in
+`build/hardware-sor2-f2d3ec0/photos/HW-DUAL.pdf` (SHA-256
+`3cd23e8f…a71f39fc`, untracked). Console model, region, Satiator firmware
+and cartridge not yet recorded. State line `TV 0000 0000 ED 0000 0000 SN 07
+SS 03`, as EXP-0035.
+
+SH-2 cycles per unit, read from the photographs (the top rows under glare
+checked at 400 dpi):
+
+| Row | Yaul idle | Polling | Adds | Reads CT | Stores | `SLEEP` | Off | Slave's own |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `CAL LOOP` | 4.00 | 4.00 | 4.00 | 4.00 | 4.00 | 4.00 | 4.00 | 4.00 |
+| `CODE HOT` | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| `CODE HI` | 2.06 | 2.15 | 2.06 | 2.92 | 2.77 | 2.11 | 1.93 | 2.58 |
+| `CODE HI CT` | 5.41 | 5.41 | 7.00 | 10.96 | 11.63 | 5.41 | 4.60 | 10.12 |
+| `CODE LO` | 8.63 | 8.63 | 8.57 | 9.55 | 9.40 | 8.62 | 8.01 | 9.61 |
+| `CODE LO CT` | 9.44 | 9.44 | 10.91 | 15.26 | 14.77 | 9.42 | 8.27 | 12.34 |
+| `RD HI SEQ` | 3.69 | 3.65 | 3.64 | 5.81 | 5.35 | 3.65 | 3.29 | 4.77 |
+| `RD HI HOT` | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 |
+| `RD LO SEQ` | 16.55 | 16.94 | 16.84 | 18.79 | 18.48 | 16.73 | 15.70 | 18.21 |
+| `RD LO HOT` | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 | 1.50 |
+| `RD HI CT` | 10.90 | 9.39 | 9.38 | 15.66 | 15.13 | 10.86 | 8.16 | 11.26 |
+| `RD LO CT` | 17.07 | 18.02 | 18.02 | 23.10 | 22.56 | 17.02 | 15.45 | 20.37 |
+| `WR32 HI SEQ` | 6.36 | 4.55 | 4.53 | 9.19 | 8.84 | 6.23 | 3.81 | 6.71 |
+| `WR32 HI HOT` | 4.56 | 5.65 | 4.55 | 8.84 | 8.85 | 4.52 | 3.80 | 6.70 |
+| `WR32 LO SEQ` | 15.93 | 15.72 | 16.34 | 19.77 | 19.37 | 15.51 | 14.39 | 20.34 |
+| `WR32 LO HOT` | 15.49 | 16.30 | 16.31 | 19.73 | 19.45 | 15.48 | 14.29 | 20.31 |
+| `WR8 HI SEQ` | 5.00 | 5.00 | 4.54 | 9.03 | 8.84 | 4.99 | 3.80 | 6.70 |
+| `WR8 LO SEQ` | 8.32 | 8.31 | 8.66 | 12.67 | 12.29 | 8.33 | 7.01 | 10.90 |
+| `WR VDP2` | 7.17 | 5.87 | 5.85 | 9.82 | 9.47 | 7.33 | 5.15 | 9.81 |
+| `WR VDP1` | 10.82 | 10.82 | 10.81 | 10.98 | 10.82 | 10.82 | 10.82 | 10.90 |
+| `WR SND` | 18.72 | 18.72 | 18.72 | 18.72 | 18.72 | 18.72 | 18.72 | 18.72 |
+| `MIX NORM` | 2.13 | 2.16 | 2.17 | 2.91 | 2.78 | 2.08 | 1.95 | 2.58 |
+| `MIX OD` | 2.74 | 2.83 | 2.83 | 4.27 | 4.21 | 2.83 | 2.40 | 3.80 |
+| `MIX ID` | 5.94 | 5.94 | 5.73 | 11.27 | 10.87 | 5.94 | 4.67 | 10.13 |
+
+Screen 9: `SLAVE SIG 20903 57345`, `HANDOFF 325.63` cycles (`HANDOFF TK
+41681`, valid), `SLAVE ROWS 1`, loop counts add 526, read 83, store 133,
+`ROWS 24 7`.
+
+The off column repeats EXP-0035's console column (EXP-0034's console) to
+±0.01 in every row, so the reading and the method hold.
+
+- **An idle slave is not free on the console.** Polling in its cache, the
+  slave adds about what Mednafen adds, and more on most rows: `CODE HI CT`
+  +0.81 (Mednafen +0.67), `RD HI CT` +1.23 (+0.84), `RD LO CT` +2.57
+  (+1.71), `WR32 HI SEQ` +0.74 (+0.49), `WR VDP2` +0.72 (+0.47), `MIX NORM`
+  +0.21 (+0.17), `MIX ID` +1.27 (+0.90). A slave adding in its cache costs
+  the same. Only cache hits and sound RAM stores are unaffected.
+- **`SLEEP` does not help.** The slave asleep costs as much as Yaul's idle
+  loop, and more than polling on several store rows (`WR32 HI SEQ` 6.23,
+  `WR VDP2` 7.33 against 4.55 and 5.87). Only `SSHOFF` gives the master
+  its full speed.
+- **A slave streaming over the bus** costs the master 1–6 cycles more an
+  access, as in Mednafen (`RD HI CT` 15.66 against Mednafen's 14.80,
+  `WR32 HI SEQ` 9.19 against 8.20, `MIX NORM` 2.91 against 2.90).
+- **The slave's own external accesses are slow,** much slower than
+  Mednafen's `SlavePenalty`: against the master with the slave off,
+  `WR32 HI` 6.71 for 3.81 (Mednafen 5.75), `WR32 LO` 20.3 for 14.3
+  (15.7), `CODE HI CT` 10.12 for 4.60 (6.00), `WR VDP2` 9.81 for 5.15
+  (4.75), `MIX NORM` 2.58 for 1.95 (+32%; Mednafen +20%), `MIX ID` 10.13 for
+  4.67. Its cache hits are as fast as the master's.
+- **A handoff costs 326 cycles** (about 41 FRT/128 ticks), 14% more than
+  Mednafen's 285 and twice Emir's 155.
+
+### Decision
+
+Mednafen's dual-CPU penalty is not an emulator artifact; if anything it
+understates the console. EXP-0081's Mednafen result therefore stands for
+hardware: enabling the slave costs the master about 294 step ticks a frame
+on the `air` route, more than the whole video conversion (226 ticks a frame)
+that the pipelined split would move, and the slave would run that
+conversion's stores (VDP2 and High WRAM) at half to two thirds of the
+master's speed. No slave job in the current port can pay. A job could pay
+only if it saves the master well over 300 ticks a frame and runs almost
+entirely from the slave's cache. The Stage 1 A/B/C/E discs still give the
+direct B − A on the game.
 
 ## What the console decides
 

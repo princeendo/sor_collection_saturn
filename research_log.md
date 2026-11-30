@@ -1061,3 +1061,16 @@ unchanged. A first attempt to capture Mednafen video to Stage 8 (two
 whole-route `-qtrecord` runs) filled the disk at about 42 GB each and was
 deleted; the Mednafen pictures were taken instead by resuming from
 `-autosave` states with short captures.
+
+## 2026-11-30 HW-DUAL on the console (EXP-0082)
+
+The user ran `HW-DUAL` and sent nine photographs (kept untracked in
+`build/hardware-sor2-f2d3ec0/photos/`). The slave-off screen matches
+EXP-0035's console column to ±0.01. An idle, working-in-cache or sleeping
+slave slows the master's external accesses as much as Mednafen says or
+more; the slave's own accesses are slower than Mednafen's model; handoff 326
+cycles (Mednafen 285, Emir 155). Mednafen's penalty is real, so EXP-0081's
+conclusion holds on hardware: nothing in the port can repay enabling the
+slave. Stage 1 A/B/C/E discs still to run; console details not yet recorded.
+Before this, the SD card's 25 old SoR port folders were removed and the
+EXP-0082 images copied (hashes checked).
