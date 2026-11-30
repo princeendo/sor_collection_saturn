@@ -1176,6 +1176,38 @@ sync_scroll_registers(const md_vdp_t *vdp)
     vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG2, (fix16_t)((uint32_t)vs_a << 16));
 }
 
+/*
+ * A VDP1 command as its eight 32-bit words in memory (big-endian: word k
+ * holds the halfwords 2k and 2k + 1), stored into `dst` from registers
+ * (EXP-0080): built field by field in a local command and copied whole, it
+ * cost a stack round trip per sprite column.
+ */
+typedef uint32_t __attribute__((__may_alias__)) sv_u32_alias_t;
+#if !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_BIG_ENDIAN__
+#error "put_cmd_words assumes a big-endian target"
+#endif
+
+static inline uint32_t
+cmd_word(const vdp1_cmdt_t *cmd, unsigned k)
+{
+    return ((const sv_u32_alias_t *)(const void *)cmd)[k];
+}
+
+static inline void
+put_cmd_words(vdp1_cmdt_t *dst, uint32_t w0, uint32_t w1, uint32_t w2, uint32_t w3,
+    uint32_t w4, uint32_t w5, uint32_t w6, uint32_t w7)
+{
+    sv_u32_alias_t *const d = (sv_u32_alias_t *)(void *)dst;
+    d[0] = w0;
+    d[1] = w1;
+    d[2] = w2;
+    d[3] = w3;
+    d[4] = w4;
+    d[5] = w5;
+    d[6] = w6;
+    d[7] = w7;
+}
+
 static uint16_t
 build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
 {
@@ -1207,6 +1239,11 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
     vdp1_cmdt_t base_cmd = { 0 };
     vdp1_cmdt_normal_sprite_set(&base_cmd);
     vdp1_cmdt_param_draw_mode_set(&base_cmd, mode);
+    /* Words 4-7 (vertices B-D, gouraud) are the base command's in every sprite. */
+    const uint32_t c4 = cmd_word(&base_cmd, 4u);
+    const uint32_t c5 = cmd_word(&base_cmd, 5u);
+    const uint32_t c6 = cmd_word(&base_cmd, 6u);
+    const uint32_t c7 = cmd_word(&base_cmd, 7u);
 
     /* Emit Mega Drive SAT back-to-front so sprite 0 draws last (on top). */
     for (int32_t s = (int32_t)sat_count - 1; s >= 0; s--) {
@@ -1242,6 +1279,9 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
         vdp1_cmdt_param_color_mode0_set(&sp_cmd, cb);
         vdp1_cmdt_param_horizontal_flip_set(&sp_cmd, hflip);
         vdp1_cmdt_param_vertical_flip_set(&sp_cmd, vflip);
+        /* Words 0-1 (control, link, draw mode, color) are the sprite's. */
+        const uint32_t c0 = cmd_word(&sp_cmd, 0u);
+        const uint32_t c1 = cmd_word(&sp_cmd, 1u);
 
         for (uint16_t col = 0u; col < h_cells; col++) {
             const uint16_t src_col = hflip ? (uint16_t)(h_cells - 1u - col) : col;
@@ -1255,12 +1295,14 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
                 if (cmd_idx >= (uint16_t)(MAX_VDP1_SPRITE_CMDS + 2u)) {
                     break;
                 }
-                vdp1_cmdt_param_size_set(&sp_cmd, 8u, (uint16_t)(v_cells * 8u));
-                vdp1_cmdt_param_char_base_set(
-                    &sp_cmd, VDP1_VRAM(chars_base + ((uint32_t)col_tile << 5)));
-                sp_cmd.cmd_xa = cx;
-                sp_cmd.cmd_ya = sy0;
-                s_cmdts[cmd_idx++] = sp_cmd;
+                /* Word 2: char base (vdp1_cmdt_param_char_base_set) and size
+                 * (vdp1_cmdt_param_size_set, 8 x v_cells * 8); word 3: XA, YA. */
+                const uint32_t c2 =
+                    ((uint32_t)((VDP1_VRAM(chars_base + ((uint32_t)col_tile << 5)) >> 3) &
+                                0xFFFFu) << 16) |
+                    ((((8u >> 3) << 8) | (uint32_t)(v_cells * 8u)) & 0x3FFFu);
+                const uint32_t c3 = ((uint32_t)(uint16_t)cx << 16) | (uint16_t)sy0;
+                put_cmd_words(&s_cmdts[cmd_idx++], c0, c1, c2, c3, c4, c5, c6, c7);
                 continue;
             }
             for (uint16_t row = 0u; row < v_cells; row++) {
@@ -1274,12 +1316,12 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
                 const uint16_t src_row = vflip ? (uint16_t)(v_cells - 1u - row) : row;
                 const uint16_t tile = (uint16_t)((col_tile + src_row) & 0x07FFu);
 
-                vdp1_cmdt_param_size_set(&sp_cmd, 8u, 8u);
-                vdp1_cmdt_param_char_base_set(
-                    &sp_cmd, VDP1_VRAM(chars_base + ((uint32_t)tile << 5)));
-                sp_cmd.cmd_xa = cx;
-                sp_cmd.cmd_ya = cy;
-                s_cmdts[cmd_idx++] = sp_cmd;
+                const uint32_t c2 =
+                    ((uint32_t)((VDP1_VRAM(chars_base + ((uint32_t)tile << 5)) >> 3) &
+                                0xFFFFu) << 16) |
+                    ((((8u >> 3) << 8) | 8u) & 0x3FFFu);
+                const uint32_t c3 = ((uint32_t)(uint16_t)cx << 16) | (uint16_t)cy;
+                put_cmd_words(&s_cmdts[cmd_idx++], c0, c1, c2, c3, c4, c5, c6, c7);
             }
         }
     }

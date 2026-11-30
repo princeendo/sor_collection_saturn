@@ -933,3 +933,14 @@ the save state. Separately, writing the line scroll tables only where a line
 changes saved nothing (most lines change while scrolling) and was reverted.
 See [EXP-0078](../research/experiments/EXP-0078/README.md) and
 [EXP-0079](../research/experiments/EXP-0079/README.md).
+
+## D-072 — Compare-before-store loses where the destination is not cached
+
+**Confirmed, Saturn emulator.** Storing a VDP1 sprite command word only where
+it differs from the command list in High WRAM made every whole-game window
+30–41 ticks slower: the list is not in the cache, so each compare is a line
+fill, which costs about as much as the store it saves. Storing all eight words
+from registers instead of copying a stack-built command was 1–4 ticks faster.
+(EXP-0077's compare-before-store of DMA words gained because its destination,
+the guest VRAM copy, is read anyway.) See
+[EXP-0080](../research/experiments/EXP-0080/README.md).

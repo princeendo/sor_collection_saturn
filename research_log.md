@@ -1003,3 +1003,9 @@ images: committed code D3B6AC3D with and without a 300-tick delay per
 conversion; a commit-first digest gave the same and was not kept. Unpaced
 captures (~19 GB each) filled the disk; tools/saturn/bench_vseq.py reads VSEQ
 from the state's High WRAM (16-bit words little-endian).
+
+Sprite command build ([EXP-0080](research/experiments/EXP-0080/README.md)).
+Column loop ~1.5% of Stage 7: local cmd on the stack, field stores, 8-long
+copy. Variant 1 (compare-then-store into s_cmdts): VSEQ D3B6AC3D but 30-41
+ticks slower (read misses). Variant 2 (8 words from registers): VSEQ
+D3B6AC3D, 1-4 ticks faster everywhere, lost 8,630 / 8,557 / 7,171; kept.

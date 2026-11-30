@@ -391,3 +391,9 @@ not waited for, or dropped); unpaced BENCH_VERIFY images give the same VSEQ with
 a delay added to every conversion. `tools/saturn/bench_vseq.py` reads VSEQ from
 the save state (unpaced captures reach 19 GB). Next: conversion's sprite command
 build and tile staging, checked this way; the run loop's lookup.
+[EXP-0080](research/experiments/EXP-0080/README.md) stores each VDP1 sprite
+command's eight words from registers instead of building a local command and
+copying it: identical picture (VSEQ), 1-4 ticks faster in every window, refreshes
+lost 8,630 / 8,557 / 7,171. Storing only differing words was 30-41 ticks slower
+(the reads miss the cache). Next: the run loop's lookup, tile staging,
+`vdp_start_dma` (4.4%).
