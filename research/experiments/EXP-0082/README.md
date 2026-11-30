@@ -3,8 +3,9 @@
 2026-11-29, after [EXP-0081](../EXP-0081/README.md). **`HW-DUAL` run on
 the console 2026-11-30 (Confirmed, Saturn hardware): a running slave costs
 the master at least as much as Mednafen charges, idle or asleep, and the
-slave's own memory accesses are slower still. Stage 1 A/B/C/E discs not yet
-run.**
+slave's own memory accesses are slower still. `SOR2-S1-A` (slave stopped)
+run on the console: the same results as Mednafen, 2.1% slower. B, C and E
+not run.**
 
 ## Question
 
@@ -190,6 +191,41 @@ The off column repeats EXP-0035's console column (EXP-0034's console) to
   4.67. Its cache hits are as fast as the master's.
 - **A handoff costs 326 cycles** (about 41 FRT/128 ticks), 14% more than
   Mednafen's 285 and twice Emir's 155.
+
+### Stage 1, slave stopped (`SOR2-S1-A`)
+
+One cold boot with the 4 MiB RAM cartridge, 2026-11-30; photograph
+`build/hardware-sor2-f2d3ec0/photos/SOR2-S1-A.jpg` (SHA-256
+`15f9736b…4e9f920257`, untracked). Against the same disc in Mednafen full
+cache (`local/exp82/raw/s1-A.jJavDJ/report.png`):
+
+| Window frames | Console step / max / conv / VB | Mednafen step / max / conv / VB |
+| ---: | --- | --- |
+| 1,860 | 2,219 / 21,548 / 72 / 2,127 | 2,182 / 21,844 / 68 / 2,120 |
+| 1,440 | 2,402 / 5,092 / 196 / 1,447 | 2,354 / 4,922 / 188 / 1,441 |
+| 1,920 | 2,575 / 4,735 / 241 / 1,920 | 2,519 / 4,639 / 240 / 1,918 |
+| 1,380 | 2,519 / 4,899 / 231 / 1,380 | 2,465 / 4,784 / 228 / 1,380 |
+| 5,340 | 2,406 / 5,051 / 192 / 5,338 | 2,354 / 4,915 / 189 / 5,340 |
+| 2,220 | 2,489 / 13,962 / 205 / 2,224 | 2,439 / 13,993 / 200 / 2,222 |
+| 4,380 | 2,366 / 5,035 / 181 / 4,380 | 2,317 / 4,993 / 179 / 4,380 |
+| 2,640 | 2,400 / 23,045 / 196 / 2,644 | 2,347 / 23,034 / 186 / 2,643 |
+
+- Same guest run: `INSNS 118256233 CYC 2711060901`, `WRAM 09530CF6
+  DONE`, `VDP2 MAPS 71299693`, `TILES BAD 0`, `VFIN 0FE16BAD`, `CHECKS
+  2118 ALL OK`, `SLV A- J0/14386 W0` (Mednafen 14,469 lists rebuilt; the
+  count follows frame timing).
+- Step 2,411.7 ticks a frame against 2,361.5 (+2.1%, every window
+  +1.7–2.3%), conversion 188.3 against 184.2; 21,460 VBlanks against
+  21,444 (+16, 0.07%). EXP-0035 found the same 2% between the console and
+  Mednafen full cache (1,965 against 1,925).
+- Other rows: `CONV 19326 DISP 18764 XVB 771` (Mednafen 19,459, 18,949,
+  755), `V1 BUSY 1293` (761), `SOUND 5351/2` (5,351/1), `DQ 4E/4E` (13/13),
+  `DAC JUMP +233 -37 UNDER 176` (+217, −32, 173).
+
+Mednafen full cache predicts this console to 2% on the game, as on the
+HW-COST rows, so its B − A (+271.9 step ticks a frame, +11.5%) is the
+expected console figure, or a little more given `HW-DUAL`. The B disc would
+measure it directly.
 
 ### Decision
 

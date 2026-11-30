@@ -416,7 +416,7 @@ game. Emulator figures recorded. On the console (2026-11-30), `HW-DUAL`
 shows a running slave slowing the master as much as Mednafen charges or
 more, even in `SLEEP`; the slave's own accesses are slower and a handoff
 costs 326 cycles. Mednafen's penalty is real, so no slave job in the
-current port can pay (D-075). Stage 1 A/B/C/E discs not yet run. Found on
+current port can pay (D-075). `SOR2-S1-A` on the console repeats Mednafen's Stage 1 run 2.1% slower with every check equal; B, C and E not run. Found on
 the way: Stage 8's floor is not drawn in Emir (fixed in EXP-0083).
 
 [EXP-0083](research/experiments/EXP-0083/README.md) fixes Stage 8's missing

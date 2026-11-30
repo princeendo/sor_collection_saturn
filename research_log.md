@@ -1074,3 +1074,8 @@ conclusion holds on hardware: nothing in the port can repay enabling the
 slave. Stage 1 A/B/C/E discs still to run; console details not yet recorded.
 Before this, the SD card's 25 old SoR port folders were removed and the
 EXP-0082 images copied (hashes checked).
+
+`SOR2-S1-A` on the console (slave stopped): same instructions, work RAM,
+maps, `VFIN` and 2,118 checks as Mednafen; step 2,411.7 ticks a frame
+against 2,361.5 (+2.1%, every window +1.7–2.3%), 21,460 VBlanks against
+21,444. Mednafen full cache predicts the console to 2% on the game.
