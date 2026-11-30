@@ -407,6 +407,10 @@ builds unchanged). Picture and gameplay identical in every mode. Mednafen
 `air`: B − A +293.6 step ticks a frame, C − A +2,533 refreshes (+1.45%);
 Emir: B − A zero, C − A 2 refreshes saved. The split can overlap at most 43
 ticks a frame; closed. Next: no larger offload under the Mednafen gate; the
-console's B − A at the full-speed milestone decides whether to pipeline the
-whole conversion against the next 68000 step. Found on the way: Stage 8's
+console's B − A decides whether to pipeline the whole conversion against the
+next 68000 step. [EXP-0082](research/experiments/EXP-0082/README.md) prepares
+that console run: `HW-DUAL` times the master's accesses with the slave idle,
+working in its cache, streaming over the bus, asleep and off, the slave's own
+accesses and the handoff; the Stage 1 A/B/C/E discs repeat EXP-0081 on the
+game. Emulator figures recorded; console run pending. Found on the way: Stage 8's
 floor is not drawn in Emir (known unknowns).

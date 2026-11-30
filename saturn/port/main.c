@@ -1436,13 +1436,22 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     dbgio_printf("  SLAVE %08lX\n", (unsigned long)SLAVE_RAN);
 #endif
 #ifdef PORT_SLAVE_SPRITES
-    dbgio_printf("  MODE %c SLAVE %08lX\n  JOBS %lu/%lu BUILT %lu\n  JOIN %lu MAX %lu\n",
-        (char)s_slave_mode, (unsigned long)saturn_video_slave_signature(),
-        (unsigned long)saturn_video_slave_stats.jobs_done,
-        (unsigned long)(s_slave_mode == SV_SLAVE_C ? saturn_video_slave_stats.rebuilds : 0u),
-        (unsigned long)saturn_video_slave_stats.rebuilds,
-        (unsigned long)saturn_video_slave_stats.join_ticks,
-        (unsigned long)saturn_video_slave_stats.join_max);
+    /* One row (EXP-0082): mode, slave signed (S) or not (-), jobs done /
+     * lists rebuilt, master ticks waiting for the slave. */
+    const char slave_ok = saturn_video_slave_signature() == 0x51A7E001UL ? 'S' : '-';
+    if (s_slave_mode == SV_SLAVE_E) {
+        /* Empty and 256-slave-tick round trips: counts, then total ticks. */
+        dbgio_printf("  SLV E%c R%lu/%lu T%lu/%lu\n", slave_ok,
+            (unsigned long)saturn_video_slave_stats.rt0_n,
+            (unsigned long)saturn_video_slave_stats.rt1_n,
+            (unsigned long)saturn_video_slave_stats.rt0_ticks,
+            (unsigned long)saturn_video_slave_stats.rt1_ticks);
+    } else {
+        dbgio_printf("  SLV %c%c J%lu/%lu W%lu\n", (char)s_slave_mode, slave_ok,
+            (unsigned long)saturn_video_slave_stats.jobs_done,
+            (unsigned long)saturn_video_slave_stats.rebuilds,
+            (unsigned long)saturn_video_slave_stats.join_ticks);
+    }
 #ifdef BENCH_VERIFY
     dbgio_printf("  V1SEQ %08lX\n", (unsigned long)saturn_video_slave_stats.v1seq);
 #endif

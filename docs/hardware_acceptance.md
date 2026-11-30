@@ -28,3 +28,10 @@ cold boot the `saturn-wram` BIN/CUE and photograph the four rows of `HH`,
 `HL`, `LH`, and `LL` ticks and their `PASS` or `FAIL` status. The two
 letters identify the placement of CPU state and the RAM buffer in that
 order. The image runs automatically with no controller input.
+
+For the [master/slave SH-2 images](../research/experiments/EXP-0082/README.md),
+cold boot `HW-DUAL` (no input, cartridge optional) and photograph its nine
+screens (pad 1 advances; they also advance every 5 seconds). Then, with the
+4 MiB RAM cartridge, cold boot `SOR2-S1-A`, `-B`, `-C` and `-E` in turn and
+photograph each route report (about 6½ minutes each, no input). Check the
+`SLV` row and `CHECKS 2118 ALL OK` on each.

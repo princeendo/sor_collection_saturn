@@ -41,7 +41,7 @@ so the code and its link map are identical.
   before mode E was added.
 - **Report.** The added rows push the report's last rows (`JOIN`,
   `REGION … CHECKS`) below the screen; Mednafen's results are read from
-  the save state. Fold them into one row before the next on-screen use.
+  the save state. EXP-0082 folds them into one row (`SLV`).
 - **Idle slave.** B and C idle in Yaul's polling loop (an on-chip FRT
   register, code in the slave's cache), not in `SLEEP` as the plan
   proposed. Waking a sleeping SH-2 needs an accepted interrupt, so a

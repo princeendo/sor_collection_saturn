@@ -1033,3 +1033,14 @@ Mednafen); reran with 5,400. Default builds checked byte-identical
 Emir capture sweep (user report of a black background) found Stage 8's floor
 missing; recorded as an open question.
 
+## 2026-11-29 Console images for the slave SH-2 (EXP-0082)
+
+The user offered hardware time. [EXP-0082](research/experiments/EXP-0082/README.md)
+adds `HW-DUAL` (`saturn/hwcost/dual.c`, `HWCOST_SLAVE_MODES=2`): the 24
+HW-COST rows on the master in seven slave states (Yaul idle, polling with
+cache, adding in cache, CT reads flat out, stores flat out, SLEEP, off), the
+rows timed by the slave, and 1,024 handoffs. EXP-0074's image rebuilds
+unchanged. Mednafen: idle states all cost the same penalty, bus-heavy slave
+1–6 cycles more an access, handoff 285 cycles; Emir: no contention at all,
+handoff 155. The Stage 1 A/B/C/E discs now report the slave on one row
+(`SLV`), so `CHECKS` stays on screen; all four pass in Mednafen.

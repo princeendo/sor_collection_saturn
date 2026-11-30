@@ -8,6 +8,10 @@ SH_CFLAGS += -O2
 ifeq ($(HWCOST_SLAVE_MODES),1)
 SH_CFLAGS += -DHWCOST_SLAVE_MODES
 endif
+# EXP-0082: HW-DUAL, the slave idle, working and stopped, from dual.c.
+ifeq ($(HWCOST_SLAVE_MODES),2)
+SH_SRCS := dual.c rows.c
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261126
