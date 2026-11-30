@@ -1044,3 +1044,20 @@ unchanged. Mednafen: idle states all cost the same penalty, bus-heavy slave
 1–6 cycles more an access, handoff 285 cycles; Emir: no contention at all,
 handoff 155. The Stage 1 A/B/C/E discs now report the slave on one row
 (`SLV`), so `CHECKS` stays on screen; all four pass in Mednafen.
+
+## 2026-11-29 Stage 8 floor (EXP-0083)
+
+Worktree `gifted-cartwright-595f4d` from `8c8ea70`, local inputs copied in.
+Host `run_mdrt` (scratch copy dumping registers and VRAM every 600 frames)
+drew Stage 8 fully; registers matched Stages 1–7 (64×32, no window), but
+Stage 8's plane B is all high-priority and plane A all low. Cause: plane B
+always went to NBG1 below plane A. Fix: plane B's priority bit as NBG1's
+per-character special priority; NBG1 2/3, sprites low 3 → 2 (tie order
+checked in Mednafen's `vdp2_render.cpp`). Verify with the bit masked gave
+`main`'s `D3B6AC3D`; with it `13B6AC3D`. Emir: Stage 8 no longer dark;
+451 of 604 air captures changed (Stage 2 on), five matched against host
+frames, each closer to or as close as before. Air and Stage 1 timing
+unchanged. A first attempt to capture Mednafen video to Stage 8 (two
+whole-route `-qtrecord` runs) filled the disk at about 42 GB each and was
+deleted; the Mednafen pictures were taken instead by resuming from
+`-autosave` states with short captures.

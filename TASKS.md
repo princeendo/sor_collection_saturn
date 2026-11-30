@@ -414,3 +414,14 @@ working in its cache, streaming over the bus, asleep and off, the slave's own
 accesses and the handoff; the Stage 1 A/B/C/E discs repeat EXP-0081 on the
 game. Emulator figures recorded; console run pending. Found on the way: Stage 8's
 floor is not drawn in Emir (known unknowns).
+
+[EXP-0083](research/experiments/EXP-0083/README.md) fixes Stage 8's missing
+floor: the conversion put all of plane B on NBG1 below plane A, but Stage 8
+draws its playfield on high-priority plane B over a low-priority plane A
+backdrop. NBG1 now takes plane B's priority bit per character (VDP2 special
+priority; NBG1 2/3, NBG0 and low sprites 2). Stage 8 draws in Emir and
+Mednafen; Stages 2–7's high-priority plane B cells (bridge truss, ship
+railing, Stage 7 wall) now draw in front as on the host; Stage 1 pictures
+unchanged. New Stage 1 `VSEQ` reference `13B6AC3D` (`D3B6AC3D` with the
+bit masked). Air route timing unchanged (−3 refreshes, conversion −0.1
+ticks a frame).

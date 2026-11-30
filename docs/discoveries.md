@@ -960,3 +960,16 @@ while the slave works. Emir charges nothing for a running slave and gains
 route). Picture, VDP1 tables, checks and work RAM matched in every mode. See
 [EXP-0081](../research/experiments/EXP-0081/README.md).
 
+## D-074 — Plane B's priority bit must reach the Saturn
+
+**Confirmed, Saturn emulator (against the host runtime).** SoR2 sets plane
+B cells high-priority in every stage, and in Stage 8 it draws the whole
+playfield on high-priority plane B over a low-priority plane A backdrop.
+Converting all of plane B to one NBG below plane A hid Stage 8's floor and
+put Stage 2's bridge truss, Stage 5's railing and Stage 7's wall behind
+what they cover on the Mega Drive. One NBG per plane suffices: NBG1 in
+per-character special priority mode (SFPRMD) takes its priority's lowest
+bit from the PND, so plane B low and high are 2 and 3; plane A low and the
+low sprites share 2 and win the tie (the VDP2 draws sprites over NBG0 over
+NBG1 at equal priority). No timing cost. See
+[EXP-0083](../research/experiments/EXP-0083/README.md).

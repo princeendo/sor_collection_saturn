@@ -247,6 +247,18 @@ pnd_2word(uint32_t char_addr, uint8_t pal, bool vflip, bool hflip)
         0u);
 }
 
+/*
+ * Plane B's priority bit as the special priority bit of its NBG1 entry:
+ * NBG1 takes its priority number's lowest bit from it (per-character mode,
+ * reset_state), so high-priority plane B cells draw above plane A's
+ * low-priority cells and the low-priority sprites (EXP-0083).
+ */
+static inline uint32_t
+plane_b_priority(uint16_t entry)
+{
+    return (uint32_t)(entry & 0x8000u) << 14; /* bit 15 to the PND's bit 29 */
+}
+
 static VIDEO_COLD void
 configure_nbg_plane(vdp2_scrn_t screen, vdp2_vram_t map_addr, vdp2_vram_t cp_addr)
 {
@@ -395,6 +407,8 @@ reset_state(void)
     }
     select_map_copy(0u);
     select_line_scroll(0u, false);
+    /* NBG1: priority per character (SFPRMD N1SPRM = 1), see plane_b_priority. */
+    vdp2_regs_get()->sfprmd = 0x0004u;
 }
 
 VIDEO_COLD void
@@ -467,9 +481,16 @@ saturn_video_init(void)
     memset((void *)VDP1_VRAM(VDP1_CHARS_BASE(0u)), 0, 0x10000UL);
     memset((void *)VDP1_VRAM(VDP1_CHARS_BASE(1u)), 0, 0x10000UL);
 
-    vdp2_scrn_priority_set(VDP2_SCRN_NBG1, 1);
+    /*
+     * The Mega Drive order, back to front: plane B low, plane A low, sprites
+     * low, plane B high, plane A high, sprites high (EXP-0083). Plane B low
+     * and high are NBG1 at 2 and 3 (its lowest bit per character); at equal
+     * priority the VDP2 draws sprites over NBG0 over NBG1, so plane A low and
+     * the low sprites share 2.
+     */
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG1, 2);
     vdp2_scrn_priority_set(VDP2_SCRN_NBG0, 2);
-    vdp2_sprite_priority_set(0, 3);
+    vdp2_sprite_priority_set(0, 2);
     vdp2_scrn_priority_set(VDP2_SCRN_NBG2, 5);
     vdp2_sprite_priority_set(1, 6);
     vdp2_scrn_priority_set(VDP2_SCRN_NBG3, 7);
@@ -822,7 +843,7 @@ put_plane_entry(const md_vdp_t *vdp, const plane_addrs_t *a, bool plane_a, uint1
         for (uint16_t cx = md_cx; cx < 64u; cx = (uint16_t)(cx + plane_w)) {
             const uint16_t idx = (uint16_t)((cy << 6) | cx);
             if (!plane_a) {
-                put_map(&nbg1[idx], pnd);
+                put_map(&nbg1[idx], pnd | plane_b_priority(entry));
             } else if (entry & 0x8000u) {
                 put_map(&nbg0[idx], blank);
                 put_map(&nbg2[idx], pnd);
@@ -965,7 +986,7 @@ rebuild_planes(const md_vdp_t *vdp, uint16_t plane_w, uint16_t plane_h)
                 B1_CHARS_ADDR + ((uint32_t)(b_entry & 0x07FFu) << 5),
                 (uint8_t)((b_entry >> 13) & 0x03u),
                 (b_entry & 0x1000u) != 0u,
-                (b_entry & 0x0800u) != 0u);
+                (b_entry & 0x0800u) != 0u) | plane_b_priority(b_entry);
             const uint16_t a_entry = read_vram_word(vdp, (uint16_t)(ntab + md_off));
             const uint32_t a_pnd = pnd_2word(
                 B0_CHARS_ADDR + ((uint32_t)(a_entry & 0x07FFu) << 5),
