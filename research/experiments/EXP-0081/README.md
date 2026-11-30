@@ -7,7 +7,7 @@ on EXP-0080's tree). Worktree `local/worktrees/slave-sh2`, branch
 **Result: the split works and loses. In Mednafen (full cache) an idle
 slave costs the master 11.7% of its 68000 step time on the air route, the
 sprite list could hide at most 43 ticks a frame, and the slave builds it
-1.83 times slower: C − A is +1.5% refreshes on the air route. Emir, which
+1.83 times slower: C − A is +1.45% refreshes on the air route. Emir, which
 charges nothing for a running slave, saves 16 conversion ticks a frame and
 2 refreshes. Picture and gameplay are identical in every mode. Closed for
 the sprite list; no larger offload can pay under the Mednafen gate, and the
@@ -30,6 +30,18 @@ so the code and its link map are identical.
 | B | as A | started: `cpu_dual_slave_set(saturn_video_slave_entry)` and one notify; the entry turns its cache on, sets its FRT to /128 and signs `0x51A7E001`, then returns to Yaul's polling loop |
 | C | after `upload_tiles` and the stale decision, publishes the job, converts planes and scroll, then waits for the result before the VDP1 hand-over | runs the job from the same entry on each notify, then returns to the loop |
 
+- **Mode E** (diagnostic, Stage 1 image only): as B, but each rebuild
+  first publishes an empty job and waits for it at once; every other job
+  spins 256 slave FRT ticks, which calibrates the slave's timer against
+  the master's.
+- **Default builds unchanged.** Without `SLAVE_SPRITES` the image is byte
+  for byte the EXP-0080 one (`PORT_SSHOFF=1` air BIN `2c4b6b5a…`, rebuilt
+  and compared; builds are deterministic). The committed source rebuilds
+  the Stage 1 A/B/C/E image exactly (`fd879b24…`). The air image was built
+  before mode E was added.
+- **Report.** The added rows push the report's last rows (`JOIN`,
+  `REGION … CHECKS`) below the screen; Mednafen's results are read from
+  the save state. Fold them into one row before the next on-screen use.
 - **Idle slave.** B and C idle in Yaul's polling loop (an on-chip FRT
   register, code in the slave's cache), not in `SLEEP` as the plan
   proposed. Waking a sleeping SH-2 needs an accepted interrupt, so a
@@ -169,10 +181,20 @@ with the mode byte changed) and the external control (`PORT_SSHOFF=1`,
 **the two boots of every mode agreed to the tick**, so the repeat range
 is zero. Guest frame 1 is the route's first frame.
 
-The first B and C runs stopped at frames 168,578–170,077 of the 1,800
-wall seconds allowed (a running slave also slows Mednafen itself). The
-three fixed ranges lie before that, and the table compares frames
-1–168,578, which every run covered; see below for the complete runs.
+The first B and C runs stopped at frames 168,578–170,077 within the 1,800
+wall seconds allowed (a running slave also slows Mednafen itself); the
+reruns with 5,400 completed and gave the same values for every range they
+share, to the tick.
+
+| Whole route (174,180 frames) | Control | A | B | C |
+| --- | ---: | ---: | ---: | ---: |
+| Refreshes | 175,175 | 175,101 | 176,919 | 177,634 |
+| Lost in slow frames | 8,557 | 8,377 | 13,984 | 15,539 |
+| Step / conversion per frame | 2,520.3 / 226.6 | 2,507.6 / 225.3 | 2,801.2 / 245.4 | 2,800.4 / 302.7 |
+| Frames not shown | 10,215 | 10,207 | 13,439 | 11,598 |
+| p95 / p99 frame ticks | 3,918 / 4,623 | 3,905 / 4,604 | 4,289 / 5,121 | 4,408 / 5,274 |
+| Work RAM, checks | `A26E02BF`, 2,903 OK | same | same | same |
+| `VFIN` (last frame's output) | `24E1E509` | `24E1E509` | `04E1E509` | `04E1E509` |
 
 | Range | Measure | Control | A | B | C |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -193,15 +215,25 @@ In 152,348–153,248 C counts fewer refreshes lost than A (62 against 93)
 but uses more refreshes (902 against 899): it drops more frames whole
 (62 not shown against 115), which the lost count does not see.
 
-- **Selector and probes (A − control):** −12.7 step and −1.3 conversion
-  ticks a frame, 167 fewer refreshes lost. The new BIN's layout is
+- **Selector and probes (A − control), whole route:** −12.7 step and −1.3
+  conversion ticks a frame, 74 fewer refreshes, 180 fewer lost. The new BIN's layout is
   slightly faster; the four FRT probes and the mode check cost nothing
   measurable.
-- **B − A: +293.5 step, +20.1 conversion ticks a frame (+11.7%, +8.9%);
-  +1,810 refreshes, +5,492 lost.**
-- **C − B: −0.8 step, +55.9 conversion; +667 refreshes, +1,417 lost.**
-- **C − A: +292.7 step, +76.0 conversion; +2,477 refreshes (1.5% of the
-  route), +6,909 lost.**
+- **B − A, whole route: +293.6 step, +20.1 conversion ticks a frame
+  (+11.7%, +8.9%); +1,818 refreshes, +5,607 lost.**
+- **C − B: −0.8 step, +57.3 conversion; +715 refreshes, +1,555 lost.**
+- **C − A: +292.8 step, +77.4 conversion; +2,533 refreshes (+1.45%),
+  +7,162 lost.** Per rebuild in C: slave build 250.6 ticks against the
+  master's 137.0 in B (×1.83), master planes 81.8 against 72.5, join wait
+  197.9, publish 1.8; 128,644 jobs, all completed.
+- **`VFIN`.** The digest of the last frame's output after the route is
+  `24E1E509` for the control, A, and all three modes in Emir, and
+  `04E1E509` for B and C in Mednafen. B runs A's serial conversion with
+  no slave job, only slower, so the last frame's state depends on timing
+  in this case, not on the split; the unpaced per-frame checks above
+  (`VSEQ`, `V1SEQ`) are identical in all modes. Open (known unknowns).
+
+The range table compares frames 1–168,578 and the fixed ranges.
 
 Mode A's per-rebuild split over the whole air route (`slave_records`):
 build 125.0 ticks, planes and scroll 65.5, min(build, planes) **57.7**
@@ -251,15 +283,15 @@ and air routes, and gains less than 0.01% of refreshes in Emir. The design
 is closed.** Evidence tier: Saturn emulator (Mednafen 1.32.1 and Emir
 0.4.0); console Unknown.
 
-- Net in Mednafen, air frames 1–168,578: C − A +2,477 refreshes (+1.5%),
-  +6,909 lost in slow frames, +292.7 step and +76.0 conversion ticks a
+- Net in Mednafen, whole air route: C − A +2,533 refreshes (+1.45%),
+  +7,162 lost in slow frames, +292.8 step and +77.4 conversion ticks a
   frame; worse in all three fixed ranges. Stage 1: +183 refreshes, +932
   lost.
 - The measured cost that outweighs the work removed: enabling the slave
-  (B − A) costs the master **+293.5 step and +20.1 conversion ticks a
+  (B − A) costs the master **+293.6 step and +20.1 conversion ticks a
   frame** on the air route. The split could remove at most **42.7 ticks a
   frame** (min(build, planes)); with the slave's real speed it removes
-  none (C − B conversion +55.9). Emir, which has no B − A cost, shows the
+  none (C − B conversion +57.3). Emir, which has no B − A cost, shows the
   same limit: −15.9 ticks a frame.
 - Correct: identical command lists and VDP1 tables every frame, all route
   checks, exactly one completion per job, late results waited for, no
@@ -269,12 +301,12 @@ is closed.** Evidence tier: Saturn emulator (Mednafen 1.32.1 and Emir
 
 | Cost | Value | Source |
 | --- | ---: | --- |
-| Slave enabled and idle (B − A), air | +293.5 step, +20.1 conversion ticks a frame | air runs |
+| Slave enabled and idle (B − A), air | +293.6 step, +20.1 conversion ticks a frame | air runs |
 | Same, Stage 1 | +271.9 step, +19.6 conversion | Stage 1 runs |
 | Publish (descriptor and `MINIT`) | 2.4 ticks a job | C counters |
 | Empty job round trip (publish, wake, purge, done, seen) | 32.9 ticks | mode E |
-| Slave's build time against the master's | ×1.83 (264.6 against 144.3) | C and B counters |
-| Master's concurrent planes slowed by a working slave | ×1.20 (67.6 against 56.5) | C and B counters |
+| Slave's build time against the master's | ×1.83 (Stage 1 264.6 / 144.3; air 250.6 / 137.0) | C and B counters |
+| Master's concurrent planes slowed by a working slave | ×1.20 Stage 1 (67.6 / 56.5), ×1.13 air (81.8 / 72.5) | C and B counters |
 
 ## Next workload (decision)
 

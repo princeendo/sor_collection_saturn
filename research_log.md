@@ -1025,7 +1025,7 @@ loop (not SLEEP: no interrupt vector needed; EXP-0055 measured both the
 same). Verify: VSEQ and VDP1 read-back identical in all modes, 15,861/15,861
 jobs, 4,000-tick delayed jobs waited for. Mednafen: B − A +11.7% step;
 slave build 1.83× slower, round trip 32.9 ticks, overlap ceiling 42.7 ticks
-a frame; C − A +1.5% refreshes on `air`. Emir: no slave cost, C saves 2
+a frame; C − A +1.45% refreshes on `air`. Emir: no slave cost, C saves 2
 refreshes. Emir HW-COST: all three slave states give identical cycle counts.
 First B/C air runs ran out of wall time at ~169k frames (slave slows
 Mednafen); reran with 5,400. Default builds checked byte-identical

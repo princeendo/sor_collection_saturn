@@ -404,7 +404,7 @@ split: one executable builds the VDP1 sprite list on the master with the
 slave stopped (A) or idle (B), or on the slave while the master converts the
 planes (C), chosen at boot from `MODE.BIN` (`SLAVE_SPRITES=1`; default
 builds unchanged). Picture and gameplay identical in every mode. Mednafen
-`air`: B − A +293.5 step ticks a frame, C − A +2,477 refreshes (+1.5%);
+`air`: B − A +293.6 step ticks a frame, C − A +2,533 refreshes (+1.45%);
 Emir: B − A zero, C − A 2 refreshes saved. The split can overlap at most 43
 ticks a frame; closed. Next: no larger offload under the Mednafen gate; the
 console's B − A at the full-speed milestone decides whether to pipeline the

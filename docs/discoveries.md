@@ -950,8 +950,8 @@ the guest VRAM copy, is read anyway.) See
 **Confirmed, Saturn emulator.** Building SoR2's VDP1 sprite list on the
 slave SH-2 (mode C) while the master converts planes and scroll, against the
 stopped slave (A) and an idle slave (B) in one executable: on the air route
-in Mednafen full cache, B − A costs the master +293.5 step and +20.1
-conversion ticks a frame, and C − A +2,477 refreshes (+1.5%). The list build
+in Mednafen full cache, B − A costs the master +293.6 step and +20.1
+conversion ticks a frame, and C − A +2,533 refreshes (+1.45%). The list build
 can overlap at most min(build, planes), 42.7 ticks a frame; the slave builds
 it 1.83 times slower than the master after purging its cache, an empty job's
 round trip is 32.9 ticks, and the master's own conversion slows by a fifth
