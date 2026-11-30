@@ -398,4 +398,15 @@ lost 8,630 / 8,557 / 7,171. Storing only differing words was 30-41 ticks slower
 (the reads miss the cache). Next: the run loop's lookup, tile staging,
 `vdp_start_dma` (4.4%).
 
-Pending PORT-001 investigation: [test a real slave SH-2 frame job](research/slave-sh2-investigation.md). Compare stopped, sleeping and working modes on SoR2 USA, starting with VDP1 sprite commands. Use full-cache Mednafen for the performance gate and Emir for an independent check.
+[EXP-0081](research/experiments/EXP-0081/README.md) runs the
+[slave SH-2 investigation](research/slave-sh2-investigation.md)'s first
+split: one executable builds the VDP1 sprite list on the master with the
+slave stopped (A) or idle (B), or on the slave while the master converts the
+planes (C), chosen at boot from `MODE.BIN` (`SLAVE_SPRITES=1`; default
+builds unchanged). Picture and gameplay identical in every mode. Mednafen
+`air`: B − A +293.5 step ticks a frame, C − A +2,477 refreshes (+1.5%);
+Emir: B − A zero, C − A 2 refreshes saved. The split can overlap at most 43
+ticks a frame; closed. Next: no larger offload under the Mednafen gate; the
+console's B − A at the full-speed milestone decides whether to pipeline the
+whole conversion against the next 68000 step. Found on the way: Stage 8's
+floor is not drawn in Emir (known unknowns).

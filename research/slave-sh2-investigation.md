@@ -1,5 +1,9 @@
 # Can the slave SH-2 improve SoR2 frame pacing?
 
+**Status:** the sprite-list split is measured and closed in
+[EXP-0081](experiments/EXP-0081/README.md), which also records the
+handoff costs and the next candidate.
+
 ## Assignment
 
 Test a real two-CPU work split in Streets of Rage 2 (USA). Deliver a measured verdict on each split tested, a reproducible build, and the evidence needed to select the next experiment. Start with the VDP1 sprite command list. If that job is too small, use what it teaches about handoff cost to investigate a larger job. Keep the existing game path selectable until the timing and correctness comparisons are complete.

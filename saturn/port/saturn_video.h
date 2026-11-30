@@ -86,4 +86,57 @@ uint32_t saturn_video_digest(void);
 uint32_t saturn_video_frame_digest(uint32_t digest);
 uint32_t saturn_video_tile_mismatches(const md_vdp_t *vdp);
 
+#ifdef PORT_SLAVE_SPRITES
+/*
+ * EXP-0081: who builds the VDP1 sprite command list, chosen once at boot
+ * (MODE.BIN on the disc) so that one executable serves all three:
+ *
+ * - A: the master builds it; the slave SH-2 is stopped with SSHOFF.
+ * - B: the master builds it; the slave runs with its cache on, idle in
+ *   Yaul's polling loop (an on-chip register), and is never given a job.
+ * - C: the master publishes the job after the tile upload, converts the
+ *   planes and scroll, then waits for the slave's list before the VDP1
+ *   hand-over.
+ */
+/* E (diagnostic): as B, but each rebuild first publishes an empty job and
+ * waits for it at once (the round trip); odd jobs spin 256 slave ticks. */
+enum { SV_SLAVE_A = 'A', SV_SLAVE_B = 'B', SV_SLAVE_C = 'C', SV_SLAVE_E = 'E' };
+void saturn_video_slave_mode_set(uint8_t mode);
+/* The slave's entry (cpu_dual_slave_set): Yaul's polling loop calls it on
+ * each cpu_dual_slave_notify. Runs a published job, if any. */
+void saturn_video_slave_entry(void);
+/* 0x51A7E000 | executor once the slave has run the entry (cache-through). */
+uint32_t saturn_video_slave_signature(void);
+
+/* Counts since boot (master FRT/128 ticks unless noted). */
+typedef struct {
+    uint32_t presents_shown; /* presents with the display on */
+    uint32_t rebuilds;       /* lists built (A/B: master; C: jobs joined) */
+    uint32_t retargets;      /* lists moved to the other tile store */
+    uint32_t reuses;         /* lists kept as they were */
+    uint32_t display_off;    /* presents with the display off */
+    uint32_t cmds;           /* commands in the rebuilt lists */
+    uint32_t build_ticks;    /* A/B: the master's builds; C: the slave's (its FRT/128) */
+    uint32_t build_max;
+    uint32_t plane_ticks;    /* plane and scroll conversion after the stale decision */
+    uint32_t overlap_ticks;  /* A/B: sum of min(build, planes) over rebuilds */
+    uint32_t publish_ticks;  /* C: descriptor and notify */
+    uint32_t join_ticks;     /* C: waiting for the slave after the planes */
+    uint32_t join_max;
+    uint32_t join_zero;      /* C: joins that found the list finished */
+    uint32_t jobs_done;      /* C: the slave's own count (cache-through) */
+    uint32_t dma_busy;       /* C: SCU DMA still active when a job was published */
+    uint32_t v1seq;          /* verify builds: digest of the VDP1 table as transferred */
+    uint32_t rt0_ticks;      /* E: round trips of empty jobs */
+    uint32_t rt0_n;
+    uint32_t rt1_ticks;      /* E: round trips of jobs spinning 256 slave ticks */
+    uint32_t rt1_n;
+} saturn_video_slave_stats_t;
+extern saturn_video_slave_stats_t saturn_video_slave_stats;
+/* The last present's build ticks and planes (A/B) or join (C) ticks; 0xFFFF
+ * when it built nothing. */
+extern uint16_t saturn_video_last_build;
+extern uint16_t saturn_video_last_wait;
+#endif
+
 #endif /* SATURN_PORT_VIDEO_H */

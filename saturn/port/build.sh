@@ -131,6 +131,11 @@ printf 'Build directory: %s\n' "$output_dir"
 # PORT_SLAVE_CACHE=1 leaves it running Yaul's idle loop with its cache on
 # (EXP-0055); use without PORT_SSHOFF. PORT_SLAVE_SLEEP=1 also parks it in
 # SLEEP.
+# SLAVE_SPRITES=1 (EXP-0081) builds the sprite list in one of three modes
+# chosen at boot by MODE.BIN on the disc (written here with mode A; see
+# tools/saturn/slave_mode.py for B and C); use without PORT_SSHOFF and
+# PORT_SLAVE_CACHE. SLAVE_DELAY=N delays every seventh slave job by N
+# FRT/128 ticks (verification only).
 # BENCH_CCR=0..3 runs the route under one cache control register setting,
 # BENCH_CCR_MATRIX=1 under all four in turn (EXP-0035, cache.md).
 # BENCH_SAMPLE=1 adds the sampling profiler (EXP-0035). Its function map is
@@ -384,6 +389,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \
     --env PORT_SSHOFF="${PORT_SSHOFF:-0}" --env PORT_SLAVE_CACHE="${PORT_SLAVE_CACHE:-0}" \
     --env PORT_SLAVE_SLEEP="${PORT_SLAVE_SLEEP:-0}" \
+    --env SLAVE_SPRITES="${SLAVE_SPRITES:-0}" --env SLAVE_DELAY="${SLAVE_DELAY:-}" \
     --env BENCH_SAMPLE="$bench_sample" \
     --env BENCH_SAMPLE_FROM="${BENCH_SAMPLE_FROM:-}" --env BENCH_SAMPLE_TO="${BENCH_SAMPLE_TO:-}" \
     --env BENCH_SAMPLE_SPIKE="${BENCH_SAMPLE_SPIKE:-}" \
@@ -423,6 +429,10 @@ docker run --rm --platform=linux/amd64 --network=none \
             # The game reads the cartridge image from the disc at boot.
             mkdir -p cd
             cp /rom.bin cd/ROM.BIN
+            if [ "$SLAVE_SPRITES" = 1 ]; then
+                # One sector: the magic, then the mode byte (EXP-0081).
+                { printf "SLVMODE=A"; head -c 2039 /dev/zero; } > cd/MODE.BIN
+            fi
         fi
         make build NOCOLOR=1
         if [ "$BENCH_SAMPLE" = 1 ]; then

@@ -73,6 +73,19 @@ enum { BENCH_FRAMES_HEADER = 16u, BENCH_FRAMES_MAX = (0x00200000u - 16u) / 8u };
 /* The second game's native routines (src/native/sor2, EXP-0043, EXP-0047). */
 #include "native/sor2/sor2.h"
 #endif
+#if defined(BENCH_FRAMES) && defined(PORT_SLAVE_SPRITES)
+/* EXP-0081 block, at the end of the frame records' 2 MiB: "SLV1", then
+ * 32-bit values as two 16-bit words, high first (tools/saturn/slave_records.py). */
+#define SLV_BLOCK_OFF 0x001FF000UL
+static inline uint16_t
+slv_byte(uint16_t ticks)
+{
+    if (ticks == 0xFFFFu) {
+        return 0xFFu; /* nothing built (or no join) this frame */
+    }
+    return ticks / 2u > 0xFEu ? 0xFEu : (uint16_t)(ticks / 2u);
+}
+#endif
 #if defined(BENCH_FRAMES) && !defined(PORT_BENCH)
 #error "BENCH_FRAMES=1 needs PORT_BENCH=1"
 #endif
@@ -116,6 +129,13 @@ static uint8_t wram[MD_WRAM_SIZE] __aligned(32);
  * address (EXP-0055). */
 static volatile uint32_t s_slave_ran;
 #define SLAVE_RAN (*(volatile uint32_t *)((uintptr_t)&s_slave_ran | 0x20000000UL))
+#endif
+#ifdef PORT_SLAVE_SPRITES
+#if defined(PORT_SSHOFF) || defined(PORT_SLAVE_CACHE)
+#error "SLAVE_SPRITES=1 chooses the slave's state at boot: drop PORT_SSHOFF and PORT_SLAVE_CACHE"
+#endif
+/* EXP-0081: the mode read from MODE.BIN ('A', 'B' or 'C'). */
+static uint8_t s_slave_mode;
 #endif
 static volatile uint32_t g_vblank_count;
 static volatile uint32_t g_perf_step_ticks;
@@ -853,6 +873,27 @@ typedef struct {
 } bench_result_t;
 
 /* Run the route from the system's current state. */
+#if defined(BENCH_FRAMES) && defined(PORT_SLAVE_SPRITES)
+static void
+slv_block_write(uint32_t rec_off, uint32_t rec_frames)
+{
+    volatile uint16_t *const b = (volatile uint16_t *)(BENCH_FRAMES_ADDR + SLV_BLOCK_OFF);
+    const saturn_video_slave_stats_t *const st = &saturn_video_slave_stats;
+    const uint32_t head[5] = { 0x534C5631UL, s_slave_mode, saturn_video_slave_signature(),
+        rec_off, rec_frames };
+    unsigned w = 0u;
+    for (unsigned i = 0u; i < 5u; i++) {
+        b[w++] = (uint16_t)(head[i] >> 16);
+        b[w++] = (uint16_t)head[i];
+    }
+    const uint32_t *const v = (const uint32_t *)(const void *)st;
+    for (unsigned i = 0u; i < sizeof(*st) / 4u; i++) {
+        b[w++] = (uint16_t)(v[i] >> 16);
+        b[w++] = (uint16_t)v[i];
+    }
+}
+#endif
+
 static void
 bench_route(md_system_t *sys, bench_result_t *res)
 {
@@ -866,6 +907,18 @@ bench_route(md_system_t *sys, bench_result_t *res)
 #endif
 #ifdef BENCH_FRAMES
     uint32_t frames_vblank_mark = g_vblank_in_count;
+#ifdef PORT_SLAVE_SPRITES
+    /* EXP-0081: one word a frame after the frame records (build ticks / 2 and
+     * planes or join ticks / 2, a byte each), and a block at the end. */
+    uint32_t route_frames = 0u;
+    for (size_t span = 0; span < sizeof(k_route) / sizeof(k_route[0]); span++) {
+        route_frames += k_route[span].frames;
+    }
+    const uint32_t slv_rec_off = (BENCH_FRAMES_HEADER + 8u * route_frames + 15u) & ~15UL;
+    const uint32_t slv_rec_frames =
+        slv_rec_off + 2u * route_frames <= SLV_BLOCK_OFF ? route_frames : 0u;
+    volatile uint16_t *const slv_rec = (volatile uint16_t *)(BENCH_FRAMES_ADDR + slv_rec_off);
+#endif
 #endif
     uint32_t video_seq = UINT32_C(2166136261);
 #ifdef BENCH_RECORD
@@ -968,6 +1021,14 @@ bench_route(md_system_t *sys, bench_result_t *res)
                 }
                 frames_vblank_mark = vblank_now;
             }
+#ifdef PORT_SLAVE_SPRITES
+            if (frame <= slv_rec_frames) {
+                slv_rec[frame - 1u] = shown
+                    ? (uint16_t)((slv_byte(saturn_video_last_build) << 8) |
+                        slv_byte(saturn_video_last_wait))
+                    : (uint16_t)0xFFFFu;
+            }
+#endif
 #endif
 #ifdef BENCH_RECORD
             if (frame <= (unsigned)BENCH_DUMP_FRAMES) {
@@ -1048,6 +1109,9 @@ bench_route(md_system_t *sys, bench_result_t *res)
         for (unsigned i = 0; i < 8u; i++) {
             head[i] = words[i];
         }
+#ifdef PORT_SLAVE_SPRITES
+        slv_block_write(slv_rec_off, slv_rec_frames);
+#endif
     }
 #endif
     res->video_seq = video_seq;
@@ -1371,6 +1435,18 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #ifdef PORT_SLAVE_CACHE
     dbgio_printf("  SLAVE %08lX\n", (unsigned long)SLAVE_RAN);
 #endif
+#ifdef PORT_SLAVE_SPRITES
+    dbgio_printf("  MODE %c SLAVE %08lX\n  JOBS %lu/%lu BUILT %lu\n  JOIN %lu MAX %lu\n",
+        (char)s_slave_mode, (unsigned long)saturn_video_slave_signature(),
+        (unsigned long)saturn_video_slave_stats.jobs_done,
+        (unsigned long)(s_slave_mode == SV_SLAVE_C ? saturn_video_slave_stats.rebuilds : 0u),
+        (unsigned long)saturn_video_slave_stats.rebuilds,
+        (unsigned long)saturn_video_slave_stats.join_ticks,
+        (unsigned long)saturn_video_slave_stats.join_max);
+#ifdef BENCH_VERIFY
+    dbgio_printf("  V1SEQ %08lX\n", (unsigned long)saturn_video_slave_stats.v1seq);
+#endif
+#endif
 #ifdef PORT_GAME_SOR2
     /* One row when all pass: the sound pacing counts took one (EXP-0065). */
     dbgio_printf("  REGION %02X CHECKS %u%s", sys->region_reg, res->check_done,
@@ -1583,6 +1659,37 @@ load_rom(void)
     return 0u;
 }
 
+#ifdef PORT_SLAVE_SPRITES
+/* EXP-0081: the mode byte of MODE.BIN ("SLVMODE=" then 'A', 'B' or 'C'),
+ * read through the ROM staging area before the cartridge image; 0 if the
+ * file is missing or malformed. */
+static uint8_t
+load_slave_mode(void)
+{
+    static cdfs_filelist_entry_t entries[16];
+    cdfs_filelist_t filelist;
+    cdfs_filelist_default_init(&filelist, entries, 16);
+    cdfs_filelist_root_read(&filelist);
+    for (uint32_t i = 0; i < filelist.entries_count; i++) {
+        const cdfs_filelist_entry_t *entry = &filelist.entries[i];
+        if (entry->type != CDFS_ENTRY_TYPE_FILE || strcmp(entry->name, "MODE.BIN") != 0) {
+            continue;
+        }
+        const uint8_t *const buf = (const uint8_t *)LOW_WRAM_ROM_ADDR;
+        if (entry->size != 2048u || cd_block_sectors_read(entry->starting_fad,
+                (void *)LOW_WRAM_ROM_ADDR, 2048u) != 0 ||
+            memcmp(buf, "SLVMODE=", 8u) != 0) {
+            return 0u;
+        }
+        cpu_cache_purge();
+        const uint8_t mode = buf[8];
+        return (mode == SV_SLAVE_A || mode == SV_SLAVE_B || mode == SV_SLAVE_C ||
+            mode == SV_SLAVE_E) ? mode : 0u;
+    }
+    return 0u;
+}
+#endif
+
 #ifdef AOT_COLD_SPLIT
 /*
  * Cold translated code (EXP-0066): the regions tools/m68k/aot_recomp.py
@@ -1758,6 +1865,13 @@ main(void)
         halt_with_color(COLOR_RGB1555(1, 0, 24, 24));
     }
 #endif
+#ifdef PORT_SLAVE_SPRITES
+    s_slave_mode = load_slave_mode();
+    if (s_slave_mode == 0u) {
+        halt_with_color(COLOR_RGB1555(1, 24, 24, 24)); /* grey: MODE.BIN unreadable */
+    }
+    saturn_video_slave_mode_set(s_slave_mode);
+#endif
     const uint32_t rom_size = load_rom();
     if (rom_size == 0u) {
         halt_with_color(COLOR_RGB1555(1, 24, 12, 0)); /* orange: ROM.BIN unreadable */
@@ -1778,6 +1892,19 @@ main(void)
      */
     cpu_dual_slave_set(slave_cache_on);
     cpu_dual_slave_notify();
+#endif
+#ifdef PORT_SLAVE_SPRITES
+    if (s_slave_mode == SV_SLAVE_A) {
+        (void)smpc_smc_sshoff_call(); /* as PORT_SSHOFF */
+    } else {
+        /* B and C: Yaul's polling loop calls the entry on each notify; the
+         * first turns its cache on and signs. */
+        cpu_dual_slave_set(saturn_video_slave_entry);
+        cpu_dual_slave_notify();
+        for (uint32_t spin = 0u; spin < 4000000u &&
+            saturn_video_slave_signature() == 0u; spin++) {
+        }
+    }
 #endif
 #ifdef PORT_SSHOFF
     /*

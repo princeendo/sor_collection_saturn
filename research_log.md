@@ -1013,3 +1013,23 @@ D3B6AC3D, 1-4 ticks faster everywhere, lost 8,630 / 8,557 / 7,171; kept.
 ## 2026-11-29 Slave SH-2 investigation brief
 
 [Prepared a controlled SoR2 workload test](research/slave-sh2-investigation.md) against the EXP-0080 baseline. The earlier trials measured the master with the slave stopped or idle. The new question is whether useful parallel work improves pacing against the stopped control. The brief documents the sprite-list split, conditional follow-ups and the pinned Emir cross-check. The net gameplay benefit remains **Unknown**.
+
+## 2026-11-29 Slave SH-2 sprite-list split (EXP-0081)
+
+Worktree `local/worktrees/slave-sh2` from `a4e070c`. Control reproduced
+EXP-0080 to the tick (air 174,180 frames, `A26E02BF`, 8,557 lost, both cold
+boots identical; Stage 1 verify `D3B6AC3D`). `SLAVE_SPRITES=1` image with
+modes A/B/C (and E, an empty-job diagnostic) chosen from `MODE.BIN`;
+`tools/saturn/slave_mode.py` patches the byte. Slave idles in Yaul's polling
+loop (not SLEEP: no interrupt vector needed; EXP-0055 measured both the
+same). Verify: VSEQ and VDP1 read-back identical in all modes, 15,861/15,861
+jobs, 4,000-tick delayed jobs waited for. Mednafen: B − A +11.7% step;
+slave build 1.83× slower, round trip 32.9 ticks, overlap ceiling 42.7 ticks
+a frame; C − A +1.5% refreshes on `air`. Emir: no slave cost, C saves 2
+refreshes. Emir HW-COST: all three slave states give identical cycle counts.
+First B/C air runs ran out of wall time at ~169k frames (slave slows
+Mednafen); reran with 5,400. Default builds checked byte-identical
+(`2c4b6b5a…`) after putting the one default-path edit behind the flag. The
+Emir capture sweep (user report of a black background) found Stage 8's floor
+missing; recorded as an open question.
+

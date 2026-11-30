@@ -944,3 +944,19 @@ from registers instead of copying a stack-built command was 1–4 ticks faster.
 (EXP-0077's compare-before-store of DMA words gained because its destination,
 the guest VRAM copy, is read anyway.) See
 [EXP-0080](../research/experiments/EXP-0080/README.md).
+
+## D-073 — In Mednafen a slave job cannot repay the cost of a running slave
+
+**Confirmed, Saturn emulator.** Building SoR2's VDP1 sprite list on the
+slave SH-2 (mode C) while the master converts planes and scroll, against the
+stopped slave (A) and an idle slave (B) in one executable: on the air route
+in Mednafen full cache, B − A costs the master +293.5 step and +20.1
+conversion ticks a frame, and C − A +2,477 refreshes (+1.5%). The list build
+can overlap at most min(build, planes), 42.7 ticks a frame; the slave builds
+it 1.83 times slower than the master after purging its cache, an empty job's
+round trip is 32.9 ticks, and the master's own conversion slows by a fifth
+while the slave works. Emir charges nothing for a running slave and gains
+15.9 conversion ticks a frame from the same split (2 refreshes over the
+route). Picture, VDP1 tables, checks and work RAM matched in every mode. See
+[EXP-0081](../research/experiments/EXP-0081/README.md).
+

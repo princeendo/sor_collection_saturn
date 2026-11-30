@@ -91,6 +91,13 @@ endif
 ifeq ($(PORT_SLAVE_SLEEP),1)
 SH_CFLAGS += -DPORT_SLAVE_CACHE -DPORT_SLAVE_SLEEP
 endif
+# EXP-0081: A/B/C sprite list modes, chosen at boot from MODE.BIN.
+ifeq ($(SLAVE_SPRITES),1)
+SH_CFLAGS += -DPORT_SLAVE_SPRITES
+endif
+ifneq ($(SLAVE_DELAY),)
+SH_CFLAGS += -DSLAVE_DELAY=$(SLAVE_DELAY)
+endif
 # Cache control register setting for the route (EXP-0035, cache.md).
 ifneq ($(BENCH_CCR),)
 SH_CFLAGS += -DBENCH_CCR=$(BENCH_CCR)

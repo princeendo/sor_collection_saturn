@@ -91,6 +91,52 @@ static const plane_addrs_t k_planes[2] = {
 #define VDP1_EDSR_CEF 0x0002u
 
 static vdp1_cmdt_t s_cmdts[MAX_VDP1_SPRITE_CMDS + 3] __aligned(32);
+#ifdef PORT_SLAVE_SPRITES
+/*
+ * EXP-0081. In mode C the slave writes s_cmdts, so the master reads it
+ * through the cache-through address (retargeting, digests): a line it read
+ * earlier may otherwise be stale. The slave purges its own cache when a job
+ * starts, so it reads what the master wrote. Both CPUs write through their
+ * caches (the SH-2 cache is write-through), and the SCU DMA reads memory.
+ */
+#define SV_CT(p) ((__typeof__(p))((uintptr_t)(p) | 0x20000000UL))
+static vdp1_cmdt_t *s_cmdts_rd = s_cmdts;
+static uint8_t s_slave_mode = SV_SLAVE_A;
+/*
+ * The job mailbox, one cache line, accessed by both CPUs only through the
+ * cache-through address. The master writes the descriptor, then req_gen;
+ * the slave writes the result, then done_gen. One job is outstanding at a
+ * time: the master publishes after upload_tiles has chosen the tile store
+ * and the stale decision is made, and waits for done_gen == req_gen before
+ * it reads the count or hands s_cmdts to the VDP1. s_cmdts is the slave's
+ * from publication to completion; it is reusable once the SCU DMA started
+ * by the previous hand-over has finished (counted in dma_busy).
+ */
+typedef struct {
+    uint32_t req_gen;          /* master */
+    const md_vdp_t *vdp;       /* master */
+    uint32_t chars_base;       /* master */
+    uint32_t delay;            /* master: verification delay, slave FRT ticks */
+    uint32_t done_gen;         /* slave */
+    uint32_t cmd_count;        /* slave */
+    uint32_t ticks;            /* slave: its FRT/128 ticks for the job */
+    uint32_t jobs;             /* slave: jobs completed */
+} sv_job_t;
+_Static_assert(sizeof(sv_job_t) == 32u, "one cache line");
+static sv_job_t s_job __aligned(32);
+static uint32_t s_slave_sig __aligned(16);
+#define SV_JOB ((volatile sv_job_t *)SV_CT(&s_job))
+#define SV_SIG (*(volatile uint32_t *)SV_CT(&s_slave_sig))
+static uint32_t s_job_gen;
+saturn_video_slave_stats_t saturn_video_slave_stats;
+uint16_t saturn_video_last_build;
+uint16_t saturn_video_last_wait;
+#ifdef BENCH_VERIFY
+static uint16_t s_v1seq_cmds;
+#endif
+#else
+#define s_cmdts_rd s_cmdts
+#endif
 volatile uint16_t saturn_video_convert_end_frt;
 static uint8_t s_sat_order[MAX_MD_SAT];
 static uint8_t s_prev_reg[24];
@@ -1337,10 +1383,180 @@ static void
 retarget_sprite_cmds(uint16_t cmd_count, unsigned store)
 {
     const uint16_t step = store != 0u ? VDP1_SRCA_STEP : (uint16_t)(0u - VDP1_SRCA_STEP);
+#ifdef PORT_SLAVE_SPRITES
+    vdp1_cmdt_t *const cmdts = s_cmdts_rd;
+    for (uint16_t i = 2u; i + 1u < cmd_count; i++) {
+        cmdts[i].cmd_srca = (uint16_t)(cmdts[i].cmd_srca + step);
+    }
+#else
     for (uint16_t i = 2u; i + 1u < cmd_count; i++) {
         s_cmdts[i].cmd_srca = (uint16_t)(s_cmdts[i].cmd_srca + step);
     }
+#endif
 }
+
+#ifdef PORT_SLAVE_SPRITES
+/* SCU DSTA: a DMA level in operation (D0MV, D1MV, D2MV). */
+#define SV_SCU_DSTA 0x25FE007CUL
+#define SV_DSTA_MOVING 0x00001110UL
+/* A join that waits this many VBlanks is a lost job: it never returns. */
+#define SV_JOIN_LIMIT 300u
+
+VIDEO_COLD void
+saturn_video_slave_mode_set(uint8_t mode)
+{
+    s_slave_mode = mode;
+    s_cmdts_rd = (mode == SV_SLAVE_C) ? SV_CT(&s_cmdts[0]) : &s_cmdts[0];
+    volatile sv_job_t *const j = SV_JOB;
+    j->req_gen = 0u;
+    j->done_gen = 0u;
+    j->delay = 0u;
+    j->jobs = 0u;
+    s_job_gen = 0u;
+}
+
+uint32_t
+saturn_video_slave_signature(void)
+{
+    return SV_SIG;
+}
+
+/* Runs on the slave SH-2, called by Yaul's polling loop after each notify. */
+void
+saturn_video_slave_entry(void)
+{
+    /* Its cache starts off (EXP-0055); its FRT counts as the master's. */
+    cpu_cache_enable();
+    MEMORY_WRITE(8, CPU(TCR), (uint8_t)((MEMORY_READ(8, CPU(TCR)) & ~0x03u) |
+        CPU_FRT_CLOCK_DIV_128));
+    SV_SIG = 0x51A7E000UL | (uint32_t)cpu_dual_executor_get();
+    volatile sv_job_t *const j = SV_JOB;
+    const uint32_t gen = j->req_gen;
+    if (gen == j->done_gen) {
+        return; /* the boot notify: nothing published */
+    }
+    const uint16_t t0 = cpu_frt_count_get();
+    cpu_cache_purge(); /* no line the master has since rewritten stays cached */
+    const md_vdp_t *const vdp = j->vdp;
+    const uint32_t chars_base = j->chars_base;
+    const uint32_t delay = j->delay;
+    while ((uint16_t)(cpu_frt_count_get() - t0) < delay) {
+    }
+    /* A null descriptor is mode E's empty job. */
+    const uint16_t n = vdp != NULL ? build_vdp1_sprites(vdp, chars_base) : 0u;
+    j->cmd_count = n;
+    j->ticks = (uint16_t)(cpu_frt_count_get() - t0);
+    j->jobs = j->jobs + 1u;
+    j->done_gen = gen; /* last: the result is written */
+}
+
+static void
+sv_publish(const md_vdp_t *vdp, uint32_t chars_base)
+{
+    volatile sv_job_t *const j = SV_JOB;
+    if ((MEMORY_READ(32, SV_SCU_DSTA) & SV_DSTA_MOVING) != 0u) {
+        saturn_video_slave_stats.dma_busy++;
+        while ((MEMORY_READ(32, SV_SCU_DSTA) & SV_DSTA_MOVING) != 0u) {
+        }
+    }
+    j->vdp = vdp;
+    j->chars_base = chars_base;
+#ifdef SLAVE_DELAY
+    /* Verification: every seventh job starts SLAVE_DELAY ticks late. */
+    j->delay = (s_job_gen % 7u == 3u) ? (uint32_t)SLAVE_DELAY : 0u;
+#endif
+    if (vdp == NULL) {
+        j->delay = (s_job_gen & 1u) != 0u ? 256u : 0u; /* the next job's parity */
+    }
+    j->req_gen = ++s_job_gen;
+    cpu_dual_slave_notify();
+}
+
+/* Wait for the current job; returns its command count. */
+static uint16_t
+sv_join(bool *was_done)
+{
+    volatile sv_job_t *const j = SV_JOB;
+    const uint32_t gen = s_job_gen;
+    *was_done = j->done_gen == gen;
+    if (!*was_done) {
+        const uint32_t v0 = s_vblank_in;
+        while (j->done_gen != gen) {
+            if (s_vblank_in - v0 > SV_JOIN_LIMIT) {
+                saturn_video_slave_stats.join_max = 0xFFFFFFFFUL; /* lost: hang here */
+            }
+        }
+    }
+    return (uint16_t)j->cmd_count;
+}
+
+static inline uint16_t
+sv_sat16(uint16_t ticks)
+{
+    return ticks > 0xFFFEu ? 0xFFFEu : ticks;
+}
+
+/* Account one rebuilt list: tp0 stale decision, tp1 published, tp2 planes
+ * done, tp3 list ready. */
+static void
+sv_account(bool on_slave, bool was_done, uint16_t tp0, uint16_t tp1, uint16_t tp2,
+    uint16_t tp3, uint16_t cmds)
+{
+    saturn_video_slave_stats_t *const st = &saturn_video_slave_stats;
+    const uint16_t planes = (uint16_t)(tp2 - tp1);
+    const uint16_t tail = (uint16_t)(tp3 - tp2);
+    st->rebuilds++;
+    st->cmds += cmds;
+    st->plane_ticks += planes;
+    uint16_t build;
+    if (on_slave) {
+        const uint16_t publish = (uint16_t)(tp1 - tp0);
+        build = (uint16_t)SV_JOB->ticks;
+        st->publish_ticks += publish;
+        st->join_ticks += tail;
+        if (tail > st->join_max) {
+            st->join_max = tail;
+        }
+        st->join_zero += was_done ? 1u : 0u;
+        st->jobs_done = SV_JOB->jobs;
+        saturn_video_last_wait = sv_sat16(tail);
+    } else {
+        build = tail;
+        st->overlap_ticks += build < planes ? build : planes;
+        saturn_video_last_wait = sv_sat16(planes);
+    }
+    st->build_ticks += build;
+    if (build > st->build_max) {
+        st->build_max = build;
+    }
+    saturn_video_last_build = sv_sat16(build);
+}
+
+#ifdef BENCH_VERIFY
+/* Fold the command table the VDP1 received at the last hand-over into
+ * v1seq, read back from VDP1 VRAM once the SCU DMA has finished. */
+static VIDEO_COLD void
+sv_v1seq_fold(void)
+{
+    while ((MEMORY_READ(32, SV_SCU_DSTA) & SV_DSTA_MOVING) != 0u) {
+    }
+    const volatile uint16_t *const table = (const volatile uint16_t *)VDP1_VRAM(0);
+    const uint16_t back = s_list_store != 0u ? VDP1_SRCA_STEP : 0u;
+    uint32_t d = saturn_video_slave_stats.v1seq;
+    d = (d ^ s_v1seq_cmds) * UINT32_C(16777619);
+    for (uint16_t i = 0u; i < s_v1seq_cmds; i++) {
+        for (uint16_t k = 0u; k < 16u; k++) {
+            uint16_t h = table[i * 16u + k];
+            if (k == 4u && i >= 2u && i + 1u < s_v1seq_cmds) {
+                h = (uint16_t)(h - back); /* cmd_srca as if in store 0 */
+            }
+            d = (d ^ h) * UINT32_C(16777619);
+        }
+    }
+    saturn_video_slave_stats.v1seq = d;
+}
+#endif
+#endif
 
 #ifdef PORT_BENCH
 /* The VDP2 line counter, latched now (EXP-0064). */
@@ -1385,6 +1601,13 @@ saturn_video_present(md_vdp_t *vdp)
             cpu_intc_mask_set(mask);
         }
     }
+#ifdef PORT_SLAVE_SPRITES
+    saturn_video_last_build = 0xFFFFu;
+    saturn_video_last_wait = 0xFFFFu;
+#ifdef BENCH_VERIFY
+    sv_v1seq_fold();
+#endif
+#endif
 #ifdef PORT_BENCH
     const uint32_t start_vblank = s_vblank_in;
     const bool start_in_vblank = vdp2_tvmd_vblank_in();
@@ -1417,15 +1640,58 @@ saturn_video_present(md_vdp_t *vdp)
          */
         const bool sprites_stale = force_full || s_sprite_cmds == 0u || vdp->sat_dirty ||
             vdp->reg[5] != s_prev_reg[5] || vdp->reg[12] != s_prev_reg[12];
+#ifdef PORT_SLAVE_SPRITES
+        /* The job is published once the tile store is chosen and the stale
+         * decision made, before the planes update s_prev_reg. */
+        const bool on_slave = sprites_stale && s_slave_mode == SV_SLAVE_C;
+        const uint16_t tp0 = cpu_frt_count_get();
+        if (on_slave) {
+            sv_publish(vdp, VDP1_CHARS_BASE(s_v1_store));
+        }
+        if (sprites_stale && s_slave_mode == SV_SLAVE_E) {
+            const uint16_t te0 = cpu_frt_count_get();
+            sv_publish(NULL, 0u);
+            bool done_e;
+            (void)sv_join(&done_e);
+            const uint16_t rt = (uint16_t)(cpu_frt_count_get() - te0);
+            if ((s_job_gen & 1u) != 0u) {
+                saturn_video_slave_stats.rt0_ticks += rt;
+                saturn_video_slave_stats.rt0_n++;
+            } else {
+                saturn_video_slave_stats.rt1_ticks += rt;
+                saturn_video_slave_stats.rt1_n++;
+            }
+        }
+        const uint16_t tp1 = cpu_frt_count_get();
+#endif
         sync_planes(vdp, force_full);
         sync_scroll_registers(vdp);
+#ifdef PORT_SLAVE_SPRITES
+        const uint16_t tp2 = cpu_frt_count_get();
+        saturn_video_slave_stats.presents_shown++;
+#endif
         if (sprites_stale) {
+#ifdef PORT_SLAVE_SPRITES
+            bool was_done = false;
+            if (on_slave) {
+                s_sprite_cmds = sv_join(&was_done);
+            } else {
+                s_sprite_cmds = build_vdp1_sprites(vdp, VDP1_CHARS_BASE(s_v1_store));
+            }
+            sv_account(on_slave, was_done, tp0, tp1, tp2, cpu_frt_count_get(), s_sprite_cmds);
+#else
             s_sprite_cmds = build_vdp1_sprites(vdp, VDP1_CHARS_BASE(s_v1_store));
+#endif
             s_list_store = s_v1_store;
             vdp->sat_dirty = false;
         } else if (s_list_store != s_v1_store) {
             retarget_sprite_cmds(s_sprite_cmds, s_v1_store);
             s_list_store = s_v1_store;
+#ifdef PORT_SLAVE_SPRITES
+            saturn_video_slave_stats.retargets++;
+        } else {
+            saturn_video_slave_stats.reuses++;
+#endif
         }
         cmd_count = s_sprite_cmds;
         if (!s_display_on) {
@@ -1435,6 +1701,9 @@ saturn_video_present(md_vdp_t *vdp)
             s_display_on = true;
         }
     } else {
+#ifdef PORT_SLAVE_SPRITES
+        saturn_video_slave_stats.display_off++;
+#endif
         s_sprite_cmds = 0u;
         memset(&s_cmdts[2], 0, sizeof(vdp1_cmdt_t));
         vdp1_cmdt_end_set(&s_cmdts[2]);
@@ -1454,6 +1723,9 @@ saturn_video_present(md_vdp_t *vdp)
     }
 #endif
     vdp1_sync_cmdt_put(s_cmdts, cmd_count, 0);
+#if defined(PORT_SLAVE_SPRITES) && defined(BENCH_VERIFY)
+    s_v1seq_cmds = cmd_count;
+#endif
     s_v1_put_vblank = s_vblank_in;
     vdp1_sync_render();
     vdp1_sync();
@@ -1492,7 +1764,7 @@ saturn_video_frame_digest(uint32_t digest)
     digest = (digest ^ s_last_cmds) * UINT32_C(16777619);
     for (uint16_t i = 0u; i < s_last_cmds; i++) {
         vdp1_cmdt_t cmd;
-        memcpy(&cmd, &s_cmdts[i], sizeof(cmd));
+        memcpy(&cmd, &s_cmdts_rd[i], sizeof(cmd));
         if (i >= 2u && i + 1u < s_last_cmds) {
             cmd.cmd_srca = (uint16_t)(cmd.cmd_srca - back);
         }
