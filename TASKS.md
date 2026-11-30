@@ -397,3 +397,5 @@ copying it: identical picture (VSEQ), 1-4 ticks faster in every window, refreshe
 lost 8,630 / 8,557 / 7,171. Storing only differing words was 30-41 ticks slower
 (the reads miss the cache). Next: the run loop's lookup, tile staging,
 `vdp_start_dma` (4.4%).
+
+Pending PORT-001 investigation: [test a real slave SH-2 frame job](research/slave-sh2-investigation.md). Compare stopped, sleeping and working modes on SoR2 USA, starting with VDP1 sprite commands. Use full-cache Mednafen for the performance gate and Emir for an independent check.

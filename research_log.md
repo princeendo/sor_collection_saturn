@@ -1009,3 +1009,7 @@ Column loop ~1.5% of Stage 7: local cmd on the stack, field stores, 8-long
 copy. Variant 1 (compare-then-store into s_cmdts): VSEQ D3B6AC3D but 30-41
 ticks slower (read misses). Variant 2 (8 words from registers): VSEQ
 D3B6AC3D, 1-4 ticks faster everywhere, lost 8,630 / 8,557 / 7,171; kept.
+
+## 2026-11-29 Slave SH-2 investigation brief
+
+[Prepared a controlled SoR2 workload test](research/slave-sh2-investigation.md) against the EXP-0080 baseline. The earlier trials measured the master with the slave stopped or idle. The new question is whether useful parallel work improves pacing against the stopped control. The brief documents the sprite-list split, conditional follow-ups and the pinned Emir cross-check. The net gameplay benefit remains **Unknown**.
