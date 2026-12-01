@@ -485,3 +485,12 @@ area the worst falls from 104 to 52 per 1,000 frames. The pass change takes
 an interrupt later in transfer timing, so the route plays a different valid
 path from frame 20,760; bench images now take their checks from
 `local/exp88/prep-air`. Next: the sway area's line-scroll conversion.
+
+[EXP-0089](research/experiments/EXP-0089/README.md) profiles the worst
+stage area left (the line-scroll sway): no single cost remains (its line
+scroll conversion is about 47 ticks a frame), so nothing changes there. It
+then measures the sound timeline under step-ahead pacing: resuming at the
+full lead after a forward jump and steering by up to 32 samples a frame cuts
+forward jumps on `air` from 1,171 to 477 and underruns from 250 to 119, same
+latency and game run. Route prep for `air` now checks every 60 frames
+(`local/exp88/prep-air`). Next: hold the ring on load frames (sound CPU).

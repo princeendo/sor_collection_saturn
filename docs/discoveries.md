@@ -1037,3 +1037,16 @@ sprites, the worst stage area's lost refreshes per 1,000 frames fell from
 pending interrupt after it in transfer timing, so the pass change moves the
 bot route onto another valid path (from frame 20,760). See
 [EXP-0088](../research/experiments/EXP-0088/README.md).
+
+## D-080 — The sound timeline's jumps were tuned for catch-up bursts that step-ahead pacing no longer runs
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache). Each lost
+refresh takes 736 samples from the DAC ring's lead. The timeline resumed at
+900 samples after a forward jump to leave room for the old pacing's
+catch-up frames; under step-ahead pacing none come, so the next lost
+refresh jumped again. Resuming at the full 1,800-sample lead and steering by
+up to 32 samples a frame cuts forward jumps on the whole-game `air` route
+from 1,171 to 477 and underruns from 250 to 119, at the same latency. The
+second game's worst remaining area (the line-scroll sway) has no single
+cost left; its conversion's line scroll is about 47 ticks a frame. See
+[EXP-0089](../research/experiments/EXP-0089/README.md).

@@ -22,15 +22,20 @@ enum {
      * measured at each flush, which puts a frame's sound about a refresh
      * after its picture is due. Its average is steered back by up to
      * DAC_NUDGE samples a frame (EXP-0031). Below DAC_MIN_LEAD the frame's
-     * data was late: the timeline jumps forward to DAC_RESUME_LEAD, low, so
-     * the frames that catch up do not push it past DAC_MAX_LEAD, near the
-     * ring's size, where it jumps back.
+     * data was late: the timeline jumps forward to DAC_RESUME_LEAD. Above
+     * DAC_MAX_LEAD, near the ring's size, it jumps back.
+     *
+     * EXP-0089: with step-ahead pacing (EXP-0087) slow frames are not
+     * followed by a burst of catch-up frames, so the timeline resumes at
+     * the full lead (it was 900, to leave room for the burst) and the
+     * steering may move 32 samples a frame (it was 8): a run of slow frames
+     * then costs a few small shifts instead of a jump every refresh or two.
      */
     DAC_LEAD = 1800,
     DAC_MIN_LEAD = 400,
-    DAC_RESUME_LEAD = 900,
+    DAC_RESUME_LEAD = 1800,
     DAC_MAX_LEAD = 3300,
-    DAC_NUDGE = 8,
+    DAC_NUDGE = 32,
     /* The sound CPU's register sequencer (tools/audio/scsp_seq68k.py). */
     SEQ_ORIGIN = 0x00400,   /* program; vectors below it */
     SEQ_STACK = 0x00E00,

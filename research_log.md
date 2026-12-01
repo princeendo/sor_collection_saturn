@@ -1135,3 +1135,13 @@ Mednafen `air`: handlers alone 1,892 → 1,417 lost, work RAM `A26E02BF`
 unchanged; with the pass 1,437 lost, new path `96DE5DCE` (host agrees),
 diverging at frame 20,760; per-area rates: sway area 103.9 → 52.0 per
 1,000 frames, `0004/000A` 23.6 → 5.1.
+
+## 2026-12-01 Sway area and sound timeline (EXP-0089)
+
+Sway area sampled (new path, frames 95,000–99,000): video 11.9%, line-scroll
+loop 1.4% (~47 ticks), no single target; bench checksum costs real time
+(18.3 vs 6.5 lost per 1,000 frames after a check at 60-frame spacing).
+Prep regenerated with `--every 60`. Sound counters read from save states
+(`sound_counts.py`); model (`dac_model.py`) predicted −60% jumps for resume
+1,800 and nudge 32. Measured `air`: forward jumps 1,171 → 477, underruns 250
+→ 119, refreshes 175,613 both, work RAM `96DE5DCE` both. C suite 17 passed.

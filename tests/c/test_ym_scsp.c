@@ -919,7 +919,7 @@ static void test_player_keeps_up_on_68000(void)
         assert(cpu_sample() < f * 735u);
         cpu_run_samples(f * 735u - cpu_sample());
     }
-    assert(s.dac_shift >= 1800 - 4 * 8 && s.dac_shift <= 1800 + 4 * 8); /* nudges only */
+    assert(s.dac_shift >= 1800 - 4 * 32 && s.dac_shift <= 1800 + 4 * 32); /* nudges only (DAC_NUDGE 32) */
     assert(worst < 188160u / 2u);
 }
 
