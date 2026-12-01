@@ -360,6 +360,18 @@ fi
 if [ -n "$bench_check_inc" ]; then
     cp "$bench_check_inc" "$output_dir/bench_check.inc"
 fi
+# AOT_RESTRICT=1 declares each translated region's CPU pointer restrict
+# (EXP-0086 probe): work RAM stores then cannot clobber the CPU state, so
+# GCC may keep 68000 registers in SH-2 registers between them.
+if [ "${AOT_RESTRICT:-0}" = 1 ]; then
+    sed -i.bak 's/static uint32_t \(rgn_[0-9]*\)(m68k_t \*cpu,/static uint32_t \1(m68k_t *restrict cpu,/' \
+        "$output_dir/aot_gen.c"
+    rm -f "$output_dir/aot_gen.c.bak"
+    grep -q 'm68k_t \*restrict cpu' "$output_dir/aot_gen.c" || {
+        printf 'AOT_RESTRICT: no region signature changed\n' >&2
+        exit 1
+    }
+fi
 # AOT_OPT=Os compiles the translated code for size (EXP-0023 experiment).
 if [ "${AOT_OPT:-}" = Os ]; then
     sed -i.bak 's/#pragma GCC optimize ("no-reorder-blocks")/#pragma GCC optimize ("Os")/' \

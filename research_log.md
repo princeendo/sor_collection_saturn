@@ -1104,3 +1104,9 @@ Mednafen full cache, step a frame: control 2,369.1, two-way alone 2,767.9
 (+398.8), two-way with the state in on-chip RAM 2,600.4 (+231.3, +9.8%).
 Same guest state in all three. Closed; `MD_CPU` kept (no change by
 default, BIN identical).
+
+## 2026-11-30 restrict probe (EXP-0086)
+
+`AOT_RESTRICT=1` (regions' `m68k_t *restrict cpu`): Stage 1 step 2,377.0
+against 2,369.1, same guest state, region code +3.1%. Ceiling for removing
+all CPU-state stores, from EXP-0085: about 230 ticks a frame.

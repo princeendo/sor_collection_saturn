@@ -451,3 +451,13 @@ worth 167.5 step ticks a frame, but halving the cache costs 398.8, so the
 port runs 231.3 ticks a frame (9.8%) slower. Closed. The 68000 state's
 stores (about 170 ticks a frame) bound what holding 68000 registers in SH-2
 registers could save on stores alone; cache capacity is worth about 400.
+
+[EXP-0086](research/experiments/EXP-0086/README.md) probes holding 68000
+registers in SH-2 registers (plan B3). Work RAM stores use `__may_alias__`
+types, so GCC stores and reloads the CPU state around each one.
+Declaring the region's CPU pointer `restrict` (`AOT_RESTRICT=1`) lets GCC
+keep values live but makes the code 3% larger and the Stage 1 step 7.9
+ticks a frame slower. From EXP-0085, removing every store to the CPU state
+could save at most about 230 ticks a frame (registers, flags and exit
+bookkeeping together), so the full translator change would gain a few
+percent at best. Not started.
