@@ -56,8 +56,12 @@ committed, as on the existing late path.
   when `saturn_video_present` begins converting, after its existing wait
   for a pending commit (`late_commits`).
 
-`PORT_PACING=1` stays the default; its image is unchanged (control BIN
-`723488f7…`, rebuilt from this tree's parent).
+`PORT_PACING=1` was kept as the default at first; its image is unchanged
+(control BIN `723488f7…`, rebuilt from this tree's parent). **Since
+2026-11-30 `PORT_PACING=2` is the default** (`main.c`,
+`docs/saturn-build.md`): the default Stage 1 bench image is byte-identical
+to the `PACING=2` image measured here (`37bb6cac…`), and the playable SoR2
+build compiles. `PACING=1` builds the earlier pacing.
 
 ## Runs (Confirmed, Saturn emulator)
 
@@ -98,9 +102,6 @@ Mednafen 1.32.1 full cache, 4 MiB cartridge, `FAST=1`, slave stopped,
 
 ## Not done
 
-- **Making `PACING=2` the default:** a choice between smoothness and game
-  speed (0.5% on `air`, 1.5 points in the slowest window) with up to a frame
-  more input lag.
 - **A deeper queue** (three converted frames: 1,370 repeated refreshes on
   `air` against step-ahead's 1,637) would need the second staging set and
   third copies above, for 267 refreshes more.

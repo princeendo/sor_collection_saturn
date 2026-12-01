@@ -471,4 +471,6 @@ one set of staged changes is kept and no buffer is added. On the whole-game
 from 1,367 to 239; the game runs 0.5% slower in game time (867 refreshes)
 and input can show a frame later. Same guest runs. A replay tool
 (`tools/saturn/pace_replay.py`) predicted it from recorded frames.
-`PACING=1` stays the default for now.
+Step-ahead is now the default pacing (`PACING=1` builds the earlier one);
+bench figures from here on use it, so compare against EXP-0087's `PACING=2`
+runs rather than earlier routes' refresh counts.

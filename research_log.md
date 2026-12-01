@@ -1118,3 +1118,5 @@ measured: Stage 1 repeated refreshes 1,979 → 404, skipped 1,712 → 0, lost
 267 → 404; `air` repeated 11,275 → 1,886, skipped 10,256 → 0, lost 1,019 →
 1,886, slowdown episodes 1,367 → 239. Work RAM digests equal; Stage 1
 checks pass; screenshots match the control.
+Step-ahead made the default (`PORT_PACING=2`); default Stage 1 bench BIN
+equals the measured `37bb6cac…`; playable build compiles.

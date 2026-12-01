@@ -202,7 +202,9 @@ static volatile bool s_intback_paused;
 #endif
 
 /*
- * Frame pacing (EXP-0025). A guest frame is due at the VBlank after the one
+ * Frame pacing. The default, PORT_PACING=2, steps ahead (EXP-0087, below);
+ * PORT_PACING=1 is the earlier pacing (EXP-0025). In PORT_PACING=1 a guest
+ * frame is due at the VBlank after the one
  * it started at. A frame that is ready in time is handed to the VDPs and
  * the display is waited for, as before. A late frame is handed over without
  * waiting, so it shows at the next VBlank and the following frame starts at
@@ -213,7 +215,7 @@ static volatile bool s_intback_paused;
  * every frame runs over it slows only by the overrun. PORT_PACING=0 waits
  * for the display after every frame.
  *
- * PORT_PACING=2 (EXP-0087) steps ahead instead: every frame is handed over
+ * PORT_PACING=2 (EXP-0087, the default since then) steps ahead instead: every frame is handed over
  * and the next frame's 68000 step starts at once, without waiting for the
  * display. Its conversion then waits until the frame before it has been
  * committed at its VBlank (saturn_video_present), so the single set of
@@ -223,7 +225,7 @@ static volatile bool s_intback_paused;
  * none dropped, and the game slows only when frames are slow on average.
  */
 #ifndef PORT_PACING
-#define PORT_PACING 1
+#define PORT_PACING 2
 #endif
 
 enum { REFRESH_TICKS = 3507, PACE_SLACK_TICKS = 150, PACE_MAX_DEBT = 6 };

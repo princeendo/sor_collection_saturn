@@ -137,6 +137,11 @@ internal backup RAM for [emulator runs](mednafen.md#route-benchmark-runs),
 `BENCH_PACED=1` runs the route with frame pacing instead of waiting for
 the display after every frame, and `BENCH_VERIFY=1` digests each frame's
 video output ([EXP-0025](../research/experiments/EXP-0025/README.md)).
+Frame pacing steps ahead by default: the next frame's step starts as
+soon as a frame is handed over, and every frame is shown
+([EXP-0087](../research/experiments/EXP-0087/README.md)). `PACING=1`
+builds the earlier pacing, which waits for the display after a frame in
+time and drops frames to catch up ([EXP-0027](../research/experiments/EXP-0027/README.md));
 `PACING=0` builds the playable image without frame pacing.
 
 `BENCH_SAMPLE=1` adds a sampling profiler to the route benchmark
