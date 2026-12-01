@@ -1022,3 +1022,18 @@ new frame and 10,256 frames are never shown. Starting the next step at once
 after each hand-over (`PACING=2`) leaves 1,886 repeated refreshes and shows
 every frame, at 0.5% of game speed. See
 [EXP-0087](../research/experiments/EXP-0087/README.md).
+
+## D-079 — The whole-game route's worst slowdown was three 68000 paths still translated
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache). After
+step-ahead pacing, half the refreshes lost on the `air` route came from a
+few stretches, and sampling them named two background line-scroll handlers
+of `$003162` (`$0032D6`, `$003354`) and the object pass `$020BDC`, which
+handed itself back whenever a large object linked a small one. With the
+handlers native, the heaviest stretch's step fell from 3,492 to 3,139 ticks
+a frame (lost refreshes 490 → 178); with the pass also drawing linked
+sprites, the worst stage area's lost refreshes per 1,000 frames fell from
+104 to 52, and the next from 23.6 to 5.1. A long native call takes a
+pending interrupt after it in transfer timing, so the pass change moves the
+bot route onto another valid path (from frame 20,760). See
+[EXP-0088](../research/experiments/EXP-0088/README.md).

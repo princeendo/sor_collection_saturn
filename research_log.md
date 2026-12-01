@@ -1120,3 +1120,18 @@ measured: Stage 1 repeated refreshes 1,979 → 404, skipped 1,712 → 0, lost
 checks pass; screenshots match the control.
 Step-ahead made the default (`PORT_PACING=2`); default Stage 1 bench BIN
 equals the measured `37bb6cac…`; playable build compiles.
+
+## 2026-12-01 Natives for the slowest stretches (EXP-0088)
+
+Lost refreshes after EXP-0087 bucketed: five 2,000-frame stretches hold 54%.
+Sampled images per stretch: handlers `$003354` (`rgn_10` 5.6%) and
+`$0032D6` (`rgn_9` 5.1%), the object pass run translated in the 132k
+stretch (its entry decline on positive `+$1F`). Interpreter-only host trace
+diverges from the route (discarded); step histogram: ~2.5 interpreted
+instructions a frame. Natives written; 15 forced replays of `$003162`, four
+of `$020BDC` (native and forced), break test caught; parity exact (36
+excused, as EXP-0076), bulk, transfer, three whole-game routes; pytest 316.
+Mednafen `air`: handlers alone 1,892 → 1,417 lost, work RAM `A26E02BF`
+unchanged; with the pass 1,437 lost, new path `96DE5DCE` (host agrees),
+diverging at frame 20,760; per-area rates: sway area 103.9 → 52.0 per
+1,000 frames, `0004/000A` 23.6 → 5.1.

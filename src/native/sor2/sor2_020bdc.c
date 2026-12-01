@@ -18,7 +18,8 @@
  *     large objects in that order, back to front from $FFFCFA: an entry is
  *     an object offset (+$24, from $FFEF00). An object whose byte +$1F is
  *     positive names a small object at $FFFA00 + 32 * that byte, drawn right
- *     after it (a path that never ran on the route: see below);
+ *     after it, and that object's +$1F the next, until one is not positive
+ *     (EXP-0088: the whole-game `air` route runs it around frame 132,000);
  *  5. the sprites of the 13 small objects at $FFFA60 whose +$1F is zero;
  *  6. the marker sprite (021DD8) of the 8 large objects, forwards from
  *     $FFEF00 when bit 0 of the frame counter $FFFC11 is clear, else
@@ -27,13 +28,12 @@
  *
  * $01101A tests bit 0 of the object's +$32 and returns when it is clear;
  * when it is set (a linked object, EXP-0057's route to Jack) the native
- * $01101A is called as C (EXP-0058). When an object of the draw order has
- * a positive +$1F (step 4; never on the routes), the pass hands itself
- * back to the 68000 code at its entry, before anything changes
- * (nat_decline): nothing in the pass before that point writes +$1F. (The
- * paths that run them as 68000 code from inside the pass, $01101A by
- * nat_call and the rest from $020CA6 by nat_tail, are kept for SOR2_FORCE,
- * which replays them at equivalent points.)
+ * $01101A is called as C (EXP-0058). Until EXP-0088 the pass handed itself
+ * back at entry when an object of the draw order had a positive +$1F; it
+ * now draws the linked objects itself. (The paths that run them as 68000
+ * code from inside the pass, $01101A by nat_call and the rest from $020CA6
+ * by nat_tail, are kept for SOR2_FORCE, which replays them at equivalent
+ * points.)
  *
  * Needs: A7 in work RAM; otherwise the CPU faults.
  *
@@ -161,11 +161,11 @@ static void draw_large(m68k_t *cpu, uint8_t *ram, uint32_t *total, bool *done) {
         const uint32_t obj = LARGE + nat_sx16(offset) - 0x24u;
         cpu->a[5] = obj;
         cycles += 10u + 8u + 12u + CALL + sor2_020d0e_build_sprites(cpu) + 12u;
-        const uint8_t child = nat_ram_r8(ram, obj + 0x1Fu);
+        uint8_t child = nat_ram_r8(ram, obj + 0x1Fu);
         cpu->d[0] = nat_with_b(cpu->d[0], child);
         move_ccr(cpu, nat_ccr_nz8(child));
-        const bool positive = child != 0u && (child & 0x80u) == 0u;
-        if (positive || SOR2_FORCE) {
+        if (SOR2_FORCE) {
+            const bool positive = child != 0u && (child & 0x80u) == 0u;
             cpu->a[4] = entry;
             cpu->d[6] = nat_with_w(cpu->d[6], count);
             cycles += positive ? 8u : 10u; /* BLE not taken or taken */
@@ -174,29 +174,30 @@ static void draw_large(m68k_t *cpu, uint8_t *ram, uint32_t *total, bool *done) {
             *total = cycles;
             return;
         }
+        /*
+         * The linked small objects (EXP-0088): while +$1F is positive, the
+         * small object it names is drawn and its own +$1F read: BLE not
+         * taken, EXT.W D0, LSL.W #5,D0, LEA $FA00.W,A5, LEA 0(A5,D0.W),A5,
+         * BSR $020D0E, BRA, MOVE.B $1F(A5),D0. LSL.W of a positive byte
+         * shifts out a zero: X and C clear.
+         */
+        while (child != 0u && (child & 0x80u) == 0u) {
+            const uint16_t shifted = (uint16_t)(child << 5);
+            cpu->d[0] = nat_with_w(cpu->d[0], shifted);
+            nat_set_ccr(cpu, nat_ccr_nz16(shifted));
+            const uint32_t small = SMALL + shifted;
+            cpu->a[5] = small;
+            cycles += 8u + 4u + 16u + 8u + 12u + CALL + sor2_020d0e_build_sprites(cpu) + 10u + 12u;
+            child = nat_ram_r8(ram, small + 0x1Fu);
+            cpu->d[0] = nat_with_b(cpu->d[0], child);
+            move_ccr(cpu, nat_ccr_nz8(child));
+        }
         cycles += 10u + 10u; /* BLE, DBF */
         if (count-- == 0u) break;
     }
     cpu->a[4] = entry;
     cpu->d[6] = nat_with_w(cpu->d[6], 0xFFFFu);
     *total = cycles + 4u; /* the last DBF falls through: 14 */
-}
-
-/* Would the pass reach a positive +$1F (step 4)? */
-static bool never_ran_path(const uint8_t *ram) {
-    for (uint32_t obj = LARGE; obj < LARGE + 8u * 0x100u; obj += 0x100u) {
-        const uint8_t child = nat_ram_r8(ram, obj + 0x1Fu);
-        if (child != 0u && (child & 0x80u) == 0u) {
-            return true;
-        }
-    }
-    for (uint32_t obj = MEDIUM; obj < MEDIUM + 6u * 0x80u; obj += 0x80u) {
-        const uint8_t child = nat_ram_r8(ram, obj + 0x1Fu);
-        if (child != 0u && (child & 0x80u) == 0u) {
-            return true;
-        }
-    }
-    return false;
 }
 
 /* Step 5: the small objects whose +$1F is zero. Returns the cycles. */
@@ -227,9 +228,6 @@ uint32_t sor2_020bdc_object_pass(m68k_t *cpu) {
         return nat_fault(cpu);
     }
     const uint8_t on = nat_ram_r8(ram, OBJECTS_ON);
-    if (on != 0u && !SOR2_FORCE && never_ran_path(ram)) {
-        return nat_decline(cpu, ENTRY);
-    }
     nat_ram_w8(ram, PASS_RUNNING, 0xFFu);
     move_ccr(cpu, nat_ccr_nz8(on));
     if (on == 0u) {

@@ -474,3 +474,14 @@ and input can show a frame later. Same guest runs. A replay tool
 Step-ahead is now the default pacing (`PACING=1` builds the earlier one);
 bench figures from here on use it, so compare against EXP-0087's `PACING=2`
 runs rather than earlier routes' refresh counts.
+
+[EXP-0088](research/experiments/EXP-0088/README.md) samples the stretches
+of the whole-game `air` route that lose most refreshes and makes their 68000
+code native: the line-scroll handlers at `$0032D6` and `$003354` (inside the
+`$003162` native) and the object pass's linked-sprite path (`$020BDC` no
+longer hands the pass back). Replays are exact and parity passes on every
+route. Lost refreshes fall from 1,892 to 1,437 (272 at boot); per stage
+area the worst falls from 104 to 52 per 1,000 frames. The pass change takes
+an interrupt later in transfer timing, so the route plays a different valid
+path from frame 20,760; bench images now take their checks from
+`local/exp88/prep-air`. Next: the sway area's line-scroll conversion.
