@@ -986,4 +986,6 @@ external accesses are slower than Mednafen models (`WR32 HI` 6.71 against
 the master's 3.81, `MIX NORM` +32%), and a handoff costs 326 cycles. So
 Mednafen's dual-CPU penalty is real, D-073 holds on hardware, and no slave
 job in the current port can repay the ~294 step ticks a frame of enabling
-the slave. See [EXP-0082](../research/experiments/EXP-0082/README.md).
+the slave. On the game the console charges more: Stage 1 with the slave
+idle (`SOR2-S1-B`) runs +317.4 step ticks a frame (+13.2%) over the slave
+stopped, against Mednafen's +272.7 (+11.5%). See [EXP-0082](../research/experiments/EXP-0082/README.md).

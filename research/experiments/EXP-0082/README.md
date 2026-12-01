@@ -4,8 +4,9 @@
 the console 2026-11-30 (Confirmed, Saturn hardware): a running slave costs
 the master at least as much as Mednafen charges, idle or asleep, and the
 slave's own memory accesses are slower still. `SOR2-S1-A` (slave stopped)
-run on the console: the same results as Mednafen, 2.1% slower. B, C and E
-not run.**
+run on the console: the same results as Mednafen, 2.1% slower.
+`SOR2-S1-B` (slave idle) run: B − A +317.4 step ticks a frame (+13.2%;
+Mednafen +272.7, +11.5%). C and E not needed.**
 
 ## Question
 
@@ -224,8 +225,44 @@ cache (`local/exp82/raw/s1-A.jJavDJ/report.png`):
 
 Mednafen full cache predicts this console to 2% on the game, as on the
 HW-COST rows, so its B − A (+271.9 step ticks a frame, +11.5%) is the
-expected console figure, or a little more given `HW-DUAL`. The B disc would
-measure it directly.
+expected console figure, or a little more given `HW-DUAL`. The B disc
+measures it directly (next section).
+
+### Stage 1, slave idle (`SOR2-S1-B`)
+
+One cold boot with the 4 MiB RAM cartridge, 2026-11-30, after A on the same
+console; photograph `build/hardware-sor2-f2d3ec0/photos/SOR2-S1-B.jpg`
+(SHA-256 `55da405d…1148a8`, untracked). Against the same disc in Mednafen
+full cache (`local/exp82/raw/s1-B.Vh52Q1/report.png`):
+
+| Window frames | Console step / max / conv / VB | Mednafen step / max / conv / VB | Console B − A step |
+| ---: | --- | --- | ---: |
+| 1,860 | 2,471 / 24,084 / 78 / 2,170 | 2,402 / 23,980 / 72 / 2,156 | +252 |
+| 1,440 | 2,721 / 5,593 / 213 / 1,469 | 2,629 / 5,349 / 204 / 1,457 | +319 |
+| 1,920 | 2,917 / 5,351 / 266 / 1,939 | 2,809 / 5,157 / 258 / 1,928 | +342 |
+| 1,380 | 2,857 / 5,482 / 257 / 1,388 | 2,760 / 5,404 / 255 / 1,380 | +338 |
+| 5,340 | 2,722 / 5,660 / 212 / 5,340 | 2,624 / 5,436 / 201 / 5,340 | +316 |
+| 2,220 | 2,822 / 15,015 / 229 / 2,234 | 2,719 / 15,150 / 218 / 2,224 | +333 |
+| 4,380 | 2,683 / 5,518 / 199 / 4,405 | 2,590 / 5,425 / 192 / 4,386 | +317 |
+| 2,640 | 2,724 / 25,656 / 220 / 2,726 | 2,630 / 25,216 / 207 / 2,687 | +324 |
+
+- Same guest run as A and as Mednafen: `INSNS 118256233 CYC 2711060901`,
+  `WRAM 09530CF6 DONE`, `VDP2 MAPS 71299693`, `TILES BAD 0`, `VFIN
+  0FE16BAD`, `CHECKS 2118 ALL OK`, `SLV BS J0/14336 W0` (Mednafen 14,339).
+- Step 2,729.0 ticks a frame against Mednafen's 2,634.2 (+3.6%, every
+  window +2.9–3.8%), conversion 208.2 against 199.2; 21,671 VBlanks
+  against 21,558.
+- **Console B − A: +317.4 step ticks a frame (+13.2%), +19.9 conversion
+  (+10.6%), 211 more refreshes lost.** Mednafen on the same discs: +272.7
+  (+11.5%), +15.0, 114. The console charges the idle slave 16% more than
+  Mednafen, as `HW-DUAL` predicted.
+- Other rows: `CONV 19126 DISP 18657 XVB 904` (Mednafen 19,203, 18,736,
+  841), `V1 BUSY 2004` (1,075), `SOUND 5351/2` (5,351/1), `DQ 6B/6B`
+  (6B/6B), `DAC JUMP +499 -59 UNDER 185` (+370, −50, 180), `STACK 1672`
+  (1,648).
+- Heard on the console: audio tearing (as in A, the open DAC steering jumps
+  of EXP-0065) and some stutter, which fits B's extra lost refreshes; the
+  forward DAC jumps roughly double from A (+233 to +499).
 
 ### Decision
 
@@ -237,8 +274,10 @@ that the pipelined split would move, and the slave would run that
 conversion's stores (VDP2 and High WRAM) at half to two thirds of the
 master's speed. No slave job in the current port can pay. A job could pay
 only if it saves the master well over 300 ticks a frame and runs almost
-entirely from the slave's cache. The Stage 1 A/B/C/E discs still give the
-direct B − A on the game.
+entirely from the slave's cache. The Stage 1 discs confirm it on the game:
+an idle slave costs the master +317 step ticks a frame on the console
+(+13.2%), so that bar is closer to 350. C (the sprite-list split, already
+a loss in Mednafen) and E (handoffs, measured by `HW-DUAL`) were not run.
 
 ## What the console decides
 

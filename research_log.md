@@ -1079,3 +1079,9 @@ EXP-0082 images copied (hashes checked).
 maps, `VFIN` and 2,118 checks as Mednafen; step 2,411.7 ticks a frame
 against 2,361.5 (+2.1%, every window +1.7–2.3%), 21,460 VBlanks against
 21,444. Mednafen full cache predicts the console to 2% on the game.
+
+`SOR2-S1-B` on the console (slave idle): same guest run and checks; step
+2,729.0 ticks a frame (Mednafen 2,634.2, +3.6%). Console B − A +317.4 step
+ticks a frame (+13.2%), 211 more refreshes lost; Mednafen +272.7 (+11.5%),
+114. Audio tearing (known, EXP-0065) and some stutter heard. C and E not
+run; EXP-0082 closed.
