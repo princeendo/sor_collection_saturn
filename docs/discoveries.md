@@ -1001,3 +1001,13 @@ VDP emulation and the video conversion are the port's own code, and Yaul's
 slave start leaves the slave's bus state controller as the BIOS sets it. So
 the SDK is not what limits the port's speed. See
 [EXP-0084](../research/experiments/EXP-0084/README.md).
+
+## D-077 — Half the SH-2 cache costs the port more than on-chip RAM can save
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache). On the second
+game's Stage 1 route, two-way cache mode (2 KiB of cache) makes the 68000
+step 398.8 ticks a frame slower (+16.8%). Moving the emulated CPU's state
+into the 2 KiB of on-chip RAM that mode frees wins back 167.5, so the
+68000 state's write-through stores cost about 170 ticks a frame, but the
+port stays 9.8% slower than with the full cache. See
+[EXP-0085](../research/experiments/EXP-0085/README.md).

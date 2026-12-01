@@ -1096,3 +1096,11 @@ VBlank-in work 15.3; step 2,372.2, conversion 187.2. `HW-BSC` built and run
 in Mednafen: slave `MCR 0070`, `RTCSR 0000` (refresh already off, as the
 BIOS leaves it), refresh off changes nothing, standby equals `SSHOFF`. Disc
 staged in `build/hardware-exp84/HW-BSC` for the console.
+
+## 2026-11-30 CPU state in on-chip RAM (EXP-0085)
+
+`CPU_ONCHIP=1`: two-way cache, `m68k_t` at `0xC0000000`. Stage 1 route,
+Mednafen full cache, step a frame: control 2,369.1, two-way alone 2,767.9
+(+398.8), two-way with the state in on-chip RAM 2,600.4 (+231.3, +9.8%).
+Same guest state in all three. Closed; `MD_CPU` kept (no change by
+default, BIN identical).

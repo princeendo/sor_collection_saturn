@@ -77,7 +77,7 @@ measure(uint8_t *buffer)
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(system, buffer, vram, rom_payload,
         (uint32_t)(rom_payload_end - rom_payload), false);
-    m68k_set_aot(&system->cpu, m68k_aot_run);
+    m68k_set_aot(MD_CPU(system), m68k_aot_run);
     vdp1_sync_wait();
     saturn_video_init();
 
@@ -104,12 +104,12 @@ measure(uint8_t *buffer)
     }
 
     sample.vblanks = vblanks - vblank_start;
-    sample.cycles = (uint32_t)system->cpu.cycles;
-    sample.instructions = (uint32_t)system->cpu.instructions;
+    sample.cycles = (uint32_t)MD_CPU(system)->cycles;
+    sample.instructions = (uint32_t)MD_CPU(system)->instructions;
     sample.dma_bytes = (uint32_t)system->vdp.dma_bytes_total;
     sample.digest = hash_bytes(UINT32_C(2166136261), buffer, MD_WRAM_SIZE);
     sample.digest = hash_bytes(sample.digest, system->vdp.vram, MD_VRAM_SIZE);
-    sample.faulted = system->cpu.faulted;
+    sample.faulted = MD_CPU(system)->faulted;
     return sample;
 }
 

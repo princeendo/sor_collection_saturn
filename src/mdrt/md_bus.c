@@ -19,7 +19,7 @@ static uint8_t md_irq_level(const md_system_t *sys) {
 }
 
 static void md_bus_sync_irq(md_system_t *sys) {
-    m68k_set_irq(&sys->cpu, md_irq_level(sys));
+    m68k_set_irq(MD_CPU(sys), md_irq_level(sys));
 }
 
 /* A register 0/1 write that changes a pending interrupt's enable bit. */
@@ -27,20 +27,20 @@ static void md_bus_irq_enable_changed(md_system_t *sys, uint8_t old_r0, uint8_t 
     const uint8_t *reg = sys->vdp.reg;
     if (((old_r0 ^ reg[0]) & 0x10u) != 0u && sys->vdp.hint_pending) {
         if ((reg[1] & 0x20u) && sys->vdp.vint_pending) {
-            m68k_set_irq(&sys->cpu, 6u);
+            m68k_set_irq(MD_CPU(sys), 6u);
         } else if (reg[0] & 0x10u) {
-            m68k_set_irq_delayed(&sys->cpu, 4u);
+            m68k_set_irq_delayed(MD_CPU(sys), 4u);
         } else {
-            m68k_set_irq(&sys->cpu, 0u);
+            m68k_set_irq(MD_CPU(sys), 0u);
         }
     }
     if (((old_r1 ^ reg[1]) & 0x20u) != 0u && sys->vdp.vint_pending) {
         if (reg[1] & 0x20u) {
-            m68k_set_irq_delayed(&sys->cpu, 6u);
+            m68k_set_irq_delayed(MD_CPU(sys), 6u);
         } else if ((reg[0] & 0x10u) && sys->vdp.hint_pending) {
-            m68k_set_irq(&sys->cpu, 4u);
+            m68k_set_irq(MD_CPU(sys), 4u);
         } else {
-            m68k_set_irq(&sys->cpu, 0u);
+            m68k_set_irq(MD_CPU(sys), 0u);
         }
     }
 }
@@ -69,7 +69,7 @@ enum {
  */
 static void md_z80_bus_wait(md_system_t *sys) {
     if (sys->z80_busreq && !sys->z80_reset) {
-        m68k_add_wait(&sys->cpu, 1u);
+        m68k_add_wait(MD_CPU(sys), 1u);
     }
 }
 
@@ -81,7 +81,7 @@ static inline int32_t md_mclk_at(const md_system_t *sys, uint64_t cycles) {
 }
 
 static inline int32_t md_frame_mclk(const md_system_t *sys) {
-    return md_mclk_at(sys, m68k_now(&sys->cpu));
+    return md_mclk_at(sys, m68k_now(MD_CPU(sys)));
 }
 
 /* Frame line index (0 = line 224) containing the current time. */
@@ -464,7 +464,7 @@ static void md_cpu_wait_until(md_system_t *sys, int32_t end_mclk) {
     uint32_t steps = (uint32_t)(rel + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU;
     uint64_t cycles = sys->cycle_base + steps;
     int32_t shift = (int32_t)steps * MD_MCLK_PER_CPU - rel;
-    m68k_halt_until(&sys->cpu, cycles, (uint32_t)shift);
+    m68k_halt_until(MD_CPU(sys), cycles, (uint32_t)shift);
     sys->mclk_base -= shift;
     md_vblank_end_update(sys);
 }
@@ -509,9 +509,9 @@ static void md_dma_update(md_system_t *sys, int32_t cycles, bool fill_start) {
 /* DMA progress at a line start, outside any instruction: apply a halt at once. */
 static void md_dma_line_update(md_system_t *sys, int32_t cycles) {
     md_dma_update(sys, cycles, false);
-    sys->cpu.cycles += sys->cpu.io_cycles;
-    sys->cpu.io_cycles = 0u;
-    sys->cpu.io_halt_cycles = 0u;
+    MD_CPU(sys)->cycles += MD_CPU(sys)->io_cycles;
+    MD_CPU(sys)->io_cycles = 0u;
+    MD_CPU(sys)->io_halt_cycles = 0u;
 }
 
 /*
@@ -573,7 +573,7 @@ static void md_fifo_write_active(md_system_t *sys) {
  * deliberate difference from the Mega Drive that the exact mode keeps.
  */
 static inline bool md_fifo_untimed(const md_system_t *sys) {
-    return M68K_TIMING_OF(&sys->cpu) != M68K_TIMING_EXACT;
+    return M68K_TIMING_OF(MD_CPU(sys)) != M68K_TIMING_EXACT;
 }
 
 static inline void md_fifo_write(md_system_t *sys) {
@@ -853,7 +853,7 @@ static uint32_t md_bus_irq_wait(void *ctx, uint64_t at) {
  * exception and align the first bus refresh to the 128-cycle grid.
  */
 static void md_power_on_timing(md_system_t *sys) {
-    sys->cycle_base = sys->cpu.cycles;
+    sys->cycle_base = MD_CPU(sys)->cycles;
     sys->mclk_base = MD_POWER_ON_MCLK;
     md_vblank_end_update(sys);
     sys->line_mclk0 = 0;
@@ -868,10 +868,10 @@ static void md_power_on_timing(md_system_t *sys) {
     sys->fifo_idx = 0u;
     sys->ym_busy_mclk = 0;
     md_dac_init(&sys->dac);
-    sys->cpu.cycles += MD_RESET_CYCLES;
+    MD_CPU(sys)->cycles += MD_RESET_CYCLES;
     const int32_t grid = MD_REFRESH_PERIOD * MD_MCLK_PER_CPU;
     int32_t refresh_mclk = ((int32_t)md_frame_mclk(sys) / grid) * grid + grid;
-    sys->cpu.refresh_at = sys->cycle_base +
+    MD_CPU(sys)->refresh_at = sys->cycle_base +
         (uint32_t)((refresh_mclk - sys->mclk_base) / MD_MCLK_PER_CPU);
 }
 
@@ -909,17 +909,17 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
     bus.fast_wram = sys->wram;
     bus.fast_md = sys;
 
-    m68k_init(&sys->cpu, &bus);
-    sys->cpu.refresh_period = MD_REFRESH_PERIOD;
-    sys->cpu.irq_on_run_only = true;
-    sys->cpu.subcycle_units = MD_MCLK_PER_CPU;
-    m68k_reset(&sys->cpu);
+    m68k_init(MD_CPU(sys), &bus);
+    MD_CPU(sys)->refresh_period = MD_REFRESH_PERIOD;
+    MD_CPU(sys)->irq_on_run_only = true;
+    MD_CPU(sys)->subcycle_units = MD_MCLK_PER_CPU;
+    m68k_reset(MD_CPU(sys));
     md_power_on_timing(sys);
 }
 
 void md_system_set_timing(md_system_t *sys, m68k_timing_t mode) {
     /* A relaxed mode also clears the refresh period md_system_init set. */
-    m68k_set_timing(&sys->cpu, mode);
+    m68k_set_timing(MD_CPU(sys), mode);
 }
 
 void md_system_reset(md_system_t *sys) {
@@ -936,7 +936,7 @@ void md_system_reset(md_system_t *sys) {
     sys->ym_writes = 0u;
     sys->psg_writes = 0u;
     md_vdp_reset(&sys->vdp);
-    m68k_reset(&sys->cpu);
+    m68k_reset(MD_CPU(sys));
     md_power_on_timing(sys);
 }
 
@@ -950,7 +950,7 @@ void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask) {
 static void md_run_to(md_system_t *sys, int32_t target) {
     int32_t now = md_frame_mclk(sys);
     if (now < target) {
-        m68k_run(&sys->cpu, (uint32_t)(target - now + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU);
+        m68k_run(MD_CPU(sys), (uint32_t)(target - now + MD_MCLK_PER_CPU - 1) / MD_MCLK_PER_CPU);
     }
 }
 
@@ -1067,7 +1067,7 @@ static void md_catch_up_lines(md_system_t *sys) {
 
 static void md_merge_break(md_system_t *sys) {
     if (sys->lazy_lines) {
-        sys->cpu.run_break = true;
+        MD_CPU(sys)->run_break = true;
     }
 }
 
@@ -1149,7 +1149,7 @@ static void md_system_step_frame_inner(md_system_t *sys) {
         md_run_to(sys, (int32_t)end * MD_MCLK_PER_LINE);
         md_catch_up_lines(sys);
         sys->lazy_lines = false;
-        if (!sys->cpu.run_break) {
+        if (!MD_CPU(sys)->run_break) {
             k = end;
             continue;
         }
@@ -1158,18 +1158,18 @@ static void md_system_step_frame_inner(md_system_t *sys) {
          * without the interrupt sample a new line would take, then go on
          * line by line.
          */
-        sys->cpu.run_break = false;
+        MD_CPU(sys)->run_break = false;
         uint16_t cur = sys->lines_done;
         sys->line_mclk0 = (int32_t)cur * MD_MCLK_PER_LINE;
         vdp->scanline = (uint16_t)((MD_ACTIVE_LINES + cur) % MD_LINES_PER_FRAME);
-        sys->cpu.skip_entry_sample = true;
+        MD_CPU(sys)->skip_entry_sample = true;
         md_run_to(sys, (int32_t)(cur + 1u) * MD_MCLK_PER_LINE);
-        sys->cpu.skip_entry_sample = false;
+        MD_CPU(sys)->skip_entry_sample = false;
         k = (uint16_t)(cur + 1u);
     }
 
     /* Rebase so frame time stays small: same instant, next frame's origin. */
-    uint64_t now_cycles = m68k_now(&sys->cpu);
+    uint64_t now_cycles = m68k_now(MD_CPU(sys));
     sys->mclk_base = md_mclk_at(sys, now_cycles) - MD_LINES_PER_FRAME * MD_MCLK_PER_LINE;
     sys->cycle_base = now_cycles;
     md_vblank_end_update(sys);

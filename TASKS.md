@@ -442,3 +442,12 @@ registers and times the master with the slave's refresh off and with the
 slave in software standby; in Mednafen the slave's refresh is already off
 and standby costs nothing. Next: the console run of `HW-BSC`
 (`build/hardware-exp84/HW-BSC`).
+
+[EXP-0085](research/experiments/EXP-0085/README.md) puts the emulated
+CPU's state (416 bytes) in the SH-2's on-chip RAM, which two-way cache mode
+frees (`CPU_ONCHIP=1`; `MD_CPU(sys)` in `md_bus.h`, default build
+byte-identical). On the Stage 1 route in Mednafen the stores it saves are
+worth 167.5 step ticks a frame, but halving the cache costs 398.8, so the
+port runs 231.3 ticks a frame (9.8%) slower. Closed. The 68000 state's
+stores (about 170 ticks a frame) bound what holding 68000 registers in SH-2
+registers could save on stores alone; cache capacity is worth about 400.

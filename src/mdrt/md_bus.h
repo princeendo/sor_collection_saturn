@@ -26,8 +26,16 @@ enum { MD_WRAM_SIZE = 0x10000 };
  * sample request posted to the Z80 driver (EXP-0033). */
 enum { MD_SOUND_PSG = 4, MD_SOUND_DAC_REQUEST = 6 };
 
+/*
+ * The emulated CPU's state. A build that defines MD_CPU_ADDR (the Saturn
+ * port's CPU_ONCHIP=1, EXP-0085) keeps it at that fixed address instead,
+ * the master SH-2's on-chip RAM, so it has no member here; code reaches it
+ * through MD_CPU(sys) either way.
+ */
 typedef struct md_system_t {
+#ifndef MD_CPU_ADDR
     m68k_t cpu;
+#endif
     md_vdp_t vdp;
     const uint8_t *rom;
     uint32_t rom_size;
@@ -90,6 +98,12 @@ typedef struct md_system_t {
     /* Z80 DAC sample driver model (EXP-0021). */
     md_dac_t dac;
 } md_system_t;
+
+#ifdef MD_CPU_ADDR
+#define MD_CPU(sys) ((void)(sys), (m68k_t *)(MD_CPU_ADDR))
+#else
+#define MD_CPU(sys) (&(sys)->cpu)
+#endif
 
 /* The caller supplies writable WRAM and VRAM that remain valid for the system's lifetime. */
 void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],

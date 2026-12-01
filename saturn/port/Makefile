@@ -51,6 +51,11 @@ endif
 ifeq ($(BENCH_PACED),1)
 SH_CFLAGS += -DBENCH_PACED
 endif
+# EXP-0085: the emulated CPU's state in the master's on-chip RAM (two-way
+# cache mode: ways 0 and 1 become 2 KiB of RAM at 0xC0000000).
+ifeq ($(CPU_ONCHIP),1)
+SH_CFLAGS += -DPORT_CPU_ONCHIP -DMD_CPU_ADDR=0xC0000000UL
+endif
 # EXP-0084: time each SCU interrupt handler for the report.
 ifeq ($(BENCH_IRQ_TIME),1)
 SH_CFLAGS += -DBENCH_IRQ_TIME

@@ -138,6 +138,8 @@ printf 'Build directory: %s\n' "$output_dir"
 # FRT/128 ticks (verification only).
 # BENCH_IRQ_TIME=1 times each SCU interrupt handler and prints the totals on
 # the report (EXP-0084).
+# CPU_ONCHIP=1 runs the master SH-2's cache in two-way mode and keeps the
+# emulated CPU's state in the 2 KiB of on-chip RAM it frees (EXP-0085).
 # BENCH_CCR=0..3 runs the route under one cache control register setting,
 # BENCH_CCR_MATRIX=1 under all four in turn (EXP-0035, cache.md).
 # BENCH_SAMPLE=1 adds the sampling profiler (EXP-0035). Its function map is
@@ -387,6 +389,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
     --env BENCH_IRQ_TIME="${BENCH_IRQ_TIME:-0}" \
+    --env CPU_ONCHIP="${CPU_ONCHIP:-0}" \
     --env SOUND="${SOUND:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_FRAMES="${BENCH_FRAMES:-0}" --env VRAM_HIGH="$vram_high" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \

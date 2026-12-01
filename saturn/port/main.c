@@ -159,6 +159,12 @@ static volatile uint16_t g_vblank_frt;
 #if !defined(PORT_BENCH)
 #error "BENCH_CCR and BENCH_CCR_MATRIX need PORT_BENCH"
 #endif
+#if defined(PORT_CPU_ONCHIP) && (defined(BENCH_CCR) || defined(BENCH_CCR_MATRIX))
+#error "CPU_ONCHIP sets the cache mode itself: drop BENCH_CCR and BENCH_CCR_MATRIX"
+#endif
+#ifdef PORT_CPU_ONCHIP
+_Static_assert(sizeof(m68k_t) <= 2048u, "the CPU state must fit the 2 KiB of on-chip RAM");
+#endif
 #if defined(BENCH_CCR) && defined(BENCH_CCR_MATRIX)
 #error "BENCH_CCR and BENCH_CCR_MATRIX are exclusive"
 #endif
@@ -1110,7 +1116,7 @@ bench_route(md_system_t *sys, bench_result_t *res)
                 sampler_stop();
             }
 #endif
-            if (sys->cpu.faulted) {
+            if (MD_CPU(sys)->faulted) {
                 break;
             }
         }
@@ -1289,7 +1295,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
     const uint32_t video_digest = saturn_video_digest();
     const uint32_t tile_mismatches = saturn_video_tile_mismatches(&sys->vdp);
 #ifdef BENCH_DUMP
-    const uint32_t totals[6] = { (uint32_t)sys->cpu.instructions, (uint32_t)sys->cpu.cycles,
+    const uint32_t totals[6] = { (uint32_t)MD_CPU(sys)->instructions, (uint32_t)MD_CPU(sys)->cycles,
         digest, video_digest, tile_mismatches, video_seq };
     bench_dump_write(frame < (unsigned)BENCH_DUMP_FRAMES ? frame : (unsigned)BENCH_DUMP_FRAMES,
         totals);
@@ -1353,7 +1359,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
      * the entry address's low five digits and ticks per frame (EXP-0050).
      */
     {
-        const m68k_t *cpu = &sys->cpu;
+        const m68k_t *cpu = MD_CPU(sys);
         const uint32_t n = cpu->native_count < MDRT_PROF_NATIVES
             ? cpu->native_count : (uint32_t)MDRT_PROF_NATIVES;
         uint64_t shown = 0u; /* bit i: entry i printed */
@@ -1379,7 +1385,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #if defined(MDRT_PROFILE) || defined(BENCH_SAMPLE)
     /* One line: the profile fills the screen. */
     dbgio_printf("  WRAM %08lX INSNS %lu\n", (unsigned long)bench_hash(UINT32_C(2166136261), wram,
-        MD_WRAM_SIZE), (unsigned long)sys->cpu.instructions);
+        MD_WRAM_SIZE), (unsigned long)MD_CPU(sys)->instructions);
 #elif defined(PORT_GAME_SOR2)
     /*
      * The final frame's sprites are hidden, so lines may be long; the video
@@ -1387,8 +1393,8 @@ bench_report(md_system_t *sys, const bench_result_t *res)
      */
     dbgio_printf("  INSNS %lu CYC %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n"
         "  TILES BAD %lu  " BENCH_VSEQ_TAG " %08lX\n",
-        (unsigned long)sys->cpu.instructions, (unsigned long)sys->cpu.cycles,
-        (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
+        (unsigned long)MD_CPU(sys)->instructions, (unsigned long)MD_CPU(sys)->cycles,
+        (unsigned long)digest, MD_CPU(sys)->faulted ? "FAULT" : "DONE",
         (unsigned long)video_digest, (unsigned long)tile_mismatches,
         (unsigned long)video_seq);
     {
@@ -1407,8 +1413,8 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #else
     dbgio_printf("\n  INSNS %lu\n  CYCLES %lu\n  WRAM %08lX %s\n  VDP2 MAPS %08lX\n"
         "  TILES BAD %lu  " BENCH_VSEQ_TAG " %08lX\n",
-        (unsigned long)sys->cpu.instructions, (unsigned long)sys->cpu.cycles,
-        (unsigned long)digest, sys->cpu.faulted ? "FAULT" : "DONE",
+        (unsigned long)MD_CPU(sys)->instructions, (unsigned long)MD_CPU(sys)->cycles,
+        (unsigned long)digest, MD_CPU(sys)->faulted ? "FAULT" : "DONE",
         (unsigned long)video_digest, (unsigned long)tile_mismatches,
         (unsigned long)video_seq);
 #endif
@@ -1576,9 +1582,9 @@ bench_matrix_reset(md_system_t *sys)
     md_system_init(sys, sys->wram, sys->vdp.vram, sys->rom, sys->rom_size, japan_mode);
     md_system_set_timing(sys, (m68k_timing_t)MDRT_TIMING);
 #if MDRT_TIMING == 2
-    m68k_set_test_points(&sys->cpu, mdrt_test_points, mdrt_test_point_count);
+    m68k_set_test_points(MD_CPU(sys), mdrt_test_points, mdrt_test_point_count);
 #endif
-    m68k_set_aot(&sys->cpu, m68k_aot_run);
+    m68k_set_aot(MD_CPU(sys), m68k_aot_run);
 #if PORT_SOUND
     saturn_sound_connect(sys);
 #endif
@@ -1646,7 +1652,7 @@ bench_run(md_system_t *sys)
         bench_ccr_set(c);
         bench_route(sys, &res[c]);
         bench_ccr_set(CCR_NORMAL);
-        res[c].insns = (uint32_t)sys->cpu.instructions;
+        res[c].insns = (uint32_t)MD_CPU(sys)->instructions;
     }
     s_stack_used = bench_stack_used();
     bench_matrix_report(res);
@@ -1863,9 +1869,9 @@ play_fault_report(const md_system_t *sys)
     vdp2_tvmd_display_set();
     dbgio_printf("\x1B[H\x1B[2J\n  GUEST CPU FAULT\n  PC %06lX OP %04X SR %04X\n"
         "  FRAME %lu\n  A7 %08lX\n  NATIVE %06lX\n",
-        (unsigned long)(sys->cpu.fault_pc & 0xFFFFFFu), (unsigned)sys->cpu.fault_opcode,
-        (unsigned)sys->cpu.sr, (unsigned long)g_perf_frames, (unsigned long)sys->cpu.a[7],
-        (unsigned long)sys->cpu.fault_native);
+        (unsigned long)(MD_CPU(sys)->fault_pc & 0xFFFFFFu), (unsigned)MD_CPU(sys)->fault_opcode,
+        (unsigned)MD_CPU(sys)->sr, (unsigned long)g_perf_frames, (unsigned long)MD_CPU(sys)->a[7],
+        (unsigned long)MD_CPU(sys)->fault_native);
     dbgio_flush();
     for (;;) {
         vdp2_sync();
@@ -1913,6 +1919,22 @@ main(void)
 #endif
 #ifdef PORT_BENCH
     bench_stack_fill(); /* first: the watermark (EXP-0041) */
+#endif
+#ifdef PORT_CPU_ONCHIP
+    {
+        /*
+         * CPU_ONCHIP=1 (EXP-0085): two-way cache mode before anything uses
+         * the emulated CPU, whose state lives in the on-chip RAM it frees
+         * (MD_CPU_ADDR, ways 0 and 1 of the data array): there a store
+         * costs no bus cycle, where High WRAM's write-through costs about
+         * 3.75 (D-059). The cache is halved to 2 KiB.
+         */
+        const uint8_t mask = cpu_intc_mask_get();
+        cpu_intc_mask_set(15);
+        cpu_cache_way_mode_set(CPU_CACHE_MODE_2_WAY);
+        cpu_cache_purge();
+        cpu_intc_mask_set(mask);
+    }
 #endif
     scu_ihr_guard();
 #ifdef PORT_GAME_SOR2
@@ -2005,12 +2027,12 @@ main(void)
     }
     md_system_set_timing(sys, (m68k_timing_t)MDRT_TIMING);
 #if MDRT_TIMING == 2
-    m68k_set_test_points(&sys->cpu, mdrt_test_points, mdrt_test_point_count);
+    m68k_set_test_points(MD_CPU(sys), mdrt_test_points, mdrt_test_point_count);
 #endif
-    m68k_set_aot(&sys->cpu, m68k_aot_run);
+    m68k_set_aot(MD_CPU(sys), m68k_aot_run);
 #ifdef PORT_NATIVES
     /* Code left to the interpreter may call a native entry too (EXP-0047). */
-    m68k_set_natives(&sys->cpu, sor2_natives, sor2_native_count);
+    m68k_set_natives(MD_CPU(sys), sor2_natives, sor2_native_count);
 #endif
 #if PORT_SOUND
     saturn_sound_connect(sys);
@@ -2052,7 +2074,7 @@ main(void)
         g_perf_sync_ticks = (uint16_t)(t2 - t1);
         g_perf_frames++;
 
-        if (sys->cpu.faulted) {
+        if (MD_CPU(sys)->faulted) {
             play_fault_report(sys);
         }
     }
