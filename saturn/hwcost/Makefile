@@ -12,6 +12,10 @@ endif
 ifeq ($(HWCOST_SLAVE_MODES),2)
 SH_SRCS := dual.c rows.c
 endif
+# EXP-0084: HW-BSC, the slave's bus state controller and standby, from bsc.c.
+ifeq ($(HWCOST_SLAVE_MODES),3)
+SH_SRCS := bsc.c rows.c
+endif
 
 IP_VERSION := V1.000
 IP_RELEASE_DATE := 20261126

@@ -1085,3 +1085,14 @@ against 2,361.5 (+2.1%, every window +1.7–2.3%), 21,460 VBlanks against
 ticks a frame (+13.2%), 211 more refreshes lost; Mednafen +272.7 (+11.5%),
 114. Audio tearing (known, EXP-0065) and some stutter heard. C and E not
 run; EXP-0082 closed.
+
+## 2026-11-30 Yaul's share and HW-BSC (EXP-0084)
+
+Yaul's slave start (disassembled from `libyaul.a`) never writes the
+slave's bus state controller. `BENCH_IRQ_TIME=1` on the Stage 1 route
+(Mednafen full cache): Yaul's interrupt handlers 30.7 ticks a frame
+(VBlank-in 8.6, VBlank-out 14.2, SMPC 5.5, others 2.4), the port's own
+VBlank-in work 15.3; step 2,372.2, conversion 187.2. `HW-BSC` built and run
+in Mednafen: slave `MCR 0070`, `RTCSR 0000` (refresh already off, as the
+BIOS leaves it), refresh off changes nothing, standby equals `SSHOFF`. Disc
+staged in `build/hardware-exp84/HW-BSC` for the console.

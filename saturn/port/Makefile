@@ -51,6 +51,10 @@ endif
 ifeq ($(BENCH_PACED),1)
 SH_CFLAGS += -DBENCH_PACED
 endif
+# EXP-0084: time each SCU interrupt handler for the report.
+ifeq ($(BENCH_IRQ_TIME),1)
+SH_CFLAGS += -DBENCH_IRQ_TIME
+endif
 ifeq ($(BENCH_CHECK),1)
 SH_CFLAGS += -DBENCH_CHECK
 endif

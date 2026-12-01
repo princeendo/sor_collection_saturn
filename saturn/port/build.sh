@@ -136,6 +136,8 @@ printf 'Build directory: %s\n' "$output_dir"
 # tools/saturn/slave_mode.py for B and C); use without PORT_SSHOFF and
 # PORT_SLAVE_CACHE. SLAVE_DELAY=N delays every seventh slave job by N
 # FRT/128 ticks (verification only).
+# BENCH_IRQ_TIME=1 times each SCU interrupt handler and prints the totals on
+# the report (EXP-0084).
 # BENCH_CCR=0..3 runs the route under one cache control register setting,
 # BENCH_CCR_MATRIX=1 under all four in turn (EXP-0035, cache.md).
 # BENCH_SAMPLE=1 adds the sampling profiler (EXP-0035). Its function map is
@@ -384,6 +386,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_COMBAT="${BENCH_COMBAT:-0}" --env BENCH_HEAVY="$bench_heavy" \
     --env BENCH_DUMP="${BENCH_DUMP:-0}" \
     --env BENCH_PACED="${BENCH_PACED:-0}" --env PACING="${PACING:-}" \
+    --env BENCH_IRQ_TIME="${BENCH_IRQ_TIME:-0}" \
     --env SOUND="${SOUND:-}" \
     --env BENCH_VERIFY="${BENCH_VERIFY:-0}" --env BENCH_FRAMES="${BENCH_FRAMES:-0}" --env VRAM_HIGH="$vram_high" --env BENCH_CHECK="${BENCH_CHECK:-0}" \
     --env MDRT_TIMING="$mdrt_timing" --env CHECK_INC="$check_inc" \

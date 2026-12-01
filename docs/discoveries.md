@@ -989,3 +989,15 @@ job in the current port can repay the ~294 step ticks a frame of enabling
 the slave. On the game the console charges more: Stage 1 with the slave
 idle (`SOR2-S1-B`) runs +317.4 step ticks a frame (+13.2%) over the slave
 stopped, against Mednafen's +272.7 (+11.5%). See [EXP-0082](../research/experiments/EXP-0082/README.md).
+
+## D-076 — Yaul costs the port about 31 ticks a frame, all in interrupt handlers
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache, which predicts
+the console to about 2%). On the second game's Stage 1 route, Yaul's SCU
+interrupt handlers take 30.7 FRT/128 ticks a frame (0.9% of the 3,507-tick
+budget): VBlank-in 8.6, VBlank-out with the INTBACK issue 14.2, the SMPC
+handler 5.5, DMA and sprite-end handlers 2.4. The 68000 step, the bus and
+VDP emulation and the video conversion are the port's own code, and Yaul's
+slave start leaves the slave's bus state controller as the BIOS sets it. So
+the SDK is not what limits the port's speed. See
+[EXP-0084](../research/experiments/EXP-0084/README.md).

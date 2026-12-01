@@ -429,3 +429,16 @@ railing, Stage 7 wall) now draw in front as on the host; Stage 1 pictures
 unchanged. New Stage 1 `VSEQ` reference `13B6AC3D` (`D3B6AC3D` with the
 bit masked). Air route timing unchanged (−3 refreshes, conversion −0.1
 ticks a frame).
+
+[EXP-0084](research/experiments/EXP-0084/README.md) asks whether Yaul holds
+the port back. Yaul's slave start never writes the slave's bus state
+controller (its settings are the BIOS's), and EXP-0082's penalty was
+measured with this repository's loops on the slave, so the SDK is not its
+cause. Timing every SCU interrupt handler (`BENCH_IRQ_TIME=1`) on the Stage
+1 route in Mednafen puts Yaul's handlers at about 31 ticks a frame (0.9% of
+the budget; half of it the VBlank-out INTBACK); nothing else of Yaul's runs
+in the frame. `HW-BSC` (`HWCOST_SLAVE_MODES=3`) shows both CPUs' bus
+registers and times the master with the slave's refresh off and with the
+slave in software standby; in Mednafen the slave's refresh is already off
+and standby costs nothing. Next: the console run of `HW-BSC`
+(`build/hardware-exp84/HW-BSC`).

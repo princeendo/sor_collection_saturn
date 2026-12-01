@@ -237,13 +237,32 @@ typedef struct {
 typedef void (*scu_ihr_t)(void);
 static volatile scu_ihr_t s_scu_ihr[SCU_VECTORS];
 
+#ifdef BENCH_IRQ_TIME
+/*
+ * BENCH_IRQ_TIME=1 (EXP-0084): FRT/128 ticks and calls of each SCU
+ * interrupt handler (Yaul's, with the port's callbacks inside), and the
+ * ticks of the port's own VBlank-in work, so the report can show what
+ * Yaul's handlers cost a frame. A nested interrupt counts in both handlers.
+ */
+static volatile uint32_t s_irq_ticks[SCU_VECTORS];
+static volatile uint32_t s_irq_calls[SCU_VECTORS];
+static volatile uint32_t s_irq_cb_ticks;
+#endif
+
 static inline __attribute__((always_inline)) void
 scu_ihr_call(unsigned vector)
 {
     uint32_t mach;
     uint32_t macl;
     __asm__ volatile("sts mach,%0\n\tsts macl,%1" : "=r"(mach), "=r"(macl));
+#ifdef BENCH_IRQ_TIME
+    const uint16_t irq_t0 = cpu_frt_count_get();
     s_scu_ihr[vector]();
+    s_irq_ticks[vector] += (uint16_t)(cpu_frt_count_get() - irq_t0);
+    s_irq_calls[vector]++;
+#else
+    s_scu_ihr[vector]();
+#endif
 #if defined(BENCH_CHAOS) && BENCH_CHAOS == 2
     /* BENCH_CHAOS=2: the fault of EXP-0034, forced (no restore). */
     (void)mach;
@@ -310,7 +329,12 @@ on_vblank_in(void *context)
     (void)context;
     g_vblank_in_frt = cpu_frt_count_get();
     g_vblank_in_count++;
+#ifdef BENCH_IRQ_TIME
     saturn_video_vblank_in(); /* the conversion's VBlank writes (EXP-0064) */
+    s_irq_cb_ticks += (uint16_t)(cpu_frt_count_get() - g_vblank_in_frt);
+#else
+    saturn_video_vblank_in(); /* the conversion's VBlank writes (EXP-0064) */
+#endif
 }
 
 static void
@@ -1455,6 +1479,30 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #ifdef BENCH_VERIFY
     dbgio_printf("  V1SEQ %08lX\n", (unsigned long)saturn_video_slave_stats.v1seq);
 #endif
+#endif
+#ifdef BENCH_IRQ_TIME
+    {
+        /* Calls/ticks of VBlank-in, VBlank-out and the SMPC (system manager)
+         * handlers, the port's VBlank-in work, then the rest and which. */
+        uint32_t oth_calls = 0u;
+        uint32_t oth_ticks = 0u;
+        uint32_t oth_mask = 0u;
+        for (unsigned v = 0u; v < SCU_VECTORS; v++) {
+            if (v != 0u && v != 1u && v != 7u && s_irq_calls[v] != 0u) {
+                oth_calls += s_irq_calls[v];
+                oth_ticks += s_irq_ticks[v];
+                oth_mask |= 1UL << v;
+            }
+        }
+        dbgio_printf("  IRQ0 %lu/%lu IRQ1 %lu/%lu\n",
+            (unsigned long)s_irq_calls[0], (unsigned long)s_irq_ticks[0],
+            (unsigned long)s_irq_calls[1], (unsigned long)s_irq_ticks[1]);
+        dbgio_printf("  IRQ7 %lu/%lu CB %lu\n",
+            (unsigned long)s_irq_calls[7], (unsigned long)s_irq_ticks[7],
+            (unsigned long)s_irq_cb_ticks);
+        dbgio_printf("  IRQO %lu/%lu M %08lX\n", (unsigned long)oth_calls,
+            (unsigned long)oth_ticks, (unsigned long)oth_mask);
+    }
 #endif
 #ifdef PORT_GAME_SOR2
     /* One row when all pass: the sound pacing counts took one (EXP-0065). */

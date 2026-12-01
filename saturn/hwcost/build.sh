@@ -1,10 +1,13 @@
 #!/bin/sh
 # Build the hardware cost image (EXP-0035) with the pinned Yaul SDK.
 #
-# Usage: [HWCOST_SLAVE_MODES=1|2] saturn/hwcost/build.sh
+# Usage: [HWCOST_SLAVE_MODES=1|2|3] saturn/hwcost/build.sh
 # HWCOST_SLAVE_MODES=1 runs every row with the slave SH-2 idle, sleeping
 # and stopped (EXP-0073); 2 builds HW-DUAL from dual.c (EXP-0082): the
-# slave idle, working and stopped, its own costs and the handoff cost.
+# slave idle, working and stopped, its own costs and the handoff cost;
+# 3 builds HW-BSC from bsc.c (EXP-0084): both CPUs' bus state controller
+# registers, and the master's rows with the slave's refresh off and with
+# the slave in software standby.
 # The default image is EXP-0035's.
 # Builds from the tracked source alone. Prints a new folder under build/
 # holding saturn-hwcost.{cue,iso}, SHA256SUMS, the disassembly in
@@ -30,7 +33,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env HWCOST_SLAVE_MODES="${HWCOST_SLAVE_MODES:-0}" \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     "$sdk_image" /bin/sh -ec '
-        cp /src/Makefile /src/main.c /src/dual.c /src/rows.c /src/rows.h .
+        cp /src/Makefile /src/main.c /src/dual.c /src/bsc.c /src/rows.c /src/rows.h .
         make build NOCOLOR=1
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-objdump" -d build/saturn-hwcost.elf > saturn-hwcost.dis
     '
