@@ -1110,3 +1110,11 @@ default, BIN identical).
 `AOT_RESTRICT=1` (regions' `m68k_t *restrict cpu`): Stage 1 step 2,377.0
 against 2,369.1, same guest state, region code +3.1%. Ceiling for removing
 all CPU-state stores, from EXP-0085: about 230 ticks a frame.
+
+## 2026-11-30 Step-ahead pacing (EXP-0087)
+
+Replay of recorded frames: step-ahead equals a two-frame queue. `PACING=2`
+measured: Stage 1 repeated refreshes 1,979 → 404, skipped 1,712 → 0, lost
+267 → 404; `air` repeated 11,275 → 1,886, skipped 10,256 → 0, lost 1,019 →
+1,886, slowdown episodes 1,367 → 239. Work RAM digests equal; Stage 1
+checks pass; screenshots match the control.

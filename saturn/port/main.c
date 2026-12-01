@@ -212,6 +212,15 @@ static volatile bool s_intback_paused;
  * the game keeps its speed through short bursts of slow frames, and when
  * every frame runs over it slows only by the overrun. PORT_PACING=0 waits
  * for the display after every frame.
+ *
+ * PORT_PACING=2 (EXP-0087) steps ahead instead: every frame is handed over
+ * and the next frame's 68000 step starts at once, without waiting for the
+ * display. Its conversion then waits until the frame before it has been
+ * committed at its VBlank (saturn_video_present), so the single set of
+ * staged changes is never overwritten, as on the late path above. The
+ * time a frame's step leaves before its VBlank goes to the next frame's
+ * step, so one slow frame no longer costs a refresh; every frame is shown,
+ * none dropped, and the game slows only when frames are slow on average.
  */
 #ifndef PORT_PACING
 #define PORT_PACING 1
@@ -378,6 +387,11 @@ pace_limit_debt(pace_t *pace, uint32_t now)
 static bool
 pace_present(pace_t *pace, md_vdp_t *vdp, bool pacing)
 {
+#if PORT_PACING == 2
+    (void)pacing;
+    pace_hand_over(pace, vdp);
+    return true;
+#endif
     uint32_t count;
     uint16_t since;
     do {
@@ -1014,7 +1028,14 @@ bench_route(md_system_t *sys, bench_result_t *res)
             const uint16_t vblanks = (uint16_t)(vblank_now - vblank_mark);
             vblank_mark = vblank_now;
 #endif
+#if PORT_PACING == 2
+            /* Not the wait for the frame before to be committed. */
+            (void)f1;
+            const uint16_t convert = shown ? (uint16_t)(saturn_video_convert_end_frt -
+                                                        saturn_video_convert_start_frt)
+#else
             const uint16_t convert = shown ? (uint16_t)(saturn_video_convert_end_frt - f1)
+#endif
                                            : (uint16_t)0xFFFFu;
 #ifdef BENCH_VERIFY
             /* BENCH_VERIFY=1 digests every frame's video output; it is slow. */

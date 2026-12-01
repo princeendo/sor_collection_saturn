@@ -69,6 +69,9 @@ extern saturn_video_stats_t saturn_video_stats;
 
 /* FRT count when the last sync finished converting, before display waits. */
 extern volatile uint16_t saturn_video_convert_end_frt;
+/* The FRT count when the last present began converting, after any wait for
+ * the frame before it to be committed (EXP-0087). */
+extern volatile uint16_t saturn_video_convert_start_frt;
 
 /* FNV-1a digest of the shown VDP2 maps and line-scroll tables (EXP-0022). */
 uint32_t saturn_video_digest(void);

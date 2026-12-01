@@ -138,6 +138,7 @@ static uint16_t s_v1seq_cmds;
 #define s_cmdts_rd s_cmdts
 #endif
 volatile uint16_t saturn_video_convert_end_frt;
+volatile uint16_t saturn_video_convert_start_frt;
 static uint8_t s_sat_order[MAX_MD_SAT];
 static uint8_t s_prev_reg[24];
 static bool s_force_full_sync;
@@ -1622,6 +1623,7 @@ saturn_video_present(md_vdp_t *vdp)
             cpu_intc_mask_set(mask);
         }
     }
+    saturn_video_convert_start_frt = cpu_frt_count_get();
 #ifdef PORT_SLAVE_SPRITES
     saturn_video_last_build = 0xFFFFu;
     saturn_video_last_wait = 0xFFFFu;

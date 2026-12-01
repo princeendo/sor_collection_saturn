@@ -461,3 +461,14 @@ ticks a frame slower. From EXP-0085, removing every store to the CPU state
 could save at most about 230 ticks a frame (registers, flags and exit
 bookkeeping together), so the full translator change would gain a few
 percent at best. Not started.
+
+[EXP-0087](research/experiments/EXP-0087/README.md) adds step-ahead
+pacing (`PACING=2`): after a hand-over the next frame's 68000 step starts at
+once, and its conversion waits for the frame before to be committed, so the
+one set of staged changes is kept and no buffer is added. On the whole-game
+`air` route in Mednafen, refreshes showing no new frame fall from 11,275 to
+1,886, no frame goes unshown (10,256 before), and slowdown episodes fall
+from 1,367 to 239; the game runs 0.5% slower in game time (867 refreshes)
+and input can show a frame later. Same guest runs. A replay tool
+(`tools/saturn/pace_replay.py`) predicted it from recorded frames.
+`PACING=1` stays the default for now.

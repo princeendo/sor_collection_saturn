@@ -1011,3 +1011,14 @@ into the 2 KiB of on-chip RAM that mode frees wins back 167.5, so the
 68000 state's write-through stores cost about 170 ticks a frame, but the
 port stays 9.8% slower than with the full cache. See
 [EXP-0085](../research/experiments/EXP-0085/README.md).
+
+## D-078 — Most of the port's visible slowdown was pacing, not speed
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache). Under the
+port's pacing a frame waits for its own VBlank before the next step starts,
+so a single slow frame repeats a refresh and the frames after it are run
+unseen to catch up: on the whole-game `air` route 11,275 refreshes show no
+new frame and 10,256 frames are never shown. Starting the next step at once
+after each hand-over (`PACING=2`) leaves 1,886 repeated refreshes and shows
+every frame, at 0.5% of game speed. See
+[EXP-0087](../research/experiments/EXP-0087/README.md).
