@@ -7,6 +7,13 @@
 #include "md_bus.h"
 #include "mdrt_profile.h"
 #include "saturn_video.h"
+#ifdef PORT_RENDER_NATIVE
+#include "sor2_tables.h"
+#endif
+#ifdef BENCH_VERIFY
+/* "VSEQ" "MARK", then the video digest at frames 1,000, 2,000, ... (EXP-0098). */
+static volatile uint32_t bench_vseq_marks[202 + 600] = { UINT32_C(0x56534551), UINT32_C(0x4D41524B) };
+#endif
 
 /* PORT_SOUND=0 builds without game sound (EXP-0030). */
 #ifndef PORT_SOUND
@@ -1025,18 +1032,6 @@ bench_route(md_system_t *sys, bench_result_t *res)
             saturn_video_sync(&sys->vdp);
 #endif
             const uint32_t t2 = bench_ticks();
-#ifdef BENCH_STOP_FRAME
-            /*
-             * EXP-0097: hold guest frame BENCH_STOP_FRAME on the display for
-             * a picture (EXP-0097/capture.sh): no further steps, the VDPs
-             * keep showing what was committed.
-             */
-            if (frame == (uint32_t)(BENCH_STOP_FRAME)) {
-                for (;;) {
-                    vdp2_sync_wait();
-                }
-            }
-#endif
 #ifdef BENCH_DUMP_VBLANKS
             const uint32_t vblank_now = g_vblank_in_count;
             const uint16_t vblanks = (uint16_t)(vblank_now - vblank_mark);
@@ -1054,6 +1049,26 @@ bench_route(md_system_t *sys, bench_result_t *res)
 #ifdef BENCH_VERIFY
             /* BENCH_VERIFY=1 digests every frame's video output; it is slow. */
             video_seq = saturn_video_frame_digest(video_seq);
+            /* EXP-0098: the running digest every 1,000 frames, after the
+             * marker words, so two runs show where they part. */
+            if (frame % 1000u == 0u && frame / 1000u < 200u) {
+                bench_vseq_marks[2u + frame / 1000u] = video_seq;
+                for (unsigned k = 0u; k < 3u; k++) {
+                    bench_vseq_marks[202u + 3u * (frame / 1000u) + k] = saturn_video_frame_parts[k];
+                }
+            }
+#endif
+#ifdef BENCH_STOP_FRAME
+            /*
+             * EXP-0097: hold guest frame BENCH_STOP_FRAME on the display for
+             * a picture (EXP-0097/capture.sh): no further steps, the VDPs
+             * keep showing what was committed.
+             */
+            if (frame == (uint32_t)(BENCH_STOP_FRAME)) {
+                for (;;) {
+                    vdp2_sync_wait();
+                }
+            }
 #endif
             bench_window_t *win = &windows[w];
             const uint32_t step = t1 - t0;
@@ -1615,6 +1630,12 @@ bench_matrix_reset(md_system_t *sys)
 
     const bool japan_mode = sys->region_reg == 0x20u;
     md_system_init(sys, sys->wram, sys->vdp.vram, sys->rom, sys->rom_size, japan_mode);
+#ifdef PORT_RENDER_NATIVE
+    /* RENDER=native (EXP-0098): the per-frame tables go to the snapshots. */
+    sys->vdp.take = sor2_tables_take;
+    sys->vdp.take_ctx = &sys->vdp;
+    sor2_tables_reset();
+#endif
     md_system_set_timing(sys, (m68k_timing_t)MDRT_TIMING);
 #if MDRT_TIMING == 2
     m68k_set_test_points(MD_CPU(sys), mdrt_test_points, mdrt_test_point_count);
@@ -2063,6 +2084,12 @@ main(void)
     __asm__("" : "+r"(vram)); /* a fixed address, not an object GCC can size */
 #endif
     md_system_init(sys, port_wram, vram, rom, rom_size, japan_mode);
+#ifdef PORT_RENDER_NATIVE
+    /* RENDER=native (EXP-0098): the per-frame tables go to the snapshots. */
+    sys->vdp.take = sor2_tables_take;
+    sys->vdp.take_ctx = &sys->vdp;
+    sor2_tables_reset();
+#endif
     if (m68k_aot_timing != (uint8_t)MDRT_TIMING) {
         halt_with_color(COLOR_RGB1555(1, 31, 31, 31)); /* white: code for another timing */
     }

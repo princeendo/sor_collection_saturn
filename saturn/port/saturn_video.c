@@ -2,6 +2,16 @@
 
 #include <yaul.h>
 #include <string.h>
+#ifdef PORT_RENDER_NATIVE
+/*
+ * RENDER=native (EXP-0098): the sprite table, line scroll table and VSRAM
+ * come from the take hook's snapshots (sor2_tables.c), not the guest VRAM.
+ */
+#include "sor2_tables.h"
+#ifdef PORT_SLAVE_SPRITES
+#error "RENDER=native does not support the slave sprite modes yet"
+#endif
+#endif
 
 /* BENCH_SAMPLE=1 counts samples taken while the display is waited for apart
  * (sampler.h, EXP-0035). */
@@ -242,6 +252,45 @@ read_vram_word(const md_vdp_t *vdp, uint16_t addr)
  * SDK's macro, GCC built them with arithmetic shifts, a libgcc call one bit
  * at a time on the SH-2 (EXP-0095).
  */
+/* Sprite table word k (0-3) of entry i, and line scroll word at byte off. */
+static inline uint16_t
+sat_word(const md_vdp_t *vdp, uint16_t satb, uint16_t i, unsigned k)
+{
+#ifdef PORT_RENDER_NATIVE
+    (void)vdp;
+    (void)satb;
+    const uint8_t *const p = &sor2_tables.sat[i * 8u + k * 2u];
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+#else
+    return k < 2u ? vdp->sat[i * 4u + k]
+                  : read_vram_word(vdp, (uint16_t)(satb + i * 8u + k * 2u));
+#endif
+}
+
+static inline uint16_t
+hs_word(const md_vdp_t *vdp, uint16_t hscb, uint16_t off)
+{
+#ifdef PORT_RENDER_NATIVE
+    (void)vdp;
+    (void)hscb;
+    const uint8_t *const p = &sor2_tables.hscroll[off & 0x3FEu];
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+#else
+    return read_vram_word(vdp, (uint16_t)(hscb + off));
+#endif
+}
+
+static inline uint16_t
+vs_word(const md_vdp_t *vdp, unsigned i)
+{
+#ifdef PORT_RENDER_NATIVE
+    (void)vdp;
+    return sor2_tables.vsram[i];
+#else
+    return vdp->vsram[i];
+#endif
+}
+
 static uint32_t
 pnd_2word(uint32_t char_addr, uint8_t pal, uint16_t entry)
 {
@@ -1097,7 +1146,12 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
         || (vdp->reg[12] != s_prev_reg[12])
         || (vdp->reg[13] != s_prev_reg[13])
         || (vdp->reg[16] != s_prev_reg[16])
+#ifdef PORT_RENDER_NATIVE
+        || sor2_tables.hs_changed;
+    sor2_tables.hs_changed = false;
+#else
         || range_dirty(dirty, hscb, 1024u);
+#endif
 
     const uint32_t blank_b0 = pnd_2word(B0_BLANK_ADDR, 0u, 0u);
     const uint32_t blank_b1 = pnd_2word(B1_BLANK_ADDR, 0u, 0u);
@@ -1163,8 +1217,8 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
         const uint16_t mask_x = (uint16_t)(plane_w * 8u - 1u);
         const uint8_t hscroll_mode = vdp->reg[11] & 0x03u;
         if (hscroll_mode == 0u) {
-            const uint16_t hsa0 = read_vram_word(vdp, hscb) & 0x03FFu;
-            const uint16_t hsb0 = read_vram_word(vdp, (uint16_t)(hscb + 2u)) & 0x03FFu;
+            const uint16_t hsa0 = hs_word(vdp, hscb, 0u) & 0x03FFu;
+            const uint16_t hsb0 = hs_word(vdp, hscb, 2u) & 0x03FFu;
             s_ls_sx_a = (uint16_t)((0u - hsa0) & mask_x);
             s_ls_sx_b = (uint16_t)((0u - hsb0) & mask_x);
             if (s_ls_on || force_full) {
@@ -1177,8 +1231,8 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
             volatile fix16_t *const ls1 = (volatile fix16_t *)k_planes[copy].ls1;
             if (hscroll_mode == 2u) {
                 for (uint16_t cell = 0u; cell < SCREEN_HEIGHT; cell = (uint16_t)(cell + 8u)) {
-                    const uint16_t hsa = read_vram_word(vdp, (uint16_t)(hscb + cell * 4u)) & 0x03FFu;
-                    const uint16_t hsb = read_vram_word(vdp, (uint16_t)(hscb + cell * 4u + 2u)) & 0x03FFu;
+                    const uint16_t hsa = hs_word(vdp, hscb, (uint16_t)(cell * 4u)) & 0x03FFu;
+                    const uint16_t hsb = hs_word(vdp, hscb, (uint16_t)(cell * 4u + 2u)) & 0x03FFu;
                     const fix16_t va = (fix16_t)((uint32_t)((0u - hsa) & mask_x) << 16);
                     const fix16_t vb = (fix16_t)((uint32_t)((0u - hsb) & mask_x) << 16);
                     for (uint16_t dy = 0u; dy < 8u; dy++) {
@@ -1189,8 +1243,8 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
             } else {
                 for (uint16_t y = 0u; y < SCREEN_HEIGHT; y++) {
                     const uint16_t h_row = (hscroll_mode == 1u) ? (y & 7u) : y;
-                    const uint16_t hsa = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u)) & 0x03FFu;
-                    const uint16_t hsb = read_vram_word(vdp, (uint16_t)(hscb + h_row * 4u + 2u)) & 0x03FFu;
+                    const uint16_t hsa = hs_word(vdp, hscb, (uint16_t)(h_row * 4u)) & 0x03FFu;
+                    const uint16_t hsb = hs_word(vdp, hscb, (uint16_t)(h_row * 4u + 2u)) & 0x03FFu;
                     const uint16_t sx_a = (uint16_t)((0u - hsa) & mask_x);
                     const uint16_t sx_b = (uint16_t)((0u - hsb) & mask_x);
                     ls0[y] = (fix16_t)((uint32_t)sx_a << 16);
@@ -1231,10 +1285,10 @@ sync_scroll_registers(const md_vdp_t *vdp)
     plane_size(vdp, &plane_w, &plane_h);
     const uint16_t mask_x = (uint16_t)(plane_w * 8u - 1u);
     const uint16_t mask_y = (uint16_t)(plane_h * 8u - 1u);
-    const uint16_t hsa0 = read_vram_word(vdp, md_vdp_hscb(vdp)) & 0x03FFu;
+    const uint16_t hsa0 = hs_word(vdp, md_vdp_hscb(vdp), 0u) & 0x03FFu;
     const uint16_t row0_a = (uint16_t)((0u - hsa0) & mask_x);
-    const uint16_t vs_a = vdp->vsram[0] & mask_y;
-    const uint16_t vs_b = vdp->vsram[1] & mask_y;
+    const uint16_t vs_a = vs_word(vdp, 0u) & mask_y;
+    const uint16_t vs_b = vs_word(vdp, 1u) & mask_y;
     const uint16_t sx_a = s_ls_on ? 0u : s_ls_sx_a;
     const uint16_t sx_b = s_ls_on ? 0u : s_ls_sx_b;
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, (fix16_t)((uint32_t)sx_a << 16));
@@ -1292,7 +1346,7 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
     while (sat_count < max_sat && !visited[idx]) {
         visited[idx] = true;
         s_sat_order[sat_count++] = (uint8_t)idx;
-        const uint16_t w1 = vdp->sat[idx * 4u + 1u];
+        const uint16_t w1 = sat_word(vdp, satb, idx, 1u);
         const uint16_t next_link = w1 & 0x007Fu;
         if (next_link == 0u || next_link >= max_sat) {
             break;
@@ -1339,11 +1393,10 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
     /* Emit Mega Drive SAT back-to-front so sprite 0 draws last (on top). */
     for (int32_t s = (int32_t)sat_count - 1; s >= 0; s--) {
         const uint16_t sat_i = s_sat_order[s];
-        const uint16_t entry_addr = (uint16_t)(satb + sat_i * 8u);
-        const uint16_t w0 = vdp->sat[sat_i * 4u + 0u];
-        const uint16_t w1 = vdp->sat[sat_i * 4u + 1u];
-        const uint16_t w2 = read_vram_word(vdp, (uint16_t)(entry_addr + 4u));
-        const uint16_t w3 = read_vram_word(vdp, (uint16_t)(entry_addr + 6u));
+        const uint16_t w0 = sat_word(vdp, satb, sat_i, 0u);
+        const uint16_t w1 = sat_word(vdp, satb, sat_i, 1u);
+        const uint16_t w2 = sat_word(vdp, satb, sat_i, 2u);
+        const uint16_t w3 = sat_word(vdp, satb, sat_i, 3u);
 
         const int16_t sy0 = (int16_t)((int32_t)(w0 & 0x03FFu) - 128);
         const uint16_t v_cells = (uint16_t)(((w1 >> 8) & 0x03u) + 1u);
@@ -1676,7 +1729,12 @@ saturn_video_present(md_vdp_t *vdp)
          * the display width: rebuild it only when one of them changed
          * (EXP-0025). Tile pixels are uploaded separately.
          */
-        const bool sprites_stale = force_full || s_sprite_cmds == 0u || vdp->sat_dirty ||
+#ifdef PORT_RENDER_NATIVE
+        const bool sat_new = sor2_tables.sat_changed;
+#else
+        const bool sat_new = vdp->sat_dirty;
+#endif
+        const bool sprites_stale = force_full || s_sprite_cmds == 0u || sat_new ||
             vdp->reg[5] != s_prev_reg[5] || vdp->reg[12] != s_prev_reg[12];
 #ifdef PORT_SLAVE_SPRITES
         /* The job is published once the tile store is chosen and the stale
@@ -1722,6 +1780,9 @@ saturn_video_present(md_vdp_t *vdp)
 #endif
             s_list_store = s_v1_store;
             vdp->sat_dirty = false;
+#ifdef PORT_RENDER_NATIVE
+            sor2_tables.sat_changed = false;
+#endif
         } else if (s_list_store != s_v1_store) {
             retarget_sprite_cmds(s_sprite_cmds, s_v1_store);
             s_list_store = s_v1_store;
@@ -1784,6 +1845,8 @@ saturn_video_present(md_vdp_t *vdp)
 #endif
 }
 
+uint32_t saturn_video_frame_parts[3];
+
 static uint32_t
 digest_words(uint32_t digest, const volatile uint32_t *p, uint32_t words)
 {
@@ -1799,6 +1862,7 @@ saturn_video_frame_digest(uint32_t digest)
     /* The command list as if it used store 0, so that the digest does not
      * depend on how many times the stores were switched. */
     const uint16_t back = s_list_store != 0u ? VDP1_SRCA_STEP : 0u;
+    uint32_t part_cmds = UINT32_C(2166136261);
     digest = (digest ^ s_last_cmds) * UINT32_C(16777619);
     for (uint16_t i = 0u; i < s_last_cmds; i++) {
         vdp1_cmdt_t cmd;
@@ -1806,11 +1870,25 @@ saturn_video_frame_digest(uint32_t digest)
         if (i >= 2u && i + 1u < s_last_cmds) {
             cmd.cmd_srca = (uint16_t)(cmd.cmd_srca - back);
         }
-        digest = digest_words(digest, (const volatile uint32_t *)(const void *)&cmd,
-            sizeof(vdp1_cmdt_t) / 4u);
+        /*
+         * As words through memcpy (EXP-0098): read through a uint32_t
+         * pointer, the 16-bit store above was a dead store under strict
+         * aliasing and the compiler dropped it, so the digest depended on
+         * the tile store after all.
+         */
+        uint32_t words[sizeof(vdp1_cmdt_t) / 4u];
+        memcpy(words, &cmd, sizeof(words));
+        digest = digest_words(digest, words, sizeof(words) / 4u);
+        part_cmds = digest_words(part_cmds, words, sizeof(words) / 4u);
     }
     digest = digest_words(digest, (const volatile uint32_t *)(const void *)s_cram, 32u);
-    digest ^= saturn_video_digest();
+    const uint32_t maps = saturn_video_digest();
+    digest ^= maps;
+    /* EXP-0098: the parts on their own, for runs that differ. */
+    saturn_video_frame_parts[0] = part_cmds;
+    saturn_video_frame_parts[1] = digest_words(UINT32_C(2166136261),
+        (const volatile uint32_t *)(const void *)s_cram, 32u);
+    saturn_video_frame_parts[2] = maps;
     return digest * UINT32_C(16777619);
 }
 

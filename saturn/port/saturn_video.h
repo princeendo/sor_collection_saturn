@@ -87,6 +87,9 @@ uint32_t saturn_video_digest(void);
  * tile stores and the newest VDP1 store that differ from the guest VRAM.
  */
 uint32_t saturn_video_frame_digest(uint32_t digest);
+/* The last frame digest's parts on their own: sprite commands, colors,
+ * maps and line scroll (EXP-0098). */
+extern uint32_t saturn_video_frame_parts[3];
 uint32_t saturn_video_tile_mismatches(const md_vdp_t *vdp);
 
 #ifdef PORT_SLAVE_SPRITES
