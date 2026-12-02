@@ -480,6 +480,7 @@ void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],
     vdp->dma_rom = NULL;
     vdp->dma_rom_size = 0u;
     vdp->dma_wram = NULL;
+    vdp->census = NULL;
     vdp->dma_read16 = dma_read16;
     vdp->dma_ctx = dma_ctx;
     md_vdp_reset(vdp);
@@ -550,6 +551,9 @@ void md_vdp_ctrl_write16(md_vdp_t *vdp, uint16_t val) {
         if (r < 24u) {
             vdp->reg[r] = d;
         }
+        if (r == 0u && (d & 0x10u) != 0u && vdp->census != NULL) {
+            vdp->census->hint_on++;
+        }
         vdp->code &= 0x0Fu;
         return;
     }
@@ -575,6 +579,14 @@ uint16_t md_vdp_data_read16(md_vdp_t *vdp) {
     uint16_t val = 0u;
 
     vdp->pending = false;
+    if (vdp->census != NULL) {
+        switch (vdp->code & 0x0Fu) {
+            case 0x00u: vdp->census->vram_reads++; break;
+            case 0x04u: vdp->census->vsram_reads++; break;
+            case 0x08u: vdp->census->cram_reads++; break;
+            default: break;
+        }
+    }
     switch (vdp->code & 0x0Fu) {
         case 0x00u: {
             uint16_t even = vdp->addr & 0xFFFEu;

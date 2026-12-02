@@ -409,12 +409,35 @@ void mdrt_trace_insn(const m68k_t *cpu) {
 uint16_t mdrt_profile_now(void) { return 0u; }
 #endif
 
+/*
+ * EXP-0097: sprites in the link order (from VRAM at the sprite table base)
+ * with x position 0 and a y position on screen, the Genesis's sprite
+ * masking case.
+ */
+static unsigned census_sat_x0(const md_vdp_t *vdp) {
+    const uint16_t satb = md_vdp_satb(vdp);
+    const unsigned max_sat = (vdp->reg[12] & 0x01u) ? 80u : 64u;
+    unsigned idx = 0u, count = 0u;
+    for (unsigned step = 0u; step < max_sat; step++) {
+        const uint16_t e = (uint16_t)(satb + idx * 8u);
+        const uint16_t y = (uint16_t)(((vdp->vram[e] << 8) | vdp->vram[(uint16_t)(e + 1u)]) & 0x03FFu);
+        const uint16_t link = (uint16_t)(vdp->vram[(uint16_t)(e + 3u)] & 0x7Fu);
+        const uint16_t x = (uint16_t)(((vdp->vram[(uint16_t)(e + 6u)] << 8) | vdp->vram[(uint16_t)(e + 7u)]) & 0x01FFu);
+        if (x == 0u && y >= 128u && y < 352u) count++;
+        if (link == 0u || link >= max_sat) break;
+        idx = link;
+    }
+    return count;
+}
+
 int
 main(int argc, char **argv)
 {
     const char *wram_trace_path = NULL;
     const char *dac_log_path = NULL;
     const char *frame_stats_path = NULL;
+    /* --vdp-census FILE: per-frame VDP use (EXP-0097). */
+    const char *vdp_census_path = NULL;
     const char *sound_log_path = NULL;
     const char *timing_stats_path = NULL;
     m68k_timing_t timing = M68K_TIMING_EXACT;
@@ -591,6 +614,10 @@ main(int argc, char **argv)
             dac_log_path = argv[2];
             argc -= 2;
             argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--vdp-census") == 0) {
+            vdp_census_path = argv[2];
+            argc -= 2;
+            argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--frame-stats") == 0) {
             frame_stats_path = argv[2];
             argc -= 2;
@@ -640,7 +667,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -760,6 +787,17 @@ main(int argc, char **argv)
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(sys, wram, vram, rom, rom_size, is_japan);
     md_system_set_timing(sys, timing);
+    static md_vdp_census_t vdp_census;
+    FILE *vdp_census_fp = NULL;
+    if (vdp_census_path != NULL) {
+        vdp_census_fp = fopen(vdp_census_path, "w");
+        if (vdp_census_fp == NULL) {
+            perror(vdp_census_path);
+            return EXIT_FAILURE;
+        }
+        fputs("frame,vram_reads,vsram_reads,cram_reads,hint_on,sat_x0\n", vdp_census_fp);
+        sys->vdp.census = &vdp_census;
+    }
     if (no_refresh) sys->cpu.refresh_period = 0u;
 #ifdef MDRT_TEST_POINTS
     if (timing == M68K_TIMING_TRANSFER) {
@@ -927,6 +965,13 @@ main(int argc, char **argv)
                 fputc('\n', frame_extra);
             }
             if (g_bus_fp != NULL) bus_frame_end();
+            if (vdp_census_fp != NULL) {
+                fprintf(vdp_census_fp, "%u,%lu,%lu,%lu,%lu,%u\n", frame,
+                    (unsigned long)vdp_census.vram_reads, (unsigned long)vdp_census.vsram_reads,
+                    (unsigned long)vdp_census.cram_reads, (unsigned long)vdp_census.hint_on,
+                    census_sat_x0(&sys->vdp));
+                memset(&vdp_census, 0, sizeof(vdp_census));
+            }
             if (timing_stats != NULL) {
                 /* lag: no idle loop was fast-forwarded this frame. */
                 fprintf(timing_stats, "%u %llu %llu %d\n", frame,
@@ -1127,6 +1172,10 @@ main(int argc, char **argv)
 #endif
     if (frame_extra != NULL && fclose(frame_extra) != 0) {
         perror(frame_extra_path);
+        ok = false;
+    }
+    if (vdp_census_fp != NULL && fclose(vdp_census_fp) != 0) {
+        perror(vdp_census_path);
         ok = false;
     }
     if (frame_stats != NULL && fclose(frame_stats) != 0) {

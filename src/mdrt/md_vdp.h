@@ -9,6 +9,17 @@ typedef uint16_t (*md_vdp_dma_read16_fn)(void *ctx, uint32_t addr);
 
 enum { MD_VRAM_SIZE = 0x10000 };
 
+/*
+ * Host census of how a game uses the VDP (EXP-0097): data port reads by
+ * target, and register 0 writes that turn horizontal interrupts on.
+ */
+typedef struct {
+    uint32_t vram_reads;
+    uint32_t vsram_reads;
+    uint32_t cram_reads;
+    uint32_t hint_on;
+} md_vdp_census_t;
+
 typedef struct md_vdp_t {
     /* Caller-provided 64 KiB VRAM, so ports can place it (EXP-0023). */
     uint8_t *vram;
@@ -67,6 +78,9 @@ typedef struct md_vdp_t {
     const uint8_t *dma_rom;
     uint32_t dma_rom_size;
     const uint8_t *dma_wram;
+
+    /* Optional census (EXP-0097); NULL after md_vdp_init: nothing counted. */
+    md_vdp_census_t *census;
 } md_vdp_t;
 
 void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],

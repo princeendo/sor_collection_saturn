@@ -806,6 +806,30 @@ static void test_render_all_sprites_shows_the_21st(void) {
     free(rgb);
 }
 
+/* EXP-0097: the census counts data port reads by target and register 0
+ * writes that turn horizontal interrupts on; without one nothing counts. */
+static void test_census_counts_reads_and_hint(void) {
+    md_vdp_t vdp;
+    md_vdp_census_t census;
+    memset(&census, 0, sizeof(census));
+    md_vdp_init(&vdp, g_vram, NULL, NULL);
+    assert(vdp.census == NULL);
+    md_vdp_data_read16(&vdp); /* no census: nothing to count */
+    vdp.census = &census;
+    vdp_set_reg(&vdp, 15, 2);
+    vdp_set_cmd(&vdp, 0x00u, 0x1000u);
+    md_vdp_data_read16(&vdp);
+    md_vdp_data_read16(&vdp);
+    vdp_set_cmd(&vdp, 0x08u, 0x0000u);
+    md_vdp_data_read16(&vdp);
+    vdp_set_reg(&vdp, 0, 0x14);
+    vdp_set_reg(&vdp, 0, 0x04);
+    assert(census.vram_reads == 2u);
+    assert(census.vsram_reads == 0u);
+    assert(census.cram_reads == 1u);
+    assert(census.hint_on == 1u);
+}
+
 int main(void) {
     test_stream_aligned_and_odd_words();
     test_fill_known_tiles_match_model();
@@ -818,6 +842,7 @@ int main(void) {
     test_status_and_hv();
     test_render_planes_window_scroll_and_sprites();
     test_render_all_sprites_shows_the_21st();
+    test_census_counts_reads_and_hint();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }
