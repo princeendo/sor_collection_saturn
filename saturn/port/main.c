@@ -1025,6 +1025,18 @@ bench_route(md_system_t *sys, bench_result_t *res)
             saturn_video_sync(&sys->vdp);
 #endif
             const uint32_t t2 = bench_ticks();
+#ifdef BENCH_STOP_FRAME
+            /*
+             * EXP-0097: hold guest frame BENCH_STOP_FRAME on the display for
+             * a picture (EXP-0097/capture.sh): no further steps, the VDPs
+             * keep showing what was committed.
+             */
+            if (frame == (uint32_t)(BENCH_STOP_FRAME)) {
+                for (;;) {
+                    vdp2_sync_wait();
+                }
+            }
+#endif
 #ifdef BENCH_DUMP_VBLANKS
             const uint32_t vblank_now = g_vblank_in_count;
             const uint16_t vblanks = (uint16_t)(vblank_now - vblank_mark);

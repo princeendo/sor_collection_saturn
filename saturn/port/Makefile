@@ -120,6 +120,10 @@ endif
 ifeq ($(BENCH_CCR_MATRIX),1)
 SH_CFLAGS += -DBENCH_CCR_MATRIX
 endif
+# Hold one guest frame on the display for a picture (EXP-0097).
+ifneq ($(BENCH_STOP_FRAME),)
+SH_CFLAGS += -DBENCH_STOP_FRAME=$(BENCH_STOP_FRAME)
+endif
 # Sampling profiler (EXP-0035); build.sh links twice to fill its map.
 ifeq ($(BENCH_SAMPLE),1)
 SH_SRCS += sampler.c
