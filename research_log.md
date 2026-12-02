@@ -1205,3 +1205,14 @@ to measured interpreted work: 82% of interpreted starts translated. Parity
 all, work RAM 100CB2FD. air: 7.1 -> 5.7 -> 5.2 hitches a minute. VDP
 traffic per frame in the fight: 4 DMAs from WRAM tables. Decision: build a
 Saturn-native renderer for SoR2 next (option 2).
+
+## 2026-12-02 Renderer phases 0 and 1 (EXP-0097, EXP-0098)
+
+Picture checks: host Genesis frames (every sprite) vs Mednafen captures held
+with BENCH_STOP_FRAME; Mednafen's line is 330 dots of 32 units (a 320 scale
+squeezed 3%, Colin spotted it). 11/17 checkpoints exact; rest are scroll
+effects. Census: no read-back, no H-int, no x=0 sprites. Phase 1: VDP take
+hook + sor2_tables snapshots, RENDER=native. VSEQ differed only by the VDP1
+tile store: the digest's normalization was a dead store (strict aliasing),
+fixed; then VSEQ ED5B4A19 both. air: 6.1 -> 4.3 hitches a minute; sway
+fight 151 -> 52 lost refreshes.

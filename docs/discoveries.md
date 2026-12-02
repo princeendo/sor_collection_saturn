@@ -1113,3 +1113,33 @@ host cut hitches in play on `air` from 7.1 to 5.2 a minute. In an ordinary
 frame of the fight the game sends the VDP only four DMAs from fixed work
 RAM tables (sprites, line scroll, column scroll, palette). See
 [EXP-0096](../research/experiments/EXP-0096/README.md).
+
+## D-086 — The port's picture already matches the Genesis at most checkpoints
+
+**Confirmed, Saturn emulator.** Captured at the Saturn's own resolution
+(Mednafen's 10,560-unit line is 330 dots of 32: the picture and a 5-dot
+border each side), the port's frames match the host runtime's Genesis
+frames, every sprite shown, pixel for pixel at 11 of 17 checkpoints of the
+`air` route. The rest are scroll effects the conversion does not draw (the
+sway fight's column-scrolled band, a floor strip, two regions not yet
+explained). SoR2 never reads video memory back, never enables H-int and
+never places a sprite at x = 0. See
+[EXP-0097](../research/experiments/EXP-0097/README.md).
+
+## D-087 — The video digest's tile store normalization was a dead store
+
+**Confirmed, Saturn emulator.** `saturn_video_frame_digest` wrote a 16-bit
+field of a local command and read the command back through `uint32_t`
+pointers; under strict aliasing the compiler dropped the write, so the
+per-frame video digest (VSEQ) depended on which VDP1 tile store a frame
+used. Copied to words with `memcpy` it is store-independent. See
+[EXP-0098](../research/experiments/EXP-0098/README.md).
+
+## D-088 — Taking the per-frame tables out of the emulated VDP saves the worst fight a third of its losses
+
+**Confirmed, Saturn emulator.** Handing SoR2's sprite table, line scroll
+and column scroll transfers to the port's own copies, with 68000 timing
+and video output unchanged, also stops the conversion uploading those
+bytes as changed tiles every frame. Hitches in play on `air` 6.1 → 4.3 a
+minute; the sway fight's lost refreshes 151 → 52. See
+[EXP-0098](../research/experiments/EXP-0098/README.md).

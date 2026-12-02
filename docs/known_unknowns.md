@@ -64,3 +64,18 @@ About 13 frames of the sway fight cost more than 6,000 ticks (step +
 conversion), nearly two refreshes each. The pacing model leaves about 6
 lost refreshes from such frames even with every frame 20% cheaper. What
 they are (a section script, a load, a burst of new objects) is not known.
+
+## Picture differences in three later areas (EXP-0097)
+
+At frames 127,586 (`0004/000E`) and 135,953 (`0004/0010`) one region of the
+Saturn picture differs from the host's Genesis frame (9,759 and 9,602
+pixels); at 118,784 (`0004/000C`) the floor strip (10,923). The sway
+fight's differences are its column-scrolled band. What the other three
+are is not established.
+
+## The emulated build 26 ticks a frame slower after the take hook (EXP-0098)
+
+The `RENDER=emulated` image of EXP-0098's tree averaged 2,504 ticks a frame
+on `air` against EXP-0096's 2,478 (5.2 → 6.1 hitches a minute). Candidates:
+the NULL tests of the take and census pointers in the VDP's write and read
+paths, the conversion's word readers, or image layout. Not measured apart.

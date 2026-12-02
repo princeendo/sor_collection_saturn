@@ -552,3 +552,17 @@ minute in play; the sway fight 3,038 ticks a frame. It also logs the VDP
 traffic of the fight (four work RAM tables a frame), the input for the
 Saturn-native renderer that replaces the VDP emulation next (decided
 2026-12-02).
+
+The renderer's [design](docs/superpowers/specs/2026-12-02-sor2-saturn-renderer-design.md)
+(approved 2026-12-02) and its [phases 0–1 plan](docs/superpowers/plans/2026-12-02-sor2-renderer-phases-0-1.md).
+[EXP-0097](research/experiments/EXP-0097/README.md) (phase 0): picture
+checks at a held frame against the host's Genesis frames, a comparison
+page, and a VDP census. The port's picture matches the Genesis exactly at
+11 of 17 checkpoints; the rest are scroll effects it does not draw. SoR2
+reads no video memory back, uses no H-int and no x = 0 sprites.
+[EXP-0098](research/experiments/EXP-0098/README.md) (phase 1): the
+sprite table, line scroll and column scroll transfers go to snapshots
+(`RENDER=native`), with identical video output (VSEQ, every frame) and
+game run. `air`: 6.1 → 4.3 hitches a minute; the sway fight 3,076 →
+2,909 ticks a frame, 151 → 52 lost refreshes. Next: the phase 2 plan
+(renderer module) from the native profile.

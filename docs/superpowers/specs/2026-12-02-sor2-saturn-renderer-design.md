@@ -212,6 +212,14 @@ Accepted differences: Claude adds each to a list in the experiment that
 finds it, with its diff image; Colin reviews the list in each phase's
 report.
 
+Known differences at the start (EXP-0097, emulated path, 17 checkpoints of
+`air`): 11 match pixel for pixel. Not drawn by the conversion today, so
+not accepted but to be fixed by the renderer: the sway fight's band
+scrolled by 2-cell columns (VSRAM per column; 96,000, 97,500, 99,000), the
+floor strip in `0004/000C` (118,784), and one region each in `0004/000E`
+(127,586) and `0004/0010` (135,953), not yet explained. Comparison page:
+https://claude.ai/artifact/MuSTT9Ss77eH19aD2ygRWr (private).
+
 ### Phases
 
 Each phase is an experiment: measured on the scoreboard, pictures checked,
