@@ -21,7 +21,9 @@ Sound RAM, as the 68000 sees it (SCSP registers at 0x100000):
     0x0F00  control: +0 write index (SH-2), +2 read index (68000),
             +4 SCSP samples now, low 16 bits (68000), +6 0x5351 once running,
             +8 DAC queue write index (SH-2), +A DAC queue read index, +C main
-            loop passes (wrapping; the console sound check measures them)
+            loop passes (wrapping; the console sound check measures them),
+            +E guard fills (wrapping, EXP-0090), +10 guard threshold
+            (samples; the SH-2 writes GUARD_MIN at init, $8000 turns it off)
     0x0F40  DAC player state (STATE_* offsets below)
     0x2000  DAC ring: 4,096 8-bit samples
     0x11000 queue: 1,024 entries of 8 bytes: time (SCSP samples, 32 bits),
@@ -69,7 +71,14 @@ DAC_RING_END = 0x17000
 STATE = 0x0F40
 DAC_WRITES = 32  # decoded writes per release pass
 SPILL_GAP = 128  # longest gap between writes filled without wrapping
-DAC_WRITE, DAC_READ, LOOPS = 8, 10, 12  # control block offsets
+DAC_WRITE, DAC_READ, LOOPS, GUARDS, GUARD_AT = 8, 10, 12, 14, 16  # control block
+# Underrun guard (EXP-0090): at each poll, when the ring is filled less than
+# the threshold at GUARD_AT (GUARD_MIN, written by the SH-2 at init) ahead
+# of playback (the SH-2 is late), it is filled with
+# the held value up to GUARD_FILL samples ahead, so the slot plays that value
+# instead of the samples a ring's length older.
+GUARD_MIN = 64
+GUARD_FILL = 128
 # DAC player state, words unless noted (byte values in the low byte). While
 # a sample plays, the next write is decoded ahead: VALUE, PATH (x8) and TIME
 # are that write's, unless FIRST (none decoded yet). NEXT is the step to
@@ -241,6 +250,13 @@ PROGRAM: list[tuple] = [
     ("w", 0x2005),  # move.l  d5,d0
     ("w", 0xEE88),  # lsr.l   #7,d0
     ("w", 0x3540, 0x0004),  # move.w  d0,4(a2)   (publish SCSP samples)
+    ("w", 0x322C, FILLED),  # move.w  FILLED(a4),d1
+    ("w", 0x9240),  # sub.w   d0,d1      (filled ahead of playback)
+    ("w", 0xB26A, GUARD_AT),  # cmp.w   GUARD_AT(a2),d1
+    ("b", 0x6C, "drain"),  # bge.s   drain
+    ("w", 0x0640, GUARD_FILL),  # addi.w  #GUARD_FILL,d0
+    ("bw", 0x61, "fill_to"),  # bsr.w   fill_to    (the held value)
+    ("w", 0x526A, GUARDS),  # addq.w  #1,GUARDS(a2)
     ("label", "drain"),
     ("w", 0xB852),  # cmp.w   (a2),d4
     ("b", 0x67, "dac"),  # beq.s   dac        (queue empty)

@@ -34,5 +34,11 @@ def main():
         at = a - base + off
         hi, lo = struct.unpack_from("<2H", ram, at)
         print(f"{name:12s} {hi << 16 | lo}")
+    # EXP-0090: the sound CPU's guard fills (control +14, wrapping) and
+    # threshold (+16), from sound RAM (little-endian words in the state).
+    snd = read_state(Path(state))["SCSP"]["RAM"]
+    guards, threshold = struct.unpack_from("<2H", snd, 0x0F0E)
+    print(f"{'guard_fills':12s} {guards}")
+    print(f"{'guard_min':12s} {threshold}")
 
 main()

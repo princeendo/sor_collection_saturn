@@ -1145,3 +1145,12 @@ Prep regenerated with `--every 60`. Sound counters read from save states
 (`sound_counts.py`); model (`dac_model.py`) predicted −60% jumps for resume
 1,800 and nudge 32. Measured `air`: forward jumps 1,171 → 477, underruns 250
 → 119, refreshes 175,613 both, work RAM `96DE5DCE` both. C suite 17 passed.
+
+## 2026-12-01 Underrun guard on the sound CPU (EXP-0090)
+
+`poll` fills the ring with the held value up to 128 samples ahead when the
+fill is under the threshold at control +0x10 (64, written at init); count at
++0x0E. New C test; the reference test turns the guard off. First run with
+128/256: 10,042 fills; kept 64/128: 12,443 fills, jumps 472, refreshes
+175,601, work RAM `96DE5DCE`. Model: the ring ran dry before 1,597 flushes
+(8.3 s) where the SH-2 counted 119. pytest 316.

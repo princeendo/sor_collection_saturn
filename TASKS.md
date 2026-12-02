@@ -494,3 +494,10 @@ full lead after a forward jump and steering by up to 32 samples a frame cuts
 forward jumps on `air` from 1,171 to 477 and underruns from 250 to 119, same
 latency and game run. Route prep for `air` now checks every 60 frames
 (`local/exp88/prep-air`). Next: hold the ring on load frames (sound CPU).
+
+[EXP-0090](research/experiments/EXP-0090/README.md) adds an underrun guard
+to the sound CPU: when the DAC ring is filled less than 64 samples ahead of
+playback it fills 128 more with the held value, so a late frame gives a hold
+instead of sound from a ring length (93 ms) earlier. The SH-2's counter had
+missed most of these (119 counted; about 1,600 dry rings by replay); the
+guard fills 12,443 times on `air`, with the same game run. Not yet heard.

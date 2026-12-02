@@ -1050,3 +1050,15 @@ from 1,171 to 477 and underruns from 250 to 119, at the same latency. The
 second game's worst remaining area (the line-scroll sway) has no single
 cost left; its conversion's line scroll is about 47 ticks a frame. See
 [EXP-0089](../research/experiments/EXP-0089/README.md).
+
+## D-081 — The DAC ring ran dry far more often than the SH-2 counted, replaying 93 ms-old sound
+
+**Confirmed, Saturn emulator and model.** The SH-2 counts an underrun only
+when the lead is negative after a frame's release, so a frame late by less
+than its own 736 samples let the ring slot play old ring contents (one ring,
+4,096 samples or 93 ms, earlier) unseen. On the whole-game `air` route a
+replay of the recorded frames finds the ring ran dry before about 1,600
+flushes (8.3 s), against 119 counted. The sound CPU now fills the next 128
+samples with the held value whenever the fill is under 64 samples ahead of
+playback: 12,443 fills on `air`, same game run. See
+[EXP-0090](../research/experiments/EXP-0090/README.md).

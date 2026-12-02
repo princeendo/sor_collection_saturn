@@ -57,6 +57,11 @@ enum {
     SEQ_DAC_WRITE = SEQ_CONTROL + 8,
     SEQ_DAC_READ = SEQ_CONTROL + 10,
     SEQ_DAC_FILLED = SEQ_DAC_STATE + 16,
+    /* The sound CPU's underrun guard (EXP-0090): its fill count, and the
+     * lead in samples below which it fills the ring with the held value. */
+    SEQ_GUARDS = SEQ_CONTROL + 14,
+    SEQ_GUARD_MIN = SEQ_CONTROL + 16,
+    DAC_GUARD_MIN = 64,
     SEQ_CONTROL_SIZE = 0xC0,
     /* Fill the ring with the decoded samples up to the time. */
     DAC_RELEASE = 1,
@@ -577,6 +582,7 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
         s->io.ram16(s->io.ctx, SEQ_CONTROL + i, 0u);
     }
     s->io.ram16(s->io.ctx, SEQ_DAC_FILLED, (uint16_t)DAC_LEAD);
+    s->io.ram16(s->io.ctx, SEQ_GUARD_MIN, (uint16_t)DAC_GUARD_MIN);
     for (unsigned i = 0; i < YM_SCSP_ZRAM; i += 2u) {
         s->io.ram16(s->io.ctx, SEQ_DAC_MIRROR + i, 0u);
     }

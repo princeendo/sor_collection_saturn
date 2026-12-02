@@ -789,6 +789,10 @@ static void test_sequencer_on_68000(void)
     m68k_reset(&g_cpu);
     g_cpu_start = (uint32_t)g_cpu.cycles;
     assert(g_cpu.pc == 0x0400u && g_cpu.a[7] == 0x0E00u);
+    /* The reference below has no underrun guard (EXP-0090), and this test
+     * runs past the ring's lead to reach its FM entries' times: off. */
+    assert(be16(SEQ_CONTROL + 16u) == 64u);
+    put_be16(SEQ_CONTROL + 16u, 0x8000u);
     cpu_run_samples(16u);
     assert(be16(SEQ_CONTROL + 6u) == 0x5351u);  /* running */
     assert((slot_reg(24, 0) & 0x0800u) != 0u);  /* DAC keyed on at once */
@@ -1000,6 +1004,63 @@ static void test_player_long_gap_stays_in_ring(void)
 }
 
 /*
+ * EXP-0090: when no frame arrives, the sound CPU fills the ring ahead of
+ * playback with the held value, so the slot never plays samples a ring's
+ * length old; each fill is counted at control +14. While frames keep up it
+ * never fills.
+ */
+static void test_underrun_guard_holds_the_ring(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    make_zram();
+    ym_scsp_init(&s, &io);
+    const m68k_bus_t bus = { snd_read8, snd_read16, snd_read32, snd_write8, snd_write16,
+        snd_write32, NULL, NULL, NULL, NULL, NULL, 0u, NULL, NULL };
+    m68k_init(&g_cpu, &bus);
+    m68k_reset(&g_cpu);
+    g_cpu_start = (uint32_t)g_cpu.cycles;
+    cpu_run_samples(16u);
+    ym(&s, 0, 0x2B, 0x80);
+    play(&s, 50000u, 0x81);
+    uint32_t ym_end = 0u;
+    for (unsigned f = 1; f <= 8u; f++) {
+        cpu_run_samples(735u);
+        ym_end += 889u;
+        ym_scsp_flush(&s, ym_end);
+    }
+    cpu_run_samples(400u);
+    assert(be16(DAC_READ) == be16(DAC_WRITE));
+    assert(be16(SEQ_CONTROL + 14u) == 0u);
+
+    /* Mark everything ahead of the fill point; a stall must replace the
+     * marks it plays over with the held value. */
+    const uint16_t filled = stw(S_FILLED);
+    const uint8_t held = (uint8_t)stw(S_HELD);
+    assert(held != 0x5Au);
+    for (unsigned k = 0; k < 2048u; k++) {
+        g_ram[DAC_RING + ((filled + k) & 0xFFFu)] = 0x5Au;
+    }
+    cpu_run_samples(3000u);
+    const uint16_t now = be16(SEQ_CONTROL + 4u);
+    assert(be16(SEQ_CONTROL + 14u) > 0u);
+    assert((int16_t)(uint16_t)(stw(S_FILLED) - now) >= 32);
+    for (uint16_t at = filled; (int16_t)(uint16_t)(now + 32u - at) > 0; at++) {
+        assert(g_ram[DAC_RING + (at & 0xFFFu)] == held);
+    }
+
+    /* The next frame finds the lead gone and jumps forward, as before. */
+    const uint32_t jumps = s.dac_jumps_fwd;
+    ym_end += 889u;
+    ym_scsp_flush(&s, ym_end);
+    assert(s.dac_jumps_fwd == jumps + 1u);
+    cpu_run_samples(735u);
+    assert(be16(DAC_READ) == be16(DAC_WRITE));
+}
+
+/*
  * The sound CPU's wrap routine with the ring pointer exactly at the ring's
  * end: nothing to copy (EXP-0054: a zero count made dbra copy 65,536 bytes,
  * over the banked sample cache). Called directly on the 68000 core.
@@ -1187,6 +1248,7 @@ int main(void)
     test_init_clears_dsp_program();
     test_wrap_at_ring_end();
     test_player_long_gap_stays_in_ring();
+    test_underrun_guard_holds_the_ring();
     test_lfo();
     test_dac_lead_is_paced_by_the_sequencer_clock();
     test_dac_drift_is_steered_gradually();
