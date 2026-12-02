@@ -1162,3 +1162,12 @@ play. `DEBUG_INFO=1` (BIN `055974c8…` unchanged). Sway fight line profile;
 32-bit `m68k_bulk_settle`: parity exact/bulk/transfer, host checks
 identical, `air` 2,460 → 2,463 mean step: reverted. Translated regions
 ranked: `$00D6C8` 1.83%, `$00766A` 1.27%, `$010AF6`, `$0009EC`, `$00DDA4`.
+
+## 2026-12-01 Handlers run inside natives (EXP-0092)
+
+frame_wait_reach.py (6 tests). Player: 22 handlers clean ($0049FA table by
+hand), flags bit 0 and $FFFCC9 implemented; replays Stage 1, sway and 14
+forced runs exact. Group runner: 228 of 268 handlers clean; $00E692/$00E7E0
+hand off only when +$DE bit 2 (or +$0C = $32); replays exact. Parity all,
+pytest 322. air (host and image 96DE5DCE, same areas): 20.6 → 15.6 → 14.1
+hitches a minute; sway fight 3,390 → 3,241 ticks a frame.

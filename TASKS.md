@@ -510,3 +510,12 @@ unchanged) for `line_profile.py`. A 32-bit bulk settle was identical and no
 faster (the line view credits inlined helpers with their callers' time);
 reverted. The fight's translated code is about 23% of its time; next,
 natives for its top regions, several of them hand-backs inside natives.
+
+[EXP-0092](research/experiments/EXP-0092/README.md) adds
+`tools/m68k/frame_wait_reach.py`, which proves 68000 code cannot reach a
+frame wait, and uses it to stop two natives handing work back: the player
+`$00B4CC` runs all 22 state handlers inside (and its section edge flag and
+buttons-off cases), and the group runner `$00DD8A` runs its 228 proven
+handlers inside and the two hit handlers unless they will hit-stop.
+Replays exact, parity everywhere, same game run. `air`: 20.6 → 14.1
+hitches a minute in play; mean frame 2,692 → 2,615 ticks.

@@ -1062,3 +1062,16 @@ flushes (8.3 s), against 119 counted. The sound CPU now fills the next 128
 samples with the held value whenever the fill is under 64 samples ahead of
 playback: 12,443 fills on `air`, same game run. See
 [EXP-0090](../research/experiments/EXP-0090/README.md).
+
+## D-082 — Most 68000 handlers that natives handed back can never wait for a frame
+
+**Confirmed, host** (static check) **and Saturn emulator.** Natives handed
+the rest of their work to 68000 code at any non-native handler, in case it
+waited for a frame. Following every static path (`frame_wait_reach.py`):
+all 22 player state handlers and 228 of the group runner's 268 handler
+table entries never reach a frame wait; the two common hit handlers wait
+only behind one bit test each. Running those inside the natives (and
+handling the player's section edge flag and buttons-off byte) leaves the
+game run identical and cuts the `air` route's hitches in play from 20.6 to
+14.1 a minute; the worst fight from 3,390 to 3,241 ticks a frame. See
+[EXP-0092](../research/experiments/EXP-0092/README.md).

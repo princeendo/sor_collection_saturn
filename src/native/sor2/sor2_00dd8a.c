@@ -22,12 +22,14 @@
  *  - bit 4 of +$DE is cleared; when it was clear, $00EDDC runs (its native
  *    routine, called as C).
  * Handlers may change any register; the loop goes on from A2 and the saved
- * D0 as the original does. A handler that is not native, called from the
- * hook or translated code, is not run inside this call: the rest of the
- * routine is handed off at its JSR (A0) at $00DDE6 (EXP-0060, nat_rest), so
- * the handler and the objects after it run as ordinary 68000 code, which can
- * wait for a frame (the one-frame hit-stop at $00E6A2 and $00E816 stopped
- * the CPU in the boss fight otherwise).
+ * D0 as the original does. A handler that is not native and may wait for a
+ * frame, called from the hook or translated code, is not run inside this
+ * call: the rest of the routine is handed off at its JSR (A0) at $00DDE6
+ * (EXP-0060, nat_rest), so the handler and the objects after it run as
+ * ordinary 68000 code, which can wait for a frame (the one-frame hit-stop at
+ * $00E6A2 and $00E816 stopped the CPU in the boss fight otherwise). Since
+ * EXP-0092 handlers proven never to wait (WAITLESS), and the two hit
+ * handlers when their wait test is false (may_wait), run inside.
  *
  * Two paths never ran on the route: a nonzero +$50 (counted down first)
  * and +$80 above +$A8 (counted up by 2). Seen at entry, the routine hands
@@ -64,6 +66,81 @@ enum {
     COUNT_UP = 0x0000DDDAu,     /* +$80 above +$A8: never ran */
     CALL_HANDLER = 0x0000DDE6u, /* JSR (A0) */
 };
+
+/*
+ * EXP-0092: handlers that can never wait for a frame, run inside this call
+ * even from the hook or translated code. Every long in the handler tables
+ * ($00DDF0 + 2 * set, sets with at least two plausible entries) was checked
+ * with tools/m68k/frame_wait_reach.py; these 228 reached no frame wait,
+ * no indirect jump and no jump table. The rest (five reach the hit-stop's
+ * wait $001A5E, the others jump indirectly) are still handed off. Sorted.
+ */
+static const uint32_t WAITLESS[] = {
+    0x0008F8u, 0x00E63Eu, 0x00E908u, 0x00E964u, 0x00EBB0u, 0x00EC54u,
+    0x00EC9Eu, 0x00ED46u, 0x00F03Au, 0x01236Au, 0x0123EEu, 0x012462u,
+    0x0124A2u, 0x012560u, 0x0127ECu, 0x01288Au, 0x0128BEu, 0x0128E6u,
+    0x0129B0u, 0x013180u, 0x013400u, 0x01342Au, 0x0135BAu, 0x0137A4u,
+    0x013826u, 0x0138C0u, 0x0138F6u, 0x013954u, 0x0139AAu, 0x0139D2u,
+    0x013AB2u, 0x01409Au, 0x014194u, 0x0141E2u, 0x0142E8u, 0x014336u,
+    0x01438Eu, 0x0143B4u, 0x0143DCu, 0x01446Au, 0x014A42u, 0x014AD6u,
+    0x014B28u, 0x014C98u, 0x014CF0u, 0x014E16u, 0x01543Au, 0x01543Cu,
+    0x015458u, 0x0154A8u, 0x01562Au, 0x015682u, 0x0156DCu, 0x01572Eu,
+    0x0157CAu, 0x015826u, 0x015882u, 0x0158AAu, 0x015950u, 0x015E32u,
+    0x015E72u, 0x015FA6u, 0x015FEEu, 0x01603Eu, 0x0160E4u, 0x01622Au,
+    0x01623Eu, 0x01624Au, 0x0162E0u, 0x016306u, 0x01639Cu, 0x016958u,
+    0x0169B0u, 0x0169F2u, 0x016A4Cu, 0x016A9Cu, 0x016B20u, 0x0170F4u,
+    0x017132u, 0x01722Au, 0x0172EAu, 0x0173DCu, 0x01744Au, 0x017470u,
+    0x0174BAu, 0x017BACu, 0x017BF2u, 0x017C4Au, 0x017E30u, 0x017E7Cu,
+    0x017F10u, 0x017FC4u, 0x018040u, 0x01804Au, 0x018116u, 0x01812Eu,
+    0x0181A2u, 0x0181D4u, 0x01823Eu, 0x01830Eu, 0x018364u, 0x0183A4u,
+    0x0183C6u, 0x0183D8u, 0x01845Au, 0x01847Au, 0x0184C6u, 0x018A54u,
+    0x018B44u, 0x018B7Cu, 0x018BCEu, 0x018BF4u, 0x018DC2u, 0x018DF8u,
+    0x018E74u, 0x018E90u, 0x018E96u, 0x01968Eu, 0x0197F6u, 0x019866u,
+    0x0198BEu, 0x019924u, 0x01994Au, 0x019972u, 0x01A0C6u, 0x01A26Eu,
+    0x01A314u, 0x01A376u, 0x01A3FEu, 0x01A420u, 0x01A45Cu, 0x01A4A8u,
+    0x01A4FAu, 0x01A5CEu, 0x01A624u, 0x01A65Eu, 0x01A722u, 0x01A77Eu,
+    0x01A798u, 0x01A86Eu, 0x01A8CCu, 0x01A904u, 0x01BA28u, 0x01BA82u,
+    0x01BAD4u, 0x01BBD0u, 0x01BC46u, 0x01BC86u, 0x01BCB6u, 0x01BCE6u,
+    0x01BD34u, 0x01BDA6u, 0x01BDBEu, 0x01BE08u, 0x01BF84u, 0x01BFD6u,
+    0x01C004u, 0x01C07Au, 0x01CB80u, 0x01CBDAu, 0x01CC2Cu, 0x01CCEEu,
+    0x01CD88u, 0x01CE98u, 0x01CEE0u, 0x01CF2Eu, 0x01CFECu, 0x01D004u,
+    0x01D0E8u, 0x01D206u, 0x01D276u, 0x01D30Eu, 0x01D436u, 0x01D49Au,
+    0x01D4C2u, 0x01DD7Eu, 0x01DDBCu, 0x01DF60u, 0x01E050u, 0x01E08Au,
+    0x01E100u, 0x01E230u, 0x01E3F8u, 0x01E476u, 0x01E540u, 0x01E576u,
+    0x01E59Cu, 0x01E5C4u, 0x01E6CCu, 0x01EBC0u, 0x01EC54u, 0x01EC96u,
+    0x01ED60u, 0x01EE8Cu, 0x01EEF6u, 0x01EF74u, 0x01EFCAu, 0x01F03Cu,
+    0x01F0BEu, 0x01F340u, 0x01F49Cu, 0x01F69Au, 0x01FCBCu, 0x01FCFCu,
+    0x01FD6Eu, 0x01FDFCu, 0x01FE38u, 0x01FF0Cu, 0x01FF3Cu, 0x020174u,
+    0x0201DAu, 0x020258u, 0x0202D8u, 0x02034Eu, 0x0203F4u, 0x020442u,
+    0x0204D0u, 0x02051Eu, 0x02063Au, 0x020672u, 0x02076Au, 0x0207E6u,
+    0x020822u, 0x020934u, 0x02099Cu, 0x020A7Au, 0x020B16u, 0x020B94u,
+};
+
+static bool waitless(uint32_t handler) {
+    unsigned lo = 0u, hi = sizeof WAITLESS / sizeof WAITLESS[0];
+    while (lo < hi) {
+        const unsigned mid = (lo + hi) / 2u;
+        if (WAITLESS[mid] == handler) return true;
+        if (WAITLESS[mid] < handler) lo = mid + 1u; else hi = mid;
+    }
+    return false;
+}
+
+/*
+ * Could the handler wait for a frame this call? The two hit handlers wait
+ * only behind one test each (EXP-0092, frame_wait_reach.py with the wait
+ * calls pruned, and from the branch past them, finds no other way): $00E692
+ * calls the wait at $00E6A2 when bit 2 of +$DE is set; $00E7E0 calls it at
+ * $00E816 when +$0C is $32 or that bit is set. Nothing before the tests
+ * changes what they read.
+ */
+static bool may_wait(m68k_t *cpu, uint32_t handler, uint32_t obj) {
+    if (waitless(handler)) return false;
+    const bool held = (nat_r8(cpu, obj + 0xDEu) & 0x04u) != 0u;
+    if (handler == 0x00E692u) return held;
+    if (handler == 0x00E7E0u) return held || nat_r16(cpu, obj + 0x0Cu) == 0x32u;
+    return true;
+}
 
 /* The rest as 68000 code from `pc`; `cycles` so far. */
 static uint32_t rest_from(m68k_t *cpu, bool top, uint32_t pc, uint32_t sp, uint32_t cycles,
@@ -149,7 +226,7 @@ uint32_t sor2_00dd8a_run_group(m68k_t *cpu) {
             } else {
                 return rest_from(cpu, top, COUNT_UP, sp, cycles + 8u + 8u, ccr);
             }
-            if (top && m68k_native_at(cpu, cpu->a[0]) == 0) {
+            if (top && m68k_native_at(cpu, cpu->a[0]) == 0 && may_wait(cpu, cpu->a[0] & NAT_ADDR_MASK, obj)) {
                 return rest_from(cpu, top, CALL_HANDLER, sp, cycles, ccr);
             }
             nat_set_ccr(cpu, ccr);
