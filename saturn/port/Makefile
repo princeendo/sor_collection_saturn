@@ -56,6 +56,12 @@ endif
 ifeq ($(CPU_ONCHIP),1)
 SH_CFLAGS += -DPORT_CPU_ONCHIP -DMD_CPU_ADDR=0xC0000000UL
 endif
+# EXP-0091: debug information in the ELF for line-level profiles; GCC's
+# generated code (and so the BIN) does not change.
+ifeq ($(DEBUG_INFO),1)
+SH_CFLAGS += -g
+SH_LDFLAGS += -g
+endif
 # EXP-0084: time each SCU interrupt handler for the report.
 ifeq ($(BENCH_IRQ_TIME),1)
 SH_CFLAGS += -DBENCH_IRQ_TIME

@@ -501,3 +501,12 @@ playback it fills 128 more with the held value, so a late frame gives a hold
 instead of sound from a ring length (93 ms) earlier. The SH-2's counter had
 missed most of these (119 counted; about 1,600 dry rings by replay); the
 guard fills 12,443 times on `air`, with the same game run. Not yet heard.
+
+[EXP-0091](research/experiments/EXP-0091/README.md) puts the speed work on
+one scale (`scoreboard.py`): hitches in play on the whole-game `air` route,
+381 a minute before step-ahead pacing, 30.6 after, 20.6 now; one fight
+(`0004/0008`) holds 58% of the rest. `DEBUG_INFO=1` adds line tables (BIN
+unchanged) for `line_profile.py`. A 32-bit bulk settle was identical and no
+faster (the line view credits inlined helpers with their callers' time);
+reverted. The fight's translated code is about 23% of its time; next,
+natives for its top regions, several of them hand-backs inside natives.

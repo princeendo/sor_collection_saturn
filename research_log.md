@@ -1154,3 +1154,11 @@ fill is under the threshold at control +0x10 (64, written at init); count at
 128/256: 10,042 fills; kept 64/128: 12,443 fills, jumps 472, refreshes
 175,601, work RAM `96DE5DCE`. Model: the ring ran dry before 1,597 flushes
 (8.3 s) where the SH-2 counted 119. pytest 316.
+
+## 2026-12-01 Progress scale and line profiles (EXP-0091)
+
+Scoreboard of `air` runs: 381.4 → 30.6 → 20.7 → 20.6 hitches a minute in
+play. `DEBUG_INFO=1` (BIN `055974c8…` unchanged). Sway fight line profile;
+32-bit `m68k_bulk_settle`: parity exact/bulk/transfer, host checks
+identical, `air` 2,460 → 2,463 mean step: reverted. Translated regions
+ranked: `$00D6C8` 1.83%, `$00766A` 1.27%, `$010AF6`, `$0009EC`, `$00DDA4`.
