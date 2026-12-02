@@ -519,3 +519,10 @@ buttons-off cases), and the group runner `$00DD8A` runs its 228 proven
 handlers inside and the two hit handlers unless they will hit-stop.
 Replays exact, parity everywhere, same game run. `air`: 20.6 → 14.1
 hitches a minute in play; mean frame 2,692 → 2,615 ticks.
+
+[EXP-0093](research/experiments/EXP-0093/README.md) resolves the enemy
+handlers' jumps through `+$CE` tables (one 14-byte idiom; the checker takes
+the tables), proving 25 more of `$00DD8A`'s handlers waitless (253 of 268),
+and gives `$010AF0` the same treatment (21 handlers). Replays exact, parity
+everywhere. `air`: 14.1 → 11.7 hitches a minute in play; mean frame 2,591
+ticks; the sway fight 3,189 ticks a frame.

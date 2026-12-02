@@ -14,7 +14,9 @@ What it cannot follow is reported, not assumed safe:
     scans them (aot_recomp._scan_pc_jump_table): the scan stops at the
     first entry that does not look like code, so the targets it found are
     followed and the table is listed for checking by hand;
-  - an instruction the decoder does not know. MOVE to or from SR with a
+  - an instruction the decoder does not know.
+A jump table resolved by hand can be given (--table, self-relative word
+tables, EXP-0092); its jump then goes to exactly those targets. MOVE to or from SR with a
     register or (An), (An)+, -(An) operand and ORI/ANDI/EORI #imm,SR, which
     the translator leaves to the interpreter (interrupt masking around the
     sound driver's request entry), are stepped over: they change no flow.
@@ -75,15 +77,29 @@ def _path(parent: dict[int, int], pc: int) -> list[int]:
     return path[::-1]
 
 
+def self_relative_table(rom: RomReader, base: int, count: int) -> list[int]:
+    """Targets of `count` words at `base`, each an offset from its own address
+    (MOVE.W (A1),D0; ADDA.W D0,A1; JMP (A1) after LEA d(PC,D4.W),A1)."""
+    out = []
+    for k in range(count):
+        word = rom.u16(base + 2 * k)
+        if word is None:
+            raise ValueError(f"table entry ${base + 2 * k:06X} outside the ROM")
+        out.append((base + 2 * k + (word - 0x10000 if word & 0x8000 else word)) & 0x00FFFFFF)
+    return out
+
+
 def reach(rom: RomReader, entry: int, waits: Iterable[int] = FRAME_WAITS,
-          prune: Iterable[int] = ()) -> Reach:
+          prune: Iterable[int] = (), tables: dict[int, list[int]] | None = None) -> Reach:
     """Follow every static path from `entry`; see the module docstring.
 
     `prune`: instructions not followed (a call to a wait that the native
     routine checks for itself before running the code, EXP-0092).
+    `tables`: indirect jumps resolved by hand, {jump PC: targets}.
     """
     wait_set = set(waits)
     prune_set = set(prune)
+    resolved = tables or {}
     out = Reach(entry)
     parent: dict[int, int] = {}
     seen = {entry}
@@ -107,7 +123,9 @@ def reach(rom: RomReader, entry: int, waits: Iterable[int] = FRAME_WAITS,
                 work.append(pc + length)
             continue
         succ = list(insn.static_targets)
-        if insn.indirect_pc_disp is not None:
+        if pc in resolved:
+            succ += resolved[pc]
+        elif insn.indirect_pc_disp is not None:
             out.tables.append(pc)
             succ += _scan_pc_jump_table(rom, insn.indirect_pc_disp[1])
         elif (insn.op & 0xFFC0) in (JSR, JMP) and (insn.op >> 3) & 7 in (2, 5, 6):
@@ -151,9 +169,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--wait", action="append", type=lambda s: int(s, 16))
     ap.add_argument("--prune", action="append", default=[], type=lambda s: int(s, 16),
                     help="an instruction not to follow (hex), repeatable")
+    ap.add_argument("--table", action="append", default=[],
+                    help="JUMP:BASE:COUNT (hex, hex, decimal): the jump at JUMP goes through "
+                         "COUNT self-relative words at BASE; repeatable")
     args = ap.parse_args(argv)
     rom = RomReader(args.rom.read_bytes())
-    results = [reach(rom, e, args.wait or FRAME_WAITS, args.prune) for e in args.entries]
+    tables = {}
+    for spec in args.table:
+        jump, base, count = spec.split(":")
+        tables[int(jump, 16)] = self_relative_table(rom, int(base, 16), int(count))
+    results = [reach(rom, e, args.wait or FRAME_WAITS, args.prune, tables) for e in args.entries]
     for r in results:
         print(describe(r))
     return 0 if all(r.clean for r in results) else 1

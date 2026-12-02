@@ -1171,3 +1171,11 @@ forced runs exact. Group runner: 228 of 268 handlers clean; $00E692/$00E7E0
 hand off only when +$DE bit 2 (or +$0C = $32); replays exact. Parity all,
 pytest 322. air (host and image 96DE5DCE, same areas): 20.6 → 15.6 → 14.1
 hitches a minute; sway fight 3,390 → 3,241 ticks a frame.
+
+## 2026-12-01 +$CE tables and the second runner (EXP-0093)
+
+Indirect jumps in enemy handlers are one idiom (MOVE.W $CE(A2),D4 ...
+JMP (A1)); tables sized by the nearest forward target. 25 more $00DD8A
+handlers clean; $010AF0 21. Replays exact (hand-offs 77/225 → 0), parity
+all, pytest 323. air: 14.1 → 12.3 → 11.7 hitches a minute; final work RAM
+100CB2FD (host agrees; same stage areas).

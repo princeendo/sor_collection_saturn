@@ -54,3 +54,15 @@ def test_a_pruned_wait_call_is_not_followed() -> None:
     assert not reach(rom, 0x400).clean
     pruned = reach(rom, 0x400, prune=[0x402])
     assert pruned.clean and pruned.waits == []
+
+
+def test_a_resolved_table_is_followed_and_not_reported() -> None:
+    # $400 JMP (A1); table at $402: two self-relative words to $410 (RTS) and
+    # $420 (JSR $001A18).
+    rom = _rom({0x400: "4ED1" + "000E" + "001C", 0x410: RTS, 0x420: "4EB900001A18" + RTS})
+    assert reach(rom, 0x400).indirect == [0x400]
+    from tools.m68k.frame_wait_reach import self_relative_table
+    targets = self_relative_table(rom, 0x402, 2)
+    assert targets == [0x410, 0x420]
+    r = reach(rom, 0x400, tables={0x400: targets})
+    assert not r.indirect and [p[-1] for p in r.waits] == [0x001A18]

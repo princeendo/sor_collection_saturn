@@ -8,7 +8,8 @@
  *    $010ADA + D0.W (A0), for D0.W of $78 or more;
  *  - when +$00 & $0FFE is nonzero, the handler is the long at
  *    A0 + 2 * that - 4, called with JSR (A0): natively when it is a native
- *    routine; else, called from the hook or translated code, the rest of
+ *    routine, inside the call when it is proven never to wait (WAITLESS,
+ *    EXP-0093); else, called from the hook or translated code, the rest of
  *    the routine is handed off at that JSR at $010B1E (EXP-0060, nat_rest),
  *    so the handler runs as ordinary 68000 code that can wait for a frame
  *    (inside the call from C: nat_jsr);
@@ -51,6 +52,32 @@ enum {
     STRIDE = 0x80u,
     LOW_SETS = 0x78u,         /* below: the path at $010B24 (never ran) */
 };
+
+/*
+ * EXP-0093: handlers that can never wait for a frame, run inside this call
+ * even from the hook or translated code. Every long in the handler tables
+ * ($010ADA + D0.W for D0.W of $78 or more, tables of at least two plausible
+ * entries) was checked with tools/m68k/frame_wait_reach.py (+$CE jump
+ * tables resolved as in $00DD8A's list): these 21 reach no frame wait
+ * and jump nowhere unknown. The others found are not handlers (their
+ * "tables" are code). Sorted.
+ */
+static const uint32_t WAITLESS[] = {
+    0x003100u, 0x005000u, 0x005200u, 0x005300u, 0x005400u, 0x00F000u,
+    0x010C06u, 0x010C08u, 0x010C28u, 0x010D0Cu, 0x010DB8u, 0x010DFEu,
+    0x010E2Eu, 0x010E7Eu, 0x011BECu, 0x011C62u, 0x011C7Au, 0x011CA6u,
+    0x011CF8u, 0x011D86u, 0x023C3Cu,
+};
+
+static bool waitless(uint32_t handler) {
+    unsigned lo = 0u, hi = sizeof WAITLESS / sizeof WAITLESS[0];
+    while (lo < hi) {
+        const unsigned mid = (lo + hi) / 2u;
+        if (WAITLESS[mid] == handler) return true;
+        if (WAITLESS[mid] < handler) lo = mid + 1u; else hi = mid;
+    }
+    return false;
+}
 
 /* D0.W after MOVE.W $C(A2),D0; ANDI.L #$FFFE,D0; ADD.W D0,D0. */
 static uint16_t set_index(m68k_t *cpu, uint32_t obj) {
@@ -110,7 +137,7 @@ uint32_t sor2_010af0_run_group_f700(m68k_t *cpu) {
             ccr = nat_ccr_add16(state, state);
             nat_set_ccr(cpu, ccr);
             cycles += 8u + 4u + 18u; /* BEQ, ADD.W, MOVEA.L */
-            if (top && m68k_native_at(cpu, cpu->a[0]) == 0) {
+            if (top && m68k_native_at(cpu, cpu->a[0]) == 0 && !waitless(cpu->a[0] & NAT_ADDR_MASK)) {
                 /* Not native: the rest as ordinary 68000 code (EXP-0060). */
                 cycles = nat_rest(cpu, top, CALL_HANDLER, sp, cycles);
                 return cpu->faulted ? 0u : cycles;
