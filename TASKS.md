@@ -526,3 +526,11 @@ the tables), proving 25 more of `$00DD8A`'s handlers waitless (253 of 268),
 and gives `$010AF0` the same treatment (21 handlers). Replays exact, parity
 everywhere. `air`: 14.1 → 11.7 hitches a minute in play; mean frame 2,591
 ticks; the sway fight 3,189 ticks a frame.
+
+[EXP-0094](research/experiments/EXP-0094/README.md) profiles the sway
+fight again: about 12% was the natives' memory helpers reloading the work
+RAM pointer through the CPU. On the Saturn, natives now address work RAM
+and the cartridge image at fixed link-time addresses, and the sprite
+conversion takes its command words 0–1 from a table made once. Same game
+run, parity everywhere. `air`: 11.7 → 8.2 hitches a minute in play; mean
+frame 2,592 → 2,525 ticks; the sway fight 3,113 ticks a frame.

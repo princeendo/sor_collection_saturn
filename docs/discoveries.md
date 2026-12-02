@@ -1075,3 +1075,16 @@ handling the player's section edge flag and buttons-off byte) leaves the
 game run identical and cuts the `air` route's hitches in play from 20.6 to
 14.1 a minute; the worst fight from 3,390 to 3,241 ticks a frame. See
 [EXP-0092](../research/experiments/EXP-0092/README.md).
+
+## D-083 — Natives lost about 12% of the worst fight to reloading the work RAM pointer
+
+**Confirmed, Saturn emulator.** Every native memory access read
+`cpu->bus.fast_wram`, tested it for null and tested the offset for
+wrapping, and any store through a byte pointer forced the next access to
+load the pointer again. On the Saturn the work RAM buffer and the cartridge
+image have fixed addresses; using them as link-time constants (and skipping
+the wrap test for word accesses at even addresses) makes every large area
+of the `air` route about 50 ticks a frame cheaper with the game run
+unchanged. With the sprite command words from a table, hitches in play go
+from 11.7 to 8.2 a minute. See
+[EXP-0094](../research/experiments/EXP-0094/README.md).

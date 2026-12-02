@@ -66,6 +66,43 @@ static inline void nat_align_fail(const void *p, unsigned width) {
 #define NAT_ALIGN_CHECK(p, width) ((void)0)
 #endif
 
+/*
+ * NAT_FIXED_WRAM (Saturn port with natives, EXP-0094): the name of the one
+ * work RAM buffer the runtime ever gets (bus.fast_wram). Its address is a
+ * link-time constant, so an access needs neither a load of the pointer
+ * (which every store through a byte pointer forces again) nor its null
+ * test. A word access at an even address never straddles the end of work
+ * RAM, so word reads and writes skip that test too; a long at $FFFE still
+ * wraps. Host builds leave it undefined: the replay harness and the access
+ * log give the CPU other buffers or none.
+ */
+#ifdef NAT_FIXED_WRAM
+extern uint8_t NAT_FIXED_WRAM[];
+#define NAT_FAST_WRAM(cpu) ((void)(cpu), (uint8_t *)NAT_FIXED_WRAM)
+#define NAT_HAS_WRAM(cpu) ((void)(cpu), 1)
+#define NAT_WORD_IN_WRAM(off) ((void)(off), 1)
+#else
+#define NAT_FAST_WRAM(cpu) ((cpu)->bus.fast_wram)
+#define NAT_HAS_WRAM(cpu) ((cpu)->bus.fast_wram != 0)
+#define NAT_WORD_IN_WRAM(off) ((off) <= NAT_WRAM_MASK - 1u)
+#endif
+
+/*
+ * NAT_FIXED_ROM, NAT_FIXED_ROM_SIZE (Saturn port with natives, EXP-0094):
+ * the cartridge image's fixed address and size (bus.fast_rom,
+ * fast_rom_size; the port halts at boot if the loaded image's size
+ * differs), so ROM reads need no loads through the CPU either.
+ */
+#ifdef NAT_FIXED_ROM
+#define NAT_FAST_ROM(cpu) ((void)(cpu), (const uint8_t *)(uintptr_t)(NAT_FIXED_ROM))
+#define NAT_ROM_SIZE(cpu) ((void)(cpu), (uint32_t)(NAT_FIXED_ROM_SIZE))
+#define NAT_HAS_ROM(cpu) ((void)(cpu), 1)
+#else
+#define NAT_FAST_ROM(cpu) ((cpu)->bus.fast_rom)
+#define NAT_ROM_SIZE(cpu) ((cpu)->bus.fast_rom_size)
+#define NAT_HAS_ROM(cpu) ((cpu)->bus.fast_rom != 0)
+#endif
+
 /* The two memory primitives: a big-endian word at an even address. */
 static inline uint16_t nat_be16(const uint8_t *p) {
     NAT_ALIGN_CHECK(p, 2u);
@@ -98,37 +135,37 @@ static inline void nat_put32(uint8_t *p, uint32_t v) {
 
 static inline uint8_t nat_r8(m68k_t *cpu, uint32_t addr) {
     const uint32_t a = addr & NAT_ADDR_MASK;
-    if (a >= NAT_WRAM_BASE && cpu->bus.fast_wram != 0) return cpu->bus.fast_wram[a & NAT_WRAM_MASK];
-    if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != 0) return cpu->bus.fast_rom[a];
+    if (a >= NAT_WRAM_BASE && NAT_HAS_WRAM(cpu)) return NAT_FAST_WRAM(cpu)[a & NAT_WRAM_MASK];
+    if (a < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) return NAT_FAST_ROM(cpu)[a];
     return cpu->bus.read8(cpu->bus.bus_ctx, a);
 }
 
 static inline uint16_t nat_r16(m68k_t *cpu, uint32_t addr) {
     const uint32_t a = addr & NAT_ADDR_MASK;
-    if (a >= NAT_WRAM_BASE && cpu->bus.fast_wram != 0) {
+    if (a >= NAT_WRAM_BASE && NAT_HAS_WRAM(cpu)) {
         const uint32_t off = a & NAT_WRAM_MASK;
-        if (off <= NAT_WRAM_MASK - 1u) return nat_be16(cpu->bus.fast_wram + off);
-        return (uint16_t)(((uint16_t)cpu->bus.fast_wram[off] << 8) | cpu->bus.fast_wram[0]);
+        if (NAT_WORD_IN_WRAM(off)) return nat_be16(NAT_FAST_WRAM(cpu) + off);
+        return (uint16_t)(((uint16_t)NAT_FAST_WRAM(cpu)[off] << 8) | NAT_FAST_WRAM(cpu)[0]);
     }
-    if (a + 1u < cpu->bus.fast_rom_size && cpu->bus.fast_rom != 0) return nat_be16(cpu->bus.fast_rom + a);
+    if (a + 1u < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) return nat_be16(NAT_FAST_ROM(cpu) + a);
     return cpu->bus.read16(cpu->bus.bus_ctx, a);
 }
 
 static inline uint32_t nat_r32(m68k_t *cpu, uint32_t addr) {
     const uint32_t a = addr & NAT_ADDR_MASK;
-    if (a >= NAT_WRAM_BASE && cpu->bus.fast_wram != 0) {
+    if (a >= NAT_WRAM_BASE && NAT_HAS_WRAM(cpu)) {
         const uint32_t off = a & NAT_WRAM_MASK;
-        if (off <= NAT_WRAM_MASK - 3u) return nat_be32(cpu->bus.fast_wram + off);
+        if (off <= NAT_WRAM_MASK - 3u) return nat_be32(NAT_FAST_WRAM(cpu) + off);
         return ((uint32_t)nat_r16(cpu, a) << 16) | nat_r16(cpu, (a & ~NAT_WRAM_MASK) | ((off + 2u) & NAT_WRAM_MASK));
     }
-    if (a + 3u < cpu->bus.fast_rom_size && cpu->bus.fast_rom != 0) return nat_be32(cpu->bus.fast_rom + a);
+    if (a + 3u < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) return nat_be32(NAT_FAST_ROM(cpu) + a);
     return cpu->bus.read32(cpu->bus.bus_ctx, a);
 }
 
 static inline void nat_w8(m68k_t *cpu, uint32_t addr, uint8_t v) {
     const uint32_t a = addr & NAT_ADDR_MASK;
-    if (a >= NAT_WRAM_BASE && cpu->bus.fast_wram != 0) {
-        cpu->bus.fast_wram[a & NAT_WRAM_MASK] = v;
+    if (a >= NAT_WRAM_BASE && NAT_HAS_WRAM(cpu)) {
+        NAT_FAST_WRAM(cpu)[a & NAT_WRAM_MASK] = v;
         return;
     }
     cpu->bus.write8(cpu->bus.bus_ctx, a, v);
@@ -136,13 +173,13 @@ static inline void nat_w8(m68k_t *cpu, uint32_t addr, uint8_t v) {
 
 static inline void nat_w16(m68k_t *cpu, uint32_t addr, uint16_t v) {
     const uint32_t a = addr & NAT_ADDR_MASK;
-    if (a >= NAT_WRAM_BASE && cpu->bus.fast_wram != 0) {
+    if (a >= NAT_WRAM_BASE && NAT_HAS_WRAM(cpu)) {
         const uint32_t off = a & NAT_WRAM_MASK;
-        if (off <= NAT_WRAM_MASK - 1u) {
-            nat_put16(cpu->bus.fast_wram + off, v);
+        if (NAT_WORD_IN_WRAM(off)) {
+            nat_put16(NAT_FAST_WRAM(cpu) + off, v);
         } else {
-            cpu->bus.fast_wram[off] = (uint8_t)(v >> 8);
-            cpu->bus.fast_wram[0] = (uint8_t)v;
+            NAT_FAST_WRAM(cpu)[off] = (uint8_t)(v >> 8);
+            NAT_FAST_WRAM(cpu)[0] = (uint8_t)v;
         }
         return;
     }
@@ -155,10 +192,10 @@ static inline void nat_w16(m68k_t *cpu, uint32_t addr, uint16_t v) {
 
 static inline void nat_w32(m68k_t *cpu, uint32_t addr, uint32_t v) {
     const uint32_t a = addr & NAT_ADDR_MASK;
-    if (a >= NAT_WRAM_BASE && cpu->bus.fast_wram != 0) {
+    if (a >= NAT_WRAM_BASE && NAT_HAS_WRAM(cpu)) {
         const uint32_t off = a & NAT_WRAM_MASK;
         if (off <= NAT_WRAM_MASK - 3u) {
-            nat_put32(cpu->bus.fast_wram + off, v);
+            nat_put32(NAT_FAST_WRAM(cpu) + off, v);
         } else {
             nat_w16(cpu, a, (uint16_t)(v >> 16));
             nat_w16(cpu, (a & ~NAT_WRAM_MASK) | ((off + 2u) & NAT_WRAM_MASK), (uint16_t)v);
@@ -187,7 +224,7 @@ static inline void nat_w32(m68k_t *cpu, uint32_t addr, uint32_t v) {
  * $FFFE is even and legal: its low word wraps to the start, as on the bus.
  */
 static inline uint8_t *nat_wram(m68k_t *cpu) {
-    return cpu->bus.fast_wram;
+    return NAT_FAST_WRAM(cpu);
 }
 static inline uint8_t nat_ram_r8(const uint8_t *ram, uint32_t addr) {
     return ram[addr & NAT_WRAM_MASK];
@@ -219,11 +256,11 @@ static inline bool nat_in_wram(uint32_t addr) {
  */
 static inline const uint8_t *nat_host(m68k_t *cpu, uint32_t addr, uint32_t len) {
     const uint32_t a = addr & NAT_ADDR_MASK;
-    if (cpu->bus.fast_rom != 0 && a < cpu->bus.fast_rom_size && len <= cpu->bus.fast_rom_size - a) {
-        return cpu->bus.fast_rom + a;
+    if (NAT_HAS_ROM(cpu) && a < NAT_ROM_SIZE(cpu) && len <= NAT_ROM_SIZE(cpu) - a) {
+        return NAT_FAST_ROM(cpu) + a;
     }
-    if (cpu->bus.fast_wram != 0 && a >= NAT_WRAM_BASE && len <= NAT_WRAM_MASK + 1u - (a & NAT_WRAM_MASK)) {
-        return cpu->bus.fast_wram + (a & NAT_WRAM_MASK);
+    if (NAT_HAS_WRAM(cpu) && a >= NAT_WRAM_BASE && len <= NAT_WRAM_MASK + 1u - (a & NAT_WRAM_MASK)) {
+        return NAT_FAST_WRAM(cpu) + (a & NAT_WRAM_MASK);
     }
     return 0;
 }

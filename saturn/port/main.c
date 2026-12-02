@@ -123,7 +123,7 @@ extern const uint32_t mdrt_test_points[];
 extern const uint32_t mdrt_test_point_count;
 #endif
 
-static uint8_t wram[MD_WRAM_SIZE] __aligned(32);
+uint8_t port_wram[MD_WRAM_SIZE] __aligned(32); /* natives address it directly (NAT_FIXED_WRAM, EXP-0094) */
 #ifdef PORT_SLAVE_CACHE
 /* Set by the slave when it runs slave_cache_on, read through the cache-through
  * address (EXP-0055). */
@@ -1002,11 +1002,11 @@ bench_route(md_system_t *sys, bench_result_t *res)
              * player 1's life held at 104 as run_mdrt --hold-life does, at
              * the same point, so the host's checks match.
              */
-            if (((wram[0xEF00] << 8) | wram[0xEF01]) != 0 &&
-                ((wram[0xEF80] << 8) | wram[0xEF81]) >= 1 &&
-                ((wram[0xEF80] << 8) | wram[0xEF81]) < 104) {
-                wram[0xEF80] = 0u;
-                wram[0xEF81] = 104u;
+            if (((port_wram[0xEF00] << 8) | port_wram[0xEF01]) != 0 &&
+                ((port_wram[0xEF80] << 8) | port_wram[0xEF81]) >= 1 &&
+                ((port_wram[0xEF80] << 8) | port_wram[0xEF81]) < 104) {
+                port_wram[0xEF80] = 0u;
+                port_wram[0xEF81] = 104u;
             }
 #endif
 #if PORT_SOUND
@@ -1105,7 +1105,7 @@ bench_route(md_system_t *sys, bench_result_t *res)
 #ifdef BENCH_CHECK
             if (frame % BENCH_CHECK_EVERY == 0u &&
                 frame / BENCH_CHECK_EVERY <= BENCH_CHECK_COUNT) {
-                const uint32_t sum = bench_wram_checksum(wram);
+                const uint32_t sum = bench_wram_checksum(port_wram);
                 check_done++;
                 if (sum != k_bench_check[frame / BENCH_CHECK_EVERY - 1u]) {
                     if (check_bad++ == 0u) {
@@ -1152,7 +1152,7 @@ bench_route(md_system_t *sys, bench_result_t *res)
     s_card_frames = frame; /* the records hold this run's frames */
 #endif
     res->frame = frame;
-    res->digest = bench_hash(UINT32_C(2166136261), wram, MD_WRAM_SIZE);
+    res->digest = bench_hash(UINT32_C(2166136261), port_wram, MD_WRAM_SIZE);
 #ifdef BENCH_FRAMES
     {
         volatile uint16_t *const head = (volatile uint16_t *)BENCH_FRAMES_ADDR;
@@ -1407,7 +1407,7 @@ bench_report(md_system_t *sys, const bench_result_t *res)
 #endif
 #if defined(MDRT_PROFILE) || defined(BENCH_SAMPLE)
     /* One line: the profile fills the screen. */
-    dbgio_printf("  WRAM %08lX INSNS %lu\n", (unsigned long)bench_hash(UINT32_C(2166136261), wram,
+    dbgio_printf("  WRAM %08lX INSNS %lu\n", (unsigned long)bench_hash(UINT32_C(2166136261), port_wram,
         MD_WRAM_SIZE), (unsigned long)MD_CPU(sys)->instructions);
 #elif defined(PORT_GAME_SOR2)
     /*
@@ -1981,6 +1981,12 @@ main(void)
     if (!rom_checksum_ok(rom, rom_size)) {
         halt_with_color(COLOR_RGB1555(1, 24, 0, 24)); /* magenta: checksum mismatch */
     }
+#ifdef NAT_FIXED_ROM
+    /* Natives take the image's address and size as constants (EXP-0094). */
+    if (rom != (const uint8_t *)(uintptr_t)(NAT_FIXED_ROM) || rom_size != (uint32_t)(NAT_FIXED_ROM_SIZE)) {
+        halt_with_color(COLOR_RGB1555(1, 24, 0, 24)); /* magenta: not the image the natives expect */
+    }
+#endif
 #ifdef AOT_COLD_SPLIT
     if (!load_aot_cold()) {
         halt_with_color(COLOR_RGB1555(1, 24, 24, 0)); /* yellow: COLD.BIN missing or not this build's */
@@ -2044,7 +2050,7 @@ main(void)
     uint8_t *vram = (uint8_t *)LOW_WRAM_VRAM_ADDR;
     __asm__("" : "+r"(vram)); /* a fixed address, not an object GCC can size */
 #endif
-    md_system_init(sys, wram, vram, rom, rom_size, japan_mode);
+    md_system_init(sys, port_wram, vram, rom, rom_size, japan_mode);
     if (m68k_aot_timing != (uint8_t)MDRT_TIMING) {
         halt_with_color(COLOR_RGB1555(1, 31, 31, 31)); /* white: code for another timing */
     }

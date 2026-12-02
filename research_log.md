@@ -1179,3 +1179,11 @@ JMP (A1)); tables sized by the nearest forward target. 25 more $00DD8A
 handlers clean; $010AF0 21. Replays exact (hand-offs 77/225 → 0), parity
 all, pytest 323. air: 14.1 → 12.3 → 11.7 hitches a minute; final work RAM
 100CB2FD (host agrees; same stage areas).
+
+## 2026-12-02 Fixed addresses for natives, sprite word table (EXP-0094)
+
+Sway fight profile: natives' memory helpers about 12% (pointer reloads
+through cpu->bus), sprite command setup per sprite. NAT_FIXED_WRAM /
+NAT_FIXED_ROM on the Saturn port; 32-entry sprite head-word table. Parity
+all, pytest 323, work RAM 100CB2FD. air: 11.7 → 10.2 → 9.1 → 8.2 hitches a
+minute; mean 2,592 → 2,525; sway fight 3,113 ticks, 211 lost refreshes.

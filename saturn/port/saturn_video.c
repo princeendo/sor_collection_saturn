@@ -1312,6 +1312,28 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
     const uint32_t c5 = cmd_word(&base_cmd, 5u);
     const uint32_t c6 = cmd_word(&base_cmd, 6u);
     const uint32_t c7 = cmd_word(&base_cmd, 7u);
+    /*
+     * Words 0-1 (control, link, draw mode, color) depend only on priority,
+     * palette and the two flips: all 32 pairs made once, by the same setters
+     * on the same base command, instead of per sprite (EXP-0094).
+     */
+    static uint32_t s_head_words[32][2];
+    static bool s_head_words_ready;
+    if (!s_head_words_ready) {
+        for (uint32_t k = 0u; k < 32u; k++) {
+            vdp1_cmdt_color_bank_t cb = { .raw = 0u };
+            cb.type_0.data.pr = (k >> 4) & 1u;
+            cb.type_0.data.cc = 0u;
+            cb.type_0.data.dc = (uint16_t)(((k >> 2) & 3u) << 4);
+            vdp1_cmdt_t sp_cmd = base_cmd;
+            vdp1_cmdt_param_color_mode0_set(&sp_cmd, cb);
+            vdp1_cmdt_param_horizontal_flip_set(&sp_cmd, (k & 1u) != 0u);
+            vdp1_cmdt_param_vertical_flip_set(&sp_cmd, (k & 2u) != 0u);
+            s_head_words[k][0] = cmd_word(&sp_cmd, 0u);
+            s_head_words[k][1] = cmd_word(&sp_cmd, 1u);
+        }
+        s_head_words_ready = true;
+    }
 
     /* Emit Mega Drive SAT back-to-front so sprite 0 draws last (on top). */
     for (int32_t s = (int32_t)sat_count - 1; s >= 0; s--) {
@@ -1332,24 +1354,16 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
         if (sx0 >= SCREEN_WIDTH || sx0 + (int16_t)(h_cells * 8u) <= 0) {
             continue;
         }
-        const bool prio = (w2 & 0x8000u) != 0u;
-        const uint8_t pal = (uint8_t)((w2 >> 13) & 0x03u);
         const bool vflip = (w2 & 0x1000u) != 0u;
         const bool hflip = (w2 & 0x0800u) != 0u;
         const uint16_t base_tile = w2 & 0x07FFu;
 
-        vdp1_cmdt_color_bank_t cb = { .raw = 0u };
-        cb.type_0.data.pr = prio ? 1u : 0u;
-        cb.type_0.data.cc = 0u;
-        cb.type_0.data.dc = (uint16_t)(pal << 4);
-
-        vdp1_cmdt_t sp_cmd = base_cmd;
-        vdp1_cmdt_param_color_mode0_set(&sp_cmd, cb);
-        vdp1_cmdt_param_horizontal_flip_set(&sp_cmd, hflip);
-        vdp1_cmdt_param_vertical_flip_set(&sp_cmd, vflip);
-        /* Words 0-1 (control, link, draw mode, color) are the sprite's. */
-        const uint32_t c0 = cmd_word(&sp_cmd, 0u);
-        const uint32_t c1 = cmd_word(&sp_cmd, 1u);
+        /* Priority (bit 15), palette (bits 14-13), V and H flip (12, 11). */
+        const uint32_t *const head = s_head_words[((w2 >> 15) & 1u) << 4 |
+                                                  ((w2 >> 13) & 3u) << 2 |
+                                                  (vflip ? 2u : 0u) | (hflip ? 1u : 0u)];
+        const uint32_t c0 = head[0];
+        const uint32_t c1 = head[1];
 
         for (uint16_t col = 0u; col < h_cells; col++) {
             const uint16_t src_col = hflip ? (uint16_t)(h_cells - 1u - col) : col;
