@@ -20,6 +20,16 @@ typedef struct {
     uint32_t hint_on;
 } md_vdp_census_t;
 
+/*
+ * The take hook (EXP-0098): a renderer can claim 68000 transfers into
+ * VRAM or VSRAM. It is offered the source bytes in bus order (VSRAM words
+ * as written, before the VDP's 11-bit mask) with the destination address;
+ * when it returns true they are not stored in the VDP's memory. Registers,
+ * addresses and DMA timing end exactly as without the hook.
+ */
+enum { MD_VDP_TAKE_VRAM = 0u, MD_VDP_TAKE_VSRAM = 1u };
+typedef bool (*md_vdp_take_fn)(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes);
+
 typedef struct md_vdp_t {
     /* Caller-provided 64 KiB VRAM, so ports can place it (EXP-0023). */
     uint8_t *vram;
@@ -81,6 +91,14 @@ typedef struct md_vdp_t {
 
     /* Optional census (EXP-0097); NULL after md_vdp_init: nothing counted. */
     md_vdp_census_t *census;
+    /*
+     * Optional take hook (EXP-0098), NULL after md_vdp_init. Offered: each
+     * contiguous run of a 68000 DMA from work RAM to VRAM (word steps), a
+     * 68000 DMA from work RAM to VSRAM whose source does not wrap, and each
+     * data port word to VRAM or VSRAM.
+     */
+    md_vdp_take_fn take;
+    void *take_ctx;
 } md_vdp_t;
 
 void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],

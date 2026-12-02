@@ -105,6 +105,15 @@ static void vdp_mark_vram_word(md_vdp_t *vdp, uint16_t even_addr, bool changed) 
     }
 }
 
+/* A data port word offered to the take hook (EXP-0098): true when taken. */
+static inline bool vdp_take_word(md_vdp_t *vdp, unsigned target, uint16_t addr, uint16_t val) {
+    if (vdp->take == NULL) {
+        return false;
+    }
+    const uint8_t w[2] = { (uint8_t)(val >> 8), (uint8_t)val };
+    return vdp->take(vdp->take_ctx, target, addr, w, 2u);
+}
+
 static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
     switch (vdp->code & 0x0Fu) {
         case 0x01u: {
@@ -112,6 +121,9 @@ static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
             uint16_t stored = (vdp->addr & 1u)
                                   ? (uint16_t)(((val & 0xFFu) << 8) | (val >> 8))
                                   : val;
+            if (vdp_take_word(vdp, MD_VDP_TAKE_VRAM, even, stored)) {
+                break;
+            }
             bool changed;
 #if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && \
     (defined(__GNUC__) || defined(__clang__))
@@ -142,6 +154,9 @@ static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
         }
         case 0x05u: {
             uint16_t idx = (vdp->addr >> 1) & 0x3Fu;
+            if (vdp_take_word(vdp, MD_VDP_TAKE_VSRAM, (uint16_t)(idx * 2u), val)) {
+                break;
+            }
             if (idx < 40u) {
                 vdp->vsram[idx] = val & 0x07FFu;
             }
@@ -263,8 +278,12 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
                 run = 1u;
             }
             const uint32_t end = addr + 2u * run;
-            if (from != NULL) {
+            if (from != NULL && from_wram && vdp->take != NULL &&
+                vdp->take(vdp->take_ctx, MD_VDP_TAKE_VRAM, (uint16_t)addr, from, 2u * run)) {
+                /* Taken (EXP-0098): not stored, so no tile or sprite cache changes. */
+            } else if (from != NULL) {
                 vdp_copy_tiles(vdp, addr, end, from);
+                vdp_sync_sat_range(vdp, addr, end, satb, sat_end);
             } else {
                 const uint8_t hi = (src < rom_size) ? rom[src] : 0xFFu;
                 if (vram[addr] != hi || vram[addr + 1u] != 0xFFu) {
@@ -272,8 +291,8 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
                 }
                 vram[addr] = hi;
                 vram[addr + 1u] = 0xFFu;
+                vdp_sync_sat_range(vdp, addr, end, satb, sat_end);
             }
-            vdp_sync_sat_range(vdp, addr, end, satb, sat_end);
             addr = end & 0xFFFFu;
             src_lo = (src_lo + 2u * run) & 0x1FFFEu;
             left -= run;
@@ -318,6 +337,22 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
         return;
     }
 
+    if ((vdp->code & 0x0Fu) == 0x05u && vdp->take != NULL && vdp->reg[15] == 2u &&
+        base >= 0xE00000u && vdp->dma_wram != NULL) {
+        /*
+         * VSRAM from work RAM offered whole to the take hook (EXP-0098) when
+         * the source wraps neither the 128 KiB window nor work RAM. Taken:
+         * the end state of the loop below without its stores.
+         */
+        const uint32_t off = src_lo & 0xFFFEu;
+        if ((src_lo & 0x1FFFEu) + 2u * len <= 0x20000u && off + 2u * len <= 0x10000u &&
+            vdp->take(vdp->take_ctx, MD_VDP_TAKE_VSRAM, vdp->addr, vdp->dma_wram + off, 2u * len)) {
+            src_lo = (src_lo + 2u * len) & 0x1FFFEu;
+            vdp->addr = (uint16_t)(vdp->addr + vdp->reg[15] * len);
+            vdp->dma_bytes_total += 2u * (uint64_t)len;
+            len = 0u;
+        }
+    }
     for (uint32_t i = 0; i < len; i++) {
         uint32_t src_addr = base | (src_lo & 0x1FFFEu);
         uint16_t word = vdp->dma_read16 ? vdp->dma_read16(vdp->dma_ctx, src_addr) : 0u;
@@ -481,6 +516,8 @@ void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],
     vdp->dma_rom_size = 0u;
     vdp->dma_wram = NULL;
     vdp->census = NULL;
+    vdp->take = NULL;
+    vdp->take_ctx = NULL;
     vdp->dma_read16 = dma_read16;
     vdp->dma_ctx = dma_ctx;
     md_vdp_reset(vdp);
@@ -616,6 +653,10 @@ bool md_vdp_data_write_vram(md_vdp_t *vdp, uint16_t val) {
         return false;
     }
     vdp->pending = false;
+    if (vdp_take_word(vdp, MD_VDP_TAKE_VRAM, (uint16_t)addr, val)) {
+        vdp->addr = (uint16_t)(addr + vdp->reg[15]);
+        return true;
+    }
     uint8_t *p = vdp->vram + addr;
 #if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) && \
     (defined(__GNUC__) || defined(__clang__))

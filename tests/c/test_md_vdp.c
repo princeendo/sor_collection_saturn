@@ -830,6 +830,150 @@ static void test_census_counts_reads_and_hint(void) {
     assert(census.hint_on == 1u);
 }
 
+/* EXP-0098: the take hook. A test hook that claims [lo, hi) of one target. */
+typedef struct {
+    unsigned calls;
+    unsigned target;
+    uint16_t addr;
+    const uint8_t *src;
+    uint32_t bytes;
+    uint8_t first[2];
+    unsigned want_target;
+    uint16_t lo, hi;
+    bool accept;
+} take_log_t;
+
+static bool test_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes) {
+    take_log_t *log = (take_log_t *)ctx;
+    log->calls++;
+    log->target = target;
+    log->addr = addr;
+    log->src = src;
+    log->bytes = bytes;
+    log->first[0] = src[0];
+    log->first[1] = bytes > 1u ? src[1] : 0u;
+    return log->accept && target == log->want_target && addr >= log->lo &&
+           (uint32_t)addr + bytes <= log->hi;
+}
+
+/* a: with the hook; b: without. Both direct-source, H40, SATB 0xD400. */
+static void take_pair(md_vdp_t *a, md_vdp_t *b, take_log_t *log) {
+    for (uint32_t i = 0; i < sizeof(g_wram); i++) {
+        g_wram[i] = (uint8_t)(i * 13u + 5u);
+    }
+    memset(g_vram, 0, sizeof(g_vram));
+    memset(g_vram2, 0, sizeof(g_vram2));
+    md_vdp_init(a, g_vram, test_bus_read16, NULL);
+    md_vdp_init(b, g_vram2, test_bus_read16, NULL);
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        v->dma_rom = g_rom;
+        v->dma_rom_size = sizeof(g_rom);
+        v->dma_wram = g_wram;
+        vdp_set_reg(v, 1, 0x54);
+        vdp_set_reg(v, 12, 0x81);
+        vdp_set_reg(v, 5, 0x6A); /* SATB = 0xD400 */
+    }
+    a->take = test_take;
+    a->take_ctx = log;
+}
+
+static void assert_same_end_state(const md_vdp_t *a, const md_vdp_t *b) {
+    assert(memcmp(a->reg, b->reg, sizeof(a->reg)) == 0);
+    assert(a->addr == b->addr && a->code == b->code);
+    assert(a->dma_bytes_total == b->dma_bytes_total);
+    assert(a->dma_started == b->dma_started);
+    assert(a->dma_started_type == b->dma_started_type);
+    assert(a->dma_started_len == b->dma_started_len);
+}
+
+static void test_take_claims_wram_dma_to_vram(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    dma_case(a, 0xFFEC80u, 320u, 0xD400u, 2u);
+    dma_case(b, 0xFFEC80u, 320u, 0xD400u, 2u);
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_VRAM);
+    assert(log.addr == 0xD400u && log.bytes == 640u && log.src == g_wram + 0xEC80u);
+    for (uint32_t i = 0xD400u; i < 0xD680u; i++) {
+        assert(g_vram[i] == 0u);
+    }
+    assert(memcmp(g_vram2 + 0xD400u, g_wram + 0xEC80u, 640u) == 0);
+    for (size_t i = 0; i < sizeof(a->sat) / sizeof(a->sat[0]); i++) {
+        assert(a->sat[i] == 0u);
+    }
+    assert_same_end_state(a, b);
+    free(a);
+    free(b);
+}
+
+static void test_take_declined_copies_as_before(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = false };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    dma_case(a, 0xFFEC80u, 320u, 0xD400u, 2u);
+    dma_case(b, 0xFFEC80u, 320u, 0xD400u, 2u);
+    assert(log.calls == 1u);
+    assert(memcmp(g_vram, g_vram2, MD_VRAM_SIZE) == 0);
+    assert(memcmp(a->sat, b->sat, sizeof(a->sat)) == 0);
+    assert(a->sat_dirty == b->sat_dirty);
+    assert_same_end_state(a, b);
+    free(a);
+    free(b);
+}
+
+static void test_take_data_port_word(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    vdp_set_reg(a, 15, 2);
+    vdp_set_cmd(a, 0x01u, 0xD400u);
+    md_vdp_data_write16(a, 0x1234u);
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_VRAM && log.addr == 0xD400u && log.bytes == 2u);
+    assert(log.first[0] == 0x12u && log.first[1] == 0x34u);
+    assert(g_vram[0xD400u] == 0u && g_vram[0xD401u] == 0u);
+    assert(a->addr == 0xD402u);
+    /* the quick path (md_bus's VRAM writes) offers the word too */
+    assert(md_vdp_data_write_vram(a, 0x5678u));
+    assert(log.calls == 2u && log.addr == 0xD402u && log.first[0] == 0x56u && log.first[1] == 0x78u);
+    assert(g_vram[0xD402u] == 0u && a->addr == 0xD404u);
+    free(a);
+    free(b);
+}
+
+static void test_take_vsram_dma(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VSRAM, .lo = 0u, .hi = 80u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        vdp_set_reg(v, 15, 2);
+        vdp_set_reg(v, 19, 40u);
+        vdp_set_reg(v, 20, 0u);
+        vdp_set_reg(v, 21, (uint8_t)((0xFFEBB0u >> 1) & 0xFFu));
+        vdp_set_reg(v, 22, (uint8_t)((0xFFEBB0u >> 9) & 0xFFu));
+        vdp_set_reg(v, 23, (uint8_t)((0xFFEBB0u >> 17) & 0x7Fu));
+        vdp_set_cmd(v, 0x25u, 0x0000u);
+    }
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_VSRAM);
+    assert(log.addr == 0u && log.bytes == 80u && log.src == g_wram + 0xEBB0u);
+    for (int i = 0; i < 40; i++) {
+        assert(a->vsram[i] == 0u);
+    }
+    assert(b->vsram[0] != 0u);
+    assert_same_end_state(a, b);
+    free(a);
+    free(b);
+}
+
 int main(void) {
     test_stream_aligned_and_odd_words();
     test_fill_known_tiles_match_model();
@@ -843,6 +987,10 @@ int main(void) {
     test_render_planes_window_scroll_and_sprites();
     test_render_all_sprites_shows_the_21st();
     test_census_counts_reads_and_hint();
+    test_take_claims_wram_dma_to_vram();
+    test_take_declined_copies_as_before();
+    test_take_data_port_word();
+    test_take_vsram_dma();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }
