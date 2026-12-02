@@ -423,6 +423,8 @@ main(int argc, char **argv)
     const char *frame_hash_path = NULL;
     const char *natives_name = NULL;
     bool no_ppm = false;
+    /* --ppm-all-sprites: pictures without the per-line sprite limit (EXP-0097). */
+    bool ppm_line_limit = true;
     /* --ppm-every N: write one picture every N frames (1: every frame). */
     unsigned ppm_every = 1u;
     /* --wram-final FILE: 64 KiB of work RAM after the last frame. */
@@ -532,6 +534,10 @@ main(int argc, char **argv)
             frame_hash_path = argv[2];
             argc -= 2;
             argv += 2;
+        } else if (argc > 1 && strcmp(argv[1], "--ppm-all-sprites") == 0) {
+            ppm_line_limit = false;
+            argv += 1;
+            argc -= 1;
         } else if (argc > 1 && strcmp(argv[1], "--no-ppm") == 0) {
             no_ppm = true;
             argc -= 1;
@@ -634,7 +640,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1009,7 +1015,7 @@ main(int argc, char **argv)
                     live = (live ^ (dead ? 0u : wram[i])) * UINT64_C(1099511628211);
                     live_skip = (live_skip ^ (dead || i == hash_skip ? 0u : wram[i])) * UINT64_C(1099511628211);
                 }
-                md_render_frame(&sys->vdp, rgb);
+                md_render_frame_opts(&sys->vdp, rgb, ppm_line_limit);
                 const size_t pixel_bytes = (size_t)md_vdp_width(&sys->vdp) * md_vdp_height(&sys->vdp) * 3u;
                 uint64_t picture = UINT64_C(14695981039346656037) ^ md_vdp_width(&sys->vdp);
                 for (size_t i = 0; i < pixel_bytes; i++) {
@@ -1029,7 +1035,7 @@ main(int argc, char **argv)
             }
         }
         if (ok && !no_ppm && frame % ppm_every == 0) {
-            md_render_frame(&sys->vdp, rgb);
+            md_render_frame_opts(&sys->vdp, rgb, ppm_line_limit);
             if (!write_ppm(run_dir, frame, &sys->vdp, rgb)) {
                 fprintf(stderr, "Failed writing frame %u PPM\n", frame);
                 ok = false;

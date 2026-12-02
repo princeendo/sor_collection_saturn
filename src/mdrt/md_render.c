@@ -80,6 +80,10 @@ static void write_rgb_from_cram(uint16_t cram_word, uint8_t *dst) {
 }
 
 void md_render_frame(const md_vdp_t *vdp, uint8_t *rgb) {
+    md_render_frame_opts(vdp, rgb, true);
+}
+
+void md_render_frame_opts(const md_vdp_t *vdp, uint8_t *rgb, bool line_limit) {
     bool h40 = (vdp->reg[12] & 0x01u) != 0u;
     uint16_t width = md_vdp_width(vdp);
     uint16_t height = md_vdp_height(vdp);
@@ -151,7 +155,7 @@ void md_render_frame(const md_vdp_t *vdp, uint8_t *rgb) {
             int spr_h = (int)(v_cells * 8u);
 
             if (sy >= 0 && sy < spr_h) {
-                if (line_sprites >= max_line_sprites || xpos == 0u) {
+                if ((line_limit && line_sprites >= max_line_sprites) || xpos == 0u) {
                     break;
                 }
                 line_sprites++;
@@ -175,7 +179,7 @@ void md_render_frame(const md_vdp_t *vdp, uint8_t *rgb) {
                         uint16_t tile_idx;
                         uint8_t c;
 
-                        if (line_pixels >= max_line_pixels) {
+                        if (line_limit && line_pixels >= max_line_pixels) {
                             break;
                         }
                         line_pixels++;

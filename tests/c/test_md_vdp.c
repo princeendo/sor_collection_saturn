@@ -770,6 +770,42 @@ static void test_stream_aligned_and_odd_words(void) {
     assert((vdp.dirty_tiles[0] & (1u << 2)) != 0u);
 }
 
+/* EXP-0097: 21 sprites on one line. The Genesis shows 20 (H40); the
+ * renderer's option without the line limit shows the 21st too. */
+static void test_render_all_sprites_shows_the_21st(void) {
+    md_vdp_t vdp;
+    uint8_t *rgb = (uint8_t *)calloc(320u * 224u * 3u, 1u);
+    assert(rgb != NULL);
+    memset(g_vram, 0, sizeof(g_vram));
+    md_vdp_init(&vdp, g_vram, NULL, NULL);
+    vdp_set_reg(&vdp, 1, 0x44);  /* display on */
+    vdp_set_reg(&vdp, 2, 0x30);  /* NTAB = 0xC000 */
+    vdp_set_reg(&vdp, 4, 0x07);  /* NTBB = 0xE000 */
+    vdp_set_reg(&vdp, 5, 0x7E);  /* SATB = 0xFC00 */
+    vdp_set_reg(&vdp, 7, 0x00);
+    vdp_set_reg(&vdp, 12, 0x81); /* H40 */
+    vdp_set_reg(&vdp, 13, 0x3E); /* HSCB = 0xF800 */
+    vdp_set_reg(&vdp, 16, 0x01);
+    vdp_set_reg(&vdp, 15, 2);
+    vdp_set_cmd(&vdp, 0x03u, 0x0000u);
+    md_vdp_data_write16(&vdp, 0x0246u); /* backdrop (109, 73, 36) */
+    md_vdp_data_write16(&vdp, 0x000Eu); /* 1: red */
+    write_solid_tile(&vdp, 1, 1);
+    vdp_set_cmd(&vdp, 0x01u, 0xFC00u);
+    for (uint16_t i = 0; i < 21u; i++) {
+        md_vdp_data_write16(&vdp, (uint16_t)(128u + 96u));                 /* y: lines 96..103 */
+        md_vdp_data_write16(&vdp, (uint16_t)(i < 20u ? i + 1u : 0u));      /* 1x1, link */
+        md_vdp_data_write16(&vdp, 0x0001u);                                /* tile 1, pal 0 */
+        md_vdp_data_write16(&vdp, (uint16_t)(128u + 10u + 10u * i));       /* x */
+    }
+    md_render_frame_opts(&vdp, rgb, true);
+    assert_pixel(rgb, 320u, 200u, 100u, 255u, 0u, 0u);   /* 20th sprite drawn */
+    assert_pixel(rgb, 320u, 210u, 100u, 109u, 73u, 36u); /* 21st dropped */
+    md_render_frame_opts(&vdp, rgb, false);
+    assert_pixel(rgb, 320u, 210u, 100u, 255u, 0u, 0u);   /* 21st drawn */
+    free(rgb);
+}
+
 int main(void) {
     test_stream_aligned_and_odd_words();
     test_fill_known_tiles_match_model();
@@ -781,6 +817,7 @@ int main(void) {
     test_dma_68k_fill_and_copy();
     test_status_and_hv();
     test_render_planes_window_scroll_and_sprites();
+    test_render_all_sprites_shows_the_21st();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }
