@@ -67,7 +67,7 @@ static inline unsigned cmp8(uint8_t a, uint8_t b) {
 static inline unsigned add8(uint8_t a, uint8_t b) {
     const uint8_t r = (uint8_t)(a + b);
     const unsigned c = ((unsigned)a + b > 0xFFu) ? (NAT_C | NAT_X) : 0u;
-    return nat_ccr_nz8(r) | (((~(a ^ b) & (a ^ r)) & 0x80u) ? NAT_V : 0u) | c;
+    return nat_ccr_nz8(r) | NAT_BIT(~(a ^ b) & (a ^ r), 7, 1) | c;
 }
 
 /* The rest of $000800 as 68000 code from `pc`; `cycles` so far. */

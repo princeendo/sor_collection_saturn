@@ -57,3 +57,10 @@
 | Does the slave's bus state (refresh, standby) change what a running slave costs the master on the console? | **Open ([EXP-0084](../research/experiments/EXP-0084/README.md)).** Yaul never writes the slave's bus state controller. In Mednafen the BIOS leaves the slave's refresh off, stopping it changes nothing, and a slave in software standby costs nothing. `HW-BSC` is staged for the console. |
 | What does the sway area's line-scroll conversion cost, and can it be cut? | **Resolved ([EXP-0089](../research/experiments/EXP-0089/README.md)):** about 47 ticks a frame (1.4% of the area's samples); the area's remaining cost is the general load of a long fight, with no single target. |
 | Can the sound CPU hold the DAC ring when the SH-2 is late, instead of playing stale samples? | **Resolved ([EXP-0090](../research/experiments/EXP-0090/README.md)):** it fills 128 samples of the held value when under 64 ahead (12,443 fills on `air`); the ring had run dry far more often than the SH-2 counted. Whether the console still tears audibly waits for the playtest build. |
+
+## Single frames over 6,000 ticks in the sway fight (EXP-0095)
+
+About 13 frames of the sway fight cost more than 6,000 ticks (step +
+conversion), nearly two refreshes each. The pacing model leaves about 6
+lost refreshes from such frames even with every frame 20% cheaper. What
+they are (a section script, a load, a burst of new objects) is not known.

@@ -236,16 +236,22 @@ read_vram_word(const md_vdp_t *vdp, uint16_t addr)
 #endif
 }
 
+/*
+ * A Mega Drive name table entry's V and H flips (bits 12 and 11) go to the
+ * PND's bits 31 and 30 by one unsigned shift: passed as two bools to the
+ * SDK's macro, GCC built them with arithmetic shifts, a libgcc call one bit
+ * at a time on the SH-2 (EXP-0095).
+ */
 static uint32_t
-pnd_2word(uint32_t char_addr, uint8_t pal, bool vflip, bool hflip)
+pnd_2word(uint32_t char_addr, uint8_t pal, uint16_t entry)
 {
     return VDP2_SCRN_PND_CONFIG_8(0,
         char_addr,
         VDP2_CRAM_MODE_0_OFFSET(0, pal, 0),
-        vflip ? 1u : 0u,
-        hflip ? 1u : 0u,
         0u,
-        0u);
+        0u,
+        0u,
+        0u) | ((uint32_t)(entry & 0x1800u) << 19);
 }
 
 /*
@@ -835,8 +841,7 @@ put_plane_entry(const md_vdp_t *vdp, const plane_addrs_t *a, bool plane_a, uint1
     const uint32_t pnd = pnd_2word(
         (plane_a ? B0_CHARS_ADDR : B1_CHARS_ADDR) + ((uint32_t)(entry & 0x07FFu) << 5),
         (uint8_t)((entry >> 13) & 0x03u),
-        (entry & 0x1000u) != 0u,
-        (entry & 0x0800u) != 0u);
+        entry);
     volatile uint32_t *const nbg0 = (volatile uint32_t *)a->nbg0;
     volatile uint32_t *const nbg1 = (volatile uint32_t *)a->nbg1;
     volatile uint32_t *const nbg2 = (volatile uint32_t *)a->nbg2;
@@ -967,8 +972,8 @@ rebuild_planes(const md_vdp_t *vdp, uint16_t plane_w, uint16_t plane_h)
     const uint16_t win_vp = (uint16_t)(vdp->reg[18] & 0x1Fu);
     const bool has_win = win_down || win_vp != 0u || win_right || win_hp != 0u;
     const uint16_t plane_bytes = (uint16_t)(plane_w * plane_h * 2u);
-    const uint32_t blank_b0 = pnd_2word(B0_BLANK_ADDR, 0u, false, false);
-    const uint32_t blank_b1 = pnd_2word(B1_BLANK_ADDR, 0u, false, false);
+    const uint32_t blank_b0 = pnd_2word(B0_BLANK_ADDR, 0u, 0u);
+    const uint32_t blank_b1 = pnd_2word(B1_BLANK_ADDR, 0u, 0u);
     const unsigned copy = s_plane_front ^ 1u;
     const plane_addrs_t *const a = &k_planes[copy];
     volatile uint32_t *const nbg0 = (volatile uint32_t *)a->nbg0;
@@ -986,14 +991,12 @@ rebuild_planes(const md_vdp_t *vdp, uint16_t plane_w, uint16_t plane_h)
             const uint32_t b_pnd = pnd_2word(
                 B1_CHARS_ADDR + ((uint32_t)(b_entry & 0x07FFu) << 5),
                 (uint8_t)((b_entry >> 13) & 0x03u),
-                (b_entry & 0x1000u) != 0u,
-                (b_entry & 0x0800u) != 0u) | plane_b_priority(b_entry);
+                b_entry) | plane_b_priority(b_entry);
             const uint16_t a_entry = read_vram_word(vdp, (uint16_t)(ntab + md_off));
             const uint32_t a_pnd = pnd_2word(
                 B0_CHARS_ADDR + ((uint32_t)(a_entry & 0x07FFu) << 5),
                 (uint8_t)((a_entry >> 13) & 0x03u),
-                (a_entry & 0x1000u) != 0u,
-                (a_entry & 0x0800u) != 0u);
+                a_entry);
             const uint32_t p0 = (a_entry & 0x8000u) ? blank_b0 : a_pnd;
             const uint32_t p2 = (a_entry & 0x8000u) ? a_pnd : blank_b0;
             for (uint16_t cy = md_cy; cy < 64u; cy = (uint16_t)(cy + plane_h)) {
@@ -1021,8 +1024,7 @@ rebuild_planes(const md_vdp_t *vdp, uint16_t plane_w, uint16_t plane_h)
                 nbg3[dst_idx] = pnd_2word(
                     B1_CHARS_ADDR + ((uint32_t)(w_entry & 0x07FFu) << 5),
                     (uint8_t)((w_entry >> 13) & 0x03u),
-                    (w_entry & 0x1000u) != 0u,
-                    (w_entry & 0x0800u) != 0u);
+                    w_entry);
             } else {
                 nbg3[dst_idx] = blank_b1;
             }
@@ -1097,8 +1099,8 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
         || (vdp->reg[16] != s_prev_reg[16])
         || range_dirty(dirty, hscb, 1024u);
 
-    const uint32_t blank_b0 = pnd_2word(B0_BLANK_ADDR, 0u, false, false);
-    const uint32_t blank_b1 = pnd_2word(B1_BLANK_ADDR, 0u, false, false);
+    const uint32_t blank_b0 = pnd_2word(B0_BLANK_ADDR, 0u, 0u);
+    const uint32_t blank_b1 = pnd_2word(B1_BLANK_ADDR, 0u, 0u);
 
     if (!full) {
         const plane_addrs_t *const a = &k_planes[s_plane_front];
@@ -1138,8 +1140,7 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
                     put_map(&nbg3[(cy << 6) | cx], pnd_2word(
                         B1_CHARS_ADDR + ((uint32_t)(w_entry & 0x07FFu) << 5),
                         (uint8_t)((w_entry >> 13) & 0x03u),
-                        (w_entry & 0x1000u) != 0u,
-                        (w_entry & 0x0800u) != 0u));
+                        w_entry));
                 }
             }
         }

@@ -1088,3 +1088,15 @@ of the `air` route about 50 ticks a frame cheaper with the game run
 unchanged. With the sprite command words from a table, hitches in play go
 from 11.7 to 8.2 a minute. See
 [EXP-0094](../research/experiments/EXP-0094/README.md).
+
+## D-084 — GCC built flag bits with arithmetic shifts, a libgcc call on the SH-2
+
+**Confirmed, image disassembly and Saturn emulator.** A test like
+`(r & 0x8000u) ? NAT_N : 0u` compiled to a sign extension and an
+arithmetic right shift by 12 (V: by 14), and the SH-2, which shifts only by
+1, 2, 8 or 16, does that by calling a run of one-bit `shar`s in libgcc:
+two calls in every 16-bit compare's flags in the natives, and two in every
+plane name the video conversion built. Unsigned shifts (`NAT_BIT`, the
+entry's flips moved by one left shift) are inline. Hitches in play on `air`
+8.2 → 7.1 a minute, game run unchanged. See
+[EXP-0095](../research/experiments/EXP-0095/README.md).

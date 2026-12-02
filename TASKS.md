@@ -534,3 +534,11 @@ and the cartridge image at fixed link-time addresses, and the sprite
 conversion takes its command words 0–1 from a table made once. Same game
 run, parity everywhere. `air`: 11.7 → 8.2 hitches a minute in play; mean
 frame 2,592 → 2,525 ticks; the sway fight 3,113 ticks a frame.
+
+[EXP-0095](research/experiments/EXP-0095/README.md) removes libgcc shift
+calls: GCC built the natives' N and V flags and the plane names' flip bits
+with arithmetic shifts by 11–14, a one-bit-at-a-time call on the SH-2;
+unsigned shifts are inline. Same game run, parity everywhere. `air`: 8.2 →
+7.1 hitches a minute in play; mean frame 2,492 ticks; the sway fight 3,082
+ticks a frame. A pacing model puts full speed at about 12% less time per
+frame (less if the saving is in the crowded stretches).

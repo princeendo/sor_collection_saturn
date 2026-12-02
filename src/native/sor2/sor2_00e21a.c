@@ -33,7 +33,7 @@ enum {
 /* CMP.B a - b: N Z V C, X untouched. */
 static unsigned ccr_cmp8(uint8_t a, uint8_t b) {
     const uint8_t r = (uint8_t)(a - b);
-    return nat_ccr_nz8(r) | ((((a ^ b) & (a ^ r)) & 0x80u) ? NAT_V : 0u) | (b > a ? NAT_C : 0u);
+    return nat_ccr_nz8(r) | NAT_BIT((a ^ b) & (a ^ r), 7, 1) | (b > a ? NAT_C : 0u);
 }
 
 uint32_t sor2_00e21a_place_script(m68k_t *cpu) {

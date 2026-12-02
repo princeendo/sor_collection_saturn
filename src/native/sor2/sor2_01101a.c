@@ -41,13 +41,13 @@ enum { TABLE = 0x00011024u };
 static unsigned ccr_add32(uint32_t a, uint32_t b) {
     const uint32_t r = a + b;
     const unsigned c = r < a ? (NAT_C | NAT_X) : 0u;
-    return nat_ccr_nz32(r) | (((~(a ^ b) & (a ^ r)) & 0x80000000u) ? NAT_V : 0u) | c;
+    return nat_ccr_nz32(r) | NAT_BIT(~(a ^ b) & (a ^ r), 31, 1) | c;
 }
 
 /* SUB.L a - b: X N Z V C. */
 static unsigned ccr_sub32(uint32_t a, uint32_t b) {
     const unsigned f = nat_ccr_cmp32(a, b);
-    return f | ((f & NAT_C) ? NAT_X : 0u);
+    return f | ((f & NAT_C) << 4);
 }
 
 /* MOVE of a value with flags `nz`: V C clear, X kept. */

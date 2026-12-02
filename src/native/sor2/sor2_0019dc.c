@@ -48,7 +48,7 @@ static uint32_t read_pad(m68k_t *cpu) {
     nat_w8(cpu, port, 0x40u);                 /* TH = 1 */
     nat_spend(cpu, 12u + 8u);                 /* MOVE.B #$40, ANDI.W */
     const uint8_t second = nat_r8(cpu, port); /* MOVE.B (A6),D6 */
-    const unsigned x = (first & 0x40u) ? NAT_X : 0u;
+    const unsigned x = NAT_BIT(first & 0x40u, 6, 4);
     const uint8_t low = (uint8_t)(second & 0x3Fu);
     const uint8_t held = (uint8_t)~(((uint8_t)(first << 2) & 0xC0u) | low);
     const uint8_t before = nat_r8(cpu, out);

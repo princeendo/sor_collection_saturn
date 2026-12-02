@@ -1187,3 +1187,11 @@ through cpu->bus), sprite command setup per sprite. NAT_FIXED_WRAM /
 NAT_FIXED_ROM on the Saturn port; 32-entry sprite head-word table. Parity
 all, pytest 323, work RAM 100CB2FD. air: 11.7 → 10.2 → 9.1 → 8.2 hitches a
 minute; mean 2,592 → 2,525; sway fight 3,113 ticks, 211 lost refreshes.
+
+## 2026-12-02 Flag bits without libgcc shifts (EXP-0095)
+
+Profile showed the ashiftrt helper bucket at 1.2%: nat_ccr_* N/V flags
+(exts.w + ashiftrt 12/14) and pnd_2word flips (11/12). NAT_BIT and an
+entry-based pnd_2word; parity all, pytest 323, work RAM 100CB2FD. air: 8.2
+→ 7.4 → 7.1 hitches a minute; mean 2,525 → 2,492. Pacing model: about 12%
+less per frame for nearly no lost refreshes.

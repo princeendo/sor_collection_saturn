@@ -127,7 +127,7 @@ uint32_t sor2_020d0e_build_sprites(m68k_t *cpu) {
     const uint16_t count = nat_ram_r16(ram, SPRITE_COUNT);
     r.d0 = nat_with_w(r.d0, (uint16_t)(count << 3));
     /* X before the first ADDQ.W #6,D4: LSL.W #3's last bit out. */
-    const unsigned lsl_x = (count & 0x2000u) ? NAT_X : 0u;
+    const unsigned lsl_x = NAT_BIT(count, 13, 4);
     bool looped = false;
     r.a3 = SPRITE_BUFFER + nat_sx16((uint16_t)r.d0);
     r.d4 = nat_with_w(r.d4, 0u);

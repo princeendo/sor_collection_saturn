@@ -454,6 +454,15 @@ static inline uint32_t nat_with_b(uint32_t reg, uint8_t v) {
  */
 enum { NAT_C = 0x01u, NAT_V = 0x02u, NAT_Z = 0x04u, NAT_N = 0x08u, NAT_X = 0x10u };
 
+/*
+ * Bit `from` of v as the flag at bit `to` (from >= to), by an unsigned
+ * shift. Written as a test of the bit ("(v & 0x8000u) ? NAT_N : 0u"), GCC
+ * sign-extends and shifts right arithmetically by 12 or 14 instead, which
+ * on the SH-2 is a call into libgcc that shifts one bit at a time; a
+ * logical shift is two to four inline instructions (EXP-0095).
+ */
+#define NAT_BIT(v, from, to) ((((uint32_t)(v)) >> ((from) - (to))) & (1u << (to)))
+
 static inline unsigned nat_ccr(const m68k_t *cpu) {
     return cpu->sr & 0x1Fu;
 }
@@ -462,38 +471,38 @@ static inline void nat_set_ccr(m68k_t *cpu, unsigned ccr) {
 }
 /* MOVE, TST, AND, OR, EOR, CLR: N and Z of the result, V and C clear. */
 static inline unsigned nat_ccr_nz8(uint8_t r) {
-    return ((r & 0x80u) ? NAT_N : 0u) | (r == 0u ? NAT_Z : 0u);
+    return NAT_BIT(r, 7, 3) | (r == 0u ? NAT_Z : 0u);
 }
 static inline unsigned nat_ccr_nz16(uint16_t r) {
-    return ((r & 0x8000u) ? NAT_N : 0u) | (r == 0u ? NAT_Z : 0u);
+    return NAT_BIT(r, 15, 3) | (r == 0u ? NAT_Z : 0u);
 }
 static inline unsigned nat_ccr_nz32(uint32_t r) {
-    return ((r & 0x80000000u) ? NAT_N : 0u) | (r == 0u ? NAT_Z : 0u);
+    return NAT_BIT(r, 31, 3) | (r == 0u ? NAT_Z : 0u);
 }
 /* CMP a - b (word, long): N Z V C; X is not touched. */
 static inline unsigned nat_ccr_cmp16(uint16_t a, uint16_t b) {
     const uint16_t r = (uint16_t)(a - b);
-    return nat_ccr_nz16(r) | ((((a ^ b) & (a ^ r)) & 0x8000u) ? NAT_V : 0u) | (b > a ? NAT_C : 0u);
+    return nat_ccr_nz16(r) | NAT_BIT((a ^ b) & (a ^ r), 15, 1) | (b > a ? NAT_C : 0u);
 }
 static inline unsigned nat_ccr_cmp32(uint32_t a, uint32_t b) {
     const uint32_t r = a - b;
-    return nat_ccr_nz32(r) | ((((a ^ b) & (a ^ r)) & 0x80000000u) ? NAT_V : 0u) | (b > a ? NAT_C : 0u);
+    return nat_ccr_nz32(r) | NAT_BIT((a ^ b) & (a ^ r), 31, 1) | (b > a ? NAT_C : 0u);
 }
 /* SUB/SUBQ a - b: N Z V C, and X = C. */
 static inline unsigned nat_ccr_sub16(uint16_t a, uint16_t b) {
     const unsigned f = nat_ccr_cmp16(a, b);
-    return f | ((f & NAT_C) ? NAT_X : 0u);
+    return f | ((f & NAT_C) << 4);
 }
 static inline unsigned nat_ccr_sub8(uint8_t a, uint8_t b) {
     const uint8_t r = (uint8_t)(a - b);
     const unsigned c = b > a ? (NAT_C | NAT_X) : 0u;
-    return nat_ccr_nz8(r) | ((((a ^ b) & (a ^ r)) & 0x80u) ? NAT_V : 0u) | c;
+    return nat_ccr_nz8(r) | NAT_BIT((a ^ b) & (a ^ r), 7, 1) | c;
 }
 /* ADD/ADDQ/ADDI a + b: N Z V C, and X = C. */
 static inline unsigned nat_ccr_add16(uint16_t a, uint16_t b) {
     const uint16_t r = (uint16_t)(a + b);
     const unsigned c = ((uint32_t)a + b > 0xFFFFu) ? (NAT_C | NAT_X) : 0u;
-    return nat_ccr_nz16(r) | (((~(a ^ b) & (a ^ r)) & 0x8000u) ? NAT_V : 0u) | c;
+    return nat_ccr_nz16(r) | NAT_BIT(~(a ^ b) & (a ^ r), 15, 1) | c;
 }
 
 /* A 16-bit index register value as the 68000 adds it: sign-extended. */

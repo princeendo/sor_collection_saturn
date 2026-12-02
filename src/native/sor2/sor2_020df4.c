@@ -87,7 +87,7 @@ static uint32_t start_frame(m68k_t *cpu, uint8_t *ram, uint32_t obj, unsigned x)
 static uint32_t start_animation(m68k_t *cpu, uint8_t *ram, uint32_t obj, uint16_t request) {
     const uint16_t masked = (uint16_t)(nat_ram_r16(ram, obj + 0x0Cu) & 0xFFFEu);
     const uint16_t set = (uint16_t)(masked * 2u);
-    const unsigned x = (masked & 0x8000u) ? NAT_X : 0u; /* ADD.W D1,D1 */
+    const unsigned x = NAT_BIT(masked, 15, 4); /* ADD.W D1,D1 */
     cpu->d[1] = nat_with_w(cpu->d[1], set);
     const uint32_t offsets = nat_r32(cpu, ANIMATION_SETS + nat_sx16(set));
     nat_ram_w16(ram, obj + 0x10u, request);
