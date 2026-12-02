@@ -288,7 +288,8 @@ fi
 # (main.c). AOT_MAX_INSNS is the translation budget. Defaults: the second
 # game 9,000 instructions, 4,000 hot (EXP-0068: with the whole-game profile
 # 3,000 hot overflows the 512 KiB; 9,000 cover 98.6% of the whole game's
-# executed 68000 instructions); the first game 6,000, 5,500 hot
+# executed 68000 instructions; with VRAM_HIGH 12,000, 3,000 hot, since
+# EXP-0096); the first game 6,000, 5,500 hot
 # (its bulk and transfer check tables were made with 6,000). AOT_SPLIT=0
 # keeps all of it in High WRAM, as before, with a default budget of 6,000.
 aot_split=${AOT_SPLIT:-1}
@@ -304,8 +305,9 @@ case "$aot_split" in
             # EXP-0069: the guest VRAM in High WRAM and the video mirror at
             # 0x00200000 leave 0x00229000-0x00300000 (860 KiB, above the
             # sampler's area) for cold code, so fewer instructions need to
-            # stay hot.
-            aot_max_insns=${AOT_MAX_INSNS:-9000}
+            # stay hot. EXP-0096: 12,000 (9,000 cold, 830 KiB) still fits
+            # below 0x00300000 and translates most of what ran interpreted.
+            aot_max_insns=${AOT_MAX_INSNS:-12000}
             aot_hot_insns=${AOT_HOT_INSNS:-3000}
             aot_cold_addr=0x00229000
             aot_cold_limit=0x00300000

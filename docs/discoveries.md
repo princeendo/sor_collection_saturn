@@ -1100,3 +1100,16 @@ plane name the video conversion built. Unsigned shifts (`NAT_BIT`, the
 entry's flips moved by one left shift) are inline. Hitches in play on `air`
 8.2 → 7.1 a minute, game run unchanged. See
 [EXP-0095](../research/experiments/EXP-0095/README.md).
+
+## D-085 — The worst fight's spikes ran enemy-handler code in the interpreter
+
+**Confirmed, host and Saturn emulator.** Frames of the sway fight over
+4,500 ticks ran up to about 590 interpreted 68000 instructions inside
+native calls: the targets of enemy handlers' `+$CE` jump tables, which the
+natives run inside since EXP-0093. They were in the translator's profile
+but below its 9,000-instruction budget. A 12,000 budget (it fits the cold
+code area) and weights raised to the work measured as interpreted on the
+host cut hitches in play on `air` from 7.1 to 5.2 a minute. In an ordinary
+frame of the fight the game sends the VDP only four DMAs from fixed work
+RAM tables (sprites, line scroll, column scroll, palette). See
+[EXP-0096](../research/experiments/EXP-0096/README.md).

@@ -542,3 +542,13 @@ unsigned shifts are inline. Same game run, parity everywhere. `air`: 8.2 →
 7.1 hitches a minute in play; mean frame 2,492 ticks; the sway fight 3,082
 ticks a frame. A pacing model puts full speed at about 12% less time per
 frame (less if the saving is in the crowded stretches).
+
+[EXP-0096](research/experiments/EXP-0096/README.md) finds the sway fight's
+spike frames running untranslated enemy-handler code inside native calls
+(in the profile, below the budget). A 12,000-instruction budget and
+profile weights raised to the host's measured interpreted work translate
+82% of it. Same game run, parity everywhere. `air`: 7.1 → 5.2 hitches a
+minute in play; the sway fight 3,038 ticks a frame. It also logs the VDP
+traffic of the fight (four work RAM tables a frame), the input for the
+Saturn-native renderer that replaces the VDP emulation next (decided
+2026-12-02).

@@ -1195,3 +1195,13 @@ Profile showed the ashiftrt helper bucket at 1.2%: nat_ccr_* N/V flags
 entry-based pnd_2word; parity all, pytest 323, work RAM 100CB2FD. air: 8.2
 → 7.4 → 7.1 hitches a minute; mean 2,525 → 2,492. Pacing model: about 12%
 less per frame for nearly no lost refreshes.
+
+## 2026-12-02 Spikes were interpreted handler code; budget 12,000 (EXP-0096)
+
+Host per-frame counts vs Saturn step: spikes = 4x 68000 work, up to ~590
+interpreted insns inside native calls ($01B2EE/$01B6C2 table targets,
+below the 9,000 budget). Budget 12,000 (cold to 0x2F9800) + weights raised
+to measured interpreted work: 82% of interpreted starts translated. Parity
+all, work RAM 100CB2FD. air: 7.1 -> 5.7 -> 5.2 hitches a minute. VDP
+traffic per frame in the fight: 4 DMAs from WRAM tables. Decision: build a
+Saturn-native renderer for SoR2 next (option 2).
