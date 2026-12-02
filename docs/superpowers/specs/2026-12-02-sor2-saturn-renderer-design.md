@@ -1,6 +1,6 @@
 # SoR2 Saturn-native renderer — design
 
-2026-12-02. Status: draft for Colin's review (open question answered).
+2026-12-02. Status: approved by Colin (2026-12-02).
 
 ## Why
 
