@@ -25,9 +25,11 @@ MEDNAFEN_HOME=$PWD/$run /opt/homebrew/bin/mednafen -ss.cart extram4 -ss.dbg_cem 
   -qtrecord $PWD/$run/capture.mov "$cue" > $run/resume.log 2>&1 & pid=$!
 sleep 4; kill -INT $pid; wait $pid
 # Mednafen records the Saturn picture 10,560 x 480: in the port's 320-wide
-# mode that is 33 x 320 by 2 x 240, so nearest-neighbor to 320 x 240 gives
-# its own pixels (the 224 lines inside a border of 240).
-ffmpeg -nostdin -loglevel error -y -sseof -0.3 -i $run/capture.mov -frames:v 1 -vf scale=320:240:flags=neighbor \
+# mode that is 330 pixels of 32 units (the 320 dots and a 5-dot border each
+# side) by 240 lines of 2, so nearest-neighbor to 330 x 240 and a crop of 5
+# dots each side gives its own pixels (the 224 lines inside 240).
+ffmpeg -nostdin -loglevel error -y -sseof -0.3 -i $run/capture.mov -frames:v 1 \
+  -vf scale=330:240:flags=neighbor,crop=320:240:5:0 \
   -pix_fmt rgb24 $e/pic/$lab-$f.ppm
 echo "$lab-$f: $(head -c 20 $e/pic/$lab-$f.ppm | head -2 | tail -1)"
 rm -rf $d $run
