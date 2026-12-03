@@ -564,5 +564,7 @@ reads no video memory back, uses no H-int and no x = 0 sprites.
 sprite table, line scroll and column scroll transfers go to snapshots
 (`RENDER=native`), with identical video output (VSEQ, every frame) and
 game run. `air`: 6.1 → 4.3 hitches a minute; the sway fight 3,076 →
-2,909 ticks a frame, 151 → 52 lost refreshes. Next: the phase 2 plan
-(renderer module) from the native profile.
+2,909 ticks a frame, 151 → 52 lost refreshes. Next: EXP-0099, the
+[phase 2 plan](docs/superpowers/plans/2026-12-02-sor2-renderer-phase-2.md)
+(renderer module: sprites, scroll, palette, column scroll, native by
+default; characters move to phase 3), awaiting Colin's review.
