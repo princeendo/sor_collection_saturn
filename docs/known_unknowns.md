@@ -10,11 +10,13 @@ pad-to-picture response compare with the pinned Genesis reference?
 | --- | --- |
 | How many reachable routines does *SoR2* USA have? An opcode scan finds 371 distinct direct `JSR`/`BSR.W` targets (a lower bound: no `BSR.S`, jump tables or object-handler pointers) against 49 lifted routine files. | `M2.2a` (static manifest plus the dynamic cross-check) |
 | Do the real pack sizes fit the master plan's §3.2 budgets (160 KiB per player, 508 KiB per stage, 416 KiB `CORE.PAK`)? Not measured. | `M2.1a` |
+| How large is the whole-game ROM data-read set that `CORE.PAK` must hold? `M2.1a` can only bound it (existing routes from below, non-graphics/sound ROM bytes from above); the 416 KiB budget may stay provisional. | `M2.1a` (bounds), `M2.2a` (final) |
+| Backup RAM facts taken from Sega's library documentation, not yet tested: BIOS library entry at vector `0x06000358`, 16 KiB library + 8 KiB work areas, 10-character comment limit, about 64-byte blocks on internal memory. | `M0.2` (`sat_bup.c`) |
 | What does 44.1 kHz stereo IMA ADPCM decoding cost on the 68EC000? The budget is 128 cycles a sample; 80–100 is an estimate, not a measurement. | `M0.3`, first step |
 | How long does a return to `LAUNCHER.BIN` take on a CD-timed run and on the Satiator? The 250 ms target was dropped as unreachable from a 2× CD (Modelled). | `M0.3` gate |
 | Does the retail game's VBlank handler change state the logic reads (RNG, timers) on frames where the logic lags? This decides how the lag-free parity reference must be driven. | `M2.2a` |
 | Can VDP1 plot in the same frame as the game logic that built the list, so sprites are not a frame behind the Genesis? | `M2.2b` (frame timeline measurement) |
-| Is the second loop iteration close enough to the first at `loop_start + 32 KiB` for a clean splice on every track, or do some need a baked crossfade? | `M0.3` (`render_bgm_streams.py` splice check) |
+| Is the second loop iteration close enough to the first at the rejoin point (`loop_start + loop_head_bytes`) for a clean splice on every track, or do some need a baked crossfade? | `M0.3` (`render_bgm_streams.py` splice check) |
 | Can the Japan beta label be independently verified? | Source catalog follow-up if beta work enters scope |
 | Which regional editions beyond World (`MK 00001019-00`) should enter release scope? | `ARCH-001` completion, `PORT-003`, `PORT-004` |
 | Does the emulator-verified diagnostic show its build ID and register Start on a physical Saturn? | **Resolved (`HW-001`, [EXP-0008](../research/experiments/EXP-0008/README.md)).** User-reported Satiator run confirmed expected cold boot and diagnostic operation. Exact console model/region and Satiator firmware remain optional unrecorded metadata. |

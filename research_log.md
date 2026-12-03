@@ -1,5 +1,49 @@
 # Research Log
 
+## 2026-12-03 — Gap review: census, switch recovery, footprint, BUP, ADP, SCSP, 2P input
+
+A second pass over the master plan and [TASKS.md](TASKS.md) against the
+pinned Yaul image (`ijacquez/yaul@sha256:68f7dc6fe3997e84941cc058bbde03c9dd2c79baf66491d502975a57285e9104`)
+and retained source. No Saturn or emulator run. The plan, the ledger and
+[docs/known_unknowns.md](docs/known_unknowns.md) were revised.
+
+Checked (Host):
+
+- **Yaul link and heap.** `ldscripts/yaul.x` links at `0x06004000`, puts the
+  master stack at `0x06002000`–`0x06003FFF` and the slave stack at
+  `0x06000C00`–`0x06001FFF`, and ends at `__end = __bss_end +
+  SIZEOF(.uncached)`. The disassembled `__mm_init` (`internal.o` in
+  `libyaul.a`) makes a 40 KiB (`0xA000`) private TLSF pool in `.bss` and
+  gives `__end` … `0x06100000` to the user pool. The plan's fixed
+  `g_wram`/`g_core_pak`/fiber/scratch addresses therefore sat inside the
+  heap. They are now `.bss` arrays, with one link `ASSERT`
+  (`__end ≤ 0x060F8000`, BIN ≤ 400 KiB) for `M0` and `M2`.
+- **Backup RAM.** The image has no Backup RAM header and `libyaul.a` has no
+  `bup`/`backup` symbol, so `sat_bup.c` calls the BIOS library directly. The
+  comment `"STREETS OF RAGE JAM"` (19 characters) became `"SOR JAM"`. The
+  vector, area sizes, comment limit and block size are Leads for `M0.2`.
+- **SCSP.** `src/audio/ym_scsp.c` (the `M2` `Synthesized` backend) uses Sound
+  RAM `0x01000`–`0x5FFFF` and slots 0–29 with its own sequencer, overlapping
+  the `Streamed` map. The plan now has one layout per mode and a full sound
+  reset on every mode change; `Streamed` slots are BGM 0–1, SFX 2–27, PSG
+  28–31.
+- **`.ADP`.** The body started at `0x8040` (not a sector boundary) and the
+  `0x8040`-byte load overran the 32 KiB pin into the stream ring. The header
+  now has its own sector, `loop_head` sectors 1–16, the body `0x8800`, and
+  `loop_head_bytes` is sized so the rejoin is sector-aligned (seek window
+  ≥ ~697 ms).
+- **Switch recovery.** Game → launcher staging overwrites the stage pack, so
+  a failed read can no longer resume play: save first, retry, then a retry
+  screen. Expected CRCs move into the handoff struct.
+- **CORE census.** The ROM data-read set comes from `M2.2a`; the existing
+  `MDRT_TRACE_HOOK` log records only accesses at or above `$A00000`.
+  `M2.1a` now records lower and upper bounds and `M2.2a` settles the size.
+- **2P input.** `tools/genesis/step_core.c` returns 0 for port 2 and
+  `tools/mdrt/run_mdrt.c` sets only port 1. One per-tick two-port script
+  format now feeds both references and the Saturn scripted-pad hook.
+
+Each change names its owning subtask and the observation that fails its gate.
+
 ## 2026-12-03 — Design review of the master plan before kickoff
 
 A full pass over [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md),
