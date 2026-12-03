@@ -1,21 +1,50 @@
 # Agent Operating Contract
 
-Read [TASKS.md](TASKS.md) for current state and dependencies. Read
+Read [TASKS.md](TASKS.md) and the authoritative blueprint
+[docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) first for current
+state, architecture, memory maps, and milestone gates. Read
 `local_agent_guidance.md` if present. Preserve original input files and work
 from separate output paths under `local/` or `build/`.
 
+## Architectural Guardrails (True *Sonic Jam* Model)
+
+- **Zero runtime 68000 emulation in Saturn builds:** Shipping Saturn binaries
+  (`LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) are standalone native
+  SH-2 C executables. Never link `m68k.c`, `aot_recomp.py` output, `md_vdp.c`,
+  or `md_bus.c` into Saturn targets, and never count virtual 68000 cycles,
+  reconstruct unused `CCR` flags, or simulate Genesis VDP DMA stalls. Keep
+  `mdrt` and Genesis Plus GX strictly under `tools/host_ref/` for host-side
+  subroutine equivalence and side-by-side acceptance checks.
+- **Stock 2 MiB Saturn baseline:** Every retail game and edition must boot and
+  hold 60.0 fps on an unmodified 2 MiB Saturn via build-time `.PAK` stage/player
+  packs. Support the 4 MiB Extended RAM cartridge strictly as an optional
+  fast-cache upgrade, never as a hard requirement for retail games.
+- **Zero added input/display latency:** Never add multi-frame output queues to
+  hide slow frames. Deliver playable vertical slices (`M0`–`M5`) validated with
+  two-player input paths and Dual-Mode Audio (`Streamed` gapless ADPCM +
+  `Synthesized` toggle) rather than synthetic solo-bot scoreboards.
+- **Preserve proven Saturn hardware invariants:** Always wrap BIOS SCU interrupt
+  vectors with `scu_ihr_guard` (`MACH`/`MACL` save/restore), start the 68EC000
+  sound CPU (`SNDOFF` → clear SCSP DSP → `SNDON` handshake) before enabling
+  VBlank-out SMPC `INTBACK`, keep Slave SH-2 stopped (`SSHOFF`) in `Streamed`
+  audio mode, and commit VDP1/VDP2 updates atomically across VBlank.
+
+## Engineering & Repository Rules
+
 - Debug one step at a time. Test one hypothesis per experiment where practical.
-  Record the exact inputs, tool versions, command, expected and observed
-  results, and any remaining uncertainty.
+  Record exact inputs, tool versions, command, expected and observed results,
+  and any remaining uncertainty.
 - Use the evidence labels and verification tiers in the
   [research protocol](docs/research_protocol.md). Check each claim against the
   exact title, release, emulator, or Saturn configuration tested.
-- Treat published references and sibling findings as leads. Revalidate any
-  reused code in this repository and record its source path, revision, license,
-  and local changes in [docs/references.md](docs/references.md). Keep sibling
+- Treat published references, public disassemblies (`gsaurus/sor-disassemblies`,
+  `Dandaman955/Streets-of-Rage-1-Disassembly-Redux`, `RuiNelson`,
+  `OriginalSwayze`), and sibling findings as read-only leads. Verify licenses,
+  revalidate any adapted logic against the user's retail ROMs, and record
+  provenance in [docs/references.md](docs/references.md). Keep sibling
   repositories read-only during this project's work.
 - Start with stock emulators and an isolated project configuration. Add
-  instrumentation when a specific experiment needs it.
+  instrumentation when a specific verification needs it.
 - Run Mednafen with speaker output muted whenever the user does not need
   to participate. Use the [quiet profile](docs/mednafen.md#unattended-runs)
   and pass `-sound.volume 0` on every unattended launch, including audio
@@ -25,16 +54,17 @@ from separate output paths under `local/` or `build/`.
   may go at once.
 - Use `./invenv.sh` for Python tooling. Keep ordinary tests independent of
   proprietary inputs, firmware, and emulator installation.
-- Keep source media, BIOS files, extracted assets, screenshots, captures, and
-  generated playable builds out of version control. Track non-sensitive
-  metadata, documented experiments, and synthetic fixtures.
-- Keep the working folder small. When a task's figures are recorded, delete
-  its build folders (`build/<program>.XXXXXX`), emulator captures (`.mov`,
+- Keep source media, BIOS files, extracted assets (`.PAK`, `.ADP`), local cover
+  or manual scans, screenshots, captures, and generated playable builds out of
+  version control. Track non-sensitive metadata, clean-room default launcher
+  assets, documented verification records, and synthetic fixtures.
+- Keep the working folder small. When a milestone's figures are recorded, delete
+  temporary build folders (`build/<program>.XXXXXX`), emulator captures (`.mov`,
   `.wav`) and traces. Keep only small evidence: final-screen images, logs,
-  console photos and videos, and the card images under `build/hardware-*`.
+  console photos and videos, and staged card images under `build/hardware-*`.
   Remove an agent worktree and its branch once its work is on `main`.
-- Update the task ledger and research log after substantial work. Put confirmed
-  findings in [docs/discoveries.md](docs/discoveries.md) and unresolved questions
-  in [docs/known_unknowns.md](docs/known_unknowns.md).
+- Update [TASKS.md](TASKS.md) and [research_log.md](research_log.md) after
+  substantial work. Put confirmed findings in [docs/discoveries.md](docs/discoveries.md)
+  and unresolved questions in [docs/known_unknowns.md](docs/known_unknowns.md).
 - Commit and push each completed task. Commit and push intermediate checkpoints
   when they capture useful, verified progress.

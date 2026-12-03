@@ -1,6 +1,35 @@
 # Research Log
 
-## 2026-12-03 — Collection direction review
+## 2026-12-03 — Architectural Reset: True *Sonic Jam* Model
+
+Following a full process and architecture review of `EXP-0001`–`EXP-0100`, Colin
+approved a clean architectural reset onto the **True *Sonic Jam* Model**,
+documented in the authoritative blueprint
+[docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) and active
+milestone ledger [TASKS.md](TASKS.md):
+
+1. **Architecture:** Standalone per-game native SH-2 C binaries (`LAUNCHER.BIN`,
+   `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) with zero runtime 68000 emulation, zero
+   partial AOT (`aot_recomp.py`), zero interpreter fallback, and zero simulated
+   Genesis VDP/cycle stalls. Pre-pivot state is preserved at commit
+   `2c89c2800bc05c5ec601640e9609f1b8782f39dc` (tag `archive/hybrid-exp0100`) and
+   [TASKS_hybrid_exp0001_exp0100.md](research/archive/TASKS_hybrid_exp0001_exp0100.md).
+2. **Hardware Target:** Stock 2 MiB Sega Saturn required for all retail games via
+   offline build-time `.PAK` stage/player packs; 4 MiB Extended RAM cartridge
+   supported strictly as an optional fast-cache upgrade.
+3. **Audio (Option C — Dual-Mode):** Default gapless 44.1 kHz 4-bit Stereo ADPCM
+   ISO data streams (`1× intro + 1× loop` via `ymfm`, first 32 KiB of loop
+   pinned in SCSP RAM for zero-gap looping) + live pre-decoded SCSP PCM/PSG SFX,
+   paired with a selectable `Synthesized` chip-audio toggle.
+4. **Hub, QoL & Execution Order:** Rich `LAUNCHER.BIN` (3D clamshell shelf,
+   graceful US/JP/EU edition selector at 60 Hz default, Sound Room jukebox,
+   Box/Manual viewer, Smooth vs. Original display toggle, 6-button QoL
+   shortcuts, `SOR_COLL_01` Backup RAM saves & Stage Select). Game porting order:
+   `M0` (`libsor_saturn` + quarantine) → `M1` (`LAUNCHER.BIN`) → `M2` (*SoR2*) →
+   `M3` (*SoR1*) → `M4` (*SoR3*) → `M5` (`REL-001`), with external ROM hacks
+   deferred to post-v1 stretch goals (`STRETCH-001`–`003`).
+
+## 2026-12-03 — Collection direction review (Superseded above)
 
 Reviewed the playable code, task dependencies, title and edition coverage,
 source comparisons, Saturn hardware reports, and alternate porting paths at
