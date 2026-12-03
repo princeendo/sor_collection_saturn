@@ -27,9 +27,9 @@ static __attribute__((noinline)) void
 run_slice(m68k_t *cpu)
 {
     for (unsigned i = 0; i < WORDS_PER_SLICE; i++) {
-        cpu->d[0] = aot_r16(cpu, cpu->a[0]);
+        cpu->d[0] = aot_r16(cpu, cpu->a[0], 0u);
         cpu->d[0] = aot_add_w(cpu, cpu->d[0], 1u);
-        aot_w16(cpu, cpu->a[0], (uint16_t)cpu->d[0]);
+        (void)aot_w16(cpu, cpu->a[0], (uint16_t)cpu->d[0], 0u);
         cpu->a[0] += 2u;
     }
 }

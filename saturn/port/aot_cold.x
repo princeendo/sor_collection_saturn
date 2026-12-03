@@ -1,7 +1,7 @@
 /*
  * Cold translated code in Low WRAM (EXP-0066). This script follows Yaul's
  * yaul.x on the link line and its SECTIONS adds to that script's (INSERT
- * does not work there). The regions tools/m68k/aot_recomp.py marks
+ * does not work there). The regions tools/host_ref/m68k/aot_recomp.py marks
  * AOT_COLD, and their tables, are linked at __aot_cold_addr; the Makefile
  * leaves the section out of the program's binary and writes it to the disc
  * as COLD.BIN, which main.c reads to that address at boot and checks

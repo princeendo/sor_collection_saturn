@@ -2,7 +2,7 @@
  * NATBENCH (EXP-0044): the native routines with NAT_CHECK_ALIGN on the
  * Saturn build: every native memory primitive checks its pointer against
  * its access width and calls nat_align_fail (main.c counts) on a miss.
- * build.sh makes one wrapper per source of src/native/sor2 that includes
+ * build.sh makes one wrapper per source of tools/host_ref/sor2_lifted_seed/sor2 that includes
  * this header, then the source. The routines' names get a chk_ prefix.
  */
 #ifndef NATBENCH_CHECK_H

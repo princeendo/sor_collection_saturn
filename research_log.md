@@ -1387,3 +1387,20 @@ rebuilds), take-hook claim window, 32-bit keep. air 3.2 -> 2.7 -> 2.0 ->
 1.7 -> 1.4. A $003596 handler native targeted the wrong frames (the
 interpreter-only host lacked test points and drifted). Output queue ruled
 out by Colin (latency). Paused at 1.4.
+
+## 2026-12-03 M0.1: legacy hybrid quarantined
+
+Tag `archive/hybrid-exp0100` -> `2c89c2800bc0…` (verified). Moved
+`src/mdrt` + `tools/mdrt` -> `tools/host_ref/mdrt`, `tools/m68k` ->
+`tools/host_ref/m68k` (+ `profiles/` from `saturn/port`), `src/native` ->
+`tools/host_ref/sor2_lifted_seed` (kept `native.h` + `sor2/` so `"sor2/…"`
+and `"../native.h"` includes resolve unchanged). Removed the port's
+emulator build (`build.sh`, `Makefile`, `main.c`, `frame_timing.c`, bench
+`.inc`s, `render_default.sh` + its test, three port image scripts). Kept
+seeds: `saturn_video`, `saturn_sound`, `sor2_render`, `sampler`,
+`aot_cold.x`. Skeleton `src/common`, `src/launcher`, `saturn/disc`.
+pytest 335 -> 330 passed (5 removed with `render_default.sh`).
+`native_parity.sh`: NATIVE PARITY OK, 9,300 frames. Diagnostic `wram`
+variant was already broken at HEAD (m68k_aot.h includes mdrt_profile.h,
+not copied; `aot_r16/w16` gained a cycle argument); repaired, all four
+variants build.

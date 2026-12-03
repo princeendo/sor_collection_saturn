@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tools.m68k.aot_recomp import RomReader
-from tools.m68k.hot_routines import (
+from tools.host_ref.m68k.aot_recomp import RomReader
+from tools.host_ref.m68k.hot_routines import (
     call_entries,
     format_table,
     main,

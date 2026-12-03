@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.mdrt.wram_trace import (
+from tools.host_ref.mdrt.wram_trace import (
     FRAME_SIZE,
     Range,
     Segment,

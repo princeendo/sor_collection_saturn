@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from tools.m68k import aot_recomp
-from tools.m68k.aot_recomp import RomReader, generate_aot_c, main
-from tools.m68k.test_points import DEFAULT_LIMIT
-from tools.m68k.test_points import test_points as find_test_points
+from tools.host_ref.m68k import aot_recomp
+from tools.host_ref.m68k.aot_recomp import RomReader, generate_aot_c, main
+from tools.host_ref.m68k.test_points import DEFAULT_LIMIT
+from tools.host_ref.m68k.test_points import test_points as find_test_points
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -259,12 +259,12 @@ def _run_bulk_harness(
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
             str(harness_c), str(aot_c),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
             "-o", str(exe),
         ],
         check=True,
@@ -785,13 +785,13 @@ int main(int argc, char **argv) {
             "-Wextra",
             "-Werror",
             "-O2",
-            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
             str(harness_c),
             str(aot_c),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
             "-o",
             str(exe),
         ],
@@ -906,8 +906,8 @@ int main(void) {
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
-            str(harness_c), str(aot_c), str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
+            str(harness_c), str(aot_c), str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
             "-o", str(exe),
         ],
         check=True,
@@ -1034,12 +1034,12 @@ int main(int argc, char **argv) {
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
             str(harness_c), str(aot_c),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
             "-o", str(exe),
         ],
         check=True,
@@ -1145,12 +1145,12 @@ int main(int argc, char **argv) {
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
             str(harness_c), str(aot_c),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
             "-o", str(exe),
         ],
         check=True,
@@ -1261,12 +1261,12 @@ int main(int argc, char **argv) {
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
             str(harness_c), str(aot_c),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
             "-o", str(exe),
         ],
         check=True,
@@ -1276,7 +1276,7 @@ int main(int argc, char **argv) {
 
 def test_ym_call_sites_need_the_driver_signature() -> None:
     """JSR d16(PC) sites of the YM2612 write routines (EXP-0027)."""
-    from tools.m68k.aot_kernels import Kernels, _ym_call
+    from tools.host_ref.m68k.aot_kernels import Kernels, _ym_call
 
     rom = bytearray(0x74000)
     site = 0x73100
@@ -1303,7 +1303,7 @@ def test_ym_driver_bulk_form_has_one_time_read(
 ) -> None:
     """The YM2612 driver's relaxed form reads the time only in aot_ym_access,
     which settles first; a second read of cpu->cycles fails generation."""
-    from tools.m68k import aot_kernels
+    from tools.host_ref.m68k import aot_kernels
 
     assert any("aot_bulk_settle" in ln for ln in aot_kernels._ym_driver_bulk())
     driver = (aot_kernels._ROOT / "ym_driver.h.inc").read_text()
@@ -1355,8 +1355,8 @@ def test_test_point_predicate_matches_runtime(tmp_path: Path) -> None:
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror",
-            f"-I{REPO_ROOT / 'src' / 'mdrt'}", str(prog),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"), "-o", str(exe),
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}", str(prog),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"), "-o", str(exe),
         ],
         check=True,
     )

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from tools.m68k import aot_recomp
-from tools.m68k.native_list import natives_from_table, resumes_from_table, to_list
+from tools.host_ref.m68k import aot_recomp
+from tools.host_ref.m68k.native_list import natives_from_table, resumes_from_table, to_list
 
 TABLE = """
 const m68k_native_entry_t sor2_natives[] = {

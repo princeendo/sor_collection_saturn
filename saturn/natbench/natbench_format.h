@@ -1,6 +1,6 @@
 /*
  * Native routine benchmark (EXP-0044): the calls file. Written on the host
- * by tools/mdrt/natbench_pack.c from replay captures, read by the Saturn
+ * by tools/host_ref/mdrt/natbench_pack.c from replay captures, read by the Saturn
  * program from the disc (CALLS.BIN). It is derived from the cartridge: it
  * lives on the disc image and under local/ or build/, never in version
  * control.

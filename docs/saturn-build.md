@@ -1,5 +1,11 @@
 # Saturn Diagnostic Build
 
+> **M0.1 (2026-12-03):** the hybrid port build this page describes
+> (`saturn/port/build.sh`, its bench checks and card-image scripts) was removed;
+> it is preserved at tag `archive/hybrid-exp0100`. `src/mdrt/`, `src/native/`,
+> `tools/mdrt/` and `tools/m68k/` now live under `tools/host_ref/` (see its
+> README). The `saturn/diagnostic/` builds below are retained and still build.
+
 Run from the repository root with Docker running. On Apple Silicon, the
 Docker runtime must support Linux amd64 containers.
 

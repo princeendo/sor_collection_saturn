@@ -1,7 +1,7 @@
 /*
  * NATBENCH (EXP-0044): the native routines with their condition-code
  * bookkeeping compiled out, for timing only. build.sh makes one wrapper per
- * source of src/native/sor2 that includes this header, then the source.
+ * source of tools/host_ref/sor2_lifted_seed/sor2 that includes this header, then the source.
  * nat_set_ccr becomes a no-op macro (after native.h has defined the
  * function, whose include guard keeps it from being read again), so the
  * flag computations it would consume are dead code. The routines' names

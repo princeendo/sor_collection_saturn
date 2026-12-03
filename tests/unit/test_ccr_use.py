@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from tools.m68k.aot_recomp import RomReader
-from tools.m68k.ccr_use import (
+from tools.host_ref.m68k.aot_recomp import RomReader
+from tools.host_ref.m68k.ccr_use import (
     ALL,
     NONE,
     NZVC,

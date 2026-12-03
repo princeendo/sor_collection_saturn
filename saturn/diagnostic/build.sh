@@ -21,7 +21,7 @@ printf 'Build directory: %s\n' "$output_dir"
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
     --mount "type=bind,source=$source_dir,target=/src,readonly" \
-    --mount "type=bind,source=$repo_dir/src/mdrt,target=/mdrt,readonly" \
+    --mount "type=bind,source=$repo_dir/tools/host_ref/mdrt,target=/mdrt,readonly" \
     --mount "type=bind,source=$output_dir,target=/work" \
     --env HOME=/tmp --env YAUL_BUILD_ROOT=/work --env YAUL_CDB=0 \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
@@ -30,7 +30,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/subsystems.c .
         if [ "$DIAGNOSTIC" = wram ]; then
-            cp /src/wram.c /mdrt/m68k.h /mdrt/m68k_aot.h .
+            cp /src/wram.c /mdrt/m68k.h /mdrt/m68k_aot.h /mdrt/mdrt_profile.h .
         elif [ "$DIAGNOSTIC" = pcm-stream ]; then
             cp /src/pcm_stream.c .
         fi

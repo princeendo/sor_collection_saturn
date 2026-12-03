@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.mdrt.timing_distance import (
+from tools.host_ref.mdrt.timing_distance import (
     FRAME_SIZE,
     frame_rates,
     lag_frames_by_window,

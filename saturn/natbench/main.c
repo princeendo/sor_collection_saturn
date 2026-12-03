@@ -1,15 +1,15 @@
 /*
  * NATBENCH (EXP-0044): SH-2 time of the second game's native routines
- * (src/native/sor2) against the translator's output and the interpreter,
+ * (tools/host_ref/sor2_lifted_seed/sor2) against the translator's output and the interpreter,
  * on the calls of one route frame (CALLS.BIN, natbench_format.h, made by
- * tools/mdrt/natbench.sh).
+ * tools/host_ref/mdrt/natbench.sh).
  *
  * For every call and every candidate the program restores the call's work
  * RAM and registers (untimed), runs the call and times it with the
  * free-running timer at clock/8 (one tick is 8 SH-2 cycles; a call longer
  * than 65,535 ticks is reported as an overflow):
  *   T  translated: the translator's output for the five entries (transfer
- *      timing), entered as tools/mdrt/replay_run.c's candidate aot enters
+ *      timing), entered as tools/host_ref/mdrt/replay_run.c's candidate aot enters
  *      it: a sentinel return address on the stack, m68k_aot_run, and the
  *      interpreter for anything it leaves
  *   N  native: the routine from sor2_natives[], called as the interpreter's

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import struct
 
-from tools.m68k.aot_recomp import RomReader
-from tools.m68k.profile_entries import entries_from_trace
+from tools.host_ref.m68k.aot_recomp import RomReader
+from tools.host_ref.m68k.profile_entries import entries_from_trace
 
 
 def test_non_sequential_arrivals_become_entries() -> None:
@@ -40,7 +40,7 @@ def test_not_taken_branch_fallthrough_becomes_entry() -> None:
 def test_cli_skip_replaces_defaults_and_reads_lines(tmp_path) -> None:
     """--skip replaces the first game's default skips; a trace file is read
     line by line (EXP-0047)."""
-    from tools.m68k.profile_entries import main
+    from tools.host_ref.m68k.profile_entries import main
 
     rom = bytearray(b"\x4e\x71" * 0x10000)  # NOP-filled, past the default skips
     rom_path = tmp_path / "rom.bin"

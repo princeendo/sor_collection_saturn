@@ -1,5 +1,5 @@
 /*
- * Reference for test_md_dac_flag.c: src/mdrt/md_dac.c as of 8114d1d, whose
+ * Reference for test_md_dac_flag.c: tools/host_ref/mdrt/md_dac.c as of 8114d1d, whose
  * $1FF6 timeline walks the voice one write at a time up to every read. Its
  * public functions take a ref_ prefix; nothing else is changed.
  */

@@ -1,6 +1,6 @@
 /*
  * Native routine hooks (EXP-0043): the interpreter's BSR/JSR dispatch to
- * m68k_set_natives tables, its timing, and the src/native memory accessors.
+ * m68k_set_natives tables, its timing, and the tools/host_ref/sor2_lifted_seed memory accessors.
  * Synthetic ROM and work RAM only.
  */
 #include <assert.h>
@@ -10,7 +10,7 @@
 /* Check every memory primitive's alignment as a strict target would. */
 #define NAT_CHECK_ALIGN
 #define NAT_ALIGN_FAIL_HOOK
-#include "../../src/native/native.h"
+#include "../../tools/host_ref/sor2_lifted_seed/native.h"
 
 static unsigned g_align_fails;
 static unsigned g_align_width;

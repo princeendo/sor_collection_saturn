@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define REPLAY_NO_MAIN
-#include "../../tools/mdrt/replay_run.c"
+#include "../../tools/host_ref/mdrt/replay_run.c"
 
 enum { ROUTINE = 0x100u, RETURN = 0x200u, SPIN = 0x300u, STACK = 0xFFFE00u };
 

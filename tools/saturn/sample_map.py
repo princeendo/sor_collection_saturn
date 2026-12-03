@@ -55,7 +55,7 @@ def _words(text: str) -> frozenset[str]:
 # each class's source files (EXP-0035). LTO suffixes (.constprop.0 and so on)
 # and leading underscores are ignored.
 _NAMES = {
-    1: _words(  # src/mdrt/m68k.c
+    1: _words(  # tools/host_ref/mdrt/m68k.c
         "alu_add alu_long_to_reg_base alu_sub at_static_test_point bcd_add bcd_sub"
         " bulk_settle_now bulk_skip calc_index ctrl_time decode_sz2 divs_time"
         " divu_time do_shift ea_index ea_read ea_resolve ea_time ea_write eval_cc"
@@ -65,7 +65,7 @@ _NAMES = {
         " refresh_skip set_nz_vc0 set_sr sign_extend size_mask size_msb sr_written"
         " take_irq try_idle_spin_skip write16 write32 write8"
     ),
-    2: _words(  # src/mdrt/md_vdp.c
+    2: _words(  # tools/host_ref/mdrt/md_vdp.c
         "vdp_block_holds vdp_copy_tiles vdp_copy_words vdp_fill_tiles"
         " vdp_mark_vram_word vdp_run_dma_68k vdp_run_dma_copy vdp_run_dma_fill"
         " vdp_sync_sat_range vdp_tile_changed vdp_write_target16"
@@ -78,7 +78,7 @@ _NAMES = {
         " select_map_copy shadow_copy stage_back_color sync_planes sync_scroll_registers"
         " shadow_update tile_dirty update_plane_dirty upload_tiles video_line chunk_in"
     ),
-    4: _words(  # saturn_sound.c, src/audio/ym_scsp.c, src/mdrt/md_dac.c
+    4: _words(  # saturn_sound.c, src/audio/ym_scsp.c, tools/host_ref/mdrt/md_dac.c
         "sound_write sound_write_body io_ram16 io_ram8 io_ram_read16 io_reg16"
         " io_wait_sample ym_samples_in block_fnum_for dac_entry dac_pace"
         " dac_release dac_sample_at dac_sample_in_frame dac_shift pitch_word"

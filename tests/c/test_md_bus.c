@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "md_bus.h"
-#include "../../src/native/native.h"
+#include "../../tools/host_ref/sor2_lifted_seed/native.h"
 
 static uint8_t g_wram[MD_WRAM_SIZE];
 static uint8_t g_vram[MD_VRAM_SIZE];

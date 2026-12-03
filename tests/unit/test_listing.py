@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.m68k.listing import listing, main, read_counts
+from tools.host_ref.m68k.listing import listing, main, read_counts
 
 # MOVEQ #5,D0; RTS; an undecodable word; MOVE.W $FC14.W,D0
 CODE = bytes.fromhex("7005 4e75 ffff 3038 fc14")

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from tools.m68k.test_points import main, worst_cycles
-from tools.m68k.test_points import test_points as find_points
+from tools.host_ref.m68k.test_points import main, worst_cycles
+from tools.host_ref.m68k.test_points import test_points as find_points
 
 ENTRY = 0x400
 NOP, RTS, ILLEGAL = 0x4E71, 0x4E75, 0x4AFC
@@ -109,7 +109,7 @@ def test_seeds_add_entries() -> None:
     ],
 )
 def test_worst_cycles(words: list[int], cycles: int) -> None:
-    from tools.m68k.aot_recomp import RomReader, decode_insn
+    from tools.host_ref.m68k.aot_recomp import RomReader, decode_insn
 
     insn = decode_insn(RomReader(_rom([*words, RTS])), ENTRY)
     assert insn is not None

@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
-from tools.mdrt.access_census import (
+from tools.host_ref.mdrt.access_census import (
     FRAME,
     INSN,
     READ,

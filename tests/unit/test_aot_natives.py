@@ -11,15 +11,15 @@ from pathlib import Path
 
 import pytest
 
-from tools.m68k.aot_recomp import (
+from tools.host_ref.m68k.aot_recomp import (
     generate_aot_c,
     main,
     native_slot_hash,
     read_natives,
 )
-from tools.m68k.native_list import natives_from_table, resumes_from_table, to_list
-from tools.m68k.test_points import DEFAULT_LIMIT
-from tools.m68k.test_points import test_points as find_test_points
+from tools.host_ref.m68k.native_list import natives_from_table, resumes_from_table, to_list
+from tools.host_ref.m68k.test_points import DEFAULT_LIMIT
+from tools.host_ref.m68k.test_points import test_points as find_test_points
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -93,9 +93,9 @@ def test_native_list_reads_the_runtime_table() -> None:
 
 
 def test_native_list_matches_the_second_game_table() -> None:
-    """The list generated from src/native/sor2/sor2_natives.c names every
+    """The list generated from tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c names every
     entry of the table once, each declared in sor2.h."""
-    native_dir = REPO_ROOT / "src" / "native" / "sor2"
+    native_dir = REPO_ROOT / "tools" / "host_ref" / "sor2_lifted_seed" / "sor2"
     table = (native_dir / "sor2_natives.c").read_text(encoding="utf-8")
     header = (native_dir / "sor2.h").read_text(encoding="utf-8")
     entries = natives_from_table(table)
@@ -169,7 +169,7 @@ def test_dynamic_jsr_tests_its_target() -> None:
 def test_native_slot_hash_is_perfect() -> None:
     """The slot hash puts every listed entry in a slot of its own, for the
     second game's table and for larger synthetic sets."""
-    table = (REPO_ROOT / "src" / "native" / "sor2" / "sor2_natives.c").read_text(
+    table = (REPO_ROOT / "tools" / "host_ref" / "sor2_lifted_seed" / "sor2" / "sor2_natives.c").read_text(
         encoding="utf-8"
     )
     sets = [[a for a, _ in natives_from_table(table)]]
@@ -402,12 +402,12 @@ def test_translated_native_calls_match_the_interpreter_hook(
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
             str(tmp_path / "harness.c"), str(tmp_path / "aot.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
             "-o", str(exe),
         ],
         check=True,
@@ -724,12 +724,12 @@ def _run_event_harness(
     subprocess.run(
         [
             "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'src' / 'mdrt'}",
+            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
             str(tmp_path / "harness.c"), str(tmp_path / "aot.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "m68k.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_vdp.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_bus.c"),
-            str(REPO_ROOT / "src" / "mdrt" / "md_dac.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
             "-o", str(exe),
         ],
         check=True,

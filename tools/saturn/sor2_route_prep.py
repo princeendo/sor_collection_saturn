@@ -24,12 +24,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from tools.mdrt.route_load import spans_to_c
+from tools.host_ref.mdrt.route_load import spans_to_c
 
 ROM = "local/inputs/streets-of-rage-2-usa.md"
-PROFILE = "saturn/port/sor2_aot_profile_natives.txt"
-SOURCES = ["tools/mdrt/run_mdrt.c", "src/mdrt/m68k.c", "src/mdrt/md_bus.c", "src/mdrt/md_vdp.c",
-           "src/mdrt/md_render.c", "src/mdrt/md_dac.c"]
+PROFILE = "tools/host_ref/m68k/profiles/sor2_aot_profile_natives.txt"
+SOURCES = ["tools/host_ref/mdrt/run_mdrt.c", "tools/host_ref/mdrt/m68k.c", "tools/host_ref/mdrt/md_bus.c", "tools/host_ref/mdrt/md_vdp.c",
+           "tools/host_ref/mdrt/md_render.c", "tools/host_ref/mdrt/md_dac.c"]
 BOOT_END = 1860
 MAX_WINDOWS = 8
 
@@ -81,19 +81,19 @@ def main():
         ("#define BENCH_HOLD_LIFE 1\n" if hold else "")
         + "static const bench_span_t k_route[] = {\n" + entries + "\n};\n"
         + "static const uint32_t k_window_end[] = { " + ", ".join(map(str, ends)) + " };\n")
-    natives = subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.native_list",
-                              "src/native/sor2/sor2_natives.c"],
+    natives = subprocess.run(["./invenv.sh", "python", "-m", "tools.host_ref.m68k.native_list",
+                              "tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c"],
                              check=True, capture_output=True, text=True).stdout
     (out / "natives.txt").write_text(natives)
-    subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.aot_recomp", ROM, str(out / "aot.c"),
+    subprocess.run(["./invenv.sh", "python", "-m", "tools.host_ref.m68k.aot_recomp", ROM, str(out / "aot.c"),
                     "--max-insns", "9000", "--profile", PROFILE, "--timing", "transfer",
                     "--natives", str(out / "natives.txt")], check=True, capture_output=True)
-    points = subprocess.run(["./invenv.sh", "python", "-m", "tools.m68k.test_points", ROM,
+    points = subprocess.run(["./invenv.sh", "python", "-m", "tools.host_ref.m68k.test_points", ROM,
                              "--profile", PROFILE], check=True, capture_output=True, text=True).stdout
     (out / "points.c").write_text(points)
-    subprocess.run(["clang", "-std=c11", "-O2", "-Isrc/mdrt", "-DMDRT_ENABLE_AOT", "-DMDRT_TEST_POINTS",
+    subprocess.run(["clang", "-std=c11", "-O2", "-Itools/host_ref/mdrt", "-DMDRT_ENABLE_AOT", "-DMDRT_TEST_POINTS",
                     "-DMDRT_NATIVE_SOR2", "-DNAT_CHECK_ALIGN", "-DMDRT_PROFILE", *SOURCES,
-                    *sorted(str(p) for p in Path("src/native/sor2").glob("*.c")),
+                    *sorted(str(p) for p in Path("tools/host_ref/sor2_lifted_seed/sor2").glob("*.c")),
                     str(out / "aot.c"), str(out / "points.c"), "-o", str(out / "host")], check=True)
     pipe_dir = tempfile.mkdtemp(prefix="trace-", dir=out)
     fifo = os.path.join(pipe_dir, "host.wram")

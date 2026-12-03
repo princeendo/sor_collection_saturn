@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MDRT_DIR = REPO_ROOT / "src" / "mdrt"
-NATIVE_DIR = REPO_ROOT / "src" / "native"
+MDRT_DIR = REPO_ROOT / "tools" / "host_ref" / "mdrt"
+NATIVE_DIR = REPO_ROOT / "tools" / "host_ref" / "sor2_lifted_seed"
 NATBENCH_DIR = REPO_ROOT / "saturn" / "natbench"
-TOOLS_DIR = REPO_ROOT / "tools" / "mdrt"
+TOOLS_DIR = REPO_ROOT / "tools" / "host_ref" / "mdrt"
 FLAGS = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", f"-I{MDRT_DIR}"]
 NATIVE_FILES = ("020d0e", "020df4", "021dd8", "021e98", "021f6a", "natives")
 

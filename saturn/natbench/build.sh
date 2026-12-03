@@ -2,7 +2,7 @@
 # Build the native routine benchmark (EXP-0044) with the pinned Yaul SDK.
 #
 # Usage: saturn/natbench/build.sh CALLS.BIN [ROM]
-# CALLS.BIN comes from tools/mdrt/natbench.sh; ROM (default: the second
+# CALLS.BIN comes from tools/host_ref/mdrt/natbench.sh; ROM (default: the second
 # game's USA cartridge in local/inputs) feeds the translator (transfer
 # timing, as the port's best image) and the transfer-timing test points,
 # with natbench_aot_profile.txt (the five native entries). Prints a new
@@ -35,16 +35,16 @@ output_dir=$(mktemp -d "$repo_dir/build/saturn-natbench.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir"
 
 profile="$source_dir/natbench_aot_profile.txt"
-"$repo_dir/invenv.sh" python -m tools.m68k.aot_recomp "$rom" "$output_dir/aot_gen.c" \
+"$repo_dir/invenv.sh" python -m tools.host_ref.m68k.aot_recomp "$rom" "$output_dir/aot_gen.c" \
     --profile "$profile" --timing transfer
-"$repo_dir/invenv.sh" python -m tools.m68k.test_points "$rom" --profile "$profile" \
+"$repo_dir/invenv.sh" python -m tools.host_ref.m68k.test_points "$rom" --profile "$profile" \
     > "$output_dir/test_points.c"
 
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
     --mount "type=bind,source=$source_dir,target=/src,readonly" \
-    --mount "type=bind,source=$repo_dir/src/mdrt,target=/mdrt,readonly" \
-    --mount "type=bind,source=$repo_dir/src/native,target=/native,readonly" \
+    --mount "type=bind,source=$repo_dir/tools/host_ref/mdrt,target=/mdrt,readonly" \
+    --mount "type=bind,source=$repo_dir/tools/host_ref/sor2_lifted_seed,target=/native,readonly" \
     --mount "type=bind,source=$diag_dir,target=/diag,readonly" \
     --mount "type=bind,source=$calls,target=/calls.bin,readonly" \
     --mount "type=bind,source=$output_dir,target=/work" \

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.mdrt.route_load import busiest_window, main, non_idle_per_frame, spans_to_c
+from tools.host_ref.mdrt.route_load import busiest_window, main, non_idle_per_frame, spans_to_c
 
 
 def test_busiest_window_returns_one_based_first_frame_and_mean() -> None:

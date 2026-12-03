@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.mdrt.diff_ppm import (
+from tools.host_ref.mdrt.diff_ppm import (
     compare_checkpoint_dirs,
     compare_ppms,
     main,
