@@ -22,12 +22,13 @@ typedef struct {
 
 /*
  * The take hook (EXP-0098): a renderer can claim 68000 transfers into
- * VRAM or VSRAM. It is offered the source bytes in bus order (VSRAM words
- * as written, before the VDP's 11-bit mask) with the destination address;
+ * VRAM, VSRAM or CRAM (EXP-0099). It is offered the source bytes in bus
+ * order (VSRAM and CRAM words as written, before the VDP's masks) with the
+ * destination address (for CRAM, the color's byte address 0-0x7E);
  * when it returns true they are not stored in the VDP's memory. Registers,
  * addresses and DMA timing end exactly as without the hook.
  */
-enum { MD_VDP_TAKE_VRAM = 0u, MD_VDP_TAKE_VSRAM = 1u };
+enum { MD_VDP_TAKE_VRAM = 0u, MD_VDP_TAKE_VSRAM = 1u, MD_VDP_TAKE_CRAM = 2u };
 typedef bool (*md_vdp_take_fn)(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes);
 
 typedef struct md_vdp_t {
@@ -94,8 +95,9 @@ typedef struct md_vdp_t {
     /*
      * Optional take hook (EXP-0098), NULL after md_vdp_init. Offered: each
      * contiguous run of a 68000 DMA from work RAM to VRAM (word steps), a
-     * 68000 DMA from work RAM to VSRAM whose source does not wrap, and each
-     * data port word to VRAM or VSRAM.
+     * 68000 DMA from work RAM to VSRAM whose source does not wrap, a
+     * work RAM DMA to CRAM wrapping neither its source nor CRAM (otherwise
+     * word by word), and each data port word to VRAM, VSRAM or CRAM.
      */
     md_vdp_take_fn take;
     void *take_ctx;

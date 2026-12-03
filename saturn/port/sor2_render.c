@@ -84,6 +84,23 @@ bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *
         }
         return whole;
     }
+    if (target == MD_VDP_TAKE_CRAM) {
+        /* All of CRAM (EXP-0099): 64 colors, each kept as the VDP masks it. */
+        bool whole = true;
+        for (uint32_t i = 0; i + 1u < bytes; i += 2u) {
+            const uint32_t idx = ((uint32_t)addr + i) >> 1;
+            if (idx >= 64u) {
+                whole = false;
+                continue;
+            }
+            const uint16_t v = (uint16_t)((((uint16_t)src[i] << 8) | src[i + 1u]) & 0x0EEEu);
+            if (sor2_render.cram[idx] != v) {
+                sor2_render.cram[idx] = v;
+                sor2_render.cram_changed[idx >> 5] |= 1u << (idx & 31u);
+            }
+        }
+        return whole;
+    }
     if (target != MD_VDP_TAKE_VRAM) {
         return false;
     }

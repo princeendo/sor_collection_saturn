@@ -837,6 +837,7 @@ typedef struct {
     uint16_t addr;
     const uint8_t *src;
     uint32_t bytes;
+    uint32_t max_bytes;
     uint8_t first[2];
     unsigned want_target;
     uint16_t lo, hi;
@@ -850,6 +851,7 @@ static bool test_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *
     log->addr = addr;
     log->src = src;
     log->bytes = bytes;
+    log->max_bytes = bytes > log->max_bytes ? bytes : log->max_bytes;
     log->first[0] = src[0];
     log->first[1] = bytes > 1u ? src[1] : 0u;
     return log->accept && target == log->want_target && addr >= log->lo &&
@@ -992,6 +994,73 @@ static void test_take_vsram_data_port_word(void) {
     free(b);
 }
 
+/* EXP-0099: CRAM through the take hook. A CRAM DMA of `len` words from
+ * work RAM `src` to CRAM byte `dest` on both VDPs of a pair. */
+static void cram_dma_pair(md_vdp_t *a, md_vdp_t *b, uint32_t src, uint8_t len, uint16_t dest) {
+    for (int n = 0; n < 2; n++) {
+        md_vdp_t *v = n ? b : a;
+        vdp_set_reg(v, 15, 2);
+        vdp_set_reg(v, 19, len);
+        vdp_set_reg(v, 20, 0u);
+        vdp_set_reg(v, 21, (uint8_t)((src >> 1) & 0xFFu));
+        vdp_set_reg(v, 22, (uint8_t)((src >> 9) & 0xFFu));
+        vdp_set_reg(v, 23, (uint8_t)((src >> 17) & 0x7Fu));
+        vdp_set_cmd(v, 0x23u, dest);
+    }
+}
+
+static void test_take_cram_dma(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_CRAM, .lo = 0u, .hi = 128u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    cram_dma_pair(a, b, 0xFFEC00u, 64u, 0u);
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_CRAM);
+    assert(log.addr == 0u && log.bytes == 128u && log.src == g_wram + 0xEC00u);
+    for (int i = 0; i < 64; i++) {
+        assert(a->cram[i] == 0u);
+    }
+    assert(!a->cram_dirty && b->cram_dirty);
+    assert_same_end_state(a, b);
+    free(a);
+    free(b);
+}
+
+static void test_take_cram_data_port_word(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_CRAM, .lo = 0u, .hi = 128u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    vdp_set_reg(a, 15, 2);
+    vdp_set_cmd(a, 0x03u, 0x0004u);
+    md_vdp_data_write16(a, 0x0EEEu);
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_CRAM && log.addr == 4u && log.bytes == 2u);
+    assert(log.first[0] == 0x0Eu && log.first[1] == 0xEEu);
+    assert(a->cram[2] == 0u && !a->cram_dirty && a->addr == 6u);
+    free(a);
+    free(b);
+}
+
+/* A run past color 63 is not offered whole: word by word, at the color's
+ * own address. */
+static void test_take_cram_dma_wrap_declines(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_CRAM, .lo = 0u, .hi = 128u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    cram_dma_pair(a, b, 0xFFEC00u, 16u, 0x70u);
+    assert(log.max_bytes == 2u && log.calls == 16u && log.addr == 0x0Eu);
+    for (int i = 0; i < 64; i++) {
+        assert(a->cram[i] == 0u);
+    }
+    assert_same_end_state(a, b);
+    free(a);
+    free(b);
+}
+
 /* Final review: a VDP reset keeps the take hook and the census. */
 static void test_reset_keeps_take_and_census(void) {
     md_vdp_t vdp;
@@ -1024,6 +1093,9 @@ int main(void) {
     test_take_vsram_dma();
     test_take_vsram_data_port_word();
     test_reset_keeps_take_and_census();
+    test_take_cram_dma();
+    test_take_cram_data_port_word();
+    test_take_cram_dma_wrap_declines();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }

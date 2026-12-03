@@ -102,6 +102,25 @@ static void test_render_words_are_values(void) {
     assert(sor2_render.hscroll[0] == 0x1234u && sor2_render.hscroll[1] == 0x5678u);
 }
 
+static void test_render_cram_changed_bits(void) {
+    md_vdp_t vdp;
+    setup(&vdp);
+    uint8_t c[128];
+    for (unsigned i = 0; i < 128u; i++) {
+        c[i] = (uint8_t)(0xF0u | i);
+    }
+    assert(sor2_render_take(&vdp, MD_VDP_TAKE_CRAM, 0u, c, 128u));
+    assert(sor2_render.cram[1] == (((0xF2u << 8) | 0xF3u) & 0x0EEEu));
+    sor2_render.cram_changed[0] = 0u;
+    sor2_render.cram_changed[1] = 0u;
+    assert(sor2_render_take(&vdp, MD_VDP_TAKE_CRAM, 0u, c, 128u));
+    assert(sor2_render.cram_changed[0] == 0u && sor2_render.cram_changed[1] == 0u);
+    const uint8_t w[2] = { 0x00u, 0x02u };
+    assert(sor2_render_take(&vdp, MD_VDP_TAKE_CRAM, 66u, w, 2u)); /* color 33 */
+    assert(sor2_render.cram[33] == 0x0002u);
+    assert(sor2_render.cram_changed[0] == 0u && sor2_render.cram_changed[1] == 0x2u);
+}
+
 /* ---- the sprite command builder (EXP-0099) ---- */
 
 static rnd_word_t g_cmds[600][8];
@@ -204,6 +223,7 @@ static void test_build_sprites_limit(void) {
 }
 
 int main(void) {
+    test_render_cram_changed_bits();
     test_build_sprites_back_to_front();
     test_build_sprites_columns_and_hflip();
     test_build_sprites_culls_offscreen();

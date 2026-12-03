@@ -647,12 +647,23 @@ stage_back_color(color_rgb1555_t color)
     s_stage_back = true;
 }
 
+/* The guest colors: the renderer's copy under RENDER=native (EXP-0099). */
+#ifdef PORT_RENDER_NATIVE
+#define GUEST_CRAM(vdp) ((void)(vdp), sor2_render.cram)
+#define CRAM_PENDING(vdp) \
+    ((void)(vdp), (sor2_render.cram_changed[0] | sor2_render.cram_changed[1]) != 0u)
+#else
+#define GUEST_CRAM(vdp) ((vdp)->cram)
+#define CRAM_PENDING(vdp) ((vdp)->cram_dirty)
+#endif
+
 static void
 convert_cram(md_vdp_t *vdp)
 {
+    const uint16_t *const cram = GUEST_CRAM(vdp);
     /* Only the colors that changed: fades and flashes change a few. */
     for (uint32_t i = 0u; i < 64u; i++) {
-        const uint16_t c = vdp->cram[i];
+        const uint16_t c = cram[i];
         if (c != s_md_cram[i]) {
             s_md_cram[i] = c;
             s_cram[i] = md_cram_to_rgb1555(c).raw;
@@ -661,9 +672,13 @@ convert_cram(md_vdp_t *vdp)
     }
     if (vdp->reg[1] & 0x40u) {
         const uint8_t bg_idx = vdp->reg[7] & 0x3Fu;
-        stage_back_color(md_cram_to_rgb1555(vdp->cram[bg_idx]));
+        stage_back_color(md_cram_to_rgb1555(cram[bg_idx]));
     }
     vdp->cram_dirty = false;
+#ifdef PORT_RENDER_NATIVE
+    sor2_render.cram_changed[0] = 0u;
+    sor2_render.cram_changed[1] = 0u;
+#endif
 }
 
 /*
@@ -1733,7 +1748,7 @@ saturn_video_present(md_vdp_t *vdp)
     saturn_video_stats.presents++;
     saturn_video_stats.up_lines += video_line();
 #endif
-    if (vdp->cram_dirty) {
+    if (CRAM_PENDING(vdp)) {
         convert_cram(vdp);
     }
     upload_tiles(vdp);
@@ -1744,7 +1759,7 @@ saturn_video_present(md_vdp_t *vdp)
     if (disp) {
         if (!s_display_on || (vdp->reg[7] != s_prev_reg[7])) {
             const uint8_t bg_idx = vdp->reg[7] & 0x3Fu;
-            stage_back_color(md_cram_to_rgb1555(vdp->cram[bg_idx]));
+            stage_back_color(md_cram_to_rgb1555(GUEST_CRAM(vdp)[bg_idx]));
         }
 #ifdef SATURN_VIDEO_FULL_SYNC
         const bool force_full = true; /* reference mode for EXP-0022 checks */

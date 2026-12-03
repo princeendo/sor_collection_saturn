@@ -145,6 +145,9 @@ static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
         }
         case 0x03u: {
             const uint16_t idx = (vdp->addr >> 1) & 0x3Fu;
+            if (vdp_take_word(vdp, MD_VDP_TAKE_CRAM, (uint16_t)(idx * 2u), val)) {
+                break;
+            }
             const uint16_t color = val & 0x0EEEu;
             if (vdp->cram[idx] != color) {
                 vdp->cram[idx] = color;
@@ -316,11 +319,25 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
          */
         const uint8_t *wram = vdp->dma_wram;
         uint32_t addr = vdp->addr;
+        const uint32_t whole_off = src_lo & 0xFFFEu;
+        const uint32_t total = len;
+        if (vdp->take != NULL && (src_lo & 0x1FFFEu) + 2u * len <= 0x20000u &&
+            whole_off + 2u * len <= 0x10000u && (addr & 0x7Fu) + 2u * len <= 0x80u &&
+            vdp->take(vdp->take_ctx, MD_VDP_TAKE_CRAM, (uint16_t)(addr & 0x7Fu), wram + whole_off,
+                      2u * len)) {
+            /* Taken whole (EXP-0099): the loop's end state without its stores. */
+            addr = (addr + 2u * len) & 0xFFFFu;
+            src_lo = (src_lo + 2u * len) & 0x1FFFEu;
+            len = 0u;
+        }
         for (uint32_t i = 0; i < len; i++) {
             const uint32_t off = src_lo & 0xFFFEu;
-            const uint16_t color = (uint16_t)((((uint16_t)wram[off] << 8) | wram[off + 1u]) & 0x0EEEu);
+            const uint16_t raw = (uint16_t)(((uint16_t)wram[off] << 8) | wram[off + 1u]);
+            const uint16_t color = raw & 0x0EEEu;
             const uint32_t idx = (addr >> 1) & 0x3Fu;
-            if (vdp->cram[idx] != color) {
+            if (vdp_take_word(vdp, MD_VDP_TAKE_CRAM, (uint16_t)(idx * 2u), raw)) {
+                /* taken word by word (EXP-0099) */
+            } else if (vdp->cram[idx] != color) {
                 vdp->cram[idx] = color;
                 vdp->cram_dirty = true;
             }
@@ -328,7 +345,7 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
             src_lo = (src_lo + 2u) & 0x1FFFEu;
         }
         vdp->addr = (uint16_t)addr;
-        vdp->dma_bytes_total += 2u * (uint64_t)len;
+        vdp->dma_bytes_total += 2u * (uint64_t)total;
         vdp->reg[19] = 0u;
         vdp->reg[20] = 0u;
         vdp->reg[21] = (uint8_t)((src_lo >> 1) & 0xFFu);
