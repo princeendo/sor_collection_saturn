@@ -1061,6 +1061,26 @@ static void test_take_cram_dma_wrap_declines(void) {
     free(b);
 }
 
+/* EXP-0099: a store into VRAM that the take hook never sees, with the
+ * bookkeeping of a DMA run (a renderer writing a claimed table back). */
+static void test_store_vram_bypasses_take_and_marks_tiles(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0u, .hi = 0xF000u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    md_vdp_store_vram(a, 0x3000u, g_wram, 32u);
+    assert(log.calls == 0u);
+    assert(memcmp(g_vram + 0x3000u, g_wram, 32u) == 0);
+    assert((a->dirty_tiles[384u >> 5] & (1u << (384u & 31u))) != 0u);
+    md_vdp_store_vram(a, 0xD400u, g_wram + 0x100u, 8u);
+    assert(a->sat[0] == (uint16_t)((g_wram[0x100] << 8) | g_wram[0x101]));
+    assert(a->sat[3] == (uint16_t)((g_wram[0x106] << 8) | g_wram[0x107]));
+    assert(a->sat_dirty);
+    free(a);
+    free(b);
+}
+
 /* Final review: a VDP reset keeps the take hook and the census. */
 static void test_reset_keeps_take_and_census(void) {
     md_vdp_t vdp;
@@ -1096,6 +1116,7 @@ int main(void) {
     test_take_cram_dma();
     test_take_cram_data_port_word();
     test_take_cram_dma_wrap_declines();
+    test_store_vram_bypasses_take_and_marks_tiles();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }

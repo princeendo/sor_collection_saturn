@@ -118,6 +118,9 @@ void md_vdp_data_write16(md_vdp_t *vdp, uint16_t val);
  * result is that of md_vdp_data_write16 (EXP-0025).
  */
 bool md_vdp_data_write_vram(md_vdp_t *vdp, uint16_t val);
+/* Stores into VRAM past the take hook, with a DMA run's tile and sprite
+ * cache bookkeeping (EXP-0099); wraps at 64 KiB. */
+void md_vdp_store_vram(md_vdp_t *vdp, uint16_t addr, const uint8_t *src, uint32_t bytes);
 
 bool md_vdp_write_stream(md_vdp_t *vdp, const uint8_t *from, uint32_t bytes);
 

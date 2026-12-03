@@ -22,6 +22,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "md_vdp.h"
+
 typedef struct {
     uint16_t sat[320];        /* sprite table words, host order (H32 uses 256) */
     uint16_t hscroll[512];    /* line scroll table words, host order */
@@ -40,6 +42,14 @@ extern sor2_render_t sor2_render;
  * everything on its first frame anyway). A guest reset needs it too:
  * md_vdp_reset keeps the hook but the VDP's memory starts empty. */
 void sor2_render_reset(void);
+
+/*
+ * Follow registers 5, 12 and 13: when the sprite table or line scroll
+ * window moves, write the old table back to the guest VRAM and load the
+ * new one from it (changed set). The take calls it; so does the conversion,
+ * for a move with no VRAM write after it.
+ */
+void sor2_render_sync_bases(md_vdp_t *vdp);
 
 /* md_vdp_take_fn; ctx is the md_vdp_t * the hook is set on. */
 bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes);

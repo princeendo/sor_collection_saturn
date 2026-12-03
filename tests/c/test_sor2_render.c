@@ -121,6 +121,40 @@ static void test_render_cram_changed_bits(void) {
     assert(sor2_render.cram_changed[0] == 0u && sor2_render.cram_changed[1] == 0x2u);
 }
 
+/* ---- claims follow base moves (EXP-0099) ---- */
+
+static void test_render_sync_bases_on_register_only_change(void) {
+    md_vdp_t vdp;
+    setup(&vdp);
+    memset(g_vram, 0, sizeof(g_vram));
+    assert(sor2_render_take(&vdp, MD_VDP_TAKE_VRAM, 0xD400u, g_src, 640u));
+    for (unsigned i = 0; i < 640u; i++) {
+        g_vram[0xE000u + i] = (uint8_t)(0xA5u ^ i);
+    }
+    set_reg(&vdp, 5, 0x70); /* the sprite table moves to 0xE000, no VRAM write */
+    sor2_render.sat_changed = false;
+    sor2_render_sync_bases(&vdp);
+    assert(sor2_render.satb == 0xE000u);
+    assert(words_are(sor2_render.sat, g_vram + 0xE000u, 320u));
+    assert(memcmp(g_vram + 0xD400u, g_src, 640u) == 0); /* the old table written back */
+    assert(sor2_render.sat_changed);
+    /* the line scroll claim did not move: nothing written for it */
+    assert(g_vram[0xD800u] == 0u && !sor2_render.hs_changed);
+}
+
+static void test_render_h32_switch_resizes_claim(void) {
+    md_vdp_t vdp;
+    setup(&vdp);
+    memset(g_vram, 0, sizeof(g_vram));
+    assert(sor2_render_take(&vdp, MD_VDP_TAKE_VRAM, 0xD400u, g_src, 640u));
+    set_reg(&vdp, 12, 0x00); /* H32 */
+    sor2_render_sync_bases(&vdp);
+    assert(sor2_render.sat_bytes == 0x200u);
+    assert(memcmp(g_vram + 0xD400u, g_src, 640u) == 0);
+    assert(words_are(sor2_render.sat, g_src, 256u));
+    assert(!sor2_render_take(&vdp, MD_VDP_TAKE_VRAM, 0xD600u, g_src, 128u));
+}
+
 /* ---- the sprite command builder (EXP-0099) ---- */
 
 static rnd_word_t g_cmds[600][8];
@@ -223,6 +257,8 @@ static void test_build_sprites_limit(void) {
 }
 
 int main(void) {
+    test_render_sync_bases_on_register_only_change();
+    test_render_h32_switch_resizes_claim();
     test_render_cram_changed_bits();
     test_build_sprites_back_to_front();
     test_build_sprites_columns_and_hflip();

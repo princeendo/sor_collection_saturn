@@ -211,6 +211,29 @@ static void vdp_sync_sat_range(md_vdp_t *vdp, uint32_t addr, uint32_t end,
     }
 }
 
+/*
+ * Bus-order bytes stored into VRAM without offering them to the take hook,
+ * with a DMA run's bookkeeping (EXP-0099: a renderer writing a claimed
+ * table back when the game moves it). Wraps at 64 KiB.
+ */
+void md_vdp_store_vram(md_vdp_t *vdp, uint16_t addr, const uint8_t *src, uint32_t bytes) {
+    const uint32_t satb = md_vdp_satb(vdp);
+    const uint32_t sat_end = satb + ((vdp->reg[12] & 0x01u) ? 0x400u : 0x200u);
+    uint32_t at = addr & 0xFFFEu;
+    uint32_t left = bytes & ~1u;
+    while (left != 0u) {
+        uint32_t run = 0x10000u - at;
+        if (run > left) {
+            run = left;
+        }
+        vdp_copy_tiles(vdp, at, at + run, src);
+        vdp_sync_sat_range(vdp, at, at + run, satb, sat_end);
+        src += run;
+        left -= run;
+        at = (at + run) & 0xFFFFu;
+    }
+}
+
 /* Blank-display port burst from a nonaliasing buffer in bus byte order. */
 bool md_vdp_write_stream(md_vdp_t *vdp, const uint8_t *from, uint32_t bytes) {
     const uint32_t addr = vdp->addr;

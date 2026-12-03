@@ -1748,6 +1748,10 @@ saturn_video_present(md_vdp_t *vdp)
     saturn_video_stats.presents++;
     saturn_video_stats.up_lines += video_line();
 #endif
+#ifdef PORT_RENDER_NATIVE
+    /* A sprite table or line scroll base moved with no VRAM write after. */
+    sor2_render_sync_bases(vdp);
+#endif
     if (CRAM_PENDING(vdp)) {
         convert_cram(vdp);
     }

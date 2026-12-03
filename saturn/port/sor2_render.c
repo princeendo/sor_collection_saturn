@@ -52,22 +52,60 @@ static bool keep(uint16_t *copy, uint32_t base, uint32_t size, uint32_t addr, co
     return lo == addr && hi == end;
 }
 
-/* The claimed window from the registers, recomputed when they change. */
-static void claim_window(const md_vdp_t *vdp) {
-    if (sor2_render.sat_bytes != 0u && vdp->reg[5] == s_reg5 && vdp->reg[12] == s_reg12 &&
-        vdp->reg[13] == s_reg13) {
+/*
+ * The claimed window follows registers 5, 12 and 13 (EXP-0099). When it
+ * moves, the old table goes back to the guest VRAM (where the Genesis
+ * would still have it) and the new one is loaded from there; changed is
+ * set. The first window after a reset is loaded with no flag (phase 1's
+ * reset ruling: the conversion converts everything on its first frame).
+ */
+static void reload(uint16_t *copy, const md_vdp_t *vdp, uint32_t base, uint32_t bytes) {
+    for (uint32_t i = 0; i < bytes; i += 2u) {
+        const uint32_t a = (base + i) & 0xFFFFu;
+        copy[i >> 1] = (uint16_t)(((uint16_t)vdp->vram[a] << 8) | vdp->vram[(a + 1u) & 0xFFFFu]);
+    }
+}
+
+static void write_back(md_vdp_t *vdp, uint32_t base, const uint16_t *copy, uint32_t bytes) {
+    uint8_t buf[sizeof(sor2_render.hscroll)];
+    for (uint32_t i = 0; i < bytes; i += 2u) {
+        buf[i] = (uint8_t)(copy[i >> 1] >> 8);
+        buf[i + 1u] = (uint8_t)copy[i >> 1];
+    }
+    md_vdp_store_vram(vdp, (uint16_t)base, buf, bytes);
+}
+
+void sor2_render_sync_bases(md_vdp_t *vdp) {
+    const bool first = sor2_render.sat_bytes == 0u;
+    if (!first && vdp->reg[5] == s_reg5 && vdp->reg[12] == s_reg12 && vdp->reg[13] == s_reg13) {
         return;
     }
     s_reg5 = vdp->reg[5];
     s_reg12 = vdp->reg[12];
     s_reg13 = vdp->reg[13];
-    sor2_render.satb = md_vdp_satb(vdp);
-    sor2_render.sat_bytes = (vdp->reg[12] & 0x01u) ? 0x280u : 0x200u;
-    sor2_render.hscb = md_vdp_hscb(vdp);
+    const uint16_t satb = md_vdp_satb(vdp);
+    const uint16_t sat_bytes = (vdp->reg[12] & 0x01u) ? 0x280u : 0x200u;
+    const uint16_t hscb = md_vdp_hscb(vdp);
+    if (first || satb != sor2_render.satb || sat_bytes != sor2_render.sat_bytes) {
+        if (!first) {
+            write_back(vdp, sor2_render.satb, sor2_render.sat, sor2_render.sat_bytes);
+        }
+        reload(sor2_render.sat, vdp, satb, sat_bytes);
+        sor2_render.sat_changed = sor2_render.sat_changed || !first;
+    }
+    if (first || hscb != sor2_render.hscb) {
+        if (!first) {
+            write_back(vdp, sor2_render.hscb, sor2_render.hscroll, sizeof(sor2_render.hscroll));
+        }
+        reload(sor2_render.hscroll, vdp, hscb, sizeof(sor2_render.hscroll));
+        sor2_render.hs_changed = sor2_render.hs_changed || !first;
+    }
+    sor2_render.satb = satb;
+    sor2_render.sat_bytes = sat_bytes;
+    sor2_render.hscb = hscb;
 }
 
 bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes) {
-    const md_vdp_t *vdp = (const md_vdp_t *)ctx;
     if (target == MD_VDP_TAKE_VSRAM) {
         bool whole = true;
         for (uint32_t i = 0; i + 1u < bytes; i += 2u) {
@@ -104,7 +142,7 @@ bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *
     if (target != MD_VDP_TAKE_VRAM) {
         return false;
     }
-    claim_window(vdp);
+    sor2_render_sync_bases((md_vdp_t *)ctx);
     const uint32_t end = (uint32_t)addr + bytes;
     const uint32_t satb = sor2_render.satb;
     const uint32_t hscb = sor2_render.hscb;
