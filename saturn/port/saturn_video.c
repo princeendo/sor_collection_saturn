@@ -172,6 +172,11 @@ static bool s_ls_on;
 static uint8_t s_ls_front;
 static uint16_t s_ls_sx_a;
 static uint16_t s_ls_sx_b;
+#ifdef PORT_RENDER_NATIVE
+/* Column scroll through the vertical cell scroll table (EXP-0099). */
+static bool s_vcs_on;
+static uint8_t s_vcs_front;
+#endif
 /* Map entry writes queued for the shown copy (saturn_video_vblank_in). */
 static uint16_t s_map_count;
 static bool s_map_overflow;
@@ -463,6 +468,10 @@ reset_state(void)
     }
     select_map_copy(0u);
     select_line_scroll(0u, false);
+#ifdef PORT_RENDER_NATIVE
+    s_vcs_on = false;
+    s_vcs_front = 0u;
+#endif
     /* NBG1: priority per character (SFPRMD N1SPRM = 1), see plane_b_priority. */
     vdp2_regs_get()->sfprmd = 0x0004u;
 }
@@ -476,14 +485,20 @@ saturn_video_init(void)
     };
     const vdp2_vram_cycp_t cycp = {
         .pt = {
-            /* A0: NBG0 (T0..T1) and NBG2 (T2..T3) 2-word PND reads */
+            /* A0: NBG0 (T0..T1) and NBG2 (T2..T3) 2-word PND reads; under
+             * RENDER=native the vertical cell scroll table (T4..T5, EXP-0099) */
             {
                 .t0 = VDP2_VRAM_CYCP_PNDR_NBG0,
                 .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,
                 .t2 = VDP2_VRAM_CYCP_PNDR_NBG2,
                 .t3 = VDP2_VRAM_CYCP_PNDR_NBG2,
+#ifdef PORT_RENDER_NATIVE
+                .t4 = VDP2_VRAM_CYCP_VCSTDR_NBG0,
+                .t5 = VDP2_VRAM_CYCP_VCSTDR_NBG1,
+#else
                 .t4 = VDP2_VRAM_CYCP_NO_ACCESS,
                 .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+#endif
                 .t6 = VDP2_VRAM_CYCP_NO_ACCESS,
                 .t7 = VDP2_VRAM_CYCP_CPU_RW,
             },
@@ -1310,21 +1325,87 @@ sync_scroll_registers(const md_vdp_t *vdp)
     const uint16_t row0_a = (uint16_t)((0u - hsa0) & mask_x);
     const uint16_t vs_a = vs_word(vdp, 0u) & mask_y;
     const uint16_t vs_b = vs_word(vdp, 1u) & mask_y;
+#ifdef PORT_RENDER_NATIVE
+    /* Column scroll (EXP-0099): the vertical cell scroll table holds the
+     * whole vertical scroll of NBG0 and NBG1; NBG2 keeps column 0's. */
+    const bool columns = (vdp->reg[11] & 0x04u) != 0u;
+    const uint16_t vs_n0 = columns ? 0u : vs_a;
+    const uint16_t vs_n1 = columns ? 0u : vs_b;
+#else
+    const uint16_t vs_n0 = vs_a;
+    const uint16_t vs_n1 = vs_b;
+#endif
     const uint16_t sx_a = s_ls_on ? 0u : s_ls_sx_a;
     const uint16_t sx_b = s_ls_on ? 0u : s_ls_sx_b;
     /* What goes to the scroll registers, for the digest's parts (EXP-0098). */
     s_scroll_regs[0] = sx_a;
     s_scroll_regs[1] = sx_b;
-    s_scroll_regs[2] = vs_a;
-    s_scroll_regs[3] = vs_b;
+    s_scroll_regs[2] = vs_n0;
+    s_scroll_regs[3] = vs_n1;
     s_scroll_regs[4] = row0_a;
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, (fix16_t)((uint32_t)sx_a << 16));
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG1, (fix16_t)((uint32_t)sx_b << 16));
-    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, (fix16_t)((uint32_t)vs_a << 16));
-    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG1, (fix16_t)((uint32_t)vs_b << 16));
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, (fix16_t)((uint32_t)vs_n0 << 16));
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG1, (fix16_t)((uint32_t)vs_n1 << 16));
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG2, (fix16_t)((uint32_t)row0_a << 16));
     vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG2, (fix16_t)((uint32_t)vs_a << 16));
 }
+
+#ifdef PORT_RENDER_NATIVE
+/*
+ * Column scroll (EXP-0099): with register 11 bit 2 the Genesis scrolls
+ * each 16-pixel screen column by its own VSRAM pair (plane A even, plane
+ * B odd). The VDP2's vertical cell scroll table gives NBG0 and NBG1 one
+ * value per 8-dot cell, interleaved NBG0, NBG1; two copies in bank A0,
+ * the one not shown written and selected for the commit. Its enable bits
+ * share SCRCTL with line scroll, whose saved words (select_line_scroll)
+ * leave them clear, so they are set again every frame here.
+ */
+#define VCS_ADDR(copy) A0_ADDR((copy) != 0u ? 0x08C00UL : 0x08800UL)
+#define SCRCTL_VCSC 0x0101u /* VCSC0 (NBG0) and VCSC1 (NBG1) */
+static uint8_t s_vcs_reg11, s_vcs_reg12, s_vcs_reg16;
+
+static void
+sync_column_scroll(const md_vdp_t *vdp, bool force_full)
+{
+    vdp2_registers_t *const r = vdp2_regs_get();
+    if ((vdp->reg[11] & 0x04u) == 0u) {
+        if (s_vcs_on) {
+            r->scrctl = (uint16_t)(r->scrctl & ~SCRCTL_VCSC);
+            s_vcs_on = false;
+        }
+        sor2_render.vs_changed = false;
+        return;
+    }
+    if (force_full || !s_vcs_on || sor2_render.vs_changed || vdp->reg[11] != s_vcs_reg11 ||
+        vdp->reg[12] != s_vcs_reg12 || vdp->reg[16] != s_vcs_reg16) {
+        uint16_t plane_w;
+        uint16_t plane_h;
+        plane_size(vdp, &plane_w, &plane_h);
+        const uint16_t mask_y = (uint16_t)(plane_h * 8u - 1u);
+        const unsigned copy = s_vcs_front ^ 1u;
+        volatile uint32_t *const t = (volatile uint32_t *)VCS_ADDR(copy);
+        /* 41 cells: a fine horizontal scroll shows part of one more. */
+        for (uint32_t cell = 0u; cell <= 40u; cell++) {
+            const uint32_t col = cell >> 1;
+            const uint32_t a = col < 20u ? (uint32_t)(sor2_render.vsram[2u * col] & mask_y) : 0u;
+            const uint32_t b = col < 20u ? (uint32_t)(sor2_render.vsram[2u * col + 1u] & mask_y) : 0u;
+            t[2u * cell] = a << 16;
+            t[2u * cell + 1u] = b << 16;
+        }
+        const uint32_t addr = (uint32_t)VCS_ADDR(copy);
+        r->vcstau = (uint16_t)((addr >> 17) & 7u);
+        r->vcstal = (uint16_t)(addr >> 1);
+        s_vcs_front = (uint8_t)copy;
+        s_vcs_reg11 = vdp->reg[11];
+        s_vcs_reg12 = vdp->reg[12];
+        s_vcs_reg16 = vdp->reg[16];
+        sor2_render.vs_changed = false;
+    }
+    r->scrctl = (uint16_t)(r->scrctl | SCRCTL_VCSC);
+    s_vcs_on = true;
+}
+#endif
 
 /*
  * A VDP1 command as its eight 32-bit words in memory (big-endian: word k
@@ -1813,6 +1894,9 @@ saturn_video_present(md_vdp_t *vdp)
 #endif
         sync_planes(vdp, force_full);
         sync_scroll_registers(vdp);
+#ifdef PORT_RENDER_NATIVE
+        sync_column_scroll(vdp, force_full);
+#endif
 #ifdef PORT_SLAVE_SPRITES
         const uint16_t tp2 = cpu_frt_count_get();
         saturn_video_slave_stats.presents_shown++;
