@@ -1,5 +1,67 @@
 # Research Log
 
+## 2026-12-03 — Design review of the master plan before kickoff
+
+A full pass over [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md),
+[TASKS.md](TASKS.md) and the retained findings, before any `M0` code. No
+experiment ran on a Saturn or an emulator. The plan, the task ledger,
+[docs/architecture.md](docs/architecture.md) and
+[docs/known_unknowns.md](docs/known_unknowns.md) were revised.
+
+Checked against the repository (Host):
+
+- **`M2.2` scope.** The plan said "55 seed routines plus the remaining ~9%".
+  `src/native/sor2/` holds 49 lifted routine files plus the sound sequencer.
+  A scan of `local/inputs/streets-of-rage-2-usa.md` for `JSR abs.l`
+  (`$4EB9`), `JSR d16(PC)` (`$4EBA`) and `BSR.W` (`$6100`) with even targets
+  inside the ROM finds 371 distinct targets (279 below `$030000`). The scan
+  can count data that looks like an opcode and misses `BSR.S`, jump tables
+  and object-handler pointers, so 371 is a rough lower bound (Supported).
+  The source of the 9% figure was not found; it reads like a share of frame
+  time.
+- **VDP2 priority.** The plan gave plane B a low/high priority of 1/3. D-074
+  records that per-character special priority replaces only the lowest bit,
+  and that 2/3 on both planes with the tie-break order is the working
+  scheme. `saturn/port/saturn_video.c` uses 2-word PNDs and sets `SFPRMD`
+  for `NBG1` only.
+- **Slave SH-2.** D-077 (two-way mode leaves 2 KiB of cache) contradicts the
+  plan's cache-locked `<3.8 KiB` synth loop. D-075 measured a running slave
+  costing the master about 13% of Stage 1 step time on the console.
+- **Unowned modules.** `sat_video.c`, `sat_pak.c`, the `MANIFEST.BIN` writer
+  and the frame-wait fiber had no task.
+- **Inputs.** `local/inputs/` holds the three US/World ROMs only.
+
+Reasoned, not measured (Modelled or Hypothesis):
+
+- 44.1 kHz stereo ADPCM leaves the 68EC000 128 cycles a sample; a tuned IMA
+  step is estimated at 80–100.
+- A 2× CD reads a 150 KiB launcher in about 0.5 s, so a 250 ms return is
+  out of reach from disc.
+- A `loop_head` cut from the first loop iteration drops the tails of notes
+  sounding at the loop end, and the header carried no decoder state for the
+  splice.
+- The retail game lags in crowded fights while its VBlank handler keeps
+  running, so a tick-for-tick comparison needs a lag-free reference.
+- `setjmp`/`longjmp` cannot resume a frame that has been left.
+
+Changes made:
+
+1. Execution order is now `M0` → `M2` → `M1` → `M3` → `M4` → `M5`, with a
+   size census (`M2.1a`) right after `M0.1`. This replaces the order in the
+   entry below.
+2. `M2.2` is split into `M2.2a` (enumeration, dynamic cross-check, parity
+   harness), `M2.2b` (Stage 1 two-player slice, with a stop-and-revise
+   decision point) and `M2.2c` (remaining subsystems in batches).
+3. The executable switch stages and CRC-checks the next image from the
+   running program; the Low-WRAM stub only copies and jumps.
+4. The `.ADP` format gains decoder state and a second-iteration `loop_head`;
+   the 68EC000 decode cost is measured first in `M0.3`.
+5. `Synthesized` mode uses the SCSP FM translator in `M2`; `slave_ym2612.c`
+   is deferred. Every 60 fps gate also runs in `Synthesized` mode.
+6. Gates now say what an agent may close: console sign-offs stay with
+   Colin, JP/EU paths stay Unverified until those ROMs are supplied, and
+   "seamless" has a numeric criterion.
+
 ## 2026-12-03 — Architectural Reset: True *Sonic Jam* Model
 
 Following a full process and architecture review of `EXP-0001`–`EXP-0100`, Colin

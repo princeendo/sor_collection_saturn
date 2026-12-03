@@ -10,7 +10,7 @@
 
 1. **Multi-Executable *Sonic Jam* Disc Structure:**
    - `1ST_READ.BIN` / `LAUNCHER.BIN` runs the 60 fps **3D-clamshell box-art shelf**, **Edition & QoL Launch Card**, **Yuzo Koshiro Sound Room Jukebox**, and **Box/Manual/Artwork Viewer**.
-   - Selecting a game switches cleanly via a 2 KiB Low-WRAM CD-block loader (`0x002FF000`) and persistent parameter block (`0x002FEF00`) into a standalone native SH-2 C executable (`SOR1.BIN`, `SOR2.BIN`, or `SOR3.BIN`) linked at `0x06004000`. Holding `L + R + Start` saves progress to Backup RAM (`SOR_COLL_01`) and reloads `LAUNCHER.BIN` in `< 250 ms`.
+   - Selecting a game switches cleanly via a staged image and a small Low-WRAM copy-and-jump stub (`0x002FF000`) and persistent parameter block (`0x002FEF00`) into a standalone native SH-2 C executable (`SOR1.BIN`, `SOR2.BIN`, or `SOR3.BIN`) linked at `0x06004000`. Holding `L + R + Start` saves progress to Backup RAM (`SOR_COLL_01`) and reloads `LAUNCHER.BIN` (return time measured per medium, not gated).
 2. **100% Emulator-Free Native C Ports:**
    - Each game's 68000 subroutines are decompiled 100% statically into clean C operating over the original 64 KiB entity/state layout (`g_wram`) and read-only ROM data tables (`CORE_*.PAK`), synchronized at explicit frame waits (`sor_yield_frame()`).
    - Zero runtime `m68k.c` interpreter, zero `aot_recomp.py` C bloat (keeping `.text` compact so hot paths stay inside the SH-2's 4 KiB cache), zero virtual cycle/CCR accounting, and zero simulated Genesis VDP DMA halts.
@@ -19,7 +19,7 @@
    - All retail titles run at locked 60.0 fps on an unmodified **stock 2 MiB Saturn**. If a 4 MiB Extended RAM cartridge (`0x5C`) is detected, packs are pre-cached in `0x02400000`–`0x027FFFFF` to eliminate inter-stage and mid-stage 2P-join seeks.
 4. **Dual-Mode Audio (Option C):**
    - **`Streamed` (Default):** Build-time `ymfm`-rendered 44.1 kHz 4-bit Stereo ADPCM files (`AUDIO/*.ADP`, `1× intro + 1× loop`, ~140–160 MiB total across the trilogy) with the first 32 KiB of each loop point pinned in SCSP RAM (`0x48000`) for **zero-gap, zero-seek sample-accurate looping** decoded by the 11.3 MHz 68EC000, alongside live pre-decoded PCM/PSG SFX on SCSP Slots `2–31` (Slave SH-2 stays stopped via `SSHOFF` for `0%` WRAM bus contention).
-   - **`Synthesized` (Launch/Jukebox Toggle):** Native sound sequencers (*SoR1/2* C drivers; *SoR3* Z80 core) driving a cache-locked (`< 4 KiB`, 2-way cache + `2 KiB` `0xC0000000` on-chip SRAM) fixed-point 26.6 kHz YM2612 + PSG synth on the Slave SH-2 (or calibrated SCSP FM).
+   - **`Synthesized` (Launch/Jukebox Toggle):** Native sound sequencers (*SoR1/2* C drivers; *SoR3* Z80 core) driving calibrated SCSP FM (`ym_scsp.c`) in `M2`; a Slave SH-2 software YM2612 + PSG synth is deferred until after `M2`.
 5. **Graceful Multi-Edition & Stretch-Goal Separation:**
    - Builds cleanly from whichever verified retail ROMs are present in `local/inputs/` (`SoR1 World` [US/JP], `SoR2` [US, JP/EU], `SoR3` [US, JP *BK III*, EU at 60 Hz default / 50 Hz optional]).
    - Curated `.ips`/`.bps` ROM hacks and *TMNT: Shredder's Re-Revenge* are deferred to post-v1 stretch goals (`STRETCH-001`–`003`).

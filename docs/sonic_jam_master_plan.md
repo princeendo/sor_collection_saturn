@@ -3,6 +3,8 @@
 > **Authoritative Blueprint (Approved 2026-12-03).**
 > This specification supersedes the hybrid AOT/interpreter/emulated-timing designs in `docs/superpowers/specs/` and the pre-pivot architecture notes from `EXP-0001`–`EXP-0100` (preserved at git tag `archive/hybrid-exp0100`, commit `2c89c2800bc05c5ec601640e9609f1b8782f39dc`, and archived ledger [TASKS_hybrid_exp0001_exp0100.md](../research/archive/TASKS_hybrid_exp0001_exp0100.md)).
 > Any agent working on this repository **must** follow this document as the single source of truth.
+>
+> **Revised 2026-12-03 (design review).** Execution order, the `M2` breakdown, the executable switch, the loop-stream format, the VDP2 priority values, the `Synthesized` backend and the gate wording were corrected; the [research log](../research_log.md) lists what changed and why. Figures marked *Estimate* or *Budget* are not yet measured.
 
 ---
 
@@ -10,12 +12,12 @@
 
 ### 1.1 Product Goal ("The True *Sonic Jam* Model")
 Build a Sega Saturn *Streets of Rage* trilogy collection modeled directly after Sonic Team's *Sonic Jam* (1997):
-1. **Multi-Executable Native Saturn Collection:** Boot into `LAUNCHER.BIN` — a crisp 60 fps **3D-clamshell box-art shelf** with regional edition selection, per-game quality-of-life options, a **Sound Room Jukebox**, and a **Box/Manual/Artwork Viewer**. Launching a title switches cleanly into a standalone, native SH-2 C executable (`SOR1.BIN`, `SOR2.BIN`, or `SOR3.BIN`); holding `L + R + Start` (or selecting *Return to Shelf* on Pause) reloads `LAUNCHER.BIN` in under 250 ms.
+1. **Multi-Executable Native Saturn Collection:** Boot into `LAUNCHER.BIN` — a crisp 60 fps **3D-clamshell box-art shelf** with regional edition selection, per-game quality-of-life options, a **Sound Room Jukebox**, and a **Box/Manual/Artwork Viewer**. Launching a title switches cleanly into a standalone, native SH-2 C executable (`SOR1.BIN`, `SOR2.BIN`, or `SOR3.BIN`); holding `L + R + Start` (or selecting *Return to Shelf* on Pause) reloads `LAUNCHER.BIN`. The return time is measured and recorded per medium (CD-timed Mednafen, Satiator) rather than gated: the earlier 250 ms figure cannot be met from a 2× CD, where the read alone is about 0.5 s for a 150 KiB launcher (*Estimate*).
 2. **Stock 2 MiB Saturn Baseline (Optional 4 MiB Upgrade):** Every retail game and edition **must** boot and run at a locked 60.0 fps on an unmodified **stock 2 MiB Sega Saturn** using build-time Saturn stage/player asset packs (`*.PAK`) loaded from CD. If a 4 MiB Extended RAM cartridge (`0x5C` at `0x24FFFFFF`) is inserted, the engine detects it automatically and pre-caches character/stage packs in `0x02400000`–`0x027FFFFF` to eliminate inter-stage and mid-game 2P-join CD reads.
 3. **Play Well *and* Stay Faithful:** Game physics, hitboxes, frame timers, hit-stop counters, RNG, damage formulas, spawn scripts, and enemy AI state machines are decompiled directly from the retail 68000 code operating over the original 64 KiB game-state layout (`g_wram`) and read-only ROM data tables (`CORE.PAK`). Default **Smooth Saturn Mode** removes Genesis 20-sprite/scanline flicker and accidental CPU lag while keeping deliberate combat hit-stop intact; an **Original Limits** toggle restores hardware sprite caps for purists.
 4. **Dual-Mode Audio (Option C):**
    - **`Streamed` Mode (Default — Day-1 Reference Quality):** Build-time sample-exact BGM streams (`1× intro + 1× exact loop` rendered from the user's ROMs via `ymfm` as 44.1 kHz 4-bit Stereo ADPCM `.ADP` files on the ISO, ~140–160 MiB total across the trilogy) with the first 32 KiB of each loop point pinned in SCSP Sound RAM for **zero-gap, zero-seek sample-exact looping**, paired with live pre-decoded PCM/PSG sound effects on the SCSP's remaining 30 slots.
-   - **`Synthesized` Mode (Selectable Launch Toggle):** Live chip synthesis driven by each game's sound sequencer (*SoR1/2* 68k drivers in C; *SoR3* Z80 driver via compact Z80 core) feeding either a **Slave SH-2 cache-locked (<4 KiB) fixed-point 26.6 kHz YM2612 + PSG synth** (state in 2 KiB on-chip SRAM `0xC0000000`) or calibrated SCSP hardware FM (`ym_scsp.c`).
+   - **`Synthesized` Mode (Selectable Launch Toggle):** Live chip synthesis driven by each game's sound sequencer (*SoR1/2* 68k drivers in C; *SoR3* Z80 driver via compact Z80 core) feeding calibrated SCSP hardware FM (`ym_scsp.c`) in `M2`. A Slave SH-2 software YM2612 + PSG synth is deferred until after `M2` (§4.2).
 5. **Scoped v1 Release vs. Stretch Goals:**
    - **v1 Required (`M0`–`M5`):** Retail trilogy (*SoR1 World* [US/JP], *SoR2* [US, JP/EU], *SoR3* [US, JP *Bare Knuckle III*, EU]) + `LAUNCHER.BIN` (Shelf, Edition/Options card, Sound Room, Art/Manual Viewer) + Saturn Backup RAM (`BUP`) saves + 6-button QoL. Builds gracefully from whichever verified ROMs exist in `local/inputs/`.
    - **Post-v1 Stretch Goals (`STRETCH-001`–`003`):** Curated `.ips`/`.bps` ROM hacks (*SoR1 Plus*, *SoR2 Restoration / Revisited / Sandbox / Syndicate Wars*, *BK3 English Translation + Music Mix*, *TMNT: Shredder's Re-Revenge*).
@@ -25,8 +27,8 @@ Build a Sega Saturn *Streets of Rage* trilogy collection modeled directly after 
 ### 1.2 Seven Hard Anti-Regression Rules (NEVER Violate)
 
 1. **ZERO Runtime 68000 Emulation in Saturn Builds:** Shipping Saturn binaries (`saturn/`, `src/launcher/`, `src/sor1/`, `src/sor2/`, `src/sor3/`) **must never** link `m68k.c`, `aot_recomp.py` output, `md_vdp.c`, or `md_bus.c`, and **must never** pass `m68k_t *cpu`, reconstruct unused 68000 `CCR` flags, count virtual 68000 instruction cycles, simulate DRAM bus refresh delays, or simulate Genesis VDP DMA CPU halts.
-2. **ZERO Uncompiled Fallback Paths:** 100% of reachable game subroutines and jump-table targets for a ported game must be native C functions verified statically before the game milestone closes. There is no interpreter fallback.
-3. **ZERO Added Display Latency:** Controller inputs read from SMPC in frame $N$ must drive frame $N$'s game update and commit to VDP1/VDP2 on the immediate VBlank boundary. Never add multi-frame output queues to mask slow frames.
+2. **ZERO Uncompiled Fallback Paths:** 100% of reachable game subroutines and jump-table targets for a ported game must be native C functions verified statically before the game milestone closes. There is no interpreter fallback. Static enumeration cannot see every indirect jump, so the static manifest is cross-checked against the PCs the host reference executes on whole-game routes (§5.2), and Saturn builds halt on a diagnostic screen at any dispatch to an unmapped target. That trap is a failure report, never a fallback.
+3. **ZERO Added Display Latency:** Controller inputs read from SMPC in frame $N$ must drive frame $N$'s game update and commit to VDP1/VDP2 on the immediate VBlank boundary. Never add multi-frame output queues to mask slow frames. VDP1 plots into a back buffer while VDP2 shows its registers at once, so the frame timeline (when the pad is read, when VDP1 plotting starts, when the frame buffers swap, when VDP2 scroll and map updates latch) must be written down and measured against the Genesis reference in the `M2.2b` slice.
 4. **ZERO Per-60-Frame Emulated WRAM Checksum Chains:** Decompressors, tile uploads, and table transfers execute at full native Saturn speed (never yield mid-decompression across frames just to match 7.67 MHz 68000 interrupt timing). Use `tools/host_ref/` (`mdrt` + Genesis Plus GX) strictly on the host for **subroutine I/O equivalence tests** and **paired video/audio/input-edge acceptance checks**.
 5. **ZERO Science-Fair Wheel-Spinning:** Do not create dozens of micro-experiment directories chasing synthetic solo-bot route scores. Organize work into vertical product tasks under `M0`–`M5`, test two-player paths and audio early in Mednafen (`-ss.dbg_cem full`, muted `-sound.volume 0` for unattended captures), and batch physical Saturn console sign-off once per milestone (`stock 2 MiB` and `4 MiB cart`).
 6. **Mandatory Saturn Hardware Invariants (Learned in `EXP-0034`–`0099`):**
@@ -57,12 +59,13 @@ sor_collection_saturn/
 ├── src/
 │   ├── common/                      # libsor_saturn (shared across LAUNCHER + SOR1/2/3)
 │   │   ├── boot_handoff.h           # 0x002FEF00 handoff struct + exec_switch_stub API
-│   │   ├── exec_switch.S            # 2 KiB Low-WRAM CD-block binary loader -> 0x06004000
+│   │   ├── exec_switch.S            # Low-WRAM copy-and-jump stub (staged image -> 0x06004000)
+│   │   ├── sor_fiber.S / .h         # Frame-wait context switch (SH-2, plus a host twin for parity builds)
 │   │   ├── sat_hw.c / .h            # scu_ihr_guard, SMPC/INTBACK init, 4MB cart probe
 │   │   ├── sat_video.c / .h         # VDP1/VDP2 320x224 engine, atomic VBlank commit
 │   │   ├── sat_audio.c / .h         # Dual-Mode SCSP driver (Streamed ADPCM + Live Synth)
 │   │   ├── scsp_drv68k.py / .inc    # 68EC000 SCSP ADPCM loop decoder + PCM SFX mixer
-│   │   ├── slave_ym2612.c / .h      # Cache-locked 26.6 kHz fixed-point YM2612+PSG (Synth mode)
+│   │   ├── slave_ym2612.c / .h      # Slave SH-2 YM2612+PSG synth (deferred until after M2, see 4.2)
 │   │   ├── sat_pad.c / .h           # 2-port 3/6-button pad poller, remapping, L+R+Start
 │   │   ├── sat_bup.c / .h           # Saturn internal Backup RAM save/load (SOR_COLL_01)
 │   │   └── sat_pak.c / .h           # CD / optional 4MB-cart stage & player .PAK loader
@@ -153,7 +156,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
 ### 3.1 Multi-Executable Handoff (`0x002FEF00` + `0x002FF000`)
 Every executable (`LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) links as a standard Yaul program at `IP_1ST_READ_ADDR = 0x06004000` so `crt0` always zeroes `.bss` and initializes hardware cleanly from scratch.
 
-At cold boot, `LAUNCHER.BIN` (`1ST_READ.BIN`) scans the root directory via `cdfs`, populates `boot_handoff_t` in uncached Low WRAM (`0x202FEF00`, physical `0x002FEF00`), and installs the 2 KiB self-contained `exec_switch_stub` at `0x002FF000`.
+At cold boot, `LAUNCHER.BIN` (`1ST_READ.BIN`) scans the root directory via `cdfs`, populates `boot_handoff_t` in uncached Low WRAM (`0x202FEF00`, physical `0x002FEF00`), and installs the small `exec_switch_stub` at `0x002FF000`.
 
 ```c
 #define BOOT_HANDOFF_MAGIC 0x534A414Du /* "SJAM" */
@@ -192,15 +195,20 @@ typedef struct {
 ```
 
 **Clean Switch Sequence (`sat_exec_switch(exec_target_t next)`):**
-1. Mask display (`VDP2 TVMD = 0`), stop VDP1 drawing, flush any dirty `BUP` save data.
-2. Disable VBlank-out SMPC `INTBACK`, issue `smpc_smc_sndoff_call()`, silence all 32 SCSP slots, and stop Slave SH-2 (`smpc_smc_sshoff_call()`).
-3. Mask all CPU and SCU interrupts (`SR = 0xF0`, `SCU IMS = 0xFFFFFFFF`), restore original BIOS SCU vector table entries unwrapped.
-4. Update `handoff->target = next`, recompute `handoff->crc32`, copy `exec_switch_stub` to `0x002FF000`, purge cache, and jump to `0x002FF000`.
-5. `exec_switch_stub` (written in ~80 lines of position-fixed C/SH-2 asm with zero High WRAM references) sets `R15 = 0x002FEE00`, commands the CD-block via `cd_block_sectors_read` (inlined register poll) to read `handoff->bins[next]` directly into `0x26004000`, purges the SH-2 cache (`CCR`), sets `R15 = 0x06004000`, and jumps to `0x06004000`.
+1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executables are capped at 400 KiB) and check its CRC-32 against the value `MANIFEST.BIN` records at build time. On a read or CRC failure, report it and stay in the current executable. The launcher keeps this region free of anything it needs after this step.
+2. Mask display (`VDP2 TVMD = 0`), stop VDP1 drawing, flush any dirty `BUP` save data.
+3. Disable VBlank-out SMPC `INTBACK`, issue `smpc_smc_sndoff_call()`, silence all 32 SCSP slots, and stop Slave SH-2 (`smpc_smc_sshoff_call()`).
+4. Mask all CPU and SCU interrupts (`SR = 0xF0`, `SCU IMS = 0xFFFFFFFF`), restore original BIOS SCU vector table entries unwrapped.
+5. Update `handoff->target = next`, recompute `handoff->crc32`, copy `exec_switch_stub` to `0x002FF000`, purge cache, and jump to `0x002FF000`.
+6. `exec_switch_stub` (position-fixed SH-2 asm with no High WRAM references and no CD access) sets `R15 = 0x002FEE00`, copies `handoff->bins[next].byte_size` bytes from `0x20250000` to `0x26004000`, purges the SH-2 cache (`CCR`), sets `R15 = 0x06004000`, and jumps to `0x06004000`.
+
+The stub does not talk to the CD block. An earlier draft had it read the image over the running program with an inlined register-poll loader; that needs a full CD-block command sequence outside Yaul and leaves no way back after a failed read.
 
 ---
 
 ### 3.2 Byte-Accurate Stock 2 MiB Memory Map (During Gameplay)
+
+**Budgets pending measurement.** The player-pack (160 KiB each), stage-pack (508 KiB) and `CORE.PAK` (416 KiB) regions are *Budgets*. `M2.1a` measures the real sizes from the ROM before `M0.2` closes; an overflow changes this map before any code depends on it.
 
 #### High WRAM (`0x06000000` – `0x060FFFFF` = 1,024 KiB)
 | Address Range | Size | Owner & Contents |
@@ -211,7 +219,8 @@ typedef struct {
 | `0x06004000` – `0x06067FFF` | 400 KiB | Native SH-2 executable `.text` + `.rodata` + `.data`/`.bss` (`libyaul` ~75 KiB + `libsor_saturn` ~30 KiB + complete decompiled game C ~120–250 KiB) |
 | `0x06068000` – `0x06077FFF` | 64 KiB | **`g_wram[65536]`** (32-byte aligned; mirrors original Genesis `$FF0000`–`$FFFFFF` entity/game state at 1:1 offsets) |
 | `0x06078000` – `0x060DFFFF` | 416 KiB | **`g_core_pak`** (`CORE_*.PAK` loaded once at game boot: read-only move tables, hitboxes, frame descriptors, AI tables, edition strings) |
-| `0x060E0000` – `0x060F7FFF` | 96 KiB | VDP1 sprite command builder scratch, VDP2 map/CRAM VBlank queues, double-buffered scroll staging |
+| `0x060E0000` – `0x060E0FFF` | 4 KiB | Game-logic fiber stack for `sor_yield_frame()` (top `0x060E1000`; `0x5A` watermarked, §5.1) |
+| `0x060E1000` – `0x060F7FFF` | 92 KiB | VDP1 sprite command builder scratch, VDP2 map/CRAM VBlank queues, double-buffered scroll staging |
 | `0x060F8000` – `0x060FFFFF` | 32 KiB | Mandatory untouched BIOS/SDK safety margin (`build_collection.sh` fails link if `.bss` end > `0x06068000`) |
 
 #### Low WRAM (`0x00200000` – `0x002FFFFF` = 1,024 KiB)
@@ -235,8 +244,9 @@ typedef struct {
   - `0x60000` – `0x7FFFF` (`128 KiB`): Genuinely static stage-prop sprites uploaded once at stage load.
 - **VDP2 VRAM (`0x25E00000`, 512 KiB) & CRAM (`0x25F00000`, 4 KiB):**
   - Display mode: `320×224` (`H40` 1:1 pixel match, `26.87 MHz` dot clock, non-interlaced, `3,507 FRT/128` ticks/frame).
-  - `NBG0` (Plane A): 4bpp characters in Bank `B0`, 1-word or 2-word PNDs in Bank `A0` (double-buffered map pages), **per-character priority bit enabled** (`PRINA` low=2, high=3) + HBlank line-scroll + vertical cell-scroll (`EXP-0083`, `EXP-0099`).
-  - `NBG1` (Plane B): 4bpp characters in Bank `B1`, PNDs in Bank `A1`, **per-character priority bit enabled** (`PRINB` low=1, high=3) + HBlank line-scroll + vertical cell-scroll.
+  - `NBG0` (Plane A): 4bpp characters in Bank `B0`, 2-word PNDs in Bank `A0` (double-buffered map pages), **per-character priority bit enabled** (low=2, high=3) + HBlank line-scroll + vertical cell-scroll (`EXP-0083`, `EXP-0099`).
+  - `NBG1` (Plane B): 4bpp characters in Bank `B1`, 2-word PNDs in Bank `A1`, **per-character priority bit enabled** (low=2, high=3) + HBlank line-scroll + vertical cell-scroll.
+  - Priority scheme (`D-074`): per-character special priority replaces only the lowest bit of a layer's priority, so a low/high pair is always `2n`/`2n+1`. Both planes use 2/3, low sprites use 2 and high sprites 3. At equal priority VDP2 draws sprites over `NBG0` over `NBG1`, which gives the Mega Drive order. The retained renderer (`saturn/port/saturn_video.c`) already uses 2-word PNDs and has per-character priority on `NBG1` only; `NBG0` is still to do.
   - `NBG2` (Window / HUD layer, used by *SoR1* top 4 rows and *SoR2* top 5 rows; disabled in *SoR3* which draws HUD via sprites/planes): fixed zero-scroll overlay at priority 4.
   - CRAM: 4 Genesis 16-color palettes (`64` colors) mapped to RGB1555 via exact `k_3to5` ramp in slots `0..63`, plus dedicated launcher/HUD palettes in `64..255`.
 - **SCSP Sound RAM (`0x25A00000`, 512 KiB):**
@@ -255,9 +265,10 @@ typedef struct {
 1. **Build-Time Rendering (`tools/pack/render_bgm_streams.py`):**
    - Uses the host `ymfm` + game sound driver harness (building on `tools/audio/render_sound.cpp`) against the user's verified ROM in `local/inputs/`.
    - For each BGM track ID in a curated per-game track table (`tools/pack/bgm_tables.json` specifying track command ID, loop-detection rule / exact loop sample timestamps, and Sound Room title/composer metadata):
-     - Steps the driver at exact 53,267 Hz YM2612 + PSG + DAC rate, resamples cleanly to **44,100 Hz stereo**, and captures **`[0 .. loop_end_sample]`** (`1× intro + 1× single loop cycle`, typically 35–75 seconds per track).
+     - Steps the driver at exact 53,267 Hz YM2612 + PSG + DAC rate, resamples cleanly to **44,100 Hz stereo**, and renders the intro plus **two** loop iterations. The stream body is **`[0 .. loop_end_sample]`** (`1× intro + 1× single loop cycle`, typically 35–75 seconds per track).
+     - The `loop_head` block is cut from the start of the **second** iteration, so it carries the tails of notes still sounding at the loop end. A head cut from the first iteration would drop those tails at every wrap. After `loop_head` the stream rejoins the first iteration at `loop_start + 32 KiB`; the build compares the two iterations at that splice and fails the track (or bakes a short crossfade into the end of `loop_head`) when they differ by more than the ADPCM noise floor.
      - Encodes stereo 4-bit IMA ADPCM in 2,048-byte sector-aligned blocks (`AUDIO/<game>_<id>.ADP`), prepending a 64-byte `sor_adp_header_t`:
-       - `magic = "SADP"`, `sample_rate = 44100`, `total_samples`, `loop_start_sample`, `loop_end_sample`, `loop_flag` (`1` = looping BGM, `0` = one-shot jingle like Stage Clear / Game Over), and the **pre-extracted 32 KiB `loop_head` block** at file offset `0x0040`–`0x803F`, followed by sequential stream sectors from sample `0`.
+       - `magic = "SADP"`, `sample_rate = 44100`, `total_samples`, `loop_start_sample`, `loop_end_sample`, `loop_flag` (`1` = looping BGM, `0` = one-shot jingle like Stage Clear / Game Over), `loop_state` (the IMA predictor and step index per channel at the start of `loop_head` and at the `loop_start + 32 KiB` rejoin point, so the decoder resets its state at each splice instead of carrying the state it had at `loop_end`), and the **pre-extracted 32 KiB `loop_head` block** at file offset `0x0040`–`0x803F`, followed by sequential stream sectors from sample `0`.
 2. **Zero-Gap Runtime Playback:**
    - When game code issues `sat_audio_play_bgm(track_id)`:
      - Master SH-2 reads `0x8040` bytes (`header + 32 KiB loop_head`) into SCSP RAM `0x48000` and primes `64 KiB` of initial stream sectors into `0x002CF000` / `0x50000`.
@@ -266,6 +277,10 @@ typedef struct {
      - Master SH-2 has **~740 milliseconds** (32 KiB of ADPCM = ~743 ms at 44.1 kHz stereo!) to seek the CD-block to `loop_start + 32 KiB` and refill `0x002CF000` — **guaranteeing 100% seamless, click-free, sample-accurate loops on physical spinning CDs and Satiator alike.**
 3. **Live Sound Effects & Voices (Slots `2`–`31`):**
    - All punch, hit, weapon, crowd, menu, and voice cries (`SFX.PAK`) sit pre-decoded in SCSP RAM `0x08000`–`0x47FFF`, plus synthesized PSG square/noise channels (`Slots 28–31`) for crisp retro menu/hit sweeps. Priority and voice-ducking rules (such as *SoR2*'s voice priority flag equivalent to `$A01FF6`, `EXP-0061`) are handled natively in `sat_audio.c` / `scsp_drv68k`.
+4. **68EC000 Decode Budget (measure first in `M0.3`):**
+   - 88,200 ADPCM samples a second on an 11.29 MHz 68EC000 leaves 128 cycles per sample for the decode, the ring writes and the mailbox. A tuned IMA step is roughly 80–100 cycles (*Estimate*). The first `M0.3` step measures the decoder's real cost in Mednafen and records it. If it does not fit with margin, the fallback is a 32 kHz stream, decided before the `.ADP` format is frozen.
+5. **One CD Head:**
+   - BGM streaming and pack loads share the drive, and the 128 KiB prefetch ring covers about 2.9 s. On stock RAM a mid-stage Player 2 join reads a 160 KiB player pack while the BGM streams. `M2.3` tests that join for underruns on a CD-timed Mednafen run.
 
 ### 4.2 Mode 1: Live Synthesized Audio (Selectable Toggle)
 - Selectable on the `LAUNCHER.BIN` launch card (`Audio: Streamed / Synthesized`) and inside the Sound Room Jukebox (allowing instant A/B listening!).
@@ -273,8 +288,9 @@ typedef struct {
   - *SoR1* & *SoR2*: Execute the decompiled C sound sequencer (`sor2_snd_*.c` already completed and verified in `EXP-0049`/`0061`; *SoR1*'s compact 68k driver decompiled the same way) once per 60 Hz frame on Master SH-2 (~150–250 ticks/frame), emitting timestamped YM2612/PSG/DAC events into a lock-free mailbox.
   - *SoR3*: Run a small (<12 KiB) Z80 sound-driver interpreter over the 8 KiB Z80 sound RAM + banked sample descriptors (`EXP-0070`).
 - **Synthesis side:**
-  - Wake Slave SH-2 with 2-way cache (`CCR = 2-way`, freeing `2 KiB` on-chip SRAM at `0xC0000000` for the 6 FM channel structs + 4 PSG channels) running `slave_ym2612.c` — a `<3.8 KiB` fixed-point **26,633 Hz** (`53,267 / 2`) YM2612 + PSG core using LUT sine/exponential tables in cache and flushing 32-byte stereo bursts to SCSP Sound RAM `0x60000` (`~444` stereo samples/frame).
-  - Fallback/stepping-stone during `M2` bringup: the existing SCSP hardware FM translator (`src/audio/ym_scsp.c` + 68EC000 sequencer) may serve as the initial `Synthesized` backend while `slave_ym2612.c` is tuned against host `ymfm` RMS/spectral checks.
+  - **`M2` backend:** the existing SCSP hardware FM translator (`src/audio/ym_scsp.c` + 68EC000 sequencer). It needs no Slave SH-2, so the master runs at full speed in both audio modes.
+  - **Deferred until after `M2`:** `slave_ym2612.c`, a fixed-point **26,633 Hz** (`53,267 / 2`) YM2612 + PSG core on the Slave SH-2 writing stereo bursts to SCSP Sound RAM `0x60000` (`~444` stereo samples/frame). Two recorded facts are its entry conditions. Two-way cache mode leaves 2 KiB of cache (`D-077`), so the earlier claim of a `<3.8 KiB` loop locked in cache with 2 KiB of on-chip RAM does not hold as written. And a running slave cost the master about 13% of Stage 1 step time on the console (`D-075`).
+  - Whichever backend ships, every 60 fps gate is also run in `Synthesized` mode.
 
 ---
 
@@ -295,8 +311,9 @@ Concretely, for every game (`sor2`, `sor1`, `sor3`):
    - Delete **all** `nat_set_ccr`, `cycles += ...`, `nat_decline`, `nat_rest`, `SOR2_FORCE`, and scratch-register reconstruction code when refactoring `src/native/sor2/*.c` into `src/sor2/game/`. Only values actually read by callers become C parameters, struct fields, or return values!
 2. **Frame-Wait Synchronization Replaces Mid-Code Interrupt Preemption:**
    - All three *Streets of Rage* titles are structured around an explicit VBlank frame-wait call (`$001A4E`/`$001A6C` in *SoR2*, `$0011B8` in *SoR3*, and VBlank flag spin in *SoR1*) — including multi-frame scripted sequences, hit-stop pauses, and fade loops!
-   - Instead of spinning on a RAM byte waiting for a hardware 68000 interrupt, every call to `wait_next_frame()` invokes **one clean C coroutine/state-step yield (`sor_wait_vblank()`)** (implemented either via top-level state machine or a tiny 64-byte SH-2 `setjmp`/`longjmp` fiber stack for scripted cutscenes/menus, running the game's VBlank housekeeping function `sorN_vblank_tick()` once, presenting to `sat_video_commit()`, polling `sat_pad_poll()`, and resuming cleanly on the next 60 Hz tick!).
+   - Instead of spinning on a RAM byte waiting for a hardware 68000 interrupt, every call to `wait_next_frame()` invokes **one clean C coroutine/state-step yield (`sor_wait_vblank()`)** (implemented either via top-level state machine or a cooperative fiber with its own 4 KiB stack for scripted cutscenes/menus, running the game's VBlank housekeeping function `sorN_vblank_tick()` once, presenting to `sat_video_commit()`, polling `sat_pad_poll()`, and resuming cleanly on the next 60 Hz tick!).
    - **Why a tiny cooperative fiber (`sor_yield_frame()`) for `wait_next_frame()` is magic:** In 68000 games, title/intro/cutscene/continue routines often call `JSR WaitVBlank` nested 3 calls deep inside a loop! With a single 4 KiB game-logic stack switching to the main loop at `sor_yield_frame()`, nested cutscene/menu loops translate **1:1 into clean structured C `while` loops calling `sor_yield_frame()`** with **zero `nat_rest` complexity** and **zero mid-instruction interrupt emulation**!
+   - **Fiber implementation:** `setjmp`/`longjmp` cannot resume a frame that has been left, so `sor_yield_frame()` is a real context switch (`src/common/sor_fiber.S`: saves `r8`–`r15`, `PR`, `GBR`, `MACH`/`MACL` and swaps stacks) onto the 4 KiB fiber stack at `0x060E0000`. The host parity build needs a twin of the same switch for arm64 and x86-64 so `tests/parity/` runs the same C.
 3. **Eliminating Runtime Genesis VRAM & Tile Decompression:**
    - Whenever the original game loads a stage or spawns an object (` DMA from ROM $08xxxx -> VRAM $3000` or LZ/Nemesis decompress to `$FFA900` -> VRAM):
      - In our offline packer (`tools/pack/pack_sorN.py`), every ROM compressed art block and sprite DMA source offset is cataloged into a fast sorted lookup table `(rom_offset -> pak_asset_id)`.
@@ -307,7 +324,11 @@ Concretely, for every game (`sor2`, `sor1`, `sor3`):
 Before any game (`M2`, `M3`, `M4`) boots for full-campaign sign-off:
 1. **`tools/decomp/callgraph.py`:** Parses the retail ROM's vectors, `BSR`/`JSR`/`BRA`/`Bcc` targets, and every jump table (using public disassembly symbol/table maps from `gsaurus/sor-disassemblies` and `Dandaman955/Streets-of-Rage-1-Disassembly-Redux` as read-only leads, verified directly against the user's ROM bytes). Outputs `build/<game>_manifest.json` listing every reachable subroutine `[start_pc, end_pc, callers, jump_tables]`.
 2. **`tools/decomp/verify_coverage.py`:** Verifies that **100.0% of subroutines** in `<game>_manifest.json` map to an implemented C function in `src/<game>/game/` (or an explicit hardware-replaced stub such as `wait_vblank`, `vdp_dma_request`, or `sound_cmd`). **Build fails if unported routines > 0.**
-3. **Host Subroutine & Scene Equivalence (`tests/parity/`):** Compiles `src/<game>/game/*.c` natively on macOS (`clang -O2 -fsanitize=address,undefined`) and runs captured real-game call states + multi-thousand-frame 2-player combat sequences against `tools/host_ref/` (Genesis Plus GX / `mdrt`), verifying identical entity positions, HP, score, RNG progression, spawn order, and hitbox outcomes.
+3. **Dynamic Cross-Check:** `tools/host_ref/` records every PC executed over the whole-game two-player routes. Any executed routine missing from `<game>_manifest.json` fails the gate, because it shows the static enumeration missed an indirect target. The same run records every ROM address read as data, which defines what `CORE_*.PAK` must hold.
+4. **Host Subroutine & Scene Equivalence (`tests/parity/`):** Compiles `src/<game>/game/*.c` natively on macOS (`clang -O2 -fsanitize=address,undefined`) and runs captured real-game call states + multi-thousand-frame 2-player combat sequences against `tools/host_ref/`, verifying identical entity positions, HP, score, RNG progression, spawn order, and hitbox outcomes.
+   - **The reference must not lag.** The retail game drops logic frames in crowded fights while its VBlank handler keeps running; the native build does not. Run the reference with an unlimited per-frame cycle budget (`mdrt`) and compare per logic tick, with inputs fed per tick. Genesis Plus GX at retail speed is used for picture and pad-to-picture checks, not for tick-indexed state equality.
+
+**Scale (2026-12-03, Host, Supported).** 49 lifted routine files plus the sound sequencer exist in `src/native/sor2/`. An opcode scan of the USA ROM finds 371 distinct direct `JSR`/`BSR.W` targets. That is a lower bound: it excludes `BSR.S`, jump tables and object-handler pointers. So at least 85% of *SoR2*'s routines are still to lift, and `M2.2` is the largest task in the project.
 
 ---
 
@@ -372,45 +393,68 @@ Runs at `320×224` non-interlaced 60.0 fps with stylized dark urban night parall
 
 Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, verified in muted Mednafen (`-ss.dbg_cem full`), and packaged as a Satiator `MODE1/2352` `BIN/CUE` ready for console sign-off.
 
+**Execution order (revised 2026-12-03):** `M0` → `M2` → `M1` → `M3` → `M4` → `M5`. Milestone IDs are unchanged. `M2.1a` (size census) runs as soon as `M0.1` lands, because it can change the §3.2 memory map. The launcher is low-risk and waits until *SoR2* has shown the native design holds 60 fps in 2 MiB; `M1` may be pulled forward once the `M2.2b` slice passes.
+
+**What an agent may close:**
+- Console sign-offs are done by Colin at the hardware. An agent sets them to *Ready for sign-off* and never to Done.
+- Unattended Mednafen gates that need pad input use the scripted-pad hook from `M0.2`. That proves program flow; the SMPC read path is covered by `HW-001` and by attended runs.
+- As of 2026-12-03 `local/inputs/` holds only the three US/World ROMs. JP/EU code paths are built but stay *Unverified* in [TASKS.md](../TASKS.md) until those ROMs are supplied.
+- A loop is **seamless** when the captured `.wav`, aligned to the host render of the same stream, shows no dropped or repeated samples across the wrap and no step at the seam larger than the largest step in the 100 ms on either side.
+
 ### Milestone `M0` — Repo Reset, Legacy Quarantine & Shared Saturn Platform (`libsor_saturn`)
 - **`M0.1` Quarantine Legacy Hybrid:**
   - Verify git tag `archive/hybrid-exp0100` points to `2c89c2800bc05c5ec601640e9609f1b8782f39dc`.
   - Move `src/mdrt/` and `tools/m68k/aot_recomp.py` (+ helpers) under `tools/host_ref/` for host-only testing.
   - Move `src/native/sor2/` to `tools/host_ref/sor2_lifted_seed/` (read-only staging input to be refactored cleanly into `src/sor2/game/` in `M2` without `m68k_t`).
-  - Remove `saturn/port/`'s old emulator build wiring and create the clean `src/common/`, `src/launcher/`, and `saturn/disc/` skeleton. Update existing unit tests so `./invenv.sh pytest` stays green.
+  - Remove `saturn/port/`'s old emulator build wiring, keeping `saturn_video.c` and `saturn_sound.c` as the starting point for `sat_video.c` and `sat_audio.c`. About 38 test and script files reference the legacy paths and need updating. Create the clean `src/common/`, `src/launcher/`, and `saturn/disc/` skeleton. Update existing unit tests so `./invenv.sh pytest` stays green.
 - **`M0.2` Build `libsor_saturn` Core & Multi-BIN Switcher:**
-  - Implement `sat_hw.c` (`scu_ihr_guard`, 4 MiB RAM cart probe, SMPC/SCSP safe init & teardown), `boot_handoff.h`, `exec_switch.S` (`0x002FF000` CD-block sector loader), `sat_pad.c` (2-port 6-button + `L+R+Start`), and `sat_bup.c` (`SOR_COLL_01` non-destructive Backup RAM save/load).
+  - Implement `sat_hw.c` (`scu_ihr_guard`, 4 MiB RAM cart probe, SMPC/SCSP safe init & teardown), `boot_handoff.h`, `exec_switch.S` (`0x002FF000` copy-and-jump stub; the outgoing executable stages and CRC-checks the next image first, §3.1), `sat_pad.c` (2-port 6-button + `L+R+Start`), and `sat_bup.c` (`SOR_COLL_01` non-destructive Backup RAM save/load).
+  - Implement the `sat_video.c` core (mode set and atomic VBlank commit, derived from `saturn/port/saturn_video.c`), `sat_pak.c` (CD file loader), and `sor_fiber.S` with its host twin. These had no owning task before this revision, and `M1` and `M2` both need them.
+  - Add a build-time scripted-pad hook to `sat_pad.c` so unattended Mednafen gates can drive menus and `L+R+Start`.
 - **`M0.3` Build Dual-Mode SCSP Audio Foundation & ROM Catalog Tool:**
+  - First step: measure the 68EC000 ADPCM decode cost (§4.1 item 4) and settle the stream rate before the `.ADP` format is frozen.
+  - Implement the `MANIFEST.BIN` writer (built games, editions, track lists and a CRC-32 per file).
   - Implement `tools/pack/rom_catalog.py` (graceful `local/inputs/` scanner) and `tools/pack/render_bgm_streams.py` (`ymfm` → `.ADP` encoder with 32 KiB `loop_head` extraction).
   - Implement `scsp_drv68k.py` + `sat_audio.c` (gapless `loop_head` ADPCM playback on Slots `0–1` + pre-decoded PCM SFX on Slots `2–29`).
-- **`M0` Gate:** A multi-BIN test disc boots `LAUNCHER.BIN` → switches into stub `SOR1.BIN`/`SOR2.BIN`/`SOR3.BIN` → plays a real looped *SoR2* `.ADP` track across 3 seamless loop boundaries + triggers stereo PCM SFX → saves/loads a `BUP` test record → returns cleanly to `LAUNCHER.BIN` via `L+R+Start` in Mednafen (`-ss.dbg_cem full`) with **both** `-ss.cart none` (stock 2 MiB) and `-ss.cart extram4`.
+- **`M0` Gate:** A multi-BIN test disc boots `LAUNCHER.BIN` → switches into stub `SOR1.BIN`/`SOR2.BIN`/`SOR3.BIN` → plays a real looped *SoR2* `.ADP` track across 3 seamless loop boundaries + triggers stereo PCM SFX → saves/loads a `BUP` test record → returns cleanly to `LAUNCHER.BIN` via `L+R+Start` in Mednafen (`-ss.dbg_cem full`) with **both** `-ss.cart none` (stock 2 MiB) and `-ss.cart extram4`. The loops meet the seamless criterion above, and the switch time on a CD-timed run is recorded.
 
 ---
 
 ### Milestone `M1` — `LAUNCHER.BIN`: *Sonic Jam* 3D Shelf, Sound Room & Gallery
 - **`M1.1` Clean-Room Default Art & Gallery Packer:** Create clean-room default 3D clamshell covers + UI bitmap font in `assets/launcher/`, plus `tools/pack/pack_gallery.py` supporting `local/art/covers/` and `local/art/gallery/` overrides.
 - **`M1.2` 60 fps Shelf, Launch Card & BUP UI:** Build `ui_shelf.c` (3D-cover carousel, dynamic per-edition cover swap, Stage Select / Audio / Display / Pad configuration, button remapper, High Score viewer).
-- **`M1.3` Sound Room Jukebox & Art/Manual Viewer:** Build `ui_jukebox.c` (plays all generated `.ADP` tracks across present ROMs with loop counter & channel meters) and `ui_gallery.c` (pan/zoom viewer).
-- **`M1` Gate:** Complete `LAUNCHER.BIN` running at locked 60.0 fps (`<= 1,500` FRT ticks/frame) on stock 2 MiB Mednafen; verified lossless audio loop wraparound in offline `.wav` capture; ready for optional quick Satiator visual/audio check.
+- **`M1.3` Sound Room Jukebox & Art/Manual Viewer:** Build `ui_jukebox.c` (plays every `.ADP` track that has a `bgm_tables.json` entry, with loop counter & channel meters) and `ui_gallery.c` (pan/zoom viewer). *SoR2* tracks come first; *SoR1* and *SoR3* tracks arrive with `M3` and `M4`. The live `Streamed`/`Synthesized` toggle needs each game's sequencer in the launcher and arrives per game with `M2.3`, `M3.3` and `M4.3`.
+- **`M1` Gate:** Complete `LAUNCHER.BIN` running at locked 60.0 fps (`<= 1,500` FRT ticks/frame) on stock 2 MiB Mednafen; seamless loop wraparound (criterion above) in offline `.wav` capture; ready for optional quick Satiator visual/audio check.
 
 ---
 
 ### Milestone `M2` — *Streets of Rage 2* Standalone Native C Port (Stock 2 MiB + Optional 4 MiB)
 *(First complete game — leverages our deep *SoR2* knowledge while proving the zero-emulation architecture end-to-end.)*
-- **`M2.1` Offline *SoR2* Packer (`tools/pack/pack_sor2.py`):**
+- **`M2.1a` Size Census (runs as soon as `M0.1` lands, before `M0.2` closes):**
+  - A script measures, from the USA ROM, the Saturn-format size of each player's sprite set, each stage's enemy/boss sprites, tiles, maps and scripts, and the ROM tables the game reads as data.
+  - **Gate:** the report is recorded and the §3.2 budgets (160 KiB per player, 508 KiB per stage, 416 KiB `CORE.PAK`) are confirmed, or §3.2 is revised before any code depends on it.
+- **`M2.1b` Offline *SoR2* Packer (`tools/pack/pack_sor2.py`):**
   - Decompresses all *SoR2* graphics/maps (`$0030C0` LZ streams & raw sprite banks) offline from `streets-of-rage-2-usa.md` (and `Streets of Rage II (Japan, Europe).md` when present) into `CORE_US.PAK` (`CORE_JP.PAK`), `SFX.PAK` (all local + banked ROM DPCM samples decoded to 8-bit PCM), `P_AXEL/BLAZE/MAX/SKATE.PAK`, and `STG1..8.PAK`.
-- **`M2.2` Complete 100% Static C Decompilation of *SoR2* (`src/sor2/`):**
-  - Run `tools/decomp/callgraph.py` on *SoR2* (cross-checked with `gsaurus/sor-disassemblies`) to enumerate 100% of reachable subroutines and jump tables.
-  - Refactor the 55 seed routines from `tools/host_ref/sor2_lifted_seed/` into clean, emulator-free C modules in `src/sor2/game/` (deleting all `m68k_t`, `CCR`, cycle-counting, and `nat_rest` scaffolding, replacing frame waits with `sor_yield_frame()`).
-  - Decompile the remaining ~9% cold routines (menus, character select, stage transitions, continue/ending sequences, rare enemy/boss states, 2P interactions) into `src/sor2/game/` until `verify_coverage.py` reports **100.0% coverage (0 unported routines)**.
-  - Verify subroutine & combat equivalence on the host with `clang -fsanitize=address,undefined` against `tools/host_ref/`.
+- **`M2.2a` Enumeration & Parity Harness:**
+  - Build `tools/decomp/callgraph.py` and `verify_coverage.py`, and run them on *SoR2* (cross-checked with `gsaurus/sor-disassemblies`) to enumerate reachable subroutines and jump tables.
+  - Build the dynamic cross-check and the lag-free, tick-aligned parity harness (§5.2 items 3–4).
+  - **Gate:** the manifest contains every routine the whole-game routes execute; the routine count is recorded; the subsystem batch list for `M2.2c` is written into [TASKS.md](../TASKS.md).
+- **`M2.2b` Stage 1 Two-Player Slice (the first real test of the design):**
+  - Refactor the 49 seed routine files and the sound sequencer from `tools/host_ref/sor2_lifted_seed/` into clean, emulator-free C modules in `src/sor2/game/` (deleting all `m68k_t`, `CCR`, cycle-counting, and `nat_rest` scaffolding, replacing frame waits with `sor_yield_frame()`), and lift whatever else title → character select → Stage 1 needs.
+  - Bring up the renderer subset Stage 1 needs on `sat_video.c` (both planes with per-character priority, line scroll, VDP1 sprites from the packs) and `Streamed` audio.
+  - **Gate:** Stage 1 two-player co-op holds 60.0 fps in Mednafen full-cache with `-ss.cart none`; parity passes for every lifted routine; the frame timeline (rule 3) is measured against the Genesis reference.
+  - **Decision point:** if the slice cannot hold 60 fps or the packs do not fit, stop and revise this plan before lifting further.
+- **`M2.2c` Remaining Subsystems to 100% (`src/sor2/`):**
+  - Lift the rest in the batches listed by `M2.2a` (enemy types, bosses, Stage 2–8 scripts, menus, stage transitions, continue/ending sequences, rare states, 2P interactions) into `src/sor2/game/` until `verify_coverage.py` reports **100.0% coverage (0 unported routines)**. By routine count this is most of the game (§5.2, Scale).
+  - Each batch passes subroutine & combat equivalence on the host with `clang -fsanitize=address,undefined` against `tools/host_ref/` before it merges.
 - **`M2.3` Complete Direct Saturn Renderer & Dual-Mode Audio Integration:**
   - Upgrade `sor2_render.c` onto `sat_video.c`: Plane A on `NBG0` with per-character priority + line-scroll + vertical cell-scroll (resolving the `EXP-0099` Phase 3 plane-A priority & column-scroll items), Plane B on `NBG1`, HUD on `NBG2`, and VDP1 sprites from `P1/P2.PAK` + `STG<n>.PAK` (`Smooth` vs `Original` sprite cap).
-  - Wire `Streamed` audio (default) + `Synthesized` audio (`sor2_snd_*.c` driving Slave SH-2 `slave_ym2612.c` / SCSP synth), `BUP` high-score & stage-unlock persistence, and 6-button QoL shortcuts.
+  - Wire `Streamed` audio (default) + `Synthesized` audio (`sor2_snd_*.c` driving the SCSP FM translator, §4.2), `BUP` high-score & stage-unlock persistence, and 6-button QoL shortcuts.
+  - Test a mid-stage Player 2 join on stock RAM for BGM underruns on a CD-timed run (§4.1 item 5).
 - **`M2` Gate:**
   - High WRAM end `<= 0x060F8000`; works identically with `-ss.cart none` (stock 2 MiB) and `-ss.cart extram4` (cached fast-path).
-  - **Locked 60.0 fps** across all 8 stages including **2-player co-op crowded fights** (sway fight, elevator, bosses) in Mednafen full-cache (`-ss.dbg_cem full`), zero added input latency (pad edge → first visible attack frame matches Genesis Plus GX), verified audio capture in both `Streamed` and `Synthesized` modes, clean `L+R+Start` return and relaunch.
-  - **Console Sign-Off #1:** Physical Saturn Satiator playtest (both without RAM cart and with 4 MiB cart).
+  - **Locked 60.0 fps** across all 8 stages including **2-player co-op crowded fights** (sway fight, elevator, bosses) in Mednafen full-cache (`-ss.dbg_cem full`), zero added input latency (pad edge → first visible attack frame matches Genesis Plus GX), the 60 fps runs and a verified audio capture in both `Streamed` and `Synthesized` modes, clean `L+R+Start` return and relaunch (to the `M0` stub launcher until `M1` lands).
+  - **Console Sign-Off #1:** Physical Saturn Satiator playtest by Colin (both without RAM cart and with 4 MiB cart). An agent marks this *Ready for sign-off*.
 
 ---
 
@@ -433,7 +477,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching Stage 4–7 routes, 4 endings), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
 - **`M4.3` Saturn Video, Dual-Mode Audio (Streamed + Z80 Synth) & QoL:**
   - Map *SoR3*'s per-cell (`reg 11 = $02`) and per-line (`$03`) scrolling onto VDP2 `NBG0`/`NBG1`.
-  - Wire Day-1 `Streamed` `.ADP` BGM + SCSP PCM SFX, plus compact Z80 sequencer + Slave SH-2 `slave_ym2612.c` for `Synthesized` mode; native 6-button Saturn pad mapping + `60 Hz / 50 Hz` option for `SOR3_EU` + `BUP` saves.
+  - Wire Day-1 `Streamed` `.ADP` BGM + SCSP PCM SFX, plus compact Z80 sequencer driving the `Synthesized` backend chosen after `M2` (§4.2); native 6-button Saturn pad mapping + `60 Hz / 50 Hz` option for `SOR3_EU` + `BUP` saves.
 - **`M4` Gate:** All sampled heavy stages (waterfront, disco, bulldozer, Robo X / Shiva / Neo X) and 2-player co-op hold **locked 60.0 fps** on **stock 2 MiB Mednafen full-cache**; branching routes and regional editions verified; **Console Sign-Off #3**.
 
 ---
