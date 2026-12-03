@@ -1466,3 +1466,29 @@ RAM, the `0x354` table pointer, the `.bss` layout, or leftover DMA; it
 passes when `BUP_Init` precedes video/text init. Rule adopted, mechanism
 open (known unknowns). §6.3 Leads verified; `SOR_COLL_01` = 19 blocks;
 `BUP_Write` mode 1 = create only. [Record](research/m0.2-libsor-saturn.md).
+
+## 2026-12-03 M0.2 review: two read-only reviewers, record and checks tightened
+
+Reviewed `1758fdd` + `766b71a` against the M0.2 gate. One reviewer tried
+to disprove memory ownership from the link maps and the address
+arithmetic; the other tried to disprove the user-visible result. Both
+rebuilt from a clean export, and the hashes matched the JSON. The switch
+flow (no cart) re-ran muted without the capture: GATE PASS, diag
+identical. With P2 removed from the script the gate fails. No clause was
+disproved.
+
+Corrections:
+- A game's image can be at most 345.6 KiB under the `__end` limit
+  (D-093).
+- The heap figure is vacuous until code allocates, and it is sampled, not
+  a peak.
+- `sound_tries` keeps only the last boot.
+- The repeats were not stored.
+- The atomic commit queue and the `Classic` profile are not exercised.
+- Frame pacing is unmeasured.
+
+Changes:
+- `exec_gate.py` no longer passes on missing data (frame 0, no CRC
+  checks, no foreign save, a full image changed) and gains `--no-record`.
+- The `src/` address scan catches every spelling.
+- Master plan §3.1 and §3.2 are corrected, including the Low WRAM table.

@@ -96,9 +96,32 @@ def test_pad_script_emits_c_and_splits_long_lines() -> None:
 # High WRAM addresses `src/` may name: the BIOS area below the program and
 # the program's own load address (exec_switch, IP). g_wram, g_core_pak, the
 # fiber stack and the scratch area are .bss arrays placed by the linker
-# (master plan §3.2); a literal for any of them fails M0.2.
-HIGH_WRAM = re.compile(r"0x(?:0|2)60([0-9A-Fa-f]{5})(?:UL|ul|U|u|L)?\b")
+# (master plan §3.2); a literal for any of them fails M0.2. Any spelling
+# counts (0x060E0000, 0x60E0000, 0x260E0000), and so does a High WRAM base
+# used in arithmetic (`0x06000000 + off`), whatever its offset.
+HEX_LITERAL = re.compile(r"\b0[xX]([0-9A-Fa-f]+)(?:UL|ul|U|u|L)?\b(\s*[+|])?")
+HIGH_WRAM_BASES = (0x06000000, 0x26000000)  # cached, cache-through
 ALLOWED_HIGH_WRAM = range(0x00000, 0x04001)  # 0x06000000 .. 0x06004000
+
+
+def high_wram_offenders(line: str) -> list[str]:
+    found = []
+    for match in HEX_LITERAL.finditer(line):
+        value = int(match.group(1), 16)
+        if value & 0xFFF00000 not in HIGH_WRAM_BASES:
+            continue
+        if match.group(2) or value & 0x000FFFFF not in ALLOWED_HIGH_WRAM:
+            found.append(match.group(0).strip())
+    return found
+
+
+@pytest.mark.parametrize("line,bad", [
+    ("#define G (0x060E0000u)", True), ("x = 0x60E0000;", True), ("p = 0x260905C0UL;", True),
+    ("p = (void *)(0x06000000 + off);", True), ("v = 0x06000358;", False),
+    ("load = 0x06004000;", False), ("crc = 0xEDB88320u;", False), ("a = 0x002FEF00;", False),
+])
+def test_high_wram_scan_catches_every_spelling(line: str, bad: bool) -> None:
+    assert bool(high_wram_offenders(line)) is bad
 
 
 def test_src_names_no_high_wram_region_address() -> None:
@@ -107,7 +130,6 @@ def test_src_names_no_high_wram_region_address() -> None:
         if path.suffix not in {".c", ".h", ".S", ".inc", ".x"}:
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            for match in HIGH_WRAM.finditer(line):
-                if int(match.group(1), 16) not in ALLOWED_HIGH_WRAM:
-                    offenders.append(f"{path.relative_to(REPO_ROOT)}:{number}: {match.group(0)}")
+            for literal in high_wram_offenders(line):
+                offenders.append(f"{path.relative_to(REPO_ROOT)}:{number}: {literal}")
     assert not offenders, "High WRAM region addresses in src/:\n" + "\n".join(offenders)

@@ -9,11 +9,14 @@ the Backup RAM file (``sav/sor-collection.bkr``). The run evidence is the
 whose field list this module reads), and the Backup RAM directory.
 
     python -m tools.saturn.exec_gate run BUILD RAW LABEL --flow switch --cart none
+    python -m tools.saturn.exec_gate check RUN_DIR --flow switch --cart none
     python -m tools.saturn.exec_gate diag RUN_DIR
     python -m tools.saturn.exec_gate bup FILE.bkr
 
 ``--flow`` names the expectations checked after the run (``FLOWS``); the
 command exits 1 when any fails and prints every check either way.
+``--no-record`` skips the ``-qtrecord`` capture (and so ``report.png``);
+the checks read only the save state and the Backup RAM file.
 """
 
 from __future__ import annotations
@@ -145,7 +148,9 @@ def owned_bytes(image: bytes, f: BupFile) -> bytes:
 # --- running ---------------------------------------------------------------
 
 def run(build: Path, raw: Path, label: str, seconds: int, cart: str, cem: str | None,
-        seed_bkr: Path | None, frame_times: Sequence[float] = ()) -> Path:
+        seed_bkr: Path | None, frame_times: Sequence[float] = (), record: bool = True) -> Path:
+    if frame_times and not record:
+        raise ValueError("--frame-times needs the capture (drop --no-record)")
     cue = next((build / "satiator").glob("*.cue"))
     subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS"], cwd=build / "satiator",
                    check=True, capture_output=True)
@@ -164,8 +169,10 @@ def run(build: Path, raw: Path, label: str, seconds: int, cart: str, cem: str | 
              "-filesys.fname_sav", "%f.%x",
              "-force_module", "ss", "-sound", "1", "-sound.volume", "0",
              "-ss.region_autodetect", "0", "-ss.region_default", "na",
-             "-video.glvsync", "0", "-video.blit_timesync", "0",
-             "-qtrecord", str(run_dir / "capture.mov"), str(cue)]
+             "-video.glvsync", "0", "-video.blit_timesync", "0"]
+    if record:
+        args += ["-qtrecord", str(run_dir / "capture.mov")]
+    args.append(str(cue))
     (run_dir / "command.txt").write_text(" ".join(args) + "\n", encoding="utf-8")
     env = dict(os.environ, MEDNAFEN_HOME=str(run_dir))
     with open(run_dir / "mednafen.log", "wb") as log:
@@ -173,6 +180,8 @@ def run(build: Path, raw: Path, label: str, seconds: int, cart: str, cem: str | 
         time.sleep(seconds)
         proc.send_signal(signal.SIGINT)
         proc.wait(timeout=60)
+    if not record:
+        return run_dir
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-sseof", "-1", "-i",
                     str(run_dir / "capture.mov"), "-frames:v", "1", "-vf",
                     "scale=704:480:flags=neighbor,setsar=1", str(run_dir / "report.png")], check=True)
@@ -218,7 +227,7 @@ def _common(d: dict[str, int]) -> list[Check]:
          d["bup_work_used"] <= 8 * 1024 and d["bup_guard_changed"] == 0,
          f"{d['bup_work_used']} B, guard {d['bup_guard_changed']}"),
         ("game frame did not advance after staging began",
-         d["game_frame_at_stage"] == d["game_frame_at_jump"],
+         0 < d["game_frame_at_stage"] == d["game_frame_at_jump"],
          f"{d['game_frame_at_stage']} / {d['game_frame_at_jump']}"),
         ("save written before the switch is what the launcher loads",
          d["progress_save_rc"] == 0 and d["progress_written"] != 0
@@ -235,8 +244,10 @@ def check_switch(d: dict[str, int], cart: str) -> list[Check]:
          == (1, 1, 1, 4, 6),
          f"sor {d['boots_sor1']}/{d['boots_sor2']}/{d['boots_sor3']}, launcher {d['boots_launcher']}, "
          f"switches {d['switches']}"),
-        ("no CRC failure or retry", (d["crc_fails"], d["retry_screens"], d["shelf_failures"]) == (0, 0, 0),
-         f"crc {d['crc_fails']}/{d['crc_checks']}, retry {d['retry_screens']}"),
+        ("every switch CRC-checked, no failure or retry",
+         (d["crc_fails"], d["retry_screens"], d["shelf_failures"]) == (0, 0, 0)
+         and d["crc_checks"] == d["switches"],
+         f"crc {d['crc_fails']}/{d['crc_checks']} over {d['switches']} switches, retry {d['retry_screens']}"),
         ("cartridge as configured",
          (d["cart_id"] == 0x5C and d["cart_rw_ok"] == 1) if want_mb == 4 else d["cart_id"] not in (0x5A, 0x5C),
          f"id 0x{d['cart_id']:02x} rw {d['cart_rw_ok']}"),
@@ -269,6 +280,8 @@ def check_bup(d: dict[str, int], before: bytes, after: bytes, full: bool) -> lis
     ]
     old = {f.name: f for f in bup_files(before)}
     new = {f.name: f for f in bup_files(after)}
+    foreign = sorted(set(old) - {"SOR_COLL_01"})
+    checks.append(("seed image holds a foreign save", bool(foreign), ", ".join(foreign)))
     for name, f in old.items():
         if name == "SOR_COLL_01":
             continue
@@ -283,6 +296,7 @@ def check_bup(d: dict[str, int], before: bytes, after: bytes, full: bool) -> lis
              d["bup_warned"] == 1 and "SOR_COLL_01" not in new and d["bup_fit_count"] == 0,
              f"warned {d['bup_warned']}, fit {d['bup_fit_count']}"),
             ("full image: game still returned to the launcher", d["boots_launcher"] == 2, ""),
+            ("full image: byte-identical after the run", before == after, ""),
         ]
     else:
         checks += [
@@ -313,6 +327,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.add_argument("--seed-bkr", type=Path)
     r.add_argument("--frame-times", type=float, nargs="*", default=(),
                    help="also keep frame-<t>.png at these capture seconds")
+    r.add_argument("--no-record", action="store_true",
+                   help="no -qtrecord capture and no report.png")
     r.add_argument("--flow", choices=("switch", "fault", "bup-foreign", "bup-full", "none"), default="none")
     dg = sub.add_parser("diag")
     dg.add_argument("run_dir", type=Path)
@@ -338,7 +354,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_dir = args.run_dir
     else:
         run_dir = run(args.build, args.raw, args.label, args.seconds, args.cart,
-                      args.cem or None, args.seed_bkr, args.frame_times)
+                      args.cem or None, args.seed_bkr, args.frame_times, not args.no_record)
         print(run_dir)
     d, bkr = run_evidence(run_dir)
     (run_dir / "diag.json").write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")

@@ -10,6 +10,8 @@
 >
 > **Revised 2026-12-03 (`M0.2`).** Executables link with `saturn/disc/sor.x`, the pinned `yaul.x` with `.uncached` placed before `.bss`: under `yaul.x` the binary carries all of `.bss` (§3.1). The §6.3 Backup RAM Leads were verified in Mednafen, and Backup RAM is initialized before video init ([M0.2 record](../research/m0.2-libsor-saturn.md)).
 >
+> **Revised 2026-12-03 (`M0.2` review).** §3.2 now says that the `__end` limit, not the 400 KiB image cap, is what binds a game: with the M0.2 `.bss`, a game's loaded image can be at most 345.6 KiB. It also records the TLSF control block at the start of the heap pool, and adds the evidence block and the switch stub's stack to the Low WRAM table ([M0.2 record, Review](../research/m0.2-libsor-saturn.md#review-2026-12-03)).
+>
 > **Revised 2026-12-03 (`M2.1a` census).** The player, stage and `CORE.PAK` budgets were measured from the USA cartridge ([census record](../research/m2.1a-sor2-size-census.md)). The player and `CORE.PAK` budgets hold. A stage pack holding all of its stage's art does not fit Stage 8, so the art of the seven large animated objects moved into shared object packs loaded per stage section, and the stage-card and HUD art every stage loads joined the stage region as `COMMON.PAK` after the census review (§3.2); the address map is unchanged.
 
 ---
@@ -204,7 +206,7 @@ typedef struct {
 ```
 
 **Clean Switch Sequence (`sat_exec_switch(exec_target_t next)`):**
-1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executables are capped at 400 KiB) and check its CRC-32 against `handoff->bins[next].crc32`, which the launcher copies from `MANIFEST.BIN` at cold boot (the handoff CRC covers it; `boot_handoff_t` is 92 bytes, inside `0x002FEF00`–`0x002FEFFF`). The two directions recover differently:
+1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executable images are capped at 400 KiB, and a game's is held to about 345.6 KiB by the `__end` limit, §3.2) and check its CRC-32 against `handoff->bins[next].crc32`, which the launcher copies from `MANIFEST.BIN` at cold boot (the handoff CRC covers it; `boot_handoff_t` is 92 bytes, inside `0x002FEF00`–`0x002FEFFF`). The two directions recover differently:
    - **Launcher → game:** the launcher keeps this region free of anything it needs after this step. On a read or CRC failure, report it and stay on the shelf.
    - **Game → launcher:** staging overwrites the active stage pack, so the game commits first. Flush any dirty `BUP` save data, stop gameplay and mask the display, then stage and CRC-check, up to 3 tries a round. On persistent failure, show a fixed "Cannot load LAUNCHER.BIN — A: retry" screen drawn from the executable's own `.rodata` font (no stage-pack data) and retry on `A`. **Gameplay never resumes once staging has begun.**
 2. Mask display (`VDP2 TVMD = 0`), stop VDP1 drawing, flush any dirty `BUP` save data (already done in step 1 for game → launcher).
@@ -225,7 +227,7 @@ The stub does not talk to the CD block. An earlier draft had it read the image o
 - **`CORE.PAK`, 416 KiB: confirmed.** Lower bound 103.6 KiB (route-time data reads), upper bound 292.7 KiB (everything not code, graphics, sound or fill). A conservative upper bound of 402.6 KiB adds the sound driver's sequence data (59.6 KiB, which `Synthesized` mode needs resident), graphics DMA'd from outside the art tables and LZ streams, graphics bytes also read as data and the estimated art blocks; it fits with 13.4 KiB to spare. `M2.2a` still checks the whole-game data-read set against the array; because `g_core_pak` is a linked array (below), a revision is a one-constant change.
 
 #### High WRAM (`0x06000000` – `0x060FFFFF` = 1,024 KiB)
-The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and ends it at `__end` (`.bss` plus `.uncached`). libyaul's `__mm_init` gives everything from `__end` to `0x06100000` to its `malloc` pool, and keeps its own 40 KiB private pool inside `.bss`. So `g_wram`, `g_core_pak`, the fiber stack and the scratch area are **statically allocated `.bss` arrays** of the sizes below (32-byte aligned); their addresses come from the link map, never from constants, and the heap cannot overlap them. The addresses shown are the expected layout when the executable uses its full 400 KiB.
+The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and ends it at `__end` (`.bss` plus `.uncached`). libyaul's `__mm_init` gives everything from `__end` to `0x06100000` to its `malloc` pool, and keeps its own 40 KiB private pool inside `.bss`. So `g_wram`, `g_core_pak`, the fiber stack and the scratch area are **statically allocated `.bss` arrays** of the sizes below (32-byte aligned); their addresses come from the link map, never from constants, and the heap cannot overlap them. The addresses shown are the expected layout when the executable uses its full 400 KiB. That 400 KiB is the loaded image **plus** the program's own `.bss` outside the four regions (libyaul's private pool and other data: 55,680 B in the `M0.2` stubs). The `__end` `ASSERT` is the limit that binds: with that `.bss`, a game's loaded image can be at most 353,920 B (345.6 KiB). The separate 400 KiB cap on the image alone keeps it inside the staging area, and a game cannot reach it first. The top of the code estimate below (75 + 30 + 250 KiB of image, plus that `.bss`) is about 9 KiB over the limit; `M2` re-measures it as code lands.
 
 | Address Range | Size | Owner & Contents |
 | --- | ---: | --- |
@@ -237,7 +239,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | `0x06078000` – `0x060DFFFF` | 416 KiB | **`g_core_pak`** (`.bss`; `CORE_*.PAK` loaded once at game boot: read-only move tables, hitboxes, frame descriptors, AI tables, edition strings) |
 | `0x060E0000` – `0x060E0FFF` | 4 KiB | Game-logic fiber stack for `sor_yield_frame()` (`.bss`; `0x5A` watermarked, §5.1) |
 | `0x060E1000` – `0x060F7FFF` | 92 KiB | VDP1 sprite command builder scratch, VDP2 map/CRAM VBlank queues, double-buffered scroll staging (`.bss`) |
-| `0x060F8000` – `0x060FFFFF` | ≥ 32 KiB | libyaul `malloc` pool (`__end` … `0x06100000`). A link-time `ASSERT` (`saturn/disc/footprint.x`) fails the build if `__end > 0x060F8000` or the loaded image (to the end of `.uncached`) exceeds 400 KiB; `build_collection.sh` also checks each BIN's size. `M0.2` measured: stub games `__end` `0x060AAA40` with every region array, BIN 37,056 B; heap high-water 0 B (nothing allocates from the user pool yet; re-measured as code lands). |
+| `0x060F8000` – `0x060FFFFF` | ≥ 32 KiB | libyaul `malloc` pool (`__end` … `0x06100000`). The pool's first 3,188 B are libyaul's TLSF control block, so at the limit 29,580 B can be allocated, less block headers. `sat_heap.c` measures high-water from `__end`, so the control block counts as use. A link-time `ASSERT` (`saturn/disc/footprint.x`) fails the build if `__end > 0x060F8000` or the loaded image (to the end of `.uncached`) exceeds 400 KiB; `build_collection.sh` also checks each BIN's size. `M0.2` measured: stub games `__end` `0x060AAA40` with every region array, BIN 37,056 B; heap high-water 0 B (nothing allocates from the user pool yet; re-measured as code lands). |
 
 #### Low WRAM (`0x00200000` – `0x002FFFFF` = 1,024 KiB)
 | Address Range | Size | Owner & Contents |
@@ -247,7 +249,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (buffers ~2.9 seconds of 44.1 kHz stereo ADPCM ahead of SCSP so minor CD seeks never underrun BGM) |
 | `0x002EF000` – `0x002F4FFF` | 24 KiB | BIOS Backup RAM library area (16 KiB) + work area (8 KiB) for `sat_bup.c` (§6.3; sizes are a *Lead*) |
 | `0x002F5000` – `0x002FDFFF` | 36 KiB | Temporary load / decompression scratch |
-| `0x002FE000` – `0x002FFFFF` | 8 KiB | Persistent `boot_handoff_t` (`0x002FEF00`) + `exec_switch_stub` (`0x002FF000`) |
+| `0x002FE000` – `0x002FFFFF` | 8 KiB | `sat_diag_t` gate evidence block (`0x002FE000`, 244 B) + the switch stub's stack (top `0x002FEE00`; the stub pushes nothing) + persistent `boot_handoff_t` (`0x002FEF00`, 92 B) + `exec_switch_stub` (`0x002FF000`) |
 
 #### Optional 4 MiB Extended RAM Cartridge (`0x02400000` – `0x027FFFFF` = 4,096 KiB)
 - Probed at boot (`*(volatile uint8_t *)0x24FFFFFF == 0x5C`, initialized via Yaul `dram_cart_init()`).

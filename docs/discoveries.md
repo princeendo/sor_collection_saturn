@@ -1206,3 +1206,15 @@ entry `0x06000358` → `0x0007D600`, library 14,394 of 16 KiB, work under
 takes 19 blocks. `BUP_Write` mode 1 creates only. Foreign saves stay
 byte-identical. An executable's first `BUP_Init` must come before `dbgio`
 init after a switch (see known unknowns). [Record](../research/m0.2-libsor-saturn.md).
+
+## D-093 — The `__end` limit, not the 400 KiB cap, bounds a game image; the heap pool starts with a TLSF control block
+
+**Host (link maps, `sh2eb-elf-objdump -h`), `M0.2` review.** The stub
+games carry 645,504 B of `.bss`: the 576 KiB of §3.2 region arrays plus
+55,680 B of libyaul's private pool and other data. With `__end` held at
+or below `0x060F8000`, a game's loaded image can be at most 353,920 B
+(345.6 KiB), so the 400 KiB image cap cannot bind first. The `ASSERT` is
+exact: `FOOTPRINT_OVERFLOW=316832` links (`__end` `0x060F7FE0`), and
+`316928` fails. libyaul's `__init` puts a 3,188 B TLSF control block at
+`__end` before the user pool, so at the limit 29,580 B can be allocated.
+[Record, Review](../research/m0.2-libsor-saturn.md#review-2026-12-03).

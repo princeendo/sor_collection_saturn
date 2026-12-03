@@ -120,3 +120,51 @@ def test_bup_check_flags_a_changed_foreign_save() -> None:
     assert checks["foreign save FOREIGN_SAV unchanged"] is False
     same = {name: ok for name, ok, _ in exec_gate.check_bup(d, before, before, full=True)}
     assert all(same.values())
+
+
+RECORD = REPO_ROOT / "research" / "m0.2-libsor-saturn.json"
+
+
+def _recorded_diag(run: str) -> dict[str, int]:
+    import json
+    return json.loads(RECORD.read_text(encoding="utf-8"))["runs"][run]["diag"]
+
+
+@pytest.mark.parametrize("run,flow,cart", [
+    ("switch-none", "switch", "none"), ("switch-extram4", "switch", "extram4"),
+    ("fault-none", "fault", "none"), ("fault-extram4", "fault", "extram4"),
+])
+def test_recorded_runs_pass_the_tightened_checks(run: str, flow: str, cart: str) -> None:
+    checks = exec_gate.FLOWS[flow](_recorded_diag(run), cart)
+    assert [name for name, ok, _ in checks if not ok] == []
+
+
+def test_checks_fail_on_missing_evidence() -> None:
+    d = dict(_recorded_diag("switch-none"))
+    d["game_frame_at_stage"] = d["game_frame_at_jump"] = 0  # no frame counted at all
+    d["crc_checks"] = 0                                      # switches never CRC-checked
+    failed = {name for name, ok, _ in exec_gate.check_switch(d, "none") if not ok}
+    assert failed == {"game frame did not advance after staging began",
+                      "every switch CRC-checked, no failure or retry"}
+
+
+def test_bup_check_needs_a_foreign_save_and_an_unchanged_full_image() -> None:
+    d = {"magic": exec_gate.DIAG_MAGIC, "verdict": exec_gate.PASS, "script_tick": 1,
+         "bup_block_size": 64, "bup_warned": 1, "bup_fit_count": 0, "boots_launcher": 2}
+    empty = _bup_image([])
+    checks = {name: ok for name, ok, _ in exec_gate.check_bup(d, empty, empty, full=True)}
+    assert checks["seed image holds a foreign save"] is False
+    before = _bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300)])
+    after = bytearray(before)
+    after[40 * exec_gate.BLOCK] ^= 1  # a free block changes; no file's bytes do
+    checks = {name: ok for name, ok, _ in exec_gate.check_bup(d, before, bytes(after), full=True)}
+    assert checks["foreign save FOREIGN_SAV unchanged"] is True
+    assert checks["full image: byte-identical after the run"] is False
+
+
+def test_run_refuses_frame_times_without_the_capture(tmp_path: Path) -> None:
+    (tmp_path / "satiator").mkdir()
+    (tmp_path / "satiator" / "x.cue").write_text("", encoding="utf-8")
+    with pytest.raises(ValueError):
+        exec_gate.run(tmp_path, tmp_path / "raw", "t", 1, "none", None, None,
+                      frame_times=(1.0,), record=False)
