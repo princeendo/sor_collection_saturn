@@ -112,11 +112,21 @@ Largest video lines: the sprite builder 4.6%, the line scroll conversion
 ## Checks
 
 - Host: `PARITY OK` (exact with `NATIVE PARITY OK`, bulk, transfer, three
-  whole-game routes) after Tasks 3 and 4; pytest 332.
+  whole-game routes) after Tasks 3 and 4 and the review fix; pytest 332.
 - Saturn emulator: `verify.sh` both renders after Tasks 5 and 6, VSEQ
   `ED5B4A19`, work RAM `100CB2FD`; `marks.py`: sprite commands, colors,
   maps and line scroll equal at 174 of 174 marks; scroll registers equal
   except the 10 marks in the column-scroll stretch.
+- Final review fix (`55ab5f8`): VRAM stores the hook is not offered (ROM
+  and open-bus DMA runs, fills, VRAM copies, display-off bursts) are
+  reported as `MD_VDP_TAKE_STORED`, and the renderer refreshes its copies'
+  overlap, so a base move never writes a stale table back. After it,
+  `verify.sh` on two whole-game routes, both renders: `air` VSEQ
+  `ED5B4A19`, work RAM `100CB2FD`; `brawl` (host prep
+  `local/exp99/prep-brawl`, 165,960 frames) VSEQ `C45FF074`, work RAM
+  `B4642F3A`. Sprite commands, colors, maps and line scroll equal at every
+  mark (174 and 165); scroll registers differ only at column-scroll marks
+  (`air` 96,000–105,000; `brawl` 42,000 and 43,000, register 11 = $07).
 - Game builds (`GAME=sor2 NATIVES=1 TIMING=transfer`) link for both
   renders; the default `TIMING=exact` build overflows the cold code area
   for both (pre-existing, `docs/known_unknowns.md`).

@@ -19,7 +19,7 @@ for seg in open(sys.argv[2]).read().split():
     n,b=seg.split(':'); n=int(n)
     if left<=0: break
     out.append(f'{min(n,left)}:{b}'); left-=n
-print(' '.join(out))" $f research/experiments/EXP-0068/route-all-air.txt))
+print(' '.join(out))" $f ${ROUTE:-research/experiments/EXP-0068/route-all-air.txt}))
 $o/host --natives sor2 --timing transfer --hold-life --ppm-every $f --ppm-all-sprites --vdp-final $e/vdp-$f.bin \
   ntsc-u $R $o/run-$f $route > $o/log-$f 2>&1
 cp $o/run-$f/frame-$(printf %06d $f).ppm $e/host-$f.ppm
