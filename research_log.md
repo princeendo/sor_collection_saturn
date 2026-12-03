@@ -1228,3 +1228,13 @@ byte-copying libc call, 224/frame; fixed with a may_alias load. air: 4.3
 -> 3.2 hitches a minute; sway 52 -> 30 lost. VSEQ ED5B4A19 both renders.
 Sway checkpoints 4,340/8,791/6,019 -> 666/2,725/1,827; floor strips =
 plane A high cells on NBG2 (no line scroll), phase 3.
+
+## 2026-12-03 Toward 0.5 lost refreshes a minute (EXP-0100)
+
+Losses are spikes. Decompressor $0030C0 native (stops before the run's
+end, hands off; resume point after interrupts, translated code only),
+map queue 192 -> 640 (384-entry map DMAs overflowed into 5k-tick
+rebuilds), take-hook claim window, 32-bit keep. air 3.2 -> 2.7 -> 2.0 ->
+1.7 -> 1.4. A $003596 handler native targeted the wrong frames (the
+interpreter-only host lacked test points and drifted). Output queue ruled
+out by Colin (latency). Paused at 1.4.

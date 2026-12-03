@@ -1154,3 +1154,14 @@ from 52 to 30, with the game run unchanged. A 4-byte `memcpy` in a hot
 loop compiled to a byte-copying libc call on the SH-2 and first made the
 conversion slower; a may-alias word load fixed it. See
 [EXP-0099](../research/experiments/EXP-0099/README.md).
+
+## D-090 — The lost refreshes left are spikes, and long natives must stop before interrupts
+
+**Confirmed, Saturn emulator and host.** After EXP-0099 the frames that
+lose refreshes are isolated spikes (median 4,767 ticks), from whole-map
+rebuilds when the map queue overflowed and from the LZ decompressor at
+`$0030C0` running as translated byte loops. A native that runs a long
+routine in one step delays the interrupts that fall inside it and breaks
+exact parity; stopping before the run's end and resuming natively after
+the interrupt keeps the game run identical. `air` 3.2 → 1.4 hitches a
+minute. See [EXP-0100](../research/experiments/EXP-0100/README.md).

@@ -574,3 +574,8 @@ through the VDP2's vertical cell scroll, `RENDER=native` SoR2's default.
 column-scroll residual, and plane A's high-priority cells without line
 scroll until phase 3. Next: the phase 3 plan (maps, characters, scene
 loads, plane A on one layer).
+[EXP-0100](research/experiments/EXP-0100/README.md) (toward 0.5 lost
+refreshes a minute): the decompressor `$0030C0` native with a resume point
+after interrupts, map queue 640, a claim window, word compares: `air` 3.2
+→ 1.4 hitches a minute, game run unchanged. Paused by Colin at 1.4;
+display latency (an output queue) is ruled out.
