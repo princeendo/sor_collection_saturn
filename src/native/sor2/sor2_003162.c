@@ -74,6 +74,10 @@ enum {
     SWAY_COLUMNS = 0xFFFFEBD8u,  /* LEA $EBD8.W,A0 */
     SWAY_ACC = 0xFFFFFC74u,      /* LEA $FC74.W,A2: a long accumulator */
     SWAY_OFFSET = 0xFFFFFC4Eu,
+    HANDLER_HAZE = 0x00003596u,  /* stage $08 sections $06-$0A, stage $10 section $08 (EXP-0100) */
+    HAZE_STEPS = 0x00003576u,    /* MOVE.W $C(PC,D0.W),D0 at $003568 */
+    HAZE_SPEED = 0xFFFFFC64u,
+    HAZE_WAVE = 0xFFFFA000u,     /* LEA $A000.W,A1: 64 longs below it */
     TAIL_LISTS = 0x00003DF6u,
     STAGE = 0xFFFFFC42u,
     SECTION = 0xFFFFFC44u,
@@ -368,13 +372,87 @@ static uint32_t sway_handler(m68k_t *cpu) {
     return cycles;
 }
 
+/*
+ * The handler at $003596 (EXP-0100): the sway fight's (stage $08, sections
+ * $06-$0A; also stage $10 section $08). BSR $00355E: D0.W = the word at
+ * $003576 + (($FFFC72 & $78) >> 2), stored at $FFFC64, and $FFFC72 + 1.
+ * Then background Y = 0, D1.W = camera X, and from A0 = $FFEBB0 down:
+ * 176 words D1; 64 pairs, each after SUB.L D3,-(A1) from A1 = $FFA000
+ * (D3 = $10000, its low word less $300 after each): (D1, D2 = the long's
+ * high word); 104 pairs (D1, 0). Its RTS returns from this routine.
+ *
+ * Registers: D0.W = $FFFF, D1.W camera X, D2.W = 0, D3 = $00014000,
+ * A0 = $FFE7B0, A1 = $FF9F00. Condition codes: the last MOVE.W D2,-(A0)
+ * (Z), X from the last SUBI.W.
+ */
+static uint32_t haze_handler(m68k_t *cpu) {
+    uint8_t *const ram = nat_wram(cpu);
+    if (ram == 0) {
+        return nat_decline(cpu, ENTRY);
+    }
+    const uint16_t phase = nat_ram_r16(ram, WAVE_PHASE);
+    const uint16_t speed = nat_r16(cpu, HAZE_STEPS + ((phase & 0x78u) >> 2));
+    nat_ram_w16(ram, HAZE_SPEED, speed);
+    nat_ram_w16(ram, WAVE_PHASE, (uint16_t)(phase + 1u)); /* ADDQ.W #1,$FC72 */
+    nat_ram_w16(ram, BACK_Y, 0u);                         /* CLR.W $FC1E */
+    const uint16_t d1 = nat_ram_r16(ram, CAMERA_X);
+    uint32_t a0 = WAVE_END;
+    for (unsigned i = 0u; i < 176u; i++) { /* 11 x 16 x MOVE.W D1,-(A0) */
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, d1);
+    }
+    uint32_t a1 = HAZE_WAVE;
+    uint32_t d3 = 0x00010000u;
+    unsigned x = 0u;
+    for (unsigned i = 0u; i < 64u; i++) {
+        a1 -= 4u;
+        const uint32_t v = nat_ram_r32(ram, a1) - d3; /* SUB.L D3,-(A1) */
+        nat_ram_w32(ram, a1, v);
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, d1);                     /* MOVE.W D1,-(A0) */
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, (uint16_t)(v >> 16));    /* MOVE.W (A1),D2; MOVE.W D2,-(A0) */
+        const uint16_t w = (uint16_t)d3;
+        x = w < 0x300u;                               /* SUBI.W #$300,D3 */
+        d3 = (d3 & 0xFFFF0000u) | (uint16_t)(w - 0x300u);
+    }
+    for (unsigned i = 0u; i < 13u * 8u; i++) {        /* CLR.W D2; 13 x 8 x (D1, D2) */
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, d1);
+        a0 -= 2u;
+        nat_ram_w16(ram, a0, 0u);
+    }
+    cpu->d[0] = nat_with_w(cpu->d[0], 0xFFFFu);
+    cpu->d[1] = nat_with_w(cpu->d[1], d1);
+    cpu->d[2] = nat_with_w(cpu->d[2], 0u);
+    cpu->d[3] = d3;
+    cpu->a[0] = a0;
+    cpu->a[1] = a1;
+    nat_set_ccr(cpu, NAT_Z | (x != 0u ? NAT_X : 0u));
+    /*
+     * The dispatch; BSR.S, $00355E (MOVE.W, ANDI.W, LSR.W #2, MOVE.W
+     * d(PC,Dn), MOVE.W, ADDQ.W, RTS); CLR.W abs, LEA, MOVE.W abs, MOVE.W #;
+     * 11 x 16 MOVE.W with 10 DBRA taken and one expired; LEA, MOVE.W #,
+     * MOVE.L #; 64 x (22 + 8 + 8 + 8 + 8) with 63 DBRA taken; CLR.W,
+     * MOVE.W #; 13 x 8 x (8 + 8) with 12 DBRA taken. The RTS is the
+     * caller's to add.
+     */
+    return DISPATCH_CYCLES + 18u + (12u + 8u + 10u + 14u + 12u + 16u + 16u) +
+           (16u + 8u + 12u + 8u) + (11u * 128u + 10u * 10u + 14u) + (8u + 8u + 12u) +
+           (64u * 54u + 63u * 10u + 14u) + (4u + 8u) + (13u * 128u + 12u * 10u + 14u);
+}
+
 uint32_t sor2_003162_background_scroll(m68k_t *cpu) {
     const uint32_t list = follow(cpu, HANDLERS, nat_r16(cpu, STAGE));
     const uint16_t section = nat_r16(cpu, SECTION);
     const uint32_t handler = list == 0u ? 0u : follow(cpu, list, section);
     if (handler != HANDLER && handler != HANDLER_COPY && handler != HANDLER_5_4 &&
-        handler != HANDLER_WAVE && handler != HANDLER_WAVE2 && handler != HANDLER_SWAY) {
+        handler != HANDLER_WAVE && handler != HANDLER_WAVE2 && handler != HANDLER_SWAY &&
+        handler != HANDLER_HAZE) {
         return nat_decline(cpu, ENTRY);
+    }
+    if (handler == HANDLER_HAZE) {
+        return haze_handler(cpu);
     }
     if (handler == HANDLER_WAVE) {
         return wave_handler(cpu);
