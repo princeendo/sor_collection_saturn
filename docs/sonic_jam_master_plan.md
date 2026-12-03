@@ -7,6 +7,8 @@
 > **Revised 2026-12-03 (design review).** Execution order, the `M2` breakdown, the executable switch, the loop-stream format, the VDP2 priority values, the `Synthesized` backend and the gate wording were corrected; the [research log](../research_log.md) lists what changed and why. Figures marked *Estimate* or *Budget* are not yet measured.
 >
 > **Revised 2026-12-03 (gap review).** The `CORE.PAK` census, the failed game-to-launcher switch, the High WRAM link footprint, the Backup RAM API and record limits, the `.ADP` sector layout, SCSP Sound RAM ownership per audio mode and the two-player reference input were settled against the pinned Yaul image and retained source; the [research log](../research_log.md) lists the evidence.
+>
+> **Revised 2026-12-03 (`M2.1a` census).** The player, stage and `CORE.PAK` budgets were measured from the USA cartridge ([census record](../research/m2.1a-sor2-size-census.md)). The player and `CORE.PAK` budgets hold. A stage pack holding all of its stage's art does not fit Stage 8, so the art of the seven large animated objects moved into shared object packs loaded per stage section (§3.2); the address map is unchanged.
 
 ---
 
@@ -136,7 +138,8 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   CORE_JP.PAK          # JP/EU Bare Knuckle II tables (present if JP/EU ROM supplied)
   SFX.PAK              # All local + banked ROM DPCM samples pre-decoded to clean 8-bit PCM
   P_AXEL.PAK, P_BLAZE.PAK, P_MAX.PAK, P_SKATE.PAK
-  STG1_US.PAK .. STG8_US.PAK   # Shared or edition-tagged stage packs (deduplicated via MANIFEST)
+  STG1_US.PAK .. STG8_US.PAK   # Stage base packs, shared or edition-tagged (deduplicated via MANIFEST)
+  OBJ1.PAK .. OBJ7.PAK         # Large animated objects' art (VRAM $AA00 sets), loaded per stage section (§3.2)
 /SOR3/
   CORE_US.PAK, CORE_JP.PAK, CORE_EU.PAK
   SFX.PAK, Z80DRV.BIN
@@ -213,7 +216,10 @@ The stub does not talk to the CD block. An earlier draft had it read the image o
 
 ### 3.2 Byte-Accurate Stock 2 MiB Memory Map (During Gameplay)
 
-**Budgets pending measurement.** The player-pack (160 KiB each), stage-pack (508 KiB) and `CORE.PAK` (416 KiB) regions are *Budgets*. `M2.1a` measures the player and stage packs from the ROM before `M0.2` closes; an overflow changes the Low WRAM map before any code depends on it. For `CORE.PAK`, `M2.1a` records a lower and an upper bound; unless they settle it, the 416 KiB budget stays *provisional* and `M2.2a` settles it from the whole-game ROM data-read set. Because `g_core_pak` is a linked array (below), a revision is a one-constant change.
+**Budgets measured (`M2.1a`, 2026-12-03, Host; [census record](../research/m2.1a-sor2-size-census.md)).** These figures are for *SoR2* USA; *SoR1* and *SoR3* are measured by their own packers (`M3.1`, `M4.1`).
+- **Player packs, 160 KiB each: confirmed.** Largest `P_MAX.PAK` 153.6 KiB (159.0 KiB counting every byte of its art range); Axel 123.2, Blaze 118.2, Skate 78.6 KiB. VDP1 4bpp patterns take the Genesis tile bytes unchanged: in 519,284 measured frames no two pieces of a frame shared a tile.
+- **Stage region, 508 KiB: supported after one revision.** A stage pack holding all of its stage's art needs up to 566.6 KiB (Stage 8, which shows six of the seven large animated objects). The objects' art therefore lives in seven shared object packs (`OBJ1`–`OBJ7.PAK`, 58–109 KiB each) that `sat_pak` loads when a section (`$FC44`) that shows them starts, reading the next section's ahead; the stage base pack (`STG<n>.PAK`: LZ tiles, block maps, enemy sheets, the stage's own data) stays for the whole stage. Largest need: 285.3 KiB (Stage 8: 77.0 KiB base + the union of two consecutive sections' objects, 208.4 KiB). The CD time of a section load on stock RAM is not yet measured (`M2.3`).
+- **`CORE.PAK`, 416 KiB: confirmed.** Lower bound 103.6 KiB (route-time data reads), upper bound 292.7 KiB (everything not code, graphics, sound or fill). The sound driver's sequence data (59.6 KiB), which `Synthesized` mode needs resident, also fits: 352.3 KiB with it. `M2.2a` still checks the whole-game data-read set against the array; because `g_core_pak` is a linked array (below), a revision is a one-constant change.
 
 #### High WRAM (`0x06000000` – `0x060FFFFF` = 1,024 KiB)
 The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and ends it at `__end` (`.bss` plus `.uncached`). libyaul's `__mm_init` gives everything from `__end` to `0x06100000` to its `malloc` pool, and keeps its own 40 KiB private pool inside `.bss`. So `g_wram`, `g_core_pak`, the fiber stack and the scratch area are **statically allocated `.bss` arrays** of the sizes below (32-byte aligned); their addresses come from the link map, never from constants, and the heap cannot overlap them. The addresses shown are the expected layout when the executable uses its full 400 KiB.
@@ -234,7 +240,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | Address Range | Size | Owner & Contents |
 | --- | ---: | --- |
 | `0x00200000` – `0x0024FFFF` | 320 KiB | **Active Player 1 & Player 2 Packs** (`P1.PAK` @ `+0x00000`, `P2.PAK` @ `+0x28000`, 160 KiB each: pre-converted VDP1 4bpp sprite tiles for every animation frame of the active characters) |
-| `0x00250000` – `0x002CEFFF` | 508 KiB | **Active Stage Pack** (`STG<n>.PAK`: stage enemy/boss VDP1 4bpp sprite sheets, stage map chunks, animated background tile strips, palettes, spawn/camera scripts) |
+| `0x00250000` – `0x002CEFFF` | 508 KiB | **Active Stage Pack + section object packs** (`STG<n>.PAK` for the whole stage: LZ-unpacked VDP2 tiles, block-map chunks, enemy VDP1 4bpp sheets, palettes, spawn/camera scripts, ≤ 133.5 KiB measured; then the `OBJ<k>.PAK` sets the current and next section show, loaded at each section change; ≤ 285.3 KiB in all, measured) |
 | `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (buffers ~2.9 seconds of 44.1 kHz stereo ADPCM ahead of SCSP so minor CD seeks never underrun BGM) |
 | `0x002EF000` – `0x002F4FFF` | 24 KiB | BIOS Backup RAM library area (16 KiB) + work area (8 KiB) for `sat_bup.c` (§6.3; sizes are a *Lead*) |
 | `0x002F5000` – `0x002FDFFF` | 36 KiB | Temporary load / decompression scratch |
@@ -242,7 +248,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 
 #### Optional 4 MiB Extended RAM Cartridge (`0x02400000` – `0x027FFFFF` = 4,096 KiB)
 - Probed at boot (`*(volatile uint8_t *)0x24FFFFFF == 0x5C`, initialized via Yaul `dram_cart_init()`).
-- **Never required.** When `extram_mb == 4`, `sat_pak_init()` preloads **all** playable character `P_*.PAK` files (`~640–960 KiB`) and **all 8 stages'** `STG*.PAK` files (`~2.4–3.0 MiB`) into `0x02400000`–`0x027FFFFF` during initial game boot (a single ~8–10s load with progress bar, or backgrounded per stage), reducing inter-stage transitions and mid-stage Player 2 join-ins to instantaneous memory copies (`0 ms` CD seek).
+- **Never required.** When `extram_mb == 4`, `sat_pak_init()` preloads **all** playable character `P_*.PAK` files (*SoR2*: 473.5 KiB measured), **all 8 stages'** `STG*.PAK` files (706.0 KiB) and the `OBJ*.PAK` files (557.8 KiB), 1,737.4 KiB in all, into `0x02400000`–`0x027FFFFF` during initial game boot (a single ~8–10s load with progress bar, or backgrounded per stage), reducing inter-stage transitions, section object loads and mid-stage Player 2 join-ins to instantaneous memory copies (`0 ms` CD seek).
 
 #### VDP1 (`512 KiB`), VDP2 (`512 KiB` + `4 KiB` CRAM), and SCSP (`512 KiB` Sound RAM)
 - **VDP1 VRAM (`0x25C00000`, 512 KiB):**
@@ -459,7 +465,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - `CORE.PAK` gets two bounds, because the full data-read set only exists after `M2.2a`. The **lower bound** is the ROM data-read set from the existing `MDRT_TRACE_HOOK` access log, extended with a ROM-read record kind (below `$400000`) and run on the existing recorded routes. The **upper bound** is the ROM bytes not attributed to graphics, maps or sound data. If the upper bound is ≤ 416 KiB the budget is confirmed; if the lower bound is > 416 KiB, §3.2 is revised now; otherwise the budget stays *provisional* and `M2.2a` settles it.
   - **Gate:** the report is recorded and the player and stage budgets (160 KiB per player, 508 KiB per stage) are confirmed, or §3.2 is revised before any code depends on it. **Fails when** the report lacks either `CORE.PAK` bound, or the lower bound is > 416 KiB and §3.2 is unchanged.
 - **`M2.1b` Offline *SoR2* Packer (`tools/pack/pack_sor2.py`):**
-  - Decompresses all *SoR2* graphics/maps (`$0030C0` LZ streams & raw sprite banks) offline from `streets-of-rage-2-usa.md` (and `Streets of Rage II (Japan, Europe).md` when present) into `CORE_US.PAK` (`CORE_JP.PAK`), `SFX.PAK` (all local + banked ROM DPCM samples decoded to 8-bit PCM), `P_AXEL/BLAZE/MAX/SKATE.PAK`, and `STG1..8.PAK`.
+  - Decompresses all *SoR2* graphics/maps (`$0030C0` LZ streams & raw sprite banks) offline from `streets-of-rage-2-usa.md` (and `Streets of Rage II (Japan, Europe).md` when present) into `CORE_US.PAK` (`CORE_JP.PAK`), `SFX.PAK` (all local + banked ROM DPCM samples decoded to 8-bit PCM), `P_AXEL/BLAZE/MAX/SKATE.PAK`, `STG1..8.PAK` (stage base packs) and `OBJ1..7.PAK` (the seven `$AA00` object art sets, §3.2). `tools/pack/sor2_census.py` already locates the art tables and LZ streams.
 - **`M2.2a` Enumeration & Parity Harness:**
   - Build `tools/decomp/callgraph.py` and `verify_coverage.py`, and run them on *SoR2* (cross-checked with `gsaurus/sor-disassemblies`) to enumerate reachable subroutines and jump tables.
   - Build the dynamic cross-check and the lag-free, tick-aligned parity harness (§5.2 items 3–4), with `run_mdrt` and `step_core.c` both reading port 2 from the two-player input script.
@@ -475,7 +481,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
 - **`M2.3` Complete Direct Saturn Renderer & Dual-Mode Audio Integration:**
   - Upgrade `sor2_render.c` onto `sat_video.c`: Plane A on `NBG0` with per-character priority + line-scroll + vertical cell-scroll (resolving the `EXP-0099` Phase 3 plane-A priority & column-scroll items), Plane B on `NBG1`, HUD on `NBG2`, and VDP1 sprites from `P1/P2.PAK` + `STG<n>.PAK` (`Smooth` vs `Original` sprite cap).
   - Wire `Streamed` audio (default) + `Synthesized` audio (`sor2_snd_*.c` driving the SCSP FM translator, §4.2), `BUP` high-score & stage-unlock persistence, and 6-button QoL shortcuts.
-  - Test a mid-stage Player 2 join on stock RAM for BGM underruns on a CD-timed run (§4.1 item 5).
+  - Test a mid-stage Player 2 join on stock RAM for BGM underruns on a CD-timed run (§4.1 item 5), and the section object-pack loads (§3.2; up to 208.4 KiB at Stage 8's section changes) for BGM underruns and for any frame the game waits on them.
 - **`M2` Gate:**
   - Link-map `__end` `<= 0x060F8000` (§3.2); works identically with `-ss.cart none` (stock 2 MiB) and `-ss.cart extram4` (cached fast-path).
   - **Locked 60.0 fps** across all 8 stages including **2-player co-op crowded fights** (sway fight, elevator, bosses) in Mednafen full-cache (`-ss.dbg_cem full`), zero added input latency (pad edge → first visible attack frame matches Genesis Plus GX), the 60 fps runs and a verified audio capture in both `Streamed` and `Synthesized` modes, clean `L+R+Start` return and relaunch (to the `M0` stub launcher until `M1` lands).

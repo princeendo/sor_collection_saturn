@@ -2,6 +2,13 @@
 
 ## Public references
 
+- [gsaurus/sor-disassemblies](https://github.com/gsaurus/sor-disassemblies)
+  (IDA listings of the three games): the repository has no license file
+  (checked 2026-12-03 through the GitHub API, last push 2020-05-09), so it
+  stays a read-only lead. `M2.1a` did not use its contents; the SoR2 data
+  layout in the census comes from the user's cartridge and the host
+  reference alone.
+
 - [Sonic CD Saturn README](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/README.md)
   describes the native build and its local-input and validation model. See its
   [source lock](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/sources.lock.json)

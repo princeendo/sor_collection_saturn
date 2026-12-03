@@ -9,8 +9,10 @@ pad-to-picture response compare with the pinned Genesis reference?
 | Question | Where to resolve it |
 | --- | --- |
 | How many reachable routines does *SoR2* USA have? An opcode scan finds 371 distinct direct `JSR`/`BSR.W` targets (a lower bound: no `BSR.S`, jump tables or object-handler pointers) against 49 lifted routine files. | `M2.2a` (static manifest plus the dynamic cross-check) |
-| Do the real pack sizes fit the master plan's §3.2 budgets (160 KiB per player, 508 KiB per stage, 416 KiB `CORE.PAK`)? Not measured. | `M2.1a` |
-| How large is the whole-game ROM data-read set that `CORE.PAK` must hold? `M2.1a` can only bound it (existing routes from below, non-graphics/sound ROM bytes from above); the 416 KiB budget may stay provisional. | `M2.1a` (bounds), `M2.2a` (final) |
+| Do the real pack sizes fit the master plan's §3.2 budgets (160 KiB per player, 508 KiB per stage, 416 KiB `CORE.PAK`)? | **Resolved for *SoR2* USA (`M2.1a`, [census](../research/m2.1a-sor2-size-census.md)).** Players and `CORE.PAK` fit; stages fit after moving the large objects' art into section-loaded object packs (§3.2). |
+| How large is the whole-game ROM data-read set that `CORE.PAK` must hold? `M2.1a` bounds it at 103.6–292.7 KiB (352.3 KiB with the sound driver's sequence data), inside the 416 KiB budget. | `M2.2a` (final set; it must still fit the array) |
+| How long does loading a section's object packs (up to 208.4 KiB at Stage 8) take from CD on stock RAM, while the BGM streams, and does the game ever wait on it? | `M2.3` (CD-timed run with the Player 2 join test) |
+| What are *SoR2* USA's 193,599 unresolved cartridge bytes (no run touched them, no scan attributes them; largest `$028F56`–`$031D57`, 36,354 bytes)? Likely unrun code and its tables, and unplayed sound or art. Thirteen art blocks' lengths are also estimates (Max 7,296 bytes, Blaze 2,816, Skate 1,248). | `M2.2a` (static call graph and data-read set), `M2.1b` (packer) |
 | Backup RAM facts taken from Sega's library documentation, not yet tested: BIOS library entry at vector `0x06000358`, 16 KiB library + 8 KiB work areas, 10-character comment limit, about 64-byte blocks on internal memory. | `M0.2` (`sat_bup.c`) |
 | What does 44.1 kHz stereo IMA ADPCM decoding cost on the 68EC000? The budget is 128 cycles a sample; 80–100 is an estimate, not a measurement. | `M0.3`, first step |
 | How long does a return to `LAUNCHER.BIN` take on a CD-timed run and on the Satiator? The 250 ms target was dropped as unreachable from a 2× CD (Modelled). | `M0.3` gate |

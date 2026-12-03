@@ -1404,3 +1404,20 @@ pytest 335 -> 330 passed (5 removed with `render_default.sh`).
 variant was already broken at HEAD (m68k_aot.h includes mdrt_profile.h,
 not copied; `aot_r16/w16` gained a cycle argument); repaired, all four
 variants build.
+
+## 2026-12-03 M2.1a: SoR2 USA size census
+
+Hooks in the host reference (`MDRT_TRACE_HOOK` only): cartridge data
+reads and fetches (68000 and natives, by native entry), DMA, DAC, native
+calls; `run_mdrt --rom-map`; access-log kind 4. The EXP-0067 routes only
+stay in step with natives in `transfer` timing (the plain interpreter
+falls out of step, reaching only Stage 3–4). Boot checksum read the whole cartridge: own class.
+Static scan: 11 DMA-register art tables; 4 players (HUD-checked runs),
+7 `$AA00` objects. `tools/pack/sor2_census.sh`, 22 s, reproducible.
+Players 153.6 KiB max (159.0 worst) of 160: confirmed. CORE 103.6–292.7
+KiB (352.3 with 59.6 KiB sound sequences) of 416: confirmed. Stage 8
+566.6 KiB of 508 (501 KiB object art): whole-stage packs fail. Revised
+§3.2: shared `OBJ1..7.PAK` loaded per section, need 285.3 KiB max; cart
+cache 1,737.4 KiB. Unresolved 193,599 bytes, listed. M0.2 unblocked,
+left pending. [Record](research/m2.1a-sor2-size-census.md).
+

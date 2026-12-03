@@ -1170,3 +1170,20 @@ The December 3 [direction review](../research/collection-direction-review.md#aud
 recomputed the score from the retained run. The 70 counted repeats
 exclude 267 at boot and 123 across 38 later frames classified by Saturn
 step cost. Zero guest frames were skipped.
+
+## D-091 — SoR2's player and object art is uncompressed, indexed by DMA register tables, and fits VDP1 byte for byte
+
+**Confirmed, Host (`M2.1a`).** On the USA cartridge, players' and large
+animated objects' animation frames are uncompressed 4bpp tiles that the
+game sends to VRAM (`$3000` for player 1, `$AA00` for the objects) one
+frame at a time, from tables of VDP DMA source register blocks
+(`95xx 96xx 97xx`): Max `$0F9D54`, Axel `$0FA520`, Blaze `$0FAD6E`, Skate
+`$0FB73A`, and seven object tables from `$1EB354`. Frames are packed back
+to back (456 of 467 observed blocks end at the next table target). No
+frame's sprite pieces share a tile (519,284 frames), so VDP1 patterns take
+the same bytes. Stage tiles, block maps and enemy sheets come from the LZ
+decompressor `$0030C0` per section; the boot code sums the whole cartridge
+(`$000320`–`$000343`). Measured packs: players 78.6–153.6 KiB, `CORE.PAK`
+103.6–292.7 KiB, whole-art stage packs up to 566.6 KiB (Stage 8). See the
+[census record](../research/m2.1a-sor2-size-census.md).
+
