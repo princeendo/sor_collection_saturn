@@ -80,6 +80,11 @@ stage(exec_target_t next)
     }
 #endif
     d->stage_vblanks_last = sat_video_stats()->vblank_in - v0;
+    if (next == EXEC_TARGET_LAUNCHER) {
+        d->stage_vblanks_to_launcher = d->stage_vblanks_last;
+    } else {
+        d->stage_vblanks_to_game = d->stage_vblanks_last;
+    }
     d->stage_bytes_last = loc.byte_size;
     if (crc != loc.crc32) {
         d->crc_fails++;

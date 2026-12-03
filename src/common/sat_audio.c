@@ -1,0 +1,635 @@
+#include "sat_audio.h"
+
+#include <string.h>
+
+#include <yaul.h>
+
+#include "boot_handoff.h"
+#include "sat_crc32.h"
+#include "sat_hw.h"
+#include "sat_pak.h"
+#include "ym_scsp.h"
+
+#include "scsp_drv68k.inc"
+
+#define SOUND_RAM 0x25A00000UL
+#define SCSP_REGS 0x25B00000UL
+
+/* scsp_drv68k mailbox (tools/audio/scsp_drv68k.py MB_*). */
+enum {
+    MB_CMD_SEQ = 0x00, MB_CMD = 0x02, MB_ACK_SEQ = 0x04, MB_FIFO_W = 0x08, MB_FIFO_R = 0x0A,
+    MB_LOOP_END = 0x0C, MB_HEAD_BYTES = 0x10, MB_REJOIN_LEN = 0x14, MB_LOOP_FLAG = 0x18,
+    MB_FREE = 0x1A, MB_STATE0 = 0x1C, MB_TICK_STEP = 0x2C, MB_STATE1 = 0x24, MB_POS = 0x30, MB_WRAPS = 0x34,
+    MB_REJOINS = 0x36, MB_STARVES = 0x38, MB_TICKS = 0x3A, MB_PLAYING = 0x3E,
+    MB_MIN_LEAD = 0x40, MB_LATE = 0x42, MB_PLAY_TICKS = 0x4C, MB_END_TICKS = 0x4E,
+    CMD_PLAY = 1, CMD_STOP = 2,
+};
+
+/* Slot registers. */
+enum {
+    R_CTRL = 0x00, R_SA = 0x02, R_LSA = 0x04, R_LEA = 0x06, R_EG1 = 0x08, R_EG2 = 0x0A,
+    R_TL = 0x0C, R_PITCH = 0x10, R_MIX = 0x16,
+    CTRL_KEY_EXECUTE = 1u << 12, CTRL_KEY_ON = 1u << 11, CTRL_LOOP = 1u << 5, CTRL_8BIT = 1u << 4,
+    CTRL_NOISE = 1u << 7, TL_DIRECT = 0x100u, PAN_LEFT = 0x1Fu, PAN_RIGHT = 0x0Fu,
+};
+
+/* .ADP (tools/pack/adp.py). */
+enum {
+    ADP_SECTOR = 2048, ADP_HEAD_SECTORS = 16, ADP_BODY_SECTOR = 17, ADP_HEADER_BYTES = 64,
+    ADP_FLAG_LOOP = 1,
+};
+
+/* Prefetch ring: whole sectors, each with the bytes of it the stream uses. */
+#define RING_SECTORS 64u
+#define FRAME_SECTOR_LIMIT 8u
+#define PRIME_BYTES (32u * 1024u)
+
+typedef struct {
+    uint32_t total;
+    uint32_t loop_start;
+    uint32_t loop_end;
+    uint32_t head_bytes;
+    uint32_t rejoin_sector;
+    uint16_t state[8];
+    uint32_t head_crc;
+    bool looping;
+} adp_t;
+
+static sat_audio_mode_t s_mode;
+static sat_pak_loc_t s_sfx;
+static bool s_sfx_ok;
+static uint32_t s_sfx_crc;
+static uint32_t s_sfx_bytes;
+static uint32_t s_sfx_count;
+static sat_sfx_entry_t s_sfx_table[SAT_SFX_MAX];
+static unsigned s_sfx_next;
+static ym_scsp_t s_ym;
+
+static struct {
+    bool on;
+    uint32_t fad;
+    adp_t adp;
+    uint32_t next_sector;  /* file sector the CD block delivers next */
+    uint32_t end_sector;   /* end of the current pass's range (exclusive) */
+    uint32_t last_sector;  /* file sector holding the body's last byte */
+    uint32_t last_len;     /* bytes of it in the body */
+    uint32_t head, count;  /* prefetch ring */
+    uint16_t used[RING_SECTORS];
+    uint16_t len[RING_SECTORS];
+    uint16_t fifo_w;
+    sat_audio_status_t st;
+} s_bgm;
+
+static inline uint16_t
+mb_read(uint32_t off)
+{
+    return MEMORY_READ(16, SOUND_RAM + SAT_AUDIO_DRV_MAILBOX + off);
+}
+
+static inline void
+mb_write(uint32_t off, uint16_t v)
+{
+    MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_DRV_MAILBOX + off, v);
+}
+
+static inline void
+mb_write32(uint32_t off, uint32_t v)
+{
+    mb_write(off, (uint16_t)(v >> 16));
+    mb_write(off + 2u, (uint16_t)v);
+}
+
+static inline uint32_t
+be32(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+
+static inline uint16_t
+be16(const uint8_t *p)
+{
+    return (uint16_t)((p[0] << 8) | p[1]);
+}
+
+static void
+slot_write(unsigned slot, unsigned reg, uint16_t v)
+{
+    MEMORY_WRITE(16, SCSP_REGS + slot * 0x20u + reg, v);
+}
+
+/* Busy-wait `ticks` FRT/128 ticks (4.47 us each; under 0.29 s). Waits
+ * between Sound RAM polls keep the SH-2 off the B-bus. */
+static void
+frt_delay(uint16_t ticks)
+{
+    const uint16_t start = cpu_frt_count_get();
+    while ((uint16_t)(cpu_frt_count_get() - start) < ticks) {
+    }
+}
+
+static bool
+post(uint16_t cmd)
+{
+    mb_write(MB_CMD, cmd);
+    const uint16_t seq = (uint16_t)(mb_read(MB_CMD_SEQ) + 1u);
+    mb_write(MB_CMD_SEQ, seq);
+    const uint16_t start = cpu_frt_count_get();
+    while (mb_read(MB_ACK_SEQ) != seq) {
+        if ((uint16_t)(cpu_frt_count_get() - start) > 20000u) { /* ~90 ms */
+            return false;
+        }
+    }
+    return true;
+}
+
+/* --- SFX.PAK --------------------------------------------------------------- */
+
+static bool
+sfx_table_read(void)
+{
+    uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
+    if (s_sfx.size < 24u || !sat_pak_read(s_sfx.fad, 2048u, buf) || be32(buf) != SAT_SFX_MAGIC ||
+        be16(buf + 4) != 1u) {
+        return false;
+    }
+    const uint32_t count = be16(buf + 6);
+    const uint32_t table_end = 24u + 16u * count;
+    if (count > SAT_SFX_MAX || table_end > 2048u) {
+        return false;
+    }
+    uint32_t crc = sat_crc32_update(0u, buf, 20u);
+    crc = sat_crc32_update(crc, buf + 24, table_end - 24u);
+    if (crc != be32(buf + 20)) {
+        return false;
+    }
+    const uint32_t data_offset = be32(buf + 8);
+    s_sfx_bytes = be32(buf + 12);
+    s_sfx_crc = be32(buf + 16);
+    if (data_offset % 2048u != 0u || s_sfx_bytes > SAT_AUDIO_SFX_BANK_END - SAT_AUDIO_SFX_BANK ||
+        data_offset + s_sfx_bytes > s_sfx.size) {
+        return false;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        const uint8_t *const e = buf + 24u + 16u * i;
+        s_sfx_table[i] = (sat_sfx_entry_t){ be32(e), be32(e + 4), be16(e + 8), e[10], e[11], be32(e + 12) };
+    }
+    s_sfx_count = count;
+    return true;
+}
+
+/* The bank, in scratch-sized pieces, into Sound RAM (68EC000 held). */
+static bool
+sfx_bank_load(void)
+{
+    uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
+    if (!sat_pak_read(s_sfx.fad, 2048u, buf)) {
+        return false;
+    }
+    const uint32_t data_fad = s_sfx.fad + be32(buf + 8) / 2048u;
+    const uint32_t piece = 32u * 1024u;
+    for (uint32_t done = 0; done < s_sfx_bytes; done += piece) {
+        const uint32_t n = s_sfx_bytes - done < piece ? s_sfx_bytes - done : piece;
+        if (!sat_pak_read(data_fad + done / 2048u, n, buf)) {
+            return false;
+        }
+        for (uint32_t i = 0; i + 1u < n; i += 2u) {
+            MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_SFX_BANK + done + i, (uint16_t)((buf[i] << 8) | buf[i + 1u]));
+        }
+        if (n & 1u) {
+            MEMORY_WRITE(8, SOUND_RAM + SAT_AUDIO_SFX_BANK + done + n - 1u, buf[n - 1u]);
+        }
+    }
+    return true;
+}
+
+uint32_t
+sat_audio_bank_crc(void)
+{
+    uint32_t crc = 0u;
+    uint8_t chunk[256];
+    for (uint32_t done = 0; done < s_sfx_bytes; done += sizeof(chunk)) {
+        const uint32_t n = s_sfx_bytes - done < sizeof(chunk) ? s_sfx_bytes - done : sizeof(chunk);
+        for (uint32_t i = 0; i < n; i++) {
+            chunk[i] = MEMORY_READ(8, SOUND_RAM + SAT_AUDIO_SFX_BANK + done + i);
+        }
+        crc = sat_crc32_update(crc, chunk, n);
+    }
+    return crc;
+}
+
+bool
+sat_audio_init(const char *sfx_pak_path)
+{
+    s_sfx_ok = sfx_pak_path != NULL && sat_pak_find(sfx_pak_path, &s_sfx) && sfx_table_read();
+    return s_sfx_ok;
+}
+
+/* --- mode loaders ----------------------------------------------------------- */
+
+static void
+load_streamed(void *ctx)
+{
+    bool *const bank_ok = ctx;
+    sat_hw_sound_load_program(k_scsp_drv68k, sizeof(k_scsp_drv68k));
+    for (uint32_t i = 0; i < sizeof(k_scsp_drv68k_table); i += 2u) {
+        MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_TABLE + i,
+            (uint16_t)((k_scsp_drv68k_table[i] << 8) | k_scsp_drv68k_table[i + 1u]));
+    }
+    for (uint32_t i = 0; i < 0x100u; i += 2u) {
+        MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_DRV_MAILBOX + i, 0u);
+    }
+    mb_write32(MB_TICK_STEP, SCSP_DRV68K_TICK_STEP);
+    for (uint32_t i = 0; i < SAT_AUDIO_PSG_SQUARE_N; i++) {
+        MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_PSG_SQUARE + 2u * i,
+            i < SAT_AUDIO_PSG_SQUARE_N / 2u ? 0x6000u : 0xA000u);
+    }
+    *bank_ok = s_sfx_ok && sfx_bank_load();
+    /* BGM slots: 16-bit loops over the rings at the stream rate, no
+     * envelope, hard left and right, keyed on by the program after its first
+     * timer overflow. */
+    static const uint32_t k_ring[2] = { SAT_AUDIO_RING_L, SAT_AUDIO_RING_R };
+    for (unsigned k = 0; k < 2u; k++) {
+        slot_write(k, R_CTRL, CTRL_LOOP);
+        slot_write(k, R_SA, (uint16_t)k_ring[k]);
+        slot_write(k, R_LSA, 0u);
+        slot_write(k, R_LEA, SAT_AUDIO_RING_SAMPLES);
+        slot_write(k, R_EG1, 0x1Fu);
+        slot_write(k, R_EG2, 0x1Fu);
+        slot_write(k, R_TL, TL_DIRECT);
+        slot_write(k, R_PITCH, SCSP_DRV68K_SLOT_PITCH);
+        slot_write(k, R_MIX, (uint16_t)((7u << 13) | ((k == 0u ? PAN_LEFT : PAN_RIGHT) << 8)));
+    }
+}
+
+static void
+io_reg16(void *ctx, uint32_t offset, uint16_t value)
+{
+    (void)ctx;
+    MEMORY_WRITE(16, SCSP_REGS + offset, value);
+}
+
+static uint16_t
+io_ram_read16(void *ctx, uint32_t offset)
+{
+    (void)ctx;
+    return MEMORY_READ(16, SOUND_RAM + offset);
+}
+
+static void
+io_ram8(void *ctx, uint32_t offset, uint8_t value)
+{
+    (void)ctx;
+    MEMORY_WRITE(8, SOUND_RAM + offset, value);
+}
+
+static void
+io_ram16(void *ctx, uint32_t offset, uint16_t value)
+{
+    (void)ctx;
+    MEMORY_WRITE(16, SOUND_RAM + offset, value);
+}
+
+static void
+io_wait_sample(void *ctx)
+{
+    (void)ctx;
+    const uint16_t start = cpu_frt_count_get();
+    while ((uint16_t)(cpu_frt_count_get() - start) < 7u) {
+    }
+}
+
+static void
+load_synth(void *ctx)
+{
+    (void)ctx;
+    const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
+        (volatile uint8_t *)SOUND_RAM };
+    ym_scsp_init(&s_ym, &io);
+}
+
+bool
+sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report)
+{
+    sat_audio_bgm_stop();
+    bool bank_ok = false;
+    const uint32_t tries = mode == SAT_AUDIO_STREAMED ?
+        sat_hw_sound_start_with(load_streamed, &bank_ok) : sat_hw_sound_start_with(load_synth, NULL);
+    s_mode = mode;
+    s_sfx_next = 0u;
+    if (report != NULL) {
+        report->tries = tries;
+        report->pak_crc = s_sfx_crc;
+        report->bank_bytes = mode == SAT_AUDIO_STREAMED ? s_sfx_bytes : 0u;
+        report->bank_crc = mode == SAT_AUDIO_STREAMED && bank_ok ? sat_audio_bank_crc() : 0u;
+    }
+    return tries != 0u && (mode != SAT_AUDIO_STREAMED || bank_ok);
+}
+
+sat_audio_mode_t
+sat_audio_mode(void)
+{
+    return s_mode;
+}
+
+/* --- BGM stream --------------------------------------------------------------- */
+
+static bool
+cd_play(uint32_t first_sector, uint32_t end_sector)
+{
+    s_bgm.next_sector = first_sector;
+    s_bgm.end_sector = end_sector;
+    s_bgm.st.cd_restarts++;
+    return cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
+        cd_block_cmd_disk_play(0, (fad_t)(s_bgm.fad + first_sector), (int32_t)(end_sector - first_sector)) == 0;
+}
+
+/* Ready sectors from the CD block into the prefetch ring. */
+static void
+cd_pump(void)
+{
+    uint32_t moved = 0u;
+    while (s_bgm.count < RING_SECTORS && s_bgm.next_sector < s_bgm.end_sector && moved < FRAME_SECTOR_LIMIT) {
+        if (cd_block_cmd_sector_number_get(0) <= 0) {
+            break;
+        }
+        const uint32_t slot = (s_bgm.head + s_bgm.count) % RING_SECTORS;
+        uint8_t *const dst = (uint8_t *)SAT_LOW_STREAM_ADDR + slot * ADP_SECTOR;
+        if (cd_block_transfer_data(0, 0, dst, ADP_SECTOR) != 0) {
+            s_bgm.st.cd_errors++;
+            break;
+        }
+        s_bgm.used[slot] = 0u;
+        s_bgm.len[slot] = s_bgm.next_sector == s_bgm.last_sector ? (uint16_t)s_bgm.last_len : ADP_SECTOR;
+        s_bgm.count++;
+        s_bgm.next_sector++;
+        moved++;
+        if (s_bgm.next_sector == s_bgm.end_sector && s_bgm.adp.looping) {
+            /* Next pass: from the rejoin sector to the body's end. */
+            if (!cd_play(s_bgm.adp.rejoin_sector, s_bgm.last_sector + 1u)) {
+                s_bgm.st.cd_errors++;
+            }
+        }
+    }
+    s_bgm.st.sectors += moved;
+    if (moved > s_bgm.st.max_frame_sectors) {
+        s_bgm.st.max_frame_sectors = moved;
+    }
+}
+
+/* Prefetch ring -> Sound RAM FIFO; returns the FIFO's fill. */
+static uint32_t
+fifo_pump(void)
+{
+    const uint16_t r = mb_read(MB_FIFO_R);
+    uint32_t room = 0xFFFEu - (uint16_t)(s_bgm.fifo_w - r);
+    while (room != 0u && s_bgm.count != 0u) {
+        const uint32_t slot = s_bgm.head;
+        const uint8_t *src = (const uint8_t *)SAT_LOW_STREAM_ADDR + slot * ADP_SECTOR + s_bgm.used[slot];
+        uint32_t n = (uint32_t)s_bgm.len[slot] - s_bgm.used[slot];
+        if (n > room) {
+            n = room;
+        }
+        uint32_t i = 0u;
+        if ((s_bgm.fifo_w & 1u) != 0u && n != 0u) {
+            MEMORY_WRITE(8, SOUND_RAM + SAT_AUDIO_FIFO + s_bgm.fifo_w, src[0]);
+            s_bgm.fifo_w++;
+            i = 1u;
+        }
+        for (; i + 1u < n; i += 2u) {
+            MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_FIFO + s_bgm.fifo_w, (uint16_t)((src[i] << 8) | src[i + 1u]));
+            s_bgm.fifo_w = (uint16_t)(s_bgm.fifo_w + 2u);
+        }
+        if (i < n) {
+            MEMORY_WRITE(8, SOUND_RAM + SAT_AUDIO_FIFO + s_bgm.fifo_w, src[i]);
+            s_bgm.fifo_w++;
+        }
+        room -= n;
+        s_bgm.used[slot] = (uint16_t)(s_bgm.used[slot] + n);
+        if (s_bgm.used[slot] == s_bgm.len[slot]) {
+            s_bgm.head = (s_bgm.head + 1u) % RING_SECTORS;
+            s_bgm.count--;
+        }
+    }
+    mb_write(MB_FIFO_W, s_bgm.fifo_w);
+    return (uint16_t)(s_bgm.fifo_w - mb_read(MB_FIFO_R));
+}
+
+bool
+sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
+{
+    sat_audio_bgm_stop();
+    sat_pak_loc_t loc;
+    uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
+    if (s_mode != SAT_AUDIO_STREAMED || !sat_pak_find(path, &loc) ||
+        !sat_pak_read(loc.fad, (1u + ADP_HEAD_SECTORS) * ADP_SECTOR, buf) || be32(buf) != 0x53414450u) {
+        return false;
+    }
+    if (sat_crc32(buf, 60u) != be32(buf + 60) || be16(buf + 4) != 1u || be32(buf + 48) != 0x8800u) {
+        return false;
+    }
+    adp_t *const a = &s_bgm.adp;
+    a->looping = (be16(buf + 6) & ADP_FLAG_LOOP) != 0u;
+    a->total = be32(buf + 12);
+    a->loop_start = be32(buf + 16);
+    a->loop_end = be32(buf + 20);
+    a->head_bytes = be32(buf + 24);
+    a->rejoin_sector = be32(buf + 28);
+    for (unsigned k = 0; k < 8u; k++) {
+        a->state[k] = be16(buf + 32u + 2u * k);
+    }
+    a->head_crc = be32(buf + 52);
+    if (a->total == 0u || ADP_BODY_SECTOR * ADP_SECTOR + a->total > loc.size ||
+        a->head_bytes > SAT_AUDIO_LOOP_HEAD_END - SAT_AUDIO_LOOP_HEAD ||
+        (a->looping && (a->loop_end != a->total || a->rejoin_sector * ADP_SECTOR !=
+            ADP_BODY_SECTOR * ADP_SECTOR + a->loop_start + a->head_bytes))) {
+        return false;
+    }
+    const uint8_t *const head = buf + ADP_SECTOR;
+    if (sat_crc32(head, a->head_bytes) != a->head_crc) {
+        return false;
+    }
+    /* The loop head, never past 0x4FFFF: the FIFO's first 64 bytes must not
+     * change while it is copied (M0.3 gate). */
+    uint16_t before[32];
+    for (unsigned i = 0; i < 32u; i++) {
+        before[i] = MEMORY_READ(16, SOUND_RAM + SAT_AUDIO_FIFO + 2u * i);
+    }
+    for (uint32_t i = 0; i < a->head_bytes; i += 2u) {
+        const uint16_t w = (uint16_t)((head[i] << 8) | (i + 1u < a->head_bytes ? head[i + 1u] : 0u));
+#ifdef SAT_AUDIO_FAULT_HEAD_OVERRUN
+        /* Test build: copy 64 bytes past the head, into the FIFO. */
+        if (i + 2u >= a->head_bytes) {
+            for (uint32_t k = 0; k < 64u + SAT_AUDIO_LOOP_HEAD_END - SAT_AUDIO_LOOP_HEAD - a->head_bytes; k += 2u) {
+                MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_LOOP_HEAD + a->head_bytes + k, 0x5A5Au);
+            }
+        }
+#endif
+        MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_LOOP_HEAD + i, w);
+    }
+    uint32_t changed = 0u;
+    for (unsigned i = 0; i < 32u; i++) {
+        const uint16_t now = MEMORY_READ(16, SOUND_RAM + SAT_AUDIO_FIFO + 2u * i);
+        changed += ((now ^ before[i]) & 0xFF00u) != 0u;
+        changed += ((now ^ before[i]) & 0x00FFu) != 0u;
+    }
+    if (guard_changed != NULL) {
+        *guard_changed = changed;
+    }
+
+    memset(&s_bgm.st, 0, sizeof(s_bgm.st));
+    s_bgm.fad = loc.fad;
+    s_bgm.head = s_bgm.count = 0u;
+    s_bgm.fifo_w = mb_read(MB_FIFO_W);
+    mb_write(MB_FIFO_R, s_bgm.fifo_w); /* empty: the program only reads it */
+    s_bgm.last_sector = ADP_BODY_SECTOR + (a->total - 1u) / ADP_SECTOR;
+    s_bgm.last_len = (a->total - 1u) % ADP_SECTOR + 1u;
+    if (!cd_play(ADP_BODY_SECTOR, s_bgm.last_sector + 1u)) {
+        return false;
+    }
+    /* Prime the FIFO before the program starts reading it. */
+    const uint32_t want = a->total < PRIME_BYTES ? a->total : PRIME_BYTES;
+    for (unsigned spins = 0; spins < 1500u; spins++) { /* up to ~6.7 s */
+        cd_pump();
+        if (fifo_pump() >= want) {
+            break;
+        }
+        frt_delay(1000u);
+    }
+    mb_write32(MB_LOOP_END, a->looping ? a->loop_end : a->total);
+    mb_write32(MB_HEAD_BYTES, a->head_bytes);
+    mb_write32(MB_REJOIN_LEN, a->looping ? a->loop_end - (a->loop_start + a->head_bytes) : 0u);
+    mb_write(MB_LOOP_FLAG, a->looping ? 1u : 0u);
+    mb_write(MB_FREE, 0u);
+    for (unsigned k = 0; k < 4u; k++) {
+        mb_write(MB_STATE0 + 2u * k, a->state[k]);
+        mb_write(MB_STATE1 + 2u * k, a->state[4u + k]);
+    }
+    s_bgm.st.fifo_min = 0xFFFFFFFFu;
+    s_bgm.on = post(CMD_PLAY);
+    return s_bgm.on;
+}
+
+void
+sat_audio_bgm_stop(void)
+{
+    if (!s_bgm.on) {
+        return;
+    }
+    s_bgm.on = false;
+    (void)post(CMD_STOP);
+    (void)cd_block_cmd_selector_reset(0, 0);
+}
+
+void
+sat_audio_update(void)
+{
+    if (!s_bgm.on) {
+        return;
+    }
+    cd_pump();
+    const uint32_t fill = fifo_pump();
+    if (fill < s_bgm.st.fifo_min) {
+        s_bgm.st.fifo_min = fill;
+    }
+}
+
+void
+sat_audio_status(sat_audio_status_t *out)
+{
+    *out = s_bgm.st;
+    if (s_mode != SAT_AUDIO_STREAMED) {
+        return;
+    }
+    out->playing = mb_read(MB_PLAYING);
+    out->wraps = mb_read(MB_WRAPS);
+    out->rejoins = mb_read(MB_REJOINS);
+    out->starves = mb_read(MB_STARVES);
+    out->late = mb_read(MB_LATE);
+    out->min_lead = mb_read(MB_MIN_LEAD);
+    out->pos = ((uint32_t)mb_read(MB_POS) << 16) | mb_read(MB_POS + 2u);
+}
+
+/* --- SFX and PSG ------------------------------------------------------------- */
+
+bool
+sat_audio_sfx_play(unsigned id, int pan)
+{
+    if (s_mode != SAT_AUDIO_STREAMED || id >= s_sfx_count) {
+        return false;
+    }
+    const sat_sfx_entry_t *const e = &s_sfx_table[id];
+    const unsigned slot = SAT_AUDIO_SFX_SLOT0 + s_sfx_next;
+    s_sfx_next = (s_sfx_next + 1u) % SAT_AUDIO_SFX_SLOTS;
+    const uint32_t sa = SAT_AUDIO_SFX_BANK + e->offset;
+    const uint16_t ctrl = (uint16_t)(((sa >> 16) & 0xFu) | ((e->flags & SAT_SFX_LOOP) ? CTRL_LOOP : 0u) |
+        ((e->flags & SAT_SFX_16BIT) ? 0u : CTRL_8BIT));
+    slot_write(slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_EXECUTE)); /* key this slot off */
+    slot_write(slot, R_SA, (uint16_t)sa);
+    slot_write(slot, R_LSA, (uint16_t)e->loop_start);
+    slot_write(slot, R_LEA, (uint16_t)(e->samples > 0xFFFFu ? 0xFFFFu : e->samples));
+    slot_write(slot, R_EG1, 0x1Fu);
+    slot_write(slot, R_EG2, 0x1Fu);
+    slot_write(slot, R_TL, TL_DIRECT);
+    slot_write(slot, R_PITCH, e->pitch);
+    const unsigned dipan = pan < 0 ? PAN_LEFT : pan > 0 ? PAN_RIGHT : 0u;
+    slot_write(slot, R_MIX, (uint16_t)(((e->level & 7u) << 13) | (dipan << 8)));
+    slot_write(slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_ON | CTRL_KEY_EXECUTE));
+    return true;
+}
+
+void
+sat_audio_psg(unsigned voice, uint16_t pitch, unsigned level)
+{
+    if (s_mode != SAT_AUDIO_STREAMED || voice > 3u) {
+        return;
+    }
+    const unsigned slot = SAT_AUDIO_PSG_SLOT0 + voice;
+    const uint16_t ctrl = (uint16_t)(CTRL_LOOP | (voice == 3u ? CTRL_NOISE : 0u));
+    if (level == 0u) {
+        slot_write(slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_EXECUTE));
+        return;
+    }
+    slot_write(slot, R_SA, (uint16_t)SAT_AUDIO_PSG_SQUARE);
+    slot_write(slot, R_LSA, 0u);
+    slot_write(slot, R_LEA, SAT_AUDIO_PSG_SQUARE_N);
+    slot_write(slot, R_EG1, 0x1Fu);
+    slot_write(slot, R_EG2, 0x1Fu);
+    slot_write(slot, R_TL, TL_DIRECT);
+    slot_write(slot, R_PITCH, pitch);
+    slot_write(slot, R_MIX, (uint16_t)((level & 7u) << 13));
+    slot_write(slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_ON | CTRL_KEY_EXECUTE));
+}
+
+/* --- decode-cost bench ---------------------------------------------------------- */
+
+uint32_t
+sat_audio_bench(uint32_t samples)
+{
+    if (s_mode != SAT_AUDIO_STREAMED || s_bgm.on) {
+        return 0u;
+    }
+    /* Any bytes: noise-like nibbles exercise every table row. */
+    uint32_t x = 0x12345678u;
+    for (uint32_t i = 0; i < SAT_AUDIO_FIFO_BYTES; i += 2u) {
+        x = x * 1664525u + 1013904223u;
+        MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_FIFO + i, (uint16_t)(x >> 16));
+    }
+    mb_write(MB_FIFO_R, 0u);
+    mb_write(MB_FIFO_W, 0u);
+    mb_write32(MB_LOOP_END, samples);
+    mb_write(MB_LOOP_FLAG, 0u);
+    mb_write(MB_FREE, 1u);
+    MEMORY_WRITE(16, SCSP_REGS + 0x400u, 0x0200u); /* master volume 0: the rings fill with noise */
+    if (!post(CMD_PLAY)) {
+        return 0u;
+    }
+    for (unsigned spins = 0; spins < 6000u && mb_read(MB_PLAYING) != 2u; spins++) { /* ~27 s */
+        frt_delay(1000u);
+    }
+    const uint32_t ticks = mb_read(MB_PLAYING) == 2u ?
+        (uint16_t)(mb_read(MB_END_TICKS) - mb_read(MB_PLAY_TICKS)) : 0u;
+    mb_write(MB_FREE, 0u);
+    (void)post(CMD_STOP);
+    MEMORY_WRITE(16, SCSP_REGS + 0x400u, 0x020Fu);
+    return ticks;
+}

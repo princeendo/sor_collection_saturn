@@ -1,0 +1,115 @@
+#ifndef SAT_AUDIO_H
+#define SAT_AUDIO_H
+
+/*
+ * Dual-mode SCSP audio (master plan §3.2, §4).
+ *
+ * Streamed: the 68EC000 runs scsp_drv68k (tools/audio/scsp_drv68k.py),
+ * which decodes a stereo IMA ADPCM .ADP stream (tools/pack/adp.py) into the
+ * PCM rings that slots 0/1 loop over, and switches to the loop head at
+ * 0x48000 at each loop end with no SH-2 involvement. The SH-2 streams the
+ * body from CD without blocking a frame: the CD block plays the body's
+ * sectors into its buffer, sat_audio_update moves the ready sectors into the
+ * Low WRAM prefetch ring (0x002CF000, 128 KiB) and from there into the
+ * Sound RAM FIFO (0x50000, 64 KiB). SFX.PAK's bank sits at 0x8000; SFX play
+ * on slots 2-27 and PSG voices on 28-31, keyed by the SH-2.
+ *
+ * Synthesized: the retained ym_scsp.c layout with its sequencer
+ * scsp_seq68k (§4.2); M0.3 sets the mode up, M2.3 drives it.
+ *
+ * Every mode change is a full sound reset (sat_hw_sound_start_with):
+ * SNDOFF, DSP cleared, the mode's program and regions loaded, SNDON, the
+ * 0x5351 handshake. Nothing carries over.
+ *
+ * The CD drive is shared: sat_pak_read and the switch staging reset the CD
+ * block's selector, so stop the stream (sat_audio_bgm_stop) before them.
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "sat_audio_layout.h"
+
+typedef enum {
+    SAT_AUDIO_STREAMED = 0,
+    SAT_AUDIO_SYNTHESIZED = 1,
+} sat_audio_mode_t;
+
+/* SFX.PAK (tools/pack/sfx_pak.py; big-endian):
+ *   0   "SFXP"
+ *   4   u16 version (1), u16 count (<= SAT_SFX_MAX)
+ *   8   u32 data_offset (sector-aligned), u32 data_bytes (<= 256 KiB)
+ *   16  u32 CRC-32 of the data, u32 CRC-32 of bytes 0..19 and the entries
+ *   24  entries of 16 bytes: u32 offset in the data, u32 samples,
+ *       u16 pitch (SCSP OCT/FNS word), u8 flags (bit 0 loop, bit 1 16-bit),
+ *       u8 level (DISDL 0-7), u32 loop start (samples)
+ */
+#define SAT_SFX_MAGIC   0x53465850u /* "SFXP" */
+#define SAT_SFX_MAX     128u
+#define SAT_SFX_LOOP    1u
+#define SAT_SFX_16BIT   2u
+
+typedef struct {
+    uint32_t offset;
+    uint32_t samples;
+    uint16_t pitch;
+    uint8_t flags;
+    uint8_t level;
+    uint32_t loop_start;
+} sat_sfx_entry_t;
+
+typedef struct {
+    /* the 68EC000's mailbox counters (scsp_drv68k.py MB_*) */
+    uint32_t playing;
+    uint32_t wraps;
+    uint32_t rejoins;
+    uint32_t starves;
+    uint32_t late;
+    uint32_t min_lead;
+    uint32_t pos;
+    /* SH-2 side */
+    uint32_t fifo_min;        /* least FIFO fill seen after priming (bytes) */
+    uint32_t cd_restarts;     /* CD play commands issued (one per pass) */
+    uint32_t sectors;         /* sectors moved from the CD block */
+    uint32_t max_frame_sectors;
+    uint32_t cd_errors;
+} sat_audio_status_t;
+
+typedef struct {
+    uint32_t tries;           /* SNDON handshake attempts (0: failed) */
+    uint32_t bank_crc;        /* CRC-32 of the SFX bank read back from Sound RAM */
+    uint32_t pak_crc;         /* SFX.PAK's data CRC */
+    uint32_t bank_bytes;
+} sat_audio_mode_report_t;
+
+/* Locate SFX.PAK (path as sat_pak_find takes it) for Streamed mode loads. */
+bool sat_audio_init(const char *sfx_pak_path);
+/* Full sound reset into `mode`; Streamed loads SFX.PAK's bank. */
+bool sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report);
+sat_audio_mode_t sat_audio_mode(void);
+/* CRC-32 of the SFX bank as it is in Sound RAM now. */
+uint32_t sat_audio_bank_crc(void);
+
+/*
+ * Start a .ADP stream (Streamed mode): loads its header and loop head, then
+ * primes the FIFO. `guard_changed` receives the bytes of Sound RAM
+ * 0x50000-0x5003F that changed while the loop head was copied (must be 0).
+ */
+bool sat_audio_bgm_play(const char *path, uint32_t *guard_changed);
+void sat_audio_bgm_stop(void);
+/* Once a frame: CD block -> prefetch ring -> FIFO. */
+void sat_audio_update(void);
+void sat_audio_status(sat_audio_status_t *out);
+
+/* Key SFX `id` on the next SFX slot; pan -1 left, 0 centre, 1 right. */
+bool sat_audio_sfx_play(unsigned id, int pan);
+/* PSG voice 0-2 (square) or 3 (noise): pitch is an SCSP OCT/FNS word;
+ * level 0 keys it off, 1-7 is DISDL. */
+void sat_audio_psg(unsigned voice, uint16_t pitch, unsigned level);
+
+/* Decode-cost bench (Streamed, no stream playing): the 68EC000 decodes
+ * `samples` stereo samples of the FIFO's contents flat out. Returns the
+ * timer A overflows it took (256 samples each), 0 on failure. */
+uint32_t sat_audio_bench(uint32_t samples);
+
+#endif

@@ -17,7 +17,8 @@ typedef struct {
 
 /* Read the root directory (once per boot). */
 bool sat_pak_init(void);
-/* Locate a root-directory file by ISO name ("LAUNCHER.BIN"). */
+/* Locate a file by ISO name: "LAUNCHER.BIN" in the root, or one level
+ * down as "AUDIO/S2_01.ADP" (the subdirectory's listing is cached). */
 bool sat_pak_find(const char *name, sat_pak_loc_t *loc);
 /* Read `size` bytes from `fad` into `dst`, which must hold the size
  * rounded up to whole 2,048-byte sectors. */

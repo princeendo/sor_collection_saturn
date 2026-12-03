@@ -148,7 +148,8 @@ def owned_bytes(image: bytes, f: BupFile) -> bytes:
 # --- running ---------------------------------------------------------------
 
 def run(build: Path, raw: Path, label: str, seconds: int, cart: str, cem: str | None,
-        seed_bkr: Path | None, frame_times: Sequence[float] = (), record: bool = True) -> Path:
+        seed_bkr: Path | None, frame_times: Sequence[float] = (), record: bool = True,
+        wav: bool = False) -> Path:
     if frame_times and not record:
         raise ValueError("--frame-times needs the capture (drop --no-record)")
     cue = next((build / "satiator").glob("*.cue"))
@@ -172,6 +173,10 @@ def run(build: Path, raw: Path, label: str, seconds: int, cart: str, cem: str | 
              "-video.glvsync", "0", "-video.blit_timesync", "0"]
     if record:
         args += ["-qtrecord", str(run_dir / "capture.mov")]
+    if wav:
+        # The SCSP's own rate: tools/saturn/audio_gate.py compares the capture
+        # with the host decode of the same stream (M0.3).
+        args += ["-sound.rate", "44100", "-soundrecord", str(run_dir / "capture.wav")]
     args.append(str(cue))
     (run_dir / "command.txt").write_text(" ".join(args) + "\n", encoding="utf-8")
     env = dict(os.environ, MEDNAFEN_HOME=str(run_dir))
@@ -311,6 +316,75 @@ def check_bup(d: dict[str, int], before: bytes, after: bytes, full: bool) -> lis
     return checks
 
 
+def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir: Path | None = None,
+                track: str = "S2_13.ADP") -> list[Check]:
+    """M0.3: the stream, its wraps, SFX, the mode toggle and the switch."""
+    import zlib
+
+    from tools.pack import sfx_pak
+    from tools.saturn import audio_gate
+
+    want_mb = 4 if cart == "extram4" else 0
+    pak_crc = None
+    if build is not None and (build / "cd" / "SOR2" / "SFX.PAK").exists():
+        head, _ = sfx_pak.parse((build / "cd" / "SOR2" / "SFX.PAK").read_bytes())
+        pak_crc = head["data_crc"]
+    checks: list[Check] = _common(d) + [
+        ("SOR2 launched once and returned", (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
+         f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, switches {d['switches']}"),
+        ("cartridge as configured",
+         (d["cart_id"] == 0x5C and d["cart_rw_ok"] == 1) if want_mb == 4 else d["cart_id"] not in (0x5A, 0x5C),
+         f"id 0x{d['cart_id']:02x} rw {d['cart_rw_ok']}"),
+        ("game boot: full sound reset, 0x5351 handshake", 1 <= d["audio_boot_tries"] <= 4,
+         f"tries {d['audio_boot_tries']}"),
+        ("SFX bank in Sound RAM equals SFX.PAK after every Streamed load",
+         d["audio_streamed_loads"] == 2 and d["audio_bank_mismatch"] == 0
+         and d["audio_bank_crc"] == d["audio_pak_crc"] and d["audio_bank_bytes"] > 0
+         and (pak_crc is None or d["audio_pak_crc"] == pak_crc),
+         f"loads {d['audio_streamed_loads']}, mismatches {d['audio_bank_mismatch']}, bank "
+         f"{d['audio_bank_crc']:08x}, pak {d['audio_pak_crc']:08x}"
+         + (f", file {pak_crc:08x}" if pak_crc is not None else "")),
+        ("stream started at boot and after the toggle", (d["audio_bgm_plays"], d["audio_bgm_fails"]) == (2, 0),
+         f"plays {d['audio_bgm_plays']}, fails {d['audio_bgm_fails']}"),
+        ("loop-head loads left 0x50000-0x5003F unchanged", d["audio_guard_changed"] == 0,
+         f"{d['audio_guard_changed']} bytes changed"),
+        ("three wraps before the toggle, one after", d["audio_wraps_before_toggle"] >= 3 and d["audio_wraps"] >= 1,
+         f"before {d['audio_wraps_before_toggle']}, after {d['audio_wraps']}, total {d['audio_wraps_total']}"),
+        ("no FIFO starve, no late ring write, no CD error",
+         (d["audio_starves"], d["audio_late"], d["audio_cd_errors"]) == (0, 0, 0),
+         f"starves {d['audio_starves']}, late {d['audio_late']}, cd errors {d['audio_cd_errors']}, "
+         f"least lead {d['audio_min_lead']} samples, least FIFO {d['audio_fifo_min']} B"),
+        ("Streamed -> Synthesized -> Streamed with the handshake each time",
+         d["audio_toggles"] == 2 and d["audio_toggle_fails"] == 0 and 1 <= d["audio_toggle_tries_max"] <= 4
+         and d["audio_synth_entries"] == 1,
+         f"toggles {d['audio_toggles']}, fails {d['audio_toggle_fails']}, tries max "
+         f"{d['audio_toggle_tries_max']}, synth {d['audio_synth_entries']}"),
+        ("stereo SFX keyed (left and right)", d["audio_sfx_played"] >= 4, f"{d['audio_sfx_played']}"),
+        ("switch time recorded, both directions",
+         d["stage_vblanks_to_game"] > 0 and d["stage_vblanks_to_launcher"] > 0,
+         f"to game {d['stage_vblanks_to_game']} VBlanks, to launcher {d['stage_vblanks_to_launcher']}"),
+    ]
+    wav = run_dir / "capture.wav" if run_dir is not None else None
+    stream = build / "cd" / "AUDIO" / track if build is not None else None
+    if wav is None or not wav.exists() or stream is None or not stream.exists():
+        checks.append(("capture seamless across the wraps", False, "no capture.wav or stream"))
+        return checks
+    res = audio_gate.check(wav, stream, [3, 1])
+    (run_dir / "audio.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+    for i, play in enumerate(res["plays"]):
+        for s in play["seams"]:
+            detail = "; ".join(
+                f"{ch[0].upper()} dtau {s[ch]['tau_after'] - s[ch]['tau_before']:+.2f} step "
+                f"{s[ch]['step_at_seam']}/{s[ch]['max_step_around']}" if isinstance(s[ch], dict) else s[ch]
+                for ch in ("left", "right"))
+            checks.append((f"play {i + 1} {s['kind']} {s['index']} seamless", s["seamless"], detail))
+        checks.append((f"play {i + 1} matches the host decode",
+                       max(play["left_resid_db"], play["right_resid_db"]) < -40,
+                       f"residual L {play['left_resid_db']:.1f} dB, R {play['right_resid_db']:.1f} dB, "
+                       f"gain {play['left_gain']:.4f}"))
+    return checks
+
+
 FLOWS: dict[str, Callable[..., list[Check]]] = {"switch": check_switch, "fault": check_fault}
 
 
@@ -329,13 +403,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="also keep frame-<t>.png at these capture seconds")
     r.add_argument("--no-record", action="store_true",
                    help="no -qtrecord capture and no report.png")
-    r.add_argument("--flow", choices=("switch", "fault", "bup-foreign", "bup-full", "none"), default="none")
+    r.add_argument("--wav", action="store_true",
+                   help="also record the sound output (-soundrecord capture.wav, 44.1 kHz)")
+    r.add_argument("--flow", choices=("switch", "fault", "audio", "bup-foreign", "bup-full", "none"),
+                   default="none")
+    r.add_argument("--track", default="S2_13.ADP")
     dg = sub.add_parser("diag")
     dg.add_argument("run_dir", type=Path)
     ck = sub.add_parser("check")
     ck.add_argument("run_dir", type=Path)
-    ck.add_argument("--flow", choices=("switch", "fault", "bup-foreign", "bup-full"), required=True)
+    ck.add_argument("--flow", choices=("switch", "fault", "audio", "bup-foreign", "bup-full"), required=True)
     ck.add_argument("--cart", choices=("none", "extram4"), default="none")
+    ck.add_argument("--build", type=Path, help="the build the run used (audio flow)")
+    ck.add_argument("--track", default="S2_13.ADP")
     bp = sub.add_parser("bup")
     bp.add_argument("bkr", type=Path)
     args = parser.parse_args(argv)
@@ -354,7 +434,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_dir = args.run_dir
     else:
         run_dir = run(args.build, args.raw, args.label, args.seconds, args.cart,
-                      args.cem or None, args.seed_bkr, args.frame_times, not args.no_record)
+                      args.cem or None, args.seed_bkr, args.frame_times, not args.no_record, args.wav)
         print(run_dir)
     d, bkr = run_evidence(run_dir)
     (run_dir / "diag.json").write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
@@ -364,6 +444,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.flow.startswith("bup-"):
         before = (run_dir / "bkr-before.bkr").read_bytes()
         checks = check_bup(d, before, bkr, full=args.flow == "bup-full")
+    elif args.flow == "audio":
+        checks = check_audio(d, args.cart, args.build, run_dir, args.track)
     else:
         checks = FLOWS[args.flow](d, args.cart)
     ok = True

@@ -79,6 +79,37 @@ typedef struct {
     uint32_t bup_highest_stage;   /* sat_save_t.highest_stage of the test slot after the last load */
     uint32_t verdict;             /* launcher's final check: SAT_DIAG_PASS / FAIL bits */
     uint32_t verdict_tick;
+    /* M0.3 audio (stub games; sat_audio.h) */
+    uint32_t stage_vblanks_to_game;     /* switch time, launcher -> game staging + check (last) */
+    uint32_t stage_vblanks_to_launcher; /* game -> launcher (last) */
+    uint32_t audio_boot_tries;    /* handshake tries of the last game-boot mode set (0: failed) */
+    uint32_t audio_streamed_loads;
+    uint32_t audio_bank_mismatch; /* Streamed loads whose Sound RAM bank CRC != SFX.PAK's */
+    uint32_t audio_bank_crc;      /* last load */
+    uint32_t audio_pak_crc;
+    uint32_t audio_bank_bytes;
+    uint32_t audio_bgm_plays;
+    uint32_t audio_bgm_fails;
+    uint32_t audio_guard_changed; /* bytes of 0x50000-0x5003F changed by loop-head loads (sum) */
+    uint32_t audio_wraps;         /* loop ends reached, last play */
+    uint32_t audio_rejoins;
+    uint32_t audio_wraps_total;
+    uint32_t audio_starves;       /* all plays */
+    uint32_t audio_late;
+    uint32_t audio_min_lead;      /* samples, least over plays (0x7FFF: none) */
+    uint32_t audio_fifo_min;      /* bytes, least over plays */
+    uint32_t audio_cd_restarts;
+    uint32_t audio_cd_errors;
+    uint32_t audio_max_frame_sectors;
+    uint32_t audio_toggles;       /* Y: mode changes */
+    uint32_t audio_toggle_fails;  /* mode changes without the 0x5351 handshake */
+    uint32_t audio_toggle_tries_max;
+    uint32_t audio_synth_entries;
+    uint32_t audio_wraps_before_toggle;
+    uint32_t audio_sfx_played;
+    uint32_t audio_bench_ticks;   /* timer A overflows (256 samples) for audio_bench_samples */
+    uint32_t audio_bench_samples;
+    uint32_t audio_frames;        /* SOR2 frames with the stream on */
     /* sat_diag fields end */
 } sat_diag_t;
 

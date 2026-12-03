@@ -50,6 +50,7 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
         ("tests/c/test_native.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_hwcost_format.c", ("saturn/hwcost/rows.c",)),
         ("tests/c/test_sampler_index.c", ()),
+        ("tests/c/test_sat_audio_layout.c", ()),
 
         ("tests/c/test_card_text.c", ("saturn/card/card_text.c",)),
         ("tests/c/test_card_write.c", ("saturn/card/card_write.c", "saturn/card/card_text.c")),
@@ -72,6 +73,7 @@ def test_mdrt_c_unit_suites_compile_and_pass(
         "-O2",
         f"-I{MDRT_DIR}",
         f"-I{REPO_ROOT / 'src' / 'audio'}",
+        f"-I{REPO_ROOT / 'src' / 'common'}",
         str(REPO_ROOT / test_rel),
         *(str(REPO_ROOT / src) for src in srcs),
         "-o",

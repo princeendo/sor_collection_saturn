@@ -36,6 +36,17 @@ void sat_hw_init(sat_hw_info_t *info, const uint8_t *prog, size_t prog_size);
 
 /* Full sound reset with another program (§3.2 mode change). Pauses INTBACK. */
 uint32_t sat_hw_sound_start(const uint8_t *prog, size_t prog_size);
+/*
+ * The same reset with a loader: SNDOFF, slots silent, DSP MPRO cleared,
+ * then `load` writes the mode's vectors, program and Sound RAM regions
+ * (68EC000 held), then SNDON and the 0x5351 handshake, up to
+ * SAT_SOUND_START_TRIES times. Returns the tries it took, 0 if none.
+ */
+typedef void (*sat_hw_sound_loader_t)(void *ctx);
+uint32_t sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx);
+/* Vectors (SSP 0x0F00, entry SAT_SOUND_ORIGIN, others to the last word)
+ * and a program at SAT_SOUND_ORIGIN; for loaders. */
+void sat_hw_sound_load_program(const uint8_t *prog, size_t prog_size);
 
 /* §3.1 steps 3-4: INTBACK off, SNDOFF, slots silent, SSHOFF, every CPU and
  * SCU interrupt masked, BIOS SCU vectors unwrapped. Does not return to a

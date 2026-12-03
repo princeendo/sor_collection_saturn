@@ -5,6 +5,8 @@ include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 
 COMMON_SRCS := sat_crc32.c sat_hw.c sat_video.c sat_pad.c sat_pak.c sat_bup.c \
 	sat_exec.c sat_heap.c exec_switch.sx
+# Games: dual-mode audio (M0.3); ym_scsp.c is the Synthesized backend (§4.2).
+GAME_SRCS := sat_audio.c ym_scsp.c
 
 ifeq ($(TARGET),launcher)
 SH_PROGRAM := LAUNCHER
@@ -12,15 +14,15 @@ SH_SRCS := launcher_main.c $(COMMON_SRCS)
 IP_TITLE := SOR COLLECTION M0
 else ifeq ($(TARGET),sor1)
 SH_PROGRAM := SOR1
-SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(COMMON_SRCS)
+SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=1
 else ifeq ($(TARGET),sor2)
 SH_PROGRAM := SOR2
-SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(COMMON_SRCS)
+SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=2
 else ifeq ($(TARGET),sor3)
 SH_PROGRAM := SOR3
-SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(COMMON_SRCS)
+SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=3
 else
 $(error TARGET is launcher, sor1, sor2 or sor3)

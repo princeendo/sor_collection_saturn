@@ -1,0 +1,4 @@
+# M0.3 decode-cost bench: launch SOR1 and stay (each game benches at boot).
+60:-          # shelf settles
+2:A           # launch SOR1
+600:-

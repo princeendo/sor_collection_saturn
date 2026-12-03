@@ -1,0 +1,23 @@
+{
+ "sor2": {
+  "rom": "streets-of-rage-2-usa.md",
+  "region": "ntsc-u",
+  "route": "300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S 200:- 4:S",
+  "inject_frame": 2200,
+  "note": "The route reaches Stage 1 and pauses it (frame 2061); the pause silences the music and the game requests no sound, so the injected request plays alone. Request $01xx starts music (EXP-0049). Titles and composer credits for the Sound Room come with M1.3. Request $010C loops in the register log but keys no note: not music (M0.3 survey).",
+  "tracks": [
+   {
+    "name": "S2_0B",
+    "request": "0x010B",
+    "frames": 3000,
+    "note": "5.6 s loop after an 8.0 s intro"
+   },
+   {
+    "name": "S2_13",
+    "request": "0x0113",
+    "frames": 9000,
+    "note": "M0.3 gate track: 29.9 s loop after a 30.0 s intro"
+   }
+  ]
+ }
+}

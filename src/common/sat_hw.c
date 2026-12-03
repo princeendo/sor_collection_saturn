@@ -108,14 +108,37 @@ scsp_silence(void)
  *   move.w #$5351,($0F06).w ; bra.s * */
 static const uint8_t k_idle68k[] = { 0x31, 0xFC, 0x53, 0x51, 0x0F, 0x06, 0x60, 0xFE };
 
-uint32_t
-sat_hw_sound_start(const uint8_t *prog, size_t prog_size)
+typedef struct {
+    const uint8_t *prog;
+    size_t size;
+} prog_load_t;
+
+/* Vectors (SSP 0x0F00, entry SAT_SOUND_ORIGIN, the rest to the program's
+ * last word) and the program. */
+void
+sat_hw_sound_load_program(const uint8_t *prog, size_t prog_size)
 {
-    if (prog == NULL || prog_size < 2u) {
-        prog = k_idle68k;
-        prog_size = sizeof(k_idle68k);
-    }
     const uint32_t halt = SAT_SOUND_ORIGIN + (uint32_t)((prog_size - 2u) & ~1u);
+    for (unsigned v = 0; v < 256u; v++) {
+        const uint32_t to = v == 0u ? 0x00000F00u : v == 1u ? SAT_SOUND_ORIGIN : halt;
+        MEMORY_WRITE(16, SOUND_RAM + 4u * v, (uint16_t)(to >> 16));
+        MEMORY_WRITE(16, SOUND_RAM + 4u * v + 2u, (uint16_t)to);
+    }
+    for (size_t i = 0; i + 1u < prog_size; i += 2u) {
+        MEMORY_WRITE(16, SOUND_RAM + SAT_SOUND_ORIGIN + i, (uint16_t)((prog[i] << 8) | prog[i + 1u]));
+    }
+}
+
+static void
+load_prog(void *ctx)
+{
+    const prog_load_t *const p = ctx;
+    sat_hw_sound_load_program(p->prog, p->size);
+}
+
+uint32_t
+sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx)
+{
     const uint32_t was_paused = s_intback_paused;
     intback_quiesce();
     uint32_t tries_done = 0u;
@@ -127,15 +150,7 @@ sat_hw_sound_start(const uint8_t *prog, size_t prog_size)
         for (unsigned i = 0; i < SCSP_DSP_MPRO_WORDS; i++) {
             MEMORY_WRITE(16, SCSP_REGS + SCSP_DSP_MPRO + 2u * i, 0u);
         }
-        for (unsigned v = 0; v < 256u; v++) {
-            const uint32_t to = v == 0u ? 0x00000F00u : v == 1u ? SAT_SOUND_ORIGIN : halt;
-            MEMORY_WRITE(16, SOUND_RAM + 4u * v, (uint16_t)(to >> 16));
-            MEMORY_WRITE(16, SOUND_RAM + 4u * v + 2u, (uint16_t)to);
-        }
-        for (size_t i = 0; i + 1u < prog_size; i += 2u) {
-            MEMORY_WRITE(16, SOUND_RAM + SAT_SOUND_ORIGIN + i,
-                (uint16_t)((prog[i] << 8) | prog[i + 1u]));
-        }
+        load(ctx);
         MEMORY_WRITE(16, SOUND_RAM + SAT_SOUND_STATUS, 0u);
         MEMORY_WRITE(16, SCSP_REGS + SCSP_MASTER, 0x020Fu); /* 4 Mbit, master volume 15 */
         smpc_smc_sndon_call();
@@ -152,6 +167,17 @@ sat_hw_sound_start(const uint8_t *prog, size_t prog_size)
     }
     s_intback_paused = was_paused;
     return tries_done;
+}
+
+uint32_t
+sat_hw_sound_start(const uint8_t *prog, size_t prog_size)
+{
+    if (prog == NULL || prog_size < 2u) {
+        prog = k_idle68k;
+        prog_size = sizeof(k_idle68k);
+    }
+    prog_load_t p = { prog, prog_size };
+    return sat_hw_sound_start_with(load_prog, &p);
 }
 
 void

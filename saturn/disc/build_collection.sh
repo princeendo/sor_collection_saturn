@@ -17,6 +17,15 @@
 #   EXTRA_CFLAGS_ALL=... extra compiler flags for every executable (experiments)
 #   LINK_LAYOUT=yaul     link with the pinned yaul.x instead of sor.x: the
 #                        game BINs then carry .bss and fail the 400 KiB cap
+#   AUDIO_DIR=DIR        put DIR/AUDIO/*.ADP and DIR/SOR2/SFX.PAK on the disc
+#                        (tools/pack/render_bgm_streams.py, tools/pack/sfx_pak.py;
+#                        untracked, from the user's ROM). Without it the games
+#                        run Streamed mode with no stream and no SFX bank.
+#   AUDIO_TRACK=NAME     the .ADP SOR2.BIN streams (default S2_00.ADP)
+#   AUDIO_BENCH=n        each game first decodes n samples flat out and
+#                        records the 68EC000's time (M0.3 decode cost)
+#   AUDIO_FAULT_HEAD=1   loop-head loads overrun into the FIFO (negative test
+#                        of the 0x50000-0x5003F guard)
 #
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).
@@ -34,10 +43,23 @@ printf 'Build directory: %s\n' "$output_dir" >&2
 
 gen_dir="$output_dir/gen"
 mkdir -p "$gen_dir"
+mkdir -p "$output_dir/audio"
+if [ -n "${AUDIO_DIR-}" ]; then
+    for dir in AUDIO SOR1 SOR2 SOR3; do
+        for f in "$AUDIO_DIR/$dir"/*.ADP "$AUDIO_DIR/$dir"/*.PAK; do
+            [ -f "$f" ] || continue
+            mkdir -p "$output_dir/audio/$dir"
+            cp "$f" "$output_dir/audio/$dir/"
+        done
+    done
+fi
 if [ -n "${PAD_SCRIPT-}" ]; then
     "$repo_dir/invenv.sh" python -m tools.saturn.pad_script "$PAD_SCRIPT" "$gen_dir/sat_pad_script.inc"
     cp "$PAD_SCRIPT" "$output_dir/input.pad"
 fi
+
+# Editions present in local/inputs/ for MANIFEST.BIN (graceful: none is fine).
+"$repo_dir/invenv.sh" python -m tools.pack.rom_catalog --json "$gen_dir/rom-catalog.json" >&2
 
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
@@ -52,9 +74,13 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env FAULT_LAUNCHER="${FAULT_LAUNCHER-}" --env FAULT_GAME="${FAULT_GAME-}" \
     --env BUP_SEED="${BUP_SEED-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
+    --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
+    --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" \
     "$sdk_image" /bin/sh -ec '
         mkdir -p /work/src && cd /work/src
-        cp /src/common/*.c /src/common/*.h /disc/Makefile /disc/footprint.x /disc/sor.x .
+        cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .
+        cp /src/audio/ym_scsp.c /src/audio/ym_scsp.h /src/audio/scsp_seq68k.inc .
+        printf "#define SAT_AUDIO_TRACK \"AUDIO/%s\"\n" "$AUDIO_TRACK" > sat_audio_track.h
         # The pinned specs with the link script swapped (sor.x header).
         sed "s|-T ldscripts/yaul.x|-T /work/src/sor.x|" \
             "$(find "$YAUL_INSTALL_ROOT" -name yaul.specs | head -n 1)" > sor.specs
@@ -79,6 +105,8 @@ docker run --rm --platform=linux/amd64 --network=none \
                     program=LAUNCHER ;;
                 *)
                     [ -z "$FAULT_GAME" ] || flags="$flags -DSAT_EXEC_FAULT_CRC=$FAULT_GAME"
+                    [ -z "$AUDIO_BENCH" ] || flags="$flags -DSAT_AUDIO_BENCH=$AUDIO_BENCH"
+                    [ -z "$AUDIO_FAULT_HEAD" ] || flags="$flags -DSAT_AUDIO_FAULT_HEAD_OVERRUN"
                     if [ "$target" = sor2 ] && [ -n "$FOOTPRINT_OVERFLOW" ]; then
                         flags="$flags -DSOR_FOOTPRINT_OVERFLOW_TEST=$FOOTPRINT_OVERFLOW"
                     fi
@@ -94,11 +122,13 @@ docker run --rm --platform=linux/amd64 --network=none \
             fi
         done
         mkdir -p /work/cd
+        cp -R /work/audio/. /work/cd/
         for program in SOR1 SOR2 SOR3 LAUNCHER; do
             cp /work/obj/$(echo $program | tr A-Z a-z)/$program.bin /work/cd/$program.BIN
         done
         python3 -I /tools_disc/manifest.py /work/cd/MANIFEST.BIN \
-            /work/cd/LAUNCHER.BIN /work/cd/SOR1.BIN /work/cd/SOR2.BIN /work/cd/SOR3.BIN
+            /work/cd/LAUNCHER.BIN /work/cd/SOR1.BIN /work/cd/SOR2.BIN /work/cd/SOR3.BIN \
+            --root /work/cd --catalog /work/gen/rom-catalog.json
         make --no-print-directory NOCOLOR=1 TARGET=launcher SH_BUILD_DIR=/work/obj/launcher \
             LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$launcher_flags" IMAGE_DIRECTORY=/work/cd IMAGE_1ST_READ_BIN=1ST_READ.BIN \
             SH_PROGRAM=LAUNCHER build >/dev/null

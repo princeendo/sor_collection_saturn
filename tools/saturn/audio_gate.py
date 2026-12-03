@@ -1,0 +1,196 @@
+"""Check a Mednafen sound capture of `.ADP` playback against the host decode.
+
+The seamless criterion (master plan §8): the captured WAV, aligned to the
+host render of the same stream, shows no dropped or repeated samples across
+a wrap and no step at the seam larger than the largest step in the 100 ms on
+either side. Every seam is checked: each loop end (body -> loop head) and
+each rejoin (loop head -> body).
+
+Model: slots 0/1 play the decoded stream (`adp.playback`) at
+SLOT_STEP = 1,486 / 2,048 stream samples per 44.1 kHz output sample with
+linear interpolation, so capture[n] ~ gain * stream((n - tau) * SLOT_STEP).
+For each play, tau and the gain are fitted per channel on a window after the
+stream starts. At each seam, tau is fitted again just before and just after
+it: a dropped or repeated stream sample moves it by 1 / SLOT_STEP output
+samples. Pure Python; it reads only windows around the seams.
+
+    python -m tools.saturn.audio_gate CAPTURE.wav STREAM.ADP --plays 2 --wraps 3 1
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import struct
+import sys
+import wave
+from collections.abc import Sequence
+from pathlib import Path
+
+from tools.pack import adp
+
+RATE = 44100
+SLOT_STEP = 1486 / 2048
+ENV_BLOCK = 441  # 10 ms
+WIN = RATE // 10  # 100 ms
+FIT = 3000  # output samples fitted per window
+SEAM_GUARD = 3  # output samples either side of a seam that count as "at" it
+MAX_DTAU = 0.25  # output samples
+SILENCE = 0.4  # seconds of zero output before a play
+
+
+def read_wav(path: Path) -> tuple[list[int], list[int]]:
+    with wave.open(str(path)) as w:
+        if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, RATE):
+            raise ValueError(f"{path}: want 16-bit stereo at {RATE} Hz")
+        raw = w.readframes(w.getnframes())
+    pcm = struct.unpack(f"<{len(raw) // 2}h", raw)
+    return list(pcm[0::2]), list(pcm[1::2])
+
+
+def model(ch: Sequence[int], n: float, tau: float) -> float:
+    p = (n - tau) * SLOT_STEP
+    k = math.floor(p)
+    if k < 0 or k + 1 >= len(ch):
+        return 0.0
+    return ch[k] + (ch[k + 1] - ch[k]) * (p - k)
+
+
+def fit(ref: Sequence[int], cap: Sequence[int], tau: float, n0: int, n: int) -> tuple[float, float]:
+    """Gain and residual / signal energy over cap[n0:n0+n]."""
+    ms = [model(ref, i, tau) for i in range(n0, n0 + n)]
+    ys = cap[n0:n0 + n]
+    den = sum(m * m for m in ms)
+    g = sum(m * y for m, y in zip(ms, ys)) / den if den else 0.0
+    sig = sum(y * y for y in ys)
+    err = sum((y - g * m) ** 2 for m, y in zip(ms, ys))
+    return g, (err / sig if sig else 1.0)
+
+
+def best_tau(ref: Sequence[int], cap: Sequence[int], tau0: float, n0: int, n: int,
+             span: float, res: float) -> tuple[float, float, float]:
+    best = None
+    k = int(span / res)
+    for i in range(-k, k + 1):
+        tau = tau0 + i * res
+        g, r = fit(ref, cap, tau, n0, n)
+        if best is None or r < best[2]:
+            best = (tau, g, r)
+    assert best is not None
+    return best
+
+
+def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
+    """Output sample where a play starts: the first sound after at least
+    SILENCE s of exact zeros (the rings are zeroed before a play), refined
+    by envelope correlation within +-1 s."""
+    zeros = 0
+    onset = None
+    for i in range(start, len(cap)):
+        if cap[i] == 0:
+            zeros += 1
+        else:
+            if zeros >= SILENCE * RATE:
+                onset = i
+                break
+            zeros = 0
+    if onset is None:
+        raise ValueError("no play found after silence")
+    ref_first = next(i for i, v in enumerate(ref) if v != 0)
+    return int(onset - ref_first / SLOT_STEP)
+
+
+def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int) -> dict:
+    hdr, _, _ = adp.parse(blob)
+    left, right = adp.playback(blob, wraps)
+    loop = hdr.loop_end - hdr.loop_start
+    out: dict = {"start": start, "seams": []}
+    taus = {}
+    for name, ref, cap in (("left", left, cl), ("right", right, cr)):
+        n0 = start + int(2 * RATE)
+        tau, _, _ = best_tau(ref, cap, start, n0, 600, 400, 1.0)
+        tau, g, r = best_tau(ref, cap, tau, n0, FIT, 1.0, 0.02)
+        taus[name] = (tau, g)
+        out[f"{name}_tau"] = tau
+        out[f"{name}_gain"] = g
+        out[f"{name}_resid_db"] = 10 * math.log10(r) if r > 0 else -999.0
+    seams = []
+    for j in range(wraps):
+        wrap = hdr.loop_end + j * loop
+        seams += [("wrap", j + 1, wrap), ("rejoin", j + 1, wrap + hdr.loop_head_bytes)]
+    for kind, j, s in seams:
+        row: dict = {"kind": kind, "index": j, "stream_sample": s}
+        ok = True
+        for name, ref, cap in (("left", left, cl), ("right", right, cr)):
+            tau, g = taus[name]
+            ns = tau + s / SLOT_STEP
+            c = round(ns)
+            if c + WIN + 10 >= len(cap):
+                row[name] = "capture ends before the seam"
+                ok = False
+                continue
+            tb, _, rb = best_tau(ref, cap, tau, c - WIN, WIN - 50, 0.6, 0.02)
+            ta, _, ra = best_tau(ref, cap, tau, c + 50, WIN - 50, 0.6, 0.02)
+            near = [abs(cap[i] - cap[i - 1]) for i in range(c - SEAM_GUARD, c + SEAM_GUARD + 1)]
+            around = [abs(cap[i] - cap[i - 1]) for i in range(c - WIN, c - SEAM_GUARD)] + \
+                     [abs(cap[i] - cap[i - 1]) for i in range(c + SEAM_GUARD + 1, c + WIN)]
+            r = {"tau_before": round(tb - tau, 3), "tau_after": round(ta - tau, 3),
+                 "resid_db_before": round(10 * math.log10(rb), 1) if rb > 0 else -999,
+                 "resid_db_after": round(10 * math.log10(ra), 1) if ra > 0 else -999,
+                 "step_at_seam": max(near), "max_step_around": max(around)}
+            r["no_drop_or_repeat"] = abs(ta - tb) < MAX_DTAU and r["resid_db_after"] <= r["resid_db_before"] + 6
+            r["no_step"] = r["step_at_seam"] <= r["max_step_around"]
+            ok &= r["no_drop_or_repeat"] and r["no_step"]
+            row[name] = r
+        row["seamless"] = ok
+        out["seams"].append(row)
+    out["seamless"] = all(r["seamless"] for r in out["seams"])
+    return out
+
+
+def check(capture: Path, stream: Path, wraps: Sequence[int], search_from: float = 5.0) -> dict:
+    cl, cr = read_wav(capture)
+    blob = stream.read_bytes()
+    plays = []
+    at = int(search_from * RATE)  # past the BIOS start-up sound
+    ref_l, _ = adp.playback(blob, 0)
+    for w in wraps:
+        start = find_play(cl, ref_l, at)
+        res = check_play(cl, cr, blob, start, w)
+        plays.append(res)
+        hdr = adp.AdpHeader.unpack(blob)
+        # Search on from just after this play's last checked seam (its last
+        # rejoin): the next play may start any time after it.
+        last = hdr.loop_end + (w - 1) * (hdr.loop_end - hdr.loop_start) + hdr.loop_head_bytes
+        at = start + int(last / SLOT_STEP) + WIN
+    return {"capture": str(capture), "stream": str(stream), "plays": plays,
+            "seamless": all(p["seamless"] for p in plays)}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("capture", type=Path)
+    ap.add_argument("stream", type=Path)
+    ap.add_argument("--wraps", type=int, nargs="+", required=True,
+                    help="wraps to check in each play, in order")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--search-from", type=float, default=5.0, help="seconds into the capture")
+    args = ap.parse_args(argv)
+    res = check(args.capture, args.stream, args.wraps, args.search_from)
+    text = json.dumps(res, indent=1)
+    if args.out:
+        args.out.write_text(text + "\n")
+    for i, p in enumerate(res["plays"]):
+        print(f"play {i + 1}: start {p['start']}, left resid {p['left_resid_db']:.1f} dB "
+              f"gain {p['left_gain']:.4f}, right resid {p['right_resid_db']:.1f} dB")
+        for s in p["seams"]:
+            print(f"  {s['kind']:6} {s['index']}: {'SEAMLESS' if s['seamless'] else 'FAIL'}  "
+                  f"L {s['left'] if isinstance(s['left'], str) else (s['left']['tau_before'], s['left']['tau_after'], s['left']['step_at_seam'], s['left']['max_step_around'])}  "
+                  f"R {s['right'] if isinstance(s['right'], str) else (s['right']['tau_before'], s['right']['tau_after'], s['right']['step_at_seam'], s['right']['max_step_around'])}")
+    print("AUDIO " + ("PASS" if res["seamless"] else "FAIL"))
+    return 0 if res["seamless"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

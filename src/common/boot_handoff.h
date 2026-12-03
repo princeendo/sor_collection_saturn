@@ -16,6 +16,8 @@
 /* Low WRAM map (§3.2). Physical addresses; OR 0x20000000 for cache-through. */
 #define SAT_LOW_STAGE_ADDR    0x00250000UL /* stage-pack region, staging of the next image */
 #define SAT_LOW_STAGE_SIZE    (508UL * 1024UL)
+#define SAT_LOW_STREAM_ADDR   0x002CF000UL /* CD ADPCM stream prefetch ring (§3.2) */
+#define SAT_LOW_STREAM_SIZE   (128UL * 1024UL)
 #define SAT_LOW_BUP_LIB_ADDR  0x002EF000UL /* BIOS Backup RAM library area (§6.3) */
 #define SAT_LOW_BUP_LIB_SIZE  (16UL * 1024UL)
 #define SAT_LOW_BUP_WORK_ADDR 0x002F3000UL /* BIOS Backup RAM work area */

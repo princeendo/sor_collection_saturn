@@ -19,8 +19,10 @@ def test_manifest_round_trip_and_layout() -> None:
     files = [("SOR2.BIN", b"\x01" * 100), ("LAUNCHER.BIN", b"\x02" * 37)]
     blob = manifest.build(files)
     assert blob[:4] == b"SJMF"
-    assert struct.unpack_from(">HH", blob, 4) == (1, 2)
-    assert len(blob) == 8 + 2 * 24 + 4  # sat_manifest.h: 24-byte entries + CRC
+    assert struct.unpack_from(">HH", blob, 4) == (2, 2)
+    # sat_manifest.h: 24-byte entries + CRC, then the (empty) M0.3 extension.
+    assert len(blob) == 8 + 2 * 24 + 4 + 12 + 4
+    assert manifest.parse_extension(blob) == {"editions": [], "files": [], "tracks": []}
     entries = manifest.parse(blob)
     assert [e["name"] for e in entries] == ["LAUNCHER.BIN", "SOR2.BIN"]  # by target
     assert entries[1] == {"name": "SOR2.BIN", "target": 2, "size": 100,
@@ -45,6 +47,27 @@ def test_manifest_crc_is_checked() -> None:
         manifest.parse(bytes(blob))
 
 
+def test_manifest_extension_lists_packs_tracks_and_editions() -> None:
+    from tools.pack import adp
+    pcm = [int(1000 * (i % 50)) for i in range(40_000)]
+    hb = adp.loop_head_bytes(500)
+    stream, hdr = adp.build(pcm[:36_000], pcm[:36_000], adp.RATE, (500, 36_000),
+                            (pcm[:hb], pcm[:hb]))
+    packs = [("SOR2/SFX.PAK", b"\x05" * 300), ("AUDIO/S2_13.ADP", stream)]
+    blob = manifest.build([("LAUNCHER.BIN", b"x")], packs, [(2, 2, True, 0x4A314EDB), (3, 2, False, 1)])
+    ext = manifest.parse_extension(blob)
+    assert [f["path"] for f in ext["files"]] == ["AUDIO/S2_13.ADP", "SOR2/SFX.PAK"]
+    assert ext["files"][1] == {"path": "SOR2/SFX.PAK", "size": 300, "crc32": zlib.crc32(b"\x05" * 300)}
+    assert ext["tracks"] == [{"game": 2, "number": 0x13, "file": 0, "loop_start": 500,
+                              "loop_end": 36_000, "total": 36_000, "loop": True}]
+    assert ext["editions"][0] == {"id": 2, "game": 2, "present": True, "sha256_4": 0x4A314EDB}
+    assert manifest.parse(blob)[0]["name"] == "LAUNCHER.BIN"  # the launcher's view is unchanged
+    bad = bytearray(blob)
+    bad[-10] ^= 1
+    with pytest.raises(ValueError):
+        manifest.parse_extension(bytes(bad))
+
+
 def test_manifest_entry_size_matches_c_header() -> None:
     text = (REPO_ROOT / "src" / "common" / "sat_manifest.h").read_text(encoding="utf-8")
     assert "sizeof(sat_manifest_entry_t) == 24" in text
@@ -53,7 +76,9 @@ def test_manifest_entry_size_matches_c_header() -> None:
 
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
-    assert fields[0] == "magic" and fields[-1] == "verdict_tick"
+    assert fields[0] == "magic" and fields[-1] == "audio_frames"
+    # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00): keep 1 KiB for it.
+    assert 4 * len(fields) <= 0xE00 - 0x400
     assert len(fields) == len(set(fields))
     text = (REPO_ROOT / "src" / "common" / "sat_diag.h").read_text(encoding="utf-8")
     body = text.split("sat_diag fields begin")[1].split("sat_diag fields end")[0]
