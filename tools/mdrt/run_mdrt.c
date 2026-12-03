@@ -21,6 +21,7 @@ extern const uint8_t m68k_aot_timing;
 /* The second game's native routines (src/native/sor2, EXP-0043). */
 #include "../../src/native/sor2/sor2.h"
 #ifdef MDRT_STEP_HIST
+extern bool mdrt_step_hist_on;
 extern uint32_t mdrt_step_hist[3][0x200000];
 #endif
 #endif
@@ -905,6 +906,26 @@ main(int argc, char **argv)
                 const char *from = getenv("MDRT_STEP_HIST_FROM");
                 if (from != NULL && frame == (unsigned)strtoul(from, NULL, 10)) {
                     memset(mdrt_step_hist, 0, sizeof(mdrt_step_hist));
+                }
+                /* EXP-0100: MDRT_STEP_HIST_FRAMES names a file of frame
+                 * numbers (ascending, one a line); only those frames count. */
+                static FILE *hist_frames;
+                static unsigned hist_next;
+                static bool hist_frames_open;
+                if (!hist_frames_open) {
+                    hist_frames_open = true;
+                    const char *path = getenv("MDRT_STEP_HIST_FRAMES");
+                    hist_frames = path != NULL ? fopen(path, "r") : NULL;
+                    if (hist_frames != NULL && fscanf(hist_frames, "%u", &hist_next) != 1) {
+                        hist_next = UINT32_MAX;
+                    }
+                }
+                if (hist_frames != NULL) {
+                    /* frame counts from 1 here, as the bench's frame records */
+                    mdrt_step_hist_on = frame == hist_next;
+                    if (mdrt_step_hist_on && fscanf(hist_frames, "%u", &hist_next) != 1) {
+                        hist_next = UINT32_MAX;
+                    }
                 }
             }
 #endif

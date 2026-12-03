@@ -1237,6 +1237,7 @@ AOT_HELPER uint32_t aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t cal
     cpu->aot_insn_index = 0u; /* the interpreter's bus requests see none */
 #endif
     cpu->native_calls_total++;
+    cpu->native_call_cyc = call_cyc; /* EXP-0100: nat_body_budget */
     /*
      * As exec_one around the call: io_cycles holds the bus time the routine
      * moves forward (nat_spend, wait states, halts), charged after it with

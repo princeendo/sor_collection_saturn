@@ -399,6 +399,8 @@ static void candidate_fault(const uint8_t *rom, uint32_t rom_size, const replay_
 
 static const m68k_native_entry_t *g_native;  /* the entry of the current capture */
 static uint64_t g_native_cycles;             /* its estimate, call and RTS excluded */
+/* REPLAY_RUN_CYCLES (EXP-0100): the run's end after the call, unlimited by default. */
+static uint64_t replay_run_cycles = UINT64_MAX / 2u;
 static size_t g_handed_off;                  /* captures where it ran 68000 code (m68k_call) */
 static size_t g_declined;                    /* captures where it handed itself back */
 static size_t g_handoffs;                    /* captures where it handed the rest off (EXP-0060) */
@@ -435,6 +437,12 @@ static void candidate_native(const uint8_t *rom, uint32_t rom_size, const replay
      * (nat_spend). It may hand itself back as the hook allows (nat_decline).
      */
     cpu.native_decline_pc = in->pc;
+    /*
+     * EXP-0100: the run's end a long routine stops before (nat_body_budget):
+     * REPLAY_RUN_CYCLES after the call's start, none by default.
+     */
+    cpu.run_end = cpu.cycles + replay_run_cycles;
+    cpu.native_call_cyc = 0u;
     const uint32_t body = g_native->fn(&cpu); /* NAT_RTS_RAN: modulo 2^32 */
     cpu.native_decline_pc = 0u;
     if (cpu.native_declined) {
@@ -576,6 +584,9 @@ int main(int argc, char **argv) {
     uint64_t cycles_max_error = 0u;
     uint64_t ref_insn_cycles = 0u;
     replay_z80_free = getenv("REPLAY_Z80_FREE") != NULL && strcmp(getenv("REPLAY_Z80_FREE"), "1") == 0;
+    if (getenv("REPLAY_RUN_CYCLES") != NULL) {
+        replay_run_cycles = strtoull(getenv("REPLAY_RUN_CYCLES"), NULL, 10);
+    }
     const char *pokes = getenv("REPLAY_POKE");
     if (pokes != NULL && *pokes != '\0') {
         printf("pokes %s\n", pokes);

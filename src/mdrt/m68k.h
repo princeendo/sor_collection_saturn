@@ -321,6 +321,16 @@ struct m68k_s {
     uint8_t aot_miss_next;
     uint32_t aot_miss_pc[2];
     m68k_aot_run_fn aot_miss_fn;
+    /*
+     * EXP-0100: the absolute cycle the current m68k_run runs to (where the
+     * caller raises its next interrupt or event), and the call instruction's
+     * own time while a native routine runs (its body starts that much later
+     * than cycles). A long native routine stops before the run's end and
+     * hands the rest to the 68000 code (nat_body_budget in native.h), so an
+     * interrupt there is taken where the original takes it.
+     */
+    uint64_t run_end;
+    uint32_t native_call_cyc;
 };
 
 void m68k_init(m68k_t *cpu, const m68k_bus_t *bus);

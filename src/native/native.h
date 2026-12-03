@@ -427,6 +427,25 @@ static inline uint32_t nat_rest(m68k_t *cpu, bool top, uint32_t pc, uint32_t ent
     return cycles;
 }
 
+/*
+ * EXP-0100: the instruction cycles a routine body may run before the
+ * current m68k_run's end (cpu->run_end), where the caller raises its next
+ * interrupt or event. A long routine that stops within it and hands the
+ * rest to the 68000 code (nat_rest) leaves the interrupt to be taken where
+ * the original takes it. Kept short of the end by the bus refreshes and
+ * settle delays the body's time may carry (2 cycles in 128, rounded up,
+ * plus 4), so the 68000 code, not the routine, reaches the end. 0 when the
+ * run's end has passed, or a routine is not called from inside a run.
+ */
+static inline uint32_t nat_body_budget(const m68k_t *cpu) {
+    const uint64_t now = cpu->cycles + cpu->io_cycles + cpu->native_call_cyc;
+    if (cpu->run_end <= now) return 0u;
+    const uint64_t rem = cpu->run_end - now;
+    const uint64_t keep = 2u * (rem / 126u) + 4u;
+    if (rem <= keep) return 0u;
+    return (rem - keep) > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)(rem - keep);
+}
+
 /* The low word of a data register, and a write of only the low word. */
 static inline uint16_t nat_dw(const m68k_t *cpu, unsigned n) {
     return (uint16_t)cpu->d[n];

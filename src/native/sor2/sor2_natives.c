@@ -16,6 +16,7 @@ const m68k_native_entry_t sor2_natives[] = {
     { 0x001B3Cu, sor2_001b3c_score_check },
     { 0x001DAEu, sor2_001dae_life_bars },
     { 0x001DCCu, sor2_001dcc_life_bar },
+    { 0x0030C0u, sor2_0030c0_decompress },
     { 0x003162u, sor2_003162_background_scroll },
     { 0x00385Cu, sor2_00385c_scroll_camera },
     { 0x003BE0u, sor2_003be0_draw_column },

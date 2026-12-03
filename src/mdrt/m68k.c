@@ -775,6 +775,7 @@ m68k_native_fn m68k_native_at(const m68k_t *cpu, uint32_t pc) {
  */
 static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uint32_t call_cyc) {
     cpu->native_calls_total++;
+    cpu->native_call_cyc = call_cyc; /* EXP-0100: nat_body_budget */
     /* Bus time the routine moves forward (wait states, halts) goes into io_cycles. */
     /* The routine may hand itself back before it changes anything (nat_decline). */
     cpu->native_decline_pc = target & 0x00FFFFFFu;
@@ -2128,10 +2129,12 @@ static uint32_t exec_one(m68k_t *cpu, bool refresh_check);
  * next test point; [2]: inside a native routine's call into 68000 code.
  */
 uint32_t mdrt_step_hist[3][0x200000];
+/* EXP-0100: counting only while set (run_mdrt sets it per frame). */
+bool mdrt_step_hist_on = true;
 #define STEP_HIST(kind, pc_) \
     do { \
         const uint32_t step_hist_pc_ = (pc_); \
-        if (step_hist_pc_ < 0x400000u) mdrt_step_hist[kind][step_hist_pc_ >> 1]++; \
+        if (mdrt_step_hist_on && step_hist_pc_ < 0x400000u) mdrt_step_hist[kind][step_hist_pc_ >> 1]++; \
     } while (0)
 #else
 #define STEP_HIST(kind, pc_) ((void)0)
@@ -2483,6 +2486,7 @@ uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles) {
 static uint32_t m68k_run_inner(m68k_t *cpu, uint32_t target_cycles) {
     const uint64_t start = cpu->cycles;
     const uint64_t end = start + target_cycles;
+    cpu->run_end = end; /* EXP-0100: nat_body_budget */
     /*
      * In a relaxed mode cpu->cycles is settled time before every budget:
      * settle time added since the last settle (outside m68k_run, or by an
