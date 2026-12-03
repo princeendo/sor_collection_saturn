@@ -119,6 +119,18 @@ typedef struct {
     uint32_t pc;
     m68k_native_fn fn;
 } m68k_native_entry_t;
+/*
+ * A resume point of a native routine (EXP-0100): translated code reaching
+ * the block at `pc` (inside the 68000 routine at `entry`) first calls fn,
+ * which may run the rest of the routine natively (aot_native_resume in
+ * m68k_aot.h). The translator reads these from the native list
+ * (tools.m68k.native_list); the interpreter runs the 68000 code there.
+ */
+typedef struct {
+    uint32_t pc;
+    m68k_native_fn fn;
+    uint32_t entry;
+} m68k_native_resume_t;
 
 struct m68k_s {
     uint32_t d[8];

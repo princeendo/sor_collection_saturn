@@ -61,6 +61,8 @@ uint32_t sor2_001dcc_life_bar(m68k_t *cpu);
 bool sor2_001dcc_needs_vdp(m68k_t *cpu, uint32_t player);
 /* $0030C0: LZ decompress A0 to A1 (EXP-0100). */
 uint32_t sor2_0030c0_decompress(m68k_t *cpu);
+/* Its resume point at $0030D2 for translated code (EXP-0100). */
+uint32_t sor2_0030c0_resume(m68k_t *cpu);
 uint32_t sor2_003162_background_scroll(m68k_t *cpu);
 uint32_t sor2_00385c_scroll_camera(m68k_t *cpu);
 uint32_t sor2_003be0_draw_column(m68k_t *cpu);

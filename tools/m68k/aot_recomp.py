@@ -1938,17 +1938,39 @@ def translator_seeds(
 _C_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
+# Resume points (EXP-0100): a block starting at one of these addresses first
+# calls the C function there (AOT_NATIVE_RESUME), which may run the rest of
+# a native routine that handed itself to the 68000 code at that point.
+_RESUMES: dict[int, str] = {}
+
+
+def read_resumes(text: str) -> dict[int, str]:
+    """Resume points from a native list (EXP-0100): lines 'ADDR SYMBOL
+    resume' (tools.m68k.native_list writes them from a runtime table)."""
+    resumes: dict[int, str] = {}
+    for raw in text.splitlines():
+        fields = raw.split()
+        if len(fields) == 3 and fields[2] == "resume" and not raw.lstrip().startswith("#"):
+            if _C_IDENT.fullmatch(fields[1]) is None:
+                raise ValueError(f"bad resume line: {raw!r}")
+            resumes[int(fields[0], 16) & 0x00FFFFFF] = fields[1]
+    return resumes
+
+
 def read_natives(text: str) -> dict[int, str]:
     """Native routines from a list (EXP-0047): lines 'ADDR SYMBOL', the
     68000 entry address in hex and the C function that replaces it
     (tools.m68k.native_list writes one from a runtime table). Blank lines
-    and lines starting with '#' are ignored."""
+    and lines starting with '#' are ignored, and so are resume lines
+    ('ADDR SYMBOL resume', read_resumes)."""
     natives: dict[int, str] = {}
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         fields = line.split()
+        if len(fields) == 3 and fields[2] == "resume":
+            continue
         if len(fields) != 2 or _C_IDENT.fullmatch(fields[1]) is None:
             raise ValueError(f"bad native routine line: {raw!r}")
         addr = int(fields[0], 16) & 0x00FFFFFF
@@ -2726,6 +2748,10 @@ def _emit_region_fn(
         body.append(f"blk_{block.entry_pc:06x}:")
         if block.entry_pc in points:
             static_test(block.entry_pc)
+        if block.entry_pc in _RESUMES:
+            body.append(
+                f"{indent}AOT_NATIVE_RESUME({_RESUMES[block.entry_pc]}, 0x{block.entry_pc:08X}u);"
+            )
         body.extend(kernels.emit(block.entry_pc, in_region))
         checksum = checksum_loop([insn.op for insn in block.insns])
         if checksum is not None:
@@ -2848,6 +2874,7 @@ def generate_aot_c(
     test_point_limit: int | None = None,
     natives: dict[int, str] | None = None,
     hot_insns: int | None = None,
+    resumes: dict[int, str] | None = None,
 ) -> tuple[str, AotStats]:
     """Translate discovered ROM blocks into standalone portable C11 source.
 
@@ -2877,6 +2904,8 @@ def generate_aot_c(
     if timing not in TIMINGS:
         raise ValueError(f"unknown timing {timing!r}")
     mode = Timing(TIMINGS.index(timing))
+    _RESUMES.clear()
+    _RESUMES.update(resumes or {})
     rom = RomReader(rom_data)
     _ROM_SIZE[0] = rom.size
     kernels = Kernels(rom_data, timing=mode)
@@ -2916,6 +2945,10 @@ def generate_aot_c(
         lines_all = (ln for b in blocks for i in b.insns for ln in i.lines)
         if any("aot_nat_slots" in ln for ln in lines_all):
             lines.extend([*native_slot_table(natives), ""])
+    if _RESUMES:
+        lines.append("/* Resume points of native routines (EXP-0100). */")
+        lines.extend(f"uint32_t {_RESUMES[a]}(m68k_t *cpu);" for a in sorted(_RESUMES))
+        lines.append("")
 
     if not mode.relaxed and any(checksum_loop([i.op for i in b.insns]) for b in blocks):
         table = timing_table("k_checksum_time", CHECKSUM_COSTS)
@@ -3194,6 +3227,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.natives is not None
         else None
     )
+    resumes = (
+        read_resumes(args.natives.read_text(encoding="utf-8"))
+        if args.natives is not None
+        else None
+    )
     c_src, stats = generate_aot_c(
         rom_bytes,
         seeds=args.seed,
@@ -3202,6 +3240,7 @@ def main(argv: list[str] | None = None) -> int:
         timing=args.timing,
         natives=natives,
         hot_insns=args.hot_insns,
+        resumes=resumes,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(c_src, encoding="utf-8")

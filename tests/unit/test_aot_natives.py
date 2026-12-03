@@ -17,7 +17,7 @@ from tools.m68k.aot_recomp import (
     native_slot_hash,
     read_natives,
 )
-from tools.m68k.native_list import natives_from_table, to_list
+from tools.m68k.native_list import natives_from_table, resumes_from_table, to_list
 from tools.m68k.test_points import DEFAULT_LIMIT
 from tools.m68k.test_points import test_points as find_test_points
 
@@ -100,7 +100,8 @@ def test_native_list_matches_the_second_game_table() -> None:
     header = (native_dir / "sor2.h").read_text(encoding="utf-8")
     entries = natives_from_table(table)
     assert len(entries) >= 5
-    assert table.count("{ 0x") == len(entries)
+    # The rest are resume points (three fields, EXP-0100).
+    assert table.count("{ 0x") == len(entries) + len(resumes_from_table(table))
     for addr, symbol in entries:
         assert f"uint32_t {symbol}(m68k_t *cpu);" in header
         assert f"0x{addr:06X}u" in table

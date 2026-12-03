@@ -66,6 +66,7 @@ typedef struct {
     uint32_t d0, d1, d2, a0, a1, a2;
     unsigned x;   /* the X flag */
     unsigned nzvc; /* N, Z, V, C as the original has them at LOOP */
+    uint32_t insns; /* 68000 instructions run (the resume point counts them) */
 } state_t;
 
 /* $30C4-$30D0, the block header: D2 = its end (the length word plus A0). */
@@ -81,6 +82,7 @@ static void header(m68k_t *cpu, state_t *s) {
               ((~(d2 ^ s->d1) & (d2 ^ sum) & 0x80000000u) != 0u ? NAT_V : 0u) |
               (s->x != 0u ? NAT_C : 0u);
     s->d2 = sum;
+    s->insns += 7u; /* MOVE.L, MOVEQ, MOVE.B, MOVE.B, LSL.W, OR.W, ADD.L */
 }
 
 /* The cycles of the block end at $3156 and what follows it: the next
@@ -149,6 +151,7 @@ static int block_end(m68k_t *cpu, state_t *s, uint32_t *cyc) {
     const uint32_t flag = nat_r8(cpu, s->a0++);           /* MOVE.B (A0)+,D0 */
     s->d0 = (s->d0 & ~0xFFu) | flag;
     *cyc += 8u;
+    s->insns += 2u;                                       /* MOVE.B, BNE.W */
     if (flag == 0u) {
         *cyc += 12u;                                      /* BNE.W not taken */
         return 0;
@@ -161,10 +164,12 @@ static int block_end(m68k_t *cpu, state_t *s, uint32_t *cyc) {
 /* One step from LOOP: false when it ended the routine. */
 static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
     *cyc += 6u;                                           /* CMPA.L D2,A0 */
+    s->insns += 2u;                                       /* CMPA.L, BEQ.W */
     if (s->a0 == s->d2) {
         *cyc += 10u;                                      /* BEQ.W taken */
         return block_end(cpu, s, cyc);
     }
+    s->insns += 4u;                                       /* MOVEQ, MOVE.B, BCLR #7, BNE.W */
     const uint32_t b = nat_r8(cpu, s->a0++);
     s->d0 = b;                                            /* MOVEQ #0,D0; MOVE.B (A0)+,D0 */
     *cyc += 12u + 4u + 8u + 12u;                          /* BEQ.W, MOVEQ, MOVE.B, BCLR #7 */
@@ -176,9 +181,11 @@ static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
         s->x = 0u;                                        /* ADDQ, then LSL.W #8 of a clear bit 8 */
         s->d1 = ((s->d1 & 0x1Fu) << 8) | nat_r8(cpu, s->a0++);
         s->a2 = s->a1 - s->d1;                            /* MOVEA.L A1,A2; SUBA.L D1,A2 */
+        s->insns += 9u;                                   /* $311A-$312E */
         for (;;) {
             uint32_t n = (s->d0 & 0xFFFFu) + 1u;          /* $3130: MOVE.B (A2)+,(A1)+; DBF */
             *cyc += n * 22u + 4u;
+            s->insns += 2u * n + 4u;                      /* the loop; MOVE.B, ANDI.B, CMPI.B, BNE.W */
             while (n-- != 0u) {
                 nat_w8(cpu, s->a1++, nat_r8(cpu, s->a2++));
             }
@@ -194,11 +201,13 @@ static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
                 return 1;
             }
             *cyc += 12u + 6u;                             /* BNE.W, CMPA.L D2,A0 */
+            s->insns += 2u;                               /* CMPA.L, BEQ.W */
             if (s->a0 == s->d2) {
                 *cyc += 10u;                              /* BEQ.W taken */
                 return block_end(cpu, s, cyc);
             }
             *cyc += 12u + 8u + 16u + 4u + 10u;            /* BEQ.W, MOVE.B, ANDI.L, SUBQ.W, BRA.S */
+            s->insns += 4u;
             const uint32_t v = nat_r8(cpu, s->a0++) & 0x1Fu;
             s->x = v == 0u;                               /* SUBQ.W #1,D0 */
             s->d0 = (v - 1u) & 0xFFFFu;
@@ -209,7 +218,9 @@ static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
         /* $3102: a run of one byte. */
         s->d0 = b & 0x2Fu;                                /* bits 7, 6 and 4 cleared */
         *cyc += 10u + 12u;                                /* BNE.W taken, BCLR #4 */
+        s->insns += 4u + 3u;                              /* BCLR, BNE, BCLR, BEQ; ADDQ, MOVE.B, BRA.S */
         if ((b & 0x10u) != 0u) {
+            s->insns += 2u;
             *cyc += 12u + 22u + 8u;                       /* BEQ.W, LSL.W #8, MOVE.B */
             s->d0 = (s->d0 << 8) | nat_r8(cpu, s->a0++);
         } else {
@@ -221,6 +232,7 @@ static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
         s->d1 = (s->d1 & ~0xFFu) | v;                     /* MOVE.B (A0)+,D1 */
         uint32_t n = s->d0 + 1u;
         *cyc += 4u + 8u + n * 18u + 4u + 10u;             /* MOVE.B D1,(A1)+; DBF; BRA.S */
+        s->insns += 2u * n;
         while (n-- != 0u) {
             nat_w8(cpu, s->a1++, (uint8_t)v);
         }
@@ -231,7 +243,9 @@ static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
     /* $30EC: a literal run. */
     s->d0 = b & 0x1Fu;                                    /* bits 7, 6 and 5 cleared */
     *cyc += 12u + 12u;                                    /* BNE.W not taken, BCLR #5 */
+    s->insns += 4u + 2u;                                  /* BCLR, BNE, BCLR, BEQ; SUBQ, BRA.S */
     if ((b & 0x20u) != 0u) {
+        s->insns += 2u;
         *cyc += 12u + 22u + 8u;                           /* BEQ.W, LSL.W #8, MOVE.B */
         s->d0 = (s->d0 << 8) | nat_r8(cpu, s->a0++);
     } else {
@@ -241,6 +255,7 @@ static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
     s->d0 = (s->d0 - 1u) & 0xFFFFu;
     uint32_t n = s->d0 + 1u;
     *cyc += 4u + n * 22u + 4u + 10u;                      /* MOVE.B (A0)+,(A1)+; DBF; BRA.S */
+    s->insns += 2u * n;
     uint32_t last = 0u;
     while (n-- != 0u) {
         last = nat_r8(cpu, s->a0++);
@@ -249,6 +264,29 @@ static int step(m68k_t *cpu, state_t *s, uint32_t *cyc) {
     s->d0 |= 0xFFFFu;
     s->nzvc = move_ccr(last);
     return 1;
+}
+
+/*
+ * Steps from LOOP while each fits in `budget` (the routine's time so far is
+ * *cyc): 0 when the routine ended (its final flag byte read), 1 when it
+ * stopped at LOOP before a step that does not fit.
+ */
+static int run(m68k_t *cpu, state_t *s, uint32_t *cyc, uint32_t budget) {
+    for (;;) {
+        if (*cyc + step_cost(cpu, s) > budget) return 1;
+        if (!step(cpu, s, cyc)) return 0;
+    }
+}
+
+/* The state at LOOP into the registers and CCR, as the original has them. */
+static void put_state(m68k_t *cpu, const state_t *s) {
+    cpu->d[0] = s->d0;
+    cpu->d[1] = s->d1;
+    cpu->d[2] = s->d2;
+    cpu->a[0] = s->a0;
+    cpu->a[1] = s->a1;
+    cpu->a[2] = s->a2;
+    nat_set_ccr(cpu, s->nzvc | (s->x != 0u ? NAT_X : 0u));
 }
 
 uint32_t sor2_0030c0_decompress(m68k_t *cpu) {
@@ -267,28 +305,63 @@ uint32_t sor2_0030c0_decompress(m68k_t *cpu) {
     nat_w32(cpu, sp - 12u, cpu->d[2]);
     nat_w32(cpu, sp - 8u, cpu->a[2]);
     state_t s = { cpu->d[0], cpu->d[1], cpu->d[2], cpu->a[0], cpu->a[1], cpu->a[2],
-                  (nat_ccr(cpu) & NAT_X) != 0u, 0u };
+                  (nat_ccr(cpu) & NAT_X) != 0u, 0u, 0u };
     uint32_t cyc = SAVE + HEADER;
     header(cpu, &s);
-    for (;;) {
-        if (cyc + step_cost(cpu, &s) > budget) {
-            /* The rest as the 68000 code from the loop's top. */
-            cpu->d[0] = s.d0;
-            cpu->d[1] = s.d1;
-            cpu->d[2] = s.d2;
-            cpu->a[0] = s.a0;
-            cpu->a[1] = s.a1;
-            cpu->a[2] = s.a2;
-            cpu->a[7] = sp - 20u;
-            nat_set_ccr(cpu, s.nzvc | (s.x != 0u ? NAT_X : 0u));
-            const uint32_t r = nat_rest(cpu, top, LOOP, sp, cyc);
-            return cpu->faulted ? 0u : r;
-        }
-        if (!step(cpu, &s, &cyc)) break;
+    if (run(cpu, &s, &cyc, budget)) {
+        /* The rest as the 68000 code from the loop's top (resumed there by
+         * sor2_0030c0_resume when translated code reaches it again). */
+        put_state(cpu, &s);
+        cpu->a[7] = sp - 20u;
+        const uint32_t r = nat_rest(cpu, top, LOOP, sp, cyc);
+        return cpu->faulted ? 0u : r;
     }
     cpu->a[0] = s.a0;
     cpu->a[1] = s.a1;
     /* MOVEM.L (A7)+,D0-D2/A2 leaves the entry values; MOVE.B's CCR, X kept. */
     nat_set_ccr(cpu, NAT_Z | (s.x != 0u ? NAT_X : 0u));
     return cyc + RESTORE;
+}
+
+/*
+ * The resume point at LOOP (EXP-0100, m68k_native_resume_t): translated
+ * code that reaches the loop's top (after this routine handed itself off
+ * there, an interrupt in between) calls this. From the registers there it
+ * runs the steps that fit before the run's end: to the routine's end, its
+ * MOVEM.L (A7)+ and RTS included (cpu->pc the return address), or to LOOP
+ * again. It hands back when not even one step fits, or A0 or A1 left the
+ * memory it handles. The CCR at LOOP is read for X only: every step sets
+ * the others before they are read.
+ */
+uint32_t sor2_0030c0_resume(m68k_t *cpu) {
+    if (!plain_memory(cpu->a[0]) || (cpu->a[1] & NAT_ADDR_MASK) < NAT_WRAM_BASE) {
+        return nat_decline(cpu, LOOP);
+    }
+    const uint32_t budget = nat_body_budget(cpu);
+    state_t s = { cpu->d[0], cpu->d[1], cpu->d[2], cpu->a[0], cpu->a[1], cpu->a[2],
+                  (nat_ccr(cpu) & NAT_X) != 0u, nat_ccr(cpu) & (NAT_N | NAT_Z | NAT_V | NAT_C), 0u };
+    if (step_cost(cpu, &s) > budget) {
+        return nat_decline(cpu, LOOP);
+    }
+    uint32_t cyc = 0u;
+    /* As the interpreter, which runs these as 68000 code, counts them. */
+    if (run(cpu, &s, &cyc, budget)) {
+        put_state(cpu, &s);
+        cpu->pc = LOOP;
+        cpu->instructions += s.insns;
+        return cyc;
+    }
+    cpu->instructions += s.insns + 2u; /* and MOVEM.L, RTS */
+    /* MOVEM.L (A7)+,D0-D2/A2; RTS */
+    const uint32_t sp = cpu->a[7];
+    cpu->d[0] = nat_r32(cpu, sp);
+    cpu->d[1] = nat_r32(cpu, sp + 4u);
+    cpu->d[2] = nat_r32(cpu, sp + 8u);
+    cpu->a[2] = nat_r32(cpu, sp + 12u);
+    cpu->a[0] = s.a0;
+    cpu->a[1] = s.a1;
+    cpu->pc = nat_r32(cpu, sp + 16u) & NAT_ADDR_MASK;
+    cpu->a[7] = sp + 20u;
+    nat_set_ccr(cpu, NAT_Z | (s.x != 0u ? NAT_X : 0u));
+    return cyc + RESTORE + 16u;
 }

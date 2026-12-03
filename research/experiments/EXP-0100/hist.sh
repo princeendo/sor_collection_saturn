@@ -4,10 +4,13 @@
 # the air route. Usage: hist.sh FRAMES_FILE OUT
 cd ${0:A:h}/../../..
 e=local/exp100; o=$e/hist.tmp.$$; mkdir -p $o
-R=local/inputs/streets-of-rage-2-usa.md
-clang -std=c11 -O2 -Isrc/mdrt -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN -DMDRT_STEP_HIST \
+R=local/inputs/streets-of-rage-2-usa.md; P=saturn/port/sor2_aot_profile_natives.txt
+# The transfer test points the prep's translated host uses: without them the
+# interpreter's game drifts from the route the Saturn plays (EXP-0100).
+./invenv.sh python -m tools.m68k.test_points $R --profile $P > $o/points.c
+clang -std=c11 -O2 -Isrc/mdrt -DMDRT_TEST_POINTS -DMDRT_NATIVE_SOR2 -DNAT_CHECK_ALIGN -DMDRT_STEP_HIST \
   tools/mdrt/run_mdrt.c src/mdrt/m68k.c src/mdrt/md_bus.c src/mdrt/md_vdp.c src/mdrt/md_render.c src/mdrt/md_dac.c \
-  src/native/sor2/*.c -o $o/host || exit 1
+  src/native/sor2/*.c $o/points.c -o $o/host || exit 1
 last=$(tail -1 $1)
 route=($(python3 -c "
 import sys

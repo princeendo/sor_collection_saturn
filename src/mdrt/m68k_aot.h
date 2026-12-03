@@ -1294,6 +1294,51 @@ AOT_HELPER uint32_t aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t cal
 }
 
 /*
+ * A resume point (EXP-0100): translated code reaching the block at `pc`
+ * calls fn, which may run the rest of a native routine that handed itself
+ * to the 68000 code there (nat_rest), from the registers as they are. It
+ * returns its cycles and sets cpu->pc (where it stopped, or the address
+ * its RTS returned to), or hands back (nat_decline with `pc`) without
+ * changing anything, and the block runs as translated. Returns 1 when it
+ * ran.
+ */
+AOT_HELPER uint32_t aot_native_resume(m68k_t *cpu, m68k_native_fn fn, uint32_t pc) {
+#if AOT_TIMING == 2 && defined(MDRT_IRQ_LOST)
+    cpu->aot_insn_index = 0u;
+#endif
+    cpu->io_cycles = 0u;
+    cpu->io_halt_cycles = 0u;
+    cpu->native_decline_pc = pc & 0x00FFFFFFu;
+    cpu->native_declined = false;
+    cpu->native_handoff_pc = 0u;
+    cpu->native_call_cyc = 0u;
+    const uint32_t outer = cpu->native_active;
+    cpu->native_active = pc & 0x00FFFFFFu;
+    cpu->native_halts_seen = cpu->halts_total;
+    const uint32_t body = fn(cpu);
+    cpu->native_active = outer;
+    cpu->native_decline_pc = 0u;
+    if (cpu->native_declined) {
+        cpu->native_declined = false;
+        return 0u;
+    }
+#if AOT_TIMING == 2
+    cpu->between_test_points = false; /* it ends at an instruction boundary */
+#endif
+    /* Not a native call: the interpreter runs the same as 68000 code, and the
+     * routine counts those instructions in cpu->instructions itself. */
+#if AOT_TIMING == 0
+    m68k_native_refresh(cpu, body, true);
+#endif
+    if (!cpu->faulted) {
+        cpu->cycles += cpu->io_cycles + body;
+    }
+    cpu->io_cycles = 0u;
+    cpu->io_halt_cycles = 0u;
+    return 1u;
+}
+
+/*
  * After a routine handed itself back (aot_native_call returned true): push
  * the return address at the call instruction's start time and leave the
  * block for the routine's entry, where the dispatcher runs the 68000 routine
@@ -1394,6 +1439,38 @@ AOT_HELPER uint32_t aot_native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t cal
         if (AOT_UNLIKELY(cpu->faulted || aot_io_break(cpu))) {                  \
             AOT_NATIVE_FAULT_EXIT(run_idx);                                     \
             budget = 0u;                                                        \
+        }                                                                       \
+    } while (0)
+#endif
+
+/*
+ * At a resume point's block (EXP-0100): see aot_native_resume. Exact timing
+ * leaves the block to the 68000 code: a native routine charges its bus
+ * refreshes in one sum after it (m68k_native_refresh), a few cycles off the
+ * 68000's, which the interpreter, running the same block as 68000 code,
+ * would not match. The relaxed modes charge them in bulk either way.
+ */
+#if AOT_TIMING == 0
+#define AOT_NATIVE_RESUME(fn, pc_) ((void)(fn))
+#else
+#define AOT_NATIVE_RESUME(fn, pc_)                                              \
+    do {                                                                        \
+        cpu->cycles += m68k_bulk_settle(cpu, cpu->cycles + cyc);                \
+        const uint64_t aot_nc = cpu->cycles;                                    \
+        const uint64_t aot_ni = cpu->instructions;                              \
+        const uint64_t aot_nd = cpu->delay_cycles_total;                        \
+        cpu->pc = (pc_);                                                        \
+        cpu->cycles = aot_nc + cyc;                                             \
+        cpu->instructions = aot_ni + insns;                                     \
+        const uint32_t aot_nr = aot_native_resume(cpu, (fn), (pc_));            \
+        const uint32_t aot_nds = (uint32_t)(cpu->delay_cycles_total - aot_nd);  \
+        cyc = (uint32_t)(cpu->cycles - aot_nc) - aot_nds;                       \
+        insns = (uint32_t)(cpu->instructions - aot_ni);                         \
+        cpu->cycles = aot_nc + aot_nds;                                         \
+        cpu->instructions = aot_ni;                                             \
+        if (aot_nr != 0u) {                                                     \
+            exit_pc = cpu->pc;                                                  \
+            goto out;                                                           \
         }                                                                       \
     } while (0)
 #endif

@@ -63,3 +63,12 @@ const m68k_native_entry_t sor2_natives[] = {
 };
 
 const uint32_t sor2_native_count = sizeof(sor2_natives) / sizeof(sor2_natives[0]);
+
+/*
+ * Resume points (EXP-0100): translated code reaching these blocks calls the
+ * function first (m68k_native_resume_t; the translator reads them from the
+ * list tools.m68k.native_list writes). The interpreter does not use them.
+ */
+const m68k_native_resume_t sor2_resumes[] = {
+    { 0x0030D2u, sor2_0030c0_resume, 0x0030C0u },
+};
