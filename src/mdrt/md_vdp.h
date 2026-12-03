@@ -107,6 +107,13 @@ typedef struct md_vdp_t {
      */
     md_vdp_take_fn take;
     void *take_ctx;
+    /*
+     * The VRAM bytes [take_lo, take_hi) the hook claims (EXP-0100): VRAM
+     * words and stores outside are neither offered nor reported to it.
+     * All of VRAM after md_vdp_init and md_vdp_reset; the hook's owner
+     * narrows it.
+     */
+    uint32_t take_lo, take_hi;
 } md_vdp_t;
 
 void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],

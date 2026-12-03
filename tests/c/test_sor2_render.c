@@ -220,6 +220,19 @@ static void test_render_stored_refreshes_copy(void) {
     assert(sor2_render.sat_changed && !sor2_render.hs_changed);
 }
 
+/* EXP-0100: the renderer narrows the VDP's claim window to its tables. */
+static void test_render_sets_claim_window(void) {
+    md_vdp_t vdp;
+    setup(&vdp);
+    vdp.take = sor2_render_take;
+    vdp.take_ctx = &vdp;
+    sor2_render_sync_bases(&vdp);
+    assert(vdp.take_lo == 0xD400u && vdp.take_hi == 0xDC00u);
+    set_reg(&vdp, 5, 0x70); /* sprite table at 0xE000 */
+    sor2_render_sync_bases(&vdp);
+    assert(vdp.take_lo == 0xD800u && vdp.take_hi == 0xE280u);
+}
+
 /* ---- the sprite command builder (EXP-0099) ---- */
 
 static rnd_word_t g_cmds[600][8];
@@ -322,6 +335,7 @@ static void test_build_sprites_limit(void) {
 }
 
 int main(void) {
+    test_render_sets_claim_window();
     test_render_stored_refreshes_copy();
     test_line_scroll_mode3();
     test_line_scroll_mode2_per_cell();

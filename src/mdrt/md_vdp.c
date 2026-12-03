@@ -107,7 +107,8 @@ static void vdp_mark_vram_word(md_vdp_t *vdp, uint16_t even_addr, bool changed) 
 
 /* A data port word offered to the take hook (EXP-0098): true when taken. */
 static inline bool vdp_take_word(md_vdp_t *vdp, unsigned target, uint16_t addr, uint16_t val) {
-    if (vdp->take == NULL) {
+    if (vdp->take == NULL ||
+        (target == MD_VDP_TAKE_VRAM && (addr < vdp->take_lo || addr >= vdp->take_hi))) {
         return false;
     }
     const uint8_t w[2] = { (uint8_t)(val >> 8), (uint8_t)val };
@@ -182,7 +183,9 @@ static void vdp_stored(md_vdp_t *vdp, uint32_t addr, uint32_t bytes) {
         if (run > bytes) {
             run = bytes;
         }
-        (void)vdp->take(vdp->take_ctx, MD_VDP_TAKE_STORED, (uint16_t)addr, vdp->vram + addr, run);
+        if (addr < vdp->take_hi && addr + run > vdp->take_lo) {
+            (void)vdp->take(vdp->take_ctx, MD_VDP_TAKE_STORED, (uint16_t)addr, vdp->vram + addr, run);
+        }
         bytes -= run;
         addr = (addr + run) & 0xFFFFu;
     }
@@ -323,7 +326,8 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
                 run = 1u;
             }
             const uint32_t end = addr + 2u * run;
-            if (from != NULL && from_wram && vdp->take != NULL &&
+            if (from != NULL && from_wram && vdp->take != NULL && addr < vdp->take_hi &&
+                end > vdp->take_lo &&
                 vdp->take(vdp->take_ctx, MD_VDP_TAKE_VRAM, (uint16_t)addr, from, 2u * run)) {
                 /* Taken (EXP-0098): not stored, so no tile or sprite cache changes. */
             } else if (from != NULL) {
@@ -588,6 +592,8 @@ void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],
     vdp->dma_wram = NULL;
     vdp->census = NULL;
     vdp->take = NULL;
+    vdp->take_lo = 0u;
+    vdp->take_hi = 0x10000u;
     vdp->take_ctx = NULL;
     vdp->dma_read16 = dma_read16;
     vdp->dma_ctx = dma_ctx;
@@ -616,6 +622,8 @@ void md_vdp_reset(md_vdp_t *vdp) {
     vdp->dma_ctx = dma_ctx;
     vdp->take = take;
     vdp->take_ctx = take_ctx;
+    vdp->take_lo = 0u; /* all of VRAM until the owner narrows it */
+    vdp->take_hi = 0x10000u;
     vdp->census = census;
     vdp->status = 0x3600u;
 }

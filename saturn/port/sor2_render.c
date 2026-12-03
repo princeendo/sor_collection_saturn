@@ -18,6 +18,18 @@ void sor2_render_reset(void) {
 /* Keep `bytes` bus-order bytes as words; true when any word changed. */
 static bool keep_words(uint16_t *dst, const uint8_t *src, uint32_t bytes) {
 #if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+    if ((((uintptr_t)dst | (uintptr_t)src | bytes) & 3u) == 0u) {
+        /* 32 bits at a time: newlib's memcmp compares byte by byte (EXP-0100). */
+        rnd_word_t *const d = (rnd_word_t *)(void *)dst;
+        const rnd_word_t *const s = (const rnd_word_t *)(const void *)src;
+        uint32_t diff = 0u;
+        for (uint32_t i = 0; i < bytes / 4u; i++) {
+            const uint32_t v = s[i];
+            diff |= d[i] ^ v;
+            d[i] = v;
+        }
+        return diff != 0u;
+    }
     if (memcmp(dst, src, bytes) == 0) {
         return false;
     }
@@ -105,6 +117,11 @@ void sor2_render_sync_bases(md_vdp_t *vdp) {
     sor2_render.satb = satb;
     sor2_render.sat_bytes = sat_bytes;
     sor2_render.hscb = hscb;
+    /* Only words and stores that can touch a claim reach the hook (EXP-0100). */
+    const uint32_t hs_end = (uint32_t)hscb + sizeof(sor2_render.hscroll);
+    const uint32_t sat_end = (uint32_t)satb + sat_bytes;
+    vdp->take_lo = satb < hscb ? satb : hscb;
+    vdp->take_hi = sat_end > hs_end ? sat_end : hs_end;
 }
 
 bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes) {

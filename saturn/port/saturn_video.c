@@ -40,8 +40,11 @@ enum {
     MAX_MD_SAT = 80,
     /* Guest tiles a frame whose VDP2 copies wait for the VBlank (EXP-0064). */
     STAGE_TILES = 64,
-    /* Map entry writes a frame that wait for the VBlank. */
-    MAP_STAGE = 192,
+    /* Map entry writes a frame that wait for the VBlank: room for a 768-byte
+     * map DMA (384 entries, SoR2's area 0004/0002 every 8-13 frames) and the
+     * HUD, which overflowed 192 into a whole-map rebuild of about 5,000
+     * ticks (EXP-0100; 1,536 gained nothing more on air). */
+    MAP_STAGE = 640,
 };
 
 /*

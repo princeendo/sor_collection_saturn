@@ -1153,6 +1153,34 @@ static void test_stored_offered_for_vram_copy(void) {
     free(b);
 }
 
+/* EXP-0100: a claim window. VRAM words and stores outside [take_lo,
+ * take_hi) are neither offered nor reported to the hook. */
+static void test_take_window_filters_vram(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    assert(a->take_lo == 0u && a->take_hi == 0x10000u); /* all by default */
+    a->take_lo = 0xD400u;
+    a->take_hi = 0xD680u;
+    vdp_set_reg(a, 15, 2);
+    vdp_set_cmd(a, 0x01u, 0x3000u);
+    md_vdp_data_write16(a, 0x1234u);
+    assert(log.calls == 0u && g_vram[0x3000u] == 0x12u);
+    assert(md_vdp_data_write_vram(a, 0x5678u));
+    assert(log.calls == 0u && g_vram[0x3002u] == 0x56u);
+    dma_case(a, 0x000100u, 32u, 0x4000u, 2u); /* ROM run outside: no report */
+    assert(log.calls == 0u);
+    vdp_set_cmd(a, 0x01u, 0xD400u);
+    md_vdp_data_write16(a, 0x1234u);
+    assert(log.calls == 1u && log.addr == 0xD400u);
+    dma_case(a, 0x000100u, 32u, 0xD3F0u, 2u); /* overlapping: reported */
+    assert(log.calls == 2u && log.target == MD_VDP_TAKE_STORED);
+    free(a);
+    free(b);
+}
+
 /* Final review: a VDP reset keeps the take hook and the census. */
 static void test_reset_keeps_take_and_census(void) {
     md_vdp_t vdp;
@@ -1193,6 +1221,7 @@ int main(void) {
     test_stored_offered_for_fill();
     test_stored_offered_for_stream();
     test_stored_offered_for_vram_copy();
+    test_take_window_filters_vram();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }
