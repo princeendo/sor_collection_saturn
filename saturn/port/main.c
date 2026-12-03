@@ -8,7 +8,7 @@
 #include "mdrt_profile.h"
 #include "saturn_video.h"
 #ifdef PORT_RENDER_NATIVE
-#include "sor2_tables.h"
+#include "sor2_render.h"
 #endif
 #ifdef BENCH_VERIFY
 /* "VSEQ" "MARK", then the video digest at frames 1,000, 2,000, ... (EXP-0098). */
@@ -1632,9 +1632,9 @@ bench_matrix_reset(md_system_t *sys)
     md_system_init(sys, sys->wram, sys->vdp.vram, sys->rom, sys->rom_size, japan_mode);
 #ifdef PORT_RENDER_NATIVE
     /* RENDER=native (EXP-0098): the per-frame tables go to the snapshots. */
-    sys->vdp.take = sor2_tables_take;
+    sys->vdp.take = sor2_render_take;
     sys->vdp.take_ctx = &sys->vdp;
-    sor2_tables_reset();
+    sor2_render_reset();
 #endif
     md_system_set_timing(sys, (m68k_timing_t)MDRT_TIMING);
 #if MDRT_TIMING == 2
@@ -2086,9 +2086,9 @@ main(void)
     md_system_init(sys, port_wram, vram, rom, rom_size, japan_mode);
 #ifdef PORT_RENDER_NATIVE
     /* RENDER=native (EXP-0098): the per-frame tables go to the snapshots. */
-    sys->vdp.take = sor2_tables_take;
+    sys->vdp.take = sor2_render_take;
     sys->vdp.take_ctx = &sys->vdp;
-    sor2_tables_reset();
+    sor2_render_reset();
 #endif
     if (m68k_aot_timing != (uint8_t)MDRT_TIMING) {
         halt_with_color(COLOR_RGB1555(1, 31, 31, 31)); /* white: code for another timing */

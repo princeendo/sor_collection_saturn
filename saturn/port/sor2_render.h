@@ -1,0 +1,47 @@
+#ifndef SATURN_PORT_SOR2_RENDER_H
+#define SATURN_PORT_SOR2_RENDER_H
+
+/*
+ * SoR2's Saturn renderer state (EXP-0098, EXP-0099): the per-frame VDP
+ * tables as the renderer's own copies. The VDP take hook hands them over
+ * instead of the emulated VDP storing them, so the conversion reads them
+ * here, not from the guest VRAM.
+ *
+ * Claimed: the sprite table (register 5's base; 640 bytes in H40, 512 in
+ * H32), the line scroll table (register 13's base, 1 KiB) and all of
+ * VSRAM. The window follows registers 5, 12 and 13 and is recomputed only
+ * when one of them changes. A run inside a claim is kept and taken; a run
+ * that overlaps a claim but is not inside it keeps the overlap and is
+ * declined, so the emulated VDP stores all of it too.
+ *
+ * The tables are kept as words in host order: on the SH-2 (big-endian, like
+ * the 68000's bus) the copy is a memcpy and the readers plain loads. No
+ * Yaul dependency: the host tests build it.
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+    uint16_t sat[320];        /* sprite table words, host order (H32 uses 256) */
+    uint16_t hscroll[512];    /* line scroll table words, host order */
+    uint16_t vsram[40];       /* 11-bit values, as the VDP keeps them */
+    uint16_t cram[64];        /* colors masked 0x0EEE */
+    uint32_t cram_changed[2]; /* bit i of word i >> 5: color i changed */
+    uint16_t satb, sat_bytes, hscb; /* the claimed window; sat_bytes 0: none yet */
+    bool sat_changed;
+    bool hs_changed;
+    bool vs_changed;
+} sor2_render_t;
+
+extern sor2_render_t sor2_render;
+
+/* Empty tables, no window, no flags set (the conversion converts
+ * everything on its first frame anyway). A guest reset needs it too:
+ * md_vdp_reset keeps the hook but the VDP's memory starts empty. */
+void sor2_render_reset(void);
+
+/* md_vdp_take_fn; ctx is the md_vdp_t * the hook is set on. */
+bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes);
+
+#endif

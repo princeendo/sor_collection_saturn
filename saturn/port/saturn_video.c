@@ -5,9 +5,9 @@
 #ifdef PORT_RENDER_NATIVE
 /*
  * RENDER=native (EXP-0098): the sprite table, line scroll table and VSRAM
- * come from the take hook's snapshots (sor2_tables.c), not the guest VRAM.
+ * come from the take hook's snapshots (sor2_render.c), not the guest VRAM.
  */
-#include "sor2_tables.h"
+#include "sor2_render.h"
 #ifdef PORT_SLAVE_SPRITES
 #error "RENDER=native does not support the slave sprite modes yet"
 #endif
@@ -259,8 +259,7 @@ sat_word(const md_vdp_t *vdp, uint16_t satb, uint16_t i, unsigned k)
 #ifdef PORT_RENDER_NATIVE
     (void)vdp;
     (void)satb;
-    const uint8_t *const p = &sor2_tables.sat[i * 8u + k * 2u];
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return sor2_render.sat[i * 4u + k];
 #else
     return k < 2u ? vdp->sat[i * 4u + k]
                   : read_vram_word(vdp, (uint16_t)(satb + i * 8u + k * 2u));
@@ -273,8 +272,7 @@ hs_word(const md_vdp_t *vdp, uint16_t hscb, uint16_t off)
 #ifdef PORT_RENDER_NATIVE
     (void)vdp;
     (void)hscb;
-    const uint8_t *const p = &sor2_tables.hscroll[off & 0x3FEu];
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return sor2_render.hscroll[(off >> 1) & 511u];
 #else
     return read_vram_word(vdp, (uint16_t)(hscb + off));
 #endif
@@ -285,7 +283,7 @@ vs_word(const md_vdp_t *vdp, unsigned i)
 {
 #ifdef PORT_RENDER_NATIVE
     (void)vdp;
-    return sor2_tables.vsram[i];
+    return sor2_render.vsram[i];
 #else
     return vdp->vsram[i];
 #endif
@@ -1147,8 +1145,8 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
         || (vdp->reg[13] != s_prev_reg[13])
         || (vdp->reg[16] != s_prev_reg[16])
 #ifdef PORT_RENDER_NATIVE
-        || sor2_tables.hs_changed;
-    sor2_tables.hs_changed = false;
+        || sor2_render.hs_changed;
+    sor2_render.hs_changed = false;
 #else
         || range_dirty(dirty, hscb, 1024u);
 #endif
@@ -1738,7 +1736,7 @@ saturn_video_present(md_vdp_t *vdp)
          * (EXP-0025). Tile pixels are uploaded separately.
          */
 #ifdef PORT_RENDER_NATIVE
-        const bool sat_new = sor2_tables.sat_changed;
+        const bool sat_new = sor2_render.sat_changed;
 #else
         const bool sat_new = vdp->sat_dirty;
 #endif
@@ -1789,7 +1787,7 @@ saturn_video_present(md_vdp_t *vdp)
             s_list_store = s_v1_store;
             vdp->sat_dirty = false;
 #ifdef PORT_RENDER_NATIVE
-            sor2_tables.sat_changed = false;
+            sor2_render.sat_changed = false;
 #endif
         } else if (s_list_store != s_v1_store) {
             retarget_sprite_cmds(s_sprite_cmds, s_v1_store);

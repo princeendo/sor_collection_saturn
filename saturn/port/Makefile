@@ -24,9 +24,9 @@ SH_SRCS += $(wildcard native/sor2/*.c)
 SH_CFLAGS += -DPORT_NATIVES -DNAT_FIXED_WRAM=port_wram -DNAT_FIXED_ROM=0x02400000UL -DNAT_FIXED_ROM_SIZE=0x200000u -I.
 endif
 # RENDER=native (EXP-0098): the per-frame tables from the take hook's
-# snapshots (sor2_tables.c) instead of the guest VRAM.
+# snapshots (sor2_render.c) instead of the guest VRAM.
 ifeq ($(RENDER),native)
-SH_SRCS += sor2_tables.c
+SH_SRCS += sor2_render.c
 SH_CFLAGS += -DPORT_RENDER_NATIVE
 endif
 else ifeq ($(PORT_BENCH),1)

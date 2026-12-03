@@ -426,7 +426,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env GAME="$game" --env NATIVES="$natives" --env RENDER="${RENDER:-emulated}" \
     --env AOT_COLD_ADDR="$aot_cold_addr" --env AOT_COLD_LIMIT="$aot_cold_limit" \
     "$sdk_image" /bin/sh -ec '
-        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c /src/aot_cold.x /src/sor2_tables.h /src/sor2_tables.c .
+        cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c /src/aot_cold.x /src/sor2_render.h /src/sor2_render.c .
         if [ ! -f bench_check.inc ] && [ -f "/src/$CHECK_INC" ]; then
             cp "/src/$CHECK_INC" bench_check.inc
         fi
