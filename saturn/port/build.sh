@@ -155,9 +155,12 @@ printf 'Build directory: %s\n' "$output_dir"
 # the samples of frames whose step plus presentation took more than N ticks
 # (EXP-0071). BENCH_STOP_FRAME=N holds guest frame N on the display and
 # steps no further, for a picture (EXP-0097).
-# RENDER=native (SoR2 only) takes the per-frame sprite table, line scroll
-# and VSRAM transfers into snapshots for the conversion (EXP-0098);
-# RENDER=emulated (the default) converts them from the guest VRAM.
+# RENDER=native (SoR2 only; its default since EXP-0099) draws through the
+# Saturn renderer (sor2_render.c): the per-frame tables, palette and column
+# scroll from the take hook; RENDER=emulated (the other games' default)
+# converts from the guest VRAM (render_default.sh).
+. "$source_dir/render_default.sh"
+render=$(render_default "$game" "${RENDER:-}") || exit 1
 timing=${TIMING:-exact}
 case "$timing" in
     exact) mdrt_timing=0; check_inc=bench_check.inc ;;
@@ -423,7 +426,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BENCH_CHAOS="${BENCH_CHAOS-}" \
     --env BENCH_CCR="${BENCH_CCR-}" --env BENCH_CCR_MATRIX="${BENCH_CCR_MATRIX:-0}" \
     --env BENCH_CARD="$bench_card" --env BENCH_CARD_ID="$bench_card_id" \
-    --env GAME="$game" --env NATIVES="$natives" --env RENDER="${RENDER:-emulated}" \
+    --env GAME="$game" --env NATIVES="$natives" --env RENDER="$render" \
     --env AOT_COLD_ADDR="$aot_cold_addr" --env AOT_COLD_LIMIT="$aot_cold_limit" \
     "$sdk_image" /bin/sh -ec '
         cp /src/Makefile /src/main.c /src/saturn_video.h /src/saturn_video.c /src/aot_cold.x /src/sor2_render.h /src/sor2_render.c .

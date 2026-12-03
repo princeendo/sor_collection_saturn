@@ -1216,3 +1216,15 @@ hook + sor2_tables snapshots, RENDER=native. VSEQ differed only by the VDP1
 tile store: the digest's normalization was a dead store (strict aliasing),
 fixed; then VSEQ ED5B4A19 both. air: 6.1 -> 4.3 hitches a minute; sway
 fight 151 -> 52 lost refreshes.
+
+## 2026-12-02 Renderer phase 2 (EXP-0099)
+
+sor2_tables -> sor2_render: word snapshots, cached claim window that
+follows base moves (write back + reload), CRAM through the take hook, the
+sprite builder and line scroll conversion as host-tested functions;
+column scroll through VDP2 vertical cell scroll; RENDER=native default for
+sor2. First paced run slower (4.6 hitches/min): a 4-byte memcpy became a
+byte-copying libc call, 224/frame; fixed with a may_alias load. air: 4.3
+-> 3.2 hitches a minute; sway 52 -> 30 lost. VSEQ ED5B4A19 both renders.
+Sway checkpoints 4,340/8,791/6,019 -> 666/2,725/1,827; floor strips =
+plane A high cells on NBG2 (no line scroll), phase 3.

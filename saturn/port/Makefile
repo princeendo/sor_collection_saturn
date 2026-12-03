@@ -23,8 +23,16 @@ ifeq ($(NATIVES),1)
 SH_SRCS += $(wildcard native/sor2/*.c)
 SH_CFLAGS += -DPORT_NATIVES -DNAT_FIXED_WRAM=port_wram -DNAT_FIXED_ROM=0x02400000UL -DNAT_FIXED_ROM_SIZE=0x200000u -I.
 endif
-# RENDER=native (EXP-0098): the per-frame tables from the take hook's
-# snapshots (sor2_render.c) instead of the guest VRAM.
+# RENDER=native (EXP-0098, EXP-0099): the Saturn renderer (sor2_render.c)
+# instead of converting the guest VRAM; build.sh picks it (render_default.sh).
+ifneq ($(filter-out native emulated,$(RENDER)),)
+$(error RENDER must be native or emulated (native: sor2 only))
+endif
+ifeq ($(RENDER),native)
+ifneq ($(GAME),sor2)
+$(error RENDER must be native or emulated (native: sor2 only))
+endif
+endif
 ifeq ($(RENDER),native)
 SH_SRCS += sor2_render.c
 SH_CFLAGS += -DPORT_RENDER_NATIVE

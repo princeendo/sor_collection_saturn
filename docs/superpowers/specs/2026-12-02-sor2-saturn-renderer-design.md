@@ -237,10 +237,14 @@ work RAM checks and parity green, committed.
    Expected: most of `vdp_start_dma`, `vdp_sync_sat_range` and the
    change-detecting copies, about 5–8% of a crowded frame.
 2. **Renderer module.** Sprites, scroll and palette in `sor2_render.c`;
-   characters converted on `rnd_tiles`. Removes per-frame tile scanning for
-   sprites.
-3. **HUD, plane maps and scene loads** through `rnd_map_words` and
-   `rnd_tiles`.
+   column scroll drawn; `RENDER=native` the default (EXP-0099). Characters
+   on arrival moved to phase 3: since phase 1 the tile uploads are only
+   the ROM streams and scene loads (under 0.65% of a crowded frame), and
+   they share their source (the guest VRAM) with the maps.
+3. **HUD, plane maps, characters and scene loads** through
+   `rnd_map_words` and `rnd_tiles`; plane A on NBG0 alone with
+   per-character priority, as plane B (its high-priority cells get line
+   scroll, EXP-0099).
 4. **Per-frame memory emulation off.** Measure all three routes.
 5. **Decide the rest from a profile:** approach 2 for a producer (the
    vertical blank code as natives, the sprite builder writing VDP1

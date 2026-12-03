@@ -564,7 +564,13 @@ reads no video memory back, uses no H-int and no x = 0 sprites.
 sprite table, line scroll and column scroll transfers go to snapshots
 (`RENDER=native`), with identical video output (VSEQ, every frame) and
 game run. `air`: 6.1 → 4.3 hitches a minute; the sway fight 3,076 →
-2,909 ticks a frame, 151 → 52 lost refreshes. Next: EXP-0099, the
-[phase 2 plan](docs/superpowers/plans/2026-12-02-sor2-renderer-phase-2.md)
-(renderer module: sprites, scroll, palette, column scroll, native by
-default; characters move to phase 3), awaiting Colin's review.
+2,909 ticks a frame, 151 → 52 lost refreshes.
+[EXP-0099](research/experiments/EXP-0099/README.md) (phase 2,
+[plan](docs/superpowers/plans/2026-12-02-sor2-renderer-phase-2.md)):
+sprites, line scroll and palette drawn by `sor2_render.c`, column scroll
+through the VDP2's vertical cell scroll, `RENDER=native` SoR2's default.
+`air`: 4.3 → 3.2 hitches a minute; the sway fight 2,836 ticks a frame,
+52 → 30 lost refreshes. Accepted differences for Colin's review: the
+column-scroll residual, and plane A's high-priority cells without line
+scroll until phase 3. Next: the phase 3 plan (maps, characters, scene
+loads, plane A on one layer).

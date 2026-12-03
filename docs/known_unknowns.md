@@ -65,13 +65,24 @@ conversion), nearly two refreshes each. The pacing model leaves about 6
 lost refreshes from such frames even with every frame 20% cheaper. What
 they are (a section script, a load, a burst of new objects) is not known.
 
-## Picture differences in three later areas (EXP-0097)
+## The sway fight's column scroll is close but not exact (EXP-0099)
 
-At frames 127,586 (`0004/000E`) and 135,953 (`0004/0010`) one region of the
-Saturn picture differs from the host's Genesis frame (9,759 and 9,602
-pixels); at 118,784 (`0004/000C`) the floor strip (10,923). The sway
-fight's differences are its column-scrolled band. What the other three
-are is not established.
+Drawn through the VDP2's vertical cell scroll, the sway fight's
+checkpoints still differ from the host's Genesis frames in 666, 2,725 and
+1,827 pixels (from 4,340, 8,791 and 6,019), in the background texture at
+column edges, where plane A also scrolls per line. Plausible: Mednafen's
+VDP2 applies the cell scroll per plane cell, so the column edges move with
+the line scroll, while the Genesis (the host renderer) keeps them fixed
+on screen; and plane A's high-priority cells (NBG2) get no column scroll.
+Not tested apart.
+
+## An exact-timing SoR2 game build no longer links (EXP-0099)
+
+`GAME=sor2 NATIVES=1 saturn/port/build.sh` with the default `TIMING=exact`
+overflows the cold translated code area (for either render), while
+`TIMING=transfer`, the configuration every run uses, fits
+(`0x00229000-0x002F9800`). When it started (likely EXP-0096's 12,000
+budget) is not established.
 
 ## The emulated build 26 ticks a frame slower after the take hook (EXP-0098)
 

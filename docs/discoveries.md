@@ -1143,3 +1143,14 @@ and video output unchanged, also stops the conversion uploading those
 bytes as changed tiles every frame. Hitches in play on `air` 6.1 → 4.3 a
 minute; the sway fight's lost refreshes 151 → 52. See
 [EXP-0098](../research/experiments/EXP-0098/README.md).
+
+## D-089 — The renderer module draws column scroll and halves the worst fight's losses again
+
+**Confirmed, Saturn emulator.** With SoR2's sprites, line scroll and
+palette drawn by `sor2_render.c` from its own word copies of the tables,
+and column scroll through the VDP2's vertical cell scroll, hitches in play
+on `air` fall from 4.3 to 3.2 a minute and the sway fight's lost refreshes
+from 52 to 30, with the game run unchanged. A 4-byte `memcpy` in a hot
+loop compiled to a byte-copying libc call on the SH-2 and first made the
+conversion slower; a may-alias word load fixed it. See
+[EXP-0099](../research/experiments/EXP-0099/README.md).
