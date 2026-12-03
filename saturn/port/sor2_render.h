@@ -74,4 +74,12 @@ typedef struct {
 uint16_t sor2_render_build_sprites(const rnd_sprite_words_t *w, bool h40, uint16_t srca_base,
                                    rnd_word_t (*cmds)[8], uint16_t first, uint16_t limit);
 
+/*
+ * NBG0/NBG1 line scroll from the snapshot: 224 fix16 values a plane (the
+ * integer in the high half), ((0 - (word & 0x3FF)) & mask_x) << 16, for
+ * horizontal scroll mode 1, 2 or 3 (register 11 bits 1-0).
+ */
+void sor2_render_line_scroll(uint8_t mode, uint16_t mask_x, volatile int32_t *ls_a,
+                             volatile int32_t *ls_b);
+
 #endif

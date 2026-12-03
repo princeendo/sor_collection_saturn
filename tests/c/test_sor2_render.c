@@ -155,6 +155,54 @@ static void test_render_h32_switch_resizes_claim(void) {
     assert(!sor2_render_take(&vdp, MD_VDP_TAKE_VRAM, 0xD600u, g_src, 128u));
 }
 
+/* ---- the line scroll conversion (EXP-0099) ---- */
+
+static int32_t g_ls_a[224];
+static int32_t g_ls_b[224];
+
+static int32_t ls_value(uint16_t w) {
+    return (int32_t)((uint32_t)((0u - (w & 0x03FFu)) & 511u) << 16);
+}
+
+static void line_scroll_setup(void) {
+    sor2_render_reset();
+    for (unsigned i = 0; i < 512u; i++) {
+        sor2_render.hscroll[i] = (uint16_t)(i * 3u);
+    }
+    sor2_render.hscroll[0] = 0u;
+    sor2_render.hscroll[1] = 1u;
+    sor2_render.hscroll[2] = 0x03FFu;
+}
+
+static void test_line_scroll_mode3(void) {
+    line_scroll_setup();
+    sor2_render_line_scroll(3u, 511u, g_ls_a, g_ls_b);
+    assert(g_ls_a[0] == 0 && g_ls_b[0] == (511 << 16));
+    assert(g_ls_a[1] == (1 << 16));
+    for (unsigned y = 0; y < 224u; y++) {
+        assert(g_ls_a[y] == ls_value(sor2_render.hscroll[2u * y]));
+        assert(g_ls_b[y] == ls_value(sor2_render.hscroll[2u * y + 1u]));
+    }
+}
+
+static void test_line_scroll_mode2_per_cell(void) {
+    line_scroll_setup();
+    sor2_render_line_scroll(2u, 511u, g_ls_a, g_ls_b);
+    for (unsigned y = 0; y < 224u; y++) {
+        assert(g_ls_a[y] == ls_value(sor2_render.hscroll[2u * (y & ~7u)]));
+        assert(g_ls_b[y] == ls_value(sor2_render.hscroll[2u * (y & ~7u) + 1u]));
+    }
+}
+
+static void test_line_scroll_mode1_repeats_8(void) {
+    line_scroll_setup();
+    sor2_render_line_scroll(1u, 255u, g_ls_a, g_ls_b);
+    for (unsigned y = 0; y < 224u; y++) {
+        const uint16_t wa = sor2_render.hscroll[2u * (y & 7u)];
+        assert(g_ls_a[y] == (int32_t)((uint32_t)((0u - (wa & 0x03FFu)) & 255u) << 16));
+    }
+}
+
 /* ---- the sprite command builder (EXP-0099) ---- */
 
 static rnd_word_t g_cmds[600][8];
@@ -257,6 +305,9 @@ static void test_build_sprites_limit(void) {
 }
 
 int main(void) {
+    test_line_scroll_mode3();
+    test_line_scroll_mode2_per_cell();
+    test_line_scroll_mode1_repeats_8();
     test_render_sync_bases_on_register_only_change();
     test_render_h32_switch_resizes_claim();
     test_render_cram_changed_bits();

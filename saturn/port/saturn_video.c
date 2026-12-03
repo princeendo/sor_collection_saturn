@@ -1244,6 +1244,9 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
             const unsigned copy = s_ls_front ^ 1u;
             volatile fix16_t *const ls0 = (volatile fix16_t *)k_planes[copy].ls0;
             volatile fix16_t *const ls1 = (volatile fix16_t *)k_planes[copy].ls1;
+#ifdef PORT_RENDER_NATIVE
+            sor2_render_line_scroll(hscroll_mode, mask_x, ls0, ls1);
+#else
             if (hscroll_mode == 2u) {
                 for (uint16_t cell = 0u; cell < SCREEN_HEIGHT; cell = (uint16_t)(cell + 8u)) {
                     const uint16_t hsa = hs_word(vdp, hscb, (uint16_t)(cell * 4u)) & 0x03FFu;
@@ -1266,6 +1269,7 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
                     ls1[y] = (fix16_t)((uint32_t)sx_b << 16);
                 }
             }
+#endif
             select_line_scroll(copy, true);
             s_ls_front = (uint8_t)copy;
             s_ls_on = true;

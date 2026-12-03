@@ -263,3 +263,52 @@ uint16_t sor2_render_build_sprites(const rnd_sprite_words_t *w, bool h40, uint16
     }
     return (uint16_t)n;
 }
+
+/* Line scroll words 2n (plane A) and 2n + 1 (plane B), one 32-bit load on
+ * the SH-2 (the table is word-aligned at a multiple of 4 in sor2_render). */
+static inline void hs_pair(uint32_t n, uint32_t *a, uint32_t *b) {
+    const uint16_t *const p = &sor2_render.hscroll[(2u * n) & 511u];
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+    uint32_t v;
+    memcpy(&v, __builtin_assume_aligned(p, 4), sizeof(v));
+    *a = v >> 16;
+    *b = v & 0xFFFFu;
+#else
+    *a = p[0];
+    *b = p[1];
+#endif
+}
+
+static inline int32_t ls_fix(uint32_t w, uint32_t mask_x) {
+    return (int32_t)(((0u - (w & 0x03FFu)) & mask_x) << 16);
+}
+
+/*
+ * NBG0/NBG1 line scroll from the line scroll snapshot (EXP-0099): 224
+ * fix16 values a plane, as saturn_video.c's loops made them. Mode 2: one
+ * pair per 8-line cell; mode 1: the first 8 lines' pairs repeat; mode 3:
+ * one pair per line. Mode 0 (uniform) is not converted here.
+ */
+void sor2_render_line_scroll(uint8_t mode, uint16_t mask_x, volatile int32_t *ls_a,
+                             volatile int32_t *ls_b) {
+    enum { HEIGHT = 224 };
+    uint32_t a;
+    uint32_t b;
+    if (mode == 2u) {
+        for (uint32_t cell = 0u; cell < HEIGHT; cell += 8u) {
+            hs_pair(cell, &a, &b);
+            const int32_t va = ls_fix(a, mask_x);
+            const int32_t vb = ls_fix(b, mask_x);
+            for (uint32_t dy = 0u; dy < 8u; dy++) {
+                ls_a[cell + dy] = va;
+                ls_b[cell + dy] = vb;
+            }
+        }
+        return;
+    }
+    for (uint32_t y = 0u; y < HEIGHT; y++) {
+        hs_pair(mode == 1u ? (y & 7u) : y, &a, &b);
+        ls_a[y] = ls_fix(a, mask_x);
+        ls_b[y] = ls_fix(b, mask_x);
+    }
+}
