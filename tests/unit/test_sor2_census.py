@@ -132,9 +132,18 @@ def test_census_end_to_end_on_a_synthetic_cartridge(tmp_path: Path) -> None:
     assert stage1["lz_block_map_bytes"] == 8192
     assert stage1["object_art_bytes"] == 4 * 0x400
     assert stage1["stage_only_data_bytes"] == 0x100
-    assert stage1["section_object_art_bytes"] == {"4": 4 * 0x400, "6": 4 * 0x400}
-    assert stage1["section_peak_bytes"] == 4096 + 8192 + 0x100 + 4 * 0x400
+    assert stage1["object_sections"] == {"4": ["031000"], "6": ["031000"]}
+    obj = result["object_packs"]["031000"]
+    assert obj["pack_bytes"] == 4 * 0x400 + 42 and obj["stages"] == [1]
+    base = 4096 + 8192 + 0x100
+    assert stage1["base_bytes"] == base
+    # One pack shown in two sections is counted once.
+    assert stage1["objects_two_sections_bytes"] == obj["pack_bytes"]
+    assert stage1["region_bytes"] == base + obj["pack_bytes"]  # no common streams
     assert stage2["lz_unpacked_bytes"] == 8192
+    assert stage2["objects_two_sections_bytes"] == 0
+    assert player["worst_case_bytes"] == 4 * 0x200 + 42
+    assert player["art_range"] == "010000-0107FF"
 
     core = result["core"]
     assert core["lower_bytes"] == 0x180
@@ -143,7 +152,39 @@ def test_census_end_to_end_on_a_synthetic_cartridge(tmp_path: Path) -> None:
     # Not code, graphics, sound or fill: everything else of the cartridge.
     graphics = 0x800 + 4 * 0x200 + 4 * 0x400 + 2 * 42
     assert core["upper_bytes"] == size - 0x200 - graphics - 0x100 - 0x8000
+    # Plus the sound sequences and the two estimated blocks (each table's
+    # last frame); nothing here is DMA'd from elsewhere or read as graphics.
+    assert core["estimated_art_bytes"] == 0x200 + 0x400
+    assert core["upper_conservative_bytes"] == core["upper_bytes"] + 0x100 + 0x600
     assert result["runs"]["r"]["character"] == "TEST"
     assert result["verdict"]["player"] == "confirmed"
     report = sc.markdown(result, "cmd")
     assert "`P_TEST.PAK`" in report and "`STG1.PAK`" in report
+
+
+def test_object_window_takes_the_largest_run_of_consecutive_sections() -> None:
+    sections = {0: [1], 2: [2], 4: [3], 6: [2, 3]}
+    sizes = {1: 50, 2: 10, 3: 30}
+    assert sc.object_window(sections, 1, sizes) == (50, [0])
+    assert sc.object_window(sections, 2, sizes) == (60, [0, 2])
+    # 2, 4, 6 show packs 2 and 3 only: each counted once.
+    assert sc.object_window(sections, 3, sizes) == (90, [0, 2, 4])
+    assert sc.object_window({}, 2, sizes) == (0, [])
+    assert sc.object_window({8: [3]}, 2, sizes) == (30, [8])
+
+
+def test_census_script_refuses_another_cartridge(tmp_path: Path) -> None:
+    import subprocess
+
+    rom = tmp_path / "other.md"
+    rom.write_bytes(b"\0" * 1024)
+    script = Path(__file__).resolve().parents[2] / "tools/pack/sor2_census.sh"
+    done = subprocess.run(
+        ["sh", str(script), str(tmp_path / "out")],
+        env={"ROM": str(rom), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 1
+    assert "expected 4a314edb" in done.stderr

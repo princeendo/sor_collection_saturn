@@ -1421,3 +1421,23 @@ KiB (352.3 with 59.6 KiB sound sequences) of 416: confirmed. Stage 8
 cache 1,737.4 KiB. Unresolved 193,599 bytes, listed. M0.2 unblocked,
 left pending. [Record](research/m2.1a-sor2-size-census.md).
 
+
+## 2026-12-03 M2.1a review fix
+
+Two read-only adversarial reviewers checked `6cf288e` against the M2.1a
+gate. No gate clause was disproved; the census JSON reran byte for byte;
+hooked and plain builds gave identical per-frame hashes on a 3,720-frame
+Stage 1 route. Fixed what they found: (1) the revised-layout figures were
+hand-derived and absent from the JSON; `sor2_census.py` now emits object
+packs, base packs, one/two/three-section object windows, region needs,
+player worst cases and art ranges ending at the last block. (2) The 17
+stage-card/HUD LZ streams (130,080 bytes, all unpacked to `$FFA900`) had
+no place in §3.2; they become `COMMON.PAK` in the stage region, need
+412.4 KiB max of 508 (502.5 KiB with three sections' packs). (3) 292.7
+KiB was not a strict CORE upper bound; conservative upper 402.6 KiB
+(plus sound sequences, 9,728 DMA'd outside tables/LZ, 12,872 graphics
+read as data, 28,992 estimated art) still fits 416; the verdict now
+rests on it. (4) `sor2_census.sh` now stops on any other cartridge.
+Limits added: object sections from one-player routes only (no Duel), VDP1
+tile-sharing checked for the player window only, no pack header/index
+overhead counted. Cart cache 1,864.4 KiB. pytest census: 10 passed.

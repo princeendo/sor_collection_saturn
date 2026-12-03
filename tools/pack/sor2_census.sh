@@ -21,6 +21,14 @@ rom=${ROM:-"$repo_dir/local/inputs/streets-of-rage-2-usa.md"}
 routes=${ROUTES:-"$repo_dir/local/mdrt/exp67"}
 cd "$repo_dir"
 
+# The routes and the player-table names are for this cartridge only.
+want=4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1
+have=$(shasum -a 256 "$rom" | cut -d ' ' -f 1)
+if [ "$have" != "$want" ]; then
+    printf '%s: SHA-256 %s, expected %s (SoR2 USA)\n' "$rom" "$have" "$want" >&2
+    exit 1
+fi
+
 # The routes were recorded with the lifted natives in transfer timing
 # (EXP-0067); a census build must replay them the same way to stay in step.
 clang -std=c11 -Wall -Wextra -Werror -O2 -Itools/host_ref/mdrt -DMDRT_TRACE_HOOK \

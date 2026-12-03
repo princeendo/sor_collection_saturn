@@ -42,43 +42,47 @@
   "players": {
     "AXEL": {
       "table": "0FA520-0FAD01",
-      "art_range": "081770-09F610",
+      "art_range": "081770-09FC4F",
       "frames": 91,
       "frames_observed": 90,
       "art_bytes": 124128,
       "art_estimated_bytes": 0,
       "table_bytes": 2018,
-      "pack_bytes": 126146
+      "pack_bytes": 126146,
+      "worst_case_bytes": 126146
     },
     "MAX": {
       "table": "0F9D54-0FA4B3",
-      "art_range": "0A141A-0C7FEE",
+      "art_range": "0A141A-0C888D",
       "frames": 80,
       "frames_observed": 34,
       "art_bytes": 155392,
       "art_estimated_bytes": 7296,
       "table_bytes": 1888,
-      "pack_bytes": 157280
+      "pack_bytes": 157280,
+      "worst_case_bytes": 162772
     },
     "BLAZE": {
       "table": "0FAD6E-0FB6CD",
-      "art_range": "0C888E-0E678C",
+      "art_range": "0C888E-0E6CCB",
       "frames": 99,
       "frames_observed": 32,
       "art_bytes": 118624,
       "art_estimated_bytes": 2816,
       "table_bytes": 2400,
-      "pack_bytes": 121024
+      "pack_bytes": 121024,
+      "worst_case_bytes": 126366
     },
     "SKATE": {
       "table": "0FB73A-0FBF91",
-      "art_range": "0E6CCC-0F99CC",
+      "art_range": "0E6CCC-0F9EAB",
       "frames": 86,
       "frames_observed": 33,
       "art_bytes": 78304,
       "art_estimated_bytes": 1248,
       "table_bytes": 2136,
-      "pack_bytes": 80440
+      "pack_bytes": 80440,
+      "worst_case_bytes": 80440
     }
   },
   "stages": [
@@ -95,13 +99,27 @@
       "object_art_estimated_bytes": 0,
       "stage_only_data_bytes": 13043,
       "pack_bytes": 258131,
-      "section_object_art_bytes": {
-        "6": 60768,
-        "10": 67456,
-        "12": 67456
+      "object_sections": {
+        "6": [
+          "1EB354"
+        ],
+        "10": [
+          "1EB8EC"
+        ],
+        "12": [
+          "1EB8EC"
+        ]
       },
-      "peak_section": 10,
-      "section_peak_bytes": 197363
+      "base_bytes": 129907,
+      "objects_current_bytes": 68692,
+      "objects_two_sections_bytes": 130762,
+      "objects_two_sections": [
+        6,
+        10
+      ],
+      "objects_three_sections_bytes": 130762,
+      "region_bytes": 390749,
+      "region_three_sections_bytes": 390749
     },
     {
       "stage": 2,
@@ -113,9 +131,14 @@
       "object_art_estimated_bytes": 0,
       "stage_only_data_bytes": 4208,
       "pack_bytes": 81040,
-      "section_object_art_bytes": {},
-      "peak_section": -1,
-      "section_peak_bytes": 81040
+      "object_sections": {},
+      "base_bytes": 81040,
+      "objects_current_bytes": 0,
+      "objects_two_sections_bytes": 0,
+      "objects_two_sections": [],
+      "objects_three_sections_bytes": 0,
+      "region_bytes": 211120,
+      "region_three_sections_bytes": 211120
     },
     {
       "stage": 3,
@@ -130,12 +153,24 @@
       "object_art_estimated_bytes": 0,
       "stage_only_data_bytes": 4980,
       "pack_bytes": 288180,
-      "section_object_art_bytes": {
-        "10": 60768,
-        "16": 90752
+      "object_sections": {
+        "10": [
+          "1EB354"
+        ],
+        "16": [
+          "1EC60A"
+        ]
       },
-      "peak_section": 16,
-      "section_peak_bytes": 227412
+      "base_bytes": 136660,
+      "objects_current_bytes": 92268,
+      "objects_two_sections_bytes": 154338,
+      "objects_two_sections": [
+        10,
+        16
+      ],
+      "objects_three_sections_bytes": 154338,
+      "region_bytes": 421078,
+      "region_three_sections_bytes": 421078
     },
     {
       "stage": 4,
@@ -149,11 +184,20 @@
       "object_art_estimated_bytes": 7680,
       "stage_only_data_bytes": 4160,
       "pack_bytes": 191776,
-      "section_object_art_bytes": {
-        "22": 110560
+      "object_sections": {
+        "22": [
+          "1ED7C2"
+        ]
       },
-      "peak_section": 22,
-      "section_peak_bytes": 191776
+      "base_bytes": 81216,
+      "objects_current_bytes": 111872,
+      "objects_two_sections_bytes": 111872,
+      "objects_two_sections": [
+        22
+      ],
+      "objects_three_sections_bytes": 111872,
+      "region_bytes": 323168,
+      "region_three_sections_bytes": 323168
     },
     {
       "stage": 5,
@@ -168,12 +212,24 @@
       "object_art_estimated_bytes": 2560,
       "stage_only_data_bytes": 3554,
       "pack_bytes": 202306,
-      "section_object_art_bytes": {
-        "4": 67456,
-        "10": 74144
+      "object_sections": {
+        "4": [
+          "1EB8EC"
+        ],
+        "10": [
+          "1ECEC0"
+        ]
       },
-      "peak_section": 10,
-      "section_peak_bytes": 134850
+      "base_bytes": 60706,
+      "objects_current_bytes": 75138,
+      "objects_two_sections_bytes": 143830,
+      "objects_two_sections": [
+        4,
+        10
+      ],
+      "objects_three_sections_bytes": 143830,
+      "region_bytes": 334616,
+      "region_three_sections_bytes": 334616
     },
     {
       "stage": 6,
@@ -187,11 +243,20 @@
       "object_art_estimated_bytes": 0,
       "stage_only_data_bytes": 4086,
       "pack_bytes": 155158,
-      "section_object_art_bytes": {
-        "10": 90752
+      "object_sections": {
+        "10": [
+          "1EC60A"
+        ]
       },
-      "peak_section": 10,
-      "section_peak_bytes": 155158
+      "base_bytes": 64406,
+      "objects_current_bytes": 92268,
+      "objects_two_sections_bytes": 92268,
+      "objects_two_sections": [
+        10
+      ],
+      "objects_three_sections_bytes": 92268,
+      "region_bytes": 286754,
+      "region_three_sections_bytes": 286754
     },
     {
       "stage": 7,
@@ -205,11 +270,20 @@
       "object_art_estimated_bytes": 0,
       "stage_only_data_bytes": 5336,
       "pack_bytes": 151000,
-      "section_object_art_bytes": {
-        "14": 60768
+      "object_sections": {
+        "14": [
+          "1EB354"
+        ]
       },
-      "peak_section": 14,
-      "section_peak_bytes": 151000
+      "base_bytes": 90232,
+      "objects_current_bytes": 62070,
+      "objects_two_sections_bytes": 62070,
+      "objects_two_sections": [
+        14
+      ],
+      "objects_three_sections_bytes": 62070,
+      "region_bytes": 282382,
+      "region_three_sections_bytes": 282382
     },
     {
       "stage": 8,
@@ -228,18 +302,112 @@
       "object_art_estimated_bytes": 17632,
       "stage_only_data_bytes": 10097,
       "pack_bytes": 580209,
-      "section_object_art_bytes": {
-        "0": 74144,
-        "2": 67456,
-        "4": 90752,
-        "6": 110560,
-        "8": 99968,
-        "10": 158496
+      "object_sections": {
+        "0": [
+          "1ECEC0"
+        ],
+        "2": [
+          "1EB8EC"
+        ],
+        "4": [
+          "1EC60A"
+        ],
+        "6": [
+          "1ED7C2"
+        ],
+        "8": [
+          "1EEE44"
+        ],
+        "10": [
+          "1EE7BA",
+          "1EEE44"
+        ]
       },
-      "peak_section": 10,
-      "section_peak_bytes": 237297
+      "base_bytes": 78801,
+      "objects_current_bytes": 161176,
+      "objects_two_sections_bytes": 213392,
+      "objects_two_sections": [
+        6,
+        8
+      ],
+      "objects_three_sections_bytes": 305660,
+      "region_bytes": 422273,
+      "region_three_sections_bytes": 514541
     }
   ],
+  "object_packs": {
+    "1EB354": {
+      "art_bytes": 60768,
+      "art_estimated_bytes": 0,
+      "table_bytes": 1302,
+      "pack_bytes": 62070,
+      "stages": [
+        1,
+        3,
+        7
+      ]
+    },
+    "1EB8EC": {
+      "art_bytes": 67456,
+      "art_estimated_bytes": 0,
+      "table_bytes": 1236,
+      "pack_bytes": 68692,
+      "stages": [
+        1,
+        5,
+        8
+      ]
+    },
+    "1EC60A": {
+      "art_bytes": 90752,
+      "art_estimated_bytes": 0,
+      "table_bytes": 1516,
+      "pack_bytes": 92268,
+      "stages": [
+        3,
+        6,
+        8
+      ]
+    },
+    "1ECEC0": {
+      "art_bytes": 74144,
+      "art_estimated_bytes": 2560,
+      "table_bytes": 994,
+      "pack_bytes": 75138,
+      "stages": [
+        5,
+        8
+      ]
+    },
+    "1ED7C2": {
+      "art_bytes": 110560,
+      "art_estimated_bytes": 7680,
+      "table_bytes": 1312,
+      "pack_bytes": 111872,
+      "stages": [
+        4,
+        8
+      ]
+    },
+    "1EE7BA": {
+      "art_bytes": 58528,
+      "art_estimated_bytes": 0,
+      "table_bytes": 1128,
+      "pack_bytes": 59656,
+      "stages": [
+        8
+      ]
+    },
+    "1EEE44": {
+      "art_bytes": 99968,
+      "art_estimated_bytes": 7392,
+      "table_bytes": 1552,
+      "pack_bytes": 101520,
+      "stages": [
+        8
+      ]
+    }
+  },
   "common_lz": {
     "streams": [
       "0341E0",
@@ -282,6 +450,10 @@
     "lower_menu_or_other_bytes": 2336,
     "sound_sequence_bytes": 61018,
     "upper_bytes": 299696,
+    "dma_other_bytes": 9728,
+    "read_as_graphics_bytes": 12872,
+    "estimated_art_bytes": 28992,
+    "upper_conservative_bytes": 412290,
     "top_readers": [
       {
         "pc": "020BDC",
@@ -32710,10 +32882,12 @@
     "player": "confirmed",
     "stage_max_bytes": 580209,
     "stage": "revise",
-    "section_peak_max_bytes": 237297,
-    "stage_by_section": "fits",
+    "stage_region_bytes": 422273,
+    "stage_region": "fits",
+    "stage_region_three_sections_bytes": 514541,
     "core": "confirmed",
-    "cart_cache_bytes": 2392690,
+    "cart_cache_whole_packs_bytes": 2392690,
+    "cart_cache_bytes": 1909154,
     "cart_cache": "fits"
   }
 }

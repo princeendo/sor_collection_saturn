@@ -1184,6 +1184,8 @@ frame's sprite pieces share a tile (519,284 frames), so VDP1 patterns take
 the same bytes. Stage tiles, block maps and enemy sheets come from the LZ
 decompressor `$0030C0` per section; the boot code sums the whole cartridge
 (`$000320`–`$000343`). Measured packs: players 78.6–153.6 KiB, `CORE.PAK`
-103.6–292.7 KiB, whole-art stage packs up to 566.6 KiB (Stage 8). See the
+103.6–292.7 KiB (402.6 KiB conservative), whole-art stage packs up to
+566.6 KiB (Stage 8); the 17 stage-card and HUD streams every stage loads
+all unpack to work RAM `$FFA900` (130,080 bytes). See the
 [census record](../research/m2.1a-sor2-size-census.md).
 

@@ -12,9 +12,17 @@ the master plan's section 3.2 regions must hold:
   (tiles, block maps, enemy sheets; Saturn format is the decompressed bytes),
   the animation art of the dynamic objects it shows (VRAM $AA00), and the
   cartridge bytes only that stage reads as data (palettes, scripts);
+- the revised stage region (master plan section 3.2): the stage base pack
+  (LZ streams and stage-only data), ``COMMON.PAK`` (the LZ streams three or
+  more stages load: stage cards and HUD) and the object packs
+  (``OBJ<k>.PAK``, one per ``$AA00`` art table) of the current
+  object-showing section and the next one; three such sections give the
+  margin figure;
 - ``CORE.PAK`` bounds: below, every cartridge byte the runs read as data
   that is not code, graphics or sound; above, every byte not positively
-  attributed to code, graphics, sound or fill.
+  attributed to code, graphics, sound or fill. A conservative upper bound
+  adds the sound sequence data, DMA sources outside the art tables and LZ
+  streams, data reads of graphics bytes and the estimated art blocks.
 
 The runs come from ``tools/pack/sor2_census.sh`` (a ``-DMDRT_TRACE_HOOK`` build
 of ``run_mdrt`` with ``--rom-map``), which needs the cartridge and the
@@ -359,7 +367,7 @@ class StagePack:
     object_art: int
     object_art_estimated: int
     stage_only_data: int
-    section_object_art: dict[int, int]  # section ($FC44) -> art of the tables it shows
+    object_sections: dict[int, list[int]]  # section ($FC44) -> art tables it shows
 
     @property
     def lz_bytes(self) -> int:
@@ -378,17 +386,20 @@ class StagePack:
         """Everything but the object art: what stays loaded the whole stage."""
         return self.lz_bytes + self.stage_only_data
 
-    @property
-    def peak_section(self) -> tuple[int, int]:
-        """(section, object art) of the section showing the most object art."""
-        if not self.section_object_art:
-            return (-1, 0)
-        return max(self.section_object_art.items(), key=lambda kv: (kv[1], -kv[0]))
 
-    @property
-    def section_peak(self) -> int:
-        """Bytes needed when object art is loaded per section, not per stage."""
-        return self.base + self.peak_section[1]
+def object_window(
+    sections: dict[int, list[int]], k: int, pack_bytes: dict[int, int]
+) -> tuple[int, list[int]]:
+    """(bytes, sections) of the ``k`` consecutive object-showing sections
+    whose object packs together take the most bytes (each pack once)."""
+    order = sorted(sections)
+    best: tuple[int, list[int]] = (0, [])
+    for i in range(max(1, len(order) - k + 1)):
+        secs = order[i : i + k]
+        size = sum(pack_bytes[f] for f in {f for sec in secs for f in sections[sec]})
+        if size > best[0]:
+            best = (size, secs)
+    return best
 
 
 def census(
@@ -422,15 +433,19 @@ def census(
     for first, name in player_tables.items():
         table = by_first[first]
         art, est = table_art_bytes(table, lengths)
+        start = min(table.targets)
+        end = max(t + lengths[t][0] for t in table.targets)
         players[name] = {
             "table": f"{table.first:06X}-{table.last + 5:06X}",
-            "art_range": f"{min(table.targets):06X}-{max(table.targets):06X}",
+            "art_range": f"{start:06X}-{end - 1:06X}",
             "frames": len(table.targets),
             "frames_observed": sum(1 for t in table.targets if t in observed),
             "art_bytes": art,
             "art_estimated_bytes": est,
             "table_bytes": table.table_bytes,
             "pack_bytes": art + table.table_bytes,
+            # Every byte of the art range, holes included, plus the table.
+            "worst_case_bytes": end - start + table.table_bytes,
         }
 
     # Which character each run played (dominant player table after the menus).
@@ -519,7 +534,7 @@ def census(
     for s in STAGES:
         art, est = art_of(obj_by_stage[s])
         sections = {
-            sec: art_of(firsts)[0]
+            sec: sorted(firsts)
             for (st, sec), firsts in obj_by_section.items()
             if st == s
         }
@@ -535,6 +550,35 @@ def census(
             )
         )
 
+    # Revised stage region: base pack + COMMON.PAK + object packs by section.
+    object_packs: dict[int, dict[str, Any]] = {}
+    for first in sorted({f for firsts in obj_by_stage.values() for f in firsts}):
+        table = by_first[first]
+        art, est = table_art_bytes(table, lengths)
+        object_packs[first] = {
+            "art_bytes": art,
+            "art_estimated_bytes": est,
+            "table_bytes": table.table_bytes,
+            "pack_bytes": art + table.table_bytes,
+            "stages": [s for s in STAGES if first in obj_by_stage[s]],
+        }
+    obj_pack_bytes = {f: p["pack_bytes"] for f, p in object_packs.items()}
+    common_bytes = sum(u for _, u, _ in common_streams.values())
+    region = {}
+    for st in stages:
+        one = object_window(st.object_sections, 1, obj_pack_bytes)
+        two = object_window(st.object_sections, 2, obj_pack_bytes)
+        three = object_window(st.object_sections, 3, obj_pack_bytes)
+        region[st.stage] = {
+            "base_bytes": st.base,
+            "objects_current_bytes": one[0],
+            "objects_two_sections_bytes": two[0],
+            "objects_two_sections": two[1],
+            "objects_three_sections_bytes": three[0],
+            "region_bytes": st.base + common_bytes + two[0],
+            "region_three_sections_bytes": st.base + common_bytes + three[0],
+        }
+
     # CORE bounds.
     core_low_set = data - snd_read
     snd_data = snd_read - fetch - graphics
@@ -542,6 +586,18 @@ def census(
     attributed = fetch | graphics | sound | fill
     core_high_set = ~attributed | core_low_set
     unresolved = ~(attributed | read)
+    # What the upper bound leaves out but a pack might still need: graphics
+    # DMA'd from outside the art tables and LZ streams, data reads of bytes
+    # classed as graphics, and the estimated art blocks (were they data).
+    art_set = ByteSet.from_ranges(
+        n, ((t, lengths[t][0]) for table in tables for t in table.targets)
+    )
+    dma_other = dma - art_set - lz_read - ByteSet.from_ranges(n, lz_inputs)
+    read_graphics = (read - fetch - dac - snd_read) & graphics
+    estimated_art = sum(k for k, how in lengths.values() if how == "estimate")
+    core_conservative = (
+        core_high_set | snd_data | dma_other | read_graphics
+    ).count() + estimated_art
 
     # Who reads the lower bound's bytes: the first run that read each one.
     readers: Counter[int] = Counter()
@@ -557,14 +613,20 @@ def census(
     sat = [r.sat_total for r in runs if r.sat_total]
     player_max = max(p["pack_bytes"] for p in players.values())
     stage_max = max(s.total for s in stages)
-    section_peak_max = max(s.section_peak for s in stages)
+    region_max = max(r["region_bytes"] for r in region.values())
+    region_three_max = max(r["region_three_sections_bytes"] for r in region.values())
     core_low = core_low_set.count()
     core_high = core_high_set.count()
-    cache = sum(p["pack_bytes"] for p in players.values()) + sum(
-        s.total for s in stages
+    players_total = sum(p["pack_bytes"] for p in players.values())
+    whole_cache = players_total + sum(s.total for s in stages)
+    cache = (
+        players_total
+        + common_bytes
+        + sum(s.base for s in stages)
+        + sum(obj_pack_bytes.values())
     )
 
-    if core_high <= CORE_BUDGET:
+    if core_conservative <= CORE_BUDGET:
         core_verdict = "confirmed"
     elif core_low > CORE_BUDGET:
         core_verdict = "revise"
@@ -598,17 +660,18 @@ def census(
                 "object_art_estimated_bytes": s.object_art_estimated,
                 "stage_only_data_bytes": s.stage_only_data,
                 "pack_bytes": s.total,
-                "section_object_art_bytes": {
-                    str(k): v for k, v in s.section_object_art.items()
+                "object_sections": {
+                    str(k): [f"{f:06X}" for f in v]
+                    for k, v in s.object_sections.items()
                 },
-                "peak_section": s.peak_section[0],
-                "section_peak_bytes": s.section_peak,
+                **region[s.stage],
             }
             for s in stages
         ],
+        "object_packs": {f"{f:06X}": p for f, p in object_packs.items()},
         "common_lz": {
             "streams": [f"{src:06X}" for src in sorted(common_streams)],
-            "unpacked_bytes": sum(u for _, u, _ in common_streams.values()),
+            "unpacked_bytes": common_bytes,
         },
         "menu_lz": {
             "streams": [f"{src:06X}" for src in sorted(menu_lz)],
@@ -623,6 +686,10 @@ def census(
             ).count(),
             "sound_sequence_bytes": snd_data.count(),
             "upper_bytes": core_high,
+            "dma_other_bytes": dma_other.count(),
+            "read_as_graphics_bytes": read_graphics.count(),
+            "estimated_art_bytes": estimated_art,
+            "upper_conservative_bytes": core_conservative,
             "top_readers": [
                 {"pc": f"{pc:06X}", "bytes": k} for pc, k in readers.most_common(15)
             ],
@@ -645,11 +712,11 @@ def census(
             "player": "confirmed" if player_max <= PLAYER_BUDGET else "revise",
             "stage_max_bytes": stage_max,
             "stage": "confirmed" if stage_max <= STAGE_BUDGET else "revise",
-            "section_peak_max_bytes": section_peak_max,
-            "stage_by_section": "fits"
-            if section_peak_max <= STAGE_BUDGET
-            else "exceeds",
+            "stage_region_bytes": region_max,
+            "stage_region": "fits" if region_max <= STAGE_BUDGET else "exceeds",
+            "stage_region_three_sections_bytes": region_three_max,
             "core": core_verdict,
+            "cart_cache_whole_packs_bytes": whole_cache,
             "cart_cache_bytes": cache,
             "cart_cache": "fits" if cache <= CART_BYTES else "exceeds",
         },
@@ -679,41 +746,65 @@ def markdown(result: dict[str, Any], command: str) -> str:
         "| Region | Budget | Measured | Verdict |",
         "| --- | ---: | ---: | --- |",
         f"| Player pack (largest) | {kib(PLAYER_BUDGET)} | {kib(v['player_max_bytes'])} | {v['player']} |",
-        f"| Stage pack (largest) | {kib(STAGE_BUDGET)} | {kib(v['stage_max_bytes'])} | {v['stage']} |",
-        f"| Stage with object art per section (largest) | {kib(STAGE_BUDGET)} | {kib(v['section_peak_max_bytes'])} | {v['stage_by_section']} |",
-        f"| `CORE.PAK` | {kib(CORE_BUDGET)} | {kib(r['core']['lower_bytes'])} to {kib(r['core']['upper_bytes'])} | {v['core']} |",
-        f"| 4 MiB cart cache (all P + STG) | {kib(CART_BYTES)} | {kib(v['cart_cache_bytes'])} | {v['cart_cache']} |",
+        f"| Stage pack holding all its art (largest) | {kib(STAGE_BUDGET)} | {kib(v['stage_max_bytes'])} | {v['stage']} |",
+        f"| Stage region: base + `COMMON.PAK` + two sections' objects (largest) | {kib(STAGE_BUDGET)} | {kib(v['stage_region_bytes'])} | {v['stage_region']} |",
+        f"| Stage region with three sections' objects (margin) | {kib(STAGE_BUDGET)} | {kib(v['stage_region_three_sections_bytes'])} | |",
+        f"| `CORE.PAK` (lower to conservative upper) | {kib(CORE_BUDGET)} | {kib(r['core']['lower_bytes'])} to {kib(r['core']['upper_conservative_bytes'])} | {v['core']} |",
+        f"| 4 MiB cart cache (P + COMMON + STG bases + OBJ) | {kib(CART_BYTES)} | {kib(v['cart_cache_bytes'])} | {v['cart_cache']} |",
         "",
         "## Player packs",
         "",
-        "| Pack | Art table | Art range | Frames (seen) | Art | of it estimated | Table | Pack |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        "| Pack | Art table | Art range | Frames (seen) | Art | of it estimated | Table | Pack | Worst case |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for name, p in r["players"].items():
         lines.append(
             f"| `P_{name}.PAK` | `{p['table']}` | `{p['art_range']}` | {p['frames']} ({p['frames_observed']}) "
-            f"| {p['art_bytes']:,} | {p['art_estimated_bytes']:,} | {p['table_bytes']:,} | {kib(p['pack_bytes'])} |"
+            f"| {p['art_bytes']:,} | {p['art_estimated_bytes']:,} | {p['table_bytes']:,} | {kib(p['pack_bytes'])} "
+            f"| {kib(p['worst_case_bytes'])} |"
         )
     lines += [
         "",
-        "## Stage packs",
+        "## Stage packs holding all their art",
         "",
-        "| Pack | LZ streams | LZ unpacked (of it block maps) | Object art ($AA00) | Stage-only data | Pack | Peak section: object art | Per-section peak |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Pack | LZ streams | LZ unpacked (of it block maps) | Object art ($AA00) | Stage-only data | Pack |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for s in r["stages"]:
         lines.append(
             f"| `STG{s['stage']}.PAK` | {s['lz_streams']} | {s['lz_unpacked_bytes']:,} ({s['lz_block_map_bytes']:,}) | "
-            f"{s['object_art_bytes']:,} | {s['stage_only_data_bytes']:,} | {kib(s['pack_bytes'])} | "
-            f"{s['peak_section']}: {s['section_object_art_bytes'].get(str(s['peak_section']), 0):,} | {kib(s['section_peak_bytes'])} |"
+            f"{s['object_art_bytes']:,} | {s['stage_only_data_bytes']:,} | {kib(s['pack_bytes'])} |"
+        )
+    lines += [
+        "",
+        "## Revised stage region",
+        "",
+        "| Object pack (art table) | Art | Table | Pack | Stages |",
+        "| --- | ---: | ---: | ---: | --- |",
+    ]
+    for first, p in r["object_packs"].items():
+        lines.append(
+            f"| `${first}` | {p['art_bytes']:,} | {p['table_bytes']:,} | {p['pack_bytes']:,} "
+            f"| {', '.join(str(s) for s in p['stages'])} |"
+        )
+    lines += [
+        "",
+        f"`COMMON.PAK`: {len(r['common_lz']['streams'])} LZ streams loaded by {COMMON_STAGES} or more stages, "
+        f"{r['common_lz']['unpacked_bytes']:,} bytes unpacked. "
+        f"Menu LZ streams: {len(r['menu_lz']['streams'])}, {r['menu_lz']['unpacked_bytes']:,} bytes.",
+        "",
+        "| Stage | Base | Objects, one section | Two sections (which) | Three sections | Region | Region, three |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for s in r["stages"]:
+        lines.append(
+            f"| {s['stage']} | {s['base_bytes']:,} | {s['objects_current_bytes']:,} | "
+            f"{s['objects_two_sections_bytes']:,} ({', '.join(str(x) for x in s['objects_two_sections']) or '-'}) | "
+            f"{s['objects_three_sections_bytes']:,} | {kib(s['region_bytes'])} | {kib(s['region_three_sections_bytes'])} |"
         )
     c = r["core"]
     a = r["attribution"]
     lines += [
-        "",
-        f"Resident LZ streams (loaded by {COMMON_STAGES} or more stages): "
-        f"{len(r['common_lz']['streams'])}, {r['common_lz']['unpacked_bytes']:,} bytes unpacked. "
-        f"Menu LZ streams: {len(r['menu_lz']['streams'])}, {r['menu_lz']['unpacked_bytes']:,} bytes.",
         "",
         "## `CORE.PAK` bounds",
         "",
@@ -722,6 +813,10 @@ def markdown(result: dict[str, Any], command: str) -> str:
         f"{c['lower_menu_or_other_bytes']:,} only in menus or elsewhere).",
         f"- Sound sequence data read by the sound driver: {c['sound_sequence_bytes']:,} bytes (not in either bound).",
         f"- Upper: {c['upper_bytes']:,} bytes not attributed to code, graphics, sound or fill.",
+        f"- Conservative upper: {c['upper_conservative_bytes']:,} bytes: the upper bound plus the sound "
+        f"sequence data, {c['dma_other_bytes']:,} bytes DMA'd from outside the art tables and LZ streams, "
+        f"{c['read_as_graphics_bytes']:,} bytes of graphics also read as data, and "
+        f"{c['estimated_art_bytes']:,} bytes of estimated art blocks.",
         "",
         "Attribution of the cartridge: "
         f"code {a['code_fetched']:,}, graphics {a['graphics']:,}, sound {a['sound']:,}, "
