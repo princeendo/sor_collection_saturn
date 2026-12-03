@@ -29,7 +29,8 @@ typedef struct {
 extern sor2_tables_t sor2_tables;
 
 /* Empty tables, no flags set (the conversion converts everything on its
- * first frame anyway). */
+ * first frame anyway). A guest reset needs it too: md_vdp_reset keeps the
+ * hook but the VDP's memory starts empty. */
 void sor2_tables_reset(void);
 
 /* md_vdp_take_fn; ctx is the md_vdp_t * the hook is set on. */

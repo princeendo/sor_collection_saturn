@@ -12,7 +12,7 @@
 #endif
 #ifdef BENCH_VERIFY
 /* "VSEQ" "MARK", then the video digest at frames 1,000, 2,000, ... (EXP-0098). */
-static volatile uint32_t bench_vseq_marks[202 + 600] = { UINT32_C(0x56534551), UINT32_C(0x4D41524B) };
+static volatile uint32_t bench_vseq_marks[202 + 800] = { UINT32_C(0x56534551), UINT32_C(0x4D41524B) };
 #endif
 
 /* PORT_SOUND=0 builds without game sound (EXP-0030). */
@@ -1053,8 +1053,8 @@ bench_route(md_system_t *sys, bench_result_t *res)
              * marker words, so two runs show where they part. */
             if (frame % 1000u == 0u && frame / 1000u < 200u) {
                 bench_vseq_marks[2u + frame / 1000u] = video_seq;
-                for (unsigned k = 0u; k < 3u; k++) {
-                    bench_vseq_marks[202u + 3u * (frame / 1000u) + k] = saturn_video_frame_parts[k];
+                for (unsigned k = 0u; k < 4u; k++) {
+                    bench_vseq_marks[202u + 4u * (frame / 1000u) + k] = saturn_video_frame_parts[k];
                 }
             }
 #endif

@@ -974,6 +974,37 @@ static void test_take_vsram_dma(void) {
     free(b);
 }
 
+/* Final review: a VSRAM data port word reaches the hook (SoR2 rewrites VSRAM
+ * $0000 after its DMA each frame). */
+static void test_take_vsram_data_port_word(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VSRAM, .lo = 0u, .hi = 80u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    vdp_set_reg(a, 15, 2);
+    vdp_set_cmd(a, 0x05u, 0x0002u);
+    md_vdp_data_write16(a, 0x0123u);
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_VSRAM && log.addr == 2u && log.bytes == 2u);
+    assert(log.first[0] == 0x01u && log.first[1] == 0x23u);
+    assert(a->vsram[1] == 0u && a->addr == 4u);
+    free(a);
+    free(b);
+}
+
+/* Final review: a VDP reset keeps the take hook and the census. */
+static void test_reset_keeps_take_and_census(void) {
+    md_vdp_t vdp;
+    md_vdp_census_t census;
+    take_log_t log = { 0 };
+    md_vdp_init(&vdp, g_vram, NULL, NULL);
+    vdp.take = test_take;
+    vdp.take_ctx = &log;
+    vdp.census = &census;
+    md_vdp_reset(&vdp);
+    assert(vdp.take == test_take && vdp.take_ctx == &log && vdp.census == &census);
+}
+
 int main(void) {
     test_stream_aligned_and_odd_words();
     test_fill_known_tiles_match_model();
@@ -991,6 +1022,8 @@ int main(void) {
     test_take_declined_copies_as_before();
     test_take_data_port_word();
     test_take_vsram_dma();
+    test_take_vsram_data_port_word();
+    test_reset_keeps_take_and_census();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }

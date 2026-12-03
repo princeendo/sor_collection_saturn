@@ -7,9 +7,9 @@
 **Result: with `RENDER=native` the emulated VDP hands the sprite table, line
 scroll and column scroll transfers to the port's own copies instead of its
 memory, and the conversion reads them there. The video output is the same
-as the emulated path's for every frame of the `air` route (VSEQ
-`ED5B4A19` both; every 1,000-frame mark of sprite commands, colors and maps
-equal), the game run is the same (work RAM `100CB2FD`), and 68000 timing is
+as the emulated path's on the `air` route (VSEQ `ED5B4A19` both, folding
+every frame's sprite commands, colors, maps and line scroll; the scroll
+registers equal at all 174 sampled frames), the game run is the same (work RAM `100CB2FD`), and 68000 timing is
 untouched. Hitches in play 6.1 → 4.3 a minute; the sway fight 3,076 →
 2,909 ticks a frame and 151 → 52 lost refreshes; its crowded stretch 3,430
 → 3,234 ticks a frame, 142 → 46 lost.**
@@ -54,6 +54,28 @@ store taken out. The store differs because the claimed tables no longer
 mark guest VRAM tiles dirty, so the native path switches VDP1 tile stores
 less often. With the digest fixed: VSEQ `ED5B4A19` for both, all 174 marks
 of all three parts equal.
+
+## Final review (whole-branch, fresh reviewer)
+
+No critical findings. Two important ones, fixed:
+
+- Vertical scroll was not covered by the digest (`saturn_video_digest`
+  has maps and line scroll, not the scroll registers that VSRAM feeds), and
+  the VSRAM data port take path had no test. A fourth digest part (kept out
+  of VSEQ) records the scroll register values; `test_take_vsram_data_port_word`.
+  Rerun: VSEQ `ED5B4A19` both, and every one of the 174 marks equal for
+  sprite commands, colors, maps and line scroll, and scroll registers (the
+  first three are in VSEQ every frame; the scroll registers are compared at
+  the marks, 11 of them in the sway fight).
+- `md_vdp_reset` dropped the take hook and census; it keeps them now
+  (`test_reset_keeps_take_and_census`, failed first).
+
+Minor findings deferred (the ledger and the phase 2 plan): snapshots do not
+reload when register 5 or 13 moves; ROM DMA on the fast path is not
+offered; `vs_changed` unused; the census's x = 0 test misses sprites
+entering from the top edge and its claims hold for the three routes only;
+`--ppm-all-sprites` also changes `--frame-hash`; `RENDER` is not
+validated; the hook's per-word cost could be pre-filtered.
 
 ## Checks
 

@@ -88,8 +88,9 @@ uint32_t saturn_video_digest(void);
  */
 uint32_t saturn_video_frame_digest(uint32_t digest);
 /* The last frame digest's parts on their own: sprite commands, colors,
- * maps and line scroll (EXP-0098). */
-extern uint32_t saturn_video_frame_parts[3];
+ * maps and line scroll, and (not in the digest itself) the scroll
+ * registers (EXP-0098). */
+extern uint32_t saturn_video_frame_parts[4];
 uint32_t saturn_video_tile_mismatches(const md_vdp_t *vdp);
 
 #ifdef PORT_SLAVE_SPRITES

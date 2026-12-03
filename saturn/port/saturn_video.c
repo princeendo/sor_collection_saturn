@@ -1277,6 +1277,8 @@ sync_planes(const md_vdp_t *vdp, bool force_full)
 }
 
 /* The scroll registers, committed with the maps and queues at the VBlank. */
+static uint32_t s_scroll_regs[5];
+
 static void
 sync_scroll_registers(const md_vdp_t *vdp)
 {
@@ -1291,6 +1293,12 @@ sync_scroll_registers(const md_vdp_t *vdp)
     const uint16_t vs_b = vs_word(vdp, 1u) & mask_y;
     const uint16_t sx_a = s_ls_on ? 0u : s_ls_sx_a;
     const uint16_t sx_b = s_ls_on ? 0u : s_ls_sx_b;
+    /* What goes to the scroll registers, for the digest's parts (EXP-0098). */
+    s_scroll_regs[0] = sx_a;
+    s_scroll_regs[1] = sx_b;
+    s_scroll_regs[2] = vs_a;
+    s_scroll_regs[3] = vs_b;
+    s_scroll_regs[4] = row0_a;
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, (fix16_t)((uint32_t)sx_a << 16));
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG1, (fix16_t)((uint32_t)sx_b << 16));
     vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, (fix16_t)((uint32_t)vs_a << 16));
@@ -1845,7 +1853,7 @@ saturn_video_present(md_vdp_t *vdp)
 #endif
 }
 
-uint32_t saturn_video_frame_parts[3];
+uint32_t saturn_video_frame_parts[4];
 
 static uint32_t
 digest_words(uint32_t digest, const volatile uint32_t *p, uint32_t words)
@@ -1889,6 +1897,7 @@ saturn_video_frame_digest(uint32_t digest)
     saturn_video_frame_parts[1] = digest_words(UINT32_C(2166136261),
         (const volatile uint32_t *)(const void *)s_cram, 32u);
     saturn_video_frame_parts[2] = maps;
+    saturn_video_frame_parts[3] = digest_words(UINT32_C(2166136261), s_scroll_regs, 5u);
     return digest * UINT32_C(16777619);
 }
 

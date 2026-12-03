@@ -9,11 +9,11 @@ from tools.saturn.frame_records import read_state
 def marks(path):
     mem = bus_order(read_state(Path(path))["MAIN"]["WorkRAMH"])
     at = mem.find(struct.pack(">II", 0x56534551, 0x4D41524B))
-    return list(struct.unpack_from(">800I", mem, at + 8))
+    return list(struct.unpack_from(">1000I", mem, at + 8))
 
 A, B = marks(sys.argv[1]), marks(sys.argv[2])
-for k, name in enumerate(("sprite commands", "colors", "maps and line scroll")):
-    pa, pb = A[200 + k::3], B[200 + k::3]
+for k, name in enumerate(("sprite commands", "colors", "maps and line scroll", "scroll registers")):
+    pa, pb = A[200 + k::4], B[200 + k::4]
     diff = [i for i, (x, y) in enumerate(zip(pa, pb)) if x != y]
     print(f"{name}: {len(diff)} of {sum(1 for x in pa if x)} marks differ, first at frames {[i * 1000 for i in diff[:8]]}")
 a, b = A[:200], B[:200]

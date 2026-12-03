@@ -530,6 +530,10 @@ void md_vdp_reset(md_vdp_t *vdp) {
     const uint8_t *dma_rom = vdp->dma_rom;
     uint32_t dma_rom_size = vdp->dma_rom_size;
     const uint8_t *dma_wram = vdp->dma_wram;
+    /* The hook and census are the runtime's, not VDP state (EXP-0098 review). */
+    md_vdp_take_fn take = vdp->take;
+    void *take_ctx = vdp->take_ctx;
+    md_vdp_census_t *census = vdp->census;
 
     memset(vdp, 0, sizeof(*vdp));
     memset(vram, 0, MD_VRAM_SIZE);
@@ -539,6 +543,9 @@ void md_vdp_reset(md_vdp_t *vdp) {
     vdp->dma_wram = dma_wram;
     vdp->dma_read16 = dma_read16;
     vdp->dma_ctx = dma_ctx;
+    vdp->take = take;
+    vdp->take_ctx = take_ctx;
+    vdp->census = census;
     vdp->status = 0x3600u;
 }
 
