@@ -2,6 +2,13 @@
 
 ## Current state
 
+**December 3 decision review.** SoR1 has a playable hardware prototype, SoR2
+USA has whole-game emulator coverage with a 4 MiB cart, and SoR3 USA has a
+host workload study. The [collection direction review](research/collection-direction-review.md)
+compares five porting paths and proposes a normal-health two-player SoR2
+reference fight as the next test. EXP-0100 remains paused at 1.4 scored
+hitches per minute. The proposed release priorities await Colin's decision.
+
 Workspace maintenance is complete for the November 28 cleanup. Older local
 evidence and retired card images are recoverable from the verified homelab
 archive documented in the [research log](research_log.md#2026-11-28-workspace-cleanup).

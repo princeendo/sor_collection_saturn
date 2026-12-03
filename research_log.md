@@ -1,5 +1,19 @@
 # Research Log
 
+## 2026-12-03 — Collection direction review
+
+Reviewed the playable code, task dependencies, title and edition coverage,
+source comparisons, Saturn hardware reports, and alternate porting paths at
+`138ab05`. The [review](research/collection-direction-review.md) records the
+decision options, constraints and proposed next player-facing test.
+
+**Confirmed, Host analysis of Saturn emulator records.** Recomputing the
+EXP-0100 score from its retained 174,180-frame CSV reproduced 1.44 scored
+hitches per nominal minute. There were 70 scored repeats, zero skipped
+frames, 267 boot repeats and 123 repeats on 38 later frames classified
+as stalls. The review includes the input hash and reproduction command.
+Original-cartridge stall durations at those events remain open.
+
 ## 2026-11-28 Workspace cleanup
 
 **Confirmed, Host.** Archived 17,050 files (982,492,694 bytes) from older

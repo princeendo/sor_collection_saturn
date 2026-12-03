@@ -1,5 +1,11 @@
 # Known Unknowns
 
+The December 3 [collection review](../research/collection-direction-review.md)
+identifies two gaps in the SoR2 USA speed evidence. Which of EXP-0100's
+38 post-boot high-cost frames repeat for the same duration in the retail
+game? On an ordinary two-player route, how does the playable build's
+pad-to-picture response compare with the pinned Genesis reference?
+
 | Question | Where to resolve it |
 | --- | --- |
 | Can the Japan beta label be independently verified? | Source catalog follow-up if beta work enters scope |

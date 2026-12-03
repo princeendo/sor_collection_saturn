@@ -1165,3 +1165,8 @@ routine in one step delays the interrupts that fall inside it and breaks
 exact parity; stopping before the run's end and resuming natively after
 the interrupt keeps the game run identical. `air` 3.2 → 1.4 hitches a
 minute. See [EXP-0100](../research/experiments/EXP-0100/README.md).
+
+The December 3 [direction review](../research/collection-direction-review.md#audit-reproducibility)
+recomputed the score from the retained run. The 70 counted repeats
+exclude 267 at boot and 123 across 38 later frames classified by Saturn
+step cost. Zero guest frames were skipped.
