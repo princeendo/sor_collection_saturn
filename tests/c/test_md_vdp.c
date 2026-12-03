@@ -1081,6 +1081,78 @@ static void test_store_vram_bypasses_take_and_marks_tiles(void) {
     free(b);
 }
 
+/* Final review (EXP-0099): VRAM stores that are not offered to the hook
+ * (ROM-sourced DMA runs, fills, VRAM copies, display-off bursts) are
+ * reported to it as MD_VDP_TAKE_STORED with the stored bytes, so a
+ * renderer's copy of a claimed table follows them. */
+static void test_stored_offered_for_rom_dma(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    dma_case(a, 0x000100u, 32u, 0xD400u, 2u);
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_STORED);
+    assert(log.addr == 0xD400u && log.bytes == 64u && log.src == g_vram + 0xD400u);
+    assert(memcmp(g_vram + 0xD400u, g_rom + 0x100u, 64u) == 0);
+    free(a);
+    free(b);
+}
+
+static void test_stored_offered_for_fill(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    vdp_set_reg(a, 15, 1);
+    vdp_set_reg(a, 19, 0x40);
+    vdp_set_reg(a, 20, 0x00);
+    vdp_set_reg(a, 23, 0x80);
+    vdp_set_cmd(a, 0x21u, 0xD400u);
+    md_vdp_data_write16(a, 0xAB00u);
+    assert(log.target == MD_VDP_TAKE_STORED && log.addr == 0xD400u && log.bytes == 0x40u);
+    assert(log.src == g_vram + 0xD400u && g_vram[0xD410u] == 0xABu);
+    free(a);
+    free(b);
+}
+
+static void test_stored_offered_for_stream(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    vdp_set_reg(a, 15, 2);
+    vdp_set_cmd(a, 0x01u, 0xD400u);
+    assert(md_vdp_write_stream(a, g_wram, 64u));
+    assert(log.calls == 1u && log.target == MD_VDP_TAKE_STORED);
+    assert(log.addr == 0xD400u && log.bytes == 64u && log.src == g_vram + 0xD400u);
+    free(a);
+    free(b);
+}
+
+static void test_stored_offered_for_vram_copy(void) {
+    md_vdp_t *a = calloc(1, sizeof(*a));
+    md_vdp_t *b = calloc(1, sizeof(*b));
+    take_log_t log = { .want_target = MD_VDP_TAKE_VRAM, .lo = 0xD400u, .hi = 0xD680u, .accept = true };
+    assert(a != NULL && b != NULL);
+    take_pair(a, b, &log);
+    g_vram[0x3000u] = 0x5Au;
+    vdp_set_reg(a, 15, 1);
+    vdp_set_reg(a, 19, 4u);
+    vdp_set_reg(a, 20, 0u);
+    vdp_set_reg(a, 21, 0x00u);
+    vdp_set_reg(a, 22, 0x30u);
+    vdp_set_reg(a, 23, 0xC0u);
+    vdp_set_cmd(a, 0x30u, 0xD400u);
+    assert(g_vram[0xD400u] == 0x5Au);
+    assert(log.calls >= 1u && log.target == MD_VDP_TAKE_STORED && log.max_bytes <= 2u);
+    assert(log.addr == 0xD402u && log.src == g_vram + 0xD402u);
+    free(a);
+    free(b);
+}
+
 /* Final review: a VDP reset keeps the take hook and the census. */
 static void test_reset_keeps_take_and_census(void) {
     md_vdp_t vdp;
@@ -1117,6 +1189,10 @@ int main(void) {
     test_take_cram_data_port_word();
     test_take_cram_dma_wrap_declines();
     test_store_vram_bypasses_take_and_marks_tiles();
+    test_stored_offered_for_rom_dma();
+    test_stored_offered_for_fill();
+    test_stored_offered_for_stream();
+    test_stored_offered_for_vram_copy();
     printf("ALL test_md_vdp CHECKS PASSED\n");
     return 0;
 }

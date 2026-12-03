@@ -203,6 +203,23 @@ static void test_line_scroll_mode1_repeats_8(void) {
     }
 }
 
+/* Final review (EXP-0099): a store the hook did not take (ROM DMA, fill,
+ * copy, burst) refreshes the copy's overlap, and is never taken. */
+static void test_render_stored_refreshes_copy(void) {
+    md_vdp_t vdp;
+    setup(&vdp);
+    memset(g_vram, 0, sizeof(g_vram));
+    assert(sor2_render_take(&vdp, MD_VDP_TAKE_VRAM, 0xD400u, g_src, 640u));
+    sor2_render.sat_changed = false;
+    for (unsigned i = 0; i < 16u; i++) {
+        g_vram[0xD3F8u + i] = (uint8_t)(0x40u + i);
+    }
+    assert(!sor2_render_take(&vdp, MD_VDP_TAKE_STORED, 0xD3F8u, g_vram + 0xD3F8u, 16u));
+    assert(words_are(sor2_render.sat, g_vram + 0xD400u, 4u));
+    assert(words_are(sor2_render.sat + 4u, g_src + 8u, 316u));
+    assert(sor2_render.sat_changed && !sor2_render.hs_changed);
+}
+
 /* ---- the sprite command builder (EXP-0099) ---- */
 
 static rnd_word_t g_cmds[600][8];
@@ -305,6 +322,7 @@ static void test_build_sprites_limit(void) {
 }
 
 int main(void) {
+    test_render_stored_refreshes_copy();
     test_line_scroll_mode3();
     test_line_scroll_mode2_per_cell();
     test_line_scroll_mode1_repeats_8();

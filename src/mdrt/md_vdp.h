@@ -28,7 +28,13 @@ typedef struct {
  * when it returns true they are not stored in the VDP's memory. Registers,
  * addresses and DMA timing end exactly as without the hook.
  */
-enum { MD_VDP_TAKE_VRAM = 0u, MD_VDP_TAKE_VSRAM = 1u, MD_VDP_TAKE_CRAM = 2u };
+/*
+ * MD_VDP_TAKE_STORED (EXP-0099): a report, not an offer. VRAM bytes stored
+ * without being offered (a ROM-sourced or open-bus DMA run, a fill, a VRAM
+ * copy, a display-off burst) are passed with src pointing at them in VRAM,
+ * so a renderer can refresh a copy it keeps; the return value is ignored.
+ */
+enum { MD_VDP_TAKE_VRAM = 0u, MD_VDP_TAKE_VSRAM = 1u, MD_VDP_TAKE_CRAM = 2u, MD_VDP_TAKE_STORED = 3u };
 typedef bool (*md_vdp_take_fn)(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes);
 
 typedef struct md_vdp_t {

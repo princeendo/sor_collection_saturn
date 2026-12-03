@@ -170,6 +170,24 @@ static void vdp_write_target16(md_vdp_t *vdp, uint16_t val) {
     }
 }
 
+/* VRAM bytes stored without being offered, reported to the take hook
+ * (MD_VDP_TAKE_STORED, EXP-0099), in runs that do not wrap. */
+static void vdp_stored(md_vdp_t *vdp, uint32_t addr, uint32_t bytes) {
+    if (vdp->take == NULL) {
+        return;
+    }
+    addr &= 0xFFFFu;
+    while (bytes != 0u) {
+        uint32_t run = 0x10000u - addr;
+        if (run > bytes) {
+            run = bytes;
+        }
+        (void)vdp->take(vdp->take_ctx, MD_VDP_TAKE_STORED, (uint16_t)addr, vdp->vram + addr, run);
+        bytes -= run;
+        addr = (addr + run) & 0xFFFFu;
+    }
+}
+
 static void vdp_copy_tiles(md_vdp_t *vdp, uint32_t addr, uint32_t end, const uint8_t *from) {
     uint8_t *vram = vdp->vram;
     /* One 32-byte dirty unit at a time, marking those that change. */
@@ -245,6 +263,7 @@ bool md_vdp_write_stream(md_vdp_t *vdp, const uint8_t *from, uint32_t bytes) {
     const uint32_t satb = md_vdp_satb(vdp);
     vdp_copy_tiles(vdp, addr, end, from);
     vdp_sync_sat_range(vdp, addr, end, satb, satb + (vdp->reg[12] & 1u ? 0x400u : 0x200u));
+    vdp_stored(vdp, addr, bytes);
     vdp->pending = false;
     vdp->addr = (uint16_t)end;
     return true;
@@ -310,6 +329,10 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
             } else if (from != NULL) {
                 vdp_copy_tiles(vdp, addr, end, from);
                 vdp_sync_sat_range(vdp, addr, end, satb, sat_end);
+                if (!from_wram) {
+                    /* Not offered (a work RAM run was, and kept its overlap). */
+                    vdp_stored(vdp, addr, 2u * run);
+                }
             } else {
                 const uint8_t hi = (src < rom_size) ? rom[src] : 0xFFu;
                 if (vram[addr] != hi || vram[addr + 1u] != 0xFFu) {
@@ -318,6 +341,7 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
                 vram[addr] = hi;
                 vram[addr + 1u] = 0xFFu;
                 vdp_sync_sat_range(vdp, addr, end, satb, sat_end);
+                vdp_stored(vdp, addr, 2u);
             }
             addr = end & 0xFFFFu;
             src_lo = (src_lo + 2u * run) & 0x1FFFEu;
@@ -426,6 +450,7 @@ static void vdp_run_dma_copy(md_vdp_t *vdp) {
         const bool changed = vdp->vram[dst] != byte;
         vdp->vram[dst] = byte;
         vdp_mark_vram_word(vdp, dst & 0xFFFEu, changed);
+        vdp_stored(vdp, dst & 0xFFFEu, 2u);
         src = (uint16_t)(src + 1u);
         vdp->addr = (uint16_t)(vdp->addr + vdp->reg[15]);
     }
@@ -461,6 +486,8 @@ static void vdp_fill_tiles(md_vdp_t *vdp, uint8_t byte, uint32_t len) {
     const uint32_t sat_size = (vdp->reg[12] & 1u) ? 0x400u : 0x200u;
     const uint32_t pattern = UINT32_C(0x01010101) * byte;
     uint32_t addr = vdp->addr;
+    const uint32_t start = addr;
+    const uint32_t total = len;
     while (len != 0u) {
         if ((addr & 1023u) == 0u && len >= 1024u && vdp_block_holds(vdp, addr, pattern)) {
             /* Nothing to write, and the sprite table cache already matches. */
@@ -517,6 +544,9 @@ static void vdp_fill_tiles(md_vdp_t *vdp, uint8_t byte, uint32_t len) {
         }
     }
     vdp->addr = (uint16_t)addr;
+    /* A unit-stride fill stores every byte it spans (skipped blocks held
+     * the byte already). */
+    vdp_stored(vdp, start, total);
 }
 
 static void vdp_run_dma_fill(md_vdp_t *vdp, uint16_t val) {
@@ -539,6 +569,7 @@ static void vdp_run_dma_fill(md_vdp_t *vdp, uint16_t val) {
             const bool changed = vdp->vram[dst] != fill_byte;
             vdp->vram[dst] = fill_byte;
             vdp_mark_vram_word(vdp, dst & 0xFFFEu, changed);
+            vdp_stored(vdp, dst & 0xFFFEu, 2u);
             vdp->addr = (uint16_t)(vdp->addr + vdp->reg[15]);
         }
     }

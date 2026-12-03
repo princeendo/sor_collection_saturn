@@ -141,7 +141,7 @@ bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *
         }
         return whole;
     }
-    if (target != MD_VDP_TAKE_VRAM) {
+    if (target != MD_VDP_TAKE_VRAM && target != MD_VDP_TAKE_STORED) {
         return false;
     }
     const md_vdp_t *const vdp = (const md_vdp_t *)ctx;
@@ -161,7 +161,9 @@ bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *
                                          bytes, &sor2_render.sat_changed);
     const bool in_hs = near_hs && keep(sor2_render.hscroll, hscb, sizeof(sor2_render.hscroll),
                                        addr, src, bytes, &sor2_render.hs_changed);
-    return in_sat || in_hs;
+    /* A store the VDP made itself (EXP-0099 review): the copy follows it,
+     * and nothing is taken. */
+    return target == MD_VDP_TAKE_VRAM && (in_sat || in_hs);
 }
 
 /*

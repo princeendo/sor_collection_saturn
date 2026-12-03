@@ -51,7 +51,8 @@ void sor2_render_reset(void);
  */
 void sor2_render_sync_bases(md_vdp_t *vdp);
 
-/* md_vdp_take_fn; ctx is the md_vdp_t * the hook is set on. */
+/* md_vdp_take_fn; ctx is the md_vdp_t * the hook is set on. A
+ * MD_VDP_TAKE_STORED report refreshes the copies' overlap from VRAM. */
 bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes);
 
 /*
