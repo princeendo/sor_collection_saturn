@@ -149,7 +149,9 @@ static uint16_t s_v1seq_cmds;
 #endif
 volatile uint16_t saturn_video_convert_end_frt;
 volatile uint16_t saturn_video_convert_start_frt;
+#ifndef PORT_RENDER_NATIVE
 static uint8_t s_sat_order[MAX_MD_SAT];
+#endif
 static uint8_t s_prev_reg[24];
 static bool s_force_full_sync;
 static bool s_display_on;
@@ -1341,26 +1343,6 @@ static uint16_t
 build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
 {
     const bool h40 = (vdp->reg[12] & 0x01u) != 0u;
-    const uint16_t max_sat = h40 ? 80u : 64u;
-    const uint16_t satb = md_vdp_satb(vdp);
-
-    bool visited[MAX_MD_SAT];
-    memset(visited, 0, sizeof(visited));
-
-    uint16_t sat_count = 0u;
-    uint16_t idx = 0u;
-    while (sat_count < max_sat && !visited[idx]) {
-        visited[idx] = true;
-        s_sat_order[sat_count++] = (uint8_t)idx;
-        const uint16_t w1 = sat_word(vdp, satb, idx, 1u);
-        const uint16_t next_link = w1 & 0x007Fu;
-        if (next_link == 0u || next_link >= max_sat) {
-            break;
-        }
-        idx = next_link;
-    }
-
-    uint16_t cmd_idx = 2u;
     const vdp1_cmdt_draw_mode_t mode = {
         .bits.color_mode = CMDT_PMOD_CM_COLOR_BANK_16_COLORS,
         .bits.end_code_disable = true,
@@ -1395,6 +1377,44 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
         }
         s_head_words_ready = true;
     }
+
+#ifdef PORT_RENDER_NATIVE
+    /* EXP-0099: the commands from the sprite table snapshot (sor2_render.c). */
+    static rnd_sprite_words_t s_words;
+    static bool s_words_ready;
+    if (!s_words_ready) {
+        memcpy(s_words.head, s_head_words, sizeof(s_words.head));
+        s_words.tail[0] = c4;
+        s_words.tail[1] = c5;
+        s_words.tail[2] = c6;
+        s_words.tail[3] = c7;
+        s_words_ready = true;
+    }
+    (void)vdp;
+    const uint16_t cmd_idx = sor2_render_build_sprites(&s_words, h40,
+        (uint16_t)(chars_base >> 3), (rnd_word_t (*)[8])(void *)&s_cmdts[0], 2u,
+        (uint16_t)(MAX_VDP1_SPRITE_CMDS + 2u));
+#else
+    const uint16_t max_sat = h40 ? 80u : 64u;
+    const uint16_t satb = md_vdp_satb(vdp);
+
+    bool visited[MAX_MD_SAT];
+    memset(visited, 0, sizeof(visited));
+
+    uint16_t sat_count = 0u;
+    uint16_t idx = 0u;
+    while (sat_count < max_sat && !visited[idx]) {
+        visited[idx] = true;
+        s_sat_order[sat_count++] = (uint8_t)idx;
+        const uint16_t w1 = sat_word(vdp, satb, idx, 1u);
+        const uint16_t next_link = w1 & 0x007Fu;
+        if (next_link == 0u || next_link >= max_sat) {
+            break;
+        }
+        idx = next_link;
+    }
+
+    uint16_t cmd_idx = 2u;
 
     /* Emit Mega Drive SAT back-to-front so sprite 0 draws last (on top). */
     for (int32_t s = (int32_t)sat_count - 1; s >= 0; s--) {
@@ -1467,6 +1487,8 @@ build_vdp1_sprites(const md_vdp_t *vdp, uint32_t chars_base)
             }
         }
     }
+
+#endif
 
     vdp1_cmdt_t end_cmd = { 0 };
     vdp1_cmdt_end_set(&end_cmd);

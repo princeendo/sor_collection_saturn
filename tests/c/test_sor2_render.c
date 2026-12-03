@@ -102,7 +102,114 @@ static void test_render_words_are_values(void) {
     assert(sor2_render.hscroll[0] == 0x1234u && sor2_render.hscroll[1] == 0x5678u);
 }
 
+/* ---- the sprite command builder (EXP-0099) ---- */
+
+static rnd_word_t g_cmds[600][8];
+static rnd_sprite_words_t g_words;
+
+static void builder_setup(void) {
+    sor2_render_reset();
+    memset(g_cmds, 0, sizeof(g_cmds));
+    for (uint32_t k = 0; k < 32u; k++) {
+        g_words.head[k][0] = 0xA0000000u | k;
+        g_words.head[k][1] = 0xB0000000u | k;
+    }
+    for (uint32_t k = 0; k < 4u; k++) {
+        g_words.tail[k] = 0xC0000000u | (k + 4u);
+    }
+}
+
+/* Sprite i at screen x, y, w x h cells, linking to `link`. */
+static void sprite(unsigned i, int x, int y, unsigned w, unsigned h, unsigned link, unsigned tile,
+                   unsigned flags) {
+    sor2_render.sat[i * 4u + 0u] = (uint16_t)(y + 128);
+    sor2_render.sat[i * 4u + 1u] = (uint16_t)(((w - 1u) << 10) | ((h - 1u) << 8) | link);
+    sor2_render.sat[i * 4u + 2u] = (uint16_t)(flags | tile);
+    sor2_render.sat[i * 4u + 3u] = (uint16_t)(x + 128);
+}
+
+#define SRCA 0x2000u
+#define HFLIP 0x0800u
+static uint32_t word2(unsigned tile, unsigned height) {
+    return ((uint32_t)((SRCA + tile * 4u) & 0xFFFFu) << 16) | 0x100u | height;
+}
+static uint32_t word3(int x, int y) {
+    return ((uint32_t)(uint16_t)x << 16) | (uint16_t)y;
+}
+
+static void test_build_sprites_back_to_front(void) {
+    builder_setup();
+    sprite(0, 10, 20, 1, 1, 2, 1, 0);
+    sprite(2, 30, 20, 1, 1, 1, 2, 0);
+    sprite(1, 50, 20, 1, 1, 0, 3, 0);
+    assert(sor2_render_build_sprites(&g_words, true, SRCA, g_cmds, 2, 514) == 5);
+    assert(g_cmds[2][3] == word3(50, 20));
+    assert(g_cmds[3][3] == word3(30, 20));
+    assert(g_cmds[4][3] == word3(10, 20));
+    assert(g_cmds[4][2] == word2(1, 8));
+}
+
+static void test_build_sprites_columns_and_hflip(void) {
+    builder_setup();
+    sprite(0, 40, 50, 3, 2, 0, 100, HFLIP);
+    assert(sor2_render_build_sprites(&g_words, true, SRCA, g_cmds, 2, 514) == 5);
+    assert(g_cmds[2][2] == word2(104, 16) && g_cmds[2][3] == word3(40, 50));
+    assert(g_cmds[3][2] == word2(102, 16) && g_cmds[3][3] == word3(48, 50));
+    assert(g_cmds[4][2] == word2(100, 16) && g_cmds[4][3] == word3(56, 50));
+    assert(g_cmds[2][0] == 0xA0000001u && g_cmds[2][1] == 0xB0000001u);
+    for (unsigned k = 4; k < 8u; k++) {
+        assert(g_cmds[4][k] == (0xC0000000u | k));
+    }
+}
+
+static void test_build_sprites_culls_offscreen(void) {
+    builder_setup();
+    sprite(0, 10, 224, 1, 1, 1, 1, 0);  /* below the screen */
+    sprite(1, -32, 10, 4, 1, 2, 1, 0);  /* left of it */
+    sprite(2, -12, 10, 2, 1, 0, 1, 0);  /* only the second column shows */
+    assert(sor2_render_build_sprites(&g_words, true, SRCA, g_cmds, 2, 514) == 3);
+    assert(g_cmds[2][3] == word3(-4, 10) && g_cmds[2][2] == word2(2, 8));
+}
+
+static void test_build_sprites_link_loop_stops(void) {
+    builder_setup();
+    sprite(0, 10, 10, 1, 1, 1, 1, 0);
+    sprite(1, 20, 10, 1, 1, 0, 1, 0);
+    /* 0 -> 1, and a link of 0 ends the list */
+    assert(sor2_render_build_sprites(&g_words, true, SRCA, g_cmds, 2, 514) == 4);
+    /* a real loop: 1 -> 2 -> 1 */
+    builder_setup();
+    sprite(0, 10, 10, 1, 1, 1, 1, 0);
+    sprite(1, 20, 10, 1, 1, 2, 1, 0);
+    sprite(2, 30, 10, 1, 1, 1, 1, 0);
+    assert(sor2_render_build_sprites(&g_words, true, SRCA, g_cmds, 2, 514) == 5);
+}
+
+static void test_build_sprites_wrap_per_cell(void) {
+    builder_setup();
+    sprite(0, 10, 10, 1, 4, 0, 2046, 0);
+    assert(sor2_render_build_sprites(&g_words, true, SRCA, g_cmds, 2, 514) == 6);
+    assert(g_cmds[2][2] == word2(2046, 8) && g_cmds[2][3] == word3(10, 10));
+    assert(g_cmds[3][2] == word2(2047, 8) && g_cmds[3][3] == word3(10, 18));
+    assert(g_cmds[4][2] == word2(0, 8) && g_cmds[4][3] == word3(10, 26));
+    assert(g_cmds[5][2] == word2(1, 8) && g_cmds[5][3] == word3(10, 34));
+}
+
+static void test_build_sprites_limit(void) {
+    builder_setup();
+    for (unsigned i = 0; i < 10u; i++) {
+        sprite(i, (int)(10u * i), 10, 1, 1, i + 1u < 10u ? i + 1u : 0u, 1, 0);
+    }
+    assert(sor2_render_build_sprites(&g_words, true, SRCA, g_cmds, 2, 5) == 5);
+}
+
 int main(void) {
+    test_build_sprites_back_to_front();
+    test_build_sprites_columns_and_hflip();
+    test_build_sprites_culls_offscreen();
+    test_build_sprites_link_loop_stops();
+    test_build_sprites_wrap_per_cell();
+    test_build_sprites_limit();
     test_render_words_are_values();
     test_render_take_sprite_table();
     test_render_take_line_scroll();

@@ -44,4 +44,24 @@ void sor2_render_reset(void);
 /* md_vdp_take_fn; ctx is the md_vdp_t * the hook is set on. */
 bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *src, uint32_t bytes);
 
+/*
+ * A VDP1 command as eight 32-bit words (big-endian on the SH-2: word k
+ * holds the halfwords 2k and 2k + 1). May alias the vdp1_cmdt_t fields
+ * that saturn_video.c reads back (D-087).
+ */
+typedef uint32_t __attribute__((__may_alias__)) rnd_word_t;
+
+typedef struct {
+    uint32_t head[32][2]; /* words 0-1 by priority << 4 | palette << 2 | vflip << 1 | hflip */
+    uint32_t tail[4];     /* words 4-7, the same in every sprite command */
+} rnd_sprite_words_t;
+
+/*
+ * Sprite commands from the sprite table snapshot into cmds[first..limit),
+ * the Mega Drive link order back to front; returns the slot after the last
+ * command written. srca_base: the VDP1 character store's address / 8.
+ */
+uint16_t sor2_render_build_sprites(const rnd_sprite_words_t *w, bool h40, uint16_t srca_base,
+                                   rnd_word_t (*cmds)[8], uint16_t first, uint16_t limit);
+
 #endif
