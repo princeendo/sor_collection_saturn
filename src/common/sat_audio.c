@@ -457,10 +457,11 @@ sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
     for (uint32_t i = 0; i < a->head_bytes; i += 2u) {
         const uint16_t w = (uint16_t)((head[i] << 8) | (i + 1u < a->head_bytes ? head[i + 1u] : 0u));
 #ifdef SAT_AUDIO_FAULT_HEAD_OVERRUN
-        /* Test build: copy 64 bytes past the head, into the FIFO. */
+        /* Test build: the copy runs on past the head's region, through the
+         * FIFO's first 64 bytes (whole words from the even address below). */
         if (i + 2u >= a->head_bytes) {
-            for (uint32_t k = 0; k < 64u + SAT_AUDIO_LOOP_HEAD_END - SAT_AUDIO_LOOP_HEAD - a->head_bytes; k += 2u) {
-                MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_LOOP_HEAD + a->head_bytes + k, 0x5A5Au);
+            for (uint32_t at = (SAT_AUDIO_LOOP_HEAD + a->head_bytes) & ~1u; at < SAT_AUDIO_FIFO + 64u; at += 2u) {
+                MEMORY_WRITE(16, SOUND_RAM + at, (uint16_t)(MEMORY_READ(16, SOUND_RAM + at) ^ 0x5A5Au));
             }
         }
 #endif

@@ -1218,3 +1218,44 @@ exact: `FOOTPRINT_OVERFLOW=316832` links (`__end` `0x060F7FE0`), and
 `316928` fails. libyaul's `__init` puts a 3,188 B TLSF control block at
 `__end` before the user pool, so at the limit 29,580 B can be allocated.
 [Record, Review](../research/m0.2-libsor-saturn.md#review-2026-12-03).
+
+## D-094 — An interpolating SCSP slot reads the sample at `LEA` at its loop end
+
+**Saturn emulator (Mednafen 1.32.1), `M0.3`.** Slots 0 and 1 loop over
+4,096-sample 16-bit rings (`LSA` 0, `LEA` 4,096) at 31,998 Hz (OCT −1,
+FNS 462), so they interpolate. Aligned to the host decode, the captured
+right channel had one wrong sample every 128 ms, once per ring revolution,
+at the ring's last sample. The slot blends toward the sample at `LEA`,
+one past the loop, before it wraps to `LSA`. For the right ring that was
+the decode table's first word. The left ring's `LEA` sample is the right
+ring's first sample, which is close in a near-mono track, so the left
+channel was hit rarely. MAME's SCSP reads `addr + 1` without a loop check
+too. With a guard sample after each ring, holding its sample 0, a 92 s
+capture had no 10 ms block worse than −40 dB on either channel. A slot at
+44.1 kHz never weights the next sample. Not checked on a console.
+[Record](../research/m0.3-dual-mode-audio.md).
+
+## D-095 — Stereo IMA ADPCM on the 68EC000 costs 204.5 cycles a sample in Mednafen: streams are 32 kHz
+
+**Saturn emulator (Mednafen 1.32.1, `-ss.dbg_cem full`), `M0.3`.** The
+committed table-driven decoder (`scsp_drv68k`: one byte per stereo
+sample, a combined difference and next-row table, two samples a pass,
+128-sample chunks) decodes 131,072 samples in 409 timer-A overflows. That
+is 204.5 cycles per stereo sample: 79.9% of the 68EC000 at 44.1 kHz and
+58.0% at 32 kHz, the same with and without the 4 MiB cartridge. The first
+version (clamped sums, one sample a pass) took 274. The host 68000 core
+counts 144 for the committed loop. Against a limit set before measuring,
+75% of the CPU, 44.1 kHz does not fit, so streams are 32 kHz. Mednafen's
+output gain for a direct 16-bit slot at `DISDL` 7, hard-panned, is
+0.8437. [Record](../research/m0.3-dual-mode-audio.md).
+
+## D-096 — Pausing *SoR2* silences the music and stops sound requests; an injected request then plays alone
+
+**Host (`run_mdrt -DMDRT_SOUND_LOG`, USA ROM), `M0.3`.** On the parity
+route's prefix with Start pressed at frame 2,061 in Stage 1, the sound log
+holds no write after the pause, and the picture hash stays the same to
+frame 4,464. A music request injected at frame 2,200 (`--snd-inject`) then
+plays with nothing else in the log, so a single track's register stream
+can be rendered and its loop found exactly. Request `$010C` loops in the
+log but keys no note; `$010B` and `$0113` are music with 5.6 s and 29.9 s
+loops. [Record](../research/m0.3-dual-mode-audio.md).

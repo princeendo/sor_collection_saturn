@@ -12,6 +12,8 @@
 >
 > **Revised 2026-12-03 (`M0.2` review).** §3.2 now says that the `__end` limit, not the 400 KiB image cap, is what binds a game: with the M0.2 `.bss`, a game's loaded image can be at most 345.6 KiB. It also records the TLSF control block at the start of the heap pool, and adds the evidence block and the switch stub's stack to the Low WRAM table ([M0.2 record, Review](../research/m0.2-libsor-saturn.md#review-2026-12-03)).
 >
+> **Revised 2026-12-03 (`M0.3`).** The 68EC000 ADPCM decoder was measured first: 204.5 cycles per stereo sample in Mednafen, 79.9% of the CPU at 44.1 kHz, so streams are **32 kHz** (58.0%; §4.1 item 4). Each PCM ring in the `Streamed` layout has a guard sample, because an interpolating slot reads the sample at `LEA` (§3.2). The renderer, the `.ADP` header and `MANIFEST.BIN`'s extension are as built ([M0.3 record](../research/m0.3-dual-mode-audio.md)).
+>
 > **Revised 2026-12-03 (`M2.1a` census).** The player, stage and `CORE.PAK` budgets were measured from the USA cartridge ([census record](../research/m2.1a-sor2-size-census.md)). The player and `CORE.PAK` budgets hold. A stage pack holding all of its stage's art does not fit Stage 8, so the art of the seven large animated objects moved into shared object packs loaded per stage section, and the stage-card and HUD art every stage loads joined the stage region as `COMMON.PAK` after the census review (§3.2); the address map is unchanged.
 
 ---
@@ -24,7 +26,7 @@ Build a Sega Saturn *Streets of Rage* trilogy collection modeled directly after 
 2. **Stock 2 MiB Saturn Baseline (Optional 4 MiB Upgrade):** Every retail game and edition **must** boot and run at a locked 60.0 fps on an unmodified **stock 2 MiB Sega Saturn** using build-time Saturn stage/player asset packs (`*.PAK`) loaded from CD. If a 4 MiB Extended RAM cartridge (`0x5C` at `0x24FFFFFF`) is inserted, the engine detects it automatically and pre-caches character/stage packs in `0x02400000`–`0x027FFFFF` to eliminate inter-stage and mid-game 2P-join CD reads.
 3. **Play Well *and* Stay Faithful:** Game physics, hitboxes, frame timers, hit-stop counters, RNG, damage formulas, spawn scripts, and enemy AI state machines are decompiled directly from the retail 68000 code operating over the original 64 KiB game-state layout (`g_wram`) and read-only ROM data tables (`CORE.PAK`). Default **Smooth Saturn Mode** removes Genesis 20-sprite/scanline flicker and accidental CPU lag while keeping deliberate combat hit-stop intact; an **Original Limits** toggle restores hardware sprite caps for purists.
 4. **Dual-Mode Audio (Option C):**
-   - **`Streamed` Mode (Default — Day-1 Reference Quality):** Build-time sample-exact BGM streams (`1× intro + 1× exact loop` rendered from the user's ROMs via `ymfm` as 44.1 kHz 4-bit Stereo ADPCM `.ADP` files on the ISO, ~140–160 MiB total across the trilogy) with the first 32 KiB of each loop point pinned in SCSP Sound RAM for **zero-gap, zero-seek sample-exact looping**, paired with live pre-decoded PCM/PSG sound effects on the SCSP's remaining 30 slots.
+   - **`Streamed` Mode (Default — Day-1 Reference Quality):** Build-time sample-exact BGM streams (`1× intro + 1× exact loop` rendered from the user's ROMs via `ymfm` as 32 kHz 4-bit Stereo ADPCM `.ADP` files on the ISO, ~100–115 MiB total across the trilogy (*Estimate*, scaled from the 44.1 kHz figure); 44.1 kHz does not fit the 68EC000, `M0.3`) with the first 32 KiB of each loop point pinned in SCSP Sound RAM for **zero-gap, zero-seek sample-exact looping**, paired with live pre-decoded PCM/PSG sound effects on the SCSP's remaining 30 slots.
    - **`Synthesized` Mode (Selectable Launch Toggle):** Live chip synthesis driven by each game's sound sequencer (*SoR1/2* 68k drivers in C; *SoR3* Z80 driver via compact Z80 core) feeding calibrated SCSP hardware FM (`ym_scsp.c`) in `M2`. A Slave SH-2 software YM2612 + PSG synth is deferred until after `M2` (§4.2).
 5. **Scoped v1 Release vs. Stretch Goals:**
    - **v1 Required (`M0`–`M5`):** Retail trilogy (*SoR1 World* [US/JP], *SoR2* [US, JP/EU], *SoR3* [US, JP *Bare Knuckle III*, EU]) + `LAUNCHER.BIN` (Shelf, Edition/Options card, Sound Room, Art/Manual Viewer) + Saturn Backup RAM (`BUP`) saves + 6-button QoL. Builds gracefully from whichever verified ROMs exist in `local/inputs/`.
@@ -106,7 +108,7 @@ sor_collection_saturn/
 │   │   ├── pack_sor2.py             # Builds /SOR2/*.PAK (US + optional JP/EU deltas)
 │   │   ├── pack_sor1.py             # Builds /SOR1/*.PAK (World US/JP)
 │   │   ├── pack_sor3.py             # Builds /SOR3/*.PAK (US + optional JP/EU deltas)
-│   │   ├── render_bgm_streams.py    # ymfm host renderer -> loop-exact 44.1 kHz 4-bit ADPCM .ADP
+│   │   ├── render_bgm_streams.py    # ymfm host renderer -> loop-exact 32 kHz 4-bit ADPCM .ADP
 │   │   └── pack_gallery.py          # Converts committed + local/art/ PNGs -> RGB1555 .PAK
 │   ├── decomp/                      # Static analysis & C-lifting verification helpers
 │   │   ├── callgraph.py             # Extracts 100% static call graph & jump tables from ROM
@@ -151,9 +153,10 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   P_AXEL.PAK, P_BLAZE.PAK, P_SKATE.PAK, P_ZAN.PAK, P_ROO.PAK, P_SHIVA.PAK, P_ASH.PAK
   STG1.PAK .. STG8.PAK
 /AUDIO/
-  S1_00.ADP .. S1_16.ADP   # 44.1 kHz 4-bit Stereo ADPCM: header sector, loop-head sectors, body from 0x8800 (§4.1)
-  S2_00.ADP .. S2_22.ADP
-  S3_00.ADP .. S3_27.ADP
+  S1_xx.ADP ..             # 32 kHz 4-bit Stereo ADPCM: header sector, loop-head sectors, body from 0x8800 (§4.1);
+                           # xx = the low byte of the track's sound request, hex (S2_13 = request $0113)
+  S2_xx.ADP ..
+  S3_xx.ADP ..
 /GALLERY/
   COVERS.PAK           # 3D clamshell sprites (local/art/covers/ override -> assets/launcher/ default)
   MANUALS.PAK          # Optional high-res manual/flyer pages from local/art/gallery/
@@ -246,7 +249,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | --- | ---: | --- |
 | `0x00200000` – `0x0024FFFF` | 320 KiB | **Active Player 1 & Player 2 Packs** (`P1.PAK` @ `+0x00000`, `P2.PAK` @ `+0x28000`, 160 KiB each: pre-converted VDP1 4bpp sprite tiles for every animation frame of the active characters) |
 | `0x00250000` – `0x002CEFFF` | 508 KiB | **Active Stage Pack + section object packs** (`STG<n>.PAK` for the whole stage: LZ-unpacked VDP2 tiles, block-map chunks, enemy VDP1 4bpp sheets, palettes, spawn/camera scripts, ≤ 133.5 KiB measured; `COMMON.PAK`, 127.0 KiB; then the `OBJ<k>.PAK` sets the current and next object-showing section show, loaded at each section change; ≤ 412.4 KiB in all, measured) |
-| `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (buffers ~2.9 seconds of 44.1 kHz stereo ADPCM ahead of SCSP so minor CD seeks never underrun BGM) |
+| `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (64 whole sectors, ~4.1 seconds of 32 kHz stereo ADPCM ahead of the Sound RAM FIFO, so minor CD seeks never underrun BGM) |
 | `0x002EF000` – `0x002F4FFF` | 24 KiB | BIOS Backup RAM library area (16 KiB) + work area (8 KiB) for `sat_bup.c` (§6.3; sizes are a *Lead*) |
 | `0x002F5000` – `0x002FDFFF` | 36 KiB | Temporary load / decompression scratch |
 | `0x002FE000` – `0x002FFFFF` | 8 KiB | `sat_diag_t` gate evidence block (`0x002FE000`, 244 B) + the switch stub's stack (top `0x002FEE00`; the stub pushes nothing) + persistent `boot_handoff_t` (`0x002FEF00`, 92 B) + `exec_switch_stub` (`0x002FF000`) |
@@ -270,11 +273,11 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
   - CRAM: 4 Genesis 16-color palettes (`64` colors) mapped to RGB1555 via exact `k_3to5` ramp in slots `0..63`, plus dedicated launcher/HUD palettes in `64..255`.
 - **SCSP Sound RAM (`0x25A00000`, 512 KiB) — one layout per audio mode.** Only `0x00000`–`0x00FFF` (68EC000 vectors, program origin `0x0400`, command/status mailbox with control at `0x0F00`) is common to both modes. **Any mode change** (game boot, Sound Room `Y` toggle) is a full sound reset: the rule-6 `SNDOFF` → DSP `MPRO` clear → upload that mode's 68EC000 program → `SNDON` handshake (`0x5351`), then the SH-2 reloads that mode's regions. Nothing carries over between modes. Each region has one writer: the SH-2 writes the SFX bank (at load), `loop_head` (at track start) and the stream ring (indices in the mailbox); the 68EC000 writes the PCM output ring and status words.
 - **`Streamed` layout** (program `scsp_drv68k`; slots: BGM `0–1`, SFX `2–27`, PSG `28–31`):
-  - `0x00000` – `0x07FFF` (`32 KiB`): 68EC000 vectors (`0x0000`), `scsp_drv68k` binary (`0x0400`), command/status mailbox (`0x0F00`), and stereo PCM output ring (`0x2000`–`0x7FFF`).
+  - `0x00000` – `0x07FFF` (`32 KiB`): 68EC000 vectors (`0x0000`), `scsp_drv68k` binary (`0x0400`, its stack below `0x0F00`), command/status mailbox (`0x0F00`), PSG waves (`0x1000`), the left PCM ring (`0x2000`, 4,096 16-bit samples) and its guard sample (`0x4000`), the right ring (`0x4100`) and its guard (`0x6100`), and the decode table (`0x6200`–`0x783F`). Slots `0`/`1` play the rings at 31,998 Hz (OCT −1, FNS 462) and interpolate: at a ring's last sample they blend toward the sample at `LEA`, so each guard holds its ring's sample 0 (`M0.3`, D-094). Exact layout: `src/common/sat_audio_layout.h`.
   - `0x08000` – `0x47FFF` (`256 KiB`): Resident pre-decoded 8-bit linear PCM SFX & voice bank (`SFX.PAK` loaded once at game boot — eliminates runtime DPCM decoding bugs and ROM bank-window stalls!).
   - `0x48000` – `0x5FFFF` (`96 KiB`): **Gapless BGM Stream Buffers**:
-    - `0x48000` – `0x4FFFF` (`32 KiB`): **Pinned `loop_head` ADPCM/PCM cache** (holds the first ~0.75s of audio starting at `loop_start_sample` for the active BGM track).
-    - `0x50000` – `0x5FFFF` (`64 KiB`): Active streaming ADPCM input ring refilled by Master SH-2 from `0x002CF000` and decoded to stereo 16-bit PCM on SCSP Slots `0` (Left) and `1` (Right) by the 11.3 MHz 68EC000.
+    - `0x48000` – `0x4FFFF` (`32 KiB`): **Pinned `loop_head` ADPCM/PCM cache** (holds the first ~1.0 s of audio starting at `loop_start_sample` for the active BGM track).
+    - `0x50000` – `0x5FFFF` (`64 KiB`): Active streaming ADPCM input FIFO refilled by Master SH-2 from `0x002CF000` (the body bytes in playback order; write and read indices in the mailbox) and decoded to stereo 16-bit PCM on SCSP Slots `0` (Left) and `1` (Right) by the 11.3 MHz 68EC000.
   - `0x60000` – `0x7FFFF` (`128 KiB`): Unused in this mode.
 - **`Synthesized` layout** (`M2` backend: the retained `src/audio/ym_scsp.c` layout verbatim, with its own 68EC000 register sequencer `scsp_seq68k`; slots: FM `0–23`, DAC `24`, PSG `25–28`, clock `29`). Game SFX play through the driver's own FM/PSG/DAC channels, so `SFX.PAK` is not loaded:
   - `0x01000` – `0x10FFF`: sine, square and periodic-noise waves (`0x1000`, `0x1800`, `0x1900`) and the SN76489 white-noise sequence (`0x3000`).
@@ -288,12 +291,12 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 
 ### 4.1 Mode 0: Gapless Streamed Reference Audio (Default)
 1. **Build-Time Rendering (`tools/pack/render_bgm_streams.py`):**
-   - Uses the host `ymfm` + game sound driver harness (building on `tools/audio/render_sound.cpp`) against the user's verified ROM in `local/inputs/`.
+   - Uses the host `ymfm` + game sound driver harness against the user's verified ROM in `local/inputs/` (as built in `M0.3`): the host reference (`run_mdrt -DMDRT_SOUND_LOG`) runs a route that pauses the game (for *SoR2*, pausing Stage 1 silences the music and stops sound requests), injects the track's sound request, and logs the register writes; the loop is the shortest period after which every frame's YM2612/PSG writes repeat to the end of the run; `tools/audio/render_stream.cpp` renders it with ymfm.
    - For each BGM track ID in a curated per-game track table (`tools/pack/bgm_tables.json` specifying track command ID, loop-detection rule / exact loop sample timestamps, and Sound Room title/composer metadata):
-     - Steps the driver at exact 53,267 Hz YM2612 + PSG + DAC rate, resamples cleanly to **44,100 Hz stereo**, and renders the intro plus **two** loop iterations. The stream body is **`[0 .. loop_end_sample]`** (`1× intro + 1× single loop cycle`, typically 35–75 seconds per track).
+     - Steps the driver at exact 53,267 Hz YM2612 + PSG + DAC rate, resamples cleanly to **32,000 Hz stereo** (within 0.5 ppm, chosen so the loop is a whole number of samples), and renders the intro plus **two** loop iterations. The stream body is **`[0 .. loop_end_sample]`** (`1× intro + 1× single loop cycle`, typically 35–75 seconds per track).
      - The `loop_head` block is cut from the start of the **second** iteration, so it carries the tails of notes still sounding at the loop end. A head cut from the first iteration would drop those tails at every wrap. After `loop_head` the stream rejoins the first iteration at `loop_start + loop_head_bytes` (a body sector boundary, see below); the build compares the two iterations at that splice and fails the track (or bakes a short crossfade into the end of `loop_head`) when they differ by more than the ADPCM noise floor.
      - Encodes stereo 4-bit IMA ADPCM (`AUDIO/<game>_<id>.ADP`). Each stereo sample is one byte (two nibbles) with no per-block headers, so body byte `n` is sample `n`; decoder state is reset only at the two splices in `loop_state`. Every part starts on a 2,048-byte CD sector:
-       - **Sector 0 (`0x0000`–`0x07FF`):** the 64-byte `sor_adp_header_t`, zero-padded: `magic = "SADP"`, `sample_rate = 44100`, `total_samples`, `loop_start_sample`, `loop_end_sample`, `loop_flag` (`1` = looping BGM, `0` = one-shot jingle like Stage Clear / Game Over), `loop_head_bytes`, `rejoin_sector`, and `loop_state` (the IMA predictor and step index per channel at the start of `loop_head` and at the rejoin point, so the decoder resets its state at each splice instead of carrying the state it had at `loop_end`).
+       - **Sector 0 (`0x0000`–`0x07FF`):** the 64-byte `sor_adp_header_t`, zero-padded: `magic = "SADP"`, `sample_rate = 32000`, `total_samples`, `loop_start_sample`, `loop_end_sample`, `loop_flag` (`1` = looping BGM, `0` = one-shot jingle like Stage Clear / Game Over), `loop_head_bytes`, `rejoin_sector`, and `loop_state` (the IMA predictor and step index per channel at the start of `loop_head` and at the rejoin point, so the decoder resets its state at each splice instead of carrying the state it had at `loop_end`).
        - **Sectors 1–16 (`0x0800`–`0x87FF`):** the **pre-extracted `loop_head` block**, zero-padded. `loop_head_bytes = 32,768 − (loop_start_sample mod 2,048)`, so the rejoin point `loop_start_sample + loop_head_bytes` falls on a body sector boundary (`rejoin_sector`).
        - **Sector 17 on (`0x8800`–):** the stream body from sample `0`.
 2. **Zero-Gap Runtime Playback:**
@@ -301,13 +304,13 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
      - Master SH-2 reads sectors 0–16, keeps the header in SH-2 memory, copies only `loop_head_bytes` into SCSP RAM `0x48000` (never past `0x4FFFF`), and primes `64 KiB` of initial stream sectors into `0x002CF000` / `0x50000`.
      - The 68EC000 decodes stereo ADPCM into SCSP Slots `0` & `1` (`PAN = full L / full R`).
      - The exact instant sample playback reaches `loop_end_sample`, the 68EC000 **switches its read pointer in 0 cycles to `0x48000` (`loop_head` already sitting in Sound RAM)** and raises `need_loop_seek = 1` in the mailbox.
-     - Master SH-2 has **at least ~697 milliseconds** (`loop_head_bytes` ≥ 30,721 bytes at 44.1 kHz stereo; up to ~743 ms) to seek the CD-block to `rejoin_sector` and refill `0x002CF000` — **guaranteeing 100% seamless, click-free, sample-accurate loops on physical spinning CDs and Satiator alike.**
+     - Master SH-2 has **at least ~960 milliseconds** (`loop_head_bytes` ≥ 30,721 bytes at 32 kHz stereo; up to ~1,024 ms) to seek the CD-block to `rejoin_sector` and refill `0x002CF000` — **guaranteeing 100% seamless, click-free, sample-accurate loops on physical spinning CDs and Satiator alike.**
 3. **Live Sound Effects & Voices (`Streamed` mode: Slots `2`–`27` PCM, `28`–`31` PSG):**
    - All punch, hit, weapon, crowd, menu, and voice cries (`SFX.PAK`) sit pre-decoded in SCSP RAM `0x08000`–`0x47FFF` on Slots `2–27`, plus synthesized PSG square/noise channels (`Slots 28–31`) for crisp retro menu/hit sweeps. In `Synthesized` mode SFX come from the game driver's own channels (§3.2). Priority and voice-ducking rules (such as *SoR2*'s voice priority flag equivalent to `$A01FF6`, `EXP-0061`) are handled natively in `sat_audio.c` / `scsp_drv68k`.
 4. **68EC000 Decode Budget (measure first in `M0.3`):**
-   - 88,200 ADPCM samples a second on an 11.29 MHz 68EC000 leaves 128 cycles per sample for the decode, the ring writes and the mailbox. A tuned IMA step is roughly 80–100 cycles (*Estimate*). The first `M0.3` step measures the decoder's real cost in Mednafen and records it. If it does not fit with margin, the fallback is a 32 kHz stream, decided before the `.ADP` format is frozen.
+   - 88,200 ADPCM samples a second on an 11.29 MHz 68EC000 leaves 128 cycles per sample for the decode, the ring writes and the mailbox. **Measured (`M0.3`, Saturn emulator):** the table-driven decoder takes 204.5 cycles per stereo sample in Mednafen (`-ss.dbg_cem full`; the first version took 274), 79.9% of the CPU at 44.1 kHz against a 75% limit set before measuring. **Streams are 32 kHz**, where it takes 58.0%. The host 68000 core counts 144 cycles for the same loop; Mednafen charges about 1.4 times that, probably for Sound RAM wait states, and the console is not yet measured ([known unknowns](known_unknowns.md)).
 5. **One CD Head:**
-   - BGM streaming and pack loads share the drive, and the 128 KiB prefetch ring covers about 2.9 s. On stock RAM a mid-stage Player 2 join reads a 160 KiB player pack while the BGM streams. `M2.3` tests that join for underruns on a CD-timed Mednafen run.
+   - BGM streaming and pack loads share the drive, and the 128 KiB prefetch ring covers about 4.1 s (plus ~1.5 s in the Sound RAM FIFO). On stock RAM a mid-stage Player 2 join reads a 160 KiB player pack while the BGM streams. `M2.3` tests that join for underruns on a CD-timed Mednafen run.
 
 ### 4.2 Mode 1: Live Synthesized Audio (Selectable Toggle)
 - Selectable on the `LAUNCHER.BIN` launch card (`Audio: Streamed / Synthesized`) and inside the Sound Room Jukebox (allowing instant A/B listening!).
@@ -442,7 +445,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - Implement the `sat_video.c` core (mode set and atomic VBlank commit, derived from `saturn/port/saturn_video.c`), `sat_pak.c` (CD file loader), and `sor_fiber.S` with its host twin. These had no owning task before this revision, and `M1` and `M2` both need them.
   - Add the link-footprint `ASSERT` (`__end ≤ 0x060F8000`, BIN ≤ 400 KiB, §3.2) with the High WRAM regions as `.bss` arrays, and record libyaul's heap high-water mark. **Fails when** the link map shows either limit exceeded, `src/` hard-codes a High WRAM address for `g_wram`, `g_core_pak`, the fiber stack or the scratch area, or the heap high-water mark exceeds 32 KiB.
   - Add a build-time scripted-pad hook to `sat_pad.c` that reads the §5.2 two-player input script, so unattended Mednafen gates can drive menus, P2 joins and `L+R+Start`; a synthetic test covers the script parser.
-- **`M0.3` Build Dual-Mode SCSP Audio Foundation & ROM Catalog Tool:**
+- **`M0.3` Build Dual-Mode SCSP Audio Foundation & ROM Catalog Tool** (done 2026-12-03, [record](../research/m0.3-dual-mode-audio.md)):
   - First step: measure the 68EC000 ADPCM decode cost (§4.1 item 4) and settle the stream rate before the `.ADP` format is frozen.
   - Implement the `MANIFEST.BIN` writer (built games, editions, track lists and a CRC-32 per file).
   - Implement `tools/pack/rom_catalog.py` (graceful `local/inputs/` scanner) and `tools/pack/render_bgm_streams.py` (`ymfm` → `.ADP` encoder with the §4.1 sector layout and `loop_head` extraction). **Fails when** a synthetic test finds the body offset or rejoin byte not a multiple of 2,048, or `loop_head_bytes` > 32,768.

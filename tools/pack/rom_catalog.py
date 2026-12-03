@@ -61,6 +61,14 @@ def inventory() -> dict[str, dict]:
     return out
 
 
+def _shown(path: Path) -> str:
+    """Repo-relative when inside the repository (no home paths in records)."""
+    try:
+        return str(path.resolve().relative_to(REPO))
+    except ValueError:
+        return str(path)
+
+
 def scan(input_dir: Path) -> dict[str, Found]:
     """SHA-256 -> where it was found, for every candidate image."""
     found: dict[str, Found] = {}
@@ -77,13 +85,13 @@ def scan(input_dir: Path) -> dict[str, Found]:
                             continue
                         data = z.read(info)
                         sha = hashlib.sha256(data).hexdigest()
-                        found.setdefault(sha, Found(sha, f"{path}:{info.filename}", len(data)))
+                        found.setdefault(sha, Found(sha, f"{_shown(path)}:{info.filename}", len(data)))
             except zipfile.BadZipFile:
                 continue
         elif path.suffix.lower() in ROM_SUFFIXES and path.stat().st_size <= MAX_ROM:
             data = path.read_bytes()
             sha = hashlib.sha256(data).hexdigest()
-            found.setdefault(sha, Found(sha, str(path), len(data)))
+            found.setdefault(sha, Found(sha, _shown(path), len(data)))
     return found
 
 
@@ -100,7 +108,7 @@ def catalog(input_dir: Path) -> dict:
     others = [{"sha256": f.sha256, "source": f.path, "inventory": f.sha256 in inv}
               for f in found.values() if f.sha256 not in known]
     games = sorted({e["game"] for e in editions if e["present"]})
-    return {"input_dir": str(input_dir), "editions": editions, "games": games,
+    return {"input_dir": _shown(input_dir), "editions": editions, "games": games,
             "other_files": others}
 
 

@@ -1492,3 +1492,30 @@ Changes:
   checks, no foreign save, a full image changed) and gains `--no-record`.
 - The `src/` address scan catches every spelling.
 - Master plan §3.1 and §3.2 are corrected, including the Low WRAM table.
+
+## 2026-12-03 M0.3: dual-mode SCSP audio, 32 kHz streams, gate passes in Mednafen
+
+Measured the 68EC000 ADPCM decoder first, as the plan requires. The limit
+was set before measuring: 75% of the CPU. The first decoder took 274
+cycles per stereo sample in Mednafen (107% at 44.1 kHz). The committed one
+takes 204.5 (79.9%), so streams are 32 kHz (58.0%) (D-095). Then built:
+- `scsp_drv68k`, hand-assembled through new 68000 encoders;
+- `sat_audio.c`, with a non-blocking CD streamer and a full reset on every
+  mode change;
+- the `.ADP` format and codec;
+- the BGM renderer, which pauses *SoR2*, injects a request and finds the
+  loop in the register log (D-096);
+- `SFX.PAK`, `rom_catalog.py`, and `MANIFEST.BIN`'s extension.
+
+The first 32 kHz capture showed one wrong right-channel sample per ring
+revolution. An interpolating slot reads the sample at `LEA`, so each ring
+gained a guard sample (D-094).
+
+Gate: `S2_13` wraps 3 times, then once more after Streamed → Synthesized
+→ Streamed, and every wrap and rejoin is seamless on the capture. SFX play
+left and right. The SFX bank matches `SFX.PAK` after each load. Both carts
+pass. The design-review case passes on the M0.3 build: CRC-fault switch
+recovery, plus the M0.2 switch and Backup RAM flows. A negative build
+whose loop-head copy overruns into the FIFO fails the guard clause.
+Switch time in Mednafen: 22 VBlanks to `SOR2.BIN`, 18–19 back.
+[Record](research/m0.3-dual-mode-audio.md).
