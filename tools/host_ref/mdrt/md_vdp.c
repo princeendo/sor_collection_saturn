@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#ifdef MDRT_TRACE_HOOK
+void (*mdrt_trace_dma)(uint32_t src, uint32_t bytes, uint8_t code, uint16_t dst);
+#endif
+
 /*
  * Single-bit masks by bit number: the SH-2 has no variable shift
  * instruction, so `1u << n` is a library call there (EXP-0025).
@@ -280,6 +284,11 @@ static void vdp_run_dma_68k(md_vdp_t *vdp) {
     if (len == 0u) {
         len = 0x10000u;
     }
+#ifdef MDRT_TRACE_HOOK
+    if (mdrt_trace_dma != NULL) {
+        mdrt_trace_dma(base | src_lo, 2u * len, vdp->code, vdp->addr);
+    }
+#endif
     vdp->dma_started = true;
     vdp->dma_started_type = ((vdp->code & 0x06u) != 0u) ? 0u : 1u;
     vdp->dma_started_len = len;

@@ -81,9 +81,27 @@ static inline void fast_be_write16(uint8_t *p, uint16_t val) {
     p[1] = (uint8_t)(val & 0xFFu);
 }
 
+#ifdef MDRT_TRACE_HOOK
+void (*mdrt_trace_rom_read)(const m68k_t *cpu, uint32_t addr, uint32_t size);
+void (*mdrt_trace_rom_fetch)(uint32_t addr, uint32_t size);
+void (*mdrt_trace_native)(const m68k_t *cpu, uint32_t entry, bool done);
+#define ROM_READ_HOOK(cpu, a, n)                                                   \
+    do {                                                                           \
+        if (mdrt_trace_rom_read != NULL) mdrt_trace_rom_read((cpu), (a), (n));     \
+    } while (0)
+#define ROM_FETCH_HOOK(a, n)                                                       \
+    do {                                                                           \
+        if (mdrt_trace_rom_fetch != NULL) mdrt_trace_rom_fetch((a), (n));          \
+    } while (0)
+#else
+#define ROM_READ_HOOK(cpu, a, n) ((void)0)
+#define ROM_FETCH_HOOK(a, n) ((void)0)
+#endif
+
 static inline uint8_t read8(m68k_t *cpu, uint32_t addr) {
     uint32_t a = addr & 0x00FFFFFFu;
     if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        ROM_READ_HOOK(cpu, a, 1u);
         return cpu->bus.fast_rom[a];
     }
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
@@ -95,6 +113,7 @@ static inline uint8_t read8(m68k_t *cpu, uint32_t addr) {
 static inline uint16_t read16(m68k_t *cpu, uint32_t addr) {
     uint32_t a = addr & 0x00FFFFFFu;
     if (a < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        ROM_READ_HOOK(cpu, a, 2u);
         if (a + 1u < cpu->bus.fast_rom_size) {
             return fast_be_read16(cpu->bus.fast_rom + a);
         }
@@ -114,6 +133,7 @@ static inline uint32_t read32(m68k_t *cpu, uint32_t addr) {
     uint32_t a = addr & 0x00FFFFFFu;
     if ((a + 3u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
         const uint8_t *p = cpu->bus.fast_rom + a;
+        ROM_READ_HOOK(cpu, a, 4u);
         return ((uint32_t)fast_be_read16(p) << 16) | fast_be_read16(p + 2u);
     }
     if (a >= 0xE00000u && cpu->bus.fast_wram != NULL) {
@@ -172,6 +192,7 @@ static inline uint16_t fetch16(m68k_t *cpu) {
     uint32_t pc = cpu->pc & 0x00FFFFFFu;
     uint16_t v;
     if ((pc + 1u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
+        ROM_FETCH_HOOK(pc, 2u);
         v = fast_be_read16(cpu->bus.fast_rom + pc);
     } else {
         v = read16(cpu, cpu->pc);
@@ -185,6 +206,7 @@ static inline uint32_t fetch32(m68k_t *cpu) {
     uint32_t v;
     if ((pc + 3u) < cpu->bus.fast_rom_size && cpu->bus.fast_rom != NULL) {
         const uint8_t *p = cpu->bus.fast_rom + pc;
+        ROM_FETCH_HOOK(pc, 4u);
         v = ((uint32_t)fast_be_read16(p) << 16) | fast_be_read16(p + 2u);
     } else {
         v = read32(cpu, cpu->pc);
@@ -786,6 +808,9 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
     cpu->native_active = target & 0x00FFFFFFu;
     cpu->native_halts_seen = cpu->halts_total;
     MDRT_PROF_BEGIN(prof_native);
+#ifdef MDRT_TRACE_HOOK
+    if (mdrt_trace_native != NULL) mdrt_trace_native(cpu, target & 0x00FFFFFFu, false);
+#endif
     const uint32_t body = fn(cpu);
     MDRT_PROF_NATIVE_END(prof_native, cpu, fn);
     cpu->native_active = outer;
@@ -802,6 +827,11 @@ static uint32_t native_call(m68k_t *cpu, m68k_native_fn fn, uint32_t target, uin
         cpu->pc = target & 0x00FFFFFFu;
         return call_cyc;
     }
+#ifdef MDRT_TRACE_HOOK
+    if (mdrt_trace_native != NULL && handoff == 0u && !cpu->faulted) {
+        mdrt_trace_native(cpu, target & 0x00FFFFFFu, true);
+    }
+#endif
     /* Handed off part way (EXP-0060): the RTS is the 68000 code's to run. */
     const uint32_t total = call_cyc + body + (handoff != 0u ? 0u : 16u);
     m68k_native_refresh(cpu, total, true);

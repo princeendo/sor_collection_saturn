@@ -169,6 +169,11 @@ bool md_dac_lookup(const uint8_t zram[MD_DAC_ZRAM_SIZE], const uint8_t *rom, uin
                    uint8_t request, md_dac_play_t *play);
 
 /* A 68000 write of `request` to `$1FFF` at master clock `now`. */
+#ifdef MDRT_TRACE_HOOK
+/* Census hook (M2.1a), NULL when unused: a request plays `len` sample bytes
+ * from cartridge address `addr` through the bank window. */
+extern void (*mdrt_trace_dac)(uint32_t addr, uint32_t len);
+#endif
 void md_dac_request(md_dac_t *dac, const uint8_t zram[MD_DAC_ZRAM_SIZE], const uint8_t *rom,
                     uint32_t rom_size, uint8_t request, int64_t now);
 

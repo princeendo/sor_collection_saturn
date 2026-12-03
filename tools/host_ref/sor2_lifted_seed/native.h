@@ -133,10 +133,23 @@ static inline void nat_put32(uint8_t *p, uint32_t v) {
     nat_put16(p + 2, (uint16_t)v);
 }
 
+/* The cartridge census hook (M2.1a, m68k.h) sees native reads too. */
+#ifdef MDRT_TRACE_HOOK
+#define NAT_ROM_HOOK(cpu, a, n)                                                    \
+    do {                                                                           \
+        if (mdrt_trace_rom_read != 0) mdrt_trace_rom_read((cpu), (a), (n));        \
+    } while (0)
+#else
+#define NAT_ROM_HOOK(cpu, a, n) ((void)0)
+#endif
+
 static inline uint8_t nat_r8(m68k_t *cpu, uint32_t addr) {
     const uint32_t a = addr & NAT_ADDR_MASK;
     if (a >= NAT_WRAM_BASE && NAT_HAS_WRAM(cpu)) return NAT_FAST_WRAM(cpu)[a & NAT_WRAM_MASK];
-    if (a < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) return NAT_FAST_ROM(cpu)[a];
+    if (a < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) {
+        NAT_ROM_HOOK(cpu, a, 1u);
+        return NAT_FAST_ROM(cpu)[a];
+    }
     return cpu->bus.read8(cpu->bus.bus_ctx, a);
 }
 
@@ -147,7 +160,10 @@ static inline uint16_t nat_r16(m68k_t *cpu, uint32_t addr) {
         if (NAT_WORD_IN_WRAM(off)) return nat_be16(NAT_FAST_WRAM(cpu) + off);
         return (uint16_t)(((uint16_t)NAT_FAST_WRAM(cpu)[off] << 8) | NAT_FAST_WRAM(cpu)[0]);
     }
-    if (a + 1u < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) return nat_be16(NAT_FAST_ROM(cpu) + a);
+    if (a + 1u < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) {
+        NAT_ROM_HOOK(cpu, a, 2u);
+        return nat_be16(NAT_FAST_ROM(cpu) + a);
+    }
     return cpu->bus.read16(cpu->bus.bus_ctx, a);
 }
 
@@ -158,7 +174,10 @@ static inline uint32_t nat_r32(m68k_t *cpu, uint32_t addr) {
         if (off <= NAT_WRAM_MASK - 3u) return nat_be32(NAT_FAST_WRAM(cpu) + off);
         return ((uint32_t)nat_r16(cpu, a) << 16) | nat_r16(cpu, (a & ~NAT_WRAM_MASK) | ((off + 2u) & NAT_WRAM_MASK));
     }
-    if (a + 3u < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) return nat_be32(NAT_FAST_ROM(cpu) + a);
+    if (a + 3u < NAT_ROM_SIZE(cpu) && NAT_HAS_ROM(cpu)) {
+        NAT_ROM_HOOK(cpu, a, 4u);
+        return nat_be32(NAT_FAST_ROM(cpu) + a);
+    }
     return cpu->bus.read32(cpu->bus.bus_ctx, a);
 }
 
@@ -257,6 +276,7 @@ static inline bool nat_in_wram(uint32_t addr) {
 static inline const uint8_t *nat_host(m68k_t *cpu, uint32_t addr, uint32_t len) {
     const uint32_t a = addr & NAT_ADDR_MASK;
     if (NAT_HAS_ROM(cpu) && a < NAT_ROM_SIZE(cpu) && len <= NAT_ROM_SIZE(cpu) - a) {
+        NAT_ROM_HOOK(cpu, a, len);
         return NAT_FAST_ROM(cpu) + a;
     }
     if (NAT_HAS_WRAM(cpu) && a >= NAT_WRAM_BASE && len <= NAT_WRAM_MASK + 1u - (a & NAT_WRAM_MASK)) {

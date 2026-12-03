@@ -9,6 +9,9 @@ little-endian records ``{u32 pc, u32 addr, u8 kind}``:
 - kind 1/2, data read/write at or above ``$A00000`` by the instruction at
   ``pc``: bits 0-23 of ``addr`` hold the address, bits 24-31 the size in bytes.
 - kind 3, frame start: ``pc`` holds the 1-based frame number.
+- kind 4, cartridge data read (below ``$400000``, M2.1a): as kind 1, by the
+  instruction at ``pc`` or, inside a native routine, by its entry address.
+  Instruction fetches are not logged.
 
 A call to ``entry`` starts at an instruction at ``entry`` whose previous
 instruction wrote to memory (the pushed return address; its lowest byte is the
@@ -35,6 +38,7 @@ INSN = 0
 READ = 1
 WRITE = 2
 FRAME = 3
+ROM_READ = 4
 
 ADDR_MASK = 0xFFFFFF
 WRAM_START = 0xFF0000

@@ -118,6 +118,15 @@ typedef struct md_vdp_t {
 
 void md_vdp_init(md_vdp_t *vdp, uint8_t vram[static MD_VRAM_SIZE],
                  md_vdp_dma_read16_fn dma_read16, void *dma_ctx);
+
+#ifdef MDRT_TRACE_HOOK
+/*
+ * Census hook (M2.1a), NULL when unused: a 68000-bus DMA as it starts, with
+ * its first source byte address, its length in bytes, the VDP code (target)
+ * and the destination address. The source wraps within its 128 KiB window.
+ */
+extern void (*mdrt_trace_dma)(uint32_t src, uint32_t bytes, uint8_t code, uint16_t dst);
+#endif
 void md_vdp_reset(md_vdp_t *vdp);
 
 uint16_t md_vdp_ctrl_read16(md_vdp_t *vdp);

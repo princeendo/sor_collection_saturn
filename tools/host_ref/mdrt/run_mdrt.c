@@ -338,6 +338,8 @@ static unsigned g_trace_last;
  * count. kind 1/2: a data read/write at or above $A00000 (work RAM, Z80
  * area, I/O, VDP) by the instruction at pc; addr bits 0-23 hold the address
  * and bits 24-31 the access size in bytes. kind 3: frame start, pc = frame.
+ * kind 4 (M2.1a): a cartridge data read, as kind 1 (inside a native
+ * routine, pc is its entry); instruction fetches are not logged.
  * Work RAM accesses leave the CPU's inline path so the bus sees them all.
  * Interpreter builds only: translated code bypasses these callbacks.
  */
@@ -394,6 +396,229 @@ static void acc_write32(void *ctx, uint32_t addr, uint32_t val) {
     g_acc_bus.write32(ctx, addr, val);
 }
 
+/*
+ * Cartridge census for M2.1a (--rom-map PREFIX BOOT_FRAMES). Every cartridge
+ * byte gets, per context, a byte of how it was used:
+ *   ROMAP_FETCH  instruction fetch            ROMAP_READ   other data read
+ *   ROMAP_LZ     read by the LZ decompressor  ROMAP_SND    read by the sound
+ *                ($0030C0-$003160)                         driver ($040000-$04FFFF)
+ *   ROMAP_DMA    VDP DMA source               ROMAP_DAC    DAC sample (bank window)
+ *   ROMAP_SUM    read by the boot checksum loop ($000320-$000343: every
+ *                word from $000200 summed against the header's $00018E)
+ * The context is 0 up to frame BOOT_FRAMES (boot, title, menus), then the
+ * stage from work RAM $FC42 (stage index * 2) as 1-8; 9 when out of range.
+ * DMA and LZ events end with the section word ($FC44). PREFIX.map holds the ROMAP_CONTEXTS planes of ROM-size bytes, one after
+ * the other. PREFIX.reader holds, per byte, the 24-bit PC of the last data
+ * read (0 when none) as a 32-bit little-endian word. PREFIX.events lists
+ * DMA from the 68000 bus, DAC plays and LZ calls with their frame and
+ * context. Data reads are also access-log records of kind 4 (address below
+ * $400000).
+ */
+enum {
+    ROMAP_FETCH = 0x01u, ROMAP_READ = 0x02u, ROMAP_LZ = 0x04u, ROMAP_SND = 0x08u,
+    ROMAP_DMA = 0x10u, ROMAP_DAC = 0x20u, ROMAP_SUM = 0x40u,
+    SUM_FIRST = 0x000320u, SUM_END = 0x000344u,
+    ROMAP_CONTEXTS = 10u,
+    LZ_ENTRY = 0x0030C0u, LZ_RTS = 0x003160u,
+    SND_FIRST = 0x040000u, SND_END = 0x050000u,
+    STAGE_WORD = 0xFC42u,
+    SECTION_WORD = 0xFC44u,
+};
+static uint8_t *g_romap;      /* ROMAP_CONTEXTS * g_romap_size */
+static uint32_t *g_romap_reader;
+static uint32_t g_romap_size;
+static unsigned g_romap_boot;
+static FILE *g_romap_events;
+static const md_system_t *g_romap_sys;
+static uint32_t g_lz_a0, g_lz_a1, g_lz_sp;
+static bool g_lz_open;
+
+static unsigned romap_context(void) {
+    if (g_trace_frame <= g_romap_boot) return 0u;
+    const uint8_t *w = g_romap_sys->wram;
+    const unsigned stage = ((unsigned)w[STAGE_WORD] << 8 | w[STAGE_WORD + 1u]) / 2u + 1u;
+    return stage >= 1u && stage <= 8u ? stage : 9u;
+}
+
+static unsigned romap_section(void) {
+    const uint8_t *w = g_romap_sys->wram;
+    return (unsigned)w[SECTION_WORD] << 8 | w[SECTION_WORD + 1u];
+}
+
+static void romap_mark(uint32_t addr, uint32_t size, uint8_t kind) {
+    const unsigned ctx = romap_context();
+    for (uint32_t i = 0; i < size; i++) {
+        const uint32_t a = addr + i;
+        if (a < g_romap_size) g_romap[ctx * g_romap_size + a] |= kind;
+    }
+}
+
+static void romap_rom_read(const m68k_t *cpu, uint32_t addr, uint32_t size) {
+    /* A native routine's reads count as its entry's; 68000 code's as the
+     * instruction's own PC (cpu->pc is past the extension words by now). */
+    const uint32_t at = cpu->native_active != 0u ? cpu->native_active : g_acc_pc;
+    if (g_acc_fp != NULL) acc_put(at, (size << 24) | (addr & 0xFFFFFFu), 4u);
+    if (g_romap == NULL) return;
+    uint8_t kind = ROMAP_READ;
+    if (at >= SUM_FIRST && at < SUM_END) {
+        kind = ROMAP_SUM;
+    } else if (at >= LZ_ENTRY && at <= LZ_RTS) {
+        kind = ROMAP_LZ;
+    } else if (at >= SND_FIRST && at < SND_END) {
+        kind = ROMAP_SND;
+    }
+    romap_mark(addr, size, kind);
+    for (uint32_t i = 0; kind != ROMAP_SUM && i < size; i++) {
+        if (addr + i < g_romap_size) g_romap_reader[addr + i] = at;
+    }
+}
+
+static void romap_rom_fetch(uint32_t addr, uint32_t size) {
+    romap_mark(addr, size, ROMAP_FETCH);
+}
+
+/*
+ * Per-frame check of the sprite table (link order) for the dynamic art
+ * window at VRAM $3000 (player 1's frame art): the cells the sprites there
+ * draw against the distinct tiles they use. A frame whose pieces share
+ * tiles would need more VDP1 pattern bytes than its art. Written as a
+ * "sat" event when the two differ, and as totals at the end.
+ */
+enum { ROMAP_ART_VRAM = 0x3000u };
+static uint32_t g_art_tiles;        /* tiles of the last DMA to the window */
+static uint64_t g_sat_frames, g_sat_cells, g_sat_tiles, g_sat_shared_frames;
+
+static void romap_frame(const md_system_t *sys) {
+    if (g_romap_events == NULL || g_art_tiles == 0u) return;
+    const md_vdp_t *vdp = &sys->vdp;
+    const uint16_t satb = md_vdp_satb(vdp);
+    const unsigned max_sat = (vdp->reg[12] & 0x01u) ? 80u : 64u;
+    const unsigned first = ROMAP_ART_VRAM / 32u;
+    uint8_t used[256] = {0};
+    unsigned idx = 0u, count = 0u, cells = 0u, tiles = 0u;
+    do {
+        const uint8_t *e = vdp->vram + ((satb + idx * 8u) & 0xFFFFu);
+        const unsigned w = ((e[2] >> 2) & 3u) + 1u, h = (e[2] & 3u) + 1u;
+        const unsigned tile = ((unsigned)(e[4] & 7u) << 8) | e[5];
+        if (tile >= first && tile < first + g_art_tiles) {
+            cells += w * h;
+            for (unsigned t = tile; t < tile + w * h; t++) {
+                const unsigned k = t - first;
+                if (k < 256u && !used[k]) {
+                    used[k] = 1u;
+                    tiles++;
+                }
+            }
+        }
+        idx = e[3] & 0x7Fu;
+    } while (idx != 0u && idx < max_sat && ++count < max_sat);
+    if (cells == 0u) return;
+    g_sat_frames++;
+    g_sat_cells += cells;
+    g_sat_tiles += tiles;
+    if (cells != tiles) {
+        g_sat_shared_frames++;
+        fprintf(g_romap_events, "sat %u %u %u %u\n", g_trace_frame, romap_context(), cells, tiles);
+    }
+}
+
+static void romap_dma(uint32_t src, uint32_t bytes, uint8_t code, uint16_t dst) {
+    if (dst == ROMAP_ART_VRAM && (code & 0x0Fu) == 0x01u) g_art_tiles = bytes / 32u;
+    if (g_romap_events != NULL) {
+        fprintf(g_romap_events, "dma %u %u %06X %u %02X %04X %u\n", g_trace_frame, romap_context(),
+                (unsigned)src, (unsigned)bytes, (unsigned)code, (unsigned)dst, romap_section());
+    }
+    if (src >= 0x400000u || g_romap == NULL) return;
+    /* The source steps within its 128 KiB window. */
+    const uint32_t window = src & ~0x1FFFFu;
+    uint32_t lo = src & 0x1FFFFu;
+    for (uint32_t left = bytes; left != 0u;) {
+        uint32_t run = 0x20000u - lo;
+        if (run > left) run = left;
+        romap_mark(window | lo, run, ROMAP_DMA);
+        left -= run;
+        lo = 0u;
+    }
+}
+
+static void romap_dac(uint32_t addr, uint32_t len) {
+    if (g_romap_events != NULL) {
+        fprintf(g_romap_events, "dac %u %u %06X %u\n", g_trace_frame, romap_context(), (unsigned)addr,
+                (unsigned)len);
+    }
+    if (g_romap != NULL) romap_mark(addr, len, ROMAP_DAC);
+}
+
+static void romap_lz_done(const m68k_t *cpu) {
+    fprintf(g_romap_events, "lz %u %u %06X %u %06X %u %u\n", g_trace_frame, romap_context(),
+            (unsigned)(g_lz_a0 & 0xFFFFFFu), (unsigned)(cpu->a[0] - g_lz_a0),
+            (unsigned)(g_lz_a1 & 0xFFFFFFu), (unsigned)(cpu->a[1] - g_lz_a1), romap_section());
+    g_lz_open = false;
+}
+
+static void romap_native(const m68k_t *cpu, uint32_t entry, bool done) {
+    if (g_romap_events == NULL || entry != LZ_ENTRY) return;
+    if (!done) {
+        /* The native's entry is the call's: the 68000 RTS, if it hands off,
+         * runs with the stack as it was before the call pushed. */
+        g_lz_a0 = cpu->a[0];
+        g_lz_a1 = cpu->a[1];
+        g_lz_sp = cpu->a[7] - 4u;
+        g_lz_open = true;
+    } else if (g_lz_open) {
+        romap_lz_done(cpu);
+    }
+}
+
+static void romap_insn(const m68k_t *cpu) {
+    if (g_romap_events == NULL) return;
+    const uint32_t pc = cpu->pc & 0xFFFFFFu;
+    if (pc == LZ_ENTRY) {
+        if (g_lz_open && cpu->a[0] != g_lz_a0) { /* not a declined native's own call */
+            fprintf(g_romap_events, "lz-nested %u %u %06X\n", g_trace_frame, romap_context(),
+                    (unsigned)(g_lz_a0 & 0xFFFFFFu));
+        }
+        g_lz_a0 = cpu->a[0];
+        g_lz_a1 = cpu->a[1];
+        g_lz_sp = cpu->a[7];
+        g_lz_open = true;
+    } else if (pc == LZ_RTS && g_lz_open && cpu->a[7] == g_lz_sp) {
+        romap_lz_done(cpu);
+    }
+}
+
+static bool romap_write(const char *prefix) {
+    char path[4096];
+    bool ok = true;
+    snprintf(path, sizeof(path), "%s.map", prefix);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL || fwrite(g_romap, 1u, (size_t)ROMAP_CONTEXTS * g_romap_size, f) !=
+                         (size_t)ROMAP_CONTEXTS * g_romap_size) {
+        perror(path);
+        ok = false;
+    }
+    if (f != NULL && fclose(f) != 0) ok = false;
+    snprintf(path, sizeof(path), "%s.reader", prefix);
+    f = fopen(path, "wb");
+    for (uint32_t a = 0; f != NULL && a < g_romap_size; a++) {
+        const uint32_t v = g_romap_reader[a];
+        const uint8_t le[4] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24)};
+        if (fwrite(le, 1u, 4u, f) != 4u) {
+            perror(path);
+            ok = false;
+            break;
+        }
+    }
+    if (f == NULL || fclose(f) != 0) ok = false;
+    if (g_romap_events != NULL) {
+        fprintf(g_romap_events, "sat-total %llu frames %llu cells %llu tiles %llu shared\n",
+                (unsigned long long)g_sat_frames, (unsigned long long)g_sat_cells,
+                (unsigned long long)g_sat_tiles, (unsigned long long)g_sat_shared_frames);
+        if (fclose(g_romap_events) != 0) ok = false;
+    }
+    return ok;
+}
+
 void mdrt_trace_insn(const m68k_t *cpu) {
     if (g_trace_fp != NULL && g_trace_frame >= g_trace_first && g_trace_frame <= g_trace_last) {
         fprintf(g_trace_fp, "%06X %lld\n", cpu->pc & 0xFFFFFFu,
@@ -402,6 +627,7 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     g_acc_pc = cpu->pc & 0xFFFFFFu;
     acc_put(g_acc_pc, (uint32_t)m68k_now(cpu), 0u);
     cover_mark(cpu->pc);
+    romap_insn(cpu);
 }
 #endif
 
@@ -489,6 +715,7 @@ main(int argc, char **argv)
     bool no_refresh = false;
 #ifdef MDRT_TRACE_HOOK
     const char *cover_path = NULL;
+    const char *romap_prefix = NULL;
 #endif
     for (;;) {
         if (argc > 4 && strcmp(argv[1], "--snd-inject") == 0) {
@@ -652,6 +879,11 @@ main(int argc, char **argv)
             argv += 2;
 
 #ifdef MDRT_TRACE_HOOK
+        } else if (argc > 3 && strcmp(argv[1], "--rom-map") == 0) {
+            romap_prefix = argv[2];
+            g_romap_boot = (unsigned)atoi(argv[3]);
+            argc -= 3;
+            argv += 3;
         } else if (argc > 4 && strcmp(argv[1], "--access-log") == 0) {
             g_acc_fp = fopen(argv[2], "wb");
             if (g_acc_fp == NULL) {
@@ -673,7 +905,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -832,6 +1064,26 @@ main(int argc, char **argv)
         sys->cpu.bus.fast_wram = NULL;
         sys->cpu.bus.fast_md = NULL;
     }
+    if (g_acc_fp != NULL || romap_prefix != NULL) {
+        mdrt_trace_rom_read = romap_rom_read;
+    }
+    if (romap_prefix != NULL) {
+        char path[4096];
+        g_romap_sys = sys;
+        g_romap_size = rom_size;
+        g_romap = calloc((size_t)ROMAP_CONTEXTS * rom_size, 1u);
+        g_romap_reader = calloc(rom_size, sizeof(uint32_t));
+        snprintf(path, sizeof(path), "%s.events", romap_prefix);
+        g_romap_events = fopen(path, "w");
+        if (g_romap == NULL || g_romap_reader == NULL || g_romap_events == NULL) {
+            fputs("--rom-map: out of memory or cannot write events\n", stderr);
+            return EXIT_FAILURE;
+        }
+        mdrt_trace_rom_fetch = romap_rom_fetch;
+        mdrt_trace_dma = romap_dma;
+        mdrt_trace_dac = romap_dac;
+        mdrt_trace_native = romap_native;
+    }
 #endif
     if (bus_log_path != NULL) {
         g_bus_fp = fopen(bus_log_path, "w");
@@ -963,6 +1215,9 @@ main(int argc, char **argv)
             }
         stepped:
             md_system_step_frame(sys);
+#ifdef MDRT_TRACE_HOOK
+            romap_frame(sys);
+#endif
             if (hold_life) {
                 /*
                  * Coverage runs only (EXP-0062, as tools/host_ref/mdrt/bot_server.c):
@@ -1273,6 +1528,11 @@ main(int argc, char **argv)
             }
         }
         free(g_cover);
+    }
+    if (g_romap != NULL) {
+        if (!romap_write(romap_prefix)) ok = false;
+        free(g_romap);
+        free(g_romap_reader);
     }
 #endif
     free(rgb);

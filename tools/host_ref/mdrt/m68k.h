@@ -526,6 +526,17 @@ static inline void m68k_add_wait(m68k_t *cpu, uint32_t cycles) {
 #ifdef MDRT_TRACE_HOOK
 /* Supplied by a debug driver; called before each interpreted instruction. */
 void mdrt_trace_insn(const m68k_t *cpu);
+/*
+ * Cartridge census hooks (M2.1a), NULL when unused: every interpreted data
+ * read and every instruction fetch that the cartridge fast path serves,
+ * with the 24-bit address and size in bytes. Translated and native code
+ * bypass them.
+ */
+extern void (*mdrt_trace_rom_read)(const m68k_t *cpu, uint32_t addr, uint32_t size);
+extern void (*mdrt_trace_rom_fetch)(uint32_t addr, uint32_t size);
+/* A native routine at `entry` is about to run (done = false) or has run to
+ * its RTS (done = true; not called when it declined or handed off). */
+extern void (*mdrt_trace_native)(const m68k_t *cpu, uint32_t entry, bool done);
 #endif
 void m68k_refresh_shift(m68k_t *cpu, uint64_t *deadline, uint32_t shift);
 

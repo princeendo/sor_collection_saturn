@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#ifdef MDRT_TRACE_HOOK
+void (*mdrt_trace_dac)(uint32_t addr, uint32_t len);
+#endif
+
 /* Driver constants shared by both games' forms of the driver. */
 enum {
     DAC_TABLE_DEFAULT = 0x019B, /* the first game's, if its code is not found */
@@ -462,6 +466,11 @@ void md_dac_request(md_dac_t *dac, const uint8_t zram[MD_DAC_ZRAM_SIZE], const u
     }
     q = &dac->queue[dac->queued++];
     const int how = lookup(zram, rom, rom_size, request, &q->play);
+#ifdef MDRT_TRACE_HOOK
+    if (how == LOOKUP_PLAY && q->play.bank != MD_DAC_LOCAL && mdrt_trace_dac != NULL) {
+        mdrt_trace_dac(q->play.bank + q->play.ptr - MD_DAC_WINDOW, q->play.len);
+    }
+#endif
     flag_request(dac, request, how, &q->play, z80_now(dac, now));
     if (how == LOOKUP_UNREADABLE) {
         dac->unsupported++;
