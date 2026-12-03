@@ -1,0 +1,45 @@
+#ifndef SAT_HW_H
+#define SAT_HW_H
+
+/*
+ * Saturn hardware invariants (master plan §1.2 rule 6): the BIOS SCU
+ * MACH/MACL guard, SNDOFF -> DSP clear -> program -> SNDON (0x5351) before
+ * the VBlank-out INTBACK, SSHOFF, the optional RAM cartridge probe, and the
+ * reverse teardown before an executable switch (§3.1 steps 3-4).
+ */
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define SAT_SOUND_STATUS     0x0F06u /* Sound RAM word the 68EC000 program sets */
+#define SAT_SOUND_MAGIC      0x5351u
+#define SAT_SOUND_ORIGIN     0x0400u
+#define SAT_SOUND_START_TRIES 4u
+
+typedef struct {
+    uint32_t sound_tries; /* SNDON attempts until the handshake; 0 = never */
+    uint32_t cart_id;     /* 0x5A 1 MiB, 0x5C 4 MiB, else none */
+    uint32_t extram_mb;   /* 0, 1 or 4 */
+    uint32_t cart_rw_ok;  /* the cartridge's first and last words read back */
+} sat_hw_info_t;
+
+/* Wrap every BIOS-dispatched SCU handler (0x06000900 table) so MACH/MACL
+ * survive; call after registering handlers and once a frame (EXP-0034). */
+void scu_ihr_guard(void);
+
+/*
+ * From user_init: guard, SSHOFF, sound CPU start with `prog` (a 68EC000
+ * image placed at SAT_SOUND_ORIGIN; NULL loads an idle program that only
+ * signs the handshake), cartridge probe, then the VBlank-out INTBACK.
+ */
+void sat_hw_init(sat_hw_info_t *info, const uint8_t *prog, size_t prog_size);
+
+/* Full sound reset with another program (§3.2 mode change). Pauses INTBACK. */
+uint32_t sat_hw_sound_start(const uint8_t *prog, size_t prog_size);
+
+/* §3.1 steps 3-4: INTBACK off, SNDOFF, slots silent, SSHOFF, every CPU and
+ * SCU interrupt masked, BIOS SCU vectors unwrapped. Does not return to a
+ * state where Yaul's interrupts work: the caller jumps away. */
+void sat_hw_teardown(void);
+
+#endif

@@ -153,6 +153,19 @@ tested executable hashes and build commands.
   `cdfs_filelist_root_read` and `cd_block_sectors_read`, with a static
   16-entry list instead of the example's heap allocation. `load_aot_cold`
   (EXP-0066) reads `COLD.BIN` the same way.
+- `saturn/disc/sor.x` (M0.2) is Yaul 1.0.0's `ldscripts/yaul.x` (MIT,
+  Joe Fenton and Israel Jacquez), read in the pinned image and copied with
+  one change: `.uncached` moved between `.data` and `.bss`. Its header
+  names the source and the change. `saturn/disc/footprint.x` is original.
+- `src/common/sat_bup.c` (M0.2) calls the BIOS Backup RAM library through
+  the interface of Sega's SBL `sega_bup.h` (the entry at `0x06000358`,
+  the function table offsets, and the `BupConfig`/`BupStat`/`BupDir`
+  layouts), used as a *Lead* and checked in Mednafen against BIOS
+  `mpr-17933`. No SBL file is copied.
+- `src/common/sat_hw.c`'s `scu_ihr_guard` and the SNDON start sequence
+  are carried over from the project's own archived port
+  (`archive/hybrid-exp0100`, `saturn/port/main.c` and
+  `saturn/port/saturn_sound.c`).
 - `saturn/port/aot_cold.x` (EXP-0066) is original. It adds a `SECTIONS`
   block to the image's link after Yaul's `ldscripts/yaul.x` (read in the
   pinned image, not copied) and uses no text from it.

@@ -1,0 +1,21 @@
+# M0.2 switch flow (two-player input script, master plan 5.2):
+# shelf -> SOR1 -> shelf -> SOR2 -> shelf -> SOR3 -> shelf.
+# A hold of exactly 30 ticks fires the soft return on its last poll, so no
+# button is still down when the launcher comes back.
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # launch SOR1
+120:-         # SOR1 stub frames
+30:SM         # P1 L+R+Start: save, stage LAUNCHER.BIN, switch
+60:-
+2:R           # cursor -> SOR2
+10:-
+2:-/A         # P2 launches SOR2
+120:-
+30:SM/B       # P1 soft return while P2 holds B
+60:-
+2:R           # cursor -> SOR3
+10:-
+2:A           # launch SOR3
+120:-
+30:-/SM       # P2 L+R+Start
+120:-         # shelf; the script ends here: flow complete

@@ -1,0 +1,160 @@
+/* Host checks for libsor_saturn's pure parts (M0.2): CRC-32, the handoff
+ * layout, pad profiles / script / soft return, and the fiber switch. */
+#include <stdio.h>
+#include <string.h>
+
+#include "boot_handoff.h"
+#include "sat_crc32.h"
+#include "sat_pad.h"
+#include "sor_fiber.h"
+
+static int failures;
+#define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
+
+static void
+test_crc32(void)
+{
+    CHECK(sat_crc32("123456789", 9) == 0xCBF43926u);
+    CHECK(sat_crc32("", 0) == 0u);
+    const char *s = "The quick brown fox jumps over the lazy dog";
+    const uint32_t whole = sat_crc32(s, strlen(s));
+    CHECK(whole == 0x414FA339u);
+    CHECK(sat_crc32_update(sat_crc32(s, 10), s + 10, strlen(s) - 10) == whole);
+}
+
+static void
+test_handoff(void)
+{
+    boot_handoff_t h;
+    memset(&h, 0, sizeof(h));
+    h.magic = BOOT_HANDOFF_MAGIC;
+    h.version = BOOT_HANDOFF_VERSION;
+    h.target = EXEC_TARGET_SOR2;
+    h.bins[2].crc32 = 0x12345678u;
+    CHECK(!boot_handoff_valid(&h));
+    boot_handoff_seal(&h);
+    CHECK(boot_handoff_valid(&h));
+    h.bins[2].crc32 ^= 1u; /* the handoff CRC covers the expected file CRCs */
+    CHECK(!boot_handoff_valid(&h));
+    h.bins[2].crc32 ^= 1u;
+    h.target = EXEC_TARGET_COUNT;
+    boot_handoff_seal(&h);
+    CHECK(!boot_handoff_valid(&h));
+}
+
+static void
+test_pad_map(void)
+{
+    const uint16_t raw = SAT_BTN_X | SAT_BTN_L | SAT_BTN_UP | SAT_BTN_START;
+    CHECK(sat_pad_map(raw, SAT_PAD_PROFILE_CLASSIC, NULL) ==
+        (SAT_ACT_X | SAT_ACT_MODE | SAT_ACT_UP | SAT_ACT_START));
+    CHECK(sat_pad_map(raw, SAT_PAD_PROFILE_QOL, NULL) ==
+        (SAT_ACT_B | SAT_ACT_C | SAT_ACT_MODE | SAT_ACT_UP | SAT_ACT_START));
+    const uint8_t swap[8] = { SAT_MAP_B, SAT_MAP_A, SAT_MAP_NONE, SAT_MAP_BACK,
+        SAT_MAP_NONE, SAT_MAP_NONE, SAT_MAP_NONE, SAT_MAP_Z };
+    CHECK(sat_pad_map(SAT_BTN_A | SAT_BTN_C | SAT_BTN_R, SAT_PAD_PROFILE_CUSTOM, swap) ==
+        (SAT_ACT_B | SAT_ACT_Z));
+    CHECK(sat_pad_map(SAT_BTN_X, SAT_PAD_PROFILE_CUSTOM, swap) == (SAT_ACT_B | SAT_ACT_C));
+}
+
+static void
+test_pad_script_and_hold(void)
+{
+    const sat_pad_script_line_t lines[] = {
+        { 2u, { 0u, SAT_BTN_START } },
+        { 31u, { SAT_BTN_L | SAT_BTN_R | SAT_BTN_START, 0u } },
+        { 1u, { SAT_BTN_A, 0u } },
+    };
+    const uint8_t profile[2] = { SAT_PAD_PROFILE_CLASSIC, SAT_PAD_PROFILE_CLASSIC };
+    const uint8_t maps[2][8] = { { 0 }, { 0 } };
+    sat_pad_script_cursor_t cur = { 0u, 0u, 0u };
+    sat_pad_state_t st;
+    memset(&st, 0, sizeof(st));
+    uint16_t raw[2];
+    unsigned returns = 0, return_tick = 0, a_presses = 0, p2_start = 0;
+    for (unsigned t = 1; t <= 40u; t++) {
+        const bool on = sat_pad_script_step(lines, 3u, &cur, raw);
+        CHECK(on == (t <= 34u));
+        sat_pad_update(&st, raw, on, profile, maps);
+        if (st.soft_return) {
+            returns++;
+            return_tick = t;
+        }
+        a_presses += (st.pressed[0] & SAT_BTN_A) != 0u;
+        p2_start += (st.actions[1] & SAT_ACT_START) != 0u;
+    }
+    CHECK(cur.tick == 34u);
+    CHECK(returns == 1u);
+    CHECK(return_tick == 2u + SAT_PAD_SOFT_RETURN_POLLS); /* held from tick 3 */
+    CHECK(a_presses == 1u);
+    CHECK(p2_start == 2u);
+    CHECK(st.raw[0] == 0u && st.hold == 0u);
+}
+
+/* Fiber: nested waits resume in order, and the scheduler's locals survive. */
+static sor_fiber_t s_fiber;
+static unsigned s_trace[64];
+static unsigned s_trace_n;
+
+static void
+nested_wait(unsigned depth, unsigned id)
+{
+    volatile unsigned keep = id * 100u + depth; /* must survive the switch */
+    if (depth > 0u) {
+        nested_wait(depth - 1u, id);
+    }
+    sor_yield_frame();
+    s_trace[s_trace_n++] = keep;
+}
+
+static void
+game(void *arg)
+{
+    unsigned *frames = (unsigned *)arg;
+    for (unsigned scene = 1; scene <= 3u; scene++) {
+        nested_wait(2u, scene);
+        (*frames)++;
+    }
+}
+
+static void
+test_fiber(void)
+{
+    static uint8_t stack[64 * 1024];
+    unsigned frames = 0;
+    sor_fiber_init(&s_fiber, stack, sizeof(stack), game, &frames);
+    CHECK(sor_fiber_stack_used(&s_fiber) <= 32u); /* x86-64 seeds its first frame */
+    unsigned resumes = 0;
+    volatile double fp = 1.5; /* d8-d15 / callee-saved state on the main side */
+    while (sor_fiber_resume(&s_fiber)) {
+        resumes++;
+        fp *= 2.0;
+        CHECK(resumes < 100u);
+    }
+    /* Each scene yields 3 times (depth 2, 1, 0): 9 yields, then a return. */
+    CHECK(resumes == 9u);
+    CHECK(frames == 3u);
+    CHECK(fp == 1.5 * 512.0);
+    static const unsigned expect[9] = { 100, 101, 102, 200, 201, 202, 300, 301, 302 };
+    CHECK(s_trace_n == 9u);
+    for (unsigned i = 0; i < 9u && i < s_trace_n; i++) {
+        CHECK(s_trace[i] == expect[i]);
+    }
+    const size_t used = sor_fiber_stack_used(&s_fiber);
+    CHECK(used > 0u && used < sizeof(stack));
+    CHECK(sor_fiber_resume(&s_fiber) == 0); /* finished stays finished */
+}
+
+int
+main(void)
+{
+    test_crc32();
+    test_handoff();
+    test_pad_map();
+    test_pad_script_and_hold();
+    test_fiber();
+    if (failures == 0) {
+        printf("sat_common OK\n");
+    }
+    return failures != 0;
+}

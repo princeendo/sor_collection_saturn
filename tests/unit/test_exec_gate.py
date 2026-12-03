@@ -1,0 +1,122 @@
+"""Host checks for the M0.2 disc and gate tooling (no emulator, no ROMs)."""
+
+from __future__ import annotations
+
+import re
+import struct
+import zlib
+from pathlib import Path
+
+import pytest
+
+from tools.disc import manifest
+from tools.saturn import exec_gate
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_manifest_round_trip_and_layout() -> None:
+    files = [("SOR2.BIN", b"\x01" * 100), ("LAUNCHER.BIN", b"\x02" * 37)]
+    blob = manifest.build(files)
+    assert blob[:4] == b"SJMF"
+    assert struct.unpack_from(">HH", blob, 4) == (1, 2)
+    assert len(blob) == 8 + 2 * 24 + 4  # sat_manifest.h: 24-byte entries + CRC
+    entries = manifest.parse(blob)
+    assert [e["name"] for e in entries] == ["LAUNCHER.BIN", "SOR2.BIN"]  # by target
+    assert entries[1] == {"name": "SOR2.BIN", "target": 2, "size": 100,
+                          "crc32": zlib.crc32(b"\x01" * 100)}
+
+
+@pytest.mark.parametrize("files", [
+    [("SOR1.BIN", b"x")],                              # no launcher
+    [("LAUNCHER.BIN", b"")],                           # empty
+    [("LAUNCHER.BIN", b"x" * (400 * 1024 + 1))],       # over the 400 KiB cap
+    [("LAUNCHER.BIN", b"x"), ("LAUNCHER.BIN", b"y")],  # duplicate
+])
+def test_manifest_rejects(files: list[tuple[str, bytes]]) -> None:
+    with pytest.raises(ValueError):
+        manifest.build(files)
+
+
+def test_manifest_crc_is_checked() -> None:
+    blob = bytearray(manifest.build([("LAUNCHER.BIN", b"abc")]))
+    blob[10] ^= 1
+    with pytest.raises(ValueError):
+        manifest.parse(bytes(blob))
+
+
+def test_manifest_entry_size_matches_c_header() -> None:
+    text = (REPO_ROOT / "src" / "common" / "sat_manifest.h").read_text(encoding="utf-8")
+    assert "sizeof(sat_manifest_entry_t) == 24" in text
+    assert "0x534A4D46u" in text and manifest.MAGIC == b"SJMF"
+
+
+def test_diag_fields_cover_the_struct() -> None:
+    fields = exec_gate.diag_fields()
+    assert fields[0] == "magic" and fields[-1] == "verdict_tick"
+    assert len(fields) == len(set(fields))
+    text = (REPO_ROOT / "src" / "common" / "sat_diag.h").read_text(encoding="utf-8")
+    body = text.split("sat_diag fields begin")[1].split("sat_diag fields end")[0]
+    # Every member is a uint32_t, so the parser's offsets are 4 * index.
+    members = [m for m in re.findall(r"^\s*(\w+)\s+\w+;", body, re.MULTILINE)]
+    assert set(members) == {"uint32_t"} and len(members) == len(fields)
+
+
+def test_read_diag_handles_mednafen_word_order() -> None:
+    fields = exec_gate.diag_fields()
+    be = bytearray(0x100000)
+    values = list(range(1, len(fields) + 1))
+    values[0] = exec_gate.DIAG_MAGIC
+    struct.pack_into(f">{len(fields)}I", be, exec_gate.DIAG_OFFSET, *values)
+    swapped = bytearray(be)
+    swapped[0::2], swapped[1::2] = be[1::2], be[0::2]  # host-order 16-bit words
+    d = exec_gate.read_diag(exec_gate._saturn_order(bytes(swapped)))
+    assert d["magic"] == exec_gate.DIAG_MAGIC and d[fields[1]] == 2
+
+
+def _bup_image(files: list[tuple[str, str, bytes]]) -> bytes:
+    """A synthetic image in the documented format (the parser's own docstring)."""
+    blk = exec_gate.BLOCK
+    image = bytearray(0x8000)
+    image[0:16] = b"BackUpRam Format"
+    nxt = 2
+    for name, comment, data in files:
+        header = (name.encode().ljust(11, b"\0") + b"\x01" + comment.encode().ljust(10, b"\0")
+                  + struct.pack(">II", 0, len(data)))
+        # find how many extra blocks: stream = header + list + 0 + data over 60-byte payloads
+        extra = 0
+        while True:
+            stream_len = len(header) + 2 * extra + 2 + len(data)
+            if (stream_len + (blk - 4) - 1) // (blk - 4) <= 1 + extra:
+                break
+            extra += 1
+        blocks = list(range(nxt, nxt + 1 + extra))
+        nxt += 1 + extra
+        stream = header + b"".join(struct.pack(">H", b) for b in blocks[1:]) + b"\0\0" + data
+        for i, b in enumerate(blocks):
+            tag = b"\x80\0\0\0" if i == 0 else b"\0\0\0\0"
+            chunk = stream[i * (blk - 4):(i + 1) * (blk - 4)]
+            image[b * blk:b * blk + 4 + len(chunk)] = tag + chunk
+    return bytes(image)
+
+
+def test_bup_parser_reads_block_lists_across_blocks() -> None:
+    big = bytes(range(256)) * 8  # 2,048 bytes: the block list spills past the head block
+    image = _bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300), ("SOR_COLL_01", "SOR JAM", big)])
+    files = {f.name: f for f in exec_gate.bup_files(image)}
+    assert files["FOREIGN_SAV"].comment == "OTHER GAME" and files["FOREIGN_SAV"].size == 300
+    assert len(files["FOREIGN_SAV"].blocks) == 6  # as the BIOS counted it in M0.2
+    assert len(files["SOR_COLL_01"].blocks) > 13
+    assert files["SOR_COLL_01"].blocks[0] == 8
+
+
+def test_bup_check_flags_a_changed_foreign_save() -> None:
+    before = _bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300)])
+    after = bytearray(before)
+    after[2 * exec_gate.BLOCK + 40] ^= 1
+    d = {"magic": exec_gate.DIAG_MAGIC, "verdict": exec_gate.PASS, "script_tick": 1,
+         "bup_block_size": 64, "bup_warned": 1, "bup_fit_count": 0, "boots_launcher": 2}
+    checks = {name: ok for name, ok, _ in exec_gate.check_bup(d, before, bytes(after), full=True)}
+    assert checks["foreign save FOREIGN_SAV unchanged"] is False
+    same = {name: ok for name, ok, _ in exec_gate.check_bup(d, before, before, full=True)}
+    assert all(same.values())

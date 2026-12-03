@@ -1,0 +1,95 @@
+#ifndef SAT_DIAG_H
+#define SAT_DIAG_H
+
+/*
+ * Run evidence in Low WRAM (SAT_LOW_DIAG_ADDR, cache-through), kept across
+ * executable switches for unattended gates. Every executable writes it; a
+ * gate reads it from a Mednafen save state (tools/saturn/exec_gate.py, which
+ * takes the field list from this file, so every field is a uint32_t on its
+ * own line between the markers). Cold boot clears it.
+ */
+
+#include <stdint.h>
+
+#include "boot_handoff.h"
+
+#define SAT_DIAG_MAGIC   0x534A4447u /* "SJDG" */
+#define SAT_DIAG_VERSION 1u
+
+typedef struct {
+    /* sat_diag fields begin */
+    uint32_t magic;
+    uint32_t version;
+    uint32_t cold_boots;
+    uint32_t boots_launcher;
+    uint32_t boots_sor1;
+    uint32_t boots_sor2;
+    uint32_t boots_sor3;
+    uint32_t switches;            /* jumps to the copy stub */
+    uint32_t last_from;
+    uint32_t last_to;
+    uint32_t script_line;         /* sat_pad_script_cursor_t, shared by all executables */
+    uint32_t script_used;
+    uint32_t script_tick;
+    uint32_t crc_checks;          /* staged images checked */
+    uint32_t crc_fails;           /* of which failed (real or injected) */
+    uint32_t crc_injected;        /* failures forced by SAT_EXEC_FAULT_CRC */
+    uint32_t read_fails;
+    uint32_t stage_rounds;        /* game -> launcher staging rounds (up to 3 tries each) */
+    uint32_t retry_screens;       /* "Cannot load LAUNCHER.BIN" screens shown */
+    uint32_t shelf_failures;      /* launcher -> game failures reported on the shelf */
+    uint32_t stage_vblanks_last;  /* VBlanks spent staging + checking the last switch */
+    uint32_t stage_bytes_last;
+    uint32_t game_frame_at_stage; /* game frame counter when game -> launcher staging began */
+    uint32_t game_frame_at_jump;  /* ... and when the stub was entered: must be equal */
+    uint32_t game_frames_total;   /* game frames run in all stubs */
+    uint32_t progress_written;    /* highest_stage value the game saved before switching */
+    uint32_t progress_save_rc;    /* sat_bup_save result for it */
+    uint32_t sound_tries;         /* SNDON handshake attempts of the last boot (0: failed) */
+    uint32_t cart_id;             /* dram_cart_id_get() of the last boot */
+    uint32_t cart_rw_ok;
+    uint32_t heap_high_water;     /* max over executables: bytes from the pool start to the end of the highest used block */
+    uint32_t heap_used_max;       /* max over executables: bytes in used blocks */
+    uint32_t heap_pool_start;
+    uint32_t heap_probe_ok;       /* the walker saw a 4 KiB test allocation (launcher, cold boot) */
+    uint32_t end_symbol_max;      /* max __end over executables */
+    uint32_t bup_init_vector;     /* *(0x06000358) before BUP_Init */
+    uint32_t bup_vector_table;    /* *(0x06000354) after BUP_Init */
+    uint32_t bup_lib_used;        /* highest byte of the 16 KiB library area written, + 1 */
+    uint32_t bup_work_used;       /* ... of the 8 KiB work area */
+    uint32_t bup_guard_changed;   /* bytes changed in the 4 KiB after the work area */
+    uint32_t bup_stat_rc;
+    uint32_t bup_total_size;
+    uint32_t bup_total_blocks;
+    uint32_t bup_block_size;
+    uint32_t bup_free_size;
+    uint32_t bup_free_blocks;
+    uint32_t bup_fit_count;       /* BUP_Stat datanum for our record size */
+    uint32_t bup_found;           /* SOR_COLL_01 present at boot */
+    uint32_t bup_record_blocks;   /* blocksize the BIOS reports for SOR_COLL_01 */
+    uint32_t bup_record_size;
+    uint32_t bup_comment_ok;      /* comment read back equal to "SOR JAM" */
+    uint32_t bup_load_rc;
+    uint32_t bup_save_rc;
+    uint32_t bup_verify_rc;
+    uint32_t bup_warned;          /* full / unformatted / no device warning shown */
+    uint32_t bup_files_before;    /* directory entries at boot (all titles) */
+    uint32_t bup_files_after;
+    uint32_t bup_sessions;        /* sat_save_t.sessions after the last load */
+    uint32_t bup_highest_stage;   /* sat_save_t.highest_stage of the test slot after the last load */
+    uint32_t verdict;             /* launcher's final check: SAT_DIAG_PASS / FAIL bits */
+    uint32_t verdict_tick;
+    /* sat_diag fields end */
+} sat_diag_t;
+
+#define SAT_DIAG_PASS 0x50415353u /* "PASS" */
+
+static inline sat_diag_t *
+sat_diag(void)
+{
+    sat_diag_t *d = (sat_diag_t *)SAT_LOW_DIAG_ADDR;
+    __asm__("" : "+r"(d)); /* a fixed address, not an object GCC can size */
+    return d;
+}
+
+#endif

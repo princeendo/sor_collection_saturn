@@ -1189,3 +1189,20 @@ decompressor `$0030C0` per section; the boot code sums the whole cartridge
 all unpack to work RAM `$FFA900` (130,080 bytes). See the
 [census record](../research/m2.1a-sor2-size-census.md).
 
+## D-092 — Under Yaul's `yaul.x` the binary carries `.bss`; `sor.x` and the BIOS Backup RAM library hold up across executable switches
+
+**Saturn emulator (Mednafen 1.32.1, `-ss.dbg_cem full`) and Host (link
+maps), `M0.2`.** Yaul 1.0.0's `yaul.x` places `.uncached`, which holds
+loaded code (`cpu_cache_purge`), after `.bss`, so `objcopy -O binary`
+writes `.bss` into the image. A game with the §3.2 regions as `.bss`
+arrays ran to 682,608 bytes. With `saturn/disc/sor.x` (`.uncached`
+before `.bss`) it is 37,056 bytes, and `crt0` still zeroes `.bss`. The
+launcher → game → launcher switch through a Low WRAM copy stub works in
+both directions and from both pad ports, with and without the 4 MiB
+cartridge. Injected CRC failures are recovered as master plan §3.1
+specifies. The BIOS Backup RAM library behaves as the §6.3 Leads say:
+entry `0x06000358` → `0x0007D600`, library 14,394 of 16 KiB, work under
+200 bytes, 10-character comments, 64-byte blocks, and a 1,024-byte record
+takes 19 blocks. `BUP_Write` mode 1 creates only. Foreign saves stay
+byte-identical. An executable's first `BUP_Init` must come before `dbgio`
+init after a switch (see known unknowns). [Record](../research/m0.2-libsor-saturn.md).

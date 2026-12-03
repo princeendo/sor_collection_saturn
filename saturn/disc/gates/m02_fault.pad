@@ -1,0 +1,18 @@
+# M0.2 switch recovery (design review failure case, master plan 3.1), built
+# with FAULT_LAUNCHER=1 FAULT_GAME=6: the launcher's first CRC check fails
+# (it must stay on the shelf), then SOR2's first two staging rounds of
+# three tries fail (two retry screens, A to retry each), and the third
+# round reaches the launcher.
+60:-
+2:R           # cursor -> SOR2
+10:-
+2:A           # injected CRC failure: stays on the shelf
+60:-
+2:A           # launch SOR2
+120:-         # SOR2 frames
+30:SM         # save, then stage: round 1 fails
+60:-          # retry screen 1
+1:A           # round 2 fails (one tick: A must not still be down later)
+60:-          # retry screen 2
+1:A           # round 3 succeeds
+120:-         # shelf; the script ends here

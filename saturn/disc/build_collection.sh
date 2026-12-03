@@ -1,0 +1,121 @@
+#!/bin/sh
+# Build the M0 collection test disc (master plan §2.2, M0.2): LAUNCHER.BIN
+# (also 1ST_READ.BIN), stub SOR1/2/3.BIN and MANIFEST.BIN, as an ISO/CUE
+# and a Satiator MODE1/2352 BIN/CUE, in the pinned Yaul image.
+#
+# Usage: saturn/disc/build_collection.sh [LABEL]
+#
+# Test knobs (environment; a plain build sets none):
+#   PAD_SCRIPT=FILE      compile the §5.2 two-player input script into every
+#                        executable (tools/saturn/pad_script.py)
+#   FAULT_LAUNCHER=n     the launcher's first n staged-image CRC checks fail
+#   FAULT_GAME=n         each stub game's first n CRC checks fail
+#   BUP_SEED=1|2         the launcher writes a foreign save (1), and fills
+#                        Backup RAM until SOR_COLL_01 no longer fits (2)
+#   FOOTPRINT_OVERFLOW=n add an n-byte .bss array to SOR2.BIN; the link must
+#                        fail (negative test of footprint.x)
+#   EXTRA_CFLAGS_ALL=... extra compiler flags for every executable (experiments)
+#   LINK_LAYOUT=yaul     link with the pinned yaul.x instead of sor.x: the
+#                        game BINs then carry .bss and fail the 400 KiB cap
+#
+# Prints the build directory; it holds the images, SHA256SUMS, each
+# executable's .map/.sym, and footprint.txt (__end and size per executable).
+set -eu
+
+source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo_dir=$(CDPATH='' cd -- "$source_dir/../.." && pwd)
+sdk_image=docker.io/ijacquez/yaul@sha256:68f7dc6fe3997e84941cc058bbde03c9dd2c79baf66491d502975a57285e9104
+label=${1:-collection}
+program=sor-collection
+
+mkdir -p "$repo_dir/build"
+output_dir=$(mktemp -d "$repo_dir/build/$label.XXXXXX")
+printf 'Build directory: %s\n' "$output_dir" >&2
+
+gen_dir="$output_dir/gen"
+mkdir -p "$gen_dir"
+if [ -n "${PAD_SCRIPT-}" ]; then
+    "$repo_dir/invenv.sh" python -m tools.saturn.pad_script "$PAD_SCRIPT" "$gen_dir/sat_pad_script.inc"
+    cp "$PAD_SCRIPT" "$output_dir/input.pad"
+fi
+
+docker run --rm --platform=linux/amd64 --network=none \
+    --user "$(id -u):$(id -g)" \
+    --mount "type=bind,source=$repo_dir/src,target=/src,readonly" \
+    --mount "type=bind,source=$source_dir,target=/disc,readonly" \
+    --mount "type=bind,source=$repo_dir/tools/disc,target=/tools_disc,readonly" \
+    --mount "type=bind,source=$repo_dir/saturn/diagnostic/xorriso-fixed-dates.sh,target=/xorriso-fixed-dates.sh,readonly" \
+    --mount "type=bind,source=$output_dir,target=/work" \
+    --env HOME=/tmp --env YAUL_CDB=0 \
+    --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
+    --env MAKE_ISO_XORRISO=/xorriso-fixed-dates.sh \
+    --env FAULT_LAUNCHER="${FAULT_LAUNCHER-}" --env FAULT_GAME="${FAULT_GAME-}" \
+    --env BUP_SEED="${BUP_SEED-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
+    --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
+    "$sdk_image" /bin/sh -ec '
+        mkdir -p /work/src && cd /work/src
+        cp /src/common/*.c /src/common/*.h /disc/Makefile /disc/footprint.x /disc/sor.x .
+        # The pinned specs with the link script swapped (sor.x header).
+        sed "s|-T ldscripts/yaul.x|-T /work/src/sor.x|" \
+            "$(find "$YAUL_INSTALL_ROOT" -name yaul.specs | head -n 1)" > sor.specs
+        grep -q "sor.x" sor.specs
+        cp /src/common/exec_switch.S exec_switch.sx
+        cp /src/common/sor_fiber.S sor_fiber_sh2.sx
+        rm -f sor_fiber_host.c
+        cp /src/launcher/main.c launcher_main.c
+        cp /src/stub_game/main.c stub_game_main.c
+        common_flags=${EXTRA_CFLAGS_ALL-}
+        if [ -f /work/gen/sat_pad_script.inc ]; then
+            cp /work/gen/sat_pad_script.inc .
+            common_flags="$common_flags -DSAT_PAD_SCRIPT"
+        fi
+        for target in sor1 sor2 sor3 launcher; do
+            flags=$common_flags
+            case $target in
+                launcher)
+                    [ -z "$FAULT_LAUNCHER" ] || flags="$flags -DSAT_EXEC_FAULT_CRC=$FAULT_LAUNCHER"
+                    [ -z "$BUP_SEED" ] || flags="$flags -DSAT_BUP_SEED=$BUP_SEED"
+                    launcher_flags=$flags
+                    program=LAUNCHER ;;
+                *)
+                    [ -z "$FAULT_GAME" ] || flags="$flags -DSAT_EXEC_FAULT_CRC=$FAULT_GAME"
+                    if [ "$target" = sor2 ] && [ -n "$FOOTPRINT_OVERFLOW" ]; then
+                        flags="$flags -DSOR_FOOTPRINT_OVERFLOW_TEST=$FOOTPRINT_OVERFLOW"
+                    fi
+                    program=$(echo "$target" | tr a-z A-Z) ;;
+            esac
+            make --no-print-directory NOCOLOR=1 TARGET=$target SH_BUILD_DIR=/work/obj/$target \
+                LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" \
+                /work/obj/$target/$program.bin
+            size=$(wc -c < /work/obj/$target/$program.bin)
+            if [ "$size" -gt 409600 ]; then
+                echo "footprint: $program.bin is $size bytes, over 400 KiB (master plan 3.2)" >&2
+                exit 1
+            fi
+        done
+        mkdir -p /work/cd
+        for program in SOR1 SOR2 SOR3 LAUNCHER; do
+            cp /work/obj/$(echo $program | tr A-Z a-z)/$program.bin /work/cd/$program.BIN
+        done
+        python3 -I /tools_disc/manifest.py /work/cd/MANIFEST.BIN \
+            /work/cd/LAUNCHER.BIN /work/cd/SOR1.BIN /work/cd/SOR2.BIN /work/cd/SOR3.BIN
+        make --no-print-directory NOCOLOR=1 TARGET=launcher SH_BUILD_DIR=/work/obj/launcher \
+            LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$launcher_flags" IMAGE_DIRECTORY=/work/cd IMAGE_1ST_READ_BIN=1ST_READ.BIN \
+            SH_PROGRAM=LAUNCHER build >/dev/null
+        mv LAUNCHER.iso /work/'"$program"'.iso
+        mv LAUNCHER.cue /work/'"$program"'.cue
+        sed -i "s/LAUNCHER.iso/'"$program"'.iso/" /work/'"$program"'.cue
+        cd /work
+        for program in LAUNCHER SOR1 SOR2 SOR3; do
+            obj=obj/$(echo $program | tr A-Z a-z)
+            end=$(grep -E " [A-Za-z] __end$" $obj/$program.sym | cut -d" " -f1)
+            printf "%s __end=0x%s bin=%s\n" "$program" "$end" "$(wc -c < cd/$program.BIN)"
+            cp $obj/$program.map $obj/$program.sym .
+        done > footprint.txt
+    '
+
+cd "$output_dir"
+cat footprint.txt >&2
+shasum -a 256 "$program.cue" "$program.iso" cd/*.BIN > SHA256SUMS
+cd "$repo_dir" && ./invenv.sh python -m tools.disc.iso_to_bin "$output_dir/$program.iso" "$output_dir/satiator" >&2
+printf '%s\n' "$output_dir"

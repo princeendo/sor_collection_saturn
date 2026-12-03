@@ -1,0 +1,365 @@
+"""Unattended M0.2 gate runs of the collection test disc in muted Mednafen.
+
+``run`` boots a ``saturn/disc/build_collection.sh`` image in a working copy
+of the quiet profile (``docs/mednafen.md``: ``-sound 1 -sound.volume 0``),
+optionally over a seeded Backup RAM image, and on exit keeps the last frame
+(``report.png``), the save state Mednafen writes with ``-autosave 1`` and
+the Backup RAM file (``sav/sor-collection.bkr``). The run evidence is the
+``sat_diag_t`` block the executables keep in Low WRAM (``src/common/sat_diag.h``,
+whose field list this module reads), and the Backup RAM directory.
+
+    python -m tools.saturn.exec_gate run BUILD RAW LABEL --flow switch --cart none
+    python -m tools.saturn.exec_gate diag RUN_DIR
+    python -m tools.saturn.exec_gate bup FILE.bkr
+
+``--flow`` names the expectations checked after the run (``FLOWS``); the
+command exits 1 when any fails and prints every check either way.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from tools.saturn.frame_records import read_state
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DIAG_HEADER = REPO_ROOT / "src" / "common" / "sat_diag.h"
+QUIET_HOME = REPO_ROOT / "local" / "mednafen" / "saturn-quiet"
+MEDNAFEN = "/opt/homebrew/bin/mednafen"
+DIAG_OFFSET = 0x0FE000  # SAT_LOW_DIAG_ADDR in Low WRAM (0x002FE000)
+HANDOFF_OFFSET = 0x0FEF00
+DIAG_MAGIC = 0x534A4447
+PASS = 0x50415353
+BKR_NAME = "sor-collection.bkr"
+BLOCK = 64  # internal Backup RAM block size (checked against the BIOS's report)
+
+
+def diag_fields() -> list[str]:
+    text = DIAG_HEADER.read_text(encoding="utf-8")
+    body = text.split("/* sat_diag fields begin */", 1)[1].split("/* sat_diag fields end */", 1)[0]
+    fields = re.findall(r"^\s*uint32_t\s+(\w+);", body, re.MULTILINE)
+    if not fields:
+        raise ValueError("no sat_diag_t fields found")
+    return fields
+
+
+# --- save state ------------------------------------------------------------
+
+def low_wram(state: dict[str, dict[str, bytes]]) -> bytes:
+    """Low WRAM (1 MiB) as the Saturn sees it, big-endian."""
+    for section in state.values():
+        for name, blob in section.items():
+            if len(blob) == 0x100000 and name == "WorkRAML":
+                return _saturn_order(blob)
+    names = {s: [f"{v}:{len(b)}" for v, b in vs.items() if len(b) >= 0x10000] for s, vs in state.items()}
+    raise ValueError(f"no Low WRAM variable in the state: {names}")
+
+
+def _saturn_order(blob: bytes) -> bytes:
+    """Mednafen keeps work RAM as host-order 16-bit words; find the order from
+    the diag magic and return big-endian bytes."""
+    be = blob[DIAG_OFFSET:DIAG_OFFSET + 4]
+    if int.from_bytes(be, "big") == DIAG_MAGIC:
+        return blob
+    swapped = bytearray(blob)
+    swapped[0::2], swapped[1::2] = blob[1::2], blob[0::2]
+    return bytes(swapped)
+
+
+def read_diag(wram: bytes) -> dict[str, int]:
+    fields = diag_fields()
+    raw = wram[DIAG_OFFSET:DIAG_OFFSET + 4 * len(fields)]
+    return {name: int.from_bytes(raw[4 * i:4 * i + 4], "big") for i, name in enumerate(fields)}
+
+
+# --- Backup RAM ------------------------------------------------------------
+
+@dataclass(frozen=True)
+class BupFile:
+    name: str
+    language: int
+    comment: str
+    date: int
+    size: int
+    blocks: tuple[int, ...]  # head block first
+
+
+def bup_files(image: bytes) -> list[BupFile]:
+    """Files of a 32 KiB internal Backup RAM image (Mednafen's .bkr).
+
+    Format (Lead, checked against the BIOS's own counts in M0.2): 64-byte
+    blocks; a file's head block starts 0x80000000, then the name (11),
+    language (1), comment (10), date (u32) and size (u32); then the u16
+    numbers of its other blocks, ending 0x0000, and the data; each other
+    block starts with four zero bytes.
+    """
+    if len(image) != 0x8000:
+        raise ValueError(f"expected a 32 KiB image, got {len(image)} bytes")
+    files = []
+    for head in range(2, len(image) // BLOCK):
+        blk = image[head * BLOCK:(head + 1) * BLOCK]
+        if blk[:4] != b"\x80\x00\x00\x00":
+            continue
+        name = blk[4:15].split(b"\0", 1)[0].decode("latin-1")
+        comment = blk[16:26].split(b"\0", 1)[0].decode("latin-1")
+        date = int.from_bytes(blk[26:30], "big")
+        size = int.from_bytes(blk[30:34], "big")
+        stream = bytearray(blk[34:])
+        others: list[int] = []
+        used = 0  # listed blocks already appended to the stream
+        at = 0
+        while True:
+            while at + 2 > len(stream):
+                if used >= len(others):
+                    raise ValueError(f"{name}: block list runs past its blocks")
+                b = others[used]
+                used += 1
+                stream += image[b * BLOCK + 4:(b + 1) * BLOCK]
+            number = int.from_bytes(stream[at:at + 2], "big")
+            at += 2
+            if number == 0:
+                break
+            others.append(number)
+            if len(others) > 512:
+                raise ValueError(f"{name}: runaway block list")
+        files.append(BupFile(name, blk[15], comment, date, size, (head, *others)))
+    return files
+
+
+def owned_bytes(image: bytes, f: BupFile) -> bytes:
+    return b"".join(image[b * BLOCK:(b + 1) * BLOCK] for b in f.blocks)
+
+
+# --- running ---------------------------------------------------------------
+
+def run(build: Path, raw: Path, label: str, seconds: int, cart: str, cem: str | None,
+        seed_bkr: Path | None, frame_times: Sequence[float] = ()) -> Path:
+    cue = next((build / "satiator").glob("*.cue"))
+    subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS"], cwd=build / "satiator",
+                   check=True, capture_output=True)
+    raw.mkdir(parents=True, exist_ok=True)
+    run_dir = Path(tempfile.mkdtemp(prefix=f"{label}.", dir=raw))
+    shutil.copy(QUIET_HOME / "mednafen.cfg", run_dir / "mednafen.cfg")
+    (run_dir / "firmware").symlink_to(QUIET_HOME / "firmware")
+    if seed_bkr is not None:
+        (run_dir / "sav").mkdir()
+        shutil.copy(seed_bkr, run_dir / "sav" / BKR_NAME)
+        shutil.copy(seed_bkr, run_dir / "bkr-before.bkr")
+    args = [MEDNAFEN]
+    if cem:
+        args += ["-ss.dbg_cem", cem]
+    args += ["-ss.cart", cart, "-autosave", "1",
+             "-filesys.fname_sav", "%f.%x",
+             "-force_module", "ss", "-sound", "1", "-sound.volume", "0",
+             "-ss.region_autodetect", "0", "-ss.region_default", "na",
+             "-video.glvsync", "0", "-video.blit_timesync", "0",
+             "-qtrecord", str(run_dir / "capture.mov"), str(cue)]
+    (run_dir / "command.txt").write_text(" ".join(args) + "\n", encoding="utf-8")
+    env = dict(os.environ, MEDNAFEN_HOME=str(run_dir))
+    with open(run_dir / "mednafen.log", "wb") as log:
+        proc = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
+        time.sleep(seconds)
+        proc.send_signal(signal.SIGINT)
+        proc.wait(timeout=60)
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-sseof", "-1", "-i",
+                    str(run_dir / "capture.mov"), "-frames:v", "1", "-vf",
+                    "scale=704:480:flags=neighbor,setsar=1", str(run_dir / "report.png")], check=True)
+    for t in frame_times:
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{t}", "-i",
+                        str(run_dir / "capture.mov"), "-frames:v", "1", "-vf",
+                        "scale=704:480:flags=neighbor,setsar=1", str(run_dir / f"frame-{t}.png")],
+                       check=True)
+    (run_dir / "capture.mov").unlink()
+    return run_dir
+
+
+def run_evidence(run_dir: Path) -> tuple[dict[str, int], bytes]:
+    states = sorted((run_dir / "mcs").glob("*"))
+    if not states:
+        raise FileNotFoundError(f"{run_dir}: no save state (was -autosave 1 honoured?)")
+    wram = low_wram(read_state(states[-1]))
+    bkr = (run_dir / "sav" / BKR_NAME).read_bytes()
+    return read_diag(wram), bkr
+
+
+# --- expectations ----------------------------------------------------------
+
+Check = tuple[str, bool, str]
+
+
+def _common(d: dict[str, int]) -> list[Check]:
+    return [
+        ("diag block present", d["magic"] == DIAG_MAGIC, f"magic {d['magic']:08x}"),
+        ("flow reached its end (script exhausted on the shelf)", d["verdict"] == PASS,
+         f"verdict {d['verdict']:08x}, tick {d['script_tick']}"),
+        ("SNDON handshake 0x5351", 1 <= d["sound_tries"] <= 4, f"tries {d['sound_tries']}"),
+        ("heap walker sees a 4 KiB probe allocation", d["heap_probe_ok"] == 1, ""),
+        ("heap high-water <= 32 KiB", d["heap_high_water"] <= 32 * 1024,
+         f"{d['heap_high_water']} B (used max {d['heap_used_max']} B)"),
+        ("__end <= 0x060F8000 at run time", 0 < d["end_symbol_max"] <= 0x060F8000,
+         f"0x{d['end_symbol_max']:08x}"),
+        ("BIOS Backup RAM entry at 0x06000358 is a ROM address",
+         0 < d["bup_init_vector"] < 0x80000, f"0x{d['bup_init_vector']:08x}"),
+        ("BUP library within its 16 KiB area", 0 < d["bup_lib_used"] <= 16 * 1024,
+         f"{d['bup_lib_used']} B"),
+        ("BUP work within its 8 KiB area, guard untouched",
+         d["bup_work_used"] <= 8 * 1024 and d["bup_guard_changed"] == 0,
+         f"{d['bup_work_used']} B, guard {d['bup_guard_changed']}"),
+        ("game frame did not advance after staging began",
+         d["game_frame_at_stage"] == d["game_frame_at_jump"],
+         f"{d['game_frame_at_stage']} / {d['game_frame_at_jump']}"),
+        ("save written before the switch is what the launcher loads",
+         d["progress_save_rc"] == 0 and d["progress_written"] != 0
+         and d["bup_highest_stage"] == d["progress_written"],
+         f"wrote {d['progress_written']} (rc {d['progress_save_rc']}), loaded {d['bup_highest_stage']}"),
+    ]
+
+
+def check_switch(d: dict[str, int], cart: str) -> list[Check]:
+    want_mb = 4 if cart == "extram4" else 0
+    return _common(d) + [
+        ("three games launched and returned",
+         (d["boots_sor1"], d["boots_sor2"], d["boots_sor3"], d["boots_launcher"], d["switches"])
+         == (1, 1, 1, 4, 6),
+         f"sor {d['boots_sor1']}/{d['boots_sor2']}/{d['boots_sor3']}, launcher {d['boots_launcher']}, "
+         f"switches {d['switches']}"),
+        ("no CRC failure or retry", (d["crc_fails"], d["retry_screens"], d["shelf_failures"]) == (0, 0, 0),
+         f"crc {d['crc_fails']}/{d['crc_checks']}, retry {d['retry_screens']}"),
+        ("cartridge as configured",
+         (d["cart_id"] == 0x5C and d["cart_rw_ok"] == 1) if want_mb == 4 else d["cart_id"] not in (0x5A, 0x5C),
+         f"id 0x{d['cart_id']:02x} rw {d['cart_rw_ok']}"),
+        ("SOR_COLL_01 saved and verified", d["bup_save_rc"] == 0 and d["bup_verify_rc"] == 0,
+         f"save {d['bup_save_rc']} verify {d['bup_verify_rc']}"),
+        ("comment reads back as written (Lead: <= 10 characters)", d["bup_comment_ok"] == 1, ""),
+    ]
+
+
+def check_fault(d: dict[str, int], cart: str) -> list[Check]:
+    del cart
+    return _common(d) + [
+        ("launcher -> game failure stayed on the shelf", d["shelf_failures"] == 1,
+         f"shelf failures {d['shelf_failures']}"),
+        ("injected failures all seen", (d["crc_injected"], d["crc_fails"], d["crc_checks"]) == (7, 7, 9),
+         f"injected {d['crc_injected']}, failed {d['crc_fails']}, checks {d['crc_checks']}"),
+        ("two retry screens, three rounds", (d["retry_screens"], d["stage_rounds"]) == (2, 3),
+         f"retry {d['retry_screens']}, rounds {d['stage_rounds']}"),
+        ("launcher reached once the failures cleared",
+         (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
+         f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, switches {d['switches']}"),
+    ]
+
+
+def check_bup(d: dict[str, int], before: bytes, after: bytes, full: bool) -> list[Check]:
+    checks: list[Check] = [
+        ("diag block present", d["magic"] == DIAG_MAGIC, ""),
+        ("flow reached its end (no hang)", d["verdict"] == PASS, f"tick {d['script_tick']}"),
+        ("BIOS block size is the parser's", d["bup_block_size"] == BLOCK, f"{d['bup_block_size']}"),
+    ]
+    old = {f.name: f for f in bup_files(before)}
+    new = {f.name: f for f in bup_files(after)}
+    for name, f in old.items():
+        if name == "SOR_COLL_01":
+            continue
+        g = new.get(name)
+        same = g is not None and owned_bytes(before, f) == owned_bytes(after, g) and g.blocks == f.blocks
+        checks.append((f"foreign save {name} unchanged", same, f"{len(f.blocks)} blocks"))
+    extra = set(new) - set(old) - {"SOR_COLL_01"}
+    checks.append(("no other file created", not extra, ", ".join(sorted(extra))))
+    if full:
+        checks += [
+            ("full image: warned and ran unsaved",
+             d["bup_warned"] == 1 and "SOR_COLL_01" not in new and d["bup_fit_count"] == 0,
+             f"warned {d['bup_warned']}, fit {d['bup_fit_count']}"),
+            ("full image: game still returned to the launcher", d["boots_launcher"] == 2, ""),
+        ]
+    else:
+        checks += [
+            ("SOR_COLL_01 written beside the foreign saves",
+             "SOR_COLL_01" in new and d["bup_save_rc"] == 0 and d["bup_verify_rc"] == 0,
+             f"save {d['bup_save_rc']} verify {d['bup_verify_rc']}"),
+            ("record block count from the BIOS matches the image",
+             "SOR_COLL_01" in new and d["bup_record_blocks"] == len(new["SOR_COLL_01"].blocks),
+             f"BIOS {d['bup_record_blocks']}, image "
+             f"{len(new['SOR_COLL_01'].blocks) if 'SOR_COLL_01' in new else '-'}"),
+        ] + _common(d)[8:]
+    return checks
+
+
+FLOWS: dict[str, Callable[..., list[Check]]] = {"switch": check_switch, "fault": check_fault}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("build", type=Path)
+    r.add_argument("raw", type=Path)
+    r.add_argument("label")
+    r.add_argument("--seconds", type=int, default=45)
+    r.add_argument("--cart", choices=("none", "extram4"), default="none")
+    r.add_argument("--cem", default="full")
+    r.add_argument("--seed-bkr", type=Path)
+    r.add_argument("--frame-times", type=float, nargs="*", default=(),
+                   help="also keep frame-<t>.png at these capture seconds")
+    r.add_argument("--flow", choices=("switch", "fault", "bup-foreign", "bup-full", "none"), default="none")
+    dg = sub.add_parser("diag")
+    dg.add_argument("run_dir", type=Path)
+    ck = sub.add_parser("check")
+    ck.add_argument("run_dir", type=Path)
+    ck.add_argument("--flow", choices=("switch", "fault", "bup-foreign", "bup-full"), required=True)
+    ck.add_argument("--cart", choices=("none", "extram4"), default="none")
+    bp = sub.add_parser("bup")
+    bp.add_argument("bkr", type=Path)
+    args = parser.parse_args(argv)
+
+    if args.cmd == "bup":
+        for f in bup_files(args.bkr.read_bytes()):
+            print(f"{f.name:<12} lang {f.language} comment {f.comment!r:<14} size {f.size:5d} "
+                  f"blocks {len(f.blocks):3d} head {f.blocks[0]}")
+        return 0
+    if args.cmd == "diag":
+        d, _ = run_evidence(args.run_dir)
+        print(json.dumps(d, indent=1))
+        return 0
+
+    if args.cmd == "check":
+        run_dir = args.run_dir
+    else:
+        run_dir = run(args.build, args.raw, args.label, args.seconds, args.cart,
+                      args.cem or None, args.seed_bkr, args.frame_times)
+        print(run_dir)
+    d, bkr = run_evidence(run_dir)
+    (run_dir / "diag.json").write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
+    if args.flow == "none":
+        print(json.dumps(d, indent=1))
+        return 0
+    if args.flow.startswith("bup-"):
+        before = (run_dir / "bkr-before.bkr").read_bytes()
+        checks = check_bup(d, before, bkr, full=args.flow == "bup-full")
+    else:
+        checks = FLOWS[args.flow](d, args.cart)
+    ok = True
+    lines = []
+    for name, passed, detail in checks:
+        ok &= passed
+        lines.append(f"{'PASS' if passed else 'FAIL'}  {name}{'  (' + detail + ')' if detail else ''}")
+    lines.append("GATE " + ("PASS" if ok else "FAIL"))
+    (run_dir / "checks.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

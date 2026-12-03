@@ -1441,3 +1441,28 @@ rests on it. (4) `sor2_census.sh` now stops on any other cartridge.
 Limits added: object sections from one-player routes only (no Duel), VDP1
 tile-sharing checked for the player window only, no pack header/index
 overhead counted. Cart cache 1,864.4 KiB. pytest census: 10 passed.
+
+## 2026-12-03 M0.2: libsor_saturn core and multi-BIN executive
+
+Built `src/common/` (hardware init/teardown, handoff, exec stub and
+switch, pad with script hook, BIOS Backup RAM, video core, CD loader,
+fiber + host twin, §3.2 `.bss` arrays, heap sampler), an M0 stub
+launcher and stub games, `saturn/disc/build_collection.sh` with
+`MANIFEST.BIN`, and `tools/saturn/exec_gate.py`, which reads a Low WRAM
+evidence block from Mednafen's save state. Gate passed in Mednafen
+(`-ss.dbg_cem full`, no cart and 4 MiB cart). Six runs, each repeated
+with identical evidence: switch via both ports, the design-review fault
+case (shelf failure, 2 retry screens, frame frozen 150/150, pre-switch
+save loaded), foreign and nearly full Backup RAM. pytest 330 → 367.
+
+Two design changes. (1) Under the pinned `yaul.x` the BIN carries
+`.bss` (Yaul puts loaded `.uncached` code after it): a game would be
+682,608 B. `saturn/disc/sor.x` moves `.uncached` before `.bss` → 37,056
+B; master plan §3.1/§3.2 revised. (2) An executable's first `BUP_Init`
+after a switch faulted in the BIOS ROM decompressor (address error
+`0x1E7A`) when it ran right after `dbgio`'s font load. Bisected
+one variable at a time: not a second call, ROM reads, interrupts, BIOS
+RAM, the `0x354` table pointer, the `.bss` layout, or leftover DMA; it
+passes when `BUP_Init` precedes video/text init. Rule adopted, mechanism
+open (known unknowns). §6.3 Leads verified; `SOR_COLL_01` = 19 blocks;
+`BUP_Write` mode 1 = create only. [Record](research/m0.2-libsor-saturn.md).

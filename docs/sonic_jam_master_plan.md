@@ -8,6 +8,8 @@
 >
 > **Revised 2026-12-03 (gap review).** The `CORE.PAK` census, the failed game-to-launcher switch, the High WRAM link footprint, the Backup RAM API and record limits, the `.ADP` sector layout, SCSP Sound RAM ownership per audio mode and the two-player reference input were settled against the pinned Yaul image and retained source; the [research log](../research_log.md) lists the evidence.
 >
+> **Revised 2026-12-03 (`M0.2`).** Executables link with `saturn/disc/sor.x`, the pinned `yaul.x` with `.uncached` placed before `.bss`: under `yaul.x` the binary carries all of `.bss` (§3.1). The §6.3 Backup RAM Leads were verified in Mednafen, and Backup RAM is initialized before video init ([M0.2 record](../research/m0.2-libsor-saturn.md)).
+>
 > **Revised 2026-12-03 (`M2.1a` census).** The player, stage and `CORE.PAK` budgets were measured from the USA cartridge ([census record](../research/m2.1a-sor2-size-census.md)). The player and `CORE.PAK` budgets hold. A stage pack holding all of its stage's art does not fit Stage 8, so the art of the seven large animated objects moved into shared object packs loaded per stage section, and the stage-card and HUD art every stage loads joined the stage region as `COMMON.PAK` after the census review (§3.2); the address map is unchanged.
 
 ---
@@ -160,7 +162,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
 ## 3. Exact Saturn Memory Map & Multi-Executable Handoff
 
 ### 3.1 Multi-Executable Handoff (`0x002FEF00` + `0x002FF000`)
-Every executable (`LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) links as a standard Yaul program at `IP_1ST_READ_ADDR = 0x06004000` so `crt0` always zeroes `.bss` and initializes hardware cleanly from scratch.
+Every executable (`LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) links as a Yaul program at `IP_1ST_READ_ADDR = 0x06004000` so `crt0` always zeroes `.bss` and initializes hardware cleanly from scratch. The link script is `saturn/disc/sor.x`: the pinned `yaul.x` with one change, `.uncached` placed between `.data` and `.bss`. Under `yaul.x` that section, which holds loaded code (`cpu_cache_purge`), sits after `.bss`, so `objcopy` writes all of `.bss` into the binary as zeros: with the §3.2 regions as `.bss` arrays a game image would be 682,608 bytes, over the 400 KiB cap and the staging area (`M0.2`, Confirmed at link time).
 
 At cold boot, `LAUNCHER.BIN` (`1ST_READ.BIN`) scans the root directory via `cdfs`, populates `boot_handoff_t` in uncached Low WRAM (`0x202FEF00`, physical `0x002FEF00`), and installs the small `exec_switch_stub` at `0x002FF000`.
 
@@ -204,9 +206,9 @@ typedef struct {
 **Clean Switch Sequence (`sat_exec_switch(exec_target_t next)`):**
 1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executables are capped at 400 KiB) and check its CRC-32 against `handoff->bins[next].crc32`, which the launcher copies from `MANIFEST.BIN` at cold boot (the handoff CRC covers it; `boot_handoff_t` is 92 bytes, inside `0x002FEF00`–`0x002FEFFF`). The two directions recover differently:
    - **Launcher → game:** the launcher keeps this region free of anything it needs after this step. On a read or CRC failure, report it and stay on the shelf.
-   - **Game → launcher:** staging overwrites the active stage pack, so the game commits first. Flush any dirty `BUP` save data, stop gameplay and mask the display, then stage and CRC-check, retrying up to 3 times. On persistent failure, show a fixed "Cannot load LAUNCHER.BIN — A: retry" screen drawn from the executable's own `.rodata` font (no stage-pack data) and retry on `A`. **Gameplay never resumes once staging has begun.**
+   - **Game → launcher:** staging overwrites the active stage pack, so the game commits first. Flush any dirty `BUP` save data, stop gameplay and mask the display, then stage and CRC-check, up to 3 tries a round. On persistent failure, show a fixed "Cannot load LAUNCHER.BIN — A: retry" screen drawn from the executable's own `.rodata` font (no stage-pack data) and retry on `A`. **Gameplay never resumes once staging has begun.**
 2. Mask display (`VDP2 TVMD = 0`), stop VDP1 drawing, flush any dirty `BUP` save data (already done in step 1 for game → launcher).
-3. Disable VBlank-out SMPC `INTBACK`, issue `smpc_smc_sndoff_call()`, silence all 32 SCSP slots, and stop Slave SH-2 (`smpc_smc_sshoff_call()`).
+3. Disable VBlank-out SMPC `INTBACK`, issue `smpc_smc_sndoff_call()`, silence all 32 SCSP slots, and stop Slave SH-2 (`smpc_smc_sshoff_call()`). Stop every SCU DMA level and both SH-2 DMAC channels, so no transfer outlives the program that set it up.
 4. Mask all CPU and SCU interrupts (`SR = 0xF0`, `SCU IMS = 0xFFFFFFFF`), restore original BIOS SCU vector table entries unwrapped.
 5. Update `handoff->target = next`, recompute `handoff->crc32`, copy `exec_switch_stub` to `0x002FF000`, purge cache, and jump to `0x002FF000`.
 6. `exec_switch_stub` (position-fixed SH-2 asm with no High WRAM references and no CD access) sets `R15 = 0x002FEE00`, copies `handoff->bins[next].byte_size` bytes from `0x20250000` to `0x26004000`, purges the SH-2 cache (`CCR`), sets `R15 = 0x06004000`, and jumps to `0x06004000`.
@@ -235,7 +237,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | `0x06078000` – `0x060DFFFF` | 416 KiB | **`g_core_pak`** (`.bss`; `CORE_*.PAK` loaded once at game boot: read-only move tables, hitboxes, frame descriptors, AI tables, edition strings) |
 | `0x060E0000` – `0x060E0FFF` | 4 KiB | Game-logic fiber stack for `sor_yield_frame()` (`.bss`; `0x5A` watermarked, §5.1) |
 | `0x060E1000` – `0x060F7FFF` | 92 KiB | VDP1 sprite command builder scratch, VDP2 map/CRAM VBlank queues, double-buffered scroll staging (`.bss`) |
-| `0x060F8000` – `0x060FFFFF` | ≥ 32 KiB | libyaul `malloc` pool (`__end` … `0x06100000`). A link-time `ASSERT` (same pattern as the retained `saturn/port/aot_cold.x`) fails the build if `__end > 0x060F8000` or the BIN file exceeds 400 KiB; `M0.2` records the heap high-water mark (Yaul `mm_stats`). |
+| `0x060F8000` – `0x060FFFFF` | ≥ 32 KiB | libyaul `malloc` pool (`__end` … `0x06100000`). A link-time `ASSERT` (`saturn/disc/footprint.x`) fails the build if `__end > 0x060F8000` or the loaded image (to the end of `.uncached`) exceeds 400 KiB; `build_collection.sh` also checks each BIN's size. `M0.2` measured: stub games `__end` `0x060AAA40` with every region array, BIN 37,056 B; heap high-water 0 B (nothing allocates from the user pool yet; re-measured as code lands). |
 
 #### Low WRAM (`0x00200000` – `0x002FFFFF` = 1,024 KiB)
 | Address Range | Size | Owner & Contents |
@@ -381,9 +383,9 @@ Before any game (`M2`, `M3`, `M4`) boots for full-campaign sign-off:
    - **Universal Soft Return:** Holding `L + R + Start` for 30 frames (`0.5 s`) — or selecting *Exit to Collection Shelf* from an enhanced Pause overlay — saves any updated high score / stage progress and calls `sat_exec_switch(EXEC_TARGET_LAUNCHER)`.
 
 ### 6.3 Saturn Internal Backup RAM (`SOR_COLL_01`)
-The pinned Yaul 1.0.0 has no Backup RAM API (no header in the image, no `bup`/`backup` symbols in `libyaul.a`), so `sat_bup.c` calls the **BIOS Backup RAM library directly**, **never** overwriting raw Backup RAM addresses (fixing `BENCH_DUMP`'s destructive behavior from `EXP-0034`). Its entry is the BIOS vector at `0x06000358`, with a 16 KiB library area and an 8 KiB work area at `0x002EF000` in Low WRAM (§3.2). These three facts are a *Lead* from Sega's library documentation until `M0.2` verifies them.
-- Filename: `"SOR_COLL_01"` (≤ 11 characters), `comment = "SOR JAM"` (≤ 10 characters, *Lead*), internal Backup RAM only.
-- Payload ≤ 1,536 bytes with a version field and a CRC-32. The block count it occupies is read back from the BIOS status call and recorded in `M0.2` (blocks are small, about 64 bytes on the internal memory, *Lead*), not assumed.
+The pinned Yaul 1.0.0 has no Backup RAM API (no header in the image, no `bup`/`backup` symbols in `libyaul.a`), so `sat_bup.c` calls the **BIOS Backup RAM library directly**, **never** overwriting raw Backup RAM addresses (fixing `BENCH_DUMP`'s destructive behavior from `EXP-0034`). Its entry is the BIOS vector at `0x06000358`, with a 16 KiB library area and an 8 KiB work area at `0x002EF000` in Low WRAM (§3.2). **Verified in `M0.2` (Saturn emulator, BIOS `mpr-17933`):** the entry (`0x0007D600`) decompresses the library from ROM into the library area, which it fills to 14,394 bytes; the work area takes under 200 bytes and holds the function table (`*0x06000354 = 0x002F3000`). Each executable calls `sat_bup_init` **before** video and text init: in Mednafen an executable's first `BUP_Init` just after `dbgio`'s font load faults in that decompressor after a switch (mechanism unknown, [known unknowns](known_unknowns.md)).
+- Filename: `"SOR_COLL_01"` (≤ 11 characters), `comment = "SOR JAM"` (≤ 10 characters; a 10-character comment reads back intact), internal Backup RAM only.
+- Payload ≤ 1,536 bytes with a version field and a CRC-32. Version 1 is a 1,024-byte record, **19 blocks** of 64 bytes as the BIOS reports it (internal RAM: 512 blocks, 510 free when blank). `BUP_Write` mode 1 creates only (an existing name returns `BUP_FOUND`); mode 0 overwrites, and `sat_bup.c` uses it only once `SOR_COLL_01` exists.
 - **Full or foreign Backup RAM:** if there are not enough free blocks, the shelf warns and the session runs without saving. Other titles' saves are never deleted or overwritten. A record that fails its CRC loads defaults.
 - Persists:
   1. Global audio/display defaults and last-selected game/edition cursor,

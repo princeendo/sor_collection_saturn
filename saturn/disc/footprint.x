@@ -1,0 +1,11 @@
+/*
+ * Link-footprint check (master plan §3.2, M0.2). Follows the main link
+ * script on the link line (as saturn/port/aot_cold.x did). The executable's
+ * High WRAM regions are .bss arrays (src/common/sor_game_mem.c), so __end is
+ * the end of everything the program owns; libyaul's malloc pool is __end ..
+ * 0x06100000 and must keep at least 32 KiB. The binary is the loaded image,
+ * which ends with .uncached (Yaul places code there), capped at 400 KiB so it
+ * fits the 508 KiB staging area.
+ */
+ASSERT (__end <= 0x060F8000, "footprint: __end > 0x060F8000 leaves the heap under 32 KiB (master plan 3.2)")
+ASSERT (LOADADDR (.uncached) + SIZEOF (.uncached) - 0x06004000 <= 409600, "footprint: executable image over 400 KiB (master plan 3.2)")

@@ -1,10 +1,24 @@
 # libsor_saturn (`src/common/`)
 
 Shared Saturn platform code for `LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN` and
-`SOR3.BIN`. Created empty by `M0.1`; `M0.2` adds `sat_hw.c`, `boot_handoff.h`,
-`exec_switch.S`, `sat_pad.c`, `sat_bup.c`, `sat_video.c`, `sat_pak.c` and
-`sor_fiber.S` (master plan §2.1, §8).
+`SOR3.BIN` (master plan §2.1, §3, §6). Built by `saturn/disc/Makefile`;
+evidence in the [M0.2 record](../../research/m0.2-libsor-saturn.md).
 
+| File | Role |
+| --- | --- |
+| `sat_hw.c/.h` | `scu_ihr_guard`, SSHOFF, SNDOFF → DSP clear → program → SNDON (`0x5351`), RAM cart probe, VBlank-out INTBACK, §3.1 teardown (INTBACK, sound, slave, DMA, interrupts) |
+| `boot_handoff.h` | §3.1 handoff struct (92 bytes) and the Low WRAM map |
+| `exec_switch.S`, `sat_exec.c/.h` | Low WRAM copy-and-jump stub; staging, CRC check, shelf / retry-screen recovery |
+| `sat_pad.c/.h` | two ports, QoL / Classic / custom profiles, L + R + Start, scripted-pad hook (`tools/saturn/pad_script.py`) |
+| `sat_bup.c/.h` | `SOR_COLL_01` through the BIOS Backup RAM library; never writes another file |
+| `sat_video.c/.h` | 320×224 mode set, VBlank-in commit queue, mask, text |
+| `sat_pak.c/.h` | CD root-directory loader |
+| `sor_fiber.S`, `sor_fiber.c/.h`, `sor_fiber_host.c` | frame-wait context switch; host twin for arm64 and x86-64 |
+| `sor_game_mem.c/.h` | §3.2 High WRAM regions as `.bss` arrays (games only) |
+| `sat_heap.c/.h`, `sat_diag.h`, `sat_crc32.c/.h`, `sat_manifest.h` | heap sampling, gate evidence block, CRC-32, `MANIFEST.BIN` layout |
+
+Rules: call `sat_hw_init` from `user_init`. Call `sat_bup_init` before
+`sat_video_init` and `sat_video_text_init` (see `sat_bup.h`). Never name a
+High WRAM address for the §3.2 regions (`tests/unit/test_sat_common.py`).
 Nothing here may include or link `tools/host_ref/` (master plan §1.2 rule 1).
-`sat_video.c` and `sat_audio.c` start from the retained
-`saturn/port/saturn_video.c` and `saturn/port/saturn_sound.c`.
+`sat_audio.c` arrives with M0.3, starting from `saturn/port/saturn_sound.c`.

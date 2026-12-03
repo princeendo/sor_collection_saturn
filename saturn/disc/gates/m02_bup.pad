@@ -1,0 +1,10 @@
+# M0.2 Backup RAM flow on a seeded image (foreign or nearly full): the
+# launcher boots, launches SOR2 (which saves before returning) and comes
+# back; nothing but SOR_COLL_01 may change, and a full image warns.
+60:-
+2:R
+10:-
+2:A
+120:-
+30:SM
+120:-

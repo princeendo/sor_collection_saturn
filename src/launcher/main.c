@@ -1,0 +1,310 @@
+/*
+ * M0 stub launcher (LAUNCHER.BIN / 1ST_READ.BIN): cold boot, MANIFEST.BIN ->
+ * handoff, Backup RAM, and a text shelf that switches into the stub games
+ * and is returned to with L + R + Start. The 3D shelf replaces the UI in M1.
+ */
+#include <stdlib.h>
+#include <string.h>
+
+#include <yaul.h>
+
+#include "boot_handoff.h"
+#include "sat_bup.h"
+#include "sat_crc32.h"
+#include "sat_diag.h"
+#include "sat_exec.h"
+#include "sat_heap.h"
+#include "sat_hw.h"
+#include "sat_manifest.h"
+#include "sat_pad.h"
+#include "sat_pak.h"
+#include "sat_video.h"
+
+static sat_hw_info_t s_hw;
+static sat_save_t s_save;
+static uint8_t s_manifest[SAT_MANIFEST_MAX] __attribute__((aligned(4)));
+static const char *const k_names[EXEC_TARGET_COUNT] = { "LAUNCHER.BIN", "SOR1.BIN", "SOR2.BIN", "SOR3.BIN" };
+static const char *const k_titles[3] = { "Streets of Rage", "Streets of Rage 2", "Streets of Rage 3" };
+static const uint8_t k_editions[3] = { ED_SOR1_USA, ED_SOR2_USA, ED_SOR3_USA };
+
+void
+user_init(void)
+{
+    sat_hw_init(&s_hw, NULL, 0u);
+}
+
+static uint32_t
+be32(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+
+/* Cold boot: executables' FADs from the ISO directory, sizes and CRCs from
+ * MANIFEST.BIN (§3.1). Returns a message for the screen, NULL when fine. */
+static const char *
+handoff_from_manifest(boot_handoff_t *h)
+{
+    sat_pak_loc_t loc;
+    if (!sat_pak_find("MANIFEST.BIN", &loc) || loc.size < 12u ||
+        sat_pak_sector_round(loc.size) > sizeof(s_manifest)) {
+        return "MANIFEST.BIN missing";
+    }
+    if (!sat_pak_read(loc.fad, loc.size, s_manifest)) {
+        return "MANIFEST.BIN unreadable";
+    }
+    const uint32_t count = ((uint32_t)s_manifest[6] << 8) | s_manifest[7];
+    const uint32_t body = 8u + count * 24u;
+    if (be32(s_manifest) != SAT_MANIFEST_MAGIC || body + 4u > loc.size ||
+        be32(s_manifest + body) != sat_crc32(s_manifest, body)) {
+        return "MANIFEST.BIN corrupt";
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        const uint8_t *e = s_manifest + 8u + 24u * i;
+        const uint32_t target = be32(e + 12);
+        sat_pak_loc_t bin;
+        if (target >= EXEC_TARGET_COUNT || !sat_pak_find(k_names[target], &bin) ||
+            bin.size != be32(e + 16)) {
+            return "MANIFEST.BIN does not match the disc";
+        }
+        h->bins[target].fad = bin.fad;
+        h->bins[target].byte_size = bin.size;
+        h->bins[target].crc32 = be32(e + 20);
+    }
+    return NULL;
+}
+
+static void
+diag_cold(sat_diag_t *d)
+{
+    memset(d, 0, sizeof(*d));
+    d->magic = SAT_DIAG_MAGIC;
+    d->version = SAT_DIAG_VERSION;
+    d->cold_boots = 1u;
+}
+
+static void
+bup_report(sat_diag_t *d, const sat_bup_report_t *r, sat_bup_status_t st)
+{
+    d->bup_init_vector = r->init_vector;
+    d->bup_vector_table = r->vector_table;
+    d->bup_lib_used = r->lib_used;
+    d->bup_work_used = r->work_used;
+    d->bup_guard_changed = r->guard_changed;
+    d->bup_stat_rc = (uint32_t)r->stat_rc;
+    d->bup_total_size = r->total_size;
+    d->bup_total_blocks = r->total_blocks;
+    d->bup_block_size = r->block_size;
+    d->bup_free_size = r->free_size;
+    d->bup_free_blocks = r->free_blocks;
+    d->bup_fit_count = r->fit_count;
+    d->bup_found = r->found;
+    d->bup_files_before = r->files;
+    if (r->found) {
+        d->bup_record_blocks = r->record_blocks;
+        d->bup_record_size = r->record_size;
+        d->bup_comment_ok = r->comment_ok;
+    }
+    d->bup_warned = st != SAT_BUP_OK;
+}
+
+#ifdef SAT_BUP_SEED
+/* Test image builder: foreign saves written through the BIOS (SAT_BUP_SEED=1),
+ * then filler files until SOR_COLL_01 no longer fits (=2). Never shipped. */
+static void
+seed(sat_diag_t *d)
+{
+    static uint8_t data[4096];
+    for (uint32_t i = 0; i < sizeof(data); i++) {
+        data[i] = (uint8_t)(i * 7u + 3u);
+    }
+    int32_t rc = sat_bup_seed_write("FOREIGN_SAV", "OTHER GAME", data, 300u);
+    sat_video_text_printf("  FOREIGN_SAV: %ld\n", (long)rc);
+    rc = sat_bup_seed_write("ZZ_TENCHARS", "1234567890", data + 5, 100u);
+    sat_video_text_printf("  ZZ_TENCHARS: %ld\n", (long)rc);
+#if SAT_BUP_SEED == 2
+    uint32_t size = 4096u;
+    unsigned n = 0;
+    for (;;) {
+        sat_bup_report_t r;
+        (void)sat_bup_init(&r);
+        if (r.fit_count == 0u) {
+            break;
+        }
+        char name[12] = "FILLER_00";
+        name[7] = (char)('0' + n / 10u);
+        name[8] = (char)('0' + n % 10u);
+        rc = sat_bup_seed_write(name, "FILL", data, size);
+        if (rc != 0) {
+            if (size <= 64u) {
+                break;
+            }
+            size /= 2u;
+        } else {
+            n++;
+        }
+    }
+    sat_video_text_printf("  fillers: %u\n", n);
+#endif
+    sat_bup_report_t r;
+    bup_report(d, &r, sat_bup_init(&r));
+    sat_video_text_printf("  free blocks %lu, SOR_COLL_01 fits %lu\n",
+        (unsigned long)r.free_blocks, (unsigned long)r.fit_count);
+}
+#endif
+
+int
+main(void)
+{
+    sat_diag_t *const d = sat_diag();
+    boot_handoff_t *const h = sat_exec_handoff();
+    const bool returning = boot_handoff_valid(h) && h->target == EXEC_TARGET_LAUNCHER &&
+        d->magic == SAT_DIAG_MAGIC;
+    if (!returning) {
+        diag_cold(d);
+    }
+    d->boots_launcher++;
+    d->sound_tries = s_hw.sound_tries;
+    d->cart_id = s_hw.cart_id;
+    d->cart_rw_ok = s_hw.cart_rw_ok;
+
+    /* Backup RAM before video and text init (sat_bup.h). */
+    sat_bup_report_t bup;
+    const sat_bup_status_t bup_status = sat_bup_init(&bup);
+    bup_report(d, &bup, bup_status);
+
+    sat_video_init();
+    sat_video_text_init();
+    sat_video_backdrop(0x8000u | (2u << 10) | (2u << 5) | 6u);
+
+    const char *problem = NULL;
+    if (!sat_pak_init()) {
+        problem = "CD directory unreadable";
+    }
+    if (!returning) {
+        memset(h, 0, sizeof(*h));
+        h->magic = BOOT_HANDOFF_MAGIC;
+        h->version = BOOT_HANDOFF_VERSION;
+        h->target = EXEC_TARGET_LAUNCHER;
+        h->pad_profile[0] = SAT_PAD_PROFILE_CLASSIC; /* the script's profile (§5.2) */
+        h->pad_profile[1] = SAT_PAD_PROFILE_CLASSIC;
+        if (problem == NULL) {
+            problem = handoff_from_manifest(h);
+        }
+    }
+    h->extram_mb = (uint8_t)s_hw.extram_mb;
+    boot_handoff_seal(h);
+
+    d->bup_load_rc = (uint32_t)sat_bup_load(&s_save);
+    d->bup_sessions = s_save.sessions;
+    d->bup_highest_stage = s_save.highest_stage[h->edition_id % SAT_SAVE_EDITIONS][0];
+    {
+        uint32_t blocks, size, files;
+        if (sat_bup_record_info(&blocks, &size, &files)) {
+            d->bup_record_blocks = blocks;
+            d->bup_record_size = size;
+        }
+        d->bup_files_after = files;
+    }
+
+#ifdef SAT_BUP_SEED
+    sat_video_text_clear();
+    sat_video_text_puts("\n  BACKUP RAM SEED IMAGE\n\n");
+    seed(d);
+    d->verdict = SAT_DIAG_PASS;
+    for (;;) {
+        sat_video_commit(NULL, 0);
+    }
+#endif
+
+    unsigned cursor = h->last_shelf_cursor < 3u ? h->last_shelf_cursor : 0u;
+    const char *shelf_msg = NULL;
+    sat_pad_state_t pad;
+    memset(&pad, 0, sizeof(pad));
+    bool script_was_on = false;
+    sat_heap_stats_t heap;
+    if (!returning) {
+        /* The walker must see an allocation, or a 0 B high-water proves nothing. */
+        void *probe = malloc(4096u);
+        sat_heap_sample(&heap);
+        d->heap_probe_ok = probe != NULL && heap.used >= 4096u;
+        free(probe);
+        d->heap_high_water = 0u; /* the probe is not the program's use */
+        d->heap_used_max = 0u;
+    }
+    sat_heap_sample(&heap);
+
+    for (uint32_t frame = 0;; frame++) {
+        scu_ihr_guard();
+        sat_pad_script_cursor_t cur = { d->script_line, d->script_used, d->script_tick };
+        sat_pad_poll(&pad, &cur, h->pad_profile, h->btn_map);
+        d->script_line = cur.line;
+        d->script_used = cur.used;
+        d->script_tick = cur.tick;
+        if (pad.scripted) {
+            script_was_on = true;
+        } else if (script_was_on && d->verdict == 0u) {
+            /* The script has run out: the flow it drove is complete. */
+            d->verdict = SAT_DIAG_PASS;
+            d->verdict_tick = d->script_tick;
+        }
+
+        const uint16_t pressed = (uint16_t)(pad.pressed[0] | pad.pressed[1]);
+        if (pressed & SAT_BTN_LEFT) {
+            cursor = (cursor + 2u) % 3u;
+        }
+        if (pressed & SAT_BTN_RIGHT) {
+            cursor = (cursor + 1u) % 3u;
+        }
+        if ((pressed & (SAT_BTN_A | SAT_BTN_C | SAT_BTN_START)) != 0u && problem == NULL) {
+            const exec_target_t target = (exec_target_t)(EXEC_TARGET_SOR1 + cursor);
+            if (h->bins[target].fad == 0u) {
+                shelf_msg = "not on this disc";
+            } else {
+                s_save.sessions++;
+                s_save.last_shelf_cursor = (uint8_t)cursor;
+                int32_t verify;
+                d->bup_save_rc = (uint32_t)sat_bup_save(&s_save, &verify);
+                d->bup_verify_rc = (uint32_t)verify;
+                h->last_shelf_cursor = (uint8_t)cursor;
+                h->edition_id = k_editions[cursor];
+                boot_handoff_seal(h);
+                sat_heap_sample(&heap);
+                const sat_exec_err_t err = sat_exec_launch(target);
+                shelf_msg = sat_exec_err_name(err); /* still on the shelf (§3.1) */
+            }
+        }
+
+        if ((frame & 15u) == 0u) {
+            sat_heap_sample(&heap);
+        }
+        sat_video_text_clear();
+        sat_video_text_puts("\n  SoR Collection - M0 stub shelf\n\n");
+        if (problem != NULL) {
+            sat_video_text_printf("  DISC PROBLEM: %s\n", problem);
+        }
+        for (unsigned i = 0; i < 3u; i++) {
+            const bool present = h->bins[EXEC_TARGET_SOR1 + i].fad != 0u;
+            sat_video_text_printf("  %c %-18s %s\n", i == cursor ? '>' : ' ', k_titles[i],
+                present ? "" : "(absent)");
+        }
+        sat_video_text_printf("\n  %s\n", shelf_msg != NULL ? shelf_msg : "");
+        if (bup_status != SAT_BUP_OK) {
+            sat_video_text_puts("  Backup RAM: no room or not ready -\n  playing without saving\n");
+        }
+        sat_video_text_printf("\n  boots %lu  switches %lu  sessions %lu\n",
+            (unsigned long)d->boots_launcher, (unsigned long)d->switches,
+            (unsigned long)s_save.sessions);
+        sat_video_text_printf("  SNDON tries %lu  cart %02lX  RAM %lu MiB\n",
+            (unsigned long)d->sound_tries, (unsigned long)d->cart_id,
+            (unsigned long)s_hw.extram_mb);
+        sat_video_text_printf("  BUP %ld blk %lu/%lu  rec %lu blk\n",
+            (long)bup.stat_rc, (unsigned long)bup.free_blocks,
+            (unsigned long)bup.total_blocks, (unsigned long)d->bup_record_blocks);
+        sat_video_text_printf("  crc %lu/%lu fail  retry %lu  stage %lu vbl\n",
+            (unsigned long)d->crc_fails, (unsigned long)d->crc_checks,
+            (unsigned long)d->retry_screens, (unsigned long)d->stage_vblanks_last);
+        sat_video_text_printf("  heap %lu B  tick %lu%s\n", (unsigned long)d->heap_high_water,
+            (unsigned long)d->script_tick, d->verdict == SAT_DIAG_PASS ? "  DONE" : "");
+        sat_video_commit(NULL, 0);
+    }
+}

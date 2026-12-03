@@ -1,0 +1,54 @@
+#ifndef SAT_VIDEO_H
+#define SAT_VIDEO_H
+
+/*
+ * VDP1/VDP2 core (master plan §3.2, rule 6): 320x224 non-interlaced mode
+ * set, and the atomic VBlank commit. A frame's VDP2 VRAM/CRAM writes are
+ * queued with sat_video_queue() and written inside the next VBlank-in after
+ * sat_video_commit(), when Yaul also latches the VDP2 registers; the VDP1
+ * command list is handed over at the same commit. Derived from the retained
+ * saturn/port/saturn_video.c (EXP-0064); the game renderers add their
+ * screens on top (M2.3).
+ */
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include <yaul.h>
+
+#define SAT_VIDEO_WIDTH  320
+#define SAT_VIDEO_HEIGHT 224
+#define SAT_VIDEO_QUEUE  128 /* VBlank writes a frame */
+
+typedef struct {
+    uint32_t vblank_in;   /* VBlank-in interrupts since init */
+    uint32_t commits;
+    uint32_t queue_spill; /* frames whose queue was still being written after VBlank */
+    uint32_t queue_full;  /* sat_video_queue calls refused */
+} sat_video_stats_t;
+
+void sat_video_init(void);
+/* Queue a copy into VDP2 VRAM or CRAM for the next commit (multiple of 2
+ * bytes). The source must stay valid until the commit is written. */
+bool sat_video_queue(volatile void *dst, const void *src, size_t size);
+/* Hand the frame to the VDPs and wait for the VBlank that shows it. `cmdts`
+ * may be NULL (keep the VDP1 list as it is). */
+void sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count);
+/* VBlank count without committing anything. */
+void sat_video_wait_vblank(void);
+const sat_video_stats_t *sat_video_stats(void);
+
+/* Text console (Yaul dbgio font, the executable's own .rodata). */
+void sat_video_text_init(void);
+void sat_video_text_clear(void);
+void sat_video_text_puts(const char *s);
+void sat_video_text_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* Background colour (backdrop). */
+void sat_video_backdrop(uint16_t rgb1555);
+
+/* §3.1 step 2: display masked (TVMD = 0) and VDP1 plotting stopped. */
+void sat_video_mask(void);
+void sat_video_unmask(void);
+
+#endif
