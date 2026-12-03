@@ -452,6 +452,7 @@ main(int argc, char **argv)
     unsigned ppm_every = 1u;
     /* --wram-final FILE: 64 KiB of work RAM after the last frame. */
     const char *wram_final_path = NULL;
+    const char *vdp_final_path = NULL;
     /* --hold-life: player 1's life held at 104 (SoR2 coverage runs, EXP-0062). */
     bool hold_life = false;
     /* --hold-byte OFFSET FILL (EXP-0070): work RAM byte OFFSET back to FILL
@@ -588,6 +589,10 @@ main(int argc, char **argv)
             wram_final_path = argv[2];
             argc -= 2;
             argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--vdp-final") == 0) {
+            vdp_final_path = argv[2];
+            argc -= 2;
+            argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--ppm-every") == 0) {
             char *end = NULL;
             unsigned long every = strtoul(argv[2], &end, 10);
@@ -667,7 +672,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1096,6 +1101,31 @@ main(int argc, char **argv)
         }
         if (final != NULL && fclose(final) != 0) {
             perror(wram_final_path);
+            ok = false;
+        }
+    }
+
+    /* EXP-0099: the final VDP state, big-endian words: 24 registers (one
+     * byte each), 40 VSRAM words, 64 CRAM words, then the 64 KiB of VRAM. */
+    if (ok && vdp_final_path != NULL) {
+        FILE *vf = fopen(vdp_final_path, "wb");
+        uint8_t head[24 + 80 + 128];
+        memcpy(head, sys->vdp.reg, 24);
+        for (size_t i = 0; i < 40u; i++) {
+            head[24 + 2 * i] = (uint8_t)(sys->vdp.vsram[i] >> 8);
+            head[25 + 2 * i] = (uint8_t)sys->vdp.vsram[i];
+        }
+        for (size_t i = 0; i < 64u; i++) {
+            head[104 + 2 * i] = (uint8_t)(sys->vdp.cram[i] >> 8);
+            head[105 + 2 * i] = (uint8_t)sys->vdp.cram[i];
+        }
+        if (vf == NULL || fwrite(head, 1, sizeof(head), vf) != sizeof(head) ||
+            fwrite(vram, 1, MD_VRAM_SIZE, vf) != MD_VRAM_SIZE) {
+            perror(vdp_final_path);
+            ok = false;
+        }
+        if (vf != NULL && fclose(vf) != 0) {
+            perror(vdp_final_path);
             ok = false;
         }
     }
