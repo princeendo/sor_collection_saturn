@@ -1,10 +1,12 @@
 #include "sor2_render.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "md_vdp.h"
 
 sor2_render_t sor2_render;
+_Static_assert(offsetof(sor2_render_t, hscroll) % 4u == 0u, "hs_pair loads line pairs as 32-bit words");
 
 /* The registers the claimed window was computed from. */
 static uint8_t s_reg5, s_reg12, s_reg13;
@@ -142,7 +144,11 @@ bool sor2_render_take(void *ctx, unsigned target, uint16_t addr, const uint8_t *
     if (target != MD_VDP_TAKE_VRAM) {
         return false;
     }
-    sor2_render_sync_bases((md_vdp_t *)ctx);
+    const md_vdp_t *const vdp = (const md_vdp_t *)ctx;
+    if (sor2_render.sat_bytes == 0u || vdp->reg[5] != s_reg5 || vdp->reg[12] != s_reg12 ||
+        vdp->reg[13] != s_reg13) {
+        sor2_render_sync_bases((md_vdp_t *)ctx);
+    }
     const uint32_t end = (uint32_t)addr + bytes;
     const uint32_t satb = sor2_render.satb;
     const uint32_t hscb = sor2_render.hscb;
@@ -269,8 +275,9 @@ uint16_t sor2_render_build_sprites(const rnd_sprite_words_t *w, bool h40, uint16
 static inline void hs_pair(uint32_t n, uint32_t *a, uint32_t *b) {
     const uint16_t *const p = &sor2_render.hscroll[(2u * n) & 511u];
 #if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
-    uint32_t v;
-    memcpy(&v, __builtin_assume_aligned(p, 4), sizeof(v));
+    /* A may_alias load: a 4-byte memcpy here became a libc call copying
+     * byte by byte, 224 a frame (EXP-0099 profile). */
+    const uint32_t v = *(const rnd_word_t *)(const void *)p;
     *a = v >> 16;
     *b = v & 0xFFFFu;
 #else
