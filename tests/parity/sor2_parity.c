@@ -1,0 +1,205 @@
+/*
+ * Host parity of lifted SoR2 routines against the original 68000 code
+ * (M2.2b; master plan §5.2 item 4). Host only: links the 68000 interpreter
+ * as the reference, never the Saturn build.
+ *
+ * Usage: sor2_parity ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--max N]
+ *
+ * CAPTURES is a file of replay_state_t records (tools/host_ref/mdrt/
+ * replay_capture.c): the CPU state and work RAM at the entry of one call to
+ * a routine on a route. Each record is replayed twice:
+ *   reference  the cartridge's routine on the interpreter, from entry to the
+ *              return to its caller (replay_reference)
+ *   candidate  the lifted C function on g_wram, called with what its 68000
+ *              callers pass (the adapters below), reading cartridge data from
+ *              CORE_US.PAK through sor2_data()
+ * and must give the same work RAM (all of it but the reference's own stack
+ * below the entry A7, dead after the return) and the same bus writes
+ * outside work RAM (none so far: no lifted routine here writes a device),
+ * with no read outside CORE_US.PAK's index. Registers, condition codes and
+ * cycles are not compared: the lifted code has none (rule 1); callers read
+ * none of them (each adapter says why).
+ *
+ * --sweep replays each capture once per DELTA in FROM..TO (decimal) with
+ * DELTA added to the word at the object (A5) + OFFSET (hex) in the captured
+ * work RAM, so paths the route seldom takes (a sprite exactly on a culling
+ * edge) are compared too; --step N takes every Nth delta (256 changes only
+ * the word's high byte). --max uses only the first N captures.
+ *
+ * Prints one line per failing capture (the first five) and a summary;
+ * exits 0 only when every capture passes.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "replay.h"
+#include "sat_pak.h"
+#include "sor2_game.h"
+
+extern sat_spak_t g_sor2_core;
+
+static unsigned long g_faults;
+static uint32_t g_fault_addr;
+static uint8_t g_zeros[0x10000];
+
+const uint8_t *sor2_fault(uint32_t addr, uint32_t len) {
+    (void)len;
+    if (g_faults++ == 0u) g_fault_addr = addr;
+    return g_zeros;
+}
+
+typedef void (*adapter_fn)(const replay_state_t *in);
+
+/* $020D0E: the object in A5; its callers reuse only A5 and D6, which the
+ * routine leaves alone (callers at $020C08-$020CCA, $022F6E). */
+static void call_020d0e(const replay_state_t *in) { sor2_build_sprites(in->a[5]); }
+
+static const struct {
+    uint32_t entry;
+    adapter_fn fn;
+    const char *name;
+} k_routines[] = {
+    {0x020D0Eu, call_020d0e, "sor2_build_sprites"},
+};
+
+static unsigned long total, passed, unsupported, unmapped, wram_diff, device, faults, shown;
+static replay_result_t ref;
+
+static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
+                  unsigned long capture, long delta) {
+    total++;
+    adapter_fn fn = NULL;
+    const char *name = "?";
+    for (size_t i = 0; i < sizeof k_routines / sizeof k_routines[0]; i++) {
+        if (k_routines[i].entry == (in->pc & 0x00FFFFFFu)) {
+            fn = k_routines[i].fn;
+            name = k_routines[i].name;
+        }
+    }
+    if (fn == NULL) {
+        unmapped++;
+        return;
+    }
+    memset(&ref, 0, sizeof ref);
+    replay_reference(rom, (uint32_t)rom_size, in, 1000000u, &ref);
+    if (!ref.supported) {
+        unsupported++;
+        return;
+    }
+    memcpy(g_wram, in->wram, sizeof in->wram);
+    g_faults = 0u;
+    fn(in);
+    /* The reference's pushes below the entry A7 are dead after it returns. */
+    const uint32_t dead_lo = ref.stack_low & 0xFFFFu;
+    const uint32_t dead_hi = in->a[7] & 0xFFFFu;
+    uint32_t first = 0x10000u, ndiff = 0u;
+    for (uint32_t i = 0; i < 0x10000u; i++) {
+        if (i >= dead_lo && i < dead_hi) continue;
+        if (g_wram[i] != ref.end.wram[i]) {
+            if (first == 0x10000u) first = i;
+            ndiff++;
+        }
+    }
+    if (ndiff == 0u && ref.write_count == 0u && g_faults == 0u) {
+        passed++;
+        return;
+    }
+    wram_diff += ndiff != 0u;
+    device += ref.write_count != 0u;
+    faults += g_faults != 0u;
+    if (shown++ < 5u) {
+        printf("capture %lu delta %ld %s frame %u: ", capture, delta, name, in->frame);
+        if (ndiff != 0u) {
+            printf("%u work RAM bytes differ, first $FF%04X ref %02X got %02X; ", ndiff,
+                   (unsigned)first, ref.end.wram[first], g_wram[first]);
+        }
+        if (ref.write_count != 0u) printf("reference wrote %u device bytes; ", ref.write_count);
+        if (g_faults != 0u) printf("%lu reads outside CORE_US.PAK, first $%06X; ", g_faults,
+                                   (unsigned)g_fault_addr);
+        printf("\n");
+    }
+}
+
+static uint8_t *read_file(const char *path, size_t *size) {
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        perror(path);
+        exit(2);
+    }
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *buf = malloc((size_t)n + 1u);
+    if (buf == NULL || fread(buf, 1u, (size_t)n, f) != (size_t)n) {
+        fprintf(stderr, "%s: read failed\n", path);
+        exit(2);
+    }
+    fclose(f);
+    *size = (size_t)n;
+    return buf;
+}
+
+int main(int argc, char **argv) {
+    if (argc < 4) {
+        fprintf(stderr, "Usage: %s ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--max N]\n", argv[0]);
+        return 2;
+    }
+    size_t rom_size, pak_size;
+    uint8_t *rom = read_file(argv[1], &rom_size);
+    uint8_t *pak = read_file(argv[2], &pak_size);
+    if (pak_size > SOR_GAME_CORE_PAK_SIZE) {
+        fprintf(stderr, "%s: %zu bytes, more than g_core_pak\n", argv[2], pak_size);
+        return 2;
+    }
+    memcpy(g_core_pak, pak, pak_size);
+    free(pak);
+    if (sat_spak_open(&g_sor2_core, g_core_pak, (uint32_t)pak_size) != SAT_SPAK_OK) {
+        fprintf(stderr, "%s: not a valid SPAK\n", argv[2]);
+        return 2;
+    }
+    FILE *caps = fopen(argv[3], "rb");
+    if (caps == NULL) {
+        perror(argv[3]);
+        return 2;
+    }
+    static replay_state_t in, run;
+    unsigned long max = (unsigned long)-1;
+    long sweep_off = -1, sweep_from = 0, sweep_to = 0, sweep_step = 1;
+    for (int i = 4; i < argc; i++) {
+        if (strcmp(argv[i], "--sweep") == 0 && i + 3 < argc) {
+            sweep_off = strtol(argv[i + 1], NULL, 16);
+            sweep_from = strtol(argv[i + 2], NULL, 10);
+            sweep_to = strtol(argv[i + 3], NULL, 10);
+            i += 3;
+        } else if (strcmp(argv[i], "--step") == 0 && i + 1 < argc) {
+            sweep_step = strtol(argv[++i], NULL, 10);
+            if (sweep_step < 1) sweep_step = 1;
+        } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
+            max = strtoul(argv[++i], NULL, 10);
+        } else {
+            fprintf(stderr, "unknown option %s\n", argv[i]);
+            return 2;
+        }
+    }
+    unsigned long captures = 0u;
+    while (captures < max && fread(&in, sizeof in, 1u, caps) == 1u) {
+        captures++;
+        for (long delta = sweep_from; delta <= sweep_to; delta += sweep_step) {
+            run = in;
+            if (sweep_off >= 0) {
+                const uint32_t at = (in.a[5] + (uint32_t)sweep_off) & 0xFFFFu;
+                const uint16_t v = (uint16_t)((run.wram[at] << 8 | run.wram[at + 1u]) + delta);
+                run.wram[at] = (uint8_t)(v >> 8);
+                run.wram[at + 1u] = (uint8_t)v;
+            }
+            check(rom, rom_size, &run, captures - 1u, delta);
+        }
+    }
+    fclose(caps);
+    free(rom);
+    printf("sor2_parity: %lu captures, %lu replays, %lu pass, %lu work RAM differ, %lu device writes, "
+           "%lu unmapped reads, %lu reference unsupported, %lu not lifted\n",
+           captures, total, passed, wram_diff, device, faults, unsupported, unmapped);
+    return total > 0u && passed == total ? 0 : 1;
+}

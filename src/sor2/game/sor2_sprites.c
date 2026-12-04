@@ -1,0 +1,103 @@
+/*
+ * Sprite building (M2.2b). Refactored from the EXP-0043 seed
+ * (tools/host_ref/sor2_lifted_seed/sor2/sor2_020d0e.c) with its register,
+ * condition code and cycle bookkeeping removed.
+ */
+#include "sor2_game.h"
+
+enum {
+    SPRITE_BUFFER = 0xFFEC80u,    /* 8-byte Mega Drive sprite entries */
+    SPRITE_COUNT = 0xFFFC14u,     /* entries used; the last link number */
+    SPRITE_LIMIT = 0x50u,
+    CAMERAS = 0xFFFC1Au,          /* two cameras, 8 bytes apart: X word, Y word at +4 */
+    SPRITE_BASE_ATTR = 0xFFFC5Eu, /* added to every tile word */
+    SCROLL_Y_OFFSET = 0xFFFC64u,
+};
+
+/* Object fields used here. */
+enum {
+    OBJ_X = 0x02u,
+    OBJ_Y = 0x06u,
+    OBJ_TILE_BASE = 0x0Au,
+    OBJ_FACING = 0x0Fu,      /* bit 0: mirrored */
+    OBJ_SCRIPT = 0x12u,      /* long: animation script */
+    OBJ_FRAME_TIMER = 0x16u,
+    OBJ_FRAME_COUNT = 0x18u,
+    OBJ_FRAME_OFFSET = 0x1Cu, /* word: the current frame's offset in the script */
+    OBJ_FLAGS = 0x1Eu,       /* bit 0 script ended, 2 scrolls with a camera, 3 which
+                                camera, 4 visible, 7 copy the frame's long to +$B4 */
+    OBJ_FRAME_EXTRA = 0xB4u,
+};
+
+/*
+ * @routine $020D0E
+ *
+ * Append the sprites of one object's current animation frame to the sprite
+ * buffer. The script at +$12 holds, at the frame offset + 2, a pointer to
+ * the frame: a word (pieces - 1), a long (copied to +$B4 when flag 7 is
+ * set), then 6-byte pieces: X offset when mirrored, X offset, Y offset
+ * (signed bytes), size byte, tile word. Each piece is placed at the
+ * object's position (+$80, the sprite table origin), moved by a camera when
+ * the object scrolls, dropped when its corner is outside X $60-$1BF or Y
+ * $60-$16F, and appended with the next link number until the buffer holds
+ * $50 sprites.
+ *
+ * On the script's last tick (frame timer and frame count both 1) flag 0 is
+ * set first; an object without flag 4 draws nothing.
+ *
+ * Callers ($020BDC, $022F64 loops) keep the object and loop count in their
+ * own variables; no register the 68000 routine leaves is read after it.
+ */
+void sor2_build_sprites(uint32_t obj) {
+    if (sor2_r16(obj + OBJ_FRAME_TIMER) == 1u && sor2_r16(obj + OBJ_FRAME_COUNT) == 1u) {
+        sor2_w8(obj + OBJ_FLAGS, (uint8_t)(sor2_r8(obj + OBJ_FLAGS) | 0x01u));
+    }
+    const uint8_t flags = sor2_r8(obj + OBJ_FLAGS);
+    if ((flags & 0x10u) == 0u) {
+        return;
+    }
+
+    const uint32_t script = sor2_r32(obj + OBJ_SCRIPT);
+    const int16_t frame_offset = (int16_t)sor2_r16(obj + OBJ_FRAME_OFFSET);
+    const uint32_t frame = sor2_be32(sor2_data(script + (uint32_t)(int32_t)frame_offset + 2u, 4u));
+    const uint32_t pieces = (uint32_t)sor2_be16(sor2_data(frame, 2u)) + 1u; /* DBF: count + 1 */
+    if ((flags & 0x80u) != 0u) {
+        sor2_w32(obj + OBJ_FRAME_EXTRA, sor2_be32(sor2_data(frame + 2u, 4u)));
+    }
+
+    /* Nothing below writes the object, the cameras or the scroll offset, so
+     * they are read once (the 68000 rereads them per piece). */
+    const uint16_t flip = (sor2_r8(obj + OBJ_FACING) & 0x01u) != 0u ? 0x0800u : 0u;
+    const unsigned x_byte = flip != 0u ? 0u : 1u;
+    uint16_t origin_x = (uint16_t)(0x80u + sor2_r16(obj + OBJ_X));
+    uint16_t origin_y = (uint16_t)(0x80u + sor2_r16(obj + OBJ_Y));
+    if ((flags & 0x04u) != 0u) {
+        const uint32_t camera = CAMERAS + (flags & 0x08u);
+        origin_x = (uint16_t)(origin_x + sor2_r16(camera));
+        origin_y = (uint16_t)(origin_y - sor2_r16(SCROLL_Y_OFFSET) - sor2_r16(camera + 4u));
+    }
+    const uint16_t tile_base = sor2_r16(obj + OBJ_TILE_BASE);
+    const uint16_t base_attr = sor2_r16(SPRITE_BASE_ATTR);
+
+    uint16_t count = sor2_r16(SPRITE_COUNT);
+    uint32_t slot = SPRITE_BUFFER + (uint32_t)(int32_t)(int16_t)(uint16_t)(count << 3);
+    for (uint32_t i = 0; i < pieces; i++) {
+        if (count == SPRITE_LIMIT) {
+            return;
+        }
+        const uint8_t *piece = sor2_data(frame + 6u + 6u * i, 6u);
+        const uint16_t x = (uint16_t)(origin_x + (uint16_t)(int16_t)(int8_t)piece[x_byte]);
+        const uint16_t y = (uint16_t)(origin_y + (uint16_t)(int16_t)(int8_t)piece[2]);
+        if (x < 0x60u || x >= 0x1C0u || y < 0x60u || y >= 0x170u) {
+            continue;
+        }
+        count++;
+        sor2_w16(SPRITE_COUNT, count);
+        const uint16_t attr = (uint16_t)((uint16_t)((sor2_be16(piece + 4) + tile_base) ^ flip) + base_attr);
+        sor2_w16(slot, y);
+        sor2_w16(slot + 2u, (uint16_t)(((uint16_t)piece[3] << 8) + count));
+        sor2_w16(slot + 4u, attr);
+        sor2_w16(slot + 6u, x);
+        slot += 8u;
+    }
+}

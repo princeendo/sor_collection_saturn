@@ -1,0 +1,68 @@
+#ifndef SOR2_GAME_H
+#define SOR2_GAME_H
+
+/*
+ * Streets of Rage 2 game logic as native C (master plan §5.1, M2.2b).
+ *
+ * The game keeps its own data structures in g_wram, the Mega Drive's 64 KiB
+ * work RAM at 1:1 offsets (a 68000 address $FFxxxx is g_wram[xxxx]), so
+ * object layouts, tables and counters are the original's and the host
+ * parity tests compare work RAM byte for byte. Cartridge data comes from
+ * CORE_US.PAK through sor2_data(); nothing here holds the cartridge.
+ *
+ * No 68000 state: no registers, no condition codes, no cycle counts. A
+ * routine takes what its callers pass and returns only what they read.
+ * Each lifted routine is tagged "@routine $XXXXXX" with its 68000 entry
+ * (tools/decomp/verify_coverage.py, tools/decomp/sor2_m22b.py).
+ */
+
+#include <stdint.h>
+
+#include "sor_game_mem.h"
+
+/* --- work RAM (big-endian, as the 68000 stores it) --- */
+
+static inline uint8_t sor2_r8(uint32_t addr) { return g_wram[addr & 0xFFFFu]; }
+
+static inline uint16_t sor2_r16(uint32_t addr) {
+    const uint8_t *p = &g_wram[addr & 0xFFFFu];
+    return (uint16_t)((uint16_t)p[0] << 8 | p[1]);
+}
+
+static inline uint32_t sor2_r32(uint32_t addr) {
+    return (uint32_t)sor2_r16(addr) << 16 | sor2_r16(addr + 2u);
+}
+
+static inline void sor2_w8(uint32_t addr, uint8_t v) { g_wram[addr & 0xFFFFu] = v; }
+
+static inline void sor2_w16(uint32_t addr, uint16_t v) {
+    uint8_t *p = &g_wram[addr & 0xFFFFu];
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+
+static inline void sor2_w32(uint32_t addr, uint32_t v) {
+    sor2_w16(addr, (uint16_t)(v >> 16));
+    sor2_w16(addr + 2u, (uint16_t)v);
+}
+
+static inline uint16_t sor2_be16(const uint8_t *p) { return (uint16_t)((uint16_t)p[0] << 8 | p[1]); }
+
+static inline uint32_t sor2_be32(const uint8_t *p) {
+    return (uint32_t)sor2_be16(p) << 16 | sor2_be16(p + 2);
+}
+
+/* --- data at a 68000 address: cartridge (CORE_US.PAK) or work RAM --- */
+
+/* `len` bytes the game reads at `addr`: work RAM for $FF0000 and up, else the
+ * cartridge bytes CORE_US.PAK holds. An address no pack holds is a fault the
+ * port must not hide (rule 2): sor2_data() halts on the diagnostic screen on
+ * the Saturn, and the host tests record it. Never NULL. */
+const uint8_t *sor2_data(uint32_t addr, uint32_t len);
+
+/* --- lifted routines --- */
+
+/* $020D0E: append one object's sprites to the sprite buffer at $FFEC80. */
+void sor2_build_sprites(uint32_t obj);
+
+#endif

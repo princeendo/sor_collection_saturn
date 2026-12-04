@@ -73,3 +73,15 @@ def test_stage1_window_and_tags(tmp_path: Path) -> None:
     for name in ("sor2_020d0e.c", "sor2_natives.c", "sor2_snd.c"):
         (seeds / name).write_text("")
     assert sor2_m22b.seed_entries(seeds) == {0x020D0E}
+
+
+def test_parity_clause_reads_the_report(tmp_path: Path) -> None:
+    assert sor2_m22b.parity_clause(set(), None)["pass"] is None
+    assert sor2_m22b.parity_clause({0x020D0E}, None)["pass"] is False
+    report = tmp_path / "parity.txt"
+    report.write_text("020D0E plain pass: ...\n020D0E mutant [x] rejected\nparity: PASS\n")
+    assert sor2_m22b.parity_clause({0x020D0E}, report)["pass"] is True
+    missing = sor2_m22b.parity_clause({0x020D0E, 0x021F6A}, report)
+    assert missing["pass"] is False and missing["missing"] == ["$021F6A"]
+    report.write_text("020D0E plain pass: ...\nparity: FAIL\n")
+    assert sor2_m22b.parity_clause({0x020D0E}, report)["pass"] is False

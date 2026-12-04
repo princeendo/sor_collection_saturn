@@ -10,7 +10,9 @@
 #    for executed instructions per address (tools/decomp/pc_count.c); and
 #    the mid-game join script (tests/parity/scripts/sor2_p2_join.txt) for
 #    the first tick of each instruction, so the slice holds the join.
-# 3. tools/decomp/sor2_m22b.py gate: the slice's scope, where Stage 1's
+# 3. tests/parity/sor2_parity.sh: host parity of every routine lifted into
+#    src/sor2/game/, with its mutants as the failure case.
+# 4. tools/decomp/sor2_m22b.py gate: the slice's scope, where Stage 1's
 #    per-tick work is, player 2's object at the join tick against the
 #    reference (and the failure case: a reader of port 1 only), and each
 #    gate clause. CANDIDATE, when set, is a Saturn run's 64 KiB work RAM at
@@ -78,5 +80,8 @@ rm -rf "$out/run-s1"
 shasum -a 256 "$rom" "$route" tests/parity/scripts/sor2_p2_join.txt \
     tests/parity/scripts/sor2_p2_idle.txt ${CANDIDATE:+"$CANDIDATE"} \
     | sed "s#  $repo_dir/#  #" > "$out/inputs.sha256"
+# Parity of every lifted routine (its report feeds the parity clause).
+ROM="$rom" tests/parity/sor2_parity.sh "$out/parity" > "$out/parity.out" 2>&1 || true
 "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b gate "$out" "$out" "$out/m22b.json" \
-    --rom "$rom" ${CANDIDATE:+--candidate "$CANDIDATE"} --command "tools/decomp/sor2_m22b.sh $1"
+    --rom "$rom" ${CANDIDATE:+--candidate "$CANDIDATE"} --parity "$out/parity/parity.txt" \
+    --command "tools/decomp/sor2_m22b.sh $1"

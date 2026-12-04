@@ -1,0 +1,130 @@
+#!/bin/sh
+# Host parity of the lifted SoR2 routines in src/sor2/game/ (M2.2b; master
+# plan §5.2 item 4). Needs the cartridge.
+#
+# For every routine tagged "@routine $XXXXXX" in src/sor2/game/:
+#   1. capture calls on the lag-free reference: 512 spread over Stage 1 of the
+#      two-player route (research/m2.2a-routes/2p-ab-brawl.txt, from tick
+#      1623) and 128 on the mid-game join script
+#      (tests/parity/scripts/sor2_p2_join.txt, from tick 2100);
+#   2. replay each capture on the 68000 interpreter and the lifted C
+#      (tests/parity/sor2_parity.c, clang -fsanitize=address,undefined), with
+#      cartridge data from a freshly built CORE_US.PAK;
+#   3. replay again with the routine's sweeps (below), which move the
+#      captured state across paths the route seldom takes.
+# Failure case: each routine's mutants (a copy of its source with one
+# deliberate error) must fail the same replays.
+#
+# Usage: tests/parity/sor2_parity.sh OUT_DIR
+#   ROM  default local/inputs/streets-of-rage-2-usa.md
+# Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
+# "parity: FAIL". Exit 0 only on PASS.
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    printf 'Usage: %s OUT_DIR\n' "$0" >&2
+    exit 2
+fi
+repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+mkdir -p "$1"
+out=$(CDPATH='' cd -- "$1" && pwd)
+rom=${ROM:-"$repo_dir/local/inputs/streets-of-rage-2-usa.md"}
+cd "$repo_dir"
+m=tools/host_ref/mdrt
+game=src/sor2/game
+report="$out/parity.txt"
+: > "$report"
+
+"$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$out/packs" --rom "$rom" --no-jp \
+    --work "$out/pack-work" > "$out/pack.out"
+core="$out/packs/SOR2/CORE_US.PAK"
+clang -std=c11 -Wall -Wextra -Werror -O2 -I$m -DMDRT_TRACE_HOOK $m/replay_capture.c $m/m68k.c \
+    $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c -o "$out/capture"
+
+runner() { # OUT SPRITES_SOURCE [extra clang flags]
+    r_out=$1
+    shift
+    r_src=$1
+    shift
+    # shellcheck disable=SC2046
+    clang -std=c11 -Wall -Wextra -Werror -I$m -Isrc/common -I$game -DREPLAY_NO_MAIN -DREPLAY_NO_AOT \
+        "$@" tests/parity/sor2_parity.c $(ls $game/*.c | grep -v "$game/sor2_sprites.c") "$r_src" \
+        src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c \
+        $m/replay_run.c $m/m68k.c -o "$r_out"
+}
+runner "$out/sor2_parity" $game/sor2_sprites.c -O1 -g -fsanitize=address,undefined \
+    -fno-sanitize-recover=undefined
+
+capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
+    entry=$1 first=$2 every=$3 max=$4 script=$5 file=$6
+    shift 6
+    rm -rf "$out/capture-run"
+    REPLAY_FIRST_FRAME=$first "$out/capture" --capture "$entry:$every:$max:r" "$file" \
+        --no-ppm "$@" --lag-free --timing exact --script "$script" ntsc-u "$rom" \
+        "$out/capture-run" > "$file.out"
+    rm -rf "$out/capture-run"
+    tail -n 1 "$file.out"
+}
+
+# Sweeps per routine: "OFFSET FROM TO [--step N]" on the object (A5) word.
+sweeps() {
+    case $1 in
+    020D0E) printf '%s\n' "2 -160 160" "6 -160 160" "E 0 1" "1E 0 65280 --step 256" ;;
+    esac
+}
+# Mutants per routine: sed expressions on its source file.
+mutants() {
+    case $1 in
+    020D0E) printf '%s\n' 's/0x80u + sor2_r16(obj + OBJ_Y)/0x81u + sor2_r16(obj + OBJ_Y)/' \
+        's/y >= 0x170u/y >= 0x16Fu/' 's/x >= 0x1C0u/x > 0x1C0u/' 's/x < 0x60u/x <= 0x60u/' \
+        's/y < 0x60u/y <= 0x60u/' ;;
+    esac
+}
+
+entries=$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u)
+ok=1
+for e in $entries; do
+    caps="$out/$e.caps"
+    printf '%s route %s\n' "$e" "$(capture "$e" 1623 750 512 research/m2.2a-routes/2p-ab-brawl.txt \
+        "$caps.route" --hold-life)" >> "$report"
+    printf '%s join %s\n' "$e" "$(capture "$e" 2100 20 128 tests/parity/scripts/sor2_p2_join.txt \
+        "$caps.join")" >> "$report"
+    cat "$caps.route" "$caps.join" > "$caps"
+    rm -f "$caps.route" "$caps.join"
+    if "$out/sor2_parity" "$rom" "$core" "$caps" > "$out/$e.plain.txt"; then r=pass; else r=FAIL; ok=0; fi
+    printf '%s plain %s: %s\n' "$e" "$r" "$(tail -n 1 "$out/$e.plain.txt")" >> "$report"
+    sweeps "$e" > "$out/$e.sweeps"
+    while read -r sweep; do
+        # shellcheck disable=SC2086
+        if "$out/sor2_parity" "$rom" "$core" "$caps" --sweep $sweep --max 128 > "$out/$e.sweep.txt"
+        then r=pass; else r=FAIL; ok=0; fi
+        printf '%s sweep [%s] %s: %s\n' "$e" "$sweep" "$r" "$(tail -n 1 "$out/$e.sweep.txt")" >> "$report"
+    done < "$out/$e.sweeps"
+    src=$(grep -l "@routine \$$e" $game/*.c)
+    mutants "$e" > "$out/$e.mutants"
+    while read -r expr; do
+        sed "$expr" "$src" > "$out/mutant.c"
+        if cmp -s "$out/mutant.c" "$src"; then
+            printf '%s mutant [%s] FAIL: the expression changed nothing\n' "$e" "$expr" >> "$report"
+            ok=0
+            continue
+        fi
+        runner "$out/mutant" "$out/mutant.c" -O2
+        caught=0
+        if ! "$out/mutant" "$rom" "$core" "$caps" > /dev/null; then caught=1; fi
+        while read -r sweep; do
+            # shellcheck disable=SC2086
+            if ! "$out/mutant" "$rom" "$core" "$caps" --sweep $sweep --max 128 > /dev/null; then caught=1; fi
+        done < "$out/$e.sweeps"
+        if [ "$caught" = 1 ]; then r="rejected"; else r="NOT REJECTED"; ok=0; fi
+        printf '%s mutant [%s] %s\n' "$e" "$expr" "$r" >> "$report"
+    done < "$out/$e.mutants"
+    rm -f "$caps" "$out/mutant" "$out/mutant.c"
+done
+if [ -z "$entries" ]; then
+    echo "no lifted routines" >> "$report"
+    ok=0
+fi
+if [ "$ok" = 1 ]; then echo "parity: PASS" >> "$report"; else echo "parity: FAIL" >> "$report"; fi
+cat "$report"
+[ "$ok" = 1 ]

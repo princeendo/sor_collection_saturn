@@ -15,7 +15,12 @@ Commands (run by ``tools/decomp/sor2_m22b.sh``):
                                            reference against a candidate's
                                            64 KiB work RAM; without one, the
                                            failure case only
-    sor2_m22b.py gate RUN_DIR WORK OUT.json [--candidate WRAM] [--command C]
+    sor2_m22b.py gate RUN_DIR WORK OUT.json [--candidate WRAM] [--parity FILE]
+                                           [--command C]
+
+``--parity`` is ``tests/parity/sor2_parity.sh``'s report: the parity clause
+passes when it ends "parity: PASS" and has a passing "plain" line for every
+entry tagged ``@routine`` in ``src/sor2/game/``.
 
 ``scope`` reads, from RUN_DIR: ``sor2_manifest.json`` (``callgraph.py``),
 ``2p.first`` and ``2p.ctx`` (``run_mdrt --pc-first`` and ``--frame-extra``
@@ -271,14 +276,38 @@ def scope(run_dir: Path) -> dict:
             "slice": sc, "stage1_work": hot}
 
 
-def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: str) -> dict:
+def parity_clause(lifted: set[int], report: Path | None) -> dict:
+    """The parity clause from tests/parity/sor2_parity.sh's report."""
+    if not lifted:
+        return {"pass": None, "lifted_entries": 0}
+    if report is None or not report.exists():
+        return {"pass": False, "lifted_entries": len(lifted), "why": "no parity report"}
+    lines = report.read_text().splitlines()
+    passing = {int(m.group(1), 16) for line in lines
+               if (m := re.match(r"([0-9A-Fa-f]{6}) plain pass:", line))}
+    missing = sorted(lifted - passing)
+    ok = bool(lines) and lines[-1] == "parity: PASS" and not missing
+    out: dict = {"pass": ok, "lifted_entries": len(lifted), "report": lines}
+    if missing:
+        out["missing"] = [f"${e:06X}" for e in missing]
+    return out
+
+
+def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: str,
+         parity_report: Path | None = None) -> dict:
     sc = scope(run_dir)
     join = p2_join(work, rom, candidate)
     lifted = lifted_entries()
+    routines = json.loads((run_dir / "sor2_manifest.json").read_text())["routines"]
+    first = read_first(run_dir / "2p.first")
+    for pc in read_first(run_dir / "join.first"):
+        first[pc] = 0
+    slice_set = set(slice_scope(routines, first, sc["stage1_ticks"][1])["entry_set"])
     clauses = {
+        "slice_lifted": {"pass": True if slice_set <= lifted else None,
+                         "lifted_in_slice": len(slice_set & lifted), "slice_entries": len(slice_set)},
         "stage1_2p_60fps_stock_2mib": {"pass": None, "why": "no SOR2.BIN slice candidate exists"},
-        "parity_every_lifted_routine": {"pass": None if not lifted else False,
-                                        "lifted_entries": len(lifted)},
+        "parity_every_lifted_routine": parity_clause(lifted, parity_report),
         "frame_timeline_measured": {"pass": None, "why": "needs the slice's renderer on sat_video.c"},
         "p2_object_agrees_at_join_tick": {"pass": join["candidate_agrees"],
                                           "check_sound": join["check_sound"],
@@ -304,6 +333,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("out", type=Path)
     g.add_argument("--candidate", type=Path)
     g.add_argument("--rom", type=Path, default=ROM)
+    g.add_argument("--parity", type=Path)
     g.add_argument("--command", default="")
     args = ap.parse_args(argv)
     if args.cmd == "scope":
@@ -315,7 +345,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         json.dump(r, sys.stdout, indent=1)
         print()
         return 0 if r["check_sound"] and r["failure_case_rejected"] and r["candidate_agrees"] else 1
-    report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command)
+    report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command, args.parity)
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     sc, hot = report["scope"]["slice"], report["scope"]["stage1_work"]
     print(f"slice: {sc['entries']} entries ({sc['game_entries']} game, "
@@ -327,7 +357,7 @@ def main(argv: Sequence[str] | None = None) -> int:
           f"sound driver {hot['sound_driver_share']:.1%}")
     for name, c in report["clauses"].items():
         state = {True: "PASS", False: "FAIL", None: "OPEN"}[c["pass"]]
-        print(f"{name}: {state} {json.dumps({k: v for k, v in c.items() if k != 'pass'})}")
+        print(f"{name}: {state} {json.dumps({k: v for k, v in c.items() if k not in ('pass', 'report')})}")
     print("gate:", "PASS" if report["gate_pass"] else "not passed")
     return 0 if report["gate_pass"] else 1
 
