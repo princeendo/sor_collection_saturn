@@ -311,4 +311,7 @@ void sor2_clear_sprites(void);
 void sor2_clear_hscroll(void);
 void sor2_clear_vscroll(void);
 
+/* $00E21A: the section's object script from record `rec`; returns where it stopped. */
+uint32_t sor2_place_script(uint32_t rec);
+
 #endif
