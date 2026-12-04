@@ -1519,3 +1519,43 @@ recovery, plus the M0.2 switch and Backup RAM flows. A negative build
 whose loop-head copy overruns into the FIFO fails the guard clause.
 Switch time in Mednafen: 22 VBlanks to `SOR2.BIN`, 18–19 back.
 [Record](research/m0.3-dual-mode-audio.md).
+
+## 2026-12-03 M0.3 review: no clause disproved; seam and SFX checks tightened
+
+Two read-only reviewers checked `19956e5` against the M0.3 gate. Reviewer A
+checked memory and resource ownership (link map, pack sizes, address
+arithmetic). Reviewer B checked the audible result: it rebuilt the audio
+image, re-ran the muted `none` flow, and fed the checker synthetic captures
+with planted defects. Neither disproved a clause. Each cited a source line
+or a command with its output.
+
+The review found:
+- The seam check followed §8's wording, so it could pass bad audio. A click
+  4–30 samples from a seam passed, and so did 30 zeroed samples beside it.
+- The stereo SFX check only counted key presses.
+- Some wording claimed more than the evidence. "−56.4 dB, the whole play"
+  came from one 68 ms window. The switch time counts only the staging read
+  and its check.
+- Two `.ADP` and `SFX.PAK` rules were checked only by the packer.
+- Three figures were out of date.
+
+All are fixed:
+- `audio_gate.py` adds a near-seam match against the host decode, and §8
+  now requires it.
+- `audio_gate.py` also scans each play in 100 ms blocks, so every SFX,
+  click or gap appears as an event with its side.
+- `sat_audio.c` checks the loop order and every SFX entry at load.
+
+All images except the bench were rebuilt, and every flow except the bench
+was re-run in Mednafen, muted, with `-ss.cart none` and `extram4`. All
+pass:
+- Near-seam differences are at most 15.6, against 25.2 in the surrounding
+  100 ms.
+- Every 100 ms block that is not an SFX is within 7.0 RMS of the host
+  decode.
+- The 5 keyed SFX are heard, each on one side only. The fifth is the
+  launch press's second tick.
+- The negative head-overrun build still changes 64 bytes and fails.
+
+The event thresholds (50 RMS, 10×) were set after seeing this capture.
+[Record](research/m0.3-dual-mode-audio.md#review-2026-12-03).

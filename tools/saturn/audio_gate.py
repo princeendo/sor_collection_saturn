@@ -6,6 +6,13 @@ a wrap and no step at the seam larger than the largest step in the 100 ms on
 either side. Every seam is checked: each loop end (body -> loop head) and
 each rejoin (loop head -> body).
 
+Two checks go further than §8's wording (M0.3 review): within NEAR output
+samples of a seam, which the timing fits leave out, no sample may differ
+from the aligned host decode by more than twice the largest difference in
+the 100 ms around it (or NEAR_FLOOR); and each play is scanned in 100 ms
+blocks against the host decode, so every sound that is not the stream (an
+SFX, a click, a gap) shows up as an event with the channels it is in.
+
 Model: slots 0/1 play the decoded stream (`adp.playback`) at
 SLOT_STEP = 1,486 / 2,048 stream samples per 44.1 kHz output sample with
 linear interpolation, so capture[n] ~ gain * stream((n - tau) * SLOT_STEP).
@@ -38,6 +45,10 @@ FIT = 3000  # output samples fitted per window
 SEAM_GUARD = 3  # output samples either side of a seam that count as "at" it
 MAX_DTAU = 0.25  # output samples
 SILENCE = 0.4  # seconds of zero output before a play
+NEAR = 50  # output samples either side of a seam that the timing fits leave out
+NEAR_FLOOR = 64  # a difference this small always passes near a seam
+EVENT_RMS = 50  # a 100 ms block whose difference from the host decode is louder is an event
+SIDE_RATIO = 10  # an event is on one side when that channel's difference is 10x the other's
 
 
 def read_wav(path: Path) -> tuple[list[int], list[int]]:
@@ -130,23 +141,70 @@ def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
                 row[name] = "capture ends before the seam"
                 ok = False
                 continue
-            tb, _, rb = best_tau(ref, cap, tau, c - WIN, WIN - 50, 0.6, 0.02)
-            ta, _, ra = best_tau(ref, cap, tau, c + 50, WIN - 50, 0.6, 0.02)
+            tb, gb, rb = best_tau(ref, cap, tau, c - WIN, WIN - NEAR, 0.6, 0.02)
+            ta, ga, ra = best_tau(ref, cap, tau, c + NEAR, WIN - NEAR, 0.6, 0.02)
+            errs = {i: abs(cap[i] - (gb if i < c else ga) * model(ref, i, tb if i < c else ta))
+                    for i in range(c - WIN, c + WIN)}
+            near_err = max(errs[i] for i in range(c - NEAR, c + NEAR + 1))
+            err_around = max(e for i, e in errs.items() if abs(i - c) > NEAR)
             near = [abs(cap[i] - cap[i - 1]) for i in range(c - SEAM_GUARD, c + SEAM_GUARD + 1)]
             around = [abs(cap[i] - cap[i - 1]) for i in range(c - WIN, c - SEAM_GUARD)] + \
                      [abs(cap[i] - cap[i - 1]) for i in range(c + SEAM_GUARD + 1, c + WIN)]
             r = {"tau_before": round(tb - tau, 3), "tau_after": round(ta - tau, 3),
                  "resid_db_before": round(10 * math.log10(rb), 1) if rb > 0 else -999,
                  "resid_db_after": round(10 * math.log10(ra), 1) if ra > 0 else -999,
-                 "step_at_seam": max(near), "max_step_around": max(around)}
+                 "step_at_seam": max(near), "max_step_around": max(around),
+                 "near_err": round(near_err, 1), "max_err_around": round(err_around, 1)}
             r["no_drop_or_repeat"] = abs(ta - tb) < MAX_DTAU and r["resid_db_after"] <= r["resid_db_before"] + 6
             r["no_step"] = r["step_at_seam"] <= r["max_step_around"]
-            ok &= r["no_drop_or_repeat"] and r["no_step"]
+            r["matches_near_seam"] = near_err <= max(2 * err_around, NEAR_FLOOR)
+            ok &= r["no_drop_or_repeat"] and r["no_step"] and r["matches_near_seam"]
             row[name] = r
         row["seamless"] = ok
         out["seams"].append(row)
     out["seamless"] = all(r["seamless"] for r in out["seams"])
+    last = seams[-1][2] if seams else hdr.loop_end
+    end = min(len(cl), len(cr), round(min(t for t, _ in taus.values()) + last / SLOT_STEP) + WIN)
+    out.update(scan_events(cl, cr, left, right, taus, start, end))
     return out
+
+
+def block_rms(ref: Sequence[int], cap: Sequence[int], tau: float, g: float, n0: int) -> float:
+    e = 0.0
+    for i in range(n0, n0 + WIN):
+        p = (i - tau) * SLOT_STEP
+        k = math.floor(p)
+        m = ref[k] + (ref[k + 1] - ref[k]) * (p - k) if 0 <= k and k + 1 < len(ref) else 0.0
+        e += (cap[i] - g * m) ** 2
+    return math.sqrt(e / WIN)
+
+
+def scan_events(cl: Sequence[int], cr: Sequence[int], left: Sequence[int], right: Sequence[int],
+                taus: dict[str, tuple[float, float]], n0: int, n1: int) -> dict:
+    """Every 100 ms block in [n0, n1) whose difference from the host decode
+    is louder than EVENT_RMS, grouped into events, each with the side it is
+    heard on; and the loudest block that is not an event."""
+    events: list[dict] = []
+    quiet_max = 0.0
+    for b in range(n0, n1 - WIN, WIN):
+        lr = block_rms(left, cl, *taus["left"], b)
+        rr = block_rms(right, cr, *taus["right"], b)
+        if max(lr, rr) <= EVENT_RMS:
+            quiet_max = max(quiet_max, lr, rr)
+            continue
+        if events and events[-1]["end"] == b:
+            ev = events[-1]
+            ev["end"] = b + WIN
+            ev["left_rms"] = max(ev["left_rms"], lr)
+            ev["right_rms"] = max(ev["right_rms"], rr)
+        else:
+            events.append({"start": b, "end": b + WIN, "left_rms": lr, "right_rms": rr})
+    for ev in events:
+        lr, rr = ev["left_rms"], ev["right_rms"]
+        ev["side"] = ("left" if lr >= SIDE_RATIO * max(rr, 1.0) else
+                      "right" if rr >= SIDE_RATIO * max(lr, 1.0) else "both")
+        ev["left_rms"], ev["right_rms"] = round(lr, 1), round(rr, 1)
+    return {"scan": [n0, n1], "events": events, "quiet_max_rms": round(quiet_max, 1)}
 
 
 def check(capture: Path, stream: Path, wraps: Sequence[int], search_from: float = 5.0) -> dict:
@@ -188,6 +246,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  {s['kind']:6} {s['index']}: {'SEAMLESS' if s['seamless'] else 'FAIL'}  "
                   f"L {s['left'] if isinstance(s['left'], str) else (s['left']['tau_before'], s['left']['tau_after'], s['left']['step_at_seam'], s['left']['max_step_around'])}  "
                   f"R {s['right'] if isinstance(s['right'], str) else (s['right']['tau_before'], s['right']['tau_after'], s['right']['step_at_seam'], s['right']['max_step_around'])}")
+        for e in p["events"]:
+            print(f"  event {e['start'] / RATE:7.2f}-{e['end'] / RATE:7.2f} s: {e['side']:5} "
+                  f"(L {e['left_rms']}, R {e['right_rms']} RMS)")
+        print(f"  loudest other 100 ms block: {p['quiet_max_rms']} RMS")
     print("AUDIO " + ("PASS" if res["seamless"] else "FAIL"))
     return 0 if res["seamless"] else 1
 

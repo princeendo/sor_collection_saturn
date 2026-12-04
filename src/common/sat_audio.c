@@ -171,7 +171,17 @@ sfx_table_read(void)
     }
     for (uint32_t i = 0; i < count; i++) {
         const uint8_t *const e = buf + 24u + 16u * i;
-        s_sfx_table[i] = (sat_sfx_entry_t){ be32(e), be32(e + 4), be16(e + 8), e[10], e[11], be32(e + 12) };
+        const sat_sfx_entry_t x = { be32(e), be32(e + 4), be16(e + 8), e[10], e[11], be32(e + 12) };
+        /* What sfx_pak.py guarantees, checked again: one slot's LEA holds the
+         * length, and a slot must not read past the bank into the loop head
+         * or the FIFO. */
+        const uint32_t width = (x.flags & SAT_SFX_16BIT) ? 2u : 1u;
+        if (x.samples == 0u || x.samples > 0xFFFFu || x.loop_start >= x.samples ||
+            x.offset > s_sfx_bytes || x.samples * width > s_sfx_bytes - x.offset ||
+            (width == 2u && (x.offset & 1u))) {
+            return false;
+        }
+        s_sfx_table[i] = x;
     }
     s_sfx_count = count;
     return true;
@@ -440,8 +450,9 @@ sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
     a->head_crc = be32(buf + 52);
     if (a->total == 0u || ADP_BODY_SECTOR * ADP_SECTOR + a->total > loc.size ||
         a->head_bytes > SAT_AUDIO_LOOP_HEAD_END - SAT_AUDIO_LOOP_HEAD ||
-        (a->looping && (a->loop_end != a->total || a->rejoin_sector * ADP_SECTOR !=
-            ADP_BODY_SECTOR * ADP_SECTOR + a->loop_start + a->head_bytes))) {
+        (a->looping && (a->loop_end != a->total || a->head_bytes == 0u ||
+            a->loop_start + a->head_bytes >= a->loop_end || /* adp.check_layout */
+            a->rejoin_sector * ADP_SECTOR != ADP_BODY_SECTOR * ADP_SECTOR + a->loop_start + a->head_bytes))) {
         return false;
     }
     const uint8_t *const head = buf + ADP_SECTOR;
@@ -567,7 +578,7 @@ sat_audio_sfx_play(unsigned id, int pan)
     slot_write(slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_EXECUTE)); /* key this slot off */
     slot_write(slot, R_SA, (uint16_t)sa);
     slot_write(slot, R_LSA, (uint16_t)e->loop_start);
-    slot_write(slot, R_LEA, (uint16_t)(e->samples > 0xFFFFu ? 0xFFFFu : e->samples));
+    slot_write(slot, R_LEA, (uint16_t)e->samples); /* <= 0xFFFF: sfx_table_read */
     slot_write(slot, R_EG1, 0x1Fu);
     slot_write(slot, R_EG2, 0x1Fu);
     slot_write(slot, R_TL, TL_DIRECT);

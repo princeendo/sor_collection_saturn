@@ -2,7 +2,7 @@
  "task": "M0.3",
  "date": "2026-12-03",
  "tier": "Saturn emulator (Mednafen 1.32.1, -ss.dbg_cem full, quiet profile, muted); Host for unit tests, the stream render and the host 68000 core",
- "source_commit": "7f77e05 + the SAT_AUDIO_FAULT_HEAD_OVERRUN hook fix (test-only #ifdef; the gate images rebuild byte-identical)",
+ "source_commit": "the M0.3 review commit after 19956e5: sat_audio.c checks the .ADP loop order and every SFX entry at load; audio_gate.py adds the near-seam match and the event scan. Every image except m03-bench was rebuilt and every flow except the bench re-run on it.",
  "inputs": {
   "mednafen": {
    "path": "/opt/homebrew/bin/mednafen",
@@ -168,55 +168,55 @@
   "m03-audio": {
    "sha256": {
     "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
-    "sor-collection.iso": "9fba9fa6698df48272219921f4ea0ae6301946d0a971472c07ee128422609cf9",
+    "sor-collection.iso": "b9841a48fb271aa5321f3029dedfcc6a6ce75a974071ed7367f713e59daea429",
     "cd/1ST_READ.BIN": "7f5e62e034cc37e12a193c0d4de18faf0b2f1d1a6097cdccd4ebf06a5032094e",
     "cd/LAUNCHER.BIN": "7f5e62e034cc37e12a193c0d4de18faf0b2f1d1a6097cdccd4ebf06a5032094e",
-    "cd/MANIFEST.BIN": "01a23822d593e0502d3178d224ccea9b2be837a45cc082da6bcf5a3f0d23615c",
-    "cd/SOR1.BIN": "a32c979fb61f633e65126ed7eff61c792906935711472f737766f470db754f03",
-    "cd/SOR2.BIN": "45af1044fc0d4eb06545a199aca32e072c8acda8755f02d6afe8d73cee772e74",
-    "cd/SOR3.BIN": "c7f9c02cf4924a3fb44d55c8cf9fdccca11d546dce5df425ee6120c098dce8fd",
+    "cd/MANIFEST.BIN": "66aaf3238e9816a54951d7e2fe35f70e9e085cbe52b26bf902d16accb2328659",
+    "cd/SOR1.BIN": "2a4970c8e8158c908daba9c2a62316fe68c2039a0218a17f3fc958f3a9b3002d",
+    "cd/SOR2.BIN": "e1b0b9a4046564fcf9eac50382dcbf2265d8a719e3c013f93c56ca2408cf3466",
+    "cd/SOR3.BIN": "604838b1de2d7431e124762972f07b093651c045c7fed531d29619cb769b2879",
     "satiator/sor-collection.cue": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-    "satiator/sor-collection.bin": "9d6a62f817dae9235c3eebe93bb19eea19e85a4c545746ac86fc39ae9cd1bb0c"
+    "satiator/sor-collection.bin": "25b2511c8993f48186e96d30fd66dc0e8f122bf60cd17905813a0a6a1f9b0f9d"
    },
    "footprint": [
     "LAUNCHER __end=0x0601fa90 bin=41152",
     "SOR1 __end=0x060b3280 bin=51392",
-    "SOR2 __end=0x060b3c30 bin=53440",
+    "SOR2 __end=0x060b3c30 bin=54464",
     "SOR3 __end=0x060b3280 bin=51392"
    ]
   },
   "m03-switch": {
    "sha256": {
     "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
-    "sor-collection.iso": "045f2ebffc33665e3b4a91d91873fd1278fbf8756395e92b03ac3f74d08f3371",
+    "sor-collection.iso": "ff2ec1732d3297e01f230279c90995884b276ff9bc8001d3988424f540195d44",
     "cd/1ST_READ.BIN": "154e4c2eeead1d280a3b2d56a8a50ed78abd64837380742cd440d2f7b367c7c7",
     "cd/LAUNCHER.BIN": "154e4c2eeead1d280a3b2d56a8a50ed78abd64837380742cd440d2f7b367c7c7",
-    "cd/MANIFEST.BIN": "5b37cbfc47d909ad1456d10aab4ec3356a52dc0cec0db43d2a29b1d9b1bbb0c1",
-    "cd/SOR1.BIN": "e86380d7edae061b9e48522762b8e6030aaf5c2c9f24cc48e72903df088a1167",
-    "cd/SOR2.BIN": "ac8d0e2dde455755b764c0b3d443031f11242b064de3721c623ca78684fb9a86",
-    "cd/SOR3.BIN": "1eed736445f8bc8da582b80d713f4174aa4a79e79ff615219cc8d03bd343f4ed",
+    "cd/MANIFEST.BIN": "58c40127fc253c1247c44054d9031b44a5d48a1dc74e9d135151c8975af6cf87",
+    "cd/SOR1.BIN": "1d1dcb62a7f10b38bd5816c237122a80552eee487b4ad4dae58acd34ba8fbf03",
+    "cd/SOR2.BIN": "f6b8ac181f838389dd6deae667dcbfba4ef0b7f38a5e38d4a5a65351cf874d0c",
+    "cd/SOR3.BIN": "c30fb67226f1fc82f50d6485a04691b8d4789325350825426a955be2f20d0452",
     "satiator/sor-collection.cue": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-    "satiator/sor-collection.bin": "125d829abf786958faf5746750a48ce12119e00b6b0b4e3ce41a9c4767a4849e"
+    "satiator/sor-collection.bin": "874b447edd41c6dc13abdf755cd2f8faab02f7ff096187a01da75ff61b7d5ee6"
    },
    "footprint": [
     "LAUNCHER __end=0x0601fa90 bin=41152",
     "SOR1 __end=0x060b3280 bin=51392",
-    "SOR2 __end=0x060b3c30 bin=53440",
+    "SOR2 __end=0x060b3c30 bin=54464",
     "SOR3 __end=0x060b3280 bin=51392"
    ]
   },
   "m03-fault": {
    "sha256": {
     "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
-    "sor-collection.iso": "6a8348b78dda43348a6912bbb67404acb2aae3ee161c79cfc9bb1434f6614deb",
+    "sor-collection.iso": "69c2962c2d513c928aeaf08e958b3168861329cb5bc116b25a706952bba03825",
     "cd/1ST_READ.BIN": "31f371b290adfd777f9b5f69cf9f1e2dbab565424fefd84d9e79a9b7e19aa16c",
     "cd/LAUNCHER.BIN": "31f371b290adfd777f9b5f69cf9f1e2dbab565424fefd84d9e79a9b7e19aa16c",
-    "cd/MANIFEST.BIN": "663f98b6e1a56263a28b879e3f661f1f327cc8d553b484e19affedc6bdf7d380",
-    "cd/SOR1.BIN": "dc11f9c28210e99c21aae7c8e486be9c447d51be4786121d2c94a08a488bdc99",
-    "cd/SOR2.BIN": "394cf7b03501b9e37a9dc483130c3d389199c8a7a9df9e02bf9347fb839cad6f",
-    "cd/SOR3.BIN": "3a597e060dd9e63ecca9538b67af5b89b16a2e213f9f8b1caadb52f8b0846189",
+    "cd/MANIFEST.BIN": "c86513fd95f66685047c54ae83e1cc918af631d7ea8e98558ee190e5bae206cf",
+    "cd/SOR1.BIN": "2b7335b865369541bff2a0e02e63be1744c379d4792d14dfe951a1e04d8a0207",
+    "cd/SOR2.BIN": "fbe2dc2ed055ef68a09a5015c007f555cd3e60ed34eebe0f46abf94a6ee75749",
+    "cd/SOR3.BIN": "6c2739303493df04c7e528934d0bf0e8c6c2bc85772728382809289435835af9",
     "satiator/sor-collection.cue": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-    "satiator/sor-collection.bin": "c5fcf7fbee259b9ec50b4858b8fba099aac670ffc5749ae497412e6cf64544d7"
+    "satiator/sor-collection.bin": "d10d4c72f77afcd2b4d56828c48ec9c5aa6cfa441833a0dffcb5c199b0fa8e6a"
    },
    "footprint": [
     "LAUNCHER __end=0x0601fa90 bin=41152",
@@ -228,55 +228,55 @@
   "m03-seed-foreign": {
    "sha256": {
     "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
-    "sor-collection.iso": "4ed67d5cea1bc0783837938ccc9ec798a3d304ad1181e204b6af84b0a32a5868",
+    "sor-collection.iso": "a9d0c466c18179d46daef2eb154d1a005a253aa75b2c83d8bdcdad560d2cae62",
     "cd/1ST_READ.BIN": "bd5d6d80750e98c90a94364e626b3c3b87429cae257a4177d47edd1598b45e4c",
     "cd/LAUNCHER.BIN": "bd5d6d80750e98c90a94364e626b3c3b87429cae257a4177d47edd1598b45e4c",
-    "cd/MANIFEST.BIN": "44c3b3935abb08e1463e85818681e3c7dfb42df90fc4b0a5c128f48372f45ca4",
-    "cd/SOR1.BIN": "36a97b84d871bb924fba36331b45dd43ae2efb965ac66a5aad185d8d25e75888",
-    "cd/SOR2.BIN": "a98575eebf360739b536978a517af03b7fde452ba2fee68c9460c049589bce59",
-    "cd/SOR3.BIN": "bdaaa8212065a6a8fc779edcc37aa58404167d3b34854efa3ee5002500a8219a",
+    "cd/MANIFEST.BIN": "c223b2b4c9f3060cfe59341f92eee2115c697bde449c34330e139ffc1bb2b71d",
+    "cd/SOR1.BIN": "f8f60bd2e2e922e81f84b1fb43e519d65557875a0e2233e52ed3847520aca973",
+    "cd/SOR2.BIN": "2863994deeca1a3ecbf057e18994eb758a4056806da11e6dde0dae6d8593895b",
+    "cd/SOR3.BIN": "bc33d4cc96691e974b8fcecfebf764159aee4a3246faedca63a6a381805a6c2b",
     "satiator/sor-collection.cue": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-    "satiator/sor-collection.bin": "2dc9a176c4d5b1a57eeeb03a7e64ffc517b31717b8e50dfb8d70c4af3b671e5d"
+    "satiator/sor-collection.bin": "591bf9af0bdbffb65f6503c35c818c53b794cff57cf54ef4700bb7706fe799e4"
    },
    "footprint": [
     "LAUNCHER __end=0x0601ec50 bin=36032",
     "SOR1 __end=0x060b3280 bin=51392",
-    "SOR2 __end=0x060b3c30 bin=53440",
+    "SOR2 __end=0x060b3c30 bin=54464",
     "SOR3 __end=0x060b3280 bin=51392"
    ]
   },
   "m03-seed-full": {
    "sha256": {
     "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
-    "sor-collection.iso": "394614661f9743eacb67f64f8ca8a8c442652e90b5994c51fbf497bc2dba450a",
+    "sor-collection.iso": "2e41a6e08221453b4235a57912d13e9657aa333183754bee29a429bfddc4e672",
     "cd/1ST_READ.BIN": "af8dfb1defd0f007eead5ea5f0ed024156b0e2543b440d0f27bc659a65d85795",
     "cd/LAUNCHER.BIN": "af8dfb1defd0f007eead5ea5f0ed024156b0e2543b440d0f27bc659a65d85795",
-    "cd/MANIFEST.BIN": "4f959ae46136fb6628254dd24107f47b835af4f2d9d13d788573e9aee78c1996",
-    "cd/SOR1.BIN": "36a97b84d871bb924fba36331b45dd43ae2efb965ac66a5aad185d8d25e75888",
-    "cd/SOR2.BIN": "a98575eebf360739b536978a517af03b7fde452ba2fee68c9460c049589bce59",
-    "cd/SOR3.BIN": "bdaaa8212065a6a8fc779edcc37aa58404167d3b34854efa3ee5002500a8219a",
+    "cd/MANIFEST.BIN": "57427228231bf50e82826b9e09cf200d2d6fd389a1cc35e1e8c202623877b894",
+    "cd/SOR1.BIN": "f8f60bd2e2e922e81f84b1fb43e519d65557875a0e2233e52ed3847520aca973",
+    "cd/SOR2.BIN": "2863994deeca1a3ecbf057e18994eb758a4056806da11e6dde0dae6d8593895b",
+    "cd/SOR3.BIN": "bc33d4cc96691e974b8fcecfebf764159aee4a3246faedca63a6a381805a6c2b",
     "satiator/sor-collection.cue": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-    "satiator/sor-collection.bin": "abca871e969884983cc3ba033fea19970db3029d8c7509f4653657c47a322204"
+    "satiator/sor-collection.bin": "8dc22c2b52385d233e705d46a332809d21153f1d02706e60d85e0ea973eb4562"
    },
    "footprint": [
     "LAUNCHER __end=0x0601ec50 bin=36032",
     "SOR1 __end=0x060b3280 bin=51392",
-    "SOR2 __end=0x060b3c30 bin=53440",
+    "SOR2 __end=0x060b3c30 bin=54464",
     "SOR3 __end=0x060b3280 bin=51392"
    ]
   },
   "m03-bup": {
    "sha256": {
     "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
-    "sor-collection.iso": "5c1111e83a3680e373a05a2316f4e5ae0a35dc70c8902a6697b367dfa661688b",
+    "sor-collection.iso": "f1342d8b9c1e2dd82f54c029edc58e55eda3618508d2e237a84fad8535a266c0",
     "cd/1ST_READ.BIN": "c756780740c3f8f68e5f7cd2418aa401474ca51f635bc328a297676fc036f079",
     "cd/LAUNCHER.BIN": "c756780740c3f8f68e5f7cd2418aa401474ca51f635bc328a297676fc036f079",
-    "cd/MANIFEST.BIN": "59e1123c70568048d174affa491e67c2731c8c5cf2e47b26a58efd4d150a9aff",
-    "cd/SOR1.BIN": "26820462abf0be32590e2da176ca271d0a3a616e155f632c7cf3e8a5e315b579",
-    "cd/SOR2.BIN": "f4feebed00f473f088d882b6673988e33ca5335ed1dd6f544006bcf9f57c3f1a",
-    "cd/SOR3.BIN": "00e951b30902db19ce3d15e226eeb271ec415b5bdd384d720c8cb4fa116b2c3d",
+    "cd/MANIFEST.BIN": "fce44df4cb4337bf0a0d750f39dab1cbc32b983b942af5adff0ba33937a4258a",
+    "cd/SOR1.BIN": "ffc246c2174519025cd39f27f8b1e006da595ceb3b09cc71ccc2d734bc5ba195",
+    "cd/SOR2.BIN": "91dd1abf4e6bafc1613cefaf6588ba7d79306bc4faa956f9214b969029b3745e",
+    "cd/SOR3.BIN": "1c14c8fab8d5ae79768b1a740dc816e66e7bef8332f858bfdb0de1a75fe0d6b7",
     "satiator/sor-collection.cue": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-    "satiator/sor-collection.bin": "d5adc91ff769c9744eeebe5fe18d12c74d3f422ab89735f15b8b2de744e570c7"
+    "satiator/sor-collection.bin": "464e6af8a5e065d4abf88d0d062dff16c370c6cc866c8b64d473d3c714f4a847"
    },
    "footprint": [
     "LAUNCHER __end=0x0601fa90 bin=41152",
@@ -288,15 +288,15 @@
   "m03-headfault": {
    "sha256": {
     "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
-    "sor-collection.iso": "81b082da0e4c2e6499a4a579d75885f682f0869f7d99c514d8a6ded6a5c60c01",
+    "sor-collection.iso": "7a9e8a28fcc6d02639423f242be1643ab011eccc9f1de04034f74d4d78a6a0ae",
     "cd/1ST_READ.BIN": "de0582c42ea8a45164be5857a1f81cd85449d88a09f5036bdddfd16b6c272ba1",
     "cd/LAUNCHER.BIN": "de0582c42ea8a45164be5857a1f81cd85449d88a09f5036bdddfd16b6c272ba1",
-    "cd/MANIFEST.BIN": "5b43f43e7e333ba4f995d9efc43e5e71ebb2987d2b79275dd95bc905c900f29d",
-    "cd/SOR1.BIN": "9601146dd358d90849110263e7b43f7b16cda76903042b270bcd4e2c977919d7",
-    "cd/SOR2.BIN": "e271a026a5d50a252dc3081aef85a63c304097d00b65c9e4d94d4cb5dbeeb4bf",
-    "cd/SOR3.BIN": "80a11a1a1528b9706f6ed2b8ea7881b19cda936b7cf8d80012dd8a13e9c4d56d",
+    "cd/MANIFEST.BIN": "dc32efb6fe552cc97eae2cc870ae7d8b79ed0ddfc32bc4f8770962f153efbbd0",
+    "cd/SOR1.BIN": "74100e67c007100b6fb50b2a2b47eeb2e2f246de4b32e21763c8fd484353f403",
+    "cd/SOR2.BIN": "32be0d22a65b44beb1e3bc70ee6457be813429f437d40ec37c608ef08693e5ac",
+    "cd/SOR3.BIN": "58881470072d37bdf79bab0aef35a1fff9efef864b3964ee765c4a20b8ae58fc",
     "satiator/sor-collection.cue": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-    "satiator/sor-collection.bin": "46b38b73915cbdd2bb547313b3d416c83d8b236999c6e0f2991318265c945de9"
+    "satiator/sor-collection.bin": "83fa1fcf44d87d0c4fcbbd04e58364cf0ce55e39973a53b096791340bec28d62"
    },
    "footprint": [
     "LAUNCHER __end=0x0601fa90 bin=41152",
@@ -331,7 +331,7 @@
    "build": "m03-audio",
    "flow": "audio",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 -sound.rate 44100 -soundrecord local/m03/audio-none.se4_3ski/capture.wav build/m03-audio.yAUz5G/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 -sound.rate 44100 -soundrecord /Users/colinwhite/workspace/personal/sor_collection_saturn/local/m03r/audio-none.c4p54sh_/capture.wav build/m03-audio.3HXFtl/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -446,7 +446,7 @@
     "PASS  three wraps before the toggle, one after  (before 3, after 1, total 4)",
     "PASS  no FIFO starve, no late ring write, no CD error  (starves 0, late 0, cd errors 0, least lead 454 samples, least FIFO 34816 B)",
     "PASS  Streamed -> Synthesized -> Streamed with the handshake each time  (toggles 2, fails 0, tries max 1, synth 1)",
-    "PASS  stereo SFX keyed (left and right)  (5)",
+    "PASS  SFX keyed (A left, B right)  (5)",
     "PASS  switch time recorded, both directions  (to game 22 VBlanks, to launcher 18)",
     "PASS  play 1 wrap 1 seamless  (L dtau +0.00 step 556/2318; R dtau +0.00 step 556/2318)",
     "PASS  play 1 rejoin 1 seamless  (L dtau +0.00 step 780/1895; R dtau +0.00 step 780/1895)",
@@ -454,14 +454,16 @@
     "PASS  play 1 rejoin 2 seamless  (L dtau +0.00 step 806/1894; R dtau +0.00 step 806/1894)",
     "PASS  play 1 wrap 3 seamless  (L dtau +0.00 step 465/2080; R dtau +0.00 step 465/2080)",
     "PASS  play 1 rejoin 3 seamless  (L dtau +0.00 step 807/1983; R dtau +0.00 step 807/1983)",
-    "PASS  play 1 matches the host decode  (residual L -56.4 dB, R -56.4 dB, gain 0.8437)",
+    "PASS  play 1 matches the host decode (fit window)  (residual L -56.4 dB, R -56.4 dB, gain 0.8437)",
     "PASS  play 2 wrap 1 seamless  (L dtau +0.00 step 524/2135; R dtau +0.00 step 524/2135)",
     "PASS  play 2 rejoin 1 seamless  (L dtau +0.00 step 763/1940; R dtau +0.00 step 763/1940)",
-    "PASS  play 2 matches the host decode  (residual L -56.2 dB, R -56.2 dB, gain 0.8437)",
+    "PASS  play 2 matches the host decode (fit window)  (residual L -56.2 dB, R -56.2 dB, gain 0.8437)",
+    "PASS  capture: SFX heard left and right, nothing else differs from the host decode  (events left 3, right 2, both 0 (keyed 5); loudest other 100 ms block 7.0 RMS)",
     "GATE PASS"
    ],
    "audio": {
-    "seamless": true,
+    "capture": "capture.wav (deleted after the check)",
+    "stream": "build/m03-audio.3HXFtl/cd/AUDIO/S2_13.ADP",
     "plays": [
      {
       "start": 682752,
@@ -477,8 +479,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 556,
          "max_step_around": 2318,
+         "near_err": 9.3,
+         "max_err_around": 25.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -487,8 +492,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 556,
          "max_step_around": 2318,
+         "near_err": 9.3,
+         "max_err_around": 25.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -503,8 +511,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 780,
          "max_step_around": 1895,
+         "near_err": 12.3,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -513,8 +524,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 780,
          "max_step_around": 1895,
+         "near_err": 12.3,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -529,8 +543,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 555,
          "max_step_around": 2318,
+         "near_err": 10.7,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -539,8 +556,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 555,
          "max_step_around": 2318,
+         "near_err": 10.7,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -555,8 +575,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 806,
          "max_step_around": 1894,
+         "near_err": 14.0,
+         "max_err_around": 20.8,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -565,8 +588,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 806,
          "max_step_around": 1894,
+         "near_err": 14.0,
+         "max_err_around": 20.8,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -581,8 +607,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 465,
          "max_step_around": 2080,
+         "near_err": 11.4,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -591,8 +620,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 465,
          "max_step_around": 2080,
+         "near_err": 11.4,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -607,8 +639,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 807,
          "max_step_around": 1983,
+         "near_err": 15.6,
+         "max_err_around": 19.4,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -617,8 +652,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 807,
          "max_step_around": 1983,
+         "near_err": 15.6,
+         "max_err_around": 19.4,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        }
@@ -629,7 +667,49 @@
       "right_tau": 682752.3,
       "right_gain": 0.8437435717328674,
       "right_resid_db": -56.365867741287126,
-      "seamless": true
+      "seamless": true,
+      "scan": [
+       682752,
+       6009936
+      ],
+      "events": [
+       {
+        "start": 682752,
+        "end": 700392,
+        "left_rms": 8997.3,
+        "right_rms": 4.4,
+        "side": "left"
+       },
+       {
+        "start": 1789662,
+        "end": 1807302,
+        "left_rms": 9128.3,
+        "right_rms": 3.7,
+        "side": "left"
+       },
+       {
+        "start": 1833762,
+        "end": 1860222,
+        "left_rms": 4.5,
+        "right_rms": 7637.5,
+        "side": "right"
+       },
+       {
+        "start": 4003482,
+        "end": 4021122,
+        "left_rms": 8981.8,
+        "right_rms": 4.5,
+        "side": "left"
+       },
+       {
+        "start": 5551392,
+        "end": 5577852,
+        "left_rms": 4.6,
+        "right_rms": 7930.2,
+        "side": "right"
+       }
+      ],
+      "quiet_max_rms": 7.0
      },
      {
       "start": 6396142,
@@ -645,8 +725,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 524,
          "max_step_around": 2135,
+         "near_err": 9.7,
+         "max_err_around": 22.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -655,8 +738,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 524,
          "max_step_around": 2135,
+         "near_err": 9.7,
+         "max_err_around": 22.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -671,8 +757,11 @@
          "resid_db_after": -58.6,
          "step_at_seam": 763,
          "max_step_around": 1940,
+         "near_err": 14.1,
+         "max_err_around": 19.0,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -681,8 +770,11 @@
          "resid_db_after": -58.6,
          "step_at_seam": 763,
          "max_step_around": 1940,
+         "near_err": 14.1,
+         "max_err_around": 19.0,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        }
@@ -693,16 +785,23 @@
       "right_tau": 6396142.96,
       "right_gain": 0.843738832815651,
       "right_resid_db": -56.19034809982871,
-      "seamless": true
+      "seamless": true,
+      "scan": [
+       6396142,
+       9085553
+      ],
+      "events": [],
+      "quiet_max_rms": 6.9
      }
-    ]
+    ],
+    "seamless": true
    }
   },
   "audio-extram4": {
    "build": "m03-audio",
    "flow": "audio",
    "cart": "extram4",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart extram4 -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 -sound.rate 44100 -soundrecord local/m03/audio-extram4.6xz93jho/capture.wav build/m03-audio.yAUz5G/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart extram4 -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 -sound.rate 44100 -soundrecord /Users/colinwhite/workspace/personal/sor_collection_saturn/local/m03r/audio-extram4.9oxpp8hv/capture.wav build/m03-audio.3HXFtl/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -817,7 +916,7 @@
     "PASS  three wraps before the toggle, one after  (before 3, after 1, total 4)",
     "PASS  no FIFO starve, no late ring write, no CD error  (starves 0, late 0, cd errors 0, least lead 454 samples, least FIFO 34816 B)",
     "PASS  Streamed -> Synthesized -> Streamed with the handshake each time  (toggles 2, fails 0, tries max 1, synth 1)",
-    "PASS  stereo SFX keyed (left and right)  (5)",
+    "PASS  SFX keyed (A left, B right)  (5)",
     "PASS  switch time recorded, both directions  (to game 22 VBlanks, to launcher 18)",
     "PASS  play 1 wrap 1 seamless  (L dtau +0.00 step 556/2318; R dtau +0.00 step 556/2318)",
     "PASS  play 1 rejoin 1 seamless  (L dtau +0.00 step 780/1895; R dtau +0.00 step 780/1895)",
@@ -825,17 +924,19 @@
     "PASS  play 1 rejoin 2 seamless  (L dtau +0.00 step 806/1894; R dtau +0.00 step 806/1894)",
     "PASS  play 1 wrap 3 seamless  (L dtau +0.00 step 465/2080; R dtau +0.00 step 465/2080)",
     "PASS  play 1 rejoin 3 seamless  (L dtau +0.00 step 807/1983; R dtau +0.00 step 807/1983)",
-    "PASS  play 1 matches the host decode  (residual L -56.4 dB, R -56.4 dB, gain 0.8437)",
+    "PASS  play 1 matches the host decode (fit window)  (residual L -56.4 dB, R -56.4 dB, gain 0.8437)",
     "PASS  play 2 wrap 1 seamless  (L dtau +0.00 step 524/2135; R dtau +0.00 step 524/2135)",
     "PASS  play 2 rejoin 1 seamless  (L dtau +0.00 step 763/1940; R dtau +0.00 step 763/1940)",
-    "PASS  play 2 matches the host decode  (residual L -56.2 dB, R -56.2 dB, gain 0.8437)",
+    "PASS  play 2 matches the host decode (fit window)  (residual L -56.2 dB, R -56.2 dB, gain 0.8437)",
+    "PASS  capture: SFX heard left and right, nothing else differs from the host decode  (events left 3, right 2, both 0 (keyed 5); loudest other 100 ms block 7.0 RMS)",
     "GATE PASS"
    ],
    "audio": {
-    "seamless": true,
+    "capture": "capture.wav (deleted after the check)",
+    "stream": "build/m03-audio.3HXFtl/cd/AUDIO/S2_13.ADP",
     "plays": [
      {
-      "start": 682753,
+      "start": 682752,
       "seams": [
        {
         "kind": "wrap",
@@ -848,8 +949,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 556,
          "max_step_around": 2318,
+         "near_err": 9.3,
+         "max_err_around": 25.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -858,8 +962,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 556,
          "max_step_around": 2318,
+         "near_err": 9.3,
+         "max_err_around": 25.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -874,8 +981,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 780,
          "max_step_around": 1895,
+         "near_err": 12.3,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -884,8 +994,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 780,
          "max_step_around": 1895,
+         "near_err": 12.3,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -900,8 +1013,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 555,
          "max_step_around": 2318,
+         "near_err": 10.7,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -910,8 +1026,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 555,
          "max_step_around": 2318,
+         "near_err": 10.7,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -926,8 +1045,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 806,
          "max_step_around": 1894,
+         "near_err": 14.0,
+         "max_err_around": 20.8,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -936,8 +1058,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 806,
          "max_step_around": 1894,
+         "near_err": 14.0,
+         "max_err_around": 20.8,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -952,8 +1077,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 465,
          "max_step_around": 2080,
+         "near_err": 11.4,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -962,8 +1090,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 465,
          "max_step_around": 2080,
+         "near_err": 11.4,
+         "max_err_around": 21.3,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -978,8 +1109,11 @@
          "resid_db_after": -58.7,
          "step_at_seam": 807,
          "max_step_around": 1983,
+         "near_err": 15.6,
+         "max_err_around": 19.4,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -988,19 +1122,64 @@
          "resid_db_after": -58.7,
          "step_at_seam": 807,
          "max_step_around": 1983,
+         "near_err": 15.6,
+         "max_err_around": 19.4,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        }
       ],
-      "left_tau": 682753.3,
+      "left_tau": 682752.3,
       "left_gain": 0.8437435717328674,
       "left_resid_db": -56.365867741287126,
-      "right_tau": 682753.3,
+      "right_tau": 682752.3,
       "right_gain": 0.8437435717328674,
       "right_resid_db": -56.365867741287126,
-      "seamless": true
+      "seamless": true,
+      "scan": [
+       682752,
+       6009936
+      ],
+      "events": [
+       {
+        "start": 682752,
+        "end": 700392,
+        "left_rms": 8997.3,
+        "right_rms": 4.4,
+        "side": "left"
+       },
+       {
+        "start": 1789662,
+        "end": 1807302,
+        "left_rms": 9128.3,
+        "right_rms": 3.7,
+        "side": "left"
+       },
+       {
+        "start": 1833762,
+        "end": 1860222,
+        "left_rms": 4.5,
+        "right_rms": 7637.5,
+        "side": "right"
+       },
+       {
+        "start": 4003482,
+        "end": 4021122,
+        "left_rms": 8981.8,
+        "right_rms": 4.5,
+        "side": "left"
+       },
+       {
+        "start": 5551392,
+        "end": 5577852,
+        "left_rms": 4.6,
+        "right_rms": 7930.2,
+        "side": "right"
+       }
+      ],
+      "quiet_max_rms": 7.0
      },
      {
       "start": 6396142,
@@ -1016,8 +1195,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 524,
          "max_step_around": 2135,
+         "near_err": 9.7,
+         "max_err_around": 22.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -1026,8 +1208,11 @@
          "resid_db_after": -57.0,
          "step_at_seam": 524,
          "max_step_around": 2135,
+         "near_err": 9.7,
+         "max_err_around": 22.2,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        },
@@ -1042,8 +1227,11 @@
          "resid_db_after": -58.6,
          "step_at_seam": 763,
          "max_step_around": 1940,
+         "near_err": 14.1,
+         "max_err_around": 19.0,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "right": {
          "tau_before": 0.0,
@@ -1052,8 +1240,11 @@
          "resid_db_after": -58.6,
          "step_at_seam": 763,
          "max_step_around": 1940,
+         "near_err": 14.1,
+         "max_err_around": 19.0,
          "no_drop_or_repeat": true,
-         "no_step": true
+         "no_step": true,
+         "matches_near_seam": true
         },
         "seamless": true
        }
@@ -1064,16 +1255,23 @@
       "right_tau": 6396142.96,
       "right_gain": 0.843738832815651,
       "right_resid_db": -56.19034809982871,
-      "seamless": true
+      "seamless": true,
+      "scan": [
+       6396142,
+       9085553
+      ],
+      "events": [],
+      "quiet_max_rms": 6.9
      }
-    ]
+    ],
+    "seamless": true
    }
   },
   "switch-none": {
    "build": "m03-switch",
    "flow": "switch",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-switch.5jeg6W/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-switch.BbAzrh/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1191,7 +1389,7 @@
    "build": "m03-switch",
    "flow": "switch",
    "cart": "extram4",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart extram4 -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-switch.5jeg6W/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart extram4 -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-switch.BbAzrh/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1309,7 +1507,7 @@
    "build": "m03-fault",
    "flow": "fault",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-fault.HK5dtE/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-fault.LCWvhr/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1426,7 +1624,7 @@
    "build": "m03-seed-foreign",
    "flow": "none",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-seed-foreign.0RYYU1/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-seed-foreign.aOQPOq/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1525,7 +1723,7 @@
    "build": "m03-seed-full",
    "flow": "none",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-seed-full.q4cjaM/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-seed-full.IZg7pm/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1624,7 +1822,7 @@
    "build": "m03-bup",
    "flow": "bup-foreign",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-bup.OE1buF/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-bup.T7fAyQ/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1738,7 +1936,7 @@
    "build": "m03-bup",
    "flow": "bup-full",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-bup.OE1buF/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-bup.T7fAyQ/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1858,7 +2056,7 @@
    "build": "m03-headfault",
    "flow": "audio (negative)",
    "cart": "none",
-   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-headfault.G3jNWA/satiator/sor-collection.cue",
+   "command": "/opt/homebrew/bin/mednafen -ss.dbg_cem full -ss.cart none -autosave 1 -filesys.fname_sav %f.%x -force_module ss -sound 1 -sound.volume 0 -ss.region_autodetect 0 -ss.region_default na -video.glvsync 0 -video.blit_timesync 0 build/m03-headfault.Hi6EMs/satiator/sor-collection.cue",
    "diag": {
     "magic": 1397376071,
     "version": 1,
@@ -1973,7 +2171,7 @@
     "FAIL  three wraps before the toggle, one after  (before 0, after 0, total 0)",
     "PASS  no FIFO starve, no late ring write, no CD error  (starves 0, late 0, cd errors 0, least lead 512 samples, least FIFO 41234 B)",
     "FAIL  Streamed -> Synthesized -> Streamed with the handshake each time  (toggles 0, fails 0, tries max 0, synth 0)",
-    "FAIL  stereo SFX keyed (left and right)  (1)",
+    "FAIL  SFX keyed (A left, B right)  (1)",
     "PASS  switch time recorded, both directions  (to game 22 VBlanks, to launcher 18)",
     "FAIL  capture seamless across the wraps  (no capture.wav or stream)",
     "GATE FAIL"
@@ -2177,5 +2375,11 @@
     "audio_frames": 0
    }
   }
+ },
+ "review": {
+  "date": "2026-12-03",
+  "reviewers": "two read-only agents (memory and resource ownership; user-visible result)",
+  "disproved": [],
+  "bench_not_rerun": "m03-bench images and runs are from 7f77e05 + the hook fix; the 68EC000 program is unchanged"
  }
 }

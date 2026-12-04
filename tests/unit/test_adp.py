@@ -148,6 +148,48 @@ def test_audio_gate_finds_a_dropped_sample() -> None:
     assert not bad["seams"][0]["seamless"] and not bad["seams"][0]["left"]["no_drop_or_repeat"]
 
 
+def _seam_case() -> tuple[bytes, adp.AdpHeader, list[int], list[int], float, int]:
+    loop_start, loop_len = 2000, 40_000
+    left, right = periodic(loop_start, loop_len, 32_768)
+    end = loop_start + loop_len
+    hb = adp.loop_head_bytes(loop_start)
+    blob, hdr = adp.build(left[:end], right[:end], adp.RATE, (loop_start, end),
+                          (left[end:end + hb], right[end:end + hb]))
+    pl, pr = adp.playback(blob, 1)
+    tau = 3000.4
+    n = int(tau + len(pl) / audio_gate.SLOT_STEP) + audio_gate.WIN + 200
+    return blob, hdr, _capture(pl, tau, n, None), _capture(pr, tau, n, None), tau, n
+
+
+@pytest.mark.parametrize("defect", ["click+10", "click+30", "zero30"])
+def test_audio_gate_finds_damage_beside_the_seam(defect: str) -> None:
+    """§8's step rule looks only at the samples at the seam; a click or gap a
+    few samples away must still fail (M0.3 review)."""
+    blob, hdr, cl, cr, tau, _ = _seam_case()
+    c = round(tau + hdr.loop_end / audio_gate.SLOT_STEP)
+    if defect.startswith("click"):
+        cl[c + int(defect[6:])] += 12000
+    else:
+        cl[c + 5:c + 35] = [0] * 30
+    res = audio_gate.check_play(cl, cr, blob, 3000, 1)
+    wrap = res["seams"][0]
+    assert not wrap["seamless"] and not wrap["left"]["matches_near_seam"], wrap
+    assert wrap["right"]["matches_near_seam"]
+
+
+def test_audio_gate_hears_sfx_on_their_side() -> None:
+    blob, hdr, cl, cr, tau, _ = _seam_case()
+    assert audio_gate.check_play(cl, cr, blob, 3000, 1)["events"] == []
+    at = 8000
+    for i in range(4000):
+        cl[at + i] += int(3000 * math.sin(i / 7))  # left only
+        cr[at + 20_000 + i] += int(3000 * math.sin(i / 5))  # right only
+        cl[at + 40_000 + i] += 3000  # both
+        cr[at + 40_000 + i] -= 3000
+    events = audio_gate.check_play(cl, cr, blob, 3000, 1)["events"]
+    assert [e["side"] for e in events] == ["left", "right", "both"], events
+
+
 def test_packed_tables_parse() -> None:
     table = render_bgm_streams.TABLES.read_text()
     import json

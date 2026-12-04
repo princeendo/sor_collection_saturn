@@ -359,7 +359,7 @@ def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir
          and d["audio_synth_entries"] == 1,
          f"toggles {d['audio_toggles']}, fails {d['audio_toggle_fails']}, tries max "
          f"{d['audio_toggle_tries_max']}, synth {d['audio_synth_entries']}"),
-        ("stereo SFX keyed (left and right)", d["audio_sfx_played"] >= 4, f"{d['audio_sfx_played']}"),
+        ("SFX keyed (A left, B right)", d["audio_sfx_played"] >= 4, f"{d['audio_sfx_played']}"),
         ("switch time recorded, both directions",
          d["stage_vblanks_to_game"] > 0 and d["stage_vblanks_to_launcher"] > 0,
          f"to game {d['stage_vblanks_to_game']} VBlanks, to launcher {d['stage_vblanks_to_launcher']}"),
@@ -378,10 +378,18 @@ def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir
                 f"{s[ch]['step_at_seam']}/{s[ch]['max_step_around']}" if isinstance(s[ch], dict) else s[ch]
                 for ch in ("left", "right"))
             checks.append((f"play {i + 1} {s['kind']} {s['index']} seamless", s["seamless"], detail))
-        checks.append((f"play {i + 1} matches the host decode",
+        checks.append((f"play {i + 1} matches the host decode (fit window)",
                        max(play["left_resid_db"], play["right_resid_db"]) < -40,
                        f"residual L {play['left_resid_db']:.1f} dB, R {play['right_resid_db']:.1f} dB, "
                        f"gain {play['left_gain']:.4f}"))
+    events = [e for play in res["plays"] for e in play["events"]]
+    sides = {k: sum(e["side"] == k for e in events) for k in ("left", "right", "both")}
+    checks.append(("capture: SFX heard left and right, nothing else differs from the host decode",
+                   sides["left"] >= 2 and sides["right"] >= 2 and sides["both"] == 0
+                   and len(events) <= d["audio_sfx_played"],
+                   f"events left {sides['left']}, right {sides['right']}, both {sides['both']} "
+                   f"(keyed {d['audio_sfx_played']}); loudest other 100 ms block "
+                   f"{max(p['quiet_max_rms'] for p in res['plays']):.1f} RMS"))
     return checks
 
 
