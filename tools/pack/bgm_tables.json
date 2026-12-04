@@ -23,16 +23,18 @@
    {
     "name": "S2_03",
     "request": "0x0103",
-    "frames": 32048,
-    "period_frames": 15120,
-    "note": "252.3 s loop after a 20.2 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 2160,
+    "frames": 9255,
+    "note": "musical loop, 36.0 s after a 0.3 s intro; the exact repeat takes 7 passes (M2.1b)"
    },
    {
     "name": "S2_04",
     "request": "0x0104",
-    "frames": 38331,
-    "period_frames": 18144,
-    "note": "302.8 s loop after a 24.1 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 2592,
+    "frames": 10986,
+    "note": "musical loop, 43.3 s after a 0.3 s intro; the exact repeat takes 7 passes (M2.1b)"
    },
    {
     "name": "S2_05",
@@ -51,23 +53,34 @@
    {
     "name": "S2_07",
     "request": "0x0107",
-    "frames": 113503,
-    "period_frames": 53760,
-    "note": "897.2 s loop after a 89.8 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 7680,
+    "frames": 36695,
+    "note": "musical loop, 128.2 s after a 89.7 s intro; the exact repeat takes 7 passes (M2.1b)"
    },
    {
     "name": "S2_08",
     "request": "0x0108",
-    "frames": 92282,
-    "period_frames": 43792,
-    "note": "730.8 s loop after a 68.4 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 6256,
+    "frames": 28803,
+    "note": "musical loop, 104.4 s after a 53.1 s intro; the exact repeat takes 7 passes (M2.1b)"
    },
    {
     "name": "S2_09",
     "request": "0x0109",
-    "frames": 75386,
-    "period_frames": 35840,
-    "note": "598.1 s loop after a 51.8 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 5120,
+    "frames": 24184,
+    "note": "musical loop, 85.4 s after a 51.8 s intro; the exact repeat takes 7 passes (M2.1b)"
+   },
+   {
+    "name": "S2_0A",
+    "request": "0x010A",
+    "loop": "musical",
+    "period_frames": 9216,
+    "frames": 46677,
+    "note": "musical loop, 153.8 s after a 153.7 s intro; no exact repeat within 120,000 frames (M2.1b)"
    },
    {
     "name": "S2_0B",
@@ -86,9 +99,10 @@
    {
     "name": "S2_0E",
     "request": "0x010E",
-    "frames": 50125,
-    "period_frames": 24192,
-    "note": "403.7 s loop after a 19.0 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 3456,
+    "frames": 14424,
+    "note": "musical loop, 57.7 s after a 0.0 s intro; the exact repeat takes 7 passes (M2.1b)"
    },
    {
     "name": "S2_0F",
@@ -128,9 +142,10 @@
    {
     "name": "S2_15",
     "request": "0x0115",
-    "frames": 62758,
-    "period_frames": 29568,
-    "note": "493.4 s loop after a 50.4 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 4224,
+    "frames": 17496,
+    "note": "musical loop, 70.5 s after a 0.0 s intro; the exact repeat takes 7 passes (M2.1b)"
    },
    {
     "name": "S2_16",
@@ -140,11 +155,21 @@
     "note": "44.9 s loop after a 17.0 s intro (M2.1b survey)"
    },
    {
+    "name": "S2_17",
+    "request": "0x0117",
+    "loop": "musical",
+    "period_frames": 2688,
+    "frames": 14352,
+    "key": "rhythm",
+    "note": "musical loop, 44.9 s; note order and timing repeat but the FM pitch at key-on differs between passes, so only key-on bytes are matched (M2.1b)"
+   },
+   {
     "name": "S2_18",
     "request": "0x0118",
-    "frames": 65153,
-    "period_frames": 32256,
-    "note": "538.3 s loop after a 0.7 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 1152,
+    "frames": 5238,
+    "note": "musical loop, 19.2 s after a 0.5 s intro; the exact repeat takes 28 passes (M2.1b)"
    },
    {
     "name": "S2_19",
@@ -163,20 +188,13 @@
    {
     "name": "S2_1B",
     "request": "0x011B",
-    "frames": 35200,
-    "period_frames": 16128,
-    "note": "269.1 s loop after a 39.1 s intro (M2.1b survey)"
+    "loop": "musical",
+    "period_frames": 2304,
+    "frames": 14416,
+    "note": "musical loop, 38.4 s after a 76.8 s intro; the exact repeat takes 7 passes (M2.1b)"
    }
   ],
   "not_rendered": [
-   {
-    "request": "0x010A",
-    "why": "no frame-exact loop within 120,000 frames (33 min; M2.1b survey)"
-   },
-   {
-    "request": "0x0117",
-    "why": "no frame-exact loop within 120,000 frames (33 min; M2.1b survey)"
-   },
    {
     "request": "0x010C",
     "why": "loops but keys no note: not music (M0.3 survey); 0x0110 is the same"
@@ -185,6 +203,7 @@
     "request": "0x011C-0x0120",
     "why": "no sound beyond the paused game's own (M2.1b survey)"
    }
-  ]
+  ],
+  "loop_rule": "A track keeps the exact rule (every frame's register writes repeat) when its exact period equals its musical one; otherwise it loops musically (`loop: musical`): the note-on sequence repeats with the notes on the same frames each pass (seam drift 0 frames), and only per-frame effects such as modulation phase differ. Colin's decision, M2.1b."
  }
 }

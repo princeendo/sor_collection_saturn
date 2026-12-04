@@ -49,6 +49,7 @@ WINDOW = 60  # frames hashed together to find candidate periods
 MIN_PERIOD = 300  # frames (5 s)
 CROSSFADE = 512  # samples
 SPLICE_WINDOW = 64
+MUSICAL_WINDOW = 16  # notes matched at the run's end to find candidate periods
 ONESHOT_TAIL = 2.0  # seconds rendered after a jingle's last key-on (release)
 
 
@@ -136,6 +137,81 @@ def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict:
             "dac_frames_differing": dac_off, "frames_logged": n}
 
 
+def note_ons(events: list[tuple[int, int, int]]) -> list[tuple[int, tuple]]:
+    """(frame, note) of every YM2612 key-on (the key byte and the channel's
+    frequency registers at that moment) and PSG volume latch other than off."""
+    addr = [0, 0]
+    freq: dict[tuple[int, int], int] = {}
+    out: list[tuple[int, tuple]] = []
+    for m, p, v in events:
+        f = m // FRAME_MCLK
+        if p in (0, 2):
+            addr[p // 2] = v
+        elif p in (1, 3):
+            part, a = p // 2, addr[p // 2]
+            if 0xA0 <= a <= 0xA6:
+                freq[(part, a)] = v
+            if part == 0 and a == 0x28 and v & 0xF0:
+                prt, ch = (1 if v & 4 else 0), v & 3
+                out.append((f, ("fm", v, freq.get((prt, 0xA4 + ch)), freq.get((prt, 0xA0 + ch)))))
+        elif p == 4 and v & 0x90 == 0x90 and v & 0x0F != 0x0F:
+            out.append((f, ("psg", v)))
+    return out
+
+
+def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
+                      window: int = MUSICAL_WINDOW, key: str = "note") -> dict:
+    """The musical loop (master plan §4.1, M2.1b): the note-on sequence
+    (``note_ons``) repeats with period T notes from note S to the end of the
+    run, the earliest S of any T and then the smallest T (a short figure that
+    repeats only late in the run is not the song's loop). The loop runs from
+    the frame of note S for the frames to note S + T. ``iteration_frames``
+    lists every whole iteration in the run: equal values mean the notes land
+    on the same frames each time, and only per-frame effects (modulation,
+    envelopes) differ, as they do across the seam. The loop starts at the
+    first iteration as long as the one after it, so the seam drifts by 0
+    frames when the run has such a pair.
+
+    ``key="rhythm"`` matches the key-on bytes only, not the frequency at
+    key-on (for a track whose pitch at key-on differs between passes; the
+    render then measures how far the passes differ in sound)."""
+    notes = [(f, k) for f, k in note_ons(events) if f >= first_frame]
+    keys = [hash(k if key == "note" else k[:2]) for _, k in notes]
+    n = len(keys)
+    if n < 2 * window:
+        raise ValueError("too few notes for a musical loop")
+    tail = keys[n - window:]
+    best = None
+    seen: set[int] = set()
+    for start in range(n - window - 1, -1, -1):
+        if keys[start:start + window] != tail:
+            continue
+        t = n - window - start
+        if t in seen:
+            continue
+        seen.add(t)
+        s = n - t
+        while s > 0 and keys[s - 1] == keys[s - 1 + t]:
+            s -= 1
+        if n - t - s < t:
+            continue
+        if best is None or s < best[1] or (s == best[1] and t < best[0]):
+            best = (t, s)
+    if best is None:
+        raise ValueError("no musical loop found: run longer (--frames)")
+    t, s = best
+    starts = [notes[s + k * t][0] for k in range((n - s - 1) // t + 1)]
+    iters = [b - a for a, b in zip(starts, starts[1:])]
+    if len(iters) < 2:
+        raise ValueError("fewer than two whole iterations: run longer (--frames)")
+    first = next((i for i in range(len(iters) - 1) if iters[i] == iters[i + 1]), 0)
+    return {"rule": "musical", "key": key, "period_frames": iters[first],
+            "start_frame": starts[first] - first_frame, "period_notes": t,
+            "iteration_frames": iters, "first_iteration": first,
+            "seam_drift_frames": abs(iters[first + 1] - iters[first]),
+            "verified_frames": starts[-1] - starts[0]}
+
+
 def survey(first: int, last: int, frames: int, work: Path) -> list[dict]:
     game = json.loads(TABLES.read_text())["sor2"]
     bin_dir = tools_dir(work)
@@ -152,6 +228,14 @@ def survey(first: int, last: int, frames: int, work: Path) -> list[dict]:
                            intro_s=round(loop["start_frame"] * FRAME_MCLK / MCLK_HZ, 2))
         except ValueError as exc:
             row["error"] = str(exc)
+        try:
+            mus = find_musical_loop(events, f0) if f0 is not None else None
+            if mus:
+                row["musical"] = {k: mus[k] for k in ("period_frames", "start_frame", "period_notes",
+                                                      "seam_drift_frames")}
+                row["musical"]["seconds"] = round(mus["period_frames"] * FRAME_MCLK / MCLK_HZ, 2)
+        except ValueError as exc:
+            row["musical_error"] = str(exc)
         log.unlink()
         print(json.dumps(row), flush=True)
         out.append(row)
@@ -217,6 +301,61 @@ def render_oneshot(track: dict, game: dict, out_dir: Path, work: Path, bin_dir: 
     return report
 
 
+BANDS_HZ = (150.0, 600.0, 2500.0)  # bass, low-mid, mid, high (tools/audio/band_levels.py)
+BAND_FLOOR_DB = 50.0  # band blocks quieter than this (dB re 1 LSB^2) are left out
+
+
+def band_blocks(left: Sequence[int], right: Sequence[int], start: int, length: int) -> list[list[float]]:
+    """Per 100 ms block of [start, start + length), the energy (dB re 1 LSB^2)
+    of the mono mix in four bands split by two-pole low-passes: insensitive
+    to oscillator phase, which differs between passes of the same music."""
+    import math
+
+    rate = adp.RATE
+    coefs = [1.0 - math.exp(-2.0 * math.pi * c / rate) for c in BANDS_HZ]
+    state = [[0.0, 0.0] for _ in coefs]
+    block = rate // 10
+    out: list[list[float]] = []
+    acc = [0.0] * 4
+    for i in range(start, start + length):
+        x = (left[i] + right[i]) * 0.5
+        lows = []
+        for k, a in enumerate(coefs):
+            st = state[k]
+            st[0] += a * (x - st[0])
+            st[1] += a * (st[0] - st[1])
+            lows.append(st[1])
+        bands = (lows[0], lows[1] - lows[0], lows[2] - lows[1], x - lows[2])
+        for k in range(4):
+            acc[k] += bands[k] * bands[k]
+        if (i - start + 1) % block == 0:
+            out.append([10.0 * math.log10(e / block + 1.0) for e in acc])
+            acc = [0.0] * 4
+    return out
+
+
+def pass_difference(left: Sequence[int], right: Sequence[int], start: int, length: int) -> dict:
+    """How far the loop's second pass differs from its first in the render,
+    band by band in 100 ms blocks (``band_blocks``): the median and the
+    largest absolute dB difference over band blocks louder than
+    BAND_FLOOR_DB in either pass. ``control`` is the same against the first
+    pass shifted by half a loop: what different music scores."""
+    first = band_blocks(left, right, start, length)
+    second = band_blocks(left, right, start + length, length)
+
+    def score(a: list[list[float]], b: list[list[float]]) -> dict:
+        diffs = sorted(abs(x - y) for ra, rb in zip(a, b) for x, y in zip(ra, rb)
+                       if max(x, y) > BAND_FLOOR_DB)
+        if not diffs:
+            return {"median_db": 0.0, "max_db": 0.0, "band_blocks": 0}
+        return {"median_db": round(diffs[len(diffs) // 2], 2), "max_db": round(diffs[-1], 1),
+                "p99_db": round(diffs[min(len(diffs) - 1, int(0.99 * len(diffs)))], 1),
+                "band_blocks": len(diffs)}
+
+    half = len(first) // 2
+    return {**score(first, second), "control": score(first, first[half:] + first[:half])}
+
+
 def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     bin_dir = tools_dir(work)
     req = int(track["request"], 16)
@@ -227,7 +366,10 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
         raise ValueError(f"{track['name']}: request {track['request']} played nothing")
     if track.get("oneshot"):
         return render_oneshot(track, game, out_dir, work, bin_dir, log, events, f0)
-    loop = find_loop(events, f0)
+    if track.get("loop") == "musical":
+        loop = find_musical_loop(events, f0, key=track.get("key", "note"))
+    else:
+        loop = find_loop(events, f0)
     if "period_frames" in track and loop["period_frames"] != track["period_frames"]:
         raise ValueError(f"{track['name']}: loop of {loop['period_frames']} frames, the survey's "
                          f"{track['period_frames']}")
@@ -239,8 +381,12 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     loop_end = loop_start + loop_len
     head_bytes = adp.loop_head_bytes(loop_start)
     total = loop_end + head_bytes + SPLICE_WINDOW
+    if loop.get("rule") == "musical":
+        total = max(total, loop_end + loop_len)  # the whole second pass, to compare
     left, right, stats = render_pcm(bin_dir, log, f0 * FRAME_MCLK, total, num, den,
                                     work / f"{track['name']}.raw")
+    if loop.get("rule") == "musical":
+        loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
     rejoin = loop_start + head_bytes
     splice = max(max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))
                  for k in range(-SPLICE_WINDOW // 2, SPLICE_WINDOW // 2))

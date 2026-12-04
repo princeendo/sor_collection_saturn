@@ -1600,3 +1600,27 @@ moved FIFO, and the M0.2 switch flow passes. The fit-window residual moved
 from −56.4 to −53.6 dB (still a pass; cause not established). The gate
 stays open on the music loop rule alone.
 [Record](research/m2.1b-sor2-packer.md#revision-sfx-bank-2026-12-03).
+
+## 2026-12-03 M2.1b revision: musical loops; M2.1b done
+
+Colin chose musical loops. `find_musical_loop` matches the note-on sequence
+(key-ons with their frequency registers, PSG volume latches). It takes the
+period with the earliest start and then the shortest, so a figure that
+repeats only late in a run does not count, which the first version got
+wrong. The loop starts at a pass as long as the next. A track keeps the
+exact rule when its period is the same.
+
+Every long exact period turned out to be 7 or 28 musical passes whose notes
+land on the same frames; only per-frame effects differ. `$010A` loops every
+153.8 s; `$0117` matches by rhythm (its pitch registers at key-on differ).
+All 25 requests now have streams, 78.8 MiB in all, and the 14 exact-rule
+streams are byte-identical to before.
+
+Waveform subtraction could not judge the passes (free-running FM phase), so
+the render compares band energy per 100 ms block. Musical loops score
+0.04–0.17 dB median, like exact loops (0.11–0.13); different music scores
+about 1 dB. In Mednafen with both carts, the audio flow passes 43/43
+streaming `S2_18` (musical, 19.2 s loop) over the real `SFX.PAK`. The
+flow's first SFX check failed because it scanned only up to the third wrap;
+the flow now checks every wrap. The M2.1b gate passes.
+[Record](research/m2.1b-sor2-packer.md#revision-musical-loops-2026-12-03).

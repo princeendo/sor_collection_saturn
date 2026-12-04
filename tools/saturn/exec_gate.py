@@ -369,7 +369,9 @@ def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir
     if wav is None or not wav.exists() or stream is None or not stream.exists():
         checks.append(("capture seamless across the wraps", False, "no capture.wav or stream"))
         return checks
-    res = audio_gate.check(wav, stream, [3, 1])
+    # Every wrap the stream made in each play (S2_13: 3 and 1), so the SFX
+    # scan, which ends at the last checked seam, covers the whole play.
+    res = audio_gate.check(wav, stream, [max(3, d["audio_wraps_before_toggle"]), max(1, d["audio_wraps"])])
     (run_dir / "audio.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     for i, play in enumerate(res["plays"]):
         for s in play["seams"]:

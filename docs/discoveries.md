@@ -1281,8 +1281,13 @@ surveyed). [Record](../research/m2.1b-sor2-packer.md).
 **Host (USA ROM), `M2.1b`.** With every music request injected into the
 paused game, 13 tracks repeat frame for frame within 30,000 frames, nine
 more only after 252–897 s (`$0107`: 53,760 frames), and `$010A` and
-`$0117` not within 120,000 frames; `$0119` is a 6 s jingle. A tempo that
-does not divide the frame explains it (Hypothesis). Separately, the large
+`$0117` not within 120,000 frames; `$0119` is a 6 s jingle. The tempo is
+not the cause: each long period is a whole number of musical passes (7, or
+28 for `$0118`) whose notes land on the same frames every time, and only
+per-frame writes such as modulation phase come round more slowly. `$010A`
+repeats its notes every 153.8 s; `$0117` repeats its note order and timing
+every 44.9 s with different FM pitch registers at key-on. Musical loops now
+make the streams (§4.1). Separately, the large
 objects' window (`$AA00`) draws some tiles more than once in 4.6% of its
 frames (at most 96 cells in one frame), where the player window never does
 (D-091). [Record](../research/m2.1b-sor2-packer.md).

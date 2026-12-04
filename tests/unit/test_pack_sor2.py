@@ -173,3 +173,60 @@ def test_saturn_spak_reader_matches_python(tmp_path) -> None:
     path.write_bytes(bytes(bad))
     res = subprocess.run([str(exe), str(path)], input="", capture_output=True, text=True, check=True)
     assert res.stdout.split("\n")[0] == "open 2"  # SAT_SPAK_BAD_DATA
+
+
+def _keyon(frame: int, ch: int, fnum: int) -> list[tuple[int, int, int]]:
+    from tools.pack.render_bgm_streams import FRAME_MCLK
+
+    m = frame * FRAME_MCLK + 1000
+    return [(m, 0, 0xA4 + ch), (m, 1, 0x22), (m, 0, 0xA0 + ch), (m, 1, fnum), (m, 0, 0x28), (m, 1, 0xF0 | ch)]
+
+
+def _song(passes: int, first_short: bool = False) -> list[tuple[int, int, int]]:
+    """Two intro notes, then a 3-note figure every 12 frames, with a per-frame
+    write cycling every 7 passes (an LFO phase) so frames repeat exactly only
+    after 84 frames."""
+    from tools.pack.render_bgm_streams import FRAME_MCLK
+
+    ev: list[tuple[int, int, int]] = []
+    ev += _keyon(0, 0, 0x10) + _keyon(3, 1, 0x11)
+    start = 6
+    for k in range(passes):
+        base = start + 12 * k - (1 if first_short and k == 0 else 0)
+        for j, (ch, fn) in enumerate(((0, 0x40), (1, 0x50), (2, 0x60))):
+            ev += _keyon(base + 1 + 3 * j, ch, fn)
+    for f in range(start + 12 * passes + 1):
+        ev.append((f * FRAME_MCLK + 50, 0, 0x22))
+        ev.append((f * FRAME_MCLK + 50, 1, (f // 12) % 7))
+    return sorted(ev, key=lambda e: e[0])
+
+
+def test_musical_loop_finds_the_figure_not_the_long_exact_period() -> None:
+    from tools.pack import render_bgm_streams as R
+
+    loop = R.find_musical_loop(_song(40), 0, window=4)
+    assert loop["period_frames"] == 12 and loop["period_notes"] == 3
+    assert loop["start_frame"] == 7 and loop["seam_drift_frames"] == 0
+
+
+def test_musical_loop_starts_where_passes_are_steady() -> None:
+    from tools.pack import render_bgm_streams as R
+
+    loop = R.find_musical_loop(_song(40, first_short=True), 0, window=4)
+    assert loop["iteration_frames"][0] == 13 and loop["first_iteration"] == 1
+    assert loop["period_frames"] == 12 and loop["seam_drift_frames"] == 0
+
+
+def test_band_difference_ignores_phase_but_sees_other_music() -> None:
+    import math
+
+    from tools.pack import render_bgm_streams as R
+
+    rate = 32000
+    n = rate  # one second a pass
+    tone = [int(8000 * math.sin(2 * math.pi * 440 * i / rate + (0 if i < n else 1.3))) for i in range(2 * n)]
+    same = R.pass_difference(tone, tone, 0, n)
+    assert same["median_db"] < 0.5
+    other = tone[:n] + [int(8000 * math.sin(2 * math.pi * 3000 * i / rate)) for i in range(n)]
+    diff = R.pass_difference(other, other, 0, n)
+    assert diff["median_db"] > 10
