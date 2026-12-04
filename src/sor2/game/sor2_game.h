@@ -165,5 +165,7 @@ typedef struct {
 sor2_target_t sor2_pick_target(uint32_t self);
 sor2_target_t sor2_pick_target_strict(uint32_t self);
 void sor2_type6c_timer(void);
+/* $010DB8: bring an object down to its shadow; off screen, it leaves play. */
+void sor2_drop_to_shadow(uint32_t self);
 
 #endif

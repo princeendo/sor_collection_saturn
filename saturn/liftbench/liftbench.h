@@ -121,6 +121,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], uint32_t d3, lb_r
     case 0x021E98u: sor2_effect_sprite(a[5]); return true;
     case 0x021DD8u: sor2_marker_sprite(a[5]); return true;
     case 0x010F0Cu: (void)sor2_move_by_speed(a[2]); return true;
+    case 0x010DB8u: sor2_drop_to_shadow(a[2]); return true;
     default: return false;
     }
 }
