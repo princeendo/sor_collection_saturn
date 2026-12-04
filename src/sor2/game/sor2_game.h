@@ -259,4 +259,7 @@ void sor2_follow_throw_by_anim(uint32_t self);
 /* $00D356: being thrown, offsets by the thrower's kind. */
 void sor2_follow_throw(uint32_t self);
 
+/* $00497C: the player picks up an item or weapon it touches (C). */
+bool sor2_pick_up(uint32_t self);
+
 #endif
