@@ -196,5 +196,7 @@ void sor2_draw_panel(uint32_t self, uint32_t tiles);
 void sor2_draw_lives(uint32_t self);
 /* $001CA6: the stage timer. */
 void sor2_draw_timer(void);
+/* $001BB8: add points to a player's score; extra lives. */
+void sor2_add_score(uint32_t self, uint32_t points);
 
 #endif

@@ -177,3 +177,57 @@ void sor2_draw_timer(void) {
     sor2_draw_tall_digit((uint16_t)(t >> 4), 0x51260003u);
     sor2_draw_tall_digit(sor2_r8(STAGE_TIMER), 0x51280003u);
 }
+
+/* The 68000's ABCD on one byte: dst + src + *x in BCD; *x becomes the
+ * decimal carry (digits above 9 give what the 68000 gives). */
+static uint8_t bcd_add(uint8_t dst, uint8_t src, unsigned *x) {
+    const unsigned lo = (unsigned)(dst & 0x0Fu) + (src & 0x0Fu) + *x;
+    unsigned res = (unsigned)(dst & 0xF0u) + (src & 0xF0u) + lo;
+    if (lo > 9u) res += 6u;
+    *x = res > 0x99u ? 1u : 0u;
+    if (*x != 0u) res += 0x60u;
+    return (uint8_t)res;
+}
+
+/*
+ * @routine $001BB8
+ *
+ * Add the three BCD bytes that end at `points` (A1; the last byte at
+ * points - 1) to the score of the player `self` (A2) at +$96, and set
+ * +$99 (redraw). On a carry out of the six digits the score becomes
+ * 999999. Otherwise, unless $FFFCFE is set, each time the
+ * score reaches the next extra-life mark at +$B0 (three BCD bytes) while
+ * +$B3 & $FC is not zero, the mark (+$B0, a long) is reloaded from the
+ * table at $00A572 at that offset and the lives +$82 go up by one. After
+ * any extra life it redraws the lives and panel ($001CC4) and requests
+ * sound $0428. It saves and restores D1-D4, A6 and SR; its callers
+ * ($008C2E and others) read none of A0, A1 or D0, which it changes.
+ */
+void sor2_add_score(uint32_t self, uint32_t points) {
+    sor2_w8(self + OBJ_SCORE_DIRTY, 0xFFu);
+    unsigned x = 0u;
+    for (unsigned i = 3u; i-- > 0u;) {
+        points--;
+        const uint8_t src = *sor2_data(points, 1u);
+        sor2_w8(self + OBJ_SCORE + i, bcd_add(sor2_r8(self + OBJ_SCORE + i), src, &x));
+    }
+    bool extra = false;
+    if (x != 0u) {
+        for (unsigned i = 0; i < 3u; i++) sor2_w8(self + OBJ_SCORE + i, 0x99u);
+    } else {
+        while (sor2_r8(NO_EXTRA_LIVES) == 0u) {
+            unsigned i = 0;
+            while (i < 3u && sor2_r8(self + OBJ_SCORE + i) == sor2_r8(self + OBJ_NEXT_LIFE + i)) i++;
+            if (i < 3u && sor2_r8(self + OBJ_SCORE + i) < sor2_r8(self + OBJ_NEXT_LIFE + i)) break;
+            const uint16_t at = (uint16_t)(sor2_r8(self + OBJ_NEXT_LIFE + 3u) & 0xFCu);
+            if (at == 0u) break;
+            sor2_w32(self + OBJ_NEXT_LIFE, sor2_be32(sor2_data(EXTRA_LIFE_MARKS + at, 4u)));
+            extra = true;
+            sor2_w16(self + OBJ_LIVES, (uint16_t)(sor2_r16(self + OBJ_LIVES) + 1u));
+        }
+    }
+    if (extra) {
+        sor2_draw_lives(self);
+        sor2_sound_request(SOUND_EXTRA_LIFE);
+    }
+}
