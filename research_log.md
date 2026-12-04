@@ -1,5 +1,16 @@
 # Research Log
 
+## 2026-12-04 — M2.2b: three-worker batch, stage packs, frame wait
+
+- Workers C, D and E lifted 24 entries (56 of 1,054 lifted); every one
+  re-checked on `main` (198 mutants rejected).
+- `$0030C0` copies LZ streams from the packs, which hold them unpacked;
+  `sor2_data` reads the stage's packs after the core.
+- `$001A18`'s wait for VBlank is the boundary `sor2_wait_vblank`;
+  replays stop at it on both sides.
+- Usage: weekly 3% → 5% for the batch, about 0.1% an entry. The 40%
+  cap covers about 350 more entries, not the ~1,000 left.
+
 ## 2026-12-04 — M2.2b pilot: two workers, 14 entries
 
 - Worker A (HUD, VDP writes through the new boundary) and worker B

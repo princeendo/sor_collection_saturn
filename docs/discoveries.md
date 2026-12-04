@@ -1389,3 +1389,12 @@ frame cold, with every worst case stacked. The 80% limit holds with
 every estimate doubled (about 61%). The feed estimate needs at most one
 or two sectors moved a frame. The current limit of 8 after a stream
 restart would cost about 47% in that frame. [Record](../research/m2.2b-sor2-slice.md#probe-decision-by-estimate-2026-12-04-supported).
+
+## D-105 — *SoR2*'s LZ decompressor needs no decoder on the Saturn: the stage packs' unpacked streams equal it on every route call
+
+**Host, `M2.2b`.** The packs hold every LZ stream the routes unpack
+already unpacked (`tools/pack/sor2_lz.py`). `$0030C0` lifted as a copy
+from the pack (`sor2_unpacked`) gives the same work RAM, A0 and A1 as the
+interpreter decoding the cartridge on all 208 route calls (Stage 1 and
+Stage 2 streams), and 3 of 3 mutants are rejected. A stream a stage's
+packs do not hold faults on the Saturn's diagnostic screen. [Record](../research/m2.2b-sor2-slice.md#three-worker-batch-stage-packs-and-the-frame-wait-2026-12-04-confirmed-host).
