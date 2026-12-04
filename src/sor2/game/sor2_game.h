@@ -330,5 +330,18 @@ uint32_t sor2_enemy_script(uint32_t rec);
 
 /* $0015F4: the VDP's registers at a screen change (PAL: 30 rows). */
 void sor2_vdp_init_regs(void);
+/* $00ADB0: a jump from the ground with the buttons (D7.W) when able; true
+ * when taken (the original returns past its caller). No spec of its own. */
+bool sor2_jump_if_able(uint32_t self, uint16_t buttons);
+/* $00AEF4: an attack that moves with the held direction (+$4B). */
+void sor2_moving_attack_state(uint32_t self, uint8_t d3);
+/* $00B0AA: a leaping attack. */
+void sor2_leap_attack_state(uint32_t self, uint8_t d3);
+/* $00C0F2: the jump, with its buttons (D7.W). */
+void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons);
+/* $00C25E: the reel after a hit (state 4), with its buttons (D7.W). */
+void sor2_hit_reel_state(uint32_t self, uint16_t buttons);
+/* $00C468: a combo hit. */
+void sor2_combo_attack_state(uint32_t self, uint8_t d3);
 
 #endif

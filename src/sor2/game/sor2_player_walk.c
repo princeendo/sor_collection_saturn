@@ -257,9 +257,10 @@ static bool jump_from_ground(uint32_t self, uint16_t buttons) {
 
 /*
  * @inside $00ADB0 (no @routine tag, as $00ADC0, which it falls into): on the
- * ground (+$5E zero) with health +$80 above 8, $00ADC0; else false.
+ * ground (+$5E zero) with health +$80 above 8, $00ADC0; else false. Also
+ * called by $00C25E (sor2_player_states.c).
  */
-static bool jump_if_able(uint32_t self, uint16_t buttons) {
+bool sor2_jump_if_able(uint32_t self, uint16_t buttons) {
     if (sor2_r16(self + OBJ_HEIGHT) != 0u || sor2_r16(self + OBJ_HEALTH) <= 8u) return false;
     return jump_from_ground(self, buttons);
 }
@@ -388,7 +389,7 @@ static void hold_kind6(uint32_t self, uint16_t buttons) {
  *    Then, unless +$9E is set, up (bit 9) or else down (bit 8): +$44 +=
  *    or -= speed / 2, animation | 2, $0052B4.
  * The jumps to the sound request and to $0052B4 at the ends of paths are
- * calls here. $00ADB0 and $00ADC0 (jump_if_able, jump_from_ground) are
+ * calls here. $00ADB0 and $00ADC0 (sor2_jump_if_able, jump_from_ground) are
  * lifted here only, with no spec of their own, since they return past
  * their caller; host parity checks them, $00541A and $00552C through
  * this entry's spec. Its callers, the dispatchers $00B44E and $00B4CC
@@ -463,7 +464,7 @@ void sor2_player_walk(uint32_t self, uint16_t buttons) {
         attack(self);
         return;
     }
-    if (jump_if_able(self, buttons)) return;
+    if (sor2_jump_if_able(self, buttons)) return;
     uint32_t speed = (uint32_t)table16(WALK_SPEEDS, sor2_r16(self + OBJ_KIND)) << 8;
     const uint32_t half = speed >> 1;
     if ((buttons & BTN_RIGHT) != 0u) {
