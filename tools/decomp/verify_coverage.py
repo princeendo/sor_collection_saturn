@@ -14,7 +14,8 @@ any routine is unported (the M2.2c gate), unless ``--allow-unported``.
 --pc-cover`` or ``--pc-first`` files) must be an instruction start in the
 manifest, because a miss shows the static enumeration lost an indirect
 target. Prints executed and missed counts, the routines that ran and those
-found only statically, by how they were found; exits 1 on any miss.
+found only statically (entry never executed), by how they were found;
+exits 1 on any miss.
 
     ./invenv.sh python -m tools.decomp.verify_coverage static MANIFEST [--src DIR]
     ./invenv.sh python -m tools.decomp.verify_coverage dynamic MANIFEST COVER... [--json OUT]
@@ -96,7 +97,7 @@ def dynamic(args: argparse.Namespace) -> int:
     starts = instruction_starts(m)
     pcs = read_cover(args.cover)
     missing = sorted(pc for pc in pcs if pc not in starts)
-    ran = {starts[pc] for pc in pcs if pc in starts}
+    ran = {r["start"] for r in m["routines"] if int(r["start"], 16) in pcs}  # its entry ran
     how = {r["start"]: r["how"] for r in m["routines"]}
     ran_how = Counter(how[s] for s in ran)
     static_only = Counter(how[s] for s in how if s not in ran)

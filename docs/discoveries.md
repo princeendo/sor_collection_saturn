@@ -1303,3 +1303,34 @@ the right, and both stay within ±3 for about 3.2 s before exact zeros.
 This was seen in all four captures (`S2_13`, `S2_18`, both carts). The
 cause is not established, and no console run was made.
 [Record](../research/m2.1b-sor2-packer.md#review-2026-12-03).
+
+## D-099 — *SoR2*'s VBlank handler changes logic state on lag frames
+
+**Host (USA ROM), `M2.2a`.** The VBlank handler (`$00049A`) runs the game
+mode's own VBlank work only when the frame wait's flag (bit 1 of `$FFFC10`)
+is set, but on every VBlank it re-reads both pads (`$0019DC`: held buttons
+to `$FFFC08`/`$FFFC0A`, new presses to `$FFFC09`/`$FFFC0B`), adds 1 to
+`$FFFC11` and steps the 68000 sound driver. Game logic reads `$FFFC11` at
+36 places and the press bytes at 29 and 24. So when the logic overruns a
+frame the counter skips a value and a press made at the lag VBlank can be
+overwritten before the logic reads it: lag changes logic state, and a
+tick-for-tick reference must not lag. On the `M2.2a` routes the logic
+overran its frame on 0.3% of one-player ticks and 0.8–0.9% of two-player
+ticks. [Record](../research/m2.2a-sor2-enumeration.md).
+
+## D-100 — *SoR2* holds 2,232 routine entries; data names most of them
+
+**Host (USA ROM), `M2.2a`.** Static enumeration from the vectors finds
+2,232 routine entries (30,381 instructions, 121,726 B of code), and every
+instruction start the twelve `M2.2a` routes executed (25,452) is among
+them. Direct calls give 436 entries; most of the rest come from pointers in
+data: 1,292 from runs of cartridge pointers (object handler and state
+tables) and 413 from pointer clusters inside records such as the enemy
+definitions at `$013A5A`, where a handler sits among other fields and
+follows data, not code. Dispatch also goes through self-relative word
+tables nested two deep (`ADDA.W (A0),A0`, the background scroll at
+`$003162`), nested longword tables (`$010AF0`) and tables of `BRA.W`
+entered with `LEA d8(PC,Xn)`. The ending unpacks 13 LZ streams at
+`$028F56`–`$031D57`, M2.1a's largest unresolved range.
+[Record](../research/m2.2a-sor2-enumeration.md).
+

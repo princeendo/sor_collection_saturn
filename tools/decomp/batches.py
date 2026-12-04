@@ -1,7 +1,7 @@
 """Group a manifest's routines into lifting batches for M2.2c (M2.2a).
 
-Each routine goes to the batch of the earliest point in the game where it
-ran on any route (``run_mdrt --pc-first``, with ``--frame-extra`` logging
+Each routine goes to the batch of the earliest point in the game where its
+entry ran on any route (``run_mdrt --pc-first``, with ``--frame-extra`` logging
 the game mode word ``$FFFC02`` and the stage and section words ``$FFFC42``
 and ``$FFFC44`` each tick). Order of the game: boot and attract, menus,
 Stage 1 ... Stage 8, ending. Then:
@@ -31,7 +31,6 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 
-from tools.decomp.verify_coverage import instruction_starts
 
 SOUND_BASE = 0x040000
 IN_GAME = 0x14
@@ -73,29 +72,24 @@ def place(mode: int, stage: int) -> tuple[int, str]:
 
 
 def batches(manifest: dict, run_dir: Path) -> dict:
-    starts = instruction_starts(manifest)
     how = {r["start"]: r["how"] for r in manifest["routines"]}
     insns = {r["start"]: routine_insns(r) for r in manifest["routines"]}
-    # routine -> list of (order, name, route)
+    entries = {int(r["start"], 16): r["start"] for r in manifest["routines"]}
+    # routine -> list of (order, name, route) where its entry first ran
     seen: dict[str, list[tuple[int, str, str]]] = defaultdict(list)
     for first in sorted(run_dir.glob("*.first")):
-        if not (run_dir / f"{first.stem}.ctx").exists():
-            continue
         route = first.stem
+        if not (run_dir / f"{route}.ctx").exists():
+            continue
         ctx = read_ctx(run_dir / f"{route}.ctx")
-        best: dict[str, tuple[int, str]] = {}
         for line in first.read_text().splitlines():
             pc_s, tick_s = line.split()
-            pc, tick = int(pc_s, 16), int(tick_s)
-            r = starts.get(pc)
+            r = entries.get(int(pc_s, 16))
             if r is None:
                 continue
-            mode, stage, _ = ctx.get(tick, (0, 0, 0))
-            p = place(mode, stage)
-            if r not in best or p < best[r]:
-                best[r] = p
-        for r, p in best.items():
-            seen[r].append((p[0], p[1], route))
+            mode, stage, _ = ctx.get(int(tick_s), (0, 0, 0))
+            order, name = place(mode, stage)
+            seen[r].append((order, name, route))
     ran_1p = {r for r, v in seen.items() if any(not x[2].startswith("2p-") and x[2] not in
                                                  ("duel", "continue-gameover") for x in v)}
     groups: dict[str, list[str]] = defaultdict(list)

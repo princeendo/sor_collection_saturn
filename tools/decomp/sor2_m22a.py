@@ -110,7 +110,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     starts = instruction_starts(manifest)
     pcs = read_cover([out / f"{n}.first" for n in routes])
     missing = sorted(pc for pc in pcs if pc not in starts)
-    ran = {starts[pc] for pc in pcs if pc in starts}
+    ran = {r["start"] for r in manifest["routines"] if int(r["start"], 16) in pcs}  # entry ran
     report["manifest"] = {k: manifest[k] for k in ("routine_count", "instruction_count", "code_bytes",
                                                     "by_how", "dynamic_sites", "address_constants_not_code")}
     report["manifest"]["tables"] = len(manifest["tables"])

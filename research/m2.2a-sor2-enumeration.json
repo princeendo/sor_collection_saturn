@@ -1,0 +1,467 @@
+{
+ "command": "tools/decomp/sor2_m22a.sh build/m22a/gate2",
+ "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+ "routes": {
+  "1p-brawl": {
+   "ticks": 173100,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 498,
+   "highest_stage_word": 16,
+   "pass": true
+  },
+  "1p-air": {
+   "ticks": 186840,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 537,
+   "highest_stage_word": 16,
+   "pass": true
+  },
+  "1p-grapple": {
+   "ticks": 179460,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 505,
+   "highest_stage_word": 16,
+   "pass": true
+  },
+  "2p-ab-brawl": {
+   "ticks": 141300,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 1286,
+   "highest_stage_word": 16,
+   "pass": true
+  },
+  "2p-ms-air": {
+   "ticks": 141720,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 1169,
+   "highest_stage_word": 16,
+   "pass": true
+  },
+  "char0": {
+   "ticks": 9300,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 19,
+   "highest_stage_word": 0,
+   "pass": true
+  },
+  "char1": {
+   "ticks": 9300,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 19,
+   "highest_stage_word": 0,
+   "pass": true
+  },
+  "char2": {
+   "ticks": 9300,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 19,
+   "highest_stage_word": 0,
+   "pass": true
+  },
+  "char3": {
+   "ticks": 9300,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 19,
+   "highest_stage_word": 0,
+   "pass": true
+  },
+  "duel": {
+   "ticks": 5164,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 22,
+   "highest_stage_word": 16,
+   "pass": true
+  },
+  "continue-gameover": {
+   "ticks": 24412,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 32,
+   "highest_stage_word": 0,
+   "pass": true
+  },
+  "options": {
+   "ticks": 5438,
+   "faulted": 0,
+   "lag_free_giveups": 0,
+   "lag_free_catchups": 10,
+   "highest_stage_word": 0,
+   "pass": true
+  }
+ },
+ "manifest": {
+  "routine_count": 2232,
+  "instruction_count": 30381,
+  "code_bytes": 121726,
+  "by_how": {
+   "after-return": 50,
+   "call": 436,
+   "data-pointer": 1292,
+   "pointer": 35,
+   "record-pointer": 413,
+   "vector": 6
+  },
+  "dynamic_sites": 9,
+  "address_constants_not_code": 4154,
+  "tables": 7021
+ },
+ "dynamic": {
+  "executed_instructions": 25452,
+  "missing": 0,
+  "missing_first": [],
+  "routines_ran": 1801
+ },
+ "batches": [
+  {
+   "batch": 1,
+   "name": "boot, logos, title and attract",
+   "routines": 301,
+   "instructions": 3604,
+   "how": {
+    "vector": 2,
+    "data-pointer": 157,
+    "pointer": 13,
+    "record-pointer": 39,
+    "call": 90
+   }
+  },
+  {
+   "batch": 2,
+   "name": "menus and select",
+   "routines": 79,
+   "instructions": 966,
+   "how": {
+    "record-pointer": 9,
+    "data-pointer": 58,
+    "call": 10,
+    "pointer": 2
+   }
+  },
+  {
+   "batch": 3,
+   "name": "stage 1",
+   "routines": 661,
+   "instructions": 9558,
+   "how": {
+    "record-pointer": 87,
+    "data-pointer": 437,
+    "call": 131,
+    "pointer": 5,
+    "after-return": 1
+   }
+  },
+  {
+   "batch": 4,
+   "name": "stage 2",
+   "routines": 108,
+   "instructions": 2385,
+   "how": {
+    "record-pointer": 11,
+    "data-pointer": 71,
+    "call": 26
+   }
+  },
+  {
+   "batch": 5,
+   "name": "stage 3",
+   "routines": 145,
+   "instructions": 2238,
+   "how": {
+    "record-pointer": 22,
+    "data-pointer": 106,
+    "call": 15,
+    "after-return": 1,
+    "pointer": 1
+   }
+  },
+  {
+   "batch": 6,
+   "name": "stage 4",
+   "routines": 53,
+   "instructions": 1342,
+   "how": {
+    "data-pointer": 36,
+    "record-pointer": 6,
+    "call": 11
+   }
+  },
+  {
+   "batch": 7,
+   "name": "stage 5",
+   "routines": 108,
+   "instructions": 1510,
+   "how": {
+    "data-pointer": 80,
+    "call": 10,
+    "record-pointer": 8,
+    "after-return": 8,
+    "pointer": 2
+   }
+  },
+  {
+   "batch": 8,
+   "name": "stage 6",
+   "routines": 12,
+   "instructions": 77,
+   "how": {
+    "record-pointer": 3,
+    "data-pointer": 7,
+    "call": 2
+   }
+  },
+  {
+   "batch": 9,
+   "name": "stage 7",
+   "routines": 53,
+   "instructions": 845,
+   "how": {
+    "record-pointer": 7,
+    "data-pointer": 35,
+    "call": 11
+   }
+  },
+  {
+   "batch": 10,
+   "name": "stage 8",
+   "routines": 76,
+   "instructions": 1735,
+   "how": {
+    "call": 11,
+    "data-pointer": 50,
+    "record-pointer": 15
+   }
+  },
+  {
+   "batch": 11,
+   "name": "ending",
+   "routines": 8,
+   "instructions": 117,
+   "how": {
+    "data-pointer": 5,
+    "call": 3
+   }
+  },
+  {
+   "batch": 12,
+   "name": "two-player only",
+   "routines": 59,
+   "instructions": 407,
+   "how": {
+    "data-pointer": 41,
+    "call": 10,
+    "record-pointer": 8
+   }
+  },
+  {
+   "batch": 13,
+   "name": "duel",
+   "routines": 34,
+   "instructions": 377,
+   "how": {
+    "data-pointer": 17,
+    "record-pointer": 10,
+    "call": 5,
+    "pointer": 2
+   }
+  },
+  {
+   "batch": 14,
+   "name": "continue, game over and attract",
+   "routines": 17,
+   "instructions": 201,
+   "how": {
+    "data-pointer": 9,
+    "call": 7,
+    "record-pointer": 1
+   }
+  },
+  {
+   "batch": 15,
+   "name": "sound driver (68000)",
+   "routines": 120,
+   "instructions": 2530,
+   "how": {
+    "call": 71,
+    "data-pointer": 22,
+    "record-pointer": 18,
+    "after-return": 9
+   }
+  },
+  {
+   "batch": 16,
+   "name": "static only (after-return)",
+   "routines": 31,
+   "instructions": 273,
+   "how": {
+    "after-return": 31
+   }
+  },
+  {
+   "batch": 17,
+   "name": "static only (call)",
+   "routines": 23,
+   "instructions": 416,
+   "how": {
+    "call": 23
+   }
+  },
+  {
+   "batch": 18,
+   "name": "static only (data-pointer)",
+   "routines": 161,
+   "instructions": 1574,
+   "how": {
+    "data-pointer": 161
+   }
+  },
+  {
+   "batch": 19,
+   "name": "static only (pointer)",
+   "routines": 10,
+   "instructions": 155,
+   "how": {
+    "pointer": 10
+   }
+  },
+  {
+   "batch": 20,
+   "name": "static only (record-pointer)",
+   "routines": 169,
+   "instructions": 67,
+   "how": {
+    "record-pointer": 169
+   }
+  },
+  {
+   "batch": 21,
+   "name": "static only (vector)",
+   "routines": 4,
+   "instructions": 4,
+   "how": {
+    "vector": 4
+   }
+  }
+ ],
+ "data_reads": {
+  "route_data_bytes": 123611,
+  "missing_from_core_us": 0,
+  "missing_ranges": [],
+  "set_ranges": 451,
+  "set_packed_bytes": 140364,
+  "set_packed_sectors_bytes": 141312,
+  "core_us_pak_bytes": 403826,
+  "core_us_pak_sectors_bytes": 405504,
+  "g_core_pak_bytes": 425984,
+  "m2_1a_route_data_bytes": 106097
+ },
+ "pack_coverage": {
+  "art_dma_missing": [
+   "0B075A",
+   "1DE632"
+  ],
+  "lz_missing": [
+   "028F56",
+   "029FAA",
+   "02AA04",
+   "02BB5A",
+   "02CB40",
+   "02DDB2",
+   "02EEC6",
+   "02F07C",
+   "02F222",
+   "02F3B2",
+   "02F524",
+   "02F6D2",
+   "02FF80"
+  ],
+  "dac_missing": [],
+  "pass": false
+ },
+ "stage_region": {
+  "region_bytes": 424726,
+  "region_three_sections_bytes": 514666,
+  "stage_budget_bytes": 520192,
+  "sections_not_in_layout": [],
+  "census_core_verdict": "confirmed"
+ },
+ "p2_join": {
+  "join_tick": 2161,
+  "strip_p2": false,
+  "references": {
+   "mdrt": {
+    "ticks": 3150,
+    "first_difference": 2161,
+    "differing_ticks": 990,
+    "ticks_from_join": 990,
+    "pass": true
+   },
+   "gpgx": {
+    "ticks": 3150,
+    "first_difference": 2161,
+    "differing_ticks": 990,
+    "ticks_from_join": 990,
+    "pass": true
+   }
+  },
+  "pass": true
+ },
+ "p2_join_failure_case": {
+  "join_tick": 2161,
+  "strip_p2": true,
+  "references": {
+   "mdrt": {
+    "ticks": 3150,
+    "first_difference": null,
+    "differing_ticks": 0,
+    "ticks_from_join": 990,
+    "pass": false
+   },
+   "gpgx": {
+    "ticks": 3150,
+    "first_difference": null,
+    "differing_ticks": 0,
+    "ticks_from_join": 990,
+    "pass": false
+   }
+  },
+  "pass": false
+ },
+ "gate": {
+  "routes": true,
+  "manifest_covers_executed": true,
+  "data_reads_in_core_us": true,
+  "data_set_fits_g_core_pak": true,
+  "p2_join_differs_both_references": true,
+  "p2_join_rejects_pre_m22a_readers": true
+ },
+ "gate_pass": true,
+ "tier": "Host",
+ "date": "2026-12-04",
+ "commit": "91550a8",
+ "inputs_sha256": {
+  "local/inputs/streets-of-rage-2-usa.md": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+  "research/m2.2a-routes/1p-air.txt": "d9c2e6486d11d3bb294a232198b08d1f3a2e6e0fd3ae956ebc8866007037d353",
+  "research/m2.2a-routes/1p-brawl.txt": "ebf04f2015fb533559c67eb4f9d949dc454404f1d44db029e73dc28ed5d44df0",
+  "research/m2.2a-routes/1p-grapple.txt": "c1084857e91d00958c1536b4bee0eaea1596a6cab5448dd8db6c1f05fae7edfe",
+  "research/m2.2a-routes/2p-ab-brawl.txt": "6bb956489e367fe6c3288f8459d9fbbfbee30804adbb3b6da1ecaf635bf9eb33",
+  "research/m2.2a-routes/2p-ms-air.txt": "4b025163a17674237000afb62a7d66c660c03b56560e78b7ac79300f5108df5b",
+  "research/m2.2a-routes/continue-gameover.txt": "babc3a4f45a806e35b602eba99bc4ba08c0254fb975af829eb00fdd26c75aecf",
+  "research/m2.2a-routes/duel.txt": "bf3fa5e69096475a099cda1fd02b321bec59eae916bed8ecb3a72727baaaba4f",
+  "research/m2.2a-routes/options.txt": "3edcf9b7c3337a72a66f18428cad81b1655c1a0de52e8e3921df01f00c09df02"
+ },
+ "outputs_sha256": {
+  "sor2_manifest.json": "3284fec571bf7c127b41ae93cf85ff4f1eb16b678a57a91f6de0e6a1925d9882",
+  "CORE_US.PAK": "9e24cd45778f302a6fd56f3d18c561944b3a92d3e77ccf82792a00eb536e1e91"
+ },
+ "batches_md": "| Batch | Routines | Instructions | Found by |\n| --- | ---: | ---: | --- |\n| 1. boot, logos, title and attract | 301 | 3,604 | call 90, data-pointer 157, pointer 13, record-pointer 39, vector 2 |\n| 2. menus and select | 79 | 966 | call 10, data-pointer 58, pointer 2, record-pointer 9 |\n| 3. stage 1 | 661 | 9,558 | after-return 1, call 131, data-pointer 437, pointer 5, record-pointer 87 |\n| 4. stage 2 | 108 | 2,385 | call 26, data-pointer 71, record-pointer 11 |\n| 5. stage 3 | 145 | 2,238 | after-return 1, call 15, data-pointer 106, pointer 1, record-pointer 22 |\n| 6. stage 4 | 53 | 1,342 | call 11, data-pointer 36, record-pointer 6 |\n| 7. stage 5 | 108 | 1,510 | after-return 8, call 10, data-pointer 80, pointer 2, record-pointer 8 |\n| 8. stage 6 | 12 | 77 | call 2, data-pointer 7, record-pointer 3 |\n| 9. stage 7 | 53 | 845 | call 11, data-pointer 35, record-pointer 7 |\n| 10. stage 8 | 76 | 1,735 | call 11, data-pointer 50, record-pointer 15 |\n| 11. ending | 8 | 117 | call 3, data-pointer 5 |\n| 12. two-player only | 59 | 407 | call 10, data-pointer 41, record-pointer 8 |\n| 13. duel | 34 | 377 | call 5, data-pointer 17, pointer 2, record-pointer 10 |\n| 14. continue, game over and attract | 17 | 201 | call 7, data-pointer 9, record-pointer 1 |\n| 15. sound driver (68000) | 120 | 2,530 | after-return 9, call 71, data-pointer 22, record-pointer 18 |\n| 16. static only (after-return) | 31 | 273 | after-return 31 |\n| 17. static only (call) | 23 | 416 | call 23 |\n| 18. static only (data-pointer) | 161 | 1,574 | data-pointer 161 |\n| 19. static only (pointer) | 10 | 155 | pointer 10 |\n| 20. static only (record-pointer) | 169 | 67 | record-pointer 169 |\n| 21. static only (vector) | 4 | 4 | vector 4 |\n"
+}

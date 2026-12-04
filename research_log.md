@@ -1,5 +1,44 @@
 # Research Log
 
+## 2026-12-04 — M2.2a: *SoR2* enumeration and parity harness (gate passes)
+
+Host tier. [Record](research/m2.2a-sor2-enumeration.md),
+[JSON](research/m2.2a-sor2-enumeration.json). Entry point
+`tools/decomp/sor2_m22a.sh OUT_DIR`; a clean re-run from `91550a8` gave an
+identical report.
+
+- **Reference that does not lag.** `run_mdrt --lag-free`: before each VBlank
+  a 68000 not yet in its frame-wait poll runs on with the frame clock held;
+  DMA, FIFO and YM busy finish at once meanwhile (a held clock never cleared
+  them: first giveups at `$1734` and `$04152E`). The EXP-0067 routes leave
+  their game at frame 156 without the natives, so the bot (`--reference`,
+  `--p2 mirror`) recorded five new whole-game routes (1 h 33 min, five at
+  once; another project's Mednafen shared the machine).
+- **Two-player input.** One parser (`pad_script.h`) for `run_mdrt`,
+  `bot_server` and `step_core`; `pad_script.py` takes several spans to a
+  line. Player 2 joining at tick 2161 against player 2 idle: both
+  references identical before, different on every tick after. With player
+  2's buttons removed (the old readers) both are identical: the check fails
+  as it must.
+- **Static enumeration.** The translator's decoder declines interpreter-only
+  instructions, so `m68k_decode.py` decodes the full 68000 set (lengths
+  agree on all 30,227 shared instructions). Misses found by the dynamic
+  check and fixed one at a time: nested self-relative tables, `BRA.W`
+  tables, pointer runs, data records, over-read pointer tables making
+  routines inside instructions (now a pointer must land on a known start or
+  after a terminator), and data after an `RTS` decoding as code (byte
+  immediates must be `$00xx`/`$FFxx`). Result: 2,232 entries, 0 executed
+  instructions missing.
+- **Gate:** passes (data reads 123,611 B, packed 140,364 B of 425,984 B;
+  M2.2c batch list in TASKS.md). The driver first gated M2.1b's pack
+  coverage too, which the plan's M2.2a gate does not include; it fails on
+  the ending's 13 LZ streams and two short art blocks, and is now reported
+  with a decision for Colin.
+- **Corrected in the record before commit:** "routines ran" first counted
+  only the first owner of an executed instruction (577); by executed entry
+  it is 1,801.
+- Not done: the `gsaurus` cross-check (download needs Colin's OK).
+
 ## 2026-12-03 — Gap review: census, switch recovery, footprint, BUP, ADP, SCSP, 2P input
 
 A second pass over the master plan and [TASKS.md](TASKS.md) against the
