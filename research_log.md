@@ -1624,3 +1624,30 @@ streaming `S2_18` (musical, 19.2 s loop) over the real `SFX.PAK`. The
 flow's first SFX check failed because it scanned only up to the third wrap;
 the flow now checks every wrap. The M2.1b gate passes.
 [Record](research/m2.1b-sor2-packer.md#revision-musical-loops-2026-12-03).
+
+## 2026-12-03 M2.1b review: two reviewers; loop, stream and scan checks tightened
+
+Two read-only reviewers checked `4aa819f` against the `M2.1b` gate. The
+memory reviewer rebuilt the packs disc (the recorded BIN) and disproved no
+clause. The linker map, the pack sizes in whole sectors and the Sound RAM
+arithmetic all held. The listening reviewer confirmed four gaps:
+
+- `find_musical_loop` did not check that notes land on the same frames
+  each pass.
+- `pass_difference` could not fail a track.
+- `build_collection.sh` copied streams without checking them.
+- The SFX scan stopped 100 ms after the last checked seam.
+
+That reviewer also found that `$0117`'s rhythm match drops a per-pass
+retuning of one FM channel.
+
+All four gaps are fixed and tested. Re-rendering all 25 streams gives
+byte-identical files and 0 off-frame notes in the 11 musical tracks. In
+Mednafen, on both carts, discs carrying all 25 `.ADP`s pass the packs
+flow 10/10, `S2_18` audio 43/43 and `S2_13` audio 33/33.
+
+Extending the scan to each play's end showed that at a mode change the
+left channel stops 13.2 ms before the right, and both then sit within ±3
+for 3.2 s before exact zeros. The scan's stop rule allows for this; the
+cause is a question for M2.3. `$0117` needs Colin's decision.
+[Record](research/m2.1b-sor2-packer.md#review-2026-12-03).

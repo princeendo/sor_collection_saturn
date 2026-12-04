@@ -369,8 +369,8 @@ def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir
     if wav is None or not wav.exists() or stream is None or not stream.exists():
         checks.append(("capture seamless across the wraps", False, "no capture.wav or stream"))
         return checks
-    # Every wrap the stream made in each play (S2_13: 3 and 1), so the SFX
-    # scan, which ends at the last checked seam, covers the whole play.
+    # Every wrap the stream made in each play (S2_13: 3 and 1) is checked;
+    # the SFX scan runs from each play's start to where it stops.
     res = audio_gate.check(wav, stream, [max(3, d["audio_wraps_before_toggle"]), max(1, d["audio_wraps"])])
     (run_dir / "audio.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     for i, play in enumerate(res["plays"]):
@@ -388,9 +388,11 @@ def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir
     sides = {k: sum(e["side"] == k for e in events) for k in ("left", "right", "both")}
     checks.append(("capture: SFX heard left and right, nothing else differs from the host decode",
                    sides["left"] >= 2 and sides["right"] >= 2 and sides["both"] == 0
-                   and len(events) <= d["audio_sfx_played"],
+                   and len(events) <= d["audio_sfx_played"]
+                   and all(p["scan_complete"] for p in res["plays"]),
                    f"events left {sides['left']}, right {sides['right']}, both {sides['both']} "
-                   f"(keyed {d['audio_sfx_played']}); loudest other 100 ms block "
+                   f"(keyed {d['audio_sfx_played']}); scanned to each play's end "
+                   f"{all(p['scan_complete'] for p in res['plays'])}; loudest other 100 ms block "
                    f"{max(p['quiet_max_rms'] for p in res['plays']):.1f} RMS"))
     return checks
 

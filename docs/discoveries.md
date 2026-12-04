@@ -1291,3 +1291,14 @@ make the streams (§4.1). Separately, the large
 objects' window (`$AA00`) draws some tiles more than once in 4.6% of its
 frames (at most 96 cells in one frame), where the player window never does
 (D-091). [Record](../research/m2.1b-sor2-packer.md).
+
+**Host (USA ROM) and Saturn emulator (Mednafen 1.32.1), `M2.1b` review.**
+In all 11 *SoR2* musical loops, every note lands exactly one period after
+its match in the previous pass (2,118–62,899 notes checked per track).
+`$0117`'s rhythm match drops one change: FM part 0 channel 2 is retuned
+each pass (reviewer's host log, one run). In Mednafen, when Streamed mode
+stops the stream, the left channel ends 580 output samples (13.2 ms) before
+the right, and both stay within ±3 for about 3.2 s before exact zeros.
+This was seen in all four captures (`S2_13`, `S2_18`, both carts). The
+cause is not established, and no console run was made.
+[Record](../research/m2.1b-sor2-packer.md#review-2026-12-03).

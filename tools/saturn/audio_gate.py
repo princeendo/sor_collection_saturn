@@ -10,8 +10,10 @@ Two checks go further than §8's wording (M0.3 review): within NEAR output
 samples of a seam, which the timing fits leave out, no sample may differ
 from the aligned host decode by more than twice the largest difference in
 the 100 ms around it (or NEAR_FLOOR); and each play is scanned in 100 ms
-blocks against the host decode, so every sound that is not the stream (an
-SFX, a click, a gap) shows up as an event with the channels it is in.
+blocks against the host decode, from its start to where it stops (the
+near-silence a mode change leaves, or the capture's end; `scan_complete`), so
+every sound that is not the stream (an SFX, a click, a gap) shows up as an
+event with the channels it is in.
 
 Model: slots 0/1 play the decoded stream (`adp.playback`) at
 SLOT_STEP = 1,486 / 2,048 stream samples per 44.1 kHz output sample with
@@ -49,6 +51,10 @@ NEAR = 50  # output samples either side of a seam that the timing fits leave out
 NEAR_FLOOR = 64  # a difference this small always passes near a seam
 EVENT_RMS = 50  # a 100 ms block whose difference from the host decode is louder is an event
 SIDE_RATIO = 10  # an event is on one side when that channel's difference is 10x the other's
+# A play has stopped once a channel stays within this for SILENCE s. Measured
+# (M2.1b review, S2_13 and S2_18 captures): after a stop, at most 3; the
+# quietest 0.4 s of playing music in either channel, peaks of 3,529 and more.
+STOP_LEVEL = 16
 
 
 def read_wav(path: Path) -> tuple[list[int], list[int]]:
@@ -112,9 +118,33 @@ def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
     return int(onset - ref_first / SLOT_STEP)
 
 
+def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
+    """Where a play stops: the first point from `frm` on where either channel
+    stays within STOP_LEVEL for at least SILENCE s, or the end of the capture.
+    A mode change stops the stream; in Mednafen the left channel stops 580
+    output samples before the right, and both then give about 3.2 s within
+    +-3 before exact zeros (M2.1b review)."""
+    run = int(SILENCE * RATE)
+    n = min(len(cl), len(cr))
+    ends = []
+    for ch in (cl, cr):
+        quiet = 0
+        for i in range(frm, n):
+            if abs(ch[i]) <= STOP_LEVEL:
+                quiet += 1
+                if quiet >= run:
+                    ends.append(i - run + 1)
+                    break
+            else:
+                quiet = 0
+    return min(ends, default=n)
+
+
 def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int) -> dict:
     hdr, _, _ = adp.parse(blob)
-    left, right = adp.playback(blob, wraps)
+    # One wrap more than is checked: the scan reaches the play's end, which
+    # may lie past the last checked seam.
+    left, right = adp.playback(blob, wraps + 1)
     loop = hdr.loop_end - hdr.loop_start
     out: dict = {"start": start, "seams": []}
     taus = {}
@@ -163,9 +193,14 @@ def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
         row["seamless"] = ok
         out["seams"].append(row)
     out["seamless"] = all(r["seamless"] for r in out["seams"])
+    # The SFX scan covers the whole play: from its start to where it stops.
     last = seams[-1][2] if seams else hdr.loop_end
-    end = min(len(cl), len(cr), round(min(t for t, _ in taus.values()) + last / SLOT_STEP) + WIN)
-    out.update(scan_events(cl, cr, left, right, taus, start, end))
+    tau0 = min(t for t, _ in taus.values())
+    end = play_end(cl, cr, round(tau0 + last / SLOT_STEP) + WIN)
+    model_end = math.floor(tau0 + (len(left) - 1) / SLOT_STEP)
+    out["play_end"] = end
+    out["scan_complete"] = end <= model_end
+    out.update(scan_events(cl, cr, left, right, taus, start, min(end, model_end)))
     return out
 
 
@@ -217,11 +252,7 @@ def check(capture: Path, stream: Path, wraps: Sequence[int], search_from: float 
         start = find_play(cl, ref_l, at)
         res = check_play(cl, cr, blob, start, w)
         plays.append(res)
-        hdr = adp.AdpHeader.unpack(blob)
-        # Search on from just after this play's last checked seam (its last
-        # rejoin): the next play may start any time after it.
-        last = hdr.loop_end + (w - 1) * (hdr.loop_end - hdr.loop_start) + hdr.loop_head_bytes
-        at = start + int(last / SLOT_STEP) + WIN
+        at = res["play_end"]  # the next play starts after this one's silence
     return {"capture": str(capture), "stream": str(stream), "plays": plays,
             "seamless": all(p["seamless"] for p in plays)}
 

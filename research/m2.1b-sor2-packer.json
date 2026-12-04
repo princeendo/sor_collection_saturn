@@ -3456,5 +3456,154 @@
     ]
    }
   }
+ },
+ "review_2026_12_03": {
+  "reviewed_commit": "4aa819f",
+  "emulator": "Mednafen 1.32.1 -ss.dbg_cem full, quiet profile, -sound.volume 0",
+  "streams_rerendered": 25,
+  "streams_byte_identical": 25,
+  "render_seconds": 208,
+  "musical_loops": {
+   "S2_03": {
+    "notes_off_frame": 0,
+    "notes_checked": 18786,
+    "pass_median_db": 0.11,
+    "control_median_db": 1.59
+   },
+   "S2_04": {
+    "notes_off_frame": 0,
+    "notes_checked": 21380,
+    "pass_median_db": 0.08,
+    "control_median_db": 1.75
+   },
+   "S2_07": {
+    "notes_off_frame": 0,
+    "notes_checked": 43775,
+    "pass_median_db": 0.06,
+    "control_median_db": 2.76
+   },
+   "S2_08": {
+    "notes_off_frame": 0,
+    "notes_checked": 22949,
+    "pass_median_db": 0.08,
+    "control_median_db": 4.72
+   },
+   "S2_09": {
+    "notes_off_frame": 0,
+    "notes_checked": 42080,
+    "pass_median_db": 0.13,
+    "control_median_db": 2.09
+   },
+   "S2_0A": {
+    "notes_off_frame": 0,
+    "notes_checked": 62899,
+    "pass_median_db": 0.07,
+    "control_median_db": 2.05
+   },
+   "S2_0E": {
+    "notes_off_frame": 0,
+    "notes_checked": 18782,
+    "pass_median_db": 0.07,
+    "control_median_db": 4.28
+   },
+   "S2_15": {
+    "notes_off_frame": 0,
+    "notes_checked": 25841,
+    "pass_median_db": 0.17,
+    "control_median_db": 2.21
+   },
+   "S2_17": {
+    "notes_off_frame": 0,
+    "notes_checked": 30447,
+    "pass_median_db": 0.16,
+    "control_median_db": 1.23
+   },
+   "S2_18": {
+    "notes_off_frame": 0,
+    "notes_checked": 2118,
+    "pass_median_db": 0.04,
+    "control_median_db": 0.28
+   },
+   "S2_1B": {
+    "notes_off_frame": 0,
+    "notes_checked": 19367,
+    "pass_median_db": 0.11,
+    "control_median_db": 2.41
+   }
+  },
+  "pass_median_max_db": 0.25,
+  "stream_check_without_audio_dir": "build stops, 25 problems",
+  "candidates": {
+   "rv-packs": {
+    "satiator_bin_sha256_prefix": "2dfa4b7465aded30",
+    "sor2_bin_sha256_prefix": "45bc8c92"
+   },
+   "rv-audio18": {
+    "satiator_bin_sha256_prefix": "730316ec4bc9a50c",
+    "sor2_bin_sha256_prefix": "fd42966c"
+   },
+   "rv-audio13": {
+    "satiator_bin_sha256_prefix": "2877d9ae45e70747",
+    "sor2_bin_sha256_prefix": "9762ba70"
+   }
+  },
+  "runs": {
+   "audio13-extram4.recheck": {
+    "pass": 33,
+    "checks": 33,
+    "result": "GATE PASS"
+   },
+   "audio13-none.recheck": {
+    "pass": 33,
+    "checks": 33,
+    "result": "GATE PASS"
+   },
+   "audio18-extram4.recheck": {
+    "pass": 43,
+    "checks": 43,
+    "result": "GATE PASS"
+   },
+   "audio18-none.recheck": {
+    "pass": 43,
+    "checks": 43,
+    "result": "GATE PASS"
+   },
+   "packs-extram4": {
+    "pass": 10,
+    "checks": 10,
+    "result": "GATE PASS"
+   },
+   "packs-none": {
+    "pass": 10,
+    "checks": 10,
+    "result": "GATE PASS"
+   }
+  },
+  "seams": {
+   "count": 52,
+   "max_offset_change": 0.0,
+   "step_at_seam": [
+    140,
+    807
+   ],
+   "max_step_around": [
+    1704,
+    2903
+   ]
+  },
+  "play1_scan_end_s": {
+   "before": 135.1,
+   "after": 144.1
+  },
+  "mode_change_stop": {
+   "left_before_right_samples_44k1": 580,
+   "near_zero_tail_s": 3.2,
+   "tail_peak": 3,
+   "music_quietest_0_4s_peak": 3529
+  },
+  "open": [
+   "$0117 loops by rhythm; one FM channel retuned per pass (reviewer host log, not reproduced here)",
+   "gate wording: is built vs placed and checked"
+  ]
  }
 }

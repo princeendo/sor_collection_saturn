@@ -251,7 +251,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | Address Range | Size | Owner & Contents |
 | --- | ---: | --- |
 | `0x00200000` – `0x0024FFFF` | 320 KiB | **Active Player 1 & Player 2 Packs** (`P1.PAK` @ `+0x00000`, `P2.PAK` @ `+0x28000`, 160 KiB each: pre-converted VDP1 4bpp sprite tiles for every animation frame of the active characters) |
-| `0x00250000` – `0x002CEFFF` | 508 KiB | **Active Stage Pack + section object packs** (`STG<n>.PAK` for the whole stage: LZ-unpacked VDP2 tiles, block-map chunks, enemy VDP1 4bpp sheets, palettes, spawn/camera scripts, ≤ 133.5 KiB measured; `COMMON.PAK`, 127.0 KiB; then the `OBJ<k>.PAK` sets the current and next object-showing section show, loaded at each section change; ≤ 412.4 KiB in all, measured) |
+| `0x00250000` – `0x002CEFFF` | 508 KiB | **Active Stage Pack + section object packs** (`STG<n>.PAK` for the whole stage: LZ-unpacked VDP2 tiles, block-map chunks, enemy VDP1 4bpp sheets, palettes, spawn/camera scripts, ≤ 130.0 KiB as built; `COMMON.PAK`, 128.0 KiB; then the `OBJ<k>.PAK` sets the current and next object-showing section show, loaded at each section change; ≤ 412.0 KiB in all; figures as read in whole sectors, `M2.1b` packer) |
 | `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (64 whole sectors, ~4.1 seconds of 32 kHz stereo ADPCM ahead of the Sound RAM FIFO, so minor CD seeks never underrun BGM) |
 | `0x002EF000` – `0x002F4FFF` | 24 KiB | BIOS Backup RAM library area (16 KiB) + work area (8 KiB) for `sat_bup.c` (§6.3; sizes are a *Lead*) |
 | `0x002F5000` – `0x002FDFFF` | 36 KiB | Temporary load / decompression scratch |
@@ -259,7 +259,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 
 #### Optional 4 MiB Extended RAM Cartridge (`0x02400000` – `0x027FFFFF` = 4,096 KiB)
 - Probed at boot (`*(volatile uint8_t *)0x24FFFFFF == 0x5C`, initialized via Yaul `dram_cart_init()`).
-- **Never required.** When `extram_mb == 4`, `sat_pak_init()` preloads **all** playable character `P_*.PAK` files (*SoR2*: 473.5 KiB measured), **all 8 stages'** `STG*.PAK` files (706.0 KiB), `COMMON.PAK` (127.0 KiB) and the `OBJ*.PAK` files (557.8 KiB), 1,864.4 KiB in all, into `0x02400000`–`0x027FFFFF` during initial game boot (a single ~8–10s load with progress bar, or backgrounded per stage), reducing inter-stage transitions, section object loads and mid-stage Player 2 join-ins to instantaneous memory copies (`0 ms` CD seek).
+- **Never required.** When `extram_mb == 4`, `sat_pak_init()` preloads **all** playable character `P_*.PAK` files (*SoR2*: 480.0 KiB), **all 8 stages'** `STG*.PAK` files (666.0 KiB), `COMMON.PAK` (128.0 KiB), `MENU.PAK` (48.0 KiB) and the `OBJ*.PAK` files (566.0 KiB), 1,888.0 KiB in all (as read in whole sectors, `M2.1b` packer), into `0x02400000`–`0x027FFFFF` during initial game boot (a single ~8–10s load with progress bar, or backgrounded per stage), reducing inter-stage transitions, section object loads and mid-stage Player 2 join-ins to instantaneous memory copies (`0 ms` CD seek).
 
 #### VDP1 (`512 KiB`), VDP2 (`512 KiB` + `4 KiB` CRAM), and SCSP (`512 KiB` Sound RAM)
 - **VDP1 VRAM (`0x25C00000`, 512 KiB):**
@@ -304,7 +304,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
        - **Sector 17 on (`0x8800`–):** the stream body from sample `0`.
 2. **Zero-Gap Runtime Playback:**
    - When game code issues `sat_audio_play_bgm(track_id)`:
-     - Master SH-2 reads sectors 0–16, keeps the header in SH-2 memory, copies only `loop_head_bytes` into SCSP RAM `0x60000` (never past `0x67FFF`), and primes `32 KiB` of initial stream sectors into `0x002CF000` / `0x50000` (`PRIME_BYTES`, `sat_audio.c`).
+     - Master SH-2 reads sectors 0–16, keeps the header in SH-2 memory, copies only `loop_head_bytes` into SCSP RAM `0x60000` (never past `0x67FFF`), and primes `32 KiB` of initial stream sectors into `0x002CF000` / `0x68000` (`PRIME_BYTES`, `sat_audio.c`).
      - The 68EC000 decodes stereo ADPCM into SCSP Slots `0` & `1` (`PAN = full L / full R`).
      - The exact instant sample playback reaches `loop_end_sample`, the 68EC000 **switches its read pointer in 0 cycles to `0x60000` (`loop_head` already sitting in Sound RAM)** and raises `need_loop_seek = 1` in the mailbox.
      - Master SH-2 has **at least ~960 milliseconds** (`loop_head_bytes` ≥ 30,721 bytes at 32 kHz stereo; up to ~1,024 ms) to seek the CD-block to `rejoin_sector` and refill `0x002CF000`. In Mednafen every wrap and rejoin meets the §8 seamless criterion (`M0.3`); a physical CD and a Satiator are not yet measured.

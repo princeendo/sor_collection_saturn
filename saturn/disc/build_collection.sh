@@ -22,8 +22,10 @@
 #                        untracked, from the user's ROM). Without it the games
 #                        run Streamed mode with no stream and no SFX bank.
 #   SOR2_PACKS=1         run tools/pack/pack_sor2.py on local/inputs/ and put
-#                        /SOR2/*.PAK on the disc (M2.1b); a failed budget check
-#                        fails the build unless PACK_ALLOW_FAIL=1
+#                        /SOR2/*.PAK on the disc (M2.1b), and check that
+#                        AUDIO_DIR gave an .ADP for every SoR2 music request;
+#                        a failed budget or stream check fails the build
+#                        unless PACK_ALLOW_FAIL=1
 #   PACK_ARGS=...        extra pack_sor2.py options (its test knobs:
 #                        --data-align, --player-art worst, --grow)
 #   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
@@ -70,6 +72,12 @@ if [ -n "${SOR2_PACKS-}" ]; then
     mkdir -p "$output_dir/audio/SOR2"
     cp "$output_dir/packs/SOR2/"*.PAK "$output_dir/audio/SOR2/"
     cp "$output_dir/packs/pak_check.inc" "$gen_dir/sat_pak_check.inc"
+    # The M2.1b gate's other half: an .ADP per SoR2 music request on the disc,
+    # each passing the §4.1 layout checks (render_bgm_streams.py check).
+    if ! "$repo_dir/invenv.sh" python -m tools.pack.render_bgm_streams check "$output_dir/audio" >&2; then
+        [ -n "${PACK_ALLOW_FAIL-}" ] || { echo "render_bgm_streams: stream set incomplete (AUDIO_DIR)" >&2; exit 1; }
+        echo "render_bgm_streams: stream set incomplete (PACK_ALLOW_FAIL=1: building on)" >&2
+    fi
 fi
 if [ -n "${PAK_CHECK-}" ] && [ ! -f "$gen_dir/sat_pak_check.inc" ]; then
     echo "PAK_CHECK=1 needs SOR2_PACKS=1" >&2

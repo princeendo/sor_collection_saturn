@@ -157,7 +157,8 @@ def _seam_case() -> tuple[bytes, adp.AdpHeader, list[int], list[int], float, int
                           (left[end:end + hb], right[end:end + hb]))
     pl, pr = adp.playback(blob, 1)
     tau = 3000.4
-    n = int(tau + len(pl) / audio_gate.SLOT_STEP) + audio_gate.WIN + 200
+    # The capture ends while the stream still plays (a Mednafen run ends mid-play).
+    n = int(tau + (len(pl) - 2) / audio_gate.SLOT_STEP)
     return blob, hdr, _capture(pl, tau, n, None), _capture(pr, tau, n, None), tau, n
 
 
@@ -196,3 +197,42 @@ def test_packed_tables_parse() -> None:
     sor2 = json.loads(table)["sor2"]
     assert all(re.fullmatch(r"S2_[0-9A-F]{2}", t["name"]) for t in sor2["tracks"])
     assert struct.calcsize(">IIHBBI") == 16
+
+
+def _played(wraps_played: int, silence_s: float = 1.0) -> tuple[bytes, adp.AdpHeader, list[int], list[int], float, int]:
+    """A capture of a play that wraps `wraps_played` times, then stops (exact zeros)."""
+    loop_start, loop_len = 2000, 40_000
+    left, right = periodic(loop_start, loop_len, 32_768)
+    end = loop_start + loop_len
+    hb = adp.loop_head_bytes(loop_start)
+    blob, hdr = adp.build(left[:end], right[:end], adp.RATE, (loop_start, end),
+                          (left[end:end + hb], right[end:end + hb]))
+    pl, pr = adp.playback(blob, wraps_played)
+    tau = 3000.4
+    stop = int(tau + (len(pl) - 2) / audio_gate.SLOT_STEP)
+    n = stop + int(silence_s * audio_gate.RATE)
+    cl = _capture(pl, tau, stop, None) + [0] * (n - stop)
+    cr = _capture(pr, tau, stop, None) + [0] * (n - stop)
+    return blob, hdr, cl, cr, tau, stop
+
+
+def test_audio_gate_scans_to_the_end_of_the_play() -> None:
+    """The SFX scan runs past the last checked seam to where the play stops
+    (M2.1b review: it used to end 100 ms after the last seam)."""
+    blob, hdr, cl, cr, tau, stop = _played(2)
+    res = audio_gate.check_play(cl, cr, blob, 3000, 1)
+    assert res["seamless"] and res["events"] == [] and res["scan_complete"]
+    assert res["play_end"] == stop
+    last_seam = round(tau + (hdr.loop_end + hdr.loop_head_bytes) / audio_gate.SLOT_STEP)
+    at = last_seam + 3 * audio_gate.WIN  # beyond where the old scan ended
+    assert at + 4000 < stop
+    for i in range(4000):
+        cr[at + i] += int(3000 * math.sin(i / 7))  # right only
+    ev = audio_gate.check_play(cl, cr, blob, 3000, 1)["events"]
+    assert len(ev) == 1 and ev[0]["side"] == "right"
+
+
+def test_audio_gate_says_when_the_play_outlasts_the_model() -> None:
+    blob, _, cl, cr, _, _ = _played(3)
+    res = audio_gate.check_play(cl, cr, blob, 3000, 1)  # the model covers two wraps
+    assert not res["scan_complete"]

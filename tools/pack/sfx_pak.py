@@ -74,7 +74,7 @@ def build(effects: Sequence[Sfx]) -> bytes:
         entries += struct.pack(">IIHBBI", placed[key], samples, pitch_word(e.rate), e.flags,
                                e.level, e.loop_start)
     if len(data) > MAX_DATA:
-        raise ValueError(f"bank {len(data)} B over 256 KiB")
+        raise ValueError(f"bank {len(data)} B over {MAX_DATA // 1024} KiB")
     table_end = 24 + len(entries)
     data_offset = -(-table_end // 2048) * 2048
     head = MAGIC + struct.pack(">HHIII", VERSION, len(effects), data_offset, len(data),

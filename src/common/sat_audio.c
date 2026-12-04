@@ -459,7 +459,7 @@ sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
     if (sat_crc32(head, a->head_bytes) != a->head_crc) {
         return false;
     }
-    /* The loop head, never past 0x4FFFF: the FIFO's first 64 bytes must not
+    /* The loop head, never past 0x67FFF: the FIFO's first 64 bytes must not
      * change while it is copied (M0.3 gate). */
     uint16_t before[32];
     for (unsigned i = 0; i < 32u; i++) {

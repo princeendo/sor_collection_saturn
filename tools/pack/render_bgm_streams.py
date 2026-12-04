@@ -22,6 +22,7 @@ For each track in `tools/pack/bgm_tables.json`:
 
     python -m tools.pack.render_bgm_streams survey FIRST LAST [--frames N]
     python -m tools.pack.render_bgm_streams render OUT_DIR [--track S2_00 ...]
+    python -m tools.pack.render_bgm_streams check OUT_DIR
 
 `render` writes OUT_DIR/AUDIO/<name>.ADP and OUT_DIR/AUDIO/<name>.json, and
 OUT_DIR/bgm-report.json. Inputs and outputs are untracked (local/, build/).
@@ -204,11 +205,22 @@ def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
     iters = [b - a for a, b in zip(starts, starts[1:])]
     if len(iters) < 2:
         raise ValueError("fewer than two whole iterations: run longer (--frames)")
-    first = next((i for i in range(len(iters) - 1) if iters[i] == iters[i + 1]), 0)
-    return {"rule": "musical", "key": key, "period_frames": iters[first],
+    first = next((i for i in range(len(iters) - 1) if iters[i] == iters[i + 1]), None)
+    if first is None:
+        raise ValueError("no two consecutive iterations of equal length: run longer (--frames)")
+    period = iters[first]
+    # §4.1: the notes land on the same frames each pass. Every note from the
+    # loop's first pass on must sound exactly one period after its match in
+    # the pass before; pass lengths alone would miss a note moved inside a pass.
+    off_frame = sum(1 for i in range(s + first * t, n - t) if notes[i + t][0] - notes[i][0] != period)
+    if off_frame:
+        raise ValueError(f"{off_frame} notes not one period ({period} frames) after their match "
+                         "in the pass before")
+    return {"rule": "musical", "key": key, "period_frames": period,
             "start_frame": starts[first] - first_frame, "period_notes": t,
             "iteration_frames": iters, "first_iteration": first,
-            "seam_drift_frames": abs(iters[first + 1] - iters[first]),
+            "seam_drift_frames": abs(iters[first + 1] - period), "notes_off_frame": off_frame,
+            "notes_checked": n - t - (s + first * t),
             "verified_frames": starts[-1] - starts[0]}
 
 
@@ -303,6 +315,12 @@ def render_oneshot(track: dict, game: dict, out_dir: Path, work: Path, bin_dir: 
 
 BANDS_HZ = (150.0, 600.0, 2500.0)  # bass, low-mid, mid, high (tools/audio/band_levels.py)
 BAND_FLOOR_DB = 50.0  # band blocks quieter than this (dB re 1 LSB^2) are left out
+# A musical loop's second pass may differ from its first by at most this
+# median band difference, and by at most half what different music scores
+# (the control). Set at M2.1b review from the measured figures: exact loops
+# 0.11-0.13 dB, musical loops 0.04-0.17, controls 0.28-4.72. Band energy does
+# not hear pitch within a band: this cannot catch a channel retuned per pass.
+PASS_MEDIAN_MAX_DB = 0.25
 
 
 def band_blocks(left: Sequence[int], right: Sequence[int], start: int, length: int) -> list[list[float]]:
@@ -356,6 +374,16 @@ def pass_difference(left: Sequence[int], right: Sequence[int], start: int, lengt
     return {**score(first, second), "control": score(first, first[half:] + first[:half])}
 
 
+def check_pass_difference(name: str, diff: dict) -> None:
+    """Fail a musical loop whose second pass differs from its first by more
+    than PASS_MEDIAN_MAX_DB median, or by more than half the control."""
+    limit = min(PASS_MEDIAN_MAX_DB, diff["control"]["median_db"] / 2)
+    if diff["median_db"] > limit:
+        raise ValueError(f"{name}: musical passes differ by {diff['median_db']} dB median, over "
+                         f"{limit:.2f} dB (PASS_MEDIAN_MAX_DB, or half the control's "
+                         f"{diff['control']['median_db']} dB)")
+
+
 def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     bin_dir = tools_dir(work)
     req = int(track["request"], 16)
@@ -387,6 +415,7 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
                                     work / f"{track['name']}.raw")
     if loop.get("rule") == "musical":
         loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
+        check_pass_difference(track["name"], loop["pass_difference"])
     rejoin = loop_start + head_bytes
     splice = max(max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))
                  for k in range(-SPLICE_WINDOW // 2, SPLICE_WINDOW // 2))
@@ -427,6 +456,33 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     return report
 
 
+def check_streams(out_dir: Path) -> list[str]:
+    """Every music request in the table has OUT_DIR/AUDIO/<name>.ADP, which
+    parses (CRCs and the §4.1 layout checks), loops unless the track is a
+    one-shot, and equals the render's own report when that sits beside it.
+    Returns the problems found (none: the set is complete)."""
+    problems = []
+    for track in json.loads(TABLES.read_text())["sor2"]["tracks"]:
+        path = out_dir / "AUDIO" / f"{track['name']}.ADP"
+        if not path.is_file():
+            problems.append(f"{track['name']} ({track['request']}): no {path.name}")
+            continue
+        blob = path.read_bytes()
+        try:
+            hdr, _, _ = adp.parse(blob)
+        except ValueError as exc:
+            problems.append(f"{track['name']}: {exc}")
+            continue
+        if hdr.looping == bool(track.get("oneshot")):
+            problems.append(f"{track['name']}: looping {hdr.looping}, table oneshot {bool(track.get('oneshot'))}")
+        report = path.with_suffix(".json")
+        if report.is_file():
+            want = json.loads(report.read_text()).get("adp_sha256")
+            if want != hashlib.sha256(blob).hexdigest():
+                problems.append(f"{track['name']}: SHA-256 differs from {report.name}")
+    return problems
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -439,7 +495,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     rd.add_argument("out_dir", type=Path)
     rd.add_argument("--track", nargs="*")
     rd.add_argument("--work", type=Path, default=REPO / "local" / "m03" / "bgm-work")
+    ck = sub.add_parser("check")
+    ck.add_argument("out_dir", type=Path)
     args = ap.parse_args(argv)
+    if args.cmd == "check":
+        problems = check_streams(args.out_dir)
+        for line in problems:
+            print(line, file=sys.stderr)
+        tracks = len(json.loads(TABLES.read_text())["sor2"]["tracks"])
+        print(f"streams: {tracks} music requests, {len(problems)} problems: " + ("FAIL" if problems else "PASS"))
+        return 1 if problems else 0
     args.work.mkdir(parents=True, exist_ok=True)
     if args.cmd == "survey":
         survey(args.first, args.last, args.frames, args.work)

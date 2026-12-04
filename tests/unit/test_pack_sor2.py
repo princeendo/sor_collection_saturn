@@ -182,7 +182,7 @@ def _keyon(frame: int, ch: int, fnum: int) -> list[tuple[int, int, int]]:
     return [(m, 0, 0xA4 + ch), (m, 1, 0x22), (m, 0, 0xA0 + ch), (m, 1, fnum), (m, 0, 0x28), (m, 1, 0xF0 | ch)]
 
 
-def _song(passes: int, first_short: bool = False) -> list[tuple[int, int, int]]:
+def _song(passes: int, first_short: bool = False, nudge: bool = False) -> list[tuple[int, int, int]]:
     """Two intro notes, then a 3-note figure every 12 frames, with a per-frame
     write cycling every 7 passes (an LFO phase) so frames repeat exactly only
     after 84 frames."""
@@ -194,7 +194,10 @@ def _song(passes: int, first_short: bool = False) -> list[tuple[int, int, int]]:
     for k in range(passes):
         base = start + 12 * k - (1 if first_short and k == 0 else 0)
         for j, (ch, fn) in enumerate(((0, 0x40), (1, 0x50), (2, 0x60))):
-            ev += _keyon(base + 1 + 3 * j, ch, fn)
+            # nudge: the middle note one frame late in every other pass; pass
+            # starts (and so pass lengths) stay the same.
+            late = 1 if nudge and j == 1 and k % 2 else 0
+            ev += _keyon(base + 1 + 3 * j + late, ch, fn)
     for f in range(start + 12 * passes + 1):
         ev.append((f * FRAME_MCLK + 50, 0, 0x22))
         ev.append((f * FRAME_MCLK + 50, 1, (f // 12) % 7))
@@ -230,3 +233,56 @@ def test_band_difference_ignores_phase_but_sees_other_music() -> None:
     other = tone[:n] + [int(8000 * math.sin(2 * math.pi * 3000 * i / rate)) for i in range(n)]
     diff = R.pass_difference(other, other, 0, n)
     assert diff["median_db"] > 10
+
+
+def test_musical_loop_refuses_a_note_off_its_frame() -> None:
+    import pytest
+
+    from tools.pack import render_bgm_streams as R
+
+    with pytest.raises(ValueError, match="notes not one period"):
+        R.find_musical_loop(_song(40, nudge=True), 0, window=4)
+    loop = R.find_musical_loop(_song(40), 0, window=4)
+    assert loop["notes_off_frame"] == 0 and loop["notes_checked"] > 3 * 30
+
+
+def test_pass_difference_check_fails_a_loose_pass() -> None:
+    import pytest
+
+    from tools.pack import render_bgm_streams as R
+
+    R.check_pass_difference("ok", {"median_db": 0.17, "control": {"median_db": 2.2}})
+    with pytest.raises(ValueError, match="over 0.25"):
+        R.check_pass_difference("loose", {"median_db": 0.3, "control": {"median_db": 2.2}})
+    with pytest.raises(ValueError, match="half the control"):
+        R.check_pass_difference("near", {"median_db": 0.2, "control": {"median_db": 0.3}})
+
+
+def test_stream_check_names_missing_and_bad_streams(tmp_path, monkeypatch) -> None:
+    import json
+
+    from tools.pack import adp
+    from tools.pack import render_bgm_streams as R
+
+    table = {"sor2": {"tracks": [{"name": "S2_01", "request": "0x0101"},
+                                 {"name": "S2_02", "request": "0x0102"},
+                                 {"name": "S2_19", "request": "0x0119", "oneshot": True}]}}
+    (tmp_path / "t.json").write_text(json.dumps(table))
+    monkeypatch.setattr(R, "TABLES", tmp_path / "t.json")
+    audio = tmp_path / "out" / "AUDIO"
+    audio.mkdir(parents=True)
+    n = 40000
+    pcm = [(i * 37) % 2000 - 1000 for i in range(n)]
+    start = 3000
+    hb = adp.loop_head_bytes(start)
+    blob, _ = adp.build(pcm, pcm, adp.RATE, (start, n), (pcm[start:start + hb], pcm[start:start + hb]))
+    (audio / "S2_01.ADP").write_bytes(blob)
+    (audio / "S2_19.ADP").write_bytes(blob)  # loops, but the table says one-shot
+    problems = R.check_streams(tmp_path / "out")
+    assert any(p.startswith("S2_02") and "no S2_02.ADP" in p for p in problems)
+    assert any(p.startswith("S2_19") and "oneshot" in p for p in problems)
+    assert not any(p.startswith("S2_01") for p in problems)
+    bad = bytearray(blob)
+    bad[adp.BODY_OFFSET + 100] ^= 1  # in the body (the file ends in sector padding)
+    (audio / "S2_01.ADP").write_bytes(bytes(bad))
+    assert any(p.startswith("S2_01") for p in R.check_streams(tmp_path / "out"))

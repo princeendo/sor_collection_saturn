@@ -38,7 +38,7 @@ typedef enum {
 /* SFX.PAK (tools/pack/sfx_pak.py; big-endian):
  *   0   "SFXP"
  *   4   u16 version (1), u16 count (<= SAT_SFX_MAX)
- *   8   u32 data_offset (sector-aligned), u32 data_bytes (<= 256 KiB)
+ *   8   u32 data_offset (sector-aligned), u32 data_bytes (<= 352 KiB)
  *   16  u32 CRC-32 of the data, u32 CRC-32 of bytes 0..19 and the entries
  *   24  entries of 16 bytes: u32 offset in the data, u32 samples,
  *       u16 pitch (SCSP OCT/FNS word), u8 flags (bit 0 loop, bit 1 16-bit),
