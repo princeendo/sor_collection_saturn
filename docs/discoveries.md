@@ -1346,3 +1346,17 @@ tick (median 7,182, p99 9,965). 95% of that is in 43 entries and 99% in
 bytes at `$FFF000`; on the tick player 2 presses Start, `$FFF001` and
 `$FFF03B` already change. [Record](../research/m2.2b-sor2-slice.md).
 
+
+## D-102 — Lifted *SoR2* sprite routines cost 6 to 10 SH-2 cycles per 68000 instruction
+
+**Emulator (Mednafen 1.32.1, full cache, no cartridge; USA ROM),
+`M2.2b`.** On the busiest Stage 1 two-player frame of the lag-free route
+(7462), the five lifted sprite and animation routines (`$020D0E`,
+`$020DF4`, `$021DD8`, `$021E98`, `$021F6A`; 112 calls, 6,366 68000
+instructions, 65,040 68000 cycles) take 64,624 SH-2 cycles cold and 38,059
+warm: 14.4% and 8.5% of a 448,896-cycle frame. They take 51% of a Genesis
+frame. Cartridge data lookups decide the cost. A binary search of
+`CORE_US.PAK`'s index per sprite piece made the sprite builder 1.7 times
+slower (93,392 / 77,736 cycles for its 51 calls). One lookup per frame
+brought it to 47,208 / 32,010. Look data up once per object or frame,
+never once per element. [Record](../research/m2.2b-sor2-slice.md#saturn-timing-of-the-lifted-routines-2026-12-04-confirmed-emulator).

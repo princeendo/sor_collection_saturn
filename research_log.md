@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-04 — M2.2b: lifted routines timed on the SH-2 (gate still open)
+
+- Added `saturn/liftbench`, which times the lifted C on the SH-2 as `SOR2.BIN` compiles it, with no 68000 code linked. Also added `tools/host_ref/mdrt/liftbench_expect.c`, which checks every call against the interpreter and writes the Saturn self-check's expected checksums.
+- The busiest Stage 1 two-player frame on the lag-free reference is 7462 (112 calls, 65,040 68000 cycles). In Mednafen 1.32.1 (full cache, `-ss.cart none`, quiet profile, `FAST=1`), the first build took 110,784 / 83,820 SH-2 cycles (cold / warm). After the sprite builder looked up its frame data once instead of once per piece: **64,624 / 38,059 (14.4% / 8.5% of a frame)**, 10.2 / 6.0 cycles per 68000 instruction. `CHECK: PASS 112 CALLS`.
+- Failure cases: one flipped `EXPECT.BIN` word showed `FAIL 1 BAD, FIRST 6`. The host mutant `0x81u + OBJ_Y` differed on 11 calls. The edge mutant `x <= 0x60u` is not caught on this frame; the parity sweeps catch it.
+- A run looked stalled at `MEASURING` at 25 emulated seconds. A trace build with interrupts on showed every call returns; the masked run finishes by 50 s (slow untimed restore and checksum).
+- `tools/host_ref/mdrt/natbench.sh` no longer links (the seed's `sor2_natives.c` now refers to every seed routine); the record's commands link `sor2/*.c` instead.
+- Record: [research/m2.2b-sor2-slice.md](research/m2.2b-sor2-slice.md#saturn-timing-of-the-lifted-routines-2026-12-04-confirmed-emulator). The gate stays open: there is no slice `SOR2.BIN`, and Colin's probe-first decision is still pending.
+
 ## 2026-12-04 — M2.2b: slice scope, per-tick work, and the join check (gate open)
 
 Goal: complete `M2.2b` against the committed plan. Read the M2.2a record

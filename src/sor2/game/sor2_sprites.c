@@ -61,8 +61,12 @@ void sor2_build_sprites(uint32_t obj) {
     const int16_t frame_offset = (int16_t)sor2_r16(obj + OBJ_FRAME_OFFSET);
     const uint32_t frame = sor2_be32(sor2_data(script + (uint32_t)(int32_t)frame_offset + 2u, 4u));
     const uint32_t pieces = (uint32_t)sor2_be16(sor2_data(frame, 2u)) + 1u; /* DBF: count + 1 */
+    /* The frame: its count, the extra long, then six bytes a piece; one
+     * lookup for all of it (a lookup per piece cost twice the 68000's
+     * time on the SH-2, research/m2.2b-sor2-slice.md). */
+    const uint8_t *const data = sor2_data(frame, 6u + 6u * pieces);
     if ((flags & 0x80u) != 0u) {
-        sor2_w32(obj + OBJ_FRAME_EXTRA, sor2_be32(sor2_data(frame + 2u, 4u)));
+        sor2_w32(obj + OBJ_FRAME_EXTRA, sor2_be32(data + 2));
     }
 
     /* Nothing below writes the object, the cameras or the scroll offset, so
@@ -85,7 +89,7 @@ void sor2_build_sprites(uint32_t obj) {
         if (count == SPRITE_LIMIT) {
             return;
         }
-        const uint8_t *piece = sor2_data(frame + 6u + 6u * i, 6u);
+        const uint8_t *const piece = data + 6u + 6u * i;
         const uint16_t x = (uint16_t)(origin_x + (uint16_t)(int16_t)(int8_t)piece[x_byte]);
         const uint16_t y = (uint16_t)(origin_y + (uint16_t)(int16_t)(int8_t)piece[2]);
         if (x < 0x60u || x >= 0x1C0u || y < 0x60u || y >= 0x170u) {
