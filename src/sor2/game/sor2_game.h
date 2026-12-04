@@ -188,5 +188,7 @@ void sor2_knock_off_linked(uint32_t self);
 void sor2_draw_score(uint32_t self);
 /* $001AFC: write a zero-terminated string to a VDP port. */
 void sor2_draw_text(uint32_t str, uint32_t port);
+/* $001B0C: a tall digit (two tiles) at a VDP write command. */
+void sor2_draw_tall_digit(uint16_t digit, uint32_t cmd);
 
 #endif
