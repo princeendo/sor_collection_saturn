@@ -18,6 +18,7 @@
 #
 # Usage: tests/parity/sor2_parity.sh OUT_DIR
 #   ROM      default local/inputs/streets-of-rage-2-usa.md
+#   CORE     a CORE_US.PAK to use instead of building one
 #   ENTRIES  only these entries (space-separated, e.g. "0053EA 004B18");
 #            default every tagged routine. The gate runs them all.
 # Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
@@ -38,9 +39,13 @@ game=src/sor2/game
 report="$out/parity.txt"
 : > "$report"
 
-"$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$out/packs" --rom "$rom" --no-jp \
-    --work "$out/pack-work" > "$out/pack.out"
-core="$out/packs/SOR2/CORE_US.PAK"
+if [ -n "${CORE:-}" ]; then
+    core=$CORE  # a CORE_US.PAK built before (a worktree has no local/vendor-src)
+else
+    "$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$out/packs" --rom "$rom" --no-jp \
+        --work "$out/pack-work" > "$out/pack.out"
+    core="$out/packs/SOR2/CORE_US.PAK"
+fi
 clang -std=c11 -Wall -Wextra -Werror -O2 -I$m -DMDRT_TRACE_HOOK $m/replay_capture.c $m/m68k.c \
     $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c -o "$out/capture"
 
@@ -85,6 +90,12 @@ every() {
 sweeps() { spec "$1" sweep; }
 mutants() { spec "$1" mutant; }
 
+# A mutant run with a CPU time limit: one that loops forever is caught
+# (killed), not left to hang the run.
+mutant_run() { # CAPS [options]
+    (ulimit -t 120; "$out/mutant" "$rom" "$core" "$@") > /dev/null 2>&1
+}
+
 entries=${ENTRIES:-$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u)}
 ok=1
 for e in $entries; do
@@ -103,8 +114,18 @@ for e in $entries; do
     allow=
     if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow=--allow-unreplayable; fi
     # shellcheck disable=SC2086
+    if [ ! -s "$caps" ]; then
+        printf '%s FAIL: no calls captured (lower @every; the route may not call it)\n' "$e" >> "$report"
+        ok=0
+        continue
+    fi
     if "$out/sor2_parity" "$rom" "$core" "$caps" $allow > "$out/$e.plain.txt"; then r=pass; else r=FAIL; ok=0; fi
     printf '%s plain %s: %s\n' "$e" "$r" "$(tail -n 1 "$out/$e.plain.txt")" >> "$report"
+    if [ "$r" = FAIL ]; then
+        printf '%s mutants not run: the plain replay fails\n' "$e" >> "$report"
+        rm -f "$caps"
+        continue
+    fi
     sweeps "$e" > "$out/$e.sweeps"
     while read -r sweep; do
         # shellcheck disable=SC2086
@@ -126,13 +147,19 @@ for e in $entries; do
             ok=0
             continue
         fi
-        runner "$out/mutant" "$src" "$out/mutant.c" -O2
+        # Warnings are not errors here: a mutant may leave a parameter unused.
+        if ! runner "$out/mutant" "$src" "$out/mutant.c" -O2 -Wno-error 2> "$out/mutant.err"; then
+            printf '%s mutant [%s] FAIL: does not compile (%s)\n' "$e" "$expr" \
+                "$(grep -m 1 error: "$out/mutant.err")" >> "$report"
+            ok=0
+            continue
+        fi
         caught=0
         # shellcheck disable=SC2086
-        if ! "$out/mutant" "$rom" "$core" "$caps" $allow > /dev/null; then caught=1; fi
+        if ! mutant_run "$caps" $allow; then caught=1; fi
         while read -r sweep; do
             # shellcheck disable=SC2086
-            if ! "$out/mutant" "$rom" "$core" "$caps" $allow --max 128 --sweep $sweep > /dev/null; then caught=1; fi
+            if ! mutant_run "$caps" $allow --max 128 --sweep $sweep; then caught=1; fi
         done < "$out/$e.sweeps"
         if [ "$caught" = 1 ]; then r="rejected"; else r="NOT REJECTED"; ok=0; fi
         printf '%s mutant [%s] %s\n' "$e" "$expr" "$r" >> "$report"

@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-04 — M2.2b pilot: two workers, 14 entries
+
+- Worker A (HUD, VDP writes through the new boundary) and worker B
+  (seven leaves) lifted 14 entries in about 22 minutes. Every entry was
+  re-checked on `main`: 67 of 67 mutants rejected.
+- Usage: about 0.43% of a 5-hour window an entry.
+- Harness fixes: a CPU limit on mutants, mutants that do not compile
+  fail without stopping the run, no-capture and plain-fail stops, and
+  `CORE=`.
+
 ## 2026-12-04 — M2.2b: one parity spec file per entry; lift queue
 
 - `tests/parity/sor2/XXXXXX.c` holds each entry's adapter, capture
