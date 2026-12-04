@@ -9,8 +9,10 @@
  * kind ($0215, $0206, $0227, $0207) are all $02xx, which the driver
  * always passes to the Z80 under a bus request ($0409C8), so the
  * reference cannot replay them. It was checked once on a cartridge copy
- * with that bus access patched out (research log, M2.2b worker H); its
- * mutants are not listed here.
+ * with $0409C8-$0409E7 made NOPs (and its checksum fixed): sweeps of D7
+ * $0010 and $0410 for kinds 0-6 and both facings passed and its mutants
+ * were rejected (that check found kind 6's X step the wrong way round).
+ * Those mutants are not listed here.
  *
  * The sweeps set D7: button $40 with health 7-9; button $20 for kinds
  * 0-6; the hold's countdown +$3A to 0 toward either facing, and away;

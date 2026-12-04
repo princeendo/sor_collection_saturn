@@ -9,8 +9,10 @@
  * facing): their sound requests ($0215, $0206, $0227, $0207, $022B) are
  * all $02xx, which the driver always passes to the Z80 under a bus
  * request ($0409C8), so the reference cannot replay them. They were
- * checked once on a cartridge copy with that bus access patched out
- * (research log, M2.2b worker H); their mutants are not listed here.
+ * checked once on a cartridge copy with $0409C8-$0409E7 made NOPs (and
+ * its checksum fixed): sweeps of D7 $0810 and $0410 for kinds 0-6 passed
+ * and their mutants were rejected, except the sound numbers, which that
+ * copy drops. Those mutants are not listed here.
  *
  * The route seldom presses more than one button, so the sweeps set D7:
  * button $10 alone for kinds 0-6 (kind 4 throws: unreplayable) and away

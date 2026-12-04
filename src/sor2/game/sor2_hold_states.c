@@ -361,7 +361,7 @@ void sor2_hold_front_state(uint32_t self, uint16_t buttons) {
  * becomes $0C for kinds other than 0). Otherwise the hold counts down
  * +$3A while the button toward the facing is held (0: stand), else +$3A
  * = $14; then button $10 throws back (state $20, animation $32, the sound
- * by kind): kind 6 sets +$9B bit 0, moves X +$40 $18 forward (back when
+ * by kind): kind 6 sets +$9B bit 0, moves X +$40 by -$18 (+$18 when
  * +$0F bit 0 is set) and rises to height $FFD8; the others throw the
  * enemy (Y speed $FFFD0000, its +$48 bit 7, both +$49 bits 7, self's bit
  * 5 cleared). Its callers ($00B47A, $00B516) read no register it leaves.
@@ -393,8 +393,8 @@ void sor2_hold_behind_state(uint32_t self, uint16_t buttons) {
     if (kind(self) == 6u) {
         or8(self + OBJ_9B, 0x01u);
         const uint16_t x = sor2_r16(self + OBJ_X_40);
-        sor2_w16(self + OBJ_X_40, (sor2_r8(self + OBJ_FACING) & 0x01u) != 0u ? (uint16_t)(x - 0x18u)
-                                                                          : (uint16_t)(x + 0x18u));
+        sor2_w16(self + OBJ_X_40, (sor2_r8(self + OBJ_FACING) & 0x01u) != 0u ? (uint16_t)(x + 0x18u)
+                                                                          : (uint16_t)(x - 0x18u));
         sor2_w16(self + OBJ_HEIGHT, 0xFFD8u);
     } else {
         sor2_w32(self + OBJ_SPEED_Y, 0xFFFD0000u);
