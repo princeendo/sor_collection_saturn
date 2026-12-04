@@ -291,5 +291,7 @@ void sor2_player_wait_start(uint32_t self, uint32_t other, uint16_t buttons);
 void sor2_player_timer_out(uint32_t self);
 /* $00C2B6: a player knocked down (buttons D7.W). */
 void sor2_player_knocked_down(uint32_t self, uint16_t buttons);
+/* $0018D0: count + 1 colours from src into $FFEC00 + offset, darkened by level & 7. */
+void sor2_fade_palette(uint32_t src, uint16_t offset, uint16_t level, uint16_t count);
 
 #endif
