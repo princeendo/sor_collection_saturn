@@ -283,5 +283,13 @@ void sor2_player_walk(uint32_t self, uint16_t buttons);
 void sor2_wait_frames(uint16_t frames);
 /* $007E9C: a player enters play (drops in; its panel), or its panel blanked. */
 void sor2_player_enter(uint32_t self);
+/* $00B776: a player joins (the other player `other` in A1). */
+void sor2_player_join(uint32_t self, uint32_t other);
+/* $00B558: a player out of the game, waiting for start (buttons D7.W). */
+void sor2_player_wait_start(uint32_t self, uint32_t other, uint16_t buttons);
+/* $00BC80: a player as the stage timer runs out. */
+void sor2_player_timer_out(uint32_t self);
+/* $00C2B6: a player knocked down (buttons D7.W). */
+void sor2_player_knocked_down(uint32_t self, uint16_t buttons);
 
 #endif
