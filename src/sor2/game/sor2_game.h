@@ -194,5 +194,7 @@ void sor2_draw_tall_digit(uint16_t digit, uint32_t cmd);
 void sor2_draw_panel(uint32_t self, uint32_t tiles);
 /* $001CC4: a player's lives digit, then its panel. */
 void sor2_draw_lives(uint32_t self);
+/* $001CA6: the stage timer. */
+void sor2_draw_timer(void);
 
 #endif

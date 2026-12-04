@@ -163,3 +163,17 @@ void sor2_draw_lives(uint32_t self) {
     sor2_draw_tall_digit(lives, sor2_r32(self + OBJ_HUD_CMD) + 0x001A0000u);
     sor2_draw_panel(self, 0x87D187D9u);
 }
+
+/*
+ * @routine $001CA6
+ *
+ * Draw the stage timer, the BCD byte at $FFFC3C, as two tall digits
+ * ($001B0C; the original jumps into it for the second) at VDP commands
+ * $51260003 and $51280003. Its callers ($0089FC, $00BC8A and others) read
+ * none of the registers it leaves.
+ */
+void sor2_draw_timer(void) {
+    const uint8_t t = sor2_r8(STAGE_TIMER);
+    sor2_draw_tall_digit((uint16_t)(t >> 4), 0x51260003u);
+    sor2_draw_tall_digit(sor2_r8(STAGE_TIMER), 0x51280003u);
+}
