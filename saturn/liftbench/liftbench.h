@@ -1,19 +1,25 @@
 /*
- * LIFTBENCH (M2.2b): the calls of one route frame (CALLS.BIN,
- * saturn/natbench/natbench_format.h) run on the lifted SoR2 routines in
- * src/sor2/game/, as the Saturn build compiles them. Shared by the Saturn
- * program (main.c) and the host tool that writes its expectations
- * (tools/host_ref/mdrt/liftbench_expect.c), so both call the same way.
+ * LIFTBENCH (M2.2b): the calls of one route frame, run on the lifted SoR2
+ * routines in src/sor2/game/ as the Saturn build compiles them. Shared by
+ * the Saturn program (main.c) and the host packer that writes its input
+ * (tools/host_ref/mdrt/liftbench_pack.c), so both call the same way.
  *
- * EXPECT.BIN, written on the host: big-endian 32-bit words
- *   LB_MAGIC, the call count, then per call the FNV-1a checksum
- *   (natbench_format.h's) of work RAM after the lifted routine returns.
- * The host tool writes it only when the lifted result equals the 68000
- * interpreter's for every call (all of work RAM but the reference's dead
- * stack, the rule of tests/parity/sor2_parity.c). CALLS.BIN's own
- * checksum is the interpreter's, stack pushes included, which the lifted
- * code does not make. EXPECT.BIN is derived from the cartridge: keep it
- * out of version control.
+ * LIFT.BIN, written by the packer from replay captures of one frame
+ * (natbench_capture --frame, any entries via NATBENCH_ENTRIES). Every
+ * field is a 32-bit big-endian word; every section starts on a 16-byte
+ * boundary of the file:
+ *   header  LB_HEADER_WORDS words (LB_H_*)
+ *   base    64 KiB of 68000 work RAM: the first call's entry state
+ *   calls   call_count records of LB_CALL_WORDS words (LB_C_*)
+ *   diffs   per call, runs that turn base into its entry work RAM: a word
+ *           (offset << 16 | length), then `length` bytes padded to a
+ *           multiple of 4; length 1..65535
+ * Each call's expected checksum is FNV-1a over the 16,384 big-endian
+ * words of work RAM after the lifted routine (lb_checksum). The packer
+ * writes the file only when, for every call, the lifted result equals the
+ * 68000 interpreter's (all of work RAM but the reference's dead stack, and
+ * returned values, as tests/parity/sor2_parity.c compares them). The file
+ * is derived from the cartridge: keep it out of version control.
  */
 #ifndef LIFTBENCH_H
 #define LIFTBENCH_H
@@ -23,14 +29,56 @@
 
 #include "sor2_game.h"
 
-#define LB_MAGIC 0x4C423031u /* "LB01" */
-#define LB_MAX_CALLS 256u
+#define LB_MAGIC 0x4C423032u /* "LB02" */
+#define LB_MAX_CALLS 512u
+#define LB_MAX_FILE 0x100000u /* Low work RAM on the Saturn */
+
+enum {
+    LB_H_MAGIC = 0,
+    LB_H_CALL_COUNT,
+    LB_H_FRAME,       /* the route frame the calls come from */
+    LB_H_BASE_OFF,    /* file offsets of the sections */
+    LB_H_CALLS_OFF,
+    LB_H_DIFFS_OFF,
+    LB_H_FILE_SIZE,
+    LB_HEADER_WORDS = 16,
+};
+
+enum {
+    LB_C_PC = 0,       /* the 68000 entry */
+    LB_C_A,            /* A0-A7 at entry */
+    LB_C_DIFF_OFF = LB_C_A + 8, /* from the start of the diffs section */
+    LB_C_DIFF_BYTES,
+    LB_C_REF_CYCLES,   /* 68000 instruction cycles, entry to return (refresh delays excluded) */
+    LB_C_CHECKSUM,     /* work RAM after the lifted routine */
+    LB_C_RESULT,       /* the values it returns (lb_result_t) */
+    LB_CALL_WORDS = 16,
+};
+
+/* The values a lifted routine returns, packed as its callers would read
+ * them from the original's registers (0 when it returns none). */
+typedef uint32_t lb_result_t;
+
+/* The same, read from the reference's data registers at the return. */
+static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8]) {
+    switch (pc & 0x00FFFFFFu) {
+    case 0x00EDDCu: return (d[5] & 0xFFu) << 8 | (d[3] & 0xFFu);
+    default: return 0u;
+    }
+}
 
 /* Run the lifted routine for the 68000 entry `pc` with the entry address
  * registers `a`, as its 68000 callers pass them (tests/parity/sor2_parity.c's
- * adapters). False, having run nothing, for an entry not lifted. */
-static inline bool lift_call(uint32_t pc, const uint32_t a[8]) {
+ * adapters), and set *result. False, having run nothing, for an entry not
+ * lifted. */
+static inline bool lift_call(uint32_t pc, const uint32_t a[8], lb_result_t *result) {
+    *result = 0u;
     switch (pc & 0x00FFFFFFu) {
+    case 0x00EDDCu: {
+        const sor2_area_t r = sor2_move_in_area(a[2]);
+        *result = (uint32_t)r.clamped << 8 | r.on_edge;
+        return true;
+    }
     case 0x020D0Eu: sor2_build_sprites(a[5]); return true;
     case 0x021F6Au: sor2_sort_draw_order(); return true;
     case 0x020DF4u: sor2_animate(a[5]); return true;

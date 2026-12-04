@@ -71,12 +71,14 @@ every() {
     case $1 in
     021F6A) echo 27 ;;
     021DD8) echo 27 ;;
+    00EDDC) echo 160 ;;
     *) echo 750 ;;
     esac
 }
 # Sweeps per routine: "OFFSET FROM TO [--step N] [--poke OFFSET DELTA]" on
-# object (A5) words (tests/parity/sor2_parity.c); a sweep runs on the first
-# 128 captures unless it gives its own --max.
+# object words (A5, or A2 for $010F0C and $00EDDC), or on work RAM when the
+# offset is an address $FFxxxx (tests/parity/sor2_parity.c); a sweep runs
+# on the first 128 captures unless it gives its own --max.
 sweeps() {
     case $1 in
     020D0E) printf '%s\n' "2 -160 160" "6 -160 160" "E 0 1" "1E 0 65280 --step 256" ;;
@@ -87,6 +89,24 @@ sweeps() {
         "E 0 1 --or8 49 8 --set8 6C 4" "6D 0 65280 --step 256 --or8 49 8 --set8 6C 4" ;;
     021DD8) printf '%s\n' "2 -160 160 --poke 5E 1" "24 -160 160 --poke 5E 1" "1E 0 65280 --step 256 --poke 5E 1" \
         "A 0 65280 --step 256 --poke 5E 1" ;;
+    00EDDC)
+        # X and Y velocity and position across the limits; then the area
+        # rows with edges (stage word $FFFC42, section $FFFC44; the list is
+        # at $00D890 + word + the offset stored there): word 0 sections 2
+        # (a right edge) and 12 (left and right), word 8 section 6 (a left
+        # wall), word 4 section 8 (a left edge); then a held object (bit 5 of +$49, +$86 = player
+        # 2's object) clamped at both ends.
+        printf '%s\n' "40 -2048 2048 --step 16" "44 -512 512 --step 4" "20 -4096 4096 --step 32" \
+            "24 -512 512 --step 4 --poke 44 -1"
+        for row in "00 02" "00 0C" "08 06" "04 08"; do
+            set -- $row
+            printf '%s\n' "40 -2048 2048 --step 8 --set8 FFFC43 $1 --set8 FFFC45 $2 --set8 FFFC42 0 --set8 FFFC44 0" \
+                "44 -512 512 --step 4 --poke 44 -1 --set8 FFFC43 $1 --set8 FFFC45 $2 --set8 FFFC42 0 --set8 FFFC44 0" \
+                "24 -256 256 --step 2 --poke 40 -256 --set8 FFFC43 $1 --set8 FFFC45 $2 --set8 FFFC42 0 --set8 FFFC44 0" \
+                "24 -256 256 --step 2 --poke 40 256 --set8 FFFC43 $1 --set8 FFFC45 $2 --set8 FFFC42 0 --set8 FFFC44 0"
+        done
+        printf '%s\n' "40 -8192 8192 --step 64 --or8 49 20 --set8 86 FF --set8 87 FF --set8 88 F0 --set8 89 00"
+        ;;
     esac
 }
 # Mutants per routine: sed expressions on its source file.
@@ -104,6 +124,12 @@ mutants() {
         's/if (!draw_in_use(order\[j\]))/if (0)/' ;;
     020DF4) printf '%s\n' 's/< 0xFA00u/< 0xF900u/' 's/(uint16_t)(position + 6u)/(uint16_t)(position + 4u)/' \
         's/if (timer != 1u)/if (timer != 2u)/' ;;
+    00EDDC) printf '%s\n' 's/s16(x) <= s16(X_MIN)/s16(x) < s16(X_MIN)/' 's/if (s16(x) >= s16(edge)) {/if (s16(x) > s16(edge)) {/' \
+        's/x = lo;/x = (uint16_t)(lo + 1u);/' 's/(uint16_t)(rise + rise) + lo/(uint16_t)(rise + rise + 1u) + lo/' \
+        's/? HELD_OFFSETS_OTHER : HELD_OFFSETS_SAME/? HELD_OFFSETS_SAME : HELD_OFFSETS_OTHER/' \
+        's/if (r.on_edge != 0u) y = /if (0) y = /' 's/y = bottom;/y = (uint16_t)(bottom - 1u);/' \
+        's/(hi - (uint16_t)(rise + rise))/(hi + 1u - (uint16_t)(rise + rise))/' 's/top = sor2_be16(row + 2);/top = sor2_be16(row);/' \
+        's/return r;/return (sor2_area_t){r.clamped, 0u};/' ;;
     esac
 }
 

@@ -1,14 +1,12 @@
 /*
  * LIFTBENCH (M2.2b): SH-2 time of the lifted SoR2 routines (src/sor2/game,
- * built as SOR2.BIN builds them) on the calls of one route frame
- * (CALLS.BIN from tools/host_ref/mdrt/natbench_capture.c and
- * natbench_pack.c; saturn/natbench/natbench_format.h). No 68000 code, no
- * interpreter, no translator: the program links only the lifted C, the SPAK
- * reader and the game's memory regions.
+ * built as SOR2.BIN builds them) on the calls of one route frame (LIFT.BIN,
+ * liftbench.h, from tools/host_ref/mdrt/liftbench_pack.c). No 68000 code,
+ * no interpreter, no translator: the program links only the lifted C, the
+ * SPAK reader and the game's memory regions.
  *
- * CALLS.BIN is read into Low work RAM, CORE_US.PAK into g_core_pak (the
- * cartridge data the routines read through sor2_data), EXPECT.BIN
- * (liftbench.h) into .bss. For every call the program restores work RAM
+ * LIFT.BIN is read into Low work RAM and CORE_US.PAK into g_core_pak (the
+ * cartridge data the routines read through sor2_data). For every call the program restores work RAM
  * (base, then the call's diffs; untimed), runs lift_call and times it with
  * the free-running timer at clock/8 (one tick is 8 SH-2 cycles), as
  * EXP-0044's natbench does:
@@ -20,12 +18,12 @@
  * the slave SH-2 are off and VDP1 is idle while measuring.
  *
  * Self-check after the cold run and the last warm run of every call: the
- * work RAM checksum against EXPECT.BIN (the host's lifted result, which
- * equals the 68000 interpreter's), no read outside CORE_US.PAK and no
- * timer overflow.
+ * work RAM checksum and the returned values against LIFT.BIN (the host's
+ * lifted result, which equals the 68000 interpreter's), no read outside
+ * CORE_US.PAK and no timer overflow.
  *
  * One screen of results: per entry its calls, the 68000 cycles on the
- * Genesis (the reference's figures in CALLS.BIN) and the SH-2 cycles cold
+ * Genesis (the reference's figures in LIFT.BIN) and the SH-2 cycles cold
  * and warm, then the frame's totals as a share of one frame
  * (3,507 FRT/128 ticks, 448,896 cycles; master plan §3).
  */
@@ -34,7 +32,6 @@
 #include <string.h>
 
 #include "liftbench.h"
-#include "natbench_format.h"
 #include "sat_pak.h"
 #include "sor_game_mem.h"
 
@@ -48,18 +45,17 @@ enum {
     FTCSR_OVF = 0x02,
     FTCSR_CCLRA = 0x01,
     FRAME_CYCLES = 3507 * 128,
-    ENTRIES = 6,
+    ENTRIES = 16, /* listed on screen, in order of first call; more count in ALL only */
 };
 
 extern sat_spak_t g_sor2_core;
 
-static const uint32_t k_entries[ENTRIES] = {
-    0x020D0Eu, 0x020DF4u, 0x021DD8u, 0x021E98u, 0x021F6Au, 0x010F0Cu,
-};
+static uint32_t k_entries[ENTRIES];
+static unsigned g_entry_count;
 
-static uint8_t *const g_file = (uint8_t *)LOW_WRAM; /* CALLS.BIN */
-static uint8_t g_expect[4u * (2u + LB_MAX_CALLS) + 2048u] __aligned(16);
+static uint8_t *const g_file = (uint8_t *)LOW_WRAM; /* LIFT.BIN */
 static uint32_t g_calls;
+static lb_result_t g_result;
 static uint32_t g_regs[LB_MAX_CALLS][8];
 static uint32_t g_pc[LB_MAX_CALLS];
 static uint32_t g_cold[LB_MAX_CALLS];
@@ -83,18 +79,18 @@ const uint8_t *sor2_fault(uint32_t addr, uint32_t len) {
 
 static uint32_t hdr(uint32_t w) { return lb_be32(g_file + 4u * w); }
 static uint32_t rec(uint32_t call, uint32_t w) {
-    return lb_be32(g_file + hdr(NB_H_CALLS_OFF) + 4u * (call * NB_CALL_WORDS + w));
+    return lb_be32(g_file + hdr(LB_H_CALLS_OFF) + 4u * (call * LB_CALL_WORDS + w));
 }
 
 /* Work RAM at the call's entry, read through the cache-through mirror. */
 static void restore_wram(uint32_t call) {
-    const uint32_t *src = (const uint32_t *)CT(g_file + hdr(NB_H_BASE_OFF));
+    const uint32_t *src = (const uint32_t *)CT(g_file + hdr(LB_H_BASE_OFF));
     uint32_t *dst = (uint32_t *)(void *)g_wram;
     for (uint32_t i = 0; i < 0x10000u / 4u; i++) {
         dst[i] = src[i];
     }
-    const uint8_t *d = (const uint8_t *)CT(g_file + hdr(NB_H_DIFFS_OFF) + rec(call, NB_C_DIFF_OFF));
-    const uint8_t *end = d + rec(call, NB_C_DIFF_BYTES);
+    const uint8_t *d = (const uint8_t *)CT(g_file + hdr(LB_H_DIFFS_OFF) + rec(call, LB_C_DIFF_OFF));
+    const uint8_t *end = d + rec(call, LB_C_DIFF_BYTES);
     while (d < end) {
         const uint32_t head = lb_be32(d);
         const uint32_t off = head >> 16;
@@ -107,7 +103,7 @@ static void restore_wram(uint32_t call) {
 }
 
 static void __attribute__((noinline)) run(uint32_t pc, const uint32_t *a) {
-    (void)lift_call(pc, a);
+    (void)lift_call(pc, a, &g_result);
 }
 
 static uint16_t timed(uint32_t pc, const uint32_t *a, bool *ovf) {
@@ -120,8 +116,8 @@ static uint16_t timed(uint32_t pc, const uint32_t *a, bool *ovf) {
 }
 
 static bool checked(uint32_t call, uint32_t faults_before) {
-    const uint32_t want = lb_be32(g_expect + 4u * (2u + call));
-    return lb_checksum((const uint8_t *)CT(g_wram)) == want && g_faults == faults_before;
+    return lb_checksum((const uint8_t *)CT(g_wram)) == rec(call, LB_C_CHECKSUM) &&
+           g_result == rec(call, LB_C_RESULT) && g_faults == faults_before;
 }
 
 static void measure(void) {
@@ -210,7 +206,7 @@ static void format(void) {
     memset(g, 0, sizeof g);
     for (uint32_t call = 0; call < g_calls; call++) {
         unsigned e = ENTRIES;
-        for (unsigned k = 0; k < ENTRIES; k++) {
+        for (unsigned k = 0; k < g_entry_count; k++) {
             if (k_entries[k] == g_pc[call]) e = k;
         }
         const uint32_t cold = g_cold[call] > empty_cold ? (g_cold[call] - empty_cold) * 8u : 0u;
@@ -220,14 +216,14 @@ static void format(void) {
             const unsigned at = k == 0u ? e : ENTRIES;
             if (k == 0u && e == ENTRIES) continue;
             g[at].calls++;
-            g[at].c68 += rec(call, NB_C_REF_CYCLES);
+            g[at].c68 += rec(call, LB_C_REF_CYCLES);
             g[at].cold += cold;
             g[at].warm += warm;
         }
     }
     line_t l = next_line();
     put_s(&l, "LIFTBENCH M2.2B FRAME ");
-    put_u(&l, hdr(NB_H_FRAME), 0, false);
+    put_u(&l, hdr(LB_H_FRAME), 0, false);
     l = next_line();
     put_s(&l, "LIFTED C, SH-2 CYCLES (FRT/8 X 8)");
     l = next_line();
@@ -300,31 +296,24 @@ static bool load(const char *name, void *dst, uint32_t cap, uint32_t *size) {
 }
 
 static bool setup(void) {
-    uint32_t size = 0u, expect_size = 0u, pak_size = 0u;
+    uint32_t size = 0u, pak_size = 0u;
     stage("READING THE ROOT DIRECTORY");
     if (!sat_pak_init()) {
         g_error = "NO ROOT DIRECTORY";
         return false;
     }
-    stage("LOADING CALLS.BIN");
-    if (!load("CALLS.BIN", g_file, NB_MAX_FILE, &size)) {
-        g_error = "CALLS.BIN MISSING OR TOO LARGE";
+    stage("LOADING LIFT.BIN");
+    if (!load("LIFT.BIN", g_file, LB_MAX_FILE, &size)) {
+        g_error = "LIFT.BIN MISSING OR TOO LARGE";
         return false;
     }
-    if (hdr(NB_H_MAGIC) != NB_MAGIC || hdr(NB_H_VERSION) != NB_VERSION || hdr(NB_H_FILE_SIZE) != size) {
-        g_error = "CALLS.BIN: WRONG MAGIC/VERSION/SIZE";
+    if (hdr(LB_H_MAGIC) != LB_MAGIC || hdr(LB_H_FILE_SIZE) != size) {
+        g_error = "LIFT.BIN: WRONG MAGIC OR SIZE";
         return false;
     }
-    g_calls = hdr(NB_H_CALL_COUNT);
+    g_calls = hdr(LB_H_CALL_COUNT);
     if (g_calls == 0u || g_calls > LB_MAX_CALLS) {
-        g_error = "CALLS.BIN: TOO MANY CALLS";
-        return false;
-    }
-    stage("LOADING EXPECT.BIN");
-    if (!load("EXPECT.BIN", g_expect, sizeof g_expect, &expect_size) ||
-        lb_be32(g_expect) != LB_MAGIC || lb_be32(g_expect + 4) != g_calls ||
-        expect_size != 4u * (2u + g_calls)) {
-        g_error = "EXPECT.BIN MISSING OR WRONG";
+        g_error = "LIFT.BIN: TOO MANY CALLS";
         return false;
     }
     stage("LOADING CORE_US.PAK");
@@ -334,8 +323,11 @@ static bool setup(void) {
         return false;
     }
     for (uint32_t call = 0; call < g_calls; call++) {
-        g_pc[call] = rec(call, NB_C_PC) & 0x00FFFFFFu;
-        for (unsigned k = 0; k < 8u; k++) g_regs[call][k] = rec(call, NB_C_A + k);
+        g_pc[call] = rec(call, LB_C_PC) & 0x00FFFFFFu;
+        for (unsigned k = 0; k < 8u; k++) g_regs[call][k] = rec(call, LB_C_A + k);
+        unsigned e = 0;
+        while (e < g_entry_count && k_entries[e] != g_pc[call]) e++;
+        if (e == g_entry_count && g_entry_count < ENTRIES) k_entries[g_entry_count++] = g_pc[call];
     }
     stage("MEASURING");
     cpu_cache_purge();

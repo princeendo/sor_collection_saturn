@@ -74,5 +74,11 @@ void sor2_effect_sprite(uint32_t obj);
 void sor2_marker_sprite(uint32_t obj);
 /* $010F0C: move an object by its speed; returns the Y position written. */
 uint32_t sor2_move_by_speed(uint32_t obj);
+/* $00EDDC: move an object by its velocity inside the stage's walkable area. */
+typedef struct {
+    uint8_t clamped; /* $FF when X was clamped (the original's D5.B) */
+    uint8_t on_edge; /* $FF when an edge set X (D3.B) */
+} sor2_area_t;
+sor2_area_t sor2_move_in_area(uint32_t obj);
 
 #endif

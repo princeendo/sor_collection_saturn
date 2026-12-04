@@ -18,6 +18,9 @@
  * instruction start at its return address with A7 back at the entry A7 + 4.
  * An entry reached inside another call (none on this route) is counted in
  * that call, not as a call of its own.
+ *
+ * NATBENCH_ENTRIES (comma-separated hex, up to 128) replaces the five
+ * entries, for the lifted-routine benchmark (saturn/liftbench).
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -29,7 +32,8 @@
 
 void mdrt_trace_insn(const m68k_t *cpu);
 
-static const uint32_t k_entries[] = { 0x020D0Eu, 0x020DF4u, 0x021DD8u, 0x021E98u, 0x021F6Au };
+static uint32_t k_entries[128] = { 0x020D0Eu, 0x020DF4u, 0x021DD8u, 0x021E98u, 0x021F6Au };
+static size_t g_nb_entry_count = 5u;
 
 static FILE *g_nb_stats;
 static unsigned g_nb_first;
@@ -79,7 +83,7 @@ void mdrt_trace_insn(const m68k_t *cpu) {
         }
     }
     bool entry = false;
-    for (size_t i = 0; i < sizeof(k_entries) / sizeof(k_entries[0]); i++) {
+    for (size_t i = 0; i < g_nb_entry_count; i++) {
         entry |= pc == k_entries[i];
     }
     if (!entry) {
@@ -129,6 +133,19 @@ int main(int argc, char **argv) {
     if (g_nb_stats == NULL && g_nb_cap == NULL) {
         perror(path);
         return EXIT_FAILURE;
+    }
+    const char *list = getenv("NATBENCH_ENTRIES");
+    if (list != NULL && *list != '\0') {
+        g_nb_entry_count = 0u;
+        while (*list != '\0' && g_nb_entry_count < sizeof(k_entries) / sizeof(k_entries[0])) {
+            char *end;
+            k_entries[g_nb_entry_count++] = (uint32_t)strtoul(list, &end, 16) & 0x00FFFFFFu;
+            if (end == list) {
+                fprintf(stderr, "NATBENCH_ENTRIES: not hex at %s\n", list);
+                return EXIT_FAILURE;
+            }
+            list = *end == ',' ? end + 1 : end;
+        }
     }
     argv[used] = argv[0];
     argc -= used;

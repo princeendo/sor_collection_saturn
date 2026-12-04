@@ -2,7 +2,7 @@ include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 
 # Lifted-routine benchmark (M2.2b). build.sh copies the lifted SoR2 sources
 # (src/sor2/game) and the common sources flat into the work directory and
-# puts CALLS.BIN, EXPECT.BIN and CORE_US.PAK on the disc. No 68000 code.
+# puts LIFT.BIN and CORE_US.PAK on the disc. No 68000 code.
 SH_PROGRAM := saturn-liftbench
 SH_SRCS := main.c sor_game_mem.c sat_pak.c sat_spak.c sat_crc32.c $(sort $(wildcard sor2_*.c))
 SH_CFLAGS += -O2 -I. $(EXTRA_CFLAGS)

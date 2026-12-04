@@ -20,9 +20,14 @@
  * cycles are not compared: the lifted code has none (rule 1); callers read
  * none of them (each adapter says why).
  *
+ * A routine that returns values its callers read (a flag in a data
+ * register) has them compared with the reference's registers at the return
+ * as well (its adapter below).
+ *
  * --sweep replays each capture once per DELTA in FROM..TO (decimal) with
- * DELTA added to the word at the object (A5) + OFFSET (hex) in the captured
- * work RAM, so paths the route seldom takes (a sprite exactly on a culling
+ * DELTA added to the word at the object (the entry's object register, A5
+ * or A2) + OFFSET (hex) in the captured work RAM, or at OFFSET itself when
+ * it is a work RAM address ($FF0000 and up), so paths the route seldom takes (a sprite exactly on a culling
  * edge) are compared too; --step N takes every Nth delta (256 changes only
  * the word's high byte). --poke OFFSET DELTA (up to 4) adds a fixed DELTA to
  * another object word first, so two conditions can hold at once; --set8 and
@@ -31,6 +36,7 @@
  * Prints one line per failing capture (the first five) and a summary;
  * exits 0 only when every capture passes.
  */
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,45 +57,85 @@ const uint8_t *sor2_fault(uint32_t addr, uint32_t len) {
     return g_zeros;
 }
 
-typedef void (*adapter_fn)(const replay_state_t *in);
+/* Runs the lifted routine on g_wram; false when a value it returns differs
+ * from the reference's register at the return. */
+typedef bool (*adapter_fn)(const replay_state_t *in, const replay_result_t *ref);
 
 /* $020D0E: the object in A5; its callers reuse only A5 and D6, which the
  * routine leaves alone (callers at $020C08-$020CCA, $022F6E). */
-static void call_020d0e(const replay_state_t *in) { sor2_build_sprites(in->a[5]); }
+static bool call_020d0e(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    sor2_build_sprites(in->a[5]);
+    return true;
+}
 
 /* $021F6A: no input; its caller ($020C86 in $020BDC) sets D6 and A4 next. */
-static void call_021f6a(const replay_state_t *in) {
+static bool call_021f6a(const replay_state_t *in, const replay_result_t *ref) {
     (void)in;
+    (void)ref;
     sor2_sort_draw_order();
+    return true;
 }
 
 /* $020DF4: the object in A5; callers ($020BDC) reuse only A5 and D6, and
  * $01101A after it reads only A5. */
-static void call_020df4(const replay_state_t *in) { sor2_animate(in->a[5]); }
+static bool call_020df4(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    sor2_animate(in->a[5]);
+    return true;
+}
 
 /* $021E98 and $021DD8: the object in A5; their caller ($020BDC) reuses
  * only A5 and D6. */
-static void call_021e98(const replay_state_t *in) { sor2_effect_sprite(in->a[5]); }
-static void call_021dd8(const replay_state_t *in) { sor2_marker_sprite(in->a[5]); }
+static bool call_021e98(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    sor2_effect_sprite(in->a[5]);
+    return true;
+}
+static bool call_021dd8(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    sor2_marker_sprite(in->a[5]);
+    return true;
+}
 
 /* $010F0C: the object in A2. Its D0 result is returned; work RAM is what
  * this harness compares. */
-static void call_010f0c(const replay_state_t *in) { (void)sor2_move_by_speed(in->a[2]); }
+static bool call_010f0c(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    (void)sor2_move_by_speed(in->a[2]);
+    return true;
+}
+
+/* $00EDDC: the object in A2. Its callers test D5.B (X clamped) and D3.B
+ * (an edge set X), which it returns; they are compared here. */
+static bool call_00eddc(const replay_state_t *in, const replay_result_t *ref) {
+    const sor2_area_t r = sor2_move_in_area(in->a[2]);
+    return r.clamped == (uint8_t)ref->end.d[5] && r.on_edge == (uint8_t)ref->end.d[3];
+}
 
 static const struct {
     uint32_t entry;
     adapter_fn fn;
     const char *name;
+    unsigned obj_reg; /* the address register holding the object (sweeps) */
 } k_routines[] = {
-    {0x020D0Eu, call_020d0e, "sor2_build_sprites"},
-    {0x021F6Au, call_021f6a, "sor2_sort_draw_order"},
-    {0x020DF4u, call_020df4, "sor2_animate"},
-    {0x021E98u, call_021e98, "sor2_effect_sprite"},
-    {0x021DD8u, call_021dd8, "sor2_marker_sprite"},
-    {0x010F0Cu, call_010f0c, "sor2_move_by_speed"},
+    {0x020D0Eu, call_020d0e, "sor2_build_sprites", 5u},
+    {0x021F6Au, call_021f6a, "sor2_sort_draw_order", 5u},
+    {0x020DF4u, call_020df4, "sor2_animate", 5u},
+    {0x021E98u, call_021e98, "sor2_effect_sprite", 5u},
+    {0x021DD8u, call_021dd8, "sor2_marker_sprite", 5u},
+    {0x010F0Cu, call_010f0c, "sor2_move_by_speed", 2u},
+    {0x00EDDCu, call_00eddc, "sor2_move_in_area", 2u},
 };
 
-static unsigned long total, passed, unsupported, unmapped, wram_diff, device, faults, shown;
+static unsigned obj_reg_of(uint32_t pc) {
+    for (size_t i = 0; i < sizeof k_routines / sizeof k_routines[0]; i++) {
+        if (k_routines[i].entry == (pc & 0x00FFFFFFu)) return k_routines[i].obj_reg;
+    }
+    return 5u;
+}
+
+static unsigned long total, passed, unsupported, unmapped, wram_diff, result_diff, device, faults, shown;
 static replay_result_t ref;
 
 static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
@@ -115,7 +161,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     }
     memcpy(g_wram, in->wram, sizeof in->wram);
     g_faults = 0u;
-    fn(in);
+    const bool result_ok = fn(in, &ref);
     /* The reference's pushes below the entry A7 are dead after it returns. */
     const uint32_t dead_lo = ref.stack_low & 0xFFFFu;
     const uint32_t dead_hi = in->a[7] & 0xFFFFu;
@@ -127,11 +173,12 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
             ndiff++;
         }
     }
-    if (ndiff == 0u && ref.write_count == 0u && g_faults == 0u) {
+    if (ndiff == 0u && result_ok && ref.write_count == 0u && g_faults == 0u) {
         passed++;
         return;
     }
     wram_diff += ndiff != 0u;
+    result_diff += !result_ok;
     device += ref.write_count != 0u;
     faults += g_faults != 0u;
     if (shown++ < 5u) {
@@ -140,6 +187,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
             printf("%u work RAM bytes differ, first $FF%04X ref %02X got %02X; ", ndiff,
                    (unsigned)first, ref.end.wram[first], g_wram[first]);
         }
+        if (!result_ok) printf("returned value differs from the reference's register; ");
         if (ref.write_count != 0u) printf("reference wrote %u device bytes; ", ref.write_count);
         if (g_faults != 0u) printf("%lu reads outside CORE_US.PAK, first $%06X; ", g_faults,
                                    (unsigned)g_fault_addr);
@@ -227,7 +275,8 @@ int main(int argc, char **argv) {
                 const long off = k < pokes ? poke_off[k] : sweep_off;
                 const long add = k < pokes ? poke_delta[k] : delta;
                 if (off < 0) continue;
-                const uint32_t at = (in.a[5] + (uint32_t)off) & 0xFFFFu;
+                const uint32_t at = ((uint32_t)off >= 0xFF0000u ? (uint32_t)off
+                                                                : in.a[obj_reg_of(in.pc)] + (uint32_t)off) & 0xFFFFu;
                 if (k < pokes && poke_kind[k] != 0) {
                     run.wram[at] = poke_kind[k] == 1 ? (uint8_t)add : (uint8_t)(run.wram[at] | add);
                     continue;
@@ -242,8 +291,8 @@ int main(int argc, char **argv) {
     }
     fclose(caps);
     free(rom);
-    printf("sor2_parity: %lu captures, %lu replays, %lu pass, %lu work RAM differ, %lu device writes, "
-           "%lu unmapped reads, %lu reference unsupported, %lu not lifted\n",
-           captures, total, passed, wram_diff, device, faults, unsupported, unmapped);
+    printf("sor2_parity: %lu captures, %lu replays, %lu pass, %lu work RAM differ, %lu results differ, "
+           "%lu device writes, %lu unmapped reads, %lu reference unsupported, %lu not lifted\n",
+           captures, total, passed, wram_diff, result_diff, device, faults, unsupported, unmapped);
     return total > 0u && passed == total ? 0 : 1;
 }
