@@ -184,5 +184,7 @@ void sor2_wait_to_enter(uint32_t self);
 bool sor2_depth_within(uint16_t d, uint16_t half_a, uint16_t half_b);
 /* $011BA2: knock off the object linked at +$34. */
 void sor2_knock_off_linked(uint32_t self);
+/* $001B3C: redraw a player's score when its +$99 is set. */
+void sor2_draw_score(uint32_t self);
 
 #endif
