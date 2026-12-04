@@ -35,6 +35,10 @@
  * --or8 OFFSET VALUE (hex) set or OR an object byte first. --setreg Dn|An
  * VALUE (hex, up to 8) sets a register the caller passes, for a value the
  * route never passes. --max uses only the first N captures.
+ * --device-reads (a spec's @device-reads) answers device reads with the
+ * replay's synthetic values, the same for the candidate's sor2_dev_read,
+ * so pad, version and bus reads replay; the reads are compared in order
+ * with the writes.
  * --allow-unreplayable (a spec's @unreplayable) passes a run whose
  * captures the reference cannot replay are skipped, when the rest pass and
  * are at least half.
@@ -113,6 +117,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     }
     memset(&ref, 0, sizeof ref);
     replay_stop_pc = SOR2_VBLANK_WAIT_PC;
+    replay_read_seed = (uint32_t)capture; /* device reads (--device-reads): the same for both runs */
     replay_reference(rom, (uint32_t)rom_size, in, 1000000u, &ref);
     if (!ref.supported) {
         unsupported++;
@@ -266,6 +271,8 @@ int main(int argc, char **argv) {
             if (sweep_step < 1) sweep_step = 1;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             max = strtoul(argv[++i], NULL, 10);
+        } else if (strcmp(argv[i], "--device-reads") == 0) {
+            replay_device_reads = true;
         } else if (strcmp(argv[i], "--allow-unreplayable") == 0) {
             g_allow_unreplayable = true;
         } else {

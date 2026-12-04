@@ -20,6 +20,7 @@
 static replay_write_t g_dev_log[4096];
 static uint32_t g_dev_count;
 static bool g_dev_overflow;
+static uint32_t g_dev_reads; /* the candidate's device reads so far */
 
 static const uint8_t *g_rom;
 static uint32_t g_rom_size;
@@ -44,6 +45,7 @@ void sor2_parity_boundary_set(const uint8_t *rom, uint32_t rom_size, uint32_t en
     g_entry_a7 = entry_a7;
     g_dev_count = 0u;
     g_dev_overflow = false;
+    g_dev_reads = 0u;
 }
 
 unsigned long sor2_parity_boundary_failures(void) { return g_boundary_failures; }
@@ -96,8 +98,22 @@ void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
     g_dev_log[g_dev_count++] = (replay_write_t){ addr & 0x00FFFFFFu, value, size, 0u };
 }
 
+uint32_t sor2_dev_read(uint32_t addr, uint8_t size) {
+    if (!replay_device_reads) {
+        g_boundary_failures++; /* the spec has no @device-reads */
+        return 0u;
+    }
+    const uint32_t value = replay_device_value(addr, size, g_dev_reads++);
+    if (g_dev_count == sizeof g_dev_log / sizeof g_dev_log[0]) {
+        g_dev_overflow = true;
+        return value;
+    }
+    g_dev_log[g_dev_count++] = (replay_write_t){ addr & 0x00FFFFFFu, value, size, 1u };
+    return value;
+}
+
 bool sor2_parity_dev_matches(const replay_result_t *ref) {
-    if (g_dev_overflow || ref->read_count != 0u || ref->write_count != g_dev_count) return false;
+    if (g_dev_overflow || ref->read_count != g_dev_reads || ref->write_count != g_dev_count) return false;
     for (uint32_t i = 0; i < g_dev_count; i++) {
         const replay_write_t *x = &ref->writes[i], *y = &g_dev_log[i];
         if (x->addr != y->addr || x->value != y->value || x->size != y->size || x->read != y->read) {

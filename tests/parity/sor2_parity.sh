@@ -113,6 +113,7 @@ for e in $entries; do
     rm -f "$caps.route" "$caps.join"
     allow=
     if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow=--allow-unreplayable; fi
+    if grep -q '^ \* @device-reads' "tests/parity/sor2/$e.c"; then allow="$allow --device-reads"; fi
     # shellcheck disable=SC2086
     if [ ! -s "$caps" ]; then
         printf '%s FAIL: no calls captured (lower @every; the route may not call it)\n' "$e" >> "$report"
@@ -135,12 +136,19 @@ for e in $entries; do
         continue
     fi
     sweeps "$e" > "$out/$e.sweeps"
+    sweep_ok=1
     while read -r sweep; do
         # shellcheck disable=SC2086
         if "$out/sor2_parity" "$rom" "$core" "$caps" $allow --max 128 --sweep $sweep > "$out/$e.sweep.txt"
-        then r=pass; else r=FAIL; ok=0; fi
+        then r=pass; else r=FAIL; ok=0; sweep_ok=0; fi
         printf '%s sweep [%s] %s: %s\n' "$e" "$sweep" "$r" "$(tail -n 1 "$out/$e.sweep.txt")" >> "$report"
     done < "$out/$e.sweeps"
+    if [ "$sweep_ok" = 0 ]; then
+        # A mutant would fail the failing sweep too and count as rejected.
+        printf '%s mutants not run: a sweep fails\n' "$e" >> "$report"
+        rm -f "$caps"
+        continue
+    fi
     src=$(grep -l "@routine \$$e" $game/*.c || true)
     mutants "$e" > "$out/$e.mutants"
     if [ -z "$src" ] && [ -s "$out/$e.mutants" ]; then

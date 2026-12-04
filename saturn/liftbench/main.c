@@ -101,6 +101,16 @@ void sor2_sound_request(uint16_t request) {
 static uint32_t g_vblank_waits;
 void sor2_wait_vblank(void) { g_vblank_waits++; }
 
+/* Device reads (sor2_game.h): counted; the bench's console has no pad
+ * pressed, the bus granted and the VDP idle. */
+static uint32_t g_dev_reads;
+uint32_t sor2_dev_read(uint32_t addr, uint8_t size) {
+    (void)addr;
+    (void)size;
+    g_dev_reads++;
+    return 0u;
+}
+
 /* Device writes (sor2_game.h): counted only; the bench draws nothing. */
 static uint32_t g_dev_writes;
 void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) {

@@ -118,6 +118,17 @@ const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed);
 /* --- platform boundary: provided by the build, not lifted --- */
 
 /*
+ * A device read the original makes, in its order and size: the pads
+ * ($A10003/$A10005, after the TH line written through sor2_dev_write), the
+ * version register $A10001, the Z80 bus grant $A11100, the VDP status
+ * port. The Saturn build answers from its I/O shim (pads from the SMPC, a
+ * US console, the bus always granted, the VDP never busy). Host parity
+ * gives the reference's synthetic answers to both runs (@device-reads)
+ * and compares the reads with the writes, in order.
+ */
+uint32_t sor2_dev_read(uint32_t addr, uint8_t size);
+
+/*
  * The wait for the next frame inside $001A18 (from $001A4E): the original
  * has set $FFFC10 = 3 and $FFFC4B = 0 and polls, interrupts on, until the
  * VBlank handler clears $FFFC10. The Saturn build returns once its VBlank
@@ -316,5 +327,8 @@ uint32_t sor2_place_script(uint32_t rec);
 
 /* $00DF6E: one of the section's enemy scripts from record `rec`; returns where it stopped. */
 uint32_t sor2_enemy_script(uint32_t rec);
+
+/* $0015F4: the VDP's registers at a screen change (PAL: 30 rows). */
+void sor2_vdp_init_regs(void);
 
 #endif

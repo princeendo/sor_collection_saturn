@@ -52,6 +52,10 @@ typedef struct {
 /* Answer device reads with logged synthetic values instead of making the
  * replay unsupported (replay_run.c; the native candidates set it). */
 extern bool replay_device_reads;
+/* The synthetic answer to the `index`th device read of a replay (from 0),
+ * as replay_reference gives it with replay_device_reads set: a candidate
+ * that makes the same reads gets the same values (sor2_dev_read). */
+uint32_t replay_device_value(uint32_t addr, uint8_t size, uint32_t index);
 /* Seeds the synthetic device read values (the native candidates set it to
  * the capture number before each capture's two runs). */
 extern uint32_t replay_read_seed;

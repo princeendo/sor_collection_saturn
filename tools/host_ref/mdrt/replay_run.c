@@ -64,6 +64,13 @@ static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
         return 0u;
     }
     const uint32_t index = bus->out->read_count++;
+    const uint32_t value = replay_device_value(addr, size, index);
+    bus->out->writes[bus->out->write_count++] =
+        (replay_write_t){ addr & 0x00FFFFFFu, value, size, 1u };
+    return value;
+}
+
+uint32_t replay_device_value(uint32_t addr, uint8_t size, uint32_t index) {
     uint32_t value;
     if (replay_read_seed % 4u == 3u && index < 8u) {
         value = (replay_read_seed * 2654435761u >> 7) & 0x3Fu;
@@ -80,8 +87,6 @@ static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
     if (size == 1u) value &= 0xFFu;
     else if (size == 2u) value &= 0xFFFFu;
     if (replay_z80_free && size == 1u && (addr & 0x00FFFFFFu) == 0x00A01FFDu) value &= 0x7Fu;
-    bus->out->writes[bus->out->write_count++] =
-        (replay_write_t){ addr & 0x00FFFFFFu, value, size, 1u };
     return value;
 }
 static uint8_t replay_read8(void *ctx, uint32_t addr) {
