@@ -174,5 +174,15 @@ typedef struct {
     uint16_t hit_sound; /* the hit's sound request (D7.W), when a reach is nonzero */
 } sor2_attack_t;
 sor2_attack_t sor2_attack_box(uint32_t self, uint8_t d3);
+/* $005736: free slot n at $FFFA00; returns the slot. */
+uint32_t sor2_free_slot(uint8_t n);
+/* $00570A: free the chain of slots an object links to through +$1F. */
+void sor2_free_slot_chain(uint32_t self);
+/* $00C61E: an object waiting to enter play. */
+void sor2_wait_to_enter(uint32_t self);
+/* $00F81A: is a depth distance within twice the two half depths (C)? */
+bool sor2_depth_within(uint16_t d, uint16_t half_a, uint16_t half_b);
+/* $011BA2: knock off the object linked at +$34. */
+void sor2_knock_off_linked(uint32_t self);
 
 #endif
