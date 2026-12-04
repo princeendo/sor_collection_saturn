@@ -73,6 +73,7 @@ every() {
     021F6A) echo 27 ;;
     021DD8) echo 27 ;;
     00EDDC) echo 160 ;;
+    0053EA) echo 240 ;;
     *) echo 750 ;;
     esac
 }
@@ -90,6 +91,7 @@ sweeps() {
         "E 0 1 --or8 49 8 --set8 6C 4" "6D 0 65280 --step 256 --or8 49 8 --set8 6C 4" ;;
     021DD8) printf '%s\n' "2 -160 160 --poke 5E 1" "24 -160 160 --poke 5E 1" "1E 0 65280 --step 256 --poke 5E 1" \
         "A 0 65280 --step 256 --poke 5E 1" ;;
+    0053EA) printf '%s\n' "24 -96 96" "6A -32 32" "24 -96 96 --poke 6A 16" ;;
     00EDDC)
         # X and Y velocity and position across the limits; then the area
         # rows with edges (stage word $FFFC42, section $FFFC44; the list is
@@ -125,6 +127,8 @@ mutants() {
         's/if (!draw_in_use(order\[j\]))/if (0)/' ;;
     020DF4) printf '%s\n' 's/< 0xFA00u/< 0xF900u/' 's/(uint16_t)(position + 6u)/(uint16_t)(position + 4u)/' \
         's/if (timer != 1u)/if (timer != 2u)/' ;;
+    0053EA) printf '%s\n' 's/(int16_t)d <= (int16_t)limit/(int16_t)d < (int16_t)limit/' 's/if ((d \& 0x8000u) != 0u)/if (0)/' \
+        's/(uint16_t)(a_half \* 2u)/a_half/' 's/sor2_r16(b + OBJ_DEPTH) - b_half/sor2_r16(b + OBJ_DEPTH) + b_half/' ;;
     00EDDC) printf '%s\n' 's/s16(x) <= s16(X_MIN)/s16(x) < s16(X_MIN)/' 's/if (s16(x) >= s16(edge)) {/if (s16(x) > s16(edge)) {/' \
         's/x = lo;/x = (uint16_t)(lo + 1u);/' 's/(uint16_t)(rise + rise) + lo/(uint16_t)(rise + rise + 1u) + lo/' \
         's/? HELD_OFFSETS_OTHER : HELD_OFFSETS_SAME/? HELD_OFFSETS_SAME : HELD_OFFSETS_OTHER/' \

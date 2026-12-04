@@ -60,8 +60,9 @@ enum {
 typedef uint32_t lb_result_t;
 
 /* The same, read from the reference's data registers at the return. */
-static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8]) {
+static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], uint16_t sr) {
     switch (pc & 0x00FFFFFFu) {
+    case 0x0053EAu: return sr & 1u; /* C */
     case 0x00EDDCu: return (d[5] & 0xFFu) << 8 | (d[3] & 0xFFu);
     default: return 0u;
     }
@@ -79,6 +80,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], lb_result_t *resu
         *result = (uint32_t)r.clamped << 8 | r.on_edge;
         return true;
     }
+    case 0x0053EAu: *result = sor2_depth_overlap(a[2], a[3]) ? 1u : 0u; return true;
     case 0x020D0Eu: sor2_build_sprites(a[5]); return true;
     case 0x021F6Au: sor2_sort_draw_order(); return true;
     case 0x020DF4u: sor2_animate(a[5]); return true;

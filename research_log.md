@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe: `$0053EA` lifted; eight entries timed
+
+- `$0053EA` (depth overlap; returns C) is lifted. Parity compares the
+  returned flag with the reference's C. The full suite passes: 1,396,276
+  replays, 31 of 31 mutants rejected.
+- Frame 7462 with eight entries (139 calls, 73,154 68000 cycles): 67,064 /
+  30,460 SH-2 cycles, 14.9% / 6.8% of a frame. `CHECK: PASS 139 CALLS`.
+  `LIFT.BIN` `8e138c93…7d821f28`, image `347a7925…742260b4`.
+
 ## 2026-12-04 — M2.2b probe: Colin chose probe first; seven entries timed
 
 - **Decision.** Colin chose probe first. The master plan now defines the

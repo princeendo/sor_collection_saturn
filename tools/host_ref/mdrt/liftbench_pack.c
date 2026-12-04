@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
         lb_result_t result = 0u;
         if (why == NULL && !lift_call(pc, in->a, &result)) why = "entry not lifted";
         if (why == NULL && g_faults != 0u) why = "read outside CORE_US.PAK";
-        if (why == NULL && result != lb_reference_result(pc, ref.end.d)) why = "returned value differs";
+        if (why == NULL && result != lb_reference_result(pc, ref.end.d, ref.end.sr)) why = "returned value differs";
         if (why == NULL) {
             const uint32_t dead_lo = ref.stack_low & 0xFFFFu, dead_hi = in->a[7] & 0xFFFFu;
             for (uint32_t i = 0; i < 0x10000u && why == NULL; i++) {

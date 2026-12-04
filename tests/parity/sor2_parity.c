@@ -107,6 +107,11 @@ static bool call_010f0c(const replay_state_t *in, const replay_result_t *ref) {
 
 /* $00EDDC: the object in A2. Its callers test D5.B (X clamped) and D3.B
  * (an edge set X), which it returns; they are compared here. */
+/* $0053EA: objects in A2 and A3; its callers test C, compared here. */
+static bool call_0053ea(const replay_state_t *in, const replay_result_t *ref) {
+    return sor2_depth_overlap(in->a[2], in->a[3]) == ((ref->end.sr & 1u) != 0u);
+}
+
 static bool call_00eddc(const replay_state_t *in, const replay_result_t *ref) {
     const sor2_area_t r = sor2_move_in_area(in->a[2]);
     return r.clamped == (uint8_t)ref->end.d[5] && r.on_edge == (uint8_t)ref->end.d[3];
@@ -125,6 +130,7 @@ static const struct {
     {0x021DD8u, call_021dd8, "sor2_marker_sprite", 5u},
     {0x010F0Cu, call_010f0c, "sor2_move_by_speed", 2u},
     {0x00EDDCu, call_00eddc, "sor2_move_in_area", 2u},
+    {0x0053EAu, call_0053ea, "sor2_depth_overlap", 2u},
 };
 
 static unsigned obj_reg_of(uint32_t pc) {

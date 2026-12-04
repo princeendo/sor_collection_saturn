@@ -16,6 +16,7 @@
  * (tools/decomp/verify_coverage.py, tools/decomp/sor2_m22b.py).
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "sat_pak.h"
@@ -122,5 +123,7 @@ typedef struct {
     uint8_t on_edge; /* $FF when an edge set X (D3.B) */
 } sor2_area_t;
 sor2_area_t sor2_move_in_area(uint32_t obj);
+/* $0053EA: do two objects overlap in depth (the original's C flag)? */
+bool sor2_depth_overlap(uint32_t a, uint32_t b);
 
 #endif
