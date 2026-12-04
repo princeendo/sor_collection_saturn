@@ -51,3 +51,16 @@ sor2_attack_t sor2_attack_box(uint32_t self, uint8_t d3) {
     sor2_w16(self + OBJ_ATTACK_Z, sext8(z));
     return r;
 }
+
+/*
+ * @routine $00F81A
+ *
+ * The tail of the depth test $00F800, entered by its fall-through: with
+ * `d` (D1.W) the depth distance and `half_a`, `half_b` (D2.W, D3.W) the two
+ * half depths, true (the original's C set) unless d > 2 * (half_a +
+ * half_b) as signed words. $00F800's caller ($00F75C) reads C alone.
+ */
+bool sor2_depth_within(uint16_t d, uint16_t half_a, uint16_t half_b) {
+    const uint16_t limit = (uint16_t)(half_a * 2u + half_b * 2u);
+    return (int16_t)d <= (int16_t)limit;
+}
