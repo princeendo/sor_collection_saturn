@@ -198,5 +198,23 @@ void sor2_draw_lives(uint32_t self);
 void sor2_draw_timer(void);
 /* $001BB8: add points to a player's score; extra lives. */
 void sor2_add_score(uint32_t self, uint32_t points);
+/* $00E610, $00E624: is player 1, player 2 in play (the original's C clear)? */
+bool sor2_player1_in_play(void);
+bool sor2_player2_in_play(void);
+/* A slot search's result: found (C clear) and the slot (A0). */
+typedef struct {
+    bool found;
+    uint32_t obj;
+} sor2_slot_t;
+/* $00E356: take a free effect slot at $FFFA60. */
+sor2_slot_t sor2_take_effect_slot(void);
+/* $00E410: take a free enemy object, $FFF600 or $FFF500 down to $FFF100. */
+sor2_slot_t sor2_take_enemy_slot(void);
+/* $00E44C: take the enemy object $FFF100 when free. */
+sor2_slot_t sor2_take_last_enemy_slot(void);
+/* $010A4E: reset the stage's item, player and effect objects. */
+void sor2_reset_objects(void);
+/* $001808: load colours into the palette buffer at $FFEC00. */
+void sor2_load_palette(uint32_t src);
 
 #endif
