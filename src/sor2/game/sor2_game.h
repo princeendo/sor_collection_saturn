@@ -294,4 +294,13 @@ void sor2_player_knocked_down(uint32_t self, uint16_t buttons);
 /* $0018D0: count + 1 colours from src into $FFEC00 + offset, darkened by level & 7. */
 void sor2_fade_palette(uint32_t src, uint16_t offset, uint16_t level, uint16_t count);
 
+/* $000800: one player's buffered A press, double tap to run and held B (timers: A0). */
+void sor2_pad_player(uint32_t timers, uint8_t pressed, uint32_t pad, uint32_t player);
+/* $00089E: feed the pads from the demo's recorded streams while a demo plays. */
+void sor2_demo_input(void);
+/* $0007C8: the pads for the frame: demo, the players' copies, buffered presses. */
+void sor2_pad_frame(void);
+/* $0011E4: a VBlank mode handler with nothing to do. */
+void sor2_vblank_idle(void);
+
 #endif
