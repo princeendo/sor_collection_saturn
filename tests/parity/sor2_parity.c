@@ -45,7 +45,6 @@
 #include "sat_pak.h"
 #include "sor2_game.h"
 
-extern sat_spak_t g_sor2_core;
 
 static unsigned long g_faults;
 static uint32_t g_fault_addr;
@@ -228,7 +227,7 @@ int main(int argc, char **argv) {
     }
     memcpy(g_core_pak, pak, pak_size);
     free(pak);
-    if (sat_spak_open(&g_sor2_core, g_core_pak, (uint32_t)pak_size) != SAT_SPAK_OK) {
+    if (sor2_open_core(g_core_pak, (uint32_t)pak_size) != SAT_SPAK_OK) {
         fprintf(stderr, "%s: not a valid SPAK\n", argv[2]);
         return 2;
     }

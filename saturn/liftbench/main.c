@@ -48,7 +48,6 @@ enum {
     ENTRIES = 16, /* listed on screen, in order of first call; more count in ALL only */
 };
 
-extern sat_spak_t g_sor2_core;
 
 static uint32_t k_entries[ENTRIES];
 static unsigned g_entry_count;
@@ -318,7 +317,7 @@ static bool setup(void) {
     }
     stage("LOADING CORE_US.PAK");
     if (!load("CORE_US.PAK", g_core_pak, SOR_GAME_CORE_PAK_SIZE, &pak_size) ||
-        sat_spak_open(&g_sor2_core, g_core_pak, pak_size) != SAT_SPAK_OK) {
+        sor2_open_core(g_core_pak, pak_size) != SAT_SPAK_OK) {
         g_error = "CORE_US.PAK MISSING OR BAD";
         return false;
     }

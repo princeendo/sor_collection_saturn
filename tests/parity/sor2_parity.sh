@@ -8,7 +8,8 @@
 #      1623) and 128 on the mid-game join script
 #      (tests/parity/scripts/sor2_p2_join.txt, from tick 2100);
 #   2. replay each capture on the 68000 interpreter and the lifted C
-#      (tests/parity/sor2_parity.c, clang -fsanitize=address,undefined), with
+#      (tests/parity/sor2_parity.c, clang -fsanitize=address,undefined, and
+#      SOR2_CHECK_ALIGN: an odd word address stops the run), with
 #      cartridge data from a freshly built CORE_US.PAK;
 #   3. replay again with the routine's sweeps (below), which move the
 #      captured state across paths the route seldom takes.
@@ -47,7 +48,7 @@ runner() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
     r_src=$3
     shift 3
     # shellcheck disable=SC2046
-    clang -std=c11 -Wall -Wextra -Werror -I$m -Isrc/common -I$game -DREPLAY_NO_MAIN -DREPLAY_NO_AOT \
+    clang -std=c11 -Wall -Wextra -Werror -I$m -Isrc/common -I$game -DREPLAY_NO_MAIN -DREPLAY_NO_AOT -DSOR2_CHECK_ALIGN \
         "$@" tests/parity/sor2_parity.c $(ls $game/*.c | grep -v "^$r_old\$") $([ "$r_src" = none ] || echo "$r_src") \
         src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c \
         $m/replay_run.c $m/m68k.c -o "$r_out"

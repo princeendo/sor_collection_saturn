@@ -1359,4 +1359,4 @@ frame. Cartridge data lookups decide the cost. A binary search of
 `CORE_US.PAK`'s index per sprite piece made the sprite builder 1.7 times
 slower (93,392 / 77,736 cycles for its 51 calls). One lookup per frame
 brought it to 47,208 / 32,010. Look data up once per object or frame,
-never once per element. [Record](../research/m2.2b-sor2-slice.md#saturn-timing-of-the-lifted-routines-2026-12-04-confirmed-emulator).
+never once per element. A 4 KiB page directory over the pack index, and native 16-bit work RAM access (the SH-2 is big-endian and 68000 words are even-aligned), bring seven lifted entries (71,558 68000 cycles on the same frame) to 63,976 / 30,473 SH-2 cycles: 14.3% / 6.8% of a frame. [Record](../research/m2.2b-sor2-slice.md#saturn-timing-of-the-lifted-routines-2026-12-04-confirmed-emulator).

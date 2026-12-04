@@ -54,5 +54,13 @@ sat_spak_result_t sat_spak_open(sat_spak_t *pak, const void *blob, uint32_t size
 /* The bytes of the entry that starts at cartridge address `address` (or,
  * for raw data, the rest of the entry that holds it); NULL if none. */
 const uint8_t *sat_spak_lookup(const sat_spak_t *pak, uint32_t address, uint32_t *size);
+/* The same, searching only the entries [first, end): a caller that knows
+ * where the entry holding `address` can be (a page directory built with
+ * sat_spak_lower_bound) saves most of the search. NULL also when the entry
+ * that holds `address` is outside the range. */
+const uint8_t *sat_spak_lookup_range(const sat_spak_t *pak, uint32_t address, uint32_t *size,
+                                     uint32_t first, uint32_t end);
+/* The number of entries whose address is below `address`. */
+uint32_t sat_spak_lower_bound(const sat_spak_t *pak, uint32_t address);
 
 #endif

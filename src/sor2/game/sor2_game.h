@@ -18,28 +18,66 @@
 
 #include <stdint.h>
 
+#include "sat_pak.h"
 #include "sor_game_mem.h"
 
 /* --- work RAM (big-endian, as the 68000 stores it) --- */
 
+/*
+ * Word accesses are at even addresses, as the 68000's must be (an odd one
+ * is an address error there). The SH-2 is big-endian too, so on the Saturn
+ * a word is one 16-bit access and a long two (a long may sit on any even
+ * address); hosts of the other byte order assemble bytes. SOR2_CHECK_ALIGN
+ * (the host parity tests) stops on an odd word address, which would fault
+ * on the SH-2.
+ */
+#if defined(SOR2_CHECK_ALIGN)
+#include <stdio.h>
+#include <stdlib.h>
+static inline void sor2_check_even(uint32_t addr) {
+    if ((addr & 1u) != 0u) {
+        fprintf(stderr, "sor2: word access at odd address $%06X\n", (unsigned)(addr & 0xFFFFFFu));
+        abort();
+    }
+}
+#else
+static inline void sor2_check_even(uint32_t addr) { (void)addr; }
+#endif
+
 static inline uint8_t sor2_r8(uint32_t addr) { return g_wram[addr & 0xFFFFu]; }
 
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+typedef uint16_t __attribute__((may_alias)) sor2_word_t;
+
 static inline uint16_t sor2_r16(uint32_t addr) {
+    sor2_check_even(addr);
+    return *(const sor2_word_t *)(const void *)&g_wram[addr & 0xFFFFu];
+}
+
+static inline void sor2_w16(uint32_t addr, uint16_t v) {
+    sor2_check_even(addr);
+    *(sor2_word_t *)(void *)&g_wram[addr & 0xFFFFu] = v;
+}
+#else
+static inline uint16_t sor2_r16(uint32_t addr) {
+    sor2_check_even(addr);
     const uint8_t *p = &g_wram[addr & 0xFFFFu];
     return (uint16_t)((uint16_t)p[0] << 8 | p[1]);
 }
+
+static inline void sor2_w16(uint32_t addr, uint16_t v) {
+    sor2_check_even(addr);
+    uint8_t *p = &g_wram[addr & 0xFFFFu];
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+#endif
 
 static inline uint32_t sor2_r32(uint32_t addr) {
     return (uint32_t)sor2_r16(addr) << 16 | sor2_r16(addr + 2u);
 }
 
 static inline void sor2_w8(uint32_t addr, uint8_t v) { g_wram[addr & 0xFFFFu] = v; }
-
-static inline void sor2_w16(uint32_t addr, uint16_t v) {
-    uint8_t *p = &g_wram[addr & 0xFFFFu];
-    p[0] = (uint8_t)(v >> 8);
-    p[1] = (uint8_t)v;
-}
 
 static inline void sor2_w32(uint32_t addr, uint32_t v) {
     sor2_w16(addr, (uint16_t)(v >> 16));
@@ -59,6 +97,10 @@ static inline uint32_t sor2_be32(const uint8_t *p) {
  * port must not hide (rule 2): sor2_data() halts on the diagnostic screen on
  * the Saturn, and the host tests record it. Never NULL. */
 const uint8_t *sor2_data(uint32_t addr, uint32_t len);
+
+/* Open CORE_US.PAK (`size` bytes at `blob`, which must stay in place) for
+ * sor2_data: sat_spak_open, then sor2_data's page directory. */
+sat_spak_result_t sor2_open_core(const void *blob, uint32_t size);
 
 /* --- lifted routines --- */
 

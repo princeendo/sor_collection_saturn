@@ -22,6 +22,16 @@ int main(int argc, char **argv) {
     while (r == SAT_SPAK_OK && scanf("%x", &a) == 1) {
         uint32_t size = 0;
         const uint8_t *p = sat_spak_lookup(&pak, a, &size);
+        /* The page-directory search (src/sor2/game/sor2_data.c) must find
+         * the same entry. */
+        const uint32_t first = sat_spak_lower_bound(&pak, a & ~0xFFFu);
+        uint32_t range_size = 0;
+        const uint8_t *q = sat_spak_lookup_range(&pak, a, &range_size, first != 0u ? first - 1u : 0u,
+                                                 sat_spak_lower_bound(&pak, (a | 0xFFFu) + 1u));
+        if (q != p || (p != NULL && range_size != size)) {
+            printf("%X range lookup differs\n", a);
+            continue;
+        }
         printf("%X %ld %u\n", a, p == NULL ? -1L : (long)(p - pak.data), p == NULL ? 0u : size);
     }
     return 0;

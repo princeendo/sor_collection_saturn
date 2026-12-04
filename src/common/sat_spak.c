@@ -53,12 +53,35 @@ sat_spak_open(sat_spak_t *pak, const void *blob, uint32_t size)
     return SAT_SPAK_OK;
 }
 
+uint32_t
+sat_spak_lower_bound(const sat_spak_t *pak, uint32_t address)
+{
+    uint32_t lo = 0u;
+    uint32_t hi = pak->count;
+    while (lo < hi) {
+        const uint32_t mid = (lo + hi) >> 1;
+        if (be32(pak->index + SPAK_ENTRY * mid) < address) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+}
+
 const uint8_t *
 sat_spak_lookup(const sat_spak_t *pak, uint32_t address, uint32_t *size)
 {
-    /* The last entry whose address is at or below `address`. */
-    uint32_t lo = 0u;
-    uint32_t hi = pak->count;
+    return sat_spak_lookup_range(pak, address, size, 0u, pak->count);
+}
+
+const uint8_t *
+sat_spak_lookup_range(const sat_spak_t *pak, uint32_t address, uint32_t *size, uint32_t first,
+                      uint32_t end)
+{
+    /* The last entry in [first, end) whose address is at or below `address`. */
+    uint32_t lo = first;
+    uint32_t hi = end;
     while (lo < hi) {
         const uint32_t mid = (lo + hi) >> 1;
         if (be32(pak->index + SPAK_ENTRY * mid) <= address) {
@@ -67,7 +90,7 @@ sat_spak_lookup(const sat_spak_t *pak, uint32_t address, uint32_t *size)
             hi = mid;
         }
     }
-    if (lo == 0u) {
+    if (lo == first) {
         return NULL;
     }
     const uint8_t *const e = pak->index + SPAK_ENTRY * (lo - 1u);

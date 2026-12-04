@@ -1,5 +1,26 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe: Colin chose probe first; seven entries timed
+
+- **Decision.** Colin chose probe first. The master plan now defines the
+  probe: the 75 hot entries lifted with parity, timed on the busiest Stage 1
+  two-player frames (cold), plus the renderer subset, `Streamed` audio and
+  the last ~1%. It passes at ≤80% of a frame. Lifting the rest of the slice
+  waits for it.
+- **`$00EDDC`.** Lifted (walkable area). Parity now compares returned values
+  with the reference's registers, each entry names its object register, and
+  sweeps can set absolute work RAM addresses. All 10 mutants are rejected.
+  A first choice of area rows misread the table and missed the wall path.
+- **Bench.** `liftbench_pack` writes `LIFT.BIN` for any entries
+  (`NATBENCH_ENTRIES`). On frame 7462 the seven lifted entries took
+  92,136 / 52,564 SH-2 cycles (cold / warm). With a page directory in
+  `sor2_data` they took 76,928 / 40,268. With native 16-bit work RAM access
+  on the SH-2 they take 63,976 / 30,473, which is 14.3% / 6.8% of a frame.
+  `CHECK: PASS 127 CALLS` in each run.
+- **Mistake.** Rewriting the record's opening cut out its middle sections
+  (the slice was taken to the last `## Gate clauses`). The record was
+  restored from git and the edits reapplied.
+
 ## 2026-12-04 — M2.2b: lifted routines timed on the SH-2 (gate still open)
 
 - Added `saturn/liftbench`, which times the lifted C on the SH-2 as `SOR2.BIN` compiles it, with no 68000 code linked. Also added `tools/host_ref/mdrt/liftbench_expect.c`, which checks every call against the interpreter and writes the Saturn self-check's expected checksums.
