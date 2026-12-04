@@ -158,10 +158,9 @@
     "name": "S2_17",
     "request": "0x0117",
     "loop": "musical",
-    "period_frames": 2688,
-    "frames": 14352,
-    "key": "rhythm",
-    "note": "musical loop, 44.9 s; note order and timing repeat but the FM pitch at key-on differs between passes, so only key-on bytes are matched (M2.1b)"
+    "period_frames": 67200,
+    "frames": 150000,
+    "note": "musical loop, 1,121.4 s: 25 passes of the 44.9 s figure. Each pass retunes FM part 0 channel 2, and the notes with their pitch repeat only after 25 passes (Colin's decision at M2.1b review: span the passes, not match by rhythm)"
    },
    {
     "name": "S2_18",

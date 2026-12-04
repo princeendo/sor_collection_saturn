@@ -3602,8 +3602,73 @@
    "music_quietest_0_4s_peak": 3529
   },
   "open": [
-   "$0117 loops by rhythm; one FM channel retuned per pass (reviewer host log, not reproduced here)",
    "gate wording: is built vs placed and checked"
-  ]
+  ],
+  "s2_17_spans_passes": {
+   "decision": "Colin: span the passes until the pitch comes round",
+   "host_log_frames": 240000,
+   "period_frames": 67200,
+   "passes": 25,
+   "loop_seconds": 1121.444,
+   "intro_samples": 59277,
+   "notes_checked": 223242,
+   "notes_off_frame": 0,
+   "pass_median_db": 0.09,
+   "pass_p99_db": 1.0,
+   "control_median_db": 1.02,
+   "splice_max_diff": 3601,
+   "adpcm_error_near_rejoin": 1616,
+   "crossfade": true,
+   "adp_bytes": 35981312,
+   "adp_sha256": "ccce9d1b3dd3d540aa934727f4cfe61d0e88c5935b0bef40caaebfaa811ee65a",
+   "streams_total_bytes": 117043200,
+   "render_seconds": 300.5,
+   "render_peak_rss_bytes": 3317432320,
+   "other_24_streams_byte_identical": true,
+   "mednafen": {
+    "pad": "saturn/disc/gates/m21b_s17_wrap.pad",
+    "satiator_bin_sha256_prefix": "fdf77a79458ad576",
+    "sor2_bin_sha256_prefix": "d1b52fd5",
+    "carts": [
+     "none",
+     "extram4"
+    ],
+    "wrap_seamless": true,
+    "rejoin_seamless": true,
+    "offset_change": 0.0,
+    "step_at_seam": [
+     13,
+     924
+    ],
+    "max_step_around": [
+     2036,
+     2773
+    ],
+    "near_err": [
+     6.2,
+     25.7
+    ],
+    "err_around": [
+     33.5,
+     42.6
+    ],
+    "fit_resid_db": [
+     -49.5,
+     -51.2
+    ],
+    "sfx_keyed": 3,
+    "sfx_heard": 3,
+    "scan_s": [
+     18.8,
+     1158.7
+    ],
+    "scan_complete": true,
+    "starves": 0,
+    "late": 0,
+    "cd_errors": 0,
+    "fifo_min": 41216,
+    "bank_crc": "b087e534"
+   }
+  }
  }
 }

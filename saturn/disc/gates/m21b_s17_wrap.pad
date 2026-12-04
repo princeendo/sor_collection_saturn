@@ -1,0 +1,16 @@
+# M2.1b review (two-player input script, master plan 5.2): SOR2.BIN streams
+# S2_17.ADP, whose musical loop spans 25 passes (intro 1.85 s, loop
+# 1,121.4 s: one wrap at 1,123.3 s, its rejoin 1.0 s later). SFX left (A)
+# and right (B) early; hold past the wrap and rejoin; then L+R+Start.
+60:-          # shelf settles (cursor 0, SOR1)
+2:R           # cursor -> SOR2
+10:-
+2:A           # launch SOR2: the stream starts before its first frame
+1500:-        # 25 s
+2:A           # SFX 0, left
+60:-
+2:B           # SFX 1, right
+33300:-
+33300:-       # about 1,137 s after the launch: past the wrap and its rejoin
+30:SM         # L+R+Start: save, stop the stream, stage LAUNCHER.BIN
+120:-         # shelf; the script ends here

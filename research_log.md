@@ -1651,3 +1651,21 @@ left channel stops 13.2 ms before the right, and both then sit within ±3
 for 3.2 s before exact zeros. The scan's stop rule allows for this; the
 cause is a question for M2.3. `$0117` needs Colin's decision.
 [Record](research/m2.1b-sor2-packer.md#review-2026-12-03).
+
+## 2026-12-03 M2.1b review: `$0117` spans its 25 passes
+
+Colin chose to have `S2_17` loop when its pitch comes round. A
+240,000-frame host log of `$0117` shows the full note sequence, pitch
+included, repeating every 25 passes (67,200 frames, 1,121.4 s); every
+pass retunes FM part 0 channel 2. That is the §4.1 musical rule as
+written, so the rhythm match is removed.
+
+The stream is now 34.3 MiB, with 0 of 223,242 notes off-frame and a
+pass difference of 0.09 dB. *SoR2*'s streams total 111.6 MiB, against the
+plan's 100–115 MiB estimate for the whole trilogy.
+
+The render now holds PCM as 16-bit arrays (5.0 min, 3.3 GB peak). The
+other 24 streams are byte-identical. In Mednafen, on both carts, a
+one-wrap script shows the 18.7-minute wrap and its rejoin seamless, with
+3 SFX keyed and 3 heard, and 0 starves.
+[Record](research/m2.1b-sor2-packer.md#0117-spans-its-passes-2026-12-03).

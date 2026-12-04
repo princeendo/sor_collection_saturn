@@ -182,7 +182,8 @@ def _keyon(frame: int, ch: int, fnum: int) -> list[tuple[int, int, int]]:
     return [(m, 0, 0xA4 + ch), (m, 1, 0x22), (m, 0, 0xA0 + ch), (m, 1, fnum), (m, 0, 0x28), (m, 1, 0xF0 | ch)]
 
 
-def _song(passes: int, first_short: bool = False, nudge: bool = False) -> list[tuple[int, int, int]]:
+def _song(passes: int, first_short: bool = False, nudge: bool = False,
+          retune: int = 0) -> list[tuple[int, int, int]]:
     """Two intro notes, then a 3-note figure every 12 frames, with a per-frame
     write cycling every 7 passes (an LFO phase) so frames repeat exactly only
     after 84 frames."""
@@ -197,6 +198,9 @@ def _song(passes: int, first_short: bool = False, nudge: bool = False) -> list[t
             # nudge: the middle note one frame late in every other pass; pass
             # starts (and so pass lengths) stay the same.
             late = 1 if nudge and j == 1 and k % 2 else 0
+            # retune: channel 2's pitch steps each pass and comes round
+            # after `retune` passes (as `$0117`'s does after 25).
+            fn += (k % retune) * 4 if retune and ch == 2 else 0
             ev += _keyon(base + 1 + 3 * j + late, ch, fn)
     for f in range(start + 12 * passes + 1):
         ev.append((f * FRAME_MCLK + 50, 0, 0x22))
@@ -286,3 +290,11 @@ def test_stream_check_names_missing_and_bad_streams(tmp_path, monkeypatch) -> No
     bad[adp.BODY_OFFSET + 100] ^= 1  # in the body (the file ends in sector padding)
     (audio / "S2_01.ADP").write_bytes(bytes(bad))
     assert any(p.startswith("S2_01") for p in R.check_streams(tmp_path / "out"))
+
+
+def test_musical_loop_waits_for_a_retuned_channel_to_come_round() -> None:
+    from tools.pack import render_bgm_streams as R
+
+    loop = R.find_musical_loop(_song(40, retune=5), 0, window=4)
+    assert loop["period_frames"] == 5 * 12 and loop["period_notes"] == 15
+    assert loop["notes_off_frame"] == 0 and loop["seam_drift_frames"] == 0

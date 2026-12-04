@@ -34,9 +34,9 @@ import argparse
 import hashlib
 import json
 import shutil
-import struct
 import subprocess
 import sys
+from array import array
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -161,7 +161,7 @@ def note_ons(events: list[tuple[int, int, int]]) -> list[tuple[int, tuple]]:
 
 
 def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
-                      window: int = MUSICAL_WINDOW, key: str = "note") -> dict:
+                      window: int = MUSICAL_WINDOW) -> dict:
     """The musical loop (master plan §4.1, M2.1b): the note-on sequence
     (``note_ons``) repeats with period T notes from note S to the end of the
     run, the earliest S of any T and then the smallest T (a short figure that
@@ -171,13 +171,11 @@ def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
     on the same frames each time, and only per-frame effects (modulation,
     envelopes) differ, as they do across the seam. The loop starts at the
     first iteration as long as the one after it, so the seam drifts by 0
-    frames when the run has such a pair.
-
-    ``key="rhythm"`` matches the key-on bytes only, not the frequency at
-    key-on (for a track whose pitch at key-on differs between passes; the
-    render then measures how far the passes differ in sound)."""
+    frames when the run has such a pair. Notes match with their frequency
+    registers: a track that retunes a channel each pass (`$0117`) loops only
+    when the pitch comes round, so its run must hold two such periods."""
     notes = [(f, k) for f, k in note_ons(events) if f >= first_frame]
-    keys = [hash(k if key == "note" else k[:2]) for _, k in notes]
+    keys = [hash(k) for _, k in notes]
     n = len(keys)
     if n < 2 * window:
         raise ValueError("too few notes for a musical loop")
@@ -216,7 +214,7 @@ def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
     if off_frame:
         raise ValueError(f"{off_frame} notes not one period ({period} frames) after their match "
                          "in the pass before")
-    return {"rule": "musical", "key": key, "period_frames": period,
+    return {"rule": "musical", "period_frames": period,
             "start_frame": starts[first] - first_frame, "period_notes": t,
             "iteration_frames": iters, "first_iteration": first,
             "seam_drift_frames": abs(iters[first + 1] - period), "notes_off_frame": off_frame,
@@ -262,13 +260,17 @@ def first_music_frame(events: list[tuple[int, int, int]], inject_frame: int) -> 
 
 
 def render_pcm(bin_dir: Path, log: Path, first_mclk: int, samples: int, num: int, den: int,
-               out: Path) -> tuple[list[int], list[int], dict]:
+               out: Path) -> tuple[array, array, dict]:
+    """The render as two 16-bit arrays (2 bytes a sample: `$0117`'s two
+    18.7-minute passes would take about 10 GB as Python int lists)."""
     res = subprocess.run([str(bin_dir / "render_stream"), str(log), str(first_mclk), str(samples),
                           str(num), str(den), str(out)], check=True, capture_output=True, text=True)
     stats = {k: int(v) for k, v in (line.split() for line in res.stdout.split("\n") if line)}
-    raw = out.read_bytes()
-    pcm = struct.unpack(f">{len(raw) // 2}h", raw)
-    return list(pcm[0::2]), list(pcm[1::2]), stats
+    pcm = array("h")
+    pcm.frombytes(out.read_bytes())
+    if sys.byteorder == "little":
+        pcm.byteswap()  # render_stream writes big-endian
+    return pcm[0::2], pcm[1::2], stats
 
 
 def last_sounding_frame(events: list[tuple[int, int, int]]) -> int:
@@ -395,7 +397,7 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     if track.get("oneshot"):
         return render_oneshot(track, game, out_dir, work, bin_dir, log, events, f0)
     if track.get("loop") == "musical":
-        loop = find_musical_loop(events, f0, key=track.get("key", "note"))
+        loop = find_musical_loop(events, f0)
     else:
         loop = find_loop(events, f0)
     if "period_frames" in track and loop["period_frames"] != track["period_frames"]:
