@@ -1360,3 +1360,15 @@ frame. Cartridge data lookups decide the cost. A binary search of
 slower (93,392 / 77,736 cycles for its 51 calls). One lookup per frame
 brought it to 47,208 / 32,010. Look data up once per object or frame,
 never once per element. A 4 KiB page directory over the pack index, and native 16-bit work RAM access (the SH-2 is big-endian and 68000 words are even-aligned), bring seven lifted entries (71,558 68000 cycles on the same frame) to 63,976 / 30,473 SH-2 cycles: 14.3% / 6.8% of a frame. [Record](../research/m2.2b-sor2-slice.md#saturn-timing-of-the-lifted-routines-2026-12-04-confirmed-emulator).
+
+## D-103 — *SoR2*'s hot entry "`$004B10`" is `$004B18`, and its X test is `BPL`, not a signed compare
+
+**Host (USA ROM; `pc_count`, `tests/parity/sor2_parity.sh`), `M2.2b`.**
+The words at `$004B10` are data that decode as two `ORI.B #0`
+instructions, so the Stage 1 work ranking (D-101) credits the 179
+instructions a tick of the touch search `$004B18` to `$004B10`. The
+real entry is `$004B18`: the first of the six objects at `$FFF700` that
+the object in A2 touches, returned as C and A3. Its X test ends
+`CMP.W D1,D0; BPL`, which reads N alone, so a lift must test bit 15 of
+the 16-bit difference: a signed compare differs where the subtraction
+overflows, and parity rejects it. [Record](../research/m2.2b-sor2-slice.md#probe-progress-seven-entries-faster-data-and-word-access-2026-12-04-confirmed-emulator).

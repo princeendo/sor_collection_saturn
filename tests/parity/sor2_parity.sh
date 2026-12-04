@@ -17,7 +17,9 @@
 # deliberate error) must fail the same replays.
 #
 # Usage: tests/parity/sor2_parity.sh OUT_DIR
-#   ROM  default local/inputs/streets-of-rage-2-usa.md
+#   ROM      default local/inputs/streets-of-rage-2-usa.md
+#   ENTRIES  only these entries (space-separated, e.g. "0053EA 004B18");
+#            default every tagged routine. The gate runs them all.
 # Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
 # "parity: FAIL". Exit 0 only on PASS.
 set -eu
@@ -74,11 +76,12 @@ every() {
     021DD8) echo 27 ;;
     00EDDC) echo 160 ;;
     0053EA) echo 240 ;;
+    004B18) echo 60 ;;
     *) echo 750 ;;
     esac
 }
 # Sweeps per routine: "OFFSET FROM TO [--step N] [--poke OFFSET DELTA]" on
-# object words (A5, or A2 for $010F0C and $00EDDC), or on work RAM when the
+# object words (A5, or A2 for $010F0C, $00EDDC, $0053EA and $004B18), or on work RAM when the
 # offset is an address $FFxxxx (tests/parity/sor2_parity.c); a sweep runs
 # on the first 128 captures unless it gives its own --max.
 sweeps() {
@@ -92,6 +95,18 @@ sweeps() {
     021DD8) printf '%s\n' "2 -160 160 --poke 5E 1" "24 -160 160 --poke 5E 1" "1E 0 65280 --step 256 --poke 5E 1" \
         "A 0 65280 --step 256 --poke 5E 1" ;;
     0053EA) printf '%s\n' "24 -96 96" "6A -32 32" "24 -96 96 --poke 6A 16" ;;
+    004B18)
+        # Self's X, half width and depth; then the first two of the six
+        # objects at $FFF700 forced touchable (+$32 bit 6, +$49 bit 7); the
+        # half width over its whole range, where d - limit overflows (the
+        # original tests N alone); self marked touching nothing (+$48); and
+        # only the sixth object ($FFF980) forced, with self widened (+$66 and
+        # +$6A up 200) and its X over the whole word, so the loop's last pass
+        # is reached.
+        on="--or8 FFF732 40 --or8 FFF749 80 --or8 FFF7B2 40 --or8 FFF7C9 80"
+        printf '%s\n' "2 -96 96" "66 -24 24" "24 -64 64" "2 -160 160 --step 2 $on" "24 -96 96 --step 2 $on" \
+            "66 0 65280 --step 256 $on" "2 -160 160 --step 8 --or8 48 80 $on" \
+            "2 -32768 32752 --step 16 --poke 66 200 --poke 6A 200 --or8 FFF9B2 40 --or8 FFF9C9 80 --max 32" ;;
     00EDDC)
         # X and Y velocity and position across the limits; then the area
         # rows with edges (stage word $FFFC42, section $FFFC44; the list is
@@ -129,6 +144,11 @@ mutants() {
         's/if (timer != 1u)/if (timer != 2u)/' ;;
     0053EA) printf '%s\n' 's/(int16_t)d <= (int16_t)limit/(int16_t)d < (int16_t)limit/' 's/if ((d \& 0x8000u) != 0u)/if (0)/' \
         's/(uint16_t)(a_half \* 2u)/a_half/' 's/sor2_r16(b + OBJ_DEPTH) - b_half/sor2_r16(b + OBJ_DEPTH) + b_half/' ;;
+    004B18) printf '%s\n' 's/\& 0x40u) == 0u/\& 0x20u) == 0u/' 's/TOUCH_COUNT = 6u/TOUCH_COUNT = 5u/' \
+        's/+ o_half + o_half)/+ o_half)/' 's/if ((d \& 0x8000u) != 0u) {/if (0) {/' \
+        's/(sor2_r16(self + OBJ_X) - s_half)/(sor2_r16(self + OBJ_X) - s_half + 1u)/' \
+        's/if (((uint16_t)(d - limit) \& 0x8000u) != 0u) {/if ((int16_t)d < (int16_t)limit) {/' \
+        's/|| (sor2_r8(self + OBJ_FLAGS_48) \& 0x80u) != 0u//' ;;
     00EDDC) printf '%s\n' 's/s16(x) <= s16(X_MIN)/s16(x) < s16(X_MIN)/' 's/if (s16(x) >= s16(edge)) {/if (s16(x) > s16(edge)) {/' \
         's/x = lo;/x = (uint16_t)(lo + 1u);/' 's/(uint16_t)(rise + rise) + lo/(uint16_t)(rise + rise + 1u) + lo/' \
         's/? HELD_OFFSETS_OTHER : HELD_OFFSETS_SAME/? HELD_OFFSETS_SAME : HELD_OFFSETS_OTHER/' \
@@ -138,7 +158,7 @@ mutants() {
     esac
 }
 
-entries=$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u)
+entries=${ENTRIES:-$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u)}
 ok=1
 for e in $entries; do
     caps="$out/$e.caps"

@@ -125,5 +125,6 @@ typedef struct {
 sor2_area_t sor2_move_in_area(uint32_t obj);
 /* $0053EA: do two objects overlap in depth (the original's C flag)? */
 bool sor2_depth_overlap(uint32_t a, uint32_t b);
+uint32_t sor2_find_touching(uint32_t self);
 
 #endif

@@ -1,5 +1,22 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe: `$004B18` lifted; nine entries timed
+
+- `$004B18` (the first of the six objects at `$FFF700` that the object in
+  A2 touches) is lifted. It returns C and A3; parity compares both. The
+  work ranking's `$004B10` is this entry: `$004B10` holds data that
+  decodes as two `ORI.B` (D-103).
+- Its X test is `CMP.W; BPL` (N alone). A signed-compare mutant is
+  rejected by a sweep over the whole half-width range. A mutant that
+  skips the sixth object passed until a sweep forced only that object.
+- Full parity: 1,646,516 replays, 38 of 38 mutants rejected (17 min).
+  Unit tests 473 passed. `tests/parity/sor2_parity.sh` takes `ENTRIES=`.
+- Frame 7462 with nine entries (139 calls, 75,546 68000 cycles): 68,128 /
+  30,509 SH-2 cycles, 15.2% / 6.8% of a frame. `CHECK: PASS 139 CALLS`.
+  `LIFT9.BIN` `6f5c7906…72d0ead`, ISO `75499019…a944c25`.
+- Next: `$01101A` (linked object) and `$020BDC` (the object pass, which
+  calls six lifted routines).
+
 ## 2026-12-04 — M2.2b probe: `$0053EA` lifted; eight entries timed
 
 - `$0053EA` (depth overlap; returns C) is lifted. Parity compares the

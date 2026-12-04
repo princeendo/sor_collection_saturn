@@ -4,8 +4,16 @@
 #include "sor2_game.h"
 
 enum {
+    OBJ_X = 0x02u,          /* the X position */
+    OBJ_FLAGS_32 = 0x32u,   /* bit 6: can be touched */
+    OBJ_FLAGS_48 = 0x48u,   /* bit 7: touches nothing */
+    OBJ_FLAGS_49 = 0x49u,   /* bit 7: in play */
     OBJ_DEPTH = 0x24u,      /* the depth (Y) position */
+    OBJ_HALF_WIDTH = 0x66u, /* half the object's width */
     OBJ_HALF_DEPTH = 0x6Au, /* half the object's depth */
+    TOUCH_FIRST = 0xFFFFF700u, /* the six objects $FFF700-$FFF9FF, $80 apart */
+    TOUCH_COUNT = 6u,
+    OBJ_SIZE = 0x80u,
 };
 
 /*
@@ -28,4 +36,41 @@ bool sor2_depth_overlap(uint32_t a, uint32_t b) {
     }
     const uint16_t limit = (uint16_t)((uint16_t)(b_half * 2u) + (uint16_t)(a_half * 2u));
     return (int16_t)d <= (int16_t)limit;
+}
+
+/*
+ * @routine $004B18
+ *
+ * The first of the six objects at $FFF700 that `self` (A2) touches, or 0
+ * (the original's C clear; its A3 is then not read). None when self is at
+ * or above $FFF700 (an unsigned compare of the sign-extended address) or
+ * has bit 7 of +$48 set. An object o is touched when it has bit 6 of +$32
+ * and bit 7 of +$49, overlaps self in depth ($0053EA), and with
+ *   d = (o.x + o.half_width) - (self.x - self.half_width)   (16 bits)
+ * d is not negative and d - 2 * (self.half_width + o.half_width) is (the
+ * original's BPL: bit 15 of the difference, not a signed compare).
+ */
+uint32_t sor2_find_touching(uint32_t self) {
+    if (self >= TOUCH_FIRST || (sor2_r8(self + OBJ_FLAGS_48) & 0x80u) != 0u) {
+        return 0u;
+    }
+    const uint16_t s_half = sor2_r16(self + OBJ_HALF_WIDTH);
+    const uint16_t s_left = (uint16_t)(sor2_r16(self + OBJ_X) - s_half);
+    uint32_t other = TOUCH_FIRST;
+    for (unsigned i = 0; i < TOUCH_COUNT; i++, other += OBJ_SIZE) {
+        if ((sor2_r8(other + OBJ_FLAGS_32) & 0x40u) == 0u || (sor2_r8(other + OBJ_FLAGS_49) & 0x80u) == 0u ||
+            !sor2_depth_overlap(self, other)) {
+            continue;
+        }
+        const uint16_t o_half = sor2_r16(other + OBJ_HALF_WIDTH);
+        const uint16_t d = (uint16_t)((uint16_t)(sor2_r16(other + OBJ_X) + o_half) - s_left);
+        if ((d & 0x8000u) != 0u) {
+            continue;
+        }
+        const uint16_t limit = (uint16_t)((uint16_t)(s_half + s_half) + o_half + o_half);
+        if (((uint16_t)(d - limit) & 0x8000u) != 0u) {
+            return other;
+        }
+    }
+    return 0u;
 }
