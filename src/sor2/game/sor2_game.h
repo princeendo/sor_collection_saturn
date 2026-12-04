@@ -259,7 +259,14 @@ void sor2_follow_throw_by_anim(uint32_t self);
 /* $00D356: being thrown, offsets by the thrower's kind. */
 void sor2_follow_throw(uint32_t self);
 
+/* $00541A: an object's hit reaction; true when it is taken (the original
+ * returns past its caller, which must return at once). No spec of its own. */
+bool sor2_hit_reaction(uint32_t self);
+/* $00552C: an object's held or holding reaction; true as $00541A. */
+bool sor2_hold_reaction(uint32_t self);
 /* $00497C: the player picks up an item or weapon it touches (C). */
 bool sor2_pick_up(uint32_t self);
+/* $00BD06: the player standing or walking, with its buttons (D7.W). */
+void sor2_player_walk(uint32_t self, uint16_t buttons);
 
 #endif
