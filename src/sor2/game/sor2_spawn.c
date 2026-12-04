@@ -19,8 +19,11 @@ enum {
     ITEM_FIRST = 0xFFFFF700u,   /* six item objects of $80 bytes */
     ITEM_STRIDE = 0x80u,
     ITEM_COUNT = 6u,
+    CAMERA_X = 0xFFFFFC22u,     /* word */
+    CAMERA_Y = 0xFFFFFC26u,     /* word */
     OBJ_STATE = 0x00u,          /* word: 0 is a free slot */
     OBJ_LINK = 0x10u,           /* word: $FFFF for none */
+    OBJ_Y = 0x24u,              /* long, 16.16 */
 };
 
 static bool in_play(uint32_t player) {
@@ -118,6 +121,30 @@ sor2_slot_t sor2_take_last_enemy_slot(void) {
     if (sor2_r16(ENEMY_LAST + OBJ_STATE) != 0u) return (sor2_slot_t){false, ENEMY_LAST};
     init_enemy(ENEMY_LAST);
     return (sor2_slot_t){true, ENEMY_LAST};
+}
+
+/*
+ * @routine $00E5CA
+ *
+ * A new enemy's position from its script: `x` (D0) and `y` (D1) are 16.16
+ * longs (the script's words in the high halves). A zero `y` becomes player
+ * 1's +$24 when player 1 is in play, else player 2's when player 2 is,
+ * else ($FFFC26 + $C0) << 16. Then the camera X $FFFC22 is taken from x's
+ * high word. Its caller ($00E06E) reads D0 and D1 (and not A1, which the
+ * original leaves at the player it looked at).
+ */
+sor2_pos_t sor2_spawn_position(uint32_t x, uint32_t y) {
+    if (y == 0u) {
+        if (in_play(PLAYER1)) {
+            y = sor2_r32(PLAYER1 + OBJ_Y);
+        } else if (in_play(PLAYER2)) {
+            y = sor2_r32(PLAYER2 + OBJ_Y);
+        } else {
+            y = (uint32_t)(uint16_t)(sor2_r16(CAMERA_Y) + 0xC0u) << 16;
+        }
+    }
+    x = (uint32_t)(uint16_t)((x >> 16) - sor2_r16(CAMERA_X)) << 16 | (x & 0xFFFFu);
+    return (sor2_pos_t){x, y};
 }
 
 /*

@@ -3,7 +3,7 @@
  * (M2.2b; master plan §5.2 item 4). Host only: links the 68000 interpreter
  * as the reference, never the Saturn build.
  *
- * Usage: sor2_parity ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--set8|--or8 OFFSET VALUE]... [--max N]
+ * Usage: sor2_parity ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--set8|--or8 OFFSET VALUE]... [--setreg Dn|An VALUE]... [--max N]
  *
  * CAPTURES is a file of replay_state_t records (tools/host_ref/mdrt/
  * replay_capture.c): the CPU state and work RAM at the entry of one call to
@@ -30,9 +30,11 @@
  * or A2) + OFFSET (hex) in the captured work RAM, or at OFFSET itself when
  * it is a work RAM address ($FF0000 and up), so paths the route seldom takes (a sprite exactly on a culling
  * edge) are compared too; --step N takes every Nth delta (256 changes only
- * the word's high byte). --poke OFFSET DELTA (up to 4) adds a fixed DELTA to
+ * the word's high byte). --poke OFFSET DELTA (up to 32 pokes, --set8 and --or8 included) adds a fixed DELTA to
  * another object word first, so two conditions can hold at once; --set8 and
- * --or8 OFFSET VALUE (hex) set or OR an object byte first. --max uses only the first N captures.
+ * --or8 OFFSET VALUE (hex) set or OR an object byte first. --setreg Dn|An
+ * VALUE (hex, up to 8) sets a register the caller passes, for a value the
+ * route never passes. --max uses only the first N captures.
  * --allow-unreplayable (a spec's @unreplayable) passes a run whose
  * captures the reference cannot replay are skipped, when the rest pass and
  * are at least half.
@@ -151,7 +153,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
         }
         if (!result_ok) printf("returned value differs from the reference's register; ");
         if (!dev_ok) printf("device writes differ (reference %u); ", ref.write_count);
-        if (g_faults != 0u) printf("%lu reads outside CORE_US.PAK, first $%06X; ", g_faults,
+        if (g_faults != 0u) printf("%lu reads outside the packs, first $%06X; ", g_faults,
                                    (unsigned)g_fault_addr);
         printf("\n");
     }
@@ -178,7 +180,7 @@ static uint8_t *read_file(const char *path, size_t *size) {
 
 int main(int argc, char **argv) {
     if (argc < 4) {
-        fprintf(stderr, "Usage: %s ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--set8|--or8 OFFSET VALUE]... [--max N]\n", argv[0]);
+        fprintf(stderr, "Usage: %s ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--set8|--or8 OFFSET VALUE]... [--setreg Dn|An VALUE]... [--max N]\n", argv[0]);
         return 2;
     }
     size_t rom_size, pak_size;
@@ -194,6 +196,25 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s: not a valid SPAK\n", argv[2]);
         return 2;
     }
+    /* Every LZ stream pack, from the core's folder: the routes pass
+     * through the menus and several stages, and $0030C0 copies their
+     * streams from them. The Saturn loader opens only the current stage's;
+     * these hold the same cartridge streams. */
+    static const char *const k_stage_packs[] = { "STG1.PAK", "STG2.PAK", "STG3.PAK", "STG4.PAK",
+                                                 "STG5.PAK", "STG6.PAK", "STG7.PAK", "STG8.PAK",
+                                                 "COMMON.PAK", "MENU.PAK", "ENDING.PAK" };
+    const char *slash = strrchr(argv[2], '/');
+    const size_t dir_len = slash != NULL ? (size_t)(slash - argv[2]) + 1u : 0u;
+    for (size_t i = 0; i < sizeof k_stage_packs / sizeof k_stage_packs[0]; i++) {
+        char path[4096];
+        snprintf(path, sizeof path, "%.*s%s", (int)dir_len, argv[2], k_stage_packs[i]);
+        size_t size;
+        uint8_t *blob = read_file(path, &size); /* kept: the pack is read in place */
+        if (sor2_open_pack(blob, (uint32_t)size) != SAT_SPAK_OK) {
+            fprintf(stderr, "%s: not a valid SPAK\n", path);
+            return 2;
+        }
+    }
     FILE *caps = fopen(argv[3], "rb");
     if (caps == NULL) {
         perror(argv[3]);
@@ -202,17 +223,27 @@ int main(int argc, char **argv) {
     static replay_state_t in, run;
     unsigned long max = (unsigned long)-1;
     long sweep_off = -1, sweep_from = 0, sweep_to = 0, sweep_step = 1;
-    long poke_off[8], poke_delta[8];
-    int poke_kind[8]; /* 0 add to word, 1 set byte, 2 OR byte */
+    long poke_off[32], poke_delta[32];
+    int poke_kind[32]; /* 0 add to word, 1 set byte, 2 OR byte */
     int pokes = 0;
+    int reg_num[8]; /* 0-7 D0-D7, 8-15 A0-A7 */
+    uint32_t reg_val[8];
+    int regs = 0;
     for (int i = 4; i < argc; i++) {
         if (strcmp(argv[i], "--sweep") == 0 && i + 3 < argc) {
             sweep_off = strtol(argv[i + 1], NULL, 16);
             sweep_from = strtol(argv[i + 2], NULL, 10);
             sweep_to = strtol(argv[i + 3], NULL, 10);
             i += 3;
+        } else if (strcmp(argv[i], "--setreg") == 0 && i + 2 < argc && regs < 8 &&
+                   (argv[i + 1][0] == 'D' || argv[i + 1][0] == 'A') && argv[i + 1][1] >= '0' &&
+                   argv[i + 1][1] <= '7' && argv[i + 1][2] == '\0') {
+            reg_num[regs] = (argv[i + 1][0] == 'A' ? 8 : 0) + (argv[i + 1][1] - '0');
+            reg_val[regs] = (uint32_t)strtoul(argv[i + 2], NULL, 16);
+            regs++;
+            i += 2;
         } else if ((strcmp(argv[i], "--poke") == 0 || strcmp(argv[i], "--set8") == 0 ||
-                    strcmp(argv[i], "--or8") == 0) && i + 2 < argc && pokes < 8) {
+                    strcmp(argv[i], "--or8") == 0) && i + 2 < argc && pokes < 32) {
             poke_kind[pokes] = argv[i][2] == 'p' ? 0 : argv[i][2] == 's' ? 1 : 2;
             poke_off[pokes] = strtol(argv[i + 1], NULL, 16);
             poke_delta[pokes] = strtol(argv[i + 2], NULL, poke_kind[pokes] == 0 ? 10 : 16);
@@ -249,6 +280,10 @@ int main(int argc, char **argv) {
                 const uint16_t v = (uint16_t)((run.wram[at] << 8 | run.wram[at + 1u]) + add);
                 run.wram[at] = (uint8_t)(v >> 8);
                 run.wram[at + 1u] = (uint8_t)v;
+            }
+            for (int k = 0; k < regs; k++) {
+                if (reg_num[k] < 8) run.d[reg_num[k]] = reg_val[k];
+                else run.a[reg_num[k] - 8] = reg_val[k];
             }
             check(rom, rom_size, &run, captures - 1u, delta);
         }

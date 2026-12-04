@@ -31,6 +31,42 @@ sat_spak_result_t sor2_open_core(const void *blob, uint32_t size) {
     return r;
 }
 
+/*
+ * The other packs the current stage has loaded (its STGn, COMMON, OBJn and
+ * player packs; host parity opens every LZ pack): cartridge bytes outside CORE_US.PAK, such as the LZ
+ * streams $0030C0 unpacks. Searched after the core, whole index each; the
+ * loader opens them when the stage loads and closes them all before the
+ * next (sor2_close_packs).
+ */
+enum { MAX_PACKS = 16u };
+static sat_spak_t s_packs[MAX_PACKS];
+static uint32_t s_pack_count;
+
+sat_spak_result_t sor2_open_pack(const void *blob, uint32_t size) {
+    if (s_pack_count == MAX_PACKS) return SAT_SPAK_BAD_HEADER; /* no room */
+    const sat_spak_result_t r = sat_spak_open(&s_packs[s_pack_count], blob, size);
+    if (r == SAT_SPAK_OK) s_pack_count++;
+    return r;
+}
+
+void sor2_close_packs(void) { s_pack_count = 0u; }
+
+/* The packs whose entries are LZ streams stored unpacked (tools/pack/spak.py
+ * kinds: stage, common, menu, ending). */
+static bool holds_lz(const sat_spak_t *pak) {
+    return pak->kind == 3u || pak->kind == 4u || pak->kind == 6u || pak->kind == 7u;
+}
+
+const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed) {
+    addr &= 0x00FFFFFFu;
+    for (uint32_t i = 0; i < s_pack_count; i++) {
+        if (!holds_lz(&s_packs[i])) continue;
+        const uint8_t *p = sat_spak_entry(&s_packs[i], addr, size, packed);
+        if (p != 0) return p;
+    }
+    return 0;
+}
+
 /* The platform's fault report for an address no pack holds: the Saturn
  * build halts on its diagnostic screen; the host tests record the fault and
  * get a pointer to zeros back so the run can finish and be reported. */
@@ -50,6 +86,13 @@ const uint8_t *sor2_data(uint32_t addr, uint32_t len) {
                                                  s_page_first[page + 1u]);
         if (p != 0 && len <= size) {
             return p;
+        }
+        for (uint32_t i = 0; i < s_pack_count; i++) {
+            if (holds_lz(&s_packs[i])) continue; /* unpacked streams are not cartridge bytes */
+            p = sat_spak_lookup(&s_packs[i], addr, &size);
+            if (p != 0 && len <= size) {
+                return p;
+            }
         }
     }
     return sor2_fault(addr, len);

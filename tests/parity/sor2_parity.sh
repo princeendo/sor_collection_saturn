@@ -119,8 +119,16 @@ for e in $entries; do
         ok=0
         continue
     fi
-    if "$out/sor2_parity" "$rom" "$core" "$caps" $allow > "$out/$e.plain.txt"; then r=pass; else r=FAIL; ok=0; fi
+    if "$out/sor2_parity" "$rom" "$core" "$caps" $allow > "$out/$e.plain.txt" 2> "$out/$e.plain.err"; then
+        r=pass
+    else
+        r=FAIL; ok=0
+    fi
     printf '%s plain %s: %s\n' "$e" "$r" "$(tail -n 1 "$out/$e.plain.txt")" >> "$report"
+    if [ "$r" = FAIL ] && [ -s "$out/$e.plain.err" ]; then
+        # A crash (a sanitizer report) leaves no summary line: show where.
+        grep -m 3 -E 'ERROR|SUMMARY|#[0-9] ' "$out/$e.plain.err" | sed "s/^/$e   /" >> "$report" || true
+    fi
     if [ "$r" = FAIL ]; then
         printf '%s mutants not run: the plain replay fails\n' "$e" >> "$report"
         rm -f "$caps"

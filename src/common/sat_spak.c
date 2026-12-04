@@ -108,3 +108,16 @@ sat_spak_lookup_range(const sat_spak_t *pak, uint32_t address, uint32_t *size, u
     }
     return NULL;
 }
+
+const uint8_t *
+sat_spak_entry(const sat_spak_t *pak, uint32_t address, uint32_t *size, uint32_t *rom_bytes)
+{
+    const uint32_t i = sat_spak_lower_bound(pak, address);
+    if (i == pak->count || be32(pak->index + SPAK_ENTRY * i) != address) {
+        return NULL;
+    }
+    const uint8_t *const e = pak->index + SPAK_ENTRY * i;
+    *rom_bytes = be32(e + 4);
+    *size = be32(e + 12);
+    return pak->data + be32(e + 8);
+}

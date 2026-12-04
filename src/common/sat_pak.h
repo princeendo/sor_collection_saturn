@@ -60,6 +60,11 @@ const uint8_t *sat_spak_lookup(const sat_spak_t *pak, uint32_t address, uint32_t
  * that holds `address` is outside the range. */
 const uint8_t *sat_spak_lookup_range(const sat_spak_t *pak, uint32_t address, uint32_t *size,
                                      uint32_t first, uint32_t end);
+/* The entry that starts exactly at `address`: its bytes, their count in
+ * `size` and its length on the cartridge in `rom_bytes` (larger than `size`
+ * for raw data; the packed length of an LZ stream stored unpacked). NULL if
+ * no entry starts there. */
+const uint8_t *sat_spak_entry(const sat_spak_t *pak, uint32_t address, uint32_t *size, uint32_t *rom_bytes);
 /* The number of entries whose address is below `address`. */
 uint32_t sat_spak_lower_bound(const sat_spak_t *pak, uint32_t address);
 

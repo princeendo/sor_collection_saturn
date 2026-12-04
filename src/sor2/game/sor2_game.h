@@ -91,7 +91,7 @@ static inline uint32_t sor2_be32(const uint8_t *p) {
     return (uint32_t)sor2_be16(p) << 16 | sor2_be16(p + 2);
 }
 
-/* --- data at a 68000 address: cartridge (CORE_US.PAK) or work RAM --- */
+/* --- data at a 68000 address: cartridge (CORE_US.PAK and the stage's packs) or work RAM --- */
 
 /* `len` bytes the game reads at `addr`: work RAM for $FF0000 and up, else the
  * cartridge bytes CORE_US.PAK holds. An address no pack holds is a fault the
@@ -102,6 +102,18 @@ const uint8_t *sor2_data(uint32_t addr, uint32_t len);
 /* Open CORE_US.PAK (`size` bytes at `blob`, which must stay in place) for
  * sor2_data: sat_spak_open, then sor2_data's page directory. */
 sat_spak_result_t sor2_open_core(const void *blob, uint32_t size);
+
+/* Open one more pack the stage loaded (up to 16; it must stay in place):
+ * sor2_data searches it after CORE_US.PAK. sor2_close_packs forgets them
+ * all, before the next stage's packs are loaded over them. */
+sat_spak_result_t sor2_open_pack(const void *blob, uint32_t size);
+void sor2_close_packs(void);
+
+/* The LZ stream that starts at cartridge address `addr`, as the stage's
+ * packs hold it, unpacked at build time (tools/pack/sor2_lz.py): its bytes,
+ * their count in `size` and the stream's packed length in `packed`. NULL
+ * when no loaded pack holds a stream starting there. */
+const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed);
 
 /* --- platform boundary: provided by the build, not lifted --- */
 
@@ -216,5 +228,17 @@ sor2_slot_t sor2_take_last_enemy_slot(void);
 void sor2_reset_objects(void);
 /* $001808: load colours into the palette buffer at $FFEC00. */
 void sor2_load_palette(uint32_t src);
+
+/* $0030C0: decompress an LZ stream to work RAM; returns both ends. */
+typedef struct {
+    uint32_t src; /* past the stream's final flag byte (the original's A0) */
+    uint32_t dst; /* past the output (A1) */
+} sor2_lz_t;
+sor2_lz_t sor2_decompress(uint32_t src, uint32_t dst);
+/* $00E5CA: a new enemy's position (16.16 X and Y) from its script's. */
+typedef struct {
+    uint32_t x, y;
+} sor2_pos_t;
+sor2_pos_t sor2_spawn_position(uint32_t x, uint32_t y);
 
 #endif
