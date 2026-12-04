@@ -10,9 +10,7 @@ writes ``OUT_DIR/m22a-report.json`` and the manifest
 2. the static manifest (``callgraph.py``) holds every instruction the
    routes executed (``verify_coverage.py dynamic``); routine count recorded;
 3. the M2.2c batch list (``batches.py``);
-4. every route-time cartridge data read is in ``CORE_US.PAK``'s index,
-   every art DMA in a player or object pack, every LZ stream in a stage,
-   ``COMMON`` or ``MENU`` pack, every banked DAC sample in ``SFX.PAK``;
+4. every route-time cartridge data read is in ``CORE_US.PAK``'s index;
 5. the whole-game data-read set, packed (SPAK, ``tools/pack/spak.py``),
    fits ``g_core_pak`` (``SOR_GAME_CORE_PAK_SIZE``), and so does
    ``CORE_US.PAK``;
@@ -21,9 +19,12 @@ writes ``OUT_DIR/m22a-report.json`` and the manifest
    (``parity.py p2-join``), and the check rejects the pre-M2.2a readers
    (``--strip-p2``).
 
-Also reported (not gate clauses): the stage region and object sections on
-these routes against the committed layout (M2.1a's open question on
-two-player routes), and the ticks where the logic overran its frame.
+Also reported (not M2.2a gate clauses): M2.1b's pack coverage on these
+routes (every art DMA in a player or object pack, every LZ stream in a
+stage, ``COMMON`` or ``MENU`` pack, every banked DAC sample in
+``SFX.PAK``), the stage region and object sections against the committed
+layout (M2.1a's open question on two-player routes), and the ticks where
+the logic overran its frame (``lag_free_catchups``).
 
     ./invenv.sh python -m tools.decomp.sor2_m22a ROM OUT_DIR [--command TEXT]
 """
@@ -180,7 +181,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "lz_missing": sorted(f"{a:06X}" for a in lz_missing),
         "dac_missing": sorted(f"{a:06X}" for a in dac_missing),
     }
-    gate["pack_coverage"] = not (dma_missing or lz_missing or dac_missing)
+    report["pack_coverage"]["pass"] = not (dma_missing or lz_missing or dac_missing)
 
     # Two-player object sections against the committed layout (reported).
     layout = json.loads(pack_sor2.LAYOUT.read_text())
@@ -216,6 +217,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     (out / "m22a-report.json").write_text(json.dumps(report, indent=1) + "\n")
     for k, v in gate.items():
         print(f"{'PASS' if v else 'FAIL'}  {k}")
+    pc = report["pack_coverage"]
+    print(f"{'pass' if pc['pass'] else 'FAIL'}  (reported, M2.1b) pack coverage: art DMAs missing "
+          f"{pc['art_dma_missing']}, LZ streams missing {len(pc['lz_missing'])}, DAC missing {pc['dac_missing']}")
     print(f"{manifest['routine_count']} routines, {len(ran)} ran; {len(pcs):,} executed instructions, "
           f"{len(missing)} missing; data reads {data.count():,} B, packed {set_packed:,} B of {array:,}")
     print("M2.2a GATE " + ("PASS" if report["gate_pass"] else "FAIL"))
