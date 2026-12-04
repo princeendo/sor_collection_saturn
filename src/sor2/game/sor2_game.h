@@ -241,4 +241,22 @@ typedef struct {
 } sor2_pos_t;
 sor2_pos_t sor2_spawn_position(uint32_t x, uint32_t y);
 
+/* $004CBE: an attack's hit test (d3: the caller's D3.B, $0048E6's height). */
+void sor2_hit_test(uint32_t self, uint8_t d3);
+/* $00513A: a thrown object's hit test. */
+void sor2_thrown_hit(uint32_t self);
+
+/* $00AE96: a standing attack's state (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_attack_state(uint32_t self, uint8_t d3);
+/* $00AFF8: a jumping attack's state. */
+void sor2_jump_attack_state(uint32_t self, uint8_t d3);
+/* $00C900: a kind-4 object's leap. */
+void sor2_leap_kind4(uint32_t self);
+/* $00C9B4: a kind-2 object's leap. */
+void sor2_leap_kind2(uint32_t self);
+/* $00D132: being thrown, offsets by self's animation or the thrower's kind. */
+void sor2_follow_throw_by_anim(uint32_t self);
+/* $00D356: being thrown, offsets by the thrower's kind. */
+void sor2_follow_throw(uint32_t self);
+
 #endif
