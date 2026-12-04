@@ -80,6 +80,12 @@ rm -rf "$out/run-s1"
 shasum -a 256 "$rom" "$route" tests/parity/scripts/sor2_p2_join.txt \
     tests/parity/scripts/sor2_p2_idle.txt ${CANDIDATE:+"$CANDIDATE"} \
     | sed "s#  $repo_dir/#  #" > "$out/inputs.sha256"
+# SCOPE_ONLY=1 stops here: the inputs for `sor2_m22b.py scope` and
+# `queue` are written, no parity and no gate report.
+if [ "${SCOPE_ONLY:-0}" = 1 ]; then
+    "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b queue "$out" "$out/lift_queue.tsv"
+    exit 0
+fi
 # Parity of every lifted routine (its report feeds the parity clause).
 ROM="$rom" tests/parity/sor2_parity.sh "$out/parity" > "$out/parity.out" 2>&1 || true
 "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b gate "$out" "$out" "$out/m22b.json" \
