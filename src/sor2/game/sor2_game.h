@@ -302,5 +302,7 @@ void sor2_demo_input(void);
 void sor2_pad_frame(void);
 /* $0011E4: a VBlank mode handler with nothing to do. */
 void sor2_vblank_idle(void);
+/* $010F6C: take a free item object at $FFF700. */
+sor2_slot_t sor2_take_item_slot(void);
 
 #endif
