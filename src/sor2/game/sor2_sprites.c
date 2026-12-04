@@ -155,3 +155,123 @@ void sor2_sort_draw_order(void) {
         sor2_w16(DRAW_ORDER + 2u * i, order[i]);
     }
 }
+
+enum {
+    PAUSED = 0xFFFC3Fu,
+    CAMERA2_X = 0xFFFC22u,
+    CAMERA2_Y = 0xFFFC26u,
+    EFFECT_ATTRS = 0x021E6Cu, /* cartridge: tile attributes per frame */
+    EFFECT_SIZES = 0x021E82u, /* cartridge: size byte, half extent byte per frame */
+};
+
+enum {
+    OBJ_SHADOW_X = 0x20u,
+    OBJ_SHADOW_Y = 0x24u,
+    OBJ_EFFECTS = 0x49u,      /* bit 3: an effect sprite is showing */
+    OBJ_EFFECT_FRAME = 0x6Cu, /* byte, even part selects the frame */
+    OBJ_EFFECT_LIFE = 0x6Du,
+    OBJ_EFFECT_DX = 0x6Eu,
+    OBJ_EFFECT_DY = 0x70u,
+};
+
+/*
+ * @routine $021E98
+ *
+ * An object's effect sprite and its countdown. While bit 3 of +$49 is set,
+ * the frame byte (+$6C, even part) selects tile attributes and a size word
+ * from the tables at $021E6C and $021E82 (size byte, then half the extent,
+ * which centres the sprite). Frames $0C and up sit at the object's shadow
+ * position (+$20, +$24); lower frames at its position moved by +$6E toward
+ * the facing side and up by +$70. Both follow the second camera and the
+ * scroll offset, are culled as $020D0E's pieces are, and are appended
+ * without checking the $50 limit, as the original does. Then, unless the
+ * game is paused, the frame and lifetime bytes count down, and a lifetime
+ * gone negative clears bit 3. Callers ($020BDC) keep A5 and D6; no other
+ * register is read after it.
+ */
+void sor2_effect_sprite(uint32_t obj) {
+    if ((sor2_r8(obj + OBJ_EFFECTS) & 0x08u) != 0u) {
+        const uint16_t count = sor2_r16(SPRITE_COUNT);
+        const uint32_t slot = SPRITE_BUFFER + (uint32_t)(int32_t)(int16_t)(uint16_t)(count << 3);
+        const uint8_t frame = sor2_r8(obj + OBJ_EFFECT_FRAME);
+        const uint32_t index = frame & 0xFEu;
+        const uint16_t attr = (uint16_t)(sor2_be16(sor2_data(EFFECT_ATTRS + index, 2u)) |
+                                         sor2_r16(SPRITE_BASE_ATTR));
+        const uint16_t size = sor2_be16(sor2_data(EFFECT_SIZES + index, 2u));
+        const uint16_t half = (uint16_t)(size & 0x00FFu);
+        uint16_t x;
+        uint16_t y;
+        if (frame >= 0x0Cu) {
+            y = (uint16_t)(sor2_r16(obj + OBJ_SHADOW_Y) + 0x80u - sor2_r16(SCROLL_Y_OFFSET) -
+                           sor2_r16(CAMERA2_Y));
+            x = (uint16_t)(sor2_r16(obj + OBJ_SHADOW_X) + 0x80u + sor2_r16(CAMERA2_X));
+        } else {
+            y = (uint16_t)(sor2_r16(obj + OBJ_Y) + 0x80u - sor2_r16(SCROLL_Y_OFFSET) -
+                           sor2_r16(CAMERA2_Y) - sor2_r16(obj + OBJ_EFFECT_DY));
+            x = (uint16_t)(sor2_r16(obj + OBJ_X) + 0x80u + sor2_r16(CAMERA2_X));
+            if ((sor2_r8(obj + OBJ_FACING) & 0x01u) != 0u) {
+                x = (uint16_t)(x + sor2_r16(obj + OBJ_EFFECT_DX));
+            } else {
+                x = (uint16_t)(x - sor2_r16(obj + OBJ_EFFECT_DX));
+            }
+            x = (uint16_t)(x - half);
+        }
+        y = (uint16_t)(y - half);
+        if (x >= 0x60u && x < 0x1C0u && y >= 0x60u && y < 0x170u) {
+            const uint16_t link = (uint16_t)(count + 1u);
+            sor2_w16(SPRITE_COUNT, link);
+            sor2_w16(slot, y);
+            sor2_w16(slot + 2u, (uint16_t)((size & 0xFF00u) + link));
+            sor2_w16(slot + 4u, attr);
+            sor2_w16(slot + 6u, x);
+        }
+    }
+    if (sor2_r8(PAUSED) != 0u) {
+        return;
+    }
+    sor2_w8(obj + OBJ_EFFECT_FRAME, (uint8_t)(sor2_r8(obj + OBJ_EFFECT_FRAME) - 1u));
+    const uint8_t life = (uint8_t)(sor2_r8(obj + OBJ_EFFECT_LIFE) - 1u);
+    sor2_w8(obj + OBJ_EFFECT_LIFE, life);
+    if ((life & 0x80u) != 0u) {
+        sor2_w8(obj + OBJ_EFFECTS, (uint8_t)(sor2_r8(obj + OBJ_EFFECTS) & ~0x08u));
+    }
+}
+
+enum { OBJ_MARKER = 0x5Eu };
+
+/*
+ * @routine $021DD8
+ *
+ * One fixed marker sprite for an object. A visible object (flag 4) with
+ * +$5E nonzero and bit 15 of +$0A clear gets one sprite (size byte $0C,
+ * tile attributes $06B4 OR $FFFC5E) at X + $70, shadow Y + $7A, moved by
+ * its camera when it scrolls with one, culled outside $60-$1BF in both X and
+ * Y (wider in Y than $020D0E), and appended unless the buffer holds $50
+ * sprites. What the marker shows is not established. Its caller ($020BDC)
+ * keeps A5 and D6; no other register is read after it.
+ */
+void sor2_marker_sprite(uint32_t obj) {
+    const uint8_t flags = sor2_r8(obj + OBJ_FLAGS);
+    if ((flags & 0x10u) == 0u || sor2_r16(obj + OBJ_MARKER) == 0u ||
+        (sor2_r8(obj + OBJ_TILE_BASE) & 0x80u) != 0u) {
+        return;
+    }
+    const uint16_t count = sor2_r16(SPRITE_COUNT);
+    const uint32_t slot = SPRITE_BUFFER + (uint32_t)(int32_t)(int16_t)(uint16_t)(count << 3);
+    uint16_t x = (uint16_t)(0x70u + sor2_r16(obj + OBJ_X));
+    uint16_t y = (uint16_t)(0x7Au + sor2_r16(obj + OBJ_SHADOW_Y));
+    if ((flags & 0x04u) != 0u) {
+        const uint32_t camera = CAMERAS + (flags & 0x08u);
+        x = (uint16_t)(x + sor2_r16(camera));
+        y = (uint16_t)(y - sor2_r16(SCROLL_Y_OFFSET) - sor2_r16(camera + 4u));
+    }
+    if (x < 0x60u || x >= 0x1C0u || y < 0x60u || y >= 0x1C0u || count == SPRITE_LIMIT) {
+        return;
+    }
+    const uint16_t link = (uint16_t)(count + 1u);
+    sor2_w16(SPRITE_COUNT, link);
+    sor2_w16(slot, y);
+    sor2_w16(slot + 2u, (uint16_t)(0x0C00u + link));
+    sor2_w16(slot + 4u, (uint16_t)(0x06B4u | sor2_r16(SPRITE_BASE_ATTR)));
+    sor2_w16(slot + 6u, x);
+}

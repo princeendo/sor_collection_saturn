@@ -3,7 +3,7 @@
  * (M2.2b; master plan §5.2 item 4). Host only: links the 68000 interpreter
  * as the reference, never the Saturn build.
  *
- * Usage: sor2_parity ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--max N]
+ * Usage: sor2_parity ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--set8|--or8 OFFSET VALUE]... [--max N]
  *
  * CAPTURES is a file of replay_state_t records (tools/host_ref/mdrt/
  * replay_capture.c): the CPU state and work RAM at the entry of one call to
@@ -25,7 +25,8 @@
  * work RAM, so paths the route seldom takes (a sprite exactly on a culling
  * edge) are compared too; --step N takes every Nth delta (256 changes only
  * the word's high byte). --poke OFFSET DELTA (up to 4) adds a fixed DELTA to
- * another object word first, so two conditions can hold at once. --max uses only the first N captures.
+ * another object word first, so two conditions can hold at once; --set8 and
+ * --or8 OFFSET VALUE (hex) set or OR an object byte first. --max uses only the first N captures.
  *
  * Prints one line per failing capture (the first five) and a summary;
  * exits 0 only when every capture passes.
@@ -66,6 +67,11 @@ static void call_021f6a(const replay_state_t *in) {
  * $01101A after it reads only A5. */
 static void call_020df4(const replay_state_t *in) { sor2_animate(in->a[5]); }
 
+/* $021E98 and $021DD8: the object in A5; their caller ($020BDC) reuses
+ * only A5 and D6. */
+static void call_021e98(const replay_state_t *in) { sor2_effect_sprite(in->a[5]); }
+static void call_021dd8(const replay_state_t *in) { sor2_marker_sprite(in->a[5]); }
+
 static const struct {
     uint32_t entry;
     adapter_fn fn;
@@ -74,6 +80,8 @@ static const struct {
     {0x020D0Eu, call_020d0e, "sor2_build_sprites"},
     {0x021F6Au, call_021f6a, "sor2_sort_draw_order"},
     {0x020DF4u, call_020df4, "sor2_animate"},
+    {0x021E98u, call_021e98, "sor2_effect_sprite"},
+    {0x021DD8u, call_021dd8, "sor2_marker_sprite"},
 };
 
 static unsigned long total, passed, unsupported, unmapped, wram_diff, device, faults, shown;
@@ -155,7 +163,7 @@ static uint8_t *read_file(const char *path, size_t *size) {
 
 int main(int argc, char **argv) {
     if (argc < 4) {
-        fprintf(stderr, "Usage: %s ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--max N]\n", argv[0]);
+        fprintf(stderr, "Usage: %s ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--set8|--or8 OFFSET VALUE]... [--max N]\n", argv[0]);
         return 2;
     }
     size_t rom_size, pak_size;
@@ -179,7 +187,8 @@ int main(int argc, char **argv) {
     static replay_state_t in, run;
     unsigned long max = (unsigned long)-1;
     long sweep_off = -1, sweep_from = 0, sweep_to = 0, sweep_step = 1;
-    long poke_off[4], poke_delta[4];
+    long poke_off[8], poke_delta[8];
+    int poke_kind[8]; /* 0 add to word, 1 set byte, 2 OR byte */
     int pokes = 0;
     for (int i = 4; i < argc; i++) {
         if (strcmp(argv[i], "--sweep") == 0 && i + 3 < argc) {
@@ -187,9 +196,12 @@ int main(int argc, char **argv) {
             sweep_from = strtol(argv[i + 2], NULL, 10);
             sweep_to = strtol(argv[i + 3], NULL, 10);
             i += 3;
-        } else if (strcmp(argv[i], "--poke") == 0 && i + 2 < argc && pokes < 4) {
+        } else if ((strcmp(argv[i], "--poke") == 0 || strcmp(argv[i], "--set8") == 0 ||
+                    strcmp(argv[i], "--or8") == 0) && i + 2 < argc && pokes < 8) {
+            poke_kind[pokes] = argv[i][2] == 'p' ? 0 : argv[i][2] == 's' ? 1 : 2;
             poke_off[pokes] = strtol(argv[i + 1], NULL, 16);
-            poke_delta[pokes++] = strtol(argv[i + 2], NULL, 10);
+            poke_delta[pokes] = strtol(argv[i + 2], NULL, poke_kind[pokes] == 0 ? 10 : 16);
+            pokes++;
             i += 2;
         } else if (strcmp(argv[i], "--step") == 0 && i + 1 < argc) {
             sweep_step = strtol(argv[++i], NULL, 10);
@@ -211,6 +223,10 @@ int main(int argc, char **argv) {
                 const long add = k < pokes ? poke_delta[k] : delta;
                 if (off < 0) continue;
                 const uint32_t at = (in.a[5] + (uint32_t)off) & 0xFFFFu;
+                if (k < pokes && poke_kind[k] != 0) {
+                    run.wram[at] = poke_kind[k] == 1 ? (uint8_t)add : (uint8_t)(run.wram[at] | add);
+                    continue;
+                }
                 if (at == 0xFFFFu) continue;
                 const uint16_t v = (uint16_t)((run.wram[at] << 8 | run.wram[at + 1u]) + add);
                 run.wram[at] = (uint8_t)(v >> 8);

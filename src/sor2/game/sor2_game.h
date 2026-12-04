@@ -68,5 +68,9 @@ void sor2_build_sprites(uint32_t obj);
 void sor2_sort_draw_order(void);
 /* $020DF4: one animation tick for one object. */
 void sor2_animate(uint32_t obj);
+/* $021E98: an object's effect sprite and its countdown. */
+void sor2_effect_sprite(uint32_t obj);
+/* $021DD8: one fixed marker sprite for an object. */
+void sor2_marker_sprite(uint32_t obj);
 
 #endif

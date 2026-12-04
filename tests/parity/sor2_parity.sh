@@ -70,6 +70,7 @@ capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
 every() {
     case $1 in
     021F6A) echo 27 ;;
+    021DD8) echo 27 ;;
     *) echo 750 ;;
     esac
 }
@@ -80,6 +81,12 @@ sweeps() {
     case $1 in
     020D0E) printf '%s\n' "2 -160 160" "6 -160 160" "E 0 1" "1E 0 65280 --step 256" ;;
     020DF4) printf '%s\n' "16 -2 2" "18 -2 2" "1E 0 65280 --step 256" "16 -2 2 --poke 48 2 --max 640" ;;
+    021E98) printf '%s\n' "6C 0 5376 --step 256 --set8 6C 0 --or8 49 8 --max 640" \
+        "2 -160 160 --or8 49 8 --set8 6C 4" "6 -160 160 --or8 49 8 --set8 6C 4" \
+        "20 -160 160 --or8 49 8 --set8 6C 10" "24 -160 160 --or8 49 8 --set8 6C 10" \
+        "E 0 1 --or8 49 8 --set8 6C 4" "6D 0 65280 --step 256 --or8 49 8 --set8 6C 4" ;;
+    021DD8) printf '%s\n' "2 -160 160 --poke 5E 1" "24 -160 160 --poke 5E 1" "1E 0 65280 --step 256 --poke 5E 1" \
+        "A 0 65280 --step 256 --poke 5E 1" ;;
     esac
 }
 # Mutants per routine: sed expressions on its source file.
@@ -88,6 +95,9 @@ mutants() {
     020D0E) printf '%s\n' 's/0x80u + sor2_r16(obj + OBJ_Y)/0x81u + sor2_r16(obj + OBJ_Y)/' \
         's/y >= 0x170u/y >= 0x16Fu/' 's/x >= 0x1C0u/x > 0x1C0u/' 's/x < 0x60u/x <= 0x60u/' \
         's/y < 0x60u/y <= 0x60u/' ;;
+    021E98) printf '%s\n' 's/if (frame >= 0x0Cu)/if (frame > 0x0Cu)/' 's/x = (uint16_t)(x - half);/x = (uint16_t)(x - half + 1u);/' \
+        's/if ((life \& 0x80u) != 0u)/if (life == 0u)/' ;;
+    021DD8) printf '%s\n' 's/y >= 0x1C0u || count/y >= 0x170u || count/' 's/0x7Au + sor2_r16/0x7Bu + sor2_r16/' ;;
     021F6A) printf '%s\n' 's/draw_depth(order\[i\]) >= draw_depth/draw_depth(order[i]) > draw_depth/' \
         's/if (!draw_in_use(order\[j\]))/if (0)/' ;;
     020DF4) printf '%s\n' 's/< 0xFA00u/< 0xF900u/' 's/(uint16_t)(position + 6u)/(uint16_t)(position + 4u)/' \
