@@ -59,6 +59,14 @@ enum {
  * them from the original's registers (0 when it returns none). */
 typedef uint32_t lb_result_t;
 
+/* A chosen target folded into one word (lb_result_t), the same way for
+ * the lifted routine and the reference's registers. */
+static inline lb_result_t lb_target(bool found, uint32_t target, uint16_t dist, uint16_t dx, uint16_t dy,
+                                    uint32_t dirs) {
+    if (!found) return 0xFFFFFFFFu;
+    return ((target & 0xFFFFu) << 16 | dist) ^ ((uint32_t)dx << 8) ^ ((uint32_t)dy << 20) ^ (dirs << 28) ^ dirs;
+}
+
 /* The same, read from the reference's registers at the return. */
 static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], const uint32_t a[8],
                                               uint16_t sr) {
@@ -66,6 +74,10 @@ static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], 
     case 0x0053EAu: return sr & 1u; /* C */
     case 0x004B18u: return (sr & 1u) != 0u ? a[3] : 0u; /* the touched object when C */
     case 0x0052B4u: return a[3] != 0xFFFFF700u ? a[3] : 0u; /* the grabbed object */
+    case 0x00E508u: return d[0] & 0xFFFFu; /* the count */
+    case 0x00F234u:
+    case 0x00F342u:
+        return lb_target((sr & 1u) == 0u, a[0], (uint16_t)d[0], (uint16_t)d[2], (uint16_t)d[3], d[1]);
     case 0x00EDDCu: return (d[5] & 0xFFu) << 8 | (d[3] & 0xFFu);
     default: return 0u;
     }
@@ -87,6 +99,14 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], lb_result_t *resu
     case 0x004B18u: *result = sor2_find_touching(a[2]); return true;
     case 0x0052B4u: *result = sor2_find_grab(a[2]); return true;
     case 0x01101Au: sor2_place_linked(a[5]); return true;
+    case 0x00E508u: *result = sor2_count_enemies(); return true;
+    case 0x00F234u:
+    case 0x00F342u: {
+        const sor2_target_t t = (pc & 0x00FFFFFFu) == 0x00F234u ? sor2_pick_target(a[2]) : sor2_pick_target_strict(a[2]);
+        *result = lb_target(t.found, t.target, t.dist, t.dx, t.dy, t.dirs);
+        return true;
+    }
+    case 0x007B20u: sor2_type6c_timer(); return true;
     case 0x020BDCu: sor2_object_pass(); return true;
     case 0x020D0Eu: sor2_build_sprites(a[5]); return true;
     case 0x021F6Au: sor2_sort_draw_order(); return true;

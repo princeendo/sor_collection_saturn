@@ -126,6 +126,36 @@ static bool call_0052b4(const replay_state_t *in, const replay_result_t *ref) {
     return ref->end.a[3] == 0xFFFFF700u ? grabbed == 0u : grabbed == ref->end.a[3];
 }
 
+/* $00E508: no register inputs; its callers read the count from D0. */
+static bool call_00e508(const replay_state_t *in, const replay_result_t *ref) {
+    (void)in;
+    return sor2_count_enemies() == (uint16_t)ref->end.d[0];
+}
+
+/* $007B20: no register inputs, none read after. */
+static bool call_007b20(const replay_state_t *in, const replay_result_t *ref) {
+    (void)in;
+    (void)ref;
+    sor2_type6c_timer();
+    return true;
+}
+
+/* $00F234 / $00F342: the enemy in A2. Compared: C (none found) and, when
+ * a player is found, A0, D0.W, D1, D2.W and D3.W, as its callers read them. */
+static bool same_target(sor2_target_t t, const replay_result_t *ref) {
+    if ((ref->end.sr & 1u) != 0u) return !t.found;
+    return t.found && t.target == ref->end.a[0] && t.dist == (uint16_t)ref->end.d[0] &&
+           t.dirs == ref->end.d[1] && t.dx == (uint16_t)ref->end.d[2] && t.dy == (uint16_t)ref->end.d[3];
+}
+
+static bool call_00f234(const replay_state_t *in, const replay_result_t *ref) {
+    return same_target(sor2_pick_target(in->a[2]), ref);
+}
+
+static bool call_00f342(const replay_state_t *in, const replay_result_t *ref) {
+    return same_target(sor2_pick_target_strict(in->a[2]), ref);
+}
+
 /* $01101A: the object in A5; its one caller, $020BDC, reads no register
  * it leaves. */
 static bool call_01101a(const replay_state_t *in, const replay_result_t *ref) {
@@ -165,6 +195,10 @@ static const struct {
     {0x0053EAu, call_0053ea, "sor2_depth_overlap", 2u},
     {0x004B18u, call_004b18, "sor2_find_touching", 2u},
     {0x0052B4u, call_0052b4, "sor2_find_grab", 2u},
+    {0x00E508u, call_00e508, "sor2_count_enemies", 5u},
+    {0x007B20u, call_007b20, "sor2_type6c_timer", 5u},
+    {0x00F234u, call_00f234, "sor2_pick_target", 2u},
+    {0x00F342u, call_00f342, "sor2_pick_target_strict", 2u},
     {0x01101Au, call_01101a, "sor2_place_linked", 5u},
     {0x020BDCu, call_020bdc, "sor2_object_pass", 5u},
 };

@@ -1,5 +1,16 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe: four more entries; sixteen timed
+
+- Lifted: `$00E508` (enemies in use; returns D0), `$007B20` (type-`$6C`
+  timer), `$00F234` and `$00F342` (an enemy's target player; return C,
+  A0, D0.W, D1, D2.W, D3.W, all compared with the reference). The
+  strict-only mutants of `$00F342` run only against its own captures.
+- Frame 7462: 46,840 / 32,115 SH-2 cycles (10.4% / 7.2%). Frame 9595:
+  49,304 / 34,805 (11.0% / 7.8%). Both `CHECK: PASS`.
+- Full parity (sixteen routines): 2,490,192 replays, 79 of 79 mutants
+  rejected (27 min).
+
 ## 2026-12-04 — M2.2b probe: `$0052B4` lifted; twelve entries timed
 
 - `$0052B4` (grab search; returns the object, compared with the

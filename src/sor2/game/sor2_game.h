@@ -129,5 +129,17 @@ uint32_t sor2_find_touching(uint32_t self);
 uint32_t sor2_find_grab(uint32_t self);
 void sor2_place_linked(uint32_t obj);
 void sor2_object_pass(void);
+uint16_t sor2_count_enemies(void);
+typedef struct {
+    bool found;      /* a player in play (the original's C clear) */
+    uint32_t target; /* the player object (A0) */
+    uint16_t dist;   /* |dX| + |dY| (D0.W) */
+    uint16_t dx;     /* |dX| (D2.W) */
+    uint16_t dy;     /* |dY| (D3.W) */
+    uint8_t dirs;    /* D1: bit 0 not to the left, 1 not above, 2 facing differs */
+} sor2_target_t;
+sor2_target_t sor2_pick_target(uint32_t self);
+sor2_target_t sor2_pick_target_strict(uint32_t self);
+void sor2_type6c_timer(void);
 
 #endif

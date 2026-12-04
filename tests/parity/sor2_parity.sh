@@ -78,6 +78,10 @@ every() {
     0053EA) echo 240 ;;
     004B18) echo 60 ;;
     0052B4) echo 27 ;;
+    00E508) echo 27 ;;
+    007B20) echo 27 ;;
+    00F234) echo 60 ;;
+    00F342) echo 60 ;;
     01101A) echo 216 ;;
     020BDC) echo 27 ;;
     *) echo 750 ;;
@@ -119,6 +123,33 @@ sweeps() {
         printf '%s\n' "2 -96 96" "24 -64 64" "2 -32768 32752 --step 16 $g --max 64" \
             "2 -32768 32752 --step 16 $g --or8 0F 01 --max 64" "2 -32768 32752 --step 64 $g --or8 FFF149 10 --max 32" \
             "2 -32768 32752 --step 64 $g --set8 FFF15F 01 --max 32" ;;
+    00E508)
+        # Objects $FFF100 and $FFF600 put in use, then $FFF100 out of use,
+        # then $FFF300's state word moved across zero.
+        printf '%s\n' "FFF100 0 0 --set8 FFF101 01 --set8 FFF601 01" "FFF100 0 0 --set8 FFF100 00 --set8 FFF101 00" \
+            "FFF300 -2 2" ;;
+    007B20)
+        # The timer over every value (high byte of the word at $FFFC4C),
+        # with the small object $FFFA60 of type $6C, its last frame shown
+        # or not.
+        t="--set8 FFFA6C 00 --set8 FFFA6D 6C"
+        printf '%s\n' "FFFC4C 0 16128 --step 256" "FFFC4C 0 16128 --step 256 $t" \
+            "FFFC4C 0 16128 --step 256 $t --or8 FFFA7E 01" "FFFC4C 0 0 $t --set8 FFFC4C 00 --or8 FFFA7E 01" \
+            "FFFC4C 0 0 $t --set8 FFFC4C 00 --set8 FFFA7E 00" ;;
+    00F234 | 00F342)
+        # Choose again (+$DC = 0, so the count goes negative) with player 2
+        # in play (state 2, +$49 bit 7) at offsets across player 1's
+        # distance, and with player 1 or both out of play; keep a target
+        # in each state 0-$34 (player 1's state word swept); and self's X
+        # and Y over a range.
+        p2="--set8 FFF000 00 --set8 FFF001 02 --or8 FFF049 80"
+        printf '%s\n' "20 -160 160 --step 2 --set8 DC 00 --set8 DD 00 $p2" "24 -96 96 --step 2 --set8 DC 00 --set8 DD 00 $p2" \
+            "FFF020 -256 256 --step 4 --set8 DC 00 --set8 DD 00 $p2" \
+            "FFF024 -128 128 --step 2 --set8 DC 00 --set8 DD 00 $p2 --set8 FFF049 00" \
+            "20 0 0 --set8 DC 00 --set8 DD 00 $p2 --set8 FFEF00 00 --set8 FFEF01 00" \
+            "20 0 0 --set8 DC 00 --set8 DD 00 --set8 FFEF00 00 --set8 FFEF01 00 --set8 FFF000 00 --set8 FFF001 00" \
+            "FFEF00 0 52 --set8 DC 00 --set8 DD 05 --set8 D8 FF --set8 D9 FF --set8 DA EF --set8 DB 00 --set8 FFEF00 00 --set8 FFEF01 00" \
+            "20 -160 160 --step 4" "24 -96 96 --step 4" ;;
     01101A)
         # A linked object (+$32 bit 0, +$34 = $FFF700): as captured, with
         # frames on either side, facing left, and other animations.
@@ -179,6 +210,19 @@ mutants() {
         's/if ((sor2_r8(self + OBJ_FACING) \& 0x01u) == 0u) o49 |= 0x01u;//' 's/sor2_w32(self + OBJ_HELD_BY, 0u);//' \
         's/if (other == self ||/if (/' 's/(uint16_t)(half + half)/half/' 's/GRAB_COUNT = 8u/GRAB_COUNT = 7u/' \
         's/|| sor2_r16(other + OBJ_HEIGHT) != 0u//' ;;
+    00E508) printf '%s\n' 's/!= 0u) count++;/== 0u) count++;/' 's/ENEMY_COUNT = 6u/ENEMY_COUNT = 5u/' ;;
+    007B20) printf '%s\n' 's/(timer \& 0x3Eu)/(timer \& 0x3Fu)/' 's/(uint8_t)(timer - 1u)/(uint8_t)(timer - 2u)/' \
+        's/sor2_w16(TIMER_VALUE, 0u);/sor2_w16(TIMER_VALUE, 1u);/' 's/if (!running \&\& (sor2_r8/if (running \&\& (sor2_r8/' \
+        's/(running ? 2u : 0u)/(running ? 3u : 0u)/' ;;
+    00F234 | 00F342)
+        if [ "$1" = 00F342 ]; then
+            printf '%s\n' 's/state == 0x0Au || state == 0x06u/state == 0x0Au || state == 0x07u/' \
+                's/\& 0x80u) != 0u) \&\& in_play(PLAYER2)/\& 0x40u) != 0u) \&\& in_play(PLAYER2)/'
+        fi
+        printf '%s\n' 's/if (sum1 <= sum2) {/if (sum1 < sum2) {/' 's/dirs = (uint8_t)(dirs >> 2);/dirs = (uint8_t)(dirs >> 1);/' \
+        's/sor2_w16(self + OBJ_RECHECK, RECHECK);/sor2_w16(self + OBJ_RECHECK, 0x1Fu);/' \
+        's/sor2_w16(self + OBJ_RECHECK, 0u);/sor2_w16(self + OBJ_RECHECK, 1u);/' \
+        's/return state != 0u \&\& state < IN_PLAY_LIMIT;/return state < IN_PLAY_LIMIT;/' 's/0x02u);$/0x01u);/' ;;
     01101A) printf '%s\n' 's/x = 0u - x;/x = 1u - x;/' 's/- 0x10000u);/- 0x8000u);/' 's/+ 8u) \& 0x0Fu) ^ 0x01u)/+ 8u) \& 0x0Fu))/' \
         's/4u \* sor2_r16(obj + OBJ_FRAME)/2u * sor2_r16(obj + OBJ_FRAME)/' 's/| 0x10u));/| 0x30u));/' 's/if (at == 0u) {/if (0) {/' ;;
     020BDC) printf '%s\n' 's/sor2_w8(PASS_RUNNING, 0u);/sor2_w8(PASS_RUNNING, 1u);/' 's/sor2_w16(PRIORITY, 0x8000u);/sor2_w16(PRIORITY, 0x4000u);/' \
