@@ -77,6 +77,8 @@ every() {
     00EDDC) echo 160 ;;
     0053EA) echo 240 ;;
     004B18) echo 60 ;;
+    01101A) echo 216 ;;
+    020BDC) echo 27 ;;
     *) echo 750 ;;
     esac
 }
@@ -107,6 +109,20 @@ sweeps() {
         printf '%s\n' "2 -96 96" "66 -24 24" "24 -64 64" "2 -160 160 --step 2 $on" "24 -96 96 --step 2 $on" \
             "66 0 65280 --step 256 $on" "2 -160 160 --step 8 --or8 48 80 $on" \
             "2 -32768 32752 --step 16 --poke 66 200 --poke 6A 200 --or8 FFF9B2 40 --or8 FFF9C9 80 --max 32" ;;
+    01101A)
+        # A linked object (+$32 bit 0, +$34 = $FFF700): as captured, with
+        # frames on either side, facing left, and other animations.
+        link="--or8 32 01 --set8 34 FF --set8 35 FF --set8 36 F7 --set8 37 00"
+        printf '%s\n' "18 0 0 $link" "18 -3 3 $link" "18 -3 3 --or8 0F 01 $link" "0E 0 8 --step 2 $link" ;;
+    020BDC)
+        # Work RAM bytes: both marker orders ($FFFC11 bit 0), nothing to
+        # draw ($FFFC17), a large object naming two small objects in turn
+        # (+$1F) or a negative one, and a linked object. (A mutant that
+        # follows a negative +$1F is equivalent here: it names $FF0AA0 and
+        # up, outside the object tables, where drawing changes nothing.)
+        printf '%s\n' "FFFC10 0 0 --set8 FFFC11 01" "FFFC10 0 0 --set8 FFFC11 00" "FFFC10 0 0 --set8 FFFC17 00" \
+            "FFFC10 0 0 --set8 FFEF1F 03 --set8 FFFA7F 04" "FFFC10 0 0 --set8 FFEF1F 85" \
+            "FFFC10 0 0 --or8 FFEF32 01 --set8 FFEF34 FF --set8 FFEF35 FF --set8 FFEF36 F7 --set8 FFEF37 00" ;;
     00EDDC)
         # X and Y velocity and position across the limits; then the area
         # rows with edges (stage word $FFFC42, section $FFFC44; the list is
@@ -149,6 +165,13 @@ mutants() {
         's/(sor2_r16(self + OBJ_X) - s_half)/(sor2_r16(self + OBJ_X) - s_half + 1u)/' \
         's/if (((uint16_t)(d - limit) \& 0x8000u) != 0u) {/if ((int16_t)d < (int16_t)limit) {/' \
         's/|| (sor2_r8(self + OBJ_FLAGS_48) \& 0x80u) != 0u//' ;;
+    01101A) printf '%s\n' 's/x = 0u - x;/x = 1u - x;/' 's/- 0x10000u);/- 0x8000u);/' 's/+ 8u) \& 0x0Fu) ^ 0x01u)/+ 8u) \& 0x0Fu))/' \
+        's/4u \* sor2_r16(obj + OBJ_FRAME)/2u * sor2_r16(obj + OBJ_FRAME)/' 's/| 0x10u));/| 0x30u));/' 's/if (at == 0u) {/if (0) {/' ;;
+    020BDC) printf '%s\n' 's/sor2_w8(PASS_RUNNING, 0u);/sor2_w8(PASS_RUNNING, 1u);/' 's/sor2_w16(PRIORITY, 0x8000u);/sor2_w16(PRIORITY, 0x4000u);/' \
+        's/entry >= DRAW_ORDER_END - 28u/entry > DRAW_ORDER_END - 28u/' \
+        's/if (sor2_r8(obj + OBJ_CHILD) == 0u) sor2_build_sprites(obj);/sor2_build_sprites(obj);/' \
+        's/obj = SMALL + ((uint32_t)child << 5);/obj = SMALL + ((uint32_t)child << 4);/' 's/sor2_place_linked(LARGE + 0x100u \* i);//' \
+        's/(sor2_r8(FRAME_COUNT) \& 0x01u) == 0u/(sor2_r8(FRAME_COUNT) \& 0x02u) == 0u/' ;;
     00EDDC) printf '%s\n' 's/s16(x) <= s16(X_MIN)/s16(x) < s16(X_MIN)/' 's/if (s16(x) >= s16(edge)) {/if (s16(x) > s16(edge)) {/' \
         's/x = lo;/x = (uint16_t)(lo + 1u);/' 's/(uint16_t)(rise + rise) + lo/(uint16_t)(rise + rise + 1u) + lo/' \
         's/? HELD_OFFSETS_OTHER : HELD_OFFSETS_SAME/? HELD_OFFSETS_SAME : HELD_OFFSETS_OTHER/' \

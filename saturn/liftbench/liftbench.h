@@ -84,6 +84,8 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], lb_result_t *resu
     }
     case 0x0053EAu: *result = sor2_depth_overlap(a[2], a[3]) ? 1u : 0u; return true;
     case 0x004B18u: *result = sor2_find_touching(a[2]); return true;
+    case 0x01101Au: sor2_place_linked(a[5]); return true;
+    case 0x020BDCu: sor2_object_pass(); return true;
     case 0x020D0Eu: sor2_build_sprites(a[5]); return true;
     case 0x021F6Au: sor2_sort_draw_order(); return true;
     case 0x020DF4u: sor2_animate(a[5]); return true;

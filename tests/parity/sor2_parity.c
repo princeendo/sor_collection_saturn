@@ -118,6 +118,22 @@ static bool call_004b18(const replay_state_t *in, const replay_result_t *ref) {
     return other != 0u && other == ref->end.a[3];
 }
 
+/* $01101A: the object in A5; its one caller, $020BDC, reads no register
+ * it leaves. */
+static bool call_01101a(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    sor2_place_linked(in->a[5]);
+    return true;
+}
+
+/* $020BDC: no register inputs, and its caller reads none it leaves. */
+static bool call_020bdc(const replay_state_t *in, const replay_result_t *ref) {
+    (void)in;
+    (void)ref;
+    sor2_object_pass();
+    return true;
+}
+
 /* $00EDDC: the object in A2. Its callers test D5.B (X clamped) and D3.B
  * (an edge set X), which it returns; they are compared here. */
 static bool call_00eddc(const replay_state_t *in, const replay_result_t *ref) {
@@ -140,6 +156,8 @@ static const struct {
     {0x00EDDCu, call_00eddc, "sor2_move_in_area", 2u},
     {0x0053EAu, call_0053ea, "sor2_depth_overlap", 2u},
     {0x004B18u, call_004b18, "sor2_find_touching", 2u},
+    {0x01101Au, call_01101a, "sor2_place_linked", 5u},
+    {0x020BDCu, call_020bdc, "sor2_object_pass", 5u},
 };
 
 static unsigned obj_reg_of(uint32_t pc) {

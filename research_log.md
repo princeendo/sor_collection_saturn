@@ -1,5 +1,24 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe: the object pass lifted; eleven entries timed
+
+- `$01101A` (places a large object's linked object) and `$020BDC` (the
+  per-frame object pass) are lifted. The pass calls the five lifted sprite
+  and animation routines and `$01101A` as C. Parity for the two: 13 of 13
+  mutants rejected. A `$01101A` sweep down to animation -8 read
+  cartridge bytes outside the pack; it now runs 0 to 8. A `$020BDC`
+  mutant that follows a negative `+$1F` was equivalent (it names memory
+  outside the object tables) and was replaced.
+- Frame 7462 with eleven entries (28 calls, 64,748 68000 cycles): 42,504 /
+  31,545 SH-2 cycles, 9.5% / 7.0% of a frame. `CHECK: PASS 28 CALLS`.
+  The pass alone is 22,736 / 21,880. Benched one call at a time its 112
+  calls took 48,304 cold, because the bench purges the cache per call.
+- Open: the pass takes 54,242 68000 cycles in one replay, but its calls
+  replayed apart took 65,040, with the same instructions (known
+  unknowns).
+- Full parity (eleven routines): 1,651,048 replays, 51 of 51 mutants
+  rejected (18 min).
+
 ## 2026-12-04 — M2.2b probe: `$004B18` lifted; nine entries timed
 
 - `$004B18` (the first of the six objects at `$FFF700` that the object in
