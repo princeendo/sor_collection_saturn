@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-04 — M2.2b: one parity spec file per entry; lift queue
+
+- `tests/parity/sor2/XXXXXX.c` holds each entry's adapter, capture
+  spacing, sweeps and mutants. They match the old tables for all 17
+  entries. An entry with no spec fails the run.
+- `sor2_m22b.py queue`: 1,037 entries to lift, callees first, hottest
+  first; 950 game entries, then 87 sound driver entries
+  (`research/m2.2b-lift-queue.tsv`).
+- Worker guide: `docs/m2.2b-lifting-guide.md`.
+
 ## 2026-12-04 — M2.2b probe decided by estimate: about 45% of a frame
 
 - Renderer subset `src/sor2/render/sor2_draw.c` (the seed's two

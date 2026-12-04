@@ -11,7 +11,8 @@
  *   reference  the cartridge's routine on the interpreter, from entry to the
  *              return to its caller (replay_reference)
  *   candidate  the lifted C function on g_wram, called with what its 68000
- *              callers pass (the adapters below), reading cartridge data from
+ *              callers pass (the adapters in tests/parity/sor2/, one file
+ *              an entry), reading cartridge data from
  *              CORE_US.PAK through sor2_data()
  * and must give the same work RAM (all of it but the reference's own stack
  * below the entry A7, dead after the return) and the same bus writes
@@ -22,7 +23,7 @@
  *
  * A routine that returns values its callers read (a flag in a data
  * register) has them compared with the reference's registers at the return
- * as well (its adapter below).
+ * as well (its adapter).
  *
  * --sweep replays each capture once per DELTA in FROM..TO (decimal) with
  * DELTA added to the word at the object (the entry's object register, A5
@@ -44,6 +45,7 @@
 #include "replay.h"
 #include "sat_pak.h"
 #include "sor2_game.h"
+#include "sor2_parity_entry.h"
 
 
 static unsigned long g_faults;
@@ -56,163 +58,30 @@ const uint8_t *sor2_fault(uint32_t addr, uint32_t len) {
     return g_zeros;
 }
 
-/* Runs the lifted routine on g_wram; false when a value it returns differs
- * from the reference's register at the return. */
-typedef bool (*adapter_fn)(const replay_state_t *in, const replay_result_t *ref);
-
-/* $020D0E: the object in A5; its callers reuse only A5 and D6, which the
- * routine leaves alone (callers at $020C08-$020CCA, $022F6E). */
-static bool call_020d0e(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_build_sprites(in->a[5]);
-    return true;
-}
-
-/* $021F6A: no input; its caller ($020C86 in $020BDC) sets D6 and A4 next. */
-static bool call_021f6a(const replay_state_t *in, const replay_result_t *ref) {
-    (void)in;
-    (void)ref;
-    sor2_sort_draw_order();
-    return true;
-}
-
-/* $020DF4: the object in A5; callers ($020BDC) reuse only A5 and D6, and
- * $01101A after it reads only A5. */
-static bool call_020df4(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_animate(in->a[5]);
-    return true;
-}
-
-/* $021E98 and $021DD8: the object in A5; their caller ($020BDC) reuses
- * only A5 and D6. */
-static bool call_021e98(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_effect_sprite(in->a[5]);
-    return true;
-}
-static bool call_021dd8(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_marker_sprite(in->a[5]);
-    return true;
-}
-
-/* $010F0C: the object in A2. Its D0 result is returned; work RAM is what
- * this harness compares. */
-static bool call_010f0c(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    (void)sor2_move_by_speed(in->a[2]);
-    return true;
-}
-
-/* $0053EA: objects in A2 and A3; its callers test C, compared here. */
-static bool call_0053ea(const replay_state_t *in, const replay_result_t *ref) {
-    return sor2_depth_overlap(in->a[2], in->a[3]) == ((ref->end.sr & 1u) != 0u);
-}
-
-/* $004B18: the object in A2. Its callers test C and, when it is set, use
- * the touched object in A3; both are compared here. */
-static bool call_004b18(const replay_state_t *in, const replay_result_t *ref) {
-    const uint32_t other = sor2_find_touching(in->a[2]);
-    if ((ref->end.sr & 1u) == 0u) return other == 0u;
-    return other != 0u && other == ref->end.a[3];
-}
-
-/* $0052B4: the object in A2. Returns the object grabbed, compared with
- * the reference's A3 (which is $FFFFF700, past the last object, when none
- * is found). */
-static bool call_0052b4(const replay_state_t *in, const replay_result_t *ref) {
-    const uint32_t grabbed = sor2_find_grab(in->a[2]);
-    return ref->end.a[3] == 0xFFFFF700u ? grabbed == 0u : grabbed == ref->end.a[3];
-}
-
-/* $00E508: no register inputs; its callers read the count from D0. */
-static bool call_00e508(const replay_state_t *in, const replay_result_t *ref) {
-    (void)in;
-    return sor2_count_enemies() == (uint16_t)ref->end.d[0];
-}
-
-/* $007B20: no register inputs, none read after. */
-static bool call_007b20(const replay_state_t *in, const replay_result_t *ref) {
-    (void)in;
-    (void)ref;
-    sor2_type6c_timer();
-    return true;
-}
-
-/* $00F234 / $00F342: the enemy in A2. Compared: C (none found) and, when
- * a player is found, A0, D0.W, D1, D2.W and D3.W, as its callers read them. */
-static bool same_target(sor2_target_t t, const replay_result_t *ref) {
-    if ((ref->end.sr & 1u) != 0u) return !t.found;
-    return t.found && t.target == ref->end.a[0] && t.dist == (uint16_t)ref->end.d[0] &&
-           t.dirs == ref->end.d[1] && t.dx == (uint16_t)ref->end.d[2] && t.dy == (uint16_t)ref->end.d[3];
-}
-
-static bool call_00f234(const replay_state_t *in, const replay_result_t *ref) {
-    return same_target(sor2_pick_target(in->a[2]), ref);
-}
-
-static bool call_00f342(const replay_state_t *in, const replay_result_t *ref) {
-    return same_target(sor2_pick_target_strict(in->a[2]), ref);
-}
-
-/* $01101A: the object in A5; its one caller, $020BDC, reads no register
- * it leaves. */
-static bool call_01101a(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_place_linked(in->a[5]);
-    return true;
-}
-
-/* $020BDC: no register inputs, and its caller reads none it leaves. */
-static bool call_020bdc(const replay_state_t *in, const replay_result_t *ref) {
-    (void)in;
-    (void)ref;
-    sor2_object_pass();
-    return true;
-}
-
-/* $00EFA0: the enemy in A2, its walking animation in D3.W; returns what
- * $00EDDC returns (D5.B, D3.B), compared as there. */
-static bool call_00efa0(const replay_state_t *in, const replay_result_t *ref) {
-    const sor2_area_t r = sor2_enemy_walk_step(in->a[2], (uint16_t)in->d[3]);
-    return r.clamped == (uint8_t)ref->end.d[5] && r.on_edge == (uint8_t)ref->end.d[3];
-}
-
-/* $00EDDC: the object in A2. Its callers test D5.B (X clamped) and D3.B
- * (an edge set X), which it returns; they are compared here. */
-static bool call_00eddc(const replay_state_t *in, const replay_result_t *ref) {
-    const sor2_area_t r = sor2_move_in_area(in->a[2]);
-    return r.clamped == (uint8_t)ref->end.d[5] && r.on_edge == (uint8_t)ref->end.d[3];
-}
-
-static const struct {
+/* The adapters (tests/parity/sor2/, one file an entry), registered before main runs. */
+enum { MAX_ROUTINES = 2048 };
+static struct {
     uint32_t entry;
-    adapter_fn fn;
+    sor2_adapter_fn fn;
     const char *name;
     unsigned obj_reg; /* the address register holding the object (sweeps) */
-} k_routines[] = {
-    {0x020D0Eu, call_020d0e, "sor2_build_sprites", 5u},
-    {0x021F6Au, call_021f6a, "sor2_sort_draw_order", 5u},
-    {0x020DF4u, call_020df4, "sor2_animate", 5u},
-    {0x021E98u, call_021e98, "sor2_effect_sprite", 5u},
-    {0x021DD8u, call_021dd8, "sor2_marker_sprite", 5u},
-    {0x010F0Cu, call_010f0c, "sor2_move_by_speed", 2u},
-    {0x00EDDCu, call_00eddc, "sor2_move_in_area", 2u},
-    {0x00EFA0u, call_00efa0, "sor2_enemy_walk_step", 2u},
-    {0x0053EAu, call_0053ea, "sor2_depth_overlap", 2u},
-    {0x004B18u, call_004b18, "sor2_find_touching", 2u},
-    {0x0052B4u, call_0052b4, "sor2_find_grab", 2u},
-    {0x00E508u, call_00e508, "sor2_count_enemies", 5u},
-    {0x007B20u, call_007b20, "sor2_type6c_timer", 5u},
-    {0x00F234u, call_00f234, "sor2_pick_target", 2u},
-    {0x00F342u, call_00f342, "sor2_pick_target_strict", 2u},
-    {0x01101Au, call_01101a, "sor2_place_linked", 5u},
-    {0x020BDCu, call_020bdc, "sor2_object_pass", 5u},
-};
+} k_routines[MAX_ROUTINES];
+static size_t g_routine_count;
+
+void sor2_parity_register(uint32_t entry, sor2_adapter_fn fn, const char *name, unsigned obj_reg) {
+    if (g_routine_count == MAX_ROUTINES) {
+        fprintf(stderr, "too many parity entries\n");
+        exit(2);
+    }
+    k_routines[g_routine_count].entry = entry;
+    k_routines[g_routine_count].fn = fn;
+    k_routines[g_routine_count].name = name;
+    k_routines[g_routine_count].obj_reg = obj_reg;
+    g_routine_count++;
+}
 
 static unsigned obj_reg_of(uint32_t pc) {
-    for (size_t i = 0; i < sizeof k_routines / sizeof k_routines[0]; i++) {
+    for (size_t i = 0; i < g_routine_count; i++) {
         if (k_routines[i].entry == (pc & 0x00FFFFFFu)) return k_routines[i].obj_reg;
     }
     return 5u;
@@ -224,9 +93,9 @@ static replay_result_t ref;
 static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
                   unsigned long capture, long delta) {
     total++;
-    adapter_fn fn = NULL;
+    sor2_adapter_fn fn = NULL;
     const char *name = "?";
-    for (size_t i = 0; i < sizeof k_routines / sizeof k_routines[0]; i++) {
+    for (size_t i = 0; i < g_routine_count; i++) {
         if (k_routines[i].entry == (in->pc & 0x00FFFFFFu)) {
             fn = k_routines[i].fn;
             name = k_routines[i].name;

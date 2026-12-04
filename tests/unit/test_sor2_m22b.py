@@ -85,3 +85,33 @@ def test_parity_clause_reads_the_report(tmp_path: Path) -> None:
     assert missing["pass"] is False and missing["missing"] == ["$021F6A"]
     report.write_text("020D0E plain pass: ...\nparity: FAIL\n")
     assert sor2_m22b.parity_clause({0x020D0E}, report)["pass"] is False
+
+
+def test_lift_queue_puts_callees_first_and_hot_work_early() -> None:
+    from tools.decomp.sor2_m22b import call_edges, lift_queue
+
+    def routine(start: int, insns: int, callers: tuple[int, ...] = ()) -> dict:
+        return {"start": f"{start:06X}", "ranges": [[f"{start:06X}", f"{start + 2 * insns:06X}", "1" * insns]],
+                "callers": [f"{c:06X}" for c in callers]}
+
+    # 0x100 (hot) calls 0x200, which calls 0x300; 0x400 and 0x500 call each
+    # other; 0x600 (cold) calls 0x700; a table read at 0x102 names 0x800.
+    manifest = {
+        "routines": [routine(0x100, 4), routine(0x200, 4, (0x102,)), routine(0x300, 2, (0x202,)),
+                     routine(0x400, 2, (0x502,)), routine(0x500, 2, (0x402,)), routine(0x600, 2),
+                     routine(0x700, 2, (0x602,)), routine(0x800, 2), routine(0x900, 2, (0x102,))],
+        "tables": [{"base": "000A00", "kind": "jump", "entries": ["000800"], "sites": ["000104"]}],
+    }
+    within = {0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0x700, 0x800}  # 0x900 outside
+    edges = call_edges(manifest, within)
+    assert edges[0x100] == {0x200, 0x800}
+    assert edges[0x200] == {0x300} and edges[0x400] == {0x500} and edges[0x500] == {0x400}
+    rows = lift_queue(edges, {0x100: 50.0, 0x400: 5.0}, done={0x300}, seeds={0x600})
+    order = [r["entry"] for r in rows]
+    assert 0x300 not in order  # already lifted
+    assert order.index(0x200) < order.index(0x100) and order.index(0x800) < order.index(0x100)
+    assert order.index(0x700) < order.index(0x600)
+    assert order[:2] in ([0x200, 0x800], [0x800, 0x200])  # under the hottest caller first
+    assert {r["entry"]: r["group"] for r in rows}[0x400] == 2
+    assert {r["entry"]: r["kind"] for r in rows}[0x600] == "seed"
+    assert order.index(0x400) < order.index(0x600)  # 5 a tick before 0

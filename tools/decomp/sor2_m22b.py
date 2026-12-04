@@ -17,6 +17,8 @@ Commands (run by ``tools/decomp/sor2_m22b.sh``):
                                            failure case only
     sor2_m22b.py gate RUN_DIR WORK OUT.json [--candidate WRAM] [--parity FILE]
                                            [--command C]
+    sor2_m22b.py queue RUN_DIR OUT.tsv     the slice's entries not yet lifted,
+                                           callees first (``lift_queue``)
 
 ``--parity`` is ``tests/parity/sor2_parity.sh``'s report: the parity clause
 passes when it ends "parity: PASS" and has a passing "plain" line for every
@@ -276,6 +278,162 @@ def scope(run_dir: Path) -> dict:
             "slice": sc, "stage1_work": hot}
 
 
+def call_edges(manifest: Mapping, within: set[int]) -> dict[int, set[int]]:
+    """Caller entry -> callee entries, both in ``within``: static calls (each
+    routine's call sites, owned by every routine holding the site) and
+    jump or pointer tables (from every routine holding a site that reads
+    the table to every routine the table names). Calls through pointers
+    kept in RAM are not seen: their targets have no caller here."""
+    routines = manifest["routines"]
+    owners: dict[int, list[int]] = {}
+    for r in routines:
+        entry = int(r["start"], 16)
+        for pc in routine_insns(r):
+            owners.setdefault(pc, []).append(entry)
+    starts = {int(r["start"], 16) for r in routines}
+    edges: dict[int, set[int]] = {e: set() for e in within}
+
+    def link(site: int, callee: int) -> None:
+        if callee not in within:
+            return
+        for caller in owners.get(site, ()):
+            if caller in within and caller != callee:
+                edges[caller].add(callee)
+
+    for r in routines:
+        for site in r["callers"]:
+            link(int(site, 16), int(r["start"], 16))
+    for t in manifest.get("tables", []):
+        targets = [e for e in (int(x, 16) for x in t["entries"]) if e in starts]
+        for site in t["sites"]:
+            for callee in targets:
+                link(int(site, 16), callee)
+    return edges
+
+
+def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], done: set[int],
+               seeds: set[int]) -> list[dict]:
+    """The entries of ``edges`` not in ``done``, each after every entry it
+    calls (callees first). Mutually recursive entries form one group, lifted
+    together. The 68000 sound driver's entries come after the game's:
+    ``Streamed`` mode, which the slice ships, replaces most of their work
+    (known unknowns). Among the groups ready at once, the one whose hottest
+    transitive caller (or itself) has the most Stage 1 instructions per tick
+    goes first, so the work under hot dispatchers comes early; then its own
+    work, then the lowest address."""
+    import heapq
+
+    nodes = sorted(edges)
+    # Tarjan's strongly connected components, iterative.
+    index: dict[int, int] = {}
+    low: dict[int, int] = {}
+    on: set[int] = set()
+    stack: list[int] = []
+    comp: dict[int, int] = {}
+    groups: list[list[int]] = []
+    counter = 0
+    for root in nodes:
+        if root in index:
+            continue
+        work = [(root, iter(sorted(edges[root])))]
+        index[root] = low[root] = counter
+        counter += 1
+        stack.append(root)
+        on.add(root)
+        while work:
+            v, it = work[-1]
+            w = next(it, None)
+            if w is not None:
+                if w not in index:
+                    index[w] = low[w] = counter
+                    counter += 1
+                    stack.append(w)
+                    on.add(w)
+                    work.append((w, iter(sorted(edges[w]))))
+                elif w in on:
+                    low[v] = min(low[v], index[w])
+                continue
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[v])
+            if low[v] == index[v]:
+                group = []
+                while True:
+                    w = stack.pop()
+                    on.discard(w)
+                    comp[w] = len(groups)
+                    group.append(w)
+                    if w == v:
+                        break
+                groups.append(sorted(group))
+    callers: dict[int, set[int]] = {e: set() for e in nodes}
+    for a, bs in edges.items():
+        for b in bs:
+            callers[b].add(a)
+    # Hottest transitive caller, itself included.
+    weight = {e: per_tick.get(e, 0.0) for e in nodes}
+    order = sorted(range(len(groups)), reverse=True)  # Tarjan emits callees first
+    for g in order:
+        top = max(weight[e] for e in groups[g])
+        for e in groups[g]:
+            for c in callers[e]:
+                if comp[c] != g:
+                    top = max(top, weight[c])
+        for e in groups[g]:
+            weight[e] = top
+    pending: dict[int, int] = {}
+    group_callers: dict[int, set[int]] = {g: set() for g in range(len(groups))}
+    for g, members in enumerate(groups):
+        deps = {comp[c] for e in members for c in edges[e]
+                if comp[c] != g and not all(m in done for m in groups[comp[c]])}
+        pending[g] = len(deps)
+        for d in deps:
+            group_callers[d].add(g)
+
+    def key(g: int) -> tuple:
+        members = groups[g]
+        return (members[0] >= SOUND_BASE, -weight[members[0]], -max(per_tick.get(e, 0.0) for e in members),
+                members[0])
+
+    heap = [key(g) + (g,) for g in range(len(groups)) if pending[g] == 0]
+    heapq.heapify(heap)
+    out: list[dict] = []
+    while heap:
+        *_, g = heapq.heappop(heap)
+        for e in groups[g]:
+            if e not in done:
+                out.append({"entry": e, "per_tick": round(per_tick.get(e, 0.0), 1),
+                            "under": round(weight[e], 1),
+                            "kind": "sound" if e >= SOUND_BASE else ("seed" if e in seeds else "game"),
+                            "group": len(groups[g]),
+                            "callees": len(edges[e]), "callers": len(callers[e])})
+        for c in group_callers[g]:
+            pending[c] -= 1
+            if pending[c] == 0:
+                heapq.heappush(heap, key(c) + (c,))
+    return out
+
+
+def queue(run_dir: Path) -> list[dict]:
+    manifest = json.loads((run_dir / "sor2_manifest.json").read_text())
+    routines = manifest["routines"]
+    start, end = stage1_window(read_ctx(run_dir / "2p.ctx"))
+    first = read_first(run_dir / "2p.first")
+    for pc in read_first(run_dir / "join.first"):
+        first[pc] = 0
+    within = set(slice_scope(routines, first, end)["entry_set"])
+    seeds = seed_entries()
+    hot = hot_set(routines, read_counts(run_dir / "stage1.counts"), end - start, seeds)
+    per_tick = {int(h["entry"][1:], 16): h["per_tick"] for h in hot["hot_99"]}
+    edges = call_edges(manifest, within)
+    # A game entry's call into the sound driver becomes a native audio
+    # request (sat_audio), not a call of the lifted driver: no ordering.
+    for caller, callees in edges.items():
+        if caller < SOUND_BASE:
+            callees -= {c for c in callees if c >= SOUND_BASE}
+    return lift_queue(edges, per_tick, lifted_entries(), seeds)
+
+
 def parity_clause(lifted: set[int], report: Path | None) -> dict:
     """The parity clause from tests/parity/sor2_parity.sh's report."""
     if not lifted:
@@ -335,7 +493,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--rom", type=Path, default=ROM)
     g.add_argument("--parity", type=Path)
     g.add_argument("--command", default="")
+    q = sub.add_parser("queue")
+    q.add_argument("run_dir", type=Path)
+    q.add_argument("out", type=Path)
     args = ap.parse_args(argv)
+    if args.cmd == "queue":
+        rows = queue(args.run_dir)
+        cols = ["entry", "per_tick", "under", "kind", "group", "callees", "callers"]
+        lines = ["rank\t" + "\t".join(cols)]
+        for i, r in enumerate(rows, 1):
+            lines.append(f"{i}\t${r['entry']:06X}\t" + "\t".join(str(r[c]) for c in cols[1:]))
+        args.out.write_text("\n".join(lines) + "\n")
+        print(f"queue: {len(rows)} entries to lift")
+        return 0
     if args.cmd == "scope":
         json.dump(scope(args.run_dir), sys.stdout, indent=1)
         print()
