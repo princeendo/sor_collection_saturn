@@ -110,6 +110,7 @@ docker run --rm --platform=linux/amd64 --network=none \
         mkdir -p /work/src && cd /work/src
         cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .
         cp /src/audio/ym_scsp.c /src/audio/ym_scsp.h /src/audio/scsp_seq68k.inc .
+        cp /src/sor2/game/*.c /src/sor2/game/*.h /src/sor2/saturn/*.c .
         printf "#define SAT_AUDIO_TRACK \"AUDIO/%s\"\n" "$AUDIO_TRACK" > sat_audio_track.h
         # The pinned specs with the link script swapped (sor.x header).
         sed "s|-T ldscripts/yaul.x|-T /work/src/sor.x|" \

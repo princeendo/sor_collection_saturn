@@ -18,7 +18,10 @@ SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_S
 SH_CFLAGS += -DSOR_GAME_ID=1
 else ifeq ($(TARGET),sor2)
 SH_PROGRAM := SOR2
-SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
+# The lifted game logic (src/sor2/game, M2.2b) and its Saturn fault screen.
+SOR2_SRCS := $(sort $(wildcard sor2_*.c))
+SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(SOR2_SRCS) $(GAME_SRCS) \
+	$(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=2
 else ifeq ($(TARGET),sor3)
 SH_PROGRAM := SOR3
