@@ -11,6 +11,7 @@
 #include "mdrt_profile.h"
 #include "md_render.h"
 #include "md_vdp.h"
+#include "md_pad_script.h"
 
 #ifdef MDRT_ENABLE_AOT
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
@@ -34,47 +35,6 @@ extern uint32_t mdrt_step_hist[3][0x200000];
 extern const uint32_t mdrt_test_points[];
 extern const uint32_t mdrt_test_point_count;
 #endif
-
-static bool
-parse_span(const char *span, unsigned *out_count, uint16_t *out_mask)
-{
-    static const char buttons[] = "SABCUDLR";
-    static const uint16_t masks[] = {
-        MD_BTN_START,
-        MD_BTN_A,
-        MD_BTN_B,
-        MD_BTN_C,
-        MD_BTN_UP,
-        MD_BTN_DOWN,
-        MD_BTN_LEFT,
-        MD_BTN_RIGHT,
-    };
-
-    char *end = NULL;
-    errno = 0;
-    unsigned long count = strtoul(span, &end, 10);
-    if (*span < '0' || *span > '9' || *end != ':' || end[1] == '\0' ||
-        errno != 0 || count == 0 || count > UINT_MAX) {
-        fprintf(stderr, "Invalid input span: %s\n", span);
-        return false;
-    }
-
-    uint16_t mask = 0;
-    if (strcmp(end + 1, "-") != 0) {
-        for (const char *key = end + 1; *key != '\0'; key++) {
-            const char *found = strchr(buttons, *key);
-            if (found == NULL) {
-                fprintf(stderr, "Invalid pad button in span: %s\n", span);
-                return false;
-            }
-            mask |= masks[found - buttons];
-        }
-    }
-
-    *out_count = (unsigned)count;
-    *out_mask = mask;
-    return true;
-}
 
 static bool
 write_ppm(const char *run_dir, unsigned frame, const md_vdp_t *vdp, const uint8_t *rgb)
@@ -309,9 +269,13 @@ enum { SND_REQUEST_ENTRY = 0x040008u };
  * "PC 1" lines, the format of the sizing counts files.
  */
 static uint8_t *g_cover;
+/* --pc-first FILE (M2.2a): the frame each instruction start first ran ("PC FRAME"). */
+static uint32_t *g_first;
+static unsigned g_cover_frame;
 static void cover_mark(uint32_t pc) {
     pc &= 0xFFFFFFu;
     if (g_cover != NULL && pc < 0x400000u) g_cover[pc >> 4] |= (uint8_t)(1u << ((pc >> 1) & 7u));
+    if (g_first != NULL && pc < 0x400000u && g_first[pc >> 1] == 0u) g_first[pc >> 1] = g_cover_frame;
 }
 static uint32_t cover_probe(m68k_t *cpu, uint32_t max_cycles) {
     (void)max_cycles;
@@ -698,8 +662,12 @@ main(int argc, char **argv)
     const char *wram_final_path = NULL;
     const char *zram_final_path = NULL; /* M2.1b: the Z80 RAM at the end (DAC tables) */
     const char *vdp_final_path = NULL;
-    /* --hold-life: player 1's life held at 104 (SoR2 coverage runs, EXP-0062). */
+    /* --hold-life: both players' life held at 104 (SoR2 coverage runs, EXP-0062; P2 M2.2a). */
     bool hold_life = false;
+    /* --script FILE (M2.2a): two-port spans (pad_script.h), run before any on the command line. */
+    const char *script_path = NULL;
+    /* --lag-free (M2.2a): every logic tick completes inside its video frame (md_system_t). */
+    bool lag_free = false;
     /* --hold-byte OFFSET FILL (EXP-0070): work RAM byte OFFSET back to FILL
      * after each frame while it is 1 to FILL-1; 0x10000: none. */
     uint32_t hold_byte_off = 0x10000u;
@@ -733,9 +701,22 @@ main(int argc, char **argv)
     bool no_refresh = false;
 #ifdef MDRT_TRACE_HOOK
     const char *cover_path = NULL;
+    const char *first_path = NULL;
     const char *romap_prefix = NULL;
 #endif
     for (;;) {
+        if (argc > 2 && strcmp(argv[1], "--script") == 0) {
+            script_path = argv[2];
+            argc -= 2;
+            argv += 2;
+            continue;
+        }
+        if (argc > 1 && strcmp(argv[1], "--lag-free") == 0) {
+            lag_free = true;
+            argc -= 1;
+            argv += 1;
+            continue;
+        }
         if (argc > 4 && strcmp(argv[1], "--snd-inject") == 0) {
             inject_first = (unsigned)atoi(argv[2]);
             inject_every = (unsigned)atoi(argv[3]);
@@ -789,6 +770,12 @@ main(int argc, char **argv)
             continue;
         }
 #ifdef MDRT_TRACE_HOOK
+        if (argc > 2 && strcmp(argv[1], "--pc-first") == 0) {
+            first_path = argv[2];
+            argc -= 2;
+            argv += 2;
+            continue;
+        }
         if (argc > 2 && strcmp(argv[1], "--pc-cover") == 0) {
             cover_path = argv[2];
             argc -= 2;
@@ -925,9 +912,10 @@ main(int argc, char **argv)
             break;
         }
     }
-    if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
+    if (argc < 4 || (argc == 4 && script_path == NULL) ||
+        (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1047,6 +1035,7 @@ main(int argc, char **argv)
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(sys, wram, vram, rom, rom_size, is_japan);
     md_system_set_timing(sys, timing);
+    md_system_set_no_lag(sys, lag_free);
     static md_vdp_census_t vdp_census;
     FILE *vdp_census_fp = NULL;
     if (vdp_census_path != NULL) {
@@ -1128,6 +1117,13 @@ main(int argc, char **argv)
             return EXIT_FAILURE;
         }
     }
+    if (first_path != NULL) {
+        g_first = calloc(0x400000u >> 1, sizeof(uint32_t));
+        if (g_first == NULL) {
+            fputs("Out of memory for --pc-first\n", stderr);
+            return EXIT_FAILURE;
+        }
+    }
 #endif
 #ifdef MDRT_ENABLE_AOT
     m68k_set_aot(&sys->cpu, m68k_aot_run);
@@ -1148,18 +1144,29 @@ main(int argc, char **argv)
     }
     unsigned frame = 0;
     bool ok = true;
+    pad_span_t *spans = NULL;
+    size_t span_n = 0u;
+    size_t span_cap = 0u;
+    if (script_path != NULL && !pad_script_load(script_path, &spans, &span_n, &span_cap)) {
+        ok = false;
+    }
     for (int arg = 4; ok && arg < argc; arg++) {
-        unsigned count = 0;
-        uint16_t mask = 0;
-        if (!parse_span(argv[arg], &count, &mask)) {
+        pad_span_t span;
+        if (!pad_span_parse(argv[arg], &span) || !pad_script_push(&spans, &span_n, &span_cap, span)) {
+            ok = false;
+        }
+    }
+    for (size_t si = 0; ok && si < span_n; si++) {
+        const unsigned count = spans[si].ticks;
+        if (!md_pad_apply(sys, &spans[si])) {
             ok = false;
             break;
         }
-        md_system_set_pad(sys, 0, mask);
         for (unsigned i = 0; i < count; i++) {
             frame++;
 #ifdef MDRT_TRACE_HOOK
             g_trace_frame = frame;
+            g_cover_frame = frame;
             if (g_trace_fp != NULL && frame >= g_trace_first && frame <= g_trace_last) {
                 fprintf(g_trace_fp, "F %u\n", frame);
             }
@@ -1236,22 +1243,20 @@ main(int argc, char **argv)
                 }
             }
         stepped:
-            md_system_step_frame(sys);
+            {
+                const uint64_t giveups0 = sys->no_lag_giveups;
+                md_system_step_frame(sys);
+                if (sys->no_lag_giveups != giveups0) {
+                    fprintf(stderr, "lag-free giveup frame %u pc %06X\n", frame,
+                            (unsigned)sys->no_lag_pc);
+                }
+            }
 #ifdef MDRT_TRACE_HOOK
             romap_frame(sys);
 #endif
             if (hold_life) {
-                /*
-                 * Coverage runs only (EXP-0062, as tools/host_ref/mdrt/bot_server.c):
-                 * player 1's life (+$80 of $FFEF00) back to 104 while the
-                 * object is in use and the life is 1-103.
-                 */
-                const uint16_t in_use = (uint16_t)((wram[0xEF00] << 8) | wram[0xEF01]);
-                const uint16_t life = (uint16_t)((wram[0xEF80] << 8) | wram[0xEF81]);
-                if (in_use != 0u && life >= 1u && life < 104u) {
-                    wram[0xEF80] = 0u;
-                    wram[0xEF81] = 104u;
-                }
+                /* Coverage runs only (EXP-0062, as bot_server.c): md_pad_script.h. */
+                md_sor2_hold_life(wram);
             }
             if (hold_byte_off < 0x10000u && wram[hold_byte_off] >= 1u &&
                 wram[hold_byte_off] < hold_byte_fill) {
@@ -1479,6 +1484,11 @@ main(int argc, char **argv)
                (unsigned long long)sys->cpu.irq_deferred_lost_total,
                (unsigned long long)sys->cpu.held_insns_total);
     }
+    if (lag_free) {
+        printf(", lag_free_catchups=%llu, lag_free_cycles=%llu, lag_free_giveups=%llu, lag_free_last=%llu",
+               (unsigned long long)sys->no_lag_catchups, (unsigned long long)sys->no_lag_cycles,
+               (unsigned long long)sys->no_lag_giveups, (unsigned long long)sys->no_lag_last);
+    }
     if (natives_name != NULL) {
         printf(", native_calls=%llu, native_declines=%llu", (unsigned long long)sys->cpu.native_calls_total,
                (unsigned long long)sys->cpu.native_declines_total);
@@ -1563,12 +1573,29 @@ main(int argc, char **argv)
         }
         free(g_cover);
     }
+    if (g_first != NULL) {
+        FILE *fp = fopen(first_path, "w");
+        if (fp == NULL) {
+            perror(first_path);
+            ok = false;
+        } else {
+            for (uint32_t i = 0u; i < (0x400000u >> 1); i++) {
+                if (g_first[i] != 0u) fprintf(fp, "%06X %u\n", (unsigned)(i << 1), (unsigned)g_first[i]);
+            }
+            if (fclose(fp) != 0) {
+                perror(first_path);
+                ok = false;
+            }
+        }
+        free(g_first);
+    }
     if (g_romap != NULL) {
         if (!romap_write(romap_prefix)) ok = false;
         free(g_romap);
         free(g_romap_reader);
     }
 #endif
+    free(spans);
     free(rgb);
     free(wram);
     free(sys);

@@ -97,7 +97,26 @@ typedef struct md_system_t {
     int32_t ym_busy_mclk;
     /* Z80 DAC sample driver model (EXP-0021). */
     md_dac_t dac;
+    /*
+     * No-lag reference (M2.2a, master plan §5.2): before each VBlank, a
+     * 68000 that has not reached a work RAM poll loop (the game's frame
+     * wait, m68k_at_idle_poll) runs on with the frame clock held, so every
+     * logic tick completes inside one video frame. no_lag_catchups counts
+     * the frames that needed it, no_lag_cycles the cycles run with the
+     * clock held, no_lag_giveups the frames where the CPU had not reached
+     * a poll after MD_NO_LAG_LIMIT cycles (the clock then runs on as
+     * usual), no_lag_last the frame number of the latest giveup and
+     * no_lag_pc the 68000's PC then.
+     */
+    bool no_lag;
+    uint64_t no_lag_catchups;
+    uint64_t no_lag_cycles;
+    uint64_t no_lag_giveups;
+    uint64_t no_lag_last;
+    uint32_t no_lag_pc;
 } md_system_t;
+
+enum { MD_NO_LAG_LIMIT = 256 * 128000 }; /* about 256 frames of 68000 time */
 
 #ifdef MD_CPU_ADDR
 #define MD_CPU(sys) ((void)(sys), (m68k_t *)(MD_CPU_ADDR))
@@ -119,6 +138,8 @@ void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,
 void md_system_set_timing(md_system_t *sys, m68k_timing_t mode);
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
+/* Turn the no-lag reference on or off (see md_system_t.no_lag). */
+void md_system_set_no_lag(md_system_t *sys, bool on);
 void md_system_step_frame(md_system_t *sys);
 /* Master clocks since the current frame started (line 224). */
 int64_t md_system_frame_mclk(const md_system_t *sys);

@@ -1,0 +1,65 @@
+# M2.2a hand route: DUEL from the menu (Axel against Blaze), lag-free.
+# Boot to the menu, Down twice to DUEL, both pick, confirm the options, fight.
+300:- 300:- 300:- 12:S 200:- 12:S 140:- 6:D 10:- 6:D 38:- 12:S 300:-
+12:S/S 120:- 12:S/S 120:- 12:C 120:- 12:A 120:-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+600:-

@@ -1,0 +1,11 @@
+# M2.2a gate (master plan §8): the pair of sor2_p2_join.txt, with player 2
+# idle throughout and every span the same for player 1.
+# Spans are <ticks>:<p1>/<p2> (tools/host_ref/mdrt/pad_script.h).
+
+# Boot, title and menus to Stage 1 with Axel (EXP-0042's first 1,860 ticks).
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S
+# Stage 1: player 1 walks right.
+300:R
+# Where sor2_p2_join.txt has player 2 join (tick 2161), player 2 stays idle.
+12:R/- 100:R/- 6:R/- 60:R/- 12:R/-
+300:R/- 200:RB/- 300:R/-

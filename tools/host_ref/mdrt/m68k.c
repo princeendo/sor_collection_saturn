@@ -1956,6 +1956,15 @@ static bool idle_poll_at(const m68k_t *cpu, uint32_t pc, idle_poll_t *poll) {
     return disp8 != 0 && (int32_t)disp8 == -(int32_t)(poll->len1 + 2u);
 }
 
+bool m68k_at_idle_poll(const m68k_t *cpu) {
+    const uint32_t pc = cpu->pc & 0x00FFFFFFu;
+    idle_poll_t poll;
+    if (cpu->bus.fast_rom == NULL) return false;
+    return idle_poll_at(cpu, pc, &poll) ||
+           (pc >= 4u && idle_poll_at(cpu, pc - 4u, &poll) && poll.len1 == 4u) ||
+           (pc >= 6u && idle_poll_at(cpu, pc - 6u, &poll) && poll.len1 == 6u);
+}
+
 /*
  * remaining is the settled time left in the run; in a relaxed mode the
  * instruction-cycle budget is computed from it only once a poll is found.

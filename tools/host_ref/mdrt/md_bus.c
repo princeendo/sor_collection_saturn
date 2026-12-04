@@ -1101,8 +1101,58 @@ static uint16_t md_merge_end(const md_system_t *sys, uint16_t k) {
  * matching the line schedule of the reference emulator (EXP-0018). Lines
  * without events run as merged slices (EXP-0023).
  */
+void md_system_set_no_lag(md_system_t *sys, bool on) {
+    sys->no_lag = on;
+}
+
+/*
+ * No-lag reference (M2.2a): run the 68000 with the frame clock held until it is
+ * in a work RAM poll loop. Raising cycle_base by the cycles run keeps
+ * md_frame_mclk where it was, so no line, interrupt or frame deadline
+ * passes meanwhile. Hardware the code may wait on finishes at once instead
+ * (the data of a DMA, fill or copy is already written; only its busy time
+ * is modelled): DMA busy, the VDP write FIFO and the YM2612 busy flag.
+ */
+static void md_no_lag_finish(md_system_t *sys) {
+    m68k_t *cpu = MD_CPU(sys);
+    if (cpu->stopped || cpu->faulted || m68k_at_idle_poll(cpu)) {
+        return;
+    }
+    sys->no_lag_catchups++;
+    uint64_t spent = 0u;
+    while (!m68k_at_idle_poll(cpu) && !cpu->faulted && !cpu->stopped) {
+        if (spent >= MD_NO_LAG_LIMIT) {
+            sys->no_lag_giveups++;
+            sys->no_lag_last = sys->frame_count + 1u;
+            sys->no_lag_pc = cpu->pc & 0x00FFFFFFu;
+            break;
+        }
+        const uint64_t c0 = m68k_now(cpu);
+        (void)m68k_run(cpu, 16u);
+        const uint64_t ran = m68k_now(cpu) - c0;
+        sys->cycle_base += ran;
+        md_vblank_end_update(sys);
+        sys->dma_remaining = 0u;
+        sys->dma_busy = false;
+        sys->dma_end_mclk = 0;
+        for (unsigned i = 0u; i < 4u; i++) {
+            sys->fifo_mclk[i] = 0;
+        }
+        sys->ym_busy_mclk = 0;
+        spent += ran;
+        if (ran == 0u) {
+            break;
+        }
+    }
+    sys->no_lag_cycles += spent;
+}
+
 static void md_system_step_frame_inner(md_system_t *sys) {
     md_vdp_t *vdp = &sys->vdp;
+
+    if (sys->no_lag) {
+        md_no_lag_finish(sys);
+    }
 
     /* Line 224: VBlank starts, VInt follows a fixed delay into the line. */
     sys->line_mclk0 = 0;

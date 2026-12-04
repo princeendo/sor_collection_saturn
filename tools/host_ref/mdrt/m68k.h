@@ -351,6 +351,13 @@ void m68k_set_irq(m68k_t *cpu, uint8_t level);
 void m68k_set_aot(m68k_t *cpu, m68k_aot_run_fn fn);
 uint32_t m68k_step(m68k_t *cpu);
 uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles);
+/*
+ * True when the CPU is in a work RAM poll loop, `TST.x abs; BNE` back to
+ * the TST, at either instruction: the shape of a game's frame wait (Streets
+ * of Rage 2's `$001A4E`/`$001A6C`) that the idle skip recognises (M2.2a's
+ * parity reference that does not lag).
+ */
+bool m68k_at_idle_poll(const m68k_t *cpu);
 
 /*
  * Select the timing mode; a relaxed mode also sets refresh_period to 0. In a

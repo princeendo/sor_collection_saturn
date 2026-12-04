@@ -125,7 +125,14 @@ per-instruction traces, see [EXP-0019](../research/experiments/EXP-0019/README.m
 A span holds its pad mask for the
 given number of frames and saves its last frame. Use `-` for neutral, `S` for
 Start, `A`, `B`, `C` for the Genesis buttons, and `U`, `D`, `L`, `R` for
-directions. Combine letters to hold buttons simultaneously. Port 2 stays neutral.
+directions. Combine letters to hold buttons simultaneously. Since `M2.2a` a
+span may name player 2's buttons after a `/` (`12:R/S`: player 1 holds Right,
+player 2 Start); without one, port 2 is neutral. `--script FILE` reads spans
+from a file (white space between spans, `#` comments), the two-player input
+script of master plan §5.2 that `run_mdrt` and the Saturn scripted-pad hook
+also read (`tools/host_ref/mdrt/pad_script.h`). `X`, `Y`, `Z` and `M` are
+refused: the pad is three-button. `--wram-hash FILE` writes each frame's
+work RAM hash (FNV-1a 64), which `tools/decomp/parity.py` compares.
 
 Replay the [USA reference route](../research/experiments/EXP-0004/README.md)
 for the exact command, frame convention, and expected checkpoint hashes.

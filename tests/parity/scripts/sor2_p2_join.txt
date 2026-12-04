@@ -1,0 +1,16 @@
+# M2.2a gate (master plan §8): player 2 presses Start to join a one-player
+# game of Streets of Rage 2 (USA) in Stage 1, picks Skate and plays.
+# Paired with sor2_p2_idle.txt, which is the same with player 2 idle: the two
+# must give the same state until tick 2161 and different state from then on,
+# in run_mdrt (lag-free, per logic tick) and step_core (per video frame).
+# Spans are <ticks>:<p1>/<p2> (tools/host_ref/mdrt/pad_script.h).
+
+# Boot, title and menus to Stage 1 with Axel (EXP-0042's first 1,860 ticks).
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S
+# Stage 1: player 1 walks right.
+300:R
+# Player 2 presses Start (tick 2161), waits, moves one place right (Skate)
+# and confirms.
+12:R/S 100:R/- 6:R/R 60:R/- 12:R/S
+# Both play.
+300:R/R 200:RB/LB 300:R/R

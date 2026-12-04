@@ -9,6 +9,12 @@ not stop it. Every candidate that faults is saved as a reproducer route.
 Usage:
     invenv.sh python -m tools.host_ref.mdrt.sor2_bot SERVER ROM OUT_DIR
         [--style brawl] [--seed 1] [--frames 60000] [--stages 1]
+        [--reference] [--boot SPANS] [--p2 mirror]
+
+--reference (M2.2a) runs the server as the lag-free parity reference: the
+original 68000 code (no natives), exact timing, --lag-free. --boot replaces
+the boot spans (two-port spans, ``TICKS:P1/P2``); --p2 mirror gives player
+2 each chunk player 1 gets.
 
 OUT_DIR gets route.txt (every span run), progress.log and failures/.
 """
@@ -22,6 +28,8 @@ from pathlib import Path
 
 # Boot, title and menus to Stage 1 with Axel (EXP-0042's first 1,860 frames).
 BOOT = "300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S"
+# M2.2a: the same with 2 PLAYERS chosen on the menu; Axel and Blaze.
+BOOT_2P = "300:- 300:- 300:- 12:S 200:- 12:S 150:- 6:D 44:- 12:S 200:- 12:S/S 300:- 12:S"
 
 MOVES = {
     "walkR": "60:R",
@@ -102,9 +110,20 @@ def rank(st):
             10 * st["x"] - 30 * st["enemy_total"] + 100 * st["life"] + 1000 * st["lives"])
 
 
+def mirror(spans):
+    """Give player 2 player 1's buttons in every span."""
+    out = []
+    for span in spans.split():
+        ticks, _, pads = span.partition(":")
+        p1 = pads.partition("/")[0]
+        out.append(f"{ticks}:{p1}/{p1}")
+    return " ".join(out)
+
+
 class Server:
-    def __init__(self, path, rom, hold_life):
-        args = [path, "--natives", "sor2", "--timing", "transfer"]
+    def __init__(self, path, rom, hold_life, reference=False):
+        args = [path, "--timing", "exact", "--lag-free"] if reference else \
+            [path, "--natives", "sor2", "--timing", "transfer"]
         if hold_life:
             args.append("--hold-life")
         self.proc = subprocess.Popen(args + [rom], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -130,16 +149,21 @@ def main():
     parser.add_argument("--frames", type=int, default=60000)
     parser.add_argument("--stages", type=int, default=1, help="stop on reaching this many stages")
     parser.add_argument("--no-hold-life", action="store_true")
+    parser.add_argument("--reference", action="store_true", help="lag-free 68000 reference (M2.2a)")
+    parser.add_argument("--boot", default=BOOT, help="boot spans (two-port)")
+    parser.add_argument("--p2", choices=["idle", "mirror"], default="idle")
     options = parser.parse_args()
     rng = random.Random(options.seed)
     chunks = dict(MOVES, **STYLES[options.style])
+    if options.p2 == "mirror":
+        chunks = {k: mirror(v) for k, v in chunks.items()}
     names = sorted(chunks)
     out = Path(options.out)
     (out / "failures").mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="bot-", dir=out))
-    server = Server(options.server, options.rom, not options.no_hold_life)
-    route = BOOT.split()
-    reply = server.ask("run " + BOOT)
+    server = Server(options.server, options.rom, not options.no_hold_life, options.reference)
+    route = options.boot.split()
+    reply = server.ask("run " + options.boot)
     frame = int(reply.split()[1])
     log = (out / "progress.log").open("w")
     best_seen, stalled, failures = None, 0, 0
@@ -179,7 +203,7 @@ def main():
                 stalled = 0
             if st["lives"] < 0:
                 choice = None
-            spans = chunks[choice] if choice else "12:S 48:-"
+            spans = chunks[choice] if choice else ("12:S/S 48:-" if options.p2 == "mirror" else "12:S 48:-")
             reply = server.ask("run " + spans).split()
             frame = int(reply[1])
             route += spans.split()

@@ -5,9 +5,9 @@
  * each try runs in a fork()ed child (the whole process state is copied).
  *
  * Usage: bot_server [--natives sor2] [--timing exact|bulk|transfer]
- *                   [--hold-life] ROM
+ *                   [--hold-life] [--lag-free] ROM
  *
- * Commands (one per line; spans as run_mdrt's FRAMES:BUTTONS):
+ * Commands (one per line; spans as run_mdrt's TICKS:P1[/P2], pad_script.h):
  *   run SPANS...          advance the current state; reply
  *                         "ok FRAME FAULTED PC OPCODE NATIVE"
  *   try DIR ID SPANS...   fork a child that runs SPANS from the current
@@ -18,9 +18,9 @@
  *   wram PATH             write the current work RAM; reply "ok"
  *   quit                  exit
  *
- * --hold-life (host-only coverage runs): after each frame, player 1's life
- * (word +$80 of the object at $FFEF00, Streets of Rage 2) is set back to
- * 104 when the object is in use and the life is between 1 and 103, so the
+ * --hold-life (host-only coverage runs): after each frame, each player's life
+ * (word +$80 of the objects at $FFEF00 and $FFF000, Streets of Rage 2) is set
+ * back to 104 when the object is in use and the life is between 1 and 103, so the
  * bot is not stopped by difficulty. Runs that use it are not the game as
  * played; they are for finding faults, slow code and divergence.
  */
@@ -35,7 +35,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "md_bus.h"
+#include "md_pad_script.h"
 
 #ifdef MDRT_NATIVE_SOR2
 #include "../sor2_lifted_seed/sor2/sor2.h"
@@ -48,34 +48,6 @@ static uint8_t s_wram[MD_WRAM_SIZE];
 static uint8_t s_vram[MD_VRAM_SIZE];
 static bool s_hold_life;
 static unsigned s_frame;
-
-static bool
-parse_span(const char *span, unsigned *out_count, uint16_t *out_mask)
-{
-    static const char buttons[] = "SABCUDLR";
-    static const uint16_t masks[] = {
-        MD_BTN_START, MD_BTN_A, MD_BTN_B, MD_BTN_C,
-        MD_BTN_UP, MD_BTN_DOWN, MD_BTN_LEFT, MD_BTN_RIGHT,
-    };
-    char *end = NULL;
-    errno = 0;
-    unsigned long count = strtoul(span, &end, 10);
-    if (*span < '0' || *span > '9' || *end != ':' || end[1] == '\0' || errno != 0 ||
-        count == 0 || count > UINT_MAX) {
-        return false;
-    }
-    uint16_t mask = 0;
-    if (strcmp(end + 1, "-") != 0) {
-        for (const char *key = end + 1; *key != '\0'; key++) {
-            const char *found = strchr(buttons, *key);
-            if (found == NULL) return false;
-            mask |= masks[found - buttons];
-        }
-    }
-    *out_count = (unsigned)count;
-    *out_mask = mask;
-    return true;
-}
 
 static uint8_t *
 load_rom(const char *path, uint32_t *out_size)
@@ -99,31 +71,17 @@ load_rom(const char *path, uint32_t *out_size)
     return buf;
 }
 
-static void
-hold_life(void)
-{
-    /* Player 1: the object at $FFEF00; +$00 in use, +$80 life (word). */
-    const uint16_t in_use = (uint16_t)((s_wram[0xEF00] << 8) | s_wram[0xEF01]);
-    const uint16_t life = (uint16_t)((s_wram[0xEF80] << 8) | s_wram[0xEF81]);
-    if (in_use != 0u && life >= 1u && life < 104u) {
-        s_wram[0xEF80] = 0u;
-        s_wram[0xEF81] = 104u;
-    }
-}
-
 /* Run the spans in tokens[0..n); false on a malformed span. */
 static bool
 run_spans(char **tokens, int n)
 {
     for (int i = 0; i < n && !s_sys.cpu.faulted; i++) {
-        unsigned count = 0;
-        uint16_t mask = 0;
-        if (!parse_span(tokens[i], &count, &mask)) return false;
-        md_system_set_pad(&s_sys, 0, mask);
-        for (unsigned f = 0; f < count && !s_sys.cpu.faulted; f++) {
+        pad_span_t span;
+        if (!pad_span_parse(tokens[i], &span) || !md_pad_apply(&s_sys, &span)) return false;
+        for (unsigned f = 0; f < span.ticks && !s_sys.cpu.faulted; f++) {
             md_system_step_frame(&s_sys);
             s_frame++;
-            if (s_hold_life) hold_life();
+            if (s_hold_life) md_sor2_hold_life(s_wram);
         }
     }
     return true;
@@ -151,6 +109,7 @@ main(int argc, char **argv)
 {
     m68k_timing_t timing = M68K_TIMING_TRANSFER;
     bool natives = false;
+    bool lag_free = false;
     int arg = 1;
     for (; arg < argc - 1; arg++) {
         if (strcmp(argv[arg], "--natives") == 0 && arg + 1 < argc - 1 &&
@@ -165,12 +124,14 @@ main(int argc, char **argv)
             else break;
         } else if (strcmp(argv[arg], "--hold-life") == 0) {
             s_hold_life = true;
+        } else if (strcmp(argv[arg], "--lag-free") == 0) {
+            lag_free = true;
         } else {
             break;
         }
     }
     if (arg != argc - 1) {
-        fprintf(stderr, "Usage: %s [--natives sor2] [--timing exact|bulk|transfer] [--hold-life] ROM\n",
+        fprintf(stderr, "Usage: %s [--natives sor2] [--timing exact|bulk|transfer] [--hold-life] [--lag-free] ROM\n",
                 argv[0]);
         return 2;
     }
@@ -179,6 +140,7 @@ main(int argc, char **argv)
     if (rom == NULL) return 2;
     md_system_init(&s_sys, s_wram, s_vram, rom, rom_size, false);
     md_system_set_timing(&s_sys, timing);
+    md_system_set_no_lag(&s_sys, lag_free);
 #ifdef MDRT_NATIVE_SOR2
     if (natives) m68k_set_natives(&s_sys.cpu, sor2_natives, sor2_native_count);
 #else

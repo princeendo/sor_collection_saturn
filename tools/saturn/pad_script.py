@@ -1,10 +1,12 @@
 """Two-player input script (master plan §5.2) for the Saturn scripted-pad hook.
 
-A script is lines of ``<ticks>:<p1>/<p2>``: ``ticks`` polls (one per logic
+A script is spans of ``<ticks>:<p1>/<p2>``: ``ticks`` polls (one per logic
 tick) with these buttons held, buttons from ``SABCXYZMUDLR`` or ``-`` for
-none. A line with no ``/`` leaves player 2 idle, so the one-player spans of
-``tools/genesis/step_core.c`` stay valid. ``#`` starts a comment; blank
-lines are ignored.
+none. A span with no ``/`` leaves player 2 idle, so the one-player spans of
+``tools/genesis/step_core.c`` stay valid. Spans are separated by white
+space, one or several to a line (M2.2a's route files); ``#`` starts a
+comment; blank lines are ignored. ``tools/host_ref/mdrt/pad_script.h``
+reads the same files for ``run_mdrt`` and ``step_core``.
 
 The hook injects at Saturn-button level under the ``Classic`` 1:1 profile
 (``sat_pad.c``): each letter is the Saturn button of that name, and ``M``
@@ -65,19 +67,18 @@ def parse(text: str) -> list[Line]:
     lines: list[Line] = []
     for number, raw in enumerate(text.splitlines(), 1):
         body = raw.split("#", 1)[0].strip()
-        if not body:
-            continue
         where = f"line {number}"
-        ticks_s, sep, pads = body.partition(":")
-        if not sep or not ticks_s.isdigit():
-            raise ValueError(f"{where}: expected <ticks>:<p1>[/<p2>], got {body!r}")
-        ticks = int(ticks_s)
-        if ticks == 0:
-            raise ValueError(f"{where}: ticks must be at least 1")
-        p1_s, slash, p2_s = pads.partition("/")
-        p1 = _buttons(p1_s, where)
-        p2 = _buttons(p2_s, where) if slash else ""
-        lines.append(Line(ticks, p1, p2))
+        for span in body.split():  # several spans may share a line (route files)
+            ticks_s, sep, pads = span.partition(":")
+            if not sep or not ticks_s.isdigit():
+                raise ValueError(f"{where}: expected <ticks>:<p1>[/<p2>], got {span!r}")
+            ticks = int(ticks_s)
+            if ticks == 0:
+                raise ValueError(f"{where}: ticks must be at least 1")
+            p1_s, slash, p2_s = pads.partition("/")
+            p1 = _buttons(p1_s, where)
+            p2 = _buttons(p2_s, where) if slash else ""
+            lines.append(Line(ticks, p1, p2))
     return lines
 
 

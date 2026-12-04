@@ -6,11 +6,15 @@
 #include <sys/stat.h>
 
 #include "libretro.h"
+#include "../host_ref/mdrt/pad_script.h"
 
 static const char *region;
 static const char *run_dir;
 static bool rgb565;
-static int16_t pad_mask;
+/* Libretro joypad bit masks of ports 1 and 2 (M2.2a: port 2 from the script). */
+static int16_t pad_mask[2];
+/* --wram-hash FILE (M2.2a): per frame, "FRAME FNV1A64" of the 68000 work RAM. */
+static FILE *wram_hash;
 static unsigned frame;
 static unsigned checkpoint;
 static unsigned video_calls;
@@ -117,14 +121,14 @@ input_poll(void)
 static int16_t
 input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 {
-    if (port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0) {
+    if (port > 1 || device != RETRO_DEVICE_JOYPAD || index != 0) {
         return 0;
     }
 
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
-        return pad_mask;
+        return pad_mask[port];
     }
-    return id < 16 && (pad_mask & (1 << id)) != 0;
+    return id < 16 && (pad_mask[port] & (1 << id)) != 0;
 }
 
 static bool
@@ -194,38 +198,52 @@ write_wram_trace(void)
     return fwrite(out, 1, sizeof(out), wram_trace) == sizeof(out);
 }
 
+/* A script button set (pad_script.h) as a libretro joypad mask (the core's
+ * three-button pad: A, B, C are libretro Y, B, A). */
 static bool
-run_span(const char *span)
+joypad_mask(uint16_t buttons, int16_t *out)
 {
-    static const char buttons[] = "SABCUDLR";
-    static const unsigned ids[] = {
-        RETRO_DEVICE_ID_JOYPAD_START,
-        RETRO_DEVICE_ID_JOYPAD_Y, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A,
-        RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN,
-        RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
+    static const struct { uint16_t letter; unsigned id; } map[] = {
+        { PAD_S, RETRO_DEVICE_ID_JOYPAD_START }, { PAD_A, RETRO_DEVICE_ID_JOYPAD_Y },
+        { PAD_B, RETRO_DEVICE_ID_JOYPAD_B }, { PAD_C, RETRO_DEVICE_ID_JOYPAD_A },
+        { PAD_U, RETRO_DEVICE_ID_JOYPAD_UP }, { PAD_D, RETRO_DEVICE_ID_JOYPAD_DOWN },
+        { PAD_L, RETRO_DEVICE_ID_JOYPAD_LEFT }, { PAD_R, RETRO_DEVICE_ID_JOYPAD_RIGHT },
     };
-
-    char *end;
-    errno = 0;
-    unsigned long count = strtoul(span, &end, 10);
-    if (*span < '0' || *span > '9' || *end != ':' || end[1] == '\0' ||
-        errno != 0 || count == 0 || count > UINT_MAX - frame) {
-        fprintf(stderr, "Invalid input span: %s\n", span);
+    if ((buttons & PAD_SIX_BUTTON) != 0u) {
+        fputs("X, Y, Z and M are six-button letters; the pad is three-button\n", stderr);
         return false;
     }
-
-    pad_mask = 0;
-    if (strcmp(end + 1, "-") != 0) {
-        for (const char *key = end + 1; *key != '\0'; key++) {
-            const char *button = strchr(buttons, *key);
-            if (button == NULL) {
-                fprintf(stderr, "Invalid pad button in span: %s\n", span);
-                return false;
-            }
-            pad_mask |= 1 << ids[button - buttons];
-        }
+    *out = 0;
+    for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
+        if ((buttons & map[i].letter) != 0u) *out = (int16_t)(*out | (1 << map[i].id));
     }
+    return true;
+}
 
+static bool
+write_wram_hash(void)
+{
+    const uint8_t *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    if (ram == NULL || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x10000) {
+        return false;
+    }
+    const uint16_t probe = 1;
+    const unsigned swap = *(const uint8_t *)&probe ? 1u : 0u;
+    uint64_t h = UINT64_C(14695981039346656037);
+    for (unsigned addr = 0; addr < 0x10000u; addr++) {
+        h = (h ^ ram[addr ^ swap]) * UINT64_C(1099511628211);
+    }
+    return fprintf(wram_hash, "%u %016llx\n", frame, (unsigned long long)h) > 0;
+}
+
+static bool
+run_span(const pad_span_t *parsed)
+{
+    if (parsed->ticks > UINT_MAX - frame ||
+        !joypad_mask(parsed->pad[0], &pad_mask[0]) || !joypad_mask(parsed->pad[1], &pad_mask[1])) {
+        return false;
+    }
+    const unsigned long count = parsed->ticks;
     checkpoint = frame + (unsigned)count;
     capture_ok = false;
     do {
@@ -235,6 +253,10 @@ run_span(const char *span)
         if (video_calls != 1) {
             fprintf(stderr, "Expected one video callback at frame %u, got %u\n",
                 frame, video_calls);
+            return false;
+        }
+        if (wram_hash != NULL && !write_wram_hash()) {
+            fprintf(stderr, "Could not write WRAM hash at frame %u\n", frame);
             return false;
         }
         if (wram_trace != NULL && !write_wram_trace()) {
@@ -259,10 +281,21 @@ main(int argc, char **argv)
 {
     int arg_offset = 1;
     const char *wram_trace_path = NULL;
+    const char *script_path = NULL;
     while (arg_offset < argc && strncmp(argv[arg_offset], "--", 2) == 0) {
         if (strcmp(argv[arg_offset], "--dump-state") == 0) {
             dump_state = true;
             arg_offset++;
+        } else if (strcmp(argv[arg_offset], "--script") == 0 && arg_offset + 1 < argc) {
+            script_path = argv[arg_offset + 1];
+            arg_offset += 2;
+        } else if (strcmp(argv[arg_offset], "--wram-hash") == 0 && arg_offset + 1 < argc) {
+            wram_hash = fopen(argv[arg_offset + 1], "w");
+            if (wram_hash == NULL) {
+                perror(argv[arg_offset + 1]);
+                return EXIT_FAILURE;
+            }
+            arg_offset += 2;
         } else if (strcmp(argv[arg_offset], "--wram-trace") == 0 && arg_offset + 1 < argc) {
             wram_trace_path = argv[arg_offset + 1];
             arg_offset += 2;
@@ -278,10 +311,10 @@ main(int argc, char **argv)
             return EXIT_FAILURE;
         }
     }
-    if (argc - arg_offset < 4 ||
+    if (argc - arg_offset < 3 || (argc - arg_offset == 3 && script_path == NULL) ||
         (strcmp(argv[arg_offset], "ntsc-u") != 0 && strcmp(argv[arg_offset], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--dump-state] [--wram-trace FILE] [--audio FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--dump-state] [--script FILE] [--wram-hash FILE] [--wram-trace FILE] [--audio FILE] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [FRAMES:P1[/P2] ...]\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -337,8 +370,22 @@ main(int argc, char **argv)
         core.library_name, core.library_version, region, av.timing.fps, av.timing.sample_rate);
 
     bool ok = true;
+    pad_span_t *spans = NULL;
+    size_t span_n = 0u;
+    size_t span_cap = 0u;
+    if (script_path != NULL) {
+        ok = pad_script_load(script_path, &spans, &span_n, &span_cap);
+    }
     for (int arg = arg_offset + 3; ok && arg < argc; arg++) {
-        ok = run_span(argv[arg]);
+        pad_span_t span;
+        ok = pad_span_parse(argv[arg], &span) && pad_script_push(&spans, &span_n, &span_cap, span);
+    }
+    for (size_t i = 0; ok && i < span_n; i++) {
+        ok = run_span(&spans[i]);
+    }
+    free(spans);
+    if (wram_hash != NULL && fclose(wram_hash) != 0) {
+        ok = false;
     }
     retro_unload_game();
     retro_deinit();

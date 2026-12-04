@@ -1,0 +1,29 @@
+# M2.2a hand route: one player stands still in Stage 1 with no life hold,
+# loses every life (tick ~6,750), continues (Start), loses them again, then
+# picks GAME OVER (Down, C; repeated every 300 ticks because the prompt's
+# tick depends on the deaths): the game returns to the SEGA logo and runs
+# its title and attract demo.
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S
+5340:- 12:S
+4000:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:-
+3600:- 3600:-
