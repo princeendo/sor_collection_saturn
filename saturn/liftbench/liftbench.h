@@ -65,6 +65,7 @@ static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], 
     switch (pc & 0x00FFFFFFu) {
     case 0x0053EAu: return sr & 1u; /* C */
     case 0x004B18u: return (sr & 1u) != 0u ? a[3] : 0u; /* the touched object when C */
+    case 0x0052B4u: return a[3] != 0xFFFFF700u ? a[3] : 0u; /* the grabbed object */
     case 0x00EDDCu: return (d[5] & 0xFFu) << 8 | (d[3] & 0xFFu);
     default: return 0u;
     }
@@ -84,6 +85,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], lb_result_t *resu
     }
     case 0x0053EAu: *result = sor2_depth_overlap(a[2], a[3]) ? 1u : 0u; return true;
     case 0x004B18u: *result = sor2_find_touching(a[2]); return true;
+    case 0x0052B4u: *result = sor2_find_grab(a[2]); return true;
     case 0x01101Au: sor2_place_linked(a[5]); return true;
     case 0x020BDCu: sor2_object_pass(); return true;
     case 0x020D0Eu: sor2_build_sprites(a[5]); return true;

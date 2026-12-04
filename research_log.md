@@ -1,5 +1,22 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe: `$0052B4` lifted; twelve entries timed
+
+- `$0052B4` (grab search; returns the object, compared with the
+  reference's A3) is lifted. 7 of 7 mutants rejected after a sweep with
+  the target off the ground was added (the `+$5E` test was otherwise
+  untested).
+- It does not run on frame 7462. Frame 9595, the busiest where it does,
+  costs 43,776 / 33,453 SH-2 cycles (9.8% / 7.5% of a frame), more than
+  7462 with fewer instructions. The probe takes the worst of several
+  frames.
+- Full parity (twelve routines): 2,282,626 replays, 58 of 58 mutants
+  rejected (23 min).
+- The remaining hot entries are mostly dispatchers into state handlers
+  (`$00B4CC` player, `$00DD76` enemies, `$010AF0` the objects at
+  `$FFF700`), the VBlank handler and VDP writers (renderer subset), and
+  the sound driver (audio).
+
 ## 2026-12-04 — M2.2b probe: the object pass lifted; eleven entries timed
 
 - `$01101A` (places a large object's linked object) and `$020BDC` (the

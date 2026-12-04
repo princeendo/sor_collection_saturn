@@ -7,7 +7,15 @@ enum {
     OBJ_X = 0x02u,          /* the X position */
     OBJ_FLAGS_32 = 0x32u,   /* bit 6: can be touched */
     OBJ_FLAGS_48 = 0x48u,   /* bit 7: touches nothing */
-    OBJ_FLAGS_49 = 0x49u,   /* bit 7: in play */
+    OBJ_FLAGS_49 = 0x49u,   /* bit 7: in play; 4: held; 5: holding; 0: see $0052B4 */
+    OBJ_FACING = 0x0Fu,     /* bit 0: faces left */
+    OBJ_TIMER_50 = 0x50u,   /* nonzero: cannot be grabbed */
+    OBJ_HEIGHT = 0x5Eu,     /* nonzero: off the ground */
+    OBJ_HOLDING = 0x86u,    /* long: the object held */
+    OBJ_HELD_BY = 0x8Au,    /* long: the object holding it */
+    GRAB_FIRST = 0xFFFFEF00u, /* the eight large objects, $100 apart */
+    GRAB_COUNT = 8u,
+    GRAB_SIZE = 0x100u,
     OBJ_DEPTH = 0x24u,      /* the depth (Y) position */
     OBJ_HALF_WIDTH = 0x66u, /* half the object's width */
     OBJ_HALF_DEPTH = 0x6Au, /* half the object's depth */
@@ -71,6 +79,47 @@ uint32_t sor2_find_touching(uint32_t self) {
         if (((uint16_t)(d - limit) & 0x8000u) != 0u) {
             return other;
         }
+    }
+    return 0u;
+}
+
+/*
+ * @routine $0052B4
+ *
+ * The first of the eight large objects at $FFEF00 that `self` (A2) can
+ * grab, or 0 (none; the original then leaves A3 = $FFFFF700). An object o
+ * other than self can be grabbed when its +$50 and +$5E are zero, bit 7 of
+ * +$49 is set and bits 4 and 5 clear, it overlaps self in depth ($0053EA),
+ * and with d = self.x - (o.x - o.half_width) (16 bits) d is not negative
+ * and d - 2 * o.half_width is (the original's BPL). The grab: o's +$49
+ * bit 0 set when self faces right (bit 0 of +$0F clear), else cleared;
+ * self's +$49 bit 5 and o's bit 4 set; self's +$86 = o, o's +$8A = self,
+ * self's +$8A and o's +$86 cleared. Its callers ($00BD06 and others) use
+ * no register at the call; what it leaves for theirs is not returned.
+ */
+uint32_t sor2_find_grab(uint32_t self) {
+    uint32_t other = GRAB_FIRST;
+    for (unsigned i = 0; i < GRAB_COUNT; i++, other += GRAB_SIZE) {
+        const uint8_t flags = sor2_r8(other + OBJ_FLAGS_49);
+        if (other == self || sor2_r16(other + OBJ_TIMER_50) != 0u || (flags & 0x80u) == 0u ||
+            (flags & 0x30u) != 0u || sor2_r16(other + OBJ_HEIGHT) != 0u || !sor2_depth_overlap(self, other)) {
+            continue;
+        }
+        const uint16_t half = sor2_r16(other + OBJ_HALF_WIDTH);
+        const uint16_t d = (uint16_t)(sor2_r16(self + OBJ_X) - (uint16_t)(sor2_r16(other + OBJ_X) - half));
+        if ((d & 0x8000u) != 0u || ((uint16_t)(d - (uint16_t)(half + half)) & 0x8000u) == 0u) {
+            continue;
+        }
+        uint8_t o49 = (uint8_t)(sor2_r8(other + OBJ_FLAGS_49) & ~0x01u);
+        if ((sor2_r8(self + OBJ_FACING) & 0x01u) == 0u) o49 |= 0x01u;
+        sor2_w8(other + OBJ_FLAGS_49, o49);
+        sor2_w8(self + OBJ_FLAGS_49, (uint8_t)(sor2_r8(self + OBJ_FLAGS_49) | 0x20u));
+        sor2_w8(other + OBJ_FLAGS_49, (uint8_t)(sor2_r8(other + OBJ_FLAGS_49) | 0x10u));
+        sor2_w32(self + OBJ_HOLDING, other);
+        sor2_w32(self + OBJ_HELD_BY, 0u);
+        sor2_w32(other + OBJ_HELD_BY, self);
+        sor2_w32(other + OBJ_HOLDING, 0u);
+        return other;
     }
     return 0u;
 }

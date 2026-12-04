@@ -77,6 +77,7 @@ every() {
     00EDDC) echo 160 ;;
     0053EA) echo 240 ;;
     004B18) echo 60 ;;
+    0052B4) echo 27 ;;
     01101A) echo 216 ;;
     020BDC) echo 27 ;;
     *) echo 750 ;;
@@ -109,6 +110,15 @@ sweeps() {
         printf '%s\n' "2 -96 96" "66 -24 24" "24 -64 64" "2 -160 160 --step 2 $on" "24 -96 96 --step 2 $on" \
             "66 0 65280 --step 256 $on" "2 -160 160 --step 8 --or8 48 80 $on" \
             "2 -32768 32752 --step 16 --poke 66 200 --poke 6A 200 --or8 FFF9B2 40 --or8 FFF9C9 80 --max 32" ;;
+    0052B4)
+        # Self's X and depth; then the object at $FFF100 made grabbable
+        # (+$49 = $80, +$50 and +$5E zero) with self's half-depth up 200
+        # and its X over the whole word, facing either way; and the same
+        # object already held (+$49 bit 4) or off the ground (+$5E 1).
+        g="--set8 FFF149 80 --set8 FFF150 00 --set8 FFF151 00 --set8 FFF15E 00 --set8 FFF15F 00 --poke 6A 200"
+        printf '%s\n' "2 -96 96" "24 -64 64" "2 -32768 32752 --step 16 $g --max 64" \
+            "2 -32768 32752 --step 16 $g --or8 0F 01 --max 64" "2 -32768 32752 --step 64 $g --or8 FFF149 10 --max 32" \
+            "2 -32768 32752 --step 64 $g --set8 FFF15F 01 --max 32" ;;
     01101A)
         # A linked object (+$32 bit 0, +$34 = $FFF700): as captured, with
         # frames on either side, facing left, and other animations.
@@ -165,6 +175,10 @@ mutants() {
         's/(sor2_r16(self + OBJ_X) - s_half)/(sor2_r16(self + OBJ_X) - s_half + 1u)/' \
         's/if (((uint16_t)(d - limit) \& 0x8000u) != 0u) {/if ((int16_t)d < (int16_t)limit) {/' \
         's/|| (sor2_r8(self + OBJ_FLAGS_48) \& 0x80u) != 0u//' ;;
+    0052B4) printf '%s\n' 's/(flags \& 0x30u) != 0u/(flags \& 0x20u) != 0u/' \
+        's/if ((sor2_r8(self + OBJ_FACING) \& 0x01u) == 0u) o49 |= 0x01u;//' 's/sor2_w32(self + OBJ_HELD_BY, 0u);//' \
+        's/if (other == self ||/if (/' 's/(uint16_t)(half + half)/half/' 's/GRAB_COUNT = 8u/GRAB_COUNT = 7u/' \
+        's/|| sor2_r16(other + OBJ_HEIGHT) != 0u//' ;;
     01101A) printf '%s\n' 's/x = 0u - x;/x = 1u - x;/' 's/- 0x10000u);/- 0x8000u);/' 's/+ 8u) \& 0x0Fu) ^ 0x01u)/+ 8u) \& 0x0Fu))/' \
         's/4u \* sor2_r16(obj + OBJ_FRAME)/2u * sor2_r16(obj + OBJ_FRAME)/' 's/| 0x10u));/| 0x30u));/' 's/if (at == 0u) {/if (0) {/' ;;
     020BDC) printf '%s\n' 's/sor2_w8(PASS_RUNNING, 0u);/sor2_w8(PASS_RUNNING, 1u);/' 's/sor2_w16(PRIORITY, 0x8000u);/sor2_w16(PRIORITY, 0x4000u);/' \

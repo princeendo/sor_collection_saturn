@@ -118,6 +118,14 @@ static bool call_004b18(const replay_state_t *in, const replay_result_t *ref) {
     return other != 0u && other == ref->end.a[3];
 }
 
+/* $0052B4: the object in A2. Returns the object grabbed, compared with
+ * the reference's A3 (which is $FFFFF700, past the last object, when none
+ * is found). */
+static bool call_0052b4(const replay_state_t *in, const replay_result_t *ref) {
+    const uint32_t grabbed = sor2_find_grab(in->a[2]);
+    return ref->end.a[3] == 0xFFFFF700u ? grabbed == 0u : grabbed == ref->end.a[3];
+}
+
 /* $01101A: the object in A5; its one caller, $020BDC, reads no register
  * it leaves. */
 static bool call_01101a(const replay_state_t *in, const replay_result_t *ref) {
@@ -156,6 +164,7 @@ static const struct {
     {0x00EDDCu, call_00eddc, "sor2_move_in_area", 2u},
     {0x0053EAu, call_0053ea, "sor2_depth_overlap", 2u},
     {0x004B18u, call_004b18, "sor2_find_touching", 2u},
+    {0x0052B4u, call_0052b4, "sor2_find_grab", 2u},
     {0x01101Au, call_01101a, "sor2_place_linked", 5u},
     {0x020BDCu, call_020bdc, "sor2_object_pass", 5u},
 };
