@@ -1,5 +1,27 @@
 # Research Log
 
+## 2026-12-04 — `ENDING.PAK` review (two read-only reviewers)
+
+Reviewed `ff756b6` against the M2.1b and M2.2a gates. One reviewer tested
+memory and resource ownership (pack rebuild, `SOR2.map`, sector
+arithmetic, eight replayed routes). The other tested the result a player
+sees (`p2-join` re-run, disc rebuilt to the same BIN, muted Mednafen
+`packs` flow on cart `none`). Neither disproved a gate clause. Three
+statements in the record were wrong and are corrected:
+- The largest two-section region is Stage 3 at 421,888 B, not 419,840 B.
+- `CORE_US.PAK` shrank mostly because the ending streams moved out and
+  DAC-only bytes were attributed. Executed code accounts for only
+  20,972 B of the 70,442 B that left it.
+- The gate disc carried none of the 25 `.ADP` streams, not two.
+
+Two items stay open (`docs/known_unknowns.md`):
+- Pack residency at read time. After the ending, the game reads `MENU.PAK`
+  streams again.
+- The strict `.ADP` build.
+
+The entry above (`CORE_US.PAK` "more bytes known as code") is kept as
+written. [Record](research/m2.2a-sor2-enumeration.md#review-2026-12-04).
+
 ## 2026-12-04 — `ENDING.PAK` (Colin's decision after M2.2a)
 
 The ending's 13 LZ streams now go to a new `ENDING.PAK` (stage region,
