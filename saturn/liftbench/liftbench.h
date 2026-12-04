@@ -123,6 +123,8 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], uint32_t d3, lb_r
     case 0x010F0Cu: (void)sor2_move_by_speed(a[2]); return true;
     case 0x010DB8u: sor2_drop_to_shadow(a[2]); return true;
     case 0x001B3Cu: sor2_draw_score(a[2]); return true;
+    case 0x001CC4u: sor2_draw_lives(a[2]); return true;
+    case 0x001CE8u: sor2_draw_panel(a[2], d3); return true;
     default: return false;
     }
 }

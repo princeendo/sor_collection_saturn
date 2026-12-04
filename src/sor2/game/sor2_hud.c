@@ -147,3 +147,19 @@ void sor2_draw_panel(uint32_t self, uint32_t tiles) {
         sor2_vdp_data(TILE_BAR_NONE);
     } while (n-- != 0u);
 }
+
+/*
+ * @routine $001CC4
+ *
+ * Draw the lives of the player `self` (A2): the digit +$82 + 1 (at most
+ * 9, an unsigned compare) as a tall digit ($001B0C) at +$74 + $001A0000,
+ * then its panel ($001CE8, which the original falls into) with the bar
+ * tiles $87D1 (full) and $87D9 (end cap). Its callers ($008A0E, $001BEA
+ * and others) read none of the registers it leaves.
+ */
+void sor2_draw_lives(uint32_t self) {
+    uint16_t lives = (uint16_t)(sor2_r16(self + OBJ_LIVES) + 1u);
+    if (lives > 9u) lives = 9u;
+    sor2_draw_tall_digit(lives, sor2_r32(self + OBJ_HUD_CMD) + 0x001A0000u);
+    sor2_draw_panel(self, 0x87D187D9u);
+}
