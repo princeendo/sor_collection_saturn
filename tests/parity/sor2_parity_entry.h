@@ -9,6 +9,9 @@
  *       @sweep ARGS   a sor2_parity --sweep (OFFSET FROM TO [options])
  *       @mutant EXPR  a sed expression on the entry's source in
  *                     src/sor2/game/ that must make some replay fail
+ *       @unreplayable allow captures the reference cannot replay (a
+ *                     device read inside the sound driver), as long as
+ *                     the rest pass and are at least half
  *   - the adapter: calls the lifted C on g_wram with what the 68000 callers
  *     pass, and compares any value its callers read with the reference's
  *     registers at the return (say why in the comment);
@@ -25,6 +28,13 @@
 typedef bool (*sor2_adapter_fn)(const replay_state_t *in, const replay_result_t *ref);
 
 void sor2_parity_register(uint32_t entry, sor2_adapter_fn fn, const char *name, unsigned obj_reg);
+
+/* The platform boundary on the host (sor2_boundary.c): set before each
+ * candidate run; failures are calls the driver did not return from, or
+ * that wrote a device. */
+void sor2_parity_boundary_set(const uint8_t *rom, uint32_t rom_size, uint32_t entry_a7);
+unsigned long sor2_parity_boundary_failures(void);
+void sor2_parity_boundary_at(uint32_t driver_a7);
 
 #define SOR2_PARITY_ENTRY(entry, fn, name, obj_reg)                                  \
     __attribute__((constructor)) static void sor2_parity_entry_register(void) {      \

@@ -33,6 +33,9 @@
  * the word's high byte). --poke OFFSET DELTA (up to 4) adds a fixed DELTA to
  * another object word first, so two conditions can hold at once; --set8 and
  * --or8 OFFSET VALUE (hex) set or OR an object byte first. --max uses only the first N captures.
+ * --allow-unreplayable (a spec's @unreplayable) passes a run whose
+ * captures the reference cannot replay are skipped, when the rest pass and
+ * are at least half.
  *
  * Prints one line per failing capture (the first five) and a summary;
  * exits 0 only when every capture passes.
@@ -87,6 +90,7 @@ static unsigned obj_reg_of(uint32_t pc) {
     return 5u;
 }
 
+static bool g_allow_unreplayable;
 static unsigned long total, passed, unsupported, unmapped, wram_diff, result_diff, device, faults, shown;
 static replay_result_t ref;
 
@@ -113,7 +117,12 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     }
     memcpy(g_wram, in->wram, sizeof in->wram);
     g_faults = 0u;
-    const bool result_ok = fn(in, &ref);
+    sor2_parity_boundary_set(rom, (uint32_t)rom_size, in->a[7]);
+    const unsigned long boundary_before = sor2_parity_boundary_failures();
+    bool result_ok = fn(in, &ref);
+    if (sor2_parity_boundary_failures() != boundary_before) {
+        result_ok = false; /* a sound driver call failed on the interpreter */
+    }
     /* The reference's pushes below the entry A7 are dead after it returns. */
     const uint32_t dead_lo = ref.stack_low & 0xFFFFu;
     const uint32_t dead_hi = in->a[7] & 0xFFFFu;
@@ -213,6 +222,8 @@ int main(int argc, char **argv) {
             if (sweep_step < 1) sweep_step = 1;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             max = strtoul(argv[++i], NULL, 10);
+        } else if (strcmp(argv[i], "--allow-unreplayable") == 0) {
+            g_allow_unreplayable = true;
         } else {
             fprintf(stderr, "unknown option %s\n", argv[i]);
             return 2;
@@ -246,5 +257,10 @@ int main(int argc, char **argv) {
     printf("sor2_parity: %lu captures, %lu replays, %lu pass, %lu work RAM differ, %lu results differ, "
            "%lu device writes, %lu unmapped reads, %lu reference unsupported, %lu not lifted\n",
            captures, total, passed, wram_diff, result_diff, device, faults, unsupported, unmapped);
+    if (g_allow_unreplayable) {
+        /* Calls the reference cannot replay (a device read inside the sound
+         * driver) are skipped, but at least half must replay and pass. */
+        return passed > 0u && passed + unsupported == total && 2u * passed >= total ? 0 : 1;
+    }
     return total > 0u && passed == total ? 0 : 1;
 }

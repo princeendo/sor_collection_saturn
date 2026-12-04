@@ -103,6 +103,16 @@ const uint8_t *sor2_data(uint32_t addr, uint32_t len);
  * sor2_data: sat_spak_open, then sor2_data's page directory. */
 sat_spak_result_t sor2_open_core(const void *blob, uint32_t size);
 
+/* --- platform boundary: provided by the build, not lifted --- */
+
+/*
+ * $040008, the 68000 sound driver's request entry (D0.W, every other
+ * register kept). Host parity runs the cartridge's driver for it
+ * (tests/parity/sor2_boundary.c), so work RAM matches the reference; the
+ * Saturn build answers it with sat_audio.
+ */
+void sor2_sound_request(uint16_t request);
+
 /* --- lifted routines --- */
 
 /* $020D0E: append one object's sprites to the sprite buffer at $FFEC80. */

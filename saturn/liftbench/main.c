@@ -90,6 +90,13 @@ typedef struct { uint32_t cold, warm; } cost_t; /* FRT ticks: one run cold, WARM
 static cost_t g_draw_cost, g_scroll_cost, g_art_cost;
 static const char *g_error;
 
+/* The sound request (sor2_game.h): counted only; the bench plays nothing. */
+static uint32_t g_sound_requests;
+void sor2_sound_request(uint16_t request) {
+    (void)request;
+    g_sound_requests++;
+}
+
 /* A read no pack holds: counted (the self-check fails); the caller gets
  * readable bytes (the pack buffer) so that the run ends. */
 const uint8_t *sor2_fault(uint32_t addr, uint32_t len) {

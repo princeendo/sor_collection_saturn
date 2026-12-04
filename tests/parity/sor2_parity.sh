@@ -51,7 +51,7 @@ runner() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
     shift 3
     # shellcheck disable=SC2046
     clang -std=c11 -Wall -Wextra -Werror -I$m -Isrc/common -I$game -DREPLAY_NO_MAIN -DREPLAY_NO_AOT -DSOR2_CHECK_ALIGN \
-        "$@" tests/parity/sor2_parity.c tests/parity/sor2/*.c $(ls $game/*.c | grep -v "^$r_old\$") $([ "$r_src" = none ] || echo "$r_src") \
+        "$@" tests/parity/sor2_parity.c tests/parity/sor2_boundary.c tests/parity/sor2/*.c $(ls $game/*.c | grep -v "^$r_old\$") $([ "$r_src" = none ] || echo "$r_src") \
         src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c \
         $m/replay_run.c $m/m68k.c -o "$r_out" -Itests/parity
 }
@@ -100,17 +100,25 @@ for e in $entries; do
         "$caps.join")" >> "$report"
     cat "$caps.route" "$caps.join" > "$caps"
     rm -f "$caps.route" "$caps.join"
-    if "$out/sor2_parity" "$rom" "$core" "$caps" > "$out/$e.plain.txt"; then r=pass; else r=FAIL; ok=0; fi
+    allow=
+    if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow=--allow-unreplayable; fi
+    # shellcheck disable=SC2086
+    if "$out/sor2_parity" "$rom" "$core" "$caps" $allow > "$out/$e.plain.txt"; then r=pass; else r=FAIL; ok=0; fi
     printf '%s plain %s: %s\n' "$e" "$r" "$(tail -n 1 "$out/$e.plain.txt")" >> "$report"
     sweeps "$e" > "$out/$e.sweeps"
     while read -r sweep; do
         # shellcheck disable=SC2086
-        if "$out/sor2_parity" "$rom" "$core" "$caps" --max 128 --sweep $sweep > "$out/$e.sweep.txt"
+        if "$out/sor2_parity" "$rom" "$core" "$caps" $allow --max 128 --sweep $sweep > "$out/$e.sweep.txt"
         then r=pass; else r=FAIL; ok=0; fi
         printf '%s sweep [%s] %s: %s\n' "$e" "$sweep" "$r" "$(tail -n 1 "$out/$e.sweep.txt")" >> "$report"
     done < "$out/$e.sweeps"
-    src=$(grep -l "@routine \$$e" $game/*.c)
+    src=$(grep -l "@routine \$$e" $game/*.c || true)
     mutants "$e" > "$out/$e.mutants"
+    if [ -z "$src" ] && [ -s "$out/$e.mutants" ]; then
+        printf '%s FAIL: mutants but no source tagged @routine $%s\n' "$e" "$e" >> "$report"
+        ok=0
+        : > "$out/$e.mutants"
+    fi
     while read -r expr; do
         sed "$expr" "$src" > "$out/mutant.c"
         if cmp -s "$out/mutant.c" "$src"; then
@@ -120,10 +128,11 @@ for e in $entries; do
         fi
         runner "$out/mutant" "$src" "$out/mutant.c" -O2
         caught=0
-        if ! "$out/mutant" "$rom" "$core" "$caps" > /dev/null; then caught=1; fi
+        # shellcheck disable=SC2086
+        if ! "$out/mutant" "$rom" "$core" "$caps" $allow > /dev/null; then caught=1; fi
         while read -r sweep; do
             # shellcheck disable=SC2086
-            if ! "$out/mutant" "$rom" "$core" "$caps" --max 128 --sweep $sweep > /dev/null; then caught=1; fi
+            if ! "$out/mutant" "$rom" "$core" "$caps" $allow --max 128 --sweep $sweep > /dev/null; then caught=1; fi
         done < "$out/$e.sweeps"
         if [ "$caught" = 1 ]; then r="rejected"; else r="NOT REJECTED"; ok=0; fi
         printf '%s mutant [%s] %s\n' "$e" "$expr" "$r" >> "$report"
