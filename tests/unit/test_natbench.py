@@ -38,6 +38,9 @@ def test_natbench_host_tools_compile(tmp_path: Path) -> None:
     _run([compiler, *FLAGS, f"-I{TOOLS_DIR}", "-DMDRT_TRACE_HOOK",
           str(TOOLS_DIR / "natbench_capture.c"), *mdrt,
           "-o", str(tmp_path / "capture")])
+    _run([compiler, *FLAGS, f"-I{TOOLS_DIR}", "-DMDRT_TRACE_HOOK",
+          str(TOOLS_DIR / "drawbench_capture.c"), *mdrt,
+          "-o", str(tmp_path / "drawbench")])
     _run([compiler, *FLAGS, f"-I{TOOLS_DIR}", f"-I{NATIVE_DIR}", f"-I{NATBENCH_DIR}",
           "-DREPLAY_NO_AOT", "-DMDRT_NATIVE_SOR2", "-DNAT_CHECK_ALIGN",
           str(TOOLS_DIR / "natbench_pack.c"), mdrt[0], *natives,

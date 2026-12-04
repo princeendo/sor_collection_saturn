@@ -1372,3 +1372,20 @@ the object in A2 touches, returned as C and A3. Its X test ends
 `CMP.W D1,D0; BPL`, which reads N alone, so a lift must test bit 15 of
 the 16-bit difference: a signed compare differs where the subtraction
 overflows, and parity rejects it. [Record](../research/m2.2b-sor2-slice.md#probe-progress-seven-entries-faster-data-and-word-access-2026-12-04-confirmed-emulator).
+
+## D-104 — *SoR2*'s renderer subset costs 16.9% of a frame at most; the slice's busiest frame comes to about 45% by estimate
+
+**Saturn emulator (Mednafen 1.32.1, `-ss.dbg_cem full`, no cartridge) and
+estimate, `M2.2b`.** On frame 7462's tables, the renderer subset
+(`src/sor2/render/sor2_draw.c`, the seed's converters, equal to them on
+2,000 random tables) builds 135 VDP1 sprite commands in 22,160 SH-2
+cycles cold and the mode-3 line scroll in 4,608. A CPU copy to VDP1
+VRAM of the most VDP DMA bytes in any Stage 1 frame (16,064 B) takes
+49,176: about 3 cycles a byte. With the 17 lifted entries (11.5%,
+measured) and estimates for the rest of a p99 tick's logic (5.9%), plane
+conversion (2%), the `Streamed` CD feed (7.2%, from EXP-0035's store
+costs) and input and commit (1%), the busiest frame is about 45% of a
+frame cold, with every worst case stacked. The 80% limit holds with
+every estimate doubled (about 61%). The feed estimate needs at most one
+or two sectors moved a frame. The current limit of 8 after a stream
+restart would cost about 47% in that frame. [Record](../research/m2.2b-sor2-slice.md#probe-decision-by-estimate-2026-12-04-supported).

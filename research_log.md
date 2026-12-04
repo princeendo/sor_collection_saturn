@@ -1,5 +1,21 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe decided by estimate: about 45% of a frame
+
+- Renderer subset `src/sor2/render/sor2_draw.c` (the seed's two
+  converters, no emulated-VDP hook); same output as the seed on 2,000
+  random tables (`tests/c/test_sor2_draw.c`).
+- `drawbench_capture` writes frame 7462's tables and per-frame DMA bytes
+  (Stage 1: 2,688 on 7462, p99 3,744, most 16,064 on 11020).
+- liftbench with `DRAW.BIN`, Mednafen full cache: sprites 135 commands
+  22,160 cycles cold, line scroll mode 3 4,608, a CPU copy of 16,064 B to
+  VDP1 VRAM 49,176; 16.9% of a frame. `CHECK: PASS 37 CALLS`.
+- Estimate, worst cases stacked: 11.5 + 5.9 + 16.9 + 2 + 7.2 + 1 = ~45%
+  (limit 80%; ~61% with every estimate doubled). The probe passes; the
+  rest of the slice is lifted.
+- Found: after a stream restart the feed moves up to 8 sectors in one
+  frame (~47% of a frame). The slice needs the limit at 1–2.
+
 ## 2026-12-04 — M2.2b probe: `$00EFA0` lifted; seventeen timed
 
 - `$00EFA0` (an enemy's walk step; takes D3.W, calls `$00EDDC`) is lifted;

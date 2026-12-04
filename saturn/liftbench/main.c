@@ -22,6 +22,13 @@
  * lifted result, which equals the 68000 interpreter's), no read outside
  * CORE_US.PAK and no timer overflow.
  *
+ * With DRAW.BIN on the disc (tools/host_ref/mdrt/drawbench_capture.c),
+ * the renderer subset (src/sor2/render) is timed the same way, cold and
+ * warm: the frame's sprite table to VDP1 commands, its line scroll table
+ * in mode 3 (a value a line, the costliest mode, whatever mode the frame
+ * used) and a CPU copy of the route's most DMA bytes in a frame from the
+ * pack to VDP1 VRAM, standing for the art uploads (D-091).
+ *
  * One screen of results: per entry its calls, the 68000 cycles on the
  * Genesis (the reference's figures in LIFT.BIN) and the SH-2 cycles cold
  * and warm, then the frame's totals as a share of one frame
@@ -32,6 +39,7 @@
 #include <string.h>
 
 #include "liftbench.h"
+#include "sor2_draw.h"
 #include "sat_pak.h"
 #include "sor_game_mem.h"
 
@@ -46,6 +54,9 @@ enum {
     FTCSR_CCLRA = 0x01,
     FRAME_CYCLES = 3507 * 128,
     ENTRIES = 16, /* listed on screen, in order of first call; more count in ALL only */
+    DRAW_SIZE = 40 + 640 + 1024, /* DRAW.BIN */
+    DRAW_CMDS = 2 + 200,
+    VDP1_ART = 0x25C10000, /* a VDP1 VRAM area the bench may overwrite */
 };
 
 
@@ -65,6 +76,18 @@ static uint32_t g_bad_count;
 static uint32_t g_overflows;
 static volatile uint32_t g_faults;
 static char g_lines[LINES][LINE_CAP];
+
+/* The renderer subset (DRAW.BIN). */
+static uint8_t g_draw[2048] __attribute__((aligned(4))); /* one sector */
+static bool g_draw_on;
+static bool g_h40;
+static uint32_t g_art_bytes;
+static uint16_t g_cmd_end;
+static sor2_sprite_words_t g_words;
+static sor2_cmd_word_t g_cmds[DRAW_CMDS][8];
+static int32_t g_ls_a[224], g_ls_b[224];
+typedef struct { uint32_t cold, warm; } cost_t; /* FRT ticks: one run cold, WARM_RUNS runs warm */
+static cost_t g_draw_cost, g_scroll_cost, g_art_cost;
 static const char *g_error;
 
 /* A read no pack holds: counted (the self-check fails); the caller gets
@@ -119,6 +142,39 @@ static bool checked(uint32_t call, uint32_t faults_before) {
            g_result == rec(call, LB_C_RESULT) && g_faults == faults_before;
 }
 
+static void __attribute__((noinline)) draw_run(void) {
+    g_cmd_end = sor2_draw_sprites(&g_words, g_h40, 0x0400u, g_cmds, 2u, DRAW_CMDS);
+}
+
+static void __attribute__((noinline)) scroll_run(void) {
+    sor2_draw_line_scroll(3u, 0x1FFu, g_ls_a, g_ls_b);
+}
+
+static void __attribute__((noinline)) art_run(void) {
+    const uint32_t *src = (const uint32_t *)(const void *)g_core_pak;
+    volatile uint32_t *dst = (volatile uint32_t *)VDP1_ART;
+    for (uint32_t i = 0; i < g_art_bytes / 4u; i++) dst[i] = src[i];
+}
+
+static uint16_t timed_fn(void (*fn)(void), bool *ovf) {
+    cpu_frt_count_set(0);
+    MEMORY_WRITE_AND(8, CPU(FTCSR), (uint8_t)~(FTCSR_OVF | FTCSR_CCLRA));
+    fn();
+    const uint16_t ticks = cpu_frt_count_get();
+    *ovf |= (MEMORY_READ(8, CPU(FTCSR)) & FTCSR_OVF) != 0u;
+    return ticks;
+}
+
+static cost_t measure_fn(void (*fn)(void)) {
+    bool ovf = false;
+    cost_t c = { 0u, 0u };
+    cpu_cache_purge();
+    c.cold = timed_fn(fn, &ovf);
+    for (unsigned k = 0; k < WARM_RUNS; k++) c.warm += timed_fn(fn, &ovf);
+    g_overflows += ovf;
+    return c;
+}
+
 static void measure(void) {
     static const uint32_t k_none[8];
     for (unsigned i = 0; i <= WARM_RUNS; i++) {
@@ -146,6 +202,11 @@ static void measure(void) {
             g_bad_count++;
             if (g_bad_call == 0u) g_bad_call = call + 1u;
         }
+    }
+    if (g_draw_on) {
+        g_draw_cost = measure_fn(draw_run);
+        g_scroll_cost = measure_fn(scroll_run);
+        g_art_cost = measure_fn(art_run);
     }
 }
 
@@ -223,9 +284,7 @@ static void format(void) {
     line_t l = next_line();
     put_s(&l, "LIFTBENCH M2.2B FRAME ");
     put_u(&l, hdr(LB_H_FRAME), 0, false);
-    l = next_line();
-    put_s(&l, "LIFTED C, SH-2 CYCLES (FRT/8 X 8)");
-    l = next_line();
+    put_s(&l, ", SH-2 CYC");
     l = next_line();
     put_s(&l, "ENTRY  CALLS  68K CYC   COLD   WARM");
     for (unsigned k = 0; k <= ENTRIES; k++) {
@@ -252,6 +311,32 @@ static void format(void) {
     put_s(&l, "EMPTY REGION ");
     put_u(&l, empty_warm, 0, false);
     put_s(&l, " TICKS");
+    if (g_draw_on) {
+        static const char *const k_names[3] = { "DRAW ", "SCROLL ", "ART " };
+        const cost_t *const k_costs[3] = { &g_draw_cost, &g_scroll_cost, &g_art_cost };
+        const uint32_t k_counts[3] = { (uint32_t)(g_cmd_end - 2u), 224u, g_art_bytes };
+        uint32_t cold_sum = 0u, warm_sum = 0u;
+        for (unsigned k = 0; k < 3u; k++) {
+            const uint32_t cold = k_costs[k]->cold > empty_cold ? (k_costs[k]->cold - empty_cold) * 8u : 0u;
+            const uint32_t ws = k_costs[k]->warm > g_empty_sum ? k_costs[k]->warm - g_empty_sum : 0u;
+            const uint32_t warm = (ws * 8u + WARM_RUNS / 2u) / WARM_RUNS;
+            cold_sum += cold;
+            warm_sum += warm;
+            l = next_line();
+            put_s(&l, k_names[k]);
+            put_u(&l, k_counts[k], 0, false);
+            put_s(&l, " C ");
+            put_u(&l, cold, 0, false);
+            put_s(&l, " W ");
+            put_u(&l, warm, 0, false);
+        }
+        l = next_line();
+        put_s(&l, "RENDER COLD ");
+        put_u(&l, frame_per_mille(cold_sum), 0, true);
+        put_s(&l, "% WARM ");
+        put_u(&l, frame_per_mille(warm_sum), 0, true);
+        put_s(&l, "%");
+    }
     l = next_line();
     l = next_line();
     put_s(&l, "CHECK: ");
@@ -320,6 +405,22 @@ static bool setup(void) {
         sor2_open_core(g_core_pak, pak_size) != SAT_SPAK_OK) {
         g_error = "CORE_US.PAK MISSING OR BAD";
         return false;
+    }
+    uint32_t draw_size = 0u;
+    if (load("DRAW.BIN", g_draw, sizeof g_draw, &draw_size)) {
+        if (draw_size != DRAW_SIZE || lb_be32(g_draw) != 0x44524157u) {
+            g_error = "DRAW.BIN: WRONG MAGIC OR SIZE";
+            return false;
+        }
+        g_draw_on = true;
+        g_h40 = lb_be32(g_draw + 8u) != 0u;
+        g_art_bytes = (lb_be32(g_draw + 24u) + 3u) & ~3u;
+        for (unsigned i = 0; i < 320u; i++) {
+            sor2_tables.sat[i] = (uint16_t)((g_draw[40u + 2u * i] << 8) | g_draw[41u + 2u * i]);
+        }
+        for (unsigned i = 0; i < 512u; i++) {
+            sor2_tables.hscroll[i] = (uint16_t)((g_draw[680u + 2u * i] << 8) | g_draw[681u + 2u * i]);
+        }
     }
     for (uint32_t call = 0; call < g_calls; call++) {
         g_pc[call] = rec(call, LB_C_PC) & 0x00FFFFFFu;
