@@ -431,7 +431,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
 **What an agent may close:**
 - Console sign-offs are done by Colin at the hardware. An agent sets them to *Ready for sign-off* and never to Done.
 - Unattended Mednafen gates that need pad input use the scripted-pad hook from `M0.2`. That proves program flow; the SMPC read path is covered by `HW-001` and by attended runs.
-- As of 2026-12-03 `local/inputs/` holds only the three US/World ROMs. JP/EU code paths are built but stay *Unverified* in [TASKS.md](../TASKS.md) until those ROMs are supplied.
+- As of `M0.3` (2026-12-03), `local/inputs/` holds all six retail cartridges, which give all seven editions (*SoR1* World covers `SOR1_USA` and `SOR1_JP`): `tools/pack/rom_catalog.py` matches each by SHA-256 against [source_inventory.json](../references/source_inventory.json). JP/EU code paths stay *Unverified* in [TASKS.md](../TASKS.md) until code that depends on them is tested against those ROMs. Builds must still work from the three US/World ROMs alone (§6.1, `REL-001`).
 - A loop is **seamless** when the captured `.wav`, aligned to the host render of the same stream, shows no dropped or repeated samples across the wrap, no step at the seam larger than the largest step in the 100 ms on either side, and no sample within 50 output samples (1.1 ms) of the seam that differs from the aligned render by more than twice the largest difference in those 100 ms (or 64, whichever is larger). The last clause was added after the `M0.3` review: without it a click a few samples from the seam, or a short gap beside it, passed (`tools/saturn/audio_gate.py`).
 
 ### Milestone `M0` — Repo Reset, Legacy Quarantine & Shared Saturn Platform (`libsor_saturn`)
