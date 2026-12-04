@@ -87,3 +87,63 @@ void sor2_draw_tall_digit(uint16_t digit, uint32_t cmd) {
     sor2_vdp_data((uint16_t)(tile + 1u));
     sor2_vdp_ctrl(0x8F02u);
 }
+
+/*
+ * @routine $001CE8
+ *
+ * Draw the HUD panel of the player `self` (A2) at its VDP command +$74:
+ * the name (up to eight bytes at +$78, to a zero byte) as tiles plus the
+ * base at $FFFC12; the 2x2 face tiles from +$84 (with the base's palette
+ * bits 12-15) at +$74 - $00060000 and the row below; then at
+ * +$74 + $007E0000 the health bar: +$90 + 1 cells for the health +$A8,
+ * eight a cell (full: `tiles`' high word; the cell where it ends: that
+ * plus (health >> 1) & 3 when that is not 0; after it: base + $70), the
+ * end cap (`tiles`' low word), both with the palette bits, and 12 - +$90
+ * + 1 cells of $0780 when +$90 is not 12. `tiles` is the caller's D3
+ * ($87D187D9 from $001CC4). The counts are the original's DBF loops on
+ * words. Its callers ($001E6A, $008094, $00B6FE) read none of the
+ * registers it leaves.
+ */
+void sor2_draw_panel(uint32_t self, uint32_t tiles) {
+    sor2_vdp_ctrl32(sor2_r32(self + OBJ_HUD_CMD));
+    for (unsigned i = 0; i < PANEL_NAME_LEN; i++) {
+        const uint8_t c = sor2_r8(self + OBJ_NAME + i);
+        if (c == 0u) break;
+        sor2_vdp_data((uint16_t)(c + sor2_r16(FONT_BASE)));
+    }
+    uint16_t face = (uint16_t)(sor2_r16(self + OBJ_FACE) | (sor2_r16(FONT_BASE) & PALETTE_BITS));
+    const uint32_t face_cmd = sor2_r32(self + OBJ_HUD_CMD) - 0x00060000u;
+    sor2_vdp_ctrl32(face_cmd);
+    sor2_vdp_data(face++);
+    sor2_vdp_data(face++);
+    sor2_vdp_ctrl32(face_cmd + 0x00800000u);
+    sor2_vdp_data(face++);
+    sor2_vdp_data(face);
+    const uint16_t palette = (uint16_t)(sor2_r16(FONT_BASE) & PALETTE_BITS);
+    const uint16_t full = (uint16_t)((uint16_t)(tiles >> 16) | palette);
+    const uint16_t cap = (uint16_t)((uint16_t)tiles | palette);
+    sor2_vdp_ctrl32(sor2_r32(self + OBJ_HUD_CMD) + 0x007E0000u);
+    uint16_t health = sor2_r16(self + OBJ_HEALTH);
+    /* The partial cell's step (the original's D4.B): -1 when none is left. */
+    int part = (health & 0x8000u) != 0u ? -1 : (int)((health >> 1) & 3u);
+    uint16_t tile = full;
+    uint16_t n = sor2_r16(self + OBJ_BAR_CELLS);
+    do {
+        health = (uint16_t)(health - 8u);
+        if ((health & 0x8000u) != 0u) {
+            if (part <= 0) {
+                tile = (uint16_t)(sor2_r16(FONT_BASE) + TILE_BAR_EMPTY);
+            } else {
+                tile = (uint16_t)(tile + (uint16_t)part);
+                part = -1;
+            }
+        }
+        sor2_vdp_data(tile);
+    } while (n-- != 0u);
+    sor2_vdp_data(cap);
+    n = (uint16_t)(BAR_MAX_CELLS - sor2_r16(self + OBJ_BAR_CELLS));
+    if (n == 0u) return;
+    do {
+        sor2_vdp_data(TILE_BAR_NONE);
+    } while (n-- != 0u);
+}

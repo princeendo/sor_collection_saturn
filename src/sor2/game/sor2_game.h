@@ -190,5 +190,7 @@ void sor2_draw_score(uint32_t self);
 void sor2_draw_text(uint32_t str, uint32_t port);
 /* $001B0C: a tall digit (two tiles) at a VDP write command. */
 void sor2_draw_tall_digit(uint16_t digit, uint32_t cmd);
+/* $001CE8: a player's HUD panel: name, face and health bar. */
+void sor2_draw_panel(uint32_t self, uint32_t tiles);
 
 #endif
