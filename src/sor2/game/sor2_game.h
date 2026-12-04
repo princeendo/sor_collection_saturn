@@ -343,5 +343,17 @@ void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons);
 void sor2_hit_reel_state(uint32_t self, uint16_t buttons);
 /* $00C468: a combo hit. */
 void sor2_combo_attack_state(uint32_t self, uint8_t d3);
+/* $00C836: stand again after a leap or a hold (inside $00C900 and others). */
+void sor2_leap_done(uint32_t self);
+/* $00C77C, $00C86C: held facing the holder, from behind, with the buttons (D7.W). */
+void sor2_held_facing_state(uint32_t self, uint16_t buttons);
+void sor2_held_behind_state(uint32_t self, uint16_t buttons);
+/* $00C58E: kneeing a held enemy (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_knee_state(uint32_t self, uint8_t d3);
+/* $00C5E6: a hold's last blow (d3 as $00C58E). */
+void sor2_hold_blow_state(uint32_t self, uint8_t d3);
+/* $00CA26, $00CC48: holding an enemy face to face, from behind, with the buttons (D7.W). */
+void sor2_hold_front_state(uint32_t self, uint16_t buttons);
+void sor2_hold_behind_state(uint32_t self, uint16_t buttons);
 
 #endif

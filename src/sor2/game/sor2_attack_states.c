@@ -113,12 +113,13 @@ void sor2_jump_attack_state(uint32_t self, uint8_t d3) {
 }
 
 /*
- * @inside $00C836. Stand again after a leap: the code at $00C836 that $00C900, $00C9B4
- * and other states ($00C77C, $00C86C, $00CA26) branch to. Sets +$49 bit
- * 7 and clears its bits 4 and 5, clears the height's word +$5E, +$48 bit
- * 2 and +$9B bit 0, keeps the facing of +$0E and sets state 2.
+ * @inside $00C836. Stand again after a leap or a hold: the code at
+ * $00C836 that $00C900, $00C9B4 and the hold states in sor2_hold_states.c
+ * ($00C77C, $00C86C, $00CA26, $00CC48) branch to. Sets +$49 bit 7 and
+ * clears its bits 4 and 5, clears the height's word +$5E, +$48 bit 2 and
+ * +$9B bit 0, keeps the facing of +$0E and sets state 2.
  */
-static void leap_done(uint32_t self) {
+void sor2_leap_done(uint32_t self) {
     sor2_w8(self + OBJ_FLAGS_49, (uint8_t)((sor2_r8(self + OBJ_FLAGS_49) | 0x80u) & ~0x30u));
     sor2_w16(self + OBJ_HEIGHT, 0u);
     clear8(self + OBJ_FLAGS_48, 0x04u);
@@ -157,7 +158,7 @@ void sor2_leap_kind4(uint32_t self) {
     clear8(self + OBJ_FLAGS_49, 0x80u);
     if (last_frame(self)) {
         sor2_add_score(self, LEAP_POINTS);
-        leap_done(self);
+        sor2_leap_done(self);
         return;
     }
     if (sor2_r16(self + OBJ_KIND) != 4u || sor2_r16(self + OBJ_ANIM) < 0x4Eu || sor2_r16(self + OBJ_FRAME) > 3u) {
@@ -177,7 +178,7 @@ void sor2_leap_kind2(uint32_t self) {
     clear8(self + OBJ_FLAGS_49, 0x80u);
     if (last_frame(self)) {
         sor2_add_score(self, LEAP_POINTS);
-        leap_done(self);
+        sor2_leap_done(self);
         return;
     }
     if (sor2_r16(self + OBJ_KIND) != 2u || sor2_r16(self + OBJ_FRAME) > 4u) return;
