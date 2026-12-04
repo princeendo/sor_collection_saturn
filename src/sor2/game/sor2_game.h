@@ -167,5 +167,12 @@ sor2_target_t sor2_pick_target_strict(uint32_t self);
 void sor2_type6c_timer(void);
 /* $010DB8: bring an object down to its shadow; off screen, it leaves play. */
 void sor2_drop_to_shadow(uint32_t self);
+/* $0048E6: an object's attack box for its animation frame. */
+typedef struct {
+    uint16_t reach_x;   /* X reach, also at +$62 (the original's D1.W) */
+    uint16_t reach_y;   /* depth reach, also at +$64 (D2.W) */
+    uint16_t hit_sound; /* the hit's sound request (D7.W), when a reach is nonzero */
+} sor2_attack_t;
+sor2_attack_t sor2_attack_box(uint32_t self, uint8_t d3);
 
 #endif
