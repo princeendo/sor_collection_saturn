@@ -305,4 +305,10 @@ void sor2_vblank_idle(void);
 /* $010F6C: take a free item object at $FFF700. */
 sor2_slot_t sor2_take_item_slot(void);
 
+/* $001688, $0016A2, $0016B8: clear the first sprite, the first H scroll
+ * long and VSRAM (VDP port writes). */
+void sor2_clear_sprites(void);
+void sor2_clear_hscroll(void);
+void sor2_clear_vscroll(void);
+
 #endif
