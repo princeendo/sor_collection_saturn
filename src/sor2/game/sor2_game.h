@@ -281,5 +281,7 @@ void sor2_player_walk(uint32_t self, uint16_t buttons);
 
 /* $001A18: wait for frames + 1 frames (object pass, sprite queue end, VBlank). */
 void sor2_wait_frames(uint16_t frames);
+/* $007E9C: a player enters play (drops in; its panel), or its panel blanked. */
+void sor2_player_enter(uint32_t self);
 
 #endif
