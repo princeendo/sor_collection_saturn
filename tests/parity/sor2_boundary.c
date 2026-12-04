@@ -59,6 +59,13 @@ static void run68k(uint32_t pc, uint32_t d0) {
         g_boundary_failures++;
         return;
     }
+    /* The driver's own pushes below its entry A7 are dead after it returns
+     * (the Saturn build has no 68000 stack): keep what was there. A caller
+     * that jumps to the driver (JMP $040008 at the end of a path) runs it
+     * 4 bytes higher in the reference, so these bytes can fall below the
+     * reference's dead stack. */
+    const uint32_t dead_lo = res.stack_low & 0xFFFFu, dead_hi = st.a[7] & 0xFFFFu;
+    for (uint32_t i = dead_lo; i < dead_hi; i++) res.end.wram[i] = g_wram[i];
     memcpy(g_wram, res.end.wram, sizeof res.end.wram);
     /* The driver's own device writes are part of the caller's. */
     for (uint32_t i = 0; i < res.write_count; i++) {
