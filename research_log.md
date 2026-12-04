@@ -1,5 +1,39 @@
 # Research Log
 
+## 2026-12-04 — M2.2b: slice scope, per-tick work, and the join check (gate open)
+
+Goal: complete `M2.2b` against the committed plan. Read the M2.2a record
+and ledger first. No `src/sor2/game/` exists yet, so no Saturn candidate
+can run. This session measured what the slice must lift and where Stage 1's
+per-tick work is. It also built the gate driver and exercised the
+design-review failure case on the reference. Host tier throughout.
+
+- Entry point `tools/decomp/sor2_m22b.sh OUT` (new): the reference with
+  the trace hook, `callgraph.py`, the two-player route and the mid-game
+  join script with `--pc-first`, a Stage 1 per-address instruction count
+  (`tools/decomp/pc_count.c`, new), then `tools/decomp/sor2_m22b.py gate`.
+  Run twice: same JSON apart from the command, byte-identical counts.
+  `tests/unit/test_sor2_m22b.py`: 5 tests on synthetic data, all pass.
+- Slice: 1,054 entries (967 game, 87 sound driver), 11,892 instruction
+  starts run; all 49 seeds in it, 1,005 to lift. Stage 1 averages 6,906
+  non-idle 68000 instructions a tick (profile build: median 7,182, p99
+  9,965). 99% of that is in 75 entries: 40 seeds, 12 sound driver and 23
+  other game entries.
+- Join check: player 2's object is `$FFF000`–`$FFF0FF`. At join tick
+  2161 the join and idle scripts differ there (`$FFF001`, `$FFF03B`). They
+  agree at 2160, and a repeat run agrees. A port-1-only reader differs in
+  the same bytes and is rejected.
+- Gate open. Every Saturn-side clause lacks a candidate. The decision point
+  (60 fps, packs) can only be taken after almost all of the slice is
+  lifted, while 99% of the per-tick cost is in 75 entries. Decision asked
+  of Colin: should a cost probe on those entries, plus the renderer subset
+  and `Streamed` audio, come first?
+
+Remaining uncertainty: the hot set gives each shared instruction to its
+lowest entry. Ownership could move between neighbouring handler entries.
+That does not change the totals. Renderer and audio cost are not measured.
+[Record](research/m2.2b-sor2-slice.md).
+
 ## 2026-12-04 — `ENDING.PAK` review (two read-only reviewers)
 
 Reviewed `ff756b6` against the M2.1b and M2.2a gates. One reviewer tested

@@ -1334,3 +1334,15 @@ entered with `LEA d8(PC,Xn)`. The ending unpacks 13 LZ streams at
 `$028F56`–`$031D57`, M2.1a's largest unresolved range.
 [Record](../research/m2.2a-sor2-enumeration.md).
 
+## D-101 — *SoR2*'s Stage 1 two-player slice is half the game; its per-tick cost is in 75 entries
+
+**Host (USA ROM), `M2.2b`.** Boot to the end of Stage 1 on the two-player
+route, plus a mid-game player 2 join, runs 1,054 of the 2,232 routine
+entries (967 game, 87 sound driver; 11,892 of the 25,452 instruction starts
+the whole game runs). Stage 1 averages 6,906 non-idle 68000 instructions a
+tick (median 7,182, p99 9,965). 95% of that is in 43 entries and 99% in
+75: 40 of the lifted seeds, 12 of the sound driver (15.7% of the work) and
+23 others. `$020D0E` alone runs 1,998 a tick. Player 2's object is the 256
+bytes at `$FFF000`; on the tick player 2 presses Start, `$FFF001` and
+`$FFF03B` already change. [Record](../research/m2.2b-sor2-slice.md).
+

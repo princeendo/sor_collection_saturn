@@ -1,0 +1,449 @@
+{
+ "command": "tools/decomp/sor2_m22b.sh build/m22b/gate",
+ "scope": {
+  "stage1_ticks": [
+   1623,
+   15490
+  ],
+  "manifest_entries": 2232,
+  "slice": {
+   "entries": 1054,
+   "game_entries": 967,
+   "sound_driver_entries": 87,
+   "instructions_in_entries": 15599,
+   "instruction_starts_executed": 11892,
+   "seed_entries_in_slice": 49,
+   "to_lift_beyond_seeds": 1005
+  },
+  "stage1_work": {
+   "ticks": 13867,
+   "non_idle_instructions_per_tick_mean": 6905.9,
+   "unowned_instructions": 2,
+   "owning_entries": 254,
+   "entries_for_share": {
+    "0.50": 4,
+    "0.80": 19,
+    "0.90": 32,
+    "0.95": 43,
+    "0.99": 75
+   },
+   "seed_share": 0.7283,
+   "sound_driver_share": 0.1565,
+   "hot_99": [
+    {
+     "entry": "$020D0E",
+     "per_tick": 1998.1,
+     "seed": true
+    },
+    {
+     "entry": "$021F6A",
+     "per_tick": 633.0,
+     "seed": true
+    },
+    {
+     "entry": "$040E46",
+     "per_tick": 568.0,
+     "seed": false
+    },
+    {
+     "entry": "$020BDC",
+     "per_tick": 357.1,
+     "seed": true
+    },
+    {
+     "entry": "$00EDDC",
+     "per_tick": 315.0,
+     "seed": true
+    },
+    {
+     "entry": "$020DF4",
+     "per_tick": 291.4,
+     "seed": true
+    },
+    {
+     "entry": "$004B10",
+     "per_tick": 178.8,
+     "seed": false
+    },
+    {
+     "entry": "$00B4CC",
+     "per_tick": 151.9,
+     "seed": true
+    },
+    {
+     "entry": "$042030",
+     "per_tick": 139.2,
+     "seed": false
+    },
+    {
+     "entry": "$0053EA",
+     "per_tick": 132.3,
+     "seed": true
+    },
+    {
+     "entry": "$021E98",
+     "per_tick": 123.0,
+     "seed": true
+    },
+    {
+     "entry": "$00DD76",
+     "per_tick": 104.4,
+     "seed": false
+    },
+    {
+     "entry": "$00049A",
+     "per_tick": 100.8,
+     "seed": false
+    },
+    {
+     "entry": "$010AF0",
+     "per_tick": 88.3,
+     "seed": true
+    },
+    {
+     "entry": "$0422F8",
+     "per_tick": 81.4,
+     "seed": false
+    },
+    {
+     "entry": "$0052B4",
+     "per_tick": 80.6,
+     "seed": true
+    },
+    {
+     "entry": "$003BE0",
+     "per_tick": 75.5,
+     "seed": true
+    },
+    {
+     "entry": "$041A9A",
+     "per_tick": 73.9,
+     "seed": false
+    },
+    {
+     "entry": "$010F0C",
+     "per_tick": 72.1,
+     "seed": true
+    },
+    {
+     "entry": "$021DD8",
+     "per_tick": 67.0,
+     "seed": true
+    },
+    {
+     "entry": "$0007C8",
+     "per_tick": 58.8,
+     "seed": false
+    },
+    {
+     "entry": "$0030C0",
+     "per_tick": 58.2,
+     "seed": true
+    },
+    {
+     "entry": "$004CBE",
+     "per_tick": 53.6,
+     "seed": false
+    },
+    {
+     "entry": "$007B20",
+     "per_tick": 53.1,
+     "seed": true
+    },
+    {
+     "entry": "$040000",
+     "per_tick": 48.9,
+     "seed": false
+    },
+    {
+     "entry": "$0019CC",
+     "per_tick": 48.0,
+     "seed": false
+    },
+    {
+     "entry": "$00F234",
+     "per_tick": 47.7,
+     "seed": true
+    },
+    {
+     "entry": "$040E08",
+     "per_tick": 46.9,
+     "seed": false
+    },
+    {
+     "entry": "$00F342",
+     "per_tick": 45.1,
+     "seed": true
+    },
+    {
+     "entry": "$001DAE",
+     "per_tick": 43.2,
+     "seed": true
+    },
+    {
+     "entry": "$00E508",
+     "per_tick": 41.5,
+     "seed": true
+    },
+    {
+     "entry": "$0422C4",
+     "per_tick": 40.5,
+     "seed": false
+    },
+    {
+     "entry": "$007620",
+     "per_tick": 37.0,
+     "seed": false
+    },
+    {
+     "entry": "$00385C",
+     "per_tick": 36.9,
+     "seed": true
+    },
+    {
+     "entry": "$00BD06",
+     "per_tick": 35.9,
+     "seed": true
+    },
+    {
+     "entry": "$00EFA0",
+     "per_tick": 35.2,
+     "seed": true
+    },
+    {
+     "entry": "$001CC4",
+     "per_tick": 34.5,
+     "seed": false
+    },
+    {
+     "entry": "$00093E",
+     "per_tick": 33.8,
+     "seed": false
+    },
+    {
+     "entry": "$00DF6E",
+     "per_tick": 29.7,
+     "seed": true
+    },
+    {
+     "entry": "$003162",
+     "per_tick": 26.1,
+     "seed": true
+    },
+    {
+     "entry": "$00191C",
+     "per_tick": 26.0,
+     "seed": true
+    },
+    {
+     "entry": "$01101A",
+     "per_tick": 25.5,
+     "seed": true
+    },
+    {
+     "entry": "$013DAA",
+     "per_tick": 24.8,
+     "seed": true
+    },
+    {
+     "entry": "$04262E",
+     "per_tick": 24.0,
+     "seed": false
+    },
+    {
+     "entry": "$040004",
+     "per_tick": 23.0,
+     "seed": false
+    },
+    {
+     "entry": "$00552C",
+     "per_tick": 18.2,
+     "seed": true
+    },
+    {
+     "entry": "$004100",
+     "per_tick": 16.9,
+     "seed": false
+    },
+    {
+     "entry": "$00DE6A",
+     "per_tick": 16.2,
+     "seed": true
+    },
+    {
+     "entry": "$001A18",
+     "per_tick": 14.8,
+     "seed": false
+    },
+    {
+     "entry": "$00541A",
+     "per_tick": 14.2,
+     "seed": true
+    },
+    {
+     "entry": "$0077D4",
+     "per_tick": 13.0,
+     "seed": true
+    },
+    {
+     "entry": "$041646",
+     "per_tick": 11.0,
+     "seed": false
+    },
+    {
+     "entry": "$010C28",
+     "per_tick": 9.5,
+     "seed": false
+    },
+    {
+     "entry": "$001B3C",
+     "per_tick": 8.5,
+     "seed": true
+    },
+    {
+     "entry": "$000208",
+     "per_tick": 8.1,
+     "seed": false
+    },
+    {
+     "entry": "$00F486",
+     "per_tick": 6.7,
+     "seed": false
+    },
+    {
+     "entry": "$0165B2",
+     "per_tick": 6.3,
+     "seed": true
+    },
+    {
+     "entry": "$00E7E0",
+     "per_tick": 6.3,
+     "seed": false
+    },
+    {
+     "entry": "$0019AE",
+     "per_tick": 6.0,
+     "seed": true
+    },
+    {
+     "entry": "$008188",
+     "per_tick": 6.0,
+     "seed": true
+    },
+    {
+     "entry": "$00E21A",
+     "per_tick": 5.9,
+     "seed": true
+    },
+    {
+     "entry": "$00ADB0",
+     "per_tick": 5.9,
+     "seed": false
+    },
+    {
+     "entry": "$00E964",
+     "per_tick": 5.8,
+     "seed": false
+    },
+    {
+     "entry": "$00F06A",
+     "per_tick": 5.3,
+     "seed": true
+    },
+    {
+     "entry": "$040DE4",
+     "per_tick": 5.2,
+     "seed": false
+    },
+    {
+     "entry": "$00E63E",
+     "per_tick": 5.0,
+     "seed": false
+    },
+    {
+     "entry": "$00F520",
+     "per_tick": 4.2,
+     "seed": true
+    },
+    {
+     "entry": "$010DB8",
+     "per_tick": 4.2,
+     "seed": false
+    },
+    {
+     "entry": "$041E0C",
+     "per_tick": 4.0,
+     "seed": false
+    },
+    {
+     "entry": "$00E692",
+     "per_tick": 4.0,
+     "seed": false
+    },
+    {
+     "entry": "$004A98",
+     "per_tick": 3.9,
+     "seed": false
+    },
+    {
+     "entry": "$0018D0",
+     "per_tick": 3.8,
+     "seed": false
+    },
+    {
+     "entry": "$00E624",
+     "per_tick": 3.5,
+     "seed": false
+    },
+    {
+     "entry": "$00F5B2",
+     "per_tick": 3.5,
+     "seed": true
+    },
+    {
+     "entry": "$00E610",
+     "per_tick": 3.5,
+     "seed": true
+    }
+   ]
+  }
+ },
+ "p2_join": {
+  "join_tick": 2161,
+  "p2_object": "$FFF000-$FFF0FF",
+  "join_vs_idle_at_join_tick": [
+   "$FFF001 34/36",
+   "$FFF03B 41/42"
+  ],
+  "join_vs_idle_tick_before": [],
+  "reference_repeat": [],
+  "failure_case_port1_only": [
+   "$FFF001 34/36",
+   "$FFF03B 41/42"
+  ],
+  "check_sound": true,
+  "failure_case_rejected": true,
+  "candidate": null,
+  "candidate_agrees": null
+ },
+ "clauses": {
+  "stage1_2p_60fps_stock_2mib": {
+   "pass": null,
+   "why": "no SOR2.BIN slice candidate exists"
+  },
+  "parity_every_lifted_routine": {
+   "pass": null,
+   "lifted_entries": 0
+  },
+  "frame_timeline_measured": {
+   "pass": null,
+   "why": "needs the slice's renderer on sat_video.c"
+  },
+  "p2_object_agrees_at_join_tick": {
+   "pass": null,
+   "check_sound": true,
+   "failure_case_rejected": true
+  }
+ },
+ "gate_pass": false
+}
