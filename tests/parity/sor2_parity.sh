@@ -80,6 +80,7 @@ every() {
     0052B4) echo 27 ;;
     00E508) echo 27 ;;
     007B20) echo 27 ;;
+    00EFA0) echo 60 ;;
     00F234) echo 60 ;;
     00F342) echo 60 ;;
     01101A) echo 216 ;;
@@ -123,6 +124,11 @@ sweeps() {
         printf '%s\n' "2 -96 96" "24 -64 64" "2 -32768 32752 --step 16 $g --max 64" \
             "2 -32768 32752 --step 16 $g --or8 0F 01 --max 64" "2 -32768 32752 --step 64 $g --or8 FFF149 10 --max 32" \
             "2 -32768 32752 --step 64 $g --set8 FFF15F 01 --max 32" ;;
+    00EFA0)
+        # Every direction (+$D2), speeds, both facings, and a walk into the
+        # area's limits (shadow X and Y moved).
+        printf '%s\n' "D2 -8 8" "D6 -64 64 --step 4" "D2 -8 8 --or8 0F 01" "20 -4096 4096 --step 64" \
+            "24 -512 512 --step 8" "20 -4096 4096 --step 64 --or8 0F 01 --set8 D2 00 --set8 D3 06" ;;
     00E508)
         # Objects $FFF100 and $FFF600 put in use, then $FFF100 out of use,
         # then $FFF300's state word moved across zero.
@@ -210,6 +216,9 @@ mutants() {
         's/if ((sor2_r8(self + OBJ_FACING) \& 0x01u) == 0u) o49 |= 0x01u;//' 's/sor2_w32(self + OBJ_HELD_BY, 0u);//' \
         's/if (other == self ||/if (/' 's/(uint16_t)(half + half)/half/' 's/GRAB_COUNT = 8u/GRAB_COUNT = 7u/' \
         's/|| sor2_r16(other + OBJ_HEIGHT) != 0u//' ;;
+    00EFA0) printf '%s\n' 's/? (dx \& 0x80000000u) == 0u :/? (dx \& 0x80000000u) != 0u :/' 's/<< 16) >> 4)/<< 16) >> 3)/' \
+        's/sor2_w16(self + OBJ_WALKED, 0u);/sor2_w16(self + OBJ_WALKED, 1u);/' 's/r.clamped != 0u ||/0 ||/' \
+        's/signs\[0\], step)/signs[1], step)/' 's/(sor2_r16(self + OBJ_DIR) \& 7u)/(sor2_r16(self + OBJ_DIR) \& 3u)/' ;;
     00E508) printf '%s\n' 's/!= 0u) count++;/== 0u) count++;/' 's/ENEMY_COUNT = 6u/ENEMY_COUNT = 5u/' ;;
     007B20) printf '%s\n' 's/(timer \& 0x3Eu)/(timer \& 0x3Fu)/' 's/(uint8_t)(timer - 1u)/(uint8_t)(timer - 2u)/' \
         's/sor2_w16(TIMER_VALUE, 0u);/sor2_w16(TIMER_VALUE, 1u);/' 's/if (!running \&\& (sor2_r8/if (running \&\& (sor2_r8/' \

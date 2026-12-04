@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-04 — M2.2b probe: `$00EFA0` lifted; seventeen timed
+
+- `$00EFA0` (an enemy's walk step; takes D3.W, calls `$00EDDC`) is lifted;
+  6 of 6 mutants rejected. `LIFT.BIN` call records now carry D3.
+- Frame 7462: 49,800 / 34,367 SH-2 cycles (11.1% / 7.7%). Frame 9595:
+  51,624 / 36,429 (11.5% / 8.1%). Both `CHECK: PASS`.
+- Full parity (seventeen routines): 2,548,928 replays, 85 of 85 mutants
+  rejected (28 min).
+
 ## 2026-12-04 — M2.2b probe: four more entries; sixteen timed
 
 - Lifted: `$00E508` (enemies in use; returns D0), `$007B20` (type-`$6C`

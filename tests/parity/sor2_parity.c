@@ -172,6 +172,13 @@ static bool call_020bdc(const replay_state_t *in, const replay_result_t *ref) {
     return true;
 }
 
+/* $00EFA0: the enemy in A2, its walking animation in D3.W; returns what
+ * $00EDDC returns (D5.B, D3.B), compared as there. */
+static bool call_00efa0(const replay_state_t *in, const replay_result_t *ref) {
+    const sor2_area_t r = sor2_enemy_walk_step(in->a[2], (uint16_t)in->d[3]);
+    return r.clamped == (uint8_t)ref->end.d[5] && r.on_edge == (uint8_t)ref->end.d[3];
+}
+
 /* $00EDDC: the object in A2. Its callers test D5.B (X clamped) and D3.B
  * (an edge set X), which it returns; they are compared here. */
 static bool call_00eddc(const replay_state_t *in, const replay_result_t *ref) {
@@ -192,6 +199,7 @@ static const struct {
     {0x021DD8u, call_021dd8, "sor2_marker_sprite", 5u},
     {0x010F0Cu, call_010f0c, "sor2_move_by_speed", 2u},
     {0x00EDDCu, call_00eddc, "sor2_move_in_area", 2u},
+    {0x00EFA0u, call_00efa0, "sor2_enemy_walk_step", 2u},
     {0x0053EAu, call_0053ea, "sor2_depth_overlap", 2u},
     {0x004B18u, call_004b18, "sor2_find_touching", 2u},
     {0x0052B4u, call_0052b4, "sor2_find_grab", 2u},

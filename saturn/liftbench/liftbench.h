@@ -52,6 +52,7 @@ enum {
     LB_C_REF_CYCLES,   /* 68000 instruction cycles, entry to return (refresh delays excluded) */
     LB_C_CHECKSUM,     /* work RAM after the lifted routine */
     LB_C_RESULT,       /* the values it returns (lb_result_t) */
+    LB_C_D3,           /* D3 at entry (the one data register an entry reads) */
     LB_CALL_WORDS = 16,
 };
 
@@ -78,18 +79,24 @@ static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], 
     case 0x00F234u:
     case 0x00F342u:
         return lb_target((sr & 1u) == 0u, a[0], (uint16_t)d[0], (uint16_t)d[2], (uint16_t)d[3], d[1]);
-    case 0x00EDDCu: return (d[5] & 0xFFu) << 8 | (d[3] & 0xFFu);
+    case 0x00EDDCu:
+    case 0x00EFA0u: return (d[5] & 0xFFu) << 8 | (d[3] & 0xFFu);
     default: return 0u;
     }
 }
 
 /* Run the lifted routine for the 68000 entry `pc` with the entry address
- * registers `a`, as its 68000 callers pass them (tests/parity/sor2_parity.c's
- * adapters), and set *result. False, having run nothing, for an entry not
- * lifted. */
-static inline bool lift_call(uint32_t pc, const uint32_t a[8], lb_result_t *result) {
+ * registers `a` and D3 `d3`, as its 68000 callers pass them
+ * (tests/parity/sor2_parity.c's adapters), and set *result. False, having
+ * run nothing, for an entry not lifted. */
+static inline bool lift_call(uint32_t pc, const uint32_t a[8], uint32_t d3, lb_result_t *result) {
     *result = 0u;
     switch (pc & 0x00FFFFFFu) {
+    case 0x00EFA0u: {
+        const sor2_area_t r = sor2_enemy_walk_step(a[2], (uint16_t)d3);
+        *result = (uint32_t)r.clamped << 8 | r.on_edge;
+        return true;
+    }
     case 0x00EDDCu: {
         const sor2_area_t r = sor2_move_in_area(a[2]);
         *result = (uint32_t)r.clamped << 8 | r.on_edge;
