@@ -1584,3 +1584,19 @@ Gate open, two decisions: the DAC samples need 280,526 B against a
 loop only after 4.5–15 minutes and two not within 33 (D-098); 23 streams
 take 189.8 MiB. Object frames share tiles (4.6% of frames), which does not
 change the packs. [Record](research/m2.1b-sor2-packer.md).
+
+## 2026-12-03 M2.1b revision: SFX bank grows to 352 KiB
+
+Colin chose decision 1. The Streamed BGM buffers moved from
+`0x48000`–`0x5FFFF` to `0x60000`–`0x77FFF` (loop head, then FIFO), and the
+SFX bank now spans `0x08000`–`0x5FFFF`. Only the layout constants, the
+generated 68EC000 program's five address immediates and `sfx_pak`'s limit
+changed. The packer now passes every budget (SFX 280,526 / 360,448 B). In
+Mednafen with both carts, the M0.3 audio flow passes 33/33 with the real
+`SFX.PAK`: the bank CRC equals the pack's, the wraps and rejoins are
+seamless, and the toggle handshakes. The packs flow passes with the bank
+equal. The head-overrun negative still changes the 64 guarded bytes at the
+moved FIFO, and the M0.2 switch flow passes. The fit-window residual moved
+from −56.4 to −53.6 dB (still a pass; cause not established). The gate
+stays open on the music loop rule alone.
+[Record](research/m2.1b-sor2-packer.md#revision-sfx-bank-2026-12-03).

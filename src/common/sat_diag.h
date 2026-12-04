@@ -90,7 +90,7 @@ typedef struct {
     uint32_t audio_bank_bytes;
     uint32_t audio_bgm_plays;
     uint32_t audio_bgm_fails;
-    uint32_t audio_guard_changed; /* bytes of 0x50000-0x5003F changed by loop-head loads (sum) */
+    uint32_t audio_guard_changed; /* bytes of the FIFO's first 64 (0x68000-0x6803F) changed by loop-head loads (sum) */
     uint32_t audio_wraps;         /* loop ends reached, last play */
     uint32_t audio_rejoins;
     uint32_t audio_wraps_total;

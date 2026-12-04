@@ -346,7 +346,7 @@ def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir
          + (f", file {pak_crc:08x}" if pak_crc is not None else "")),
         ("stream started at boot and after the toggle", (d["audio_bgm_plays"], d["audio_bgm_fails"]) == (2, 0),
          f"plays {d['audio_bgm_plays']}, fails {d['audio_bgm_fails']}"),
-        ("loop-head loads left 0x50000-0x5003F unchanged", d["audio_guard_changed"] == 0,
+        ("loop-head loads left the FIFO's first 64 bytes (0x68000-0x6803F) unchanged", d["audio_guard_changed"] == 0,
          f"{d['audio_guard_changed']} bytes changed"),
         ("three wraps before the toggle, one after", d["audio_wraps_before_toggle"] >= 3 and d["audio_wraps"] >= 1,
          f"before {d['audio_wraps_before_toggle']}, after {d['audio_wraps']}, total {d['audio_wraps_total']}"),
@@ -421,6 +421,16 @@ def check_packs(d: dict[str, int], cart: str, build: Path | None = None) -> list
             if e["region"] == "PAK_STAGE":
                 used = (0 if e["first"] else used) + -(-len(blob) // 2048) * 2048
                 window = max(window, used)
+        sfx = cd / "SFX.PAK"
+        if sfx.exists():
+            from tools.pack import sfx_pak
+
+            head, _ = sfx_pak.parse(sfx.read_bytes())
+            checks.append(("SFX bank in Sound RAM equals SFX.PAK (CRC and size)",
+                           d["audio_bank_mismatch"] == 0 and d["audio_bank_crc"] == head["data_crc"]
+                           and d["audio_bank_bytes"] == head["data_bytes"],
+                           f"bank {d['audio_bank_crc']:08x} / pak {head['data_crc']:08x}, "
+                           f"{d['audio_bank_bytes']} / {head['data_bytes']} B"))
         checks += [
             ("the list is the build's", d["pak_expected"] == len(report["load_list"]),
              f"{d['pak_expected']} / {len(report['load_list'])}"),

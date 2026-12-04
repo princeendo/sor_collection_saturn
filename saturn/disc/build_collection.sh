@@ -32,7 +32,7 @@
 #   AUDIO_BENCH=n        each game first decodes n samples flat out and
 #                        records the 68EC000's time (M0.3 decode cost)
 #   AUDIO_FAULT_HEAD=1   loop-head loads overrun into the FIFO (negative test
-#                        of the 0x50000-0x5003F guard)
+#                        of the guard on the FIFO's first 64 bytes, 0x68000-0x6803F)
 #
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).

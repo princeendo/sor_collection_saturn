@@ -1271,7 +1271,9 @@ requests `$81`–`$BE`: five local samples, then banked ones from `$060000`
 11 …), ending at the first empty entry (`$BF`). The decoded writes equal
 the C DAC model's in value and time (305,516 writes). As 8-bit PCM at each
 sample's write rate the 53 distinct samples take 280,526 B, over the
-Streamed layout's 256 KiB bank. The music uses only `$81`–`$83` (24 tracks
+Streamed layout's 256 KiB bank; the bank now spans `0x08000`–`0x5FFFF`
+(352 KiB) with the BGM buffers at `0x60000`–`0x77FFF` (Colin's decision),
+and the M0.3 audio flow passes on that layout in Mednafen. The music uses only `$81`–`$83` (24 tracks
 surveyed). [Record](../research/m2.1b-sor2-packer.md).
 
 ## D-098 — Most *SoR2* tracks repeat exactly only after minutes; object frames reuse tiles

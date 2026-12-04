@@ -18,7 +18,7 @@ Builds ``OUT/SOR2/*.PAK`` from the user's cartridges in ``local/inputs/``
 Every pack is checked against its §3.2 budget as the Saturn reads it (whole
 2,048-byte sectors): 160 KiB a player slot; per stage, the base pack,
 ``COMMON.PAK`` and the object packs of the two consecutive object-showing
-sections that take the most (three reported); 416 KiB ``CORE``; 256 KiB SFX
+sections that take the most (three reported); 416 KiB ``CORE``; 352 KiB SFX
 bank; the 4 MiB cartridge cache. A failed check is reported and the exit
 status is 1; the packs that were built stay written.
 
@@ -268,7 +268,7 @@ def build(out: Path, us_path: Path, jp_path: Path | None, layout: dict[str, Any]
     for core in ("CORE_US.PAK", "CORE_JP.PAK"):
         if core in load:
             check(f"{core} in g_core_pak", load[core], CORE_ARRAY)
-    check("SFX bank in Sound RAM 0x08000-0x47FFF", sfx_info["pcm_bytes"], sfx_pak.MAX_DATA)
+    check("SFX bank in Sound RAM 0x08000-0x5FFFF", sfx_info["pcm_bytes"], sfx_pak.MAX_DATA)
     cache = sum(v for n, v in load.items() if n.startswith(("P_", "STG", "OBJ")) or n in
                 ("COMMON.PAK", "MENU.PAK"))
     check("4 MiB cartridge cache (players, stages, COMMON, MENU, objects)", cache, CART_CACHE)

@@ -34,10 +34,10 @@ typedef struct {
 #define SAT_AUDIO_TABLE         0x06200u
 #define SAT_AUDIO_TABLE_BYTES   (89u * 64u)
 #define SAT_AUDIO_SFX_BANK      0x08000u
-#define SAT_AUDIO_SFX_BANK_END  0x48000u
-#define SAT_AUDIO_LOOP_HEAD     0x48000u
-#define SAT_AUDIO_LOOP_HEAD_END 0x50000u
-#define SAT_AUDIO_FIFO          0x50000u
+#define SAT_AUDIO_SFX_BANK_END  0x60000u /* 352 KiB (M2.1b: SoR2 needs 280,526 B) */
+#define SAT_AUDIO_LOOP_HEAD     0x60000u
+#define SAT_AUDIO_LOOP_HEAD_END 0x68000u
+#define SAT_AUDIO_FIFO          0x68000u /* to 0x77FFF; 0x78000-0x7FFFF unused */
 #define SAT_AUDIO_FIFO_BYTES    0x10000u
 
 #define SAT_AUDIO_BGM_SLOT_L    0u

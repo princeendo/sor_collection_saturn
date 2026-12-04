@@ -2,7 +2,7 @@
 
 The 68EC000 decodes a stereo 4-bit IMA ADPCM stream (`tools/pack/adp.py`)
 into two 16-bit PCM rings that SCSP slots 0 (left) and 1 (right) loop over.
-At the stream's loop end it switches to the loop head pinned at 0x48000
+At the stream's loop end it switches to the loop head pinned at 0x60000
 without waiting for the SH-2, and after the head it rejoins the input FIFO
 (which the SH-2 fills with body bytes from the rejoin point). Sound effects
 (slots 2-27) and PSG voices (28-31) are hardware slots the SH-2 keys
@@ -24,9 +24,10 @@ Sound RAM in Streamed mode (68000 addresses; SCSP registers at 0x100000):
             wrong sample a ring revolution in Mednafen (M0.3).
     0x6200  decode table: per step index 16 entries of (difference, next
             row offset), 64 bytes a row (TABLE_BYTES)
-    0x8000  SFX bank (SFX.PAK) up to 0x47FFF
-    0x48000 loop head (at most 32 KiB)
-    0x50000 input FIFO, 64 KiB, written by the SH-2
+    0x8000  SFX bank (SFX.PAK) up to 0x5FFFF (352 KiB since M2.1b)
+    0x60000 loop head (at most 32 KiB)
+    0x68000 input FIFO, 64 KiB, written by the SH-2
+    0x78000 unused to 0x7FFFF
 
 Time: timer A runs with no prescaler from 0, so its pending bit (SCIPD bit 6)
 sets every 256 samples; the program polls it at least every 128 decoded
@@ -63,9 +64,9 @@ RING_GAP = RING_R - RING_L  # a5 = a4 + RING_GAP
 TABLE = 0x6200
 TABLE_BYTES = 89 * 64
 SFX_BANK = 0x8000
-SFX_BANK_END = 0x48000
-LOOP_HEAD = 0x48000
-FIFO = 0x50000
+SFX_BANK_END = 0x60000
+LOOP_HEAD = 0x60000
+FIFO = 0x68000
 FIFO_BYTES = 0x10000
 SCSP = 0x100000
 CHUNK = 128  # samples decoded between timer polls

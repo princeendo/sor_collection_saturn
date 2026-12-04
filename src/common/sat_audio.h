@@ -7,11 +7,11 @@
  * Streamed: the 68EC000 runs scsp_drv68k (tools/audio/scsp_drv68k.py),
  * which decodes a stereo IMA ADPCM .ADP stream (tools/pack/adp.py) into the
  * PCM rings that slots 0/1 loop over, and switches to the loop head at
- * 0x48000 at each loop end with no SH-2 involvement. The SH-2 streams the
+ * 0x60000 at each loop end with no SH-2 involvement. The SH-2 streams the
  * body from CD without blocking a frame: the CD block plays the body's
  * sectors into its buffer, sat_audio_update moves the ready sectors into the
  * Low WRAM prefetch ring (0x002CF000, 128 KiB) and from there into the
- * Sound RAM FIFO (0x50000, 64 KiB). SFX.PAK's bank sits at 0x8000; SFX play
+ * Sound RAM FIFO (0x68000, 64 KiB). SFX.PAK's bank sits at 0x8000-0x5FFFF; SFX play
  * on slots 2-27 and PSG voices on 28-31, keyed by the SH-2.
  *
  * Synthesized: the retained ym_scsp.c layout with its sequencer
@@ -93,7 +93,7 @@ uint32_t sat_audio_bank_crc(void);
 /*
  * Start a .ADP stream (Streamed mode): loads its header and loop head, then
  * primes the FIFO. `guard_changed` receives the bytes of Sound RAM
- * 0x50000-0x5003F that changed while the loop head was copied (must be 0).
+ * 0x68000-0x6803F (the FIFO's first 64) that changed while the loop head was copied (must be 0).
  */
 bool sat_audio_bgm_play(const char *path, uint32_t *guard_changed);
 void sat_audio_bgm_stop(void);

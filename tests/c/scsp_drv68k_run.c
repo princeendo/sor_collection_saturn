@@ -47,7 +47,7 @@ enum {
     RING_L = 0x2000,
     RING_R = 0x4100,
     RING = 4096,
-    FIFO = 0x50000,
+    FIFO = 0x68000, /* SAT_AUDIO_FIFO */
     CYCLES_PER_SAMPLE = 256,
 };
 

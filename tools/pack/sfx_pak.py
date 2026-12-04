@@ -8,7 +8,7 @@ Effects that play the same PCM share one copy:
     python -m tools.pack.sfx_pak info FILE.PAK
 
 Layout (big-endian): "SFXP", u16 version 1, u16 count, u32 data_offset
-(2,048-aligned), u32 data_bytes (<= 256 KiB), u32 CRC-32 of the data,
+(2,048-aligned), u32 data_bytes (<= 352 KiB), u32 CRC-32 of the data,
 u32 CRC-32 of bytes 0..19 plus the entries, then 16-byte entries (u32
 offset, u32 samples, u16 SCSP pitch word, u8 flags, u8 level, u32 loop
 start), then the data. Samples are signed 8-bit PCM unless flag bit 1.
@@ -27,7 +27,7 @@ from pathlib import Path
 MAGIC = b"SFXP"
 VERSION = 1
 MAX_COUNT = 128
-MAX_DATA = 0x40000  # Sound RAM 0x08000-0x47FFF
+MAX_DATA = 0x58000  # Sound RAM 0x08000-0x5FFFF (352 KiB since M2.1b)
 FLAG_LOOP = 1
 FLAG_16BIT = 2
 SCSP_RATE = 44100
