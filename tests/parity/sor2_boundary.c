@@ -16,6 +16,11 @@
 #include "sor2_game.h"
 #include "sor2_parity_entry.h"
 
+/* Device writes, logged in the reference's format for check(). */
+static replay_write_t g_dev_log[4096];
+static uint32_t g_dev_count;
+static bool g_dev_overflow;
+
 static const uint8_t *g_rom;
 static uint32_t g_rom_size;
 static uint32_t g_entry_a7;
@@ -25,6 +30,8 @@ void sor2_parity_boundary_set(const uint8_t *rom, uint32_t rom_size, uint32_t en
     g_rom = rom;
     g_rom_size = rom_size;
     g_entry_a7 = entry_a7;
+    g_dev_count = 0u;
+    g_dev_overflow = false;
 }
 
 unsigned long sor2_parity_boundary_failures(void) { return g_boundary_failures; }
@@ -33,7 +40,8 @@ unsigned long sor2_parity_boundary_failures(void) { return g_boundary_failures; 
  * at the reference's entry A7, not as a nested call. */
 void sor2_parity_boundary_at(uint32_t driver_a7) { g_entry_a7 = driver_a7 + 4u; }
 
-/* The 68000 routine at `pc` with D0 = d0, on g_wram. */
+/* The 68000 routine at `pc` with D0 = d0, on g_wram; its device writes
+ * are logged as the caller's. */
 static void run68k(uint32_t pc, uint32_t d0) {
     static replay_state_t st;
     static replay_result_t res;
@@ -47,11 +55,35 @@ static void run68k(uint32_t pc, uint32_t d0) {
      * routine's own JSR pushed it; replay_reference stops on the return. */
     memset(&res, 0, sizeof res);
     replay_reference(g_rom, g_rom_size, &st, 1000000u, &res);
-    if (!res.supported || res.write_count != 0u) {
+    if (!res.supported || res.read_count != 0u) {
         g_boundary_failures++;
         return;
     }
     memcpy(g_wram, res.end.wram, sizeof res.end.wram);
+    /* The driver's own device writes are part of the caller's. */
+    for (uint32_t i = 0; i < res.write_count; i++) {
+        sor2_dev_write(res.writes[i].addr, res.writes[i].value, res.writes[i].size);
+    }
 }
 
 void sor2_sound_request(uint16_t request) { run68k(0x040008u, request); }
+
+
+void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
+    if (g_dev_count == sizeof g_dev_log / sizeof g_dev_log[0]) {
+        g_dev_overflow = true;
+        return;
+    }
+    g_dev_log[g_dev_count++] = (replay_write_t){ addr & 0x00FFFFFFu, value, size, 0u };
+}
+
+bool sor2_parity_dev_matches(const replay_result_t *ref) {
+    if (g_dev_overflow || ref->read_count != 0u || ref->write_count != g_dev_count) return false;
+    for (uint32_t i = 0; i < g_dev_count; i++) {
+        const replay_write_t *x = &ref->writes[i], *y = &g_dev_log[i];
+        if (x->addr != y->addr || x->value != y->value || x->size != y->size || x->read != y->read) {
+            return false;
+        }
+    }
+    return true;
+}

@@ -97,6 +97,15 @@ void sor2_sound_request(uint16_t request) {
     g_sound_requests++;
 }
 
+/* Device writes (sor2_game.h): counted only; the bench draws nothing. */
+static uint32_t g_dev_writes;
+void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
+    (void)addr;
+    (void)value;
+    (void)size;
+    g_dev_writes++;
+}
+
 /* A read no pack holds: counted (the self-check fails); the caller gets
  * readable bytes (the pack buffer) so that the run ends. */
 const uint8_t *sor2_fault(uint32_t addr, uint32_t len) {

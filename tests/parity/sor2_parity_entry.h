@@ -35,6 +35,8 @@ void sor2_parity_register(uint32_t entry, sor2_adapter_fn fn, const char *name, 
 void sor2_parity_boundary_set(const uint8_t *rom, uint32_t rom_size, uint32_t entry_a7);
 unsigned long sor2_parity_boundary_failures(void);
 void sor2_parity_boundary_at(uint32_t driver_a7);
+/* The candidate's device writes (sor2_dev_write) equal the reference's. */
+bool sor2_parity_dev_matches(const replay_result_t *ref);
 
 #define SOR2_PARITY_ENTRY(entry, fn, name, obj_reg)                                  \
     __attribute__((constructor)) static void sor2_parity_entry_register(void) {      \

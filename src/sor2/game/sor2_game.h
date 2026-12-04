@@ -113,6 +113,19 @@ sat_spak_result_t sor2_open_core(const void *blob, uint32_t size);
  */
 void sor2_sound_request(uint16_t request);
 
+/*
+ * A write to a device port, as the original makes it: the VDP's data port
+ * $C00000 and control port $C00004 (HUD text, score and bars), with the
+ * original's size (1, 2 or 4) and in its order. Host parity logs them and
+ * compares the log with the reference's bus writes; the Saturn build turns
+ * them into VDP2 updates (the renderer subset). Z80 and I/O ports stay
+ * outside lifted code.
+ */
+void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size);
+static inline void sor2_vdp_data(uint16_t v) { sor2_dev_write(0xC00000u, v, 2u); }
+static inline void sor2_vdp_ctrl(uint16_t v) { sor2_dev_write(0xC00004u, v, 2u); }
+static inline void sor2_vdp_ctrl32(uint32_t v) { sor2_dev_write(0xC00004u, v, 4u); }
+
 /* --- lifted routines --- */
 
 /* $020D0E: append one object's sprites to the sprite buffer at $FFEC80. */

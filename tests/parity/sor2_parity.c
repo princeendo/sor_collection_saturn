@@ -134,13 +134,14 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
             ndiff++;
         }
     }
-    if (ndiff == 0u && result_ok && ref.write_count == 0u && g_faults == 0u) {
+    const bool dev_ok = sor2_parity_dev_matches(&ref);
+    if (ndiff == 0u && result_ok && dev_ok && g_faults == 0u) {
         passed++;
         return;
     }
     wram_diff += ndiff != 0u;
     result_diff += !result_ok;
-    device += ref.write_count != 0u;
+    device += !dev_ok;
     faults += g_faults != 0u;
     if (shown++ < 5u) {
         printf("capture %lu delta %ld %s frame %u: ", capture, delta, name, in->frame);
@@ -149,7 +150,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
                    (unsigned)first, ref.end.wram[first], g_wram[first]);
         }
         if (!result_ok) printf("returned value differs from the reference's register; ");
-        if (ref.write_count != 0u) printf("reference wrote %u device bytes; ", ref.write_count);
+        if (!dev_ok) printf("device writes differ (reference %u); ", ref.write_count);
         if (g_faults != 0u) printf("%lu reads outside CORE_US.PAK, first $%06X; ", g_faults,
                                    (unsigned)g_fault_addr);
         printf("\n");
