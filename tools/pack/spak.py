@@ -37,8 +37,9 @@ VERSION = 1
 HEADER = 32
 ENTRY = 16
 KIND_CORE, KIND_PLAYER, KIND_STAGE, KIND_COMMON, KIND_OBJECT, KIND_MENU = 1, 2, 3, 4, 5, 6
+KIND_ENDING = 7  # the ending's LZ streams (M2.2a follow-up, Colin's decision)
 KINDS = {KIND_CORE: "core", KIND_PLAYER: "player", KIND_STAGE: "stage", KIND_COMMON: "common",
-         KIND_OBJECT: "object", KIND_MENU: "menu"}
+         KIND_OBJECT: "object", KIND_MENU: "menu", KIND_ENDING: "ending"}
 
 
 @dataclass(frozen=True)

@@ -463,5 +463,265 @@
   "sor2_manifest.json": "3284fec571bf7c127b41ae93cf85ff4f1eb16b678a57a91f6de0e6a1925d9882",
   "CORE_US.PAK": "9e24cd45778f302a6fd56f3d18c561944b3a92d3e77ccf82792a00eb536e1e91"
  },
- "batches_md": "| Batch | Routines | Instructions | Found by |\n| --- | ---: | ---: | --- |\n| 1. boot, logos, title and attract | 301 | 3,604 | call 90, data-pointer 157, pointer 13, record-pointer 39, vector 2 |\n| 2. menus and select | 79 | 966 | call 10, data-pointer 58, pointer 2, record-pointer 9 |\n| 3. stage 1 | 661 | 9,558 | after-return 1, call 131, data-pointer 437, pointer 5, record-pointer 87 |\n| 4. stage 2 | 108 | 2,385 | call 26, data-pointer 71, record-pointer 11 |\n| 5. stage 3 | 145 | 2,238 | after-return 1, call 15, data-pointer 106, pointer 1, record-pointer 22 |\n| 6. stage 4 | 53 | 1,342 | call 11, data-pointer 36, record-pointer 6 |\n| 7. stage 5 | 108 | 1,510 | after-return 8, call 10, data-pointer 80, pointer 2, record-pointer 8 |\n| 8. stage 6 | 12 | 77 | call 2, data-pointer 7, record-pointer 3 |\n| 9. stage 7 | 53 | 845 | call 11, data-pointer 35, record-pointer 7 |\n| 10. stage 8 | 76 | 1,735 | call 11, data-pointer 50, record-pointer 15 |\n| 11. ending | 8 | 117 | call 3, data-pointer 5 |\n| 12. two-player only | 59 | 407 | call 10, data-pointer 41, record-pointer 8 |\n| 13. duel | 34 | 377 | call 5, data-pointer 17, pointer 2, record-pointer 10 |\n| 14. continue, game over and attract | 17 | 201 | call 7, data-pointer 9, record-pointer 1 |\n| 15. sound driver (68000) | 120 | 2,530 | after-return 9, call 71, data-pointer 22, record-pointer 18 |\n| 16. static only (after-return) | 31 | 273 | after-return 31 |\n| 17. static only (call) | 23 | 416 | call 23 |\n| 18. static only (data-pointer) | 161 | 1,574 | data-pointer 161 |\n| 19. static only (pointer) | 10 | 155 | pointer 10 |\n| 20. static only (record-pointer) | 169 | 67 | record-pointer 169 |\n| 21. static only (vector) | 4 | 4 | vector 4 |\n"
+ "batches_md": "| Batch | Routines | Instructions | Found by |\n| --- | ---: | ---: | --- |\n| 1. boot, logos, title and attract | 301 | 3,604 | call 90, data-pointer 157, pointer 13, record-pointer 39, vector 2 |\n| 2. menus and select | 79 | 966 | call 10, data-pointer 58, pointer 2, record-pointer 9 |\n| 3. stage 1 | 661 | 9,558 | after-return 1, call 131, data-pointer 437, pointer 5, record-pointer 87 |\n| 4. stage 2 | 108 | 2,385 | call 26, data-pointer 71, record-pointer 11 |\n| 5. stage 3 | 145 | 2,238 | after-return 1, call 15, data-pointer 106, pointer 1, record-pointer 22 |\n| 6. stage 4 | 53 | 1,342 | call 11, data-pointer 36, record-pointer 6 |\n| 7. stage 5 | 108 | 1,510 | after-return 8, call 10, data-pointer 80, pointer 2, record-pointer 8 |\n| 8. stage 6 | 12 | 77 | call 2, data-pointer 7, record-pointer 3 |\n| 9. stage 7 | 53 | 845 | call 11, data-pointer 35, record-pointer 7 |\n| 10. stage 8 | 76 | 1,735 | call 11, data-pointer 50, record-pointer 15 |\n| 11. ending | 8 | 117 | call 3, data-pointer 5 |\n| 12. two-player only | 59 | 407 | call 10, data-pointer 41, record-pointer 8 |\n| 13. duel | 34 | 377 | call 5, data-pointer 17, pointer 2, record-pointer 10 |\n| 14. continue, game over and attract | 17 | 201 | call 7, data-pointer 9, record-pointer 1 |\n| 15. sound driver (68000) | 120 | 2,530 | after-return 9, call 71, data-pointer 22, record-pointer 18 |\n| 16. static only (after-return) | 31 | 273 | after-return 31 |\n| 17. static only (call) | 23 | 416 | call 23 |\n| 18. static only (data-pointer) | 161 | 1,574 | data-pointer 161 |\n| 19. static only (pointer) | 10 | 155 | pointer 10 |\n| 20. static only (record-pointer) | 169 | 67 | record-pointer 169 |\n| 21. static only (vector) | 4 | 4 | vector 4 |\n",
+ "ending_pack": {
+  "decision": "Colin, 2026-12-04: new ENDING.PAK",
+  "layout_sha256": "e3790c08b04f124a915c4cfe07ace32db64da7184d1097fd76b725a2662dcee8",
+  "files": {
+   "ENDING.PAK": {
+    "bytes": 73168,
+    "sectors_bytes": 73728,
+    "sha256": "4e479e2e97e30988b5453bff88f07a6214a37d395d04bf94287b9c581dbe9e9f"
+   },
+   "MENU.PAK": {
+    "bytes": 92064,
+    "sectors_bytes": 92160,
+    "sha256": "2581dea17da7a905a838ba019b5b60e2dbc7235b5f6e9de296dd2bdfcd22727e"
+   },
+   "CORE_US.PAK": {
+    "bytes": 340078,
+    "sectors_bytes": 342016,
+    "sha256": "eaf82875291e90176ec9c87282e254288d7804d0335763acb617709458cc508d"
+   },
+   "P_MAX.PAK": {
+    "bytes": 156816,
+    "sectors_bytes": 157696,
+    "sha256": "9d3a7a51195f98be9d46fa1a9055a3f1fe10358c58ed331ac1338a4df183eeeb"
+   },
+   "P_BLAZE.PAK": {
+    "bytes": 121888,
+    "sectors_bytes": 122880,
+    "sha256": "765d16b1dce45cee1341c32f175e1dc9674fb9cc3d65d8a24c32b81631113ed1"
+   },
+   "OBJ7.PAK": {
+    "bytes": 101248,
+    "sectors_bytes": 102400,
+    "sha256": "4237baf38df502b9d48b5f5b3777d48901f445508670be748e3b39636667986e"
+   },
+   "STG1.PAK": {
+    "bytes": 154080,
+    "sectors_bytes": 155648,
+    "sha256": "3465752ea84de488c2b9d226a3cd6e3e5d92dadb3da14766a97dc30b17544aac"
+   }
+  },
+  "checks": [
+   {
+    "check": "P_AXEL.PAK in a player slot",
+    "bytes": 126976,
+    "limit": 163840,
+    "pass": true,
+    "spare": 36864
+   },
+   {
+    "check": "P_MAX.PAK in a player slot",
+    "bytes": 157696,
+    "limit": 163840,
+    "pass": true,
+    "spare": 6144
+   },
+   {
+    "check": "P_BLAZE.PAK in a player slot",
+    "bytes": 122880,
+    "limit": 163840,
+    "pass": true,
+    "spare": 40960
+   },
+   {
+    "check": "P_SKATE.PAK in a player slot",
+    "bytes": 81920,
+    "limit": 163840,
+    "pass": true,
+    "spare": 81920
+   },
+   {
+    "check": "MENU.PAK in the stage region",
+    "bytes": 92160,
+    "limit": 520192,
+    "pass": true
+   },
+   {
+    "check": "ENDING.PAK in the stage region (after Stage 8's packs)",
+    "bytes": 73728,
+    "limit": 520192,
+    "pass": true
+   },
+   {
+    "check": "Stage 1 region (base, COMMON, two sections' objects)",
+    "bytes": 419840,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ1",
+     "OBJ2"
+    ]
+   },
+   {
+    "check": "Stage 1 with three sections' objects (reported)",
+    "bytes": 419840,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ1",
+     "OBJ2"
+    ]
+   },
+   {
+    "check": "Stage 2 region (base, COMMON, two sections' objects)",
+    "bytes": 208896,
+    "limit": 520192,
+    "pass": true,
+    "objects": []
+   },
+   {
+    "check": "Stage 2 with three sections' objects (reported)",
+    "bytes": 208896,
+    "limit": 520192,
+    "pass": null,
+    "objects": []
+   },
+   {
+    "check": "Stage 3 region (base, COMMON, two sections' objects)",
+    "bytes": 421888,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ1",
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 3 with three sections' objects (reported)",
+    "bytes": 421888,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ1",
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 4 region (base, COMMON, two sections' objects)",
+    "bytes": 321536,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ5"
+    ]
+   },
+   {
+    "check": "Stage 4 with three sections' objects (reported)",
+    "bytes": 321536,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ5"
+    ]
+   },
+   {
+    "check": "Stage 5 region (base, COMMON, two sections' objects)",
+    "bytes": 333824,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ2",
+     "OBJ4"
+    ]
+   },
+   {
+    "check": "Stage 5 with three sections' objects (reported)",
+    "bytes": 333824,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ2",
+     "OBJ4"
+    ]
+   },
+   {
+    "check": "Stage 6 region (base, COMMON, two sections' objects)",
+    "bytes": 286720,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 6 with three sections' objects (reported)",
+    "bytes": 286720,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 7 region (base, COMMON, two sections' objects)",
+    "bytes": 280576,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ1"
+    ]
+   },
+   {
+    "check": "Stage 7 with three sections' objects (reported)",
+    "bytes": 280576,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ1"
+    ]
+   },
+   {
+    "check": "Stage 8 region (base, COMMON, two sections' objects)",
+    "bytes": 415744,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ5",
+     "OBJ7"
+    ]
+   },
+   {
+    "check": "Stage 8 with three sections' objects (reported)",
+    "bytes": 509952,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ3",
+     "OBJ5",
+     "OBJ7"
+    ]
+   },
+   {
+    "check": "CORE_US.PAK in g_core_pak",
+    "bytes": 342016,
+    "limit": 425984,
+    "pass": true
+   },
+   {
+    "check": "SFX bank in Sound RAM 0x08000-0x5FFFF",
+    "bytes": 280526,
+    "limit": 360448,
+    "pass": true
+   },
+   {
+    "check": "4 MiB cartridge cache (players, stages, COMMON, MENU, ENDING, objects)",
+    "bytes": 2084864,
+    "limit": 4194304,
+    "pass": true
+   }
+  ],
+  "mednafen": {
+   "cart_none": "GATE PASS",
+   "cart_extram4": "GATE PASS",
+   "packs_loaded": "36/36",
+   "lookups": 2737,
+   "guard_bytes_changed": 0,
+   "candidate_bin_sha256": "bd487542e7c7d7dc824a5103ded733f9c6a512c9fbce0540331f4a3e002f92b3",
+   "sor2_bin_sha256": "3b7efc286a06ca9775760daef3da0df2fc13c7153cb821ad8a1cfcf36f3c0105"
+  },
+  "host_verify": "98 LZ streams, 58 DAC requests, 1,375 entries, coverage on M2.1a and M2.2a routes: all PASS"
+ }
 }

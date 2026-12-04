@@ -21,7 +21,7 @@ writes ``OUT_DIR/m22a-report.json`` and the manifest
 
 Also reported (not M2.2a gate clauses): M2.1b's pack coverage on these
 routes (every art DMA in a player or object pack, every LZ stream in a
-stage, ``COMMON`` or ``MENU`` pack, every banked DAC sample in
+stage, ``COMMON``, ``MENU`` or ``ENDING`` pack, every banked DAC sample in
 ``SFX.PAK``), the stage region and object sections against the committed
 layout (M2.1a's open question on two-player routes), and the ticks where
 the logic overran its frame (``lag_free_catchups``).
@@ -160,7 +160,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name in report_files:
         if name.startswith(("P_", "OBJ")):
             art += [(a, size) for a, _, _, size in spak.parse((sor2 / name).read_bytes()).index]
-        if name.startswith(("STG", "COMMON", "MENU")):
+        if name.startswith(("STG", "COMMON", "MENU", "ENDING")):
             lz_all |= {a for a, *_ in spak.parse((sor2 / name).read_bytes()).index}
     art.sort()
     zram = pack_sor2.zram_after_boot(args.rom, out / "pack-work")

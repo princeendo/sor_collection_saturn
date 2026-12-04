@@ -11,7 +11,7 @@
 4. Route coverage (with the census runs): every cartridge byte the routes
    read as data (not code, graphics or sound) is in ``CORE_US.PAK``'s
    index, every art block they DMA is in a player or object pack, every LZ
-   stream they unpack is in a stage, ``COMMON`` or ``MENU`` pack, and every
+   stream they unpack is in a stage, ``COMMON``, ``MENU`` or ``ENDING`` pack, and every
    banked DAC sample they play is in ``SFX.PAK``'s requests.
 
     ./invenv.sh python -m tools.pack.verify_sor2_packs PACK_OUT [--census DIR]
@@ -55,7 +55,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     # 1. LZ against the 68000 routine.
     lz_ref = build_tool(args.work, "lz_ref", ["lz_ref.c", "m68k.c"])
     streams = sorted({(int(s, 16), int(d, 16)) for st in layout["stages"] for s, d in st["lz"]}
-                     | {(int(s, 16), int(d, 16)) for s, d in layout["common_lz"] + layout["menu_lz"]})
+                     | {(int(s, 16), int(d, 16)) for s, d in
+                        layout["common_lz"] + layout["menu_lz"] + layout.get("ending_lz", [])})
     out = subprocess.run([str(lz_ref), str(rom_path)], input="".join(f"{s:X} {d:X}\n" for s, d in streams),
                          capture_output=True, text=True, check=True).stdout.split("\n")
     bad = []
@@ -104,7 +105,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             entries += 1
             data = pak.data[off:off + size]
             if a in unpacked and unpacked[a][1] == rom_bytes and pak.kind in (
-                    spak.KIND_STAGE, spak.KIND_COMMON, spak.KIND_MENU):
+                    spak.KIND_STAGE, spak.KIND_COMMON, spak.KIND_MENU, spak.KIND_ENDING):
                 ok = data == unpacked[a][0]
             else:
                 ok = rom_bytes == size and data == rom[a:a + size]
@@ -145,7 +146,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         art_ranges = sorted(art.items())
         lz_all = set()
         for name in report["files"]:
-            if name.startswith(("STG", "COMMON", "MENU")):
+            if name.startswith(("STG", "COMMON", "MENU", "ENDING")):
                 lz_all |= {a for a, *_ in spak.parse((sor2 / name).read_bytes()).index}
         dma_missing, lz_missing, dac_missing = set(), set(), set()
         sfx_sources = {p.rom for p in plays if p.rom is not None}
@@ -175,7 +176,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         results += [
             ("coverage: every art block the routes DMA is in a player or object pack", not dma_missing,
              f"missing {sorted(f'${a:06X}' for a in dma_missing)[:5]}" if dma_missing else ""),
-            ("coverage: every LZ stream the routes unpack is in a stage, COMMON or MENU pack", not lz_missing,
+            ("coverage: every LZ stream the routes unpack is in a stage, COMMON, MENU or ENDING pack",
+             not lz_missing,
              f"missing {sorted(f'${a:06X}' for a in lz_missing)[:5]}" if lz_missing else ""),
             ("coverage: every banked DAC sample the routes play is an SFX.PAK request", not dac_missing,
              f"missing {sorted(f'${a:06X}' for a in dac_missing)[:5]}" if dac_missing else ""),

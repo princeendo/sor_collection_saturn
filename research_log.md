@@ -1,5 +1,19 @@
 # Research Log
 
+## 2026-12-04 — `ENDING.PAK` (Colin's decision after M2.2a)
+
+The ending's 13 LZ streams now go to a new `ENDING.PAK` (stage region,
+after Stage 8). `sor2_census.py` marks context-9 streams as the ending only
+after a run has played Stage 8 (Duel also sets the stage word past 8), and
+keeps each art block's longest DMA (a shorter partial DMA from a new run
+could otherwise shrink a block). `sor2_layout.json` was regenerated from the
+M2.1a census runs plus the twelve M2.2a routes: `MENU.PAK` 90 KiB,
+`ENDING.PAK` 72 KiB, `CORE_US.PAK` 334 KiB (was 396 KiB: more bytes known
+as code). The verifier first failed because its LZ check listed no ending
+streams; with them, all 98 streams match the game's routine. Every budget
+and coverage check passes on both route sets; Mednafen (quiet, muted) loads
+all 36 packs on both carts. [Record](research/m2.2a-sor2-enumeration.md#ending-pack-2026-12-04).
+
 ## 2026-12-04 — M2.2a: *SoR2* enumeration and parity harness (gate passes)
 
 Host tier. [Record](research/m2.2a-sor2-enumeration.md),

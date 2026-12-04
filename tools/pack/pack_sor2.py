@@ -8,7 +8,8 @@ Builds ``OUT/SOR2/*.PAK`` from the user's cartridges in ``local/inputs/``
 - ``OBJ1..7.PAK``: the seven ``$AA00`` object art sets, the same way;
 - ``STG1..8.PAK``: each stage's LZ streams, unpacked (``sor2_lz.py``);
   ``COMMON.PAK`` the streams three or more stages load, ``MENU.PAK`` the
-  streams the menus load;
+  streams the menus load, ``ENDING.PAK`` the streams the ending loads after
+  Stage 8 (into the stage region, Stage 8's packs freed);
 - ``CORE_US.PAK``: the cartridge's data ranges (``sor2_layout.py``), raw;
   ``CORE_JP.PAK`` the same ranges in the JP/EU cartridge through an address
   map (Unverified: no code reads it yet);
@@ -218,6 +219,8 @@ def build(out: Path, us_path: Path, jp_path: Path | None, layout: dict[str, Any]
         files[f"STG{st['stage']}.PAK"] = lz_pack(us, st["lz"], spak.KIND_STAGE, **kw)
     files["COMMON.PAK"] = lz_pack(us, layout["common_lz"], spak.KIND_COMMON, **kw)
     files["MENU.PAK"] = lz_pack(us, layout["menu_lz"], spak.KIND_MENU, **kw)
+    if layout.get("ending_lz"):
+        files["ENDING.PAK"] = lz_pack(us, layout["ending_lz"], spak.KIND_ENDING, **kw)
     ranges = core_ranges(layout)
     files["CORE_US.PAK"] = core_pack(us, ranges, ED_US, **kw)
     jp_info = None
@@ -247,6 +250,8 @@ def build(out: Path, us_path: Path, jp_path: Path | None, layout: dict[str, Any]
         check(f"P_{name}.PAK in a player slot", load[f"P_{name}.PAK"], PLAYER_SLOT,
               spare=PLAYER_SLOT - load[f"P_{name}.PAK"])
     check("MENU.PAK in the stage region", load["MENU.PAK"], STAGE_REGION)
+    if "ENDING.PAK" in load:
+        check("ENDING.PAK in the stage region (after Stage 8's packs)", load["ENDING.PAK"], STAGE_REGION)
     for st in layout["stages"]:
         base = load[f"STG{st['stage']}.PAK"] + load["COMMON.PAK"]
         secs = sorted(int(k) for k in st["sections"])
@@ -270,8 +275,8 @@ def build(out: Path, us_path: Path, jp_path: Path | None, layout: dict[str, Any]
             check(f"{core} in g_core_pak", load[core], CORE_ARRAY)
     check("SFX bank in Sound RAM 0x08000-0x5FFFF", sfx_info["pcm_bytes"], sfx_pak.MAX_DATA)
     cache = sum(v for n, v in load.items() if n.startswith(("P_", "STG", "OBJ")) or n in
-                ("COMMON.PAK", "MENU.PAK"))
-    check("4 MiB cartridge cache (players, stages, COMMON, MENU, objects)", cache, CART_CACHE)
+                ("COMMON.PAK", "MENU.PAK", "ENDING.PAK"))
+    check("4 MiB cartridge cache (players, stages, COMMON, MENU, ENDING, objects)", cache, CART_CACHE)
 
     # What the stub SOR2.BIN loads (PAK_CHECK=1): each region as the game fills it.
     load_list: list[tuple[str, str, bool]] = []
@@ -284,6 +289,8 @@ def build(out: Path, us_path: Path, jp_path: Path | None, layout: dict[str, Any]
             load_list.append((f"STG{n}.PAK", "PAK_STAGE", True))
             load_list.append(("COMMON.PAK", "PAK_STAGE", False))
             load_list += [(f"{o}.PAK", "PAK_STAGE", False) for o in c["objects"]]
+    if "ENDING.PAK" in files:
+        load_list.append(("ENDING.PAK", "PAK_STAGE", True))
     load_list += [(n, "PAK_CORE", True) for n in ("CORE_US.PAK", "CORE_JP.PAK") if n in files]
 
     return {

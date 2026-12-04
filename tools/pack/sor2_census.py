@@ -426,7 +426,9 @@ def census(
     for run in runs:
         for e in run.events:
             if e.kind == "dma" and e.fields[3] in (PLAYER_ART_VRAM, OBJECT_ART_VRAM):
-                observed[e.fields[0]] = e.fields[1]
+                # The longest DMA of a block is its length (M2.2a: with more runs a
+                # shorter, partial DMA of the same block must not shrink it).
+                observed[e.fields[0]] = max(observed.get(e.fields[0], 0), e.fields[1])
     lengths = art_lengths(tables, observed)
 
     def table_of(source: int) -> ArtTable | None:
@@ -479,15 +481,22 @@ def census(
     # LZ streams by stage (after each run's menus), and the resident ones.
     lz_by_stage: dict[int, dict[int, tuple[int, int, int]]] = defaultdict(dict)
     menu_lz: dict[int, tuple[int, int, int]] = {}
+    ending_lz: dict[int, tuple[int, int, int]] = {}
     lz_inputs = []
     for run in runs:
         start = menu_end(run.events)
+        # The ending: past Stage 8 (context 9) after the run has played Stage 8.
+        # Duel also sets the stage word past 8 but never plays Stage 8.
+        stage8 = [e.frame for e in run.events if e.ctx == 8]
+        ending_from = max(stage8) if stage8 else None
         for e in run.events:
             if e.kind != "lz":
                 continue
             src, packed, dst, unpacked = e.fields
             lz_inputs.append((src, packed))
-            if e.frame < start or e.ctx not in STAGES:
+            if ending_from is not None and e.ctx == 9 and e.frame > ending_from:
+                ending_lz[src] = (packed, unpacked, dst)
+            elif e.frame < start or e.ctx not in STAGES:
                 menu_lz[src] = (packed, unpacked, dst)
             else:
                 lz_by_stage[e.ctx][src] = (packed, unpacked, dst)
@@ -625,6 +634,7 @@ def census(
             stages=stages,
             common_streams=common_streams,
             menu_lz=menu_lz,
+            ending_lz=ending_lz,
             core_sets={
                 "high": core_high_set,
                 "sound_sequence": snd_data,

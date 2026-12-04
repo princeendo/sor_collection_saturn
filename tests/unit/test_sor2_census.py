@@ -188,3 +188,27 @@ def test_census_script_refuses_another_cartridge(tmp_path: Path) -> None:
     )
     assert done.returncode == 1
     assert "expected 4a314edb" in done.stderr
+
+
+def test_ending_streams_follow_stage_8_only(tmp_path: Path) -> None:
+    """Context 9 after a run has played Stage 8 is the ending (ENDING.PAK);
+    context 9 in a run that never played Stage 8 (Duel) stays with the menus."""
+    size = 0x40000
+    rom = bytearray(b"\x5a" * size)
+    for i in range(4):
+        rom[0x30000 + 12 * i : 0x30006 + 12 * i] = regs(0x10000 + 0x200 * i)
+    planes = [bytes(size) for _ in range(sc.CONTEXTS)]
+    full = write_run(tmp_path / "full", planes, [
+        "lz 2000 1 003000 1024 FFA900 4096 0",
+        "dma 2100 8 010000 512 21 3000 0",
+        "lz 2200 9 004000 1024 FFA900 6848 0",
+        "sat-total 1 frames 16 cells 16 tiles 0 shared",
+    ])
+    duel = write_run(tmp_path / "duel", planes, [
+        "lz 2000 9 005000 1024 FFA900 2048 0",
+        "sat-total 1 frames 16 cells 16 tiles 0 shared",
+    ])
+    detail: dict = {}
+    sc.census(bytes(rom), [full, duel], player_tables={0x30000: "TEST"}, detail=detail)
+    assert set(detail["ending_lz"]) == {0x4000}
+    assert 0x5000 in detail["menu_lz"] and 0x4000 not in detail["menu_lz"]
