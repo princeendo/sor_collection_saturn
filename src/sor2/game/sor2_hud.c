@@ -36,3 +36,20 @@ void sor2_draw_score(uint32_t self) {
         sor2_vdp_data((uint16_t)(tile + sor2_r16(FONT_BASE)));
     }
 }
+
+/*
+ * @routine $001AFC
+ *
+ * Write the zero-terminated string at `str` (A0) to the VDP port `port`
+ * (A1; $C00000 at every call site): each byte plus the tile base at
+ * $FFFC12 as one word. Its callers ($00B7BE, $00FD18 and others, and the
+ * routines that end with a JMP here) read only A1 afterwards, which it
+ * does not change; the end of the string it leaves in A0 is not returned.
+ */
+void sor2_draw_text(uint32_t str, uint32_t port) {
+    for (;;) {
+        const uint8_t c = *sor2_data(str++, 1u);
+        if (c == 0u) return;
+        sor2_dev_write(port, (uint16_t)(c + sor2_r16(FONT_BASE)), 2u);
+    }
+}

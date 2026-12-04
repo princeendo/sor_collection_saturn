@@ -186,5 +186,7 @@ bool sor2_depth_within(uint16_t d, uint16_t half_a, uint16_t half_b);
 void sor2_knock_off_linked(uint32_t self);
 /* $001B3C: redraw a player's score when its +$99 is set. */
 void sor2_draw_score(uint32_t self);
+/* $001AFC: write a zero-terminated string to a VDP port. */
+void sor2_draw_text(uint32_t str, uint32_t port);
 
 #endif
