@@ -118,6 +118,16 @@ const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed);
 /* --- platform boundary: provided by the build, not lifted --- */
 
 /*
+ * The wait for the next frame inside $001A18 (from $001A4E): the original
+ * has set $FFFC10 = 3 and $FFFC4B = 0 and polls, interrupts on, until the
+ * VBlank handler clears $FFFC10. The Saturn build returns once its VBlank
+ * work for the frame is done. Host parity cannot replay a VBlank: a replay
+ * that reaches this ends there, on both sides, and is compared up to it
+ * (tests/parity/sor2_boundary.c).
+ */
+void sor2_wait_vblank(void);
+
+/*
  * $040008, the 68000 sound driver's request entry (D0.W, every other
  * register kept). Host parity runs the cartridge's driver for it
  * (tests/parity/sor2_boundary.c), so work RAM matches the reference; the
@@ -268,5 +278,8 @@ bool sor2_hold_reaction(uint32_t self);
 bool sor2_pick_up(uint32_t self);
 /* $00BD06: the player standing or walking, with its buttons (D7.W). */
 void sor2_player_walk(uint32_t self, uint16_t buttons);
+
+/* $001A18: wait for frames + 1 frames (object pass, sprite queue end, VBlank). */
+void sor2_wait_frames(uint16_t frames);
 
 #endif

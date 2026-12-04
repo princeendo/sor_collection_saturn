@@ -55,6 +55,11 @@ extern bool replay_device_reads;
 /* Seeds the synthetic device read values (the native candidates set it to
  * the capture number before each capture's two runs). */
 extern uint32_t replay_read_seed;
+/* Nonzero: replay_reference also ends, supported, when PC reaches it
+ * (a platform boundary the replay cannot pass, such as SoR2's wait for
+ * VBlank at $001A4E), and sets replay_stopped. */
+extern uint32_t replay_stop_pc;
+extern bool replay_stopped;
 /* Run from `in` until the routine returns to its caller (PC == the return
  * address on the entry stack and A7 == entry A7 + 4) or `max_insns` pass. */
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,

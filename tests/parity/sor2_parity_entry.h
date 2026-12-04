@@ -19,6 +19,7 @@
  * A worker adding an entry touches only its own spec file, its lifted
  * source and the prototype in sor2_game.h.
  */
+#include <setjmp.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -37,6 +38,12 @@ unsigned long sor2_parity_boundary_failures(void);
 void sor2_parity_boundary_at(uint32_t driver_a7);
 /* The candidate's device writes (sor2_dev_write) equal the reference's. */
 bool sor2_parity_dev_matches(const replay_result_t *ref);
+/* The frame wait (sor2_wait_vblank): check() arms it around the adapter;
+ * the candidate's call jumps back there, as the reference stops at
+ * SOR2_VBLANK_WAIT_PC. Disarmed, a call counts as a boundary failure. */
+#define SOR2_VBLANK_WAIT_PC 0x001A4Eu
+extern jmp_buf g_sor2_vblank_jmp;
+extern bool g_sor2_vblank_armed;
 
 #define SOR2_PARITY_ENTRY(entry, fn, name, obj_reg)                                  \
     __attribute__((constructor)) static void sor2_parity_entry_register(void) {      \

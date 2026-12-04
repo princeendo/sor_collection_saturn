@@ -26,6 +26,18 @@ static uint32_t g_rom_size;
 static uint32_t g_entry_a7;
 static unsigned long g_boundary_failures;
 
+jmp_buf g_sor2_vblank_jmp;
+bool g_sor2_vblank_armed;
+
+void sor2_wait_vblank(void) {
+    if (!g_sor2_vblank_armed) {
+        g_boundary_failures++;
+        return;
+    }
+    g_sor2_vblank_armed = false;
+    longjmp(g_sor2_vblank_jmp, 1);
+}
+
 void sor2_parity_boundary_set(const uint8_t *rom, uint32_t rom_size, uint32_t entry_a7) {
     g_rom = rom;
     g_rom_size = rom_size;

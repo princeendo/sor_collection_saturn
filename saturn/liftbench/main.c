@@ -97,6 +97,10 @@ void sor2_sound_request(uint16_t request) {
     g_sound_requests++;
 }
 
+/* The frame wait (sor2_game.h): counted only; the bench does not wait. */
+static uint32_t g_vblank_waits;
+void sor2_wait_vblank(void) { g_vblank_waits++; }
+
 /* Device writes (sor2_game.h): counted only; the bench draws nothing. */
 static uint32_t g_dev_writes;
 void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) {

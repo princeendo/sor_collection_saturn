@@ -172,9 +172,13 @@ static void replay_mark_slot(replay_result_t *out, uint32_t at) {
     }
 }
 
+uint32_t replay_stop_pc;
+bool replay_stopped;
+
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
                       uint32_t max_insns, replay_result_t *out) {
     static m68k_t cpu;
+    replay_stopped = false;
     replay_bus_t bus;
     replay_begin(&cpu, &bus, rom, rom_size, in, out);
     if (!replay_in_wram(in->a[7])) {
@@ -198,6 +202,11 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
         }
         if ((cpu.pc & 0x00FFFFFFu) == ret && cpu.a[7] == sp) {
             out->supported = true;
+            break;
+        }
+        if (replay_stop_pc != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc) {
+            out->supported = true;
+            replay_stopped = true;
             break;
         }
     }

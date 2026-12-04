@@ -112,6 +112,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
         return;
     }
     memset(&ref, 0, sizeof ref);
+    replay_stop_pc = SOR2_VBLANK_WAIT_PC;
     replay_reference(rom, (uint32_t)rom_size, in, 1000000u, &ref);
     if (!ref.supported) {
         unsupported++;
@@ -121,7 +122,18 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     g_faults = 0u;
     sor2_parity_boundary_set(rom, (uint32_t)rom_size, in->a[7]);
     const unsigned long boundary_before = sor2_parity_boundary_failures();
-    bool result_ok = fn(in, &ref);
+    /* A wait for VBlank ends both runs: the reference stopped at the poll,
+     * and the candidate's sor2_wait_vblank jumps back here. Registers are
+     * not compared then (the routine has not returned). */
+    const bool ref_waited = replay_stopped;
+    bool result_ok;
+    g_sor2_vblank_armed = true;
+    if (setjmp(g_sor2_vblank_jmp) == 0) {
+        result_ok = fn(in, &ref) && !ref_waited;
+        g_sor2_vblank_armed = false;
+    } else {
+        result_ok = ref_waited;
+    }
     if (sor2_parity_boundary_failures() != boundary_before) {
         result_ok = false; /* a sound driver call failed on the interpreter */
     }
