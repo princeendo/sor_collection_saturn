@@ -64,5 +64,9 @@ const uint8_t *sor2_data(uint32_t addr, uint32_t len);
 
 /* $020D0E: append one object's sprites to the sprite buffer at $FFEC80. */
 void sor2_build_sprites(uint32_t obj);
+/* $021F6A: sort the fourteen large objects' draw order at $FFFCE0. */
+void sor2_sort_draw_order(void);
+/* $020DF4: one animation tick for one object. */
+void sor2_animate(uint32_t obj);
 
 #endif

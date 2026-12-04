@@ -3,7 +3,7 @@
  * (M2.2b; master plan §5.2 item 4). Host only: links the 68000 interpreter
  * as the reference, never the Saturn build.
  *
- * Usage: sor2_parity ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--max N]
+ * Usage: sor2_parity ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--max N]
  *
  * CAPTURES is a file of replay_state_t records (tools/host_ref/mdrt/
  * replay_capture.c): the CPU state and work RAM at the entry of one call to
@@ -24,7 +24,8 @@
  * DELTA added to the word at the object (A5) + OFFSET (hex) in the captured
  * work RAM, so paths the route seldom takes (a sprite exactly on a culling
  * edge) are compared too; --step N takes every Nth delta (256 changes only
- * the word's high byte). --max uses only the first N captures.
+ * the word's high byte). --poke OFFSET DELTA (up to 4) adds a fixed DELTA to
+ * another object word first, so two conditions can hold at once. --max uses only the first N captures.
  *
  * Prints one line per failing capture (the first five) and a summary;
  * exits 0 only when every capture passes.
@@ -55,12 +56,24 @@ typedef void (*adapter_fn)(const replay_state_t *in);
  * routine leaves alone (callers at $020C08-$020CCA, $022F6E). */
 static void call_020d0e(const replay_state_t *in) { sor2_build_sprites(in->a[5]); }
 
+/* $021F6A: no input; its caller ($020C86 in $020BDC) sets D6 and A4 next. */
+static void call_021f6a(const replay_state_t *in) {
+    (void)in;
+    sor2_sort_draw_order();
+}
+
+/* $020DF4: the object in A5; callers ($020BDC) reuse only A5 and D6, and
+ * $01101A after it reads only A5. */
+static void call_020df4(const replay_state_t *in) { sor2_animate(in->a[5]); }
+
 static const struct {
     uint32_t entry;
     adapter_fn fn;
     const char *name;
 } k_routines[] = {
     {0x020D0Eu, call_020d0e, "sor2_build_sprites"},
+    {0x021F6Au, call_021f6a, "sor2_sort_draw_order"},
+    {0x020DF4u, call_020df4, "sor2_animate"},
 };
 
 static unsigned long total, passed, unsupported, unmapped, wram_diff, device, faults, shown;
@@ -142,7 +155,7 @@ static uint8_t *read_file(const char *path, size_t *size) {
 
 int main(int argc, char **argv) {
     if (argc < 4) {
-        fprintf(stderr, "Usage: %s ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--max N]\n", argv[0]);
+        fprintf(stderr, "Usage: %s ROM CORE_US.PAK CAPTURES [--sweep OFFSET FROM TO [--step N]] [--poke OFFSET DELTA]... [--max N]\n", argv[0]);
         return 2;
     }
     size_t rom_size, pak_size;
@@ -166,12 +179,18 @@ int main(int argc, char **argv) {
     static replay_state_t in, run;
     unsigned long max = (unsigned long)-1;
     long sweep_off = -1, sweep_from = 0, sweep_to = 0, sweep_step = 1;
+    long poke_off[4], poke_delta[4];
+    int pokes = 0;
     for (int i = 4; i < argc; i++) {
         if (strcmp(argv[i], "--sweep") == 0 && i + 3 < argc) {
             sweep_off = strtol(argv[i + 1], NULL, 16);
             sweep_from = strtol(argv[i + 2], NULL, 10);
             sweep_to = strtol(argv[i + 3], NULL, 10);
             i += 3;
+        } else if (strcmp(argv[i], "--poke") == 0 && i + 2 < argc && pokes < 4) {
+            poke_off[pokes] = strtol(argv[i + 1], NULL, 16);
+            poke_delta[pokes++] = strtol(argv[i + 2], NULL, 10);
+            i += 2;
         } else if (strcmp(argv[i], "--step") == 0 && i + 1 < argc) {
             sweep_step = strtol(argv[++i], NULL, 10);
             if (sweep_step < 1) sweep_step = 1;
@@ -187,9 +206,13 @@ int main(int argc, char **argv) {
         captures++;
         for (long delta = sweep_from; delta <= sweep_to; delta += sweep_step) {
             run = in;
-            if (sweep_off >= 0) {
-                const uint32_t at = (in.a[5] + (uint32_t)sweep_off) & 0xFFFFu;
-                const uint16_t v = (uint16_t)((run.wram[at] << 8 | run.wram[at + 1u]) + delta);
+            for (int k = 0; k <= pokes; k++) {
+                const long off = k < pokes ? poke_off[k] : sweep_off;
+                const long add = k < pokes ? poke_delta[k] : delta;
+                if (off < 0) continue;
+                const uint32_t at = (in.a[5] + (uint32_t)off) & 0xFFFFu;
+                if (at == 0xFFFFu) continue;
+                const uint16_t v = (uint16_t)((run.wram[at] << 8 | run.wram[at + 1u]) + add);
                 run.wram[at] = (uint8_t)(v >> 8);
                 run.wram[at + 1u] = (uint8_t)v;
             }

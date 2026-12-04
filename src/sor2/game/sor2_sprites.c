@@ -101,3 +101,57 @@ void sor2_build_sprites(uint32_t obj) {
         slot += 8u;
     }
 }
+
+enum {
+    DRAW_ORDER = 0xFFFCE0u, /* 14 words: object offsets from $FFEF00 + $24 */
+    DRAW_ENTRIES = 14u,
+    OBJECTS = 0xFFEF00u,
+};
+
+/* The object an entry addresses is in use (its word +0 nonzero). */
+static int draw_in_use(uint16_t entry) {
+    return sor2_r16(OBJECTS + (uint32_t)(int32_t)(int16_t)entry - 0x24u) != 0u;
+}
+
+/* Its depth: the word +$24 (the Y of its shadow position). */
+static uint16_t draw_depth(uint16_t entry) { return sor2_r16(OBJECTS + (uint32_t)(int32_t)(int16_t)entry); }
+
+/*
+ * @routine $021F6A
+ *
+ * Rebuild the draw order of the fourteen large objects at $FFFCE0: the six
+ * $80-byte objects at $FFF700, then the eight $100-byte objects at $FFEF00,
+ * each as its offset from $FFEF00 + $24. Then a selection pass: for each
+ * position i and each later position j whose object is in use, exchange the
+ * two when depth(i) >= depth(j) (unsigned; equal depths are exchanged too).
+ * An unused object at i ends that position's pass. The object pass draws
+ * the list from its end, so the nearest objects go to the sprite buffer
+ * first. Its caller ($020BDC) sets every register it uses afterwards.
+ */
+void sor2_sort_draw_order(void) {
+    uint16_t order[DRAW_ENTRIES];
+    for (uint32_t i = 0u; i < 6u; i++) {
+        order[i] = (uint16_t)(0x0824u + 0x80u * i);
+    }
+    for (uint32_t i = 0u; i < 8u; i++) {
+        order[6u + i] = (uint16_t)(0x0024u + 0x100u * i);
+    }
+    for (uint32_t i = 0u; i + 1u < DRAW_ENTRIES; i++) {
+        for (uint32_t j = i + 1u; j < DRAW_ENTRIES; j++) {
+            if (!draw_in_use(order[i])) {
+                break;
+            }
+            if (!draw_in_use(order[j])) {
+                continue;
+            }
+            if (draw_depth(order[i]) >= draw_depth(order[j])) {
+                const uint16_t t = order[i];
+                order[i] = order[j];
+                order[j] = t;
+            }
+        }
+    }
+    for (uint32_t i = 0u; i < DRAW_ENTRIES; i++) {
+        sor2_w16(DRAW_ORDER + 2u * i, order[i]);
+    }
+}

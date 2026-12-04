@@ -41,18 +41,18 @@ core="$out/packs/SOR2/CORE_US.PAK"
 clang -std=c11 -Wall -Wextra -Werror -O2 -I$m -DMDRT_TRACE_HOOK $m/replay_capture.c $m/m68k.c \
     $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c -o "$out/capture"
 
-runner() { # OUT SPRITES_SOURCE [extra clang flags]
+runner() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
     r_out=$1
-    shift
-    r_src=$1
-    shift
+    r_old=$2
+    r_src=$3
+    shift 3
     # shellcheck disable=SC2046
     clang -std=c11 -Wall -Wextra -Werror -I$m -Isrc/common -I$game -DREPLAY_NO_MAIN -DREPLAY_NO_AOT \
-        "$@" tests/parity/sor2_parity.c $(ls $game/*.c | grep -v "$game/sor2_sprites.c") "$r_src" \
+        "$@" tests/parity/sor2_parity.c $(ls $game/*.c | grep -v "^$r_old\$") $([ "$r_src" = none ] || echo "$r_src") \
         src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c \
         $m/replay_run.c $m/m68k.c -o "$r_out"
 }
-runner "$out/sor2_parity" $game/sor2_sprites.c -O1 -g -fsanitize=address,undefined \
+runner "$out/sor2_parity" none none -O1 -g -fsanitize=address,undefined \
     -fno-sanitize-recover=undefined
 
 capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
@@ -66,10 +66,20 @@ capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
     tail -n 1 "$file.out"
 }
 
-# Sweeps per routine: "OFFSET FROM TO [--step N]" on the object (A5) word.
+# Capture spacing per routine (calls on the route's Stage 1 / 512, about).
+every() {
+    case $1 in
+    021F6A) echo 27 ;;
+    *) echo 750 ;;
+    esac
+}
+# Sweeps per routine: "OFFSET FROM TO [--step N] [--poke OFFSET DELTA]" on
+# object (A5) words (tests/parity/sor2_parity.c); a sweep runs on the first
+# 128 captures unless it gives its own --max.
 sweeps() {
     case $1 in
     020D0E) printf '%s\n' "2 -160 160" "6 -160 160" "E 0 1" "1E 0 65280 --step 256" ;;
+    020DF4) printf '%s\n' "16 -2 2" "18 -2 2" "1E 0 65280 --step 256" "16 -2 2 --poke 48 2 --max 640" ;;
     esac
 }
 # Mutants per routine: sed expressions on its source file.
@@ -78,6 +88,10 @@ mutants() {
     020D0E) printf '%s\n' 's/0x80u + sor2_r16(obj + OBJ_Y)/0x81u + sor2_r16(obj + OBJ_Y)/' \
         's/y >= 0x170u/y >= 0x16Fu/' 's/x >= 0x1C0u/x > 0x1C0u/' 's/x < 0x60u/x <= 0x60u/' \
         's/y < 0x60u/y <= 0x60u/' ;;
+    021F6A) printf '%s\n' 's/draw_depth(order\[i\]) >= draw_depth/draw_depth(order[i]) > draw_depth/' \
+        's/if (!draw_in_use(order\[j\]))/if (0)/' ;;
+    020DF4) printf '%s\n' 's/< 0xFA00u/< 0xF900u/' 's/(uint16_t)(position + 6u)/(uint16_t)(position + 4u)/' \
+        's/if (timer != 1u)/if (timer != 2u)/' ;;
     esac
 }
 
@@ -85,7 +99,7 @@ entries=$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u
 ok=1
 for e in $entries; do
     caps="$out/$e.caps"
-    printf '%s route %s\n' "$e" "$(capture "$e" 1623 750 512 research/m2.2a-routes/2p-ab-brawl.txt \
+    printf '%s route %s\n' "$e" "$(capture "$e" 1623 "$(every "$e")" 512 research/m2.2a-routes/2p-ab-brawl.txt \
         "$caps.route" --hold-life)" >> "$report"
     printf '%s join %s\n' "$e" "$(capture "$e" 2100 20 128 tests/parity/scripts/sor2_p2_join.txt \
         "$caps.join")" >> "$report"
@@ -96,7 +110,7 @@ for e in $entries; do
     sweeps "$e" > "$out/$e.sweeps"
     while read -r sweep; do
         # shellcheck disable=SC2086
-        if "$out/sor2_parity" "$rom" "$core" "$caps" --sweep $sweep --max 128 > "$out/$e.sweep.txt"
+        if "$out/sor2_parity" "$rom" "$core" "$caps" --max 128 --sweep $sweep > "$out/$e.sweep.txt"
         then r=pass; else r=FAIL; ok=0; fi
         printf '%s sweep [%s] %s: %s\n' "$e" "$sweep" "$r" "$(tail -n 1 "$out/$e.sweep.txt")" >> "$report"
     done < "$out/$e.sweeps"
@@ -109,12 +123,12 @@ for e in $entries; do
             ok=0
             continue
         fi
-        runner "$out/mutant" "$out/mutant.c" -O2
+        runner "$out/mutant" "$src" "$out/mutant.c" -O2
         caught=0
         if ! "$out/mutant" "$rom" "$core" "$caps" > /dev/null; then caught=1; fi
         while read -r sweep; do
             # shellcheck disable=SC2086
-            if ! "$out/mutant" "$rom" "$core" "$caps" --sweep $sweep --max 128 > /dev/null; then caught=1; fi
+            if ! "$out/mutant" "$rom" "$core" "$caps" --max 128 --sweep $sweep > /dev/null; then caught=1; fi
         done < "$out/$e.sweeps"
         if [ "$caught" = 1 ]; then r="rejected"; else r="NOT REJECTED"; ok=0; fi
         printf '%s mutant [%s] %s\n' "$e" "$expr" "$r" >> "$report"
