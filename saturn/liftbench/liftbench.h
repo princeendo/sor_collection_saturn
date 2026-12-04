@@ -128,6 +128,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], uint32_t d3, lb_r
     case 0x001CC4u: sor2_draw_lives(a[2]); return true;
     case 0x001CE8u: sor2_draw_panel(a[2], d3); return true;
     case 0x004CBEu: sor2_hit_test(a[2], (uint8_t)d3); return true;
+    case 0x0007C8u: sor2_pad_frame(); return true;
     case 0x00E610u: *result = sor2_player1_in_play() ? 0u : 1u; return true;
     case 0x00E624u: *result = sor2_player2_in_play() ? 0u : 1u; return true;
     default: return false;
