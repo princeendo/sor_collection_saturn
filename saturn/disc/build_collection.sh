@@ -21,6 +21,13 @@
 #                        (tools/pack/render_bgm_streams.py, tools/pack/sfx_pak.py;
 #                        untracked, from the user's ROM). Without it the games
 #                        run Streamed mode with no stream and no SFX bank.
+#   SOR2_PACKS=1         run tools/pack/pack_sor2.py on local/inputs/ and put
+#                        /SOR2/*.PAK on the disc (M2.1b); a failed budget check
+#                        fails the build unless PACK_ALLOW_FAIL=1
+#   PACK_ARGS=...        extra pack_sor2.py options (its test knobs:
+#                        --data-align, --player-art worst, --grow)
+#   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
+#                        it at its first boot (needs SOR2_PACKS=1)
 #   AUDIO_TRACK=NAME     the .ADP SOR2.BIN streams (default S2_00.ADP)
 #   AUDIO_BENCH=n        each game first decodes n samples flat out and
 #                        records the 68EC000's time (M0.3 decode cost)
@@ -53,6 +60,21 @@ if [ -n "${AUDIO_DIR-}" ]; then
         done
     done
 fi
+if [ -n "${SOR2_PACKS-}" ]; then
+    if ! "$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$output_dir/packs" \
+            --work "$output_dir/pack-work" ${PACK_ARGS-} >&2; then
+        [ -n "${PACK_ALLOW_FAIL-}" ] || { echo "pack_sor2: budget check failed" >&2; exit 1; }
+        echo "pack_sor2: budget check failed (PACK_ALLOW_FAIL=1: building on)" >&2
+    fi
+    rm -rf "$output_dir/pack-work"
+    mkdir -p "$output_dir/audio/SOR2"
+    cp "$output_dir/packs/SOR2/"*.PAK "$output_dir/audio/SOR2/"
+    cp "$output_dir/packs/pak_check.inc" "$gen_dir/sat_pak_check.inc"
+fi
+if [ -n "${PAK_CHECK-}" ] && [ ! -f "$gen_dir/sat_pak_check.inc" ]; then
+    echo "PAK_CHECK=1 needs SOR2_PACKS=1" >&2
+    exit 1
+fi
 if [ -n "${PAD_SCRIPT-}" ]; then
     "$repo_dir/invenv.sh" python -m tools.saturn.pad_script "$PAD_SCRIPT" "$gen_dir/sat_pad_script.inc"
     cp "$PAD_SCRIPT" "$output_dir/input.pad"
@@ -75,7 +97,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BUP_SEED="${BUP_SEED-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
-    --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" \
+    --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" \
     "$sdk_image" /bin/sh -ec '
         mkdir -p /work/src && cd /work/src
         cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .
@@ -107,6 +129,10 @@ docker run --rm --platform=linux/amd64 --network=none \
                     [ -z "$FAULT_GAME" ] || flags="$flags -DSAT_EXEC_FAULT_CRC=$FAULT_GAME"
                     [ -z "$AUDIO_BENCH" ] || flags="$flags -DSAT_AUDIO_BENCH=$AUDIO_BENCH"
                     [ -z "$AUDIO_FAULT_HEAD" ] || flags="$flags -DSAT_AUDIO_FAULT_HEAD_OVERRUN"
+                    if [ "$target" = sor2 ] && [ -n "$PAK_CHECK" ]; then
+                        cp /work/gen/sat_pak_check.inc .
+                        flags="$flags -DSAT_PAK_CHECK"
+                    fi
                     if [ "$target" = sor2 ] && [ -n "$FOOTPRINT_OVERFLOW" ]; then
                         flags="$flags -DSOR_FOOTPRINT_OVERFLOW_TEST=$FOOTPRINT_OVERFLOW"
                     fi

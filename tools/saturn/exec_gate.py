@@ -393,6 +393,44 @@ def check_audio(d: dict[str, int], cart: str, build: Path | None = None, run_dir
     return checks
 
 
+def check_packs(d: dict[str, int], cart: str, build: Path | None = None) -> list[Check]:
+    """M2.1b: the stub SOR2.BIN loaded every pack into its §3.2 region."""
+    from tools.pack import spak
+
+    want_mb = 4 if cart == "extram4" else 0
+    checks = _common(d)[:2] + [
+        ("RAM cartridge as configured", (d["cart_id"] == 0x5C) == (want_mb == 4),
+         f"cart id 0x{d['cart_id']:02x}"),
+        ("every pack in the list found, read and checked",
+         0 < d["pak_expected"] == d["pak_loads"] == d["pak_ok"]
+         and d["pak_missing"] == d["pak_over"] == d["pak_bad"] == 0,
+         f"expected {d['pak_expected']}, loaded {d['pak_loads']}, ok {d['pak_ok']}, missing "
+         f"{d['pak_missing']}, over {d['pak_over']}, bad {d['pak_bad']}, first bad {d['pak_first_bad']}"),
+        ("no region's 2 KiB guard changed", d["pak_guard_changed"] == 0, f"{d['pak_guard_changed']} B"),
+        ("game returned to the launcher after the check", d["boots_launcher"] == 2 and d["boots_sor2"] == 1,
+         f"launcher {d['boots_launcher']}, sor2 {d['boots_sor2']}"),
+    ]
+    if build is not None and (build / "packs" / "pack-report.json").exists():
+        report = json.loads((build / "packs" / "pack-report.json").read_text())
+        cd = build / "cd" / "SOR2"
+        entries = 0
+        window = used = 0
+        for e in report["load_list"]:
+            blob = (cd / e["file"]).read_bytes()
+            entries += len(spak.parse(blob).index)
+            if e["region"] == "PAK_STAGE":
+                used = (0 if e["first"] else used) + -(-len(blob) // 2048) * 2048
+                window = max(window, used)
+        checks += [
+            ("the list is the build's", d["pak_expected"] == len(report["load_list"]),
+             f"{d['pak_expected']} / {len(report['load_list'])}"),
+            ("every entry looked up by address", d["pak_lookups"] == entries, f"{d['pak_lookups']} / {entries}"),
+            ("largest stage-region window as the packer measured", d["pak_window_max"] == window,
+             f"{d['pak_window_max']} / {window} B"),
+        ]
+    return checks
+
+
 FLOWS: dict[str, Callable[..., list[Check]]] = {"switch": check_switch, "fault": check_fault}
 
 
@@ -413,16 +451,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="no -qtrecord capture and no report.png")
     r.add_argument("--wav", action="store_true",
                    help="also record the sound output (-soundrecord capture.wav, 44.1 kHz)")
-    r.add_argument("--flow", choices=("switch", "fault", "audio", "bup-foreign", "bup-full", "none"),
+    r.add_argument("--flow", choices=("switch", "fault", "audio", "packs", "bup-foreign", "bup-full", "none"),
                    default="none")
     r.add_argument("--track", default="S2_13.ADP")
     dg = sub.add_parser("diag")
     dg.add_argument("run_dir", type=Path)
     ck = sub.add_parser("check")
     ck.add_argument("run_dir", type=Path)
-    ck.add_argument("--flow", choices=("switch", "fault", "audio", "bup-foreign", "bup-full"), required=True)
+    ck.add_argument("--flow", choices=("switch", "fault", "audio", "packs", "bup-foreign", "bup-full"),
+                    required=True)
     ck.add_argument("--cart", choices=("none", "extram4"), default="none")
-    ck.add_argument("--build", type=Path, help="the build the run used (audio flow)")
+    ck.add_argument("--build", type=Path, help="the build the run used (audio and packs flows)")
     ck.add_argument("--track", default="S2_13.ADP")
     bp = sub.add_parser("bup")
     bp.add_argument("bkr", type=Path)
@@ -454,6 +493,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         checks = check_bup(d, before, bkr, full=args.flow == "bup-full")
     elif args.flow == "audio":
         checks = check_audio(d, args.cart, args.build, run_dir, args.track)
+    elif args.flow == "packs":
+        checks = check_packs(d, args.cart, args.build)
     else:
         checks = FLOWS[args.flow](d, args.cart)
     ok = True

@@ -12,7 +12,7 @@ evidence in the [M0.2 record](../../research/m0.2-libsor-saturn.md).
 | `sat_pad.c/.h` | two ports, QoL / Classic / custom profiles, L + R + Start, scripted-pad hook (`tools/saturn/pad_script.py`) |
 | `sat_bup.c/.h` | `SOR_COLL_01` through the BIOS Backup RAM library; never writes another file |
 | `sat_video.c/.h` | 320×224 mode set, VBlank-in commit queue, mask, text |
-| `sat_pak.c/.h` | CD root-directory loader |
+| `sat_pak.c/.h`, `sat_spak.c` | CD root-directory loader; SPAK pack reader and address lookup (M2.1b) |
 | `sor_fiber.S`, `sor_fiber.c/.h`, `sor_fiber_host.c` | frame-wait context switch; host twin for arm64 and x86-64 |
 | `sor_game_mem.c/.h` | §3.2 High WRAM regions as `.bss` arrays (games only) |
 | `sat_heap.c/.h`, `sat_diag.h`, `sat_crc32.c/.h`, `sat_manifest.h` | heap sampling, gate evidence block, CRC-32, `MANIFEST.BIN` layout |

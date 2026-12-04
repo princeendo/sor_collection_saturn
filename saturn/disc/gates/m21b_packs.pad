@@ -1,0 +1,10 @@
+# M2.1b pack flow (two-player input script, master plan 5.2): SOR2.BIN,
+# built with PAK_CHECK=1, loads and checks every SoR2 pack at its first
+# boot (before its first frame, so the script waits there), then returns.
+60:-          # shelf settles (cursor 0, SOR1)
+2:R           # cursor -> SOR2
+10:-
+2:A           # launch SOR2: the pack check runs before its first frame
+120:-
+30:SM         # P1 L+R+Start: save, stage LAUNCHER.BIN, switch
+120:-         # shelf; the script ends here: flow complete

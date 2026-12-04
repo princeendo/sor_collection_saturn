@@ -1,7 +1,8 @@
 """Write and read SFX.PAK, the Streamed-mode SFX bank (src/common/sat_audio.h).
 
-M2.1b fills it with SoR2's decoded samples. Until then `synthetic` builds a
-clean-room test bank (no ROM data) for the M0.3 gate:
+`tools/pack/pack_sor2.py` fills it with SoR2's decoded DAC samples (M2.1b);
+`synthetic` builds a clean-room test bank (no ROM data) for the M0.3 gate.
+Effects that play the same PCM share one copy:
 
     python -m tools.pack.sfx_pak synthetic OUT.PAK
     python -m tools.pack.sfx_pak info FILE.PAK
@@ -58,16 +59,20 @@ def build(effects: Sequence[Sfx]) -> bytes:
         raise ValueError(f"{len(effects)} effects (1..{MAX_COUNT})")
     data = bytearray()
     entries = bytearray()
+    placed: dict[tuple[bytes, int], int] = {}  # one copy of PCM that several effects play
     for e in effects:
-        while len(data) % 2:
-            data.append(0)  # SCSP sample addresses: 16-bit samples need even ones
         width = 2 if e.flags & FLAG_16BIT else 1
         samples = len(e.pcm) // width
         if not 0 < samples <= 0xFFFF:
             raise ValueError("an effect needs 1..65,535 samples (one slot's LEA)")
-        entries += struct.pack(">IIHBBI", len(data), samples, pitch_word(e.rate), e.flags,
+        key = (e.pcm, width)
+        if key not in placed:
+            while len(data) % 2:
+                data.append(0)  # SCSP sample addresses: 16-bit samples need even ones
+            placed[key] = len(data)
+            data += e.pcm
+        entries += struct.pack(">IIHBBI", placed[key], samples, pitch_word(e.rate), e.flags,
                                e.level, e.loop_start)
-        data += e.pcm
     if len(data) > MAX_DATA:
         raise ValueError(f"bank {len(data)} B over 256 KiB")
     table_end = 24 + len(entries)

@@ -478,29 +478,36 @@ static void romap_rom_fetch(uint32_t addr, uint32_t size) {
 }
 
 /*
- * Per-frame check of the sprite table (link order) for the dynamic art
- * window at VRAM $3000 (player 1's frame art): the cells the sprites there
- * draw against the distinct tiles they use. A frame whose pieces share
- * tiles would need more VDP1 pattern bytes than its art. Written as a
- * "sat" event when the two differ, and as totals at the end.
+ * Per-frame check of the sprite table (link order) for a dynamic art window:
+ * the cells the sprites there draw against the distinct tiles they use. A
+ * frame whose pieces share tiles would need more VDP1 pattern bytes than
+ * its art. Window 0 is VRAM $3000 (player 1's frame art: "sat" events and
+ * "sat-total", M2.1a), window 1 $AA00 (the large objects' art: "sat2" and
+ * "sat2-total", M2.1b). An event is written when the two differ.
  */
-enum { ROMAP_ART_VRAM = 0x3000u };
-static uint32_t g_art_tiles;        /* tiles of the last DMA to the window */
-static uint64_t g_sat_frames, g_sat_cells, g_sat_tiles, g_sat_shared_frames;
+enum { ROMAP_ART_VRAM = 0x3000u, ROMAP_OBJ_VRAM = 0xAA00u };
+typedef struct {
+    uint16_t vram;
+    const char *name;
+    uint32_t art_tiles; /* tiles of the last DMA to the window */
+    uint64_t frames, cells, tiles, shared_frames;
+} romap_window_t;
+static romap_window_t g_sat_win[2] = { { ROMAP_ART_VRAM, "sat", 0u, 0u, 0u, 0u, 0u },
+                                       { ROMAP_OBJ_VRAM, "sat2", 0u, 0u, 0u, 0u, 0u } };
 
-static void romap_frame(const md_system_t *sys) {
-    if (g_romap_events == NULL || g_art_tiles == 0u) return;
+static void romap_window(const md_system_t *sys, romap_window_t *win) {
+    if (win->art_tiles == 0u) return;
     const md_vdp_t *vdp = &sys->vdp;
     const uint16_t satb = md_vdp_satb(vdp);
     const unsigned max_sat = (vdp->reg[12] & 0x01u) ? 80u : 64u;
-    const unsigned first = ROMAP_ART_VRAM / 32u;
+    const unsigned first = win->vram / 32u;
     uint8_t used[256] = {0};
     unsigned idx = 0u, count = 0u, cells = 0u, tiles = 0u;
     do {
         const uint8_t *e = vdp->vram + ((satb + idx * 8u) & 0xFFFFu);
         const unsigned w = ((e[2] >> 2) & 3u) + 1u, h = (e[2] & 3u) + 1u;
         const unsigned tile = ((unsigned)(e[4] & 7u) << 8) | e[5];
-        if (tile >= first && tile < first + g_art_tiles) {
+        if (tile >= first && tile < first + win->art_tiles) {
             cells += w * h;
             for (unsigned t = tile; t < tile + w * h; t++) {
                 const unsigned k = t - first;
@@ -513,17 +520,24 @@ static void romap_frame(const md_system_t *sys) {
         idx = e[3] & 0x7Fu;
     } while (idx != 0u && idx < max_sat && ++count < max_sat);
     if (cells == 0u) return;
-    g_sat_frames++;
-    g_sat_cells += cells;
-    g_sat_tiles += tiles;
+    win->frames++;
+    win->cells += cells;
+    win->tiles += tiles;
     if (cells != tiles) {
-        g_sat_shared_frames++;
-        fprintf(g_romap_events, "sat %u %u %u %u\n", g_trace_frame, romap_context(), cells, tiles);
+        win->shared_frames++;
+        fprintf(g_romap_events, "%s %u %u %u %u\n", win->name, g_trace_frame, romap_context(), cells, tiles);
     }
 }
 
+static void romap_frame(const md_system_t *sys) {
+    if (g_romap_events == NULL) return;
+    for (unsigned i = 0; i < 2u; i++) romap_window(sys, &g_sat_win[i]);
+}
+
 static void romap_dma(uint32_t src, uint32_t bytes, uint8_t code, uint16_t dst) {
-    if (dst == ROMAP_ART_VRAM && (code & 0x0Fu) == 0x01u) g_art_tiles = bytes / 32u;
+    for (unsigned i = 0; i < 2u; i++) {
+        if (dst == g_sat_win[i].vram && (code & 0x0Fu) == 0x01u) g_sat_win[i].art_tiles = bytes / 32u;
+    }
     if (g_romap_events != NULL) {
         fprintf(g_romap_events, "dma %u %u %06X %u %02X %04X %u\n", g_trace_frame, romap_context(),
                 (unsigned)src, (unsigned)bytes, (unsigned)code, (unsigned)dst, romap_section());
@@ -611,9 +625,12 @@ static bool romap_write(const char *prefix) {
     }
     if (f == NULL || fclose(f) != 0) ok = false;
     if (g_romap_events != NULL) {
-        fprintf(g_romap_events, "sat-total %llu frames %llu cells %llu tiles %llu shared\n",
-                (unsigned long long)g_sat_frames, (unsigned long long)g_sat_cells,
-                (unsigned long long)g_sat_tiles, (unsigned long long)g_sat_shared_frames);
+        for (unsigned i = 0; i < 2u; i++) {
+            const romap_window_t *w = &g_sat_win[i];
+            fprintf(g_romap_events, "%s-total %llu frames %llu cells %llu tiles %llu shared\n", w->name,
+                    (unsigned long long)w->frames, (unsigned long long)w->cells,
+                    (unsigned long long)w->tiles, (unsigned long long)w->shared_frames);
+        }
         if (fclose(g_romap_events) != 0) ok = false;
     }
     return ok;
@@ -679,6 +696,7 @@ main(int argc, char **argv)
     unsigned ppm_every = 1u;
     /* --wram-final FILE: 64 KiB of work RAM after the last frame. */
     const char *wram_final_path = NULL;
+    const char *zram_final_path = NULL; /* M2.1b: the Z80 RAM at the end (DAC tables) */
     const char *vdp_final_path = NULL;
     /* --hold-life: player 1's life held at 104 (SoR2 coverage runs, EXP-0062). */
     bool hold_life = false;
@@ -817,6 +835,10 @@ main(int argc, char **argv)
             wram_final_path = argv[2];
             argc -= 2;
             argv += 2;
+        } else if (argc > 2 && strcmp(argv[1], "--zram-final") == 0) {
+            zram_final_path = argv[2];
+            argc -= 2;
+            argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--vdp-final") == 0) {
             vdp_final_path = argv[2];
             argc -= 2;
@@ -905,7 +927,7 @@ main(int argc, char **argv)
     }
     if (argc < 5 || (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
+            "Usage: %s [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR FRAMES:BUTTONS ...\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1377,6 +1399,18 @@ main(int argc, char **argv)
         }
         if (final != NULL && fclose(final) != 0) {
             perror(wram_final_path);
+            ok = false;
+        }
+    }
+
+    if (ok && zram_final_path != NULL) {
+        FILE *zf = fopen(zram_final_path, "wb");
+        if (zf == NULL || fwrite(sys->zram, 1, sizeof(sys->zram), zf) != sizeof(sys->zram)) {
+            perror(zram_final_path);
+            ok = false;
+        }
+        if (zf != NULL && fclose(zf) != 0) {
+            perror(zram_final_path);
             ok = false;
         }
     }

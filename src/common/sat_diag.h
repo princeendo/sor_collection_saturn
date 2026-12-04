@@ -110,6 +110,19 @@ typedef struct {
     uint32_t audio_bench_ticks;   /* timer A overflows (256 samples) for audio_bench_samples */
     uint32_t audio_bench_samples;
     uint32_t audio_frames;        /* SOR2 frames with the stream on */
+    /* M2.1b packs (stub SOR2.BIN built with PAK_CHECK=1) */
+    uint32_t pak_expected;        /* loads in the generated list */
+    uint32_t pak_loads;           /* packs found and read */
+    uint32_t pak_ok;              /* ... whose header, index, data CRC and every lookup checked */
+    uint32_t pak_missing;         /* not on the disc or unreadable */
+    uint32_t pak_over;            /* would not fit what is left of its region: not read */
+    uint32_t pak_bad;             /* header, CRC, index or lookup failed */
+    uint32_t pak_first_bad;       /* list index + 1 of the first failure of any kind */
+    uint32_t pak_guard_changed;   /* bytes changed in the 2 KiB after a region's end */
+    uint32_t pak_bytes;           /* bytes read (whole sectors) */
+    uint32_t pak_window_max;      /* most bytes one stage-region window held */
+    uint32_t pak_lookups;         /* entries looked up by address */
+    uint32_t pak_vblanks;         /* VBlanks the whole check took */
     /* sat_diag fields end */
 } sat_diag_t;
 

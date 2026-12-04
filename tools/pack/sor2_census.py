@@ -305,6 +305,8 @@ def parse_events(
         if parts[0] == "sat-total":
             total = (int(parts[1]), int(parts[3]), int(parts[5]), int(parts[7]))
             continue
+        if parts[0] == "sat2-total":  # the object window (M2.1b): read by verify_sor2_packs.py
+            continue
         kind, frame, ctx = parts[0], int(parts[1]), int(parts[2])
         section = int(parts[7]) if kind in ("dma", "lz") and len(parts) > 7 else -1
         fields: tuple[int, ...]
@@ -403,8 +405,13 @@ def object_window(
 
 
 def census(
-    rom: bytes, runs: Sequence[Run], player_tables: dict[int, str] | None = None
+    rom: bytes,
+    runs: Sequence[Run],
+    player_tables: dict[int, str] | None = None,
+    detail: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """The report; ``detail``, when given, also receives the tables, streams
+    and byte sets the figures come from (``tools/pack/sor2_layout.py``)."""
     player_tables = PLAYER_TABLES if player_tables is None else player_tables
     n = len(rom)
     blocks = find_dma_source_blocks(rom)
@@ -609,6 +616,24 @@ def census(
             if pc:
                 break
         readers[pc] += 1
+
+    if detail is not None:
+        detail.update(
+            tables=tables,
+            lengths=lengths,
+            observed=observed,
+            stages=stages,
+            common_streams=common_streams,
+            menu_lz=menu_lz,
+            core_sets={
+                "high": core_high_set,
+                "sound_sequence": snd_data,
+                "dma_other": dma_other,
+                "read_graphics": read_graphics,
+            },
+            route_data=data,
+            route_sound=snd_read - fetch,
+        )
 
     sat = [r.sat_total for r in runs if r.sat_total]
     player_max = max(p["pack_bytes"] for p in players.values())

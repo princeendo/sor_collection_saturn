@@ -49,6 +49,7 @@ WINDOW = 60  # frames hashed together to find candidate periods
 MIN_PERIOD = 300  # frames (5 s)
 CROSSFADE = 512  # samples
 SPLICE_WINDOW = 64
+ONESHOT_TAIL = 2.0  # seconds rendered after a jingle's last key-on (release)
 
 
 def tools_dir(work: Path) -> Path:
@@ -174,6 +175,48 @@ def render_pcm(bin_dir: Path, log: Path, first_mclk: int, samples: int, num: int
     return list(pcm[0::2]), list(pcm[1::2]), stats
 
 
+def last_sounding_frame(events: list[tuple[int, int, int]]) -> int:
+    """The last frame with a YM2612 key-on (register $28, an operator bit
+    set) or a PSG volume latch other than off."""
+    last = 0
+    addr = 0
+    for m, p, v in events:
+        if p == 0:
+            addr = v
+        elif p == 1 and addr == 0x28 and v & 0xF0:
+            last = m // FRAME_MCLK
+        elif p == 4 and v & 0x90 == 0x90 and v & 0x0F != 0x0F:
+            last = m // FRAME_MCLK
+    return last
+
+
+def render_oneshot(track: dict, game: dict, out_dir: Path, work: Path, bin_dir: Path,
+                   log: Path, events: list[tuple[int, int, int]], f0: int) -> dict:
+    """A jingle (loop_flag 0): from its first frame to ONESHOT_TAIL seconds
+    after its last key-on, at exactly adp.RATE."""
+    end = last_sounding_frame(events)
+    if end <= f0:
+        raise ValueError(f"{track['name']}: no key-on after the request")
+    samples = round(((end - f0) * FRAME_MCLK / MCLK_HZ + ONESHOT_TAIL) * adp.RATE)
+    left, right, stats = render_pcm(bin_dir, log, f0 * FRAME_MCLK, samples, MCLK_HZ, adp.RATE,
+                                    work / f"{track['name']}.raw")
+    blob, hdr = adp.build(left, right, adp.RATE, None)
+    audio = out_dir / "AUDIO"
+    audio.mkdir(parents=True, exist_ok=True)
+    (audio / f"{track['name']}.ADP").write_bytes(blob)
+    log.unlink()
+    (work / f"{track['name']}.raw").unlink(missing_ok=True)
+    report = {
+        "name": track["name"], "request": track["request"], "rom": game["rom"],
+        "rom_sha256": hashlib.sha256((REPO / "local" / "inputs" / game["rom"]).read_bytes()).hexdigest(),
+        "first_frame": f0, "last_key_on_frame": end, "oneshot": True, "samples": samples,
+        "seconds": round(samples / adp.RATE, 3), "render": stats,
+        "adp_bytes": len(blob), "adp_sha256": hashlib.sha256(blob).hexdigest(),
+    }
+    (audio / f"{track['name']}.json").write_text(json.dumps(report, indent=1) + "\n")
+    return report
+
+
 def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     bin_dir = tools_dir(work)
     req = int(track["request"], 16)
@@ -182,7 +225,12 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     f0 = first_music_frame(events, game["inject_frame"])
     if f0 is None:
         raise ValueError(f"{track['name']}: request {track['request']} played nothing")
+    if track.get("oneshot"):
+        return render_oneshot(track, game, out_dir, work, bin_dir, log, events, f0)
     loop = find_loop(events, f0)
+    if "period_frames" in track and loop["period_frames"] != track["period_frames"]:
+        raise ValueError(f"{track['name']}: loop of {loop['period_frames']} frames, the survey's "
+                         f"{track['period_frames']}")
     period_mclk = loop["period_frames"] * FRAME_MCLK
     loop_len = round(period_mclk * adp.RATE / MCLK_HZ)
     num, den = period_mclk, loop_len  # master clocks per output sample
@@ -217,6 +265,7 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     path = audio / f"{track['name']}.ADP"
     path.write_bytes(blob)
     log.unlink()
+    (work / f"{track['name']}.raw").unlink(missing_ok=True)
     report = {
         "name": track["name"], "request": track["request"], "rom": game["rom"],
         "rom_sha256": hashlib.sha256((REPO / "local" / "inputs" / game["rom"]).read_bytes()).hexdigest(),
@@ -255,8 +304,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.track and track["name"] not in args.track:
             continue
         rep = render_track(track, table, args.out_dir, args.work)
-        print(json.dumps({k: rep[k] for k in ("name", "loop_start", "loop_end", "loop_seconds",
-                                              "splice_max_diff", "crossfade", "adp_sha256")}))
+        print(json.dumps({k: rep[k] for k in ("name", "loop_start", "loop_end", "loop_seconds", "seconds",
+                                              "splice_max_diff", "crossfade", "adp_sha256") if k in rep}))
         reports.append(rep)
     (args.out_dir / "bgm-report.json").write_text(json.dumps(reports, indent=1) + "\n")
     return 0

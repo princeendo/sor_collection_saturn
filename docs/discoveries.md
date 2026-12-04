@@ -1259,3 +1259,28 @@ plays with nothing else in the log, so a single track's register stream
 can be rendered and its loop found exactly. Request `$010C` loops in the
 log but keys no note; `$010B` and `$0113` are music with 5.6 s and 29.9 s
 loops. [Record](../research/m0.3-dual-mode-audio.md).
+
+## D-097 — *SoR2*'s LZ format and DAC tables decode offline exactly; the sample set is larger than the SFX bank
+
+**Host (USA ROM), `M2.1b`.** A Python reading of the `$0030C0` LZ format
+unpacks all 85 streams the whole-game routes load (841,744 B) identical to
+the game's own routine on the host 68000 core, packed lengths included. The
+Z80 driver's sample tables, read from the Z80 RAM after boot, name 58
+requests `$81`–`$BE`: five local samples, then banked ones from `$060000`
+(window `($1FFA)` = `$0006`, table `($1FF8)` = `$8000`, bank counts 20, 12,
+11 …), ending at the first empty entry (`$BF`). The decoded writes equal
+the C DAC model's in value and time (305,516 writes). As 8-bit PCM at each
+sample's write rate the 53 distinct samples take 280,526 B, over the
+Streamed layout's 256 KiB bank. The music uses only `$81`–`$83` (24 tracks
+surveyed). [Record](../research/m2.1b-sor2-packer.md).
+
+## D-098 — Most *SoR2* tracks repeat exactly only after minutes; object frames reuse tiles
+
+**Host (USA ROM), `M2.1b`.** With every music request injected into the
+paused game, 13 tracks repeat frame for frame within 30,000 frames, nine
+more only after 252–897 s (`$0107`: 53,760 frames), and `$010A` and
+`$0117` not within 120,000 frames; `$0119` is a 6 s jingle. A tempo that
+does not divide the frame explains it (Hypothesis). Separately, the large
+objects' window (`$AA00`) draws some tiles more than once in 4.6% of its
+frames (at most 96 cells in one frame), where the player window never does
+(D-091). [Record](../research/m2.1b-sor2-packer.md).

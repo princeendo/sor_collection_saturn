@@ -15,6 +15,8 @@
 > **Revised 2026-12-03 (`M0.3`).** The 68EC000 ADPCM decoder was measured first: 204.5 cycles per stereo sample in Mednafen, 79.9% of the CPU at 44.1 kHz, so streams are **32 kHz** (58.0%; §4.1 item 4). Each PCM ring in the `Streamed` layout has a guard sample, because an interpolating slot reads the sample at `LEA` (§3.2). The renderer, the `.ADP` header and `MANIFEST.BIN`'s extension are as built ([M0.3 record](../research/m0.3-dual-mode-audio.md)).
 >
 > **Revised 2026-12-03 (`M2.1a` census).** The player, stage and `CORE.PAK` budgets were measured from the USA cartridge ([census record](../research/m2.1a-sor2-size-census.md)). The player and `CORE.PAK` budgets hold. A stage pack holding all of its stage's art does not fit Stage 8, so the art of the seven large animated objects moved into shared object packs loaded per stage section, and the stage-card and HUD art every stage loads joined the stage region as `COMMON.PAK` after the census review (§3.2); the address map is unchanged.
+>
+> **Revised 2026-12-03 (`M2.1b`, gate open).** The packer's measured packs fit §3.2 except `SFX.PAK`: the driver's 53 samples need 280,526 B of 8-bit PCM against the 256 KiB bank. Under §4.1's exact-repeat loop rule nine *SoR2* tracks loop only after 4.5–15 minutes and two show no loop in 33 minutes, so streams are far larger than estimated. Both wait on a decision ([M2.1b record](../research/m2.1b-sor2-packer.md#decisions-needed)). `MENU.PAK` was added for the menus' LZ streams (§2.2), and `M2.1b` now has a gate (§8).
 
 ---
 
@@ -146,6 +148,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   P_AXEL.PAK, P_BLAZE.PAK, P_MAX.PAK, P_SKATE.PAK
   STG1_US.PAK .. STG8_US.PAK   # Stage base packs, shared or edition-tagged (deduplicated via MANIFEST)
   OBJ1.PAK .. OBJ7.PAK         # Large animated objects' art (VRAM $AA00 sets), loaded per stage section (§3.2)
+  MENU.PAK                     # LZ streams the menus unpack, read into the stage region while no stage is loaded (M2.1b)
   COMMON.PAK                   # Stage cards and HUD art every stage loads, read with each stage's base pack (§3.2)
 /SOR3/
   CORE_US.PAK, CORE_JP.PAK, CORE_EU.PAK
@@ -252,7 +255,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (64 whole sectors, ~4.1 seconds of 32 kHz stereo ADPCM ahead of the Sound RAM FIFO, so minor CD seeks never underrun BGM) |
 | `0x002EF000` – `0x002F4FFF` | 24 KiB | BIOS Backup RAM library area (16 KiB) + work area (8 KiB) for `sat_bup.c` (§6.3; sizes are a *Lead*) |
 | `0x002F5000` – `0x002FDFFF` | 36 KiB | Temporary load / decompression scratch |
-| `0x002FE000` – `0x002FFFFF` | 8 KiB | `sat_diag_t` gate evidence block (`0x002FE000`, 364 B) + the switch stub's stack (top `0x002FEE00`; the stub pushes nothing) + persistent `boot_handoff_t` (`0x002FEF00`, 92 B) + `exec_switch_stub` (`0x002FF000`) |
+| `0x002FE000` – `0x002FFFFF` | 8 KiB | `sat_diag_t` gate evidence block (`0x002FE000`, 412 B as of `M2.1b`) + the switch stub's stack (top `0x002FEE00`; the stub pushes nothing) + persistent `boot_handoff_t` (`0x002FEF00`, 92 B) + `exec_switch_stub` (`0x002FF000`) |
 
 #### Optional 4 MiB Extended RAM Cartridge (`0x02400000` – `0x027FFFFF` = 4,096 KiB)
 - Probed at boot (`*(volatile uint8_t *)0x24FFFFFF == 0x5C`, initialized via Yaul `dram_cart_init()`).
@@ -474,6 +477,8 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - **Gate:** the report is recorded and the player and stage budgets (160 KiB per player, 508 KiB per stage) are confirmed, or §3.2 is revised before any code depends on it. **Fails when** the report lacks either `CORE.PAK` bound, or the lower bound is > 416 KiB and §3.2 is unchanged.
 - **`M2.1b` Offline *SoR2* Packer (`tools/pack/pack_sor2.py`):**
   - Decompresses all *SoR2* graphics/maps (`$0030C0` LZ streams & raw sprite banks) offline from `streets-of-rage-2-usa.md` (and `Streets of Rage II (Japan, Europe).md` when present) into `CORE_US.PAK` (`CORE_JP.PAK`), `SFX.PAK` (all local + banked ROM DPCM samples decoded to 8-bit PCM), `P_AXEL/BLAZE/MAX/SKATE.PAK`, `STG1..8.PAK` (stage base packs), `COMMON.PAK` (the stage-card and HUD streams every stage loads) and `OBJ1..7.PAK` (the seven `$AA00` object art sets, §3.2). `tools/pack/sor2_census.py` already locates the art tables and LZ streams.
+  - **As built (`M2.1b`, gate open; [record](../research/m2.1b-sor2-packer.md)):** packs are SPAK containers (`tools/pack/spak.py`): a header with CRCs, an index sorted by cartridge address (§5.1; `sat_spak_lookup` on the Saturn), longword-aligned data and no sector alignment. `tools/pack/sor2_layout.json` (addresses only, committed) says what each holds. `CORE_*.PAK` holds every data byte, single-stage data included; the stage packs hold the LZ streams. Menu streams go to `MENU.PAK`. Measured: players ≤ 157,696 B as read; stage region ≤ 421,888 B (509,952 B with three sections' objects); `CORE_US.PAK` 405,504 B; `SFX.PAK` **280,526 B of PCM, over the 256 KiB bank**.
+  - **Gate:** through `build_collection.sh` (`SOR2_PACKS=1`), every §2.2 *SoR2* file and an `.ADP` per music request is built; each pack fits its §3.2 budget counted in whole sectors (160 KiB a player; per stage, base + `COMMON.PAK` + the two heaviest consecutive sections' object packs ≤ 508 KiB; 416 KiB `CORE`; 256 KiB SFX bank; the 4 MiB cache); every unpacked stream equals the game's `$0030C0` output on the host 68000 core, every DAC sample the C DAC model's writes, every pack entry the cartridge's bytes; every route-time data read, art DMA, LZ load and banked sample resolves through a pack index; every `.ADP` passes the §4.1 layout checks; and the stub `SOR2.BIN` loads every pack into its region in Mednafen (`-ss.cart none` and `extram4`) with header, index and data CRCs, every lookup and 2 KiB region guards intact. **Fails when** any of these does not hold, or when a `P_MAX.PAK` built with sector-aligned data around its whole art range (the `M2.1a` review's case: 1,068 B to spare) is not refused by both the build and the loader.
 - **`M2.2a` Enumeration & Parity Harness:**
   - Build `tools/decomp/callgraph.py` and `verify_coverage.py`, and run them on *SoR2* (cross-checked with `gsaurus/sor-disassemblies`) to enumerate reachable subroutines and jump tables.
   - Build the dynamic cross-check and the lag-free, tick-aligned parity harness (§5.2 items 3–4), with `run_mdrt` and `step_core.c` both reading port 2 from the two-player input script.

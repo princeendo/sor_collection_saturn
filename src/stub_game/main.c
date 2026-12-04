@@ -125,6 +125,133 @@ start_stream(sat_diag_t *d)
     return ok;
 }
 
+#if defined(SAT_PAK_CHECK) && SOR_GAME_ID == 2
+/*
+ * M2.1b: load every SoR2 pack into its §3.2 region through sat_pak, as the
+ * game will, and check it (sat_spak_open, then a lookup of every entry's
+ * address). The list (sat_pak_check.inc, from tools/pack/pack_sor2.py) puts
+ * each player pack in a player slot, MENU.PAK and each stage's base pack,
+ * COMMON.PAK and its three-section object packs one after another in the
+ * stage region, and CORE_*.PAK in g_core_pak. A pack that would not fit
+ * what is left of its region is not read; 2 KiB after each Low WRAM
+ * region's end are filled before and compared after.
+ */
+enum { PAK_P1, PAK_P2, PAK_STAGE, PAK_CORE };
+
+typedef struct {
+    const char *path;
+    uint8_t region;
+    uint8_t first; /* starts a new window at the region's start */
+} pak_check_t;
+
+#include "sat_pak_check.inc" /* k_pak_check[] */
+
+#define PAK_GUARD 2048u
+
+static void
+pak_region(uint8_t region, uint8_t **base, uint32_t *size)
+{
+    switch (region) {
+    case PAK_P1:
+        *base = (uint8_t *)(SAT_UNCACHED | 0x00200000UL);
+        *size = 0x28000u;
+        break;
+    case PAK_P2:
+        *base = (uint8_t *)(SAT_UNCACHED | 0x00228000UL);
+        *size = 0x28000u;
+        break;
+    case PAK_STAGE:
+        *base = (uint8_t *)(SAT_UNCACHED | SAT_LOW_STAGE_ADDR);
+        *size = SAT_LOW_STAGE_SIZE;
+        break;
+    default:
+        *base = (uint8_t *)(SAT_UNCACHED | (uint32_t)g_core_pak);
+        *size = sizeof(g_core_pak);
+        break;
+    }
+}
+
+static uint8_t
+guard_byte(uint32_t i)
+{
+    return (uint8_t)(0xA5u ^ (i * 29u));
+}
+
+static void
+pak_check(sat_diag_t *d)
+{
+    const uint32_t v0 = sat_video_stats()->vblank_in;
+    uint32_t used = 0u;
+    d->pak_expected = sizeof(k_pak_check) / sizeof(k_pak_check[0]);
+    for (uint32_t i = 0; i < d->pak_expected; i++) {
+        const pak_check_t *const c = &k_pak_check[i];
+        uint8_t *base;
+        uint32_t size;
+        pak_region(c->region, &base, &size);
+        /* The Low WRAM regions' guards; CORE is a .bss array, checked by size. */
+        uint8_t *const guard = c->region == PAK_CORE ? NULL : base + size;
+        if (c->first) {
+            used = 0u;
+            if (guard != NULL) {
+                for (uint32_t k = 0; k < PAK_GUARD; k++) {
+                    guard[k] = guard_byte(k);
+                }
+            }
+        }
+        sat_pak_loc_t loc;
+        bool fail = false;
+        if (!sat_pak_find(c->path, &loc)) {
+            d->pak_missing++;
+            fail = true;
+        } else if (sat_pak_sector_round(loc.size) > size - used) {
+            d->pak_over++;
+            fail = true;
+        } else if (!sat_pak_read(loc.fad, loc.size, base + used)) {
+            d->pak_missing++;
+            fail = true;
+        } else {
+            d->pak_loads++;
+            d->pak_bytes += sat_pak_sector_round(loc.size);
+            sat_spak_t pak;
+            bool ok = sat_spak_open(&pak, base + used, loc.size) == SAT_SPAK_OK;
+            for (uint32_t e = 0; ok && e < pak.count; e++) {
+                const uint8_t *const ent = pak.index + 16u * e;
+                const uint32_t addr = (uint32_t)ent[0] << 24 | (uint32_t)ent[1] << 16 |
+                    (uint32_t)ent[2] << 8 | ent[3];
+                const uint32_t off = (uint32_t)ent[8] << 24 | (uint32_t)ent[9] << 16 |
+                    (uint32_t)ent[10] << 8 | ent[11];
+                uint32_t n = 0u;
+                ok = sat_spak_lookup(&pak, addr, &n) == pak.data + off;
+                d->pak_lookups++;
+            }
+            if (ok) {
+                d->pak_ok++;
+            } else {
+                d->pak_bad++;
+                fail = true;
+            }
+            used += sat_pak_sector_round(loc.size);
+            if (c->region == PAK_STAGE && used > d->pak_window_max) {
+                d->pak_window_max = used;
+            }
+        }
+        if (guard != NULL && (i + 1u == d->pak_expected || k_pak_check[i + 1u].first)) {
+            for (uint32_t k = 0; k < PAK_GUARD; k++) {
+                d->pak_guard_changed += guard[k] != guard_byte(k);
+            }
+        }
+        if (fail && d->pak_first_bad == 0u) {
+            d->pak_first_bad = i + 1u;
+        }
+        sat_video_text_clear();
+        sat_video_text_printf("\n  SOR2.BIN pack check\n\n  %lu / %lu  %s\n",
+            (unsigned long)(i + 1u), (unsigned long)d->pak_expected, c->path);
+        sat_video_commit(NULL, 0);
+    }
+    d->pak_vblanks = sat_video_stats()->vblank_in - v0;
+}
+#endif
+
 static void
 halt(const char *why)
 {
@@ -173,6 +300,11 @@ main(void)
         d->audio_fifo_min = 0xFFFFFFFFu;
     }
     (void)sat_pak_init(); /* the root directory, for SOR2/SFX.PAK and AUDIO/ */
+#if defined(SAT_PAK_CHECK) && SOR_GAME_ID == 2
+    if (d->boots_sor2 == 1u) {
+        pak_check(d); /* before the stream: the CD drive is shared */
+    }
+#endif
     (void)sat_audio_init(SAT_AUDIO_SFX_PAK);
     sat_audio_mode_report_t mode_report;
     sat_audio_mode_t mode = SAT_AUDIO_STREAMED;

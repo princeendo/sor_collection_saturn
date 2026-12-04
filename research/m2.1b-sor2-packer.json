@@ -1,0 +1,1831 @@
+{
+ "task": "M2.1b",
+ "date": "2026-12-03",
+ "result": "gate open: SFX bank over budget; two music requests without an exact loop; nine with 4.5-15 min loops (decisions needed)",
+ "tiers": {
+  "packer and checks": "Host",
+  "pack loads": "Saturn emulator (Mednafen 1.32.1, -ss.dbg_cem full, quiet profile, -sound.volume 0)"
+ },
+ "inputs": {
+  "local/inputs/streets-of-rage-2-usa.md": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+  "local/inputs/streets-of-rage-2-japan-europe.md": "edeb8a10ab697b4719e3284f7713d8e3a2e06d3aafd077fcb4833fed871b59dc",
+  "tools/pack/sor2_layout.json": "38f9845bbfc2e164efdd8d3da96a8fdd40e777ba452e08511e88963251ee8489"
+ },
+ "candidates": {
+  "m21b-packs": {
+   "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
+   "sor-collection.iso": "5bb8163d84714f4fdf54f31214e2a1350482f1758e1386c2c3658ec525055297",
+   "cd/1ST_READ.BIN": "370be37147221f9c11b84a46de4efe2699f452d3aba905ad30a50f4e69743151",
+   "cd/LAUNCHER.BIN": "370be37147221f9c11b84a46de4efe2699f452d3aba905ad30a50f4e69743151",
+   "cd/MANIFEST.BIN": "7743834ff9ed16656a49e18695578028ca684927984fe56561995902a8a2d813",
+   "cd/SOR1.BIN": "ffc246c2174519025cd39f27f8b1e006da595ceb3b09cc71ccc2d734bc5ba195",
+   "cd/SOR2.BIN": "5c26dd8382d65467cfcd81ffec0688ef56b1c31c56c04a2b00398fb59b02e160",
+   "cd/SOR3.BIN": "1c14c8fab8d5ae79768b1a740dc816e66e7bef8332f858bfdb0de1a75fe0d6b7",
+   "satiator/sor-collection.bin": "df402fa1516127d86281521514933617aea7c73b28c185c06439a69737206277"
+  },
+  "m21b-neg": {
+   "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
+   "sor-collection.iso": "2d0bbed556ba40dafd280a454e13f363a8161ad5943f3494fe5e410867c7390d",
+   "cd/1ST_READ.BIN": "370be37147221f9c11b84a46de4efe2699f452d3aba905ad30a50f4e69743151",
+   "cd/LAUNCHER.BIN": "370be37147221f9c11b84a46de4efe2699f452d3aba905ad30a50f4e69743151",
+   "cd/MANIFEST.BIN": "0970b7d463c1daa3cebdd84ac2b28be77d1614894d2356ae88e60adda88f8d21",
+   "cd/SOR1.BIN": "ffc246c2174519025cd39f27f8b1e006da595ceb3b09cc71ccc2d734bc5ba195",
+   "cd/SOR2.BIN": "5c26dd8382d65467cfcd81ffec0688ef56b1c31c56c04a2b00398fb59b02e160",
+   "cd/SOR3.BIN": "1c14c8fab8d5ae79768b1a740dc816e66e7bef8332f858bfdb0de1a75fe0d6b7",
+   "satiator/sor-collection.bin": "86d97faa0411017a5377ff7bbe5f5182943501dfb59a22e293722f72f1e33b00"
+  },
+  "m21b-m02switch": {
+   "sor-collection.cue": "d71ccb92c0c59bcfcca4d2e8a215f8afa35ec58e210d4b3fe9ca3c6769773b36",
+   "sor-collection.iso": "e0c1ede0f9562fbde8217aaf9891a1b0cdc4f9fc468dd7ed005ff36948918786",
+   "cd/1ST_READ.BIN": "6ed9e00d824a9c9cf4fef7405515595166fa2045b12c4bd2b641794a4a4df275",
+   "cd/LAUNCHER.BIN": "6ed9e00d824a9c9cf4fef7405515595166fa2045b12c4bd2b641794a4a4df275",
+   "cd/MANIFEST.BIN": "9ded5af33964bd8cedb5c554f51e06e91346fdc02e3ace719fbdcf5c3be6e66a",
+   "cd/SOR1.BIN": "1d1dcb62a7f10b38bd5816c237122a80552eee487b4ad4dae58acd34ba8fbf03",
+   "cd/SOR2.BIN": "49a45ef5061d5ea4f13d0b967e076d7f954b124ad1e658651c4b1ee4573511b7",
+   "cd/SOR3.BIN": "c30fb67226f1fc82f50d6485a04691b8d4789325350825426a955be2f20d0452",
+   "satiator/sor-collection.bin": "96c00241bdcb1aa1180fd650bba6193f5c7ff45746e7cb63add4d1ae2f7b13e1"
+  }
+ },
+ "pack_report": {
+  "load_list": [
+   {
+    "file": "P_AXEL.PAK",
+    "region": "PAK_P1",
+    "first": true
+   },
+   {
+    "file": "P_MAX.PAK",
+    "region": "PAK_P2",
+    "first": true
+   },
+   {
+    "file": "P_BLAZE.PAK",
+    "region": "PAK_P1",
+    "first": true
+   },
+   {
+    "file": "P_SKATE.PAK",
+    "region": "PAK_P2",
+    "first": true
+   },
+   {
+    "file": "MENU.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "STG1.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ1.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ2.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "STG2.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "STG3.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ1.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ3.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "STG4.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ5.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "STG5.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ2.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ4.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "STG6.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ3.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "STG7.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ1.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "STG8.PAK",
+    "region": "PAK_STAGE",
+    "first": true
+   },
+   {
+    "file": "COMMON.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ3.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ5.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "OBJ7.PAK",
+    "region": "PAK_STAGE",
+    "first": false
+   },
+   {
+    "file": "CORE_US.PAK",
+    "region": "PAK_CORE",
+    "first": true
+   },
+   {
+    "file": "CORE_JP.PAK",
+    "region": "PAK_CORE",
+    "first": true
+   }
+  ],
+  "rom": {
+   "path": "local/inputs/streets-of-rage-2-usa.md",
+   "sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1"
+  },
+  "jp_rom": {
+   "path": "streets-of-rage-2-japan-europe.md",
+   "sha256": "edeb8a10ab697b4719e3284f7713d8e3a2e06d3aafd077fcb4833fed871b59dc",
+   "anchors": 6287,
+   "bytes_differing": 8442,
+   "bytes_unmapped": 0
+  },
+  "layout_sha256": "38f9845bbfc2e164efdd8d3da96a8fdd40e777ba452e08511e88963251ee8489",
+  "options": {
+   "data_align": 4,
+   "player_art": "exact",
+   "grow": {}
+  },
+  "files": {
+   "COMMON.PAK": {
+    "bytes": 130384,
+    "sectors_bytes": 131072,
+    "sha256": "0f3b36243f3ac5fc571effa9e9ff85e6f89a91c2d7c1bf23e92a87dbbd82cf33"
+   },
+   "CORE_JP.PAK": {
+    "bytes": 403826,
+    "sectors_bytes": 405504,
+    "sha256": "63b30290a47ff6d395be415f1643e8126ec14b569cb40dd27918b8041dc0c6e0"
+   },
+   "CORE_US.PAK": {
+    "bytes": 403826,
+    "sectors_bytes": 405504,
+    "sha256": "9e24cd45778f302a6fd56f3d18c561944b3a92d3e77ccf82792a00eb536e1e91"
+   },
+   "MENU.PAK": {
+    "bytes": 48688,
+    "sectors_bytes": 49152,
+    "sha256": "5954855060f46399240d91d7c862ffd2b0ea131469bc010b3e23fd71a8db4cbc"
+   },
+   "OBJ1.PAK": {
+    "bytes": 62134,
+    "sectors_bytes": 63488,
+    "sha256": "690301971ca932dd4a3b374637ab1759d6dc3cbbaddf0488899195ef813cb492"
+   },
+   "OBJ2.PAK": {
+    "bytes": 68772,
+    "sectors_bytes": 69632,
+    "sha256": "549dbffbb642b17cc9e2a8c87ea28f1ee48f27484a5a5ff422f5e90a03309f0f"
+   },
+   "OBJ3.PAK": {
+    "bytes": 92348,
+    "sectors_bytes": 94208,
+    "sha256": "69e43862876053f0395a22f5615ea2e2e3c04bc22717bf986a2b821de680af1e"
+   },
+   "OBJ4.PAK": {
+    "bytes": 75202,
+    "sectors_bytes": 75776,
+    "sha256": "cee48a46a5d1a70a34b28857ff309bf600d7e72865ce7bc4ad620f3554aff360"
+   },
+   "OBJ5.PAK": {
+    "bytes": 111952,
+    "sectors_bytes": 112640,
+    "sha256": "8fe456437de027c9d900936432d5eb8aeb8f1e5066e857f2c02d16f690f48826"
+   },
+   "OBJ6.PAK": {
+    "bytes": 59736,
+    "sectors_bytes": 61440,
+    "sha256": "d9177b2659df5a342f2d8f9b42f09d287c67eed761f2f06e3c349b59a949534c"
+   },
+   "OBJ7.PAK": {
+    "bytes": 101616,
+    "sectors_bytes": 102400,
+    "sha256": "4422bf1e6ae42e7995f5d53cb461d2a8f679bc792ceb015dbb465258e8a448e9"
+   },
+   "P_AXEL.PAK": {
+    "bytes": 126210,
+    "sectors_bytes": 126976,
+    "sha256": "3a427d07622c76ca50abaadfb07dfb67812ba994c156329cfcf8a3238437be86"
+   },
+   "P_BLAZE.PAK": {
+    "bytes": 122912,
+    "sectors_bytes": 124928,
+    "sha256": "5154391c70f3e9f4269735162f78d7a95c61e8bcc26b3275790a015b1b4948a6"
+   },
+   "P_MAX.PAK": {
+    "bytes": 157376,
+    "sectors_bytes": 157696,
+    "sha256": "9adec9b146db10e1521607dda7f42655d7372dfc802da3f56dd36e23dffb08f7"
+   },
+   "P_SKATE.PAK": {
+    "bytes": 81560,
+    "sectors_bytes": 81920,
+    "sha256": "039b9858d7c32312c64da22a33273c2304e148a46982310ec3ca16eacfed2a04"
+   },
+   "STG1.PAK": {
+    "bytes": 117088,
+    "sectors_bytes": 118784,
+    "sha256": "cd3b691b5b08b5caa6aa72ea1a1ed202ee46dbd7b9a5145eacb61e73bff6ee1d"
+   },
+   "STG2.PAK": {
+    "bytes": 76992,
+    "sectors_bytes": 77824,
+    "sha256": "71daa6b03de8bdb58736accc2ba9e523f9579e8266954029b9f9ed4c434e72b3"
+   },
+   "STG3.PAK": {
+    "bytes": 131888,
+    "sectors_bytes": 133120,
+    "sha256": "4c83c3ebbe786bb640012c0eb73271c9a293bf6ab0b5223ff779334613d3ac43"
+   },
+   "STG4.PAK": {
+    "bytes": 77216,
+    "sectors_bytes": 77824,
+    "sha256": "bcd637bbabcd5be2ec8d406e951d3f860637b25c54dd4a1e6075827b1b5e0ad3"
+   },
+   "STG5.PAK": {
+    "bytes": 57248,
+    "sectors_bytes": 57344,
+    "sha256": "a91da05cbda65c31256f007e7cb20cf47e2bae6c1f51d45cb9704b43fcf87c95"
+   },
+   "STG6.PAK": {
+    "bytes": 60432,
+    "sectors_bytes": 61440,
+    "sha256": "f58c0574414c9cf50db5f093053b5db6786425e8f35d272b2dda081daba3e6c0"
+   },
+   "STG7.PAK": {
+    "bytes": 85024,
+    "sectors_bytes": 86016,
+    "sha256": "ece70973081319ede6a4fea0dfb1d99ebd390df25dfe962dd48f9afe51830212"
+   },
+   "STG8.PAK": {
+    "bytes": 68848,
+    "sectors_bytes": 69632,
+    "sha256": "aded50c74dd54b8f23e243b865ec548af727f264ab02f185a119bd1aae4c6247"
+   }
+  },
+  "sfx": {
+   "effects": 58,
+   "unique_samples": 53,
+   "pcm_bytes": 280526,
+   "bank_limit": 262144,
+   "rows": [
+    {
+     "request": "$81",
+     "source": "Z80 RAM",
+     "dpcm_bytes": 1445,
+     "samples": 3398,
+     "rate_hz": 13131
+    },
+    {
+     "request": "$82",
+     "source": "Z80 RAM",
+     "dpcm_bytes": 2091,
+     "samples": 4410,
+     "rate_hz": 13272
+    },
+    {
+     "request": "$83",
+     "source": "Z80 RAM",
+     "dpcm_bytes": 2097,
+     "samples": 4398,
+     "rate_hz": 13280
+    },
+    {
+     "request": "$84",
+     "source": "Z80 RAM",
+     "dpcm_bytes": 1821,
+     "samples": 3704,
+     "rate_hz": 7942
+    },
+    {
+     "request": "$85",
+     "source": "Z80 RAM",
+     "dpcm_bytes": 513,
+     "samples": 7684,
+     "rate_hz": 12007
+    },
+    {
+     "request": "$8A",
+     "source": "$060064",
+     "dpcm_bytes": 2507,
+     "samples": 4998,
+     "rate_hz": 15625
+    },
+    {
+     "request": "$8B",
+     "source": "$060064",
+     "dpcm_bytes": 2507,
+     "samples": 4998,
+     "rate_hz": 14033
+    },
+    {
+     "request": "$8C",
+     "source": "$060064",
+     "dpcm_bytes": 2507,
+     "samples": 4998,
+     "rate_hz": 12735
+    },
+    {
+     "request": "$8D",
+     "source": "$060064",
+     "dpcm_bytes": 2507,
+     "samples": 4998,
+     "rate_hz": 11656
+    },
+    {
+     "request": "$8E",
+     "source": "$060064",
+     "dpcm_bytes": 2507,
+     "samples": 4998,
+     "rate_hz": 8190
+    },
+    {
+     "request": "$8F",
+     "source": "$060064",
+     "dpcm_bytes": 2507,
+     "samples": 4998,
+     "rate_hz": 6615
+    },
+    {
+     "request": "$90",
+     "source": "$060A2F",
+     "dpcm_bytes": 2458,
+     "samples": 4894,
+     "rate_hz": 8441
+    },
+    {
+     "request": "$91",
+     "source": "$0613C9",
+     "dpcm_bytes": 2037,
+     "samples": 4094,
+     "rate_hz": 8435
+    },
+    {
+     "request": "$92",
+     "source": "$061BBE",
+     "dpcm_bytes": 984,
+     "samples": 1942,
+     "rate_hz": 8441
+    },
+    {
+     "request": "$93",
+     "source": "$061F96",
+     "dpcm_bytes": 1072,
+     "samples": 2168,
+     "rate_hz": 8428
+    },
+    {
+     "request": "$94",
+     "source": "$0623C6",
+     "dpcm_bytes": 2746,
+     "samples": 5470,
+     "rate_hz": 8441
+    },
+    {
+     "request": "$95",
+     "source": "$062E80",
+     "dpcm_bytes": 3544,
+     "samples": 7132,
+     "rate_hz": 8436
+    },
+    {
+     "request": "$96",
+     "source": "$063C58",
+     "dpcm_bytes": 1551,
+     "samples": 3072,
+     "rate_hz": 8442
+    },
+    {
+     "request": "$97",
+     "source": "$064267",
+     "dpcm_bytes": 736,
+     "samples": 1450,
+     "rate_hz": 8439
+    },
+    {
+     "request": "$98",
+     "source": "$064547",
+     "dpcm_bytes": 1335,
+     "samples": 2648,
+     "rate_hz": 8440
+    },
+    {
+     "request": "$99",
+     "source": "$064A7E",
+     "dpcm_bytes": 2110,
+     "samples": 4318,
+     "rate_hz": 8425
+    },
+    {
+     "request": "$9A",
+     "source": "$0652BC",
+     "dpcm_bytes": 758,
+     "samples": 1490,
+     "rate_hz": 8440
+    },
+    {
+     "request": "$9B",
+     "source": "$0655B2",
+     "dpcm_bytes": 2102,
+     "samples": 4200,
+     "rate_hz": 8439
+    },
+    {
+     "request": "$9C",
+     "source": "$065DE8",
+     "dpcm_bytes": 3560,
+     "samples": 7114,
+     "rate_hz": 8440
+    },
+    {
+     "request": "$9D",
+     "source": "$066BD0",
+     "dpcm_bytes": 3855,
+     "samples": 7726,
+     "rate_hz": 8439
+    },
+    {
+     "request": "$9E",
+     "source": "$06803C",
+     "dpcm_bytes": 4638,
+     "samples": 9256,
+     "rate_hz": 8442
+    },
+    {
+     "request": "$9F",
+     "source": "$06925A",
+     "dpcm_bytes": 1839,
+     "samples": 3782,
+     "rate_hz": 8422
+    },
+    {
+     "request": "$A0",
+     "source": "$069989",
+     "dpcm_bytes": 4210,
+     "samples": 8604,
+     "rate_hz": 8428
+    },
+    {
+     "request": "$A1",
+     "source": "$06A9FB",
+     "dpcm_bytes": 4089,
+     "samples": 8148,
+     "rate_hz": 8442
+    },
+    {
+     "request": "$A2",
+     "source": "$06B9F4",
+     "dpcm_bytes": 1986,
+     "samples": 3944,
+     "rate_hz": 8442
+    },
+    {
+     "request": "$A3",
+     "source": "$06C1B6",
+     "dpcm_bytes": 2643,
+     "samples": 5306,
+     "rate_hz": 8437
+    },
+    {
+     "request": "$A4",
+     "source": "$06CC09",
+     "dpcm_bytes": 1487,
+     "samples": 2972,
+     "rate_hz": 8437
+    },
+    {
+     "request": "$A5",
+     "source": "$06D1D8",
+     "dpcm_bytes": 1159,
+     "samples": 2298,
+     "rate_hz": 8439
+    },
+    {
+     "request": "$A6",
+     "source": "$06D65F",
+     "dpcm_bytes": 1890,
+     "samples": 3784,
+     "rate_hz": 8437
+    },
+    {
+     "request": "$A7",
+     "source": "$06DDC1",
+     "dpcm_bytes": 3082,
+     "samples": 6162,
+     "rate_hz": 8440
+    },
+    {
+     "request": "$A8",
+     "source": "$06E9CB",
+     "dpcm_bytes": 1451,
+     "samples": 2934,
+     "rate_hz": 8430
+    },
+    {
+     "request": "$A9",
+     "source": "$06EF76",
+     "dpcm_bytes": 3333,
+     "samples": 6646,
+     "rate_hz": 8441
+    },
+    {
+     "request": "$AA",
+     "source": "$070037",
+     "dpcm_bytes": 1480,
+     "samples": 2936,
+     "rate_hz": 8441
+    },
+    {
+     "request": "$AB",
+     "source": "$0705FF",
+     "dpcm_bytes": 4128,
+     "samples": 8282,
+     "rate_hz": 8438
+    },
+    {
+     "request": "$AC",
+     "source": "$07161F",
+     "dpcm_bytes": 1564,
+     "samples": 3136,
+     "rate_hz": 8435
+    },
+    {
+     "request": "$AD",
+     "source": "$071C3B",
+     "dpcm_bytes": 2623,
+     "samples": 5248,
+     "rate_hz": 8439
+    },
+    {
+     "request": "$AE",
+     "source": "$07267A",
+     "dpcm_bytes": 1337,
+     "samples": 2768,
+     "rate_hz": 8416
+    },
+    {
+     "request": "$AF",
+     "source": "$072BB3",
+     "dpcm_bytes": 3833,
+     "samples": 7906,
+     "rate_hz": 8423
+    },
+    {
+     "request": "$B0",
+     "source": "$073AAC",
+     "dpcm_bytes": 2983,
+     "samples": 6314,
+     "rate_hz": 8408
+    },
+    {
+     "request": "$B1",
+     "source": "$074653",
+     "dpcm_bytes": 1378,
+     "samples": 2846,
+     "rate_hz": 8418
+    },
+    {
+     "request": "$B2",
+     "source": "$074BB5",
+     "dpcm_bytes": 3942,
+     "samples": 8056,
+     "rate_hz": 8428
+    },
+    {
+     "request": "$B3",
+     "source": "$075B1B",
+     "dpcm_bytes": 3928,
+     "samples": 8264,
+     "rate_hz": 8412
+    },
+    {
+     "request": "$B4",
+     "source": "$076A73",
+     "dpcm_bytes": 4391,
+     "samples": 9496,
+     "rate_hz": 8397
+    },
+    {
+     "request": "$B5",
+     "source": "$078041",
+     "dpcm_bytes": 1413,
+     "samples": 3020,
+     "rate_hz": 8399
+    },
+    {
+     "request": "$B6",
+     "source": "$0785C6",
+     "dpcm_bytes": 1473,
+     "samples": 3062,
+     "rate_hz": 8415
+    },
+    {
+     "request": "$B7",
+     "source": "$078B87",
+     "dpcm_bytes": 5284,
+     "samples": 10904,
+     "rate_hz": 8423
+    },
+    {
+     "request": "$B8",
+     "source": "$07A02B",
+     "dpcm_bytes": 4660,
+     "samples": 9566,
+     "rate_hz": 7940
+    },
+    {
+     "request": "$B9",
+     "source": "$07B25F",
+     "dpcm_bytes": 2184,
+     "samples": 4428,
+     "rate_hz": 7944
+    },
+    {
+     "request": "$BA",
+     "source": "$07BAE7",
+     "dpcm_bytes": 6129,
+     "samples": 14770,
+     "rate_hz": 7867
+    },
+    {
+     "request": "$BB",
+     "source": "$07D2D8",
+     "dpcm_bytes": 4089,
+     "samples": 8828,
+     "rate_hz": 8398
+    },
+    {
+     "request": "$BC",
+     "source": "$07E2D1",
+     "dpcm_bytes": 1194,
+     "samples": 2728,
+     "rate_hz": 8365
+    },
+    {
+     "request": "$BD",
+     "source": "$07E77B",
+     "dpcm_bytes": 1272,
+     "samples": 2680,
+     "rate_hz": 8407
+    },
+    {
+     "request": "$BE",
+     "source": "$07EC73",
+     "dpcm_bytes": 2524,
+     "samples": 5142,
+     "rate_hz": 8428
+    }
+   ],
+   "error": "bank 280526 B over 256 KiB"
+  },
+  "checks": [
+   {
+    "check": "P_AXEL.PAK in a player slot",
+    "bytes": 126976,
+    "limit": 163840,
+    "pass": true,
+    "spare": 36864
+   },
+   {
+    "check": "P_MAX.PAK in a player slot",
+    "bytes": 157696,
+    "limit": 163840,
+    "pass": true,
+    "spare": 6144
+   },
+   {
+    "check": "P_BLAZE.PAK in a player slot",
+    "bytes": 124928,
+    "limit": 163840,
+    "pass": true,
+    "spare": 38912
+   },
+   {
+    "check": "P_SKATE.PAK in a player slot",
+    "bytes": 81920,
+    "limit": 163840,
+    "pass": true,
+    "spare": 81920
+   },
+   {
+    "check": "MENU.PAK in the stage region",
+    "bytes": 49152,
+    "limit": 520192,
+    "pass": true
+   },
+   {
+    "check": "Stage 1 region (base, COMMON, two sections' objects)",
+    "bytes": 382976,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ1",
+     "OBJ2"
+    ]
+   },
+   {
+    "check": "Stage 1 with three sections' objects (reported)",
+    "bytes": 382976,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ1",
+     "OBJ2"
+    ]
+   },
+   {
+    "check": "Stage 2 region (base, COMMON, two sections' objects)",
+    "bytes": 208896,
+    "limit": 520192,
+    "pass": true,
+    "objects": []
+   },
+   {
+    "check": "Stage 2 with three sections' objects (reported)",
+    "bytes": 208896,
+    "limit": 520192,
+    "pass": null,
+    "objects": []
+   },
+   {
+    "check": "Stage 3 region (base, COMMON, two sections' objects)",
+    "bytes": 421888,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ1",
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 3 with three sections' objects (reported)",
+    "bytes": 421888,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ1",
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 4 region (base, COMMON, two sections' objects)",
+    "bytes": 321536,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ5"
+    ]
+   },
+   {
+    "check": "Stage 4 with three sections' objects (reported)",
+    "bytes": 321536,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ5"
+    ]
+   },
+   {
+    "check": "Stage 5 region (base, COMMON, two sections' objects)",
+    "bytes": 333824,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ2",
+     "OBJ4"
+    ]
+   },
+   {
+    "check": "Stage 5 with three sections' objects (reported)",
+    "bytes": 333824,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ2",
+     "OBJ4"
+    ]
+   },
+   {
+    "check": "Stage 6 region (base, COMMON, two sections' objects)",
+    "bytes": 286720,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 6 with three sections' objects (reported)",
+    "bytes": 286720,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ3"
+    ]
+   },
+   {
+    "check": "Stage 7 region (base, COMMON, two sections' objects)",
+    "bytes": 280576,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ1"
+    ]
+   },
+   {
+    "check": "Stage 7 with three sections' objects (reported)",
+    "bytes": 280576,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ1"
+    ]
+   },
+   {
+    "check": "Stage 8 region (base, COMMON, two sections' objects)",
+    "bytes": 415744,
+    "limit": 520192,
+    "pass": true,
+    "objects": [
+     "OBJ5",
+     "OBJ7"
+    ]
+   },
+   {
+    "check": "Stage 8 with three sections' objects (reported)",
+    "bytes": 509952,
+    "limit": 520192,
+    "pass": null,
+    "objects": [
+     "OBJ3",
+     "OBJ5",
+     "OBJ7"
+    ]
+   },
+   {
+    "check": "CORE_US.PAK in g_core_pak",
+    "bytes": 405504,
+    "limit": 425984,
+    "pass": true
+   },
+   {
+    "check": "CORE_JP.PAK in g_core_pak",
+    "bytes": 405504,
+    "limit": 425984,
+    "pass": true
+   },
+   {
+    "check": "SFX bank in Sound RAM 0x08000-0x47FFF",
+    "bytes": 280526,
+    "limit": 262144,
+    "pass": false
+   },
+   {
+    "check": "4 MiB cartridge cache (players, stages, COMMON, MENU, objects)",
+    "bytes": 1933312,
+    "limit": 4194304,
+    "pass": true
+   }
+  ],
+  "pass": false
+ },
+ "failure_case_pack_report_checks": [
+  {
+   "check": "P_MAX.PAK in a player slot",
+   "bytes": 165888,
+   "limit": 163840,
+   "pass": false,
+   "spare": -2048
+  },
+  {
+   "check": "SFX bank in Sound RAM 0x08000-0x47FFF",
+   "bytes": 280526,
+   "limit": 262144,
+   "pass": false
+  }
+ ],
+ "verify": [
+  "PASS  LZ: every layout stream equals the 68000 routine's output  (85 / 85 streams, 841,744 B)",
+  "PASS  DAC: every request's writes equal the C model's (values and times)  (58 / 58 requests, 305,516 writes)",
+  "PASS  packs: every entry holds the cartridge bytes or the unpacked stream at its address  (1,231 entries)",
+  "FAIL  SFX.PAK built  (bank 280526 B over 256 KiB)",
+  "PASS  coverage: every route-time data read is in CORE_US.PAK's index  (106,097 B read; missing 0 B)",
+  "PASS  object window ($AA00) tile sharing within a frame (reported, M2.1a open question)  (6,706 of 146,657 frames; 7,512,575 cells, 7,019,127 distinct tiles; most in one frame 96 cells (3,072 B))",
+  "PASS  coverage: every art block the routes DMA is in a player or object pack",
+  "PASS  coverage: every LZ stream the routes unpack is in a stage, COMMON or MENU pack",
+  "PASS  coverage: every banked DAC sample the routes play is an SFX.PAK request",
+  "VERIFY FAIL"
+ ],
+ "mednafen_runs": {
+  "final-m02switch-none": {
+   "dir": "local/m21b/final-m02switch-none.vabhxb9i",
+   "diag": {
+    "boots_launcher": 4,
+    "boots_sor1": 1,
+    "boots_sor2": 1,
+    "boots_sor3": 1,
+    "switches": 6,
+    "script_tick": 780,
+    "cart_id": 0,
+    "cart_rw_ok": 0,
+    "verdict": 1346458451,
+    "verdict_tick": 780,
+    "pak_expected": 0,
+    "pak_loads": 0,
+    "pak_ok": 0,
+    "pak_missing": 0,
+    "pak_over": 0,
+    "pak_bad": 0,
+    "pak_first_bad": 0,
+    "pak_guard_changed": 0,
+    "pak_bytes": 0,
+    "pak_window_max": 0,
+    "pak_lookups": 0,
+    "pak_vblanks": 0
+   },
+   "checks": [
+    "PASS  diag block present  (magic 534a4447)",
+    "PASS  flow reached its end (script exhausted on the shelf)  (verdict 50415353, tick 780)",
+    "PASS  SNDON handshake 0x5351  (tries 1)",
+    "PASS  heap walker sees a 4 KiB probe allocation",
+    "PASS  heap high-water <= 32 KiB  (0 B (used max 0 B))",
+    "PASS  __end <= 0x060F8000 at run time  (0x060b3c30)",
+    "PASS  BIOS Backup RAM entry at 0x06000358 is a ROM address  (0x0007d600)",
+    "PASS  BUP library within its 16 KiB area  (14394 B)",
+    "PASS  BUP work within its 8 KiB area, guard untouched  (192 B, guard 0)",
+    "PASS  game frame did not advance after staging began  (150 / 150)",
+    "PASS  save written before the switch is what the launcher loads  (wrote 1 (rc 0), loaded 1)",
+    "PASS  three games launched and returned  (sor 1/1/1, launcher 4, switches 6)",
+    "PASS  every switch CRC-checked, no failure or retry  (crc 0/6 over 6 switches, retry 0)",
+    "PASS  cartridge as configured  (id 0x00 rw 0)",
+    "PASS  SOR_COLL_01 saved and verified  (save 0 verify 0)",
+    "PASS  comment reads back as written (Lead: <= 10 characters)",
+    "GATE PASS"
+   ]
+  },
+  "final-neg-none": {
+   "dir": "local/m21b/final-neg-none.glsxge9q",
+   "diag": {
+    "boots_launcher": 2,
+    "boots_sor1": 0,
+    "boots_sor2": 1,
+    "boots_sor3": 0,
+    "switches": 2,
+    "script_tick": 344,
+    "cart_id": 0,
+    "cart_rw_ok": 0,
+    "verdict": 1346458451,
+    "verdict_tick": 344,
+    "pak_expected": 35,
+    "pak_loads": 34,
+    "pak_ok": 34,
+    "pak_missing": 0,
+    "pak_over": 1,
+    "pak_bad": 0,
+    "pak_first_bad": 2,
+    "pak_guard_changed": 0,
+    "pak_bytes": 4007936,
+    "pak_window_max": 520192,
+    "pak_lookups": 2470,
+    "pak_vblanks": 1364
+   },
+   "checks": [
+    "PASS  diag block present  (magic 534a4447)",
+    "PASS  flow reached its end (script exhausted on the shelf)  (verdict 50415353, tick 344)",
+    "PASS  RAM cartridge as configured  (cart id 0x00)",
+    "FAIL  every pack in the list found, read and checked  (expected 35, loaded 34, ok 34, missing 0, over 1, bad 0, first bad 2)",
+    "PASS  no region's 2 KiB guard changed  (0 B)",
+    "PASS  game returned to the launcher after the check  (launcher 2, sor2 1)",
+    "PASS  the list is the build's  (35 / 35)",
+    "FAIL  every entry looked up by address  (2470 / 2472)",
+    "PASS  largest stage-region window as the packer measured  (520192 / 520192 B)",
+    "GATE FAIL"
+   ]
+  },
+  "final-packs-extram4": {
+   "dir": "local/m21b/final-packs-extram4.aeh2znmn",
+   "diag": {
+    "boots_launcher": 2,
+    "boots_sor1": 0,
+    "boots_sor2": 1,
+    "boots_sor3": 0,
+    "switches": 2,
+    "script_tick": 344,
+    "cart_id": 92,
+    "cart_rw_ok": 1,
+    "verdict": 1346458451,
+    "verdict_tick": 344,
+    "pak_expected": 35,
+    "pak_loads": 35,
+    "pak_ok": 35,
+    "pak_missing": 0,
+    "pak_over": 0,
+    "pak_bad": 0,
+    "pak_first_bad": 0,
+    "pak_guard_changed": 0,
+    "pak_bytes": 4098048,
+    "pak_window_max": 509952,
+    "pak_lookups": 2476,
+    "pak_vblanks": 1404
+   },
+   "checks": [
+    "PASS  diag block present  (magic 534a4447)",
+    "PASS  flow reached its end (script exhausted on the shelf)  (verdict 50415353, tick 344)",
+    "PASS  RAM cartridge as configured  (cart id 0x5c)",
+    "PASS  every pack in the list found, read and checked  (expected 35, loaded 35, ok 35, missing 0, over 0, bad 0, first bad 0)",
+    "PASS  no region's 2 KiB guard changed  (0 B)",
+    "PASS  game returned to the launcher after the check  (launcher 2, sor2 1)",
+    "PASS  the list is the build's  (35 / 35)",
+    "PASS  every entry looked up by address  (2476 / 2476)",
+    "PASS  largest stage-region window as the packer measured  (509952 / 509952 B)",
+    "GATE PASS"
+   ]
+  },
+  "final-packs-none": {
+   "dir": "local/m21b/final-packs-none.85m7v4f5",
+   "diag": {
+    "boots_launcher": 2,
+    "boots_sor1": 0,
+    "boots_sor2": 1,
+    "boots_sor3": 0,
+    "switches": 2,
+    "script_tick": 344,
+    "cart_id": 0,
+    "cart_rw_ok": 0,
+    "verdict": 1346458451,
+    "verdict_tick": 344,
+    "pak_expected": 35,
+    "pak_loads": 35,
+    "pak_ok": 35,
+    "pak_missing": 0,
+    "pak_over": 0,
+    "pak_bad": 0,
+    "pak_first_bad": 0,
+    "pak_guard_changed": 0,
+    "pak_bytes": 4098048,
+    "pak_window_max": 509952,
+    "pak_lookups": 2476,
+    "pak_vblanks": 1404
+   },
+   "checks": [
+    "PASS  diag block present  (magic 534a4447)",
+    "PASS  flow reached its end (script exhausted on the shelf)  (verdict 50415353, tick 344)",
+    "PASS  RAM cartridge as configured  (cart id 0x00)",
+    "PASS  every pack in the list found, read and checked  (expected 35, loaded 35, ok 35, missing 0, over 0, bad 0, first bad 0)",
+    "PASS  no region's 2 KiB guard changed  (0 B)",
+    "PASS  game returned to the launcher after the check  (launcher 2, sor2 1)",
+    "PASS  the list is the build's  (35 / 35)",
+    "PASS  every entry looked up by address  (2476 / 2476)",
+    "PASS  largest stage-region window as the packer measured  (509952 / 509952 B)",
+    "GATE PASS"
+   ]
+  }
+ },
+ "music": {
+  "renders": {
+   "S2_01": {
+    "name": "S2_01",
+    "request": "0x0101",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 4480,
+    "start_frame": 3578,
+    "verified_frames": 4944,
+    "dac_frames_differing": 0,
+    "frames_logged": 13002,
+    "loop_start": 1910728,
+    "loop_end": 4303142,
+    "loop_samples": 2392414,
+    "loop_seconds": 74.763,
+    "loop_head_bytes": 30776,
+    "rejoin_sector": 965,
+    "mclk_per_sample": [
+     4014259200,
+     2392414
+    ],
+    "rate_hz": 32000.0023,
+    "splice_max_diff": 4573,
+    "adpcm_error_near_rejoin": 2539,
+    "crossfade": true,
+    "adp_bytes": 4339712,
+    "adp_sha256": "05a758a03ce75c4ce5039a53eac231566c1048cbe0b3ef08ed0cb6d4e57ebfdb"
+   },
+   "S2_02": {
+    "name": "S2_02",
+    "request": "0x0102",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 6272,
+    "start_frame": 5385,
+    "verified_frames": 6736,
+    "dac_frames_differing": 7,
+    "frames_logged": 18393,
+    "loop_start": 2875703,
+    "loop_end": 6225082,
+    "loop_samples": 3349379,
+    "loop_seconds": 104.668,
+    "loop_head_bytes": 32457,
+    "rejoin_sector": 1437,
+    "mclk_per_sample": [
+     5619962880,
+     3349379
+    ],
+    "rate_hz": 31999.9966,
+    "splice_max_diff": 1454,
+    "adpcm_error_near_rejoin": 1839,
+    "crossfade": false,
+    "adp_bytes": 6260736,
+    "adp_sha256": "6446b576446565993af353a9f9a6f028733262efa624ea9e6e4c20f5c86fc9a2"
+   },
+   "S2_03": {
+    "name": "S2_03",
+    "request": "0x0103",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 15120,
+    "start_frame": 1208,
+    "verified_frames": 15584,
+    "dac_frames_differing": 103,
+    "frames_logged": 31912,
+    "loop_start": 645098,
+    "loop_end": 8719495,
+    "loop_samples": 8074397,
+    "loop_seconds": 252.325,
+    "loop_head_bytes": 30742,
+    "rejoin_sector": 347,
+    "mclk_per_sample": [
+     13548124800,
+     8074397
+    ],
+    "rate_hz": 32000.0013,
+    "splice_max_diff": 1594,
+    "adpcm_error_near_rejoin": 1136,
+    "crossfade": true,
+    "adp_bytes": 8755200,
+    "adp_sha256": "3a5df90de73329f240d6fa0665bca9f73d1b1ea4c528eb9f4a04802b85011290"
+   },
+   "S2_04": {
+    "name": "S2_04",
+    "request": "0x0104",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 18144,
+    "start_frame": 1443,
+    "verified_frames": 18608,
+    "dac_frames_differing": 13,
+    "frames_logged": 38195,
+    "loop_start": 770593,
+    "loop_end": 10459869,
+    "loop_samples": 9689276,
+    "loop_seconds": 302.79,
+    "loop_head_bytes": 32223,
+    "rejoin_sector": 409,
+    "mclk_per_sample": [
+     16257749760,
+     9689276
+    ],
+    "rate_hz": 32000.0,
+    "splice_max_diff": 2120,
+    "adpcm_error_near_rejoin": 1348,
+    "crossfade": true,
+    "adp_bytes": 10496000,
+    "adp_sha256": "e834501d939c8c5a4a18931e1d8f5b02e1fb20207765bfc6c00e4b4e717b15b0"
+   },
+   "S2_05": {
+    "name": "S2_05",
+    "request": "0x0105",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 6272,
+    "start_frame": 1744,
+    "verified_frames": 6736,
+    "dac_frames_differing": 0,
+    "frames_logged": 14752,
+    "loop_start": 931333,
+    "loop_end": 4280712,
+    "loop_samples": 3349379,
+    "loop_seconds": 104.668,
+    "loop_head_bytes": 31227,
+    "rejoin_sector": 487,
+    "mclk_per_sample": [
+     5619962880,
+     3349379
+    ],
+    "rate_hz": 31999.9966,
+    "splice_max_diff": 420,
+    "adpcm_error_near_rejoin": 719,
+    "crossfade": false,
+    "adp_bytes": 4317184,
+    "adp_sha256": "5f9a71c2043e24c51d6a6f6e5c8afe1f72414f3462bbf1b24d8aa0779d3f2987"
+   },
+   "S2_06": {
+    "name": "S2_06",
+    "request": "0x0106",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 4032,
+    "start_frame": 1152,
+    "verified_frames": 4496,
+    "dac_frames_differing": 0,
+    "frames_logged": 9680,
+    "loop_start": 615192,
+    "loop_end": 2768364,
+    "loop_samples": 2153172,
+    "loop_seconds": 67.287,
+    "loop_head_bytes": 31976,
+    "rejoin_sector": 333,
+    "mclk_per_sample": [
+     3612833280,
+     2153172
+    ],
+    "rate_hz": 31999.9934,
+    "splice_max_diff": 1637,
+    "adpcm_error_near_rejoin": 906,
+    "crossfade": true,
+    "adp_bytes": 2803712,
+    "adp_sha256": "29f5d04d14a6a257ce3067cce7c1e06e871095968f12ed1b69e3b3b3ef54034b"
+   },
+   "S2_07": {
+    "name": "S2_07",
+    "request": "0x0107",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 53760,
+    "start_frame": 5383,
+    "verified_frames": 54224,
+    "dac_frames_differing": 0,
+    "frames_logged": 113367,
+    "loop_start": 2874635,
+    "loop_end": 31583601,
+    "loop_samples": 28708966,
+    "loop_seconds": 897.155,
+    "loop_head_bytes": 31477,
+    "rejoin_sector": 1436,
+    "mclk_per_sample": [
+     48171110400,
+     28708966
+    ],
+    "rate_hz": 32000.0001,
+    "splice_max_diff": 284,
+    "adpcm_error_near_rejoin": 1636,
+    "crossfade": false,
+    "adp_bytes": 31619072,
+    "adp_sha256": "6ed76a71e94642b3c26a44eb4cbcfab723e88690beca02508be845d49ff621bf"
+   },
+   "S2_08": {
+    "name": "S2_08",
+    "request": "0x0108",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 43792,
+    "start_frame": 4098,
+    "verified_frames": 44256,
+    "dac_frames_differing": 0,
+    "frames_logged": 92146,
+    "loop_start": 2188418,
+    "loop_end": 25574263,
+    "loop_samples": 23385845,
+    "loop_seconds": 730.808,
+    "loop_head_bytes": 31614,
+    "rejoin_sector": 1101,
+    "mclk_per_sample": [
+     39239383680,
+     23385845
+    ],
+    "rate_hz": 31999.9998,
+    "splice_max_diff": 801,
+    "adpcm_error_near_rejoin": 553,
+    "crossfade": true,
+    "adp_bytes": 25610240,
+    "adp_sha256": "e2f9ba51bd64fa678ea6a1cdcee742486ddf23d661e8029be70d0427e717455f"
+   },
+   "S2_09": {
+    "name": "S2_09",
+    "request": "0x0109",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 35840,
+    "start_frame": 3106,
+    "verified_frames": 36304,
+    "dac_frames_differing": 0,
+    "frames_logged": 75250,
+    "loop_start": 1658670,
+    "loop_end": 20797981,
+    "loop_samples": 19139311,
+    "loop_seconds": 598.103,
+    "loop_head_bytes": 30930,
+    "rejoin_sector": 842,
+    "mclk_per_sample": [
+     32114073600,
+     19139311
+    ],
+    "rate_hz": 32000.0006,
+    "splice_max_diff": 1778,
+    "adpcm_error_near_rejoin": 1713,
+    "crossfade": true,
+    "adp_bytes": 20834304,
+    "adp_sha256": "14127d66e2a371fd57d3d3f16578529465844b153c3c0f4a72fbd96b542061fa"
+   },
+   "S2_0B": {
+    "name": "S2_0B",
+    "request": "0x010B",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 336,
+    "start_frame": 478,
+    "verified_frames": 800,
+    "dac_frames_differing": 0,
+    "frames_logged": 1614,
+    "loop_start": 255262,
+    "loop_end": 434693,
+    "loop_samples": 179431,
+    "loop_seconds": 5.607,
+    "loop_head_bytes": 31458,
+    "rejoin_sector": 157,
+    "mclk_per_sample": [
+     301069440,
+     179431
+    ],
+    "rate_hz": 31999.9934,
+    "splice_max_diff": 0,
+    "adpcm_error_near_rejoin": 0,
+    "crossfade": false,
+    "adp_bytes": 471040,
+    "adp_sha256": "14795fe1cfcd942380169cb94dcb9546d1b8e4bc2d2d3b6afbfd08b0be388eda"
+   },
+   "S2_0D": {
+    "name": "S2_0D",
+    "request": "0x010D",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 5376,
+    "start_frame": 941,
+    "verified_frames": 5840,
+    "dac_frames_differing": 0,
+    "frames_logged": 12157,
+    "loop_start": 502514,
+    "loop_end": 3373411,
+    "loop_samples": 2870897,
+    "loop_seconds": 89.716,
+    "loop_head_bytes": 32014,
+    "rejoin_sector": 278,
+    "mclk_per_sample": [
+     4817111040,
+     2870897
+    ],
+    "rate_hz": 32000.0045,
+    "splice_max_diff": 1350,
+    "adpcm_error_near_rejoin": 1568,
+    "crossfade": false,
+    "adp_bytes": 3409920,
+    "adp_sha256": "b4f7a3c42ba3608bcc5bab2c8d65186d919506511ee6c81e4114f2090a743892"
+   },
+   "S2_0E": {
+    "name": "S2_0E",
+    "request": "0x010E",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 24192,
+    "start_frame": 1141,
+    "verified_frames": 24656,
+    "dac_frames_differing": 0,
+    "frames_logged": 49989,
+    "loop_start": 609318,
+    "loop_end": 13528353,
+    "loop_samples": 12919035,
+    "loop_seconds": 403.72,
+    "loop_head_bytes": 31706,
+    "rejoin_sector": 330,
+    "mclk_per_sample": [
+     21676999680,
+     12919035
+    ],
+    "rate_hz": 32000.0008,
+    "splice_max_diff": 3396,
+    "adpcm_error_near_rejoin": 2321,
+    "crossfade": true,
+    "adp_bytes": 13563904,
+    "adp_sha256": "828a593a3411692fd3eb575d5c894deb8ee57266d6d1b68d8caf5783a995b2da"
+   },
+   "S2_0F": {
+    "name": "S2_0F",
+    "request": "0x010F",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 3584,
+    "start_frame": 900,
+    "verified_frames": 4048,
+    "dac_frames_differing": 12,
+    "frames_logged": 8532,
+    "loop_start": 480619,
+    "loop_end": 2394550,
+    "loop_samples": 1913931,
+    "loop_seconds": 59.81,
+    "loop_head_bytes": 31381,
+    "rejoin_sector": 267,
+    "mclk_per_sample": [
+     3211407360,
+     1913931
+    ],
+    "rate_hz": 31999.9989,
+    "splice_max_diff": 2786,
+    "adpcm_error_near_rejoin": 1434,
+    "crossfade": true,
+    "adp_bytes": 2430976,
+    "adp_sha256": "7fc71861bbb9951b55c08c5fc861a04b4b6aa78f23bf27a9a63f163362b8a08c"
+   },
+   "S2_11": {
+    "name": "S2_11",
+    "request": "0x0111",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 2688,
+    "start_frame": 1794,
+    "verified_frames": 3152,
+    "dac_frames_differing": 14,
+    "frames_logged": 7634,
+    "loop_start": 958034,
+    "loop_end": 2393482,
+    "loop_samples": 1435448,
+    "loop_seconds": 44.858,
+    "loop_head_bytes": 31150,
+    "rejoin_sector": 500,
+    "mclk_per_sample": [
+     2408555520,
+     1435448
+    ],
+    "rate_hz": 31999.9934,
+    "splice_max_diff": 1811,
+    "adpcm_error_near_rejoin": 1571,
+    "crossfade": true,
+    "adp_bytes": 2428928,
+    "adp_sha256": "4e3f344b8707a842d82baf8c582a58dbac388523a393c6ebc5273432e7157c02"
+   },
+   "S2_12": {
+    "name": "S2_12",
+    "request": "0x0112",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 6272,
+    "start_frame": 5833,
+    "verified_frames": 6736,
+    "dac_frames_differing": 7,
+    "frames_logged": 18841,
+    "loop_start": 3114944,
+    "loop_end": 6464323,
+    "loop_samples": 3349379,
+    "loop_seconds": 104.668,
+    "loop_head_bytes": 30784,
+    "rejoin_sector": 1553,
+    "mclk_per_sample": [
+     5619962880,
+     3349379
+    ],
+    "rate_hz": 31999.9966,
+    "splice_max_diff": 1829,
+    "adpcm_error_near_rejoin": 1297,
+    "crossfade": true,
+    "adp_bytes": 6500352,
+    "adp_sha256": "5cc264cfe1a3e63bacd8ecbfcdfeab71a66fc2a24670d973b63e4c09a8303195"
+   },
+   "S2_13": {
+    "name": "S2_13",
+    "request": "0x0113",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 1792,
+    "start_frame": 1795,
+    "verified_frames": 2256,
+    "dac_frames_differing": 0,
+    "frames_logged": 5843,
+    "loop_start": 958569,
+    "loop_end": 1915535,
+    "loop_samples": 956966,
+    "loop_seconds": 29.905,
+    "loop_head_bytes": 32663,
+    "rejoin_sector": 501,
+    "mclk_per_sample": [
+     1605703680,
+     956966
+    ],
+    "rate_hz": 32000.0157,
+    "splice_max_diff": 3313,
+    "adpcm_error_near_rejoin": 1634,
+    "crossfade": true,
+    "adp_bytes": 1951744,
+    "adp_sha256": "68fd17ee6d516941492ced4ee8680c5a305f7fe0a1d69a8fffed86f860605b72"
+   },
+   "S2_14": {
+    "name": "S2_14",
+    "request": "0x0114",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 5376,
+    "start_frame": 3617,
+    "verified_frames": 5840,
+    "dac_frames_differing": 0,
+    "frames_logged": 14833,
+    "loop_start": 1931555,
+    "loop_end": 4802452,
+    "loop_samples": 2870897,
+    "loop_seconds": 89.716,
+    "loop_head_bytes": 32477,
+    "rejoin_sector": 976,
+    "mclk_per_sample": [
+     4817111040,
+     2870897
+    ],
+    "rate_hz": 32000.0045,
+    "splice_max_diff": 3989,
+    "adpcm_error_near_rejoin": 4110,
+    "crossfade": false,
+    "adp_bytes": 4837376,
+    "adp_sha256": "3c3d92322802951b2e84fad81e275328c3bb48b69940699a0ef0c32e6cba927b"
+   },
+   "S2_15": {
+    "name": "S2_15",
+    "request": "0x0115",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 29568,
+    "start_frame": 3022,
+    "verified_frames": 30032,
+    "dac_frames_differing": 0,
+    "frames_logged": 62622,
+    "loop_start": 1613812,
+    "loop_end": 17403743,
+    "loop_samples": 15789931,
+    "loop_seconds": 493.435,
+    "loop_head_bytes": 30732,
+    "rejoin_sector": 820,
+    "mclk_per_sample": [
+     26494110720,
+     15789931
+    ],
+    "rate_hz": 31999.9994,
+    "splice_max_diff": 2257,
+    "adpcm_error_near_rejoin": 3448,
+    "crossfade": false,
+    "adp_bytes": 17438720,
+    "adp_sha256": "9d0948f8e35d17173807e81fb015c21325633d2bdcbc56c4a671ce201984bfde"
+   },
+   "S2_16": {
+    "name": "S2_16",
+    "request": "0x0116",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 2688,
+    "start_frame": 1021,
+    "verified_frames": 3152,
+    "dac_frames_differing": 4,
+    "frames_logged": 6861,
+    "loop_start": 545236,
+    "loop_end": 1980684,
+    "loop_samples": 1435448,
+    "loop_seconds": 44.858,
+    "loop_head_bytes": 32300,
+    "rejoin_sector": 299,
+    "mclk_per_sample": [
+     2408555520,
+     1435448
+    ],
+    "rate_hz": 31999.9934,
+    "splice_max_diff": 1869,
+    "adpcm_error_near_rejoin": 2772,
+    "crossfade": false,
+    "adp_bytes": 2017280,
+    "adp_sha256": "b2698e3d7fd2e4af1163b8f6bbea4567e1b6bf229c6115ea4fe214ffb94e0bdd"
+   },
+   "S2_18": {
+    "name": "S2_18",
+    "request": "0x0118",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 32256,
+    "start_frame": 41,
+    "verified_frames": 32720,
+    "dac_frames_differing": 12,
+    "frames_logged": 65017,
+    "loop_start": 21895,
+    "loop_end": 17247275,
+    "loop_samples": 17225380,
+    "loop_seconds": 538.293,
+    "loop_head_bytes": 31353,
+    "rejoin_sector": 43,
+    "mclk_per_sample": [
+     28902666240,
+     17225380
+    ],
+    "rate_hz": 32000.0008,
+    "splice_max_diff": 570,
+    "adpcm_error_near_rejoin": 1797,
+    "crossfade": false,
+    "adp_bytes": 17283072,
+    "adp_sha256": "d31b8985de31c96785f39ffaf2c1f1f72678e729965f600b14510132b6b180e3"
+   },
+   "S2_19": {
+    "name": "S2_19",
+    "request": "0x0119",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "last_key_on_frame": 2447,
+    "oneshot": true,
+    "samples": 196437,
+    "seconds": 6.139,
+    "adp_bytes": 231424,
+    "adp_sha256": "acec797e407e6f429f441aa47644cbc453eaba49c6d2922af6ffc14c4373ee6c"
+   },
+   "S2_1A": {
+    "name": "S2_1A",
+    "request": "0x011A",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 1792,
+    "start_frame": 915,
+    "verified_frames": 2256,
+    "dac_frames_differing": 86,
+    "frames_logged": 4963,
+    "loop_start": 488630,
+    "loop_end": 1445596,
+    "loop_samples": 956966,
+    "loop_seconds": 29.905,
+    "loop_head_bytes": 31562,
+    "rejoin_sector": 271,
+    "mclk_per_sample": [
+     1605703680,
+     956966
+    ],
+    "rate_hz": 32000.0157,
+    "splice_max_diff": 3367,
+    "adpcm_error_near_rejoin": 1583,
+    "crossfade": true,
+    "adp_bytes": 1480704,
+    "adp_sha256": "de7bacb5fcf25cde53e5becdc38b3903dd5ef0f1347823b9d27afe49d9213e87"
+   },
+   "S2_1B": {
+    "name": "S2_1B",
+    "request": "0x011B",
+    "rom": "streets-of-rage-2-usa.md",
+    "rom_sha256": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "first_frame": 2199,
+    "period_frames": 16128,
+    "start_frame": 2344,
+    "verified_frames": 16592,
+    "dac_frames_differing": 30,
+    "frames_logged": 35064,
+    "loop_start": 1251746,
+    "loop_end": 9864436,
+    "loop_samples": 8612690,
+    "loop_seconds": 269.147,
+    "loop_head_bytes": 32350,
+    "rejoin_sector": 644,
+    "mclk_per_sample": [
+     14451333120,
+     8612690
+    ],
+    "rate_hz": 32000.0008,
+    "splice_max_diff": 1384,
+    "adpcm_error_near_rejoin": 1162,
+    "crossfade": true,
+    "adp_bytes": 9900032,
+    "adp_sha256": "9893681bb31e0efbce38822f1747802b8352246bb0bcc5664103d3b4b88b2647"
+   }
+  },
+  "not_rendered": [
+   {
+    "request": "0x010A",
+    "why": "no frame-exact loop within 120,000 frames (33 min; M2.1b survey)"
+   },
+   {
+    "request": "0x0117",
+    "why": "no frame-exact loop within 120,000 frames (33 min; M2.1b survey)"
+   },
+   {
+    "request": "0x010C",
+    "why": "loops but keys no note: not music (M0.3 survey); 0x0110 is the same"
+   },
+   {
+    "request": "0x011C-0x0120",
+    "why": "no sound beyond the paused game's own (M2.1b survey)"
+   }
+  ],
+  "total_adp_bytes": 198981632
+ }
+}

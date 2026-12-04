@@ -3,8 +3,10 @@
 
 /*
  * CD file loader (master plan §2.2): root-directory lookup through Yaul's
- * cdfs and whole-file reads by FAD. The 4 MiB cartridge cache arrives with
- * the packers (M2.1b); M0.2 loads executables and MANIFEST.BIN.
+ * cdfs and whole-file reads by FAD (M0.2), and the SPAK container the
+ * packers write (M2.1b, tools/pack/spak.py): a sorted index from cartridge
+ * address to unpacked bytes, looked up by binary search (§5.1). The 4 MiB
+ * cartridge cache arrives with the game that uses it (M2.3).
  */
 
 #include <stdbool.h>
@@ -29,5 +31,28 @@ sat_pak_sector_round(uint32_t size)
 {
     return (size + 2047u) & ~2047u;
 }
+
+/* An SPAK loaded whole into memory (big-endian header, tools/pack/spak.py). */
+typedef struct {
+    const uint8_t *index; /* 16-byte entries: address, cartridge bytes, offset, size */
+    const uint8_t *data;
+    uint32_t count;
+    uint32_t data_bytes;
+    uint8_t kind;
+    uint8_t edition;
+} sat_spak_t;
+
+typedef enum {
+    SAT_SPAK_OK = 0,
+    SAT_SPAK_BAD_HEADER, /* magic, version, sizes or header CRC */
+    SAT_SPAK_BAD_DATA,   /* data CRC */
+    SAT_SPAK_BAD_INDEX,  /* entries out of order or past the data */
+} sat_spak_result_t;
+
+/* Check a loaded pack (`size` bytes at `blob`): header, index and data CRC. */
+sat_spak_result_t sat_spak_open(sat_spak_t *pak, const void *blob, uint32_t size);
+/* The bytes of the entry that starts at cartridge address `address` (or,
+ * for raw data, the rest of the entry that holds it); NULL if none. */
+const uint8_t *sat_spak_lookup(const sat_spak_t *pak, uint32_t address, uint32_t *size);
 
 #endif

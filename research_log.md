@@ -1559,3 +1559,28 @@ pass:
 
 The event thresholds (50 RMS, 10×) were set after seeing this capture.
 [Record](research/m0.3-dual-mode-audio.md#review-2026-12-03).
+
+## 2026-12-03 M2.1b: SoR2 packer built; gate open on SFX bank and loop rule
+
+Built `tools/pack/pack_sor2.py` with an SPAK container (sorted cartridge
+address index, CRCs, no sector alignment), an offline LZ unpacker, a DAC
+sample decoder, a committed address layout from the M2.1a census runs,
+host references for both decoders (`lz_ref.c`, `dac_ref.c`), the Saturn
+SPAK reader `sat_spak.c`, and a `PAK_CHECK` stub `SOR2.BIN` with a
+Mednafen `packs` flow. M2.1b had no gate; one was assembled from committed
+clauses (§8) for Colin to confirm.
+
+Every pack but `SFX.PAK` fits §3.2 as read in whole sectors. Streams,
+samples and entries match the game's routine, the C model and the
+cartridge, and the routes' data reads, art DMAs, LZ loads and samples all
+resolve through pack indexes. Mednafen loads and checks all 35 packs in
+their regions with no cart and with the 4 MiB cart, with no guard byte
+changed. The M2.1a review's case, `P_MAX.PAK` with sector-aligned data
+around its whole art range (165,888 B), fails the build and is refused by
+the loader. M0.2's switch flow still passes.
+
+Gate open, two decisions: the DAC samples need 280,526 B against a
+262,144 B bank (D-097), and under §4.1's exact-repeat rule nine tracks
+loop only after 4.5–15 minutes and two not within 33 (D-098); 23 streams
+take 189.8 MiB. Object frames share tiles (4.6% of frames), which does not
+change the packs. [Record](research/m2.1b-sor2-packer.md).
