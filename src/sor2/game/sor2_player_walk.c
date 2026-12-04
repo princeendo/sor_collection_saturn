@@ -81,7 +81,7 @@ static void free_chain_if_any(uint32_t self) {
 }
 
 /*
- * $00541A (no @routine tag; see the top of this file)
+ * @inside $00541A (no @routine tag; see the top of this file)
  *
  * When bit 2 of +$49 (hit) of `self` (A2) is set, start its reaction and
  * return true (the original returns past its caller). With f = +$49 at
@@ -153,7 +153,7 @@ bool sor2_hit_reaction(uint32_t self) {
 }
 
 /*
- * $00552C (no @routine tag; see the top of this file)
+ * @inside $00552C (no @routine tag; see the top of this file)
  *
  * When `self` (A2) is held (bit 4 of +$49) or holding (bit 5), start its
  * throw and return true (the original returns past its caller). Held:
@@ -221,7 +221,7 @@ static uint32_t table32(uint32_t table, uint16_t i) {
 }
 
 /*
- * $00ADC0 (no @routine tag: its jump returns past its caller, ADDQ.W
+ * @inside $00ADC0 (no @routine tag: its jump returns past its caller, ADDQ.W
  * #4,A7; RTS, so replays cannot stop there; checked through $00BD06).
  * With button bit 6 (D7) a jump starts and it returns true (the caller
  * returns at once): +$AE = 0, bit 4 of +$48 cleared; straight up (no
@@ -256,7 +256,7 @@ static bool jump_from_ground(uint32_t self, uint16_t buttons) {
 }
 
 /*
- * $00ADB0 (no @routine tag, as $00ADC0, which it falls into): on the
+ * @inside $00ADB0 (no @routine tag, as $00ADC0, which it falls into): on the
  * ground (+$5E zero) with health +$80 above 8, $00ADC0; else false.
  */
 static bool jump_if_able(uint32_t self, uint16_t buttons) {

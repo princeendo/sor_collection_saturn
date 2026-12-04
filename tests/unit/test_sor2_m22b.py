@@ -65,8 +65,8 @@ def test_stage1_window_and_tags(tmp_path: Path) -> None:
     assert sor2_m22b.stage1_window(ctx) == (10, 20)
     with pytest.raises(ValueError):
         sor2_m22b.stage1_window({1: (0x14, 0, 0)})
-    (tmp_path / "a.c").write_text("/* @routine $020D0E */\n/* @routine $0030c0 */\n")
-    assert sor2_m22b.lifted_entries(tmp_path) == {0x020D0E, 0x0030C0}
+    (tmp_path / "a.c").write_text("/* @routine $020D0E */\n/* @routine $0030c0 */\n/* @inside $00ADB0 */\n")
+    assert sor2_m22b.lifted_entries(tmp_path) == {0x020D0E, 0x0030C0, 0x00ADB0}
     assert sor2_m22b.lifted_entries(tmp_path / "missing") == set()
     seeds = tmp_path / "seeds"
     seeds.mkdir()

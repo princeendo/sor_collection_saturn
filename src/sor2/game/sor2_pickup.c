@@ -34,7 +34,8 @@ static void clear_bit8(uint32_t addr, uint8_t bit) { sor2_w8(addr, (uint8_t)(sor
 static void set_bit8(uint32_t addr, uint8_t bit) { sor2_w8(addr, (uint8_t)(sor2_r8(addr) | bit)); }
 
 /* The item $8C-$94 taken: the arm of the original's jump table at $004A0E
- * ($004A98, $004AAE, $004AC4, $004ADA, $004AFC; reached only from there). */
+ * ($004A98, $004AAE, $004AC4, $004ADA, $004AFC; reached only from there).
+ * @inside $004A98 @inside $004AAE @inside $004AC4 @inside $004ADA @inside $004AFC */
 static void take_item(uint32_t self, uint16_t kind) {
     switch (kind) {
     case 0x8Cu:

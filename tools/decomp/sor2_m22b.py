@@ -186,11 +186,14 @@ def seed_entries(seed_dir: Path = SEEDS) -> set[int]:
 
 
 def lifted_entries(game_dir: Path = GAME_SRC) -> set[int]:
-    """Entries tagged ``@routine $XXXXXX`` in src/sor2/game/ (none until lifted)."""
+    """Entries tagged ``@routine $XXXXXX`` in src/sor2/game/ (none until lifted),
+    and ``@inside $XXXXXX``: an entry lifted inside a tagged routine and
+    checked through that routine's spec (one that returns to its caller's
+    caller, or a shared tail), so it has no spec of its own."""
     out: set[int] = set()
     if game_dir.is_dir():
         for f in game_dir.rglob("*.c"):
-            out |= {int(h, 16) for h in re.findall(r"@routine \$([0-9A-Fa-f]{6})", f.read_text())}
+            out |= {int(h, 16) for h in re.findall(r"@(?:routine|inside) \$([0-9A-Fa-f]{6})", f.read_text())}
     return out
 
 

@@ -113,7 +113,7 @@ void sor2_jump_attack_state(uint32_t self, uint8_t d3) {
 }
 
 /*
- * Stand again after a leap: the code at $00C836 that $00C900, $00C9B4
+ * @inside $00C836. Stand again after a leap: the code at $00C836 that $00C900, $00C9B4
  * and other states ($00C77C, $00C86C, $00CA26) branch to. Sets +$49 bit
  * 7 and clears its bits 4 and 5, clears the height's word +$5E, +$48 bit
  * 2 and +$9B bit 0, keeps the facing of +$0E and sets state 2.

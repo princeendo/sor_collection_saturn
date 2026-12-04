@@ -50,7 +50,7 @@ bool sor2_player1_in_play(void) { return in_play(PLAYER1); }
 bool sor2_player2_in_play(void) { return in_play(PLAYER2); }
 
 /*
- * $00E3DC, the shared ending of $00E3B4, $00E410 and $00E44C (reached by a
+ * @inside $00E3DC, the shared ending of $00E3B4, $00E410 and $00E44C (reached by a
  * branch, never called): reset the taken object's link, speeds and flags.
  */
 static void init_enemy(uint32_t obj) {
