@@ -72,7 +72,9 @@ static inline lb_result_t lb_target(bool found, uint32_t target, uint16_t dist, 
 static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], const uint32_t a[8],
                                               uint16_t sr) {
     switch (pc & 0x00FFFFFFu) {
-    case 0x0053EAu: return sr & 1u; /* C */
+    case 0x0053EAu:
+    case 0x00E610u:
+    case 0x00E624u: return sr & 1u; /* C */
     case 0x004B18u: return (sr & 1u) != 0u ? a[3] : 0u; /* the touched object when C */
     case 0x0052B4u: return a[3] != 0xFFFFF700u ? a[3] : 0u; /* the grabbed object */
     case 0x00E508u: return d[0] & 0xFFFFu; /* the count */
@@ -125,6 +127,8 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], uint32_t d3, lb_r
     case 0x001B3Cu: sor2_draw_score(a[2]); return true;
     case 0x001CC4u: sor2_draw_lives(a[2]); return true;
     case 0x001CE8u: sor2_draw_panel(a[2], d3); return true;
+    case 0x00E610u: *result = sor2_player1_in_play() ? 0u : 1u; return true;
+    case 0x00E624u: *result = sor2_player2_in_play() ? 0u : 1u; return true;
     default: return false;
     }
 }
