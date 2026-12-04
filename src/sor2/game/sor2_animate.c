@@ -105,3 +105,30 @@ void sor2_animate(uint32_t obj) {
     sor2_w16(obj + OBJ_SCRIPT_POS, (uint16_t)(position + 6u));
     start_frame(obj, sor2_r32(obj + OBJ_SCRIPT));
 }
+
+/* One axis of $010F0C: base += push; push = 0; position = base + offset
+ * (16.16 longs). Returns the position. */
+static uint32_t move_axis(uint32_t obj, uint32_t base_at, uint32_t push_at, uint32_t offset_at,
+                          uint32_t position_at) {
+    const uint32_t base = sor2_r32(obj + base_at) + sor2_r32(obj + push_at);
+    sor2_w32(obj + base_at, base);
+    const uint32_t position = base + sor2_r32(obj + offset_at);
+    sor2_w32(obj + position_at, position);
+    sor2_w32(obj + push_at, 0u);
+    return position;
+}
+
+/*
+ * @routine $010F0C
+ *
+ * Move an object by its speed, X then Y: its own position (+$20, +$24)
+ * gains this frame's push (+$40, +$44, then cleared), and the drawn
+ * position (+$02, +$06) is that plus an offset (+$5A, +$5E). Returns the Y
+ * position written, which the 68000 routine leaves in D0: the loop at
+ * $010B42 restores D0 at once, but $011C88 tail-calls this routine, so its
+ * own callers may read it.
+ */
+uint32_t sor2_move_by_speed(uint32_t obj) {
+    (void)move_axis(obj, 0x20u, 0x40u, 0x5Au, 0x02u);
+    return move_axis(obj, 0x24u, 0x44u, 0x5Eu, 0x06u);
+}

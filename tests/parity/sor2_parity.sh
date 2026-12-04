@@ -98,6 +98,8 @@ mutants() {
     021E98) printf '%s\n' 's/if (frame >= 0x0Cu)/if (frame > 0x0Cu)/' 's/x = (uint16_t)(x - half);/x = (uint16_t)(x - half + 1u);/' \
         's/if ((life \& 0x80u) != 0u)/if (life == 0u)/' ;;
     021DD8) printf '%s\n' 's/y >= 0x1C0u || count/y >= 0x170u || count/' 's/0x7Au + sor2_r16/0x7Bu + sor2_r16/' ;;
+    010F0C) printf '%s\n' "s/0x24u, 0x44u, 0x5Eu, 0x06u/0x24u, 0x44u, 0x5Au, 0x06u/" \
+        "s/sor2_w32(obj + push_at, 0u);/sor2_w32(obj + push_at, 1u);/" ;;
     021F6A) printf '%s\n' 's/draw_depth(order\[i\]) >= draw_depth/draw_depth(order[i]) > draw_depth/' \
         's/if (!draw_in_use(order\[j\]))/if (0)/' ;;
     020DF4) printf '%s\n' 's/< 0xFA00u/< 0xF900u/' 's/(uint16_t)(position + 6u)/(uint16_t)(position + 4u)/' \

@@ -72,6 +72,10 @@ static void call_020df4(const replay_state_t *in) { sor2_animate(in->a[5]); }
 static void call_021e98(const replay_state_t *in) { sor2_effect_sprite(in->a[5]); }
 static void call_021dd8(const replay_state_t *in) { sor2_marker_sprite(in->a[5]); }
 
+/* $010F0C: the object in A2. Its D0 result is returned; work RAM is what
+ * this harness compares. */
+static void call_010f0c(const replay_state_t *in) { (void)sor2_move_by_speed(in->a[2]); }
+
 static const struct {
     uint32_t entry;
     adapter_fn fn;
@@ -82,6 +86,7 @@ static const struct {
     {0x020DF4u, call_020df4, "sor2_animate"},
     {0x021E98u, call_021e98, "sor2_effect_sprite"},
     {0x021DD8u, call_021dd8, "sor2_marker_sprite"},
+    {0x010F0Cu, call_010f0c, "sor2_move_by_speed"},
 };
 
 static unsigned long total, passed, unsupported, unmapped, wram_diff, device, faults, shown;

@@ -72,5 +72,7 @@ void sor2_animate(uint32_t obj);
 void sor2_effect_sprite(uint32_t obj);
 /* $021DD8: one fixed marker sprite for an object. */
 void sor2_marker_sprite(uint32_t obj);
+/* $010F0C: move an object by its speed; returns the Y position written. */
+uint32_t sor2_move_by_speed(uint32_t obj);
 
 #endif

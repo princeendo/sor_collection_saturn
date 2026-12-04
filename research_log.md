@@ -29,6 +29,18 @@ design-review failure case on the reference. Host tier throughout.
   of Colin: should a cost probe on those entries, plus the renderer subset
   and `Streamed` audio, come first?
 
+Lifting started in the same session. `src/sor2/game/` (no 68000 state;
+work RAM in `g_wram`, cartridge data from `CORE_US.PAK` via `sor2_data`)
+now holds `$020D0E`, `$020DF4`, `$021F6A`, `$021E98`, `$021DD8` and
+`$010F0C`. The new parity entry point, `tests/parity/sor2_parity.sh`,
+replays route and join captures on the interpreter and on the lifted C under
+ASan/UBSan, with sweeps and pokes for rare paths and mutants as the failure
+case: 515,380 replays pass, 17 of 17 mutants rejected. On the way:
+- Cull-edge mutants survive the route's captures alone.
+- One mutant was equivalent to the original.
+- `$020DF4`'s `$FA00` split needs the two `$F9xx` objects, visible in 2 of
+  512 captures.
+
 Remaining uncertainty: the hot set gives each shared instruction to its
 lowest entry. Ownership could move between neighbouring handler entries.
 That does not change the totals. Renderer and audio cost are not measured.
