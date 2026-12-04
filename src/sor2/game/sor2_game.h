@@ -314,4 +314,7 @@ void sor2_clear_vscroll(void);
 /* $00E21A: the section's object script from record `rec`; returns where it stopped. */
 uint32_t sor2_place_script(uint32_t rec);
 
+/* $00DF6E: one of the section's enemy scripts from record `rec`; returns where it stopped. */
+uint32_t sor2_enemy_script(uint32_t rec);
+
 #endif
