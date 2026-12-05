@@ -120,7 +120,7 @@ static void run68k(uint32_t pc, uint32_t d0) {
 void sor2_sound_request(uint16_t request) { run68k(0x040008u, request); }
 
 void sor2_sound_driver(uint32_t entry) {
-    if (entry != 0x040000u && entry != 0x040004u) {
+    if (entry != 0x040000u && entry != 0x040004u && entry != 0x04000Cu) {
         fprintf(stderr, "sor2_sound_driver: $%06X is not a driver frame entry\n", (unsigned)entry);
         g_boundary_failures++;
         return;
