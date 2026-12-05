@@ -421,5 +421,7 @@ void sor2_stage_title(void);
 void sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons);
 /* $00F6D0: unpack an LZ stream (A0) for a DMA to VRAM by the command D0 in VBlank. */
 void sor2_load_graphics(uint32_t src, uint32_t cmd);
+/* $00DE6A: the section's header (a new section), object and enemy scripts, and its end. */
+void sor2_section_scripts(void);
 
 #endif
