@@ -211,14 +211,18 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
         const uint32_t a7 = cpu.a[7];
         (void)m68k_step(&cpu);
         if (call && cpu.a[7] == a7 - 4u) replay_mark_slot(out, cpu.a[7]);
-        if (cpu.a[7] < out->stack_low) out->stack_low = cpu.a[7];
         if (cpu.faulted || bus.bad) {
+            if (cpu.a[7] < out->stack_low) out->stack_low = cpu.a[7];
             break;
         }
         if ((cpu.pc & 0x00FFFFFFu) == ret && cpu.a[7] == sp) {
+            /* The return's A7 is above the entry's, except for a routine
+             * entered with A7 = $FFFFFFFC (a main-loop mode handler): it
+             * wraps to 0 there and must not count as the lowest. */
             out->supported = true;
             break;
         }
+        if (cpu.a[7] < out->stack_low) out->stack_low = cpu.a[7];
         if ((replay_stop_pc != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc) ||
             (replay_stop_pc2 != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc2)) {
             if (replay_wait_through) {
