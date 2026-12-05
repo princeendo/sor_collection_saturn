@@ -600,6 +600,49 @@ void sor2_story_type_text(uint16_t row);
 void sor2_story_text_frame(void);
 /* $022F34: one frame of the attract intro (game mode $24). */
 void sor2_intro_frame(void);
+/* $00F11A, $00F182 (tails of $00F0E0), $00F212: an enemy's move kind 0, 3, 6. */
+void sor2_enemy_move0(uint32_t self);
+void sor2_enemy_move3(uint32_t self);
+void sor2_enemy_move6(uint32_t self);
+/* Barbon (kind $0E), his state table at $014DB2: $015058 fighting (2),
+ * $01543C walking right ($24), $01562A the dash ($1E; d3: the dispatcher's
+ * D3.B, for $004FB2), $01572E reeling (4), $0157CA pushed back guarding
+ * ($28), $015826 guarding ($2A). */
+void sor2_barbon_fight(uint32_t self);
+void sor2_barbon_walk_right(uint32_t self);
+void sor2_barbon_dash(uint32_t self, uint8_t d3);
+void sor2_barbon_reel(uint32_t self);
+void sor2_barbon_guard_slide(uint32_t self);
+void sor2_barbon_guard(uint32_t self);
+
+/* Electra (kind $10), the state table at $0158F8: $015950 entering play
+ * ($14), $015E32 waiting ($16), $015E72 the whip ($18), $01603E the jump
+ * ($1E; d3: the dispatcher's D3.B, for $004FB2); her sparks (item objects
+ * of kind $10) $015FA6 ($20) and $015FEE ($22), thrown by $015F1A (the
+ * slot, A0) and placed by $015F60. */
+void sor2_electra_enter(uint32_t self);
+void sor2_electra_wait(uint32_t self);
+void sor2_electra_whip(uint32_t self);
+void sor2_electra_jump(uint32_t self, uint8_t d3);
+void sor2_spark_fly(uint32_t self);
+void sor2_spark_bounce(uint32_t self);
+sor2_slot_t sor2_spark_throw(uint32_t self, uint32_t dx, uint32_t height, uint16_t anim, uint16_t state,
+                             uint32_t keep, uint32_t rise);
+void sor2_spark_place(uint32_t obj, uint32_t self, uint32_t dx, uint32_t height, uint16_t anim);
+
+/* Signal (kind $12), the state table at $016350: $0169B0 in the air
+ * ($22), $0169F2 holding ($1A, $1C), $016A4C the throw ($20), $016A9C the
+ * sliding kick ($1E; d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_signal_air(uint32_t self);
+void sor2_signal_hold(uint32_t self);
+void sor2_signal_throw(uint32_t self);
+void sor2_signal_slide(uint32_t self, uint8_t d3);
+
+/* $01559C: one piece of what Barbon breaks in state $26 (prev: A1, anchor:
+ * A5, speeds: A4, dx, dy: D0, D1, frame: D2.W, state: D3.W, vx, vy: D4,
+ * D5); returns the piece (A1). */
+uint32_t sor2_barbon_piece(uint32_t prev, uint32_t anchor, uint32_t speeds, uint32_t dx, uint32_t dy, uint16_t frame,
+                           uint16_t state, uint32_t vx, uint32_t vy);
 
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
