@@ -533,7 +533,5 @@ bool sor2_end_health(void);
  * dispatcher's D6.W, D7.W, A6 for $008812); $008506 after sound request 1. */
 void sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6);
 void sor2_end_fade_sound(uint16_t d6, uint16_t d7, uint32_t a6);
-/* $00897E: the stage clear: title, fade, the bonus tally into the scores. */
-void sor2_stage_clear(void);
 
 #endif
