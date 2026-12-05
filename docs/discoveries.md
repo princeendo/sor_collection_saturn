@@ -1489,3 +1489,26 @@ AGENTS.md exception: no cycles are counted and the DMA is not timed.
   seen to lag.
 
 [Record](../research/m2.2b-sor2-slice.md#the-lost-tick-rule-2026-12-05-confirmed-host-and-saturn-emulator).
+
+## D-111 — Mednafen Saturn: display-time VDP2 writes cost by cycle pattern, and a late VBlank copy makes the next INTBACK spin
+
+**Saturn emulator, `M2.2b`** (Mednafen 1.32.1 `ss`, full SH-2 cache, no
+cartridge; SoR2 slice 2P route).
+
+- **VDP2 VRAM writes during the display** cost about 84 SH-2 cycles a long
+  when the bank's cycle pattern gives the CPU one slot (T7), and about 28
+  when every slot no layer fetches is `VDP2_VRAM_CYCP_CPU_RW`. A whole-plane
+  rebuild of both map copies fell from 7,705 to about 1,780 FRT ticks.
+- **The VBlank-in copy must fit VBlank** (about 520 ticks of 4.76 µs). With
+  16-bit writes, the tile copy after a 5,700–6,752-word upload took 609–822
+  ticks and Yaul's VDP2 sync completed a frame late. With 32-bit writes it
+  took 342–463.
+- **A late VBlank-out handler shifts the timed INTBACK** (`sat_hw`, OPE 0):
+  the SMPC times it for the following VBlank-in, so the next VBlank-out
+  handler waits on SF for most of a frame (about 3,200 ticks; counted as
+  `spins`). One late commit costs the next frame too.
+- **Two FRT reads cost about 117 cycles.** Timing each of 4,102 data-port
+  words was a large part of a 17,499-tick logic frame; with a direct path to
+  the decoder's current run and no per-word timing it ran 9,078.
+
+[Record](../research/m2.2b-sor2-slice.md#cheaper-stage-1-frames-2026-12-05-confirmed-emulator).

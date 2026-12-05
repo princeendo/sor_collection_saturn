@@ -1,5 +1,26 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: cheaper Stage 1 frames (worker AM)
+
+- Stage 1 (frames 1770–15489, 2P route, Mednafen full cache): late commits
+  13 → 3 (8992, 13414, 15222); busy mean 35.8% → 33.4%, p99 69% → 57%,
+  max 743% → 318%; whole run 36 → 14 late (the rest are boot and loads);
+  VDP1 lists dropped 1 → 0. No queue, no frame cut, no deferred VRAM update.
+- Changes: long-word VBlank-in copy (it fits VBlank again); CPU access in
+  every free VDP2 cycle slot (display-time writes about 84 → 28 cycles a
+  long); `memset` fills; a direct data-port path into the decoder's run,
+  without per-word FRT timing; word-wise plane stores and marks; row-by-row
+  rebuild when a quarter of a plane is pending (D-111).
+- The 3,200-tick sound steps were the next VBlank-out handler waiting for an
+  INTBACK a late commit had shifted; gone with the late commits.
+- Left: 8992 and 13414 (a whole-plane redraw: about 6,000 ticks of game logic
+  plus two plane rebuilds) and 15222 (two fills plus two plane rebuilds).
+  Each needs a decision: a 64×32 plane layout (halves the map writes; 15222
+  would fit) or a rule for ticks the Genesis itself overruns.
+- Checks: pictures at 600 and 1050 0 of 71,680; 9005 and 15230 identical
+  before and after; `vdp_port_check.sh` passes; join `wram.bin` unchanged
+  (`415f7141…7bb1`); pytest 483 passed.
+
 ## 2026-12-05 — M2.2b: the lost-tick rule (worker AL)
 
 - `sor2_vblank_interrupt()` notes a stage graphics DMA of 5,200 words or

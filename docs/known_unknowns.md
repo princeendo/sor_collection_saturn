@@ -171,3 +171,16 @@ Unknown: whether any later stage, a one-player route or Duel mode has a
 display-on stage DMA of 3,841–5,199 words, or one of 5,200 or more that
 starts early enough to fit. Resolve it by running the native run (or
 `NR_GFX=1`) on each new route the slice takes.
+
+## The SoR2 slice's Stage 1 clear screen differs from the reference (M2.2b)
+
+At route tick 15230 (2P route, `SOR2_HOLD_LIFE=1`), the slice's held picture
+differs from `run_mdrt --lag-free --timing exact --hold-life` in 1,007 of
+71,680 pixels: lines near the bottom of the "STAGE 1 CLEAR" screen show
+pieces of sprites or tiles where the reference is black. The image before and
+after the cheaper-frames work (`c827def`) gives the same picture, so it is
+older. `tools/saturn/sor2_slice_picture.sh` cannot show it: its host run has
+no `--hold-life`, and without it the route's state already differs at tick 9005. Unknown:
+whether it is a renderer error (a VDP1 list or plane not cleared) or the hold
+loop's view of the last tick. Resolve it with a picture check that holds life
+and a frame-by-frame comparison around 15,200.
