@@ -30,6 +30,41 @@ enum {
 static sor2_vdp_port_state_t s;
 static sor2_vdp_port_stats_t s_stats;
 static sor2_vdp_sink_t s_sink;
+
+/*
+ * Runs (sor2_vdp_port_set_runs): VRAM words stored at consecutive addresses
+ * are held here and handed to vram() as one event, before any other event
+ * and at sor2_vdp_port_flush. The sink sees the same bytes land in the same
+ * order, in fewer calls: on the Saturn each call from the lifted logic
+ * mostly costs cache misses, so a run of words costs about what one did.
+ */
+#define RUN_BYTES 128u
+static bool s_runs;
+static uint8_t s_run[RUN_BYTES];
+static uint32_t s_run_dest, s_run_len;
+
+static void run_flush(void) {
+    if (s_run_len != 0u) {
+        const uint32_t len = s_run_len;
+        s_run_len = 0u;
+        s_sink.vram(s_sink.ctx, (uint16_t)s_run_dest, s_run, len);
+    }
+}
+
+/* Two bytes for VRAM `dest` (even), into the run or straight to the sink. */
+static void vram_word(uint16_t dest, const uint8_t b[2]) {
+    if (!s_runs) {
+        s_sink.vram(s_sink.ctx, dest, b, 2u);
+        return;
+    }
+    if (s_run_len == 0u || dest != s_run_dest + s_run_len || s_run_len == RUN_BYTES) {
+        run_flush();
+        s_run_dest = dest;
+    }
+    s_run[s_run_len] = b[0];
+    s_run[s_run_len + 1u] = b[1];
+    s_run_len += 2u;
+}
 #if SOR2_VDP_PORT_MUTANT == 3
 static uint16_t s_last_data;
 #endif
@@ -54,6 +89,7 @@ static uint32_t dma_length(void) {
 }
 
 static void set_reg(uint8_t r, uint8_t v) {
+    run_flush();
     s.reg[r] = v;
     s_sink.regs(s_sink.ctx, r, v);
 }
@@ -69,12 +105,14 @@ static void store_word(uint16_t val) {
                 b[1] = (uint8_t)(val >> 8);
             }
 #endif
-            s_sink.vram(s_sink.ctx, (uint16_t)(s.addr & 0xFFFEu), b, 2u);
+            vram_word((uint16_t)(s.addr & 0xFFFEu), b);
             break;
         case CODE_CRAM:
+            run_flush();
             s_sink.cram(s_sink.ctx, (uint8_t)((s.addr >> 1) & 0x3Fu), b, 1u);
             break;
         case CODE_VSRAM:
+            run_flush();
             s_sink.vsram(s_sink.ctx, (uint8_t)((s.addr >> 1) & 0x3Fu), b, 1u);
             break;
         default:
@@ -86,6 +124,7 @@ static void store_word(uint16_t val) {
  * register 23's bits 6-0 above a 128 KiB window that registers 21-22 step
  * through by words, wrapping inside it. */
 static void dma_68k(void) {
+    run_flush();
     const uint8_t target = s.code & 0x0Fu;
     const uint8_t inc = auto_inc();
     const uint32_t base = (uint32_t)(s.reg[23] & 0x7Fu) << 17;
@@ -165,6 +204,7 @@ static void dma_fill(uint16_t val) {
     s_stats.fill++;
     store_word(val);
     if ((s.code & 0x0Fu) == CODE_VRAM && len != 0u) {
+        run_flush();
         s_sink.fill(s_sink.ctx, s.addr, (uint8_t)(val >> 8), len, inc);
         s.addr = (uint16_t)(s.addr + (uint32_t)inc * len);
     }
@@ -180,6 +220,7 @@ static void dma_copy(void) {
     const uint8_t inc = auto_inc();
     uint16_t src = (uint16_t)(((uint16_t)s.reg[22] << 8) | s.reg[21]);
     s_stats.copy++;
+    run_flush();
     if (len != 0u) {
         s_sink.copy(s_sink.ctx, s.addr, src, len, inc);
     }
@@ -265,6 +306,8 @@ void sor2_vdp_port_init(const sor2_vdp_sink_t *sink) {
     s = zero_state;
     s_stats = zero_stats;
     s_sink = *sink;
+    s_runs = false;
+    s_run_len = 0u;
 #if SOR2_VDP_PORT_MUTANT == 3
     s_last_data = 0u;
 #endif
@@ -282,6 +325,13 @@ void sor2_vdp_port_write(uint32_t addr, uint32_t value, uint8_t size) {
         port_word((addr + 2u) & 0xFFFFFFu, (uint16_t)value);
     }
 }
+
+void sor2_vdp_port_set_runs(bool on) {
+    run_flush();
+    s_runs = on;
+}
+
+void sor2_vdp_port_flush(void) { run_flush(); }
 
 uint16_t sor2_vdp_port_status(void) {
     s.pending = false;

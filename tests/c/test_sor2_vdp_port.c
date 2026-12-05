@@ -21,6 +21,7 @@ static uint8_t g_vram[MD_VRAM_SIZE];
 static md_vdp_t g_vdp;
 static vdp_shadow_t g_shadow;
 static unsigned g_bad;
+static bool g_runs; /* the decoder's runs on (sor2_vdp_port_set_runs) */
 
 /* The reference bus's DMA reads (md_bus_dma_read16). */
 static uint8_t bus_byte(uint32_t a) {
@@ -55,6 +56,7 @@ static void reset(void) {
     g_vdp.dma_wram = g_wram;
     const sor2_vdp_sink_t sink = vdp_shadow_sink(&g_shadow);
     sor2_vdp_port_init(&sink);
+    sor2_vdp_port_set_runs(g_runs);
 }
 
 /* One word to the reference as md_bus.c delivers it. */
@@ -92,6 +94,7 @@ static void status(void) {
 }
 
 static void check(const char *what) {
+    sor2_vdp_port_flush();
     const uint32_t diff = vdp_shadow_diff(&g_shadow, &g_vdp);
     const sor2_vdp_port_state_t *ps = sor2_vdp_port_state();
     const bool same = ps->addr == g_vdp.addr && ps->code == g_vdp.code && ps->pending == g_vdp.pending &&
@@ -369,6 +372,9 @@ static void classify(void) {
 }
 
 int main(void) {
+    directed();
+    random_writes();
+    g_runs = true; /* the same checks with the stores held in runs */
     directed();
     random_writes();
     classify();

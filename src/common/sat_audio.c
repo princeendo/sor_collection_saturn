@@ -49,6 +49,9 @@ enum {
 #else
 #define FRAME_SECTOR_LIMIT 8u
 #endif
+/* A start's header and loop head sectors: twice as many a frame, since
+ * they go to the scratch buffer with no FIFO writes behind them. */
+#define HEAD_SECTOR_LIMIT (2u * FRAME_SECTOR_LIMIT)
 #define PRIME_BYTES (32u * 1024u)
 /* Bytes fifo_pump may write in one call. A game sets it low (the slice:
  * 2048, four times what the program drains a frame) so the FIFO's fill
@@ -560,7 +563,7 @@ sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
 
 /*
  * The file plays from its first sector in one CD read. The header and the
- * 16 loop head sectors go to the scratch buffer, at most FRAME_SECTOR_LIMIT
+ * 16 loop head sectors go to the scratch buffer, at most HEAD_SECTOR_LIMIT
  * a frame; once they are in the header is checked and the loop head is
  * checked (head_crc) and copied into Sound RAM, START_COPY_BYTES a frame
  * (the body's sectors wait in the CD block meanwhile); then the body goes
@@ -596,7 +599,7 @@ head_pump(void)
 {
     uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
     uint32_t moved = 0u;
-    while (s_bgm.next_sector < ADP_BODY_SECTOR && moved < FRAME_SECTOR_LIMIT) {
+    while (s_bgm.next_sector < ADP_BODY_SECTOR && moved < HEAD_SECTOR_LIMIT) {
         if (cd_block_cmd_sector_number_get(0) <= 0) {
             break;
         }

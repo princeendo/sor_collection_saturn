@@ -386,6 +386,7 @@ static void halt_loop(void) {
  */
 static __attribute__((noreturn)) void hold_loop(void) {
     sat_audio_bgm_stop();
+    sor2_vdp_port_flush();
     for (;;) {
         scu_ihr_guard();
         sor2_rnd_build();
@@ -599,6 +600,7 @@ int main(void) {
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
     sor2_rnd_init(); /* the renderer takes VDP1 and VDP2 from the text console */
     sor2_vdp_port_init(sor2_rnd_sink());
+    sor2_vdp_port_set_runs(true); /* consecutive VRAM words as one renderer event; flushed before each build */
     sor_fiber_init(&s_fiber, g_fiber_stack, sizeof(g_fiber_stack), game_logic, NULL);
     sat_exec_watch_frame_counter(&s_frame_counter);
 #ifdef SOR2_ROUTE
@@ -662,6 +664,7 @@ int main(void) {
         s_in_handler = true; /* its pad step waits for the next frame's pads */
         sor2_vblank_interrupt();
         s_in_handler = false;
+        sor2_vdp_port_flush(); /* the last run of VRAM words, before the build reads them */
         const uint16_t t2h = frt();
         const uint32_t dec2 = io->vdp_ticks;
         const uint32_t music0 = snd->music;

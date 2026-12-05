@@ -27,9 +27,10 @@
  *
  * The 68000 driver's work RAM is not written (host parity runs the real
  * driver; no lifted routine reads its state in the slice).
- * FRAME_SECTOR_LIMIT is 2 in this build (sat_audio.c): a frame's stream
- * work moves at most two sectors. A music start does not block: it starts
- * the CD read (sat_audio_bgm_start) and the next frames' sat_audio_update
+ * FRAME_SECTOR_LIMIT is 1 in this build (sat_audio.c): a frame's stream
+ * work moves at most one sector (two for a start's header and loop
+ * head). A music start does not block: it starts the CD read
+ * (sat_audio_bgm_start) and the next frames' sat_audio_update
  * calls read the header and loop head, copy the head into Sound RAM and
  * prime the FIFO before the stream plays; music and playing count it once
  * it plays (music_missing if it fails). The Slave SH-2

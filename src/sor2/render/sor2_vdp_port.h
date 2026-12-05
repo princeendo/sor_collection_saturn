@@ -90,6 +90,16 @@ void sor2_vdp_port_init(const sor2_vdp_sink_t *sink);
 void sor2_vdp_port_write(uint32_t addr, uint32_t value, uint8_t size);
 
 /*
+ * Runs on: VRAM words stored at consecutive addresses (data port words, and
+ * a 68000 DMA's word-by-word stores) reach vram() as one event of up to 128
+ * bytes, sent before any other event or at sor2_vdp_port_flush, so the sink
+ * sees the same stores in the same order. Off after init. A caller that
+ * reads what the sink holds must flush first.
+ */
+void sor2_vdp_port_set_runs(bool on);
+void sor2_vdp_port_flush(void);
+
+/*
  * The control port read: a fixed $3600 (FIFO empty, no DMA busy, no VBlank,
  * no VInt pending, NTSC). Like the hardware, it cancels a waiting first
  * command word. The only status bit SoR2's lifted code tests is bit 1, DMA
