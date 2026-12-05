@@ -403,4 +403,19 @@ void sor2_draw_bcd6_at(uint32_t bcd, uint32_t cmd);
 /* $008ED6: a bonus count's step down by 100 (C: still counting or skipped). */
 bool sor2_tally_step(uint32_t end);
 
+/* $007EF6: a player enters the next area (walks in, or drops in as $007E9C). */
+void sor2_player_next_area(uint32_t self);
+/* $008812: fade the screen to black (the caller's D6, D7, A6 kept at $FFFC32-$FFFC39). */
+void sor2_fade_out(uint16_t d6, uint16_t d7, uint32_t a6);
+/* $0099F0: a stage script command: $FFFA40 = $E0 and the area's palette ($0018D0). */
+void sor2_script_area_palette(uint32_t src, uint16_t offset, uint16_t level, uint16_t count);
+/* $00839C: an area end with nothing to do. */
+void sor2_area_end_none(void);
+/* $008496: a player's mark at the area's end; true when in the game (D7.B = $FF). */
+bool sor2_mark_player(uint32_t self, uint32_t mark);
+/* $008D9A: the title letters fly into a row. */
+void sor2_title_letters_in(void);
+/* $00907C: the stage title: letters in, a pause, letters out. */
+void sor2_stage_title(void);
+
 #endif

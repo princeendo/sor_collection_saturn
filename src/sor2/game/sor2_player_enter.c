@@ -1,7 +1,7 @@
 /*
- * A player entering play ($007E9C): its object reset to drop in from above
- * the screen, its HUD panel drawn, or with no lives its panel blanked
- * (M2.2b).
+ * A player entering play ($007E9C) or the next area ($007EF6): its object
+ * reset to drop in from above the screen or walk in, its HUD panel drawn,
+ * or with no lives its panel blanked (M2.2b).
  */
 #include "sor2_game.h"
 
@@ -54,6 +54,7 @@ enum {
     AREA = 0xFFFFFC44u,      /* word */
     GAME_MODE = 0xFFFFFC18u, /* word: 2, the duel */
     KIND_SIZES = 0x007ED6u,  /* four words by kind * 4: +$66, +$68, +$6A */
+    AREA_ENTRIES = 0x0080E8u, /* by stage: a word offset to its areas' entry kinds */
     BLANK_TILE = 0x0780u,
 };
 
@@ -73,47 +74,16 @@ static void blank_rows(uint32_t cmd, unsigned rows) {
 
 static uint16_t kind_size(uint16_t i) { return sor2_be16(sor2_data((uint32_t)(KIND_SIZES + (int32_t)(int16_t)i), 2u)); }
 
+/* $0080B0: the panel blanked, four rows from +$74 - $00060000. */
+static void blank_panel(uint32_t self) { blank_rows(sor2_r32(self + OBJ_VDP_CMD) - 0x00060000u, 4u); }
+
 /*
- * @routine $007E9C
- *
- * The player `self` (A2) enters play. Lives +$82 below 0 (signed): only
- * four blank rows over its panel, from +$74 - $00060000 (the original's
- * $0080B0, which $00B772 also jumps to). Otherwise its sizes +$66, +$68,
- * +$6A from KIND_SIZES by kind * 4, +$50 = $78, +$90 = $0C, health +$80 =
- * $68, +$A8 = 0; it drops in from above (height +$5E = $FF000000,
- * animation $23, state $32) at X $48, Y $D8 for player 1 ($FFEF00) or
- * $38, $C8 for player 2, X + $40 in stage 4 area 8 and + $80 in stage 8
- * area 6 ($FFFC42, $FFFC44), less the camera X $FFFC22 (into +$20 and
- * +$02) and plus the camera Y $FFFC26 (+$24, and with the height +$06);
- * speeds, offsets and the flags it uses cleared (+$49 = $80, +$1E = $9C,
- * +$9A = $FF). Then its lives and panel ($001CC4), or only the panel
- * ($001CE8, bar tiles $87D1, $87DA) in the duel ($FFFC18 = 2), the score
- * ($001B3C with +$99 set) and two blank rows from +$74 + $00FA0000. Its
- * callers ($00612E, $007E0C, $00B606, $0105BE, $010892 and others) read
- * no register it leaves (D0-D3, D6, D7, A1).
+ * The shared ending from $007FCC: the player placed at X `x`, Y `y` (+ $40
+ * in stage 4 area 8, + $80 in stage 8 area 6; less the camera X, plus the
+ * camera Y and the height), its flags cleared, its lives and panel drawn
+ * (or only the panel in the duel), its score, and two blank rows.
  */
-void sor2_player_enter(uint32_t self) {
-    if ((int16_t)sor2_r16(self + OBJ_LIVES) < 0) {
-        blank_rows(sor2_r32(self + OBJ_VDP_CMD) - 0x00060000u, 4u);
-        return;
-    }
-    const uint16_t i = (uint16_t)(sor2_r16(self + OBJ_KIND) << 2);
-    sor2_w16(self + OBJ_66, kind_size(i));
-    sor2_w16(self + OBJ_68, kind_size((uint16_t)(i + 2u)));
-    sor2_w16(self + OBJ_HALF_DEPTH, kind_size((uint16_t)(i + 4u)));
-    sor2_w16(self + OBJ_50, 0x78u);
-    sor2_w16(self + OBJ_BAR_CELLS, 0x0Cu);
-    sor2_w16(self + OBJ_HEALTH, 0x68u);
-    sor2_w16(self + OBJ_BAR_HEALTH, 0u);
-    sor2_w32(self + OBJ_HEIGHT, 0xFF000000u);
-    sor2_w16(self + OBJ_ANIM, 0x23u);
-    sor2_w16(self + OBJ_STATE, 0x32u);
-    uint16_t x = 0x48u;
-    uint16_t y = 0xD8u;
-    if (self != PLAYER1) {
-        x = 0x38u;
-        y = 0xC8u;
-    }
+static void enter_at(uint32_t self, uint16_t x, uint16_t y) {
     if (sor2_r16(STAGE) == 4u && sor2_r16(AREA) == 8u) x = (uint16_t)(x + 0x40u);
     if (sor2_r16(STAGE) == 8u && sor2_r16(AREA) == 6u) x = (uint16_t)(x + 0x80u);
     sor2_w16(self + OBJ_10, 0xFFFFu);
@@ -154,4 +124,106 @@ void sor2_player_enter(uint32_t self) {
     sor2_w8(self + OBJ_99, 0xFFu);
     sor2_draw_score(self);
     blank_rows(sor2_r32(self + OBJ_VDP_CMD) + 0x00FA0000u, 2u);
+}
+
+/* $007FAE: at the start place, X $48, Y $D8 for player 1 ($FFEF00), $38,
+ * $C8 for player 2. */
+static void enter_at_start(uint32_t self) {
+    uint16_t x = 0x48u;
+    uint16_t y = 0xD8u;
+    if (self != PLAYER1) {
+        x = 0x38u;
+        y = 0xC8u;
+    }
+    enter_at(self, x, y);
+}
+
+/* $007F9A: dropping in from above the screen (height $FF000000,
+ * animation $23, state $32) at the start place. */
+static void drop_in(uint32_t self) {
+    sor2_w32(self + OBJ_HEIGHT, 0xFF000000u);
+    sor2_w16(self + OBJ_ANIM, 0x23u);
+    sor2_w16(self + OBJ_STATE, 0x32u);
+    enter_at_start(self);
+}
+
+/*
+ * @routine $007E9C
+ *
+ * The player `self` (A2) enters play. Lives +$82 below 0 (signed): only
+ * four blank rows over its panel, from +$74 - $00060000 (the original's
+ * $0080B0, which $00B772 also jumps to). Otherwise its sizes +$66, +$68,
+ * +$6A from KIND_SIZES by kind * 4, +$50 = $78, +$90 = $0C, health +$80 =
+ * $68, +$A8 = 0; it drops in from above (height +$5E = $FF000000,
+ * animation $23, state $32) at X $48, Y $D8 for player 1 ($FFEF00) or
+ * $38, $C8 for player 2, X + $40 in stage 4 area 8 and + $80 in stage 8
+ * area 6 ($FFFC42, $FFFC44), less the camera X $FFFC22 (into +$20 and
+ * +$02) and plus the camera Y $FFFC26 (+$24, and with the height +$06);
+ * speeds, offsets and the flags it uses cleared (+$49 = $80, +$1E = $9C,
+ * +$9A = $FF). Then its lives and panel ($001CC4), or only the panel
+ * ($001CE8, bar tiles $87D1, $87DA) in the duel ($FFFC18 = 2), the score
+ * ($001B3C with +$99 set) and two blank rows from +$74 + $00FA0000. Its
+ * callers ($00612E, $007E0C, $00B606, $0105BE, $010892 and others) read
+ * no register it leaves (D0-D3, D6, D7, A1).
+ */
+void sor2_player_enter(uint32_t self) {
+    if ((int16_t)sor2_r16(self + OBJ_LIVES) < 0) {
+        blank_panel(self);
+        return;
+    }
+    const uint16_t i = (uint16_t)(sor2_r16(self + OBJ_KIND) << 2);
+    sor2_w16(self + OBJ_66, kind_size(i));
+    sor2_w16(self + OBJ_68, kind_size((uint16_t)(i + 2u)));
+    sor2_w16(self + OBJ_HALF_DEPTH, kind_size((uint16_t)(i + 4u)));
+    sor2_w16(self + OBJ_50, 0x78u);
+    sor2_w16(self + OBJ_BAR_CELLS, 0x0Cu);
+    sor2_w16(self + OBJ_HEALTH, 0x68u);
+    sor2_w16(self + OBJ_BAR_HEALTH, 0u);
+    drop_in(self);
+}
+
+/*
+ * @routine $007EF6
+ *
+ * The player `self` (A2) enters the next area. Lives +$82 below 0
+ * (signed): its panel blanked ($0080B0) and nothing else. Otherwise
+ * height +$5E = 0, animation 1, state 2, and the area's entry kind: the
+ * word at area $FFFC44 in the table at AREA_ENTRIES + stage $FFFC42 +
+ * (the signed word there). Kind 0: it drops in as $007E9C does ($007F9A);
+ * 1: at the start place ($007FAE); 2: X -$28 (player 2 -$38); 3: X $A8
+ * ($98); others: X $50, Y $B8 for player 1, X $F0, Y $B8 and animation 0
+ * for player 2. Y is $D8 for player 1 and $C8 for player 2 in kinds 2
+ * and 3. Then the shared ending of $007E9C (from $007FCC). Its callers
+ * ($00A4DA, $00A4EA) restore every register they use.
+ */
+void sor2_player_next_area(uint32_t self) {
+    if ((int16_t)sor2_r16(self + OBJ_LIVES) < 0) {
+        blank_panel(self);
+        return;
+    }
+    sor2_w32(self + OBJ_HEIGHT, 0u);
+    sor2_w16(self + OBJ_ANIM, 1u);
+    sor2_w16(self + OBJ_STATE, 2u);
+    const uint32_t at = (uint32_t)(AREA_ENTRIES + (int32_t)(int16_t)sor2_r16(STAGE));
+    const uint32_t table = (uint32_t)(at + (int32_t)(int16_t)sor2_be16(sor2_data(at, 2u)));
+    const uint16_t kind = sor2_be16(sor2_data((uint32_t)(table + (int32_t)(int16_t)sor2_r16(AREA)), 2u));
+    const bool p1 = self == PLAYER1;
+    switch (kind) {
+    case 0u:
+        drop_in(self);
+        return;
+    case 1u:
+        enter_at_start(self);
+        return;
+    case 2u:
+        enter_at(self, p1 ? 0xFFD8u : 0xFFC8u, p1 ? 0xD8u : 0xC8u);
+        return;
+    case 3u:
+        enter_at(self, p1 ? 0xA8u : 0x98u, p1 ? 0xD8u : 0xC8u);
+        return;
+    default:
+        if (!p1) sor2_w16(self + OBJ_ANIM, 0u);
+        enter_at(self, p1 ? 0x50u : 0xF0u, 0xB8u);
+        return;
+    }
 }
