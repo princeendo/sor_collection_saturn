@@ -506,5 +506,7 @@ uint16_t sor2_story_text_row(uint16_t row);
 void sor2_story_put_char(uint16_t c, uint16_t vram);
 /* $02422A: a text line's indent (by console region). */
 uint16_t sor2_story_text_indent(uint32_t str);
+/* $00D6C8: a player moves by its speed, kept inside the screen and walls. */
+void sor2_player_move_bounded(uint32_t self);
 
 #endif
