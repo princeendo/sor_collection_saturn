@@ -141,6 +141,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x0019CCu: sor2_read_pads(); return true;
     case 0x0019AEu: sor2_read_pads_z80_off(); return true;
     case 0x00DE6Au: sor2_section_scripts(); return true;
+    case 0x00385Cu: sor2_scroll_camera(); return true;
     default: return false;
     }
 }
