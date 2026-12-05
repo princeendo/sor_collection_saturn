@@ -696,6 +696,9 @@ void sor2_kind12_start_state(uint32_t self);
 void sor2_kind12_enter_state(uint32_t self);
 void sor2_kind12_lift_state(uint32_t self);
 
+/* $0165B2: enemy kind $12 (18), state 2: walk about, decide, leap or grab. */
+void sor2_kind18_walk_state(uint32_t self);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
