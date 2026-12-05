@@ -601,9 +601,9 @@ void sor2_story_text_frame(void);
 /* $022F34: one frame of the attract intro (game mode $24). */
 void sor2_intro_frame(void);
 /* $00F11A, $00F182 (tails of $00F0E0), $00F212: an enemy's move kind 0, 3, 6. */
+/* $00F11A, $00F182 (tails of $00F0E0): an enemy's move kind 0, 3. */
 void sor2_enemy_move0(uint32_t self);
 void sor2_enemy_move3(uint32_t self);
-void sor2_enemy_move6(uint32_t self);
 /* Barbon (kind $0E), his state table at $014DB2: $015058 fighting (2),
  * $01543C walking right ($24), $01562A the dash ($1E; d3: the dispatcher's
  * D3.B, for $004FB2), $01572E reeling (4), $0157CA pushed back guarding
@@ -649,6 +649,8 @@ uint32_t sor2_barbon_piece(uint32_t prev, uint32_t anchor, uint32_t speeds, uint
 void sor2_barbon_idle(uint32_t self);
 void sor2_barbon_wait(uint32_t self);
 void sor2_signal_wait(uint32_t self);
+/* $0154A8: Barbon's state $26 (breaking out: the bar and seven pieces). */
+void sor2_barbon_break_out(uint32_t self);
 
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */

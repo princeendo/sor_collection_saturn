@@ -535,3 +535,59 @@ void sor2_barbon_wait(uint32_t self) {
     sor2_w16(self + OBJ_MOVE_D0, 0u);
     sor2_sound_request(0x0211u);
 }
+
+/*
+ * @routine $0154A8
+ *
+ * Barbon's state $26 (breaking out, from $015458), `self` (A2): on tick
+ * +$16 1, frame 5, with seven effect slots free ($00E390) and an item
+ * object free ($010F6C), the bar breaks: the item (state 2, kind $4A,
+ * tiles $252A, +$10 = $FFFF, +$49, +$1E, +$48 0, +$3A = $28) at his
+ * shadow one line lower (+$20, +$24 + 1; drawn +$02, +$06 the same; air
+ * speed +$5A and height +$5E 0) and seven pieces after it ($01559C, from
+ * the table at $0155F2: X, Y offsets << 16, speeds << 12, the speeds to
+ * $FFA900 on, 8 bytes a piece; frames 0 to 6, state 2), the last one
+ * ending the chain (+$1F = $FF). Without the slots the tick +$16 moves on
+ * instead. At the animation's end (bit 0 of +$1E) he fights: animation 0,
+ * state 2, bit 0 of +$DE cleared, bit 7 of +$49 set (can be hit).
+ */
+void sor2_barbon_break_out(uint32_t self) {
+    if (sor2_r16(self + 0x16u) == 1u && sor2_r16(self + 0x18u) == 5u) {
+        const sor2_slot_t item = sor2_count_free_effects() >= 7u ? sor2_take_item_slot() : (sor2_slot_t){false, 0u};
+        if (!item.found) {
+            sor2_w16(self + 0x16u, (uint16_t)(sor2_r16(self + 0x16u) + 1u));
+        } else {
+            const uint32_t bar = item.obj;
+            sor2_w16(bar + OBJ_STATE, 2u);
+            sor2_w16(bar + 0x0Cu, 0x004Au);
+            sor2_w16(bar + 0x0Au, 0x252Au);
+            sor2_w16(bar + OBJ_ANIM_ID, 0xFFFFu);
+            sor2_w8(bar + 0x49u, 0u);
+            sor2_w8(bar + OBJ_FRAME_END, 0u);
+            sor2_w8(bar + 0x48u, 0u);
+            sor2_w16(bar + 0x3Au, 0x0028u);
+            sor2_w32(bar + OBJ_X, sor2_r32(self + OBJ_X));
+            sor2_w32(bar + 0x24u, sor2_r32(self + 0x24u));
+            sor2_w16(bar + 0x24u, (uint16_t)(sor2_r16(bar + 0x24u) + 1u));
+            sor2_w32(bar + 0x02u, sor2_r32(bar + OBJ_X));
+            sor2_w32(bar + 0x06u, sor2_r32(bar + 0x24u));
+            sor2_w32(bar + 0x5Au, 0u);
+            sor2_w32(bar + 0x5Eu, 0u);
+            const uint8_t *row = sor2_data(0x000155F2u, 7u * 8u);
+            uint32_t piece = bar;
+            for (uint16_t i = 0u; i < 7u; i++, row += 8) {
+                const uint32_t dx = (uint32_t)sor2_be16(row) << 16;
+                const uint32_t dy = (uint32_t)sor2_be16(row + 2) << 16;
+                const uint32_t vx = (uint32_t)(int32_t)(int16_t)sor2_be16(row + 4) << 12;
+                const uint32_t vy = (uint32_t)(int32_t)(int16_t)sor2_be16(row + 6) << 12;
+                piece = sor2_barbon_piece(piece, bar, 0xFFFFA900u + i * 8u, dx, dy, i, 2u, vx, vy);
+            }
+            sor2_w8(piece + 0x1Fu, 0xFFu);
+        }
+    }
+    if ((sor2_r8(self + OBJ_FRAME_END) & 1u) == 0u) return;
+    set_anim(self, 0u);
+    sor2_w16(self + OBJ_STATE, 2u);
+    clear_bit8(self + 0xDEu, 1u);
+    set_bit8(self + OBJ_FLAGS_49, 0x80u);
+}
