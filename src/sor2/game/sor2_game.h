@@ -581,5 +581,9 @@ void sor2_init_io_ports(void);
 void sor2_logo_cycle(void);
 /* $00574C: the boot logo's mode handler (set-up, cycle, region check). */
 void sor2_logo_screen(void);
+/* $005B1C: one frame of the title's colour cycle. */
+void sor2_title_cycle(void);
+/* $005A42: the title screen's mode handler (set-up, press start, demo timer). */
+void sor2_title_screen(void);
 
 #endif
