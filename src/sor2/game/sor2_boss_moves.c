@@ -1,8 +1,9 @@
 /*
  * Move kinds the Stage 1 boss handlers (Barbon $015058, Electra $015B04)
- * set by jumping into the tails of the enemy move code at $00F0E0 and
- * $00F212 (M2.2b). Each tail ends at $00F114, which clears C and returns
- * to the handler's caller; the handlers return at once after them.
+ * set by jumping into the tails of the enemy move code at $00F0E0 (M2.2b;
+ * move kind 6, $00F212, is sor2_enemy_move6 in sor2_enemy_helpers.c).
+ * Each tail ends at $00F114, which clears C and returns to the handler's
+ * caller; the handlers return at once after them.
  */
 #include "sor2_game.h"
 
@@ -40,17 +41,4 @@ void sor2_enemy_move3(uint32_t self) {
     sor2_w16(self + OBJ_MOVE_D0, draw(self, 0xF2u, 0xF1u));
     sor2_w16(self + OBJ_MOVE_D4, draw(self, 0xF0u, 0xEFu));
     sor2_w16(self + OBJ_MOVE_D6, sor2_r8(self + 0xF3u));
-}
-
-/*
- * @inside $00F212
- *
- * Move kind 6 for `self` (A2): +$CE = 6, +$D6 = $18, +$D0 = $1E, +$D4 a
- * random number below 3 ($00F6A0), less 1 (-1, 0 or 1).
- */
-void sor2_enemy_move6(uint32_t self) {
-    sor2_w16(self + OBJ_MOVE, 6u);
-    sor2_w16(self + OBJ_MOVE_D6, 0x18u);
-    sor2_w16(self + OBJ_MOVE_D0, 0x1Eu);
-    sor2_w16(self + OBJ_MOVE_D4, (uint16_t)(sor2_random_below(3u) - 1u));
 }
