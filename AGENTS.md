@@ -14,7 +14,11 @@ from separate output paths under `local/` or `build/`.
   or `md_bus.c` into Saturn targets, and never count virtual 68000 cycles,
   reconstruct unused `CCR` flags, or simulate Genesis VDP DMA stalls. Keep
   `mdrt` and Genesis Plus GX strictly under `tools/host_ref/` for host-side
-  subroutine equivalence and side-by-side acceptance checks.
+  subroutine equivalence and side-by-side acceptance checks. One exception
+  (Colin's decision, 2026-12-05): *SoR2* loses a logic tick after a long
+  display-on stage graphics DMA in its VBlank handler (D-107). The native
+  game reproduces that lost tick as a data rule on the DMA's word count and
+  the display flag. It counts no cycles and does not time the DMA.
 - **Stock 2 MiB Saturn baseline:** Every retail game and edition must boot and
   hold 60.0 fps on an unmodified 2 MiB Saturn via build-time `.PAK` stage/player
   packs. Support the 4 MiB Extended RAM cartridge strictly as an optional
