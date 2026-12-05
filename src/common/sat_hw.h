@@ -8,6 +8,7 @@
  * reverse teardown before an executable switch (§3.1 steps 3-4).
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,6 +27,25 @@ typedef struct {
 /* Wrap every BIOS-dispatched SCU handler (0x06000900 table) so MACH/MACL
  * survive; call after registering handlers and once a frame (EXP-0034). */
 void scu_ihr_guard(void);
+
+/* The last System Manager (SMPC) interrupt, which delivers the results of
+ * the INTBACK issued at VBlank-out: VDP2 VCNT at it (the scanline) and a
+ * count. For the frame timeline: how old a pad sample is. */
+typedef struct {
+    uint32_t count;
+    uint16_t vcnt;
+} sat_hw_smpc_mark_t;
+const volatile sat_hw_smpc_mark_t *sat_hw_smpc_mark(void);
+
+/*
+ * The per-VBlank INTBACK with acquisition time optimisation (IREG1 OPE 0):
+ * the SMPC delays the peripheral read so it ends just before the next
+ * VBlank-in, instead of soon after VBlank-out. A game that reads its pads
+ * at the frame's start, after VBlank-in, then gets a sample a few lines
+ * old, not most of a frame. Still issued at VBlank-out, after the sound
+ * CPU start. Off by default.
+ */
+void sat_hw_intback_timed(bool on);
 
 /*
  * From user_init: guard, SSHOFF, sound CPU start with `prog` (a 68EC000

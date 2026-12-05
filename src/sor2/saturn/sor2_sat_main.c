@@ -14,17 +14,22 @@
  *
  *   VBlank-in V(n)    sor2_rnd_commit returns: frame n-1's VDP2 writes and
  *                     registers have been latched; t0
+ *   pads              the newest SMPC results: the INTBACK issued at the
+ *                     last VBlank-out with acquisition time optimisation
+ *                     (sat_hw_intback_timed), which the SMPC delivers just
+ *                     before V(n), about 20 lines (1.4 ms) earlier
+ *                     (sat_pad, or the built-in route, SOR2_ROUTE); then
+ *                     the VBlank handler's pad step that the last frame's
+ *                     handler held back: its pad read ($0019AE, into
+ *                     $FFFC08-$FFFC0B through the I/O shim) and pad frame
+ *                     ($0007C8), on these pads
  *   logic             resume the fiber; it runs the game until its frame
  *                     wait (sor2_wait_vblank, the original's poll of
  *                     $FFFC10 at $001A4E or $001A6C) and yields; t1
- *   pads              wait until the INTBACK issued at this frame's
- *                     VBlank-out has finished (PAD_READY_TICKS after V(n)),
- *                     then sat_pad_poll: the newest SMPC pad data (or the
- *                     built-in route, SOR2_ROUTE)
- *   VBlank handler    sor2_vblank_interrupt() ($00049A): reads the pads
- *                     into $FFFC08-$FFFC0B through the I/O shim, sends the
- *                     tables the logic just built (sprites, tiles, colours,
- *                     the mode's VBlank work) through the VDP decoder to the
+ *   VBlank handler    sor2_vblank_interrupt() ($00049A) without its pad
+ *                     step (the --wrap pair below): sends the tables the
+ *                     logic just built (sprites, tiles, colours, the mode's
+ *                     VBlank work) through the VDP decoder to the
  *                     renderer's event handlers, clears $FFFC10, steps
  *                     $FFFC11
  *   sound             the frame's music request starts its stream;
@@ -38,6 +43,16 @@
  *                     shown from V(n+2): sprites show one frame after the
  *                     planes they were built with (research/m2.2b-sor2-
  *                     slice.md, frame timeline).
+ *
+ * The pad step's deferral: the handler calls sor2_read_pads_z80_off and
+ * sor2_pad_frame; the link wraps both (saturn/disc/Makefile) so that inside
+ * the handler they only mark themselves due, and the next frame runs them
+ * first, after its SMPC read. They touch only the pad bytes ($FFFC08-$FFFC0B,
+ * $FFFC60-$FFFC63, $FFFC6D-$FFFC71), the demo state ($FFFC00,
+ * $FFFD10-$FFFD28) and the player objects' pad fields, which nothing else
+ * in the handler reads, so the work RAM each frame's logic starts from is
+ * the Genesis one; only the pad sample is newer (rule 3: on the Genesis the
+ * handler reads the pads at V(n) and the logic uses them at once).
  *
  * Every frame's times go to the frame log (sor2_frame_rec_t, sor2_sat.h)
  * and the probe block, which a script reads from Mednafen's save state
@@ -80,10 +95,8 @@
  * RAM and the same port writes as running it at the VBlank line. The
  * lag-free reference (M2.2a, run_mdrt --lag-free) is exactly this: the
  * VBlank comes only once the 68000 is in its poll. No output queue: one
- * frame in flight, committed at the first VBlank. Two differences, both in
- * the frame timeline: the pad sample is read PAD_READY_TICKS after V(n)
- * and first used by frame n+1's logic (the Genesis reads it at V(n) and
- * uses it at once), and the sprites' one-frame lag above.
+ * frame in flight, committed at the first VBlank. One difference, in the
+ * frame timeline: the sprites' one-frame lag above.
  *
  * The logic is the lifted reset ($000208, sor2_reset), which ends in the
  * lifted main loop ($00046A, sor2_main_loop); a mode handler the slice has
@@ -138,7 +151,8 @@ static void hold_life(void) {
 
 enum {
     FRAME_TICKS = 3507,      /* FRT/128 ticks a frame (NTSC 320x224) */
-    PAD_READY_TICKS = 1169,  /* a third of a frame after VBlank-in: past VBlank-out (~520) and its INTBACK */
+    FRAME_LINES = 263,       /* NTSC */
+    VBLANK_LINE = 224,       /* VCNT at VBlank-in (224-line display) */
     P1_ADDR = 0x00200000,    /* §3.2 Low WRAM */
     P2_ADDR = 0x00228000,
     PLAYER_SIZE = 0x28000,
@@ -177,6 +191,7 @@ static bool s_extra_wait;                 /* SOR2_FL_WAITS for this frame */
 /* The frame log and the probe (sor2_sat.h), read from a save state. */
 static sor2_frame_rec_t s_ring[SOR2_FRAME_RING];
 static uint8_t s_load[SOR2_LOAD_FRAMES];
+static int8_t s_v1[SOR2_LOAD_FRAMES];
 sor2_probe_t g_sor2_probe;
 
 #ifdef SOR2_ROUTE
@@ -192,6 +207,53 @@ enum {
 static void game_logic(void *arg) {
     (void)arg;
     sor2_reset(); /* never returns: it ends in sor2_main_loop ($00046A) */
+}
+
+/*
+ * The VBlank handler's pad step, held back to the start of the next frame
+ * (rule 3). The slice links with --wrap for sor2_read_pads_z80_off ($0019AE,
+ * the controller reads) and sor2_pad_frame ($0007C8, the frame's buffered
+ * presses), so the handler's calls come here. While the scheduler runs the
+ * handler they are only noted; the scheduler runs them, in that order,
+ * once the next frame's pads are in, just before the logic: the Genesis
+ * order (VBlank interrupt: pads, then the logic) on the newest SMPC data.
+ * The rest of the handler neither reads nor writes what the two touch
+ * ($FFFC08-$FFFC0B, $FFFC6D, $FFFC60-$FFFC63, $FFFC6E-$FFFC71, the demo
+ * state at $FFFD10-$FFFD28 and $FFFC00, the players' +$48, +$52, +$58,
+ * +$59, +$AE), and nothing else runs between the two places, so the work
+ * RAM the next logic starts from is the same. Calls from the logic itself
+ * (the main loop's mode table runs on into the VBlank mode handlers) run
+ * at once.
+ */
+void __real_sor2_read_pads_z80_off(void);
+void __real_sor2_pad_frame(void);
+void __wrap_sor2_read_pads_z80_off(void);
+void __wrap_sor2_pad_frame(void);
+
+static bool s_in_handler;
+static bool s_pad_read_due, s_pad_frame_due;
+
+void __wrap_sor2_read_pads_z80_off(void) {
+    if (s_in_handler) {
+        s_pad_read_due = true;
+        return;
+    }
+    __real_sor2_read_pads_z80_off();
+}
+
+void __wrap_sor2_pad_frame(void) {
+    if (s_in_handler) {
+        s_pad_frame_due = true;
+        return;
+    }
+    __real_sor2_pad_frame();
+}
+
+static void run_pad_step(void) {
+    if (s_pad_read_due) __real_sor2_read_pads_z80_off();
+    if (s_pad_frame_due) __real_sor2_pad_frame();
+    s_pad_read_due = false;
+    s_pad_frame_due = false;
 }
 
 /* --- the platform boundary --- */
@@ -377,7 +439,10 @@ static void load_packs(void) {
 
 /* --- boot and the scheduler --- */
 
-void user_init(void) { sat_hw_init(&s_hw, NULL, 0u); }
+void user_init(void) {
+    sat_hw_init(&s_hw, NULL, 0u);
+    sat_hw_intback_timed(true); /* the pads just before VBlank-in, for the frame's logic (rule 3) */
+}
 
 static void boot_halt(const char *why) {
     sat_video_backdrop(0x8000u | 24u);
@@ -395,15 +460,73 @@ static void probe_init(void) {
     memset(p, 0, sizeof(*p));
     p->magic[0] = 0x53325052u; /* "S2PR" */
     p->magic[1] = 0x4F424531u; /* "OBE1" */
-    p->version = 1u;
+    p->version = 2u;
     p->stop_tick = SOR2_STOP_TICK;
     p->wram_addr = (uint32_t)g_wram;
     p->ring_addr = (uint32_t)s_ring;
     p->ring_size = SOR2_FRAME_RING;
     p->load_addr = (uint32_t)s_load;
     p->load_size = SOR2_LOAD_FRAMES;
-    p->pad_ready_ticks = PAD_READY_TICKS;
+    p->pad_ready_ticks = 0u;
     p->self = (uint32_t)p;
+    memset(s_v1, -128, sizeof(s_v1));
+    p->v1_addr = (uint32_t)s_v1;
+}
+
+/*
+ * When each frame's VDP1 list was first plotted to its end: the first
+ * sprite draw end after the list's commit began. v1_commit_note keeps the
+ * frame's place (the plot end count and the VBlank-in count then); at
+ * each frame start v1_ends_note fills in the records of frames whose end
+ * has come, as a VCNT and VBlank-in pair (sor2_frame_rec_t.v1_end) and as
+ * lines from the first VBlank-in after the commit began (s_v1).
+ */
+enum { V1_PENDING = 4 };
+static struct {
+    uint32_t frame;  /* 0: free */
+    uint32_t ends;   /* v1_ends before the commit */
+    uint32_t vblank; /* vblank_in before the commit */
+} s_v1_pending[V1_PENDING];
+
+static void v1_commit_note(uint32_t frame) {
+    const sat_video_stats_t *const v = sat_video_stats();
+    for (unsigned i = 0; i < V1_PENDING; i++) {
+        if (s_v1_pending[i].frame == 0u || frame - s_v1_pending[i].frame >= V1_PENDING) {
+            s_v1_pending[i].frame = frame;
+            s_v1_pending[i].ends = v->v1_ends;
+            s_v1_pending[i].vblank = v->vblank_in;
+            return;
+        }
+    }
+}
+
+static void v1_ends_note(uint32_t frame) {
+    const sat_video_stats_t *const v = sat_video_stats();
+    for (unsigned i = 0; i < V1_PENDING; i++) {
+        const uint32_t f = s_v1_pending[i].frame;
+        if (f == 0u) continue;
+        if (frame - f > V1_PENDING) { /* none seen in time */
+            s_v1_pending[i].frame = 0u;
+            continue;
+        }
+        const uint32_t first = s_v1_pending[i].ends + 1u;
+        if (v->v1_ends < first) continue;
+        s_v1_pending[i].frame = 0u;
+        if (v->v1_ends - first >= SAT_VIDEO_V1_ENDS) continue; /* its mark is overwritten */
+        const sat_video_mark_t m = v->v1_end[first % SAT_VIDEO_V1_ENDS];
+        const uint32_t line = m.vcnt & 0x3FFu;
+        /* A line from VBLANK_LINE on, before the VBlank-in callback's own
+         * line, came before that callback counted it. */
+        const uint32_t vb = m.vblank + (line >= VBLANK_LINE && line < v->vin_vcnt ? 1u : 0u);
+        const int32_t rel = (int32_t)(vb - (s_v1_pending[i].vblank + 1u)) * FRAME_LINES +
+                            (int32_t)(line >= VBLANK_LINE ? line - VBLANK_LINE : line + FRAME_LINES - VBLANK_LINE);
+        const uint32_t delta = m.vblank - s_v1_pending[i].vblank;
+        s_ring[(f - 1u) % SOR2_FRAME_RING].v1_end = (uint16_t)(line | (delta < 7u ? delta : 7u) << 12);
+        if (f <= SOR2_LOAD_FRAMES) {
+            const int32_t half = rel / 2;
+            s_v1[f - 1u] = (int8_t)(half < -127 ? -127 : half > 127 ? 127 : half);
+        }
+    }
 }
 
 /* The frame's pads: the built-in route (SOR2_ROUTE), or SMPC and the
@@ -474,10 +597,31 @@ int main(void) {
     const sor2_sat_sound_stats_t *const snd = sor2_sat_sound_stats();
     sor2_rnd_commit(); /* start at a VBlank-in */
     uint32_t vblanks = sat_video_stats()->vblank_in;
+    uint32_t smpc_seen = sat_hw_smpc_mark()->count;
     for (;;) {
         const uint16_t t0 = frt();
         const bool v1_done_t0 = vdp1_done();
         scu_ihr_guard();
+        const uint32_t frame = s_t.frames + 1u;
+        v1_ends_note(frame);
+
+        /* The pads: the newest SMPC results (the INTBACK issued at the
+         * last VBlank-out), then the pad step the last frame's VBlank
+         * handler held back, then this frame's logic. */
+        const sat_hw_smpc_mark_t smpc = *sat_hw_smpc_mark();
+        const uint32_t smpc_new = smpc.count - smpc_seen;
+        smpc_seen = smpc.count;
+        if (frame > 1u) read_pads(&pad, profile, h); /* frame 1: no handler has run (the route's tick 1) */
+        if (pad.soft_return) {
+            sat_audio_bgm_stop(); /* the CD is shared: before the staging reads */
+            sat_exec_return_to_launcher();
+        }
+        const uint16_t buttons[2] = { sor2_sat_pad_from_actions(pad.actions[0]),
+                                      sor2_sat_pad_from_actions(pad.actions[1]) };
+        sor2_sat_io_set_pads(buttons);
+        run_pad_step();
+        const uint16_t tp = frt();
+
         const uint32_t dec0 = io->vdp_ticks;
         s_extra_wait = false;
         s_in_fiber = true;
@@ -487,7 +631,6 @@ int main(void) {
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
         const uint16_t t1 = frt();
         const uint32_t dec1 = io->vdp_ticks;
-        const uint32_t frame = s_t.frames + 1u;
 #ifdef SOR2_HOLD_LIFE
         hold_life(); /* after the tick's logic, as run_mdrt after each step */
 #endif
@@ -495,19 +638,10 @@ int main(void) {
             g_sor2_probe.stopped_at = frame;
             hold_loop();
         }
-        while ((uint16_t)(frt() - t0) < PAD_READY_TICKS) {
-        }
-        const uint16_t t1g = frt();
 
-        read_pads(&pad, profile, h);
-        if (pad.soft_return) {
-            sat_audio_bgm_stop(); /* the CD is shared: before the staging reads */
-            sat_exec_return_to_launcher();
-        }
-        const uint16_t buttons[2] = { sor2_sat_pad_from_actions(pad.actions[0]),
-                                      sor2_sat_pad_from_actions(pad.actions[1]) };
-        sor2_sat_io_set_pads(buttons);
+        s_in_handler = true; /* its pad step waits for the next frame's pads */
         sor2_vblank_interrupt();
+        s_in_handler = false;
         const uint16_t t2h = frt();
         const uint32_t dec2 = io->vdp_ticks;
         const uint32_t music0 = snd->music;
@@ -519,24 +653,26 @@ int main(void) {
 
         const uint16_t dec_vbl = (uint16_t)(dec2 - dec1);
         sor2_frame_rec_t *const r = &s_ring[(frame - 1u) % SOR2_FRAME_RING];
-        r->logic = (uint16_t)(t1 - t0);
+        r->pad_at = (uint16_t)(tp - t0);
+        r->logic = (uint16_t)(t1 - tp);
         r->dec_logic = (uint16_t)(dec1 - dec0);
-        r->pad_at = (uint16_t)(t1g - t0);
-        r->vblank = (uint16_t)((uint16_t)(t2h - t1g) - dec_vbl);
+        r->vblank = (uint16_t)((uint16_t)(t2h - t1) - dec_vbl);
         r->dec_vbl = dec_vbl;
         r->sound = (uint16_t)(t2 - t2h);
         r->build = (uint16_t)(t3 - t2);
         r->flags = (uint16_t)((uint16_t)sor2_r8(SOR2_LOG_BYTE) << 8 | (snd->music != music0 ? SOR2_FL_MUSIC : 0u) |
                               (v1_done_t0 ? SOR2_FL_V1_DONE_T0 : 0u) | (v1_done_t3 ? SOR2_FL_V1_DONE_T3 : 0u) |
                               (s_extra_wait ? SOR2_FL_WAITS : 0u));
+        r->smpc = (uint16_t)((smpc.vcnt & 0x3FFu) | (uint16_t)((smpc_new < 7u ? smpc_new : 7u) << 12));
+        r->v1_end = 0xFFFFu;
 
         s_t.frames = frame;
         s_frame_counter = frame;
         d->game_frames_total++;
         s_t.logic = r->logic;
-        s_t.vblank = (uint16_t)(t2 - t1g);
+        s_t.vblank = (uint16_t)(t2 - t1);
         s_t.render = r->build;
-        s_t.busy = (uint16_t)(r->logic + r->vblank + r->dec_vbl + r->sound + r->build);
+        s_t.busy = (uint16_t)(t3 - t0);
         s_t.busy_sum += s_t.busy;
         const uint32_t share = pct(s_t.busy);
         s_t.over[share < 50u ? 0 : share < 80u ? 1 : share < 100u ? 2 : 3]++;
@@ -546,11 +682,13 @@ int main(void) {
         }
         if (frame <= SOR2_LOAD_FRAMES) s_load[frame - 1u] = (uint8_t)(share < 255u ? share : 255u);
 
+        v1_commit_note(frame);
         sor2_rnd_commit();
         const uint32_t now = sat_video_stats()->vblank_in;
         if (now - vblanks > 1u) {
             r->flags |= SOR2_FL_LATE;
             if (s_t.late < 16u) g_sor2_probe.late_first[s_t.late] = frame;
+            if (s_t.late < SOR2_LATE_LIST) g_sor2_probe.late_list[s_t.late] = frame;
             s_t.late++;
         }
         vblanks = now;
@@ -562,5 +700,8 @@ int main(void) {
         p->busy_max_frame = s_t.busy_max_frame;
         p->music_starts = snd->music;
         p->vblank_in = now;
+        p->vin_vcnt = sat_video_stats()->vin_vcnt;
+        p->smpc_irqs = smpc_seen;
+        p->v1_ends = sat_video_stats()->v1_ends;
     }
 }

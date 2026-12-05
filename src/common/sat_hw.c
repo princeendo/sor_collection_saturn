@@ -16,6 +16,15 @@
 typedef void (*scu_ihr_t)(void);
 static volatile scu_ihr_t s_scu_ihr[SCU_VECTORS];
 static volatile uint32_t s_intback_paused;
+static volatile sat_hw_smpc_mark_t s_smpc_mark;
+static volatile bool s_intback_timed;
+
+#define SCU_VECTOR_SMPC 7u /* 0x47, System Manager: the SMPC's INTBACK results */
+#define VDP2_EXTEN      0x25F80002UL
+#define VDP2_VCNT       0x25F8000AUL
+#define SMPC_IREG0      0x20100001UL /* IREG1, IREG2 at +2, +4 */
+#define SMPC_COMREG     0x2010001FUL
+#define SMPC_SF         0x20100063UL
 
 /*
  * The BIOS calls SCU handlers saving r0-r7, PR and GBR but not MACH/MACL;
@@ -29,6 +38,15 @@ scu_ihr_call(unsigned vector)
     uint32_t macl;
     __asm__ volatile("sts mach,%0\n\tsts macl,%1" : "=r"(mach), "=r"(macl));
     s_scu_ihr[vector]();
+    if (vector == SCU_VECTOR_SMPC) {
+        /* When the SMPC's results came, as a scanline (reading EXTEN
+         * latches HCNT and VCNT while EXTEN.EXLTEN is 0). Not the
+         * FRT: a read here could fall between the interrupted code's FRCH
+         * and FRCL reads. */
+        (void)MEMORY_READ(16, VDP2_EXTEN);
+        s_smpc_mark.vcnt = MEMORY_READ(16, VDP2_VCNT);
+        s_smpc_mark.count++;
+    }
     __asm__ volatile("lds %0,mach\n\tlds %1,macl" : : "r"(mach), "r"(macl));
 }
 
@@ -59,6 +77,12 @@ scu_ihr_guard(void)
     }
 }
 
+const volatile sat_hw_smpc_mark_t *
+sat_hw_smpc_mark(void)
+{
+    return &s_smpc_mark;
+}
+
 static void
 scu_ihr_unguard(void)
 {
@@ -78,11 +102,35 @@ vblank_out_idle(void *context)
 }
 
 static void
+intback_issue_timed(void)
+{
+    /* smpc_peripheral_intback_issue, with IREG1 bit 1 (OPE) clear: the
+     * SMPC times the peripheral read to end just before VBlank-in. */
+    while ((MEMORY_READ(8, SMPC_SF) & 1u) != 0u) {
+    }
+    MEMORY_WRITE(8, SMPC_SF, 1u);
+    MEMORY_WRITE(8, SMPC_IREG0, 0x01u);      /* the status, then the peripherals */
+    MEMORY_WRITE(8, SMPC_IREG0 + 2u, 0x58u); /* both ports 255-byte mode, PEN, OPE 0 */
+    MEMORY_WRITE(8, SMPC_IREG0 + 4u, 0xF0u);
+    MEMORY_WRITE(8, SMPC_COMREG, 0x10u);     /* INTBACK */
+}
+
+void
+sat_hw_intback_timed(bool on)
+{
+    s_intback_timed = on;
+}
+
+static void
 on_vblank_out(void *context)
 {
     (void)context;
     if (!s_intback_paused) {
-        smpc_peripheral_intback_issue();
+        if (s_intback_timed) {
+            intback_issue_timed();
+        } else {
+            smpc_peripheral_intback_issue();
+        }
     }
 }
 

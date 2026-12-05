@@ -24,8 +24,21 @@ SOR2_SRCS := $(sort $(wildcard sor2_*.c))
 ifeq ($(SOR2_SLICE),1)
 # The M2.2b slice: the lifted game on the platform layer (sor2_sat_main.c).
 # FRAME_SECTOR_LIMIT 2: a stream restart moves at most 2 sectors a frame.
-SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(SOR2_SRCS) $(GAME_SRCS) $(COMMON_SRCS)
+#
+# The VBlank handler's pad step runs at the start of the next frame, on that
+# frame's pads (sor2_sat_main.c, rule 3): its two calls,
+# sor2_read_pads_z80_off and sor2_pad_frame, go through the scheduler by
+# --wrap. The link is LTO, which binds a call to a definition it holds
+# without the linker's wrap (an IR call in the same partition is never an
+# undefined reference), so the two files that define them are compiled
+# without LTO and linked as plain objects: every call to them from the
+# game's IR is then an undefined reference, which --wrap redirects.
+SOR2_PAD_SRCS := sor2_pads.c sor2_io_pads.c
+SOR2_PAD_OBJS := $(addprefix $(SH_BUILD_PATH)/nolto-,$(SOR2_PAD_SRCS:.c=.o))
+SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out $(SOR2_PAD_SRCS),$(SOR2_SRCS)) \
+	$(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=2 -DSAT_AUDIO_FRAME_SECTOR_LIMIT=2u
+SH_LDFLAGS += $(SOR2_PAD_OBJS) -Wl,--wrap=sor2_read_pads_z80_off -Wl,--wrap=sor2_pad_frame
 else
 # The M0 stub game (the M0.2/M0.3/M2.1b gates' SOR2.BIN); the lifted code
 # is linked but unreached.
@@ -62,3 +75,12 @@ IP_SLAVE_STACK_ADDR := 0x06002000
 IP_1ST_READ_ADDR := 0x06004000
 
 include $(YAUL_INSTALL_ROOT)/share/post.common.mk
+
+ifneq ($(SOR2_PAD_OBJS),)
+# The slice's pad-step files without LTO (see SOR2_PAD_SRCS above).
+$(SH_BUILD_PATH)/nolto-%.o: %.c
+	@mkdir -p $(dir $@)
+	$(SH_CC) $(SH_CFLAGS) $(foreach specs,$(SH_SPECS),-specs=$(specs)) -fno-lto -c -o $@ $<
+
+$(SH_BUILD_PATH)/$(SH_PROGRAM).elf: $(SOR2_PAD_OBJS)
+endif

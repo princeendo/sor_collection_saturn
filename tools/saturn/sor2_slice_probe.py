@@ -3,21 +3,37 @@
 The slice (src/sor2/saturn/sor2_sat_main.c) keeps a probe block in High
 WRAM (``sor2_probe_t``, sor2_sat.h; magic "S2PROBE1"): its frame count, its
 route position, where it stopped, and the addresses of the frame log (the
-last SOR2_FRAME_RING frames' ``sor2_frame_rec_t``: eight 16-bit words, FRT
-ticks of 128 SH-2 cycles), a per-frame busy share for the first frames, and
-the Genesis work RAM (``g_wram``). Run the image with ``-autosave 1``:
-Mednafen saves a state on exit (``mcs/*.mca``), which holds High WRAM.
+last SOR2_FRAME_RING frames' ``sor2_frame_rec_t``: eight 16-bit words in
+version 1, ten in version 2; FRT ticks of 128 SH-2 cycles), per-frame busy
+shares (and, version 2, VDP1 plot ends) for the first frames, and the
+Genesis work RAM (``g_wram``). Run the image with ``-autosave 1``: Mednafen
+saves a state on exit (``mcs/*.mca``), which holds High WRAM.
 
     python -m tools.saturn.sor2_slice_probe summary STATE [--from F] [--to F]
     python -m tools.saturn.sor2_slice_probe frames STATE > frames.csv
+    python -m tools.saturn.sor2_slice_probe span STATE FROM TO [--at F ...]
     python -m tools.saturn.sor2_slice_probe wram STATE OUT.bin
 
 ``summary`` prints the probe, then per-field statistics over the frame log
-(frames FROM..TO if given), the frames whose commit missed its VBlank, and
-the busiest frames. ``frames`` writes the log as CSV. ``wram`` writes the 64
-KiB work RAM image ($FF0000 at offset 0, the layout of run_mdrt
---wram-final) of a SOR2_STOP_TICK build that reached its stop tick; that
-image is the CANDIDATE of tools/decomp/sor2_m22b.sh.
+(frames FROM..TO if given), the frames whose commit missed its VBlank, the
+busiest frames and (version 2) the frame timeline: how old the pad sample
+is when the logic starts, and when each frame's VDP1 plot ends against the
+VBlank-in that shows it. ``frames`` writes the log as CSV. ``span`` reads
+the per-frame arrays over frames FROM..TO (any frames of the run, not only
+the log's last 2,048): busy mean and maximum, frames at 100% or more, and
+(version 2) the VDP1 plot slack, also at each ``--at`` frame. ``wram``
+writes the 64 KiB work RAM image ($FF0000 at offset 0, the layout of
+run_mdrt --wram-final) of a SOR2_STOP_TICK build that reached its stop
+tick; that image is the CANDIDATE of tools/decomp/sor2_m22b.sh.
+
+Version 2 timeline. Lines are NTSC scanlines (263 a frame, 13.33 FRT
+ticks each); VBlank-in is line 224 (VDP2 VCNT). V(n) is the VBlank-in a
+frame starts after. ``smpc`` gives the line of the SMPC interrupt that
+delivered the pad step's data; before V(n) when the line is under 224.
+``v1_end`` gives the line and the VBlank-ins since the commit began of the
+frame's first VDP1 plot end; ``plot`` is that end in lines from V(n+1)
+(negative: the plot ended before the VBlank-in that changes the frame
+buffers).
 """
 
 from __future__ import annotations
@@ -35,16 +51,28 @@ MAGIC = b"S2PROBE1"
 HIGH_WRAM = 0x06000000
 HIGH_WRAM_SIZE = 0x100000
 FRAME_TICKS = 3507
+FRAME_LINES = 263
+VBLANK_LINE = 224
+TICKS_PER_LINE = FRAME_TICKS / FRAME_LINES
 TICK_US = 128 / 26.874  # one FRT/128 tick in microseconds (SH-2 at 26.87 MHz, NTSC 320 dots)
 WRAM_SIZE = 0x10000
-PROBE_FIELDS = (
+LATE_LIST = 64
+PROBE_FIELDS_V1 = (
     "magic0", "magic1", "version", "frames", "route_ticks", "stop_tick", "stopped_at", "wram_addr",
     "ring_addr", "ring_size", "load_addr", "load_size", "stop_why", "stop_addr", "late",
     *(f"late_first{i}" for i in range(16)),
     "busy_max", "busy_max_frame", "music_starts", "vblank_in", "pad_ready_ticks", "self",
 )
-REC_FIELDS = ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags")
+PROBE_FIELDS_V2 = (
+    *PROBE_FIELDS_V1, "v1_addr", "vin_vcnt", "smpc_irqs", "v1_ends",
+    *(f"late_list{i}" for i in range(LATE_LIST)),
+)
+REC_FIELDS = {
+    1: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags"),
+    2: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags", "smpc", "v1_end"),
+}
 FL_LATE, FL_MUSIC, FL_V1_DONE_T0, FL_V1_DONE_T3, FL_WAITS = 1, 2, 4, 8, 16
+V1_NONE = -128
 STOPS = ("running", "outside the slice", "no pack", "device", "logic ended", "boot")
 
 
@@ -52,6 +80,10 @@ STOPS = ("running", "outside the slice", "no pack", "device", "logic ended", "bo
 class Probe:
     fields: dict[str, int]
     ram: bytes  # High WRAM, big-endian bytes
+
+    @property
+    def version(self) -> int:
+        return self.fields["version"]
 
     def at(self, addr: int, size: int) -> bytes:
         off = addr - HIGH_WRAM
@@ -69,7 +101,6 @@ def _swap16(blob: bytes) -> bytes:
 def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
     """The probe in the state's High WRAM (either byte order), checked
     against its own address."""
-    size = 4 * len(PROBE_FIELDS)
     for variables in state.values():
         for blob in variables.values():
             if len(blob) != HIGH_WRAM_SIZE:
@@ -77,60 +108,147 @@ def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
             for ram in (blob, _swap16(blob)):
                 at = ram.find(MAGIC)
                 while at >= 0:
-                    words = struct.unpack_from(f">{len(PROBE_FIELDS)}I", ram, at)
-                    f = dict(zip(PROBE_FIELDS, words))
-                    # The magic is also in the code's literal pool: the block
-                    # is the one that names its own address.
-                    if f["version"] == 1 and f["self"] == HIGH_WRAM + at:
-                        return Probe(f, ram)
+                    version = struct.unpack_from(">I", ram, at + 8)[0]
+                    names = {1: PROBE_FIELDS_V1, 2: PROBE_FIELDS_V2}.get(version)
+                    if names is not None and at + 4 * len(names) <= len(ram):
+                        f = dict(zip(names, struct.unpack_from(f">{len(names)}I", ram, at)))
+                        # The magic is also in the code's literal pool: the
+                        # block is the one that names its own address.
+                        if f["self"] == HIGH_WRAM + at:
+                            return Probe(f, ram)
                     at = ram.find(MAGIC, at + 1)
     if any(len(b) == HIGH_WRAM_SIZE for v in state.values() for b in v.values()):
         raise SystemExit("no S2PROBE1 block in High WRAM: not a slice SOR2.BIN, or it had not booted")
     raise SystemExit("no 1 MiB High WRAM blob in the state")
 
 
+def rec_fields(p: Probe) -> tuple[str, ...]:
+    return REC_FIELDS[p.version]
+
+
 def records(p: Probe) -> list[tuple[int, dict[str, int]]]:
     """(frame, record) for the frames the ring still holds, oldest first."""
+    names = rec_fields(p)
+    size = 2 * len(names)
     n, ring = p.fields["frames"], p.fields["ring_size"]
-    blob = p.at(p.fields["ring_addr"], 16 * ring)
+    blob = p.at(p.fields["ring_addr"], size * ring)
     out = []
     for frame in range(max(1, n - ring + 1), n + 1):
-        words = struct.unpack_from(">8H", blob, 16 * ((frame - 1) % ring))
-        out.append((frame, dict(zip(REC_FIELDS, words))))
+        words = struct.unpack_from(f">{len(names)}H", blob, size * ((frame - 1) % ring))
+        out.append((frame, dict(zip(names, words))))
     return out
 
 
-def busy(r: dict[str, int]) -> int:
-    return r["logic"] + r["vblank"] + r["dec_vbl"] + r["sound"] + r["build"]
+def busy(r: dict[str, int], version: int) -> int:
+    work = r["logic"] + r["vblank"] + r["dec_vbl"] + r["sound"] + r["build"]
+    return work + r["pad_at"] if version >= 2 else work
 
 
-def ends_at(r: dict[str, int]) -> int:
-    """When the frame's work ends, after t0 (the pads are read at pad_at)."""
+def ends_at(r: dict[str, int], version: int) -> int:
+    """When the frame's work ends, after t0. Version 1 waited for the pads
+    (read at pad_at) after the logic; version 2 runs back to back."""
+    if version >= 2:
+        return busy(r, version)
     return max(r["logic"], r["pad_at"]) + r["vblank"] + r["dec_vbl"] + r["sound"] + r["build"]
+
+
+def line_of(vcnt: int, vin_vcnt: int) -> int:
+    """A VCNT reading as a scanline: VCNT counts lines in this mode when
+    the VBlank-in callback reads about 224; halve it if that read about
+    448."""
+    v = vcnt & 0x3FF
+    return v // 2 if vin_vcnt >= 2 * VBLANK_LINE - 8 else v
+
+
+def smpc_lines(r: dict[str, int], vin_vcnt: int) -> int | None:
+    """The pad step's SMPC data: its interrupt in lines from V(n) (negative:
+    before it); None when no new results came since the last frame."""
+    if (r["smpc"] >> 12) & 7 == 0:
+        return None
+    line = line_of(r["smpc"], vin_vcnt)
+    return line - VBLANK_LINE
+
+
+def plot_lines(r: dict[str, int], vin_vcnt: int) -> int | None:
+    """The frame's first VDP1 plot end in lines from V(n+1); None if none
+    was seen."""
+    if r["v1_end"] == 0xFFFF:
+        return None
+    line = line_of(r["v1_end"], vin_vcnt)
+    delta = (r["v1_end"] >> 12) & 7
+    after = line - VBLANK_LINE if line >= VBLANK_LINE else line + FRAME_LINES - VBLANK_LINE
+    # A line in the VBlank before the callback's own line came before the
+    # callback counted that VBlank-in.
+    vb = delta + (1 if VBLANK_LINE <= line < line_of(vin_vcnt, vin_vcnt) else 0)
+    return (vb - 1) * FRAME_LINES + after
 
 
 def pct(ticks: float) -> float:
     return 100.0 * ticks / FRAME_TICKS
 
 
+def _stats(vals: list[float]) -> str:
+    s = sorted(vals)
+    return (f"mean {sum(vals) / len(vals):.1f} p50 {s[len(s) // 2]:.1f} "
+            f"p99 {s[min(len(s) - 1, len(s) * 99 // 100)]:.1f} min {s[0]:.1f} max {s[-1]:.1f}")
+
+
+def timeline(p: Probe, recs: list[tuple[int, dict[str, int]]]) -> None:
+    """Version 2: the pad sample's age and the VDP1 plot ends."""
+    vin = p.fields["vin_vcnt"]
+    print(f"VBlank-in callback VCNT {vin} (line {line_of(vin, vin)}); SMPC interrupts {p.fields['smpc_irqs']}, "
+          f"VDP1 plot ends {p.fields['v1_ends']}")
+    smpc = [(n, r, smpc_lines(r, vin)) for n, r in recs]
+    fresh = [(n, r, s) for n, r, s in smpc if s is not None]
+    print(f"pads: new SMPC results at {len(fresh)} of {len(recs)} pad steps")
+    if fresh:
+        print("  SMPC results, lines from V(n): " + _stats([s for _, _, s in fresh]))
+        ages = [r["pad_at"] - s * TICKS_PER_LINE for _, r, s in fresh]
+        print("  sample age at the logic's start, ticks: " + _stats(ages))
+        # Planes latch at V(n+1): FRAME_TICKS after V(n).
+        lat = [FRAME_TICKS - s * TICKS_PER_LINE for _, _, s in fresh]
+        print("  sample to V(n+1) (plane latch), ticks: " + _stats(lat)
+              + f"  = {sum(lat) / len(lat) / FRAME_TICKS:.2f} frames")
+    plots = [(n, plot_lines(r, vin)) for n, r in recs]
+    seen = [(n, v) for n, v in plots if v is not None]
+    print(f"VDP1: first plot end seen for {len(seen)} of {len(recs)} frames")
+    if seen:
+        before = [v for _, v in seen if v < 0]
+        print("  plot end, lines from V(n+1): " + _stats([v for _, v in seen]))
+        print(f"  ended before V(n+1) in {len(before)} frames; least slack "
+              f"{-max(before) if before else 0} lines ({-max(before) * TICKS_PER_LINE if before else 0:.0f} ticks)")
+        late = [n for n, v in seen if v >= 0]
+        if late:
+            print(f"  ended at or after V(n+1): {len(late)} frames, first {late[:12]}")
+
+
 def summary(p: Probe, first: int | None, last: int | None) -> None:
     f = p.fields
+    v = p.version
     stop = STOPS[f["stop_why"]] if f["stop_why"] < len(STOPS) else str(f["stop_why"])
-    print(f"frames {f['frames']}  route ticks {f['route_ticks']}  VBlank-in {f['vblank_in']}")
+    print(f"probe version {v}; frames {f['frames']}  route ticks {f['route_ticks']}  VBlank-in {f['vblank_in']}")
     print(f"stop: {stop} ${f['stop_addr']:06X}; stop tick {f['stop_tick']} reached at frame {f['stopped_at']}")
-    print(f"late commits {f['late']}  first: {[f[f'late_first{i}'] for i in range(min(16, f['late']))]}")
+    if v >= 2:
+        listed = [f[f"late_list{i}"] for i in range(min(LATE_LIST, f["late"]))]
+    else:
+        listed = [f[f"late_first{i}"] for i in range(min(16, f["late"]))]
+    print(f"late commits {f['late']}  listed: {listed}")
+    pads = (f"pads read {f['pad_ready_ticks']} ticks after VBlank-in or later" if v < 2
+            else "pad step at the frame's start, before the logic")
     print(f"busy max {f['busy_max']} ticks ({pct(f['busy_max']):.1f}%) at frame {f['busy_max_frame']}; "
-          f"music starts {f['music_starts']}; pads read {f['pad_ready_ticks']} ticks after VBlank-in or later")
+          f"music starts {f['music_starts']}; {pads}")
     recs = [(n, r) for n, r in records(p) if (first is None or n >= first) and (last is None or n <= last)]
     if not recs:
         print("no frame records in that range")
         return
+    names = rec_fields(p)
+    times = [k for k in names if k not in ("flags", "smpc", "v1_end")]
     print(f"frame log: frames {recs[0][0]}..{recs[-1][0]} ({len(recs)}); ticks of {TICK_US:.2f} us, "
           f"{FRAME_TICKS} a frame")
     print(f"{'field':<10}{'mean':>9}{'p50':>7}{'p99':>7}{'max':>7}{'max %':>8}  at frame")
-    cols = {k: [r[k] for _, r in recs] for k in REC_FIELDS if k != "flags"}
-    cols["busy"] = [busy(r) for _, r in recs]
-    cols["ends_at"] = [ends_at(r) for _, r in recs]
+    cols = {k: [r[k] for _, r in recs] for k in times}
+    cols["busy"] = [busy(r, v) for _, r in recs]
+    cols["ends_at"] = [ends_at(r, v) for _, r in recs]
     for name, vals in cols.items():
         s = sorted(vals)
         mx = max(vals)
@@ -146,25 +264,69 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
     print(f"VDP1 plot ended (EDSR.CEF) at t0 in {v1_t0} of {len(recs)} frames, after build in {v1_t3}")
     modes: dict[int, list[int]] = {}
     for _, r in recs:
-        modes.setdefault(r["flags"] >> 8, []).append(busy(r))
+        modes.setdefault(r["flags"] >> 8, []).append(busy(r, v))
     for mode, vals in sorted(modes.items()):
         print(f"mode ${mode:02X}: {len(vals)} frames, busy mean {pct(sum(vals) / len(vals)):.1f}% "
               f"max {pct(max(vals)):.1f}%")
-    top = sorted(recs, key=lambda nr: -busy(nr[1]))[:5]
+    top = sorted(recs, key=lambda nr: -busy(nr[1], v))[:5]
     for n, r in top:
-        print(f"busiest {n}: " + " ".join(f"{k}={r[k]}" for k in REC_FIELDS if k != "flags")
-              + f" flags={r['flags']:04X} busy={pct(busy(r)):.1f}%")
+        print(f"busiest {n}: " + " ".join(f"{k}={r[k]}" for k in times)
+              + f" flags={r['flags']:04X} busy={pct(busy(r, v)):.1f}%")
+    if v >= 2:
+        timeline(p, recs)
     load = p.at(f["load_addr"], f["load_size"])[:min(f["frames"], f["load_size"])]
     if load:
-        over = [n + 1 for n, v in enumerate(load) if v >= 100]
+        over = [n + 1 for n, val in enumerate(load) if val >= 100]
         print(f"busy share, frames 1..{len(load)}: max {max(load)}%, frames at 100% or more {len(over)}: "
               + " ".join(f"{n}({load[n - 1]}%)" for n in over[:80]))
 
 
+def span(p: Probe, first: int, last: int, at: Sequence[int]) -> None:
+    f = p.fields
+    n = min(f["frames"], f["load_size"])
+    last = min(last, n)
+    if first > last:
+        print(f"frames {first}..{last}: none recorded (per-frame arrays hold frames 1..{n})")
+        return
+    load = list(p.at(f["load_addr"], f["load_size"])[first - 1:last])
+    over = [first + i for i, val in enumerate(load) if val >= 100]
+    late = [x for x in ([f[f"late_list{i}"] for i in range(min(LATE_LIST, f["late"]))] if p.version >= 2 else [])
+            if first <= x <= last]
+    worst = max(range(len(load)), key=lambda i: load[i])
+    print(f"frames {first}..{last} ({len(load)}): busy mean {sum(load) / len(load):.1f}% "
+          f"max {load[worst]}% at frame {first + worst}; at 100% or more {len(over)} {over[:20]}; "
+          f"late (listed) {len(late)} {late[:20]}")
+    if p.version < 2:
+        return
+    raw = p.at(f["v1_addr"], f["load_size"])[first - 1:last]
+    v1 = [b - 256 if b >= 128 else b for b in raw]
+    seen = [(first + i, 2 * x) for i, x in enumerate(v1) if x != V1_NONE]
+    if seen:
+        before = [x for _, x in seen if x < 0]
+        least = max(seen, key=lambda t: t[1])
+        print(f"VDP1 plot end, lines from V(n+1) (2-line steps): seen {len(seen)}, before V(n+1) {len(before)}; "
+              f"mean {sum(x for _, x in seen) / len(seen):.1f}, latest {least[1]} at frame {least[0]} "
+              f"(slack {-least[1]} lines, {-least[1] * TICKS_PER_LINE:.0f} ticks)")
+    for a in at:
+        if first <= a <= last:
+            x = v1[a - first]
+            slack = "none seen" if x == V1_NONE else f"plot end {2 * x} lines from V(n+1) " \
+                f"(slack {-2 * x * TICKS_PER_LINE:.0f} ticks, {-2 * x / FRAME_LINES * 100:.1f}% of a frame)"
+            print(f"frame {a}: busy {load[a - first]}%, {slack}")
+
+
 def write_csv(p: Probe) -> None:
-    print("frame," + ",".join(REC_FIELDS) + ",busy,ends_at")
+    names = rec_fields(p)
+    v = p.version
+    extra = ",smpc_lines,plot_lines" if v >= 2 else ""
+    print("frame," + ",".join(names) + ",busy,ends_at" + extra)
+    vin = p.fields.get("vin_vcnt", 0)
     for n, r in records(p):
-        print(f"{n}," + ",".join(str(r[k]) for k in REC_FIELDS) + f",{busy(r)},{ends_at(r)}")
+        tail = ""
+        if v >= 2:
+            s, pl = smpc_lines(r, vin), plot_lines(r, vin)
+            tail = f",{'' if s is None else s},{'' if pl is None else pl}"
+        print(f"{n}," + ",".join(str(r[k]) for k in names) + f",{busy(r, v)},{ends_at(r, v)}" + tail)
 
 
 def write_wram(p: Probe, out: Path) -> int:
@@ -187,6 +349,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     s.add_argument("--to", dest="last", type=int)
     c = sub.add_parser("frames")
     c.add_argument("state", type=Path)
+    sp = sub.add_parser("span")
+    sp.add_argument("state", type=Path)
+    sp.add_argument("first", type=int)
+    sp.add_argument("last", type=int)
+    sp.add_argument("--at", type=int, nargs="*", default=[])
     w = sub.add_parser("wram")
     w.add_argument("state", type=Path)
     w.add_argument("out", type=Path)
@@ -197,6 +364,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.cmd == "frames":
         write_csv(probe)
+        return 0
+    if args.cmd == "span":
+        span(probe, args.first, args.last, args.at)
         return 0
     return write_wram(probe, args.out)
 

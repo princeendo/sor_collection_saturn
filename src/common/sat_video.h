@@ -21,12 +21,23 @@
 #define SAT_VIDEO_HEIGHT 224
 #define SAT_VIDEO_QUEUE  128 /* VBlank writes a frame */
 
+/* When something happened: the VBlank-in count then and VDP2 VCNT (the
+ * scanline). */
+typedef struct {
+    uint32_t vblank;
+    uint16_t vcnt;
+} sat_video_mark_t;
+#define SAT_VIDEO_V1_ENDS 4u
+
 typedef struct {
     uint32_t vblank_in;   /* VBlank-in interrupts since init */
     uint32_t commits;
     uint32_t queue_spill; /* frames whose queue was still being written after VBlank */
     uint32_t queue_full;  /* sat_video_queue calls refused */
     uint32_t commit_ticks; /* free-running timer ticks of the last VBlank's queued writes */
+    uint32_t v1_ends;     /* VDP1 sprite draw end interrupts (plots ended) */
+    sat_video_mark_t v1_end[SAT_VIDEO_V1_ENDS]; /* plot end k (from 1) at [k % SAT_VIDEO_V1_ENDS] */
+    uint16_t vin_vcnt;    /* VDP2 VCNT in the last VBlank-in callback */
 } sat_video_stats_t;
 
 void sat_video_init(void);

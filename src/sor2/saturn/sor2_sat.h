@@ -144,28 +144,33 @@ __attribute__((noreturn)) void sor2_sat_stop(sor2_sat_stop_t why, uint32_t addr,
  * 128 SH-2 cycles), all big-endian 16-bit words. t0 is the return of the
  * previous commit, just after VBlank-in V(n):
  *
- *   logic      the logic fiber, t0 to its frame wait
+ *   pad_at     the pad step's end, after t0: the newest SMPC results read
+ *              and the VBlank handler's pad reads ($0019AE) and pad frame
+ *              ($0007C8), held back from the last frame's handler, run
+ *   logic      the logic fiber, from pad_at to its frame wait
  *   dec_logic  of which in the VDP port decoder and the renderer's event
  *              handlers (port writes the logic makes itself)
- *   pad_at     when the pads were read, after t0 (the wait for the INTBACK
- *              issued at VBlank-out ends PAD_READY_TICKS after t0, or at
- *              the end of the logic if that is later)
- *   vblank     the VBlank handler ($00049A) and the pad read, without
- *              dec_vbl
+ *   vblank     the VBlank handler ($00049A) without its pad step and
+ *              without dec_vbl
  *   dec_vbl    the decoder and the renderer's event handlers during the
  *              VBlank handler (its DMAs and register writes)
- *   sound      the frame's music request (a start reads the stream's head
- *              from the CD at once) and sat_audio_update
+ *   sound      the frame's music request and sat_audio_update
  *   build      sor2_rnd_build: the VDP1 list and VDP2 queue
  *   flags      SOR2_FL_*; bits 8-15 the game mode ($FFFC03)
+ *   smpc       the SMPC results the pad step read: bits 0-9 VDP2 VCNT at
+ *              their interrupt (sat_hw_smpc_mark), bits 12-14 the System
+ *              Manager interrupts since the last frame's pad step (0: no
+ *              new results; at most 7)
+ *   v1_end     the end of this frame's VDP1 list's first plot: bits 0-9
+ *              VCNT at the sprite draw end interrupt, bits 12-14 the
+ *              VBlank-ins between the commit's start and it (0: before
+ *              V(n+1)); $FFFF none seen
  *
- * Busy time is logic + vblank + dec_vbl + sound + build; the work ends at
- * pad_at - (pad read) + vblank + dec_vbl + sound + build after t0, roughly
- * pad_at + vblank + dec_vbl + sound + build. The commit then waits for
- * V(n+1).
+ * Busy time is pad_at + logic + vblank + dec_vbl + sound + build, all
+ * back to back from t0; the commit then waits for V(n+1).
  */
 typedef struct {
-    uint16_t logic, dec_logic, pad_at, vblank, dec_vbl, sound, build, flags;
+    uint16_t logic, dec_logic, pad_at, vblank, dec_vbl, sound, build, flags, smpc, v1_end;
 } sor2_frame_rec_t;
 
 #define SOR2_FL_LATE       0x0001u /* the commit missed V(n+1): a frame lost */
@@ -175,7 +180,8 @@ typedef struct {
 #define SOR2_FL_WAITS      0x0010u /* the logic yielded inside a frame wait that saw $FFFC10 still set */
 
 #define SOR2_FRAME_RING 2048u  /* records kept (the last ones; frame f, from 1, at (f - 1) % SOR2_FRAME_RING) */
-#define SOR2_LOAD_FRAMES 20480u /* per-frame busy share kept for the first frames */
+#define SOR2_LOAD_FRAMES 12288u /* per-frame busy share and plot slack kept for the first frames */
+#define SOR2_LATE_LIST 64u      /* late frames listed */
 
 /*
  * The probe: what a script reads from Mednafen's save state
@@ -184,7 +190,7 @@ typedef struct {
  */
 typedef struct {
     uint32_t magic[2];      /* "S2PR", "OBE1" */
-    uint32_t version;       /* 1 */
+    uint32_t version;       /* 2: ten-word records, the fields after self */
     uint32_t frames;        /* scheduler frames run (records written) */
     uint32_t route_ticks;   /* route ticks consumed (the reference's tick of the last frame's pads) */
     uint32_t stop_tick;     /* SOR2_STOP_TICK, 0 if none */
@@ -201,8 +207,15 @@ typedef struct {
     uint32_t busy_max, busy_max_frame;
     uint32_t music_starts;
     uint32_t vblank_in;     /* sat_video's VBlank-in count */
-    uint32_t pad_ready_ticks;
+    uint32_t pad_ready_ticks; /* 0: the pad step waits for nothing */
     uint32_t self;          /* this block's own address (checks the state's address map) */
+    /* version 2 */
+    uint32_t v1_addr;       /* int8_t[SOR2_LOAD_FRAMES]: each frame's plot end in lines from
+                             * V(n+1), halved (negative: before it); -128 none seen */
+    uint32_t vin_vcnt;      /* VCNT read in the last VBlank-in callback (calibrates VCNT) */
+    uint32_t smpc_irqs;     /* System Manager interrupts */
+    uint32_t v1_ends;       /* VDP1 sprite draw ends */
+    uint32_t late_list[SOR2_LATE_LIST]; /* the first 64 late frames */
 } sor2_probe_t;
 
 #endif

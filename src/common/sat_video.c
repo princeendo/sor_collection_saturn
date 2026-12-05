@@ -6,6 +6,8 @@
 #define BACKDROP_ADDR VDP2_VRAM_ADDR(3, 0x01FFFE)
 #define VDP1_PTMR     0x25D00004UL
 #define VDP2_TVMD     0x25F80000UL
+#define VDP2_EXTEN    0x25F80002UL
+#define VDP2_VCNT     0x25F8000AUL
 
 typedef struct {
     volatile uint16_t *dst;
@@ -39,10 +41,32 @@ commit_staged(void)
     }
 }
 
+/* The scanline now (reading EXTEN latches HCNT and VCNT while
+ * EXTEN.EXLTEN is 0, as Yaul leaves it). */
+static uint16_t
+vcnt(void)
+{
+    (void)MEMORY_READ(16, VDP2_EXTEN);
+    return MEMORY_READ(16, VDP2_VCNT);
+}
+
+/* VDP1 sprite draw end (Yaul's render callback): when a plot ended. */
+static void
+on_v1_end(void *context)
+{
+    (void)context;
+    const uint32_t k = s_stats.v1_ends + 1u;
+    sat_video_mark_t *const m = &s_stats.v1_end[k % SAT_VIDEO_V1_ENDS];
+    m->vcnt = vcnt();
+    m->vblank = s_stats.vblank_in;
+    s_stats.v1_ends = k;
+}
+
 static void
 on_vblank_in(void *context)
 {
     (void)context;
+    s_stats.vin_vcnt = vcnt();
     s_stats.vblank_in++;
     if (s_commit_ready) {
         const uint16_t t0 = cpu_frt_count_get();
@@ -81,6 +105,7 @@ sat_video_init(void)
     s_queue_count = 0u;
     s_commit_ready = false;
     vdp_sync_vblank_in_set(on_vblank_in, NULL);
+    vdp1_sync_render_set(on_v1_end, NULL);
     vdp2_tvmd_display_set();
 }
 
