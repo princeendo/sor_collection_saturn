@@ -681,6 +681,21 @@ void sor2_enemy_approach(uint32_t self);
 /* $01A94C: is an object's screen X left of 0 or right of 320 (the original's C)? */
 bool sor2_off_screen_x(uint32_t self);
 
+/* $014136: launch the leftmost item of kind $4E in play. */
+void sor2_launch_item_4e(void);
+/* $01429E: the item `obj` (A0) that `self` (A2) has taken, held at its shadow. */
+void sor2_hold_item(uint32_t obj, uint32_t self);
+/* $014104: an enemy of kind 8 takes an item ($3E) to throw. */
+void sor2_kind8_take_item(uint32_t self);
+/* $01409A, $014194: enemy kinds 8 and $0A, states $1C (throw) and $20 (leap). */
+void sor2_kind8_throw_state(uint32_t self);
+void sor2_kind8_leap_state(uint32_t self);
+
+/* $01446A, $014A42, $014B28: enemy kind $0C, states $14 (start), $20 (fading in), $1A (lift an item). */
+void sor2_kind12_start_state(uint32_t self);
+void sor2_kind12_enter_state(uint32_t self);
+void sor2_kind12_lift_state(uint32_t self);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
