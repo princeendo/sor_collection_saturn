@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-04 — M2.2b: five-worker batch, device reads
+
+- 29 entries lifted (85 of 1,054); every worker's entries re-checked on
+  `main` (401 mutants rejected).
+- `sor2_dev_read` boundary for pad, version, Z80 bus and VDP status reads.
+- Fixed: a failing sweep had made mutants count as rejected.
+- Weekly 5% → 8%: about 0.6% a worker. Next batch: six workers.
+
 ## 2026-12-04 — M2.2b: three-worker batch, stage packs, frame wait
 
 - Workers C, D and E lifted 24 entries (56 of 1,054 lifted); every one
