@@ -84,7 +84,12 @@ static void run68k(uint32_t pc, uint32_t d0) {
     /* The driver's own device reads (the Z80 bus grant for some requests)
      * continue the caller's answers, as in the reference's one run. */
     replay_read_base = g_dev_reads;
+    /* The driver is a JSR'd routine even under an interrupt handler's
+     * spec (--interrupt): its return frame is 4 bytes. */
+    const uint32_t frame = replay_frame;
+    replay_frame = 4u;
     replay_reference(g_rom, g_rom_size, &st, 1000000u, &res);
+    replay_frame = frame;
     replay_read_base = 0u;
     if (!res.supported || (res.read_count != 0u && !replay_device_reads)) {
         g_boundary_failures++;
