@@ -134,6 +134,16 @@ bool md_bus_can_write_vram_pairs(const md_system_t *sys, uint32_t ctrl_port,
                                  uint32_t data_port, uint16_t ctrl_hi, uint32_t latest);
 void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,
                               uint16_t ctrl_hi, uint32_t data);
+#ifdef MDRT_PORT_CHECK
+/*
+ * Host check of SoR2's VDP port decoder (src/sor2/render/sor2_vdp_port.h),
+ * NULL when unused: every VDP port write the 68000 makes ($C00000-$C00007
+ * and mirrors; size 1 or 2, a long arriving as two words), before the VDP
+ * takes it, and every control port (status) or data port read.
+ */
+extern void (*mdrt_port_write)(uint32_t addr, uint32_t value, uint8_t size);
+extern void (*mdrt_port_read)(uint32_t addr, uint8_t size);
+#endif
 /* Select the 68000 timing mode: after md_system_init, before the first frame. */
 void md_system_set_timing(md_system_t *sys, m68k_timing_t mode);
 void md_system_reset(md_system_t *sys);

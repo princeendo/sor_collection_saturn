@@ -3,6 +3,18 @@
 
 #include <string.h>
 
+#ifdef MDRT_PORT_CHECK
+void (*mdrt_port_write)(uint32_t addr, uint32_t value, uint8_t size);
+void (*mdrt_port_read)(uint32_t addr, uint8_t size);
+#define MDRT_PORT_WRITE(a, v, n) \
+    do { if (mdrt_port_write != NULL && ((a) & 0x1Fu) < 0x08u) mdrt_port_write((a), (v), (n)); } while (0)
+#define MDRT_PORT_READ(a, n) \
+    do { if (mdrt_port_read != NULL && ((a) & 0x1Fu) < 0x08u) mdrt_port_read((a), (n)); } while (0)
+#else
+#define MDRT_PORT_WRITE(a, v, n) ((void)0)
+#define MDRT_PORT_READ(a, n) ((void)0)
+#endif
+
 /*
  * The 68000 interrupt level follows the reference emulator's VDP model
  * (EXP-0019): VInt sets level 6, H-Int adds level 4, and an acknowledge or
@@ -391,6 +403,7 @@ static uint8_t md_bus_read8(void *ctx, uint32_t addr) {
     if ((a & 0xE700E0u) == 0xC00000u) {
         uint32_t voff = a & 0x1Fu;
         uint16_t word = 0u;
+        MDRT_PORT_READ(a, 1u);
         if (voff < 0x04u) {
             word = md_vdp_data_read16(&sys->vdp);
         } else if (voff < 0x08u) {
@@ -431,6 +444,7 @@ static uint16_t md_bus_read16(void *ctx, uint32_t addr) {
     }
     if ((a & 0xE700E0u) == 0xC00000u) {
         uint32_t voff = a & 0x1Fu;
+        MDRT_PORT_READ(a, 2u);
         if (voff < 0x04u) {
             return md_vdp_data_read16(&sys->vdp);
         }
@@ -630,6 +644,7 @@ static void md_bus_write8(void *ctx, uint32_t addr, uint8_t val) {
     if ((a & 0xE700E0u) == 0xC00000u) {
         uint32_t voff = a & 0x1Fu;
         uint16_t dup = (uint16_t)(((uint16_t)val << 8) | val);
+        MDRT_PORT_WRITE(a, val, 1u);
         if (voff < 0x04u) {
             MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, 1u);
             md_fifo_write(sys);
@@ -673,6 +688,7 @@ static bool md_bus_quick_write16(void *ctx, uint32_t addr, uint16_t val, uint32_
          * Leave register writes and possible DMA starts to the timed path. */
         if (sys->dma_remaining != 0u || (vdp->pending ? (val & 0x0080u) != 0u :
                                               (val & 0xc000u) == 0x8000u)) return false;
+        MDRT_PORT_WRITE(addr & 0xFFFFFFu, val, 2u);
         md_vdp_ctrl_write16(vdp, val);
         MDRT_PROF_EVENT(MDRT_EV_VDP_CTRL, 1u);
         return true;
@@ -688,6 +704,7 @@ static bool md_bus_quick_write16(void *ctx, uint32_t addr, uint16_t val, uint32_
     if (!md_vdp_data_write_vram(vdp, val)) {
         return false;
     }
+    MDRT_PORT_WRITE(addr & 0xFFFFFFu, val, 2u);
     MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, 1u);
     sys->fifo_idx = (uint8_t)((sys->fifo_idx + 1u) & 3u);
     return true;
@@ -699,6 +716,11 @@ bool md_bus_write_stream(md_system_t *sys, uint32_t port, const uint8_t *src,
     if (sys->vdp.in_vblank ? (int32_t)(latest - sys->vblank_end_at) >= 0 :
                              ((sys->vdp.reg[1] & 0x40u) != 0u && !md_fifo_untimed(sys))) return false;
     if (!md_vdp_write_stream(&sys->vdp, src, bytes)) return false;
+#ifdef MDRT_PORT_CHECK
+    for (uint32_t i = 0; i + 1u < bytes; i += 2u) {
+        MDRT_PORT_WRITE(port & 0xFFFFFFu, (uint32_t)((src[i] << 8) | src[i + 1u]), 2u);
+    }
+#endif
     MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, bytes / 2u);
     sys->fifo_idx = (uint8_t)((sys->fifo_idx + bytes / 2u) & 3u);
     return true;
@@ -721,6 +743,10 @@ bool md_bus_can_write_vram_pairs(const md_system_t *sys, uint32_t ctrl_port,
 void md_bus_write_vram_pair32(md_system_t *sys, uint16_t ctrl_lo,
                               uint16_t ctrl_hi, uint32_t data) {
     md_vdp_t *vdp = &sys->vdp;
+    MDRT_PORT_WRITE(0xC00004u, ctrl_lo, 2u);
+    MDRT_PORT_WRITE(0xC00004u, ctrl_hi, 2u);
+    MDRT_PORT_WRITE(0xC00000u, data >> 16, 2u);
+    MDRT_PORT_WRITE(0xC00000u, data & 0xFFFFu, 2u);
     vdp->cmd_latch = ctrl_lo;
     vdp->code = 0x01u;
     vdp->addr = (uint16_t)(((ctrl_hi & 3u) << 14) | (ctrl_lo & 0x3FFFu));
@@ -765,6 +791,7 @@ static void md_bus_write16_inner(void *ctx, uint32_t addr, uint16_t val) {
     /* The VDP ports come first: they take most MMIO writes (EXP-0025). */
     if ((a & 0xE700E0u) == 0xC00000u) {
         uint32_t voff = a & 0x1Fu;
+        MDRT_PORT_WRITE(a, val, 2u);
         if (voff < 0x04u) {
             MDRT_PROF_EVENT(MDRT_EV_VDP_DATA, 1u);
             md_fifo_write(sys);

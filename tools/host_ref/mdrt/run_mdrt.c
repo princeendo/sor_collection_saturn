@@ -13,6 +13,52 @@
 #include "md_vdp.h"
 #include "md_pad_script.h"
 
+#ifdef MDRT_PORT_CHECK
+/*
+ * Host check of SoR2's VDP port decoder (src/sor2/render/sor2_vdp_port.c):
+ * every VDP port write the reference 68000 makes goes to the decoder as
+ * well, whose events build a shadow of VRAM, CRAM, VSRAM and the registers
+ * (vdp_port_shadow.h); at the end of every frame the shadow and the
+ * decoder's port state are compared with md_vdp's. --port-check LAST stops
+ * after frame LAST (0: the whole script). The first frame that differs ends
+ * the run with exit status 1. PORT_CHECK_MEMORY_ONLY=1 leaves the port
+ * state out of the comparison. tools/host_ref/mdrt/vdp_port_check.sh.
+ */
+#include "vdp_port_shadow.h"
+
+static const md_system_t *g_port_sys;
+static vdp_shadow_t g_port_shadow;
+static uint64_t g_port_status_reads;
+static uint64_t g_port_data_reads;
+
+/* The source as the reference VDP's DMA reads it (md_bus_dma_read16), at
+ * the moment of the write. */
+const uint8_t *sor2_vdp_port_source(uint32_t m68k_addr, uint32_t len) {
+    static uint8_t buf[0x20000];
+    const md_system_t *sys = g_port_sys;
+    for (uint32_t i = 0; i < len && i < sizeof(buf); i++) {
+        const uint32_t a = (m68k_addr + i) & 0xFFFFFFu;
+        uint8_t b = 0u;
+        if (a < 0x400000u) {
+            b = a < sys->rom_size ? sys->rom[a] : 0xFFu;
+        } else if (a >= 0xE00000u) {
+            b = sys->wram[a & 0xFFFFu];
+        }
+        buf[i] = b;
+    }
+    return buf;
+}
+
+static void port_check_read(uint32_t addr, uint8_t size) {
+    (void)size;
+    if ((addr & 0x1Fu) >= 0x04u) {
+        g_port_status_reads++;
+        (void)sor2_vdp_port_status();
+    } else {
+        g_port_data_reads++;
+    }
+}
+#endif
 #ifdef MDRT_ENABLE_AOT
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 /* The m68k_timing_t mode the translated code was generated for (EXP-0035). */
@@ -699,6 +745,10 @@ main(int argc, char **argv)
      * them on.
      */
     bool no_refresh = false;
+#ifdef MDRT_PORT_CHECK
+    unsigned port_last = 0u;
+    uint64_t port_bytes = 0u;
+#endif
 #ifdef MDRT_TRACE_HOOK
     const char *cover_path = NULL;
     const char *first_path = NULL;
@@ -903,6 +953,12 @@ main(int argc, char **argv)
             g_acc_last = (unsigned)atoi(argv[4]);
             argc -= 4;
             argv += 4;
+#endif
+#ifdef MDRT_PORT_CHECK
+        } else if (argc > 2 && strcmp(argv[1], "--port-check") == 0) {
+            port_last = (unsigned)strtoul(argv[2], NULL, 10);
+            argc -= 2;
+            argv += 2;
 #endif
         } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
             cpu_trace = true;
@@ -1142,6 +1198,15 @@ main(int argc, char **argv)
             return EXIT_FAILURE;
         }
     }
+#ifdef MDRT_PORT_CHECK
+    {
+        g_port_sys = sys;
+        const sor2_vdp_sink_t sink = vdp_shadow_sink(&g_port_shadow);
+        sor2_vdp_port_init(&sink);
+        mdrt_port_write = sor2_vdp_port_write;
+        mdrt_port_read = port_check_read;
+    }
+#endif
     unsigned frame = 0;
     bool ok = true;
     pad_span_t *spans = NULL;
@@ -1253,6 +1318,61 @@ main(int argc, char **argv)
             }
 #ifdef MDRT_TRACE_HOOK
             romap_frame(sys);
+#endif
+#ifdef MDRT_PORT_CHECK
+            {
+                const uint32_t diff = vdp_shadow_diff(&g_port_shadow, &sys->vdp);
+                const sor2_vdp_port_state_t *ps = sor2_vdp_port_state();
+                /* PORT_CHECK_MEMORY_ONLY=1: compare the memories and registers alone. */
+                static int memory_only = -1;
+                if (memory_only < 0) {
+                    memory_only = getenv("PORT_CHECK_MEMORY_ONLY") != NULL &&
+                                  strcmp(getenv("PORT_CHECK_MEMORY_ONLY"), "1") == 0;
+                }
+                const bool state_ok = memory_only ||
+                                      (ps->addr == sys->vdp.addr && ps->code == sys->vdp.code &&
+                                       ps->pending == sys->vdp.pending &&
+                                       ps->fill_pending == sys->vdp.dma_fill_pending &&
+                                       (!ps->pending || ps->latch == sys->vdp.cmd_latch));
+                port_bytes += VDP_SHADOW_BYTES;
+                if (diff != 0u || !state_ok) {
+                    fprintf(stderr, "port-check: frame %u: %u bytes differ; port state %s "
+                            "(decoder addr %04X code %02X pending %d fill %d, md_vdp %04X %02X %d %d)\n",
+                            frame, (unsigned)diff, state_ok ? "same" : "differs", ps->addr, ps->code,
+                            ps->pending, ps->fill_pending, sys->vdp.addr, sys->vdp.code,
+                            sys->vdp.pending, sys->vdp.dma_fill_pending);
+                    for (uint32_t i = 0, shown = 0; i < MD_VRAM_SIZE && shown < 8u; i++) {
+                        if (g_port_shadow.vram[i] != sys->vdp.vram[i]) {
+                            fprintf(stderr, "  VRAM %04X: decoder %02X md_vdp %02X\n", (unsigned)i,
+                                    g_port_shadow.vram[i], sys->vdp.vram[i]);
+                            shown++;
+                        }
+                    }
+                    for (uint32_t i = 0; i < 64u; i++) {
+                        if (g_port_shadow.cram[i] != sys->vdp.cram[i]) {
+                            fprintf(stderr, "  CRAM %02X: decoder %04X md_vdp %04X\n", (unsigned)i,
+                                    g_port_shadow.cram[i], sys->vdp.cram[i]);
+                        }
+                    }
+                    for (uint32_t i = 0; i < 40u; i++) {
+                        if (g_port_shadow.vsram[i] != sys->vdp.vsram[i]) {
+                            fprintf(stderr, "  VSRAM %02X: decoder %04X md_vdp %04X\n", (unsigned)i,
+                                    g_port_shadow.vsram[i], sys->vdp.vsram[i]);
+                        }
+                    }
+                    for (uint32_t i = 0; i < 24u; i++) {
+                        if (g_port_shadow.reg[i] != sys->vdp.reg[i]) {
+                            fprintf(stderr, "  reg %u: decoder %02X md_vdp %02X\n", (unsigned)i,
+                                    g_port_shadow.reg[i], sys->vdp.reg[i]);
+                        }
+                    }
+                    ok = false;
+                    break;
+                }
+                if (port_last != 0u && frame >= port_last) {
+                    goto port_check_done;
+                }
+            }
 #endif
             if (hold_life) {
                 /* Coverage runs only (EXP-0062, as bot_server.c): md_pad_script.h. */
@@ -1395,6 +1515,19 @@ main(int argc, char **argv)
             }
         }
     }
+#ifdef MDRT_PORT_CHECK
+port_check_done:
+    {
+        const sor2_vdp_port_stats_t *st = sor2_vdp_port_stats();
+        printf("port-check %s: %u frames, %llu bytes compared, DMA 68k->VRAM %u, 68k->CRAM %u, "
+               "68k->VSRAM %u, 68k->none %u, fill %u, copy %u, %llu DMA source bytes, "
+               "%u data words, %u control words, %llu status reads, %llu data reads\n",
+               ok ? "pass" : "FAIL", frame, (unsigned long long)port_bytes, st->dma_vram, st->dma_cram,
+               st->dma_vsram, st->dma_none, st->fill, st->copy, (unsigned long long)st->dma_bytes,
+               st->data_writes, st->ctrl_writes, (unsigned long long)g_port_status_reads,
+               (unsigned long long)g_port_data_reads);
+    }
+#endif
 
     if (ok && wram_final_path != NULL) {
         FILE *final = fopen(wram_final_path, "wb");
