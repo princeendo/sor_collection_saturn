@@ -46,7 +46,7 @@ static uint32_t area_palette(void) {
  * palette at offset $40 (32 colours). Its callers ($008512, $008A3A,
  * $0105AA) read no register it leaves.
  */
-void sor2_fade_out(uint16_t d6, uint16_t d7, uint32_t a6) {
+void sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6) {
     sor2_w8(FADING, 0xFFu);
     sor2_w16(FADE_LEVEL, 0u);
     sor2_w16(FADE_SAVE_D6, d6);

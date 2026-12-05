@@ -406,7 +406,7 @@ bool sor2_tally_step(uint32_t end);
 /* $007EF6: a player enters the next area (walks in, or drops in as $007E9C). */
 void sor2_player_next_area(uint32_t self);
 /* $008812: fade the screen to black (the caller's D6, D7, A6 kept at $FFFC32-$FFFC39). */
-void sor2_fade_out(uint16_t d6, uint16_t d7, uint32_t a6);
+void sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6);
 /* $0099F0: a stage script command: $FFFA40 = $E0 and the area's palette ($0018D0). */
 void sor2_script_area_palette(uint32_t src, uint16_t offset, uint16_t level, uint16_t count);
 /* $00839C: an area end with nothing to do. */

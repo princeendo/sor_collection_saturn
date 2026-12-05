@@ -1,5 +1,5 @@
 /*
- * $008812 sor2_fade_out: the caller's D6, D7 and A6, kept in work RAM.
+ * $008812 sor2_screen_fade_out: the caller's D6, D7 and A6, kept in work RAM.
  * A replay ends at the first frame wait.
  *
  * Not checked: everything after the first frame wait (the levels, the
@@ -17,8 +17,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_fade_out((uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6]);
+    sor2_screen_fade_out((uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x008812u, call, "sor2_fade_out", 0u)
+SOR2_PARITY_ENTRY(0x008812u, call, "sor2_screen_fade_out", 0u)
