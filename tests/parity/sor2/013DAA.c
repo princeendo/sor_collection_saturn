@@ -70,7 +70,7 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_enemy_approach(in->a[2]);
+    sor2_enemy_approach(in->a[2], (uint8_t)in->d[3]);
     return true;
 }
 

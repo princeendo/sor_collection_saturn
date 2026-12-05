@@ -673,10 +673,10 @@ void sor2_item_pieces(uint32_t self);
 /* $011D86: a kind-$4E object falls out of play. */
 void sor2_item_drop_out(uint32_t self);
 /* $010AF0: the six item objects at $FFF700: each state's handler, then its move. */
-void sor2_item_pass(void);
+void sor2_item_pass(uint8_t d3); /* D3.B at entry: its handlers get it unchanged */
 
 /* $013DAA: an enemy walking toward or around its target (its move kind +$CE). */
-void sor2_enemy_approach(uint32_t self);
+void sor2_enemy_approach(uint32_t self, uint8_t d3);
 
 /* $01A94C: is an object's screen X left of 0 or right of 320 (the original's C)? */
 bool sor2_off_screen_x(uint32_t self);
@@ -721,6 +721,7 @@ void sor2_kind8_lurk_state(uint32_t self);
 void sor2_signal_lurk(uint32_t self);
 void sor2_barbon_drop(uint32_t self);
 
-#endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
+
+#endif

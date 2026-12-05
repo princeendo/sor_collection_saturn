@@ -22,7 +22,7 @@ enum {
  * $0109DA, $0109FA (kind $46), $010A1A (kind $4A), $010A1E and $010A36
  * (kind $4E). The handler is that table's long at state * 2 - 4.
  */
-static void run_state(uint32_t self) {
+static void run_state(uint32_t self, uint8_t d3) {
     const uint16_t state = (uint16_t)(sor2_r16(self + OBJ_STATE) & 0x0FFEu);
     if (state == 0u) return;
     const uint16_t k = (uint16_t)((sor2_r16(self + OBJ_KIND) & 0xFFFEu) * 2u);
@@ -40,7 +40,7 @@ static void run_state(uint32_t self) {
     case 0x010E2Eu: sor2_item_fall(self); break;
     case 0x011BECu: sor2_item_pieces(self); break;
     case 0x011D86u: sor2_item_drop_out(self); break;
-    case 0x013DAAu: sor2_enemy_approach(self); break;
+    case 0x013DAAu: sor2_enemy_approach(self, d3); break;
     case 0x015FA6u: sor2_spark_fly(self); break;
     case 0x015FEEu: sor2_spark_bounce(self); break;
     /* Not run in Stage 1 (ticks 1623-15489 of the route): $010E7E
@@ -57,10 +57,10 @@ static void run_state(uint32_t self) {
  * then moves by its speed ($010F0C). Its callers ($00769A, $0087DA and
  * the other stage loops) read no register it leaves.
  */
-void sor2_item_pass(void) {
+void sor2_item_pass(uint8_t d3) {
     uint32_t obj = ITEM_FIRST;
     for (unsigned i = 0; i < ITEM_COUNT; i++, obj += ITEM_STRIDE) {
-        run_state(obj);
+        run_state(obj, d3);
         (void)sor2_move_by_speed(obj);
     }
 }

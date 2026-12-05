@@ -221,7 +221,8 @@ static void run_move(uint32_t self, sor2_target_t t) {
  * @routine $013DAA
  *
  * An enemy `self` (A2) walking toward or around its target. Set 8 with
- * +$32 bit 0 becomes state $22 and goes to $0141E2 (outside the slice).
+ * +$32 bit 0 becomes state $22 and goes on into $0141E2 with the
+ * dispatcher's D3.B (`d3`, which $0141E2 passes to $004FB2).
  * A hit ($00541A) or hold ($00552C) taken ends it. With a strict target
  * ($00F342) it faces it ($00F06A) and, nearer than $18, takes move kind 5
  * ($00F1E8) and a target again ($00F234); then runs its move kind +$CE
@@ -231,10 +232,10 @@ static void run_move(uint32_t self, sor2_target_t t) {
  * a count of 1 go to $00F088 (outside the slice). Its callers ($00DD76's
  * and $010AF0's tables) read no register it leaves.
  */
-void sor2_enemy_approach(uint32_t self) {
+void sor2_enemy_approach(uint32_t self, uint8_t d3) {
     if (sor2_r16(self + OBJ_KIND) == 8u && (sor2_r8(self + OBJ_FLAGS_32) & 1u) != 0u) {
         sor2_w16(self + OBJ_STATE, 0x22u);
-        sor2_outside_slice(0x0141E2u);
+        sor2_kind8_wield_state(self, d3);
         return;
     }
     if (sor2_hit_reaction(self)) return;

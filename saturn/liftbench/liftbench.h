@@ -153,8 +153,8 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x00E964u: sor2_enemy_knocked_down(a[2]); return true;
     case 0x00E63Eu: sor2_enemy_wait_wake(a[2]); return true;
     case 0x00E692u: sor2_enemy_blink_out(a[2]); return true;
-    case 0x010AF0u: sor2_item_pass(); return true;
-    case 0x013DAAu: sor2_enemy_approach(a[2]); return true;
+    case 0x010AF0u: sor2_item_pass((uint8_t)d3); return true;
+    case 0x013DAAu: sor2_enemy_approach(a[2], (uint8_t)d3); return true;
     case 0x0165B2u: sor2_kind18_walk_state(a[2]); return true;
     default: return false;
     }

@@ -32,7 +32,7 @@
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)in;
     (void)ref;
-    sor2_item_pass();
+    sor2_item_pass((uint8_t)in->d[3]);
     return true;
 }
 
