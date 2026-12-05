@@ -97,6 +97,12 @@ void sor2_sound_request(uint16_t request) {
     g_sound_requests++;
 }
 
+/* The driver's per-frame entries (sor2_game.h): counted with the requests. */
+void sor2_sound_driver(uint32_t entry) {
+    (void)entry;
+    g_sound_requests++;
+}
+
 /* The frame wait (sor2_game.h): counted only; the bench does not wait. */
 static uint32_t g_vblank_waits;
 void sor2_wait_vblank(void) { g_vblank_waits++; }

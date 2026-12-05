@@ -77,6 +77,9 @@ extern bool replay_stopped;
  * flag the poll tests) and go on, counting replay_waits: a wait whose
  * VBlank does nothing else, which the candidate's side mirrors. */
 extern bool replay_wait_through;
+/* Bytes the entry's return frame holds above A7: 4 for a JSR or BSR, 6 for
+ * an interrupt (SR, then the return address; the routine ends in RTE). */
+extern uint32_t replay_frame;
 extern uint32_t replay_wait_flag;
 extern uint32_t replay_waits;
 /* Run from `in` until the routine returns to its caller (PC == the return

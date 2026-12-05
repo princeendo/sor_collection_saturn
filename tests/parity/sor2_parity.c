@@ -45,6 +45,8 @@
  * version register's synthetic reads bit 7 set, an export console as the
  * US build answers, for routines whose Japanese-console path is outside
  * the slice.
+ * --interrupt (a spec's @interrupt): the entry is an interrupt handler,
+ * entered with SR and the return address above A7, ending in RTE.
  * --allow-unreplayable (a spec's @unreplayable) passes a run whose
  * captures the reference cannot replay are skipped, when the rest pass and
  * are at least half.
@@ -287,6 +289,8 @@ int main(int argc, char **argv) {
             replay_wait_through = true;
             replay_wait_flag = 0xFFFC10u;
             g_sor2_wait_through = true;
+        } else if (strcmp(argv[i], "--interrupt") == 0) {
+            replay_frame = 6u;
         } else if (strcmp(argv[i], "--device-reads") == 0) {
             replay_device_reads = true;
         } else if (strcmp(argv[i], "--export-console") == 0) {

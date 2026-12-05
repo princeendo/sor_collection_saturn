@@ -157,6 +157,14 @@ void sor2_wait_vblank(void);
 void sor2_sound_request(uint16_t request);
 
 /*
+ * $040000 and $040004, the sound driver's two per-frame entries, which the
+ * VBlank handler calls in that order (each saves every register). Host
+ * parity runs the cartridge's driver; the Saturn build answers with
+ * sat_audio (nothing in Streamed mode).
+ */
+void sor2_sound_driver(uint32_t entry);
+
+/*
  * A write to a device port, as the original makes it: the VDP's data port
  * $C00000 and control port $C00004 (HUD text, score and bars), with the
  * original's size (1, 2 or 4) and in its order. Host parity logs them and

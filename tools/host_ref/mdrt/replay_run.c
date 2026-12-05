@@ -185,6 +185,7 @@ uint32_t replay_stop_pc;
 uint32_t replay_stop_pc2;
 bool replay_stopped;
 bool replay_wait_through;
+uint32_t replay_frame = 4u;
 uint32_t replay_wait_flag;
 uint32_t replay_waits;
 
@@ -198,10 +199,10 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
     if (!replay_in_wram(in->a[7])) {
         return;
     }
-    const uint32_t ret = replay_wram32(in->wram, in->a[7]) & 0x00FFFFFFu;
-    const uint32_t sp = in->a[7] + 4u;
+    const uint32_t ret = replay_wram32(in->wram, in->a[7] + replay_frame - 4u) & 0x00FFFFFFu;
+    const uint32_t sp = in->a[7] + replay_frame;
     out->stack_low = in->a[7];
-    replay_mark_slot(out, in->a[7]);
+    replay_mark_slot(out, in->a[7] + replay_frame - 4u);
     for (uint32_t n = 0u; n < max_insns; n++) {
         /* A BSR or JSR: the slot its push filled (no native table here). */
         const uint32_t pc = cpu.pc & 0x00FFFFFFu;
