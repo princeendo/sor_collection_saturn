@@ -419,5 +419,7 @@ void sor2_title_letters_in(void);
 void sor2_stage_title(void);
 /* $00B5E0: a joining player chooses a character (other: A1, buttons: D7.W). */
 void sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons);
+/* $00F6D0: unpack an LZ stream (A0) for a DMA to VRAM by the command D0 in VBlank. */
+void sor2_load_graphics(uint32_t src, uint32_t cmd);
 
 #endif
