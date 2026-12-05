@@ -751,4 +751,19 @@ void sor2_enemy_pass(uint8_t d3);
 /* $003162: the background's scroll for the section, and what comes into view. */
 void sor2_scroll_background(void);
 
+/* $0087A8, $008790: the frame while the players walk in freely; after the start's resets (d3: the caller's D3.B). */
+void sor2_walk_in_frame(uint8_t d3);
+void sor2_walk_in_start(uint8_t d3);
+/* $00845C, $008452: an area's end that walks the players off, fades and clears
+ * (d3: the caller's D3.B); $008452 after sound request 1. */
+void sor2_area_walk_off(uint8_t d3);
+void sor2_area_walk_off_sound(uint8_t d3);
+/* $0088C4: fade the screen in, with camera and background (the caller's D6, D7, A6 kept at $FFFC32-$FFFC39). */
+void sor2_area_fade_in(uint16_t d6, uint16_t d7, uint32_t a6);
+/* $00910C: the next area's set-up: tiles, planes, its handler (d3: the caller's D3.B). */
+void sor2_area_setup(uint8_t d3);
+/* $008188: the stage script's timer, and at an area's end its handler and the next area
+ * (the caller's D3.B, D6.W, D7.W, A6). */
+void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6);
+
 #endif

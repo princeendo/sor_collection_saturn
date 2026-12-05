@@ -1,0 +1,422 @@
+/*
+ * The flow between a stage's areas (M2.2b): the players walking in freely
+ * ($008790, $0087A8), the area end that walks them off the screen
+ * ($008452, $00845C), the area dispatcher at an area's end ($008188),
+ * the next area's set-up ($00910C, its handlers and their shared tail)
+ * and the fade in that ends it ($0088C4).
+ */
+#include "sor2_game.h"
+
+enum {
+    PLAYER1 = 0xFFFFEF00u,
+    PLAYER2 = 0xFFFFF000u,
+    BUTTONS1 = 0xFFFFFC6Eu,     /* word: player 1's buttons for the frame */
+    BUTTONS2 = 0xFFFFFC70u,     /* word: player 2's */
+    GAME_MODE = 0xFFFFFC18u,    /* word: 2, the duel */
+    STAGE = 0xFFFFFC42u,        /* word: the stage, a word offset */
+    AREA = 0xFFFFFC44u,         /* word: the area, a word offset */
+    SCRIPT_TIMER = 0xFFFFFA40u, /* word: the stage script's timer */
+    SCRIPT_FLAGS = 0xFFFFFA5Eu, /* byte: bit 4, the timer's warning sounded */
+    AREA_DONE = 0xFFFFFC4Au,    /* byte: nonzero at an area's end */
+    TIMER = 0xFFFFFC3Cu,        /* word: the stage timer, BCD */
+    TIMER_FRAMES = 0xFFFFFC3Eu, /* byte */
+    FADING = 0xFFFFFC3Fu,       /* byte: $FF while a fade runs */
+    FADE_LEVEL = 0xFFFFFC30u,   /* word: the darkening level, 7 down to 0 */
+    FADE_SAVE_D6 = 0xFFFFFC36u, /* word: the caller's D6 */
+    FADE_SAVE_D7 = 0xFFFFFC38u, /* word: the caller's D7 */
+    FADE_SAVE_A6 = 0xFFFFFC32u, /* long: the caller's A6 */
+    FADE_WAIT = 0xFFFFFC3Au,    /* word: frames to the next level */
+    PLAYER2_KIND = 0xFFFFF00Cu, /* word: player 2's character */
+    PALETTE_RAM = 0xFFFFFC68u,  /* the first colour, from work RAM */
+    PALETTE_HUD = 0x00A5E2u,    /* fifteen HUD colours */
+    PALETTE_DUEL = 0x01090Au,   /* longs by character: the duel's second palette */
+    AREA_PALETTES = 0x00983Cu,  /* by stage, then by area: word offsets to the palettes */
+    DMA_BUSY = 0xFFFFFC54u,     /* byte: bit 0, a graphics DMA queued for VBlank */
+    DMA_KIND = 0xFFFFFC55u,     /* byte: the area's planes swapped */
+    DMA_CMD = 0xFFFFFC56u,      /* long: the DMA's VDP command */
+    DMA_REGS = 0xFFFFFC5Au,     /* long: its length registers */
+    UNPACKED = 0xFFFFA900u,     /* the unpacked tiles the DMA sends */
+    TILES_A = 0x0094B2u,        /* per area: an LZ stream of tiles for VRAM $0000 */
+    TILES_B = 0x0095E0u,        /* per area: tiles for VRAM $2300 */
+    TILES_RAM = 0x00970Eu,      /* per area: a stream unpacked to $FF0000 */
+    AREA_RECORDS = 0x009384u,   /* per area: the planes' blocks, map width, planes swapped */
+};
+
+/* The area's tables: table + stage (+ the signed word there), + area (+ the
+ * signed word there): LEA 0(A0,D0.W),A0; ADDA.W (A0),A0, twice. */
+static inline uint32_t sx16(uint16_t v) { return (uint32_t)(int32_t)(int16_t)v; }
+static uint32_t follow(uint32_t at) { return at + sx16(sor2_be16(sor2_data(at, 2u))); }
+/* A 4-byte record of the area: table + stage (+ the signed word there) +
+ * 2 * area. */
+static uint32_t area_record(uint32_t table) {
+    return follow(table + sx16(sor2_r16(STAGE))) + sx16((uint16_t)(sor2_r16(AREA) * 2u));
+}
+static uint32_t by_area(uint32_t table) {
+    const uint32_t stage = follow(table + sx16(sor2_r16(STAGE)));
+    return follow(stage + sx16(sor2_r16(AREA)));
+}
+
+/*
+ * @routine $0087A8
+ *
+ * The frame while the players walk in freely, unless the game is the duel
+ * ($FFFC18 = 2): each player's frame ($00B44E: player 1 with player 2 as
+ * the other and the buttons $FFFC6E, then player 2 with $FFFC70), each
+ * followed by its shown life ($0077D4), the items ($010AF0), the camera
+ * ($00385C) and, except in stage 2 area 8 and stage 6 area $12, the
+ * background ($003162, which the original jumps to). `d3` is the caller's
+ * D3.B, which the state handlers take for the hit test; $0077D4 leaves
+ * the next one. Its callers ($00A54A, $008488, $00865E, and $008790,
+ * which falls into it) read no register it leaves.
+ */
+void sor2_walk_in_frame(uint8_t d3) {
+    if (sor2_r16(GAME_MODE) == 2u) return;
+    sor2_player_tick_free(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3);
+    d3 = sor2_life_step(PLAYER1, d3);
+    sor2_player_tick_free(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3);
+    d3 = sor2_life_step(PLAYER2, d3);
+    sor2_item_pass(d3);
+    sor2_scroll_camera();
+    const uint16_t stage = sor2_r16(STAGE), area = sor2_r16(AREA);
+    if (stage == 2u && area == 8u) return;
+    if (stage == 6u && area == 0x12u) return;
+    sor2_scroll_background();
+}
+
+/*
+ * @routine $008790
+ *
+ * As $0087A8 (which it falls into), after $FFFC60 (a long) cleared and,
+ * for each player, +$AE = $10 and the byte +$58 cleared.
+ */
+void sor2_walk_in_start(uint8_t d3) {
+    sor2_w32(0xFFFFFC60u, 0u);
+    sor2_w16(PLAYER1 + 0xAEu, 0x10u);
+    sor2_w8(PLAYER1 + 0x58u, 0u);
+    sor2_w16(PLAYER2 + 0xAEu, 0x10u);
+    sor2_w8(PLAYER2 + 0x58u, 0u);
+    sor2_walk_in_frame(d3);
+}
+
+/*
+ * The shared ending at $008512 (as in $008510, sor2_end_area.c): the
+ * screen faded out ($008812, with the D6, D7 and A6 it gets), $FFF100 to
+ * $FFFBFF cleared, and the stage script's state at $FFFA40 set.
+ */
+static void end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
+    sor2_screen_fade_out(d6, d7, a6);
+    for (uint32_t i = 0; i < 0x2C0u; i++) sor2_w32(0xFFFFF100u + 4u * i, 0u);
+    sor2_w16(SCRIPT_TIMER + 0x0Au, 0x05A0u);
+    sor2_w16(SCRIPT_TIMER + 0x0Cu, 0x009Cu);
+    sor2_w16(SCRIPT_TIMER + 0x0Eu, 0u);
+    sor2_w16(SCRIPT_TIMER + 0x10u, 0xFFFFu);
+    sor2_w16(SCRIPT_TIMER + 0x02u, 0x0100u);
+    sor2_w16(SCRIPT_TIMER + 0x06u, 0x0050u);
+    sor2_w8(SCRIPT_TIMER + 0x1Eu, 0u);
+}
+
+/*
+ * @routine $00845C
+ *
+ * An area's end that walks the players off: their health topped up
+ * ($0084C0), then 181 frames ($001A18 with 0, then each player's mark,
+ * $008496: player 1 in $FFFC6E, player 2 in $FFFC70; then $008790 with
+ * the caller's D3.B `d3`), then the ending at $008512: the screen faded
+ * out and the objects cleared.
+ *
+ * $008812 keeps the D6.W, D7.W and A6 it gets at $FFFC32-$FFFC39. Here
+ * they are what $008790's callees leave, which no lifted callee returns:
+ * on Stage 1's path (stage 0, area 5) D6.W = $FFFF, D7.W = player 2's
+ * buttons word $FFFC70 (loaded for $00B44E) and A6 = $FFEC80 (from
+ * $001A18); later stages leave other values there. Nothing reads them
+ * before $001824 or $001884 writes them again. Its caller, the
+ * dispatcher $0081FA, reads no register it leaves.
+ */
+void sor2_area_walk_off(uint8_t d3) {
+    (void)sor2_end_health();
+    for (unsigned i = 0; i <= 0xB4u; i++) {
+        sor2_wait_frames(0u);
+        (void)sor2_mark_player(PLAYER1, BUTTONS1);
+        (void)sor2_mark_player(PLAYER2, BUTTONS2);
+        sor2_walk_in_start(d3);
+    }
+    end_fade_clear(0xFFFFu, sor2_r16(BUTTONS2), 0xFFFFEC80u);
+}
+
+/*
+ * @routine $008452
+ *
+ * As $00845C (which it falls into), after the sound request 1 (D1 = 0).
+ */
+void sor2_area_walk_off_sound(uint8_t d3) {
+    sor2_sound_request(1u);
+    sor2_area_walk_off(d3);
+}
+
+/*
+ * @routine $0088C4
+ *
+ * Fade the screen in: $FFFC30 = 7 and the caller's D6, D7 and A6 (`d6`,
+ * `d7`, `a6`) kept at $FFFC36, $FFFC38 and $FFFC32. At each level, from
+ * 7 down to 0: five frames ($001A18 with 0, $FFFC3A from 4 down past 0),
+ * the palette buffer ($0018D0) darkened by the level (the colour at
+ * $FFFC68 at offset 0, the fifteen HUD colours at $00A5E2 at offset 2, in
+ * the duel player 2's character palette at $20, the area's palette at
+ * $40), the camera ($00385C) and the background ($003162). Its caller
+ * ($00A508) reads no register it leaves.
+ */
+void sor2_area_fade_in(uint16_t d6, uint16_t d7, uint32_t a6) {
+    sor2_w16(FADE_LEVEL, 7u);
+    sor2_w16(FADE_SAVE_D6, d6);
+    sor2_w16(FADE_SAVE_D7, d7);
+    sor2_w32(FADE_SAVE_A6, a6);
+    do {
+        sor2_w16(FADE_WAIT, 4u);
+        do {
+            sor2_wait_frames(0u);
+            sor2_w16(FADE_WAIT, (uint16_t)(sor2_r16(FADE_WAIT) - 1u));
+        } while ((sor2_r16(FADE_WAIT) & 0x8000u) == 0u);
+        sor2_fade_palette(PALETTE_RAM, 0u, sor2_r16(FADE_LEVEL), 0u);
+        sor2_fade_palette(PALETTE_HUD, 2u, sor2_r16(FADE_LEVEL), 0x0Eu);
+        if (sor2_r16(GAME_MODE) == 2u) {
+            const uint16_t k = (uint16_t)(sor2_r16(PLAYER2_KIND) * 2u);
+            sor2_fade_palette(sor2_be32(sor2_data(PALETTE_DUEL + sx16(k), 4u)), 0x20u,
+                              sor2_r16(FADE_LEVEL), 0x0Fu);
+        }
+        sor2_fade_palette(by_area(AREA_PALETTES), 0x40u, sor2_r16(FADE_LEVEL), 0x1Fu);
+        sor2_scroll_camera();
+        sor2_scroll_background();
+        sor2_w16(FADE_LEVEL, (uint16_t)(sor2_r16(FADE_LEVEL) - 1u));
+    } while ((sor2_r16(FADE_LEVEL) & 0x8000u) == 0u);
+}
+
+/* Frames ($001A18 with 0) until VBlank has sent the queued graphics DMA. */
+static void wait_dma(void) {
+    do {
+        sor2_wait_frames(0u);
+    } while ((sor2_r8(DMA_BUSY) & 1u) != 0u);
+}
+
+/* Unpack the LZ stream at `src` to $FFA900, a frame, then queue its DMA
+ * (the command `cmd`, the length registers `regs`) and a frame more. */
+static void load_tiles(uint32_t src, uint32_t cmd, uint32_t regs) {
+    (void)sor2_decompress(src, UNPACKED);
+    sor2_wait_frames(0u);
+    sor2_w32(DMA_CMD, cmd);
+    sor2_w32(DMA_REGS, regs);
+    sor2_w8(DMA_BUSY, (uint8_t)(sor2_r8(DMA_BUSY) | 1u));
+    sor2_wait_frames(0u);
+}
+
+/* One of the area's two plane maps: the block (the byte at `map`) of the
+ * stage's blocks ($004092) drawn as 32 x 32 cells at `cmd`, then the next
+ * block (the byte at `map` + 1) beside it. */
+static void draw_plane(uint32_t lists, uint32_t cmd) {
+    uint32_t map = follow(lists + sx16(sor2_r16(STAGE)));
+    map += sx16(sor2_be16(sor2_data(map + sx16(sor2_r16(AREA)), 2u)));
+    for (unsigned half = 0; half < 2u; half++) {
+        const uint32_t n = (uint32_t)*sor2_data(map + half, 1u) << 2;
+        const uint32_t cells = sor2_be32(sor2_data(0x004092u + n, 4u));
+        (void)sor2_draw_tile_map(cells, cmd + (half != 0u ? 0x00400000u : 0u), 0x1Fu, 0x1Fu);
+    }
+}
+
+/* The players walk in until neither is marked, then 31 frames of camera
+ * and background: the end of $00A482. */
+static void walk_in(uint8_t d3) {
+    bool marked;
+    do {
+        sor2_wait_frames(0u);
+        marked = false;
+        sor2_w8(BUTTONS1, 0u);
+        if ((int16_t)sor2_r16(PLAYER1 + 0x20u) < 0x48) marked |= sor2_mark_player(PLAYER1, BUTTONS1);
+        sor2_w8(BUTTONS2, 0u);
+        if ((int16_t)sor2_r16(PLAYER2 + 0x20u) < 0x38) marked |= sor2_mark_player(PLAYER2, BUTTONS2);
+        sor2_walk_in_start(d3);
+    } while (marked);
+    for (unsigned i = 0; i <= 0x1Eu; i++) {
+        sor2_wait_frames(0u);
+        sor2_scroll_camera();
+        sor2_scroll_background();
+    }
+}
+
+/*
+ * The shared tail at $00A482 (the area handlers $00997C, $009A16 and
+ * $009A82 jump to it): the scroll positions cleared (in the duel the
+ * camera X $FFA0), the last column and row drawn set to them, $FFFC3F set
+ * and $FFFCFD cleared; each player not yet in play (+$00 below $34) enters
+ * ($007EF6); the enemies' first pass ($00DD76); $FFFC3F cleared; the fade
+ * in ($0088C4) with the registers $00910C set; $FFFCFD set; the players
+ * walk in.
+ */
+static void area_start(uint8_t d3, uint32_t palette) {
+    sor2_w32(0xFFFFFC1Eu, 0u);
+    sor2_w32(0xFFFFFC26u, 0u);
+    sor2_w32(0xFFFFFC1Au, 0u);
+    sor2_w32(0xFFFFFC22u, 0u);
+    if (sor2_r16(GAME_MODE) == 2u) sor2_w32(0xFFFFFC22u, 0xFFA00000u);
+    sor2_w8(FADING, 0xFFu);
+    sor2_w8(0xFFFFFCFDu, 0u);
+    sor2_w16(0xFFFFFC80u, sor2_r16(0xFFFFFC1Au));
+    sor2_w16(0xFFFFFC82u, sor2_r16(0xFFFFFC1Eu));
+    sor2_w16(0xFFFFFC84u, sor2_r16(0xFFFFFC22u));
+    sor2_w16(0xFFFFFC86u, sor2_r16(0xFFFFFC26u));
+    sor2_w16(0xFFFFFC4Eu, 0u);
+    sor2_w16(0xFFFFFC64u, 0u);
+    if (sor2_r16(PLAYER1) < 0x34u) sor2_player_next_area(PLAYER1);
+    if (sor2_r16(PLAYER2) < 0x34u) sor2_player_next_area(PLAYER2);
+    sor2_enemy_pass_start(d3);
+    sor2_w8(FADING, 0u);
+    if (sor2_r16(GAME_MODE) == 2u) sor2_outside_slice(0x0105DEu);
+    sor2_area_fade_in(0x40u, 0x1Fu, palette);
+    sor2_w8(0xFFFFFCFDu, 0xFFu);
+    walk_in(d3);
+}
+
+/*
+ * @routine $00910C
+ *
+ * The next area's set-up: $FFFCC9 cleared; for each of the three tile
+ * tables ($0094B2, $0095E0: unpacked to $FFA900 and sent by DMA with
+ * their commands; $00970E: unpacked to $FF0000), after the DMA queued
+ * before is sent, the area's stream (when its long is not 0). The area's
+ * record in $009384 (+0, +1 the planes' blocks; +2 the map width $FFFC2C
+ * and bit 7 to $FFFC5E; +3 to $FFFC55, which swaps the planes' commands
+ * $FFFC78 and $FFFC7C), the two planes drawn (with interrupts masked;
+ * left out), $FFFC16 and $FFFC06 cleared, then the area's handler from
+ * $0098DC with A6 = the area's palette ($00983C), D5.W = 0, D6.W = $40 and
+ * D7.W = $1F. Stage 0's handlers: $00997C (the stage start: its tiles,
+ * the sound $0100, the stage title $00907C, $FFFC68 cleared), $0099F0
+ * (sor2_script_area_palette), $009A0E ($FFFA40 = $E0), $009A16 (tiles,
+ * the sound $0103) and $009A82 (the sound $0112, tiles); the three with
+ * tiles go on to the shared tail ($00A482, area_start). Others are
+ * outside the slice. `d3` is the caller's D3.B, for the enemies' and
+ * players' handlers. Its callers ($0061C8, $007E8C, $0108FA, and
+ * $008188, which jumps here) read no register it leaves.
+ */
+void sor2_area_setup(uint8_t d3) {
+    sor2_w8(0xFFFFFCC9u, 0u);
+    wait_dma();
+    uint32_t src = sor2_be32(sor2_data(area_record(TILES_A), 4u));
+    if (src != 0u) load_tiles(src, 0x40000000u, 0x94189300u);
+    wait_dma();
+    src = sor2_be32(sor2_data(area_record(TILES_B), 4u));
+    if (src != 0u) load_tiles(src, 0x63000000u, 0x94069380u);
+    wait_dma();
+    src = sor2_be32(sor2_data(area_record(TILES_RAM), 4u));
+    if (src != 0u) (void)sor2_decompress(src, 0xFFFF0000u);
+
+    const uint32_t rec = area_record(AREA_RECORDS);
+    const uint8_t *r = sor2_data(rec, 4u);
+    sor2_w16(0xFFFFFC2Cu, (uint16_t)(r[2] & 0x7Fu));
+    sor2_w8(0xFFFFFC5Eu, (uint8_t)(r[2] & 0x80u));
+    sor2_w8(0xFFFFFC5Fu, 0u);
+    sor2_w32(0xFFFFFC78u, 0x40000003u);
+    sor2_w32(0xFFFFFC7Cu, 0x60000003u);
+    sor2_w8(DMA_KIND, r[3]);
+    if (r[3] != 0u) {
+        sor2_w32(0xFFFFFC7Cu, 0x40000003u);
+        sor2_w32(0xFFFFFC78u, 0x60000003u);
+    }
+    if (r[0] != 0u) draw_plane(0x003DE4u, sor2_r32(0xFFFFFC7Cu));
+    if (r[1] != 0u) draw_plane(0x003DF6u, sor2_r32(0xFFFFFC78u));
+    sor2_w8(0xFFFFFC16u, 0u);
+    sor2_w16(0xFFFFFC06u, 0u);
+
+    const uint32_t palette = by_area(AREA_PALETTES);
+    const uint32_t handler = by_area(0x0098DCu);
+    switch (handler) {
+    case 0x00997Cu:
+        sor2_w8(0xFFFFFC40u, 0u);
+        sor2_w8(0xFFFFFC41u, 0u);
+        wait_dma();
+        load_tiles(0x106AE0u, 0x77E00002u, 0x94049310u);
+        sor2_sound_request(0x0100u);
+        sor2_stage_title();
+        sor2_w16(0xFFFFFC68u, 0u);
+        area_start(d3, palette);
+        break;
+    case 0x0099F0u:
+        sor2_script_area_palette(palette, 0x40u, 0u, 0x1Fu);
+        break;
+    case 0x009A0Eu:
+        sor2_w16(SCRIPT_TIMER, 0x00E0u);
+        break;
+    case 0x009A16u:
+        sor2_w8(0xFFFFFC40u, 0u);
+        sor2_w8(0xFFFFFC41u, 0u);
+        wait_dma();
+        load_tiles(0x107068u, 0x77E00002u, 0x94049310u);
+        sor2_sound_request(0x0103u);
+        area_start(d3, palette);
+        break;
+    case 0x009A82u:
+        sor2_w8(0xFFFFFC40u, 0u);
+        sor2_w8(0xFFFFFC41u, 0u);
+        sor2_sound_request(0x0112u);
+        wait_dma();
+        load_tiles(0x107478u, 0x77E00002u, 0x94049310u);
+        area_start(d3, palette);
+        break;
+    default:
+        sor2_outside_slice(handler);
+        break;
+    }
+}
+
+/*
+ * @routine $008188
+ *
+ * The stage script's timer and the area's end, once a frame. While the
+ * timer $FFFA40 runs it counts down; at counts with bit 3 or 4 set, bit 4
+ * of $FFFA5E is set and, the first time, the sound $0439 requested (the
+ * original jumps to the driver, D1 = 0). Otherwise bit 4 of $FFFA5E is
+ * cleared and, at an area's end ($FFFC4A set): the area's end handler
+ * from $0081B2 (stage 0: $00839C, $008506, $008452, $00897E; others are
+ * outside the slice) with the caller's D6.W, D7.W and A6 (`d6`, `d7`,
+ * `a6`) and D3.B (`d3`); the timer $FFFC3C = $9900 and $FFFC3E cleared,
+ * drawn ($001CA6); $FFFC4A cleared; the next area (+2), or the next
+ * stage's first, and its set-up ($00910C, which the original jumps to).
+ * After the last stage ($10) the game's end at $008234 is outside the
+ * slice. Its callers ($0076AC, $005E26) read no register it leaves.
+ */
+void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
+    if (sor2_r16(SCRIPT_TIMER) != 0u) {
+        const uint16_t t = (uint16_t)(sor2_r16(SCRIPT_TIMER) - 1u);
+        sor2_w16(SCRIPT_TIMER, t);
+        if ((t & 0x18u) != 0u) {
+            const uint8_t f = sor2_r8(SCRIPT_FLAGS);
+            sor2_w8(SCRIPT_FLAGS, (uint8_t)(f | 0x10u));
+            if ((f & 0x10u) == 0u) sor2_sound_request(0x0439u);
+            return;
+        }
+    }
+    sor2_w8(SCRIPT_FLAGS, (uint8_t)(sor2_r8(SCRIPT_FLAGS) & ~0x10u));
+    if (sor2_r8(AREA_DONE) == 0u) return;
+    const uint32_t handler = by_area(0x0081B2u);
+    switch (handler) {
+    case 0x00839Cu: sor2_area_end_none(); break;
+    case 0x008506u: sor2_end_fade_sound(d6, d7, a6); break;
+    case 0x008452u: sor2_area_walk_off_sound(d3); break;
+    case 0x00897Eu: sor2_stage_clear(); break;
+    default: sor2_outside_slice(handler); break;
+    }
+    sor2_w16(TIMER, 0x9900u);
+    sor2_w8(TIMER_FRAMES, 0u);
+    sor2_draw_timer();
+    sor2_w8(AREA_DONE, 0u);
+    sor2_w16(AREA, (uint16_t)(sor2_r16(AREA) + 2u));
+    const uint16_t areas = sor2_be16(sor2_data(0x0081C6u + sx16(sor2_r16(STAGE)), 2u));
+    if (sor2_r16(AREA) != areas) {
+        sor2_area_setup(d3);
+        return;
+    }
+    sor2_w16(AREA, 0u);
+    sor2_w16(STAGE, (uint16_t)(sor2_r16(STAGE) + 2u));
+    if (sor2_r16(STAGE) != 0x10u) {
+        sor2_area_setup(d3);
+        return;
+    }
+    sor2_outside_slice(0x008234u);
+}
