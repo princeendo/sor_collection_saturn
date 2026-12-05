@@ -699,6 +699,13 @@ void sor2_kind12_lift_state(uint32_t self);
 /* $0165B2: enemy kind $12 (18), state 2: walk about, decide, leap or grab. */
 void sor2_kind18_walk_state(uint32_t self);
 
+/* $0141E2: enemy kinds 8 and $0A, state $22: wield an item (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind8_wield_state(uint32_t self, uint8_t d3);
+
+/* $00F618: speeds toward a point in front of `target` (A0), facing bit 0 of
+ * `dirs` (D1); returns them (D0, D1) as x and y. */
+sor2_pos_t sor2_aim_at(uint32_t self, uint32_t target, uint16_t dirs);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);

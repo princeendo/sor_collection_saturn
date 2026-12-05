@@ -36,6 +36,13 @@ enum {
     KNIFE_KIND = 0x3Eu,
     KNIFE_TAG = 0x022Eu,
     THROW_RANGE_X = 0x50u, /* |dX| up to this to throw */
+    OBJ_CROUCH = 0xD0u,    /* word: frames left crouching */
+    OBJ_WAIT = 0xD4u,      /* word */
+    HOLD_RANGE_X = 0x78u,  /* |dX| up to this to wield an item where it stands */
+    HELD_KIND = 0x3Cu,
+    HELD_TAG = 0x0220u,
+    LEAP_WAIT = 0x3Cu,     /* +$D4 after a leap: this plus a random below it */
+    LEAP_CROUCH = 0x28u,   /* +$D0 after a leap */
 };
 
 static void set_anim(uint32_t self, uint16_t anim) {
@@ -179,4 +186,69 @@ void sor2_kind8_leap_state(uint32_t self) {
     sor2_w32(self + OBJ_OFFSET_X, 0u);
     sor2_w16(self + OBJ_STATE, 2u);
     set_anim(self, 0u);
+}
+
+/*
+ * @routine $0141E2
+ *
+ * State $22 of kinds 8 and $0A (table $013A5A), wielding an item:
+ * animation $38 and the hit and held reactions first ($00541A, $00552C;
+ * either taken ends the frame). With +$D4 zero it looks for its
+ * target ($00F234; none: animation 0, done); within $78 across it sets
+ * +$D4 to 1; farther, it adds half of $00F618's aim to its speeds, +$D4
+ * becomes $3C plus a random below $3C and +$D0 becomes $28. Then while +$D0 counts down
+ * it crouches (animation $36); at zero +$D4 counts down, +$40 and +$44
+ * take the speeds, and holding an item (bit 0 of +$32) it attacks with it
+ * ($004FB2 with D3.B: the target's |dY| from $00F234 when it looked this
+ * frame, else the dispatcher's D3.B `d3`); not holding one it takes an
+ * item ($3C, picture $0220) to hold ($010F6C, $01429E; none: animation
+ * 0). $013AB2 jumps here; the dispatcher reads no register it leaves.
+ */
+void sor2_kind8_wield_state(uint32_t self, uint8_t d3) {
+    set_anim(self, 0x38u);
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if (sor2_r16(self + OBJ_WAIT) == 0u) {
+        const sor2_target_t t = sor2_pick_target(self);
+        if (!t.found) {
+            set_anim(self, 0x00u);
+            return;
+        }
+        d3 = (uint8_t)t.dy;
+        if (t.dx > HOLD_RANGE_X) {
+            const sor2_pos_t aim = sor2_aim_at(self, t.target, t.dirs);
+            sor2_w32(self + OBJ_SPEED_X, sor2_r32(self + OBJ_SPEED_X) + (uint32_t)((int32_t)aim.x >> 1));
+            sor2_w32(self + OBJ_SPEED_Z, sor2_r32(self + OBJ_SPEED_Z) + (uint32_t)((int32_t)aim.y >> 1));
+            sor2_w16(self + OBJ_WAIT, (uint16_t)(sor2_random_below(LEAP_WAIT) + LEAP_WAIT));
+            sor2_w16(self + OBJ_CROUCH, LEAP_CROUCH);
+        } else {
+            sor2_w16(self + OBJ_WAIT, 1u);
+        }
+    }
+    const uint16_t crouch = sor2_r16(self + OBJ_CROUCH);
+    if (crouch != 0u) {
+        sor2_w16(self + OBJ_CROUCH, (uint16_t)(crouch - 1u));
+        set_anim(self, 0x36u);
+        return;
+    }
+    sor2_w16(self + OBJ_WAIT, (uint16_t)(sor2_r16(self + OBJ_WAIT) - 1u));
+    sor2_w32(self + OBJ_LAST_SPEED_X, sor2_r32(self + OBJ_SPEED_X));
+    sor2_w32(self + OBJ_LAST_SPEED_Z, sor2_r32(self + OBJ_SPEED_Z));
+    if ((sor2_r8(self + OBJ_FLAGS_32) & 0x01u) != 0u) {
+        sor2_enemy_hit_test(self, d3);
+        return;
+    }
+    const sor2_slot_t slot = sor2_take_item_slot();
+    if (!slot.found) {
+        set_anim(self, 0x00u);
+        return;
+    }
+    const uint32_t obj = slot.obj;
+    sor2_w32(self + OBJ_LINKED, obj);
+    sor2_w8(self + OBJ_FLAGS_32, (uint8_t)(sor2_r8(self + OBJ_FLAGS_32) | 0x01u));
+    sor2_w16(self + OBJ_HELD, HELD_KIND);
+    sor2_w32(obj + OBJ_LINKED, self);
+    sor2_w16(obj + OBJ_KIND, HELD_KIND);
+    sor2_w16(obj + OBJ_TAG, HELD_TAG);
+    sor2_hold_item(obj, self);
 }
