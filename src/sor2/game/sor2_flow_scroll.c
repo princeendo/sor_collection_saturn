@@ -21,6 +21,10 @@ enum {
     LAST_COLUMN = 0xFFFFFC80u, /* word: the background X last drawn */
     LAST_ROW = 0xFFFFFC82u,    /* word: the background Y last drawn */
     ROW_BELOW = 0xF0u,         /* D4.W: the row $F0 pixels down */
+    PHASE = 0xFFFFFC72u,       /* word: a sway or wave phase */
+    SWAY_STEPS = 0x0032AEu,    /* eight words: $FC64 by the phase */
+    WAVE_TABLE = 0x002198u,    /* words: a wave's line offsets, by the phase */
+    LINE_TABLE_END = 0xFFFFEBB0u, /* the line scroll table, written downwards from here */
 };
 
 static inline uint32_t sx16(uint16_t v) { return (uint32_t)(int32_t)(int16_t)v; }
@@ -55,6 +59,51 @@ static void draw_tail(void) {
     sor2_w16(DRAW_Y, y);
     sor2_w16(DRAW_X, sor2_r16(BACK_X));
     sor2_draw_row(maps, y < last ? 0u : ROW_BELOW, sor2_r32(BACK_COMMAND));
+}
+
+/*
+ * The handler $003288 (stage 2 area 8): while the phase $FC72 is 0 it is
+ * set to $40 when $FC11's low seven bits are 0; otherwise it counts down
+ * and $FC64 = the word at $0032AE + its bits 1-3.
+ */
+static void sway_phase(void) {
+    const uint16_t phase = sor2_r16(PHASE);
+    if (phase == 0u) {
+        if ((sor2_r8(0xFFFFFC11u) & 0x7Fu) == 0u) sor2_w16(PHASE, 0x40u);
+        return;
+    }
+    sor2_w16(PHASE, (uint16_t)(phase - 1u));
+    const uint16_t i = (uint16_t)(sor2_r16(PHASE) & 0x0Eu);
+    sor2_w16(0xFFFFFC64u, sor2_be16(sor2_data(SWAY_STEPS + i, 2u)));
+}
+
+/*
+ * The handler $0032D6 (stage 2 areas $0A and $0C): background Y = camera
+ * Y; with X the camera's and H = X >> 1 (arithmetic), the line scroll
+ * table below $FFEBB0 (written downwards): 80 line pairs (H plus the
+ * word at $002198 + the phase, then X; the phase is $FC72 with its low
+ * byte stepping by 2), $FC73 up by 2, then 176 pairs (H, then X).
+ */
+static void line_wave(void) {
+    sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
+    const uint16_t x = sor2_r16(CAMERA_X);
+    const uint16_t h = (uint16_t)((int16_t)x >> 1);
+    uint32_t at = LINE_TABLE_END;
+    uint16_t phase = sor2_r16(PHASE);
+    for (unsigned i = 0; i < 80u; i++) {
+        at -= 2u;
+        sor2_w16(at, (uint16_t)(sor2_be16(sor2_data(WAVE_TABLE + sx16(phase), 2u)) + h));
+        at -= 2u;
+        sor2_w16(at, x);
+        phase = (uint16_t)((phase & 0xFF00u) | (uint8_t)(phase + 2u));
+    }
+    sor2_w8(PHASE + 1u, (uint8_t)(sor2_r8(PHASE + 1u) + 2u));
+    for (unsigned i = 0; i < 22u * 8u; i++) {
+        at -= 2u;
+        sor2_w16(at, h);
+        at -= 2u;
+        sor2_w16(at, x);
+    }
 }
 
 /*
@@ -95,6 +144,16 @@ void sor2_scroll_background(void) {
     }
     case 0x003252u:
         sor2_layer_scroll_half();
+        break;
+    case 0x003276u:
+        sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
+        sor2_w16(BACK_X, (uint16_t)((int16_t)sor2_r16(CAMERA_X) >> 2));
+        break;
+    case 0x003288u:
+        sway_phase();
+        break;
+    case 0x0032D6u:
+        line_wave();
         break;
     default:
         sor2_outside_slice(handler);
