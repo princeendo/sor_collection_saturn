@@ -447,5 +447,11 @@ typedef struct {
     uint16_t way; /* D0.W: -1 at the distance, else 2 or 6 */
 } sor2_stand_off_t;
 sor2_stand_off_t sor2_enemy_stand_off(uint32_t self, uint16_t base);
+/* $003BE0, $003CCA: the plane column, row (D4.W `below` the camera) coming
+ * into view, from the stage's map list `maps` (A0) at VDP command `cmd` (D5). */
+void sor2_draw_column(uint32_t maps, uint32_t cmd);
+void sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd);
+/* $00385C: scroll the camera up and left after the players; draw what comes into view. */
+void sor2_scroll_camera(void);
 
 #endif
