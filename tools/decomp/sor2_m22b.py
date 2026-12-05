@@ -216,6 +216,32 @@ def slice_scope(routines: Sequence[dict], first: Mapping[int, int], end_tick: in
     }
 
 
+ENTRY_HOWS = ("call", "vector")  # entries the 68000 code calls or vectors to
+
+
+def inner_entries(routines: Sequence[dict]) -> set[int]:
+    """Entries that are only a point inside other code: found as a pointer
+    in data (not as a call or vector target), with their first instruction
+    inside a routine that is called or vectored to, or inside a lower entry
+    of the same code (the decoder found the same instructions from both).
+    Lifting the code that holds them covers them; a handler a dispatch
+    table reaches is lifted with its dispatcher."""
+    owner: dict[int, list[tuple[int, bool]]] = {}
+    for r in routines:
+        start = int(r["start"], 16)
+        called = r.get("how", "call") in ENTRY_HOWS
+        for pc in routine_insns(r):
+            owner.setdefault(pc, []).append((start, called))
+    out: set[int] = set()
+    for r in routines:
+        start = int(r["start"], 16)
+        if r.get("how", "call") in ENTRY_HOWS:
+            continue
+        if any(s != start and (called or s < start) for s, called in owner.get(start, ())):
+            out.add(start)
+    return out
+
+
 def hot_set(routines: Sequence[dict], counts: Mapping[int, int], ticks: int,
             seeds: set[int]) -> dict:
     """Stage 1's executed instructions per tick, owned by routine entry.
@@ -434,7 +460,7 @@ def queue(run_dir: Path) -> list[dict]:
     for caller, callees in edges.items():
         if caller < SOUND_BASE:
             callees -= {c for c in callees if c >= SOUND_BASE}
-    return lift_queue(edges, per_tick, lifted_entries(), seeds)
+    return lift_queue(edges, per_tick, lifted_entries() | inner_entries(routines), seeds)
 
 
 def parity_clause(lifted: set[int], report: Path | None) -> dict:
@@ -463,10 +489,16 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
     first = read_first(run_dir / "2p.first")
     for pc in read_first(run_dir / "join.first"):
         first[pc] = 0
-    slice_set = set(slice_scope(routines, first, sc["stage1_ticks"][1])["entry_set"])
+    all_entries = set(slice_scope(routines, first, sc["stage1_ticks"][1])["entry_set"])
+    # The sound driver stays the cartridge's (sor2_sound_request); points
+    # inside other code are covered by lifting that code.
+    inner = inner_entries(routines)
+    slice_set = {e for e in all_entries if e < SOUND_BASE} - inner
     clauses = {
         "slice_lifted": {"pass": True if slice_set <= lifted else None,
-                         "lifted_in_slice": len(slice_set & lifted), "slice_entries": len(slice_set)},
+                         "lifted_in_slice": len(slice_set & lifted), "slice_entries": len(slice_set),
+                         "inner_entries": len(all_entries & inner),
+                         "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE})},
         "stage1_2p_60fps_stock_2mib": {"pass": None, "why": "no SOR2.BIN slice candidate exists"},
         "parity_every_lifted_routine": parity_clause(lifted, parity_report),
         "frame_timeline_measured": {"pass": None, "why": "needs the slice's renderer on sat_video.c"},

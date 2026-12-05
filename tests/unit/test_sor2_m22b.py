@@ -47,6 +47,17 @@ def test_slice_scope_counts_entries_before_stage_2() -> None:
     assert sc["entry_set"] == [0x1000, 0x2000, 0x41000]
 
 
+def test_inner_entries_are_points_inside_called_code() -> None:
+    called = routine(0x1000, 0x1000, 0x1002, 0x1004)
+    inside = {**routine(0x1002, 0x1002, 0x1004), "how": "data-pointer"}
+    chain_a = {**routine(0x2000, 0x2000, 0x2002), "how": "data-pointer"}
+    chain_b = {**routine(0x2002, 0x2002), "how": "record-pointer"}
+    alone = {**routine(0x3000, 0x3000), "how": "data-pointer"}
+    tail = routine(0x1004, 0x1004)  # called: an entry of its own
+    got = sor2_m22b.inner_entries([called, inside, chain_a, chain_b, alone, tail])
+    assert got == {0x1002, 0x2002}
+
+
 def test_hot_set_skips_frame_wait_and_ranks_by_work() -> None:
     routines = [routine(0x1000, 0x1000, 0x1002), routine(0x1002, 0x1002),
                 routine(0x2000, 0x2000), routine(0x1A4E, 0x1A4E, 0x1A52)]
