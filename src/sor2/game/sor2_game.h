@@ -738,5 +738,7 @@ void sor2_select_draw(void);
 void sor2_select_screen(void);
 /* $00049A: the VBlank interrupt handler (pads, tile, sprite and graphics DMAs, sound driver frame). */
 void sor2_vblank_interrupt(void);
+/* $014664: enemy kind $0C, state 2: walk about, decide, jump, leap, throw or lift. */
+void sor2_kind12_walk_state(uint32_t self);
 
 #endif
