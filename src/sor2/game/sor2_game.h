@@ -644,6 +644,12 @@ void sor2_signal_slide(uint32_t self, uint8_t d3);
 uint32_t sor2_barbon_piece(uint32_t prev, uint32_t anchor, uint32_t speeds, uint32_t dx, uint32_t dy, uint16_t frame,
                            uint16_t state, uint32_t vx, uint32_t vy);
 
+/* $01543A Barbon's state $22 (nothing), $015458 his state $2C (waiting at
+ * the bar); $016958 Signal's state $16 (waiting to drop in). */
+void sor2_barbon_idle(uint32_t self);
+void sor2_barbon_wait(uint32_t self);
+void sor2_signal_wait(uint32_t self);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);

@@ -506,3 +506,32 @@ uint32_t sor2_barbon_piece(uint32_t prev, uint32_t anchor, uint32_t speeds, uint
     sor2_w8(prev + 0x1Fu, (uint8_t)((uint16_t)(obj - 0xFFFFFA00u) >> 5));
     return obj;
 }
+
+/*
+ * @routine $01543A
+ *
+ * Barbon's state $22: nothing (the RTS that ends $015058's code, which
+ * his state table also names).
+ */
+void sor2_barbon_idle(uint32_t self) { (void)self; }
+
+/*
+ * @routine $015458
+ *
+ * Barbon's state $2C (waiting at the bar), `self` (A2): once $FFFC3C is
+ * below $8000, or he is on screen up to X $130 (camera X $FFFC22 + shadow
+ * X) with a player within $58 across ($00F234), he breaks out: animation
+ * 6, state $26 ($0154A8), +$CE and +$D0 cleared, and the sound $0211.
+ */
+void sor2_barbon_wait(uint32_t self) {
+    if (sor2_r16(0xFFFFFC3Cu) >= 0x8000u) {
+        if ((int16_t)(sor2_r16(CAMERA_X) + sor2_r16(self + OBJ_X)) > 0x130) return;
+        const sor2_target_t t = sor2_pick_target(self);
+        if (!t.found || t.dx > 0x58u) return;
+    }
+    set_anim(self, 6u);
+    sor2_w16(self + OBJ_STATE, 0x26u);
+    sor2_w16(self + OBJ_MOVE, 0u);
+    sor2_w16(self + OBJ_MOVE_D0, 0u);
+    sor2_sound_request(0x0211u);
+}
