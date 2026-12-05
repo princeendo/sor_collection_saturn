@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: AJ merged; M0.3 audio flow re-run
+
+- The latency branch (6 commits) is rebased onto `main`. Its discoveries are
+  renumbered D-108 and D-109, after AI's D-107.
+- Checks: the decoder check `vdp_port_check.sh` passes, and all 5 mutants
+  are detected. pytest passes 483 tests.
+- The M0.3 audio flow on `sat_audio.c` as changed passes in Mednafen with
+  no cartridge and with `extram4` (BIN `d61c4dc6…`).
+
 ## 2026-12-05 — M2.2b: host whole-game native run
 
 - `tests/parity/sor2_native_run.sh` runs the reset, the main loop and
