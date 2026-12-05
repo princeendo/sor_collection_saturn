@@ -586,6 +586,12 @@ void sor2_title_cycle(void);
 /* $005A42: the title screen's mode handler (set-up, press start, demo timer). */
 void sor2_title_screen(void);
 
+/* $0231BE, $02320E: the intro's full-screen picture, its small picture (tiles, 9 frames, map). */
+void sor2_intro_picture_full(void);
+void sor2_intro_picture_small(void);
+/* $02325E: the intro's first load: tiles, palette line 0 and its four objects. */
+void sor2_intro_load(void);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
