@@ -31,6 +31,20 @@ static vdp_shadow_t g_port_shadow;
 static uint64_t g_port_status_reads;
 static uint64_t g_port_data_reads;
 
+/*
+ * --port-record DIR FRAMES (RENDBENCH, saturn/rendbench/rendbench.h): for
+ * each listed frame F (comma-separated), the VDP state at its start and
+ * every port access the game makes in it go to DIR/port-F.bin, and the
+ * host's picture of F with every sprite shown to DIR/host-F.ppm.
+ */
+#include "../../../saturn/rendbench/rendbench.h"
+
+static uint8_t *g_rec; /* the file being recorded, or NULL */
+static uint32_t g_rec_len;
+static bool g_rec_over; /* it outgrew RB_MAX_FILE */
+static void rec_word(uint32_t v);
+static void rec_bytes(const void *p, uint32_t n);
+
 /* The source as the reference VDP's DMA reads it (md_bus_dma_read16), at
  * the moment of the write. */
 const uint8_t *sor2_vdp_port_source(uint32_t m68k_addr, uint32_t len) {
@@ -46,13 +60,109 @@ const uint8_t *sor2_vdp_port_source(uint32_t m68k_addr, uint32_t len) {
         }
         buf[i] = b;
     }
+    if (g_rec != NULL) {
+        rec_word(0x53000000u);
+        rec_word(m68k_addr);
+        rec_word(len);
+        rec_bytes(buf, len);
+        rb_put32(g_rec + 4u * RB_H_SOURCE_BYTES, rb_be32(g_rec + 4u * RB_H_SOURCE_BYTES) + len);
+    }
     return buf;
+}
+
+static void rec_bytes(const void *p, uint32_t n) {
+    if (g_rec_len + ((n + 3u) & ~3u) > RB_MAX_FILE) {
+        g_rec_over = true;
+        return;
+    }
+    memcpy(g_rec + g_rec_len, p, n);
+    memset(g_rec + g_rec_len + n, 0, ((n + 3u) & ~3u) - n);
+    g_rec_len += (n + 3u) & ~3u;
+}
+
+static void rec_word(uint32_t v) {
+    uint8_t b[4];
+    rb_put32(b, v);
+    rec_bytes(b, 4u);
+}
+
+static void port_record_write(uint32_t addr, uint32_t value, uint8_t size) {
+    if (g_rec != NULL) {
+        rec_word(0x57000000u | (uint32_t)size << 16);
+        rec_word(addr);
+        rec_word(value);
+        rb_put32(g_rec + 4u * RB_H_WRITES, rb_be32(g_rec + 4u * RB_H_WRITES) + 1u);
+    }
+    sor2_vdp_port_write(addr, value, size);
+}
+
+/* The state at the start of `frame`: the shadow (equal to md_vdp, checked
+ * at the end of every frame) and the decoder's port state. */
+static void port_record_begin(unsigned frame) {
+    static uint8_t buf[RB_MAX_FILE];
+    g_rec = buf;
+    g_rec_over = false;
+    memset(buf, 0, RB_RECORDS_OFF);
+    const vdp_shadow_t *sh = &g_port_shadow;
+    const sor2_vdp_port_state_t *ps = sor2_vdp_port_state();
+    rb_put32(buf + 4u * RB_H_MAGIC, RB_MAGIC);
+    rb_put32(buf + 4u * RB_H_VERSION, RB_VERSION);
+    rb_put32(buf + 4u * RB_H_FRAME, frame);
+    rb_put32(buf + 4u * RB_H_PORT_ADDR, (uint32_t)ps->addr << 16 | ps->latch);
+    rb_put32(buf + 4u * RB_H_PORT_CODE,
+             (uint32_t)ps->code << 24 | (uint32_t)ps->pending << 16 | (uint32_t)ps->fill_pending << 8);
+    rb_put32(buf + 4u * RB_H_START_HASH, rb_state_hash(sh->vram, sh->cram, sh->vsram, sh->reg));
+    memcpy(buf + RB_VRAM_OFF, sh->vram, 0x10000u);
+    for (unsigned i = 0; i < 64u; i++) {
+        buf[RB_CRAM_OFF + 2u * i] = (uint8_t)(sh->cram[i] >> 8);
+        buf[RB_CRAM_OFF + 2u * i + 1u] = (uint8_t)sh->cram[i];
+    }
+    for (unsigned i = 0; i < 40u; i++) {
+        buf[RB_VSRAM_OFF + 2u * i] = (uint8_t)(sh->vsram[i] >> 8);
+        buf[RB_VSRAM_OFF + 2u * i + 1u] = (uint8_t)sh->vsram[i];
+    }
+    memcpy(buf + RB_REG_OFF, sh->reg, 24u);
+    g_rec_len = RB_RECORDS_OFF;
+}
+
+/* The end of the recorded frame: the file and the host's picture. */
+static bool port_record_end(const char *dir, unsigned frame, const md_vdp_t *vdp, uint8_t *rgb) {
+    const vdp_shadow_t *sh = &g_port_shadow;
+    rec_word(0x45000000u);
+    uint8_t *buf = g_rec;
+    g_rec = NULL;
+    if (g_rec_over) {
+        fprintf(stderr, "port-record: frame %u outgrew %u bytes\n", frame, (unsigned)RB_MAX_FILE);
+        return false;
+    }
+    rb_put32(buf + 4u * RB_H_FILE_SIZE, g_rec_len);
+    rb_put32(buf + 4u * RB_H_END_HASH, rb_state_hash(sh->vram, sh->cram, sh->vsram, sh->reg));
+    char path[4096];
+    snprintf(path, sizeof path, "%s/port-%u.bin", dir, frame);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL || fwrite(buf, 1, g_rec_len, f) != g_rec_len || fclose(f) != 0) {
+        perror(path);
+        return false;
+    }
+    md_render_frame_opts(vdp, rgb, false);
+    snprintf(path, sizeof path, "%s/host-%u.ppm", dir, frame);
+    f = fopen(path, "wb");
+    const size_t n = (size_t)md_vdp_width(vdp) * md_vdp_height(vdp) * 3u;
+    if (f == NULL || fprintf(f, "P6\n%u %u\n255\n", md_vdp_width(vdp), md_vdp_height(vdp)) < 0 ||
+        fwrite(rgb, 1, n, f) != n || fclose(f) != 0) {
+        perror(path);
+        return false;
+    }
+    printf("port-record: frame %u, %u bytes, %u writes, %u source bytes\n", frame, (unsigned)g_rec_len,
+           (unsigned)rb_be32(buf + 4u * RB_H_WRITES), (unsigned)rb_be32(buf + 4u * RB_H_SOURCE_BYTES));
+    return true;
 }
 
 static void port_check_read(uint32_t addr, uint8_t size) {
     (void)size;
     if ((addr & 0x1Fu) >= 0x04u) {
         g_port_status_reads++;
+        if (g_rec != NULL) rec_word(0x52000000u);
         (void)sor2_vdp_port_status();
     } else {
         g_port_data_reads++;
@@ -748,6 +858,10 @@ main(int argc, char **argv)
 #ifdef MDRT_PORT_CHECK
     unsigned port_last = 0u;
     uint64_t port_bytes = 0u;
+    const char *rec_dir = NULL;
+    unsigned rec_frames[64];
+    unsigned rec_n = 0u;
+    bool rec_now = false;
 #endif
 #ifdef MDRT_TRACE_HOOK
     const char *cover_path = NULL;
@@ -959,6 +1073,15 @@ main(int argc, char **argv)
             port_last = (unsigned)strtoul(argv[2], NULL, 10);
             argc -= 2;
             argv += 2;
+        } else if (argc > 3 && strcmp(argv[1], "--port-record") == 0) {
+            rec_dir = argv[2];
+            for (char *p = argv[3]; *p != '\0' && rec_n < 64u;) {
+                rec_frames[rec_n++] = (unsigned)strtoul(p, &p, 10);
+                if (*p != ',') break;
+                p++;
+            }
+            argc -= 3;
+            argv += 3;
 #endif
         } else if (argc > 1 && strcmp(argv[1], "--cpu-trace") == 0) {
             cpu_trace = true;
@@ -1203,7 +1326,7 @@ main(int argc, char **argv)
         g_port_sys = sys;
         const sor2_vdp_sink_t sink = vdp_shadow_sink(&g_port_shadow);
         sor2_vdp_port_init(&sink);
-        mdrt_port_write = sor2_vdp_port_write;
+        mdrt_port_write = rec_dir != NULL ? port_record_write : sor2_vdp_port_write;
         mdrt_port_read = port_check_read;
     }
 #endif
@@ -1229,6 +1352,11 @@ main(int argc, char **argv)
         }
         for (unsigned i = 0; i < count; i++) {
             frame++;
+#ifdef MDRT_PORT_CHECK
+            rec_now = false;
+            for (unsigned k = 0; k < rec_n; k++) rec_now |= rec_frames[k] == frame;
+            if (rec_now) port_record_begin(frame);
+#endif
 #ifdef MDRT_TRACE_HOOK
             g_trace_frame = frame;
             g_cover_frame = frame;
@@ -1366,6 +1494,10 @@ main(int argc, char **argv)
                                     g_port_shadow.reg[i], sys->vdp.reg[i]);
                         }
                     }
+                    ok = false;
+                    break;
+                }
+                if (rec_now && !port_record_end(rec_dir, frame, &sys->vdp, rgb)) {
                     ok = false;
                     break;
                 }
