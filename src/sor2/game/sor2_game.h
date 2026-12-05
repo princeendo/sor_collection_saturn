@@ -140,7 +140,8 @@ void sor2_outside_slice(uint32_t pc);
 /*
  * The wait for the next frame inside $001A18 (from $001A4E): the original
  * has set $FFFC10 = 3 and $FFFC4B = 0 and polls, interrupts on, until the
- * VBlank handler clears $FFFC10. The Saturn build returns once its VBlank
+ * VBlank handler clears $FFFC10. $001A5E's wait ($FFFC10 = 2, polled at
+ * $001A6C) is the same boundary. The Saturn build returns once its VBlank
  * work for the frame is done. Host parity cannot replay a VBlank: a replay
  * that reaches this ends there, on both sides, and is compared up to it
  * (tests/parity/sor2_boundary.c).
@@ -160,8 +161,8 @@ void sor2_sound_request(uint16_t request);
  * $C00000 and control port $C00004 (HUD text, score and bars), with the
  * original's size (1, 2 or 4) and in its order. Host parity logs them and
  * compares the log with the reference's bus writes; the Saturn build turns
- * them into VDP2 updates (the renderer subset). Z80 and I/O ports stay
- * outside lifted code.
+ * them into VDP2 updates (the renderer subset); the Z80 bus and I/O port
+ * writes go to its I/O shim. Z80 RAM stays outside lifted code.
  */
 void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size);
 static inline void sor2_vdp_data(uint16_t v) { sor2_dev_write(0xC00000u, v, 2u); }

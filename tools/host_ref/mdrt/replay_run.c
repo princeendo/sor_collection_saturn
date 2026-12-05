@@ -178,6 +178,7 @@ static void replay_mark_slot(replay_result_t *out, uint32_t at) {
 }
 
 uint32_t replay_stop_pc;
+uint32_t replay_stop_pc2;
 bool replay_stopped;
 
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
@@ -209,7 +210,8 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
             out->supported = true;
             break;
         }
-        if (replay_stop_pc != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc) {
+        if ((replay_stop_pc != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc) ||
+            (replay_stop_pc2 != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc2)) {
             out->supported = true;
             replay_stopped = true;
             break;

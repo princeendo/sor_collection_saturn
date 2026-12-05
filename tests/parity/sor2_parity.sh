@@ -79,7 +79,10 @@ capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
 # comment (tests/parity/sor2_parity_entry.h). Sweeps are "OFFSET FROM TO
 # [--step N] [--poke OFFSET DELTA]..." on the entry's object register's
 # words, or on work RAM when the offset is an address $FFxxxx; a sweep runs
-# on the first 128 captures unless it gives its own --max.
+# on the first 128 captures unless it gives its own --max. "@from TICK"
+# starts the route's captures at that tick (default 1623, Stage 1's start;
+# lower for the title, menus and boot); "@join-every N" spaces the join
+# script's captures (default 20; 1 for an entry it calls once).
 spec() { # ENTRY KEY
     sed -n "s/^ \* @$2 //p" "tests/parity/sor2/$1.c"
 }
@@ -88,6 +91,14 @@ every() {
     echo "${n:-750}"
 }
 sweeps() { spec "$1" sweep; }
+from_tick() { # @from TICK: route captures start there (title, menus, boot)
+    n=$(spec "$1" from)
+    echo "${n:-1623}"
+}
+join_every() { # @join-every N: the join script's capture spacing
+    n=$(spec "$1" join-every)
+    echo "${n:-20}"
+}
 mutants() { spec "$1" mutant; }
 
 # A mutant run with a CPU time limit: one that loops forever is caught
@@ -105,9 +116,9 @@ for e in $entries; do
         continue
     fi
     caps="$out/$e.caps"
-    printf '%s route %s\n' "$e" "$(capture "$e" 1623 "$(every "$e")" 512 research/m2.2a-routes/2p-ab-brawl.txt \
+    printf '%s route %s\n' "$e" "$(capture "$e" "$(from_tick "$e")" "$(every "$e")" 512 research/m2.2a-routes/2p-ab-brawl.txt \
         "$caps.route" --hold-life)" >> "$report"
-    printf '%s join %s\n' "$e" "$(capture "$e" 2100 20 128 tests/parity/scripts/sor2_p2_join.txt \
+    printf '%s join %s\n' "$e" "$(capture "$e" 2100 "$(join_every "$e")" 128 tests/parity/scripts/sor2_p2_join.txt \
         "$caps.join")" >> "$report"
     cat "$caps.route" "$caps.join" > "$caps"
     rm -f "$caps.route" "$caps.join"

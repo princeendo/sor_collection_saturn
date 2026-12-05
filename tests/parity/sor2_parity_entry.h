@@ -42,6 +42,8 @@ bool sor2_parity_dev_matches(const replay_result_t *ref);
  * the candidate's call jumps back there, as the reference stops at
  * SOR2_VBLANK_WAIT_PC. Disarmed, a call counts as a boundary failure. */
 #define SOR2_VBLANK_WAIT_PC 0x001A4Eu
+/* $001A5E's wait ($FFFC10 = 2): the same boundary, sor2_wait_vblank(). */
+#define SOR2_VBLANK_WAIT2_PC 0x001A6Cu
 extern jmp_buf g_sor2_vblank_jmp;
 extern bool g_sor2_vblank_armed;
 

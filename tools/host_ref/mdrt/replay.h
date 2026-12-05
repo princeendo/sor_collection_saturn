@@ -63,6 +63,7 @@ extern uint32_t replay_read_seed;
  * (a platform boundary the replay cannot pass, such as SoR2's wait for
  * VBlank at $001A4E), and sets replay_stopped. */
 extern uint32_t replay_stop_pc;
+extern uint32_t replay_stop_pc2; /* a second such address, or 0 */
 extern bool replay_stopped;
 /* Run from `in` until the routine returns to its caller (PC == the return
  * address on the entry stack and A7 == entry A7 + 4) or `max_insns` pass. */

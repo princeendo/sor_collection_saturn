@@ -117,6 +117,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     }
     memset(&ref, 0, sizeof ref);
     replay_stop_pc = SOR2_VBLANK_WAIT_PC;
+    replay_stop_pc2 = SOR2_VBLANK_WAIT2_PC;
     replay_read_seed = (uint32_t)capture; /* device reads (--device-reads): the same for both runs */
     replay_reference(rom, (uint32_t)rom_size, in, 1000000u, &ref);
     if (!ref.supported) {
