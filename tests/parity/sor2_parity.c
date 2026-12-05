@@ -35,6 +35,9 @@
  * --or8 OFFSET VALUE (hex) set or OR an object byte first. --setreg Dn|An
  * VALUE (hex, up to 8) sets a register the caller passes, for a value the
  * route never passes. --max uses only the first N captures.
+ * --through-waits (a spec's @through-waits) runs both sides past each
+ * frame wait (sor2_wait_vblank) to the routine's return, as if VBlank did
+ * nothing but end the wait, and compares the number of waits too.
  * --device-reads (a spec's @device-reads) answers device reads with the
  * replay's synthetic values, the same for the candidate's sor2_dev_read,
  * so pad, version and bus reads replay; the reads are compared in order
@@ -120,10 +123,12 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     replay_stop_pc2 = SOR2_VBLANK_WAIT2_PC;
     replay_read_seed = (uint32_t)capture; /* device reads (--device-reads): the same for both runs */
     replay_reference(rom, (uint32_t)rom_size, in, 1000000u, &ref);
+    const uint32_t ref_waits = replay_waits; /* a driver run resets it */
     if (!ref.supported) {
         unsupported++;
         return;
     }
+    g_sor2_waits = 0u;
     memcpy(g_wram, in->wram, sizeof in->wram);
     g_faults = 0u;
     sor2_parity_boundary_set(rom, (uint32_t)rom_size, in->a[7]);
@@ -142,6 +147,9 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     }
     if (sor2_parity_boundary_failures() != boundary_before) {
         result_ok = false; /* a sound driver call failed on the interpreter */
+    }
+    if (g_sor2_wait_through && g_sor2_waits != ref_waits) {
+        result_ok = false; /* a different number of frame waits */
     }
     /* The reference's pushes below the entry A7 are dead after it returns. */
     const uint32_t dead_lo = ref.stack_low & 0xFFFFu;
@@ -272,6 +280,10 @@ int main(int argc, char **argv) {
             if (sweep_step < 1) sweep_step = 1;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             max = strtoul(argv[++i], NULL, 10);
+        } else if (strcmp(argv[i], "--through-waits") == 0) {
+            replay_wait_through = true;
+            replay_wait_flag = 0xFFFC10u;
+            g_sor2_wait_through = true;
         } else if (strcmp(argv[i], "--device-reads") == 0) {
             replay_device_reads = true;
         } else if (strcmp(argv[i], "--allow-unreplayable") == 0) {

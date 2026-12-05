@@ -30,7 +30,15 @@ static unsigned long g_boundary_failures;
 jmp_buf g_sor2_vblank_jmp;
 bool g_sor2_vblank_armed;
 
+bool g_sor2_wait_through;
+uint32_t g_sor2_waits;
+
 void sor2_wait_vblank(void) {
+    if (g_sor2_wait_through) {
+        sor2_w8(0xFFFFFC10u, 0u);
+        g_sor2_waits++;
+        return;
+    }
     if (!g_sor2_vblank_armed) {
         g_boundary_failures++;
         return;
@@ -73,8 +81,12 @@ static void run68k(uint32_t pc, uint32_t d0) {
     /* The return address slot: whatever the stack held there, as when the
      * routine's own JSR pushed it; replay_reference stops on the return. */
     memset(&res, 0, sizeof res);
+    /* The driver's own device reads (the Z80 bus grant for some requests)
+     * continue the caller's answers, as in the reference's one run. */
+    replay_read_base = g_dev_reads;
     replay_reference(g_rom, g_rom_size, &st, 1000000u, &res);
-    if (!res.supported || res.read_count != 0u) {
+    replay_read_base = 0u;
+    if (!res.supported || (res.read_count != 0u && !replay_device_reads)) {
         g_boundary_failures++;
         return;
     }
@@ -86,9 +98,17 @@ static void run68k(uint32_t pc, uint32_t d0) {
     const uint32_t dead_lo = res.stack_low & 0xFFFFu, dead_hi = st.a[7] & 0xFFFFu;
     for (uint32_t i = dead_lo; i < dead_hi; i++) res.end.wram[i] = g_wram[i];
     memcpy(g_wram, res.end.wram, sizeof res.end.wram);
-    /* The driver's own device writes are part of the caller's. */
+    /* The driver's own device writes and reads are part of the caller's. */
     for (uint32_t i = 0; i < res.write_count; i++) {
-        sor2_dev_write(res.writes[i].addr, res.writes[i].value, res.writes[i].size);
+        const replay_write_t *w = &res.writes[i];
+        if (!w->read) {
+            sor2_dev_write(w->addr, w->value, w->size);
+        } else if (g_dev_count == sizeof g_dev_log / sizeof g_dev_log[0]) {
+            g_dev_overflow = true;
+        } else {
+            g_dev_reads++;
+            g_dev_log[g_dev_count++] = *w;
+        }
     }
 }
 

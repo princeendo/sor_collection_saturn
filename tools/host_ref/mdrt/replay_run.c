@@ -55,6 +55,7 @@ typedef struct {
  */
 bool replay_device_reads;
 uint32_t replay_read_seed;
+uint32_t replay_read_base;
 static bool replay_z80_free;
 static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
     replay_bus_t *bus = ctx;
@@ -63,7 +64,7 @@ static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
         bus->bad = true;
         return 0u;
     }
-    const uint32_t index = bus->out->read_count++;
+    const uint32_t index = replay_read_base + bus->out->read_count++;
     const uint32_t value = replay_device_value(addr, size, index);
     bus->out->writes[bus->out->write_count++] =
         (replay_write_t){ addr & 0x00FFFFFFu, value, size, 1u };
@@ -180,11 +181,15 @@ static void replay_mark_slot(replay_result_t *out, uint32_t at) {
 uint32_t replay_stop_pc;
 uint32_t replay_stop_pc2;
 bool replay_stopped;
+bool replay_wait_through;
+uint32_t replay_wait_flag;
+uint32_t replay_waits;
 
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
                       uint32_t max_insns, replay_result_t *out) {
     static m68k_t cpu;
     replay_stopped = false;
+    replay_waits = 0u;
     replay_bus_t bus;
     replay_begin(&cpu, &bus, rom, rom_size, in, out);
     if (!replay_in_wram(in->a[7])) {
@@ -212,6 +217,12 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
         }
         if ((replay_stop_pc != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc) ||
             (replay_stop_pc2 != 0u && (cpu.pc & 0x00FFFFFFu) == replay_stop_pc2)) {
+            if (replay_wait_through) {
+                /* As if VBlank came and did nothing but end the wait. */
+                out->end.wram[replay_wait_flag & 0xFFFFu] = 0u;
+                replay_waits++;
+                continue;
+            }
             out->supported = true;
             replay_stopped = true;
             break;

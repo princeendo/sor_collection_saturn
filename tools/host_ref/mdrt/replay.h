@@ -59,12 +59,22 @@ uint32_t replay_device_value(uint32_t addr, uint8_t size, uint32_t index);
 /* Seeds the synthetic device read values (the native candidates set it to
  * the capture number before each capture's two runs). */
 extern uint32_t replay_read_seed;
+/* Added to a replay's device read index (0 by default): a nested replay
+ * (the sound driver run for a lifted caller) continues its caller's
+ * sequence of answers. */
+extern uint32_t replay_read_base;
 /* Nonzero: replay_reference also ends, supported, when PC reaches it
  * (a platform boundary the replay cannot pass, such as SoR2's wait for
  * VBlank at $001A4E), and sets replay_stopped. */
 extern uint32_t replay_stop_pc;
 extern uint32_t replay_stop_pc2; /* a second such address, or 0 */
 extern bool replay_stopped;
+/* Instead of ending there, clear the work RAM byte replay_wait_flag (the
+ * flag the poll tests) and go on, counting replay_waits: a wait whose
+ * VBlank does nothing else, which the candidate's side mirrors. */
+extern bool replay_wait_through;
+extern uint32_t replay_wait_flag;
+extern uint32_t replay_waits;
 /* Run from `in` until the routine returns to its caller (PC == the return
  * address on the entry stack and A7 == entry A7 + 4) or `max_insns` pass. */
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,

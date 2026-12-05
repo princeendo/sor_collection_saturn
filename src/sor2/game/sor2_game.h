@@ -587,3 +587,5 @@ void sor2_title_cycle(void);
 void sor2_title_screen(void);
 
 #endif
+/* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
+void sor2_stage_clear(void);

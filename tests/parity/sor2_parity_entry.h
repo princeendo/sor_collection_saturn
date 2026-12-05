@@ -44,6 +44,9 @@ bool sor2_parity_dev_matches(const replay_result_t *ref);
 #define SOR2_VBLANK_WAIT_PC 0x001A4Eu
 /* $001A5E's wait ($FFFC10 = 2): the same boundary, sor2_wait_vblank(). */
 #define SOR2_VBLANK_WAIT2_PC 0x001A6Cu
+/* --through-waits: sor2_wait_vblank clears $FFFC10 and returns, counted. */
+extern bool g_sor2_wait_through;
+extern uint32_t g_sor2_waits;
 extern jmp_buf g_sor2_vblank_jmp;
 extern bool g_sor2_vblank_armed;
 
