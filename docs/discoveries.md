@@ -1512,3 +1512,30 @@ cartridge; SoR2 slice 2P route).
   the decoder's current run and no per-word timing it ran 9,078.
 
 [Record](../research/m2.2b-sor2-slice.md#cheaper-stage-1-frames-2026-12-05-confirmed-emulator).
+
+## D-112 — *SoR2* slice: a whole-plane redraw costs about 26 FRT ticks a 32-word row on the Saturn, and the plane clears are odd-length fills
+
+**Saturn emulator and Source emulator, `M2.2b`** (Mednafen 1.32.1 `ss`, full
+SH-2 cache, no cartridge; SoR2 slice 2P route; `run_mdrt` lag-free).
+
+- **A tile-map row costs about 26 ticks (3,300 SH-2 cycles) for 32 words**
+  once the words go to the decoder's run in one stretch: about 5 for the
+  control long, 3 into the stretch call, 14 for the previous run's renderer
+  event (`ev_vram` → `store_plane`) and 4 for the copy. Word by word it was
+  about 63. Frame 8992's two-plane redraw (128 rows) fell from about 8,100 to
+  about 3,500 ticks.
+- **The map build is at the VDP2 write floor.** Rebuilding two 64×32 planes
+  writes 4,096 pattern names during the display in about 983 ticks (about 31
+  cycles each; D-111: about 28 a long). Writing a 32-row plane's repeated rows
+  only where the vertical scroll shows them saved about 180 ticks; building
+  two names per long load with a high-byte table saved about 610.
+- **SoR2 clears planes A and B with `$FFF`-byte fills** at increment 1
+  (lag-free reference frame 15221: `$C000` and `$E000`). Bytes `(dest + i) ^ 1`
+  for an even start and odd length are `[dest, dest + len − 1)` and
+  `dest + len`; with that as a `memset`, frame 15222's decoder time fell from
+  777 to 269 ticks.
+- **On the two remaining overrun ticks the screen is black.** The display bit
+  is on from timed frame 1653 through Stage 1, but `md_render`'s pictures at
+  8988–9003 and 13410–13426 are all black (palette faded).
+
+[Record](../research/m2.2b-sor2-slice.md#last-three-stage-1-frames-2026-12-05-confirmed-saturn-emulator).

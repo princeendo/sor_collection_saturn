@@ -184,3 +184,15 @@ no `--hold-life`, and without it the route's state already differs at tick 9005.
 whether it is a renderer error (a VDP1 list or plane not cleared) or the hold
 loop's view of the last tick. Resolve it with a picture check that holds life
 and a frame-by-frame comparison around 15,200.
+
+**Narrowed (2026-12-05, worker AN, Saturn emulator).** The pieces are in the
+VDP1 layer. In the held states at 15230 the two VDP1 framebuffers differ only
+in Genesis lines 197–223, where both hold sprite pieces across the full width;
+the VDP2 maps the screen can show are equal. The same holds at tick 4260
+(lines 197–216; the reference shows the pavement there). Which framebuffer the
+held picture shows depends on the frame parity, so two builds whose late
+commits differ (main against the "Last three Stage 1 frames" work) show
+different pieces: 774 pixels at 15230 and 2,230 at 4260, all inside those
+lines. Still unknown: which sprites the slice draws there that the reference
+does not show (sprite masking, a sprite limit, or the hold loop).
+[Record](../research/m2.2b-sor2-slice.md#last-three-stage-1-frames-2026-12-05-confirmed-saturn-emulator).

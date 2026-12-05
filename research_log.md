@@ -1,5 +1,31 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: last three Stage 1 frames (worker AN)
+
+- Stage 1 late commits 3 → 2: 15222 on time (4,203 → 2,905 ticks, 83%);
+  8992 11,158 → 5,338 (152%) and 13414 10,592 → 4,709 (134%) still late.
+  Whole run 14 → 9 late (the rest are boot and loads). VDP1 lists dropped 0;
+  lost ticks unchanged; Stage 1 busy mean 34.1%, p99 58.0%.
+- Changes: a 32-row plane's repeated rows written only where the vertical
+  scroll shows them; `$0017D0` sends a work RAM row as one
+  `sor2_vdp_data_words` call (weak default per word, so host parity is
+  unchanged; the Saturn's copies the stretch into the decoder's run); word
+  stores in `store_plane`; two pattern names per long load with a high-byte
+  table, written straight to the page; odd-length fills as `memset`
+  (D-112).
+- Left: a tile-map row still costs about 26 ticks; the map build is at the
+  VDP2 write floor. 8992 and 13414 need 1.52× and 1.34× less. On those ticks
+  the Genesis overruns 3.6–6.4 frames with the display on and the screen faded
+  black. Decision for Colin: accept a late commit there, or fund a whole-map
+  Saturn path.
+- The 15230 (and 4260) picture differences against main are the VDP1
+  framebuffer parity at the hold: the two framebuffers differ only in the
+  bottom lines' sprite pieces (known unknowns).
+- Checks: pictures 600 and 1050 0 of 71,680; 9005 identical to main;
+  `sor2_parity.sh` `$0017D0` 7/7 mutants; native run PASS;
+  `vdp_port_check.sh` passes, mutants 1–6; join `wram.bin` unchanged
+  (`415f7141…7bb1`); pytest 483 passed.
+
 ## 2026-12-05 — M2.2b: cheaper Stage 1 frames (worker AM)
 
 - Stage 1 (frames 1770–15489, 2P route, Mednafen full cache): late commits
