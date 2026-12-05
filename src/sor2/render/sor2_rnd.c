@@ -36,7 +36,11 @@ enum {
  *       tables 0x08000 / 0x08400
  *   B0  characters for NBG0 and NBG2 (64 KiB, the Genesis tiles as they are)
  *   B1  characters for NBG1 and NBG3; sat_video's backdrop at 0x1FFFE
- * A map copy is one 64 x 64 page of 2-word pattern names (16 KiB).
+ * A map copy is one 64 x 64 page of 2-word pattern names (16 KiB). Every
+ * NBG's four planes are that page, so a 32-row Genesis plane wraps only if
+ * its rows are repeated in the page's lower half. They are written there
+ * only where the screen can show them (dup_need): with the vertical scroll
+ * at 0 (most of Stage 1) a 32-row plane is written once.
  */
 #define A0(off) VDP2_VRAM_ADDR(0, (off))
 #define A1(off) VDP2_VRAM_ADDR(1, (off))
@@ -68,6 +72,7 @@ static bool s_tiles_all;            /* a table moved: reclassify every tile */
 static uint32_t s_pend[PLANES][2][MAP_WORDS]; /* cells each map copy lacks */
 static uint32_t s_pend_n[PLANES][2];
 static bool s_full[2];              /* a map copy needs a whole rebuild */
+static uint32_t s_dup_have[2][2];   /* [PA or PB][copy]: bit j, row j also at page row 32 + j */
 static uint8_t s_map_front;
 static bool s_sat_dirty, s_hs_dirty, s_vs_dirty, s_regs_dirty;
 static uint64_t s_cram_dirty;
@@ -648,6 +653,7 @@ RND_COLD void sor2_rnd_reset(void) {
     memset(s_tile_dirty, 0, sizeof s_tile_dirty);
     memset(s_pend, 0, sizeof s_pend);
     memset(s_pend_n, 0, sizeof s_pend_n);
+    memset(s_dup_have, 0, sizeof s_dup_have);
     memset(s_v1_lacks, 0, sizeof s_v1_lacks);
     memset(&s_stats, 0, sizeof s_stats);
     s_tile_count = 0u;
@@ -804,7 +810,34 @@ static inline uint32_t pnd_of(uint16_t e, uint32_t chars) {
            (chars + (e & 0x07FFu));
 }
 
-/* One Genesis cell into a map copy: plane cells repeat to fill the page. */
+/*
+ * The rows of a 32-row plane A (PA) or B (PB) that the screen can show in
+ * the page's lower half, as bits (bit j: the plane's row j at page row
+ * 32 + j). NBG0 shows plane A, and NBG1 and NBG3 plane B, on at most the
+ * 224 lines from the plane's vertical scroll v (VSRAM & 255): page rows
+ * v >> 3 (below 32) to (v + 223) >> 3 (at most 59). A taller plane fills
+ * the page with its own rows: none.
+ */
+static uint32_t dup_need(unsigned plane) {
+#if SOR2_RND_MUTANT == 3
+    return 0u; /* failure case: the repeated rows never written */
+#endif
+    if (s_plane_h != 32u) return 0u;
+    const uint32_t last = ((s_vsram[plane == PA ? 0u : 1u] & 0xFFu) + (HEIGHT - 1u)) >> 3;
+    return last < 32u ? 0u : (2u << (last - 32u)) - 1u;
+}
+
+/* One page row: `v` at x, x + pw, ... below 64. */
+static inline void put_row_cell(volatile uint32_t *page, uint32_t y, uint32_t cx, uint32_t pw, uint32_t v) {
+    for (uint32_t x = cx; x < 64u; x += pw) {
+        page[(y << 6) | x] = v;
+        s_stats.map_cells++;
+        s_stats.cost++;
+    }
+}
+
+/* One Genesis cell into a map copy: its page row (and, for plane A or B,
+ * the row 32 down when s_dup_have has it), repeated across the page. */
 static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
     uint32_t cx, cy, pw, ph;
     uint32_t base;
@@ -829,62 +862,85 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
         page = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy));
         chars = ((plane == PA ? B0_CHARS : B1_CHARS) & 0x7FFFFu) >> 5;
     }
-    if (cx >= 64u) return; /* 128-cell planes: not drawn */
+    if (cx >= 64u || cy >= 64u) return; /* 128-cell planes: not drawn */
     uint16_t e = vram_word(base + cell * 2u);
 #if SOR2_RND_MUTANT == 1
     if (plane == PA) e &= 0x7FFFu;
 #endif
     const uint32_t v = pnd_of(e, chars);
-    for (uint32_t y = cy; y < 64u; y += ph) {
-        for (uint32_t x = cx; x < 64u; x += pw) {
-            page[(y << 6) | x] = v;
-            s_stats.map_cells++;
-            s_stats.cost++;
-        }
+    put_row_cell(page, cy, cx, pw, v);
+    if (plane != PW && ph == 32u && (s_dup_have[plane][copy] & k_bit[cy]) != 0u) {
+        put_row_cell(page, cy + 32u, cx, pw, v);
     }
+}
+
+/* Source row `cy` of a plane (`pw` cells at `base`) as a page row of 64
+ * pattern names: 128-cell rows cut at 64, 32-cell rows repeated. */
+static void plane_row(uint32_t *row, uint32_t base, uint32_t chars, uint32_t pw, uint32_t cy) {
+    const uint32_t n = pw < 64u ? pw : 64u;
+    const uint32_t src = base + cy * pw * 2u;
+    for (uint32_t cx = 0; cx < n; cx++) row[cx] = pnd_of(vram_word(src + cx * 2u), chars);
+    for (uint32_t cx = n; cx < 64u; cx++) row[cx] = row[cx - n];
+}
+
+static inline void put_row(volatile uint32_t *page, uint32_t y, const uint32_t *row) {
+    volatile uint32_t *const d = page + (y << 6);
+    for (uint32_t x = 0; x < 64u; x++) d[x] = row[x];
+    s_stats.map_cells += 64u;
+    s_stats.cost += 64u;
 }
 
 /*
  * A whole map copy, row by row: what put_cell writes for each of `rows`
- * source rows of `pw` cells at `base`, in the same places (each row
- * repeated every `ph` rows and every `pw` cells to fill the 64 x 64 page;
- * 128-cell rows cut at 64), built once in a row buffer and written as one
- * run of 64 longs per page row.
+ * source rows of `pw` cells at `base`, in the same places (each row at its
+ * page row, and 32 rows down too for the rows in `dup`; every `pw` cells
+ * across the page; 128-cell rows cut at 64), built once in a row buffer
+ * and written as one run of 64 longs per page row.
  */
-static __attribute__((noinline)) void rebuild_plane(volatile uint32_t *page, uint32_t base, uint32_t chars, uint32_t pw, uint32_t ph,
-                          uint32_t rows) {
+static __attribute__((noinline)) void rebuild_plane(volatile uint32_t *page, uint32_t base, uint32_t chars, uint32_t pw,
+                                                    uint32_t rows, uint32_t dup) {
     uint32_t row[64];
-    const uint32_t n = pw < 64u ? pw : 64u;
     for (uint32_t cy = 0; cy < rows && cy < 64u; cy++) {
-        const uint32_t src = base + cy * pw * 2u;
-        for (uint32_t cx = 0; cx < n; cx++) row[cx] = pnd_of(vram_word(src + cx * 2u), chars);
-        for (uint32_t cx = n; cx < 64u; cx++) row[cx] = row[cx - n];
-        for (uint32_t y = cy; y < 64u; y += ph) {
-            volatile uint32_t *const d = page + (y << 6);
-            for (uint32_t x = 0; x < 64u; x++) d[x] = row[x];
-            s_stats.map_cells += 64u;
-            s_stats.cost += 64u;
-        }
+        plane_row(row, base, chars, pw, cy);
+        put_row(page, cy, row);
+        if (cy < 32u && (dup & k_bit[cy]) != 0u) put_row(page, cy + 32u, row);
     }
 }
 
-/* One plane of a map copy, whole (rebuild_plane with its layout). */
+/* The rows `rows` (bits) of plane A or B again 32 rows down in a copy. */
+static void put_dups(unsigned plane, unsigned copy, uint32_t rows) {
+    uint32_t row[64];
+    volatile uint32_t *const page = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy));
+    const uint32_t base = plane == PA ? s_rng[2].lo : s_rng[3].lo;
+    const uint32_t chars = ((plane == PA ? B0_CHARS : B1_CHARS) & 0x7FFFFu) >> 5;
+    for (uint32_t cy = 0; rows != 0u; cy++, rows >>= 1) {
+        if ((rows & 1u) == 0u) continue;
+        plane_row(row, base, chars, s_plane_w, cy);
+        put_row(page, cy + 32u, row);
+    }
+}
+
+/* One plane of a map copy, whole (rebuild_plane with its layout); plane A
+ * or B with the repeated rows the screen shows now (dup_need). */
 static void rebuild_one(unsigned plane, unsigned copy) {
     const uint32_t chars_a = (B0_CHARS & 0x7FFFFu) >> 5;
     const uint32_t chars_b = (B1_CHARS & 0x7FFFFu) >> 5;
-    if (plane == PA) {
-        rebuild_plane((volatile uint32_t *)MAP_A(copy), s_rng[2].lo, chars_a, s_plane_w, s_plane_h, s_plane_h);
-    } else if (plane == PB) {
-        rebuild_plane((volatile uint32_t *)MAP_B(copy), s_rng[3].lo, chars_b, s_plane_w, s_plane_h, s_plane_h);
+    if (plane == PA || plane == PB) {
+        s_dup_have[plane][copy] = dup_need(plane);
+        rebuild_plane((volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy)),
+                      plane == PA ? s_rng[2].lo : s_rng[3].lo, plane == PA ? chars_a : chars_b, s_plane_w, s_plane_h,
+                      s_dup_have[plane][copy]);
     } else {
-        rebuild_plane((volatile uint32_t *)MAP_W(copy), s_win_base, chars_a, s_win_w, 32u, 28u);
+        rebuild_plane((volatile uint32_t *)MAP_W(copy), s_win_base, chars_a, s_win_w, 28u, 0u);
     }
 }
 
 static RND_COLD void rebuild_maps(unsigned copy) {
-#if SOR2_RND_MUTANT == 0
+#if SOR2_RND_MUTANT == 0 || SOR2_RND_MUTANT == 3
     for (unsigned p = 0; p < PLANES; p++) rebuild_one(p, copy);
 #else
+    s_dup_have[PA][copy] = dup_need(PA);
+    s_dup_have[PB][copy] = dup_need(PB);
     const uint32_t ab = (uint32_t)s_plane_w * s_plane_h;
     for (uint32_t cell = 0; cell < ab; cell++) {
         put_cell(PA, copy, cell);
@@ -935,7 +991,18 @@ static void build_maps(void) {
             wrote = true;
         }
     }
+    /* Repeated rows the screen can now show (a vertical scroll change):
+     * if the shown copy lacks some, the back copy gets them and shows. */
+    const uint32_t need_a = dup_need(PA), need_b = dup_need(PB);
+    if ((need_a & ~s_dup_have[PA][s_map_front]) != 0u || (need_b & ~s_dup_have[PB][s_map_front]) != 0u) {
+        wrote = true;
+    }
     if (wrote) {
+        const uint32_t lack_a = need_a & ~s_dup_have[PA][back], lack_b = need_b & ~s_dup_have[PB][back];
+        if (lack_a != 0u) put_dups(PA, back, lack_a);
+        if (lack_b != 0u) put_dups(PB, back, lack_b);
+        s_dup_have[PA][back] |= lack_a;
+        s_dup_have[PB][back] |= lack_b;
         s_map_front = (uint8_t)back;
         map_regs(back, true);
     }
