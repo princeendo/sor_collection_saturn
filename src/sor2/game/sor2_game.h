@@ -732,4 +732,9 @@ void sor2_barbon_drop(uint32_t self);
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
 
+/* $007126: redraw the select screen (names, pictures, stat bars, cursors, portraits). */
+void sor2_select_draw(void);
+/* $0069BE: the character select screen's mode handler (set-up, turns, fade to the stage). */
+void sor2_select_screen(void);
+
 #endif
