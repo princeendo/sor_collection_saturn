@@ -15,12 +15,17 @@
 #      captured state across paths the route seldom takes.
 # Failure case: each routine's mutants (a copy of its source with one
 # deliberate error) must fail the same replays.
+# An entry whose spec says "@whole-game" (the reset $000208 and the main loop
+# $00046A: no replay can enter them) takes its result from the host
+# whole-game native run instead (tests/parity/sor2_native_run.sh, run once).
 #
 # Usage: tests/parity/sor2_parity.sh OUT_DIR
 #   ROM      default local/inputs/streets-of-rage-2-usa.md
 #   CORE     a CORE_US.PAK to use instead of building one
 #   ENTRIES  only these entries (space-separated, e.g. "0053EA 004B18");
 #            default every tagged routine. The gate runs them all.
+#   NATIVE_RUN  the native run's report (its native_run.txt) to use instead
+#            of running it here
 # Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
 # "parity: FAIL". Exit 0 only on PASS.
 set -eu
@@ -39,15 +44,37 @@ game=src/sor2/game
 report="$out/parity.txt"
 : > "$report"
 
-if [ -n "${CORE:-}" ]; then
-    core=$CORE  # a CORE_US.PAK built before (a worktree has no local/vendor-src)
-else
+entries=${ENTRIES:-$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u)}
+whole_game() { grep -q '^ \* @whole-game' "tests/parity/sor2/$1.c" 2>/dev/null; }
+replays=0 # 1: some entry is captured and replayed (else nothing is built)
+native=0  # 1: some entry takes the native run's result
+for e in $entries; do
+    if whole_game "$e"; then native=1; else replays=1; fi
+done
+
+core=${CORE:-} # a CORE_US.PAK built before (a worktree has no local/vendor-src)
+if [ -z "$core" ] && [ "$replays" = 1 ]; then
     "$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$out/packs" --rom "$rom" --no-jp \
         --work "$out/pack-work" > "$out/pack.out"
     core="$out/packs/SOR2/CORE_US.PAK"
 fi
-clang -std=c11 -Wall -Wextra -Werror -O2 -I$m -DMDRT_TRACE_HOOK $m/replay_capture.c $m/m68k.c \
-    $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c -o "$out/capture"
+if [ "$replays" = 1 ]; then
+    clang -std=c11 -Wall -Wextra -Werror -O2 -I$m -DMDRT_TRACE_HOOK $m/replay_capture.c $m/m68k.c \
+        $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c -o "$out/capture"
+fi
+
+# The @whole-game entries' result: the last line of the native run's report,
+# from NATIVE_RUN or from one run here.
+native_verdict=
+if [ "$native" = 1 ]; then
+    if [ -n "${NATIVE_RUN:-}" ]; then
+        native_report=$NATIVE_RUN
+    else
+        native_report="$out/native/native_run.txt"
+        ROM="$rom" CORE="$core" tests/parity/sor2_native_run.sh "$out/native" > "$out/native.out" 2>&1 || true
+    fi
+    native_verdict=$(tail -n 1 "$native_report" 2>/dev/null || true)
+fi
 
 runner() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
     r_out=$1
@@ -60,8 +87,10 @@ runner() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
         src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c \
         $m/replay_run.c $m/m68k.c -o "$r_out" -Itests/parity
 }
-runner "$out/sor2_parity" none none -O1 -g -fsanitize=address,undefined \
-    -fno-sanitize-recover=undefined
+if [ "$replays" = 1 ]; then
+    runner "$out/sor2_parity" none none -O1 -g -fsanitize=address,undefined \
+        -fno-sanitize-recover=undefined
+fi
 
 capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
     entry=$1 first=$2 every=$3 max=$4 script=$5 file=$6
@@ -107,12 +136,21 @@ mutant_run() { # CAPS [options]
     (ulimit -t 120; "$out/mutant" "$rom" "$core" "$@") > /dev/null 2>&1
 }
 
-entries=${ENTRIES:-$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u)}
 ok=1
 for e in $entries; do
     if [ ! -f "tests/parity/sor2/$e.c" ]; then
         printf '%s FAIL: no spec tests/parity/sor2/%s.c\n' "$e" "$e" >> "$report"
         ok=0
+        continue
+    fi
+    if whole_game "$e"; then
+        if [ "$native_verdict" = "native run: PASS" ]; then
+            printf '%s plain pass: the whole-game native run passes (%s)\n' "$e" "$native_report" >> "$report"
+        else
+            printf '%s FAIL: the whole-game native run does not pass ("%s" in %s)\n' "$e" \
+                "$native_verdict" "$native_report" >> "$report"
+            ok=0
+        fi
         continue
     fi
     caps="$out/$e.caps"

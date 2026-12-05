@@ -11,8 +11,15 @@
 #    the mid-game join script (tests/parity/scripts/sor2_p2_join.txt) for
 #    the first tick of each instruction, so the slice holds the join; and
 #    both again for their indirect jump targets (tools/decomp/pc_targets.c).
-# 3. tests/parity/sor2_parity.sh: host parity of every routine lifted into
-#    src/sor2/game/, with its mutants as the failure case.
+# 3. tests/parity/sor2_native_run.sh: the host whole-game native run (the
+#    reset, the main loop and every lifted routine against the lag-free
+#    reference, tick by tick, on the route and the join script, with its
+#    failure cases); then tests/parity/sor2_parity.sh: host parity of every
+#    routine lifted into src/sor2/game/, with its mutants as the failure
+#    case (the reset and the main loop take the native run's result). The
+#    native run also writes native/join-2161.wram, its work RAM at the join
+#    tick: Host-tier evidence that can be given as CANDIDATE by hand, never
+#    taken as one here (a candidate is a Saturn run's).
 # 4. tools/decomp/sor2_m22b.py gate: the slice's scope, where Stage 1's
 #    per-tick work is, player 2's object at the join tick against the
 #    reference (and the failure case: a reader of port 1 only), and each
@@ -101,8 +108,11 @@ if [ "${SCOPE_ONLY:-0}" = 1 ]; then
     "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b queue "$out" "$out/lift_queue.tsv"
     exit 0
 fi
-# Parity of every lifted routine (its report feeds the parity clause).
-ROM="$rom" tests/parity/sor2_parity.sh "$out/parity" > "$out/parity.out" 2>&1 || true
+# The whole-game native run, then parity of every lifted routine (both
+# reports feed the parity clause).
+ROM="$rom" tests/parity/sor2_native_run.sh "$out/native" > "$out/native.out" 2>&1 || true
+ROM="$rom" NATIVE_RUN="$out/native/native_run.txt" tests/parity/sor2_parity.sh "$out/parity" \
+    > "$out/parity.out" 2>&1 || true
 "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b gate "$out" "$out" "$out/m22b.json" \
     --rom "$rom" ${CANDIDATE:+--candidate "$CANDIDATE"} --parity "$out/parity/parity.txt" \
-    --command "tools/decomp/sor2_m22b.sh $1"
+    --native-run "$out/native/native_run.txt" --command "tools/decomp/sor2_m22b.sh $1"

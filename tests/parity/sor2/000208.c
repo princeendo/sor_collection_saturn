@@ -1,6 +1,7 @@
 /*
- * $000208 sor2_reset: no replay can check it, and the suite reports FAIL
- * for it ("no calls captured").
+ * $000208 sor2_reset: no replay can check it, so its result is the host
+ * whole-game native run's (@whole-game: tests/parity/sor2_native_run.sh,
+ * which tests/parity/sor2_parity.sh runs once for every such entry).
  *
  *  - It runs once, at power on, before the capture tool's first frame.
  *  - Its A7 is 0 (the reset vector's stack pointer), which the reference
@@ -16,11 +17,12 @@
  *    differ there.
  *  - It never returns: it ends in the main loop.
  *
+ * The native run starts at sor2_reset() and compares work RAM and the VDP
+ * with the lag-free reference at every frame wait from the first (tick 0).
  * The routines it calls have their own specs ($0015F4, $00164C, $001998)
  * or are boundaries ($04000C, tests/parity/sor2_boundary.c).
  *
- * @every 1
- * @device-reads
+ * @whole-game
  */
 #include "sor2_parity_entry.h"
 

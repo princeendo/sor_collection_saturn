@@ -21,8 +21,14 @@
  *             not the one the lifted pass gives (docs/known_unknowns.md)
  * NR_BREAK=PC[,PC...] [NR_BREAK_FRAME=F] and NR_WATCH=OFFSET show the
  * reference's registers at a PC and the instructions that change a work RAM
- * byte. Prints a summary line; exit 0 only when no byte differed on any
- * tick (tests/parity/sor2_native_run.sh runs the gate's set).
+ * byte. NR_VINT=FIRST,LAST lists the reference's VBlank handler entries and
+ * interrupt mask changes in those frames; NR_GFX=1 each stage graphics DMA
+ * the handler starts ($0006D4); NR_NO_MIRROR=1 runs the native logic on
+ * the reference's lag frames too; NR_DRIFT=1 goes on after a differing
+ * tick without taking the reference's bytes (all bisecting only: a run
+ * with any of the last two set cannot pass). Prints a summary line; exit 0
+ * only when no byte differed on any tick (tests/parity/sor2_native_run.sh
+ * runs the gate's set).
  *
  * The native side, with no 68000 code but the sound driver:
  *   - sor2_reset() on a host fiber (sor_fiber_host.c); the main loop never
@@ -45,7 +51,10 @@
  *     are put back after each call, its writes to sound hardware dropped,
  *     and its device reads get the reference driver's answers (drv_read).
  *   - A frame whose VBlank handler the reference ran past the next frame's
- *     start is a lag frame there; the native side mirrors it (counted).
+ *     start is a lag frame there; the native side mirrors it (counted, each
+ *     listed). Every one seen is the handler's stage graphics DMA ($0006D4,
+ *     $FFFC54 bit 0) with the display on and 5200 words or more: the 68000
+ *     waits on the DMA past the frame's end (docs/discoveries.md).
  *   - --hold-life: md_sor2_hold_life on g_wram after each tick's logic, as
  *     run_mdrt applies it after each frame's step.
  *
@@ -172,6 +181,45 @@ void mdrt_trace_insn(const m68k_t *cpu) {
                    s_ref->wram[(at + 2u) & 0xFFFFu], s_ref->wram[(at + 3u) & 0xFFFFu]);
         }
         printf("\n");
+    }
+    /* NR_VINT=FIRST,LAST: in those frames, each VBlank handler entry and
+     * exit and each change of the interrupt mask, with the frame clock. */
+    static long vint_first = -2, vint_last = -1;
+    static unsigned last_mask = 0xFFu;
+    if (vint_first == -2) {
+        vint_first = -1;
+        const char *p = getenv("NR_VINT");
+        if (p != NULL) {
+            char *end;
+            vint_first = strtol(p, &end, 10);
+            vint_last = *end == ',' ? strtol(end + 1, NULL, 10) : vint_first;
+        }
+    }
+    const long vf = (long)s_ref->frame_count + 1;
+    static int gfx_census = -1;
+    if (gfx_census < 0) gfx_census = getenv("NR_GFX") != NULL;
+    if (gfx_census && s_ref_insn_pc == 0x0006D4u) {
+        const uint8_t *w = s_ref->wram;
+        printf("gfx frame %ld mclk %lld: length regs %02X%02X%02X%02X (%u words) command %02X%02X%02X%02X mode2 %02X\n",
+               vf, (long long)md_system_frame_mclk(s_ref), w[0xFC5A], w[0xFC5B], w[0xFC5C], w[0xFC5D],
+               (unsigned)(w[0xFC5B] << 8 | w[0xFC5D]), w[0xFC56], w[0xFC57], w[0xFC58], w[0xFC59],
+               s_ref->vdp.reg[1]);
+    }
+    if (vint_first >= 0 && vf >= vint_first && vf <= vint_last) {
+        const unsigned mask = (cpu->sr >> 8) & 7u;
+        const long long clk = (long long)md_system_frame_mclk(s_ref);
+        if (mask != last_mask) {
+            printf("vint frame %ld mclk %lld: mask %u -> %u at pc %06X (prev pc %06X) FC10=%02X FC4B=%02X\n", vf, clk,
+                   last_mask, mask, (unsigned)s_ref_insn_pc, (unsigned)last_pc, s_ref->wram[0xFC10],
+                   s_ref->wram[0xFC4B]);
+            last_mask = mask;
+        }
+        if (s_ref_insn_pc == 0x00049Au) {
+            printf("vint frame %ld mclk %lld: handler entry, return to %02X%02X%02X%02X FC10=%02X FC4B=%02X\n", vf, clk,
+                   s_ref->wram[(cpu->a[7] + 2u) & 0xFFFFu], s_ref->wram[(cpu->a[7] + 3u) & 0xFFFFu],
+                   s_ref->wram[(cpu->a[7] + 4u) & 0xFFFFu], s_ref->wram[(cpu->a[7] + 5u) & 0xFFFFu],
+                   s_ref->wram[0xFC10], s_ref->wram[0xFC4B]);
+        }
     }
     /* The D3 census (docs/known_unknowns.md): the lifted enemy pass gives
      * each handler the D3.B it was entered with, or the one $00EDDC left
@@ -428,13 +476,14 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         sor2_vblank_interrupt();
         s_vblanks++;
     }
-    if (sys->wram[0xFC10u] == 0u) {
+    if (sys->wram[0xFC10u] == 0u && getenv("NR_NO_MIRROR") == NULL) {
         /* The reference's VBlank handler ran past the next frame's start:
          * it has just returned to the poll, whose flag it cleared, and the
          * logic has not run since. The reference lags a frame here; the
          * native side, which has no timing, mirrors it by not running its
          * logic for this tick. */
         if (s_lag_ticks++ == 0u) s_first_lag = tick;
+        printf("tick %lu: a reference lag frame, mirrored\n", tick);
     } else if (!sor_fiber_resume(&s_fiber)) {
         printf("tick %lu: the native logic returned\n", tick);
         return false;
@@ -482,6 +531,10 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
             memcpy(s_shadow.cram, sys->vdp.cram, sizeof s_shadow.cram);
             memcpy(s_shadow.vsram, sys->vdp.vsram, sizeof s_shadow.vsram);
             memcpy(s_shadow.reg, sys->vdp.reg, sizeof s_shadow.reg);
+            ok = true;
+        } else if (getenv("NR_DRIFT") != NULL) {
+            /* Bisecting only: let both sides drift apart and go on. */
+            s_resynced++;
             ok = true;
         }
     }

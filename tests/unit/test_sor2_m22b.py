@@ -105,11 +105,45 @@ def test_parity_clause_reads_the_report(tmp_path: Path) -> None:
     assert sor2_m22b.parity_clause({0x020D0E}, None)["pass"] is False
     report = tmp_path / "parity.txt"
     report.write_text("020D0E plain pass: ...\n020D0E mutant [x] rejected\nparity: PASS\n")
-    assert sor2_m22b.parity_clause({0x020D0E}, report)["pass"] is True
-    missing = sor2_m22b.parity_clause({0x020D0E, 0x021F6A}, report)
+    native = tmp_path / "native_run.txt"
+    native.write_text("route pass: ...\nnative run: PASS\n")
+    assert sor2_m22b.parity_clause({0x020D0E}, report, native)["pass"] is True
+    # The whole-game native run must pass too.
+    assert sor2_m22b.parity_clause({0x020D0E}, report)["pass"] is False
+    native.write_text("route FAIL: ...\nnative run: FAIL\n")
+    assert sor2_m22b.parity_clause({0x020D0E}, report, native)["pass"] is False
+    native.write_text("native run: PASS\n")
+    missing = sor2_m22b.parity_clause({0x020D0E, 0x021F6A}, report, native)
     assert missing["pass"] is False and missing["missing"] == ["$021F6A"]
     report.write_text("020D0E plain pass: ...\nparity: FAIL\n")
-    assert sor2_m22b.parity_clause({0x020D0E}, report)["pass"] is False
+    assert sor2_m22b.parity_clause({0x020D0E}, report, native)["pass"] is False
+
+
+@pytest.mark.parametrize("verdict, status", [("native run: PASS", 0), ("native run: FAIL", 1)])
+def test_parity_takes_whole_game_entries_from_the_native_run(tmp_path: Path, verdict: str,
+                                                              status: int) -> None:
+    """sor2_parity.sh: the @whole-game specs ($000208, $00046A) pass or fail
+    with the native run's report; nothing is captured or built for them."""
+    import os
+    import subprocess
+
+    repo = Path(__file__).resolve().parents[2]
+    for entry in ("000208", "00046A"):
+        assert " * @whole-game\n" in (repo / "tests" / "parity" / "sor2" / f"{entry}.c").read_text()
+    native = tmp_path / "native_run.txt"
+    native.write_text(f"route ...\n{verdict}\n")
+    env = dict(os.environ, ENTRIES="000208 00046A", NATIVE_RUN=str(native), ROM=str(tmp_path / "no-rom"))
+    r = subprocess.run(["sh", str(repo / "tests" / "parity" / "sor2_parity.sh"), str(tmp_path / "out")],
+                       env=env, capture_output=True, text=True, check=False)
+    assert r.returncode == status, r.stdout + r.stderr
+    lines = (tmp_path / "out" / "parity.txt").read_text().splitlines()
+    if status == 0:
+        assert lines == [f"{e} plain pass: the whole-game native run passes ({native})" for e in ("000208", "00046A")] \
+            + ["parity: PASS"]
+    else:
+        assert [line.split(":")[0] for line in lines] == ["000208 FAIL", "00046A FAIL", "parity"]
+        assert lines[-1] == "parity: FAIL"
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["parity.txt"]
 
 
 def test_lift_queue_puts_callees_first_and_hot_work_early() -> None:

@@ -83,7 +83,7 @@ if run route "$out/sor2_native_run" research/m2.2a-routes/2p-ab-brawl.txt --hold
 else
     ok=0
     printf 'route FAIL: %s\n' "$(summary route)" >> "$report"
-    grep -m 12 -E '^tick |^  tick ' "$out/route.out" | sed 's/^/route   /' >> "$report" || true
+    grep -E '^tick |^  tick ' "$out/route.out" | grep -v 'lag frame, mirrored' | head -n 12 | sed 's/^/route   /' >> "$report" || true
 fi
 rm -f "$out/join-2161.wram"
 if run join "$out/sor2_native_run" tests/parity/scripts/sor2_p2_join.txt --wram-at 2161 "$out/join-2161.wram"; then
@@ -91,7 +91,7 @@ if run join "$out/sor2_native_run" tests/parity/scripts/sor2_p2_join.txt --wram-
 else
     ok=0
     printf 'join FAIL: %s\n' "$(summary join)" >> "$report"
-    grep -m 12 -E '^tick |^  tick ' "$out/join.out" | sed 's/^/join   /' >> "$report" || true
+    grep -E '^tick |^  tick ' "$out/join.out" | grep -v 'lag frame, mirrored' | head -n 12 | sed 's/^/join   /' >> "$report" || true
 fi
 
 # Failure case 1: player 2 idle on the native side only.

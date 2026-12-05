@@ -16,13 +16,17 @@ Commands (run by ``tools/decomp/sor2_m22b.sh``):
                                            64 KiB work RAM; without one, the
                                            failure case only
     sor2_m22b.py gate RUN_DIR WORK OUT.json [--candidate WRAM] [--parity FILE]
-                                           [--command C]
+                                           [--native-run FILE] [--command C]
     sor2_m22b.py queue RUN_DIR OUT.tsv     the slice's entries not yet lifted,
                                            callees first (``lift_queue``)
 
 ``--parity`` is ``tests/parity/sor2_parity.sh``'s report: the parity clause
 passes when it ends "parity: PASS" and has a passing "plain" line for every
-entry tagged ``@routine`` in ``src/sor2/game/``.
+entry tagged ``@routine`` in ``src/sor2/game/``, and ``--native-run``
+(``tests/parity/sor2_native_run.sh``'s report: the reset, the main loop and
+every lifted routine run together against the reference tick by tick) ends
+"native run: PASS". The reset and the main loop (``@whole-game`` specs) take
+their "plain" line from that run.
 
 ``scope`` reads, from RUN_DIR: ``sor2_manifest.json`` (``callgraph.py``),
 ``2p.first`` and ``2p.ctx`` (``run_mdrt --pc-first`` and ``--frame-extra``
@@ -500,8 +504,10 @@ def queue(run_dir: Path) -> list[dict]:
     return lift_queue(edges, per_tick, lifted_entries() | inner_entries(routines, run_dispatch(run_dir, routines)), seeds)
 
 
-def parity_clause(lifted: set[int], report: Path | None) -> dict:
-    """The parity clause from tests/parity/sor2_parity.sh's report."""
+def parity_clause(lifted: set[int], report: Path | None, native_report: Path | None = None) -> dict:
+    """The parity clause from tests/parity/sor2_parity.sh's report and the
+    whole-game native run's (tests/parity/sor2_native_run.sh), which must
+    end "native run: PASS"."""
     if not lifted:
         return {"pass": None, "lifted_entries": 0}
     if report is None or not report.exists():
@@ -510,15 +516,20 @@ def parity_clause(lifted: set[int], report: Path | None) -> dict:
     passing = {int(m.group(1), 16) for line in lines
                if (m := re.match(r"([0-9A-Fa-f]{6}) plain pass:", line))}
     missing = sorted(lifted - passing)
-    ok = bool(lines) and lines[-1] == "parity: PASS" and not missing
-    out: dict = {"pass": ok, "lifted_entries": len(lifted), "report": lines}
+    native = (native_report.read_text().splitlines()
+              if native_report is not None and native_report.exists() else [])
+    native_ok = bool(native) and native[-1] == "native run: PASS"
+    ok = bool(lines) and lines[-1] == "parity: PASS" and not missing and native_ok
+    out: dict = {"pass": ok, "lifted_entries": len(lifted), "report": lines, "native_run": native}
     if missing:
         out["missing"] = [f"${e:06X}" for e in missing]
+    if not native_ok:
+        out["why"] = "the whole-game native run does not pass" if native else "no native run report"
     return out
 
 
 def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: str,
-         parity_report: Path | None = None) -> dict:
+         parity_report: Path | None = None, native_report: Path | None = None) -> dict:
     sc = scope(run_dir)
     join = p2_join(work, rom, candidate)
     lifted = lifted_entries()
@@ -540,7 +551,7 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
                          "dispatch_targets_kept": len(all_entries & dispatched),
                          "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE})},
         "stage1_2p_60fps_stock_2mib": {"pass": None, "why": "no SOR2.BIN slice candidate exists"},
-        "parity_every_lifted_routine": parity_clause(lifted, parity_report),
+        "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report),
         "frame_timeline_measured": {"pass": None, "why": "needs the slice's renderer on sat_video.c"},
         "p2_object_agrees_at_join_tick": {"pass": join["candidate_agrees"],
                                           "check_sound": join["check_sound"],
@@ -567,6 +578,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--candidate", type=Path)
     g.add_argument("--rom", type=Path, default=ROM)
     g.add_argument("--parity", type=Path)
+    g.add_argument("--native-run", type=Path)
     g.add_argument("--command", default="")
     q = sub.add_parser("queue")
     q.add_argument("run_dir", type=Path)
@@ -590,7 +602,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         json.dump(r, sys.stdout, indent=1)
         print()
         return 0 if r["check_sound"] and r["failure_case_rejected"] and r["candidate_agrees"] else 1
-    report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command, args.parity)
+    report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command, args.parity,
+                  args.native_run)
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     sc, hot = report["scope"]["slice"], report["scope"]["stage1_work"]
     print(f"slice: {sc['entries']} entries ({sc['game_entries']} game, "
