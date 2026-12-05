@@ -119,6 +119,16 @@ void sor2_draw_panel(uint32_t self, uint32_t tiles) {
     sor2_vdp_ctrl32(face_cmd + 0x00800000u);
     sor2_vdp_data(face++);
     sor2_vdp_data(face);
+    sor2_draw_bar(self, tiles);
+}
+
+/*
+ * The health bar of `self` (A2), the code at $001D3E that $001CE8 falls
+ * into and $0077D4 jumps to (not an entry of its own): at +$74 +
+ * $007E0000, +$90 + 1 cells for the health +$A8 as $001CE8 describes,
+ * the end cap, and the cells of $0780 past the bar.
+ */
+void sor2_draw_bar(uint32_t self, uint32_t tiles) {
     const uint16_t palette = (uint16_t)(sor2_r16(FONT_BASE) & PALETTE_BITS);
     const uint16_t full = (uint16_t)((uint16_t)(tiles >> 16) | palette);
     const uint16_t cap = (uint16_t)((uint16_t)tiles | palette);

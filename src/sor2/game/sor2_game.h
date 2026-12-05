@@ -454,4 +454,22 @@ void sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd);
 /* $00385C: scroll the camera up and left after the players; draw what comes into view. */
 void sor2_scroll_camera(void);
 
+/* $001D3E: the health bar part of $001CE8 (no entry of its own; $0077D4 jumps to it). */
+void sor2_draw_bar(uint32_t self, uint32_t tiles);
+/* $0077D4: a player's shown life a step toward its life; returns the D3.B it leaves. */
+uint8_t sor2_life_step(uint32_t self, uint8_t d3);
+/* $001DCC, $001DAE: a player's view of the enemy it fights (VDP command D1, face tile D2.W); both players'. */
+void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile);
+void sor2_enemy_bars(void);
+/* $010FC8: place `obj` (A0) at the shadow of `self` (A2), offset by D0, D1, facing as self. */
+void sor2_place_at_shadow(uint32_t obj, uint32_t self, uint32_t dx, uint32_t dy);
+/* $011004: `obj`'s animation `anim`, facing as `self`; returns it with bit 0 clear (D0.W). */
+uint16_t sor2_anim_with_facing(uint32_t obj, uint32_t self, uint16_t anim);
+/* $010C28: an item on the ground: off screen it leaves play; hit, it is knocked off. */
+void sor2_item_on_ground(uint32_t self);
+/* $004FB2: an enemy's attack against the players (d3: the caller's D3.B, for $0048E6). */
+void sor2_enemy_hit_test(uint32_t self, uint8_t d3);
+/* $0076EE: the floor that pushes objects on stage $0C, sections 0-2. */
+void sor2_floor_push(void);
+
 #endif
