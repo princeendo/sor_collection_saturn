@@ -388,4 +388,14 @@ void sor2_clear_screen(void);
 /* $001C40: the HUD tile base and the font's DMA to VRAM $F000. */
 void sor2_load_font(void);
 
+/* $0017D0: a map of tile words at cmd; returns the end of the words. */
+uint32_t sor2_draw_tile_map(uint32_t src, uint32_t cmd, uint16_t cols, uint16_t rows);
+/* $001AF2: a string record: its VDP write command, then the text. */
+void sor2_draw_text_at(uint32_t rec);
+/* $001824, $001884: fade count + 1 colours at src in (level 7 to 0) or out (0 to 7), delay + 1 frames a step. */
+void sor2_fade_in(uint32_t src, uint16_t offset, uint16_t count, uint16_t delay);
+void sor2_fade_out(uint32_t src, uint16_t offset, uint16_t count, uint16_t delay);
+/* $003252: a layer's X scroll from $FFFC11's base and half the stage's. */
+void sor2_layer_scroll_half(void);
+
 #endif
