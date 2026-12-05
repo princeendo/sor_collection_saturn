@@ -533,5 +533,11 @@ bool sor2_end_health(void);
  * dispatcher's D6.W, D7.W, A6 for $008812); $008506 after sound request 1. */
 void sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6);
 void sor2_end_fade_sound(uint16_t d6, uint16_t d7, uint32_t a6);
+/* $006A0C: one player's turn on the select screen (other: A3, pressed: D7.B). */
+void sor2_select_turn(uint32_t self, uint32_t other, uint8_t pressed);
+/* $0070EA: a character's five stat bars (kind: D0.W, glyphs: A2, cmd: D5). */
+void sor2_draw_stat_bars(uint16_t kind, uint32_t glyphs, uint32_t cmd);
+/* $007334: mark a select record's character at $FFFC50 when chosen. */
+void sor2_select_mark(uint32_t rec);
 
 #endif
