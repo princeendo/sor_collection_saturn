@@ -9,6 +9,12 @@ enum {
     ROW_STEP = 0x00800000u, /* one plane row ($80 bytes) in a VDP write command */
 };
 
+/* sor2_game.h's default: one sor2_vdp_data call a word (the host's
+ * boundary logs each); the Saturn build's sor2_sat_io.c replaces it. */
+__attribute__((weak)) void sor2_vdp_data_words(const uint8_t *be, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) sor2_vdp_data(sor2_be16(be + 2u * i));
+}
+
 /*
  * @routine $0017D0
  *
@@ -16,16 +22,25 @@ enum {
  * words (D7.W) from `src` (A6): each row from the VDP write command `cmd`
  * (D5) on, one row ($00800000) further each time. Returns the end of the
  * words (A6), which a caller may go on from; its callers ($005946,
- * $0089F6 and others) read no other register it leaves.
+ * $0089F6 and others) read no other register it leaves. A row in work RAM
+ * goes out as one sor2_vdp_data_words call (the same words in order).
  */
 uint32_t sor2_draw_tile_map(uint32_t src, uint32_t cmd, uint16_t cols, uint16_t rows) {
+    const uint32_t n = (uint32_t)cols + 1u;
     do {
         sor2_vdp_ctrl32(cmd);
-        uint16_t c = cols;
-        do {
-            sor2_vdp_data(sor2_be16(sor2_data(src, 2u)));
-            src += 2u;
-        } while (c-- != 0u);
+        const uint32_t a = src & 0x00FFFFFFu;
+        if (a >= 0xFF0000u && (a & 0xFFFFu) + 2u * n <= 0x10000u) {
+            /* A row in work RAM: the same words, in one call. */
+            sor2_vdp_data_words(sor2_data(src, 2u * n), n);
+            src += 2u * n;
+        } else {
+            uint16_t c = cols;
+            do {
+                sor2_vdp_data(sor2_be16(sor2_data(src, 2u)));
+                src += 2u;
+            } while (c-- != 0u);
+        }
         cmd += ROW_STEP;
     } while (rows-- != 0u);
     return src;

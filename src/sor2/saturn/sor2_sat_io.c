@@ -268,4 +268,11 @@ void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
     }
     sor2_sat_io_write(addr, value, size);
 }
+
+/* The data port words of a stretch (sor2_game.h): counted, then to the
+ * decoder a stretch at a time. */
+void sor2_vdp_data_words(const uint8_t *be, uint32_t n) {
+    s_stats.vdp_writes += n;
+    sor2_vdp_port_data_words(be, n);
+}
 #endif

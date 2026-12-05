@@ -13,13 +13,14 @@
 #     drives it (runs on, data port words through sor2_vdp_port_data).
 # Expected: no differing byte on any frame.
 #
-# Failure case: each deliberate decoder error (SOR2_VDP_PORT_MUTANT 1-5,
+# Failure case: each deliberate decoder error (SOR2_VDP_PORT_MUTANT 1-6,
 # listed in sor2_vdp_port.c) must be detected by the two runs (reported
 # with the port state compared, and by memory alone, PORT_CHECK_MEMORY_ONLY)
 # or by the synthetic unit test, tests/c/test_sor2_vdp_port.c, which also
 # runs unmutated first. The routes never use a DMA length of 0, a source
 # crossing its 128 KiB window or a data word to an odd VRAM address; the
-# unit test covers those.
+# unit test covers those, and stretches of data words
+# (sor2_vdp_port_data_words, which the runs here do not call).
 #
 # Usage: tools/host_ref/mdrt/vdp_port_check.sh OUT_DIR
 #   ROM  default local/inputs/streets-of-rage-2-usa.md
@@ -100,7 +101,7 @@ done
 unset PORT_CHECK_RUNS
 printf 'decoder unit: '
 unit "$out/unit" || fail=1
-for n in 1 2 3 4 5; do
+for n in 1 2 3 4 5 6; do
     build "$out/run_mdrt_mutant$n" -DSOR2_VDP_PORT_MUTANT=$n
     build_unit "$out/unit_mutant$n" -DSOR2_VDP_PORT_MUTANT=$n
     by=''

@@ -5,7 +5,8 @@
  * the shadow sink, tools/host_ref/mdrt/vdp_port_shadow.h) must leave the
  * same VRAM, CRAM, VSRAM, registers and port state. Directed cases for what
  * SoR2's routes never do (DMA length 0, a source crossing its 128 KiB
- * window, data words to odd VRAM addresses, copies), then random writes.
+ * window, data words to odd VRAM addresses, copies), then random writes,
+ * among them stretches of data words (sor2_vdp_port_data_words).
  * Also the area classification with SoR2's registers.
  */
 #include <stdio.h>
@@ -79,6 +80,13 @@ static void both(uint32_t addr, uint32_t v, uint8_t size) {
         ref_word(addr + 2u, (uint16_t)v);
     }
     sor2_vdp_port_write(addr, v, size);
+}
+
+/* `n` data port words, big-endian at `be`, to the reference one at a time
+ * and to the decoder as one stretch (sor2_vdp_port_data_words). */
+static void data_words(const uint8_t *be, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) ref_word(0xC00000u, (uint16_t)(be[2u * i] << 8 | be[2u * i + 1u]));
+    sor2_vdp_port_data_words(be, n);
 }
 
 static void ctrl(uint16_t v) { both(0xC00004u, v, 2u); }
@@ -304,6 +312,16 @@ static void random_writes(void) {
             case 8u:
                 both(0xC00000u, next() | next() << 24, 4u);
                 break;
+            case 9u: {
+                /* A stretch of words (a tile map row): to an address near the
+                 * end of VRAM now and then, so it wraps. */
+                uint8_t be[2u * 80u];
+                const uint32_t n = 1u + next() % 80u;
+                for (uint32_t i = 0; i < 2u * n; i++) be[i] = (uint8_t)(next() >> 4);
+                if ((next() & 3u) == 0u) ctrl32(command(0x01u, (uint16_t)(0xFF00u + (next() & 0xFFu))));
+                data_words(be, n);
+                break;
+            }
             default:
                 data((uint16_t)next());
                 break;

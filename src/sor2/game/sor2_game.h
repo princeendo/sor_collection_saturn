@@ -174,6 +174,11 @@ void sor2_sound_driver(uint32_t entry);
  */
 void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size);
 static inline void sor2_vdp_data(uint16_t v) { sor2_dev_write(0xC00000u, v, 2u); }
+
+/* `n` words to the VDP data port, big-endian at `be`: n sor2_vdp_data
+ * calls, in order. A build may give a faster one (the Saturn's decoder
+ * takes a stretch at a time); the weak default here makes the calls. */
+void sor2_vdp_data_words(const uint8_t *be, uint32_t n);
 static inline void sor2_vdp_ctrl(uint16_t v) { sor2_dev_write(0xC00004u, v, 2u); }
 static inline void sor2_vdp_ctrl32(uint32_t v) { sor2_dev_write(0xC00004u, v, 4u); }
 

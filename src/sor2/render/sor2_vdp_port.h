@@ -100,6 +100,14 @@ void sor2_vdp_port_write(uint32_t addr, uint32_t value, uint8_t size);
 void sor2_vdp_port_data(uint16_t val);
 
 /*
+ * `n` words to the data port, big-endian at `be`: sor2_vdp_port_data on
+ * each in turn, except that the words that go on with the current VRAM run
+ * at an increment of 2 are copied into it a stretch at a time (M2.2b: a
+ * whole-plane redraw's words cost about 170 cycles each one by one).
+ */
+void sor2_vdp_port_data_words(const uint8_t *be, uint32_t n);
+
+/*
  * Runs on: VRAM words stored at consecutive addresses (data port words, and
  * a 68000 DMA's word-by-word stores) reach vram() as one event of up to 128
  * bytes, sent before any other event or at sor2_vdp_port_flush, so the sink

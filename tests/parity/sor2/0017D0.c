@@ -10,6 +10,12 @@
  * @mutant s/} while (rows-- != 0u);/} while (--rows != 0u);/
  * @mutant s/src += 2u;/src += 4u;/
  * @mutant s/    return src;/    return src + 1u;/
+ * @mutant s/const uint32_t n = (uint32_t)cols + 1u;/const uint32_t n = (uint32_t)cols;/
+ * @mutant s/src += 2u \* n;/src += 2u * n + 2u;/
+ *
+ * The mutants of the word loop (c--, src += 2u) reach only rows read from
+ * outside work RAM; the last two, the work RAM rows' one call
+ * (sor2_vdp_data_words).
  */
 #include "sor2_parity_entry.h"
 

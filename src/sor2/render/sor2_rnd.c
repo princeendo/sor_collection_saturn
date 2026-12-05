@@ -61,6 +61,9 @@ enum { PA = 0, PB, PW, PLANES };
 
 /* --- state --------------------------------------------------------------- */
 
+/* A 16-bit view of byte arrays (s_vram, the decoder's run). */
+typedef uint16_t __attribute__((may_alias)) rnd_word_t;
+
 static uint8_t s_vram[0x10000] __attribute__((aligned(4))); /* the Genesis VRAM */
 static uint8_t s_reg[24];
 static uint16_t s_md_cram[64];
@@ -303,30 +306,46 @@ static unsigned ranges_met(uint32_t a, uint32_t end) {
     return m;
 }
 
+/* Cells `m` (bits) of pend word `w` marked in both copies; the counts of
+ * newly marked cells added to *n0 and *n1. */
+static inline void mark_word(uint32_t *p0, uint32_t *p1, uint32_t w, uint32_t m, uint32_t *n0, uint32_t *n1) {
+    *n0 += (uint32_t)__builtin_popcount(m & ~p0[w]);
+    *n1 += (uint32_t)__builtin_popcount(m & ~p1[w]);
+    p0[w] |= m;
+    p1[w] |= m;
+}
+
 /* store_tables' loop for words that only one plane's table holds: each
- * changed word marks its cell in both copies (mark_cell), the counts
- * added once. */
+ * changed word marks its cell in both copies (mark_cell), gathered a pend
+ * word at a time (a run's cells are consecutive). Word loads and stores
+ * when `src` is even (s_vram is aligned and `a` even). */
 static void store_plane(unsigned plane, uint32_t base, uint32_t a, const uint8_t *src, uint32_t n) {
     uint32_t *const p0 = s_pend[plane][0];
     uint32_t *const p1 = s_pend[plane][1];
     uint32_t n0 = 0u, n1 = 0u;
+    uint32_t w = 0u, m = 0u;
+    const bool words = ((uintptr_t)src & 1u) == 0u;
     for (const uint32_t end = a + n; a < end; a += 2u, src += 2u) {
-        uint8_t *const d = &s_vram[a];
-        if (d[0] == src[0] && d[1] == src[1]) continue;
-        d[0] = src[0];
-        d[1] = src[1];
+        if (words) {
+            rnd_word_t *const d = (rnd_word_t *)(void *)&s_vram[a];
+            const uint16_t v = *(const rnd_word_t *)(const void *)src;
+            if (*d == v) continue;
+            *d = v;
+        } else {
+            uint8_t *const d = &s_vram[a];
+            if (d[0] == src[0] && d[1] == src[1]) continue;
+            d[0] = src[0];
+            d[1] = src[1];
+        }
         const uint32_t cell = (a - base) >> 1;
-        const uint32_t w = cell >> 5;
-        const uint32_t bit = k_bit[cell & 31u];
-        if ((p0[w] & bit) == 0u) {
-            p0[w] |= bit;
-            n0++;
+        if ((cell >> 5) != w) {
+            if (m != 0u) mark_word(p0, p1, w, m, &n0, &n1);
+            w = cell >> 5;
+            m = 0u;
         }
-        if ((p1[w] & bit) == 0u) {
-            p1[w] |= bit;
-            n1++;
-        }
+        m |= k_bit[cell & 31u];
     }
+    if (m != 0u) mark_word(p0, p1, w, m, &n0, &n1);
     s_pend_n[plane][0] += n0;
     s_pend_n[plane][1] += n1;
 }
@@ -432,6 +451,12 @@ static void ev_fill(void *ctx, uint16_t dest, uint8_t byte, uint32_t len, uint8_
     (void)ctx;
     if (inc == 1u && ((dest | len) & 1u) == 0u && (uint32_t)dest + len <= 0x10000u) {
         memset(&s_vram[dest], byte, len); /* the bytes (dest + i) ^ 1 are [dest, dest + len) */
+    } else if (inc == 1u && (dest & 1u) == 0u && (uint32_t)dest + len < 0x10000u) {
+        /* An odd length (SoR2 clears a plane with $FFF): [dest, dest +
+         * len - 1) as above, and the last byte, (dest + len - 1) ^ 1, is
+         * dest + len. */
+        memset(&s_vram[dest], byte, len - 1u);
+        s_vram[dest + len] = byte;
     } else {
         for (uint32_t i = 0; i < len; i++) s_vram[(uint16_t)(dest + i * inc) ^ 1u] = byte;
     }
@@ -645,7 +670,10 @@ static RND_COLD void setup_vdp1(void) {
     }
 }
 
+static void pnd_table(void);
+
 RND_COLD void sor2_rnd_reset(void) {
+    pnd_table();
     memset(s_vram, 0, sizeof s_vram);
     memset(s_reg, 0, sizeof s_reg);
     memset(s_md_cram, 0, sizeof s_md_cram);
@@ -810,6 +838,15 @@ static inline uint32_t pnd_of(uint16_t e, uint32_t chars) {
            (chars + (e & 0x07FFu));
 }
 
+/* pnd_of by an entry's high byte: s_pnd_hi[e >> 8] + chars + (e & 0xFF)
+ * is pnd_of(e, chars) (chars + $7FF stays below $10000, so the sum does
+ * not reach the upper half). Filled by sor2_rnd_reset. */
+static uint32_t s_pnd_hi[256];
+
+static RND_COLD void pnd_table(void) {
+    for (uint32_t h = 0; h < 256u; h++) s_pnd_hi[h] = pnd_of((uint16_t)(h << 8), 0u);
+}
+
 /*
  * The rows of a 32-row plane A (PA) or B (PB) that the screen can show in
  * the page's lower half, as bits (bit j: the plane's row j at page row
@@ -874,49 +911,61 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
     }
 }
 
-/* Source row `cy` of a plane (`pw` cells at `base`) as a page row of 64
- * pattern names: 128-cell rows cut at 64, 32-cell rows repeated. */
-static void plane_row(uint32_t *row, uint32_t base, uint32_t chars, uint32_t pw, uint32_t cy) {
+/*
+ * Source row `cy` of a plane (`pw` cells at `base`) into page row `y`, and
+ * page row y + 32 too when `dup`: the pattern names put_cell writes for
+ * those cells, every `pw` cells across (128-cell rows cut at 64). Two
+ * entries a long load (a row starts on a long: plane bases are 2 KiB
+ * multiples, rows 64 bytes or more), each looked up by its high byte
+ * (s_pnd_hi) and written straight to the page.
+ */
+static void put_plane_row(volatile uint32_t *page, uint32_t y, bool dup, uint32_t base, uint32_t chars, uint32_t pw,
+                          uint32_t cy) {
+    volatile uint32_t *const d0 = page + (y << 6);
+    volatile uint32_t *const d1 = page + (((y + 32u) & 63u) << 6);
     const uint32_t n = pw < 64u ? pw : 64u;
-    const uint32_t src = base + cy * pw * 2u;
-    for (uint32_t cx = 0; cx < n; cx++) row[cx] = pnd_of(vram_word(src + cx * 2u), chars);
-    for (uint32_t cx = n; cx < 64u; cx++) row[cx] = row[cx - n];
-}
-
-static inline void put_row(volatile uint32_t *page, uint32_t y, const uint32_t *row) {
-    volatile uint32_t *const d = page + (y << 6);
-    for (uint32_t x = 0; x < 64u; x++) d[x] = row[x];
-    s_stats.map_cells += 64u;
-    s_stats.cost += 64u;
+    const uint32_t *s = (const uint32_t *)(const void *)&s_vram[(base + cy * pw * 2u) & 0xFFFCu];
+    for (uint32_t cx = 0; cx < n; cx += 2u) {
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+        const uint32_t two = *s++;
+#else
+        const uint32_t two = __builtin_bswap32(*s++);
+#endif
+        const uint32_t v0 = s_pnd_hi[two >> 24] + chars + ((two >> 16) & 0xFFu);
+        const uint32_t v1 = s_pnd_hi[(two >> 8) & 0xFFu] + chars + (two & 0xFFu);
+        for (uint32_t x = cx; x < 64u; x += n) {
+            d0[x] = v0;
+            d0[x + 1u] = v1;
+            if (dup) {
+                d1[x] = v0;
+                d1[x + 1u] = v1;
+            }
+        }
+    }
+    s_stats.map_cells += dup ? 128u : 64u;
+    s_stats.cost += dup ? 128u : 64u;
 }
 
 /*
  * A whole map copy, row by row: what put_cell writes for each of `rows`
  * source rows of `pw` cells at `base`, in the same places (each row at its
  * page row, and 32 rows down too for the rows in `dup`; every `pw` cells
- * across the page; 128-cell rows cut at 64), built once in a row buffer
- * and written as one run of 64 longs per page row.
+ * across the page; 128-cell rows cut at 64), as runs of 64 longs.
  */
 static __attribute__((noinline)) void rebuild_plane(volatile uint32_t *page, uint32_t base, uint32_t chars, uint32_t pw,
                                                     uint32_t rows, uint32_t dup) {
-    uint32_t row[64];
     for (uint32_t cy = 0; cy < rows && cy < 64u; cy++) {
-        plane_row(row, base, chars, pw, cy);
-        put_row(page, cy, row);
-        if (cy < 32u && (dup & k_bit[cy]) != 0u) put_row(page, cy + 32u, row);
+        put_plane_row(page, cy, cy < 32u && (dup & k_bit[cy]) != 0u, base, chars, pw, cy);
     }
 }
 
 /* The rows `rows` (bits) of plane A or B again 32 rows down in a copy. */
 static void put_dups(unsigned plane, unsigned copy, uint32_t rows) {
-    uint32_t row[64];
     volatile uint32_t *const page = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy));
     const uint32_t base = plane == PA ? s_rng[2].lo : s_rng[3].lo;
     const uint32_t chars = ((plane == PA ? B0_CHARS : B1_CHARS) & 0x7FFFFu) >> 5;
     for (uint32_t cy = 0; rows != 0u; cy++, rows >>= 1) {
-        if ((rows & 1u) == 0u) continue;
-        plane_row(row, base, chars, s_plane_w, cy);
-        put_row(page, cy + 32u, row);
+        if ((rows & 1u) != 0u) put_plane_row(page, cy + 32u, false, base, chars, s_plane_w, cy);
     }
 }
 

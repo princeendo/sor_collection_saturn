@@ -12,8 +12,12 @@
  *   3  a fill runs at its command word, before the data port word
  *   4  a 68000 DMA's source does not wrap in its 128 KiB window
  *   5  a data port word to an odd VRAM address is not byte-swapped
+ *   6  a stretch of data port words (sor2_vdp_port_data_words) goes on
+ *      with the run whatever register 15 says
  */
 #include "sor2_vdp_port.h"
+
+#include <string.h>
 
 #ifndef SOR2_VDP_PORT_MUTANT
 #define SOR2_VDP_PORT_MUTANT 0
@@ -40,7 +44,7 @@ static sor2_vdp_sink_t s_sink;
  */
 #define RUN_BYTES 128u
 static bool s_runs;
-static uint8_t s_run[RUN_BYTES];
+static uint8_t s_run[RUN_BYTES] __attribute__((aligned(4))); /* word loads in the sink (sor2_rnd's store_plane) */
 static uint32_t s_run_dest, s_run_len;
 
 static __attribute__((noinline)) void run_flush(void) {
@@ -375,6 +379,35 @@ void sor2_vdp_port_data(uint16_t val) {
     }
 #endif
     port_data_slow(val);
+}
+
+void sor2_vdp_port_data_words(const uint8_t *be, uint32_t n) {
+    while (n != 0u) {
+#if SOR2_VDP_PORT_MUTANT == 0 || SOR2_VDP_PORT_MUTANT == 6
+        /* sor2_vdp_port_data's short path for a stretch of words: each goes
+         * on with the run (an even address and an increment of 2, so the
+         * next one does too), up to the run's end and the address's wrap. */
+        const uint32_t len = s_run_len;
+        const uint16_t addr = s.addr;
+        if (!s.fill_pending && (s.code & 0x0Fu) == CODE_VRAM && s_runs && len != 0u && len != RUN_BYTES &&
+            (addr & 1u) == 0u && (SOR2_VDP_PORT_MUTANT == 6 || s.reg[15] == 2u) && (uint32_t)addr == s_run_dest + len) {
+            uint32_t k = (RUN_BYTES - len) >> 1;
+            if (k > n) k = n;
+            if (k > (0x10000u - addr) >> 1) k = (0x10000u - addr) >> 1;
+            memcpy(&s_run[len], be, 2u * k);
+            s_stats.data_writes += k;
+            s.pending = false;
+            s_run_len = len + 2u * k;
+            s.addr = (uint16_t)(addr + 2u * k);
+            be += 2u * k;
+            n -= k;
+            continue;
+        }
+#endif
+        sor2_vdp_port_data((uint16_t)((uint16_t)be[0] << 8 | be[1]));
+        be += 2u;
+        n--;
+    }
 }
 
 void sor2_vdp_port_set_runs(bool on) {
