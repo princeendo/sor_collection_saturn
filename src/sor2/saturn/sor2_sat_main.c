@@ -200,6 +200,7 @@ static bool s_tick_lost;                  /* the last handler lost the next fram
 static sor2_frame_rec_t s_ring[SOR2_FRAME_RING];
 static uint8_t s_load[SOR2_LOAD_FRAMES];
 static int8_t s_v1[SOR2_LOAD_FRAMES];
+static sor2_heavy_rec_t s_heavy[SOR2_HEAVY_LIST];
 sor2_probe_t g_sor2_probe;
 
 #ifdef SOR2_ROUTE
@@ -471,7 +472,7 @@ static void probe_init(void) {
     memset(p, 0, sizeof(*p));
     p->magic[0] = 0x53325052u; /* "S2PR" */
     p->magic[1] = 0x4F424531u; /* "OBE1" */
-    p->version = 5u;
+    p->version = 6u;
     p->stop_tick = SOR2_STOP_TICK;
     p->wram_addr = (uint32_t)g_wram;
     p->ring_addr = (uint32_t)s_ring;
@@ -482,6 +483,7 @@ static void probe_init(void) {
     p->self = (uint32_t)p;
     memset(s_v1, -128, sizeof(s_v1));
     p->v1_addr = (uint32_t)s_v1;
+    p->heavy_addr = (uint32_t)s_heavy;
 }
 
 /*
@@ -650,6 +652,11 @@ int main(void) {
         const uint16_t tp = frt();
 
         const uint32_t dec0 = io->vdp_ticks;
+        const uint32_t data0 = sor2_vdp_port_stats()->data_writes;
+        const uint32_t fill0 = sor2_vdp_port_stats()->fill, copy0 = sor2_vdp_port_stats()->copy;
+        const uint64_t dma0 = sor2_vdp_port_stats()->dma_bytes;
+        const uint32_t spin0 = sat_hw_smpc_mark()->spins;
+        const uint32_t ev0 = sor2_rnd_stats()->vram_events;
         s_extra_wait = false;
         /* The lost tick (D-107; AGENTS.md's exception, Colin's decision of
          * 2026-12-05): after a long display-on stage DMA in the last
@@ -741,6 +748,25 @@ int main(void) {
             s_t.late++;
         }
         vblanks = now;
+        if (frame >= SOR2_HEAVY_FROM &&
+            ((r->flags & (SOR2_FL_LATE | SOR2_FL_LOST)) != 0u || s_t.busy >= SOR2_HEAVY_TICKS ||
+             sat_video_stats()->commit_ticks >= SOR2_HEAVY_COMMIT)) {
+            if (g_sor2_probe.heavy < SOR2_HEAVY_LIST) {
+                sor2_heavy_rec_t *const hv = &s_heavy[g_sor2_probe.heavy];
+                hv->frame = frame;
+                hv->rec = *r;
+                hv->tiles = (uint16_t)sor2_rnd_stats()->tile_ticks;
+                hv->commit = (uint16_t)sat_video_stats()->commit_ticks;
+                hv->maps = (uint16_t)sor2_rnd_stats()->map_ticks;
+                hv->data = (uint16_t)(sor2_vdp_port_stats()->data_writes - data0);
+                hv->fills = (uint16_t)((sor2_vdp_port_stats()->fill - fill0) << 8 |
+                                       ((sor2_vdp_port_stats()->copy - copy0) & 0xFFu));
+                hv->dma = (uint16_t)((sor2_vdp_port_stats()->dma_bytes - dma0) >> 4);
+                hv->spin = (uint16_t)(sat_hw_smpc_mark()->spins - spin0);
+                hv->events = (uint16_t)(sor2_rnd_stats()->vram_events - ev0);
+            }
+            g_sor2_probe.heavy++;
+        }
 
         sor2_probe_t *const p = &g_sor2_probe;
         p->frames = frame;

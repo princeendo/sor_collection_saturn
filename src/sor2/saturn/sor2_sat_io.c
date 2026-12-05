@@ -257,5 +257,15 @@ void sor2_sat_io_write(uint32_t addr, uint32_t value, uint8_t size) {
 #ifndef SOR2_SAT_IO_NO_BOUNDARY
 uint32_t sor2_dev_read(uint32_t addr, uint8_t size) { return sor2_sat_io_read(addr, size); }
 
-void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) { sor2_sat_io_write(addr, value, size); }
+void sor2_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
+    if (size == 2u && (addr & 0xFFFFFFu) == 0xC00000u) {
+        /* The data port's own address (the lifted code's sor2_vdp_data):
+         * sor2_sat_io_write's VDP case, through the decoder's short path,
+         * counted but not timed (sor2_sat_io_set_clock). */
+        s_stats.vdp_writes++;
+        sor2_vdp_port_data((uint16_t)value);
+        return;
+    }
+    sor2_sat_io_write(addr, value, size);
+}
 #endif

@@ -34,7 +34,17 @@ commit_staged(void)
     for (uint32_t n = 0; n < s_queue_count; n++) {
         volatile uint16_t *dst = s_queue[n].dst;
         const uint16_t *src = s_queue[n].src;
-        for (uint32_t w = 0; w < s_queue[n].words; w++) {
+        const uint32_t words = s_queue[n].words;
+        if ((((uintptr_t)dst | (uintptr_t)src) & 3u) == 0u && (words & 1u) == 0u) {
+            /* Long writes: one SH-2 bus access for two words. */
+            volatile uint32_t *dl = (volatile uint32_t *)(volatile void *)dst;
+            const uint32_t *sl = (const uint32_t *)(const void *)src;
+            for (uint32_t w = 0; w < words / 2u; w++) {
+                dl[w] = sl[w];
+            }
+            continue;
+        }
+        for (uint32_t w = 0; w < words; w++) {
             dst[w] = src[w];
         }
     }

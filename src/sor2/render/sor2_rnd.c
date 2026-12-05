@@ -205,14 +205,46 @@ static inline void mark_cell(unsigned plane, uint32_t cell) {
     }
 }
 
-/* A changed word of the tables at `a` (even): whatever tables hold it. */
-static void mark_table_word(uint32_t a) {
-    if (a >= s_rng[0].lo && a < s_rng[0].hi) s_sat_dirty = true;
-    if (a >= s_rng[1].lo && a < s_rng[1].hi) s_hs_dirty = true;
-    if (a >= s_rng[2].lo && a < s_rng[2].hi) mark_cell(PA, (a - s_rng[2].lo) >> 1);
-    if (a >= s_rng[3].lo && a < s_rng[3].hi) mark_cell(PB, (a - s_rng[3].lo) >> 1);
+/* A changed word of the tables at `a` (even): whatever tables hold it.
+ * Returns whether any does. */
+static bool mark_table_word(uint32_t a) {
+    bool any = false;
+    if (a >= s_rng[0].lo && a < s_rng[0].hi) {
+        s_sat_dirty = true;
+        any = true;
+    }
+    if (a >= s_rng[1].lo && a < s_rng[1].hi) {
+        s_hs_dirty = true;
+        any = true;
+    }
+    if (a >= s_rng[2].lo && a < s_rng[2].hi) {
+        mark_cell(PA, (a - s_rng[2].lo) >> 1);
+        any = true;
+    }
+    if (a >= s_rng[3].lo && a < s_rng[3].hi) {
+        mark_cell(PB, (a - s_rng[3].lo) >> 1);
+        any = true;
+    }
     if (a >= s_rng[4].lo && a < s_rng[4].hi) {
         mark_cell(PW, (a - s_win_base) >> 1);
+        any = true;
+    }
+    return any;
+}
+
+/* Cells [c0, c1] of a plane (inclusive), in both copies: mark_cell on each. */
+static void mark_cells(unsigned plane, uint32_t c0, uint32_t c1) {
+    for (unsigned c = 0; c < 2u; c++) {
+        uint32_t *const pend = s_pend[plane][c];
+        uint32_t n = 0u;
+        for (uint32_t w = c0 >> 5; w <= c1 >> 5; w++) {
+            uint32_t m = ~0u;
+            if (w == c0 >> 5) m &= ~0u << (c0 & 31u);
+            if (w == c1 >> 5) m &= ~0u >> (31u - (c1 & 31u));
+            n += (uint32_t)__builtin_popcount(m & ~pend[w]);
+            pend[w] |= m;
+        }
+        s_pend_n[plane][c] += n;
     }
 }
 
@@ -266,9 +298,44 @@ static unsigned ranges_met(uint32_t a, uint32_t end) {
     return m;
 }
 
+/* store_tables' loop for words that only one plane's table holds: each
+ * changed word marks its cell in both copies (mark_cell), the counts
+ * added once. */
+static void store_plane(unsigned plane, uint32_t base, uint32_t a, const uint8_t *src, uint32_t n) {
+    uint32_t *const p0 = s_pend[plane][0];
+    uint32_t *const p1 = s_pend[plane][1];
+    uint32_t n0 = 0u, n1 = 0u;
+    for (const uint32_t end = a + n; a < end; a += 2u, src += 2u) {
+        uint8_t *const d = &s_vram[a];
+        if (d[0] == src[0] && d[1] == src[1]) continue;
+        d[0] = src[0];
+        d[1] = src[1];
+        const uint32_t cell = (a - base) >> 1;
+        const uint32_t w = cell >> 5;
+        const uint32_t bit = k_bit[cell & 31u];
+        if ((p0[w] & bit) == 0u) {
+            p0[w] |= bit;
+            n0++;
+        }
+        if ((p1[w] & bit) == 0u) {
+            p1[w] |= bit;
+            n1++;
+        }
+    }
+    s_pend_n[plane][0] += n0;
+    s_pend_n[plane][1] += n1;
+}
+
 static void store_tables(uint32_t a, const uint8_t *src, uint32_t n) {
     const uint32_t end = a + n;
     const unsigned met = ranges_met(a, end);
+    if ((met == 4u || met == 8u || met == 16u) && ((a | n) & 1u) == 0u) {
+        /* Only plane A's, plane B's or the window's map. */
+        if (met == 4u) store_plane(PA, s_rng[2].lo, a, src, n);
+        else if (met == 8u) store_plane(PB, s_rng[3].lo, a, src, n);
+        else store_plane(PW, s_win_base, a, src, n);
+        return;
+    }
     if (met == 1u || met == 2u) {
         /* Only the sprite table or only the line scroll table. */
         if (store(a, src, n)) {
@@ -288,7 +355,19 @@ static void store_tables(uint32_t a, const uint8_t *src, uint32_t n) {
 
 static void ev_vram(void *ctx, uint16_t dest, const uint8_t *bytes, uint32_t len) {
     (void)ctx;
+    s_stats.vram_events++;
     s_stats.event_bytes += len;
+    if (len == 2u && (dest & 1u) == 0u) {
+        /* One word (the decoder's words at a stride, such as a plane
+         * column): what the loop below does for it, without the range
+         * walks. */
+        uint8_t *const d = &s_vram[dest];
+        if (d[0] == bytes[0] && d[1] == bytes[1]) return;
+        d[0] = bytes[0];
+        d[1] = bytes[1];
+        if (!mark_table_word(dest)) mark_tile((uint32_t)dest >> 5);
+        return;
+    }
     uint32_t a = dest;
     const uint32_t end_all = (uint32_t)dest + len;
     while (a < end_all) {
@@ -314,7 +393,22 @@ static void mark_range(uint32_t lo, uint32_t hi) {
         if (!table) {
             for (uint32_t t = a >> 5; t <= (end - 1u) >> 5; t++) mark_tile(t);
         } else {
-            for (uint32_t w = a; w < end; w += 2u) mark_table_word(w);
+            /* mark_table_word on each word of [a, end), table by table. */
+            for (unsigned i = 0; i < 5u; i++) {
+                const uint32_t lo = a > s_rng[i].lo ? a : s_rng[i].lo;
+                const uint32_t hi = end < s_rng[i].hi ? end : s_rng[i].hi;
+                if (lo >= hi) continue;
+                if (i == 0u) {
+                    s_sat_dirty = true;
+                } else if (i == 1u) {
+                    s_hs_dirty = true;
+                } else {
+                    const unsigned plane = i == 2u ? PA : i == 3u ? PB : PW;
+                    const uint32_t base = i == 4u ? s_win_base : s_rng[i].lo;
+                    const uint32_t w0 = (lo + 1u) & ~1u; /* the first even word in range */
+                    if (w0 < hi) mark_cells(plane, (w0 - base) >> 1, (hi - 1u - base) >> 1);
+                }
+            }
         }
         a = end;
     }
@@ -331,7 +425,11 @@ static void mark_span(uint16_t dest, uint32_t len, uint8_t inc) {
 
 static void ev_fill(void *ctx, uint16_t dest, uint8_t byte, uint32_t len, uint8_t inc) {
     (void)ctx;
-    for (uint32_t i = 0; i < len; i++) s_vram[(uint16_t)(dest + i * inc) ^ 1u] = byte;
+    if (inc == 1u && ((dest | len) & 1u) == 0u && (uint32_t)dest + len <= 0x10000u) {
+        memset(&s_vram[dest], byte, len); /* the bytes (dest + i) ^ 1 are [dest, dest + len) */
+    } else {
+        for (uint32_t i = 0; i < len; i++) s_vram[(uint16_t)(dest + i * inc) ^ 1u] = byte;
+    }
     mark_span((uint16_t)(dest & ~1u), len, inc);
 }
 
@@ -451,24 +549,27 @@ static RND_COLD void setup_vdp2(void) {
         .vram_mode = VDP2_VRAM_CTL_MODE_PART_BANK_BOTH,
     };
     /* The hybrid port's pattern (EXP-0064): 2-word name reads in A0/A1,
-     * 4-bit character reads in B0/B1, CPU access in T7. */
+     * 4-bit character reads in B0/B1; CPU access in every other slot (was
+     * T7 only: Mednafen holds a CPU write during display for its slot, and
+     * a map copy written during display cost about 84 cycles a long; now
+     * about 28, M2.2b). */
     const vdp2_vram_cycp_t cycp = {
         .pt = {
             { .t0 = VDP2_VRAM_CYCP_PNDR_NBG0, .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,
               .t2 = VDP2_VRAM_CYCP_PNDR_NBG2, .t3 = VDP2_VRAM_CYCP_PNDR_NBG2,
-              .t4 = VDP2_VRAM_CYCP_NO_ACCESS, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
-              .t6 = VDP2_VRAM_CYCP_NO_ACCESS, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+              .t4 = VDP2_VRAM_CYCP_CPU_RW, .t5 = VDP2_VRAM_CYCP_CPU_RW,
+              .t6 = VDP2_VRAM_CYCP_CPU_RW, .t7 = VDP2_VRAM_CYCP_CPU_RW },
             { .t0 = VDP2_VRAM_CYCP_PNDR_NBG1, .t1 = VDP2_VRAM_CYCP_PNDR_NBG1,
               .t2 = VDP2_VRAM_CYCP_PNDR_NBG3, .t3 = VDP2_VRAM_CYCP_PNDR_NBG3,
-              .t4 = VDP2_VRAM_CYCP_NO_ACCESS, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
-              .t6 = VDP2_VRAM_CYCP_NO_ACCESS, .t7 = VDP2_VRAM_CYCP_CPU_RW },
-            { .t0 = VDP2_VRAM_CYCP_NO_ACCESS, .t1 = VDP2_VRAM_CYCP_NO_ACCESS,
-              .t2 = VDP2_VRAM_CYCP_NO_ACCESS, .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
-              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG0, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t4 = VDP2_VRAM_CYCP_CPU_RW, .t5 = VDP2_VRAM_CYCP_CPU_RW,
+              .t6 = VDP2_VRAM_CYCP_CPU_RW, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+            { .t0 = VDP2_VRAM_CYCP_CPU_RW, .t1 = VDP2_VRAM_CYCP_CPU_RW,
+              .t2 = VDP2_VRAM_CYCP_CPU_RW, .t3 = VDP2_VRAM_CYCP_CPU_RW,
+              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG0, .t5 = VDP2_VRAM_CYCP_CPU_RW,
               .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG2, .t7 = VDP2_VRAM_CYCP_CPU_RW },
-            { .t0 = VDP2_VRAM_CYCP_NO_ACCESS, .t1 = VDP2_VRAM_CYCP_NO_ACCESS,
-              .t2 = VDP2_VRAM_CYCP_NO_ACCESS, .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
-              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG1, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+            { .t0 = VDP2_VRAM_CYCP_CPU_RW, .t1 = VDP2_VRAM_CYCP_CPU_RW,
+              .t2 = VDP2_VRAM_CYCP_CPU_RW, .t3 = VDP2_VRAM_CYCP_CPU_RW,
+              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG1, .t5 = VDP2_VRAM_CYCP_CPU_RW,
               .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG3, .t7 = VDP2_VRAM_CYCP_CPU_RW },
         },
     };
@@ -743,13 +844,54 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
     }
 }
 
+/*
+ * A whole map copy, row by row: what put_cell writes for each of `rows`
+ * source rows of `pw` cells at `base`, in the same places (each row
+ * repeated every `ph` rows and every `pw` cells to fill the 64 x 64 page;
+ * 128-cell rows cut at 64), built once in a row buffer and written as one
+ * run of 64 longs per page row.
+ */
+static __attribute__((noinline)) void rebuild_plane(volatile uint32_t *page, uint32_t base, uint32_t chars, uint32_t pw, uint32_t ph,
+                          uint32_t rows) {
+    uint32_t row[64];
+    const uint32_t n = pw < 64u ? pw : 64u;
+    for (uint32_t cy = 0; cy < rows && cy < 64u; cy++) {
+        const uint32_t src = base + cy * pw * 2u;
+        for (uint32_t cx = 0; cx < n; cx++) row[cx] = pnd_of(vram_word(src + cx * 2u), chars);
+        for (uint32_t cx = n; cx < 64u; cx++) row[cx] = row[cx - n];
+        for (uint32_t y = cy; y < 64u; y += ph) {
+            volatile uint32_t *const d = page + (y << 6);
+            for (uint32_t x = 0; x < 64u; x++) d[x] = row[x];
+            s_stats.map_cells += 64u;
+            s_stats.cost += 64u;
+        }
+    }
+}
+
+/* One plane of a map copy, whole (rebuild_plane with its layout). */
+static void rebuild_one(unsigned plane, unsigned copy) {
+    const uint32_t chars_a = (B0_CHARS & 0x7FFFFu) >> 5;
+    const uint32_t chars_b = (B1_CHARS & 0x7FFFFu) >> 5;
+    if (plane == PA) {
+        rebuild_plane((volatile uint32_t *)MAP_A(copy), s_rng[2].lo, chars_a, s_plane_w, s_plane_h, s_plane_h);
+    } else if (plane == PB) {
+        rebuild_plane((volatile uint32_t *)MAP_B(copy), s_rng[3].lo, chars_b, s_plane_w, s_plane_h, s_plane_h);
+    } else {
+        rebuild_plane((volatile uint32_t *)MAP_W(copy), s_win_base, chars_a, s_win_w, 32u, 28u);
+    }
+}
+
 static RND_COLD void rebuild_maps(unsigned copy) {
+#if SOR2_RND_MUTANT == 0
+    for (unsigned p = 0; p < PLANES; p++) rebuild_one(p, copy);
+#else
     const uint32_t ab = (uint32_t)s_plane_w * s_plane_h;
     for (uint32_t cell = 0; cell < ab; cell++) {
         put_cell(PA, copy, cell);
         put_cell(PB, copy, cell);
     }
     for (uint32_t cell = 0; cell < (uint32_t)s_win_w * 28u; cell++) put_cell(PW, copy, cell);
+#endif
     for (unsigned p = 0; p < PLANES; p++) {
         memset(s_pend[p][copy], 0, sizeof s_pend[p][copy]);
         s_pend_n[p][copy] = 0u;
@@ -768,6 +910,19 @@ static void build_maps(void) {
         for (unsigned p = 0; p < PLANES; p++) {
             if (s_pend_n[p][back] == 0u) continue;
             uint32_t *const pend = s_pend[p][back];
+#if SOR2_RND_MUTANT == 0
+            /* A quarter of the plane or more (a plane redrawn, cleared or
+             * filled): the whole plane row by row, which writes the same
+             * cells (the others already hold what it writes). */
+            const uint32_t cells = p == PW ? (uint32_t)s_win_w * 28u : (uint32_t)s_plane_w * s_plane_h;
+            if (s_pend_n[p][back] >= cells / 4u) {
+                rebuild_one(p, back);
+                memset(pend, 0, sizeof s_pend[p][back]);
+                s_pend_n[p][back] = 0u;
+                wrote = true;
+                continue;
+            }
+#endif
             for (uint32_t w = 0; w < MAP_WORDS; w++) {
                 uint32_t m = pend[w];
                 if (m == 0u) continue;
@@ -906,8 +1061,12 @@ void sor2_rnd_build(void) {
         s_stats.unsupported++;
     }
     build_colors();
+    const uint16_t t_tiles = cpu_frt_count_get();
     build_tiles();
+    s_stats.tile_ticks = (uint16_t)(cpu_frt_count_get() - t_tiles);
+    const uint16_t t_maps = cpu_frt_count_get();
     build_maps();
+    s_stats.map_ticks = (uint16_t)(cpu_frt_count_get() - t_maps);
     build_scroll();
     if (s_regs_dirty || on != s_display) {
         build_display(on);

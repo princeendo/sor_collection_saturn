@@ -106,7 +106,14 @@ intback_issue_timed(void)
 {
     /* smpc_peripheral_intback_issue, with IREG1 bit 1 (OPE) clear: the
      * SMPC times the peripheral read to end just before VBlank-in. */
-    while ((MEMORY_READ(8, SMPC_SF) & 1u) != 0u) {
+    if ((MEMORY_READ(8, SMPC_SF) & 1u) != 0u) {
+        /* The last INTBACK is still running: it was issued late (this
+         * handler waited behind a long VBlank-in handler), so the SMPC
+         * timed it for the VBlank-in after the next; the wait can last
+         * most of a frame (M2.2b). Counted. */
+        s_smpc_mark.spins++;
+        while ((MEMORY_READ(8, SMPC_SF) & 1u) != 0u) {
+        }
     }
     MEMORY_WRITE(8, SMPC_SF, 1u);
     MEMORY_WRITE(8, SMPC_IREG0, 0x01u);      /* the status, then the peripherals */

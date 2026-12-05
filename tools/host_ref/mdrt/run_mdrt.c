@@ -158,6 +158,19 @@ static bool port_record_end(const char *dir, unsigned frame, const md_vdp_t *vdp
     return true;
 }
 
+/* PORT_CHECK_RUNS=1: the decoder as the Saturn slice drives it, runs on
+ * and the data port's own address through sor2_vdp_port_data
+ * (sor2_sat_io.c's sor2_dev_write); flushed before each frame's compare. */
+static bool g_port_runs;
+
+static void port_check_write(uint32_t addr, uint32_t value, uint8_t size) {
+    if (size == 2u && (addr & 0xFFFFFFu) == 0xC00000u) {
+        sor2_vdp_port_data((uint16_t)value);
+    } else {
+        sor2_vdp_port_write(addr, value, size);
+    }
+}
+
 static void port_check_read(uint32_t addr, uint8_t size) {
     (void)size;
     if ((addr & 0x1Fu) >= 0x04u) {
@@ -1335,7 +1348,10 @@ main(int argc, char **argv)
         g_port_sys = sys;
         const sor2_vdp_sink_t sink = vdp_shadow_sink(&g_port_shadow);
         sor2_vdp_port_init(&sink);
-        mdrt_port_write = rec_dir != NULL ? port_record_write : sor2_vdp_port_write;
+        g_port_runs = rec_dir == NULL && getenv("PORT_CHECK_RUNS") != NULL &&
+                      strcmp(getenv("PORT_CHECK_RUNS"), "1") == 0;
+        sor2_vdp_port_set_runs(g_port_runs);
+        mdrt_port_write = rec_dir != NULL ? port_record_write : g_port_runs ? port_check_write : sor2_vdp_port_write;
         mdrt_port_read = port_check_read;
     }
 #endif
@@ -1464,6 +1480,7 @@ main(int argc, char **argv)
 #endif
 #ifdef MDRT_PORT_CHECK
             {
+                if (g_port_runs) sor2_vdp_port_flush();
                 const uint32_t diff = vdp_shadow_diff(&g_port_shadow, &sys->vdp);
                 const sor2_vdp_port_state_t *ps = sor2_vdp_port_state();
                 /* PORT_CHECK_MEMORY_ONLY=1: compare the memories and registers alone. */

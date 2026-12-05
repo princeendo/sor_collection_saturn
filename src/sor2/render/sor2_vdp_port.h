@@ -90,6 +90,16 @@ void sor2_vdp_port_init(const sor2_vdp_sink_t *sink);
 void sor2_vdp_port_write(uint32_t addr, uint32_t value, uint8_t size);
 
 /*
+ * One word to the data port ($C00000): sor2_vdp_port_write(0xC00000, val,
+ * 2), with a short path for the common case (a VRAM write with runs on, no
+ * fill waiting, the word going on with the run) adds it to the run with no
+ * call. On the Saturn each call level stores its registers through the
+ * write-through cache: the decoder's call chain cost a word about 230
+ * cycles (M2.2b, research/m2.2b-sor2-slice.md).
+ */
+void sor2_vdp_port_data(uint16_t val);
+
+/*
  * Runs on: VRAM words stored at consecutive addresses (data port words, and
  * a 68000 DMA's word-by-word stores) reach vram() as one event of up to 128
  * bytes, sent before any other event or at sor2_vdp_port_flush, so the sink

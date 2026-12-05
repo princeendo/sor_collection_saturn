@@ -43,7 +43,7 @@ static bool s_runs;
 static uint8_t s_run[RUN_BYTES];
 static uint32_t s_run_dest, s_run_len;
 
-static void run_flush(void) {
+static __attribute__((noinline)) void run_flush(void) {
     if (s_run_len != 0u) {
         const uint32_t len = s_run_len;
         s_run_len = 0u;
@@ -324,6 +324,57 @@ void sor2_vdp_port_write(uint32_t addr, uint32_t value, uint8_t size) {
         port_word(addr, (uint16_t)(value >> 16));
         port_word((addr + 2u) & 0xFFFFFFu, (uint16_t)value);
     }
+}
+
+/* sor2_vdp_port_data's other cases: a VRAM word that starts a run, or
+ * anything port_word does. */
+static __attribute__((noinline)) void port_data_slow(uint16_t val) {
+#if SOR2_VDP_PORT_MUTANT == 0
+    if (!s.fill_pending && (s.code & 0x0Fu) == CODE_VRAM && s_runs) {
+        /* data_word, store_word and vram_word for this case. */
+        s_stats.data_writes++;
+        s.pending = false;
+        const uint16_t addr = s.addr;
+        run_flush();
+        s_run_dest = (uint16_t)(addr & 0xFFFEu);
+        if ((addr & 1u) != 0u) {
+            s_run[0] = (uint8_t)val;
+            s_run[1] = (uint8_t)(val >> 8);
+        } else {
+            s_run[0] = (uint8_t)(val >> 8);
+            s_run[1] = (uint8_t)val;
+        }
+        s_run_len = 2u;
+        s.addr = (uint16_t)(addr + s.reg[15]);
+        return;
+    }
+#endif
+    port_word(0xC00000u, val);
+}
+
+void sor2_vdp_port_data(uint16_t val) {
+#if SOR2_VDP_PORT_MUTANT == 0
+    /* The word goes on with the run: data_word, store_word and vram_word
+     * for that case, with no call (no registers stored). */
+    const uint32_t len = s_run_len;
+    const uint16_t addr = s.addr;
+    if (!s.fill_pending && (s.code & 0x0Fu) == CODE_VRAM && s_runs && len != 0u && len != RUN_BYTES &&
+        (uint32_t)(addr & 0xFFFEu) == s_run_dest + len) {
+        s_stats.data_writes++;
+        s.pending = false;
+        if ((addr & 1u) != 0u) {
+            s_run[len] = (uint8_t)val;
+            s_run[len + 1u] = (uint8_t)(val >> 8);
+        } else {
+            s_run[len] = (uint8_t)(val >> 8);
+            s_run[len + 1u] = (uint8_t)val;
+        }
+        s_run_len = len + 2u;
+        s.addr = (uint16_t)(addr + s.reg[15]);
+        return;
+    }
+#endif
+    port_data_slow(val);
 }
 
 void sor2_vdp_port_set_runs(bool on) {

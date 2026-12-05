@@ -83,7 +83,8 @@ typedef struct {
     uint32_t faults;        /* accesses the shim does not answer */
     uint32_t last_fault;    /* their last address */
     uint32_t vdp_ticks;     /* clock ticks spent in the decoder (and the
-                             * renderer's event handlers behind it) */
+                             * renderer's event handlers behind it); not
+                             * for word writes to $C00000 itself (below) */
 } sor2_sat_io_stats_t;
 
 const sor2_sat_io_stats_t *sor2_sat_io_stats(void);
@@ -92,7 +93,10 @@ const sor2_sat_io_stats_t *sor2_sat_io_stats(void);
  * A free-running 16-bit clock (the SH-2 FRT on the Saturn) to time each VDP
  * port access into vdp_ticks; NULL (the default, and the host test) times
  * nothing. A tick count is rounded to whole ticks at both ends, so short
- * accesses add 0 or 1: the sum over a frame is right on average.
+ * accesses add 0 or 1: the sum over a frame is right on average. Word
+ * writes to the data port's own address ($C00000, sor2_vdp_data) are not
+ * timed: two FRT reads cost a word about 117 cycles in Mednafen, more than
+ * the word's own work (M2.2b); their time stays in the logic's.
  */
 void sor2_sat_io_set_clock(uint16_t (*clock)(void));
 
@@ -150,7 +154,8 @@ __attribute__((noreturn)) void sor2_sat_stop(sor2_sat_stop_t why, uint32_t addr,
  *              ($0007C8), held back from the last frame's handler, run
  *   logic      the logic fiber, from pad_at to its frame wait
  *   dec_logic  of which in the VDP port decoder and the renderer's event
- *              handlers (port writes the logic makes itself)
+ *              handlers (port writes the logic makes itself; word writes
+ *              to $C00000 are not timed and count as logic)
  *   vblank     the VBlank handler ($00049A) without its pad step and
  *              without dec_vbl
  *   dec_vbl    the decoder and the renderer's event handlers during the
@@ -186,6 +191,28 @@ typedef struct {
 #define SOR2_LOAD_FRAMES 12288u /* per-frame busy share and plot slack kept for the first frames */
 #define SOR2_LATE_LIST 64u      /* late frames listed */
 #define SOR2_MUSIC_LIST 8u      /* music starts listed */
+#define SOR2_HEAVY_LIST 64u     /* heavy frames kept whole (version 6) */
+#define SOR2_HEAVY_TICKS 2630u  /* busy from 75% of a frame makes a frame heavy */
+#define SOR2_HEAVY_COMMIT 260u  /* so does a VBlank-in copy from half the VBlank */
+#ifndef SOR2_HEAVY_FROM
+#define SOR2_HEAVY_FROM 1770u   /* heavy frames are kept from this frame on (Stage 1's play) */
+#endif
+
+/* A heavy frame's record, kept outside the ring (version 6): from frame
+ * SOR2_HEAVY_FROM, late, lost, busy for SOR2_HEAVY_TICKS or more, or with a
+ * VBlank-in copy of SOR2_HEAVY_COMMIT ticks or more. */
+typedef struct {
+    uint32_t frame;
+    sor2_frame_rec_t rec;
+    uint16_t tiles;  /* of build, build_tiles: the VDP2 queue entries and VDP1 store copies */
+    uint16_t commit; /* the VBlank-in copy of this frame's VDP2 queue (sat_video commit_ticks) */
+    uint16_t maps;   /* of build, build_maps (map cells, whole map rebuilds) */
+    uint16_t data;   /* VDP data port words the frame wrote (logic and handler; low 16 bits) */
+    uint16_t fills;  /* VRAM fills (bits 8-15) and copies (bits 0-7) the frame started */
+    uint16_t dma;    /* 68000 DMA source bytes the frame moved, / 16 */
+    uint16_t spin;   /* timed INTBACK issues that waited for the last one (sat_hw spins) */
+    uint16_t events; /* VRAM events the decoder sent the renderer (runs and single words) */
+} sor2_heavy_rec_t;
 
 /*
  * The probe: what a script reads from Mednafen's save state
@@ -194,7 +221,7 @@ typedef struct {
  */
 typedef struct {
     uint32_t magic[2];      /* "S2PR", "OBE1" */
-    uint32_t version;       /* 5: ten-word records, the fields after self, music_at, audio, lost */
+    uint32_t version;       /* 6: the heavy list; 5: ten-word records, the fields after self, music_at, audio, lost */
     uint32_t frames;        /* scheduler frames run (records written) */
     uint32_t route_ticks;   /* route ticks consumed (the reference's tick of the last frame's pads) */
     uint32_t stop_tick;     /* SOR2_STOP_TICK, 0 if none */
@@ -228,6 +255,9 @@ typedef struct {
     /* version 5 */
     uint32_t lost;          /* frames whose logic did not run: the lost tick (D-107) */
     uint32_t lost_list[SOR2_LATE_LIST]; /* the first 64 such frames */
+    /* version 6 */
+    uint32_t heavy;         /* heavy frames seen (late, lost, or busy from SOR2_HEAVY_TICKS) */
+    uint32_t heavy_addr;    /* sor2_heavy_rec_t[SOR2_HEAVY_LIST]: the first ones */
 } sor2_probe_t;
 
 #endif

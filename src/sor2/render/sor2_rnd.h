@@ -71,6 +71,9 @@ typedef struct {
     uint32_t v1_waits;      /* a VDP1 store was still being drawn */
     uint32_t unsupported;   /* frames using something not drawn (see above) */
     uint32_t cost;          /* this frame: 32-bit words converted or written */
+    uint32_t tile_ticks;    /* this frame: build_tiles in FRT ticks (VDP2 queue and VDP1 store copies) */
+    uint32_t map_ticks;     /* this frame: build_maps in FRT ticks */
+    uint32_t vram_events;   /* VRAM events from the decoder */
 } sor2_rnd_stats_t;
 
 /* After sat_video_init: VDP2 layout, cycle patterns, priorities, windows,

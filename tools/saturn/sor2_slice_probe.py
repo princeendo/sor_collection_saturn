@@ -4,13 +4,14 @@ The slice (src/sor2/saturn/sor2_sat_main.c) keeps a probe block in High
 WRAM (``sor2_probe_t``, sor2_sat.h; magic "S2PROBE1"): its frame count, its
 route position, where it stopped, and the addresses of the frame log (the
 last SOR2_FRAME_RING frames' ``sor2_frame_rec_t``: eight 16-bit words in
-version 1, ten in version 2; FRT ticks of 128 SH-2 cycles), per-frame busy
+version 1, ten from version 2; version 6 adds a list of heavy frames with
+eight more words, ``tiles``, ``commit``, ``maps``, ``data``, ``fills``, ``dma``, ``spin``, ``events``); FRT ticks of 128 SH-2 cycles), per-frame busy
 shares (and, version 2, VDP1 plot ends) for the first frames, and the
 Genesis work RAM (``g_wram``). Run the image with ``-autosave 1``: Mednafen
 saves a state on exit (``mcs/*.mca``), which holds High WRAM.
 
     python -m tools.saturn.sor2_slice_probe summary STATE [--from F] [--to F]
-    python -m tools.saturn.sor2_slice_probe frames STATE > frames.csv
+    python -m tools.saturn.sor2_slice_probe frames STATE [--heavy] > frames.csv
     python -m tools.saturn.sor2_slice_probe span STATE FROM TO [--at F ...]
     python -m tools.saturn.sor2_slice_probe wram STATE OUT.bin
 
@@ -74,10 +75,13 @@ AUDIO_FIELDS = ("playing", "wraps", "rejoins", "starves", "late", "min_lead", "p
                 "sectors", "max_frame_sectors", "cd_errors", "start_frames")
 PROBE_FIELDS_V4 = (*PROBE_FIELDS_V3, *(f"audio_{n}" for n in AUDIO_FIELDS))
 PROBE_FIELDS_V5 = (*PROBE_FIELDS_V4, "lost", *(f"lost_list{i}" for i in range(LATE_LIST)))
+PROBE_FIELDS_V6 = (*PROBE_FIELDS_V5, "heavy", "heavy_addr")
+HEAVY_LIST = 64
 REC_FIELDS = {
     1: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags"),
     2: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags", "smpc", "v1_end"),
 }
+HEAVY_EXTRA = ("tiles", "commit", "maps", "data", "fills", "dma", "spin", "events")
 FL_LATE, FL_MUSIC, FL_V1_DONE_T0, FL_V1_DONE_T3, FL_WAITS, FL_V1_DROP, FL_LOST = 1, 2, 4, 8, 16, 32, 64
 V1_NONE = -128
 STOPS = ("running", "outside the slice", "no pack", "device", "logic ended", "boot")
@@ -117,7 +121,7 @@ def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
                 while at >= 0:
                     version = struct.unpack_from(">I", ram, at + 8)[0]
                     names = {1: PROBE_FIELDS_V1, 2: PROBE_FIELDS_V2, 3: PROBE_FIELDS_V3, 4: PROBE_FIELDS_V4,
-                             5: PROBE_FIELDS_V5}.get(version)
+                             5: PROBE_FIELDS_V5, 6: PROBE_FIELDS_V6}.get(version)
                     if names is not None and at + 4 * len(names) <= len(ram):
                         f = dict(zip(names, struct.unpack_from(f">{len(names)}I", ram, at)))
                         # The magic is also in the code's literal pool: the
@@ -144,6 +148,23 @@ def records(p: Probe) -> list[tuple[int, dict[str, int]]]:
     for frame in range(max(1, n - ring + 1), n + 1):
         words = struct.unpack_from(f">{len(names)}H", blob, size * ((frame - 1) % ring))
         out.append((frame, dict(zip(names, words))))
+    return out
+
+
+def heavy(p: Probe) -> list[tuple[int, dict[str, int]]]:
+    """Version 6: (frame, record) of the first heavy frames from frame 1,770
+    (late, lost, or busy from 75% of a frame), kept outside the ring, with
+    ``tiles``, ``commit``, ``maps``, ``data``, ``fills``, ``dma``, ``spin`` and ``events``."""
+    if p.version < 6:
+        return []
+    names = (*rec_fields(p), *HEAVY_EXTRA)
+    size = 4 + 2 * len(names)
+    n = min(p.fields["heavy"], HEAVY_LIST)
+    blob = p.at(p.fields["heavy_addr"], size * n)
+    out = []
+    for i in range(n):
+        frame = struct.unpack_from(">I", blob, size * i)[0]
+        out.append((frame, dict(zip(names, struct.unpack_from(f">{len(names)}H", blob, size * i + 4)))))
     return out
 
 
@@ -334,13 +355,13 @@ def span(p: Probe, first: int, last: int, at: Sequence[int]) -> None:
             print(f"frame {a}: busy {load[a - first]}%, {slack}")
 
 
-def write_csv(p: Probe) -> None:
-    names = rec_fields(p)
+def write_csv(p: Probe, heavy_only: bool = False) -> None:
+    names = (*rec_fields(p), *HEAVY_EXTRA) if heavy_only else rec_fields(p)
     v = p.version
     extra = ",smpc_lines,plot_lines" if v >= 2 else ""
     print("frame," + ",".join(names) + ",busy,ends_at" + extra)
     vin = p.fields.get("vin_vcnt", 0)
-    for n, r in records(p):
+    for n, r in (heavy(p) if heavy_only else records(p)):
         tail = ""
         if v >= 2:
             s, pl = smpc_lines(r, vin), plot_lines(r, vin)
@@ -368,6 +389,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     s.add_argument("--to", dest="last", type=int)
     c = sub.add_parser("frames")
     c.add_argument("state", type=Path)
+    c.add_argument("--heavy", action="store_true", help="the heavy frames list (version 6) instead of the ring")
     sp = sub.add_parser("span")
     sp.add_argument("state", type=Path)
     sp.add_argument("first", type=int)
@@ -382,7 +404,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         summary(probe, args.first, args.last)
         return 0
     if args.cmd == "frames":
-        write_csv(probe)
+        write_csv(probe, args.heavy)
         return 0
     if args.cmd == "span":
         span(probe, args.first, args.last, args.at)

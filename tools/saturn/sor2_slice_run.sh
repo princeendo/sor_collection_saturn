@@ -12,6 +12,8 @@
 # exit; from it this writes
 #   RUN_DIR/summary.txt   the probe and the frame log's statistics
 #   RUN_DIR/frames.csv    the frame log (the last 2,048 frames)
+#   RUN_DIR/heavy.csv     the first 64 heavy frames from frame 1,770: late,
+#                         lost, or busy from 75% (probe version 6)
 #   RUN_DIR/wram.bin      the work RAM at the stop tick, if the image has
 #                         SOR2_STOP_TICK and reached it (the CANDIDATE of
 #                         tools/decomp/sor2_m22b.sh)
@@ -46,6 +48,7 @@ state=$(ls "$run"/mcs/*.mca)
 cd "$repo_dir"
 ./invenv.sh python -m tools.saturn.sor2_slice_probe summary "$state" > "$run/summary.txt"
 ./invenv.sh python -m tools.saturn.sor2_slice_probe frames "$state" > "$run/frames.csv"
+./invenv.sh python -m tools.saturn.sor2_slice_probe frames --heavy "$state" > "$run/heavy.csv"
 ./invenv.sh python -m tools.saturn.sor2_slice_probe wram "$state" "$run/wram.bin" > /dev/null 2>&1 ||
     rm -f "$run/wram.bin"
 cat "$run/summary.txt"

@@ -34,6 +34,7 @@ void scu_ihr_guard(void);
 typedef struct {
     uint32_t count;
     uint16_t vcnt;
+    uint32_t spins; /* timed INTBACK issues that found the last one still busy (SF set) and waited */
 } sat_hw_smpc_mark_t;
 const volatile sat_hw_smpc_mark_t *sat_hw_smpc_mark(void);
 

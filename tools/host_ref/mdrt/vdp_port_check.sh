@@ -8,7 +8,9 @@
 # and with exact timing:
 #   - research/m2.2a-routes/2p-ab-brawl.txt (life held) from boot to the end
 #     of Stage 1, tick 15,490;
-#   - tests/parity/scripts/sor2_p2_join.txt, whole.
+#   - tests/parity/scripts/sor2_p2_join.txt, whole;
+#   - both again with PORT_CHECK_RUNS=1: the decoder as the Saturn slice
+#     drives it (runs on, data port words through sor2_vdp_port_data).
 # Expected: no differing byte on any frame.
 #
 # Failure case: each deliberate decoder error (SOR2_VDP_PORT_MUTANT 1-5,
@@ -88,6 +90,14 @@ for r in route join; do
         fail=1
     fi
 done
+export PORT_CHECK_RUNS=1
+for r in route join; do
+    printf 'decoder %s, runs and the data port path (PORT_CHECK_RUNS=1): ' "$r"
+    if ! run "$out/run_mdrt_port" "$r"; then
+        fail=1
+    fi
+done
+unset PORT_CHECK_RUNS
 printf 'decoder unit: '
 unit "$out/unit" || fail=1
 for n in 1 2 3 4 5; do
