@@ -129,6 +129,15 @@ const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed);
 uint32_t sor2_dev_read(uint32_t addr, uint8_t size);
 
 /*
+ * Code at `pc` that the original reaches through a dispatch table but the
+ * M2.2b slice (Stage 1, research/m2.2b-sor2-slice.md) never runs, so it is
+ * not lifted yet: a state or kind no Stage 1 route takes. The Saturn build
+ * stops there with the address on screen; host parity counts it as a
+ * failed replay. Lifting the handler removes the call.
+ */
+void sor2_outside_slice(uint32_t pc);
+
+/*
  * The wait for the next frame inside $001A18 (from $001A4E): the original
  * has set $FFFC10 = 3 and $FFFC4B = 0 and polls, interrupts on, until the
  * VBlank handler clears $FFFC10. The Saturn build returns once its VBlank

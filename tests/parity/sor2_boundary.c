@@ -39,6 +39,11 @@ void sor2_wait_vblank(void) {
     longjmp(g_sor2_vblank_jmp, 1);
 }
 
+void sor2_outside_slice(uint32_t pc) {
+    fprintf(stderr, "sor2: $%06X is outside the lifted slice\n", (unsigned)pc);
+    g_boundary_failures++;
+}
+
 void sor2_parity_boundary_set(const uint8_t *rom, uint32_t rom_size, uint32_t entry_a7) {
     g_rom = rom;
     g_rom_size = rom_size;

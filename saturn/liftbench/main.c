@@ -101,6 +101,13 @@ void sor2_sound_request(uint16_t request) {
 static uint32_t g_vblank_waits;
 void sor2_wait_vblank(void) { g_vblank_waits++; }
 
+/* Code outside the slice (sor2_game.h): counted; no bench case reaches it. */
+static uint32_t g_outside;
+void sor2_outside_slice(uint32_t pc) {
+    (void)pc;
+    g_outside++;
+}
+
 /* Device reads (sor2_game.h): counted; the bench's console has no pad
  * pressed, the bus granted and the VDP idle. */
 static uint32_t g_dev_reads;
