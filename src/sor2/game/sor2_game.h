@@ -573,4 +573,9 @@ void sor2_draw_stat_bars(uint16_t kind, uint32_t glyphs, uint32_t cmd);
 /* $007334: mark a select record's character at $FFFC50 when chosen. */
 void sor2_select_mark(uint32_t rec);
 
+/* $0017AE: a map of tile bytes (high byte: attr's) at cmd; returns the end of the bytes. */
+uint32_t sor2_draw_byte_map(uint32_t src, uint32_t cmd, uint16_t cols, uint16_t rows, uint16_t attr);
+/* $001998: the three I/O control ports set to $40 (TH an output). */
+void sor2_init_io_ports(void);
+
 #endif
