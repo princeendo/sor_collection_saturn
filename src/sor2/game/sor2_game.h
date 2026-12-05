@@ -577,5 +577,9 @@ void sor2_select_mark(uint32_t rec);
 uint32_t sor2_draw_byte_map(uint32_t src, uint32_t cmd, uint16_t cols, uint16_t rows, uint16_t attr);
 /* $001998: the three I/O control ports set to $40 (TH an output). */
 void sor2_init_io_ports(void);
+/* $00581A: one frame of the boot logo's colour cycle. */
+void sor2_logo_cycle(void);
+/* $00574C: the boot logo's mode handler (set-up, cycle, region check). */
+void sor2_logo_screen(void);
 
 #endif
