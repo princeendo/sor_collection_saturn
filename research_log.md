@@ -1,5 +1,16 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: six-worker batch, real slice size
+
+- 73 entries lifted, including the player dispatchers `$00B4CC` and
+  `$00B44E`; every worker's entries re-checked on `main`.
+- The queue counted 738 points inside other code as entries. The slice
+  has 256 game routines: 157 lifted, 99 left.
+- `sor2_outside_slice(pc)` for dispatch slots and calls no route runs.
+- Replays stop at `$001A5E`'s wait too; `@from`, `@join-every`; the
+  liftbench passes D0–D7.
+- Weekly 8% → 12%: about 0.67% a worker. Next batch: eight workers.
+
 ## 2026-12-04 — M2.2b: five-worker batch, device reads
 
 - 29 entries lifted (85 of 1,054); every worker's entries re-checked on
