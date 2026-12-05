@@ -58,6 +58,20 @@ def test_inner_entries_are_points_inside_called_code() -> None:
     assert got == {0x1002, 0x2002}
 
 
+def test_dispatch_targets_from_other_code_stay_entries() -> None:
+    loop = routine(0x0400, 0x0400, 0x0402, 0x0404)          # JSR (A0) at $0402
+    handler = {**routine(0x0600, 0x0600), "how": "pointer"}
+    body = routine(0x05F0, 0x05F0, 0x0600)                 # falls into $0600
+    table = routine(0x0800, 0x0800, 0x0802)                # JMP (PC,D0) at $0800
+    case = {**routine(0x0802, 0x0802), "how": "pointer"}
+    rs = [loop, handler, body, table, case]
+    pairs = [(0x0600, 0x0402), (0x0802, 0x0800)]
+    got = sor2_m22b.dispatch_targets(rs, pairs)
+    assert got == {0x0600}  # the in-routine jump table's case is not
+    assert sor2_m22b.inner_entries(rs) == {0x0600, 0x0802}
+    assert sor2_m22b.inner_entries(rs, got) == {0x0802}
+
+
 def test_hot_set_skips_frame_wait_and_ranks_by_work() -> None:
     routines = [routine(0x1000, 0x1000, 0x1002), routine(0x1002, 0x1002),
                 routine(0x2000, 0x2000), routine(0x1A4E, 0x1A4E, 0x1A52)]

@@ -219,13 +219,43 @@ def slice_scope(routines: Sequence[dict], first: Mapping[int, int], end_tick: in
 ENTRY_HOWS = ("call", "vector")  # entries the 68000 code calls or vectors to
 
 
-def inner_entries(routines: Sequence[dict]) -> set[int]:
+def read_targets(path: Path) -> list[tuple[int, int]]:
+    """(target, source) pairs of tools/decomp/pc_targets.c's output."""
+    out = []
+    for line in path.read_text().splitlines():
+        target, source, _ = line.split()
+        out.append((int(target, 16), int(source, 16)))
+    return out
+
+
+def owners(routines: Sequence[dict]) -> dict[int, set[int]]:
+    """Each decoded instruction's entries."""
+    out: dict[int, set[int]] = {}
+    for r in routines:
+        start = int(r["start"], 16)
+        for pc in routine_insns(r):
+            out.setdefault(pc, set()).add(start)
+    return out
+
+
+def dispatch_targets(routines: Sequence[dict], pairs: Iterable[tuple[int, int]]) -> set[int]:
+    """Targets of a run's indirect JMP or JSR made from other code: no entry
+    holds both the jump and its target. A jump table inside one routine
+    is lifted with it; a target reached from another routine (a mode
+    table read by the main loop) needs a C function of its own."""
+    own = owners(routines)
+    return {t for t, s in pairs if not own.get(s, set()) & own.get(t, set())}
+
+
+def inner_entries(routines: Sequence[dict], dispatched: Iterable[int] = ()) -> set[int]:
     """Entries that are only a point inside other code: found as a pointer
     in data (not as a call or vector target), with their first instruction
     inside a routine that is called or vectored to, or inside a lower entry
     of the same code (the decoder found the same instructions from both).
     Lifting the code that holds them covers them; a handler a dispatch
-    table reaches is lifted with its dispatcher."""
+    table reaches is lifted with its dispatcher. A target another routine's
+    indirect jump reached in a run (`dispatched`) is never inner."""
+    keep = set(dispatched)
     owner: dict[int, list[tuple[int, bool]]] = {}
     for r in routines:
         start = int(r["start"], 16)
@@ -235,7 +265,7 @@ def inner_entries(routines: Sequence[dict]) -> set[int]:
     out: set[int] = set()
     for r in routines:
         start = int(r["start"], 16)
-        if r.get("how", "call") in ENTRY_HOWS:
+        if r.get("how", "call") in ENTRY_HOWS or start in keep:
             continue
         if any(s != start and (called or s < start) for s, called in owner.get(start, ())):
             out.add(start)
@@ -443,6 +473,13 @@ def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], don
     return out
 
 
+def run_dispatch(run_dir: Path, routines: Sequence[dict]) -> set[int]:
+    """Cross-routine indirect targets of the two-player route to Stage 1's
+    end and the join script (sor2_m22b.sh writes both)."""
+    pairs = read_targets(run_dir / "2p.targets") + read_targets(run_dir / "join.targets")
+    return dispatch_targets(routines, pairs)
+
+
 def queue(run_dir: Path) -> list[dict]:
     manifest = json.loads((run_dir / "sor2_manifest.json").read_text())
     routines = manifest["routines"]
@@ -460,7 +497,7 @@ def queue(run_dir: Path) -> list[dict]:
     for caller, callees in edges.items():
         if caller < SOUND_BASE:
             callees -= {c for c in callees if c >= SOUND_BASE}
-    return lift_queue(edges, per_tick, lifted_entries() | inner_entries(routines), seeds)
+    return lift_queue(edges, per_tick, lifted_entries() | inner_entries(routines, run_dispatch(run_dir, routines)), seeds)
 
 
 def parity_clause(lifted: set[int], report: Path | None) -> dict:
@@ -491,13 +528,16 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
         first[pc] = 0
     all_entries = set(slice_scope(routines, first, sc["stage1_ticks"][1])["entry_set"])
     # The sound driver stays the cartridge's (sor2_sound_request); points
-    # inside other code are covered by lifting that code.
-    inner = inner_entries(routines)
+    # inside other code are covered by lifting that code, unless another
+    # routine's indirect jump reaches them.
+    dispatched = run_dispatch(run_dir, routines)
+    inner = inner_entries(routines, dispatched)
     slice_set = {e for e in all_entries if e < SOUND_BASE} - inner
     clauses = {
         "slice_lifted": {"pass": True if slice_set <= lifted else None,
                          "lifted_in_slice": len(slice_set & lifted), "slice_entries": len(slice_set),
                          "inner_entries": len(all_entries & inner),
+                         "dispatch_targets_kept": len(all_entries & dispatched),
                          "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE})},
         "stage1_2p_60fps_stock_2mib": {"pass": None, "why": "no SOR2.BIN slice candidate exists"},
         "parity_every_lifted_routine": parity_clause(lifted, parity_report),

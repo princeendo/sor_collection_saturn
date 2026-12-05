@@ -9,7 +9,8 @@
 #    and the game mode and stage per tick, then again over its Stage 1 ticks
 #    for executed instructions per address (tools/decomp/pc_count.c); and
 #    the mid-game join script (tests/parity/scripts/sor2_p2_join.txt) for
-#    the first tick of each instruction, so the slice holds the join.
+#    the first tick of each instruction, so the slice holds the join; and
+#    both again for their indirect jump targets (tools/decomp/pc_targets.c).
 # 3. tests/parity/sor2_parity.sh: host parity of every routine lifted into
 #    src/sor2/game/, with its mutants as the failure case.
 # 4. tools/decomp/sor2_m22b.py gate: the slice's scope, where Stage 1's
@@ -49,6 +50,7 @@ clang -std=c11 -Wall -Wextra -Werror -O2 -Itools/host_ref/mdrt -DMDRT_TRACE_HOOK
     tools/host_ref/mdrt/md_vdp.c tools/host_ref/mdrt/md_render.c tools/host_ref/mdrt/md_dac.c \
     -o "$out/run_mdrt_ref"
 clang -std=c11 -Wall -Wextra -Werror -O2 tools/decomp/pc_count.c -o "$out/pc_count"
+clang -std=c11 -Wall -Wextra -Werror -O2 tools/decomp/pc_targets.c -o "$out/pc_targets"
 "$repo_dir/invenv.sh" python -m tools.decomp.callgraph "$rom" "$out/sor2_manifest.json" > "$out/callgraph.out"
 
 rm -rf "$out/run-2p"
@@ -76,6 +78,19 @@ MDRT_TRACE_FILE=/dev/stdout MDRT_TRACE_FIRST=$first MDRT_TRACE_LAST=$last \
     "$out/run_mdrt_ref" --no-ppm --hold-life --lag-free --timing exact \
     --script "$route" ntsc-u "$rom" "$out/run-s1" | "$out/pc_count" > "$out/stage1.counts"
 rm -rf "$out/run-s1"
+# Indirect jump targets from boot to Stage 1's end, and on the join
+# script: a handler another routine's table reaches is a slice entry even
+# when its code is a point inside other code (tools/decomp/pc_targets.c).
+rm -rf "$out/run-t"
+MDRT_TRACE_FILE=/dev/stdout MDRT_TRACE_FIRST=0 MDRT_TRACE_LAST=$last \
+    "$out/run_mdrt_ref" --no-ppm --hold-life --lag-free --timing exact \
+    --script "$route" ntsc-u "$rom" "$out/run-t" | "$out/pc_targets" "$rom" > "$out/2p.targets"
+rm -rf "$out/run-t"
+MDRT_TRACE_FILE=/dev/stdout MDRT_TRACE_FIRST=0 MDRT_TRACE_LAST=1000000 \
+    "$out/run_mdrt_ref" --no-ppm --lag-free --timing exact \
+    --script tests/parity/scripts/sor2_p2_join.txt ntsc-u "$rom" "$out/run-t" \
+    | "$out/pc_targets" "$rom" > "$out/join.targets"
+rm -rf "$out/run-t"
 
 shasum -a 256 "$rom" "$route" tests/parity/scripts/sor2_p2_join.txt \
     tests/parity/scripts/sor2_p2_idle.txt ${CANDIDATE:+"$CANDIDATE"} \
