@@ -79,3 +79,30 @@ void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     sor2_draw_score(self);
     sor2_player_move_bounded(self);
 }
+
+/*
+ * @routine $00B44E
+ *
+ * A player's frame while it moves freely (entering the stage): `self`
+ * (A2), the other player `other` (A1), its buttons `buttons` (D7.W) and
+ * the caller's D3.B `d3`, as for $00B4CC. With FCC9 set the buttons are
+ * ignored. The timer +$50 is held at $78; then the state's handler and
+ * the score ($001B3C); then the player moves by its speed (+$40 x,
+ * +$44 y; 16.16) with no bounds or touch check, the screen copies
+ * (+$02 = x + +$5A, +$06 = y + +$5E) follow and the speed is cleared.
+ * Its callers read no register or flag it leaves.
+ */
+void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
+    if (sor2_r8(0xFFFFFCC9u) != 0u) buttons = 0u;
+    sor2_w16(self + OBJ_TIMER, 0x78u);
+    run_state(self, other, buttons, d3);
+    sor2_draw_score(self);
+    const uint32_t x = sor2_r32(self + 0x20u) + sor2_r32(self + 0x40u);
+    sor2_w32(self + 0x20u, x);
+    sor2_w32(self + 0x02u, x + sor2_r32(self + 0x5Au));
+    sor2_w32(self + 0x40u, 0u);
+    const uint32_t y = sor2_r32(self + 0x24u) + sor2_r32(self + 0x44u);
+    sor2_w32(self + 0x24u, y);
+    sor2_w32(self + 0x06u, y + sor2_r32(self + 0x5Eu));
+    sor2_w32(self + 0x44u, 0u);
+}

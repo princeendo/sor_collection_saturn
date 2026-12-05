@@ -511,5 +511,7 @@ void sor2_player_move_bounded(uint32_t self);
 /* $00B4CC: a player's frame: pause, timer, state handler, score, move
  * (other: A1, buttons: D7.W, d3: the caller's D3.B). */
 void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
+/* $00B44E: a player's frame while it moves freely (as $00B4CC, unbounded). */
+void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
 
 #endif
