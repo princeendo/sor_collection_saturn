@@ -736,5 +736,7 @@ void sor2_stage_clear(void);
 void sor2_select_draw(void);
 /* $0069BE: the character select screen's mode handler (set-up, turns, fade to the stage). */
 void sor2_select_screen(void);
+/* $00049A: the VBlank interrupt handler (pads, tile, sprite and graphics DMAs, sound driver frame). */
+void sor2_vblank_interrupt(void);
 
 #endif
