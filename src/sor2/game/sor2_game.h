@@ -766,4 +766,13 @@ void sor2_area_setup(uint8_t d3);
  * (the caller's D3.B, D6.W, D7.W, A6). */
 void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6);
 
+/* $00762C: the stage frame, mode $14 (d3: the D3.B the first player's handlers get). */
+void sor2_stage_frame(uint8_t d3);
+/* $00670A: the game mode menu (1 player, 2 players, duel, options), mode $0C. */
+void sor2_mode_menu(void);
+/* $00046A: the main loop: each mode's handler from the table at $00118C; never returns. */
+void sor2_main_loop(void);
+/* $000208: the reset code: hardware set-up, work RAM, the sound driver, then the main loop. */
+void sor2_reset(void);
+
 #endif
