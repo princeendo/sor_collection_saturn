@@ -515,4 +515,25 @@ void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
 /* $00B44E: a player's frame while it moves freely (as $00B4CC, unbounded). */
 void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
 
+/* $0016C2: the VDP write command cmd (D5), then word (D6.W) count + 1 times (D7.W). */
+void sor2_vdp_fill_words(uint32_t cmd, uint16_t word, uint16_t count);
+/* $0080B0: a player's panel blanked (four rows from +$74 - $00060000). */
+void sor2_panel_blank(uint32_t self);
+/* $0083E8: a player at an area's end: health kept (C clear), a life used
+ * and entered again, or the game over (both C set). */
+typedef enum {
+    SOR2_LIFE_KEPT = 0,
+    SOR2_LIFE_USED = 1,      /* $007E9C ran: D6.W = $0780, D7.W = $FFFF */
+    SOR2_LIFE_GAME_OVER = 2, /* $00B988 (outside the slice) */
+} sor2_life_t;
+sor2_life_t sor2_end_life(uint32_t self);
+/* $0084C0: both players' health topped up at an area's end; true when one entered again. */
+bool sor2_end_health(void);
+/* $008510, $008506: an area's end: health, fade out, objects cleared (the
+ * dispatcher's D6.W, D7.W, A6 for $008812); $008506 after sound request 1. */
+void sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6);
+void sor2_end_fade_sound(uint16_t d6, uint16_t d7, uint32_t a6);
+/* $00897E: the stage clear: title, fade, the bonus tally into the scores. */
+void sor2_stage_clear(void);
+
 #endif
