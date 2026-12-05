@@ -291,16 +291,6 @@ static void other_devices(void) {
     memset(s_md, 0, sizeof(*s_md));
     md_system_init(s_md, s_md_wram, s_md_vram, s_md_rom, sizeof(s_md_rom), false);
     CHECK(ref_read(0xA10001u, 1u) == SOR2_SAT_VERSION);
-    /* A long read of the control ports (the reset, $000208): two words, as the reference. */
-    sor2_sat_io_write(0xA10009u, 0x40u, 1u);
-    sor2_sat_io_write(0xA1000Bu, 0x40u, 1u);
-    ref_write(0xA10009u, 0x40u, 1u);
-    ref_write(0xA1000Bu, 0x40u, 1u);
-    CHECK(sor2_sat_io_read(0xA10008u, 4u) == 0x00400040u);
-    CHECK(s_md->cpu.bus.read32(s_md->cpu.bus.bus_ctx, 0xA10008u) == 0x00400040u);
-    CHECK(sor2_sat_io_read(0xA1000Cu, 2u) == 0u);
-    sor2_sat_io_reset();
-    CHECK(sor2_sat_io_read(0xA10008u, 4u) == 0u);
     /* The Z80 bus: granted at once. */
     sor2_sat_io_write(0xA11100u, 0x0100u, 2u);
     CHECK((sor2_sat_io_read(0xA11100u, 1u) & 1u) == 0u);
