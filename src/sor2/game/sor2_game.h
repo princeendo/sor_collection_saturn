@@ -432,5 +432,20 @@ uint16_t sor2_random_below8(uint16_t n);
 uint16_t sor2_random_below(uint16_t n);
 /* $00F06A: every eighth frame, face as bit 0 of dirs (D1.W from $00F234). */
 void sor2_face_target_every8(uint32_t self, uint16_t dirs);
+/* $00F130, $00F1E8: an enemy's move kind 1, kind 5 (+$CE and its timings). */
+void sor2_enemy_move1(uint32_t self);
+void sor2_enemy_move5(uint32_t self);
+/* $00F0E0: draw an enemy's next move kind; true (C) when none is drawn. */
+bool sor2_enemy_choose_move(uint32_t self);
+/* $00F496: one of eight ways toward the target (D0). */
+uint16_t sor2_enemy_way8(uint32_t self);
+/* $00F520: a way toward the target from the table at $00F5A2 (pick: D0.B). */
+uint16_t sor2_enemy_way16(uint32_t self, uint8_t pick);
+/* $00F5B2: how an enemy stands off its target (base: D0.W). */
+typedef struct {
+    bool found;   /* a target (the original's C clear) */
+    uint16_t way; /* D0.W: -1 at the distance, else 2 or 6 */
+} sor2_stand_off_t;
+sor2_stand_off_t sor2_enemy_stand_off(uint32_t self, uint16_t base);
 
 #endif
