@@ -236,11 +236,3 @@ void sor2_item_drop_out(uint32_t self) {
     if ((h & 0x80000000u) == 0u) leave_play(self);
 }
 
-/* $015FD4: stopped (+$40, +$44 and the height cleared) and out of play. */
-static void debris_gone(uint32_t self) {
-    sor2_w32(self + OBJ_MOVE_X, 0u);
-    sor2_w32(self + OBJ_MOVE_Y, 0u);
-    sor2_w32(self + OBJ_HEIGHT, 0u);
-    leave_play(self);
-}
-
