@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: stage frame register flow (AK merged)
+
+- `sor2_left_t` carries D3.B/D6.W/D7.W/A6 out of each callee through
+  `$00762C`, replacing the `$FFFF`/`$FFFC70` stand-ins.
+- Host whole-game native run on `main`: route 0–15,490 passes (0 ticks
+  differ), the join passes, idle and mutant failure cases are rejected. Parity on `main` for the 20 entries passes (219 mutants rejected).
+- Still unmodelled: enemy handler D6/D7 leftovers without an area move,
+  palette handler A6, handler D3 (none changes compared state on the
+  routes).
+
 ## 2026-12-05 — M2.2b: AJ merged; M0.3 audio flow re-run
 
 - The latency branch (6 commits) is rebased onto `main`. Its discoveries are
