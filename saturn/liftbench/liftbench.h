@@ -85,6 +85,7 @@ static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], 
         return lb_target((sr & 1u) == 0u, a[0], (uint16_t)d[0], (uint16_t)d[2], (uint16_t)d[3], d[1]);
     case 0x00EDDCu:
     case 0x00EFA0u: return (d[5] & 0xFFu) << 8 | (d[3] & 0xFFu);
+    case 0x0077D4u: return d[3] & 0xFFu; /* the D3.B it leaves */
     default: return 0u;
     }
 }
@@ -142,6 +143,9 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x0019AEu: sor2_read_pads_z80_off(); return true;
     case 0x00DE6Au: sor2_section_scripts(); return true;
     case 0x00385Cu: sor2_scroll_camera(); return true;
+    case 0x001DAEu: sor2_enemy_bars(); return true;
+    case 0x0077D4u: *result = sor2_life_step(a[2], (uint8_t)d3); return true;
+    case 0x010C28u: sor2_item_on_ground(a[2]); return true;
     default: return false;
     }
 }
