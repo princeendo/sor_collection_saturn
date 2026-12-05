@@ -678,6 +678,9 @@ void sor2_item_pass(void);
 /* $013DAA: an enemy walking toward or around its target (its move kind +$CE). */
 void sor2_enemy_approach(uint32_t self);
 
+/* $01A94C: is an object's screen X left of 0 or right of 320 (the original's C)? */
+bool sor2_off_screen_x(uint32_t self);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
