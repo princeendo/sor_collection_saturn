@@ -652,6 +652,32 @@ void sor2_signal_wait(uint32_t self);
 /* $0154A8: Barbon's state $26 (breaking out: the bar and seven pieces). */
 void sor2_barbon_break_out(uint32_t self);
 
+/* $010C06: the item states with nothing to do (a bare RTS). */
+void sor2_item_idle(uint32_t self);
+/* $010C08: an object of kinds $8C-$94 leaves play once scrolled off the left. */
+void sor2_item_scroll_off(uint32_t self);
+/* $010D0C: an item knocked off the ground bounces, then goes or leaves its drop. */
+void sor2_item_knocked_off(uint32_t self);
+/* $010DFE: an item lying before it goes (flickers; +$72 counts down). */
+void sor2_item_fade_away(uint32_t self);
+/* $010E2E: an item falling to the ground, then lying (state 8) or going. */
+void sor2_item_fall(uint32_t self);
+/* $011C24: one piece of a broken object moves; returns the piece (A0) and the next speeds (A4). */
+typedef struct {
+    uint32_t obj;    /* the piece's slot (A0) */
+    uint32_t speeds; /* the next piece's speeds (A4) */
+} sor2_piece_t;
+sor2_piece_t sor2_item_move_piece(uint32_t obj, uint32_t speeds);
+/* $011BEC: a broken object's seven pieces fly until +$3A runs out. */
+void sor2_item_pieces(uint32_t self);
+/* $011D86: a kind-$4E object falls out of play. */
+void sor2_item_drop_out(uint32_t self);
+/* $010AF0: the six item objects at $FFF700: each state's handler, then its move. */
+void sor2_item_pass(void);
+
+/* $013DAA: an enemy walking toward or around its target (its move kind +$CE). */
+void sor2_enemy_approach(uint32_t self);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
