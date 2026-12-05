@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: eight-worker batch, 240 of 256
+
+- Workers Q–X lifted objects, items, enemy states and stage end. The
+  slice has 240 of 256 game routines lifted; 16 left.
+- Sound requests replay (the driver's device reads continue the
+  caller's answers); `@through-waits` checks code after a frame wait.
+- Fixed at merge: two duplicate lifts; `$013DAA` now goes on into
+  `$0141E2` with D3 instead of `sor2_outside_slice`.
+- Weekly 12% → 17%: about 0.6% a worker, ~6% of a 5-hour window.
+
 ## 2026-12-05 — M2.2b: six-worker batch, real slice size
 
 - 73 entries lifted, including the player dispatchers `$00B4CC` and
