@@ -1,5 +1,10 @@
 /*
- * $00DD8A sor2_enemy_pass: the caller's D3.B. Its callers read no
+ * $00DD8A sor2_enemy_pass: the caller's D3.B, D6.W, D7.W and A6. The
+ * stage frame's area flow reads the D6.W, D7.W and A6 it leaves (the
+ * last area move's D6 and D7), compared here except where an enemy
+ * handler ran after the last area move (D6, D7) or a palette handler ran
+ * (A6): what a handler leaves there is not modelled (the result's
+ * `loose`; 32 of the 564 route replays); its callers read no other
  * register it leaves; work RAM, device writes and sound requests are
  * compared. Some handlers request $02xx sounds, which take the Z80 bus
  * in the driver: those replays do not finish (@unreplayable).
@@ -18,6 +23,7 @@
  * @sweep FFF280 -3 3 --max 64
  * @sweep FFFC22 0 0 --set8 FFFC4D 01 --max 64
  * @sweep FFFC22 0 0 --or8 FFF1DE 10 --or8 FFF2DE 10 --or8 FFF3DE 10 --max 64
+ * @sweep FFFC22 0 0 --setreg D6 5555 --setreg D7 1234 --setreg A6 00ABCDEF --max 64
  * @mutant s/\& 0x0FFEu);/\& 0x0FFCu);/
  * @mutant s/\& 0x0FFEu) \* 2u)/\& 0x0FFEu) * 4u)/
  * @mutant s/(state \* 2u) - 4u/(state * 2u) - 8u/
@@ -39,13 +45,17 @@
  * @mutant s/case 0x00E908u: sor2_enemy_hit_reel(self)/case 0x00E908u: sor2_enemy_knocked_down(self)/
  * @mutant s/case 0x0165B2u: sor2_kind18_walk_state(self)/case 0x0165B2u: sor2_kind12_walk_state(self)/
  * @mutant s/case 0x015058u: sor2_barbon_fight(self)/case 0x015058u: sor2_barbon_idle(self)/
+ * @mutant s/            left.d6 = r.d6;//
+ * @mutant s/            left.d7 = r.d7;//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_enemy_pass((uint8_t)in->d[3]);
-    return true;
+    const sor2_left_t r = sor2_enemy_pass(sor2_left_in(in));
+    unsigned which = SOR2_LEFT_D6 | SOR2_LEFT_D7 | SOR2_LEFT_A6;
+    if ((r.loose & SOR2_LOOSE_D6_D7) != 0u) which &= ~(unsigned)(SOR2_LEFT_D6 | SOR2_LEFT_D7);
+    if ((r.loose & SOR2_LOOSE_A6) != 0u) which &= ~(unsigned)SOR2_LEFT_A6;
+    return sor2_left_matches(r, ref, which);
 }
 
 SOR2_PARITY_ENTRY(0x00DD8Au, call, "sor2_enemy_pass", 2u)

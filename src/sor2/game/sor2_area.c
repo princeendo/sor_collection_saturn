@@ -51,17 +51,20 @@ static int16_t s16(uint16_t v) { return (int16_t)v; }
  * offset from the table at $005692 (both face the same way) or $00561A.
  *
  * Returns the flags its callers test: D5.B ("clamped": $FF when X was
- * clamped) and D3.B ("on_edge": $FF when an edge set X). It leaves no
- * other value: a lifted caller that needs another register of the
- * original's adds it here, and its parity shows the need.
+ * clamped) and D3.B ("on_edge": $FF when an edge set X), and the D6.W
+ * and D7.W it leaves for the enemy pass's caller (sor2_left_t): D7.W =
+ * $FFFC44 * 8, D6.W = the row's flags, or, moving up, its +$04 (flags bit
+ * 0) or +$0A (else bit 1). It leaves no other value a caller reads.
  */
 sor2_area_t sor2_move_in_area(uint32_t obj) {
-    sor2_area_t r = {0u, 0u};
+    sor2_area_t r = {0u, 0u, 0u, 0u};
     uint32_t list = AREA_TABLE + (uint32_t)(int32_t)s16(sor2_r16(STAGE));
     list += (uint32_t)(int32_t)s16(sor2_be16(sor2_data(list, 2u)));
     const uint16_t step = (uint16_t)(sor2_r16(SECTION) << 3);
     const uint8_t *const row = sor2_data(list + (uint32_t)(int32_t)s16(step), ROW_BYTES);
     const uint16_t flags = sor2_be16(row + 0x0C);
+    r.d6 = flags;
+    r.d7 = step;
 
     /* X: a left edge, the left limit, a right edge, the right limit. */
     const uint32_t x_long = sor2_r32(obj + OBJ_X) + sor2_r32(obj + OBJ_VX);
@@ -142,9 +145,11 @@ sor2_area_t sor2_move_in_area(uint32_t obj) {
         uint16_t top = sor2_be16(row);
         const uint16_t x_now = sor2_r16(obj + OBJ_X);
         if ((flags & 0x01u) != 0u) {
-            if (s16(sor2_be16(row + 4)) <= s16(x_now)) top = sor2_be16(row + 2);
+            r.d6 = sor2_be16(row + 4);
+            if (s16(r.d6) <= s16(x_now)) top = sor2_be16(row + 2);
         } else if ((flags & 0x02u) != 0u) {
-            if (s16(sor2_be16(row + 0x0A)) <= s16(x_now)) top = sor2_be16(row + 2);
+            r.d6 = sor2_be16(row + 0x0A);
+            if (s16(r.d6) <= s16(x_now)) top = sor2_be16(row + 2);
         }
         if (r.on_edge != 0u) y = sor2_r16(obj + OBJ_Y);
         if (s16(y) <= s16(top)) y = top;

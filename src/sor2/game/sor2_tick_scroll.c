@@ -65,10 +65,12 @@ static void write_cells(uint32_t src, uint32_t count, uint32_t stride) {
  * and 32 - row cells of the upper block ($40 bytes apart, from the cell
  * at the column and row), then, when the row is not 0, the address of the
  * column at row 0 and `row` cells of the lower block; then the increment
- * back to 2. Its callers ($003828, $003990) read none of the registers it
- * leaves.
+ * back to 2. It leaves D6.W = the command's low word (D6 = the column's
+ * address before the row is added) and A6 just past the lower block's
+ * last cell read (its cell at the column, + $40 a cell written); the
+ * stage frame's area flow reads them (sor2_left_t, `in` for D3 and D7).
  */
-void sor2_draw_column(uint32_t maps, uint32_t cmd) {
+sor2_left_t sor2_draw_column(uint32_t maps, uint32_t cmd, sor2_left_t in) {
     const uint32_t map = maps + sx16(rom16(maps + sx16(sor2_r16(SECTION))));
     const uint16_t width = sor2_r16(MAP_WIDTH);
     const uint16_t x = (uint16_t)(0x150u - sor2_r16(DRAW_X));
@@ -89,6 +91,9 @@ void sor2_draw_column(uint32_t maps, uint32_t cmd) {
         write_cells(lower + sx16(cell_x), row, BLOCK_ROW);
     }
     sor2_vdp_ctrl(0x8F02u);
+    in.d6 = (uint16_t)at_column;
+    in.a6 = lower + sx16(cell_x) + BLOCK_ROW * row;
+    return in;
 }
 
 /*
@@ -101,10 +106,13 @@ void sor2_draw_column(uint32_t maps, uint32_t cmd) {
  * 2 + row * $80 (the VDP's increment is 2) it writes 32 - c cells of the
  * first block, from the cell column c; at the row's other plane half,
  * c + 12 cells of the second block when c is at most $14, else all 32 and,
- * back at the row's first half, c - 20 cells of the third. Its callers
- * ($003856, $003912) read none of the registers it leaves.
+ * back at the row's first half, c - 20 cells of the third. It leaves
+ * D3.B = the third block's number * 4 (its low byte), D6.W and D7.W = the
+ * command's low word (the addresses of the row's two halves) and A6 just
+ * past the second block's last cell read; the stage frame's area flow
+ * reads them (sor2_left_t).
  */
-void sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd) {
+sor2_left_t sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd, sor2_left_t in) {
     const uint32_t map = maps + sx16(rom16(maps + sx16(sor2_r16(SECTION))));
     const uint16_t width = sor2_r16(MAP_WIDTH);
     const uint16_t x = (uint16_t)(0u - sor2_r16(DRAW_X));
@@ -123,13 +131,19 @@ void sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd) {
     sor2_vdp_ctrl32(cmd + column + row_at);
     write_cells(first, 0x20u - c, 2u);
     sor2_vdp_ctrl32(cmd + other_half + row_at);
+    in.d3 = (uint8_t)((blocks[2] & 0x3Fu) << 2);
+    in.d6 = (uint16_t)cmd;
+    in.d7 = (uint16_t)cmd;
     if (c <= 0x14u) {
         write_cells(second, c + 12u, 2u);
-        return;
+        in.a6 = second + 2u * (c + 12u);
+        return in;
     }
     write_cells(second, 0x20u, 2u);
     sor2_vdp_ctrl32(cmd + this_half + row_at);
     write_cells(third, c - 20u, 2u);
+    in.a6 = second + 2u * 0x20u;
+    return in;
 }
 
 /* Is a player who is in play (+$82 not negative) less than $80 past
@@ -156,11 +170,12 @@ static bool holds_camera(uint32_t player, uint32_t field, uint16_t edge) {
  *    player in play is at least $80 beyond -X at +$20: X - 1; when that is
  *    not the last column drawn ($FC84), it becomes it, $FC46/$FC48 = X/Y
  *    and $003BE0 draws a column.
- * Its callers ($005E1A, $0076A0 and others) read none of the registers it
- * leaves.
+ * It returns the D3.B, D6.W, D7.W and A6 that its drawing leaves ($003CCA,
+ * $003BE0; `in` when it draws nothing), which the stage frame's area flow
+ * reads; its other callers ($005E1A and others) read none of them.
  */
-void sor2_scroll_camera(void) {
-    if ((int16_t)sor2_r16(PLAYER1 + OBJ_LIVES) < 0 && (int16_t)sor2_r16(PLAYER2 + OBJ_LIVES) < 0) return;
+sor2_left_t sor2_scroll_camera(sor2_left_t in) {
+    if ((int16_t)sor2_r16(PLAYER1 + OBJ_LIVES) < 0 && (int16_t)sor2_r16(PLAYER2 + OBJ_LIVES) < 0) return in;
     uint32_t limits = stage_list(LIMITS) + sx16((uint16_t)(sor2_r16(SECTION) << 2));
     if ((uint8_t)rom16(limits + 6u) == 1u) {
         const uint16_t base = rom16(limits + 2u);
@@ -174,20 +189,20 @@ void sor2_scroll_camera(void) {
                 sor2_w16(LAST_ROW, new_y);
                 sor2_w16(DRAW_Y, new_y);
                 sor2_w16(DRAW_X, sor2_r16(CAMERA_X));
-                sor2_draw_row(stage_list(DRAW_LISTS), 0xF0u, sor2_r32(PLANE_COMMAND));
+                in = sor2_draw_row(stage_list(DRAW_LISTS), 0xF0u, sor2_r32(PLANE_COMMAND), in);
             }
         }
     }
     limits = stage_list(LIMITS) + sx16((uint16_t)(sor2_r16(SECTION) << 2));
     const uint16_t x = sor2_r16(CAMERA_X);
-    if ((int16_t)x <= (int16_t)rom16(limits)) return;
+    if ((int16_t)x <= (int16_t)rom16(limits)) return in;
     const uint16_t edge = (uint16_t)(0u - x);
-    if (holds_camera(PLAYER1, OBJ_SHADOW_X, edge) || holds_camera(PLAYER2, OBJ_SHADOW_X, edge)) return;
+    if (holds_camera(PLAYER1, OBJ_SHADOW_X, edge) || holds_camera(PLAYER2, OBJ_SHADOW_X, edge)) return in;
     sor2_w16(CAMERA_X, (uint16_t)(x - 1u));
     const uint16_t new_x = sor2_r16(CAMERA_X);
-    if (new_x == sor2_r16(LAST_COLUMN)) return;
+    if (new_x == sor2_r16(LAST_COLUMN)) return in;
     sor2_w16(LAST_COLUMN, new_x);
     sor2_w16(DRAW_X, new_x);
     sor2_w16(DRAW_Y, sor2_r16(CAMERA_Y));
-    sor2_draw_column(stage_list(DRAW_LISTS), sor2_r32(PLANE_COMMAND));
+    return sor2_draw_column(stage_list(DRAW_LISTS), sor2_r32(PLANE_COMMAND), in);
 }

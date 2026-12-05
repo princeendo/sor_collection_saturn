@@ -6,15 +6,17 @@
  * number of waits are compared. @every 24 keeps the captures in Stage 1.
  *
  * D3.B, and the area flow's D6.W, D7.W and A6: on the 68000 they are what
- * the code before each call leaves ($001A18's object pass, the players'
- * and enemies' handlers, the enemy bars), which no lifted callee returns.
- * The D3.B the stage frame passes on are its argument and then what
- * $0077D4 returns ($D9 while a player's state is below $36); captures at
- * $007676 and $00769A show the 68000's D3.B differs there ($B4, $9C, ...
- * and $00, $FF, $DA, ...). No replay here differs for it: it reaches work
- * RAM only through $0048E6 (an attack frame with no box) and the area
- * ends' handlers ($FFFC32-$FFFC39 get D6.W, D7.W and A6), which no
- * capture took.
+ * the code before each call leaves. The callees return them (sor2_left_t)
+ * and the stage frame threads them: $001A18 (A6 the sprite queue end, D6
+ * $FFFF after the object pass), D7 the buttons, $00D6C8 by way of $00B4CC
+ * (D6 from the Y move's wall test, D7 = $FFFC44 * 8), $0077D4 (D3), the
+ * last $00EDDC of $00DD8A (D3, D6, D7), the bars $001DAE (D3, D7, A6) and
+ * the draws of $00385C and $003162. Not modelled: what the players',
+ * enemies' and items' state handlers and $0053EA leave in D3, and what an
+ * enemy handler leaves in D6, D7 and A6 (the palette handlers $01446A,
+ * $014A42, $014E16 set A6). The area ends' handlers store D6.W, D7.W and
+ * A6 at $FFFC32-$FFFC39; no capture here took one (the host whole-game
+ * run tests/parity/sor2_native_run.sh does).
  *
  * Sweeps: the continue screen ($FFFC3F; A pressed with continues and
  * credits to count, on whichever console the synthetic version answers;
@@ -53,10 +55,10 @@
  * @mutant s/if (sor2_r8(CONTINUE) != 0u) {/if (sor2_r8(CONTINUE) == 0u) {/
  * @mutant s/sor2_r16(FRAMES) + 1u/sor2_r16(FRAMES) + 2u/
  * @mutant s/OBJ_STATE) == STATE_OUT ||/OBJ_STATE) != STATE_OUT ||/
- * @mutant s/sor2_wait_frames(0u); \(..\) \$007660/sor2_wait_frames(1u); \1 $007660/
- * @mutant s/sor2_player_tick(P1, P2, sor2_r16(P1_BUTTONS), d3)/sor2_player_tick(P1, P2, sor2_r16(P2_BUTTONS), d3)/
- * @mutant s/d3 = sor2_life_step(P2, d3);/d3 = sor2_life_step(P1, d3);/
- * @mutant s/    sor2_enemy_bars();//
+ * @mutant s/play_objects(sor2_wait_frames_left(0u, entry))/play_objects(sor2_wait_frames_left(1u, entry))/
+ * @mutant s/r.d7 = sor2_r16(P1_BUTTONS);/r.d7 = sor2_r16(P2_BUTTONS);/
+ * @mutant s/r.d3 = sor2_life_step(P2, r.d3);/r.d3 = sor2_life_step(P1, r.d3);/
+ * @mutant s/    r = sor2_enemy_bars(r);//
  * @mutant s/STATE_PLAYING \&\& sor2_r16(P2/STATE_PLAYING || sor2_r16(P2/
  * @mutant s/if (sor2_r8(TIMER_STOP) != 0u) return;/if (sor2_r8(TIMER_STOP) == 0u) return;/
  * @mutant s/if (sor2_r16(TIMER) == 0u) {/if (sor2_r16(TIMER) != 0u) {/

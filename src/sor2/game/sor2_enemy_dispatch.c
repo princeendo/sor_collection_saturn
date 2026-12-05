@@ -100,8 +100,12 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
  * was clear, $00EDDC moves the object in the walkable area. `d3` is the
  * D3.B the first handler gets; $00EDDC leaves its edge flag in D3.B for
  * the next. A handler's own D3 is not kept (see the report in the spec).
+ * Returns the D3.B, D6.W and D7.W the last $00EDDC leaves (`left`'s when
+ * none runs) and `left`'s A6: what a handler leaves in them is not
+ * returned (see sor2_enemy_pass); `loose` marks where that happened.
  */
-static void enemy_pass(uint8_t d3) {
+static sor2_left_t enemy_pass(sor2_left_t left) {
+    uint8_t d3 = left.d3;
     uint32_t self = ENEMY_FIRST;
     for (unsigned i = 0; i < ENEMY_COUNT; i++, self += ENEMY_STRIDE) {
         const uint16_t state = (uint16_t)(sor2_r16(self + OBJ_STATE) & 0x0FFEu);
@@ -121,13 +125,24 @@ static void enemy_pass(uint8_t d3) {
                 sor2_outside_slice(NO_TABLE);
             } else {
                 const uint32_t slot = table + (uint32_t)(int32_t)(int16_t)(uint16_t)(state * 2u) - 4u;
-                run_handler(self, sor2_be32(sor2_data(slot, 4u)), d3);
+                const uint32_t handler = sor2_be32(sor2_data(slot, 4u));
+                run_handler(self, handler, d3);
+                left.loose |= SOR2_LOOSE_D6_D7;
+                if (handler == 0x01446Au || handler == 0x014A42u || handler == 0x014E16u) left.loose |= SOR2_LOOSE_A6;
             }
         }
         const uint8_t de = sor2_r8(self + OBJ_FLAGS_DE);
         sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(de & ~0x10u));
-        if ((de & 0x10u) == 0u) d3 = sor2_move_in_area(self).on_edge;
+        if ((de & 0x10u) == 0u) {
+            const sor2_area_t r = sor2_move_in_area(self);
+            d3 = r.on_edge;
+            left.d3 = r.on_edge;
+            left.d6 = r.d6;
+            left.d7 = r.d7;
+            left.loose &= (uint8_t)~SOR2_LOOSE_D6_D7;
+        }
     }
+    return left;
 }
 
 /*
@@ -141,7 +156,8 @@ void sor2_enemy_pass_start(uint8_t d3) {
     sor2_w16(ENEMY_LIMIT, 0xFFFFu);
     sor2_section_scripts();
     sor2_w16(ENEMY_LIMIT, 0x32u);
-    enemy_pass(d3);
+    const sor2_left_t left = {d3, 0u, 0u, 0u, 0u};
+    (void)enemy_pass(left);
 }
 
 /*
@@ -149,14 +165,21 @@ void sor2_enemy_pass_start(uint8_t d3) {
  *
  * One frame of the enemies: when $FFFC4D is set it is cleared and every
  * enemy knocked down ($00E526); the section's scripts ($00DE6A); the pass
- * ($00DD9E). `d3` is the caller's D3.B. Its callers read no register it
- * leaves.
+ * ($00DD9E). `in` holds the caller's D3.B, D6.W, D7.W and A6. It returns
+ * the ones the pass leaves, which the stage frame's area flow reads: D3.B,
+ * D6.W and D7.W as the last area move ($00EDDC) leaves them, and A6 as
+ * `in`. Not returned: what a handler leaves when no area move follows it
+ * (the last objects with +$DE bit 4 set: D6, D7) or at all (A6: the
+ * palette handlers $01446A, $014A42 and $014E16 leave it past their
+ * palette), and the D3 $00DE6A and the handlers leave for the next one
+ * (docs/known_unknowns.md); `loose` marks those (SOR2_LOOSE_*). Its
+ * callers read no other register it leaves.
  */
-void sor2_enemy_pass(uint8_t d3) {
+sor2_left_t sor2_enemy_pass(sor2_left_t in) {
     if (sor2_r8(KNOCK_ALL) != 0u) {
         sor2_w8(KNOCK_ALL, 0u);
         sor2_enemies_knock_all();
     }
     sor2_section_scripts();
-    enemy_pass(d3);
+    return enemy_pass(in);
 }

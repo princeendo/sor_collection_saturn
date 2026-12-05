@@ -1,7 +1,8 @@
 /*
- * $00385C sor2_scroll_camera: no register input. Its callers ($005E1A,
- * $0076A0 and others) read none of the registers it leaves; work RAM and
- * the port writes (from $003BE0, $003CCA) are compared. The test of +2
+ * $00385C sor2_scroll_camera: D3.B, D6.W, D7.W and A6 pass through, or
+ * hold what the draws ($003BE0, $003CCA) leave; the stage frame $00762C
+ * passes them on to $008188. They are compared with work RAM and the
+ * port writes. The test of +2
  * against 0 is not checked: no section of any stage scrolls up with +2
  * zero ($003996's lists), and other sections' maps are not in Stage 1's
  * packs.
@@ -18,19 +19,17 @@
  * @mutant s/stage_list(DRAW_LISTS), 0xF0u/stage_list(DRAW_LISTS), 0xE0u/
  * @mutant s/< 0 \&\& (int16_t)sor2_r16(PLAYER2/< 0 || (int16_t)sor2_r16(PLAYER2/
  * @mutant s/!holds_camera(PLAYER2, OBJ_SHADOW_Y, y)/true/
- * @mutant s/holds_camera(PLAYER2, OBJ_SHADOW_X, edge)) return;/false) return;/
+ * @mutant s/holds_camera(PLAYER2, OBJ_SHADOW_X, edge)) return in;/false) return in;/
  * @mutant s/rom16(limits + 4u) != y/rom16(limits + 2u) != y/
- * @mutant s/if (new_x == sor2_r16(LAST_COLUMN)) return;//
+ * @mutant s/if (new_x == sor2_r16(LAST_COLUMN)) return in;//
  * @mutant s/if (new_y != sor2_r16(LAST_ROW))/if (1)/
  * @mutant s/sor2_w16(DRAW_Y, sor2_r16(CAMERA_Y));/sor2_w16(DRAW_Y, sor2_r16(CAMERA_X));/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)in;
-    (void)ref;
-    sor2_scroll_camera();
-    return true;
+    const sor2_left_t r = sor2_scroll_camera(sor2_left_in(in));
+    return sor2_left_matches(r, ref, SOR2_LEFT_ALL);
 }
 
 SOR2_PARITY_ENTRY(0x00385Cu, call, "sor2_scroll_camera", 1u)

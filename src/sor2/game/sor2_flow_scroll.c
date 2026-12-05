@@ -42,23 +42,24 @@ static uint32_t follow(uint32_t at) { return at + sx16(sor2_be16(sor2_data(at, 2
  *  - when the background Y $FC1E is not the last row drawn ($FC82): the
  *    row is $F0 pixels down (0 when Y is below the last, unsigned), Y
  *    becomes the last, $FC48/$FC46 = Y/X and $003CCA draws it.
+ * Returns the registers the drawing leaves (`in` when it draws nothing).
  */
-static void draw_tail(void) {
+static sor2_left_t draw_tail(sor2_left_t in) {
     const uint32_t maps = follow(TAIL_LISTS + sx16(sor2_r16(STAGE)));
     const uint16_t x = sor2_r16(BACK_X);
     if (x != sor2_r16(LAST_COLUMN)) {
         sor2_w16(LAST_COLUMN, x);
         sor2_w16(DRAW_X, x);
         sor2_w16(DRAW_Y, sor2_r16(BACK_Y));
-        sor2_draw_column(maps, sor2_r32(BACK_COMMAND));
+        in = sor2_draw_column(maps, sor2_r32(BACK_COMMAND), in);
     }
     const uint16_t y = sor2_r16(BACK_Y);
     const uint16_t last = sor2_r16(LAST_ROW);
-    if (y == last) return;
+    if (y == last) return in;
     sor2_w16(LAST_ROW, y);
     sor2_w16(DRAW_Y, y);
     sor2_w16(DRAW_X, sor2_r16(BACK_X));
-    sor2_draw_row(maps, y < last ? 0u : ROW_BELOW, sor2_r32(BACK_COMMAND));
+    return sor2_draw_row(maps, y < last ? 0u : ROW_BELOW, sor2_r32(BACK_COMMAND), in);
 }
 
 /*
@@ -82,9 +83,10 @@ static void sway_phase(void) {
  * Y; with X the camera's and H = X >> 1 (arithmetic), the line scroll
  * table below $FFEBB0 (written downwards): 80 line pairs (H plus the
  * word at $002198 + the phase, then X; the phase is $FC72 with its low
- * byte stepping by 2), $FC73 up by 2, then 176 pairs (H, then X).
+ * byte stepping by 2), $FC73 up by 2, then 176 pairs (H, then X). It
+ * leaves D3.W = H (returned as its low byte).
  */
-static void line_wave(void) {
+static uint8_t line_wave(void) {
     sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
     const uint16_t x = sor2_r16(CAMERA_X);
     const uint16_t h = (uint16_t)((int16_t)x >> 1);
@@ -104,6 +106,7 @@ static void line_wave(void) {
         at -= 2u;
         sor2_w16(at, x);
     }
+    return (uint8_t)h;
 }
 
 /*
@@ -118,18 +121,20 @@ static void line_wave(void) {
  *  - $00323A (sections 8, $0A): Y = camera Y, X = camera X plus camera
  *    X >> 2 (arithmetic); then the tail;
  *  - $003252 (section $0C): sor2_layer_scroll_half.
- * Every other handler is outside the slice. Its callers ($005E1E,
- * $0076A4, $008968, $00A566, and $008790, $0087A8, which jump here) read
- * none of the registers it leaves.
+ * Every other handler is outside the slice. It returns the D3.B, D6.W,
+ * D7.W and A6 the handler leaves (the tail's drawing, $0032D6's D3; `in`
+ * otherwise), which the stage frame's area flow reads; its other callers
+ * ($005E1E, $008968, $00A566, and $008790, $0087A8, which jump here) read
+ * none of them.
  */
-void sor2_scroll_background(void) {
+sor2_left_t sor2_scroll_background(sor2_left_t in) {
     const uint32_t stage = follow(HANDLERS + sx16(sor2_r16(STAGE)));
     const uint32_t handler = follow(stage + sx16(sor2_r16(SECTION)));
     switch (handler) {
     case 0x003218u:
         sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
         sor2_w16(BACK_X, (uint16_t)(sor2_r16(CAMERA_X) * 2u));
-        draw_tail();
+        in = draw_tail(in);
         break;
     case 0x00322Cu:
         sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
@@ -139,7 +144,7 @@ void sor2_scroll_background(void) {
         sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
         const uint16_t x = sor2_r16(CAMERA_X);
         sor2_w16(BACK_X, (uint16_t)(x + (uint16_t)((int16_t)x >> 2)));
-        draw_tail();
+        in = draw_tail(in);
         break;
     }
     case 0x003252u:
@@ -153,10 +158,11 @@ void sor2_scroll_background(void) {
         sway_phase();
         break;
     case 0x0032D6u:
-        line_wave();
+        in.d3 = line_wave();
         break;
     default:
         sor2_outside_slice(handler);
         break;
     }
+    return in;
 }

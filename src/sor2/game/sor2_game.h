@@ -195,7 +195,24 @@ uint32_t sor2_move_by_speed(uint32_t obj);
 typedef struct {
     uint8_t clamped; /* $FF when X was clamped (the original's D5.B) */
     uint8_t on_edge; /* $FF when an edge set X (D3.B) */
+    uint16_t d6;     /* D6.W: the row's flags, or its +$04/+$0A when moving up */
+    uint16_t d7;     /* D7.W: $FFFC44 * 8 */
 } sor2_area_t;
+/* D3.B, D6.W, D7.W and A6 as a routine leaves them, for a later routine
+ * that reads them (the stage frame's area flow keeps D6, D7 and A6 at
+ * $FFFC32-$FFFC39). A routine passes on the fields of `in` it does not
+ * change. */
+typedef struct {
+    uint8_t d3;
+    uint16_t d6;
+    uint16_t d7;
+    uint32_t a6;
+    uint8_t loose; /* SOR2_LOOSE_*: what an enemy handler left, not modelled */
+} sor2_left_t;
+enum {
+    SOR2_LOOSE_D6_D7 = 0x01u, /* an enemy handler ran after the last area move */
+    SOR2_LOOSE_A6 = 0x02u,    /* a palette handler ($01446A, $014A42, $014E16) ran */
+};
 sor2_area_t sor2_move_in_area(uint32_t obj);
 sor2_area_t sor2_enemy_walk_step(uint32_t self, uint16_t anim);
 /* $0053EA: do two objects overlap in depth (the original's C flag)? */
@@ -310,6 +327,8 @@ void sor2_player_walk(uint32_t self, uint16_t buttons);
 
 /* $001A18: wait for frames + 1 frames (object pass, sprite queue end, VBlank). */
 void sor2_wait_frames(uint16_t frames);
+/* As $001A18, returning the A6 and D6.W it leaves (`in` for the rest). */
+sor2_left_t sor2_wait_frames_left(uint16_t frames, sor2_left_t in);
 /* $007E9C: a player enters play (drops in; its panel), or its panel blanked. */
 void sor2_player_enter(uint32_t self);
 /* $00B776: a player joins (the other player `other` in A1). */
@@ -457,19 +476,22 @@ typedef struct {
 } sor2_stand_off_t;
 sor2_stand_off_t sor2_enemy_stand_off(uint32_t self, uint16_t base);
 /* $003BE0, $003CCA: the plane column, row (D4.W `below` the camera) coming
- * into view, from the stage's map list `maps` (A0) at VDP command `cmd` (D5). */
-void sor2_draw_column(uint32_t maps, uint32_t cmd);
-void sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd);
-/* $00385C: scroll the camera up and left after the players; draw what comes into view. */
-void sor2_scroll_camera(void);
+ * into view, from the stage's map list `maps` (A0) at VDP command `cmd` (D5);
+ * they return the registers they leave (column: D6, A6; row: D3, D6, D7, A6). */
+sor2_left_t sor2_draw_column(uint32_t maps, uint32_t cmd, sor2_left_t in);
+sor2_left_t sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd, sor2_left_t in);
+/* $00385C: scroll the camera up and left after the players; draw what comes
+ * into view (returns the registers the draws leave). */
+sor2_left_t sor2_scroll_camera(sor2_left_t in);
 
 /* $001D3E: the health bar part of $001CE8 (no entry of its own; $0077D4 jumps to it). */
 void sor2_draw_bar(uint32_t self, uint32_t tiles);
 /* $0077D4: a player's shown life a step toward its life; returns the D3.B it leaves. */
 uint8_t sor2_life_step(uint32_t self, uint8_t d3);
-/* $001DCC, $001DAE: a player's view of the enemy it fights (VDP command D1, face tile D2.W); both players'. */
+/* $001DCC, $001DAE: a player's view of the enemy it fights (VDP command D1,
+ * face tile D2.W); both players' (returns D3, D7, A6 as the bars leave them). */
 void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile);
-void sor2_enemy_bars(void);
+sor2_left_t sor2_enemy_bars(sor2_left_t in);
 /* $010FC8: place `obj` (A0) at the shadow of `self` (A2), offset by D0, D1, facing as self. */
 void sor2_place_at_shadow(uint32_t obj, uint32_t self, uint32_t dx, uint32_t dy);
 /* $011004: `obj`'s animation `anim`, facing as `self`; returns it with bit 0 clear (D0.W). */
@@ -515,11 +537,12 @@ uint16_t sor2_story_text_row(uint16_t row);
 void sor2_story_put_char(uint16_t c, uint16_t vram);
 /* $02422A: a text line's indent (by console region). */
 uint16_t sor2_story_text_indent(uint32_t str);
-/* $00D6C8: a player moves by its speed, kept inside the screen and walls. */
-void sor2_player_move_bounded(uint32_t self);
+/* $00D6C8: a player moves by its speed, kept inside the screen and walls
+ * (returns D6.W from the Y move's wall test, D7.W = $FFFC44 * 8). */
+sor2_left_t sor2_player_move_bounded(uint32_t self, sor2_left_t in);
 /* $00B4CC: a player's frame: pause, timer, state handler, score, move
- * (other: A1, buttons: D7.W, d3: the caller's D3.B). */
-void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
+ * (other: A1, buttons: D7.W, in.d3: the caller's D3.B; returns $00D6C8's). */
+sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, sor2_left_t in);
 /* $00B44E: a player's frame while it moves freely (as $00B4CC, unbounded). */
 void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
 /* $001A5E: wait for frames + 1 frames ($FFFC10 = 2, no object pass). */
@@ -744,12 +767,15 @@ void sor2_kind12_walk_state(uint32_t self);
 /* $015B04: Electra (enemy kind $10), state 2: walk about, decide, whip or jump. */
 void sor2_electra_walk(uint32_t self);
 
-/* $00DD76, $00DD8A: the enemy pass (six objects at $FFF100) at a section's start, and each frame; d3: the caller's D3.B. */
+/* $00DD76, $00DD8A: the enemy pass (six objects at $FFF100) at a section's
+ * start, and each frame; d3: the caller's D3.B ($00DD8A returns D3, D6, D7 as
+ * the last $00EDDC leaves them). */
 void sor2_enemy_pass_start(uint8_t d3);
-void sor2_enemy_pass(uint8_t d3);
+sor2_left_t sor2_enemy_pass(sor2_left_t in);
 
-/* $003162: the background's scroll for the section, and what comes into view. */
-void sor2_scroll_background(void);
+/* $003162: the background's scroll for the section, and what comes into view
+ * (returns the registers the draws leave). */
+sor2_left_t sor2_scroll_background(sor2_left_t in);
 
 /* $0087A8, $008790: the frame while the players walk in freely; after the start's resets (d3: the caller's D3.B). */
 void sor2_walk_in_frame(uint8_t d3);

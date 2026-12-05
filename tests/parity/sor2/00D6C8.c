@@ -1,7 +1,8 @@
 /*
- * $00D6C8 sor2_player_move_bounded: the player in A2. Its callers ($00CEE8
- * and $00B4CC's callers) read no register or flag it leaves; work RAM is
- * compared.
+ * $00D6C8 sor2_player_move_bounded: the player in A2. The stage frame's
+ * area flow reads the D6.W ($004B18's count for the y move) and D7.W
+ * (FC44 * 8) it leaves, compared here with the A6 it keeps; its callers
+ * read no other register or flag it leaves; work RAM is compared.
  *
  * The first two sweeps move the route's players around the screen's edges
  * and the section's top. The others fix the scroll (FC22 0: the screen is
@@ -44,13 +45,14 @@
  * @mutant s/(int16_t)bound(rec, 0xAu) <= now/(int16_t)bound(rec, 0xAu) > now/
  * @mutant s/} else if ((flags \& 2u)/} else if ((flags \& 8u)/
  * @mutant s/<< 3);/<< 2);/
+ * @mutant s/return (uint16_t)(5u - ((touched - 0xFFFFF700u) >> 7));/return 0xFFFFu;/
+ * @mutant s/if (touched == 0u) return 0xFFFFu;/if (touched == 0u) return 0u;/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_player_move_bounded(in->a[2]);
-    return true;
+    const sor2_left_t r = sor2_player_move_bounded(in->a[2], sor2_left_in(in));
+    return sor2_left_matches(r, ref, SOR2_LEFT_D6 | SOR2_LEFT_D7 | SOR2_LEFT_A6);
 }
 
 SOR2_PARITY_ENTRY(0x00D6C8u, call, "sor2_player_move_bounded", 2u)

@@ -1,7 +1,8 @@
 /*
- * $003162 sor2_scroll_background: no register input. Its callers read
- * none of the registers it leaves; work RAM and the port writes (from
- * $003BE0 and $003CCA) are compared. The route calls it about once a
+ * $003162 sor2_scroll_background: D3.B, D6.W, D7.W and A6 pass through,
+ * or hold what the draws ($003BE0, $003CCA) and $0032D6 leave; the stage
+ * frame $00762C passes them on to $008188. They are compared with work
+ * RAM and the port writes. The route calls it about once a
  * frame; @every 24 keeps the 512 captures in Stage 1 (stage 0), whose
  * sections run the handlers $003218, $00322C, $00323A and $003252. The
  * sweeps move the last column and row drawn off the background's, and
@@ -30,20 +31,18 @@
  * @mutant s/(int16_t)x >> 2/(int16_t)x >> 1/
  * @mutant s/y < last ? 0u : ROW_BELOW/y > last ? 0u : ROW_BELOW/
  * @mutant s/if (x != sor2_r16(LAST_COLUMN))/if (1)/
- * @mutant s/if (y == last) return;//
+ * @mutant s/if (y == last) return in;//
  * @mutant s/sor2_w16(DRAW_Y, sor2_r16(BACK_Y));/sor2_w16(DRAW_Y, sor2_r16(BACK_X));/
  * @mutant s/sor2_w16(DRAW_X, sor2_r16(BACK_X));/sor2_w16(DRAW_X, sor2_r16(BACK_Y));/
- * @mutant s/sor2_w16(BACK_X, sor2_r16(CAMERA_X));/sor2_w16(BACK_X, sor2_r16(CAMERA_X)); draw_tail();/
+ * @mutant s/sor2_w16(BACK_X, sor2_r16(CAMERA_X));/sor2_w16(BACK_X, sor2_r16(CAMERA_X)); (void)draw_tail(in);/
  * @mutant s/case 0x003252u:/case 0x003254u:/
  * @mutant s/TAIL_LISTS = 0x003DF6u/TAIL_LISTS = 0x003DE4u/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)in;
-    (void)ref;
-    sor2_scroll_background();
-    return true;
+    const sor2_left_t r = sor2_scroll_background(sor2_left_in(in));
+    return sor2_left_matches(r, ref, SOR2_LEFT_ALL);
 }
 
 SOR2_PARITY_ENTRY(0x003162u, call, "sor2_scroll_background", 0u)

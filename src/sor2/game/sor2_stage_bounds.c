@@ -14,16 +14,19 @@ static uint16_t bound(uint32_t rec, uint32_t off) { return sor2_be16(sor2_data(r
 /* Write a position (+$20 x or +$24 y, long) and its screen copy (+$02 or
  * +$06, the position plus +$5A or +$5E), clear the speed (+$40 or +$44),
  * and put the old position back when the object then touches one of the
- * six objects at $FFF700 ($004B18). */
-static void move_axis(uint32_t self, uint32_t pos, uint32_t screen, uint32_t shift, uint32_t speed, uint32_t value) {
+ * six objects at $FFF700 ($004B18). Returns the D6.W $004B18 leaves: its
+ * count down from 5 at the object touched (5 - its index), else $FFFF
+ * (a player is below $FFF700, so the loop always runs). */
+static uint16_t move_axis(uint32_t self, uint32_t pos, uint32_t screen, uint32_t shift, uint32_t speed, uint32_t value) {
     const uint32_t old = sor2_r32(self + pos);
     sor2_w32(self + pos, value);
     sor2_w32(self + screen, value + sor2_r32(self + shift));
     sor2_w32(self + speed, 0u);
-    if (sor2_find_touching(self) != 0u) {
-        sor2_w32(self + pos, old);
-        sor2_w32(self + screen, old + sor2_r32(self + shift));
-    }
+    const uint32_t touched = sor2_find_touching(self);
+    if (touched == 0u) return 0xFFFFu;
+    sor2_w32(self + pos, old);
+    sor2_w32(self + screen, old + sor2_r32(self + shift));
+    return (uint16_t)(5u - ((touched - 0xFFFFF700u) >> 7));
 }
 
 /*
@@ -31,7 +34,12 @@ static void move_axis(uint32_t self, uint32_t pos, uint32_t screen, uint32_t shi
  *
  * The player in `self` (A2) moves by its speed (+$40 x, +$44 y; 16.16),
  * clamped, then the speed is cleared. Called from $00CEE8 and as the tail
- * of $00B4CC. Its callers read no register or flag it leaves.
+ * of $00B4CC. It returns the D6.W and D7.W it leaves (`in` for D3 and A6):
+ * D7.W = FC44 * 8 and D6.W = $004B18's count for the y move (the x
+ * move's is saved and restored), which the stage frame's area flow
+ * reads; its callers read no other register or flag it leaves. The D3.W
+ * the y move's $0053EA leaves (self's +$6A, doubled when the depths
+ * overlap) is not returned.
  *
  * The section's record is $D890 + FC42, plus the word there, plus
  * FC44 * 8; its words are: +0 top, +2 top past a wall, +4/+6 the first
@@ -50,7 +58,7 @@ static void move_axis(uint32_t self, uint32_t pos, uint32_t screen, uint32_t shi
  * +2 once x is at or right of the wall's start (+4 for the first wall,
  * +A for the second); a player pinned by a wall keeps its old y.
  */
-void sor2_player_move_bounded(uint32_t self) {
+sor2_left_t sor2_player_move_bounded(uint32_t self, sor2_left_t in) {
     const uint16_t scroll = (uint16_t)-sor2_r16(0xFFFFFC22u);
     const int16_t left = (int16_t)(uint16_t)(scroll + 0x10u);
     const int16_t right = (int16_t)(uint16_t)(scroll + 0x130u);
@@ -59,7 +67,8 @@ void sor2_player_move_bounded(uint32_t self) {
 
     uint32_t rec = BOUNDS_TABLE + (uint32_t)(int32_t)(int16_t)sor2_r16(0xFFFFFC42u);
     rec += (uint32_t)(int32_t)(int16_t)bound(rec, 0u);
-    rec += (uint32_t)(int32_t)(int16_t)(uint16_t)(sor2_r16(0xFFFFFC44u) << 3);
+    in.d7 = (uint16_t)(sor2_r16(0xFFFFFC44u) << 3);
+    rec += (uint32_t)(int32_t)(int16_t)in.d7;
     const uint16_t flags = bound(rec, 0xCu);
     const uint16_t top = bound(rec, 0u);
 
@@ -109,7 +118,7 @@ void sor2_player_move_bounded(uint32_t self) {
         xi = right;
         clamped = true;
     }
-    move_axis(self, 0x20u, 0x02u, 0x5Au, 0x40u, (uint32_t)(uint16_t)xi << 16 | (x & 0xFFFFu));
+    (void)move_axis(self, 0x20u, 0x02u, 0x5Au, 0x40u, (uint32_t)(uint16_t)xi << 16 | (x & 0xFFFFu));
 
     if (clamped && (sor2_r8(self + 0x49u) & 0x20u) != 0u) {
         const uint32_t held = sor2_r32(self + 0x86u);
@@ -136,5 +145,6 @@ void sor2_player_move_bounded(uint32_t self) {
         if (pinned) yi = (int16_t)sor2_r16(self + 0x24u);
         if (yi <= limit) yi = limit;
     }
-    move_axis(self, 0x24u, 0x06u, 0x5Eu, 0x44u, (uint32_t)(uint16_t)yi << 16 | (y & 0xFFFFu));
+    in.d6 = move_axis(self, 0x24u, 0x06u, 0x5Eu, 0x44u, (uint32_t)(uint16_t)yi << 16 | (y & 0xFFFFu));
+    return in;
 }

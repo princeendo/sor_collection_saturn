@@ -61,14 +61,17 @@ uint8_t sor2_life_step(uint32_t self, uint8_t d3) {
 /* $001E2E: put up the bar of `enemy` in the player's half: the enemy's HUD
  * command `cmd` and face tile `tile`, its kind record, its panel ($001CE8,
  * tiles $87D187DA, the end cap + 4 when its +$82 is not 0), and its lives
- * marks (four bytes from $001EA6 + +$82 * 4) at +$74 + $00100000. */
-static void put_up(uint32_t player, uint32_t enemy, uint32_t cmd, uint16_t tile) {
+ * marks (four bytes from $001EA6 + +$82 * 4) at +$74 + $00100000. It
+ * leaves A6 = the kind record and D3.B = $DA ($001D3E keeps $87DA's low
+ * byte). */
+static void put_up(uint32_t player, uint32_t enemy, uint32_t cmd, uint16_t tile, sor2_left_t *left) {
     sor2_w8(player + OBJ_BAR_UP, 0xFFu);
     sor2_w32(enemy + OBJ_HUD_CMD, cmd);
     sor2_w16(enemy + OBJ_FACE, tile);
     const uint16_t kind = (uint16_t)(sor2_r16(enemy + OBJ_KIND) * 2u);
-    sor2_w32(player + OBJ_ENEMY_INFO,
-             sor2_be32(sor2_data((uint32_t)((int32_t)KIND_RECORDS + (int16_t)kind), 4u)));
+    left->a6 = sor2_be32(sor2_data((uint32_t)((int32_t)KIND_RECORDS + (int16_t)kind), 4u));
+    left->d3 = (uint8_t)ENEMY_BAR_TILES;
+    sor2_w32(player + OBJ_ENEMY_INFO, left->a6);
     sor2_w32(player + OBJ_BAR_ENEMY, enemy);
     sor2_w8(player + OBJ_FLAGS, (uint8_t)(sor2_r8(player + OBJ_FLAGS) | 0x40u));
     uint32_t tiles = ENEMY_BAR_TILES;
@@ -83,9 +86,10 @@ static void put_up(uint32_t player, uint32_t enemy, uint32_t cmd, uint16_t tile)
 
 /* $001E24: take the enemy's bar down when one is up: the shown enemy's
  * +$74 becomes `cmd`, and $0780 over 17 cells at +$74 - $00060000 and 17
- * at +$74 + $007A0000. */
-static void take_down(uint32_t player, uint32_t cmd) {
+ * at +$74 + $007A0000. Its loops leave D7.W = $FFFF. */
+static void take_down(uint32_t player, uint32_t cmd, sor2_left_t *left) {
     if (sor2_r8(player + OBJ_BAR_UP) == 0u) return;
+    left->d7 = 0xFFFFu;
     const uint32_t enemy = sor2_r32(player + OBJ_BAR_ENEMY);
     sor2_w32(enemy + OBJ_HUD_CMD, cmd);
     sor2_w8(player + OBJ_BAR_UP, 0u);
@@ -108,20 +112,21 @@ static void take_down(uint32_t player, uint32_t cmd) {
  * no bar up yet (+$A7 zero, unless held or holding) puts it up. While
  * held or holding (+$49 bits 4, 5) the bar's time +$9A is $B4, else it
  * counts down; at 0, +$86 and +$8A are cleared and the bar taken down.
- * Its caller $001DAE reads none of the registers it leaves.
+ * It leaves A6 and D3.B when it puts the bar up, D7.W when it takes it
+ * down (`left`); $001DAE passes them on.
  */
-void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile) {
+static void enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile, sor2_left_t *left) {
     if (sor2_r16(player + OBJ_STATE) >= 0x34u) return;
     uint32_t enemy = sor2_r32(player + OBJ_HOLDING);
     if (enemy == 0u) enemy = sor2_r32(player + OBJ_HELD_BY);
     if (enemy == 0u) return;
     if (enemy <= 0xFFFFF000u) {
-        take_down(player, cmd);
+        take_down(player, cmd, left);
         return;
     }
     if (sor2_r16(enemy + OBJ_STATE) != 0u) {
         if (enemy != sor2_r32(player + OBJ_BAR_ENEMY) || sor2_r16(enemy + OBJ_LIFE) != sor2_r16(enemy + OBJ_SHOWN)) {
-            put_up(player, enemy, cmd, tile);
+            put_up(player, enemy, cmd, tile, left);
             return;
         }
         if ((sor2_r8(player + OBJ_HOLD) & 0x30u) != 0u) {
@@ -129,7 +134,7 @@ void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile) {
             return;
         }
         if (sor2_r8(player + OBJ_BAR_UP) == 0u) {
-            put_up(player, enemy, cmd, tile);
+            put_up(player, enemy, cmd, tile, left);
             return;
         }
         const uint8_t time = (uint8_t)(sor2_r8(player + OBJ_BAR_TIME) - 1u);
@@ -138,7 +143,12 @@ void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile) {
     }
     sor2_w32(player + OBJ_HOLDING, 0u);
     sor2_w32(player + OBJ_HELD_BY, 0u);
-    take_down(player, cmd);
+    take_down(player, cmd, left);
+}
+
+void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile) {
+    sor2_left_t left = {0u, 0u, 0u, 0u, 0u};
+    enemy_bar(player, cmd, tile, &left);
 }
 
 /*
@@ -146,10 +156,12 @@ void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile) {
  *
  * The enemy bars of both players ($001DCC): player 1 at $51880003 with
  * the face tile $87F8, player 2 (which the original falls into) at
- * $51B20003 with $87FC. Its callers ($005E10, $007696 and others) read
- * none of the registers it leaves.
+ * $51B20003 with $87FC. It returns the A6, D3.B and D7.W they leave
+ * (`in` for the rest), which the stage frame's area flow reads; its
+ * other callers ($005E10 and others) read none of them.
  */
-void sor2_enemy_bars(void) {
-    sor2_enemy_bar(PLAYER1, 0x51880003u, 0x87F8u);
-    sor2_enemy_bar(PLAYER2, 0x51B20003u, 0x87FCu);
+sor2_left_t sor2_enemy_bars(sor2_left_t in) {
+    enemy_bar(PLAYER1, 0x51880003u, 0x87F8u, &in);
+    enemy_bar(PLAYER2, 0x51B20003u, 0x87FCu, &in);
+    return in;
 }

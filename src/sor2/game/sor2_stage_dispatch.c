@@ -65,9 +65,15 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
  * ignored. With lives left (+$82 not negative) and start (bit 7), FC3F is
  * set and sound 0 requested (pause). The timer +$50 counts down to 0.
  * Then the state's handler, the score ($001B3C), and the move ($00D6C8,
- * the original's tail). Its callers read no register or flag it leaves.
+ * the original's tail). `in` holds the caller's D3.B (`d3`, which the
+ * attack handlers pass on), A6 and the rest. It returns the D6.W and
+ * D7.W the move leaves, which the stage frame's area flow reads, and
+ * passes on `in`'s D3.B and A6: the handlers' own D3 (and $0053EA's in
+ * the move) are not returned; none of them changes A6 on the routes.
+ * Its callers read no other register or flag it leaves.
  */
-void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
+sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, sor2_left_t in) {
+    const uint8_t d3 = in.d3;
     if (sor2_r8(0xFFFFFCC9u) != 0u) buttons = 0u;
     if ((sor2_r16(self + OBJ_LIVES) & 0x8000u) == 0u && (buttons & 0x80u) != 0u) {
         sor2_w8(0xFFFFFC3Fu, 0xFFu);
@@ -77,7 +83,7 @@ void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     if (timer != 0u) sor2_w16(self + OBJ_TIMER, (uint16_t)(timer - 1u));
     run_state(self, other, buttons, d3);
     sor2_draw_score(self);
-    sor2_player_move_bounded(self);
+    return sor2_player_move_bounded(self, in);
 }
 
 /*

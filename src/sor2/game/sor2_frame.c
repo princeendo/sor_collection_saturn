@@ -21,12 +21,28 @@ enum {
  * cleared), sets $FFFC10 = 3 and $FFFC4B = 0, waits for VBlank
  * (sor2_wait_vblank) and clears the count $FFFC14. It saves D1 around the
  * pass and leaves D1.W = $FFFF; its callers (116 of them, the scripts'
- * frame waits) read no other register it leaves.
+ * frame waits) read no other register it leaves but the stage frame
+ * ($007660), whose area flow reads the A6 and D6.W it leaves
+ * (sor2_wait_frames_left).
  */
 void sor2_wait_frames(uint16_t frames) {
+    const sor2_left_t in = {0u, 0u, 0u, 0u, 0u};
+    (void)sor2_wait_frames_left(frames, in);
+}
+
+/*
+ * As sor2_wait_frames, returning the A6 and D6.W it leaves (`in` for D3
+ * and D7): A6 = $FFEC80, or $FFEC86 when no sprite was queued (the four
+ * words cleared through it); D6.W = $FFFF from the object pass's last
+ * loop, or `in`'s when the pass is off ($FFFC17 clear). The D3 and D7 the
+ * object pass leaves are not returned.
+ */
+sor2_left_t sor2_wait_frames_left(uint16_t frames, sor2_left_t in) {
     do {
+        if (sor2_r8(0xFFFFFC17u) != 0u) in.d6 = 0xFFFFu;
         sor2_object_pass();
         const uint16_t count = sor2_r16(QUEUE_COUNT);
+        in.a6 = count == 0u ? SPRITE_QUEUE + 6u : SPRITE_QUEUE;
         if (count == 0u) {
             sor2_w16(SPRITE_QUEUE + 0u, 0u);
             sor2_w16(SPRITE_QUEUE + 2u, 0u);
@@ -40,4 +56,5 @@ void sor2_wait_frames(uint16_t frames) {
         sor2_wait_vblank();
         sor2_w16(QUEUE_COUNT, 0u);
     } while (frames-- != 0u);
+    return in;
 }

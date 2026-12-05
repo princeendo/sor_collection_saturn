@@ -9,13 +9,15 @@
  * masking around the set-up's DMAs (ORI #$0700,SR; MOVE SR,-(A7) ...
  * MOVE (A7)+,SR) is left out.
  *
- * D3.B: the players' and enemies' state handlers take the D3.B they are
- * called with for the hit test (sor2_attack_box writes it to +$28 when the
- * animation frame has no attack box). On the 68000 it is what the code
- * before the call leaves: $0077D4 (sor2_life_step) returns its own; what
- * $001A18's object pass, a player's handlers, the enemy pass and the
- * enemy bars leave is not returned by their lifts, so the D3 tracked here
- * runs on from the last value a lifted callee returns (see the spec).
+ * Registers: the play frame's callees leave D3.B, D6.W, D7.W and A6 for
+ * the next (sor2_left_t). The players' and enemies' state handlers take
+ * D3.B for the hit test (sor2_attack_box writes it to +$28 when the
+ * animation frame has no attack box), and the area flow ($008188) takes
+ * all four: an area's end keeps D6.W, D7.W and A6 at $FFFC32-$FFFC39
+ * ($008812), and passes D3.B to the walk off and the next area's set-up.
+ * Each lifted callee returns what it leaves and passes on the rest, but
+ * for the values their state handlers leave (and $001A18's object pass
+ * leaves in D3): see the callees and the spec.
  */
 #include "sor2_game.h"
 
@@ -119,20 +121,23 @@ static void display(bool on) {
  * in A1 and its buttons in D7.W) and shown life ($0077D4); the enemies
  * ($00DD8A) and their bars ($001DAE); the items ($010AF0); the camera
  * ($00385C), background ($003162) and the type $6C objects' timer
- * ($007B20). Returns the D3.B tracked on (see the file's comment). */
-static uint8_t play_objects(uint8_t d3) {
+ * ($007B20). `r` is what $001A18 left; returns the registers the frame
+ * leaves (see the file's comment). */
+static sor2_left_t play_objects(sor2_left_t r) {
     sor2_floor_push();
-    sor2_player_tick(P1, P2, sor2_r16(P1_BUTTONS), d3);
-    d3 = sor2_life_step(P1, d3);
-    sor2_player_tick(P2, P1, sor2_r16(P2_BUTTONS), d3);
-    d3 = sor2_life_step(P2, d3);
-    sor2_enemy_pass(d3);
-    sor2_enemy_bars();
-    sor2_item_pass(d3);
-    sor2_scroll_camera();
-    sor2_scroll_background();
+    r.d7 = sor2_r16(P1_BUTTONS);
+    r = sor2_player_tick(P1, P2, r.d7, r);
+    r.d3 = sor2_life_step(P1, r.d3);
+    r.d7 = sor2_r16(P2_BUTTONS);
+    r = sor2_player_tick(P2, P1, r.d7, r);
+    r.d3 = sor2_life_step(P2, r.d3);
+    r = sor2_enemy_pass(r);
+    r = sor2_enemy_bars(r);
+    sor2_item_pass(r.d3);
+    r = sor2_scroll_camera(r);
+    r = sor2_scroll_background(r);
     sor2_type6c_timer();
-    return d3;
+    return r;
 }
 
 /* $007A7A: a player still in the game when time runs out: +$49 cleared,
@@ -151,7 +156,7 @@ static void time_out_knock(uint32_t self) {
  * player in the game ($82 not negative) at life 0 and knocked down
  * ($007A7A) with the timer stopped, then 121 play frames and the script
  * object back. */
-static void time_over(uint8_t d3) {
+static void time_over(sor2_left_t r) {
     sor2_sound_request(0x0446u);
     script_object(0x0780u, 0x00A0u, 2u, 0x00A0u, 0x0060u, 0x1000u);
     if ((sor2_r16(P1 + OBJ_LIVES) & 0x8000u) == 0u) {
@@ -165,8 +170,7 @@ static void time_over(uint8_t d3) {
         sor2_w8(TIMER_STOP, 0xFFu);
     }
     for (unsigned i = 0; i <= 0x78u; i++) {
-        sor2_wait_frames(0u);
-        d3 = play_objects(d3);
+        r = play_objects(sor2_wait_frames_left(0u, r));
     }
     script_object_play();
 }
@@ -321,12 +325,14 @@ static void stage_set_up(uint8_t d3) {
  * to).
  *
  * `d3` is the D3.B the first player's state handlers get: on the 68000,
- * what $001A18's object pass leaves (no lift returns it). The area flow's
- * D6.W, D7.W and A6 (kept at $FFFC32-$FFFC39 by an area end's fade) are on
- * the 68000 what the callees before $0076AC leave, which no lifted callee
- * returns; they are given as $FFFF, player 2's buttons word $FFFC70
- * (loaded at $007686) and $FFEC80 (set by $001A18), as in $00845C.
- * Its caller reads no register it leaves.
+ * what $001A18's object pass leaves (no lift returns it). The area flow
+ * gets the D3.B, D6.W, D7.W and A6 the callees before $0076AC leave (the
+ * file's comment): D6.W and D7.W from player 2's move ($00D6C8), the
+ * enemies' last area move ($00EDDC), the bars' take down ($001E24) or
+ * the camera's and background's drawing ($003BE0, $003CCA); A6 from
+ * $001A18, the bars' put up ($001E2E) or the drawing. The D6.W $001A18
+ * leaves is overwritten by both players' moves, its D7.W by the buttons
+ * loads. Its caller reads no register it leaves.
  */
 void sor2_stage_frame(uint8_t d3) {
     const uint8_t flags = sor2_r8(MODE_FLAGS);
@@ -345,13 +351,13 @@ void sor2_stage_frame(uint8_t d3) {
         game_over();
         return;
     }
-    sor2_wait_frames(0u); /* $007660 */
-    d3 = play_objects(d3);
-    sor2_area_flow(d3, 0xFFFFu, sor2_r16(P2_BUTTONS), 0xFFFFEC80u);
+    const sor2_left_t entry = {d3, 0u, 0u, 0u, 0u};
+    const sor2_left_t r = play_objects(sor2_wait_frames_left(0u, entry)); /* $007660 */
+    sor2_area_flow(r.d3, r.d6, r.d7, r.a6);
     if (sor2_r16(P1 + OBJ_STATE) >= STATE_PLAYING && sor2_r16(P2 + OBJ_STATE) >= STATE_PLAYING) return;
     if (sor2_r8(TIMER_STOP) != 0u) return;
     if (sor2_r16(TIMER) == 0u) {
-        time_over(d3);
+        time_over(r);
         return;
     }
     const uint8_t *step = sor2_data(TIMER_STEP, 2u);

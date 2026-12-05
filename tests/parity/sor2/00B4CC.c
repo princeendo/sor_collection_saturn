@@ -1,7 +1,9 @@
 /*
  * $00B4CC sor2_player_tick: the player in A2, the other in A1, buttons in
- * D7.W, the caller's D3.B. Its callers read no register or flag it leaves;
- * work RAM is compared.
+ * D7.W, the caller's D3.B. The stage frame's area flow reads the D6.W and
+ * D7.W it leaves (the move's), compared here with the A6 it passes on;
+ * its callers read no other register or flag it leaves; work RAM is
+ * compared.
  *
  * The route and join captures run the lifted state handlers. The sweeps
  * press start with no lives left (+$82 -1) and with the buttons ignored
@@ -39,14 +41,13 @@
  * @mutant s/sor2_player_wait_start(self, other, buttons)/sor2_player_wait_start(self, self, buttons)/
  * @mutant s/case 0x00BC80u: sor2_player_timer_out(self)/case 0x00BC80u: sor2_wait_to_enter(self)/
  * @mutant s/    sor2_draw_score(self);/    (void)0;/
- * @mutant s/    sor2_player_move_bounded(self);/    (void)0;/
+ * @mutant s/    return sor2_player_move_bounded(self, in);/    return in;/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_player_tick(in->a[2], in->a[1], (uint16_t)in->d[7], (uint8_t)in->d[3]);
-    return true;
+    const sor2_left_t r = sor2_player_tick(in->a[2], in->a[1], (uint16_t)in->d[7], sor2_left_in(in));
+    return sor2_left_matches(r, ref, SOR2_LEFT_D6 | SOR2_LEFT_D7 | SOR2_LEFT_A6);
 }
 
 SOR2_PARITY_ENTRY(0x00B4CCu, call, "sor2_player_tick", 2u)

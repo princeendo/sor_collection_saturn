@@ -1,8 +1,8 @@
 /*
  * $003CCA sor2_draw_row: the map list in A0, the row's offset below the
- * camera in D4.W, the VDP command in D5. Its callers ($003856, $003912)
- * read none of the registers it leaves; work RAM and the port writes are
- * compared.
+ * camera in D4.W, the VDP command in D5. D3.B, D6.W, D7.W and A6 are
+ * left for the stage frame $00762C's callers; they are compared with work
+ * RAM and the port writes.
  *
  * @every 7
  * @mutant s/if (c <= 0x14u)/if (c <= 0x13u)/
@@ -17,9 +17,8 @@
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_draw_row(in->a[0], (uint16_t)in->d[4], in->d[5]);
-    return true;
+    const sor2_left_t r = sor2_draw_row(in->a[0], (uint16_t)in->d[4], in->d[5], sor2_left_in(in));
+    return sor2_left_matches(r, ref, SOR2_LEFT_ALL);
 }
 
 SOR2_PARITY_ENTRY(0x003CCAu, call, "sor2_draw_row", 0u)

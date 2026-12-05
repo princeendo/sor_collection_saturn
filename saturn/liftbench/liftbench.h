@@ -96,6 +96,7 @@ static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], 
  * run nothing, for an entry not lifted. */
 static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[8], lb_result_t *result) {
     const uint32_t d3 = d[3];
+    const sor2_left_t left = {(uint8_t)d3, (uint16_t)d[6], (uint16_t)d[7], a[6], 0u};
     *result = 0u;
     switch (pc & 0x00FFFFFFu) {
     case 0x00EFA0u: {
@@ -142,12 +143,12 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x0019CCu: sor2_read_pads(); return true;
     case 0x0019AEu: sor2_read_pads_z80_off(); return true;
     case 0x00DE6Au: sor2_section_scripts(); return true;
-    case 0x00385Cu: sor2_scroll_camera(); return true;
-    case 0x001DAEu: sor2_enemy_bars(); return true;
+    case 0x00385Cu: (void)sor2_scroll_camera(left); return true;
+    case 0x001DAEu: (void)sor2_enemy_bars(left); return true;
     case 0x0077D4u: *result = sor2_life_step(a[2], (uint8_t)d3); return true;
     case 0x010C28u: sor2_item_on_ground(a[2]); return true;
     case 0x00B4CCu: /* D7.W: the buttons */
-        sor2_player_tick(a[2], a[1], (uint16_t)d[7], (uint8_t)d3);
+        (void)sor2_player_tick(a[2], a[1], (uint16_t)d[7], left);
         return true;
     case 0x00E7E0u: sor2_enemy_defeated(a[2]); return true;
     case 0x00E964u: sor2_enemy_knocked_down(a[2]); return true;
@@ -158,8 +159,8 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x0165B2u: sor2_kind18_walk_state(a[2]); return true;
     case 0x00049Au: sor2_vblank_interrupt(); return true;
     case 0x00DD76u: sor2_enemy_pass_start((uint8_t)d3); return true;
-    case 0x00DD8Au: sor2_enemy_pass((uint8_t)d3); return true;
-    case 0x003162u: sor2_scroll_background(); return true;
+    case 0x00DD8Au: (void)sor2_enemy_pass(left); return true;
+    case 0x003162u: (void)sor2_scroll_background(left); return true;
     case 0x008188u: sor2_area_flow((uint8_t)d3, (uint16_t)d[6], (uint16_t)d[7], a[6]); return true;
     default: return false;
     }
