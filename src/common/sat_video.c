@@ -45,7 +45,9 @@ on_vblank_in(void *context)
     (void)context;
     s_stats.vblank_in++;
     if (s_commit_ready) {
+        const uint16_t t0 = cpu_frt_count_get();
         commit_staged();
+        s_stats.commit_ticks = (uint16_t)(cpu_frt_count_get() - t0);
         s_commit_ready = false;
         if (!vdp2_tvmd_vblank_in()) {
             s_stats.queue_spill++;

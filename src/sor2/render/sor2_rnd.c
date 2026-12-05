@@ -1,0 +1,927 @@
+/*
+ * SoR2's Saturn renderer (sor2_rnd.h). VDP2 layout, cycle patterns and the
+ * VDP1 character stores follow the hybrid port's seed
+ * (saturn/port/saturn_video.c, EXP-0064 to EXP-0100), without its emulated
+ * VDP: the input here is the port decoder's events.
+ */
+#include "sor2_rnd.h"
+
+#include <string.h>
+
+#include <yaul.h>
+
+#include "sat_video.h"
+#include "sor2_draw.h"
+
+#ifndef SOR2_RND_MUTANT
+#define SOR2_RND_MUTANT 0
+#endif
+
+#define RND_COLD __attribute__((noinline, optimize("Os")))
+
+enum {
+    WIDTH = 320,
+    HEIGHT = 224,
+    MAX_CMDS = 512, /* sprite commands */
+    MAP_CELLS = 4096, /* a plane's cells at most (64 x 64, 128 x 32) */
+    MAP_WORDS = MAP_CELLS / 32,
+    TILES = 2048,
+};
+
+/*
+ * VDP2 VRAM:
+ *   A0  NBG0 (plane A) maps 0x00000 / 0x10000, NBG2 (window) maps 0x04000 /
+ *       0x14000, NBG0 line scroll tables 0x08000 / 0x08400
+ *   A1  NBG1 (plane B, also NBG3) maps 0x00000 / 0x10000, NBG1 line scroll
+ *       tables 0x08000 / 0x08400
+ *   B0  characters for NBG0 and NBG2 (64 KiB, the Genesis tiles as they are)
+ *   B1  characters for NBG1 and NBG3; sat_video's backdrop at 0x1FFFE
+ * A map copy is one 64 x 64 page of 2-word pattern names (16 KiB).
+ */
+#define A0(off) VDP2_VRAM_ADDR(0, (off))
+#define A1(off) VDP2_VRAM_ADDR(1, (off))
+#define B0_CHARS VDP2_VRAM_ADDR(2, 0x00000UL)
+#define B1_CHARS VDP2_VRAM_ADDR(3, 0x00000UL)
+#define MAP_A(c) A0((c) != 0u ? 0x10000UL : 0x00000UL)
+#define MAP_W(c) A0((c) != 0u ? 0x14000UL : 0x04000UL)
+#define MAP_B(c) A1((c) != 0u ? 0x10000UL : 0x00000UL)
+#define LS_A(c) A0((c) != 0u ? 0x08400UL : 0x08000UL)
+#define LS_B(c) A1((c) != 0u ? 0x08400UL : 0x08000UL)
+
+/* VDP1 VRAM: two 64 KiB character stores. */
+#define V1_STORE(s) ((s) != 0u ? 0x20000UL : 0x10000UL)
+#define VDP1_EDSR_CEF 0x0002u
+
+/* Planes tracked for changes. */
+enum { PA = 0, PB, PW, PLANES };
+
+/* --- state --------------------------------------------------------------- */
+
+static uint8_t s_vram[0x10000] __attribute__((aligned(4))); /* the Genesis VRAM */
+static uint8_t s_reg[24];
+static uint16_t s_md_cram[64];
+static uint16_t s_vsram[40];
+
+static uint32_t s_tile_dirty[TILES / 32];
+static uint32_t s_tile_count;
+static bool s_tiles_all;            /* a table moved: reclassify every tile */
+static uint32_t s_pend[PLANES][2][MAP_WORDS]; /* cells each map copy lacks */
+static uint32_t s_pend_n[PLANES][2];
+static bool s_full[2];              /* a map copy needs a whole rebuild */
+static uint8_t s_map_front;
+static bool s_sat_dirty, s_hs_dirty, s_vs_dirty, s_regs_dirty;
+static uint64_t s_cram_dirty;
+
+/* Ranges of the tables, from the registers (refreshed by set_layout). */
+typedef struct {
+    uint32_t lo, hi;
+} range_t;
+static range_t s_rng[5]; /* SAT, HS, A, B, W (W: the rows that can show) */
+static uint16_t s_plane_w, s_plane_h, s_win_w;
+static uint32_t s_win_base;
+
+/* Output. */
+static uint16_t s_cram_rgb[64] __attribute__((aligned(4)));
+static vdp1_cmdt_t s_cmdts[MAX_CMDS + 3] __attribute__((aligned(32)));
+static uint16_t s_cmd_count;
+static sor2_sprite_words_t s_words;
+static uint8_t s_v1_store, s_list_store;
+static bool s_v1_both; /* after a reset: the first tiles go to both stores */
+static uint32_t s_v1_lacks[2][TILES / 32];
+static uint32_t s_v1_put_vblank;
+static uint8_t s_ls_front;
+static bool s_ls_on;
+static uint16_t s_disp_mask = 0xFFFFu;
+static bool s_display;
+static sor2_rnd_stats_t s_stats;
+
+/* Saved VDP2 registers for each map copy and line scroll state. */
+enum { MAP_REGS = 9, LS_REGS = 5 };
+static uint16_t s_map_regs[2][MAP_REGS];
+static uint16_t s_ls_regs[2][2][LS_REGS];
+
+static const uint32_t k_bit[32] = {
+    0x00000001u, 0x00000002u, 0x00000004u, 0x00000008u, 0x00000010u, 0x00000020u, 0x00000040u, 0x00000080u,
+    0x00000100u, 0x00000200u, 0x00000400u, 0x00000800u, 0x00001000u, 0x00002000u, 0x00004000u, 0x00008000u,
+    0x00010000u, 0x00020000u, 0x00040000u, 0x00080000u, 0x00100000u, 0x00200000u, 0x00400000u, 0x00800000u,
+    0x01000000u, 0x02000000u, 0x04000000u, 0x08000000u, 0x10000000u, 0x20000000u, 0x40000000u, 0x80000000u,
+};
+
+/* 3-bit Genesis channel to 5-bit (saturn_video.c's k_3to5). */
+static const uint8_t k_3to5[8] = { 0u, 4u, 9u, 13u, 18u, 22u, 27u, 31u };
+
+static inline uint16_t rgb_of(uint16_t c) {
+    return (uint16_t)(0x8000u | (uint16_t)k_3to5[(c >> 9) & 7u] << 10 | (uint16_t)k_3to5[(c >> 5) & 7u] << 5 |
+                      k_3to5[(c >> 1) & 7u]);
+}
+
+static inline uint16_t vram_word(uint32_t a) {
+    return (uint16_t)((uint16_t)s_vram[a & 0xFFFEu] << 8 | s_vram[(a & 0xFFFEu) + 1u]);
+}
+
+/* --- layout -------------------------------------------------------------- */
+
+static uint16_t cells_of(uint8_t code) {
+    static const uint8_t k[4] = { 32u, 64u, 32u, 128u };
+    return k[code & 3u];
+}
+
+static void set_layout(void) {
+    const bool h40 = (s_reg[12] & 0x01u) != 0u;
+    uint16_t w = cells_of(s_reg[16]);
+    uint16_t h = cells_of((uint8_t)(s_reg[16] >> 4));
+    if (w == 128u && h > 32u) {
+        h = 32u;
+    } else if (w == 64u && h == 128u) {
+        h = 64u;
+    }
+    s_plane_w = w;
+    s_plane_h = h;
+    s_win_w = h40 ? 64u : 32u;
+    const uint32_t plane = (uint32_t)w * h * 2u;
+    const uint32_t sat = (uint32_t)(s_reg[5] & (h40 ? 0x7Eu : 0x7Fu)) << 9;
+    const uint32_t hs = (uint32_t)(s_reg[13] & 0x3Fu) << 10;
+    const uint32_t a = (uint32_t)(s_reg[2] & 0x38u) << 10;
+    const uint32_t b = (uint32_t)(s_reg[4] & 0x07u) << 13;
+    const uint32_t wb = (uint32_t)(s_reg[3] & (h40 ? 0x3Cu : 0x3Eu)) << 10;
+    s_win_base = wb;
+    /* The window rows that can show: its band of rows, or all 28 when
+     * there is a band of columns. */
+    const bool down = (s_reg[18] & 0x80u) != 0u;
+    const uint32_t vp = s_reg[18] & 0x1Fu;
+    const bool cols = (s_reg[17] & 0x80u) != 0u || (s_reg[17] & 0x1Fu) != 0u;
+    uint32_t r0 = 0u, r1 = 0u;
+    if (cols) {
+        r1 = 28u;
+    } else if (down) {
+        r0 = vp < 28u ? vp : 28u;
+        r1 = 28u;
+    } else {
+        r1 = vp < 28u ? vp : 28u;
+    }
+    const range_t k[5] = {
+        { sat, sat + (h40 ? 640u : 512u) },
+        { hs, hs + 1024u },
+        { a, a + plane },
+        { b, b + plane },
+        { wb + r0 * s_win_w * 2u, wb + r1 * s_win_w * 2u },
+    };
+    for (unsigned i = 0; i < 5u; i++) {
+        s_rng[i].lo = k[i].lo;
+        s_rng[i].hi = k[i].hi < 0x10000u ? k[i].hi : 0x10000u;
+    }
+}
+
+/* --- events -------------------------------------------------------------- */
+
+/*
+ * Whether `a` is in a table the picture uses (the sprite table, the line
+ * scroll table, planes A and B, the window rows that can show); *end is
+ * where that answer stops. Everything else may hold tiles: the game keeps
+ * sprite patterns in the window's unseen rows (the shadows' tiles at $D680 in Stage 1),
+ * which the port decoder's classification counts as the window.
+ */
+static bool in_table(uint32_t a, uint32_t *end) {
+    uint32_t stop = 0x10000u;
+    for (unsigned i = 0; i < 5u; i++) {
+        if (a >= s_rng[i].lo && a < s_rng[i].hi) {
+            *end = s_rng[i].hi;
+            return true;
+        }
+        if (s_rng[i].lo > a && s_rng[i].lo < stop && s_rng[i].hi > s_rng[i].lo) stop = s_rng[i].lo;
+    }
+    *end = stop;
+    return false;
+}
+
+static inline void mark_cell(unsigned plane, uint32_t cell) {
+    const uint32_t w = cell >> 5;
+    const uint32_t bit = k_bit[cell & 31u];
+    for (unsigned c = 0; c < 2u; c++) {
+        if ((s_pend[plane][c][w] & bit) == 0u) {
+            s_pend[plane][c][w] |= bit;
+            s_pend_n[plane][c]++;
+        }
+    }
+}
+
+/* A changed word of the tables at `a` (even): whatever tables hold it. */
+static void mark_table_word(uint32_t a) {
+    if (a >= s_rng[0].lo && a < s_rng[0].hi) s_sat_dirty = true;
+    if (a >= s_rng[1].lo && a < s_rng[1].hi) s_hs_dirty = true;
+    if (a >= s_rng[2].lo && a < s_rng[2].hi) mark_cell(PA, (a - s_rng[2].lo) >> 1);
+    if (a >= s_rng[3].lo && a < s_rng[3].hi) mark_cell(PB, (a - s_rng[3].lo) >> 1);
+    if (a >= s_rng[4].lo && a < s_rng[4].hi) {
+        mark_cell(PW, (a - s_win_base) >> 1);
+    }
+}
+
+static inline void mark_tile(uint32_t t) {
+    t &= TILES - 1u;
+    if ((s_tile_dirty[t >> 5] & k_bit[t & 31u]) == 0u) {
+        s_tile_dirty[t >> 5] |= k_bit[t & 31u];
+        s_tile_count++;
+    }
+}
+
+/* Store n bytes at mirror address a (n even, a even); true when any changed. */
+static bool store(uint32_t a, const uint8_t *src, uint32_t n) {
+    uint8_t *d = &s_vram[a];
+    if ((((uintptr_t)d | (uintptr_t)src | n) & 3u) == 0u) {
+        uint32_t *dw = (uint32_t *)(void *)d;
+        const uint32_t *sw = (const uint32_t *)(const void *)src;
+        uint32_t diff = 0u;
+        for (uint32_t i = 0; i < n / 4u; i++) {
+            const uint32_t v = sw[i];
+            diff |= dw[i] ^ v;
+            dw[i] = v;
+        }
+        return diff != 0u;
+    }
+    uint32_t diff = 0u;
+    for (uint32_t i = 0; i < n; i++) {
+        diff |= (uint32_t)(d[i] ^ src[i]);
+        d[i] = src[i];
+    }
+    return diff != 0u;
+}
+
+static void store_tiles(uint32_t a, const uint8_t *src, uint32_t n) {
+    const uint32_t end = a + n;
+    while (a < end) {
+        uint32_t e = (a | 31u) + 1u;
+        if (e > end) e = end;
+        if (store(a, src, e - a)) mark_tile(a >> 5);
+        src += e - a;
+        a = e;
+    }
+}
+
+/* Which of the five table ranges [a, end) meets, as bits. */
+static unsigned ranges_met(uint32_t a, uint32_t end) {
+    unsigned m = 0u;
+    for (unsigned i = 0; i < 5u; i++) {
+        if (a < s_rng[i].hi && end > s_rng[i].lo) m |= 1u << i;
+    }
+    return m;
+}
+
+static void store_tables(uint32_t a, const uint8_t *src, uint32_t n) {
+    const uint32_t end = a + n;
+    const unsigned met = ranges_met(a, end);
+    if (met == 1u || met == 2u) {
+        /* Only the sprite table or only the line scroll table. */
+        if (store(a, src, n)) {
+            if (met == 1u) s_sat_dirty = true;
+            else s_hs_dirty = true;
+        }
+        return;
+    }
+    for (; a < end; a += 2u, src += 2u) {
+        if (s_vram[a] != src[0] || s_vram[a + 1u] != src[1]) {
+            s_vram[a] = src[0];
+            s_vram[a + 1u] = src[1];
+            if (met != 0u) mark_table_word(a);
+        }
+    }
+}
+
+static void ev_vram(void *ctx, uint16_t dest, const uint8_t *bytes, uint32_t len) {
+    (void)ctx;
+    s_stats.event_bytes += len;
+    uint32_t a = dest;
+    const uint32_t end_all = (uint32_t)dest + len;
+    while (a < end_all) {
+        uint32_t end;
+        const bool table = in_table(a, &end);
+        if (end > end_all) end = end_all;
+        if (!table) {
+            store_tiles(a, bytes + (a - dest), end - a);
+        } else {
+            store_tables(a, bytes + (a - dest), end - a);
+        }
+        a = end;
+    }
+}
+
+/* Everything in [lo, hi) changed (a fill or a copy; rare). */
+static void mark_range(uint32_t lo, uint32_t hi) {
+    uint32_t a = lo & ~1u;
+    while (a < hi) {
+        uint32_t end;
+        const bool table = in_table(a, &end);
+        if (end > hi) end = (hi + 1u) & ~1u;
+        if (!table) {
+            for (uint32_t t = a >> 5; t <= (end - 1u) >> 5; t++) mark_tile(t);
+        } else {
+            for (uint32_t w = a; w < end; w += 2u) mark_table_word(w);
+        }
+        a = end;
+    }
+}
+
+static void mark_span(uint16_t dest, uint32_t len, uint8_t inc) {
+    const uint32_t span = inc == 0u ? 2u : len * inc + 1u;
+    if ((uint32_t)dest + span > 0x10000u || span >= 0x10000u) {
+        mark_range(0u, 0x10000u);
+    } else {
+        mark_range(dest, (uint32_t)dest + span);
+    }
+}
+
+static void ev_fill(void *ctx, uint16_t dest, uint8_t byte, uint32_t len, uint8_t inc) {
+    (void)ctx;
+    for (uint32_t i = 0; i < len; i++) s_vram[(uint16_t)(dest + i * inc) ^ 1u] = byte;
+    mark_span((uint16_t)(dest & ~1u), len, inc);
+}
+
+static void ev_copy(void *ctx, uint16_t dest, uint16_t src, uint32_t len, uint8_t inc) {
+    (void)ctx;
+    for (uint32_t i = 0; i < len; i++) s_vram[(uint16_t)(dest + i * inc)] = s_vram[(uint16_t)(src + i)];
+    mark_span((uint16_t)(dest & ~1u), len, inc);
+}
+
+static void ev_cram(void *ctx, uint8_t index, const uint8_t *words, uint32_t n) {
+    (void)ctx;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint16_t v = (uint16_t)(((uint16_t)words[2u * i] << 8 | words[2u * i + 1u]) & 0x0EEEu);
+        const uint32_t k = (index + i) & 63u;
+        if (s_md_cram[k] != v) {
+            s_md_cram[k] = v;
+            s_cram_dirty |= (uint64_t)1u << k;
+        }
+    }
+}
+
+static void ev_vsram(void *ctx, uint8_t index, const uint8_t *words, uint32_t n) {
+    (void)ctx;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t k = index + i;
+        if (k >= 40u) continue;
+        const uint16_t v = (uint16_t)(((uint16_t)words[2u * i] << 8 | words[2u * i + 1u]) & 0x07FFu);
+        if (s_vsram[k] != v) {
+            s_vsram[k] = v;
+            s_vs_dirty = true;
+        }
+    }
+}
+
+static void ev_regs(void *ctx, uint8_t reg, uint8_t value) {
+    (void)ctx;
+    if (s_reg[reg] == value) return;
+    s_reg[reg] = value;
+    switch (reg) {
+        case 2: case 3: case 4: case 12: case 16: case 17: case 18:
+            /* The maps move or change shape: both copies whole. */
+            s_regs_dirty = true;
+            s_full[0] = s_full[1] = true;
+            s_tiles_all = true;
+            s_sat_dirty = s_hs_dirty = s_vs_dirty = true;
+            set_layout();
+            break;
+        case 5:
+        case 13:
+            s_tiles_all = true;
+            s_sat_dirty = s_hs_dirty = true;
+            set_layout();
+            break;
+        case 11:
+            s_hs_dirty = s_vs_dirty = true;
+            break;
+        case 1:
+        case 7:
+            s_regs_dirty = true;
+            break;
+        default:
+            break;
+    }
+}
+
+static const sor2_vdp_sink_t k_sink = { ev_regs, ev_vram, ev_cram, ev_vsram, ev_fill, ev_copy, NULL };
+
+const sor2_vdp_sink_t *sor2_rnd_sink(void) { return &k_sink; }
+const sor2_rnd_stats_t *sor2_rnd_stats(void) { return &s_stats; }
+
+/* --- VDP2 setup ---------------------------------------------------------- */
+
+static RND_COLD void cell_format(vdp2_scrn_t screen, vdp2_vram_t map, vdp2_vram_t chars) {
+    const vdp2_scrn_cell_format_t f = {
+        .scroll_screen = screen,
+        .cc_count = VDP2_SCRN_CCC_PALETTE_16,
+        .character_size = 1,
+        .pnd_size = 2,
+        .auxiliary_mode = 0,
+        .plane_size = 1,
+        .cp_table = chars,
+        .color_palette = VDP2_CRAM_MODE_0_OFFSET(0, 0, 0),
+        .map_bases.plane_a = map,
+        .map_bases.plane_b = map,
+        .map_bases.plane_c = map,
+        .map_bases.plane_d = map,
+    };
+    vdp2_scrn_cell_format_set(&f);
+}
+
+static RND_COLD void regs_access(uint16_t *saved, volatile uint16_t *const *fields, unsigned n, bool store_them) {
+    for (unsigned i = 0; i < n; i++) {
+        if (store_them) {
+            *fields[i] = saved[i];
+        } else {
+            saved[i] = *fields[i];
+        }
+    }
+}
+
+static void map_regs(unsigned copy, bool store_them) {
+    vdp2_registers_t *const r = vdp2_regs_get();
+    volatile uint16_t *const f[MAP_REGS] = { &r->mpofn, &r->mpabn0, &r->mpcdn0, &r->mpabn1, &r->mpcdn1,
+                                             &r->mpabn2, &r->mpcdn2, &r->mpabn3, &r->mpcdn3 };
+    regs_access(s_map_regs[copy], f, MAP_REGS, store_them);
+}
+
+static void ls_regs(unsigned copy, bool on, bool store_them) {
+    vdp2_registers_t *const r = vdp2_regs_get();
+    volatile uint16_t *const f[LS_REGS] = { &r->scrctl, &r->lsta0u, &r->lsta0l, &r->lsta1u, &r->lsta1l };
+    regs_access(s_ls_regs[copy][on ? 1u : 0u], f, LS_REGS, store_them);
+}
+
+static RND_COLD void setup_vdp2(void) {
+    const vdp2_vram_ctl_t ctl = {
+        .coefficient_table = VDP2_VRAM_CTL_COEFFICIENT_TABLE_VRAM,
+        .vram_mode = VDP2_VRAM_CTL_MODE_PART_BANK_BOTH,
+    };
+    /* The hybrid port's pattern (EXP-0064): 2-word name reads in A0/A1,
+     * 4-bit character reads in B0/B1, CPU access in T7. */
+    const vdp2_vram_cycp_t cycp = {
+        .pt = {
+            { .t0 = VDP2_VRAM_CYCP_PNDR_NBG0, .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,
+              .t2 = VDP2_VRAM_CYCP_PNDR_NBG2, .t3 = VDP2_VRAM_CYCP_PNDR_NBG2,
+              .t4 = VDP2_VRAM_CYCP_NO_ACCESS, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t6 = VDP2_VRAM_CYCP_NO_ACCESS, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+            { .t0 = VDP2_VRAM_CYCP_PNDR_NBG1, .t1 = VDP2_VRAM_CYCP_PNDR_NBG1,
+              .t2 = VDP2_VRAM_CYCP_PNDR_NBG3, .t3 = VDP2_VRAM_CYCP_PNDR_NBG3,
+              .t4 = VDP2_VRAM_CYCP_NO_ACCESS, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t6 = VDP2_VRAM_CYCP_NO_ACCESS, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+            { .t0 = VDP2_VRAM_CYCP_NO_ACCESS, .t1 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t2 = VDP2_VRAM_CYCP_NO_ACCESS, .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG0, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG2, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+            { .t0 = VDP2_VRAM_CYCP_NO_ACCESS, .t1 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t2 = VDP2_VRAM_CYCP_NO_ACCESS, .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG1, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG3, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+        },
+    };
+    vdp2_vram_control_set(&ctl);
+    vdp2_vram_cycp_set(&cycp);
+    vdp2_cram_mode_set(0);
+
+    for (unsigned c = 0; c < 2u; c++) {
+        cell_format(VDP2_SCRN_NBG0, MAP_A(c), B0_CHARS);
+        cell_format(VDP2_SCRN_NBG1, MAP_B(c), B1_CHARS);
+        cell_format(VDP2_SCRN_NBG2, MAP_W(c), B0_CHARS);
+        cell_format(VDP2_SCRN_NBG3, MAP_B(c), B1_CHARS);
+        map_regs(c, false);
+        for (unsigned on = 0; on < 2u; on++) {
+            const vdp2_scrn_ls_format_t l0 = {
+                .scroll_screen = VDP2_SCRN_NBG0, .table = LS_A(c), .interval = 0,
+                .enable = on != 0u ? VDP2_SCRN_LS_HORZ : 0 };
+            const vdp2_scrn_ls_format_t l1 = {
+                .scroll_screen = VDP2_SCRN_NBG1, .table = LS_B(c), .interval = 0,
+                .enable = on != 0u ? VDP2_SCRN_LS_HORZ : 0 };
+            vdp2_scrn_ls_set(&l0);
+            vdp2_scrn_ls_set(&l1);
+            ls_regs(c, on != 0u, false);
+        }
+    }
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG0, 2);
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG1, 2);
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG2, 2);
+    vdp2_scrn_priority_set(VDP2_SCRN_NBG3, 2);
+    vdp2_sprite_priority_set(0, 2);
+    vdp2_sprite_priority_set(1, 4);
+    /* Special priority per character on NBG0-NBG3 (N0SPRM-N3SPRM = 1). */
+    vdp2_regs_get()->sfprmd = 0x0055u;
+}
+
+/* VDP1: the list head (system clip, local coordinates) and the sprite
+ * command words by priority, palette and flips (EXP-0094). */
+static RND_COLD void setup_vdp1(void) {
+    const int16_vec2_t clip = INT16_VEC2_INITIALIZER(WIDTH - 1, HEIGHT - 1);
+    memset(s_cmdts, 0, sizeof s_cmdts);
+    vdp1_cmdt_system_clip_coord_set(&s_cmdts[0]);
+    vdp1_cmdt_param_vertex_set(&s_cmdts[0], CMDT_VTX_SYSTEM_CLIP, &clip);
+    vdp1_cmdt_local_coord_set(&s_cmdts[1]);
+    vdp1_cmdt_end_set(&s_cmdts[2]);
+    s_cmd_count = 3u;
+
+    const vdp1_cmdt_draw_mode_t mode = {
+        .bits.color_mode = CMDT_PMOD_CM_COLOR_BANK_16_COLORS,
+        .bits.end_code_disable = true,
+    };
+    vdp1_cmdt_t base = { 0 };
+    vdp1_cmdt_normal_sprite_set(&base);
+    vdp1_cmdt_param_draw_mode_set(&base, mode);
+    const sor2_cmd_word_t *bw = (const sor2_cmd_word_t *)(const void *)&base;
+    for (unsigned i = 0; i < 4u; i++) s_words.tail[i] = bw[4u + i];
+    for (uint32_t k = 0; k < 32u; k++) {
+        vdp1_cmdt_color_bank_t cb = { .raw = 0u };
+        cb.type_0.data.pr = (k >> 4) & 1u;
+        cb.type_0.data.cc = 0u;
+        cb.type_0.data.dc = (uint16_t)(((k >> 2) & 3u) << 4);
+        vdp1_cmdt_t c = base;
+        vdp1_cmdt_param_color_mode0_set(&c, cb);
+        vdp1_cmdt_param_horizontal_flip_set(&c, (k & 1u) != 0u);
+        vdp1_cmdt_param_vertical_flip_set(&c, (k & 2u) != 0u);
+        const sor2_cmd_word_t *cw = (const sor2_cmd_word_t *)(const void *)&c;
+        s_words.head[k][0] = cw[0];
+        s_words.head[k][1] = cw[1];
+    }
+}
+
+RND_COLD void sor2_rnd_reset(void) {
+    memset(s_vram, 0, sizeof s_vram);
+    memset(s_reg, 0, sizeof s_reg);
+    memset(s_md_cram, 0, sizeof s_md_cram);
+    memset(s_vsram, 0, sizeof s_vsram);
+    memset(s_tile_dirty, 0, sizeof s_tile_dirty);
+    memset(s_pend, 0, sizeof s_pend);
+    memset(s_pend_n, 0, sizeof s_pend_n);
+    memset(s_v1_lacks, 0, sizeof s_v1_lacks);
+    memset(&s_stats, 0, sizeof s_stats);
+    s_tile_count = 0u;
+    s_tiles_all = true;
+    s_full[0] = s_full[1] = true;
+    s_sat_dirty = s_hs_dirty = s_vs_dirty = s_regs_dirty = true;
+    s_cram_dirty = ~(uint64_t)0u;
+    s_v1_store = s_list_store = 0u;
+    s_v1_both = true;
+    s_v1_put_vblank = sat_video_stats()->vblank_in - 1u;
+    s_ls_on = false;
+    s_ls_front = 0u;
+    s_display = false;
+    s_disp_mask = 0xFFFFu;
+    s_cmd_count = 3u;
+    vdp1_cmdt_end_set(&s_cmdts[2]);
+    set_layout();
+    s_map_front = 0u;
+    map_regs(0u, true);
+    ls_regs(0u, false, true);
+}
+
+RND_COLD void sor2_rnd_init(void) {
+    setup_vdp2();
+    setup_vdp1();
+    memset((void *)B0_CHARS, 0, 0x10000u);
+    memset((void *)B1_CHARS, 0, 0x10000u);
+    memset((void *)VDP1_VRAM(V1_STORE(0u)), 0, 0x10000u);
+    memset((void *)VDP1_VRAM(V1_STORE(1u)), 0, 0x10000u);
+    sor2_rnd_reset();
+}
+
+/* --- build --------------------------------------------------------------- */
+
+/* A VDP2 VRAM or CRAM copy for the VBlank, or now when the queue is full. */
+static void put_vdp2(volatile void *dst, const void *src, uint32_t bytes) {
+    if (sat_video_queue(dst, src, bytes)) {
+        s_stats.queued_bytes += bytes;
+    } else {
+        volatile uint16_t *d = (volatile uint16_t *)dst;
+        const uint16_t *s = (const uint16_t *)src;
+        for (uint32_t i = 0; i < bytes / 2u; i++) d[i] = s[i];
+        s_stats.direct_bytes += bytes;
+    }
+    s_stats.cost += bytes / 4u;
+}
+
+static void build_colors(void) {
+    if (s_cram_dirty != 0u) {
+        for (uint32_t i = 0; i < 64u; i++) {
+            if ((s_cram_dirty >> i) & 1u) {
+                s_cram_rgb[i] = rgb_of(s_md_cram[i]);
+                s_stats.colors++;
+                s_stats.cost++;
+            }
+        }
+        put_vdp2((volatile void *)VDP2_CRAM_ADDR(0), s_cram_rgb, sizeof s_cram_rgb);
+    }
+    if (s_cram_dirty != 0u || s_regs_dirty) {
+        sat_video_backdrop(rgb_of(s_md_cram[s_reg[7] & 63u]));
+    }
+    s_cram_dirty = 0u;
+}
+
+/* Tiles that moved out of a table range when a table moved. */
+static RND_COLD void reclassify_tiles(void) {
+    uint32_t a = 0u;
+    while (a < 0x10000u) {
+        uint32_t end;
+        if (!in_table(a, &end)) {
+            for (uint32_t t = a >> 5; t <= (end - 1u) >> 5; t++) mark_tile(t);
+        }
+        a = end;
+    }
+}
+
+static void build_tiles(void) {
+    if (s_tiles_all) {
+        reclassify_tiles();
+        s_tiles_all = false;
+    }
+    if (s_tile_count == 0u) return;
+    /* VDP2: runs of changed tiles, both banks. */
+    for (uint32_t t = 0; t < TILES;) {
+        if ((s_tile_dirty[t >> 5] & k_bit[t & 31u]) == 0u) {
+            if (s_tile_dirty[t >> 5] == 0u) t = (t | 31u) + 1u;
+            else t++;
+            continue;
+        }
+        uint32_t e = t + 1u;
+        while (e < TILES && (s_tile_dirty[e >> 5] & k_bit[e & 31u]) != 0u) e++;
+        put_vdp2((volatile void *)(B0_CHARS + t * 32u), &s_vram[t * 32u], (e - t) * 32u);
+        put_vdp2((volatile void *)(B1_CHARS + t * 32u), &s_vram[t * 32u], (e - t) * 32u);
+        t = e;
+    }
+    /*
+     * VDP1: the store the current command list does not use, with what it
+     * lacks from earlier frames. It was in the list handed over before the
+     * last: wait until a VBlank has passed since that hand-over or the VDP1
+     * has finished its field (EXP-0064).
+     */
+    if (sat_video_stats()->vblank_in == s_v1_put_vblank &&
+        (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) == 0u) {
+        s_stats.v1_waits++;
+        while (sat_video_stats()->vblank_in == s_v1_put_vblank &&
+               (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) == 0u) {
+        }
+    }
+    const unsigned store = s_v1_store ^ 1u;
+    uint32_t *const lacks = s_v1_lacks[store];
+    uint32_t *const other = s_v1_lacks[store ^ 1u];
+    const uint32_t base = V1_STORE(store);
+    /* After a reset neither store is in a list yet: fill both at once, so
+     * the next frame's tiles do not bring the whole load again. */
+    const bool both = s_v1_both;
+    const uint32_t base2 = V1_STORE(store ^ 1u);
+    s_v1_both = false;
+    for (uint32_t w = 0; w < TILES / 32u; w++) {
+        const uint32_t dirty = s_tile_dirty[w];
+        uint32_t todo = dirty | lacks[w];
+        if (!both) other[w] |= dirty;
+        lacks[w] = 0u;
+        s_tile_dirty[w] = 0u;
+        for (uint32_t bit = 0; todo != 0u; bit++, todo >>= 1) {
+            if ((todo & 1u) == 0u) continue;
+            const uint32_t off = ((w << 5) | bit) << 5;
+            const uint32_t *src = (const uint32_t *)(const void *)&s_vram[off];
+            volatile uint32_t *dst = (volatile uint32_t *)VDP1_VRAM(base + off);
+            for (uint32_t i = 0; i < 8u; i++) dst[i] = src[i];
+            if (both) {
+                volatile uint32_t *dst2 = (volatile uint32_t *)VDP1_VRAM(base2 + off);
+                for (uint32_t i = 0; i < 8u; i++) dst2[i] = src[i];
+            }
+            s_stats.tiles_v1++;
+            s_stats.cost += 8u;
+        }
+    }
+    s_stats.tiles += s_tile_count;
+    s_tile_count = 0u;
+    s_v1_store = (uint8_t)store;
+}
+
+/* A Genesis name table entry as a 2-word pattern name (char base in
+ * 32-byte units). */
+static inline uint32_t pnd_of(uint16_t e, uint32_t chars) {
+#if SOR2_RND_MUTANT == 2
+    const uint32_t pal = ((uint32_t)(e >> 13) + 1u) & 3u;
+#else
+    const uint32_t pal = (uint32_t)(e >> 13) & 3u;
+#endif
+    return ((uint32_t)(e & 0x1800u) << 19) | ((uint32_t)(e & 0x8000u) << 14) | pal << 16 |
+           (chars + (e & 0x07FFu));
+}
+
+/* One Genesis cell into a map copy: plane cells repeat to fill the page. */
+static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
+    uint32_t cx, cy, pw, ph;
+    uint32_t base;
+    volatile uint32_t *page;
+    uint32_t chars;
+    if (plane == PW) {
+        pw = s_win_w;
+        ph = 32u;
+        cx = cell & (pw - 1u);
+        cy = cell / pw;
+        if (cy >= 32u) return;
+        base = s_win_base;
+        page = (volatile uint32_t *)MAP_W(copy);
+        chars = (B0_CHARS & 0x7FFFFu) >> 5;
+    } else {
+        pw = s_plane_w;
+        ph = s_plane_h;
+        cx = cell & (pw - 1u);
+        cy = cell / pw;
+        if (cy >= ph) return;
+        base = plane == PA ? s_rng[2].lo : s_rng[3].lo;
+        page = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy));
+        chars = ((plane == PA ? B0_CHARS : B1_CHARS) & 0x7FFFFu) >> 5;
+    }
+    if (cx >= 64u) return; /* 128-cell planes: not drawn */
+    uint16_t e = vram_word(base + cell * 2u);
+#if SOR2_RND_MUTANT == 1
+    if (plane == PA) e &= 0x7FFFu;
+#endif
+    const uint32_t v = pnd_of(e, chars);
+    for (uint32_t y = cy; y < 64u; y += ph) {
+        for (uint32_t x = cx; x < 64u; x += pw) {
+            page[(y << 6) | x] = v;
+            s_stats.map_cells++;
+            s_stats.cost++;
+        }
+    }
+}
+
+static RND_COLD void rebuild_maps(unsigned copy) {
+    const uint32_t ab = (uint32_t)s_plane_w * s_plane_h;
+    for (uint32_t cell = 0; cell < ab; cell++) {
+        put_cell(PA, copy, cell);
+        put_cell(PB, copy, cell);
+    }
+    for (uint32_t cell = 0; cell < (uint32_t)s_win_w * 28u; cell++) put_cell(PW, copy, cell);
+    for (unsigned p = 0; p < PLANES; p++) {
+        memset(s_pend[p][copy], 0, sizeof s_pend[p][copy]);
+        s_pend_n[p][copy] = 0u;
+    }
+    s_full[copy] = false;
+    s_stats.map_rebuilds++;
+}
+
+static void build_maps(void) {
+    const unsigned back = s_map_front ^ 1u;
+    bool wrote = false;
+    if (s_full[back]) {
+        rebuild_maps(back);
+        wrote = true;
+    } else {
+        for (unsigned p = 0; p < PLANES; p++) {
+            if (s_pend_n[p][back] == 0u) continue;
+            uint32_t *const pend = s_pend[p][back];
+            for (uint32_t w = 0; w < MAP_WORDS; w++) {
+                uint32_t m = pend[w];
+                if (m == 0u) continue;
+                pend[w] = 0u;
+                for (uint32_t bit = 0; m != 0u; bit++, m >>= 1) {
+                    if ((m & 1u) != 0u) put_cell(p, back, (w << 5) | bit);
+                }
+            }
+            s_pend_n[p][back] = 0u;
+            wrote = true;
+        }
+    }
+    if (wrote) {
+        s_map_front = (uint8_t)back;
+        map_regs(back, true);
+    }
+}
+
+/* Scroll registers, line scroll tables, windows and display. */
+static void build_scroll(void) {
+    if (!s_hs_dirty && !s_vs_dirty) return;
+    const uint32_t mask_x = (uint32_t)s_plane_w * 8u - 1u;
+    const uint32_t mask_y = (uint32_t)s_plane_h * 8u - 1u;
+    const uint32_t hs = s_rng[1].lo;
+    const uint32_t hs_a = vram_word(hs) & 0x3FFu;
+    const uint32_t hs_b = vram_word(hs + 2u) & 0x3FFu;
+    const uint8_t mode = s_reg[11] & 3u;
+    const fix16_t xa = (fix16_t)(((0u - hs_a) & mask_x) << 16);
+    const fix16_t xb = (fix16_t)(((0u - hs_b) & mask_x) << 16);
+    if (mode == 0u) {
+        vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, xa);
+        vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG1, xb);
+        if (s_ls_on) {
+            ls_regs(s_ls_front, false, true);
+            s_ls_on = false;
+        }
+    } else {
+        const unsigned copy = s_ls_front ^ 1u;
+        for (uint32_t i = 0; i < 512u; i++) sor2_tables.hscroll[i] = vram_word(hs + 2u * i);
+        sor2_draw_line_scroll(mode, (uint16_t)mask_x, (volatile int32_t *)LS_A(copy), (volatile int32_t *)LS_B(copy));
+        vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, 0);
+        vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG1, 0);
+        ls_regs(copy, true, true);
+        s_ls_front = (uint8_t)copy;
+        s_ls_on = true;
+        s_stats.scroll_lines += 2u * HEIGHT;
+        s_stats.cost += 2u * HEIGHT;
+    }
+    /* Vertical: full screen (column scroll is not drawn). */
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, (fix16_t)((s_vsram[0] & mask_y) << 16));
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG1, (fix16_t)((s_vsram[1] & mask_y) << 16));
+    /* The window region's plane B (NBG3) and the window (NBG2). */
+    vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG3, xb);
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG3, (fix16_t)((s_vsram[1] & mask_y) << 16));
+    vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG2, 0);
+    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG2, 0);
+    s_hs_dirty = false;
+    s_vs_dirty = false;
+}
+
+/*
+ * The Genesis window region (registers 17 and 18) as VDP2 windows: W0 the
+ * band of rows, W1 the band of columns. NBG0 and NBG1 are transparent
+ * inside either (OR); NBG2 and NBG3 outside both (AND of the outsides).
+ * Returns whether the region is empty.
+ */
+static bool build_windows(void) {
+    vdp2_registers_t *const r = vdp2_regs_get();
+    const uint32_t vp = (s_reg[18] & 0x1Fu) * 8u;
+    const bool down = (s_reg[18] & 0x80u) != 0u;
+    const uint32_t hp = (s_reg[17] & 0x1Fu) * 16u;
+    const bool right = (s_reg[17] & 0x80u) != 0u;
+    uint32_t y0 = down ? vp : 0u, y1 = down ? HEIGHT : vp;
+    uint32_t x0 = right ? hp : 0u, x1 = right ? WIDTH : hp;
+    if (y1 > HEIGHT) y1 = HEIGHT;
+    if (x1 > WIDTH) x1 = WIDTH;
+    const bool rows = y0 < y1;
+    const bool cols = x0 < x1;
+    uint16_t inside = 0u, outside = 0x80u; /* LOG: 0 OR, 1 AND */
+    if (rows) {
+        r->wpsx0 = 0u;
+        r->wpex0 = (uint16_t)((WIDTH - 1u) << 1);
+        r->wpsy0 = (uint16_t)y0;
+        r->wpey0 = (uint16_t)(y1 - 1u);
+        inside |= 0x02u;          /* W0E, W0A = 0 (inside) */
+        outside |= 0x03u;         /* W0E, W0A = 1 (outside) */
+    }
+    if (cols) {
+        r->wpsx1 = (uint16_t)(x0 << 1);
+        r->wpex1 = (uint16_t)((x1 - 1u) << 1);
+        r->wpsy1 = 0u;
+        r->wpey1 = (uint16_t)(HEIGHT - 1u);
+        inside |= 0x08u;
+        outside |= 0x0Cu;
+    }
+    r->wctla = (uint16_t)(inside << 8 | inside);   /* NBG1 | NBG0 */
+    r->wctlb = (uint16_t)(outside << 8 | outside); /* NBG3 | NBG2 */
+    return !rows && !cols;
+}
+
+static void build_display(bool on) {
+    uint16_t mask = 0u;
+    if (on) {
+        mask = VDP2_SCRN_NBG0_DISP | VDP2_SCRN_NBG1_DISP;
+        if (!build_windows()) mask |= VDP2_SCRN_NBG2_DISP | VDP2_SCRN_NBG3_DISP;
+    }
+    if (mask != s_disp_mask) {
+        vdp2_scrn_display_clear();
+        if (mask != 0u) vdp2_scrn_display_set((vdp2_scrn_disp_t)mask);
+        s_disp_mask = mask;
+    }
+}
+
+static void build_sprites(void) {
+    const bool h40 = (s_reg[12] & 1u) != 0u;
+    if (!s_sat_dirty && s_list_store == s_v1_store) return;
+    const uint32_t sat = s_rng[0].lo;
+    for (uint32_t i = 0; i < 320u; i++) sor2_tables.sat[i] = vram_word(sat + 2u * i);
+    const uint16_t n = sor2_draw_sprites(&s_words, h40, (uint16_t)(V1_STORE(s_v1_store) >> 3),
+                                         (sor2_cmd_word_t (*)[8])(void *)&s_cmdts[0], 2u, MAX_CMDS + 2u);
+    vdp1_cmdt_end_set(&s_cmdts[n]);
+    s_cmd_count = (uint16_t)(n + 1u);
+    s_list_store = s_v1_store;
+    s_sat_dirty = false;
+    s_stats.sprite_builds++;
+    s_stats.sprite_cmds = n - 2u;
+    s_stats.cost += 8u * (n - 2u) + 320u;
+}
+
+void sor2_rnd_build(void) {
+    s_stats.frames++;
+    s_stats.cost = 0u;
+    const bool on = (s_reg[1] & 0x40u) != 0u;
+    if (on && ((s_reg[11] & 4u) != 0u || (s_reg[12] & 0x81u) != 0x81u || (s_reg[12] & 0x08u) != 0u ||
+               (s_reg[12] & 0x06u) != 0u || s_plane_w == 128u)) {
+        s_stats.unsupported++;
+    }
+    build_colors();
+    build_tiles();
+    build_maps();
+    build_scroll();
+    if (s_regs_dirty || on != s_display) {
+        build_display(on);
+    }
+    s_regs_dirty = false;
+    s_display = on;
+    if (on) {
+        build_sprites();
+    } else if (s_cmd_count != 3u) {
+        vdp1_cmdt_end_set(&s_cmdts[2]);
+        s_cmd_count = 3u;
+        s_sat_dirty = true;
+    }
+}
+
+void sor2_rnd_commit(void) {
+    s_v1_put_vblank = sat_video_stats()->vblank_in;
+    sat_video_commit(s_cmdts, s_cmd_count);
+}

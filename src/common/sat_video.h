@@ -26,6 +26,7 @@ typedef struct {
     uint32_t commits;
     uint32_t queue_spill; /* frames whose queue was still being written after VBlank */
     uint32_t queue_full;  /* sat_video_queue calls refused */
+    uint32_t commit_ticks; /* free-running timer ticks of the last VBlank's queued writes */
 } sat_video_stats_t;
 
 void sat_video_init(void);
