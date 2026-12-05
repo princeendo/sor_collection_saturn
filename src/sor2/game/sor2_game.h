@@ -397,5 +397,10 @@ void sor2_fade_in(uint32_t src, uint16_t offset, uint16_t count, uint16_t delay)
 void sor2_fade_out(uint32_t src, uint16_t offset, uint16_t count, uint16_t delay);
 /* $003252: a layer's X scroll from $FFFC11's base and half the stage's. */
 void sor2_layer_scroll_half(void);
+/* $008F36, $008F2C: three BCD bytes as six digit tiles to a port; at a VDP command. */
+void sor2_draw_bcd6(uint32_t bcd, uint32_t port);
+void sor2_draw_bcd6_at(uint32_t bcd, uint32_t cmd);
+/* $008ED6: a bonus count's step down by 100 (C: still counting or skipped). */
+bool sor2_tally_step(uint32_t end);
 
 #endif
