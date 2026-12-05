@@ -81,7 +81,7 @@ def test_liftbench_header_compiles(tmp_path: Path) -> None:
     assert "lift_call" in header.read_text()
     src = tmp_path / "use.c"
     src.write_text('#include "liftbench.h"\nint main(void) { lb_result_t r = 0; '
-                   'return lift_call(0u, (const uint32_t[8]){0}, 0u, &r) ? 1 : 0; }\n')
+                   'return lift_call(0u, (const uint32_t[8]){0}, (const uint32_t[8]){0}, &r) ? 1 : 0; }\n')
     _run([compiler, *FLAGS, f"-I{REPO_ROOT / 'saturn' / 'liftbench'}",
           f"-I{REPO_ROOT / 'src' / 'sor2' / 'game'}", f"-I{REPO_ROOT / 'src' / 'common'}",
           "-fsyntax-only", str(src)])

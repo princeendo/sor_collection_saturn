@@ -119,7 +119,7 @@ int main(int argc, char **argv) {
         memcpy(g_wram, in->wram, sizeof in->wram);
         g_faults = 0u;
         lb_result_t result = 0u;
-        if (why == NULL && !lift_call(pc, in->a, in->d[3], &result)) why = "entry not lifted";
+        if (why == NULL && !lift_call(pc, in->a, in->d, &result)) why = "entry not lifted";
         if (why == NULL && g_faults != 0u) why = "read outside CORE_US.PAK";
         if (why == NULL && result != lb_reference_result(pc, ref.end.d, ref.end.a, ref.end.sr)) why = "returned value differs";
         if (why == NULL) {
@@ -165,7 +165,7 @@ int main(int argc, char **argv) {
         put32_at(rec + 4u * LB_C_REF_CYCLES, cycles);
         put32_at(rec + 4u * LB_C_CHECKSUM, lb_checksum(g_wram));
         put32_at(rec + 4u * LB_C_RESULT, result);
-        put32_at(rec + 4u * LB_C_D3, in->d[3]);
+        for (unsigned k = 0; k < 8u; k++) put32_at(rec + 4u * (LB_C_D + k), in->d[k]);
         for (unsigned k = 0; k < 32u; k++) {
             if (per[k].pc == 0u || per[k].pc == pc) {
                 per[k].pc = pc;

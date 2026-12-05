@@ -29,7 +29,7 @@
 
 #include "sor2_game.h"
 
-#define LB_MAGIC 0x4C423032u /* "LB02" */
+#define LB_MAGIC 0x4C423033u /* "LB03" */
 #define LB_MAX_CALLS 512u
 #define LB_MAX_FILE 0x100000u /* Low work RAM on the Saturn */
 
@@ -52,8 +52,8 @@ enum {
     LB_C_REF_CYCLES,   /* 68000 instruction cycles, entry to return (refresh delays excluded) */
     LB_C_CHECKSUM,     /* work RAM after the lifted routine */
     LB_C_RESULT,       /* the values it returns (lb_result_t) */
-    LB_C_D3,           /* D3 at entry (the one data register an entry reads) */
-    LB_CALL_WORDS = 16,
+    LB_C_D,            /* D0-D7 at entry */
+    LB_CALL_WORDS = LB_C_D + 8 + 2, /* 24: a multiple of 4 words */
 };
 
 /* The values a lifted routine returns, packed as its callers would read
@@ -90,10 +90,11 @@ static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], 
 }
 
 /* Run the lifted routine for the 68000 entry `pc` with the entry address
- * registers `a` and D3 `d3`, as its 68000 callers pass them
+ * registers `a` and data registers `d`, as its 68000 callers pass them
  * (tests/parity/sor2_parity.c's adapters), and set *result. False, having
  * run nothing, for an entry not lifted. */
-static inline bool lift_call(uint32_t pc, const uint32_t a[8], uint32_t d3, lb_result_t *result) {
+static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[8], lb_result_t *result) {
+    const uint32_t d3 = d[3];
     *result = 0u;
     switch (pc & 0x00FFFFFFu) {
     case 0x00EFA0u: {

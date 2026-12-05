@@ -66,7 +66,7 @@ static unsigned g_entry_count;
 static uint8_t *const g_file = (uint8_t *)LOW_WRAM; /* LIFT.BIN */
 static uint32_t g_calls;
 static lb_result_t g_result;
-static uint32_t g_regs[LB_MAX_CALLS][9]; /* A0-A7, D3 */
+static uint32_t g_regs[LB_MAX_CALLS][16]; /* A0-A7, D0-D7 */
 static uint32_t g_pc[LB_MAX_CALLS];
 static uint32_t g_cold[LB_MAX_CALLS];
 static uint32_t g_warm[LB_MAX_CALLS];
@@ -162,7 +162,7 @@ static void restore_wram(uint32_t call) {
 }
 
 static void __attribute__((noinline)) run(uint32_t pc, const uint32_t *a) {
-    (void)lift_call(pc, a, a[8], &g_result);
+    (void)lift_call(pc, a, a + 8, &g_result);
 }
 
 static uint16_t timed(uint32_t pc, const uint32_t *a, bool *ovf) {
@@ -462,7 +462,7 @@ static bool setup(void) {
     for (uint32_t call = 0; call < g_calls; call++) {
         g_pc[call] = rec(call, LB_C_PC) & 0x00FFFFFFu;
         for (unsigned k = 0; k < 8u; k++) g_regs[call][k] = rec(call, LB_C_A + k);
-        g_regs[call][8] = rec(call, LB_C_D3);
+        for (unsigned k = 0; k < 8u; k++) g_regs[call][8u + k] = rec(call, LB_C_D + k);
         unsigned e = 0;
         while (e < g_entry_count && k_entries[e] != g_pc[call]) e++;
         if (e == g_entry_count && g_entry_count < ENTRIES) k_entries[g_entry_count++] = g_pc[call];
