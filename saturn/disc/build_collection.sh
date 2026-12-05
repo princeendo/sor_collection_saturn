@@ -35,6 +35,10 @@
 #                        records the 68EC000's time (M0.3 decode cost)
 #   AUDIO_FAULT_HEAD=1   loop-head loads overrun into the FIFO (negative test
 #                        of the guard on the FIFO's first 64 bytes, 0x68000-0x6803F)
+#   SOR2_SLICE=1         SOR2.BIN is the M2.2b slice (src/sor2/saturn/
+#                        sor2_sat_main.c: the lifted game, no 68000 code)
+#                        instead of the M0 stub; it needs the packs on the
+#                        disc (SOR2_PACKS=1, or AUDIO_DIR holding SOR2/*.PAK)
 #
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).
@@ -106,11 +110,15 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" \
+    --env SOR2_SLICE="${SOR2_SLICE-}" \
     "$sdk_image" /bin/sh -ec '
         mkdir -p /work/src && cd /work/src
         cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .
         cp /src/audio/ym_scsp.c /src/audio/ym_scsp.h /src/audio/scsp_seq68k.inc .
-        cp /src/sor2/game/*.c /src/sor2/game/*.h /src/sor2/saturn/*.c .
+        cp /src/sor2/game/*.c /src/sor2/game/*.h /src/sor2/render/*.c /src/sor2/render/*.h \
+            /src/sor2/saturn/*.c /src/sor2/saturn/*.h .
+        # src/sor2/render includes "../game/sor2_game.h" (the repository layout).
+        mkdir -p /work/game && cp /src/sor2/game/*.h /work/game/
         printf "#define SAT_AUDIO_TRACK \"AUDIO/%s\"\n" "$AUDIO_TRACK" > sat_audio_track.h
         # The pinned specs with the link script swapped (sor.x header).
         sed "s|-T ldscripts/yaul.x|-T /work/src/sor.x|" \
@@ -148,7 +156,7 @@ docker run --rm --platform=linux/amd64 --network=none \
                     program=$(echo "$target" | tr a-z A-Z) ;;
             esac
             make --no-print-directory NOCOLOR=1 TARGET=$target SH_BUILD_DIR=/work/obj/$target \
-                LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" \
+                LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" SOR2_SLICE="$SOR2_SLICE" \
                 /work/obj/$target/$program.bin
             size=$(wc -c < /work/obj/$target/$program.bin)
             if [ "$size" -gt 409600 ]; then
@@ -176,6 +184,12 @@ docker run --rm --platform=linux/amd64 --network=none \
             end=$(grep -E " [A-Za-z] __end$" $obj/$program.sym | cut -d" " -f1)
             printf "%s __end=0x%s bin=%s\n" "$program" "$end" "$(wc -c < cd/$program.BIN)"
             cp $obj/$program.map $obj/$program.sym .
+            # No 68000 code may be linked (master plan 1.2 rule 1).
+            if grep -E " (m68k_|md_vdp|md_bus|md_render|mdrt_|aot_)" $obj/$program.sym >&2 ||
+                grep -E "(m68k|md_vdp|md_bus|aot_recomp|_aot)[a-z_]*\.o" $obj/$program.map >&2; then
+                echo "$program: 68000 runtime linked" >&2
+                exit 1
+            fi
         done > footprint.txt
     '
 

@@ -134,6 +134,13 @@ SECTIONS
      . = ALIGN (0x400);
      PROVIDE (__bss_start = .);
 
+     /* Yaul 1.0.0's cdfs.o keeps its 2 KiB sector buffer in .bss._state
+      * with byte alignment, and the CD block transfer stores words into it:
+      * at an odd address, an address error (the M2.2b slice SOR2.BIN's
+      * layout put it at 0x060A8085). It goes first, at this 1 KiB boundary
+      * (vdp_sync.o's 16-aligned _state may follow it). */
+     *(.bss._state .bss._state.*)
+     . = ALIGN (0x10);
      *(.bss)
      *(.bss.*)
      *(.gnu.linkonce.b.*)

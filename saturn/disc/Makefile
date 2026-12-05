@@ -18,11 +18,21 @@ SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_S
 SH_CFLAGS += -DSOR_GAME_ID=1
 else ifeq ($(TARGET),sor2)
 SH_PROGRAM := SOR2
-# The lifted game logic (src/sor2/game, M2.2b) and its Saturn fault screen.
+# The lifted game logic (src/sor2/game, M2.2b), the VDP port decoder and
+# renderer (src/sor2/render) and the Saturn platform layer (src/sor2/saturn).
 SOR2_SRCS := $(sort $(wildcard sor2_*.c))
-SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(SOR2_SRCS) $(GAME_SRCS) \
-	$(COMMON_SRCS)
+ifeq ($(SOR2_SLICE),1)
+# The M2.2b slice: the lifted game on the platform layer (sor2_sat_main.c).
+# FRAME_SECTOR_LIMIT 2: a stream restart moves at most 2 sectors a frame.
+SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(SOR2_SRCS) $(GAME_SRCS) $(COMMON_SRCS)
+SH_CFLAGS += -DSOR_GAME_ID=2 -DSAT_AUDIO_FRAME_SECTOR_LIMIT=2u
+else
+# The M0 stub game (the M0.2/M0.3/M2.1b gates' SOR2.BIN); the lifted code
+# is linked but unreached.
+SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx \
+	$(filter-out sor2_sat_%.c,$(SOR2_SRCS)) $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=2
+endif
 else ifeq ($(TARGET),sor3)
 SH_PROGRAM := SOR3
 SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)

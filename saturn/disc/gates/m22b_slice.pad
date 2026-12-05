@@ -1,0 +1,10 @@
+# M2.2b slice flow (two-player input script, master plan 5.2): launch the
+# slice SOR2.BIN (SOR2_SLICE=1), then the menu part of the M2.2a route
+# research/m2.2a-routes/2p-ab-brawl.txt from reset (title, 2 PLAYERS,
+# Axel and Blaze), then idle until the slice stops or the script ends.
+60:-          # shelf settles (cursor 0, SOR1)
+2:R           # cursor -> SOR2
+10:-
+2:A           # launch SOR2: packs load before its first frame
+300:- 300:- 300:- 12:S 200:- 12:S 150:- 6:D 44:- 12:S 200:- 12:S/S 300:- 12:S
+1800:-        # 30 s more

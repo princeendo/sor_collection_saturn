@@ -106,6 +106,25 @@ typedef struct {
 void sor2_sat_sound_frame(void);
 const sor2_sat_sound_stats_t *sor2_sat_sound_stats(void);
 
+/* --- stops (sor2_sat_main.c) --- */
+
+typedef enum {
+    SOR2_SAT_RUNNING = 0,
+    SOR2_SAT_OUTSIDE_SLICE, /* sor2_outside_slice(pc): code the slice has not lifted */
+    SOR2_SAT_NO_PACK,       /* sor2_fault: a read no loaded pack holds */
+    SOR2_SAT_DEVICE,        /* sor2_fault: a device access the I/O shim does not answer */
+    SOR2_SAT_LOGIC_ENDED,   /* the logic fiber returned */
+    SOR2_SAT_BOOT,          /* a pack did not load or open (addr: the step) */
+} sor2_sat_stop_t;
+
+/*
+ * Stop the game with the reason on screen (master plan §1.2 rule 2: a
+ * failure report, never a fallback). From the logic fiber it records the
+ * reason and yields for good; the scheduler then shows the halt screen.
+ * Never returns.
+ */
+__attribute__((noreturn)) void sor2_sat_stop(sor2_sat_stop_t why, uint32_t addr, uint32_t len);
+
 /* --- renderer hooks (provided by src/sor2/render, weak defaults here) --- */
 
 /*

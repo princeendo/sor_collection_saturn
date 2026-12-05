@@ -41,7 +41,14 @@ enum {
 
 /* Prefetch ring: whole sectors, each with the bytes of it the stream uses. */
 #define RING_SECTORS 64u
+/* Sectors cd_pump may move in one call. A game sets it low (SoR2's slice:
+ * -DSAT_AUDIO_FRAME_SECTOR_LIMIT=2, research/m2.2b-sor2-slice.md) so a
+ * restart's empty ring does not cost one frame ~47% of the CPU. */
+#ifdef SAT_AUDIO_FRAME_SECTOR_LIMIT
+#define FRAME_SECTOR_LIMIT SAT_AUDIO_FRAME_SECTOR_LIMIT
+#else
 #define FRAME_SECTOR_LIMIT 8u
+#endif
 #define PRIME_BYTES (32u * 1024u)
 
 typedef struct {
