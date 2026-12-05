@@ -2,7 +2,7 @@
  * $00EADE sor2_enemy_cry: the enemy in A2. Its callers read no register
  * it leaves; work RAM ($FFFC4C) and the sound request are compared.
  *
- * @every 1
+ * @every 2
  * @join-every 1
  * The kind sweep reaches kinds with a cry and kinds without one.
  * @sweep 0C -8 16 --step 2
