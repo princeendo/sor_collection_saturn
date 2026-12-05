@@ -744,4 +744,8 @@ void sor2_kind12_walk_state(uint32_t self);
 /* $015B04: Electra (enemy kind $10), state 2: walk about, decide, whip or jump. */
 void sor2_electra_walk(uint32_t self);
 
+/* $00DD76, $00DD8A: the enemy pass (six objects at $FFF100) at a section's start, and each frame; d3: the caller's D3.B. */
+void sor2_enemy_pass_start(uint8_t d3);
+void sor2_enemy_pass(uint8_t d3);
+
 #endif

@@ -1,0 +1,162 @@
+/*
+ * The enemy pass (M2.2b): the six enemy objects at $FFF100 ($100 apart),
+ * each run through its kind's state handler, then moved in the stage's
+ * walkable area.
+ */
+#include "sor2_game.h"
+
+enum {
+    ENEMY_FIRST = 0xFFFFF100u, /* six objects of $100 bytes */
+    ENEMY_STRIDE = 0x100u,
+    ENEMY_COUNT = 6u,
+    OBJ_STATE = 0x00u,     /* word: the state, an index into the kind's table */
+    OBJ_KIND = 0x0Cu,      /* word */
+    OBJ_COUNT_50 = 0x50u,  /* word: counts down to 0 */
+    OBJ_LIFE = 0x80u,      /* word: the health */
+    OBJ_SHOWN = 0xA8u,     /* word: the health shown, stepped toward +$80 */
+    OBJ_FLAGS_DE = 0xDEu,  /* bit 4: moved this frame (no area move) */
+    KIND_TABLES = 0x00DDF0u, /* + kind * 2: a long, the kind's state table */
+    NO_TABLE = 0x00DE68u,  /* kinds $1C, $28, $2A, $2E: an RTS, not a table */
+    ENEMY_LIMIT = 0xFFFFFCD0u, /* word */
+    KNOCK_ALL = 0xFFFFFC4Du,   /* byte: knock every enemy down first */
+};
+
+/*
+ * $00DDE6 (JSR (A0)): the handler at `handler` for `self`, with the D3.B
+ * the 68000 has there (`d3`). Handlers that no Stage 1 route runs go to
+ * sor2_outside_slice.
+ */
+static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
+    switch (handler) {
+    case 0x00E63Eu: sor2_enemy_wait_wake(self); break;
+    case 0x00E692u: sor2_enemy_blink_out(self); break;
+    case 0x00E7E0u: sor2_enemy_defeated(self); break;
+    case 0x00E908u: sor2_enemy_hit_reel(self); break;
+    case 0x00E964u: sor2_enemy_knocked_down(self); break;
+    case 0x00EBB0u: sor2_enemy_held_facing(self); break;
+    case 0x00EC54u: sor2_enemy_held_behind(self); break;
+    case 0x00EC9Eu: sor2_enemy_follow_throw_by_anim(self); break;
+    case 0x00ED46u: sor2_enemy_follow_throw(self); break;
+    case 0x00F03Au: sor2_enemy_attack(self, d3); break;
+    /* kinds 8 and $0A (table $013A5A) */
+    case 0x013AB2u: sor2_kind8_start_state(self, d3); break;
+    case 0x013DAAu: sor2_enemy_approach(self, d3); break;
+    case 0x01409Au: sor2_kind8_throw_state(self); break;
+    case 0x014194u: sor2_kind8_leap_state(self); break;
+    case 0x0141E2u: sor2_kind8_wield_state(self, d3); break;
+    case 0x0142E8u: sor2_kind8_wait_state(self); break;
+    case 0x01438Eu: sor2_kind8_drop_wait_state(self); break;
+    case 0x0143B4u: sor2_kind8_drop_state(self); break;
+    case 0x0143DCu: sor2_kind8_lurk_state(self); break;
+    /* kind $0C (table $014426) */
+    case 0x01446Au: sor2_kind12_start_state(self); break;
+    case 0x014664u: sor2_kind12_walk_state(self); break;
+    case 0x014A42u: sor2_kind12_enter_state(self); break;
+    case 0x014B28u: sor2_kind12_lift_state(self); break;
+    /* Barbon, kind $0E (table $014DB2) */
+    case 0x014E16u: sor2_barbon_start(self); break;
+    case 0x015058u: sor2_barbon_fight(self); break;
+    case 0x01543Au: sor2_barbon_idle(self); break;
+    case 0x01543Cu: sor2_barbon_walk_right(self); break;
+    case 0x015458u: sor2_barbon_wait(self); break;
+    case 0x0154A8u: sor2_barbon_break_out(self); break;
+    case 0x01562Au: sor2_barbon_dash(self, d3); break;
+    case 0x01572Eu: sor2_barbon_reel(self); break;
+    case 0x0157CAu: sor2_barbon_guard_slide(self); break;
+    case 0x015826u: sor2_barbon_guard(self); break;
+    case 0x015882u: sor2_barbon_drop(self); break;
+    /* Electra, kind $10 (table $0158F8) */
+    case 0x015950u: sor2_electra_enter(self); break;
+    case 0x015B04u: sor2_electra_walk(self); break;
+    case 0x015E32u: sor2_electra_wait(self); break;
+    case 0x015E72u: sor2_electra_whip(self); break;
+    case 0x015FA6u: sor2_spark_fly(self); break;
+    case 0x015FEEu: sor2_spark_bounce(self); break;
+    case 0x01603Eu: sor2_electra_jump(self, d3); break;
+    /* Signal, kind $12 (table $016350) */
+    case 0x01639Cu: sor2_signal_start(self); break;
+    case 0x0165B2u: sor2_kind18_walk_state(self); break;
+    case 0x016958u: sor2_signal_wait(self); break;
+    case 0x0169B0u: sor2_signal_air(self); break;
+    case 0x0169F2u: sor2_signal_hold(self); break;
+    case 0x016A4Cu: sor2_signal_throw(self); break;
+    case 0x016A9Cu: sor2_signal_slide(self, d3); break;
+    case 0x016B20u: sor2_signal_lurk(self); break;
+    /* Not run in Stage 1 (route ticks before 15490 or the join script):
+     * the other handlers of these kinds and every handler of kinds $14,
+     * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,
+     * $38 and $3A; any other address. */
+    default: sor2_outside_slice(handler); break;
+    }
+}
+
+/*
+ * $00DD9E, the tail of $00DD76 that $00DD8A falls into. Each of the six objects at $FFF100: with a nonzero state (+$00 &
+ * $0FFE), +$50 counts down to 0, the shown health +$A8 steps toward +$80
+ * (-1 when +$80 is below it, signed; +2 when above), and the handler runs:
+ * the long at the kind's table + state * 2 - 4, the kind's table the long
+ * at $00DDF0 + (+$0C & $0FFE) * 2 (kinds $1C, $28, $2A and $2E have
+ * $00DE68, an RTS, and no table). Then bit 4 of +$DE is cleared; when it
+ * was clear, $00EDDC moves the object in the walkable area. `d3` is the
+ * D3.B the first handler gets; $00EDDC leaves its edge flag in D3.B for
+ * the next. A handler's own D3 is not kept (see the report in the spec).
+ */
+static void enemy_pass(uint8_t d3) {
+    uint32_t self = ENEMY_FIRST;
+    for (unsigned i = 0; i < ENEMY_COUNT; i++, self += ENEMY_STRIDE) {
+        const uint16_t state = (uint16_t)(sor2_r16(self + OBJ_STATE) & 0x0FFEu);
+        if (state != 0u) {
+            const uint16_t k = (uint16_t)((sor2_r16(self + OBJ_KIND) & 0x0FFEu) * 2u);
+            const uint32_t table = sor2_be32(sor2_data(KIND_TABLES + k, 4u));
+            const uint16_t count = sor2_r16(self + OBJ_COUNT_50);
+            if (count != 0u) sor2_w16(self + OBJ_COUNT_50, (uint16_t)(count - 1u));
+            const int16_t life = (int16_t)sor2_r16(self + OBJ_LIFE);
+            const int16_t shown = (int16_t)sor2_r16(self + OBJ_SHOWN);
+            if (life < shown) {
+                sor2_w16(self + OBJ_SHOWN, (uint16_t)(shown - 1));
+            } else if (life > shown) {
+                sor2_w16(self + OBJ_SHOWN, (uint16_t)(shown + 2));
+            }
+            if (table == NO_TABLE) {
+                sor2_outside_slice(NO_TABLE);
+            } else {
+                const uint32_t slot = table + (uint32_t)(int32_t)(int16_t)(uint16_t)(state * 2u) - 4u;
+                run_handler(self, sor2_be32(sor2_data(slot, 4u)), d3);
+            }
+        }
+        const uint8_t de = sor2_r8(self + OBJ_FLAGS_DE);
+        sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(de & ~0x10u));
+        if ((de & 0x10u) == 0u) d3 = sor2_move_in_area(self).on_edge;
+    }
+}
+
+/*
+ * @routine $00DD76
+ *
+ * The enemy pass at a section's start: $FFFCD0 = $FFFF while the
+ * section's scripts run ($00DE6A), then $32, and the pass ($00DD9E).
+ * `d3` is the caller's D3.B. Its callers read no register it leaves.
+ */
+void sor2_enemy_pass_start(uint8_t d3) {
+    sor2_w16(ENEMY_LIMIT, 0xFFFFu);
+    sor2_section_scripts();
+    sor2_w16(ENEMY_LIMIT, 0x32u);
+    enemy_pass(d3);
+}
+
+/*
+ * @routine $00DD8A
+ *
+ * One frame of the enemies: when $FFFC4D is set it is cleared and every
+ * enemy knocked down ($00E526); the section's scripts ($00DE6A); the pass
+ * ($00DD9E). `d3` is the caller's D3.B. Its callers read no register it
+ * leaves.
+ */
+void sor2_enemy_pass(uint8_t d3) {
+    if (sor2_r8(KNOCK_ALL) != 0u) {
+        sor2_w8(KNOCK_ALL, 0u);
+        sor2_enemies_knock_all();
+    }
+    sor2_section_scripts();
+    enemy_pass(d3);
+}
