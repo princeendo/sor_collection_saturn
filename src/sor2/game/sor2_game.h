@@ -417,5 +417,7 @@ bool sor2_mark_player(uint32_t self, uint32_t mark);
 void sor2_title_letters_in(void);
 /* $00907C: the stage title: letters in, a pause, letters out. */
 void sor2_stage_title(void);
+/* $00B5E0: a joining player chooses a character (other: A1, buttons: D7.W). */
+void sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons);
 
 #endif
