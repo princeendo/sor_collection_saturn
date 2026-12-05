@@ -169,6 +169,15 @@ static void port_check_read(uint32_t addr, uint8_t size) {
     }
 }
 #endif
+#ifdef MDRT_WHOLE_RUN
+/*
+ * The host whole-game run of SoR2's lifted code (tests/parity/
+ * sor2_native_run.c includes this file): called before each frame's step
+ * (`frame` counts from 1) and once after the last; false ends the run.
+ */
+bool mdrt_whole_tick(md_system_t *sys, unsigned frame);
+bool mdrt_whole_end(md_system_t *sys, unsigned frame);
+#endif
 #ifdef MDRT_ENABLE_AOT
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 /* The m68k_timing_t mode the translated code was generated for (EXP-0035). */
@@ -1436,6 +1445,12 @@ main(int argc, char **argv)
                 }
             }
         stepped:
+#ifdef MDRT_WHOLE_RUN
+            if (!mdrt_whole_tick(sys, frame)) {
+                ok = false;
+                break;
+            }
+#endif
             {
                 const uint64_t giveups0 = sys->no_lag_giveups;
                 md_system_step_frame(sys);
@@ -1647,6 +1662,11 @@ main(int argc, char **argv)
             }
         }
     }
+#ifdef MDRT_WHOLE_RUN
+    if (ok && !mdrt_whole_end(sys, frame)) {
+        ok = false;
+    }
+#endif
 #ifdef MDRT_PORT_CHECK
 port_check_done:
     {

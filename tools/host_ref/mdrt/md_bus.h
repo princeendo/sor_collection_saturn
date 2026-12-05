@@ -150,6 +150,10 @@ void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
 /* Turn the no-lag reference on or off (see md_system_t.no_lag). */
 void md_system_set_no_lag(md_system_t *sys, bool on);
+/* No-lag only: run the 68000, the frame clock held, until it is in a work
+ * RAM poll loop, as md_system_step_frame does first (a no-op once there).
+ * The host whole-game run (tests/parity/sor2_native_run.c) compares there. */
+void md_system_finish_logic(md_system_t *sys);
 void md_system_step_frame(md_system_t *sys);
 /* Master clocks since the current frame started (line 224). */
 int64_t md_system_frame_mclk(const md_system_t *sys);

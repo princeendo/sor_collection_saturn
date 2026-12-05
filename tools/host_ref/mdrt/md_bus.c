@@ -1174,6 +1174,12 @@ static void md_no_lag_finish(md_system_t *sys) {
     sys->no_lag_cycles += spent;
 }
 
+void md_system_finish_logic(md_system_t *sys) {
+    if (sys->no_lag) {
+        md_no_lag_finish(sys);
+    }
+}
+
 static void md_system_step_frame_inner(md_system_t *sys) {
     md_vdp_t *vdp = &sys->vdp;
 

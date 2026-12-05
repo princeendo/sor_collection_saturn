@@ -1,0 +1,690 @@
+/*
+ * The host whole-game native run of SoR2's lifted slice (M2.2b): the
+ * lifted C from the reset ($000208, sor2_reset) through the main loop
+ * ($00046A) and every routine they reach, run tick by tick beside the
+ * lag-free reference (run_mdrt --lag-free --timing exact, included below
+ * with the MDRT_WHOLE_RUN hooks) on the same pad script, and compared
+ * after every tick. Host only.
+ *
+ * Usage: sor2_native_run [--hold-life] [--ticks N] [--wram-at TICK FILE]
+ *                        [--native-script FILE] [--resync] [--d3-census]
+ *                        ROM PACK_DIR SCRIPT OUT_DIR
+ *   PACK_DIR  the folder holding CORE_US.PAK and the other packs
+ *   --ticks   only the script's first N ticks (default: all of it)
+ *   --wram-at the native side's 64 KiB work RAM at that tick's comparison
+ *             point, in the format sor2_m22b.py p2-join takes as CANDIDATE
+ *   --native-script  the native side's pads from another script (a
+ *             failure case: tests/parity/sor2_native_run.sh)
+ *   --resync  bisecting: after a differing tick, take the reference's
+ *             bytes and go on, to list every differing tick (still a fail)
+ *   --d3-census  list each enemy handler call whose D3.B on the 68000 is
+ *             not the one the lifted pass gives (docs/known_unknowns.md)
+ * NR_BREAK=PC[,PC...] [NR_BREAK_FRAME=F] and NR_WATCH=OFFSET show the
+ * reference's registers at a PC and the instructions that change a work RAM
+ * byte. Prints a summary line; exit 0 only when no byte differed on any
+ * tick (tests/parity/sor2_native_run.sh runs the gate's set).
+ *
+ * The native side, with no 68000 code but the sound driver:
+ *   - sor2_reset() on a host fiber (sor_fiber_host.c); the main loop never
+ *     returns. sor2_wait_vblank yields as the Saturn scheduler's does
+ *     (src/sor2/saturn/sor2_sat_main.c): once a frame, again while $FFFC10
+ *     is set.
+ *   - Each frame, as the Saturn scheduler: the frame's pads (from the same
+ *     script, through the Saturn I/O shim src/sor2/saturn/sor2_sat_io.c,
+ *     six-button protocol on), sor2_vblank_interrupt(), then the logic to
+ *     its frame wait. The reference's first frame has no VBlank interrupt
+ *     (md_bus.c arms it after the first), so neither does this. The native
+ *     frame runs once the reference's step for it is over.
+ *   - Device accesses: the Saturn I/O shim; its VDP writes go to the port
+ *     decoder (src/sor2/render/sor2_vdp_port.c) with a shadow sink
+ *     (tools/host_ref/mdrt/vdp_port_shadow.h), DMA sources through the
+ *     Saturn build's sor2_vdp_port_source.c and the packs.
+ *   - The sound driver's entries ($040000, $040004, $040008, $04000C) run
+ *     the cartridge's 68000 driver on the interpreter over g_wram, as
+ *     tests/parity/sor2_boundary.c does; its stack pushes (below $FFFFF0)
+ *     are put back after each call, its writes to sound hardware dropped,
+ *     and its device reads get the reference driver's answers (drv_read).
+ *   - A frame whose VBlank handler the reference ran past the next frame's
+ *     start is a lag frame there; the native side mirrors it (counted).
+ *   - --hold-life: md_sor2_hold_life on g_wram after each tick's logic, as
+ *     run_mdrt applies it after each frame's step.
+ *
+ * The comparison point of tick T: the logic's frame wait after tick T's
+ * VBlank interrupt (the poll at $001A4E or $001A6C), before tick T + 1's
+ * VBlank. Tick 0 is the reset's run to its first wait. On the reference
+ * that is the start of frame T + 1's step once md_system_finish_logic has
+ * run the 68000 to its poll; when the logic fits in its frame it is also
+ * where frame T's step ended (run_mdrt --wram-final after T ticks).
+ * Compared there:
+ *   - work RAM, every byte below the stack floor: the lowest A7 the
+ *     reference's 68000 has reached so far (the trace hook watches every
+ *     instruction start). The 68000's stack grows down from $FFFFFF (the
+ *     reset's A7 is 0); the native side has no 68000 stack, so the bytes
+ *     from the floor up are its return addresses, saved registers and dead
+ *     pushes. The native side must leave every one of those bytes zero (as
+ *     the reset cleared them): a lifted routine that stored data there
+ *     would fail the run.
+ *   - the VDP: VRAM, CRAM, VSRAM and the 24 registers, the decoder's shadow
+ *     against md_vdp (vdp_shadow_diff).
+ * The reference must be at one of the two frame waits at every comparison
+ * point, and the native side must have made no read outside the packs, no
+ * device access the shim does not answer and no call outside the slice.
+ */
+#define main run_mdrt_main
+#define mdrt_trace_insn run_mdrt_trace_insn
+#include "run_mdrt.c"
+#undef main
+#undef mdrt_trace_insn
+
+#include <unistd.h>
+
+#include "sor_fiber.h"
+#include "sor2_game.h"
+#include "sor2_sat.h"
+#include "vdp_port_shadow.h"
+
+/* --- options and inputs --- */
+
+static bool s_hold_life;
+static bool s_resync; /* --resync: after a divergence, take the reference's state and go on */
+static unsigned long s_resynced;
+static bool s_d3_census; /* --d3-census: show the first handlers whose D3 differs */
+static uint8_t s_d3_model;
+static unsigned long s_d3_calls, s_d3_differ;
+static long s_wram_at = -1;
+static const char *s_wram_at_path;
+static uint8_t *s_rom;
+static uint32_t s_rom_size;
+
+/* The script, read again here: the native side takes its own pads. */
+static pad_span_t *s_spans;
+static size_t s_span_n;
+static size_t s_span_i;
+static unsigned s_span_used;
+
+/* --- run state --- */
+
+static md_system_t *s_ref;
+static uint32_t s_ref_insn_pc; /* the reference 68000's instruction */
+static uint32_t s_floor = 0x10000u; /* work RAM offset: the reference's lowest A7 */
+static sor_fiber_t s_fiber;
+static vdp_shadow_t s_shadow;
+static bool s_failed;
+static unsigned long s_ticks;     /* ticks compared */
+static unsigned long long s_bytes; /* bytes compared */
+static unsigned long s_waits, s_vblanks, s_vblank_vint_off, s_sound_calls;
+static unsigned long s_faults, s_outside;
+static uint32_t s_fault_addr, s_outside_pc;
+static unsigned long s_drv_unanswered;
+static unsigned long s_lag_ticks, s_first_lag; /* reference lag frames mirrored */
+static uint32_t s_drv_unanswered_addr;
+
+/* The reference's stack floor: every instruction start of its 68000. */
+void mdrt_trace_insn(const m68k_t *cpu);
+
+static m68k_t s_drv;      /* the sound driver's 68000 (native side) */
+static uint32_t s_drv_low; /* its lowest A7 in the current call */
+
+void mdrt_trace_insn(const m68k_t *cpu) {
+    run_mdrt_trace_insn(cpu);
+    const uint32_t a7 = cpu->a[7] & 0xFFFFFFu;
+    if (cpu == &s_drv) {
+        if (a7 < s_drv_low) s_drv_low = a7;
+        return;
+    }
+    if (s_ref == NULL || cpu != &s_ref->cpu) return;
+    s_ref_insn_pc = cpu->pc & 0xFFFFFFu;
+    /* Bisecting: NR_BREAK=PC shows the reference's registers and stack
+     * there; NR_WATCH=OFFSET each instruction that changes that work RAM
+     * byte (shown at the next instruction start). */
+    static long brk = -2, watch = -2, brk_frame = -1;
+    static long brks[16];
+    static unsigned nbrk;
+    static uint8_t watched;
+    static uint32_t last_pc;
+    if (brk == -2) {
+        brk = -1;
+        for (const char *p = getenv("NR_BREAK"); p != NULL && *p != '\0' && nbrk < 16u;) {
+            char *end;
+            brks[nbrk++] = strtol(p, &end, 16);
+            p = *end == ',' ? end + 1 : end;
+        }
+        if (getenv("NR_BREAK_FRAME") != NULL) brk_frame = strtol(getenv("NR_BREAK_FRAME"), NULL, 10);
+        watch = getenv("NR_WATCH") != NULL ? strtol(getenv("NR_WATCH"), NULL, 16) & 0xFFFF : -1;
+        if (watch >= 0) watched = s_ref->wram[watch];
+    }
+    if (watch >= 0 && s_ref->wram[watch] != watched) {
+        printf("ref $FF%04X %02X -> %02X by pc %06X (frame %u)\n", (unsigned)watch, watched,
+               s_ref->wram[watch], (unsigned)last_pc, (unsigned)s_ref->frame_count + 1u);
+        watched = s_ref->wram[watch];
+    }
+    last_pc = s_ref_insn_pc;
+    for (unsigned k = 0; k < nbrk; k++) {
+        if ((long)s_ref_insn_pc != brks[k] || (brk_frame >= 0 && (long)s_ref->frame_count + 1 != brk_frame)) continue;
+        brk = brks[k];
+        printf("ref at %06X frame %u:", (unsigned)brk, (unsigned)s_ref->frame_count + 1u);
+        for (unsigned r = 0; r < 8u; r++) printf(" d%u=%08X", r, cpu->d[r]);
+        for (unsigned r = 0; r < 8u; r++) printf(" a%u=%08X", r, cpu->a[r]);
+        printf("\n  stack:");
+        for (unsigned j = 0; j < 16u; j++) {
+            const uint32_t at = (cpu->a[7] + 4u * j) & 0xFFFFu;
+            printf(" %02X%02X%02X%02X", s_ref->wram[at], s_ref->wram[(at + 1u) & 0xFFFFu],
+                   s_ref->wram[(at + 2u) & 0xFFFFu], s_ref->wram[(at + 3u) & 0xFFFFu]);
+        }
+        printf("\n");
+    }
+    /* The D3 census (docs/known_unknowns.md): the lifted enemy pass gives
+     * each handler the D3.B it was entered with, or the one $00EDDC left
+     * after the last move; the 68000 gives what the previous handler left. */
+    const uint8_t d3 = (uint8_t)cpu->d[3];
+    if (s_ref_insn_pc == 0x00DD76u || s_ref_insn_pc == 0x00DD8Au || s_ref_insn_pc == 0x00DDF4u) {
+        s_d3_model = d3;
+    } else if (s_ref_insn_pc == 0x00DDE6u) {
+        s_d3_calls++;
+        if (d3 != s_d3_model && s_d3_differ++ < 100000u && s_d3_census) {
+            printf("D3 census: frame %u handler $%06X gets D3.B %02X on the 68000, %02X lifted\n",
+                   (unsigned)s_ref->frame_count + 1u, (unsigned)(cpu->a[0] & 0xFFFFFFu), d3, s_d3_model);
+        }
+    }
+    if (a7 >= 0xFF0000u && (a7 & 0xFFFFu) < s_floor) s_floor = a7 & 0xFFFFu;
+}
+
+/* --- the platform boundary (sor2_game.h), native side --- */
+
+static const uint8_t k_zeros[0x10000];
+
+const uint8_t *sor2_fault(uint32_t addr, uint32_t len) {
+    (void)len;
+    if (s_faults++ == 0u) s_fault_addr = addr;
+    return k_zeros;
+}
+
+void sor2_outside_slice(uint32_t pc) {
+    if (s_outside++ == 0u) s_outside_pc = pc;
+    for (;;) sor_yield_frame(); /* the run stops at the next comparison */
+}
+
+/* The Saturn scheduler's wait (sor2_sat_main.c). */
+void sor2_wait_vblank(void) {
+    s_waits++;
+    do {
+        sor_yield_frame();
+    } while (sor2_r8(0xFFFFFC10u) != 0u);
+}
+
+/*
+ * The sound driver's device reads (the Z80 bus grant, Z80 RAM such as the
+ * DAC program's $A01FF6, the YM2612's status) are inputs from sound
+ * hardware that no lifted code models. The reference's answers to its
+ * driver's reads are queued as they happen and given to the native
+ * driver's reads in the same order, as the parity replays give both runs
+ * the same answers (@device-reads). The reference runs ahead: its frame's
+ * step, VBlank included, is over before the native side's VBlank of that
+ * frame. A read whose address or size is not the next queued one fails
+ * the run.
+ */
+enum { READ_QUEUE = 1u << 16 };
+static struct {
+    uint32_t addr, value;
+    uint8_t size;
+} s_reads[READ_QUEUE];
+static uint32_t s_read_head, s_read_tail;
+static unsigned long s_drv_reads;
+static m68k_bus_t s_ref_bus;    /* the reference's own bus callbacks */
+
+static uint32_t ref_record(uint32_t addr, uint8_t size, uint32_t value) {
+    if (s_ref_insn_pc >= 0x040000u && s_ref_insn_pc < 0x400000u) { /* the sound driver's code */
+        if (s_read_tail - s_read_head == READ_QUEUE) {
+            fputs("sound driver read queue full\n", stderr);
+            s_failed = true;
+        } else {
+            s_reads[s_read_tail++ % READ_QUEUE].addr = addr & 0xFFFFFFu;
+            s_reads[(s_read_tail - 1u) % READ_QUEUE].value = value;
+            s_reads[(s_read_tail - 1u) % READ_QUEUE].size = size;
+        }
+    }
+    return value;
+}
+static uint8_t ref_read8(void *ctx, uint32_t addr) {
+    return (uint8_t)ref_record(addr, 1u, s_ref_bus.read8(ctx, addr));
+}
+static uint16_t ref_read16(void *ctx, uint32_t addr) {
+    return (uint16_t)ref_record(addr, 2u, s_ref_bus.read16(ctx, addr));
+}
+static uint32_t ref_read32(void *ctx, uint32_t addr) {
+    return ref_record(addr, 4u, s_ref_bus.read32(ctx, addr));
+}
+
+static uint32_t drv_read(void *ctx, uint32_t addr, uint8_t size) {
+    (void)ctx;
+    const uint32_t a = addr & 0xFFFFFFu;
+    s_drv_reads++;
+    if (s_read_head != s_read_tail && s_reads[s_read_head % READ_QUEUE].addr == a &&
+        s_reads[s_read_head % READ_QUEUE].size == size) {
+        return s_reads[s_read_head++ % READ_QUEUE].value;
+    }
+    if (s_drv_unanswered++ == 0u) s_drv_unanswered_addr = a;
+    return 0u;
+}
+static uint8_t drv_read8(void *ctx, uint32_t addr) { return (uint8_t)drv_read(ctx, addr, 1u); }
+static uint16_t drv_read16(void *ctx, uint32_t addr) { return (uint16_t)drv_read(ctx, addr, 2u); }
+static uint32_t drv_read32(void *ctx, uint32_t addr) { return drv_read(ctx, addr, 4u); }
+
+/* Its writes go to sound hardware: none here (the Saturn answers with sat_audio). */
+static void drv_write(uint32_t addr, uint32_t value, uint8_t size) {
+    (void)value;
+    (void)size;
+    const uint32_t a = addr & 0xFFFFFFu;
+    if (a >= 0xA00000u && a <= 0xA0FFFFu) return;                    /* Z80 RAM, YM2612 */
+    if ((a & ~1u) == 0xA11100u || (a & ~1u) == 0xA11200u) return;   /* the Z80's bus and reset */
+    if ((a & 0xE700E0u) == 0xC00000u && (a & 0x1Fu) >= 0x10u) return; /* the PSG */
+    if (s_drv_unanswered++ == 0u) s_drv_unanswered_addr = a | 0x80000000u;
+}
+static void drv_write8(void *ctx, uint32_t addr, uint8_t v) { (void)ctx; drv_write(addr, v, 1u); }
+static void drv_write16(void *ctx, uint32_t addr, uint16_t v) { (void)ctx; drv_write(addr, v, 2u); }
+static void drv_write32(void *ctx, uint32_t addr, uint32_t v) { (void)ctx; drv_write(addr, v, 4u); }
+
+enum { DRV_SP = 0xFFFFFFF0u, DRV_STACK = 0x1000u };
+
+static void drv_init(void) {
+    m68k_bus_t b = { 0 };
+    b.read8 = drv_read8;
+    b.read16 = drv_read16;
+    b.read32 = drv_read32;
+    b.write8 = drv_write8;
+    b.write16 = drv_write16;
+    b.write32 = drv_write32;
+    b.fast_rom = s_rom;
+    b.fast_rom_size = s_rom_size;
+    b.fast_wram = g_wram;
+    m68k_init(&s_drv, &b);
+    s_drv.sr = 0x2700u;
+}
+
+/* The cartridge's driver at `entry` with D0 = d0, on g_wram. */
+static void drv_call(uint32_t entry, uint32_t d0) {
+    static uint8_t saved[DRV_STACK];
+    const uint32_t lo = (DRV_SP - DRV_STACK) & 0xFFFFu;
+    memcpy(saved, &g_wram[lo], DRV_STACK);
+    s_sound_calls++;
+    memset(s_drv.d, 0, sizeof(s_drv.d));
+    memset(s_drv.a, 0, sizeof(s_drv.a));
+    s_drv.d[0] = d0;
+    s_drv.a[7] = DRV_SP;
+    s_drv.ssp = DRV_SP;
+    s_drv.sr = 0x2700u;
+    s_drv_low = DRV_SP & 0xFFFFFFu;
+    (void)m68k_call(&s_drv, entry);
+    if (s_drv.faulted || s_drv_low < ((DRV_SP - DRV_STACK) & 0xFFFFFFu) + 4u) {
+        fprintf(stderr, "sound driver $%06X: %s at pc %06X\n", (unsigned)entry,
+                s_drv.faulted ? "fault" : "stack overflow", (unsigned)(s_drv.fault_pc & 0xFFFFFFu));
+        s_failed = true;
+        s_drv.faulted = false;
+    }
+    /* Its pushes are dead after it returns (the Saturn build has no 68000 stack). */
+    memcpy(&g_wram[lo], saved, DRV_STACK);
+}
+
+void sor2_sound_request(uint16_t request) { drv_call(0x040008u, request); }
+
+void sor2_sound_driver(uint32_t entry) { drv_call(entry, 0u); }
+
+/* --- the native scheduler --- */
+
+static void logic(void *arg) {
+    (void)arg;
+    sor2_reset(); /* never returns: the main loop */
+}
+
+/* The script's pads for the next frame, as SOR2_PAD_* bits. */
+static void next_pads(uint16_t out[2]) {
+    while (s_span_i < s_span_n && s_span_used == s_spans[s_span_i].ticks) {
+        s_span_i++;
+        s_span_used = 0u;
+    }
+    out[0] = out[1] = 0u;
+    if (s_span_i == s_span_n) return;
+    static const struct { uint16_t letter, pad; } k_map[] = {
+        { PAD_S, SOR2_PAD_START }, { PAD_A, SOR2_PAD_A }, { PAD_B, SOR2_PAD_B }, { PAD_C, SOR2_PAD_C },
+        { PAD_U, SOR2_PAD_UP }, { PAD_D, SOR2_PAD_DOWN }, { PAD_L, SOR2_PAD_LEFT }, { PAD_R, SOR2_PAD_RIGHT },
+    };
+    for (unsigned p = 0; p < 2u; p++) {
+        for (size_t k = 0; k < sizeof(k_map) / sizeof(k_map[0]); k++) {
+            if ((s_spans[s_span_i].pad[p] & k_map[k].letter) != 0u) out[p] |= k_map[k].pad;
+        }
+    }
+    s_span_used++;
+}
+
+static bool at_frame_wait(uint32_t pc) {
+    pc &= 0xFFFFFFu;
+    return pc == 0x001A4Eu || pc == 0x001A52u || pc == 0x001A6Cu || pc == 0x001A70u;
+}
+
+static void show_wram_diff(unsigned long tick) {
+    const uint8_t *ref = s_ref->wram;
+    unsigned shown = 0u;
+    uint32_t n = 0u;
+    for (uint32_t i = 0; i < 0x10000u; i++) {
+        const bool differs = i < s_floor ? g_wram[i] != ref[i] : g_wram[i] != 0u;
+        if (!differs) continue;
+        n++;
+        if (shown++ < 24u) {
+            printf("  tick %lu $FF%04X reference %02X native %02X%s\n", tick, (unsigned)i, ref[i], g_wram[i],
+                   i < s_floor ? "" : " (native wrote the stack area)");
+        }
+    }
+    printf("  tick %lu: %u work RAM bytes differ (stack floor $FF%04X)\n", tick, (unsigned)n,
+           (unsigned)s_floor);
+}
+
+static void show_vdp_diff(unsigned long tick) {
+    const md_vdp_t *v = &s_ref->vdp;
+    unsigned shown = 0u;
+    for (uint32_t i = 0; i < MD_VRAM_SIZE && shown < 16u; i++) {
+        if (s_shadow.vram[i] != v->vram[i]) {
+            printf("  tick %lu VRAM %04X reference %02X native %02X\n", tick, (unsigned)i, v->vram[i],
+                   s_shadow.vram[i]);
+            shown++;
+        }
+    }
+    for (uint32_t i = 0; i < 64u; i++) {
+        if (s_shadow.cram[i] != v->cram[i]) {
+            printf("  tick %lu CRAM %02X reference %04X native %04X\n", tick, (unsigned)i, v->cram[i],
+                   s_shadow.cram[i]);
+        }
+    }
+    for (uint32_t i = 0; i < 40u; i++) {
+        if (s_shadow.vsram[i] != v->vsram[i]) {
+            printf("  tick %lu VSRAM %02X reference %04X native %04X\n", tick, (unsigned)i, v->vsram[i],
+                   s_shadow.vsram[i]);
+        }
+    }
+    for (uint32_t i = 0; i < 24u; i++) {
+        if (s_shadow.reg[i] != v->reg[i]) {
+            printf("  tick %lu reg %u reference %02X native %02X\n", tick, (unsigned)i, v->reg[i],
+                   s_shadow.reg[i]);
+        }
+    }
+}
+
+/* Both sides to tick `tick`'s comparison point, then the comparison. */
+static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
+    md_system_finish_logic(sys);
+    if (!at_frame_wait(sys->cpu.pc)) {
+        printf("tick %lu: the reference is not at a frame wait (pc %06X)\n", tick,
+               (unsigned)(sys->cpu.pc & 0xFFFFFFu));
+        return false;
+    }
+    /* Frame `tick`'s pads and VBlank interrupt, the reference's being over
+     * (its first frame has none: md_bus.c arms the interrupt after it). */
+    if (tick >= 1u) {
+        uint16_t pads[2];
+        next_pads(pads);
+        sor2_sat_io_set_pads(pads);
+    }
+    if (tick >= 2u) {
+        if ((sor2_vdp_port_state()->reg[1] & 0x20u) == 0u) s_vblank_vint_off++;
+        sor2_vblank_interrupt();
+        s_vblanks++;
+    }
+    if (sys->wram[0xFC10u] == 0u) {
+        /* The reference's VBlank handler ran past the next frame's start:
+         * it has just returned to the poll, whose flag it cleared, and the
+         * logic has not run since. The reference lags a frame here; the
+         * native side, which has no timing, mirrors it by not running its
+         * logic for this tick. */
+        if (s_lag_ticks++ == 0u) s_first_lag = tick;
+    } else if (!sor_fiber_resume(&s_fiber)) {
+        printf("tick %lu: the native logic returned\n", tick);
+        return false;
+    }
+    if (tick >= 1u && s_hold_life) md_sor2_hold_life(g_wram);
+    bool ok = !s_failed;
+    if (s_outside != 0u) {
+        printf("tick %lu: native code outside the slice at $%06X\n", tick, (unsigned)s_outside_pc);
+        ok = false;
+    }
+    if (s_faults != 0u) {
+        printf("tick %lu: %lu reads outside the packs or unanswered device accesses, first $%06X\n", tick,
+               s_faults, (unsigned)s_fault_addr);
+        ok = false;
+    }
+    if (s_drv_unanswered != 0u) {
+        printf("tick %lu: the sound driver made %lu device accesses with no answer, first $%08X\n", tick,
+               s_drv_unanswered, (unsigned)s_drv_unanswered_addr);
+        ok = false;
+    }
+    if (s_read_head != s_read_tail) {
+        printf("tick %lu: the reference's sound driver made %u device reads more, next $%06X\n", tick,
+               (unsigned)(s_read_tail - s_read_head), (unsigned)s_reads[s_read_head % READ_QUEUE].addr);
+        ok = false;
+    }
+    bool wram_ok = memcmp(g_wram, sys->wram, s_floor) == 0;
+    for (uint32_t i = s_floor; wram_ok && i < 0x10000u; i++) wram_ok = g_wram[i] == 0u;
+    const uint32_t vdp = vdp_shadow_diff(&s_shadow, &sys->vdp);
+    s_bytes += s_floor + VDP_SHADOW_BYTES;
+    if (!wram_ok) show_wram_diff(tick);
+    if (vdp != 0u) {
+        printf("  tick %lu: %u VDP bytes differ\n", tick, (unsigned)vdp);
+        show_vdp_diff(tick);
+    }
+    if (!wram_ok || vdp != 0u) {
+        printf("tick %lu: the native run differs from the reference (mode %04X)\n", tick,
+               (unsigned)sor2_r16(0xFFFFFC02u));
+        ok = false;
+        if (s_resync) {
+            /* Bisecting only: take the reference's bytes and go on, to find
+             * the next divergence. The run still fails. */
+            s_resynced++;
+            memcpy(g_wram, sys->wram, s_floor);
+            memcpy(s_shadow.vram, sys->vdp.vram, sizeof s_shadow.vram);
+            memcpy(s_shadow.cram, sys->vdp.cram, sizeof s_shadow.cram);
+            memcpy(s_shadow.vsram, sys->vdp.vsram, sizeof s_shadow.vsram);
+            memcpy(s_shadow.reg, sys->vdp.reg, sizeof s_shadow.reg);
+            ok = true;
+        }
+    }
+    if ((long)tick == s_wram_at && s_wram_at_path != NULL) {
+        FILE *f = fopen(s_wram_at_path, "wb");
+        if (f == NULL || fwrite(g_wram, 1u, 0x10000u, f) != 0x10000u || fclose(f) != 0) {
+            perror(s_wram_at_path);
+            ok = false;
+        }
+    }
+    if (ok) s_ticks++;
+    return ok;
+}
+
+bool mdrt_whole_tick(md_system_t *sys, unsigned frame) {
+    if (frame == 1u) {
+        s_ref = sys;
+        s_ref_bus = sys->cpu.bus;
+        sys->cpu.bus.read8 = ref_read8;
+        sys->cpu.bus.read16 = ref_read16;
+        sys->cpu.bus.read32 = ref_read32;
+    }
+    return logic_and_compare(sys, frame - 1u);
+}
+
+bool mdrt_whole_end(md_system_t *sys, unsigned frame) { return logic_and_compare(sys, frame); }
+
+/* --- setup --- */
+
+static uint8_t *nr_read_file(const char *path, size_t *size) {
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        perror(path);
+        exit(2);
+    }
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *buf = malloc((size_t)n + 1u);
+    if (buf == NULL || fread(buf, 1u, (size_t)n, f) != (size_t)n) {
+        fprintf(stderr, "%s: read failed\n", path);
+        exit(2);
+    }
+    fclose(f);
+    *size = (size_t)n;
+    return buf;
+}
+
+static void open_packs(const char *dir) {
+    char path[4096];
+    snprintf(path, sizeof path, "%s/CORE_US.PAK", dir);
+    size_t size;
+    uint8_t *core = nr_read_file(path, &size);
+    if (size > SOR_GAME_CORE_PAK_SIZE) {
+        fprintf(stderr, "%s: %zu bytes, more than g_core_pak\n", path, size);
+        exit(2);
+    }
+    memcpy(g_core_pak, core, size);
+    free(core);
+    if (sor2_open_core(g_core_pak, (uint32_t)size) != SAT_SPAK_OK) {
+        fprintf(stderr, "%s: not a valid SPAK\n", path);
+        exit(2);
+    }
+    /* Stage 1's packs (pack-report.json's load list: MENU, STG1, COMMON,
+     * OBJ1, OBJ2), the four player packs (the join script's player 2 may
+     * pick any), the story's and Stages 2-7's, as sor2_parity.c opens
+     * them: sor2_data takes 16 at most. The Saturn loader opens only the
+     * current stage's; these hold the same cartridge bytes. */
+    static const char *const k_packs[] = { "MENU.PAK", "STG1.PAK", "COMMON.PAK", "OBJ1.PAK", "OBJ2.PAK",
+                                           "P_AXEL.PAK", "P_BLAZE.PAK", "P_MAX.PAK", "P_SKATE.PAK",
+                                           "ENDING.PAK", "STG2.PAK", "STG3.PAK", "STG4.PAK", "STG5.PAK",
+                                           "STG6.PAK" };
+    for (size_t i = 0; i < sizeof k_packs / sizeof k_packs[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, k_packs[i]);
+        uint8_t *blob = nr_read_file(path, &size); /* kept: the pack is read in place */
+        if (sor2_open_pack(blob, (uint32_t)size) != SAT_SPAK_OK) {
+            fprintf(stderr, "%s: not a valid SPAK\n", path);
+            exit(2);
+        }
+    }
+}
+
+/* The script's first `ticks` ticks (all of it for 0), one span a line, for
+ * the reference; the native side's copy is cut to the same length. */
+static bool write_script(const char *path, unsigned long ticks) {
+    FILE *f = fopen(path, "w");
+    if (f == NULL) {
+        perror(path);
+        return false;
+    }
+    unsigned long left = ticks;
+    size_t kept = 0u;
+    for (; kept < s_span_n && (ticks == 0u || left != 0u); kept++) {
+        pad_span_t *span = &s_spans[kept];
+        if (ticks != 0u) {
+            if (span->ticks > left) span->ticks = (unsigned)left;
+            left -= span->ticks;
+        }
+        fprintf(f, "%u:", span->ticks);
+        for (unsigned p = 0; p < 2u; p++) {
+            if (p == 1u) fputc('/', f);
+            if (span->pad[p] == 0u) fputc('-', f);
+            for (unsigned b = 0; b < 12u; b++) {
+                if ((span->pad[p] & (1u << b)) != 0u) fputc(PAD_SCRIPT_LETTERS[b], f);
+            }
+        }
+        fputc('\n', f);
+    }
+    s_span_n = kept;
+    if (fclose(f) != 0) return false;
+    if (ticks != 0u && left != 0u) {
+        fprintf(stderr, "the script has fewer than %lu ticks\n", ticks);
+        return false;
+    }
+    return true;
+}
+
+int main(int argc, char **argv) {
+    unsigned long ticks = 0u;
+    const char *native_script = NULL;
+    int i = 1;
+    for (; i < argc && argv[i][0] == '-'; i++) {
+        if (strcmp(argv[i], "--hold-life") == 0) {
+            s_hold_life = true;
+        } else if (strcmp(argv[i], "--d3-census") == 0) {
+            s_d3_census = true;
+        } else if (strcmp(argv[i], "--resync") == 0) {
+            s_resync = true;
+        } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc) {
+            ticks = strtoul(argv[++i], NULL, 10);
+        } else if (strcmp(argv[i], "--native-script") == 0 && i + 1 < argc) {
+            native_script = argv[++i];
+        } else if (strcmp(argv[i], "--wram-at") == 0 && i + 2 < argc) {
+            s_wram_at = strtol(argv[i + 1], NULL, 10);
+            s_wram_at_path = argv[i + 2];
+            i += 2;
+        } else {
+            break;
+        }
+    }
+    if (argc - i != 4) {
+        fprintf(stderr, "Usage: %s [--hold-life] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
+                "ROM PACK_DIR SCRIPT OUT_DIR\n",
+                argv[0]);
+        return 2;
+    }
+    const char *rom_path = argv[i], *pack_dir = argv[i + 1], *script = argv[i + 2], *out = argv[i + 3];
+    size_t rom_size;
+    s_rom = nr_read_file(rom_path, &rom_size);
+    s_rom_size = (uint32_t)rom_size;
+    open_packs(pack_dir);
+    size_t cap = 0u;
+    if (!pad_script_load(script, &s_spans, &s_span_n, &cap)) return 2;
+
+    char cut[4096], run_dir[4096];
+    snprintf(cut, sizeof cut, "%s/native-run-script.txt", out);
+    snprintf(run_dir, sizeof run_dir, "%s/native-run-mdrt", out);
+    if (!write_script(cut, ticks)) return 2;
+    if (native_script != NULL) {
+        /* The failure case: the native side's pads from another script. */
+        unsigned long total = 0u;
+        for (size_t k = 0; k < s_span_n; k++) total += s_spans[k].ticks;
+        free(s_spans);
+        s_spans = NULL;
+        s_span_n = cap = 0u;
+        if (!pad_script_load(native_script, &s_spans, &s_span_n, &cap)) return 2;
+        snprintf(cut, sizeof cut, "%s/native-run-script2.txt", out);
+        if (!write_script(cut, total)) return 2;
+        (void)remove(cut);
+        snprintf(cut, sizeof cut, "%s/native-run-script.txt", out);
+    }
+
+    memset(g_wram, 0, sizeof g_wram);
+    sor2_sat_io_reset();
+    const sor2_vdp_sink_t sink = vdp_shadow_sink(&s_shadow);
+    sor2_vdp_port_init(&sink);
+    drv_init();
+    static uint8_t stack[1u << 20];
+    sor_fiber_init(&s_fiber, stack, sizeof stack, logic, NULL);
+
+    char *args[16];
+    int n = 0;
+    args[n++] = argv[0];
+    args[n++] = "--no-ppm";
+    args[n++] = "--lag-free";
+    args[n++] = "--timing";
+    args[n++] = "exact";
+    if (s_hold_life) args[n++] = "--hold-life";
+    args[n++] = "--script";
+    args[n++] = cut;
+    args[n++] = "ntsc-u";
+    args[n++] = (char *)rom_path;
+    args[n++] = run_dir;
+    args[n] = NULL;
+    const int rc = run_mdrt_main(n, args);
+    (void)rmdir(run_dir);
+    (void)remove(cut);
+    const bool pass = rc == 0 && !s_failed && s_resynced == 0u;
+    printf("native run %s: %lu ticks compared (0-%lu), %llu bytes, stack floor $FF%04X, "
+           "%lu frame waits, %lu VBlank interrupts (%lu with VInt off), %lu sound driver calls, "
+           "%lu driver device reads, %lu reference lag ticks mirrored (first %lu), %lu ticks differed; "
+           "enemy handler calls %lu, with another D3.B on the 68000 %lu\n",
+           pass ? "pass" : "FAIL", s_ticks, s_ticks != 0u ? s_ticks - 1u : 0u, s_bytes, (unsigned)s_floor,
+           s_waits, s_vblanks, s_vblank_vint_off, s_sound_calls, s_drv_reads, s_lag_ticks, s_first_lag, s_resynced, s_d3_calls, s_d3_differ);
+    return pass ? 0 : 1;
+}
