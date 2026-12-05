@@ -156,8 +156,9 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
               + f" flags={r['flags']:04X} busy={pct(busy(r)):.1f}%")
     load = p.at(f["load_addr"], f["load_size"])[:min(f["frames"], f["load_size"])]
     if load:
-        over = sum(1 for v in load if v >= 100)
-        print(f"busy share, frames 1..{len(load)}: max {max(load)}%, frames at 100% or more {over}")
+        over = [n + 1 for n, v in enumerate(load) if v >= 100]
+        print(f"busy share, frames 1..{len(load)}: max {max(load)}%, frames at 100% or more {len(over)}: "
+              + " ".join(f"{n}({load[n - 1]}%)" for n in over[:80]))
 
 
 def write_csv(p: Probe) -> None:

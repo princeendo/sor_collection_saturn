@@ -85,6 +85,7 @@ static const sor2_vdp_sink_t k_null_sink = { n_regs, n_bytes, n_words, n_words, 
 static uint32_t ref_read(uint32_t addr, uint8_t size) {
     m68k_bus_t *bus = &s_md->cpu.bus;
     if (size == 1u) return bus->read8(bus->bus_ctx, addr);
+    if (size == 4u) return bus->read32(bus->bus_ctx, addr);
     return bus->read16(bus->bus_ctx, addr);
 }
 
@@ -307,12 +308,36 @@ static void other_devices(void) {
     sor2_sat_io_write(0xC80304u, 0x8104u, 2u); /* mode 5: every register writable */
     sor2_sat_io_write(0xC80304u, 0x8F02u, 2u);
     CHECK(sor2_vdp_port_state()->reg[15] == 0x02u);
-    /* Anything else is a fault with its address. */
+    /* The reset's I/O ($000208): the control ports read back what was
+     * written (0 at power on), a long read at $A10008 is two word reads,
+     * each with the byte low, as the reference answers. */
     s_faults = 0u;
+    sor2_sat_io_reset();
+    CHECK(sor2_sat_io_read(0xA10008u, 4u) == 0u && sor2_sat_io_read(0xA1000Cu, 2u) == 0u &&
+          sor2_sat_io_read(0xA1000Du, 1u) == 0u);
+    CHECK(ref_read(0xA10008u, 4u) == 0u && ref_read(0xA1000Cu, 2u) == 0u && ref_read(0xA1000Du, 1u) == 0u);
+    sor2_sat_io_write(0xA10009u, 0x40u, 1u);
+    sor2_sat_io_write(0xA1000Bu, 0x40u, 1u);
+    sor2_sat_io_write(0xA1000Du, 0x40u, 1u);
+    ref_write(0xA10009u, 0x40u, 1u);
+    ref_write(0xA1000Bu, 0x40u, 1u);
+    ref_write(0xA1000Du, 0x40u, 1u);
+    CHECK(sor2_sat_io_read(0xA10008u, 4u) == 0x00400040u && ref_read(0xA10008u, 4u) == 0x00400040u);
+    CHECK(sor2_sat_io_read(0xA1000Cu, 2u) == 0x40u && ref_read(0xA1000Cu, 2u) == 0x40u);
+    CHECK(sor2_sat_io_read(0xA1000Du, 1u) == 0x40u && ref_read(0xA1000Du, 1u) == 0x40u);
+    /* TMSS and the PSG: accepted and counted, nothing reaches the decoder. */
+    sor2_vdp_port_init(&k_null_sink);
+    const uint32_t data_writes = sor2_vdp_port_stats()->data_writes;
+    sor2_sat_io_write(0xA14000u, 0x53454741u, 4u);
+    sor2_sat_io_write(0xC00011u, 0x9Fu, 1u);
+    sor2_sat_io_write(0xC00011u, 0xFFu, 1u);
+    CHECK(sor2_sat_io_stats()->tmss_writes == 1u && sor2_sat_io_stats()->psg_writes == 2u);
+    CHECK(sor2_vdp_port_stats()->data_writes == data_writes && s_faults == 0u);
+    /* Anything else is a fault with its address. */
     (void)sor2_sat_io_read(0xA00000u, 1u);
     CHECK(s_faults == 1u && s_fault_addr == 0xA00000u);
-    sor2_sat_io_write(0xA14000u, 0x53454741u, 4u);
-    CHECK(s_faults == 2u && s_fault_addr == 0xA14000u);
+    sor2_sat_io_write(0xA13000u, 0u, 2u);
+    CHECK(s_faults == 2u && s_fault_addr == 0xA13000u);
     (void)sor2_sat_io_read(0xC00000u, 2u); /* the data port: no VRAM kept */
     CHECK(s_faults == 3u && s_fault_addr == 0xC00000u);
     (void)sor2_sat_io_read(0xC00008u, 2u); /* the HV counter */

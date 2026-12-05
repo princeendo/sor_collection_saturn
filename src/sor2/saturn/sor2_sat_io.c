@@ -13,6 +13,19 @@
  *   $A10009/B/D      their control ports (bit 6 set: TH is an output)
  *   $A11100          Z80 bus request: the bus is granted at once (reads 0)
  *   $A11200          Z80 reset: accepted, no Z80
+ *   $A14000-$A14003  TMSS ('SEGA', written by the reset on a console whose
+ *                    version register's low nibble is non-zero): accepted
+ *                    and counted, nothing to unlock (md_bus.c ignores it too)
+ *   $C00011 (PSG: VDP area offsets $10-$17, the reference's mirror rule)
+ *                    writes counted (psg_writes), not passed on: Streamed
+ *                    mode has no PSG (the music is the .ADP stream, which
+ *                    holds the PSG parts); the reset's writes are the
+ *                    four channel silences. Not sent to the VDP decoder.
+ *   I/O long reads   ($A10008: the reset's soft-reset test) as the 68000
+ *                    makes them on the reference bus: two word reads, each
+ *                    giving its register's byte in the low byte (high byte
+ *                    0, md_bus.c); a control register reads back what was
+ *                    written (0 at power on)
  *   anything else    sor2_fault(addr, size): the halt screen, never a guess
  *
  * Pads (ports 1 and 2): a data port read answers from the buttons
@@ -52,6 +65,7 @@ enum {
     IO_VERSION = 0xA10001u,
     Z80_BUSREQ = 0xA11100u,
     Z80_RESET = 0xA11200u,
+    TMSS = 0xA14000u,
     TH = 0x40u,
 };
 
@@ -178,6 +192,10 @@ uint32_t sor2_sat_io_read(uint32_t addr, uint8_t size) {
         }
         return fault(addr, size);
     }
+    if (size == 4u && addr >= (IO_VERSION & ~1u) && addr + 3u <= PORT_CTRL3) {
+        /* Two word reads, as the 68000 splits a long on the 16-bit bus. */
+        return sor2_sat_io_read(addr, 2u) << 16 | sor2_sat_io_read(addr + 2u, 2u);
+    }
     if (size <= 2u && (addr | 1u) >= IO_VERSION && (addr | 1u) <= PORT_CTRL3) {
         const uint32_t reg = addr | 1u; /* the odd byte; a word read gives it in the low byte */
         if (reg == IO_VERSION) {
@@ -198,6 +216,14 @@ uint32_t sor2_sat_io_read(uint32_t addr, uint8_t size) {
 
 void sor2_sat_io_write(uint32_t addr, uint32_t value, uint8_t size) {
     addr &= 0xFFFFFFu;
+    if (is_vdp(addr) && (addr & 0x18u) == 0x10u) {
+        s_stats.psg_writes++; /* the PSG: no Streamed-mode use (header) */
+        return;
+    }
+    if (addr >= TMSS && addr <= TMSS + 3u) {
+        s_stats.tmss_writes++; /* nothing to unlock */
+        return;
+    }
     if (is_vdp(addr)) {
         s_stats.vdp_writes++;
         if (s_clock != NULL) {

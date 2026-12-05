@@ -51,6 +51,11 @@
 #                        RAM of the reference's tick T and its picture stay
 #                        (tools/saturn/sor2_slice_probe.py reads them)
 #   SOR2_P1=n, SOR2_P2=n (slice) player packs: 0 AXEL, 1 MAX, 2 BLAZE, 3 SKATE
+#   SOR2_HOLD_LIFE=1     (slice) run_mdrt --hold-life's life hold, for the
+#                        bot routes recorded with it (2p-ab-brawl.txt)
+#   SOR2_LOG_BYTE=0xADDR (slice) the frame log keeps this work RAM byte per
+#                        frame instead of the mode (a counter to compare with
+#                        run_mdrt --frame-extra)
 #
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).
@@ -116,6 +121,8 @@ sor2_flags=
 [ -z "${SOR2_STOP_TICK-}" ] || sor2_flags="$sor2_flags -DSOR2_STOP_TICK=${SOR2_STOP_TICK}u"
 [ -z "${SOR2_P1-}" ] || sor2_flags="$sor2_flags -DSOR2_P1=$SOR2_P1"
 [ -z "${SOR2_P2-}" ] || sor2_flags="$sor2_flags -DSOR2_P2=$SOR2_P2"
+[ -z "${SOR2_HOLD_LIFE-}" ] || sor2_flags="$sor2_flags -DSOR2_HOLD_LIFE"
+[ -z "${SOR2_LOG_BYTE-}" ] || sor2_flags="$sor2_flags -DSOR2_LOG_BYTE=${SOR2_LOG_BYTE}u"
 
 # Editions present in local/inputs/ for MANIFEST.BIN (graceful: none is fine).
 "$repo_dir/invenv.sh" python -m tools.pack.rom_catalog --json "$gen_dir/rom-catalog.json" >&2

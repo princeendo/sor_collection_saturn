@@ -77,6 +77,8 @@ typedef struct {
     uint32_t version_reads;
     uint32_t z80_requests;  /* $A11100 writes */
     uint32_t z80_resets;    /* $A11200 writes */
+    uint32_t psg_writes;    /* $C00011 (VDP area offsets $10-$17): counted only */
+    uint32_t tmss_writes;   /* $A14000-$A14003: accepted, nothing to unlock */
     uint32_t faults;        /* accesses the shim does not answer */
     uint32_t last_fault;    /* their last address */
     uint32_t vdp_ticks;     /* clock ticks spent in the decoder (and the

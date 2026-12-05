@@ -62,6 +62,13 @@
  *                    VDP1 list included.
  *   SOR2_P1, SOR2_P2 the player packs (0 AXEL, 1 MAX, 2 BLAZE, 3 SKATE;
  *                    default 0 and 2).
+ *   SOR2_HOLD_LIFE   after each frame's logic, each player object
+ *                    ($FFEF00, $FFF000) in use with a life of 1-103 gets
+ *                    104: run_mdrt --hold-life (md_sor2_hold_life), with
+ *                    which the M2.2a bot routes were recorded and replay.
+ *   SOR2_LOG_BYTE=A  the frame log's flags bits 8-15 hold the work RAM
+ *                    byte at A (default $FFFC03, the mode), for comparing
+ *                    a counter with run_mdrt --frame-extra.
  *
  * Why this is the Genesis order with lag-free logic: on the Genesis the
  * logic sets $FFFC10 = 3 (or 2) and $FFFC4B = 0, then polls; the VBlank
@@ -78,10 +85,9 @@
  * and first used by frame n+1's logic (the Genesis reads it at V(n) and
  * uses it at once), and the sprites' one-frame lag above.
  *
- * The logic starts at the lifted reset ($000208) and main loop when they
- * are linked (sor2_reset, sor2_main_loop: weak references); until then a
- * placeholder does what $000300-$000494 do with the lifted routines and
- * dispatches the lifted mode handlers through the table at $00118C.
+ * The logic is the lifted reset ($000208, sor2_reset), which ends in the
+ * lifted main loop ($00046A, sor2_main_loop); a mode handler the slice has
+ * not lifted stops at sor2_outside_slice.
  */
 #include <string.h>
 
@@ -115,6 +121,19 @@
 #endif
 #ifndef SOR2_P2
 #define SOR2_P2 2
+#endif
+#ifndef SOR2_LOG_BYTE
+#define SOR2_LOG_BYTE 0xFFFFFC03u
+#endif
+
+#ifdef SOR2_HOLD_LIFE
+/* md_pad_script.h's md_sor2_hold_life on g_wram. */
+static void hold_life(void) {
+    for (uint32_t obj = 0xFFFFEF00u; obj <= 0xFFFFF000u; obj += 0x100u) {
+        const uint16_t life = sor2_r16(obj + 0x80u);
+        if (sor2_r16(obj) != 0u && life >= 1u && life < 104u) sor2_w16(obj + 0x80u, 104u);
+    }
+}
 #endif
 
 enum {
@@ -164,79 +183,15 @@ sor2_probe_t g_sor2_probe;
 static sat_pad_script_cursor_t s_route;
 #endif
 
-/* --- the logic's start: the lifted reset and main loop, or the placeholder --- */
-
-extern void sor2_reset(void) __attribute__((weak));
-extern void sor2_main_loop(void) __attribute__((weak));
+/* --- the logic: the lifted reset ($000208), which ends in the main loop --- */
 
 enum {
-    MODE_REQUEST = 0xFFFFFC00u, /* word: the next mode, $FFFF none */
-    MODE = 0xFFFFFC02u,         /* word: the mode; & $7C indexes MODE_TABLE */
-    MODE_TABLE = 0x00118Cu,     /* longs: the modes' main-loop handlers */
+    MODE = 0xFFFFFC02u, /* word: the mode; & $7C indexes the table at $00118C */
 };
-
-/*
- * $000300-$000468 without the parts the Saturn has no use for: the boot
- * block before it ($000208: TMSS, the Z80's program, PSG silence, VDP
- * registers and VRAM, CRAM and VSRAM cleared; work RAM cleared, which main
- * does) and the cartridge checksum ($00031E-$00035E).
- */
-static void placeholder_reset(void) {
-    while ((sor2_dev_read(0xC00004u, 2u) & 0x0002u) != 0u) {
-    }
-    sor2_vdp_init_regs(); /* $0015F4 */
-    sor2_clear_screen();  /* $00164C */
-    if ((sor2_dev_read(0xA1000Du, 1u) & 0x40u) == 0u) {
-        /* A cold start ($00040E-$00044C): settings, then the table at $000360. */
-        sor2_w16(0xFFFFFD04u, 4u);
-        sor2_w16(0xFFFFFD06u, 2u);
-        sor2_w16(0xFFFFFD08u, 0u);
-        sor2_w16(0xFFFFFD0Au, 0u);
-        sor2_w16(0xFFFFFD0Cu, 0u);
-        sor2_w16(0xFFFFFD0Eu, 0u);
-        sor2_w16(0xFFFFFD28u, 0u);
-        sor2_w16(0xFFFFFD12u, 0u);
-        sor2_w8(0xFFFFFD14u, 0u);
-        sor2_w8(0xFFFFFD11u, 0u);
-        const uint8_t *const table = sor2_data(0x000360u, 40u * 4u);
-        for (uint32_t i = 0; i < 40u * 4u; i++) sor2_w8(0xFFFFFD30u + i, table[i]);
-    }
-    for (uint32_t a = 0xFFE7B0u; a < 0xFFFD00u; a += 4u) sor2_w32(a, 0u); /* $00044E */
-    sor2_init_io_ports();          /* $001998 */
-    sor2_sound_driver(0x04000Cu);  /* the driver's start */
-}
-
-/* $00046A-$000492: take a requested mode, then its handler, forever. */
-static void placeholder_main_loop(void) {
-    for (;;) {
-        const uint16_t request = sor2_r16(MODE_REQUEST);
-        if (request != 0xFFFFu) {
-            sor2_w16(MODE_REQUEST, 0xFFFFu);
-            sor2_w16(MODE, request);
-        }
-        const uint32_t handler = sor2_be32(sor2_data(MODE_TABLE + (sor2_r16(MODE) & 0x7Cu), 4u));
-        switch (handler) {
-        case 0x00574Cu: sor2_logo_screen(); break;
-        case 0x005A42u: sor2_title_screen(); break;
-        case 0x0069BEu: sor2_select_screen(); break;
-        case 0x022F34u: sor2_intro_frame(); break;
-        default: sor2_outside_slice(handler); break;
-        }
-    }
-}
 
 static void game_logic(void *arg) {
     (void)arg;
-    if (sor2_reset != NULL) {
-        sor2_reset();
-    } else {
-        placeholder_reset();
-    }
-    if (sor2_main_loop != NULL) {
-        sor2_main_loop();
-    } else {
-        placeholder_main_loop();
-    }
+    sor2_reset(); /* never returns: it ends in sor2_main_loop ($00046A) */
 }
 
 /* --- the platform boundary --- */
@@ -533,6 +488,9 @@ int main(void) {
         const uint16_t t1 = frt();
         const uint32_t dec1 = io->vdp_ticks;
         const uint32_t frame = s_t.frames + 1u;
+#ifdef SOR2_HOLD_LIFE
+        hold_life(); /* after the tick's logic, as run_mdrt after each step */
+#endif
         if (SOR2_STOP_TICK != 0u && frame == SOR2_STOP_TICK) {
             g_sor2_probe.stopped_at = frame;
             hold_loop();
@@ -568,7 +526,7 @@ int main(void) {
         r->dec_vbl = dec_vbl;
         r->sound = (uint16_t)(t2 - t2h);
         r->build = (uint16_t)(t3 - t2);
-        r->flags = (uint16_t)((uint16_t)sor2_r8(0xFFFFFC03u) << 8 | (snd->music != music0 ? SOR2_FL_MUSIC : 0u) |
+        r->flags = (uint16_t)((uint16_t)sor2_r8(SOR2_LOG_BYTE) << 8 | (snd->music != music0 ? SOR2_FL_MUSIC : 0u) |
                               (v1_done_t0 ? SOR2_FL_V1_DONE_T0 : 0u) | (v1_done_t3 ? SOR2_FL_V1_DONE_T3 : 0u) |
                               (s_extra_wait ? SOR2_FL_WAITS : 0u));
 
