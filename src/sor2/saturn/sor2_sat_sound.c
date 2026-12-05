@@ -28,9 +28,11 @@
  * The 68000 driver's work RAM is not written (host parity runs the real
  * driver; no lifted routine reads its state in the slice).
  * FRAME_SECTOR_LIMIT is 2 in this build (sat_audio.c): a frame's stream
- * work moves at most two sectors. A music start reads the stream's head
- * at once (sat_audio_bgm_play), so that frame's sound time includes a CD
- * seek and read (the frame log records it). The Slave SH-2
+ * work moves at most two sectors. A music start does not block: it starts
+ * the CD read (sat_audio_bgm_start) and the next frames' sat_audio_update
+ * calls read the header and loop head, copy the head into Sound RAM and
+ * prime the FIFO before the stream plays; music and playing count it once
+ * it plays (music_missing if it fails). The Slave SH-2
  * stays stopped (sat_hw_init's SSHOFF; nothing here starts it).
  */
 #include "sor2_sat.h"
@@ -47,6 +49,7 @@ enum {
 
 static sor2_sat_sound_stats_t s_stats;
 static uint16_t s_pending = NO_REQUEST; /* music to start, 0 to stop */
+static uint16_t s_starting;               /* the request whose stream is starting, 0 if none */
 
 void sor2_sound_request(uint16_t request) {
     s_stats.requests++;
@@ -75,6 +78,7 @@ void sor2_sat_sound_frame(void) {
     if (s_pending != NO_REQUEST) {
         const uint16_t r = s_pending;
         s_pending = NO_REQUEST;
+        s_starting = 0u;
         if (r == 0u) {
             sat_audio_bgm_stop();
             s_stats.playing = 0u;
@@ -83,18 +87,28 @@ void sor2_sat_sound_frame(void) {
             char path[] = "AUDIO/S2_xx.ADP";
             path[9] = k_hex[(r >> 4) & 0xFu];
             path[10] = k_hex[r & 0xFu];
-            uint32_t guard = 0u;
-            if (sat_audio_bgm_play(path, &guard) && guard == 0u) {
-                s_stats.music++;
-                s_stats.playing = r;
+            s_stats.playing = 0u;
+            if (sat_audio_bgm_start(path)) {
+                s_starting = r;
             } else {
                 sat_audio_bgm_stop();
                 s_stats.music_missing++;
-                s_stats.playing = 0u;
             }
         }
     }
     sat_audio_update();
+    if (s_starting != 0u) {
+        const sat_audio_bgm_state_t st = sat_audio_bgm_state();
+        if (st == SAT_BGM_PLAYING) {
+            s_stats.music++;
+            s_stats.playing = s_starting;
+            s_starting = 0u;
+        } else if (st != SAT_BGM_STARTING) {
+            sat_audio_bgm_stop();
+            s_stats.music_missing++;
+            s_starting = 0u;
+        }
+    }
 }
 
 const sor2_sat_sound_stats_t *sor2_sat_sound_stats(void) { return &s_stats; }

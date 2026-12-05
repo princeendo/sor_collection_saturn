@@ -50,6 +50,14 @@ enum {
 #define FRAME_SECTOR_LIMIT 8u
 #endif
 #define PRIME_BYTES (32u * 1024u)
+/* Bytes fifo_pump may write in one call. A game sets it low (the slice:
+ * 2048, four times what the program drains a frame) so the FIFO's fill
+ * after a start costs no frame more than that. */
+#ifdef SAT_AUDIO_FRAME_FIFO_BYTES
+#define FRAME_FIFO_BYTES SAT_AUDIO_FRAME_FIFO_BYTES
+#else
+#define FRAME_FIFO_BYTES 0xFFFEu
+#endif
 
 typedef struct {
     uint32_t total;
@@ -399,6 +407,9 @@ fifo_pump(void)
 {
     const uint16_t r = mb_read(MB_FIFO_R);
     uint32_t room = 0xFFFEu - (uint16_t)(s_bgm.fifo_w - r);
+    if (room > FRAME_FIFO_BYTES) {
+        room = FRAME_FIFO_BYTES;
+    }
     while (room != 0u && s_bgm.count != 0u) {
         const uint32_t slot = s_bgm.head;
         const uint8_t *src = (const uint8_t *)SAT_LOW_STREAM_ADDR + slot * ADP_SECTOR + s_bgm.used[slot];
@@ -431,17 +442,12 @@ fifo_pump(void)
     return (uint16_t)(s_bgm.fifo_w - mb_read(MB_FIFO_R));
 }
 
-bool
-sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
+/* The header (sector 0 of `buf`), checked, into s_bgm.adp; `size` is the
+ * file's. The loop head after it is checked against head_crc apart. */
+static bool
+adp_parse(const uint8_t *buf, uint32_t size)
 {
-    sat_audio_bgm_stop();
-    sat_pak_loc_t loc;
-    uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
-    if (s_mode != SAT_AUDIO_STREAMED || !sat_pak_find(path, &loc) ||
-        !sat_pak_read(loc.fad, (1u + ADP_HEAD_SECTORS) * ADP_SECTOR, buf) || be32(buf) != 0x53414450u) {
-        return false;
-    }
-    if (sat_crc32(buf, 60u) != be32(buf + 60) || be16(buf + 4) != 1u || be32(buf + 48) != 0x8800u) {
+    if (be32(buf) != 0x53414450u || sat_crc32(buf, 60u) != be32(buf + 60) || be16(buf + 4) != 1u || be32(buf + 48) != 0x8800u) {
         return false;
     }
     adp_t *const a = &s_bgm.adp;
@@ -455,17 +461,49 @@ sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
         a->state[k] = be16(buf + 32u + 2u * k);
     }
     a->head_crc = be32(buf + 52);
-    if (a->total == 0u || ADP_BODY_SECTOR * ADP_SECTOR + a->total > loc.size ||
+    if (a->total == 0u || ADP_BODY_SECTOR * ADP_SECTOR + a->total > size ||
         a->head_bytes > SAT_AUDIO_LOOP_HEAD_END - SAT_AUDIO_LOOP_HEAD ||
         (a->looping && (a->loop_end != a->total || a->head_bytes == 0u ||
             a->loop_start + a->head_bytes >= a->loop_end || /* adp.check_layout */
             a->rejoin_sector * ADP_SECTOR != ADP_BODY_SECTOR * ADP_SECTOR + a->loop_start + a->head_bytes))) {
         return false;
     }
-    const uint8_t *const head = buf + ADP_SECTOR;
-    if (sat_crc32(head, a->head_bytes) != a->head_crc) {
+    return true;
+}
+
+/* The mailbox for the stream in s_bgm.adp, then the play command. */
+static void
+bgm_go(void)
+{
+    const adp_t *const a = &s_bgm.adp;
+    mb_write32(MB_LOOP_END, a->looping ? a->loop_end : a->total);
+    mb_write32(MB_HEAD_BYTES, a->head_bytes);
+    mb_write32(MB_REJOIN_LEN, a->looping ? a->loop_end - (a->loop_start + a->head_bytes) : 0u);
+    mb_write(MB_LOOP_FLAG, a->looping ? 1u : 0u);
+    mb_write(MB_FREE, 0u);
+    for (unsigned k = 0; k < 4u; k++) {
+        mb_write(MB_STATE0 + 2u * k, a->state[k]);
+        mb_write(MB_STATE1 + 2u * k, a->state[4u + k]);
+    }
+    s_bgm.st.fifo_min = 0xFFFFFFFFu;
+    s_bgm.on = post(CMD_PLAY);
+}
+
+bool
+sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
+{
+    sat_audio_bgm_stop();
+    sat_pak_loc_t loc;
+    uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
+    if (s_mode != SAT_AUDIO_STREAMED || !sat_pak_find(path, &loc) ||
+        !sat_pak_read(loc.fad, (1u + ADP_HEAD_SECTORS) * ADP_SECTOR, buf) || be32(buf) != 0x53414450u) {
         return false;
     }
+    if (!adp_parse(buf, loc.size) || sat_crc32(buf + ADP_SECTOR, s_bgm.adp.head_bytes) != s_bgm.adp.head_crc) {
+        return false;
+    }
+    const adp_t *const a = &s_bgm.adp;
+    const uint8_t *const head = buf + ADP_SECTOR;
     /* The loop head, never past 0x67FFF: the FIFO's first 64 bytes must not
      * change while it is copied (M0.3 gate). */
     uint16_t before[32];
@@ -514,23 +552,180 @@ sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
         }
         frt_delay(1000u);
     }
-    mb_write32(MB_LOOP_END, a->looping ? a->loop_end : a->total);
-    mb_write32(MB_HEAD_BYTES, a->head_bytes);
-    mb_write32(MB_REJOIN_LEN, a->looping ? a->loop_end - (a->loop_start + a->head_bytes) : 0u);
-    mb_write(MB_LOOP_FLAG, a->looping ? 1u : 0u);
-    mb_write(MB_FREE, 0u);
-    for (unsigned k = 0; k < 4u; k++) {
-        mb_write(MB_STATE0 + 2u * k, a->state[k]);
-        mb_write(MB_STATE1 + 2u * k, a->state[4u + k]);
-    }
-    s_bgm.st.fifo_min = 0xFFFFFFFFu;
-    s_bgm.on = post(CMD_PLAY);
+    bgm_go();
     return s_bgm.on;
+}
+
+/* --- asynchronous start (sat_audio_bgm_start) ------------------------------ */
+
+/*
+ * The file plays from its first sector in one CD read. The header and the
+ * 16 loop head sectors go to the scratch buffer, at most FRAME_SECTOR_LIMIT
+ * a frame; once they are in the header is checked and the loop head is
+ * checked (head_crc) and copied into Sound RAM, START_COPY_BYTES a frame
+ * (the body's sectors wait in the CD block meanwhile); then the body goes
+ * through the ring into the FIFO as when playing, and the play command goes
+ * once the FIFO holds START_PRIME_BYTES. The FIFO fills several times
+ * faster than the program drains it (534 B a frame), so the rest comes in
+ * the next frames.
+ */
+enum { START_NONE, START_HEAD, START_COPY, START_PRIME };
+#define START_PRIME_BYTES (8u * 1024u)
+#define START_COPY_BYTES  2048u
+
+static struct {
+    uint8_t phase;
+    bool failed;
+    uint32_t size;      /* the file's bytes */
+    uint32_t copied;    /* loop head bytes in Sound RAM */
+    uint32_t crc;       /* of those bytes */
+    uint16_t guard[32]; /* the FIFO's first 64 bytes before the copy */
+} s_start;
+
+static void
+start_fail(void)
+{
+    s_start.phase = START_NONE;
+    s_start.failed = true;
+    (void)cd_block_cmd_selector_reset(0, 0);
+}
+
+/* The header's and the loop head's sectors into the scratch buffer. */
+static bool
+head_pump(void)
+{
+    uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
+    uint32_t moved = 0u;
+    while (s_bgm.next_sector < ADP_BODY_SECTOR && moved < FRAME_SECTOR_LIMIT) {
+        if (cd_block_cmd_sector_number_get(0) <= 0) {
+            break;
+        }
+        if (cd_block_transfer_data(0, 0, buf + s_bgm.next_sector * ADP_SECTOR, ADP_SECTOR) != 0) {
+            s_bgm.st.cd_errors++;
+            return false;
+        }
+        s_bgm.next_sector++;
+        moved++;
+    }
+    s_bgm.st.sectors += moved;
+    if (moved > s_bgm.st.max_frame_sectors) {
+        s_bgm.st.max_frame_sectors = moved;
+    }
+    return true;
+}
+
+static void
+start_step(void)
+{
+    s_bgm.st.start_frames++;
+    const uint8_t *const buf = (const uint8_t *)SAT_LOW_SCRATCH_ADDR;
+    const adp_t *const a = &s_bgm.adp;
+    switch (s_start.phase) {
+    case START_HEAD:
+        if (!head_pump()) {
+            start_fail();
+            return;
+        }
+        if (s_bgm.next_sector < ADP_BODY_SECTOR) {
+            return;
+        }
+        if (!adp_parse(buf, s_start.size)) {
+            start_fail();
+            return;
+        }
+        s_bgm.last_sector = ADP_BODY_SECTOR + (a->total - 1u) / ADP_SECTOR;
+        s_bgm.last_len = (a->total - 1u) % ADP_SECTOR + 1u;
+        s_bgm.end_sector = s_bgm.last_sector + 1u; /* the CD read goes on to the file's end: ignored */
+        for (unsigned i = 0; i < 32u; i++) {
+            s_start.guard[i] = MEMORY_READ(16, SOUND_RAM + SAT_AUDIO_FIFO + 2u * i);
+        }
+        s_start.copied = 0u;
+        s_start.crc = 0u;
+        s_start.phase = START_COPY;
+        return;
+    case START_COPY: {
+        /* The loop head, never past 0x67FFF; the FIFO's first 64 bytes must
+         * not change while it is copied (M0.3 gate). */
+        const uint8_t *const head = buf + ADP_SECTOR;
+        uint32_t i = s_start.copied;
+        const uint32_t end = a->head_bytes - i > START_COPY_BYTES ? i + START_COPY_BYTES : a->head_bytes;
+        s_start.crc = sat_crc32_update(s_start.crc, head + i, end - i);
+        for (; i < end; i += 2u) {
+            const uint16_t w = (uint16_t)((head[i] << 8) | (i + 1u < a->head_bytes ? head[i + 1u] : 0u));
+            MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_LOOP_HEAD + i, w);
+        }
+        s_start.copied = end;
+        if (end < a->head_bytes) {
+            return;
+        }
+        if (s_start.crc != a->head_crc) {
+            start_fail();
+            return;
+        }
+        for (unsigned k = 0; k < 32u; k++) {
+            if (MEMORY_READ(16, SOUND_RAM + SAT_AUDIO_FIFO + 2u * k) != s_start.guard[k]) {
+                start_fail();
+                return;
+            }
+        }
+        s_start.phase = START_PRIME;
+        return;
+    }
+    case START_PRIME: {
+        cd_pump();
+        const uint32_t want = a->total < START_PRIME_BYTES ? a->total : START_PRIME_BYTES;
+        if (fifo_pump() < want) {
+            return;
+        }
+        s_start.phase = START_NONE;
+        bgm_go();
+        s_start.failed = !s_bgm.on;
+        return;
+    }
+    default:
+        return;
+    }
+}
+
+bool
+sat_audio_bgm_start(const char *path)
+{
+    sat_audio_bgm_stop();
+    s_start.failed = false;
+    sat_pak_loc_t loc;
+    if (s_mode != SAT_AUDIO_STREAMED || !sat_pak_find(path, &loc) ||
+        loc.size <= ADP_BODY_SECTOR * ADP_SECTOR) {
+        return false;
+    }
+    memset(&s_bgm.st, 0, sizeof(s_bgm.st));
+    s_bgm.fad = loc.fad;
+    s_bgm.head = s_bgm.count = 0u;
+    s_bgm.fifo_w = mb_read(MB_FIFO_W);
+    mb_write(MB_FIFO_R, s_bgm.fifo_w); /* empty: the program only reads it */
+    s_start.size = loc.size;
+    if (!cd_play(0u, (loc.size + ADP_SECTOR - 1u) / ADP_SECTOR)) {
+        (void)cd_block_cmd_selector_reset(0, 0);
+        return false;
+    }
+    s_start.phase = START_HEAD;
+    return true;
+}
+
+sat_audio_bgm_state_t
+sat_audio_bgm_state(void)
+{
+    return s_bgm.on ? SAT_BGM_PLAYING : s_start.phase != START_NONE ? SAT_BGM_STARTING :
+        s_start.failed ? SAT_BGM_FAILED : SAT_BGM_OFF;
 }
 
 void
 sat_audio_bgm_stop(void)
 {
+    s_start.failed = false;
+    if (s_start.phase != START_NONE) {
+        s_start.phase = START_NONE;
+        (void)cd_block_cmd_selector_reset(0, 0);
+    }
     if (!s_bgm.on) {
         return;
     }
@@ -542,6 +737,10 @@ sat_audio_bgm_stop(void)
 void
 sat_audio_update(void)
 {
+    if (s_start.phase != START_NONE) {
+        start_step();
+        return;
+    }
     if (!s_bgm.on) {
         return;
     }

@@ -21,6 +21,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "sat_audio.h"
 #include "sor2_vdp_port.h"
 
 /* --- I/O shim (sor2_sat_io.c) --- */
@@ -103,7 +104,7 @@ void sor2_sat_io_set_clock(uint16_t (*clock)(void));
 
 typedef struct {
     uint32_t requests;     /* sor2_sound_request calls */
-    uint32_t music;        /* $01xx requests with a stream started ($0100 is S2_00) */
+    uint32_t music;        /* $01xx requests whose stream started playing ($0100 is S2_00) */
     uint32_t music_missing; /* $01xx requests whose stream did not start */
     uint32_t stops;        /* requests that stop the music ($0000, $0001) */
     uint32_t effects;      /* other requests: no Streamed effects path yet */
@@ -174,7 +175,7 @@ typedef struct {
 } sor2_frame_rec_t;
 
 #define SOR2_FL_LATE       0x0001u /* the commit missed V(n+1): a frame lost */
-#define SOR2_FL_MUSIC      0x0002u /* a stream started (its head was read) */
+#define SOR2_FL_MUSIC      0x0002u /* a stream started playing (the last step of its start) */
 #define SOR2_FL_V1_DONE_T0 0x0004u /* VDP1 EDSR.CEF at t0: the last field's plot had ended */
 #define SOR2_FL_V1_DONE_T3 0x0008u /* VDP1 EDSR.CEF after build, before the commit */
 #define SOR2_FL_WAITS      0x0010u /* the logic yielded inside a frame wait that saw $FFFC10 still set */
@@ -192,7 +193,7 @@ typedef struct {
  */
 typedef struct {
     uint32_t magic[2];      /* "S2PR", "OBE1" */
-    uint32_t version;       /* 3: ten-word records, the fields after self, music_at */
+    uint32_t version;       /* 4: ten-word records, the fields after self, music_at, audio */
     uint32_t frames;        /* scheduler frames run (records written) */
     uint32_t route_ticks;   /* route ticks consumed (the reference's tick of the last frame's pads) */
     uint32_t stop_tick;     /* SOR2_STOP_TICK, 0 if none */
@@ -221,6 +222,8 @@ typedef struct {
     uint32_t music_at[SOR2_MUSIC_LIST]; /* the first 8 frames whose music request was handled (a start or a miss) */
     uint32_t v1_dropped;    /* VDP1 lists not plotted (sat_video_stats) */
     uint32_t drop_list[SOR2_LATE_LIST]; /* the first 64 frames whose list was dropped */
+    /* version 4 */
+    sat_audio_status_t audio; /* sat_audio_status, every 16 frames */
 } sor2_probe_t;
 
 #endif

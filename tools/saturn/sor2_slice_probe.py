@@ -70,6 +70,9 @@ PROBE_FIELDS_V2 = (
 )
 PROBE_FIELDS_V3 = (*PROBE_FIELDS_V2, *(f"music_at{i}" for i in range(MUSIC_LIST)), "v1_dropped",
                    *(f"drop_list{i}" for i in range(LATE_LIST)))
+AUDIO_FIELDS = ("playing", "wraps", "rejoins", "starves", "late", "min_lead", "pos", "fifo_min", "cd_restarts",
+                "sectors", "max_frame_sectors", "cd_errors", "start_frames")
+PROBE_FIELDS_V4 = (*PROBE_FIELDS_V3, *(f"audio_{n}" for n in AUDIO_FIELDS))
 REC_FIELDS = {
     1: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags"),
     2: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags", "smpc", "v1_end"),
@@ -112,7 +115,7 @@ def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
                 at = ram.find(MAGIC)
                 while at >= 0:
                     version = struct.unpack_from(">I", ram, at + 8)[0]
-                    names = {1: PROBE_FIELDS_V1, 2: PROBE_FIELDS_V2, 3: PROBE_FIELDS_V3}.get(version)
+                    names = {1: PROBE_FIELDS_V1, 2: PROBE_FIELDS_V2, 3: PROBE_FIELDS_V3, 4: PROBE_FIELDS_V4}.get(version)
                     if names is not None and at + 4 * len(names) <= len(ram):
                         f = dict(zip(names, struct.unpack_from(f">{len(names)}I", ram, at)))
                         # The magic is also in the code's literal pool: the
@@ -245,6 +248,8 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
               f"{[f[f'music_at{i}'] for i in range(MUSIC_LIST) if f[f'music_at{i}']]}")
         drops = [f[f"drop_list{i}"] for i in range(min(LATE_LIST, f["v1_dropped"]))]
         print(f"VDP1 lists dropped (the last plot had not ended by V(n)): {f['v1_dropped']}  listed: {drops}")
+    if v >= 4:
+        print("stream: " + " ".join(f"{n} {f['audio_' + n]}" for n in AUDIO_FIELDS))
     recs = [(n, r) for n, r in records(p) if (first is None or n >= first) and (last is None or n <= last)]
     if not recs:
         print("no frame records in that range")

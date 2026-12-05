@@ -23,7 +23,8 @@ SH_PROGRAM := SOR2
 SOR2_SRCS := $(sort $(wildcard sor2_*.c))
 ifeq ($(SOR2_SLICE),1)
 # The M2.2b slice: the lifted game on the platform layer (sor2_sat_main.c).
-# FRAME_SECTOR_LIMIT 2: a stream restart moves at most 2 sectors a frame.
+# FRAME_SECTOR_LIMIT 2: a stream restart moves at most 2 sectors a frame;
+# FRAME_FIFO_BYTES 2048: and writes at most 2 KiB into the FIFO.
 #
 # The VBlank handler's pad step runs at the start of the next frame, on that
 # frame's pads (sor2_sat_main.c, rule 3): its two calls,
@@ -37,7 +38,7 @@ SOR2_PAD_SRCS := sor2_pads.c sor2_io_pads.c
 SOR2_PAD_OBJS := $(addprefix $(SH_BUILD_PATH)/nolto-,$(SOR2_PAD_SRCS:.c=.o))
 SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out $(SOR2_PAD_SRCS),$(SOR2_SRCS)) \
 	$(GAME_SRCS) $(COMMON_SRCS)
-SH_CFLAGS += -DSOR_GAME_ID=2 -DSAT_AUDIO_FRAME_SECTOR_LIMIT=2u
+SH_CFLAGS += -DSOR_GAME_ID=2 -DSAT_AUDIO_FRAME_SECTOR_LIMIT=2u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
 SH_LDFLAGS += $(SOR2_PAD_OBJS) -Wl,--wrap=sor2_read_pads_z80_off -Wl,--wrap=sor2_pad_frame
 else
 # The M0 stub game (the M0.2/M0.3/M2.1b gates' SOR2.BIN); the lifted code

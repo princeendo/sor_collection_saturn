@@ -73,6 +73,7 @@ typedef struct {
     uint32_t sectors;         /* sectors moved from the CD block */
     uint32_t max_frame_sectors;
     uint32_t cd_errors;
+    uint32_t start_frames;    /* sat_audio_update calls a sat_audio_bgm_start took, to its play command */
 } sat_audio_status_t;
 
 typedef struct {
@@ -96,6 +97,21 @@ uint32_t sat_audio_bank_crc(void);
  * 0x68000-0x6803F (the FIFO's first 64) that changed while the loop head was copied (must be 0).
  */
 bool sat_audio_bgm_play(const char *path, uint32_t *guard_changed);
+/*
+ * The same start without blocking a frame: finds the file and starts the
+ * CD read; each sat_audio_update then moves a few sectors, checks the
+ * header and loop head, copies the head into Sound RAM in pieces and
+ * primes the FIFO, then starts the program (about 20 frames in all, most
+ * of them the CD's seek). False: not in Streamed mode, or no such file.
+ */
+bool sat_audio_bgm_start(const char *path);
+typedef enum {
+    SAT_BGM_OFF,
+    SAT_BGM_STARTING, /* sat_audio_bgm_start's steps under way */
+    SAT_BGM_PLAYING,
+    SAT_BGM_FAILED,   /* the last start found a bad header or head, or a CD error */
+} sat_audio_bgm_state_t;
+sat_audio_bgm_state_t sat_audio_bgm_state(void);
 void sat_audio_bgm_stop(void);
 /* Once a frame: CD block -> prefetch ring -> FIFO. */
 void sat_audio_update(void);

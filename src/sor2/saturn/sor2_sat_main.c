@@ -465,7 +465,7 @@ static void probe_init(void) {
     memset(p, 0, sizeof(*p));
     p->magic[0] = 0x53325052u; /* "S2PR" */
     p->magic[1] = 0x4F424531u; /* "OBE1" */
-    p->version = 3u;
+    p->version = 4u;
     p->stop_tick = SOR2_STOP_TICK;
     p->wram_addr = (uint32_t)g_wram;
     p->ring_addr = (uint32_t)s_ring;
@@ -586,6 +586,13 @@ int main(void) {
     sat_audio_mode_report_t mode;
     (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, &mode); /* full sound reset; Slave SH-2 stays off */
     d->audio_boot_tries = mode.tries;
+    {
+        /* sat_pak caches one directory's listing: the last lookup here
+         * leaves AUDIO's, so a music start finds its stream without a CD
+         * read (the first one read it: about 9 frames). */
+        sat_pak_loc_t loc;
+        (void)sat_pak_find("AUDIO/S2_00.ADP", &loc);
+    }
 
     sor2_sat_io_reset();
     sor2_sat_io_set_clock(frt);
@@ -727,5 +734,6 @@ int main(void) {
         p->smpc_irqs = smpc_seen;
         p->v1_ends = sat_video_stats()->v1_ends;
         p->v1_dropped = sat_video_stats()->v1_dropped;
+        if ((frame & 15u) == 0u) sat_audio_status(&p->audio);
     }
 }
