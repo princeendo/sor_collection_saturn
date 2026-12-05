@@ -741,4 +741,7 @@ void sor2_vblank_interrupt(void);
 /* $014664: enemy kind $0C, state 2: walk about, decide, jump, leap, throw or lift. */
 void sor2_kind12_walk_state(uint32_t self);
 
+/* $015B04: Electra (enemy kind $10), state 2: walk about, decide, whip or jump. */
+void sor2_electra_walk(uint32_t self);
+
 #endif
