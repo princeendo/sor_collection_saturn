@@ -471,5 +471,40 @@ void sor2_item_on_ground(uint32_t self);
 void sor2_enemy_hit_test(uint32_t self, uint8_t d3);
 /* $0076EE: the floor that pushes objects on stage $0C, sections 0-2. */
 void sor2_floor_push(void);
+/* $023564: the story screens' (intro, ending) VBlank work. */
+void sor2_story_vblank(void);
+/* $02383A: num / den as 16.16 (num when den is 0). */
+uint32_t sor2_div_fixed(uint16_t num, uint16_t den);
+/* $023902: the story's colours faded at 7 - level into the palette buffer. */
+void sor2_story_fade(uint32_t pal, uint16_t level);
+/* $023864, $0238B0: one frame of the story's fade in, fade out. */
+void sor2_story_fade_in_step(void);
+void sor2_story_fade_out_step(void);
+/* $023504: the story's next scene when its object has passed. */
+void sor2_story_next_scene(void);
+/* $023776: one step of the story's colour cycle; returns the entry's next word. */
+uint32_t sor2_story_cycle_colour(void);
+/* $022AFE: the story's animated tile, one frame. */
+void sor2_story_animate_tile(void);
+
+/* $022F10: a tile map to the VDP, rows + 1 of cols + 1 words plus tile_add. */
+void sor2_story_draw_map(uint32_t src, uint32_t cmd, uint16_t cols, uint16_t rows, uint16_t tile_add);
+/* $0234CE: move one of the intro's objects by its speeds. */
+void sor2_story_move_object(uint32_t self);
+/* $023A48, $023A2E: the story's 15 colours to dst; into palette lines 2 and 3. */
+void sor2_story_copy_colours(uint32_t dst);
+void sor2_story_colours(void);
+/* $023A62: reset the story text's scroll (speeds by console region). */
+void sor2_story_text_reset(void);
+/* $02449A: clear the story text's map and slots. */
+void sor2_story_text_clear(void);
+/* $02453E: the story's palette record. */
+void sor2_story_palette(void);
+/* $024016: a text row below the first line, wrapped at 32. */
+uint16_t sor2_story_text_row(uint16_t row);
+/* $024456: one character tile at a VRAM address. */
+void sor2_story_put_char(uint16_t c, uint16_t vram);
+/* $02422A: a text line's indent (by console region). */
+uint16_t sor2_story_text_indent(uint32_t str);
 
 #endif
