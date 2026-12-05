@@ -36,13 +36,15 @@
  *                     sat_audio_update moves at most 2 sectors
  *   render            sor2_rnd_build: the VDP1 list and the VDP2 queue; t3
  *   commit            sor2_rnd_commit: the VDP1 list is DMAed to VDP1 VRAM
- *                     at once; the VDP2 queue and registers are written at
- *                     V(n+1). The VDP1 (Yaul's automatic mode, D-056)
- *                     changes frame buffers and plots the list it holds at
- *                     every field, so this list is plotted from V(n+1) and
- *                     shown from V(n+2): sprites show one frame after the
- *                     planes they were built with (research/m2.2b-sor2-
- *                     slice.md, frame timeline).
+ *                     and plotted at once (sat_video_vdp1_at_commit, Yaul's
+ *                     variable interval); the VDP2 queue and registers are
+ *                     written at V(n+1), and the VDP1 changes frame buffers
+ *                     at the VBlank-out after V(n+1) if the plot has ended
+ *                     by then: sprites and planes show together, from the
+ *                     first line after V(n+1). A plot that has not ended by
+ *                     V(n+1) shows a frame later and the next frame's list
+ *                     is dropped (SOR2_FL_V1_DROP) rather than waited for
+ *                     (research/m2.2b-sor2-slice.md, frame timeline).
  *
  * The pad step's deferral: the handler calls sor2_read_pads_z80_off and
  * sor2_pad_frame; the link wraps both (saturn/disc/Makefile) so that inside
@@ -95,8 +97,9 @@
  * RAM and the same port writes as running it at the VBlank line. The
  * lag-free reference (M2.2a, run_mdrt --lag-free) is exactly this: the
  * VBlank comes only once the 68000 is in its poll. No output queue: one
- * frame in flight, committed at the first VBlank. One difference, in the
- * frame timeline: the sprites' one-frame lag above.
+ * frame in flight, committed at the first VBlank. The frame timeline
+ * matches it to within the pad sample's age (about 20 lines) unless a
+ * frame runs late or its plot overruns.
  *
  * The logic is the lifted reset ($000208, sor2_reset), which ends in the
  * lifted main loop ($00046A, sor2_main_loop); a mode handler the slice has
@@ -231,6 +234,8 @@ void __wrap_sor2_read_pads_z80_off(void);
 void __wrap_sor2_pad_frame(void);
 
 static bool s_in_handler;
+static uint32_t s_music_listed; /* g_sor2_probe.music_at entries */
+static uint32_t s_v1_drop_listed; /* g_sor2_probe.drop_list entries */
 static bool s_pad_read_due, s_pad_frame_due;
 
 void __wrap_sor2_read_pads_z80_off(void) {
@@ -460,7 +465,7 @@ static void probe_init(void) {
     memset(p, 0, sizeof(*p));
     p->magic[0] = 0x53325052u; /* "S2PR" */
     p->magic[1] = 0x4F424531u; /* "OBE1" */
-    p->version = 2u;
+    p->version = 3u;
     p->stop_tick = SOR2_STOP_TICK;
     p->wram_addr = (uint32_t)g_wram;
     p->ring_addr = (uint32_t)s_ring;
@@ -497,6 +502,13 @@ static void v1_commit_note(uint32_t frame) {
             s_v1_pending[i].vblank = v->vblank_in;
             return;
         }
+    }
+}
+
+/* The frame's list was dropped (sat_video): no plot of its own to wait for. */
+static void v1_commit_drop(uint32_t frame) {
+    for (unsigned i = 0; i < V1_PENDING; i++) {
+        if (s_v1_pending[i].frame == frame) s_v1_pending[i].frame = 0u;
     }
 }
 
@@ -577,6 +589,7 @@ int main(void) {
 
     sor2_sat_io_reset();
     sor2_sat_io_set_clock(frt);
+    sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
     sor2_rnd_init(); /* the renderer takes VDP1 and VDP2 from the text console */
     sor2_vdp_port_init(sor2_rnd_sink());
     sor_fiber_init(&s_fiber, g_fiber_stack, sizeof(g_fiber_stack), game_logic, NULL);
@@ -645,7 +658,11 @@ int main(void) {
         const uint16_t t2h = frt();
         const uint32_t dec2 = io->vdp_ticks;
         const uint32_t music0 = snd->music;
+        const uint32_t handled0 = snd->music + snd->music_missing;
         sor2_sat_sound_frame();
+        if (snd->music + snd->music_missing != handled0 && s_music_listed < SOR2_MUSIC_LIST) {
+            g_sor2_probe.music_at[s_music_listed++] = frame;
+        }
         const uint16_t t2 = frt();
         sor2_rnd_build();
         const uint16_t t3 = frt();
@@ -683,7 +700,13 @@ int main(void) {
         if (frame <= SOR2_LOAD_FRAMES) s_load[frame - 1u] = (uint8_t)(share < 255u ? share : 255u);
 
         v1_commit_note(frame);
+        const uint32_t dropped0 = sat_video_stats()->v1_dropped;
         sor2_rnd_commit();
+        if (sat_video_stats()->v1_dropped != dropped0) {
+            r->flags |= SOR2_FL_V1_DROP;
+            v1_commit_drop(frame);
+            if (s_v1_drop_listed < SOR2_LATE_LIST) g_sor2_probe.drop_list[s_v1_drop_listed++] = frame;
+        }
         const uint32_t now = sat_video_stats()->vblank_in;
         if (now - vblanks > 1u) {
             r->flags |= SOR2_FL_LATE;
@@ -703,5 +726,6 @@ int main(void) {
         p->vin_vcnt = sat_video_stats()->vin_vcnt;
         p->smpc_irqs = smpc_seen;
         p->v1_ends = sat_video_stats()->v1_ends;
+        p->v1_dropped = sat_video_stats()->v1_dropped;
     }
 }

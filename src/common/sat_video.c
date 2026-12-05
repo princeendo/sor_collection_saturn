@@ -5,6 +5,8 @@
 
 #define BACKDROP_ADDR VDP2_VRAM_ADDR(3, 0x01FFFE)
 #define VDP1_PTMR     0x25D00004UL
+#define VDP1_EDSR     0x25D00010UL
+#define VDP1_EDSR_CEF 0x0002u
 #define VDP2_TVMD     0x25F80000UL
 #define VDP2_EXTEN    0x25F80002UL
 #define VDP2_VCNT     0x25F8000AUL
@@ -23,6 +25,8 @@ static volatile bool s_backdrop_ready;
 static sat_video_stats_t s_stats;
 static vdp1_cmdt_t s_base[3] __aligned(32);
 static bool s_text;
+static bool s_v1_at_commit; /* Yaul's variable interval: plot at the commit */
+static bool s_v1_swap_due;  /* the plot had ended at the last VBlank-in: its frame change comes at the next VBlank-out */
 
 static void
 commit_staged(void)
@@ -50,11 +54,13 @@ vcnt(void)
     return MEMORY_READ(16, VDP2_VCNT);
 }
 
-/* VDP1 sprite draw end (Yaul's render callback): when a plot ended. */
+/* The SCU sprite draw end interrupt: when a plot ended. Yaul does not use
+ * it (its render callback runs from the VBlank-in handler, once EDSR.CEF
+ * is seen), so this handler is the only one; it does no multiply (the
+ * MACH/MACL guard covers vectors 0x40-0x47 only). */
 static void
-on_v1_end(void *context)
+on_v1_end(void)
 {
-    (void)context;
     const uint32_t k = s_stats.v1_ends + 1u;
     sat_video_mark_t *const m = &s_stats.v1_end[k % SAT_VIDEO_V1_ENDS];
     m->vcnt = vcnt();
@@ -67,6 +73,7 @@ on_vblank_in(void *context)
 {
     (void)context;
     s_stats.vin_vcnt = vcnt();
+    s_v1_swap_due = (MEMORY_READ(16, VDP1_EDSR) & VDP1_EDSR_CEF) != 0u;
     s_stats.vblank_in++;
     if (s_commit_ready) {
         const uint16_t t0 = cpu_frt_count_get();
@@ -105,7 +112,8 @@ sat_video_init(void)
     s_queue_count = 0u;
     s_commit_ready = false;
     vdp_sync_vblank_in_set(on_vblank_in, NULL);
-    vdp1_sync_render_set(on_v1_end, NULL);
+    scu_ic_ihr_set(SCU_IC_INTERRUPT_SPRITE_END, on_v1_end);
+    scu_ic_mask_chg(~SCU_IC_MASK_SPRITE_END, SCU_IC_MASK_NONE);
     vdp2_tvmd_display_set();
 }
 
@@ -134,18 +142,55 @@ sat_video_backdrop(uint16_t rgb1555)
 void
 sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count)
 {
-    if (cmdts != NULL && count != 0u) {
-        vdp1_sync_cmdt_put(cmdts, count, 0);
+    if (s_v1_at_commit) {
+        /*
+         * The last list's frame change comes first: a plot started before
+         * it would draw over the buffer still to be shown, and a list put
+         * while it plots would change it under the VDP1. Yaul changes
+         * buffers at the VBlank-out after a VBlank-in that saw the plot
+         * ended. A commit inside that VBlank waits for it (at most 39
+         * lines). If the last plot had not ended at the VBlank-in, its
+         * frame change is a frame away: this list is dropped, not waited
+         * for, so the VDP2 state still goes out at the next VBlank (the
+         * sprites stay a frame behind for this frame; v1_dropped).
+         */
+        if (cmdts != NULL && count != 0u) {
+            if (!vdp1_sync_busy() || s_v1_swap_due) {
+                vdp1_sync_wait();
+                vdp1_sync_cmdt_put(cmdts, count, 0);
+                vdp1_sync_render(); /* PTMR 1: the plot starts now */
+                vdp1_sync();
+            } else {
+                s_stats.v1_dropped++;
+            }
+        }
+    } else {
+        if (cmdts != NULL && count != 0u) {
+            vdp1_sync_cmdt_put(cmdts, count, 0);
+        }
+        vdp1_sync_render();
+        vdp1_sync();
     }
     if (s_text) {
         dbgio_flush(); /* queued for the same VBlank */
     }
-    vdp1_sync_render();
-    vdp1_sync();
     s_commit_ready = true;   /* written at the next VBlank-in, with the registers */
     vdp2_sync();
     vdp2_sync_wait();
     s_stats.commits++;
+}
+
+bool
+sat_video_vdp1_plotting(void)
+{
+    return vdp1_sync_busy() && (MEMORY_READ(16, VDP1_EDSR) & VDP1_EDSR_CEF) == 0u;
+}
+
+void
+sat_video_vdp1_at_commit(void)
+{
+    vdp1_sync_interval_set(-1);
+    s_v1_at_commit = true;
 }
 
 void
@@ -197,6 +242,7 @@ sat_video_mask(void)
 {
     vdp1_sync_wait();
     MEMORY_WRITE(16, VDP1_PTMR, 0u);      /* plot trigger off */
+    scu_ic_mask_chg(SCU_IC_MASK_ALL, SCU_IC_MASK_SPRITE_END); /* the next executable has no handler here */
     vdp2_tvmd_display_clear();            /* the shadow too, so a sync keeps it off */
     MEMORY_WRITE(16, VDP2_TVMD, 0u);      /* display off now */
 }

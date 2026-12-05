@@ -178,10 +178,12 @@ typedef struct {
 #define SOR2_FL_V1_DONE_T0 0x0004u /* VDP1 EDSR.CEF at t0: the last field's plot had ended */
 #define SOR2_FL_V1_DONE_T3 0x0008u /* VDP1 EDSR.CEF after build, before the commit */
 #define SOR2_FL_WAITS      0x0010u /* the logic yielded inside a frame wait that saw $FFFC10 still set */
+#define SOR2_FL_V1_DROP    0x0020u /* the VDP1 list was not plotted: the last plot had not ended by V(n) (sat_video v1_dropped) */
 
 #define SOR2_FRAME_RING 2048u  /* records kept (the last ones; frame f, from 1, at (f - 1) % SOR2_FRAME_RING) */
 #define SOR2_LOAD_FRAMES 12288u /* per-frame busy share and plot slack kept for the first frames */
 #define SOR2_LATE_LIST 64u      /* late frames listed */
+#define SOR2_MUSIC_LIST 8u      /* music starts listed */
 
 /*
  * The probe: what a script reads from Mednafen's save state
@@ -190,7 +192,7 @@ typedef struct {
  */
 typedef struct {
     uint32_t magic[2];      /* "S2PR", "OBE1" */
-    uint32_t version;       /* 2: ten-word records, the fields after self */
+    uint32_t version;       /* 3: ten-word records, the fields after self, music_at */
     uint32_t frames;        /* scheduler frames run (records written) */
     uint32_t route_ticks;   /* route ticks consumed (the reference's tick of the last frame's pads) */
     uint32_t stop_tick;     /* SOR2_STOP_TICK, 0 if none */
@@ -209,13 +211,16 @@ typedef struct {
     uint32_t vblank_in;     /* sat_video's VBlank-in count */
     uint32_t pad_ready_ticks; /* 0: the pad step waits for nothing */
     uint32_t self;          /* this block's own address (checks the state's address map) */
-    /* version 2 */
+    /* version 2 and later */
     uint32_t v1_addr;       /* int8_t[SOR2_LOAD_FRAMES]: each frame's plot end in lines from
                              * V(n+1), halved (negative: before it); -128 none seen */
     uint32_t vin_vcnt;      /* VCNT read in the last VBlank-in callback (calibrates VCNT) */
     uint32_t smpc_irqs;     /* System Manager interrupts */
     uint32_t v1_ends;       /* VDP1 sprite draw ends */
     uint32_t late_list[SOR2_LATE_LIST]; /* the first 64 late frames */
+    uint32_t music_at[SOR2_MUSIC_LIST]; /* the first 8 frames whose music request was handled (a start or a miss) */
+    uint32_t v1_dropped;    /* VDP1 lists not plotted (sat_video_stats) */
+    uint32_t drop_list[SOR2_LATE_LIST]; /* the first 64 frames whose list was dropped */
 } sor2_probe_t;
 
 #endif

@@ -38,6 +38,7 @@ typedef struct {
     uint32_t v1_ends;     /* VDP1 sprite draw end interrupts (plots ended) */
     sat_video_mark_t v1_end[SAT_VIDEO_V1_ENDS]; /* plot end k (from 1) at [k % SAT_VIDEO_V1_ENDS] */
     uint16_t vin_vcnt;    /* VDP2 VCNT in the last VBlank-in callback */
+    uint32_t v1_dropped;  /* lists not plotted: the last plot had not ended by the VBlank-in before the commit */
 } sat_video_stats_t;
 
 void sat_video_init(void);
@@ -47,6 +48,18 @@ bool sat_video_queue(volatile void *dst, const void *src, size_t size);
 /* Hand the frame to the VDPs and wait for the VBlank that shows it. `cmdts`
  * may be NULL (keep the VDP1 list as it is). */
 void sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count);
+/*
+ * Plot each committed VDP1 list at once (Yaul's variable interval: PTMR 1
+ * at the commit, the frame buffers changed at the VBlank-out after the
+ * plot has ended), so the sprites show from the same VBlank as the VDP2
+ * state committed with them (rule 3). The default (interval 0) plots a
+ * list from the frame change after the next VBlank: a frame later. In
+ * this mode a NULL `cmdts` keeps the shown frame buffer.
+ */
+void sat_video_vdp1_at_commit(void);
+/* A committed VDP1 list is still being plotted (the VDP1 reads its
+ * textures). */
+bool sat_video_vdp1_plotting(void);
 /* VBlank count without committing anything. */
 void sat_video_wait_vblank(void);
 const sat_video_stats_t *sat_video_stats(void);

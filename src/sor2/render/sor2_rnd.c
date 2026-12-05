@@ -646,13 +646,15 @@ static void build_tiles(void) {
      * VDP1: the store the current command list does not use, with what it
      * lacks from earlier frames. It was in the list handed over before the
      * last: wait until a VBlank has passed since that hand-over or the VDP1
-     * has finished its field (EXP-0064).
+     * has finished its field (EXP-0064). With the plot at the commit
+     * (sat_video_vdp1_at_commit) that plot has ended unless it overran a
+     * whole frame (its successor then dropped): wait for it to end.
      */
-    if (sat_video_stats()->vblank_in == s_v1_put_vblank &&
-        (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) == 0u) {
+    if ((sat_video_stats()->vblank_in == s_v1_put_vblank &&
+         (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) == 0u) || sat_video_vdp1_plotting()) {
         s_stats.v1_waits++;
-        while (sat_video_stats()->vblank_in == s_v1_put_vblank &&
-               (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) == 0u) {
+        while ((sat_video_stats()->vblank_in == s_v1_put_vblank &&
+                (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) == 0u) || sat_video_vdp1_plotting()) {
         }
     }
     const unsigned store = s_v1_store ^ 1u;

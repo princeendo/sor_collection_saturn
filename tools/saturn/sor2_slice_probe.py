@@ -57,6 +57,7 @@ TICKS_PER_LINE = FRAME_TICKS / FRAME_LINES
 TICK_US = 128 / 26.874  # one FRT/128 tick in microseconds (SH-2 at 26.87 MHz, NTSC 320 dots)
 WRAM_SIZE = 0x10000
 LATE_LIST = 64
+MUSIC_LIST = 8
 PROBE_FIELDS_V1 = (
     "magic0", "magic1", "version", "frames", "route_ticks", "stop_tick", "stopped_at", "wram_addr",
     "ring_addr", "ring_size", "load_addr", "load_size", "stop_why", "stop_addr", "late",
@@ -67,6 +68,8 @@ PROBE_FIELDS_V2 = (
     *PROBE_FIELDS_V1, "v1_addr", "vin_vcnt", "smpc_irqs", "v1_ends",
     *(f"late_list{i}" for i in range(LATE_LIST)),
 )
+PROBE_FIELDS_V3 = (*PROBE_FIELDS_V2, *(f"music_at{i}" for i in range(MUSIC_LIST)), "v1_dropped",
+                   *(f"drop_list{i}" for i in range(LATE_LIST)))
 REC_FIELDS = {
     1: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags"),
     2: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags", "smpc", "v1_end"),
@@ -109,7 +112,7 @@ def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
                 at = ram.find(MAGIC)
                 while at >= 0:
                     version = struct.unpack_from(">I", ram, at + 8)[0]
-                    names = {1: PROBE_FIELDS_V1, 2: PROBE_FIELDS_V2}.get(version)
+                    names = {1: PROBE_FIELDS_V1, 2: PROBE_FIELDS_V2, 3: PROBE_FIELDS_V3}.get(version)
                     if names is not None and at + 4 * len(names) <= len(ram):
                         f = dict(zip(names, struct.unpack_from(f">{len(names)}I", ram, at)))
                         # The magic is also in the code's literal pool: the
@@ -123,7 +126,7 @@ def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
 
 
 def rec_fields(p: Probe) -> tuple[str, ...]:
-    return REC_FIELDS[p.version]
+    return REC_FIELDS[min(p.version, 2)]
 
 
 def records(p: Probe) -> list[tuple[int, dict[str, int]]]:
@@ -237,6 +240,11 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
             else "pad step at the frame's start, before the logic")
     print(f"busy max {f['busy_max']} ticks ({pct(f['busy_max']):.1f}%) at frame {f['busy_max_frame']}; "
           f"music starts {f['music_starts']}; {pads}")
+    if v >= 3:
+        print("music requests handled at frames "
+              f"{[f[f'music_at{i}'] for i in range(MUSIC_LIST) if f[f'music_at{i}']]}")
+        drops = [f[f"drop_list{i}"] for i in range(min(LATE_LIST, f["v1_dropped"]))]
+        print(f"VDP1 lists dropped (the last plot had not ended by V(n)): {f['v1_dropped']}  listed: {drops}")
     recs = [(n, r) for n, r in records(p) if (first is None or n >= first) and (last is None or n <= last)]
     if not recs:
         print("no frame records in that range")
