@@ -135,6 +135,10 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], uint32_t d3, lb_r
     case 0x00DF6Eu: *result = sor2_enemy_script(a[4]); return true;
     case 0x00E610u: *result = sor2_player1_in_play() ? 0u : 1u; return true;
     case 0x00E624u: *result = sor2_player2_in_play() ? 0u : 1u; return true;
+    case 0x00093Eu: sor2_vblank_game(); return true;
+    case 0x00191Cu: sor2_upload_palette(); return true;
+    case 0x0019CCu: sor2_read_pads(); return true;
+    case 0x0019AEu: sor2_read_pads_z80_off(); return true;
     default: return false;
     }
 }

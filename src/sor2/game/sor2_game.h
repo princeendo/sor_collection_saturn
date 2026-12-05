@@ -365,4 +365,15 @@ void sor2_hold_blow_state(uint32_t self, uint8_t d3);
 void sor2_hold_front_state(uint32_t self, uint16_t buttons);
 void sor2_hold_behind_state(uint32_t self, uint16_t buttons);
 
+/* $0019DC: read one pad port into its held and pressed bytes. */
+void sor2_read_pad(uint32_t port, uint32_t pad);
+/* $0019CC: read both pads into $FFFC08 and $FFFC0A. */
+void sor2_read_pads(void);
+/* $0019AE: read both pads with the Z80 off the bus. */
+void sor2_read_pads_z80_off(void);
+/* $00191C: upload the palette to CRAM by DMA when $FFFC4B is set. */
+void sor2_upload_palette(void);
+/* $00093E: the in-game VBlank mode handler (pads, scroll, palette cycle). */
+void sor2_vblank_game(void);
+
 #endif
