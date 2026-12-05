@@ -514,6 +514,11 @@ void sor2_player_move_bounded(uint32_t self);
 void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
 /* $00B44E: a player's frame while it moves freely (as $00B4CC, unbounded). */
 void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
+/* $001A5E: wait for frames + 1 frames ($FFFC10 = 2, no object pass). */
+void sor2_wait_frames_bare(uint16_t frames);
+/* $00EADE, $00EAEA: an enemy's cry by kind (the first or second byte). */
+void sor2_enemy_cry(uint32_t self);
+void sor2_enemy_cry2(uint32_t self);
 
 /* $0016C2: the VDP write command cmd (D5), then word (D6.W) count + 1 times (D7.W). */
 void sor2_vdp_fill_words(uint32_t cmd, uint16_t word, uint16_t count);
