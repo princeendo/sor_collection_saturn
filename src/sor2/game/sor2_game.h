@@ -706,6 +706,21 @@ void sor2_kind8_wield_state(uint32_t self, uint8_t d3);
  * `dirs` (D1); returns them (D0, D1) as x and y. */
 sor2_pos_t sor2_aim_at(uint32_t self, uint32_t target, uint16_t dirs);
 
+/* State $14 (the first frame) of enemy kinds 8 and $0A ($013AB2; d3: the
+ * dispatcher's D3.B, for $0141E2), $0E Barbon ($014E16) and $12 Signal ($01639C). */
+void sor2_kind8_start_state(uint32_t self, uint8_t d3);
+void sor2_barbon_start(uint32_t self);
+void sor2_signal_start(uint32_t self);
+/* Enemies waiting to come in: kinds 8 and $0A, states $24 ($0142E8), $28
+ * ($01438E), $2A ($0143B4) and $2C ($0143DC); Signal's state $26
+ * ($016B20); Barbon's state $30 ($015882). */
+void sor2_kind8_wait_state(uint32_t self);
+void sor2_kind8_drop_wait_state(uint32_t self);
+void sor2_kind8_drop_state(uint32_t self);
+void sor2_kind8_lurk_state(uint32_t self);
+void sor2_signal_lurk(uint32_t self);
+void sor2_barbon_drop(uint32_t self);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
