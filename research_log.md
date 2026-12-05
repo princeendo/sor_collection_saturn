@@ -1,5 +1,24 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: host whole-game native run
+
+- `tests/parity/sor2_native_run.sh` runs the reset, the main loop and
+  every lifted routine on the host beside the lag-free reference, and
+  compares work RAM and the VDP at every frame wait.
+- Join script: pass, 3,151 ticks, 0 bytes differ. Its tick-2161 work RAM
+  passes `p2-join --candidate` (Host tier).
+- Route: equal to tick 8945. At tick 8946, `$FFFC36`–`$FFFC39` differ
+  (the D6/D7 that `$008812` saves; `sor2_stage_frame` does not carry
+  them). Nothing else differs to 15,490.
+- Failure cases: player 2 idle on the native side, and a `$010F0C`
+  mutant, are both rejected.
+- `@whole-game` specs: `$000208` and `$00046A` take their result from
+  the native run, and the gate's parity clause requires it to pass.
+- Lag frames: all 13 come from the VBlank handler's stage graphics DMA
+  overrunning the frame (D-107). This explains the Saturn slice's
+  `$FFF03B` and `$00CF68` divergences.
+- Shim fix: a long read of `$A10008` is two word reads.
+
 ## 2026-12-05 — M2.2b: the slice SOR2.BIN runs Stage 1 with two players
 
 - The slice draws through `sor2_rnd`, runs AD's lifted reset and main

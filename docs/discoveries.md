@@ -1408,3 +1408,26 @@ spends 29.0% of a frame on average and 62.9% at most over Stage 1 frames
 the host `md_render`. Request `$0100` starts S2_00 (a 89.7 s loop after
 59.9 s), so the sound layer must not treat it as a stop.
 [Record](../research/m2.2b-sor2-slice.md#the-slice-sor2bin-2026-12-05-confirmed-emulator).
+
+## D-107 — *SoR2*'s lag frames come from one VBlank DMA: a stage graphics upload of 5,200 words or more with the display on
+
+**Host, `M2.2b`.** On the lag-free reference, the game's logic loses a
+tick only when the VBlank handler's stage graphics DMA (`$0006D4`,
+`$FFFC54` bit 0, from `$FFA900`) runs past the end of the frame. This
+held for all 13 lag frames on the two-player route and the join script.
+
+- The lagging DMAs were 5,200–6,752 words with the display on.
+- No display-on DMA of 3,840 words or fewer lagged, and a display-off
+  DMA of 6,144 words did not.
+- The handler then returns to the frame wait with `$FFFC10` clear. The
+  next handler skips the mode's VBlank work, and the logic runs one
+  tick late.
+- The cause is not interrupt masking around long loads: the logic never
+  spans a VBlank there, and every VInt is taken.
+- A native scheduler that runs the logic every frame differs from tick
+  665 on. At the join tick, player 2's `$FFF03B` reads 43 against the
+  reference's 41.
+- The host whole-game native run mirrors these frames and passes the
+  join script byte for byte (3,151 ticks).
+
+[Record](../research/m2.2b-sor2-slice.md#host-whole-game-native-run-2026-12-05-confirmed-host).
