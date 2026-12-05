@@ -252,9 +252,17 @@ static void game_logic(void *arg) {
 
 /* --- the platform boundary --- */
 
+/*
+ * The original's poll (TST.B $FFFC10; BNE at $001A4E and $001A6C): yield a
+ * frame at a time until the VBlank handler has cleared $FFFC10. The handler
+ * leaves it set only when it skips its work ($FFFC4B still set); the
+ * Genesis then waits another frame too.
+ */
 void sor2_wait_vblank(void) {
     s_t.waits++;
-    sor_yield_frame();
+    do {
+        sor_yield_frame();
+    } while (sor2_r8(0xFFFFFC10u) != 0u);
 }
 
 void sor2_outside_slice(uint32_t pc) { sor2_sat_stop(SOR2_SAT_OUTSIDE_SLICE, pc, 0u); }
