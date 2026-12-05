@@ -375,5 +375,17 @@ void sor2_read_pads_z80_off(void);
 void sor2_upload_palette(void);
 /* $00093E: the in-game VBlank mode handler (pads, scroll, palette cycle). */
 void sor2_vblank_game(void);
+/* $0016F6: a VDP DMA fill of len + 1 bytes of VRAM with zero from the write command cmd. */
+void sor2_vram_fill(uint32_t cmd, uint16_t len);
+/* $0016D4, $0016E0, $0016EC: clear the window ($D000), plane A ($C000), plane B ($E000). */
+void sor2_clear_window(void);
+void sor2_clear_plane_a(void);
+void sor2_clear_plane_b(void);
+/* $001666: clear the screen's VRAM tables and the palette buffer. */
+void sor2_clear_vram(void);
+/* $00164C: clear CRAM's first colour, the scroll, then as $001666. */
+void sor2_clear_screen(void);
+/* $001C40: the HUD tile base and the font's DMA to VRAM $F000. */
+void sor2_load_font(void);
 
 #endif
