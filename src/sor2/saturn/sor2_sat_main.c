@@ -25,7 +25,11 @@
  *                     ($0007C8), on these pads
  *   logic             resume the fiber; it runs the game until its frame
  *                     wait (sor2_wait_vblank, the original's poll of
- *                     $FFFC10 at $001A4E or $001A6C) and yields; t1
+ *                     $FFFC10 at $001A4E or $001A6C) and yields; t1.
+ *                     Not when the last handler lost the tick (D-107,
+ *                     sor2_vblank_tick_lost: a long stage DMA with the
+ *                     display on), as the Genesis's logic does not run
+ *                     then (SOR2_FL_LOST)
  *   VBlank handler    sor2_vblank_interrupt() ($00049A) without its pad
  *                     step (the --wrap pair below): sends the tables the
  *                     logic just built (sprites, tiles, colours, the mode's
@@ -190,6 +194,7 @@ typedef struct {
 static times_t s_t;
 static volatile uint32_t s_frame_counter; /* for sat_exec */
 static bool s_extra_wait;                 /* SOR2_FL_WAITS for this frame */
+static bool s_tick_lost;                  /* the last handler lost the next frame's logic (D-107) */
 
 /* The frame log and the probe (sor2_sat.h), read from a save state. */
 static sor2_frame_rec_t s_ring[SOR2_FRAME_RING];
@@ -466,7 +471,7 @@ static void probe_init(void) {
     memset(p, 0, sizeof(*p));
     p->magic[0] = 0x53325052u; /* "S2PR" */
     p->magic[1] = 0x4F424531u; /* "OBE1" */
-    p->version = 4u;
+    p->version = 5u;
     p->stop_tick = SOR2_STOP_TICK;
     p->wram_addr = (uint32_t)g_wram;
     p->ring_addr = (uint32_t)s_ring;
@@ -646,10 +651,20 @@ int main(void) {
 
         const uint32_t dec0 = io->vdp_ticks;
         s_extra_wait = false;
-        s_in_fiber = true;
-        const int alive = sor_fiber_resume(&s_fiber);
-        s_in_fiber = false;
-        if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
+        /* The lost tick (D-107; AGENTS.md's exception, Colin's decision of
+         * 2026-12-05): after a long display-on stage DMA in the last
+         * handler the Genesis's logic does not run this tick, so neither
+         * does this one. A data rule (sor2_vblank_tick_lost): no timing. */
+        const bool lost = s_tick_lost;
+        if (lost) {
+            if (g_sor2_probe.lost < SOR2_LATE_LIST) g_sor2_probe.lost_list[g_sor2_probe.lost] = frame;
+            g_sor2_probe.lost++;
+        } else {
+            s_in_fiber = true;
+            const int alive = sor_fiber_resume(&s_fiber);
+            s_in_fiber = false;
+            if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
+        }
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
         const uint16_t t1 = frt();
         const uint32_t dec1 = io->vdp_ticks;
@@ -664,6 +679,7 @@ int main(void) {
         s_in_handler = true; /* its pad step waits for the next frame's pads */
         sor2_vblank_interrupt();
         s_in_handler = false;
+        s_tick_lost = sor2_vblank_tick_lost();
         sor2_vdp_port_flush(); /* the last run of VRAM words, before the build reads them */
         const uint16_t t2h = frt();
         const uint32_t dec2 = io->vdp_ticks;
@@ -689,7 +705,7 @@ int main(void) {
         r->build = (uint16_t)(t3 - t2);
         r->flags = (uint16_t)((uint16_t)sor2_r8(SOR2_LOG_BYTE) << 8 | (snd->music != music0 ? SOR2_FL_MUSIC : 0u) |
                               (v1_done_t0 ? SOR2_FL_V1_DONE_T0 : 0u) | (v1_done_t3 ? SOR2_FL_V1_DONE_T3 : 0u) |
-                              (s_extra_wait ? SOR2_FL_WAITS : 0u));
+                              (s_extra_wait ? SOR2_FL_WAITS : 0u) | (lost ? SOR2_FL_LOST : 0u));
         r->smpc = (uint16_t)((smpc.vcnt & 0x3FFu) | (uint16_t)((smpc_new < 7u ? smpc_new : 7u) << 12));
         r->v1_end = 0xFFFFu;
 

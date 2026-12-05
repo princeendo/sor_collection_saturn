@@ -23,8 +23,8 @@
  * reference's registers at a PC and the instructions that change a work RAM
  * byte. NR_VINT=FIRST,LAST lists the reference's VBlank handler entries and
  * interrupt mask changes in those frames; NR_GFX=1 each stage graphics DMA
- * the handler starts ($0006D4); NR_NO_MIRROR=1 runs the native logic on
- * the reference's lag frames too; NR_DRIFT=1 goes on after a differing
+ * the handler starts ($0006D4); NR_NO_RULE=1 runs the native logic on
+ * every tick, ignoring the lost-tick rule; NR_DRIFT=1 goes on after a differing
  * tick without taking the reference's bytes (all bisecting only: a run
  * with any of the last two set cannot pass). Prints a summary line; exit 0
  * only when no byte differed on any tick (tests/parity/sor2_native_run.sh
@@ -50,11 +50,15 @@
  *     tests/parity/sor2_boundary.c does; its stack pushes (below $FFFFF0)
  *     are put back after each call, its writes to sound hardware dropped,
  *     and its device reads get the reference driver's answers (drv_read).
- *   - A frame whose VBlank handler the reference ran past the next frame's
- *     start is a lag frame there; the native side mirrors it (counted, each
- *     listed). Every one seen is the handler's stage graphics DMA ($0006D4,
- *     $FFFC54 bit 0) with the display on and 5200 words or more: the 68000
- *     waits on the DMA past the frame's end (docs/discoveries.md).
+ *   - The lost tick (D-107, the AGENTS.md exception): when the native
+ *     handler's stage graphics DMA ($0006D4, $FFFC54 bit 0) is long and the
+ *     display on (sor2_vblank_tick_lost, a data rule on its word count and
+ *     the display bit), the native logic does not run that tick, as the
+ *     Saturn scheduler does. The reference lags there: its handler runs past
+ *     the next frame's start and returns to the poll with $FFFC10 clear, the
+ *     logic not having run. Every tick the rule loses must be a reference
+ *     lag tick ($FFFC10 clear at the comparison point) and every lag tick a
+ *     lost one; an extra or a missing one fails the run (each listed).
  *   - --hold-life: md_sor2_hold_life on g_wram after each tick's logic, as
  *     run_mdrt applies it after each frame's step.
  *
@@ -125,7 +129,9 @@ static unsigned long s_waits, s_vblanks, s_vblank_vint_off, s_sound_calls;
 static unsigned long s_faults, s_outside;
 static uint32_t s_fault_addr, s_outside_pc;
 static unsigned long s_drv_unanswered;
-static unsigned long s_lag_ticks, s_first_lag; /* reference lag frames mirrored */
+static unsigned long s_lost_ticks, s_first_lost; /* ticks the lost-tick rule took */
+static unsigned long s_lag_ticks;                /* reference lag ticks */
+static unsigned long s_lag_mismatch;             /* ticks where the two disagree */
 static uint32_t s_drv_unanswered_addr;
 
 /* The reference's stack floor: every instruction start of its 68000. */
@@ -471,25 +477,37 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         next_pads(pads);
         sor2_sat_io_set_pads(pads);
     }
+    bool lost = false;
     if (tick >= 2u) {
         if ((sor2_vdp_port_state()->reg[1] & 0x20u) == 0u) s_vblank_vint_off++;
         sor2_vblank_interrupt();
         s_vblanks++;
+        lost = sor2_vblank_tick_lost() && getenv("NR_NO_RULE") == NULL;
     }
-    if (sys->wram[0xFC10u] == 0u && getenv("NR_NO_MIRROR") == NULL) {
-        /* The reference's VBlank handler ran past the next frame's start:
-         * it has just returned to the poll, whose flag it cleared, and the
-         * logic has not run since. The reference lags a frame here; the
-         * native side, which has no timing, mirrors it by not running its
-         * logic for this tick. */
-        if (s_lag_ticks++ == 0u) s_first_lag = tick;
-        printf("tick %lu: a reference lag frame, mirrored\n", tick);
-    } else if (!sor_fiber_resume(&s_fiber)) {
+    /* The reference lags here when its handler ran past the next frame's
+     * start: it has just returned to the poll, whose flag it cleared, and
+     * the logic has not run since. */
+    const bool ref_lag = sys->wram[0xFC10u] == 0u;
+    if (ref_lag) s_lag_ticks++;
+    bool lag_ok = true;
+    if (lost) {
+        if (s_lost_ticks++ == 0u) s_first_lost = tick;
+        printf("tick %lu: lost tick (the stage DMA rule)%s\n", tick,
+               ref_lag ? ", the reference lags too" : "");
+    }
+    if (lost != ref_lag) {
+        s_lag_mismatch++;
+        lag_ok = false;
+        printf("tick %lu: lost-tick mismatch: %s\n", tick,
+               lost ? "the rule loses a tick the reference does not lag"
+                    : "the reference lags a tick the rule does not lose");
+    }
+    if (!lost && !sor_fiber_resume(&s_fiber)) {
         printf("tick %lu: the native logic returned\n", tick);
         return false;
     }
     if (tick >= 1u && s_hold_life) md_sor2_hold_life(g_wram);
-    bool ok = !s_failed;
+    bool ok = !s_failed && lag_ok;
     if (s_outside != 0u) {
         printf("tick %lu: native code outside the slice at $%06X\n", tick, (unsigned)s_outside_pc);
         ok = false;
@@ -732,12 +750,14 @@ int main(int argc, char **argv) {
     const int rc = run_mdrt_main(n, args);
     (void)rmdir(run_dir);
     (void)remove(cut);
-    const bool pass = rc == 0 && !s_failed && s_resynced == 0u;
+    const bool pass = rc == 0 && !s_failed && s_resynced == 0u && s_lag_mismatch == 0u;
     printf("native run %s: %lu ticks compared (0-%lu), %llu bytes, stack floor $FF%04X, "
            "%lu frame waits, %lu VBlank interrupts (%lu with VInt off), %lu sound driver calls, "
-           "%lu driver device reads, %lu reference lag ticks mirrored (first %lu), %lu ticks differed; "
+           "%lu driver device reads, %lu ticks lost by the rule (first %lu), %lu reference lag ticks, "
+           "%lu lost-tick mismatches, %lu ticks differed; "
            "enemy handler calls %lu, with another D3.B on the 68000 %lu\n",
            pass ? "pass" : "FAIL", s_ticks, s_ticks != 0u ? s_ticks - 1u : 0u, s_bytes, (unsigned)s_floor,
-           s_waits, s_vblanks, s_vblank_vint_off, s_sound_calls, s_drv_reads, s_lag_ticks, s_first_lag, s_resynced, s_d3_calls, s_d3_differ);
+           s_waits, s_vblanks, s_vblank_vint_off, s_sound_calls, s_drv_reads, s_lost_ticks, s_first_lost, s_lag_ticks,
+           s_lag_mismatch, s_resynced, s_d3_calls, s_d3_differ);
     return pass ? 0 : 1;
 }

@@ -761,6 +761,33 @@ void sor2_select_draw(void);
 void sor2_select_screen(void);
 /* $00049A: the VBlank interrupt handler (pads, tile, sprite and graphics DMAs, sound driver frame). */
 void sor2_vblank_interrupt(void);
+
+/*
+ * The lost tick (D-107; the AGENTS.md exception of 2026-12-05, Colin's
+ * decision). On the Genesis a long stage graphics DMA in the VBlank handler
+ * ($0006D4, $FFFC54 bit 0) with the display on runs past the end of the
+ * frame: the handler returns to the frame wait with $FFFC10 already clear,
+ * the logic does not run that tick, and the next handler skips the mode's
+ * VBlank work. The native game reproduces it from data only: the DMA's
+ * word count and the display bit of mode register 2. No cycles are counted
+ * and the DMA is not timed.
+ *
+ * SOR2_LOST_TICK_WORDS: the shortest display-on stage DMA, in words, that
+ * loses the tick. 5,200 is the shortest seen to lose one on the lag-free
+ * reference; the longest that did not was 3,840. How much fits depends on
+ * when in VBlank the DMA starts, which the native game does not have
+ * (research/m2.2b-sor2-slice.md, "The lost-tick rule"). Builds override it
+ * only for the host failure cases (tests/parity/sor2_native_run.sh).
+ */
+#ifndef SOR2_LOST_TICK_WORDS
+#define SOR2_LOST_TICK_WORDS 5200u
+#endif
+/* True when a stage graphics DMA of `words` words (0: 65,536) with the display
+ * on (`display_on`) loses the logic's tick. */
+bool sor2_stage_dma_loses_tick(uint32_t words, bool display_on);
+/* True when the last sor2_vblank_interrupt() lost the tick: the scheduler
+ * does not run the logic until the next VBlank handler has run. */
+bool sor2_vblank_tick_lost(void);
 /* $014664: enemy kind $0C, state 2: walk about, decide, jump, leap, throw or lift. */
 void sor2_kind12_walk_state(uint32_t self);
 

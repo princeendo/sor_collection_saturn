@@ -180,6 +180,7 @@ typedef struct {
 #define SOR2_FL_V1_DONE_T3 0x0008u /* VDP1 EDSR.CEF after build, before the commit */
 #define SOR2_FL_WAITS      0x0010u /* the logic yielded inside a frame wait that saw $FFFC10 still set */
 #define SOR2_FL_V1_DROP    0x0020u /* the VDP1 list was not plotted: the last plot had not ended by V(n) (sat_video v1_dropped) */
+#define SOR2_FL_LOST       0x0040u /* no logic this frame: the last handler's stage DMA lost the tick (D-107) */
 
 #define SOR2_FRAME_RING 2048u  /* records kept (the last ones; frame f, from 1, at (f - 1) % SOR2_FRAME_RING) */
 #define SOR2_LOAD_FRAMES 12288u /* per-frame busy share and plot slack kept for the first frames */
@@ -193,7 +194,7 @@ typedef struct {
  */
 typedef struct {
     uint32_t magic[2];      /* "S2PR", "OBE1" */
-    uint32_t version;       /* 4: ten-word records, the fields after self, music_at, audio */
+    uint32_t version;       /* 5: ten-word records, the fields after self, music_at, audio, lost */
     uint32_t frames;        /* scheduler frames run (records written) */
     uint32_t route_ticks;   /* route ticks consumed (the reference's tick of the last frame's pads) */
     uint32_t stop_tick;     /* SOR2_STOP_TICK, 0 if none */
@@ -224,6 +225,9 @@ typedef struct {
     uint32_t drop_list[SOR2_LATE_LIST]; /* the first 64 frames whose list was dropped */
     /* version 4 */
     sat_audio_status_t audio; /* sat_audio_status, every 16 frames */
+    /* version 5 */
+    uint32_t lost;          /* frames whose logic did not run: the lost tick (D-107) */
+    uint32_t lost_list[SOR2_LATE_LIST]; /* the first 64 such frames */
 } sor2_probe_t;
 
 #endif

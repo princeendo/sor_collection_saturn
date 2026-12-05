@@ -1463,3 +1463,29 @@ frame. `sat_pak` caches one directory listing: a lookup in another
 directory reads it again from CD (32,671 ticks for the first music start
 until the slice primed the AUDIO directory at boot).
 [Record](../research/m2.2b-sor2-slice.md#latency-and-missed-commits-2026-12-05-supported-emulator).
+
+## D-110 — A data rule on the stage DMA reproduces every *SoR2* lag tick: 5,200 words or more with the display on loses the logic's tick
+
+**Host and Saturn emulator, `M2.2b`.** `sor2_vblank_interrupt()` notes a
+stage graphics DMA (`$0006D4`) of 5,200 words or more with mode register 2's
+display bit set (`$FFFDF6`). The scheduler then skips that tick's logic, and
+the next handler, seeing `$FFFC10` clear, skips the mode's work. This is the
+AGENTS.md exception: no cycles are counted and the DMA is not timed.
+
+- **Host native run:** the route passes 0–15,490 and the join passes. The
+  rule's lost ticks are exactly the reference's 13 lag ticks. The failure
+  cases are rejected: the rule off and threshold 6,753 differ at 665, and
+  threshold 3,840 differs at 1639.
+- **Saturn join candidate** (Mednafen 1.32.1, `SOR2.BIN` `e9bc2155…f4ea`):
+  `p2-join` agrees.
+- **Saturn 2P route:** it plays all of Stage 1 to Stage 2's first tick
+  (15,490, `STG2.PAK` not loaded), with no `$00CF68` stop. Its lost frames
+  are the reference's lag ticks. Its work RAM at ticks 9100 and 13440 equals
+  the reference's, outside the sound driver area and the stack.
+- **The threshold is not a fixed capacity.** With `md_bus.c`'s rates (102
+  words a line in VBlank, 9 with the display on), what fits depends on the
+  DMA's start: 4,932 words down to 3,710 over the observed starts. That
+  capacity predicts all 24 observed display-on DMAs. 5,200 is the shortest
+  seen to lag.
+
+[Record](../research/m2.2b-sor2-slice.md#the-lost-tick-rule-2026-12-05-confirmed-host-and-saturn-emulator).

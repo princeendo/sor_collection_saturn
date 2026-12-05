@@ -1,5 +1,30 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: the lost-tick rule (worker AL)
+
+- `sor2_vblank_interrupt()` notes a stage graphics DMA of 5,200 words or
+  more with the display on (`sor2_vblank_tick_lost`). The host native run
+  and the Saturn scheduler skip the next logic tick on it (D-110; the
+  AGENTS.md exception). The host native run's observed mirror is gone. It
+  now fails on any tick where the rule and the reference's lag disagree.
+- Host native run: the route passes 0–15,490 and the join passes. The lost
+  ticks equal the 13 reference lag ticks. The failure cases are rejected:
+  rule off (665), threshold 6,753 (665), threshold 3,840 (1639), idle
+  (2161) and the `$010F0C` mutant (4688).
+- Parity for `$00049A`, `$000208` and `$00046A` passes; 31 of 31 mutants
+  are rejected.
+- Saturn join candidate (Mednafen, `SOR2.BIN` `e9bc2155…`): `p2-join`
+  agrees.
+- Saturn 2P route: it plays to the end of Stage 1, with no `$00CF68` stop,
+  and stops at Stage 2's pack. Its lost frames are the reference's lag
+  ticks, and its work RAM equals the reference at 9100 and 13440 (outside
+  the driver and the stack).
+  - Stage 1 busy mean 35.8%, with 13 late commits. Each is within a frame
+    of a Genesis overrun.
+- Threshold 5,200: with `md_bus.c` rates, what fits depends on the DMA's
+  start (4,932–3,710 words), so there is no fixed capacity. The band
+  3,841–5,199 is a known unknown.
+
 ## 2026-12-05 — M2.2b: stage frame register flow (AK merged)
 
 - `sor2_left_t` carries D3.B/D6.W/D7.W/A6 out of each callee through

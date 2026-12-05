@@ -148,3 +148,26 @@ each, which fails the join check. Unknown: what holds the 68000 there (a
 stall in the handler is likely), and whether the reference or the slice
 should change. A scratch catch-up that ignores the poll when the byte is
 clear did not remove it.
+
+**Resolved (2026-12-05).** A long display-on stage graphics DMA in the
+handler holds the 68000 there (D-107). By Colin's decision the slice now loses
+the same ticks by a data rule (D-110), and the join check passes in Mednafen.
+
+## The lost-tick rule's unobserved band (M2.2b)
+
+The rule (D-110) loses a tick after a display-on stage graphics DMA of 5,200
+words or more.
+
+- On the two scripts, every display-on DMA was 3,840 words or fewer, or
+  5,200 or more. Nothing between 3,841 and 5,199 words was seen.
+- With `md_bus.c`'s rates, the reference's limit depends on when the DMA
+  starts: about `(126,540 − start mclk) × 102 / 3,420 + 2,025` words, which
+  is 4,932–3,710 over the observed starts.
+- So a display-on DMA in the band that starts late, for example 4,000 words
+  after about 55,000 mclk, would lag on the reference, and the rule would
+  miss it. The host native run would show that as a "lost-tick mismatch".
+
+Unknown: whether any later stage, a one-player route or Duel mode has a
+display-on stage DMA of 3,841–5,199 words, or one of 5,200 or more that
+starts early enough to fit. Resolve it by running the native run (or
+`NR_GFX=1`) on each new route the slice takes.

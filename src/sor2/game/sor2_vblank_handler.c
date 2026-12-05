@@ -89,6 +89,19 @@ static void object_colours(uint32_t obj, uint32_t cmd) {
     sor2_w8(obj + FLAGS, (uint8_t)(sor2_r8(obj + FLAGS) & ~0x40u));
 }
 
+/*
+ * The lost-tick rule (D-107; AGENTS.md's one exception to "no DMA stalls",
+ * Colin's decision of 2026-12-05). A data rule on the stage DMA's word count
+ * and the display bit only: no cycle count, no DMA timing.
+ */
+static bool s_tick_lost;
+
+bool sor2_stage_dma_loses_tick(uint32_t words, bool display_on) {
+    return display_on && (words == 0u ? 0x10000u : words) >= SOR2_LOST_TICK_WORDS;
+}
+
+bool sor2_vblank_tick_lost(void) { return s_tick_lost; }
+
 /* $00053C-$00054A: the mode's VBlank work, JSR (A1) through MODE_TABLE. */
 static void mode_work(void) {
     const uint32_t target = sor2_be32(sor2_data(MODE_TABLE + (sor2_r16(GAME_MODE) & 0x7Cu), 4u));
@@ -116,9 +129,12 @@ static void mode_work(void) {
  * $7F80) when bit 6 of their +$1E is set; and counts $FFFC11. Always: the
  * sound driver's frame ($040000, $040004), and on a PAL console (bit 6 of
  * $A10001) $FFFCFF counted, the driver's frame again once it reaches 5.
- * An interrupt: no caller reads anything.
+ * An interrupt: no caller reads anything. Beyond the original, it notes
+ * whether its stage graphics DMA loses the logic's tick
+ * (sor2_vblank_tick_lost, the D-107 rule), which the schedulers read.
  */
 void sor2_vblank_interrupt(void) {
+    s_tick_lost = false;
     if (sor2_r8(IN_VBLANK) == 0u) {
         sor2_w8(IN_VBLANK, 0xFFu);
         sor2_read_pads_z80_off();
@@ -136,8 +152,13 @@ void sor2_vblank_interrupt(void) {
         }
         if ((sor2_r8(GFX_PENDING) & 0x01u) != 0u) {
             const uint32_t cmd = sor2_r32(GFX_COMMAND) | 0x0080u;
-            dma_with_bus(sor2_r32(GFX_LENGTH), 0x96D49580u, 0x977Fu, (uint16_t)(cmd >> 16), (uint16_t)cmd, cmd,
+            const uint32_t len = sor2_r32(GFX_LENGTH); /* $94hh93ll */
+            dma_with_bus(len, 0x96D49580u, 0x977Fu, (uint16_t)(cmd >> 16), (uint16_t)cmd, cmd,
                          sor2_r16(GFX_BUFFER));
+            /* The lost tick (D-107): the DMA runs with mode register 2 as
+             * MODE2_COPY sets it (DMA on), so its display bit is the one. */
+            s_tick_lost = sor2_stage_dma_loses_tick((len >> 8 & 0xFF00u) | (len & 0x00FFu),
+                                                    (sor2_r16(MODE2_COPY) & 0x0040u) != 0u);
             sor2_w8(GFX_PENDING, (uint8_t)(sor2_r8(GFX_PENDING) & ~0x01u));
         }
         object_colours(PLAYER1, 0x7F000003u);
