@@ -592,6 +592,15 @@ void sor2_intro_picture_small(void);
 /* $02325E: the intro's first load: tiles, palette line 0 and its four objects. */
 void sor2_intro_load(void);
 
+/* $024028: the story text's next character on a text row (D0.W). */
+void sor2_story_put_next_char(uint16_t row);
+/* $023F70: one frame of typing the story text on a row (D0.W). */
+void sor2_story_type_text(uint16_t row);
+/* $02391E: one frame of the intro's story text (its step at $FF9012). */
+void sor2_story_text_frame(void);
+/* $022F34: one frame of the attract intro (game mode $24). */
+void sor2_intro_frame(void);
+
 #endif
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
 void sor2_stage_clear(void);
