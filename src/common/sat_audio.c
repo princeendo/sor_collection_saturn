@@ -145,12 +145,13 @@ frt_delay(uint16_t ticks)
     }
 }
 
+/* A command posted and not yet waited for (post_nowait). */
+static bool s_ack_pending;
+static uint16_t s_ack_due;
+
 static bool
-post(uint16_t cmd)
+ack_wait(uint16_t seq)
 {
-    mb_write(MB_CMD, cmd);
-    const uint16_t seq = (uint16_t)(mb_read(MB_CMD_SEQ) + 1u);
-    mb_write(MB_CMD_SEQ, seq);
     const uint16_t start = cpu_frt_count_get();
     while (mb_read(MB_ACK_SEQ) != seq) {
         if ((uint16_t)(cpu_frt_count_get() - start) > 20000u) { /* ~90 ms */
@@ -158,6 +159,32 @@ post(uint16_t cmd)
         }
     }
     return true;
+}
+
+/* Post a command without waiting for its ack. A stop's ring clear takes
+ * the program about 24 ms (Mednafen), so the stop does not wait; the next
+ * post waits for it first, so a command is never overwritten. */
+static uint16_t
+post_nowait(uint16_t cmd)
+{
+    if (s_ack_pending) {
+        (void)ack_wait(s_ack_due);
+        s_ack_pending = false;
+    }
+    mb_write(MB_CMD, cmd);
+    const uint16_t seq = (uint16_t)(mb_read(MB_CMD_SEQ) + 1u);
+    mb_write(MB_CMD_SEQ, seq);
+    s_ack_due = seq;
+    s_ack_pending = true;
+    return seq;
+}
+
+static bool
+post(uint16_t cmd)
+{
+    const uint16_t seq = post_nowait(cmd);
+    s_ack_pending = false;
+    return ack_wait(seq);
 }
 
 /* --- SFX.PAK --------------------------------------------------------------- */
@@ -339,6 +366,7 @@ bool
 sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report)
 {
     sat_audio_bgm_stop();
+    s_ack_pending = false; /* a new program and a cleared mailbox */
     bool bank_ok = false;
     const uint32_t tries = mode == SAT_AUDIO_STREAMED ?
         sat_hw_sound_start_with(load_streamed, &bank_ok) : sat_hw_sound_start_with(load_synth, NULL);
@@ -733,7 +761,7 @@ sat_audio_bgm_stop(void)
         return;
     }
     s_bgm.on = false;
-    (void)post(CMD_STOP);
+    (void)post_nowait(CMD_STOP); /* the next post waits for its ack */
     (void)cd_block_cmd_selector_reset(0, 0);
 }
 
