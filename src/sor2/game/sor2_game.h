@@ -519,6 +519,34 @@ void sor2_wait_frames_bare(uint16_t frames);
 /* $00EADE, $00EAEA: an enemy's cry by kind (the first or second byte). */
 void sor2_enemy_cry(uint32_t self);
 void sor2_enemy_cry2(uint32_t self);
+/* $00EF62: a defeat scores for the hitter +$8A when it is a player. */
+void sor2_enemy_defeat_score(uint32_t self);
+/* $00E752: a boss falls and brings the other enemies down with it. */
+void sor2_enemies_fall(uint32_t self);
+/* Enemy state handlers ($00DD9E's tables; the enemy in A2). */
+void sor2_enemy_defeated(uint32_t self);             /* $00E7E0, state 6 */
+void sor2_enemy_blink_out(uint32_t self);            /* $00E692, state 8 */
+void sor2_enemy_wait_wake(uint32_t self);            /* $00E63E */
+void sor2_enemy_hit_reel(uint32_t self);             /* $00E908, state 4 */
+void sor2_enemy_knocked_down(uint32_t self);         /* $00E964, state $0A */
+void sor2_enemy_hold_free(uint32_t self);            /* $00EC22 */
+void sor2_enemy_held_facing(uint32_t self);          /* $00EBB0, state $0C */
+void sor2_enemy_held_behind(uint32_t self);          /* $00EC54, state $0E */
+void sor2_enemy_follow_throw_by_anim(uint32_t self); /* $00EC9E, state $10 */
+void sor2_enemy_follow_throw(uint32_t self);         /* $00ED46, state $12 */
+void sor2_enemy_attack(uint32_t self, uint8_t d3);   /* $00F03A (d3: the dispatcher's D3.B) */
+/* $00E390: the number of free effect slots of the thirteen at $FFFA60 (D0.W). */
+uint16_t sor2_count_free_effects(void);
+/* $00E45E: an object rebuilt from its record +$33 at $1F0CEE ($010D0C's tail). */
+void sor2_object_from_record(uint32_t self);
+/* $00F212: move kind 6 (+$CE = 6; clears C). */
+void sor2_enemy_move6(uint32_t self);
+/* $00F800: obj (A3) within self's (A2) depth reach (the original's C). */
+bool sor2_depth_test(uint32_t self, uint32_t obj);
+/* $00F736: the first object at $FFF700 self can ride (found: C; obj: A3). */
+sor2_slot_t sor2_find_ride(uint32_t self);
+/* $00E526: every enemy in play knocked down at once ($00DD8A, $FFFC4D). */
+void sor2_enemies_knock_all(void);
 
 /* $0016C2: the VDP write command cmd (D5), then word (D6.W) count + 1 times (D7.W). */
 void sor2_vdp_fill_words(uint32_t cmd, uint16_t word, uint16_t count);

@@ -149,6 +149,10 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x00B4CCu: /* D7.W: the buttons */
         sor2_player_tick(a[2], a[1], (uint16_t)d[7], (uint8_t)d3);
         return true;
+    case 0x00E7E0u: sor2_enemy_defeated(a[2]); return true;
+    case 0x00E964u: sor2_enemy_knocked_down(a[2]); return true;
+    case 0x00E63Eu: sor2_enemy_wait_wake(a[2]); return true;
+    case 0x00E692u: sor2_enemy_blink_out(a[2]); return true;
     default: return false;
     }
 }
