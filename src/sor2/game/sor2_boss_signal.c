@@ -166,3 +166,28 @@ void sor2_signal_slide(uint32_t self, uint8_t d3) {
     sor2_w32(self + OBJ_SLIDE, sor2_r32(self + OBJ_RISE) + step);
     sor2_enemy_hit_test(self, d3);
 }
+
+/*
+ * @routine $016958
+ *
+ * Signal's state $16 (waiting to drop in), `self` (A2): on screen past
+ * X $40 (camera X $FFFC22 + shadow X) with no player within $40 across
+ * ($00F234; or no player) it stays hidden (bit 4 of +$1E cleared).
+ * Otherwise it drops in: shown (bit 4 of +$1E set), bit 0 of +$DE
+ * cleared, height -$38, rise -$4_0000, animation 6, state $22.
+ */
+void sor2_signal_wait(uint32_t self) {
+    if ((int16_t)(sor2_r16(0xFFFFFC22u) + sor2_r16(self + 0x20u)) >= 0x40) {
+        const sor2_target_t t = sor2_pick_target(self);
+        if (!t.found || t.dx > 0x40u) {
+            clear_bit8(self + OBJ_FRAME_END, 0x10u);
+            return;
+        }
+    }
+    set_bit8(self + OBJ_FRAME_END, 0x10u);
+    clear_bit8(self + OBJ_FLAGS_DE, 1u);
+    sor2_w32(self + OBJ_HEIGHT, 0xFFC80000u);
+    sor2_w32(self + OBJ_RISE, 0xFFFC0000u);
+    set_anim(self, 6u);
+    sor2_w16(self + OBJ_STATE, 0x22u);
+}
