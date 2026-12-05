@@ -124,3 +124,157 @@ void sor2_intro_load(void) {
         sor2_w32(obj + OBJ_5E, 0u);
     }
 }
+
+enum {
+    MODE_FLAGS = 0xFFFFFC02u,      /* byte: bit 7 set once the mode has started */
+    MODE_STARTED = 0x80u,
+    MODE2_COPY = 0xFFFFFDF6u,      /* word: VDP mode register 2 ($81xx) */
+    DISPLAY_ON = 0x40u,            /* its low byte's bit 6 */
+    FRAME_COUNT = 0xFFFFFC2Au,     /* word */
+    PAD1_PRESSED = 0xFFFFFC09u,    /* bytes: newly pressed buttons */
+    PAD2_PRESSED = 0xFFFFFC0Bu,
+    ANY_BUTTON = 0xF0u,            /* start, A, C, B */
+    GAME_MODE = 0xFFFFFC00u,       /* word */
+    TITLE_MODE = 4u,
+    INTRO_STEP = 0xFFFFFC44u,      /* word: the intro's step (0-6) */
+    VSCROLL_DMA = 0xFFFFFC40u,     /* byte */
+    SCENE_TIMER = 0xFFFF910Eu,     /* word: frames left, counted down in VBlank */
+    TEXT_ON = 0xFFFF9110u,         /* byte: the story text runs ($02391E) */
+    INTRO_MUSIC = 0x010Au,         /* the sound request */
+    FADE_DELAY = 0x8008u,          /* the fades' D1 */
+    FADE_OFFSET = 0x20u,           /* palette line 1 */
+    FADE_COLOURS = 0x0Fu,
+    FADE_OUT_COLOURS = 0x2Fu,      /* palette lines 1-3 */
+    FIRST_COLOURS = 0x028EF6u,
+    PICTURE_COLOURS = 0x027A70u,
+    FIRST_FRAMES = 0x012Cu,
+    PICTURE_FRAMES = 0x0258u,
+};
+
+/* The words, bytes and longs the intro clears when it starts. */
+static const uint32_t k_start_words[] = { 0xFFFFFC1Au, 0xFFFFFC22u, 0xFFFFFC1Eu, 0xFFFFFC26u,
+                                          SCENE_TIMER, 0xFFFFFC5Eu, 0xFFFFFC14u };
+static const uint32_t k_start_bytes[] = { TEXT_ON, 0xFFFF9150u, 0xFFFF9151u, 0xFFFF913Eu,
+                                          0xFFFF910Du, 0xFFFF9112u };
+static const uint32_t k_start_longs[] = { 0xFFFF9026u, 0xFFFF901Eu, 0xFFFF902Au, 0xFFFF9022u };
+
+/* $023042: the intro's first frame: display off, the VDP's registers
+ * ($0015F4), the screen cleared ($00164C), the scroll and story state
+ * cleared ($FF910C set: no colour cycle), the first load ($02325E), the
+ * intro's music, step 0 and the small picture ($02320E). */
+static void intro_start(void) {
+    sor2_w8(MODE2_COPY + 1u, (uint8_t)(sor2_r8(MODE2_COPY + 1u) & ~DISPLAY_ON));
+    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
+    sor2_vdp_init_regs();
+    sor2_clear_screen();
+    for (uint32_t i = 0; i < sizeof k_start_words / sizeof k_start_words[0]; i++) sor2_w16(k_start_words[i], 0u);
+    for (uint32_t i = 0; i < sizeof k_start_bytes / sizeof k_start_bytes[0]; i++) sor2_w8(k_start_bytes[i], 0u);
+    sor2_w8(0xFFFF910Cu, 0xFFu);
+    sor2_w16(0xFFFF9104u, 0u);
+    sor2_w16(0xFFFF9106u, 0u);
+    sor2_intro_load();
+    sor2_sound_request(INTRO_MUSIC);
+    sor2_w16(INTRO_STEP, 0u);
+    for (uint32_t i = 0; i < sizeof k_start_longs / sizeof k_start_longs[0]; i++) sor2_w32(k_start_longs[i], 0u);
+    sor2_intro_picture_small();
+}
+
+/* $02342C: when $FF910E is 0, back to the title (mode 4). */
+static void intro_leave(void) {
+    if (sor2_r16(SCENE_TIMER) != 0u) return;
+    sor2_w16(GAME_MODE, TITLE_MODE);
+    sor2_w16(INTRO_STEP, 0u);
+    sor2_w8(VSCROLL_DMA, 0u);
+}
+
+static void next_step(void) { sor2_w16(INTRO_STEP, (uint16_t)(sor2_r16(INTRO_STEP) + 1u)); }
+
+/*
+ * @routine $022F34
+ *
+ * One frame of the attract intro (game mode $24; the mode handler's call
+ * at $000490). Its first call (bit 7 of $FFFC02 clear, then set) starts
+ * it ($023042). Later calls count $FFFC2A and wait a frame ($001A18); a
+ * button pressed on either pad ($FFFC09 | $FFFC0B, high nibble) ends the
+ * intro ($FF910E cleared, then back to the title). Otherwise the four
+ * objects at $FFF100 move ($0234CE) and are drawn ($020D0E), the story
+ * text runs ($02391E) while $FF9110 is set, and the step $FFFC44 (the
+ * table at $022F96) goes on: 0, the first colours faded in, the text on
+ * and 300 frames; 1, when they have passed, the colours faded out, the
+ * text and plane A cleared, the full picture ($0231BE) faded in, the
+ * colour cycle on and 600 frames; 2, when they have passed, the scene
+ * wait ($FF910D); 6, when $FF910E is 0, back to the title. Steps 3-5 are
+ * outside the slice (the route leaves before them). Its interrupt
+ * masking (around $0016E0) is left out. Its caller reads no register.
+ */
+void sor2_intro_frame(void) {
+    const uint8_t flags = sor2_r8(MODE_FLAGS);
+    sor2_w8(MODE_FLAGS, (uint8_t)(flags | MODE_STARTED));
+    if ((flags & MODE_STARTED) == 0u) {
+        intro_start();
+        return;
+    }
+    sor2_w16(FRAME_COUNT, (uint16_t)(sor2_r16(FRAME_COUNT) + 1u));
+    sor2_wait_frames(0u);
+    if (((sor2_r8(PAD1_PRESSED) | sor2_r8(PAD2_PRESSED)) & ANY_BUTTON) != 0u) {
+        sor2_w16(SCENE_TIMER, 0u);
+        intro_leave();
+        return;
+    }
+    for (uint32_t i = 0; i < INTRO_OBJECT_COUNT; i++) {
+        const uint32_t obj = INTRO_OBJECTS + INTRO_OBJECT_SIZE * i;
+        sor2_story_move_object(obj);
+        sor2_build_sprites(obj);
+    }
+    if (sor2_r8(TEXT_ON) != 0u) sor2_story_text_frame();
+    switch (sor2_r16(INTRO_STEP)) {
+    case 0u: /* $0230F4 */
+        sor2_fade_in(FIRST_COLOURS, FADE_OFFSET, FADE_COLOURS, FADE_DELAY);
+        sor2_w16(SCENE_TIMER, FIRST_FRAMES);
+        next_step();
+        sor2_w8(TEXT_ON, 0xFFu);
+        sor2_w16(0xFFFF9036u, 0u);
+        sor2_w16(0xFFFF9010u, 0u);
+        sor2_w16(0xFFFF9012u, 0u);
+        sor2_story_palette();
+        return;
+    case 1u: /* $023136 */
+        if (sor2_r16(SCENE_TIMER) != 0u) return;
+        sor2_fade_out(FIRST_COLOURS, FADE_OFFSET, FADE_OUT_COLOURS, FADE_DELAY);
+        sor2_story_text_clear();
+        sor2_clear_plane_a();
+        sor2_story_colours();
+        sor2_intro_picture_full();
+        sor2_fade_in(PICTURE_COLOURS, FADE_OFFSET, FADE_COLOURS, FADE_DELAY);
+        sor2_w8(0xFFFFFC16u, 0u);
+        sor2_w8(0xFFFF910Cu, 0u);
+        sor2_w16(0xFFFF9102u, 0u);
+        sor2_w16(0xFFFF9100u, 0x0Fu);
+        sor2_story_palette();
+        sor2_w16(0xFFFF9036u, 0u);
+        sor2_w16(0xFFFF9012u, (uint16_t)(sor2_r16(0xFFFF9012u) + 1u));
+        sor2_w16(SCENE_TIMER, PICTURE_FRAMES);
+        next_step();
+        return;
+    case 2u: /* $023446 */
+        if (sor2_r16(SCENE_TIMER) != 0u) return;
+        sor2_w8(0xFFFF910Du, 0xFFu);
+        next_step();
+        return;
+    case 3u:
+        sor2_outside_slice(0x02345Au);
+        return;
+    case 4u:
+        sor2_outside_slice(0x02349Eu);
+        return;
+    case 5u:
+        sor2_outside_slice(0x022FB2u);
+        return;
+    case 6u:
+        intro_leave();
+        return;
+    default:
+        sor2_outside_slice(0x022F94u); /* a jump past the table */
+        return;
+    }
+}
