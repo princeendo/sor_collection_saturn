@@ -134,3 +134,14 @@ The `RENDER=emulated` image of EXP-0098's tree averaged 2,504 ticks a frame
 on `air` against EXP-0096's 2,478 (5.2 → 6.1 hitches a minute). Candidates:
 the NULL tests of the take and census pointers in the VDP's write and read
 paths, the conversion's word readers, or image layout. Not measured apart.
+
+## Reference frames where the mode's VBlank work is skipped (M2.2b)
+
+On `sor2_p2_join.txt`, lag-free `run_mdrt` starts frames 665, 1765 and 1768
+with the 68000 still in the `$001A4E` poll and `$FFFC10` already clear, so
+the next VBlank handler skips the mode's work (no pad step, no `$FFFC11`
+count). The slice SOR2.BIN has no such frame and runs one tick ahead from
+each, which fails the join check. Unknown: what holds the 68000 there (a
+stall in the handler is likely), and whether the reference or the slice
+should change. A scratch catch-up that ignores the poll when the byte is
+clear did not remove it.

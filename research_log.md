@@ -1,5 +1,18 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: the slice SOR2.BIN runs Stage 1 with two players
+
+- The slice draws through `sor2_rnd`, runs AD's lifted reset and main
+  loop, and plays the 2P brawl route (hold-life) to frame 11,821 in
+  Stage 1, where it stops at `$00CF68` (not reached by the reference).
+- Pictures at ticks 600 and 1050 equal `md_render` (0 of 71,680 pixels).
+- Stage 1: busy mean 29.0%, max 62.9%; work ends by 73.3% of a frame;
+  0 late. 34 late commits at loads and music starts.
+- Shim: I/O control read-back, TMSS no-op, PSG counted.
+- Join image at tick 2161 written (`wram.bin`); it fails the check.
+  The reference skips the mode's VBlank work on frames 665, 1765 and
+  1768; the Saturn does not (`research/m2.2b-sor2-slice.md`).
+
 ## 2026-12-05 — M2.2b: eight-worker batch, 240 of 256
 
 - Workers Q–X lifted objects, items, enemy states and stage end. The

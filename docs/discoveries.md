@@ -1398,3 +1398,13 @@ from the pack (`sor2_unpacked`) gives the same work RAM, A0 and A1 as the
 interpreter decoding the cartridge on all 208 route calls (Stage 1 and
 Stage 2 streams), and 3 of 3 mutants are rejected. A stream a stage's
 packs do not hold faults on the Saturn's diagnostic screen. [Record](../research/m2.2b-sor2-slice.md#three-worker-batch-stage-packs-and-the-frame-wait-2026-12-04-confirmed-host).
+
+## D-106 — The slice *SoR2* runs Stage 1 two-player frames in at most 62.9% of a frame; sound request `$0100` starts Stage 1's music
+
+**Emulator, `M2.2b`.** Mednafen 1.32.1 full cache, no cartridge: the slice
+SOR2.BIN (lifted logic, `sor2_rnd`, `Streamed` audio) on the 2P brawl route
+spends 29.0% of a frame on average and 62.9% at most over Stage 1 frames
+9774–11821, with 0 late commits; its pictures at ticks 600 and 1050 equal
+the host `md_render`. Request `$0100` starts S2_00 (a 89.7 s loop after
+59.9 s), so the sound layer must not treat it as a stop.
+[Record](../research/m2.2b-sor2-slice.md#the-slice-sor2bin-2026-12-05-confirmed-emulator).
