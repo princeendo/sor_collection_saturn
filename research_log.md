@@ -18,6 +18,23 @@
   overrunning the frame (D-107). This explains the Saturn slice's
   `$FFF03B` and `$00CF68` divergences.
 - Shim fix: a long read of `$A10008` is two word reads.
+## 2026-12-05 — M2.2b: slice latency and missed commits
+
+- Pads: INTBACK at VBlank-out with OPE 0 gives results 20 lines before
+  VBlank-in; the pad step runs at the frame's start, so frame n's logic
+  uses a sample 1.4 ms old (was read at V(n) + 5.6 ms, used at V(n+1)).
+- Sprites: VDP1 plots at the commit (Yaul variable interval); every Stage 1
+  plot ends before V(n+1), so sprites show with the planes. Sample to
+  screen: 1.08 frames for both (was +0.66 / +1.66 over the Genesis).
+- Music starts spread over 39 frames (`sat_audio_bgm_start`); a stop no
+  longer waits ~24 ms for the driver's ring clear.
+- Character select: VDP decoder data runs and 1 stream sector a frame;
+  0 late, max 96% (was ~50 late at ~104%).
+- Missed commits over the 2P route: 34 → 25, all at loads with the display
+  off; the Genesis reference overruns on all of them but 1138–1139.
+  Stage 1 1770–11821: mean 31.6%, max 84%, 0 late. Pictures at ticks 600
+  and 1050 still equal `md_render`
+  ([record](research/m2.2b-sor2-slice.md#latency-and-missed-commits-2026-12-05-supported-emulator)).
 
 ## 2026-12-05 — M2.2b: the slice SOR2.BIN runs Stage 1 with two players
 

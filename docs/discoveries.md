@@ -1431,3 +1431,35 @@ held for all 13 lag frames on the two-player route and the join script.
   join script byte for byte (3,151 ticks).
 
 [Record](../research/m2.2b-sor2-slice.md#host-whole-game-native-run-2026-12-05-confirmed-host).
+
+## D-108 — The slice *SoR2* shows pads, planes and sprites 1.08 frames after the pad sample, and character select fits a frame
+
+**Emulator, `M2.2b`.** Mednafen 1.32.1 full cache, no cartridge, 2P brawl
+route with hold-life: with INTBACK issued at VBlank-out with IREG1 OPE 0 the
+pad results arrive 20 lines before VBlank-in, the pad step runs at the
+frame's start, and VDP1 plots at the commit (Yaul variable interval, PTMR 1;
+every Stage 1 plot ends before the next VBlank-in, a mean 157 lines early).
+Planes and sprites both show in the field after V(n+1): 1.08 frames after
+the sample (was +0.66 and +1.66 frames over the Genesis). Character select
+(frames 1412–1598) runs at most 96% of a frame once the VDP decoder hands
+contiguous data-port words to the renderer as runs. Missed commits over the
+route: 34 → 25, all at loads with the display off; all but frames 1138–1139
+are frames where the Genesis reference overruns too. Stage 1 frames
+1770–11821: busy mean 31.6%, max 84%, 0 late.
+[Record](../research/m2.2b-sor2-slice.md#latency-and-missed-commits-2026-12-05-supported-emulator).
+
+## D-109 — Saturn timing facts behind the slice's timeline: VCNT latch, SMPC OPE, Yaul's VDP1 callback, the driver's stop
+
+**Emulator (Mednafen 1.32.1 source and runs), `M2.2b`.** VDP2's HV counter
+latches on a read of EXTEN (`0x25F80002`) while EXLTEN is 0; reading TVSTAT
+does not latch it. With IREG1 bit 1 (OPE) clear Mednafen's SMPC times INTBACK
+results about 5,000 SMPC clocks before VBlank-in (Yaul's `0x5A` sets it, so
+results come just after VBlank-out). Yaul calls its VDP1 render callback from
+the VBlank-in handler once EDSR.CEF is set, so it cannot time a plot's end;
+the SCU sprite-end interrupt (`0x4D`) can. VDP1 frame buffers change at
+VBlank-out. `scsp_drv68k`'s stop clears both 4,096-sample output rings
+before it acks, about 24 ms, so the SH-2 must not wait for that ack inside a
+frame. `sat_pak` caches one directory listing: a lookup in another
+directory reads it again from CD (32,671 ticks for the first music start
+until the slice primed the AUDIO directory at boot).
+[Record](../research/m2.2b-sor2-slice.md#latency-and-missed-commits-2026-12-05-supported-emulator).
