@@ -423,5 +423,14 @@ void sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons);
 void sor2_load_graphics(uint32_t src, uint32_t cmd);
 /* $00DE6A: the section's header (a new section), object and enemy scripts, and its end. */
 void sor2_section_scripts(void);
+/* $00DD12: reset the six enemy objects at $FFF100 and the section state. */
+void sor2_reset_enemies(void);
+/* $00F6B8: the next random word ($FFFCDA). */
+uint16_t sor2_random(void);
+/* $00F686, $00F6A0: a random number below n & $FF, below n (0 for 0). */
+uint16_t sor2_random_below8(uint16_t n);
+uint16_t sor2_random_below(uint16_t n);
+/* $00F06A: every eighth frame, face as bit 0 of dirs (D1.W from $00F234). */
+void sor2_face_target_every8(uint32_t self, uint16_t dirs);
 
 #endif
