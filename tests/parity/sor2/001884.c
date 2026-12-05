@@ -3,6 +3,7 @@
  * the count D7.W, the delay D1.W); a replay ends at its first frame wait,
  * so only the state kept before it is compared.
  *
+ * @through-waits
  * @every 1
  * @mutant s/fade_begin(0u,/fade_begin(1u,/
  * @mutant s/sor2_w16(FADE_DELAY, delay)/sor2_w16(FADE_DELAY, (uint16_t)(delay + 1u))/

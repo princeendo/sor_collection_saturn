@@ -10,6 +10,8 @@
  * on others. The mutants: no first wait (the unpacking runs first), and
  * a bare VBlank wait without $001A18's frame work.
  *
+ * @through-waits
+ * @unreplayable
  * @every 1
  * @mutant s/    do sor2_wait_frames(0u);/    if (0) sor2_wait_frames(0u); if (0)/
  * @mutant s/    do sor2_wait_frames(0u);/    do sor2_wait_vblank();/

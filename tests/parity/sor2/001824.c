@@ -5,6 +5,7 @@
  * only the fade's state kept before it (and the object pass inside the
  * wait) is compared: the steps after a wait have no check here.
  *
+ * @through-waits
  * @every 1
  * @mutant s/fade_begin(7u,/fade_begin(6u,/
  * @mutant s/sor2_w16(FADE_DELAY, delay)/sor2_w16(FADE_DELAY, (uint16_t)(delay + 1u))/

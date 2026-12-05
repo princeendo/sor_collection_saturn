@@ -6,6 +6,7 @@
  * Not checked: everything after the first frame wait (the letters and
  * their glide); no capture starts there.
  *
+ * @through-waits
  * @every 1
  * @mutant s/| 0x40u/| 0x20u/
  * @mutant s/sor2_vdp_ctrl(sor2_r16(VDP_REG_01));/sor2_vdp_ctrl((uint16_t)(sor2_r16(VDP_REG_01) + 1u));/

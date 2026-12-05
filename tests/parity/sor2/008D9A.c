@@ -5,6 +5,7 @@
  * Not checked: everything after the first frame wait; no capture
  * starts there. The mutant drops that first wait.
  *
+ * @through-waits
  * @every 1
  * @mutant s/^        sor2_wait_frames(0u);$/        (void)0;/
  */
