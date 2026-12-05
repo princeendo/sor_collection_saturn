@@ -38,7 +38,19 @@
 #   SOR2_SLICE=1         SOR2.BIN is the M2.2b slice (src/sor2/saturn/
 #                        sor2_sat_main.c: the lifted game, no 68000 code)
 #                        instead of the M0 stub; it needs the packs on the
-#                        disc (SOR2_PACKS=1, or AUDIO_DIR holding SOR2/*.PAK)
+#                        disc (SOR2_PACKS=1, or AUDIO_DIR holding SOR2/*.PAK).
+#                        With SOR2_PACKS=1 the stream check covers only the
+#                        slice's music (SLICE_TRACKS: title, select, Stage 1)
+#   SOR2_ROUTE=FILE      (slice) the slice's pads come from FILE, a route in
+#                        run_mdrt's script format (tools/saturn/pad_script.py),
+#                        compiled into SOR2.BIN: both ports, tick k + 1 at
+#                        frame k (sor2_sat_main.c). SOR2_ROUTE_TICKS=N keeps
+#                        its first N ticks. The launcher still needs
+#                        PAD_SCRIPT to start SOR2 (gates/m22b_launch.pad)
+#   SOR2_STOP_TICK=T     (slice) hold at frame T after its logic: the work
+#                        RAM of the reference's tick T and its picture stay
+#                        (tools/saturn/sor2_slice_probe.py reads them)
+#   SOR2_P1=n, SOR2_P2=n (slice) player packs: 0 AXEL, 1 MAX, 2 BLAZE, 3 SKATE
 #
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).
@@ -78,7 +90,11 @@ if [ -n "${SOR2_PACKS-}" ]; then
     cp "$output_dir/packs/pak_check.inc" "$gen_dir/sat_pak_check.inc"
     # The M2.1b gate's other half: an .ADP per SoR2 music request on the disc,
     # each passing the §4.1 layout checks (render_bgm_streams.py check).
-    if ! "$repo_dir/invenv.sh" python -m tools.pack.render_bgm_streams check "$output_dir/audio" >&2; then
+    # The slice checks only its own streams.
+    slice_tracks=
+    [ -z "${SOR2_SLICE-}" ] || slice_tracks="--track ${SLICE_TRACKS:-S2_00 S2_03 S2_0A S2_0B S2_12 S2_18}"
+    # shellcheck disable=SC2086
+    if ! "$repo_dir/invenv.sh" python -m tools.pack.render_bgm_streams check "$output_dir/audio" $slice_tracks >&2; then
         [ -n "${PACK_ALLOW_FAIL-}" ] || { echo "render_bgm_streams: stream set incomplete (AUDIO_DIR)" >&2; exit 1; }
         echo "render_bgm_streams: stream set incomplete (PACK_ALLOW_FAIL=1: building on)" >&2
     fi
@@ -91,6 +107,15 @@ if [ -n "${PAD_SCRIPT-}" ]; then
     "$repo_dir/invenv.sh" python -m tools.saturn.pad_script "$PAD_SCRIPT" "$gen_dir/sat_pad_script.inc"
     cp "$PAD_SCRIPT" "$output_dir/input.pad"
 fi
+if [ -n "${SOR2_ROUTE-}" ]; then
+    "$repo_dir/invenv.sh" python -m tools.saturn.pad_script "$SOR2_ROUTE" "$gen_dir/sor2_route.inc" \
+        --name k_sor2_route ${SOR2_ROUTE_TICKS:+--ticks "$SOR2_ROUTE_TICKS"}
+    cp "$SOR2_ROUTE" "$output_dir/route.txt"
+fi
+sor2_flags=
+[ -z "${SOR2_STOP_TICK-}" ] || sor2_flags="$sor2_flags -DSOR2_STOP_TICK=${SOR2_STOP_TICK}u"
+[ -z "${SOR2_P1-}" ] || sor2_flags="$sor2_flags -DSOR2_P1=$SOR2_P1"
+[ -z "${SOR2_P2-}" ] || sor2_flags="$sor2_flags -DSOR2_P2=$SOR2_P2"
 
 # Editions present in local/inputs/ for MANIFEST.BIN (graceful: none is fine).
 "$repo_dir/invenv.sh" python -m tools.pack.rom_catalog --json "$gen_dir/rom-catalog.json" >&2
@@ -110,7 +135,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" \
-    --env SOR2_SLICE="${SOR2_SLICE-}" \
+    --env SOR2_SLICE="${SOR2_SLICE-}" --env SOR2_FLAGS="$sor2_flags" \
     "$sdk_image" /bin/sh -ec '
         mkdir -p /work/src && cd /work/src
         cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .
@@ -152,6 +177,13 @@ docker run --rm --platform=linux/amd64 --network=none \
                     fi
                     if [ "$target" = sor2 ] && [ -n "$FOOTPRINT_OVERFLOW" ]; then
                         flags="$flags -DSOR_FOOTPRINT_OVERFLOW_TEST=$FOOTPRINT_OVERFLOW"
+                    fi
+                    if [ "$target" = sor2 ] && [ -n "$SOR2_SLICE" ]; then
+                        flags="$flags $SOR2_FLAGS"
+                        if [ -f /work/gen/sor2_route.inc ]; then
+                            cp /work/gen/sor2_route.inc .
+                            flags="$flags -DSOR2_ROUTE"
+                        fi
                     fi
                     program=$(echo "$target" | tr a-z A-Z) ;;
             esac

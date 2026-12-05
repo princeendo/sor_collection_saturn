@@ -6,13 +6,17 @@
  *                           after the logic's frame (sor2_sat_sound_frame),
  *                           outside the logic fiber, so CD access never runs
  *                           on the fiber's 4 KiB stack:
- *     $0101-$01FF           music: AUDIO/S2_xx.ADP (xx the low byte, as
+ *     $0100-$01FF           music: AUDIO/S2_xx.ADP (xx the low byte, as
  *                           tools/pack/bgm_tables.json names them) starts as
  *                           an ADPCM stream; the frame's last music request
  *                           wins. A request with no stream on the disc is
  *                           counted (music_missing) and the music stops.
- *     $0000, $0001, $0100   the music stops (stop, fade, the stage card's
- *                           silence; the fade is not modelled yet)
+ *                           $0100 is Stage 1's music (S2_00), which the stage
+ *                           start requests before its title card: injected
+ *                           into a paused Stage 1 on the reference it plays
+ *                           an 89.7 s loop (M2.2b), so it is not a stop.
+ *     $0000, $0001          the music stops (stop, fade; the fade is not
+ *                           modelled yet)
  *     anything else         a sound effect or voice: counted (effects).
  *                           TODO: SFX.PAK's samples on slots 2-27 need the
  *                           request-to-sample table (M2.3).
@@ -23,7 +27,10 @@
  *
  * The 68000 driver's work RAM is not written (host parity runs the real
  * driver; no lifted routine reads its state in the slice).
- * FRAME_SECTOR_LIMIT is 2 in this build (sat_audio.c), and the Slave SH-2
+ * FRAME_SECTOR_LIMIT is 2 in this build (sat_audio.c): a frame's stream
+ * work moves at most two sectors. A music start reads the stream's head
+ * at once (sat_audio_bgm_play), so that frame's sound time includes a CD
+ * seek and read (the frame log records it). The Slave SH-2
  * stays stopped (sat_hw_init's SSHOFF; nothing here starts it).
  */
 #include "sor2_sat.h"
@@ -44,7 +51,7 @@ static uint16_t s_pending = NO_REQUEST; /* music to start, 0 to stop */
 void sor2_sound_request(uint16_t request) {
     s_stats.requests++;
     s_stats.last_request = request;
-    if (request == 0x0000u || request == 0x0001u || request == 0x0100u) {
+    if (request == 0x0000u || request == 0x0001u) {
         s_stats.stops++;
         s_pending = 0u;
     } else if ((request & 0xFF00u) == 0x0100u) {

@@ -67,6 +67,7 @@ typedef struct {
 
 static io_t s_io;
 static sor2_sat_io_stats_t s_stats;
+static uint16_t (*s_clock)(void); /* sor2_sat_io_set_clock: NULL on the host */
 
 uint16_t sor2_sat_pad_from_actions(uint16_t actions) {
     static const struct {
@@ -101,6 +102,8 @@ void sor2_sat_io_set_pads(const uint16_t buttons[2]) {
 void sor2_sat_io_set_six_button(bool six) { s_io.six = six; }
 
 const sor2_sat_io_stats_t *sor2_sat_io_stats(void) { return &s_stats; }
+
+void sor2_sat_io_set_clock(uint16_t (*clock)(void)) { s_clock = clock; }
 
 static bool th_high(unsigned port) {
     return (s_io.ctrl[port] & TH) != 0u ? (s_io.data[port] & TH) != 0u : true;
@@ -166,7 +169,9 @@ uint32_t sor2_sat_io_read(uint32_t addr, uint8_t size) {
         const uint32_t reg = addr & 0x1Fu;
         if (reg >= 4u && reg < 8u) {
             s_stats.vdp_status++;
+            const uint16_t t = s_clock != NULL ? s_clock() : 0u;
             const uint16_t st = sor2_vdp_port_status();
+            if (s_clock != NULL) s_stats.vdp_ticks += (uint16_t)(s_clock() - t);
             if (size == 1u) return (addr & 1u) != 0u ? (uint8_t)st : (uint8_t)(st >> 8);
             if (size == 4u) return (uint32_t)st << 16 | st;
             return st;
@@ -195,7 +200,13 @@ void sor2_sat_io_write(uint32_t addr, uint32_t value, uint8_t size) {
     addr &= 0xFFFFFFu;
     if (is_vdp(addr)) {
         s_stats.vdp_writes++;
-        sor2_vdp_port_write(addr, value, size);
+        if (s_clock != NULL) {
+            const uint16_t t = s_clock();
+            sor2_vdp_port_write(addr, value, size);
+            s_stats.vdp_ticks += (uint16_t)(s_clock() - t);
+        } else {
+            sor2_vdp_port_write(addr, value, size);
+        }
         return;
     }
     if (size <= 2u && (addr | 1u) >= PORT_DATA1 && (addr | 1u) <= PORT_CTRL3) {

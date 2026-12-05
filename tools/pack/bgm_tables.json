@@ -7,6 +7,13 @@
   "note": "The route reaches Stage 1 and pauses it (frame 2061); the pause silences the music and the game requests no sound, so the injected request plays alone. Request $01xx starts music (EXP-0049). Titles and composer credits for the Sound Room come with M1.3. Request $010C loops in the register log but keys no note: not music (M0.3 survey). M2.1b: every music request 0x0101-0x0120 surveyed (30,000 frames, then 120,000 for those with no loop); `frames` is the survey's intro plus two loops and 600 frames, and `period_frames` must match.",
   "tracks": [
    {
+    "name": "S2_00",
+    "request": "0x0100",
+    "frames": 14941,
+    "period_frames": 5376,
+    "note": "Stage 1's music: the request the stage start makes before its title card (route tick 1636), not a stop. 89.7 s loop after a 59.9 s intro (M2.2b survey, 40,000 frames)"
+   },
+   {
     "name": "S2_01",
     "request": "0x0101",
     "frames": 13138,

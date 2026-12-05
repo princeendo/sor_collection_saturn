@@ -22,7 +22,7 @@ For each track in `tools/pack/bgm_tables.json`:
 
     python -m tools.pack.render_bgm_streams survey FIRST LAST [--frames N]
     python -m tools.pack.render_bgm_streams render OUT_DIR [--track S2_00 ...]
-    python -m tools.pack.render_bgm_streams check OUT_DIR
+    python -m tools.pack.render_bgm_streams check OUT_DIR [--track S2_00 ...]
 
 `render` writes OUT_DIR/AUDIO/<name>.ADP and OUT_DIR/AUDIO/<name>.json, and
 OUT_DIR/bgm-report.json. Inputs and outputs are untracked (local/, build/).
@@ -458,13 +458,19 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     return report
 
 
-def check_streams(out_dir: Path) -> list[str]:
-    """Every music request in the table has OUT_DIR/AUDIO/<name>.ADP, which
-    parses (CRCs and the §4.1 layout checks), loops unless the track is a
-    one-shot, and equals the render's own report when that sits beside it.
-    Returns the problems found (none: the set is complete)."""
+def check_streams(out_dir: Path, names: Sequence[str] | None = None) -> list[str]:
+    """Every music request in the table (or the tracks ``names``) has
+    OUT_DIR/AUDIO/<name>.ADP, which parses (CRCs and the §4.1 layout
+    checks), loops unless the track is a one-shot, and equals the render's
+    own report when that sits beside it. Returns the problems found (none:
+    the set is complete)."""
     problems = []
-    for track in json.loads(TABLES.read_text())["sor2"]["tracks"]:
+    tracks = json.loads(TABLES.read_text())["sor2"]["tracks"]
+    if names:
+        unknown = sorted(set(names) - {t["name"] for t in tracks})
+        problems += [f"{n}: not in {TABLES.name}" for n in unknown]
+        tracks = [t for t in tracks if t["name"] in names]
+    for track in tracks:
         path = out_dir / "AUDIO" / f"{track['name']}.ADP"
         if not path.is_file():
             problems.append(f"{track['name']} ({track['request']}): no {path.name}")
@@ -499,12 +505,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     rd.add_argument("--work", type=Path, default=REPO / "local" / "m03" / "bgm-work")
     ck = sub.add_parser("check")
     ck.add_argument("out_dir", type=Path)
+    ck.add_argument("--track", nargs="*", help="check only these tracks (the M2.2b slice's)")
     args = ap.parse_args(argv)
     if args.cmd == "check":
-        problems = check_streams(args.out_dir)
+        problems = check_streams(args.out_dir, args.track)
         for line in problems:
             print(line, file=sys.stderr)
-        tracks = len(json.loads(TABLES.read_text())["sor2"]["tracks"])
+        tracks = len(args.track) if args.track else len(json.loads(TABLES.read_text())["sor2"]["tracks"])
         print(f"streams: {tracks} music requests, {len(problems)} problems: " + ("FAIL" if problems else "PASS"))
         return 1 if problems else 0
     args.work.mkdir(parents=True, exist_ok=True)

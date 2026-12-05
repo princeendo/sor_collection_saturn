@@ -1,0 +1,9 @@
+# M2.2b slice launch (two-player input script, master plan 5.2): the
+# launcher's part only. Moves the shelf to SOR2 and launches it; the slice
+# SOR2.BIN then takes its pads from the route built into it (SOR2_ROUTE),
+# counted from its own first frame, so the route lines up with run_mdrt's
+# ticks whatever the launcher did.
+60:-          # shelf settles (cursor 0, SOR1)
+2:R           # cursor -> SOR2
+10:-
+2:A           # launch SOR2
