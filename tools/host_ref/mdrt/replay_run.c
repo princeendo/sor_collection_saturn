@@ -56,6 +56,7 @@ typedef struct {
 bool replay_device_reads;
 uint32_t replay_read_seed;
 uint32_t replay_read_base;
+bool replay_export_console;
 static bool replay_z80_free;
 static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
     replay_bus_t *bus = ctx;
@@ -88,6 +89,8 @@ uint32_t replay_device_value(uint32_t addr, uint8_t size, uint32_t index) {
     if (size == 1u) value &= 0xFFu;
     else if (size == 2u) value &= 0xFFFFu;
     if (replay_z80_free && size == 1u && (addr & 0x00FFFFFFu) == 0x00A01FFDu) value &= 0x7Fu;
+    /* The version register's bit 7: an export console (the US build's). */
+    if (replay_export_console && size == 1u && (addr & 0x00FFFFFFu) == 0x00A10001u) value |= 0x80u;
     return value;
 }
 static uint8_t replay_read8(void *ctx, uint32_t addr) {

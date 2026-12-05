@@ -63,6 +63,10 @@ extern uint32_t replay_read_seed;
  * (the sound driver run for a lifted caller) continues its caller's
  * sequence of answers. */
 extern uint32_t replay_read_base;
+/* Synthetic reads of the version register ($A10001) have bit 7 set, an
+ * export console, as the US build answers (sor2_parity --export-console):
+ * for code whose Japanese-console path is outside the slice. */
+extern bool replay_export_console;
 /* Nonzero: replay_reference also ends, supported, when PC reaches it
  * (a platform boundary the replay cannot pass, such as SoR2's wait for
  * VBlank at $001A4E), and sets replay_stopped. */

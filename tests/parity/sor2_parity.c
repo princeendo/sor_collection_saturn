@@ -41,7 +41,10 @@
  * --device-reads (a spec's @device-reads) answers device reads with the
  * replay's synthetic values, the same for the candidate's sor2_dev_read,
  * so pad, version and bus reads replay; the reads are compared in order
- * with the writes.
+ * with the writes. --export-console (a spec's @export-console) gives the
+ * version register's synthetic reads bit 7 set, an export console as the
+ * US build answers, for routines whose Japanese-console path is outside
+ * the slice.
  * --allow-unreplayable (a spec's @unreplayable) passes a run whose
  * captures the reference cannot replay are skipped, when the rest pass and
  * are at least half.
@@ -286,6 +289,8 @@ int main(int argc, char **argv) {
             g_sor2_wait_through = true;
         } else if (strcmp(argv[i], "--device-reads") == 0) {
             replay_device_reads = true;
+        } else if (strcmp(argv[i], "--export-console") == 0) {
+            replay_export_console = true;
         } else if (strcmp(argv[i], "--allow-unreplayable") == 0) {
             g_allow_unreplayable = true;
         } else {

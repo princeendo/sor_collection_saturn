@@ -126,6 +126,7 @@ for e in $entries; do
     if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow=--allow-unreplayable; fi
     if grep -q '^ \* @device-reads' "tests/parity/sor2/$e.c"; then allow="$allow --device-reads"; fi
     if grep -q '^ \* @through-waits' "tests/parity/sor2/$e.c"; then allow="$allow --through-waits"; fi
+    if grep -q '^ \* @export-console' "tests/parity/sor2/$e.c"; then allow="$allow --export-console"; fi
     # shellcheck disable=SC2086
     if [ ! -s "$caps" ]; then
         printf '%s FAIL: no calls captured (lower @every; the route may not call it)\n' "$e" >> "$report"
