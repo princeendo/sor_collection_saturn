@@ -159,6 +159,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x00049Au: sor2_vblank_interrupt(); return true;
     case 0x00DD76u: sor2_enemy_pass_start((uint8_t)d3); return true;
     case 0x00DD8Au: sor2_enemy_pass((uint8_t)d3); return true;
+    case 0x003162u: sor2_scroll_background(); return true;
     default: return false;
     }
 }

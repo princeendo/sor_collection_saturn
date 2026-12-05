@@ -1,0 +1,103 @@
+/*
+ * The background plane's scroll for the stage's section (M2.2b): the
+ * dispatcher $003162 and the Stage 1 handlers it jumps to, with their
+ * shared tail $0037FC, which draws the column or row of the background
+ * that comes into view.
+ */
+#include "sor2_game.h"
+
+enum {
+    HANDLERS = 0x003178u,      /* per stage, then per section: word offsets to the handlers */
+    TAIL_LISTS = 0x003DF6u,    /* per stage: a word offset to its background map list */
+    STAGE = 0xFFFFFC42u,       /* word: the stage, a word offset */
+    SECTION = 0xFFFFFC44u,     /* word: the section, a word offset */
+    BACK_X = 0xFFFFFC1Au,      /* word: the background's X scroll */
+    BACK_Y = 0xFFFFFC1Eu,      /* word: the background's Y scroll */
+    CAMERA_X = 0xFFFFFC22u,    /* word */
+    CAMERA_Y = 0xFFFFFC26u,    /* word */
+    DRAW_X = 0xFFFFFC46u,      /* word: the X the drawing uses */
+    DRAW_Y = 0xFFFFFC48u,      /* word: the Y the drawing uses */
+    BACK_COMMAND = 0xFFFFFC78u, /* long: VDP write command of the background plane's first cell */
+    LAST_COLUMN = 0xFFFFFC80u, /* word: the background X last drawn */
+    LAST_ROW = 0xFFFFFC82u,    /* word: the background Y last drawn */
+    ROW_BELOW = 0xF0u,         /* D4.W: the row $F0 pixels down */
+};
+
+static inline uint32_t sx16(uint16_t v) { return (uint32_t)(int32_t)(int16_t)v; }
+
+/* `at` + the signed word there (ADDA.W (A0),A0). */
+static uint32_t follow(uint32_t at) { return at + sx16(sor2_be16(sor2_data(at, 2u))); }
+
+/*
+ * The tail at $0037FC (the handlers $003218 and $00323A branch to it):
+ * with the stage's background map list ($003DF6 + $FC42 + the word
+ * there),
+ *  - when the background X $FC1A is not the last column drawn ($FC80):
+ *    it becomes it, $FC46/$FC48 = X/Y and $003BE0 draws a column with
+ *    the command at $FC78;
+ *  - when the background Y $FC1E is not the last row drawn ($FC82): the
+ *    row is $F0 pixels down (0 when Y is below the last, unsigned), Y
+ *    becomes the last, $FC48/$FC46 = Y/X and $003CCA draws it.
+ */
+static void draw_tail(void) {
+    const uint32_t maps = follow(TAIL_LISTS + sx16(sor2_r16(STAGE)));
+    const uint16_t x = sor2_r16(BACK_X);
+    if (x != sor2_r16(LAST_COLUMN)) {
+        sor2_w16(LAST_COLUMN, x);
+        sor2_w16(DRAW_X, x);
+        sor2_w16(DRAW_Y, sor2_r16(BACK_Y));
+        sor2_draw_column(maps, sor2_r32(BACK_COMMAND));
+    }
+    const uint16_t y = sor2_r16(BACK_Y);
+    const uint16_t last = sor2_r16(LAST_ROW);
+    if (y == last) return;
+    sor2_w16(LAST_ROW, y);
+    sor2_w16(DRAW_Y, y);
+    sor2_w16(DRAW_X, sor2_r16(BACK_X));
+    sor2_draw_row(maps, y < last ? 0u : ROW_BELOW, sor2_r32(BACK_COMMAND));
+}
+
+/*
+ * @routine $003162
+ *
+ * The background's scroll for the section: the handler at $003178 +
+ * stage $FC42 (+ the word there) + section $FC44 (+ the word there).
+ * The ones a Stage 1 route runs:
+ *  - $003218 (sections 0, 2): background Y = camera Y, X = twice the
+ *    camera X; then the tail $0037FC;
+ *  - $00322C (sections 4, 6): background Y and X = the camera's;
+ *  - $00323A (sections 8, $0A): Y = camera Y, X = camera X plus camera
+ *    X >> 2 (arithmetic); then the tail;
+ *  - $003252 (section $0C): sor2_layer_scroll_half.
+ * Every other handler is outside the slice. Its callers ($005E1E,
+ * $0076A4, $008968, $00A566, and $008790, $0087A8, which jump here) read
+ * none of the registers it leaves.
+ */
+void sor2_scroll_background(void) {
+    const uint32_t stage = follow(HANDLERS + sx16(sor2_r16(STAGE)));
+    const uint32_t handler = follow(stage + sx16(sor2_r16(SECTION)));
+    switch (handler) {
+    case 0x003218u:
+        sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
+        sor2_w16(BACK_X, (uint16_t)(sor2_r16(CAMERA_X) * 2u));
+        draw_tail();
+        break;
+    case 0x00322Cu:
+        sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
+        sor2_w16(BACK_X, sor2_r16(CAMERA_X));
+        break;
+    case 0x00323Au: {
+        sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
+        const uint16_t x = sor2_r16(CAMERA_X);
+        sor2_w16(BACK_X, (uint16_t)(x + (uint16_t)((int16_t)x >> 2)));
+        draw_tail();
+        break;
+    }
+    case 0x003252u:
+        sor2_layer_scroll_half();
+        break;
+    default:
+        sor2_outside_slice(handler);
+        break;
+    }
+}

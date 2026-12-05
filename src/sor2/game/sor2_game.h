@@ -748,4 +748,7 @@ void sor2_electra_walk(uint32_t self);
 void sor2_enemy_pass_start(uint8_t d3);
 void sor2_enemy_pass(uint8_t d3);
 
+/* $003162: the background's scroll for the section, and what comes into view. */
+void sor2_scroll_background(void);
+
 #endif
