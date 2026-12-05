@@ -508,5 +508,8 @@ void sor2_story_put_char(uint16_t c, uint16_t vram);
 uint16_t sor2_story_text_indent(uint32_t str);
 /* $00D6C8: a player moves by its speed, kept inside the screen and walls. */
 void sor2_player_move_bounded(uint32_t self);
+/* $00B4CC: a player's frame: pause, timer, state handler, score, move
+ * (other: A1, buttons: D7.W, d3: the caller's D3.B). */
+void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
 
 #endif

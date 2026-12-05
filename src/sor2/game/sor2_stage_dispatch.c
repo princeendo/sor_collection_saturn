@@ -1,0 +1,81 @@
+/*
+ * SoR2 native game logic: a player's frame, run through its state's
+ * handler.
+ */
+#include "sor2_game.h"
+
+#define STATE_TABLES 0x00B4C4u /* by kind: a word offset to its 30 state slots */
+#define OBJ_STATE 0x00u
+#define OBJ_KIND 0x0Cu
+#define OBJ_TIMER 0x50u
+#define OBJ_LIVES 0x82u
+
+/*
+ * The handler of `self`'s state (+$00 & $FE; 0 runs nothing) for its kind
+ * (+$0C & $FE): the word-offset tables at $B4C4 (kinds 0-6: $ACC0, $ACFC,
+ * $AD38, $AD74), slot state / 2 - 1. Each handler is given what it reads
+ * of the dispatcher's registers: A1 `other`, D7 `buttons`, D3.B `d3`.
+ * A handler that no Stage 1 route runs stops at sor2_outside_slice.
+ */
+static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
+    const uint16_t state = (uint16_t)(sor2_r16(self + OBJ_STATE) & 0xFEu);
+    if (state == 0u) return;
+    uint32_t table = STATE_TABLES + (uint32_t)(int32_t)(int16_t)(uint16_t)(sor2_r16(self + OBJ_KIND) & 0xFEu);
+    table += (uint32_t)(int32_t)(int16_t)sor2_be16(sor2_data(table, 2u));
+    const uint32_t slot = table + state - 2u;
+    const uint32_t handler = slot + (uint32_t)(int32_t)(int16_t)sor2_be16(sor2_data(slot, 2u));
+    switch (handler) {
+    case 0x00AE96u: sor2_attack_state(self, d3); break;
+    case 0x00AEF4u: sor2_moving_attack_state(self, d3); break;
+    case 0x00AFF8u: sor2_jump_attack_state(self, d3); break;
+    case 0x00B0AAu: sor2_leap_attack_state(self, d3); break;
+    case 0x00B558u: sor2_player_wait_start(self, other, buttons); break;
+    case 0x00B5E0u: sor2_player_select(self, other, buttons); break;
+    case 0x00BC80u: sor2_player_timer_out(self); break;
+    case 0x00BD06u: sor2_player_walk(self, buttons); break;
+    case 0x00C0F2u: sor2_jump_state(self, d3, buttons); break;
+    case 0x00C25Eu: sor2_hit_reel_state(self, buttons); break;
+    case 0x00C2B6u: sor2_player_knocked_down(self, buttons); break;
+    case 0x00C468u: sor2_combo_attack_state(self, d3); break;
+    case 0x00C58Eu: sor2_knee_state(self, d3); break;
+    case 0x00C5E6u: sor2_hold_blow_state(self, d3); break;
+    case 0x00C61Eu: sor2_wait_to_enter(self); break;
+    case 0x00C77Cu: sor2_held_facing_state(self, buttons); break;
+    case 0x00C86Cu: sor2_held_behind_state(self, buttons); break;
+    case 0x00C900u: sor2_leap_kind4(self); break;
+    case 0x00C9B4u: sor2_leap_kind2(self); break;
+    case 0x00CA26u: sor2_hold_front_state(self, buttons); break;
+    case 0x00CC48u: sor2_hold_behind_state(self, buttons); break;
+    case 0x00D132u: sor2_follow_throw_by_anim(self); break;
+    case 0x00D356u: sor2_follow_throw(self); break;
+    /* Outside the Stage 1 slice: $00AF6E $00B148 $00B18A $00B1E2 $00B256
+     * $00B2B4 $00B30C $00B3A6 $00B522 $00B742 $00B83E $00BB62 $00BBA0
+     * $00C656 $00C750 $00C97C $00CDB2 $00CF68, and any other address. */
+    default: sor2_outside_slice(handler); break;
+    }
+}
+
+/*
+ * @routine $00B4CC
+ *
+ * A player's frame: `self` (A2), the other player `other` (A1), its
+ * buttons `buttons` (D7.W; its Stage 1 callers $007676 and $00768A load
+ * FC6E for $FFEF00 and FC70 for $FFF000) and the caller's D3.B `d3`,
+ * which the attack handlers pass on. With FCC9 set the buttons are
+ * ignored. With lives left (+$82 not negative) and start (bit 7), FC3F is
+ * set and sound 0 requested (pause). The timer +$50 counts down to 0.
+ * Then the state's handler, the score ($001B3C), and the move ($00D6C8,
+ * the original's tail). Its callers read no register or flag it leaves.
+ */
+void sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
+    if (sor2_r8(0xFFFFFCC9u) != 0u) buttons = 0u;
+    if ((sor2_r16(self + OBJ_LIVES) & 0x8000u) == 0u && (buttons & 0x80u) != 0u) {
+        sor2_w8(0xFFFFFC3Fu, 0xFFu);
+        sor2_sound_request(0u);
+    }
+    const uint16_t timer = sor2_r16(self + OBJ_TIMER);
+    if (timer != 0u) sor2_w16(self + OBJ_TIMER, (uint16_t)(timer - 1u));
+    run_state(self, other, buttons, d3);
+    sor2_draw_score(self);
+    sor2_player_move_bounded(self);
+}

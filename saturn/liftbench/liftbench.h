@@ -146,6 +146,9 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x001DAEu: sor2_enemy_bars(); return true;
     case 0x0077D4u: *result = sor2_life_step(a[2], (uint8_t)d3); return true;
     case 0x010C28u: sor2_item_on_ground(a[2]); return true;
+    case 0x00B4CCu: /* D7: its Stage 1 callers load FC6E for $FFEF00, FC70 for $FFF000 */
+        sor2_player_tick(a[2], a[1], sor2_r16(a[2] == 0xFFFFEF00u ? 0xFFFFFC6Eu : 0xFFFFFC70u), (uint8_t)d3);
+        return true;
     default: return false;
     }
 }
