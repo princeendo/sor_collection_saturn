@@ -816,6 +816,13 @@ static unsigned census_sat_x0(const md_vdp_t *vdp) {
     return count;
 }
 
+/* --pad-log: "frame mclk" for each frame's first pad data port read. */
+static FILE *s_pad_log;
+
+static void pad_log_write(uint64_t frame, int32_t mclk) {
+    fprintf(s_pad_log, "%llu %ld\n", (unsigned long long)frame, (long)mclk);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -868,6 +875,7 @@ main(int argc, char **argv)
     static uint16_t inject_list[0x10000];
     unsigned inject_list_n = 0u;
     const char *bus_log_path = NULL;
+    const char *pad_log_path = NULL;
     /*
      * --no-refresh (EXP-0049): exact timing without the bus refresh delays.
      * A native routine charges each refresh at its deadline, not at the
@@ -940,6 +948,12 @@ main(int argc, char **argv)
             no_refresh = true;
             argc -= 1;
             argv += 1;
+            continue;
+        }
+        if (argc > 2 && strcmp(argv[1], "--pad-log") == 0) {
+            pad_log_path = argv[2];
+            argc -= 2;
+            argv += 2;
             continue;
         }
         if (argc > 2 && strcmp(argv[1], "--bus-log") == 0) {
@@ -1116,7 +1130,7 @@ main(int argc, char **argv)
     if (argc < 4 || (argc == 4 && script_path == NULL) ||
         (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
+            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pad-log FILE] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1297,6 +1311,14 @@ main(int argc, char **argv)
         mdrt_trace_native = romap_native;
     }
 #endif
+    if (pad_log_path != NULL) {
+        s_pad_log = fopen(pad_log_path, "w");
+        if (s_pad_log == NULL) {
+            perror(pad_log_path);
+            return EXIT_FAILURE;
+        }
+        g_md_pad_read_hook = pad_log_write;
+    }
     if (bus_log_path != NULL) {
         g_bus_fp = fopen(bus_log_path, "w");
         if (g_bus_fp == NULL) {
@@ -1856,6 +1878,10 @@ port_check_done:
     }
     if (g_bus_fp != NULL && fclose(g_bus_fp) != 0) {
         perror(bus_log_path);
+        ok = false;
+    }
+    if (s_pad_log != NULL && fclose(s_pad_log) != 0) {
+        perror(pad_log_path);
         ok = false;
     }
 #ifdef MDRT_TRACE_HOOK

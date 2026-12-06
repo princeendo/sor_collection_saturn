@@ -1,5 +1,21 @@
 # Research Log
 
+## 2026-12-06 — M2.2b: the timeline's Genesis side measured
+
+**Confirmed, Host.**
+
+- `run_mdrt --pad-log` logs when the reference first reads a pad port each
+  frame.
+- On the 2P route *SoR2* reads its pads about one line into VBlank, 0.9962
+  frames before the next VBlank, in all 13,854 Stage 1 play frames (D-114).
+- The Saturn's 1.0760 frames is 0.0798 more.
+- `timeline_clause` now needs that measurement (`2p.pads`, added to the
+  gate driver's route replay), allows under 0.5 frame added, and checks
+  pad freshness (2,048 of 2,048). Its failure cases (a frame later, one
+  stale pad step) are rejected, and it passes on the fixed route.
+
+[Record](research/m2.2b-sor2-slice.md#the-timelines-genesis-side-measured-2026-12-06-confirmed-host).
+
 ## 2026-12-06 — M2.2b: 60 fps clause checks lost ticks, starves and late-frame busy
 
 **Confirmed, Saturn emulator.** `fps_clause` now also requires:

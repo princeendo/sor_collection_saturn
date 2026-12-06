@@ -191,4 +191,9 @@ static inline bool md_system_set_busreq_quick(md_system_t *sys, bool held, int32
 /* Emit the DAC writes due before the end of the last completed frame. */
 size_t md_system_dac_drain(md_system_t *sys, md_dac_write_t *out, size_t cap);
 
+/* When set (run_mdrt --pad-log), called on the first pad data port read
+ * ($A10003 or $A10005) of each frame with the frame and the master clocks
+ * since that frame's line 224 (the VBlank start). */
+extern void (*g_md_pad_read_hook)(uint64_t frame, int32_t mclk);
+
 #endif /* MDRT_MD_BUS_H */

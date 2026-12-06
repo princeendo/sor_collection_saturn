@@ -30,7 +30,8 @@
 #    SOR2_ROUTE_TICKS=16000 SOR2_HOLD_LIFE=1): its summary.txt gives the 60
 #    fps and frame-timeline clauses. PICTURES, when set, is a
 #    tools/saturn/sor2_stage1_pictures.sh OUT_DIR: the Stage 1 picture
-#    clause.
+#    clause. The route replay also logs when the reference reads its pads
+#    (2p.pads, run_mdrt --pad-log): the timeline clause's Genesis side.
 #
 # Usage: tools/decomp/sor2_m22b.sh OUT_DIR
 #   ROM        default local/inputs/streets-of-rage-2-usa.md
@@ -71,7 +72,7 @@ clang -std=c11 -Wall -Wextra -Werror -O2 tools/decomp/pc_targets.c -o "$out/pc_t
 rm -rf "$out/run-2p"
 "$out/run_mdrt_ref" --no-ppm --hold-life --lag-free --timing exact \
     --pc-first "$out/2p.first" --frame-extra "$out/2p.ctx" FC02,FC03,FC42,FC43,FC44,FC45 \
-    --script "$route" ntsc-u "$rom" "$out/run-2p" > "$out/2p.out"
+    --pad-log "$out/2p.pads" --script "$route" ntsc-u "$rom" "$out/run-2p" > "$out/2p.out"
 rm -rf "$out/run-2p"
 rm -rf "$out/run-join"
 "$out/run_mdrt_ref" --no-ppm --lag-free --timing exact \

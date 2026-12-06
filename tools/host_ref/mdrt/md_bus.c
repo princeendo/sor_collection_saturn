@@ -278,7 +278,14 @@ static uint16_t md_bus_dma_read16(void *ctx, uint32_t addr) {
     return 0u;
 }
 
+void (*g_md_pad_read_hook)(uint64_t frame, int32_t mclk) = NULL;
+static uint64_t s_pad_read_frame = UINT64_MAX;
+
 static uint8_t md_io_read_port(const md_system_t *sys, uint8_t port) {
+    if (g_md_pad_read_hook != NULL && port < 2u && sys->frame_count != s_pad_read_frame) {
+        s_pad_read_frame = sys->frame_count;
+        g_md_pad_read_hook(sys->frame_count, md_frame_mclk(sys));
+    }
     uint8_t ctrl = sys->io_ctrl[port];
     uint8_t out = sys->io_data[port];
     uint8_t in_bits = 0x7Fu;

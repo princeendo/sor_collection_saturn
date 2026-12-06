@@ -188,6 +188,7 @@ late commits 4  listed: [1, 2, 1633, 8992]
 VDP1 lists dropped (the last plot had not ended by V(n)): 0  listed: []
 stream: playing 1 wraps 0 rejoins 0 starves 0 late 0 min_lead 454
 lost ticks (no logic: the last handler's long display-on stage DMA, D-107): 2  frames: [665, 1766]
+pads: new SMPC results at 2048 of 2048 pad steps
   sample to V(n+1) (plane latch), ticks: mean 3773.7 p50 3773.7  = 1.08 frames
 VDP1: first plot end seen for 2048 of 2048 frames
   ended before V(n+1) in 2048 frames; least slack 32 lines (427 ticks)
@@ -213,7 +214,7 @@ def test_fps_clause_counts_late_commits_in_stage1_play(tmp_path: Path) -> None:
     (tmp_path / "heavy.csv").write_text(HEAVY)
     run = sor2_m22b.read_route_run(tmp_path / "summary.txt")
     assert run["late_listed"] == [1, 2, 1633, 8992] and run["lost"] == [665, 1766]
-    assert run["latency_frames"] == 1.08 and run["plots_seen"] == run["plots_before"] == 2048
+    assert run["latency_frames"] == 1.076 and run["plots_seen"] == run["plots_before"] == 2048
     assert run["heavy_busy"] == {8992: 5330, 9001: 2700}
     play = (1635, 15490)
     assert sor2_m22b.fps_clause(None, play)["pass"] is None
@@ -261,15 +262,38 @@ def test_read_native_lost(tmp_path: Path) -> None:
     assert sor2_m22b.read_native_lost(report) is None
 
 
+GENESIS = {"frames": [13443, 15490], "samples": 2048, "missing": 0, "mean": 0.9962, "min": 0.996, "max": 0.9962}
+
+
 def test_timeline_clause_wants_the_sample_shown_at_the_next_vblank(tmp_path: Path) -> None:
     (tmp_path / "summary.txt").write_text(SUMMARY)
     run = sor2_m22b.read_route_run(tmp_path / "summary.txt")
+    assert run["pads_fresh"] == run["pad_steps"] == 2048
     assert sor2_m22b.timeline_clause(None)["pass"] is None
-    ok = sor2_m22b.timeline_clause(run)
-    assert ok["pass"] is True and ok["failure_case_rejected"] is True
-    assert sor2_m22b.timeline_clause({**run, "latency_frames": 1.81})["pass"] is False
-    assert sor2_m22b.timeline_clause({**run, "plots_before": 2047})["pass"] is False
+    ok = sor2_m22b.timeline_clause(run, GENESIS)
+    assert ok["pass"] is True and ok["failure_case_rejected"] is True and ok["added_frames"] == 0.0798
+    assert ok["failure_cases"] == {"sample_a_frame_later": True, "one_pad_step_stale": True}
 
+    def why(r: dict, genesis: dict | None = GENESIS) -> str:
+        out = sor2_m22b.timeline_clause(r, genesis)
+        assert out["pass"] is False
+        return out["why"]
+
+    assert "at most 1.5" in why({**run, "latency_frames": 1.81})
+    assert "no Genesis pad sample timing" in why(run, None)
+    assert "against the Genesis's 0.4" in why(run, {**GENESIS, "mean": 0.4})
+    assert "new SMPC results at 2047 of 2048" in why({**run, "pads_fresh": 2047})
+    assert "VDP1 plots before V(n+1) 2047" in why({**run, "plots_before": 2047})
+
+
+def test_genesis_latency_reads_the_pad_log(tmp_path: Path) -> None:
+    pads = tmp_path / "2p.pads"
+    pads.write_text("9 100\n10 3420\n11 0\n13 6840\n")
+    g = sor2_m22b.genesis_latency(pads, (10, 14))
+    assert g == {"frames": [10, 13], "samples": 3, "missing": 1,
+                 "mean": round(1 - 10260 / 3 / 896040, 4), "min": round(1 - 6840 / 896040, 4), "max": 1.0}
+    assert sor2_m22b.genesis_latency(None, (10, 14)) is None
+    assert sor2_m22b.genesis_latency(pads, (20, 30)) is None
 
 def _write_pair(out: Path, tick: int, stale: tuple[int, int] | None = None) -> None:
     """A host picture (320x224, Genesis levels) and the Saturn capture of the

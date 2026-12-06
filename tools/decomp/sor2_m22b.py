@@ -570,6 +570,11 @@ ROUTE_PROBE_VERSION = 6
 # Rule 3: frame n's pad sample is shown at V(n+1). A sample shown a frame
 # later (V(n+2)) is 1.5 frames or more from it to the plane latch.
 TIMELINE_MAX_FRAMES = 1.5
+# Against the Genesis reference: no added frame, so the Saturn's sample to
+# V(n+1) stays under half a frame more than the Genesis's.
+TIMELINE_MAX_ADDED_FRAMES = 0.5
+# Genesis NTSC frame: 262 lines of 3,420 master clocks.
+MD_FRAME_MCLK = 262 * 3420
 
 
 def read_display(path: Path) -> dict[int, bool]:
@@ -614,6 +619,26 @@ def read_native_lost(report: Path | None) -> list[int] | None:
     return [int(x) for x in m.group(1).split()] if m else None
 
 
+def genesis_latency(pads: Path | None, window: tuple[int, int]) -> dict | None:
+    """The Genesis reference's pad sample to V(n+1), in frames, over frames
+    [first, end): from run_mdrt --pad-log (the first pad data port read of
+    each frame, master clocks after its VBlank start) to the next VBlank
+    start, where the VBlank handler sends the logic's VDP state out (the
+    reference's lag ticks, which the 60 fps clause matches, aside)."""
+    if pads is None or not pads.is_file():
+        return None
+    at: dict[int, int] = {}
+    for line in pads.read_text().splitlines():
+        f = line.split()
+        at[int(f[0])] = int(f[1])
+    first, end = window
+    lat = [1.0 - at[f] / MD_FRAME_MCLK for f in range(first, end) if f in at]
+    if not lat:
+        return None
+    return {"frames": [first, end - 1], "samples": len(lat), "missing": (end - first) - len(lat),
+            "mean": round(sum(lat) / len(lat), 4), "min": round(min(lat), 4), "max": round(max(lat), 4)}
+
+
 def read_route_run(summary: Path) -> dict:
     """The figures of a Saturn route run (tools/saturn/sor2_slice_run.sh's
     summary.txt, from tools/saturn/sor2_slice_probe.py summary, and the
@@ -636,7 +661,11 @@ def read_route_run(summary: Path) -> dict:
         "v1_dropped": one(r"^VDP1 lists dropped[^:]*\): (\d+)"),
         "starves": one(r"^stream: .*\bstarves (\d+)"),
         "lost": listed(r"^lost ticks .*frames: \[([^\]]*)\]"),
-        "latency_frames": one(r"plane latch\), ticks: .*= ([0-9.]+) frames", float),
+        # The mean in FRT ticks, not the summary's two-decimal frames.
+        "latency_frames": (lambda t: None if t is None else round(t / FRAME_TICKS, 4))(
+            one(r"plane latch\), ticks: mean ([0-9.]+)", float)),
+        "pads_fresh": one(r"^pads: new SMPC results at (\d+) of"),
+        "pad_steps": one(r"^pads: new SMPC results at \d+ of (\d+) pad steps"),
         "plots_seen": one(r"^VDP1: first plot end seen for (\d+) of"),
         "plots_before": one(r"ended before V\(n\+1\) in (\d+) frames"),
         "heavy_busy": read_heavy_busy(summary.with_name("heavy.csv")),
@@ -722,23 +751,44 @@ def fps_clause(run: Mapping | None, play: tuple[int, int],
     return out
 
 
-def timeline_clause(run: Mapping | None) -> dict:
-    """Rule 3's timeline measured against the Genesis reference (about 1.0
-    frame from the pad sample to the plane latch): the Saturn shows frame
-    n's sample at V(n+1), and every VDP1 plot in the frame log ends before
-    V(n+1). Failure case: a sample shown a frame later is rejected."""
+def timeline_clause(run: Mapping | None, genesis: Mapping | None = None) -> dict:
+    """Rule 3's timeline measured against the Genesis reference: the Saturn
+    shows frame n's sample at V(n+1), every pad step had new SMPC results,
+    every VDP1 plot in the frame log ends before V(n+1), and the Saturn's
+    sample to V(n+1) is under TIMELINE_MAX_ADDED_FRAMES more than the
+    Genesis's (``genesis_latency`` over the same frames). Failure cases,
+    each rejected: a sample shown a frame later; one pad step without new
+    results."""
     if run is None:
         return {"pass": None, "why": "no Saturn route run (ROUTE_RUN)"}
-    lat = run["latency_frames"]
 
-    def ok(latency: float | None) -> bool:
-        return (latency is not None and latency < TIMELINE_MAX_FRAMES and run["plots_seen"] is not None
-                and run["plots_seen"] > 0 and run["plots_before"] == run["plots_seen"])
+    def judge(latency: float | None, fresh: int | None) -> list[str]:
+        whys = []
+        if latency is None or latency >= TIMELINE_MAX_FRAMES:
+            whys.append(f"sample to V(n+1) {latency} frames, at most {TIMELINE_MAX_FRAMES}")
+        if genesis is None:
+            whys.append("no Genesis pad sample timing (run_mdrt --pad-log)")
+        elif latency is not None and latency - genesis["mean"] >= TIMELINE_MAX_ADDED_FRAMES:
+            whys.append(f"sample to V(n+1) {latency} frames against the Genesis's {genesis['mean']}")
+        if fresh is None or run["pad_steps"] is None or fresh != run["pad_steps"]:
+            whys.append(f"new SMPC results at {fresh} of {run['pad_steps']} pad steps")
+        if not (run["plots_seen"] and run["plots_before"] == run["plots_seen"]):
+            whys.append(f"VDP1 plots before V(n+1) {run['plots_before']} of {run['plots_seen']}")
+        return whys
 
-    out = {"sample_to_plane_latch_frames": lat, "genesis_frames": 1.0,
-           "vdp1_plots_seen": run["plots_seen"], "vdp1_plots_before_next_vblank": run["plots_before"],
-           "failure_case_rejected": not ok((lat or 0.0) + 1.0)}
-    out["pass"] = ok(lat) and out["failure_case_rejected"]
+    lat, fresh = run["latency_frames"], run["pads_fresh"]
+    whys = judge(lat, fresh)
+    out: dict = {"sample_to_plane_latch_frames": lat, "genesis": genesis,
+                 "added_frames": None if lat is None or genesis is None else round(lat - genesis["mean"], 4),
+                 "pads_fresh": fresh, "pad_steps": run["pad_steps"],
+                 "vdp1_plots_seen": run["plots_seen"], "vdp1_plots_before_next_vblank": run["plots_before"]}
+    cases = {"sample_a_frame_later": bool(judge((lat or 0.0) + 1.0, fresh)),
+             "one_pad_step_stale": bool(judge(lat, (fresh or 1) - 1))}
+    out["failure_cases"] = cases
+    out["failure_case_rejected"] = all(cases.values())
+    out["pass"] = not whys and out["failure_case_rejected"]
+    if whys:
+        out["why"] = "; ".join(whys)
     return out
 
 
@@ -797,6 +847,11 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
     sc = scope(run_dir)
     play = stage1_play(read_ctx(run_dir / "2p.ctx"), read_display(run_dir / "2p.ctx"))
     run = read_route_run(route_run / "summary.txt") if route_run is not None else None
+    # The Saturn's timeline figures cover its frame ring: the run's last
+    # (plots_seen) frames.
+    genesis = None
+    if run is not None and run["route_ticks"] and run["plots_seen"]:
+        genesis = genesis_latency(run_dir / "2p.pads", (run["route_ticks"] - run["plots_seen"], run["route_ticks"]))
     join = p2_join(work, rom, candidate)
     lifted = lifted_entries()
     routines = json.loads((run_dir / "sor2_manifest.json").read_text())["routines"]
@@ -818,7 +873,7 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
                          "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE})},
         "stage1_2p_60fps_stock_2mib": fps_clause(run, play, reference_lost=read_native_lost(native_report)),
         "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report, inside_entries()),
-        "frame_timeline_measured": timeline_clause(run),
+        "frame_timeline_measured": timeline_clause(run, genesis),
         "stage1_pictures_match": picture_clause(pictures),
         "p2_object_agrees_at_join_tick": {"pass": join["candidate_agrees"],
                                           "check_sound": join["check_sound"],

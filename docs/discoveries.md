@@ -1566,3 +1566,17 @@ cartridge; SoR2 slice at `b4b7656`, join and route images, held states).
   V(n+1).
 
 [Record](../research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).
+
+## D-114 — *SoR2*'s VBlank handler reads the pads one line into VBlank: 0.996 frames from sample to the next VBlank
+
+**Host, `M2.2b`** (`run_mdrt --lag-free --timing exact --hold-life
+--pad-log`, 2P brawl route, cartridge `4a314edb…1369b1`).
+
+- In every Stage 1 play frame (1636–15489, 13,854 frames) the first pad data
+  port read comes 3,374–3,542 master clocks after line 224, about one line.
+- From that read to the next VBlank start, where the handler sends the
+  logic's VDP state out: mean 0.9962 frames (min 0.9960).
+- The Saturn slice samples 20 lines before VBlank-in, so its sample to
+  V(n+1) is 1.0760 frames: 0.0798 frames (about 21 lines) more, not a frame.
+
+[Record](../research/m2.2b-sor2-slice.md#the-timelines-genesis-side-measured-2026-12-06-confirmed-host).
