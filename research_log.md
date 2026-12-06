@@ -10,7 +10,7 @@
   The gate scope's lift queue now holds only the 60 sound driver entries.
 - Host native run on the route without hold-life: 45,300 ticks, through
   game over and the best players screen to the title, 0 differ. Parity:
-  each of the 17 new or changed specs passes alone, 160 mutants rejected (full suite pending).
+  full suite passes (285 specs, 2,012 mutants rejected); **gate tool passes all eight clauses**.
 - Saturn pictures without hold-life at 18000, 42900 and 45000 (continue
   prompt, best players, title): 0 of 71,680 pixels differ each. New gate
   clause `deaths_game_over_to_title`.

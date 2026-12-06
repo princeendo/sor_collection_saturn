@@ -1,5 +1,5 @@
 {
- "command": "tools/decomp/sor2_m22b.sh <final-b4b7656>/gate",
+ "command": "SCOPE_ONLY=1 tools/decomp/sor2_m22b.sh <gate>; parity in shards, merged; sor2_m22b.py gate with --candidate, --route-run, --pictures, --nohold-pictures, --parity, --native-run",
  "scope": {
   "stage1_ticks": [
    1623,
@@ -7,13 +7,13 @@
   ],
   "manifest_entries": 2232,
   "slice": {
-   "entries": 1054,
-   "game_entries": 967,
+   "entries": 1147,
+   "game_entries": 1060,
    "sound_driver_entries": 87,
-   "instructions_in_entries": 15599,
-   "instruction_starts_executed": 11892,
+   "instructions_in_entries": 16454,
+   "instruction_starts_executed": 13069,
    "seed_entries_in_slice": 49,
-   "to_lift_beyond_seeds": 1005
+   "to_lift_beyond_seeds": 1098
   },
   "stage1_work": {
    "ticks": 13867,
@@ -29,383 +29,51 @@
    },
    "seed_share": 0.7283,
    "sound_driver_share": 0.1565,
-   "hot_99": [
-    {
-     "entry": "$020D0E",
-     "per_tick": 1998.1,
-     "seed": true
-    },
-    {
-     "entry": "$021F6A",
-     "per_tick": 633.0,
-     "seed": true
-    },
-    {
-     "entry": "$040E46",
-     "per_tick": 568.0,
-     "seed": false
-    },
-    {
-     "entry": "$020BDC",
-     "per_tick": 357.1,
-     "seed": true
-    },
-    {
-     "entry": "$00EDDC",
-     "per_tick": 315.0,
-     "seed": true
-    },
-    {
-     "entry": "$020DF4",
-     "per_tick": 291.4,
-     "seed": true
-    },
-    {
-     "entry": "$004B10",
-     "per_tick": 178.8,
-     "seed": false
-    },
-    {
-     "entry": "$00B4CC",
-     "per_tick": 151.9,
-     "seed": true
-    },
-    {
-     "entry": "$042030",
-     "per_tick": 139.2,
-     "seed": false
-    },
-    {
-     "entry": "$0053EA",
-     "per_tick": 132.3,
-     "seed": true
-    },
-    {
-     "entry": "$021E98",
-     "per_tick": 123.0,
-     "seed": true
-    },
-    {
-     "entry": "$00DD76",
-     "per_tick": 104.4,
-     "seed": false
-    },
-    {
-     "entry": "$00049A",
-     "per_tick": 100.8,
-     "seed": false
-    },
-    {
-     "entry": "$010AF0",
-     "per_tick": 88.3,
-     "seed": true
-    },
-    {
-     "entry": "$0422F8",
-     "per_tick": 81.4,
-     "seed": false
-    },
-    {
-     "entry": "$0052B4",
-     "per_tick": 80.6,
-     "seed": true
-    },
-    {
-     "entry": "$003BE0",
-     "per_tick": 75.5,
-     "seed": true
-    },
-    {
-     "entry": "$041A9A",
-     "per_tick": 73.9,
-     "seed": false
-    },
-    {
-     "entry": "$010F0C",
-     "per_tick": 72.1,
-     "seed": true
-    },
-    {
-     "entry": "$021DD8",
-     "per_tick": 67.0,
-     "seed": true
-    },
-    {
-     "entry": "$0007C8",
-     "per_tick": 58.8,
-     "seed": false
-    },
-    {
-     "entry": "$0030C0",
-     "per_tick": 58.2,
-     "seed": true
-    },
-    {
-     "entry": "$004CBE",
-     "per_tick": 53.6,
-     "seed": false
-    },
-    {
-     "entry": "$007B20",
-     "per_tick": 53.1,
-     "seed": true
-    },
-    {
-     "entry": "$040000",
-     "per_tick": 48.9,
-     "seed": false
-    },
-    {
-     "entry": "$0019CC",
-     "per_tick": 48.0,
-     "seed": false
-    },
-    {
-     "entry": "$00F234",
-     "per_tick": 47.7,
-     "seed": true
-    },
-    {
-     "entry": "$040E08",
-     "per_tick": 46.9,
-     "seed": false
-    },
-    {
-     "entry": "$00F342",
-     "per_tick": 45.1,
-     "seed": true
-    },
-    {
-     "entry": "$001DAE",
-     "per_tick": 43.2,
-     "seed": true
-    },
-    {
-     "entry": "$00E508",
-     "per_tick": 41.5,
-     "seed": true
-    },
-    {
-     "entry": "$0422C4",
-     "per_tick": 40.5,
-     "seed": false
-    },
-    {
-     "entry": "$007620",
-     "per_tick": 37.0,
-     "seed": false
-    },
-    {
-     "entry": "$00385C",
-     "per_tick": 36.9,
-     "seed": true
-    },
-    {
-     "entry": "$00BD06",
-     "per_tick": 35.9,
-     "seed": true
-    },
-    {
-     "entry": "$00EFA0",
-     "per_tick": 35.2,
-     "seed": true
-    },
-    {
-     "entry": "$001CC4",
-     "per_tick": 34.5,
-     "seed": false
-    },
-    {
-     "entry": "$00093E",
-     "per_tick": 33.8,
-     "seed": false
-    },
-    {
-     "entry": "$00DF6E",
-     "per_tick": 29.7,
-     "seed": true
-    },
-    {
-     "entry": "$003162",
-     "per_tick": 26.1,
-     "seed": true
-    },
-    {
-     "entry": "$00191C",
-     "per_tick": 26.0,
-     "seed": true
-    },
-    {
-     "entry": "$01101A",
-     "per_tick": 25.5,
-     "seed": true
-    },
-    {
-     "entry": "$013DAA",
-     "per_tick": 24.8,
-     "seed": true
-    },
-    {
-     "entry": "$04262E",
-     "per_tick": 24.0,
-     "seed": false
-    },
-    {
-     "entry": "$040004",
-     "per_tick": 23.0,
-     "seed": false
-    },
-    {
-     "entry": "$00552C",
-     "per_tick": 18.2,
-     "seed": true
-    },
-    {
-     "entry": "$004100",
-     "per_tick": 16.9,
-     "seed": false
-    },
-    {
-     "entry": "$00DE6A",
-     "per_tick": 16.2,
-     "seed": true
-    },
-    {
-     "entry": "$001A18",
-     "per_tick": 14.8,
-     "seed": false
-    },
-    {
-     "entry": "$00541A",
-     "per_tick": 14.2,
-     "seed": true
-    },
-    {
-     "entry": "$0077D4",
-     "per_tick": 13.0,
-     "seed": true
-    },
-    {
-     "entry": "$041646",
-     "per_tick": 11.0,
-     "seed": false
-    },
-    {
-     "entry": "$010C28",
-     "per_tick": 9.5,
-     "seed": false
-    },
-    {
-     "entry": "$001B3C",
-     "per_tick": 8.5,
-     "seed": true
-    },
-    {
-     "entry": "$000208",
-     "per_tick": 8.1,
-     "seed": false
-    },
-    {
-     "entry": "$00F486",
-     "per_tick": 6.7,
-     "seed": false
-    },
-    {
-     "entry": "$0165B2",
-     "per_tick": 6.3,
-     "seed": true
-    },
-    {
-     "entry": "$00E7E0",
-     "per_tick": 6.3,
-     "seed": false
-    },
-    {
-     "entry": "$0019AE",
-     "per_tick": 6.0,
-     "seed": true
-    },
-    {
-     "entry": "$008188",
-     "per_tick": 6.0,
-     "seed": true
-    },
-    {
-     "entry": "$00E21A",
-     "per_tick": 5.9,
-     "seed": true
-    },
-    {
-     "entry": "$00ADB0",
-     "per_tick": 5.9,
-     "seed": false
-    },
-    {
-     "entry": "$00E964",
-     "per_tick": 5.8,
-     "seed": false
-    },
-    {
-     "entry": "$00F06A",
-     "per_tick": 5.3,
-     "seed": true
-    },
-    {
-     "entry": "$040DE4",
-     "per_tick": 5.2,
-     "seed": false
-    },
-    {
-     "entry": "$00E63E",
-     "per_tick": 5.0,
-     "seed": false
-    },
-    {
-     "entry": "$00F520",
-     "per_tick": 4.2,
-     "seed": true
-    },
-    {
-     "entry": "$010DB8",
-     "per_tick": 4.2,
-     "seed": false
-    },
-    {
-     "entry": "$041E0C",
-     "per_tick": 4.0,
-     "seed": false
-    },
-    {
-     "entry": "$00E692",
-     "per_tick": 4.0,
-     "seed": false
-    },
-    {
-     "entry": "$004A98",
-     "per_tick": 3.9,
-     "seed": false
-    },
-    {
-     "entry": "$0018D0",
-     "per_tick": 3.8,
-     "seed": false
-    },
-    {
-     "entry": "$00E624",
-     "per_tick": 3.5,
-     "seed": false
-    },
-    {
-     "entry": "$00F5B2",
-     "per_tick": 3.5,
-     "seed": true
-    },
-    {
-     "entry": "$00E610",
-     "per_tick": 3.5,
-     "seed": true
-    }
-   ]
+   "hot_99": {
+    "items": 75,
+    "first": [
+     {
+      "entry": "$020D0E",
+      "per_tick": 1998.1,
+      "seed": true
+     },
+     {
+      "entry": "$021F6A",
+      "per_tick": 633.0,
+      "seed": true
+     },
+     {
+      "entry": "$040E46",
+      "per_tick": 568.0,
+      "seed": false
+     },
+     {
+      "entry": "$020BDC",
+      "per_tick": 357.1,
+      "seed": true
+     },
+     {
+      "entry": "$00EDDC",
+      "per_tick": 315.0,
+      "seed": true
+     },
+     {
+      "entry": "$020DF4",
+      "per_tick": 291.4,
+      "seed": true
+     },
+     {
+      "entry": "$004B10",
+      "per_tick": 178.8,
+      "seed": false
+     },
+     {
+      "entry": "$00B4CC",
+      "per_tick": 151.9,
+      "seed": true
+     }
+    ]
+   }
   }
  },
  "p2_join": {
@@ -423,17 +91,18 @@
   ],
   "check_sound": true,
   "failure_case_rejected": true,
-  "candidate": "<final-b4b7656>/join-run/wram.bin",
+  "candidate": "build/m22b/death/sat/join-run/wram.bin",
   "candidate_diff": [],
   "candidate_agrees": true
  },
  "route_run": {
   "probe_version": 6,
   "route_ticks": 15491,
-  "late": 9,
+  "late": 10,
   "late_listed": [
    1,
    2,
+   674,
    902,
    1410,
    1626,
@@ -456,17 +125,38 @@
    13422,
    13425
   ],
-  "latency_frames": 1.08,
+  "latency_frames": 1.076,
+  "pads_fresh": 2048,
+  "pad_steps": 2048,
   "plots_seen": 2048,
-  "plots_before": 2048
+  "plots_before": 2048,
+  "heavy_busy": {
+   "8988": 1652,
+   "8989": 127,
+   "8992": 5542,
+   "8997": 1589,
+   "8998": 116,
+   "9000": 2255,
+   "9001": 120,
+   "11019": 2656,
+   "11020": 188,
+   "13410": 1540,
+   "13411": 126,
+   "13414": 4908,
+   "13421": 1579,
+   "13422": 116,
+   "13424": 2326,
+   "13425": 574,
+   "15222": 3193
+  }
  },
  "clauses": {
   "slice_lifted": {
    "pass": true,
-   "lifted_in_slice": 264,
-   "slice_entries": 264,
-   "inner_entries": 730,
-   "dispatch_targets_kept": 116,
+   "lifted_in_slice": 290,
+   "slice_entries": 290,
+   "inner_entries": 797,
+   "dispatch_targets_kept": 131,
    "sound_driver_entries": 87
   },
   "stage1_2p_60fps_stock_2mib": {
@@ -478,29 +168,51 @@
     8992,
     13414
    ],
+   "lost_ticks": [
+    665,
+    1766,
+    1769,
+    8989,
+    8998,
+    9001,
+    11020,
+    13411,
+    13422,
+    13425
+   ],
    "late_in_play": [
     8992,
     13414
    ],
    "late_not_accepted": [],
+   "accepted_late_busy_pct": {
+    "8992": 158.0,
+    "13414": 139.9
+   },
    "pass": true,
+   "failure_cases": {
+    "one_more_late_frame": true,
+    "accepted_frame_at_busy_bound": true,
+    "one_lost_tick_missing": true
+   },
    "failure_case_rejected": true
   },
   "parity_every_lifted_routine": {
    "pass": true,
-   "lifted_entries": 283,
+   "lifted_entries": 308,
    "report": {
-    "lines": 3528,
-    "mutants_rejected": 1902,
+    "lines": 3768,
+    "mutants_rejected": 2012,
     "mutants_not_rejected": [],
     "last": "parity: PASS",
-    "full_report": "parity.out in the gate output directory (not tracked)"
+    "full_report": "build/m22b/death-evidence/parity-merged.txt.gz: nine sor2_parity.sh shards over the 285 @routine entries, merged (not tracked)"
    },
    "native_run": [
     "route pass: native run pass: 15491 ticks compared (0-15490), 2029658680 bytes, stack floor $FFFED8, 15480 frame waits, 15489 VBlank interrupts (0 with VInt off), 32050 sound driver calls, 1151093 driver device reads, 10 ticks lost by the rule (first 665), 10 reference lag ticks, 0 lost-tick mismatches, 0 ticks differed; enemy handler calls 45397, with another D3.B on the 68000 2238",
     "route lost ticks: 665 1766 1769 8989 8998 9001 11020 13411 13422 13425 ",
     "join pass: native run pass: 3151 ticks compared (0-3150), 412973132 bytes, stack floor $FFFEE0, 3147 frame waits, 3149 VBlank interrupts (0 with VInt off), 6325 sound driver calls, 114351 driver device reads, 3 ticks lost by the rule (first 665), 3 reference lag ticks, 0 lost-tick mismatches, 0 ticks differed; enemy handler calls 4850, with another D3.B on the 68000 0",
     "join lost ticks: 665 1765 1768 ",
+    "nohold pass: native run pass: 45300 ticks compared (0-45299), 5934907432 bytes, stack floor $FFFED8, 45289 frame waits, 45298 VBlank interrupts (0 with VInt off), 93197 sound driver calls, 3402131 driver device reads, 10 ticks lost by the rule (first 665), 10 reference lag ticks, 0 lost-tick mismatches, 0 ticks differed; enemy handler calls 105956, with another D3.B on the 68000 5874",
     "failure idle rejected: player 2 idle on the native side first differs at tick 2161 (join tick 2161)",
     "failure mutant rejected: $010F0C [s/0x24u, 0x44u, 0x5Eu, 0x06u/0x24u, 0x44u, 0x5Au, 0x06u/] first differs at tick 4688",
     "failure norule rejected: first differs at tick 665; first mismatch at tick 665 (the reference lags a tick the rule does not lose)",
@@ -510,12 +222,71 @@
    ]
   },
   "frame_timeline_measured": {
-   "sample_to_plane_latch_frames": 1.08,
-   "genesis_frames": 1.0,
+   "sample_to_plane_latch_frames": 1.076,
+   "genesis": {
+    "frames": [
+     13443,
+     15490
+    ],
+    "samples": 2048,
+    "missing": 0,
+    "mean": 0.9962,
+    "min": 0.9961,
+    "max": 0.9962
+   },
+   "added_frames": 0.0798,
+   "pads_fresh": 2048,
+   "pad_steps": 2048,
    "vdp1_plots_seen": 2048,
    "vdp1_plots_before_next_vblank": 2048,
+   "failure_cases": {
+    "sample_a_frame_later": true,
+    "one_pad_step_stale": true
+   },
    "failure_case_rejected": true,
    "pass": true
+  },
+  "stage1_pictures_match": {
+   "ticks": [
+    4260,
+    7462,
+    15230
+   ],
+   "mismatched": {
+    "4260": 0,
+    "7462": 0,
+    "15230": 0
+   },
+   "missing": [],
+   "failure_case_rejected": true,
+   "pass": true
+  },
+  "cold_code_not_hot": {
+   "pass": true,
+   "cold_files": 62,
+   "hot_entries": 75,
+   "hot_in_cold_files": []
+  },
+  "deaths_game_over_to_title": {
+   "pass": true,
+   "ticks": 45300,
+   "game_over_tick": 42526,
+   "title_tick": 44701,
+   "native_run": "nohold pass: native run pass: 45300 ticks compared (0-45299), 5934907432 bytes, stack floor $FFFED8, 45289 frame waits, 45298 VBlank interrupts (0 with VInt off), 93197 sound driver calls, 3402131 driver device reads, 10 ticks lost by the rule (first 665), 10 reference lag ticks, 0 lost-tick mismatches, 0 ticks differed; enemy handler calls 105956, with another D3.B on the 68000 5874",
+   "pictures": {
+    "ticks": [
+     18000,
+     42900,
+     45000
+    ],
+    "mismatched": {
+     "18000": 0,
+     "42900": 0,
+     "45000": 0
+    },
+    "missing": [],
+    "failure_case_rejected": true
+   }
   },
   "p2_object_agrees_at_join_tick": {
    "pass": true,
@@ -530,7 +301,7 @@
   "gate_pass_above": "the gate tool's result at b4b7656; the review does not change it",
   "reproduced": {
    "images_byte_identical": true,
-   "join_wram": "415f7141…7bb1",
+   "join_wram": "415f7141\u20267bb1",
    "late_commits": [
     1,
     2,
@@ -578,6 +349,11 @@
   },
   "not_rerun": [
    "host parity suite"
-  ]
+  ],
+  "gaps_after_2026_12_06": {
+   "player_death_halt": "closed: deaths, continue, game over and best players lifted; clause deaths_game_over_to_title",
+   "vdp1_trails": "closed (D-113); clause stage1_pictures_match",
+   "sound_effects": "open: Colin's decision (play them in the slice or move to M2.3)"
+  }
  }
 }
