@@ -22,6 +22,20 @@
 #include "sat_pak.h"
 #include "sor_game_mem.h"
 
+/*
+ * SOR2_COLD_CODE, after a file's includes: the Saturn build compiles the
+ * file's functions for size (-Os). It marks the files that hold none of
+ * the 75 entries doing 99% of Stage 1's work (sor2_m22b.py's hot_set);
+ * the gate's cold_code clause checks that list. High WRAM is the slice's
+ * limit (D-115): the heap keeps 32 KiB (saturn/disc/footprint.x). Hosts
+ * compile as before.
+ */
+#if defined(__sh__) && defined(__GNUC__) && !defined(__clang__)
+#define SOR2_COLD_CODE _Pragma("GCC optimize(\"Os\")")
+#else
+#define SOR2_COLD_CODE
+#endif
+
 /* --- work RAM (big-endian, as the 68000 stores it) --- */
 
 /*
@@ -593,7 +607,7 @@ void sor2_panel_blank(uint32_t self);
 typedef enum {
     SOR2_LIFE_KEPT = 0,
     SOR2_LIFE_USED = 1,      /* $007E9C ran: D6.W = $0780, D7.W = $FFFF */
-    SOR2_LIFE_GAME_OVER = 2, /* $00B988 (outside the slice) */
+    SOR2_LIFE_GAME_OVER = 2, /* $00B988 ran */
 } sor2_life_t;
 sor2_life_t sor2_end_life(uint32_t self);
 /* $0084C0: both players' health topped up at an area's end; true when one entered again. */
@@ -832,5 +846,45 @@ void sor2_mode_menu(void);
 void sor2_main_loop(void);
 /* $000208: the reset code: hardware set-up, work RAM, the sound driver, then the main loop. */
 void sor2_reset(void);
+
+/* $00B988: a player with no lives left: the initials entry, the continue
+ * prompt or out of the game. */
+void sor2_game_over(uint32_t self);
+/* $00BAD4: a player's score into the high-score table at $FFFD30. */
+void sor2_score_insert(uint32_t self);
+/* $00B522: a player out of the game (blinking GAME OVER). */
+void sor2_player_out(uint32_t self);
+/* $00B742: a player's continue prompt. */
+void sor2_player_continue(uint32_t self, uint32_t other, uint16_t buttons);
+/* $00B83E: a player's initials entry. */
+void sor2_player_initials(uint32_t self, uint16_t buttons);
+/* $00BBA0: a player knocked out (falls, bounces, lies down). */
+void sor2_player_knocked_out(uint32_t self);
+/* $00BB62: a player lying knocked out: a life used, or the game over. */
+void sor2_player_down_out(uint32_t self);
+
+/* $00CF68: a player turning round with the object it holds. */
+void sor2_hold_turn_state(uint32_t self, uint16_t buttons);
+
+/* $014C98: enemy kind $0C, state $1C: a dash attack (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind12_dash_state(uint32_t self, uint8_t d3);
+/* $014CF0: enemy kind $0C, state $1E: throwing the item it holds. */
+void sor2_kind12_throw_state(uint32_t self);
+
+/* $004B92: a thrown object against the players (and enemies): the first hit. */
+void sor2_thrown_hit_test(uint32_t self);
+/* $010E7E: an object thrown flat: hits, lands, or falls back off a wall. */
+void sor2_item_thrown_flat(uint32_t self);
+
+/* $0160E4: Electra's shock: the whip's spark chain reaches out and back (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_electra_shock(uint32_t self, uint8_t d3);
+
+/* $015682: Barbon holding an object: the count down, then the throw. */
+void sor2_barbon_hold(uint32_t self);
+/* $0156DC: Barbon's throw: at its end the hold is over. */
+void sor2_barbon_throw(uint32_t self);
+
+/* sor2_main_best_players.c */
+void sor2_best_players_screen(void);
 
 #endif

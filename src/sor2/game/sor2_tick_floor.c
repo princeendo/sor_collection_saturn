@@ -3,6 +3,7 @@
  * object on the ground in some X and Y bands is given an X speed.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     STAGE = 0xFFFFFC42u,    /* word */

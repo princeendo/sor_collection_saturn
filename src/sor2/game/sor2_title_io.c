@@ -2,6 +2,7 @@
  * The I/O ports' set-up at boot (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     IO_CTRL1 = 0xA10009u, /* the control ports of pads 1, 2 and the expansion port */

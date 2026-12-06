@@ -2,6 +2,7 @@
  * A background layer's scroll offset (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     SCROLL_MODE = 0xFFFFFC11u,   /* byte: bits 2-3 pick the layer's base */

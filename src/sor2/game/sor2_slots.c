@@ -2,6 +2,7 @@
  * The $20-byte slots at $FFFA00, chained through +$1F (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     SLOT_BASE = 0xFFFFFA00u, /* slot n (signed byte) at SLOT_BASE + n * $20 */

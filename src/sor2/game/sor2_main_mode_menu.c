@@ -7,6 +7,7 @@
  * #$0700,SR) is left out.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     MODE_FLAGS = 0xFFFFFC02u,  /* byte: bit 7 set once the menu is set up */

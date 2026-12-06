@@ -3,6 +3,7 @@
  * the players' hit test $004CBE.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     PLAYER1 = 0xFFFFEF00u,

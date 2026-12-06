@@ -5,6 +5,7 @@
  * original's order and sizes.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     PAD_PRESSED_1 = 0xFFFFFC09u, /* byte: player 1's newly pressed buttons */

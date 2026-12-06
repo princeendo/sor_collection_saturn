@@ -3,6 +3,7 @@
  * $00DD12 seeds with $7F28 at a stage's start.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     RANDOM_STATE = 0xFFFFFCDAu, /* word */

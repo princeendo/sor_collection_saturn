@@ -6,6 +6,7 @@
  * every register it reads, so the handlers return nothing.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,      /* word */
@@ -26,6 +27,8 @@ enum {
     OBJ_6C = 0x6Cu,         /* word */
     OBJ_VDP_CMD = 0x74u,    /* long: the HUD panel's VDP write command */
     OBJ_HEALTH = 0x80u,     /* word */
+    OBJ_LIVES = 0x82u,      /* word: below 0, out of the game */
+    OBJ_CONTINUES = 0xA4u,  /* word */
     OBJ_HELD_BY = 0x8Au,    /* long: the hitter */
     OBJ_DAMAGE = 0x8Eu,     /* word */
     OBJ_92 = 0x92u,         /* word: the knock-back speed */
@@ -40,6 +43,8 @@ enum {
     TIMER_FRAMES = 0xFFFFFC3Eu, /* byte */
     SHAKE = 0xFFFFFC4Cu,      /* byte */
     PLAYER2 = 0xFFFFF000u,
+    ENTERING = 0xFFFFFC4Du,   /* byte: $FF while a player enters again */
+    KO_SOUNDS = 0x00BC78u,    /* word table by kind: the knock-out cry */
 };
 
 static void set_bit8(uint32_t addr, uint8_t bit) { sor2_w8(addr, (uint8_t)(sor2_r8(addr) | bit)); }
@@ -255,4 +260,77 @@ void sor2_player_knocked_down(uint32_t self, uint16_t buttons) {
     sor2_w32(self + OBJ_SPEED_DEPTH, 0u);
     sor2_w32(self + OBJ_HEIGHT, 0xFFFFFFFFu);
     sor2_w32(self + OBJ_SPEED_Y, 0xFFFE4000u);
+}
+
+/*
+ * @routine $00BBA0
+ *
+ * The player `self` (A2) knocked out (state 6, health gone). While +$4A
+ * is set it counts down and nothing else. Without bit 2 of +$48 (the
+ * first fall): it moves back and falls, returning while the new Y speed
+ * or the height is negative; then the bounce: animation | $16, +$49 bit 3
+ * set, +$6C = $1509, +$92 halved (signed), +$48 bit 2 set, +$44 = 0,
+ * height $FFFFFFFF, Y speed $FFFE4000. With bit 2 (bouncing): while the
+ * height is negative it moves back and falls, returning as above; then
+ * it lies down: +$49 = 0, the count +$3A = $3C, state 8, and the kind's
+ * sound from the word table at $00BC78 by +$0C.
+ */
+void sor2_player_knocked_out(uint32_t self) {
+    const uint8_t wait = sor2_r8(self + OBJ_4A);
+    if (wait != 0u) {
+        sor2_w8(self + OBJ_4A, (uint8_t)(wait - 1u));
+        return;
+    }
+    if ((sor2_r8(self + OBJ_FLAGS_48) & 0x04u) == 0u) {
+        knock_back(self);
+        if (fall(self)) return;
+        set_bit8(self + OBJ_FLAGS_49, 0x08u);
+        sor2_w16(self + OBJ_6C, 0x1509u);
+        sor2_w16(self + OBJ_92, (uint16_t)((int16_t)sor2_r16(self + OBJ_92) >> 1));
+        set_bit8(self + OBJ_FLAGS_48, 0x04u);
+        sor2_w32(self + OBJ_SPEED_DEPTH, 0u);
+        sor2_w32(self + OBJ_HEIGHT, 0xFFFFFFFFu);
+        sor2_w32(self + OBJ_SPEED_Y, 0xFFFE4000u);
+        set_anim(self, 0x16u);
+        return;
+    }
+    if ((int32_t)sor2_r32(self + OBJ_HEIGHT) < 0) {
+        knock_back(self);
+        if (fall(self)) return;
+    }
+    sor2_w8(self + OBJ_FLAGS_49, 0u);
+    sor2_w16(self + OBJ_3A, 0x3Cu);
+    sor2_w16(self + OBJ_STATE, 8u);
+    const uint32_t kind = (uint32_t)(int32_t)(int16_t)sor2_r16(self + OBJ_KIND);
+    sor2_sound_request(sor2_be16(sor2_data(KO_SOUNDS + kind, 2u)));
+}
+
+/*
+ * @routine $00BB62
+ *
+ * The player `self` (A2) lying knocked out (state 8). Nothing in the duel
+ * ($FFFC18 = 2). The count +$3A counts down; until 0, bit 4 of +$1E
+ * follows bit 1 of the count's low byte (it blinks). At 0 a life is used
+ * (+$82 down by 1): with lives left (not below 0) $FFFC4D = $FF and it
+ * enters again ($007E9C); with none, its continues +$A4 down by 1 and the
+ * game over ($00B988). Its callers read no register it leaves.
+ */
+void sor2_player_down_out(uint32_t self) {
+    if (sor2_r16(GAME_MODE) == 2u) return;
+    const uint16_t count = (uint16_t)(sor2_r16(self + OBJ_3A) - 1u);
+    sor2_w16(self + OBJ_3A, count);
+    if (count != 0u) {
+        if ((sor2_r8(self + OBJ_3A + 1u) & 0x02u) != 0u) set_bit8(self + OBJ_1E, 0x10u);
+        else clear_bit8(self + OBJ_1E, 0x10u);
+        return;
+    }
+    const uint16_t lives = (uint16_t)(sor2_r16(self + OBJ_LIVES) - 1u);
+    sor2_w16(self + OBJ_LIVES, lives);
+    if ((int16_t)lives >= 0) {
+        sor2_w8(ENTERING, 0xFFu);
+        sor2_player_enter(self);
+        return;
+    }
+    sor2_w16(self + OBJ_CONTINUES, (uint16_t)(sor2_r16(self + OBJ_CONTINUES) - 1u));
+    sor2_game_over(self);
 }

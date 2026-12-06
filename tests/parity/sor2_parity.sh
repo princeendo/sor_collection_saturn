@@ -6,7 +6,11 @@
 #   1. capture calls on the lag-free reference: 512 spread over Stage 1 of the
 #      two-player route (research/m2.2a-routes/2p-ab-brawl.txt, from tick
 #      1623) and 128 on the mid-game join script
-#      (tests/parity/scripts/sor2_p2_join.txt, from tick 2100);
+#      (tests/parity/scripts/sor2_p2_join.txt, from tick 2100); an entry
+#      whose spec says "@nohold-every N" also 256 on the same route without
+#      --hold-life, cut at tools/decomp/sor2_m22b.py's NOHOLD_TICKS (the
+#      players' deaths, continues, initials and game over, back to the
+#      title);
 #   2. replay each capture on the 68000 interpreter and the lifted C
 #      (tests/parity/sor2_parity.c, clang -fsanitize=address,undefined, and
 #      SOR2_CHECK_ALIGN: an odd word address stops the run), with
@@ -92,6 +96,12 @@ if [ "$replays" = 1 ]; then
         -fno-sanitize-recover=undefined
 fi
 
+# The route without --hold-life, cut where the title gives way to the demo
+# (tools/decomp/sor2_m22b.py's NOHOLD_TICKS, before the demo).
+if [ "$replays" = 1 ]; then
+    "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b nohold-script "$out/nohold.txt"
+fi
+
 capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
     entry=$1 first=$2 every=$3 max=$4 script=$5 file=$6
     shift 6
@@ -111,7 +121,9 @@ capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
 # on the first 128 captures unless it gives its own --max. "@from TICK"
 # starts the route's captures at that tick (default 1623, Stage 1's start;
 # lower for the title, menus and boot); "@join-every N" spaces the join
-# script's captures (default 20; 1 for an entry it calls once).
+# script's captures (default 20; 1 for an entry it calls once);
+# "@nohold-every N" spaces the captures on the route without --hold-life
+# (none without it), from "@nohold-from TICK" (default 1623).
 spec() { # ENTRY KEY
     sed -n "s/^ \* @$2 //p" "tests/parity/sor2/$1.c"
 }
@@ -127,6 +139,10 @@ from_tick() { # @from TICK: route captures start there (title, menus, boot)
 join_every() { # @join-every N: the join script's capture spacing
     n=$(spec "$1" join-every)
     echo "${n:-20}"
+}
+nohold_from() {
+    n=$(spec "$1" nohold-from)
+    echo "${n:-1623}"
 }
 mutants() { spec "$1" mutant; }
 
@@ -158,8 +174,13 @@ for e in $entries; do
         "$caps.route" --hold-life)" >> "$report"
     printf '%s join %s\n' "$e" "$(capture "$e" 2100 "$(join_every "$e")" 128 tests/parity/scripts/sor2_p2_join.txt \
         "$caps.join")" >> "$report"
-    cat "$caps.route" "$caps.join" > "$caps"
-    rm -f "$caps.route" "$caps.join"
+    : > "$caps.nohold"
+    if [ -n "$(spec "$e" nohold-every)" ]; then
+        printf '%s nohold %s\n' "$e" "$(capture "$e" "$(nohold_from "$e")" "$(spec "$e" nohold-every)" 256 \
+            "$out/nohold.txt" "$caps.nohold")" >> "$report"
+    fi
+    cat "$caps.route" "$caps.join" "$caps.nohold" > "$caps"
+    rm -f "$caps.route" "$caps.join" "$caps.nohold"
     allow=
     if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow=--allow-unreplayable; fi
     if grep -q '^ \* @device-reads' "tests/parity/sor2/$e.c"; then allow="$allow --device-reads"; fi

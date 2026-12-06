@@ -12,6 +12,7 @@
  * #$0700,SR) is left out.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     Z80_BUS = 0xA11100u,          /* word $0100: request the bus; byte bit 0 set: not granted yet */

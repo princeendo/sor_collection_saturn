@@ -4,6 +4,7 @@
  * players' scores. One slot of the area dispatcher $0081FA's tables.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_LIVES = 0x82u,             /* word: below 0, out of the game */

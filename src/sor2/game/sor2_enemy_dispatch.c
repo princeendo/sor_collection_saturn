@@ -53,6 +53,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x014664u: sor2_kind12_walk_state(self); break;
     case 0x014A42u: sor2_kind12_enter_state(self); break;
     case 0x014B28u: sor2_kind12_lift_state(self); break;
+    case 0x014C98u: sor2_kind12_dash_state(self, d3); break;
+    case 0x014CF0u: sor2_kind12_throw_state(self); break;
     /* Barbon, kind $0E (table $014DB2) */
     case 0x014E16u: sor2_barbon_start(self); break;
     case 0x015058u: sor2_barbon_fight(self); break;
@@ -61,6 +63,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x015458u: sor2_barbon_wait(self); break;
     case 0x0154A8u: sor2_barbon_break_out(self); break;
     case 0x01562Au: sor2_barbon_dash(self, d3); break;
+    case 0x015682u: sor2_barbon_hold(self); break;
+    case 0x0156DCu: sor2_barbon_throw(self); break;
     case 0x01572Eu: sor2_barbon_reel(self); break;
     case 0x0157CAu: sor2_barbon_guard_slide(self); break;
     case 0x015826u: sor2_barbon_guard(self); break;
@@ -73,6 +77,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x015FA6u: sor2_spark_fly(self); break;
     case 0x015FEEu: sor2_spark_bounce(self); break;
     case 0x01603Eu: sor2_electra_jump(self, d3); break;
+    case 0x0160E4u: sor2_electra_shock(self, d3); break;
     /* Signal, kind $12 (table $016350) */
     case 0x01639Cu: sor2_signal_start(self); break;
     case 0x0165B2u: sor2_kind18_walk_state(self); break;

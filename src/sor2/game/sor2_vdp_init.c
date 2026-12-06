@@ -2,6 +2,7 @@
  * The VDP's registers at a screen change (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     REGISTER_TABLE = 0x00162Cu, /* 15 register writes ($8004 ...) */

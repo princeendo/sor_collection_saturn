@@ -3,6 +3,7 @@
  * CRAM when $FFFC4B is set.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     PALETTE_BUFFER = 0xFFFFEC00u,

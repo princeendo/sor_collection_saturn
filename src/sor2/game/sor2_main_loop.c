@@ -44,13 +44,14 @@ static void mode_handler(uint32_t target) {
     case 0x00574Cu: sor2_logo_screen(); break;
     case 0x005A42u: sor2_title_screen(); break;
     case 0x00670Au: sor2_mode_menu(); break;
+    case 0x006264u: sor2_best_players_screen(); break;
     case 0x00762Cu: sor2_stage_frame(0u); break;
     case 0x0069BEu: sor2_select_screen(); break;
     case 0x022F34u: sor2_intro_frame(); break;
     case 0x0011E4u: sor2_vblank_idle(); break;
     case 0x00093Eu: sor2_vblank_game(); break;
     case 0x023564u: sor2_story_vblank(); break;
-    default: sor2_outside_slice(target); break; /* $5DB4, $F830, $21FD4, $1010E, $6264, slots 22-31 */
+    default: sor2_outside_slice(target); break; /* $5DB4, $F830, $21FD4, $1010E, slots 22-31 */
     }
 }
 

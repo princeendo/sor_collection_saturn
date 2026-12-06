@@ -4,6 +4,7 @@
  * row, or from the row to their table positions.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     LETTERS = 0xFFFFFA60u,      /* thirteen effect objects, $20 bytes each */

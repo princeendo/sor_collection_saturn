@@ -9,11 +9,15 @@
 #    and the game mode and stage per tick, then again over its Stage 1 ticks
 #    for executed instructions per address (tools/decomp/pc_count.c); and
 #    the mid-game join script (tests/parity/scripts/sor2_p2_join.txt) for
-#    the first tick of each instruction, so the slice holds the join; and
-#    both again for their indirect jump targets (tools/decomp/pc_targets.c).
+#    the first tick of each instruction, so the slice holds the join; the
+#    route without --hold-life, cut at the title after its game over
+#    (sor2_m22b.py nohold-script), for the same and its modes, so the slice
+#    holds the deaths, continues, initials and best players screen; and all
+#    three again for their indirect jump targets (tools/decomp/pc_targets.c).
 # 3. tests/parity/sor2_native_run.sh: the host whole-game native run (the
 #    reset, the main loop and every lifted routine against the lag-free
-#    reference, tick by tick, on the route and the join script, with its
+#    reference, tick by tick, on the route, the join script and the route
+#    without the held life, with its
 #    failure cases); then tests/parity/sor2_parity.sh: host parity of every
 #    routine lifted into src/sor2/game/, with its mutants as the failure
 #    case (the reset and the main loop take the native run's result). The
@@ -38,6 +42,8 @@
 #   CANDIDATE  optional work RAM image (see 4)
 #   ROUTE_RUN  optional Saturn route run directory (see 4)
 #   PICTURES   optional Stage 1 picture directory (see 4)
+#   NOHOLD_PICTURES  optional picture directory of the route without the
+#              held life (NOHOLD=1 tools/saturn/sor2_stage1_pictures.sh)
 #
 # Needs the cartridge; writes only under OUT_DIR. Exit status 0 only when
 # the gate passes.
@@ -79,6 +85,14 @@ rm -rf "$out/run-join"
     --pc-first "$out/join.first" --frame-extra "$out/join.ctx" FC02,FC03,FC42,FC43,FC44,FC45 \
     --script tests/parity/scripts/sor2_p2_join.txt ntsc-u "$rom" "$out/run-join" > "$out/join.out"
 rm -rf "$out/run-join"
+# The route without the held life, cut at NOHOLD_TICKS (the deaths, the
+# continues, the initials, the best players screen and the title).
+"$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b nohold-script "$out/nohold.txt"
+rm -rf "$out/run-nohold"
+"$out/run_mdrt_ref" --no-ppm --lag-free --timing exact \
+    --pc-first "$out/nohold.first" --frame-extra "$out/nohold.ctx" FC02,FC03,FC42,FC43,FC44,FC45 \
+    --script "$out/nohold.txt" ntsc-u "$rom" "$out/run-nohold" > "$out/nohold.out"
+rm -rf "$out/run-nohold"
 
 # Stage 1: from the first in-game tick (mode $14) to the tick before Stage 2.
 window=$("$repo_dir/invenv.sh" python -c "
@@ -107,10 +121,15 @@ MDRT_TRACE_FILE=/dev/stdout MDRT_TRACE_FIRST=0 MDRT_TRACE_LAST=1000000 \
     --script tests/parity/scripts/sor2_p2_join.txt ntsc-u "$rom" "$out/run-t" \
     | "$out/pc_targets" "$rom" > "$out/join.targets"
 rm -rf "$out/run-t"
+MDRT_TRACE_FILE=/dev/stdout MDRT_TRACE_FIRST=0 MDRT_TRACE_LAST=1000000 \
+    "$out/run_mdrt_ref" --no-ppm --lag-free --timing exact \
+    --script "$out/nohold.txt" ntsc-u "$rom" "$out/run-t" | "$out/pc_targets" "$rom" > "$out/nohold.targets"
+rm -rf "$out/run-t"
 
 shasum -a 256 "$rom" "$route" tests/parity/scripts/sor2_p2_join.txt \
     tests/parity/scripts/sor2_p2_idle.txt ${CANDIDATE:+"$CANDIDATE"} \
     ${ROUTE_RUN:+"$ROUTE_RUN/summary.txt"} ${PICTURES:+"$PICTURES"/*.ppm} \
+    ${NOHOLD_PICTURES:+"$NOHOLD_PICTURES"/*.ppm} \
     | sed "s#  $repo_dir/#  #" > "$out/inputs.sha256"
 # SCOPE_ONLY=1 stops here: the inputs for `sor2_m22b.py scope` and
 # `queue` are written, no parity and no gate report.
@@ -125,5 +144,5 @@ ROM="$rom" NATIVE_RUN="$out/native/native_run.txt" tests/parity/sor2_parity.sh "
     > "$out/parity.out" 2>&1 || true
 "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b gate "$out" "$out" "$out/m22b.json" \
     --rom "$rom" ${CANDIDATE:+--candidate "$CANDIDATE"} ${ROUTE_RUN:+--route-run "$ROUTE_RUN"} \
-    ${PICTURES:+--pictures "$PICTURES"} --parity "$out/parity/parity.txt" \
+    ${PICTURES:+--pictures "$PICTURES"} ${NOHOLD_PICTURES:+--nohold-pictures "$NOHOLD_PICTURES"} --parity "$out/parity/parity.txt" \
     --native-run "$out/native/native_run.txt" --command "tools/decomp/sor2_m22b.sh $1"

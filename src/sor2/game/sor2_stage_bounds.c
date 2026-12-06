@@ -3,6 +3,7 @@
  * screen and the stage's walls.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 #define BOUNDS_TABLE 0x00D890u /* per stage: a word offset to its sections */
 #define HOLD_GAP_SAME 0x005692u /* hold distance by kind, same facing */

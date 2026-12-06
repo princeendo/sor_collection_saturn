@@ -2,6 +2,7 @@
  * SoR2 native game logic: the bare frame wait the enemy states use.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     QUEUE_COUNT = 0xFFFFFC14u, /* word: sprites queued this frame */

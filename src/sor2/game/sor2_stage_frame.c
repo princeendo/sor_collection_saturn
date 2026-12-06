@@ -20,6 +20,7 @@
  * leaves in D3): see the callees and the spec.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     MODE_FLAGS = 0xFFFFFC02u,  /* byte: bit 7 set once the stage is set up */

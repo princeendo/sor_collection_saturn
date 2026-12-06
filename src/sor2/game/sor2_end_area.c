@@ -6,6 +6,7 @@
  * dispatcher $0081FA's tables.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_HUD_CMD = 0x74u,    /* long: VDP write command of the player's HUD */
@@ -22,7 +23,6 @@ enum {
     OBJECTS_LONGS = 0x2C0u,
     SCRIPT = 0xFFFFFA40u,   /* the stage script's state */
     SOUND_END = 0x0001u,
-    GAME_OVER = 0x00B988u,  /* the game over and continue screen */
 };
 
 /*
@@ -50,8 +50,8 @@ void sor2_panel_blank(uint32_t self) {
  * SOR2_LIFE_KEPT (the original's C clear). Otherwise a life used (+$82
  * down by 1): when lives are left (not below 0), $FFFC4D = $FF and the
  * player enters again ($007E9C), SOR2_LIFE_USED; when none are, its
- * continues +$A4 down by 1 and the game over ($00B988, which no Stage 1
- * route runs: sor2_outside_slice), SOR2_LIFE_GAME_OVER. Both are C set.
+ * continues +$A4 down by 1 and the game over ($00B988),
+ * SOR2_LIFE_GAME_OVER. Both are C set.
  * Its callers read C ($0084CA, $0084EC, $0083A8, $0083CC) or nothing
  * ($008988, $008996); after $007E9C, D6.W is $0780 and D7.W $FFFF (its
  * blank rows), which $008510 passes on to $008812.
@@ -66,7 +66,7 @@ sor2_life_t sor2_end_life(uint32_t self) {
         return SOR2_LIFE_USED;
     }
     sor2_w16(self + OBJ_CONTINUES, (uint16_t)(sor2_r16(self + OBJ_CONTINUES) - 1u));
-    sor2_outside_slice(GAME_OVER);
+    sor2_game_over(self);
     return SOR2_LIFE_GAME_OVER;
 }
 

@@ -2,6 +2,7 @@
  * SoR2 native game logic: an enemy's speed toward its target (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_ANIM = 0x0Eu,      /* word: animation; bit 0 the facing */

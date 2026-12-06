@@ -7,11 +7,15 @@
  * D3.B for it. The dispatchers read no register or flag they leave.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,      /* word */
     OBJ_KIND = 0x0Cu,       /* word: the character, 0-6 in twos */
+    OBJ_SCREEN_X = 0x02u,   /* word: the screen X */
     OBJ_ANIM = 0x0Eu,       /* word; bit 0: the facing */
+    OBJ_FRAME_16 = 0x16u,   /* word: the animation's frame */
+    OBJ_FRAME_18 = 0x18u,   /* word */
     OBJ_FACING = 0x0Fu,     /* bit 0 */
     OBJ_FLAGS_1E = 0x1Eu,   /* bit 0: the animation's last frame was shown */
     OBJ_POS_X = 0x20u,      /* long: X (16.16) */
@@ -23,6 +27,7 @@ enum {
     OBJ_FLAGS_49 = 0x49u,   /* bit 4 held, 5 holding, 7 */
     OBJ_FREEZE = 0x4Au,     /* byte */
     OBJ_4B = 0x4Bu,         /* byte: the buttons' high byte */
+    OBJ_53 = 0x53u,         /* byte; bit 0 */
     OBJ_5A = 0x5Au,         /* long */
     OBJ_HEIGHT = 0x5Eu,     /* word */
     OBJ_72 = 0x72u,         /* word: the knee count, 0-6 in twos */
@@ -37,6 +42,11 @@ enum {
     THROW_SOUNDS = 0x00CDAAu, /* words by kind */
     JUMP_SPEED_Y = 0x00AE86u, /* longs by kind */
     SOUND_KIND6 = 0x022Bu,
+    SOUND_TURN_THROW = 0x022Cu,
+    TOUCH_FIRST = 0xFFFFF700u, /* $004B18's six objects, $80 apart */
+    TOUCH_PAST = 0xFFFFFA00u,
+    HOLD_X_FRONT = 0x00561Au,  /* words by facing + kind: X from the held object */
+    HOLD_X_BEHIND = 0x005692u,
     KIND_20 = 0x20u,
     /* buttons (D7.W) */
     BTN_10 = 0x0010u,
@@ -406,4 +416,107 @@ void sor2_hold_behind_state(uint32_t self, uint16_t buttons) {
     sor2_sound_request(table16(THROW_SOUNDS, kind(self)));
     set_anim(self, 0x32u);
     sor2_w16(self + OBJ_STATE, 0x20u);
+}
+
+/* The held object `enemy` set face to face with self (state $0C,
+ * animation | $0C) or, facing the same way, from behind (state $0E,
+ * animation | $0E); returns the X offset table for it: $00561A face to
+ * face, $005692 from behind. */
+static uint32_t held_pose(uint32_t self, uint32_t enemy) {
+    if (((facing(self) ^ facing(enemy)) & 1u) == 0u) {
+        set_anim(enemy, 0x0Eu);
+        sor2_w16(enemy + OBJ_STATE, 0x0Eu);
+        return HOLD_X_BEHIND;
+    }
+    set_anim(enemy, 0x0Cu);
+    sor2_w16(enemy + OBJ_STATE, 0x0Cu);
+    return HOLD_X_FRONT;
+}
+
+/* The word of `table` for self's kind and the facing bit `face`: the X
+ * offset from the held object. */
+static uint16_t hold_x(uint32_t self, uint32_t table, uint16_t face) {
+    return table16(table, (uint16_t)((uint16_t)(face + kind(self)) * 2u));
+}
+
+/*
+ * @routine $00CF68
+ *
+ * State $2C: `self` (A2) turns round with the object it holds (+$86),
+ * with its buttons (D7.W). Both +$49 bits 7 cleared. At the animation's
+ * end: both bits 7 set again, +$5A and the height cleared, the animation
+ * $08 with the facing flipped, state $1A, +$72 = 0, +$3A = $14; facing
+ * the way the held object faces, the animation and state move on by 2
+ * (holding from behind, $1C) and the held object is held from behind,
+ * else face to face (held_pose); X +$20 becomes the held object's plus
+ * the offset for self's new facing and kind. If bit 0 of +$53 was set
+ * already, it stands ($00C836). Before the end nothing more unless +$18
+ * is 3; then kind 6 with button $10 throws: +$5A = 0, sound $022C, animation $52, state
+ * $2A, both +$49 bits 7 and self's bit 5 cleared, the held object's +$48
+ * bit 7 set, held_pose, and X +$20 from the held object's with the
+ * flipped facing. Otherwise, with +$16 = 1, and the screen X +$02
+ * set for a moment to the held object's plus the flipped-facing offset
+ * (the pose's table, without changing the pose), touching an object
+ * ($004B18) flips self's facing, and not touching one flips bit 0 of +$49
+ * of the A3 that $004B18 leaves: $FFFA00, just past the six objects it
+ * scans (the held object only for self at or above $FFF700, which skips
+ * the scan). Its callers ($00B47A, $00B516) read no register it
+ * leaves.
+ */
+void sor2_hold_turn_state(uint32_t self, uint16_t buttons) {
+    const uint32_t enemy = sor2_r32(self + OBJ_HOLDING);
+    clear8(self + OBJ_FLAGS_49, 0x80u);
+    clear8(enemy + OBJ_FLAGS_49, 0x80u);
+    if (last_frame(self)) {
+        or8(self + OBJ_FLAGS_49, 0x80u);
+        or8(enemy + OBJ_FLAGS_49, 0x80u);
+        sor2_w32(self + OBJ_5A, 0u);
+        sor2_w32(self + OBJ_HEIGHT, 0u);
+        set_anim(self, 0x08u);
+        sor2_w16(self + OBJ_ANIM, (uint16_t)(sor2_r16(self + OBJ_ANIM) ^ 1u));
+        sor2_w16(self + OBJ_STATE, 0x1Au);
+        sor2_w16(self + OBJ_72, 0u);
+        sor2_w16(self + OBJ_3A, 0x14u);
+        const uint16_t face = facing(self);
+        if (((face ^ facing(enemy)) & 1u) == 0u) {
+            sor2_w16(self + OBJ_ANIM, (uint16_t)(sor2_r16(self + OBJ_ANIM) + 2u));
+            sor2_w16(self + OBJ_STATE, (uint16_t)(sor2_r16(self + OBJ_STATE) + 2u));
+        }
+        const uint32_t table = held_pose(self, enemy);
+        sor2_w16(self + OBJ_POS_X, (uint16_t)(sor2_r16(enemy + OBJ_POS_X) + hold_x(self, table, face)));
+        const uint8_t f53 = sor2_r8(self + OBJ_53);
+        sor2_w8(self + OBJ_53, (uint8_t)(f53 | 0x01u));
+        if ((f53 & 0x01u) != 0u) sor2_leap_done(self);
+        return;
+    }
+    if (sor2_r16(self + OBJ_FRAME_18) != 3u) return;
+    if (kind(self) == 6u && (buttons & BTN_10) != 0u) {
+        sor2_w32(self + OBJ_5A, 0u);
+        sor2_sound_request(SOUND_TURN_THROW);
+        set_anim(self, 0x52u);
+        sor2_w16(self + OBJ_STATE, 0x2Au);
+        clear8(enemy + OBJ_FLAGS_49, 0x80u);
+        clear8(self + OBJ_FLAGS_49, 0x80u);
+        or8(enemy + OBJ_FLAGS_48, 0x80u);
+        clear8(self + OBJ_FLAGS_49, 0x20u);
+        const uint16_t face = facing(self);
+        const uint32_t table = held_pose(self, enemy);
+        sor2_w16(self + OBJ_POS_X, (uint16_t)(sor2_r16(enemy + OBJ_POS_X) + hold_x(self, table, face ^ 1u)));
+        return;
+    }
+    if (sor2_r16(self + OBJ_FRAME_16) != 1u) return;
+    const uint16_t keep = sor2_r16(self + OBJ_SCREEN_X);
+    const uint16_t face = facing(self);
+    const uint32_t table = ((face ^ facing(enemy)) & 1u) != 0u ? HOLD_X_BEHIND : HOLD_X_FRONT;
+    sor2_w16(self + OBJ_SCREEN_X, (uint16_t)(sor2_r16(enemy + OBJ_SCREEN_X) + hold_x(self, table, face ^ 1u)));
+    if (sor2_find_touching(self) != 0u) {
+        sor2_w16(self + OBJ_ANIM, (uint16_t)(sor2_r16(self + OBJ_ANIM) ^ 1u));
+    } else {
+        /* $004B18's A3 when it finds nothing: past its six objects
+         * ($FFFA00) after the scan, or still the held object when self is
+         * at or above $FFF700 (no scan). */
+        const uint32_t a3 = self < TOUCH_FIRST ? TOUCH_PAST : enemy;
+        sor2_w8(a3 + OBJ_FLAGS_49, (uint8_t)(sor2_r8(a3 + OBJ_FLAGS_49) ^ 0x01u));
+    }
+    sor2_w16(self + OBJ_SCREEN_X, keep);
 }

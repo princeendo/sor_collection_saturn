@@ -326,3 +326,59 @@ def test_picture_clause_wants_every_tick_to_match_in_every_pixel(tmp_path: Path)
     _write_pair(tmp_path, 7462, stale=(5, 220))  # a sprite trail below line 197
     bad = sor2_m22b.picture_clause(tmp_path, ticks)
     assert bad["pass"] is False and bad["mismatched"]["7462"] == 1
+
+
+def test_nohold_script_cuts_the_route() -> None:
+    text = sor2_m22b.nohold_script("# a route\n3:S 4:R/R 5:-", 5)
+    assert parse(text) == parse("3:S/- 2:R/R")
+    with pytest.raises(ValueError):
+        sor2_m22b.nohold_script("3:S", 4)
+
+
+def _nohold_ctx(modes: list[int], stage: int = 0) -> dict[int, tuple[int, int, int]]:
+    return {t: (m, stage, 0) for t, m in enumerate(modes)}
+
+
+def test_nohold_clause_wants_game_over_then_title_and_the_native_run(tmp_path: Path) -> None:
+    n = sor2_m22b.NOHOLD_TICKS
+    modes = [0x04] * 10 + [0x14] * (n - 30) + [0x28] * 10 + [0x04] * 10
+    native = tmp_path / "native_run.txt"
+    native.write_text("route pass: x\nnohold pass: native run pass: 45390 ticks\nnative run: PASS\n")
+    pictures = tmp_path / "pictures"
+    pictures.mkdir()
+    for tick in sor2_m22b.NOHOLD_PICTURE_TICKS:
+        _write_pair(pictures, tick)
+    ok = sor2_m22b.nohold_clause(_nohold_ctx(modes), native, pictures)
+    assert ok["pass"] is True and ok["game_over_tick"] == n - 20 and ok["title_tick"] == n - 10
+    # Without the pictures the clause is open; one stale pixel fails it.
+    assert sor2_m22b.nohold_clause(_nohold_ctx(modes), native)["pass"] is None
+    _write_pair(pictures, sor2_m22b.NOHOLD_PICTURE_TICKS[1], stale=(5, 220))
+    assert sor2_m22b.nohold_clause(_nohold_ctx(modes), native, pictures)["pass"] is False
+    _write_pair(pictures, sor2_m22b.NOHOLD_PICTURE_TICKS[1])
+    # Failure cases: no best players screen, no title after it, Stage 2,
+    # too few ticks, and the native run failing or missing.
+    assert sor2_m22b.nohold_clause(_nohold_ctx([0x14] * n), native, pictures)["pass"] is False
+    assert sor2_m22b.nohold_clause(_nohold_ctx(modes[:-10] + [0x28] * 10), native, pictures)["pass"] is False
+    assert sor2_m22b.nohold_clause(_nohold_ctx(modes, stage=1), native, pictures)["pass"] is False
+    assert sor2_m22b.nohold_clause(_nohold_ctx(modes[:-1]), native, pictures)["pass"] is False
+    assert sor2_m22b.nohold_clause(_nohold_ctx(modes), None, pictures)["pass"] is False
+    native.write_text("nohold FAIL: tick 9\nnative run: FAIL\n")
+    assert sor2_m22b.nohold_clause(_nohold_ctx(modes), native, pictures)["pass"] is False
+
+
+def test_cold_code_clause_rejects_a_hot_entry_in_a_cold_file(tmp_path: Path) -> None:
+    (tmp_path / "sor2_a.c").write_text('#include "sor2_game.h"\nSOR2_COLD_CODE\n/* @routine $00B988 */\n')
+    (tmp_path / "sor2_b.c").write_text('#include "sor2_game.h"\n/* @routine $0012AB */\n')
+    ok = sor2_m22b.cold_code_clause([0x0012AB], tmp_path)
+    assert ok["pass"] is True and ok["cold_files"] == 1
+    bad = sor2_m22b.cold_code_clause([0x00B988], tmp_path)
+    assert bad["pass"] is False and bad["hot_in_cold_files"] == ["sor2_a.c: $00B988"]
+
+
+def test_cold_code_files_hold_no_stage1_hot_entry() -> None:
+    # The live tree: no SOR2_COLD_CODE file holds a liftbench (hot) entry.
+    import re
+    bench = (Path(__file__).resolve().parents[2] / "saturn/liftbench/liftbench.h").read_text()
+    hot = [int(h, 16) for h in re.findall(r"case 0x([0-9A-Fa-f]{6})", bench)]
+    assert hot
+    assert sor2_m22b.cold_code_clause(hot)["pass"] is True

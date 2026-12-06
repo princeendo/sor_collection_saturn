@@ -4,6 +4,7 @@
  * handler, which copies it to VRAM by DMA.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     DMA_BUFFER = 0xFFFFA900u,  /* the unpacked graphics */

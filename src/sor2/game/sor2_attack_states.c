@@ -3,6 +3,7 @@
  * per-kind state tables dispatch to ($00B47A, $00B516).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,       /* word: 2 standing */

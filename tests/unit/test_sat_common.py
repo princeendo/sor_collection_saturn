@@ -133,3 +133,19 @@ def test_src_names_no_high_wram_region_address() -> None:
             for literal in high_wram_offenders(line):
                 offenders.append(f"{path.relative_to(REPO_ROOT)}:{number}: {literal}")
     assert not offenders, "High WRAM region addresses in src/:\n" + "\n".join(offenders)
+
+
+def test_pad_script_compact_route_decodes_to_the_same_ticks() -> None:
+    import re
+
+    lines = pad_script.parse("600:-\n3:A/B\n2:-\n300:-/S\n1:A/B\n")
+    text = pad_script.emit_compact(lines, "t.pad", "k_r")
+    pads_body = text.split("k_r_pads[][2] = {", 1)[1].split("};", 1)[0]
+    pads = [(int(a, 16), int(b, 16)) for a, b in re.findall(r"0x([0-9A-F]{4})u, 0x([0-9A-F]{4})u", pads_body)]
+    spans_body = text.split("k_r[][2] = {", 1)[1].split("};", 1)[0]
+    spans = [(int(t), int(k)) for t, k in re.findall(r"\{ (\d+)u, (\d+)u \}", spans_body)]
+    assert len(pads) == 3  # idle, A/B, -/S once each
+    assert all(1 <= t <= 255 for t, _ in spans)
+    got = [pads[k] for t, k in spans for _ in range(t)]
+    want = [(pad_script.saturn_mask(l.p1), pad_script.saturn_mask(l.p2)) for l in lines for _ in range(l.ticks)]
+    assert got == want

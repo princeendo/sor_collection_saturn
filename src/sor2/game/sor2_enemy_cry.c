@@ -2,6 +2,7 @@
  * SoR2 native game logic: an enemy's cry (its voice sample by kind).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_KIND = 0x0Cu,

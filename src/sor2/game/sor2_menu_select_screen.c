@@ -7,6 +7,7 @@
  * register and the Z80 bus grant are read through sor2_dev_read.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     P1 = 0xFFFFEF00u, /* the select records */

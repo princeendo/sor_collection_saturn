@@ -66,7 +66,8 @@
  *
  * Test knobs (saturn/disc/build_collection.sh):
  *   SOR2_ROUTE       the pads come from k_sor2_route (sor2_route.inc,
- *                    tools/saturn/pad_script.py --name k_sor2_route), a
+ *                    tools/saturn/pad_script.py --name k_sor2_route
+ *                    --compact: two bytes a span, D-115), a
  *                    route in run_mdrt's script format, both ports, through
  *                    sat_pad's Classic profile; idle once it ends. The
  *                    route's first tick is skipped: the reference's first
@@ -205,6 +206,26 @@ sor2_probe_t g_sor2_probe;
 
 #ifdef SOR2_ROUTE
 static sat_pad_script_cursor_t s_route;
+
+/* sat_pad_script_step on the compact route: span k holds k_sor2_route[k][0]
+ * ticks of the pair k_sor2_route_pads[k_sor2_route[k][1]]. */
+static bool route_step(uint16_t raw[2]) {
+    while (s_route.line < ROUTE_COUNT && s_route.used >= k_sor2_route[s_route.line][0]) {
+        s_route.line++;
+        s_route.used = 0u;
+    }
+    if (s_route.line >= ROUTE_COUNT) {
+        raw[0] = 0u;
+        raw[1] = 0u;
+        return false;
+    }
+    const uint16_t *const pads = k_sor2_route_pads[k_sor2_route[s_route.line][1]];
+    raw[0] = pads[0];
+    raw[1] = pads[1];
+    s_route.used++;
+    s_route.tick++;
+    return true;
+}
 #endif
 
 /* --- the logic: the lifted reset ($000208), which ends in the main loop --- */
@@ -554,7 +575,7 @@ static void v1_ends_note(uint32_t frame) {
 static void read_pads(sat_pad_state_t *pad, const uint8_t profile[2], const boot_handoff_t *h) {
 #ifdef SOR2_ROUTE
     uint16_t raw[2];
-    const bool scripted = sat_pad_script_step(k_sor2_route, ROUTE_COUNT, &s_route, raw);
+    const bool scripted = route_step(raw);
     sat_pad_update(pad, raw, scripted, profile, h->btn_map);
     g_sor2_probe.route_ticks = s_route.tick;
 #else
@@ -613,7 +634,7 @@ int main(void) {
 #ifdef SOR2_ROUTE
     {
         uint16_t skip[2];
-        (void)sat_pad_script_step(k_sor2_route, ROUTE_COUNT, &s_route, skip); /* the reference's tick 1 */
+        (void)route_step(skip); /* the reference's tick 1 */
     }
 #endif
 

@@ -10,6 +10,7 @@
  * loads D0-D7 before reading them, so these handlers return nothing.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,      /* word */

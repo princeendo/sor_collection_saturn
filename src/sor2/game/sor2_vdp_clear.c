@@ -4,6 +4,7 @@
  * and sizes (sor2_dev_write).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     SPRITE_BUFFER = 0xFFFFEC80u,      /* the sprite list built each frame */

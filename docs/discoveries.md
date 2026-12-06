@@ -1580,3 +1580,33 @@ cartridge; SoR2 slice at `b4b7656`, join and route images, held states).
   V(n+1) is 1.0760 frames: 0.0798 frames (about 21 lines) more, not a frame.
 
 [Record](../research/m2.2b-sor2-slice.md#the-timelines-genesis-side-measured-2026-12-06-confirmed-host).
+
+## D-115 — The *SoR2* slice's limit is High WRAM: lifted code and the built-in route outgrew the heap's 32 KiB, and size optimisation of cold code buys 8 KB
+
+**Saturn build, `M2.2b`** (Yaul image `68f7dc6f…`, `sh2eb-elf` GCC 11.2,
+`-O2` with LTO; gate route image, `SOR2_ROUTE_TICKS=16000 SOR2_HOLD_LIFE=1`).
+
+- Lifting the death, continue, initials and best-players code (17 entries,
+  2026-12-06) took the route image's `__end` to `0x060F8EB0`: 3,760 B past
+  `footprint.x`'s `0x060F8000`, the line that leaves the heap 32 KiB
+  (master plan §3.2). Before, it was 4,528 B under.
+- High WRAM holds, besides about 113 KB of lifted game text: `g_core_pak`
+  425,984 B, `g_scratch` 94,208 B, `g_wram` 65,536 B, the renderer's
+  98,532 B, and the probe's frame ring and load logs (65 KB). Low WRAM is
+  fully allotted (player and stage packs, stream ring, BUP, scratch).
+- `#pragma GCC optimize("Os")` (`SOR2_COLD_CODE`) on the 62 game files that
+  hold none of the 75 entries doing 99% of Stage 1's work saves 8,288 B.
+  `-Os` on the whole program would save 26,016 B, but it would also slow
+  the hot code.
+- The built-in route (a test input, `k_sor2_route`) took 6 B a span. As
+  distinct button pairs (17 on the brawl route) plus 2 B a span, it takes a
+  third of that: 16,000 ticks 7,254 → 2,494 B. The 45,300-tick route
+  without hold-life then fits.
+- Result: `__end` `0x060F5E50`, 8,624 B under on the gate image.
+- Stage 1 logic on the heaviest frames rose 2.7% (8992: 4,130 → 4,241 FRT
+  ticks) against the gate before this work (`gate-tighten`). That figure
+  covers the size option and the new code layout together.
+
+M2.2c's remaining entries will not fit this way: see `docs/known_unknowns.md`.
+
+[Record](../research/m2.2b-sor2-slice.md#deaths-game-over-and-the-high-wram-limit-2026-12-06-confirmed-host-and-saturn-emulator).

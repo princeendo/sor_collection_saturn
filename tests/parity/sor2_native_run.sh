@@ -11,6 +11,9 @@
 #   join   tests/parity/scripts/sor2_p2_join.txt, whole; the native work
 #          RAM at the join tick (2161) goes to OUT_DIR/join-2161.wram, the
 #          CANDIDATE that tools/decomp/sor2_m22b.py p2-join takes
+#   nohold the route without --hold-life, boot to the title after the game
+#          over (tools/decomp/sor2_m22b.py's NOHOLD_TICKS): the players'
+#          deaths, continues, initials entry and the best players screen
 # Failure cases (each must differ from the reference):
 #   idle    the native side reads sor2_p2_idle.txt's pads while the
 #           reference plays the join script: the first differing tick must
@@ -105,6 +108,14 @@ else
     ok=0
     printf 'join FAIL: %s\n' "$(summary join)" >> "$report"
     grep -E '^tick |^  tick ' "$out/join.out" | grep -v ': lost tick (the stage DMA rule), the reference lags too' | head -n 12 | sed 's/^/join   /' >> "$report" || true
+fi
+nohold_ticks=$("$repo_dir/invenv.sh" python -c "from tools.decomp.sor2_m22b import NOHOLD_TICKS as t; print(t)")
+if run nohold "$out/sor2_native_run" research/m2.2a-routes/2p-ab-brawl.txt --ticks $((nohold_ticks - 1)); then
+    printf 'nohold pass: %s\n' "$(summary nohold)" >> "$report"
+else
+    ok=0
+    printf 'nohold FAIL: %s\n' "$(summary nohold)" >> "$report"
+    grep -E '^tick |^  tick ' "$out/nohold.out" | grep -v ': lost tick (the stage DMA rule), the reference lags too' | head -n 12 | sed 's/^/nohold   /' >> "$report" || true
 fi
 
 # Failure case 1: player 2 idle on the native side only.

@@ -4,6 +4,7 @@
  * on the lockout message.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     MODE = 0xFFFFFC00u,        /* word: the next main-loop mode ($FFFF: none) */

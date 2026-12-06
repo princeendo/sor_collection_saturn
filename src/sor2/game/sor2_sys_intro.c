@@ -6,6 +6,7 @@
  * export text (one byte a character) or the Japanese (one word).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     VDP_ROW = 0x00800000u,        /* one plane row (128 bytes) in a VDP command */

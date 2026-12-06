@@ -9,6 +9,7 @@
  * sor2_outside_slice).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     IO_VERSION = 0xA10001u,       /* bit 7: an export console */

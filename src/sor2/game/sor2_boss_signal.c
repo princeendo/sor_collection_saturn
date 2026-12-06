@@ -8,6 +8,7 @@
  * leave.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,     /* word: the state, an index into the state table */

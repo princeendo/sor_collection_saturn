@@ -6,6 +6,7 @@
  * object in A2, and reads no register or flag they leave.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,    /* word: the state, an index into the state table */
@@ -18,6 +19,7 @@ enum {
     OBJ_SPEED_X = 0x40u,  /* long */
     OBJ_SPEED_Y = 0x44u,  /* long */
     OBJ_FLAGS_48 = 0x48u, /* byte */
+    OBJ_COUNT_50 = 0x50u, /* word: counts down to 0 */
     OBJ_FLAGS_49 = 0x49u, /* byte: bit 7 can be grabbed, 4 held, 5 holding, 6, 2 hit */
     OBJ_GRAB = 0x5Eu,     /* word: nonzero, the player cannot be grabbed */
     OBJ_HELD = 0x86u,     /* long: the object held */
@@ -28,11 +30,13 @@ enum {
     OBJ_MOVE_D2 = 0xD2u,  /* word: the way to go */
     OBJ_MOVE_D4 = 0xD4u,
     OBJ_MOVE_D6 = 0xD6u,  /* word: the walk speed */
+    OBJ_FLAGS_DE = 0xDEu, /* byte */
     OBJ_GRAB_ODDS = 0xFCu, /* byte: a grab when the random byte is below it */
     OBJ_SLIDE_ODDS = 0xFDu, /* byte */
     FRAME_COUNT = 0xFFFFFC11u, /* byte */
     CAMERA_X = 0xFFFFFC22u,    /* word */
     SOUND_BARBON = 0x074Du,
+    SOUND_THROW = 0x0233u,
 };
 
 static void set_anim(uint32_t obj, uint16_t bits) {
@@ -590,4 +594,70 @@ void sor2_barbon_break_out(uint32_t self) {
     sor2_w16(self + OBJ_STATE, 2u);
     clear_bit8(self + 0xDEu, 1u);
     set_bit8(self + OBJ_FLAGS_49, 0x80u);
+}
+
+/* $015700, the end of a hold (shared by $015682 and $0156DC): +$49 bit 7
+ * set and bits 4 and 5 cleared, +$CE and +$D0 cleared, animation 0
+ * (keeping the facing), state 2. */
+static void hold_over(uint32_t self) {
+    set_bit8(self + OBJ_FLAGS_49, 0x80u);
+    clear_bit8(self + OBJ_FLAGS_49, 0x10u);
+    clear_bit8(self + OBJ_FLAGS_49, 0x20u);
+    sor2_w16(self + OBJ_MOVE, 0u);
+    sor2_w16(self + OBJ_MOVE_D0, 0u);
+    set_anim(self, 0u);
+    sor2_w16(self + OBJ_STATE, 2u);
+}
+
+/* Clear bit `m` of the byte at `addr`; true when it was set (BCLR, BNE). */
+static bool take_bit8(uint32_t addr, uint8_t m) {
+    const uint8_t v = sor2_r8(addr);
+    sor2_w8(addr, (uint8_t)(v & (uint8_t)~m));
+    return (v & m) != 0u;
+}
+
+/*
+ * @routine $015682
+ *
+ * Barbon's state $1A, holding the object +$86, `self` (A2): animation
+ * $30 (keeping the facing), and the count +$D0 goes down. At 0: when he
+ * still holds (bit 5 of +$49, cleared) and it is still held (its bit 4,
+ * cleared), he throws it (+$DE bit 0 set, his +$49 bit 7 cleared, its
+ * +$48 bit 7 set and +$49 bit 7 cleared, state $20, sound $0233);
+ * otherwise the hold is over ($015700). The dispatcher reads no register
+ * it leaves.
+ */
+void sor2_barbon_hold(uint32_t self) {
+    set_anim(self, 0x30u);
+    const uint16_t count = (uint16_t)(sor2_r16(self + OBJ_MOVE_D0) - 1u);
+    sor2_w16(self + OBJ_MOVE_D0, count);
+    if (count != 0u) return;
+    const uint32_t held = sor2_r32(self + OBJ_HELD);
+    if (!take_bit8(self + OBJ_FLAGS_49, 0x20u) || !take_bit8(held + OBJ_FLAGS_49, 0x10u)) {
+        hold_over(self);
+        return;
+    }
+    set_bit8(self + OBJ_FLAGS_DE, 0x01u);
+    clear_bit8(self + OBJ_FLAGS_49, 0x80u);
+    set_bit8(held + OBJ_FLAGS_48, 0x80u);
+    clear_bit8(held + OBJ_FLAGS_49, 0x80u);
+    sor2_w16(self + OBJ_STATE, 0x20u);
+    sor2_sound_request(SOUND_THROW);
+}
+
+/*
+ * @routine $0156DC
+ *
+ * Barbon's state $20, the throw, `self` (A2): +$49 bit 7 cleared; at the
+ * animation's end (bit 0 of +$1E) +$50 = $1E, +$DE bit 0 cleared, his
+ * facing flipped, and the hold over ($015700). The dispatcher reads no
+ * register it leaves.
+ */
+void sor2_barbon_throw(uint32_t self) {
+    clear_bit8(self + OBJ_FLAGS_49, 0x80u);
+    if ((sor2_r8(self + OBJ_FRAME_END) & 1u) == 0u) return;
+    sor2_w16(self + OBJ_COUNT_50, 0x1Eu);
+    clear_bit8(self + OBJ_FLAGS_DE, 0x01u);
+    sor2_w16(self + OBJ_ANIM, (uint16_t)(sor2_r16(self + OBJ_ANIM) ^ 1u));
+    hold_over(self);
 }

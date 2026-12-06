@@ -31,6 +31,11 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     case 0x00B0AAu: sor2_leap_attack_state(self, d3); break;
     case 0x00B558u: sor2_player_wait_start(self, other, buttons); break;
     case 0x00B5E0u: sor2_player_select(self, other, buttons); break;
+    case 0x00B522u: sor2_player_out(self); break;
+    case 0x00B742u: sor2_player_continue(self, other, buttons); break;
+    case 0x00B83Eu: sor2_player_initials(self, buttons); break;
+    case 0x00BB62u: sor2_player_down_out(self); break;
+    case 0x00BBA0u: sor2_player_knocked_out(self); break;
     case 0x00BC80u: sor2_player_timer_out(self); break;
     case 0x00BD06u: sor2_player_walk(self, buttons); break;
     case 0x00C0F2u: sor2_jump_state(self, d3, buttons); break;
@@ -46,11 +51,12 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     case 0x00C9B4u: sor2_leap_kind2(self); break;
     case 0x00CA26u: sor2_hold_front_state(self, buttons); break;
     case 0x00CC48u: sor2_hold_behind_state(self, buttons); break;
+    case 0x00CF68u: sor2_hold_turn_state(self, buttons); break;
     case 0x00D132u: sor2_follow_throw_by_anim(self); break;
     case 0x00D356u: sor2_follow_throw(self); break;
     /* Outside the Stage 1 slice: $00AF6E $00B148 $00B18A $00B1E2 $00B256
-     * $00B2B4 $00B30C $00B3A6 $00B522 $00B742 $00B83E $00BB62 $00BBA0
-     * $00C656 $00C750 $00C97C $00CDB2 $00CF68, and any other address. */
+     * $00B2B4 $00B30C $00B3A6
+     * $00C656 $00C750 $00C97C $00CDB2, and any other address. */
     default: sor2_outside_slice(handler); break;
     }
 }

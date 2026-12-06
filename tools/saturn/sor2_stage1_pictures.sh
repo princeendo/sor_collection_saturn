@@ -5,6 +5,11 @@
 # tools/saturn/sor2_slice_picture.sh with HOLD_LIFE=1, so both sides hold
 # both players' life.
 #
+# NOHOLD=1: the route without the held life instead: the ticks of
+# NOHOLD_PICTURE_TICKS, builds of the route cut at NOHOLD_TICKS without
+# SOR2_HOLD_LIFE, and pictures without HOLD_LIFE (the deaths, continues and
+# game over the gate's deaths_game_over_to_title clause looks at).
+#
 # Usage: tools/saturn/sor2_stage1_pictures.sh OUT_DIR
 #   AUDIO_DIR   default local/m22b-slice/audio
 #   PAD_SCRIPT  default saturn/disc/gates/m22b_launch.pad
@@ -28,13 +33,21 @@ export SOR2_SLICE=1 SOR2_PACKS=1
 export AUDIO_DIR=${AUDIO_DIR:-"$repo_dir/local/m22b-slice/audio"}
 export PAD_SCRIPT=${PAD_SCRIPT:-saturn/disc/gates/m22b_launch.pad}
 
-ticks=$(./invenv.sh python -c "from tools.decomp.sor2_m22b import STAGE1_PICTURE_TICKS as t; print(*t)")
+if [ "${NOHOLD:-0}" = 1 ]; then
+    ticks=$(./invenv.sh python -c "from tools.decomp.sor2_m22b import NOHOLD_PICTURE_TICKS as t; print(*t)")
+    route_ticks=$(./invenv.sh python -c "from tools.decomp.sor2_m22b import NOHOLD_TICKS as t; print(t)")
+    hold=
+else
+    ticks=$(./invenv.sh python -c "from tools.decomp.sor2_m22b import STAGE1_PICTURE_TICKS as t; print(*t)")
+    route_ticks=16000
+    hold=1
+fi
 status=0
 for t in $ticks; do
-    build=$(SOR2_ROUTE=$route SOR2_ROUTE_TICKS=16000 SOR2_HOLD_LIFE=1 SOR2_STOP_TICK=$t \
+    build=$(SOR2_ROUTE=$route SOR2_ROUTE_TICKS=$route_ticks SOR2_HOLD_LIFE=$hold SOR2_STOP_TICK=$t \
         saturn/disc/build_collection.sh "m22b-pic-$t" 2> "$out/build-$t.log" | tail -n 1)
     # Emulated seconds: the ticks at 60 a second, and 30 to spare.
-    if ! HOLD_LIFE=1 tools/saturn/sor2_slice_picture.sh "$build" "$route" "$t" "$out" $((t / 60 + 30)) \
+    if ! HOLD_LIFE=$hold tools/saturn/sor2_slice_picture.sh "$build" "$route" "$t" "$out" $((t / 60 + 30)) \
         > "$out/picture-$t.log" 2>&1; then
         status=1
     fi

@@ -4,24 +4,31 @@
  * state / 2 - 1).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,     /* word */
+    OBJ_SCREEN_X = 0x02u,  /* long: the screen copy of +$20 */
+    OBJ_SCREEN_Y = 0x06u,  /* long: the screen copy of +$24 */
     OBJ_TAG = 0x0Au,       /* word: an item's picture */
     OBJ_KIND = 0x0Cu,      /* word */
     OBJ_ANIM = 0x0Eu,      /* word; bit 0: faces left */
+    OBJ_FACING = 0x0Fu,    /* bit 0: faces left */
     OBJ_ANIM_16 = 0x16u,   /* word */
     OBJ_FRAME = 0x18u,     /* word: the animation frame */
     OBJ_VISIBLE = 0x1Eu,   /* byte; bit 0: the animation ended; bit 4 */
     OBJ_SHADOW_X = 0x20u,  /* long */
     OBJ_SHADOW_Y = 0x24u,  /* long */
     OBJ_HEIGHT = 0x28u,    /* word */
+    OBJ_SPEED_2A = 0x2Au,  /* long: the X speed of a thrown item */
     OBJ_SPEED_Z = 0x2Eu,   /* long */
     OBJ_FLAGS_32 = 0x32u,  /* bit 0: holds an item (+$34); 7 */
     OBJ_LINKED = 0x34u,    /* long: the linked object */
     OBJ_HELD = 0x38u,      /* word: the held item's kind */
+    OBJ_SPEED_X = 0x40u,   /* long */
     OBJ_LAST_SPEED_Z = 0x44u, /* long */
     OBJ_FLAGS_49 = 0x49u,  /* bit 7 */
+    OBJ_OFFSET_X = 0x5Au,  /* long */
     OBJ_OFFSET_Y = 0x5Eu,  /* long: the height above the shadow */
     OBJ_BOX_66 = 0x66u,    /* word */
     OBJ_BOX_68 = 0x68u,    /* word */
@@ -39,6 +46,7 @@ enum {
     PALETTE_B = 0x014642u,
     FADE_COLOURS = 0x014AB6u, /* 16 colours for $0018D0 */
     ITEM_KIND = 0x3Cu,
+    THROW_SOUND = 0x0424u,
     ITEM_TAG = 0x0220u,
     LIFT_SOUND = 0x0436u,
 };
@@ -196,4 +204,86 @@ void sor2_kind12_lift_state(uint32_t self) {
         set8(obj + OBJ_FLAGS_32, 0x01u);
         clr8(obj + OBJ_VISIBLE, 0x10u);
     }
+}
+
+/* Stand: animation 0 (keeping the facing bit), state 2. */
+static void stand(uint32_t self) {
+    set_anim(self, 0x00u);
+    sor2_w16(self + OBJ_STATE, 2u);
+}
+
+/*
+ * @routine $014C98
+ *
+ * State $1C of kind $0C (table $014426), a dash attack, with the
+ * dispatcher's D3.B `d3`. The hit and hold reactions first ($00541A,
+ * $00552C; taken: nothing more). On animation frame +$18 = 4 with +$16 =
+ * 1, the X speed +$40 = $FFA80000, negated when it faces left (+$0F bit
+ * 0). Then until its animation ends (bit 0 of +$1E) the attack test
+ * ($004FB2); at the end it stands (animation 0, state 2). The dispatcher
+ * reads no register it leaves.
+ */
+void sor2_kind12_dash_state(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if (sor2_r16(self + OBJ_FRAME) == 4u && sor2_r16(self + OBJ_ANIM_16) == 1u) {
+        sor2_w32(self + OBJ_SPEED_X, 0xFFA80000u);
+        if ((sor2_r8(self + OBJ_FACING) & 0x01u) != 0u) {
+            sor2_w32(self + OBJ_SPEED_X, (uint32_t)(0u - sor2_r32(self + OBJ_SPEED_X)));
+        }
+    }
+    if ((sor2_r8(self + OBJ_VISIBLE) & 0x01u) == 0u) {
+        sor2_enemy_hit_test(self, d3);
+        return;
+    }
+    stand(self);
+}
+
+/*
+ * @routine $014CF0
+ *
+ * State $1E of kind $0C (table $014426), throwing the item it holds. The
+ * hit and hold reactions first ($00541A, $00552C; taken: nothing more).
+ * At the animation's end (bit 0 of +$1E) it stands. Before, only on frame
+ * +$18 = 2 while it holds (bit 0 of +$32, cleared here): the item +$34
+ * lets go (its bit 0 of +$32 cleared, bit 1 set, bit 4 of +$1E set),
+ * takes self's X +$20 and Y +$24, state 6, animation $0C, X speed +$2A
+ * $FFF80000 and Z speed +$2E $00000032, X -$46 and height -$3A (16.16;
+ * the X offset and the speed negated, and the item's bit 0 of +$0F set,
+ * when self faces left), +$5A = 0, screen copies +$02 = +$20 and +$06 =
+ * +$24, and sound $0424. The dispatcher reads no register it leaves.
+ */
+void sor2_kind12_throw_state(uint32_t self) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if ((sor2_r8(self + OBJ_VISIBLE) & 0x01u) != 0u) {
+        stand(self);
+        return;
+    }
+    if (sor2_r16(self + OBJ_FRAME) != 2u) return;
+    const uint8_t f32 = sor2_r8(self + OBJ_FLAGS_32);
+    sor2_w8(self + OBJ_FLAGS_32, (uint8_t)(f32 & ~0x01u));
+    if ((f32 & 0x01u) == 0u) return;
+    const uint32_t obj = sor2_r32(self + OBJ_LINKED);
+    clr8(obj + OBJ_FLAGS_32, 0x01u);
+    sor2_w32(obj + OBJ_SHADOW_X, sor2_r32(self + OBJ_SHADOW_X));
+    sor2_w32(obj + OBJ_SHADOW_Y, sor2_r32(self + OBJ_SHADOW_Y));
+    set8(obj + OBJ_FLAGS_32, 0x02u);
+    set8(obj + OBJ_VISIBLE, 0x10u);
+    sor2_w16(obj + OBJ_STATE, 6u);
+    sor2_w16(obj + OBJ_ANIM, 0x0Cu);
+    sor2_w32(obj + OBJ_SPEED_2A, 0xFFF80000u);
+    sor2_w32(obj + OBJ_SPEED_Z, 0x00000032u);
+    uint32_t dx = 0xFFBA0000u;
+    if ((sor2_r8(self + OBJ_FACING) & 0x01u) != 0u) {
+        dx = 0u - dx;
+        sor2_w32(obj + OBJ_SPEED_2A, (uint32_t)(0u - sor2_r32(obj + OBJ_SPEED_2A)));
+        set8(obj + OBJ_FACING, 0x01u);
+    }
+    sor2_w32(obj + OBJ_SHADOW_X, sor2_r32(obj + OBJ_SHADOW_X) + dx);
+    sor2_w32(obj + OBJ_OFFSET_X, 0u);
+    sor2_w32(obj + OBJ_OFFSET_Y, 0xFFC60000u);
+    sor2_w32(obj + OBJ_SCREEN_X, sor2_r32(obj + OBJ_SHADOW_X));
+    sor2_w32(obj + OBJ_SCREEN_Y, sor2_r32(obj + OBJ_SHADOW_Y));
+    sor2_sound_request(THROW_SOUND);
 }

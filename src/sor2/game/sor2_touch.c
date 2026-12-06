@@ -5,6 +5,20 @@
 
 enum {
     OBJ_X = 0x02u,          /* the X position */
+    OBJ_Y = 0x06u,          /* the Y position */
+    OBJ_FRAME_16 = 0x16u,   /* word */
+    OBJ_DAMAGE = 0x28u,     /* word: a thrown object's damage */
+    OBJ_THROWER = 0x34u,    /* long: who threw it */
+    OBJ_FREEZE = 0x4Au,     /* byte: frames to wait */
+    OBJ_HALF_HEIGHT = 0x68u, /* half the object's height */
+    OBJ_6C = 0x6Cu,         /* word */
+    OBJ_6E = 0x6Eu,         /* word */
+    OBJ_70 = 0x70u,         /* word */
+    OBJ_8E = 0x8Eu,         /* word */
+    OBJ_HITTER = 0x86u,     /* long: who hit it (the same word as +$86 held) */
+    PLAYER2 = 0xFFFFF000u,
+    GAME_MODE = 0xFFFFFC18u, /* word: 2, the duel */
+    SOUND_THROWN_HIT = 0x042Fu,
     OBJ_FLAGS_32 = 0x32u,   /* bit 6: can be touched */
     OBJ_FLAGS_48 = 0x48u,   /* bit 7: touches nothing */
     OBJ_FLAGS_49 = 0x49u,   /* bit 7: in play; 4: held; 5: holding; 0: see $0052B4 */
@@ -122,4 +136,73 @@ uint32_t sor2_find_grab(uint32_t self) {
         return other;
     }
     return 0u;
+}
+
+/*
+ * @routine $004B92
+ *
+ * A thrown object `self` (A2) against the large objects from $FFEF00
+ * ($100 apart): the two players when bit 1 of its +$32 is set (thrown by
+ * an enemy), else eight (the players and six enemies). The first one hit
+ * ends the test. Skipped: its thrower +$34, one with +$50 not 0 or bit 7
+ * of +$49 clear, one not overlapping in depth ($0053EA). In X, with
+ *   d = (o.x + o.half_width) - (self.x - self.half_width)   (16 bits)
+ * d must not be negative (bit 15) and d - 2 * (self.half + o.half) must
+ * be (bit 15); in Y the same with +$06 and +$68 (the half height), where
+ * the limit is 2 * self.half + o.half, and + o.half more when o's height
+ * word +$5E is 0. A hit: o's +$49 bit 2 set; the damage +$28, quartered
+ * (signed) and stored when not the duel and both o and the thrower are
+ * players (at most $FFF000, unsigned); n = ((damage & $7F) >> 2) + 4, at
+ * most 8, added to both +$16 and stored in both +$4A (bytes) and in o's
+ * +$8E; o's +$49 bit 0 set when self faces right (+$0F bit 0 clear),
+ * cleared otherwise, and bit 6 set; self's +$49 bit 3 set, +$6C = $0703,
+ * +$6E and +$70 cleared; o's hitter +$86 = the thrower; sound $042F. Its
+ * callers ($010E82 and others) read no register it leaves.
+ */
+void sor2_thrown_hit_test(uint32_t self) {
+    const uint16_t count = (sor2_r8(self + OBJ_FLAGS_32) & 0x02u) != 0u ? 2u : 8u;
+    uint32_t o = GRAB_FIRST;
+    for (unsigned i = 0; i < count; i++, o += GRAB_SIZE) {
+        if (sor2_r32(self + OBJ_THROWER) == o || sor2_r16(o + OBJ_TIMER_50) != 0u ||
+            (sor2_r8(o + OBJ_FLAGS_49) & 0x80u) == 0u || !sor2_depth_overlap(self, o)) {
+            continue;
+        }
+        const uint16_t s_half_x = sor2_r16(self + OBJ_HALF_WIDTH);
+        const uint16_t o_half_x = sor2_r16(o + OBJ_HALF_WIDTH);
+        uint16_t d = (uint16_t)((uint16_t)(sor2_r16(o + OBJ_X) + o_half_x) - (uint16_t)(sor2_r16(self + OBJ_X) - s_half_x));
+        if ((d & 0x8000u) != 0u) continue;
+        uint16_t limit = (uint16_t)((uint16_t)(s_half_x + s_half_x) + o_half_x + o_half_x);
+        if (((uint16_t)(d - limit) & 0x8000u) == 0u) continue;
+        const uint16_t s_half_y = sor2_r16(self + OBJ_HALF_HEIGHT);
+        const uint16_t o_half_y = sor2_r16(o + OBJ_HALF_HEIGHT);
+        d = (uint16_t)((uint16_t)(sor2_r16(o + OBJ_Y) + o_half_y) - (uint16_t)(sor2_r16(self + OBJ_Y) - s_half_y));
+        if ((d & 0x8000u) != 0u) continue;
+        limit = (uint16_t)((uint16_t)(s_half_y + s_half_y) + o_half_y);
+        if (sor2_r16(o + OBJ_HEIGHT) == 0u) limit = (uint16_t)(limit + o_half_y);
+        if (((uint16_t)(d - limit) & 0x8000u) == 0u) continue;
+        sor2_w8(o + OBJ_FLAGS_49, (uint8_t)(sor2_r8(o + OBJ_FLAGS_49) | 0x04u));
+        uint16_t n = sor2_r16(self + OBJ_DAMAGE);
+        if (sor2_r16(GAME_MODE) != 2u && o <= PLAYER2 && sor2_r32(self + OBJ_THROWER) <= PLAYER2) {
+            n = (uint16_t)((int16_t)n >> 2);
+            sor2_w16(self + OBJ_DAMAGE, n);
+        }
+        n = (uint16_t)(((n & 0x7Fu) >> 2) + 4u);
+        if (n > 8u) n = 8u;
+        sor2_w16(self + OBJ_FRAME_16, (uint16_t)(sor2_r16(self + OBJ_FRAME_16) + n));
+        sor2_w16(o + OBJ_FRAME_16, (uint16_t)(sor2_r16(o + OBJ_FRAME_16) + n));
+        sor2_w8(self + OBJ_FREEZE, (uint8_t)n);
+        sor2_w8(o + OBJ_FREEZE, (uint8_t)n);
+        uint8_t f = (uint8_t)(sor2_r8(o + OBJ_FLAGS_49) & ~0x01u);
+        if ((sor2_r8(self + OBJ_FACING) & 0x01u) == 0u) f |= 0x01u;
+        sor2_w8(o + OBJ_FLAGS_49, f);
+        sor2_w8(self + OBJ_FLAGS_49, (uint8_t)(sor2_r8(self + OBJ_FLAGS_49) | 0x08u));
+        sor2_w8(o + OBJ_FLAGS_49, (uint8_t)(sor2_r8(o + OBJ_FLAGS_49) | 0x40u));
+        sor2_w16(self + OBJ_6C, 0x0703u);
+        sor2_w16(o + OBJ_8E, n);
+        sor2_w16(self + OBJ_6E, 0u);
+        sor2_w16(self + OBJ_70, 0u);
+        sor2_w32(o + OBJ_HITTER, sor2_r32(self + OBJ_THROWER));
+        sor2_sound_request(SOUND_THROWN_HIT);
+        return;
+    }
 }

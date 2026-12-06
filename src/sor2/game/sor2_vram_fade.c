@@ -5,6 +5,7 @@
  * frame waits run the object pass between the steps.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     FADE_DELAY = 0xFFFFFC2Eu,  /* word: frame waits a step (a DBF-style count) */

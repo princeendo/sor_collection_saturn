@@ -3,6 +3,7 @@
  * hold items, weapons and other stage objects.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     ITEM_FIRST = 0xFFFFF700u, /* six item objects of $80 bytes */

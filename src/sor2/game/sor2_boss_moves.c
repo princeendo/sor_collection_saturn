@@ -6,6 +6,7 @@
  * caller; the handlers return at once after them.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_MOVE = 0xCEu,    /* word: the move kind */

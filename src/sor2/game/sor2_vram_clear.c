@@ -6,6 +6,7 @@
  * #$0700,SR) and restores SR after; that is left out.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     VDP_DATA = 0xC00000u,

@@ -4,6 +4,7 @@
  * through the palette buffer writer $0018D0.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     FADING = 0xFFFFFC3Fu,       /* byte: $FF while a fade runs */

@@ -3,6 +3,7 @@
  * (M2.2b). Writes go out in the original's order and sizes.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     VDP_DATA = 0xC00000u,

@@ -3,6 +3,7 @@
  * the table at $0011B8 by the game mode $FFFC02 (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 /*
  * @routine $0011E4

@@ -2,6 +2,7 @@
  * Attack boxes (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_KIND = 0x0Cu,     /* word: the object kind, an offset into ATTACK_TABLE */

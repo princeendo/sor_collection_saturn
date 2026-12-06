@@ -36,7 +36,12 @@ on the two-player route), ``join.first`` and ``join.ctx`` (the same on
 Stage 1) and ``stage1.counts`` (``pc_count`` over the route's Stage 1
 ticks). The slice is every manifest entry whose first instruction ran before
 Stage 2 began (game mode $14, stage word > 0) on the route, or anywhere on
-the join script (which must stay in Stage 1).
+the join script or on the route without the held life (``nohold.first``,
+``nohold.ctx`` and ``nohold.targets``: the route cut at NOHOLD_TICKS, where
+the players die, continue, enter their initials and the game ends; both
+must stay in Stage 1). The clause ``deaths_game_over_to_title`` checks that
+route: the reference reaches the best players screen and the title, and
+the whole-game native run's "nohold" run passes.
 
 Player 2's object is the 256 bytes at $FFF000 (player 1's is at $FFEF00;
 both are the slots ``md_sor2_hold_life`` scans). On the join tick of
@@ -211,6 +216,24 @@ def lifted_entries(game_dir: Path = GAME_SRC) -> set[int]:
     return out
 
 
+def cold_code_clause(hot: Sequence[int], game_dir: Path = GAME_SRC) -> dict:
+    """The files marked ``SOR2_COLD_CODE`` (compiled for size on the Saturn,
+    sor2_game.h) hold none of ``hot``, the entries doing 99% of Stage 1's
+    work (``hot_set``): a hot entry compiled for size would cost frame time."""
+    hot_set_ = set(hot)
+    cold, hot_in_cold = [], []
+    if game_dir.is_dir():
+        for f in sorted(game_dir.glob("*.c")):
+            text = f.read_text()
+            if not re.search(r"^SOR2_COLD_CODE$", text, re.M):
+                continue
+            cold.append(f.name)
+            tagged = {int(h, 16) for h in re.findall(r"@(?:routine|inside) \$([0-9A-Fa-f]{6})", text)}
+            hot_in_cold += [f"{f.name}: ${e:06X}" for e in sorted(tagged & hot_set_)]
+    return {"pass": not hot_in_cold, "cold_files": len(cold), "hot_entries": len(hot_set_),
+            "hot_in_cold_files": hot_in_cold}
+
+
 def inside_entries(game_dir: Path = GAME_SRC) -> dict[int, set[int]]:
     """Each ``@inside $XXXXXX`` entry and the ``@routine`` entries of its file:
     it has no spec, and its parity is theirs."""
@@ -344,16 +367,24 @@ def hot_set(routines: Sequence[dict], counts: Mapping[int, int], ticks: int,
     }
 
 
+def slice_first(run_dir: Path) -> dict[int, int]:
+    """The route's first tick of each instruction start, with those the
+    join script and the route without the held life run at tick 0: in the
+    slice (both must stay in Stage 1)."""
+    first = read_first(run_dir / "2p.first")
+    for name, what in (("join", "the join script"), ("nohold", "the route without the held life")):
+        if any(mode == IN_GAME and stage > 0 for mode, stage, _ in read_ctx(run_dir / f"{name}.ctx").values()):
+            raise ValueError(f"{what} leaves Stage 1")
+        for pc in read_first(run_dir / f"{name}.first"):
+            first[pc] = 0
+    return first
+
+
 def scope(run_dir: Path) -> dict:
     routines = json.loads((run_dir / "sor2_manifest.json").read_text())["routines"]
     ctx = read_ctx(run_dir / "2p.ctx")
     start, end = stage1_window(ctx)
-    first = read_first(run_dir / "2p.first")
-    join_ctx = read_ctx(run_dir / "join.ctx")
-    if any(mode == IN_GAME and stage > 0 for mode, stage, _ in join_ctx.values()):
-        raise ValueError("the join script leaves Stage 1")
-    for pc in read_first(run_dir / "join.first"):
-        first[pc] = min(first.get(pc, 0), 0)  # in the slice
+    first = slice_first(run_dir)
     seeds = seed_entries()
     sc = slice_scope(routines, first, end)
     entry_set = set(sc.pop("entry_set"))
@@ -502,8 +533,9 @@ def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], don
 
 def run_dispatch(run_dir: Path, routines: Sequence[dict]) -> set[int]:
     """Cross-routine indirect targets of the two-player route to Stage 1's
-    end and the join script (sor2_m22b.sh writes both)."""
-    pairs = read_targets(run_dir / "2p.targets") + read_targets(run_dir / "join.targets")
+    end, the join script and the route without the held life
+    (sor2_m22b.sh writes all three)."""
+    pairs = [p for name in ("2p", "join", "nohold") for p in read_targets(run_dir / f"{name}.targets")]
     return dispatch_targets(routines, pairs)
 
 
@@ -511,9 +543,7 @@ def queue(run_dir: Path) -> list[dict]:
     manifest = json.loads((run_dir / "sor2_manifest.json").read_text())
     routines = manifest["routines"]
     start, end = stage1_window(read_ctx(run_dir / "2p.ctx"))
-    first = read_first(run_dir / "2p.first")
-    for pc in read_first(run_dir / "join.first"):
-        first[pc] = 0
+    first = slice_first(run_dir)
     within = set(slice_scope(routines, first, end)["entry_set"])
     seeds = seed_entries()
     hot = hot_set(routines, read_counts(run_dir / "stage1.counts"), end - start, seeds)
@@ -792,6 +822,67 @@ def timeline_clause(run: Mapping | None, genesis: Mapping | None = None) -> dict
     return out
 
 
+# The two-player route without the held life (the players' deaths,
+# continues, initials entry and the best players screen, back to the
+# title): the ticks it runs, 0 to NOHOLD_TICKS - 1. The title shows from
+# tick 44701; the demo ($005DB4, outside the slice) starts at 45390.
+NOHOLD_TICKS = 45300
+ROUTE = REPO / "research" / "m2.2a-routes" / "2p-ab-brawl.txt"
+# Ticks of that route whose held picture must equal the host reference's:
+# player 1's continue prompt, the best players screen (K.O. counts) and the
+# title after the game over.
+NOHOLD_PICTURE_TICKS = (18000, 42900, 45000)
+GAME_OVER = 0x28
+TITLE = 0x04
+
+
+def nohold_script(route: str, ticks: int = NOHOLD_TICKS) -> str:
+    """The route cut to ``ticks`` (run_mdrt runs exactly a script's spans):
+    the script for the route without the held life."""
+    return (f"# The M2.2a route cut at tick {ticks} (tools/decomp/sor2_m22b.py nohold-script).\n"
+            + cut_script(parse(route), ticks))
+
+
+def nohold_clause(ctx: Mapping[int, tuple[int, int, int]], native_report: Path | None,
+                  pictures: Path | None = None) -> dict:
+    """The route without the held life (NOHOLD_TICKS ticks): on the
+    reference it plays Stage 1, then the best players screen (mode $28),
+    then the title (mode 4), never leaving Stage 1; the whole-game native
+    run matches it tick by tick (its "nohold pass:" line); and the slice's
+    held pictures at NOHOLD_PICTURE_TICKS (``pictures``, from
+    ``NOHOLD=1 tools/saturn/sor2_stage1_pictures.sh``) equal the host's in
+    every pixel. Without ``pictures`` the clause is open."""
+    ticks = sorted(ctx)
+    modes = [ctx[t][0] for t in ticks]
+    whys = []
+    if len(ticks) < NOHOLD_TICKS:
+        whys.append(f"the reference ran {len(ticks)} ticks, not {NOHOLD_TICKS}")
+    if any(mode == IN_GAME and stage > 0 for mode, stage, _ in ctx.values()):
+        whys.append("the route leaves Stage 1")
+    play = modes.index(IN_GAME) if IN_GAME in modes else None
+    over = modes.index(GAME_OVER, play) if play is not None and GAME_OVER in modes[play:] else None
+    title = modes.index(TITLE, over) if over is not None and TITLE in modes[over:] else None
+    if over is None:
+        whys.append("no best players screen (mode $28) after play")
+    elif title is None:
+        whys.append("no title (mode 4) after the best players screen")
+    native = (native_report.read_text().splitlines()
+              if native_report is not None and native_report.exists() else [])
+    line = next((x for x in native if x.startswith("nohold ")), None)
+    if line is None or not line.startswith("nohold pass:"):
+        whys.append("the native run does not pass the route without the held life")
+    shown = picture_clause(pictures, NOHOLD_PICTURE_TICKS)
+    if shown["pass"] is False:
+        whys.append("a picture differs: " + shown.get("why", ""))
+    out: dict = {"pass": False if whys else (True if shown["pass"] else None), "ticks": len(ticks),
+                 "game_over_tick": ticks[over] if over is not None else None,
+                 "title_tick": ticks[title] if title is not None else None, "native_run": line,
+                 "pictures": {k: v for k, v in shown.items() if k != "pass"}}
+    if shown["pass"] is None:
+        whys.append("no pictures of the route without the held life (NOHOLD_PICTURES)")
+    if whys:
+        out["why"] = "; ".join(whys)
+    return out
 # Stage 1 play ticks whose held picture must equal the host reference's.
 # 4260 and 15230 kept stale sprites on lines 197-223 before the bottom-row
 # clear (D-113); 7462 is Stage 1's busiest frame.
@@ -843,7 +934,8 @@ def picture_clause(pictures: Path | None, ticks: Sequence[int] = STAGE1_PICTURE_
 
 def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: str,
          parity_report: Path | None = None, native_report: Path | None = None,
-         route_run: Path | None = None, pictures: Path | None = None) -> dict:
+         route_run: Path | None = None, pictures: Path | None = None,
+         nohold_pictures: Path | None = None) -> dict:
     sc = scope(run_dir)
     play = stage1_play(read_ctx(run_dir / "2p.ctx"), read_display(run_dir / "2p.ctx"))
     run = read_route_run(route_run / "summary.txt") if route_run is not None else None
@@ -855,9 +947,7 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
     join = p2_join(work, rom, candidate)
     lifted = lifted_entries()
     routines = json.loads((run_dir / "sor2_manifest.json").read_text())["routines"]
-    first = read_first(run_dir / "2p.first")
-    for pc in read_first(run_dir / "join.first"):
-        first[pc] = 0
+    first = slice_first(run_dir)
     all_entries = set(slice_scope(routines, first, sc["stage1_ticks"][1])["entry_set"])
     # The sound driver stays the cartridge's (sor2_sound_request); points
     # inside other code are covered by lifting that code, unless another
@@ -875,6 +965,9 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
         "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report, inside_entries()),
         "frame_timeline_measured": timeline_clause(run, genesis),
         "stage1_pictures_match": picture_clause(pictures),
+        "cold_code_not_hot": cold_code_clause([int(h["entry"][1:], 16) for h in sc["stage1_work"]["hot_99"]]),
+        "deaths_game_over_to_title": nohold_clause(read_ctx(run_dir / "nohold.ctx"), native_report,
+                                                   nohold_pictures),
         "p2_object_agrees_at_join_tick": {"pass": join["candidate_agrees"],
                                           "check_sound": join["check_sound"],
                                           "failure_case_rejected": join["failure_case_rejected"]},
@@ -903,7 +996,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--native-run", type=Path)
     g.add_argument("--route-run", type=Path)
     g.add_argument("--pictures", type=Path)
+    g.add_argument("--nohold-pictures", type=Path)
     g.add_argument("--command", default="")
+    n = sub.add_parser("nohold-script")
+    n.add_argument("out", type=Path)
     q = sub.add_parser("queue")
     q.add_argument("run_dir", type=Path)
     q.add_argument("out", type=Path)
@@ -917,6 +1013,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.out.write_text("\n".join(lines) + "\n")
         print(f"queue: {len(rows)} entries to lift")
         return 0
+    if args.cmd == "nohold-script":
+        args.out.write_text(nohold_script(ROUTE.read_text()))
+        return 0
     if args.cmd == "scope":
         json.dump(scope(args.run_dir), sys.stdout, indent=1)
         print()
@@ -927,7 +1026,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print()
         return 0 if r["check_sound"] and r["failure_case_rejected"] and r["candidate_agrees"] else 1
     report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command, args.parity,
-                  args.native_run, args.route_run, args.pictures)
+                  args.native_run, args.route_run, args.pictures, args.nohold_pictures)
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     sc, hot = report["scope"]["slice"], report["scope"]["stage1_work"]
     print(f"slice: {sc['entries']} entries ({sc['game_entries']} game, "

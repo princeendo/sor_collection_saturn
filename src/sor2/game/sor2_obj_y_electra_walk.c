@@ -4,6 +4,7 @@
  * the state table at $0158F8.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,     /* word */
@@ -64,7 +65,10 @@ static void jump(uint32_t self) {
     sor2_sound_request(JUMP_SOUND);
 }
 
-/* $015DCC: take an effect slot ($00E356; with none free its A0 past the
+/*
+ * @inside $015DCC
+ *
+ * Take an effect slot ($00E356; with none free its A0 past the
  * last, which the original uses untested) for one link of the spark
  * chain: `prev`'s +$1F links it by its index ((slot - $FFFA00) >> 5),
  * kind $10, the tile base +$0A of `self`, state 2, at `self`'s shadow
@@ -87,9 +91,13 @@ static uint32_t spark_link(uint32_t self, uint32_t prev) {
     return obj;
 }
 
-/* $015D94: a chain of nine effect objects from `self` (each linked from
- * the one before by +$1F): the first with animation $1C, the last $22
- * and its Y +$06 one higher. */
+/*
+ * @inside $015D94
+ *
+ * A chain of nine effect objects from `self` (each linked from the one
+ * before by +$1F): the first with animation $1C, the last $22 and its Y
+ * +$06 one higher. The route without the held life runs it at tick 22080.
+ */
 static void spark_chain(uint32_t self) {
     uint32_t obj = spark_link(self, self);
     sor2_w16(obj + OBJ_ANIM, 0x1Cu);
@@ -100,7 +108,7 @@ static void spark_chain(uint32_t self) {
 
 /* $015D4C: off the screen move kind 4; else by the odds +$FD move kind 3,
  * or with fewer than 9 free effect slots ($00E390) whip soon, else the
- * spark chain ($015D94, which no Stage 1 route runs; state $1C). */
+ * spark chain ($015D94; state $1C). */
 static void far_choice(uint32_t self) {
     if (sor2_off_screen_x(self)) {
         move4(self);
@@ -286,8 +294,8 @@ static void by_move(uint32_t self, const sor2_target_t *t) {
  * walk (animation $1E). Walking and standing count +$D0 down and decide
  * anew below zero ($015C52: from the strict target's distances a move
  * kind of $00F0E0 or its tails, a jump (state $1E, sound $0208), a whip,
- * a walk past, or the spark chain $015D94 (state $1C; it runs only after
- * Stage 1, at route tick 35688). Without a strict target she goes for any ($00F234: faces it, +$D0 2, a way at
+ * a walk past, or the spark chain $015D94 (state $1C; on the route at tick
+ * 35688, after Stage 1, and at 22080 on the route without the held life). Without a strict target she goes for any ($00F234: faces it, +$D0 2, a way at
  * distance $90 by $00F5B2, then walk); with none she stands or walks on
  * by her move kind 0 or 1 unless +$D0 is 1, else walks about ($00F088,
  * which no Stage 1 route runs). The dispatcher reads no register it

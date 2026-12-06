@@ -1,5 +1,31 @@
 # Research Log
 
+## 2026-12-06 — M2.2b: deaths, game over and the High WRAM limit
+
+**Confirmed, Host and Saturn emulator.**
+
+- Lifted the 17 entries the 2P route without hold-life reaches: knock-out
+  and lying down, the hold turn, continue and initials, the score insert,
+  enemy kind `$12` and boss states, and the best players screen `$006264`.
+  The gate scope's lift queue now holds only the 60 sound driver entries.
+- Host native run on the route without hold-life: 45,300 ticks, through
+  game over and the best players screen to the title, 0 differ. Parity:
+  each of the 17 new or changed specs passes alone, 160 mutants rejected (full suite pending).
+- Saturn pictures without hold-life at 18000, 42900 and 45000 (continue
+  prompt, best players, title): 0 of 71,680 pixels differ each. New gate
+  clause `deaths_game_over_to_title`.
+- The new code broke the link: `__end` was 3,760 B past `0x060F8000`.
+  `SOR2_COLD_CODE` (`-Os` on 62 cold files, 8,288 B) and a compact
+  built-in route (2 B a span) leave 8,624 B (D-115). New clause
+  `cold_code_not_hot`.
+- Stage 1 still passes 60 fps: only the accepted 8992 (158.0%) and 13414
+  (139.9%) commit late, with 0 drops and 0 starves. Logic on 8992 is up
+  2.7%, and logo frame 674 now commits late (102%).
+- Open: sound effects (Colin's decision); how the whole game fits in High
+  WRAM before M2.2c (known unknowns).
+
+[Record](research/m2.2b-sor2-slice.md#deaths-game-over-and-the-high-wram-limit-2026-12-06-confirmed-host-and-saturn-emulator).
+
 ## 2026-12-06 — M2.2b: the timeline's Genesis side measured
 
 **Confirmed, Host.**

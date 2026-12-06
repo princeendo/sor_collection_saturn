@@ -3,6 +3,7 @@
  * $12 (Signal) (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,     /* word */

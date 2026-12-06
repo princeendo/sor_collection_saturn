@@ -4,6 +4,7 @@
  * $010AF0 through its tables (sor2_item_pass.c).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,     /* word */
@@ -25,6 +26,7 @@ enum {
     OBJ_MOVE_Y = 0x44u,    /* long */
     OBJ_FLAGS_48 = 0x48u,  /* byte */
     OBJ_FLAGS_49 = 0x49u,  /* byte */
+    OBJ_FREEZE = 0x4Au,    /* byte: set by $004B92 on a hit */
     OBJ_OFFSET_X = 0x5Au,  /* long */
     OBJ_HEIGHT = 0x5Eu,    /* long: the height above the shadow (negative up) */
     OBJ_FROM_X = 0x62u,    /* long */
@@ -37,6 +39,7 @@ enum {
     PIECE_SPEEDS = 0xFFFFA900u, /* seven X and Y speeds (longs) of the pieces */
     DROPS = 0x1F0CEEu,     /* $12-byte records of what an object leaves */
     GRAVITY = 0x4000u,
+    SOUND_WALL = 0x042Au,
 };
 
 /* Bit 4 of +$1E flips when bit 0 of $FFFC11 is clear: the object flickers. */
@@ -236,3 +239,43 @@ void sor2_item_drop_out(uint32_t self) {
     if ((h & 0x80000000u) == 0u) leave_play(self);
 }
 
+
+/*
+ * @routine $010E7E
+ *
+ * An object thrown flat (state 6 of kinds $3C-$48; an enemy of kind $0C
+ * throws it): +$4A cleared and the thrown hit test ($004B92); when that
+ * hit something (+$4A set) it leaves play. Otherwise +$40 gains its X
+ * speed +$2A and the count +$2E (a long) goes down by 1. At 0 it lands:
+ * +$40, +$44 and the height cleared, state 8, animation $16 with its
+ * facing bit, and $00EDDC moves it. Else $00EDDC moves it, and when that
+ * clamped X (a wall, D5.B) it falls back: state 4, animation $14 (the
+ * whole word), Z speed $FFFE0000, X speed -(+$2A) / 4 (an arithmetic
+ * shift), sound $042A. Its caller $010AF0 reads no register.
+ */
+void sor2_item_thrown_flat(uint32_t self) {
+    sor2_w8(self + OBJ_FREEZE, 0u);
+    sor2_thrown_hit_test(self);
+    if (sor2_r8(self + OBJ_FREEZE) != 0u) {
+        leave_play(self);
+        return;
+    }
+    sor2_w32(self + OBJ_MOVE_X, sor2_r32(self + OBJ_MOVE_X) + sor2_r32(self + OBJ_SPEED_X));
+    const uint32_t count = sor2_r32(self + OBJ_SPEED_Z) - 1u;
+    sor2_w32(self + OBJ_SPEED_Z, count);
+    if (count == 0u) {
+        sor2_w32(self + OBJ_MOVE_X, 0u);
+        sor2_w32(self + OBJ_MOVE_Y, 0u);
+        sor2_w32(self + OBJ_HEIGHT, 0u);
+        sor2_w16(self + OBJ_STATE, 8u);
+        anim_lying(self);
+        (void)sor2_move_in_area(self);
+        return;
+    }
+    if (sor2_move_in_area(self).clamped == 0u) return;
+    sor2_w16(self + OBJ_STATE, 4u);
+    sor2_w16(self + OBJ_ANIM, 0x14u);
+    sor2_w32(self + OBJ_SPEED_Z, 0xFFFE0000u);
+    sor2_w32(self + OBJ_SPEED_X, (uint32_t)((int32_t)(0u - sor2_r32(self + OBJ_SPEED_X)) >> 2));
+    sor2_sound_request(SOUND_WALL);
+}

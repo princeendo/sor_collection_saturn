@@ -7,6 +7,7 @@
  * interrupt masking (ORI #$0700,SR around the map writes) is left out.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     MAP_BUFFER = 0xFFFFA900u,      /* a tile map, unpacked */

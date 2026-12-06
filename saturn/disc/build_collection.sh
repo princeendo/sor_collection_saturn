@@ -114,7 +114,7 @@ if [ -n "${PAD_SCRIPT-}" ]; then
 fi
 if [ -n "${SOR2_ROUTE-}" ]; then
     "$repo_dir/invenv.sh" python -m tools.saturn.pad_script "$SOR2_ROUTE" "$gen_dir/sor2_route.inc" \
-        --name k_sor2_route ${SOR2_ROUTE_TICKS:+--ticks "$SOR2_ROUTE_TICKS"}
+        --name k_sor2_route --compact ${SOR2_ROUTE_TICKS:+--ticks "$SOR2_ROUTE_TICKS"}
     cp "$SOR2_ROUTE" "$output_dir/route.txt"
 fi
 sor2_flags=

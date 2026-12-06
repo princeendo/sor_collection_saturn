@@ -4,6 +4,7 @@
  * and the search for an object to ride.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     EFFECTS = 0xFFFFFA60u,  /* thirteen effect slots, $20 apart */

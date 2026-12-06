@@ -6,6 +6,7 @@
  * original's order and sizes.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     REC_KIND = 0x0Cu,      /* word: the character, 0-6 in twos */

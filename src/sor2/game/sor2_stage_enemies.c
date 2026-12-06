@@ -3,6 +3,7 @@
  * start.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     ENEMIES = 0xFFFFF100u,

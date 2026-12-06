@@ -5,9 +5,13 @@
  * in the driver: those replays do not finish (@unreplayable), so the
  * jump's own writes have no check here, nor its thresholds from above
  * (target animation $30, distance $18). The free effect count's limit 9
- * has no sweep (it would need all thirteen slots set).
+ * has no sweep (it would need all thirteen slots set). The route without
+ * the held life runs the spark chain ($015D94, $015DCC, lifted inside it)
+ * at tick 22080: its captures start at 22000.
  *
  * @every 1
+ * @nohold-every 1
+ * @nohold-from 22000
  * @unreplayable
  * @sweep CE 0 9 --set8 CE 00 --set8 CF 00 --max 32
  * @sweep CE 0 9 --set8 CE 00 --set8 CF 00 --set8 D0 00 --set8 D1 00 --max 32

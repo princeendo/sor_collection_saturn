@@ -2,6 +2,7 @@
  * SoR2 native game logic: is an object outside the screen's width (M2.2b).
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_X = 0x20u,             /* word: X in the stage */

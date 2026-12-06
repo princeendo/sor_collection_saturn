@@ -8,6 +8,7 @@
  * register or flag they leave.
  */
 #include "sor2_game.h"
+SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,     /* word: the state, an index into the state table */
@@ -20,6 +21,7 @@ enum {
     OBJ_TICK = 0x16u,      /* word: the frame's tick */
     OBJ_FRAME = 0x18u,     /* word: the animation frame */
     OBJ_FRAME_END = 0x1Eu, /* byte: bit 0, the animation has ended; bit 4 hides */
+    OBJ_LINK = 0x1Fu,      /* byte: her first slot at $FFFA00 */
     OBJ_X = 0x20u,         /* long: the shadow X */
     OBJ_Y = 0x24u,         /* long: the shadow Y */
     OBJ_SPEED_KEEP = 0x2Au, /* long: the X speed kept */
@@ -32,11 +34,14 @@ enum {
     OBJ_WAIT = 0x4Au,      /* byte: ticks to wait */
     OBJ_SPARK_X = 0x5Au,   /* long: a spark's X speed */
     OBJ_HEIGHT = 0x5Eu,    /* long: the height above the shadow (negative up) */
+    OBJ_HIT = 0x86u,       /* long: the object she hit */
     OBJ_MOVE = 0xCEu,      /* word: the move kind */
     OBJ_MOVE_D0 = 0xD0u,   /* word */
     OBJ_FLAGS_DE = 0xDEu,  /* byte */
     OBJ_LEVEL = 0xDFu,     /* byte: the difficulty, 0-6 used */
     OBJ_ODDS = 0xE0u,      /* 32 bytes: odds and ranges ($00F0E0) */
+    SLOTS = 0xFFFFFA00u,   /* the sprite slots, 32 bytes each */
+    SPARK_REACH = 0x01E626u, /* words: n * n * $100 */
     ENEMY_FIRST = 0xFFFFF100u,
     CAMERA_X = 0xFFFFFC22u,   /* word */
     SECTION = 0xFFFFFC44u,    /* word: the stage section */
@@ -366,4 +371,108 @@ void sor2_electra_jump(uint32_t self, uint8_t d3) {
         return;
     }
     sor2_enemy_hit_test(self, d3);
+}
+
+/* The slot at $FFFA00 that the byte +$1F of `obj` names (sign-extended,
+ * 32 bytes a slot). */
+static uint32_t chain_slot(uint32_t obj) {
+    return SLOTS + (uint32_t)(int32_t)(int16_t)(uint16_t)((uint16_t)(int16_t)(int8_t)sor2_r8(obj + OBJ_LINK) << 5);
+}
+
+/*
+ * @inside $016204
+ *
+ * One link of the spark chain: the slot `slot` (A0) at X (`d0` + $49)
+ * << 16 from self's X +$20 (negated when self faces right, +$0F bit 0
+ * clear: the sparks go the way she faces),
+ * the screen X word then + 4, and +$1E = $1C.
+ */
+static void spark_link(uint32_t self, uint32_t slot, uint16_t d0) {
+    uint32_t x = (uint32_t)(uint16_t)(d0 + 0x49u) << 16;
+    if ((sor2_r8(self + OBJ_FACING) & 1u) == 0u) x = 0u - x;
+    sor2_w32(slot + OBJ_POS, x + sor2_r32(self + OBJ_X));
+    sor2_w16(slot + OBJ_POS, (uint16_t)(sor2_r16(slot + OBJ_POS) + 4u));
+    sor2_w8(slot + OBJ_FRAME_END, 0x1Cu);
+}
+
+/*
+ * @inside $0161F4
+ *
+ * The next slot of the chain after `slot` (its +$1F) as a link at `d0`
+ * ($016204, which it falls into); returns that slot (the original's A0).
+ */
+static uint32_t spark_next(uint32_t self, uint32_t slot, uint16_t d0) {
+    const uint32_t next = chain_slot(slot);
+    spark_link(self, next, d0);
+    return next;
+}
+
+/*
+ * @inside $0161A0
+ *
+ * The spark chain from `slot` (A0) stretched by `d1` (0-$63 between the
+ * links' ends): the first link at d = $63 - d1, less 4; then eight links
+ * at n * (d >> 3) for n = 1-8 (logical shift; the sums on words); the
+ * last one's screen X word less 4. Returns the last slot (A0).
+ */
+static uint32_t spark_chain(uint32_t self, uint32_t slot, uint16_t d1) {
+    const uint16_t d = (uint16_t)(0x63u - d1);
+    spark_link(self, slot, (uint16_t)(d - 4u));
+    const uint16_t step = (uint16_t)(d >> 3);
+    uint16_t at = 0u;
+    for (unsigned i = 0; i < 8u; i++) {
+        at = (uint16_t)(at + step);
+        slot = spark_next(self, slot, at);
+    }
+    sor2_w16(slot + OBJ_POS, (uint16_t)(sor2_r16(slot + OBJ_POS) - 4u));
+    return slot;
+}
+
+/* The word at $01E626 + `index` (squares * $100) over $240 (the
+ * original's DIVU; the quotient alone is read). */
+static uint16_t spark_reach(uint16_t index) {
+    return (uint16_t)(sor2_be16(sor2_data(SPARK_REACH + (uint32_t)(int32_t)(int16_t)index, 2u)) / 0x240u);
+}
+
+/*
+ * @routine $0160E4
+ *
+ * Electra's state $20 (from her whip), `self` (A2), with the dispatcher's
+ * D3.B `d3`: the hit and hold reactions first ($00541A, $00552C; taken:
+ * nothing more). At the animation's end (bit 0 of +$1E) she fights
+ * (animation 0, state 2). Else nothing more on frames above 7 (unsigned)
+ * or on frame 1. Otherwise the whip hits ($004FB2, `d3`); with bit 1 of
+ * +$49 (a hit held) the object she hit (+$86) gets animation $1A with its
+ * facing bit. Then the count +$D0 goes up: up to $0F the spark chain from
+ * her first slot (+$1F) reaches out (spark_chain by the reach at
+ * ($0F - count) * 2), up to $1F it comes back (at (count - $10) * 2) and
+ * the last slot's +$1E is cleared; past $1F her slot chain is freed
+ * ($00570A), +$16 = 1 and the count 0. The dispatcher reads no register
+ * it leaves.
+ */
+void sor2_electra_shock(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if ((sor2_r8(self + OBJ_FRAME_END) & 0x01u) != 0u) {
+        set_anim(self, 0x00u);
+        sor2_w16(self + OBJ_STATE, 2u);
+        return;
+    }
+    const uint16_t frame = sor2_r16(self + OBJ_FRAME);
+    if (frame > 7u || frame == 1u) return;
+    sor2_enemy_hit_test(self, d3);
+    if ((sor2_r8(self + OBJ_FLAGS_49) & 0x02u) != 0u) set_anim(sor2_r32(self + OBJ_HIT), 0x1Au);
+    const uint32_t slot = chain_slot(self);
+    const uint16_t count = (uint16_t)(sor2_r16(self + OBJ_MOVE_D0) + 1u);
+    sor2_w16(self + OBJ_MOVE_D0, count);
+    if (count <= 0x0Fu) {
+        (void)spark_chain(self, slot, spark_reach((uint16_t)((uint16_t)(0x0Fu - count) << 1)));
+    } else if (count <= 0x1Fu) {
+        const uint32_t last = spark_chain(self, slot, spark_reach((uint16_t)((uint16_t)(count - 0x10u) << 1)));
+        sor2_w8(last + OBJ_FRAME_END, 0u);
+    } else {
+        sor2_free_slot_chain(self);
+        sor2_w16(self + OBJ_TICK, 1u);
+        sor2_w16(self + OBJ_MOVE_D0, 0u);
+    }
 }
