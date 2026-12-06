@@ -201,6 +201,19 @@ def lifted_entries(game_dir: Path = GAME_SRC) -> set[int]:
     return out
 
 
+def inside_entries(game_dir: Path = GAME_SRC) -> dict[int, set[int]]:
+    """Each ``@inside $XXXXXX`` entry and the ``@routine`` entries of its file:
+    it has no spec, and its parity is theirs."""
+    out: dict[int, set[int]] = {}
+    if game_dir.is_dir():
+        for f in game_dir.rglob("*.c"):
+            text = f.read_text()
+            routines = {int(h, 16) for h in re.findall(r"@routine \$([0-9A-Fa-f]{6})", text)}
+            for h in re.findall(r"@inside \$([0-9A-Fa-f]{6})", text):
+                out.setdefault(int(h, 16), set()).update(routines)
+    return out
+
+
 def slice_scope(routines: Sequence[dict], first: Mapping[int, int], end_tick: int) -> dict:
     game: set[int] = set()
     sound: set[int] = set()
@@ -504,10 +517,13 @@ def queue(run_dir: Path) -> list[dict]:
     return lift_queue(edges, per_tick, lifted_entries() | inner_entries(routines, run_dispatch(run_dir, routines)), seeds)
 
 
-def parity_clause(lifted: set[int], report: Path | None, native_report: Path | None = None) -> dict:
+def parity_clause(lifted: set[int], report: Path | None, native_report: Path | None = None,
+                  inside: Mapping[int, set[int]] | None = None) -> dict:
     """The parity clause from tests/parity/sor2_parity.sh's report and the
     whole-game native run's (tests/parity/sor2_native_run.sh), which must
-    end "native run: PASS"."""
+    end "native run: PASS". An ``@inside`` entry (``inside``: entry to the
+    routines of its file) has no spec: it passes when one of them passes."""
+    inside = inside or {}
     if not lifted:
         return {"pass": None, "lifted_entries": 0}
     if report is None or not report.exists():
@@ -515,7 +531,8 @@ def parity_clause(lifted: set[int], report: Path | None, native_report: Path | N
     lines = report.read_text().splitlines()
     passing = {int(m.group(1), 16) for line in lines
                if (m := re.match(r"([0-9A-Fa-f]{6}) plain pass:", line))}
-    missing = sorted(lifted - passing)
+    missing = sorted(e for e in lifted
+                     if e not in passing and not (e in inside and inside[e] & passing))
     native = (native_report.read_text().splitlines()
               if native_report is not None and native_report.exists() else [])
     native_ok = bool(native) and native[-1] == "native run: PASS"
@@ -528,9 +545,129 @@ def parity_clause(lifted: set[int], report: Path | None, native_report: Path | N
     return out
 
 
+# Colin's decision (2026-12-05, D-112): the two whole-plane redraw ticks of
+# Stage 1, where the Genesis itself runs 3.6-6.4 frames long behind a faded
+# (black) palette, may commit late on the Saturn for now; tracked to revisit.
+# Probe frame numbers are route tick numbers (a lost tick keeps its number).
+ACCEPTED_LATE_FRAMES = frozenset({8992, 13414})
+# Rule 3: frame n's pad sample is shown at V(n+1). A sample shown a frame
+# later (V(n+2)) is 1.5 frames or more from it to the plane latch.
+TIMELINE_MAX_FRAMES = 1.5
+
+
+def read_display(path: Path) -> dict[int, bool]:
+    """tick -> VDP register 1's display bit, from the same --frame-extra log
+    (its second field is the VDP registers, register 0 first)."""
+    out: dict[int, bool] = {}
+    for line in path.read_text().splitlines():
+        f = line.split()
+        out[int(f[0])] = bool(int(f[1][2:4], 16) & 0x40)
+    return out
+
+
+def stage1_play(ctx: Mapping[int, tuple[int, int, int]], display: Mapping[int, bool]) -> tuple[int, int]:
+    """Stage 1's play on the reference: from its first tick with the display
+    on to the tick before Stage 2 (the stage's load, display off, is not)."""
+    start, end = stage1_window(ctx)
+    on = [t for t in range(start, end) if display.get(t)]
+    if not on:
+        raise ValueError("the display is never on in Stage 1")
+    return on[0], end
+
+
+def read_route_run(summary: Path) -> dict:
+    """The figures of a Saturn route run (tools/saturn/sor2_slice_run.sh's
+    summary.txt, from tools/saturn/sor2_slice_probe.py summary)."""
+    text = summary.read_text()
+
+    def one(pattern: str, cast=int):
+        m = re.search(pattern, text, re.M)
+        return cast(m.group(1)) if m else None
+
+    def listed(pattern: str) -> list[int] | None:
+        m = re.search(pattern, text, re.M)
+        return [int(x) for x in re.findall(r"\d+", m.group(1))] if m else None
+
+    return {
+        "probe_version": one(r"^probe version (\d+)"),
+        "route_ticks": one(r"route ticks (\d+)"),
+        "late": one(r"^late commits (\d+)"),
+        "late_listed": listed(r"^late commits \d+\s+listed: \[([^\]]*)\]"),
+        "v1_dropped": one(r"^VDP1 lists dropped[^:]*\): (\d+)"),
+        "starves": one(r"^stream: .*\bstarves (\d+)"),
+        "lost": listed(r"^lost ticks .*frames: \[([^\]]*)\]"),
+        "latency_frames": one(r"plane latch\), ticks: .*= ([0-9.]+) frames", float),
+        "plots_seen": one(r"^VDP1: first plot end seen for (\d+) of"),
+        "plots_before": one(r"ended before V\(n\+1\) in (\d+) frames"),
+    }
+
+
+def fps_clause(run: Mapping | None, play: tuple[int, int],
+               accepted: frozenset[int] = ACCEPTED_LATE_FRAMES) -> dict:
+    """Stage 1 two-player co-op holds 60.0 fps: the Saturn route run (no
+    cartridge: stock 2 MiB) plays all of Stage 1, every commit in Stage 1's
+    play is on time except the accepted frames, and no VDP1 list is
+    dropped. Failure case: one more late frame in the play is rejected."""
+    if run is None:
+        return {"pass": None, "why": "no Saturn route run (ROUTE_RUN)"}
+    first, end = play
+
+    def judge(late: Sequence[int]) -> dict:
+        out: dict = {"stage1_play_frames": [first, end - 1], "accepted": sorted(accepted)}
+        whys = []
+        if run["late"] is None or run["late_listed"] is None or run["v1_dropped"] is None:
+            whys.append("the summary lacks the late commits or VDP1 drops")
+        else:
+            if len(run["late_listed"]) < run["late"]:
+                whys.append(f"only {len(run['late_listed'])} of {run['late']} late commits are listed")
+            if (run["route_ticks"] or 0) < end:
+                whys.append(f"the run stopped at route tick {run['route_ticks']}, before Stage 1's end ({end})")
+            if run["v1_dropped"]:
+                whys.append(f"{run['v1_dropped']} VDP1 lists dropped")
+        in_play = sorted(f for f in late if first <= f < end)
+        out["late_in_play"] = in_play
+        out["late_not_accepted"] = [f for f in in_play if f not in accepted]
+        if out["late_not_accepted"]:
+            whys.append(f"late commits in Stage 1's play: {out['late_not_accepted']}")
+        out["pass"] = not whys
+        if whys:
+            out["why"] = "; ".join(whys)
+        return out
+
+    late = run["late_listed"] or []
+    out = judge(late)
+    spare = next(f for f in range(first, end) if f not in accepted and f not in late)
+    out["failure_case_rejected"] = judge([*late, spare])["pass"] is False
+    out["pass"] = out["pass"] and out["failure_case_rejected"]
+    return out
+
+
+def timeline_clause(run: Mapping | None) -> dict:
+    """Rule 3's timeline measured against the Genesis reference (about 1.0
+    frame from the pad sample to the plane latch): the Saturn shows frame
+    n's sample at V(n+1), and every VDP1 plot in the frame log ends before
+    V(n+1). Failure case: a sample shown a frame later is rejected."""
+    if run is None:
+        return {"pass": None, "why": "no Saturn route run (ROUTE_RUN)"}
+    lat = run["latency_frames"]
+
+    def ok(latency: float | None) -> bool:
+        return (latency is not None and latency < TIMELINE_MAX_FRAMES and run["plots_seen"] is not None
+                and run["plots_seen"] > 0 and run["plots_before"] == run["plots_seen"])
+
+    out = {"sample_to_plane_latch_frames": lat, "genesis_frames": 1.0,
+           "vdp1_plots_seen": run["plots_seen"], "vdp1_plots_before_next_vblank": run["plots_before"],
+           "failure_case_rejected": not ok((lat or 0.0) + 1.0)}
+    out["pass"] = ok(lat) and out["failure_case_rejected"]
+    return out
+
+
 def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: str,
-         parity_report: Path | None = None, native_report: Path | None = None) -> dict:
+         parity_report: Path | None = None, native_report: Path | None = None,
+         route_run: Path | None = None) -> dict:
     sc = scope(run_dir)
+    play = stage1_play(read_ctx(run_dir / "2p.ctx"), read_display(run_dir / "2p.ctx"))
+    run = read_route_run(route_run / "summary.txt") if route_run is not None else None
     join = p2_join(work, rom, candidate)
     lifted = lifted_entries()
     routines = json.loads((run_dir / "sor2_manifest.json").read_text())["routines"]
@@ -550,15 +687,15 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
                          "inner_entries": len(all_entries & inner),
                          "dispatch_targets_kept": len(all_entries & dispatched),
                          "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE})},
-        "stage1_2p_60fps_stock_2mib": {"pass": None, "why": "no SOR2.BIN slice candidate exists"},
-        "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report),
-        "frame_timeline_measured": {"pass": None, "why": "needs the slice's renderer on sat_video.c"},
+        "stage1_2p_60fps_stock_2mib": fps_clause(run, play),
+        "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report, inside_entries()),
+        "frame_timeline_measured": timeline_clause(run),
         "p2_object_agrees_at_join_tick": {"pass": join["candidate_agrees"],
                                           "check_sound": join["check_sound"],
                                           "failure_case_rejected": join["failure_case_rejected"]},
     }
     passed = all(c["pass"] is True for c in clauses.values())
-    return {"command": command, "scope": sc, "p2_join": join, "clauses": clauses,
+    return {"command": command, "scope": sc, "p2_join": join, "route_run": run, "clauses": clauses,
             "gate_pass": passed}
 
 
@@ -579,6 +716,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--rom", type=Path, default=ROM)
     g.add_argument("--parity", type=Path)
     g.add_argument("--native-run", type=Path)
+    g.add_argument("--route-run", type=Path)
     g.add_argument("--command", default="")
     q = sub.add_parser("queue")
     q.add_argument("run_dir", type=Path)
@@ -603,7 +741,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print()
         return 0 if r["check_sound"] and r["failure_case_rejected"] and r["candidate_agrees"] else 1
     report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command, args.parity,
-                  args.native_run)
+                  args.native_run, args.route_run)
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     sc, hot = report["scope"]["slice"], report["scope"]["stage1_work"]
     print(f"slice: {sc['entries']} entries ({sc['game_entries']} game, "

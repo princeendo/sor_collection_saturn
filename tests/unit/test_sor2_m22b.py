@@ -93,6 +93,7 @@ def test_stage1_window_and_tags(tmp_path: Path) -> None:
     (tmp_path / "a.c").write_text("/* @routine $020D0E */\n/* @routine $0030c0 */\n/* @inside $00ADB0 */\n")
     assert sor2_m22b.lifted_entries(tmp_path) == {0x020D0E, 0x0030C0, 0x00ADB0}
     assert sor2_m22b.lifted_entries(tmp_path / "missing") == set()
+    assert sor2_m22b.inside_entries(tmp_path) == {0x00ADB0: {0x020D0E, 0x0030C0}}
     seeds = tmp_path / "seeds"
     seeds.mkdir()
     for name in ("sor2_020d0e.c", "sor2_natives.c", "sor2_snd.c"):
@@ -115,6 +116,11 @@ def test_parity_clause_reads_the_report(tmp_path: Path) -> None:
     native.write_text("native run: PASS\n")
     missing = sor2_m22b.parity_clause({0x020D0E, 0x021F6A}, report, native)
     assert missing["pass"] is False and missing["missing"] == ["$021F6A"]
+    # An @inside entry passes with a routine of its file, and only then.
+    assert sor2_m22b.parity_clause({0x020D0E, 0x00ADB0}, report, native,
+                                   {0x00ADB0: {0x020D0E}})["pass"] is True
+    inner = sor2_m22b.parity_clause({0x020D0E, 0x00ADB0}, report, native, {0x00ADB0: {0x021F6A}})
+    assert inner["pass"] is False and inner["missing"] == ["$00ADB0"]
     report.write_text("020D0E plain pass: ...\nparity: FAIL\n")
     assert sor2_m22b.parity_clause({0x020D0E}, report, native)["pass"] is False
 
@@ -174,3 +180,54 @@ def test_lift_queue_puts_callees_first_and_hot_work_early() -> None:
     assert {r["entry"]: r["group"] for r in rows}[0x400] == 2
     assert {r["entry"]: r["kind"] for r in rows}[0x600] == "seed"
     assert order.index(0x400) < order.index(0x600)  # 5 a tick before 0
+
+
+SUMMARY = """probe version 6; frames 15490  route ticks 15491  VBlank-in 16042
+stop: no pack $10ABD0; stop tick 0 reached at frame 0
+late commits 4  listed: [1, 2, 1633, 8992]
+VDP1 lists dropped (the last plot had not ended by V(n)): 0  listed: []
+stream: playing 1 wraps 0 rejoins 0 starves 0 late 0 min_lead 454
+lost ticks (no logic: the last handler's long display-on stage DMA, D-107): 2  frames: [665, 1766]
+  sample to V(n+1) (plane latch), ticks: mean 3773.7 p50 3773.7  = 1.08 frames
+VDP1: first plot end seen for 2048 of 2048 frames
+  ended before V(n+1) in 2048 frames; least slack 32 lines (427 ticks)
+"""
+
+
+def test_stage1_play_starts_with_the_display(tmp_path: Path) -> None:
+    ctx = tmp_path / "2p.ctx"
+    regs_off, regs_on = "0424" + "00" * 22, "0464" + "00" * 22
+    rows = [(9, 0x04, 0, regs_on), (10, 0x14, 0, regs_off), (11, 0x14, 0, regs_off), (12, 0x14, 0, regs_on),
+            (13, 0x14, 0, regs_on), (14, 0x14, 2, regs_on)]
+    ctx.write_text("".join(f"{t} {r} 0 0 0 00 {m:02X} 00 {s:02X} 00 00\n" for t, m, s, r in rows))
+    assert sor2_m22b.read_display(ctx) == {9: True, 10: False, 11: False, 12: True, 13: True, 14: True}
+    assert sor2_m22b.stage1_play(sor2_m22b.read_ctx(ctx), sor2_m22b.read_display(ctx)) == (12, 14)
+
+
+def test_fps_clause_counts_late_commits_in_stage1_play(tmp_path: Path) -> None:
+    (tmp_path / "summary.txt").write_text(SUMMARY)
+    run = sor2_m22b.read_route_run(tmp_path / "summary.txt")
+    assert run["late_listed"] == [1, 2, 1633, 8992] and run["lost"] == [665, 1766]
+    assert run["latency_frames"] == 1.08 and run["plots_seen"] == run["plots_before"] == 2048
+    assert sor2_m22b.fps_clause(None, (1635, 15490))["pass"] is None
+    ok = sor2_m22b.fps_clause(run, (1635, 15490))
+    assert ok["pass"] is True and ok["late_in_play"] == [8992] and ok["failure_case_rejected"] is True
+    # Without Colin's accepted frames, or with the stage load counted, it fails.
+    bad = sor2_m22b.fps_clause(run, (1635, 15490), frozenset())
+    assert bad["pass"] is False and bad["late_not_accepted"] == [8992]
+    assert sor2_m22b.fps_clause(run, (1623, 15490))["late_not_accepted"] == [1633]
+    # A run that stops before Stage 1's end, or drops a VDP1 list, fails.
+    assert sor2_m22b.fps_clause({**run, "route_ticks": 9000}, (1635, 15490))["pass"] is False
+    assert sor2_m22b.fps_clause({**run, "v1_dropped": 1}, (1635, 15490))["pass"] is False
+    # A truncated late list cannot pass.
+    assert sor2_m22b.fps_clause({**run, "late": 70}, (1635, 15490))["pass"] is False
+
+
+def test_timeline_clause_wants_the_sample_shown_at_the_next_vblank(tmp_path: Path) -> None:
+    (tmp_path / "summary.txt").write_text(SUMMARY)
+    run = sor2_m22b.read_route_run(tmp_path / "summary.txt")
+    assert sor2_m22b.timeline_clause(None)["pass"] is None
+    ok = sor2_m22b.timeline_clause(run)
+    assert ok["pass"] is True and ok["failure_case_rejected"] is True
+    assert sor2_m22b.timeline_clause({**run, "latency_frames": 1.81})["pass"] is False
+    assert sor2_m22b.timeline_clause({**run, "plots_before": 2047})["pass"] is False

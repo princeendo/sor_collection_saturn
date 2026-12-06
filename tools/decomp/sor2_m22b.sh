@@ -24,11 +24,16 @@
 #    per-tick work is, player 2's object at the join tick against the
 #    reference (and the failure case: a reader of port 1 only), and each
 #    gate clause. CANDIDATE, when set, is a Saturn run's 64 KiB work RAM at
-#    the join tick of tests/parity/scripts/sor2_p2_join.txt.
+#    the join tick of tests/parity/scripts/sor2_p2_join.txt. ROUTE_RUN, when
+#    set, is a tools/saturn/sor2_slice_run.sh RUN_DIR of the two-player route
+#    build (SOR2_ROUTE=research/m2.2a-routes/2p-ab-brawl.txt
+#    SOR2_ROUTE_TICKS=16000 SOR2_HOLD_LIFE=1): its summary.txt gives the 60
+#    fps and frame-timeline clauses.
 #
 # Usage: tools/decomp/sor2_m22b.sh OUT_DIR
 #   ROM        default local/inputs/streets-of-rage-2-usa.md
-#   CANDIDATE  optional work RAM image (see 3)
+#   CANDIDATE  optional work RAM image (see 4)
+#   ROUTE_RUN  optional Saturn route run directory (see 4)
 #
 # Needs the cartridge; writes only under OUT_DIR. Exit status 0 only when
 # the gate passes.
@@ -101,6 +106,7 @@ rm -rf "$out/run-t"
 
 shasum -a 256 "$rom" "$route" tests/parity/scripts/sor2_p2_join.txt \
     tests/parity/scripts/sor2_p2_idle.txt ${CANDIDATE:+"$CANDIDATE"} \
+    ${ROUTE_RUN:+"$ROUTE_RUN/summary.txt"} \
     | sed "s#  $repo_dir/#  #" > "$out/inputs.sha256"
 # SCOPE_ONLY=1 stops here: the inputs for `sor2_m22b.py scope` and
 # `queue` are written, no parity and no gate report.
@@ -114,5 +120,6 @@ ROM="$rom" tests/parity/sor2_native_run.sh "$out/native" > "$out/native.out" 2>&
 ROM="$rom" NATIVE_RUN="$out/native/native_run.txt" tests/parity/sor2_parity.sh "$out/parity" \
     > "$out/parity.out" 2>&1 || true
 "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b gate "$out" "$out" "$out/m22b.json" \
-    --rom "$rom" ${CANDIDATE:+--candidate "$CANDIDATE"} --parity "$out/parity/parity.txt" \
+    --rom "$rom" ${CANDIDATE:+--candidate "$CANDIDATE"} ${ROUTE_RUN:+--route-run "$ROUTE_RUN"} \
+    --parity "$out/parity/parity.txt" \
     --native-run "$out/native/native_run.txt" --command "tools/decomp/sor2_m22b.sh $1"
