@@ -16,7 +16,8 @@ Commands (run by ``tools/decomp/sor2_m22b.sh``):
                                            64 KiB work RAM; without one, the
                                            failure case only
     sor2_m22b.py gate RUN_DIR WORK OUT.json [--candidate WRAM] [--parity FILE]
-                                           [--native-run FILE] [--command C]
+                                           [--native-run FILE] [--route-run DIR]
+                                           [--pictures DIR] [--command C]
     sor2_m22b.py queue RUN_DIR OUT.tsv     the slice's entries not yet lifted,
                                            callees first (``lift_queue``)
 
@@ -42,6 +43,12 @@ both are the slots ``md_sor2_hold_life`` scans). On the join tick of
 ``tests/parity/scripts/sor2_p2_join.txt`` (2161) the reference's slot
 already differs from the idle script's (``$FFF001``, ``$FFF03B``), so the
 clause can fail on that tick.
+
+``--pictures`` is ``tools/saturn/sor2_stage1_pictures.sh``'s directory: for
+each tick in ``STAGE1_PICTURE_TICKS``, the host reference's picture
+(``host-T.ppm``) and the slice's held picture (``saturn-T.ppm``), both with
+both players' life held. The picture clause passes when every pair matches
+in every pixel (the 2026-12-06 review: no other clause looks at pixels).
 """
 
 from __future__ import annotations
@@ -56,6 +63,8 @@ from pathlib import Path
 
 from tools.decomp.batches import SOUND_BASE, IN_GAME, read_ctx, routine_insns
 from tools.saturn.pad_script import Line, parse
+from tools.saturn.picture_compare import compare
+from tools.saturn.ppm_tools import read_ppm
 
 REPO = Path(__file__).resolve().parents[2]
 ROM = REPO / "local" / "inputs" / "streets-of-rage-2-usa.md"
@@ -662,9 +671,58 @@ def timeline_clause(run: Mapping | None) -> dict:
     return out
 
 
+# Stage 1 play ticks whose held picture must equal the host reference's.
+# 4260 and 15230 kept stale sprites on lines 197-223 before the bottom-row
+# clear (D-113); 7462 is Stage 1's busiest frame.
+STAGE1_PICTURE_TICKS = (4260, 7462, 15230)
+# sor2_slice_picture.sh crops the capture to 320x240 with the 320x224
+# picture 8 lines down.
+PICTURE_OFFSET = (0, 8)
+# The failure case: one stale pixel on a line the VBlank erase misses.
+PICTURE_FAILURE_PIXEL = (160, 210)
+
+
+def picture_clause(pictures: Path | None, ticks: Sequence[int] = STAGE1_PICTURE_TICKS) -> dict:
+    """The slice shows what the reference shows during Stage 1 play: at each
+    tick the held Saturn picture equals the host reference's in every pixel.
+    Failure case: the first pair with one bottom-line pixel changed (a stale
+    sprite pixel) is rejected."""
+    if pictures is None:
+        return {"pass": None, "why": "no Stage 1 pictures (PICTURES)"}
+    out: dict = {"ticks": list(ticks), "mismatched": {}, "missing": []}
+    sample = None
+    for t in ticks:
+        host_path, sat_path = pictures / f"host-{t}.ppm", pictures / f"saturn-{t}.ppm"
+        if not (host_path.is_file() and sat_path.is_file()):
+            out["missing"].append(t)
+            continue
+        host, sat = read_ppm(host_path), read_ppm(sat_path)
+        out["mismatched"][str(t)] = compare(host, sat, PICTURE_OFFSET)
+        if sample is None:
+            sample = (host, sat)
+    whys = []
+    if out["missing"]:
+        whys.append(f"no picture pair for ticks {out['missing']}")
+    off = {t: n for t, n in out["mismatched"].items() if n}
+    if off:
+        whys.append(f"pixels differ: {off}")
+    out["failure_case_rejected"] = False
+    if sample is not None:
+        host, (w, h, rgb) = sample
+        x, y = PICTURE_FAILURE_PIXEL
+        i = 3 * ((y + PICTURE_OFFSET[1]) * w + x + PICTURE_OFFSET[0])
+        stale = bytearray(rgb)
+        stale[i] ^= 0xF8
+        out["failure_case_rejected"] = compare(host, (w, h, bytes(stale)), PICTURE_OFFSET) > 0
+    out["pass"] = not whys and out["failure_case_rejected"]
+    if whys:
+        out["why"] = "; ".join(whys)
+    return out
+
+
 def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: str,
          parity_report: Path | None = None, native_report: Path | None = None,
-         route_run: Path | None = None) -> dict:
+         route_run: Path | None = None, pictures: Path | None = None) -> dict:
     sc = scope(run_dir)
     play = stage1_play(read_ctx(run_dir / "2p.ctx"), read_display(run_dir / "2p.ctx"))
     run = read_route_run(route_run / "summary.txt") if route_run is not None else None
@@ -690,6 +748,7 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
         "stage1_2p_60fps_stock_2mib": fps_clause(run, play),
         "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report, inside_entries()),
         "frame_timeline_measured": timeline_clause(run),
+        "stage1_pictures_match": picture_clause(pictures),
         "p2_object_agrees_at_join_tick": {"pass": join["candidate_agrees"],
                                           "check_sound": join["check_sound"],
                                           "failure_case_rejected": join["failure_case_rejected"]},
@@ -717,6 +776,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--parity", type=Path)
     g.add_argument("--native-run", type=Path)
     g.add_argument("--route-run", type=Path)
+    g.add_argument("--pictures", type=Path)
     g.add_argument("--command", default="")
     q = sub.add_parser("queue")
     q.add_argument("run_dir", type=Path)
@@ -741,7 +801,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print()
         return 0 if r["check_sound"] and r["failure_case_rejected"] and r["candidate_agrees"] else 1
     report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command, args.parity,
-                  args.native_run, args.route_run)
+                  args.native_run, args.route_run, args.pictures)
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     sc, hot = report["scope"]["slice"], report["scope"]["stage1_work"]
     print(f"slice: {sc['entries']} entries ({sc['game_entries']} game, "

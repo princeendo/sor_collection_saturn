@@ -211,9 +211,10 @@ and TVMD are right.
 **Fixed in Mednafen (2026-12-06).** A polygon over rows 192–223 starts the
 list whenever the buffer's previous list reached those rows. The held
 pictures at 7462 and 15000 now match the reference in every pixel, and
-rule 3's same-frame sprites are kept. Still open: a picture check in the
-gate during Stage 1 play, and how far a console's VBlank erase reaches
-(row 192 is 5 rows above Mednafen's 197).
+rule 3's same-frame sprites are kept. The gate now checks pictures during Stage 1
+play (`stage1_pictures_match`: ticks 4260, 7462 and 15230, all 0 differ).
+Still open: how far a console's VBlank erase reaches (row 192 is 5 rows
+above Mednafen's 197).
 [Review](../research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).
 
 ## Two accepted late Stage 1 commits (M2.2b, tracked)

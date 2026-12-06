@@ -231,3 +231,36 @@ def test_timeline_clause_wants_the_sample_shown_at_the_next_vblank(tmp_path: Pat
     assert ok["pass"] is True and ok["failure_case_rejected"] is True
     assert sor2_m22b.timeline_clause({**run, "latency_frames": 1.81})["pass"] is False
     assert sor2_m22b.timeline_clause({**run, "plots_before": 2047})["pass"] is False
+
+
+def _write_pair(out: Path, tick: int, stale: tuple[int, int] | None = None) -> None:
+    """A host picture (320x224, Genesis levels) and the Saturn capture of the
+    same picture (320x240, 8 lines down, 5-bit levels); `stale` changes one
+    Saturn pixel of the picture."""
+    host = bytes((73 if (x + y) % 3 else 219) for y in range(224) for x in range(320) for _ in range(3))
+    sat = bytearray(320 * 240 * 3)
+    for y in range(224):
+        for x in range(320):
+            v = 9 << 3 if (x + y) % 3 else 27 << 3
+            i = 3 * ((y + 8) * 320 + x)
+            sat[i:i + 3] = bytes((v, v, v))
+    if stale is not None:
+        x, y = stale
+        sat[3 * ((y + 8) * 320 + x)] ^= 0xF8
+    (out / f"host-{tick}.ppm").write_bytes(b"P6\n320 224\n255\n" + host)
+    (out / f"saturn-{tick}.ppm").write_bytes(b"P6\n320 240\n255\n" + bytes(sat))
+
+
+def test_picture_clause_wants_every_tick_to_match_in_every_pixel(tmp_path: Path) -> None:
+    ticks = (4260, 7462)
+    assert sor2_m22b.picture_clause(None, ticks)["pass"] is None
+    _write_pair(tmp_path, 4260)
+    missing = sor2_m22b.picture_clause(tmp_path, ticks)
+    assert missing["pass"] is False and missing["missing"] == [7462]
+    _write_pair(tmp_path, 7462)
+    ok = sor2_m22b.picture_clause(tmp_path, ticks)
+    assert ok["pass"] is True and ok["failure_case_rejected"] is True
+    assert ok["mismatched"] == {"4260": 0, "7462": 0}
+    _write_pair(tmp_path, 7462, stale=(5, 220))  # a sprite trail below line 197
+    bad = sor2_m22b.picture_clause(tmp_path, ticks)
+    assert bad["pass"] is False and bad["mismatched"]["7462"] == 1

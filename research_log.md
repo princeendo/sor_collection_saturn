@@ -1,5 +1,20 @@
 # Research Log
 
+## 2026-12-06 — M2.2b: Stage 1 picture clause in the gate
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache, no cartridge).
+
+- `tools/decomp/sor2_m22b.py` has a sixth clause, `stage1_pictures_match`.
+  Its input is `PICTURES`, from `tools/saturn/sor2_stage1_pictures.sh`:
+  held route builds at 4260, 7462 and 15230, with life held on both sides.
+- It passes only when every pixel matches. Its failure case (one stale
+  pixel on line 210) is rejected.
+- At `94371ba` all three ticks show 0 differing pixels. An unfixed build
+  (`3d058e4`) fails at 7462 with 6,046.
+- Unit tests cover a missing tick, a match and a stale pixel.
+
+[Record](research/m2.2b-sor2-slice.md#stage-1-picture-clause-2026-12-06-confirmed-saturn-emulator).
+
 ## 2026-12-06 — M2.2b: VDP1 bottom rows cleared
 
 **Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache, no cartridge,
