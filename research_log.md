@@ -1,5 +1,32 @@
 # Research Log
 
+## 2026-12-05 — Workspace cleanup (homelab archive)
+
+**Confirmed, Host.** Archived closed experiment output and finished milestone
+scratch from the `dcb8492` checkout to `plex-thin` under
+`/mnt/HD/Seagate22TB/filebrowser-inbox/Archives/StreetsOfRageCollection-Saturn/`,
+in two batches laid out like the 2026-11-28 ones (`artifacts.tar.zst`,
+`MANIFEST.tsv`, `SHA256SUMS`, `verify.py`, `README.md` with restore steps):
+
+- `2026-12-06T015129Z`: `local/exp66`, `local/exp82`–`local/exp100`,
+  `local/m03`, `m21b`, `m22a`, `slave-sh2`, `merge66`, `natbench`, `con66`,
+  `md-catalog.dat`; 4,700 files, 1,293,007,791 bytes. `links.tsv` recreates
+  the 31 `local/exp99/pic` links into `exp97`.
+- `2026-12-06T015345Z-mdrt`: `local/mdrt` except `exp67` (kept: the census
+  tool reads its routes); 658 files, 160,976,689 bytes.
+
+No member equals a cartridge input or firmware file by SHA-256; the 92
+Mednafen profile links in run folders were left out. On the server,
+`sha256sum -c SHA256SUMS` and `python3 verify.py` passed for both batches,
+and one sampled file from each restored byte for byte. The Mac files were
+re-hashed against the manifests just before removal (0 differ) and moved to
+the macOS Trash with RetroArch's stock `database`, `assets`, `shaders` and
+`overlays` downloads (357 MB; `core-src` and config stay). The working
+folder went from 2.2 GB to 507 MB. Plex health passed before and after.
+Nothing the running `b4b7656` gate reads was touched. The EXP-0100 CSV the
+[direction review](research/collection-direction-review.md) recomputes from
+is in the first batch.
+
 ## 2026-12-05 — M2.2b: Colin accepts two late frames; gate at `c7ce3bd`; gate tool reads the Saturn run
 
 - Colin's decision: frames 8992 and 13414 (whole-plane redraws, Genesis

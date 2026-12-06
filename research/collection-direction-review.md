@@ -54,6 +54,8 @@ If that comparison holds, finish the specific SoR2 presentation defects and the 
 
 The timing audit re-read retained data using CPython 3.13.13. Input was `local/exp100/resume.csv`, SHA-256 `2af68c368c88d07e3feea5e9e96847fa71af5e2738835a6c51cb0cc884077024`. The expected rate was the published rounded 1.4. The check also split the excluded repeats into boot and later high-cost steps. This is a host recomputation of recorded Saturn-emulator evidence. No new console run or playtest was performed.
 
+Since 2026-12-05 that file is in the homelab archive batch `2026-12-06T015129Z` (same SHA-256); restore it with that batch's `README.md` before running the check.
+
 ```sh
 ./invenv.sh python - <<'PY'
 import csv
