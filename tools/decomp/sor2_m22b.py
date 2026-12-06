@@ -65,6 +65,7 @@ from tools.decomp.batches import SOUND_BASE, IN_GAME, read_ctx, routine_insns
 from tools.saturn.pad_script import Line, parse
 from tools.saturn.picture_compare import compare
 from tools.saturn.ppm_tools import read_ppm
+from tools.saturn.sor2_slice_probe import FRAME_TICKS
 
 REPO = Path(__file__).resolve().parents[2]
 ROM = REPO / "local" / "inputs" / "streets-of-rage-2-usa.md"
@@ -559,6 +560,13 @@ def parity_clause(lifted: set[int], report: Path | None, native_report: Path | N
 # (black) palette, may commit late on the Saturn for now; tracked to revisit.
 # Probe frame numbers are route tick numbers (a lost tick keeps its number).
 ACCEPTED_LATE_FRAMES = frozenset({8992, 13414})
+# An accepted late frame may miss one VBlank, not two: its busy (logic, pad
+# step and build, FRT ticks) stays under two frames. Colin accepted 8992
+# (152%) and 13414 (134%), 2026-12-05.
+ACCEPTED_LATE_MAX_FRAMES = 2.0
+# Version 6 keeps the heavy frames (late, lost, busy) whole: the accepted
+# late frames' busy comes from there (heavy.csv).
+ROUTE_PROBE_VERSION = 6
 # Rule 3: frame n's pad sample is shown at V(n+1). A sample shown a frame
 # later (V(n+2)) is 1.5 frames or more from it to the plane latch.
 TIMELINE_MAX_FRAMES = 1.5
@@ -584,9 +592,32 @@ def stage1_play(ctx: Mapping[int, tuple[int, int, int]], display: Mapping[int, b
     return on[0], end
 
 
+def read_heavy_busy(path: Path) -> dict[int, int]:
+    """frame -> busy (FRT ticks) of each heavy frame in a route run's
+    heavy.csv (tools/saturn/sor2_slice_probe.py frames --heavy)."""
+    if not path.is_file():
+        return {}
+    lines = path.read_text().splitlines()
+    if not lines:
+        return {}
+    cols = lines[0].split(",")
+    fi, bi = cols.index("frame"), cols.index("busy")
+    return {int(r[fi]): int(r[bi]) for r in (line.split(",") for line in lines[1:] if line)}
+
+
+def read_native_lost(report: Path | None) -> list[int] | None:
+    """The route's lost ticks in the host native run's report (the
+    reference's lag ticks: the run fails on any lost-tick mismatch)."""
+    if report is None or not report.is_file():
+        return None
+    m = re.search(r"^route lost ticks: ([\d ]*)$", report.read_text(), re.M)
+    return [int(x) for x in m.group(1).split()] if m else None
+
+
 def read_route_run(summary: Path) -> dict:
     """The figures of a Saturn route run (tools/saturn/sor2_slice_run.sh's
-    summary.txt, from tools/saturn/sor2_slice_probe.py summary)."""
+    summary.txt, from tools/saturn/sor2_slice_probe.py summary, and the
+    heavy frames' busy from heavy.csv beside it)."""
     text = summary.read_text()
 
     def one(pattern: str, cast=int):
@@ -608,22 +639,41 @@ def read_route_run(summary: Path) -> dict:
         "latency_frames": one(r"plane latch\), ticks: .*= ([0-9.]+) frames", float),
         "plots_seen": one(r"^VDP1: first plot end seen for (\d+) of"),
         "plots_before": one(r"ended before V\(n\+1\) in (\d+) frames"),
+        "heavy_busy": read_heavy_busy(summary.with_name("heavy.csv")),
     }
 
 
 def fps_clause(run: Mapping | None, play: tuple[int, int],
-               accepted: frozenset[int] = ACCEPTED_LATE_FRAMES) -> dict:
+               accepted: frozenset[int] = ACCEPTED_LATE_FRAMES,
+               reference_lost: Sequence[int] | None = None) -> dict:
     """Stage 1 two-player co-op holds 60.0 fps: the Saturn route run (no
-    cartridge: stock 2 MiB) plays all of Stage 1, every commit in Stage 1's
-    play is on time except the accepted frames, and no VDP1 list is
-    dropped. Failure case: one more late frame in the play is rejected."""
+    cartridge: stock 2 MiB, probe version 6 or later) plays all of Stage 1,
+    every commit in Stage 1's play is on time except the accepted frames,
+    each accepted late frame misses one VBlank at most (busy under
+    ACCEPTED_LATE_MAX_FRAMES), no VDP1 list is dropped, the stream never
+    starves, and the logic loses exactly the reference's lag ticks (the host
+    native run's route lost ticks). Failure cases, each rejected: one more
+    late frame in the play; an accepted late frame at the busy bound; one
+    lost tick missing."""
     if run is None:
         return {"pass": None, "why": "no Saturn route run (ROUTE_RUN)"}
     first, end = play
+    bound = int(ACCEPTED_LATE_MAX_FRAMES * FRAME_TICKS)
 
-    def judge(late: Sequence[int]) -> dict:
+    def judge(late: Sequence[int], heavy: Mapping[int, int], lost: Sequence[int] | None) -> dict:
         out: dict = {"stage1_play_frames": [first, end - 1], "accepted": sorted(accepted)}
         whys = []
+        if (run["probe_version"] or 0) < ROUTE_PROBE_VERSION:
+            whys.append(f"probe version {run['probe_version']}, needs {ROUTE_PROBE_VERSION} (heavy frames)")
+        if run["starves"] is None:
+            whys.append("the summary lacks the stream's starves")
+        elif run["starves"]:
+            whys.append(f"the stream starved {run['starves']} times")
+        out["lost_ticks"] = lost
+        if reference_lost is None:
+            whys.append("no reference lost ticks (the host native run's route lost ticks)")
+        elif lost is None or list(lost) != list(reference_lost):
+            whys.append(f"lost ticks {lost} are not the reference's {list(reference_lost)}")
         if run["late"] is None or run["late_listed"] is None or run["v1_dropped"] is None:
             whys.append("the summary lacks the late commits or VDP1 drops")
         else:
@@ -638,15 +688,36 @@ def fps_clause(run: Mapping | None, play: tuple[int, int],
         out["late_not_accepted"] = [f for f in in_play if f not in accepted]
         if out["late_not_accepted"]:
             whys.append(f"late commits in Stage 1's play: {out['late_not_accepted']}")
+        out["accepted_late_busy_pct"] = {}
+        for f in in_play:
+            if f not in accepted:
+                continue
+            busy = heavy.get(f)
+            out["accepted_late_busy_pct"][str(f)] = None if busy is None else round(100 * busy / FRAME_TICKS, 1)
+            if busy is None:
+                whys.append(f"accepted late frame {f}: busy not recorded (heavy frames)")
+            elif busy >= bound:
+                whys.append(f"accepted late frame {f}: busy {100 * busy / FRAME_TICKS:.0f}%, "
+                            f"bound {100 * ACCEPTED_LATE_MAX_FRAMES:.0f}%")
         out["pass"] = not whys
         if whys:
             out["why"] = "; ".join(whys)
         return out
 
     late = run["late_listed"] or []
-    out = judge(late)
+    heavy = run.get("heavy_busy") or {}
+    lost = run["lost"]
+    out = judge(late, heavy, lost)
     spare = next(f for f in range(first, end) if f not in accepted and f not in late)
-    out["failure_case_rejected"] = judge([*late, spare])["pass"] is False
+    in_play_accepted = [f for f in late if first <= f < end and f in accepted]
+    cases = {"one_more_late_frame": judge([*late, spare], heavy, lost)["pass"] is False}
+    if in_play_accepted:
+        f = in_play_accepted[0]
+        cases["accepted_frame_at_busy_bound"] = judge(late, {**heavy, f: bound}, lost)["pass"] is False
+    if lost:
+        cases["one_lost_tick_missing"] = judge(late, heavy, lost[1:])["pass"] is False
+    out["failure_cases"] = cases
+    out["failure_case_rejected"] = all(cases.values())
     out["pass"] = out["pass"] and out["failure_case_rejected"]
     return out
 
@@ -745,7 +816,7 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
                          "inner_entries": len(all_entries & inner),
                          "dispatch_targets_kept": len(all_entries & dispatched),
                          "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE})},
-        "stage1_2p_60fps_stock_2mib": fps_clause(run, play),
+        "stage1_2p_60fps_stock_2mib": fps_clause(run, play, reference_lost=read_native_lost(native_report)),
         "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report, inside_entries()),
         "frame_timeline_measured": timeline_clause(run),
         "stage1_pictures_match": picture_clause(pictures),

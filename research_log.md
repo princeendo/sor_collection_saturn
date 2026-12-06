@@ -1,5 +1,22 @@
 # Research Log
 
+## 2026-12-06 — M2.2b: 60 fps clause checks lost ticks, starves and late-frame busy
+
+**Confirmed, Saturn emulator.** `fps_clause` now also requires:
+
+- probe version 6 or later;
+- 0 stream starves;
+- the Saturn run's lost ticks equal to the host native run's route lost
+  ticks;
+- each accepted late frame's busy (from `heavy.csv`) under two frames.
+
+Three failure cases are rejected: one more late frame, an accepted frame
+at the bound, and a missing lost tick. On the fixed route at `60ead58` the
+clause passes: the 10 lost ticks match, starves 0, 8992 at 154.8% and
+13414 at 136.8%.
+
+[Record](research/m2.2b-sor2-slice.md#the-60-fps-clause-checks-lost-ticks-starves-and-late-frame-busy-2026-12-06-confirmed-saturn-emulator).
+
 ## 2026-12-06 — M2.2b: Stage 1 picture clause in the gate
 
 **Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache, no cartridge).

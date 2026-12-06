@@ -222,7 +222,10 @@ above Mednafen's 197).
 Colin accepted, for now (2026-12-05), that the SoR2 slice commits frames
 8992 (152% busy) and 13414 (134%) late. On these whole-plane redraw ticks
 the Genesis runs 3.6–6.4 frames long behind a black palette
-(`ACCEPTED_LATE_FRAMES` in `tools/decomp/sor2_m22b.py`). Unknown: whether a
+(`ACCEPTED_LATE_FRAMES` in `tools/decomp/sor2_m22b.py`). Since
+2026-12-06 the gate also bounds them: each must stay under two frames busy
+(`ACCEPTED_LATE_MAX_FRAMES`). With the bottom-row clear they run 154.8% and
+136.8%. Unknown: whether a
 Saturn-side path that writes a whole tile map in one loop (about 1.5×
 cheaper `$0017D0` rows and renderer events needed, D-112) brings them under
 a frame. Revisit with the renderer or `M2.2c` performance work; when they

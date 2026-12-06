@@ -204,23 +204,61 @@ def test_stage1_play_starts_with_the_display(tmp_path: Path) -> None:
     assert sor2_m22b.stage1_play(sor2_m22b.read_ctx(ctx), sor2_m22b.read_display(ctx)) == (12, 14)
 
 
+HEAVY = "frame,logic,busy,ends_at\n8992,900,5330,5330\n9001,800,2700,2700\n"
+REF_LOST = [665, 1766]
+
+
 def test_fps_clause_counts_late_commits_in_stage1_play(tmp_path: Path) -> None:
     (tmp_path / "summary.txt").write_text(SUMMARY)
+    (tmp_path / "heavy.csv").write_text(HEAVY)
     run = sor2_m22b.read_route_run(tmp_path / "summary.txt")
     assert run["late_listed"] == [1, 2, 1633, 8992] and run["lost"] == [665, 1766]
     assert run["latency_frames"] == 1.08 and run["plots_seen"] == run["plots_before"] == 2048
-    assert sor2_m22b.fps_clause(None, (1635, 15490))["pass"] is None
-    ok = sor2_m22b.fps_clause(run, (1635, 15490))
+    assert run["heavy_busy"] == {8992: 5330, 9001: 2700}
+    play = (1635, 15490)
+    assert sor2_m22b.fps_clause(None, play)["pass"] is None
+    ok = sor2_m22b.fps_clause(run, play, reference_lost=REF_LOST)
     assert ok["pass"] is True and ok["late_in_play"] == [8992] and ok["failure_case_rejected"] is True
+    assert ok["accepted_late_busy_pct"] == {"8992": 152.0}
+    assert ok["failure_cases"] == {"one_more_late_frame": True, "accepted_frame_at_busy_bound": True,
+                                   "one_lost_tick_missing": True}
     # Without Colin's accepted frames, or with the stage load counted, it fails.
-    bad = sor2_m22b.fps_clause(run, (1635, 15490), frozenset())
+    bad = sor2_m22b.fps_clause(run, play, frozenset(), REF_LOST)
     assert bad["pass"] is False and bad["late_not_accepted"] == [8992]
-    assert sor2_m22b.fps_clause(run, (1623, 15490))["late_not_accepted"] == [1633]
+    assert sor2_m22b.fps_clause(run, (1623, 15490), reference_lost=REF_LOST)["late_not_accepted"] == [1633]
     # A run that stops before Stage 1's end, or drops a VDP1 list, fails.
-    assert sor2_m22b.fps_clause({**run, "route_ticks": 9000}, (1635, 15490))["pass"] is False
-    assert sor2_m22b.fps_clause({**run, "v1_dropped": 1}, (1635, 15490))["pass"] is False
+    assert sor2_m22b.fps_clause({**run, "route_ticks": 9000}, play, reference_lost=REF_LOST)["pass"] is False
+    assert sor2_m22b.fps_clause({**run, "v1_dropped": 1}, play, reference_lost=REF_LOST)["pass"] is False
     # A truncated late list cannot pass.
-    assert sor2_m22b.fps_clause({**run, "late": 70}, (1635, 15490))["pass"] is False
+    assert sor2_m22b.fps_clause({**run, "late": 70}, play, reference_lost=REF_LOST)["pass"] is False
+
+
+def test_fps_clause_checks_lost_ticks_starves_busy_and_probe(tmp_path: Path) -> None:
+    (tmp_path / "summary.txt").write_text(SUMMARY)
+    (tmp_path / "heavy.csv").write_text(HEAVY)
+    run = sor2_m22b.read_route_run(tmp_path / "summary.txt")
+    play = (1635, 15490)
+
+    def why(r: dict, lost: list[int] | None = REF_LOST) -> str:
+        out = sor2_m22b.fps_clause(r, play, reference_lost=lost)
+        assert out["pass"] is False
+        return out["why"]
+
+    assert "no reference lost ticks" in why(run, None)
+    assert "not the reference's" in why(run, [665, 1766, 1769])
+    assert "starved 3 times" in why({**run, "starves": 3})
+    assert "probe version 5" in why({**run, "probe_version": 5})
+    assert "busy not recorded" in why({**run, "heavy_busy": {}})
+    assert "bound 200%" in why({**run, "heavy_busy": {8992: 7100}})
+
+
+def test_read_native_lost(tmp_path: Path) -> None:
+    report = tmp_path / "native_run.txt"
+    report.write_text("route pass: native run pass: ...\nroute lost ticks: 665 1766 1769 \njoin lost ticks: 665 \n")
+    assert sor2_m22b.read_native_lost(report) == [665, 1766, 1769]
+    assert sor2_m22b.read_native_lost(None) is None
+    report.write_text("route FAIL: ...\n")
+    assert sor2_m22b.read_native_lost(report) is None
 
 
 def test_timeline_clause_wants_the_sample_shown_at_the_next_vblank(tmp_path: Path) -> None:
