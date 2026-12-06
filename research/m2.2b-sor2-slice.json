@@ -1,5 +1,5 @@
 {
- "command": "tools/decomp/sor2_m22b.sh build/m22b/gate",
+ "command": "tools/decomp/sor2_m22b.sh <final-b4b7656>/gate",
  "scope": {
   "stage1_ticks": [
    1623,
@@ -423,27 +423,105 @@
   ],
   "check_sound": true,
   "failure_case_rejected": true,
-  "candidate": null,
-  "candidate_agrees": null
+  "candidate": "<final-b4b7656>/join-run/wram.bin",
+  "candidate_diff": [],
+  "candidate_agrees": true
+ },
+ "route_run": {
+  "probe_version": 6,
+  "route_ticks": 15491,
+  "late": 9,
+  "late_listed": [
+   1,
+   2,
+   902,
+   1410,
+   1626,
+   1627,
+   1633,
+   8992,
+   13414
+  ],
+  "v1_dropped": 0,
+  "starves": 0,
+  "lost": [
+   665,
+   1766,
+   1769,
+   8989,
+   8998,
+   9001,
+   11020,
+   13411,
+   13422,
+   13425
+  ],
+  "latency_frames": 1.08,
+  "plots_seen": 2048,
+  "plots_before": 2048
  },
  "clauses": {
+  "slice_lifted": {
+   "pass": true,
+   "lifted_in_slice": 264,
+   "slice_entries": 264,
+   "inner_entries": 730,
+   "dispatch_targets_kept": 116,
+   "sound_driver_entries": 87
+  },
   "stage1_2p_60fps_stock_2mib": {
-   "pass": null,
-   "why": "no SOR2.BIN slice candidate exists"
+   "stage1_play_frames": [
+    1636,
+    15489
+   ],
+   "accepted": [
+    8992,
+    13414
+   ],
+   "late_in_play": [
+    8992,
+    13414
+   ],
+   "late_not_accepted": [],
+   "pass": true,
+   "failure_case_rejected": true
   },
   "parity_every_lifted_routine": {
-   "pass": null,
-   "lifted_entries": 0
+   "pass": true,
+   "lifted_entries": 283,
+   "report": {
+    "lines": 3528,
+    "mutants_rejected": 1902,
+    "mutants_not_rejected": [],
+    "last": "parity: PASS",
+    "full_report": "parity.out in the gate output directory (not tracked)"
+   },
+   "native_run": [
+    "route pass: native run pass: 15491 ticks compared (0-15490), 2029658680 bytes, stack floor $FFFED8, 15480 frame waits, 15489 VBlank interrupts (0 with VInt off), 32050 sound driver calls, 1151093 driver device reads, 10 ticks lost by the rule (first 665), 10 reference lag ticks, 0 lost-tick mismatches, 0 ticks differed; enemy handler calls 45397, with another D3.B on the 68000 2238",
+    "route lost ticks: 665 1766 1769 8989 8998 9001 11020 13411 13422 13425 ",
+    "join pass: native run pass: 3151 ticks compared (0-3150), 412973132 bytes, stack floor $FFFEE0, 3147 frame waits, 3149 VBlank interrupts (0 with VInt off), 6325 sound driver calls, 114351 driver device reads, 3 ticks lost by the rule (first 665), 3 reference lag ticks, 0 lost-tick mismatches, 0 ticks differed; enemy handler calls 4850, with another D3.B on the 68000 0",
+    "join lost ticks: 665 1765 1768 ",
+    "failure idle rejected: player 2 idle on the native side first differs at tick 2161 (join tick 2161)",
+    "failure mutant rejected: $010F0C [s/0x24u, 0x44u, 0x5Eu, 0x06u/0x24u, 0x44u, 0x5Au, 0x06u/] first differs at tick 4688",
+    "failure norule rejected: first differs at tick 665; first mismatch at tick 665 (the reference lags a tick the rule does not lose)",
+    "failure over rejected: first differs at tick 665; first mismatch at tick 665 (the reference lags a tick the rule does not lose)",
+    "failure under rejected: first differs at tick 1639; first mismatch at tick 1639 (the rule loses a tick the reference does not lag)",
+    "native run: PASS"
+   ]
   },
   "frame_timeline_measured": {
-   "pass": null,
-   "why": "needs the slice's renderer on sat_video.c"
+   "sample_to_plane_latch_frames": 1.08,
+   "genesis_frames": 1.0,
+   "vdp1_plots_seen": 2048,
+   "vdp1_plots_before_next_vblank": 2048,
+   "failure_case_rejected": true,
+   "pass": true
   },
   "p2_object_agrees_at_join_tick": {
-   "pass": null,
+   "pass": true,
    "check_sound": true,
    "failure_case_rejected": true
   }
  },
- "gate_pass": false
+ "gate_pass": true
 }

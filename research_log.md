@@ -1,5 +1,32 @@
 # Research Log
 
+## 2026-12-06 — M2.2b: gate passes at `b4b7656`
+
+**Confirmed, Host and Saturn emulator** (Mednafen 1.32.1 full cache, no
+cartridge, quiet profile). One chain in a detached worktree of `b4b7656`
+rebuilt the join and route images, ran them (`FAST=1`), and ran
+`CANDIDATE=<final>/join-run/wram.bin ROUTE_RUN=<final>/route-run
+tools/decomp/sor2_m22b.sh <final>/gate` (19:18–02:56 CST). `gate: PASS`, all
+five clauses:
+
+- slice lifted 264/264;
+- 60 fps: Stage 1 play 1636–15489, late only the accepted 8992 and 13414,
+  0 VDP1 lists dropped, 0 starves; one more late frame is rejected;
+- parity: 283 lifted entries, 1,902 mutants rejected; native run route
+  15,491 ticks and join 3,151 ticks, 0 differ, every failure case rejected;
+- timeline: 1.08 frames sample to plane latch, 2,048/2,048 plots before
+  V(n+1); a frame-late sample is rejected;
+- join: candidate `415f7141…7bb1` agrees; port 1 only is rejected.
+
+Images rebuilt byte for byte equal to AN's: join `9cc2dc21…154c` /
+`e1fb512a…b59e`, route `ffe91a78…1612` / `16841a3d…97b8`. Inputs: cartridge
+`4a314edb…1369b1`, route `6bb95648…9eb33`, join script `6f010ac1…2ca67`,
+idle script `e22de082…56506`, route summary `8c9a0e51…d127a`. The tracked
+JSON is the gate report with the scratch path neutralised and the parity
+line list reduced to counts. M2.2b is Done; physical sign-off is Colin's.
+Still open: the two accepted late commits, order-aware pack residency, and
+the strict build with all 25 `.ADP` streams.
+
 ## 2026-12-05 — Workspace cleanup (homelab archive)
 
 **Confirmed, Host.** Archived closed experiment output and finished milestone
