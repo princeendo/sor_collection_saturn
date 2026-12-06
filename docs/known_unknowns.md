@@ -196,3 +196,14 @@ different pieces: 774 pixels at 15230 and 2,230 at 4260, all inside those
 lines. Still unknown: which sprites the slice draws there that the reference
 does not show (sprite masking, a sprite limit, or the hold loop).
 [Record](../research/m2.2b-sor2-slice.md#last-three-stage-1-frames-2026-12-05-confirmed-saturn-emulator).
+
+## Two accepted late Stage 1 commits (M2.2b, tracked)
+
+Colin accepted, for now (2026-12-05), that the SoR2 slice commits frames
+8992 (152% busy) and 13414 (134%) late. On these whole-plane redraw ticks
+the Genesis runs 3.6–6.4 frames long behind a black palette
+(`ACCEPTED_LATE_FRAMES` in `tools/decomp/sor2_m22b.py`). Unknown: whether a
+Saturn-side path that writes a whole tile map in one loop (about 1.5×
+cheaper `$0017D0` rows and renderer events needed, D-112) brings them under
+a frame. Revisit with the renderer or `M2.2c` performance work; when they
+fit, empty the accepted set.

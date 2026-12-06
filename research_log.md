@@ -1,5 +1,27 @@
 # Research Log
 
+## 2026-12-05 — M2.2b: Colin accepts two late frames; gate at `c7ce3bd`; gate tool reads the Saturn run
+
+- Colin's decision: frames 8992 and 13414 (whole-plane redraws, Genesis
+  overruns 3.6–6.4 frames, screen black) may commit late for now; tracked
+  in known unknowns.
+- Gate at `c7ce3bd` with candidate `415f7141…7bb1`: slice lifted 264/264,
+  join PASS, native run PASS, `sor2_parity.sh` PASS; the parity clause said
+  FAIL only because 14 `@inside` entries (no spec of their own) counted as
+  missing, and the 60 fps and timeline clauses were hard-coded OPEN.
+- Gate tool `02d4885`: `@inside` entries pass with their file's routine;
+  `ROUTE_RUN` gives the 60 fps clause (Stage 1 play from the first
+  display-on tick, 1636; only the accepted frames may be late; failure case
+  one more late frame) and the timeline clause (1.08 frames, every VDP1
+  plot before V(n+1); failure case a frame later). Dry run: all PASS.
+- AN merged (`db76f8a`–`b4b7656`) after a re-check in its worktree: join
+  BIN `9cc2dc21…154c`, `SOR2.BIN` `e1fb512a…b59e`, work RAM `415f7141…7bb1`
+  unchanged; route BIN `ffe91a78…1612`, `SOR2.BIN` `16841a3d…97b8`; Stage 1
+  late only 8992, 13414; 0 VDP1 drops; 0 starves; `$0017D0` parity and the
+  native run pass.
+- Final gate chain running at `b4b7656` in a detached worktree (both
+  Saturn images rebuilt and run there, then `sor2_m22b.sh`).
+
 ## 2026-12-05 — M2.2b: last three Stage 1 frames (worker AN)
 
 - Stage 1 late commits 3 → 2: 15222 on time (4,203 → 2,905 ticks, 83%);
