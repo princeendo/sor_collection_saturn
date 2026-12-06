@@ -1,5 +1,25 @@
 # Research Log
 
+## 2026-12-06 — M2.2b: VDP1 bottom rows cleared
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache, no cartridge,
+`FAST=1`).
+
+- `sat_video.c` starts a list with a polygon over rows 192–223 in colour 0
+  whenever the buffer's previous list reached those rows (D-113).
+- Held pictures at ticks 7462 and 15000 match the hold-life reference in
+  every pixel (before: 6,053 and 6,764 pixels differed).
+- Route timing is unchanged in late commits (only the accepted 8992 and
+  13414 in play), lost ticks (10), starves (0) and drops (0). The fps and
+  timeline clauses pass, and the join work RAM is `415f7141…7bb1`.
+- Least plot slack in Stage 1 went from 36 to 18 lines; the polygon costs
+  about 8 lines of VDP1 time a frame.
+- A version that drew the polygon on every list dropped frame 675's list:
+  frame 674 is a title frame at 97% busy.
+- Still open: a picture check in the gate during Stage 1 play.
+
+[Record](research/m2.2b-sor2-slice.md#vdp1-bottom-rows-cleared-2026-12-06-confirmed-saturn-emulator).
+
 ## 2026-12-06 — M2.2b: review reopens the slice
 
 **Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache, no cartridge,

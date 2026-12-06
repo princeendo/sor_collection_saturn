@@ -1558,5 +1558,11 @@ cartridge; SoR2 slice at `b4b7656`, join and route images, held states).
   197–223. At tick 1700 (stage card) none differ.
 - EWLR `0000` / EWRR `0x50E0` (320 × 224) are right; the erase area is not
   the cause.
+- Manual mode cannot both change buffers and erase during display on the
+  same VBlank: Mednafen changes buffers at VBlank-out only with FCT 1, and
+  starts the display-time erase only with FCT 0. A polygon in colour 0 (RGB,
+  SPD on) over rows 192–223 clears the rest. In Stage 1 it costs about 8
+  lines of VDP1 time a frame: mean plot end 149.2 → 140.9 lines before
+  V(n+1).
 
 [Record](../research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).

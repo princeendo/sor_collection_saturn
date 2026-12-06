@@ -28,6 +28,110 @@ static bool s_text;
 static bool s_v1_at_commit; /* Yaul's variable interval: plot at the commit */
 static bool s_v1_swap_due;  /* the plot had ended at the last VBlank-in: its frame change comes at the next VBlank-out */
 
+/*
+ * Yaul's variable interval erases the VDP1 frame buffer only in VBlank
+ * (TVMR.VBE with FBCR 3): a 320-wide erase gets through about 197 of the
+ * 224 lines before the VBlank ends (D-113), and the rows below keep old
+ * sprites. Manual mode cannot also erase during display on the VBlank that
+ * changes the buffers. So in that mode a list starts with a polygon that
+ * clears the bottom rows (from V1_CLEAR_FIRST_ROW, a margin over the
+ * VBlank erase), in the erase colour (0, transparent to VDP2), whenever the
+ * list last plotted into the same buffer reached those rows. A list that
+ * did not leaves them clear, and the polygon's VDP1 time is saved (title
+ * and menu frames, where a frame near 100% busy commits late).
+ */
+#define V1_CLEAR_FIRST_ROW 192
+#define V1_CLEAR_CMDS      3u
+static vdp1_cmdt_t s_v1_clear[V1_CLEAR_CMDS] __aligned(32);
+static int16_t s_v1_bottom[2]; /* lowest row each buffer's last list reached */
+static uint8_t s_v1_draw;      /* the buffer the next plot draws into */
+
+static int16_t
+max4(int16_t a, int16_t b, int16_t c, int16_t d)
+{
+    const int16_t ab = a > b ? a : b;
+    const int16_t cd = c > d ? c : d;
+    return ab > cd ? ab : cd;
+}
+
+/* The lowest frame buffer row a list can draw (-1 for none); the screen
+ * height when it cannot tell (a jump, a scaled sprite). */
+static int16_t
+v1_list_bottom(const vdp1_cmdt_t *c, uint16_t count)
+{
+    int32_t local_y = 0;
+    int32_t bottom = -1;
+    for (uint16_t i = 0; i < count; i++, c++) {
+        const uint16_t ctrl = c->cmd_ctrl;
+        int32_t y;
+        if ((ctrl & 0x8000u) != 0u) {
+            break;                              /* end */
+        }
+        if ((ctrl & 0x7000u) != 0u) {
+            return SAT_VIDEO_HEIGHT;            /* jump or skip */
+        }
+        switch (ctrl & 0x000Fu) {
+        case 0x0u:                              /* normal sprite */
+            y = local_y + c->cmd_ya + (int32_t)(c->cmd_size & 0xFFu) - 1;
+            break;
+        case 0x2u: case 0x3u:                   /* distorted sprite */
+        case 0x4u: case 0x5u: case 0x6u: case 0x7u: /* polygon, polyline, line */
+            y = local_y + max4(c->cmd_ya, c->cmd_yb, c->cmd_yc, c->cmd_yd);
+            break;
+        case 0xAu: case 0xBu:                   /* local coordinates */
+            local_y = c->cmd_ya;
+            continue;
+        case 0x8u: case 0x9u:                   /* clipping */
+            continue;
+        default:
+            return SAT_VIDEO_HEIGHT;            /* scaled sprite */
+        }
+        if (y > bottom) {
+            bottom = y;
+        }
+    }
+    return (int16_t)(bottom >= SAT_VIDEO_HEIGHT ? SAT_VIDEO_HEIGHT : bottom);
+}
+
+static void
+v1_clear_build(void)
+{
+    const int16_vec2_t clip = INT16_VEC2_INITIALIZER(SAT_VIDEO_WIDTH - 1, SAT_VIDEO_HEIGHT - 1);
+    const int16_vec2_t origin = INT16_VEC2_INITIALIZER(0, 0);
+    const int16_vec2_t quad[4] = {
+        INT16_VEC2_INITIALIZER(0, V1_CLEAR_FIRST_ROW),
+        INT16_VEC2_INITIALIZER(SAT_VIDEO_WIDTH - 1, V1_CLEAR_FIRST_ROW),
+        INT16_VEC2_INITIALIZER(SAT_VIDEO_WIDTH - 1, SAT_VIDEO_HEIGHT - 1),
+        INT16_VEC2_INITIALIZER(0, SAT_VIDEO_HEIGHT - 1),
+    };
+    vdp1_cmdt_draw_mode_t mode = { .raw = 0u };
+    mode.bits.trans_pixel_disable = 1; /* colour 0 is drawn, not skipped */
+    mode.bits.end_code_disable = 1;
+    mode.bits.pre_clipping_disable = 1;
+    mode.bits.color_mode = 5;          /* RGB: the colour word is the pixel */
+
+    memset(s_v1_clear, 0, sizeof(s_v1_clear));
+    vdp1_cmdt_system_clip_coord_set(&s_v1_clear[0]);
+    vdp1_cmdt_param_vertex_set(&s_v1_clear[0], CMDT_VTX_SYSTEM_CLIP, &clip);
+    vdp1_cmdt_local_coord_set(&s_v1_clear[1]);
+    vdp1_cmdt_param_vertex_set(&s_v1_clear[1], CMDT_VTX_LOCAL_COORD, &origin);
+    vdp1_cmdt_polygon_set(&s_v1_clear[2]);
+    vdp1_cmdt_param_draw_mode_set(&s_v1_clear[2], mode);
+    vdp1_cmdt_param_color_set(&s_v1_clear[2], (color_rgb1555_t){ .raw = 0u });
+    vdp1_cmdt_param_vertices_set(&s_v1_clear[2], quad);
+}
+
+/* Commands 0-2 of the table; the VDP1 is idle when this runs. */
+static void
+v1_clear_put(void)
+{
+    volatile uint32_t *dst = (volatile uint32_t *)VDP1_VRAM(0);
+    const uint32_t *src = (const uint32_t *)(const void *)s_v1_clear;
+    for (uint32_t w = 0; w < sizeof(s_v1_clear) / 4u; w++) {
+        dst[w] = src[w];
+    }
+}
+
 static void
 commit_staged(void)
 {
@@ -167,7 +271,14 @@ sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count)
         if (cmdts != NULL && count != 0u) {
             if (!vdp1_sync_busy() || s_v1_swap_due) {
                 vdp1_sync_wait();
-                vdp1_sync_cmdt_put(cmdts, count, 0);
+                uint16_t at = 0u;
+                if (s_v1_bottom[s_v1_draw] >= V1_CLEAR_FIRST_ROW) {
+                    v1_clear_put();
+                    at = V1_CLEAR_CMDS;
+                }
+                s_v1_bottom[s_v1_draw] = v1_list_bottom(cmdts, count);
+                s_v1_draw ^= 1u; /* the plot ends before its frame change */
+                vdp1_sync_cmdt_put(cmdts, count, at);
                 vdp1_sync_render(); /* PTMR 1: the plot starts now */
                 vdp1_sync();
             } else {
@@ -200,6 +311,10 @@ void
 sat_video_vdp1_at_commit(void)
 {
     vdp1_sync_interval_set(-1);
+    v1_clear_build();
+    s_v1_bottom[0] = SAT_VIDEO_HEIGHT; /* unknown: clear both once */
+    s_v1_bottom[1] = SAT_VIDEO_HEIGHT;
+    s_v1_draw = 0u;
     s_v1_at_commit = true;
 }
 

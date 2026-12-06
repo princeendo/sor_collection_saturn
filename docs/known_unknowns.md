@@ -206,9 +206,14 @@ That mode erases the frame buffer only during VBlank, which reaches about
 197 of 224 lines. Lines 197–223 keep earlier frames' sprites throughout
 Stage 1 play: at tick 7462, 6,053 pixels differ from the reference, and at
 15000, 6,764; lines 0–196 match exactly. The erase area, the end command
-and TVMD are right. Still open: the fix, which must keep rule 3's same-frame
-sprites, and whether a console shows the same limit (the VDP1 manual says
-it does).
+and TVMD are right.
+
+**Fixed in Mednafen (2026-12-06).** A polygon over rows 192–223 starts the
+list whenever the buffer's previous list reached those rows. The held
+pictures at 7462 and 15000 now match the reference in every pixel, and
+rule 3's same-frame sprites are kept. Still open: a picture check in the
+gate during Stage 1 play, and how far a console's VBlank erase reaches
+(row 192 is 5 rows above Mednafen's 197).
 [Review](../research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).
 
 ## Two accepted late Stage 1 commits (M2.2b, tracked)
