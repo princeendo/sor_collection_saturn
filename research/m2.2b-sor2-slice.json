@@ -523,5 +523,61 @@
    "failure_case_rejected": true
   }
  },
- "gate_pass": true
+ "gate_pass": true,
+ "review_2026_12_06": {
+  "status": "reopened",
+  "decision": "Colin, 2026-12-06: reopen M2.2b",
+  "gate_pass_above": "the gate tool's result at b4b7656; the review does not change it",
+  "reproduced": {
+   "images_byte_identical": true,
+   "join_wram": "415f7141…7bb1",
+   "late_commits": [
+    1,
+    2,
+    902,
+    1410,
+    1626,
+    1627,
+    1633,
+    8992,
+    13414
+   ],
+   "lost_ticks": 10,
+   "vdp1_lists_dropped": 0,
+   "starves": 0,
+   "busy_mean_pct": 34.1,
+   "busy_p99_pct": 58.0
+  },
+  "disproves_done": [
+   "slice halts when a player dies: route without SOR2_HOLD_LIFE stops at $00BBA0, frame 8138",
+   "sprite trails on display lines 197-223 throughout Stage 1: vdp1_sync_interval_set(-1) erases only in VBlank (D-113); 6,053 px differ at 7462, 6,764 at 15000",
+   "no sound effects play: sor2_sat_sound.c drops non-music requests"
+  ],
+  "gate_tool_gaps": [
+   "timeline genesis_frames is a constant 1.0",
+   "lost and starves parsed but not checked",
+   "accepted late frames have no busy bound",
+   "busy statistics skip frames 12289-13442",
+   "plot slack measured on the last 2,048 frames only"
+  ],
+  "supported": {
+   "route_end": "0x060F6E50",
+   "route_spare_below_0x060F8000": 4528,
+   "join_end": "0x060F5650",
+   "join_spare_below_0x060F8000": 10672,
+   "stage_region_bytes": [
+    512000,
+    520192
+   ],
+   "shared_vram_or_sound_ram_owners": 0,
+   "m68k_objects_linked": 0,
+   "fiber_stack_high_water": [
+    800,
+    4096
+   ]
+  },
+  "not_rerun": [
+   "host parity suite"
+  ]
+ }
 }

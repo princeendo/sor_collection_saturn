@@ -1,5 +1,38 @@
 # Research Log
 
+## 2026-12-06 — M2.2b: review reopens the slice
+
+**Confirmed, Saturn emulator** (Mednafen 1.32.1 full cache, no cartridge,
+quiet profile, `FAST=1`). Two read-only reviewers, each in a detached
+worktree of `b4b7656`, tried to disprove the gate. One took memory and
+resource ownership; the other took the result a player sees. Both rebuilt
+the four images byte for byte equal to the record and reproduced every
+recorded figure. Host parity was not re-run. **Colin's decision: reopen
+M2.2b.** What disproves "Done":
+
+- The slice halts when a player dies. The route without hold-life stops at
+  `$00BBA0`, frame 8138.
+- Sprite trails stay on display lines 197–223 throughout Stage 1, because
+  VDP1 erases only in VBlank under `vdp1_sync_interval_set(-1)` (D-113).
+  Colin saw the strip first.
+- No sound effects play.
+
+Also:
+
+- The timeline's Genesis side is a constant.
+- The gate parses lost ticks and starves but checks neither.
+- The busy statistics skip frames 12289–13442.
+
+Supported:
+
+- memory: route `__end` `0x060F6E50`, 4,528 B under `0x060F8000`;
+- packs: the stage region holds 512,000 of 520,192 B;
+- no shared VRAM or sound RAM owners;
+- no 68000 code linked;
+- join agreement.
+
+[Record](research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).
+
 ## 2026-12-06 — M2.2b: gate passes at `b4b7656`
 
 **Confirmed, Host and Saturn emulator** (Mednafen 1.32.1 full cache, no

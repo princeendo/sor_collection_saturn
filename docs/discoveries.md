@@ -1539,3 +1539,24 @@ SH-2 cache, no cartridge; SoR2 slice 2P route; `run_mdrt` lag-free).
   8988–9003 and 13410–13426 are all black (palette faded).
 
 [Record](../research/m2.2b-sor2-slice.md#last-three-stage-1-frames-2026-12-05-confirmed-saturn-emulator).
+
+## D-113 — Yaul's variable VDP1 interval erases only during VBlank: on a 320×224 screen the bottom 27 lines are never cleared
+
+**Saturn emulator, `M2.2b` review** (Mednafen 1.32.1 `ss`, full SH-2 cache, no
+cartridge; SoR2 slice at `b4b7656`, join and route images, held states).
+
+- `vdp1_sync_interval_set(-1)` (Yaul's variable mode, used by
+  `sat_video_vdp1_at_commit()` for rule 3) sets TVMR.VBE together with FBCR 3
+  (`__vdp1_mode_variable_vblank_in`, disassembly `0x060254AE`–`0x060254D8`).
+  The frame buffer is then erased only during VBlank.
+- The VBlank erase of a 320-wide buffer reaches about 197 lines:
+  197 × (320 + 8) = 64,616 cycles, about 38 lines × 1,703. Mednafen cuts it
+  off when the time runs out (`ss/vdp1.cpp`, "VB erase … ran out of time").
+- In the slice, rows 197–223 of both frame buffers keep sprites from earlier
+  frames, and rows 0–196 are clean. Held stills at ticks 7462 and 15000
+  differ from `run_mdrt --hold-life` in 6,053 and 6,764 pixels, all on lines
+  197–223. At tick 1700 (stage card) none differ.
+- EWLR `0000` / EWRR `0x50E0` (320 × 224) are right; the erase area is not
+  the cause.
+
+[Record](../research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).
