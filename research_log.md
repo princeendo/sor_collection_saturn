@@ -1,5 +1,25 @@
 # Research Log
 
+## 2026-12-06 — Unattended SoR2 slice runs end at their target
+
+**Confirmed, Saturn emulator.**
+
+- A slice built with `SOR2_END_MARK=1` writes an end mark to backup RAM
+  when it holds at its stop tick or halts. Mednafen writes backup RAM to
+  `sav/*.bkr` during the run (D-116). `tools/saturn/sor2_slice_run.sh`
+  reads that file and stops Mednafen at once. The `FAST_DIV` wait stays the
+  upper bound.
+- Wall time, before and after: route 140 → 51 s, join 45 → 11 s, picture
+  4260 55 → 20 s, picture 45000 about 394 → 146 s. Results are the same:
+  route `summary.txt` byte-identical, join `wram.bin` `415f7141…7bb1`,
+  pictures pixel-identical. The mark is a data byte, so builds with and
+  without it have the same code (same layout, same cache timing).
+- The default cache mode gives the same work RAM and pictures but is only
+  about 8% faster, so all runs keep full cache.
+- Open: the route image's halt screen may never start (known unknowns).
+
+[Record](docs/mednafen.md#sor2-slice-runs-end-at-their-target).
+
 ## 2026-12-06 — M2.2b: deaths, game over and the High WRAM limit
 
 **Confirmed, Host and Saturn emulator.**

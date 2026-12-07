@@ -231,3 +231,15 @@ Saturn-side path that writes a whole tile map in one loop (about 1.5×
 cheaper `$0017D0` rows and renderer events needed, D-112) brings them under
 a frame. Revisit with the renderer or `M2.2c` performance work; when they
 fit, empty the accepted set.
+
+## The SoR2 slice's halt screen may never start (M2.2b)
+
+On the 2P route image (`SOR2_ROUTE_TICKS=16000`, hold-life) the slice halts
+at frame 15,490 (`no pack $10ABD0`). The probe's VBlank-in count stops at
+that frame (16,045–16,047 in every run, however long Mednafen ran after
+it), although `halt_loop` updates it on every pass. So `halt_loop` likely
+never reaches its loop: something before it (`sat_audio_bgm_stop`,
+`text_screen` or `sat_video_backdrop`) may wait forever on this path. The
+end mark (`SOR2_END_MARK`) is written before those calls for this reason.
+Unknown: which call waits, and whether the halt screen ever shows. It does
+not change any measured figure. Look at it when the halt screen matters.

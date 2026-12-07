@@ -56,6 +56,10 @@
 #   SOR2_LOG_BYTE=0xADDR (slice) the frame log keeps this work RAM byte per
 #                        frame instead of the mode (a counter to compare with
 #                        run_mdrt --frame-extra)
+#   SOR2_END_MARK=1      (slice) emulator runs only: on holding at the stop tick
+#                        or halting, the slice marks the end of its backup RAM
+#                        so tools/saturn/sor2_slice_run.sh can end the run at
+#                        once (it overwrites backup RAM: not for a console)
 #
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).
@@ -123,6 +127,7 @@ sor2_flags=
 [ -z "${SOR2_P2-}" ] || sor2_flags="$sor2_flags -DSOR2_P2=$SOR2_P2"
 [ -z "${SOR2_HOLD_LIFE-}" ] || sor2_flags="$sor2_flags -DSOR2_HOLD_LIFE"
 [ -z "${SOR2_LOG_BYTE-}" ] || sor2_flags="$sor2_flags -DSOR2_LOG_BYTE=${SOR2_LOG_BYTE}u"
+[ -z "${SOR2_END_MARK-}" ] || sor2_flags="$sor2_flags -DSOR2_END_MARK=1u"
 
 # Editions present in local/inputs/ for MANIFEST.BIN (graceful: none is fine).
 "$repo_dir/invenv.sh" python -m tools.pack.rom_catalog --json "$gen_dir/rom-catalog.json" >&2

@@ -91,6 +91,11 @@
  *   SOR2_LOG_BYTE=A  the frame log's flags bits 8-15 hold the work RAM
  *                    byte at A (default $FFFC03, the mode), for comparing
  *                    a counter with run_mdrt --frame-extra.
+ *   SOR2_END_MARK=1  emulator runs only: on holding at SOR2_STOP_TICK or
+ *                    halting, write the end mark (end_mark) over the end of
+ *                    the internal backup RAM, so the host can stop the run
+ *                    (tools/saturn/sor2_slice_run.sh). It overwrites backup
+ *                    RAM: keep it off on a console.
  *
  * Why this is the Genesis order with lag-free logic: on the Genesis the
  * logic sets $FFFC10 = 3 (or 2) and $FFFC4B = 0, then polls; the VBlank
@@ -136,6 +141,9 @@
 #endif
 #ifndef SOR2_STOP_TICK
 #define SOR2_STOP_TICK 0u
+#endif
+#ifndef SOR2_END_MARK
+#define SOR2_END_MARK 0u
 #endif
 #ifndef SOR2_P1
 #define SOR2_P1 0
@@ -309,6 +317,32 @@ void sor2_outside_slice(uint32_t pc) { sor2_sat_stop(SOR2_SAT_OUTSIDE_SLICE, pc,
 
 static __attribute__((noreturn)) void halt_loop(void);
 
+/*
+ * The run has ended (SOR2_END_MARK=1): "SOR2END", the reason ('H' held at
+ * the stop tick, 'S' stopped) and the frame, big-endian, in the last 16
+ * bytes of the 32 KiB internal backup RAM (its odd bytes from $00180001).
+ * Mednafen writes backup RAM to its .bkr file (in the profile's sav/
+ * folder) about 3 emulated seconds after a write, where sor2_slice_run.sh
+ * looks for it. Called once, after the last frame that counts, so no
+ * measured frame changes. The switch is a data
+ * byte, not #ifdef: builds with and without the mark have the same code,
+ * so the same layout and the same cache timing.
+ */
+static volatile const uint8_t s_end_mark_on = SOR2_END_MARK;
+
+static void end_mark(char why, uint32_t frame) {
+    if (!s_end_mark_on) return;
+    static const char magic[7] = { 'S', 'O', 'R', '2', 'E', 'N', 'D' };
+    volatile uint8_t *const bup = (volatile uint8_t *)0x00180001UL + 2u * (32768u - 16u);
+    for (uint32_t i = 0; i < 16u; i++) {
+        uint8_t b = 0u;
+        if (i < 7u) b = (uint8_t)magic[i];
+        else if (i == 7u) b = (uint8_t)why;
+        else if (i < 12u) b = (uint8_t)(frame >> (8u * (11u - i)));
+        bup[2u * i] = b;
+    }
+}
+
 void sor2_sat_stop(sor2_sat_stop_t why, uint32_t addr, uint32_t len) {
     if (s_stop.why == SOR2_SAT_RUNNING) {
         s_stop.why = why;
@@ -383,6 +417,7 @@ static void halt_loop(void) {
     sat_diag_t *const d = sat_diag();
     const uint8_t profile[2] = { SAT_PAD_PROFILE_CLASSIC, SAT_PAD_PROFILE_CLASSIC };
     const boot_handoff_t *const h = sat_exec_handoff();
+    end_mark('S', s_t.frames); /* first: the route run's halt has hung before its loop */
     sat_audio_bgm_stop();
     text_screen();
     sat_video_backdrop(0x8000u | 20u);
@@ -414,6 +449,7 @@ static void halt_loop(void) {
 static __attribute__((noreturn)) void hold_loop(void) {
     sat_audio_bgm_stop();
     sor2_vdp_port_flush();
+    end_mark('H', g_sor2_probe.stopped_at);
     for (;;) {
         scu_ihr_guard();
         sor2_rnd_build();
