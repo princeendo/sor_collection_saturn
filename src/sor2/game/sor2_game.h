@@ -999,5 +999,51 @@ void sor2_kind22_recover(uint32_t self);
 void sor2_kind50_slide(uint32_t self);
 /* $00B18A: a player's special attack (d3: the dispatcher's D3.B, for $004CBE). */
 void sor2_special_attack_state(uint32_t self, uint8_t d3);
+/* sor2_enemy_lurk_wake.c: kinds $20, $18 and $1E waiting out of sight. */
+void sor2_kind32_wait(uint32_t self);
+void sor2_kind24_lurk(uint32_t self);
+void sor2_kind30_lurk(uint32_t self);
+/* sor2_kind34_knock_leap.c: kind $22 (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind34_knocked_down(uint32_t self);
+void sor2_kind34_crouch(uint32_t self);
+void sor2_kind34_leap_attack(uint32_t self, uint8_t d3);
+void sor2_kind34_attack_end(uint32_t self);
+/* sor2_kind50_leap_aim.c: kind $32's leap and dash. */
+void sor2_kind50_leap(uint32_t self);
+void sor2_kind50_dash_start(uint32_t self);
+/* $013400: kind $26's attack (d3: the dispatcher's D3.B, for $00F03A). */
+void sor2_kind38_attack(uint32_t self, uint8_t d3);
+/* sor2_kind22_hold_throw.c: kind $16 holding a player; a kind $16 object thrown. */
+void sor2_kind22_thrown(uint32_t self);
+/* $017190: an enemy's shot from the effect chain at slot (A0: its +$AA). */
+void sor2_enemy_shot(uint32_t self, uint32_t slot);
+
+/* $007A7A: a player knocked down when time runs out. */
+void sor2_time_out_knock(uint32_t self);
+/* $00BAA4: does the score of `self` beat one of the ten table entries (C)? */
+bool sor2_score_ranks(uint32_t self);
+/* $0082A2: at the game's end, a player's initials entry starts, or its panel is blanked. */
+void sor2_end_initials_start(uint32_t self);
+/* sor2_ending_pictures.c: the ending's pictures 0-4 and credits pages 0-5. */
+void sor2_ending_picture0(void);
+void sor2_ending_picture1(void);
+void sor2_ending_picture2(void);
+void sor2_ending_picture3(void);
+void sor2_ending_picture4(void);
+void sor2_ending_texts0(void);
+void sor2_ending_texts1(void);
+void sor2_ending_texts2(void);
+void sor2_ending_texts3(void);
+void sor2_ending_texts4(void);
+void sor2_ending_texts5(void);
+/* $022EC0: draw the chosen ending picture (one frame wait). */
+void sor2_ending_draw_picture(void);
+/* $022A56, $022AB8: the ending's screen (plane B filled) and text on; the text on. */
+void sor2_ending_screen_on(void);
+void sor2_ending_text_on(void);
+/* $024590: the end's font to VRAM. */
+void sor2_ending_load_font(void);
+/* $02461A: the end font's first tile for a character code (D0.W). */
+uint16_t sor2_ending_font_tile(uint16_t c);
 
 #endif
