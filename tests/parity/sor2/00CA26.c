@@ -2,21 +2,18 @@
  * $00CA26 sor2_hold_front_state: the player in A2, holding the enemy
  * +$86 face to face, its buttons in D7.W. Its callers (the dispatchers
  * $00B44E and $00B4CC) read no register or flag it leaves; work RAM and
- * the sound driver's port writes are compared. Some sound requests read
- * the Z80 or YM bus (@unreplayable).
+ * the sound driver's port writes are compared.
  *
- * No replay checks the throws (throw_over, and kind 6's knee toward the
- * facing): their sound requests ($0215, $0206, $0227, $0207, $022B) are
- * all $02xx, which the driver always passes to the Z80 under a bus
- * request ($0409C8), so the reference cannot replay them. They were
- * checked once on a cartridge copy with $0409C8-$0409E7 made NOPs (and
- * its checksum fixed): sweeps of D7 $0810 and $0410 for kinds 0-6 passed
- * and their mutants were rejected, except the sound numbers, which that
- * copy drops. Those mutants are not listed here.
+ * The throws (throw_over, and kind 6's knee toward the facing) request
+ * $02xx sounds ($0215, $0206, $0227, $0207, $022B), which the driver
+ * passes to the Z80 under a bus request ($0409C8); those captures replay
+ * and are compared like the rest, so the throws and their sound numbers
+ * have sweeps (D7 $0810 facing right, $0410 facing left, kinds 0-6) and
+ * mutants.
  *
  * The route seldom presses more than one button, so the sweeps set D7:
- * button $10 alone for kinds 0-6 (kind 4 throws: unreplayable) and away
- * from the facing; the hold's countdown +$3A to 0 both ways; button $20
+ * button $10 alone for kinds 0-6 (kind 4 throws) and away from the
+ * facing; the hold's countdown +$3A to 0 both ways; button $20
  * for kinds 0-6 and both facings; button $40 with health 7-9, alone and
  * with left or right; the knee animations by +$72; the enemy let go (its
  * +$49 bit 4, at $FFF100); a hit (+$49 bit 2).
@@ -24,6 +21,8 @@
  * @every 4
  * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --set8 3A 00 --set8 3B 05 --setreg D7 0010
  * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --set8 0F 00 --set8 3A 00 --set8 3B 05 --setreg D7 0410
+ * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --set8 0F 00 --set8 3A 00 --set8 3B 05 --setreg D7 0810
+ * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --set8 0F 01 --set8 3A 00 --set8 3B 05 --setreg D7 0410
  * @sweep 3A 0 2 --set8 3A 00 --set8 3B 00 --set8 0F 01 --setreg D7 0400
  * @sweep 3A 0 2 --set8 3A 00 --set8 3B 00 --set8 0F 00 --setreg D7 0800
  * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --set8 0F 00 --set8 3A 00 --set8 3B 05 --setreg D7 0020
@@ -65,6 +64,14 @@
  * @mutant s/set_anim(self, 0x46u);/set_anim(self, 0x44u);/
  * @mutant s/OBJ_STATE, 0x24u)/OBJ_STATE, 0x25u)/
  * @mutant s/clear8(enemy + OBJ_FLAGS_49, 0x10u);/clear8(enemy + OBJ_FLAGS_49, 0x08u);/
+ * @mutant s/THROW_SOUNDS = 0x00CDAAu/THROW_SOUNDS = 0x00CDACu/
+ * @mutant s/SOUND_KIND6 = 0x022Bu/SOUND_KIND6 = 0x022Au/
+ * @mutant s/sor2_w16(self + OBJ_STATE, 0x1Eu);/sor2_w16(self + OBJ_STATE, 0x1Fu);/
+ * @mutant /^static void throw_over/,/^}/s/or8(enemy + OBJ_FLAGS_48, 0x80u);/or8(enemy + OBJ_FLAGS_48, 0x40u);/
+ * @mutant /^static void throw_over/,/^}/s/clear8(self + OBJ_FLAGS_49, 0x20u);//
+ * @mutant /^static void throw_over/,/^}/s/clear8(self + OBJ_FLAGS_49, 0x80u);//
+ * @mutant s/set_anim(self, 0x30u);/set_anim(self, 0x32u);/
+ * @mutant s/case 4u:/case 10u:/
  */
 #include "sor2_parity_entry.h"
 

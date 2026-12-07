@@ -3,7 +3,8 @@
  * the dispatcher's D3.B (for $004CBE), from the player state tables (the
  * dispatcher reads nothing it leaves); work RAM is compared.
  * Hits from the slam may request a $02xx sound, which takes the Z80 bus
- * in the driver: those captures do not replay (@unreplayable).
+ * in the driver; those captures replay like the rest, so the slam's
+ * shake, sound and hit test have mutants.
  *
  * @route 2p-ms-air
  * @from 3340
@@ -26,6 +27,9 @@
  * @mutant s/set_anim(held, 0x2Eu)/set_anim(held, 0x2Cu)/
  * @mutant s/set_anim(self, 0x50u)/set_anim(self, 0x54u)/
  * @mutant s/== HELD_STATE_10) return;/!= HELD_STATE_10) return;/
+ * @mutant s/sor2_w8(SHAKE, 0x1Fu);/sor2_w8(SHAKE, 0x1Eu);/
+ * @mutant s/sor2_sound_request(SOUND_SLAM);/sor2_sound_request(0x0427u);/
+ * @mutant s/    sor2_hit_test(self, d3);//
  */
 #include "sor2_parity_entry.h"
 

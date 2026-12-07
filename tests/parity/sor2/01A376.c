@@ -1,9 +1,9 @@
 /*
  * $01A376 sor2_kind20_hop: the enemy in A2 and the dispatcher's D3.B,
  * from the enemy dispatcher ($00DDE6, table $0199C0 state $20), which
- * reads no register it leaves; work RAM is compared. The reference
- * cannot finish one of the route's 135 captures (the attack test's
- * sound request, inside the driver): @unreplayable.
+ * reads no register it leaves; work RAM is compared. Captures through
+ * the attack test's sound request (which polls the Z80 bus in the
+ * driver) replay like the rest.
  *
  * @every 1
  * @from 25100
@@ -15,6 +15,7 @@
  * @mutant s/sor2_w16(self + OBJ_OFFSET_Y, 0xFFFFu);//
  * @mutant s/(uint8_t)(wait - 1u)/(uint8_t)(wait - 2u)/
  * @mutant s/SPEED_Z) + 0x8000u/SPEED_Z) + 0x8001u/
+ * @mutant /^void sor2_kind20_hop/,/^}/s/sor2_enemy_hit_test(self, d3);//
  */
 #include "sor2_parity_entry.h"
 

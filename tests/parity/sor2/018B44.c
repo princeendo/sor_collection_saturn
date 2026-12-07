@@ -2,9 +2,10 @@
  * $018B44 sor2_kind26_jump_attack_state: the enemy in A2 and the
  * dispatcher's D3.B, from the enemy dispatcher ($00DDE6, kind $1A's table
  * $0184D2), which reads no register it leaves.
- * The start of state $20 requests sound $021F, which takes the Z80 bus:
- * no replay finishes it, so that path is checked only where the
- * thresholds keep it from starting (the sweeps).
+ * The start of state $20 requests sound $021F, which polls the Z80 bus
+ * in the driver; it replays like the rest, so the sweeps check the
+ * thresholds on both sides and the start itself (animation $38, state
+ * $20, the sound) has mutants.
  *
  * @route 2p-ms-air
  * @from 22350
@@ -18,6 +19,10 @@
  * @mutant s/!= 0x20u) {/!= 0x22u) {/
  * @mutant s/^    sor2_w32(self + OBJ_HEIGHT, 0u);$//
  * @mutant s/if (frozen(self)) return;//
+ * @mutant /^void sor2_kind26_jump_attack_state/,/^}/s/set_anim(self, 0x38u);/set_anim(self, 0x3Au);/
+ * @mutant /^void sor2_kind26_jump_attack_state/,/^}/s/sor2_w16(self + OBJ_STATE, 0x20u);/sor2_w16(self + OBJ_STATE, 0x22u);/
+ * @mutant s/sor2_sound_request(0x021Fu);/sor2_sound_request(0x0220u);/
+ * @mutant /^void sor2_kind26_jump_attack_state/,/^}/s/sor2_enemy_hit_test(self, d3);//
  */
 #include "sor2_parity_entry.h"
 
