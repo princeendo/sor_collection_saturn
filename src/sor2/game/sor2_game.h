@@ -1272,3 +1272,28 @@ void sor2_kind32_slide_leap_state(uint32_t self, uint8_t d3);
 void sor2_special_attack_state_b2b4(uint32_t self, uint8_t d3);
 
 #endif
+/* Kind $14 (table $01C110): $01D050 splits the pair into its twin; its
+ * states $2A ($01CBDA), $2C ($01CC2C), $36 ($01CCEE), $38
+ * ($01CD88), $3A ($01CE98), 4 ($01CFEC), 6 ($01CFF8), $0A ($01D004).
+ * $01CC2C and $01CE98 return the A2 they leave for the dispatcher. */
+void sor2_kind14_split_twin(uint32_t self);
+void sor2_kind14_slow_down(uint32_t self);
+uint32_t sor2_kind14_wait_turn(uint32_t self, uint8_t d3);
+void sor2_kind14_cross(uint32_t self, uint8_t d3);
+void sor2_kind14_throw_off(uint32_t self, uint8_t d3);
+uint32_t sor2_kind14_leave(uint32_t self, uint8_t d3);
+void sor2_kind14_hit(uint32_t self);
+void sor2_kind14_defeated(uint32_t self);
+void sor2_kind14_knocked_down(uint32_t self);
+/* $0125AA, $01265A: kind $24 states $20 (a dash) and $22 (a leap attack); d3: the dispatcher's D3.B, for $004FB2. */
+void sor2_kind24_dash(uint32_t self, uint8_t d3);
+void sor2_kind24_leap_attack(uint32_t self, uint8_t d3);
+/* $0135BA: kind $26 state $2E, an attack played to its end (d3 as above). */
+void sor2_kind26_attack_end(uint32_t self, uint8_t d3);
+/* $01A77E: kind $20 state $32, hovering for +$D0 frames. */
+void sor2_kind20_hover_wait(uint32_t self);
+/* $01EBC0, $01F37C: kind $30 states $18 (wait to be the last pair) and 6 (its defeat). */
+void sor2_kind30_wait_last_pair(uint32_t self);
+void sor2_kind30_defeated_fall(uint32_t self);
+/* $016DD6: kind $18 state 2 (table $016B6A), walking about; may lunge and throw a chain. */
+void sor2_kind18_walk_chain(uint32_t self);

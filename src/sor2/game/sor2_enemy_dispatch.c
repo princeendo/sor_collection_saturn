@@ -206,6 +206,21 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01804Au: sor2_kind34_leap_attack(self, d3); break;
     case 0x02051Eu: sor2_kind50_leap(self); break;
     case 0x0203F4u: sor2_kind50_dash_start(self); break;
+    case 0x01CBDAu: sor2_kind14_slow_down(self); break;            /* kind $14 (table $01C110) */
+    case 0x01CC2Cu: (void)sor2_kind14_wait_turn(self, d3); break;  /* kind $14; A2 left: see the spec */
+    case 0x01CCEEu: sor2_kind14_cross(self, d3); break;            /* kind $14 */
+    case 0x01CD88u: sor2_kind14_throw_off(self, d3); break;        /* kind $14 */
+    case 0x01CE98u: (void)sor2_kind14_leave(self, d3); break;      /* kind $14; A2 left: see the spec */
+    case 0x01CFECu: sor2_kind14_hit(self); break;                  /* kind $14 */
+    case 0x01CFF8u: sor2_kind14_defeated(self); break;             /* kind $14 */
+    case 0x01D004u: sor2_kind14_knocked_down(self); break;         /* kind $14 */
+    case 0x0125AAu: sor2_kind24_dash(self, d3); break;             /* kind $24 (table $011DB0) */
+    case 0x01265Au: sor2_kind24_leap_attack(self, d3); break;      /* kind $24 */
+    case 0x0135BAu: sor2_kind26_attack_end(self, d3); break;       /* kind $26 (table $012948) */
+    case 0x01A77Eu: sor2_kind20_hover_wait(self); break;           /* kind $20 (table $0199C0) */
+    case 0x01EBC0u: sor2_kind30_wait_last_pair(self); break;       /* kind $30 (table $01E674) */
+    case 0x01F37Cu: sor2_kind30_defeated_fall(self); break;        /* kind $30 */
+    case 0x016DD6u: sor2_kind18_walk_chain(self); break;           /* kind $18 (table $016B6A) */
     default: sor2_outside_slice(handler); break;
     }
 }
