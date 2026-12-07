@@ -1302,3 +1302,5 @@ void sor2_kind18_walk_chain(uint32_t self);
 /* $0240B8, $0240FC: a story text line written whole; a text row blanked. */
 void sor2_story_put_line(uint16_t row, uint16_t line);
 void sor2_story_clear_row(uint16_t row);
+/* $01E196: four chain slots spread across from an object. */
+void sor2_chain_spread_x(uint32_t self, uint32_t part, uint16_t d1);
