@@ -1221,3 +1221,5 @@ void sor2_kind20_drop_grab(uint32_t self);
 void sor2_kind16_launch_item(uint32_t obj, uint32_t self);
 /* $01F49C: kind $30 state 8, defeated. */
 void sor2_kind30_defeated(uint32_t self);
+/* $00B2B4: a player's special attack, the same code as $00B18A (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_special_attack_state_b2b4(uint32_t self, uint8_t d3);
