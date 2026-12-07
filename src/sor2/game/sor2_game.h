@@ -1330,3 +1330,5 @@ void sor2_story_put_line(uint16_t row, uint16_t line);
 void sor2_story_clear_row(uint16_t row);
 /* $01E196: four chain slots spread across from an object. */
 void sor2_chain_spread_x(uint32_t self, uint32_t part, uint16_t d1);
+/* $01C5CA: kind $14 walking and deciding its next move. */
+void sor2_kind14_walk_state(uint32_t self);
