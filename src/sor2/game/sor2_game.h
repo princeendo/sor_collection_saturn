@@ -1045,5 +1045,42 @@ void sor2_ending_text_on(void);
 void sor2_ending_load_font(void);
 /* $02461A: the end font's first tile for a character code (D0.W). */
 uint16_t sor2_ending_font_tile(uint16_t c);
+/* M2.2c worker C1 */
+/* $018BCE: kind $1A's state $1C: wait on screen until a player is near, then lunge. */
+void sor2_kind1a_lunge_check(uint32_t self);
+/* $01A314: kind $20 stepping its height to its goal +$AA. */
+void sor2_kind20_step_to_goal(uint32_t self);
+/* $0183A4, $018116, $01812E: kind $22's wait, recovery and slide (d3: the pass's D3.B, for $004FB2). */
+void sor2_kind22_wait_anim(uint32_t self);
+void sor2_kind22_slide(uint32_t self, uint8_t d3);
+/* $017E30: kind $22 getting up: turn round, back to state 2. */
+void sor2_kind22_get_up(uint32_t self);
+/* $012796: one frame of a kind $24 jump. $0127B4 (@inside): its wait; true: the caller returns. */
+void sor2_kind24_jump_step(uint32_t self);
+bool sor2_kind24_wait(uint32_t self);
+/* $0127C2, $01377A: num / den as a 16.16 fraction (den 0: num). */
+uint32_t sor2_kind24_ratio(uint16_t num, uint16_t den);
+uint32_t sor2_kind26_ratio(uint16_t num, uint16_t den);
+/* $013A34: sounds $0450 and $074F when $FFFC42 = 6. */
+void sor2_kind26_stage6_sounds(void);
+/* $0174BA: kind $18's hop (lands with sound $0426; then the choice at $01740E). */
+void sor2_kind18_hop(uint32_t self);
+/* $0197F6: kind $1E holding an object until the count runs out or the hold breaks. */
+void sor2_kind1e_holding(uint32_t self);
+/* $01BCB6: kinds $16, $34, $36 blinking out of play. */
+void sor2_kind16_blink_out(uint32_t self);
+/* $01A722: kind $20 falling to the floor, then turning round to state $32. */
+void sor2_kind20_fall(uint32_t self);
+/* $01FE38, $01FCFC: kind $32's leap (sounds $0421, $0422) and hold (the throw: sound $021D). */
+void sor2_kind32_leap(uint32_t self);
+void sor2_kind32_holding(uint32_t self);
+/* $01F160: set up the object `obj` (A0) kind $30 `self` (A2) throws (dx D0, dy D1, anim D5.W). */
+void sor2_kind30_throw_setup(uint32_t obj, uint32_t self, uint32_t dx, uint32_t dy, uint16_t anim);
+/* $01F1D4: every eighth frame, kind $30 scatters a spark (speed_x D4, dy D5.W). */
+void sor2_kind30_spark(uint32_t self, uint32_t speed_x, uint16_t dy);
+/* $00CDB2: a player jumping with the object it holds: steer, throw in the air, land (d3: for $004CBE). */
+void sor2_hold_jump_state(uint32_t self, uint16_t buttons, uint8_t d3);
+/* $00FC9E: draw the options screen's lines and values, the cursor's line plain. */
+void sor2_options_draw(void);
 
 #endif
