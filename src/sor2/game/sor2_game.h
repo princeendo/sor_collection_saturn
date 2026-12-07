@@ -1199,3 +1199,5 @@ void sor2_kind22_wake_state(uint32_t self);
 void sor2_kind26_hold_end_state(uint32_t self);
 /* $00839E: an area's end (stage 8): each player whose life is kept gains $20 health, at most $68. */
 void sor2_area_end_heal(void);
+/* $018A54: enemy kind $1A: its hop, and a pounce at a player near it. */
+void sor2_kind1a_hop_state(uint32_t self);
