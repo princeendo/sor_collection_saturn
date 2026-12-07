@@ -1310,6 +1310,11 @@ void sor2_ending_next_page(void);
 void sor2_ending_picture5(void);
 /* $021FD4: the ending's frame handler (mode $1C). */
 void sor2_ending_frame(void);
+/* sor2_kind14_shoot.c: $01D30E kind $14's shooting state; $01D34E its shot (an item object). */
+void sor2_kind14_shoot_state(uint32_t self);
+void sor2_kind14_spawn_shot(uint32_t self);
+/* $01CEE0: kind $14 dropping to the ground (d3: the dispatcher's D3.B, for $01D57E). */
+void sor2_kind14_drop_state(uint32_t self, uint8_t d3);
 /* $017FC4: kind $22's attack from the air. */
 void sor2_kind22_air_attack_state(uint32_t self);
 /* $0127EC: kind $24's spring at a player (d3: the dispatcher's D3.B, for $004FB2). */
