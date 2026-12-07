@@ -977,4 +977,7 @@ void sor2_kind32_walk_state(uint32_t self);
 /* $01930A: kind $1E state 2, walking about. */
 void sor2_kind1e_walk_state(uint32_t self);
 
+/* $018B7C: kind $1A state $1A, an attack (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind1a_swing_state(uint32_t self, uint8_t d3);
+
 #endif
