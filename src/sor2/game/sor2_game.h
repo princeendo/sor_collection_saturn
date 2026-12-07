@@ -1379,3 +1379,6 @@ void sor2_kind1a_setup_state(uint32_t self);
 void sor2_kind36_attack_chain(uint32_t self, uint8_t d3);
 void sor2_kind38_attack_chain(uint32_t self, uint8_t d3);
 void sor2_kind38_turn_back(uint32_t self);
+/* $01D9F0: kind $2C's four shots; $01E08A: kind $2C, state $1A: its chain spread out and back. */
+void sor2_kind44_add_shots(uint32_t self);
+void sor2_kind44_spread_state(uint32_t self);
