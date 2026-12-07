@@ -1,5 +1,30 @@
 # Research Log
 
+## 2026-12-07 — M2.2c wave 2: about 140 more routines; 32 left
+
+**Confirmed, Host.**
+
+- Ten workers: six finished wave 1's unchecked drafts (42 entries), four
+  took fresh call chains. One parity run at a time each, with the shared
+  capture cache; the load stayed near the core count.
+- Re-check of the 109 changed specs on `main`, 8 shards: PASS, 97,666
+  replays, 0 work RAM or results differ, 1,141 reference unsupported,
+  620/620 mutants rejected.
+- Bugs found and fixed: `$0172EA` and its copy in `$0173DC` passed the
+  dispatcher's D3.B to `$004FB2` after `$00F234`, whose own D3.B the
+  68000 code uses (new sweeps with an animation that has no attack box
+  reject the old code). The enemy pass ignored the A2 kind $14's pair
+  removal (`$01D1F8`) can leave; it now continues from it (no capture
+  takes that path yet).
+- Merge lessons: union merges kept two versions of an edited comment
+  (once breaking the build); prototypes landed after the header's
+  `#endif`; two more function names clashed; wave 1 had merged two
+  routines' C without their specs (now all lifted routines but
+  `$01D34E` have one).
+- Queue: 574 lifted, 32 left, 391 never run. Many enemy paths that end in
+  a `$02xx` sound request stay unchecked: the request takes the Z80 bus,
+  which the reference does not replay.
+
 ## 2026-12-07 — M2.2c wave 1: 163 routines lifted
 
 **Confirmed, Host.**
