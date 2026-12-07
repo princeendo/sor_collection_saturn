@@ -1335,6 +1335,10 @@ void sor2_kind14_walk_state(uint32_t self);
 #endif
 /* $018C54: an object of kind $38 from an enemy object and four effect-slot parts. */
 void sor2_spawn_parts(uint32_t self, uint32_t x, uint32_t y, uint16_t state, uint16_t d3);
+/* $01D0E8: enemy kind $14's charge: lit, burning, then going off ($018C54). */
+void sor2_kind14_fuse_state(uint32_t self, uint8_t d3);
+/* $011CF8: an item bouncing until it goes off ($018C54). */
+void sor2_item_bounce_fuse(uint32_t self);
 /* $0209E0: one step of enemy kind $3A's flight (aim, move, chain). */
 void sor2_kind58_fly_step(uint32_t self);
 /* $020A7A, $020B16, $020B94: enemy kind $3A hit, pushed back, knocked away. */
