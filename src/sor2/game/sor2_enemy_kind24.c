@@ -103,7 +103,7 @@ static void attack_or_done(uint32_t self, uint8_t d3) {
  * not seen on the route), a target ($00F234) within 7 in depth and $6E
  * across starts the hop again (animation | $30, state $1A, nothing
  * more). Then the attack's hit test ($004FB2, `d3`: the dispatcher's
- * D3.B). From $017320 on this is $0172EA's code (sor2_kind24_hop),
+ * D3.B, or after the target check its D3.B). From $017320 on this is $0172EA's code (sor2_kind24_hop),
  * copied here as the guide's shared-tail rule asks. The dispatcher reads
  * no register it leaves.
  */
@@ -146,6 +146,9 @@ void sor2_kind24_leap_attack(uint32_t self, uint8_t d3) {
                 sor2_w16(self + OBJ_STATE, 0x1Au);
                 return;
             }
+            /* $004FB2 below then reads $00F234's D3.B: |dY|, or $FF
+             * (no player in play), as in sor2_kind24_hop. */
+            d3 = t.found ? (uint8_t)t.dy : 0xFFu;
         }
     }
     attack_or_done(self, d3);
