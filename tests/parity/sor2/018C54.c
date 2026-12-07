@@ -12,7 +12,7 @@
  * @mutant s/py = height + y;/py = y;/
  * @mutant s/0x30u, 0x31u, 0x32u, 0x34u/0x30u, 0x31u, 0x33u, 0x34u/
  * @mutant s/>> 5)/>> 4)/
- * @mutant s/\& ~0x10u/\& ~0x08u/
+ * @mutant s/        sor2_part_setup(part\[i\], px, py);//
  * @mutant s/sor2_w16(body + 0xD6u, 0x000Fu);//
  * @mutant s/: 0xFFu);/: 0xFEu);/
  * @mutant s/px = x, py = y,/px = x, py = y + 0x10000u,/

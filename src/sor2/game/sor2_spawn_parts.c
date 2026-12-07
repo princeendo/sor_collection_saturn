@@ -34,23 +34,6 @@ static uint8_t part_index(uint32_t part) {
 }
 
 /*
- * @routine $018D9A
- *
- * One part of $018C54's object: kind $38, tiles $06E0, link +$10 $FFFF,
- * at (x, y) (+$02, +$06), +$1E $1C less bit 4 ($0C). Its only callers are
- * in $018C54.
- */
-static void place_part(uint32_t part, uint32_t x, uint32_t y) {
-    sor2_w16(part + OBJ_KIND, KIND_PARTS);
-    sor2_w8(part + OBJ_ANIM_END, ANIM_END_PARTS);
-    sor2_w16(part + OBJ_TILES, TILES_PARTS);
-    sor2_w16(part + OBJ_LINK, 0xFFFFu);
-    sor2_w32(part + OBJ_POS_X, x);
-    sor2_w32(part + OBJ_POS_Y, y);
-    sor2_w8(part + OBJ_ANIM_END, (uint8_t)(sor2_r8(part + OBJ_ANIM_END) & ~0x10u));
-}
-
-/*
  * @routine $018C54
  *
  * Put together an object of kind $38: with x (D0) nonzero, at shadow
@@ -108,7 +91,7 @@ void sor2_spawn_parts(uint32_t self, uint32_t x, uint32_t y, uint16_t state, uin
     static const uint8_t anims[4] = {0x30u, 0x31u, 0x32u, 0x34u};
     sor2_w8(body + OBJ_NEXT, part_index(part[0]));
     for (unsigned i = 0; i < 4u; i++) {
-        place_part(part[i], px, py);
+        sor2_part_setup(part[i], px, py);
         sor2_w16(part[i] + OBJ_ANIM, anims[i]);
         sor2_w8(part[i] + OBJ_NEXT, i < 3u ? part_index(part[i + 1u]) : 0xFFu);
     }
