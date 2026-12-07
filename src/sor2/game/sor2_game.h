@@ -963,6 +963,8 @@ void sor2_kind32_wait_up_state(uint32_t self);
 void sor2_kind30_thrown_state(uint32_t self);
 /* $01F544: kind $30's spark from a free effect object. */
 void sor2_kind30_spark(uint32_t self);
+/* $01E8BC: kind $30 walking about by its move kind. */
+void sor2_kind30_walk_state(uint32_t self);
 /* $00355E: the swaying background's next offset (D0.W). */
 uint16_t sor2_stage_sway(void);
 
