@@ -1217,3 +1217,5 @@ void sor2_kind22_wait_to_wake(uint32_t self);
 void sor2_kind26_held_behind(uint32_t self);
 /* $01A4FA: kind $20 state $28, dropping onto a player to grab it. */
 void sor2_kind20_drop_grab(uint32_t self);
+/* $01BEF8: launch the item `obj` (A0) that `self` (A2) throws. */
+void sor2_kind16_launch_item(uint32_t obj, uint32_t self);
