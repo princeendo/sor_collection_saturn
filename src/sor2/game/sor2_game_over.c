@@ -77,11 +77,11 @@ static int score_vs(uint32_t self, uint32_t entry) {
  * @inside $00BA92 (the manifest's range from there holds the text
  * "    ****" that $00B9CE points A0 at, then this check)
  *
- * $00BAA4, which only $00B988 calls: C set when the score of `self` is higher than any of the ten
- * table entries at $FFFD30 (the first three bytes of each). Its caller
- * reads C alone.
+ * $00BAA4, which $00B988 and $0082BE call: C set when the score of `self` is higher than any of the ten
+ * table entries at $FFFD30 (the first three bytes of each). Its callers
+ * read C alone.
  */
-static bool score_ranks(uint32_t self) {
+bool sor2_score_ranks(uint32_t self) {
     for (uint32_t e = 0; e < TABLE_ENTRIES; e++) {
         if (score_vs(self, TABLE + e * TABLE_ENTRY) > 0) return true;
     }
@@ -182,7 +182,7 @@ static void entry_done(uint32_t self) {
  * both jumps) read no register it leaves.
  */
 void sor2_game_over(uint32_t self) {
-    if (!score_ranks(self)) {
+    if (!sor2_score_ranks(self)) {
         continue_or_out(self);
         return;
     }
