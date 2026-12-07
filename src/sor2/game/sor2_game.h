@@ -1191,6 +1191,8 @@ void sor2_kind20_landed_leap(uint32_t self);
 void sor2_kind20_hold_count(uint32_t self);
 /* $0162E0: Electra (kind $10), state $2A: waiting off to the side, then back in. */
 void sor2_electra_return(uint32_t self);
+/* $013306: enemy kind $26, state $26: holding a player (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind38_hold(uint32_t self, uint8_t d3);
 
 #endif
 
