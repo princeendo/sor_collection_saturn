@@ -1414,7 +1414,6 @@ void sor2_kind30_debris_state(void);
 void sor2_kind30_join_fight_state(uint32_t self);
 void sor2_kind30_knocked_down_state(uint32_t self);
 
-#endif
 /* $01D812: enemy kind $2C, state 2: walking, bouncing and shooting by its move kind. */
 void sor2_kind2c_walk_state(uint32_t self);
 /* $01D5DE: enemy kind $2C, state $14: its level's parameters and how it starts. */
@@ -1423,3 +1422,5 @@ void sor2_kind2c_start_state(uint32_t self);
 void sor2_kind2c_chain_swing_state(uint32_t self);
 /* $01E6CC: enemy kind $30, state $14: its set-up, then state $18's code. */
 void sor2_kind30_appear_state(uint32_t self);
+
+#endif
