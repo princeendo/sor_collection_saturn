@@ -173,6 +173,9 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x013826u: sor2_kind26_held_behind(self); break; /* kind $26 (table $012948) */
     case 0x01A4FAu: sor2_kind20_drop_grab(self); break; /* kind $20 (table $0199C0) */
     case 0x01F49Cu: sor2_kind30_defeated(self); break; /* kind $30 (table $01E674) */
+    case 0x0202D8u: sor2_kind32_hold_then_lift(self, d3); break; /* kind $32 (table $01F626) */
+    case 0x0207E6u: sor2_kind32_attack_state(self, d3); break; /* kind $32 */
+    case 0x020672u: sor2_kind32_slide_leap_state(self, d3); break; /* kind $32 */
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,

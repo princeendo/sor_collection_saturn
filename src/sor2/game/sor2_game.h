@@ -1221,5 +1221,11 @@ void sor2_kind20_drop_grab(uint32_t self);
 void sor2_kind16_launch_item(uint32_t obj, uint32_t self);
 /* $01F49C: kind $30 state 8, defeated. */
 void sor2_kind30_defeated(uint32_t self);
+/* $0202D8: kind $32 state $2A, holding then lifting (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind32_hold_then_lift(uint32_t self, uint8_t d3);
+/* $0207E6: kind $32 state $28, +$50 = 2 and the attack state $00F03A. */
+void sor2_kind32_attack_state(uint32_t self, uint8_t d3);
+/* $020672: kind $32 state $38, a sliding leap (d3: as $0202D8). */
+void sor2_kind32_slide_leap_state(uint32_t self, uint8_t d3);
 /* $00B2B4: a player's special attack, the same code as $00B18A (d3: the dispatcher's D3.B, for $004CBE). */
 void sor2_special_attack_state_b2b4(uint32_t self, uint8_t d3);
