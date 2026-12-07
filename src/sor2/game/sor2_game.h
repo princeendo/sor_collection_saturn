@@ -1384,4 +1384,6 @@ void sor2_kind44_spread_state(uint32_t self);
 /* $012C00: enemy kind $26, state 4: walking about, deciding, grabbing. */
 void sor2_kind38_walk_state(uint32_t self);
 
+/* $019CE8: enemy kind $20, state 2: flying about (its move kind +$CE). */
+void sor2_kind20_walk_about_state(uint32_t self);
 #endif
