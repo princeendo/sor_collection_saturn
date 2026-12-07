@@ -974,4 +974,7 @@ uint16_t sor2_stage_sway(void);
 /* $01F800: kind $32 state 2, walking about. */
 void sor2_kind32_walk_state(uint32_t self);
 
+/* $01930A: kind $1E state 2, walking about. */
+void sor2_kind1e_walk_state(uint32_t self);
+
 #endif
