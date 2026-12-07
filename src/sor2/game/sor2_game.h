@@ -916,4 +916,7 @@ void sor2_slide_attack_state(uint32_t self, uint8_t d3);
 void sor2_kind32_carry_state(uint32_t self);
 /* $022FE4: start the story's timed fade in. */
 void sor2_story_fade_in_start(uint16_t period, uint16_t offset, uint16_t count, uint32_t src);
+/* $01D52A: enemy kind $14, state $46: at the animation's end, lets go and stands. */
+void sor2_kind14_release(uint32_t self);
+
 #endif
