@@ -205,6 +205,9 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x0184C6u: sor2_kind34_attack_end(self); break;
     case 0x01804Au: sor2_kind34_leap_attack(self, d3); break;
     case 0x02051Eu: sor2_kind50_leap(self); break;
+    case 0x020A7Au: sor2_kind58_hit_state(self); break;      /* kind $3A (table $0207F2) */
+    case 0x020B16u: sor2_kind58_fly_back_state(self); break;
+    case 0x020B94u: sor2_kind58_knocked_state(self); break;
     case 0x0203F4u: sor2_kind50_dash_start(self); break;
     case 0x01CBDAu: sor2_kind14_slow_down(self); break;            /* kind $14 (table $01C110) */
     case 0x01CCEEu: sor2_kind14_cross(self, d3); break;            /* kind $14 */
