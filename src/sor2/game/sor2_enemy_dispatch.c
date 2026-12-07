@@ -242,6 +242,9 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x018E74u: sor2_kind56_step_attack(self, d3); break;
     case 0x018E90u: sor2_kind56_attack(self, d3); break;
     case 0x018E96u: sor2_kind56_move(self); break;
+    case 0x01EF74u: sor2_kind48_throw_high(self); break;
+    case 0x01EFCAu: sor2_kind48_throw_mid(self); break;
+    case 0x01F03Cu: sor2_kind48_throw_low(self); break;
     case 0x018040u: sor2_kind34_air_state(self); break;
     default: sor2_outside_slice(handler); break;
     }
