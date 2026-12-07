@@ -1443,7 +1443,6 @@ void sor2_kind16_fight_state(uint32_t self);
 /* $01AA0E: kinds $16, $34 and $36, state $14: set up from the level and the starting move. */
 void sor2_kind16_setup_state(uint32_t self);
 
-#endif
 
 /* $0037FC: the background scroll's shared tail, drawing the column or row
  * that comes into view (sor2_flow_scroll.c). */
@@ -1467,3 +1466,5 @@ sor2_left_t sor2_bg_scroll_lower_to_mark(sor2_left_t in);   /* $003776 */
 void sor2_bg_scroll_hold(void);                             /* $0037B6 */
 sor2_left_t sor2_bg_scroll_step_to_mark(sor2_left_t in);    /* $0037C0 */
 sor2_left_t sor2_bg_scroll_camera_x_draw(sor2_left_t in);   /* $0037F2 */
+
+#endif
