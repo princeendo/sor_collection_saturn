@@ -1203,3 +1203,5 @@ void sor2_area_end_heal(void);
 void sor2_kind1a_hop_state(uint32_t self);
 /* $01F2BA: a debris record moved with gravity $2000 and shown in its slot. */
 void sor2_debris_step_light(uint32_t rec, uint32_t slot);
+/* $01DC8C: enemy kind $2C starts a bounce along its way +$D2 (small or big, at random). */
+void sor2_kind44_bounce(uint32_t self);
