@@ -1197,6 +1197,14 @@ void sor2_kind24_leap_attack(uint32_t self, uint8_t d3);
 uint32_t sor2_kind24_chain_step(uint32_t self, uint32_t obj);
 /* $013306: enemy kind $26, state $26: holding a player (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind38_hold(uint32_t self, uint8_t d3);
+/* $0105DE: the duel's won-round marks. */
+void sor2_duel_marks(void);
+/* $0101FA: the duel's wall check (stage $0C only). */
+void sor2_duel_walls(void);
+/* $0104B4: a duel health bar (A2 the player). */
+void sor2_duel_bar(uint32_t self);
+/* $0102CA: the duel winner's letters. */
+void sor2_duel_win_letters(void);
 /* $01FF3C: enemy kind $32, state $0A: knocked down (falls, bounces, gets up). */
 void sor2_kind50_fall(uint32_t self);
 /* $01968E: enemy kind $1E, state $22: a leap that grabs a player (d3: the dispatcher's D3.B, for $004FB2). */

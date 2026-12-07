@@ -266,7 +266,7 @@ static void area_start(uint8_t d3, uint32_t palette) {
     if (sor2_r16(PLAYER2) < 0x34u) sor2_player_next_area(PLAYER2);
     sor2_enemy_pass_start(d3);
     sor2_w8(FADING, 0u);
-    if (sor2_r16(GAME_MODE) == 2u) sor2_outside_slice(0x0105DEu);
+    if (sor2_r16(GAME_MODE) == 2u) sor2_duel_marks();
     sor2_area_fade_in(0x40u, 0x1Fu, palette);
     sor2_w8(0xFFFFFCFDu, 0xFFu);
     walk_in(d3);
