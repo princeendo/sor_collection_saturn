@@ -147,6 +147,26 @@ static bool react(uint32_t self) {
 }
 
 /*
+ * @routine $01CB80
+ *
+ * Kind $14 state $18: the pair walks in. After the hit reaction and
+ * freeze, the X speed is $60000, +$40 takes it (negated facing right)
+ * and the area move runs (clamped: split and leap, $01CD36). With the
+ * screen X from -$58 to $198 (signed): state $2A and sound $0214. The
+ * dispatcher reads no register it leaves.
+ */
+void sor2_kind14_walk_in(uint32_t self) {
+    if (react(self)) return;
+    sor2_w32(self + OBJ_SPEED_X, 0x00060000u);
+    set_move_x(self);
+    if (sor2_move_in_area(self).clamped != 0u) { split_and_leap(self); return; }
+    const int16_t x = screen_x(self);
+    if (x < -0x58 || x > 0x0198) return;
+    sor2_w16(self + OBJ_STATE, 0x002Au);
+    sor2_sound_request(SOUND_SPLIT);
+}
+
+/*
  * @routine $01CBDA
  *
  * Kind $14 state $2A: the pair slows down. After the hit reaction and

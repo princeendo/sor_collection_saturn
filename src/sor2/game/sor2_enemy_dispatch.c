@@ -219,6 +219,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x019866u: sor2_kind30_holding_state(self, d3); break;
     case 0x0123EEu: sor2_kind36_holding_state(self, d3); break;
     case 0x0203F4u: sor2_kind50_dash_start(self); break;
+    case 0x01CB80u: sor2_kind14_walk_in(self); break;              /* kind $14 (table $01C110) */
     case 0x01CBDAu: sor2_kind14_slow_down(self); break;            /* kind $14 (table $01C110) */
     case 0x01CCEEu: sor2_kind14_cross(self, d3); break;            /* kind $14 */
     case 0x01CD88u: sor2_kind14_throw_off(self, d3); break;        /* kind $14 */

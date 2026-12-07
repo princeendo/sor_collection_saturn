@@ -1389,3 +1389,5 @@ void sor2_kind20_walk_about_state(uint32_t self);
 /* $019A2C: enemy kind $20, state 0: coming into play (+$CE says how). */
 void sor2_kind20_start_state(uint32_t self);
 #endif
+/* $01CB80: enemy kind $14, state $18: the pair walks in. */
+void sor2_kind14_walk_in(uint32_t self);
