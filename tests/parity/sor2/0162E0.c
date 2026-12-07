@@ -8,12 +8,13 @@
  * play (the count +$DC run out, the players' states cleared), on and off
  * the screen.
  *
- * Coming back in ends in sound request $0208, which takes the Z80 bus:
- * no replay finishes it (@unreplayable), so that path has no check and
- * no mutant (the facing from $00F234's bits, animation $32, state $1E,
- * the speeds, +$0A bit 7). The mutants check the choice to wait: a
- * reach of $50 sends replays that wait into the unchecked path, which
- * then differs.
+ * Coming back in ends in sound request $0208, which polls the Z80 bus
+ * in the driver; it replays like the rest, so that path has mutants
+ * (the facing from $00F234's bits, and 1 with no player, animation $32,
+ * state $1E, the Y speed, +$DE bit 0, +$0A bit 7, the sound), as has the
+ * choice to wait. Clearing the X speed +$2A has no mutant: it is 0 on
+ * every replay of that path, and a sweep setting it did not reach the
+ * path either (the mutant survived).
  *
  * @every 1
  * @from 97300
@@ -24,6 +25,14 @@
  * @mutant s/if (x >= 0) {/if (x >= 1) {/
  * @mutant s/t.dx > 0x40u/t.dx > 0x50u/
  * @mutant s/| 0x10u));/| 0x20u));/
+ * @mutant s/RETURN_SOUND = 0x0208u/RETURN_SOUND = 0x0209u/
+ * @mutant s/| 0x32u));/| 0x30u));/
+ * @mutant s/sor2_w16(self + OBJ_STATE, 0x1Eu);/sor2_w16(self + OBJ_STATE, 0x20u);/
+ * @mutant s/sor2_w32(self + OBJ_SPEED_Y, 0u);//
+ * @mutant s/OBJ_TAG) \& ~0x80u)/OBJ_TAG))/
+ * @mutant s/OBJ_DE) \& ~0x01u)/OBJ_DE))/
+ * @mutant s/(uint16_t)(t.dirs \& 1u) : 1u;/(uint16_t)(~t.dirs \& 1u) : 1u;/
+ * @mutant s/(uint16_t)(t.dirs \& 1u) : 1u;/(uint16_t)(t.dirs \& 1u) : 0u;/
  */
 #include "sor2_parity_entry.h"
 
