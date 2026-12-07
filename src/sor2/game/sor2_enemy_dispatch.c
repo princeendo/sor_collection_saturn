@@ -131,6 +131,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x020174u: sor2_kind50_slide(self); break;   /* kind $32 (table $01F626) */
     case 0x018BCEu: sor2_kind1a_lunge_check(self); break;
     case 0x01A314u: sor2_kind20_step_to_goal(self); break;
+    case 0x01BCB6u: sor2_kind16_blink_out(self); break;
     case 0x01A722u: sor2_kind20_fall(self); break;
     case 0x01FE38u: sor2_kind32_leap(self); break;
     case 0x01FCFCu: sor2_kind32_holding(self); break;
