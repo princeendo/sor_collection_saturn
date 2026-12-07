@@ -1197,6 +1197,10 @@ void sor2_kind24_leap_attack(uint32_t self, uint8_t d3);
 uint32_t sor2_kind24_chain_step(uint32_t self, uint32_t obj);
 /* $013306: enemy kind $26, state $26: holding a player (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind38_hold(uint32_t self, uint8_t d3);
+/* $0129B0: enemy kind $26, state $22: an attack swing (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind38_swing_state(uint32_t self, uint8_t d3);
+/* $0137A4: enemy kind $26, state $0C: held, until thrown or it breaks free. */
+void sor2_kind38_held(uint32_t self);
 /* $00AF6E: a player's hop attack state (d3: the dispatcher's D3.B, for $004CBE). */
 void sor2_hop_attack_state(uint32_t self, uint8_t d3);
 /* $0204D0: enemy kind $32, state $34: a dash. */
