@@ -896,4 +896,6 @@ void sor2_kind32_grab_state(uint32_t self);
 void sor2_kind22_recover_state(uint32_t self);
 /* $0198BE: enemy kind $1E: sliding back, then standing. */
 void sor2_kind30_slide_state(uint32_t self);
+/* $01D2EE: enemy kind $14: a fall, then letting go. */
+void sor2_kind20_fall_state(uint32_t self);
 #endif

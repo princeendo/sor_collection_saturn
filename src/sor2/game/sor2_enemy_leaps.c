@@ -96,3 +96,44 @@ void sor2_kind20_leap_state(uint32_t self) {
     if (sor2_r16(self + OBJ_FRAME) == 3u) (void)leap_step(self);
     if (last_frame(self)) stand(self);
 }
+
+/*
+ * @inside $01D1D0
+ *
+ * Kind $14 lets go: when it holds an object (+$32 bit 0, cleared), that
+ * object (+$34) gets state 0 and its +$49 and +$1E cleared; then the same
+ * for `self` (A2). Its callers read no register it leaves (A0).
+ */
+static void kind20_let_go(uint32_t self) {
+    const uint8_t f = sor2_r8(self + OBJ_FLAGS_32);
+    sor2_w8(self + OBJ_FLAGS_32, (uint8_t)(f & ~0x01u));
+    if ((f & 0x01u) != 0u) {
+        const uint32_t held = sor2_r32(self + OBJ_LINKED);
+        sor2_w16(held + OBJ_STATE, 0u);
+        sor2_w8(held + OBJ_FLAGS_49, 0u);
+        sor2_w8(held + OBJ_FLAGS_1E, 0u);
+    }
+    sor2_w16(self + OBJ_STATE, 0u);
+    sor2_w8(self + OBJ_FLAGS_49, 0u);
+    sor2_w8(self + OBJ_FLAGS_1E, 0u);
+}
+
+/*
+ * @routine $01D2EE
+ *
+ * A fall of kind $14 (table $01C110): the Y position +$06 moves by the
+ * speed +$2E, which gains $4000. +$D0 counts down; at zero it lets go
+ * ($01D1D0); otherwise +$DE bit 4 is set (no area move this frame).
+ */
+void sor2_kind20_fall_state(uint32_t self) {
+    const uint32_t v = sor2_r32(self + OBJ_SPEED_Z);
+    sor2_w32(self + OBJ_POS_Y, sor2_r32(self + OBJ_POS_Y) + v);
+    sor2_w32(self + OBJ_SPEED_Z, v + GRAVITY);
+    const uint16_t n = (uint16_t)(sor2_r16(self + OBJ_COUNT) - 1u);
+    sor2_w16(self + OBJ_COUNT, n);
+    if (n == 0u) {
+        kind20_let_go(self);
+        return;
+    }
+    or8(self + OBJ_FLAGS_DE, 0x10u);
+}
