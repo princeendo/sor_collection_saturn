@@ -1209,3 +1209,7 @@ void sor2_kind44_bounce(uint32_t self);
 void sor2_kind50_run_state(uint32_t self);
 /* $01C092: kinds $16, $34, $36 state $3A, waiting to wake. */
 void sor2_kind16_lurk_state(uint32_t self);
+/* $0183C6: kind $22 state $38, a count down to state $3A. */
+void sor2_kind22_count_to_3a(uint32_t self);
+/* $017BAC: kind $22 state $16, waiting to wake. */
+void sor2_kind22_wait_to_wake(uint32_t self);
