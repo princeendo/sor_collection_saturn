@@ -398,6 +398,7 @@ void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
     case 0x008506u: sor2_end_fade_sound(d6, d7, a6); break;
     case 0x008452u: sor2_area_walk_off_sound(d3); break;
     case 0x00897Eu: sor2_stage_clear(); break;
+    case 0x008976u: sor2_stage_clear_last(); break;
     default: sor2_outside_slice(handler); break;
     }
     sor2_w16(TIMER, 0x9900u);

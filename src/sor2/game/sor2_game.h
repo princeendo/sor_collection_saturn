@@ -929,4 +929,6 @@ void sor2_kind24_hold(uint32_t self);
 void sor2_kind2c_thrown(uint32_t self);
 /* $01FCBC: enemy kind $32, state $1A: holding a player, then the throw or letting go. */
 void sor2_kind32_hold(uint32_t self);
+/* $008976: the last stage's clear: no extra lives, buttons on, then $00897E. */
+void sor2_stage_clear_last(void);
 #endif
