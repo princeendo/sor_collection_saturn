@@ -1345,5 +1345,11 @@ void sor2_kind58_fly_step(uint32_t self);
 void sor2_kind58_hit_state(uint32_t self);
 void sor2_kind58_fly_back_state(uint32_t self);
 void sor2_kind58_knocked_state(uint32_t self);
+/* $01DD7E, $01E3F8, $01E476, $01E050: enemy kind $2C going off, held from
+ * the front, held from behind, flung. */
+void sor2_kind2c_go_off_state(uint32_t self);
+void sor2_kind2c_held_front_state(uint32_t self);
+void sor2_kind2c_held_behind_state(uint32_t self);
+void sor2_kind2c_flung_state(uint32_t self);
 /* $0123EE: enemy kind $24 holding a player. */
 void sor2_kind36_holding_state(uint32_t self, uint8_t d3);
