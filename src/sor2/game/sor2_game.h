@@ -1341,3 +1341,5 @@ void sor2_kind58_fly_step(uint32_t self);
 void sor2_kind58_hit_state(uint32_t self);
 void sor2_kind58_fly_back_state(uint32_t self);
 void sor2_kind58_knocked_state(uint32_t self);
+/* $0123EE: enemy kind $24 holding a player. */
+void sor2_kind36_holding_state(uint32_t self, uint8_t d3);
