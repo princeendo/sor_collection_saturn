@@ -919,4 +919,6 @@ void sor2_story_fade_in_start(uint16_t period, uint16_t offset, uint16_t count, 
 /* $01D52A: enemy kind $14, state $46: at the animation's end, lets go and stands. */
 void sor2_kind14_release(uint32_t self);
 
+/* $01236A: enemy kind $24, states $1A/$1C: holding a player, then the throw or letting go. */
+void sor2_kind24_hold(uint32_t self);
 #endif
