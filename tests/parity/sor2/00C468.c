@@ -2,8 +2,9 @@
  * $00C468 sor2_combo_attack_state: the object in A2, the dispatcher's D3.B
  * (for $004CBE's $0048E6). Its callers (the state dispatch at $00B47A,
  * $00B516) read no register it leaves; work RAM and the sound driver's
- * port writes are compared. Some sound requests read the Z80 or YM bus
- * (@unreplayable). The sweeps force: the last frame with +$5A, a height
+ * port writes are compared. Captures through a $02xx sound request (the
+ * hit test's, which polls the Z80 bus in the driver) replay like the
+ * rest; the mark of a hit after it has its mutants. The sweeps force: the last frame with +$5A, a height
  * and +$48 bit 2 set; kind 6 in animation $4C/$4D in the air both ways,
  * landing on frames 3-10, and landed; and +$49 bit 1 with +$9F clear.
  *

@@ -7,7 +7,7 @@
  * `loose`; 32 of the 564 route replays); its callers read no other
  * register it leaves; work RAM, device writes and sound requests are
  * compared. Some handlers request $02xx sounds, which take the Z80 bus
- * in the driver: those replays do not finish (@unreplayable).
+ * in the driver; those replays finish and are compared like the rest.
  *
  * D3.B: the 68000 leaves each handler's D3 for the next object's handler;
  * the lift passes the caller's D3.B, and after each area move ($00EDDC)

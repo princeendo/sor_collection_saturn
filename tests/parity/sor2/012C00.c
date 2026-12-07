@@ -1,7 +1,8 @@
 /*
  * $012C00 sor2_kind38_walk_state: kind $26 in A2, from its state table
- * (the pass reads no register it leaves); work RAM is compared. Sounds
- * may read the Z80 bus (@unreplayable). The sweeps run each move kind
+ * (the pass reads no register it leaves); work RAM is compared. Captures
+ * through a $02xx sound request (which polls the Z80 bus in the driver)
+ * replay like the rest. The sweeps run each move kind
  * (+$CE 0-$0D) with the count run out, and the decision with +$D0 0. The
  * boundary mutants move each limit well inside its range: no capture sits
  * on a limit. No capture has a strict target missing with a player in

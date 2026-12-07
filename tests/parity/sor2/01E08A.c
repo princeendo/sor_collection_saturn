@@ -1,7 +1,8 @@
 /*
  * $01E08A sor2_kind44_spread_state: kind $2C in A2, from its state table
  * (the pass reads no register it leaves); work RAM is compared. Sound
- * $0441 (a probe's hit) may read the Z80 bus (@unreplayable).
+ * $0441 (a probe's hit) may read the Z80 bus in the driver; those
+ * captures replay like the rest.
  *
  * @route 2p-ms-air
  * @from 111000

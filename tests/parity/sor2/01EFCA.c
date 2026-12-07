@@ -1,7 +1,8 @@
 /*
  * $01EFCA sor2_kind48_throw_mid: kind $30 in A2, from its state table
  * (the pass reads no register it leaves); work RAM is compared. Sounds
- * may read the Z80 bus (@unreplayable).
+ * may read the Z80 bus in the driver; those captures replay like the
+ * rest.
  *
  * @from 126000
  * @every 1

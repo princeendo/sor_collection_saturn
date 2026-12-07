@@ -2,8 +2,9 @@
  * $00AEF4 sor2_moving_attack_state: the object in A2, the dispatcher's
  * D3.B (for $004CBE's $0048E6). Its callers (the state dispatch at
  * $00B47A, $00B516) read no register it leaves; work RAM and the sound
- * driver's port writes are compared. Some sound requests read the Z80 or
- * YM bus (@unreplayable). The sweeps force: the last frame with a height
+ * driver's port writes are compared. Captures through a $02xx sound
+ * request (the hit test's, which polls the Z80 bus) replay like the rest;
+ * the code after the hit test has its mutants. The sweeps force: the last frame with a height
  * and animation bit 1; held (+$49 bit 4, the holder at $FFF100) and
  * holding (bit 5); frames -3 to 3 from 6 with +$4B bit 3 or 2.
  *

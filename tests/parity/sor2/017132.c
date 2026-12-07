@@ -6,8 +6,8 @@
  * and $1000). The hit test's D3 (the area move's edge flag) differs from
  * 0 only at a plain wall (row flags bit 2) that does not clamp, which no
  * capture reaches: that is not checked here.
- * A hit's reaction makes a sound request that takes the Z80 bus in the
- * driver: those captures do not replay (@unreplayable).
+ * A hit's reaction makes a sound request that polls the Z80 bus in the
+ * driver; those captures replay like the rest.
  *
  * @from 52500
  * @every 1

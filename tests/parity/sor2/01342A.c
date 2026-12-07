@@ -1,8 +1,9 @@
 /*
  * $01342A sor2_kind38_attack_chain: kind $26 in A2 and the dispatcher's
  * D3.B (for $004FB2), from its state table (the pass reads no register
- * it leaves); work RAM is compared. Sounds may read the Z80 bus
- * (@unreplayable). The sweeps end the animation at each count, landed or
+ * it leaves); work RAM is compared. Captures through a $02xx sound
+ * request (the hit's, which polls the Z80 bus in the driver) replay like
+ * the rest. The sweeps end the animation at each count, landed or
  * not.
  *
  * @from 60700

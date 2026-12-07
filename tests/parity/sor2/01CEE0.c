@@ -4,8 +4,7 @@
  * compared. The sweeps take a landing (+$5E at -1 with no Z speed left),
  * level 2 (no attack), and hit (+$49 bit 4, by player 1 at $FFEF00:
  * the freeze, $01CFD0). A hit's reaction makes a sound request that
- * takes the Z80 bus in the driver: those captures do not replay
- * (@unreplayable).
+ * polls the Z80 bus in the driver; those captures replay like the rest.
  *
  * @from 16200
  * @every 1

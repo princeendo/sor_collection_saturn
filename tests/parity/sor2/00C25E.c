@@ -2,8 +2,9 @@
  * $00C25E sor2_hit_reel_state: the object in A2 and the dispatcher's
  * buttons (D7.W). Its callers (the state dispatch at $00B47A, $00B516)
  * read no register it leaves; work RAM and the sound driver's port writes
- * are compared. Some sound requests read the Z80 or YM bus
- * (@unreplayable). The sweeps force: +$5A set; held and holding in
+ * are compared. Captures through a $02xx sound request (the jump's or
+ * the hit reaction's, which poll the Z80 bus in the driver) replay like
+ * the rest. The sweeps force: +$5A set; held and holding in
  * animation $12/$13; +$48 bit 6, and bit 7.
  *
  * @every 10

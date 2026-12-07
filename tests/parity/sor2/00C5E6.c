@@ -2,8 +2,9 @@
  * $00C5E6 sor2_hold_blow_state: the player in A2, the dispatcher's D3.B
  * (for $004CBE's $0048E6). Its callers (the dispatchers $00B44E and
  * $00B4CC) read no register or flag it leaves; work RAM and the sound
- * driver's port writes are compared. Some sound requests of $004CBE read
- * the Z80 or YM bus (@unreplayable).
+ * driver's port writes are compared. Captures through a $02xx sound
+ * request of $004CBE (which polls the Z80 bus in the driver) replay like
+ * the rest.
  *
  * The sweeps force: the last frame (+$1E bit 0) with both facings; a hit
  * (+$49 bit 2, the hitter at $FFF100) with and without the last frame.

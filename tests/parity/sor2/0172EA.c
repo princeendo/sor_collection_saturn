@@ -2,8 +2,8 @@
  * $0172EA sor2_kind24_hop: the enemy in A2 and the dispatcher's D3.B, from
  * the enemy dispatcher ($00DDE6, table $016B6A state $18), which reads no
  * register it leaves.
- * Its $02xx sound requests take the Z80 bus in the driver: those
- * captures do not replay (@unreplayable). The FFEF24 8 9 sweep gives it
+ * Its $02xx sound requests poll the Z80 bus in the driver; those
+ * captures replay like the rest. The FFEF24 8 9 sweep gives it
  * animation 4 (no attack box), so $004FB2 writes the D3.B that $00F234
  * leaves to +$28.
  *
