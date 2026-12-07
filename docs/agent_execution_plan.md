@@ -1,742 +1,1094 @@
-# Agent execution plan
+# Agent Execution Plan
 
-This plan turns the approved native Saturn architecture into assignable work.
-[TASKS.md](../TASKS.md) owns IDs, statuses, hard dependencies and readiness;
-the [master plan](sonic_jam_master_plan.md) owns product behavior, budgets and
-accepted decisions. The [audit](development_plan_audit.md) records the evidence
-and requirement mapping behind these task boundaries. All new paths and
-interfaces below are proposals unless explicitly identified as existing.
+This document turns the approved native Sega Saturn *Sonic Jam* architecture into self-contained, low-ambiguity execution contracts for coding agents.
+
+- **Authority split:** [TASKS.md](../TASKS.md) owns task IDs, current statuses, and hard dependency edges; [sonic_jam_master_plan.md](sonic_jam_master_plan.md) owns product behavior, memory budgets, and accepted architectural decisions; [development_plan_audit.md](development_plan_audit.md) records the `1042f08` codebase audit findings (`A01`–`A16`), requirement traceability (`R1`–`R10`), and open product decisions (`Q-001`–`Q-004`).
+- **Path & command convention:** Exact paths, symbols, structs, and commands refer to verified existing artifacts unless explicitly marked **(proposed)**. Never fabricate CLI flags or treat an untested template as verified.
+
+---
 
 ## Common execution contract
 
-These clauses apply to every task card, including investigations. Cards add
-task-specific scope, validation and stop conditions without duplicating them.
+Every investigation and executable task inherits these baseline rules (not repeated inside individual cards):
 
-- Before assignment, record the source commit, active owners and file claims.
-  The 2026-12-07 baseline is `674da34`; do not overwrite useful work already on
-  `m22c-f1-wip`, `m22c-f2-wip` or locked agent worktrees. Read their status with
-  the coordinating agent before reassigning entries. This audit launches none.
-- Status meanings: **Ready** has all hard dependencies complete and no missing
-  decision/input; **In progress** retains its current owner; **Blocked** names
-  unfinished prerequisites in TASKS; **Planning gate** permits only the
-  investigation/decomposition described, not speculative implementation;
-  **Ready for sign-off** requires Colin's console run; **Done** cites evidence
-  for the stated scope. A parent milestone is a roll-up, not a second job.
-- Every result records inputs/hashes, tool and source revisions, exact command,
-  expected/observed result, label and tier from [research_protocol.md](research_protocol.md),
-  unsupported/skipped cases, remaining uncertainty and reproduction paths.
-  Add small evidence to the existing milestone record, or proposed
-  `research/<task-id>.md`; raw/generated files belong under a unique ignored
-  `build/<task-id>/<run>` or `local/` path. Update TASKS/research log at integration;
-  discoveries and unknowns follow the evidence. Never rewrite old results as
-  results for a newer candidate.
-- Scope excludes interpreter/AOT shipping, new multi-frame queues, ROM/BIOS or
-  extracted media in git, sibling edits, and unapproved architecture changes.
-  Preserve D-107/D-110 as a data rule, the musical loop decision, 32 kHz audio,
-  the SCSP backend and the adopted SoR2 memory sizes. A changed budget or
-  product contract requires a concrete replanning decision, not a weakened gate.
-- Readiness is transitive through the TASKS dependency graph. Each card's
-  prerequisites below explain those edges. If a prerequisite fails, leave
-  dependent work blocked, preserve the last passing revision and report the
-  first divergent input. Do not convert an unsupported case into a pass.
-- For implementation: use the existing guide and the applicable checks below;
-  rerun impacted negative cases and integration gates on the merged candidate.
-  Unit tests alone cannot close game, audio, frame-pacing or hardware clauses.
-  Keep scripts/inputs/versioned metadata needed to reproduce the result; remove
-  large transient traces/captures after retaining small evidence.
-- No commit or push is authorized for this audit. Later execution follows its
-  own authorization and AGENTS. Local planning edits do not close product gates.
+1. **Working-tree & branch pre-flight (`1042f08` baseline):**
+   - At `HEAD` (`1042f0883cfe76651e5c7beb353d20f10dba788a`), the main checkout contains **14 uncommitted modified files** in `tests/parity/sor2/` (`00CA26.c`, `00CDB2.c`, `013954.c`, `01603E.c`, `016A9C.c`, `0181D4.c`, `018B44.c`, `018E74.c`, `01A376.c`, `01C004.c`, `01CBDA.c`, `01CCEE.c`, `01F0FE.c`, `02063A.c`) that are byte-identical to unmerged branch `m22c-w3j-wip` (`412c567`). Do **not** discard or overwrite them: `M2.2c-parity` owns verifying and integrating them before other streams touch those 14 files.
+   - Local branch `m22c-w3h-wip` (`493bc1b`) holds an unverified draft for the final 3 `sor2_m22c` queue entries (`$00841A`, `$008550`, `$008626` in `src/sor2/game/sor2_area_end_walks.c`). Preserve and build from that draft in `M2.2c-lift` once `M2.2c-branches` lands its callee prerequisites (`$003510`).
+   - Record base commit SHA, assigned files, and reserved global C identifiers with the coordinator before editing.
+2. **Status semantics:**
+   - `Ready`: All hard `Depends on` tasks in [TASKS.md](../TASKS.md) are `Done` and no unresolved user decision (`Q-*`) blocks execution.
+   - `In progress`: Active work or uncommitted/draft state exists; retain or reconcile before reassigning.
+   - `Blocked`: One or more hard prerequisites or user decisions (`Q-*`) remain open; do not start implementation.
+   - `Blocked (planning gate)`: Once unblocked, permits **only** the bounded resource/enumeration survey and child-batch registration in `TASKS.md` before bulk coding.
+   - `Blocked (roll-up)` / `In progress (roll-up)`: Parent milestone closed automatically when its listed closing child reaches `Done`; never assign a parent roll-up as separate work.
+   - `Ready for sign-off`: Terminal agent status for physical Saturn hardware tasks (`*-hardware`). Only Colin marks hardware sign-offs `Done`.
+3. **Architectural & repo-hygiene guardrails (`AGENTS.md`, Master Plan §1.2):**
+   - Never link `m68k.c`, `aot_recomp.py` output, `md_vdp.c`, or `md_bus.c` into Saturn targets; never pass `m68k_t *`, count virtual 68000 cycles, reconstruct unused `CCR` flags, or add multi-frame display queues. Preserve Colin's D-107/D-110 lost-tick data rule (`sor2_stage_dma_loses_tick`), 32 kHz ADPCM streams, musical loop rule, SCSP FM `Synthesized` backend (`ym_scsp.c`), and *SoR2* High WRAM sizes (`352 KiB` `g_core_pak`, `32 B` `g_scratch`).
+   - Keep all ROMs, BIOS files, `.PAK`/`.ADP` assets, scans, emulator captures, and generated ISOs/BINs out of git (under ignored `local/` or unique `build/<task-id>/<run>/`). Delete bulky temporary build dirs, `.wav`/`.mov` captures, and completed worktrees/branches once metrics are recorded and merged to `main`.
+4. **Evidence & failure discipline ([research_protocol.md](research_protocol.md)):**
+   - Record input hashes, tool/commit versions, exact commands, expected vs. observed results, evidence label (`Unknown`, `Hypothesis`, `Supported`, `Confirmed`, `Disproven`), verification tier (`Host`, `Source emulator`, `Saturn emulator`, `Saturn hardware`, `Modelled`), skipped/unsupported counts, and remaining uncertainty in the milestone record (or **(proposed)** `research/<task-id>.md`), [research_log.md](../research_log.md), [discoveries.md](discoveries.md), and [known_unknowns.md](known_unknowns.md).
+   - Never convert an unsupported case, ring-buffer truncation, or unmapped trap into a pass. On failure, preserve the first divergent input/tick, leave downstream tasks `Blocked`, and report exact reproduction steps.
+
+---
 
 ## Validation procedures
 
-Commands marked **inspected** have verified syntax in source but were not run
-as acceptance checks in this audit. Future procedures are explicitly marked
-**proposed**; the implementing task must provide a working command and failure
-case before claiming closure. Do not paste placeholders as runnable commands.
+Status labels: **Verified (run)** = executed during the `1042f08` audit with observed output recorded; **Inspected** = verified against existing script/tool source at `1042f08` (requires local ROMs/Docker/Mednafen when run by executing agents); **Proposed** = new command/extension to be delivered by the owning task.
 
-| Ref | Command or procedure | Expected result and limits |
+| Ref | Command or procedure | Status, expected result, and scope limits |
 | --- | --- | --- |
-| V1 | `UV_NO_SYNC=1 ./invenv.sh pytest -q` | **Run:** 498 pass on the audit baseline; synthetic host coverage, not retail acceptance. No dependency installation. README also specifies ruff check, ruff format check and mypy; those were not rerun for this prose-only change. |
-| V2 | `./invenv.sh python -m tools.decomp.callgraph local/inputs/streets-of-rage-2-usa.md build/m22c/plan-audit-manifest.json` | **Run:** 2,232 entries / 30,381 instructions. Creates only local analysis output. |
-| V3 | `./invenv.sh python -m tools.decomp.verify_coverage static build/m22c/plan-audit-manifest.json` | **Run:** currently fails; 556 ported, 1,676 unported. After coverage repair, every reachable entry has verified ownership or a justified hardware replacement; no trap earns credit. |
-| V4 | `./invenv.sh python -m tools.decomp.sor2_m22c queue build/m22c/scope build/m22c/plan-audit-queue.tsv` | **Run:** 574 lifted / 32 left / 391 never observed using existing route evidence. Rebuild that evidence with **inspected** `tools/decomp/sor2_m22c.sh OUT_DIR` when its input/reference revision changes. OUT_DIR is a placeholder. |
-| V5 | `ENTRIES="01D34E" tests/parity/sor2_parity.sh build/m22c/parity-01D34E` | **Inspected**, example assignment only. Use the assigned hex entry list; ASan/UBSan replay and meaningful rejected mutants, zero unexplained differences. Supply `ROM` and `CORE` for a worktree; existing cached captures must match their input/tool key. Missing spec is a failure to close, not success. |
-| V6 | `tests/parity/sor2_native_run.sh build/m22c/native-regression` | **Inspected:** current Stage 1/join/nohold regression must end `native run: PASS`. It is not a full-campaign gate; M2.2c-host extends it and records new commands. Host runner's simultaneously resident multi-pack access does not prove Saturn residency. |
-| V7 | `./invenv.sh python -m tools.pack.rom_catalog` | **Run:** six matched payloads/seven existing edition IDs. Unknown images grant no edition; catalog presence does not certify native implementation. |
-| V8 | `SOR2_PACKS=1 AUDIO_DIR=/absolute/audio-root saturn/disc/build_collection.sh LABEL` | **Inspected template**, requires local packs/streams and pinned Yaul image; replace both placeholders. Produces stub SoR2 unless `SOR2_SLICE=1`. The slice validates only `SLICE_TRACKS`; a release profile must explicitly require the complete table. No `PACK_ALLOW_FAIL`. Inspect `footprint.txt`, maps and hashes; `__end <= 0x060F8000`, image <= 400 KiB, actual heap and stack use within their regions. |
-| V9 | `tools/saturn/sor2_slice_run.sh BUILD_DIR RUN_DIR [SECONDS]`; `python -m tools.decomp.sor2_m22b gate --help` through `./invenv.sh` | **Inspected templates:** existing runner is stock/no-cart, sound-off timing, and replaces RUN_DIR; use a new isolated path. Its end-marker image is emulator-only. Gate needs candidate, parity/native reports, route summary and both picture sets; missing evidence leaves it open. New campaign/cart/audio procedures are work to implement, not options this runner already supports. |
-| V10 | Muted CD-timed audio/video and fault runs | **Proposed extensions:** build from one candidate; isolated quiet profile per run, `-ss.dbg_cem full`, `-sound.volume 0` on every unattended launch; sound enabled for audio capture. Use both cart modes, no unthrottled run for host-wall-clock/audio judgments. Check §8 seams, starves, late commits, plots, latency, unsupported graphics and region guards. Record complete sample bounds, not only a ring-buffer tail. |
-| V11 | Hardware checkpoint | **Proposed native checkpoint:** [hardware_acceptance.md](hardware_acceptance.md), candidate hashes, retail inputs, console/video/medium/cart and two pads; both audio modes, heavy scenes, errors, real save and power cycle. Preserve foreign saves. No `SOR2_END_MARK`, BUP seeding, fault flags, held-life or scripted-pad flags. Only Colin supplies Saturn-hardware sign-off. |
+| `V1` | `UV_NO_SYNC=1 ./invenv.sh pytest -q`<br>`UV_NO_SYNC=1 ./invenv.sh ruff check <touched_py>`<br>`UV_NO_SYNC=1 ./invenv.sh ruff format --check <touched_py>`<br>`UV_NO_SYNC=1 ./invenv.sh mypy <touched_py>` | **Verified (run):** `pytest -q` passes `498` synthetic tests at `1042f08`. Repo-wide `ruff check .` (`1,135` errors), `ruff format --check .` (`97` files), and `mypy` (`254` errors in `34` files) currently fail until `TOOL-001` closes; every task touching Python must pass per-file `ruff` + `mypy` immediately, and post-`TOOL-001` tasks must pass repo-wide checks. |
+| `V2` | `UV_NO_SYNC=1 ./invenv.sh python -m tools.decomp.callgraph local/inputs/streets-of-rage-2-usa.md build/m22c/manifest.json` | **Verified (run):** Produces `2,232` routines (`2,112` game, `120` sound), `30,381` instructions, `121,726` B code (SHA-256 `3284fec5…25d9882`). |
+| `V3` | `UV_NO_SYNC=1 ./invenv.sh python -m tools.decomp.verify_coverage static build/m22c/manifest.json` | **Verified (run):** Currently exits `1` (`583` ported, `0` stubbed, `1,649` unported = `26.1%`, stray `$00046A`). After `M2.2c-coverage`, must validate reconciled gameplay ownership (`0` unowned reachable gameplay entries, `0` duplicate `@routine` tags, `0` reachable `sor2_outside_slice` traps); full `2,232`-entry closure completes in `M2.3-verify`. |
+| `V4` | `UV_NO_SYNC=1 ./invenv.sh python -m tools.decomp.sor2_m22c queue build/m22c/scope build/m22c/queue.tsv` | **Verified (run):** Reports `2,112` game routines, `1,721` ran, `1,115` inner, `603` lifted, `3` to lift (`$008550`, `$00841A`, `$008626`), `391` never ran. If reference or routes change, rebuild `build/m22c/scope` first via **Inspected** `tools/decomp/sor2_m22c.sh build/m22c/scope`. Does **not** detect intra-routine `sor2_outside_slice` cuts (use `V12`). |
+| `V5` | `CAPS_CACHE="$PWD/build/m22c/caps" ENTRIES="<HEX_LIST>" tests/parity/sor2_parity.sh build/m22c/parity-<id>` | **Inspected:** Compiles `src/sor2/game/*.c` with `clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined`, replays route/join/nohold captures + sweeps against `m68k.c`, and verifies every `@mutant` is rejected. Report must end `parity: PASS` with `0` WRAM/result/device diffs. Pass `ROM=` and `CORE=` when running inside a git worktree. |
+| `V6` | `tests/parity/sor2_native_run.sh build/m22c/native-run-<id>` | **Inspected:** Runs `sor2_reset` (`$000208`) + `sor2_main_loop` (`$00046A`) + lifted routines on `sor_fiber_host.c` tick-by-tick against `run_mdrt --lag-free --timing exact`, checking WRAM, VDP shadow, lost ticks, and 5 negative failure cases (`idle`, `mutant`, `norule`, `over`, `under`). Currently covers Stage 1 (`15,490` ticks), `join`, and `nohold` (`45,300` ticks); must end `native run: PASS`. Extended to all 12 full-game routes in `M2.2c-host`. |
+| `V7` | `UV_NO_SYNC=1 ./invenv.sh python -m tools.pack.rom_catalog` | **Verified (run):** Matches `6` retail payloads / `7` edition IDs in `local/inputs/` and ignores `12` non-edition images. |
+| `V8` | `SOR2_SLICE=1 SOR2_PACKS=1 AUDIO_DIR=/abs/path/to/audio saturn/disc/build_collection.sh <label>` | **Inspected:** Builds `LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`, `MANIFEST.BIN`, ISO/CUE, and Satiator `MODE1/2352` BIN/CUE in pinned Docker Yaul image (`sha256:68f7dc6f…`). Never set `PACK_ALLOW_FAIL=1` on acceptance builds. Verify `footprint.txt` (`__end <= 0x060F8000`, BIN `<= 409,600` B) and zero 68000 symbols/objects. |
+| `V9` | `tools/saturn/sor2_slice_run.sh <BUILD_DIR> <RUN_DIR> [SECONDS]`<br>`tools/saturn/sor2_stage1_pictures.sh ...`<br>`UV_NO_SYNC=1 ./invenv.sh python -m tools.decomp.sor2_m22b gate ...` | **Inspected:** Unattended stock 2 MiB (`-ss.cart none`), `-ss.dbg_cem full`, sound-off unthrottled Stage 1 timing & pixel-exact picture checks. `RUN_DIR` is deleted and recreated on each invocation—never share `RUN_DIR` across concurrent runs. `SOR2_END_MARK=1` is emulator-only. |
+| `V10` | Muted CD-timed Mednafen audio/video/residency/fault gates (`tools/saturn/exec_gate.py`, `tools/saturn/audio_gate.py`, and **(proposed)** `M2.3`/`M1`/`REL-001` extensions) | **Inspected (M0/M2.1b flows) & Proposed (campaign/launcher flows):** Isolated quiet Mednafen 1.32.1 profile per run, `-ss.dbg_cem full`, `-sound 1 -sound.volume 0` (throttled whenever capturing `.wav` or judging CD wall-clock/refill timing), run with both `-ss.cart none` and `-ss.cart extram4`. Verifies Master Plan §8 seamless loop criteria, `0` BGM starves, `0` VDP1 drops, lifetime frame/plot-slack counters, heap `<= 32 KiB`, and 2 KiB region guards. |
+| `V11` | Physical Sega Saturn + Satiator checkpoint ([hardware_acceptance.md](hardware_acceptance.md)) | **Inspected checklist, Colin-executed:** Candidate staged under `build/hardware-<milestone>-<sha>/` with `SHA256SUMS`, zero diagnostic/destructive flags (`SOR2_END_MARK`, `BUP_SEED`, `SOR2_HOLD_LIFE`, `PAD_SCRIPT`, `SOR2_ROUTE`, ` SOR2_STOP_TICK`, `FAULT_*`, `PACK_ALLOW_FAIL` all absent). Colin tests cold boot, stock 2 MiB & 4 MiB cart, 2 real pads, both audio modes, heavy scenes, `BUP` persistence across power cycle (foreign saves untouched), and `L+R+Start` launch/return. |
+| `V12` | Intra-routine trap, dispatcher-case, & tag-uniqueness audit (**Proposed** formal subcommand in `tools/decomp/verify_coverage.py`; ad-hoc read-only inspection verified in `1042f08` audit) | **Proposed (scripted in `INV-001` / enforced in `M2.2c-coverage`):** Scans `src/<game>/game/*.c` against `<game>_manifest.json` and `*.targets`/`*.first` to verify: (a) zero duplicate `@routine` tags, (b) every observed and statically valid table target has a `case` arm in its C dispatcher, and (c) zero `sor2_outside_slice` calls remain reachable on valid branches/indices (only out-of-bounds table guards beyond fixed ROM table lengths may remain). |
+
+---
 
 ## Investigations
 
+Prioritized by **decision value** (low-cost, host-only inspections first where they prevent major downstream rework or unblock critical-path gates). All five investigations have satisfied prerequisites and are `Ready` now.
+
 ### INV-001 Reconcile routine coverage
 
-**Purpose:** make the no-fallback requirement measurable before closing M2.2c.
-Ready after M2.2b. Inputs: V2/V4, `verify_coverage.py`,
-`sor2_m22b.py::inner_entries`, `inside_entries`, `lifted_entries`,
-`sor2_m22c.py::queue`, all `sor2_outside_slice` call sites and parity adapters.
-
-Smallest useful inspection: join the manifest, route starts, `@routine`,
-`@inside`, boundary entries and trap targets by cartridge PC. Start with
-`$00046A`, one inner entry, one dispatch-only target, one sound boundary and
-one never-observed pointer candidate; then account for the entire finite set.
-Competing explanations are valid shared-code ownership, scanner false positive,
-hardware replacement and real missing code. Record counts and per-entry reasons
-in proposed `research/m2.2c-coverage.tsv`, with owner symbol and evidence.
-
-Success: every category has an enforceable rule and synthetic rejection case
-(missing owner, duplicate/conflicting ownership, trap credited, missing target).
-Failure: reachable code has no implementation; enqueue it. Inconclusive:
-reachability cannot be established; retain it as unresolved, never remove it
-merely because routes missed it. Stop after one classification pass; produce a
-finite unresolved list and concrete follow-up batches. `M2.2c-coverage` is
-blocked on this result; routine parity and launcher assets can proceed.
+- **Question & why it matters:** How does every one of *SoR2* USA's `2,232` static manifest entries (plus stray tag `$00046A`, `47` `@inside` tags, and all `59` `sor2_outside_slice` call sites in `src/sor2/game/*.c`) map to an enforceable, 100% static coverage rule with zero uncompiled fallback paths (Master Plan §1.2 Rule 2, §5.2)? Without this, `verify_coverage.py` fails at `26.1%` while `sor2_m22c.py queue` falsely reports near-completion despite `60` route-observed intra-routine branches and `8` unwired dispatcher cases still trapping at `sor2_outside_slice` (`A01`–`A03`).
+- **Existing evidence & competing explanations:** `callgraph.py` (`V2`) finds `2,232` entries (`2,112` game `< $040000`, `120` sound `>= $040000`). `verify_coverage.py static` (`V3`) counts `583` `@routine` (`$018D9A` duplicated across two files, `$00046A` stray). `sor2_m22c.py queue` (`V4`) marks `1,115` entries as `inner_entries`, `603` lifted, `3` to lift, `391` never observed, and misses intra-routine table targets (`$00910C` -> `34` missing area setups; `$003162` -> `18` missing bg scrolls). Unaccounted entries fall into five competing classes: (1) valid shared-body/fall-through inner entry owned by a complete `@routine` C function, (2) truncated branch or missing switch `case` inside an already-tagged `@routine` (`sor2_outside_slice`), (3) hardware/platform-replaced boundary (`wait_vblank`, `$040000+` sound driver, JP-only Kanji routines `$0242BE`/`$023948`/`$024282`), (4) `callgraph.py` data/record-pointer false positive (non-code data bytes), or (5) real reachable unlifted gameplay routine among the `391` never-observed entries.
+- **Smallest useful inspection:** Run a single deterministic Python pass joining `sor2_manifest.json`, `build/m22c/scope/*.first` & `*.targets`, all `@routine`/`@inside`/`@stub` tags, all C `switch` cases, and all `sor2_outside_slice` sites in `src/sor2/game/*.c`. Classify every one of the `2,232` entries plus `$00046A` and every `sor2_outside_slice` site into an explicit disposition with owner symbol and evidence.
+- **Required inputs, tools, environment, and access:** Verified local `local/inputs/streets-of-rage-2-usa.md`, `build/m22c/scope/`, `src/sor2/game/`, `tools/decomp/{callgraph.py,verify_coverage.py,sor2_m22b.py,sor2_m22c.py}` inside `./invenv.sh` (Host only, read-only, no network or Docker required).
+- **Evidence to collect & where to record it:** Complete `2,232`-row (+ stray/trap summary) TSV at **(proposed)** `research/m2.2c-coverage.tsv` and specification summary in **(proposed)** `research/inv-001-coverage-model.md`, plus summary entry in `research_log.md`.
+- **Outcomes:**
+  - *Success:* Every entry and `sor2_outside_slice` site has a deterministic category, owner rule, and synthetic failure-test specification; real unimplemented gameplay routines among the `391` never-observed entries are enumerated into finite callee-first batches.
+  - *Failure:* Static disassembly reveals indirect dispatch tables not captured by `callgraph.py` or `*.targets`; specify the exact `callgraph.py` table-scanner fix before `M2.2c-coverage`.
+  - *Inconclusive:* Specific data-pointer candidates have ambiguous reachability from static inspection; retain them in a finite "must-lift or prove unreachable from caller tables" list (never silently drop unobserved candidates).
+- **Stopping rule / bounded scope:** Stop after one complete classification pass over all `2,232` USA entries and `59` `sor2_outside_slice` sites; do not implement C gameplay lifts or JP/EU enumeration during `INV-001`.
+- **How each outcome changes the plan:** Defines the exact `verify_coverage.py` rules and unobserved-code lift batches executed by `M2.2c-coverage` (and reused for *SoR1*/*SoR3* in `M3.2`/`M4.2`).
+- **Blocked tasks vs. work proceeding meanwhile:** Blocks `M2.2c-coverage` (and transitively `M2.2c-host`). `M2.2c-branches`, `M2.2c-parity`, `M1.1`, `TOOL-001`, and `INV-002`–`INV-005` proceed in parallel.
 
 ### INV-002 Settle edition and timing contracts
 
-**Purpose:** prevent incompatible launcher, save and port implementations.
-Ready after M0.3. Read `sat_bup.h`, `boot_handoff.h`, `sat_manifest.h`,
-`rom_catalog.py`, `pack_sor2.py::map_ranges`, §6.1 and the retail region reads.
-Inspect the six known payloads and existing ABI first; no new runtime code.
-
-Produce an edition→source→region→timing→save-key table and a proposed versioned
-ABI delta. Separate source identity from selectable locale and tick pacing.
-Exact questions for Colin if the current decisions do not settle them:
-**Does SoR2 JP/EU expose separate Japan and Europe choices, and do their scores
-and stage unlocks share a save key? Does the optional 50 Hz setting mean PAL
-video output or 50 game ticks under 60 Hz output, and how does audio follow it?**
-Default 60 Hz, availability of the timing option and retail support are fixed.
-
-Success: unambiguous behavior and backward-compatible v1 handling, with all
-field/CRC/size consumers listed. Failure: fields or storage do not fit; propose
-a versioned change and migration before any writer changes. Inconclusive:
-product intent remains ambiguous; record the exact question and block only
-dependent work. Bound the study to these contracts and the known releases;
-no general save-system redesign. Blocks M1.2, M2.3-user/region; lifting,
-gallery asset packing and audio study remain independent.
+- **Question & why it matters:** How do the 6 retail ROMs map to launcher edition choices, console version-register bits (`$A10001`), `sat_save_t` Backup RAM keys, and optional `50 Hz` timing semantics across `boot_handoff_t`, `sat_bup.h`, `sat_manifest.h`, and game I/O shims (`A10`, `Q-001`, `Q-002`)? Settling this before UI and save/region coding prevents incompatible `SOR_COLL_01` save records and rework across `LAUNCHER.BIN` and `SOR1/2/3.BIN`.
+- **Existing evidence & competing explanations:** `rom_catalog.py` and `sat_bup.h` define 7 edition IDs (`ED_SOR1_USA=0`, `ED_SOR1_JP=1`, `ED_SOR2_USA=2`, `ED_SOR2_JPEU=3`, `ED_SOR3_USA=4`, `ED_SOR3_JP=5`, `ED_SOR3_EU=6`). `sat_save_t` v1 is `1,024 B` (`19` BUP blocks) with `328 B` reserved (`sat_bup.h:50`). `boot_handoff_t` is `92 B` with `edition_id`, `video_hz` (`0=60 Hz, 1=50 Hz`), and `reserved[6]` (`boot_handoff.h:53-70`). In *SoR2*, `sor2_sat.h:105` hard-codes `SOR2_SAT_VERSION = 0xA0`, `sor2_intro_text.c` branches on bit 7 (`0x80` overseas vs `0x00` Japan Kanji), and `sor2_vblank_handler.c:170-174` double-steps the sound driver every 5th frame when PAL bit 6 (`0x40`) is set. Competing models: (A) split `ED_SOR2_JP` and `ED_SOR2_EU` into 8 edition IDs (`+88 B` fits `sat_save_t`'s `328 B` reserved space with v1->v2 migration) vs. (B) keep 7 save keys and pass a locale byte in `boot_handoff_t.reserved[0]`; and for `50 Hz`, (1) 50 logic ticks/s paced over 60 Hz NTSC VDP2 output vs. (2) hardware 50 Hz PAL VDP2 `TVMD` mode.
+- **Smallest useful inspection:** Inspect version-register reads (`$A10001`) across all 6 retail ROMs in `local/inputs/` (via `tools.host_ref.m68k.listing` / `inspect_rom.py`) and check `pack_sor2.py::map_ranges` differences (`327,614` differing bytes between *SoR2* USA and JP/EU) to verify whether *SoR2* JP/EU code relocates relative to USA. Draft the exact edition->ROM->`$A10001`->timing->save-key matrix and present `Q-001` and `Q-002` to Colin with concrete byte budgets.
+- **Required inputs, tools, environment, and access:** Verified 6 retail ROMs in `local/inputs/`, `src/common/{boot_handoff.h,sat_bup.h,sat_manifest.h}`, `tools/pack/{rom_catalog.py,pack_sor2.py}`, `./invenv.sh` (Host read-only).
+- **Evidence to collect & where to record it:** Edition/ABI/migration specification and `pack_sor2` code-relocation check in **(proposed)** `research/inv-002-edition-timing-contract.md` plus summary in `research_log.md`.
+- **Outcomes:**
+  - *Success:* Exact `$A10001` bit behavior per ROM and *SoR2* JP/EU code-shift facts are confirmed, v1->v2 save/handoff compatibility math is verified (`<= 1,024 B`, `<= 92 B`), and Colin's answers to `Q-001`/`Q-002` freeze the contract.
+  - *Failure:* *SoR2* JP/EU shifts code addresses inside gameplay routines (not only data tables), invalidating pure `CORE_JP.PAK` swap; record exact shifted routine ranges so `M2.3-region` plans explicit branch/delta lifting rather than data-only packing.
+  - *Inconclusive:* Technical facts settled, awaiting Colin's product choice on `Q-001`/`Q-002`; keep dependent tasks `Blocked` on the recorded decision memo.
+- **Stopping rule / bounded scope:** Stop once the 6 retail payloads' region reads, *SoR2* JP/EU code vs. data delta summary, and ABI delta table are written; do not edit C headers or save writers in `INV-002`.
+- **How each outcome changes the plan:** Freezes `boot_handoff_t` / `sat_save_t` / `MANIFEST.BIN` contracts for `M1.2`, `M2.3-user`, and `M2.3-region` (and sets the multi-edition pattern for `M3`/`M4`).
+- **Blocked tasks vs. work proceeding meanwhile:** Blocks `M1.2`, `M2.3-region`, and `M2.3-user` (alongside `Q-001`/`Q-002`). All `M2.2c-*` tasks, `M1.1`, `TOOL-001`, `INV-001`, `INV-003`–`INV-005`, `M2.3-load`, and `M2.3-video` proceed independently.
 
 ### INV-003 Determine complete Streamed effects representation
 
-**Purpose:** close the DAC-only gap without exceeding SCSP RAM or dropping
-FM/PSG effects. Ready after M2.1b. Inputs: `sor2_dac.py`, `sfx_pak.py`,
-`sor2_sat_sound.c`, `sat_audio_layout.h`, the retained sound sequencer,
-`bgm_tables.json` and verified USA cartridge.
-
-Smallest experiment: enumerate all nonmusic requests from driver tables;
-classify DAC/FM/PSG/mixed/stop/fade, then render or trace one request from each
-class including overlapping/prioritized requests. Compare pre-rendered PCM
-effects plus existing PSG playback against the required live sequencing.
-Measure sector/bank bytes, slots and command-state needs; no guessed full-bank
-fit. Record request mapping and the unresolved finite set in proposed
-`research/m2.3-streamed-effects.md`.
-
-Success: complete representation fits approved regions and preserves source
-priority/ducking/duration, with replay/capture checks. Failure: bank or slot
-budget fails, or live FM semantics cannot be represented faithfully; stop and
-bring a measured choice to Colin before changing the audio architecture.
-Inconclusive: loop/effect termination or priority is unknown; isolate the
-request and block its implementation. Stop after the request census and class
-probes, not an open-ended listening campaign. Blocks M2.3-audio; game lifting,
-coverage and launcher art proceed.
+- **Question & why it matters:** How are all *SoR2* non-music sound requests (FM, PSG, mixed FM+PSG+DAC effects, voice priority/ducking, music fade-out `$0001`, and the 580-sample L/R stop offset) represented in `Streamed` mode within `0x08000`–`0x5FFFF` (`352 KiB`, currently `280,526 B` used by 53 DAC samples = `79,922 B` free) and SCSP Slots `2–27` (PCM) + `28–31` (PSG) (`A08`)?
+- **Existing evidence & competing explanations:** `tools/pack/pack_sor2.py::sfx_samples` extracts 53 DAC requests (`$81`..banked) into `SFX.PAK` (`280,526 B` PCM). `src/sor2/saturn/sor2_sat_sound.c:55-66` currently handles only `$0000`/`$0001` (both immediate stop) and `$01xx` (`.ADP` BGM), dropping all other requests (`$0439` timer warning in `sor2_flow_area.c:389`, `$02xx` combat/boss SFX, menu chimes). Competing approaches inside the approved architecture: (1) pre-render deterministic one-shot FM/mixed SFX via `ymfm` into the remaining `79,922 B` of `SFX.PAK` (`SAT_SFX_MAX` raised above `128` if needed) while driving pure PSG sweeps on Slots `28–31`, vs. (2) run `sor2_snd_*` SFX channels on Master SH-2 emitting PSG/SCSP-FM register updates onto unused `Streamed` slots (`2–27` / `28–31`) alongside `SFX.PAK` DAC voices.
+- **Smallest useful experiment:** Parse *SoR2* USA's `$040000` sound-driver request tables to enumerate every valid non-music request ID; classify each as `DAC-only`, `PSG-only`, `FM-only`, `Mixed`, or `Control` (`stop`/`fade`); measure duration, loop/termination behavior, priority/voice-ducking rules (`$A01FF6`), and total 8-bit/16-bit PCM byte size if pre-rendered via `run_sound` + `ymfm`. Also inspect `scsp_drv68k.py` stop sequence to explain the 580-sample (`13.2 ms`) L/R stop offset seen in `M2.1b`.
+- **Required inputs, tools, environment, and access:** `local/inputs/streets-of-rage-2-usa.md`, `local/vendor-src/ymfm`, `tools/pack/{sor2_dac.py,sfx_pak.py,render_bgm_streams.py}`, `tools/audio/scsp_drv68k.py`, `tools/host_ref/sor2_lifted_seed/sor2/sor2_snd*.c`, `src/common/{sat_audio.h,sat_audio_layout.h}`, `./invenv.sh` + host `clang`/`clang++`.
+- **Evidence to collect & where to record it:** Full request-ID census table, measured byte/slot/CPU totals for Approach 1 vs. Approach 2, and L/R stop root cause in **(proposed)** `research/inv-003-streamed-effects.md` + `research_log.md`.
+- **Outcomes:**
+  - *Success:* Chosen representation covers 100% of non-music requests, preserves voice priority and `$0001` fade, and fits `352 KiB` (`0x08000`–`0x5FFFF`) and Slots `2–31` without Slave SH-2.
+  - *Failure:* Pre-rendered PCM exceeds `79,922 B` (or `79,922 + 32,768 B` with unused `0x78000`–`0x7FFFF`) AND live SFX slot sharing conflicts with `scsp_drv68k`; record exact measured deficit and trigger `Q-003` for Colin before modifying `sat_audio_layout.h`.
+  - *Inconclusive:* A small subset of looping/continuous FM effects (e.g., boss/stage hums) cannot be one-shot PCM; specify hybrid handling (PCM bank for one-shots + bounded live PSG/FM slot rule for continuous effects) with exact slot counts.
+- **Stopping rule / bounded scope:** Stop once every request ID in the driver table is classified, byte/slot fit is measured, and one specimen per class is host-verified; do not build Saturn discs in `INV-003`.
+- **How each outcome changes the plan:** Supplies the exact request-to-SFX/PSG/control specification and `SFX.PAK` schema for `M2.3-audio`.
+- **Blocked tasks vs. work proceeding meanwhile:** Blocks `M2.3-audio` (and transitively `M1.3-sound`). All `M2.2c-*`, `M1.1`, `M1.2`, `TOOL-001`, `M2.3-load`, and `M2.3-video` tasks proceed independently.
 
 ### INV-004 Test the lost-tick rule beyond Stage 1
 
-**Purpose:** test D-110's applicability before attributing campaign divergence
-to newly lifted logic. Ready after M2.2a/M2.2b. Use the existing whole-game 1P,
-2P, Duel/options/continue routes and reference DMA observations; inspect
-`tests/parity/sor2_native_run.c`'s `NR_GFX` instrumentation and §known_unknowns
-“unobserved band.” The competing explanations are an adequate data predicate,
-a later DMA in its unobserved band, and a route/harness alignment defect.
-
-Collect display flag, DMA word count, reference lost tick and game context for
-each relevant event. Stop after those finite routes and the first counterexample
-if any; do not tune a threshold to make the test pass. Success: the predicate
-matches observed source events; still require integrated replay in M2.2c-host.
-Failure: isolate the first counterexample and propose a data rule consistent
-with the no-cycle guardrail. Inconclusive: missing event/order evidence; improve
-the host probe before lifting dependent behavior. Record in the existing
-M2.2b record/known unknown and proposed M2.2c campaign record. Blocks host
-campaign closure, not independent leaf lifts. JP/EU repeats in M2.3-region.
+- **Question & why it matters:** Does the accepted D-107/D-110 lost-tick data rule (`display_on && words >= 5,200` in `sor2_stage_dma_loses_tick`, `src/sor2/game/sor2_vblank_handler.c:99-101`) match 100% of reference VBlank-DMA lag ticks across Stages 2–8, Duel, Options, Continue, and Ending on all 12 `M2.2a` routes, or does a later stage execute a display-on DMA inside the previously unobserved `[3,841 .. 5,199]` word band (`A11`)? Testing this on the reference first prevents misattributing a DMA-threshold mismatch to newly lifted `M2.2c` combat/scroll code during `M2.2c-host`.
+- **Existing evidence & competing explanations:** In Stage 1 (`M2.2b`), non-lagging display-on stage DMAs were `<= 3,840` words and lagging ones were `>= 6,752` words, so `SOR2_LOST_TICK_WORDS = 5200` matched all 13 lag ticks (`tests/parity/sor2_native_run.sh:26-29`). Later stages unpack different area tiles (`TILES_A`, `TILES_B`) and mid-stage graphics (`$00F6D0`). Competing possibilities: (1) `5,200` words separates every display-on lagging vs. non-lagging stage DMA across all 12 routes; (2) a later stage issues a display-on DMA in `[3,841 .. 5,199]` (or lags due to combined player+object+stage DMAs in the same VBlank), requiring a refined pure-data predicate (still zero cycle counting per `AGENTS.md`).
+- **Smallest useful experiment:** Run the host reference (`run_mdrt --lag-free --timing exact` with `sor2_native_run.c`'s `NR_GFX=1` hook / DMA+lag trace) across all 12 `research/m2.2a-routes/*.txt` files, logging `(route, tick, display_on, stage_dma_words, player_obj_dma_flags, reference_lagged)` for every frame.
+- **Required inputs, tools, environment, and access:** `local/inputs/streets-of-rage-2-usa.md`, `research/m2.2a-routes/*.txt`, `tools/host_ref/mdrt/`, `tests/parity/sor2_native_run.c`, host `clang` (no Saturn emulator or Docker needed).
+- **Evidence to collect & where to record it:** Complete display-on DMA word-count histogram and lag-agreement table across all 12 routes in **(proposed)** `research/inv-004-lost-tick-campaign.md` + update to `docs/known_unknowns.md` and `research_log.md`.
+- **Outcomes:**
+  - *Success:* `sor2_stage_dma_loses_tick(words, display_on)` at `5,200` words predicts every reference lag tick on all 12 routes (`0` false positives, `0` false negatives).
+  - *Failure:* One or more frames disagree; isolate the exact first tick, DMA word counts, and VBlank flags, verify whether a single adjusted word threshold separates all observed events or whether combined VBlank DMA word sum is required, and escalate to Colin if any rule adjustment beyond the approved D-107 data predicate is needed.
+  - *Inconclusive:* Reference trace lacks per-VBlank object-DMA word logging on a mismatching tick; add 5 lines of host-only trace output in `build/` and rerun that single route.
+- **Stopping rule / bounded scope:** Stop immediately after scanning the finite 12 `M2.2a` routes (and isolating the first counterexample if any); never tune thresholds blindly against native runs.
+- **How each outcome changes the plan:** Confirms or updates the exact lost-tick predicate asserted by `M2.2c-host` across full-campaign native parity runs (and later repeated on JP/EU in `M2.3-region`).
+- **Blocked tasks vs. work proceeding meanwhile:** Blocks `M2.2c-host`. `M2.2c-branches`, `M2.2c-lift`, `M2.2c-parity`, `M2.2c-coverage`, `M1.1`, and `TOOL-001` proceed in parallel.
 
 ### INV-005 Specify residency and shared-drive ownership
 
-**Purpose:** remove the fixed Stage 1 loader limitation without hiding stalls.
-Ready after M2.2a. Inputs: `sor2_layout.json`, pack reports, route LZ/art/data
-accesses, `load_packs`, `sor2_data.c`, `sat_pak.c`, `sat_audio.c` and M2.2a's
-ending→menu finding. Build an ordered table of mode/stage/section/character
-transitions and required packs; count simultaneous bytes in whole sectors.
+- **Question & why it matters:** What exact ordered `.PAK` residency table, `sat_pak` directory/FAD indexing design, and single-CD-head arbitration schedule allow `SOR2.BIN` to play from boot -> menus -> character select -> Stages 1–8 (including Stage 8's `208.4 KiB` section `OBJ*.PAK` swaps and mid-stage `160 KiB` Player 2 joins) -> `ENDING.PAK` -> `MENU.PAK` -> new game on stock 2 MiB Low WRAM (`508 KiB` stage region + `2 × 160 KiB` player slots + `128 KiB` ADPCM prefetch ring) with zero unmapped reads, zero BGM starves, zero live-play directory stalls, and optional 4 MiB RAM-cart (`2,036 KiB`) acceleration (`A06`)?
+- **Existing evidence & competing explanations:** `sor2_sat_main.c::load_packs` currently loads Stage 1 statically at boot. `M2.2a` proved post-ending attract/menus unpack 6 LZ streams present only in `MENU.PAK`/`STG1.PAK`, requiring `MENU.PAK` reload after `ENDING.PAK`. Audit `1042f08` (`A06`) uncovered two additional `src/common/sat_pak.c` defects: `#define DIR_ENTRIES 48` (which truncates `/AUDIO/` once trilogy `.ADP` streams exceed 46 files) and single-directory `s_dir_name[16]` caching (which evicts `AUDIO/` whenever `SOR2/*.PAK` is looked up, causing a ~9-frame synchronous `cdfs_filelist_read` stall on the next music start). Competing CD arbitration designs during live play (mid-stage P2 join & section `OBJ*.PAK` loads while BGM streams): (1) pause CD `disk_play` stream selector cleanly while `128 KiB` Low WRAM ring (`~4.1 s`) + `64 KiB` SCSP FIFO (`~1.5 s` = `~5.6 s` total buffer) sustains BGM, read the `58–208 KiB` pack in bounded sector chunks (or at the section fade/transition boundary where source already pauses), then resume `disk_play` at the saved stream sector; vs. (2) load section `OBJ*.PAK` strictly during `sor2_area_setup` (`$00910C` display-off/fade transition) and load P2's `160 KiB` `P_*.PAK` at P2 character-select / join transition using pre-cached FAD tables (zero directory reads after boot).
+- **Smallest useful inspection:** Replay the 12 `M2.2a` route data/LZ/art access traces in chronological tick order against a Python state-machine simulator of the `508 KiB` stage region and `2 × 160 KiB` player slots to verify every transition point (`$FFFC02` mode, `$FFFC42` stage, `$FFFC44` area/section, P1/P2 `$FFEF0C`/`$FFF00C` kind), peak sector-rounded bytes, and exact frame windows (fade/display-off vs. live play) where each pack is first read.
+- **Required inputs, tools, environment, and access:** `tools/pack/{sor2_layout.json,pack_sor2.py}`, `research/m2.1b-sor2-packer.json`, `research/m2.2a-sor2-enumeration.json`, `src/common/{sat_pak.c,sat_pak.h,sat_audio.c,sat_manifest.h}`, `src/sor2/game/{sor2_data.c,sor2_flow_area.c}`, `src/sor2/saturn/sor2_sat_main.c`, `./invenv.sh` (Host read-only; optional 1 bounded CD-timed Mednafen probe only if existing `M0.3`/`M2.1b` CD transfer rates leave P2-join buffer margin uncertain).
+- **Evidence to collect & where to record it:** Complete ordered state-transition residency table, boot-time FAD table sizing (supporting `>= 128` files per directory / manifest-backed FAD lookup with zero runtime directory reads), CD selector arbitration state machine, and 4 MiB cart cache layout (`0x02400000`–`0x027FFFFF`) in **(proposed)** `research/inv-005-residency-contract.md` + `research_log.md`.
+- **Outcomes:**
+  - *Success:* Every chronological access on all 12 routes resolves to a resident pack within `508 KiB` / `160 KiB` budgets, boot-time FAD caching eliminates runtime directory reads (`0` eviction stalls, `>= 128` `/AUDIO/` capacity), and `~5.6 s` BGM buffer covers the worst-case `208.4 KiB` (`105` sectors, `< 0.7 s` at 2× CD) pack read with wide margin.
+  - *Failure:* An observed transition reads an LZ stream or object tile before its transition hook fires, or exceeds `508 KiB` simultaneously; adjust pack assignment in `sor2_layout.json` or hook point before coding `M2.3-load`.
+  - *Inconclusive:* Host arithmetic shows `< 2 s` BGM FIFO margin during a live-play P2 join; specify the exact CD-timed Mednafen contention test that `M2.3-load` must pass first.
+- **Stopping rule / bounded scope:** Stop once the chronological route simulator passes 100% of accesses on all 12 routes and the `sat_pak` / `sat_audio` CD-arbitration API contract is written.
+- **How each outcome changes the plan:** Freezes the `sat_pak` API, FAD directory table size, and transition hooks implemented in `M2.3-load` (and reused by `M1.3-gallery`, `M3.3`, `M4.3`).
+- **Blocked tasks vs. work proceeding meanwhile:** Blocks `M2.3-load`. All `M2.2c-*`, `M1.1`, `M1.2`, `TOOL-001`, `M2.3-video`, and `INV-001`–`INV-004` tasks proceed in parallel.
 
-Compare prefetch-before-transition with demand load using the real stream
-buffer bounds and player/section sizes. Specify one owner of CD commands,
-when pack pointers cease to be valid, and when the source permits a transition
-pause. Multi-pack host lookup is not an experiment in residency. First inspect
-the finite recorded routes; use one bounded CD-timed contention probe only if
-the existing evidence cannot answer the next scheduling decision.
+---
 
-Deliver proposed `research/m2.3-residency.md` with transition table, pack/cache
-API contract and a Player 2 join/Stage 8 test recipe. Success: every observed
-access has a resident owner within budgets and a testable refill schedule.
-Failure: live-play demand cannot fit timing/RAM; replan scheduling or pack
-partitioning without adding display latency or requiring the cart. Inconclusive:
-CD timing absent; M2.3-load must measure before claiming feasibility. Stop at
-the finite transition inventory and first scheduling blocker. Blocks M2.3-load;
-renderer and audio studies proceed against existing interfaces.
+## Tooling task contracts
+
+### TOOL-001 Restore Python lint format and type gates
+
+- **Purpose & requirement served:** Restore green execution of the repository's documented Python static checks (`./invenv.sh ruff check .`, `./invenv.sh ruff format --check .`, `./invenv.sh mypy` in `README.md:22-25`) across active `tools/` and `tests/`, fixing real type defects (`tools/pack/verify_sor2_packs.py`) and eliminating baseline noise (`A07`, Requirement `R10`).
+- **Current status & readiness:** `Ready` (all prerequisites `ENV-001` and `M0.1` are `Done`; zero open product questions).
+- **Scope, explicit exclusions, and expected deliverables:**
+  - *In scope:* Configure `pyproject.toml` `[tool.ruff]` `extend-exclude` for archived pre-pivot analysis scripts under `research/experiments/` (keeping `research/` immutable history untouched); fix all `254` `mypy --strict` errors across `34` files in `tools/` and `tests/` (notably variable-type shadowing in `tools/pack/verify_sor2_packs.py:87-157`, untyped test helpers, and explicit re-exports); fix all `840` `ruff check` issues and `68` `ruff format` files in `tools/` and `tests/` without changing CLI behavior or output schemas.
+  - *Exclusions:* Do not alter C sources (`src/`, `saturn/`, `tests/parity/`), do not install new dependencies (`uv.lock` unchanged), do not change JSON/TSV output schemas of packers or decomp tools, and do not modify `tools/decomp/verify_coverage.py` functional semantics before `M2.2c-coverage` (coordinate file lock if `M1.1` or `M2.2c-coverage` is active).
+  - *Deliverables:* Updated `pyproject.toml` and clean `tools/**/*.py` + `tests/unit/*.py` passing all four `README.md` commands.
+- **Relevant files, modules, interfaces, and reference documents:** `pyproject.toml`, `README.md`, `tools/pack/verify_sor2_packs.py`, `tools/{audio,decomp,disc,genesis,host_ref,pack,saturn,z80}/*.py`, `tests/unit/*.py`.
+- **Prerequisites & dependency IDs:**
+  - `ENV-001` (`Done`): Provides locked `.venv` (`ruff`, `mypy`, `pytest`) and `./invenv.sh`.
+  - `M0.1` (`Done`): Settled post-quarantine `tools/host_ref/` Python module paths.
+- **Concrete implementation guidance:**
+  1. Add `extend-exclude = ["research/experiments"]` under `[tool.ruff]` in `pyproject.toml` so archived `EXP-0001`–`EXP-0100` one-off scripts are preserved untouched.
+  2. Repair `tools/pack/verify_sor2_packs.py` first (rename loop/local variables where `str` variables are reassigned `int` or `bytes` at lines 87–157) and run `pytest -q tests/unit/test_pack_sor2.py`.
+  3. Resolve remaining `mypy` strict errors (`dict[str, Any]` type parameters, `assert insn is not None` narrowing in `tests/unit/test_decomp.py`, explicit `__all__` or direct imports for `read_ctx`, `assemble`, `Kernels`), then apply `ruff check` fixes and `ruff format tools tests`.
+- **Observable acceptance criteria:**
+  - `UV_NO_SYNC=1 ./invenv.sh pytest -q` passes 100% (`>= 498` passed, `0` failed).
+  - `UV_NO_SYNC=1 ./invenv.sh ruff check .` exits `0` (`0` errors).
+  - `UV_NO_SYNC=1 ./invenv.sh ruff format --check .` exits `0` (`0` files would be reformatted).
+  - `UV_NO_SYNC=1 ./invenv.sh mypy` exits `0` (`Success: no issues found`).
+  - `V2` (`callgraph`) and `V4` (`sor2_m22c queue`) produce byte-identical JSON/TSV outputs before and after `TOOL-001`.
+- **Validation commands & expected results:** Run all four commands in `V1` plus `V2`, `V4`, and `V7`; all exit `0` with unchanged functional outputs.
+- **Failure cases, compatibility concerns, and recovery needs:** An automated `ruff --unsafe-fixes` rewrite could subtly alter Python semantics (e.g., generator/dict comprehension scoping); avoid `--unsafe-fixes` or review every hunk line-by-line and verify `V1`/`V2`/`V4`/`V7` hashes.
+- **Known uncertainties & replanning conditions:** None; scope is strictly static typing and formatting of existing host Python code.
+
+---
 
 ## SoR2 task contracts
 
+### M2.2c-branches Lift truncated intra-routine branches and wire dispatchers
+
+- **Purpose & requirement served:** Eliminate the **60 route-observed USA/export code blocks** hidden behind intra-routine `sor2_outside_slice` calls inside already-tagged `M2.2b` `@routine` files, wire the **8 already-lifted handlers** missing `case` arms in C dispatchers, and deduplicate `@routine $018D9A` (`A02`, `A03`, Requirements `R1`, `R4`).
+- **Current status & readiness:** `Ready` (prerequisite `M2.2b` is `Done`; zero open product questions; directly unblocks `M2.2c-lift`'s `$00841A` -> `$003510` dependency).
+- **Scope, explicit exclusions, and expected deliverables:**
+  - *In scope:*
+    1. **18 observed background-scroll handlers** at jump site `$003176` (table `$003178`) currently hitting `default: sor2_outside_slice(handler)` in `src/sor2/game/sor2_flow_scroll.c:164`: `$003332`, `$003344`, `$003354`, `$003448`, `$0034A4`, `$0034B6`, `$003510`, `$00352C`, `$00354E`, `$003596`, `$003616`, `$0036C4`, `$0036D8`, `$0036E2`, `$003776`, `$0037B6`, `$0037C0`, `$0037F2` (place cold helpers in **(proposed)** `src/sor2/game/sor2_bg_scrolls.c` with `SOR2_COLD_CODE`, keeping hot Stage 1 `sor2_flow_scroll.c` `-O2` clean!).
+    2. **34 observed area-setup handlers** at jump site `$009382` (table `$0098DC`) currently hitting `default: sor2_outside_slice(handler)` in `src/sor2/game/sor2_flow_area.c:361`: `$0099FC`, `$009AEE`, `$009B6E`, `$009B76`, `$009BA6`, `$009BBA`, `$009BCC`, `$009BD4`, `$009C28`, `$009C9C`, `$009CBE`, `$009D5A`, `$009D88`, `$009DAC`, `$009DF4`, `$009E68`, `$009ED4`, `$009F26`, `$009F2A`, `$009FBE`, `$009FC6`, `$00A03A`, `$00A0AE`, `$00A0B6`, `$00A0B8`, `$00A0DA`, `$00A0EC`, `$00A0F0`, `$00A17A`, `$00A1AA`, `$00A220`, `$00A252`, `$00A266`, `$00A278`, **plus** the Stage 8 completion -> ending branch **`$008234`** at `sor2_flow_area.c:421` (place cold helpers in **(proposed)** `src/sor2/game/sor2_area_setups.c` with `SOR2_COLD_CODE`).
+    3. **Duel character-select stage/options continuation `$006B3A`** at `src/sor2/game/sor2_menu_select_screen.c:213` (observed on `duel` route tick `1638`).
+    4. **6 observed attract/intro & story-text continuation blocks:** `$02345A`, `$02349E`, `$022FB2` in `src/sor2/game/sor2_intro_screens.c:266-272` (`@routine $022F34`) and `$023BA2`, `$023C46`, `$023D50` in `src/sor2/game/sor2_intro_text.c:190-200` (`@routine $02391E`).
+    5. **8 missing dispatcher `case` arms for already-lifted functions:**
+       - `src/sor2/game/sor2_flow_area.c:396`: wire `case 0x00845Cu: sor2_area_walk_off(d3); break;` and `case 0x008510u: sor2_end_fade(d6, d7, a6); break;`.
+       - `src/sor2/game/sor2_enemy_dispatch.c:281`: wire `case 0x01CC2Cu:` and `case 0x01CE98u:` to their existing lifted functions in `sor2_game.h`.
+       - `src/sor2/game/sor2_item_pass.c:54`: wire `case 0x01BCB6u:`, `case 0x01E050u:`, `case 0x01F0BEu:`, and `case 0x01F340u:` to their existing lifted functions in `sor2_game.h`.
+    6. **Deduplicate `@routine $018D9A`:** Remove the duplicate `@routine $018D9A` tag from `static void place_part` in `src/sor2/game/sor2_spawn_parts.c:82` and call `sor2_part_moves.c`'s exported `$018D9A` implementation (or tag `@inside` if inlined, verifying `018D9A` and `018C54` parity specs both pass).
+    7. Update/add multi-stage parity specs/sweeps for `003162.c`, `00910C.c`, `008188.c`, `0069BE.c`, `022F34.c`, `02391E.c`, `00DD8A.c`, `010AF0.c`, `018D9A.c`, `018C54.c`.
+  - *Exclusions:* Japanese-only Kanji/intro branches (`$0242BE`, `$023948`, `$024282` -> `M2.3-region`), `$040000+` sound driver (`M2.3-audio`), never-observed USA routines (`M2.2c-coverage`), and the 3 `m22c-w3h-wip` area-end walk routines (`$008550`, `$00841A`, `$008626` -> `M2.2c-lift`).
+  - *Deliverables:* New cold C modules, wired dispatchers, deduplicated `$018D9A`, updated parity specs passing `V5` and `V6`.
+- **Relevant files, modules, interfaces, and reference documents:** `src/sor2/game/{sor2_flow_scroll.c,sor2_flow_area.c,sor2_menu_select_screen.c,sor2_intro_screens.c,sor2_intro_text.c,sor2_enemy_dispatch.c,sor2_item_pass.c,sor2_part_moves.c,sor2_spawn_parts.c,sor2_game.h}`, **(proposed)** `src/sor2/game/{sor2_bg_scrolls.c,sor2_area_setups.c}`, `tests/parity/sor2/{003162,00910C,008188,0069BE,022F34,02391E,00DD8A,010AF0,018D9A,018C54}.c`, [m2.2b-lifting-guide.md](m2.2b-lifting-guide.md).
+- **Prerequisites & dependency IDs:**
+  - `M2.2b` (`Done`): Supplies the outer Stage 1 dispatcher files, `sor_fiber`, and parity harness.
+- **Concrete implementation guidance:**
+  - **Keep hot files hot:** `sor2_flow_scroll.c` (`$003162`) and `sor2_flow_area.c` (`$008188`, `$00910C`) purposefully omit `SOR2_COLD_CODE` because `$003162` and `$008188` are in Stage 1's `hot_99` (`D-115`, `cold_code_not_hot` gate clause in `tools/decomp/sor2_m22b.py:219`). Put all Stages 2–8 handlers in new `SOR2_COLD_CODE` `.c` files (`sor2_bg_scrolls.c`, `sor2_area_setups.c`) and call them from the switch statements so `cold_code_not_hot` stays green and High WRAM stays compact!
+  - Disassemble each target directly from `local/inputs/streets-of-rage-2-usa.md` via `./invenv.sh python -m tools.host_ref.m68k.listing local/inputs/streets-of-rage-2-usa.md 0xSTART 0xEND`. Note `sor2_area_setup` (`$00910C`) passes `d3` and `palette` into the shared tail `area_start` (`$00A482`, `sor2_flow_area.c:251`); export `sor2_area_start_tail(uint8_t d3, uint32_t palette)` if placed in `sor2_area_setups.c`.
+  - For `00910C.c` and `$008234` (which cross multiple frame waits), test both pre-wait/sub-handler specs and `V6` (`sor2_native_run.sh`).
+- **Observable acceptance criteria:**
+  - Zero route-observed targets across all 41 indirect jump sites in `build/m22c/scope/*.targets` lack a C `case` arm (except `$00841A`, `$008550`, `$008626`, which belong to `M2.2c-lift`).
+  - Zero route-observed literal PCs in `build/m22c/scope/*.first` hit `sor2_outside_slice(...)` inside `sor2_flow_area.c`, `sor2_flow_scroll.c`, `sor2_menu_select_screen.c`, `sor2_intro_screens.c`, or `sor2_intro_text.c`.
+  - `@routine $018D9A` appears in exactly one file in `src/sor2/game/`.
+  - `cold_code_not_hot` check passes (`0` `hot_99` entries in `SOR2_COLD_CODE` files).
+  - `V5` passes on all touched/added parity specs with rejected mutants, and `V6` (`sor2_native_run.sh`) ends `native run: PASS`.
+- **Validation commands & expected results:** `V5` on `ENTRIES="003162 00910C 008188 0069BE 022F34 02391E 00DD8A 010AF0 018D9A 018C54"` (plus any new `@routine` helper specs) -> `parity: PASS`; `V6` -> `native run: PASS`; `V1` (`pytest -q`) -> `498 passed`.
+- **Failure cases, compatibility concerns, and recovery needs:** Some `$0098DC` area-setup handlers unpack stage-specific LZ streams (`STG2..8.PAK`, `ENDING.PAK`); `sor2_parity.sh` opens only `CORE_US.PAK` unless LZ packs are opened (note `sor2_native_run.c` opens all packs in `PACK_DIR`). Where a handler calls `sor2_decompress`, test its logic/DMA-queue setup with parity sweeps or through `sor2_native_run` with all packs open.
+- **Known uncertainties & replanning conditions:** If any `$003178` background-scroll handler writes VSRAM column-scroll tables (`$FFEBB0`), `V5`/`V6` will verify exact WRAM/VDP-port writes on the host immediately while `M2.3-video` later renders column scroll on VDP2.
+
 ### M2.2c-lift Complete observed gameplay routines
 
-**Purpose/scope:** finish the 32-entry baseline queue, retaining existing draft
-work. In progress after M2.2b; coordinator must establish ownership before
-another worker starts. Deliver native handlers plus parity adapters and required
-dispatcher patches under `src/sor2/game/` and `tests/parity/sor2/`. Excludes
-sound-driver lifting, unobserved-code classification and Saturn campaign loading.
-
-Use [m2.2b-lifting-guide.md](m2.2b-lifting-guide.md) and V4; regenerate after
-integration. Treat the group-13 recursive entries as one assignment; reserve
-shared tails and global names. Held `$01323A` reads an unset A3: establish its
-caller data contract before implementing, rather than reconstructing a CPU
-register file. Other held chains retain their recorded reasons until resolved.
-
-Acceptance: every assigned entry is natively dispatched, V5 passes with relevant
-return values/device writes and rejected mutants, V4 has no unimplemented
-observed gameplay entries, V6 remains passing. Integrator records link `__end`
-after batches. Unsupported captures, an unresolved caller value or footprint
-overflow block the affected chain. Queue exhaustion does not close M2.2c.
+- **Purpose & requirement served:** Finish and verify the final **3 route-observed gameplay routines** remaining in `research/m2.2c-lift-queue.tsv` (`$008550`, `$00841A`, `$008626`) and wire them into `sor2_area_flow` (`$008188`), bringing `sor2_m22c.py queue` `to_lift` to `0` (`A02`, `A04`, Requirements `R1`, `R4`).
+- **Current status & readiness:** `Blocked` on `M2.2c-branches` (unmerged draft exists on branch `m22c-w3h-wip` commit `493bc1b`, which proved `$00841A` reaches `$003510` in `sor2_flow_scroll.c` owned by `M2.2c-branches` and touches `sor2_flow_area.c`). Ready immediately once `M2.2c-branches` merges.
+- **Scope, explicit exclusions, and expected deliverables:**
+  - *In scope:* Reconcile and complete `m22c-w3h-wip` (`493bc1b`: `src/sor2/game/sor2_area_end_walks.c`, `tests/parity/sor2/{00841A,008550,008626}.c`), resolve the 3 documented parity issues (`$008550`'s `$FFFC37` dead-`D6.W` contract across `sor2_walk_in_frame` / `$00B44E` / `$010AF0`; `$008626`'s long multi-wait loop replay/capture bound; `$00841A`'s `$FFEF6C` difference and `$003510` scroll call), and add `case 0x00841Au:`, `case 0x008550u:`, and `case 0x008626u:` to `sor2_area_flow` in `src/sor2/game/sor2_flow_area.c:396`. Update `research/m2.2c-lift-queue.tsv` to `0` remaining rows.
+  - *Exclusions:* Do not reconstruct a virtual 68000 register array to satisfy `$FFFC37`—thread only the true `uint16_t d6` / `sor2_left_t` return value left by the last callee (`sor2_stage_frame` pattern from `M2.2b`, `known_unknowns.md` line 71). Excludes sound driver (`$040000+`) and unobserved static-only entries (`M2.2c-coverage`).
+  - *Deliverables:* Merged `sor2_area_end_walks.c` (`SOR2_COLD_CODE`), updated `sor2_flow_area.c` / `sor2_stage_dispatch.c` / `sor2_item_pass.c` `D6.W` return contract if needed, passing specs `00841A.c`, `008550.c`, `008626.c`, empty `research/m2.2c-lift-queue.tsv` (`to_lift = 0`), and clean deletion of merged branch `m22c-w3h-wip`.
+- **Relevant files, modules, interfaces, and reference documents:** Branch `m22c-w3h-wip` (`493bc1b`), **(proposed from WIP)** `src/sor2/game/sor2_area_end_walks.c`, `src/sor2/game/{sor2_flow_area.c,sor2_stage_dispatch.c,sor2_item_pass.c,sor2_game.h}`, **(proposed from WIP)** `tests/parity/sor2/{00841A,008550,008626}.c`, `research/m2.2c-lift-queue.tsv`, [m2.2b-lifting-guide.md](m2.2b-lifting-guide.md).
+- **Prerequisites & dependency IDs:**
+  - `M2.2b` (`Done`): Base slice and parity harness.
+  - `M2.2c-branches`: Supplies `$003510` in `sor2_flow_scroll.c` (called during `$00841A`'s walk loop) and finishes `sor2_flow_area.c` edits so the two tasks never collide on `sor2_flow_area.c`.
+- **Concrete implementation guidance:**
+  1. Inspect `git show 493bc1b` to reuse the drafted C and specs.
+  2. For `$008550` (`$FFFC36`–`$FFFC37` saved `D6.W` in `end_fade_clear` -> `$008812`): trace on the 68000 (`listing.py` / `NR_BREAK=008812`) which callee inside `$008790`/`$0087A8` (`sor2_walk_in_frame`: `sor2_player_tick_free`, `sor2_life_step`, `sor2_item_pass`, `sor2_scroll_camera`, `sor2_scroll_background`) writes `D6.W = $0081`, and return `sor2_left_t` from `sor2_walk_in_frame` (also check `sor2_area_walk_off` at `sor2_flow_area.c:143`, whose comment already noted later stages leave non-`$FFFF` `D6.W` there!).
+  3. For `$008626` (exceeding per-call `replay_run` instruction/wait cap under `@through-waits`): check whether `$008626`'s pre-wait setup + post-loop captures or a bounded `@sweep` reducing the walk distance/timer tests every branch in `sor2_parity` while `M2.2c-host` verifies the full multi-hundred-frame walk in `sor2_native_run`.
+  4. For `$00841A`: diagnose the `$FFEF6C` difference with `$003510` now present from `M2.2c-branches`.
+- **Observable acceptance criteria:**
+  - `V4` (`sor2_m22c queue`) reports `lifted 606, to_lift 0`.
+  - `V5` passes on `ENTRIES="00841A 008550 008626 008188 00845C 0087A8"` with `0` diffs and all mutants rejected.
+  - `V6` (`sor2_native_run.sh`) passes (`native run: PASS`), ensuring the `sor2_walk_in_frame` `D6.W` return does not regress Stage 1 (`15,490` ticks), `join`, or `nohold`.
+- **Validation commands & expected results:** `V4` -> `to_lift 0`; `V5` -> `parity: PASS`; `V6` -> `native run: PASS`. If Docker/local packs are available, record updated `SOR2 __end` via `V8`.
+- **Failure cases, compatibility concerns, and recovery needs:** Changing `sor2_walk_in_frame` / `sor2_area_walk_off`'s `end_fade_clear` `D6.W` argument could alter Stage 1 tick `8946` (`known_unknowns.md` line 71) if Stage 1's path doesn't return `0xFFFFu`; running `V6` immediately catches any Stage 1 `$FFFC36` regression.
+- **Known uncertainties & replanning conditions:** If `$008626` cannot complete a full 68000 walk loop within `replay_run.c`'s hard instruction limit without `@unreplayable`, verify all pre-wait and bounded-distance sweep branches with rejected mutants in `008626.c` and mandate tick-exact Stage 2 area-end walk verification in `M2.2c-host`.
 
 ### M2.2c-parity Close sound-request replay evidence gaps
 
-**Purpose/scope:** D-118 verification follow-through. Ready after M2.2b, but
-reserve entries against active lifting work. Own parity specs only; route or
-harness changes go through the coordinator. Read D-118 and the 2026-12-07 log.
-Add discriminating mutants for newly replayed sound-request branches, correct
-the 84 stale notes, provide `$01D34E`'s missing spec and exercise the kind-$14
-pair-removal A2 continuation. Resolve or explicitly isolate `$00F6D0` waits.
-
-Acceptance: changed specs pass V5 on the integrated revision, each meaningful
-new branch has a capture/sweep and rejected mutant, no unexplained skip is
-counted as equivalence. Record counts per entry rather than adding historical
-totals. If a real logic mismatch appears, hand it to that source-file owner;
-rerun only after the fix. Excludes changing audio behavior merely to make
-parity pass. M2.2c-host waits for this task.
+- **Purpose & requirement served:** Verify and land the **14 uncommitted `m22c-w3j-wip` (`412c567`) parity spec edits** currently dirty in `tests/parity/sor2/`, clean the **5 remaining stale pre-D-118 spec comments**, add the missing kind-`$14` pair-removal `A2`-continuation sweep, and verify/isolate `00F6D0.c`'s frame-wait `@unreplayable` captures (`A04`, `A05`, `D-118`, Requirement `R4`).
+- **Current status & readiness:** `In progress` (prerequisite `M2.2b` is `Done`; ~63 of 84 D-118 specs + `01D34E.c` already landed in commits `77fa8c3`..`bd94038`, and 14 more sit modified in the working tree matching `m22c-w3j-wip` `412c567`). Ready to finish immediately in Wave 0.
+- **Scope, explicit exclusions, and expected deliverables:**
+  - *In scope:*
+    1. Run `V5` on the 14 dirty working-tree specs (`00CA26`, `00CDB2`, `013954`, `01603E`, `016A9C`, `0181D4`, `018B44`, `018E74`, `01A376`, `01C004`, `01CBDA`, `01CCEE`, `01F0FE`, `02063A`); refine any surviving mutant or failing sweep per `412c567`'s commit note, integrate cleanly, and delete merged branch `m22c-w3j-wip`.
+    2. Audit and update the 5 remaining specs still containing pre-D-118 non-replay notes (`00574C.c`, `005A42.c`, `00762C.c`, `00E356.c`, and `008188.c`—coordinate `008188.c` after `M2.2c-branches`!), adding sweeps/mutants for any newly replayable `$01xx`/`$02xx` branches (note `008188.c` line 13 still says "most replays end in its sound `$010B`, which the reference cannot replay"!).
+    3. Add a sweep on `00DD8A.c` (or `01D1F8.c`) exercising `sor2_enemy_dispatch.c`'s continuation from the `A2` returned after kind-`$14` pair removal (`research_log.md` Wave 2 note) with a discriminating mutant.
+    4. Inspect `00F6D0.c` (the sole remaining `@unreplayable` spec, 58 frame-wait skips) to confirm >=50% of captures replay with rejected mutants on every branch and accurate notes.
+  - *Exclusions:* Do not edit `src/sor2/game/*.c` unless `V5` uncovers a genuine lifted-C defect (like `$00B5E0`'s `A6` in `D-118`); if found, hand the minimal C fix to the coordinator / `M2.2c-branches` owner rather than making uncoordinated C edits.
+  - *Deliverables:* Clean `git status` on `main`, verified hardened parity specs in `tests/parity/sor2/`, deleted `m22c-w3j-wip` branch, and a shard-parallel full-suite `V5` summary report.
+- **Relevant files, modules, interfaces, and reference documents:** `tests/parity/sor2/{00CA26,00CDB2,013954,01603E,016A9C,0181D4,018B44,018E74,01A376,01C004,01CBDA,01CCEE,01F0FE,02063A,00574C,005A42,00762C,008188,00E356,00F6D0,00DD8A}.c`, `tests/parity/sor2_parity.sh`, `docs/discoveries.md` (`D-118`).
+- **Prerequisites & dependency IDs:**
+  - `M2.2b` (`Done`): Base parity harness and `--device-reads` support (`D-118`).
+- **Concrete implementation guidance:**
+  - Step 1 MUST run `CAPS_CACHE="$PWD/build/m22c/caps" ENTRIES="00CA26 00CDB2 013954 01603E 016A9C 0181D4 018B44 018E74 01A376 01C004 01CBDA 01CCEE 01F0FE 02063A" tests/parity/sor2_parity.sh build/m22c/parity-w3j` directly on the main checkout's dirty working tree (using an isolated output dir, never touching `build/m22c/parity-w3chk*`).
+  - Defer editing `008188.c` and `00DD8A.c` until `M2.2c-branches` merges its `sor2_flow_area.c` and `sor2_enemy_dispatch.c` case additions (or pass the `008188.c`/`00DD8A.c` spec patch to the coordinator at `M2.2c-branches` merge).
+- **Observable acceptance criteria:**
+  - `git status --porcelain` has `0` dirty files in `tests/parity/sor2/`.
+  - All 14 `m22c-w3j-wip` specs + the 5 stale-note specs + `00F6D0.c` + the kind-`$14` `A2` continuation sweep pass `V5` with `0` diffs and `100%` of listed mutants rejected.
+  - Zero specs in `tests/parity/sor2/` claim `$01xx`/`$02xx` sound requests cannot replay.
+- **Validation commands & expected results:** `V5` on all modified entries -> `parity: PASS`, `0` surviving mutants.
+- **Failure cases, compatibility concerns, and recovery needs:** Newly replayed post-sound-request code paths may expose a latent C bug (as `D-118` found in `$00B5E0`); preserve the failing capture `.caps` file, fix the C routine via coordinator, and add a regression mutant.
+- **Known uncertainties & replanning conditions:** None beyond potential latent C bugs uncovered by newly replayed branches.
 
 ### M2.2c-coverage Close reachable gameplay ownership
 
-**Purpose:** enforce the gameplay part of §5.2. Blocked by INV-001's classification
-and M2.2c-lift's implementations. Own `tools/decomp/verify_coverage.py`, its
-synthetic tests and the coverage ledger; the coordinator owns resulting source
-tags/dispatcher changes. Implement the agreed entry/inner-owner/boundary model,
-triage all never-observed candidates, and create/lift finite batches for real
-unimplemented gameplay. A new large batch requires an updated assignment list
-before execution; it cannot disappear behind `sor2_outside_slice`.
-
-Acceptance: every gameplay entry has a justified disposition, dynamic route
-starts and indirect targets resolve, stale/duplicate/stray tags are rejected
-or explicitly reconciled, and synthetic broken ownership fails. V3 must no
-longer confuse shared bodies with missing functions. Preserve raw totals and
-reasons; no unsupported numerical “100%” by reducing the denominator. Sound
-entries may be explicitly assigned to M2.3-audio, not marked implemented by
-this task. Full-title closure waits for them. New reachable targets reopen the
-classification; no route observation alone proves unreachability.
+- **Purpose & requirement served:** Upgrade `tools/decomp/verify_coverage.py` to enforce `INV-001`'s complete ownership/trap/dispatcher rules (`V12`) and lift every reachable unobserved USA gameplay routine identified among the `391` never-observed game entries and Category 3 unobserved branches (`A01`–`A03`, Master Plan §1.2 Rule 2, §5.2, Requirement `R1`).
+- **Current status & readiness:** `Blocked` on `INV-001`, `M2.2c-branches`, and `M2.2c-lift`.
+- **Scope, explicit exclusions, and expected deliverables:**
+  - *In scope:*
+    1. Upgrade `tools/decomp/verify_coverage.py` (and `tests/unit/test_decomp.py`) to verify:
+       - Every one of the `2,112` USA game entries (`< $040000`) + `$00046A` maps to a unique `@routine` owner, a validated `@inside` shared-body owner, an explicitly proven non-code data false-positive record in `research/m2.2c-coverage.tsv`, or an explicitly scoped deferred regional boundary (`$0242BE`, `$023948`, `$024282` owned by `M2.3-region`);
+       - `$040000+` (`120` sound-driver entries) are reported under a separate `--allow-deferred-sound` / `M2.3-audio` ledger bucket (never faked as `@stub` or silently dropped from the `2,232` denominator);
+       - **Fail closed** on duplicate `@routine` tags, stray tags not in the manifest/entry ledger, any ROM/dynamic jump-table target missing from its C dispatcher, or any `sor2_outside_slice` call reachable on a valid branch/table slot (allowing only documented out-of-bounds table guards).
+    2. Lift all reachable unobserved USA gameplay routines surfaced by `INV-001` (including Category 3 branches already visible in code: `$01022A` Duel stage-`$0C` wall check in `sor2_duel_round.c:72`; player state handlers `$00B148`, `$00B256`, `$00B3A6` in `sor2_stage_dispatch.c:66`; `$01A8CC` in `sor2_kind20_start_state.c:104`; `$013244` in `sor2_kind38_grab.c:39`; `$01EE12` in `sor2_kind48_move_up.c:46`; `$0244C0` in `sor2_story_lines.c:63`; plus reachable entries from `M2.2a` batches 16–21), each with synthetic/swept parity specs (`V5`). If `INV-001` identifies `> 25` new C functions to lift, publish their callee-first sub-batch assignment table in `TASKS.md` before parallel lifting.
+  - *Exclusions:* `$040000+` sound driver (`M2.3-audio`) and JP-only Kanji/story routines (`M2.3-region`). Never credit `sor2_outside_slice` as coverage.
+  - *Deliverables:* Upgraded `tools/decomp/verify_coverage.py` + unit tests (`V1` clean, including `ruff` and `mypy`), tracked `research/m2.2c-coverage.tsv`, lifted C files (`SOR2_COLD_CODE`) + parity specs (`V5`), and zero reachable USA gameplay `sor2_outside_slice` traps.
+- **Relevant files, modules, interfaces, and reference documents:** `tools/decomp/verify_coverage.py`, `tests/unit/test_decomp.py`, **(proposed)** `research/m2.2c-coverage.tsv`, `src/sor2/game/{sor2_duel_round.c,sor2_stage_dispatch.c,sor2_kind20_start_state.c,sor2_kind38_grab.c,sor2_kind48_move_up.c,sor2_story_lines.c,sor2_enemy_dispatch.c,sor2_item_pass.c,sor2_game.h}`, `tests/parity/sor2/*.c`.
+- **Prerequisites & dependency IDs:**
+  - `INV-001`: Supplies the `2,232`-entry classification and enforceable ownership rules.
+  - `M2.2c-branches`: Clears the 60 route-observed intra-routine `sor2_outside_slice` sites and 8 missing dispatcher cases first.
+  - `M2.2c-lift`: Clears the last 3 observed queue entries first so observed vs. unobserved sets are cleanly partitioned.
+- **Concrete implementation guidance:**
+  - Write synthetic unit tests in `tests/unit/test_decomp.py` first covering all five negative rejection cases: (1) missing routine owner, (2) duplicate `@routine` tag across two files, (3) stray `@routine` address outside manifest, (4) `@routine` function body calling `sor2_outside_slice` outside an annotated `@oob-guard` default arm, and (5) jump-table target missing from dispatcher `switch`.
+  - For routines never reached on the 12 recorded routes (e.g., Duel stage `$0C` `$01022A` or rare grab/player states), construct parity captures either via a short targeted `--script` route (e.g., selecting Duel stage `$0C`) or by sweeping an existing dispatcher/caller capture into that state (`--setreg` / `--poke`).
+- **Observable acceptance criteria:**
+  - `verify_coverage.py static` (with `--deferred-owner M2.3-audio,M2.3-region` for the explicitly enumerated `120` sound + JP-only entries, and `0` unowned USA gameplay entries) exits `0` and prints exact raw counts summing to `2,232`.
+  - Without `--deferred-owner`, `verify_coverage.py static` still exits `1` listing **only** the `M2.3-audio` (`$040000+`) and `M2.3-region` (JP Kanji/intro) entries, proving full-title coverage cannot close prematurely before `M2.3-verify`.
+  - All five negative unit-test cases in `test_decomp.py` fail closed as expected.
+  - Every newly lifted routine passes `V5` with ASan/UBSan and rejected mutants; `V1` (`pytest`, `ruff`, `mypy` on touched Python) passes.
+- **Validation commands & expected results:** `V1` on `tools/decomp/verify_coverage.py tests/unit/test_decomp.py` -> exit `0`; `V2` + `V3` -> `0` unowned USA gameplay entries, `0` reachable gameplay traps; `V5` on new entries -> `parity: PASS`; `V6` -> `native run: PASS`.
+- **Failure cases, compatibility concerns, and recovery needs:** Adding unobserved cold routines increases `.text`; compile all new files with `SOR2_COLD_CODE` and check `V8` `footprint.txt` (`__end <= 0x060F8000`). If `__end` approaches within `16 KiB` of `0x060F8000`, trigger High WRAM review (trimming `69.6 KiB` `sor2_probe_t` buffers).
+- **Known uncertainties & replanning conditions:** If `INV-001` discovers `> 100` genuinely reachable unlifted gameplay routines among the `391` never-observed entries, split their lifting into 2–4 parallel coordinator-assigned batches before running `M2.2c-host`.
 
 ### M2.2c-host Verify integrated campaign logic
 
-**Purpose:** establish real composition of the lifted game. Blocked by the
-three preceding tasks and INV-004. Own `tests/parity/sor2_native_run.c/.sh`,
-route fixtures and campaign report. Extend V6 from Stage 1 to the existing
-whole-game 1P/2P routes, Duel/options/continue, endings and return to title;
-include normal-health paths and both character pairs rather than only held-life
-completion routes. Retain per-tick device/WRAM/returned-state comparisons and
-negative cases. Record any deliberately excluded sound-owned state explicitly.
+- **Purpose & requirement served:** Prove end-to-end native C gameplay composition across all 8 stages, 2P co-op, all 4 characters, Duel, Options, normal-health deaths/continues/game-over, ending credits, and post-ending attract return against the lag-free host reference (`A05`, `A11`, Master Plan §5.2, Requirement `R4`). Closes parent milestone `M2.2c`.
+- **Current status & readiness:** `Blocked` on `M2.2c-coverage`, `M2.2c-parity`, and `INV-004`.
+- **Scope, explicit exclusions, and expected deliverables:**
+  - *In scope:* Extend `tests/parity/sor2_native_run.c` and `tests/parity/sor2_native_run.sh` (`V6`) beyond Stage 1 (`15,490` ticks) to run the complete `12`-route `M2.2a` matrix (`2p-ab-brawl`, `2p-ms-air`, `1p-brawl`, `1p-air`, `1p-grapple` full length to ending + post-ending attract; the 4 Stage 1 character routes; `duel`; `continue-gameover`; `options`; `sor2_p2_join`; and `nohold` `45,300`-tick death/continue/initials/best-players->title), comparing every non-stack WRAM byte, full 64 KiB VDP VRAM/CRAM/VSRAM + 24 registers shadow, and every D-107/D-110 lost tick on every frame wait, plus all 5 negative failure cases (`idle`, `mutant`, `norule`, `over`, `under`). Fix any cross-routine register-flow (`sor2_left_t`, `D3`/`D6`/`D7`/`A6`) divergences uncovered during integrated replay.
+  - *Exclusions:* Host multi-pack simultaneous loading in `sor2_native_run.c` is allowed here and **does not** certify Saturn `508 KiB` ordered pack residency (`M2.3-load`). Host interpreter boundary execution of `$040000+` sound driver is documented as sound-boundary equivalence and **does not** close `M2.3-audio`.
+  - *Deliverables:* Extended `tests/parity/sor2_native_run.c/.sh` (with shard/parallel route execution option so full 12-route verification completes rapidly on multi-core hosts), recorded campaign equivalence artifact **(proposed)** `research/m2.2c-campaign-parity.md` + `.json`, and Saturn link-footprint check (`V8` `footprint.txt` recording `__end`).
+- **Relevant files, modules, interfaces, and reference documents:** `tests/parity/{sor2_native_run.c,sor2_native_run.sh}`, `research/m2.2a-routes/*.txt`, `tests/parity/scripts/sor2_p2_{join,idle}.txt`, `src/sor2/game/*.c`.
+- **Prerequisites & dependency IDs:**
+  - `M2.2c-coverage`: Ensures every reachable USA gameplay routine and dispatcher branch is natively implemented with zero `sor2_outside_slice` traps.
+  - `M2.2c-parity`: Ensures per-routine sound-request paths and pair-removal continuations are verified first so host bisection isn't swamped by unit bugs.
+  - `INV-004`: Confirms the D-107/D-110 lost-tick predicate across all 12 routes so lag-tick checks are trustworthy.
+- **Concrete implementation guidance:**
+  - Add a `--routes all|stage1|<list>` mode (or separate `sor2_campaign_run.sh` invoked by `sor2_native_run.sh --full`) that runs the 12 routes in parallel processes (one output log per route, zero shared mutable files) while keeping the fast Stage 1 + `join` + `nohold` smoke mode available for quick inner-loop regression checks.
+  - On any divergence at tick `T`, use `sor2_native_run`'s built-in `NR_WATCH=OFFSET` and `NR_BREAK=PC` (`tests/parity/sor2_native_run.c:152-190`) to isolate the exact instruction/register contract (typically a scratch register `D3`/`D6`/`D7`/`A6` carried between passes, as in `known_unknowns.md` lines 70–71), fix the narrowest `sor2_left_t` return contract, add a unit mutant to that routine's spec, and re-run from tick `0`.
+- **Observable acceptance criteria:**
+  - All 12 `M2.2a` routes + `sor2_p2_join` + `nohold` (`> 700,000` combined ticks across all 8 stages, all 4 characters, 1P & 2P, Duel, Options, Game Over, Ending, and post-Ending attract) complete with **`0` differing WRAM bytes, `0` differing VDP shadow bytes/registers, `0` lost-tick mismatches, `0` `sor2_outside_slice` stops, and `0` pack/device faults**.
+  - All 5 negative failure cases (`idle`, `mutant`, `norule`, `over`, `under`) are rejected at their expected ticks.
+  - Full `V5` per-routine parity suite and `V1` (`pytest -q`) pass on the final `M2.2c` commit, and `V8` confirms `SOR2.BIN` links with `__end <= 0x060F8000` and zero 68000 runtime symbols.
+- **Validation commands & expected results:** Extended `V6` (`full` 12-route matrix) -> `native run: PASS`; sharded full `V5` -> `parity: PASS`; `V1` -> `498+ passed`; `V8` -> `__end <= 0x060F8000`.
+- **Failure cases, compatibility concerns, and recovery needs:** Never use `--resync` (`sor2_native_run.c:102`) for acceptance (`--resync` is strictly for diagnostic fault isolation and exits nonzero). Preserve the exact failing route and first differing tick in the log before fixing any divergence.
+- **Known uncertainties & replanning conditions:** If an enemy/player pass in Stages 2–8 genuinely depends on uninitialized/carry-over `D3.B` across enemy slots (unlike Stage 1 where 2,238 `D3.B` differences caused `0` state diffs, `known_unknowns.md` line 70), extend `sor2_enemy_dispatch.c` handlers to return `uint8_t d3` where modified.
 
-Acceptance: zero unexplained state/port-write/lost-tick differences, no reachable
-gameplay trap, each route's intended outcome reached, negative mutations fail,
-V1/V5 regressions pass. Full source coverage still requires M2.3-audio/region.
-Multi-pack host behavior is permitted here but cannot close M2.3-load. First
-divergence determines the next single hypothesis; preserve its input and stop
-that route. M2.2c closes only when this card and its hard prerequisites pass.
 
 ### M2.3-load Implement campaign residency and optional cache
 
-**Purpose:** play from selection through ending on real stock memory. Blocked
-by M2.2c and INV-005. Own `src/common/sat_pak.c/.h` and proposed loader modules
-under `src/sor2/saturn/`; integrator owns edits to `sor2_sat_main.c` and
-`sor2_data.c` shared contracts. Implement the agreed CD owner/prefetch contract,
-invalidate old pack indices before reuse, load chosen players rather than
-compile-time defaults, replace section/stage/menu/ending packs in order, and
-cache packs only when a 4 MiB cart is detected. Excludes changing combat or
-enlarging stock memory budgets.
-
-Acceptance: transition table replays with all lookups resident and guarded;
-P2 join/reselection and Stage 8 loads have zero BGM starves, no unexplained
-live-play delay, same game outcomes on both carts; full ending→menu→new game
-works. Record actual CD time, refill minimum and cache reads. Inject missing,
-corrupt and oversize packs after sound/video start: visible fault, stopped
-gameplay, safe return/retry without stale stage pointers or BUP damage. Use
-V8/V10 and new synthetic residency tests. Failed timing/space measurement
-returns to INV-005, not a multi-frame queue. Reproduce the open halt-screen
-failure before choosing its fix.
+- **Purpose & requirement served:** Replace the Stage-1-hardcoded pack load in `sor2_sat_main.c:309-339` (`MENU.PAK`, `COMMON.PAK`, `STG1.PAK`, `OBJ1..3.PAK`, `P_AXEL.PAK`, `P_BLAZE.PAK`) with dynamic campaign/character/Duel/ending/menu residency on stock 2 MiB Saturn RAM, optional 4 MiB Extended RAM cart caching, and shared single-drive `.PAK`/`.ADP` arbitration (`R2`, `R3`, `R5`, findings `A05`, `A06`, `A15`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Raise `DIR_ENTRIES` in `src/common/sat_pak.c:8` to `>= 128` and eliminate `AUDIO/` vs. `SOR2/` directory-cache thrashing (via dual directory caches or pre-parsed `MANIFEST.BIN` / boot-time FAD lookup per `INV-005`); implement dynamic stage, section-object (`OBJ1..7.PAK`), player (`P_AXEL/BLAZE/MAX/SKATE.PAK`), `ENDING.PAK`, and post-ending `MENU.PAK` reload transitions in `src/sor2/saturn/sor2_sat_main.c` and `src/sor2/game/sor2_data.c`; implement optional 4 MiB RAM cart preload (`0x02400000`–`0x025FCFFF`, `2,036 KiB`, master plan §3.3) with automatic CD fallback; fix `sor2_sat_stop` (`src/sor2/saturn/sor2_sat_main.c:103-114`) so post-renderer-init runtime pack/CRC faults unblank/re-init `dbgio` text and display a visible halt screen (`A15`).
+  - *Exclusions:* Do not make any retail feature depend on the 4 MiB RAM cart (`R2`), and do not touch VDP1/VDP2 rendering (`M2.3-video`) or SCSP FM/SFX synthesis (`M2.3-audio`).
+  - *Deliverables:* Updated `src/common/sat_pak.{h,c}`, `src/sor2/saturn/sor2_sat_main.c`, `src/sor2/game/sor2_data.{h,c}`, unit test covering `> 48`-file `/AUDIO/` directory lookup, and Mednafen residency/arbitration evidence under `research/m2.3-load.md` (proposed).
+- **Relevant files, modules, interfaces & reference documents:** `src/common/sat_pak.{h,c}`, `src/common/sat_spak.c`, `src/common/sat_audio.c`, `src/common/sor_game_mem.h`, `src/sor2/saturn/sor2_sat_main.c`, `src/sor2/game/sor2_data.{h,c}`, `tests/unit/test_sat_common.py`, `docs/sonic_jam_master_plan.md` (§3.2, §3.3), `INV-005` contract (`research/inv-005-residency-contract.md`).
+- **Prerequisites & dependency IDs:**
+  - `M2.2c`: Complete campaign gameplay logic is required to reach Stages 2–8, mid-stage P2 join, Duel, and Ending→Title transitions on Saturn.
+  - `INV-005`: Provides the audited residency state machine, section-eviction window sizes, and single-drive CD block arbitration contract between `sat_pak` and `sat_audio`.
+- **Concrete implementation guidance:**
+  - In `src/common/sat_pak.c`, increase `DIR_ENTRIES` from `48` to `128` (or `160`; `160 × 24 B = 3.75 KiB` `.bss`), keep at least two resident directory caches (`AUDIO` and active game directory `SOR1`/`SOR2`/`SOR3`) or resolve FAD/size at boot, and return an explicit error code when a directory exceeds `DIR_ENTRIES` instead of silently truncating at `sat_pak.c:55`.
+  - Coordinate synchronous `sat_pak_load*` reads with `sat_audio_update()` exactly as specified by `INV-005` (pausing/resuming `.ADP` CD `disk_play` or pre-filling the `32 KiB` SCSP stream ring when display-on mid-stage P2 join or Stage 8 `OBJ` swaps occur).
+  - Ensure `g_player_pak[0..1]` (`2 × 160 KiB`), `g_stage_pak` (`508 KiB` shared across `COMMON.PAK`, active `STG*.PAK` / `MENU.PAK` / `ENDING.PAK`, and up to two active `OBJ*.PAK` slices), and `g_core_pak` (`352 KiB`) obey `__end <= 0x060F8000` (`saturn/disc/footprint.x`) with `0` guard-byte overwrites.
+  - On `-ss.cart extram4`, verify the 4 MiB RAM cart ID/write probe (`sat_hw_extram_bytes()`), preload immutable `.PAK` files + CRC table into `0x02400000`–`0x025FCFFF`, and serve stage/player transitions by aligned `memcpy` while running identical gameplay code.
+- **Observable acceptance criteria:**
+  - Every `sor2_data()` / `sor2_unpacked()` lookup across Stages 1–8, all four playable characters, mid-stage P2 character select/join, Duel, Ending (`ENDING.PAK`), and post-credits return to Title (`MENU.PAK`) resolves from currently resident High WRAM (`0` unmapped reads, `0` region guard mutations).
+  - Stock 2 MiB (`-ss.cart none`) mid-stage P2 join and Stage 8 section `OBJ*.PAK` load (`<= 208.4 KiB`) incur `0` `.ADP` BGM stream underruns (`starves == 0`).
+  - `/AUDIO/` directory lookup succeeds deterministically on an ISO containing `>= 64` files in `/AUDIO/`.
+  - Injecting a bad `.PAK` CRC after `sor2_rnd_init()` displays a readable diagnostic halt screen rather than a blank black screen.
+- **Validation commands & expected results:**
+  - `UV_NO_SYNC=1 ./invenv.sh pytest -q tests/unit/test_sat_common.py` -> passes including `> 48`-entry directory test and High WRAM symbol checks (`V1`).
+  - Muted Mednafen `-ss.dbg_cem full` campaign/join/Stage-8 residency runs on both `-ss.cart none` and `-ss.cart extram4` (`V7`, `V8`) -> `0` unmapped lookups, `0` guard-byte changes, `0` audio starves, `__end <= 0x060F8000`, heap high-water `<= 32,768 B`, and positive fault-screen verification under injected bad `.PAK` CRC.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - If a display-on `OBJ*.PAK` or P2 `P_*.PAK` CD seek starves the `32 KiB` SCSP `.ADP` ring (~0.51 s at 32 kHz stereo 4-bit ADPCM), chunk the `.PAK` read across frames or pre-top the stream FIFO before seeking; never drop to 4 MiB-cart-only operation.
+  - If 4 MiB cart verification fails or CRC mismatches on cached copy, disable the cart cache cleanly and fall back to stock CD `.PAK` reads.
+- **Known uncertainties & replanning conditions:** Real Satiator / physical CD-block seek latency during concurrent `.ADP` streaming and `208.4 KiB` Stage 8 `OBJ` reads remains emulator-estimated until `M2.3-hardware`.
+- **Execution readiness & blockers:** **Blocked** on `M2.2c` and `INV-005`.
 
 ### M2.3-video Complete campaign display modes
 
-**Purpose:** faithful full-game graphics and presentation. Blocked by M2.2c;
-own `src/sor2/render/` and renderer fixtures. Start from `sor2_rnd`, `sor2_draw`
-and `sor2_vdp_port`, not the proposed `sor2_render.c` sketch. Shared
-`sat_video.c` patches go to the platform integrator. Add required column scroll,
-Original sprite limits and unimplemented observed modes; retain atomic commits,
-bottom-row clear and window/priority composition. No blanket rewrite from the
-pre-pivot renderer and no queue that delays output.
-
-Acceptance: paired pictures for each observed display mode, heavy stages,
-transitions, HUD and sprite overlap; expected Original culling verified against
-the same source configuration, Smooth differences explained; no unexplained
-unsupported count, buffer race or stale sprite trail. V10 records full-frame
-cost including VDP1 plot and commit, not only conversion time. Retest the two
-accepted Stage 1 late frames and empty their exception set if fixed. New misses
-or new unsupported retail modes require a scoped plan correction, not broader
-exceptions. Console bottom-row erase remains a hardware gate.
+- **Purpose & requirement served:** Extend the Stage 1 Saturn VDP1/VDP2 renderer (`src/sor2/render/`) to support every *SoR2* Stage 1–8, Duel, intro, menu, and ending visual mode, implement selectable `Smooth` vs. `Original` sprite-limit rendering, and remove the 2,048-frame / 12,288-frame telemetry blind spots (`R3`, `R5`, `R6`, finding `A09`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Implement Genesis VDP mode-register features exercised outside Stage 1 in `src/sor2/render/sor2_rnd.c`, `sor2_draw.c`, and `sor2_vdp_port.c` — specifically VSRAM 2-cell vertical column scroll (`VDP reg 11 bit 2`, elevator/stage hazards), horizontal cell/line scroll modes, plane windowing/HUD splits, and the `4.6%` of object frames sharing tiles (`M2.1b`, `<= 3,072 B`/frame); implement `Display: Smooth` (no artificial horizontal flicker) vs. `Display: Original` (Genesis 20-sprites / 320-sprite-pixels per scanline culling from `boot_handoff_t`); add lifetime scalar summary counters to `sor2_probe_t` (`min_v1_plot_slack`, `v1_overruns`, `late_display_on_commits`, per-stage `max_busy_ticks`, `lost_ticks_total`) without expanding the `69.6 KiB` `.bss` buffer (`src/sor2/saturn/sor2_sat.h:190-194`, `A09`); revisit Stage 1 whole-plane redraw frames `8992` (`158.0%`) and `13414` (`139.9%`) so dirty/split VDP2 updates bring them within budget if practical without visual tearing.
+  - *Exclusions:* Do not add multi-frame display queues (`R3` zero-added-latency rule), and do not alter gameplay logic in `src/sor2/game/`.
+  - *Deliverables:* Updated `src/sor2/render/sor2_rnd.{h,c}`, `src/sor2/render/sor2_draw.{h,c}`, `src/sor2/render/sor2_vdp_port.{h,c}`, updated `sor2_probe_t` telemetry in `src/sor2/saturn/sor2_sat.{h,c}`, host VDP-port/draw tests, and multi-stage pixel-comparison evidence against `md_render`.
+- **Relevant files, modules, interfaces & reference documents:** `src/sor2/render/{sor2_rnd.h,sor2_rnd.c,sor2_draw.h,sor2_draw.c,sor2_vdp_port.h,sor2_vdp_port.c}`, `src/common/sat_video.{h,c}`, `src/common/boot_handoff.h`, `src/sor2/saturn/{sor2_sat.h,sor2_sat_main.c}`, `tools/saturn/sor2_stage1_pictures.sh`, `docs/sonic_jam_master_plan.md` (§5.1, §8).
+- **Prerequisites & dependency IDs:**
+  - `M2.2c`: Full-campaign native runs are needed to capture authentic VDP register, VSRAM, CRAM, DMA, and SAT states across Stages 2–8, Duel, and Ending.
+- **Concrete implementation guidance:**
+  - Preserve atomic VBlank-in commits (`D-056`) and the bottom-row `192–223` VDP1 erase polygon (`M2.2b` review fix) so active-display writes never tear tiles, line-scroll tables, or bottom scanlines.
+  - Map Genesis 2-cell vertical column scroll (`VDP reg 11 bit 2`) onto VDP2 `NBG0`/`NBG1` vertical cell scroll table in VDP2 VRAM (`VCTAU`/`VCTAL`), double-buffered across VBlank commits alongside the line-scroll table.
+  - Implement `Original` sprite mode directly in `sor2_draw.c` while walking the Genesis SAT link chain: track per-scanline (`0..223`) sprite count (`<= 20`) and pixel count (`<= 320`) in a stack/static `224`-entry byte pair before emitting VDP1 `cmdt` entries; bypass the cap in `Smooth` mode.
+  - Keep `sor2_probe_t` `.bss` size `<= 70 KiB` (or shrink `s_load`/`s_v1` once lifetime scalar counters are recorded on every frame) so long 170,000-frame campaign runs cannot wrap out VDP1 plot-overrun or busy-frame evidence.
+- **Observable acceptance criteria:**
+  - Representative screenshot comparisons across Stages 1–8 (including elevator/column-scroll scenes, boss intros, water/foreground priority splits), Duel, Continue/Best Players, and Ending match the host Genesis renderer (`md_render`) with `0` unintended tile, priority, scroll, or bottom-row trail defects in `Smooth` mode, and reproduce Genesis scanline masking/flicker in `Original` mode.
+  - Pad-to-picture timeline remains `<= 0.5` frame above the measured Genesis `0.9962`-frame reference (`1.076` frames baseline), with lifetime `v1_overruns == 0` across full campaign runs.
+- **Validation commands & expected results:**
+  - Host draw/VDP-port unit & parity checks (`tests/parity/vdp_port_check.sh` and `pytest`) -> `PASS`, all mutants rejected.
+  - Muted Mednafen `-ss.dbg_cem full` multi-stage picture and timing runs (`V7`, `V8`) -> pixel comparison passes on sampled Stages 1–8/Duel/Ending checkpoints; lifetime `min_v1_plot_slack > 0`, `v1_overruns == 0`, `__end <= 0x060F8000`.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - Enabling VDP2 vertical cell scroll changes VDP2 VRAM cycle-pattern requirements (`CYCA0`/`CYCB0`); verify CPU VDP2 VRAM write slots (`D-111`) do not collide with VDP2 vertical-cell-scroll fetches on hardware/Mednafen (corrupted fetches manifest as vertical strip jitter).
+- **Known uncertainties & replanning conditions:** If Stage 1 frames `8992`/`13414` or analogous later-stage display-on whole-plane transitions still exceed 1 VBlank where the retail Mega Drive itself lags 3.6–6.4 frames (`D-112`), record exact display-on late-frame parity against Genesis overrun ticks for Colin's explicit `M2.3-verify` disposition rather than hiding them with a multi-frame display queue.
+- **Execution readiness & blockers:** **Blocked** on `M2.2c`.
 
 ### M2.3-audio Integrate complete effects and both audio modes
 
-**Purpose:** satisfy §4 and close sound ownership. Blocked by M2.2c and INV-003.
-Own `sor2_sat_sound.c`, proposed native sound modules, audio pack/request data,
-`sat_audio.c`, `scsp_drv68k.py` and `src/audio/ym_scsp.c`; serialize shared-driver
-changes with loader integration. Refactor retained `tools/host_ref/sor2_lifted_seed/`
-sound code into native interfaces, never link its CPU scaffolding. Keep the
-SCSP backend selected in §4.2; slave software synthesis is excluded.
-
-Deliver all nonmusic requests including FM/PSG effects, voices, priority,
-ducking, pause/fade/stop semantics and native sequencing. The launcher must be
-able to call a game-neutral audition interface without linking the entire game
-state tree; propose/measure that interface before M1.3-sound integration.
-
-Acceptance: every sound manifest entry/request has verified native ownership
-or a tested hardware replacement; source event ordering and representative
-overlaps match; all current BGM table entries exist and pass layout checks;
-§8 seams, SFX audible-event/channel checks, zero starves and full mode-reset
-handshake/bank checks pass V10. Explain the recorded left/right stop mismatch.
-Measure gameplay with real SFX cost in both modes and prove launcher footprint
-fits. A bank overflow or unrepresentable effect returns to INV-003; missing
-requests, stale slots or source state dependence block closure.
+- **Purpose & requirement served:** Replace `src/sor2/saturn/sor2_sat_sound.c`'s music-only stub (`lines 42-48`, which drops all non-`$0101..$011A` requests) with complete `Streamed` SFX/voices/fade/stop behavior and complete `Synthesized` live YM2612/PSG/DAC playback, refactor the *SoR2* 68000 sound driver (`120` `$040000+` entries) clean of `m68k_t`, validate all **26** `bgm_tables.json` `.ADP` tracks strictly without `PACK_ALLOW_FAIL`, and expose a game-neutral track/SFX audition hook for the Launcher Sound Room (`R1`, `R4`, `R6`, findings `A05`, `A10`, `A11`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Implement `INV-003`'s approved `Streamed` non-music request representation (DAC voices/drums from `SFX.PAK` + FM/PSG SFX on SCSP slots `2..31`, voice-priority arbitration matching `$FFA52D`/`$A01FF6` `D-054`, `$0000` stop, `$0001` fade-out); investigate and resolve the 580-sample (`13.2 ms`) L/R stop asymmetry noted in `known_unknowns.md` line 40; refactor `tools/host_ref/sor2_lifted_seed/sor2/sor2_snd*.c` into `src/sor2/` (`m68k_t`-free C covering all `120` `$040000`–`$0417xx` manifest entries) driving `src/audio/ym_scsp.c` and the 68EC000 timed sequencer (`scsp_seq68k`, `D-033`, `D-035`, `D-037`, `D-048`, `D-057`) in the `Synthesized` Sound RAM layout (`src/common/sat_audio_layout.h`); validate all **26** `tools/pack/bgm_tables.json` streams (`S2_00`..`S2_1A`) with `render_bgm_streams.py check` (zero `PACK_ALLOW_FAIL`); expose a clean `sat_audio` / sound-provider table so `LAUNCHER.BIN` (`M1.3-sound`) can audition *SoR2* `.ADP` streams, PCM SFX, and `Synthesized` tracks with full mode-reset handshakes (`0x5351`).
+  - *Exclusions:* Slave SH-2 software FM synthesis remains out of scope for v1 (`master plan` §4.2); never link `m68k.h` or `tools/host_ref/` into `src/sor2/` or `src/audio/`.
+  - *Deliverables:* Refactored `src/sor2/sound/sor2_snd_*.{h,c}` (proposed path) + `src/audio/ym_scsp.{h,c}`, updated `src/common/sat_audio.{h,c}` and `src/sor2/saturn/sor2_sat_sound.c`, updated `tools/pack/pack_sor2.py` (if `SFX.PAK` adds FM/PSG tables per `INV-003`), host sound-driver equivalence tests across all `120` `$040000+` entries, and Mednafen offline audio captures (`Streamed` + `Synthesized` + mode toggle).
+- **Relevant files, modules, interfaces & reference documents:** `src/sor2/saturn/sor2_sat_sound.c`, `src/common/{sat_audio.h,sat_audio.c,sat_audio_layout.h}`, `src/audio/ym_scsp.h`, `saturn/port/saturn_sound.c` (seed reference), `tools/host_ref/sor2_lifted_seed/sor2/sor2_snd*.c` (seed reference), `tools/pack/{bgm_tables.json,render_bgm_streams.py,pack_sor2.py}`, `tools/saturn/audio_gate.py`, `docs/sonic_jam_master_plan.md` (§3.2, §4.1, §4.2, §8), `INV-003` report (`research/inv-003-streamed-sfx.md`).
+- **Prerequisites & dependency IDs:**
+  - `M2.2c`: Gameplay call sites issuing every `sor2_sound_request(req)` across Stages 1–8, bosses, menus, Duel, and Ending must be lifted and wired.
+  - `INV-003`: Settles the exact `Streamed` representation, slot allocation (`2..27` PCM/FM, `28..31` PSG), and `352 KiB` (`0x08000`–`0x5FFFF`) Sound RAM fit before code or `SFX.PAK` format changes.
+- **Concrete implementation guidance:**
+  - Keep `Streamed` and `Synthesized` Sound RAM layouts strictly disjoint per `src/common/sat_audio_layout.h` and perform a full sound reset (`SNDOFF` → clear SCSP DSP/slots → reload 68EC000 program + bank → `SNDON` `0x5351` handshake) on every `Streamed` ↔ `Synthesized` switch (`master plan` §3.2, `AGENTS.md`). Keep Slave SH-2 stopped (`SSHOFF`) in both modes.
+  - Tag the native sound driver routines (`$040000`, `$040004`, `$040008`, and internal helpers) so `verify_coverage.py` accounts for all `120` Batch-15 sound-driver entries cleanly without `m68k_t`.
+  - Apply the `D-057` signed-difference wrap fix (`neg.l d3; bmi.s`) in the 68EC000 `Synthesized` timed-write queue so runs exceeding `380.4 s` (`2^31` wave samples) never stall.
+  - Ensure `sat_audio_bgm_stop()` keys off both stereo slots (`0` and `1`) atomically in the same 68EC000 command step to eliminate the 580-sample L/R stop offset.
+- **Observable acceptance criteria:**
+  - `UV_NO_SYNC=1 ./invenv.sh python -m tools.pack.render_bgm_streams check <audio_dir> --game sor2` passes across all **26** `bgm_tables.json` *SoR2* tracks with `PACK_ALLOW_FAIL` unset (`0` errors).
+  - Host sound-driver parity passes on all `120` `$040000+` manifest entries and a full request soak (`$0000`..`$02xx`) with `0` `tools/host_ref/` symbols in Saturn objects (`V2`).
+  - Muted Mednafen `-ss.dbg_cem full` audio captures (`-sound.volume 0`, `V9`) on both `-ss.cart none` and `-ss.cart extram4` verify: (a) seamless `.ADP` loop wraps/rejoins within master plan §8 RMS/step thresholds while combat SFX and voices fire concurrently (`0` FIFO starves, `0` `0x50000`–`0x5003F` corruption), (b) `Synthesized` mode plays BGM + FM/PSG/DAC SFX with `0` queue stalls past `400 s`, and (c) `Streamed` → `Synthesized` → `Streamed` completes the `0x5351` handshake, restores `SFX.PAK` CRC, and stops L/R channels within `<= 1` sample of each other.
+- **Validation commands & expected results:**
+  - `V2` binary symbol hygiene check on `SOR2.BIN` -> `0` forbidden symbols.
+  - `render_bgm_streams check` -> `26/26` *SoR2* streams valid.
+  - `tools/saturn/audio_gate.py` extended for concurrent SFX/voices + `Synthesized` soak (`V9`) -> `PASS` on `none` and `extram4`.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - If concurrent `Streamed` FM/PSG/PCM SFX translation + `.ADP` feeding pushes crowded 2P combat frames over `3,507` `FRT/128` ticks, move register-rate math into precomputed tables or 68EC000 table lookup (`D-033`, `D-036`) rather than dropping SFX silently.
+- **Known uncertainties & replanning conditions:** Hardware 68EC000 Sound RAM wait-state margin (`58.0%` CPU in Mednafen at 32 kHz, `known_unknowns.md` line 45) will be confirmed on physical hardware in `M2.3-hardware`.
+- **Execution readiness & blockers:** **Blocked** on `M2.2c` and `INV-003` (plus `Q-003` only if `INV-003` finds a `352 KiB` bank overflow).
 
 ### M2.3-region Verify and implement JP and Europe behavior
 
-**Purpose:** fulfill retail edition fidelity. Blocked by M2.2c and INV-002.
-Own edition-specific game logic/data mapping and `pack_sor2.py` regional
-extraction, with changes to shared format fields owned by the coordinator.
-`CORE_JP.PAK` is a candidate mapping, not proof that USA code/art is sufficient.
-Compare code targets, strings/fonts, title, enemy names/cigar art, data reads,
-sound and region behavior against the exact JP/EU payload and mode.
-
-Deliver only proven shared assets/code, explicit deltas for everything else,
-and source-specific manifests/routes. Acceptance: regional boot and complete
-campaign/state/picture/audio checks, normal-health and 2P interaction, zero
-missing pack/target, correct default 60 Hz and the INV-002 timing contract.
-Use V2/V3/V5/V6 adapted explicitly for that release, not USA addresses under
-a different filename. If code relocation invalidates the current address map,
-stop and enumerate it; do not silently translate through nearest anchors.
-JP/EU-only local builds are completed with REL-001-build.
+- **Purpose & requirement served:** Replace the hardcoded `SOR2_SAT_VERSION = 0xA0` export stub (`src/sor2/saturn/sor2_sat_io.c:13`) and unverified `CORE_JP.PAK` address map with verified native *Bare Knuckle II* (`JP`) and *Streets of Rage 2* (`EU`, if enabled by `Q-001`) behavior, including JP Kanji/intro routines, title/copyright art, and standalone non-USA ROM builds (`R1`, `R6`, `R8`, findings `A05`, `A08`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Lift the JP-only routines currently behind `@export-console` / `sor2_outside_slice` — specifically the Kanji/text writer `$0242BE` and JP intro/title helpers (`$023948`, `$024282`, and any JP/EU-specific entry differences identified by `callgraph.py` on `bare-knuckle-ii-jp-eu.md`); drive `$A10001` reads in `sor2_sat_io.c` from `boot_handoff_t.edition_id` (`0x00` / bit 7 clear for `JP` *Bare Knuckle II*; `0xA0` / `0xE0` export byte per `INV-002` and `Q-001`); verify and fix `tools/pack/pack_sor2.py`'s `CORE_JP.PAK`, LZ stream table, and title/name art extraction so building with **only** `bare-knuckle-ii-jp-eu.md` present in `local/inputs/` succeeds cleanly without `streets-of-rage-2-usa.md`; run host whole-game native equivalence against `run_mdrt` + Genesis Plus GX on `bare-knuckle-ii-jp-eu.md` in JP (and EU, if `Q-001` selects separate EU) console-region mode.
+  - *Exclusions:* Do not ship separate `SOR2_JP.BIN` / `SOR2_US.BIN` binaries unless `CORE_JP.PAK` + edition branching is proven infeasible (one `SOR2.BIN` switching via `boot_handoff_t` + `CORE_US.PAK`/`CORE_JP.PAK` is the master plan §2.2 architecture).
+  - *Deliverables:* Lifted JP/region C routines in `src/sor2/game/`, dynamic `$A10001` region byte in `src/sor2/saturn/sor2_sat_io.c`, verified `CORE_JP.PAK` + JP-only build support in `tools/pack/pack_sor2.py`, parity specs without `@export-console` exemptions, and host + Mednafen JP/EU verification records.
+- **Relevant files, modules, interfaces & reference documents:** `src/sor2/saturn/sor2_sat_io.c`, `src/common/boot_handoff.h`, `src/sor2/game/{sor2_intro_text.c,sor2_intro_screens.c,sor2_menu_select_screen.c,sor2_player_select.c}`, `tools/pack/{pack_sor2.py,rom_catalog.py}`, `tests/parity/sor2/*.c` (specs currently tagged `@export-console`), `INV-002` report (`research/inv-002-editions-timing-bup.md`).
+- **Prerequisites & dependency IDs:**
+  - `M2.2c`: Base USA gameplay routines and host whole-game runner must be complete before layering JP/EU code-shift and region-branch equivalence.
+  - `INV-002` (and Colin's `Q-001` decision): Determines the exact `edition_id` set (`SOR2_US` + `SOR2_JP`, or + `SOR2_EU`) and `$A10001` version bytes.
+- **Concrete implementation guidance:**
+  - Remember `known_unknowns.md` line 38: `bare-knuckle-ii-jp-eu.md` (`SHA-256 edeb8a10...`) differs from `streets-of-rage-2-usa.md` in `327,614` bytes across `436` runs due to small code/data shifts (e.g., Mr. X cigar/title screen differences, Kanji intro, character names *Skate* vs. *Sammy*). Never assume USA ROM offsets inside `CORE_JP.PAK` without verifying every `sor2_data(addr)` lookup or translating edition table offsets cleanly.
+  - Test `pack_sor2.py` in an isolated input directory containing *only* `bare-knuckle-ii-jp-eu.md` so no silent fallback to `streets-of-rage-2-usa.md` survives (`R8`).
+- **Observable acceptance criteria:**
+  - `pack_sor2.py` succeeds with USA-only, JP/EU-only, and both ROMs present; `CORE_JP.PAK` fits within `352 KiB` (`g_core_pak`).
+  - Host native equivalence (`sor2_native_run.sh` extended with `--region jp` / `--rom bare-knuckle-ii-jp-eu.md`) passes boot → *Bare Knuckle II* title → Kanji intro → character select (*Sammy*) → Stage 1–8 checkpoints with `0` work-RAM or VDP diffs against the reference running the JP/EU cartridge.
+  - All `@export-console` tags in `tests/parity/sor2/*.c` are retired (both domestic and export `$A10001` paths pass parity and reject mutants).
+  - Mednafen Saturn screenshot comparison confirms *Bare Knuckle II* title logo, Kanji story text, and *Sammy* HUD/select names match `md_render`.
+- **Validation commands & expected results:**
+  - Isolated JP-only pack test + `pytest` (`V1`).
+  - Host JP/EU `sor2_native_run.sh` + parity specs (`V4`, `V5`) -> `0` diffs, all mutants rejected.
+  - Muted Mednafen `-ss.dbg_cem full` JP (and EU per `Q-001`) boot/title/intro/Stage-1 visual check (`V8`) -> `0` pixel/RAM mismatches.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - If `CORE_JP.PAK` data offsets shifted relative to USA literal `0xXXXXXX` constants in lifted C functions, route edition-shifted data addresses through a compact `sor2_rom_sym` / edition offset table generated by `pack_sor2.py` rather than duplicating 260 C files.
+- **Known uncertainties & replanning conditions:** If `bare-knuckle-ii-jp-eu.md` triggers distinct VBlank DMA sizes on JP Kanji/title screens that interact with `D-110`, record and verify under `INV-004`'s data predicate without counting cycles.
+- **Execution readiness & blockers:** **Blocked** on `M2.2c`, `INV-002`, and Colin's decision on `Q-001`.
 
 ### M2.3-user Bind controls and persistent player progress
 
-**Purpose:** make launch options and return/save behavior real. Blocked by
-M2.2c and INV-002. Own proposed SoR2 save/options adapter and `sat_pad` changes;
-integrator owns scheduler/handoff/BUP API edits. Map high scores and highest
-stage by edition/character to `sat_save_t`; implement unlocked start-stage,
-per-port remap/Classic/QoL, enhanced pause return and held L+R+Start. Respect
-master §6.2's existing hold duration and the chosen 50 Hz semantics.
-
-Acceptance: two independent pads, back attack without unintended jumps,
-mapped buttons preserved across cold boot; all launch choices affect gameplay;
-locked stages remain locked and real progress unlocks them. High scores round
-trip at game over and return. Missing/full/foreign/corrupt/future-version save
-and failed write are handled visibly without destroying another game's data.
-If the ABI changes, v1 migration is tested and unknown future data is not
-silently overwritten. Failed launcher CRC after save never resumes the game.
-Use V1's pad tests, V10 fault/switch procedures and V11 power cycle. UI schema
-changes return to INV-002; do not invent a new save key locally.
+- **Purpose & requirement served:** Connect `LAUNCHER.BIN` → `SOR2.BIN` `boot_handoff_t` options, 6-button QoL shortcuts, per-port remapping, enhanced Pause (`Resume`, `Controls`, `Return to Collection Shelf`), `L+R+Start` hold return, and persistent Saturn Backup RAM (`SOR_COLL_01`) high scores and highest-unlocked-stage progression (`R5`, `R7`, findings `A05`, `A08`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Consume every `boot_handoff_t` field in `src/sor2/saturn/sor2_sat_main.c` and `sor2_sat_io.c` (`edition_id`, `start_stage`, `audio_mode`, `display_mode`, `ctrl_profile[2]`, `pad_map[2]`, `hz_mode` per `Q-002`); implement 6-button QoL (`B=Jump`, `C=Attack`, `A=Special`, `X=Dedicated Back-Attack` simultaneous `B+C` pulse without altering `Classic` 3-button mode or breaking parity when unpressed); implement in-game Pause overlay / option (`Resume`, `Controls`, `Return to Collection Shelf`) plus `30`-frame `L+R+Start` hold return via `sat_exec_return_to_launcher()`; synchronize *SoR2*'s internal Top-10 Best Players table and per-(edition, character) cleared stage progress with `sat_bup.c` (`SOR_COLL_01`, upgrading `sat_save_t` from v1 to v2 non-destructively if `INV-002`/`Q-001` adds an 8th edition slot while keeping size `<= 1,024 B` / `19` BUP blocks).
+  - *Exclusions:* Do not touch foreign Saturn Backup RAM saves (`R7`), and never resume a game frame once `sat_exec` begins staging `LAUNCHER.BIN` (`master plan` §3.1).
+  - *Deliverables:* Updated `src/common/{boot_handoff.h,sat_bup.h,sat_bup.c,sat_pad.h,sat_pad.c}`, `src/sor2/saturn/{sor2_sat_main.c,sor2_sat_io.c}`, `sat_bup` v1→v2 migration unit tests (if schema bumps), and Mednafen `exec_gate.py` round-trip verification.
+- **Relevant files, modules, interfaces & reference documents:** `src/common/{boot_handoff.h,sat_bup.h,sat_bup.c,sat_pad.h,sat_pad.c,sat_exec.h,sat_exec.c}`, `src/sor2/saturn/{sor2_sat_main.c,sor2_sat_io.c}`, `src/sor2/game/sor2_best_players.c` (or score-table owner), `tools/saturn/exec_gate.py`, `docs/sonic_jam_master_plan.md` (§3.1, §6.1–§6.3).
+- **Prerequisites & dependency IDs:**
+  - `M2.2c`: Full stage-clear, Best Players score-entry (`$006264`), and pause/game-loop hooks must exist in native C.
+  - `INV-002` (and Colin's `Q-001`/`Q-002` decisions): Freezes `boot_handoff_t`, `sat_save_t` edition keys, and `50 Hz` option behavior before shared ABI edits.
+- **Concrete implementation guidance:**
+  - Keep `sat_bup_init()` strictly before `sat_video_init()` / `dbgio_dev_font_load()` (`M0.2` BIOS `BUP_Init` decompressor invariant, `src/common/sat_bup.h`).
+  - When `start_stage > 1` is passed in `boot_handoff_t` (unlocked via `highest_stage[edition][character]` in `SOR_COLL_01`), initialize *SoR2*'s stage/area variables cleanly after character selection so 1P and 2P launches enter the selected stage with valid lives, score `0`, and resident stage/player packs.
+  - Before calling `sat_exec_switch_to_launcher()`, flush any dirty high-score or stage-unlock update to `SOR_COLL_01` first so a subsequent CD staging CRC retry (`M0.2` design-review clause) preserves the player's progress.
+- **Observable acceptance criteria:**
+  - `X` triggers *SoR2*'s back-attack (`B+C`) reliably in `6-Button QoL` profile for both Port 1 and Port 2, is inert in `Classic 3-Button` profile, and custom button remaps persist in `SOR_COLL_01` across reboot.
+  - Clearing Stage `N` updates `highest_stage` in `SOR_COLL_01`; earning a Top-10 score persists across cold reboot and populates the Best Players table on next boot without altering foreign BUP records or failing ungracefully on a nearly full BUP image.
+  - Both the Pause menu `Return to Collection Shelf` action and a `30`-frame `L+R+Start` hold return cleanly to `LAUNCHER.BIN` (`0` post-staging game frames executed on CRC-fault injection).
+- **Validation commands & expected results:**
+  - `UV_NO_SYNC=1 ./invenv.sh pytest -q` -> passes BUP layout/CRC/migration and pad-remap tests (`V1`).
+  - Muted Mednafen `-ss.dbg_cem full` switch/save/control flow via `tools/saturn/exec_gate.py` (`V7`, `V8`) on `none` and `extram4` -> `PASS` (including foreign-save byte-identity, full-BUP warning, and CRC-fault retry clauses).
+- **Failure cases, compatibility concerns & recovery needs:**
+  - If an existing v1 `SOR_COLL_01` save is present on Backup RAM and `sat_save_t` bumped to v2, migrate v1 scores/settings in-memory and validate CRC before writing; never wipe a player's v1 save silently unless its CRC-32 is genuinely corrupt.
+- **Known uncertainties & replanning conditions:** Exact `50 Hz` implementation scope depends on Colin's `Q-002` answer (`off` vs. `60 Hz`-display-with-50-Hz-pacing vs. PAL `TVMD`).
+- **Execution readiness & blockers:** **Blocked** on `M2.2c`, `INV-002`, and Colin's `Q-001` / `Q-002` decisions.
 
 ### M2.3-verify Integrate and accept the full SoR2 candidate
 
-**Purpose:** establish the combined user outcome after all five M2.3 workstreams.
-Blocked until load/video/audio/region/user cards pass. One integrator owns
-`saturn/disc/Makefile`, `build_collection.sh`, scheduler wiring, shared headers,
-gate tools and final evidence. Resolve API/ownership changes before measuring;
-rerun regressions on the merged candidate, not a collection of branch reports.
-
-Acceptance: full coverage dispositions including sound and regions; strict
-complete-asset build; stock and 4 MiB, each edition, both audio modes, Smooth
-and Original, 1P/2P campaign/heavy scenes/normal-health death/continue/endings,
-mid-stage join, section loads, scores/unlocks and clean shelf return/relaunch.
-Use V1/V3/V5/V6/V8/V10. Frame/plot/latency/audio/heap/stack/region guards pass
-together. Include total elapsed frames and any log overflows: a last-2,048-frame
-ring or first-64-heavy-event list cannot silently certify an entire campaign.
-The two historical Stage 1 exceptions are not blanket later-stage allowances.
-Produce a clean Satiator candidate plus checklist/hashes for M2.3-hardware.
+- **Purpose & requirement served:** Merge and verify all five `M2.3` subsystems (`load`, `video`, `audio`, `region`, `user`) into the shipping `SOR2.BIN` default build target (no `SOR2_SLICE=1` opt-in), prove `100.0%` whole-title *SoR2* coverage (all `2,232` USA routines + JP/EU paths, `0` gameplay/sound `sor2_outside_slice`), and certify 60.0 fps performance, zero added latency, memory footprint, and Dual-Mode Audio on stock 2 MiB and 4 MiB-cart Mednafen before physical hardware testing (`R1`–`R8`, findings `A05`, `A09`, `A10`, `A16`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Make `saturn/disc/Makefile` build the native full-game `SOR2.BIN` by default when `TARGET=sor2` (retiring the `src/sor2_stub/main.c` fallback for shipping collection builds while keeping `SOR2_END_MARK` / scripted-pad diagnostics gated strictly behind opt-in test flags); run combined static + dynamic coverage verification (`2,232/2,232` USA routines + JP/EU deltas accounted for); execute full-campaign 1P & 2P co-op, mid-stage P2 join, Stage 8 `OBJ` load, Duel, Game Over/Continue, Ending→Menu reload, `Streamed` & `Synthesized` audio (with full SFX/voices), `Smooth` & `Original` display, and `LAUNCHER.BIN` ↔ `SOR2.BIN` switch/save runs in Mednafen 1.32.1 (`-ss.dbg_cem full`) on both `-ss.cart none` and `-ss.cart extram4`; stage a clean Satiator `MODE1/2352` `BIN/CUE` candidate (without `SOR2_END_MARK`, `SOR2_HOLD_LIFE`, or scripted pads) for `M2.3-hardware`.
+  - *Exclusions:* Does not close physical Saturn console sign-off (`M2.3-hardware`).
+  - *Deliverables:* Integrated default `SOR2.BIN` build in `saturn/disc/{Makefile,build_collection.sh}`, reproducible verification runner `tools/saturn/sor2_m23_gate.py` (proposed), permanent verification report `research/m2.3-sor2-verification.md` + `.json` (proposed), and staged hardware candidate under `build/hardware-m23-sor2/` (untracked, SHA-256 recorded).
+- **Relevant files, modules, interfaces & reference documents:** `saturn/disc/{Makefile,build_collection.sh,footprint.x}`, `src/sor2/**`, `src/common/**`, `tools/decomp/verify_coverage.py`, `tools/saturn/{exec_gate.py,audio_gate.py}`, `docs/sonic_jam_master_plan.md` (§8 `M2.3` gate), `docs/hardware_acceptance.md`.
+- **Prerequisites & dependency IDs:**
+  - `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, `M2.3-user`: Every *SoR2* runtime subsystem must pass its component verification before merged whole-title acceptance.
+- **Concrete implementation guidance:**
+  - Verify `V2` symbol hygiene on the final `SOR2.BIN` ELF (`0` references to `m68k_*`, `md_vdp*`, `md_bus*`, `md_dac*`, `aot_*`, `sor2_outside_slice` on any reachable code/sound path).
+  - Check `__end <= 0x060F8000` (`footprint.x`), `SOR2.BIN <= 345.6 KiB` loaded footprint, and `sat_heap_high_water() <= 32,768 B` across full campaign + mode switches.
+  - Measure lifetime `sor2_probe_t` telemetry across all 8 stages with **live SFX/voices active** (closing the `M2.2b` music-only caveat): verify `starves == 0`, `v1_overruns == 0`, pad-to-picture latency `<= 0.5` frame over Genesis (`~1.08` frames), and `0` unapproved display-on late commits across crowded 2P combat in Stages 1–8 in both `Streamed` and `Synthesized` modes on `-ss.cart none` and `-ss.cart extram4`.
+  - Delete temporary `.mov`/`.wav` captures and `build/<tmp>` folders after recording exact digests and figures in `research/m2.3-sor2-verification.{md,json}` (`AGENTS.md` workspace-size rule).
+- **Observable acceptance criteria:**
+  - `verify_coverage.py` passes `100.0%` across all `2,232` USA entries (`2,112` game + `120` sound) and JP/EU regional entries with `0` stubs/unported reachable routines.
+  - `build_collection.sh` produces a clean multi-BIN collection image with all `26` *SoR2* `.ADP` streams and all `36+` *SoR2* `.PAK` files (`PACK_ALLOW_FAIL` unset).
+  - Full `M2.3` gate passes on Mednafen 1.32.1 `-ss.dbg_cem full` (`-ss.cart none` and `-ss.cart extram4`) across both audio modes, both display modes, 1P/2P/mid-stage join/Duel/Stage 8 loads, US & JP(/EU) editions, and `LAUNCHER.BIN` ↔ `SOR2.BIN` BUP round-trips.
+  - Clean interactive Satiator `MODE1/2352` `BIN/CUE` is staged and hash-recorded for Colin's console run.
+- **Validation commands & expected results:**
+  - `V1` (`pytest`), `V2` (ELF hygiene), `V3` (`100.0%` full-title coverage), `V5` (host whole-game US + JP/EU equivalence), `V6` (`build_collection.sh` strict), `V7`/`V8`/`V9`/`V10` (Mednafen timing, visual, audio, BUP, switch gates) -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - If adding live SFX/voices or `Synthesized` FM translation pushes any crowded 2P stage fight above `100%` frame budget (`3,507` `FRT/128` ticks) on stock 2 MiB RAM, profile with `heavy.csv` and de-cold (`-O2`) the specific hot Stage 2–8 routine or batch SCSP Sound RAM stores (`D-036`) while keeping `__end <= 0x060F8000`.
+- **Known uncertainties & replanning conditions:** Physical Saturn console behavior (68EC000 wait states, Satiator CD streaming + `.PAK` seek coexistence, VDP1/VDP2 real-CRT/scaler output, BIOS BUP) remains unverified until `M2.3-hardware`.
+- **Execution readiness & blockers:** **Blocked** on `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, and `M2.3-user`.
 
 ### M2.3-hardware Obtain native SoR2 console acceptance
 
-**Purpose:** Console Sign-Off #1. Blocked by M2.3-verify; then agent may mark
-Ready for sign-off only. Colin runs V11, including input-to-visible response,
-bottom-row erase, audio decode/loop/load contention, full campaign and
-save/return on stock and 4 MiB. Record the actual loading medium; a Satiator
-result does not assert a physical CD drive result. Failure returns to the
-owning implementation task and invalidates only the affected candidate;
-hardware sign-off is tied to hashes. M2.3 rolls up this result.
+- **Purpose & requirement served:** Certify **Physical Saturn Satiator Sign-Off #1** on Colin's retail Sega Saturn hardware (both stock 2 MiB RAM and 4 MiB Extended RAM cart) for the complete native `SOR2.BIN` candidate (`R2`, `R3`, `R4`, `R7`, `R10`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Agent prepares a concise hardware test checklist and Satiator card staging bundle from `M2.3-verify`'s exact SHA-256 `MODE1/2352` `BIN/CUE` following `docs/hardware_acceptance.md`, sets task status to `Ready for sign-off`, and records Colin's physical console observations (or diagnoses any hardware-only regression one hypothesis at a time if reported).
+  - *Exclusions:* Agents **never** mark `M2.3-hardware` or parent `M2.3` `Done` without Colin's explicit physical Saturn test report (`TASKS.md` line 63, `V11`).
+  - *Deliverables:* Staged `build/hardware-m23-sor2/` Satiator image + run sheet, and (after Colin's playtest) recorded hardware evidence in `research/m2.3-hardware-signoff.md` (proposed) + `TASKS.md`.
+- **Relevant files, modules, interfaces & reference documents:** `docs/hardware_acceptance.md`, `research/m2.3-sor2-verification.md`, `TASKS.md`, `research_log.md`.
+- **Prerequisites & dependency IDs:**
+  - `M2.3-verify`: Emulator, host parity, coverage, audio, and memory gates must pass 100% before requesting console time.
+- **Concrete implementation guidance:**
+  - Checklist for Colin's run (`V11`): (1) stock 2 MiB cold boot → `LAUNCHER.BIN` → `SOR2.BIN` (`USA` and `JP`), (2) 2-player 6-button pad input + `X` back-attack + mid-stage P2 join during `.ADP` streaming, (3) `Streamed` loop wrap seamlessness + concurrent voices/SFX + `Synthesized` mode toggle (`0` hangs/glitches), (4) `Smooth` vs. `Original` sprites and bottom lines `192–223` cleanliness, (5) Stage 8 section load on Satiator, (6) `L+R+Start` / Pause return + `SOR_COLL_01` Backup RAM score/stage persistence across power cycle without touching other saves, (7) repeat boot/stage transition check with 4 MiB Extended RAM cart inserted.
+- **Observable acceptance criteria:**
+  - Agent deliverable: `MODE1/2352` `BIN/CUE` + SHA-256 + checklist staged; status set to `Ready for sign-off`.
+  - Final closure (Colin only): Colin confirms all 7 physical console checks pass on stock 2 MiB + Satiator and 4 MiB RAM cart.
+- **Validation commands & expected results:** `V11` hardware staging checksum check (`shasum -a 256`) matching `M2.3-verify`'s build record.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - Common emulator-vs-hardware divergence traps already discovered in this repo: unsaved `MACH`/`MACL` in a new SCU ISR (`D-038`), single-try `SNDON` timeout (`D-038`), `BUP_Init` called after `dbgio_dev_font_load()` (`M0.2`), 32-bit unaligned SH-2 loads (`D-040`), or 68EC000 Sound RAM wait states exceeding Mednafen's 1.4× factor (`known_unknowns.md` line 45). Any hardware fault returns `M2.3-verify` to active debugging with a targeted reproduction test.
+- **Known uncertainties & replanning conditions:** Satiator menu -> collection boot handoff and real CD-block sector timing under concurrent `.ADP` + `.PAK` seeks are tested on hardware for the first time in native *SoR2* mode here.
+- **Execution readiness & blockers:** **Blocked** on `M2.3-verify` (and requires physical console sign-off by Colin to move from `Ready for sign-off` to `Done`).
+
+---
 
 ## Launcher task contracts
 
 ### M1.1 Pack clean room launcher art and local overrides
 
-**Purpose:** supply the shelf/gallery without requiring scanned media. Ready:
-M0.3 provides the platform and M2.2b satisfies the approved native-slice entry
-gate. Own `assets/launcher/` and proposed `tools/pack/pack_gallery.py` with
-synthetic fixtures. Create clean-room covers/font/icons, edition→game→default
-override resolution and bounded tiled RGB1555 pages. Use §7 transparency rules;
-store local copyrighted overrides only under `local/art/` and generated packs
-under build. No shelf code or new edition-ID allocation in this task.
-
-Agree gallery indexing, dimensions, tile/page bounds and metadata consumption
-with the future UI owner before coding. Acceptance: empty art directories still
-produce usable defaults; valid edition/game overrides win in the specified
-order; malformed/oversize input gives a clear build error; pixel conversion,
-alpha/dark outlines and indexing have synthetic checks. Decode the generated
-pack in a small preview or diagnostic to verify orientation and readability at
-320×224. Record worst-case resident/VRAM sizes. V1 plus a proposed packer CLI
-and fixture test are deliverables, not existing commands. If pages do not fit,
-use bounded tiling/loading within §3.2 rather than a larger baseline.
+- **Purpose & requirement served:** Commit clean-room default 3D clamshell box textures, shelf UI chrome, and bitmap font under `assets/launcher/`, implement `tools/pack/pack_gallery.py` for default + optional untracked `local/art/{covers,gallery}/` RGB1555 `.PAK` packing, and wire `/GALLERY/*.PAK` into `MANIFEST.BIN` (`R5`, `R8`, `R9`, finding `A12`).
+- **Current status:** `Ready`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Author tracked clean-room default cover/spine/back textures (for *SoR1*/*BK*, *SoR2*/*BK II*, *SoR3*/*BK III*), UI chrome icons, and legible 320×224 UI font under `assets/launcher/` (zero copyrighted retail cover scans or Sega logos in git, `R9`); implement `tools/pack/pack_gallery.py` converting default assets plus optional untracked `local/art/covers/` and `local/art/gallery/` PNG/JPEG overrides into tiled RGB1555 `.PAK` files (`GALLERY/*.PAK`) sized for stock 2 MiB Saturn VDP1/VDP2/High-WRAM viewing without clobbering the `0x00250000` Low WRAM staging region (`master plan` §3.1); add `"GALLERY"` to `PACK_DIRS` in `tools/disc/manifest.py:21` (`A12`) and hook `pack_gallery.py` into `saturn/disc/build_collection.sh`; add synthetic unit tests covering both clean-room-only and local-override builds.
+  - *Exclusions:* Do not edit `src/sor2/**`, `src/common/boot_handoff.h`, or `src/common/sat_bup.h`; do not build the interactive 3D shelf (`M1.2`) or gallery viewer UI (`M1.3-gallery`) in this task.
+  - *Deliverables:* Tracked `assets/launcher/**` + provenance note in `docs/references.md` / `assets/launcher/README.md` (proposed), `tools/pack/pack_gallery.py`, updated `tools/disc/manifest.py` and `saturn/disc/build_collection.sh`, and `tests/unit/test_pack_gallery.py` (proposed).
+- **Relevant files, modules, interfaces & reference documents:** `assets/launcher/` (proposed), `tools/pack/pack_gallery.py` (proposed), `tools/disc/manifest.py`, `src/common/sat_manifest.h`, `saturn/disc/build_collection.sh`, `docs/sonic_jam_master_plan.md` (§2.2, §3.1, §6.1, §7.2), `AGENTS.md` (asset hygiene rule).
+- **Prerequisites & dependency IDs:**
+  - `M0.3`: `MANIFEST.BIN` format (`SJMX`), CRC-32 packer, and `rom_catalog.py` exist (`Done`).
+  - `M2.2b`: Per `TASKS.md` line 61 execution order, `M1` is unlocked now that the `M2.2b` Stage 1 slice gate is `Done`.
+- **Concrete implementation guidance:**
+  - Format multi-page manual/art scans into fixed RGB1555 tile chunks (e.g., `64×64` or `128×128` tiles with a compact page/tile index header) so `M1.3-gallery` can stream/pan pages within `LAUNCHER.BIN`'s High WRAM + VDP1/VDP2 VRAM budget without touching `0x00250000`–`0x002FEFFF` or requiring the 4 MiB RAM cart.
+  - Check `MANIFEST.BIN` byte size in `tools/disc/manifest.py`: ensure adding `GALLERY/*.PAK` entries keeps `MANIFEST.BIN` comfortably below `SAT_MANIFEST_MAX` (`8,192 B` in `src/common/sat_manifest.h:12`, currently `~6.3 KiB` capacity across `128` file records; keep default + override pack count compact by bundling multi-page manuals per title into `GALLERY/GAL_SOR1.PAK`, `GAL_SOR2.PAK`, `GAL_SOR3.PAK`, `COVERS.PAK`).
+  - Verify `.gitignore` excludes `local/art/` and `build/` outputs so no user scan can be staged accidentally.
+- **Observable acceptance criteria:**
+  - Clean build with **no** `local/art/` directory succeeds and packs clean-room default `COVERS.PAK` / gallery metadata into `/GALLERY/` and `MANIFEST.BIN` (`<= 8,192 B`).
+  - Build with synthetic `local/art/covers/` and `local/art/gallery/` fixtures overrides cover textures and packs multi-page tiled RGB1555 gallery `.PAK`s deterministically (identical inputs -> byte-identical `.PAK` SHA-256).
+  - `git status` shows only clean-room tracked `assets/launcher/` files and tooling/tests (zero copyrighted scans).
+- **Validation commands & expected results:**
+  - `UV_NO_SYNC=1 ./invenv.sh pytest -q` -> passes new `test_pack_gallery.py` and existing manifest/common unit tests (`V1`).
+  - `saturn/disc/build_collection.sh` -> builds ISO containing `/GALLERY/*.PAK` indexed with valid CRC-32s in `MANIFEST.BIN`.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - Reject corrupt, oversized, or unsupported image files in `local/art/` with a clear diagnostic naming the offending path, or fall back cleanly when `local/art/` is absent.
+- **Known uncertainties & replanning conditions:** If `M1.3-sound` later embeds track title/composer metadata inside `MANIFEST.BIN` and pushes total size past `8,192 B`, store Sound Room/Gallery strings in a dedicated `/GALLERY/META.PAK` rather than inflating Low WRAM `MANIFEST.BIN` (`A12`).
+- **Execution readiness & blockers:** **Ready** (all prerequisites `Done`; zero file overlap with `src/sor2/`).
 
 ### M1.2 Implement shelf and launch options
 
-**Purpose:** navigable collection entry with meaningful choices. Blocked by
-M1.1's asset contract and INV-002's edition/save/timing contract. Own
-`src/launcher/main.c` and proposed `ui_shelf.c`; shared manifest/BUP/handoff
-patches are integrated by the coordinator. Implement shelf interpolation,
-edition art swaps, availability, option card, remapper, scores and unlocked
-stage selection. Consume the manifest extension rather than the stub's fixed
-USA list. A present cartridge is not enough to advertise an unimplemented
-game; development builds must identify unavailable capabilities honestly.
-
-Acceptance: both pads navigate; correct choices survive launch/return/reboot;
-unavailable editions cannot launch; bad/missing manifest and BIN show a usable
-error, failed CRC leaves the shelf intact. Stage unlock and game-specific
-options are exercised end to end when M2.3-user arrives (final confirmation
-in REL-001-verify). V8/V10 verify measured 60 Hz presentation and the existing
-M1 <=1,500 FRT/128 ticks work budget, including animation/input/art changes;
-record heap/VRAM/stack peaks. Excludes jukebox/gallery implementation. Pending
-product decisions keep the corresponding card behavior blocked.
+- **Purpose & requirement served:** Replace the `src/launcher/main.c` text-stub executive test harness with the 60.0 fps *Sonic Jam* 3D clamshell box carousel and per-title Launch Card UI (`Edition`, `Stage Select`, `Audio: Streamed/Synthesized`, `Display: Smooth/Original`, `Controls: 6-Btn QoL/Classic/Custom Remap`, `Top-10 High Scores`), driven dynamically by `MANIFEST.BIN` and persisted in `SOR_COLL_01` (`R2`, `R3`, `R5`, `R7`, `R8`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Implement `src/launcher/ui_shelf.{h,c}` (proposed) and refactor `src/launcher/main.c` (preserving `EXEC_GATE_FLOW` / `M0` automated regression modes or isolating them cleanly so `tools/saturn/exec_gate.py` continues to pass); render standing 3D-textured VDP1 distorted-sprite clamshell boxes over a VDP2 background floor/backdrop using `COVERS.PAK` from `M1.1`, swapping cover art live when toggling `USA` / `JP` / `EU` editions; populate available games and editions truthfully from `MANIFEST.BIN` (`SJMX` `editions_mask`, disabling or hiding unbuilt editions when a subset of ROMs was supplied, `R8`); read/write `SOR_COLL_01` via `sat_bup` to display Top-10 High Scores, cap Stage Select to `1..highest_stage[edition][character]`, and persist last-used launch preferences and 2-port custom pad remaps; populate `boot_handoff_t` (`0x002FEF00`) and launch `SOR1/2/3.BIN` via `sat_exec` (staying on the shelf with an error banner if pre-jump staging CRC fails, `M0.2`).
+  - *Exclusions:* Sound Room playback (`M1.3-sound`) and pan/zoom Gallery viewer (`M1.3-gallery`) are separate child tasks wired as menu entries from the shelf/title card.
+  - *Deliverables:* `src/launcher/ui_shelf.{h,c}`, updated `src/launcher/main.c`, `saturn/disc/Makefile` launcher object rules, and Mednafen 60 fps + switch/BUP gate verification.
+- **Relevant files, modules, interfaces & reference documents:** `src/launcher/main.c`, `src/launcher/README.md`, `src/common/{boot_handoff.h,sat_bup.h,sat_manifest.h,sat_video.h,sat_pad.h,sat_exec.h}`, `tools/saturn/exec_gate.py`, `docs/sonic_jam_master_plan.md` (§3.1, §6.1–§6.3), `INV-002` report (`research/inv-002-editions-timing-bup.md`).
+- **Prerequisites & dependency IDs:**
+  - `M1.1`: Supplies `COVERS.PAK`, UI font/chrome assets, and `/GALLERY/` manifest entries.
+  - `INV-002` (and Colin's `Q-001` / `Q-002` decisions): Freezes `edition_id` enum, `boot_handoff_t` option bits (`hz_mode`), and `sat_save_t` score/unlock indexing before building the Launch Card UI.
+- **Concrete implementation guidance:**
+  - Keep `sat_bup_init()` as the first initialization step after `sat_hw_init()` before any VDP2/font DMA (`M0.2` invariant).
+  - Target `<= 1,500` `FRT/128` ticks/frame (`< 43%` of the `3,507`-tick 320px frame budget, `TASKS.md` `M1.3` gate) during 3D box rotation and edition transitions on stock 2 MiB Mednafen `-ss.dbg_cem full`, using fixed-point 16.16 trig tables and VDP1 `cmdt` quads without heap churn (`sat_heap_high_water() <= 32,768 B`).
+  - Accept navigation input cleanly from Port 1 and Port 2 6-button pads, and provide an interactive per-port button-remap capture modal on the Launch Card.
+- **Observable acceptance criteria:**
+  - Shelf boots to 60.0 fps (`<= 1,500` `FRT/128` ticks/frame, `0` dropped frames) on stock 2 MiB (`-ss.cart none`) and 4 MiB (`-ss.cart extram4`) Mednafen `-ss.dbg_cem full`.
+  - Building with a 1-game or 3-ROM subset enables only present titles/editions on the Launch Card (`0` broken launches to missing `.BIN`/`.PAK` files).
+  - Launch Card options populate `boot_handoff_t` accurately, persist in `SOR_COLL_01` across reboot, respect foreign BUP saves and full-BUP warning rules, and pass `M0.2`/`M0.3` `exec_gate.py` switch + injected-CRC-failure recovery checks.
+- **Validation commands & expected results:**
+  - `UV_NO_SYNC=1 ./invenv.sh pytest -q` (`V1`), `V2` ELF symbol hygiene on `LAUNCHER.BIN`.
+  - Muted Mednafen `-ss.dbg_cem full` shelf timing, partial-catalog, BUP, and `exec_gate.py` switch runs (`V7`, `V10`) on `none` and `extram4` -> all `PASS`, `__end <= 0x060F8000`, `<= 1,500` `FRT/128` ticks/frame.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - Never overwrite `0x00250000`–`0x002FEFFF` with persistent launcher buffers that cannot be discarded when `sat_exec` stages the target game binary, or if used temporarily, stop reading them before calling `sat_exec` (`master plan` §3.1).
+- **Known uncertainties & replanning conditions:** None once `INV-002` (`Q-001`, `Q-002`) settles the Launch Card option set.
+- **Execution readiness & blockers:** **Blocked** on `M1.1`, `INV-002`, and Colin's `Q-001` / `Q-002` decisions.
 
 ### M1.3-gallery Implement the gallery experience
 
-**Purpose:** make supplied scans and built-in fallback usable. Blocked by M1.2
-for navigation and M1.1 transitively for packs. Own proposed `ui_gallery.c`
-and gallery-specific tests; shelf navigation changes go to the UI owner.
-Implement indexed page load, pan, zoom, page turn and return with bounded
-memory. Excludes audio/backend changes and fetching copyrighted images.
-
-Acceptance: no-art fallback, one/multiple pages, maximum supported page,
-first/last-page boundaries, corrupt/missing optional file, repeated zoom/pan
-and return all work without leaks or clobbering the executable staging region.
-Pictures at 320×224 and V10 frame/heap/VRAM checks meet M1's gate. A large
-scan is paged or rejected predictably; it cannot crash a stock console.
+- **Purpose & requirement served:** Implement the Museum / Box & Manual Viewer (`src/launcher/ui_gallery.c`) inside `LAUNCHER.BIN` with smooth 60.0 fps pan/zoom inspection of cover textures and multi-page manual scans plus a clean no-art fallback when `local/art/gallery/` overrides are absent (`R2`, `R3`, `R5`, `R8`, `R9`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Implement `src/launcher/ui_gallery.{h,c}` (proposed) wired from `ui_shelf.c`; stream tiled RGB1555 pages from `/GALLERY/*.PAK` (`M1.1`) into `LAUNCHER.BIN` High WRAM / VDP1-VDP2 VRAM; support D-pad panning, shoulder/button zoom in/out, page prev/next, and return to shelf at locked 60.0 fps (`<= 1,500` `FRT/128` ticks/frame); display clean-room default 3D box covers and an informative "No local manual scans packed (`local/art/gallery/`)" museum card when optional local scans were not supplied at build time.
+  - *Exclusions:* Do not touch `0x00250000` Low WRAM staging memory if a switch can happen without re-init, or ensure `ui_gallery` exits cleanly before any `sat_exec` call; do not require the 4 MiB RAM cart (use the 4 MiB cart only as an optional page prefetch cache if desired).
+  - *Deliverables:* `src/launcher/ui_gallery.{h,c}`, shelf menu integration in `src/launcher/main.c` / `ui_shelf.c`, and Mednafen verification across both clean-room-only and local-art-override ISOs.
+- **Relevant files, modules, interfaces & reference documents:** `src/launcher/{main.c,ui_shelf.c,ui_gallery.c}`, `tools/pack/pack_gallery.py`, `src/common/{sat_pak.h,sat_video.h,sat_manifest.h}`, `docs/sonic_jam_master_plan.md` (§3.1, §6.1).
+- **Prerequisites & dependency IDs:**
+  - `M1.2`: Provides the launcher UI framework, font renderer, pad loop, and title selection context.
+- **Concrete implementation guidance:**
+  - Double-buffer VDP1/VDP2 tile uploads across VBlank (`sat_video.c`) during page turns so pan/zoom frames stay `<= 1,500` `FRT/128` ticks/frame and page turns never show half-uploaded RGB1555 tiles.
+  - Verify `LAUNCHER.BIN` `__end <= 0x060F8000` and `sat_heap_high_water() <= 32,768 B` across repeated page turns and gallery → shelf → game launch cycles.
+- **Observable acceptance criteria:**
+  - Clean-room-only ISO opens the Gallery for each present title, inspects front/spine/back clean-room covers with pan/zoom at 60.0 fps (`<= 1,500` `FRT/128` ticks/frame), shows the clean no-manual fallback without error, and launches into a game cleanly afterward.
+  - Override ISO (built with synthetic multi-page `local/art/gallery/` fixtures) turns pages, pans to all four corners, and zooms without tile corruption, memory overrun, or dropped frames on stock 2 MiB Mednafen `-ss.dbg_cem full`.
+- **Validation commands & expected results:**
+  - `V1` (`pytest`), `V2` (ELF hygiene), and muted Mednafen `-ss.dbg_cem full` gallery scripted-pad runs on clean-room and override ISOs (`-ss.cart none` and `-ss.cart extram4`) -> `PASS`, `<= 1,500` `FRT/128` ticks/frame, `__end <= 0x060F8000`.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - If a gallery `.PAK` read fails CRC verification (`MANIFEST.BIN`), display an in-UI read-error message and allow `B` to return to the shelf rather than halting the launcher.
+- **Known uncertainties & replanning conditions:** None.
+- **Execution readiness & blockers:** **Blocked** on `M1.2` (can run safely in parallel with `M1.3-sound` once `ui_shelf.c`'s view-dispatch interface is frozen).
 
 ### M1.3-sound Implement the SoR2 Sound Room
 
-**Purpose:** usable audition with metadata and mode switching. Blocked by
-M1.2 and M2.3-audio's measured audition interface. Own proposed `ui_jukebox.c`
-and titles/composer metadata in `tools/pack/bgm_tables.json`; cooperate with
-the audio owner on shared API changes. Implement available-track list, SFX
-audition, loop counter, meters and Y mode toggle. Metadata needs a provenance
-entry; do not invent track names/credits. Missing title/composer evidence is
-an explicit metadata gap to close before release.
+- **Purpose & requirement served:** Implement the *Sonic Jam* Sound Room jukebox (`src/launcher/ui_jukebox.c`) inside `LAUNCHER.BIN` with provenance-backed track titles/composer credits, real-time loop counter, stereo level meters, SFX/voice audition, and live `Y`-button `Streamed` ↔ `Synthesized` audio-mode toggle (wired first for *SoR2* and structured via data-driven provider tables so *SoR1* and *SoR3* plug in during `M3.3` and `M4.3`) (`R4`, `R5`, `R9`, findings `A10`, `A11`, `A12`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Enrich `tools/pack/bgm_tables.json` (currently `26` *SoR2* entries `S2_00`..`S2_1A` with raw fields `{id, req, file, fade_frames}`, `A11`) with verified track titles and composer attributions (Yuzo Koshiro / Motohiro Kawashima per track, recording provenance in `docs/references.md`, `R9`) and pack a compact Sound Room catalog (in `/GALLERY/SNDROOM.PAK` or `MANIFEST.BIN` without exceeding `SAT_MANIFEST_MAX = 8,192 B`, `A12`); implement `src/launcher/ui_jukebox.{h,c}` (proposed) displaying game/track selector, composer tag, elapsed time & loop wrap counter, SCSP slot/output level meters, PCM/FM SFX & voice audition trigger, and `Y`-button live `Streamed` ↔ `Synthesized` toggle performing the full §3.2 SCSP sound reset + `0x5351` handshake via `M2.3-audio`'s audition provider.
+  - *Exclusions:* *SoR1* and *SoR3* `Synthesized` providers and `bgm_tables.json` track lists arrive in `M3.3-emulator` and `M4.3-emulator`; the Sound Room UI must automatically list only games whose audio packs/providers are present in `MANIFEST.BIN`.
+  - *Deliverables:* Enriched `tools/pack/bgm_tables.json` + provenance entry in `docs/references.md`, Sound Room metadata packer, `src/launcher/ui_jukebox.{h,c}`, and Mednafen 60 fps + offline seamless-loop audio verification.
+- **Relevant files, modules, interfaces & reference documents:** `src/launcher/{main.c,ui_shelf.c,ui_jukebox.c}`, `src/common/{sat_audio.h,sat_audio.c,sat_audio_layout.h,sat_manifest.h}`, `tools/pack/bgm_tables.json`, `docs/references.md`, `tools/saturn/audio_gate.py`, `docs/sonic_jam_master_plan.md` (§3.2, §4.1, §4.2, §6.1, §8).
+- **Prerequisites & dependency IDs:**
+  - `M1.2`: Provides the launcher UI shell, font/meter rendering helpers, and pad navigation.
+  - `M2.3-audio`: Provides all `26` validated *SoR2* `.ADP` streams, complete `SFX.PAK` / non-music SFX support, and the `m68k_t`-free *SoR2* `Synthesized` audition interface.
+- **Concrete implementation guidance:**
+  - Keep `LAUNCHER.BIN` completely free of `tools/host_ref/` (`R1`); for `Synthesized` audition in `LAUNCHER.BIN`, link only the compact `m68k_t`-free sound-sequencer + `ym_scsp.c` module (or load per-game sequence data from `CORE_US.PAK` / `SND_S2.PAK` into High WRAM scratch) while keeping `LAUNCHER.BIN` `__end <= 0x060F8000`.
+  - Read real SCSP slot/DSP peak or decoded PCM ring amplitudes for the visual level meters rather than animating fake random bars, while keeping total UI + audio-feed cost `<= 1,500` `FRT/128` ticks/frame.
+- **Observable acceptance criteria:**
+  - All `26` *SoR2* tracks (`S2_00`..`S2_1A`) and *SoR2* SFX/voices are selectable, display accurate titles and composer credits, advance the loop counter on wrap, and animate stereo level meters at locked 60.0 fps (`<= 1,500` `FRT/128` ticks/frame) on stock 2 MiB Mednafen `-ss.dbg_cem full`.
+  - Pressing `Y` toggles `Streamed` ↔ `Synthesized` with a full `0x5351` reset handshake, restores `SFX.PAK` CRC on returning to `Streamed`, and offline capture passes master plan §8 seamless-loop criteria.
+  - `MANIFEST.BIN` remains `<= 8,192 B` and `LAUNCHER.BIN` `__end <= 0x060F8000`.
+- **Validation commands & expected results:**
+  - `V1` (`pytest` schema check on `bgm_tables.json` + manifest size check), `V2` (`LAUNCHER.BIN` symbol hygiene).
+  - Muted Mednafen `-ss.dbg_cem full` Sound Room timing + `audio_gate.py` capture check (`V7`, `V9`) on `-ss.cart none` and `-ss.cart extram4` -> `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:**
+  - Rapid track skipping or repeated `Y` toggling while the CD block is mid-seek must cancel/drain the prior `disk_play` cleanly without wedging the CD FAD state or corrupting SCSP `0x50000`–`0x5003F`.
+- **Known uncertainties & replanning conditions:** If linking all three games' `Synthesized` sequencers into `LAUNCHER.BIN` later (`M3.3`/`M4.3`) approaches `__end <= 0x060F8000`, keep only `ym_scsp.c` resident in `LAUNCHER.BIN` and load small per-game driver overlays or sequence packs on Sound Room game selection.
+- **Execution readiness & blockers:** **Blocked** on `M1.2` and `M2.3-audio`.
 
-Acceptance: every built SoR2 track/effect selectable; counter/meters follow
-playback; next/previous/stop/mode change/return leave no stale slots or streams;
-full reset and §8 seamless tests pass; launcher link/heap/frame budgets hold
-with the sequencer linked. Use V8/V10; test a missing stream and input during
-a mode switch. M1.3 closes on gallery plus SoR2 sound capability. SoR1/3
-audition providers and their metadata arrive in M3.3/M4.3 and are mandatory
-in REL-001-verify; this staged scope prevents circular dependencies.
+---
 
 ## Later title planning gates
 
-The following objectives are deliberately not implementation-ready today.
-Their prerequisites preserve the accepted M2→M3→M4 sequence. A gate owner
-produces concrete files/interfaces/batches from the new title's measured
-evidence before bulk work starts. Common exclusions, evidence, rollback and
-validation rules above apply. SoR2 byte counts are not accepted measurements
-for another title. Proposed paths below are not present implementations.
+> **Planning-gate convention:** Per the repository plan rules, `M3` (*SoR1*) and `M4` (*SoR3*) depend on full `M2.3` (*SoR2*) completion so lessons from *SoR2*'s pack residency, VDP1/VDP2 renderer, Dual-Mode Audio, and physical Saturn sign-off carry forward cleanly without duplicating rework. Each phase below defines concrete objectives, repository-grounded constraints, deliverables, validation gates, and mandatory sub-decomposition triggers before parallel worker fan-out.
 
 ### M3.1 Measure and build SoR1 packs
 
-**Purpose:** make the World cartridge's USA/Japan content fit stock memory.
-Blocked by M2.3's proven platform, audio and hardware result. Initial planning
-gate: inventory Nemesis/art/maps/PCM and music commands using the verified
-World payload and read-only host reference. Measure all players/stages, core,
-SFX, streams and optional cache, counting resident combinations and sectors;
-enumerate region-dependent data/title/narration. Inspect the existing
-`tools/z80/sor1_dac.py` and its tests as a lead, not a complete packer.
-
-Smallest bounded investigation is one format specimen and a complete table/size
-census; success freezes layout and permits proposed `tools/pack/pack_sor1.py`;
-failure over budget prompts measured repartitioning; unknown format/extent
-blocks that asset and gets an explicit follow-up. Stop before rendering a
-whole library on an unverified format. Deliver extraction/provenance metadata,
-pack builder and request table, exact commands, guards and failure fixtures.
-Acceptance: source decoder/output matches, all reads resolve and fit on stock,
-all tracks pass §4/§8, over-budget/corrupt packs rejected. V1/V8/V10 adapted
-with explicit new title support; existing SoR2-only switches are not commands
-for SoR1. Excludes gameplay lifting and new audio architecture.
+- **Purpose & requirement served:** Measure *Streets of Rage / Bare Knuckle* (`streets-of-rage-world.gen`, single World/US+JP ROM `0342572d...`) Saturn-format asset/data/SFX sizes against the §3.2 High WRAM and SCSP Sound RAM budgets, then implement `tools/pack/pack_sor1.py` and *SoR1* `bgm_tables.json` + `.ADP` stream rendering (`R1`, `R2`, `R4`, `R8`).
+- **Current status:** `Blocked (planning gate)`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Run a *SoR1* size census analogous to `M2.1a` (`CORE.PAK` ROM data-read lower/upper bounds, `P_AXEL/BLAZE/ADAM.PAK` <= `160 KiB`, `STG1..8.PAK` + `COMMON/MENU/ENDING` <= `508 KiB` stage region, 9-sample Z80 DPCM `SFX.PAK` <= `352 KiB` `0x08000`–`0x5FFFF` bank per `D-022`); populate `"sor1"` in `tools/pack/bgm_tables.json` (with provenanced Yuzo Koshiro track metadata and exact/musical loop points via `render_bgm_streams.py`); implement `tools/pack/pack_sor1.py` (Nemesis tile/sprite decompression at build time, tilemaps, palettes, `CORE.PAK`, `SFX.PAK`, `.ADP` verification) and wire `SOR1_PACKS=1` into `saturn/disc/build_collection.sh`.
+  - *Exclusions:* Do not lift *SoR1* gameplay C code (`M3.2`) or edit `src/sor2/**`.
+  - *Deliverables:* `research/m3.1-sor1-census-and-packer.{md,json}` (proposed), `tools/pack/pack_sor1.py` (proposed), `"sor1"` entries in `tools/pack/bgm_tables.json`, and unit + Mednafen pack/stream loader tests.
+- **Relevant files, modules, interfaces & reference documents:** `local/inputs/streets-of-rage-world.gen`, `references/source_inventory.json`, `tools/pack/{rom_catalog.py,render_bgm_streams.py,bgm_tables.json}`, `src/common/{sor_game_mem.h,sat_audio_layout.h,sat_pak.h}`, `saturn/disc/build_collection.sh`, `docs/sonic_jam_master_plan.md` (§2.2, §3.2, §4.1), `docs/discoveries.md` (`D-022`, `D-023`, `D-039`).
+- **Prerequisites & dependency IDs:**
+  - `M2.3`: Establishes the hardware-proven `libsor_saturn` pack loader, residency state machine, SCSP Sound RAM contract, and `SOR2.BIN` sign-off baseline before adding a second game pipeline.
+- **Concrete implementation guidance:**
+  - *SoR1* uses a single World cartridge (`MK 00001019-00`) that switches between *Streets of Rage* (`USA`) and *Bare Knuckle* (`JP`) via the `$A10001` console region byte (`rom_catalog.py` maps this one SHA-256 to both `SOR1_US` and `SOR1_JP`), and its Z80 DAC table sits at `$019B` (`9` unbanked DPCM samples, `D-022`, `D-047`), which is much smaller than *SoR2*'s `280.5 KiB` banked PCM set.
+  - Unpack Nemesis streams offline in `pack_sor1.py` just as `pack_sor2.py` unpacks *SoR2* `$0030C0` LZ streams (`M2.1b`), eliminating boot/stage decompression stalls (`EXP-0019` / `D-085`).
+- **Observable acceptance criteria:**
+  - Census report confirms every *SoR1* player pack (`<= 160 KiB`), stage region (`<= 508 KiB`), `CORE.PAK` (`<= 352–416 KiB` within `footprint.x`), and `SFX.PAK` (`<= 352 KiB`) fits stock 2 MiB §3.2 budgets in whole 2,048-byte CD sectors.
+  - Every Nemesis art stream matches host 68000 reference decompression byte-for-byte; every Z80 DPCM sample matches `D-022` host decode; every *SoR1* `.ADP` track passes `render_bgm_streams.py check` and Mednafen `audio_gate.py` seamless-loop checks on `-ss.cart none` and `extram4`.
+- **Validation commands & expected results:** `V1` (`pytest`), `render_bgm_streams.py check --game sor1`, and Mednafen pack + `.ADP` load gate on `none` and `extram4` -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:** If any *SoR1* stage's unpacked art exceeds `508 KiB`, apply *SoR2*'s section-loaded `OBJ*.PAK` split (`M2.1a`) within the existing stage region rather than changing the §3.2 memory map.
+- **Known uncertainties & replanning conditions:** Exact *SoR1* track loop lengths (`exact` vs. `musical` rule) and total `.ADP` MiB towards the 700 MiB CD-R disc budget are measured here.
+- **Execution readiness & blockers:** **Blocked (planning gate)** on `M2.3`.
 
 ### M3.2 Enumerate and lift complete SoR1 gameplay
 
-**Purpose:** source-equivalent native SoR1. Blocked by M3.1 data/format contracts.
-First deliver per-region reachability/ownership manifest, full-game 1P/2P
-reference routes, data-read inventory and parity harness using INV-001's
-resolved model. Partition proposed `src/sor1/game/` into callee-first batches
-with exact file ownership and separate integrated host acceptance. Register
-those child IDs in TASKS before lifting; this card is not a single bulk-agent
-assignment. The ~45 KiB historical estimate is not a verified denominator.
-
-Acceptance: complete gameplay/hardware-boundary dispositions, zero unexplained
-native/reference differences, no fallback, all characters and 2P team throws,
-police specials, bosses, death/continue/game over and good/bad endings including
-the two-player ending choice. Normal-health routes supplement completion routes.
-V2/V3/V5/V6 equivalents and negative mutations must exist with exact commands.
-Unobserved reachable states stay open until proven or implemented; a region
-delta changes the batch plan, not the fidelity requirement. Sound-driver work
-may use a declared boundary here but must close in M3.3-emulator.
+- **Purpose & requirement served:** Statically and dynamically enumerate 100% of *SoR1*'s ~45 KiB 68000 code section (`streets-of-rage-world.gen`, `USA` & `JP` region paths), decompose the manifest into disjoint callee-first worker waves using `INV-001`'s unified coverage schema, and lift 100% of *SoR1* gameplay into standalone SH-2-clean C (`src/sor1/game/`) verified by ASan/UBSan subroutine parity and host whole-game 1P/2P equivalence (`R1`, `R5`, `R6`, `R8`).
+- **Current status:** `Blocked (planning gate)`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Run `callgraph.py` + multi-route `run_mdrt` / Genesis Plus GX whole-game traces (1P & 2P Axel/Blaze/Adam, 2P team throws/vaults, police-car bazooka/napalm specials, all 8 stages & bosses, 1P good ending, 2P good & bad betrayal endings, `USA` and `JP` `$A10001` region runs) to produce `sor1_manifest.json` with `0` unmanifested executed PCs and `0` unindexed `CORE.PAK` reads; **planning gate sub-step:** emit `research/m3.2-lift-queue.tsv` and split lifting into disjoint file-owned batches before launching parallel worker agents; lift 100% of reachable *SoR1* gameplay routines onto `sor_yield_frame()` (zero `m68k_t`, zero `sor1_outside_slice` on any reachable/intra-routine branch — applying `D-120` from day 1); pass per-routine parity (`clang -fsanitize=address,undefined` + mutant rejection) and host whole-game native equivalence across all routes in both `USA` and `JP` modes.
+  - *Exclusions:* Saturn VDP1/VDP2 renderer, SCSP audio driver binding, and Sound Room integration belong to `M3.3-emulator`.
+  - *Deliverables:* `sor1_manifest.json` + `research/m3.2-sor1-enumeration.md` (proposed), complete `src/sor1/game/*.{h,c}`, `tests/parity/sor1/**` + `tests/parity/sor1_native_run.{c,sh}` (proposed), and `100.0%` gameplay coverage report.
+- **Relevant files, modules, interfaces & reference documents:** `tools/decomp/{callgraph.py,verify_coverage.py}`, `tools/host_ref/{mdrt,genesis_plus_gx}`, `src/common/sor_fiber.h`, `src/sor1/game/` (proposed), `tests/parity/` (proposed `sor1` harness), `docs/discoveries.md` (`D-039`, `D-118`, `D-119`, `D-120`).
+- **Prerequisites & dependency IDs:**
+  - `M3.1`: `CORE.PAK` and unpacked Nemesis stream indices are required for `sor1_data()` / `sor1_unpacked()` host parity and whole-game execution.
+- **Concrete implementation guidance:**
+  - *SoR1* executes only `2,500–3,200` non-idle 68000 instructions/frame in ordinary fights (`4,070` during the police special, `D-039`) — roughly half of *SoR2*'s workload — and has ~45 KiB of code. Apply `SOR1_COLD_CODE` (`-Os`) to non-combat menus/endings/boot files early so High WRAM `__end` stays comfortably below `0x060F8000`.
+  - Check explicitly during enumeration whether *SoR1* has any display-on VBlank DMA overrun analogous to *SoR2*'s `D-107`/`D-110` before writing whole-game native run assertions; do not copy *SoR2*'s `5,200`-word predicate blindly unless reference lag-vs-no-lag comparison proves *SoR1* needs one (and ask Colin if any new timing exception would be needed under `AGENTS.md`).
+- **Observable acceptance criteria:**
+  - `0` dynamic PCs outside `sor1_manifest.json` across 1P, 2P team-throw, police-special, good/bad-ending, `USA`, and `JP` routes; `100%` of route ROM data reads in `CORE.PAK`.
+  - `verify_coverage.py` (upgraded in `M2.2c-coverage`) reports `100.0%` reachable *SoR1* gameplay ownership (`0` `outside_slice` traps, `0` duplicate `@routine` tags).
+  - ASan/UBSan parity passes on every lifted routine with mutant rejection, and `sor1_native_run.sh` matches the reference across full `USA` and `JP` 1P/2P/good+bad-ending campaigns (`0` work-RAM or VDP diffs).
+- **Validation commands & expected results:** `V1`, `V3` (*SoR1* manifest), `V4` (*SoR1* ASan/UBSan parity), and `V5` (*SoR1* host whole-game `USA` + `JP` runs) -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:** Prevent `D-120` recurrence by disallowing partial `@routine` tags on multi-stage/multi-ending dispatchers from the first commit.
+- **Known uncertainties & replanning conditions:** Optional corroboration against `Dandaman955/Streets-of-Rage-1-Disassembly-Redux` (`Q-004`) remains strictly optional; direct `streets-of-rage-world.gen` disassembly + reference execution is authoritative.
+- **Execution readiness & blockers:** **Blocked (planning gate)** on `M3.1` (must emit manifest + disjoint batch queue before parallel worker lifting).
 
 ### M3.3-emulator Integrate and verify native SoR1
 
-**Purpose:** complete the second game on Saturn. Blocked by M3.2. Before coding,
-split any substantial new loader/audio/renderer work into owned child tasks;
-otherwise reuse the proven platform with proposed `src/sor1/` adapters. Include
-both audio modes, USA/Japan title/narration, BUP/QoL/stage selection, return,
-and SoR1's launcher audition provider/metadata. Preserve the regional/timing
-contract; no SoR2 global patches without regression evidence.
-
-Acceptance: V8/V10 complete-title matrix, all eight stages, both players and
-audio modes, stock and cart, normal deaths and both endings; police-car
-bazooka/napalm special and dense scenes meet the frame/input contract with
-audio on; no unknown graphics/audio requests; save/return/relaunch works.
-Compare source and candidate picture/input/audio evidence, coverage, link/heap/
-stack and pack residency. Failure belongs to a named child task; do not hide
-it in a future release test. Excludes physical acceptance.
+- **Purpose & requirement served:** Bind `src/sor1/game/` onto `libsor_saturn` to produce the standalone native `SOR1.BIN` executable (replacing `src/sor1_stub/main.c`), implement *SoR1* VDP1/VDP2 rendering, Dual-Mode Audio (`Streamed` `.ADP`+SFX and `m68k_t`-free `Synthesized` 68000 sound driver), `USA`/`JP` edition switching, 6-button QoL (`A` police call, `B`/`C` combat, `X` dedicated back-attack), `SOR_COLL_01` saves, and the *SoR1* Sound Room provider in `LAUNCHER.BIN` (`R1`–`R8`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* **Planning sub-step before parallel edits:** split adapter ownership cleanly across `sor1-load`, `sor1-video` (checking any later-stage HBlank/Shadow-Highlight modes flagged in `known_unknowns.md` line 77), `sor1-audio` (lifting *SoR1*'s 68000 sound driver clean of `m68k_t` onto `ym_scsp.c` + 9-sample PCM `SFX.PAK` + `Streamed` SFX + `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* provider), and `sor1-user` (`boot_handoff_t`, `USA`/`JP` `$A10001`, 6-button QoL, Pause/`L+R+Start` shelf return, `SOR_COLL_01` high scores & stage unlocks); wire default `TARGET=sor1` in `saturn/disc/Makefile`; verify full 1P & 2P Stages 1–8 + police-car bazooka/napalm specials on stock 2 MiB (`-ss.cart none`) and 4 MiB (`-ss.cart extram4`) Mednafen `-ss.dbg_cem full`; stage clean Satiator `MODE1/2352` `BIN/CUE` for `M3.3-hardware`.
+  - *Exclusions:* Physical Saturn console sign-off is `M3.3-hardware`.
+  - *Deliverables:* Shipping `src/sor1/{render,sound,saturn}/**`, updated `src/launcher/ui_jukebox.c` (*SoR1* provider), `saturn/disc/Makefile` default `SOR1.BIN`, verification record `research/m3.3-sor1-verification.{md,json}` (proposed), and staged `build/hardware-m33-sor1/`.
+- **Relevant files, modules, interfaces & reference documents:** `src/sor1/**` (proposed), `src/common/**`, `src/audio/ym_scsp.{h,c}`, `src/launcher/ui_jukebox.c`, `saturn/disc/{Makefile,build_collection.sh,footprint.x}`, `docs/sonic_jam_master_plan.md` (§5, §6, §8 `M3.3`).
+- **Prerequisites & dependency IDs:**
+  - `M3.2`: Complete host-verified *SoR1* gameplay C code is required before Saturn runtime integration.
+- **Concrete implementation guidance:**
+  - Reuse `libsor_saturn` (`sat_video`, `sat_audio`, `sat_pak`, `sat_pad`, `sat_bup`, `sat_exec`) and `ym_scsp.c` without duplicating platform code; check `known_unknowns.md` line 77 (Shadow/Highlight or HBlank raster writes across Stages 1–8 and endings) against `md_render` screenshots and map any Shadow/Highlight spotlight/explosion darkening onto VDP2 color-calculation / VDP1 mesh or gourd shading cleanly.
+- **Observable acceptance criteria:**
+  - `verify_coverage.py` = `100.0%` across *SoR1* gameplay + sound driver; `V2` ELF scan shows `0` forbidden 68000/emulator symbols in `SOR1.BIN` and `LAUNCHER.BIN`; `__end <= 0x060F8000` and heap `<= 32 KiB`.
+  - Police-car bazooka/napalm special and 2P Stages 1–8 co-op hold locked 60.0 fps (`0` display-on late commits, `0` VDP1 overruns, `0` audio starves, pad-to-picture latency `<= +0.5` frame over Genesis) on `-ss.cart none` and `-ss.cart extram4` in both `Streamed` and `Synthesized` modes and both `USA` (*Streets of Rage*) and `JP` (*Bare Knuckle*) editions.
+  - `LAUNCHER.BIN` Sound Room plays *SoR1* `Streamed` and `Synthesized` tracks + SFX and toggles live via `Y` with seamless loop wraps.
+- **Validation commands & expected results:** `V1`, `V2`, `V3`, `V5`, `V6`, `V7`, `V8`, `V9`, `V10` -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:** Ensure adding `/SOR1/*.PAK` and `/AUDIO/S1_*.ADP` keeps `/AUDIO/` well within `sat_pak.c`'s raised `DIR_ENTRIES >= 128` limit and `MANIFEST.BIN <= 8,192 B`.
+- **Known uncertainties & replanning conditions:** Hardware verification of *SoR1* audio/video/saves waits for `M3.3-hardware`.
+- **Execution readiness & blockers:** **Blocked** on `M3.2`.
 
 ### M3.3-hardware Obtain native SoR1 console acceptance
 
-Blocked by M3.3-emulator. Stage the clean hashed candidate and V11 checklist
-for Colin's Sign-Off #2, including police special, 2P ending behavior,
-USA/Japan, both carts/audio modes and real save/power cycle. Ready for sign-off
-is the agent's terminal status until Colin reports results. M3.3 rolls up this
-result; M4.1 waits for it. Failure returns to M3.3-emulator's owning task.
+- **Purpose & requirement served:** Certify **Physical Saturn Satiator Sign-Off #2** on Colin's physical Sega Saturn (stock 2 MiB and 4 MiB RAM cart) for native `SOR1.BIN` + Launcher integration (`R2`, `R3`, `R4`, `R7`, `R10`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Stage `M3.3-emulator`'s hash-verified `MODE1/2352` `BIN/CUE` + hardware checklist (`USA` & `JP` boot, 2P co-op + team throw + police bazooka/napalm special, `Streamed` & `Synthesized` audio + Sound Room, `Smooth`/`Original` display, `L+R+Start` shelf switch between `SOR1.BIN` and `SOR2.BIN`, `SOR_COLL_01` save persistence on stock 2 MiB and 4 MiB cart), set status to `Ready for sign-off`, and record Colin's hardware report.
+  - *Exclusions:* Agents never set `M3.3-hardware` or `M3.3` to `Done` without Colin's physical console sign-off (`V11`).
+  - *Deliverables:* Staged `build/hardware-m33-sor1/` + checklist, and post-test `research/m3.3-hardware-signoff.md` (proposed).
+- **Relevant files, modules, interfaces & reference documents:** `docs/hardware_acceptance.md`, `research/m3.3-sor1-verification.md`, `TASKS.md`.
+- **Prerequisites & dependency IDs:** `M3.3-emulator` (must pass 100% emulator/host gates first).
+- **Concrete implementation guidance:** Follow `V11` and verify multi-game `LAUNCHER.BIN` ↔ `SOR1.BIN` ↔ `SOR2.BIN` transitions preserve `SOR_COLL_01` scores for both titles without cross-slot corruption.
+- **Observable acceptance criteria:** Candidate staged and set `Ready for sign-off`; closed `Done` only upon Colin's physical console confirmation.
+- **Validation commands & expected results:** `V11` SHA-256 verification against `M3.3-emulator`.
+- **Failure cases, compatibility concerns & recovery needs:** Any hardware defect reopens `M3.3-emulator` with a single-hypothesis diagnostic test.
+- **Known uncertainties & replanning conditions:** None beyond physical hardware run.
+- **Execution readiness & blockers:** **Blocked** on `M3.3-emulator`.
 
 ### M4.1 Measure and build multi-edition SoR3 packs
 
-**Purpose:** verify SoR3 feasibility before a large port. Blocked by M3.3.
-Initial bounded study: the three identified payloads' art decompression,
-per-edition stages/branches and character availability, Z80 program/banking,
-sample/effects sizes and music rendering. Include unlockable characters and
-Ash only where the source supports them; do not invent retail availability.
-Read EXP-0070 as a lead, not a whole-game or Z80 acceptance result.
-
-Measure peak player/stage/core/audio/VRAM/cart residency for every branch and
-edition; prototype one representative Z80-driven request on the host before
-rendering all streams. Success freezes proposed `tools/pack/pack_sor3.py`,
-formats and finite extraction tasks. Failure of stock/SFX/Z80 feasibility
-requires a measured design decision. Inconclusive driver/bank coverage blocks
-dependent rendering/lifting, not a guessed <12 KiB runtime promise. Stop after
-the full finite census and representative format/audio probes.
-
-Deliver verified source-derived packs, Z80 bank descriptors, track/request
-tables, budgets, failure fixtures and exact build/validation commands.
-Acceptance: all edition assets resolve, decoder/reference checks pass and
-overflows fail closed. V1/V8/V10 equivalents are new title work. Excludes
-selecting a deferred slave synth or merging regional tables by appearance.
+- **Purpose & requirement served:** Measure all three *Streets of Rage 3 / Bare Knuckle III* retail cartridges (`USA` `streets-of-rage-3-usa.bin`, `JP` `bare-knuckle-iii-japan.md`, `EU` `streets-of-rage-3-europe.md` — three genuinely distinct ROM binaries in `references/source_inventory.json`) against stock 2 MiB §3.2 budgets, probe the Z80 music/SFX driver (`D-062`), and implement `tools/pack/pack_sor3.py` plus *SoR3* `.ADP` stream rendering (`R1`, `R2`, `R4`, `R8`).
+- **Current status:** `Blocked (planning gate)`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Run a 3-cartridge size & delta census across `USA`, `JP` (*BK III*), and `EU`: measure playable + unlockable character packs (`P_AXEL`, `P_BLAZE`, `P_SKATE`, `P_ZAN`, `P_ROO`, `P_SHIVA`, `P_ASH` — including JP-exclusive Ash and edition sprite/palette diffs) against the `160 KiB` per-player slot, branching Stage 1–7 (`4A`/`4B`..`7A`/`7B`) + 4-ending packs and section `OBJ*.PAK` splits against the `508 KiB` stage region, `CORE_US.PAK` / `CORE_JP.PAK` / `CORE_EU.PAK` against `g_core_pak` (`352–416 KiB`), and `SFX.PAK` + `Z80DRV.BIN` against the `352 KiB` (`0x08000`–`0x5FFFF`) `Streamed` and `Synthesized` Sound RAM layouts; audit *SoR3*'s Z80 music/PCM driver (`D-062`, where the 68000 writes YM2612 only 4 times in 60,000 frames and all music/SFX sequence logic runs on the Z80) so `Synthesized` mode's compact native C Z80-sequencer lift (or 68EC000 translation) is sized before `M4.3`; populate `"sor3"` in `tools/pack/bgm_tables.json` (covering any `JP` vs. `USA/EU` track table differences) and verify `.ADP` streams + total trilogy disc budget (`<= 700 MiB` CD-R); implement `tools/pack/pack_sor3.py` (`$00149E` / Kosinski / Nemesis offline decompression, graceful 1-of-3 / 2-of-3 / 3-of-3 ROM subset builds) and wire `SOR3_PACKS=1` into `build_collection.sh`.
+  - *Exclusions:* Gameplay C decompilation is `M4.2`; Saturn VDP2/SCSP runtime binding is `M4.3-emulator`.
+  - *Deliverables:* `research/m4.1-sor3-census-and-packer.{md,json}` (proposed), `tools/pack/pack_sor3.py` (proposed), `"sor3"` entries in `tools/pack/bgm_tables.json`, and subset-build + Mednafen pack/stream verification tests.
+- **Relevant files, modules, interfaces & reference documents:** `local/inputs/{streets-of-rage-3-usa.bin,bare-knuckle-iii-japan.md,streets-of-rage-3-europe.md}`, `references/source_inventory.json`, `tools/pack/{rom_catalog.py,render_bgm_streams.py,bgm_tables.json}`, `src/common/{sor_game_mem.h,sat_audio_layout.h}`, `docs/sonic_jam_master_plan.md` (§2.2, §3.2, §4.1, §4.2), `docs/discoveries.md` (`D-062`).
+- **Prerequisites & dependency IDs:**
+  - `M3.3`: Completes *SoR1* hardware sign-off before opening the largest (`3` distinct 3 MiB ROMs, Z80-driven audio, branching stages) title in the trilogy.
+- **Concrete implementation guidance:**
+  - Verify single-ROM builds independently for **each** of the three *SoR3* files (`USA`-only, `JP`-only, `EU`-only) as well as all three together (`R8`); never let `pack_sor3.py` assume `streets-of-rage-3-usa.bin` exists when building *Bare Knuckle III* (`JP`).
+  - Check cumulative `/AUDIO/S1_*.ADP` + `S2_*.ADP` + `S3_*.ADP` + `.PAK` + `.BIN` byte total early in `M4.1` so any 25-pass retuned track analogous to *SoR2*'s `34.3 MiB` `S2_17` cannot push the final collection ISO over standard `700 MiB` (`333,000`–`360,000` sectors) CD-R media.
+- **Observable acceptance criteria:**
+  - Census proves all 7 playable/unlockable character packs (`<= 160 KiB`), all branching stage + ending packs (`<= 508 KiB` active), `CORE_US/JP/EU.PAK` (`<= g_core_pak`), `SFX.PAK` (`<= 352 KiB`), and trilogy ISO total (`<= 700 MiB`) fit stock 2 MiB Saturn and CD-R limits.
+  - `pack_sor3.py` passes host decompression/cartridge equality checks across `USA`-only, `JP`-only, `EU`-only, and 3-ROM inputs; all *SoR3* `.ADP` streams pass `render_bgm_streams.py check` and Mednafen `audio_gate.py`.
+- **Validation commands & expected results:** `V1` (`pytest` including 1/2/3-ROM subset matrix), `render_bgm_streams.py check --game sor3`, and Mednafen pack/audio loader checks on `none` and `extram4` -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:** If *SoR3*'s `CORE_US/JP/EU.PAK` exceeds *SoR2*'s `352 KiB` trim (`D-117`), `sor_game_mem.h` is compiled per-executable (`SOR3.BIN` links separately from `SOR2.BIN`), so `SOR3.BIN` may size `g_core_pak` up to `416 KiB` provided `SOR3.BIN` `__end <= 0x060F8000` holds!
+- **Known uncertainties & replanning conditions:** Exact structural diff between `USA`, `JP` (*BK III*), and `EU` 68000 code binaries (single unified `SOR3.BIN` with edition tables vs. shared core + edition data modules) is measured in `M4.1`/`M4.2` census before worker lifting starts.
+- **Execution readiness & blockers:** **Blocked (planning gate)** on `M3.3`.
 
 ### M4.2 Enumerate and lift complete SoR3 gameplay
 
-**Purpose:** faithful native gameplay across all retail editions. Blocked by
-M4.1's contracts. First enumerate code/tables per payload, share only proven
-equivalent routines, record conditional edges, then publish callee-first
-owned batches and integrated host-test child tasks in TASKS before bulk lifts.
-Proposed `src/sor3/game/` remains a target until that gate passes.
-
-Acceptance: source-equivalent run/roll/blitz/special meter, playable/unlockable
-characters, branching Stage 4–7 paths and four endings, regional balance,
-scripts/costumes, menus and 2P death/continue behavior. Every reachable target
-has implemented or justified boundary ownership and every branch has an
-explicit source route/procedure. V2/V3/V5/V6 equivalents must fail deliberate
-wrong-region/wrong-branch mutants. Unresolved branch reachability or a data
-layout mismatch reopens the task plan. Sound closure belongs to M4.3-emulator.
+- **Purpose & requirement served:** Enumerate 100% of *SoR3 / Bare Knuckle III* 68000 gameplay code across `USA`, `JP`, and `EU` cartridges, reconcile cross-edition code/data shifts, decompose into disjoint file-owned batches, and lift 100% of *SoR3* gameplay (`run/roll`, Okamoto blitz-upgrade gauge, 7 playable/boss-code characters including Roo/Shiva/Ash, branching Stages 4–7, all 4 endings, and `USA`/`JP`/`EU` balance/story/censorship differences) into standalone SH-2-clean C (`src/sor3/game/`) with full ASan/UBSan parity and host campaign equivalence (`R1`, `R5`, `R6`, `R8`).
+- **Current status:** `Blocked (planning gate)`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Run `callgraph.py` across `streets-of-rage-3-usa.bin`, `bare-knuckle-iii-japan.md`, and `streets-of-rage-3-europe.md` plus multi-branch whole-game reference traces (1P & 2P, all 7 playable/secret characters, Stage 4–7 branches & all 4 endings across `USA`, `JP`, and `EU`); align identical routines across the 3 ROMs via instruction/symbol mapping so edition differences become data/edition-flag branches rather than triple-copied C code; **planning gate sub-step:** emit `research/m4.2-lift-queue.tsv` and assign disjoint file batches; lift 100% of reachable *SoR3* gameplay onto `sor_yield_frame()` (`0` `m68k_t`, `0` `outside_slice` on any reachable or intra-routine branch per `D-120`); pass ASan/UBSan subroutine parity + mutant rejection and host whole-game native equivalence across all 3 editions and all 4 ending branches.
+  - *Exclusions:* Saturn VDP2 per-cell/line scroll renderer, Z80 audio synthesis/streaming binding, and Sound Room integration belong to `M4.3-emulator`.
+  - *Deliverables:* `sor3_manifest_{us,jp,eu}.json` + cross-edition map `research/m4.2-sor3-enumeration.md` (proposed), `src/sor3/game/*.{h,c}`, `tests/parity/sor3/**` + `tests/parity/sor3_native_run.{c,sh}` (proposed), and `100.0%` 3-edition gameplay coverage verification.
+- **Relevant files, modules, interfaces & reference documents:** `tools/decomp/{callgraph.py,verify_coverage.py}`, `tools/host_ref/{mdrt,genesis_plus_gx}`, `src/common/sor_fiber.h`, `src/sor3/game/` (proposed), `tests/parity/` (proposed `sor3` harness), `docs/discoveries.md` (`D-062`, `D-119`, `D-120`).
+- **Prerequisites & dependency IDs:**
+  - `M4.1`: `CORE_US/JP/EU.PAK` and unpacked `$00149E`/Kosinski/Nemesis assets are required for `sor3_data()` and host whole-game parity.
+- **Concrete implementation guidance:**
+  - *SoR3* runs `10–17%` more 68000 cycles/frame (`~6,851` busy instructions/frame, `D-062`) and `1.7–2.6×` more VDP data-port writes than *SoR2*, though without *SoR2*'s massive VBlank DMA spikes. Keep hot per-frame combat/object/collision files at `-O2` (no `SOR3_COLD_CODE`) and mark branching story/cutscene/menu/ending files `SOR3_COLD_CODE` (`-Os`) while monitoring `__end <= 0x060F8000` at every batch merge.
+- **Observable acceptance criteria:**
+  - `0` dynamic PCs outside `sor3_manifest` and `0` unindexed `CORE_{US,JP,EU}.PAK` reads across all 7 characters, Stage 4–7 branches, and 4 endings on `USA`, `JP`, and `EU`.
+  - `verify_coverage.py` = `100.0%` reachable *SoR3* gameplay ownership across all 3 editions (`0` `outside_slice`, `0` `m68k_t`).
+  - ASan/UBSan parity passes with mutant rejection on every routine, and `sor3_native_run.sh` matches the reference across full `USA`, `JP` (*BK III*), and `EU` campaign branches (`0` work-RAM or VDP diffs).
+- **Validation commands & expected results:** `V1`, `V3` (*SoR3* 3-edition manifest), `V4` (*SoR3* ASan/UBSan parity), and `V5` (*SoR3* host whole-game `USA`/`JP`/`EU` branch runs) -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:** Verify secret boss/character unlock codes (Roo, Shiva, *BK III* Ash) work natively in their respective editions and remain unavailable or edition-accurate where retail restricts them.
+- **Known uncertainties & replanning conditions:** If `USA` vs. `JP` code divergence is larger than address-shifted tables in specific boss/cutscene modules, isolate edition-specific C handlers cleanly behind `sor3_edition_t` dispatch tables.
+- **Execution readiness & blockers:** **Blocked (planning gate)** on `M4.1`.
 
 ### M4.3-emulator Integrate and verify native SoR3
 
-**Purpose:** complete the third game with its distinct renderer/audio needs.
-Blocked by M4.2. Propose owned adapter and test batches before implementation;
-use per-cell/per-line scroll on VDP2, the bounded Z80 sequencer/bank interface
-from M4.1, §4.2 SCSP synthesis unless Colin accepts another backend, complete
-Streamed effects, native six-button controls, agreed 50 Hz option, scores and
-unlocks. Supply the SoR3 Sound Room provider/metadata without leaking game
-state into the launcher or exceeding its image footprint.
-
-Acceptance: V8/V10 full edition/branch/character matrix, both audio modes and
-carts, normal-health 2P play through endings, waterfront/disco/bulldozer and
-Robo X/Shiva/Neo X scenes; faithful per-line/cell display, no dropped sound
-bank request, no new latency or live-play frame miss. Measure Z80/synth cost
-inside the entire frame; no <12 KiB code claim without a map. Timing-mode
-input/audio/save/return behavior matches INV-002. Failed bounds trigger a
-measured replan, not a retail cart requirement. Excludes physical acceptance.
+- **Purpose & requirement served:** Bind `src/sor3/game/` onto `libsor_saturn` to produce the standalone native `SOR3.BIN` executable (replacing `src/sor3_stub/main.c`), implement *SoR3* VDP1/VDP2 per-cell + per-line scroll rendering (`D-062`), Dual-Mode Audio (`Streamed` `.ADP`+SFX and standalone native C Z80-driver `Synthesized` audio onto `ym_scsp.c` + SCSP PCM), native 6-button controls (`X/Y/Z` blitz/run/roll mappings + 3-button compatibility), `60 Hz / 50 Hz` option (`Q-002`), `SOR_COLL_01` saves across `USA`/`JP`/`EU`, and the *SoR3* Sound Room provider in `LAUNCHER.BIN` (`R1`–`R8`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* **Planning sub-step before parallel edits:** split work into `sor3-load` (dynamic 7-character + branching stage/section `OBJ` + 4 MiB cart cache), `sor3-video` (VDP2 vertical cell + horizontal line scroll, `Smooth`/`Original` sprites, heavy waterfront/disco/laser/bulldozer scenes, `1.7–2.6×` VDP port write fast path), `sor3-audio` (`Streamed` `.ADP` + complete SFX/voices, plus standalone native C lift of *SoR3*'s Z80 music/PCM sequencer — **zero** Z80 interpreter — driving `ym_scsp.c` + 68EC000 timed writes, plus `LAUNCHER.BIN` `ui_jukebox.c` *SoR3* provider), and `sor3-user` (`USA`/`JP`/`EU` edition boot, native 6-button + QoL mappings, `60 Hz/50 Hz` per `Q-002`, Pause/`L+R+Start` shelf return, `SOR_COLL_01` high scores & stage unlocks); make `TARGET=sor3` build native `SOR3.BIN` by default; verify 60.0 fps across heavy waterfront, disco, bulldozer, and boss 2P co-op scenes on stock 2 MiB (`-ss.cart none`) and 4 MiB (`-ss.cart extram4`) Mednafen `-ss.dbg_cem full`; stage clean Satiator `MODE1/2352` `BIN/CUE` for `M4.3-hardware`.
+  - *Exclusions:* Physical Saturn console sign-off is `M4.3-hardware`; never link a runtime Z80 or 68000 CPU emulator (`R1`).
+  - *Deliverables:* Shipping `src/sor3/{render,sound,saturn}/**`, updated `src/launcher/ui_jukebox.c` (*SoR3* provider completing all 3 trilogy Sound Room tabs), `saturn/disc/Makefile` default `SOR3.BIN`, verification record `research/m4.3-sor3-verification.{md,json}` (proposed), and staged `build/hardware-m43-sor3/`.
+- **Relevant files, modules, interfaces & reference documents:** `src/sor3/**` (proposed), `src/common/**`, `src/audio/ym_scsp.{h,c}`, `src/launcher/ui_jukebox.c`, `saturn/disc/{Makefile,build_collection.sh,footprint.x}`, `docs/sonic_jam_master_plan.md` (§4.2, §5, §6, §8 `M4.3`), `docs/discoveries.md` (`D-062`).
+- **Prerequisites & dependency IDs:**
+  - `M4.2`: Complete host-verified 3-edition *SoR3* gameplay C code is required before Saturn runtime integration.
+- **Concrete implementation guidance:**
+  - Because *SoR3* is the heaviest CPU + VDP-port title (`D-062`), benchmark the busiest 2P disco, waterfront, and bulldozer frames early in Mednafen `-ss.dbg_cem full` (`-ss.cart none`) with live SFX enabled so hot VDP port writers and sprite packers stay well inside `3,507` `FRT/128` ticks/frame and `__end <= 0x060F8000`.
+  - Lift *SoR3*'s Z80 sound sequencer as clean C state-machine code (just as *SoR2*'s 68000 sound sequencer was lifted in `D-043` / `M2.3-audio`), verified by host YM2612/PSG/PCM register-stream parity against Genesis Plus GX.
+- **Observable acceptance criteria:**
+  - `verify_coverage.py` = `100.0%` across *SoR3* gameplay + native C sound sequencer; `V2` ELF scan shows `0` forbidden 68000/Z80/emulator symbols in `SOR3.BIN` and `LAUNCHER.BIN`; `__end <= 0x060F8000` and heap `<= 32 KiB`.
+  - Heavy waterfront, disco, bulldozer, and boss 2P co-op scenes hold locked 60.0 fps (`0` display-on late commits, `0` VDP1 overruns, `0` audio starves, pad-to-picture latency `<= +0.5` frame over Genesis) on `-ss.cart none` and `-ss.cart extram4` in both `Streamed` and `Synthesized` modes across `USA`, `JP` (*BK III*), and `EU`.
+  - `LAUNCHER.BIN` Sound Room auditions all three games (*SoR1*, *SoR2*, *SoR3*) with live `Y` mode reset toggles and seamless loops.
+- **Validation commands & expected results:** `V1`, `V2`, `V3`, `V5`, `V6`, `V7`, `V8`, `V9`, `V10` -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:** Check `LAUNCHER.BIN` `__end` and `MANIFEST.BIN <= 8,192 B` with all three games' packs and Sound Room providers active (`A12`).
+- **Known uncertainties & replanning conditions:** Hardware confirmation of *SoR3*'s intense VDP2 line/cell scroll + Z80 synth cost waits for `M4.3-hardware`.
+- **Execution readiness & blockers:** **Blocked** on `M4.2`.
 
 ### M4.3-hardware Obtain native SoR3 console acceptance
 
-Blocked by M4.3-emulator. Colin's Sign-Off #3 uses V11 across editions, carts,
-both audio modes, branch-heavy scenes and the supported timing modes on the
-actual display configuration. Record unsampled combinations as open. Agent
-stages the candidate and marks Ready for sign-off; M4.3 rolls up Colin's
-recorded result. Failures return to the owning integration task.
+- **Purpose & requirement served:** Certify **Physical Saturn Satiator Sign-Off #3** on Colin's physical Sega Saturn (stock 2 MiB and 4 MiB RAM cart) for native `SOR3.BIN` across `USA`, `JP` (*Bare Knuckle III*), and `EU` editions (`R2`, `R3`, `R4`, `R7`, `R10`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Stage `M4.3-emulator`'s hash-verified `MODE1/2352` `BIN/CUE` + hardware checklist (`USA`, `JP`, `EU` boot, 6-button run/roll/blitz controls, 2P waterfront/disco/boss co-op, branching stage load on stock 2 MiB Satiator + 4 MiB cart, `Streamed` & `Synthesized` audio + Sound Room, `L+R+Start` shelf return, `SOR_COLL_01` persistence), set status to `Ready for sign-off`, and record Colin's physical console sign-off.
+  - *Exclusions:* Agents never mark `M4.3-hardware` or `M4.3` `Done` without Colin's hardware confirmation (`V11`).
+  - *Deliverables:* Staged `build/hardware-m43-sor3/` + checklist, and post-test `research/m4.3-hardware-signoff.md` (proposed).
+- **Relevant files, modules, interfaces & reference documents:** `docs/hardware_acceptance.md`, `research/m4.3-sor3-verification.md`, `TASKS.md`.
+- **Prerequisites & dependency IDs:** `M4.3-emulator` (must pass 100% emulator/host gates first).
+- **Concrete implementation guidance:** Follow `V11`.
+- **Observable acceptance criteria:** Candidate staged and set `Ready for sign-off`; closed `Done` only upon Colin's physical console confirmation.
+- **Validation commands & expected results:** `V11` SHA-256 check against `M4.3-emulator`.
+- **Failure cases, compatibility concerns & recovery needs:** Any hardware failure reopens `M4.3-emulator` for targeted single-hypothesis diagnosis.
+- **Known uncertainties & replanning conditions:** None beyond physical hardware run.
+- **Execution readiness & blockers:** **Blocked** on `M4.3-emulator`.
+
+---
 
 ## Release and deferred work
 
 ### REL-001-build Produce a reproducible complete collection
 
-**Purpose:** make a clean local-input build yield only playable, validated
-content. Blocked by M1.3 and all three game milestones, preserving the approved
-release ordering. Own `build_collection.sh`, Makefile release profile,
-`tools/disc/manifest.py`, catalog/build integration and build instructions.
-Separate diagnostic knobs from the release entry point; test absence of
-`SOR2_END_MARK`, BUP seeding, held life, route/stop/fault/mutant flags and
-`PACK_ALLOW_FAIL`. Inspect actual link inputs/symbols for the no-emulation
-contract. A stub binary must not count as a supported game.
-
-Acceptance: clean checkout plus verified local inputs builds the 3-ROM US/World
-subset, full six payloads and each independently available title/edition
-(including JP/EU-only SoR2 and zip inputs) without another absent cartridge.
-Empty/unknown/missing/corrupt input has an explicit truthful outcome, no false
-available edition. Optional local art and no-art cases work. Measure the full
-track table's audio size, complete ISO/BIN size and 8 KiB manifest fit; make
-gallery/track metadata fit or version the format with readers changed together.
-No guessed trilogy capacity and no silently omitted tracks. Repeated builds
-with identical inputs/settings produce identical deliverables or an explained
-and eliminated nondeterministic field. Keep hashes, provenance/licenses and
-release notes; never commit generated playable assets. New CLI/profile and
-strict full-track gate are deliverables, V8's slice subset is insufficient.
+- **Purpose & requirement served:** Enforce a fail-closed, deterministic `v1.0` release profile in `saturn/disc/build_collection.sh` and `saturn/disc/Makefile` that rejects all stub binaries, diagnostic/cheat/script hooks, and `PACK_ALLOW_FAIL` bypasses, passes all Python static quality gates, and verifies graceful multi-subset reproducibility across 3-ROM, 6-ROM, JP/EU-only, `.zip`, and local-art-override input matrices (`R1`, `R8`, `R9`, `R10`, findings `A07`, `A10`, `A12`, `A13`, `A16`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Add `RELEASE=1` mode (and default strict release script `tools/disc/build_release.sh` or `saturn/disc/build_collection.sh RELEASE=1`) that refuses to build if `PACK_ALLOW_FAIL`, `SAT_PAD_SCRIPT_PATH`, `EXEC_GATE_FLOW`, `SOR*_END_MARK`, `SOR*_HOLD_LIFE`, `SOR*_STOP_TICK`, `AUDIO_BENCH`, or any `src/*_stub/` source is enabled (`A16`); verify **two clean back-to-back builds** from fresh `build/` directories produce **byte-identical** ISO-9660 and Satiator `MODE1/2352` `BIN/CUE` SHA-256 digests (`V12` — pinning `xorriso` modification timestamps, directory sort order, and tool seeds); run the full `rom_catalog` input matrix: (a) 6-ROM full US/JP/EU set, (b) 3-ROM US/World subset (`SoR1 World`, `SoR2 USA`, `SoR3 USA`), (c) non-USA subset (`SoR1 World`, `BK II JP/EU`, `BK III JP` / `SoR3 EU`), (d) `.zip`-wrapped ROM inputs, and (e) with vs. without `local/art/{covers,gallery}/` overrides (`A13`); record exact measured sizes of `/AUDIO/*.ADP`, `/SOR1..3/*.PAK`, `/GALLERY/*.PAK`, `MANIFEST.BIN` (`<= 8,192 B`), each `.BIN` (`__end <= 0x060F8000`), and total disc sectors (`<= 700 MiB`); verify `git status` and tracked-tree license/asset hygiene (`R9`).
+  - *Exclusions:* Cross-title runtime emulator testing (`REL-001-verify`) and final physical Saturn console sign-off (`REL-001-hardware`).
+  - *Deliverables:* Fail-closed `RELEASE=1` profile in `saturn/disc/{Makefile,build_collection.sh}`, deterministic `xorriso` build flags, automated release-matrix test `tests/integration/test_release_matrix.py` (proposed), and `research/rel-001-build-manifest.{md,json}` (proposed).
+- **Relevant files, modules, interfaces & reference documents:** `saturn/disc/{Makefile,build_collection.sh,sor.x,footprint.x}`, `tools/disc/manifest.py`, `tools/pack/{rom_catalog.py,render_bgm_streams.py,pack_gallery.py,pack_sor1.py,pack_sor2.py,pack_sor3.py}`, `README.md`, `docs/references.md`, `docs/sonic_jam_master_plan.md` (§2, §3, §7, §8).
+- **Prerequisites & dependency IDs:**
+  - `M1.3`, `M2.3`, `M3.3`, `M4.3`: All four shipping executables (`LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) and their individual hardware sign-offs must be complete before cutting `v1.0`.
+  - `TOOL-001`: Python lint, format, and `mypy` static gates must pass cleanly on the shipping toolchain (`A07`).
+- **Concrete implementation guidance:**
+  - Pass explicit `--modification-date=...` and deterministic file ordering to `xorriso` in `saturn/disc/build_collection.sh` so two clean builds produce identical ISO and `MODE1/2352` `.bin` SHA-256 hashes, and verify that negative tests attempting `RELEASE=1 PACK_ALLOW_FAIL=1` or `RELEASE=1 SOR2_HOLD_LIFE=1` exit non-zero immediately.
+- **Observable acceptance criteria:**
+  - `V1` (`pytest`, `ruff check`, `ruff format --check`, `mypy`), `V2` (ELF symbol + string scan confirming zero `host_ref` symbols and zero debug/test hooks across all 4 `.BIN`s), and `V3` (`100.0%` coverage across *SoR1*, *SoR2*, and *SoR3*) all pass.
+  - All 5 input-catalog permutations (`6-ROM`, `3-ROM US`, `JP/EU-only`, `.zip`-wrapped, `with/without local/art/`) build cleanly with `PACK_ALLOW_FAIL` unset, `MANIFEST.BIN <= 8,192 B`, every `.BIN` `__end <= 0x060F8000`, and total 6-ROM image `<= 700 MiB`.
+  - Two independent clean rebuilds of the 6-ROM `RELEASE=1` image yield identical SHA-256 digests (`V12`).
+- **Validation commands & expected results:** `V1`, `V2`, `V3`, `V6`, `V12` -> all `PASS` with identical SHA-256s across dual clean builds.
+- **Failure cases, compatibility concerns & recovery needs:** If total 6-ROM `.ADP` + `.PAK` image approaches `700 MiB`, audit deduplication of identical `USA`/`EU`/`JP` `.ADP` tracks across *SoR3* editions (sharing one `/AUDIO/S3_XX.ADP` file when two editions' YM/PSG sequences are identical) before shortening any musical loop.
+- **Known uncertainties & replanning conditions:** Exact 3-game `.ADP` byte total is finalized once `M3.1` and `M4.1` track tables land.
+- **Execution readiness & blockers:** **Blocked** on `M1.3`, `M2.3`, `M3.3`, `M4.3`, and `TOOL-001`.
 
 ### REL-001-verify Verify the integrated collection experience
 
-**Purpose:** close cross-title behavior the individual game gates cannot prove.
-Blocked by REL-001-build. Integrator runs V1/V8/V10 on the final candidate:
-cold boot→shelf options→each game/edition→2P play→save→shelf→different game,
-Sound Room across all three providers with credits/meters/toggles, gallery
-with/without scans, real unlock/high-score persistence and option restore.
-Repeat with stock/cart, both audio modes and the agreed timing options.
-
-Acceptance: no stale audio/VRAM/input/pack state after transitions, no lost
-settings/scores, bounded memory after repeated cycles, correct missing-edition
-UI, every built track auditionable, full/foreign/corrupt/future save cases
-handled, version/CRC and failed-switch cases rejected safely. Cross-title
-changes rerun the impacted game's gate on this exact merged candidate.
-Deliver final matrix with every required cell passed or explicitly blocked;
-do not translate partial coverage into Done. Excludes final hardware approval.
+- **Purpose & requirement served:** Execute end-to-end cross-title integration testing on the exact `REL-001-build` deterministic `RELEASE=1` candidates (6-ROM full collection and 3-ROM subset) in Mednafen 1.32.1 (`-ss.dbg_cem full`, both `-ss.cart none` and `-ss.cart extram4`) to prove that multi-game switching, Sound Room cross-game auditioning, Gallery viewing, 2P co-op, and shared `SOR_COLL_01` Backup RAM persistence have zero cross-executable state leaks (`R1`–`R10`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Run continuous multi-switch marathons (`LAUNCHER.BIN` → `SOR1.BIN` → `LAUNCHER.BIN` → `SOR2.BIN` → `LAUNCHER.BIN` → `SOR3.BIN` → `LAUNCHER.BIN`, across all 7/8 editions, Port 1 and Port 2 pads, `Streamed` and `Synthesized` audio, `Smooth` and `Original` display, Gallery pan/zoom → Sound Room `Y`-toggle across all 3 games → game launch, and cold-reboot `SOR_COLL_01` verification alongside foreign BUP saves and nearly full BUP images) on both `-ss.cart none` and `-ss.cart extram4`; verify the 3-ROM US subset disc cleanly disables unavailable JP/EU editions on the Launch Card without crash or broken Sound Room/Gallery entries; stage the verified 6-ROM `MODE1/2352` `BIN/CUE` for `REL-001-hardware`.
+  - *Exclusions:* Physical Saturn console `v1.0` sign-off is `REL-001-hardware`.
+  - *Deliverables:* End-to-end verification report `research/rel-001-verification.{md,json}` (proposed), updated user/build documentation (`README.md`, release notes), and staged `build/hardware-rel-001/`.
+- **Relevant files, modules, interfaces & reference documents:** `saturn/disc/build_collection.sh`, `tools/saturn/{exec_gate.py,audio_gate.py}`, `README.md`, `docs/sonic_jam_master_plan.md` (§8 `M5`), `docs/hardware_acceptance.md`.
+- **Prerequisites & dependency IDs:**
+  - `REL-001-build`: Supplies the byte-reproducible `RELEASE=1` 6-ROM and 3-ROM disc images to verify.
+- **Concrete implementation guidance:**
+  - Test the exact `RELEASE=1` binary artifacts (driving Mednafen external pad input rather than compiling `SAT_PAD_SCRIPT_PATH` into the shipping `.BIN`s, or verifying both an instrumented marathon twin and an uninstrumented cold-boot/input run on the exact `RELEASE=1` SHA-256 image) so the candidate handed to Colin in `REL-001-hardware` is bit-for-bit identical to `REL-001-build`.
+- **Observable acceptance criteria:**
+  - `0` faults, `0` CRC failures, `0` BGM underruns, `0` VDP1 overruns, `0` display-on late commits, `0` heap leaks (`<= 32 KiB`), and `100%` `SOR_COLL_01` score/unlock/remap retention across multi-title switching and cold reboots on `-ss.cart none` and `-ss.cart extram4`.
+  - 3-ROM subset image boots cleanly, locks/hides absent editions truthfully, and launches all 3 present US/World games without fault.
+- **Validation commands & expected results:** `V7`, `V8`, `V9`, `V10`, `V12` across 6-ROM and 3-ROM `RELEASE=1` images -> all `PASS`.
+- **Failure cases, compatibility concerns & recovery needs:** Any cross-executable state leak (e.g., SCSP DSP/slot state, VDP2 scroll/cycle register left dirty after `sat_hw` teardown, or 4 MiB RAM cart stale tag across `SOR1` → `SOR2` switch) returns to `REL-001-build` and re-runs the full marathon after fix.
+- **Known uncertainties & replanning conditions:** Final physical hardware behavior across multi-title Satiator sessions is verified in `REL-001-hardware`.
+- **Execution readiness & blockers:** **Blocked** on `REL-001-build`.
 
 ### REL-001-hardware Accept and hand off the release
 
-Blocked by REL-001-verify. Stage final MODE1/2352 BIN/CUE and checksums under
-`build/hardware-*`, with concise controls/build/recovery notes, limitations
-and provenance. Colin runs final V11 collection flow, stock and cart, cold boot
-and power-cycle persistence, actual two-pad play, each title's heavy/branch
-checks and Sound Room/gallery. Record candidate hashes and actual environment.
-Any failed required matrix cell keeps release open. Agent marks Ready for
-sign-off; Colin's acceptance closes REL-001. Publication or deployment is a
-separate authorized action, not implied by preparing this candidate.
+- **Purpose & requirement served:** Obtain Colin's final **Physical Saturn Satiator `v1.0` Release Sign-Off** across the complete collection (`LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) on unmodified stock 2 MiB Saturn hardware and with the 4 MiB Extended RAM cartridge, then record final release SHA-256 digests and release notes (`R2`, `R3`, `R4`, `R7`, `R10`).
+- **Current status:** `Blocked`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* Stage `REL-001-verify`'s exact deterministic `RELEASE=1` `MODE1/2352` `BIN/CUE` + final `v1.0` console acceptance checklist (`docs/hardware_acceptance.md`), set status to `Ready for sign-off`, and — once Colin confirms physical hardware pass — record the final hardware report, release SHA-256s, and `v1.0` tag/release notes in `TASKS.md` and `research_log.md`.
+  - *Exclusions:* Agents never mark `REL-001-hardware` or `REL-001` `Done` without Colin's physical console sign-off (`V11`), and never commit/push proprietary ROMs, BIOS files, `.PAK`/`.ADP` assets, or playable `.BIN`/`.ISO` images (`R9`).
+  - *Deliverables:* Staged `build/hardware-rel-001/` + `v1.0` checklist, and post-sign-off `research/rel-001-hardware-signoff.md` (proposed) + `v1.0` release notes.
+- **Relevant files, modules, interfaces & reference documents:** `docs/hardware_acceptance.md`, `research/rel-001-verification.md`, `TASKS.md`, `research_log.md`, `README.md`.
+- **Prerequisites & dependency IDs:** `REL-001-verify` (complete cross-title `RELEASE=1` emulator/host matrix must pass first).
+- **Concrete implementation guidance:** Verify cold boot from Satiator menu, 3D shelf, Sound Room (`Streamed` & `Synthesized` across *SoR1/2/3*), Gallery, 2P co-op across all 3 titles, `L+R+Start` & Pause shelf round-trips across all 4 `.BIN`s, and `SOR_COLL_01` Backup RAM persistence across physical console power-off on both stock 2 MiB and 4 MiB RAM cart.
+- **Observable acceptance criteria:** Candidate staged and marked `Ready for sign-off`; closed `Done` only after Colin's physical hardware confirmation.
+- **Validation commands & expected results:** `V11` + `V12` SHA-256 match + clean `git status` (`0` proprietary artifacts tracked).
+- **Failure cases, compatibility concerns & recovery needs:** Any hardware regression reopens `REL-001-build` / `REL-001-verify` and invalidates the `v1.0` candidate hash until rebuilt deterministically and re-verified.
+- **Known uncertainties & replanning conditions:** None once `M2.3-hardware`, `M3.3-hardware`, and `M4.3-hardware` have already retired per-title console risks.
+- **Execution readiness & blockers:** **Blocked** on `REL-001-verify` (and Colin's physical console sign-off).
 
 ### STRETCH-001 through STRETCH-003
 
-All remain Deferred after REL-001; STRETCH-002/003 also require STRETCH-001.
-They are not executable v1 tasks. Before activation, produce a hash-bound
-patch-input/provenance study, per-hack code/data delta and resource/route
-acceptance plan. STRETCH-001 owns build-time IPS/BPS and SoR1 Plus;
-STRETCH-002 owns the curated SoR2/3 list; STRETCH-003 is TMNT feasibility with
-optional bonus cart policy. A translation is not assumed to be a pure pack
-swap and a code-modified hack is not assumed to fit an edition overlay.
-No speculative implementation details or speed estimates are approved here.
+- **Purpose & requirement served:** Preserve post-`v1.0` optional ROM-hack/total-conversion goals (`master plan` §1.4, §9) as strictly non-blocking deferred items that cannot dilute `v1.0` retail-trilogy scope or weaken architectural guardrails.
+- **Current status:** `Deferred (Post-v1)`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - `STRETCH-001` (depends on `REL-001`): Build-time `.ips`/`.bps` patch pipeline + native C adaptation of *Streets of Rage Plus* (*SoR1* QoL/SRAM/1P Bad Ending hack) — must still run as native SH-2 C on stock 2 MiB Saturn (**zero** 68000 emulator fallback).
+  - `STRETCH-002` (depends on `STRETCH-001`): Feasibility + native C adaptation of curated *SoR2*/*SoR3* hacks (*Bare Knuckle III English Translation + Fix Patch*, *SoR1+SoR2 Music Mix*, *SoR2 Restoration*, *Revisited*, *Sandbox*, *Syndicate Wars*).
+  - `STRETCH-003` (depends on `STRETCH-001`): Feasibility census and optional 4 MiB-cart-permitted bonus integration for *TMNT: Shredder's Re-Revenge* (explicitly exempted from the stock 2 MiB retail rule only because its custom sprite sheets far exceed retail *SoR2*, while still requiring native SH-2 C without 68000 emulation).
+- **Execution readiness & blockers:** **Deferred (Post-v1)** — blocked on `REL-001` (`v1.0` release completion) and separate post-`v1.0` planning decomposition.
+
+---
 
 ## Dependency graph and execution waves
 
-The canonical edge list is the **Depends on** column of the active and child
-tables in TASKS. Every listed dependency is hard. Parent edges point to their
-closing children; children never depend on their own parent. Historical done
-foundation tasks are satisfied roots. The following compressed graph shows
-the completion chains; it does not add edges:
+### Acyclic dependency graph (hard vs. preferred edges)
+
+Solid arrows (`-->`) denote **hard dependencies** (recorded in `TASKS.md` **Depends on**; a downstream task cannot finish or enter `Ready` while an upstream hard prerequisite is incomplete). Dashed arrows (`-.->`) denote **preferred sequencing** (non-blocking order chosen to reduce merge churn or surface risk earlier, e.g., running `TOOL-001` and `M1` alongside `M2.2c`/`M2.3` rather than waiting until `M5`).
 
 ```mermaid
 flowchart TD
-  Slice[M2.2b complete] --> Lift[M2.2c lift and parity]
-  CoverageStudy[INV 001] --> Coverage[M2.2c coverage]
-  Lift --> Coverage
-  Coverage --> Host[M2.2c host]
-  Lag[INV 004] --> Host
-  Host --> Game[M2.2c complete]
-  Game --> Integration[M2.3 load video audio region user]
-  Contracts[INV 002 003 005] --> Integration
-  Integration --> Verify[M2.3 verify]
-  Verify --> Hardware[M2.3 hardware and complete]
-  Slice --> Art[M1.1]
-  Art --> Shelf[M1.2]
-  Contracts --> Shelf
-  Shelf --> UI[M1.3 gallery and sound]
-  Integration --> UI
-  Hardware --> S1[M3.1 then M3.2 then M3.3]
-  S1 --> S3[M4.1 then M4.2 then M4.3]
-  UI --> Release[REL build then verify then hardware]
-  S3 --> Release
+  subgraph Done_Baseline["Completed Foundation & Slice Baseline (Done)"]
+    FND["ENV-001 / SDK-001 / EMU-001 / REF-001..002 / HW-001"]
+    M0["M0.1 -> M0.2 -> M0.3 (libsor_saturn + Dual-Mode SCSP)"]
+    M21["M2.1a -> M2.1b -> M2.2a -> M2.2b (SoR2 Packs, Manifest & Stage 1 Slice)"]
+    FND --> M0 --> M21
+  end
+
+  subgraph Investigations_Tooling["Investigations & Tooling Gates (All Ready Now)"]
+    INV1["INV-001 Coverage Reconciliation"]
+    INV2["INV-002 Edition / 50Hz / BUP Contract"]
+    INV3["INV-003 Streamed FM/PSG/DAC SFX Fit"]
+    INV4["INV-004 Later-Stage Lost-Tick Study"]
+    INV5["INV-005 Residency & Single-Drive Contract"]
+    TOOL1["TOOL-001 Python Lint/Format/Mypy Gates"]
+    Q12{{"Colin Decisions Q-001 / Q-002"}}
+  end
+
+  M21 --> INV1
+  M0 --> INV2 --> Q12
+  M21 --> INV3
+  M21 --> INV4
+  M21 --> INV5
+  M0 --> TOOL1
+
+  subgraph M22c_Gameplay["M2.2c SoR2 Whole-Campaign Gameplay"]
+    M22CB["M2.2c-branches (60 Intra-Routine Blocks + 8 Cases) [Ready]"]
+    M22CP["M2.2c-parity (D-118 Mutants/Notes + 14 Dirty Specs) [In progress]"]
+    M22CL["M2.2c-lift (Last 3 Queued Routines: 00841A/008550/008626)"]
+    M22CC["M2.2c-coverage (391 Never-Ran Triage + Enforceable Gate)"]
+    M22CH["M2.2c-host (All-Routes Host Equivalence -> Closes M2.2c)"]
+  end
+
+  M21 --> M22CB --> M22CL
+  M21 --> M22CP
+  INV1 --> M22CC
+  M22CB --> M22CC
+  M22CL --> M22CC
+  M22CC --> M22CH
+  M22CP --> M22CH
+  INV4 --> M22CH
+
+  subgraph M23_SoR2_Saturn["M2.3 SoR2 Full Saturn Integration & Sign-Off #1"]
+    M23L["M2.3-load Residency + 4MiB Cache + sat_pak>=128"]
+    M23V["M2.3-video Column Scroll + Smooth/Orig + Probe Counters"]
+    M23A["M2.3-audio Streamed SFX + Native Synth + 26 ADPs"]
+    M23R["M2.3-region BK II JP/EU Code & Standalone Pack"]
+    M23U["M2.3-user Handoff + 6-Btn QoL + BUP Scores/Unlocks"]
+    M23VF["M2.3-verify Full SoR2 Candidate Gate"]
+    M23HW["M2.3-hardware Physical Saturn Sign-Off #1 (Colin)"]
+  end
+
+  M22CH --> M23L
+  INV5 --> M23L
+  M22CH --> M23V
+  M22CH --> M23A
+  INV3 --> M23A
+  M22CH --> M23R
+  Q12 --> M23R
+  M22CH --> M23U
+  Q12 --> M23U
+  M23L & M23V & M23A & M23R & M23U --> M23VF --> M23HW
+
+  subgraph M1_Launcher["M1 Collection Hub (LAUNCHER.BIN)"]
+    M11["M1.1 Clean-Room Art & pack_gallery.py [Ready]"]
+    M12["M1.2 60fps 3D Clamshell Shelf & Launch Card"]
+    M13G["M1.3-gallery Pan/Zoom Museum & Fallback"]
+    M13S["M1.3-sound Sound Room Jukebox (SoR2 First)"]
+    M13["M1.3 Roll-Up"]
+  end
+
+  M21 --> M11 --> M12
+  Q12 --> M12
+  M12 --> M13G --> M13
+  M12 --> M13S --> M13
+  M23A --> M13S
+
+  subgraph M3_M4_M5["Sequential Later Titles & v1.0 Release"]
+    M31["M3.1 SoR1 Census & Packer"] --> M32["M3.2 SoR1 100% Lift"] --> M33E["M3.3-emulator Native SoR1"] --> M33H["M3.3-hardware Sign-Off #2 (Colin)"]
+    M33H --> M41["M4.1 SoR3 3-Edition Census & Packer"] --> M42["M4.2 SoR3 100% Lift"] --> M43E["M4.3-emulator Native SoR3"] --> M43H["M4.3-hardware Sign-Off #3 (Colin)"]
+    RELB["REL-001-build Deterministic RELEASE=1 Matrix"] --> RELV["REL-001-verify Cross-Title Marathon"] --> RELH["REL-001-hardware Final v1.0 Sign-Off (Colin)"]
+  end
+
+  M23HW --> M31
+  M13 & M23HW & M33H & M43H & TOOL1 --> RELB
+  TOOL1 -.->|"preferred before M2.3-verify"| M23VF
 ```
 
-The dependency-constrained chains are gameplay coverage→campaign equivalence→
-SoR2 integration/hardware→SoR1→SoR3→release, and assets/edition contract→
-shelf→jukebox/gallery→release. Audio feasibility joins both the game and Sound
-Room chains. No elapsed-time critical path or numerical parallel speedup is
-claimed. The old M0→M2→M1→M3→M4 order remains the preferred broad sequence;
-pulling M1 forward after M2.2b is the already-approved exception.
+### Constraining dependency chains
 
-| Wave | Assignments and entry | Ownership and integration order | Exit and newly available work |
-| --- | --- | --- | --- |
-| W0 now | Coordinator reconciles existing M2.2c owners; one investigation stream takes INV-001 then INV-004; one existing lift stream continues M2.2c-lift; one evidence stream takes disjoint M2.2c-parity specs. | Lock names/files/recursive groups before assignment. Coordinator owns headers, dispatchers, ledger and merged verification. INV-001 supplies contracts before checker implementation; leaf lifts before their callers. | Finite coverage map, reserved remaining queue, replay gaps resolved. M2.2c-coverage opens after its two hard prerequisites; host integration waits for coverage/parity/INV-004. |
-| W0 optional | With additional capacity: M1.1, INV-002, INV-003 and INV-005 are ready studies/assets. | Separate art, contract and inspection outputs; no parallel shared-driver edits. INV-002 may wait on Colin without blocking unrelated work. One writer merges findings into shared docs. | M1.2 opens after M1.1/INV-002. Audio and residency contracts are ready for M2.3 after M2.2c. |
-| W1 | M2.2c-coverage then M2.2c-host on a fixed integrated revision; M1.2 may proceed if its dependencies passed. | Coverage owns checker; host owner owns native-run harness. Serialize code fixes discovered by either with active lift files. UI owner stays in launcher; shared ABI changes integrate first and get regressions before both resume. | M2.2c complete; M2.3 implementation streams open. Shelf enables gallery, but sound waits on audio. |
-| W2 | M2.3-load, video, audio, region and user, only when each listed prerequisite passes; M1.3-gallery independently after shelf. | Minimum two streams: platform/load/user coordinator and renderer/audio serial specialist. Extra workers may split render, audio, regional data and gallery only with exclusive files. Freeze CD owner, audio request/audition API, edition/save ABI and renderer commit boundaries first. Merge load and shared contracts, then video/audio, then region/user adapters; shared scheduler edits remain coordinator-only. | All M2.3 child implementations pass their local gates; M2.3-verify opens. M1.3-sound may integrate after its audio prerequisite; it shares driver contract, not source ownership. |
-| W3 | M2.3-verify then hardware; M1.3-sound and gallery closure can proceed on isolated builds. | Integration owner reruns merged gates before staging Colin's candidate. Launcher changes touching shared platform force corresponding regression; no unrelated changes to a candidate during console validation. | M2.3 hardware acceptance opens M3.1. M1.3 may close independently on its staged SoR2 capability. |
-| W4 | M3.1 survey/packer→M3.2 enumerate/batch/host→M3.3 emulator→hardware. | New child graph required before parallel lifts; shared core/platform owner retained. The SoR1 jukebox provider joins the launcher through its owner. | M3.3 hardware acceptance opens M4.1. No assumed SoR1/3 independence before shared platform settles. |
-| W5 | M4.1 survey/packer→M4.2 enumerate/batch/host→M4.3 emulator→hardware. | Separate edition assets only after a common format contract; mutually dependent gameplay/driver work stays grouped. Jukebox integration serialized with launcher owner. | All games accepted; release chain opens when M1.3 also complete. |
-| W6 | REL-001-build→verify→hardware. | One release integrator owns candidate and manifest; read-only review can parallelize by matrix cell with isolated profiles. Colin owns final physical acceptance. | REL-001 complete only on recorded acceptance; stretch work becomes eligible for planning. |
+No numerical duration or speedup estimate is claimed (the repository does not measure per-task human turnaround or hardware sign-off turnaround). Structurally, completion is constrained by three serialized chains:
+
+1. **Primary *SoR2* → *SoR1* → *SoR3* → Release spine (longest hard chain):**
+   `M2.2c-branches` → `M2.2c-lift` → `M2.2c-coverage` (also gated by `INV-001`) → `M2.2c-host` (also gated by `M2.2c-parity` and `INV-004`) → `{M2.3-load, M2.3-video, M2.3-audio, M2.3-region, M2.3-user}` → `M2.3-verify` → `M2.3-hardware` (*Colin sign-off #1*) → `M3.1` → `M3.2` → `M3.3-emulator` → `M3.3-hardware` (*Colin sign-off #2*) → `M4.1` → `M4.2` → `M4.3-emulator` → `M4.3-hardware` (*Colin sign-off #3*) → `REL-001-build` → `REL-001-verify` → `REL-001-hardware` (*Colin final sign-off*).
+2. **Product-decision & Launcher chain (runs off-spine alongside `M2`–`M4` once `Q-001`/`Q-002` resolve):**
+   `INV-002` → Colin answers `Q-001` & `Q-002` → unblocks `M1.2`, `M2.3-region`, and `M2.3-user`; `M1.2` + `M2.3-audio` → `M1.3-sound` (+ `M1.3-gallery`) → `M1.3` → `REL-001-build`. Note that **delaying `INV-002` / `Q-001` / `Q-002` past `M2.2c-host` directly blocks `M2.3-region` and `M2.3-user`**, which is why `INV-002` is scheduled in early waves (`W0`/`W1`).
+3. **Audio & residency investigation chain:**
+   `INV-003` must finish before `M2.3-audio` (and promptly surface `Q-003` only if `SFX.PAK` overflows `352 KiB`); `INV-005` must finish before `M2.3-load`.
+
+### Parallel execution waves (`W0`–`W9`)
+
+- **Minimum viable concurrency (`2–3` agents + coordinator):** Run the core spine streams in each wave (`W0` Streams A, B, C; `W1` Streams A, B, C) and fold the lightweight read-only investigations (`INV-002..005`), `TOOL-001`, and `M1.1` into open slots across `W0`–`W2`.
+- **Expanded concurrency (`up to 6` agents + coordinator in `W0`, `up to 5` in `W3`):** Add the optional independent streams listed per wave below; every stream has disjoint file ownership. Do not exceed `6` concurrent implementation streams because `sor2_game.h` prototype merges and host parity/ASAN CPU cores saturate beyond 6–8 local workers.
+
+#### Wave `W0` — Intra-routine branch closure, D-118 parity cleanup, and gating investigations (Immediate Start)
+
+- **Tasks & suggested workstreams:**
+  - *Core Stream A (`M2.2c-branches` — `Ready`; optionally split into 2 isolated sub-workers `A1` area/menu/intro and `A2` scroll/enemy/item):* Lift the `60` route-observed intra-routine `sor2_outside_slice` blocks into new `SOR2_COLD_CODE` helper files, wire the `8` already-lifted handler `case`s, and deduplicate `@routine $018D9A`.
+  - *Core Stream B (`M2.2c-parity` — `In progress`):* Verify and commit/reconcile the **14 dirty `tests/parity/sor2/*.c` files** currently in the `main` working tree first (`m22c-w3j-wip`), then add D-118 mutants and clean the remaining `5` stale pre-D-118 spec comments (`00574C`, `005A42`, `00762C`, `008188`, `00E356`) on specs **disjoint** from Stream A's `00910C.c`, `003162.c`, `0069BE.c`, `022F34.c`, `02391E.c`.
+  - *Core Stream C (`INV-001` then `INV-002` — both `Ready`, read-only):* Reconcile the `2,232`-entry coverage taxonomy (`research/inv-001-coverage-reconciliation.{md,json}`) and produce the `INV-002` edition/50 Hz/BUP decision memo (`research/inv-002-editions-timing-bup.md`) so Colin can answer `Q-001` and `Q-002` early.
+  - *Optional Expanded Stream D (`INV-003` + `INV-004` + `INV-005` — all `Ready`, read-only):* Run the three bounded host inspections (`research/inv-003-streamed-sfx.md`, `research/inv-004-lost-tick-campaign.md`, `research/inv-005-residency-contract.md`).
+  - *Optional Expanded Stream E (`M1.1` — `Ready`):* Author `assets/launcher/` clean-room covers/font, implement `tools/pack/pack_gallery.py`, and add `"GALLERY"` to `tools/disc/manifest.py`.
+  - *Optional Expanded Stream F (`TOOL-001` — `Ready`):* Restore `ruff check`, `ruff format --check`, and `mypy` across active Python modules (`pyproject.toml`, `tools/`, `tests/` — **excluding** `tools/decomp/` if any script edit is later needed in `W1`, or landing `TOOL-001` cleanly before `W1` touches `tools/decomp/verify_coverage.py`).
+- **Entry conditions:** Immediate at `HEAD` (`1042f08`). Coordinator snapshots/assigns the 14 dirty `tests/parity/sor2/*.c` files on `main` to Stream B before creating any secondary worktrees (`git worktree add` will not carry uncommitted `main` edits into other worktrees, and merging back onto a dirty `main` would collide).
+- **File / module / interface ownership:**
+  - *Stream A:* `src/sor2/game/{sor2_flow_area.c,sor2_flow_scroll.c,sor2_menu_select_screen.c,sor2_intro_screens.c,sor2_intro_text.c,sor2_enemy_dispatch.c,sor2_item_pass.c,sor2_part_moves.c,sor2_spawn_parts.c}`, new cold files `src/sor2/game/sor2_flow_area_stages.c` & `sor2_flow_scroll_stages.c`, and only those 5 outer parity specs (`00910C.c`, `003162.c`, `0069BE.c`, `022F34.c`, `02391E.c`).
+  - *Stream B:* `tests/parity/sor2/*.c` **except** `{00910C,003162,0069BE,022F34,02391E,00841A,008550,008626}.c`; zero `src/` edits unless a newly added mutant exposes a genuine register-return bug (reported to coordinator first).
+  - *Streams C & D:* Read-only against `src/` and `tools/`; write only their dedicated `research/inv-00*.{md,json}` files.
+  - *Stream E:* `assets/launcher/**`, `tools/pack/pack_gallery.py`, `tools/disc/manifest.py`, `saturn/disc/build_collection.sh`, `tests/unit/test_pack_gallery.py`.
+  - *Stream F:* `pyproject.toml`, Python files under `tools/` and `tests/` (zero `src/` or `tests/parity/sor2/*.c` edits).
+- **Shared contracts to freeze first:**
+  - `src/sor2/game/sor2_game.h` and `saturn/disc/Makefile` (`SOR2_GAME_OBJS`) stay coordinator-owned: Stream A appends prototypes in an isolated block at the bottom of `sor2_game.h` for coordinator merge.
+  - Shared read-only `CAPS_CACHE` (`build/m22c/caps-cache`) may be read concurrently by Streams A and B, using distinct `RUN_DIR`s (`build/m22c/parity-w0a`, `build/m22c/parity-w0b`).
+- **Expected integration order & responsibility:** Coordinator integrates (1) Stream B's 14 dirty `main` parity specs first so `main`'s working tree becomes clean, (2) Stream C/D read-only `INV-001..005` reports (presenting `Q-001`/`Q-002` to Colin immediately), (3) Stream F (`TOOL-001`) and Stream E (`M1.1`), and (4) Stream A (`M2.2c-branches`) + Stream B's remaining D-118 spec batch, recording `__end` against `footprint.x`.
+- **Exit criteria & validation gates:** `M2.2c-branches` passes ASan/UBSan parity (`V4`) and Stage 1 `cold_code_not_hot` + `__end <= 0x060F8000` (`V7`); `INV-001..005` reports committed; `TOOL-001` passes `V1` (`pytest`, `ruff`, `mypy`); `M1.1` builds `/GALLERY/*.PAK` in `MANIFEST.BIN`.
+- **Unlocked work:** `M2.2c-lift` (`$00841A` is unblocked by `$003510`), `M2.2c-coverage`, and (once Colin answers `Q-001`/`Q-002`) `M1.2`.
+
+#### Wave `W1` — Final 3 queued gameplay lifts and static/never-ran coverage closure
+
+- **Tasks & suggested workstreams:**
+  - *Stream A (`M2.2c-lift`):* Rebase/audit `m22c-w3h-wip` (`493bc1b`) onto `main`, complete and parity-verify `$00841A`, `$008550`, and `$008626`, wire them into `sor2_flow_area.c`, and delete `m22c-w3h-wip` & `m22c-w3j-wip` after merge.
+  - *Stream B (`M2.2c-coverage` tooling + `391` never-ran triage/lifting):* Upgrade `tools/decomp/verify_coverage.py` and `sor2_m22b.py` per `INV-001` (failing on intra-routine `sor2_outside_slice`, unwired indirect targets, and duplicate `@routine`/`@inside` tags), and triage/lift all reachable USA gameplay entries among the `391` `never_ran` candidates into new `SOR2_COLD_CODE` files (disjoint from `sor2_flow_area.c`).
+  - *Stream C (`M2.2c-parity` completion, if any specs remain from `W0`; otherwise `M1.2` if `Q-001`/`Q-002` are answered):* Finish any remaining D-118 mutant specs, or begin `src/launcher/ui_shelf.c` (`M1.2`) once `M1.1` + `INV-002` + `Q-001`/`Q-002` are settled.
+- **Entry conditions:** `M2.2c-branches` and `INV-001` `Done` (plus `M1.1` + `INV-002` + `Q-001`/`Q-002` for `M1.2`).
+- **File / module / interface ownership:**
+  - *Stream A:* `src/sor2/game/{sor2_stage_clear.c,sor2_flow_area.c}` (or new cold file for `$00841A`/`$008550`/`$008626`) + `tests/parity/sor2/{00841A,008550,008626}.c` + `research/m2.2c-lift-queue.tsv`.
+  - *Stream B:* `tools/decomp/{verify_coverage.py,sor2_m22b.py,sor2_m22c.py}`, `tests/unit/test_decomp*.py`, new cold files `src/sor2/game/sor2_unobserved_*.c` + `tests/parity/sor2/<unobserved>.c`, and `@inside` deduplication.
+  - *Stream C (`M1.2` if active):* `src/launcher/**` (completely disjoint from `src/sor2/` and `tools/decomp/`).
+- **Shared contracts to freeze first:** `INV-001`'s exact tag syntax (`@routine`, `@inside`, `@data-artifact`, `@region-jp`, `@sound-boundary`) frozen before Stream B edits `verify_coverage.py`; coordinator serializes `sor2_game.h` / `saturn/disc/Makefile` object additions.
+- **Expected integration order & responsibility:** Coordinator merges Stream A (`M2.2c-lift`, bringing `sor2_m22c queue` `to_lift` to `0`) first, then rebases Stream B (`M2.2c-coverage`) onto `main` so `verify_coverage.py` validates the combined gameplay tree at `100.0%` reachable USA gameplay coverage.
+- **Exit criteria & validation gates:** `sor2_m22c.py queue` reports `0` `to_lift`; upgraded `verify_coverage.py` passes `100.0%` USA gameplay coverage (`V3`); all new specs pass ASan/UBSan parity + mutant rejection (`V4`); `V1` (`pytest`/`ruff`/`mypy`) and `footprint.x` `__end <= 0x060F8000` hold.
+- **Unlocked work:** `M2.2c-host`.
+
+#### Wave `W2` — Integrated host whole-campaign equivalence (`M2.2c` closure) and Launcher shelf
+
+- **Tasks & suggested workstreams:**
+  - *Stream A (`M2.2c-host`):* Extend `tests/parity/sor2_native_run.{c,sh}` and `src/sor2/game/sor2_data.c` across all `12` `M2.2a` whole-game/character/Duel/continue/options routes (Stages 1–8 → Ending → post-credits Title), fix any cross-routine `sor2_left_t` carry-over or `INV-004` lost-tick edge cases, and run a final sharded full-suite `sor2_parity.sh` verification.
+  - *Stream B (`M1.2`, then `M1.3-gallery` once `M1.2` lands):* Implement `src/launcher/ui_shelf.c` and `src/launcher/ui_gallery.c` on `LAUNCHER.BIN`.
+- **Entry conditions:** `M2.2c-coverage`, `M2.2c-parity`, and `INV-004` `Done` for Stream A; `M1.1`, `INV-002`, and Colin's `Q-001`/`Q-002` decisions `Done` for Stream B.
+- **File / module / interface ownership:**
+  - *Stream A:* `tests/parity/{sor2_native_run.c,sor2_native_run.sh}`, `src/sor2/game/**` (register-flow fixes only if exposed).
+  - *Stream B:* `src/launcher/**` (plus coordinator-approved `boot_handoff.h` / `sat_bup.h` ABI update settled once at the start of `W2` from `INV-002` so `W3`'s `M2.3-user`/`M2.3-region` build against the exact same header).
+- **Shared contracts to freeze first:** If `INV-002` / `Q-001` / `Q-002` adds fields or enum values to `src/common/boot_handoff.h` or bumps `src/common/sat_bup.h` (`sat_save_t` v2 `<= 1,024 B`), land that small header + `sat_bup.c` schema commit **first** on `main` before branching Stream B (`M1.2`) and `W3` (`M2.3-*`).
+- **Expected integration order & responsibility:** Coordinator lands shared `boot_handoff.h`/`sat_bup.h` contract (if changed), merges Stream A (`M2.2c-host`, closing parent `M2.2c`), and merges Stream B (`M1.2` → `M1.3-gallery`).
+- **Exit criteria & validation gates:** All `12` `M2.2a` routes pass `sor2_native_run.sh` (`0` work-RAM/VDP diffs, `V5`); full `588+` parity spec suite passes (`V4`); `LAUNCHER.BIN` shelf & gallery pass 60 fps (`<= 1,500` `FRT/128` ticks/frame) and `exec_gate.py` (`V7`, `V10`).
+- **Unlocked work:** All five `M2.3-*` *SoR2* Saturn integration workstreams (`W3`).
+
+#### Wave `W3` — Parallel *SoR2* Saturn subsystem integration (`M2.3-load/video/audio/region/user`)
+
+- **Tasks & suggested workstreams (up to 5 parallel streams, or 2–3 batched streams under minimum viable concurrency):**
+  - *Stream A (`M2.3-load`):* `sat_pak.c` (`DIR_ENTRIES >= 128` + dual dir cache), dynamic Stage 1–8 / `OBJ1..7` / `P_*` / `ENDING`→`MENU` residency, 4 MiB cart cache, post-renderer fault screen (`A15`).
+  - *Stream B (`M2.3-video`):* VDP2 2-cell vertical column scroll, `Smooth`/`Original` sprite line-culling, shared-tile object frames, lifetime `sor2_probe_t` scalar counters (`A09`).
+  - *Stream C (`M2.3-audio`):* `Streamed` FM/PSG/DAC SFX & voices (`INV-003`), 580-sample L/R stop fix, all `26` `.ADP` strict checks, `m68k_t`-free `sor2_snd_*.c` (`120` entries) on `ym_scsp.c` + 68EC000 timed queue, Sound Room audition hook.
+  - *Stream D (`M2.3-region`):* Lift JP Kanji/intro (`$0242BE`, `$023948`, `$024282`), dynamic `$A10001` in `sor2_sat_io.c`, verified `CORE_JP.PAK` & standalone JP/EU-only `pack_sor2.py`, host JP/EU whole-game equivalence.
+  - *Stream E (`M2.3-user`):* `boot_handoff_t` wiring, 6-button QoL `X` back-attack, per-port remap, `50 Hz` mode (`Q-002`), enhanced Pause + `L+R+Start` shelf return, `SOR_COLL_01` Top-10 scores & stage unlocks.
+- **Entry conditions:** `M2.2c` (`M2.2c-host`), `INV-002` (+ `Q-001`/`Q-002`), `INV-003` (+ `Q-003` if triggered), and `INV-005` `Done`; `boot_handoff.h` / `sat_bup.h` ABI frozen on `main`.
+- **File / module / interface ownership & conflict prevention:**
+  - `src/sor2/saturn/sor2_sat_main.c` and `src/sor2/saturn/sor2_sat_io.c` are touched by `M2.3-load`, `M2.3-region`, and `M2.3-user` if left unsplit! **Mandatory pre-`W3` split (coordinator, 1 small refactor commit at `W3` entry):** factor `sor2_sat_main.c` hooks cleanly into `sor2_sat_load.c` (Stream A), `sor2_sat_user.c` (Stream E: handoff, pause, BUP sync, `L+R+Start`), and keep `sor2_sat_io.c` owned by Stream E with a 1-line `sor2_region_version_byte()` getter implemented by Stream D (`sor2_region.c`), while Stream B owns `src/sor2/render/**` + `sor2_probe_t` counters and Stream C owns `src/sor2/sound/**`, `src/sor2/saturn/sor2_sat_sound.c`, `src/audio/**`, and `src/common/sat_audio.{h,c}`.
+  - `tools/pack/pack_sor2.py`: Stream C (`SFX.PAK` FM/PSG extension, if any per `INV-003`) lands before Stream D (`CORE_JP.PAK` / JP-only standalone mode), or edits disjoint subcommands/modules (`tools/pack/sor2_sfx.py` vs. `tools/pack/sor2_region.py`).
+- **Expected integration order & responsibility:** Coordinator merges in dependency-minimizing order: (1) `M2.3-load`, (2) `M2.3-video`, (3) `M2.3-audio`, (4) `M2.3-region`, (5) `M2.3-user`, checking `footprint.x` (`__end <= 0x060F8000`) and muted Mednafen smoke boot after each merge.
+- **Exit criteria & validation gates:** Each subsystem passes its card's unit, host-parity, and muted Mednafen `-ss.dbg_cem full` (`none` & `extram4`) checks (`V1`–`V10`).
+- **Unlocked work:** `M2.3-verify` and `M1.3-sound`.
+
+#### Wave `W4` — Full *SoR2* candidate verification (`M2.3-verify`), *SoR2* Sound Room (`M1.3-sound`), and Sign-Off #1 (`M2.3-hardware`)
+
+- **Tasks & suggested workstreams:**
+  - *Stream A (`M2.3-verify` → `M2.3-hardware`):* Flip `TARGET=sor2` to native full-game default, certify `100.0%` (`2,232/2,232` + JP/EU) coverage, run full 8-stage 1P/2P/join/Stage-8/Duel/Ending/BUP/Dual-Audio/Dual-Display Mednafen gates on `none` and `extram4`, and stage `build/hardware-m23-sor2/` (`Ready for sign-off` for Colin).
+  - *Stream B (`M1.3-sound`):* Enrich `tools/pack/bgm_tables.json` titles/credits (`docs/references.md`), build `src/launcher/ui_jukebox.c` against `M2.3-audio`'s audition interface, and verify 60 fps + live `Y` mode-reset seamless loops in `LAUNCHER.BIN` (closing parent `M1.3` once `M1.3-gallery` is also `Done`).
+- **Entry conditions:** `M2.3-load/video/audio/region/user` `Done` (and `M1.2` `Done` for Stream B).
+- **File / module / interface ownership:** Stream A owns `src/sor2/**` and `tools/saturn/sor2_m23_gate.py`; Stream B owns `src/launcher/ui_jukebox.{h,c}`, `tools/pack/bgm_tables.json`, and `docs/references.md`. Coordinator merges `saturn/disc/Makefile` changes.
+- **Exit criteria & validation gates:** `M2.3-verify` passes `V1`–`V10` and stages `V11` for Colin; `M1.3-sound` passes `V7`/`V9` and closes `M1.3`; Colin's physical Saturn Sign-Off #1 closes `M2.3-hardware` and parent `M2.3`.
+- **Unlocked work:** `M3.1` (*SoR1* phase).
+
+#### Waves `W5`–`W6` — *Streets of Rage 1* (`M3.1` → `M3.2` → `M3.3-emulator` → `M3.3-hardware`)
+
+- **`W5` (*SoR1* census, packer, enumeration & parallel lifting):**
+  - First run `M3.1` (`pack_sor1.py` + *SoR1* `.ADP` streams + §3.2 budget verification).
+  - Then run `M3.2` enumeration (`sor1_manifest.json` + disjoint batch queue `research/m3.2-lift-queue.tsv`), fan out `2–4` parallel lifting workers on disjoint `src/sor1/game/sor1_<area>.c` + `tests/parity/sor1/<entry>.c` files (coordinator owns `sor1_game.h`, zero intra-routine `outside_slice` traps per `D-120`), and verify `sor1_native_run.sh` across full `USA` and `JP` 1P/2P/good+bad-ending campaigns.
+- **`W6` (*SoR1* Saturn integration & Sign-Off #2):**
+  - Decompose `M3.3-emulator` into disjoint `sor1-load`, `sor1-video`, `sor1-audio` (+ `LAUNCHER.BIN` *SoR1* Sound Room tab), and `sor1-user` sub-streams mirroring `W3`, merge and pass `V1`–`V10` (including police-car bazooka/napalm 60 fps gate on stock 2 MiB Mednafen), then stage `M3.3-hardware` (`Ready for sign-off` for Colin's Physical Saturn Sign-Off #2).
+
+#### Waves `W7`–`W8` — *Streets of Rage 3 / Bare Knuckle III* (`M4.1` → `M4.2` → `M4.3-emulator` → `M4.3-hardware`)
+
+- **`W7` (*SoR3* 3-edition census, packer, enumeration & parallel lifting):**
+  - First run `M4.1` (3-cartridge `USA`/`JP`/`EU` census, Z80 driver probe, 7-character + branching-stage `pack_sor3.py`, 1/2/3-ROM subset checks, *SoR3* `.ADP` streams + 700 MiB trilogy disc fit check).
+  - Then run `M4.2` 3-edition enumeration + cross-edition alignment (`research/m4.2-lift-queue.tsv`), fan out `3–5` parallel lifting workers on disjoint `src/sor3/game/sor3_<area>.c` + `tests/parity/sor3/<entry>.c` batches, and verify `sor3_native_run.sh` across all 3 editions, 7 characters, Stage 4–7 branches, and 4 endings.
+- **`W8` (*SoR3* Saturn integration & Sign-Off #3):**
+  - Decompose `M4.3-emulator` into disjoint `sor3-load`, `sor3-video` (VDP2 cell/line scroll + fast VDP port path), `sor3-audio` (standalone native C Z80 sequencer + `Streamed` SFX + `LAUNCHER.BIN` *SoR3* Sound Room tab), and `sor3-user` (`USA`/`JP`/`EU`, 6-button blitz/run/roll, `60/50 Hz`, BUP), verify 60.0 fps across heavy 2P waterfront/disco/boss scenes on stock 2 MiB Mednafen (`V1`–`V10`), and stage `M4.3-hardware` (`Ready for sign-off` for Colin's Physical Saturn Sign-Off #3).
+
+#### Wave `W9` — Full Collection `v1.0` Release (`REL-001-build` → `REL-001-verify` → `REL-001-hardware`)
+
+- **Serialized release sequence (single release-coordinator stream + optional parallel read-only audit):**
+  1. `REL-001-build`: Enforce `RELEASE=1` fail-closed build, run full 5-way input catalog matrix (`6-ROM`, `3-ROM US`, `JP/EU-only`, `.zip`, `local/art/` overrides), and prove dual clean-build SHA-256 byte-reproducibility (`V1`, `V2`, `V3`, `V6`, `V12`).
+  2. `REL-001-verify`: Execute the cross-title 4-executable switch, Sound Room, Gallery, 2P co-op, and `SOR_COLL_01` reboot marathon on the exact `RELEASE=1` 6-ROM and 3-ROM images (`V7`–`V10`).
+  3. `REL-001-hardware`: Stage `build/hardware-rel-001/` (`Ready for sign-off`), record Colin's final stock-2-MiB + 4-MiB-cart Satiator `v1.0` acceptance, and finalize release hashes and notes.
 
 ### Shared resource constraints
 
-Use separate branches/worktrees for assigned source changes, under
-`/Users/colinwhite/.codex/worktrees/<name>/sor_collection_saturn` for Codex-created
-worktrees, attached to their chat. Do not disturb existing `.claude/worktrees`
-or drafts. Isolation prevents working-copy collisions, not semantic conflicts.
-Workers do not both append global prototypes/dispatcher cases and assume a
-text union is correct: return those patches to the integrator for name/type/
-call-contract review, build and parity on the merged tree.
-
-Read local inputs read-only from the main checkout. Each worker has unique
-build/output/profile/save/capture paths; several scripts delete their output
-directory, so never share RUN_DIR. Shared parity capture caches are optional:
-one writer publishes a complete input-keyed cache, others consume it read-only,
-or use private caches. Never compile from a tree another worker is editing.
-Coordinate CPU/memory-heavy parity/ymfm renders and Docker builds according to
-observed host capacity; prior worker counts are not a capacity recommendation.
-Stock/full-cache sound-off timing runs may run concurrently per AGENTS; audio
-captures and real-device runs need exclusive audio/device access. No worker
-may use emulator BUP markers on Colin's console.
-
-The coordinator owns TASKS, master-plan updates, discovery IDs and research-log
-integration. Each worker returns evidence and a concise proposed update instead
-of simultaneously rewriting these shared files. Preserve a passing candidate
-and exact inputs before replacing it; rerun only the gates affected by a
-change, plus the explicit merged acceptance gate. Delete temporary captures
-after figures are recorded, and remove completed worktrees only once their
-work is integrated and their owner confirms they are finished.
+1. **Git worktrees vs. gitignored inputs & dirty root tree:**
+   - A secondary `git worktree` does **not** contain untracked/gitignored directories (`local/inputs/`, `local/vendor-src/`, `build/m22c/caps-cache/`, `build/packs/`). Every worker running in a worktree must pass explicit read-only paths (`ROM=/Users/colinwhite/workspace/personal/sor_collection_saturn/local/inputs/...`, `CORE=...`, `CAPS_CACHE=...`) and write outputs exclusively to its own isolated `build/<task>-<worker>/` directory.
+   - Never treat worktree isolation as semantic conflict isolation: two worktrees editing the same dispatcher, shared ABI struct (`boot_handoff.h`, `sat_bup.h`, `sat_manifest.h`), or `.PAK` schema create silent semantic incompatibilities even when `git merge` reports zero textual conflicts.
+   - Remove every temporary worker worktree and branch immediately once merged to `main` (`AGENTS.md`).
+2. **Coordinator-serialized files:**
+   - `TASKS.md`, `research_log.md`, `docs/discoveries.md`, `docs/known_unknowns.md`, `saturn/disc/Makefile`, `src/sor*/game/sor*_game.h`, `src/common/{boot_handoff.h,sat_bup.h,sat_manifest.h}`, and central dispatchers (`sor2_enemy_dispatch.c`, `sor2_item_pass.c`, `sor2_flow_area.c`) have a single owner per wave or are merged solely by the wave coordinator.
+3. **Host CPU / memory contention during ASan/UBSan parity & `ymfm` rendering:**
+   - Full-suite `sor2_parity.sh` compiles hundreds of ASan/UBSan mutant binaries (`clang -fsanitize=address,undefined`); cap total concurrent host parity shards across all parallel agents on this Mac to `<= 8` total worker processes so `120 s` mutant-loop CPU timeouts (`docs/m2.2b-lifting-guide.md:150`) never misfire due to host throttling.
+   - Share `CAPS_CACHE` **read-only** once generated; never allow two processes to populate the same `CAPS_CACHE` or `MEDNAFEN_HOME` directory concurrently.
+4. **Mednafen & physical Saturn concurrency rules (`AGENTS.md`):**
+   - Every unattended Mednafen invocation **must** use an isolated `MEDNAFEN_HOME` (quiet profile) and `-sound.volume 0`.
+   - Timing/picture runs that capture no audio (`FAST=1` / sound off) may run `2–4` instances concurrently in isolated `RUN_DIR`s.
+   - Audio-recording gates (`tools/saturn/audio_gate.py`, `-sound 1 -sound.volume 0` offline `.wav` capture) should run **one at a time** (or at low host load) so host I/O jitter never perturbs emulator capture framing.
+   - Physical Sega Saturn + Satiator hardware (`M2.3-hardware`, `M3.3-hardware`, `M4.3-hardware`, `REL-001-hardware`) is a strictly single-owner, human-in-the-loop resource operated by Colin.

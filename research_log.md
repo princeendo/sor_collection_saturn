@@ -1,5 +1,34 @@
 # Research Log
 
+## 2026-12-07 — Post-Wave-3 execution plan & codebase audit (`1042f08`)
+
+Planning-only re-audit at `HEAD` `1042f0883cfe76651e5c7beb353d20f10dba788a`
+(the prior audit entry below was written against pre-Wave-3 commit `674da34` and
+landed on top of 34 `M2.2c` Wave 3 commits `e33bae8`..`bd94038`). No feature,
+production-code, test-code, dependency, deployment, commit or push changes were
+made; the 14 pre-existing uncommitted `tests/parity/sor2/*.c` edits in the
+working tree were left untouched. Full evidence, findings `A01`–`A16`,
+bidirectional requirement traceability `R1`–`R10`, and open product decisions
+`Q-001`–`Q-004` are in [docs/development_plan_audit.md](docs/development_plan_audit.md);
+12-field executable task contracts, 9-field bounded investigations
+(`INV-001`–`INV-005`), validation procedures (`V1`–`V12`), acyclic dependency
+graph, and conflict-free execution waves (`W0`–`W9`) are in
+[docs/agent_execution_plan.md](docs/agent_execution_plan.md); status and hard
+dependencies are indexed in [TASKS.md](TASKS.md) and
+[research/m2.2c-lift-queue.tsv](research/m2.2c-lift-queue.tsv).
+
+**Confirmed, Host (`1042f08`):**
+- **Wave 3 ledger reconciliation (`A01`, `A04`):** `tools.decomp.sor2_m22c queue build/m22c/scope` reports `2,112` game entries, `1,721` observed, `1,115` inner, **`603` lifted**, **`3` `to_lift`** (`$008550`, `$00841A`, `$008626`), and `391` `never_ran`. `verify_coverage static` reports `583` ported / `0` stubbed / `1,649` unported (`26.1%`) plus stray `$00046A`. Two unmerged local branches remain: `m22c-w3h-wip` (`493bc1b`, drafts of `$00841A`, `$008550`, `$008626`) and `m22c-w3j-wip` (`412c567`, matching the 14 dirty `tests/parity/sor2/*.c` files on `main`). `5` committed specs still carry stale pre-`D-118` comments (`00574C`, `005A42`, `00762C`, `008188`, `00E356`), and `00F6D0` retains `@unreplayable` for frame-wait captures.
+- **Intra-routine `sor2_outside_slice` blind spot & unwired lifted handlers (`A02`, `A03`, `D-120`):** Exhaustive scan of all `59` `sor2_outside_slice` sites and `41` observed indirect jump tables (`build/m22c/scope/*.targets`) found **60 route-observed USA/export blocks** inside Stage-1-truncated `@routine` functions that `sor2_m22b.py::dispatch_targets`/`inner_entries` omit from `sor2_m22c queue` (`34` of `39` `$009382` area-setup targets + `$008234` in `sor2_flow_area.c`; `18` of `25` `$003176` scroll handlers in `sor2_flow_scroll.c` including `$003510`, which directly blocked `m22c-w3h-wip`'s `$00841A`; `$006B3A` in `sor2_menu_select_screen.c`; `6` attract/story steps in `sor2_intro_{screens,text}.c`), plus **8 already-lifted routines** missing C dispatcher `case` arms (`$00845C`, `$008510`, `$01CC2C`, `$01CE98`, `$01BCB6`, `$01E050`, `$01F0BE`, `$01F340`) and duplicate `@routine $018D9A`. Added `Ready` task `M2.2c-branches` ahead of `M2.2c-lift` and `M2.2c-coverage`.
+- **Platform, tooling & sizing defects (`A06`–`A16`):** `src/common/sat_pak.c:8` caps ISO directories at `DIR_ENTRIES = 48` (truncating `/AUDIO/` past 46 files; *SoR2* alone now has **26** tracks in `bgm_tables.json` after `S2_00`) and caches only one directory (`INV-005`/`M2.3-load`). Active Python lint/type checks fail (`ruff check .` `1,135` errors / `840` in `tools tests`; `ruff format --check .` `97` files; `mypy` `254` errors including type bugs in `tools/pack/verify_sor2_packs.py`), assigned to `Ready` task `TOOL-001`. `sor2_probe_t` (`69.6 KiB` `.bss`) wraps `s_ring` at `2,048` frames and caps `s_load`/`s_v1` at `12,288` frames (`M2.3-video` lifetime counters). `tools/disc/manifest.py` omits `"GALLERY"` from `PACK_DIRS` and `SAT_MANIFEST_MAX` is `8,192 B` (`M1.1`/`M1.3-sound`). `sat_save_t` v1 (`1,024 B` = `19` BUP blocks) has `328 B` reserved (`88 B` needed if `Q-001` splits `SOR2_JP` and `SOR2_EU`).
+
+Read-only checks run (temporary `/tmp/sor_audit_check` deleted after run):
+- `UV_NO_SYNC=1 ./invenv.sh pytest -q` -> **498 passed in 200.36 s**.
+- `UV_NO_SYNC=1 ./invenv.sh ruff check .` (exit 1, `1,135` errors), `ruff format --check .` (exit 1, `97` files), `mypy` (exit 1, `254` errors in `34` files).
+- `UV_NO_SYNC=1 ./invenv.sh python -m tools.pack.rom_catalog` -> 6 verified retail payloads / 7 edition IDs (`12` non-edition files ignored).
+- `tools.decomp.callgraph`, `tools.decomp.verify_coverage static`, `tools.decomp.sor2_m22c queue`, and Python AST/regex audits of `src/`, `tests/parity/sor2/`, `build/m22c/scope/`, and the revised planning DAG/links.
+- Limits: No full 585-entry retail ASan/UBSan replay run (~3.5 h single-core), no new Yaul SH-2 / Mednafen build, and no physical Saturn hardware run were executed during this planning audit.
+
 ## 2026-12-07 — Native collection execution plan audit
 
 Planning-only audit of `674da345ef448132485420b61a360041ba730462`. No feature,

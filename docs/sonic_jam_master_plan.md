@@ -18,14 +18,20 @@
 >
 > **Revised 2026-12-03 (`M2.1b`).** The packer's measured packs fit §3.2 after two changes Colin chose. `SFX.PAK` needed 280,526 B against the 256 KiB bank, so the `Streamed` BGM buffers moved to `0x60000`–`0x77FFF` and the bank runs `0x08000`–`0x5FFFF` (352 KiB). Under the exact-repeat loop rule nine *SoR2* tracks looped only after 4.5–15 minutes and two not within 33, so a track whose exact period exceeds its musical one now loops musically (§4.1); `$0117` retunes a channel each pass and loops after 25 passes (18.7 min, review); all 25 *SoR2* streams total 111.6 MiB. `MENU.PAK` was added for the menus' LZ streams (§2.2), and `M2.1b` has a gate (§8) ([M2.1b record](../research/m2.1b-sor2-packer.md)).
 
-> **Revised 2026-12-07 (execution audit).** [TASKS.md](../TASKS.md) remains
+> **Revised 2026-12-07 (execution audit, updated at `1042f08`).** [TASKS.md](../TASKS.md) remains
 > the status/dependency index; [agent_execution_plan.md](agent_execution_plan.md)
 > specifies task contracts, investigations, integration and parallel ownership.
-> [development_plan_audit.md](development_plan_audit.md) records evidence and
-> requirement dispositions. Completed clauses retain their original scope/tier.
-> M2.2c closes gameplay ownership and campaign equivalence; M2.3-audio closes
-> sound ownership and M2.3-verify closes full-title coverage, including editions.
-> No architecture decision is reopened by this decomposition.
+> [development_plan_audit.md](development_plan_audit.md) records evidence,
+> requirement dispositions and open decisions (`Q-001`–`Q-004`). Completed
+> clauses retain their original scope/tier. `M2.2c` closes all reachable
+> gameplay ownership (including intra-routine `sor2_outside_slice` branches in
+> `M2.2c-branches`, `D-120`) and host campaign equivalence; `M2.3-audio` closes
+> sound ownership across all `26` `tools/pack/bgm_tables.json` *SoR2* tracks
+> (`S2_00` was added after `M2.1b`'s initial 25-stream measurement); `M2.3-load`
+> raises `sat_pak.c`'s 48-entry directory cap for the trilogy `/AUDIO/` set;
+> `TOOL-001` restores Python lint/type gates; and `M2.3-verify` closes
+> full-title *SoR2* coverage, including editions. No architecture decision is
+> reopened by this decomposition.
 
 ---
 

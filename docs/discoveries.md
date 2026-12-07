@@ -1674,18 +1674,58 @@ the `M2.2c` capture cache; 2026-12-07).
 
 ## D-119 — SoR2 queue completion and static coverage use different entry models
 
-**Confirmed, Host inspection and analysis (2026-12-07, `674da34`).** Fresh
-`tools.decomp.callgraph` enumeration reproduces 2,232 entries / 30,381
-instruction starts. `verify_coverage static` counts `@routine`/`@stub` only:
-556 ported, zero stubbed, 1,676 unported (24.9%), plus stray `$00046A`.
+**Confirmed, Host inspection and analysis (2026-12-07, updated at `1042f08`).**
+Fresh `tools.decomp.callgraph` enumeration reproduces `2,232` entries (`2,112`
+game, `120` sound) / `30,381` instruction starts (`121,726 B` code). At
+`1042f08` (after `M2.2c` Wave 3), `verify_coverage static` counts
+`@routine`/`@stub` only: `583` ported, `0` stubbed, `1,649` unported (`26.1%`),
+plus stray `$00046A` (and duplicate `@routine $018D9A` across two files).
 `tools.decomp.sor2_m22c queue` uses inner-entry ownership and only observed
-gameplay below the sound-driver boundary: 574 lifted, 32 remaining, 391 game
-entries never observed. Neither number is a complete native gameplay percentage.
+gameplay below the sound-driver boundary: `603` lifted, `3` remaining
+(`$008550`, `$00841A`, `$008626`), `391` game entries never observed. Neither
+number is a complete native gameplay percentage.
 
-The observed queue excludes sound and never-observed candidates; the static
-checker does not understand the queue's ownership model. INV-001 and
-M2.2c-coverage must reconcile these populations with actual owner functions,
-parity and dynamic targets before claiming complete reachable coverage.
-Sound closure remains M2.3-audio; traps never earn implementation credit.
-[Audit and reproduction](development_plan_audit.md),
+The observed queue excludes sound, never-observed candidates, and intra-routine
+truncations (`D-120`); the static checker does not understand the queue's
+ownership model. `INV-001` and `M2.2c-coverage` must reconcile these populations
+with actual owner functions, parity and dynamic targets before claiming complete
+reachable coverage. Sound closure remains `M2.3-audio`; traps never earn
+implementation credit. [Audit and reproduction](development_plan_audit.md),
 [execution contract](agent_execution_plan.md#inv-001-reconcile-routine-coverage).
+
+
+## D-120 — Intra-routine `sor2_outside_slice` traps hide 60 route-observed blocks from `sor2_m22c queue`, and `sat_pak.c` caps directories at 48 entries
+
+**Confirmed, Host code and trace inspection (2026-12-07, `1042f08`).** Two
+structural blind spots were verified during the post-Wave-3 execution audit:
+
+1. **Intra-routine `sor2_outside_slice` blind spot:** `tools/decomp/sor2_m22b.py`'s
+   `dispatch_targets` filters out indirect jump targets that share the same
+   outer routine owner in `sor2_manifest.json`, and `inner_entries` treats every
+   intra-routine instruction block as covered once its enclosing function has an
+   `@routine` tag. Because `M2.2b` tagged outer Stage-1 functions `@routine`
+   while placing Stages 2–8, Duel, and late-attract branches behind
+   `sor2_outside_slice(pc)` — and their parity specs (`tests/parity/sor2/00910C.c`,
+   `003162.c`, `0069BE.c`, `022F34.c`, `02391E.c`) only replay Stage 1 ticks or
+   stop at the first frame wait — **60 route-observed USA/export blocks**
+   remain unimplemented while `sor2_m22c queue` omits them: `34` of `39`
+   area-setup targets at `$009382` (table `$0098DC`) plus `$008234` in
+   `src/sor2/game/sor2_flow_area.c`, `18` of `25` background-scroll handlers at
+   `$003176` (table `$003178`, including `$003510` needed by `$00841A`) in
+   `src/sor2/game/sor2_flow_scroll.c`, Duel character-select continuation
+   `$006B3A` in `src/sor2/game/sor2_menu_select_screen.c`, `3` attract steps in
+   `src/sor2/game/sor2_intro_screens.c`, and `3` story-text steps in
+   `src/sor2/game/sor2_intro_text.c`. In addition, **8 already-lifted routines**
+   with passing parity specs (`$00845C`, `$008510`, `$01CC2C`, `$01CE98`,
+   `$01BCB6`, `$01E050`, `$01F0BE`, `$01F340`) lack `case` arms in
+   `sor2_flow_area.c`, `sor2_enemy_dispatch.c`, and `sor2_item_pass.c`. Assigned
+   to `M2.2c-branches` and enforced by `M2.2c-coverage`.
+2. **`sat_pak.c` 48-entry directory cap & single-directory cache eviction:**
+   `src/common/sat_pak.c:8-11` defines `DIR_ENTRIES 48` (silently truncating ISO
+   directory scans past 48 records, i.e., 46 files after `.` and `..`; *SoR2*
+   alone already defines `26` `.ADP` tracks in `tools/pack/bgm_tables.json`) and
+   caches only one directory (`s_dir_name[16]`), so loading `/SOR2/*.PAK`
+   mid-game evicts `/AUDIO/` and forces a synchronous ~9-frame CD directory
+   re-read on the next BGM start. Assigned to `INV-005` and `M2.3-load`.
+
+See [development_plan_audit.md](development_plan_audit.md) (`A02`, `A03`, `A06`).
