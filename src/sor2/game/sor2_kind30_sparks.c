@@ -92,7 +92,7 @@ void sor2_kind30_throw_setup(uint32_t obj, uint32_t self, uint32_t dx, uint32_t 
  * random words ($00F6B8), in that order. Its callers ($01EF9C, $01EFF2,
  * $01F064) read no register it leaves.
  */
-void sor2_kind30_spark(uint32_t self, uint32_t speed_x, uint16_t dy) {
+void sor2_kind30_spark_from(uint32_t self, uint32_t speed_x, uint16_t dy) {
     if ((sor2_r16(self + OBJ_COUNT) & 7u) != 0u) return;
     uint32_t spark = SPARK_FIRST;
     uint32_t mot = SPARK_MOTION;

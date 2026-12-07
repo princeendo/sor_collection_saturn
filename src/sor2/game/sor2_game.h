@@ -1077,7 +1077,7 @@ void sor2_kind32_holding(uint32_t self);
 /* $01F160: set up the object `obj` (A0) kind $30 `self` (A2) throws (dx D0, dy D1, anim D5.W). */
 void sor2_kind30_throw_setup(uint32_t obj, uint32_t self, uint32_t dx, uint32_t dy, uint16_t anim);
 /* $01F1D4: every eighth frame, kind $30 scatters a spark (speed_x D4, dy D5.W). */
-void sor2_kind30_spark(uint32_t self, uint32_t speed_x, uint16_t dy);
+void sor2_kind30_spark_from(uint32_t self, uint32_t speed_x, uint16_t dy);
 /* $00CDB2: a player jumping with the object it holds: steer, throw in the air, land (d3: for $004CBE). */
 void sor2_hold_jump_state(uint32_t self, uint16_t buttons, uint8_t d3);
 /* $00FC9E: draw the options screen's lines and values, the cursor's line plain. */

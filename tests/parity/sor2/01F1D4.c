@@ -1,5 +1,5 @@
 /*
- * $01F1D4 sor2_kind30_spark: the enemy in A2, the X speed in D4 and the
+ * $01F1D4 sor2_kind30_spark_from: the enemy in A2, the X speed in D4 and the
  * partner's Y step in D5.W. Its callers ($01EF9C, $01EFF2, $01F064) read
  * no register it leaves; work RAM is compared.
  *
@@ -24,8 +24,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_kind30_spark(in->a[2], in->d[4], (uint16_t)in->d[5]);
+    sor2_kind30_spark_from(in->a[2], in->d[4], (uint16_t)in->d[5]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x01F1D4u, call, "sor2_kind30_spark", 2u)
+SOR2_PARITY_ENTRY(0x01F1D4u, call, "sor2_kind30_spark_from", 2u)
