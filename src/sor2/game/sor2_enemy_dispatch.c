@@ -167,8 +167,6 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01804Au: sor2_kind34_leap_attack(self, d3); break;
     case 0x02051Eu: sor2_kind50_leap(self); break;
     case 0x0203F4u: sor2_kind50_dash_start(self); break;
-     * the other handlers of these kinds and every handler of kinds $18,
-     * $1A, $20, $24, $26, $2C, $30, $32, $38 and $3A; any other address. */
     default: sor2_outside_slice(handler); break;
     }
 }
