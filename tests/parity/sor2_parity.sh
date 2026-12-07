@@ -28,6 +28,7 @@
 #   CORE     a CORE_US.PAK to use instead of building one
 #   ENTRIES  only these entries (space-separated, e.g. "0053EA 004B18");
 #            default every tagged routine. The gate runs them all.
+#   CAPS_CACHE  a directory of captures to reuse and add to (below)
 #   NATIVE_RUN  the native run's report (its native_run.txt) to use instead
 #            of running it here
 # Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
@@ -102,14 +103,40 @@ if [ "$replays" = 1 ]; then
     "$repo_dir/invenv.sh" python -m tools.decomp.sor2_m22b nohold-script "$out/nohold.txt"
 fi
 
+# CAPS_CACHE, when set, is a directory shared by parity runs (several
+# worktrees may share one): a capture depends only on the reference, the
+# cartridge, the script and the capture's arguments, never on the lifted
+# code, so one taken before is reused. The key holds the reference's
+# sources, so a change to tools/host_ref/mdrt/ takes fresh captures.
+ref_hash=
+if [ -n "${CAPS_CACHE:-}" ]; then
+    mkdir -p "$CAPS_CACHE"
+    ref_hash=$(cat $m/replay_capture.c $m/m68k.c $m/m68k.h $m/md_bus.c $m/md_vdp.c $m/md_render.c \
+        $m/md_dac.c $m/*.h "$rom" | shasum -a 256 | cut -d ' ' -f 1)
+fi
 capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
     entry=$1 first=$2 every=$3 max=$4 script=$5 file=$6
     shift 6
+    key=
+    if [ -n "$ref_hash" ]; then
+        key=$(printf '%s\n' "$ref_hash" "$entry" "$first" "$every" "$max" \
+            "$(shasum -a 256 < "$script")" "$*" | shasum -a 256 | cut -d ' ' -f 1)
+        if [ -f "$CAPS_CACHE/$key.caps" ] && [ -f "$CAPS_CACHE/$key.out" ]; then
+            cp "$CAPS_CACHE/$key.caps" "$file"
+            cp "$CAPS_CACHE/$key.out" "$file.out"
+            tail -n 1 "$file.out"
+            return
+        fi
+    fi
     rm -rf "$out/capture-run"
     REPLAY_FIRST_FRAME=$first "$out/capture" --capture "$entry:$every:$max:r" "$file" \
         --no-ppm "$@" --lag-free --timing exact --script "$script" ntsc-u "$rom" \
         "$out/capture-run" > "$file.out"
     rm -rf "$out/capture-run"
+    if [ -n "$key" ]; then
+        cp "$file" "$CAPS_CACHE/$key.caps.$$" && mv "$CAPS_CACHE/$key.caps.$$" "$CAPS_CACHE/$key.caps"
+        cp "$file.out" "$CAPS_CACHE/$key.out.$$" && mv "$CAPS_CACHE/$key.out.$$" "$CAPS_CACHE/$key.out"
+    fi
     tail -n 1 "$file.out"
 }
 
