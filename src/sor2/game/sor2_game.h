@@ -1468,3 +1468,16 @@ sor2_left_t sor2_bg_scroll_step_to_mark(sor2_left_t in);    /* $0037C0 */
 sor2_left_t sor2_bg_scroll_camera_x_draw(sor2_left_t in);   /* $0037F2 */
 
 #endif
+
+/* $00A482: the area set-up's shared tail (sor2_flow_area.c), and its
+ * later entries $00A48A and $00A492; $001A18 frames until the queued
+ * graphics DMA is sent; an LZ stream unpacked and queued for DMA. */
+void sor2_area_start_tail(uint8_t d3, uint32_t palette);
+void sor2_area_start_tail_a48a(uint8_t d3, uint32_t palette);
+void sor2_area_start_tail_a492(uint8_t d3, uint32_t palette);
+void sor2_area_wait_dma(void);
+void sor2_area_load_tiles(uint32_t src, uint32_t cmd, uint32_t regs);
+/* $0098DC's area set-up handlers (sor2_area_setups.c): the caller's D3.B
+ * and $00910C's A6 (the area's palette) where they reach the tail. */
+void sor2_area_setup_009b6e(void);
+void sor2_area_setup_009c9c(uint8_t d3, uint32_t palette);

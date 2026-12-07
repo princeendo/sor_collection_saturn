@@ -189,8 +189,9 @@ void sor2_area_fade_in(uint16_t d6, uint16_t d7, uint32_t a6) {
     } while ((sor2_r16(FADE_LEVEL) & 0x8000u) == 0u);
 }
 
-/* Frames ($001A18 with 0) until VBlank has sent the queued graphics DMA. */
-static void wait_dma(void) {
+/* Frames ($001A18 with 0) until VBlank has sent the queued graphics DMA
+ * (also the area handlers' in sor2_area_setups.c). */
+void sor2_area_wait_dma(void) {
     do {
         sor2_wait_frames(0u);
     } while ((sor2_r8(DMA_BUSY) & 1u) != 0u);
@@ -198,7 +199,7 @@ static void wait_dma(void) {
 
 /* Unpack the LZ stream at `src` to $FFA900, a frame, then queue its DMA
  * (the command `cmd`, the length registers `regs`) and a frame more. */
-static void load_tiles(uint32_t src, uint32_t cmd, uint32_t regs) {
+void sor2_area_load_tiles(uint32_t src, uint32_t cmd, uint32_t regs) {
     (void)sor2_decompress(src, UNPACKED);
     sor2_wait_frames(0u);
     sor2_w32(DMA_CMD, cmd);
@@ -248,11 +249,23 @@ static void walk_in(uint8_t d3) {
  * in ($0088C4) with the registers $00910C set; $FFFCFD set; the players
  * walk in.
  */
-static void area_start(uint8_t d3, uint32_t palette) {
+void sor2_area_start_tail(uint8_t d3, uint32_t palette) {
     sor2_w32(0xFFFFFC1Eu, 0u);
     sor2_w32(0xFFFFFC26u, 0u);
+    sor2_area_start_tail_a48a(d3, palette);
+}
+
+/* $00A48A, inside the tail: from the clearing of $FFFC1A and $FFFC22 on
+ * ($00A17A jumps here, its $FFFC1E and $FFFC26 set). */
+void sor2_area_start_tail_a48a(uint8_t d3, uint32_t palette) {
     sor2_w32(0xFFFFFC1Au, 0u);
     sor2_w32(0xFFFFFC22u, 0u);
+    sor2_area_start_tail_a492(d3, palette);
+}
+
+/* $00A492, inside the tail: from the duel's camera X on ($00A220 jumps
+ * here, its scroll positions set). */
+void sor2_area_start_tail_a492(uint8_t d3, uint32_t palette) {
     if (sor2_r16(GAME_MODE) == 2u) sor2_w32(0xFFFFFC22u, 0xFFA00000u);
     sor2_w8(FADING, 0xFFu);
     sor2_w8(0xFFFFFCFDu, 0u);
@@ -288,20 +301,21 @@ static void area_start(uint8_t d3, uint32_t palette) {
  * the sound $0100, the stage title $00907C, $FFFC68 cleared), $0099F0
  * (sor2_script_area_palette), $009A0E ($FFFA40 = $E0), $009A16 (tiles,
  * the sound $0103) and $009A82 (the sound $0112, tiles); the three with
- * tiles go on to the shared tail ($00A482, area_start). Others are
+ * tiles go on to the shared tail ($00A482,
+ * sor2_area_start_tail). Others are
  * outside the slice. `d3` is the caller's D3.B, for the enemies' and
  * players' handlers. Its callers ($0061C8, $007E8C, $0108FA, and
  * $008188, which jumps here) read no register it leaves.
  */
 void sor2_area_setup(uint8_t d3) {
     sor2_w8(0xFFFFFCC9u, 0u);
-    wait_dma();
+    sor2_area_wait_dma();
     uint32_t src = sor2_be32(sor2_data(area_record(TILES_A), 4u));
-    if (src != 0u) load_tiles(src, 0x40000000u, 0x94189300u);
-    wait_dma();
+    if (src != 0u) sor2_area_load_tiles(src, 0x40000000u, 0x94189300u);
+    sor2_area_wait_dma();
     src = sor2_be32(sor2_data(area_record(TILES_B), 4u));
-    if (src != 0u) load_tiles(src, 0x63000000u, 0x94069380u);
-    wait_dma();
+    if (src != 0u) sor2_area_load_tiles(src, 0x63000000u, 0x94069380u);
+    sor2_area_wait_dma();
     src = sor2_be32(sor2_data(area_record(TILES_RAM), 4u));
     if (src != 0u) (void)sor2_decompress(src, 0xFFFF0000u);
 
@@ -328,12 +342,12 @@ void sor2_area_setup(uint8_t d3) {
     case 0x00997Cu:
         sor2_w8(0xFFFFFC40u, 0u);
         sor2_w8(0xFFFFFC41u, 0u);
-        wait_dma();
-        load_tiles(0x106AE0u, 0x77E00002u, 0x94049310u);
+        sor2_area_wait_dma();
+        sor2_area_load_tiles(0x106AE0u, 0x77E00002u, 0x94049310u);
         sor2_sound_request(0x0100u);
         sor2_stage_title();
         sor2_w16(0xFFFFFC68u, 0u);
-        area_start(d3, palette);
+        sor2_area_start_tail(d3, palette);
         break;
     case 0x0099F0u:
         sor2_script_area_palette(palette, 0x40u, 0u, 0x1Fu);
@@ -344,19 +358,21 @@ void sor2_area_setup(uint8_t d3) {
     case 0x009A16u:
         sor2_w8(0xFFFFFC40u, 0u);
         sor2_w8(0xFFFFFC41u, 0u);
-        wait_dma();
-        load_tiles(0x107068u, 0x77E00002u, 0x94049310u);
+        sor2_area_wait_dma();
+        sor2_area_load_tiles(0x107068u, 0x77E00002u, 0x94049310u);
         sor2_sound_request(0x0103u);
-        area_start(d3, palette);
+        sor2_area_start_tail(d3, palette);
         break;
     case 0x009A82u:
         sor2_w8(0xFFFFFC40u, 0u);
         sor2_w8(0xFFFFFC41u, 0u);
         sor2_sound_request(0x0112u);
-        wait_dma();
-        load_tiles(0x107478u, 0x77E00002u, 0x94049310u);
-        area_start(d3, palette);
+        sor2_area_wait_dma();
+        sor2_area_load_tiles(0x107478u, 0x77E00002u, 0x94049310u);
+        sor2_area_start_tail(d3, palette);
         break;
+    case 0x009B6Eu: sor2_area_setup_009b6e(); break;
+    case 0x009C9Cu: sor2_area_setup_009c9c(d3, palette); break;
     default:
         sor2_outside_slice(handler);
         break;
