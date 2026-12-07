@@ -948,5 +948,8 @@ void sor2_kind30_setup(uint32_t self, uint32_t part);
 bool sor2_kind30_no_players(uint32_t self);
 /* $008976: the last stage's clear: no extra lives, buttons on, then $00897E. */
 void sor2_stage_clear_last(void);
+/* M2.2c worker C3 */
+/* $01A26E: kind $20 in the air after a hit, then standing. */
+void sor2_kind20_airborne_state(uint32_t self);
 
 #endif
