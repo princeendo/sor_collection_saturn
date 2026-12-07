@@ -1219,3 +1219,5 @@ void sor2_kind26_held_behind(uint32_t self);
 void sor2_kind20_drop_grab(uint32_t self);
 /* $01BEF8: launch the item `obj` (A0) that `self` (A2) throws. */
 void sor2_kind16_launch_item(uint32_t obj, uint32_t self);
+/* $01F49C: kind $30 state 8, defeated. */
+void sor2_kind30_defeated(uint32_t self);
