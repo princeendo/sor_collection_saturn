@@ -1421,3 +1421,5 @@ void sor2_kind2c_walk_state(uint32_t self);
 void sor2_kind2c_start_state(uint32_t self);
 /* $01E230: enemy kind $2C, state $1C: its chain swung round it. */
 void sor2_kind2c_chain_swing_state(uint32_t self);
+/* $01E6CC: enemy kind $30, state $14: its set-up, then state $18's code. */
+void sor2_kind30_appear_state(uint32_t self);
