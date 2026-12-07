@@ -216,3 +216,43 @@ void sor2_kind34_drop_state(uint32_t self) {
     clear8(self + OBJ_FLAGS_DE, 0x01u);
     or8(self + OBJ_FLAGS_49, 0x80u);
 }
+
+/*
+ * @routine $02063A
+ *
+ * A jump attack of kind $32 (table $01F626), as $018B44 with other
+ * values: the hit and held reactions, the hit-stop +$4A; at the last
+ * frame it stands (state 2, the tail at $01FF20; the height is left).
+ * Otherwise the hit test ($004FB2, `d3`), and on frame 2 the leap; a
+ * landing requests sound $0422. Still in the air and not in state $36,
+ * with a target ($00F234) no more than 9 away in depth and $64 across, it
+ * starts state $36: animation $38 and sound $021D beyond $5A across,
+ * else animation $36. Then the last-frame test again.
+ */
+void sor2_kind50_jump_attack_state(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if (frozen(self)) return;
+    if (!last_frame(self)) {
+        sor2_enemy_hit_test(self, d3);
+        if (sor2_r16(self + OBJ_FRAME) == 2u) {
+            if (leap_step(self)) {
+                sor2_sound_request(SOUND_LAND);
+            } else if (sor2_r16(self + OBJ_STATE) != 0x36u) {
+                const sor2_target_t t = sor2_pick_target(self);
+                if (t.found && t.dy <= 9u && t.dx <= 0x64u) {
+                    sor2_w16(self + OBJ_STATE, 0x36u);
+                    if (t.dx > 0x5Au) {
+                        set_anim(self, 0x38u);
+                        sor2_sound_request(0x021Du);
+                    } else {
+                        set_anim(self, 0x36u);
+                    }
+                    return;
+                }
+            }
+        }
+        if (!last_frame(self)) return;
+    }
+    stand(self);
+}
