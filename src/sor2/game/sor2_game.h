@@ -980,4 +980,9 @@ void sor2_kind1e_walk_state(uint32_t self);
 /* $018B7C: kind $1A state $1A, an attack (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind1a_swing_state(uint32_t self, uint8_t d3);
 
+/* $0138C0: kind $26 state $2A, waiting for the target. */
+void sor2_kind26_wait_state(uint32_t self);
+/* $0139D2: kind $26 state $34, a leap that shakes the screen. */
+void sor2_kind26_leap_state(uint32_t self);
+
 #endif
