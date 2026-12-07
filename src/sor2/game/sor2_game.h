@@ -887,4 +887,7 @@ void sor2_barbon_throw(uint32_t self);
 /* sor2_main_best_players.c */
 void sor2_best_players_screen(void);
 
+
+/* $01D206: enemy kind $14: a leap, then standing. */
+void sor2_kind20_leap_state(uint32_t self);
 #endif
