@@ -101,6 +101,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01A65Eu: sor2_kind32_carry_state(self); break;
     case 0x01D52Au: sor2_kind14_release(self); break;
     case 0x01A376u: sor2_kind20_hop(self, d3); break;
+    case 0x01823Eu: sor2_kind22_jump_attack(self, d3); break;
+    case 0x017BF2u: sor2_kind22_hold(self); break;
     case 0x01236Au: sor2_kind24_hold(self); break;
     case 0x01DDBCu: sor2_kind2c_thrown(self); break;
     case 0x01FCBCu: sor2_kind32_hold(self); break;

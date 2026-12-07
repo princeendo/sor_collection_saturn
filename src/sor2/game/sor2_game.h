@@ -923,6 +923,12 @@ void sor2_kind14_release(uint32_t self);
 void sor2_kind20_hop(uint32_t self, uint8_t d3);
 /* $01983E: enemy kind $20 lets go and stands. */
 void sor2_kind20_let_go(uint32_t self);
+/* $01823E: enemy kind $22, state $30: a jump attack (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind22_jump_attack(uint32_t self, uint8_t d3);
+/* $018000: enemy kind $22 in the air: rises and lands (state $22). */
+void sor2_kind22_air(uint32_t self);
+/* $017BF2: enemy kind $22, states $1A/$1C: holding a player, then the throw or letting go. */
+void sor2_kind22_hold(uint32_t self);
 /* $01236A: enemy kind $24, states $1A/$1C: holding a player, then the throw or letting go. */
 void sor2_kind24_hold(uint32_t self);
 /* $01DDBC: enemy kind $2C, state $0A: thrown, bouncing and getting up. */
