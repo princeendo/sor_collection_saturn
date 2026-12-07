@@ -1118,4 +1118,5 @@ sor2_part_step_t sor2_part_step(uint32_t self);
 uint32_t sor2_kind58_add_link(uint32_t prev, uint32_t self);
 void sor2_kind58_place_links(uint32_t self);
 void sor2_kind58_aim_throw(uint32_t self);
+void sor2_player_air_attack(uint32_t self, uint8_t d3);
 #endif
