@@ -1,5 +1,19 @@
 # Research Log
 
+## 2026-12-07 — M2.2c-branches wave 4 (two workers, stopped early for usage)
+
+W4-A lifted 17 of the 18 background-scroll handlers at jump site `$003176`
+into the cold file `sor2_bg_scrolls.c` (`$003510`, `$003332`–`$0037F2`;
+the shared tail `$0037FC` is now `sor2_scroll_draw_tail`). W4-B lifted the
+area set-ups `$009B6E` and `$009C9C` into `sor2_area_setups.c` and exported
+the area-start tail (`sor2_area_start_tail`, with entry points `$00A48A` and
+`$00A492`). Re-check on `main` (host parity): 22 specs (the 19 entries plus
+`$003162`, `$00910C`, `$008188`) pass, 9,870 plain replays, 110 mutants
+rejected. Skipped for register contracts: `$003616`, `$009BD4`, `$009DAC`,
+`$009F2A`, `$009CBE` ([known unknowns](docs/known_unknowns.md)). 26 set-up
+drafts are on `m22c-w4b-wip`. Cost: weekly usage 82% to 85% for the two
+workers (about 1.5% each; W4-A ran 45 minutes, W4-B 10).
+
 ## 2026-12-07 — Planning package re-verified after `M2.2c-branches` start (`aa541ca`)
 
 Planning-only follow-up to the `1042f08` re-audit (`28ce1b0`); no production,
