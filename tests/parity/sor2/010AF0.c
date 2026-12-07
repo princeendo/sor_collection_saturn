@@ -11,6 +11,14 @@
  *
  * @every 26
  * @sweep FFFC22 -480 0 --step 48
+ * @sweep FFFC22 0 0 --set8 FFF700 00 --set8 FFF701 28 --set8 FFF70C 00 --set8 FFF70D 16
+ * @sweep FFFC22 0 0 --set8 FFF700 00 --set8 FFF701 20 --set8 FFF70C 00 --set8 FFF70D 2C
+ * @sweep FFFC22 0 0 --set8 FFF700 00 --set8 FFF701 2A --set8 FFF70C 00 --set8 FFF70D 30
+ * @sweep FFFC22 0 0 --set8 FFF700 00 --set8 FFF701 2C --set8 FFF70C 00 --set8 FFF70D 30
+ * @mutant s/case 0x01BCB6u: sor2_kind16_blink_out(self); break;//
+ * @mutant s/case 0x01E050u: sor2_kind2c_flung_state(self); break;//
+ * @mutant s/case 0x01F0BEu: sor2_kind30_debris_state(); break;//
+ * @mutant s/case 0x01F340u: sor2_kind30_thrown_state(self); break;//
  * @mutant s/k < 0x78u ? LOW_TABLES/k < 0x20u ? LOW_TABLES/
  * @mutant s/(state \* 2u) - 4u/(state * 2u) - 8u/
  * @mutant s/\& 0x0FFEu)/\& 0x0FFCu)/

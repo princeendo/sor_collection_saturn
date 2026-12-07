@@ -371,8 +371,9 @@ void sor2_area_setup(uint8_t d3) {
  * of $FFFA5E is set and, the first time, the sound $0439 requested (the
  * original jumps to the driver, D1 = 0). Otherwise bit 4 of $FFFA5E is
  * cleared and, at an area's end ($FFFC4A set): the area's end handler
- * from $0081B2 (stage 0: $00839C, $008506, $008452, $00897E; others are
- * outside the slice) with the caller's D6.W, D7.W and A6 (`d6`, `d7`,
+ * from $0081B2 (stage 0: $00839C, $008506, $008452, $00897E; later
+ * stages also $00839E, $00845C, $008510, $008976; $00841A, $008550 and
+ * $008626 are outside the slice) with the caller's D6.W, D7.W and A6 (`d6`, `d7`,
  * `a6`) and D3.B (`d3`); the timer $FFFC3C = $9900 and $FFFC3E cleared,
  * drawn ($001CA6); $FFFC4A cleared; the next area (+2), or the next
  * stage's first, and its set-up ($00910C, which the original jumps to).
@@ -400,6 +401,8 @@ void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
     case 0x00897Eu: sor2_stage_clear(); break;
     case 0x008976u: sor2_stage_clear_last(); break;
     case 0x00839Eu: sor2_area_end_heal(); break;
+    case 0x00845Cu: sor2_area_walk_off(d3); break;
+    case 0x008510u: sor2_end_fade(d6, d7, a6); break;
     default: sor2_outside_slice(handler); break;
     }
     sor2_w16(TIMER, 0x9900u);

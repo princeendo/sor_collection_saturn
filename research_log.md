@@ -1,5 +1,20 @@
 # Research Log
 
+## 2026-12-07 — M2.2c-branches: lifted handlers wired into their dispatchers
+
+The ROM's area-end tables at `$0081B2` (jump `$0081FA`) name `$00845C`
+(stage word `$02` area `$0E`, `$04`/`$00`, `$06`/`$02`, ...) and `$008510`
+(`$02`/`$10`, `$04`/`$02`, `$08`/`$02`, `$0E`/`$00`, ...); the item pass's
+state tables (jump `$010B40`) reach `$01BCB6` (kinds `$16`/`$34`/`$36`
+state `$28`), `$01E050` (`$2C`/`$20`), `$01F0BE` (`$30`/`$2A`) and
+`$01F340` (`$30`/`$2C`). All six were lifted but sent to
+`sor2_outside_slice` by `sor2_area_flow` and `sor2_item_pass`; they now
+have case lines. `$01CC2C` and `$01CE98`, also listed by the re-audit,
+already run through `sor2_enemy_dispatch`'s A2 hand-off. Parity (host):
+`008188` 564 replays and `010AF0` 564 replays pass, with sweeps forcing
+each new path; 32/32 mutants rejected, including one deleting each new
+case.
+
 ## 2026-12-07 — M2.2c wave 3 closed out
 
 Ten workers lifted 25 queue entries plus `$01323A`, `$00F830` and `$01010E`

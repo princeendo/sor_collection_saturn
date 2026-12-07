@@ -9,6 +9,9 @@
  * 0), $008506 (area 3), $008452 (area 5); area 7 runs
  * $00839C and goes on to area 8, outside the stage's seven.
  *
+ * Two more sweeps force later stages' ends: stage word $06 area $02
+ * ($00845C) and stage $08 area $02 ($008510).
+ *
  * Not checked: area 6 ($00897E, the stage clear: most replays end in its
  * sound $010B, which the reference cannot replay) and the next stage
  * ($FFFC44 back to 0), which only follows
@@ -21,6 +24,10 @@
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 06
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 0A
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 0E
+ * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC43 06 --set8 FFFC45 02
+ * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC43 08 --set8 FFFC45 02
+ * @mutant s/case 0x00845Cu: sor2_area_walk_off(d3); break;//
+ * @mutant s/case 0x008510u: sor2_end_fade(d6, d7, a6); break;//
  * @mutant s/if ((t \& 0x18u) != 0u) {/if ((t \& 0x08u) != 0u) {/
  * @mutant s/if ((f \& 0x10u) == 0u) sor2_sound_request(0x0439u);/sor2_sound_request(0x0439u);/
  * @mutant s/sor2_w8(SCRIPT_FLAGS, (uint8_t)(f | 0x10u));//

@@ -11,7 +11,7 @@ route-observed gameplay entries are lifted on `main`, **3** remain in the
 outer queue (`$008550`, `$00841A`, `$008626`, drafted on local branch
 `m22c-w3h-wip`), **60** route-observed intra-routine branch targets sit
 behind `sor2_outside_slice` inside Stage-1-truncated functions (`D-120`),
-**8** already-lifted handlers lack C dispatcher `case` arms (the **14**
+the already-lifted handlers that lacked dispatcher `case` arms are wired (`$00845C`, `$008510`, `$01BCB6`, `$01E050`, `$01F0BE`, `$01F340`; `$01CC2C`/`$01CE98` already ran through the enemy dispatcher's A2 hand-off) (the **14**
 `D-118` spec updates from `m22c-w3j-wip` passed the wave 3 re-check and are
 committed in `c22064f`), and **391** static game entries have never been observed on a route. The
 current static checker reports `583 / 2,232` (`26.1%`) under its `@routine`-only
@@ -89,7 +89,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `INV-004` | Ready | `M2.2a`, `M2.2b` | [Later-route lost-tick applicability](docs/agent_execution_plan.md#inv-004-test-the-lost-tick-rule-beyond-stage-1); bounded reference event study across Stages 2–8. |
 | `INV-005` | Ready | `M2.2a` | [Residency and shared-drive contract](docs/agent_execution_plan.md#inv-005-specify-residency-and-shared-drive-ownership); ordered loads, `sat_pak >= 128` cap, and dual directory caching. |
 | `TOOL-001` | Ready | `ENV-001`, `M0.1` | [Restore Python lint, format and type gates](docs/agent_execution_plan.md#tool-001-restore-python-lint-format-and-type-gates); clean `ruff` and `mypy` across active `tools/` and `tests/`. |
-| `M2.2c-branches` | Ready | `M2.2b` | [Lift 60 truncated intra-routine blocks and wire 8 lifted handlers](docs/agent_execution_plan.md#m22c-branches-lift-truncated-intra-routine-gameplay-branches-and-wire-lifted-handlers); eliminates `D-120` blind spot and unblocks `$00841A` (`$003510`). |
+| `M2.2c-branches` | In progress | `M2.2b` | [Lift 60 truncated intra-routine blocks and wire 8 lifted handlers](docs/agent_execution_plan.md#m22c-branches-lift-truncated-intra-routine-gameplay-branches-and-wire-lifted-handlers); eliminates `D-120` blind spot and unblocks `$00841A` (`$003510`). Dispatcher cases done 2026-12-07; the 60 blocks and the `$018D9A` duplicate remain. |
 | `M2.2c-lift` | Blocked | `M2.2b`, `M2.2c-branches` | [Finish final 3 observed gameplay queue routines](docs/agent_execution_plan.md#m22c-lift-complete-observed-gameplay-routines); rebase `m22c-w3h-wip` (`$00841A`, `$008550`, `$008626`) once `M2.2c-branches` lands. |
 | `M2.2c-parity` | In progress | `M2.2b` | [Close D-118 replay/spec/mutant gaps](docs/agent_execution_plan.md#m22c-parity-close-sound-request-replay-evidence-gaps); the 14 `m22c-w3j-wip` specs are committed (`c22064f`); clean 5 stale notes and remaining mutants. |
 | `M2.2c-coverage` | Blocked | `INV-001`, `M2.2c-branches`, `M2.2c-lift` | [Close reachable gameplay ownership](docs/agent_execution_plan.md#m22c-coverage-close-reachable-gameplay-ownership); upgrades checker for `D-120` and triages/lifts `391` never-observed entries. |
