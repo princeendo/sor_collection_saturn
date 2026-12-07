@@ -1129,6 +1129,8 @@ void sor2_twin_rise(uint32_t self);
 uint32_t sor2_kind58_add_link(uint32_t prev, uint32_t self);
 void sor2_kind58_place_links(uint32_t self);
 void sor2_kind58_aim_throw(uint32_t self);
+bool sor2_kind44_off_screen(uint32_t self);
+uint32_t sor2_kind44_add_shot(uint32_t prev, uint32_t self);
 void sor2_kind36_stand(uint32_t self);
 void sor2_player_air_attack(uint32_t self, uint8_t d3);
 #endif
