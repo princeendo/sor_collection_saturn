@@ -112,6 +112,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x014336u: sor2_kind8_step_down_state(self); break;
     case 0x01A26Eu: sor2_kind20_airborne_state(self); break;
     case 0x01C07Au: sor2_kind16_anim_end_state(self); break;
+    case 0x01F69Au: sor2_kind32_start_state(self); break;
+    case 0x01FDFCu: sor2_kind32_wait_up_state(self); break;
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,
