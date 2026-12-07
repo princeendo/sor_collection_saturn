@@ -1102,6 +1102,11 @@ void sor2_kind34_slide(uint32_t self);
 void sor2_kind34_leap_aim(uint32_t self);
 
 sor2_slot_t sor2_take_any_enemy_slot(void);
+void sor2_twin_copy(uint32_t dst, uint32_t src);
+void sor2_twin_hit_freeze(uint32_t self);
+uint32_t sor2_twin_remove(uint32_t self, uint32_t a0);
+void sor2_twin_hit_test(uint32_t self, uint8_t d3);
+void sor2_twin_hit_test_above2(uint32_t self, uint8_t d3);
 typedef struct {
     uint32_t x;      /* D0: the step's X word << 16 + the shadow X */
     uint32_t y;      /* D1: the step's Y word << 16 + the shadow Y */
@@ -1118,6 +1123,9 @@ sor2_part_step_t sor2_part_step(uint32_t self);
 void sor2_enemy_take_knife(uint32_t self);
 void sor2_enemy_take_pipe(uint32_t self);
 void sor2_enemy_pick_up_item(uint32_t self, uint32_t item);
+void sor2_twin_wait_hit(uint32_t self);
+void sor2_twin_wait_last(uint32_t self);
+void sor2_twin_rise(uint32_t self);
 uint32_t sor2_kind58_add_link(uint32_t prev, uint32_t self);
 void sor2_kind58_place_links(uint32_t self);
 void sor2_kind58_aim_throw(uint32_t self);
