@@ -1298,3 +1298,7 @@ void sor2_kind30_defeated_fall(uint32_t self);
 void sor2_kind18_walk_chain(uint32_t self);
 
 #endif
+/* M2.2c wave 2 worker F3 */
+/* $0240B8, $0240FC: a story text line written whole; a text row blanked. */
+void sor2_story_put_line(uint16_t row, uint16_t line);
+void sor2_story_clear_row(uint16_t row);
