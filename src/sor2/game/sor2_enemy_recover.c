@@ -161,3 +161,33 @@ void sor2_kind36_wait_state(uint32_t self) {
     clear8(self + OBJ_FLAGS_DE, 0x01u);
     or8(self + OBJ_FLAGS_49, 0x80u);
 }
+
+/*
+ * @routine $02076A
+ *
+ * Kind $32 (table $01F626) after a throw: the hit reaction ($00541A),
+ * and from animation $12 up (unsigned) the held reaction ($00552C);
+ * either taken ends the frame. Holding a player (+$48 bit 7), or held
+ * (+$49 bit 4) at the animation's end: animation $0C, state $0C.
+ * Otherwise at the animation's end (+$1E bit 0) it stands (state 2) and,
+ * when its player +$8A is not the last one (+$B0), takes it as the last
+ * one and starts state $28 (animation $3E).
+ */
+void sor2_kind50_after_throw_state(uint32_t self) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_r16(self + OBJ_ANIM) >= 0x12u && sor2_hold_reaction(self)) return;
+    if ((sor2_r8(self + OBJ_FLAGS_48) & 0x80u) == 0u) {
+        if (!last_frame(self)) return;
+        if ((sor2_r8(self + OBJ_FLAGS_49) & 0x10u) == 0u) {
+            stand(self);
+            const uint32_t player = sor2_r32(self + OBJ_TARGET);
+            if (player == sor2_r32(self + OBJ_LAST_TARGET)) return;
+            sor2_w32(self + OBJ_LAST_TARGET, player);
+            sor2_w16(self + OBJ_STATE, 0x28u);
+            set_anim(self, 0x3Eu);
+            return;
+        }
+    }
+    set_anim(self, 0x0Cu);
+    sor2_w16(self + OBJ_STATE, 0x0Cu);
+}

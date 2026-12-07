@@ -97,6 +97,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x0158AAu: sor2_barbon_leap(self); break;
     case 0x01847Au: sor2_kind34_drop_state(self); break;
     case 0x02063Au: sor2_kind50_jump_attack_state(self, d3); break;
+    case 0x02076Au: sor2_kind50_after_throw_state(self); break;
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,

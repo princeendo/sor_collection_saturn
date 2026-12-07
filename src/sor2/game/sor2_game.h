@@ -908,6 +908,8 @@ void sor2_barbon_leap(uint32_t self);
 void sor2_kind34_drop_state(uint32_t self);
 /* $02063A: enemy kind $32: a jump attack (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind50_jump_attack_state(uint32_t self, uint8_t d3);
+/* $02076A: enemy kind $32: after a throw. */
+void sor2_kind50_after_throw_state(uint32_t self);
 /* $022FE4: start the story's timed fade in. */
 void sor2_story_fade_in_start(uint16_t period, uint16_t offset, uint16_t count, uint32_t src);
 #endif
