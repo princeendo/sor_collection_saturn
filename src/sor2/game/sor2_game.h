@@ -1297,7 +1297,6 @@ void sor2_kind30_defeated_fall(uint32_t self);
 /* $016DD6: kind $18 state 2 (table $016B6A), walking about; may lunge and throw a chain. */
 void sor2_kind18_walk_chain(uint32_t self);
 
-#endif
 /* M2.2c wave 2 worker F3 */
 /* sor2_ending_credits.c: $024634, $02466E: a line of the end font's big letters; one row of it to `port`. */
 void sor2_ending_big_text(uint32_t rec);
@@ -1332,3 +1331,5 @@ void sor2_story_clear_row(uint16_t row);
 void sor2_chain_spread_x(uint32_t self, uint32_t part, uint16_t d1);
 /* $01C5CA: kind $14 walking and deciding its next move. */
 void sor2_kind14_walk_state(uint32_t self);
+
+#endif
