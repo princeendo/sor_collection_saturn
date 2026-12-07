@@ -85,7 +85,7 @@ void sor2_kind34_state04(uint32_t self) {
  * frame 8 it requests sound $0420. The dispatcher reads no register it
  * leaves.
  */
-void sor2_kind34_slide(uint32_t self, uint8_t d3) {
+void sor2_kind34_slide_attack(uint32_t self, uint8_t d3) {
     if (sor2_hit_reaction(self)) return;
     const uint8_t pause = sor2_r8(self + OBJ_PAUSE);
     if (pause != 0u) {

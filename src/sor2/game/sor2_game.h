@@ -1159,7 +1159,7 @@ void sor2_kind22_trail(uint32_t self);
 /* $017E7C: enemy kind $22, state 4: waiting to rise, be hit or be released. */
 void sor2_kind34_state04(uint32_t self);
 /* $0181D4: enemy kind $22, state $2C: a sliding attack (d3: the dispatcher's D3.B, for $004FB2). */
-void sor2_kind34_slide(uint32_t self, uint8_t d3);
+void sor2_kind34_slide_attack(uint32_t self, uint8_t d3);
 /* $0170F4: enemy kind $18, state $1E: at the animation's end, the call to the object at +$AA. */
 void sor2_kind24_call(uint32_t self);
 /* $0172EA: enemy kind $18, state $18: a hop attack (d3: the dispatcher's D3.B, for $004FB2). */

@@ -1,5 +1,5 @@
 /*
- * $0181D4 sor2_kind34_slide: the enemy in A2 and the dispatcher's D3.B,
+ * $0181D4 sor2_kind34_slide_attack: the enemy in A2 and the dispatcher's D3.B,
  * from the enemy dispatcher ($00DDE6, table $01751C state $2C), which
  * reads no register it leaves.
  * Its $02xx sound requests take the Z80 bus in the driver: those
@@ -20,8 +20,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_kind34_slide(in->a[2], (uint8_t)in->d[3]);
+    sor2_kind34_slide_attack(in->a[2], (uint8_t)in->d[3]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x0181D4u, call, "sor2_kind34_slide", 2u)
+SOR2_PARITY_ENTRY(0x0181D4u, call, "sor2_kind34_slide_attack", 2u)

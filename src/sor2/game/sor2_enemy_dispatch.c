@@ -157,7 +157,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01BDBEu: sor2_kind22_jump_fall(self, d3); break;
     case 0x01BF84u: sor2_kind22_trail(self); break;
     case 0x017E7Cu: sor2_kind34_state04(self); break;
-    case 0x0181D4u: sor2_kind34_slide(self, d3); break;
+    case 0x0181D4u: sor2_kind34_slide_attack(self, d3); break;
     case 0x0170F4u: sor2_kind24_call(self); break;
     case 0x0172EAu: sor2_kind24_hop(self, d3); break;
     case 0x013180u: sor2_kind38_hit(self); break;
