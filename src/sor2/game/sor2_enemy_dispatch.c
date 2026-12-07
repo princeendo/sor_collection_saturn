@@ -207,10 +207,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x02051Eu: sor2_kind50_leap(self); break;
     case 0x0203F4u: sor2_kind50_dash_start(self); break;
     case 0x01CBDAu: sor2_kind14_slow_down(self); break;            /* kind $14 (table $01C110) */
-    case 0x01CC2Cu: (void)sor2_kind14_wait_turn(self, d3); break;  /* kind $14; A2 left: see the spec */
     case 0x01CCEEu: sor2_kind14_cross(self, d3); break;            /* kind $14 */
     case 0x01CD88u: sor2_kind14_throw_off(self, d3); break;        /* kind $14 */
-    case 0x01CE98u: (void)sor2_kind14_leave(self, d3); break;      /* kind $14; A2 left: see the spec */
     case 0x01CFECu: sor2_kind14_hit(self); break;                  /* kind $14 */
     case 0x01CFF8u: sor2_kind14_defeated(self); break;             /* kind $14 */
     case 0x01D004u: sor2_kind14_knocked_down(self); break;         /* kind $14 */
@@ -235,6 +233,9 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
  * was clear, $00EDDC moves the object in the walkable area. `d3` is the
  * D3.B the first handler gets; $00EDDC leaves its edge flag in D3.B for
  * the next. A handler's own D3 is not kept (see the report in the spec).
+ * The A2 a handler leaves is the object the clear, the area move and the
+ * next step (+$100) use: every handler leaves its own, but kind $14's
+ * pair removal ($01D1F8) can leave another.
  * Returns the D3.B, D6.W and D7.W the last $00EDDC leaves (`left`'s when
  * none runs) and `left`'s A6: what a handler leaves in them is not
  * returned (see sor2_enemy_pass); `loose` marks where that happened.
@@ -261,7 +262,16 @@ static sor2_left_t enemy_pass(sor2_left_t left) {
             } else {
                 const uint32_t slot = table + (uint32_t)(int32_t)(int16_t)(uint16_t)(state * 2u) - 4u;
                 const uint32_t handler = sor2_be32(sor2_data(slot, 4u));
-                run_handler(self, handler, d3);
+                /* Kind $14's $01CC2C and $01CE98 can leave another A2
+                 * (the pair's removal, $01D1F8): the rest of this pass
+                 * then runs from it, as on the 68000. */
+                if (handler == 0x01CC2Cu) {
+                    self = sor2_kind14_wait_turn(self, d3);
+                } else if (handler == 0x01CE98u) {
+                    self = sor2_kind14_leave(self, d3);
+                } else {
+                    run_handler(self, handler, d3);
+                }
                 left.loose |= SOR2_LOOSE_D6_D7;
                 if (handler == 0x01446Au || handler == 0x014A42u || handler == 0x014E16u) left.loose |= SOR2_LOOSE_A6;
             }
