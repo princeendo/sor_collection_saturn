@@ -428,20 +428,10 @@ def call_edges(manifest: Mapping, within: set[int]) -> dict[int, set[int]]:
     return edges
 
 
-def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], done: set[int],
-               seeds: set[int]) -> list[dict]:
-    """The entries of ``edges`` not in ``done``, each after every entry it
-    calls (callees first). Mutually recursive entries form one group, lifted
-    together. The 68000 sound driver's entries come after the game's:
-    ``Streamed`` mode, which the slice ships, replaces most of their work
-    (known unknowns). Among the groups ready at once, the one whose hottest
-    transitive caller (or itself) has the most Stage 1 instructions per tick
-    goes first, so the work under hot dispatchers comes early; then its own
-    work, then the lowest address."""
-    import heapq
-
+def scc_groups(edges: Mapping[int, set[int]]) -> tuple[list[list[int]], dict[int, int]]:
+    """Strongly connected components of ``edges`` (Tarjan, iterative), callees
+    first: each group's member list, sorted, and each node's group index."""
     nodes = sorted(edges)
-    # Tarjan's strongly connected components, iterative.
     index: dict[int, int] = {}
     low: dict[int, int] = {}
     on: set[int] = set()
@@ -483,6 +473,23 @@ def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], don
                     if w == v:
                         break
                 groups.append(sorted(group))
+    return groups, comp
+
+
+def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], done: set[int],
+               seeds: set[int]) -> list[dict]:
+    """The entries of ``edges`` not in ``done``, each after every entry it
+    calls (callees first). Mutually recursive entries form one group, lifted
+    together. The 68000 sound driver's entries come after the game's:
+    ``Streamed`` mode, which the slice ships, replaces most of their work
+    (known unknowns). Among the groups ready at once, the one whose hottest
+    transitive caller (or itself) has the most Stage 1 instructions per tick
+    goes first, so the work under hot dispatchers comes early; then its own
+    work, then the lowest address."""
+    import heapq
+
+    nodes = sorted(edges)
+    groups, comp = scc_groups(edges)
     callers: dict[int, set[int]] = {e: set() for e in nodes}
     for a, bs in edges.items():
         for b in bs:

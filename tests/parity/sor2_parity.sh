@@ -123,7 +123,11 @@ capture() { # ENTRY FIRST_TICK EVERY MAX SCRIPT FILE [run_mdrt options]
 # lower for the title, menus and boot); "@join-every N" spaces the join
 # script's captures (default 20; 1 for an entry it calls once);
 # "@nohold-every N" spaces the captures on the route without --hold-life
-# (none without it), from "@nohold-from TICK" (default 1623).
+# (none without it), from "@nohold-from TICK" (default 1623). "@route NAME"
+# captures on research/m2.2a-routes/NAME.txt instead of 2p-ab-brawl (M2.2c:
+# code only another route runs; tools/decomp/sor2_m22c.py names it): the
+# whole-game bot routes (1p-*, 2p-*) with --hold-life, duel,
+# continue-gameover and options without it.
 spec() { # ENTRY KEY
     sed -n "s/^ \* @$2 //p" "tests/parity/sor2/$1.c"
 }
@@ -145,6 +149,13 @@ nohold_from() {
     echo "${n:-1623}"
 }
 mutants() { spec "$1" mutant; }
+route_name() { # @route NAME: the route the captures come from
+    n=$(spec "$1" route)
+    echo "${n:-2p-ab-brawl}"
+}
+route_hold() { # the whole-game bot routes run with the life held
+    case $1 in 1p-* | 2p-*) echo --hold-life ;; esac
+}
 
 # A mutant run with a CPU time limit: one that loops forever is caught
 # (killed), not left to hang the run.
@@ -170,8 +181,15 @@ for e in $entries; do
         continue
     fi
     caps="$out/$e.caps"
-    printf '%s route %s\n' "$e" "$(capture "$e" "$(from_tick "$e")" "$(every "$e")" 512 research/m2.2a-routes/2p-ab-brawl.txt \
-        "$caps.route" --hold-life)" >> "$report"
+    rn=$(route_name "$e")
+    if [ ! -f "research/m2.2a-routes/$rn.txt" ]; then
+        printf '%s FAIL: no route research/m2.2a-routes/%s.txt\n' "$e" "$rn" >> "$report"
+        ok=0
+        continue
+    fi
+    # shellcheck disable=SC2046
+    printf '%s route %s\n' "$e" "$(capture "$e" "$(from_tick "$e")" "$(every "$e")" 512 "research/m2.2a-routes/$rn.txt" \
+        "$caps.route" $(route_hold "$rn"))" >> "$report"
     printf '%s join %s\n' "$e" "$(capture "$e" 2100 "$(join_every "$e")" 128 tests/parity/scripts/sor2_p2_join.txt \
         "$caps.join")" >> "$report"
     : > "$caps.nohold"
