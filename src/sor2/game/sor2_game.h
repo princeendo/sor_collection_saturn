@@ -1193,3 +1193,7 @@ void sor2_kind22_recover_18116(uint32_t self);
 void sor2_player_hold_hit_state(uint32_t self, uint8_t d3);
 /* $00C97C: a player's landing that scores. */
 void sor2_player_land_score_state(uint32_t self);
+/* $01830E: kind $22 waits for a target, then wakes. */
+void sor2_kind22_wake_state(uint32_t self);
+/* $0138F6: kind $26 ends its hold: a throw or standing again. */
+void sor2_kind26_hold_end_state(uint32_t self);
