@@ -1,307 +1,140 @@
-rank	entry	route	first_tick	place	group	callees	callers
-1	$00E3B4	2p-ab-brawl	16098	stage 2	1	0	5
-2	$01CB44	2p-ab-brawl	16098	stage 2	1	0	2
-3	$01CFD0	2p-ab-brawl	16098	stage 2	1	0	9
-4	$01CB72	2p-ab-brawl	16099	stage 2	1	0	0
-5	$01D56E	2p-ab-brawl	16154	stage 2	1	2	7
-6	$01D1D0	2p-ab-brawl	16196	stage 2	1	0	3
-7	$01D57E	2p-ab-brawl	16227	stage 2	1	2	2
-8	$01CEE0	2p-ab-brawl	16227	stage 2	1	3	0
-9	$01CF2E	2p-ab-brawl	16276	stage 2	1	4	0
-10	$01D050	2p-ab-brawl	17023	stage 2	1	2	10
-11	$01CB80	2p-ab-brawl	16098	stage 2	1	4	0
-12	$01CBDA	2p-ab-brawl	16099	stage 2	1	4	0
-13	$01CC2C	2p-ab-brawl	16124	stage 2	1	7	0
-14	$01CFF8	2p-ab-brawl	17023	stage 2	1	5	0
-15	$018D9A	2p-ab-brawl	17114	stage 2	1	0	2
-16	$018C54	2p-ab-brawl	17114	stage 2	1	4	9
-17	$01D0E8	2p-ab-brawl	17024	stage 2	1	4	0
-18	$018FC6	2p-ab-brawl	17115	stage 2	1	0	3
-19	$018FF4	2p-ab-brawl	17115	stage 2	1	0	3
-20	$018EDE	2p-ab-brawl	17115	stage 2	1	2	2
-21	$019022	2p-ab-brawl	17118	stage 2	1	0	2
-22	$019050	2p-ab-brawl	17118	stage 2	1	0	2
-23	$018F9E	2p-ab-brawl	17122	stage 2	1	0	2
-24	$018C44	2p-ab-brawl	17129	stage 2	1	4	2
-25	$018E1A	2p-ab-brawl	17129	stage 2	1	0	2
-26	$018DC2	2p-ab-brawl	17115	stage 2	1	10	0
-27	$01C4EC	2p-ab-brawl	18508	stage 2	1	3	1
-28	$01C566	2p-ab-brawl	18644	stage 2	1	3	1
-29	$01CCEE	2p-ab-brawl	18959	stage 2	1	5	0
-30	$01D206	2p-ab-brawl	18980	stage 2	1	2	0
-31	$01CFEC	2p-ab-brawl	19149	stage 2	1	6	0
-32	$01D4C2	2p-ab-brawl	20152	stage 2	1	3	0
-33	$01D004	2p-ab-brawl	20169	stage 2	1	4	0
-34	$01CD88	2p-ab-brawl	20177	stage 2	1	5	0
-35	$011CF8	2p-ab-brawl	20183	stage 2	1	2	0
-36	$01CE98	2p-ab-brawl	20184	stage 2	1	6	0
-37	$00F7AC	2p-ab-brawl	20851	stage 2	1	0	5
-38	$01C2EA	2p-ab-brawl	16098	stage 2	1	26	0
-39	$01C5CA	2p-ab-brawl	19033	stage 2	1	17	0
-40	$01D52A	2p-ab-brawl	20852	stage 2	1	3	0
-41	$01851E	2p-ab-brawl	21431	stage 2	1	15	0
-42	$018BCE	2p-ab-brawl	21431	stage 2	1	1	0
-43	$01D49A	2p-ab-brawl	21431	stage 2	1	0	0
-44	$018752	2p-ab-brawl	21665	stage 2	1	15	0
-45	$018A54	2p-ab-brawl	21673	stage 2	1	3	0
-46	$01D436	2p-ab-brawl	22126	stage 2	1	2	0
-47	$0086EA	2p-ab-brawl	22560	stage 2	1	0	1
-48	$01A904	2p-ab-brawl	24827	stage 2	1	0	0
-49	$019FAE	2p-ab-brawl	24918	stage 2	1	1	2
-50	$01A060	2p-ab-brawl	24918	stage 2	1	0	3
-51	$019A2C	2p-ab-brawl	24827	stage 2	1	17	0
-52	$019CE8	2p-ab-brawl	24918	stage 2	1	16	0
-53	$01A4FA	2p-ab-brawl	25008	stage 2	1	3	0
-54	$01A0C6	2p-ab-brawl	25027	stage 2	1	3	0
-55	$01A26E	2p-ab-brawl	25073	stage 2	1	2	0
-56	$01A314	2p-ab-brawl	25104	stage 2	1	2	1
-57	$01A376	2p-ab-brawl	25128	stage 2	1	3	0
-58	$01A798	2p-ab-brawl	25264	stage 2	1	1	0
-59	$014336	2p-ab-brawl	26680	stage 3	1	2	0
-60	$018B7C	2p-ab-brawl	32524	stage 3	1	3	0
-61	$01ACD8	2p-ab-brawl	33505	stage 3	1	2	1
-62	$01C092	2p-ab-brawl	33505	stage 3	1	1	0
-63	$01BD34	2p-ab-brawl	33897	stage 3	1	2	0
-64	$01BDA6	2p-ab-brawl	33921	stage 3	1	2	0
-65	$01BCE6	2p-ab-brawl	34224	stage 3	1	2	0
-66	$01C0E6	2p-ab-brawl	34543	stage 3	1	2	0
-67	$020884	2p-ab-brawl	40143	stage 3	1	1	1
-68	$0208C4	2p-ab-brawl	40143	stage 3	1	0	2
-69	$020A08	2p-ab-brawl	40143	stage 3	1	1	1
-70	$0209E0	2p-ab-brawl	40143	stage 3	1	2	5
-71	$020B4C	2p-ab-brawl	40143	stage 3	1	0	2
-72	$020822	2p-ab-brawl	40143	stage 3	1	7	0
-73	$02099C	2p-ab-brawl	40143	stage 3	1	4	0
-74	$020934	2p-ab-brawl	40144	stage 3	1	1	0
-75	$020A7A	2p-ab-brawl	41083	stage 3	1	1	0
-76	$020B16	2p-ab-brawl	41084	stage 3	1	1	0
-77	$020B94	2p-ab-brawl	41480	stage 3	1	3	0
-78	$018E74	2p-ab-brawl	41540	stage 3	1	10	0
-79	$01830E	2p-ab-brawl	41699	stage 3	1	1	0
-80	$01BDBE	2p-ab-brawl	41789	stage 3	1	2	0
-81	$01BA28	2p-ab-brawl	42047	stage 3	1	0	0
-82	$01BA82	2p-ab-brawl	42061	stage 3	1	0	0
-83	$018364	2p-ab-brawl	42217	stage 3	1	0	0
-84	$0183A4	2p-ab-brawl	42263	stage 3	1	0	0
-85	$0183C6	2p-ab-brawl	42279	stage 3	1	0	0
-86	$0183D8	2p-ab-brawl	42339	stage 3	1	1	0
-87	$01823E	2p-ab-brawl	42460	stage 3	1	3	0
-88	$017C4A	2p-ab-brawl	42492	stage 3	1	3	0
-89	$017E7C	2p-ab-brawl	42644	stage 3	1	2	0
-90	$017F10	2p-ab-brawl	42645	stage 3	1	0	0
-91	$017F6A	2p-ab-brawl	42951	stage 3	1	1	2
-92	$01759C	2p-ab-brawl	41699	stage 3	1	13	0
-93	$01783C	2p-ab-brawl	42428	stage 3	1	11	0
-94	$018000	2p-ab-brawl	42956	stage 3	1	0	2
-95	$017FC4	2p-ab-brawl	42952	stage 3	1	3	0
-96	$018040	2p-ab-brawl	42972	stage 3	1	2	0
-97	$018116	2p-ab-brawl	42997	stage 3	1	2	0
-98	$0181A2	2p-ab-brawl	43014	stage 3	1	2	0
-99	$0181D4	2p-ab-brawl	43024	stage 3	1	2	0
-100	$018B44	2p-ab-brawl	46883	stage 4	1	4	0
-101	$016BBE	2p-ab-brawl	52421	stage 4	1	19	0
-102	$016DD6	2p-ab-brawl	52421	stage 4	1	19	0
-103	$017274	2p-ab-brawl	52483	stage 4	1	1	1
-104	$01722A	2p-ab-brawl	52483	stage 4	1	2	0
-105	$0170F4	2p-ab-brawl	52484	stage 4	1	2	0
-106	$017190	2p-ab-brawl	52513	stage 4	1	0	1
-107	$017132	2p-ab-brawl	52513	stage 4	1	5	0
-108	$0172EA	2p-ab-brawl	52635	stage 4	1	4	0
-109	$0173DC	2p-ab-brawl	52655	stage 4	1	5	0
-110	$008550	2p-ab-brawl	54116	stage 4	1	5	1
-111	$0138C0	2p-ab-brawl	60151	stage 4	1	1	0
-112	$0127B4	2p-ab-brawl	60443	stage 4	1	0	8
-113	$01377A	2p-ab-brawl	60443	stage 4	1	0	1
-114	$0135F6	2p-ab-brawl	60443	stage 4	1	7	0
-115	$013180	2p-ab-brawl	60767	stage 4	1	2	0
-116	$01342A	2p-ab-brawl	60803	stage 4	1	4	0
-117	$013400	2p-ab-brawl	60839	stage 4	1	3	0
-118	$013A34	2p-ab-brawl	61523	stage 4	1	0	4
-119	$0129DA	2p-ab-brawl	60151	stage 4	1	15	0
-120	$012C00	2p-ab-brawl	60419	stage 4	1	14	0
-121	$0134CC	2p-ab-brawl	60726	stage 4	1	6	0
-122	$0135BA	2p-ab-brawl	61524	stage 4	1	4	0
-123	$013826	2p-ab-brawl	61678	stage 4	1	2	0
-124	$0129B0	2p-ab-brawl	61839	stage 4	1	2	0
-125	$00355E	2p-ab-brawl	63824	stage 5	1	0	3
-126	$01744A	2p-ab-brawl	64728	stage 5	1	1	0
-127	$0174BA	2p-ab-brawl	64729	stage 5	1	3	0
-128	$0190D6	2p-ab-brawl	68505	stage 5	1	15	0
-129	$019924	2p-ab-brawl	68505	stage 5	1	1	0
-130	$019972	2p-ab-brawl	68506	stage 5	1	2	0
-131	$01930A	2p-ab-brawl	68558	stage 5	1	15	0
-132	$0198BE	2p-ab-brawl	68559	stage 5	1	0	0
-133	$01968E	2p-ab-brawl	68817	stage 5	1	4	0
-134	$01D276	2p-ab-brawl	72511	stage 5	1	1	0
-135	$01D34E	2p-ab-brawl	72847	stage 5	1	5	1
-136	$01D30E	2p-ab-brawl	72800	stage 5	1	1	0
-137	$01D2EE	2p-ab-brawl	73018	stage 5	1	0	0
-138	$01BFD6	2p-ab-brawl	73021	stage 5	1	2	0
-139	$01C004	2p-ab-brawl	73041	stage 5	1	2	0
-140	$01C07A	2p-ab-brawl	73083	stage 5	1	2	0
-141	$011E0C	2p-ab-brawl	74602	stage 5	1	14	0
-142	$01288A	2p-ab-brawl	74602	stage 5	1	1	0
-143	$01201A	2p-ab-brawl	75146	stage 5	1	13	0
-144	$0125AA	2p-ab-brawl	75242	stage 5	1	6	0
-145	$01236A	2p-ab-brawl	75375	stage 5	1	1	0
-146	$0127EC	2p-ab-brawl	75570	stage 5	1	5	0
-147	$0124A2	2p-ab-brawl	75776	stage 5	1	4	0
-148	$0123BE	2p-ab-brawl	75887	stage 5	1	0	1
-149	$0123EE	2p-ab-brawl	75391	stage 5	1	3	0
-150	$0127C2	2p-ab-brawl	76272	stage 5	1	0	1
-151	$012796	2p-ab-brawl	76273	stage 5	1	0	1
-152	$01265A	2p-ab-brawl	76252	stage 5	1	7	0
-153	$0197F6	2p-ab-brawl	81442	stage 6	1	1	0
-154	$01983E	2p-ab-brawl	81480	stage 6	1	0	1
-155	$019866	2p-ab-brawl	81457	stage 6	1	3	0
-156	$017BAC	2p-ab-brawl	89892	stage 6	1	1	0
-157	$01A420	2p-ab-brawl	90751	stage 6	1	2	0
-158	$01A45C	2p-ab-brawl	90767	stage 6	1	2	0
-159	$0162E0	2p-ab-brawl	97328	stage 7	1	1	0
-160	$01B27A	2p-ab-brawl	97936	stage 7	1	0	2
-161	$01BF84	2p-ab-brawl	97937	stage 7	1	0	0
-162	$01BBD0	2p-ab-brawl	98851	stage 7	1	2	0
-163	$01BEF8	2p-ab-brawl	98851	stage 7	1	2	1
-164	$01BE08	2p-ab-brawl	98816	stage 7	1	4	0
-165	$01BCB6	2p-ab-brawl	98874	stage 7	1	0	0
-166	$01A4A8	2p-ab-brawl	102055	stage 7	1	4	0
-167	$01A5CE	2p-ab-brawl	102200	stage 7	1	1	0
-168	$014AD6	2p-ab-brawl	107605	stage 7	1	2	0
-169	$010F3E	2p-ab-brawl	110263	stage 7	1	0	3
-170	$01DC8C	2p-ab-brawl	110264	stage 7	1	1	2
-171	$01DDBC	2p-ab-brawl	110415	stage 7	1	3	0
-172	$01DC24	2p-ab-brawl	110576	stage 7	1	1	1
-173	$01D9F0	2p-ab-brawl	110576	stage 7	1	2	2
-174	$01D5DE	2p-ab-brawl	110263	stage 7	1	20	0
-175	$01D812	2p-ab-brawl	110263	stage 7	1	20	0
-176	$01E314	2p-ab-brawl	110577	stage 7	1	0	1
-177	$01E324	2p-ab-brawl	110577	stage 7	1	0	1
-178	$01E33E	2p-ab-brawl	110577	stage 7	1	2	2
-179	$01E230	2p-ab-brawl	110577	stage 7	1	6	0
-180	$01DD7E	2p-ab-brawl	111827	stage 7	1	2	0
-181	$0128E6	2p-ab-brawl	113888	stage 8	1	2	0
-182	$0158AA	2p-ab-brawl	117108	stage 8	1	2	0
-183	$00839E	2p-ab-brawl	119218	stage 8	1	1	1
-184	$01847A	2p-ab-brawl	119601	stage 8	1	0	0
-185	$0184C6	2p-ab-brawl	119647	stage 8	1	0	0
-186	$01804A	2p-ab-brawl	120043	stage 8	1	3	0
-187	$01812E	2p-ab-brawl	121089	stage 8	1	3	0
-188	$0139D2	2p-ab-brawl	122259	stage 8	1	2	0
-189	$0137A4	2p-ab-brawl	123048	stage 8	1	2	0
-190	$01E864	2p-ab-brawl	123732	stage 8	1	0	1
-191	$01ECF8	2p-ab-brawl	123732	stage 8	1	2	3
-192	$01E6CC	2p-ab-brawl	123732	stage 8	1	6	0
-193	$01EBC0	2p-ab-brawl	123732	stage 8	1	2	0
-194	$01F69A	2p-ab-brawl	123757	stage 8	1	0	0
-195	$01FDFC	2p-ab-brawl	123757	stage 8	1	0	0
-196	$01EC54	2p-ab-brawl	124713	stage 8	1	0	0
-197	$01EC96	2p-ab-brawl	124799	stage 8	1	2	0
-198	$01FE38	2p-ab-brawl	124800	stage 8	1	0	0
-199	$01F800	2p-ab-brawl	124879	stage 8	1	14	0
-200	$01FF3C	2p-ab-brawl	124890	stage 8	1	3	0
-201	$01FCBC	2p-ab-brawl	125026	stage 8	1	1	0
-202	$0202D8	2p-ab-brawl	125036	stage 8	1	2	0
-203	$02051E	2p-ab-brawl	125205	stage 8	1	3	0
-204	$02063A	2p-ab-brawl	125238	stage 8	1	4	0
-205	$02076A	2p-ab-brawl	125447	stage 8	1	2	0
-206	$01ED60	2p-ab-brawl	126193	stage 8	1	0	0
-207	$01EEF6	2p-ab-brawl	126285	stage 8	1	1	0
-208	$01E8BC	2p-ab-brawl	126365	stage 8	1	13	0
-209	$01F160	2p-ab-brawl	126610	stage 8	1	2	1
-210	$01F0FE	2p-ab-brawl	126610	stage 8	1	2	3
-211	$01F1D4	2p-ab-brawl	126610	stage 8	1	1	3
-212	$01EF74	2p-ab-brawl	126610	stage 8	1	4	0
-213	$01F2C4	2p-ab-brawl	126610	stage 8	1	0	1
-214	$01F340	2p-ab-brawl	126610	stage 8	1	1	0
-215	$01EFCA	2p-ab-brawl	126626	stage 8	1	4	0
-216	$01F03C	2p-ab-brawl	126658	stage 8	1	4	0
-217	$01F2BA	2p-ab-brawl	128441	stage 8	1	0	1
-218	$01F0BE	2p-ab-brawl	123732	stage 8	1	2	0
-219	$01F544	2p-ab-brawl	128441	stage 8	1	1	2
-220	$01F4FC	2p-ab-brawl	126419	stage 8	1	7	0
-221	$01F37C	2p-ab-brawl	128424	stage 8	1	5	0
-222	$01F49C	2p-ab-brawl	128638	stage 8	1	1	0
-223	$008976	2p-ab-brawl	128946	stage 8	1	15	1
-224	$0082A2	2p-ab-brawl	129334	ending	1	3	1
-225	$024590	2p-ab-brawl	131182	boot, logos, title and attract	1	2	1
-226	$022072	2p-ab-brawl	131183	boot, logos, title and attract	1	0	1
-227	$022EC0	2p-ab-brawl	131183	boot, logos, title and attract	1	4	1
-228	$022A56	2p-ab-brawl	131194	boot, logos, title and attract	1	1	2
-229	$022AB8	2p-ab-brawl	131543	boot, logos, title and attract	1	0	2
-230	$0220B6	2p-ab-brawl	131543	boot, logos, title and attract	1	1	1
-231	$0221C0	2p-ab-brawl	131663	boot, logos, title and attract	1	0	2
-232	$02461A	2p-ab-brawl	131663	boot, logos, title and attract	1	0	1
-233	$02466E	2p-ab-brawl	131663	boot, logos, title and attract	1	1	1
-234	$024634	2p-ab-brawl	131663	boot, logos, title and attract	1	1	2
-235	$022076	2p-ab-brawl	132323	boot, logos, title and attract	1	0	1
-236	$0221C4	2p-ab-brawl	132804	boot, logos, title and attract	1	0	2
-237	$02207A	2p-ab-brawl	133463	boot, logos, title and attract	1	0	1
-238	$0221C8	2p-ab-brawl	133943	boot, logos, title and attract	1	0	2
-239	$02207E	2p-ab-brawl	134603	boot, logos, title and attract	1	0	1
-240	$0221CC	2p-ab-brawl	135083	boot, logos, title and attract	1	0	2
-241	$0221D0	2p-ab-brawl	135744	boot, logos, title and attract	1	0	2
-242	$022082	2p-ab-brawl	136404	boot, logos, title and attract	1	0	1
-243	$0221D4	2p-ab-brawl	136884	boot, logos, title and attract	1	0	2
-244	$0220EA	2p-ab-brawl	131663	boot, logos, title and attract	1	9	1
-245	$022086	2p-ab-brawl	137544	boot, logos, title and attract	1	1	1
-246	$021FD4	2p-ab-brawl	131182	boot, logos, title and attract	1	26	4
-247	$0242A0	2p-ab-brawl	140856	boot, logos, title and attract	1	1	2
-248	$0240B8	2p-ab-brawl	140856	boot, logos, title and attract	1	3	1
-249	$00B30C	2p-ms-air	2774	stage 1	1	3	2
-250	$00B18A	2p-ms-air	2882	stage 1	1	1	2
-251	$00B2B4	2p-ms-air	2882	stage 1	1	1	2
-252	$00CDB2	2p-ms-air	3362	stage 1	1	5	2
-253	$00C750	2p-ms-air	3602	stage 1	1	4	2
-254	$00C97C	2p-ms-air	5957	stage 1	1	1	2
-255	$00B1E2	2p-ms-air	15302	stage 1	1	3	2
-256	$00C656	2p-ms-air	40322	stage 3	1	1	2
-257	$0138F6	2p-ms-air	64311	stage 4	1	0	0
-258	$013954	2p-ms-air	64317	stage 4	1	1	0
-259	$01DF60	2p-ms-air	110922	stage 7	1	5	0
-260	$01E050	2p-ms-air	110961	stage 7	1	3	0
-261	$01E1BA	2p-ms-air	111109	stage 7	1	0	2
-262	$01E1CA	2p-ms-air	111109	stage 7	1	0	2
-263	$01E08A	2p-ms-air	111109	stage 7	1	6	0
-264	$01E196	2p-ms-air	111109	stage 7	1	2	0
-265	$01E3F8	2p-ms-air	113037	stage 7	1	3	0
-266	$020174	2p-ms-air	125357	stage 8	1	0	0
-267	$0203F4	2p-ms-air	125493	stage 8	1	2	0
-268	$020442	2p-ms-air	125505	stage 8	1	3	0
-269	$0201DA	2p-ms-air	125513	stage 8	1	1	0
-270	$01A624	1p-brawl	28527	stage 2	1	0	0
-271	$01A65E	1p-brawl	28559	stage 2	1	0	0
-272	$01A722	1p-brawl	28592	stage 2	1	2	0
-273	$01A77E	1p-brawl	28620	stage 2	1	3	0
-274	$01B9D8	1p-brawl	37759	stage 3	1	0	2
-275	$007A7A	1p-brawl	51917	stage 3	1	0	1
-276	$013306	1p-brawl	80500	stage 4	1	3	0
-277	$013382	1p-brawl	80500	stage 4	1	1	1
-278	$01BAD4	1p-brawl	91870	stage 5	1	6	0
-279	$01BC86	1p-brawl	91937	stage 5	1	0	0
-280	$01E476	1p-brawl	139270	stage 7	1	3	0
-281	$0204D0	1p-brawl	154841	stage 8	1	2	0
-282	$0207E6	1p-brawl	155053	stage 8	1	3	0
-283	$01FCFC	1p-brawl	155332	stage 8	1	1	0
-284	$020672	1p-brawl	156010	stage 8	1	3	0
-285	$01323A	1p-air	86667	stage 4	1	3	0
-286	$01B648	1p-air	117552	stage 6	1	0	2
-287	$01AA0E	2p-ab-brawl	33505	stage 3	1	24	0
-288	$01AD20	2p-ab-brawl	33931	stage 3	1	23	0
-289	$017BF2	1p-air	163295	stage 8	1	0	0
-290	$017E30	1p-air	163301	stage 8	1	0	0
-291	$00AE3A	1p-grapple	2405	stage 1	1	0	2
-292	$00AF6E	1p-grapple	2406	stage 1	1	3	2
-293	$00A268	duel	1995	boot, logos, title and attract	1	0	3
-294	$0105DE	duel	2006	boot, logos, title and attract	1	0	3
-295	$0101FA	duel	2080	boot, logos, title and attract	1	0	1
-296	$0104B4	duel	2080	boot, logos, title and attract	1	0	1
-297	$0102CA	duel	2895	boot, logos, title and attract	1	2	1
-298	$00F088	continue-gameover	6747	stage 1	1	4	0
-299	$022FE4	continue-gameover	23199	boot, logos, title and attract	1	0	1
-300	$023ABE	continue-gameover	23289	boot, logos, title and attract	1	0	1
-301	$0240FC	continue-gameover	23289	boot, logos, title and attract	1	2	1
-302	$00FC9E	options	1468	boot, logos, title and attract	1	2	1
-303	$00F830	options	1467	boot, logos, title and attract	1	8	4
-304	$00841A	2p-ab-brawl	59632	stage 4	12	5	1
-305	$008626	2p-ab-brawl	22559	stage 2	12	5	1
-306	$01010E	duel	1986	boot, logos, title and attract	12	32	4
+rank	entry	route	first_tick	place	group	callees	callers	tails
+1	$01FF3C	2p-ab-brawl	124890	stage 8	2	4	27	$00513A
+2	$01CEE0	2p-ab-brawl	16227	stage 2	1	3	1	-
+3	$01CF2E	2p-ab-brawl	16276	stage 2	1	4	2	-
+4	$01D050	2p-ab-brawl	17023	stage 2	1	2	10	-
+5	$01CFF8	2p-ab-brawl	17023	stage 2	1	6	0	$00E7E0
+6	$018C54	2p-ab-brawl	17114	stage 2	1	4	10	-
+7	$01D0E8	2p-ab-brawl	17024	stage 2	1	4	0	-
+8	$018EDE	2p-ab-brawl	17115	stage 2	1	2	2	-
+9	$018C44	2p-ab-brawl	17129	stage 2	1	5	2	$018C54
+10	$01CCEE	2p-ab-brawl	18959	stage 2	1	5	6	-
+11	$01CB80	2p-ab-brawl	16098	stage 2	1	5	1	$01CCEE
+12	$01CBDA	2p-ab-brawl	16099	stage 2	1	5	0	$01CCEE
+13	$01CC2C	2p-ab-brawl	16124	stage 2	1	9	0	$01CCEE $01CF2E
+14	$01C5CA	2p-ab-brawl	19033	stage 2	1	19	1	$00F088 $00F0E0 $00F130 $00F1E8 $00F212
+15	$01CFEC	2p-ab-brawl	19149	stage 2	1	10	0	$00513A $00E908 $00E964 $01FF3C
+16	$01D004	2p-ab-brawl	20169	stage 2	1	7	0	$00513A $00E964 $01FF3C
+17	$01CD88	2p-ab-brawl	20177	stage 2	1	6	1	$01CCEE
+18	$01C2EA	2p-ab-brawl	16098	stage 2	1	38	0	$00E63E $00F088 $00F0E0 $00F130 $00F1E8 $00F212 $01C5CA $01CB80 $01CCEE $01CD88 $01CEE0 $01D1D0 $01D276 $01D49A $01D4C2
+19	$011CF8	2p-ab-brawl	20183	stage 2	1	2	0	-
+20	$01CE98	2p-ab-brawl	20184	stage 2	1	8	0	$01CCEE $01CF2E
+21	$01851E	2p-ab-brawl	21431	stage 2	1	20	0	$00E63E $00F088 $00F0E0 $00F130 $00F212 $018752 $018BCE
+22	$018A54	2p-ab-brawl	21673	stage 2	1	3	1	-
+23	$019CE8	2p-ab-brawl	24918	stage 2	1	17	1	$00F0E0 $00F212
+24	$019A2C	2p-ab-brawl	24827	stage 2	1	20	0	$00F0E0 $00F212 $019CE8 $01A904
+25	$01A0C6	2p-ab-brawl	25027	stage 2	1	5	0	$00513A $01FF3C
+26	$01C092	2p-ab-brawl	33505	stage 3	1	1	1	-
+27	$01AD20	2p-ab-brawl	33931	stage 3	1	25	1	$00F088 $00F0E0 $00F130 $00F212
+28	$01AA0E	2p-ab-brawl	33505	stage 3	1	29	0	$00E63E $00F088 $00F0E0 $00F130 $00F212 $01AD20 $01C092
+29	$0209E0	2p-ab-brawl	40143	stage 3	1	2	5	-
+30	$020B4C	2p-ab-brawl	40143	stage 3	1	0	2	-
+31	$02099C	2p-ab-brawl	40143	stage 3	1	4	1	-
+32	$020822	2p-ab-brawl	40143	stage 3	1	8	0	$02099C
+33	$020A7A	2p-ab-brawl	41083	stage 3	1	1	0	-
+34	$020B16	2p-ab-brawl	41084	stage 3	1	1	0	-
+35	$020B94	2p-ab-brawl	41480	stage 3	1	3	0	-
+36	$018E74	2p-ab-brawl	41540	stage 3	1	10	1	$018EDE
+37	$018DC2	2p-ab-brawl	17115	stage 2	1	11	0	$018E74 $018EDE
+38	$01830E	2p-ab-brawl	41699	stage 3	1	1	1	-
+39	$01BA82	2p-ab-brawl	42061	stage 3	1	0	1	-
+40	$0183C6	2p-ab-brawl	42279	stage 3	1	0	0	-
+41	$01783C	2p-ab-brawl	42428	stage 3	1	12	1	$00F0E0
+42	$017FC4	2p-ab-brawl	42952	stage 3	1	3	0	-
+43	$018040	2p-ab-brawl	42972	stage 3	1	2	0	-
+44	$016DD6	2p-ab-brawl	52421	stage 4	1	21	1	$00F088 $00F0E0 $00F130 $00F212
+45	$016BBE	2p-ab-brawl	52421	stage 4	1	24	0	$00E63E $00F088 $00F0E0 $00F130 $00F212 $016DD6 $01744A
+46	$017274	2p-ab-brawl	52483	stage 4	1	1	1	-
+47	$01722A	2p-ab-brawl	52483	stage 4	1	2	0	-
+48	$017132	2p-ab-brawl	52513	stage 4	1	5	0	-
+49	$0173DC	2p-ab-brawl	52655	stage 4	1	6	1	$0172EA
+50	$008550	2p-ab-brawl	54116	stage 4	1	6	1	$008510
+51	$012C00	2p-ab-brawl	60419	stage 4	1	15	1	$00F0E0 $00F212
+52	$0129DA	2p-ab-brawl	60151	stage 4	1	18	0	$00F0E0 $00F212 $012C00 $0138C0
+53	$0135F6	2p-ab-brawl	60443	stage 4	1	7	0	-
+54	$0134CC	2p-ab-brawl	60726	stage 4	1	6	0	-
+55	$01342A	2p-ab-brawl	60803	stage 4	1	4	0	-
+56	$0135BA	2p-ab-brawl	61524	stage 4	1	4	0	-
+57	$013826	2p-ab-brawl	61678	stage 4	1	3	1	$00EC22
+58	$0129B0	2p-ab-brawl	61839	stage 4	1	2	0	-
+59	$0190D6	2p-ab-brawl	68505	stage 5	1	20	0	$00E63E $00F088 $00F0E0 $00F130 $00F212 $01930A $019924
+60	$01968E	2p-ab-brawl	68817	stage 5	1	4	1	-
+61	$01D34E	2p-ab-brawl	72847	stage 5	1	5	1	-
+62	$01D30E	2p-ab-brawl	72800	stage 5	1	1	0	-
+63	$01201A	2p-ab-brawl	75146	stage 5	1	14	1	$00F0E0 $00F212
+64	$011E0C	2p-ab-brawl	74602	stage 5	1	17	0	$00F0E0 $00F212 $01201A $01288A
+65	$0125AA	2p-ab-brawl	75242	stage 5	1	6	0	-
+66	$0123EE	2p-ab-brawl	75391	stage 5	1	3	0	$0123BE
+67	$0127EC	2p-ab-brawl	75570	stage 5	1	5	1	-
+68	$0124A2	2p-ab-brawl	75776	stage 5	1	4	0	-
+69	$01265A	2p-ab-brawl	76252	stage 5	1	7	0	-
+70	$019866	2p-ab-brawl	81457	stage 6	1	3	0	$01983E
+71	$017BAC	2p-ab-brawl	89892	stage 6	1	1	1	-
+72	$01759C	2p-ab-brawl	41699	stage 3	1	17	0	$00F0E0 $01783C $017BAC $01830E
+73	$01A420	2p-ab-brawl	90751	stage 6	1	2	1	-
+74	$01A4FA	2p-ab-brawl	25008	stage 2	1	4	0	$01A420
+75	$01A45C	2p-ab-brawl	90767	stage 6	1	2	0	-
+76	$0162E0	2p-ab-brawl	97328	stage 7	1	1	1	-
+77	$01BEF8	2p-ab-brawl	98851	stage 7	1	2	1	-
+78	$01BE08	2p-ab-brawl	98816	stage 7	1	5	0	$01BAD4
+79	$01A5CE	2p-ab-brawl	102200	stage 7	1	2	0	$01A798
+80	$01DC8C	2p-ab-brawl	110264	stage 7	1	1	2	-
+81	$01D9F0	2p-ab-brawl	110576	stage 7	1	2	2	$01DC24
+82	$01DD7E	2p-ab-brawl	111827	stage 7	1	2	4	-
+83	$01D812	2p-ab-brawl	110263	stage 7	1	23	1	$00F0E0 $00F130 $00F212 $01DD7E
+84	$01D5DE	2p-ab-brawl	110263	stage 7	1	25	0	$00E63E $00F0E0 $00F130 $00F212 $01D812 $01DD7E
+85	$00839E	2p-ab-brawl	119218	stage 8	1	1	1	-
+86	$0137A4	2p-ab-brawl	123048	stage 8	1	4	0	$00EC22 $013826
+87	$01EBC0	2p-ab-brawl	123732	stage 8	1	2	1	-
+88	$01E6CC	2p-ab-brawl	123732	stage 8	1	7	0	$01EBC0
+89	$01EC54	2p-ab-brawl	124713	stage 8	1	0	0	-
+90	$01EC96	2p-ab-brawl	124799	stage 8	1	2	0	-
+91	$0202D8	2p-ab-brawl	125036	stage 8	1	3	0	$01FCFC
+92	$01EEF6	2p-ab-brawl	126285	stage 8	1	1	0	-
+93	$01F0FE	2p-ab-brawl	126610	stage 8	1	2	3	-
+94	$01EF74	2p-ab-brawl	126610	stage 8	1	4	0	-
+95	$01EFCA	2p-ab-brawl	126626	stage 8	1	4	0	-
+96	$01F03C	2p-ab-brawl	126658	stage 8	1	4	0	-
+97	$01F37C	2p-ab-brawl	128424	stage 8	1	5	1	-
+98	$01F4FC	2p-ab-brawl	126419	stage 8	1	11	0	$00513A $00E964 $01F37C $01FF3C
+99	$01F2BA	2p-ab-brawl	128441	stage 8	1	1	1	$01F2C4
+100	$01F0BE	2p-ab-brawl	123732	stage 8	1	2	0	-
+101	$01F49C	2p-ab-brawl	128638	stage 8	1	1	0	-
+102	$0220B6	2p-ab-brawl	131543	boot, logos, title and attract	1	1	1	-
+103	$024634	2p-ab-brawl	131663	boot, logos, title and attract	2	1	3	-
+104	$02466E	2p-ab-brawl	131663	boot, logos, title and attract	2	2	1	$024634
+105	$0220EA	2p-ab-brawl	131663	boot, logos, title and attract	1	9	2	-
+106	$022086	2p-ab-brawl	137544	boot, logos, title and attract	1	1	1	-
+107	$021FD4	2p-ab-brawl	131182	boot, logos, title and attract	1	27	4	$0220EA
+108	$0240B8	2p-ab-brawl	140856	boot, logos, title and attract	1	3	1	-
+109	$00B2B4	2p-ms-air	2882	stage 1	1	1	2	-
+110	$00C750	2p-ms-air	3602	stage 1	1	7	2	$004CBE $00C77C $01FF3C
+111	$00C97C	2p-ms-air	5957	stage 1	1	2	2	$00C77C
+112	$013954	2p-ms-air	64317	stage 4	1	1	2	-
+113	$0138F6	2p-ms-air	64311	stage 4	1	1	0	$013954
+114	$01DF60	2p-ms-air	110922	stage 7	1	5	2	-
+115	$01E230	2p-ab-brawl	110577	stage 7	1	7	0	$01DF60 $01E314 $01E324
+116	$01E050	2p-ms-air	110961	stage 7	1	3	0	-
+117	$01E196	2p-ms-air	111109	stage 7	1	2	1	$01E1BA $01E1CA
+118	$01E08A	2p-ms-air	111109	stage 7	1	8	0	$01DF60 $01E196 $01E1BA $01E1CA
+119	$020442	2p-ms-air	125505	stage 8	1	3	0	-
+120	$01A77E	1p-brawl	28620	stage 2	1	4	0	$01A376
+121	$013306	1p-brawl	80500	stage 4	1	4	0	$013382
+122	$01E476	1p-brawl	139270	stage 7	1	4	1	$01DD7E
+123	$01E3F8	2p-ms-air	113037	stage 7	1	5	0	$01DD7E $01E476
+124	$0204D0	1p-brawl	154841	stage 8	1	3	0	$01FE38
+125	$0207E6	1p-brawl	155053	stage 8	1	4	0	$00F03A
+126	$020672	1p-brawl	156010	stage 8	1	4	0	$01FE38
+127	$01323A	1p-air	86667	stage 4	1	3	0	-
+128	$00AE3A	1p-grapple	2405	stage 1	1	0	4	-
+129	$00AF6E	1p-grapple	2406	stage 1	1	3	2	-
+130	$00A268	duel	1995	boot, logos, title and attract	1	0	3	-
+131	$0105DE	duel	2006	boot, logos, title and attract	1	0	3	-
+132	$0101FA	duel	2080	boot, logos, title and attract	1	0	1	-
+133	$0104B4	duel	2080	boot, logos, title and attract	1	1	1	$001CE8
+134	$0102CA	duel	2895	boot, logos, title and attract	1	2	1	-
+135	$0240FC	continue-gameover	23289	boot, logos, title and attract	1	2	1	-
+136	$00F830	options	1467	boot, logos, title and attract	1	9	4	$0165B2
+137	$00841A	2p-ab-brawl	59632	stage 4	13	8	1	$008452 $00845C $008510
+138	$008626	2p-ab-brawl	22559	stage 2	13	6	1	$008510
+139	$01010E	duel	1986	boot, logos, title and attract	13	32	4	$0018D0 $001B0C $001CA6 $008812 $00910C

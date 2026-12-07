@@ -34,3 +34,18 @@ def test_first_runs_prefers_the_earlier_route(tmp_path: Path) -> None:
     runs = sor2_m22c.first_runs(tmp_path, ("a", "b"))
     assert runs[0x100] == (0, "a", 5, "stage 2")
     assert runs[0x200] == (1, "b", 0, "stage 2")
+
+
+def test_tail_edges_point_at_the_owner_of_shared_code() -> None:
+    # 0x100 runs 0x100-0x10A; 0x200 runs 0x200-0x204 then jumps to 0x106,
+    # inside 0x100's body.
+    def r(start: str, ranges: list[list[str]]) -> dict:
+        return {"start": start, "ranges": ranges}
+    routines = [r("000100", [["000100", "00010A", "3111"]]),
+                r("000200", [["000200", "000204", "22"], ["000106", "00010A", "11"]])]
+    tails = sor2_m22c.tail_edges(routines, {0x100, 0x200})
+    assert tails == {0x100: set(), 0x200: {0x100}}
+    runs = {0x100: (0, "a", 50, "stage 2"), 0x200: (0, "a", 10, "stage 2")}
+    rows = sor2_m22c.order_queue({0x100: set(), 0x200: set()}, set(), runs, tails)
+    assert [x["entry"] for x in rows] == [0x100, 0x200]
+    assert rows[1]["tails"] == "$000100" and rows[0]["tails"] == "-"

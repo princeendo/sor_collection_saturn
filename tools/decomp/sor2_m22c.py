@@ -12,7 +12,8 @@ The queue holds every game routine (below the 68000 sound driver at
 (``@routine``/``@inside`` tags in ``src/sor2/game/``), leaving out points
 inside other code (``sor2_m22b.inner_entries``). Each entry comes after
 every entry it calls, so its callees exist as C; mutually recursive entries
-form one group. Among entries ready at once, the one the earliest route in
+form one group. An entry that jumps into another routine's code comes
+after that routine (``tail_edges``; the ``tails`` column). Among entries ready at once, the one the earliest route in
 ``ROUTES`` reaches first goes first: the two-player route's entries in game
 order (Stage 2, then Stage 3 ...), then what only the other routes run.
 
@@ -30,7 +31,7 @@ import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from tools.decomp.batches import SOUND_BASE, place, read_ctx
+from tools.decomp.batches import SOUND_BASE, place, read_ctx, routine_insns
 from tools.decomp.sor2_m22b import (call_edges, dispatch_targets, inner_entries, lifted_entries,
                                     read_first, read_targets, scc_groups)
 
@@ -55,11 +56,38 @@ def first_runs(run_dir: Path, routes: Sequence[str] = ROUTES) -> dict[int, tuple
     return out
 
 
+def tail_edges(routines: Sequence[Mapping], within: set[int]) -> dict[int, set[int]]:
+    """Entry -> the entries whose code it jumps into. A ``BRA``/``JMP`` into
+    another routine's body makes that code part of both routines in the
+    manifest; the code belongs to the routine with the nearest entry at or
+    below it that holds it. That owner goes first and exposes the shared
+    code as helpers (``*_at_XXXXXX``) for the entries that jump in."""
+    owners: dict[int, list[int]] = {}
+    for r in routines:
+        entry = int(r["start"], 16)
+        if entry in within:
+            for pc in routine_insns(r):
+                owners.setdefault(pc, []).append(entry)
+    out: dict[int, set[int]] = {e: set() for e in within}
+    for pc, es in owners.items():
+        if len(es) > 1:
+            below = [e for e in es if e <= pc]
+            home = max(below) if below else min(es)
+            for e in es:
+                if e != home:
+                    out[e].add(home)
+    return out
+
+
 def order_queue(edges: Mapping[int, set[int]], done: set[int],
-                runs: Mapping[int, tuple[int, str, int, str]]) -> list[dict]:
-    """The entries of ``edges`` not in ``done``, callees first. Among the
-    groups ready at once, the one with the earliest (route rank, tick) of
-    any member goes first, then the lowest address."""
+                runs: Mapping[int, tuple[int, str, int, str]],
+                tails: Mapping[int, set[int]] | None = None) -> list[dict]:
+    """The entries of ``edges`` not in ``done``, callees (and the owners of
+    code they jump into, ``tails``) first. Among the groups ready at once,
+    the one with the earliest (route rank, tick) of any member goes first,
+    then the lowest address."""
+    tails = tails or {}
+    edges = {e: set(bs) | tails.get(e, set()) for e, bs in edges.items()}
     groups, comp = scc_groups(edges)
     callers: dict[int, set[int]] = {e: set() for e in edges}
     for a, bs in edges.items():
@@ -88,7 +116,8 @@ def order_queue(edges: Mapping[int, set[int]], done: set[int],
                 _, route, tick, where = runs[e]
                 out.append({"entry": e, "route": route, "first_tick": tick, "place": where,
                             "group": len(groups[g]), "callees": len(edges[e]),
-                            "callers": len(callers[e])})
+                            "callers": len(callers[e]),
+                            "tails": " ".join(f"${t:06X}" for t in sorted(tails.get(e, ()))) or "-"})
         for c in waiting[g]:
             pending[c] -= 1
             if pending[c] == 0:
@@ -107,14 +136,14 @@ def queue(run_dir: Path, routes: Sequence[str] = ROUTES) -> tuple[list[dict], di
     within = ran - inner
     edges = call_edges(manifest, within)
     done = lifted_entries()
-    rows = order_queue(edges, done, runs)
+    rows = order_queue(edges, done, runs, tail_edges(routines, within))
     summary = {"game_routines": len(game), "ran": len(ran), "inner": len(ran & inner),
                "lifted": len(within & done), "to_lift": len(rows),
                "never_ran": len(game - ran)}
     return rows, summary
 
 
-COLUMNS = ("entry", "route", "first_tick", "place", "group", "callees", "callers")
+COLUMNS = ("entry", "route", "first_tick", "place", "group", "callees", "callers", "tails")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
