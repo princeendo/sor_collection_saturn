@@ -51,6 +51,7 @@ static void mode_handler(uint32_t target) {
     case 0x0011E4u: sor2_vblank_idle(); break;
     case 0x00093Eu: sor2_vblank_game(); break;
     case 0x023564u: sor2_story_vblank(); break;
+    case 0x021FD4u: sor2_ending_frame(); break;
     default: sor2_outside_slice(target); break; /* $5DB4, $F830, $21FD4, $1010E, slots 22-31 */
     }
 }

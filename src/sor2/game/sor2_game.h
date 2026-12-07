@@ -1299,6 +1299,17 @@ void sor2_kind18_walk_chain(uint32_t self);
 
 #endif
 /* M2.2c wave 2 worker F3 */
+/* sor2_ending_credits.c: $024634, $02466E: a line of the end font's big letters; one row of it to `port`. */
+void sor2_ending_big_text(uint32_t rec);
+void sor2_ending_big_text_row(uint32_t text, uint32_t port);
+/* $0220B6: the ending picture's caption on. */
+void sor2_ending_caption_on(void);
+/* $0220EA: the next credits page drawn. */
+void sor2_ending_next_page(void);
+/* $022086: the ending's picture 5 (the last). */
+void sor2_ending_picture5(void);
+/* $021FD4: the ending's frame handler (mode $1C). */
+void sor2_ending_frame(void);
 /* $017FC4: kind $22's attack from the air. */
 void sor2_kind22_air_attack_state(uint32_t self);
 /* $0127EC: kind $24's spring at a player (d3: the dispatcher's D3.B, for $004FB2). */
