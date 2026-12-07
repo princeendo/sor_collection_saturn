@@ -192,6 +192,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x0162E0u: sor2_electra_return(self); break;       /* Electra, kind $10 */
     case 0x0173DCu: sor2_kind18_leap_attack(self, d3); break; /* kind $18 (table $016B6A) */
     case 0x013306u: sor2_kind38_hold(self, d3); break;      /* kind $26 (table $012948) */
+    case 0x01323Au: sor2_kind38_grab_state(self); break;    /* kind $26, state $24 */
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,
