@@ -892,4 +892,6 @@ void sor2_best_players_screen(void);
 void sor2_kind20_leap_state(uint32_t self);
 /* $01A798: enemy kind $20: grabbing a player, then throwing it. */
 void sor2_kind32_grab_state(uint32_t self);
+/* $01BDA6: enemy kind $16 (and $34, $36): recovering, then standing. */
+void sor2_kind22_recover_state(uint32_t self);
 #endif

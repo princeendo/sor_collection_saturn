@@ -99,3 +99,17 @@ void sor2_kind32_grab_state(uint32_t self) {
     set_anim(self, 0x32u);
     sor2_w16(self + OBJ_STATE, 0x30u);
 }
+
+/*
+ * @routine $01BDA6
+ *
+ * Kind $16 (table $01A976; also kinds $34 and $36) recovering: the hit
+ * and held reactions first ($00541A, $00552C; either taken ends the
+ * frame); once the animation's last frame was shown (+$1E bit 0) it
+ * stands (state 2).
+ */
+void sor2_kind22_recover_state(uint32_t self) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if (last_frame(self)) stand(self);
+}
