@@ -1,5 +1,5 @@
 /*
- * $0173DC sor2_kind24_leap_attack: the enemy in A2, the dispatcher's D3.B
+ * $0173DC sor2_kind18_leap_attack: the enemy in A2, the dispatcher's D3.B
  * (for $004FB2). The dispatcher reads no register it leaves; work RAM is
  * compared.
  *
@@ -46,8 +46,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_kind24_leap_attack(in->a[2], (uint8_t)in->d[3]);
+    sor2_kind18_leap_attack(in->a[2], (uint8_t)in->d[3]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x0173DCu, call, "sor2_kind24_leap_attack", 2u)
+SOR2_PARITY_ENTRY(0x0173DCu, call, "sor2_kind18_leap_attack", 2u)

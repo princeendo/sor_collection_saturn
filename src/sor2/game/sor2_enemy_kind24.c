@@ -107,7 +107,7 @@ static void attack_or_done(uint32_t self, uint8_t d3) {
  * copied here as the guide's shared-tail rule asks. The dispatcher reads
  * no register it leaves.
  */
-void sor2_kind24_leap_attack(uint32_t self, uint8_t d3) {
+void sor2_kind18_leap_attack(uint32_t self, uint8_t d3) {
     if (sor2_hit_reaction(self)) return;
     if (sor2_hold_reaction(self)) return;
     const uint8_t wait = sor2_r8(self + OBJ_FREEZE);
