@@ -1,7 +1,8 @@
 /*
  * $01F03C sor2_kind48_throw_low: kind $30 in A2, from its state table
  * (the pass reads no register it leaves); work RAM is compared. Sounds
- * may read the Z80 bus (@unreplayable). The throw's animation's bit 0 is
+ * that read the Z80 bus replay and are compared since 2026-12-07; the
+ * steps after the throw's sound have mutants. The throw's animation's bit 0 is
  * the thrower's facing ($01F160), so its mutant changes bit 1.
  *
  * @from 126000

@@ -3,8 +3,11 @@
  * The dispatcher reads A2 after it (the $01D1F8 ending can leave another
  * object there), so the returned A2 is compared; work RAM and the sound
  * requests are too. No capture turns at the right edge (screen X $190 or
- * more): that bound is unchecked. The split ($01CD36, sound $0214) takes
- * the Z80 bus and is unchecked here. The D3.B that $00F234 leaves for
+ * more): that bound is unchecked. The split ($01CD36, sound $0214)
+ * reads the Z80 bus; such captures replay since 2026-12-07, but none of
+ * this entry's captures reaches the split (the area move never clamps
+ * here), so its mutants are not rejected and are left out: it is still
+ * unchecked. The D3.B that $00F234 leaves for
  * the attack only matters for a frame with no attack box, which no
  * capture has.
  *

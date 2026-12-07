@@ -3,9 +3,9 @@
  * dispatcher ($00DDE6, table $01E674), which reads no register it leaves.
  * Sweeps set each move kind +$CE (0-$0A) and the counter +$D0 to 0, so
  * every kind's code and the decision run. Sound requests that read the
- * Z80 or YM bus do not replay (@unreplayable): 2 of the 512 captures,
- * and move kind 9's throw (sound $0232) never replays, so that path has
- * no check.
+ * Z80 or YM bus (2 of the 512 captures, and move kind 9's throw, sound
+ * $0232, which the second sweep runs) replay and are compared since
+ * 2026-12-07.
  *
  * @from 126300
  * @every 1
@@ -28,6 +28,9 @@
  * @mutant s/state != 8u \&\& //
  * @mutant s/OBJ_FRAME, 0x13u/OBJ_FRAME, 0x12u/
  * @mutant s/(sor2_enemy_way8(self) ^ 4u)/sor2_enemy_way8(self)/
+ * @mutant s/sor2_w16(self + OBJ_STATE, 0x16u);/sor2_w16(self + OBJ_STATE, 0x18u);/
+ * @mutant s/            set_anim(self, 0x30u);/            set_anim(self, 0x32u);/
+ * @mutant s/SOUND_THROW = 0x0232u/SOUND_THROW = 0x0233u/
  */
 #include "sor2_parity_entry.h"
 
