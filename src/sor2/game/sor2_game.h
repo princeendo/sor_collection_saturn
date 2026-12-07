@@ -923,6 +923,10 @@ void sor2_kind14_release(uint32_t self);
 void sor2_kind20_hop(uint32_t self, uint8_t d3);
 /* $01983E: enemy kind $20 lets go and stands. */
 void sor2_kind20_let_go(uint32_t self);
+/* $01BD34: enemy kinds $16/$34/$36, state $2C: a leap, landing or reaching for a player. */
+void sor2_kind16_leap(uint32_t self);
+/* $01BC86: kinds $16/$34/$36, state $26: the X offset into the shadow, state $28. */
+void sor2_kind16_land_offset(uint32_t self);
 /* $01823E: enemy kind $22, state $30: a jump attack (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind22_jump_attack(uint32_t self, uint8_t d3);
 /* $018000: enemy kind $22 in the air: rises and lands (state $22). */

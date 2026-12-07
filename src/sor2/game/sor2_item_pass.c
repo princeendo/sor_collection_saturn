@@ -44,6 +44,7 @@ static void run_state(uint32_t self, uint8_t d3) {
     case 0x013DAAu: sor2_enemy_approach(self, d3); break;
     case 0x015FA6u: sor2_spark_fly(self); break;
     case 0x015FEEu: sor2_spark_bounce(self); break;
+    case 0x01BC86u: sor2_kind16_land_offset(self); break;
     /* Not run in Stage 1 (ticks 1623-15489 of the route, with and
      * without held life): $011C62 $011C7A $011CA6 $011CF8 $01722A, the other enemy kinds'
      * handlers, and any other address. */
