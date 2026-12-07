@@ -27,6 +27,7 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     switch (handler) {
     case 0x00AE96u: sor2_attack_state(self, d3); break;
     case 0x00AEF4u: sor2_moving_attack_state(self, d3); break;
+    case 0x00AF6Eu: sor2_hop_attack_state(self, d3); break;
     case 0x00AFF8u: sor2_jump_attack_state(self, d3); break;
     case 0x00B0AAu: sor2_leap_attack_state(self, d3); break;
     case 0x00B18Au: sor2_special_attack_state(self, d3); break;
@@ -63,6 +64,7 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     case 0x00C97Cu: sor2_player_land_score_state(self); break;
     case 0x00B2B4u: sor2_special_attack_state_b2b4(self, d3); break;
     /* Outside the Stage 1 slice: $00AF6E $00B148 $00B18A $00B1E2 $00B256
+    /* Outside the Stage 1 slice: $00B148 $00B18A $00B1E2 $00B256
      * $00B2B4 $00B3A6
      * $00C656 $00C750 $00C97C $00CDB2, and any other address. */
     default: sor2_outside_slice(handler); break;

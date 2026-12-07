@@ -1197,6 +1197,8 @@ void sor2_kind24_leap_attack(uint32_t self, uint8_t d3);
 uint32_t sor2_kind24_chain_step(uint32_t self, uint32_t obj);
 /* $013306: enemy kind $26, state $26: holding a player (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind38_hold(uint32_t self, uint8_t d3);
+/* $00AF6E: a player's hop attack state (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_hop_attack_state(uint32_t self, uint8_t d3);
 /* $0204D0: enemy kind $32, state $34: a dash. */
 void sor2_kind50_dash(uint32_t self);
 /* $01EC54: enemy kind $30, state $1A: at the animation's end, state $1C and a sound. */
