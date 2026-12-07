@@ -148,6 +148,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01D436u: sor2_twin_wait_hit(self); break;    /* kind $14 (table $01C110) */
     case 0x01D49Au: sor2_twin_wait_last(self); break;   /* kind $14 */
     case 0x01D276u: sor2_twin_rise(self); break;        /* kind $14 */
+    case 0x01BCE6u: sor2_kind22_leap(self); break;      /* kinds $16, $34, $36 (table $01A976) */
+    case 0x01C004u: sor2_kind22_fall(self, d3); break;  /* kinds $16, $34, $36 */
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,
