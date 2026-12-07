@@ -912,6 +912,8 @@ void sor2_kind50_jump_attack_state(uint32_t self, uint8_t d3);
 void sor2_kind50_after_throw_state(uint32_t self);
 /* $00B1E2: a player's sliding attack (d3: the dispatcher's D3.B, for $004CBE). */
 void sor2_slide_attack_state(uint32_t self, uint8_t d3);
+/* $01A65E: enemy kind $20: carrying a player up and throwing it. */
+void sor2_kind32_carry_state(uint32_t self);
 /* $022FE4: start the story's timed fade in. */
 void sor2_story_fade_in_start(uint16_t period, uint16_t offset, uint16_t count, uint32_t src);
 #endif

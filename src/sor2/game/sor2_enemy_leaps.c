@@ -256,3 +256,49 @@ void sor2_kind50_jump_attack_state(uint32_t self, uint8_t d3) {
     }
     stand(self);
 }
+
+/*
+ * @routine $01A65E
+ *
+ * Kind $20 (table $0199C0) carrying an object up and throwing it: the
+ * height +$5E moves by the Z speed +$2E, the carried object (+$86) takes
+ * the same height, and the speed gains $8000. Once the height's word is
+ * not below -$78 (signed), the carried object is thrown: animation $16,
+ * state $0A, +$49 bit 7 cleared, +$48 bit 7 set and bits 1, 2, 3 and 6
+ * cleared, +$40's word from +$5A (cleared), the Z speed from `self` plus
+ * 2 in its high word, +$92 = 3 and damage +$8E = $20. `self` then gets
+ * +$49 bit 7 set and bits 4, 5 cleared, +$DE bit 0 cleared, X speed
+ * $40000 (negated facing right), animation $30, state $2E and +$50 = $14.
+ */
+void sor2_kind32_carry_state(uint32_t self) {
+    const uint32_t other = sor2_r32(self + OBJ_CARRIED);
+    const uint32_t vz = sor2_r32(self + OBJ_SPEED_Z);
+    sor2_w32(self + OBJ_HEIGHT, sor2_r32(self + OBJ_HEIGHT) + vz);
+    sor2_w32(other + OBJ_HEIGHT, sor2_r32(self + OBJ_HEIGHT));
+    sor2_w32(self + OBJ_SPEED_Z, vz + 0x8000u);
+    if ((int16_t)sor2_r16(self + OBJ_HEIGHT) < -0x78) return;
+    set_anim(other, 0x16u);
+    sor2_w16(other + OBJ_STATE, 0x0Au);
+    clear8(other + OBJ_FLAGS_49, 0x80u);
+    or8(other + OBJ_FLAGS_48, 0x80u);
+    clear8(other + OBJ_FLAGS_48, 0x04u);
+    clear8(other + OBJ_FLAGS_48, 0x08u);
+    clear8(other + OBJ_FLAGS_48, 0x02u);
+    clear8(other + OBJ_FLAGS_48, 0x40u);
+    sor2_w16(other + OBJ_MOVE_X, sor2_r16(other + OBJ_OFFSET_X));
+    sor2_w16(other + OBJ_OFFSET_X, 0u);
+    sor2_w32(other + OBJ_SPEED_Z, sor2_r32(self + OBJ_SPEED_Z));
+    sor2_w16(other + OBJ_SPEED_Z, (uint16_t)(sor2_r16(other + OBJ_SPEED_Z) + 2u));
+    sor2_w16(other + OBJ_92, 3u);
+    sor2_w16(other + OBJ_DAMAGE, 0x20u);
+    or8(self + OBJ_FLAGS_49, 0x80u);
+    clear8(self + OBJ_FLAGS_49, 0x10u);
+    clear8(self + OBJ_FLAGS_49, 0x20u);
+    clear8(self + OBJ_FLAGS_DE, 0x01u);
+    uint32_t vx = 0x00040000u;
+    if ((sor2_r8(self + OBJ_FACING) & 0x01u) == 0u) vx = 0u - vx;
+    sor2_w32(self + OBJ_SPEED_X, vx);
+    set_anim(self, 0x30u);
+    sor2_w16(self + OBJ_STATE, 0x2Eu);
+    sor2_w16(self + OBJ_TIMER_50, 0x14u);
+}
