@@ -1226,7 +1226,6 @@ void sor2_kind22_turn(uint32_t self);
 /* $00A268: the display switched on (VDP mode register 1). */
 void sor2_vdp_display_on(void);
 
-#endif
 
 /* $017BF2 and $018116 (names taken by $01BA28 and $01C0E6 first). */
 void sor2_kind22_hold_17bf2(uint32_t self);
@@ -1271,3 +1270,5 @@ void sor2_kind32_attack_state(uint32_t self, uint8_t d3);
 void sor2_kind32_slide_leap_state(uint32_t self, uint8_t d3);
 /* $00B2B4: a player's special attack, the same code as $00B18A (d3: the dispatcher's D3.B, for $004CBE). */
 void sor2_special_attack_state_b2b4(uint32_t self, uint8_t d3);
+
+#endif
