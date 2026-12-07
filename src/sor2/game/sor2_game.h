@@ -1424,3 +1424,5 @@ void sor2_kind2c_chain_swing_state(uint32_t self);
 void sor2_kind30_appear_state(uint32_t self);
 
 #endif
+/* $0135F6: enemy kind $26 jumping at the nearer player. */
+void sor2_kind38_jump_state(uint32_t self, uint8_t d3);
