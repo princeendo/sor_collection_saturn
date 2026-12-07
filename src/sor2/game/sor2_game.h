@@ -1332,7 +1332,6 @@ void sor2_chain_spread_x(uint32_t self, uint32_t part, uint16_t d1);
 /* $01C5CA: kind $14 walking and deciding its next move. */
 void sor2_kind14_walk_state(uint32_t self);
 
-#endif
 /* $018C54: an object of kind $38 from an enemy object and four effect-slot parts. */
 void sor2_spawn_parts(uint32_t self, uint32_t x, uint32_t y, uint16_t state, uint16_t d3);
 /* $01D0E8: enemy kind $14's charge: lit, burning, then going off ($018C54). */
@@ -1356,3 +1355,5 @@ void sor2_kind30_start_state(uint32_t self);
 void sor2_kind30_holding_state(uint32_t self, uint8_t d3);
 /* $0123EE: enemy kind $24 holding a player. */
 void sor2_kind36_holding_state(uint32_t self, uint8_t d3);
+
+#endif
