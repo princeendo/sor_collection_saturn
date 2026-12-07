@@ -1,5 +1,20 @@
 # Research Log
 
+## 2026-12-07 — M2.2c wave 3 closed out
+
+Ten workers lifted 25 queue entries plus `$01323A`, `$00F830` and `$01010E`
+and hardened the sound-request specs (`e33bae8`..`bd94038`, `c22064f`).
+Re-check on `main` of every changed spec (host, `tests/parity/sor2_parity.sh`
+with device reads answered): 112 specs pass, 550,156 replays, 0 unsupported,
+1,391 mutants rejected. Two `$013954` mutants (the turn back's count and
++`$CE` clears) were not rejected because no capture or sweep reads those
+fields later; they were dropped and the spec says why. The area-end drafts
+`$00841A` `$008550` `$008626` stay on `m22c-w3h-wip` pending Colin's decision
+on the dead bytes `$FFFC32`–`$FFFC39`; leftovers and unchecked paths are in
+[known unknowns](docs/known_unknowns.md). A second planning audit from
+another session (`28ce1b0`) records the same queue state and the `D-120`
+branch targets behind `sor2_outside_slice`.
+
 ## 2026-12-07 — Post-Wave-3 execution plan & codebase audit (`1042f08`)
 
 Planning-only re-audit at `HEAD` `1042f0883cfe76651e5c7beb353d20f10dba788a`

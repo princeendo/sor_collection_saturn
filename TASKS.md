@@ -11,9 +11,9 @@ route-observed gameplay entries are lifted on `main`, **3** remain in the
 outer queue (`$008550`, `$00841A`, `$008626`, drafted on local branch
 `m22c-w3h-wip`), **60** route-observed intra-routine branch targets sit
 behind `sor2_outside_slice` inside Stage-1-truncated functions (`D-120`),
-**8** already-lifted handlers lack C dispatcher `case` arms, **14** `D-118`
-parity spec updates from `m22c-w3j-wip` are uncommitted in the working tree,
-and **391** static game entries have never been observed on a route. The
+**8** already-lifted handlers lack C dispatcher `case` arms (the **14**
+`D-118` spec updates from `m22c-w3j-wip` passed the wave 3 re-check and are
+committed in `c22064f`), and **391** static game entries have never been observed on a route. The
 current static checker reports `583 / 2,232` (`26.1%`) under its `@routine`-only
 model (`D-119`, `D-120`); neither queue exhaustion nor that percentage is
 whole-game acceptance. Python `pytest` passes (`498 passed`), while `ruff` and
@@ -91,7 +91,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `TOOL-001` | Ready | `ENV-001`, `M0.1` | [Restore Python lint, format and type gates](docs/agent_execution_plan.md#tool-001-restore-python-lint-format-and-type-gates); clean `ruff` and `mypy` across active `tools/` and `tests/`. |
 | `M2.2c-branches` | Ready | `M2.2b` | [Lift 60 truncated intra-routine blocks and wire 8 lifted handlers](docs/agent_execution_plan.md#m22c-branches-lift-truncated-intra-routine-gameplay-branches-and-wire-lifted-handlers); eliminates `D-120` blind spot and unblocks `$00841A` (`$003510`). |
 | `M2.2c-lift` | Blocked | `M2.2b`, `M2.2c-branches` | [Finish final 3 observed gameplay queue routines](docs/agent_execution_plan.md#m22c-lift-complete-observed-gameplay-routines); rebase `m22c-w3h-wip` (`$00841A`, `$008550`, `$008626`) once `M2.2c-branches` lands. |
-| `M2.2c-parity` | In progress | `M2.2b` | [Close D-118 replay/spec/mutant gaps](docs/agent_execution_plan.md#m22c-parity-close-sound-request-replay-evidence-gaps); verify/commit 14 dirty `m22c-w3j-wip` specs on `main` first, then clean 5 stale notes and remaining mutants. |
+| `M2.2c-parity` | In progress | `M2.2b` | [Close D-118 replay/spec/mutant gaps](docs/agent_execution_plan.md#m22c-parity-close-sound-request-replay-evidence-gaps); the 14 `m22c-w3j-wip` specs are committed (`c22064f`); clean 5 stale notes and remaining mutants. |
 | `M2.2c-coverage` | Blocked | `INV-001`, `M2.2c-branches`, `M2.2c-lift` | [Close reachable gameplay ownership](docs/agent_execution_plan.md#m22c-coverage-close-reachable-gameplay-ownership); upgrades checker for `D-120` and triages/lifts `391` never-observed entries. |
 | `M2.2c-host` | Blocked | `M2.2c-coverage`, `M2.2c-parity`, `INV-004` | [Integrated campaign equivalence](docs/agent_execution_plan.md#m22c-host-verify-integrated-campaign-logic); all 12 `M2.2a` whole-game/Duel/character routes; closes gameplay `M2.2c`. |
 | `M2.3-load` | Blocked | `M2.2c`, `INV-005` | [Campaign residency/cache/failure paths](docs/agent_execution_plan.md#m23-load-implement-campaign-residency-and-optional-cache); includes `sat_pak >= 128` directory cap and post-init fault screen. |
