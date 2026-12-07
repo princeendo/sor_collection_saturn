@@ -230,6 +230,14 @@ static uint32_t table32(uint32_t table, uint16_t i) {
  * Y speed from JUMP_SPEED_Y, animation | $4A, state $28, and sound $0229
  * (kind 0), $0226 (kind 4) or, with bit 7 of +$49 cleared, $022A (kind
  * 6). Without bit 6: false, nothing changed.
+ *
+ * @inside $00AE3A: not an entry but this code from its BNE on (the
+ * kind's sounds and the return past the caller), reached by falling
+ * through from the CMP #0,$0C(A2) at $00AE34 (whose Z it reads). The
+ * scope's tracker lists it among the player state dispatch's targets;
+ * the route 1p-grapple reaches it from $00ADC0 (the first 32 of 128 passes
+ * from 2405 on, returning to $00C040 or $00C266), and no state slot of
+ * the tables at $00B4C4 points at it within the tables.
  */
 static bool jump_from_ground(uint32_t self, uint16_t buttons) {
     if ((buttons & 0x40u) == 0u) return false;
