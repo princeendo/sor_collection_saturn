@@ -88,7 +88,7 @@ void sor2_item_scroll_off(uint32_t self) {
  * lands (height not negative) it bounces: both speeds halved (signed),
  * the Z speed reversed and the height 0. Then $00EDDC moves it.
  * When +$72 runs out it goes back to +$62's X and leaves play; kind $8A
- * first calls $018C54 (outside the slice). With +$33 not negative, it
+ * first calls $018C54 (state $0A, +$D2 3). With +$33 not negative, it
  * becomes that drop ($00E45E). With +$33 = $FF it is gone; else, with
  * both players' states nonzero and below $32, +$33 loses bit 7 and it
  * becomes that drop. Its caller $010AF0 reads no register.
@@ -112,7 +112,7 @@ void sor2_item_knocked_off(uint32_t self) {
         return;
     }
     sor2_w32(self + OBJ_SHADOW_X, sor2_r32(self + OBJ_FROM_X));
-    if (sor2_r16(self + OBJ_KIND) == 0x8Au) sor2_outside_slice(0x010D76u);
+    if (sor2_r16(self + OBJ_KIND) == 0x8Au) sor2_spawn_parts(self, 0u, 0u, 0x000Au, 3u);
     leave_play(self);
     const uint8_t drop = sor2_r8(self + OBJ_DROP);
     if ((drop & 0x80u) == 0u) {

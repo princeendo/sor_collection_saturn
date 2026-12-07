@@ -1333,3 +1333,5 @@ void sor2_chain_spread_x(uint32_t self, uint32_t part, uint16_t d1);
 void sor2_kind14_walk_state(uint32_t self);
 
 #endif
+/* $018C54: an object of kind $38 from an enemy object and four effect-slot parts. */
+void sor2_spawn_parts(uint32_t self, uint32_t x, uint32_t y, uint16_t state, uint16_t d3);
