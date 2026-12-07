@@ -1410,3 +1410,7 @@ void sor2_kind24_chain_head_state(uint32_t self);
 /* $02099C: enemy kind $3A, state 2: flying at the players (d3: for $004FB2); $020822: state $14, its chain built. */
 void sor2_kind58_fly_attack_state(uint32_t self, uint8_t d3);
 void sor2_kind58_build_chain_state(uint32_t self);
+/* $01F0BE: enemy kind $30, state $2A: the debris moved; $01EEF6: state $22, joining the fight; $01F4FC: state $0A, knocked down. */
+void sor2_kind30_debris_state(void);
+void sor2_kind30_join_fight_state(uint32_t self);
+void sor2_kind30_knocked_down_state(uint32_t self);
