@@ -951,5 +951,7 @@ void sor2_stage_clear_last(void);
 /* M2.2c worker C3 */
 /* $01A26E: kind $20 in the air after a hit, then standing. */
 void sor2_kind20_airborne_state(uint32_t self);
+/* $014336: kinds 8 and $0A step down $10 on one frame of their animation. */
+void sor2_kind8_step_down_state(uint32_t self);
 
 #endif
