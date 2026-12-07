@@ -1,5 +1,5 @@
 /*
- * $018116 sor2_kind22_recover: the enemy in A2, from kind $22's state
+ * $018116 sor2_kind22_recover_18116: the enemy in A2, from kind $22's state
  * table (the pass reads nothing it leaves); work RAM is compared.
  *
  * @from 42980
@@ -13,8 +13,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_kind22_recover(in->a[2]);
+    sor2_kind22_recover_18116(in->a[2]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x018116u, call, "sor2_kind22_recover", 2u)
+SOR2_PARITY_ENTRY(0x018116u, call, "sor2_kind22_recover_18116", 2u)

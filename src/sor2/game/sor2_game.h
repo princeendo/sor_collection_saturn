@@ -1186,3 +1186,7 @@ void sor2_kind32_lift_held(uint32_t self);
 void sor2_attract_scroll_step(void);
 
 #endif
+
+/* $017BF2 and $018116 (names taken by $01BA28 and $01C0E6 first). */
+void sor2_kind22_hold_17bf2(uint32_t self);
+void sor2_kind22_recover_18116(uint32_t self);

@@ -104,7 +104,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01BD34u: sor2_kind16_leap(self); break;
     case 0x01BC86u: sor2_kind16_land_offset(self); break;
     case 0x01823Eu: sor2_kind22_jump_attack(self, d3); break;
-    case 0x017BF2u: sor2_kind22_hold(self); break;
+    case 0x017BF2u: sor2_kind22_hold_17bf2(self); break;
     case 0x01236Au: sor2_kind24_hold(self); break;
     case 0x014AD6u: sor2_kind12_after_pick_up(self); break;
     case 0x01DDBCu: sor2_kind2c_thrown(self); break;
@@ -132,7 +132,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x018BCEu: sor2_kind1a_lunge_check(self); break;
     case 0x01A314u: sor2_kind20_step_to_goal(self); break;
     case 0x0183A4u: sor2_kind22_wait_anim(self); break;
-    case 0x018116u: sor2_kind22_recover(self); break;
+    case 0x018116u: sor2_kind22_recover_18116(self); break;
     case 0x01812Eu: sor2_kind22_slide(self, d3); break;
     case 0x017E30u: sor2_kind22_get_up(self); break;
     case 0x0174BAu: sor2_kind18_hop(self); break;

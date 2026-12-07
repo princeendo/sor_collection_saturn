@@ -152,7 +152,7 @@ static void let_go(uint32_t self) {
  * 7 of +$49 set, bits 4 and 5 cleared, +$CE, +$D0 0, animation 0, state
  * 2). The dispatcher reads no register it leaves.
  */
-void sor2_kind22_hold(uint32_t self) {
+void sor2_kind22_hold_17bf2(uint32_t self) {
     const uint16_t left = (uint16_t)(sor2_r16(self + OBJ_MOVE_D0) - 1u);
     sor2_w16(self + OBJ_MOVE_D0, left);
     if (left != 0u) return;

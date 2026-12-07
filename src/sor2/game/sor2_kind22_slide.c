@@ -56,7 +56,7 @@ void sor2_kind22_wait_anim(uint32_t self) {
  * otherwise, when the animation has ended (bit 0 of +$1E), back to state
  * 2 ($018186). The pass reads no register it leaves.
  */
-void sor2_kind22_recover(uint32_t self) {
+void sor2_kind22_recover_18116(uint32_t self) {
     if (sor2_hit_reaction(self)) return;
     if (sor2_hold_reaction(self)) return;
     if ((sor2_r8(self + OBJ_ANIM_DONE) & 1u) != 0u) back_to_state2(self);

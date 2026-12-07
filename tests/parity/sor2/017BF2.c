@@ -1,5 +1,5 @@
 /*
- * $017BF2 sor2_kind22_hold: the enemy in A2, from the enemy dispatcher
+ * $017BF2 sor2_kind22_hold_17bf2: the enemy in A2, from the enemy dispatcher
  * ($00DDE6, table $01751C states $1A and $1C), which reads no register it
  * leaves; work RAM is compared. The throw requests the sound $020F,
  * which takes the Z80 bus in the driver: those replays do not finish
@@ -24,8 +24,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_kind22_hold(in->a[2]);
+    sor2_kind22_hold_17bf2(in->a[2]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x017BF2u, call, "sor2_kind22_hold", 2u)
+SOR2_PARITY_ENTRY(0x017BF2u, call, "sor2_kind22_hold_17bf2", 2u)
