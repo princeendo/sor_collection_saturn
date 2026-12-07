@@ -123,6 +123,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x018B7Cu: sor2_kind1a_swing_state(self, d3); break;
     case 0x0138C0u: sor2_kind26_wait_state(self); break;
     case 0x0139D2u: sor2_kind26_leap_state(self); break;
+    case 0x018752u: sor2_kind1a_walk_state(self); break; /* kind $1A (table $0184D2) */
     case 0x020174u: sor2_kind50_slide(self); break;   /* kind $32 (table $01F626) */
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,

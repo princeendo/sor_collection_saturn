@@ -988,6 +988,8 @@ void sor2_kind26_leap_state(uint32_t self);
 void sor2_enemy_wander(uint32_t self);
 /* $00F1B4 (inside $00F0E0): move kind 4. */
 void sor2_enemy_move4(uint32_t self);
+/* $018752: enemy kind $1A, state 2: walking about. */
+void sor2_kind1a_walk_state(uint32_t self);
 /* $020174: enemy kind $32, state $26: sliding back. */
 void sor2_kind50_slide(uint32_t self);
 
