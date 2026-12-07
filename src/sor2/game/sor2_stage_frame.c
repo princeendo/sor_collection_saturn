@@ -141,10 +141,15 @@ static sor2_left_t play_objects(sor2_left_t r) {
     return r;
 }
 
-/* $007A7A: a player still in the game when time runs out: +$49 cleared,
- * +$92 = 3, Y speed +$2E = $FFFAC400, animation $14 (keeping its facing bit),
- * state 6, and the object it holds knocked off ($011BA2). */
-static void time_out_knock(uint32_t self) {
+/*
+ * @routine $007A7A
+ *
+ * A player still in the game when time runs out: +$49 cleared, +$92 = 3,
+ * Y speed +$2E = $FFFAC400, animation $14 (keeping its facing bit),
+ * state 6, and the object it holds knocked off ($011BA2, jumped to). Its
+ * callers ($0079D2, $0079EA) read only A2 afterwards, which it keeps.
+ */
+void sor2_time_out_knock(uint32_t self) {
     sor2_w8(self + OBJ_HOLD, 0u);
     sor2_w16(self + OBJ_WAIT, 3u);
     sor2_w32(self + OBJ_SPEED_Y, 0xFFFAC400u);
@@ -162,12 +167,12 @@ static void time_over(sor2_left_t r) {
     script_object(0x0780u, 0x00A0u, 2u, 0x00A0u, 0x0060u, 0x1000u);
     if ((sor2_r16(P1 + OBJ_LIVES) & 0x8000u) == 0u) {
         sor2_w16(P1 + OBJ_LIFE, 0u);
-        time_out_knock(P1);
+        sor2_time_out_knock(P1);
         sor2_w8(TIMER_STOP, 0xFFu);
     }
     if ((sor2_r16(P2 + OBJ_LIVES) & 0x8000u) == 0u) {
         sor2_w16(P2 + OBJ_LIFE, 0u);
-        time_out_knock(P2);
+        sor2_time_out_knock(P2);
         sor2_w8(TIMER_STOP, 0xFFu);
     }
     for (unsigned i = 0; i <= 0x78u; i++) {
