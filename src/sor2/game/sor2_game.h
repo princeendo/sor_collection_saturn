@@ -1100,6 +1100,8 @@ void sor2_kind34_fade(uint32_t self);
 void sor2_kind34_slide(uint32_t self);
 /* $017F6A: enemy kind $22: a leap's speeds toward a random point on screen. */
 void sor2_kind34_leap_aim(uint32_t self);
+/* $01D4C2: enemy kind $14, state $22: lurking until a player comes near. */
+void sor2_kind20_lurk(uint32_t self);
 
 sor2_slot_t sor2_take_any_enemy_slot(void);
 void sor2_twin_copy(uint32_t dst, uint32_t src);
