@@ -971,5 +971,7 @@ void sor2_kind30_spark(uint32_t self);
 void sor2_kind30_walk_state(uint32_t self);
 /* $00355E: the swaying background's next offset (D0.W). */
 uint16_t sor2_stage_sway(void);
+/* $01F800: kind $32 state 2, walking about. */
+void sor2_kind32_walk_state(uint32_t self);
 
 #endif
