@@ -1102,4 +1102,17 @@ void sor2_kind34_slide(uint32_t self);
 void sor2_kind34_leap_aim(uint32_t self);
 
 sor2_slot_t sor2_take_any_enemy_slot(void);
+typedef struct {
+    uint32_t x;      /* D0: the step's X word << 16 + the shadow X */
+    uint32_t y;      /* D1: the step's Y word << 16 + the shadow Y */
+    uint32_t height; /* D7: +$5E */
+    uint16_t step;   /* D3.W: +$D4 after the decrement */
+} sor2_part_step_t;
+void sor2_part_setup(uint32_t obj, uint32_t x, uint32_t y);
+uint32_t sor2_part_nudge_a(uint8_t index, uint32_t facing);
+uint32_t sor2_part_nudge_b(uint8_t index, uint32_t facing);
+uint32_t sor2_part_nudge_c(uint8_t index, uint32_t facing);
+uint32_t sor2_part_nudge_d(uint8_t index, uint32_t facing);
+void sor2_part_unmark(uint32_t slot);
+sor2_part_step_t sor2_part_step(uint32_t self);
 #endif
