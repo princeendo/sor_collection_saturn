@@ -1271,7 +1271,6 @@ void sor2_kind32_slide_leap_state(uint32_t self, uint8_t d3);
 /* $00B2B4: a player's special attack, the same code as $00B18A (d3: the dispatcher's D3.B, for $004CBE). */
 void sor2_special_attack_state_b2b4(uint32_t self, uint8_t d3);
 
-#endif
 /* Kind $14 (table $01C110): $01D050 splits the pair into its twin; its
  * states $2A ($01CBDA), $2C ($01CC2C), $36 ($01CCEE), $38
  * ($01CD88), $3A ($01CE98), 4 ($01CFEC), 6 ($01CFF8), $0A ($01D004).
@@ -1297,3 +1296,5 @@ void sor2_kind30_wait_last_pair(uint32_t self);
 void sor2_kind30_defeated_fall(uint32_t self);
 /* $016DD6: kind $18 state 2 (table $016B6A), walking about; may lunge and throw a chain. */
 void sor2_kind18_walk_chain(uint32_t self);
+
+#endif
