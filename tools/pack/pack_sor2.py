@@ -19,7 +19,7 @@ Builds ``OUT/SOR2/*.PAK`` from the user's cartridges in ``local/inputs/``
 Every pack is checked against its §3.2 budget as the Saturn reads it (whole
 2,048-byte sectors): 160 KiB a player slot; per stage, the base pack,
 ``COMMON.PAK`` and the object packs of the two consecutive object-showing
-sections that take the most (three reported); 416 KiB ``CORE``; 352 KiB SFX
+sections that take the most (three reported); 352 KiB ``CORE`` (``SOR_GAME_CORE_PAK_SIZE``); 352 KiB SFX
 bank; the 4 MiB cartridge cache. A failed check is reported and the exit
 status is 1; the packs that were built stay written.
 
@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -51,7 +52,16 @@ KIB = 1024
 SECTOR = 2048
 PLAYER_SLOT = 160 * KIB
 STAGE_REGION = 508 * KIB
-CORE_ARRAY = 416 * KIB
+
+
+def core_array_bytes() -> int:
+    """``SOR_GAME_CORE_PAK_SIZE`` for *SoR2* (``g_core_pak``), read from the header."""
+    text = (REPO / "src" / "common" / "sor_game_mem.h").read_text()
+    m = re.search(r"#define SOR_GAME_CORE_PAK_SIZE \((\d+)u \* (\d+)u\)", text)
+    return int(m.group(1)) * int(m.group(2))
+
+
+CORE_ARRAY = core_array_bytes()
 CART_CACHE = 4096 * KIB
 ED_US, ED_JP = 0, 1
 

@@ -644,7 +644,6 @@ int main(void) {
     sat_video_text_puts("\n  SOR2.BIN M2.2b slice: loading packs\n");
     sat_video_commit(NULL, 0);
     memset(g_wram, 0, sizeof(g_wram)); /* $000208's work RAM clear */
-    memset(g_scratch, 0, sizeof(g_scratch));
     (void)sat_pak_init();
     load_packs();
     (void)sat_audio_init(SFX_PAK);

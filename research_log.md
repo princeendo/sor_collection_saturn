@@ -1,5 +1,20 @@
 # Research Log
 
+## 2026-12-07 — M2.2c: High WRAM cuts adopted
+
+**Colin's decision:** the study's options A and B. `sor_game_mem.h` gives
+*SoR2* (and the host tools) a 352 KiB `g_core_pak` and a 32 B `g_scratch`;
+the stubs keep 416 KiB and 92 KiB. `sor2_sat_main.c` no longer clears
+`g_scratch`. `pack_sor2.py` reads `SOR_GAME_CORE_PAK_SIZE` from the header
+for its budget check, and `sor2_m22a.py` uses that reader. Master plan §3.2
+updated.
+
+**Check (Saturn build).** The gate route image (`2p-ab-brawl`, 16,000
+ticks) on `main` after wave 2: `SOR2 __end=0x060e0650 bin=246992`,
+96,688 B under `0x060F8000`; `g_core_pak` 0x58000 B in the map. Unit
+suite: 498 passed. No Mednafen run: the study ran these two sizes on the
+gate commit (section 4), and nothing else changed in the build.
+
 ## 2026-12-07 — M2.2c wave 2: about 140 more routines; 32 left
 
 **Confirmed, Host.**
@@ -44,6 +59,7 @@
   entry after the code's owner, and the guide says to call the existing
   function or keep a `static` copy.
 - 139 left: 42 drafted on `m22c-*-wip` branches, 97 fresh.
+
 ## 2026-12-06 — M2.2c study: how the whole of *SoR2* fits in High WRAM
 
 **Study (Confirmed, Saturn build and Saturn emulator; estimate Modelled).**

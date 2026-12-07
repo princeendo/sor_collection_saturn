@@ -50,9 +50,7 @@ ENDING_STAGE = 16
 
 
 def core_array_bytes() -> int:
-    text = (REPO / "src" / "common" / "sor_game_mem.h").read_text()
-    m = re.search(r"#define SOR_GAME_CORE_PAK_SIZE \((\d+)u \* (\d+)u\)", text)
-    return int(m.group(1)) * int(m.group(2))
+    return pack_sor2.core_array_bytes()
 
 
 def summary_line(path: Path) -> dict[str, str]:

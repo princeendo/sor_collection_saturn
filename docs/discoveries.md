@@ -1627,3 +1627,22 @@ M2.2c's remaining entries will not fit this way: see `docs/known_unknowns.md`.
   waiting the fixed time, so the Mednafen state at the stop is complete.
 
 [Record](mednafen.md#sor2-slice-runs-end-at-their-target).
+
+## D-117 — *SoR2*'s `g_scratch` is never used and its core pack is 342,016 B: sizing both arrays to need frees 160 KB of High WRAM
+
+**Saturn build** (Yaul image `68f7dc6f…`, `sh2eb-elf-gcc` 11.2.0, `-O2`, LTO;
+the gate route image: `SOR2_SLICE=1`, `2p-ab-brawl` 16,000 ticks).
+
+- `g_scratch` (92 KiB) had no reader in *SoR2*: `sor2_sat_main.c` only
+  cleared it. The renderer keeps its own arrays.
+- `CORE_US.PAK` and `CORE_JP.PAK` are both 340,078 B, 342,016 B in sectors,
+  against a 416 KiB `g_core_pak`.
+- *SoR2*'s sizes are now 352 KiB and 32 B (`sor_game_mem.h`; the stubs keep
+  the plan's sizes). On the `M2.2b` gate commit this moved `__end` from
+  8,624 B to 168,368 B under `0x060F8000`, with the same late commits, lost
+  ticks, stream and busy frames in one Mednafen run each (the study's
+  section 4; timing equality Supported). After `M2.2c` wave 2 (574 entries
+  lifted) the same image is `__end` `0x060E0650`, 96,688 B under, BIN
+  246,992 B (2026-12-07). LTO drops the 32 B `g_scratch` from *SoR2*.
+
+[Record](../research/m2.2c-high-wram-fit.md).
