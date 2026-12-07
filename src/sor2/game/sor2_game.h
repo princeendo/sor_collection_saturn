@@ -902,6 +902,8 @@ void sor2_kind30_slide_state(uint32_t self);
 void sor2_kind20_fall_state(uint32_t self);
 /* $01288A: enemy kind $24: waiting for a player in reach. */
 void sor2_kind36_wait_state(uint32_t self);
+/* $0158AA: Barbon's leap. */
+void sor2_barbon_leap(uint32_t self);
 /* $022FE4: start the story's timed fade in. */
 void sor2_story_fade_in_start(uint16_t period, uint16_t offset, uint16_t count, uint32_t src);
 #endif

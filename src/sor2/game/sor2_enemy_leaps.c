@@ -171,3 +171,22 @@ void sor2_kind20_fall_state(uint32_t self) {
     }
     or8(self + OBJ_FLAGS_DE, 0x10u);
 }
+
+/*
+ * @routine $0158AA
+ *
+ * Barbon's leap (kind $0E, table $014DB2): the hit and held reactions
+ * first ($00541A, $00552C; either taken ends the frame). Once the
+ * animation's last frame was shown (+$1E bit 0) it stands (state 2, the
+ * tail at $015712); else on animation frame 2 it moves through the air
+ * (leap_step).
+ */
+void sor2_barbon_leap(uint32_t self) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if (last_frame(self)) {
+        stand(self);
+        return;
+    }
+    if (sor2_r16(self + OBJ_FRAME) == 2u) (void)leap_step(self);
+}
