@@ -1428,3 +1428,7 @@ void sor2_kind30_appear_state(uint32_t self);
 void sor2_kind38_jump_state(uint32_t self, uint8_t d3);
 /* $0129DA: enemy kind $26, state $14: entering play. */
 void sor2_kind38_start_state(uint32_t self);
+/* $01201A: enemy kind $24, state 2: walking about, deciding, grabbing. */
+void sor2_kind36_walk_state(uint32_t self);
+/* $011E0C: enemy kind $24, state $14: entering play. */
+void sor2_kind36_start_state(uint32_t self);
