@@ -89,8 +89,9 @@ static void hop_attack_or_end(uint32_t self, uint8_t d3) {
  * (unsigned) it hops again: animation $30, state $1A, nothing more. Then
  * (each of these but the hop again) at the animation's end it goes back
  * to state 2 (animation 0, +$CE and +$D0 cleared); before it its attack
- * hits the players ($004FB2, with the dispatcher's D3.B `d3`). The
- * dispatcher reads no register it leaves.
+ * hits the players ($004FB2, with the dispatcher's D3.B `d3`, or after
+ * the target check its D3.B: |dY|, $FF with none). The dispatcher reads
+ * no register it leaves.
  */
 void sor2_kind24_hop(uint32_t self, uint8_t d3) {
     if (sor2_hit_reaction(self)) return;
@@ -120,6 +121,9 @@ void sor2_kind24_hop(uint32_t self, uint8_t d3) {
                 sor2_w16(self + OBJ_STATE, STATE_HOP_AGAIN);
                 return;
             }
+            /* $004FB2 below then reads $00F234's D3.B: |dY|, or $FF
+             * (no player in play). */
+            d3 = t.found ? (uint8_t)t.dy : 0xFFu;
         }
     } else if (sor2_r16(self + OBJ_ANIM_STEP) == 1u && frame == 3u) {
         sor2_w32(self + OBJ_HEIGHT, 0u);
