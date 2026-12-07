@@ -222,6 +222,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01D30Eu: sor2_kind14_shoot_state(self); break; /* kind $14 (table $01C110) */
     case 0x01CEE0u: sor2_kind14_drop_state(self, d3); break; /* kind $14 (table $01C110) */
     case 0x017FC4u: sor2_kind22_air_attack_state(self); break; /* kind $22 (table $01751C) */
+    case 0x0134CCu: sor2_kind26_charge_state(self, d3); break; /* kind $26 (table $012948) */
     case 0x0127ECu: sor2_kind24_spring_state(self, d3); break; /* kind $24 (table $011DB0) */
     case 0x01EC96u: sor2_kind30_last_wait_state(self); break; /* kind $30 (table $01E674) */
     default: sor2_outside_slice(handler); break;
