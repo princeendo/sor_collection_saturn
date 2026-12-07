@@ -50,9 +50,9 @@ static void debris_step(uint32_t rec, uint32_t slot, uint32_t gravity) {
 }
 
 /*
- * @routine $01F2C4
+ * @routine $01F2BA
  *
- * Move the debris record `rec` (A2) with gravity $5000 and show it in
+ * Move the debris record `rec` (A2) with gravity $2000 and show it in
  * the slot `slot` (A1): its life +$18 counts down (at 0 the slot's state
  * becomes $FFFF and its +$1E 0, and nothing more); at $14 or less it
  * blinks (+$1E bit 4 toggled) on frames with $FFFC11 bit 0 clear. X +$00
@@ -60,6 +60,15 @@ static void debris_step(uint32_t rec, uint32_t slot, uint32_t gravity) {
  * Z speed +$0C, which gains the gravity. Landed (the height not
  * negative): height 0, the Z speed -(old Z speed >> 2) and the X speed
  * halved (arithmetic shifts). The slot's X +$02 = X, Y +$06 = Y +
- * height. Its caller ($01F0DA) reads no register it leaves.
+ * height. Its caller ($01F0E8, in the loop at $01F0BE) reads no register
+ * it leaves (D1, its loop count, is not touched).
+ */
+void sor2_debris_step_light(uint32_t rec, uint32_t slot) { debris_step(rec, slot, 0x00002000u); }
+
+/*
+ * @routine $01F2C4
+ *
+ * As $01F2BA, with gravity $5000. Its caller ($01F0DA) reads no register
+ * it leaves.
  */
 void sor2_debris_step_heavy(uint32_t rec, uint32_t slot) { debris_step(rec, slot, 0x00005000u); }

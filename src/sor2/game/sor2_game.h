@@ -1201,3 +1201,5 @@ void sor2_kind26_hold_end_state(uint32_t self);
 void sor2_area_end_heal(void);
 /* $018A54: enemy kind $1A: its hop, and a pounce at a player near it. */
 void sor2_kind1a_hop_state(uint32_t self);
+/* $01F2BA: a debris record moved with gravity $2000 and shown in its slot. */
+void sor2_debris_step_light(uint32_t rec, uint32_t slot);
