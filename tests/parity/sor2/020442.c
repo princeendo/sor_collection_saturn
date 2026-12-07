@@ -3,9 +3,9 @@
  * work RAM and the sound request are compared. The route's eight calls
  * run on, with the nearest player $13 to $3B away in X, so the sweeps
  * move the enemy across X (dY 0, and dY 9), and one sets the count +$D0
- * to 1. The attack's sound $022D reaches the Z80, so its frames are
- * reference unsupported (@unreplayable) and the attack itself has no
- * check; its tests do.
+ * to 1. The attack's sound $022D polls the Z80 bus in the driver; it
+ * replays like the rest, so the attack (+$AA, animation $3C, state $38,
+ * the sound) has mutants, as have its tests.
  *
  * @every 1
  * @from 125400
@@ -18,6 +18,10 @@
  * @mutant s/t.dy > 0x0008u/t.dy > 0x0009u/
  * @mutant s/0xFFFF8000u/0xFFFF7000u/
  * @mutant s/0u - sor2_r32(self + OBJ_MOVE_X)/sor2_r32(self + OBJ_MOVE_X)/
+ * @mutant s/sor2_w32(self + OBJ_ACCEL_X, 0xFFFF4000u);/sor2_w32(self + OBJ_ACCEL_X, 0xFFFF5000u);/
+ * @mutant s/set_anim(self, 0x003Cu);/set_anim(self, 0x003Eu);/
+ * @mutant s/sor2_w16(self + OBJ_STATE, 0x0038u);/sor2_w16(self + OBJ_STATE, 0x003Au);/
+ * @mutant s/sor2_sound_request(0x022Du);/sor2_sound_request(0x022Eu);/
  */
 #include "sor2_parity_entry.h"
 
