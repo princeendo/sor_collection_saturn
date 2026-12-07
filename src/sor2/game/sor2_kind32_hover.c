@@ -1,6 +1,6 @@
 /*
  * SoR2 native game logic: enemy kind $20 (table $0199C0), its eight-way
- * walk step and its hover height (M2.2c).
+ * walk step, its hover height and lifting what it holds (M2.2c).
  */
 #include "sor2_game.h"
 SOR2_COLD_CODE
@@ -22,7 +22,15 @@ enum {
     WAY_ANIMS = 0x01A040u, /* words by way * 2 + facing */
     LIFT_STEP = 0x2000u,
     LIFT_DAMP = 0x1E85u,
+    OBJ_STATE = 0x00u,      /* word */
+    OBJ_LIFT_SPEED = 0x2Eu, /* long: the height's speed while lifting */
+    OBJ_HOLDING = 0x86u,    /* long: the object held */
+    LIFT_HELD_STEP = 0x8000u,
+    STATE_LIFTED = 0x2Cu,
+    ANIM_LIFTED = 0x22u,
 };
+
+static const int16_t LIFT_HELD_TOP = -370; /* $FE8E: the height word it rises to */
 
 /* The speed for one sign byte: 0 none; else `speed`, negated when the
  * byte is -127 to -1 (the original's CMP.B from 0 then BMI). */
@@ -85,4 +93,26 @@ void sor2_kind32_hover(uint32_t self) {
     sor2_w32(self + OBJ_LIFT, lift);
     const uint32_t height = sor2_r32(self + OBJ_HEIGHT) + lift;
     sor2_w32(self + OBJ_HEIGHT, (height & 0x80000000u) != 0u ? height : 0u);
+}
+
+/*
+ * @routine $01A624
+ *
+ * State $2A of kind $20 (table $0199C0): rising with the object it holds
+ * (+$86). The height +$5E (a long) gains the speed +$2E, the held object
+ * takes the same height, and the speed loses $8000. At $FE8E or above
+ * (the height word, signed: -370) nothing more; else the speed is
+ * cleared, animation $22 (keeping the facing bit), state $2C. The
+ * dispatcher reads no register it leaves.
+ */
+void sor2_kind32_lift_held(uint32_t self) {
+    const uint32_t held = sor2_r32(self + OBJ_HOLDING);
+    const uint32_t speed = sor2_r32(self + OBJ_LIFT_SPEED);
+    sor2_w32(self + OBJ_HEIGHT, sor2_r32(self + OBJ_HEIGHT) + speed);
+    sor2_w32(held + OBJ_HEIGHT, sor2_r32(self + OBJ_HEIGHT));
+    sor2_w32(self + OBJ_LIFT_SPEED, sor2_r32(self + OBJ_LIFT_SPEED) - LIFT_HELD_STEP);
+    if ((int16_t)sor2_r16(self + OBJ_HEIGHT) > LIFT_HELD_TOP) return;
+    sor2_w32(self + OBJ_LIFT_SPEED, 0u);
+    sor2_w16(self + OBJ_ANIM, (uint16_t)((sor2_r16(self + OBJ_ANIM) & 1u) | ANIM_LIFTED));
+    sor2_w16(self + OBJ_STATE, STATE_LIFTED);
 }

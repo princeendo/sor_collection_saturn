@@ -58,6 +58,7 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     case 0x00B1E2u: sor2_slide_attack_state(self, d3); break;
     case 0x00CDB2u: sor2_hold_jump_state(self, buttons, d3); break;
     case 0x00B30Cu: sor2_player_air_attack(self, d3); break;
+    case 0x00C656u: sor2_player_weapon_throw(self); break;
     /* Outside the Stage 1 slice: $00AF6E $00B148 $00B18A $00B1E2 $00B256
      * $00B2B4 $00B3A6
      * $00C656 $00C750 $00C97C $00CDB2, and any other address. */

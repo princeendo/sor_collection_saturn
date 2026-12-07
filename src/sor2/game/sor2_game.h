@@ -1156,4 +1156,33 @@ void sor2_kind22_jump_fall(uint32_t self, uint8_t d3);
 /* $01BF84: enemy kind $16, state $36: an image trailing the object at +$AA. */
 void sor2_kind22_trail(uint32_t self);
 
+/* $017E7C: enemy kind $22, state 4: waiting to rise, be hit or be released. */
+void sor2_kind34_state04(uint32_t self);
+/* $0181D4: enemy kind $22, state $2C: a sliding attack (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind34_slide(uint32_t self, uint8_t d3);
+/* $0170F4: enemy kind $18, state $1E: at the animation's end, the call to the object at +$AA. */
+void sor2_kind24_call(uint32_t self);
+/* $0172EA: enemy kind $18, state $18: a hop attack (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind24_hop(uint32_t self, uint8_t d3);
+/* $013180: enemy kind $26, state 4: hit; turns on the hitter after enough hits. */
+void sor2_kind38_hit(uint32_t self);
+/* $013382: enemy kind $26 gets free of a hold. */
+void sor2_kind38_free(uint32_t self);
+/* $01E324, $01E314: place a chain slot (or the next one, returned) around an object. */
+void sor2_chain_place_xy(uint32_t self, uint32_t part, uint32_t x_off, uint32_t dy, uint32_t dx);
+uint32_t sor2_chain_next_xy(uint32_t self, uint32_t obj, uint32_t x_off, uint32_t dy, uint32_t dx);
+/* $01E1CA, $01E1BA: place a chain slot (or the next one, returned) across from an object. */
+void sor2_chain_place_x(uint32_t self, uint32_t part, uint16_t d);
+uint32_t sor2_chain_next_x(uint32_t self, uint32_t obj, uint16_t d);
+/* $01E33E: a hit probe of an object at its chain slot. */
+void sor2_chain_hit_probe(uint32_t self, uint32_t part);
+/* $01ED60: enemy kind $30, state $1E: moves itself into the first enemy object. */
+void sor2_kind48_move_up(uint32_t self);
+/* $00C656: a player throwing the weapon it carries. */
+void sor2_player_weapon_throw(uint32_t self);
+/* $01A624: enemy kind $20, state $2A: rising with the object it holds. */
+void sor2_kind32_lift_held(uint32_t self);
+/* $023ABE: one step of the title and attract scroll at $FF9000. */
+void sor2_attract_scroll_step(void);
+
 #endif
