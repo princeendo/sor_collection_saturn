@@ -47,6 +47,9 @@
  * the slice.
  * --interrupt (a spec's @interrupt): the entry is an interrupt handler,
  * entered with SR and the return address above A7, ending in RTE.
+ * --dead FROM TO (a spec's @dead FROM TO, work RAM addresses $FFxxxx, both
+ * ends included) leaves those bytes out of the compare: bytes nothing reads
+ * (the area flow's saved D6/D7/A6 at $FFFC32-$FFFC39, D-121). At most four.
  * --allow-unreplayable (a spec's @unreplayable) passes a run whose
  * captures the reference cannot replay are skipped, when the rest pass and
  * are at least half.
@@ -105,6 +108,14 @@ static unsigned obj_reg_of(uint32_t pc) {
 }
 
 static bool g_allow_unreplayable;
+static unsigned g_dead_n;
+static uint32_t g_dead_lo[4], g_dead_hi[4];
+static bool is_dead(uint32_t i) {
+    for (unsigned k = 0; k < g_dead_n; k++) {
+        if (i >= g_dead_lo[k] && i <= g_dead_hi[k]) return true;
+    }
+    return false;
+}
 static unsigned long total, passed, unsupported, unmapped, wram_diff, result_diff, device, faults, shown;
 static replay_result_t ref;
 
@@ -162,6 +173,7 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     uint32_t first = 0x10000u, ndiff = 0u;
     for (uint32_t i = 0; i < 0x10000u; i++) {
         if (i >= dead_lo && i < dead_hi) continue;
+        if (is_dead(i)) continue;
         if (g_wram[i] != ref.end.wram[i]) {
             if (first == 0x10000u) first = i;
             ndiff++;
@@ -295,6 +307,11 @@ int main(int argc, char **argv) {
             replay_device_reads = true;
         } else if (strcmp(argv[i], "--export-console") == 0) {
             replay_export_console = true;
+        } else if (strcmp(argv[i], "--dead") == 0 && i + 2 < argc && g_dead_n < 4u) {
+            g_dead_lo[g_dead_n] = (uint32_t)strtoul(argv[i + 1], NULL, 16) & 0xFFFFu;
+            g_dead_hi[g_dead_n] = (uint32_t)strtoul(argv[i + 2], NULL, 16) & 0xFFFFu;
+            g_dead_n++;
+            i += 2;
         } else if (strcmp(argv[i], "--allow-unreplayable") == 0) {
             g_allow_unreplayable = true;
         } else {

@@ -12,6 +12,8 @@
  *       @unreplayable allow captures the reference cannot replay (a
  *                     device read inside the sound driver), as long as
  *                     the rest pass and are at least half
+ *       @dead FROM TO leave work RAM bytes FROM..TO ($FFxxxx) out of the
+ *                     compare; only bytes no code reads (say why)
  *   - the adapter: calls the lifted C on g_wram with what the 68000 callers
  *     pass, and compares any value its callers read with the reference's
  *     registers at the return (say why in the comment);

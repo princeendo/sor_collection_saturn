@@ -1729,3 +1729,18 @@ structural blind spots were verified during the post-Wave-3 execution audit:
    re-read on the next BGM start. Assigned to `INV-005` and `M2.3-load`.
 
 See [development_plan_audit.md](development_plan_audit.md) (`A02`, `A03`, `A06`).
+
+## D-121 — Parity ignores the area flow's saved registers at `$FFFC32`–`$FFFC39`
+
+**Confirmed, Host (2026-12-07; Colin's decision).** The fade `$008812`
+saves D6.W, D7.W and A6 at `$FFFC36`, `$FFFC38` and `$FFFC32`, and
+`$001824` or `$001884` writes them again before any code reads them. The
+values come from whatever the area-end loops' last callees leave, which no
+lifted callee returns. Parity therefore takes `@dead FROM TO` (spec tag,
+`sor2_parity --dead`) and leaves those bytes out of the work RAM compare.
+With `@dead $FFFC32 $FFFC39`, `$008550`'s draft passes its plain replay and
+all seven sweeps (it differed only at `$FFFC37`). `$00845C`'s hardcoded A6
+(`$FFEC80` where some routes have `$FFEC86`) lands only in these bytes.
+Still open on `m22c-w3h-wip`: three `$008550` mutants that no replay reaches
+(the line-up buttons), `$008626` (the reference stops: over its limits),
+`$00841A` (reaches `$003510`, a `D-120` target).
