@@ -1197,3 +1197,5 @@ void sor2_player_land_score_state(uint32_t self);
 void sor2_kind22_wake_state(uint32_t self);
 /* $0138F6: kind $26 ends its hold: a throw or standing again. */
 void sor2_kind26_hold_end_state(uint32_t self);
+/* $00839E: an area's end (stage 8): each player whose life is kept gains $20 health, at most $68. */
+void sor2_area_end_heal(void);
