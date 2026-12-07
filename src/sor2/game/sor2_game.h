@@ -1375,3 +1375,7 @@ void sor2_kind48_throw_low(uint32_t self);
 void sor2_twin_stride(uint32_t self, uint8_t d3);
 /* $01851E: enemy kind $1A, state $16: its level's parameters and how it starts. */
 void sor2_kind1a_setup_state(uint32_t self);
+/* $0124A2, $01342A: kinds $24 and $26, state $18: an attack that chains (d3: for $004FB2); $013954: kind $26, state $32: turning back. */
+void sor2_kind36_attack_chain(uint32_t self, uint8_t d3);
+void sor2_kind38_attack_chain(uint32_t self, uint8_t d3);
+void sor2_kind38_turn_back(uint32_t self);
