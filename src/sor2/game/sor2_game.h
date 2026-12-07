@@ -1189,3 +1189,7 @@ void sor2_attract_scroll_step(void);
 /* $017BF2 and $018116 (names taken by $01BA28 and $01C0E6 first). */
 void sor2_kind22_hold_17bf2(uint32_t self);
 void sor2_kind22_recover_18116(uint32_t self);
+/* $00C750: a player's hold whose blow hits (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_player_hold_hit_state(uint32_t self, uint8_t d3);
+/* $00C97C: a player's landing that scores. */
+void sor2_player_land_score_state(uint32_t self);
