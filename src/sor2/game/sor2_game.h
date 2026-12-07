@@ -923,4 +923,6 @@ void sor2_kind14_release(uint32_t self);
 void sor2_kind24_hold(uint32_t self);
 /* $01DDBC: enemy kind $2C, state $0A: thrown, bouncing and getting up. */
 void sor2_kind2c_thrown(uint32_t self);
+/* $01FCBC: enemy kind $32, state $1A: holding a player, then the throw or letting go. */
+void sor2_kind32_hold(uint32_t self);
 #endif
