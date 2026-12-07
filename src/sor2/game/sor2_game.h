@@ -1213,3 +1213,5 @@ void sor2_kind16_lurk_state(uint32_t self);
 void sor2_kind22_count_to_3a(uint32_t self);
 /* $017BAC: kind $22 state $16, waiting to wake. */
 void sor2_kind22_wait_to_wake(uint32_t self);
+/* $013826: kind $26 state $0E, held from behind. */
+void sor2_kind26_held_behind(uint32_t self);
