@@ -197,6 +197,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
      * $38 and $3A; any other address. */
     case 0x01A904u: sor2_kind32_wait(self); break;
     case 0x019CE8u: sor2_kind20_walk_about_state(self); break;
+    case 0x019A2Cu: sor2_kind20_start_state(self); break;
     case 0x01BA28u: sor2_kind22_hold(self); break;
     case 0x017C4Au: sor2_kind34_knocked_down(self); break;
     case 0x0181A2u: sor2_kind34_crouch(self); break;

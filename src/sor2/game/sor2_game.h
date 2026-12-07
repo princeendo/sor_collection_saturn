@@ -1386,4 +1386,6 @@ void sor2_kind38_walk_state(uint32_t self);
 
 /* $019CE8: enemy kind $20, state 2: flying about (its move kind +$CE). */
 void sor2_kind20_walk_about_state(uint32_t self);
+/* $019A2C: enemy kind $20, state 0: coming into play (+$CE says how). */
+void sor2_kind20_start_state(uint32_t self);
 #endif
