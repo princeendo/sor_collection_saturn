@@ -1299,6 +1299,8 @@ void sor2_kind18_walk_chain(uint32_t self);
 
 #endif
 /* M2.2c wave 2 worker F3 */
+/* $0127EC: kind $24's spring at a player (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind24_spring_state(uint32_t self, uint8_t d3);
 /* $0240B8, $0240FC: a story text line written whole; a text row blanked. */
 void sor2_story_put_line(uint16_t row, uint16_t line);
 void sor2_story_clear_row(uint16_t row);

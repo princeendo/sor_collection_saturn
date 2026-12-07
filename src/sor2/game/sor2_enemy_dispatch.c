@@ -219,6 +219,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01EBC0u: sor2_kind30_wait_last_pair(self); break;       /* kind $30 (table $01E674) */
     case 0x01F37Cu: sor2_kind30_defeated_fall(self); break;        /* kind $30 */
     case 0x016DD6u: sor2_kind18_walk_chain(self); break;           /* kind $18 (table $016B6A) */
+    case 0x0127ECu: sor2_kind24_spring_state(self, d3); break; /* kind $24 (table $011DB0) */
     default: sor2_outside_slice(handler); break;
     }
 }
