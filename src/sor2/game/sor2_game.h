@@ -959,6 +959,10 @@ void sor2_kind16_anim_end_state(uint32_t self);
 void sor2_kind32_start_state(uint32_t self);
 /* $01FDFC: kind $32 waits up above the stage until it drops. */
 void sor2_kind32_wait_up_state(uint32_t self);
+/* $01F340: kind $30 thrown. */
+void sor2_kind30_thrown_state(uint32_t self);
+/* $01F544: kind $30's spark from a free effect object. */
+void sor2_kind30_spark(uint32_t self);
 /* $00355E: the swaying background's next offset (D0.W). */
 uint16_t sor2_stage_sway(void);
 
