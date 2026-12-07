@@ -1,9 +1,10 @@
 /*
  * $018A54 sor2_kind1a_hop_state: the enemy in A2. The dispatcher reads no register it leaves;
  * work RAM and the sound request are compared. The pounce frames (sound
- * $021F reaches the Z80) are reference unsupported (@unreplayable), so
- * the pounce itself has no check; its tests do: the route's flights are
- * $12 or more from the players in depth, so the sweeps move the enemy to
+ * $021F reads the Z80 bus) replay and are compared since 2026-12-07, so
+ * the pounce itself has mutants, and so do its tests: the route's
+ * flights are $12 or more from the players in depth, so the sweeps move
+ * the enemy to
  * their depth (dY 0) or 8 from it, across X, and one puts it in state
  * $20, which never looks for a player.
  *
@@ -18,6 +19,9 @@
  * @mutant s/0xFFFA8000u/0xFFFA0000u/
  * @mutant s/!= STATE_POUNCE/!= 0x0022u/
  * @mutant s/sor2_w16(self + OBJ_ANIM_TIME, 0x0001u);//
+ * @mutant s/set_anim(self, 0x0038u);/set_anim(self, 0x0036u);/
+ * @mutant s/STATE_POUNCE = 0x20u/STATE_POUNCE = 0x22u/
+ * @mutant s/sor2_sound_request(0x021Fu);/sor2_sound_request(0x0220u);/
  */
 #include "sor2_parity_entry.h"
 

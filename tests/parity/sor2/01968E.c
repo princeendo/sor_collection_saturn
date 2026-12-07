@@ -1,9 +1,9 @@
 /*
  * $01968E sor2_kind30_grab: enemy kind $1E in A2 and the dispatcher's
  * D3.B, from its state table (the pass reads nothing it leaves); work
- * RAM and the port writes are compared. 7 of the 292 captures are
- * reference unsupported (the sound driver reads the Z80 bus), so they
- * are skipped (@unreplayable). A sweep moves its shadow X (+$20) at the
+ * RAM and the port writes are compared. In 7 of the 292 captures the
+ * sound driver reads the Z80 bus; those replay and are compared since
+ * 2026-12-07 (nothing follows the hit test's sound here). A sweep moves its shadow X (+$20) at the
  * animation's end so a player comes exactly $1E away; another makes
  * both players grabbable but holding (+$49 bits 7 and 5).
  *

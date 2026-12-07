@@ -5,8 +5,9 @@
  * attack counts with the count at 0, the grab odds at their highest,
  * +$DE bit 0 set (cleared on entry), and
  * an item carried (+$32 bit 0, the item +$34 at $FFF700: a hit knocks
- * it off, $011BA2). A hit's reaction makes a sound request that takes the
- * Z80 bus in the driver: those captures do not replay (@unreplayable).
+ * it off, $011BA2). A hit's reaction makes a sound request that reads the
+ * Z80 bus in the driver; those captures replay and are compared since
+ * 2026-12-07 (nothing follows the reaction here).
  * No capture decides on move kind 9 (no item, the target nearer than
  * $2C across and not within $1A): that decision has no check here and
  * its mutant is left out (move kind 9 itself is swept).

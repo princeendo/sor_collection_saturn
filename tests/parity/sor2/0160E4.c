@@ -1,8 +1,9 @@
 /*
  * $0160E4 sor2_electra_shock: Electra in A2 and the pass's D3.B (state
  * $20), from her state table; the pass reads no register it leaves; work
- * RAM is compared. Hits on a player request a $02xx sound, which takes the
- * Z80 bus in the driver: those captures do not replay (@unreplayable).
+ * RAM is compared. Hits on a player request a $02xx sound, which reads
+ * the Z80 bus in the driver; those captures replay and are compared since
+ * 2026-12-07, with what follows a hit (the hit object's animation $1A).
  * Sweeps: the count +$D0 over every step (the spark reaching out, coming
  * back, freed), facing either way; frames 0-8; the animation's end.
  *
@@ -24,6 +25,8 @@
  * @mutant s/} else if (count <= 0x1Fu) {/} else if (count <= 0x1Eu) {/
  * @mutant s/sor2_w8(last + OBJ_FRAME_END, 0u);/sor2_w8(last + OBJ_FRAME_END, 1u);/
  * @mutant s/sor2_w16(self + OBJ_TICK, 1u);/sor2_w16(self + OBJ_TICK, 2u);/
+ * @mutant s/set_anim(sor2_r32(self + OBJ_HIT), 0x1Au);/set_anim(sor2_r32(self + OBJ_HIT), 0x18u);/
+ * @mutant s/if ((sor2_r8(self + OBJ_FLAGS_49) \& 0x02u) != 0u) set_anim/if ((sor2_r8(self + OBJ_FLAGS_49) \& 0x04u) != 0u) set_anim/
  */
 #include "sor2_parity_entry.h"
 
