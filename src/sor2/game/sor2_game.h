@@ -1317,6 +1317,8 @@ void sor2_kind14_spawn_shot(uint32_t self);
 void sor2_kind14_drop_state(uint32_t self, uint8_t d3);
 /* $017FC4: kind $22's attack from the air. */
 void sor2_kind22_air_attack_state(uint32_t self);
+/* $017132: kind $18 running with its flame. */
+void sor2_kind18_fire_run_state(uint32_t self);
 /* $0134CC: kind $26's charge (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind26_charge_state(uint32_t self, uint8_t d3);
 /* $0127EC: kind $24's spring at a player (d3: the dispatcher's D3.B, for $004FB2). */
