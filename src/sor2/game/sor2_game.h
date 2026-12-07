@@ -1132,5 +1132,6 @@ void sor2_kind58_aim_throw(uint32_t self);
 bool sor2_kind44_off_screen(uint32_t self);
 uint32_t sor2_kind44_add_shot(uint32_t prev, uint32_t self);
 void sor2_kind36_stand(uint32_t self);
+void sor2_debris_step_heavy(uint32_t rec, uint32_t slot);
 void sor2_player_air_attack(uint32_t self, uint8_t d3);
 #endif
