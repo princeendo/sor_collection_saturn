@@ -1426,3 +1426,5 @@ void sor2_kind30_appear_state(uint32_t self);
 #endif
 /* $0135F6: enemy kind $26 jumping at the nearer player. */
 void sor2_kind38_jump_state(uint32_t self, uint8_t d3);
+/* $0129DA: enemy kind $26, state $14: entering play. */
+void sor2_kind38_start_state(uint32_t self);
