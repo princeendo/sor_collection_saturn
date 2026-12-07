@@ -2,8 +2,8 @@
  * $01823E sor2_kind22_jump_attack: the enemy in A2 and the dispatcher's
  * D3.B, from the enemy dispatcher ($00DDE6, table $01751C state $30),
  * which reads no register it leaves; work RAM is compared. The frame
- * sweeps make some attack tests land, and the reference cannot finish
- * their sound requests inside the driver (@unreplayable).
+ * sweeps make some attack tests land; their sound requests replay and
+ * are compared since 2026-12-07, with the frame steps after them.
  *
  * @every 1
  * @from 42400
@@ -18,6 +18,8 @@
  * @mutant s/OBJ_FACING) \& 0x01u) != 0u) return;/OBJ_FACING) \& 0x01u) == 0u) return;/
  * @mutant s/(uint8_t)(wait - 1u)/(uint8_t)(wait - 2u)/
  * @mutant s/sor2_enemy_hit_test(self, d3);/(void)d3;/
+ * @mutant s/sor2_w32(self + OBJ_SPEED_Z, vz + 0x4000u);/sor2_w32(self + OBJ_SPEED_Z, vz + 0x3000u);/
+ * @mutant s/sor2_w32(self + OBJ_SPEED_Z, 0xFFFC0000u);/sor2_w32(self + OBJ_SPEED_Z, 0xFFFD0000u);/
  */
 #include "sor2_parity_entry.h"
 

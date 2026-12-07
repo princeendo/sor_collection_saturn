@@ -13,8 +13,9 @@
  * sweep (as $0172EA's) gives it animation 4, which has no attack box, so
  * $004FB2 writes the D3.B that $00F234 leaves to +$28.
  *
- * Some hit tests ($004FB2) make a sound request the reference cannot
- * replay (7 of 512 captures): @unreplayable.
+ * Some hit tests ($004FB2) make a sound request that reads the Z80 bus
+ * (7 of 512 captures); those replay and are compared since 2026-12-07,
+ * and nothing follows the hit test here.
  *
  * @every 1
  * @from 52600
