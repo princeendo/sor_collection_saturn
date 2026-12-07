@@ -32,9 +32,10 @@ enum {
  * $FFFC02, and $FFFC00 = $FFFF) and calls the table's handler for
  * $FFFC02 & $7C ($000490). Each handler waits for at least one frame.
  *
- * The stage frame gets D3.B as 0: on the 68000 it is what the last pass
- * left (the previous stage frame's objects), which no lifted routine
- * returns; see tests/parity/sor2/00762C.c for where D3.B reaches work RAM.
+ * The stage frame and the duel ($01010E) get D3.B as 0: on the 68000 it
+ * is what the last pass left (the previous frame's objects), which no
+ * lifted routine returns; see tests/parity/sor2/00762C.c for where D3.B
+ * reaches work RAM.
  * The table's slots 11-21 hold the VBlank handlers ($00118C is followed by
  * $0011B8's table and shares the last of it); slots 22-31 hold code words,
  * which the original would jump into. A target no Stage 1 route runs is
@@ -53,7 +54,8 @@ static void mode_handler(uint32_t target) {
     case 0x023564u: sor2_story_vblank(); break;
     case 0x021FD4u: sor2_ending_frame(); break;
     case 0x00F830u: sor2_options_screen(); break;
-    default: sor2_outside_slice(target); break; /* $5DB4, $1010E, slots 22-31 */
+    case 0x01010Eu: sor2_duel_frame(0u); break;
+    default: sor2_outside_slice(target); break; /* $5DB4, slots 22-31 */
     }
 }
 

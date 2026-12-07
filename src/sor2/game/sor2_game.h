@@ -1387,6 +1387,8 @@ void sor2_kind38_walk_state(uint32_t self);
 void sor2_kind38_grab_state(uint32_t self);
 /* $00F830: the options screen, mode $10's handler, once a frame. */
 void sor2_options_screen(void);
+/* $01010E: the duel, mode $20's handler, once a frame. */
+void sor2_duel_frame(uint8_t d3);
 
 /* $019CE8: enemy kind $20, state 2: flying about (its move kind +$CE). */
 void sor2_kind20_walk_about_state(uint32_t self);
