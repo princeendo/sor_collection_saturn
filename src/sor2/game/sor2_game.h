@@ -1385,6 +1385,8 @@ void sor2_kind44_spread_state(uint32_t self);
 void sor2_kind38_walk_state(uint32_t self);
 /* $01323A: enemy kind $26, state $24: a grab; let go, it stands (the hold itself is outside the slice). */
 void sor2_kind38_grab_state(uint32_t self);
+/* $00F830: the options screen, mode $10's handler, once a frame. */
+void sor2_options_screen(void);
 
 /* $019CE8: enemy kind $20, state 2: flying about (its move kind +$CE). */
 void sor2_kind20_walk_about_state(uint32_t self);
