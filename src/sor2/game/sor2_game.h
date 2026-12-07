@@ -1215,3 +1215,5 @@ void sor2_kind22_count_to_3a(uint32_t self);
 void sor2_kind22_wait_to_wake(uint32_t self);
 /* $013826: kind $26 state $0E, held from behind. */
 void sor2_kind26_held_behind(uint32_t self);
+/* $01A4FA: kind $20 state $28, dropping onto a player to grab it. */
+void sor2_kind20_drop_grab(uint32_t self);
