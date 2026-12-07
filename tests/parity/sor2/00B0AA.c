@@ -3,7 +3,8 @@
  * (for $004CBE's $0048E6). Its callers (the state dispatch at $00B47A,
  * $00B516) read no register it leaves; work RAM and the sound driver's
  * port writes are compared. Some sound requests read the Z80 or YM bus
- * (@unreplayable). The sweeps force: held and holding (as $00AEF4's); the
+ * (since 2026-12-07 those captures replay and are compared, landing's
+ * sound $0422 too). The sweeps force: held and holding (as $00AEF4's); the
  * height -1.0 with height speeds -2.0 to 2.0 on frame 2, so it lands with
  * a height above 0, rises, or falls.
  *
@@ -28,6 +29,7 @@
  * @mutant /^void sor2_leap_attack_state/,/^}/s/^            sor2_w32(self + OBJ_HEIGHT, 0u);$//
  * @mutant /^void sor2_leap_attack_state/,/^}/s/OBJ_FACING) \& 0x01u) != 0u)/OBJ_FACING) \& 0x01u) == 0u)/
  * @mutant s/(uint16_t)(x + 2u) : (uint16_t)(x - 2u)/(uint16_t)(x + 1u) : (uint16_t)(x - 1u)/
+ * @mutant /^void sor2_leap_attack_state/,/^}/s/^            return;$//
  */
 #include "sor2_parity_entry.h"
 

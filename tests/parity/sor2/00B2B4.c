@@ -2,8 +2,9 @@
  * $00B2B4 sor2_special_attack_state_b2b4: the player in A2, from the player
  * state dispatch ($00B47A, $00B516), with its D3.B; the dispatch reads no
  * register it leaves; work RAM is compared. A hit's sound ($02xx from
- * $004CBE) takes the Z80 bus, which no replay finishes (@unreplayable):
- * the sweeps set +$49 bit 1 and +$A6 to check what follows a hit.
+ * $004CBE) reads the Z80 bus; those captures replay and are compared
+ * since 2026-12-07. The sweeps also set +$49 bit 1 and +$A6 to check
+ * what follows a hit.
  *
  * @route 2p-ms-air
  * @from 2800

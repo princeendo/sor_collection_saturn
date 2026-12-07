@@ -3,10 +3,10 @@
  * ($00D132, $00D356, $00EC9E, $00ED46) read no register it leaves; work
  * RAM is compared.
  *
- * Every hit on one of the six small objects ends in sound request $0203,
- * whose replays the reference cannot finish (@unreplayable), and that
- * loop writes nothing before a hit, so the small-object loop has no
- * rejected mutant. Dropping the "other == self" test is equivalent: self
+ * Every hit on one of the six small objects ends in sound request $0203;
+ * those captures replay and are compared since parity answers every
+ * device read (2026-12-07), and the small-object loop has its own
+ * mutants. Dropping the "other == self" test is equivalent: self
  * never passes its own height test (dy - tall is 0, not negative).
  *
  * @every 5
@@ -29,6 +29,12 @@
  * @mutant s/sor2_sound_request(SOUND_THROWN_HIT);//
  * @mutant s/sor2_w32(other + OBJ_HELD_BY, sor2_r32(self + OBJ_HELD_BY));//
  * @mutant s/if ((sor2_r8(self + OBJ_FACING) \& 0x01u) == 0u) f |= 0x01u;/if ((sor2_r8(self + OBJ_FACING) \& 0x01u) != 0u) f |= 0x01u;/
+ * @mutant s/if ((d \& 0x8000u) != 0u) continue;/if (0) continue;/
+ * @mutant s/(uint16_t)(s_half + s_half + o_half + o_half)/(uint16_t)(s_half + o_half + o_half)/
+ * @mutant s/^            add16(self + OBJ_FRAME_TIMER, 6u);/            add16(self + OBJ_FRAME_TIMER, 7u);/
+ * @mutant s/^        or8(other + OBJ_FLAGS_49, 0x04u);/        or8(other + OBJ_FLAGS_49, 0x10u);/
+ * @mutant s/sor2_w8(other + OBJ_FLAGS_49, f);/sor2_w8(other + OBJ_FLAGS_49, (uint8_t)(f ^ 0x01u));/
+ * @mutant s/SOUND_SMALL_HIT = 0x0203u/SOUND_SMALL_HIT = 0x0204u/
  */
 #include "sor2_parity_entry.h"
 

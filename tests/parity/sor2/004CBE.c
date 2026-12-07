@@ -3,10 +3,10 @@
  * height $0048E6 writes when the frame has no box). Its callers ($00AE96
  * and others) read no register it leaves; work RAM is compared.
  *
- * Sound requests that reach the Z80 do not replay (@unreplayable): about
- * one capture in seven. Every hit on one of the six small objects ends in
- * request $0203, and none of those replays, so the small-object hit's body
- * (after its X test) has no rejected mutant; its loop and tests do.
+ * Captures through a sound request (a hit's sound, and $0203 at the end
+ * of every hit on one of the six small objects) replay and are compared
+ * since parity answers every device read (2026-12-07); the small-object
+ * hit's body has its own mutants.
  * +$49 bit 6 for a target off the ground was always set already, so its
  * mutant writes bit 5 instead.
  *
@@ -52,6 +52,10 @@
  * @mutant s/or8(self + OBJ_FLAGS_49, 0x02u);//
  * @mutant s/SMALL_COUNT = 6u/SMALL_COUNT = 5u/
  * @mutant s/(sor2_r8(other + OBJ_FLAGS_32) \& 0x40u) == 0u ||/0 ||/
+ * @mutant s/^        add16(self + OBJ_FRAME_TIMER, 6u);/        add16(self + OBJ_FRAME_TIMER, 7u);/
+ * @mutant s/^        or8(other + OBJ_FLAGS_49, 0x04u);/        or8(other + OBJ_FLAGS_49, 0x10u);/
+ * @mutant s/sor2_w16(self + OBJ_SPARK, 0x0703u);/sor2_w16(self + OBJ_SPARK, 0x0603u);/
+ * @mutant s/SOUND_SMALL_HIT = 0x0203u/SOUND_SMALL_HIT = 0x0204u/
  */
 #include "sor2_parity_entry.h"
 
