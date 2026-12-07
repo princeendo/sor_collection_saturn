@@ -1144,4 +1144,16 @@ uint32_t sor2_kind44_add_shot(uint32_t prev, uint32_t self);
 void sor2_kind36_stand(uint32_t self);
 void sor2_debris_step_heavy(uint32_t rec, uint32_t slot);
 void sor2_player_air_attack(uint32_t self, uint8_t d3);
+/* $019FAE: enemy kind $20: one walk step on its way (+$D2) at its speed (+$D6). */
+void sor2_kind32_walk_step(uint32_t self);
+/* $01A060: enemy kind $20: its hover height (+$5E) and lift (+$C0). */
+void sor2_kind32_hover(uint32_t self);
+
+/* $020934: enemy kind $3A, state $18: waiting for the camera, with its sound. */
+void sor2_kind58_wait(uint32_t self);
+/* $01BDBE: enemy kind $16, state $30: a jump attack's fall (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind22_jump_fall(uint32_t self, uint8_t d3);
+/* $01BF84: enemy kind $16, state $36: an image trailing the object at +$AA. */
+void sor2_kind22_trail(uint32_t self);
+
 #endif
