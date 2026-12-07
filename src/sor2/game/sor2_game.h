@@ -894,6 +894,8 @@ void sor2_kind20_leap_state(uint32_t self);
 void sor2_kind32_grab_state(uint32_t self);
 /* $01BDA6: enemy kind $16 (and $34, $36): recovering, then standing. */
 void sor2_kind22_recover_state(uint32_t self);
+/* $018B44: enemy kind $1A: a jump attack (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind26_jump_attack_state(uint32_t self, uint8_t d3);
 /* $0198BE: enemy kind $1E: sliding back, then standing. */
 void sor2_kind30_slide_state(uint32_t self);
 /* $01D2EE: enemy kind $14: a fall, then letting go. */

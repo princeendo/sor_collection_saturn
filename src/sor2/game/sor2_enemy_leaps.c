@@ -98,6 +98,40 @@ void sor2_kind20_leap_state(uint32_t self) {
 }
 
 /*
+ * @routine $018B44
+ *
+ * A jump attack of kind $1A (table $0184D2): the hit and held reactions
+ * first ($00541A, $00552C; either taken ends the frame), then the
+ * hit-stop +$4A counted down. Once the animation's last frame was shown
+ * (+$1E bit 0) it stands (height 0, state 2, the tail at $018B24).
+ * Otherwise the attack's hit test ($004FB2, with the dispatcher's D3.B
+ * `d3`), and on animation frame 2 it moves through the air (leap_step).
+ * Still in the air and not in state $20, with a target ($00F234) no more
+ * than 7 away in depth and $46 across, it starts state $20 (animation
+ * $38, sound $021F). Then the last-frame test again.
+ */
+void sor2_kind26_jump_attack_state(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return;
+    if (sor2_hold_reaction(self)) return;
+    if (frozen(self)) return;
+    if (!last_frame(self)) {
+        sor2_enemy_hit_test(self, d3);
+        if (sor2_r16(self + OBJ_FRAME) == 2u && !leap_step(self) && sor2_r16(self + OBJ_STATE) != 0x20u) {
+            const sor2_target_t t = sor2_pick_target(self);
+            if (t.found && t.dy <= 7u && t.dx <= 0x46u) {
+                set_anim(self, 0x38u);
+                sor2_w16(self + OBJ_STATE, 0x20u);
+                sor2_sound_request(0x021Fu);
+                return;
+            }
+        }
+        if (!last_frame(self)) return;
+    }
+    sor2_w32(self + OBJ_HEIGHT, 0u);
+    stand(self);
+}
+
+/*
  * @inside $01D1D0
  *
  * Kind $14 lets go: when it holds an object (+$32 bit 0, cleared), that
