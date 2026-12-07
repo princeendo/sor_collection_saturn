@@ -190,3 +190,29 @@ void sor2_barbon_leap(uint32_t self) {
     }
     if (sor2_r16(self + OBJ_FRAME) == 2u) (void)leap_step(self);
 }
+
+/*
+ * @routine $01847A
+ *
+ * A drop of kind $22 (table $01751C): +$40 and +$44 take the X and Y
+ * speeds (+$2A, +$AA); the height +$5E moves by the Z speed +$2E, which
+ * gains $4000. Once the height is not negative: +$5E, +$40 and +$44
+ * cleared, animation $1A, state $40, +$DE bit 0 cleared and +$49 bit 7
+ * set.
+ */
+void sor2_kind34_drop_state(uint32_t self) {
+    sor2_w32(self + OBJ_MOVE_X, sor2_r32(self + OBJ_SPEED_X));
+    sor2_w32(self + OBJ_MOVE_Y, sor2_r32(self + OBJ_SPEED_Y));
+    const uint32_t vz = sor2_r32(self + OBJ_SPEED_Z);
+    sor2_w32(self + OBJ_SPEED_Z, vz + GRAVITY);
+    const uint32_t h = sor2_r32(self + OBJ_HEIGHT) + vz;
+    sor2_w32(self + OBJ_HEIGHT, h);
+    if ((h & 0x80000000u) != 0u) return;
+    sor2_w32(self + OBJ_HEIGHT, 0u);
+    sor2_w32(self + OBJ_MOVE_X, 0u);
+    sor2_w32(self + OBJ_MOVE_Y, 0u);
+    set_anim(self, 0x1Au);
+    sor2_w16(self + OBJ_STATE, 0x40u);
+    clear8(self + OBJ_FLAGS_DE, 0x01u);
+    or8(self + OBJ_FLAGS_49, 0x80u);
+}
