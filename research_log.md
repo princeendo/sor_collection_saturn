@@ -1,5 +1,25 @@
 # Research Log
 
+## 2026-12-07 — M2.2c wave 1: 163 routines lifted
+
+**Confirmed, Host.**
+
+- Ten workers lifted 163 queue entries in about 90 minutes each, every one
+  with its own parity spec; all are on `main` (`d09a9e6`).
+- One parity run over all 163 on `main`: PASS, 179,312 replays, 0 work RAM
+  or results differ, 402 reference unsupported, 769/769 mutants rejected.
+  It took 3 h 32 min on one core; wave 2 should split its re-check.
+- Merging ten branches at once found what the guide now covers: two
+  workers picking the same function name (four times) or file name (once),
+  and union merges keeping both sides of an edited comment. Ten workers
+  each capturing on their own drove the load to about 216; the shared
+  capture cache (`CAPS_CACHE`) is for wave 2.
+- The queue missed jumps into another routine's body (a 32-entry cluster
+  shares tails at `$00F114`–`$00F230`). `tail_edges` now orders the
+  entry after the code's owner, and the guide says to call the existing
+  function or keep a `static` copy.
+- 139 left: 42 drafted on `m22c-*-wip` branches, 97 fresh.
+
 ## 2026-12-06 — Unattended SoR2 slice runs end at their target
 
 **Confirmed, Saturn emulator.**
