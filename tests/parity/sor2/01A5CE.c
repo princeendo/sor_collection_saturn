@@ -1,0 +1,36 @@
+/*
+ * $01A5CE sor2_kind20_hold_count: the enemy in A2. Its caller, the enemy
+ * dispatcher's table, reads no register it leaves; work RAM and the
+ * sound request's writes are compared.
+ *
+ * The sweeps: the count +$D0 run on; no longer holding (+$49 bit 5
+ * clear); still holding (+$49 = $20) an object that is not held (+$86
+ * pointed at player 1, $FFEF00, its +$49 cleared); hit (+$49 bit 2).
+ *
+ * When the count runs out it ends in sound request $020D, which takes
+ * the Z80 bus: no replay finishes it (13 of 15 with the count at 1), so
+ * that path (state $2A, +$2E, +$DE bit 0, both +$49 bit 7) has no check
+ * and no mutant.
+ *
+ * @every 1
+ * @from 102150
+ * @sweep FFFC22 0 0 --set8 D0 00 --set8 D1 05
+ * @sweep FFFC22 0 0 --set8 49 80
+ * @sweep FFFC22 0 0 --set8 49 20 --set8 86 00 --set8 87 FF --set8 88 EF --set8 89 00 --set8 FFEF49 00
+ * @sweep FFFC22 0 0 --or8 49 04
+ * @mutant s/!bit8(held + OBJ_FLAGS_49, 0x10u)/!bit8(held + OBJ_FLAGS_49, 0x20u)/
+ * @mutant s/sor2_w16(self + OBJ_STATE, 2u);/sor2_w16(self + OBJ_STATE, 4u);/
+ * @mutant s/set_anim(self, 0x00u);/set_anim(self, 0x02u);/
+ * @mutant s/clear8(self + OBJ_FLAGS_49, 0x20u);//
+ * @mutant s/or8(self + OBJ_FLAGS_49, 0x80u);//
+ * @mutant s/(uint16_t)(sor2_r16(self + OBJ_D0) - 1u)/(uint16_t)(sor2_r16(self + OBJ_D0) - 2u)/
+ */
+#include "sor2_parity_entry.h"
+
+static bool call(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    sor2_kind20_hold_count(in->a[2]);
+    return true;
+}
+
+SOR2_PARITY_ENTRY(0x01A5CEu, call, "sor2_kind20_hold_count", 2u)

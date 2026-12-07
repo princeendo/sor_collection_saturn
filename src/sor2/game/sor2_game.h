@@ -1183,6 +1183,12 @@ void sor2_player_weapon_throw(uint32_t self);
 void sor2_kind32_lift_held(uint32_t self);
 /* $023ABE: one step of the title and attract scroll at $FF9000. */
 void sor2_attract_scroll_step(void);
+/* $01A0C6, $01A420, $01A45C, $01A5CE: enemy kind $20, states $0A (knocked
+ * down), $24 (dropping), $26 (landed), $1A and $1C (holding). */
+void sor2_kind20_knocked_down(uint32_t self);
+void sor2_kind20_drop_to_floor(uint32_t self);
+void sor2_kind20_landed_leap(uint32_t self);
+void sor2_kind20_hold_count(uint32_t self);
 
 #endif
 
