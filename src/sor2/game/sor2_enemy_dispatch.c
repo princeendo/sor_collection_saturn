@@ -112,6 +112,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x014336u: sor2_kind8_step_down_state(self); break;
     case 0x01A26Eu: sor2_kind20_airborne_state(self); break;
     case 0x01C07Au: sor2_kind16_anim_end_state(self); break;
+    case 0x0128E6u: sor2_kind24_land_state(self); break;
     case 0x01F69Au: sor2_kind32_start_state(self); break;
     case 0x01FDFCu: sor2_kind32_wait_up_state(self); break;
     case 0x01F340u: sor2_kind30_thrown_state(self); break;

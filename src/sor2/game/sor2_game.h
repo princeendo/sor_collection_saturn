@@ -955,6 +955,8 @@ void sor2_kind20_airborne_state(uint32_t self);
 void sor2_kind8_step_down_state(uint32_t self);
 /* $01C07A: kinds $16, $34, $36 stand again at their animation's end. */
 void sor2_kind16_anim_end_state(uint32_t self);
+/* $0128E6: kind $24 leaps and lands, shaking the screen. */
+void sor2_kind24_land_state(uint32_t self);
 /* $01F69A: kind $32's set-up by its level, raised $110 pixels. */
 void sor2_kind32_start_state(uint32_t self);
 /* $01FDFC: kind $32 waits up above the stage until it drops. */
