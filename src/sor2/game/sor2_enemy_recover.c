@@ -146,3 +146,18 @@ void sor2_kind30_slide_state(uint32_t self) {
     set_anim(self, 0u);
     sor2_w16(self + OBJ_STATE, 2u);
 }
+
+/*
+ * @routine $01288A
+ *
+ * Kind $24 (table $011DB0) waiting for a player: with a target ($00F234)
+ * no more than $90 away across it stands (state 2), +$DE bit 0 cleared
+ * and +$49 bit 7 set.
+ */
+void sor2_kind36_wait_state(uint32_t self) {
+    const sor2_target_t t = sor2_pick_target(self);
+    if (!t.found || t.dx > 0x90u) return;
+    stand(self);
+    clear8(self + OBJ_FLAGS_DE, 0x01u);
+    or8(self + OBJ_FLAGS_49, 0x80u);
+}
