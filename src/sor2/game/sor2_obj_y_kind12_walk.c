@@ -49,11 +49,11 @@ static void move4(uint32_t self) {
 }
 
 /* $0148D6 and $014A0C: on an object of kind $3C it can ride ($00F736),
- * get on ($00F7AC, which no Stage 1 route runs). */
+ * getting on it ($00F7AC). */
 static bool ride(uint32_t self) {
     const sor2_slot_t r = sor2_find_ride(self);
     if (!r.found || sor2_r16(r.obj + OBJ_KIND) != RIDE_KIND) return false;
-    sor2_outside_slice(0x00F7ACu);
+    sor2_enemy_pick_up_item(self, r.obj);
     sor2_w16(self + OBJ_MOVE, 0u);
     sor2_w16(self + OBJ_MOVE_D0, 0u);
     sor2_w8(self + OBJ_LIFTING, 0u);
@@ -312,7 +312,7 @@ static void by_move(uint32_t self, const sor2_target_t *t) {
  * an item count down then throw (state $1C), else as $01493A, $0C state
  * $1E, $0D walk, $0E lift an item (state $1A). Walking and standing count
  * +$D0 down and decide anew below zero ($0148BE: ride an object of kind
- * $3C, which needs $00F7AC that no Stage 1 route runs; else from the
+ * $3C, getting on it with $00F7AC; else from the
  * strict target's distances a move kind of $00F0E0 or its tails, or one
  * of its own). Without a strict target it goes for any ($00F234: faces
  * it, +$D0 2, a way at distance $70 by $00F5B2, then walk) unless that
