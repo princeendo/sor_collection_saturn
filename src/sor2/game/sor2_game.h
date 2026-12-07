@@ -1197,6 +1197,8 @@ void sor2_kind24_leap_attack(uint32_t self, uint8_t d3);
 uint32_t sor2_kind24_chain_step(uint32_t self, uint32_t obj);
 /* $013306: enemy kind $26, state $26: holding a player (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind38_hold(uint32_t self, uint8_t d3);
+/* $00A268: the display switched on (VDP mode register 1). */
+void sor2_vdp_display_on(void);
 
 #endif
 
