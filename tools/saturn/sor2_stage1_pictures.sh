@@ -29,7 +29,7 @@ mkdir -p "$1"
 out=$(CDPATH='' cd -- "$1" && pwd)
 cd "$repo_dir"
 route=research/m2.2a-routes/2p-ab-brawl.txt
-export SOR2_SLICE=1 SOR2_PACKS=1
+export SOR2_SLICE=1 SOR2_PACKS=1 SOR2_END_MARK=1
 export AUDIO_DIR=${AUDIO_DIR:-"$repo_dir/local/m22b-slice/audio"}
 export PAD_SCRIPT=${PAD_SCRIPT:-saturn/disc/gates/m22b_launch.pad}
 
@@ -46,7 +46,8 @@ status=0
 for t in $ticks; do
     build=$(SOR2_ROUTE=$route SOR2_ROUTE_TICKS=$route_ticks SOR2_HOLD_LIFE=$hold SOR2_STOP_TICK=$t \
         saturn/disc/build_collection.sh "m22b-pic-$t" 2> "$out/build-$t.log" | tail -n 1)
-    # Emulated seconds: the ticks at 60 a second, and 30 to spare.
+    # Emulated seconds at most: the ticks at 60 a second, and 30 to spare;
+    # the run ends as soon as the slice holds (SOR2_END_MARK).
     if ! HOLD_LIFE=$hold tools/saturn/sor2_slice_picture.sh "$build" "$route" "$t" "$out" $((t / 60 + 30)) \
         > "$out/picture-$t.log" 2>&1; then
         status=1

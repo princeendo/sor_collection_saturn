@@ -105,6 +105,53 @@ modes, also with two instances running at once
 `FAST=1`, need 90 emulated seconds in either cache mode, and may run several
 at a time. A run that captures audio stays throttled with sound on and muted.
 
+### SoR2 slice runs end at their target
+
+`tools/saturn/sor2_slice_run.sh`, and the picture scripts that call it, end
+the run as soon as the slice holds at `SOR2_STOP_TICK` or halts, if the
+image was built with `SOR2_END_MARK=1`. When it holds or halts, the slice
+writes `SOR2END`, a reason (`H` held, `S` stopped) and the frame over the
+last 16 bytes of the internal backup RAM, once. Mednafen 1.32.1 does not
+wait for exit to save backup RAM: it writes `sav/*.bkr` about 3 emulated
+seconds after the last write (D-116). The script reads the file every
+0.5 s and sends SIGINT when the mark is there. `RUN_DIR/end.txt` gives the
+mark and the wall seconds. `SECONDS / FAST_DIV` stays the upper bound. A
+build without the mark waits the whole bound, as before.
+
+The mark's switch is a data byte, so builds with and without it have the
+same code: their symbol tables are equal and `SOR2.BIN` differs in one
+byte. Timing figures therefore do not depend on the mark. The mark
+overwrites backup RAM, so do not put such a build on a console.
+`sor2_stage1_pictures.sh` builds with it; add `SOR2_END_MARK=1` to the
+gate's join and route builds too.
+
+Wall times on this host (Apple silicon, one run at a time, 2026-12-06),
+from `c4a91c9` with the mark added. "Before" ran the image built without
+the mark, so the run waits the whole bound. "After" ran the image built
+with it. The scripts at `c4a91c9` with their own images took the same:
+141, 45 and 55 s.
+
+| Run (`SECONDS`) | Before | After | Same result |
+| --- | --- | --- | --- |
+| 2P route, `SOR2_ROUTE_TICKS=16000`, hold-life (280) | 140 s | 51 s, 52 s | `summary.txt`, `frames.csv`, `heavy.csv` byte-identical (summary `19aa3afe…`) |
+| Join, stop tick 2161 (90) | 45 s | 11 s | `wram.bin` `415f7141…7bb1`, frame log identical |
+| Picture 4260, whole script (101) | 55 s | 20 s | 0 of 71,680 pixels differ; `saturn-4260.ppm` identical, `213f3f3f…` |
+| Picture 45000 without hold-life, whole script (780) | about 394 s (bound 390 s and 4 s, not run) | 146 s | 0 of 71,680 pixels differ |
+
+In the join and picture runs, only the counters that keep going during the
+hold (VBlank-in, SMPC interrupts, VDP1 plot ends) differ in `summary.txt`.
+In the route run they stop at the halt, so its summary is byte-identical.
+Full cache ran at about 5.5 times real time here (45,852 VBlanks in 139 s),
+so `FAST_DIV` 2 leaves a wide margin. A run that misses its target still
+fails as before (`wram.bin` missing).
+
+`CACHE=default` runs without `-ss.dbg_cem full`. It gave the same join
+`wram.bin`, the same pictures at 4260 and 45000 and the same work RAM at
+45000. The timing figures differ (logo frame 674 is not late, and the frame
+log changes), so timing runs keep full cache. It saves only about 8%:
+route 47 and 48 s against 51 and 52 s, picture 45000 133 s against 146 s,
+join 10 s against 11 s. Functional runs keep full cache too.
+
 ## Interactive runs
 
 Use `local/mednafen/saturn/` when the user is participating in the test.

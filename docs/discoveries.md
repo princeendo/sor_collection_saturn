@@ -1610,3 +1610,20 @@ cartridge; SoR2 slice at `b4b7656`, join and route images, held states).
 M2.2c's remaining entries will not fit this way: see `docs/known_unknowns.md`.
 
 [Record](../research/m2.2b-sor2-slice.md#deaths-game-over-and-the-high-wram-limit-2026-12-06-confirmed-host-and-saturn-emulator).
+
+## D-116 — Mednafen 1.32.1 writes Saturn backup RAM to its `.bkr` file during a run, a few emulated seconds after the last write
+
+**Emulator** (Mednafen 1.32.1, Homebrew `1.32.1_1` arm64, quiet profile,
+`-sound 0 -nothrottle 1`, full and default cache).
+
+- A fresh profile's `sav/*.bkr` appears about 4 wall seconds into a run of
+  the collection, after the launcher's backup RAM initialisation, long
+  before exit.
+- The SoR2 slice's end mark (`SOR2_END_MARK=1`, written once when the slice
+  holds or halts) reaches the file while Mednafen runs, so the host can
+  stop a run there: the join run (hold at frame 2161) ended 11 wall seconds
+  after launch, at VBlank-in 2,893, a few emulated seconds after the hold.
+- Stopping at the mark gives the same work RAM, frame log and pictures as
+  waiting the fixed time, so the Mednafen state at the stop is complete.
+
+[Record](mednafen.md#sor2-slice-runs-end-at-their-target).
