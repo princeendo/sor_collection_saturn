@@ -1433,3 +1433,7 @@ void sor2_kind36_walk_state(uint32_t self);
 void sor2_kind36_start_state(uint32_t self);
 
 #endif
+/* $01AD20: kinds $16, $34 and $36, state 2: fighting (three forms). */
+void sor2_kind16_fight_state(uint32_t self);
+/* $01AA0E: kinds $16, $34 and $36, state $14: set up from the level and the starting move. */
+void sor2_kind16_setup_state(uint32_t self);
