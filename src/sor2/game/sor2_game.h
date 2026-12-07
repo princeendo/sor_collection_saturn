@@ -1357,3 +1357,10 @@ void sor2_kind30_holding_state(uint32_t self, uint8_t d3);
 void sor2_kind36_holding_state(uint32_t self, uint8_t d3);
 
 #endif
+/* $018C44, $018EDE, $018E74, $018DC2 and $018E74's suffixes $018E90, $018E96: kind $38, the Stage 2 boss's parts. */
+void sor2_kind56_spawn_parts(uint32_t x, uint32_t y, uint32_t height, uint16_t state, uint16_t step);
+uint32_t sor2_kind56_nudge_first(uint32_t self, uint32_t facing);
+void sor2_kind56_move(uint32_t self);
+void sor2_kind56_attack(uint32_t self, uint8_t d3);
+void sor2_kind56_step_attack(uint32_t self, uint8_t d3);
+void sor2_kind56_step_hit(uint32_t self, uint8_t d3);
