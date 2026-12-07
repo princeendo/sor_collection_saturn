@@ -1205,3 +1205,5 @@ void sor2_kind1a_hop_state(uint32_t self);
 void sor2_debris_step_light(uint32_t rec, uint32_t slot);
 /* $01DC8C: enemy kind $2C starts a bounce along its way +$D2 (small or big, at random). */
 void sor2_kind44_bounce(uint32_t self);
+/* $020442: enemy kind $32: its run, slowing to a stop or an attack at a player in reach. */
+void sor2_kind50_run_state(uint32_t self);
