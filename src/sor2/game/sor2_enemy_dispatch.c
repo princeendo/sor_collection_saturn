@@ -150,6 +150,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01D276u: sor2_twin_rise(self); break;        /* kind $14 */
     case 0x01BCE6u: sor2_kind22_leap(self); break;      /* kinds $16, $34, $36 (table $01A976) */
     case 0x01C004u: sor2_kind22_fall(self, d3); break;  /* kinds $16, $34, $36 */
+    case 0x019972u: sor2_kind30_hop(self); break;       /* kind $1E (table $01907E) */
+    case 0x018364u: sor2_kind34_fall(self); break;      /* kind $22 (table $01751C) */
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,
@@ -165,6 +167,8 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01804Au: sor2_kind34_leap_attack(self, d3); break;
     case 0x02051Eu: sor2_kind50_leap(self); break;
     case 0x0203F4u: sor2_kind50_dash_start(self); break;
+     * the other handlers of these kinds and every handler of kinds $18,
+     * $1A, $20, $24, $26, $2C, $30, $32, $38 and $3A; any other address. */
     default: sor2_outside_slice(handler); break;
     }
 }

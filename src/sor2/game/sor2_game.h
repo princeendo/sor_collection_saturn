@@ -1135,6 +1135,8 @@ void sor2_kind22_copy_body_bare2(uint32_t dst, uint32_t src);
 uint32_t sor2_kind58_add_link(uint32_t prev, uint32_t self);
 void sor2_kind58_place_links(uint32_t self);
 void sor2_kind58_aim_throw(uint32_t self);
+void sor2_kind30_hop(uint32_t self);
+void sor2_kind34_fall(uint32_t self);
 bool sor2_kind44_off_screen(uint32_t self);
 uint32_t sor2_kind44_add_shot(uint32_t prev, uint32_t self);
 void sor2_kind36_stand(uint32_t self);
