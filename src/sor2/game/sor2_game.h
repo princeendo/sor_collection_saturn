@@ -990,6 +990,11 @@ void sor2_enemy_wander(uint32_t self);
 void sor2_enemy_move4(uint32_t self);
 /* $018752: enemy kind $1A, state 2: walking about. */
 void sor2_kind1a_walk_state(uint32_t self);
+/* $01BAD4, $01BFD6, $01C0E6: enemy kinds $16, $34, $36, states $20 (a throw;
+ * d3: the dispatcher's D3.B, for $004FB2), $3A (crouch) and $4A (recover). */
+void sor2_kind22_throw(uint32_t self, uint8_t d3);
+void sor2_kind22_crouch(uint32_t self);
+void sor2_kind22_recover(uint32_t self);
 /* $020174: enemy kind $32, state $26: sliding back. */
 void sor2_kind50_slide(uint32_t self);
 
