@@ -1351,5 +1351,8 @@ void sor2_kind2c_go_off_state(uint32_t self);
 void sor2_kind2c_held_front_state(uint32_t self);
 void sor2_kind2c_held_behind_state(uint32_t self);
 void sor2_kind2c_flung_state(uint32_t self);
+/* $0190D6, $019866: enemy kind $1E entering play, holding a player. */
+void sor2_kind30_start_state(uint32_t self);
+void sor2_kind30_holding_state(uint32_t self, uint8_t d3);
 /* $0123EE: enemy kind $24 holding a player. */
 void sor2_kind36_holding_state(uint32_t self, uint8_t d3);
