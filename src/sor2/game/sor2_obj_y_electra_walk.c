@@ -298,7 +298,7 @@ static void by_move(uint32_t self, const sor2_target_t *t) {
  * 35688, after Stage 1, and at 22080 on the route without the held life). Without a strict target she goes for any ($00F234: faces it, +$D0 2, a way at
  * distance $90 by $00F5B2, then walk); with none she stands or walks on
  * by her move kind 0 or 1 unless +$D0 is 1, else walks about ($00F088,
- * which no Stage 1 route runs). The dispatcher reads no register it
+ * sor2_enemy_wander). The dispatcher reads no register it
  * leaves.
  */
 void sor2_electra_walk(uint32_t self) {
@@ -335,5 +335,5 @@ void sor2_electra_walk(uint32_t self) {
             return;
         }
     }
-    sor2_outside_slice(0x00F088u);
+    sor2_enemy_wander(self);
 }

@@ -229,7 +229,7 @@ static void run_move(uint32_t self, sor2_target_t t) {
  * (run_move). With none, the loose target ($00F234): it faces it, +$D0 =
  * 2, and stands off at $60 ($00F5B2) as +$D2 with speed +$D6 = $0C, or
  * stands. With no player at all: move kind 0 stands, 1 steps, others and
- * a count of 1 go to $00F088 (outside the slice). Its callers ($00DD76's
+ * a count of 1 go to $00F088 (sor2_enemy_wander). Its callers ($00DD76's
  * and $010AF0's tables) read no register it leaves.
  */
 void sor2_enemy_approach(uint32_t self, uint8_t d3) {
@@ -271,6 +271,6 @@ void sor2_enemy_approach(uint32_t self, uint8_t d3) {
     } else if (sor2_r16(self + OBJ_COUNT) != 1u && move == 1u) {
         step(self);
     } else {
-        sor2_outside_slice(0x00F088u);
+        sor2_enemy_wander(self);
     }
 }

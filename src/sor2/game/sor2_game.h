@@ -984,5 +984,9 @@ void sor2_kind1a_swing_state(uint32_t self, uint8_t d3);
 void sor2_kind26_wait_state(uint32_t self);
 /* $0139D2: kind $26 state $34, a leap that shakes the screen. */
 void sor2_kind26_leap_state(uint32_t self);
+/* $00F088: an enemy with no player to go for walks about (move kind 0 or 1). */
+void sor2_enemy_wander(uint32_t self);
+/* $00F1B4 (inside $00F0E0): move kind 4. */
+void sor2_enemy_move4(uint32_t self);
 
 #endif
