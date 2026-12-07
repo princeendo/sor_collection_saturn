@@ -48,6 +48,7 @@ static void run_state(uint32_t self, uint8_t d3) {
     /* Not run in Stage 1 (ticks 1623-15489 of the route, with and
      * without held life): $011C62 $011C7A $011CA6 $011CF8 $01722A, the other enemy kinds'
      * handlers, and any other address. */
+    case 0x01BBD0u: sor2_kind22_thrown(self); break;
     default: sor2_outside_slice(handler); break;
     }
 }

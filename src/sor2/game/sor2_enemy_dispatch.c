@@ -133,6 +133,17 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,
      * $38 and $3A; any other address. */
+    case 0x01A904u: sor2_kind32_wait(self); break;
+    case 0x01BA28u: sor2_kind22_hold(self); break;
+    case 0x017C4Au: sor2_kind34_knocked_down(self); break;
+    case 0x0181A2u: sor2_kind34_crouch(self); break;
+    case 0x013400u: sor2_kind38_attack(self, d3); break;
+    case 0x01744Au: sor2_kind24_lurk(self); break;
+    case 0x019924u: sor2_kind30_lurk(self); break;
+    case 0x0184C6u: sor2_kind34_attack_end(self); break;
+    case 0x01804Au: sor2_kind34_leap_attack(self, d3); break;
+    case 0x02051Eu: sor2_kind50_leap(self); break;
+    case 0x0203F4u: sor2_kind50_dash_start(self); break;
     default: sor2_outside_slice(handler); break;
     }
 }
