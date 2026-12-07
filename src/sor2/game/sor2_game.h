@@ -1371,3 +1371,5 @@ void sor2_kind48_throw(uint32_t self, uint32_t dx, uint32_t dy, uint16_t anim);
 void sor2_kind48_throw_high(uint32_t self);
 void sor2_kind48_throw_mid(uint32_t self);
 void sor2_kind48_throw_low(uint32_t self);
+/* $01CF2E: enemy kind $14, state $40: a twin striding (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_twin_stride(uint32_t self, uint8_t d3);

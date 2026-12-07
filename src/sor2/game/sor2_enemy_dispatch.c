@@ -245,6 +245,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01EF74u: sor2_kind48_throw_high(self); break;
     case 0x01EFCAu: sor2_kind48_throw_mid(self); break;
     case 0x01F03Cu: sor2_kind48_throw_low(self); break;
+    case 0x01CF2Eu: sor2_twin_stride(self, d3); break;
     case 0x018040u: sor2_kind34_air_state(self); break;
     default: sor2_outside_slice(handler); break;
     }
