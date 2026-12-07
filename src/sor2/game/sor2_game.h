@@ -1082,5 +1082,23 @@ void sor2_kind30_spark_from(uint32_t self, uint32_t speed_x, uint16_t dy);
 void sor2_hold_jump_state(uint32_t self, uint16_t buttons, uint8_t d3);
 /* $00FC9E: draw the options screen's lines and values, the cursor's line plain. */
 void sor2_options_draw(void);
+/* $01CB72: enemy kind $14, state $16: +$1E bit 4 and +$49 bit 7 cleared. */
+void sor2_kind20_release(uint32_t self);
+
+/* $0086EA: a player's walk out at a stage's end (pad word: A0). */
+void sor2_stage_walk_out(uint32_t pad, uint32_t self);
+
+/* $01A4A8: enemy kind $20, state $20: a rising dash (d3 as $0129B0). */
+void sor2_kind32_rise(uint32_t self, uint8_t d3);
+
+/* $0242A0: a story string (A0) from a VRAM address (D0.W), export consoles. */
+void sor2_story_put_string(uint32_t str, uint16_t vram);
+
+/* $0183D8: enemy kind $22, state $38: a palette fade, then standing again. */
+void sor2_kind34_fade(uint32_t self);
+/* $017F10: enemy kind $22, state $1E: a slide that slows to a stop. */
+void sor2_kind34_slide(uint32_t self);
+/* $017F6A: enemy kind $22: a leap's speeds toward a random point on screen. */
+void sor2_kind34_leap_aim(uint32_t self);
 
 #endif
