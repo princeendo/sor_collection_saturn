@@ -1,5 +1,60 @@
 # Research Log
 
+## 2026-12-07 — Native collection execution plan audit
+
+Planning-only audit of `674da345ef448132485420b61a360041ba730462`. No feature,
+production-code, dependency, deployment, commit or push changes. Prior memory
+was used only to identify review concerns; current plan/source/history was
+checked independently. [Audit](docs/development_plan_audit.md) contains findings,
+requirement traceability and inspection limits; [execution plan](docs/agent_execution_plan.md)
+contains task contracts, five bounded investigations, validation recipes and
+safe execution waves. TASKS remains the dependency/status index.
+
+**Confirmed, Host:** current queue and coverage checker use different entry
+models (D-119). Fixed Stage 1 residency, music-only Saturn sound and stub
+launcher/SoR1/SoR3 remain implementation limits. Split coverage/parity/campaign
+closure and M2.3 loader/video/audio/region/user/integration/hardware work;
+added staged launcher integration and explicit release-build/cross-title/console
+gates. Corrected stale 44.1 kHz/loop-buffer guidance, made historical acceptance
+scope explicit, and preserved Colin's native architecture, lost-tick exception,
+musical-loop rule, memory cuts and SFX deferral. No milestone was newly claimed
+complete. INV-002 records unresolved JP/EU save/locale and 50 Hz semantics for
+Colin; independent work is ready meanwhile.
+
+Checks performed (same input tree; output only under ignored build paths):
+
+- `UV_NO_SYNC=1 ./invenv.sh pytest -q`: **498 passed in 179.89 s**. Synthetic
+  host suite; no dependency sync/install. No full per-routine retail replay
+  suite, new Saturn build/emulator run or console playtest was performed.
+- `UV_NO_SYNC=1 ./invenv.sh python -m tools.decomp.callgraph local/inputs/streets-of-rage-2-usa.md build/m22c/plan-audit-manifest.json`:
+  2,232 routines, 30,381 instructions, 121,726 code bytes. Manifest SHA-256
+  `3284fec571bf7c127b41ae93cf85ff4f1eb16b678a57a91f6de0e6a1925d9882`, identical
+  to the existing `build/m22c/scope/sor2_manifest.json`.
+- `UV_NO_SYNC=1 ./invenv.sh python -m tools.decomp.verify_coverage static build/m22c/plan-audit-manifest.json`:
+  expected current failure, 556 ported / 0 stubbed / 1,676 unported (24.9%);
+  stray `$00046A`. This is a gate/model gap, not a new regression.
+- `UV_NO_SYNC=1 ./invenv.sh python -m tools.decomp.sor2_m22c queue build/m22c/scope build/m22c/plan-audit-queue.tsv`:
+  2,112 game entries / 1,721 observed / 1,115 inner / 574 lifted / 32 left /
+  391 never observed. Uses existing route evidence; reference routes were not
+  regenerated. The generated queue matches the tracked 32-entry queue.
+- `UV_NO_SYNC=1 ./invenv.sh python -m tools.pack.rom_catalog`: six verified
+  retail payloads, seven edition IDs; unrelated images confer no editions.
+- Planning-table graph check: 47 task nodes, 8 satisfied foundation IDs,
+  68 hard edges; no missing dependency IDs or cycles; all seven Ready tasks
+  have completed hard prerequisites. Waves preserve those prerequisites and
+  specify shared-file/resource integration ownership.
+- Local Markdown path/fragment check: **509 links, zero missing paths or
+  fragments**. All active executable tasks have specification cards; graph and
+  readiness checks pass. `git diff --check` passes. All 11 changed files are
+  Markdown documentation; source HEAD remains `674da34`.
+
+Read all current milestone/master-plan sections and sampled implementation,
+acceptance tools and relevant recorded closures. Historical experiments and
+all lifted routines were not exhaustively reverified. Documentation evidence
+retains its original tier/candidate; no fresh hardware claim is made. Large
+new traces/captures were not created; temporary audit manifest/queue outputs were removed after their counts and
+hashes were recorded (V2/V4 regenerate them).
+
 ## 2026-12-07 — M2.2c: sound-request paths replay
 
 **Confirmed, Host.** `sor2_parity.sh` passes `--device-reads` on every

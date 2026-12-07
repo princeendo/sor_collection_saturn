@@ -1,5 +1,23 @@
 # Saturn Hardware Acceptance
 
+## Native collection checkpoints
+
+Current sign-offs are M2.3-hardware, M3.3-hardware, M4.3-hardware and
+REL-001-hardware in [TASKS.md](../TASKS.md). Follow their
+[execution contracts](agent_execution_plan.md#validation-procedures), including
+stock and 4 MiB configurations, real two-pad play, both audio modes,
+input/presentation, save/power cycle and clean launch/return. Colin records
+the actual candidate hashes and outcomes; an agent stages a candidate and
+marks Ready for sign-off. Historical diagnostics below establish only their
+original conditions.
+
+Before staging a native candidate, inspect its build flags: no destructive
+SOR2_END_MARK, BUP seeding, scripted-pad/route, held-life, stop-tick, fault or
+mutant flags, and no incomplete-asset override. Preserve foreign saves. Record
+the actual medium: Satiator acceptance does not establish physical-CD timing.
+
+## Historical diagnostics
+
 The first console checkpoint is a cold boot of the
 [diagnostic CUE and ISO verified in Mednafen](../research/experiments/EXP-0003/README.md).
 Use that record's checksums to identify the image. Record the on-screen

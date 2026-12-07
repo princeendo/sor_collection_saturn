@@ -37,7 +37,7 @@ example path and description with the actual file and release.
 ## Project guides
 
 - [Master architecture and execution plan](docs/sonic_jam_master_plan.md)
-- [Current state and milestones](TASKS.md)
+- [Current state and milestones](TASKS.md) and [agent execution contracts](docs/agent_execution_plan.md)
 - [Agent instructions](AGENTS.md) and [research protocol](docs/research_protocol.md)
 - [Research log](research_log.md) and [confirmed findings](docs/discoveries.md)
 - [Technical direction and lessons from the reference projects](docs/architecture.md)

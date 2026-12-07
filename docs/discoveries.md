@@ -1670,3 +1670,22 @@ the `M2.2c` capture cache; 2026-12-07).
 - Specs with no device reads replay as before, so no other spec changes.
 
 [Guide](m2.2b-lifting-guide.md#m22c-the-rest-of-the-game).
+
+
+## D-119 — SoR2 queue completion and static coverage use different entry models
+
+**Confirmed, Host inspection and analysis (2026-12-07, `674da34`).** Fresh
+`tools.decomp.callgraph` enumeration reproduces 2,232 entries / 30,381
+instruction starts. `verify_coverage static` counts `@routine`/`@stub` only:
+556 ported, zero stubbed, 1,676 unported (24.9%), plus stray `$00046A`.
+`tools.decomp.sor2_m22c queue` uses inner-entry ownership and only observed
+gameplay below the sound-driver boundary: 574 lifted, 32 remaining, 391 game
+entries never observed. Neither number is a complete native gameplay percentage.
+
+The observed queue excludes sound and never-observed candidates; the static
+checker does not understand the queue's ownership model. INV-001 and
+M2.2c-coverage must reconcile these populations with actual owner functions,
+parity and dynamic targets before claiming complete reachable coverage.
+Sound closure remains M2.3-audio; traps never earn implementation credit.
+[Audit and reproduction](development_plan_audit.md),
+[execution contract](agent_execution_plan.md#inv-001-reconcile-routine-coverage).
