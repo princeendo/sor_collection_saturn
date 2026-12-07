@@ -933,14 +933,20 @@ void sor2_kind22_jump_attack(uint32_t self, uint8_t d3);
 void sor2_kind22_air(uint32_t self);
 /* $017BF2: enemy kind $22, states $1A/$1C: holding a player, then the throw or letting go. */
 void sor2_kind22_hold(uint32_t self);
+
 /* $01236A: enemy kind $24, states $1A/$1C: holding a player, then the throw or letting go. */
 void sor2_kind24_hold(uint32_t self);
-/* $014AD6: enemy kind $0C, state $22: after picking up, the throw (item $3C) or stand. */
+/* $014AD6: enemy kind $0C, state $22: after picking up, stand (item $3C) or the throw. */
 void sor2_kind12_after_pick_up(uint32_t self);
 /* $01DDBC: enemy kind $2C, state $0A: thrown, bouncing and getting up. */
 void sor2_kind2c_thrown(uint32_t self);
 /* $01FCBC: enemy kind $32, state $1A: holding a player, then the throw or letting go. */
 void sor2_kind32_hold(uint32_t self);
+/* $01E864: kind $30's set-up with its other object `part` (A3) and the effect slots' chain. */
+void sor2_kind30_setup(uint32_t self, uint32_t part);
+/* @inside $01ECF8: kind $30 with no player in play; true: the caller returns at once. */
+bool sor2_kind30_no_players(uint32_t self);
 /* $008976: the last stage's clear: no extra lives, buttons on, then $00897E. */
 void sor2_stage_clear_last(void);
+
 #endif
