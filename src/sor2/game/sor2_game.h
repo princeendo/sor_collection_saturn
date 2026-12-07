@@ -961,6 +961,8 @@ void sor2_kind24_land_state(uint32_t self);
 void sor2_kind32_start_state(uint32_t self);
 /* $01FDFC: kind $32 waits up above the stage until it drops. */
 void sor2_kind32_wait_up_state(uint32_t self);
+/* $0201DA: kind $32 while a player holds it. */
+void sor2_kind32_held_state(uint32_t self);
 /* $01F340: kind $30 thrown. */
 void sor2_kind30_thrown_state(uint32_t self);
 /* $01F544: kind $30's spark from a free effect object. */
