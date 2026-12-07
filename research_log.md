@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-06 — M2.2b done; sound effects move to M2.3
+
+**Colin's decision.** The slice keeps playing music only, and *SoR2*'s
+sound effects and voices in `Streamed` mode move to M2.3, whose 60 fps
+gate must then carry their cost. With the death halt and the VDP1 trails
+fixed and the gate tool passing all eight clauses, M2.2b is done. Still
+open: the two accepted late frames, how the whole game fits in High WRAM
+before M2.2c, order-aware pack residency and the strict build with all 25
+`.ADP` streams (known unknowns).
+
 ## 2026-12-06 — M2.2b: deaths, game over and the High WRAM limit
 
 **Confirmed, Host and Saturn emulator.**
