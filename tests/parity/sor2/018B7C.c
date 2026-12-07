@@ -5,7 +5,6 @@
  *
  * @from 32400
  * @every 1
- * @unreplayable
  * @mutant s/SWING_FRAME = 0x0Au/SWING_FRAME = 0x0Bu/
  * @mutant s/SWING_SOUND = 0x043Au/SWING_SOUND = 0x043Bu/
  * @mutant s/sor2_w16(self + OBJ_STATE, 2u);/sor2_w16(self + OBJ_STATE, 4u);/

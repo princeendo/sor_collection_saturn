@@ -9,7 +9,6 @@
  *
  * @from 61600
  * @every 1
- * @unreplayable
  * @mutant s/sor2_w16(self + OBJ_STATE, 0x12u);/sor2_w16(self + OBJ_STATE, 0x14u);/
  * @mutant s/THROWN_ANIMS = 0x013854u/THROWN_ANIMS = 0x013856u/
  * @mutant s/HOLDER_GRAB_STATE = 0x1Cu/HOLDER_GRAB_STATE = 0x1Eu/

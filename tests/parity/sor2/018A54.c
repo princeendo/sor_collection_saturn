@@ -9,7 +9,6 @@
  *
  * @every 1
  * @from 21600
- * @unreplayable
  * @sweep 20 20 60 --poke 24 -18
  * @sweep 20 20 60 --poke 24 -10
  * @sweep FFFC22 0 0 --set8 0 00 --set8 1 20

@@ -8,7 +8,6 @@
  * @route 1p-brawl
  * @from 155310
  * @every 1
- * @unreplayable
  * @sweep 48 0 0 --set8 49 00
  * @sweep 48 0 0 --set8 49 10
  * @mutant s/(sor2_r16(self + OBJ_D0) - 1u)/(sor2_r16(self + OBJ_D0) - 2u)/

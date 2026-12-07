@@ -5,7 +5,6 @@
  *
  * @from 121060
  * @every 1
- * @unreplayable
  * @sweep 4A 0 0 --set8 4A 00 --set8 1E 00 --set8 18 00 --set8 19 02
  * @sweep 4A 0 0 --set8 4A 00 --set8 1E 00 --set8 18 00 --set8 19 02 --set8 2A 00 --set8 2B 00 --set8 2C 00 --set8 2D 01 --set8 2E 00 --set8 2F 00 --set8 30 10 --set8 31 00
  * @mutant s/(wait - 1u)/(wait - 2u)/

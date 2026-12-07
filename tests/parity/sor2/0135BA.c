@@ -4,7 +4,6 @@
  * requests are compared.
  *
  * @every 1
- * @unreplayable
  * @from 61510
  * @mutant s/OBJ_FLAGS_1E) \& 0x01u) == 0u/OBJ_FLAGS_1E) \& 0x02u) == 0u/
  * @mutant s/sor2_w16(self + OBJ_STATE, 0x0002u);/sor2_w16(self + OBJ_STATE, 0x0004u);/

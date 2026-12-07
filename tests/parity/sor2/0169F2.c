@@ -8,7 +8,6 @@
  * mutant; the sweep ends the hold with nothing held.
  *
  * @every 1
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 D0 0 --set8 D1 1 --set8 49 0
  * @mutant s/set_anim(self, 0x30u)/set_anim(self, 0x32u)/
  * @mutant s/sor2_w16(self + OBJ_MOVE, 0u);/sor2_w16(self + OBJ_MOVE, 1u);/

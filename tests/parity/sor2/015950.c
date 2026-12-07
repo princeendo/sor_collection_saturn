@@ -9,7 +9,6 @@
  * the boundary the original jumps in, and that sound does not replay.
  *
  * @every 1
- * @unreplayable
  * @mutant s/if (level > 6u) level = 6u;/if (level > 5u) level = 5u;/
  * @mutant s/level << 5/level << 4/
  * @mutant s/OBJ_STATE, 0x16u/OBJ_STATE, 0x14u/

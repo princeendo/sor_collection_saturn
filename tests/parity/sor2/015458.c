@@ -7,7 +7,6 @@
  * the mutants check the tests that keep him waiting.
  *
  * @every 4
- * @unreplayable
  * @sweep 20 -64 64 --step 4 --max 64 --set8 FFFC3C 80
  * @mutant s/> 0x130) return/> 0x12F) return/
  * @mutant s/if (!t.found || t.dx > 0x58u) return;/if (!t.found) return;/

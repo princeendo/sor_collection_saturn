@@ -20,7 +20,6 @@
  * the route.
  *
  * @every 190
- * @unreplayable
  * @sweep 59 0 0 --set8 59 01 --max 600
  * @sweep 38 0 0 --or8 32 01 --set8 38 00 --set8 39 46 --max 600
  * @sweep FFF98C 0 8 --step 4 --set8 FFF98C 00 --set8 FFF98D 3E --or8 32 01 --set8 34 FF --set8 35 FF --set8 36 F9 --set8 37 80 --max 600

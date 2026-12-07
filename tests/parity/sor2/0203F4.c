@@ -5,7 +5,6 @@
  *
  * @route 2p-ms-air
  * @from 125480
- * @unreplayable
  * @every 1
  * @mutant s/0x00070000u);/0x00060000u);/
  * @mutant s/0xFFFFE000u);/0xFFFFF000u);/

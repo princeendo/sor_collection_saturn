@@ -15,7 +15,6 @@
  * reach of $50 sends replays that wait into the unchecked path, which
  * then differs.
  *
- * @unreplayable
  * @every 1
  * @from 97300
  * @sweep 20 -512 512 --step 16 --max 32

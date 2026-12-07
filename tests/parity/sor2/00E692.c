@@ -4,7 +4,6 @@
  * there: its count-down end (the last-enemy test $00E508) is not checked.
  *
  * @every 60
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 DE 02 --set8 3A 00 --set8 3B 01
  * @sweep FFFC22 0 0 --set8 0C 00 --set8 0D 32 --set8 DE 02 --set8 3A 00 --set8 3B 01 --set8 FFFCC9 FF
  * @mutant s/bit8(self + OBJ_3B, 0x02u)/bit8(self + OBJ_3B, 0x04u)/

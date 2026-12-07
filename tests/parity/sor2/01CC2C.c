@@ -9,7 +9,6 @@
  * capture has.
  *
  * @every 1
- * @unreplayable
  * @from 16120
  * @mutant s/v < limit ? v : limit/v/
  * @mutant s/if (x >= -0x50) {/if (x >= -0x40) {/

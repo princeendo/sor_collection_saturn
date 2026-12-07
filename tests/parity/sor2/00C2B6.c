@@ -11,7 +11,6 @@
  * the break fall (bit 6 with D7 bits 8 and 13, or one of them).
  *
  * @every 42
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 4A 03
  * @sweep 5E -2 1 --set8 5E 00 --set8 5F 00 --set8 48 04 --set8 2E 00 --set8 2F 00 --or8 1E 01
  * @sweep 2E -2 1 --set8 2E 00 --set8 2F 00 --set8 5E FF --set8 5F FF --set8 48 04

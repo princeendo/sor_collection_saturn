@@ -61,8 +61,11 @@ static bool kind_taken(uint32_t self, uint32_t other) {
  * $FFFFEF00) or $7E800003, the panel ($001CE8, bar tiles $87D0, $87DA),
  * and the blink count +$3A + 1: "SELECT PLAYER" while its bits 4-5 are
  * not both clear, else blank. The text goes to +$74 + $00FE0000.
+ * Returns the A6 it leaves, which $00B4CC's caller passes on to the area
+ * flow: past the face words (face + $80) when it drew the face, else the
+ * caller's `a6`.
  */
-void sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons) {
+uint32_t sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons, uint32_t a6) {
     uint32_t text = BLANK_TEXT;
     if ((buttons & 0xF0u) != 0u) {
         sor2_w16(self + OBJ_HEALTH, 0x68u);
@@ -106,6 +109,7 @@ void sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons) {
         sor2_vdp_ctrl32(face_cmd);
         const uint8_t *tiles = sor2_data(face, 128u);
         for (uint32_t i = 0; i < 64u; i++) sor2_vdp_data(sor2_be16(tiles + 2u * i));
+        a6 = face + 0x80u;
         sor2_draw_panel(self, 0x87D087DAu);
         const uint16_t blink = (uint16_t)(sor2_r16(self + OBJ_BLINK) + 1u);
         sor2_w16(self + OBJ_BLINK, blink);
@@ -113,4 +117,5 @@ void sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons) {
     }
     sor2_vdp_ctrl32(sor2_r32(self + OBJ_VDP_CMD) + 0x00FE0000u);
     sor2_draw_text(text, VDP_DATA);
+    return a6;
 }

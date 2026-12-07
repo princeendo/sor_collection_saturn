@@ -7,7 +7,6 @@
  * split itself is checked through $01D050's spec.
  *
  * @every 1
- * @unreplayable
  * @from 18950
  * @mutant s/x >= 0x0050 \&\& x <= 0x00F0/x >= 0x0030 \&\& x <= 0x00F0/
  * @mutant s/x >= 0x0050 \&\& x <= 0x00F0/x >= 0x0050 \&\& x <= 0x0110/

@@ -8,7 +8,6 @@
  *
  * @from 41500
  * @every 1
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 D0 00 --set8 D1 1A --max 16
  * @mutant s/step_spawn(self, 0x0008u, \&d3);/step_spawn(self, 0x000Au, \&d3);/
  * @mutant s/if (time != 0u) return false;/if (time != 1u) return false;/

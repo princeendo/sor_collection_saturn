@@ -226,9 +226,11 @@ for e in $entries; do
     fi
     cat "$caps.route" "$caps.join" "$caps.nohold" > "$caps"
     rm -f "$caps.route" "$caps.join" "$caps.nohold"
-    allow=
-    if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow=--allow-unreplayable; fi
-    if grep -q '^ \* @device-reads' "tests/parity/sor2/$e.c"; then allow="$allow --device-reads"; fi
+    # Device reads are always answered, the same for both runs, so a path
+    # through a sound request (the driver polls the Z80 bus) replays and is
+    # compared; a candidate that leaves out or reorders a read differs.
+    allow=--device-reads
+    if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow="$allow --allow-unreplayable"; fi
     if grep -q '^ \* @through-waits' "tests/parity/sor2/$e.c"; then allow="$allow --through-waits"; fi
     if grep -q '^ \* @export-console' "tests/parity/sor2/$e.c"; then allow="$allow --export-console"; fi
     if grep -q '^ \* @interrupt' "tests/parity/sor2/$e.c"; then allow="$allow --interrupt"; fi

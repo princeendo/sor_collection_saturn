@@ -7,7 +7,6 @@
  * outer edges are checked here. The throw's object set-up is unchecked.
  *
  * @every 1
- * @unreplayable
  * @from 20170
  * @mutant s/x < 0x0008 || x > 0x0138/x < -0x0010 || x > 0x0138/
  * @mutant s/x < 0x0008 || x > 0x0138/x < 0x0008 || x > 0x0158/

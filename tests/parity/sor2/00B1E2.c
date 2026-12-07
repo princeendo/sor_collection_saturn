@@ -6,7 +6,6 @@
  * @route 2p-ms-air
  * @from 15290
  * @every 1
- * @unreplayable
  * @mutant s/v - SLIDE_SLOWING/v - 0x1000u/
  * @mutant s/== 0u ? x - v : x + v/== 0u ? x + v : x - v/
  * @mutant s/sor2_w8(self + OBJ_FLAG_9E, 0u);//

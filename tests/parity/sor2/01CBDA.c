@@ -6,7 +6,6 @@
  * ($01CD36's split is checked through $01D050's spec).
  *
  * @every 1
- * @unreplayable
  * @from 16090
  * @mutant s/- 0x00004000u;/- 0x00002000u;/
  * @mutant s/if ((v \& 0x80000000u) == 0u) return;/if ((v \& 0x80000000u) != 0u) return;/

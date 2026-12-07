@@ -10,7 +10,6 @@
  *
  * @from 60000
  * @every 4
- * @unreplayable
  * @sweep CE 0 13 --set8 CE 00 --set8 CF 00 --set8 D0 00 --set8 D1 00 --max 8
  * @sweep CE 0 13 --set8 CE 00 --set8 CF 00 --set8 D0 00 --set8 D1 00 --set8 C1 01 --max 8
  * @sweep FFFC22 0 0 --set8 CB 00 --max 16

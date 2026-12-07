@@ -6,7 +6,6 @@
  * the driver: those captures do not replay (@unreplayable).
  *
  * @every 3
- * @unreplayable
  * @mutant s/rise + 0x5000u/rise + 0x4000u/
  * @mutant s/0xFFFA0000u/0xFFFB0000u/
  * @mutant s/keep = 0x00020000u/keep = 0x00030000u/

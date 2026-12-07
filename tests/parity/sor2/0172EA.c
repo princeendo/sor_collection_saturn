@@ -8,7 +8,6 @@
  * leaves to +$28.
  *
  * @from 52600
- * @unreplayable
  * @every 1
  * @sweep 18 -1 1 --max 32
  * @sweep 5E -4 4 --set8 18 00 --set8 19 02 --max 32

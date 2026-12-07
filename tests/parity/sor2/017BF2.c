@@ -12,7 +12,6 @@
  * @route 1p-grapple
  * @every 1
  * @from 122600
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 D0 00 --set8 D1 01 --set8 49 00
  * @sweep FFFC22 0 0 --set8 D0 00 --set8 D1 01 --set8 49 50 --set8 CE 12 --set8 CF 34
  * @mutant s/OBJ_MOVE_D0) - 1u)/OBJ_MOVE_D0) - 2u)/

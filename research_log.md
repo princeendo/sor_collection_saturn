@@ -1,5 +1,26 @@
 # Research Log
 
+## 2026-12-07 — M2.2c: sound-request paths replay
+
+**Confirmed, Host.** `sor2_parity.sh` passes `--device-reads` on every
+run (the spec tag is no longer read), so a capture whose `$02xx` sound
+request polls the Z80 bus replays instead of being skipped.
+
+- Boundary `$040008`: 512 of 512 route requests replay and pass (334
+  before).
+- The 109 `@unreplayable` specs, 8 shards in parallel: 465 runs, 473,306
+  replays, 473,240 pass, 58 unsupported (`$00F6D0` only: frame waits),
+  866 mutants rejected; `$00B4CC` failed 8 join captures on A6.
+- Cause: `$00B5E0` (choosing a character) leaves A6 past the face words;
+  `$00B4CC` passed the caller's A6 on to the area flow. Fixed
+  (`sor2_player_select` returns A6; `run_state` passes it). `$00B5E0`,
+  `$00B4CC`, `$00B44E` pass: `$00B4CC` 621 of 621 captures; mutants
+  `a6 = face + 0x80u` and `in.a6 = run_state(` rejected.
+- 108 specs dropped `@unreplayable` (every capture now replays); `$00F6D0`
+  keeps it. 84 of them still describe the old gap in their notes, and the
+  newly replayed paths have no mutants of their own: wave 3.
+- Guide, D-118, TASKS and known unknowns updated.
+
 ## 2026-12-07 — M2.2c: High WRAM cuts adopted
 
 **Colin's decision:** the study's options A and B. `sor_game_mem.h` gives

@@ -6,7 +6,6 @@
  * @route 1p-brawl
  * @from 155000
  * @every 1
- * @unreplayable
  * @mutant s/sor2_w16(self + OBJ_50, 2u);/sor2_w16(self + OBJ_50, 3u);/
  * @mutant s/sor2_enemy_attack(self, d3);//
  */

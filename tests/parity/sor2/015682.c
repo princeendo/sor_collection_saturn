@@ -11,7 +11,6 @@
  *
  * @every 1
  * @nohold-every 1
- * @unreplayable
  * @sweep D0 0 0 --set8 D0 00 --set8 D1 01 --set8 49 80
  * @mutant s/set_anim(self, 0x30u);/set_anim(self, 0x32u);/
  * @mutant s/(uint16_t)(sor2_r16(self + OBJ_MOVE_D0) - 1u)/(uint16_t)(sor2_r16(self + OBJ_MOVE_D0) - 2u)/

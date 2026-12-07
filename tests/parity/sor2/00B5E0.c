@@ -1,7 +1,8 @@
 /*
  * $00B5E0 sor2_player_select: the player in A2, the other player in A1,
- * the buttons in D7.W. Its callers (the dispatchers $00B44E and $00B4CC)
- * read no register it leaves; work RAM, the VDP port writes and the
+ * the buttons in D7.W. $00B4CC's caller reads the A6 it leaves (the
+ * face pointer), compared here with the caller's A6 passed in; its
+ * callers read no other register; work RAM, the VDP port writes and the
  * version read are compared.
  *
  * The route never calls it; the join script gives nine captures, player
@@ -45,13 +46,12 @@
  * @mutant s/sor2_w32(self + OBJ_SCORE, 0u);//
  * @mutant s/sor2_w16(self + OBJ_4C, 0u);//
  * @mutant s/sor2_sound_request(SOUND_SELECT);/sor2_sound_request(0x0436u);/
+ * @mutant s/a6 = face + 0x80u;//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_player_select(in->a[2], in->a[1], (uint16_t)in->d[7]);
-    return true;
+    return sor2_player_select(in->a[2], in->a[1], (uint16_t)in->d[7], in->a[6]) == ref->end.a[6];
 }
 
 SOR2_PARITY_ENTRY(0x00B5E0u, call, "sor2_player_select", 2u)

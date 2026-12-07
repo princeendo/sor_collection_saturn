@@ -8,7 +8,6 @@
  * @route 2p-ms-air
  * @from 3340
  * @every 3
- * @unreplayable
  * @sweep FFFC22 0 0 --setreg D7 10
  * @sweep FFFC22 0 0 --setreg D7 0808
  * @sweep 4A 0 0 --set8 4B 08

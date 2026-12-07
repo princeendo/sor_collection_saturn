@@ -2,7 +2,6 @@
  * $00F03A sor2_enemy_attack: the enemy in A2, the dispatcher's D3.B. Its dispatcher reads no register it leaves; work RAM and the sound requests are compared.
  *
  * @every 18
- * @unreplayable
  * @sweep 0E -6 6 --step 2 --setreg D3 55 --set8 1E 00
  * @mutant s/sor2_enemy_hit_test(self, d3);/sor2_enemy_hit_test(self, (uint8_t)(d3 + 1u));/
  * @mutant s/if (!last_frame(self)) {/if (last_frame(self)) {/

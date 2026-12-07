@@ -3,7 +3,6 @@
  *
  * @from 75300
  * @every 1
- * @unreplayable
  * @mutant s/ANIM_LET_GO = 0x38u/ANIM_LET_GO = 0x3Au/
  * @mutant s/STATE_LET_GO = 0x1Eu/STATE_LET_GO = 0x20u/
  * @mutant s/OBJ_FLAGS_49) \& 0x10u) == 0u) {/OBJ_FLAGS_49) \& 0x10u) != 0u) {/

@@ -14,14 +14,12 @@
  * attacks: a forced attack or kind reads data the packs lack (capture
  * 19: $0051D8), so no mutant checks it.
  *
- * Unreplayable: 13 of the 621 captures request sound through the driver
- * reading the Z80 bus, which no replay answers (with --device-reads the
- * driver's synthetic answers then differ); the rest pass. The pause
- * itself (start with lives left: FC3F set, sound 0) has no check: every
- * replay of it stops in the driver the same way.
+ * Device reads are answered (sor2_parity.sh), so every capture replays,
+ * sound requests included. The join captures choosing a character
+ * ($00B5E0, which reads the version register) leave A6 past the face
+ * words, which the area flow receives; a mutant drops it.
  *
  * @every 48
- * @unreplayable
  * @sweep FFFC22 0 0 --setreg D7 40
  * @sweep FFFC22 0 0 --setreg D7 80 --set8 82 FF
  * @sweep FFFC22 0 0 --setreg D7 80 --set8 FFFCC9 01
@@ -33,7 +31,7 @@
  * @mutant s/(buttons \& 0x80u) != 0u/(buttons \& 0x40u) != 0u/
  * @mutant s/OBJ_LIVES) \& 0x8000u) == 0u/OBJ_LIVES) \& 0x8000u) != 0u/
  * @mutant s/(uint16_t)(timer - 1u)/(uint16_t)(timer - 2u)/
- * @mutant s/if (state == 0u) return;/if (state == 2u) return;/
+ * @mutant s/if (state == 0u) return a6;/if (state == 2u) return a6;/
  * @mutant s/table + state - 2u/table + state - 4u/
  * @mutant s/sor2_player_walk(self, buttons)/sor2_player_walk(self, 0u)/
  * @mutant s/sor2_jump_state(self, d3, buttons)/sor2_jump_state(self, d3, 0u)/
@@ -42,6 +40,7 @@
  * @mutant s/case 0x00BC80u: sor2_player_timer_out(self)/case 0x00BC80u: sor2_wait_to_enter(self)/
  * @mutant s/    sor2_draw_score(self);/    (void)0;/
  * @mutant s/    return sor2_player_move_bounded(self, in);/    return in;/
+ * @mutant s/in.a6 = run_state(/(void)run_state(/
  */
 #include "sor2_parity_entry.h"
 

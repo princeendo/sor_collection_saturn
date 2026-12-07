@@ -8,7 +8,6 @@
  *
  * @from 17000
  * @every 2
- * @unreplayable
  * @mutant s/sor2_w16(HIT_RULE, rule);//
  * @mutant s/step_spawn(self, 0x000Au, \&d3);/step_spawn(self, 0x0008u, \&d3);/
  * @mutant s/} else if (t <= 2u) {/} else if (t <= 1u) {/

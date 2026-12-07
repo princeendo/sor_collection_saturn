@@ -8,7 +8,6 @@
  * a height above 0, rises, or falls.
  *
  * @every 18
- * @unreplayable
  * @sweep 0E 0 1 --or8 49 10 --set8 8A FF --set8 8B FF --set8 8C F1 --set8 8D 00
  * @sweep 0E 0 1 --or8 49 20 --set8 86 FF --set8 87 FF --set8 88 F1 --set8 89 00
  * @sweep 2E -2 2 --set8 4A 00 --set8 1E 00 --set8 48 00 --set8 18 00 --set8 19 02 --set8 2E 00 --set8 2F 00 --set8 30 00 --set8 31 00 --set8 5E FF --set8 5F FF --set8 60 00 --set8 61 00

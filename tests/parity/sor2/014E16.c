@@ -6,7 +6,6 @@
  * takes the Z80 bus: those replays do not run (@unreplayable).
  *
  * @every 1
- * @unreplayable
  * @sweep CE 0 5 --set8 CE 00 --set8 CF 00
  * @sweep CE 0 0 --set8 CE 00 --set8 CF 05
  * @sweep DF 0 0 --set8 DF 05

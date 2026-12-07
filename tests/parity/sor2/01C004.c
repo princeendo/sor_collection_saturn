@@ -6,7 +6,6 @@
  * @every 1
  * @from 72900
  * @sweep FFFC22 0 0 --set8 4A 02
- * @unreplayable
  * @mutant s/stop - 1u/stop - 2u/
  * @mutant s/vz + GRAVITY/vz + 0x00003000u/
  * @mutant s/0x003Eu/0x003Cu/

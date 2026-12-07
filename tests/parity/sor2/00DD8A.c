@@ -16,7 +16,6 @@
  * frame without one); no capture shows a difference.
  *
  * @every 24
- * @unreplayable
  * @sweep FFF150 1 3 --max 64
  * @sweep FFF250 1 3 --max 64
  * @sweep FFF180 -3 3 --max 64

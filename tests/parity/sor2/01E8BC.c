@@ -7,7 +7,6 @@
  * and move kind 9's throw (sound $0232) never replays, so that path has
  * no check.
  *
- * @unreplayable
  * @from 126300
  * @every 1
  * @sweep CE 0 10 --set8 CE 00 --set8 CF 00

@@ -6,7 +6,6 @@
  * the driver: those captures do not replay (@unreplayable).
  *
  * @every 1
- * @unreplayable
  * @mutant s/random_below(0x14u) + 0x19u/random_below(0x14u) + 0x18u/
  * @mutant s/OBJ_FRAME) != 2u/OBJ_FRAME) != 3u/
  * @mutant s/OBJ_RISE) + step/OBJ_RISE) + step + 1u/

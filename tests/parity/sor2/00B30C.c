@@ -7,7 +7,6 @@
  * @every 1
  * @from 2700
  * @route 2p-ms-air
- * @unreplayable
  * @sweep 18 -2 2 --set8 4A 00
  * @mutant s/stop - 1u/stop - 2u/
  * @mutant s/0x000Cu) return;/0x000Bu) return;/

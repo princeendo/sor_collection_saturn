@@ -4,7 +4,6 @@
  * compared.
  *
  * @every 4
- * @unreplayable
  * @from 16000
  * @sweep FFFC6A 0 0 --set8 FFFC6A 00 --set8 FFFC6B 00
  * @sweep FFFC6A 0 0 --set8 FFFC6A 00 --set8 FFFC6B 02

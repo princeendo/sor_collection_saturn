@@ -12,7 +12,6 @@
  * @every 1
  * @nohold-every 1
  * @nohold-from 22000
- * @unreplayable
  * @sweep CE 0 9 --set8 CE 00 --set8 CF 00 --max 32
  * @sweep CE 0 9 --set8 CE 00 --set8 CF 00 --set8 D0 00 --set8 D1 00 --max 32
  * @sweep 20 -200 200 --step 2 --set8 CE 00 --set8 CF 00 --set8 D0 00 --set8 D1 00 --max 24

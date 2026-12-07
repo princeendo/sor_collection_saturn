@@ -4,7 +4,6 @@
  * $00B516) read no register it leaves; work RAM is compared.
  *
  * @every 20
- * @unreplayable
  * @sweep 18 -2 2 --set8 4A 00
  * @sweep 2 -64 64 --step 4 --set8 4A 00 --poke 6A 200
  * @sweep 18 -1 1 --set8 4A 00 --or8 1E 01 --set8 A6 FF

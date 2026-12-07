@@ -4,7 +4,6 @@
  * which reads no register it leaves. The hit test's sound requests that
  * read the Z80 or YM bus do not replay (@unreplayable): 21 of 512.
  *
- * @unreplayable
  * @route 2p-ms-air
  * @from 3500
  * @every 1

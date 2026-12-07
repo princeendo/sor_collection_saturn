@@ -6,7 +6,6 @@
  * are skipped (@unreplayable).
  *
  * @from 52500
- * @unreplayable
  * @every 1
  * @mutant s/sor2_w16(self + OBJ_WAIT, 6u);/sor2_w16(self + OBJ_WAIT, 5u);/
  * @mutant s/0xFFC00000u);/0xFFD00000u);/

@@ -10,7 +10,6 @@
  * @every 1
  * @from 125400
  * @route 2p-ms-air
- * @unreplayable
  * @sweep 20 0 96
  * @sweep 20 0 96 --poke 24 9
  * @sweep FFFC22 0 0 --set8 D0 00 --set8 D1 01

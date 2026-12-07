@@ -6,7 +6,6 @@
  * @route 2p-ms-air
  * @from 111000
  * @every 1
- * @unreplayable
  * @sweep D0 0 20 --set8 D0 00 --set8 D1 00 --max 2
  * @mutant s/if (n <= 9u) {/if (n <= 8u) {/
  * @mutant s/} else if (n <= 0x13u) {/} else if (n <= 0x12u) {/

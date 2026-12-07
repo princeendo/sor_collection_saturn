@@ -9,7 +9,6 @@
  *
  * @from 16200
  * @every 1
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 5E FF --set8 5F FF --set8 60 FF --set8 61 FF --set8 2E 00 --set8 2F 00 --set8 30 C0 --set8 31 00
  * @sweep FFFC22 0 0 --set8 FFFC6A 00 --set8 FFFC6B 02
  * @sweep FFFC22 0 0 --or8 49 10 --set8 8A FF --set8 8B FF --set8 8C EF --set8 8D 00

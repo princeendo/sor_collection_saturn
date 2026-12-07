@@ -6,7 +6,6 @@
  * the driver: those captures do not replay (@unreplayable).
  *
  * @from 41700
- * @unreplayable
  * @every 1
  * @sweep 5E -8 8 --max 32
  * @mutant s/GRAVITY = 0x6000u/GRAVITY = 0x5000u/

@@ -3,7 +3,6 @@
  *
  * @every 2
  * @join-every 1
- * @unreplayable
  * @mutant s/{ sor2_follow_throw(self); }/{ sor2_follow_throw_by_anim(self); }/
  * @mutant s/{ sor2_follow_throw(self); }/{ (void)self; }/
  */

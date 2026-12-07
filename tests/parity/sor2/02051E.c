@@ -4,7 +4,6 @@
  * skipped (@unreplayable).
  *
  * @from 125200
- * @unreplayable
  * @every 1
  * @sweep 20 -120 120 --step 6
  * @sweep 24 -12 12 --step 1

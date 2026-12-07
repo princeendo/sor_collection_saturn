@@ -7,7 +7,6 @@
  *
  * @from 60700
  * @every 1
- * @unreplayable
  * @sweep C0 0 2 --set8 C0 00 --set8 C1 00 --or8 1E 01 --or8 C2 02 --set8 4A 00 --max 8
  * @sweep C0 0 2 --set8 C0 00 --set8 C1 00 --or8 1E 01 --set8 C2 00 --set8 4A 00 --max 8
  * @mutant s/if (n <= 1u) {/if (n < 1u) {/

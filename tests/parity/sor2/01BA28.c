@@ -4,7 +4,6 @@
  * Z80 bus): those calls are skipped (@unreplayable), unchecked here.
  *
  * @from 42040
- * @unreplayable
  * @every 1
  * @mutant s/set_anim(self, 0x30u);/set_anim(self, 0x32u);/
  * @mutant s/sor2_w16(self + OBJ_STATE, 2u);/sor2_w16(self + OBJ_STATE, 4u);/

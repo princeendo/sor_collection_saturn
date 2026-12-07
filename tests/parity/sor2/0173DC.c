@@ -16,7 +16,6 @@
  * Some hit tests ($004FB2) make a sound request the reference cannot
  * replay (7 of 512 captures): @unreplayable.
  *
- * @unreplayable
  * @every 1
  * @from 52600
  * @sweep FFFC22 0 0 --set8 4A 02

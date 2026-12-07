@@ -4,7 +4,6 @@
  * are skipped (@unreplayable).
  *
  * @from 64700
- * @unreplayable
  * @every 2
  * @sweep 20 -2048 -2048
  * @sweep 20 -160 160 --step 4

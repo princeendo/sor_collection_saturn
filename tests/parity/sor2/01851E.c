@@ -7,7 +7,6 @@
  *
  * @from 21000
  * @every 1
- * @unreplayable
  * @sweep CE 0 4 --set8 CE 00 --set8 CF 00 --max 16
  * @sweep FFFC22 0 0 --set8 DF 0C --max 8
  * @mutant s/if (level > 10u) level = 10u;/if (level > 9u) level = 9u;/

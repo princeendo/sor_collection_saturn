@@ -19,7 +19,6 @@
  * the enemy let go (its +$49 bit 4, at $FFF100); a hit (+$49 bit 2).
  *
  * @every 4
- * @unreplayable
  * @sweep 80 0 2 --set8 80 00 --set8 81 07 --set8 3A 00 --set8 3B 05 --setreg D7 0040
  * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --set8 2A 01 --set8 80 00 --set8 81 04 --setreg D7 9F60
  * @sweep 3A 0 2 --set8 3A 00 --set8 3B 00 --set8 0F 00 --setreg D7 0800

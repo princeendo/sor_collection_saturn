@@ -10,7 +10,6 @@
  * Some hit tests ($004CBE) make a sound request the reference cannot
  * replay (13 of 512 captures): @unreplayable.
  *
- * @unreplayable
  * @route 2p-ms-air
  * @every 1
  * @from 2850

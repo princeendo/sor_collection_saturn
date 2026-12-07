@@ -11,7 +11,6 @@
  * mutant writes bit 5 instead.
  *
  * @every 160
- * @unreplayable
  * @sweep 2 -128 128 --step 4 --poke 6A 200
  * @sweep 6 -64 64 --step 2 --poke 6A 200
  * @sweep 2 -128 128 --step 4 --poke 6A 200 --set8 FFFC18 00 --set8 FFFC19 02

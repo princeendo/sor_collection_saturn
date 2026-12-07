@@ -6,7 +6,6 @@
  * captures do not replay (@unreplayable).
  *
  * @from 43000
- * @unreplayable
  * @every 1
  * @sweep D0 0 0 --set8 D0 00 --set8 D1 01 --max 32
  * @sweep 4A 0 0 --set8 4A 02 --max 16

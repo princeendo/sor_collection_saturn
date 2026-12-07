@@ -8,7 +8,6 @@
  * landing on frames 3-10, and landed; and +$49 bit 1 with +$9F clear.
  *
  * @every 63
- * @unreplayable
  * @sweep 5A 1 1 --or8 1E 01 --set8 5F 01 --or8 48 04
  * @sweep 0E 0 1 --set8 1E 00 --set8 0C 00 --set8 0D 06 --set8 0E 00 --set8 0F 4C --set8 18 00 --set8 19 03 --set8 48 00 --set8 5E FF --set8 5F F0 --set8 2E FF --set8 2F FF
  * @sweep 18 -3 4 --set8 1E 00 --set8 0C 00 --set8 0D 06 --set8 0E 00 --set8 0F 4C --set8 18 00 --set8 19 06 --set8 48 00 --set8 5E FF --set8 5F FF --set8 2E 00 --set8 2F 02

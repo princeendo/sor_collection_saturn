@@ -2,7 +2,6 @@
  * $00E7E0 sor2_enemy_defeated: the enemy in A2. Its dispatcher reads no register it leaves; work RAM is compared. Sound $020B takes the Z80 bus (@unreplayable).
  *
  * @every 64
- * @unreplayable
  * @mutant s/(uint8_t)(wait - 1u)/(uint8_t)(wait - 2u)/
  * @mutant s/sor2_w16(self + OBJ_3A, 0x3Cu);/sor2_w16(self + OBJ_3A, 0x3Du);/
  * @mutant s/sor2_w16(self + OBJ_STATE, 8u);/sor2_w16(self + OBJ_STATE, 6u);/

@@ -8,7 +8,6 @@
  *
  * @every 1
  * @nohold-every 1
- * @unreplayable
  * @sweep D0 0 31 --set8 D0 00 --set8 D1 00 --set8 1E 00 --set8 18 00 --set8 19 02
  * @sweep D0 0 30 --step 5 --set8 D0 00 --set8 D1 00 --set8 1E 00 --set8 18 00 --set8 19 02 --or8 0F 01
  * @sweep 18 0 8 --set8 1E 00 --set8 18 00 --set8 19 00

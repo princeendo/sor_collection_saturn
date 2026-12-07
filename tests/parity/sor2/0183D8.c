@@ -6,7 +6,6 @@
  * to step 8 is all reference unsupported.
  *
  * @every 1
- * @unreplayable
  * @from 42200
  * @sweep FFFC22 0 0 --set8 D0 FF --set8 D1 FF --max 32
  * @mutant s/OBJ_MOVE_D0, 0x0Au/OBJ_MOVE_D0, 0x0Bu/

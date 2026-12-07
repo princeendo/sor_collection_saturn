@@ -6,7 +6,6 @@
  * @route 1p-grapple
  * @every 1
  * @from 2300
- * @unreplayable
  * @sweep 18 -2 2 --set8 4A 00 --max 32
  * @sweep FFFC22 0 0 --set8 4A 00 --or8 1E 01 --set8 9E 01 --max 32
  * @sweep FFFC22 0 0 --set8 4A 02 --max 16

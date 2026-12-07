@@ -5,7 +5,6 @@
  *
  * @from 125000
  * @every 1
- * @unreplayable
  * @sweep D0 0 0 --set8 4A 00 --or8 1E 01 --set8 D0 00 --set8 D1 01
  * @sweep D0 0 0 --set8 4A 02
  * @mutant s/sor2_w16(self + OBJ_STATE, 0x2Cu);/sor2_w16(self + OBJ_STATE, 0x2Eu);/

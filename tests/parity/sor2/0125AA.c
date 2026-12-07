@@ -5,7 +5,6 @@
  * replay, so the speeds cleared after a hit are unchecked.
  *
  * @every 1
- * @unreplayable
  * @from 75230
  * @mutant s/OBJ_SPEED_2A) \* 3u/OBJ_SPEED_2A) * 2u/
  * @mutant s/> 5) return;/> 6) return;/

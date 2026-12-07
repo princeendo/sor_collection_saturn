@@ -6,7 +6,6 @@
  * state $16 hand-off with a replay that finishes: those are unchecked.
  *
  * @every 1
- * @unreplayable
  * @from 52410
  * @mutant s/t.dist > 0x00B8u/t.dist > 0x00A8u/
  * @mutant s/t->dy <= 6u/t->dy <= 5u/

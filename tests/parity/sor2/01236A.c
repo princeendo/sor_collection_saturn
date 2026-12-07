@@ -9,7 +9,6 @@
  *
  * @every 1
  * @from 75300
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 49 10 --set8 C3 12 --set8 C4 34 --set8 CE 56 --set8 CF 78
  * @sweep FFFC22 0 0 --set8 D0 00 --set8 D1 05
  * @mutant s/OBJ_MOVE_D0) - 1u)/OBJ_MOVE_D0) - 2u)/

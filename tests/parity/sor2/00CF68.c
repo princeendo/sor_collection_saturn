@@ -11,7 +11,6 @@
  *
  * @every 1
  * @nohold-every 2
- * @unreplayable
  * @sweep 1E 0 0 --or8 1E 01
  * @sweep 1E 0 0 --or8 1E 01 --or8 53 01
  * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --or8 1E 01

@@ -7,7 +7,6 @@
  *
  * @through-waits
  * @every 1
- * @unreplayable
  * @from 128410
  * @mutant s/sor2_w16(self + OBJ_SPRITE_6C, 0x1509u);/sor2_w16(self + OBJ_SPRITE_6C, 0x1508u);/
  * @mutant s/v + 0x00002000u/v + 0x00001000u/

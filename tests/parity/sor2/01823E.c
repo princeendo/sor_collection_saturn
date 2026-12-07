@@ -7,7 +7,6 @@
  *
  * @every 1
  * @from 42400
- * @unreplayable
  * @sweep FFFC22 0 0 --or8 4A 01 --max 32
  * @sweep 18 -6 6 --max 64
  * @sweep 18 -6 6 --set8 16 00 --set8 17 01 --max 64

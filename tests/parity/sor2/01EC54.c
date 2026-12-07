@@ -6,7 +6,6 @@
  * the end path has no check; a sweep to it is all unsupported.
  *
  * @every 1
- * @unreplayable
  * @from 124600
  * @mutant s/OBJ_FRAME_END) \& 1u) != 0u/OBJ_FRAME_END) \& 1u) == 0u/
  * @mutant s/| 0x10u));/| 0x20u));/

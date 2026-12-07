@@ -8,7 +8,6 @@
  * both players grabbable but holding (+$49 bits 7 and 5).
  *
  * @every 1
- * @unreplayable
  * @from 68700
  * @sweep 18 -2 2 --max 32
  * @sweep 18 -2 2 --set8 16 00 --set8 17 01 --max 32

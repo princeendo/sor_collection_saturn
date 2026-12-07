@@ -8,7 +8,6 @@
  * @route 2p-ms-air
  * @from 2800
  * @every 15
- * @unreplayable
  * @sweep 18 -2 2 --set8 4A 00
  * @sweep 18 0 0 --set8 4A 00 --or8 49 02
  * @sweep 18 -1 1 --set8 4A 00 --or8 1E 01 --set8 A6 FF

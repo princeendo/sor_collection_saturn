@@ -8,7 +8,6 @@
  * (the landing).
  *
  * @every 1
- * @unreplayable
  * @sweep FFFC22 0 0 --or8 48 04
  * @sweep FFFC22 0 0 --or8 1E 01
  * @sweep 5E -2 1 --set8 5E 00 --set8 5F 00 --set8 48 00 --or8 1E 01

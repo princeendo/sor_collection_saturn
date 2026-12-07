@@ -7,7 +7,6 @@
  *
  * @every 1
  * @from 25100
- * @unreplayable
  * @sweep FFFC22 0 0 --or8 4A 01 --max 32
  * @mutant s/OBJ_SPEED_X) + dx/OBJ_SPEED_X) - dx/
  * @mutant s/OBJ_MOVE_D0, 0x14u/OBJ_MOVE_D0, 0x15u/

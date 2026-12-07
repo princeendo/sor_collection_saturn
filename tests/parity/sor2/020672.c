@@ -6,7 +6,6 @@
  * @route 1p-brawl
  * @from 155900
  * @every 1
- * @unreplayable
  * @sweep 18 0 11 --set8 18 00 --set8 19 00 --set8 1E 00 --set8 16 00 --set8 17 01
  * @sweep 18 0 11 --set8 18 00 --set8 19 00 --set8 1E 00 --set8 16 00 --set8 17 02
  * @sweep 18 0 11 --set8 18 00 --set8 19 00 --set8 1E 00 --set8 16 00 --set8 17 01 --or8 0F 01

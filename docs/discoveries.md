@@ -1646,3 +1646,27 @@ the gate route image: `SOR2_SLICE=1`, `2p-ab-brawl` 16,000 ticks).
   246,992 B (2026-12-07). LTO drops the 32 B `g_scratch` from *SoR2*.
 
 [Record](../research/m2.2c-high-wram-fit.md).
+
+## D-118 — Answering device reads lets *SoR2*'s sound-request paths replay, and found the player select's A6
+
+**Host** (`tests/parity/sor2_parity.sh`, the 68000 interpreter as reference,
+the `M2.2c` capture cache; 2026-12-07).
+
+- A `$02xx` sound request makes the driver poll the Z80 bus grant
+  (`$A11100`). A device read used to stop the reference (unsupported), so
+  109 specs skipped those captures (`@unreplayable`). With every device
+  read answered from the replay's synthetic values (`--device-reads`, now
+  always on), the driver run inside the candidate continues the same
+  sequence of answers, so both sides agree: `$040008` replays 512 of 512
+  route requests (334 before).
+- The 109 specs: 473,306 replays, 58 still unsupported (all `$00F6D0`'s,
+  which stop past frame waits, not in the driver), 866 mutants rejected.
+  One spec differed: `$00B4CC`'s join captures in state $34. The player
+  select `$00B5E0` reads the version register (the name table) and copies
+  the face with A6, leaving A6 at the face + $80, and `$00B4CC`'s caller
+  hands A6 to the area flow, which can save it at `$FFFC32`. The lift
+  passed on the caller's A6. Fixed: `sor2_player_select` returns its A6,
+  and two new mutants check it.
+- Specs with no device reads replay as before, so no other spec changes.
+
+[Guide](m2.2b-lifting-guide.md#m22c-the-rest-of-the-game).

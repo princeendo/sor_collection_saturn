@@ -7,7 +7,6 @@
  * animation $12/$13; +$48 bit 6, and bit 7.
  *
  * @every 10
- * @unreplayable
  * @sweep 5A 1 1
  * @sweep 0E 0 1 --or8 49 10 --set8 8A FF --set8 8B FF --set8 8C F1 --set8 8D 00 --set8 0E 00 --set8 0F 12
  * @sweep 0E 0 1 --or8 49 20 --set8 86 FF --set8 87 FF --set8 88 F1 --set8 89 00 --set8 0E 00 --set8 0F 12

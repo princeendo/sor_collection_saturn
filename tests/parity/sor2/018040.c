@@ -4,7 +4,6 @@
  *
  * @from 42900
  * @every 1
- * @unreplayable
  * @sweep FFFC22 0 0 --or8 49 04 --max 16
  * @mutant s/if (sor2_hit_reaction(self)) return;//
  * @mutant s/    sor2_kind22_air(self);/    if (0) sor2_kind22_air(self);/

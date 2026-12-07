@@ -2,7 +2,6 @@
  * $00E964 sor2_enemy_knocked_down: the enemy in A2. Its dispatcher reads no register it leaves; work RAM and the sound requests are compared.
  *
  * @every 136
- * @unreplayable
  * @sweep 80 0 64 --step 8 --set8 80 00 --set8 81 00 --set8 8E 00 --set8 8F 20 --set8 48 80 --set8 82 00 --set8 83 00 --set8 5E 00 --set8 5F 00 --set8 2E 00 --set8 2F 00 --set8 4A 00
  * @sweep 80 0 64 --step 8 --set8 80 00 --set8 81 00 --set8 8E 00 --set8 8F 20 --set8 48 80 --set8 82 00 --set8 83 02 --set8 5E 00 --set8 5F 00 --set8 2E 00 --set8 2F 00 --set8 4A 00
  * @sweep FFFC22 0 0 --set8 4A 00 --set8 48 08 --or8 1E 01 --or8 DE 08

@@ -6,7 +6,6 @@
  *
  * @from 126000
  * @every 1
- * @unreplayable
  * @sweep C2 -12 -1 --max 8
  * @mutant s/\& 7u) != 0u) return;/\& 3u) != 0u) return;/
  * @mutant s/(turn + 0x24u)/(turn + 0x23u)/

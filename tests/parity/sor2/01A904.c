@@ -6,7 +6,6 @@
  *
  * @from 24800
  * @every 1
- * @unreplayable
  * @mutant s/screen_x(self) < 0x180)/screen_x(self) < 0x170)/
  * @mutant s/sor2_w32(self + OBJ_MOVE_X, sor2_r32(self + OBJ_SPEED_X));/sor2_w32(self + OBJ_MOVE_X, 0u);/
  */

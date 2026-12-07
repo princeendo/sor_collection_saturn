@@ -6,7 +6,6 @@
  * the throw never replays, so the throw path ($013926-$013952) has no
  * check; the sweeps and mutants cover the count down and standing.
  *
- * @unreplayable
  * @route 2p-ms-air
  * @from 64200
  * @every 1

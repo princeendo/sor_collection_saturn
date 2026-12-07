@@ -8,7 +8,6 @@
  * has no check.
  *
  * @from 60700
- * @unreplayable
  * @every 1
  * @sweep C8 -1 1 --max 32
  * @sweep C8 1 1 --set8 C3 01 --set8 C6 05 --max 32

@@ -7,7 +7,6 @@
  * @route 2p-ms-air
  * @from 64000
  * @every 1
- * @unreplayable
  * @sweep FFFC22 0 0 --or8 1E 01 --max 16
  * @sweep FFFC22 0 0 --or8 1E 01 --or8 49 30 --max 16
  * @sweep FFFC22 0 0 --or8 49 80 --max 16

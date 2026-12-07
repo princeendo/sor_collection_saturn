@@ -9,7 +9,6 @@
  *
  * @from 72790
  * @every 1
- * @unreplayable
  * @sweep 1E 0 0 --or8 1E 01
  * @sweep 18 0 0 --set8 18 00 --set8 19 02 --set8 16 00 --set8 17 02 --set8 1E 00
  * @sweep 18 0 0 --set8 18 00 --set8 19 01 --set8 16 00 --set8 17 01 --set8 1E 00

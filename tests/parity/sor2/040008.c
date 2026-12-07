@@ -6,7 +6,6 @@
  * Run it with ENTRIES="040008"; it has no source to mutate.
  *
  * @every 24
- * @unreplayable
  */
 #include "sor2_parity_entry.h"
 

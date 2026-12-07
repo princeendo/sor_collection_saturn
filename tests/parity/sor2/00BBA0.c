@@ -12,7 +12,6 @@
  *
  * @every 1
  * @nohold-every 4
- * @unreplayable
  * @sweep 4A 0 0 --set8 4A 02
  * @sweep 92 -64 64 --step 32 --set8 4A 00 --set8 48 00 --set8 5E 00 --set8 5F 00 --set8 2E 00 --set8 2F 00 --set8 30 00 --set8 31 00
  * @sweep 5E -2 -1 --set8 4A 00 --or8 48 04 --set8 5E 00 --set8 5F 00

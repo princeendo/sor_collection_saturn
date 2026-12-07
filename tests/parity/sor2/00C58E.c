@@ -10,7 +10,6 @@
  * (+$49 bit 2, the hitter at $FFF100) with and without the last frame.
  *
  * @every 3
- * @unreplayable
  * @sweep 72 0 6 --step 2 --or8 1E 01 --set8 72 00 --set8 73 00
  * @sweep 0E 0 1 --or8 1E 01 --set8 0E 00 --set8 0F 00 --set8 72 00 --set8 73 00
  * @sweep FFF100 4 8 --step 2 --or8 1E 01 --set8 72 00 --set8 73 00 --set8 86 FF --set8 87 FF --set8 88 F1 --set8 89 00 --set8 FFF100 00 --set8 FFF101 00

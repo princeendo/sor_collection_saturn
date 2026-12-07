@@ -9,7 +9,6 @@
  * (+$49 bit 2, the hitter at $FFF100) with and without the last frame.
  *
  * @every 14
- * @unreplayable
  * @sweep 0E 0 1 --or8 1E 01 --set8 0E 00 --set8 0F 00 --set8 72 00 --set8 73 02 --set8 5E 12 --set8 49 20
  * @sweep 1D 0 1 --set8 1E 00 --or8 49 04 --set8 8A FF --set8 8B FF --set8 8C F1 --set8 8D 00 --set8 8E 00 --set8 8F 10
  * @mutant s/        if (sor2_hit_reaction(self)) return;/        (void)sor2_hit_reaction(self);/

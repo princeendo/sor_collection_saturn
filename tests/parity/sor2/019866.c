@@ -3,7 +3,6 @@
  *
  * @from 81400
  * @every 1
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 4A 00 --or8 1E 01 --set8 D0 00 --set8 D1 01 --or8 FFEF49 10 --or8 FFF049 10
  * @mutant s/ANIM_LET_GO = 0x34u/ANIM_LET_GO = 0x36u/
  * @mutant s/STATE_LET_GO = 0x1Eu/STATE_LET_GO = 0x20u/

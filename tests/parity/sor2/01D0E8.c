@@ -4,7 +4,6 @@
  *
  * @from 17000
  * @every 3
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 5E FF --set8 5F F0 --set8 CE 00 --set8 CF 00
  * @sweep FFFC22 0 0 --set8 AA 7F --set8 CE 00 --set8 CF 00
  * @mutant s/OBJ_STEP) == 2u)/OBJ_STEP) == 3u)/

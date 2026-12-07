@@ -17,9 +17,9 @@
  * of the dispatcher's registers: A1 `other`, D7 `buttons`, D3.B `d3`.
  * A handler that no Stage 1 route runs stops at sor2_outside_slice.
  */
-static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
+static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3, uint32_t a6) {
     const uint16_t state = (uint16_t)(sor2_r16(self + OBJ_STATE) & 0xFEu);
-    if (state == 0u) return;
+    if (state == 0u) return a6;
     uint32_t table = STATE_TABLES + (uint32_t)(int32_t)(int16_t)(uint16_t)(sor2_r16(self + OBJ_KIND) & 0xFEu);
     table += (uint32_t)(int32_t)(int16_t)sor2_be16(sor2_data(table, 2u));
     const uint32_t slot = table + state - 2u;
@@ -32,7 +32,7 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     case 0x00B0AAu: sor2_leap_attack_state(self, d3); break;
     case 0x00B18Au: sor2_special_attack_state(self, d3); break;
     case 0x00B558u: sor2_player_wait_start(self, other, buttons); break;
-    case 0x00B5E0u: sor2_player_select(self, other, buttons); break;
+    case 0x00B5E0u: a6 = sor2_player_select(self, other, buttons, a6); break;
     case 0x00B522u: sor2_player_out(self); break;
     case 0x00B742u: sor2_player_continue(self, other, buttons); break;
     case 0x00B83Eu: sor2_player_initials(self, buttons); break;
@@ -66,6 +66,7 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     /* Not lifted: $00B148 $00B256 $00B3A6, and any other address. */
     default: sor2_outside_slice(handler); break;
     }
+    return a6;
 }
 
 /*
@@ -82,7 +83,8 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
  * attack handlers pass on), A6 and the rest. It returns the D6.W and
  * D7.W the move leaves, which the stage frame's area flow reads, and
  * passes on `in`'s D3.B and A6: the handlers' own D3 (and $0053EA's in
- * the move) are not returned; none of them changes A6 on the routes.
+ * the move) are not returned. Of the handlers only $00B5E0 (choosing a
+ * character) changes A6 on the routes; its A6 is passed on.
  * Its callers read no other register or flag it leaves.
  */
 sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, sor2_left_t in) {
@@ -94,7 +96,7 @@ sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, so
     }
     const uint16_t timer = sor2_r16(self + OBJ_TIMER);
     if (timer != 0u) sor2_w16(self + OBJ_TIMER, (uint16_t)(timer - 1u));
-    run_state(self, other, buttons, d3);
+    in.a6 = run_state(self, other, buttons, d3, in.a6);
     sor2_draw_score(self);
     return sor2_player_move_bounded(self, in);
 }
@@ -114,7 +116,7 @@ sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, so
 void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
     if (sor2_r8(0xFFFFFCC9u) != 0u) buttons = 0u;
     sor2_w16(self + OBJ_TIMER, 0x78u);
-    run_state(self, other, buttons, d3);
+    (void)run_state(self, other, buttons, d3, 0u);
     sor2_draw_score(self);
     const uint32_t x = sor2_r32(self + 0x20u) + sor2_r32(self + 0x40u);
     sor2_w32(self + 0x20u, x);

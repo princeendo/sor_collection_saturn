@@ -9,7 +9,6 @@
  * route or its sweeps has power 8 (a mutant testing above 7 passes).
  *
  * @every 39
- * @unreplayable
  * @sweep 2 -128 128 --step 4
  * @sweep 6 -64 64 --step 2
  * @sweep 2 -128 128 --step 4 --or8 0F 01

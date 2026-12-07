@@ -10,7 +10,6 @@
  * never passes its own height test (dy - tall is 0, not negative).
  *
  * @every 5
- * @unreplayable
  * @sweep 2 -64 64 --step 2 --poke 6A 200
  * @sweep 6 -64 64 --step 2 --poke 6A 200
  * @sweep 2 -64 64 --step 4 --poke 6A 200 --set8 00 00 --set8 01 0A

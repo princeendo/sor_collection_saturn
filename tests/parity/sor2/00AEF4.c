@@ -8,7 +8,6 @@
  * holding (bit 5); frames -3 to 3 from 6 with +$4B bit 3 or 2.
  *
  * @every 14
- * @unreplayable
  * @sweep FFFC22 0 0 --set8 4A 00 --or8 1E 01 --set8 5F 01 --or8 0F 02
  * @sweep 0E 0 1 --or8 49 10 --set8 8A FF --set8 8B FF --set8 8C F1 --set8 8D 00
  * @sweep 0E 0 1 --or8 49 20 --set8 86 FF --set8 87 FF --set8 88 F1 --set8 89 00
