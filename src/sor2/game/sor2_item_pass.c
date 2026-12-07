@@ -46,10 +46,11 @@ static void run_state(uint32_t self, uint8_t d3) {
     case 0x015FEEu: sor2_spark_bounce(self); break;
     case 0x01BC86u: sor2_kind16_land_offset(self); break;
     /* Not run in Stage 1 (ticks 1623-15489 of the route, with and
-     * without held life): $011C62 $011C7A $011CA6 $011CF8 $01722A, the other enemy kinds'
+     * without held life): $011C62 $011C7A $011CA6 $011CF8, the other enemy kinds'
      * handlers, and any other address. */
     case 0x01BBD0u: sor2_kind22_thrown(self); break;
     case 0x011CF8u: sor2_item_bounce_fuse(self); break;
+    case 0x01722Au: sor2_kind24_chain_head_state(self); break;
     default: sor2_outside_slice(handler); break;
     }
 }

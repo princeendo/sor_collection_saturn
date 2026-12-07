@@ -259,6 +259,9 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x0124A2u: sor2_kind36_attack_chain(self, d3); break;
     case 0x013954u: sor2_kind38_turn_back(self); break;
     case 0x01E08Au: sor2_kind44_spread_state(self); break;
+    case 0x01783Cu: sor2_kind34_walk_about_state(self); break;
+    case 0x01759Cu: sor2_kind34_start_state(self); break;
+    case 0x016BBEu: sor2_kind24_start_state(self); break;
     default: sor2_outside_slice(handler); break;
     }
 }

@@ -1396,5 +1396,14 @@ void sor2_kind14_setup_state(uint32_t self);
 void sor2_kind14_pair_entrance(uint32_t self);
 /* $01BE08: enemy kinds $16, $34, $36, state $34: a hop that throws up to three items. */
 void sor2_kind16_hop_throw_state(uint32_t self);
+/* M2.2c wave 3 worker W3-D */
+/* $01783C: enemy kind $22, state 2: walking about; leaps, slides, dashes, kicks or holds. */
+void sor2_kind34_walk_about_state(uint32_t self);
+/* $01759C: enemy kind $22, state $14: its set-up by level and how it starts. */
+void sor2_kind34_start_state(uint32_t self);
+/* $016BBE: enemy kind $18, state $14: its set-up by level and how it starts. */
+void sor2_kind24_start_state(uint32_t self);
+/* $01722A: the head of kind $18's chain (an item object, state $22). */
+void sor2_kind24_chain_head_state(uint32_t self);
 
 #endif
