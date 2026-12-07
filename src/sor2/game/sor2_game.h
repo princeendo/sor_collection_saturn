@@ -1364,3 +1364,5 @@ void sor2_kind56_move(uint32_t self);
 void sor2_kind56_attack(uint32_t self, uint8_t d3);
 void sor2_kind56_step_attack(uint32_t self, uint8_t d3);
 void sor2_kind56_step_hit(uint32_t self, uint8_t d3);
+/* $018040: enemy kind $22, state $22: a fall through the air. */
+void sor2_kind34_air_state(uint32_t self);
