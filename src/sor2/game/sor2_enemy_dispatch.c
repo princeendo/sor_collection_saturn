@@ -180,6 +180,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01A420u: sor2_kind20_drop_to_floor(self); break; /* kind $20 */
     case 0x01A45Cu: sor2_kind20_landed_leap(self); break;   /* kind $20 */
     case 0x01A5CEu: sor2_kind20_hold_count(self); break;    /* kind $20 */
+    case 0x0162E0u: sor2_electra_return(self); break;       /* Electra, kind $10 */
     /* Not run in Stage 1 (route ticks before 15490 or the join script):
      * the other handlers of these kinds and every handler of kinds $14,
      * $16, $18, $1A, $1E, $20, $22, $24, $26, $2C, $30, $32, $34, $36,

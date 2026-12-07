@@ -1189,6 +1189,8 @@ void sor2_kind20_knocked_down(uint32_t self);
 void sor2_kind20_drop_to_floor(uint32_t self);
 void sor2_kind20_landed_leap(uint32_t self);
 void sor2_kind20_hold_count(uint32_t self);
+/* $0162E0: Electra (kind $10), state $2A: waiting off to the side, then back in. */
+void sor2_electra_return(uint32_t self);
 
 #endif
 
