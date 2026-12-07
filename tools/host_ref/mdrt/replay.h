@@ -81,6 +81,11 @@ extern bool replay_wait_through;
  * an interrupt (SR, then the return address; the routine ends in RTE). */
 extern uint32_t replay_frame;
 extern uint32_t replay_wait_flag;
+/* With replay_wait_through, each wait also clears replay_wait_clear_mask
+ * in the work RAM byte replay_wait_clear (0: none): what VBlank does to a
+ * flag a loop polls, such as SoR2's pending DMA bit 0 of $FFFC54. */
+extern uint32_t replay_wait_clear;
+extern uint8_t replay_wait_clear_mask;
 extern uint32_t replay_waits;
 /* Run from `in` until the routine returns to its caller (PC == the return
  * address on the entry stack and A7 == entry A7 + 4) or `max_insns` pass. */

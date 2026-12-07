@@ -31,11 +31,13 @@ jmp_buf g_sor2_vblank_jmp;
 bool g_sor2_vblank_armed;
 
 bool g_sor2_wait_through;
+bool g_sor2_wait_dma;
 uint32_t g_sor2_waits;
 
 void sor2_wait_vblank(void) {
     if (g_sor2_wait_through) {
         sor2_w8(0xFFFFFC10u, 0u);
+        if (g_sor2_wait_dma) sor2_w8(0xFFFFFC54u, (uint8_t)(sor2_r8(0xFFFFFC54u) & ~0x01u));
         g_sor2_waits++;
         return;
     }

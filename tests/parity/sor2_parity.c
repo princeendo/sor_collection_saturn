@@ -138,7 +138,8 @@ static void check(const uint8_t *rom, size_t rom_size, const replay_state_t *in,
     replay_stop_pc = SOR2_VBLANK_WAIT_PC;
     replay_stop_pc2 = SOR2_VBLANK_WAIT2_PC;
     replay_read_seed = (uint32_t)capture; /* device reads (--device-reads): the same for both runs */
-    replay_reference(rom, (uint32_t)rom_size, in, 1000000u, &ref);
+    /* Through the frame waits a replay runs many frames: allow more. */
+    replay_reference(rom, (uint32_t)rom_size, in, g_sor2_wait_through ? 50000000u : 1000000u, &ref);
     const uint32_t ref_waits = replay_waits; /* a driver run resets it */
     if (!ref.supported) {
         unsupported++;
@@ -301,6 +302,10 @@ int main(int argc, char **argv) {
             replay_wait_through = true;
             replay_wait_flag = 0xFFFC10u;
             g_sor2_wait_through = true;
+        } else if (strcmp(argv[i], "--through-dma") == 0) {
+            replay_wait_clear = 0xFFFC54u;
+            replay_wait_clear_mask = 0x01u;
+            g_sor2_wait_dma = true;
         } else if (strcmp(argv[i], "--interrupt") == 0) {
             replay_frame = 6u;
         } else if (strcmp(argv[i], "--device-reads") == 0) {

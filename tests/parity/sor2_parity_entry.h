@@ -12,6 +12,8 @@
  *       @unreplayable allow captures the reference cannot replay (a
  *                     device read inside the sound driver), as long as
  *                     the rest pass and are at least half
+ *       @through-dma  with @through-waits: each wait also clears the
+ *                     pending DMA bit 0 of $FFFC54, as VBlank does
  *       @dead FROM TO leave work RAM bytes FROM..TO ($FFxxxx) out of the
  *                     compare; only bytes no code reads (say why)
  *   - the adapter: calls the lifted C on g_wram with what the 68000 callers
@@ -48,6 +50,8 @@ bool sor2_parity_dev_matches(const replay_result_t *ref);
 #define SOR2_VBLANK_WAIT2_PC 0x001A6Cu
 /* --through-waits: sor2_wait_vblank clears $FFFC10 and returns, counted. */
 extern bool g_sor2_wait_through;
+/* --through-dma: each wait also clears the pending DMA bit 0 of $FFFC54. */
+extern bool g_sor2_wait_dma;
 extern uint32_t g_sor2_waits;
 extern jmp_buf g_sor2_vblank_jmp;
 extern bool g_sor2_vblank_armed;

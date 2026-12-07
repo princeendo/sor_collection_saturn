@@ -187,6 +187,8 @@ bool replay_stopped;
 bool replay_wait_through;
 uint32_t replay_frame = 4u;
 uint32_t replay_wait_flag;
+uint32_t replay_wait_clear;
+uint8_t replay_wait_clear_mask;
 uint32_t replay_waits;
 
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
@@ -228,6 +230,9 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
             if (replay_wait_through) {
                 /* As if VBlank came and did nothing but end the wait. */
                 out->end.wram[replay_wait_flag & 0xFFFFu] = 0u;
+                if (replay_wait_clear != 0u) {
+                    out->end.wram[replay_wait_clear & 0xFFFFu] &= (uint8_t)~replay_wait_clear_mask;
+                }
                 replay_waits++;
                 continue;
             }

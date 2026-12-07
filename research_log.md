@@ -1,5 +1,18 @@
 # Research Log
 
+## 2026-12-07 — Parity: through-waits cap and `@through-dma`
+
+The area set-up drafts `$009C28` and `$009AEE` were "reference unsupported"
+through their frame waits. A diagnostic showed `$009C28`'s reference still
+looping after 170,494 waits: the set-up polls bit 0 of `$FFFC54` (DMA
+pending), which only VBlank clears, and the through-waits VBlank only
+cleared `$FFFC10`. New spec tag `@through-dma` clears that bit at each
+wait in the reference and the host boundary; through-waits replays now get
+50,000,000 instructions. With both, in an experiment worktree, `$009C28`
+passes (3/3 mutants) and `$009AEE` passes (2/3; one left for wave 5). All
+17 existing `@through-waits` specs re-checked on `main`: pass, 178 mutants
+rejected.
+
 ## 2026-12-07 — M2.2c-branches wave 4 (two workers, stopped early for usage)
 
 W4-A lifted 17 of the 18 background-scroll handlers at jump site `$003176`
