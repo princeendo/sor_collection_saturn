@@ -898,4 +898,6 @@ void sor2_kind22_recover_state(uint32_t self);
 void sor2_kind30_slide_state(uint32_t self);
 /* $01D2EE: enemy kind $14: a fall, then letting go. */
 void sor2_kind20_fall_state(uint32_t self);
+/* $022FE4: start the story's timed fade in. */
+void sor2_story_fade_in_start(uint16_t period, uint16_t offset, uint16_t count, uint32_t src);
 #endif
