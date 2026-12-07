@@ -2,7 +2,8 @@
  * $00C750 sor2_player_hold_hit_state: the player in A2 and the
  * dispatcher's D3.B, from the player dispatcher ($00B47A, $00B516),
  * which reads no register it leaves. The hit test's sound requests that
- * read the Z80 or YM bus do not replay (@unreplayable): 21 of 512.
+ * read the Z80 or YM bus (21 captures of 512) replay and are compared
+ * since 2026-12-07; nothing follows them here.
  *
  * @route 2p-ms-air
  * @from 3500

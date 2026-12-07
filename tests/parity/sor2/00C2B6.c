@@ -1,8 +1,9 @@
 /*
  * $00C2B6 sor2_player_knocked_down: the player in A2, the buttons in
  * D7.W. Its callers (the dispatchers $00B44E and $00B4CC) read no
- * register it leaves; work RAM and the sound requests are compared.
- * Some sound requests read the Z80 or YM bus (@unreplayable).
+ * register it leaves; work RAM and the sound requests are compared,
+ * those that read the Z80 or YM bus too (2026-12-07): the landings'
+ * sounds ($0422, $0426) and what follows them have mutants.
  *
  * The sweeps force: the wait +$4A; bouncing (+$48 bit 2) in the air and
  * landing; down (bit 3) with and without the end of the animation; a
@@ -45,6 +46,9 @@
  * @mutant s/if ((thrown \& 0x40u) != 0u \&\& /if (/
  * @mutant s/if ((int16_t)sor2_r16(self + OBJ_HEIGHT) < 0) {/if ((int16_t)sor2_r16(self + OBJ_HEIGHT) <= 0) {/
  * @mutant s/if ((sor2_r8(self + OBJ_1E) \& 0x01u) != 0u) get_up(self);/get_up(self);/
+ * @mutant s/^            sor2_sound_request(0x0422u);/            sor2_sound_request(0x0423u);/
+ * @mutant s/sor2_sound_request(0x0426u);/sor2_sound_request(0x0427u);/
+ * @mutant s/sor2_w16(self + OBJ_STATE, 6u);/sor2_w16(self + OBJ_STATE, 7u);/
  */
 #include "sor2_parity_entry.h"
 

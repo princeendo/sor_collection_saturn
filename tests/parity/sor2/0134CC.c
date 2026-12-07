@@ -4,8 +4,9 @@
  * stage 6 sounds are compared. The sweeps take each step with the count
  * run out, step 1 with the count equal to its step (+$FC / $14), a hit
  * with and without a wait, and the step 1 end.
- * A hit's reaction makes a sound request that takes the Z80 bus in the
- * driver: those captures do not replay (@unreplayable).
+ * A hit's reaction makes a sound request that reads the Z80 bus in the
+ * driver; those captures replay and are compared since 2026-12-07
+ * (nothing follows the reaction here).
  *
  * @from 60700
  * @every 1

@@ -1,8 +1,9 @@
 /*
  * $0125AA sor2_kind24_dash: the enemy in A2, the dispatcher's D3.B. The
  * dispatcher reads no register it leaves; work RAM and the sound
- * requests are compared. A hit (its sound takes the Z80 bus) does not
- * replay, so the speeds cleared after a hit are unchecked.
+ * requests are compared. A hit's sound reads the Z80 bus in the driver;
+ * since 2026-12-07 those captures replay, and the speeds cleared after a
+ * hit have mutants.
  *
  * @every 1
  * @from 75230
@@ -11,6 +12,9 @@
  * @mutant s/OBJ_FLAGS_1E) \& 0x01u) != 0u/OBJ_FLAGS_1E) \& 0x02u) != 0u/
  * @mutant s/OBJ_SPEED_X, sor2_r32(self + OBJ_SPEED_2A))/OBJ_SPEED_X, sor2_r32(self + OBJ_SPEED_2E))/
  * @mutant s/sor2_w16(self + OBJ_STATE, 0x0002u);/sor2_w16(self + OBJ_STATE, 0x0004u);/
+ * @mutant s/^                sor2_w32(self + OBJ_SPEED_X, 0u);//
+ * @mutant s/^                sor2_w32(self + OBJ_SPEED_Y, 0u);//
+ * @mutant s/if ((sor2_r8(self + OBJ_HIT) \& 0x02u) != 0u) {/if ((sor2_r8(self + OBJ_HIT) \& 0x04u) != 0u) {/
  */
 #include "sor2_parity_entry.h"
 

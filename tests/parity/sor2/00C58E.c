@@ -2,8 +2,8 @@
  * $00C58E sor2_knee_state: the player in A2, the dispatcher's D3.B (for
  * $004CBE's $0048E6). Its callers (the dispatchers $00B44E and $00B4CC)
  * read no register or flag it leaves; work RAM and the sound driver's
- * port writes are compared. Some sound requests of $004CBE read the Z80
- * or YM bus (@unreplayable).
+ * port writes are compared, through $004CBE's sound requests that read
+ * the Z80 or YM bus too (2026-12-07); nothing follows them here.
  *
  * The sweeps force: the last frame (+$1E bit 0) with the knee count +$72
  * 0-6 and both facings; the held enemy (at $FFF100) in states 4-8; a hit
