@@ -650,7 +650,6 @@ void sor2_story_type_text(uint16_t row);
 void sor2_story_text_frame(void);
 /* $022F34: one frame of the attract intro (game mode $24). */
 void sor2_intro_frame(void);
-/* $00F11A, $00F182 (tails of $00F0E0), $00F212: an enemy's move kind 0, 3, 6. */
 /* $00F11A, $00F182 (tails of $00F0E0): an enemy's move kind 0, 3. */
 void sor2_enemy_move0(uint32_t self);
 void sor2_enemy_move3(uint32_t self);
