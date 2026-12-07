@@ -1,5 +1,27 @@
 # Research Log
 
+## 2026-12-07 — Planning package re-verified after `M2.2c-branches` start (`aa541ca`)
+
+Planning-only follow-up to the `1042f08` re-audit (`28ce1b0`); no production,
+test or tool code changed. Synced
+[agent_execution_plan.md](docs/agent_execution_plan.md) and
+[development_plan_audit.md](docs/development_plan_audit.md) with commits
+`c22064f`..`aa541ca`: the 14 `m22c-w3j-wip` specs are committed, Colin's
+`D-121` `@dead $FFFC32 $FFFC39` rule resolves `$008550`'s saved-register
+difference, the dispatcher `case` arms (`10d99f5`) and the `$018D9A`
+duplicate (`aa541ca`) are done, so `M2.2c-branches` is `In progress` with the
+60 `D-120` intra-routine blocks left. Also harmonized validation references in
+the task cards with the `V1`–`V12` table (build/ELF hygiene and reproducible
+builds are `V8`; Mednafen gates `V9`/`V10`; trap audit `V12`), aligned the
+proposed investigation output paths, and fixed a broken audit anchor.
+
+Checks (read-only script over the planning docs): 57 task IDs, 0 missing
+dependency IDs, 0 cycles, every `Ready`/`In progress` task has only `Done`
+prerequisites; 5 investigation cards with all 9 fields and 28 executable task
+cards with all 12 fields, each card's status equal to TASKS.md; 484 local
+Markdown links and anchors resolve; `git diff --check` clean. Not run: parity
+replays, Saturn builds, Mednafen or console runs.
+
 ## 2026-12-07 — M2.2c-branches: lifted handlers wired into their dispatchers
 
 The ROM's area-end tables at `$0081B2` (jump `$0081FA`) name `$00845C`

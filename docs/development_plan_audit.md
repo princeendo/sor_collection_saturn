@@ -129,7 +129,7 @@ Each finding distinguishes a **Confirmed planning/tooling defect** from an **Inv
 
 ---
 
-## 4. Open Product & Architectural Decisions Requiring Colin's Input
+## 4. Open Decisions Requiring Colin's Input
 
 Independent work (`INV-001`–`INV-005`, `M2.2c-branches`, `M2.2c-lift`, `M2.2c-parity`, `M2.2c-coverage`, `M2.2c-host`, `M1.1`, `TOOL-001`, `M2.3-load`, `M2.3-video`) proceeds immediately without waiting on these choices. Dependent tasks remain marked `Blocked` until answered:
 
@@ -164,3 +164,4 @@ Independent work (`INV-001`–`INV-005`, `M2.2c-branches`, `M2.2c-lift`, `M2.2c-
 - **Explicit limits (not verified during this planning audit):**
   - Individual C semantics of all 262 lifted `src/sor2/game/*.c` files and archived `EXP-0001`–`EXP-0100` experiments were not audited line-by-line beyond boundary/dispatcher/tag/trap analysis.
   - Full retail per-routine `sor2_parity.sh` replays (including the 14 dirty `m22c-w3j-wip` files in the working tree), `sor2_native_run.sh`, Docker Yaul builds (`build_collection.sh`), Mednafen runs, and physical Saturn console runs were not executed during this documentation-only planning audit.
+- **Post-`1042f08` verification sync (`c22064f`..`aa541ca`):** Subsequent commits committed the 14 `m22c-w3j-wip` parity specs (`c22064f`), added `@dead FROM TO` (`D-121` in `e183599`, resolving `$008550`'s dead `$FFFC32`–`$FFFC39` saved-register compare by Colin's decision), wired the `A03` dispatcher `case` arms (`10d99f5`), and deduplicated `@routine $018D9A` (`aa541ca`), moving `M2.2c-branches` to `In progress` with the 60 `D-120` intra-routine blocks remaining.
