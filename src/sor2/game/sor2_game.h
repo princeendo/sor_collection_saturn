@@ -1388,7 +1388,6 @@ void sor2_kind38_walk_state(uint32_t self);
 void sor2_kind20_walk_about_state(uint32_t self);
 /* $019A2C: enemy kind $20, state 0: coming into play (+$CE says how). */
 void sor2_kind20_start_state(uint32_t self);
-#endif
 /* $01CB80: enemy kind $14, state $18: the pair walks in. */
 void sor2_kind14_walk_in(uint32_t self);
 /* $01C2EA: enemy kind $14, state $14: its settings, then how it comes in. */
@@ -1397,3 +1396,5 @@ void sor2_kind14_setup_state(uint32_t self);
 void sor2_kind14_pair_entrance(uint32_t self);
 /* $01BE08: enemy kinds $16, $34, $36, state $34: a hop that throws up to three items. */
 void sor2_kind16_hop_throw_state(uint32_t self);
+
+#endif
