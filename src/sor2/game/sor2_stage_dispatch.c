@@ -29,6 +29,7 @@ static void run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d
     case 0x00AEF4u: sor2_moving_attack_state(self, d3); break;
     case 0x00AFF8u: sor2_jump_attack_state(self, d3); break;
     case 0x00B0AAu: sor2_leap_attack_state(self, d3); break;
+    case 0x00B18Au: sor2_special_attack_state(self, d3); break;
     case 0x00B558u: sor2_player_wait_start(self, other, buttons); break;
     case 0x00B5E0u: sor2_player_select(self, other, buttons); break;
     case 0x00B522u: sor2_player_out(self); break;

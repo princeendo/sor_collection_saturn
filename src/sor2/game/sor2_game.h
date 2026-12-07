@@ -997,5 +997,7 @@ void sor2_kind22_crouch(uint32_t self);
 void sor2_kind22_recover(uint32_t self);
 /* $020174: enemy kind $32, state $26: sliding back. */
 void sor2_kind50_slide(uint32_t self);
+/* $00B18A: a player's special attack (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_special_attack_state(uint32_t self, uint8_t d3);
 
 #endif
