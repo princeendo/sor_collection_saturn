@@ -1382,3 +1382,5 @@ void sor2_kind38_turn_back(uint32_t self);
 /* $01D9F0: kind $2C's four shots; $01E08A: kind $2C, state $1A: its chain spread out and back. */
 void sor2_kind44_add_shots(uint32_t self);
 void sor2_kind44_spread_state(uint32_t self);
+/* $012C00: enemy kind $26, state 4: walking about, deciding, grabbing. */
+void sor2_kind38_walk_state(uint32_t self);
