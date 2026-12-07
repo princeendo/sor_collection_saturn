@@ -113,3 +113,36 @@ void sor2_kind22_recover_state(uint32_t self) {
     if (sor2_hold_reaction(self)) return;
     if (last_frame(self)) stand(self);
 }
+
+/*
+ * @routine $0198BE
+ *
+ * Kind $1E (table $01907E) sliding back: +$49 bits 6 and 2 cleared; when
+ * bit 2 was set (hit again) the X speed +$2A becomes $30000 and +$D0
+ * gains $0A. +$40 takes the X speed (negated when it faces left), which
+ * then slows by $7000 down to 0. +$D0 counts down; below 0 it stands:
+ * +$48 bit 0 cleared, +$CE = 7, +$D0 = 0, animation 0, state 2.
+ */
+void sor2_kind30_slide_state(uint32_t self) {
+    const uint8_t f = sor2_r8(self + OBJ_FLAGS_49);
+    sor2_w8(self + OBJ_FLAGS_49, (uint8_t)(f & ~0x44u));
+    if ((f & 0x04u) != 0u) {
+        sor2_w32(self + OBJ_SPEED_X, 0x00030000u);
+        sor2_w16(self + OBJ_COUNT, (uint16_t)(sor2_r16(self + OBJ_COUNT) + 0x0Au));
+    }
+    const uint32_t vx = sor2_r32(self + OBJ_SPEED_X);
+    sor2_w32(self + OBJ_MOVE_X, vx);
+    const uint32_t slower = vx - 0x7000u;
+    sor2_w32(self + OBJ_SPEED_X, (slower & 0x80000000u) != 0u ? 0u : slower);
+    if ((sor2_r8(self + OBJ_FACING) & 0x01u) != 0u) {
+        sor2_w32(self + OBJ_MOVE_X, 0u - sor2_r32(self + OBJ_MOVE_X));
+    }
+    const uint16_t n = (uint16_t)(sor2_r16(self + OBJ_COUNT) - 1u);
+    sor2_w16(self + OBJ_COUNT, n);
+    if ((n & 0x8000u) == 0u) return;
+    clear8(self + OBJ_FLAGS_48, 0x01u);
+    sor2_w16(self + OBJ_MOVE, 7u);
+    sor2_w16(self + OBJ_COUNT, 0u);
+    set_anim(self, 0u);
+    sor2_w16(self + OBJ_STATE, 2u);
+}
