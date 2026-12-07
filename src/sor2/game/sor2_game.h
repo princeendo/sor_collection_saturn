@@ -953,5 +953,7 @@ void sor2_stage_clear_last(void);
 void sor2_kind20_airborne_state(uint32_t self);
 /* $014336: kinds 8 and $0A step down $10 on one frame of their animation. */
 void sor2_kind8_step_down_state(uint32_t self);
+/* $00355E: the swaying background's next offset (D0.W). */
+uint16_t sor2_stage_sway(void);
 
 #endif
