@@ -44,6 +44,29 @@
   entry after the code's owner, and the guide says to call the existing
   function or keep a `static` copy.
 - 139 left: 42 drafted on `m22c-*-wip` branches, 97 fresh.
+## 2026-12-06 — M2.2c study: how the whole of *SoR2* fits in High WRAM
+
+**Study (Confirmed, Saturn build and Saturn emulator; estimate Modelled).**
+No code changed; the decision is Colin's.
+
+- The gate route image reproduces D-115: `__end` `0x060F5E50`, 8,624 B
+  under `footprint.x`'s line; loaded image 175,312 B, so `__end` binds,
+  not the 400 KiB cap.
+- Lifted game code is 8.09 B per 68000 instruction start at `-O2` and
+  7.45 at `-Os` (cold files 8.91 and 8.33). The manifest has 16,263
+  instruction starts left (13,733 game, 2,530 sound driver), so the rest
+  of the game needs about 94–145 KB.
+- `g_scratch` (94,208 B) is never used. `g_core_pak` (425,984 B) holds
+  `CORE_US.PAK` 342,016 B in sectors, and `CORE_JP.PAK` is the same size.
+  Cutting them to 32 B and 352 KiB costs no SH-2 time and, in a
+  throwaway build, leaves 168,368 B under the line (`__end`
+  `0x060CEE50`). That variant runs the gate route like the baseline: same late commits, lost
+  ticks and stream figures, frame times within 0–5 ticks (one run each).
+- Recommendation: those two cuts; overlays, Low WRAM moves (no room on
+  stock RAM; misses and stores cost about 4× there) and a probe-less gate
+  stay in reserve.
+
+[Record](research/m2.2c-high-wram-fit.md).
 
 ## 2026-12-06 — Unattended SoR2 slice runs end at their target
 
