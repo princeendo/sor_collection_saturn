@@ -1207,3 +1207,5 @@ void sor2_debris_step_light(uint32_t rec, uint32_t slot);
 void sor2_kind44_bounce(uint32_t self);
 /* $020442: enemy kind $32: its run, slowing to a stop or an attack at a player in reach. */
 void sor2_kind50_run_state(uint32_t self);
+/* $01C092: kinds $16, $34, $36 state $3A, waiting to wake. */
+void sor2_kind16_lurk_state(uint32_t self);
