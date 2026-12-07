@@ -2,7 +2,8 @@
  * $00BD06 sor2_player_walk: the player in A2, its buttons in D7.W. Its
  * callers (the dispatchers $00B44E and $00B4CC) read no register or flag
  * it leaves; work RAM and the sound driver's port writes are compared.
- * Some sound requests read the Z80 or YM bus (@unreplayable).
+ * Captures through a $02xx sound request (which polls the Z80 bus in
+ * the driver) replay like the rest.
  *
  * It also checks $00541A, $00552C, $00ADB0 and $00ADC0, which return
  * past their caller and so have no spec of their own (their source and
@@ -15,9 +16,10 @@
  * without lives, a kind 0 hitter with bit 0 of its +$9B, and +$48 bit 0;
  * held (bit 4) and holding (bit 5, the object at $FFF100) both ways and
  * for every kind; the combo +$9C 0-6 at +$9E $0F and $0E; health and
- * +$5E for the jump. Buttons (D7) cannot be swept: the special (B and C
- * at once), the jump to the side and both left and right are never on
- * the route.
+ * +$5E for the jump; with D7 set (--setreg): the jump to the side
+ * ($0840) for kinds 0-6 on the ground, the attack ($0010) holding for
+ * kinds 0-6 (the throws' $02xx sounds), and with the weapons at $FFF980.
+ * The special (B and C at once) and both left and right are not swept.
  *
  * @every 190
  * @sweep 59 0 0 --set8 59 01 --max 600
@@ -37,6 +39,9 @@
  * @sweep 9C 0 6 --step 2 --set8 9C 00 --set8 9D 00 --set8 9E 0E --max 600
  * @sweep 80 -120 0 --step 8 --max 600
  * @sweep 5E 0 1 --max 600
+ * @sweep 0C 0 6 --step 2 --set8 0C 00 --set8 0D 00 --set8 5E 00 --set8 5F 00 --set8 80 00 --set8 81 20 --setreg D7 0840 --max 600
+ * @sweep 0C 0 6 --step 2 --or8 48 10 --set8 0C 00 --set8 0D 00 --setreg D7 0010 --max 600
+ * @sweep FFF98C 0 8 --step 4 --set8 FFF98C 00 --set8 FFF98D 3E --or8 32 01 --set8 34 FF --set8 35 FF --set8 36 F9 --set8 37 80 --setreg D7 0010 --max 600
  * @mutant s/if ((f \& 0x04u) == 0u) return false;/if ((f \& 0x08u) == 0u) return false;/
  * @mutant s/OBJ_KIND) <= 6u/OBJ_KIND) <= 8u/
  * @mutant s/+ 0x68u/+ 0x60u/
@@ -61,6 +66,14 @@
  * @mutant s/OBJ_KIND)) << 8;/OBJ_KIND)) << 7;/
  * @mutant s/- half);/+ half);/
  * @mutant s/if (sor2_r8(self + OBJ_59) != 0u)/if (sor2_r8(self + OBJ_59) == 0x02u)/
+ * @mutant s/sor2_sound_request(0x0229u)/sor2_sound_request(0x0228u)/
+ * @mutant s/sor2_sound_request(0x0226u)/sor2_sound_request(0x0227u)/
+ * @mutant s/sor2_sound_request(0x022Au);/sor2_sound_request(0x022Bu);/
+ * @mutant s/table32(JUMP_SPEED_Y, (uint16_t)(sor2_r16(self + OBJ_KIND) \* 2u))/table32(JUMP_SPEED_Y, 0u)/
+ * @mutant s/sor2_w16(self + OBJ_STATE, 0x28u);/sor2_w16(self + OBJ_STATE, 0x2Au);/
+ * @mutant s/0x0434u, 0x0216u, 0x0225u/0x0434u, 0x0217u, 0x0224u/
+ * @mutant s/sor2_sound_request(0x021Cu);/sor2_sound_request(0x021Du);/
+ * @mutant s/sor2_w32(self + OBJ_SPEED_2A, 0x00050000u);//
  */
 #include "sor2_parity_entry.h"
 

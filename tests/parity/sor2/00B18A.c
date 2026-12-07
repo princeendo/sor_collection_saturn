@@ -7,8 +7,9 @@
  * clear, and off the ground (+$5E); before it, +$A6 clear (the hit test
  * sets it on a hit).
  *
- * Some hit tests ($004CBE) make a sound request the reference cannot
- * replay (13 of 512 captures): @unreplayable.
+ * Some hit tests ($004CBE) make a $02xx sound request, which polls the
+ * Z80 bus in the driver; those captures replay like the rest, so the
+ * mark of a hit (+$A6 = $FF) after it has a mutant.
  *
  * @route 2p-ms-air
  * @every 1
@@ -25,6 +26,7 @@
  * @mutant s/| 0x80u));/| 0x40u));/
  * @mutant s/sor2_w32(self + OBJ_HEIGHT, 0u);//
  * @mutant s/sor2_w8(self + OBJ_FREEZE, (uint8_t)(wait - 1u));/sor2_w8(self + OBJ_FREEZE, 0u);/
+ * @mutant s/sor2_w8(self + OBJ_HIT, 0xFFu);//
  */
 #include "sor2_parity_entry.h"
 

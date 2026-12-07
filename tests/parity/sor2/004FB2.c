@@ -3,10 +3,11 @@
  * $0048E6). Its callers ($00F04E and others, which return at once) read
  * none of the registers it leaves; work RAM is compared.
  *
- * Sound requests that reach the Z80 ($02xx hit sounds) do not replay
- * (@unreplayable). The spark's power test (above 8) is not checked at its
- * boundary: $0048E6 sets the power from the attack box, and no hit on the
- * route or its sweeps has power 8 (a mutant testing above 7 passes).
+ * Every hit's sound request replays and is compared, the $02xx hit
+ * sounds (which poll the Z80 bus in the driver) too, so the writes after
+ * it (+$86, +$8A, the held flag) have mutants. The spark's power test
+ * (above 8) is checked at its boundary: hits of power 8 that request a
+ * $02xx sound replay now (a mutant testing above 7 is rejected).
  *
  * @every 39
  * @sweep 2 -128 128 --step 4
@@ -35,6 +36,11 @@
  * @mutant s/if ((z \& 0x8000u) != 0u) or8/if (0) or8/
  * @mutant s/0x7Fu) >> 2) + 4u)/0x7Fu) >> 2) + 3u)/
  * @mutant s/or8(other + OBJ_FLAGS_49, 0x04u);/or8(other + OBJ_FLAGS_49, 0x00u);/
+ * @mutant s/sor2_w32(self + OBJ_HOLDING, other);//
+ * @mutant s/sor2_w32(self + OBJ_HELD_BY, 0u);//
+ * @mutant s/sor2_w32(other + OBJ_HOLDING, 0u);//
+ * @mutant s/if (sor2_r16(other + OBJ_HEIGHT) != 0u) or8(other + OBJ_FLAGS_49, 0x40u);//
+ * @mutant s/damage > 8u ? 0x0703u/damage > 7u ? 0x0703u/
  */
 #include "sor2_parity_entry.h"
 
