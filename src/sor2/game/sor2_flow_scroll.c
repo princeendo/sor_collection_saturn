@@ -43,8 +43,9 @@ static uint32_t follow(uint32_t at) { return at + sx16(sor2_be16(sor2_data(at, 2
  *    row is $F0 pixels down (0 when Y is below the last, unsigned), Y
  *    becomes the last, $FC48/$FC46 = Y/X and $003CCA draws it.
  * Returns the registers the drawing leaves (`in` when it draws nothing).
+ * The later stages' handlers (sor2_bg_scrolls.c) end in it too.
  */
-static sor2_left_t draw_tail(sor2_left_t in) {
+sor2_left_t sor2_scroll_draw_tail(sor2_left_t in) {
     const uint32_t maps = follow(TAIL_LISTS + sx16(sor2_r16(STAGE)));
     const uint16_t x = sor2_r16(BACK_X);
     if (x != sor2_r16(LAST_COLUMN)) {
@@ -121,7 +122,9 @@ static uint8_t line_wave(void) {
  *  - $00323A (sections 8, $0A): Y = camera Y, X = camera X plus camera
  *    X >> 2 (arithmetic); then the tail;
  *  - $003252 (section $0C): sor2_layer_scroll_half.
- * Every other handler is outside the slice. It returns the D3.B, D6.W,
+ * The later stages' handlers are in sor2_bg_scrolls.c, but $003616
+ * (Stage 6, sections 0 and 2), which writes the D2 its caller leaves
+ * (not lifted). It returns the D3.B, D6.W,
  * D7.W and A6 the handler leaves (the tail's drawing, $0032D6's D3; `in`
  * otherwise), which the stage frame's area flow reads; its other callers
  * ($005E1E, $008968, $00A566, and $008790, $0087A8, which jump here) read
@@ -134,7 +137,7 @@ sor2_left_t sor2_scroll_background(sor2_left_t in) {
     case 0x003218u:
         sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
         sor2_w16(BACK_X, (uint16_t)(sor2_r16(CAMERA_X) * 2u));
-        in = draw_tail(in);
+        in = sor2_scroll_draw_tail(in);
         break;
     case 0x00322Cu:
         sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
@@ -144,7 +147,7 @@ sor2_left_t sor2_scroll_background(sor2_left_t in) {
         sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
         const uint16_t x = sor2_r16(CAMERA_X);
         sor2_w16(BACK_X, (uint16_t)(x + (uint16_t)((int16_t)x >> 2)));
-        in = draw_tail(in);
+        in = sor2_scroll_draw_tail(in);
         break;
     }
     case 0x003252u:
@@ -159,6 +162,57 @@ sor2_left_t sor2_scroll_background(sor2_left_t in) {
         break;
     case 0x0032D6u:
         in.d3 = line_wave();
+        break;
+    case 0x003332u:
+        sor2_bg_scroll_half_x();
+        break;
+    case 0x003344u:
+        in = sor2_bg_scroll_camera_draw(in);
+        break;
+    case 0x003354u:
+        in = sor2_bg_scroll_wave_columns(in);
+        break;
+    case 0x003448u:
+        in.d3 = sor2_bg_scroll_line_wave_low();
+        break;
+    case 0x0034A4u:
+        sor2_bg_scroll_eighth_x();
+        break;
+    case 0x0034B6u:
+        in = sor2_bg_scroll_layers_draw(in);
+        break;
+    case 0x003510u:
+        sor2_bg_scroll_fall_accel();
+        break;
+    case 0x00352Cu:
+        sor2_bg_scroll_frame_shift_x();
+        break;
+    case 0x00354Eu:
+        sor2_bg_scroll_sway_y();
+        break;
+    case 0x003596u:
+        in.d3 = sor2_bg_scroll_sway_lines();
+        break;
+    case 0x0036C4u:
+        in = sor2_bg_scroll_double_x_draw(in);
+        break;
+    case 0x0036D8u:
+        sor2_bg_scroll_zero();
+        break;
+    case 0x0036E2u:
+        in.d3 = sor2_bg_scroll_row_layers();
+        break;
+    case 0x003776u:
+        in = sor2_bg_scroll_lower_to_mark(in);
+        break;
+    case 0x0037B6u:
+        sor2_bg_scroll_hold();
+        break;
+    case 0x0037C0u:
+        in = sor2_bg_scroll_step_to_mark(in);
+        break;
+    case 0x0037F2u:
+        in = sor2_bg_scroll_camera_x_draw(in);
         break;
     default:
         sor2_outside_slice(handler);

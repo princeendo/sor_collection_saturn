@@ -1444,3 +1444,26 @@ void sor2_kind16_fight_state(uint32_t self);
 void sor2_kind16_setup_state(uint32_t self);
 
 #endif
+
+/* $0037FC: the background scroll's shared tail, drawing the column or row
+ * that comes into view (sor2_flow_scroll.c). */
+sor2_left_t sor2_scroll_draw_tail(sor2_left_t in);
+/* The later stages' background scroll handlers (sor2_bg_scrolls.c), which
+ * $003162 jumps to. */
+void sor2_bg_scroll_fall_accel(void);                       /* $003510 */
+void sor2_bg_scroll_half_x(void);                           /* $003332 */
+sor2_left_t sor2_bg_scroll_camera_draw(sor2_left_t in);     /* $003344 */
+sor2_left_t sor2_bg_scroll_wave_columns(sor2_left_t in);    /* $003354 */
+uint8_t sor2_bg_scroll_line_wave_low(void);                 /* $003448: D3.B */
+void sor2_bg_scroll_eighth_x(void);                         /* $0034A4 */
+sor2_left_t sor2_bg_scroll_layers_draw(sor2_left_t in);     /* $0034B6 */
+void sor2_bg_scroll_frame_shift_x(void);                    /* $00352C */
+void sor2_bg_scroll_sway_y(void);                           /* $00354E */
+uint8_t sor2_bg_scroll_sway_lines(void);                    /* $003596: D3.B */
+sor2_left_t sor2_bg_scroll_double_x_draw(sor2_left_t in);   /* $0036C4 */
+void sor2_bg_scroll_zero(void);                             /* $0036D8 */
+uint8_t sor2_bg_scroll_row_layers(void);                    /* $0036E2: D3.B */
+sor2_left_t sor2_bg_scroll_lower_to_mark(sor2_left_t in);   /* $003776 */
+void sor2_bg_scroll_hold(void);                             /* $0037B6 */
+sor2_left_t sor2_bg_scroll_step_to_mark(sor2_left_t in);    /* $0037C0 */
+sor2_left_t sor2_bg_scroll_camera_x_draw(sor2_left_t in);   /* $0037F2 */

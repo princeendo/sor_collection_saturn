@@ -34,7 +34,7 @@
  * @mutant s/if (y == last) return in;//
  * @mutant s/sor2_w16(DRAW_Y, sor2_r16(BACK_Y));/sor2_w16(DRAW_Y, sor2_r16(BACK_X));/
  * @mutant s/sor2_w16(DRAW_X, sor2_r16(BACK_X));/sor2_w16(DRAW_X, sor2_r16(BACK_Y));/
- * @mutant s/sor2_w16(BACK_X, sor2_r16(CAMERA_X));/sor2_w16(BACK_X, sor2_r16(CAMERA_X)); (void)draw_tail(in);/
+ * @mutant s/sor2_w16(BACK_X, sor2_r16(CAMERA_X));/sor2_w16(BACK_X, sor2_r16(CAMERA_X)); (void)sor2_scroll_draw_tail(in);/
  * @mutant s/case 0x003252u:/case 0x003254u:/
  * @mutant s/TAIL_LISTS = 0x003DF6u/TAIL_LISTS = 0x003DE4u/
  */
