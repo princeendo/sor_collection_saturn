@@ -206,6 +206,24 @@ void sor2_area_setup_009dac(uint8_t d3, uint32_t palette, uint32_t d2) {
 }
 
 /*
+ * @routine $009F2A
+ *
+ * Stage 4, area $0C: $FFE7B0-$FFEBAF cleared; the locks 0 and $FF;
+ * $FF9800 filled with `d2` ($00910C's D2); $FFFC72 cleared, $FFFC74 =
+ * $FFFF; the tiles $1188D0; the sound $0114; the tail.
+ */
+void sor2_area_setup_009f2a(uint8_t d3, uint32_t palette, uint32_t d2) {
+    sor2_area_clear_line_scroll();
+    locks(0u, 0xFFu);
+    fill_9800(d2);
+    sor2_w16(LIMIT, 0u);
+    sor2_w16(LIMIT_NEXT, 0xFFFFu);
+    handler_tiles(0x1188D0u);
+    sor2_sound_request(0x0114u);
+    sor2_area_start_tail(d3, palette);
+}
+
+/*
  * @routine $009E68
  *
  * The tiles $106AE0, the locks cleared, the sound $010F, the tail.
