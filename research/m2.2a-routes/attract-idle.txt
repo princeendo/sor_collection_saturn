@@ -1,0 +1,8 @@
+# M2.2c-coverage route (wave 8): power on and press nothing, lag-free.
+# The SEGA logo, the story intro run out to its end (game mode $24 from
+# tick 304; step 5's timed fade out $023014 at tick 3964), the title
+# (mode $04 from 4504), the attract demo (mode $08, $005DB4, ticks
+# 5193-7066; the demo pads $0008C2 from 5502, the stream's end sets mode
+# $28) and back to the logo (7750). The US cartridge always plays demo 0
+# ($FFFD28 is only cleared, at reset).
+7800:-

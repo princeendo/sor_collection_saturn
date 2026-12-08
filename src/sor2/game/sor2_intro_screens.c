@@ -157,6 +157,8 @@ enum {
     LAST_ANIM = 0x0232FAu,         /* step 4: the first two objects' script */
     LAST_ANIM_FRAMES = 0x07A0u,
     END_FRAMES = 0x021Cu,          /* step 5 */
+    END_FADE_PERIOD = 0x801Eu,     /* step 5's timed fade out ($023014) */
+    END_FADE_COLOURS = 0x1Fu,      /* palette lines 0 and 1 */
 };
 
 /* The words, bytes and longs the intro clears when it starts. */
@@ -216,7 +218,7 @@ static void next_step(void) { sor2_w16(INTRO_STEP, (uint16_t)(sor2_r16(INTRO_STE
  * palette line 2 ($022FE4) and 60 frames; 4, when they have passed, the
  * first two objects' script set to $0232FA and $7A0 frames; 5, when
  * they have passed, the colour cycle off ($FF910C), the timed fade out
- * ($023014, which no route reaches: sor2_outside_slice) and $21C
+ * ($023014) and $21C
  * frames; 6, when $FF910E is 0, back to the title. Its interrupt
  * masking (around $0016E0) is left out. Its caller reads no register.
  */
@@ -294,10 +296,7 @@ void sor2_intro_frame(void) {
     case 5u: /* $022FB2 */
         if (sor2_r16(SCENE_TIMER) != 0u) return;
         sor2_w8(0xFFFF910Cu, 0xFFu);
-        /* $023014, the story's timed fade out (D1 $801E, D6 0, D7 $1F,
-         * A6 $027A30): no route runs it (the routes leave the intro
-         * first). */
-        sor2_outside_slice(0x023014u);
+        sor2_story_fade_out_start(END_FADE_PERIOD, 0u, END_FADE_COLOURS, INTRO_COLOURS);
         sor2_w16(SCENE_TIMER, END_FRAMES);
         next_step();
         return;
