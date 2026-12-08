@@ -17,7 +17,8 @@
  *   words      its word count from $FFFC5A ($94hh93ll -> $hhll; 0 = 65536)
  *   mode2      $FFFDF6 there; its bit 6 is the D-107 rule's display flag
  *   reg1       VDP register 1 there
- *   rule       sor2_stage_dma_loses_tick(words, display) at 5,200 words
+ *   rule       sor2_stage_dma_loses_tick(words, display) at RULE_WORDS
+ *              (SOR2_LOST_TICK_WORDS: 5,184 since INV-004; 5,200 before)
  *   vb_n vb_w  the other 68000-bus DMAs started inside the VBlank handler
  *              ($00049A on, until an instruction with the interrupt mask
  *              below 6): count and words (player, object and sprite table
@@ -46,7 +47,7 @@
 
 void mdrt_trace_insn(const m68k_t *cpu);
 
-enum { STAGE_DMA_PC = 0x0006D4u, STAGE_DMA_END = 0x000726u, HANDLER_PC = 0x00049Au, RULE_WORDS = 5200u };
+enum { STAGE_DMA_PC = 0x0006D4u, STAGE_DMA_END = 0x000726u, HANDLER_PC = 0x00049Au, RULE_WORDS = 5184u };
 
 static md_system_t *s_sys;
 static FILE *s_out;

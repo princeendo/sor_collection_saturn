@@ -12,7 +12,7 @@ history and their original verification scope; they are not all active jobs.
 | How do raw manifest entries, shared inner entries, native owners, intra-routine `sor2_outside_slice` truncations (`D-120`), and hardware replacements form an enforceable complete-coverage gate? Current static checker at `1042f08`: `583 / 2,232` (`26.1%`); observed gameplay queue: `603` lifted / `3` queued / `60` intra-routine truncated / `391` never observed (the `8` unwired dispatcher cases were resolved in `10d99f5`, and the duplicate `@routine $018D9A` in `aa541ca`). | `INV-001`, `M2.2c-branches`, `M2.2c-lift`, then `M2.2c-coverage`; blocks gameplay closure. |
 | Does *SoR2* JP/EU expose separate Japan/Europe choices and shared or separate score/unlock keys (`Q-001`)? Does optional `50 Hz` mean video output or game pacing, and what happens to audio (`Q-002`)? | `INV-002`; Colin resolves `Q-001` / `Q-002` ([audit §4](development_plan_audit.md#4-open-decisions-requiring-colins-input)). Blocks `M1.2`, `M2.3-region`, and `M2.3-user`. |
 | Can complete FM/PSG/DAC effects fit the approved `Streamed` representation, slots and `352 KiB` (`0x08000`–`0x5FFFF`) bank (`Q-003` if overflow)? Current `SFX.PAK` (`280,526 B`) is DAC only (`79,922 B` headroom). | `INV-003` then `M2.3-audio`; no unmeasured bank expansion. |
-| Does `D-110`'s `>= 5,200`-word display-on lost-tick predicate hold on later routes and editions? | `INV-004`, `M2.2c-host`, and `M2.3-region`; preserve the accepted no-cycle rule, isolate counterexamples. |
+| Does `D-110`'s display-on lost-tick predicate hold on later routes and editions? USA, 30 routes: answered by `INV-004` (D-123). The threshold is now 5,184 words; 5,200 missed a Stage 7/8 DMA of 5,184. Sizes from 3,841 to 5,183 are still unobserved. Editions: open. | `INV-004`, `M2.2c-host`, and `M2.3-region`; preserve the accepted no-cycle rule, isolate counterexamples. |
 | Can ordered campaign/player/ending/menu residency, `sat_pak.c` directory scaling (`DIR_ENTRIES = 48` currently truncates `/AUDIO/` past 46 streams, with single-directory cache eviction between `AUDIO/` and `SOR2/`), and one-drive arbitration meet stock-RAM gameplay/audio gates? | `INV-005` then `M2.3-load`; host multi-pack access is insufficient. |
 | How large are the final trilogy streams, metadata/`MANIFEST.BIN` (`8,192 B` cap; `"GALLERY"` not yet in `PACK_DIRS`) and disc, including the 26th *SoR2* track `S2_00` and gallery? | `M1.1`, `M1.3-sound`, and `REL-001-build` measure and enforce fit; historical `111.6 MiB` describes the 25-stream `M2.1b` *SoR2* set, not the 26-track or trilogy set. |
 | Do the native timeline, bottom-row clear, audio decoder/streaming and BUP behavior hold on Colin's hardware? | M2.3-hardware, M3.3-hardware, M4.3-hardware and REL-001-hardware; emulator results do not close them. |
@@ -194,6 +194,10 @@ words or more.
 - So a display-on DMA in the band that starts late, for example 4,000 words
   after about 55,000 mclk, would lag on the reference, and the rule would
   miss it. The host native run would show that as a "lost-tick mismatch".
+
+Update 2026-12-08 (INV-004, D-123): on 30 USA routes the only DMA in the band
+is 5,184 words (Stage 7 area `$12`, Stage 8's start), and it lags. The
+threshold is now 5,184. The rest of this note is the M2.2b-era question.
 
 Unknown: whether any later stage, a one-player route or Duel mode has a
 display-on stage DMA of 3,841–5,199 words, or one of 5,200 or more that

@@ -1411,6 +1411,8 @@ the host `md_render`. Request `$0100` starts S2_00 (a 89.7 s loop after
 
 ## D-107 — *SoR2*'s lag frames come from one VBlank DMA: a stage graphics upload of 5,200 words or more with the display on
 
+*Updated by D-123 (2026-12-08): the threshold is 5,184 words.*
+
 **Host, `M2.2b`.** On the lag-free reference, the game's logic loses a
 tick only when the VBlank handler's stage graphics DMA (`$0006D4`,
 `$FFFC54` bit 0, from `$FFA900`) runs past the end of the frame. This
@@ -1465,6 +1467,8 @@ until the slice primed the AUDIO directory at boot).
 [Record](../research/m2.2b-sor2-slice.md#latency-and-missed-commits-2026-12-05-supported-emulator).
 
 ## D-110 — A data rule on the stage DMA reproduces every *SoR2* lag tick: 5,200 words or more with the display on loses the logic's tick
+
+*Updated by D-123 (2026-12-08): the threshold is 5,184 words.*
 
 **Host and Saturn emulator, `M2.2b`.** `sor2_vblank_interrupt()` notes a
 stage graphics DMA (`$0006D4`) of 5,200 words or more with mode register 2's
@@ -1781,3 +1785,25 @@ both sides. Result: 28 replays, 19 of 19 mutants rejected.
 
 **Upgrade path.** If a lower-difficulty route is recorded, option A of the
 research record applies: keep the touch scan's A3 for slot `$FFF100`.
+
+## D-123 — The lost-tick threshold is 5,184 words: a Stage 7 and Stage 8 DMA of 5,184 words lags
+
+**Confirmed, Host (2026-12-08; INV-004; Colin's decision).** Updates D-107
+and D-110, which set 5,200 from Stage 1's routes alone. On the lag-free
+reference, 30 routes were checked: the 12 M2.2a routes, the 14 hand routes,
+join, nohold, duel-stage-08 and duel-stage-0a. One event fell in the band
+Stage 1 never reached: a display-on stage graphics DMA of **5,184 words**,
+in Stage 7 area `$12` and at Stage 8's start. All 13 such DMAs lag, and the
+5,200-word rule missed every one.
+
+The longest display-on stage DMA that does not lag is still 3,840 words
+(136 DMAs, Stages 1–8 and the ending). Display-off DMAs never lag, up to
+6,144 words. No lag tick has another cause. Any threshold from 3,841 to
+5,184 fits all 30 routes. Colin chose 5,184, the shortest DMA seen to lag.
+The rule keeps D-107's form (word count and display flag, no cycles,
+within the AGENTS.md exception). `SOR2_LOST_TICK_WORDS` is now `5184u`.
+
+On `2p-ab-brawl`, the whole game (ticks 0–141,300) gives 94 lag ticks, all
+predicted, and 0 wrong. Sizes from 3,841 to 5,183 are still unobserved, and
+the Japanese and European editions are checked in M2.3-region.
+[Record](../research/inv-004-lost-tick-campaign.md).

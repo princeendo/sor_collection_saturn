@@ -1,5 +1,27 @@
 # Research Log
 
+## 2026-12-08 — INV-004: the lost-tick threshold is 5,184 words (D-123)
+
+A census on the lag-free reference covered 30 routes: the 12 M2.2a routes,
+the 14 hand routes, join, nohold, duel-stage-08 and duel-stage-0a. It used
+the new host tool `tools/host_ref/mdrt/lost_tick_census.c`
+([record](research/inv-004-lost-tick-campaign.md)).
+
+- The 5,200-word rule missed a display-on stage DMA of 5,184 words, in
+  Stage 7 area `$12` and at Stage 8's start: 13 lag ticks on 7 routes. It
+  had 0 false positives.
+- The longest non-lagging display-on DMA is 3,840 words (136 DMAs).
+  Display-off DMAs never lag.
+- Colin chose 5,184, so `SOR2_LOST_TICK_WORDS` is now `5184u`. The census
+  at 5,184 on `2p-ab-brawl` ticks 0–141,300 finds 181 stage DMAs and 94
+  lag ticks: all predicted, 0 wrong.
+- `V6` with the new value: `native run: PASS`. The route, join and nohold
+  show the same lost ticks as before, and all five failure cases are
+  rejected. The `over` (6,753) and `under` (3,840) cases still hold.
+
+`M2.2c-host` now waits only on `M2.2c-parity`. Its whole-campaign native
+runs will be the first to check Stages 2–8 natively.
+
 ## 2026-12-08 — M2.2c-branches, -lift and -coverage closed
 
 Closure checks on `main`:

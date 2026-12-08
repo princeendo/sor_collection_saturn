@@ -27,7 +27,18 @@ words lag.
   are the native run's 10 lost ticks on main, so the tool counts ticks the
   same way.
 
-## Predicate for Colin to decide (not applied)
+## Decision (2026-12-08)
+
+Colin chose 5,184: `SOR2_LOST_TICK_WORDS` is now 5,184
+(`src/sor2/game/sor2_game.h`, D-123). Checks after the change:
+
+- The census tool, at its new `RULE_WORDS` of 5,184, on `2p-ab-brawl`
+  ticks 0–141,300: 181 stage DMAs, 94 lag ticks, all predicted, and 0
+  wrong (the 5,184-word DMAs at ticks 110,143 and 113,006 lag).
+- `V6` (`tests/parity/sor2_native_run.sh`): see `research_log.md`,
+  2026-12-08.
+
+## Predicate for Colin to decide (applied: 5,184)
 
 The rule, `SOR2_LOST_TICK_WORDS` and `src/` are unchanged.
 

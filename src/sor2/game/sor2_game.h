@@ -797,14 +797,16 @@ void sor2_vblank_interrupt(void);
  * and the DMA is not timed.
  *
  * SOR2_LOST_TICK_WORDS: the shortest display-on stage DMA, in words, that
- * loses the tick. 5,200 is the shortest seen to lose one on the lag-free
- * reference; the longest that did not was 3,840. How much fits depends on
+ * loses the tick. 5,184 is the shortest seen to lose one on the lag-free
+ * reference, across 30 routes (INV-004: Stage 7 area $12 and Stage 8's
+ * start; Colin's decision, 2026-12-08, was 5,200 from Stage 1 alone); the
+ * longest that did not was 3,840. How much fits depends on
  * when in VBlank the DMA starts, which the native game does not have
  * (research/m2.2b-sor2-slice.md, "The lost-tick rule"). Builds override it
  * only for the host failure cases (tests/parity/sor2_native_run.sh).
  */
 #ifndef SOR2_LOST_TICK_WORDS
-#define SOR2_LOST_TICK_WORDS 5200u
+#define SOR2_LOST_TICK_WORDS 5184u
 #endif
 /* True when a stage graphics DMA of `words` words (0: 65,536) with the display
  * on (`display_on`) loses the logic's tick. */
