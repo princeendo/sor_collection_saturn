@@ -1579,3 +1579,7 @@ void sor2_forward_special_max(uint32_t self, uint8_t d3);
 void sor2_forward_special_skate(uint32_t self, uint8_t d3, uint16_t buttons);
 
 #endif
+/* $00A2A0: the duel's area set-up for stage option 2 (sor2_duel_area_setups_a.c). */
+void sor2_area_setup_00a2a0(uint8_t d3, uint32_t palette);
+/* $00A2CC: the duel's area set-up for stage option 4; `a1`: $00910C's A1, the end of the third stream's unpacked data. */
+void sor2_area_setup_00a2cc(uint8_t d3, uint32_t palette, uint32_t a1);
