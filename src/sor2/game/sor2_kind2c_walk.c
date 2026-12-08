@@ -312,9 +312,14 @@ void sor2_kind2c_walk_state(uint32_t self) {
     by_move(self, t);
 }
 
-/* $01E59C: state $26, dropping in: +$DE bit 0 and +$0A bit 7 cleared,
- * state $28, animation 6, the speeds +$2A and +$2E cleared. */
-static void drop_in(uint32_t self) {
+/*
+ * @inside $01E59C, kind $2C's state $26 handler, which the start state's
+ * $01D80E branches into: dropping in: +$DE bit 0 and +$0A bit 7 cleared,
+ * state $28, animation 6, the speeds +$2A and +$2E cleared. Checked by
+ * $01D5DE's sweep of +$CE 3 (no route sets it). The dispatcher reads no
+ * register it leaves.
+ */
+void sor2_kind2c_drop_in_state(uint32_t self) {
     sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(sor2_r8(self + OBJ_FLAGS_DE) & ~0x01u));
     sor2_w8(self + OBJ_TILE, (uint8_t)(sor2_r8(self + OBJ_TILE) & ~0x80u));
     sor2_w16(self + OBJ_STATE, 0x28u);
@@ -323,18 +328,22 @@ static void drop_in(uint32_t self) {
     sor2_w32(self + OBJ_SPEED_Z, 0u);
 }
 
-/* $01E576: state $24, lurking: at a screen X ($FFFC22 + X, signed) below
- * $10, or with a target ($00F234) within $50 across, it drops in
- * ($01E59C); else +$DE bit 4 is set. */
-static void lurk(uint32_t self) {
+/*
+ * @inside $01E576, kind $2C's state $24 handler, which the start state's
+ * $01D7E2 branches into: lurking: at a screen X ($FFFC22 + X, signed)
+ * below $10, or with a target ($00F234) within $50 across, it drops in
+ * ($01E59C); else +$DE bit 4 is set. Checked by $01D5DE's sweeps of +$CE
+ * 2 (no route sets it). The dispatcher reads no register it leaves.
+ */
+void sor2_kind2c_lurk_state(uint32_t self) {
     const int16_t x = (int16_t)(uint16_t)(sor2_r16(CAMERA_X) + sor2_r16(self + OBJ_X));
     if (x < 0x10) {
-        drop_in(self);
+        sor2_kind2c_drop_in_state(self);
         return;
     }
     const sor2_target_t t = sor2_pick_target(self);
     if (t.found && t.dx <= 0x50u) {
-        drop_in(self);
+        sor2_kind2c_drop_in_state(self);
         return;
     }
     sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(sor2_r8(self + OBJ_FLAGS_DE) | 0x10u));
@@ -377,11 +386,11 @@ void sor2_kind2c_start_state(uint32_t self) {
         return;
     case 2u:
         hide_above(self, 0x24u);
-        lurk(self);
+        sor2_kind2c_lurk_state(self);
         return;
     case 3u:
         hide_above(self, 0x26u);
-        drop_in(self);
+        sor2_kind2c_drop_in_state(self);
         return;
     default:
         sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(sor2_r8(self + OBJ_FLAGS_DE) & ~0x01u));

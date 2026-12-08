@@ -1553,3 +1553,5 @@ void sor2_duel_wall_push(uint32_t obj);
 void sor2_duel_p2_wins_round(sor2_left_t r);
 
 #endif
+void sor2_kind2c_lurk_state(uint32_t self);    /* $01E576 (@inside, kind $2C state $24) */
+void sor2_kind2c_drop_in_state(uint32_t self); /* $01E59C (@inside, kind $2C state $26) */
