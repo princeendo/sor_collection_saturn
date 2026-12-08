@@ -428,8 +428,8 @@ void sor2_area_setup(uint8_t d3) {
  * `a6`) and D3.B (`d3`); the timer $FFFC3C = $9900 and $FFFC3E cleared,
  * drawn ($001CA6); $FFFC4A cleared; the next area (+2), or the next
  * stage's first, and its set-up ($00910C, which the original jumps to).
- * After the last stage ($10) the game's end at $008234 is outside the
- * slice. Its callers ($0076AC, $005E26) read no register it leaves.
+ * After the last stage ($10) the game's end at $008234 (sor2_game_end,
+ * with `d3`). Its callers ($0076AC, $005E26) read no register it leaves.
  */
 void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
     if (sor2_r16(SCRIPT_TIMER) != 0u) {
@@ -475,5 +475,5 @@ void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
         sor2_area_setup(d3);
         return;
     }
-    sor2_outside_slice(0x008234u);
+    sor2_game_end(d3);
 }

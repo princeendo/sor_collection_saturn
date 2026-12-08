@@ -1603,3 +1603,5 @@ void sor2_kind2c_drop_in_land_state(uint32_t self);
 void sor2_kind32_thrown_landing_state(uint32_t self);
 
 #endif
+/* $008234: the game's end: the players' initials entry, their frames until both are out, then the ending's mode (d3: $008188's D3.B). */
+void sor2_game_end(uint8_t d3);
