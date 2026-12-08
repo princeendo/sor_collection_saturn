@@ -1,5 +1,21 @@
 # Research Log
 
+## 2026-12-07 — Wave 7: D2 in `sor2_left_t`; triage of the never-run entries
+
+W7-A added `d2` to `sor2_left_t` (`SOR2_LEFT_D2`; `SOR2_LOOSE_D2` marks
+the camera's early return, where D2 is the item pass's leftover). The plane
+draws `$003BE0`/`$003CCA`, the camera `$00385C`, the enemy bars `$001DAE`
+and the background handlers that write D2 now return it; `$003616` is
+lifted. `$009BD4`, `$009DAC`, `$009F2A` stay open: D2's upper word there
+is what the last frame's player and item ticks leave, which no C returns.
+Parity (host): W7-A's run, 24 specs, 25,770 replays, 160 mutants rejected;
+re-check on `main` of the 11 it left, 4,647 replays, 95 mutants rejected.
+W7-B triaged the 391 never-run entries
+([research/m2.2c-never-ran-triage.md](research/m2.2c-never-ran-triage.md)):
+321 not code (mostly pointer-like art and record data the call graph read
+as code), 21 unreachable, 8 Japan-only, 36 reachable gameplay in 7 groups,
+5 reached only through those.
+
 ## 2026-12-07 — M2.2c-branches wave 6
 
 W6-A lifted the area ends `$00841A` (the `$FFEF6C` difference went with
