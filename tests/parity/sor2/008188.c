@@ -12,10 +12,11 @@
  * Two more sweeps force later stages' ends: stage word $06 area $02
  * ($00845C) and stage $08 area $02 ($008510).
  *
- * Not checked: area 6 ($00897E, the stage clear: most replays end in its
- * sound $010B, which the reference cannot replay) and the next stage
- * ($FFFC44 back to 0), which only follows
- * $00897E's waits.
+ * Area 6 ($00897E, the stage clear) has a sweep too: its replays run
+ * through its sound $010B (device reads answered, D-118) to its first
+ * frame wait, in the title letters. Not checked: the next stage
+ * ($FFFC44 back to 0), which only follows $00897E's waits (these
+ * replays stop at the first wait); $00897E's own spec checks the rest.
  *
  * @every 24
  * @sweep FFFA40 1 40 --step 3
@@ -24,10 +25,12 @@
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 06
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 0A
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 0E
+ * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 0C
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC43 06 --set8 FFFC45 02
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC43 08 --set8 FFFC45 02
  * @mutant s/case 0x00845Cu: d2 = sor2_area_walk_off(d3, d2); break;//
  * @mutant s/case 0x008510u: d2 = sor2_end_fade(d6, d7, a6, d2); break;//
+ * @mutant s/case 0x00897Eu: d2 = sor2_stage_clear(); break;/case 0x00897Eu: d2 = sor2_stage_clear_last(); break;/
  * @mutant s/if ((t \& 0x18u) != 0u) {/if ((t \& 0x08u) != 0u) {/
  * @mutant s/if ((f \& 0x10u) == 0u) sor2_sound_request(0x0439u);/sor2_sound_request(0x0439u);/
  * @mutant s/sor2_w8(SCRIPT_FLAGS, (uint8_t)(f | 0x10u));//

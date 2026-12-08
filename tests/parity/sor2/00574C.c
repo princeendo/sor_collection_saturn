@@ -4,10 +4,15 @@
  * compared up to the first frame wait: the first call waits before its
  * set-up, a later call after the colour cycle, so the set-up, the timer
  * and the region check after those waits are not replayed here.
- * Checked once out of the suite, with captures at the points after the
- * waits ($005764, $005792, $005894): the timer and the region check
- * pass; the set-up matches up to its sound request 0, which reads the
- * Z80 bus in the driver and does not replay.
+ * Checked once out of the suite, before D-118, with captures at the
+ * points after the waits ($005764, $005792, $005894): the timer and the
+ * region check passed; the set-up matched up to its sound request 0,
+ * where the reference stopped at the driver's Z80 bus read. Device
+ * reads are now answered (D-118), so that request replays like any
+ * other, but these replays stop at the first frame wait before it.
+ * Running through the waits is not done here: the synthetic version
+ * byte can answer a PAL or Japanese console, and the lockout then waits
+ * forever.
  *
  * @from 0
  * @every 1
