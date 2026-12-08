@@ -1521,6 +1521,7 @@ void sor2_area_end_glide(uint8_t d3);
 void sor2_area_end_line_up(uint8_t d3);
 /* $008626: an area's end where the players walk out to the right, then the fade. */
 void sor2_area_end_walk_out(uint8_t d3);
-#endif
 /* $003616: Stage 6's sliding line scroll; writes `in`'s D2.W. */
 sor2_left_t sor2_bg_scroll_slide_lines_draw(sor2_left_t in);  /* $003616: reads D2.W */
+
+#endif
