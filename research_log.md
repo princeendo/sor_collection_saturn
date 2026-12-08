@@ -1,5 +1,51 @@
 # Research Log
 
+## 2026-12-08 — Wave 10: the D2 contract, jump-table roots, one owner per helper
+
+Four workers:
+
+- W10-A: D2's upper word now travels as the 68000 carries it. The object
+  pass, the linked placement `$01101A`, the frame waits, the end handlers,
+  the area flow and `$00910C` return or carry D2. Lifted the five set-ups
+  that fill `$FF9800` with it: `$009BD4`, `$009DAC`, `$009F2A`, `$00A34C`
+  (new route `duel-stage-08`) and `$00A3A6` (route `duel-stage-0a`, now
+  with its case line). `$00910C` replays through waits, DMA and tiles (126
+  replays). One `$00910C` mutant (dropping the DMA wait's D2) was dropped:
+  no capture holds an object across that wait.
+- W10-B: `$013244`'s A3 contract, measured, not lifted
+  ([research/m2.2c-a3-contract.md](research/m2.2c-a3-contract.md)). Step 0
+  never runs on a recorded route: every route has `$FFFC6A` = 4 (probably
+  the difficulty), and the grab `$01302E` needs it below 4. Forced runs
+  show slot `$FFF100` with A3 = `$FFFA00` (the touch scan `$004B18`'s
+  leftover) and the `BCLR` changing nothing. Options A, B, C wait on
+  Colin.
+- W10-C: `callgraph.py` roots jump-table targets as routines: tables
+  picked from a table (`$003176`, `$009382`) and long-pointer `JMP` tables.
+  Inline +`$CE` move-table arms stay code of their routine (making them
+  routines added 304 false open entries). The manifest has 2,300 entries;
+  11 tags still name no entry. The 14 wave 8–9 routes are in `ROUTES` and
+  `sor2_m22c.sh` (host reference only).
+- W10-D: one owner each for the `$011D5C` fuse tail
+  (`sor2_item_fuse_go_off`), the BCD add (`sor2_hud.c`) and subtract
+  (`sor2_obj_tally.c`), display on/off (`sor2_stage_display`) and the DMA
+  with the Z80 off the bus (`sor2_vblank_handler.c`). `clear_e7b0` is now
+  `sor2_area_clear_line_scroll` (W10-A).
+- `liftbench.h` built `sor2_left_t` without wave 7's D2 field; it now names
+  each field (`test_liftbench_header_compiles` failed since wave 7).
+
+Re-check on `main`: 113 changed specs, 184,772 replays, 0 work RAM or
+results differ, 0 reference unsupported, 652 mutants rejected. Two
+`$00A3FA` mutants still named the removed `clear_e7b0`; one now removes
+the shared helper's call, and the other (the loop's bound) is dropped,
+since the loop is outside `$00A3FA`'s file. Unit tests: 503 pass.
+
+Coverage on `main` against the new manifest: 716 lifted, 120 sound, 1,215
+inner, 212 not code, 26 unreachable, 11 Japan only, 0 open.
+
+Not done: `$013244` (Colin's choice); mode starts (stage, duel, demo)
+begin D2 at 0 where the 68000 carries the previous mode's; the walk-off
+path's D2 depends on unmodelled item and player handlers (LOOSE).
+
 ## 2026-12-08 — Wave 9: duel set-ups, the game's end, the last never-run entries
 
 Seven workers:

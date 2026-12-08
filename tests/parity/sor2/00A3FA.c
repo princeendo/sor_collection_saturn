@@ -10,7 +10,10 @@
  * stage option moved to $0C, then player 2 knocks player 1 out): the
  * duel's start and the next round's set-up both run it; no other route
  * picks area $0C. Both captures find $FFE7B0-$FFEBAF already clear, so a
- * sweep sets its first and last bytes for the clearing's mutants.
+ * sweep sets its first and last bytes for the clearing's mutant. The
+ * clearing loop itself is sor2_area_clear_line_scroll in
+ * sor2_area_setups.c, outside this routine's file, so no mutant here
+ * changes its bound.
  *
  * @through-waits
  * @through-dma
@@ -23,8 +26,7 @@
  * @mutant s/sor2_w8(0xFFFFFC41u, 1u);/sor2_w8(0xFFFFFC41u, 0xFFu);/
  * @mutant s/sor2_w16(0xFFFFFC72u, 0u);/sor2_w16(0xFFFFFC72u, 1u);/
  * @mutant s/sor2_w16(0xFFFFFC68u, 0u);/sor2_w16(0xFFFFFC68u, 1u);/
- * @mutant s/    clear_e7b0();/    (void)0;/
- * @mutant s/i < 0x100u; i++) sor2_w32(0xFFFFE7B0u/i < 0xFFu; i++) sor2_w32(0xFFFFE7B0u/
+ * @mutant /^void sor2_area_setup_00a3fa/,/^}/s/    sor2_area_clear_line_scroll();/    (void)0;/
  */
 #include "sor2_parity_entry.h"
 
