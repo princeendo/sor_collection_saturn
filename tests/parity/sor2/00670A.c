@@ -45,7 +45,7 @@
  * @mutant s/i < 0x340u/i < 0x33Fu/
  * @mutant s/sor2_sound_request(SOUND_DONE);/sor2_sound_request(2u);/
  * @mutant s/(sor2_r8(P1_PRESSED) \& 0xA0u) != 0u;/(sor2_r8(P1_PRESSED) \& 0x80u) != 0u;/
- * @mutant s/    display(true);/    display(false);/
+ * @mutant s/    sor2_stage_display(true);/    sor2_stage_display(false);/
  */
 #include "sor2_parity_entry.h"
 

@@ -1607,11 +1607,11 @@ void sor2_game_end(uint8_t d3);
 
 
 /* Helpers of the stage frame (sor2_stage_frame.c) that the demo's and the duel's frames share. */
-uint8_t sor2_bcd_sub(uint8_t dst, uint8_t src, unsigned *x); /* SBCD on one byte; *x the borrow */
+uint8_t sor2_bcd_sub(uint8_t dst, uint8_t src, unsigned *x); /* SBCD on one byte; *x the borrow (sor2_obj_tally.c) */
 /* The stage script's object $FFFA40 (+$0A, +$0C, +$0E, +$10 = $FFFF, +$02, +$06, +$1E). */
 void sor2_script_object(uint16_t limit, uint16_t edge, uint16_t mode, uint16_t x, uint16_t y, uint16_t flags_word);
 void sor2_script_object_play(void); /* the script object as play leaves it */
-void sor2_stage_display(bool on);   /* bit 6 of $FFFDF7, then $FFFDF6 to the VDP */
+void sor2_stage_display(bool on);   /* bit 6 of $FFFDF7, then $FFFDF6 to the VDP (the menus' and title's too) */
 /* A VDP DMA to VRAM with the Z80 off the bus ($007C48-$007DBE and its copies). */
 void sor2_stage_dma_with_bus(uint32_t len_regs, uint32_t src_regs, uint16_t cmd_lo, uint32_t cmd, uint32_t first);
 /* One play frame's objects ($007666-$0076A8): the players, enemies, items, camera, background. */
@@ -1620,3 +1620,12 @@ sor2_left_t sor2_play_objects(sor2_left_t r);
 void sor2_stage_time_over(sor2_left_t r);
 
 #endif
+
+/* One owner for helpers the ROM repeats inline. */
+/* $011D5C (tail of $011CF8; $011C7A and $011CA6 jump in): the item goes off at its shadow and leaves play. */
+void sor2_item_fuse_go_off(uint32_t self);
+uint8_t sor2_bcd_add(uint8_t dst, uint8_t src, unsigned *x); /* ABCD on one byte; *x the carry (sor2_hud.c, hot) */
+/* A VDP DMA with the Z80 off the bus: mode 2 with DMA on, length and source registers, `src_hi`, the
+ * command's two words, mode 2 back, `cmd` as a long and the first word `first` by hand (sor2_vblank_handler.c, hot). */
+void sor2_dma_with_bus(uint32_t len, uint32_t src, uint16_t src_hi, uint16_t cmd_hi, uint16_t cmd_lo, uint32_t cmd,
+                       uint16_t first);

@@ -31,7 +31,7 @@
  * @mutant s/i < 0x2C0u; i++) sor2_w32/i < 0x2BFu; i++) sor2_w32/
  * @mutant s/0x9701u, 0x60000082u, 0x60000002u, 0x032BE0u)/0x9701u, 0x60000082u, 0x60000002u, 0x032BE2u)/
  * @mutant s/sor2_be16(regs + 4), 0x60000081u/0x9700u, 0x60000081u/
- * @mutant s/    display(true);/    display(false);/
+ * @mutant s/    sor2_stage_display(true);/    sor2_stage_display(false);/
  * @mutant s/sor2_w16(P1 + REC_KIND, 0x0002u)/sor2_w16(P1 + REC_KIND, 0x0004u)/
  * @mutant s/? 0x0074C2u : 0x0074E4u/? 0x0074E4u : 0x0074C2u/
  * @mutant s/sor2_wait_frames(0x3Bu)/sor2_wait_frames(0x3Au)/

@@ -58,8 +58,9 @@ void sor2_draw_bcd6_at(uint32_t bcd, uint32_t cmd) {
 }
 
 /* The 68000's SBCD on one byte: dst - src - *x in BCD; *x becomes the
- * decimal borrow (digits above 9 give what the 68000 gives). */
-static uint8_t bcd_sub(uint8_t dst, uint8_t src, unsigned *x) {
+ * decimal borrow (digits above 9 give what the 68000 gives). The stage's,
+ * the demo's and the duel's frames' timer steps use it too. */
+uint8_t sor2_bcd_sub(uint8_t dst, uint8_t src, unsigned *x) {
     const int lo = (int)(dst & 0x0Fu) - (int)(src & 0x0Fu) - (int)*x;
     int res = (int)(dst & 0xF0u) - (int)(src & 0xF0u) + lo;
     if (lo < 0) res -= 6;
@@ -89,7 +90,7 @@ bool sor2_tally_step(uint32_t end) {
     unsigned x = 0u;
     for (unsigned i = 0; i < 3u; i++) {
         const uint32_t at = end - 1u - i;
-        sor2_w8(at, bcd_sub(sor2_r8(at), *sor2_data(STEP_BCD + 2u - i, 1u), &x));
+        sor2_w8(at, sor2_bcd_sub(sor2_r8(at), *sor2_data(STEP_BCD + 2u - i, 1u), &x));
     }
     if ((sor2_r8(SOUND_OFF) & 0x01u) != 0u) sor2_sound_request(SOUND_TICK);
     return true;

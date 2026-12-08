@@ -51,17 +51,6 @@ enum {
     TITLE_LETTERS = 0x0000902Eu,
 };
 
-/* The 68000's ABCD on one byte: dst + src + *x in BCD; *x becomes the
- * decimal carry (digits above 9 give what the 68000 gives). */
-static uint8_t bcd_add(uint8_t dst, uint8_t src, unsigned *x) {
-    const unsigned lo = (unsigned)(dst & 0x0Fu) + (src & 0x0Fu) + *x;
-    unsigned res = (unsigned)(dst & 0xF0u) + (src & 0xF0u) + lo;
-    if (lo > 9u) res += 6u;
-    *x = res > 0x99u ? 1u : 0u;
-    if (*x != 0u) res += 0x60u;
-    return (uint8_t)res;
-}
-
 static void clear_longs(uint32_t at, uint32_t longs) {
     for (uint32_t i = 0; i < longs; i++) sor2_w32(at + 4u * i, 0u);
 }
@@ -193,7 +182,7 @@ void sor2_stage_clear(void) {
         unsigned x = 0u;
         for (unsigned i = 0; i < 3u; i++) {
             const uint32_t at = BONUS + 6u - i;
-            sor2_w8(at, bcd_add(sor2_r8(at), *sor2_data(STEP_BCD + 2u - i, 1u), &x));
+            sor2_w8(at, sor2_bcd_add(sor2_r8(at), *sor2_data(STEP_BCD + 2u - i, 1u), &x));
         }
     }
     sor2_w32(BONUS + 8u, by_index(LEVEL_BONUS, LEVEL));

@@ -15,9 +15,6 @@
 SOR2_COLD_CODE
 
 enum {
-    Z80_BUS = 0xA11100u,          /* word $0100: request the bus; byte bit 0 set: not granted yet */
-    MODE2_COPY = 0xFFFFFDF6u,     /* word: VDP mode register 2 command ($81xx) */
-    DMA_ENABLE = 0x0010u,         /* mode register 2 bit 4 */
     PALETTE_DIRTY = 0xFFFFFC4Bu,  /* byte: $FF, send the palette buffer */
 
     /* the animated tile */
@@ -238,28 +235,12 @@ void sor2_story_animate_tile(void) {
     if ((int16_t)left <= 0) sor2_w8(TILE_ON, 0u);
 }
 
-static void z80_bus_take(void) {
-    sor2_dev_write(Z80_BUS, 0x0100u, 2u);
-    while ((sor2_dev_read(Z80_BUS, 1u) & 1u) != 0u) {}
-}
-
-/* A DMA from work RAM to VSRAM or VRAM, with the Z80 bus taken: DMA on
- * in mode register 2, the length and source registers, the two command
- * words, mode register 2 back, the command again without DMA and the
- * first word by hand. */
+/* A DMA from work RAM to VSRAM or VRAM with the Z80 off the bus
+ * (sor2_dma_with_bus): the source's top register $977F, the two command
+ * words, the command again without DMA and the first word by hand. */
 static void scroll_dma(uint32_t lengths, uint32_t source, uint16_t cmd_hi, uint16_t cmd_lo,
                        uint32_t cmd, uint32_t first) {
-    z80_bus_take();
-    sor2_vdp_ctrl((uint16_t)(sor2_r16(MODE2_COPY) | DMA_ENABLE));
-    sor2_vdp_ctrl32(lengths);
-    sor2_vdp_ctrl32(source);
-    sor2_vdp_ctrl(0x977Fu);
-    sor2_vdp_ctrl(cmd_hi);
-    sor2_vdp_ctrl(cmd_lo);
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-    sor2_vdp_ctrl32(cmd);
-    sor2_vdp_data(sor2_r16(first));
-    sor2_dev_write(Z80_BUS, 0u, 2u);
+    sor2_dma_with_bus(lengths, source, 0x977Fu, cmd_hi, cmd_lo, cmd, sor2_r16(first));
 }
 
 /*

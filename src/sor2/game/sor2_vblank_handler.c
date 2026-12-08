@@ -49,9 +49,12 @@ static void z80_bus_release(void) { sor2_dev_write(Z80_BUSREQ, 0x0000u, 2u); }
  * registers `len` and source registers `src` (longs), the top source
  * register `src_hi`, the destination command as two words (`cmd_hi`,
  * `cmd_lo`), mode register 2 back, the command `cmd` again as a long and
- * the source's first word `first` written by hand. */
-static void dma_with_bus(uint32_t len, uint32_t src, uint16_t src_hi, uint16_t cmd_hi, uint16_t cmd_lo,
-                         uint32_t cmd, uint16_t first) {
+ * the source's first word `first` written by hand. The ROM repeats this
+ * code inline in each place; the palette and scroll DMAs ($00191C,
+ * $00093E, $023564), the stage's, the demo's and the duel's set-ups and
+ * the select screen call this one copy. */
+void sor2_dma_with_bus(uint32_t len, uint32_t src, uint16_t src_hi, uint16_t cmd_hi, uint16_t cmd_lo,
+                       uint32_t cmd, uint16_t first) {
     z80_bus_take();
     sor2_vdp_ctrl((uint16_t)(sor2_r16(MODE2_COPY) | DMA_ENABLE));
     sor2_vdp_ctrl32(len);
@@ -74,8 +77,8 @@ static void object_tiles(uint32_t obj, uint16_t cmd_lo, uint32_t cmd) {
     const uint32_t regs = sor2_r32(obj + TILE_REGS);
     const uint8_t *r = sor2_data(regs, 6u);
     const uint32_t src = ((uint32_t)r[5] << 16 | (uint32_t)r[3] << 8 | r[1]) * 2u;
-    dma_with_bus(sor2_r32(obj + TILE_LENGTH), sor2_be32(r), sor2_be16(r + 4), (uint16_t)(cmd >> 16), cmd_lo,
-                 cmd, sor2_be16(sor2_data(src, 2u)));
+    sor2_dma_with_bus(sor2_r32(obj + TILE_LENGTH), sor2_be32(r), sor2_be16(r + 4), (uint16_t)(cmd >> 16), cmd_lo,
+                      cmd, sor2_be16(sor2_data(src, 2u)));
     sor2_w8(obj + FLAGS, (uint8_t)(sor2_r8(obj + FLAGS) & ~0x20u));
 }
 
@@ -146,15 +149,15 @@ void sor2_vblank_interrupt(void) {
         object_tiles(PLAYER2, 0x0080u, 0x7A000000u);
         object_tiles(OBJECT3, 0x0082u, 0x6A000002u);
         if ((sor2_r8(VBLANK_FLAGS) & 0x01u) != 0u) {
-            dma_with_bus(0x94019340u, 0x96F69540u, 0x977Fu, 0x5400u, 0x0083u, 0x54000003u, sor2_r16(SPRITES));
+            sor2_dma_with_bus(0x94019340u, 0x96F69540u, 0x977Fu, 0x5400u, 0x0083u, 0x54000003u, sor2_r16(SPRITES));
             sor2_w8(VBLANK_FLAGS, (uint8_t)(sor2_r8(VBLANK_FLAGS) & ~0x01u));
             sor2_w32(SPRITES, 0u);
         }
         if ((sor2_r8(GFX_PENDING) & 0x01u) != 0u) {
             const uint32_t cmd = sor2_r32(GFX_COMMAND) | 0x0080u;
             const uint32_t len = sor2_r32(GFX_LENGTH); /* $94hh93ll */
-            dma_with_bus(len, 0x96D49580u, 0x977Fu, (uint16_t)(cmd >> 16), (uint16_t)cmd, cmd,
-                         sor2_r16(GFX_BUFFER));
+            sor2_dma_with_bus(len, 0x96D49580u, 0x977Fu, (uint16_t)(cmd >> 16), (uint16_t)cmd, cmd,
+                              sor2_r16(GFX_BUFFER));
             /* The lost tick (D-107): the DMA runs with mode register 2 as
              * MODE2_COPY sets it (DMA on), so its display bit is the one. */
             s_tick_lost = sor2_stage_dma_loses_tick((len >> 8 & 0xFF00u) | (len & 0x00FFu),

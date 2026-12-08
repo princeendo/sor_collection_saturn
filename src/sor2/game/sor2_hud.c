@@ -189,8 +189,9 @@ void sor2_draw_timer(void) {
 }
 
 /* The 68000's ABCD on one byte: dst + src + *x in BCD; *x becomes the
- * decimal carry (digits above 9 give what the 68000 gives). */
-static uint8_t bcd_add(uint8_t dst, uint8_t src, unsigned *x) {
+ * decimal carry (digits above 9 give what the 68000 gives). The stage
+ * frame's continue tally and the end-of-stage bonus use it too. */
+uint8_t sor2_bcd_add(uint8_t dst, uint8_t src, unsigned *x) {
     const unsigned lo = (unsigned)(dst & 0x0Fu) + (src & 0x0Fu) + *x;
     unsigned res = (unsigned)(dst & 0xF0u) + (src & 0xF0u) + lo;
     if (lo > 9u) res += 6u;
@@ -219,7 +220,7 @@ void sor2_add_score(uint32_t self, uint32_t points) {
     for (unsigned i = 3u; i-- > 0u;) {
         points--;
         const uint8_t src = *sor2_data(points, 1u);
-        sor2_w8(self + OBJ_SCORE + i, bcd_add(sor2_r8(self + OBJ_SCORE + i), src, &x));
+        sor2_w8(self + OBJ_SCORE + i, sor2_bcd_add(sor2_r8(self + OBJ_SCORE + i), src, &x));
     }
     bool extra = false;
     if (x != 0u) {

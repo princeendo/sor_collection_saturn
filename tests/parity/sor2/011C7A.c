@@ -12,6 +12,8 @@
  * Every sweep sets state 8. The sweeps: the fuse +$4C at 0 (it goes off)
  * not held, held (+$32 bit 0, the holder +$34 loses its bit 0) and with
  * +$32 bit 1 set (cleared first, so state $0A parts); the fuse at 5.
+ * The going off itself ($011D5C, sor2_item_fuse_go_off) is $011CF8's
+ * tail and its mutants are in 011CF8.c.
  *
  * @capture-at 011CF8
  * @from 20100
@@ -25,9 +27,7 @@
  * @mutant s/(void)sor2_move_by_speed(self);/(void)0;/
  * @mutant s/const uint32_t holder = sor2_r32(self + OBJ_LINKED);/const uint32_t holder = self + 0x80u;/
  * @mutant s/sor2_w8(self + OBJ_FLAGS_32, (uint8_t)(f32 \& ~0x01u));//
- * @mutant s/? STATE_PARTS_32 : STATE_PARTS;/? STATE_PARTS : STATE_PARTS_32;/
- * @mutant s/STATE_PARTS = 0x0Au,/STATE_PARTS = 0x08u,/
- * @mutant s/sor2_w8(self + OBJ_ANIM_END, 0u);/(void)0;/
+ * @mutant s/^    sor2_item_fuse_go_off(self);/    (void)0;/
  */
 #include "sor2_parity_entry.h"
 

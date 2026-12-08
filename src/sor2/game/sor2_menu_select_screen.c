@@ -27,12 +27,8 @@ enum {
     FLAG_SHOWN = 0x08u,
     GAME_MODE = 0xFFFFFC18u,     /* word: 0 one player, 1 two, 2 duel */
     CHOSE = 0xFFFFFC50u,         /* four bytes, one a character */
-    MODE2_COPY = 0xFFFFFDF6u,    /* word: VDP register 1 as last written */
-    MODE2_DISPLAY = 0x40u,       /* its low byte's display bit */
-    MODE2_DMA = 0x10u,           /* its low byte's DMA bit */
     VERSION = 0xA10001u,
     VERSION_EXPORT = 0x80u,
-    Z80_BUS = 0xA11100u,
     NAMES = 0x0073B2u,           /* eight letters a character; Sammy's 8 on */
     PICTURES = 0x0073DAu,        /* a character's picture map from + kind * 2 */
     STAT_GLYPHS_P1 = 0x007580u,
@@ -127,32 +123,14 @@ void sor2_select_draw(void) {
     }
 }
 
-/* The display off or on: bit 6 of $FFFDF7, then $FFFDF6 to the VDP. */
-static void display(bool on) {
-    const uint8_t low = sor2_r8(MODE2_COPY + 1u);
-    sor2_w8(MODE2_COPY + 1u, (uint8_t)(on ? low | MODE2_DISPLAY : low & ~MODE2_DISPLAY));
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-}
-
-/* A VDP DMA to VRAM with the Z80 off the bus ($006EA2, $006F0C, $006F6A):
- * mode 2 with DMA on, the length and source registers, the command's two
- * words, mode 2 back, the command as a long, and the source's first word
- * again by the CPU. */
+/* A VDP DMA to VRAM with the Z80 off the bus ($006EA2, $006F0C, $006F6A;
+ * sor2_dma_with_bus): the top source register `src_high`, the command's
+ * two words, the command `long_cmd` as a long, and the source's first
+ * word again by the CPU. */
 static void dma_to_vram(uint32_t len_regs, uint32_t src_regs, uint16_t src_high, uint32_t cmd, uint32_t long_cmd,
                         uint32_t src) {
-    sor2_dev_write(Z80_BUS, 0x0100u, 2u);
-    while ((sor2_dev_read(Z80_BUS, 1u) & 0x01u) != 0u) {
-    }
-    sor2_vdp_ctrl((uint16_t)(sor2_r16(MODE2_COPY) | MODE2_DMA));
-    sor2_vdp_ctrl32(len_regs);
-    sor2_vdp_ctrl32(src_regs);
-    sor2_vdp_ctrl(src_high);
-    sor2_vdp_ctrl((uint16_t)(cmd >> 16));
-    sor2_vdp_ctrl((uint16_t)cmd);
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-    sor2_vdp_ctrl32(long_cmd);
-    sor2_vdp_data(sor2_be16(sor2_data(src, 2u)));
-    sor2_dev_write(Z80_BUS, 0x0000u, 2u);
+    sor2_dma_with_bus(len_regs, src_regs, src_high, (uint16_t)(cmd >> 16), (uint16_t)cmd, long_cmd,
+                      sor2_be16(sor2_data(src, 2u)));
 }
 
 /* $006E14-$006E66: a select record's start. */
@@ -179,7 +157,7 @@ static void record_start(uint32_t rec, uint16_t player, uint16_t x, uint8_t flag
  * left out). */
 static void select_set_up(void) {
     sor2_wait_frames(0u);
-    display(false);
+    sor2_stage_display(false);
     sor2_w8(0xFFFFFC17u, 0xFFu);
     sor2_w8(0xFFFFFC3Fu, 0x00u);
     record_start(P1, 0x0001u, 0x0040u, 0x90u, 0x0180u);
@@ -213,7 +191,7 @@ static void select_set_up(void) {
     sor2_w16(P2 + REC_KIND, 0x0004u);
     sor2_select_draw();
     sor2_wait_frames(0u);
-    display(true);
+    sor2_stage_display(true);
     sor2_sound_request(SOUND_MUSIC);
 }
 
@@ -258,7 +236,7 @@ static void select_done(void) {
     sor2_select_draw();
     if (sor2_r16(GAME_MODE) == 2u) duel_options();
     sor2_wait_frames(0x3Bu);
-    display(false);
+    sor2_stage_display(false);
     sor2_wait_frames(0u);
     /* The faces at +$82 and the sixty-four words of each character's face
      * tiles to VRAM $FC00, $FC80 (interrupt masking left out). */

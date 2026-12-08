@@ -54,10 +54,8 @@ enum {
     FONT_BASE = 0xFFFFFC12u,   /* word */
     MODE2_COPY = 0xFFFFFDF6u,  /* word: VDP register 1 as last written */
     MODE2_DISPLAY = 0x40u,
-    MODE2_DMA = 0x10u,
     VERSION = 0xA10001u,
     VERSION_EXPORT = 0x80u,
-    Z80_BUS = 0xA11100u,
     CONTINUE_TEXT = 0x007958u,
     TALLY_STEP = 0x007954u,    /* three BCD bytes added per credit: 100 */
     TIMER_STEP = 0x0076EAu,    /* two BCD bytes subtracted a frame: 0001 */
@@ -69,27 +67,6 @@ enum {
     START_STAGE = 0xFFFFFD0Eu, /* word: the options' first stage */
     BLANK_TILE = 0x0780u,
 };
-
-/* The 68000's SBCD and ABCD on one byte: dst -/+ src -/+ *x in BCD; *x
- * becomes the decimal borrow or carry. sor2_bcd_sub is the demo's and
- * the duel's frames' too. */
-uint8_t sor2_bcd_sub(uint8_t dst, uint8_t src, unsigned *x) {
-    const int lo = (int)(dst & 0x0Fu) - (int)(src & 0x0Fu) - (int)*x;
-    int res = (int)(dst & 0xF0u) - (int)(src & 0xF0u) + lo;
-    if (lo < 0) res -= 6;
-    *x = res < 0 ? 1u : 0u;
-    if (*x != 0u) res -= 0x60;
-    return (uint8_t)(res & 0xFF);
-}
-
-static uint8_t bcd_add(uint8_t dst, uint8_t src, unsigned *x) {
-    const unsigned lo = (unsigned)(dst & 0x0Fu) + (src & 0x0Fu) + *x;
-    unsigned res = (unsigned)(dst & 0xF0u) + (src & 0xF0u) + lo;
-    if (lo > 9u) res += 6u;
-    *x = res > 0x99u ? 1u : 0u;
-    if (*x != 0u) res += 0x60u;
-    return (uint8_t)res;
-}
 
 /* The stage script's object at $FFFA40: X scroll limit +$0A, the right
  * edge +$0C, the mode +$0E, +$10 = $FFFF, +$02 and +$06; then +$1E as a
@@ -211,7 +188,7 @@ static void tally(uint16_t count) {
     for (uint32_t n = 0; n <= last; n++) {
         unsigned x = 0u;
         for (int i = 2; i >= 0; i--) {
-            sor2_w8(TALLY + (uint32_t)i, bcd_add(sor2_r8(TALLY + (uint32_t)i), step[i], &x));
+            sor2_w8(TALLY + (uint32_t)i, sor2_bcd_add(sor2_r8(TALLY + (uint32_t)i), step[i], &x));
         }
     }
 }
@@ -252,26 +229,14 @@ static void continue_frame(void) {
     sor2_sound_request(2u);
 }
 
-/* $007C48-$007DBE: a VDP DMA to VRAM with the Z80 off the bus: mode 2
- * with DMA on, the length and source registers, $9701, the command's
- * high word and `cmd_lo`, mode 2 back, the command as a long and the
- * source's first word (the cartridge word at `first`) by the CPU. The
- * demo's ($005EE2-$006058) and the duel's ($0106C4-$01083A) set-ups'
- * copies too. */
+/* $007C48-$007DBE: a VDP DMA to VRAM with the Z80 off the bus
+ * (sor2_dma_with_bus): the top source register $9701, the command's high
+ * word and `cmd_lo`, the command as a long and the source's first word
+ * (the cartridge word at `first`) by the CPU. The demo's
+ * ($005EE2-$006058) and the duel's ($0106C4-$01083A) set-ups' copies
+ * too. */
 void sor2_stage_dma_with_bus(uint32_t len_regs, uint32_t src_regs, uint16_t cmd_lo, uint32_t cmd, uint32_t first) {
-    sor2_dev_write(Z80_BUS, 0x0100u, 2u);
-    while ((sor2_dev_read(Z80_BUS, 1u) & 0x01u) != 0u) {
-    }
-    sor2_vdp_ctrl((uint16_t)(sor2_r16(MODE2_COPY) | MODE2_DMA));
-    sor2_vdp_ctrl32(len_regs);
-    sor2_vdp_ctrl32(src_regs);
-    sor2_vdp_ctrl(0x9701u);
-    sor2_vdp_ctrl((uint16_t)(cmd >> 16));
-    sor2_vdp_ctrl(cmd_lo);
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-    sor2_vdp_ctrl32(cmd);
-    sor2_vdp_data(sor2_be16(sor2_data(first, 2u)));
-    sor2_dev_write(Z80_BUS, 0x0000u, 2u);
+    sor2_dma_with_bus(len_regs, src_regs, 0x9701u, (uint16_t)(cmd >> 16), cmd_lo, cmd, sor2_be16(sor2_data(first, 2u)));
 }
 
 /* $007E9C's caller's part for one player: +$B0 from $00A572, no

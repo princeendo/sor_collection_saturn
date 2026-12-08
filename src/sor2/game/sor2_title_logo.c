@@ -20,9 +20,6 @@ enum {
     FC41 = 0xFFFFFC41u,
     PALETTE_DIRTY = 0xFFFFFC4Bu, /* byte: $FF, send the palette buffer */
     FC5E = 0xFFFFFC5Eu,
-    MODE2_COPY = 0xFFFFFDF6u,  /* word: the mode register 2 write ($81xx) */
-    MODE2_DISPLAY = 0x40u,     /* its low byte's display enable bit */
-    MODE2_DMA = 0x10u,         /* its low byte's DMA enable bit */
     PALETTE_BUFFER = 0xFFFFEC00u,
     CYCLE_COLOURS = 0x00584Cu, /* the cycle's colours, from CYCLE_POS on */
     CYCLE_DST = 0xFFFFEC04u,   /* 11 colours of palette line 0 */
@@ -36,7 +33,6 @@ enum {
     LOCKOUT_TEXT4 = 0x005A20u,
     LOCKOUT_PALETTE = 0x00A5E0u,
     IO_VERSION = 0xA10001u,    /* bit 7: overseas; bit 6: PAL */
-    Z80_BUS = 0xA11100u,
     MODE_AFTER_LOGO = 0x0024u,
 };
 
@@ -63,15 +59,9 @@ void sor2_logo_cycle(void) {
     for (uint32_t i = 0; i < 11u; i++) sor2_w16(CYCLE_DST + 2u * i, sor2_be16(colours + 2u * i));
 }
 
-/* The display off: bit 6 of $FFFDF7 cleared and $FFFDF6 written to the VDP. */
-static void display_off(void) {
-    sor2_w8(MODE2_COPY + 1u, (uint8_t)(sor2_r8(MODE2_COPY + 1u) & ~MODE2_DISPLAY));
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-}
-
 /* The logo screen's set-up, after its first frame wait. */
 static void logo_setup(void) {
-    display_off();
+    sor2_stage_display(false);
     sor2_w8(FC17, 0u);
     sor2_clear_screen();
     const uint8_t *regs = sor2_data(LOGO_REGISTERS, 18u);
@@ -81,19 +71,8 @@ static void logo_setup(void) {
     sor2_load_palette(LOGO_PALETTE);
     /* The logo's tiles: a DMA of $0310 words from $03A4A8 to VRAM $0020,
      * with the Z80 off the bus, then the first word again by the CPU. */
-    sor2_dev_write(Z80_BUS, 0x0100u, 2u);
-    while ((sor2_dev_read(Z80_BUS, 1u) & 0x01u) != 0u) {
-    }
-    sor2_vdp_ctrl((uint16_t)(sor2_r16(MODE2_COPY) | MODE2_DMA));
-    sor2_vdp_ctrl32(0x94039310u);
-    sor2_vdp_ctrl32(0x96D29554u);
-    sor2_vdp_ctrl(0x9701u);
-    sor2_vdp_ctrl(0x4020u);
-    sor2_vdp_ctrl(0x0080u);
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-    sor2_vdp_ctrl32(0x40200000u);
-    sor2_vdp_data(sor2_be16(sor2_data(LOGO_TILES, 2u)));
-    sor2_dev_write(Z80_BUS, 0x0000u, 2u);
+    sor2_dma_with_bus(0x94039310u, 0x96D29554u, 0x9701u, 0x4020u, 0x0080u, 0x40200000u,
+                      sor2_be16(sor2_data(LOGO_TILES, 2u)));
     (void)sor2_draw_tile_map(LOGO_MAP, 0x461C0003u, 0x0Bu, 0x03u);
     sor2_vdp_ctrl32(0x46300003u);
     sor2_dev_write(0xC00000u, 0x00300031u, 4u);
@@ -102,8 +81,7 @@ static void logo_setup(void) {
     sor2_w8(CYCLE_WAIT, 0x0Au);
     sor2_sound_request(0x0000u);
     sor2_wait_frames(0u);
-    sor2_w8(MODE2_COPY + 1u, (uint8_t)(sor2_r8(MODE2_COPY + 1u) | MODE2_DISPLAY));
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
+    sor2_stage_display(true);
 }
 
 /* The logo's end, after the display is off and a frame has passed: the
@@ -136,7 +114,7 @@ static void logo_frame_end(void) {
         sor2_w16(TIMER, timer);
         if (timer != 0u) return;
     }
-    display_off();
+    sor2_stage_display(false);
     sor2_wait_frames(0u);
     logo_end();
 }

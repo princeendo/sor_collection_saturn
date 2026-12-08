@@ -30,7 +30,7 @@
  * @mutant s/OBJ_SPEED_Z) >> 1));/OBJ_SPEED_Z) >> 2));/
  * @mutant s/sor2_w32(self + OBJ_SPEED_Z, 0u - sor2_r32(self + OBJ_SPEED_Z));//
  * @mutant s/(void)sor2_move_in_area(self);/(void)0;/
- * @mutant s/STATE_PARTS_32 = 0x08u,/STATE_PARTS_32 = 0x0Au,/
+ * @mutant s/        sor2_item_fuse_go_off(self);/        (void)0;/
  */
 #include "sor2_parity_entry.h"
 

@@ -14,8 +14,8 @@
  * @mutant s/(void)sor2_dev_read(IO_VERSION, 1u);//
  * @mutant s/0xC000u, 0x0080u, 0xC0000000u/0xC000u, 0x0081u, 0xC0000000u/
  * @mutant s/0x94009340u/0x94009320u/
- * @mutant s/| DMA_ENABLE/| 0x0020u/
- * @mutant s/    sor2_vdp_data(sor2_r16(first));//
+ * @mutant s/0x977Fu, cmd_hi/0x977Eu, cmd_hi/
+ * @mutant s/cmd, sor2_r16(first));/cmd, sor2_r16(first + 2u));/
  */
 #include "sor2_parity_entry.h"
 

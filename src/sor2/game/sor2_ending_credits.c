@@ -17,8 +17,6 @@ enum {
     PADS_HELD1 = 0xFFFFFC09u,  /* byte: player 1's pressed buttons */
     PADS_HELD2 = 0xFFFFFC0Bu,  /* byte: player 2's */
     HUD_BASE = 0xFFFFFC12u,    /* word: the text's tile base */
-    MODE2_COPY = 0xFFFFFDF6u,  /* word: the mode register 2 write ($81xx) */
-    MODE2_DISPLAY = 0x40u,     /* in its low byte: the display on */
     PIC_TILES = 0xFFFF9142u,
     PIC_MAP = 0xFFFF9146u,
     PIC_PALETTE = 0xFFFF914Au, /* long: the picture's colours */
@@ -33,12 +31,6 @@ enum {
     MODE_STAGE_END = 0x0028u,
     SOUND_ENDING = 0x011Bu,
 };
-
-/* The display off: bit 6 of $FFFDF7 cleared, $FFFDF6 to the VDP. */
-static void display_off(void) {
-    sor2_w8(MODE2_COPY + 1u, (uint8_t)(sor2_r8(MODE2_COPY + 1u) & (uint8_t)~MODE2_DISPLAY));
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-}
 
 /*
  * @routine $02466E
@@ -138,7 +130,7 @@ void sor2_ending_next_page(void) {
     const uint16_t page = sor2_r16(PAGE);
     sor2_w16(PAGE, (uint16_t)(page + 1u));
     credits_page(page);
-    display_off();
+    sor2_stage_display(false);
     uint16_t n = 0x13u;
     uint32_t at = TEXT_LIST;
     bool big = false;
@@ -199,7 +191,7 @@ static void choose_picture(uint16_t picture) {
  * variables, 16 words of $FFFF to VRAM $3500, the font again, two
  * palettes and the ending's music. */
 static void ending_start(void) {
-    display_off();
+    sor2_stage_display(false);
     sor2_vdp_init_regs();
     sor2_clear_screen();
     sor2_load_font();
@@ -262,7 +254,7 @@ void sor2_ending_frame(void) {
     switch (state) {
     case 0u:
         if (sor2_r16(TIME) != 0u) return;
-        display_off();
+        sor2_stage_display(false);
         sor2_clear_plane_b();
         sor2_clear_plane_a();
         choose_picture(sor2_r16(PICTURE));

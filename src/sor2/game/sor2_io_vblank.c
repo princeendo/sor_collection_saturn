@@ -8,10 +8,7 @@
 #include "sor2_game.h"
 
 enum {
-    Z80_BUSREQ = 0xA11100u,   /* word $100: request the bus, 0: release; bit 0 read: not granted yet */
     IO_VERSION = 0xA10001u,   /* bit 6: a PAL console */
-    MODE2_COPY = 0xFFFFFDF6u, /* word: VDP mode register 2 ($81xx) as last set */
-    DMA_ENABLE = 0x0010u,     /* mode register 2 bit 4: DMA on */
     PALETTE = 0xFFFFEC00u,    /* 64 colours */
     PALETTE_DIRTY = 0xFFFFFC4Bu, /* byte: nonzero, upload the palette; the VBlank handler
                                   * sets it at $0004A6 and skips its work while it is set */
@@ -38,34 +35,13 @@ enum {
 
 static int32_t sext16(uint16_t v) { return (int16_t)v; }
 
-/* MOVE.W #$100,$A11100 and the BTST #0 loop on its byte until granted. */
-static void z80_bus_take(void) {
-    sor2_dev_write(Z80_BUSREQ, 0x0100u, 2u);
-    while ((sor2_dev_read(Z80_BUSREQ, 1u) & 0x01u) != 0u) {
-    }
-}
-
-static void z80_bus_release(void) { sor2_dev_write(Z80_BUSREQ, 0x0000u, 2u); }
-
-/* One DMA from work RAM with the Z80 off the bus: DMA on in mode register
- * 2, the length and source registers (`len`, `src`: two register writes
- * each, as longs), the source's top register $977F, the destination
- * command as two words (`cmd_hi`, `cmd_lo`), mode register 2 back, then
- * the command again without the DMA bit (`cmd`) and the first word at
- * `first` written by hand. */
+/* One DMA from work RAM with the Z80 off the bus (sor2_dma_with_bus): the
+ * source's top register $977F, the destination command as two words
+ * (`cmd_hi`, `cmd_lo`), then again without the DMA bit (`cmd`), and the
+ * first word at `first` written by hand. */
 static void dma_with_bus(uint32_t len, uint32_t src, uint16_t cmd_hi, uint16_t cmd_lo, uint32_t cmd,
                          uint32_t first) {
-    z80_bus_take();
-    sor2_vdp_ctrl((uint16_t)(sor2_r16(MODE2_COPY) | DMA_ENABLE));
-    sor2_vdp_ctrl32(len);
-    sor2_vdp_ctrl32(src);
-    sor2_vdp_ctrl(0x977Fu);
-    sor2_vdp_ctrl(cmd_hi);
-    sor2_vdp_ctrl(cmd_lo);
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-    sor2_vdp_ctrl32(cmd);
-    sor2_vdp_data(sor2_r16(first));
-    z80_bus_release();
+    sor2_dma_with_bus(len, src, 0x977Fu, cmd_hi, cmd_lo, cmd, sor2_r16(first));
 }
 
 /*

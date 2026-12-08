@@ -10,7 +10,6 @@ SOR2_COLD_CODE
 
 enum {
     OBJ_STATE = 0x00u,     /* word */
-    OBJ_ANIM_END = 0x1Eu,  /* byte */
     OBJ_SPEED_X = 0x2Au,   /* long */
     OBJ_SPEED_Z = 0x2Eu,   /* long */
     OBJ_FLAGS_32 = 0x32u,  /* byte: bit 0 linked to +$34, bit 1, bit 7 */
@@ -23,21 +22,7 @@ enum {
     FUSE_RANGE = 0x00C8u,
     FUSE_BASE = 0x003Cu,
     STATE_COUNT = 0x0008u,
-    STATE_PARTS = 0x0Au,
-    STATE_PARTS_32 = 0x08u,
-    PARTS_D3 = 3u,
 };
-
-/* $011D5C (the tail of $011CF8 that $011C7A and $011CA6 jump into): it
- * leaves play and goes off at its shadow ($018C54 with D0 0: state 8
- * with +$32 bit 1 set, else $0A; +$D2 3); state, +$49 and +$1E cleared. */
-static void fuse_go_off(uint32_t self) {
-    const uint16_t state = (sor2_r8(self + OBJ_FLAGS_32) & 0x02u) != 0u ? STATE_PARTS_32 : STATE_PARTS;
-    sor2_spawn_parts(self, 0u, 0u, state, PARTS_D3);
-    sor2_w16(self + OBJ_STATE, 0u);
-    sor2_w8(self + OBJ_FLAGS_49, 0u);
-    sor2_w8(self + OBJ_ANIM_END, 0u);
-}
 
 /*
  * @routine $011C7A
@@ -62,7 +47,7 @@ void sor2_kind46_fuse_count_state(uint32_t self) {
         const uint32_t holder = sor2_r32(self + OBJ_LINKED);
         sor2_w8(holder + OBJ_FLAGS_32, (uint8_t)(sor2_r8(holder + OBJ_FLAGS_32) & ~0x01u));
     }
-    fuse_go_off(self);
+    sor2_item_fuse_go_off(self);
 }
 
 /*
@@ -93,7 +78,7 @@ void sor2_kind46_fuse_fall_state(uint32_t self) {
     const uint16_t timer = (uint16_t)(sor2_r16(self + OBJ_TIMER_4C) - 1u);
     sor2_w16(self + OBJ_TIMER_4C, timer);
     if ((timer & 0x8000u) != 0u) {
-        fuse_go_off(self);
+        sor2_item_fuse_go_off(self);
         return;
     }
     sor2_w32(self + OBJ_MOVE_X, sor2_r32(self + OBJ_MOVE_X) + sor2_r32(self + OBJ_SPEED_X));

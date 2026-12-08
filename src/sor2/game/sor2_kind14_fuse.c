@@ -108,6 +108,18 @@ void sor2_kind14_fuse_state(uint32_t self, uint8_t d3) {
     if (sor2_move_in_area(self).clamped != 0u) fuse_go_off(self);
 }
 
+/* $011D5C, the tail of $011CF8 that kind $46's states ($011C7A, $011CA6)
+ * jump into: the item leaves play and goes off at its shadow ($018C54
+ * with D0 0: state 8 with bit 1 of +$32 set, else $0A; +$D2 3); its
+ * state, +$49 and +$1E cleared. */
+void sor2_item_fuse_go_off(uint32_t self) {
+    const uint16_t state = (sor2_r8(self + OBJ_FLAGS_32) & 0x02u) != 0u ? STATE_PARTS_32 : STATE_PARTS;
+    sor2_spawn_parts(self, 0u, 0u, state, PARTS_D3);
+    sor2_w16(self + OBJ_STATE, 0u);
+    sor2_w8(self + OBJ_FLAGS_49, 0u);
+    sor2_w8(self + OBJ_ANIM_END, 0u);
+}
+
 /*
  * @routine $011CF8
  *
@@ -123,11 +135,7 @@ void sor2_item_bounce_fuse(uint32_t self) {
     const uint16_t timer = (uint16_t)(sor2_r16(self + OBJ_TIMER_4C) - 1u);
     sor2_w16(self + OBJ_TIMER_4C, timer);
     if ((timer & 0x8000u) != 0u) {
-        const uint16_t state = (sor2_r8(self + OBJ_FLAGS_32) & 0x02u) != 0u ? STATE_PARTS_32 : STATE_PARTS;
-        sor2_spawn_parts(self, 0u, 0u, state, PARTS_D3);
-        sor2_w16(self + OBJ_STATE, 0u);
-        sor2_w8(self + OBJ_FLAGS_49, 0u);
-        sor2_w8(self + OBJ_ANIM_END, 0u);
+        sor2_item_fuse_go_off(self);
         return;
     }
     sor2_w32(self + OBJ_MOVE_X, sor2_r32(self + OBJ_MOVE_X) + sor2_r32(self + OBJ_SPEED_X));

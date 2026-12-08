@@ -24,8 +24,6 @@ enum {
     P1_PRESSED = 0xFFFFFC09u,  /* byte: bit 7 start, 5 C (with bit 7, $A0), 1 down, 0 up */
     P2_PRESSED = 0xFFFFFC0Bu,
     CURSOR = 0xFFFFFA00u,      /* the cursor object */
-    MODE2_COPY = 0xFFFFFDF6u,  /* word: VDP register 1 as last written */
-    MODE2_DISPLAY = 0x40u,
     VERSION = 0xA10001u,
     VERSION_EXPORT = 0x80u,
     TEXT_1P = 0x00744Eu,       /* positioned strings */
@@ -38,13 +36,6 @@ enum {
     SOUND_PICK = 0x0438u,
     SOUND_DONE = 0x0001u,
 };
-
-/* The display off or on: bit 6 of $FFFDF7, then $FFFDF6 to the VDP. */
-static void display(bool on) {
-    const uint8_t low = sor2_r8(MODE2_COPY + 1u);
-    sor2_w8(MODE2_COPY + 1u, (uint8_t)(on ? low | MODE2_DISPLAY : low & ~MODE2_DISPLAY));
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-}
 
 /* $00683E, $00692E: the cursor object at $FFFA00, at Y $58 + `line` * $10. */
 static void cursor(uint16_t line) {
@@ -65,7 +56,7 @@ static void cursor(uint16_t line) {
  * frame, the display on and the sound 1 (which the original jumps to). */
 static void menu_set_up(void) {
     sor2_wait_frames(0u);
-    display(false);
+    sor2_stage_display(false);
     sor2_w8(0xFFFFFC17u, 0xFFu);
     sor2_w8(0xFFFFFC3Fu, 0u);
     sor2_w16(CHOICE, 0u);
@@ -76,7 +67,7 @@ static void menu_set_up(void) {
     sor2_fade_palette(COLOURS, 0u, 0u, 0x1Fu);
     cursor(0u);
     sor2_wait_frames(0u);
-    display(true);
+    sor2_stage_display(true);
     sor2_sound_request(SOUND_DONE);
 }
 

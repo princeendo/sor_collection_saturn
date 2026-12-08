@@ -27,8 +27,6 @@ enum {
     SCORES = 0xFFFFFD30u,      /* 10 rows of 16 bytes */
     ROW_SIZE = 0x10u,
     ROWS = 10u,
-    MODE2_COPY = 0xFFFFFDF6u,  /* word: VDP register 1 as last written */
-    MODE2_DISPLAY = 0x40u,
     VERSION = 0xA10001u,
     VERSION_EXPORT = 0x80u,
     TEXT_TITLE = 0x006578u,    /* positioned strings */
@@ -44,13 +42,6 @@ enum {
     SOUND_DONE = 0x0001u,
     SOUND_SCREEN = 0x010Bu,
 };
-
-/* The display off or on: bit 6 of $FFFDF7, then $FFFDF6 to the VDP. */
-static void display(bool on) {
-    const uint8_t low = sor2_r8(MODE2_COPY + 1u);
-    sor2_w8(MODE2_COPY + 1u, (uint8_t)(on ? low | MODE2_DISPLAY : low & ~MODE2_DISPLAY));
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-}
 
 /* One character (a byte, high byte clear) plus the tile base. */
 static void put_char(uint8_t c) {
@@ -145,7 +136,7 @@ static void best_table(void) {
  * cleared, the levels shown, the table, a frame, the display on, the sound
  * $10B and the colours faded in ($001824, which the original jumps to). */
 static void best_set_up(void) {
-    display(false);
+    sor2_stage_display(false);
     sor2_wait_frames(0u);
     sor2_sound_request(SOUND_DONE);
     sor2_w8(0xFFFFFC17u, 0u);
@@ -158,7 +149,7 @@ static void best_set_up(void) {
     sor2_w8(SHOW_KOS, 0u);
     best_table();
     sor2_wait_frames(0u);
-    display(true);
+    sor2_stage_display(true);
     sor2_sound_request(SOUND_SCREEN);
     sor2_fade_in(COLOURS, 0u, 0x3Fu, 4u);
 }
