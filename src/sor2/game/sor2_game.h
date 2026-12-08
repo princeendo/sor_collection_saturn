@@ -1582,5 +1582,11 @@ void sor2_forward_special_skate(uint32_t self, uint8_t d3, uint16_t buttons);
 void sor2_area_setup_00a2a0(uint8_t d3, uint32_t palette);
 /* $00A2CC: the duel's area set-up for stage option 4; `a1`: $00910C's A1, the end of the third stream's unpacked data. */
 void sor2_area_setup_00a2cc(uint8_t d3, uint32_t palette, uint32_t a1);
+/* $00A3FA: the duel's area $0C set-up ($FFE7B0 cleared, sound $011A, display on, the tail). */
+void sor2_area_setup_00a3fa(uint8_t d3, uint32_t palette);
+/* $00A43A: the duel's area $0E set-up (sound $010A, display on, scroll set, the tail from $00A492). */
+void sor2_area_setup_00a43a(uint8_t d3, uint32_t palette);
+/* $00A3A6: the duel's area $0A set-up ($FF9800 filled with `d2`, $00910C's D2; sound $010D, the tail). */
+void sor2_area_setup_00a3a6(uint8_t d3, uint32_t palette, uint32_t d2);
 
 #endif

@@ -406,6 +406,8 @@ void sor2_area_setup(uint8_t d3) {
     case 0x00A2A0u: sor2_area_setup_00a2a0(d3, palette); break;
     case 0x00A2CCu: sor2_area_setup_00a2cc(d3, palette, ram.dst); break;
     case 0x00A322u: sor2_area_setup_00a322(d3, palette); break;
+    case 0x00A3FAu: sor2_area_setup_00a3fa(d3, palette); break;
+    case 0x00A43Au: sor2_area_setup_00a43a(d3, palette); break;
     default:
         sor2_outside_slice(handler);
         break;
