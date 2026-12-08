@@ -1552,7 +1552,6 @@ void sor2_duel_wall_push(uint32_t obj);
 /* $0102A2: the duel's round won by player 2 (the letters, the round's end). */
 void sor2_duel_p2_wins_round(sor2_left_t r);
 
-#endif
 void sor2_kind2c_lurk_state(uint32_t self);    /* $01E576 (@inside, kind $2C state $24) */
 void sor2_kind2c_drop_in_state(uint32_t self); /* $01E59C (@inside, kind $2C state $26) */
 /* $01E21C, $01E20C: place a chain slot (or the next one, returned) above an object in depth. */
@@ -1570,3 +1569,5 @@ void sor2_kind32_held_behind_state(uint32_t self);
 void sor2_kind32_hop_back_state(uint32_t self);
 /* $02034E: enemy kind $32, state $2C: the held player lifted over its head. */
 void sor2_kind32_lifted_state(uint32_t self);
+
+#endif
