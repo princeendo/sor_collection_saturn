@@ -1524,6 +1524,7 @@ void sor2_area_end_walk_out(uint8_t d3);
 /* $003616: Stage 6's sliding line scroll; writes `in`'s D2.W. */
 sor2_left_t sor2_bg_scroll_slide_lines_draw(sor2_left_t in);  /* $003616: reads D2.W */
 
-#endif
 /* $00A322: the duel's stage 4 area set-up (sound $0102, display on, the tail). */
 void sor2_area_setup_00a322(uint8_t d3, uint32_t palette);
+
+#endif
