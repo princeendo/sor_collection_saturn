@@ -1,5 +1,22 @@
 # Research Log
 
+## 2026-12-07 — M2.2c-branches wave 5
+
+W5-A verified the 28 area set-up drafts line by line against the 68000
+code (no difference found) and committed 26 with specs (`@through-waits`
+and `@through-dma` wherever the set-up reaches the shared tail); `$009ED4`
+and `$009F26` stay on `m22c-w5a-wip` (reference unsupported, cause
+unknown). W5-B lifted `$006B3A` (the duel's stage and jump options; the
+duel enters mode `$20`), the attract intro's steps `$02345A`, `$02349E`,
+`$022FB2` (`022F34`'s spec now runs through the waits as an export
+console), and the story text's `$023BA2`, `$023C46`, `$023D50` (`$02456A`
+`@inside`). Re-check on `main` (host parity): 31 specs pass, 1,823 plain
+replays, 133 mutants rejected, none left. Mutants dropped with reasons:
+`$009AEE`'s loop bound (the replay leaves `$FFEBAC`–`$FFEBAF` equal either
+way) and `$00A220`'s sound number (no replay sees it; `$00A252`'s spec
+rejects the same change). Cost: weekly usage stayed at 86% (W5-A 31
+minutes, W5-B 38).
+
 ## 2026-12-07 — Parity: through-waits cap and `@through-dma`
 
 The area set-up drafts `$009C28` and `$009AEE` were "reference unsupported"
