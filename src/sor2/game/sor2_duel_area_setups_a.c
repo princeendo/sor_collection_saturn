@@ -58,3 +58,29 @@ void sor2_area_setup_00a2cc(uint8_t d3, uint32_t palette, uint32_t a1) {
     sor2_w16(0xFFFFFC68u, 0u);
     sor2_area_start_tail(d3, palette);
 }
+
+/*
+ * @routine $00A34C
+ *
+ * Duel stage option 8: the line scroll table $FFE7B0 cleared (256
+ * longs), $FFFC72 cleared, $FFFC74 = $FFFF and $FFFC72 cleared again,
+ * the scroll lock $FFFC40 cleared and $FFFC41 set ($FF), 512 longs at
+ * $FF9800 filled with `d2`, $00910C's D2 (its low word $FFFF, as area 8
+ * draws both planes; its upper word what reached $00910C or its frame
+ * waits' linked placement left: sor2_area_setup), the sound $0106 (D1 =
+ * 0), the display on ($00A268), $FFFC68 = $0200 (after the MOVEM
+ * restore) and the tail $00A482.
+ */
+void sor2_area_setup_00a34c(uint8_t d3, uint32_t palette, uint32_t d2) {
+    for (uint32_t i = 0; i < 0x100u; i++) sor2_w32(HSCROLL_TABLE + 4u * i, 0u);
+    sor2_w16(0xFFFFFC72u, 0u);
+    sor2_w16(0xFFFFFC74u, 0xFFFFu);
+    sor2_w16(0xFFFFFC72u, 0u);
+    sor2_w8(0xFFFFFC40u, 0u);
+    sor2_w8(0xFFFFFC41u, 0xFFu);
+    for (uint32_t i = 0; i < 0x200u; i++) sor2_w32(PLANE_BUFFER + 4u * i, d2);
+    sor2_sound_request(0x0106u);
+    sor2_vdp_display_on();
+    sor2_w16(0xFFFFFC68u, 0x0200u);
+    sor2_area_start_tail(d3, palette);
+}

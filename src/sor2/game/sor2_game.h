@@ -1637,5 +1637,7 @@ void sor2_area_setup_009bd4(uint8_t d3, uint32_t palette, uint32_t d2);
 void sor2_area_setup_009dac(uint8_t d3, uint32_t palette, uint32_t d2);
 /* $009F2A: stage 4 area $0C's set-up ($FF9800 filled with `d2`, $00910C's D2; tiles $1188D0, sound $0114, the tail). */
 void sor2_area_setup_009f2a(uint8_t d3, uint32_t palette, uint32_t d2);
+/* $00A34C: the duel's area set-up for stage option 8; `d2`: $00910C's D2, the long it fills $FF9800 with. */
+void sor2_area_setup_00a34c(uint8_t d3, uint32_t palette, uint32_t d2);
 
 #endif

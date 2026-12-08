@@ -1,0 +1,69 @@
+# M2.2c-coverage hand route: duel.txt with the duel's stage option
+# $FFFD12 = 8 (the area set-up $00A34C): Right four times on the duel's
+# stage option, then as duel.txt (the second S/S comes 20 ticks later
+# and 20 idle ticks after it are dropped, so the fight starts on the
+# same tick).
+# Lag-free, no life hold.
+300:- 300:- 300:- 12:S 200:- 12:S 140:- 6:D 10:- 6:D 38:- 12:S 300:-
+12:S/S 60:- 6:R 14:- 6:R 14:- 6:R 14:- 6:R 14:- 12:S/S 100:- 12:C 120:- 12:A 120:-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+10:R/L 6:RB/LB 6:R/L 6:B/B 12:-/-
+600:-
