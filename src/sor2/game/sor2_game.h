@@ -1508,6 +1508,7 @@ void sor2_area_setup_00a220(uint8_t d3, uint32_t palette);
 void sor2_area_setup_00a252(void);
 void sor2_area_setup_00a266(void);
 void sor2_area_setup_00a278(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009cbe(uint8_t d3, uint32_t palette, uint32_t a1);
 
 /* $00841A: an area's end where the camera glides on, then the walk off. */
 void sor2_area_end_glide(uint8_t d3);

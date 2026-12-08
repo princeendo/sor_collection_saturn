@@ -135,6 +135,28 @@ void sor2_area_setup_009f26(uint8_t d3, uint32_t palette) {
 }
 
 /*
+ * @routine $009CBE
+ *
+ * The sound $0116; $FFE7B0-$FFEBAF cleared; 20 longs cleared from `a1`,
+ * $00910C's A1 (the original loads A0 = $FFEBB0 but stores through
+ * (A1)+); $FFFC72, $FFFC66 and the long $FFFC74 cleared; the locks $FF
+ * and $FF; the tiles $100000; the tail. Its areas (the record's third
+ * stream, $00970E, is never 0 for them) leave A1 past that stream's
+ * output at $FF0000 ($0030C0's end), which sor2_area_setup passes.
+ */
+void sor2_area_setup_009cbe(uint8_t d3, uint32_t palette, uint32_t a1) {
+    sor2_sound_request(0x0116u);
+    clear_e7b0();
+    for (uint32_t i = 0; i < 20u; i++) sor2_w32(a1 + 4u * i, 0u);
+    sor2_w16(LIMIT, 0u);
+    sor2_w16(0xFFFFFC66u, 0u);
+    sor2_w32(LIMIT_NEXT, 0u);
+    locks(0xFFu, 0xFFu);
+    handler_tiles(0x100000u);
+    sor2_area_start_tail(d3, palette);
+}
+
+/*
  * @routine $009E68
  *
  * The tiles $106AE0, the locks cleared, the sound $010F, the tail.

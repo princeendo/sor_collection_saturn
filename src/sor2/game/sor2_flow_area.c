@@ -317,7 +317,8 @@ void sor2_area_setup(uint8_t d3) {
     if (src != 0u) sor2_area_load_tiles(src, 0x63000000u, 0x94069380u);
     sor2_area_wait_dma();
     src = sor2_be32(sor2_data(area_record(TILES_RAM), 4u));
-    if (src != 0u) (void)sor2_decompress(src, 0xFFFF0000u);
+    sor2_lz_t ram = {0u, 0u}; /* A1 after it, which $009CBE reads */
+    if (src != 0u) ram = sor2_decompress(src, 0xFFFF0000u);
 
     const uint32_t rec = area_record(AREA_RECORDS);
     const uint8_t *r = sor2_data(rec, 4u);
@@ -380,6 +381,7 @@ void sor2_area_setup(uint8_t d3) {
     case 0x009BCCu: sor2_area_setup_009bcc(); break;
     case 0x009C28u: sor2_area_setup_009c28(d3, palette); break;
     case 0x009C9Cu: sor2_area_setup_009c9c(d3, palette); break;
+    case 0x009CBEu: sor2_area_setup_009cbe(d3, palette, ram.dst); break;
     case 0x009D5Au: sor2_area_setup_009d5a(d3, palette); break;
     case 0x009D88u: sor2_area_setup_009d88(d3, palette); break;
     case 0x009DF4u: sor2_area_setup_009df4(d3, palette); break;
