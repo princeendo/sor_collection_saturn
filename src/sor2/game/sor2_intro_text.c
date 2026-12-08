@@ -138,7 +138,187 @@ enum {
     FIRST_ROW_JAPANESE = 0x15u,
     TEXT_WAIT = 0x3Cu,            /* frames before the later lines */
     TEXT_END_LINE = 4u,           /* step 2 types lines 1-3 */
+    STEP3_END_LINE = 6u,          /* step 3 types lines 4 and 5 */
+    TEXT_DONE = 0xFFFF9045u,      /* byte: bit 0 set while step 3 waits */
+    FADE_OUT_LEVEL = 0xFFFF9108u, /* word */
+    LINES_FADE_FRAMES = 0x0Bu,       /* a page's lines faded out: frames */
+    LINES_FADE_LEVEL = 7u,
+    STEP2_FADE_FRAME = 0x0396u,   /* step 2's page: the colours flash */
+    STEP2_REDRAW_FRAME = 0x0397u, /* its lines rewritten whole */
+    STEP2_END_FRAME = 0x03A2u,    /* the next step */
+    STEP3_FADE_FRAME = 0x024Cu,
+    STEP3_REDRAW_FRAME = 0x024Du,
+    STEP3_END_FRAME = 0x0258u,
+    PALETTE_LINE2 = 0xFFFFEC42u,  /* the palette buffer's line 2, colour 1 */
+    JAPANESE_COLOURS = 0x02458Cu, /* a $001808 palette record */
 };
+
+/*
+ * @inside $02456A
+ *
+ * A page's colours flash: on an export console the story's colours into
+ * palette line 2 ($023A48 with $FFEC42), else the palette record at
+ * $02458C ($001808). Steps 2 and 3 ($023BC0, $023CB2) jump here.
+ */
+static void text_page_colours(void) {
+    if (export_console()) {
+        sor2_story_copy_colours(PALETTE_LINE2);
+    } else {
+        sor2_load_palette(JAPANESE_COLOURS);
+    }
+}
+
+/* $023BC6, $023CD0: a page's lines rewritten whole with the $C000 tiles:
+ * $FF9010 goes back `back` lines and each line up to `end` is written
+ * ($0240B8) on text row (line - `first`) * 3 + 4; then the story's
+ * colours fade out over 11 frames ($FF911A, $FF911E, $FF9106, $FF9108). */
+static void text_page_redraw(uint16_t back, uint16_t first, uint16_t end) {
+    sor2_w16(TEXT_LINE_NO, (uint16_t)(sor2_r16(TEXT_LINE_NO) - back));
+    sor2_w16(TEXT_TILES, TILES_NEW);
+    do {
+        const uint16_t line = sor2_r16(TEXT_LINE_NO);
+        sor2_story_put_line((uint16_t)((uint16_t)(line - first) * 3u + 4u), line);
+        sor2_w16(TEXT_LINE_NO, (uint16_t)(sor2_r16(TEXT_LINE_NO) + 1u));
+    } while (sor2_r16(TEXT_LINE_NO) != end);
+    sor2_w32(STORY_SRC, STORY_COLOURS);
+    sor2_w16(STORY_COUNT, STORY_COLOUR_COUNT);
+    sor2_w16(FADE_OUT_FRAMES, LINES_FADE_FRAMES);
+    sor2_w16(FADE_OUT_LEVEL, LINES_FADE_LEVEL);
+}
+
+/* $023C1C, $023D26: the next step, its counts cleared; plane A and the
+ * text's map cleared ($0016E0, $02449A; interrupt masking left out), or,
+ * when the step wraps to 0, the story's palette ($02453E). */
+static void text_next_step(void) {
+    sor2_w16(TEXT_CHAR, 0u);
+    sor2_w16(TEXT_FRAMES, 0u);
+    const uint16_t step = (uint16_t)(sor2_r16(TEXT_STEP) + 1u);
+    sor2_w16(TEXT_STEP, step);
+    if (step == 0u) {
+        sor2_story_palette();
+        return;
+    }
+    sor2_clear_plane_a();
+    sor2_story_text_clear();
+}
+
+/* $023BA2: step 2 once its lines are typed: at frame $396 the colours
+ * flash, at $397 the lines rewritten, from $3A2 the next step. */
+static void text_step2_page(void) {
+    const uint16_t frames = sor2_r16(TEXT_FRAMES);
+    if ((int16_t)frames >= (int16_t)STEP2_END_FRAME) {
+        text_next_step();
+    } else if (frames == STEP2_REDRAW_FRAME) {
+        text_page_redraw(3u, 1u, TEXT_END_LINE);
+    } else if (frames == STEP2_FADE_FRAME) {
+        text_page_colours();
+    }
+}
+
+/* $023C46: step 3. Before frame $3C, $FF9045 set; then lines 4 and 5
+ * typed on rows 4 and 7 ($023F70), a line's end cleared to 0 with
+ * $FF9045 set again. Once typed, bit 0 of $FF9045 taken (cleared): when
+ * it was set, the story's palette ($02453E) and the fade counts $FF911E,
+ * $FF9104, $FF910A cleared; else at frame $24C the
+ * colours flash, at $24D the lines rewritten, from $258 the next step. */
+static void text_step3(void) {
+    if ((int16_t)sor2_r16(TEXT_FRAMES) < (int16_t)TEXT_WAIT) {
+        sor2_w8(TEXT_DONE, 1u);
+        return;
+    }
+    if (sor2_r16(TEXT_LINE_NO) != STEP3_END_LINE) {
+        sor2_story_type_text((uint16_t)((uint16_t)(sor2_r16(TEXT_LINE_NO) - 4u) * 3u + 4u));
+        if ((int16_t)sor2_r16(TEXT_CHAR) >= 0) return;
+        sor2_w16(TEXT_CHAR, 0u);
+        sor2_w8(TEXT_DONE, 1u);
+        return;
+    }
+    const uint8_t done = sor2_r8(TEXT_DONE); /* BCLR #0 */
+    sor2_w8(TEXT_DONE, (uint8_t)(done & ~0x01u));
+    if ((done & 0x01u) != 0u) {
+        sor2_story_palette();
+        sor2_w16(STORY_COUNT, 0u);
+        sor2_w16(FADE_IN_FRAMES, 0u);
+        sor2_w16(FADE_IN_LEVEL, 0u);
+        return;
+    }
+    const uint16_t frames = sor2_r16(TEXT_FRAMES);
+    if ((int16_t)frames >= (int16_t)STEP3_END_FRAME) {
+        text_next_step();
+    } else if (frames == STEP3_REDRAW_FRAME) {
+        text_page_redraw(2u, 4u, STEP3_END_LINE);
+    } else if (frames == STEP3_FADE_FRAME) {
+        text_page_colours();
+    }
+}
+
+enum {
+    SCROLL_A = 0xFFFF9004u,       /* words: the three scroll layers' whole parts */
+    SCROLL_B = 0xFFFF9008u,
+    SCROLL_C = 0xFFFF900Cu,
+    STEP4_WAIT = 0x78u,           /* frames before the roll; at it the palette */
+    TILES_DIM = 0xE000u,
+};
+
+/* Step 4's roll, export and Japanese: a text row's height in scroll
+ * units, the frame it stops at, the last line, the row blanked and the
+ * lines and row of the third layer. */
+typedef struct {
+    uint16_t height, end_frame, last_line, clear_row, back, third_row;
+} text_roll_t;
+static const text_roll_t k_roll_export = {0x10u, 0x06C2u, 0x1Bu, 0x0Du, 5u, 0x0Eu};
+static const text_roll_t k_roll_japanese = {0x18u, 0x07BCu, 0x18u, 0x0Eu, 3u, 0x0Fu};
+
+/* $023D50: step 4, the text rolling up. Before frame $78 nothing; at it
+ * the story's palette ($02453E). Then until the end frame, the scroll
+ * steps ($023ABE) and, while the line $FF9010 is at most the last, the
+ * first layer that has moved a row's height is moved back one and acts:
+ * the first, a fade in, the next line on row $17 and row $D (Japanese
+ * $E) blanked ($0240B8, $0240FC), and the line count up; the second,
+ * the line before on row $16 in the $E000 tiles (none at line 0); the
+ * third, a fade out and the line `back` before on row $E ($F) once it
+ * is at least 6. Export and Japanese consoles differ only in those
+ * numbers ($023DAE, $023D6A). */
+static void text_step4(void) {
+    const uint16_t frames = sor2_r16(TEXT_FRAMES);
+    if ((int16_t)frames < (int16_t)STEP4_WAIT) return;
+    if (frames == STEP4_WAIT) {
+        sor2_story_palette();
+        return;
+    }
+    const text_roll_t *r = export_console() ? &k_roll_export : &k_roll_japanese;
+    if ((int16_t)sor2_r16(TEXT_FRAMES) >= (int16_t)r->end_frame) return;
+    sor2_attract_scroll_step();
+    if ((int16_t)sor2_r16(TEXT_LINE_NO) > (int16_t)r->last_line) return;
+    if ((int16_t)sor2_r16(SCROLL_A) >= (int16_t)r->height) {
+        sor2_w16(SCROLL_A, (uint16_t)(sor2_r16(SCROLL_A) - r->height));
+        sor2_w32(STORY_SRC, STORY_COLOURS);
+        sor2_w16(STORY_COUNT, STORY_COLOUR_COUNT);
+        sor2_w16(FADE_IN_FRAMES, LINES_FADE_FRAMES);
+        sor2_w16(FADE_IN_LEVEL, 0u);
+        const uint16_t line = sor2_r16(TEXT_LINE_NO);
+        sor2_w16(TEXT_TILES, TILES_NEW);
+        sor2_story_put_line(0x17u, line);
+        sor2_story_clear_row(r->clear_row);
+        sor2_w16(TEXT_LINE_NO, (uint16_t)(sor2_r16(TEXT_LINE_NO) + 1u));
+    } else if ((int16_t)sor2_r16(SCROLL_B) >= (int16_t)r->height) {
+        sor2_w16(SCROLL_B, (uint16_t)(sor2_r16(SCROLL_B) - r->height));
+        const uint16_t line = sor2_r16(TEXT_LINE_NO);
+        if (line == 0u) return;
+        sor2_w16(TEXT_TILES, TILES_DIM);
+        sor2_story_put_line(0x16u, (uint16_t)(line - 1u));
+    } else if ((int16_t)sor2_r16(SCROLL_C) >= (int16_t)r->height) {
+        sor2_w16(SCROLL_C, (uint16_t)(sor2_r16(SCROLL_C) - r->height));
+        sor2_w32(STORY_SRC, STORY_COLOURS);
+        sor2_w16(STORY_COUNT, STORY_COLOUR_COUNT);
+        sor2_w16(FADE_OUT_FRAMES, LINES_FADE_FRAMES);
+        sor2_w16(FADE_OUT_LEVEL, LINES_FADE_LEVEL);
+        const uint16_t line = (uint16_t)(sor2_r16(TEXT_LINE_NO) - r->back);
+        if ((int16_t)line < 6) return;
+        sor2_w16(TEXT_TILES, TILES_NEW);
+        sor2_story_put_line(r->third_row, line);
+    }
+}
 
 /*
  * @routine $02391E
@@ -153,9 +333,10 @@ enum {
  * $FF9014 cleared. Step 1 types the first line on row $18 ($15 on a
  * Japanese console; $023F70) until line 1 is reached, then holds with
  * $FF9036 0. Step 2, after $3C frames, types lines 1-3 on rows 4, 7 and
- * 10, a line's end ($FF9036 negative) cleared to 0 for the next. Its end
- * (line 4) and steps 3 and 4 are outside the slice. Its caller ($022F84)
- * reads no register.
+ * 10, a line's end ($FF9036 negative) cleared to 0 for the next; at its
+ * end (line 4) the page ($023BA2). Step 3 ($023C46) types lines 4 and 5
+ * and its page; step 4 ($023D50) rolls the text up. Its caller
+ * ($022F84) reads no register.
  */
 void sor2_story_text_frame(void) {
     sor2_w16(TEXT_FRAMES, (uint16_t)(sor2_r16(TEXT_FRAMES) + 1u));
@@ -187,17 +368,17 @@ void sor2_story_text_frame(void) {
     case 2u:
         if ((int16_t)sor2_r16(TEXT_FRAMES) < (int16_t)TEXT_WAIT) return;
         if (sor2_r16(TEXT_LINE_NO) == TEXT_END_LINE) {
-            sor2_outside_slice(0x023BA2u);
+            text_step2_page();
             return;
         }
         sor2_story_type_text((uint16_t)((uint16_t)(sor2_r16(TEXT_LINE_NO) - 1u) * 3u + 4u));
         if ((int16_t)sor2_r16(TEXT_CHAR) < 0) sor2_w16(TEXT_CHAR, 0u);
         return;
     case 3u:
-        sor2_outside_slice(0x023C46u);
+        text_step3();
         return;
     case 4u:
-        sor2_outside_slice(0x023D50u);
+        text_step4();
         return;
     default:
         sor2_outside_slice(0x023932u); /* a jump through the words after the table */
