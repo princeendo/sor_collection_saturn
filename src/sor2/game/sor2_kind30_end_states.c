@@ -25,8 +25,8 @@ enum {
     OBJ_ANIM_BASE = 0xC4u, /* word: added to the animation */
     OBJ_FLAGS_DE = 0xDEu,  /* byte */
     STAGE = 0xFFFFFC44u,   /* word */
-    PLAYER_PTR_1 = 0xFFFFFCD6u, /* long: an object whose byte +$01 is a stage */
-    PLAYER_PTR_2 = 0xFFFFFCD2u,
+    SPAWN_OTHER = 0xFFFFFCD6u, /* long: a spawn script's record in the cartridge (its byte 1: the section) */
+    SPAWN_NEXT = 0xFFFFFCD2u,
     SCROLL_FC1E = 0xFFFFFC1Eu, /* word */
     END_FLAG = 0xFFFFFC4Au,    /* byte */
     FALL_FLAG = 0xFFFFFCC9u,   /* byte */
@@ -45,7 +45,8 @@ static void add_anim_base(uint32_t self) {
  *
  * Kind $30 state $18. With no player in play ($01ECF8) nothing more.
  * Otherwise animation $32 + +$C4; then, unless the byte +$01 of either
- * object at $FFFCD6 or $FFFCD2 equals the low byte of $FFFC44, with
+ * spawn record at $FFFCD6 or $FFFCD2 (cartridge records, read through
+ * sor2_data) equals the low byte of $FFFC44, with
  * exactly two enemy objects in use ($00E508): on stage $0A ($FFFC44)
  * state $1A, animation $34 + +$C4 and sounds $0232 and $0001; elsewhere,
  * with $FFFC1E = $0100, $FFFC4A = $FF. Always (but after $01ECF8) +$DE
@@ -56,7 +57,7 @@ void sor2_kind30_wait_last_pair(uint32_t self) {
     set_anim(self, 0x0032u);
     add_anim_base(self);
     const uint8_t stage = (uint8_t)sor2_r16(STAGE);
-    if (sor2_r8(sor2_r32(PLAYER_PTR_1) + 1u) != stage && sor2_r8(sor2_r32(PLAYER_PTR_2) + 1u) != stage &&
+    if (*sor2_data(sor2_r32(SPAWN_OTHER) + 1u, 1u) != stage && *sor2_data(sor2_r32(SPAWN_NEXT) + 1u, 1u) != stage &&
         (uint8_t)sor2_count_enemies() == 2u) {
         if (sor2_r16(STAGE) == 0x000Au) {
             sor2_w16(self + OBJ_STATE, 0x001Au);
