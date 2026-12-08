@@ -1,5 +1,31 @@
 # Research Log
 
+## 2026-12-08 — M2.2c-parity review: reopened and closed again
+
+Two read-only reviewers checked `bd08512` against the M2.2c-parity
+contract. Supported: footprint (SOR2 `__end` `0x060eaeb0`, 53,584 B under
+`0x060F8000`, unchanged from `4127e0c`; 0 68000 symbols), packs
+(byte-identical; stage region 512,000 / 520,192 B), `$01EBC0`'s cartridge
+read (matches the ROM at `$01EBD8`; the records sit in CORE_US.PAK), V6
+(route 15,491, join 3,151, no-hold 45,300 ticks, 0 differ, lost ticks
+equal), V9 (Stage 1 late only at the accepted 8992 and 13414, 0 pixels
+differ at 4260, 7462, 15230), and V5's 11,458 replays and 99/99 mutants.
+
+**Disproven:** "no spec claims sound requests cannot replay".
+`01A5CE.c` still said its sound `$020D` path could not replay and had no
+mutant; three mutants on that path survived. Fixed: a sweep runs the
+count out (+`$D0` = 1, holding) through `$020D`, and six mutants guard the
+path. `005A42` (one of the contract's five specs, untouched before) run
+through the waits passes 179 of 180; the set-up reads `$036EB4` outside
+the packs (region data, not sound), so it stays up to the first wait and
+its note says why.
+
+Re-checked on `main`: `005A42` 180 replays, 3/3 mutants; `01A5CE` 90
+replays, 12/12 mutants; `parity: PASS`. New leftovers (a possible third
+Stage 8 kind-`$30` join past the CORE entry, the stage `$0A` branch with
+only synthetic sweeps, timeouts counting as rejections) are in
+`docs/known_unknowns.md`.
+
 ## 2026-12-08 — M2.2c-parity closed
 
 One worker finished the D-118 gaps:

@@ -9,6 +9,11 @@
  * among them) passes; the set-up ($005BE8) passes up to its fade in's
  * first wait with an overseas version byte. With a Japanese one it
  * unpacks $036EB4, which CORE_US.PAK does not hold.
+ * Since D-118, run through the waits (the through-waits and through-dma
+ * tags, 2026-12-08), 179 of the 180 replays pass; the one that fails is
+ * the set-up (frame 901), which reads $036EB4 outside the packs, not a
+ * sound request. So the replays stay up to the first wait until the
+ * harness holds that data (M2.3-region).
  *
  * @from 900
  * @every 1
