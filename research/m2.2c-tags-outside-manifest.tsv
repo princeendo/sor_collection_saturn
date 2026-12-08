@@ -1,0 +1,13 @@
+address	reason
+$00046A	the main loop (@routine, sor2_main_loop.c): the reset code falls through into it at $000466, so no call, vector or pointer roots it; its code lies inside the reset vector's routines
+$008234	the game's end (@routine, sor2_game_end.c): an instruction start inside $008188 that sor2_area_flow reaches by a fixed jump after stage 8's last area, not a routine start
+$00C836	@inside (sor2_attack_states.c): the shared stand-again tail that $00C900, $00C9B4 and the hold states branch to; a branch target inside other code, not a routine start
+$012872	@inside (sor2_kind24_land.c): the stand-again tail that $0127EC and $0128E6 end in; a branch target, not a routine start
+$013244	@routine (sor2_kind38_grab.c): kind $26 state $24 while still holding, the fall-through after $01323A's hold test; an instruction start inside $01323A, not a routine start (D-122)
+$01BBB4	@inside (sor2_kind16_hop_throw.c, sor2_kind16_anim_end.c): the stand-again tail that $01BE08 ends in; a branch target, not a routine start
+$01CD36	@inside (sor2_kind14_twin_states.c): the shared ending of kind $14's states $01CB80, $01CBDA, $01CC2C, $01CCEE, $01CD88 and $01CE98, reached by a branch
+$01D1F8	@inside (sor2_kind14_twin_states.c): the pair's removal, the shared ending of $01CC2C, $01CE98 and others, reached by a branch
+$01E4D6	@inside (sor2_kind2c_held.c): the ending of $01E476 that $01E3F8 shares (the grip), reached by a branch
+$01E512	@inside (sor2_kind2c_held.c): the ending of $01E476 that $01E3F8 shares (let go), reached by a branch
+$01FDCE	@inside (sor2_kind32_held.c): the free-again tail that $01FCBC, $01FCFC, $01FD6E, $0201DA, $020258 and $0202D8 end in; a branch target
+$02456A	@inside (sor2_intro_text.c): the page colour flash inside the story text code, reached by a branch, not a routine start
