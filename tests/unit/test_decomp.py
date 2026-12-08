@@ -296,6 +296,189 @@ def test_verify_coverage_static_gate(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert "@routine $000100 in more than one place" in capsys.readouterr().out
 
 
+# ------------------------------------------ V12: gameplay ownership (static)
+OWN_DISPATCH = """\
+/* @routine $000100: the dispatcher; its JMP at $000108 reaches $000200, $000220. */
+static void run(uint32_t h) {
+    switch (h) {
+    case 0x000200u: a(); break;
+    case 0x000220u: b(); break;
+    default: test_outside_slice(h); break; /* "test_outside_slice(x)" */
+    }
+}
+"""
+OWN_HANDLERS = """\
+/* @routine $000200 */
+void a(void) {}
+/* @routine $000220 */
+void b(void) {}
+"""
+OWN_HEAD = "file\tfunction\tcall\ttarget\thow_reached\tclass\tevidence\n"
+OWN_ROW = "disp.c\trun\th\t-\tindex past the table\toob-guard\tno write reaches 2\n"
+CapOut = pytest.CaptureFixture[str]
+
+
+def own_row(target: str, cls: str, evidence: str, call: str = "h") -> str:
+    return f"disp.c\trun\t{call}\t{target}\tslot\t{cls}\t{evidence}\n"
+
+
+def ownership_fixture(tmp_path: Path) -> list[str]:
+    """A manifest whose dispatcher $000100 jumps (at $000108) to the
+    handlers $000200 and $000220, all lifted; one outside_slice call with
+    its ledger row; one tag ($000999) outside the manifest, allowlisted.
+    Returns the static command line, which exits 0."""
+
+    def r(start: str, lens: str) -> dict[str, object]:
+        return {"start": start, "how": "call", "ranges": [[start, start, lens]]}
+
+    scope = tmp_path / "scope"
+    scope.mkdir()
+    manifest = scope / "m.json"
+    routines = [r("000100", "11111"), r("000200", "1"), r("000220", "1"),
+                r("000240", "1")]
+    manifest.write_text(json.dumps({"game": "test", "routines": routines}))
+    (scope / "route.targets").write_text("000200 000108 5\n000220 000108 6\n")
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "disp.c").write_text(OWN_DISPATCH)
+    (src / "handlers.c").write_text(
+        OWN_HANDLERS + "/* @routine $000240 */\nvoid c(void) {}\n"
+        "/* @inside $000999 a branch target */\n")
+    (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW)
+    (tmp_path / "allow.tsv").write_text(
+        "address\treason\n$000999\ta branch target inside $000240\n")
+    return ["static", str(manifest), "--src", str(src),
+            "--sites", str(tmp_path / "sites.tsv"),
+            "--tags-allow", str(tmp_path / "allow.tsv")]
+
+
+def test_ownership_passes(tmp_path: Path, capsys: CapOut) -> None:
+    base = ownership_fixture(tmp_path)
+    assert verify_coverage.main(base) == 0
+    out = capsys.readouterr().out
+    assert "outside_slice: 1 calls, 1 ledger rows (oob-guard 1)" in out
+    assert "FAIL" not in out
+
+
+def test_ownership_rejects_missing_owner(tmp_path: Path, capsys: CapOut) -> None:
+    base = ownership_fixture(tmp_path)
+    handlers = tmp_path / "src" / "handlers.c"
+    handlers.write_text(OWN_HANDLERS + "/* @inside $000999 */\n")
+    assert verify_coverage.main(base) == 1
+    assert "open (1): $000240" in capsys.readouterr().out
+
+
+def test_ownership_rejects_duplicate_routine(tmp_path: Path, capsys: CapOut) -> None:
+    base = ownership_fixture(tmp_path)
+    (tmp_path / "src" / "again.c").write_text("/* @routine $000200 */\n")
+    assert verify_coverage.main(base) == 1
+    assert "@routine $000200 in more than one place" in capsys.readouterr().out
+
+
+def test_ownership_rejects_stray_tag(tmp_path: Path, capsys: CapOut) -> None:
+    base = ownership_fixture(tmp_path)
+    (tmp_path / "src" / "stray.c").write_text("/* @routine $000777 */\n")
+    assert verify_coverage.main(base) == 1
+    assert ("FAIL stray tag $000777: names no manifest entry and is not in allow.tsv"
+            in capsys.readouterr().out)
+    # Listed with no reason still fails; a row for a tag that is gone fails
+    # too, and --allow-unported does not hide either.
+    (tmp_path / "allow.tsv").write_text(
+        "address\treason\n$000999\tbranch\n$000777\t\n$000555\told\n")
+    assert verify_coverage.main([*base, "--allow-unported"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL stray tag $000777: no reason in allow.tsv" in out
+    assert "FAIL tags allowlist $000555: no longer a tag outside the manifest" in out
+
+
+def test_ownership_rejects_unledgered_call(tmp_path: Path, capsys: CapOut) -> None:
+    base = ownership_fixture(tmp_path)
+    (tmp_path / "src" / "more.c").write_text(
+        "void d(void) {\n    if (x) test_outside_slice(0x000300u);\n}\n")
+    assert verify_coverage.main(base) == 1
+    assert ("FAIL outside_slice call with no ledger row: more.c:2 in d(0x000300u)"
+            in capsys.readouterr().out)
+    # A ledger row whose call is gone also fails.
+    (tmp_path / "src" / "more.c").unlink()
+    gone = own_row("-", "unreachable", "was here", call="h#2")
+    (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + gone)
+    assert verify_coverage.main(base) == 1
+    assert ("ledger row for a call that no longer exists: disp.c in run(h#2)"
+            in capsys.readouterr().out)
+    # A row for a dispatcher with no call ("-") needs only its function.
+    for fn, code in (("run", 0), ("gone", 1)):
+        row = own_row("$000220", "has-case", "case 1", call="-").replace("run", fn)
+        (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
+        assert verify_coverage.main(base) == code, fn
+    assert ("ledger row for a function that no longer exists: disp.c gone"
+            in capsys.readouterr().out)
+
+
+def test_ownership_rejects_table_target_without_case(tmp_path: Path,
+                                                     capsys: CapOut) -> None:
+    base = ownership_fixture(tmp_path)
+    targets = tmp_path / "scope" / "route.targets"
+    targets.write_text("000200 000108 5\n000240 000108 9\n")
+    assert verify_coverage.main(base) == 1
+    assert ("FAIL jump $000108 target $000240: no case in disp.c "
+            "and no has-case ledger row" in capsys.readouterr().out)
+    # An index switch: a has-case ledger row in the dispatcher's file answers it.
+    row = own_row("$000240", "has-case", "case 2 in run")
+    (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
+    assert verify_coverage.main(base) == 0
+
+
+def test_ownership_rejects_bad_and_stale_rows(tmp_path: Path, capsys: CapOut) -> None:
+    base = ownership_fixture(tmp_path)
+    cases = [
+        (own_row("$000300", "to-lift", "no case yet"),
+         "FAIL to-lift (reachable, no case): disp.c run(h) target $000300"),
+        (own_row("$000300", "maybe", "unsure"), "FAIL ledger class 'maybe' not one of"),
+        (own_row("$000300", "unreachable", ""), "FAIL ledger row with no evidence"),
+        (own_row("$000220", "unreachable", "no writer"),
+         "FAIL stale ledger row: target $000220 has a case in disp.c"),
+        (own_row("$000240", "unreachable", "no writer"),
+         "FAIL stale ledger row: target $000240 is lifted (handlers.c)"),
+    ]
+    for row, want in cases:
+        (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
+        assert verify_coverage.main(base) == 1, row
+        assert want in capsys.readouterr().out, row
+    # A lifted target unreachable through this table passes once the
+    # evidence names the file that lifts it.
+    row = own_row("$000240", "unreachable", "no writer; lifted as code in handlers.c")
+    (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
+    assert verify_coverage.main(base) == 0
+
+
+def test_ownership_off_without_ledger(tmp_path: Path, capsys: CapOut) -> None:
+    """A game with no ledger or allowlist (SoR1/SoR3 today) keeps the old
+    check: stray tags and calls are listed, not failed."""
+    base = ownership_fixture(tmp_path)[:4]
+    (tmp_path / "src" / "more.c").write_text(
+        "void d(void) { test_outside_slice(1u); }\n/* @routine $000777 */\n")
+    assert verify_coverage.main(base) == 0
+    out = capsys.readouterr().out
+    assert "tags naming no manifest entry (2): $000777, $000999" in out
+    assert "FAIL" not in out
+
+
+def test_outside_slice_sites_keyed_by_function_and_argument(tmp_path: Path) -> None:
+    (tmp_path / "a.c").write_text(
+        '#include "x.h"\nstatic const uint32_t t[] = { 1u, 2u };\n'
+        "void test_outside_slice(uint32_t pc);\n"
+        "/* void fake(void) { test_outside_slice(9u); } */\n"
+        "static void f(int i) {\n"
+        '    const char *s = "test_outside_slice(8u)";\n'
+        "    if (i) { test_outside_slice(0x10u + 4u *\n        i); }\n"
+        "    else test_outside_slice(0x10u + 4u * i);\n}\n"
+        "int g(void) { test_outside_slice(sor2_be16(x)); return 0; }\n")
+    sites = verify_coverage.outside_slice_sites([tmp_path], "test")
+    assert [(s.function, s.call, s.line) for s in sites] == [
+        ("f", "0x10u + 4u * i", 7), ("f", "0x10u + 4u * i#2", 9),
+        ("g", "sor2_be16(x)", 11)]
+
+
 def test_batches_by_first_context(tmp_path: Path) -> None:
     g = callgraph.Graph(synthetic_rom(), "test")
     g.build()

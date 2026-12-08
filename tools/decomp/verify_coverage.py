@@ -31,6 +31,34 @@ tags naming no manifest entry, and ``@routine`` tags in more than one
 place. Exits 1 on any open entry or duplicate ``@routine`` tag, or on
 any sound entry without ``--defer-sound``, unless ``--allow-unported``.
 
+Gameplay ownership (V12; *SoR2* defaults, skipped for a game with neither
+file). Each failure is listed and exits 1, whatever ``--allow-unported``:
+
+- (b) a tag naming no manifest entry that the tags allowlist
+  (``--tags-allow``, a TSV of address and reason; *SoR2*
+  ``research/m2.2c-tags-outside-manifest.tsv``) does not list with a
+  reason, or an allowlist row whose address is no longer such a tag;
+- (c) a ``<game>_outside_slice(`` call in ``src/<game>/game/*.c`` with no
+  row in the sites ledger (``--sites``; *SoR2*
+  ``research/m2.2c-outside-slice-sites.tsv``), or a ledger row whose call
+  no longer exists. A call is keyed by file, enclosing function and the
+  argument's text (spaces squeezed; ``#2`` and on for a repeat in one
+  function), not by line. A row whose call is ``-`` is evidence for a
+  dispatcher with no such call (an ``if`` on an index): its function
+  must still exist in its file;
+- (d) a ledger row with a class outside ``SITE_CLASSES`` (``to-lift``
+  is a reachable target with no case: it fails until lifted), with no
+  evidence, or stale: not ``has-case`` while its target has a case arm
+  in the row's file, or while its target carries an ``@routine``/
+  ``@inside`` tag that the evidence does not name the file of (a target
+  lifted as other code but unreachable through this table says where);
+- (e) a target of the routes' ``*.targets`` whose jump site lies in a
+  routine with an ``@routine`` tag (its dispatcher), with none of: a
+  ``case 0x…u`` arm or an ``== 0x…u`` test of it in a dispatcher file,
+  an ``@routine``/``@inside`` tag of it in a dispatcher file (the arm is
+  lifted there), or a ``has-case`` ledger row for it in a dispatcher file
+  (a switch on an index rather than on the address).
+
 ``dynamic``: every program counter the host reference executed (``run_mdrt
 --pc-cover`` or ``--pc-first`` files) must be an instruction start in the
 manifest, because a miss shows the static enumeration lost an indirect
@@ -40,6 +68,7 @@ exits 1 on any miss.
 
     ./invenv.sh python -m tools.decomp.verify_coverage static MANIFEST [--src DIR]
         [--targets FILE] [--triage TSV] [--sound-base HEX] [--defer-sound]
+        [--sites TSV] [--tags-allow TSV]
     ./invenv.sh python -m tools.decomp.verify_coverage dynamic MANIFEST COVER... [--json OUT]
 """
 
@@ -52,10 +81,10 @@ import sys
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from tools.decomp.batches import routine_insns
-from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, read_targets
+from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, owners, read_targets
 
 REPO = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"@(routine|inside|stub)\s+\$?([0-9A-Fa-f]{1,6})\b")
@@ -65,6 +94,17 @@ BUCKETS = ("lifted", "stub", "sound", "inner", *RECORDED.values(), "open")
 # Per-game defaults: the sound driver's first address and the never-run triage.
 SOUND_BASES = {"sor2": 0x040000}
 TRIAGES = {"sor2": REPO / "research" / "m2.2c-never-ran-triage.tsv"}
+# Per-game defaults: the outside_slice sites ledger and the allowlist of
+# tags that name no manifest entry.
+SITES = {"sor2": REPO / "research" / "m2.2c-outside-slice-sites.tsv"}
+TAGS_ALLOW = {"sor2": REPO / "research" / "m2.2c-tags-outside-manifest.tsv"}
+# Ledger classes that pass; any other (to-lift: a reachable target with
+# no case) fails the check.
+SITE_CLASSES = ("has-case", "unreachable", "japan-only", "oob-guard", "deferred-sound")
+SITE_COLUMNS = (
+    "file", "function", "call", "target", "how_reached", "class", "evidence"
+)
+LIFTED_KINDS = ("routine", "inside")
 
 
 def load(path: Path) -> dict:
@@ -118,6 +158,242 @@ def read_triage(path: Path) -> dict[int, str]:
         if len(f) >= 2 and f[0].strip():
             out[int(f[0].strip().lstrip("$"), 16)] = f[1].strip()
     return out
+
+
+C_TOKEN = re.compile(
+    r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S
+)
+
+
+def blank_c(text: str) -> str:
+    """``text`` with comments and string and character literals replaced
+    by spaces (newlines kept), so offsets and lines still match."""
+    return C_TOKEN.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
+def c_functions(code: str) -> list[tuple[str, int, int]]:
+    """(name, body start, body end) of each function defined in ``code``
+    (already ``blank_c``): a top-level brace whose header (the text since
+    the last top-level ``;`` or ``}``, preprocessor lines dropped) has a
+    parenthesis and no ``=`` before it."""
+    out: list[tuple[str, int, int]] = []
+    depth, head, open_at, name = 0, 0, 0, ""
+    for i, ch in enumerate(code):
+        if ch == "{":
+            if depth == 0:
+                lines = code[head:i].splitlines()
+                header = "\n".join(
+                    ln for ln in lines if not ln.lstrip().startswith("#")
+                )
+                m = re.search(r"(\w+)\s*\(", header)
+                name = m.group(1) if m and "=" not in header[: m.start()] else ""
+                open_at = i
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                if name:
+                    out.append((name, open_at, i))
+                head = i + 1
+        elif ch == ";" and depth == 0:
+            head = i + 1
+    return out
+
+
+class Site(NamedTuple):
+    """An outside_slice call: file name, enclosing function, argument text
+    (``#n`` added for the n-th same call in one function) and its line."""
+
+    file: str
+    function: str
+    call: str
+    line: int
+
+
+def outside_slice_sites(dirs: Sequence[Path], game: str) -> list[Site]:
+    """Every ``<game>_outside_slice(`` call in the ``.c`` files of ``dirs``."""
+    call = re.compile(rf"\b{re.escape(game)}_outside_slice\s*\(")
+    out: list[Site] = []
+    for d in dirs:
+        if not d.exists():
+            continue
+        for f in sorted(d.rglob("*.c")):
+            code = blank_c(f.read_text(errors="replace"))
+            funcs = c_functions(code)
+            seen: Counter[tuple[str, str]] = Counter()
+            for m in call.finditer(code):
+                depth, j = 1, m.end()
+                while j < len(code) and depth:
+                    depth += {"(": 1, ")": -1}.get(code[j], 0)
+                    j += 1
+                arg = " ".join(code[m.end() : j - 1].split())
+                fn = next((n for n, a, b in funcs if a < m.start() < b), "")
+                if not fn:
+                    continue  # a declaration, not a call
+                seen[(fn, arg)] += 1
+                n = seen[(fn, arg)]
+                line = code.count("\n", 0, m.start()) + 1
+                out.append(Site(f.name, fn, arg if n == 1 else f"{arg}#{n}", line))
+    return out
+
+
+def read_tsv(path: Path) -> list[dict[str, str]]:
+    """Rows of a TSV with a header line, as dicts; blank and ``#`` lines
+    skipped."""
+    text = path.read_text().splitlines()
+    lines = [ln for ln in text if ln.strip() and not ln.startswith("#")]
+    if not lines:
+        return []
+    head = lines[0].split("\t")
+    return [
+        dict(zip(head, (c.strip() for c in ln.split("\t")), strict=False))
+        for ln in lines[1:]
+    ]
+
+
+def hex_target(text: str) -> int | None:
+    """A ledger target ``$XXXXXX`` (up to 6 digits) as a number, else None."""
+    m = re.fullmatch(r"\$?([0-9A-Fa-f]{1,6})", text.strip())
+    return int(m.group(1), 16) if m else None
+
+
+def check_tags(stray: Sequence[int], allow: Path) -> list[str]:
+    """(b): each stray tag needs an allowlist row with a reason; each row
+    a stray tag."""
+    rows = {}
+    bad: list[str] = []
+    for r in read_tsv(allow):
+        a = hex_target(r.get("address", ""))
+        if a is None:
+            bad.append(f"tags allowlist: bad address {r.get('address', '')!r}")
+            continue
+        rows[a] = r.get("reason", "")
+    for t in stray:
+        if t not in rows:
+            bad.append(
+                f"stray tag ${t:06X}: names no manifest entry "
+                f"and is not in {allow.name}"
+            )
+        elif not rows[t]:
+            bad.append(f"stray tag ${t:06X}: no reason in {allow.name}")
+    for a in sorted(set(rows) - set(stray)):
+        bad.append(
+            f"tags allowlist ${a:06X}: no longer a tag outside the manifest "
+            "(drop the row)"
+        )
+    return bad
+
+
+def check_sites(
+    sites: Sequence[Site],
+    ledger: Sequence[dict[str, str]],
+    tags: Mapping[int, Sequence[tuple[str, str]]],
+    files: Mapping[str, str],
+) -> list[str]:
+    """(c) and (d): calls against ledger rows, and each row's class and
+    evidence. ``files``: each source file's name -> its ``blank_c`` text.
+    A row that is not has-case is stale when its target now has a case
+    in the row's file, or is lifted while the evidence names none of the
+    files whose tag lifts it (a target lifted as another state's code but
+    unreachable through this table says where it is)."""
+    bad: list[str] = []
+    keys = {(s.file, s.function, s.call) for s in sites}
+    rowed = {
+        (r.get("file", ""), r.get("function", ""), r.get("call", "")) for r in ledger
+    }
+    for s in sites:
+        if (s.file, s.function, s.call) not in rowed:
+            bad.append(
+                f"outside_slice call with no ledger row: {s.file}:{s.line} "
+                f"in {s.function}({s.call})"
+            )
+    for file, fn, arg in sorted(rowed - keys):
+        if arg == "-":  # a dispatcher with no outside_slice call: it must exist
+            if file in files and any(n == fn for n, _, _ in c_functions(files[file])):
+                continue
+            bad.append(f"ledger row for a function that no longer exists: {file} {fn}")
+            continue
+        bad.append(
+            f"ledger row for a call that no longer exists: {file} in {fn}({arg})"
+        )
+    for r in ledger:
+        file, cls = r.get("file", ""), r.get("class", "")
+        where = (
+            f"{file} {r.get('function', '')}({r.get('call', '')}) "
+            f"target {r.get('target', '')}"
+        )
+        if cls == "to-lift":
+            bad.append(f"to-lift (reachable, no case): {where}")
+        elif cls not in SITE_CLASSES:
+            allowed = ", ".join(SITE_CLASSES)
+            bad.append(f"ledger class {cls!r} not one of {allowed}: {where}")
+        if not r.get("evidence", ""):
+            bad.append(f"ledger row with no evidence: {where}")
+        t = hex_target(r.get("target", ""))
+        if t is None or cls == "has-case":
+            continue
+        homes = sorted({Path(f).name for k, f in tags.get(t, ()) if k in LIFTED_KINDS})
+        if homes and not any(h in r.get("evidence", "") for h in homes):
+            bad.append(
+                f"stale ledger row: target ${t:06X} is lifted ({', '.join(homes)}) "
+                f"but the row is {cls} and its evidence names no such file: {where}"
+            )
+        if file in files and case_arm(t).search(files[file]):
+            bad.append(
+                f"stale ledger row: target ${t:06X} has a case in {file} "
+                f"but the row is {cls}: {where}"
+            )
+    return bad
+
+
+def case_arm(t: int) -> re.Pattern[str]:
+    """A ``case 0x…u:`` arm or an ``== 0x…u`` test of address ``t``."""
+    lit = rf"0[xX]0*{t:X}[uU]?\b"
+    return re.compile(rf"\bcase\s+{lit}\s*:|==\s*{lit}|{lit}\s*==", re.I)
+
+
+def check_dispatch(
+    routines: Sequence[dict[str, Any]],
+    pairs: Iterable[tuple[int, int]],
+    tags: Mapping[int, Sequence[tuple[str, str]]],
+    ledger: Sequence[dict[str, str]],
+) -> list[str]:
+    """(e): each route target of a lifted dispatcher's jump has a case."""
+    own = owners(routines)
+    by_site: dict[int, set[int]] = {}
+    for t, s in pairs:
+        by_site.setdefault(s, set()).add(t)
+    cased = set()
+    for r in ledger:
+        a = hex_target(r.get("target", ""))
+        if r.get("class") == "has-case" and a is not None:
+            cased.add((r.get("file", ""), a))
+    texts: dict[str, str] = {}
+    bad: list[str] = []
+    for site in sorted(by_site):
+        holders = own.get(site, set())
+        files = sorted(
+            {f for h in holders for k, f in tags.get(h, ()) if k == "routine"}
+        )
+        if not files:
+            continue  # the dispatcher is not lifted
+        for f in files:
+            if f not in texts:
+                texts[f] = blank_c(Path(f).read_text(errors="replace"))
+        for t in sorted(by_site[site]):
+            arm = case_arm(t)
+            if any(arm.search(texts[f]) for f in files):
+                continue
+            if any(k in LIFTED_KINDS and f in files for k, f in tags.get(t, ())):
+                continue
+            if any((Path(f).name, t) in cased for f in files):
+                continue
+            names = ", ".join(Path(f).name for f in files)
+            bad.append(
+                f"jump ${site:06X} target ${t:06X}: no case in {names} "
+                "and no has-case ledger row"
+            )
+    return bad
 
 
 def classify(manifest: dict[str, Any], tags: Mapping[int, Sequence[tuple[str, str]]], inner: set[int],
@@ -188,7 +464,24 @@ def static(args: argparse.Namespace) -> int:
         print(f"sound ({counts['sound']}): deferred to M2.3-audio"
               + ("" if args.defer_sound else " (fails without --defer-sound)"))
     bad = bool(opens) or bool(dup) or (counts["sound"] > 0 and not args.defer_sound)
-    return 0 if not bad or args.allow_unported else 1
+    owned: list[str] = []  # V12 gameplay ownership: fails whatever --allow-unported
+    if args.tags_allow is not None:
+        owned += check_tags(stray, args.tags_allow)
+    if args.sites is not None:
+        ledger = read_tsv(args.sites)
+        sites = outside_slice_sites(args.src, m["game"])
+        files = {f.name: blank_c(f.read_text(errors="replace"))
+                 for d in args.src if d.exists() for f in sorted(d.rglob("*.c"))}
+        owned += check_sites(sites, ledger, tags, files)
+        owned += check_dispatch(m["routines"], pairs, tags, ledger)
+        n = Counter(r.get("class", "") for r in ledger)
+        print(f"outside_slice: {len(sites)} calls, {len(ledger)} ledger rows ("
+              + ", ".join(f"{c} {k}" for c, k in sorted(n.items())) + ")")
+    for reason in owned:
+        print(f"FAIL {reason}")
+    if owned:
+        print(f"gameplay ownership: {len(owned)} failures")
+    return 1 if owned else 0 if not bad or args.allow_unported else 1
 
 
 def dynamic(args: argparse.Namespace) -> int:
@@ -240,6 +533,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                     help="first sound driver address, hex (default per game)")
     st.add_argument("--defer-sound", action="store_true",
                     help="sound driver entries do not fail the check (M2.3-audio owns them)")
+    st.add_argument("--sites", type=Path, default=None,
+                    help="outside_slice sites ledger TSV (default per game)")
+    st.add_argument("--tags-allow", type=Path, default=None,
+                    help="allowlist TSV of tags naming no manifest entry "
+                    "(default per game)")
     dy = sub.add_parser("dynamic")
     dy.add_argument("manifest", type=Path)
     dy.add_argument("cover", type=Path, nargs="+")
@@ -255,6 +553,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.triage = TRIAGES[game]
         if args.sound_base is None:
             args.sound_base = SOUND_BASES.get(game)
+        if args.sites is None and game in SITES and SITES[game].is_file():
+            args.sites = SITES[game]
+        allow = TAGS_ALLOW.get(game)
+        if args.tags_allow is None and allow is not None and allow.is_file():
+            args.tags_allow = allow
         return static(args)
     return dynamic(args)
 
