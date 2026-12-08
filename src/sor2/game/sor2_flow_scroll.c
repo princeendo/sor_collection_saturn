@@ -117,6 +117,9 @@ static sor2_left_t line_wave(sor2_left_t in) {
 
 /*
  * @routine $003162
+ * @inside $003218 @inside $00322C @inside $00323A @inside $003276
+ * @inside $003288 @inside $0032D6 (handlers of the $003176 table lifted as
+ * this switch's cases)
  *
  * The background's scroll for the section: the handler at $003178 +
  * stage $FC42 (+ the word there) + section $FC44 (+ the word there).

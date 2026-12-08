@@ -287,6 +287,8 @@ void sor2_area_start_tail_a492(uint8_t d3, uint32_t palette) {
 
 /*
  * @routine $00910C
+ * @inside $00997C @inside $009A0E @inside $009A16 @inside $009A82 (handlers
+ * of the $009382 table lifted as this switch's cases)
  *
  * The next area's set-up: $FFFCC9 cleared; for each of the three tile
  * tables ($0094B2, $0095E0: unpacked to $FFA900 and sent by DMA with
