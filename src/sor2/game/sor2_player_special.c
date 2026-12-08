@@ -1,5 +1,5 @@
 /*
- * A player's special attack (M2.2c): the state handler at $00B18A that
+ * Max's special (M2.2c; kind 0, state $24): the state handler at $00B18A that
  * the player state tables reach through $00B47A and $00B516. It costs
  * health only when it hits.
  */
@@ -29,7 +29,7 @@ enum {
  * dispatcher's D3.B), and +$A6 = $FF when that hit (+$49 bit 1). Its
  * callers ($00B47A, $00B516) read no register it leaves.
  */
-void sor2_special_attack_state(uint32_t self, uint8_t d3) {
+void sor2_special_max(uint32_t self, uint8_t d3) {
     const uint8_t wait = sor2_r8(self + OBJ_FREEZE);
     if (wait != 0u) {
         sor2_w8(self + OBJ_FREEZE, (uint8_t)(wait - 1u));

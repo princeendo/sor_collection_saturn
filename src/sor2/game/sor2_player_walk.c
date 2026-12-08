@@ -3,7 +3,7 @@
  * hit and hold reactions that it and the other state handlers start with
  * ($00541A, $00552C) (M2.2b).
  *
- * $00541A, $00552C, and $00ADB0 and $00ADC0 (the jump from the ground)
+ * $00541A, $00552C, and $00ADB0 and $00ADC0 (the special from the ground: A pressed)
  * end their taken paths with ADDQ.W #4,A7; RTS: they drop their caller's
  * return address and return to the caller's caller. The C returns true
  * there, and the caller must return at once. Replays cannot stop at such
@@ -239,7 +239,7 @@ static uint32_t table32(uint32_t table, uint16_t i) {
  * from 2405 on, returning to $00C040 or $00C266), and no state slot of
  * the tables at $00B4C4 points at it within the tables.
  */
-static bool jump_from_ground(uint32_t self, uint16_t buttons) {
+static bool special_from_ground(uint32_t self, uint16_t buttons) {
     if ((buttons & 0x40u) == 0u) return false;
     sor2_w16(self + OBJ_AE, 0u);
     clear_bit8(self + OBJ_FLAGS_48, 0x10u);
@@ -268,9 +268,9 @@ static bool jump_from_ground(uint32_t self, uint16_t buttons) {
  * ground (+$5E zero) with health +$80 above 8, $00ADC0; else false. Also
  * called by $00C25E (sor2_player_states.c).
  */
-bool sor2_jump_if_able(uint32_t self, uint16_t buttons) {
+bool sor2_special_if_able(uint32_t self, uint16_t buttons) {
     if (sor2_r16(self + OBJ_HEIGHT) != 0u || sor2_r16(self + OBJ_HEALTH) <= 8u) return false;
-    return jump_from_ground(self, buttons);
+    return special_from_ground(self, buttons);
 }
 
 /*
@@ -388,7 +388,7 @@ static void hold_kind6(uint32_t self, uint16_t buttons) {
  *    request $0434, $0216, $0225); holding without it, kind 6:
  *    hold_kind6;
  *  - button bit 4: attack;
- *  - a jump ($00ADB0, which returns past this handler when it starts);
+ *  - a special, A pressed ($00ADB0, which returns past this handler when it starts);
  *  - the walk: speed = the kind's word at WALK_SPEEDS << 8. Right
  *    (bit 11): +$AE cleared when bit 0 of +$0F is clear, animation bit 0
  *    set, and unless +$9E is set (then done) X speed +$40 += speed,
@@ -397,7 +397,7 @@ static void hold_kind6(uint32_t self, uint16_t buttons) {
  *    Then, unless +$9E is set, up (bit 9) or else down (bit 8): +$44 +=
  *    or -= speed / 2, animation | 2, $0052B4.
  * The jumps to the sound request and to $0052B4 at the ends of paths are
- * calls here. $00ADB0 and $00ADC0 (sor2_jump_if_able, jump_from_ground) are
+ * calls here. $00ADB0 and $00ADC0 (sor2_special_if_able, special_from_ground) are
  * lifted here only, with no spec of their own, since they return past
  * their caller; host parity checks them, $00541A and $00552C through
  * this entry's spec. Its callers, the dispatchers $00B44E and $00B4CC
@@ -472,7 +472,7 @@ void sor2_player_walk(uint32_t self, uint16_t buttons) {
         attack(self);
         return;
     }
-    if (sor2_jump_if_able(self, buttons)) return;
+    if (sor2_special_if_able(self, buttons)) return;
     uint32_t speed = (uint32_t)table16(WALK_SPEEDS, sor2_r16(self + OBJ_KIND)) << 8;
     const uint32_t half = speed >> 1;
     if ((buttons & BTN_RIGHT) != 0u) {

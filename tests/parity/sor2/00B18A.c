@@ -1,5 +1,5 @@
 /*
- * $00B18A sor2_special_attack_state: the player in A2, the dispatcher's
+ * $00B18A sor2_special_max: the player in A2, the dispatcher's
  * D3.B (for $004CBE). Its callers ($00B47A, $00B516) read no register it
  * leaves; work RAM is compared.
  *
@@ -32,8 +32,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_special_attack_state(in->a[2], (uint8_t)in->d[3]);
+    sor2_special_max(in->a[2], (uint8_t)in->d[3]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x00B18Au, call, "sor2_special_attack_state", 2u)
+SOR2_PARITY_ENTRY(0x00B18Au, call, "sor2_special_max", 2u)

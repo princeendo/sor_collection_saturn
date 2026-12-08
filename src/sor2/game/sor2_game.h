@@ -326,10 +326,10 @@ void sor2_hit_test(uint32_t self, uint8_t d3);
 /* $00513A: a thrown object's hit test. */
 void sor2_thrown_hit(uint32_t self);
 
-/* $00AE96: a standing attack's state (d3: the dispatcher's D3.B, for $004CBE). */
-void sor2_attack_state(uint32_t self, uint8_t d3);
-/* $00AFF8: a jumping attack's state. */
-void sor2_jump_attack_state(uint32_t self, uint8_t d3);
+/* $00AE96: Axel's special, player state $24 of kind 2 (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_special_axel(uint32_t self, uint8_t d3);
+/* $00AFF8: Blaze's special, player state $24 of kind 4. */
+void sor2_special_blaze(uint32_t self, uint8_t d3);
 /* $00C900: a kind-4 object's leap. */
 void sor2_leap_kind4(uint32_t self);
 /* $00C9B4: a kind-2 object's leap. */
@@ -391,9 +391,10 @@ uint32_t sor2_enemy_script(uint32_t rec);
 
 /* $0015F4: the VDP's registers at a screen change (PAL: 30 rows). */
 void sor2_vdp_init_regs(void);
-/* $00ADB0: a jump from the ground with the buttons (D7.W) when able; true
+/* $00ADB0: a special (A; state $24, or $28 with Left or Right held)
+ * from the ground with the buttons (D7.W) when able; true
  * when taken (the original returns past its caller). No spec of its own. */
-bool sor2_jump_if_able(uint32_t self, uint16_t buttons);
+bool sor2_special_if_able(uint32_t self, uint16_t buttons);
 /* $00AEF4: an attack that moves with the held direction (+$4B). */
 void sor2_moving_attack_state(uint32_t self, uint8_t d3);
 /* $00B0AA: a leaping attack. */
@@ -1001,8 +1002,8 @@ void sor2_kind22_crouch(uint32_t self);
 void sor2_kind22_recover(uint32_t self);
 /* $020174: enemy kind $32, state $26: sliding back. */
 void sor2_kind50_slide(uint32_t self);
-/* $00B18A: a player's special attack (d3: the dispatcher's D3.B, for $004CBE). */
-void sor2_special_attack_state(uint32_t self, uint8_t d3);
+/* $00B18A: Max's special, player state $24 of kind 0 (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_special_max(uint32_t self, uint8_t d3);
 /* sor2_enemy_lurk_wake.c: kinds $20, $18 and $1E waiting out of sight. */
 void sor2_kind32_wait(uint32_t self);
 void sor2_kind24_lurk(uint32_t self);
@@ -1218,8 +1219,8 @@ void sor2_kind30_grab(uint32_t self, uint8_t d3);
 void sor2_kind38_swing_state(uint32_t self, uint8_t d3);
 /* $0137A4: enemy kind $26, state $0C: held, until thrown or it breaks free. */
 void sor2_kind38_held(uint32_t self);
-/* $00AF6E: a player's hop attack state (d3: the dispatcher's D3.B, for $004CBE). */
-void sor2_hop_attack_state(uint32_t self, uint8_t d3);
+/* $00AF6E: Axel's forward special, player state $28 of kind 2 (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_forward_special_axel(uint32_t self, uint8_t d3);
 /* $0204D0: enemy kind $32, state $34: a dash. */
 void sor2_kind50_dash(uint32_t self);
 /* $01EC54: enemy kind $30, state $1A: at the animation's end, state $1C and a sound. */
@@ -1273,8 +1274,8 @@ void sor2_kind32_hold_then_lift(uint32_t self, uint8_t d3);
 void sor2_kind32_attack_state(uint32_t self, uint8_t d3);
 /* $020672: kind $32 state $38, a sliding leap (d3: as $0202D8). */
 void sor2_kind32_slide_leap_state(uint32_t self, uint8_t d3);
-/* $00B2B4: a player's special attack, the same code as $00B18A (d3: the dispatcher's D3.B, for $004CBE). */
-void sor2_special_attack_state_b2b4(uint32_t self, uint8_t d3);
+/* $00B2B4: Skate's special, player state $24 of kind 6, the same code as $00B18A (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_special_skate(uint32_t self, uint8_t d3);
 
 /* Kind $14 (table $01C110): $01D050 splits the pair into its twin; its
  * states $2A ($01CBDA), $2C ($01CC2C), $36 ($01CCEE), $38

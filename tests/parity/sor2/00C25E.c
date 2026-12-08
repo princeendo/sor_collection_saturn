@@ -14,7 +14,7 @@
  * @sweep FFFC22 0 0 --or8 48 40
  * @sweep FFFC22 0 0 --or8 48 80
  * @mutant /^void sor2_hit_reel_state/,/^}/s/sor2_w32(self + OBJ_X_STEP, 0u);//
- * @mutant /^void sor2_hit_reel_state/,/^}/s/if (sor2_jump_if_able(self, buttons)) return;//
+ * @mutant /^void sor2_hit_reel_state/,/^}/s/if (sor2_special_if_able(self, buttons)) return;//
  * @mutant /^void sor2_hit_reel_state/,/^}/s/if (sor2_hit_reaction(self)) return;//
  * @mutant /^void sor2_hit_reel_state/,/^}/s/>= 0x12u/>= 0x14u/
  * @mutant /^void sor2_hit_reel_state/,/^}/s/>= 0x12u/>= 0x10u/

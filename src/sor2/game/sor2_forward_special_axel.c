@@ -1,5 +1,6 @@
 /*
- * A player's attack state $00AF6E (M2.2c): a hop attack that the per-kind
+ * Axel's forward special $00AF6E (M2.2c; kind 2, state $28: A pressed with Left
+ * or Right held, $00ADC0), a hop that the per-kind
  * state tables dispatch to ($00B47A, $00B516), with the object in A2.
  * Its callers read no register it leaves.
  */
@@ -23,7 +24,7 @@ enum {
 /*
  * @routine $00AF6E
  *
- * A hop attack of `self` (A2): the hit and hold reactions first
+ * Axel's forward special (a hop) of `self` (A2): the hit and hold reactions first
  * ($00541A, $00552C; taken: nothing more), then the hit-stop +$4A counts
  * down. At the animation's last frame it stands: +$48 bit 2 cleared,
  * height 0, animation 0 with its facing, state 2, +$9E = 0 and +$80 less
@@ -32,7 +33,7 @@ enum {
  * (signed) the height +$5E moves by +$2E, which grows by $4000; on the
  * ground (neither negative) it lands: +$48 bit 2, sound $0422, height 0.
  */
-void sor2_hop_attack_state(uint32_t self, uint8_t d3) {
+void sor2_forward_special_axel(uint32_t self, uint8_t d3) {
     if (sor2_hit_reaction(self)) return;
     if (sor2_hold_reaction(self)) return;
     const uint8_t n = sor2_r8(self + OBJ_FREEZE);

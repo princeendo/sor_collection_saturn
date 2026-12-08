@@ -25,12 +25,12 @@ static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8
     const uint32_t slot = table + state - 2u;
     const uint32_t handler = slot + (uint32_t)(int32_t)(int16_t)sor2_be16(sor2_data(slot, 2u));
     switch (handler) {
-    case 0x00AE96u: sor2_attack_state(self, d3); break;
+    case 0x00AE96u: sor2_special_axel(self, d3); break;
     case 0x00AEF4u: sor2_moving_attack_state(self, d3); break;
-    case 0x00AF6Eu: sor2_hop_attack_state(self, d3); break;
-    case 0x00AFF8u: sor2_jump_attack_state(self, d3); break;
+    case 0x00AF6Eu: sor2_forward_special_axel(self, d3); break;
+    case 0x00AFF8u: sor2_special_blaze(self, d3); break;
     case 0x00B0AAu: sor2_leap_attack_state(self, d3); break;
-    case 0x00B18Au: sor2_special_attack_state(self, d3); break;
+    case 0x00B18Au: sor2_special_max(self, d3); break;
     case 0x00B558u: sor2_player_wait_start(self, other, buttons); break;
     case 0x00B5E0u: a6 = sor2_player_select(self, other, buttons, a6); break;
     case 0x00B522u: sor2_player_out(self); break;
@@ -62,7 +62,7 @@ static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8
     case 0x00C656u: sor2_player_weapon_throw(self); break;
     case 0x00C750u: sor2_player_hold_hit_state(self, d3); break;
     case 0x00C97Cu: sor2_player_land_score_state(self); break;
-    case 0x00B2B4u: sor2_special_attack_state_b2b4(self, d3); break;
+    case 0x00B2B4u: sor2_special_skate(self, d3); break;
     case 0x00B148u: sor2_forward_special_blaze(self, d3); break;
     case 0x00B256u: sor2_forward_special_max(self, d3); break;
     case 0x00B3A6u: sor2_forward_special_skate(self, d3, buttons); break;

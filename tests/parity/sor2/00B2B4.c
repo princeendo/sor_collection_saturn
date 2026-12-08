@@ -1,5 +1,5 @@
 /*
- * $00B2B4 sor2_special_attack_state_b2b4: the player in A2, from the player
+ * $00B2B4 sor2_special_skate: the player in A2, from the player
  * state dispatch ($00B47A, $00B516), with its D3.B; the dispatch reads no
  * register it leaves; work RAM is compared. A hit's sound ($02xx from
  * $004CBE) reads the Z80 bus; those captures replay and are compared
@@ -27,8 +27,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_special_attack_state_b2b4(in->a[2], (uint8_t)in->d[3]);
+    sor2_special_skate(in->a[2], (uint8_t)in->d[3]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x00B2B4u, call, "sor2_special_attack_state_b2b4", 2u)
+SOR2_PARITY_ENTRY(0x00B2B4u, call, "sor2_special_skate", 2u)

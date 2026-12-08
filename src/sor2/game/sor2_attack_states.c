@@ -61,13 +61,14 @@ static void attack(uint32_t self, uint8_t d3) {
 /*
  * @routine $00AE96
  *
- * A standing attack of `self` (A2): wait out the hit-stop +$4A, then run
+ * Axel's special (kind 2, state $24: A pressed with no direction,
+ * $00ADC0) of `self` (A2): wait out the hit-stop +$4A, then run
  * the hit test ($004CBE, with the dispatcher's D3.B `d3`) each frame
  * until the animation's last frame, then stand (state 2, height 0). Its
  * callers (the state dispatch at $00B47A, $00B516) read no register it
  * leaves.
  */
-void sor2_attack_state(uint32_t self, uint8_t d3) {
+void sor2_special_axel(uint32_t self, uint8_t d3) {
     if (frozen(self)) return;
     if (last_frame(self)) {
         sor2_w32(self + OBJ_HEIGHT, 0u);
@@ -80,15 +81,15 @@ void sor2_attack_state(uint32_t self, uint8_t d3) {
 /*
  * @routine $00AFF8
  *
- * A jumping attack of `self` (A2): as $00AE96, but its end also clears
- * +$48 bit 2, and once landed (+$48 bit 2) it only waits. Up to frame 4
- * (signed) the height +$5E moves by the speed +$2E, which gravity raises
+ * Blaze's special (kind 4, state $24) of `self` (A2): as $00AE96, but
+ * its end also clears +$48 bit 2, and once landed (+$48 bit 2) it only
+ * waits. Up to frame 4 (signed) the height +$5E moves by the speed +$2E, which gravity raises
  * by $4000; while rising or in the air X (+$40's word) moves 1 forward
  * (back when +$0F bit 0 is set), and on reaching the ground it lands
  * (+$48 bit 2, sound $0422, height 0). Its callers ($00B47A, $00B516)
  * read no register it leaves.
  */
-void sor2_jump_attack_state(uint32_t self, uint8_t d3) {
+void sor2_special_blaze(uint32_t self, uint8_t d3) {
     if (frozen(self)) return;
     if (last_frame(self)) {
         sor2_w32(self + OBJ_HEIGHT, 0u);

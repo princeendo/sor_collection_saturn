@@ -261,7 +261,7 @@ void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons) {
  * @routine $00C25E
  *
  * The reel after a hit (state 4) of `self` (A2) with the dispatcher's
- * buttons (D7.W): +$5A cleared, then a jump ($00ADB0, sor2_jump_if_able)
+ * buttons (D7.W): +$5A cleared, then a special ($00ADB0, sor2_special_if_able)
  * or the hit reaction ($00541A) ends it; from animation $12 (unsigned)
  * the hold reaction ($00552C) too. With +$48 bit 7, or at the
  * animation's last frame with +$49 bit 4 (held), animation | $0C and
@@ -270,7 +270,7 @@ void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons) {
  */
 void sor2_hit_reel_state(uint32_t self, uint16_t buttons) {
     sor2_w32(self + OBJ_X_STEP, 0u);
-    if (sor2_jump_if_able(self, buttons)) return;
+    if (sor2_special_if_able(self, buttons)) return;
     if (sor2_hit_reaction(self)) return;
     if (sor2_r16(self + OBJ_ANIM) >= 0x12u && sor2_hold_reaction(self)) return;
     if ((sor2_r8(self + OBJ_FLAGS_48) & 0x80u) == 0u) {

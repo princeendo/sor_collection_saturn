@@ -1,5 +1,5 @@
 /*
- * A player's special attack state (M2.2c), which the player state
+ * Skate's special (M2.2c; kind 6, state $24), which the player state
  * dispatch ($00B47A, $00B516) reaches through the kinds' word tables.
  * The cartridge holds this code twice: $00B2B4 here is the same
  * instructions as $00B18A (sor2_player_special.c), for another state slot.
@@ -32,7 +32,7 @@ enum {
  * health +$80 loses 8 (the steps of $00AE96, in another order). Its
  * callers ($00B47A, $00B516) read no register it leaves.
  */
-void sor2_special_attack_state_b2b4(uint32_t self, uint8_t d3) {
+void sor2_special_skate(uint32_t self, uint8_t d3) {
     const uint8_t freeze = sor2_r8(self + OBJ_FREEZE);
     if (freeze != 0u) {
         sor2_w8(self + OBJ_FREEZE, (uint8_t)(freeze - 1u));

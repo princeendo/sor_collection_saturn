@@ -6,7 +6,7 @@
  * with Left or Right held, and state $24 (the special on the spot) with
  * neither; $00ADB0 lets it start only on the ground with health +$80 above
  * 8, and the move costs 8 health when it ends. Kind 2's state $28 (Axel)
- * is $00AF6E (sor2_hop_attack_state.c). The kinds' characters were read
+ * is $00AF6E (sor2_forward_special_axel.c). The kinds' characters were read
  * from the select screen: the routes research/m2.2a-routes/
  * forward-special-{max,blaze,skate}.txt run only $00B256, $00B148 and
  * $00B3A6 respectively.

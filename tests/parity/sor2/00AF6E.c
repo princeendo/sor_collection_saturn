@@ -1,5 +1,5 @@
 /*
- * $00AF6E sor2_hop_attack_state: the player in A2, the dispatcher's D3.B
+ * $00AF6E sor2_forward_special_axel: the player in A2, the dispatcher's D3.B
  * (for $004CBE's $0048E6). Its callers ($00B47A, $00B516) read no
  * register it leaves; work RAM and the port writes are compared.
  *
@@ -26,8 +26,8 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_hop_attack_state(in->a[2], (uint8_t)in->d[3]);
+    sor2_forward_special_axel(in->a[2], (uint8_t)in->d[3]);
     return true;
 }
 
-SOR2_PARITY_ENTRY(0x00AF6Eu, call, "sor2_hop_attack_state", 2u)
+SOR2_PARITY_ENTRY(0x00AF6Eu, call, "sor2_forward_special_axel", 2u)
