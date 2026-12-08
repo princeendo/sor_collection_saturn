@@ -165,9 +165,6 @@ static void effects_step(void) {
  * D7.W = $FFFF (the effects loop's DBF) and A6 = $FFEC80 (the 2p-ab-brawl
  * route's values there, stage word $02, area $08). Its caller, the
  * area flow $008188, reads no register it leaves.
- *
- * Unverified, not cased in sor2_area_flow: the route's one capture does
- * not replay (tests/parity/sor2/008626.c).
  */
 void sor2_area_end_walk_out(uint8_t d3) {
     (void)sor2_end_health();
