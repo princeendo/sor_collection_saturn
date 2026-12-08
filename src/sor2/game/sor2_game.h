@@ -1605,7 +1605,6 @@ void sor2_kind32_thrown_landing_state(uint32_t self);
 /* $008234: the game's end: the players' initials entry, their frames until both are out, then the ending's mode (d3: $008188's D3.B). */
 void sor2_game_end(uint8_t d3);
 
-#endif
 
 /* Helpers of the stage frame (sor2_stage_frame.c) that the demo's and the duel's frames share. */
 uint8_t sor2_bcd_sub(uint8_t dst, uint8_t src, unsigned *x); /* SBCD on one byte; *x the borrow */
@@ -1619,3 +1618,5 @@ void sor2_stage_dma_with_bus(uint32_t len_regs, uint32_t src_regs, uint16_t cmd_
 sor2_left_t sor2_play_objects(sor2_left_t r);
 /* $007986: time over (the stage's and the demo's frames). */
 void sor2_stage_time_over(sor2_left_t r);
+
+#endif
