@@ -171,6 +171,8 @@ static void check(uint32_t self, const sor2_target_t *t) {
 }
 
 /* $012068: the move kind +$CE's code (the word offsets at $012076).
+ * @inside $012118 (move kind 5, the sixth slot of the table at $012076:
+ * a way from the target, then walk; 01201A.c's +$CE sweeps run it)
  * ($00F496 always clears C: its BCS branches are never taken.) */
 static void by_move(uint32_t self, sor2_target_t t) {
     for (;;) {

@@ -1534,3 +1534,7 @@ void sor2_kind20_leap_back_state(uint32_t self, uint8_t d3);
 void sor2_kind20_rise_from_below_state(uint32_t self);
 /* $01339C: enemy kind $26, state $28: striking the held player again (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind26_hold_repeat_state(uint32_t self, uint8_t d3);
+/* $012560: enemy kind $24, state $0E: held from behind, breaking free after $12 frames. */
+void sor2_kind24_held_behind_state(uint32_t self);
+/* $012462: enemy kind $24, state $2C: breaking free with a strike (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind24_break_free_state(uint32_t self, uint8_t d3);
