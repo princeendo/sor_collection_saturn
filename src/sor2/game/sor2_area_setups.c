@@ -158,6 +158,34 @@ void sor2_area_setup_009cbe(uint8_t d3, uint32_t palette, uint32_t a1) {
     sor2_area_start_tail(d3, palette);
 }
 
+/* $FF9800-$FF9FFF: 512 longs of `d2`, $00910C's D2 (the code at $009BF0,
+ * $009DD8, $009F46): its low word is $FFFF for these handlers' areas (both
+ * planes drawn: $0017D0's DBRA), its upper word what reached $00910C or
+ * its frame waits' linked placement ($01101A) left (sor2_area_setup). */
+static void fill_9800(uint32_t d2) {
+    for (uint32_t i = 0; i < 0x200u; i++) sor2_w32(0xFFFF9800u + 4u * i, d2);
+}
+
+/*
+ * @routine $009BD4
+ *
+ * Stage $0A, area 0 (the stage's start): $FFE7B0-$FFEBAF cleared; the
+ * locks 0 and $FF; $FF9800 filled with `d2` ($00910C's D2); $FFFC72
+ * cleared, $FFFC74 = $FFFF; the sound $010D; the stage title ($00907C);
+ * $FFFC68 = $0A22 (after the MOVEM restore); the tail.
+ */
+void sor2_area_setup_009bd4(uint8_t d3, uint32_t palette, uint32_t d2) {
+    sor2_area_clear_line_scroll();
+    locks(0u, 0xFFu);
+    fill_9800(d2);
+    sor2_w16(LIMIT, 0u);
+    sor2_w16(LIMIT_NEXT, 0xFFFFu);
+    sor2_sound_request(0x010Du);
+    sor2_stage_title();
+    sor2_w16(FIRST_COLOUR, 0x0A22u);
+    sor2_area_start_tail(d3, palette);
+}
+
 /*
  * @routine $009E68
  *

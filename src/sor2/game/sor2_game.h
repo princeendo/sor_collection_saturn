@@ -1631,5 +1631,7 @@ void sor2_dma_with_bus(uint32_t len, uint32_t src, uint16_t src_hi, uint16_t cmd
 
 /* $FFE7B0-$FFEBAF cleared: the line scroll table (the area set-ups' loop, sor2_area_setups.c). */
 void sor2_area_clear_line_scroll(void);
+/* $009BD4: stage $0A area 0's set-up ($FF9800 filled with `d2`, $00910C's D2; sound $010D, the stage title, the tail). */
+void sor2_area_setup_009bd4(uint8_t d3, uint32_t palette, uint32_t d2);
 
 #endif
