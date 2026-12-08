@@ -1590,3 +1590,15 @@ void sor2_area_setup_00a43a(uint8_t d3, uint32_t palette);
 void sor2_area_setup_00a3a6(uint8_t d3, uint32_t palette, uint32_t d2);
 
 #endif
+/* $011C7A: item kind $46's states 2, 8, $0A (table $0109FA): the fuse counts down. */
+void sor2_kind46_fuse_count_state(uint32_t self);
+/* $011C62: item kind $46's state $10: a new fuse, then state 8. */
+void sor2_kind46_fuse_light_state(uint32_t self);
+/* $011CA6: item kind $46's state 4: knocked loose, falls and bounces until the fuse runs out. */
+void sor2_kind46_fuse_fall_state(uint32_t self);
+/* $01A3FE: kind $20 state $22: rises until its Z speed turns, then stands. */
+void sor2_kind20_slow_rise_state(uint32_t self);
+/* $01E5C4: kind $2C state $28: the drop in lands (shake, sound $0426), then stands. */
+void sor2_kind2c_drop_in_land_state(uint32_t self);
+/* $01FF0C: kind $32 state $24: on its feet after a throw, +$D0 frames, then stands. */
+void sor2_kind32_thrown_landing_state(uint32_t self);

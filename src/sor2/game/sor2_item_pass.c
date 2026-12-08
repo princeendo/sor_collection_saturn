@@ -47,7 +47,10 @@ static void run_state(uint32_t self, uint8_t d3) {
     case 0x01BC86u: sor2_kind16_land_offset(self); break;
     /* Not run in Stage 1 (ticks 1623-15489 of the route, with and
      * without held life): $011C62 $011C7A $011CA6 $011CF8, the other enemy kinds'
-     * handlers, and any other address. */
+     * handlers, and any other address. Kind $46's states (table $0109FA): */
+    case 0x011C62u: sor2_kind46_fuse_light_state(self); break; /* state $10 */
+    case 0x011C7Au: sor2_kind46_fuse_count_state(self); break; /* states 2, 8, $0A */
+    case 0x011CA6u: sor2_kind46_fuse_fall_state(self); break;  /* state 4 */
     case 0x01BBD0u: sor2_kind22_thrown(self); break;
     case 0x011CF8u: sor2_item_bounce_fuse(self); break;
     case 0x01722Au: sor2_kind24_chain_head_state(self); break;
