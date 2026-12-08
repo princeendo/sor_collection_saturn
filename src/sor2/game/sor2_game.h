@@ -1538,7 +1538,6 @@ void sor2_kind24_held_behind_state(uint32_t self);
 /* $012462: enemy kind $24, state $2C: breaking free with a strike (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind24_break_free_state(uint32_t self, uint8_t d3);
 
-#endif
 /* $0008C2: one pad's frame of a demo (pad A1, playback state A2, stream table A3). */
 void sor2_demo_pad_feed(uint32_t pad, uint32_t state, uint32_t streams);
 /* $023014: start the story's timed fade out (D1.W period, D6.W offset, D7.W count, A6 colours). */
@@ -1547,3 +1546,5 @@ void sor2_story_fade_out_start(uint16_t period, uint16_t offset, uint16_t count,
 void sor2_demo_frame(uint8_t d3);
 /* $006214: a demo player's face to the VDP and name to +$78 (A2). */
 void sor2_demo_player_face(uint32_t self);
+
+#endif
