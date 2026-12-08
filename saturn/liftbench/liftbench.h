@@ -96,7 +96,7 @@ static inline lb_result_t lb_reference_result(uint32_t pc, const uint32_t d[8], 
  * run nothing, for an entry not lifted. */
 static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[8], lb_result_t *result) {
     const uint32_t d3 = d[3];
-    const sor2_left_t left = {(uint8_t)d3, (uint16_t)d[6], (uint16_t)d[7], a[6], 0u};
+    const sor2_left_t left = {.d3 = (uint8_t)d3, .d6 = (uint16_t)d[6], .d7 = (uint16_t)d[7], .a6 = a[6], .d2 = d[2], .loose = 0u};
     *result = 0u;
     switch (pc & 0x00FFFFFFu) {
     case 0x00EFA0u: {
