@@ -1478,7 +1478,33 @@ void sor2_area_wait_dma(void);
 void sor2_area_load_tiles(uint32_t src, uint32_t cmd, uint32_t regs);
 /* $0098DC's area set-up handlers (sor2_area_setups.c): the caller's D3.B
  * and $00910C's A6 (the area's palette) where they reach the tail. */
+void sor2_area_setup_009c28(uint8_t d3, uint32_t palette);
 void sor2_area_setup_009b6e(void);
 void sor2_area_setup_009c9c(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009aee(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009df4(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009e68(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009fbe(void);
+void sor2_area_setup_009fc6(uint8_t d3, uint32_t palette);
+void sor2_area_setup_00a03a(uint8_t d3, uint32_t palette);
+void sor2_area_setup_00a0ae(void);
+void sor2_area_setup_00a0b8(uint8_t d3, uint32_t palette);
+void sor2_area_setup_00a0b6(void);
+void sor2_area_setup_00a0da(uint8_t d3, uint32_t palette);
+void sor2_area_setup_00a0ec(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009d5a(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009bcc(void);
+void sor2_area_setup_009bba(void);
+void sor2_area_setup_009d88(uint8_t d3, uint32_t palette);
+void sor2_area_setup_0099fc(void);
+void sor2_area_setup_00a0f0(uint8_t d3, uint32_t palette);
+void sor2_area_setup_00a17a(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009b76(uint32_t palette);
+void sor2_area_setup_009ba6(void);
+void sor2_area_setup_00a1aa(uint8_t d3, uint32_t palette);
+void sor2_area_setup_00a220(uint8_t d3, uint32_t palette);
+void sor2_area_setup_00a252(void);
+void sor2_area_setup_00a266(void);
+void sor2_area_setup_00a278(uint8_t d3, uint32_t palette);
 
 #endif
