@@ -1527,7 +1527,6 @@ sor2_left_t sor2_bg_scroll_slide_lines_draw(sor2_left_t in);  /* $003616: reads 
 /* $00A322: the duel's stage 4 area set-up (sound $0102, display on, the tail). */
 void sor2_area_setup_00a322(uint8_t d3, uint32_t palette);
 
-#endif
 /* $01A86E: enemy kind $20, state $30: leaping back after a throw (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind20_leap_back_state(uint32_t self, uint8_t d3);
 /* $01A8CC: enemy kind $20, state $34: coming up from below the floor. */
@@ -1538,3 +1537,5 @@ void sor2_kind26_hold_repeat_state(uint32_t self, uint8_t d3);
 void sor2_kind24_held_behind_state(uint32_t self);
 /* $012462: enemy kind $24, state $2C: breaking free with a strike (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind24_break_free_state(uint32_t self, uint8_t d3);
+
+#endif
