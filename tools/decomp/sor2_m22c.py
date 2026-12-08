@@ -37,9 +37,15 @@ from tools.decomp.sor2_m22b import (call_edges, dispatch_targets, inner_entries,
 
 # Capture preference: parity captures an entry on the first route here that
 # runs it. "2p-ab-brawl", "join" and "nohold" are sor2_parity.sh's default
-# captures; the others need "@route NAME" in the spec.
+# captures; the others need "@route NAME" in the spec. The M2.2c-coverage
+# hand routes (waves 8-9) come last, so an entry an earlier route runs keeps
+# its capture there.
 ROUTES = ("2p-ab-brawl", "nohold", "join", "2p-ms-air", "1p-brawl", "1p-air", "1p-grapple",
-          "duel", "continue-gameover", "options")
+          "duel", "continue-gameover", "options",
+          "attract-idle", "duel-stage-02", "duel-stage-04", "duel-stage-06", "duel-stage-0c-p2-ko",
+          "duel-stage-0e", "duel-p2-ko", "duel-p2-ko-match", "forward-special-max",
+          "forward-special-blaze", "forward-special-skate", "1p-kind2c-jump-hold",
+          "1p-kind32-idle-vault", "2p-stage2-walk-out")
 
 
 def first_runs(run_dir: Path, routes: Sequence[str] = ROUTES) -> dict[int, tuple[int, str, int, str]]:

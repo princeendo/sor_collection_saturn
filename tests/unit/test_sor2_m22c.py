@@ -49,3 +49,15 @@ def test_tail_edges_point_at_the_owner_of_shared_code() -> None:
     rows = sor2_m22c.order_queue({0x100: set(), 0x200: set()}, set(), runs, tails)
     assert [x["entry"] for x in rows] == [0x100, 0x200]
     assert rows[1]["tails"] == "$000100" and rows[0]["tails"] == "-"
+
+
+def test_every_route_has_a_run_and_a_script() -> None:
+    """Each name in ROUTES is run by tools/decomp/sor2_m22c.sh, and each
+    hand route has its input script (nohold and join come from elsewhere)."""
+    repo = Path(__file__).resolve().parents[2]
+    sh = (repo / "tools" / "decomp" / "sor2_m22c.sh").read_text()
+    for route in sor2_m22c.ROUTES:
+        assert f" {route} " in sh or f" {route}\n" in sh or f" {route};" in sh, route
+        if route not in ("nohold", "join"):
+            assert (repo / "research" / "m2.2a-routes" / f"{route}.txt").is_file(), route
+    assert len(set(sor2_m22c.ROUTES)) == len(sor2_m22c.ROUTES)

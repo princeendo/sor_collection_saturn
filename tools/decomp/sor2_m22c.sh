@@ -11,7 +11,9 @@
 #    2p-ms-air, 1p-brawl, 1p-air, 1p-grapple), the Duel, continue/game-over
 #    and options routes without it, the mid-game join script, and the
 #    two-player route without --hold-life cut at the title
-#    (sor2_m22b.py nohold-script).
+#    (sor2_m22b.py nohold-script); then the M2.2c-coverage hand routes
+#    (waves 8-9): those named 1p-* or 2p-* with the life held, as
+#    tests/parity/sor2_parity.sh replays them, the others without.
 # 3. tools/decomp/sor2_m22c.py queue: the routines left to lift, callees
 #    first, each with the route and tick parity should capture it from.
 #
@@ -68,6 +70,14 @@ run continue-gameover "" "$routes/continue-gameover.txt" &
 run options "" "$routes/options.txt" &
 run join "" tests/parity/scripts/sor2_p2_join.txt &
 run nohold "" "$out/nohold.txt" &
+for r in 1p-kind2c-jump-hold 1p-kind32-idle-vault 2p-stage2-walk-out; do
+    run "$r" --hold-life "$routes/$r.txt" &
+done
+for r in attract-idle duel-stage-02 duel-stage-04 duel-stage-06 duel-stage-0c-p2-ko \
+    duel-stage-0e duel-p2-ko duel-p2-ko-match forward-special-max forward-special-blaze \
+    forward-special-skate; do
+    run "$r" "" "$routes/$r.txt" &
+done
 wait
 
 shasum -a 256 "$rom" "$routes"/*.txt tests/parity/scripts/sor2_p2_join.txt \
