@@ -208,6 +208,11 @@ for e in $entries; do
         continue
     fi
     caps="$out/$e.caps"
+    # "@capture-at XXXXXX": captures at a sibling entry (the same caller
+    # and object register), replayed from this entry (--as), for a handler
+    # no route runs; its sweeps set the state the handler expects.
+    at=$(spec "$e" capture-at | tr -d '$')
+    at=${at:-$e}
     rn=$(route_name "$e")
     if [ ! -f "research/m2.2a-routes/$rn.txt" ]; then
         printf '%s FAIL: no route research/m2.2a-routes/%s.txt\n' "$e" "$rn" >> "$report"
@@ -215,13 +220,13 @@ for e in $entries; do
         continue
     fi
     # shellcheck disable=SC2046
-    printf '%s route %s\n' "$e" "$(capture "$e" "$(from_tick "$e")" "$(every "$e")" 512 "research/m2.2a-routes/$rn.txt" \
+    printf '%s route %s\n' "$e" "$(capture "$at" "$(from_tick "$e")" "$(every "$e")" 512 "research/m2.2a-routes/$rn.txt" \
         "$caps.route" $(route_hold "$rn"))" >> "$report"
-    printf '%s join %s\n' "$e" "$(capture "$e" 2100 "$(join_every "$e")" 128 tests/parity/scripts/sor2_p2_join.txt \
+    printf '%s join %s\n' "$e" "$(capture "$at" 2100 "$(join_every "$e")" 128 tests/parity/scripts/sor2_p2_join.txt \
         "$caps.join")" >> "$report"
     : > "$caps.nohold"
     if [ -n "$(spec "$e" nohold-every)" ]; then
-        printf '%s nohold %s\n' "$e" "$(capture "$e" "$(nohold_from "$e")" "$(spec "$e" nohold-every)" 256 \
+        printf '%s nohold %s\n' "$e" "$(capture "$at" "$(nohold_from "$e")" "$(spec "$e" nohold-every)" 256 \
             "$out/nohold.txt" "$caps.nohold")" >> "$report"
     fi
     cat "$caps.route" "$caps.join" "$caps.nohold" > "$caps"
@@ -230,6 +235,7 @@ for e in $entries; do
     # through a sound request (the driver polls the Z80 bus) replays and is
     # compared; a candidate that leaves out or reorders a read differs.
     allow=--device-reads
+    if [ "$at" != "$e" ]; then allow="$allow --as $e"; fi
     if grep -q '^ \* @unreplayable' "tests/parity/sor2/$e.c"; then allow="$allow --allow-unreplayable"; fi
     if grep -q '^ \* @through-waits' "tests/parity/sor2/$e.c"; then allow="$allow --through-waits"; fi
     if grep -q '^ \* @export-console' "tests/parity/sor2/$e.c"; then allow="$allow --export-console"; fi

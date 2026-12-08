@@ -50,6 +50,11 @@
  * --dead FROM TO (a spec's @dead FROM TO, work RAM addresses $FFxxxx, both
  * ends included) leaves those bytes out of the compare: bytes nothing reads
  * (the area flow's saved D6/D7/A6 at $FFFC32-$FFFC39, D-121). At most four.
+ * --as ENTRY (a spec's @capture-at): the captures were taken at another
+ * routine's entry (a sibling state handler with the same object in A2 and
+ * the same caller); each is replayed from ENTRY instead, on both sides,
+ * for a handler no route runs (M2.2c-coverage). Sweeps then set the state
+ * the handler expects.
  * --allow-unreplayable (a spec's @unreplayable) passes a run whose
  * captures the reference cannot replay are skipped, when the rest pass and
  * are at least half.
@@ -273,6 +278,7 @@ int main(int argc, char **argv) {
     int reg_num[8]; /* 0-7 D0-D7, 8-15 A0-A7 */
     uint32_t reg_val[8];
     int regs = 0;
+    uint32_t as_entry = 0u; /* --as ENTRY: replay each capture from ENTRY instead */
     for (int i = 4; i < argc; i++) {
         if (strcmp(argv[i], "--sweep") == 0 && i + 3 < argc) {
             sweep_off = strtol(argv[i + 1], NULL, 16);
@@ -317,6 +323,8 @@ int main(int argc, char **argv) {
             g_dead_hi[g_dead_n] = (uint32_t)strtoul(argv[i + 2], NULL, 16) & 0xFFFFu;
             g_dead_n++;
             i += 2;
+        } else if (strcmp(argv[i], "--as") == 0 && i + 1 < argc) {
+            as_entry = (uint32_t)strtoul(argv[++i], NULL, 16) & 0x00FFFFFFu;
         } else if (strcmp(argv[i], "--allow-unreplayable") == 0) {
             g_allow_unreplayable = true;
         } else {
@@ -327,6 +335,7 @@ int main(int argc, char **argv) {
     unsigned long captures = 0u;
     while (captures < max && fread(&in, sizeof in, 1u, caps) == 1u) {
         captures++;
+        if (as_entry != 0u) in.pc = as_entry;
         for (long delta = sweep_from; delta <= sweep_to; delta += sweep_step) {
             run = in;
             for (int k = 0; k <= pokes; k++) {

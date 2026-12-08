@@ -14,6 +14,9 @@
  *                     the rest pass and are at least half
  *       @through-dma  with @through-waits: each wait also clears the
  *                     pending DMA bit 0 of $FFFC54, as VBlank does
+ *       @capture-at XXXXXX  capture at that sibling entry (same caller,
+ *                     same object register) and replay from this one,
+ *                     for a handler no route runs; sweeps set its state
  *       @dead FROM TO leave work RAM bytes FROM..TO ($FFxxxx) out of the
  *                     compare; only bytes no code reads (say why)
  *   - the adapter: calls the lifted C on g_wram with what the 68000 callers
