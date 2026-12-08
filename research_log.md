@@ -1,5 +1,47 @@
 # Research Log
 
+## 2026-12-08 — Wave 9: duel set-ups, the game's end, the last never-run entries
+
+Seven workers:
+
+- W9-D audited the 45 `sor2_outside_slice` sites (1,031 rows, one per
+  table slot): 907 already cased, 83 unreachable, 6 Japan only, 17 entries
+  to lift ([audit](research/m2.2c-outside-slice-audit.md)).
+- Lifted:
+  - the duel area set-ups `$00A2A0`, `$00A2CC`, `$00A3FA`, `$00A43A`
+  - `$008626`, the area end where both players walk out (route
+    `2p-stage2-walk-out`)
+  - `$008234`, the game's end
+  - the six open never-run entries, by `@capture-at` (reachability
+    unproven): `$011C62`, `$011C7A`, `$011CA6`, `$01A3FE`, `$01E5C4`,
+    `$01FF0C`
+  - `$0102A2`'s match end (route `duel-p2-ko-match`)
+- W9-E gave the demo and duel frames' copied helpers one owner, in
+  `sor2_stage_frame.c`.
+- Harness: `@through-tiles` makes each through-wait clear the players'
+  tile and colour flags (+`$1E` bits 5 and 6), as VBlank does when it
+  sends them. Without it, an animation that waits for its last frame never
+  ended.
+
+Not lifted:
+
+- `$009BD4`, `$009DAC`, `$009F2A`, `$00A34C`, `$00A3A6`. Each fills RAM
+  with D2. D2.W is `$FFFF`; its upper word depends on what ran before:
+  - `$0000` in most cases;
+  - `$0108` after a stage clear (`$008E9A`) or a duel round (`$0102CA`);
+  - the link's +`$06` when the object pass's linked placement `$01101A`
+    runs during the frame waits, while a player holds an object.
+  Drafts: `m22c-w6b-wip`, `m22c-w9a-wip`, `m22c-w9b-wip`.
+- `$013244`: kind `$38` state `$24` step 0 does `BCLR #7,$49(A3)` with the
+  previous enemy handler's A3.
+
+Parity (host), re-checked on `main`: 26 specs, 41,080 replays, 251 mutants
+rejected, 0 failures. Coverage on `main`: 652 lifted, 0 open. 44
+`sor2_outside_slice` calls remain; per the audit, all but the six entries
+above are unreachable, Japan only, or default arms whose slots are all
+cased. The item-table and no-table enemy rows are marked unreachable but
+not proven.
+
 ## 2026-12-07 — Wave 8: the never-run entries; coverage rule
 
 W8-H made `verify_coverage static` sort every manifest entry into one
