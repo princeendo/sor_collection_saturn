@@ -21,6 +21,10 @@
  * the frame's callees left. The fade keeps D6.W and A6 from the last
  * $001A18 (sor2_wait_frames_left) at $FFFC32-$FFFC39, which nothing reads
  * before $001824 or $001884 writes them again.
+ *
+ * The BCD step, the display and the set-up's DMAs ($0106C4-$01083A) are
+ * copies in the ROM of the stage frame's code; the stage frame's C
+ * (sor2_bcd_sub, sor2_stage_display, sor2_stage_dma_with_bus) runs them.
  */
 #include "sor2_game.h"
 SOR2_COLD_CODE
@@ -55,52 +59,10 @@ enum {
     STATE_PLAYING = 0x32u,     /* a state below it runs the timer */
     WINS_NEEDED = 2u,
     SCRIPT = 0xFFFFFA40u,      /* the stage script's object */
-    MODE2_COPY = 0xFFFFFDF6u,  /* word: VDP register 1 as last written */
-    MODE2_DISPLAY = 0x40u,
-    MODE2_DMA = 0x10u,
-    Z80_BUS = 0xA11100u,
     STAGE_TILES = 0x1BBE80u,
     HUD_MAP = 0x00A59Eu,
     BLANK_TILE = 0x0780u,
 };
-
-/* The 68000's SBCD on one byte: dst - src - *x in BCD; *x becomes the
- * decimal borrow (as in sor2_stage_frame.c). */
-static uint8_t bcd_sub(uint8_t dst, uint8_t src, unsigned *x) {
-    const int lo = (int)(dst & 0x0Fu) - (int)(src & 0x0Fu) - (int)*x;
-    int res = (int)(dst & 0xF0u) - (int)(src & 0xF0u) + lo;
-    if (lo < 0) res -= 6;
-    *x = res < 0 ? 1u : 0u;
-    if (*x != 0u) res -= 0x60;
-    return (uint8_t)(res & 0xFF);
-}
-
-/* The display off: bit 6 of $FFFDF7 cleared, then $FFFDF6 to the VDP. */
-static void display_off(void) {
-    sor2_w8(MODE2_COPY + 1u, (uint8_t)(sor2_r8(MODE2_COPY + 1u) & ~MODE2_DISPLAY));
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-}
-
-/* $0106C4-$01083A: a VDP DMA to VRAM with the Z80 off the bus (as the
- * stage's set-up, $007C48): mode 2 with DMA on, the length and source
- * registers, $9701, the command's high word and `cmd_lo`, mode 2 back,
- * the command as a long and the source's first word (the cartridge word
- * at `first`) by the CPU. */
-static void dma_with_bus(uint32_t len_regs, uint32_t src_regs, uint16_t cmd_lo, uint32_t cmd, uint32_t first) {
-    sor2_dev_write(Z80_BUS, 0x0100u, 2u);
-    while ((sor2_dev_read(Z80_BUS, 1u) & 0x01u) != 0u) {
-    }
-    sor2_vdp_ctrl((uint16_t)(sor2_r16(MODE2_COPY) | MODE2_DMA));
-    sor2_vdp_ctrl32(len_regs);
-    sor2_vdp_ctrl32(src_regs);
-    sor2_vdp_ctrl(0x9701u);
-    sor2_vdp_ctrl((uint16_t)(cmd >> 16));
-    sor2_vdp_ctrl(cmd_lo);
-    sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
-    sor2_vdp_ctrl32(cmd);
-    sor2_vdp_data(sor2_be16(sor2_data(first, 2u)));
-    sor2_dev_write(Z80_BUS, 0x0000u, 2u);
-}
 
 /* A player's start in the duel: +$B0 = $99999900, the panel's X +$0A,
  * no rounds won, two lives, its entry ($007E9C) and +$50 = $1E. */
@@ -122,7 +84,7 @@ static void player_start(uint32_t self, uint16_t x) {
 static void duel_set_up(uint8_t d3) {
     sor2_w8(0xFFFFFD10u, 0u);
     sor2_wait_frames(0u);
-    display_off();
+    sor2_stage_display(false);
     sor2_w8(0xFFFFFC17u, 0xFFu);
     sor2_w8(0xFFFFFC4Au, 0u);
     sor2_w8(0xFFFFFC4Cu, 0u);
@@ -137,10 +99,10 @@ static void duel_set_up(uint8_t d3) {
     sor2_load_graphics(STAGE_TILES, 0x5C000003u);
     sor2_vdp_ctrl(0x9205u);
     sor2_load_font();
-    dma_with_bus(0x940093C0u, 0x96B09554u, 0x0083u, 0x56800003u, 0x0360A8u);
-    dma_with_bus(0x940093C0u, 0x96B29524u, 0x0083u, 0x52800003u, 0x036448u);
-    dma_with_bus(0x94019310u, 0x96B19514u, 0x0083u, 0x7BE00003u, 0x036228u);
-    dma_with_bus(0x940193F0u, 0x96B295E4u, 0x0082u, 0x74000002u, 0x0365C8u);
+    sor2_stage_dma_with_bus(0x940093C0u, 0x96B09554u, 0x0083u, 0x56800003u, 0x0360A8u);
+    sor2_stage_dma_with_bus(0x940093C0u, 0x96B29524u, 0x0083u, 0x52800003u, 0x036448u);
+    sor2_stage_dma_with_bus(0x94019310u, 0x96B19514u, 0x0083u, 0x7BE00003u, 0x036228u);
+    sor2_stage_dma_with_bus(0x940193F0u, 0x96B295E4u, 0x0082u, 0x74000002u, 0x0365C8u);
     sor2_vdp_ctrl32(0x50000003u);
     for (unsigned i = 0; i < 0x140u; i++) sor2_vdp_data(BLANK_TILE);
     (void)sor2_draw_tile_map(HUD_MAP, 0x50A40003u, 3u, 3u);
@@ -333,8 +295,8 @@ void sor2_duel_frame(uint8_t d3) {
     }
     const uint8_t *step = sor2_data(TIMER_STEP, 2u);
     unsigned x = 0u;
-    sor2_w8(TIMER + 1u, bcd_sub(sor2_r8(TIMER + 1u), step[1], &x));
-    sor2_w8(TIMER, bcd_sub(sor2_r8(TIMER), step[0], &x));
+    sor2_w8(TIMER + 1u, sor2_bcd_sub(sor2_r8(TIMER + 1u), step[1], &x));
+    sor2_w8(TIMER, sor2_bcd_sub(sor2_r8(TIMER), step[0], &x));
     if (sor2_r8(TIMER + 1u) != 0u) return;
     sor2_draw_timer();
 }

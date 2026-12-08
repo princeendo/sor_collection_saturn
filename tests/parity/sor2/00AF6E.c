@@ -14,7 +14,7 @@
  * @sweep 18 -1 1 --set8 4A 00 --or8 48 04 --max 32
  * @mutant s/(uint8_t)(n - 1u)/(uint8_t)(n - 2u)/
  * @mutant s/OBJ_FRAME_END) \& 1u) != 0u/OBJ_FRAME_END) \& 2u) != 0u/
- * @mutant s/OBJ_COMBO) - 8u/OBJ_COMBO) - 7u/
+ * @mutant s/OBJ_HEALTH) - 8u/OBJ_HEALTH) - 7u/
  * @mutant s/if ((sor2_r8(self + OBJ_FLAGS_48) \& 0x04u) != 0u) return;//
  * @mutant s/OBJ_FRAME) > 4) return;/OBJ_FRAME) > 5) return;/
  * @mutant s/vz + 0x4000u/vz + 0x2000u/

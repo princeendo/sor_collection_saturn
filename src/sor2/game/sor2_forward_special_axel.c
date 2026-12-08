@@ -16,7 +16,7 @@ enum {
     OBJ_FLAGS_48 = 0x48u,  /* byte: bit 2, landed */
     OBJ_FREEZE = 0x4Au,    /* byte: hit-stop frames */
     OBJ_HEIGHT = 0x5Eu,    /* long: the height (negative: in the air) */
-    OBJ_COMBO = 0x80u,     /* word */
+    OBJ_HEALTH = 0x80u,    /* word: the health */
     OBJ_FLAG_9E = 0x9Eu,   /* byte */
     SOUND_LAND = 0x0422u,
 };
@@ -27,8 +27,8 @@ enum {
  * Axel's forward special (a hop) of `self` (A2): the hit and hold reactions first
  * ($00541A, $00552C; taken: nothing more), then the hit-stop +$4A counts
  * down. At the animation's last frame it stands: +$48 bit 2 cleared,
- * height 0, animation 0 with its facing, state 2, +$9E = 0 and +$80 less
- * 8. Before it, once landed (+$48 bit 2) it only waits; else the hit
+ * height 0, animation 0 with its facing, state 2, +$9E = 0 and the
+ * health +$80 less 8. Before it, once landed (+$48 bit 2) it only waits; else the hit
  * test ($004CBE, with the dispatcher's D3.B `d3`), and up to frame 4
  * (signed) the height +$5E moves by +$2E, which grows by $4000; on the
  * ground (neither negative) it lands: +$48 bit 2, sound $0422, height 0.
@@ -47,7 +47,7 @@ void sor2_forward_special_axel(uint32_t self, uint8_t d3) {
         sor2_w16(self + OBJ_ANIM, (uint16_t)(sor2_r16(self + OBJ_ANIM) & 1u));
         sor2_w16(self + OBJ_STATE, 2u);
         sor2_w8(self + OBJ_FLAG_9E, 0u);
-        sor2_w16(self + OBJ_COMBO, (uint16_t)(sor2_r16(self + OBJ_COMBO) - 8u));
+        sor2_w16(self + OBJ_HEALTH, (uint16_t)(sor2_r16(self + OBJ_HEALTH) - 8u));
         return;
     }
     if ((sor2_r8(self + OBJ_FLAGS_48) & 0x04u) != 0u) return;

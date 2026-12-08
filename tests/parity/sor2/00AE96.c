@@ -14,7 +14,7 @@
  * @mutant s/OBJ_FLAGS_1E) \& 0x01u/OBJ_FLAGS_1E) \& 0x02u/
  * @mutant s/sor2_w8(self + OBJ_FLAG_9E, 0u);//
  * @mutant s/if (sor2_r8(self + OBJ_HIT_LANDED) == 0u) return;//
- * @mutant s/OBJ_COMBO) - 8u/OBJ_COMBO) - 4u/
+ * @mutant s/OBJ_HEALTH) - 8u/OBJ_HEALTH) - 4u/
  * @mutant s/sor2_w8(self + OBJ_HIT_LANDED, 0xFFu)/sor2_w8(self + OBJ_HIT_LANDED, 0x7Fu)/
  * @mutant s/0x02u) != 0u) sor2_w8(self + OBJ_HIT_LANDED/0x02u) == 0u) sor2_w8(self + OBJ_HIT_LANDED/
  * @mutant s/or8(self + OBJ_FLAGS_49, 0x80u);//

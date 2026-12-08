@@ -71,8 +71,9 @@ enum {
 };
 
 /* The 68000's SBCD and ABCD on one byte: dst -/+ src -/+ *x in BCD; *x
- * becomes the decimal borrow or carry. */
-static uint8_t bcd_sub(uint8_t dst, uint8_t src, unsigned *x) {
+ * becomes the decimal borrow or carry. sor2_bcd_sub is the demo's and
+ * the duel's frames' too. */
+uint8_t sor2_bcd_sub(uint8_t dst, uint8_t src, unsigned *x) {
     const int lo = (int)(dst & 0x0Fu) - (int)(src & 0x0Fu) - (int)*x;
     int res = (int)(dst & 0xF0u) - (int)(src & 0xF0u) + lo;
     if (lo < 0) res -= 6;
@@ -92,8 +93,9 @@ static uint8_t bcd_add(uint8_t dst, uint8_t src, unsigned *x) {
 
 /* The stage script's object at $FFFA40: X scroll limit +$0A, the right
  * edge +$0C, the mode +$0E, +$10 = $FFFF, +$02 and +$06; then +$1E as a
- * word (`flags_word`) or, when `flags_word` is 0, only its byte cleared. */
-static void script_object(uint16_t limit, uint16_t edge, uint16_t mode, uint16_t x, uint16_t y, uint16_t flags_word) {
+ * word (`flags_word`) or, when `flags_word` is 0, only its byte cleared.
+ * The demo's frame's too. */
+void sor2_script_object(uint16_t limit, uint16_t edge, uint16_t mode, uint16_t x, uint16_t y, uint16_t flags_word) {
     sor2_w16(SCRIPT + 0x0Au, limit);
     sor2_w16(SCRIPT + 0x0Cu, edge);
     sor2_w16(SCRIPT + 0x0Eu, mode);
@@ -107,24 +109,27 @@ static void script_object(uint16_t limit, uint16_t edge, uint16_t mode, uint16_t
     }
 }
 
-/* The script object as play leaves it ($007A4E, $007AEE, $0078AE, $007E3A). */
-static void script_object_play(void) { script_object(0x05A0u, 0x009Cu, 0u, 0x0100u, 0x0050u, 0u); }
+/* The script object as play leaves it ($007A4E, $007AEE, $0078AE, $007E3A;
+ * the demo's $006180). */
+void sor2_script_object_play(void) { sor2_script_object(0x05A0u, 0x009Cu, 0u, 0x0100u, 0x0050u, 0u); }
 
-/* The display off or on: bit 6 of $FFFDF7, then $FFFDF6 to the VDP. */
-static void display(bool on) {
+/* The display off or on: bit 6 of $FFFDF7, then $FFFDF6 to the VDP
+ * (the demo's and the duel's set-ups turn it off too). */
+void sor2_stage_display(bool on) {
     const uint8_t low = sor2_r8(MODE2_COPY + 1u);
     sor2_w8(MODE2_COPY + 1u, (uint8_t)(on ? low | MODE2_DISPLAY : low & ~MODE2_DISPLAY));
     sor2_vdp_ctrl(sor2_r16(MODE2_COPY));
 }
 
-/* One play frame's objects ($007666-$0076A8, $007A02-$007A44): the
+/* One play frame's objects ($007666-$0076A8, $007A02-$007A44; the
+ * demo's frame's own copy, $005DE0-$005E26): the
  * floor push ($0076EE); each player's state ($00B4CC, the other player
  * in A1 and its buttons in D7.W) and shown life ($0077D4); the enemies
  * ($00DD8A) and their bars ($001DAE); the items ($010AF0); the camera
  * ($00385C), background ($003162) and the type $6C objects' timer
  * ($007B20). `r` is what $001A18 left; returns the registers the frame
  * leaves (see the file's comment). */
-static sor2_left_t play_objects(sor2_left_t r) {
+sor2_left_t sor2_play_objects(sor2_left_t r) {
     sor2_floor_push();
     r.d7 = sor2_r16(P1_BUTTONS);
     r = sor2_player_tick(P1, P2, r.d7, r);
@@ -162,10 +167,11 @@ void sor2_time_out_knock(uint32_t self) {
 /* $007986: time over: the sound $0446, the script object stopped, each
  * player in the game ($82 not negative) at life 0 and knocked down
  * ($007A7A) with the timer stopped, then 121 play frames and the script
- * object back. */
-static void time_over(sor2_left_t r) {
+ * object back. The demo's frame branches here too ($005E46). `r` is what
+ * the frame's callees left. */
+void sor2_stage_time_over(sor2_left_t r) {
     sor2_sound_request(0x0446u);
-    script_object(0x0780u, 0x00A0u, 2u, 0x00A0u, 0x0060u, 0x1000u);
+    sor2_script_object(0x0780u, 0x00A0u, 2u, 0x00A0u, 0x0060u, 0x1000u);
     if ((sor2_r16(P1 + OBJ_LIVES) & 0x8000u) == 0u) {
         sor2_w16(P1 + OBJ_LIFE, 0u);
         sor2_time_out_knock(P1);
@@ -177,9 +183,9 @@ static void time_over(sor2_left_t r) {
         sor2_w8(TIMER_STOP, 0xFFu);
     }
     for (unsigned i = 0; i <= 0x78u; i++) {
-        r = play_objects(sor2_wait_frames_left(0u, r));
+        r = sor2_play_objects(sor2_wait_frames_left(0u, r));
     }
-    script_object_play();
+    sor2_script_object_play();
 }
 
 /* $007AA4: both players out: the continue screen flag, the sound $0119,
@@ -188,9 +194,9 @@ static void time_over(sor2_left_t r) {
 static void game_over(void) {
     sor2_w8(CONTINUE, 0xFFu);
     sor2_sound_request(0x0119u);
-    script_object(0x0780u, 0x00A0u, 4u, 0x00A0u, 0x0060u, 0x1000u);
+    sor2_script_object(0x0780u, 0x00A0u, 4u, 0x00A0u, 0x0060u, 0x1000u);
     sor2_wait_frames(0x012Bu);
-    script_object_play();
+    sor2_script_object_play();
     sor2_w16(SCREEN_MODE, MODE_GAME_OVER);
 }
 
@@ -227,7 +233,7 @@ static void continue_counts(uint32_t self, uint32_t cmd_a, uint32_t cmd_b) {
  * the text at $007958 blanks the line, the script object back, the flag
  * $FFFC3F cleared and the sound 2. */
 static void continue_frame(void) {
-    script_object(0x0780u, 0x00A0u, 0u, 0x00A0u, 0x0060u, 0x1000u);
+    sor2_script_object(0x0780u, 0x00A0u, 0u, 0x00A0u, 0x0060u, 0x1000u);
     sor2_wait_frames(0u);
     if ((sor2_r16(P1 + OBJ_LIVES) & 0x8000u) == 0u && (sor2_dev_read(VERSION, 1u) & VERSION_EXPORT) == 0u &&
         (sor2_r8(P1_PRESSED) & 0x40u) != 0u) {
@@ -241,7 +247,7 @@ static void continue_frame(void) {
         if ((sor2_r8(P2_PRESSED) & 0x80u) == 0u) return;
     }
     sor2_draw_text_at(CONTINUE_TEXT);
-    script_object_play();
+    sor2_script_object_play();
     sor2_w8(CONTINUE, 0u);
     sor2_sound_request(2u);
 }
@@ -249,8 +255,10 @@ static void continue_frame(void) {
 /* $007C48-$007DBE: a VDP DMA to VRAM with the Z80 off the bus: mode 2
  * with DMA on, the length and source registers, $9701, the command's
  * high word and `cmd_lo`, mode 2 back, the command as a long and the
- * source's first word (the cartridge word at `first`) by the CPU. */
-static void dma_with_bus(uint32_t len_regs, uint32_t src_regs, uint16_t cmd_lo, uint32_t cmd, uint32_t first) {
+ * source's first word (the cartridge word at `first`) by the CPU. The
+ * demo's ($005EE2-$006058) and the duel's ($0106C4-$01083A) set-ups'
+ * copies too. */
+void sor2_stage_dma_with_bus(uint32_t len_regs, uint32_t src_regs, uint16_t cmd_lo, uint32_t cmd, uint32_t first) {
     sor2_dev_write(Z80_BUS, 0x0100u, 2u);
     while ((sor2_dev_read(Z80_BUS, 1u) & 0x01u) != 0u) {
     }
@@ -279,7 +287,7 @@ static void player_start(uint32_t self, uint16_t x) {
 static void stage_set_up(uint8_t d3) {
     sor2_w8(0xFFFFFD10u, 0u);
     sor2_wait_frames(0u);
-    display(false);
+    sor2_stage_display(false);
     sor2_w8(0xFFFFFC17u, 0xFFu);
     sor2_w8(0xFFFFFC4Au, 0u);
     sor2_w8(0xFFFFFC4Cu, 0u);
@@ -294,10 +302,10 @@ static void stage_set_up(uint8_t d3) {
     sor2_load_graphics(STAGE_TILES, 0x5C000003u);
     sor2_vdp_ctrl(0x9205u);
     sor2_load_font();
-    dma_with_bus(0x940093C0u, 0x96B09554u, 0x0083u, 0x56800003u, 0x0360A8u);
-    dma_with_bus(0x940093C0u, 0x96B29524u, 0x0083u, 0x52800003u, 0x036448u);
-    dma_with_bus(0x94019310u, 0x96B19514u, 0x0083u, 0x7BE00003u, 0x036228u);
-    dma_with_bus(0x940193F0u, 0x96B295E4u, 0x0082u, 0x74000002u, 0x0365C8u);
+    sor2_stage_dma_with_bus(0x940093C0u, 0x96B09554u, 0x0083u, 0x56800003u, 0x0360A8u);
+    sor2_stage_dma_with_bus(0x940093C0u, 0x96B29524u, 0x0083u, 0x52800003u, 0x036448u);
+    sor2_stage_dma_with_bus(0x94019310u, 0x96B19514u, 0x0083u, 0x7BE00003u, 0x036228u);
+    sor2_stage_dma_with_bus(0x940193F0u, 0x96B295E4u, 0x0082u, 0x74000002u, 0x0365C8u);
     sor2_vdp_ctrl32(0x50000003u);
     for (unsigned i = 0; i < 0x140u; i++) sor2_vdp_data(BLANK_TILE);
     (void)sor2_draw_tile_map(HUD_MAP, 0x50A40003u, 3u, 3u);
@@ -306,7 +314,7 @@ static void stage_set_up(uint8_t d3) {
     player_start(P2, 0x01D0u);
     for (uint32_t i = 0; i < 0x2C0u; i++) sor2_w32(0xFFFFF100u + 4u * i, 0u);
     sor2_reset_enemies();
-    script_object_play();
+    sor2_script_object_play();
     sor2_fade_palette(HUD_COLOURS, 0u, 7u, 0x1Fu);
     sor2_w16(0xFFFFFC6Au, sor2_r16(OPTION_FD04));
     sor2_w16(0xFFFFFC42u, (uint16_t)(sor2_r16(START_STAGE) * 2u));
@@ -359,18 +367,18 @@ void sor2_stage_frame(uint8_t d3) {
         return;
     }
     const sor2_left_t entry = {d3, 0u, 0u, 0u, 0u, 0u};
-    const sor2_left_t r = play_objects(sor2_wait_frames_left(0u, entry)); /* $007660 */
+    const sor2_left_t r = sor2_play_objects(sor2_wait_frames_left(0u, entry)); /* $007660 */
     sor2_area_flow(r.d3, r.d6, r.d7, r.a6);
     if (sor2_r16(P1 + OBJ_STATE) >= STATE_PLAYING && sor2_r16(P2 + OBJ_STATE) >= STATE_PLAYING) return;
     if (sor2_r8(TIMER_STOP) != 0u) return;
     if (sor2_r16(TIMER) == 0u) {
-        time_over(r);
+        sor2_stage_time_over(r);
         return;
     }
     const uint8_t *step = sor2_data(TIMER_STEP, 2u);
     unsigned x = 0u;
-    sor2_w8(TIMER + 1u, bcd_sub(sor2_r8(TIMER + 1u), step[1], &x));
-    sor2_w8(TIMER, bcd_sub(sor2_r8(TIMER), step[0], &x));
+    sor2_w8(TIMER + 1u, sor2_bcd_sub(sor2_r8(TIMER + 1u), step[1], &x));
+    sor2_w8(TIMER, sor2_bcd_sub(sor2_r8(TIMER), step[0], &x));
     if (sor2_r8(TIMER + 1u) != 0u) return;
     sor2_draw_timer();
 }

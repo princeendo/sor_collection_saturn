@@ -19,7 +19,7 @@ enum {
     OBJ_FLAGS_49 = 0x49u,    /* bit 1 the attack hit, 4, 5, 7 in play */
     OBJ_FREEZE = 0x4Au,      /* byte: hit-stop frames */
     OBJ_HEIGHT = 0x5Eu,      /* long: the height (16.16; negative: in the air) */
-    OBJ_COMBO = 0x80u,       /* word */
+    OBJ_HEALTH = 0x80u,      /* word: the health */
     OBJ_FLAGS_9B = 0x9Bu,    /* bit 0 */
     OBJ_FLAG_9E = 0x9Eu,     /* byte */
     OBJ_HIT_LANDED = 0xA6u,  /* byte: $FF when the attack hit */
@@ -41,7 +41,7 @@ static bool frozen(uint32_t self) {
     return true;
 }
 
-/* Stand again at an attack's end; +$80 less 8 when the attack hit. */
+/* Stand again at an attack's end; the health +$80 less 8 when the attack hit. */
 static void attack_done(uint32_t self) {
     or8(self + OBJ_FLAGS_49, 0x80u);
     sor2_w16(self + OBJ_ANIM, (uint16_t)(sor2_r16(self + OBJ_ANIM) & 1u));
@@ -49,7 +49,7 @@ static void attack_done(uint32_t self) {
     sor2_w8(self + OBJ_FLAG_9E, 0u);
     if (sor2_r8(self + OBJ_HIT_LANDED) == 0u) return;
     sor2_w8(self + OBJ_HIT_LANDED, 0u);
-    sor2_w16(self + OBJ_COMBO, (uint16_t)(sor2_r16(self + OBJ_COMBO) - 8u));
+    sor2_w16(self + OBJ_HEALTH, (uint16_t)(sor2_r16(self + OBJ_HEALTH) - 8u));
 }
 
 /* The hit test; +$A6 = $FF when it hit (+$49 bit 1). */

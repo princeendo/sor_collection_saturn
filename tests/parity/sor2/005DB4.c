@@ -43,7 +43,7 @@
  * @mutant s/if (sor2_r8(TIMER_STOP) != 0u) return;/if (sor2_r8(TIMER_STOP) == 0u) return;/
  * @mutant s/TIMER_STEP = 0x005E64u/TIMER_STEP = 0x0101F6u/
  * @mutant s/if (sor2_r8(TIMER + 1u) != 0u) return;/if (sor2_r8(TIMER + 1u) == 0u) return;/
- * @mutant s/r.d7 = sor2_r16(P1_BUTTONS);/r.d7 = sor2_r16(P2_BUTTONS);/
+ * @mutant s/    r = sor2_play_objects(r);//
  * @mutant s/sor2_w16(P1 + OBJ_LIVES, 2u);/sor2_w16(P1 + OBJ_LIVES, 3u);/
  * @mutant s/DEMO_KINDS + index + 2u/DEMO_KINDS + index/
  * @mutant s/sor2_w16(0xFFFFFC6Au, 4u);/sor2_w16(0xFFFFFC6Au, 2u);/
