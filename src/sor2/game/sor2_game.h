@@ -1483,6 +1483,8 @@ void sor2_area_setup_009b6e(void);
 void sor2_area_setup_009c9c(uint8_t d3, uint32_t palette);
 void sor2_area_setup_009aee(uint8_t d3, uint32_t palette);
 void sor2_area_setup_009df4(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009ed4(uint8_t d3, uint32_t palette);
+void sor2_area_setup_009f26(uint8_t d3, uint32_t palette);
 void sor2_area_setup_009e68(uint8_t d3, uint32_t palette);
 void sor2_area_setup_009fbe(void);
 void sor2_area_setup_009fc6(uint8_t d3, uint32_t palette);

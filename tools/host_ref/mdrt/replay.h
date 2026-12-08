@@ -34,6 +34,10 @@ typedef struct {
     uint32_t pc;                      /* the routine's entry */
     uint8_t wram[0x10000];
 } replay_state_t;
+/* The most bus accesses one replay logs; one more makes it unsupported.
+ * An area set-up that redraws the background through its frame waits
+ * ($009ED4, $009F26: 6,866) needs more than the 4,096 it had. */
+#define REPLAY_MAX_WRITES 16384u
 /* A bus access outside work RAM: a write, or (read set) a device read. */
 typedef struct { uint32_t addr; uint32_t value; uint8_t size; uint8_t read; } replay_write_t;
 typedef struct {
@@ -41,7 +45,7 @@ typedef struct {
     uint64_t cycles;                  /* from entry to return */
     uint64_t delay_cycles;            /* of those, bus refresh delays */
     uint32_t write_count;             /* bus accesses outside work RAM, in order */
-    replay_write_t writes[4096];      /* writes and device reads, one sequence */
+    replay_write_t writes[REPLAY_MAX_WRITES];      /* writes and device reads, one sequence */
     uint32_t read_count;              /* of those, device reads */
     bool supported;                   /* false: did not return to its caller */
     uint32_t stack_low;               /* reference: the lowest A7 it reached */

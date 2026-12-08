@@ -17,7 +17,7 @@
 #include "sor2_parity_entry.h"
 
 /* Device writes, logged in the reference's format for check(). */
-static replay_write_t g_dev_log[4096];
+static replay_write_t g_dev_log[REPLAY_MAX_WRITES];
 static uint32_t g_dev_count;
 static bool g_dev_overflow;
 static uint32_t g_dev_reads; /* the candidate's device reads so far */

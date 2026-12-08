@@ -115,6 +115,26 @@ void sor2_area_setup_009df4(uint8_t d3, uint32_t palette) {
 }
 
 /*
+ * @routine $009ED4
+ *
+ * The tiles $117F98, then the tail ($009F26, the table's next entry, is
+ * its jump to the tail alone).
+ */
+void sor2_area_setup_009ed4(uint8_t d3, uint32_t palette) {
+    handler_tiles(0x117F98u);
+    sor2_area_start_tail(d3, palette);
+}
+
+/*
+ * @routine $009F26
+ *
+ * The jump to the tail alone.
+ */
+void sor2_area_setup_009f26(uint8_t d3, uint32_t palette) {
+    sor2_area_start_tail(d3, palette);
+}
+
+/*
  * @routine $009E68
  *
  * The tiles $106AE0, the locks cleared, the sound $010F, the tail.

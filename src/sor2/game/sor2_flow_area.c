@@ -384,6 +384,8 @@ void sor2_area_setup(uint8_t d3) {
     case 0x009D88u: sor2_area_setup_009d88(d3, palette); break;
     case 0x009DF4u: sor2_area_setup_009df4(d3, palette); break;
     case 0x009E68u: sor2_area_setup_009e68(d3, palette); break;
+    case 0x009ED4u: sor2_area_setup_009ed4(d3, palette); break;
+    case 0x009F26u: sor2_area_setup_009f26(d3, palette); break;
     case 0x009FBEu: sor2_area_setup_009fbe(); break;
     case 0x009FC6u: sor2_area_setup_009fc6(d3, palette); break;
     case 0x00A03Au: sor2_area_setup_00a03a(d3, palette); break;
