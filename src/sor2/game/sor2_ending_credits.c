@@ -88,6 +88,26 @@ void sor2_ending_big_text(uint32_t rec) {
  */
 void sor2_ending_caption_on(void) { sor2_ending_text_on(); }
 
+/*
+ * @inside $0221D8
+ *
+ * The credits page 6 (case 6 of the BRA table at $0221C0, the code at
+ * $0223C8): its three text pointers to $FF9164 and a 0 long after them,
+ * with no big letters. Only picture 5 ($022086) asks for it, when
+ * $FFFC6A = 8: the difficulty $FFFD04 (0-$0A by 2) the options set,
+ * copied at the game's start. A longer ending does not reach it: after
+ * picture 5 the ending leaves for mode $28 whatever its length. No route
+ * plays the game at that difficulty; the sweeps of $022086's and
+ * $0220EA's specs set $FFFC6A = 8 or $FF914E = 6. Its caller ($022102)
+ * reads no register it leaves.
+ */
+static void credits_texts6(void) {
+    sor2_w32(TEXT_LIST, 0x0229E2u);
+    sor2_w32(TEXT_LIST + 4u, 0x022A06u);
+    sor2_w32(TEXT_LIST + 8u, 0x022A2Eu);
+    sor2_w32(TEXT_LIST + 12u, 0u);
+}
+
 static void credits_page(uint16_t page) {
     switch (page) {
     case 0u: sor2_ending_texts0(); break;
@@ -96,6 +116,7 @@ static void credits_page(uint16_t page) {
     case 3u: sor2_ending_texts3(); break;
     case 4u: sor2_ending_texts4(); break;
     case 5u: sor2_ending_texts5(); break;
+    case 6u: credits_texts6(); break;
     default: sor2_outside_slice(0x0221C0u + 4u * page); break;
     }
 }
