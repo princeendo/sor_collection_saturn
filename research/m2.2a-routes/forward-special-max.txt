@@ -1,0 +1,16 @@
+# M2.2c-coverage hand route: one player, Max (Left once on the select screen;
+# kind 0), no life hold, Stage 1. Max walks in, then does the forward
+# special eight times: A pressed with Left or Right held ($00ADC0 sets
+# player state $28, whose handler for kind 0 is $00B256), each followed by
+# Left, Right or nothing held while it runs, as enemies come in.
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 120:- 6:L 74:- 12:S 300:- 12:S
+200:R
+1:RA 40:R 50:-
+1:RA 40:L 50:-
+1:LA 40:L 50:-
+1:LA 40:R 50:-
+1:RA 90:-
+1:LA 90:-
+1:RA 20:R 20:L 50:-
+1:LA 20:L 20:R 50:-
+300:-

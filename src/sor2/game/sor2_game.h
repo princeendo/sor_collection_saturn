@@ -1571,3 +1571,9 @@ void sor2_kind32_hop_back_state(uint32_t self);
 void sor2_kind32_lifted_state(uint32_t self);
 
 #endif
+/* $00B148: Blaze's forward special, player state $28 of kind 4 (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_forward_special_blaze(uint32_t self, uint8_t d3);
+/* $00B256: Max's forward special, player state $28 of kind 0 (d3: the dispatcher's D3.B, for $004CBE). */
+void sor2_forward_special_max(uint32_t self, uint8_t d3);
+/* $00B3A6: Skate's forward special, player state $28 of kind 6, steered by `buttons` (D7.W) (d3: for $004CBE). */
+void sor2_forward_special_skate(uint32_t self, uint8_t d3, uint16_t buttons);

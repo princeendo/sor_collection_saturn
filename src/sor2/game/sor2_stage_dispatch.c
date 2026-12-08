@@ -63,7 +63,10 @@ static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8
     case 0x00C750u: sor2_player_hold_hit_state(self, d3); break;
     case 0x00C97Cu: sor2_player_land_score_state(self); break;
     case 0x00B2B4u: sor2_special_attack_state_b2b4(self, d3); break;
-    /* Not lifted: $00B148 $00B256 $00B3A6, and any other address. */
+    case 0x00B148u: sor2_forward_special_blaze(self, d3); break;
+    case 0x00B256u: sor2_forward_special_max(self, d3); break;
+    case 0x00B3A6u: sor2_forward_special_skate(self, d3, buttons); break;
+    /* Not lifted: any other address. */
     default: sor2_outside_slice(handler); break;
     }
     return a6;

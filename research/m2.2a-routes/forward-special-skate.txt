@@ -1,0 +1,16 @@
+# M2.2c-coverage hand route: one player, Skate (Right twice on the select screen;
+# kind 6), no life hold, Stage 1. Skate walks in, then does the forward
+# special eight times: A pressed with Left or Right held ($00ADC0 sets
+# player state $28, whose handler for kind 6 is $00B3A6), each followed by
+# Left, Right or nothing held while it runs, as enemies come in.
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 120:- 6:R 10:- 6:R 58:- 12:S 300:- 12:S
+200:R
+1:RA 40:R 50:-
+1:RA 40:L 50:-
+1:LA 40:L 50:-
+1:LA 40:R 50:-
+1:RA 90:-
+1:LA 90:-
+1:RA 20:R 20:L 50:-
+1:LA 20:L 20:R 50:-
+300:-
