@@ -32,6 +32,15 @@ enum {
  * the frame +$C3 runs out. On other frames A3 is whatever earlier code
  * left (the enemy pass $00DD9E does not set it; $FFFA00 at both of the
  * route's calls), so that path needs a contract for A3 first.
+ * Traced (W9-G, 2026-12-08): step 0 runs on the first frame in state
+ * $24 (+$CE = 0). The grab that sets bit 5 ($01316C, after $01314A
+ * clears +$CE) sets +$C3 = $16 ($013082, sor2_kind38_walk.c), so that
+ * frame counts it to $15 and never loads A3; $00541A returns at once
+ * (bit 2 clear) or returns past the handler, and $00F234 (step 0's call)
+ * sets A0 only. So step 0's BCLR #7,$49(A3) always hits the A3 that the
+ * code before this enemy's dispatch left: the previous enemy slot's
+ * handler (or $00EDDC after it), or for slot $FFF100 the code before the
+ * enemy pass. That is an unknown leftover; no C caller knows it.
  * The dispatcher reads no register it leaves.
  */
 void sor2_kind38_grab_state(uint32_t self) {
