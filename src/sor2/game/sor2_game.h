@@ -1507,4 +1507,10 @@ void sor2_area_setup_00a252(void);
 void sor2_area_setup_00a266(void);
 void sor2_area_setup_00a278(uint8_t d3, uint32_t palette);
 
+/* $00841A: an area's end where the camera glides on, then the walk off. */
+void sor2_area_end_glide(uint8_t d3);
+/* $008550: an area's end where the players line up, then the fade. */
+void sor2_area_end_line_up(uint8_t d3);
+/* $008626: an area's end where the players walk out to the right, then the fade. */
+void sor2_area_end_walk_out(uint8_t d3);
 #endif
