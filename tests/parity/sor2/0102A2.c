@@ -9,11 +9,12 @@
  * waits are compared.
  *
  * No M2.2a route has player 1 knocked out in a duel, so the captures
- * come from the route duel-p2-ko (research/m2.2a-routes/): the duel on
- * stage 0, player 1 standing while player 2 punches until player 1 is
- * down with no health shown. @every 1 takes each call. (On the route
- * duel-stage-0c-p2-ko the first round's end reaches the area set-up
- * $00A3FA, stage $10 area $0C, which is not lifted.)
+ * come from the route duel-p2-ko-match (research/m2.2a-routes/): the duel
+ * on stage 0, player 1 standing while player 2 punches until player 1 is
+ * down with no health shown, twice. @every 1 takes each call: the first
+ * round's end (the next round's area set-up) and the second's, the
+ * match's end (two wins: the next mode the select screen, $FFFC00 = $18,
+ * and the fade out).
  *
  * @dead: the fade ($008812) saves D6.W, D7.W and A6 at $FFFC32-$FFFC39;
  * the D7.W there is what the letters' unpacking and the frame waits left
@@ -21,7 +22,7 @@
  * nothing reads those bytes before $001824 or $001884 writes them again
  * (D-121).
  *
- * @route duel-p2-ko
+ * @route duel-p2-ko-match
  * @from 1990
  * @every 1
  * @through-waits
@@ -34,6 +35,10 @@
  * @mutant s/r = sor2_wait_frames_left(0x77u, r);/r = sor2_wait_frames_left(0x76u, r);/
  * @mutant s/WINS_NEEDED = 2u/WINS_NEEDED = 1u/
  * @mutant s/sor2_w16(TIMER, 0x9900u);/sor2_w16(TIMER, 0x9800u);/
+ * @mutant s/sor2_w16(SCREEN_MODE, MODE_SELECT);/sor2_w16(SCREEN_MODE, 0x0014u);/
+ * @mutant s/sor2_w16(SCREEN_MODE, MODE_SELECT);/(void)0;/
+ * @mutant s/|| sor2_r16(P2 + OBJ_WINS) == WINS_NEEDED/|| sor2_r16(P2 + OBJ_WINS) == 3u/
+ * @mutant s/^        sor2_screen_fade_out(r.d6, r.d7, r.a6);/        (void)0;/
  */
 #include "sor2_parity_entry.h"
 
