@@ -187,6 +187,25 @@ void sor2_area_setup_009bd4(uint8_t d3, uint32_t palette, uint32_t d2) {
 }
 
 /*
+ * @routine $009DAC
+ *
+ * Stage 8, area 6: $FFE7B0-$FFEBAF cleared; $FFFC72 cleared, $FFFC74 =
+ * $FFFF, $FFFC72 cleared again; the locks 0 and $FF; $FF9800 filled with
+ * `d2` ($00910C's D2); $FFFC68 = $0200 (after the MOVEM restore); the
+ * tail.
+ */
+void sor2_area_setup_009dac(uint8_t d3, uint32_t palette, uint32_t d2) {
+    sor2_area_clear_line_scroll();
+    sor2_w16(LIMIT, 0u);
+    sor2_w16(LIMIT_NEXT, 0xFFFFu);
+    sor2_w16(LIMIT, 0u);
+    locks(0u, 0xFFu);
+    fill_9800(d2);
+    sor2_w16(FIRST_COLOUR, 0x0200u);
+    sor2_area_start_tail(d3, palette);
+}
+
+/*
  * @routine $009E68
  *
  * The tiles $106AE0, the locks cleared, the sound $010F, the tail.
