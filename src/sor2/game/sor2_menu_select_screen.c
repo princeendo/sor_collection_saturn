@@ -22,6 +22,7 @@ enum {
     MODE_SET_UP = 0x80u,
     SCREEN_MODE = 0xFFFFFC00u,   /* word: the main loop's mode */
     MODE_STAGE = 0x0014u,
+    MODE_DUEL = 0x0020u,         /* a duel's mode after the select screen */
     FLAGS = 0xFFFFFC11u,         /* byte: bit 3 set while the screen is up */
     FLAG_SHOWN = 0x08u,
     GAME_MODE = 0xFFFFFC18u,     /* word: 0 one player, 1 two, 2 duel */
@@ -43,6 +44,18 @@ enum {
     FADE_COLOURS = 0x00A5E0u,
     SOUND_DONE = 0x0001u,
     SOUND_MUSIC = 0x0118u,
+    SOUND_MOVE = 0x0437u,        /* a duel option changed */
+    SOUND_PICK = 0x0438u,        /* a duel option taken */
+    FONT_BASE = 0xFFFFFC12u,     /* word: the text's tile base */
+    DUEL_STAGE = 0xFFFFFD12u,    /* word: the duel's stage, 0-14 in twos */
+    DUEL_NO_JUMP = 0xFFFFFD14u,  /* byte: the duel's no-jump option */
+    DUEL_STAGE_TEXT = 0x0075B8u, /* $001AF2 records */
+    DUEL_JUMP_TEXT = 0x0075C4u,
+    DUEL_NO_JUMP_TEXT = 0x0075D4u,
+    PRESS_LEFT = 0x04u,          /* $FC09's bits */
+    PRESS_RIGHT = 0x08u,
+    PRESS_SIDE = 0x0Cu,
+    PRESS_TAKE = 0xA0u,          /* start or A */
 };
 
 /* The portraits' maps and VDP commands ($007294-$007330, $007004-$007066). */
@@ -204,15 +217,46 @@ static void select_set_up(void) {
     sor2_sound_request(SOUND_MUSIC);
 }
 
-/* $006B26: both players have chosen. A duel ($FC18 = 2) goes on to the
- * stage and special options ($006B3A), which no Stage 1 route opens. */
+/* $006B3A: a duel's options, a frame each until player 1 takes one
+ * ($FC09 & $A0): first the stage ($FD12, 0-14 in twos, left and right
+ * wrap round), its digit ('1' + $FD12 / 2 on the font's base $FC12)
+ * written after the record at $0075B8; then the jump option ($FD14,
+ * flipped by left or right), the record at $0075C4 or, when set, $0075D4. */
+static void duel_options(void) {
+    uint8_t pressed;
+    do {
+        sor2_wait_frames(0u);
+        sor2_draw_text_at(DUEL_STAGE_TEXT);
+        sor2_vdp_data((uint16_t)((uint16_t)(sor2_r16(DUEL_STAGE) >> 1) + 0x31u + sor2_r16(FONT_BASE)));
+        if ((sor2_r8(P1_PRESSED) & PRESS_LEFT) != 0u) {
+            sor2_w16(DUEL_STAGE, (uint16_t)((uint16_t)(sor2_r16(DUEL_STAGE) - 2u) & 0x000Eu));
+            sor2_sound_request(SOUND_MOVE);
+        }
+        if ((sor2_r8(P1_PRESSED) & PRESS_RIGHT) != 0u) {
+            sor2_w16(DUEL_STAGE, (uint16_t)((uint16_t)(sor2_r16(DUEL_STAGE) + 2u) & 0x000Eu));
+            sor2_sound_request(SOUND_MOVE);
+        }
+        pressed = sor2_r8(P1_PRESSED);
+    } while ((pressed & PRESS_TAKE) == 0u);
+    sor2_sound_request(SOUND_PICK);
+    do {
+        sor2_wait_frames(0u);
+        sor2_draw_text_at(sor2_r8(DUEL_NO_JUMP) != 0u ? DUEL_NO_JUMP_TEXT : DUEL_JUMP_TEXT);
+        if ((sor2_r8(P1_PRESSED) & PRESS_SIDE) != 0u) {
+            sor2_w8(DUEL_NO_JUMP, (uint8_t)~sor2_r8(DUEL_NO_JUMP));
+            sor2_sound_request(SOUND_MOVE);
+        }
+        pressed = sor2_r8(P1_PRESSED);
+    } while ((pressed & PRESS_TAKE) == 0u);
+    sor2_sound_request(SOUND_PICK);
+}
+
+/* $006B26: both players have chosen. A duel ($FC18 = 2) first takes its
+ * stage and jump options ($006B3A). */
 static void select_done(void) {
     sor2_w8(FLAGS, (uint8_t)(sor2_r8(FLAGS) & ~FLAG_SHOWN));
     sor2_select_draw();
-    if (sor2_r16(GAME_MODE) == 2u) {
-        sor2_outside_slice(0x006B3Au);
-        return;
-    }
+    if (sor2_r16(GAME_MODE) == 2u) duel_options();
     sor2_wait_frames(0x3Bu);
     display(false);
     sor2_wait_frames(0u);
@@ -237,9 +281,9 @@ static void select_done(void) {
     w = sor2_data(tiles, 128u);
     for (unsigned i = 0; i < 64u; i++) sor2_vdp_data(sor2_be16(w + 2u * i));
     if (sor2_r16(GAME_MODE) != 0u) sor2_w16(P2 + 0x82u, sor2_r16(0xFFFFFD06u));
-    /* $FC18 = 2 left at $006B36 above; the duel's mode would be $20. */
+    /* $006CCE: a duel's mode is $20, else the stage's $14. */
     sor2_sound_request(SOUND_DONE);
-    sor2_w16(SCREEN_MODE, MODE_STAGE);
+    sor2_w16(SCREEN_MODE, sor2_r16(GAME_MODE) == 2u ? MODE_DUEL : MODE_STAGE);
     sor2_fade_out(FADE_COLOURS, 0u, 0x000Fu, 2u);
 }
 
@@ -250,7 +294,8 @@ static void select_done(void) {
  * loop ($000490): on its first call ($FC02 bit 7 clear, then set) the
  * screen's set-up; after, a frame wait and player 1's turn ($006A0C).
  * Once both records have chosen, the faces and the fade out to the stage
- * ($FC00 = $14). Else player 2's turn in a game for two, or in a game for
+ * ($FC00 = $14), a duel's ($FC00 = $20) after its options ($006B3A).
+ * Else player 2's turn in a game for two, or in a game for
  * one player 2's record marked chosen, and the redraw ($007126). Its
  * caller reads no register it leaves.
  */
