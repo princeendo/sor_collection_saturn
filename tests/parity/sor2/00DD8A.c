@@ -15,6 +15,16 @@
  * Only handlers that take d3 read it (in the attack box, for an animation
  * frame without one); no capture shows a difference.
  *
+ * Kind $14's pair removal ($01D1F8): no capture takes it, so the last
+ * sweep makes it in the last object, $FFF600: kind $14 in state $2C
+ * ($01CC2C), its wait +$D0 done, no hit, +$20 = $8000 (off the screen
+ * for any camera), +$CB = 1 (leave), its twin +$C0 = $FFF500 (made free,
+ * +$32 bit 0 set, linked +$34 = $FFF700 with +$DE bit 4 set). The
+ * removal leaves A2 = $FFF700, and the pass clears that object's +$DE
+ * bit 4 and skips its area move, where a pass that kept $FFF600 would
+ * clear $FFF6DE's and move it. $01CE98's removal goes through the same
+ * continuation; no sweep here takes it (its area move must not clamp).
+ *
  * @every 24
  * @sweep FFF150 1 3 --max 64
  * @sweep FFF250 1 3 --max 64
@@ -23,6 +33,8 @@
  * @sweep FFFC22 0 0 --set8 FFFC4D 01 --max 64
  * @sweep FFFC22 0 0 --or8 FFF1DE 10 --or8 FFF2DE 10 --or8 FFF3DE 10 --max 64
  * @sweep FFFC22 0 0 --setreg D6 5555 --setreg D7 1234 --setreg A6 00ABCDEF --max 64
+ * @sweep FFFC22 0 0 --set8 FFF600 00 --set8 FFF601 2C --set8 FFF60C 00 --set8 FFF60D 14 --set8 FFF649 00 --set8 FFF6D0 00 --set8 FFF6D1 00 --set8 FFF620 80 --set8 FFF621 00 --set8 FFF6CB 01 --set8 FFF632 00 --set8 FFF6C0 FF --set8 FFF6C1 FF --set8 FFF6C2 F5 --set8 FFF6C3 00 --set8 FFF500 00 --set8 FFF501 00 --set8 FFF532 01 --set8 FFF534 FF --set8 FFF535 FF --set8 FFF536 F7 --set8 FFF537 00 --or8 FFF7DE 10 --max 64
+ * @mutant s/self = sor2_kind14_wait_turn(self, d3);/(void)sor2_kind14_wait_turn(self, d3);/
  * @mutant s/\& 0x0FFEu);/\& 0x0FFCu);/
  * @mutant s/\& 0x0FFEu) \* 2u)/\& 0x0FFEu) * 4u)/
  * @mutant s/(state \* 2u) - 4u/(state * 2u) - 8u/
