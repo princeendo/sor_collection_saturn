@@ -190,6 +190,11 @@ uint32_t replay_wait_flag;
 uint32_t replay_wait_clear;
 uint8_t replay_wait_clear_mask;
 uint32_t replay_waits;
+/* With replay_wait_through, called at each wait with the replay's work RAM
+ * (NULL: none): more of what VBlank does there, set by the caller (SoR2's
+ * player tile sends, sor2_parity --through-tiles). Declared by its user,
+ * so that replay.h, part of the capture cache's key, stays the same. */
+void (*replay_wait_hook)(uint8_t *wram);
 
 void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_t *in,
                       uint32_t max_insns, replay_result_t *out) {
@@ -233,6 +238,7 @@ void replay_reference(const uint8_t *rom, uint32_t rom_size, const replay_state_
                 if (replay_wait_clear != 0u) {
                     out->end.wram[replay_wait_clear & 0xFFFFu] &= (uint8_t)~replay_wait_clear_mask;
                 }
+                if (replay_wait_hook != NULL) replay_wait_hook(out->end.wram);
                 replay_waits++;
                 continue;
             }

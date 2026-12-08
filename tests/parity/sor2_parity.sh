@@ -240,6 +240,7 @@ for e in $entries; do
     if grep -q '^ \* @through-waits' "tests/parity/sor2/$e.c"; then allow="$allow --through-waits"; fi
     if grep -q '^ \* @export-console' "tests/parity/sor2/$e.c"; then allow="$allow --export-console"; fi
     if grep -q '^ \* @through-dma' "tests/parity/sor2/$e.c"; then allow="$allow --through-dma"; fi
+    if grep -q '^ \* @through-tiles' "tests/parity/sor2/$e.c"; then allow="$allow --through-tiles"; fi
     if grep -q '^ \* @interrupt' "tests/parity/sor2/$e.c"; then allow="$allow --interrupt"; fi
     # "@dead FROM TO": work RAM bytes nothing reads, left out of the compare.
     while read -r dead; do [ -z "$dead" ] || allow="$allow --dead $dead"; done <<EOF_DEAD

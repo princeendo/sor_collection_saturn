@@ -32,12 +32,28 @@ bool g_sor2_vblank_armed;
 
 bool g_sor2_wait_through;
 bool g_sor2_wait_dma;
+bool g_sor2_wait_tiles;
 uint32_t g_sor2_waits;
+
+/* --through-tiles: what VBlank's $0004B2-$00052C, $000554, $0005D4 and
+ * $00072C-$00075E do to work RAM when $FFFC4B is clear (each wait of
+ * $001A18 clears it): the tiles of $FFEF00, $FFF000 and $FFF100 sent
+ * (bit 5 of +$1E cleared) and the colours of the first two (bit 6). The
+ * reference's side is sor2_parity.c's wait hook; both use this. */
+void sor2_parity_tiles_sent(uint8_t *wram) {
+    if (wram[0xFC4Bu] != 0u) return;
+    wram[0xEF1Eu] &= (uint8_t)~0x20u;
+    wram[0xF01Eu] &= (uint8_t)~0x20u;
+    wram[0xF11Eu] &= (uint8_t)~0x20u;
+    wram[0xEF1Eu] &= (uint8_t)~0x40u;
+    wram[0xF01Eu] &= (uint8_t)~0x40u;
+}
 
 void sor2_wait_vblank(void) {
     if (g_sor2_wait_through) {
         sor2_w8(0xFFFFFC10u, 0u);
         if (g_sor2_wait_dma) sor2_w8(0xFFFFFC54u, (uint8_t)(sor2_r8(0xFFFFFC54u) & ~0x01u));
+        if (g_sor2_wait_tiles) sor2_parity_tiles_sent(g_wram);
         g_sor2_waits++;
         return;
     }

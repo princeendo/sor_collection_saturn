@@ -72,6 +72,9 @@
 #include "sor2_game.h"
 #include "sor2_parity_entry.h"
 
+/* replay_run.c: called at each wait a --through-waits replay passes (declared
+ * here, not in replay.h, which is part of the capture cache's key). */
+extern void (*replay_wait_hook)(uint8_t *wram);
 
 static unsigned long g_faults;
 static uint32_t g_fault_addr;
@@ -312,6 +315,9 @@ int main(int argc, char **argv) {
             replay_wait_clear = 0xFFFC54u;
             replay_wait_clear_mask = 0x01u;
             g_sor2_wait_dma = true;
+        } else if (strcmp(argv[i], "--through-tiles") == 0) {
+            replay_wait_hook = sor2_parity_tiles_sent;
+            g_sor2_wait_tiles = true;
         } else if (strcmp(argv[i], "--interrupt") == 0) {
             replay_frame = 6u;
         } else if (strcmp(argv[i], "--device-reads") == 0) {

@@ -14,6 +14,11 @@
  *                     the rest pass and are at least half
  *       @through-dma  with @through-waits: each wait also clears the
  *                     pending DMA bit 0 of $FFFC54, as VBlank does
+ *       @through-tiles with @through-waits: each wait also clears bit 5
+ *                     (tiles to send) of +$1E of $FFEF00, $FFF000 and
+ *                     $FFF100 and bit 6 (colours) of the first two, as
+ *                     VBlank does: a player's animation stops at a new
+ *                     frame until its tiles are sent
  *       @capture-at XXXXXX  capture at that sibling entry (same caller,
  *                     same object register) and replay from this one,
  *                     for a handler no route runs; sweeps set its state
@@ -55,6 +60,10 @@ bool sor2_parity_dev_matches(const replay_result_t *ref);
 extern bool g_sor2_wait_through;
 /* --through-dma: each wait also clears the pending DMA bit 0 of $FFFC54. */
 extern bool g_sor2_wait_dma;
+/* --through-tiles: each wait also sends the players' tiles and colours
+ * (clears bits 5 and 6 of +$1E, sor2_parity_tiles_sent). */
+extern bool g_sor2_wait_tiles;
+void sor2_parity_tiles_sent(uint8_t *wram);
 extern uint32_t g_sor2_waits;
 extern jmp_buf g_sor2_vblank_jmp;
 extern bool g_sor2_vblank_armed;
