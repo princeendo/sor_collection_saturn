@@ -1,0 +1,392 @@
+entry	class	reason	state_needed	callers	how
+$000200	b	CPU exception handler (NOP; BRA self) on vectors $08-$34 (bus/address error, illegal instruction ...): runs only after a CPU fault	-	$00039E#0 $0003DA#0 $008AF4#0 $008B64#0	vector
+$000202	a	BRA.S self inside $000200; pointer values in data at $000DC4.. are not code pointers	-	$000DC4#0 $000DFE#0 $000E38#0 $000E66#0	data-pointer
+$000204	b	RTE after $000200's BRA self; nothing refers to it	-	-	after-return
+$000206	b	RTE on the TRAP vectors $80-$AC; the game executes no TRAP	-	-	vector
+$00022E	a	pointer-like value in data at $013214, $0138AE (no code reads it as a code pointer); lands mid-code in $000208 (ran)	-	$013214#0 $0138AE#0 $013942#0 $0A773A#0	data-pointer
+$000494	b	RTS after the main loop's JSR (A1) at $000490 and BRA.S at $000492; nothing refers to it	-	-	after-return
+$000496	b	RTE on vector $68 (level-2 external interrupt), which the cartridge never raises	-	-	vector
+$000498	b	RTE on vector $70 (level-4 H-blank interrupt); no route enabled H-blank interrupts (VDP reg 0 bit 4)	-	-	vector
+$0007B4	a	pointer-like value in data at $090C18 (no code reads it as a code pointer); lands mid-code in $00049A (ran)	-	$090C18#0	data-pointer
+$0008AA	a	pointer value in data; lands mid-code in $00089E's demo path (lifted, sor2_pads.c)	-	$011C78#0 $012556#0 $0134C2#0 $15D6D2#1	data-pointer
+$0008BE	a	pointer-like value in data at $1F0EE6 (no code reads it as a code pointer); lands mid-code in $00089E	-	$1F0EE6#0	record-pointer
+$0008C2	e	per-pad demo step BSR'd twice by $00089E while a demo plays ($FFFD10 set); code already C in sor2_pads.c (demo_pad), needs a capture	attract demo: idle on the title until the gameplay demo runs	$0008B2	call
+$0008D0	a	pointer value in data; lands mid-code in $00089E's demo path (lifted)	-	$0232FA#0 $023350#0	data-pointer
+$0008D8	a	pointer value in data; lands on an RTS in $00089E's demo path (lifted)	-	$0E03AA#0 $0E0C5C#0 $168C70#0	data-pointer
+$0008E0	a	pointer value in art data; lands mid-code in $00089E's demo path (lifted)	-	$080B08#0 $08123C#0 $0A017C#0 $0BFB5A#0	data-pointer
+$0008E8	a	pointer value in art data; lands mid-code in $00089E's demo path (lifted)	-	$080E34#0 $08108C#0 $0A013C#0 $0A03BE#0	data-pointer
+$0008F0	a	pointer value in art data; lands mid-code in $00089E's demo path (lifted)	-	$0800A0#0 $08013E#0 $08017A#0 $0807BC#0	data-pointer
+$0008F8	a	pointer value in record data $00FF7C; lands mid-code in $00089E's demo path (lifted)	-	$00FF7C#0	record-pointer
+$000900	a	pointer-like value in data at $08CBFE, $08CC32 (no code reads it as a code pointer); lands mid-code in $00089E	-	$08CBFE#0 $08CC32#0 $0E6AEC#0 $114714#1	data-pointer
+$00090C	a	pointer-like value in data at $1F455A (no code reads it as a code pointer); lands mid-code in $00089E	-	$1F455A#0	record-pointer
+$000910	a	pointer-like value in data at $11DA36, $11DA4C (no code reads it as a code pointer); lands mid-code in $00089E	-	$11DA36#0 $11DA4C#0	data-pointer
+$000918	a	pointer-like value in data at $14933E, $149346 (no code reads it as a code pointer); lands mid-code in $00089E	-	$14933E#0 $149346#0	data-pointer
+$001624	a	pointer-like value in data at $18C0F6, $18C0FE (no code reads it as a code pointer); lands mid-code in $0015F4 (ran)	-	$18C0F6#0 $18C0FE#0 $18C7B6#0 $18C7BE#0	data-pointer
+$001748	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (VDP register writes via $C00004)	-	-	after-return
+$001766	a	pointer-like value in data at $0EAF5C (no code reads it as a code pointer); lands mid-code in $001748	-	$0EAF5C#0	data-pointer
+$00179C	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (MOVE.L D5,$C00004 tail)	-	-	after-return
+$001A10	a	pointer-like value in data at $102846 (no code reads it as a code pointer); lands mid-code in $0019CC	-	$102846#0	data-pointer
+$001A7C	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (reads $FC14 and the H/V counter $C00008)	-	-	after-return
+$001ADE	a	pointer value in data; lands mid-code in dead $001A7C	-	$199F76#0	data-pointer
+$001B90	a	pointer-like value in data at $1BBB58 (no code reads it as a code pointer); lands mid-code in $001B3C	-	$1BBB58#1	data-pointer
+$001BD6	a	pointer-like value in data at $0112D8 (no code reads it as a code pointer); lands mid-code in $001BB8 (ran)	-	$0112D8#1	data-pointer
+$001F16	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (LEA $1F98 then BRA $001F32; sibling entry of $001F28)	-	-	after-return
+$001F28	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (LEA $1F98; shares its tail with $001F16)	-	-	after-return
+$001F40	a	pointer-like value in data at $002B30 (no code reads it as a code pointer); lands mid-code in $001F16	-	$002B30#0	record-pointer
+$003216	a	pointer-like value in data at $155F5C, $185708 (no code reads it as a code pointer); bytes are data	-	$155F5C#0 $185708#0 $186318#1 $186320#1	record-pointer
+$0032AE	a	data (longs 1, 2, ...) after an RTS, decoded as code	-	-	after-return
+$0032C2	a	pointer-like value in data at $17C628, $17C63A (no code reads it as a code pointer); lands mid-code in $0032AE (ran)	-	$17C628#1 $17C63A#1	data-pointer
+$004100	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$053E26#1 $05403E#1 $05490A#2 $055018#1	record-pointer
+$004110	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$148D00#2 $148D0C#2 $149588#0 $14F8E4#0	record-pointer
+$004116	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$19454A#0 $194564#0	record-pointer
+$004120	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18AA56#0 $18AA5E#0	data-pointer
+$004134	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0913B6#2 $0DE7AC#0 $0E6350#0 $1D69BC#0	record-pointer
+$004158	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0073B8#0 $024B1A#0	record-pointer
+$004166	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$19454A#1 $194564#1 $195C90#2 $195C98#0	record-pointer
+$004176	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08B1DA#0	record-pointer
+$0041B6	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08FD86#0	record-pointer
+$0041E4	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0D5A96#0	record-pointer
+$0041F8	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$008B64#2	record-pointer
+$004200	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$052BA2#0 $053E26#2 $05403E#2 $05490A#3	record-pointer
+$004202	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$177590#1 $177596#1	record-pointer
+$004210	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1437CC#1 $1437D8#1 $1477D0#0 $14FB2C#0	record-pointer
+$004212	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$19216A#0 $19216C#1	record-pointer
+$004214	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E7F44#0 $0EDEB8#0	record-pointer
+$004216	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18C0C4#0 $18C784#0 $19454A#2 $194564#2	record-pointer
+$004220	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0A2F4C#0 $0A4E10#0 $0ADFC0#1 $0B0B54#0	record-pointer
+$004222	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0AC43C#0 $0AE99C#0 $0B1C08#2 $0B8F8C#0	record-pointer
+$004224	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E7F44#1 $0EDEB8#1 $0F27A8#0 $0F27C8#0	record-pointer
+$004230	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0872FE#1 $16B2D4#0	record-pointer
+$004240	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$036EB8#0 $17383C#1	data-pointer
+$00424C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0073B8#1	record-pointer
+$004252	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CB6F4#1 $0CB700#1 $0CEB00#2	record-pointer
+$004254	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E7F44#2 $0E7F64#0 $0EDEB8#2 $0EDED8#0	record-pointer
+$00425C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$16280A#1	record-pointer
+$0042B8	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$008AF4#3	record-pointer
+$0042C0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$178320#1 $1797B8#0 $17B1D8#0	record-pointer
+$0042CC	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$162F80#0 $179FC0#0 $17AC9A#1 $17AC9C#1	record-pointer
+$0042DE	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0EC80E#0	data-pointer
+$0042F4	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$16FE00#0	record-pointer
+$004300	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$053E26#3 $05403E#3 $05490A#4 $055018#3	record-pointer
+$004304	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0B75D0#2	record-pointer
+$004310	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0D5A14#2 $149424#0 $14E7F8#1 $14ED1C#1	record-pointer
+$004312	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$15543C#0 $15940C#0	record-pointer
+$004314	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0B528C#0 $0DDB5E#1	record-pointer
+$004316	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$09AD6A#0 $09C5C6#1 $09CBC6#1	record-pointer
+$00431E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CA5DE#1	record-pointer
+$004320	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$10CD22#0 $150084#1 $150624#0 $1508C4#3	record-pointer
+$004322	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0AE99C#1 $14FE48#0 $14FE60#0 $150084#2	record-pointer
+$004330	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0DFAC4#1 $0DFAD8#1 $1DD67C#1	record-pointer
+$004332	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0AA4A0#1 $0DE048#0 $0DE054#0 $14E4DC#1	record-pointer
+$004334	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$036492#0 $084576#0 $085CE4#0 $085CEC#0	record-pointer
+$004336	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0D5D92#0	record-pointer
+$00433E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0D7960#0	record-pointer
+$004340	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08BE2E#0 $094FEA#1 $09BF5A#2 $09BF72#2	record-pointer
+$004342	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E63FA#0	data-pointer
+$004344	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0A8388#0 $0A8AE8#0 $0CA0EE#1 $0E6350#1	record-pointer
+$00434E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CA0EE#2 $0DEEB6#1 $0DEEBE#1 $190B00#1	record-pointer
+$004350	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$084576#1 $08FE26#0 $0B22E8#1 $0BDF40#1	record-pointer
+$004352	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0C5D00#2 $0D0320#0 $0E34D6#0	record-pointer
+$004354	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0874C6#0 $0874D8#0 $0F867C#2	record-pointer
+$004366	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0966C4#3 $09B32A#1	record-pointer
+$00439A	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$088352#1 $08836E#1	record-pointer
+$0043E0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$088352#2 $08836E#2	record-pointer
+$0043E4	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CA5DE#2 $0D294E#1 $0DA00A#0	record-pointer
+$0043EA	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$013A5A#0 $01E6DC#1 $01F626#0	record-pointer
+$004400	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$03333A#0 $053DB6#1 $053E26#4 $05403E#4	record-pointer
+$004402	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1754E6#0	data-pointer
+$004410	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$15F0D4#1	record-pointer
+$004416	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$09F928#0 $1935C4#0	data-pointer
+$004420	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0A7D2C#2 $0CA2AC#1 $0CAD18#0 $0D38BC#1	record-pointer
+$004422	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0B2C0C#0 $0DC7C4#0 $0E10AE#0 $17A890#0	data-pointer
+$004426	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CB59C#0	record-pointer
+$00442C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$17302C#0 $173040#0 $177C92#0	record-pointer
+$004430	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CB5D2#0 $0DEDD0#3 $15543C#1 $15940C#1	record-pointer
+$004432	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$14FE48#1 $14FE60#1 $1506E4#0 $150F7C#0	record-pointer
+$004434	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0AD72C#0 $0B2448#0 $0F493E#0 $0F8ECA#0	record-pointer
+$004440	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08DCC6#0 $09869A#1 $0C9DCA#1 $0C9DD0#1	record-pointer
+$004442	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0A83C8#1 $0A8B28#1 $0B452C#0 $0C4CFC#0	record-pointer
+$004444	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$033442#0 $08A7EA#0 $08C77A#0 $08DCC6#1	record-pointer
+$004446	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0DEA9A#0 $111254#0	data-pointer
+$00444C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$17E2E8#0	record-pointer
+$00444E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0D6386#0	data-pointer
+$004450	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$083FC6#0 $08400A#0 $084576#2 $085F8C#0	record-pointer
+$004452	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0A7D2C#3 $0A83C8#2 $0A8B28#2 $0C8AF4#0	record-pointer
+$004454	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0C8DEA#0 $0C92EA#0 $0E2058#2	record-pointer
+$00445C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$085F8C#1 $085F92#1	record-pointer
+$00445E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08D8D2#1 $09D132#1 $09D7F2#1 $0F1F1A#0	record-pointer
+$004466	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$09E422#0 $0CCDF0#1 $0CD1F0#1 $0D1A98#0	record-pointer
+$00446E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$09DF8C#1 $0DFC2C#0	record-pointer
+$004470	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1281E4#0	data-pointer
+$004474	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$191896#1 $19564E#1 $1E51B8#0	record-pointer
+$004476	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08EBF4#0	data-pointer
+$004480	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$182712#0	record-pointer
+$00449C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$171E44#0	data-pointer
+$0044A4	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$192876#1	record-pointer
+$0044AA	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$083306#0 $0BA060#0 $0BA068#0	record-pointer
+$0044B0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0F8962#1	record-pointer
+$0044B4	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1920FA#1	record-pointer
+$0044C0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0883BE#0 $096196#1 $0F8962#2 $17D09C#1	record-pointer
+$0044CC	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18A344#1	record-pointer
+$0044E0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$09913A#1 $165AB6#0	record-pointer
+$0044E4	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0C9188#0 $0CAF90#0	record-pointer
+$0044EE	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0D1466#0 $0D6342#0 $0DEB50#0 $0E5324#0	record-pointer
+$004500	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$053DB6#2 $053E26#5 $05403E#5 $055018#5	record-pointer
+$004506	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E317A#0	record-pointer
+$004510	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$12001C#0	record-pointer
+$004512	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1C482C#0	record-pointer
+$004520	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$086DBE#2 $0A201C#0 $0A28D4#0 $0A68C0#0	record-pointer
+$004522	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0AD6D8#0 $0C9A20#0 $0CE000#0 $0D55F0#0	record-pointer
+$00452C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$00FE2E#0 $00FE88#0 $0F1436#0 $0F144A#0	record-pointer
+$00452E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E88B6#1	record-pointer
+$004534	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$094E1E#1 $094E2E#1 $0EB2FE#0	record-pointer
+$004540	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E328A#3 $0EB238#0	record-pointer
+$004542	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0A2E42#1 $0A2E5A#1 $0A4D06#1 $0A4D1E#1	record-pointer
+$004544	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0AAE84#1 $0AE8BC#1 $0C970C#2 $0D7DA4#2	record-pointer
+$00454E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$089152#0 $089166#0 $08F782#0 $08F796#0	record-pointer
+$004550	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$081902#1 $081E46#3 $0823AA#1 $090E92#2	record-pointer
+$004552	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0C8910#0 $0C8AF4#2 $0CD5F4#0 $0CEBE8#0	record-pointer
+$004554	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$089152#1 $089166#1 $08F782#1 $08F796#1	record-pointer
+$004556	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0EB702#1 $0EB710#1	record-pointer
+$00455A	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$09131E#0	record-pointer
+$00455C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08A25A#0	record-pointer
+$00455E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08D8D2#2 $09D132#2 $09D7F2#2 $09F726#0	record-pointer
+$004560	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$028CB6#0	record-pointer
+$004566	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CD6C8#0	record-pointer
+$004570	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0CE1B0#1 $11545E#0	record-pointer
+$004576	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1E0DA8#0	data-pointer
+$00459A	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0860FA#0	record-pointer
+$0045B0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0EB8FE#0	record-pointer
+$0045C0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$093F46#0 $0F9AAE#1	record-pointer
+$0045E0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$085F8C#2 $085F92#2 $096196#2 $0E8A4E#2	record-pointer
+$0045EE	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0D8958#1 $101E40#0	record-pointer
+$0045F8	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0060BA#0 $0060E8#0	record-pointer
+$0045FE	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1D8EF8#2	record-pointer
+$004600	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$053DB6#3 $053E26#6 $05403E#6 $08D6FA#1	record-pointer
+$004660	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$093FF6#0 $0E185E#2 $0E32C2#0	record-pointer
+$004664	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18829C#1 $192A84#2 $192A90#2	record-pointer
+$004666	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$085984#0 $0E5D8E#1 $0EB6BA#0 $12B0CA#0	record-pointer
+$00466E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18A344#2	record-pointer
+$004670	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$08ACD2#0 $0CC1C6#0 $0CC1D0#0 $1E41E2#2	record-pointer
+$004674	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$184FA2#0	record-pointer
+$0046BE	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18A344#3	record-pointer
+$004700	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$053DB6#4 $053E26#7 $05403E#7 $0EF8BE#0	record-pointer
+$004730	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$11545E#1	data-pointer
+$004740	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18BBCA#1 $19056E#1 $194836#1 $19633A#2	record-pointer
+$004742	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1930B4#0	data-pointer
+$004744	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$19454A#3 $194558#0	record-pointer
+$004766	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0EB77C#0 $185708#3 $191D6C#3 $19254C#3	record-pointer
+$00476E	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$0E492C#0	data-pointer
+$004770	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$1E9B4E#0	record-pointer
+$004774	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18DF76#1 $1929F6#2	record-pointer
+$004776	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$18E670#0 $18E684#0 $1E54D0#0 $1E5D8C#0	record-pointer
+$00477C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$17D09C#2	record-pointer
+$00479C	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$17ADAC#0	record-pointer
+$0047C0	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$17ADAC#1	record-pointer
+$0047DE	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$196094#0	data-pointer
+$004800	a	data region $004100-$004940 (words $0780 repeated) decoded as code; reached only from pointer-like values in other data	-	$04B952#0 $04E0DC#0 $053DB6#5 $05403E#8	record-pointer
+$004B10	a	data ($0010 $0000 $0050 ...) after an RTS, decoded as code	-	-	after-return
+$005352	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (scans the object at $FFEF00)	-	-	after-return
+$0053E0	a	pointer-like value in data at $09F726 (no code reads it as a code pointer); lands mid-code in $005352	-	$09F726#1	data-pointer
+$0053E4	a	pointer-like value in data at $0CB7B6, $0D294E (no code reads it as a code pointer); lands mid-code in $005352	-	$0CB7B6#3 $0D294E#2 $0D763E#3	data-pointer
+$005692	a	data table (signed offsets $0018 $FFE8 ...) that LEA (PC) at $0055EA/$00CFD0/$00D088/$00D0EE reads	-	-	pointer
+$005802	a	pointer-like value in data at $04B5FC (no code reads it as a code pointer); lands mid-code in $00574C	-	$04B5FC#0	data-pointer
+$005B08	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (sets D5-D7/A6 from $FC32-$FC38 then BRA $0018D0)	-	-	after-return
+$005C50	a	pointer-like value in data at $171338 (no code reads it as a code pointer); lands mid-code in $005A42 (ran)	-	$171338#1	data-pointer
+$005C7A	a	pointer-like value in data at $17AFF6 (no code reads it as a code pointer); lands mid-code in $005A42 (ran)	-	$17AFF6#0	record-pointer
+$005DB4	e	game mode $08 handler (table $00118C slot 2, $000490 JSR): both players, items, enemies on demo pads - the attract-mode gameplay demo frame	attract demo: idle on the title until the gameplay demo runs	$000490 $000490#4 $00118C#5	pointer
+$005E00	a	pointer-like value in data at $053E90, $053F08 (no code reads it as a code pointer); lands mid-code in $005DB4 (ran)	-	$053E90#1 $053F08#2 $053F18#2 $0540AA#2	data-pointer
+$005E22	a	pointer-like value in data at $15BA3E, $15BA5E (no code reads it as a code pointer); lands mid-code in $005DB4 (ran)	-	$15BA3E#0 $15BA5E#0	data-pointer
+$005E46	a	pointer-like value in data at $0DE1BE (no code reads it as a code pointer); lands mid-code in $005DB4 (ran)	-	$0DE1BE#0	data-pointer
+$005E60	a	pointer-like value in data at $08D6FA (no code reads it as a code pointer); lands mid-code in $005DB4 (ran)	-	$08D6FA#2	data-pointer
+$005E66	f	RTS reached only by branches inside $005DB4 (attract demo frame)	attract demo	-	pointer
+$005EE4	a	pointer-like value in data at $0C8ABC, $0C8AC2 (no code reads it as a code pointer); lands mid-code in $005DB4	-	$0C8ABC#1 $0C8AC2#1 $0CB470#0 $0CB476#0	data-pointer
+$005F00	a	pointer value in data; lands mid-code in $005DB4 (attract demo)	-	$053C9A#1 $053E90#2 $053F08#3 $053F18#3	data-pointer
+$005FE0	a	pointer-like value in data at $1D3F88 (no code reads it as a code pointer); lands mid-code in $005DB4	-	$1D3F88#2	data-pointer
+$006050	a	pointer-like value in data at $028CB6 (no code reads it as a code pointer); lands mid-code in $005DB4	-	$028CB6#1	data-pointer
+$006088	a	pointer-like value in data at $11251A (no code reads it as a code pointer); lands mid-code in $005DB4	-	$11251A#1	data-pointer
+$00610C	a	pointer-like value in data at $0229BA, $050B58 (no code reads it as a code pointer); lands mid-code in $005DB4	-	$0229BA#0 $050B58#0	data-pointer
+$006112	a	pointer-like value in data at $188572, $188582 (no code reads it as a code pointer); lands mid-code in $005DB4	-	$188572#0 $188582#0 $1924AA#0 $192B76#1	data-pointer
+$00611A	a	pointer-like value in data at $022614 (no code reads it as a code pointer); lands mid-code in $005DB4	-	$022614#0	data-pointer
+$006120	a	pointer-like value in data at $0A6AF8, $0B665C (no code reads it as a code pointer); lands mid-code in $005DB4	-	$0A6AF8#0 $0B665C#0 $0B6E20#0 $0B74E0#0	data-pointer
+$00615C	a	pointer-like value in data at $1748B8, $175B98 (no code reads it as a code pointer); lands mid-code in $005DB4	-	$1748B8#0 $175B98#1	data-pointer
+$006166	a	pointer-like value in data at $09429A (no code reads it as a code pointer); lands mid-code in $005DB4	-	$09429A#0	data-pointer
+$006200	a	pointer value in data; lands mid-code in $005DB4 (attract demo)	-	$052BA2#1 $053C9A#2 $053E90#3 $05421A#3	data-pointer
+$006214	f	called only from $00612A/$006166 inside $005DB4's never-run code (attract demo)	attract demo	$00612A $006166	call
+$006220	a	pointer-like value in data at $0BA98C, $0BB82C (no code reads it as a code pointer); lands mid-code in $006214	-	$0BA98C#1 $0BB82C#1 $0DE0DE#1 $0DE0F0#0	data-pointer
+$006242	a	pointer-like value in data at $1A8A9A (no code reads it as a code pointer); lands mid-code in $006214	-	$1A8A9A#2	data-pointer
+$006550	a	pointer-like value in data at $14FE48, $1511EC (no code reads it as a code pointer); lands mid-code in $006520	-	$14FE48#2 $1511EC#0 $151CF4#2 $152F34#0	data-pointer
+$0066C0	a	data region $0066C0-$0066EF (palette words) decoded as code; reached only from pointer-like values in other data	-	$08D63A#0 $096A76#0 $098302#0 $14A080#0	record-pointer
+$0066C6	a	data region $0066C0-$0066EF (palette words) decoded as code; reached only from pointer-like values in other data	-	$14F850#0	record-pointer
+$0066D6	a	data region $0066C0-$0066EF (palette words) decoded as code; reached only from pointer-like values in other data	-	$08F36E#0 $094F98#1 $0997E2#1 $1DD992#0	record-pointer
+$0066DE	a	data region $0066C0-$0066EF (palette words) decoded as code; reached only from pointer-like values in other data	-	$0EDAF6#0 $0EDAFE#0 $0F160E#0 $0F18CE#0	record-pointer
+$0066E6	a	data region $0066C0-$0066EF (palette words) decoded as code; reached only from pointer-like values in other data	-	$0D936C#0 $0DAB3C#1 $0DAB62#0 $0DDD32#1	record-pointer
+$0066EE	a	data region $0066C0-$0066EF (palette words) decoded as code; reached only from pointer-like values in other data	-	$0D93EC#1 $0D9402#0 $0DB00C#0 $0DB012#0	record-pointer
+$006720	a	pointer value in data; lands mid-code (MOVE.W #$A760,$FC12) in code that ran under another entry	-	$0A4564#0 $0A547C#0 $0A5B44#1 $0A6AA4#0	data-pointer
+$006726	a	pointer-like value in data at $0E4FA2, $0E4FC0 (no code reads it as a code pointer); lands mid-code in $0066C0 (ran)	-	$0E4FA2#0 $0E4FC0#0	data-pointer
+$00679E	a	pointer-like value in data at $0075B0, $0075C2 (no code reads it as a code pointer); lands mid-code in $0066C0 (ran)	-	$0075B0#0 $0075C2#0 $0075F6#0 $00761A#0	data-pointer
+$0067B0	a	pointer-like value in data at $0F7676, $0F8962 (no code reads it as a code pointer); lands mid-code in $0066C0 (ran)	-	$0F7676#0 $0F8962#3	data-pointer
+$0067D0	a	pointer-like value in data at $0DA602, $0DA610 (no code reads it as a code pointer); lands mid-code in $0066C0 (ran)	-	$0DA602#1 $0DA610#0 $0E16F6#0 $0EE522#0	data-pointer
+$006800	a	pointer-like value in data at $053D24, $0542A4 (no code reads it as a code pointer); lands mid-code in $0066C0 (ran)	-	$053D24#1 $0542A4#1 $0543BE#2 $0545EA#1	data-pointer
+$006820	a	pointer-like value in data at $19CCC2, $19CCCA (no code reads it as a code pointer); lands mid-code in $0066C0 (ran)	-	$19CCC2#3 $19CCCA#2 $1A2D9E#3 $1A2DA6#2	data-pointer
+$007260	a	pointer-like value in data at $0F8CFE (no code reads it as a code pointer); lands mid-code in $0069BE (ran)	-	$0F8CFE#0	data-pointer
+$007266	a	pointer-like value in data at $0D3942, $0D394E (no code reads it as a code pointer); lands mid-code in $0069BE (ran)	-	$0D3942#0 $0D394E#0	data-pointer
+$007620	a	data region $007620-$00762F (text spaces) decoded as code; reached only from pointer-like values in other data	-	$19CCC2#4 $19CCCA#3 $19CE1A#0 $19D5BE#1	record-pointer
+$007622	a	data region $007620-$00762F (text spaces) decoded as code; reached only from pointer-like values in other data	-	$0DE0DE#4 $0F165C#2 $0F2F5C#1 $0F3A7C#1	record-pointer
+$007626	a	data region $007620-$00762F (text spaces) decoded as code; reached only from pointer-like values in other data	-	$0DF0D2#1	record-pointer
+$007862	a	pointer-like value in data at $1C8ACC, $1C928C (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$1C8ACC#1 $1C928C#0	data-pointer
+$007872	a	pointer-like value in data at $1C4100, $1C6D4C (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$1C4100#0 $1C6D4C#0 $1CD850#2 $1CE090#2	data-pointer
+$007882	a	pointer-like value in data at $1A85A6, $1A8F86 (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$1A85A6#0 $1A8F86#0 $1A98D6#0 $1ABC32#0	data-pointer
+$0078AA	a	pointer-like value in data at $155A66, $15BA02 (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$155A66#0 $15BA02#0 $15BA0E#0	data-pointer
+$0078E6	c	continue-screen counts (sor2_stage_frame.c continue_counts): called at $007862/$007898 only when BTST #7,$A10001 says a Japanese console	JP console: continue screen, press A	$007862 $007898	call
+$007920	a	pointer value in art data; lands mid-code in $0078E6 (JP-only)	-	$1C5220#2 $1CC828#2 $1CD188#2	data-pointer
+$007950	a	pointer-like value in data at $15E0BC (no code reads it as a code pointer); lands mid-code in $0078E6 (ran)	-	$15E0BC#2	data-pointer
+$007B44	a	data ($0001 $0000 ...) after an RTS, decoded as code	-	-	after-return
+$007B74	a	pointer-like value in data at $0F6D48, $0F6D4E (no code reads it as a code pointer); lands mid-code in $007B44 (ran)	-	$0F6D48#0 $0F6D4E#0	data-pointer
+$008810	a	pointer-like value in data at $03A8EA, $1453EC (no code reads it as a code pointer); lands mid-code in $008790	-	$03A8EA#0 $1453EC#1 $145890#0 $145AD8#1	data-pointer
+$008ED2	a	data words ($0001 $0000) after an RTS; decode merges into ran code	-	-	after-return
+$009302	a	misaligned: middle of LEA $4092,A6 at $0092FE	-	-	pointer
+$00A300	a	pointer-like value in data at $19C95E, $19D140 (no code reads it as a code pointer); lands mid-code in $008188 (ran)	-	$19C95E#1 $19D140#3 $19D15E#1 $19DC16#6	data-pointer
+$00A322	e	area set-up from $00910C's table $0098DC: stage word $10 (FC42), area $06 (FC44); stage $10 areas 0-4 ran	ending sequence (stage word $10) area $06: let the ending run further than 12,000 idle ticks	$009382#41 $1A31B6#1 $1A5C5A#2 $1B02A2#3	data-pointer
+$00A380	a	pointer-like value in data at $12AF68 (no code reads it as a code pointer); lands mid-code in $008188 (ran)	-	$12AF68#0	data-pointer
+$00A3AA	a	pointer-like value in data at $1AEB3E (no code reads it as a code pointer); lands mid-code in $008188 (ran)	-	$1AEB3E#1	record-pointer
+$00AEEE	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (CLR.L $5E(A2); RTS between two player states)	-	-	after-return
+$00B148	e	player state $28 handler of kind 4 (table $00AD38); jump_from_ground ($00ADC0) sets $28 for a jump with left/right held; dispatch default in sor2_stage_dispatch.c	player kind 4: jump with left or right held	$00B47A $00B516 $00B47A#7 $00B516#7	call
+$00B150	a	pointer-like value in data at $165330 (no code reads it as a code pointer); lands mid-code in $00B148	-	$165330#0	data-pointer
+$00B162	a	pointer-like value in data at $0AF51C, $0BC778 (no code reads it as a code pointer); lands mid-code in $00B148	-	$0AF51C#1 $0BC778#0	data-pointer
+$00B256	e	player state $28 handler of kind 0 (table $00ACC0); jump_from_ground ($00ADC0) sets $28 for a jump with left/right held	player kind 0: jump with left or right held	$00B47A $00B516 $00B47A#10 $00B516#10	call
+$00B262	a	pointer-like value in data at $1B341A (no code reads it as a code pointer); lands mid-code in $00B256	-	$1B341A#0	data-pointer
+$00B2B2	a	pointer-like value in data at $1CA60C (no code reads it as a code pointer); lands mid-code in $00B256	-	$1CA60C#0	data-pointer
+$00B3A6	e	player state $28 handler of kind 6 (table $00AD74); jump_from_ground ($00ADC0) sets $28 for a jump with left/right held	player kind 6: jump with left or right held	$00B47A $00B516 $00B47A#13 $00B516#13	call
+$00B5D0	a	text (spaces) that LEA (PC) at $00B544.. reads	-	-	pointer
+$00B766	a	pointer-like value in data at $096CB0, $096CCA (no code reads it as a code pointer); lands mid-code in $00B742 (ran)	-	$096CB0#1 $096CCA#1	data-pointer
+$00B772	a	pointer-like value in data at $0B1470, $0B1478 (no code reads it as a code pointer); lands mid-code in $00B742 (ran)	-	$0B1470#1 $0B1478#1 $0B2F10#2 $0B2F38#2	data-pointer
+$00BA20	a	table over-read: slot $44 of kind 6's player state table (the tables have 30 slots, $02-$3C); bytes are data	-	$00B47A $00B516 $00B47A#19 $00B516#19 $092F4E#2 $092FB2#1	call
+$00BA92	a	text "****" (TEXT_ROW2 in sor2_end_initials.c)	-	-	pointer
+$00BA9C	a	pointer-like value in data at $16AD4C, $16C40C (no code reads it as a code pointer); lands mid-code in $00BA92 (ran)	-	$16AD4C#0 $16C40C#0 $16CB8C#0 $16D2C8#0	data-pointer
+$00BAA2	a	pointer-like value in data at $1AB7C2, $1AB7EA (no code reads it as a code pointer); lands mid-code in $00BA92 (ran)	-	$1AB7C2#4 $1AB7EA#1 $1B403E#4 $1B406A#1	data-pointer
+$00BEE0	a	pointer-like value in data at $0E9950, $0E9960 (no code reads it as a code pointer); lands mid-code in $00BD06 (ran)	-	$0E9950#0 $0E9960#0 $0F203E#0 $0F204A#0	data-pointer
+$00C0EA	a	word table ($0100 $0140 $0180 ...) read by LEA (PC) at $00C046	-	-	pointer
+$00C0EC	a	pointer-like value in data at $037FC8 (no code reads it as a code pointer); lands mid-code in $00C0EA (ran)	-	$037FC8#0	record-pointer
+$00C740	a	pointer-like value in data at $185D66, $1865FA (no code reads it as a code pointer); bytes are data	-	$185D66#0 $1865FA#1 $186DF0#2 $186DFA#2	record-pointer
+$00C7D4	a	animation word table ($0024 repeated) after an RTS	-	-	after-return
+$00C89A	a	animation word table after an RTS	-	-	after-return
+$00C978	a	data words ($0002 $0000) after an RTS	-	-	after-return
+$00CCC2	a	pointer-like value in data at $094F4E, $0968F6 (no code reads it as a code pointer); lands mid-code in $00CC48	-	$094F4E#0 $0968F6#2 $0988D6#3 $0A48C8#2	data-pointer
+$00CCC4	a	pointer-like value in data at $17D58A, $184842 (no code reads it as a code pointer); lands mid-code in $00CC48	-	$17D58A#0 $184842#1 $18758E#2 $1941FA#1	data-pointer
+$00CCD0	a	pointer-like value in data at $037DBE (no code reads it as a code pointer); lands mid-code in $00CC48	-	$037DBE#1	data-pointer
+$00CCDC	a	pointer-like value in data at $14E458, $14E47E (no code reads it as a code pointer); lands mid-code in $00CC48	-	$14E458#3 $14E47E#0 $172770#0 $176360#1	data-pointer
+$00CDCC	a	pointer-like value in data at $1727F4, $1727FA (no code reads it as a code pointer); lands mid-code in $00CDB2 (ran)	-	$1727F4#1 $1727FA#1 $172FC4#2 $1787C4#3	data-pointer
+$00CF3C	a	pointer-like value in data at $1798B8 (no code reads it as a code pointer); lands mid-code in $00CDB2 (ran)	-	$1798B8#0	data-pointer
+$00CF42	a	pointer-like value in data at $176AE2 (no code reads it as a code pointer); lands mid-code in $00CDB2 (ran)	-	$176AE2#1	record-pointer
+$00DCC0	a	pointer-like value in data at $1412B4, $14289C (no code reads it as a code pointer); bytes are data	-	$1412B4#1 $14289C#1 $142FFC#1 $14372C#0	record-pointer
+$00DCCC	a	pointer-like value in data at $14B00C, $14B024 (no code reads it as a code pointer); lands mid-code in $00DCC0 (ran)	-	$14B00C#1 $14B024#0 $14C692#4 $14C6BC#3	record-pointer
+$00DE68	a	kind-table slots at $00DE28/$00DE40/$00DE44/$00DE4C (kinds $1C/$28/$2A/$2E) point here: an unused kind's dummy table, bytes are the dispatcher's RTS tail	-	$00DE00#0	record-pointer
+$00E0DE	a	pointer-like value in data at $1E52E2 (no code reads it as a code pointer); lands mid-code in $00DF6E (ran)	-	$1E52E2#1	data-pointer
+$00E0E0	a	pointer value in data; lands mid-code in ran $00DF6E	-	$021112#0 $02164C#0 $021706#0	data-pointer
+$00EC06	a	animation word table ($0024 repeated) after an RTS	-	-	after-return
+$00F486	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (MOVEM, BSR $F342; sibling of the routine at $00F496)	-	-	after-return
+$00F970	a	pointer-like value in data at $152162, $15217C (no code reads it as a code pointer); lands mid-code in $00F830 (ran)	-	$152162#1 $15217C#1 $1527A8#1 $15DF54#1	data-pointer
+$00FA40	a	pointer-like value in data at $1929F6 (no code reads it as a code pointer); lands mid-code in $00F830 (ran)	-	$1929F6#3	data-pointer
+$00FAE6	a	pointer-like value in data at $1BEFEC (no code reads it as a code pointer); lands mid-code in $00F830	-	$1BEFEC#1	record-pointer
+$00FAEE	a	pointer-like value in data at $14023E (no code reads it as a code pointer); lands mid-code in $00F830	-	$14023E#0	record-pointer
+$00FBA0	a	pointer-like value in data at $10EDD4 (no code reads it as a code pointer); lands mid-code in $00F830 (ran)	-	$10EDD4#1	record-pointer
+$00FBB2	a	pointer-like value in data at $1C03DC (no code reads it as a code pointer); lands mid-code in $00F830	-	$1C03DC#0	data-pointer
+$0101C8	a	from $0429CE, a table of offsets ($0200 $0BC0 $1722 ...), not code pointers; lands mid-code in $01010E	-	$0429CE#9 $0489C2#1	data-pointer
+$010220	a	pointer-like value in data at $1F0CE6, $1F0CF4 (no code reads it as a code pointer); lands mid-code in $0101FA	-	$1F0CE6#0 $1F0CF4#0 $1F0D18#0 $1F0D3C#0	data-pointer
+$01022A	e	Duel wall check for both players and the six items, run by $0101FA only when $FFFC44 = $0C; trapped in sor2_duel_round.c	Duel: stage $0C	$010208 $010210 $01021C	call
+$010268	a	pointer value in data; lands mid-code in $01022A	-	$012344#0 $01300C#0 $013132#0 $0153EC#1	data-pointer
+$01026A	a	pointer-like value in data at $01BFB6 (no code reads it as a code pointer); lands mid-code in $01022A	-	$01BFB6#0	data-pointer
+$0102A2	e	label in the duel frame $01010E: player 1 down, player 2 wins the round (Bcc.W at $01017A/$01017E/$01056E); already C (round_won in sor2_duel_frame.c), needs a capture	Duel: player 2 wins a round by knock-out	-	pointer
+$010500	a	pointer-like value in data at $14B350 (no code reads it as a code pointer); lands mid-code in $01010E	-	$14B350#0	data-pointer
+$010506	a	pointer-like value in data at $003F22, $003F2E (no code reads it as a code pointer); lands mid-code in $01010E	-	$003F22#0 $003F2E#0	data-pointer
+$010754	a	table over-read (past the player state tables); misaligned bytes inside ran code	-	$00B47A $00B516 $00B47A#45 $00B516#45	call
+$011C62	e	item/object state handler in the overlapping high state tables ($01099A/$0109BA/$0109DA/$0109FA, handler = long at table + state*2 - 4); neighbour $011CF8 (item_bounce_fuse) first ran Stage 2; = kind $46 state $10 / kind $3E state $20 / kinds $3C-$48 state $30 / kinds $8C-$94 state $40 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	item kind $46 most likely (table $0109FA): state $10 (sets a random timer via $00F6A0, then state 8)	$01099A#9	data-pointer
+$011C7A	e	item/object state handler in the overlapping high state tables ($01099A/$0109BA/$0109DA/$0109FA, handler = long at table + state*2 - 4); neighbour $011CF8 (item_bounce_fuse) first ran Stage 2; = kind $46 states $02/$08/$0A, kind $3E $12/$18/$1A, kinds $3C-$48 $22/$28/$2A [state written at $011C74 and $010E6A.. (state $08), $010DEA ($0A)]	item kind $46 most likely (table $0109FA): states $02/$08/$0A (timer countdown)	$01099A#10	data-pointer
+$011CA6	e	item/object state handler in the overlapping high state tables ($01099A/$0109BA/$0109DA/$0109FA, handler = long at table + state*2 - 4); neighbour $011CF8 (item_bounce_fuse) first ran Stage 2; = kind $46 state $04, kind $3E $14, kinds $3C-$48 $24, kinds $8C-$94 $34 [state written at $010C52, $010EDC, $011BBC (state $04)]	item kind $46 most likely (table $0109FA): state $04 (moving)	$01099A#11	data-pointer
+$011CDC	a	pointer value in data; lands mid-code in $011CA6	-	$14C8DE#1 $14C8EA#0	data-pointer
+$012092	a	from $042A4E (no code reference); misaligned, middle of BSR at $012090	-	$042A4E#1	record-pointer
+$012118	e	case 4 of the jump table at $012074 inside kind $24's walk state ($01201A, sor2_kind36_walk.c); cases 1-3, 5-12 ran (Stage 5)	enemy kind $24 (Stage 5/8): walk-state case 4	$012074#4 $149BDA#0	data-pointer
+$012462	e	enemy kind $24 state $2C (table $011DB0); other states ran Stage 5 and 8 [state written at $012592 inside $012560 (not run); the pair only enter each other by MOVE.W #imm]	enemy kind $24 (Stage 5/8): state $2C	$011DB0#12	data-pointer
+$012560	e	enemy kind $24 state $0E (table $011DB0) [state written at $01246A inside $012462 (not run); the pair only enter each other by MOVE.W #imm]	enemy kind $24 (Stage 5/8): state $0E	$011DB0#14	data-pointer
+$012726	a	from $042A4E (no code reference); an RTS inside ran $01265A	-	$042A4E#8	data-pointer
+$012EA4	a	from $042A4E (no code reference); mid-code in ran $0129DA	-	$042A4E#13	data-pointer
+$012F48	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (sets +$C1, +$CE = $B; follows BRA.S $012F76)	-	-	after-return
+$013100	a	pointer-like value in data at $19B470 (no code reads it as a code pointer); lands mid-code in $0129DA	-	$19B470#0	data-pointer
+$013112	a	pointer-like value in data at $14457C (no code reads it as a code pointer); lands mid-code in $0129DA	-	$14457C#0	record-pointer
+$013322	a	pointer-like value in data at $148D6E (no code reads it as a code pointer); lands mid-code in $013306	-	$148D6E#1	data-pointer
+$01332A	a	data words ($0004 $0028) after an RTS, decoded as code	-	-	after-return
+$013334	a	pointer-like value in data at $103EBC (no code reads it as a code pointer); lands mid-code in $013306	-	$103EBC#0	data-pointer
+$01339C	e	enemy kind $26 state $28 (table $012948); other states ran Stage 4 and 8 [state written at $013370 in $013306 (that routine ran on 1p-brawl, this branch did not)]	enemy kind $26 (Stage 4/8): state $28	$012948#14	data-pointer
+$0133D6	a	data words ($0004 $0020) after an RTS, decoded as code	-	-	after-return
+$01374A	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (calls $00F686 with +$EB)	-	-	after-return
+$0137FA	a	animation word table ($0024 repeated) after an RTS	-	-	after-return
+$01622A	e	Electra (enemy kind $10) state $24 (table $0158F8); other states ran Stage 1, 3, 7 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	Electra kind $10 (Stage 1/3/7): state $24	$0158F8#17	data-pointer
+$01623E	e	Electra (enemy kind $10) state $28 (table $0158F8) [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	Electra kind $10 (Stage 1/3/7): state $28	$0158F8#18	data-pointer
+$01624A	e	Electra (enemy kind $10) state $26 (table $0158F8); its code falls into $01623E [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	Electra kind $10 (Stage 1/3/7): state $26	$0158F8#19	data-pointer
+$01781A	a	data ($200F $0000 ...) read by LEA (PC) at $017766	-	-	pointer
+$018DF8	e	enemy kind $38 state $06 (table $018C30); other states ran Stage 2 and 3 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kind $38 (Stage 2/3): state $06	$018C30#1	data-pointer
+$018FB0	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (clears the object slot $FFFA00 + 32*D0)	-	-	after-return
+$01A3FE	e	enemy kind $20 state $22 (table $0199C0); other states ran Stage 2, 6, 7 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kind $20 (Stage 2/6/7): state $22	$0199C0#12	data-pointer
+$01A86E	e	enemy kind $20 state $30 (table $0199C0) [state written at $01A838]	enemy kind $20 (Stage 2/6/7): state $30	$0199C0#23	data-pointer
+$01A8CC	e	enemy kind $20 state $34 (table $0199C0); trapped in sor2_kind20_start_state.c [state written at $019C08]	enemy kind $20 (Stage 2/6/7): state $34	$0199C0#24	data-pointer
+$01BC46	e	enemy kinds $16/$34/$36 state $24 (table $01A976); other states ran Stage 3, 5, 7 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kinds $16/$34/$36 (Stage 3/5/7): state $24	$01A976#16	data-pointer
+$01E0CC	b	lone RTS directly after another RTS; nothing refers to it	-	-	after-return
+$01E100	e	enemy kind $2C state $1A (table $01D58E); other states ran Stage 7 [state written at $01D992]	enemy kind $2C (Stage 7): state $1A	$01D58E#12 $033420#0	data-pointer
+$01E142	b	lone RTS directly after another RTS; nothing refers to it	-	-	after-return
+$01E20C	f	called only from $01E1FC/$01E204 inside $01E100 (kind $2C state $1A)	enemy kind $2C (Stage 7): state $1A	$01E1FC $01E204	call
+$01E21C	f	called only from $01E1F2 inside $01E100 (kind $2C state $1A)	enemy kind $2C (Stage 7): state $1A	$01E1F2	call
+$01E44A	a	animation word table ($0024 repeated) after an RTS	-	-	after-return
+$01E540	e	enemy kind $2C state $22 (table $01D58E) [state written at $01E50A]	enemy kind $2C (Stage 7): state $22	$01D58E#16	data-pointer
+$01E576	e	enemy kind $2C state $24 (table $01D58E) [state written at $01D7D0]	enemy kind $2C (Stage 7): state $24	$01D58E#17	data-pointer
+$01E59C	e	enemy kind $2C state $26 (table $01D58E); its code falls into $01E5C4's neighbour [state written at $01D7FC]	enemy kind $2C (Stage 7): state $26	$01D58E#18	data-pointer
+$01E5C4	e	enemy kind $2C state $28 (table $01D58E) [state written at $01E5A8 (inside $01E59C)]	enemy kind $2C (Stage 7): state $28	$01D58E#19	data-pointer
+$01EE12	e	throw from kind $30 state $1E ($01ED60, sor2_kind48_move_up.c) with +$C4 = 0 on animation step 1 frame 3; trapped	enemy kind $30 (Stage 8): state $1E throw	$01EE04	call
+$01EE2C	a	pointer-like value in data at $143DC4 (no code reads it as a code pointer); lands mid-code in $01EE12	-	$143DC4#2	data-pointer
+$01EE56	f	called only from $01EE28 inside $01EE12 (kind $30 state $1E throw)	enemy kind $30 (Stage 8): state $1E throw	$01EE28	call
+$01EE8C	e	enemy kind $30 state $20 (table $01E674); other states ran Stage 8 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kind $30 (Stage 8): state $20	$01E66A#12 $01E674#12	data-pointer
+$01EEBC	a	pointer-like value in data at $15DB72 (no code reads it as a code pointer); lands mid-code in $01EE8C	-	$15DB72#0	data-pointer
+$01EEDC	a	pointer-like value in data at $144ECA (no code reads it as a code pointer); lands mid-code in $01EE8C	-	$144ECA#1	record-pointer
+$01F840	a	data ($010A $0116 $0152 ...); $0039AE is not a code table (its other values merely hit code)	-	$0039AE#4	record-pointer
+$01FD6E	e	enemy kind $32 state $22 (table $01F626); other states ran Stage 8 [state written at $01FD66]	enemy kind $32 (Stage 8): state $22	$01F626#10	data-pointer
+$01FF0C	e	enemy kind $32 state $24 (table $01F626) [state written at $01FFE2]	enemy kind $32 (Stage 8): state $24	$01F626#13	data-pointer
+$020002	a	pointer-like value in data at $0021AC, $0021AE (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$0021AC#0 $0021AE#0 $0021F4#0 $0021F6#0	data-pointer
+$020006	a	pointer value in data; lands mid-code in ran $01FF3C	-	$0060BA#2 $0060C6#0 $0060E8#1 $00A600#1	data-pointer
+$02000A	a	pointer-like value in data at $0060C6, $0FA01A (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$0060C6#1 $0FA01A#0 $0FA024#0 $0FA156#1	data-pointer
+$02000C	a	pointer-like value in data at $0FB342, $0FB3A4 (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$0FB342#0 $0FB3A4#0 $0FB50A#0 $0FB694#0	record-pointer
+$020010	a	pointer-like value in data at $00D52C (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$00D52C#0	record-pointer
+$020016	a	pointer-like value in data at $1EAF54, $1EB0C6 (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$1EAF54#1 $1EB0C6#0 $1EB0DA#0 $1EBE0E#1	data-pointer
+$02001C	a	pointer-like value in data at $00D54E, $1EEA6C (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$00D54E#0 $1EEA6C#1 $1EEBC2#0 $1EEC96#0	data-pointer
+$020022	a	pointer-like value in data at $02F888, $0D83B4 (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$02F888#0 $0D83B4#2	record-pointer
+$020024	a	pointer value in data; lands mid-code in ran $01FF3C	-	$000DC4#1 $000DFE#1 $000E38#1 $000E66#1	record-pointer
+$020028	a	pointer-like value in data at $00D54E, $0248B0 (no code reads it as a code pointer); lands mid-code in $01FF3C (ran)	-	$00D54E#1 $0248B0#0	record-pointer
+$020200	a	pointer-like value in data at $0D1F8C, $11C6D4 (no code reads it as a code pointer); lands mid-code in $0201DA	-	$0D1F8C#0 $11C6D4#0 $1A3F56#0	data-pointer
+$020202	a	pointer-like value in data at $128ACC (no code reads it as a code pointer); lands mid-code in $0201DA	-	$128ACC#0	data-pointer
+$02022C	a	animation word table ($0024 repeated) after an RTS	-	-	after-return
+$020258	e	enemy kind $32 state $0E (table $01F626) [state written at $01FC9E (ran on 1p-brawl at tick 155331, yet this handler never ran: open question) and $020346]	enemy kind $32 (Stage 8): state $0E	$01F626#17	data-pointer
+$02026A	a	pointer value in data; lands mid-code in $020258	-	$00AC80#0	data-pointer
+$020340	a	pointer-like value in data at $149546 (no code reads it as a code pointer); lands mid-code in $0202D8	-	$149546#0	data-pointer
+$02034E	e	enemy kind $32 state $2C (table $01F626) [state written at $020314 (inside $020258)]	enemy kind $32 (Stage 8): state $2C	$01F626#19	data-pointer
+$0221D8	e	BRA-table case 6 of the credits page dispatch ($0221C0 + 4*6, BRA $0223C8); pages 0-5 ran; trapped in sor2_ending_credits.c	ending credits page 6: let the ending run further than 12,000 idle ticks	$022102 $022102#6	call
+$023014	e	story intro step 5 timed fade-out ($022FD2); trapped in sor2_intro_screens.c	intro story watched to its end without pressing start	$022FD2	call
+$023772	a	data words ($0004 $00B4) after an RTS	-	-	after-return
+$024158	a	text (spaces) that LEA (PC) at $02414E reads	-	-	pointer
+$024256	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (byte-string length; the word version $02426C is the Japanese one)	-	-	after-return
+$02426C	c	word-string length called at $024234 behind BTST #7,$A10001 (Japanese console)	JP console: story text	$024234	call
+$024282	c	text line drawer called from $0240F0/$024136 behind the $A10001 bit-7 test (Japanese path); trapped in sor2_story_lines.c	JP console: story text	$0240F0 $024136	call
+$0242BE	c	Kanji glyph drawer called from $024086/$024292 on the Japanese path (M2.3-region)	JP console: story text	$024086 $024292	call
+$024324	a	pointer-like value in data at $16D82A (no code reads it as a code pointer); lands mid-code in $0242BE (Japan-only)	-	$16D82A#1	data-pointer
+$024400	a	pointer-like value in data at $10EA3A (no code reads it as a code pointer); lands mid-code in $0242BE (Japan-only)	-	$10EA3A#0	record-pointer
+$024420	a	pointer-like value in data at $170F32, $17657A (no code reads it as a code pointer); lands mid-code in $0242BE (Japan-only)	-	$170F32#1 $17657A#1	data-pointer
+$024422	a	pointer-like value in data at $1CC310, $1CCC90 (no code reads it as a code pointer); lands mid-code in $0242BE (Japan-only)	-	$1CC310#0 $1CCC90#0	data-pointer
+$024442	a	pointer-like value in data at $15EABA, $15EAD6 (no code reads it as a code pointer); lands mid-code in $0242BE (Japan-only)	-	$15EABA#1 $15EAD6#1 $1700D0#0 $1B0784#0	data-pointer
+$02444C	c	called only from inside $0242BE ($02440E/$024442), Japanese path	JP console: story text	$02440E $024442 $173780#0	call
+$024450	a	pointer-like value in data at $081A62 (no code reads it as a code pointer); lands mid-code in $02444C (Japan-only)	-	$081A62#0	data-pointer
+$024452	a	pointer-like value in data at $0B7A64, $1A44D4 (no code reads it as a code pointer); lands mid-code in $02444C (Japan-only)	-	$0B7A64#0 $1A44D4#4 $1A4500#0 $1A4DA4#0	data-pointer
+$024454	a	pointer-like value in data at $0D2EBA (no code reads it as a code pointer); lands mid-code in $02444C (Japan-only)	-	$0D2EBA#4	data-pointer
+$0244C0	c	called at $024118 behind the $A10001 bit-7 test (Japanese path); trapped in sor2_story_lines.c	JP console: story text	$024118	call
+$0244F2	a	pointer-like value in data at $17C02A, $17C7CA (no code reads it as a code pointer); lands mid-code in $0244C0 (Japan-only)	-	$17C02A#0 $17C7CA#0	data-pointer
+$0244F6	c	called only from $0243CE inside $0242BE (Japanese path)	JP console: story text	$0243CE	call
+$024500	a	pointer-like value in data at $0B6F28 (no code reads it as a code pointer); lands mid-code in $0244F6 (Japan-only)	-	$0B6F28#0	data-pointer
+$02450E	c	called only from $0242EE inside $0242BE (Japanese path)	JP console: story text	$0242EE	call
+$024522	a	pointer-like value in data at $0D8C16 (no code reads it as a code pointer); lands mid-code in $02450E (Japan-only)	-	$0D8C16#1	data-pointer
