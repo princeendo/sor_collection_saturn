@@ -1548,3 +1548,7 @@ void sor2_demo_frame(uint8_t d3);
 void sor2_demo_player_face(uint32_t self);
 
 #endif
+/* $01022A: one object's sloped walls in the duel's stage $0C (A5 the object). */
+void sor2_duel_wall_push(uint32_t obj);
+/* $0102A2: the duel's round won by player 2 (the letters, the round's end). */
+void sor2_duel_p2_wins_round(sor2_left_t r);

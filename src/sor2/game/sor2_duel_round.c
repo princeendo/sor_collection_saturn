@@ -12,6 +12,9 @@ enum {
     TILE_MARK = 0x3Au,        /* + base: a won round's mark */
     STAGE = 0xFFFFFC44u,      /* word */
     WALL_STAGE = 0x0Cu,
+    WALL_PLAYER1 = 0xFFFFEF00u,
+    WALL_ITEM0 = 0xFFFFF700u,
+    WALL_ITEMS = 6u,
     OBJ_STATE = 0x00u,        /* word */
     OBJ_LIFE = 0x80u,         /* word: the health */
     OBJ_SHOWN = 0xA8u,        /* word: the health shown */
@@ -62,14 +65,16 @@ void sor2_duel_marks(void) {
 /*
  * @routine $0101FA
  *
- * On stage $0C ($FFFC44) the wall check $01022A for both players and the
- * six item objects at $FFF700; that check no route runs, so it stops at
- * sor2_outside_slice. On any other stage nothing. Its caller ($01012E)
- * reads no register it leaves.
+ * On stage $0C ($FFFC44) the wall check $01022A (sor2_duel_wall_push)
+ * for both players ($FFEF00, $FFF000) and the six item objects at
+ * $FFF700 ($80 bytes each). On any other stage nothing. Its caller
+ * ($01012E) reads no register it leaves.
  */
 void sor2_duel_walls(void) {
     if (sor2_r16(STAGE) != WALL_STAGE) return;
-    sor2_outside_slice(0x01022Au);
+    sor2_duel_wall_push(WALL_PLAYER1);
+    sor2_duel_wall_push(WALL_PLAYER1 + 0x100u);
+    for (uint32_t i = 0; i < WALL_ITEMS; i++) sor2_duel_wall_push(WALL_ITEM0 + 0x80u * i);
 }
 
 /*

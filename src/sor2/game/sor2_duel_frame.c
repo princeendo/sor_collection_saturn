@@ -218,6 +218,21 @@ static void round_won(uint32_t winner, uint32_t letters, sor2_left_t r) {
     round_end(r);
 }
 
+/*
+ * @routine $0102A2
+ *
+ * Player 2 wins the round: its rounds won +$56 counted, its letters'
+ * table $010418 at $FFFCA0, the letters ($0102CA) and the round's end
+ * ($010582). The duel's frame branches here (Bcc.W at $01017A and
+ * $01017E: player 1 down with no health shown; $01056E: the time out
+ * with player 1's health below player 2's). `r` is what the frame's
+ * callees left (see the file's comment). It returns to the frame's
+ * caller, which reads no register it leaves.
+ */
+void sor2_duel_p2_wins_round(sor2_left_t r) {
+    round_won(P2, 0x010418u, r);
+}
+
 /* $010556: time out: the sound $0446; the player with more health wins
  * (a signed compare), else a draw. */
 static void time_out(sor2_left_t r) {
@@ -227,7 +242,7 @@ static void time_out(sor2_left_t r) {
     if (p1 == p2) {
         round_won(0u, 0x010466u, r);
     } else if (p1 < p2) {
-        round_won(P2, 0x010418u, r);
+        sor2_duel_p2_wins_round(r);
     } else {
         round_won(P1, 0x0103CAu, r);
     }
@@ -296,7 +311,7 @@ void sor2_duel_frame(uint8_t d3) {
     r = sor2_player_tick(P2, P1, r.d7, r);
     r.d3 = duel_bar(P2, r.d3);
     if (down_out(P1)) {
-        round_won(P2, 0x010418u, r);
+        sor2_duel_p2_wins_round(r);
         return;
     }
     if (down_out(P2)) {
