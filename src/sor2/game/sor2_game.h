@@ -1619,7 +1619,6 @@ sor2_left_t sor2_play_objects(sor2_left_t r);
 /* $007986: time over (the stage's and the demo's frames). */
 void sor2_stage_time_over(sor2_left_t r);
 
-#endif
 
 /* One owner for helpers the ROM repeats inline. */
 /* $011D5C (tail of $011CF8; $011C7A and $011CA6 jump in): the item goes off at its shadow and leaves play. */
@@ -1629,3 +1628,5 @@ uint8_t sor2_bcd_add(uint8_t dst, uint8_t src, unsigned *x); /* ABCD on one byte
  * command's two words, mode 2 back, `cmd` as a long and the first word `first` by hand (sor2_vblank_handler.c, hot). */
 void sor2_dma_with_bus(uint32_t len, uint32_t src, uint16_t src_hi, uint16_t cmd_hi, uint16_t cmd_lo, uint32_t cmd,
                        uint16_t first);
+
+#endif
