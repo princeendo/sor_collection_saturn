@@ -1589,7 +1589,6 @@ void sor2_area_setup_00a43a(uint8_t d3, uint32_t palette);
 /* $00A3A6: the duel's area $0A set-up ($FF9800 filled with `d2`, $00910C's D2; sound $010D, the tail). */
 void sor2_area_setup_00a3a6(uint8_t d3, uint32_t palette, uint32_t d2);
 
-#endif
 /* $011C7A: item kind $46's states 2, 8, $0A (table $0109FA): the fuse counts down. */
 void sor2_kind46_fuse_count_state(uint32_t self);
 /* $011C62: item kind $46's state $10: a new fuse, then state 8. */
@@ -1602,3 +1601,5 @@ void sor2_kind20_slow_rise_state(uint32_t self);
 void sor2_kind2c_drop_in_land_state(uint32_t self);
 /* $01FF0C: kind $32 state $24: on its feet after a throw, +$D0 frames, then stands. */
 void sor2_kind32_thrown_landing_state(uint32_t self);
+
+#endif
