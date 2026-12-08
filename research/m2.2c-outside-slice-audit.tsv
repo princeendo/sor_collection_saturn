@@ -1,0 +1,1032 @@
+file:line	caller	target	how_reached	class	evidence	suggested_route
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01201A	table slot: kind $24 state $02 ($011DB0+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $24 state $04 ($011DB0+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $24 state $06 ($011DB0+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $24 state $08 ($011DB0+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $24 state $0A ($011DB0+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $24 state $0C ($011DB0+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$012560	table slot: kind $24 state $0E ($011DB0+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $24 state $10 ($011DB0+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $24 state $12 ($011DB0+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$011E0C	table slot: kind $24 state $14 ($011DB0+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0124A2	table slot: kind $24 state $16 ($011DB0+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $24 state $18 ($011DB0+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01236A	table slot: kind $24 state $1A ($011DB0+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01236A	table slot: kind $24 state $1C ($011DB0+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $24 state $1E ($011DB0+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0125AA	table slot: kind $24 state $20 ($011DB0+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01265A	table slot: kind $24 state $22 ($011DB0+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0127EC	table slot: kind $24 state $24 ($011DB0+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01288A	table slot: kind $24 state $26 ($011DB0+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0128BE	table slot: kind $24 state $28 ($011DB0+76)	unreachable	only writer $011FC0 (state $14, then BRA); the code there replaces the state at once (no frame ends in state $28); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0128E6	table slot: kind $24 state $2A ($011DB0+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$012462	table slot: kind $24 state $2C ($011DB0+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0123EE	table slot: kind $24 state $2E ($011DB0+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$012C00	table slot: kind $26 state $02 ($012948+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$013180	table slot: kind $26 state $04 ($012948+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $26 state $06 ($012948+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $26 state $08 ($012948+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $26 state $0A ($012948+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0137A4	table slot: kind $26 state $0C ($012948+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$013826	table slot: kind $26 state $0E ($012948+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $26 state $10 ($012948+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $26 state $12 ($012948+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0129DA	table slot: kind $26 state $14 ($012948+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01342A	table slot: kind $26 state $16 ($012948+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$013400	table slot: kind $26 state $18 ($012948+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0138F6	table slot: kind $26 state $1A ($012948+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0138F6	table slot: kind $26 state $1C ($012948+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $26 state $1E ($012948+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0135F6	table slot: kind $26 state $20 ($012948+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0129B0	table slot: kind $26 state $22 ($012948+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01323A	table slot: kind $26 state $24 ($012948+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$013306	table slot: kind $26 state $26 ($012948+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01339C	table slot: kind $26 state $28 ($012948+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0138C0	table slot: kind $26 state $2A ($012948+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0134CC	table slot: kind $26 state $2C ($012948+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0135BA	table slot: kind $26 state $2E ($012948+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$013954	table slot: kind $26 state $30 ($012948+92)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0139AA	table slot: kind $26 state $32 ($012948+96)	unreachable	only writer $012B92 (BRA $0139AA); the code there replaces the state at once (no frame ends in state $32); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0139D2	table slot: kind $26 state $34 ($012948+100)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$013DAA	table slot: kind $08,$0A state $02 ($013A5A+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $08,$0A state $04 ($013A5A+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $08,$0A state $06 ($013A5A+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $08,$0A state $08 ($013A5A+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $08,$0A state $0A ($013A5A+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $08,$0A state $0C ($013A5A+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $08,$0A state $0E ($013A5A+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $08,$0A state $10 ($013A5A+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $08,$0A state $12 ($013A5A+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$013AB2	table slot: kind $08,$0A state $14 ($013A5A+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $08,$0A state $16 ($013A5A+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $08,$0A state $18 ($013A5A+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $08,$0A state $1A ($013A5A+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01409A	table slot: kind $08,$0A state $1C ($013A5A+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $08,$0A state $1E ($013A5A+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014194	table slot: kind $08,$0A state $20 ($013A5A+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0141E2	table slot: kind $08,$0A state $22 ($013A5A+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0142E8	table slot: kind $08,$0A state $24 ($013A5A+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014336	table slot: kind $08,$0A state $26 ($013A5A+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01438E	table slot: kind $08,$0A state $28 ($013A5A+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0143B4	table slot: kind $08,$0A state $2A ($013A5A+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0143DC	table slot: kind $08,$0A state $2C ($013A5A+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014664	table slot: kind $0C state $02 ($014426+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $0C state $04 ($014426+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $0C state $06 ($014426+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $0C state $08 ($014426+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $0C state $0A ($014426+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $0C state $0C ($014426+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $0C state $0E ($014426+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $0C state $10 ($014426+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $0C state $12 ($014426+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01446A	table slot: kind $0C state $14 ($014426+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $0C state $16 ($014426+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $0C state $18 ($014426+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014B28	table slot: kind $0C state $1A ($014426+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014C98	table slot: kind $0C state $1C ($014426+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014CF0	table slot: kind $0C state $1E ($014426+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014A42	table slot: kind $0C state $20 ($014426+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014AD6	table slot: kind $0C state $22 ($014426+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015058	table slot: kind $0E state $02 ($014DB2+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01572E	table slot: kind $0E state $04 ($014DB2+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $0E state $06 ($014DB2+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $0E state $08 ($014DB2+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $0E state $0A ($014DB2+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $0E state $0C ($014DB2+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $0E state $0E ($014DB2+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $0E state $10 ($014DB2+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $0E state $12 ($014DB2+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$014E16	table slot: kind $0E state $14 ($014DB2+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $0E state $16 ($014DB2+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $0E state $18 ($014DB2+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015682	table slot: kind $0E state $1A ($014DB2+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015682	table slot: kind $0E state $1C ($014DB2+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01562A	table slot: kind $0E state $1E ($014DB2+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0156DC	table slot: kind $0E state $20 ($014DB2+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01543A	table slot: kind $0E state $22 ($014DB2+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01543C	table slot: kind $0E state $24 ($014DB2+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0154A8	table slot: kind $0E state $26 ($014DB2+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0157CA	table slot: kind $0E state $28 ($014DB2+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015826	table slot: kind $0E state $2A ($014DB2+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015458	table slot: kind $0E state $2C ($014DB2+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $0E state $2E ($014DB2+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015882	table slot: kind $0E state $30 ($014DB2+92)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0158AA	table slot: kind $0E state $32 ($014DB2+96)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015B04	table slot: kind $10 state $02 ($0158F8+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $10 state $04 ($0158F8+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $10 state $06 ($0158F8+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $10 state $08 ($0158F8+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $10 state $0A ($0158F8+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $10 state $0C ($0158F8+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $10 state $0E ($0158F8+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $10 state $10 ($0158F8+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $10 state $12 ($0158F8+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015950	table slot: kind $10 state $14 ($0158F8+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015E32	table slot: kind $10 state $16 ($0158F8+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015E72	table slot: kind $10 state $18 ($0158F8+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $10 state $1A ($0158F8+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0160E4	table slot: kind $10 state $1C ($0158F8+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01603E	table slot: kind $10 state $1E ($0158F8+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015FA6	table slot: kind $10 state $20 ($0158F8+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$015FEE	table slot: kind $10 state $22 ($0158F8+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01622A	table slot: kind $10 state $24 ($0158F8+68)	unreachable	triage b (wave 8): no write of state $24 in game code, place scripts, drop or enemy-script records	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01624A	table slot: kind $10 state $26 ($0158F8+72)	unreachable	triage b (wave 8): no write of state $26 in game code, place scripts, drop or enemy-script records	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01623E	table slot: kind $10 state $28 ($0158F8+76)	unreachable	triage b (wave 8): no write of state $28 in game code, place scripts, drop or enemy-script records	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0162E0	table slot: kind $10 state $2A ($0158F8+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$016306	table slot: kind $10 state $2C ($0158F8+84)	unreachable	only writer $015AEE (BRA $016306); the code there replaces the state at once (no frame ends in state $2C); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0165B2	table slot: kind $12 state $02 ($016350+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $12 state $04 ($016350+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $12 state $06 ($016350+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $12 state $08 ($016350+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $12 state $0A ($016350+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $12 state $0C ($016350+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $12 state $0E ($016350+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $12 state $10 ($016350+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $12 state $12 ($016350+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01639C	table slot: kind $12 state $14 ($016350+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$016958	table slot: kind $12 state $16 ($016350+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $12 state $18 ($016350+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0169F2	table slot: kind $12 state $1A ($016350+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0169F2	table slot: kind $12 state $1C ($016350+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$016A9C	table slot: kind $12 state $1E ($016350+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$016A4C	table slot: kind $12 state $20 ($016350+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0169B0	table slot: kind $12 state $22 ($016350+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $12 state $24 ($016350+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$016B20	table slot: kind $12 state $26 ($016350+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$016DD6	table slot: kind $18 state $02 ($016B6A+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $18 state $04 ($016B6A+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $18 state $06 ($016B6A+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $18 state $08 ($016B6A+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $18 state $0A ($016B6A+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $18 state $0C ($016B6A+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $18 state $0E ($016B6A+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $18 state $10 ($016B6A+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $18 state $12 ($016B6A+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$016BBE	table slot: kind $18 state $14 ($016B6A+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $18 state $16 ($016B6A+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0172EA	table slot: kind $18 state $18 ($016B6A+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0173DC	table slot: kind $18 state $1A ($016B6A+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $18 state $1C ($016B6A+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0170F4	table slot: kind $18 state $1E ($016B6A+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017132	table slot: kind $18 state $20 ($016B6A+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01722A	table slot: kind $18 state $22 ($016B6A+64)	unreachable	enemy pass never sees it: writers $017058(A1), $0170BC(A0): objects from the item-slot allocator $010F6C; the item pass has the case	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $18 state $24 ($016B6A+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01744A	table slot: kind $18 state $26 ($016B6A+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017470	table slot: kind $18 state $28 ($016B6A+76)	unreachable	only writer $016DC0 (BRA $017470); the code there replaces the state at once (no frame ends in state $28); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0174BA	table slot: kind $18 state $2A ($016B6A+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01783C	table slot: kind $22 state $02 ($01751C+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017E7C	table slot: kind $22 state $04 ($01751C+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $22 state $06 ($01751C+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $22 state $08 ($01751C+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017C4A	table slot: kind $22 state $0A ($01751C+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $22 state $0C ($01751C+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $22 state $0E ($01751C+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $22 state $10 ($01751C+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $22 state $12 ($01751C+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01759C	table slot: kind $22 state $14 ($01751C+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017BAC	table slot: kind $22 state $16 ($01751C+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $22 state $18 ($01751C+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017BF2	table slot: kind $22 state $1A ($01751C+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017BF2	table slot: kind $22 state $1C ($01751C+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017FC4	table slot: kind $22 state $1E ($01751C+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018040	table slot: kind $22 state $20 ($01751C+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018116	table slot: kind $22 state $22 ($01751C+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017F10	table slot: kind $22 state $24 ($01751C+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$017E30	table slot: kind $22 state $26 ($01751C+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01812E	table slot: kind $22 state $28 ($01751C+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0181A2	table slot: kind $22 state $2A ($01751C+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0181D4	table slot: kind $22 state $2C ($01751C+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01804A	table slot: kind $22 state $2E ($01751C+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01823E	table slot: kind $22 state $30 ($01751C+92)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01830E	table slot: kind $22 state $32 ($01751C+96)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018364	table slot: kind $22 state $34 ($01751C+100)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0183A4	table slot: kind $22 state $36 ($01751C+104)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0183C6	table slot: kind $22 state $38 ($01751C+108)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0183D8	table slot: kind $22 state $3A ($01751C+112)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01845A	table slot: kind $22 state $3C ($01751C+116)	unreachable	only writer $017784 (BRA $01845A at $0177B0); the code there replaces the state at once (no frame ends in state $3C); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01847A	table slot: kind $22 state $3E ($01751C+120)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0184C6	table slot: kind $22 state $40 ($01751C+124)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018752	table slot: kind $1A state $02 ($0184D2+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $1A state $04 ($0184D2+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $1A state $06 ($0184D2+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $1A state $08 ($0184D2+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $1A state $0A ($0184D2+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $1A state $0C ($0184D2+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $1A state $0E ($0184D2+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $1A state $10 ($0184D2+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $1A state $12 ($0184D2+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01851E	table slot: kind $1A state $14 ($0184D2+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $1A state $16 ($0184D2+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $1A state $18 ($0184D2+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018B7C	table slot: kind $1A state $1A ($0184D2+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $1A state $1C ($0184D2+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018A54	table slot: kind $1A state $1E ($0184D2+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018B44	table slot: kind $1A state $20 ($0184D2+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $1A state $22 ($0184D2+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018BCE	table slot: kind $1A state $24 ($0184D2+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018BF4	table slot: kind $1A state $26 ($0184D2+72)	unreachable	only writer $01873C (BRA $018BF4); the code there replaces the state at once (no frame ends in state $26); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018E96	table slot: kind $38 state $02 ($018C30+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018E90	table slot: kind $38 state $04 ($018C30+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018DF8	table slot: kind $38 state $06 ($018C30+8)	unreachable	triage b (wave 8): no write of state $06 in game code, place scripts, drop or enemy-script records	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018E74	table slot: kind $38 state $08 ($018C30+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$018DC2	table slot: kind $38 state $0A ($018C30+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01930A	table slot: kind $1E state $02 ($01907E+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $1E state $04 ($01907E+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $1E state $06 ($01907E+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $1E state $08 ($01907E+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $1E state $0A ($01907E+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $1E state $0C ($01907E+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $1E state $0E ($01907E+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $1E state $10 ($01907E+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $1E state $12 ($01907E+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0190D6	table slot: kind $1E state $14 ($01907E+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$019866	table slot: kind $1E state $16 ($01907E+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $1E state $18 ($01907E+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0197F6	table slot: kind $1E state $1A ($01907E+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0197F6	table slot: kind $1E state $1C ($01907E+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $1E state $1E ($01907E+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $1E state $20 ($01907E+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01968E	table slot: kind $1E state $22 ($01907E+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0198BE	table slot: kind $1E state $24 ($01907E+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $1E state $26 ($01907E+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$019924	table slot: kind $1E state $28 ($01907E+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01994A	table slot: kind $1E state $2A ($01907E+80)	unreachable	only writer $0192F4 (BRA $01994A); the code there replaces the state at once (no frame ends in state $2A); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$019972	table slot: kind $1E state $2C ($01907E+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$019CE8	table slot: kind $20 state $02 ($0199C0+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $20 state $04 ($0199C0+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $20 state $06 ($0199C0+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $20 state $08 ($0199C0+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A0C6	table slot: kind $20 state $0A ($0199C0+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $20 state $0C ($0199C0+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A798	table slot: kind $20 state $0E ($0199C0+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $20 state $10 ($0199C0+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $20 state $12 ($0199C0+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$019A2C	table slot: kind $20 state $14 ($0199C0+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A4A8	table slot: kind $20 state $16 ($0199C0+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A26E	table slot: kind $20 state $18 ($0199C0+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A5CE	table slot: kind $20 state $1A ($0199C0+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A5CE	table slot: kind $20 state $1C ($0199C0+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A314	table slot: kind $20 state $1E ($0199C0+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A376	table slot: kind $20 state $20 ($0199C0+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A3FE	table slot: kind $20 state $22 ($0199C0+64)	to-lift	open (triage e): no immediate writer of state $22 in kind $20 code ($0199C0-$01A976) or $DD76-$F900; not proven (register writes not traced)	@capture-at 01A86E (kind $20 sibling state), sweep state $22
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A420	table slot: kind $20 state $24 ($0199C0+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A45C	table slot: kind $20 state $26 ($0199C0+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A4FA	table slot: kind $20 state $28 ($0199C0+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A624	table slot: kind $20 state $2A ($0199C0+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A65E	table slot: kind $20 state $2C ($0199C0+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A722	table slot: kind $20 state $2E ($0199C0+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A86E	table slot: kind $20 state $30 ($0199C0+92)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A77E	table slot: kind $20 state $32 ($0199C0+96)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A8CC	table slot: kind $20 state $34 ($0199C0+100)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01A904	table slot: kind $20 state $36 ($0199C0+104)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01AD20	table slot: kind $16,$34,$36 state $02 ($01A976+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $16,$34,$36 state $04 ($01A976+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $16,$34,$36 state $06 ($01A976+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $16,$34,$36 state $08 ($01A976+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E964	table slot: kind $16,$34,$36 state $0A ($01A976+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $16,$34,$36 state $0C ($01A976+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $16,$34,$36 state $0E ($01A976+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $16,$34,$36 state $10 ($01A976+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $16,$34,$36 state $12 ($01A976+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01AA0E	table slot: kind $16,$34,$36 state $14 ($01A976+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $16,$34,$36 state $16 ($01A976+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $16,$34,$36 state $18 ($01A976+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BA28	table slot: kind $16,$34,$36 state $1A ($01A976+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BA28	table slot: kind $16,$34,$36 state $1C ($01A976+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BA82	table slot: kind $16,$34,$36 state $1E ($01A976+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BAD4	table slot: kind $16,$34,$36 state $20 ($01A976+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BBD0	table slot: kind $16,$34,$36 state $22 ($01A976+64)	unreachable	enemy pass never sees it: writers $01BB48(A0), $01BF38(A0): objects from the item-slot allocators $010FC8/$011004; the item pass has the case	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BC46	table slot: kind $16,$34,$36 state $24 ($01A976+68)	unreachable	triage b (wave 8): no write of state $24 in game code, place scripts, drop or enemy-script records	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BC86	table slot: kind $16,$34,$36 state $26 ($01A976+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BCB6	table slot: kind $16,$34,$36 state $28 ($01A976+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BCE6	table slot: kind $16,$34,$36 state $2A ($01A976+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BD34	table slot: kind $16,$34,$36 state $2C ($01A976+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BDA6	table slot: kind $16,$34,$36 state $2E ($01A976+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BDBE	table slot: kind $16,$34,$36 state $30 ($01A976+92)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $16,$34,$36 state $32 ($01A976+96)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BE08	table slot: kind $16,$34,$36 state $34 ($01A976+100)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BF84	table slot: kind $16,$34,$36 state $36 ($01A976+104)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $16,$34,$36 state $38 ($01A976+108)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01BFD6	table slot: kind $16,$34,$36 state $3A ($01A976+112)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01C004	table slot: kind $16,$34,$36 state $3C ($01A976+116)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01C07A	table slot: kind $16,$34,$36 state $3E ($01A976+120)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $16,$34,$36 state $40 ($01A976+124)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $16,$34,$36 state $42 ($01A976+128)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $16,$34,$36 state $44 ($01A976+132)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $16,$34,$36 state $46 ($01A976+136)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01C092	table slot: kind $16,$34,$36 state $48 ($01A976+140)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01C0E6	table slot: kind $16,$34,$36 state $4A ($01A976+144)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01C0B8	table slot: kind $16,$34,$36 state $4C ($01A976+148)	unreachable	only writer $01AC48 (BRA $01C0B8); the code there replaces the state at once (no frame ends in state $4C); code is C inside the start state	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01C5CA	table slot: kind $14 state $02 ($01C110+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CFEC	table slot: kind $14 state $04 ($01C110+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CFF8	table slot: kind $14 state $06 ($01C110+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $14 state $08 ($01C110+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D004	table slot: kind $14 state $0A ($01C110+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $14 state $0C ($01C110+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $14 state $0E ($01C110+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $14 state $10 ($01C110+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $14 state $12 ($01C110+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01C2EA	table slot: kind $14 state $14 ($01C110+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $14 state $16 ($01C110+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CB80	table slot: kind $14 state $18 ($01C110+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D436	table slot: kind $14 state $1A ($01C110+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D436	table slot: kind $14 state $1C ($01C110+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D0E8	table slot: kind $14 state $1E ($01C110+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $14 state $20 ($01C110+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D4C2	table slot: kind $14 state $22 ($01C110+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D49A	table slot: kind $14 state $24 ($01C110+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D49A	table slot: kind $14 state $26 ($01C110+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D49A	table slot: kind $14 state $28 ($01C110+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CBDA	table slot: kind $14 state $2A ($01C110+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CC2C	table slot: kind $14 state $2C ($01C110+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D276	table slot: kind $14 state $2E ($01C110+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $14 state $30 ($01C110+92)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $14 state $32 ($01C110+96)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D206	table slot: kind $14 state $34 ($01C110+100)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CCEE	table slot: kind $14 state $36 ($01C110+104)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CD88	table slot: kind $14 state $38 ($01C110+108)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CE98	table slot: kind $14 state $3A ($01C110+112)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CEE0	table slot: kind $14 state $3C ($01C110+116)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CF2E	table slot: kind $14 state $3E ($01C110+120)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D30E	table slot: kind $14 state $40 ($01C110+124)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CA04	table slot: kind $14 state $42 ($01C110+128)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01CB72	table slot: kind $14 state $44 ($01C110+132)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D52A	table slot: kind $14 state $46 ($01C110+136)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D2EE	table slot: kind $14 state $48 ($01C110+140)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D812	table slot: kind $2C state $02 ($01D58E+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $2C state $04 ($01D58E+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $2C state $06 ($01D58E+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01DD7E	table slot: kind $2C state $08 ($01D58E+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01DDBC	table slot: kind $2C state $0A ($01D58E+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E3F8	table slot: kind $2C state $0C ($01D58E+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E476	table slot: kind $2C state $0E ($01D58E+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $2C state $10 ($01D58E+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $2C state $12 ($01D58E+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01D5DE	table slot: kind $2C state $14 ($01D58E+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E63E	table slot: kind $2C state $16 ($01D58E+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E08A	table slot: kind $2C state $18 ($01D58E+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E100	table slot: kind $2C state $1A ($01D58E+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E230	table slot: kind $2C state $1C ($01D58E+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01DF60	table slot: kind $2C state $1E ($01D58E+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E050	table slot: kind $2C state $20 ($01D58E+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E540	table slot: kind $2C state $22 ($01D58E+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E576	table slot: kind $2C state $24 ($01D58E+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E59C	table slot: kind $2C state $26 ($01D58E+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E5C4	table slot: kind $2C state $28 ($01D58E+76)	to-lift	open (triage e): writer $01E5A8 in $01E59C (drop in) needs +$CE = 2 or 3 at spawn	@capture-at 01E59C, sweep +$CE = 2/3
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E8BC	table slot: kind $30 state $02 ($01E674+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E908	table slot: kind $30 state $04 ($01E674+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F37C	table slot: kind $30 state $06 ($01E674+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F49C	table slot: kind $30 state $08 ($01E674+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F4FC	table slot: kind $30 state $0A ($01E674+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EBB0	table slot: kind $30 state $0C ($01E674+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC54	table slot: kind $30 state $0E ($01E674+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $30 state $10 ($01E674+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $30 state $12 ($01E674+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01E6CC	table slot: kind $30 state $14 ($01E674+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $30 state $16 ($01E674+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01EBC0	table slot: kind $30 state $18 ($01E674+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01EC54	table slot: kind $30 state $1A ($01E674+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01EC96	table slot: kind $30 state $1C ($01E674+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01ED60	table slot: kind $30 state $1E ($01E674+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01EE8C	table slot: kind $30 state $20 ($01E674+60)	japan-only	triage c (wave 8): kind $30 throw needs +$C4 = 0; $01E70A sets +$C4 = $20 on an export console	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01EEF6	table slot: kind $30 state $22 ($01E674+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01EF74	table slot: kind $30 state $24 ($01E674+68)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01EFCA	table slot: kind $30 state $26 ($01E674+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F03C	table slot: kind $30 state $28 ($01E674+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F0BE	table slot: kind $30 state $2A ($01E674+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F340	table slot: kind $30 state $2C ($01E674+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F800	table slot: kind $32 state $02 ($01F626+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02076A	table slot: kind $32 state $04 ($01F626+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E7E0	table slot: kind $32 state $06 ($01F626+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00E692	table slot: kind $32 state $08 ($01F626+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01FF3C	table slot: kind $32 state $0A ($01F626+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0201DA	table slot: kind $32 state $0C ($01F626+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020258	table slot: kind $32 state $0E ($01F626+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00EC9E	table slot: kind $32 state $10 ($01F626+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00ED46	table slot: kind $32 state $12 ($01F626+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01F69A	table slot: kind $32 state $14 ($01F626+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $32 state $16 ($01F626+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $32 state $18 ($01F626+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01FCBC	table slot: kind $32 state $1A ($01F626+48)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01FCFC	table slot: kind $32 state $1C ($01F626+52)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$00F03A	table slot: kind $32 state $1E ($01F626+56)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01FDFC	table slot: kind $32 state $20 ($01F626+60)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01FD6E	table slot: kind $32 state $22 ($01F626+64)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01FF0C	table slot: kind $32 state $24 ($01F626+68)	to-lift	open (triage e): writer $01FFE2 needs +$48 bit 6 on a thrown kind $32	@capture-at 01FD6E or 02034E (kind $32), sweep state $24
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020174	table slot: kind $32 state $26 ($01F626+72)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0207E6	table slot: kind $32 state $28 ($01F626+76)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0202D8	table slot: kind $32 state $2A ($01F626+80)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02034E	table slot: kind $32 state $2C ($01F626+84)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02051E	table slot: kind $32 state $2E ($01F626+88)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0203F4	table slot: kind $32 state $30 ($01F626+92)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020442	table slot: kind $32 state $32 ($01F626+96)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$0204D0	table slot: kind $32 state $34 ($01F626+100)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02063A	table slot: kind $32 state $36 ($01F626+104)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020672	table slot: kind $32 state $38 ($01F626+108)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$01FE38	table slot: kind $32 state $3A ($01F626+112)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02099C	table slot: kind $3A state $02 ($0207F2+0)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020A7A	table slot: kind $3A state $04 ($0207F2+4)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020B94	table slot: kind $3A state $06 ($0207F2+8)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020B94	table slot: kind $3A state $08 ($0207F2+12)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020A7A	table slot: kind $3A state $0A ($0207F2+16)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02099C	table slot: kind $3A state $0C ($0207F2+20)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02099C	table slot: kind $3A state $0E ($0207F2+24)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02099C	table slot: kind $3A state $10 ($0207F2+28)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$02099C	table slot: kind $3A state $12 ($0207F2+32)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020822	table slot: kind $3A state $14 ($0207F2+36)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020B16	table slot: kind $3A state $16 ($0207F2+40)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:293	@routine $00DD9E	$020934	table slot: kind $3A state $18 ($0207F2+44)	has-case	case line in run_handler	
+sor2_enemy_dispatch.c:332	@routine $00DD9E	none ($00DE68 is an RTS, not a table)	table slot: kinds $1C, $28, $2A, $2E (long at $DDF0+kind*2 = $00DE68)	unreachable	the 68000 would read a long from code at $DE68+state*2-4 (state 2: $4E754A38, odd: address error); no route spawned these kinds in an enemy slot (all 230 targets seen at $DDE6 are cased). Spawn records not scanned: not proven	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $02 ($01099A+0)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $04 ($01099A+4)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $06 ($01099A+8)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $08 ($01099A+12)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $0A ($01099A+16)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $0C ($01099A+20)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $0E ($01099A+24)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C08	table slot: item kind $8C-$94 state $10 ($01099A+28)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $12 ($01099A+32)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E2E	table slot: item kind $8C-$94 state $14 ($01099A+36)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $8C-$94 state $16 ($01099A+40)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $8C-$94 state $18 ($01099A+44)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $8C-$94 state $1A ($01099A+48)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $1C ($01099A+52)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $1E ($01099A+56)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $20 ($01099A+60)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $22 ($01099A+64)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E2E	table slot: item kind $8C-$94 state $24 ($01099A+68)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $8C-$94 state $26 ($01099A+72)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $8C-$94 state $28 ($01099A+76)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $8C-$94 state $2A ($01099A+80)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $2C ($01099A+84)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $2E ($01099A+88)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $30 ($01099A+92)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $8C-$94 state $32 ($01099A+96)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CA6	table slot: item kind $8C-$94 state $34 ($01099A+100)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $8C-$94 state $36 ($01099A+104)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $8C-$94 state $38 ($01099A+108)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $8C-$94 state $3A ($01099A+112)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $8C-$94 state $3C ($01099A+116)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $3E ($01099A+120)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C62	table slot: item kind $8C-$94 state $40 ($01099A+124)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011BEC	table slot: item kind $8C-$94 state $42 ($01099A+128)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $8C-$94 state $44 ($01099A+132)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $8C-$94 state $46 ($01099A+136)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $8C-$94 state $48 ($01099A+140)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $8C-$94 state $4A ($01099A+144)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $8C-$94 state $4C ($01099A+148)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $4E ($01099A+152)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $8C-$94 state $50 ($01099A+156)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $8C-$94 state $52 ($01099A+160)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011D86	table slot: item kind $8C-$94 state $54 ($01099A+164)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $8C-$94 state $56 ($01099A+168)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $8C-$94 state $58 ($01099A+172)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $8C-$94 state $5A ($01099A+176)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $02 ($0109BA+0)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E2E	table slot: item kind $3C,$40,$42,$44,$48 state $04 ($0109BA+4)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $3C,$40,$42,$44,$48 state $06 ($0109BA+8)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $3C,$40,$42,$44,$48 state $08 ($0109BA+12)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $3C,$40,$42,$44,$48 state $0A ($0109BA+16)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $0C ($0109BA+20)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $0E ($0109BA+24)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $10 ($0109BA+28)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $12 ($0109BA+32)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E2E	table slot: item kind $3C,$40,$42,$44,$48 state $14 ($0109BA+36)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $3C,$40,$42,$44,$48 state $16 ($0109BA+40)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $3C,$40,$42,$44,$48 state $18 ($0109BA+44)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $3C,$40,$42,$44,$48 state $1A ($0109BA+48)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $1C ($0109BA+52)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $1E ($0109BA+56)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $20 ($0109BA+60)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $3C,$40,$42,$44,$48 state $22 ($0109BA+64)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CA6	table slot: item kind $3C,$40,$42,$44,$48 state $24 ($0109BA+68)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $3C,$40,$42,$44,$48 state $26 ($0109BA+72)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $3C,$40,$42,$44,$48 state $28 ($0109BA+76)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $3C,$40,$42,$44,$48 state $2A ($0109BA+80)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $3C,$40,$42,$44,$48 state $2C ($0109BA+84)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $2E ($0109BA+88)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C62	table slot: item kind $3C,$40,$42,$44,$48 state $30 ($0109BA+92)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011BEC	table slot: item kind $3C,$40,$42,$44,$48 state $32 ($0109BA+96)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $3C,$40,$42,$44,$48 state $34 ($0109BA+100)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $3C,$40,$42,$44,$48 state $36 ($0109BA+104)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $3C,$40,$42,$44,$48 state $38 ($0109BA+108)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $3C,$40,$42,$44,$48 state $3A ($0109BA+112)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $3C,$40,$42,$44,$48 state $3C ($0109BA+116)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $3E ($0109BA+120)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $3C,$40,$42,$44,$48 state $40 ($0109BA+124)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $3C,$40,$42,$44,$48 state $42 ($0109BA+128)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011D86	table slot: item kind $3C,$40,$42,$44,$48 state $44 ($0109BA+132)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $3C,$40,$42,$44,$48 state $46 ($0109BA+136)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $3C,$40,$42,$44,$48 state $48 ($0109BA+140)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3C,$40,$42,$44,$48 state $4A ($0109BA+144)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3E state $02 ($0109DA+0)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E2E	table slot: item kind $3E state $04 ($0109DA+4)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $3E state $06 ($0109DA+8)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $3E state $08 ($0109DA+12)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $3E state $0A ($0109DA+16)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3E state $0C ($0109DA+20)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3E state $0E ($0109DA+24)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3E state $10 ($0109DA+28)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $3E state $12 ($0109DA+32)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CA6	table slot: item kind $3E state $14 ($0109DA+36)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $3E state $16 ($0109DA+40)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $3E state $18 ($0109DA+44)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $3E state $1A ($0109DA+48)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $3E state $1C ($0109DA+52)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3E state $1E ($0109DA+56)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C62	table slot: item kind $3E state $20 ($0109DA+60)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011BEC	table slot: item kind $3E state $22 ($0109DA+64)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $3E state $24 ($0109DA+68)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $3E state $26 ($0109DA+72)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $3E state $28 ($0109DA+76)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $3E state $2A ($0109DA+80)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $3E state $2C ($0109DA+84)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3E state $2E ($0109DA+88)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $3E state $30 ($0109DA+92)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $3E state $32 ($0109DA+96)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011D86	table slot: item kind $3E state $34 ($0109DA+100)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $3E state $36 ($0109DA+104)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $3E state $38 ($0109DA+108)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $3E state $3A ($0109DA+112)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $46 state $02 ($0109FA+0)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CA6	table slot: item kind $46 state $04 ($0109FA+4)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $46 state $06 ($0109FA+8)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $46 state $08 ($0109FA+12)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011C7A	table slot: item kind $46 state $0A ($0109FA+16)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011CF8	table slot: item kind $46 state $0C ($0109FA+20)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $46 state $0E ($0109FA+24)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011C62	table slot: item kind $46 state $10 ($0109FA+28)	to-lift	open (triage e, item kind $46): no reachable writer found; states 4/8/$0A are written by shared item code that ran in Stage 1	@capture-at 011CF8 (same table, state 6), sweep state
+sor2_item_pass.c:58	@routine $010AF0	$011BEC	table slot: item kind $46 state $12 ($0109FA+32)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $46 state $14 ($0109FA+36)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $46 state $16 ($0109FA+40)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $46 state $18 ($0109FA+44)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $46 state $1A ($0109FA+48)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $46 state $1C ($0109FA+52)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $46 state $1E ($0109FA+56)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $46 state $20 ($0109FA+60)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $46 state $22 ($0109FA+64)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011D86	table slot: item kind $46 state $24 ($0109FA+68)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $46 state $26 ($0109FA+72)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $46 state $28 ($0109FA+76)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $46 state $2A ($0109FA+80)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011BEC	table slot: item kind $4A state $02 ($010A1A+0)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $4A state $04 ($010A1A+4)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $4A state $06 ($010A1A+8)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $4A state $08 ($010A1A+12)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $4A state $0A ($010A1A+16)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $4A state $0C ($010A1A+20)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $4A state $0E ($010A1A+24)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $4A state $10 ($010A1A+28)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $4A state $12 ($010A1A+32)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011D86	table slot: item kind $4A state $14 ($010A1A+36)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $4A state $16 ($010A1A+40)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $4A state $18 ($010A1A+44)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $4A state $1A ($010A1A+48)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $4C,$50-$8A state $02 ($010A1E+0)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $4C,$50-$8A state $04 ($010A1E+4)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010E7E	table slot: item kind $4C,$50-$8A state $06 ($010A1E+8)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $4C,$50-$8A state $08 ($010A1E+12)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $4C,$50-$8A state $0A ($010A1E+16)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $4C,$50-$8A state $0C ($010A1E+20)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $4C,$50-$8A state $0E ($010A1E+24)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $4C,$50-$8A state $10 ($010A1E+28)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011D86	table slot: item kind $4C,$50-$8A state $12 ($010A1E+32)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $4C,$50-$8A state $14 ($010A1E+36)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $4C,$50-$8A state $16 ($010A1E+40)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $4C,$50-$8A state $18 ($010A1E+44)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C28	table slot: item kind $4E state $02 ($010A36+0)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010D0C	table slot: item kind $4E state $04 ($010A36+4)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$011D86	table slot: item kind $4E state $06 ($010A36+8)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DB8	table slot: item kind $4E state $08 ($010A36+12)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010DFE	table slot: item kind $4E state $0A ($010A36+16)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	$010C06	table slot: item kind $4E state $0C ($010A36+20)	has-case	case line in run_state	
+sor2_item_pass.c:58	@routine $010AF0	low tables (kinds below $3C)	table slot: $DDF0+kind*2, the enemy tables	has-case	the 9 targets seen at $010B40 on every route ($015FA6 $015FEE $01722A $01BBD0 $01BC86 $01BCB6 $01E050 $01F0BE $01F340) are cased; other enemy-table slots would need an enemy kind in an item slot, which only the allocators above make (not traced further)	
+sor2_item_pass.c:58	@routine $010AF0	kinds above $94	table slot: $010ADA+kind*2 for kind $96-$FE	unreachable	the longs there are code words, not tables; no item kind above $94 seen (all 11 targets at $010B1E cased). Kind writers not scanned	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BD06	table slot: player kind 0 state $02 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C25E	table slot: player kind 0 state $04 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BBA0	table slot: player kind 0 state $06 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BB62	table slot: player kind 0 state $08 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C2B6	table slot: player kind 0 state $0A ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C77C	table slot: player kind 0 state $0C ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C86C	table slot: player kind 0 state $0E ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D132	table slot: player kind 0 state $10 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D356	table slot: player kind 0 state $12 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C468	table slot: player kind 0 state $14 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C58E	table slot: player kind 0 state $16 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C0F2	table slot: player kind 0 state $18 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CA26	table slot: player kind 0 state $1A ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CC48	table slot: player kind 0 state $1C ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C900	table slot: player kind 0 state $1E ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C9B4	table slot: player kind 0 state $20 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CDB2	table slot: player kind 0 state $22 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B18A	table slot: player kind 0 state $24 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B1E2	table slot: player kind 0 state $26 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B256	table slot: player kind 0 state $28 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C750	table slot: player kind 0 state $2A ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C61E	table slot: player kind 0 state $2C ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C656	table slot: player kind 0 state $2E ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C5E6	table slot: player kind 0 state $30 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BC80	table slot: player kind 0 state $32 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B5E0	table slot: player kind 0 state $34 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B558	table slot: player kind 0 state $36 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B742	table slot: player kind 0 state $38 ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B522	table slot: player kind 0 state $3A ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B83E	table slot: player kind 0 state $3C ($00ACC0)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BD06	table slot: player kind 0 state $3E ($00ACC0) past the 30 slots	unreachable	no immediate write of player state $3E or above in $00A000-$00DD70 (max $3C)	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BD06	table slot: player kind 2 state $02 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C25E	table slot: player kind 2 state $04 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BBA0	table slot: player kind 2 state $06 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BB62	table slot: player kind 2 state $08 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C2B6	table slot: player kind 2 state $0A ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C77C	table slot: player kind 2 state $0C ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C86C	table slot: player kind 2 state $0E ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D132	table slot: player kind 2 state $10 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D356	table slot: player kind 2 state $12 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C468	table slot: player kind 2 state $14 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C58E	table slot: player kind 2 state $16 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C0F2	table slot: player kind 2 state $18 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CA26	table slot: player kind 2 state $1A ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CC48	table slot: player kind 2 state $1C ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C900	table slot: player kind 2 state $1E ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C9B4	table slot: player kind 2 state $20 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CF68	table slot: player kind 2 state $22 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00AE96	table slot: player kind 2 state $24 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00AEF4	table slot: player kind 2 state $26 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00AF6E	table slot: player kind 2 state $28 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C5E6	table slot: player kind 2 state $2A ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C61E	table slot: player kind 2 state $2C ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C656	table slot: player kind 2 state $2E ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C5E6	table slot: player kind 2 state $30 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BC80	table slot: player kind 2 state $32 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B5E0	table slot: player kind 2 state $34 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B558	table slot: player kind 2 state $36 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B742	table slot: player kind 2 state $38 ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B522	table slot: player kind 2 state $3A ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B83E	table slot: player kind 2 state $3C ($00ACFC)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BD06	table slot: player kind 2 state $3E ($00ACFC) past the 30 slots	unreachable	no immediate write of player state $3E or above in $00A000-$00DD70 (max $3C)	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BD06	table slot: player kind 4 state $02 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C25E	table slot: player kind 4 state $04 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BBA0	table slot: player kind 4 state $06 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BB62	table slot: player kind 4 state $08 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C2B6	table slot: player kind 4 state $0A ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C77C	table slot: player kind 4 state $0C ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C86C	table slot: player kind 4 state $0E ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D132	table slot: player kind 4 state $10 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D356	table slot: player kind 4 state $12 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C468	table slot: player kind 4 state $14 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C58E	table slot: player kind 4 state $16 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C0F2	table slot: player kind 4 state $18 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CA26	table slot: player kind 4 state $1A ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CC48	table slot: player kind 4 state $1C ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C900	table slot: player kind 4 state $1E ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C9B4	table slot: player kind 4 state $20 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CF68	table slot: player kind 4 state $22 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00AFF8	table slot: player kind 4 state $24 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B0AA	table slot: player kind 4 state $26 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B148	table slot: player kind 4 state $28 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C5E6	table slot: player kind 4 state $2A ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C61E	table slot: player kind 4 state $2C ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C656	table slot: player kind 4 state $2E ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C5E6	table slot: player kind 4 state $30 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BC80	table slot: player kind 4 state $32 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B5E0	table slot: player kind 4 state $34 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B558	table slot: player kind 4 state $36 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B742	table slot: player kind 4 state $38 ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B522	table slot: player kind 4 state $3A ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B83E	table slot: player kind 4 state $3C ($00AD38)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BD06	table slot: player kind 4 state $3E ($00AD38) past the 30 slots	unreachable	no immediate write of player state $3E or above in $00A000-$00DD70 (max $3C)	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BD06	table slot: player kind 6 state $02 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C25E	table slot: player kind 6 state $04 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BBA0	table slot: player kind 6 state $06 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BB62	table slot: player kind 6 state $08 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C2B6	table slot: player kind 6 state $0A ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C77C	table slot: player kind 6 state $0C ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C86C	table slot: player kind 6 state $0E ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D132	table slot: player kind 6 state $10 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00D356	table slot: player kind 6 state $12 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C468	table slot: player kind 6 state $14 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C58E	table slot: player kind 6 state $16 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C0F2	table slot: player kind 6 state $18 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CA26	table slot: player kind 6 state $1A ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CC48	table slot: player kind 6 state $1C ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C5E6	table slot: player kind 6 state $1E ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C750	table slot: player kind 6 state $20 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00CF68	table slot: player kind 6 state $22 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B2B4	table slot: player kind 6 state $24 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B30C	table slot: player kind 6 state $26 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B3A6	table slot: player kind 6 state $28 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C97C	table slot: player kind 6 state $2A ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C61E	table slot: player kind 6 state $2C ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C656	table slot: player kind 6 state $2E ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00C5E6	table slot: player kind 6 state $30 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00BC80	table slot: player kind 6 state $32 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B5E0	table slot: player kind 6 state $34 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B558	table slot: player kind 6 state $36 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B742	table slot: player kind 6 state $38 ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B522	table slot: player kind 6 state $3A ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00B83E	table slot: player kind 6 state $3C ($00AD74)	has-case	case line in run_state	
+sor2_stage_dispatch.c:70	@routine $00B47A	$00F81A	table slot: player kind 6 state $3E ($00AD74) past the 30 slots	unreachable	no immediate write of player state $3E or above in $00A000-$00DD70 (max $3C)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$00574C	table slot 0 (mode $00) at $00118C	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$005A42	table slot 1 (mode $04) at $001190	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$005DB4	table slot 2 (mode $08) at $001194	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$00670A	table slot 3 (mode $0C) at $001198	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$00F830	table slot 4 (mode $10) at $00119C	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$00762C	table slot 5 (mode $14) at $0011A0	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$0069BE	table slot 6 (mode $18) at $0011A4	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$021FD4	table slot 7 (mode $1C) at $0011A8	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$01010E	table slot 8 (mode $20) at $0011AC	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$022F34	table slot 9 (mode $24) at $0011B0	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$006264	table slot 10 (mode $28) at $0011B4	has-case	case line	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$0011E4	table slot 11 (mode $2C) at $0011B8	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$0011E4	table slot 12 (mode $30) at $0011BC	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$00093E	table slot 13 (mode $34) at $0011C0	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$0011E4	table slot 14 (mode $38) at $0011C4	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$0011E4	table slot 15 (mode $3C) at $0011C8	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$00093E	table slot 16 (mode $40) at $0011CC	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$0011E4	table slot 17 (mode $44) at $0011D0	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$023564	table slot 18 (mode $48) at $0011D4	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$00093E	table slot 19 (mode $4C) at $0011D8	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$023564	table slot 20 (mode $50) at $0011DC	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$0011E4	table slot 21 (mode $54) at $0011E0	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$4E750000	table slot 22 (mode $58) at $0011E4	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$12260000	table slot 23 (mode $5C) at $0011E8	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$13320000	table slot 24 (mode $60) at $0011EC	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$15F40000	table slot 25 (mode $64) at $0011F0	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$15F40000	table slot 26 (mode $68) at $0011F4	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$15F40000	table slot 27 (mode $6C) at $0011F8	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$15F40000	table slot 28 (mode $70) at $0011FC	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$15F40000	table slot 29 (mode $74) at $001200	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$15F40000	table slot 30 (mode $78) at $001204	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_main_loop.c:59	@routine $00046A (main loop)	$000000	table slot 31 (mode $7C) at $001208	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$0011E4	table slot 0 (mode $00) at $0011B8	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$0011E4	table slot 1 (mode $04) at $0011BC	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$00093E	table slot 2 (mode $08) at $0011C0	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$0011E4	table slot 3 (mode $0C) at $0011C4	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$0011E4	table slot 4 (mode $10) at $0011C8	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$00093E	table slot 5 (mode $14) at $0011CC	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$0011E4	table slot 6 (mode $18) at $0011D0	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$023564	table slot 7 (mode $1C) at $0011D4	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$00093E	table slot 8 (mode $20) at $0011D8	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$023564	table slot 9 (mode $24) at $0011DC	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$0011E4	table slot 10 (mode $28) at $0011E0	has-case	case line	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$4E750000	table slot 11 (mode $2C) at $0011E4	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$12260000	table slot 12 (mode $30) at $0011E8	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$13320000	table slot 13 (mode $34) at $0011EC	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$15F40000	table slot 14 (mode $38) at $0011F0	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$15F40000	table slot 15 (mode $3C) at $0011F4	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$15F40000	table slot 16 (mode $40) at $0011F8	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$15F40000	table slot 17 (mode $44) at $0011FC	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$15F40000	table slot 18 (mode $48) at $001200	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$15F40000	table slot 19 (mode $4C) at $001204	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_vblank_handler.c:112	@routine $00049A (VBlank, $00053C)	$000000	table slot 20 (mode $50) at $001208	unreachable	not code (code words / VBlank table); every immediate write of $FFFC00 is $00-$28 (19 sites, e.g. $005A94, $00829A, $022CA8) and $FFFC02 is only copied from $FFFC00 ($00047A)	
+sor2_flow_area.c:408	@routine $00910C	$00997C	table slot: stage $00 area $00 ($0098EE)	has-case	case line	
+sor2_flow_area.c:408	@routine $00910C	$0099F0	table slot: stage $00 area $02 ($0098EE)	has-case	case line	
+sor2_flow_area.c:408	@routine $00910C	$0099F0	table slot: stage $00 area $04 ($0098EE)	has-case	case line	
+sor2_flow_area.c:408	@routine $00910C	$0099F0	table slot: stage $00 area $06 ($0098EE)	has-case	case line	
+sor2_flow_area.c:408	@routine $00910C	$009A16	table slot: stage $00 area $08 ($0098EE)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009A0E	table slot: stage $00 area $0A ($0098EE)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009A82	table slot: stage $00 area $0C ($0098EE)	has-case	case line	
+sor2_flow_area.c:408	@routine $00910C	$009C28	table slot: stage $02 area $00 ($0098FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B6E	table slot: stage $02 area $02 ($0098FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B6E	table slot: stage $02 area $04 ($0098FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B6E	table slot: stage $02 area $06 ($0098FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009C9C	table slot: stage $02 area $08 ($0098FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009AEE	table slot: stage $02 area $0A ($0098FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B6E	table slot: stage $02 area $0C ($0098FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009DF4	table slot: stage $04 area $00 ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009ED4	table slot: stage $04 area $02 ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009F26	table slot: stage $04 area $04 ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009F26	table slot: stage $04 area $06 ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009CBE	table slot: stage $04 area $08 ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009E68	table slot: stage $04 area $0A ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009F2A	table slot: stage $04 area $0C ($00990A)	to-lift	ran 2p-ab-brawl@38007 as a target of the JMP (A0) at $009382 (2p-ab-brawl .targets); no case, no tag [not a manifest entry: instruction start only]	route 2p-ab-brawl @from ~37957
+sor2_flow_area.c:408	@routine $00910C	$009FBE	table slot: stage $04 area $0E ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009FBE	table slot: stage $04 area $10 ($00990A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009FC6	table slot: stage $06 area $00 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009FBE	table slot: stage $06 area $02 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A03A	table slot: stage $06 area $04 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0AE	table slot: stage $06 area $06 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0AE	table slot: stage $06 area $08 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0B8	table slot: stage $06 area $0A ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0B6	table slot: stage $06 area $0C ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0B6	table slot: stage $06 area $0E ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0B6	table slot: stage $06 area $10 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0B6	table slot: stage $06 area $12 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0B6	table slot: stage $06 area $14 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0DA	table slot: stage $06 area $16 ($00991C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009D5A	table slot: stage $08 area $00 ($009934)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009BCC	table slot: stage $08 area $02 ($009934)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0EC	table slot: stage $08 area $04 ($009934)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009DAC	table slot: stage $08 area $06 ($009934)	to-lift	ran 2p-ab-brawl@70801 as a target of the JMP (A0) at $009382 (2p-ab-brawl .targets); no case, no tag [not a manifest entry: instruction start only]	route 2p-ab-brawl @from ~70751
+sor2_flow_area.c:408	@routine $00910C	$009BCC	table slot: stage $08 area $08 ($009934)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009BBA	table slot: stage $08 area $0A ($009934)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009BD4	table slot: stage $0A area $00 ($009940)	to-lift	ran 2p-ab-brawl@78181 as a target of the JMP (A0) at $009382 (2p-ab-brawl .targets); no case, no tag [not a manifest entry: instruction start only]	route 2p-ab-brawl @from ~78131
+sor2_flow_area.c:408	@routine $00910C	$009A0E	table slot: stage $0A area $02 ($009940)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009D88	table slot: stage $0A area $04 ($009940)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009A0E	table slot: stage $0A area $06 ($009940)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009A0E	table slot: stage $0A area $08 ($009940)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$0099FC	table slot: stage $0A area $0A ($009940)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A0F0	table slot: stage $0C area $00 ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B6E	table slot: stage $0C area $02 ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B6E	table slot: stage $0C area $04 ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A17A	table slot: stage $0C area $06 ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B76	table slot: stage $0C area $08 ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B76	table slot: stage $0C area $0A ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B76	table slot: stage $0C area $0C ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B76	table slot: stage $0C area $0E ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009B76	table slot: stage $0C area $10 ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$009BA6	table slot: stage $0C area $12 ($00994C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A1AA	table slot: stage $0E area $00 ($009960)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A220	table slot: stage $0E area $02 ($009960)	has-case	case line	
+sor2_flow_area.c:408	@routine $00910C	$00A252	table slot: stage $0E area $04 ($009960)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A252	table slot: stage $0E area $06 ($009960)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A252	table slot: stage $0E area $08 ($009960)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A266	table slot: stage $0E area $0A ($009960)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A278	table slot: stage $10 area $00 ($00996C)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:408	@routine $00910C	$00A2A0	table slot: stage $10 area $02 ($00996C)	to-lift	duel area set-up: area word = duel stage option $FD12 (menu sets it); no route picked this stage [not a manifest entry: instruction start only]	duel-stage-02 route (duel.txt + Right x1 on the stage option, cf. duel-stage-06.txt)
+sor2_flow_area.c:408	@routine $00910C	$00A2CC	table slot: stage $10 area $04 ($00996C)	to-lift	duel area set-up: area word = duel stage option $FD12 (menu sets it); no route picked this stage [not a manifest entry: instruction start only]	duel-stage-04 route (duel.txt + Right x2 on the stage option, cf. duel-stage-06.txt)
+sor2_flow_area.c:408	@routine $00910C	$00A322	table slot: stage $10 area $06 ($00996C)	has-case	case line	
+sor2_flow_area.c:408	@routine $00910C	$00A34C	table slot: stage $10 area $08 ($00996C)	to-lift	duel area set-up: area word = duel stage option $FD12 (menu sets it); no route picked this stage [not a manifest entry: instruction start only]	duel-stage-08 route (duel.txt + Right x4 on the stage option, cf. duel-stage-06.txt)
+sor2_flow_area.c:408	@routine $00910C	$00A3A6	table slot: stage $10 area $0A ($00996C)	to-lift	duel area set-up: area word = duel stage option $FD12 (menu sets it); no route picked this stage [not a manifest entry: instruction start only]	duel-stage-0A route (duel.txt + Right x5 on the stage option, cf. duel-stage-06.txt)
+sor2_flow_area.c:408	@routine $00910C	$00A3FA	table slot: stage $10 area $0C ($00996C)	to-lift	duel area set-up: area word = duel stage option $FD12 (menu sets it); no route picked this stage [not a manifest entry: instruction start only]	duel-stage-0C route (duel.txt + Right x6 on the stage option, cf. duel-stage-06.txt)
+sor2_flow_area.c:408	@routine $00910C	$00A43A	table slot: stage $10 area $0E ($00996C)	to-lift	duel area set-up: area word = duel stage option $FD12 (menu sets it); no route picked this stage [not a manifest entry: instruction start only]	duel-stage-0E route (duel.txt + Right x7 on the stage option, cf. duel-stage-06.txt)
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $00 area $00 ($00830E)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $00 area $02 ($00830E)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $00 area $04 ($00830E)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008506	table slot: stage $00 area $06 ($00830E)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $00 area $08 ($00830E)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008452	table slot: stage $00 area $0A ($00830E)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00897E	table slot: stage $00 area $0C ($00830E)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $02 area $00 ($00831C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $02 area $02 ($00831C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $02 area $04 ($00831C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008506	table slot: stage $02 area $06 ($00831C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008626	table slot: stage $02 area $08 ($00831C)	to-lift	ran 2p-ab-brawl@22559; C exists (sor2_area_end_walk_out, @routine) but is not cased: its capture does not replay (tests/parity/sor2/008626.c)	route 2p-ab-brawl @from ~22500
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $02 area $0A ($00831C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00897E	table slot: stage $02 area $0C ($00831C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00845C	table slot: stage $04 area $00 ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $04 area $02 ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $04 area $04 ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008452	table slot: stage $04 area $06 ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008452	table slot: stage $04 area $08 ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008452	table slot: stage $04 area $0A ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $04 area $0C ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $04 area $0E ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00897E	table slot: stage $04 area $10 ($00832A)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $00 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00845C	table slot: stage $06 area $02 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $04 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $06 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008550	table slot: stage $06 area $08 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $0A ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $0C ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $0E ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $10 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $06 area $12 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00841A	table slot: stage $06 area $14 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00897E	table slot: stage $06 area $16 ($00833C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $08 area $00 ($008354)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $08 area $02 ($008354)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $08 area $04 ($008354)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $08 area $06 ($008354)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $08 area $08 ($008354)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00897E	table slot: stage $08 area $0A ($008354)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0A area $00 ($008360)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008452	table slot: stage $0A area $02 ($008360)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0A area $04 ($008360)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0A area $06 ($008360)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0A area $08 ($008360)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00897E	table slot: stage $0A area $0A ($008360)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $00 ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $02 ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008452	table slot: stage $0C area $04 ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $06 ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $08 ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $0A ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $0C ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $0E ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839C	table slot: stage $0C area $10 ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00897E	table slot: stage $0C area $12 ($00836C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $0E area $00 ($008380)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839E	table slot: stage $0E area $02 ($008380)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839E	table slot: stage $0E area $04 ($008380)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839E	table slot: stage $0E area $06 ($008380)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$00839E	table slot: stage $0E area $08 ($008380)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008976	table slot: stage $0E area $0A ($008380)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $00 ($00838C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $02 ($00838C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $04 ($00838C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $06 ($00838C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $08 ($00838C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $0A ($00838C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $0C ($00838C)	has-case	case line	
+sor2_flow_area.c:455	@routine $008188	$008510	table slot: stage $10 area $0E ($00838C)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003218	table slot: stage $00 area $00 ($00318A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003218	table slot: stage $00 area $02 ($00318A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00322C	table slot: stage $00 area $04 ($00318A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00322C	table slot: stage $00 area $06 ($00318A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00323A	table slot: stage $00 area $08 ($00318A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00323A	table slot: stage $00 area $0A ($00318A)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003252	table slot: stage $00 area $0C ($00318A)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003276	table slot: stage $02 area $00 ($003198)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003276	table slot: stage $02 area $02 ($003198)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003276	table slot: stage $02 area $04 ($003198)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003276	table slot: stage $02 area $06 ($003198)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003288	table slot: stage $02 area $08 ($003198)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0032D6	table slot: stage $02 area $0A ($003198)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0032D6	table slot: stage $02 area $0C ($003198)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003332	table slot: stage $04 area $00 ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003344	table slot: stage $04 area $02 ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003344	table slot: stage $04 area $04 ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003344	table slot: stage $04 area $06 ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003354	table slot: stage $04 area $08 ($0031A6)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003332	table slot: stage $04 area $0A ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003448	table slot: stage $04 area $0C ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003448	table slot: stage $04 area $0E ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003448	table slot: stage $04 area $10 ($0031A6)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$0034A4	table slot: stage $06 area $00 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0034A4	table slot: stage $06 area $02 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0034B6	table slot: stage $06 area $04 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0034B6	table slot: stage $06 area $06 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0034B6	table slot: stage $06 area $08 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003510	table slot: stage $06 area $0A ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003510	table slot: stage $06 area $0C ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003510	table slot: stage $06 area $0E ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003510	table slot: stage $06 area $10 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003510	table slot: stage $06 area $12 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003510	table slot: stage $06 area $14 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00352C	table slot: stage $06 area $16 ($0031B8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00354E	table slot: stage $08 area $00 ($0031D0)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00354E	table slot: stage $08 area $02 ($0031D0)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00354E	table slot: stage $08 area $04 ($0031D0)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003596	table slot: stage $08 area $06 ($0031D0)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003596	table slot: stage $08 area $08 ($0031D0)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003596	table slot: stage $08 area $0A ($0031D0)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003616	table slot: stage $0A area $00 ($0031DC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003616	table slot: stage $0A area $02 ($0031DC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036C4	table slot: stage $0A area $04 ($0031DC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036C4	table slot: stage $0A area $06 ($0031DC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036C4	table slot: stage $0A area $08 ($0031DC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036D8	table slot: stage $0A area $0A ($0031DC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036E2	table slot: stage $0C area $00 ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036E2	table slot: stage $0C area $02 ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036E2	table slot: stage $0C area $04 ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003776	table slot: stage $0C area $06 ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003776	table slot: stage $0C area $08 ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003776	table slot: stage $0C area $0A ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003776	table slot: stage $0C area $0C ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003776	table slot: stage $0C area $0E ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003776	table slot: stage $0C area $10 ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037B6	table slot: stage $0C area $12 ($0031E8)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037B6	table slot: stage $0E area $00 ($0031FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037C0	table slot: stage $0E area $02 ($0031FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037C0	table slot: stage $0E area $04 ($0031FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037C0	table slot: stage $0E area $06 ($0031FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037C0	table slot: stage $0E area $08 ($0031FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037F2	table slot: stage $0E area $0A ($0031FC)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003252	table slot: stage $10 area $00 ($003208)	has-case	case line	
+sor2_flow_scroll.c:226	@routine $003162	$003288	table slot: stage $10 area $02 ($003208)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003354	table slot: stage $10 area $04 ($003208)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$00352C	table slot: stage $10 area $06 ($003208)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003596	table slot: stage $10 area $08 ($003208)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$003616	table slot: stage $10 area $0A ($003208)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0036E2	table slot: stage $10 area $0C ($003208)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_scroll.c:226	@routine $003162	$0037F2	table slot: stage $10 area $0E ($003208)	has-case	case line [not a manifest entry: instruction start only]	
+sor2_flow_area.c:473	@routine $008188	$008234	fixed jump (stage word reaches $10 after stage 8's last area)	to-lift	ran 2p-ab-brawl@129334 (the game's end: $00829A sets mode $1C, the ending, which ran at 131182); instruction start inside $008188, not a manifest entry	route 2p-ab-brawl @from ~129300 (@through-waits if it waits)
+sor2_actor_kind18.c:323	@routine $0165B2	none (index 10+ reads past $0165D8)	table slot past the end (index >= 10; 10 entries cased by index)	unreachable	kind $12 ($016350-$016B6A): immediate writes of +$CE in its code are 0-$9; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_boss_barbon.c:339	@routine $015058	none (index 13+ reads past $01507E)	table slot past the end (index >= 13; 13 entries cased by index)	unreachable	kind $0E ($014DB2-$0158F8): immediate writes of +$CE in its code are 0-$C; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_enemy_kind1a_walk.c:204	@routine $018752	none (index 12+ reads past $01877C)	table slot past the end (index >= 12; 12 entries cased by index)	unreachable	kind $1A ($0184D2-$018C30): immediate writes of +$CE in its code are 0-$B; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_enemy_kind38.c:64	@routine $013306	none (index 2+ reads past $01332A)	table slot past the end (index >= 2; 2 entries cased by index)	unreachable	kind $26 state $26: entry writers $013158/$013722 clear +$CE first ($01314A/$01370E); +$CE goes 0 -> 1 ($01334C) only	
+sor2_item_enemy_approach.c:213	@routine $013DAA	none (index 11+ reads past $013DFA)	table slot past the end (index >= 11; 11 entries cased by index)	unreachable	kinds $08/$0A ($013A5A-$014426): immediate writes of +$CE in its code are 0-$A; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind14_walk.c:279	@routine $01C5CA	none (index 13+ reads past $01C5FA)	table slot past the end (index >= 13; 13 entries cased by index)	unreachable	kind $14 ($01C110-$01D58E): immediate writes of +$CE in its code are 0-$C; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind16_fight.c:546	@routine $01AD20	none (index 12+ reads past $01AD6A)	table slot past the end (index >= 12; 12 entries cased by index)	unreachable	kinds $16/$34/$36 ($01A976-$01C110), form plain: immediate writes of +$CE in its code are 0-$B; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind16_fight.c:546	@routine $01AD20	none (index 12+ reads past $01B2EC)	table slot past the end (index >= 12; 12 entries cased by index)	unreachable	kinds $16/$34/$36 ($01A976-$01C110), form knife: immediate writes of +$CE in its code are 0-$B; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind16_fight.c:546	@routine $01AD20	none (index 12+ reads past $01B6C0)	table slot past the end (index >= 12; 12 entries cased by index)	unreachable	kinds $16/$34/$36 ($01A976-$01C110), form pipe: immediate writes of +$CE in its code are 0-$B; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind18_walk_chain.c:310	@routine $016DD6	none (index 9+ reads past $016E08)	table slot past the end (index >= 9; 9 entries cased by index)	unreachable	kind $18 ($016B6A-$01751C): immediate writes of +$CE in its code are 0-$8; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind1e_walk.c:254	@routine $01930A	none (index 12+ reads past $019334)	table slot past the end (index >= 12; 12 entries cased by index)	unreachable	kind $1E ($01907E-$0199C0): immediate writes of +$CE in its code are 0-$B; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind20_walk_about.c:214	@routine $019CE8	none (index 10+ reads past $019D18)	table slot past the end (index >= 10; 10 entries cased by index)	unreachable	kind $20 ($0199C0-$01A976): immediate writes of +$CE in its code are 0-$8; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind24_dash_leap.c:102	@routine $0125AA	none (index 3+ reads past $0125C4)	table slot past the end (index >= 3; 3 entries cased by index)	unreachable	kind $24 state $20: entry $0121EE then $012204 clears +$CE; +1 at $0125EE/$0125FE (0->1->2); $012642 writes 0 (D0 = 0). Index 3 would reach $0186CA	
+sor2_kind24_dash_leap.c:207	@routine $01265A	none (index 7+ reads past $012674)	table slot past the end (index >= 7; 7 entries cased by index)	unreachable	kind $24 state $22: entry $0121A6 then $012200 clears +$CE; phases 0-6 (+1s, #5 at $012746, 0 at $01275A path). Index 7 would reach $0132EC	
+sor2_kind26_charge.c:110	@routine $0134CC	none (index 3+ reads past $0134E6)	table slot past the end (index >= 3; 3 entries cased by index)	unreachable	kind $26 state $2C: entry $012DDE clears +$CE ($012DF0); writes #1 $013528, #2 $013574; max 2	
+sor2_kind26_hold_repeat.c:65	@routine $01339C	none (index 2+ reads past $0133D6)	table slot past the end (index >= 2; 2 entries cased by index)	unreachable	kind $26 state $28: entry $013370 after $013360 clears +$CE; #1 at $0133F0; max 1	
+sor2_kind2c_walk.c:286	@routine $01D812	none (index 14+ reads past $01D842)	table slot past the end (index >= 14; 14 entries cased by index)	unreachable	kind $2C ($01D58E-$01E674): immediate writes of +$CE in its code are 0-$D; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind30_walk.c:209	@routine $01E8BC	none (index 11+ reads past $01E8E6)	table slot past the end (index >= 11; 11 entries cased by index)	unreachable	kind $30 ($01E674-$01F626): immediate writes of +$CE in its code are 0-$A; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind32_walk.c:305	@routine $01F800	none (index 13+ reads past $01F830)	table slot past the end (index >= 13; 13 entries cased by index)	unreachable	kind $32 ($01F626-$0207F2): immediate writes of +$CE in its code are 0-$C; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind34_walk_about.c:301	@routine $01783C	none (index 9+ reads past $017866)	table slot past the end (index >= 9; 9 entries cased by index)	unreachable	kind $22 ($01751C-$0184D2): immediate writes of +$CE in its code are 0-$8; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind36_walk.c:245	@routine $01201A	none (index 13+ reads past $012076)	table slot past the end (index >= 13; 13 entries cased by index)	unreachable	kind $24 ($011DB0-$012948): immediate writes of +$CE in its code are 0-$C; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind38_jump.c:131	@routine $0135F6	none (index 3+ reads past $01361A)	table slot past the end (index >= 3; 3 entries cased by index)	unreachable	kind $26 state $20: entry $012E2E then $012E44 clears +$CE; #1 $013628, #2 $0136C0; max 2	
+sor2_kind38_walk.c:360	@routine $012C00	none (index 14+ reads past $012C70)	table slot past the end (index >= 14; 14 entries cased by index)	unreachable	kind $26 ($012948-$013A5A): immediate writes of +$CE in its code are 0-$C; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_obj_y_electra_walk.c:277	@routine $015B04	none (index 10+ reads past $015B2A)	table slot past the end (index >= 10; 10 entries cased by index)	unreachable	kind $10 ($0158F8-$016350): immediate writes of +$CE in its code are 0-$9; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_obj_y_kind12_walk.c:294	@routine $014664	none (index 15+ reads past $01468C)	table slot past the end (index >= 15; 15 entries cased by index)	unreachable	kind $0C ($014426-$014DB2): immediate writes of +$CE in its code are 0-$E; ADDQ #1 only from cases below the last; entry writers clear +$CE (Host, static)	
+sor2_kind38_grab.c:39	@routine $01323A	$013244	fall-through (still holding: +$49 bit 5 set)	to-lift	kind $26 state $24 (writers $01316C, $013736); the hold path ran on no route; its step 0 reads A3, set from +$86 only when +$C3 runs out: needs an A3 register contract first [not a manifest entry: instruction start only]	@capture-at 01323A with +$49 bit 5 set (sweep +$C3, +$86)
+sor2_kind48_move_up.c:46	@routine $01ED60	$01EE12	fixed jump (+$C4 = 0, step 1, frame 3)	japan-only	triage c (wave 8): kind $30's throw needs +$C4 = 0; $01E70A sets +$C4 = $20 on an export console	
+sor2_ending_credits.c:120	@routine $0220EA	none (page 7+ past the BRA table $0221C0)	table slot past the end (page >= 7; pages 0-6 cased)	unreachable	$FF914E written only at $0220F0 (+1 per page, lifted) and $022D0C (start); page 6 only from picture 5 at difficulty 8, after which the ending leaves for mode $28	
+sor2_ending_credits.c:193	@routine $02204E	none (picture 6+ past the BRA table $022072)	table slot past the end (picture >= 6; 0-5 cased)	unreachable	$FF9140 written only at $02206A (+1, lifted) and $022D00 (start); picture 5 sets $FF9111 and no picture is chosen after it	
+sor2_ending_credits.c:322	@routine $021FD4	none (state 7+ past the table $021FFA)	table slot past the end (state >= 7; 0-6 cased)	unreachable	the ending's state $FFFC44 is written only by the lifted ending code ($022064-$022CFC: values 0-6) after $022C90/$022CAE set it up	
+sor2_intro_screens.c:307	@routine $022F34	none (step 7+ past the table at $022F94)	table slot past the end (step >= 7; 0-6 cased)	unreachable	the intro step $FFFC44 is written only by the lifted intro code ($022FDE-$0234C8: 0 then +1 per step); step 6 leaves the intro	
+sor2_intro_text.c:384	@routine $02391E	none (step 5+ past the table at $023934)	table slot past the end (step >= 5; 0-4 cased)	unreachable	$FF9012 written only at $02312A, $0231AA, $023A0C, $023C28, $023D32 (all lifted: 0 and +1 up to 4)	
+sor2_options_screen.c:198	@routine $00F830	none (line 7+ past the table at $00F906)	table slot past the end (cursor >= 7; 0-6 cased)	unreachable	cursor $FFA900 written only at $00F896, $00F89E, $00F8CA, $00F8D8, $00FC52 (lifted: wraps 0-6)	
+sor2_intro_text.c:75	@routine $023F70 (sor2_story_put_next_char)	$0242BE	fixed jump (BTST #7,$A10001 clear: Japanese console)	japan-only	kanji writer; triage c	
+sor2_intro_text.c:351	@routine $02391E	$023948	fixed jump (step 0 on a Japanese console)	japan-only	Japanese text set-up with the kanji font; behind BTST #7,$A10001 [not a manifest entry]	
+sor2_story_lines.c:42	@routine $0240B8	$024282	fixed jump (Japanese console)	japan-only	triage c: behind BTST #7,$A10001	
+sor2_story_lines.c:63	@routine $0240FC	$0244C0	fixed jump (Japanese console)	japan-only	triage c: behind BTST #7,$A10001	
