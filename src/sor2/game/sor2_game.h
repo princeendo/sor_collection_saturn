@@ -1528,3 +1528,9 @@ sor2_left_t sor2_bg_scroll_slide_lines_draw(sor2_left_t in);  /* $003616: reads 
 void sor2_area_setup_00a322(uint8_t d3, uint32_t palette);
 
 #endif
+/* $01A86E: enemy kind $20, state $30: leaping back after a throw (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind20_leap_back_state(uint32_t self, uint8_t d3);
+/* $01A8CC: enemy kind $20, state $34: coming up from below the floor. */
+void sor2_kind20_rise_from_below_state(uint32_t self);
+/* $01339C: enemy kind $26, state $28: striking the held player again (d3: the dispatcher's D3.B, for $004FB2). */
+void sor2_kind26_hold_repeat_state(uint32_t self, uint8_t d3);

@@ -57,7 +57,7 @@ static void enter_hidden(uint32_t self) {
  * $36, animation $34, X = -$FFFC22 - $40, X speed 6, Y $C0, height -$68,
  * facing left, sounds $043B and $0001, then the wait $01A904 this frame);
  * 2 comes up from below at X $4C0, Y $98 (state $34, height $90, Z speed
- * -$8000, then $01A8CC, which no route runs); any other walks about
+ * -$8000, then $01A8CC this frame); any other walks about
  * (+$DE bit 0 cleared, state 2, animation 0, then $019CE8 this frame).
  * Both 1 and 2 load its palette ($019CC6) and hide it from hits. The
  * dispatcher reads no register it leaves.
@@ -101,7 +101,7 @@ void sor2_kind20_start_state(uint32_t self) {
         sor2_w32(self + OBJ_Y, 0x00980000u);
         sor2_w32(self + OBJ_HEIGHT, 0x00900000u);
         sor2_w32(self + OBJ_SPEED_Z, 0xFFFF8000u);
-        sor2_outside_slice(0x01A8CCu);
+        sor2_kind20_rise_from_below_state(self);
         return;
     }
     /* $019A84 */
