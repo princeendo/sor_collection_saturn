@@ -1629,6 +1629,7 @@ uint8_t sor2_bcd_add(uint8_t dst, uint8_t src, unsigned *x); /* ABCD on one byte
 void sor2_dma_with_bus(uint32_t len, uint32_t src, uint16_t src_hi, uint16_t cmd_hi, uint16_t cmd_lo, uint32_t cmd,
                        uint16_t first);
 
-#endif
 /* $FFE7B0-$FFEBAF cleared: the line scroll table (the area set-ups' loop, sor2_area_setups.c). */
 void sor2_area_clear_line_scroll(void);
+
+#endif
