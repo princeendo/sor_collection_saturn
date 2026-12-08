@@ -1744,3 +1744,40 @@ all seven sweeps (it differed only at `$FFFC37`). `$00845C`'s hardcoded A6
 Still open on `m22c-w3h-wip`: three `$008550` mutants that no replay reaches
 (the line-up buttons), `$008626` (the reference stops: over its limits),
 `$00841A` (reaches `$003510`, a `D-120` target).
+
+## D-122 — `$013244` step 0 clears bit 7 of `$FFFA49`, not of the 68000's leftover A3
+
+**Confirmed, Host (2026-12-08; Colin's decision, option C of
+[research/m2.2c-a3-contract.md](../research/m2.2c-a3-contract.md)).**
+
+**What the 68000 does.** Enemy kind `$26`, state `$24` while it holds a
+player (`$013244`), runs step 0 (`$013280`) on the grab's first held frame.
+Step 0 does `BCLR #7,$49(A3)` at `$0132A6`. A3 is loaded from +`$86`, the
+held object, only on the frame the count +`$C3` runs out (`$013260`). After
+`grab_any` (`$01302E`) sets +`$C3` = `$16`, step 0's A3 is whatever the code
+before this enemy's dispatch left:
+
+- In slot `$FFF100`, A3 is the touch scan `$004B18`'s pointer. That is the
+  item a player touched, or `$FFFA00` when the scan touched none.
+- In any other slot, A3 is what the previous slot's handler (or `$00EDDC`)
+  left.
+
+**What the C does.** `sor2_kind38_grab_holding` (`sor2_kind38_grab.c`)
+clears bit 7 of `$FFFA49` (A3 = `$FFFA00`). That was the A3 on all 14
+forced runs, and each time the byte held `$00`, so the BCLR changed
+nothing. The `+$C3` run-out path is exact.
+
+**When they differ.** Only on a grab's first held frame, when A3 holds a
+touched item (its +`$49` bit 7 is set) or another slot's leftover. Then the
+68000 makes that object untouchable, and the C leaves it alone. Step 0
+needs `grab_any`, which runs only when `$FFFC6A` (probably the difficulty;
+**Hypothesis**) is below 4. Every recorded route has 4, so no recorded
+route reaches step 0.
+
+**Parity.** Spec `013244.c` uses `@capture-at 01323A` with sweeps that put
+the object on the holding path. One sweep sets `$FFFA49` to `$80`, so a
+mutant that drops the BCLR is rejected. The captured A3 is `$FFFA00` on
+both sides. Result: 28 replays, 19 of 19 mutants rejected.
+
+**Upgrade path.** If a lower-difficulty route is recorded, option A of the
+research record applies: keep the touch scan's A3 for slot `$FFF100`.

@@ -1,5 +1,28 @@
 # Research Log
 
+## 2026-12-08 — `$013244` lifted with a documented difference (D-122)
+
+Colin chose option C for `$013244`'s A3 contract. One worker lifted the
+holding path of kind `$26` state `$24` as `sor2_kind38_grab_holding`
+(`sor2_kind38_grab.c`), in this order:
+
+1. The hit reaction `$00541A`.
+2. Let go when the animation ends.
+3. The +`$C3` countdown. When it runs out, the held object's +`$48` bit 7
+   is set.
+4. The steps of +`$CE`:
+   - step 0 picks the target and sets the facing step, then clears bit 7
+     of +`$49` of A3;
+   - steps 1 and 2 set the facing at frame 3;
+   - step 3 does nothing.
+
+Step 0's A3 is fixed at `$FFFA00`, the A3 of every forced run. The 68000
+uses the leftover A3 (`D-122`). Spec: `@capture-at 01323A` with sweeps,
+including `$FFFA49` = `$80`. Re-checked on `main`: `013244` (28 replays,
+19 of 19 mutants rejected) and `01323A` (6 replays, 4 of 4). Coverage is
+unchanged: 716 lifted, 0 open. Comments in `sor2_kind38_walk.c` now call
+`$FFFC6A` probably the difficulty (**Hypothesis**).
+
 ## 2026-12-08 — Wave 10: the D2 contract, jump-table roots, one owner per helper
 
 Four workers:
