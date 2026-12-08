@@ -69,3 +69,8 @@ htmlcov/
 
 # Plan execution scratch (ledgers, briefs, review packages)
 /.superpowers/
+
+# Agent worktrees and the visual-explainer skill's optional browser check
+/.claude/worktrees/
+/.claude/skills/*/node_modules/
+/.claude/skills/*/package-lock.json

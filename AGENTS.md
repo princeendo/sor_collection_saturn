@@ -67,6 +67,13 @@ from separate output paths under `local/` or `build/`.
   `.wav`) and traces. Keep only small evidence: final-screen images, logs,
   console photos and videos, and staged card images under `build/hardware-*`.
   Remove an agent worktree and its branch once its work is on `main`.
+- Visual explanations are local HTML files only. Use the vendored
+  [visual-explainer skill](.claude/skills/visual-explainer/SKILL.md): write
+  `build/explainers/<name>.src.html` and render it with
+  `node .claude/skills/visual-explainer/kit/render.mjs <name>.src.html --open`
+  (`bun` also runs it). A page may load fonts and libraries from a CDN. Never
+  publish a page to Claude artifacts, Plannotator, or any other hosted service.
+  Make a page when Colin asks for one, not after each milestone.
 - Update [TASKS.md](TASKS.md) and [research_log.md](research_log.md) after
   substantial work. Put confirmed findings in [docs/discoveries.md](docs/discoveries.md)
   and unresolved questions in [docs/known_unknowns.md](docs/known_unknowns.md).

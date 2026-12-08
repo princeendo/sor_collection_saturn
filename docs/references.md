@@ -218,3 +218,16 @@ sources were read only.
   is GPL-2.0-or-later. `yabause/src/satisfier/cdb_command_impl.c` may not be
   incorporated in other software without its author's written permission.
   Read as a model of the card's command side only.
+
+## Agent tooling
+
+- [visual-explainer](https://github.com/nicobailon/visual-explainer) by
+  nicobailon, MIT per its `.claude-plugin/plugin.json` (the copy carries no
+  licence file). Vendored unchanged at `.claude/skills/visual-explainer/` on
+  2026-12-08 from `bigdataboxoffice/apple-silicon-setup` revision
+  `5f8b357f3c94cf6edcd0cee0b4b9286f48990fde`, path
+  `opencode/dot-config/opencode/skills/visual-explainer/` (`SKILL.md` gives
+  version 0.20.0). It includes `kit/vendor/pele.mjs` under
+  `kit/vendor/PELE-LICENSE`. Used to draw local HTML explanations under
+  `build/explainers/`; the rule for its use is in [AGENTS.md](../AGENTS.md).
+  It builds nothing that ships in a Saturn image.
