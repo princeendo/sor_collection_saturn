@@ -1555,3 +1555,18 @@ void sor2_duel_p2_wins_round(sor2_left_t r);
 #endif
 void sor2_kind2c_lurk_state(uint32_t self);    /* $01E576 (@inside, kind $2C state $24) */
 void sor2_kind2c_drop_in_state(uint32_t self); /* $01E59C (@inside, kind $2C state $26) */
+/* $01E21C, $01E20C: place a chain slot (or the next one, returned) above an object in depth. */
+void sor2_chain_place_y(uint32_t self, uint32_t part, uint16_t d);
+uint32_t sor2_chain_next_y(uint32_t self, uint32_t obj, uint16_t d);
+/* $01E100: enemy kind $2C, state $1A: its chain shot up at a player off the ground. */
+void sor2_kind2c_chain_up_state(uint32_t self);
+/* $01E540: enemy kind $2C, state $22: after breaking out of a hold (d3: the pass's D3.B, for $004FB2). */
+void sor2_kind2c_broke_free_state(uint32_t self, uint8_t d3);
+/* $01FDCE (@inside sor2_kind32_held.c): kind $32 free again (state 2). */
+void sor2_kind32_free_again(uint32_t self);
+/* $020258: enemy kind $32, state $0E: held from behind. */
+void sor2_kind32_held_behind_state(uint32_t self);
+/* $01FD6E: enemy kind $32, state $22: a hop back once it lets go. */
+void sor2_kind32_hop_back_state(uint32_t self);
+/* $02034E: enemy kind $32, state $2C: the held player lifted over its head. */
+void sor2_kind32_lifted_state(uint32_t self);

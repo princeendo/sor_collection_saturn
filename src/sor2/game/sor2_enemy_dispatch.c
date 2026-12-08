@@ -273,6 +273,11 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01E230u: sor2_kind2c_chain_swing_state(self); break; /* kind $2C */
     case 0x01E576u: sor2_kind2c_lurk_state(self); break; /* kind $2C */
     case 0x01E59Cu: sor2_kind2c_drop_in_state(self); break; /* kind $2C */
+    case 0x01E100u: sor2_kind2c_chain_up_state(self); break; /* kind $2C */
+    case 0x01E540u: sor2_kind2c_broke_free_state(self, d3); break; /* kind $2C */
+    case 0x020258u: sor2_kind32_held_behind_state(self); break; /* kind $32 (table $01F626) */
+    case 0x01FD6Eu: sor2_kind32_hop_back_state(self); break; /* kind $32 */
+    case 0x02034Eu: sor2_kind32_lifted_state(self); break; /* kind $32 */
     case 0x01E6CCu: sor2_kind30_appear_state(self); break; /* kind $30 (table $01E674) */
     case 0x0135F6u: sor2_kind38_jump_state(self, d3); break; /* kind $26 (table $012948) */
     case 0x0129DAu: sor2_kind38_start_state(self); break; /* kind $26 (table $012948) */

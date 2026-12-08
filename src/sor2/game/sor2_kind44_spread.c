@@ -53,7 +53,7 @@ static void spread_chain(uint32_t self, uint32_t part, uint16_t q) {
 /*
  * @routine $01E08A
  *
- * Kind $2C's state $1A: the hit and hold reactions first ($00541A,
+ * Kind $2C's state $18: the hit and hold reactions first ($00541A,
  * $00552C; taken: nothing more); a hit probe ($01E33E) at the chain's
  * first slot (+$1F, a signed byte, times 32 at $FFFA00); then +$D0 + 1
  * picks the spread: up to 9, the word at $01E626 + (9 - n) * 2; up to
