@@ -106,10 +106,16 @@ void sor2_pad_player(uint32_t timers, uint8_t pressed, uint32_t pad, uint32_t pl
     sor2_w8(player + OBJ_B_RELEASED, 0u);
 }
 
-/* One pad's frame of a demo ($0008C2): `pad` (A1), its playback state
- * `state` (A2: buttons, frames left, word offset into the stream) and its
- * stream table `streams` (A3). Start (bit 7) stays the pad's own. */
-static void demo_pad(uint32_t pad, uint32_t state, uint32_t streams) {
+/*
+ * @routine $0008C2
+ *
+ * One pad's frame of a demo: `pad` (A1), its playback state `state` (A2:
+ * buttons, frames left, word offset into the stream) and its stream table
+ * `streams` (A3). Start (bit 7) stays the pad's own. Its caller $00089E
+ * (the BSR at $0008B2, then the fall into it for pad 2) reads no register
+ * it leaves.
+ */
+void sor2_demo_pad_feed(uint32_t pad, uint32_t state, uint32_t streams) {
     const uint32_t entry = streams + (uint32_t)(int32_t)(int16_t)sor2_r16(DEMO_INDEX);
     const uint32_t stream = sor2_be32(sor2_data(entry, 4u));
     if (stream == 0u) {
@@ -151,8 +157,8 @@ static void demo_pad(uint32_t pad, uint32_t state, uint32_t streams) {
  */
 void sor2_demo_input(void) {
     if (sor2_r8(DEMO_PLAYING) == 0u) return;
-    demo_pad(PAD1, DEMO_STATE1, DEMO_STREAMS1);
-    demo_pad(PAD2, DEMO_STATE2, DEMO_STREAMS2);
+    sor2_demo_pad_feed(PAD1, DEMO_STATE1, DEMO_STREAMS1);
+    sor2_demo_pad_feed(PAD2, DEMO_STATE2, DEMO_STREAMS2);
 }
 
 /*
