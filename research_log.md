@@ -1,5 +1,20 @@
 # Research Log
 
+## 2026-12-07 — M2.2c-branches wave 6
+
+W6-A lifted the area ends `$00841A` (the `$FFEF6C` difference went with
+`$003510`'s lift; `@dead $FFFC32 $FFFC39`) and `$008550` (the buttons
+reached no replay because player 1 was knocked down and player 2 mid-leap;
+two sweeps set both walking). W6-B lifted the set-ups `$009ED4`, `$009F26`
+and `$009CBE` (A1 is `sor2_decompress`'s end, `$FF2800`, now passed). The
+"reference unsupported" replays were the bus log filling at 4,096 entries
+(the background redraw needs 6,866): `REPLAY_MAX_WRITES` = 16,384 now, for
+the reference and the host candidate log. Re-check on `main` with fresh
+captures: 11 specs (wave 6's plus `040008`, `008188`, `00910C`, `009C28`,
+`009AEE`, `022F34`) pass, 1,951 plain replays, 57 mutants rejected.
+Leftovers in [known unknowns](docs/known_unknowns.md). Cost: weekly usage
+88% to 90%.
+
 ## 2026-12-07 — M2.2c-branches wave 5
 
 W5-A verified the 28 area set-up drafts line by line against the 68000
