@@ -3,9 +3,9 @@
  * no register it leaves; work RAM is compared.
  *
  * The route calls it twice (1p-air, ticks 86667 and 87749), both no
- * longer holding (+$49 bit 5 clear). The path that still holds ($013244)
- * no route runs: it reads an A3 the dispatcher does not set, and stays
- * outside the slice, so no sweep sets bit 5. The sweeps: +$49 bit 7
+ * longer holding (+$49 bit 5 clear). The path that still holds ($013244,
+ * sor2_kind38_grab_holding) no route runs; its own spec (013244.c) sweeps
+ * it from these captures, so no sweep here sets bit 5. The sweeps: +$49 bit 7
  * clear, +$DE bit 0 set (its clear), and the animations $35 and $0136.
  * $00EC22 (in $013382) already sets +$49 bit 7, the animation 0 with the
  * facing kept, and state 2, so a mutant that drops the same writes here

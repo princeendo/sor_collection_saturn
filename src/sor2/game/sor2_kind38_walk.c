@@ -35,7 +35,7 @@ enum {
     OBJ_FAR_CHANCE = 0xFEu, /* byte */
     OBJ_NEAR_CHANCE = 0xFFu, /* byte */
     STAGE = 0xFFFFFC42u,   /* word */
-    LEVEL = 0xFFFFFC6Au,   /* word: twice the players in play */
+    LEVEL = 0xFFFFFC6Au,   /* word: probably the difficulty (Hypothesis; 4 on every route) */
     SCROLL_X = 0xFFFFFC22u, /* word */
     PAD_BITS = 0xFFFFFC11u, /* byte */
     CRY_TIME = 0xB4u,
@@ -93,7 +93,7 @@ static void held_side(uint32_t obj, uint16_t side) {
 
 static void decide_from(uint32_t self, const sor2_target_t *t, bool from_top);
 
-/* $01302E: with one player, grab any target that is free and on the
+/* $01302E: with $FFFC6A below 4, grab any target that is free and on the
  * floor ($00F234), set to throw it (+$C3 $16 by a chance under $32 of
  * $64, a pull of $22; else $32 and +$C3 0) and pull it close. */
 static void grab_any(uint32_t self) {
@@ -144,8 +144,9 @@ static void grab_any(uint32_t self) {
 }
 
 /* $012F88: grab the strict target when it can be hit, is free and on the
- * floor (with two or more players; with one, grab_any); then its hold
- * reaction starts ($00552C). Else on from $012EB4. */
+ * floor (with $FFFC6A 4 or more; below 4, probably an easier difficulty,
+ * grab_any); then its hold reaction starts ($00552C). Else on from
+ * $012EB4. */
 static void grab(uint32_t self, const sor2_target_t *t) {
     if (sor2_r16(LEVEL) < 4u) {
         grab_any(self);
@@ -391,7 +392,7 @@ static uint16_t cry(uint32_t self, uint16_t dirs) {
  * 8 walk, 9 to $0C count down to an attack (states $16, $2C, $1E, $20),
  * $0D grab. Deciding ($012E4E) picks a move ($00F0E0, $00F11A, $00F212),
  * a walk past, a count to an attack, or a grab of the target (it holds
- * it: states $0E, $0C on the target, $24 or $26 with one player).
+ * it: states $0E, $0C on the target, $24 or $26 with $FFFC6A below 4).
  * Without a strict target it goes for any ($00F234; a target in state 6
  * or $0A makes it cry, $013A34, every $B4 frames): faces it, +$D0 2, a
  * way at distance $80 ($00F5B2) with speed +$D6 = $0C, then walks; with

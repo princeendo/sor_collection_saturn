@@ -1389,7 +1389,7 @@ void sor2_kind44_add_shots(uint32_t self);
 void sor2_kind44_spread_state(uint32_t self);
 /* $012C00: enemy kind $26, state 4: walking about, deciding, grabbing. */
 void sor2_kind38_walk_state(uint32_t self);
-/* $01323A: enemy kind $26, state $24: a grab; let go, it stands (the hold itself is outside the slice). */
+/* $01323A: enemy kind $26, state $24: a grab; let go, it stands (the hold: $013244). */
 void sor2_kind38_grab_state(uint32_t self);
 /* $00F830: the options screen, mode $10's handler, once a frame. */
 void sor2_options_screen(void);
@@ -1639,5 +1639,8 @@ void sor2_area_setup_009dac(uint8_t d3, uint32_t palette, uint32_t d2);
 void sor2_area_setup_009f2a(uint8_t d3, uint32_t palette, uint32_t d2);
 /* $00A34C: the duel's area set-up for stage option 8; `d2`: $00910C's D2, the long it fills $FF9800 with. */
 void sor2_area_setup_00a34c(uint8_t d3, uint32_t palette, uint32_t d2);
+
+/* $013244: enemy kind $26, state $24 while it holds: the countdown +$C3 and the steps +$CE (D-122). */
+void sor2_kind38_grab_holding(uint32_t self);
 
 #endif
