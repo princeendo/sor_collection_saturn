@@ -14,6 +14,12 @@ Method (cartridge bytes only; no symbol file):
    d8(PC,Xn)`` follows the PC-relative table there, and ``JMP``/``JSR
    (An)`` after a ``MOVE.W/L d8(PC,Xn)`` table read follows that table
    (the translator's scanners, ``tools.host_ref.m68k.aot_recomp``).
+   A ``JMP (An)`` whose table is a longword table read just before it, or
+   a table picked from another table (two indexed reads, such as *SoR2*'s
+   stage x area dispatches at ``$003176`` and ``$009382``), dispatches to
+   handlers: each target becomes a new root (``"how": "jump-table"``, its
+   caller the ``JMP``). A single inline table's targets stay code of the
+   jumping routine (switch cases).
 3. **Address constants.** Every decoded instruction's address operands
    (``abs.W``, ``abs.L``, ``d16(PC)``, ``#imm.L``) that point into the
    cartridge are looked at: a run of two or more longwords that all point
@@ -88,8 +94,10 @@ MAX_TABLE = 256
 # addresses), ("ptrs", set of addresses read from longword pointer tables,
 # whose ends are not known, so an entry must also look like a routine
 # start), ("indexed", set of table bases: address = base + unknown index),
-# or absent when unknown.
-AVal = tuple[str, frozenset[int]]
+# or absent when unknown. The third field counts the indexed table reads
+# that made the value (a self-relative word table or a longword pointer
+# table read at base + index): 2 or more is a table picked from a table.
+AVal = tuple[str, frozenset[int], int]
 
 
 def _s16(v: int) -> int:
@@ -133,6 +141,7 @@ class Routine:
     jump_tables: set[int] = field(default_factory=set)
     dynamic_sites: set[int] = field(default_factory=set)
     call_sites: set[tuple[int, int]] = field(default_factory=set)
+    jump_sites: set[tuple[int, int]] = field(default_factory=set)
 
 
 class Graph:
@@ -248,51 +257,63 @@ class Graph:
         written = areg_writes(insn)
         if (op & 0xF1C0) == 0x41C0:  # LEA <ea>,An
             if mode == 7 and reg in (0, 1, 2):
-                val = ("const", frozenset({insn.addresses[0][1]}))
+                val = ("const", frozenset({insn.addresses[0][1]}), 0)
             elif mode == 7 and reg == 3 and ext is not None:
-                val = ("indexed", frozenset({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF}))
+                val = ("indexed", frozenset({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF}), 0)
             elif mode == 2 and reg in regs:
                 val = regs[reg]
             elif mode == 5 and ext is not None and regs.get(reg, ("", None))[0] in ("const", "ptrs"):
-                val = ("const", frozenset((x + _s16(ext)) & 0xFFFFFF for x in regs[reg][1]))
+                val = ("const", frozenset((x + _s16(ext)) & 0xFFFFFF for x in regs[reg][1]), regs[reg][2])
             elif mode == 6 and ext is not None and reg in regs:
                 d8 = _s8(ext & 0xFF)
-                val = ("indexed", frozenset((x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]))
+                val = ("indexed", frozenset((x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]), regs[reg][2])
         elif (op & 0xF1C0) == 0x2040:  # MOVEA.L <ea>,An
             if mode == 7 and reg == 4:
-                val = ("const", frozenset({insn.addresses[0][1]}))
+                val = ("const", frozenset({insn.addresses[0][1]}), 0)
             elif mode == 7 and reg in (0, 1, 2):
                 v = self.rom.u32(insn.addresses[0][1])
                 if v is not None and self.in_rom(v & 0xFFFFFF):
-                    val = ("const", frozenset({v & 0xFFFFFF}))
+                    val = ("const", frozenset({v & 0xFFFFFF}), 0)
             elif mode == 7 and reg == 3 and ext is not None:
-                val = ("ptrs", frozenset(self.pointers({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF})))
+                val = ("ptrs", frozenset(self.pointers({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF})), 1)
             elif mode == 1 and reg in regs:
                 val = regs[reg]
             elif mode in (2, 5) and regs.get(reg, ("", None))[0] in ("const", "ptrs"):
                 d = _s16(ext) if mode == 5 and ext is not None else 0
-                val = ("ptrs", frozenset(self.pointers({(x + d) & 0xFFFFFF for x in regs[reg][1]})))
+                val = ("ptrs", frozenset(self.pointers({(x + d) & 0xFFFFFF for x in regs[reg][1]})),
+                       regs[reg][2])
             elif mode == 6 and ext is not None and reg in regs:
                 d8 = _s8(ext & 0xFF)
-                val = ("ptrs", frozenset(self.pointers({(x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]})))
+                val = ("ptrs", frozenset(self.pointers({(x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]})),
+                       regs[reg][2] + 1)
         elif (op & 0xF1C0) in (0xD0C0, 0xD1C0):  # ADDA.W/L <ea>,An
             if (op & 0x0100) == 0 and mode == 2 and reg == an and an in regs:
-                kind, xs = regs[an]
+                kind, xs, depth = regs[an]
                 val = ("const", frozenset(self.self_relative(xs) if kind == "indexed" else
-                                          {(x + _s16(self.rom.u16(x) or 0)) & 0xFFFFFF for x in xs}))
+                                          {(x + _s16(self.rom.u16(x) or 0)) & 0xFFFFFF for x in xs}),
+                       depth + (kind == "indexed"))
             elif mode == 0 and an in regs:
-                val = ("indexed", regs[an][1])
+                val = ("indexed", regs[an][1], regs[an][2])
         for r in written:
             regs.pop(r, None)
         if val is not None and val[1]:
             regs[an] = val
+
+    def table_levels(self, insn: Insn, regs: dict[int, AVal]) -> int:
+        """Indexed table reads behind a JMP/JSR (An) or d16(An): the reads
+        that made An, plus one when An indexes a table of BRA/JMPs."""
+        reg = insn.op & 7
+        if reg not in regs:
+            return 0
+        kind, _, depth = regs[reg]
+        return depth + (kind == "indexed")
 
     def computed_targets(self, insn: Insn, regs: dict[int, AVal]) -> list[int]:
         """Targets of JMP/JSR (An) or d16(An) from the tracked value of An."""
         mode, reg = (insn.op >> 3) & 7, insn.op & 7
         if mode not in (2, 5) or reg not in regs:
             return []
-        kind, xs = regs[reg]
+        kind, xs, _ = regs[reg]
         d = _s16(self.rom.u16(insn.pc + 2) or 0) if mode == 5 else 0
         if kind == "ptrs":
             return sorted(t for t in ((x + d) & 0xFFFFFF for x in xs) if self.routine_start(t))
@@ -303,7 +324,17 @@ class Graph:
     # -- one routine ------------------------------------------------------
     def successors(self, insn: Insn, pending: list[tuple[int, int]], regs: dict[int, AVal],
                    r: Routine) -> tuple[list[int], list[int]]:
-        """(intra-routine successors, call targets) of one instruction."""
+        """(intra-routine successors, call targets) of one instruction.
+
+        A ``JMP`` through a longword table read just before it (``ptr32``)
+        or through a ``tracked`` table picked from another table (two or
+        more indexed table reads, ``table_levels``: the stage x area
+        dispatches at ``$003176`` and ``$009382``) ends the routine there:
+        each target is a routine of its own (``r.jump_sites``, rooted as
+        ``"jump-table"``), like a call's target. The targets of a single
+        indexed table (``pc16``, a word-pointer table, a tracked
+        ``+$CE`` move table right after its ``JMP``) stay code of the
+        jumping routine: case arms its C switch holds."""
         if insn.pc_index_read is not None:
             pending.append(insn.pc_index_read)
         nxt = insn.pc + insn.length
@@ -312,6 +343,7 @@ class Graph:
         if insn.kind == KIND_BRANCH:
             return [nxt] + ([insn.target] if insn.target is not None else []), []
         if insn.kind in (KIND_JUMP, KIND_CALL):
+            own_roots = False  # targets from a tracked or ptr32 table
             if insn.target is not None:
                 targets = [insn.target]
             elif insn.pc_index_base is not None:
@@ -327,6 +359,7 @@ class Graph:
                     self.note_table(base, f"ptr{esz * 8}", found, insn.pc)
                     r.jump_tables.add(base)
                     targets.extend(found)
+                    own_roots = own_roots or esz == 4
                 pending.clear()
             else:
                 targets = [t for t in self.computed_targets(insn, regs)
@@ -334,12 +367,16 @@ class Graph:
                 if targets:
                     self.note_table(insn.pc, "tracked", targets, insn.pc)
                     r.jump_tables.add(insn.pc)
+                    own_roots = self.table_levels(insn, regs) >= 2
                 else:
                     r.dynamic_sites.add(insn.pc)
             targets = [t for t in targets if self.in_rom(t)]
             if insn.kind == KIND_CALL:
                 regs.clear()
                 return [nxt], targets
+            if own_roots:
+                r.jump_sites.update((insn.pc, t) for t in targets)
+                return [], []
             return targets, []
         self.track(insn, regs)
         return [nxt], []
@@ -387,7 +424,8 @@ class Graph:
             r, ok = self.walk(addr, PLAUSIBLE_INSNS)
         finally:
             self._checking -= 1
-        good = ok and all(self.decode(t) is not None for t in r.calls)
+        good = ok and all(self.decode(t) is not None
+                          for t in r.calls | {t for _, t in r.jump_sites})
         if good:
             for pc in r.insns:
                 if self.covered[pc] == 1:
@@ -548,6 +586,8 @@ class Graph:
                     self.mark(r)
                     for site, t in sorted(walked.call_sites):
                         self.add_root(t, "call", site, queue)
+                    for site, t in sorted(walked.jump_sites):
+                        self.add_root(t, "jump-table", site, queue)
                 self.harvest(queue, seen)
             if not self.sweep:
                 break

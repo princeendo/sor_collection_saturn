@@ -120,6 +120,94 @@ def test_callgraph_finds_calls_tables_and_records() -> None:
     assert {0x200, 0x204, 0x300, 0x340, 0x350, 0x400, 0x420, 0x500} <= set(starts)
 
 
+def jump_table_rom() -> bytes:
+    """Reset at $200 calls three dispatchers:
+
+    - $300 jumps through a table picked from a table (two indexed reads of
+      self-relative word tables, as SoR2's stage x area dispatch at
+      $009382): $400 -> $410 / $420; $410 -> $500, $520; $420 -> $540;
+    - $380 jumps through one inline self-relative table (a switch on an
+      object's move index): $38A -> $3A0, $3A4;
+    - $3C0 jumps through a longword table read by MOVEA.L d8(PC,Xn): $3C8
+      -> $3E0, $3F0 (each after an RTS).
+
+    Unused bytes are $FF (line F: not code), so no sweep finds more."""
+    rom = bytearray(b"\xFF" * 0x1000)
+    rom[0:4] = struct.pack(">I", 0x00FFFE00)
+    rom[4:8] = struct.pack(">I", 0x200)
+    # bsr $300; bsr $380; bsr $3C0; bra.s reset
+    rom[0x200:0x20E] = words(0x6100, 0x00FE, 0x6100, 0x017A, 0x6100, 0x01B6, 0x60F2)
+    # $300: lea $400(pc),a0; move.w (a7),d0; lea 0(a0,d0.w),a0; adda.w (a0),a0;
+    #       move.w (a7),d0; lea 0(a0,d0.w),a0; adda.w (a0),a0; jmp (a0)
+    rom[0x300:0x316] = words(0x41FA, 0x00FE, 0x3017, 0x41F0, 0x0000, 0xD0D0,
+                             0x3017, 0x41F0, 0x0000, 0xD0D0, 0x4ED0)
+    rom[0x400:0x404] = words(0x0010, 0x001E)  # $400 -> $410, $402 -> $420
+    rom[0x410:0x414] = words(0x00F0, 0x010E)  # $410 -> $500, $412 -> $520
+    rom[0x420:0x422] = words(0x0120)  # $420 -> $540
+    rom[0x500:0x504] = words(0x4E71, 0x4E75)
+    rom[0x520:0x522] = words(0x4E75)
+    rom[0x540:0x544] = words(0x4E71, 0x4E75)
+    # $380: move.w (a7),d0; lea $38A(pc,d0.w),a0; adda.w (a0),a0; jmp (a0)
+    rom[0x380:0x38A] = words(0x3017, 0x41FB, 0x0006, 0xD0D0, 0x4ED0)
+    rom[0x38A:0x38E] = words(0x0016, 0x0018)  # $38A -> $3A0, $38C -> $3A4
+    rom[0x3A0:0x3A6] = words(0x4E71, 0x4E75, 0x4E75)
+    # $3C0: move.w (a7),d0; movea.l $3C8(pc,d0.w),a0; jmp (a0)
+    rom[0x3C0:0x3C8] = words(0x3017, 0x207B, 0x0004, 0x4ED0)
+    rom[0x3C8:0x3D0] = struct.pack(">II", 0x3E0, 0x3F0)
+    rom[0x3DE:0x3E2] = words(0x4E75, 0x4E75)
+    rom[0x3EE:0x3F2] = words(0x4E75, 0x4E75)
+    return bytes(rom)
+
+
+def test_callgraph_roots_jump_table_handlers() -> None:
+    g = callgraph.Graph(jump_table_rom(), "test")
+    g.build()
+    found = {r: g.routines[r].how for r in g.routines}
+    # A table picked from a table, and a longword table: each target is a
+    # routine of its own, its caller the JMP.
+    for handler, site in ((0x500, 0x314), (0x520, 0x314), (0x540, 0x314),
+                          (0x3E0, 0x3C6), (0x3F0, 0x3C6)):
+        assert found.get(handler) == "jump-table", hex(handler)
+        assert g.routines[handler].callers == {site}
+    # The jumping routines end at their JMP.
+    assert max(g.routines[0x300].insns) == 0x314
+    assert max(g.routines[0x3C0].insns) == 0x3C6
+    assert 0x500 not in g.routines[0x300].insns
+    # One inline table: its cases stay code of the switch, not routines.
+    assert {0x3A0, 0x3A2} <= g.routines[0x380].insns
+    assert 0x3A0 not in g.routines and 0x3A4 not in g.routines
+    # The manifest names the new roots and the tables.
+    m = g.manifest()
+    rows = {r["start"]: r for r in m["routines"]}
+    assert rows["000500"]["how"] == "jump-table" and rows["000500"]["callers"] == ["000314"]
+    assert m["by_how"]["jump-table"] == 5
+    tables = {t["base"]: t for t in m["tables"]}
+    assert tables["000314"]["kind"] == "tracked"
+    assert tables["000314"]["entries"] == ["000500", "000520", "000540"]
+    assert tables["0003C8"]["kind"] == "ptr32"
+
+
+def test_verify_coverage_counts_jump_table_handlers(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A tag on a jump-table handler names a manifest entry; an untagged
+    handler is open even when its dispatcher is lifted."""
+    g = callgraph.Graph(jump_table_rom(), "test")
+    g.build()
+    manifest = tmp_path / "m.json"
+    manifest.write_text(json.dumps(g.manifest()))
+    src = tmp_path / "src"
+    src.mkdir()
+    lifted = [0x200, 0x300, 0x380, 0x3C0, 0x500, 0x520, 0x3E0, 0x3F0]
+    (src / "a.c").write_text("".join(f"/* @routine ${a:06X} */\n" for a in lifted))
+    base = ["static", str(manifest), "--src", str(src), "--targets", str(tmp_path / "none.targets")]
+    (tmp_path / "none.targets").write_text("")
+    assert verify_coverage.main(base) == 1
+    out = capsys.readouterr().out
+    assert "open (1): $000540" in out
+    assert "tags naming no manifest entry" not in out
+    (src / "b.c").write_text("/* @routine $000540 */\n")
+    assert verify_coverage.main(base) == 0
+
+
 def test_verify_coverage_dynamic_and_static(tmp_path: Path) -> None:
     g = callgraph.Graph(synthetic_rom(), "test")
     g.build()
