@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.decomp import batches, callgraph, parity, verify_coverage
+from tools.decomp import batches, callgraph, parity, sor2_m22b, verify_coverage
 from tools.decomp.m68k_decode import (
     KIND_BRANCH,
     KIND_CALL,
@@ -137,6 +137,75 @@ def test_verify_coverage_dynamic_and_static(tmp_path: Path) -> None:
     tags = "".join(f"/* @routine ${r:06X} */\n" for r in g.routines)
     (src / "all.c").write_text(tags)
     assert verify_coverage.main(["static", str(manifest), "--src", str(src)]) == 0
+
+
+def coverage_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
+    """A synthetic manifest, triage TSV, route targets and source folder.
+
+    $100 (called, $100-$108) holds the pointer entries $104, $106 and $108;
+    $200 (called) holds $202; $300/$310/$320 are triage classes a/b/c and
+    $106 class e; $108 is the target of an indirect jump from $200 (a
+    dispatched handler, never inner); $500 is @inside, $600 @stub;
+    $040000 is in the sound driver."""
+    def r(start: str, how: str, lens: str) -> dict[str, object]:
+        return {"start": start, "how": how, "ranges": [[start, start, lens]]}
+    routines = [r("000100", "call", "11111"), r("000104", "pointer", "111"),
+                r("000106", "pointer", "11"), r("000108", "pointer", "1"),
+                r("000200", "call", "11"), r("000202", "pointer", "1"),
+                r("000300", "record-pointer", "1"), r("000310", "pointer", "1"),
+                r("000320", "call", "1"), r("000500", "call", "1"), r("000600", "call", "1"),
+                r("040000", "call", "1")]
+    manifest = tmp_path / "scope" / "m.json"
+    manifest.parent.mkdir()
+    manifest.write_text(json.dumps({"game": "test", "routines": routines}))
+    (manifest.parent / "route.targets").write_text("000108 000200 3\n")
+    triage = tmp_path / "triage.tsv"
+    triage.write_text("entry\tclass\treason\n$000300\ta\tdata\n$000310\tb\tdead\n"
+                      "$000320\tc\tJapan\n$000106\te\tstate $28\n")
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.c").write_text("/* @routine $000100 */\n/* @inside $000500 */\n/* @stub $000600 vblank */\n")
+    return manifest, triage, src, manifest.parent / "route.targets"
+
+
+def test_verify_coverage_buckets_every_entry(tmp_path: Path) -> None:
+    manifest, triage, src, targets = coverage_fixture(tmp_path)
+    m = json.loads(manifest.read_text())
+    tags = verify_coverage.scan_tags([src])
+    pairs = sor2_m22b.read_targets(targets)
+    inner = sor2_m22b.inner_entries(m["routines"], sor2_m22b.dispatch_targets(m["routines"], pairs))
+    got = verify_coverage.classify(m, tags, inner, verify_coverage.read_triage(triage), 0x040000)
+    assert got == {0x100: "lifted", 0x104: "inner", 0x106: "open", 0x108: "open",
+                   0x200: "open", 0x202: "open", 0x300: "not code", 0x310: "unreachable",
+                   0x320: "Japan only", 0x500: "lifted", 0x600: "stub", 0x40000: "sound"}
+    # Lifting $200 makes $202 inner (its holder now counts); $106 (class e)
+    # and $108 (dispatched) stay open until lifted themselves.
+    tags[0x200] = [("routine", "b.c")]
+    got = verify_coverage.classify(m, tags, inner, verify_coverage.read_triage(triage), 0x040000)
+    assert got[0x202] == "inner" and got[0x106] == "open" and got[0x108] == "open"
+
+
+def test_verify_coverage_static_gate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    manifest, triage, src, _ = coverage_fixture(tmp_path)
+    base = ["static", str(manifest), "--src", str(src), "--triage", str(triage),
+            "--sound-base", "040000"]
+    assert verify_coverage.main([*base, "--defer-sound"]) == 1
+    out = capsys.readouterr().out
+    assert "open (4): $000106(e) $000108 $000200 $000202" in out
+    assert "12 entries; lifted 2, stub 1, sound 1, inner 1, not code 1, unreachable 1, " \
+           "Japan only 1, open 4" in out
+    assert verify_coverage.main([*base, "--defer-sound", "--allow-unported"]) == 0
+    (src / "b.c").write_text("/* @routine $000106 */ /* @routine $000108 */ /* @routine $000200 */\n"
+                             "/* @routine $000999 */\n")
+    assert verify_coverage.main(base) == 1  # the sound entry, not deferred
+    assert "fails without --defer-sound" in capsys.readouterr().out
+    assert verify_coverage.main([*base, "--defer-sound"]) == 0
+    out = capsys.readouterr().out
+    assert "open 0" in out and "open (" not in out
+    assert "tags naming no manifest entry (1): $000999" in out
+    (src / "c.c").write_text("/* @routine $000100 */\n")  # a second owner for $100
+    assert verify_coverage.main([*base, "--defer-sound"]) == 1
+    assert "@routine $000100 in more than one place" in capsys.readouterr().out
 
 
 def test_batches_by_first_context(tmp_path: Path) -> None:
