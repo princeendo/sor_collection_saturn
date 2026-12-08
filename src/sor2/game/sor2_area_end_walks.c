@@ -45,7 +45,7 @@ enum {
  * out ($008812, with the D6, D7 and A6 it gets), $FFF100-$FFFBFF cleared,
  * and the stage script's state at $FFFA40 set. */
 static void fade_and_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
-    sor2_screen_fade_out(d6, d7, a6);
+    (void)sor2_screen_fade_out(d6, d7, a6, 0u);
     for (uint32_t i = 0; i < 0x2C0u; i++) sor2_w32(0xFFFFF100u + 4u * i, 0u);
     sor2_w16(SCRIPT + 0x0Au, 0x05A0u);
     sor2_w16(SCRIPT + 0x0Cu, 0x009Cu);
@@ -78,7 +78,7 @@ void sor2_area_end_glide(uint8_t d3) {
         if (x != 0u) sor2_w32(GLIDE, sor2_r32(GLIDE) - 0x1000u);
     }
     sor2_w32(GLIDE, 0xFFFFFFFFu);
-    sor2_area_walk_off_sound(d3);
+    (void)sor2_area_walk_off_sound(d3, 0u);
 }
 
 /* A player's buttons toward `target` (its screen X +$02 & $FF0): none

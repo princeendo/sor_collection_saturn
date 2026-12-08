@@ -26,15 +26,15 @@
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC45 0E
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC43 06 --set8 FFFC45 02
  * @sweep FFFC22 0 0 --set8 FFFC4A 01 --set8 FFFC43 08 --set8 FFFC45 02
- * @mutant s/case 0x00845Cu: sor2_area_walk_off(d3); break;//
- * @mutant s/case 0x008510u: sor2_end_fade(d6, d7, a6); break;//
+ * @mutant s/case 0x00845Cu: d2 = sor2_area_walk_off(d3, d2); break;//
+ * @mutant s/case 0x008510u: d2 = sor2_end_fade(d6, d7, a6, d2); break;//
  * @mutant s/if ((t \& 0x18u) != 0u) {/if ((t \& 0x08u) != 0u) {/
  * @mutant s/if ((f \& 0x10u) == 0u) sor2_sound_request(0x0439u);/sor2_sound_request(0x0439u);/
  * @mutant s/sor2_w8(SCRIPT_FLAGS, (uint8_t)(f | 0x10u));//
  * @mutant s/sor2_w8(SCRIPT_FLAGS, (uint8_t)(sor2_r8(SCRIPT_FLAGS) \& ~0x10u));//
  * @mutant s/if (sor2_r8(AREA_DONE) == 0u) return;/if (sor2_r8(AREA_DONE) != 0u) return;/
- * @mutant s/case 0x008506u: sor2_end_fade_sound(d6, d7, a6); break;/case 0x008506u: sor2_end_fade(d6, d7, a6); break;/
- * @mutant s/case 0x008452u: sor2_area_walk_off_sound(d3); break;/case 0x008452u: sor2_area_walk_off(d3); break;/
+ * @mutant s/case 0x008506u: d2 = sor2_end_fade_sound(d6, d7, a6, d2); break;/case 0x008506u: d2 = sor2_end_fade(d6, d7, a6, d2); break;/
+ * @mutant s/case 0x008452u: d2 = sor2_area_walk_off_sound(d3, d2); break;/case 0x008452u: d2 = sor2_area_walk_off(d3, d2); break;/
  * @mutant s/sor2_w16(TIMER, 0x9900u);/sor2_w16(TIMER, 0x9800u);/
  * @mutant s/sor2_w8(AREA_DONE, 0u);/sor2_w8(AREA_DONE, 1u);/
  * @mutant s/sor2_w16(AREA, (uint16_t)(sor2_r16(AREA) + 2u));/sor2_w16(AREA, (uint16_t)(sor2_r16(AREA) + 4u));/
@@ -44,7 +44,7 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_area_flow((uint8_t)in->d[3], (uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6]);
+    sor2_area_flow((uint8_t)in->d[3], (uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6], in->d[2]);
     return true;
 }
 

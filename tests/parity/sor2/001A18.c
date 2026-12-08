@@ -14,7 +14,7 @@
  * @mutant s/sor2_w8(VBLANK_FLAG, 3u);/sor2_w8(VBLANK_FLAG, 2u);/
  * @mutant s/sor2_w8(VBLANK_FC4B, 0u);//
  * @mutant s/sor2_w16(SPRITE_QUEUE + 6u, 0u);//
- * @mutant s/        sor2_object_pass();//
+ * @mutant s/        in.d2 = sor2_object_pass(in.d2);//
  */
 #include "sor2_parity_entry.h"
 

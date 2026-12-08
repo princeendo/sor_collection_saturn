@@ -34,13 +34,15 @@ void sor2_wait_frames(uint16_t frames) {
  * As sor2_wait_frames, returning the A6 and D6.W it leaves (`in` for D3
  * and D7): A6 = $FFEC80, or $FFEC86 when no sprite was queued (the four
  * words cleared through it); D6.W = $FFFF from the object pass's last
- * loop, or `in`'s when the pass is off ($FFFC17 clear). The D3 and D7 the
- * object pass leaves are not returned.
+ * loop, or `in`'s when the pass is off ($FFFC17 clear); D2 as the object
+ * pass returns it (its upper word the 68000's: what the last linked
+ * placement $01101A left, else `in`'s). The D3 and D7 the object pass
+ * leaves are not returned.
  */
 sor2_left_t sor2_wait_frames_left(uint16_t frames, sor2_left_t in) {
     do {
         if (sor2_r8(0xFFFFFC17u) != 0u) in.d6 = 0xFFFFu;
-        sor2_object_pass();
+        in.d2 = sor2_object_pass(in.d2);
         const uint16_t count = sor2_r16(QUEUE_COUNT);
         in.a6 = count == 0u ? SPRITE_QUEUE + 6u : SPRITE_QUEUE;
         if (count == 0u) {

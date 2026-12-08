@@ -127,10 +127,19 @@ static void ease_camera(void) {
  * each drawn; the camera eased home; each count tallied down and added
  * to the scores. 180 frames, the effects cleared, the HUD colours faded
  * out ($001884), the players' bit 4 of +$1E cleared and health $68, the
- * tile base $8760 and the HUD drawn again from $A59E. The dispatcher
- * reads no register it leaves.
+ * tile base $8760 and the HUD drawn again from $A59E.
+ *
+ * It returns the D2 it leaves, whose upper word the next stage's first
+ * set-up reads ($00910C, $009BD4): the letters leave $01080108
+ * ($008D9A's ADDI.L loop at $008E9A); the frame waits after them may set
+ * it while a player still holds an object (the linked placement
+ * $01101A); once the players' +$32 are cleared, after the fade, no large
+ * object is linked ($FFF100-$FFF6FF were cleared first), so the later
+ * waits leave its upper word, and nothing else here writes it ($0030C0
+ * and $001BB8 restore D2). The dispatcher reads no other register it
+ * leaves.
  */
-void sor2_stage_clear(void) {
+uint32_t sor2_stage_clear(void) {
     if (in_game(PLAYER1)) (void)sor2_end_life(PLAYER1);
     if (in_game(PLAYER2)) (void)sor2_end_life(PLAYER2);
     clear_longs(OBJECTS, 0x180u);
@@ -138,14 +147,14 @@ void sor2_stage_clear(void) {
     sor2_sound_request(SOUND_CLEAR);
     sor2_w8(FADING, 0xFFu);
     sor2_w32(LETTERS, TITLE_LETTERS);
-    sor2_title_letters_in();
-    sor2_wait_frames(0x1Du);
+    uint32_t d2 = sor2_title_letters_in();
+    d2 = sor2_wait_frames_left(0x1Du, (sor2_left_t){0u, 0u, 0u, 0u, d2, 0u}).d2;
 
     sor2_w16(FONT_BASE, 0xA760u);
     const uint32_t a6 = sor2_draw_tile_map(HUD_MAP_DARK, HUD_MAP_CMD, 3u, 3u);
     sor2_draw_timer();
     draw_players();
-    sor2_screen_fade_out(0xFFFFu, 3u, a6);
+    d2 = sor2_screen_fade_out(0xFFFFu, 3u, a6, d2);
     for (uint32_t p = PLAYER1; p <= PLAYER2; p += 0x100u) {
         sor2_w8(p + 0x1Eu, 0u);
         sor2_w8(p + 0x32u, 0u);
@@ -209,4 +218,5 @@ void sor2_stage_clear(void) {
     (void)sor2_draw_tile_map(HUD_MAP, HUD_MAP_CMD, 3u, 3u);
     sor2_draw_timer();
     draw_players();
+    return d2;
 }

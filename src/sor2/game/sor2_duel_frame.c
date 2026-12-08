@@ -80,10 +80,16 @@ static void player_start(uint32_t self, uint16_t x) {
  * panel at $21D0 when both play the same character), the objects
  * $FFF100-$FFFBFF cleared, the enemies reset ($00DD12), $FFFC6A from
  * $FFFD04, stage $10 and the area from $FFFD12, the area's set-up
- * ($00910C), $FFFC06 = 0 and $FFFC16 = 8. */
+ * ($00910C), $FFFC06 = 0 and $FFFC16 = 8.
+ * D2 reaches the area set-up ($00910C, whose handlers for some areas fill
+ * $FF9800 with it) as the mode's first frame wait leaves it from 0: on the
+ * 68000 it is what the previous mode left (0 after the reset's register
+ * load at $00028C; a stage, demo or duel played before leaves its own),
+ * which the main loop does not carry (as D3); the code from here to
+ * $00910C writes no D2 long ($0030C0, $001BB8 and $00F6D0 restore it). */
 static void duel_set_up(uint8_t d3) {
     sor2_w8(0xFFFFFD10u, 0u);
-    sor2_wait_frames(0u);
+    const uint32_t d2 = sor2_wait_frames_left(0u, (sor2_left_t){0u, 0u, 0u, 0u, 0u, 0u}).d2;
     sor2_stage_display(false);
     sor2_w8(0xFFFFFC17u, 0xFFu);
     sor2_w8(0xFFFFFC4Au, 0u);
@@ -115,7 +121,7 @@ static void duel_set_up(uint8_t d3) {
     sor2_w16(0xFFFFFC6Au, sor2_r16(0xFFFFFD04u));
     sor2_w16(0xFFFFFC42u, 0x0010u);
     sor2_w16(0xFFFFFC44u, sor2_r16(0xFFFFFD12u));
-    sor2_area_setup(d3);
+    sor2_area_setup(d3, d2);
     sor2_w16(0xFFFFFC06u, 0u);
     sor2_w8(0xFFFFFC16u, 8u);
 }
@@ -150,16 +156,19 @@ static void wait_for_start(void) {
  * players enter again ($007E9C), the enemies are reset ($00DD12),
  * $FFFC4A and $FFFC4C cleared and the area set up again ($00910C, jumped
  * to). `r` is what the frame's callees left; the fade keeps D6.W, D7.W
- * and A6 from $001A18 (see the file's comment). */
+ * and A6 from $001A18 (see the file's comment). `r.d2` is the D2 the
+ * letters ($0102CA) left, $01080108; the frame waits and the fade's
+ * (their linked placement $01101A) may change its upper word, which the
+ * set-up reads; $0105DE, $001CA6, $007E9C and $00DD12 write no D2 long. */
 static void round_end(sor2_left_t r) {
     sor2_duel_marks();
     r = sor2_wait_frames_left(0x77u, r);
     if (sor2_r16(P1 + OBJ_WINS) == WINS_NEEDED || sor2_r16(P2 + OBJ_WINS) == WINS_NEEDED) {
         sor2_w16(SCREEN_MODE, MODE_SELECT);
-        sor2_screen_fade_out(r.d6, r.d7, r.a6);
+        (void)sor2_screen_fade_out(r.d6, r.d7, r.a6, r.d2);
         return;
     }
-    sor2_screen_fade_out(r.d6, r.d7, r.a6);
+    r.d2 = sor2_screen_fade_out(r.d6, r.d7, r.a6, r.d2);
     sor2_w16(TIMER, 0x9900u);
     sor2_draw_timer();
     sor2_player_enter(P1);
@@ -167,7 +176,7 @@ static void round_end(sor2_left_t r) {
     sor2_reset_enemies();
     sor2_w8(0xFFFFFC4Au, 0u);
     sor2_w8(0xFFFFFC4Cu, 0u);
-    sor2_area_setup(r.d3);
+    sor2_area_setup(r.d3, r.d2);
 }
 
 /* $0102A2, $0102B6, $010576: a round won (the winner's +$56 counted, its
@@ -176,7 +185,7 @@ static void round_end(sor2_left_t r) {
 static void round_won(uint32_t winner, uint32_t letters, sor2_left_t r) {
     if (winner != 0u) sor2_w16(winner + OBJ_WINS, (uint16_t)(sor2_r16(winner + OBJ_WINS) + 1u));
     sor2_w32(LETTERS, letters);
-    sor2_duel_win_letters();
+    r.d2 = sor2_duel_win_letters();
     round_end(r);
 }
 

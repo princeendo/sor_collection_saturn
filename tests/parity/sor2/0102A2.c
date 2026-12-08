@@ -38,7 +38,7 @@
  * @mutant s/sor2_w16(SCREEN_MODE, MODE_SELECT);/sor2_w16(SCREEN_MODE, 0x0014u);/
  * @mutant s/sor2_w16(SCREEN_MODE, MODE_SELECT);/(void)0;/
  * @mutant s/|| sor2_r16(P2 + OBJ_WINS) == WINS_NEEDED/|| sor2_r16(P2 + OBJ_WINS) == 3u/
- * @mutant s/^        sor2_screen_fade_out(r.d6, r.d7, r.a6);/        (void)0;/
+ * @mutant s/^        (void)sor2_screen_fade_out(r.d6, r.d7, r.a6, r.d2);/        (void)0;/
  */
 #include "sor2_parity_entry.h"
 

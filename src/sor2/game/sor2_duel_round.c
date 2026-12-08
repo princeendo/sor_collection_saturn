@@ -112,10 +112,14 @@ static uint32_t step_of(uint32_t d) {
  * attributes $FFFC5E ^ $8000 | $0419, kind $9E, +$10 = $FFFF, +$1E =
  * $10. Then $1E frames, each after a frame wait, every letter moving an
  * eighth of the way (ASR, at least 1.0) to Y $50 and X $38 + $10 * n
- * (16.16 longs at +$06 and +$02); at the end they are put there. Its
- * callers ($0102AE, $0102C2, $01057E) read no register it leaves.
+ * (16.16 longs at +$06 and +$02); at the end they are put there. It
+ * leaves D2 = $01080108 (the X long $380000 after thirteen steps of
+ * $100000, then the X word $38 after thirteen of $10), which it returns:
+ * the round's end leaves its upper word to the next set-up ($00910C).
+ * Its callers ($0102AE, $0102C2, $01057E) read no other register it
+ * leaves.
  */
-void sor2_duel_win_letters(void) {
+uint32_t sor2_duel_win_letters(void) {
     sor2_w8(LETTERS_SHOWN, 0xFFu);
     do {
         sor2_wait_frames(0u);
@@ -153,4 +157,5 @@ void sor2_duel_win_letters(void) {
         sor2_w16(obj + 0x06u, 0x50u);
         sor2_w16(obj + 0x02u, x);
     }
+    return 0x01080108u;
 }

@@ -42,6 +42,11 @@ enum {
     AREA_RECORDS = 0x009384u,   /* per area: the planes' blocks, map width, planes swapped */
 };
 
+/* $0087A8 (sor2_walk_in_frame), returning the D2 it leaves as the camera
+ * and the background return it (sor2_left_t; `d2` as the item pass
+ * leaves it, which is not modelled: the caller's), or `d2` in the duel. */
+static uint32_t walk_in_frame_d2(uint8_t d3, uint32_t d2);
+
 /* The area's tables: table + stage (+ the signed word there), + area (+ the
  * signed word there): LEA 0(A0,D0.W),A0; ADDA.W (A0),A0, twice. */
 static inline uint32_t sx16(uint16_t v) { return (uint32_t)(int32_t)(int16_t)v; }
@@ -56,6 +61,30 @@ static uint32_t by_area(uint32_t table) {
     return follow(stage + sx16(sor2_r16(AREA)));
 }
 
+static uint32_t walk_in_frame_d2(uint8_t d3, uint32_t d2) {
+    if (sor2_r16(GAME_MODE) == 2u) return d2;
+    sor2_player_tick_free(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3);
+    d3 = sor2_life_step(PLAYER1, d3);
+    sor2_player_tick_free(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3);
+    d3 = sor2_life_step(PLAYER2, d3);
+    sor2_item_pass(d3);
+    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, 0u, 0u, 0u, d2, SOR2_LOOSE_D2});
+    const uint16_t stage = sor2_r16(STAGE), area = sor2_r16(AREA);
+    if (stage == 2u && area == 8u) return left.d2;
+    if (stage == 6u && area == 0x12u) return left.d2;
+    return sor2_scroll_background(left).d2;
+}
+
+/* $008790 (sor2_walk_in_start), returning the D2 $0087A8 leaves. */
+static uint32_t walk_in_start_d2(uint8_t d3, uint32_t d2) {
+    sor2_w32(0xFFFFFC60u, 0u);
+    sor2_w16(PLAYER1 + 0xAEu, 0x10u);
+    sor2_w8(PLAYER1 + 0x58u, 0u);
+    sor2_w16(PLAYER2 + 0xAEu, 0x10u);
+    sor2_w8(PLAYER2 + 0x58u, 0u);
+    return walk_in_frame_d2(d3, d2);
+}
+
 /*
  * @routine $0087A8
  *
@@ -67,20 +96,11 @@ static uint32_t by_area(uint32_t table) {
  * background ($003162, which the original jumps to). `d3` is the caller's
  * D3.B, which the state handlers take for the hit test; $0077D4 leaves
  * the next one. Its callers ($00A54A, $008488, $00865E, and $008790,
- * which falls into it) read no register it leaves.
+ * which falls into it) read no register it leaves but the walk-off
+ * ($00845C), which leaves D2 to the next area's set-up: walk_in_frame_d2.
  */
 void sor2_walk_in_frame(uint8_t d3) {
-    if (sor2_r16(GAME_MODE) == 2u) return;
-    sor2_player_tick_free(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3);
-    d3 = sor2_life_step(PLAYER1, d3);
-    sor2_player_tick_free(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3);
-    d3 = sor2_life_step(PLAYER2, d3);
-    sor2_item_pass(d3);
-    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, 0u, 0u, 0u, 0u, SOR2_LOOSE_D2});
-    const uint16_t stage = sor2_r16(STAGE), area = sor2_r16(AREA);
-    if (stage == 2u && area == 8u) return;
-    if (stage == 6u && area == 0x12u) return;
-    (void)sor2_scroll_background(left);
+    (void)walk_in_frame_d2(d3, 0u);
 }
 
 /*
@@ -90,12 +110,7 @@ void sor2_walk_in_frame(uint8_t d3) {
  * for each player, +$AE = $10 and the byte +$58 cleared.
  */
 void sor2_walk_in_start(uint8_t d3) {
-    sor2_w32(0xFFFFFC60u, 0u);
-    sor2_w16(PLAYER1 + 0xAEu, 0x10u);
-    sor2_w8(PLAYER1 + 0x58u, 0u);
-    sor2_w16(PLAYER2 + 0xAEu, 0x10u);
-    sor2_w8(PLAYER2 + 0x58u, 0u);
-    sor2_walk_in_frame(d3);
+    (void)walk_in_start_d2(d3, 0u);
 }
 
 /*
@@ -103,8 +118,8 @@ void sor2_walk_in_start(uint8_t d3) {
  * screen faded out ($008812, with the D6, D7 and A6 it gets), $FFF100 to
  * $FFFBFF cleared, and the stage script's state at $FFFA40 set.
  */
-static void end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
-    sor2_screen_fade_out(d6, d7, a6);
+static uint32_t end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2) {
+    d2 = sor2_screen_fade_out(d6, d7, a6, d2);
     for (uint32_t i = 0; i < 0x2C0u; i++) sor2_w32(0xFFFFF100u + 4u * i, 0u);
     sor2_w16(SCRIPT_TIMER + 0x0Au, 0x05A0u);
     sor2_w16(SCRIPT_TIMER + 0x0Cu, 0x009Cu);
@@ -113,6 +128,7 @@ static void end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
     sor2_w16(SCRIPT_TIMER + 0x02u, 0x0100u);
     sor2_w16(SCRIPT_TIMER + 0x06u, 0x0050u);
     sor2_w8(SCRIPT_TIMER + 0x1Eu, 0u);
+    return d2;
 }
 
 /*
@@ -129,18 +145,23 @@ static void end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
  * on Stage 1's path (stage 0, area 5) D6.W = $FFFF, D7.W = player 2's
  * buttons word $FFFC70 (loaded for $00B44E) and A6 = $FFEC80 (from
  * $001A18); later stages leave other values there. Nothing reads them
- * before $001824 or $001884 writes them again. Its caller, the
- * dispatcher $0081FA, reads no register it leaves.
+ * before $001824 or $001884 writes them again.
+ *
+ * It returns the D2 it leaves (`d2`, the dispatcher's, through each
+ * frame's wait, camera and background, and the fade's waits), whose upper
+ * word the next area's set-up reads ($00910C). What the players' and the
+ * items' handlers leave in D2 is not modelled (as in the stage frame).
+ * The dispatcher $0081FA reads no other register it leaves.
  */
-void sor2_area_walk_off(uint8_t d3) {
+uint32_t sor2_area_walk_off(uint8_t d3, uint32_t d2) {
     (void)sor2_end_health();
     for (unsigned i = 0; i <= 0xB4u; i++) {
-        sor2_wait_frames(0u);
+        d2 = sor2_wait_frames_left(0u, (sor2_left_t){0u, 0u, 0u, 0u, d2, 0u}).d2;
         (void)sor2_mark_player(PLAYER1, BUTTONS1);
         (void)sor2_mark_player(PLAYER2, BUTTONS2);
-        sor2_walk_in_start(d3);
+        d2 = walk_in_start_d2(d3, d2);
     }
-    end_fade_clear(0xFFFFu, sor2_r16(BUTTONS2), 0xFFFFEC80u);
+    return end_fade_clear(0xFFFFu, sor2_r16(BUTTONS2), 0xFFFFEC80u, d2);
 }
 
 /*
@@ -148,9 +169,9 @@ void sor2_area_walk_off(uint8_t d3) {
  *
  * As $00845C (which it falls into), after the sound request 1 (D1 = 0).
  */
-void sor2_area_walk_off_sound(uint8_t d3) {
+uint32_t sor2_area_walk_off_sound(uint8_t d3, uint32_t d2) {
     sor2_sound_request(1u);
-    sor2_area_walk_off(d3);
+    return sor2_area_walk_off(d3, d2);
 }
 
 /*
@@ -189,23 +210,40 @@ void sor2_area_fade_in(uint16_t d6, uint16_t d7, uint32_t a6) {
     } while ((sor2_r16(FADE_LEVEL) & 0x8000u) == 0u);
 }
 
+/* A frame ($001A18 with 0) and the D2 it leaves (`d2` before it): the
+ * object pass's linked placement may set its upper word. */
+static uint32_t frame_d2(uint32_t d2) {
+    return sor2_wait_frames_left(0u, (sor2_left_t){0u, 0u, 0u, 0u, d2, 0u}).d2;
+}
+
+/* Frames until VBlank has sent the queued graphics DMA, returning D2. */
+static uint32_t wait_dma_d2(uint32_t d2) {
+    do {
+        d2 = frame_d2(d2);
+    } while ((sor2_r8(DMA_BUSY) & 1u) != 0u);
+    return d2;
+}
+
+/* sor2_area_load_tiles, returning D2 ($0030C0 keeps it). */
+static uint32_t load_tiles_d2(uint32_t src, uint32_t cmd, uint32_t regs, uint32_t d2) {
+    (void)sor2_decompress(src, UNPACKED);
+    d2 = frame_d2(d2);
+    sor2_w32(DMA_CMD, cmd);
+    sor2_w32(DMA_REGS, regs);
+    sor2_w8(DMA_BUSY, (uint8_t)(sor2_r8(DMA_BUSY) | 1u));
+    return frame_d2(d2);
+}
+
 /* Frames ($001A18 with 0) until VBlank has sent the queued graphics DMA
  * (also the area handlers' in sor2_area_setups.c). */
 void sor2_area_wait_dma(void) {
-    do {
-        sor2_wait_frames(0u);
-    } while ((sor2_r8(DMA_BUSY) & 1u) != 0u);
+    (void)wait_dma_d2(0u);
 }
 
 /* Unpack the LZ stream at `src` to $FFA900, a frame, then queue its DMA
  * (the command `cmd`, the length registers `regs`) and a frame more. */
 void sor2_area_load_tiles(uint32_t src, uint32_t cmd, uint32_t regs) {
-    (void)sor2_decompress(src, UNPACKED);
-    sor2_wait_frames(0u);
-    sor2_w32(DMA_CMD, cmd);
-    sor2_w32(DMA_REGS, regs);
-    sor2_w8(DMA_BUSY, (uint8_t)(sor2_r8(DMA_BUSY) | 1u));
-    sor2_wait_frames(0u);
+    (void)load_tiles_d2(src, cmd, regs, 0u);
 }
 
 /* One of the area's two plane maps: the block (the byte at `map`) of the
@@ -306,24 +344,31 @@ void sor2_area_start_tail_a492(uint8_t d3, uint32_t palette) {
  * tiles go on to the shared tail ($00A482,
  * sor2_area_start_tail). Others are
  * outside the slice. `d3` is the caller's D3.B, for the enemies' and
- * players' handlers. Its callers ($0061C8, $007E8C, $0108FA, and
- * $008188, which jumps here) read no register it leaves.
+ * players' handlers. `d2` is the caller's D2: its upper word reaches the
+ * handlers that fill $FF9800 with D2 ($009BD4, $009DAC, $009F2A, $00A34C,
+ * $00A3A6) unless a linked placement ($01101A) in the frame waits here
+ * sets it; D2.W is the record's map width (the MOVE.B and ANDI.W at
+ * $009224), then $FFFF once a plane is drawn ($0017D0's DBRA). Its
+ * callers ($0061C8, $007E8C, $0108FA, and $008188, which jumps here)
+ * read no register it leaves.
  */
-void sor2_area_setup(uint8_t d3) {
+void sor2_area_setup(uint8_t d3, uint32_t d2) {
     sor2_w8(0xFFFFFCC9u, 0u);
-    sor2_area_wait_dma();
+    d2 = wait_dma_d2(d2);
     uint32_t src = sor2_be32(sor2_data(area_record(TILES_A), 4u));
-    if (src != 0u) sor2_area_load_tiles(src, 0x40000000u, 0x94189300u);
-    sor2_area_wait_dma();
+    if (src != 0u) d2 = load_tiles_d2(src, 0x40000000u, 0x94189300u, d2);
+    d2 = wait_dma_d2(d2);
     src = sor2_be32(sor2_data(area_record(TILES_B), 4u));
-    if (src != 0u) sor2_area_load_tiles(src, 0x63000000u, 0x94069380u);
-    sor2_area_wait_dma();
+    if (src != 0u) d2 = load_tiles_d2(src, 0x63000000u, 0x94069380u, d2);
+    d2 = wait_dma_d2(d2);
     src = sor2_be32(sor2_data(area_record(TILES_RAM), 4u));
     sor2_lz_t ram = {0u, 0u}; /* A1 after it, which $009CBE reads */
     if (src != 0u) ram = sor2_decompress(src, 0xFFFF0000u);
 
     const uint32_t rec = area_record(AREA_RECORDS);
     const uint8_t *r = sor2_data(rec, 4u);
+    d2 = (d2 & 0xFFFF0000u) | (uint32_t)(r[2] & 0x7Fu);
+    if (r[0] != 0u || r[1] != 0u) d2 |= 0xFFFFu;
     sor2_w16(0xFFFFFC2Cu, (uint16_t)(r[2] & 0x7Fu));
     sor2_w8(0xFFFFFC5Eu, (uint8_t)(r[2] & 0x80u));
     sor2_w8(0xFFFFFC5Fu, 0u);
@@ -410,6 +455,7 @@ void sor2_area_setup(uint8_t d3) {
     case 0x00A322u: sor2_area_setup_00a322(d3, palette); break;
     case 0x00A3FAu: sor2_area_setup_00a3fa(d3, palette); break;
     case 0x00A43Au: sor2_area_setup_00a43a(d3, palette); break;
+    case 0x00A3A6u: sor2_area_setup_00a3a6(d3, palette, d2); break;
     default:
         sor2_outside_slice(handler);
         break;
@@ -431,9 +477,14 @@ void sor2_area_setup(uint8_t d3) {
  * drawn ($001CA6); $FFFC4A cleared; the next area (+2), or the next
  * stage's first, and its set-up ($00910C, which the original jumps to).
  * After the last stage ($10) the game's end at $008234 (sor2_game_end,
- * with `d3`). Its callers ($0076AC, $005E26) read no register it leaves.
+ * with `d3`). `d2` is the caller's D2: the set-up gets it as the end
+ * handler leaves it (the fades' and walk-off's frame waits, the letters
+ * of the stage clear: sor2_end_fade, sor2_area_walk_off,
+ * sor2_stage_clear); $001CA6 writes no D2 long. The other end handlers
+ * lead to set-ups that read no D2, and pass `d2` on. Its callers
+ * ($0076AC, $005E26) read no register it leaves.
  */
-void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
+void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2) {
     if (sor2_r16(SCRIPT_TIMER) != 0u) {
         const uint16_t t = (uint16_t)(sor2_r16(SCRIPT_TIMER) - 1u);
         sor2_w16(SCRIPT_TIMER, t);
@@ -449,13 +500,13 @@ void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
     const uint32_t handler = by_area(0x0081B2u);
     switch (handler) {
     case 0x00839Cu: sor2_area_end_none(); break;
-    case 0x008506u: sor2_end_fade_sound(d6, d7, a6); break;
-    case 0x008452u: sor2_area_walk_off_sound(d3); break;
-    case 0x00897Eu: sor2_stage_clear(); break;
-    case 0x008976u: sor2_stage_clear_last(); break;
+    case 0x008506u: d2 = sor2_end_fade_sound(d6, d7, a6, d2); break;
+    case 0x008452u: d2 = sor2_area_walk_off_sound(d3, d2); break;
+    case 0x00897Eu: d2 = sor2_stage_clear(); break;
+    case 0x008976u: d2 = sor2_stage_clear_last(); break;
     case 0x00839Eu: sor2_area_end_heal(); break;
-    case 0x00845Cu: sor2_area_walk_off(d3); break;
-    case 0x008510u: sor2_end_fade(d6, d7, a6); break;
+    case 0x00845Cu: d2 = sor2_area_walk_off(d3, d2); break;
+    case 0x008510u: d2 = sor2_end_fade(d6, d7, a6, d2); break;
     case 0x00841Au: sor2_area_end_glide(d3); break;
     case 0x008550u: sor2_area_end_line_up(d3); break;
     case 0x008626u: sor2_area_end_walk_out(d3); break;
@@ -468,13 +519,13 @@ void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6) {
     sor2_w16(AREA, (uint16_t)(sor2_r16(AREA) + 2u));
     const uint16_t areas = sor2_be16(sor2_data(0x0081C6u + sx16(sor2_r16(STAGE)), 2u));
     if (sor2_r16(AREA) != areas) {
-        sor2_area_setup(d3);
+        sor2_area_setup(d3, d2);
         return;
     }
     sor2_w16(AREA, 0u);
     sor2_w16(STAGE, (uint16_t)(sor2_r16(STAGE) + 2u));
     if (sor2_r16(STAGE) != 0x10u) {
-        sor2_area_setup(d3);
+        sor2_area_setup(d3, d2);
         return;
     }
     sor2_game_end(d3);

@@ -11,11 +11,6 @@
 
 SOR2_COLD_CODE
 
-/* $FFE7B0-$FFEBAF cleared (256 longs), as $00A3AA, $00A3FE do. */
-static void clear_e7b0(void) {
-    for (uint32_t i = 0; i < 0x100u; i++) sor2_w32(0xFFFFE7B0u + 4u * i, 0u);
-}
-
 /*
  * @routine $00A3FA
  *
@@ -25,7 +20,7 @@ static void clear_e7b0(void) {
  * caller's D3.B `d3` and the area's palette `palette` ($00910C's A6).
  */
 void sor2_area_setup_00a3fa(uint8_t d3, uint32_t palette) {
-    clear_e7b0();
+    sor2_area_clear_line_scroll();
     sor2_w16(0xFFFFFC72u, 0u);
     sor2_w8(0xFFFFFC40u, 0u);
     sor2_w8(0xFFFFFC41u, 1u);
@@ -67,7 +62,7 @@ void sor2_area_setup_00a43a(uint8_t d3, uint32_t palette) {
  * $00A482 with `d3` and `palette` as $00A3FA's.
  */
 void sor2_area_setup_00a3a6(uint8_t d3, uint32_t palette, uint32_t d2) {
-    clear_e7b0();
+    sor2_area_clear_line_scroll();
     sor2_w8(0xFFFFFC40u, 0u);
     sor2_w8(0xFFFFFC41u, 0xFFu);
     for (uint32_t i = 0; i < 0x200u; i++) sor2_w32(0xFFFF9800u + 4u * i, d2);

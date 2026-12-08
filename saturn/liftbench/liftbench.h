@@ -112,7 +112,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x0053EAu: *result = sor2_depth_overlap(a[2], a[3]) ? 1u : 0u; return true;
     case 0x004B18u: *result = sor2_find_touching(a[2]); return true;
     case 0x0052B4u: *result = sor2_find_grab(a[2]); return true;
-    case 0x01101Au: sor2_place_linked(a[5]); return true;
+    case 0x01101Au: (void)sor2_place_linked(a[5], d[2]); return true;
     case 0x00E508u: *result = sor2_count_enemies(); return true;
     case 0x00F234u:
     case 0x00F342u: {
@@ -121,7 +121,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
         return true;
     }
     case 0x007B20u: sor2_type6c_timer(); return true;
-    case 0x020BDCu: sor2_object_pass(); return true;
+    case 0x020BDCu: (void)sor2_object_pass(d[2]); return true;
     case 0x020D0Eu: sor2_build_sprites(a[5]); return true;
     case 0x021F6Au: sor2_sort_draw_order(); return true;
     case 0x020DF4u: sor2_animate(a[5]); return true;
@@ -161,7 +161,7 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x00DD76u: sor2_enemy_pass_start((uint8_t)d3); return true;
     case 0x00DD8Au: (void)sor2_enemy_pass(left); return true;
     case 0x003162u: (void)sor2_scroll_background(left); return true;
-    case 0x008188u: sor2_area_flow((uint8_t)d3, (uint16_t)d[6], (uint16_t)d[7], a[6]); return true;
+    case 0x008188u: sor2_area_flow((uint8_t)d3, (uint16_t)d[6], (uint16_t)d[7], a[6], d[2]); return true;
     default: return false;
     }
 }

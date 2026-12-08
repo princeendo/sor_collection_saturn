@@ -44,10 +44,13 @@ static uint32_t area_palette(void) {
  * $FFFC68 at offset 0, the fifteen HUD colours at $00A5E2 at offset 2,
  * in the duel ($FFFC18 = 2) player 2's character palette (the long at
  * $01090A + 2 * $FFF00C) at offset $20 (16 colours), and the area's
- * palette at offset $40 (32 colours). Its callers ($008512, $008A3A,
- * $0105AA) read no register it leaves.
+ * palette at offset $40 (32 colours). It returns the D2 it leaves
+ * (`d2` is its caller's): only its frame waits' linked placement
+ * ($01101A, sor2_wait_frames_left) changes D2's upper word, which the
+ * area set-ups read (sor2_area_setup). Its callers ($008512, $008A3A,
+ * $0105AA) read no other register it leaves.
  */
-void sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6) {
+uint32_t sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2) {
     sor2_w8(FADING, 0xFFu);
     sor2_w16(FADE_LEVEL, 0u);
     sor2_w16(FADE_SAVE_D6, d6);
@@ -56,7 +59,7 @@ void sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6) {
     do {
         sor2_w16(FADE_WAIT, 4u);
         do {
-            sor2_wait_frames(0u);
+            d2 = sor2_wait_frames_left(0u, (sor2_left_t){0u, 0u, 0u, 0u, d2, 0u}).d2;
             sor2_w16(FADE_WAIT, (uint16_t)(sor2_r16(FADE_WAIT) - 1u));
         } while ((sor2_r16(FADE_WAIT) & 0x8000u) == 0u);
         sor2_fade_palette(PALETTE_RAM, 0u, sor2_r16(FADE_LEVEL), 0u);
@@ -69,6 +72,7 @@ void sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6) {
         sor2_fade_palette(area_palette(), 0x40u, sor2_r16(FADE_LEVEL), 0x1Fu);
         sor2_w16(FADE_LEVEL, (uint16_t)(sor2_r16(FADE_LEVEL) + 1u));
     } while (sor2_r16(FADE_LEVEL) != 8u);
+    return d2;
 }
 
 /*

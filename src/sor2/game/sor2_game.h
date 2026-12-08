@@ -243,8 +243,8 @@ sor2_area_t sor2_enemy_walk_step(uint32_t self, uint16_t anim);
 bool sor2_depth_overlap(uint32_t a, uint32_t b);
 uint32_t sor2_find_touching(uint32_t self);
 uint32_t sor2_find_grab(uint32_t self);
-void sor2_place_linked(uint32_t obj);
-void sor2_object_pass(void);
+uint32_t sor2_place_linked(uint32_t obj, uint32_t d2);
+uint32_t sor2_object_pass(uint32_t d2);
 uint16_t sor2_count_enemies(void);
 typedef struct {
     bool found;      /* a player in play (the original's C clear) */
@@ -459,7 +459,7 @@ bool sor2_tally_step(uint32_t end);
 /* $007EF6: a player enters the next area (walks in, or drops in as $007E9C). */
 void sor2_player_next_area(uint32_t self);
 /* $008812: fade the screen to black (the caller's D6, D7, A6 kept at $FFFC32-$FFFC39). */
-void sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6);
+uint32_t sor2_screen_fade_out(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2);
 /* $0099F0: a stage script command: $FFFA40 = $E0 and the area's palette ($0018D0). */
 void sor2_script_area_palette(uint32_t src, uint16_t offset, uint16_t level, uint16_t count);
 /* $00839C: an area end with nothing to do. */
@@ -467,7 +467,7 @@ void sor2_area_end_none(void);
 /* $008496: a player's mark at the area's end; true when in the game (D7.B = $FF). */
 bool sor2_mark_player(uint32_t self, uint32_t mark);
 /* $008D9A: the title letters fly into a row. */
-void sor2_title_letters_in(void);
+uint32_t sor2_title_letters_in(void);
 /* $00907C: the stage title: letters in, a pause, letters out. */
 void sor2_stage_title(void);
 /* $00B5E0: a joining player chooses a character (other: A1, buttons: D7.W). */
@@ -620,8 +620,8 @@ sor2_life_t sor2_end_life(uint32_t self);
 bool sor2_end_health(void);
 /* $008510, $008506: an area's end: health, fade out, objects cleared (the
  * dispatcher's D6.W, D7.W, A6 for $008812); $008506 after sound request 1. */
-void sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6);
-void sor2_end_fade_sound(uint16_t d6, uint16_t d7, uint32_t a6);
+uint32_t sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2);
+uint32_t sor2_end_fade_sound(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2);
 /* $006A0C: one player's turn on the select screen (other: A3, pressed: D7.B). */
 void sor2_select_turn(uint32_t self, uint32_t other, uint8_t pressed);
 /* $0070EA: a character's five stat bars (kind: D0.W, glyphs: A2, cmd: D5). */
@@ -777,7 +777,7 @@ void sor2_signal_lurk(uint32_t self);
 void sor2_barbon_drop(uint32_t self);
 
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
-void sor2_stage_clear(void);
+uint32_t sor2_stage_clear(void);
 
 /* $007126: redraw the select screen (names, pictures, stat bars, cursors, portraits). */
 void sor2_select_draw(void);
@@ -833,15 +833,15 @@ void sor2_walk_in_frame(uint8_t d3);
 void sor2_walk_in_start(uint8_t d3);
 /* $00845C, $008452: an area's end that walks the players off, fades and clears
  * (d3: the caller's D3.B); $008452 after sound request 1. */
-void sor2_area_walk_off(uint8_t d3);
-void sor2_area_walk_off_sound(uint8_t d3);
+uint32_t sor2_area_walk_off(uint8_t d3, uint32_t d2);
+uint32_t sor2_area_walk_off_sound(uint8_t d3, uint32_t d2);
 /* $0088C4: fade the screen in, with camera and background (the caller's D6, D7, A6 kept at $FFFC32-$FFFC39). */
 void sor2_area_fade_in(uint16_t d6, uint16_t d7, uint32_t a6);
 /* $00910C: the next area's set-up: tiles, planes, its handler (d3: the caller's D3.B). */
-void sor2_area_setup(uint8_t d3);
+void sor2_area_setup(uint8_t d3, uint32_t d2);
 /* $008188: the stage script's timer, and at an area's end its handler and the next area
  * (the caller's D3.B, D6.W, D7.W, A6). */
-void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6);
+void sor2_area_flow(uint8_t d3, uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2);
 
 /* $00762C: the stage frame, mode $14 (d3: the D3.B the first player's handlers get). */
 void sor2_stage_frame(uint8_t d3);
@@ -952,7 +952,7 @@ void sor2_kind30_setup(uint32_t self, uint32_t part);
 /* @inside $01ECF8: kind $30 with no player in play; true: the caller returns at once. */
 bool sor2_kind30_no_players(uint32_t self);
 /* $008976: the last stage's clear: no extra lives, buttons on, then $00897E. */
-void sor2_stage_clear_last(void);
+uint32_t sor2_stage_clear_last(void);
 /* M2.2c worker C3 */
 /* $01A26E: kind $20 in the air after a hit, then standing. */
 void sor2_kind20_airborne_state(uint32_t self);
@@ -1210,7 +1210,7 @@ void sor2_duel_walls(void);
 /* $0104B4: a duel health bar (A2 the player). */
 void sor2_duel_bar(uint32_t self);
 /* $0102CA: the duel winner's letters. */
-void sor2_duel_win_letters(void);
+uint32_t sor2_duel_win_letters(void);
 /* $01FF3C: enemy kind $32, state $0A: knocked down (falls, bounces, gets up). */
 void sor2_kind50_fall(uint32_t self);
 /* $01968E: enemy kind $1E, state $22: a leap that grabs a player (d3: the dispatcher's D3.B, for $004FB2). */
@@ -1630,3 +1630,5 @@ void sor2_dma_with_bus(uint32_t len, uint32_t src, uint16_t src_hi, uint16_t cmd
                        uint16_t first);
 
 #endif
+/* $FFE7B0-$FFEBAF cleared: the line scroll table (the area set-ups' loop, sor2_area_setups.c). */
+void sor2_area_clear_line_scroll(void);

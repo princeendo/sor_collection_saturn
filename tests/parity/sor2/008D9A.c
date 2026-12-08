@@ -14,7 +14,7 @@
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)in;
     (void)ref;
-    sor2_title_letters_in();
+    (void)sor2_title_letters_in();
     return true;
 }
 

@@ -38,8 +38,10 @@ static void handler_tiles(uint32_t src) {
     sor2_area_load_tiles(src, TILE_CMD, TILE_REGS);
 }
 
-/* $FFE7B0-$FFEBAF cleared (MOVE.L D1,(A0)+ with D1 = 0, 256 times). */
-static void clear_e7b0(void) {
+/* $FFE7B0-$FFEBAF cleared (MOVE.L D1,(A0)+ with D1 = 0, or MOVE.L #0,
+ * 256 times): the line scroll table, as many area set-ups do (also the
+ * duel's in sor2_duel_area_setups_b.c). */
+void sor2_area_clear_line_scroll(void) {
     for (uint32_t i = 0; i < 0x100u; i++) sor2_w32(0xFFFFE7B0u + 4u * i, 0u);
 }
 
@@ -91,7 +93,7 @@ void sor2_area_setup_009c9c(uint8_t d3, uint32_t palette) {
  * sound $0107, $FFFC72 cleared, the tail.
  */
 void sor2_area_setup_009aee(uint8_t d3, uint32_t palette) {
-    clear_e7b0();
+    sor2_area_clear_line_scroll();
     locks(0u, 0xFFu);
     handler_tiles(0x10ED68u);
     sor2_sound_request(0x0107u);
@@ -146,7 +148,7 @@ void sor2_area_setup_009f26(uint8_t d3, uint32_t palette) {
  */
 void sor2_area_setup_009cbe(uint8_t d3, uint32_t palette, uint32_t a1) {
     sor2_sound_request(0x0116u);
-    clear_e7b0();
+    sor2_area_clear_line_scroll();
     for (uint32_t i = 0; i < 20u; i++) sor2_w32(a1 + 4u * i, 0u);
     sor2_w16(LIMIT, 0u);
     sor2_w16(0xFFFFFC66u, 0u);
@@ -200,7 +202,7 @@ void sor2_area_setup_009fc6(uint8_t d3, uint32_t palette) {
  */
 void sor2_area_setup_00a03a(uint8_t d3, uint32_t palette) {
     handler_tiles(0x100000u);
-    clear_e7b0();
+    sor2_area_clear_line_scroll();
     sor2_w16(LIMIT, 0u);
     locks(0u, 1u);
     sor2_area_start_tail(d3, palette);
@@ -318,7 +320,7 @@ void sor2_area_setup_0099fc(void) {
  */
 void sor2_area_setup_00a0f0(uint8_t d3, uint32_t palette) {
     handler_tiles(0x1005B8u);
-    clear_e7b0();
+    sor2_area_clear_line_scroll();
     sor2_w16(LIMIT, 0u);
     locks(0u, 1u);
     sor2_sound_request(0x011Au);

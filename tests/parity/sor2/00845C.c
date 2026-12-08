@@ -20,7 +20,7 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_area_walk_off((uint8_t)in->d[3]);
+    (void)sor2_area_walk_off((uint8_t)in->d[3], in->d[2]);
     return true;
 }
 

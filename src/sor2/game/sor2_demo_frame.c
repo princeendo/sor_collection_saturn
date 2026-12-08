@@ -116,9 +116,15 @@ static void demo_stream_start(uint32_t streams, uint32_t state) {
  * offset $FFFD28), the objects $FFF100-$FFFBFF cleared, the enemies
  * reset ($00DD12), the script object, the HUD's colours faded in,
  * $FFFC6A = 4, area 0 and its set-up ($00910C), $FFFC06 = 0, $FFFC16 =
- * 8, the demo on ($FFFD10, $FFFC11 cleared) and both pads' streams. */
+ * 8, the demo on ($FFFD10, $FFFC11 cleared) and both pads' streams.
+ * D2 reaches the area set-up ($00910C, whose handlers for some areas fill
+ * $FF9800 with it) as the mode's first frame wait leaves it from 0: on the
+ * 68000 it is what the previous mode left (0 after the reset's register
+ * load at $00028C; a stage, demo or duel played before leaves its own),
+ * which the main loop does not carry (as D3); the code from here to
+ * $00910C writes no D2 long ($0030C0, $001BB8 and $00F6D0 restore it). */
 static void demo_set_up(uint8_t d3) {
-    sor2_wait_frames(0u);
+    const uint32_t d2 = sor2_wait_frames_left(0u, (sor2_left_t){0u, 0u, 0u, 0u, 0u, 0u}).d2;
     sor2_stage_display(false);
     sor2_w8(0xFFFFFC17u, 0xFFu);
     sor2_w8(0xFFFFFC4Au, 0u);
@@ -156,7 +162,7 @@ static void demo_set_up(uint8_t d3) {
     sor2_fade_palette(HUD_COLOURS, 0u, 7u, 0x1Fu);
     sor2_w16(0xFFFFFC6Au, 4u);
     sor2_w16(0xFFFFFC44u, 0u);
-    sor2_area_setup(d3);
+    sor2_area_setup(d3, d2);
     sor2_w16(0xFFFFFC06u, 0u);
     sor2_w8(0xFFFFFC16u, 8u);
     sor2_w8(DEMO_PLAYING, 0xFFu);
@@ -200,7 +206,7 @@ void sor2_demo_frame(uint8_t d3) {
         return;
     }
     r = sor2_play_objects(r);
-    sor2_area_flow(r.d3, r.d6, r.d7, r.a6);
+    sor2_area_flow(r.d3, r.d6, r.d7, r.a6, r.d2);
     if (sor2_r16(P1 + OBJ_STATE) >= STATE_PLAYING && sor2_r16(P2 + OBJ_STATE) >= STATE_PLAYING) return;
     if (sor2_r8(TIMER_STOP) != 0u) return;
     if (sor2_r16(TIMER) == 0u) {

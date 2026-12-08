@@ -104,8 +104,8 @@ bool sor2_end_health(void) {
  * state at $FFFA40 set: +$0A = $05A0, +$0C = $009C, +$0E = 0, +$10 =
  * $FFFF, +$02 = $0100, +$06 = $0050, +$1E (a byte) = 0.
  */
-static void fade_and_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
-    sor2_screen_fade_out(d6, d7, a6);
+static uint32_t fade_and_clear(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2) {
+    d2 = sor2_screen_fade_out(d6, d7, a6, d2);
     for (uint32_t i = 0; i < OBJECTS_LONGS; i++) sor2_w32(OBJECTS + 4u * i, 0u);
     sor2_w16(SCRIPT + 0x0Au, 0x05A0u);
     sor2_w16(SCRIPT + 0x0Cu, 0x009Cu);
@@ -114,6 +114,7 @@ static void fade_and_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
     sor2_w16(SCRIPT + 0x02u, 0x0100u);
     sor2_w16(SCRIPT + 0x06u, 0x0050u);
     sor2_w8(SCRIPT + 0x1Eu, 0u);
+    return d2;
 }
 
 /*
@@ -123,15 +124,17 @@ static void fade_and_clear(uint16_t d6, uint16_t d7, uint32_t a6) {
  * health ($0084C0), then the screen faded out and the objects cleared
  * (the original falls into $008512). `d6`, `d7` and `a6` are the
  * dispatcher's D6.W, D7.W and A6, which $008812 keeps; after a player
- * entered again they are $0780 and $FFFF. The dispatcher reads no
- * register it leaves.
+ * entered again they are $0780 and $FFFF. It returns the D2 it leaves
+ * (`d2`, the dispatcher's, as the fade's frame waits leave it; $0084C0
+ * writes no D2), which the next area's set-up reads ($00910C); the
+ * dispatcher reads no other register it leaves.
  */
-void sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6) {
+uint32_t sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2) {
     if (sor2_end_health()) {
         d6 = BLANK_TILE;
         d7 = 0xFFFFu;
     }
-    fade_and_clear(d6, d7, a6);
+    return fade_and_clear(d6, d7, a6, d2);
 }
 
 /*
@@ -139,7 +142,7 @@ void sor2_end_fade(uint16_t d6, uint16_t d7, uint32_t a6) {
  *
  * As $008510 (which it falls into), after the sound request 1 (D1 = 0).
  */
-void sor2_end_fade_sound(uint16_t d6, uint16_t d7, uint32_t a6) {
+uint32_t sor2_end_fade_sound(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d2) {
     sor2_sound_request(SOUND_END);
-    sor2_end_fade(d6, d7, a6);
+    return sor2_end_fade(d6, d7, a6, d2);
 }

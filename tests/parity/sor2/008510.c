@@ -22,7 +22,7 @@
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)ref;
-    sor2_end_fade((uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6]);
+    (void)sor2_end_fade((uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6], in->d[2]);
     return true;
 }
 

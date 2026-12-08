@@ -57,10 +57,13 @@ static uint32_t glide(uint32_t at, uint32_t to) {
  * $8000) | $23F6, kind $9E, the table's anim, +$10 = $FFFF, the table's
  * X and Y (high words), +$1E = $10, state 2; the seventh's anim is stage
  * $FFFC42 + $22. For 30 frames each glides an eighth of the way to its
- * place in a row (X $38 + $10 * i, Y $50), then it is put there. Its
- * callers ($0089D2, $009096) read no register it leaves.
+ * place in a row (X $38 + $10 * i, Y $50), then it is put there. It
+ * leaves D2 = $01080108 (the row's X long after thirteen steps of
+ * $100000 from $380000, then the X word after thirteen of $10 from $38),
+ * which it returns: the stage clear ($0089D2) leaves its upper word to
+ * the next area's set-up. Its callers read no other register it leaves.
  */
-void sor2_title_letters_in(void) {
+uint32_t sor2_title_letters_in(void) {
     do {
         sor2_wait_frames(0u);
     } while ((sor2_r8(DMA_PENDING) & 0x01u) != 0u);
@@ -104,6 +107,7 @@ void sor2_title_letters_in(void) {
         sor2_w16(o + LET_X, x);
         x = (uint16_t)(x + 0x10u);
     }
+    return 0x01080108u;
 }
 
 /*
@@ -122,7 +126,7 @@ void sor2_stage_title(void) {
     sor2_vdp_ctrl(sor2_r16(VDP_REG_01));
     sor2_w8(TITLE_DONE, 0u);
     sor2_w32(LETTER_TABLE, TITLE_TABLE);
-    sor2_title_letters_in();
+    (void)sor2_title_letters_in();
     sor2_wait_frames(0x3Bu);
     sor2_w16(MOVE_FRAMES, 0x1Eu);
     do {

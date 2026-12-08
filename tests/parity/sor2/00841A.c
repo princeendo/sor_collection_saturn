@@ -28,7 +28,7 @@
  * @mutant s/if (x != 0u) sor2_w32/if (x == 0u) sor2_w32/
  * @mutant s/sor2_r32(GLIDE) - 0x1000u/sor2_r32(GLIDE) - 0x0800u/
  * @mutant s/sor2_w32(GLIDE, 0xFFFFFFFFu);/sor2_w32(GLIDE, 0xFFFFFFFEu);/
- * @mutant s/sor2_area_walk_off_sound(d3);/sor2_area_walk_off(d3);/
+ * @mutant s/sor2_area_walk_off_sound(d3, 0u);/sor2_area_walk_off(d3, 0u);/
  */
 #include "sor2_parity_entry.h"
 

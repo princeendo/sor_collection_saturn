@@ -27,7 +27,7 @@
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)in;
     (void)ref;
-    sor2_duel_win_letters();
+    (void)sor2_duel_win_letters();
     return true;
 }
 

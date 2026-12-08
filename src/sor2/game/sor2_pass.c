@@ -38,12 +38,16 @@ static uint16_t rom16(uint32_t addr) { return sor2_be16(sor2_data(addr, 2u)); }
  * position, offsets (bytes << 16, X negated when obj faces left, plus obj's
  * +$5A/+$5E), animation from the flags (doubled; bit 0 when obj faces
  * left; bit 4 moves it a unit; bit 5 turns it), and position offset plus
- * shadow position, and is made visible. Its only caller, $020BDC, reads no
- * register it leaves.
+ * shadow position, and is made visible. It returns the D2 it leaves
+ * (`d2` is the caller's): unchanged when not linked; D2.W = 0 (the table
+ * word) or the record offset when hidden, the upper word kept; else all
+ * of it the linked object's new Y (+$06, the ADD.L at $01110A). Its only
+ * caller, $020BDC, returns that D2 (the area set-ups read its upper word,
+ * sor2_area_setup); it reads no other register it leaves.
  */
-void sor2_place_linked(uint32_t obj) {
+uint32_t sor2_place_linked(uint32_t obj, uint32_t d2) {
     if ((sor2_r8(obj + OBJ_LINKED) & 0x01u) == 0u) {
-        return;
+        return d2;
     }
     const uint32_t link = sor2_r32(obj + OBJ_LINK);
     sor2_w16(link + OBJ_SET, sor2_r16(obj + OBJ_LINK_SET));
@@ -53,14 +57,14 @@ void sor2_place_linked(uint32_t obj) {
     uint16_t at = rom16(table + sx16(anim));
     if (at == 0u) {
         sor2_w8(link + OBJ_VISIBLE, (uint8_t)(sor2_r8(link + OBJ_VISIBLE) & ~0x10u));
-        return;
+        return d2 & 0xFFFF0000u;
     }
     at = (uint16_t)(at + anim + 4u * sor2_r16(obj + OBJ_FRAME));
     const uint32_t record = table + sx16(at);
     const uint8_t flags = *sor2_data(record - 2u, 1u);
     if ((flags & 0x80u) != 0u) {
         sor2_w8(link + OBJ_VISIBLE, (uint8_t)(sor2_r8(link + OBJ_VISIBLE) & ~0x10u));
-        return;
+        return (d2 & 0xFFFF0000u) | at;
     }
     const uint8_t *off = sor2_data(record - 4u, 2u);
     uint32_t x = (uint32_t)(uint16_t)(int16_t)(int8_t)off[0] << 16;
@@ -86,8 +90,10 @@ void sor2_place_linked(uint32_t obj) {
     }
     sor2_w16(link + OBJ_ANIM, anim);
     sor2_w32(link + OBJ_X, x + sor2_r32(link + OBJ_SHADOW_X));
-    sor2_w32(link + OBJ_Y, y + sor2_r32(link + OBJ_SHADOW_Y));
+    d2 = y + sor2_r32(link + OBJ_SHADOW_Y);
+    sor2_w32(link + OBJ_Y, d2);
     sor2_w8(link + OBJ_VISIBLE, (uint8_t)(sor2_r8(link + OBJ_VISIBLE) | 0x10u));
+    return d2;
 }
 
 enum {
@@ -135,12 +141,16 @@ static void draw_with_children(uint32_t obj) {
  *  6. the marker sprites ($021DD8) of the 8 large objects: forwards, or
  *     backwards from $FFF600 when bit 0 of $FFFC11 is set, which also
  *     clears $FFFC6C.
- * Its caller reads no register it leaves.
+ * It returns D2 (`d2` is its caller's) as the last $01101A leaves it:
+ * only $01101A writes D2's upper word here, so that is the 68000's; the
+ * word writes of $020D0E, $021DD8 and $021E98 to D2.W are not modelled.
+ * Its caller ($001A18) passes it on (sor2_wait_frames_left); it reads no
+ * other register it leaves.
  */
-void sor2_object_pass(void) {
+uint32_t sor2_object_pass(uint32_t d2) {
     sor2_w8(PASS_RUNNING, 0xFFu);
     if (sor2_r8(OBJECTS_ON) == 0u) {
-        return;
+        return d2;
     }
     const uint8_t paused = sor2_r8(PAUSED);
     sor2_w8(PAUSED, 0u);
@@ -159,7 +169,7 @@ void sor2_object_pass(void) {
     each(SMALL_REST, 0x20u, 13u, sor2_animate);
     for (unsigned i = 0; i < 8u; i++) {
         sor2_animate(LARGE + 0x100u * i);
-        sor2_place_linked(LARGE + 0x100u * i);
+        d2 = sor2_place_linked(LARGE + 0x100u * i, d2);
     }
     each(MEDIUM, 0x80u, 6u, sor2_animate);
 
@@ -178,4 +188,5 @@ void sor2_object_pass(void) {
         for (unsigned i = 0; i < 8u; i++) sor2_marker_sprite(MEDIUM - 0x100u - 0x100u * i);
         sor2_w8(PASS_RUNNING, 0u);
     }
+    return d2;
 }

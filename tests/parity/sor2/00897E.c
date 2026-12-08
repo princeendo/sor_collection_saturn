@@ -29,7 +29,7 @@
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
     (void)in;
     (void)ref;
-    sor2_stage_clear();
+    (void)sor2_stage_clear();
     return true;
 }
 

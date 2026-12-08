@@ -15,11 +15,12 @@ enum {
  *
  * The stage clear of the last stage: $FFFCFE set (the bonuses give no
  * extra lives) and $FFFCC9 cleared (the buttons count again), then the
- * stage clear $00897E, which the original falls into. The dispatcher
- * reads no register it leaves.
+ * stage clear $00897E, which the original falls into, returning the D2
+ * it leaves (sor2_stage_clear). The dispatcher reads no other register
+ * it leaves.
  */
-void sor2_stage_clear_last(void) {
+uint32_t sor2_stage_clear_last(void) {
     sor2_w8(NO_EXTRA_LIVES, 0xFFu);
     sor2_w8(NO_INPUT, 0u);
-    sor2_stage_clear();
+    return sor2_stage_clear();
 }

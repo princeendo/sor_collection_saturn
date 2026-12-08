@@ -1,6 +1,6 @@
 /*
- * The duel's area set-ups for its stage options 2 and 4 (M2.2c-coverage):
- * stage $10, area $FFFD12 = 2 or 4 on the duel's stage option, targets
+ * The duel's area set-ups for its stage options 2, 4 and 8
+ * (M2.2c-coverage): stage $10, area $FFFD12 = 2, 4 or 8, targets
  * of $00910C's jump at $009382 (table $0098DC) that sor2_area_setup
  * (sor2_flow_area.c) calls. Each keeps $00910C's registers with a MOVEM
  * around its work and ends in the tail $00A482 (sor2_area_start_tail)
@@ -13,6 +13,7 @@ SOR2_COLD_CODE
 
 enum {
     HSCROLL_TABLE = 0xFFFFE7B0u, /* 256 longs: the line scroll table */
+    PLANE_BUFFER = 0xFFFF9800u,  /* 512 longs that $00A34C fills with D2 */
 };
 
 /*
