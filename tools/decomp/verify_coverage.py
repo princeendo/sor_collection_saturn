@@ -69,7 +69,8 @@ exits 1 on any miss.
     ./invenv.sh python -m tools.decomp.verify_coverage static MANIFEST [--src DIR]
         [--targets FILE] [--triage TSV] [--sound-base HEX] [--defer-sound]
         [--sites TSV] [--tags-allow TSV]
-    ./invenv.sh python -m tools.decomp.verify_coverage dynamic MANIFEST COVER... [--json OUT]
+    ./invenv.sh python -m tools.decomp.verify_coverage dynamic MANIFEST COVER... \
+        [--json OUT]
 """
 
 from __future__ import annotations
@@ -88,7 +89,8 @@ from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, owners, read
 
 REPO = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"@(routine|inside|stub)\s+\$?([0-9A-Fa-f]{1,6})\b")
-# Never-run triage classes recorded instead of lifted (research/m2.2c-never-ran-triage.md).
+# Never-run triage classes recorded instead of lifted
+# (research/m2.2c-never-ran-triage.md).
 RECORDED = {"a": "not code", "b": "unreachable", "c": "Japan only"}
 BUCKETS = ("lifted", "stub", "sound", "inner", *RECORDED.values(), "open")
 # Per-game defaults: the sound driver's first address and the never-run triage.
@@ -102,16 +104,23 @@ TAGS_ALLOW = {"sor2": REPO / "research" / "m2.2c-tags-outside-manifest.tsv"}
 # no case) fails the check.
 SITE_CLASSES = ("has-case", "unreachable", "japan-only", "oob-guard", "deferred-sound")
 SITE_COLUMNS = (
-    "file", "function", "call", "target", "how_reached", "class", "evidence"
+    "file",
+    "function",
+    "call",
+    "target",
+    "how_reached",
+    "class",
+    "evidence",
 )
 LIFTED_KINDS = ("routine", "inside")
 
 
-def load(path: Path) -> dict:
-    return json.loads(path.read_text())
+def load(path: Path) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(path.read_text())
+    return data
 
 
-def instruction_starts(manifest: dict) -> dict[int, str]:
+def instruction_starts(manifest: dict[str, Any]) -> dict[int, str]:
     """Every instruction start -> the start of the first routine holding it."""
     starts: dict[int, str] = {}
     for r in manifest["routines"]:
@@ -396,8 +405,13 @@ def check_dispatch(
     return bad
 
 
-def classify(manifest: dict[str, Any], tags: Mapping[int, Sequence[tuple[str, str]]], inner: set[int],
-             triage: Mapping[int, str], sound_base: int | None) -> dict[int, str]:
+def classify(
+    manifest: dict[str, Any],
+    tags: Mapping[int, Sequence[tuple[str, str]]],
+    inner: set[int],
+    triage: Mapping[int, str],
+    sound_base: int | None,
+) -> dict[int, str]:
     """Each manifest entry -> its bucket (``BUCKETS``): the first that holds it.
 
     An inner entry counts only when another entry whose code holds it is
@@ -420,8 +434,11 @@ def classify(manifest: dict[str, Any], tags: Mapping[int, Sequence[tuple[str, st
         elif sound_base is not None and e >= sound_base:
             out[e] = "sound"
     credited = set(out)
-    candidates = {e for e in entries if e not in out and e in inner
-                  and triage.get(e) not in ("e", "f")}
+    candidates = {
+        e
+        for e in entries
+        if e not in out and e in inner and triage.get(e) not in ("e", "f")
+    }
     grew = True
     while grew:
         grew = False
@@ -446,23 +463,39 @@ def static(args: argparse.Namespace) -> int:
     counts = Counter(buckets.values())
     total = len(buckets)
     pct = 100.0 * (total - counts["open"] - counts["sound"]) / total if total else 0.0
-    print(f"{m['game']}: {total} entries; " + ", ".join(f"{b} {counts[b]}" for b in BUCKETS)
-          + f" ({pct:.1f}% accounted for; {len(args.targets)} targets files, "
-          f"{len(triage)} triaged)")
+    print(
+        f"{m['game']}: {total} entries; "
+        + ", ".join(f"{b} {counts[b]}" for b in BUCKETS)
+        + f" ({pct:.1f}% accounted for; {len(args.targets)} targets files, "
+        f"{len(triage)} triaged)"
+    )
     stray = sorted(t for t in tags if t not in buckets)
     if stray:
-        print(f"tags naming no manifest entry ({len(stray)}): "
-              + ", ".join(f"${t:06X}" for t in stray[:20]) + (" ..." if len(stray) > 20 else ""))
-    dup = {t: fs for t, ts in tags.items() if len(fs := [f for k, f in ts if k == "routine"]) > 1}
+        print(
+            f"tags naming no manifest entry ({len(stray)}): "
+            + ", ".join(f"${t:06X}" for t in stray[:20])
+            + (" ..." if len(stray) > 20 else "")
+        )
+    dup = {
+        t: fs
+        for t, ts in tags.items()
+        if len(fs := [f for k, f in ts if k == "routine"]) > 1
+    }
     for t, fs in sorted(dup.items()):
         print(f"@routine ${t:06X} in more than one place: {', '.join(fs)}")
     opens = sorted(e for e, b in buckets.items() if b == "open")
     if opens:
-        print(f"open ({len(opens)}): " + " ".join(
-            f"${e:06X}" + (f"({triage[e]})" if e in triage else "") for e in opens))
+        print(
+            f"open ({len(opens)}): "
+            + " ".join(
+                f"${e:06X}" + (f"({triage[e]})" if e in triage else "") for e in opens
+            )
+        )
     if counts["sound"]:
-        print(f"sound ({counts['sound']}): deferred to M2.3-audio"
-              + ("" if args.defer_sound else " (fails without --defer-sound)"))
+        print(
+            f"sound ({counts['sound']}): deferred to M2.3-audio"
+            + ("" if args.defer_sound else " (fails without --defer-sound)")
+        )
     bad = bool(opens) or bool(dup) or (counts["sound"] > 0 and not args.defer_sound)
     owned: list[str] = []  # V12 gameplay ownership: fails whatever --allow-unported
     if args.tags_allow is not None:
@@ -470,13 +503,20 @@ def static(args: argparse.Namespace) -> int:
     if args.sites is not None:
         ledger = read_tsv(args.sites)
         sites = outside_slice_sites(args.src, m["game"])
-        files = {f.name: blank_c(f.read_text(errors="replace"))
-                 for d in args.src if d.exists() for f in sorted(d.rglob("*.c"))}
+        files = {
+            f.name: blank_c(f.read_text(errors="replace"))
+            for d in args.src
+            if d.exists()
+            for f in sorted(d.rglob("*.c"))
+        }
         owned += check_sites(sites, ledger, tags, files)
         owned += check_dispatch(m["routines"], pairs, tags, ledger)
         n = Counter(r.get("class", "") for r in ledger)
-        print(f"outside_slice: {len(sites)} calls, {len(ledger)} ledger rows ("
-              + ", ".join(f"{c} {k}" for c, k in sorted(n.items())) + ")")
+        print(
+            f"outside_slice: {len(sites)} calls, {len(ledger)} ledger rows ("
+            + ", ".join(f"{c} {k}" for c, k in sorted(n.items()))
+            + ")"
+        )
     for reason in owned:
         print(f"FAIL {reason}")
     if owned:
@@ -489,7 +529,9 @@ def dynamic(args: argparse.Namespace) -> int:
     starts = instruction_starts(m)
     pcs = read_cover(args.cover)
     missing = sorted(pc for pc in pcs if pc not in starts)
-    ran = {r["start"] for r in m["routines"] if int(r["start"], 16) in pcs}  # its entry ran
+    ran = {
+        r["start"] for r in m["routines"] if int(r["start"], 16) in pcs
+    }  # its entry ran
     how = {r["start"]: r["how"] for r in m["routines"]}
     ran_how = Counter(how[s] for s in ran)
     static_only = Counter(how[s] for s in how if s not in ran)
@@ -500,44 +542,83 @@ def dynamic(args: argparse.Namespace) -> int:
             runs[-1][2] += 1
         else:
             runs.append([pc, pc, 1])
-    print(f"{len(pcs):,} executed instruction starts; {len(missing)} not in the manifest"
-          + (f" ({len(runs)} runs: " + ", ".join(f"${a:06X}-${b:06X}" for a, b, _ in runs[:10]) + ")"
-             if missing else ""))
-    print(f"{len(ran)} of {len(how)} routines ran ({dict(sorted(ran_how.items()))}); "
-          f"static only: {dict(sorted(static_only.items()))}")
+    print(
+        f"{len(pcs):,} executed instruction starts; {len(missing)} not in the manifest"
+        + (
+            f" ({len(runs)} runs: "
+            + ", ".join(f"${a:06X}-${b:06X}" for a, b, _ in runs[:10])
+            + ")"
+            if missing
+            else ""
+        )
+    )
+    print(
+        f"{len(ran)} of {len(how)} routines ran ({dict(sorted(ran_how.items()))}); "
+        f"static only: {dict(sorted(static_only.items()))}"
+    )
     if args.json is not None:
-        args.json.write_text(json.dumps({
-            "executed": len(pcs),
-            "missing": len(missing),
-            "missing_runs": [[f"{a:06X}", f"{b:06X}", n] for a, b, n in runs],
-            "routines": len(how),
-            "routines_ran": len(ran),
-            "ran_by_how": dict(sorted(ran_how.items())),
-            "static_only_by_how": dict(sorted(static_only.items())),
-            "ran": sorted(ran),
-        }, indent=1) + "\n")
+        args.json.write_text(
+            json.dumps(
+                {
+                    "executed": len(pcs),
+                    "missing": len(missing),
+                    "missing_runs": [[f"{a:06X}", f"{b:06X}", n] for a, b, n in runs],
+                    "routines": len(how),
+                    "routines_ran": len(ran),
+                    "ran_by_how": dict(sorted(ran_how.items())),
+                    "static_only_by_how": dict(sorted(static_only.items())),
+                    "ran": sorted(ran),
+                },
+                indent=1,
+            )
+            + "\n"
+        )
     return 0 if not missing else 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     st = sub.add_parser("static")
     st.add_argument("manifest", type=Path)
     st.add_argument("--src", type=Path, action="append", default=None)
     st.add_argument("--allow-unported", action="store_true")
-    st.add_argument("--targets", type=Path, action="append", default=None,
-                    help="a route's indirect jump targets (default: *.targets next to the manifest)")
-    st.add_argument("--triage", type=Path, help="never-run triage TSV (default per game)")
-    st.add_argument("--sound-base", type=lambda v: int(v.lstrip("$"), 16), default=None,
-                    help="first sound driver address, hex (default per game)")
-    st.add_argument("--defer-sound", action="store_true",
-                    help="sound driver entries do not fail the check (M2.3-audio owns them)")
-    st.add_argument("--sites", type=Path, default=None,
-                    help="outside_slice sites ledger TSV (default per game)")
-    st.add_argument("--tags-allow", type=Path, default=None,
-                    help="allowlist TSV of tags naming no manifest entry "
-                    "(default per game)")
+    st.add_argument(
+        "--targets",
+        type=Path,
+        action="append",
+        default=None,
+        help="a route's indirect jump targets "
+        "(default: *.targets next to the manifest)",
+    )
+    st.add_argument(
+        "--triage", type=Path, help="never-run triage TSV (default per game)"
+    )
+    st.add_argument(
+        "--sound-base",
+        type=lambda v: int(v.lstrip("$"), 16),
+        default=None,
+        help="first sound driver address, hex (default per game)",
+    )
+    st.add_argument(
+        "--defer-sound",
+        action="store_true",
+        help="sound driver entries do not fail the check (M2.3-audio owns them)",
+    )
+    st.add_argument(
+        "--sites",
+        type=Path,
+        default=None,
+        help="outside_slice sites ledger TSV (default per game)",
+    )
+    st.add_argument(
+        "--tags-allow",
+        type=Path,
+        default=None,
+        help="allowlist TSV of tags naming no manifest entry (default per game)",
+    )
     dy = sub.add_parser("dynamic")
     dy.add_argument("manifest", type=Path)
     dy.add_argument("cover", type=Path, nargs="+")

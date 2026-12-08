@@ -1,5 +1,42 @@
 # Research Log
 
+## 2026-12-08 — M2.2c-branches, -lift and -coverage closed
+
+Closure checks on `main`:
+
+- `V6` (`tests/parity/sor2_native_run.sh`) passes, with 0 ticks differing:
+  - the route: 15,491 ticks, with 10 lost ticks, all equal to the
+    reference's lag ticks;
+  - the join: 3,151 ticks;
+  - nohold: 45,300 ticks.
+  The five failure cases are rejected: idle, mutant `$010F0C`, norule,
+  over and under.
+- `V8` gate route image (`SOR2_SLICE=1`, `2p-ab-brawl` 16,000 ticks, life
+  held): SoR2 `__end` is `0x060EB6B0`, 51,536 B under `0x060F8000`. After
+  wave 2 it was `0x060E0650`. The BIN is 293,072 B. `SOR2.map` and `.sym`
+  have no `m68k_`, `md_` or `aot_` symbols.
+- `V12`: `verify_coverage static` now fails closed on duplicate tags,
+  stray tags without a recorded reason, `sor2_outside_slice` calls missing
+  from the sites ledger, stale or to-lift ledger rows, and route-seen jump
+  targets of a lifted dispatcher with no case. The ledger
+  `research/m2.2c-outside-slice-sites.tsv` covers the 43 calls with 1,308
+  rows: 1,232 has-case, 37 unreachable, 33 out-of-bounds guards, 6 Japan
+  only. 12 tags name no manifest entry, each with a reason in
+  `research/m2.2c-tags-outside-manifest.tsv`. With an unlisted call added
+  to a copy of the source, the check exits 1. Nine synthetic unit tests
+  were added; 512 pass.
+- The scope folder from wave 10 held only the 14 new routes' traces. I
+  rebuilt all 24 routes (`tools/decomp/sor2_m22c.sh`, 6.5 min). The
+  manifest is unchanged. `V4` reports `to_lift 0`: 2,180 game routines,
+  1,843 ran, 690 lifted, 1,153 inner, 337 never ran. The coverage and
+  `V12` checks pass on all 24 routes' targets.
+- `ruff` and `mypy` are clean on `verify_coverage.py` and `test_decomp.py`
+  after the files were reformatted, five type fixes and the long lines
+  wrapped.
+
+`M2.2c-host` still waits on `M2.2c-parity` (in progress) and `INV-004`
+(ready).
+
 ## 2026-12-08 — `$013244` lifted with a documented difference (D-122)
 
 Colin chose option C for `$013244`'s A3 contract. One worker lifted the

@@ -47,10 +47,17 @@ def words(*ws: int) -> bytes:
         (words(0x48E7, 0xFFFE), 4, KIND_PLAIN, None),  # MOVEM.L regs,-(A7)
         (words(0x4CDF, 0x7FFF), 4, KIND_PLAIN, None),  # MOVEM.L (A7)+,regs
         (words(0x0188, 0x0010), 4, KIND_PLAIN, None),  # MOVEP
-        (words(0x23FC, 0x7F00, 0x0003, 0x00C0, 0x0004), 10, KIND_PLAIN, None),  # MOVE.L #,abs.L
+        (
+            words(0x23FC, 0x7F00, 0x0003, 0x00C0, 0x0004),
+            10,
+            KIND_PLAIN,
+            None,
+        ),  # MOVE.L #,abs.L
     ],
 )
-def test_decode_length_and_flow(code: bytes, length: int, kind: str, target: int | None) -> None:
+def test_decode_length_and_flow(
+    code: bytes, length: int, kind: str, target: int | None
+) -> None:
     rom = bytes(0x100) + code + bytes(16)
     insn = decode(rom, 0x100)
     assert insn is not None
@@ -74,9 +81,13 @@ def test_decode_rejects_illegal(code: bytes) -> None:
 
 
 def test_decode_reports_address_operands() -> None:
-    rom = bytes(0x100) + words(0x41FA, 0x0100) + words(0x2F3C, 0x0001, 0x2345) + bytes(16)
-    assert decode(rom, 0x100).addresses == (("pcrel", 0x202),)
-    assert decode(rom, 0x104).addresses == (("imm32", 0x12345),)
+    rom = (
+        bytes(0x100) + words(0x41FA, 0x0100) + words(0x2F3C, 0x0001, 0x2345) + bytes(16)
+    )
+    first, second = decode(rom, 0x100), decode(rom, 0x104)
+    assert first is not None and second is not None
+    assert first.addresses == (("pcrel", 0x202),)
+    assert second.addresses == (("imm32", 0x12345),)
 
 
 # --------------------------------------------------------------- call graph
@@ -88,12 +99,17 @@ def synthetic_rom() -> bytes:
     rom = bytearray(0x1000)
     rom[0:4] = struct.pack(">I", 0x00FFFE00)
     rom[4:8] = struct.pack(">I", 0x200)
-    # reset: bsr $300; lea $600(pc),a0; move.w (a7),d0 (index unknown); movea.l (a0,d0.w),a1; jsr (a1); bra.s reset
-    rom[0x200:0x200 + 18] = words(0x6100, 0x00FE, 0x41FA, 0x03FA, 0x3017, 0x2270, 0x0000, 0x4E91, 0x60EE)
+    # reset: bsr $300; lea $600(pc),a0; move.w (a7),d0 (index unknown);
+    # movea.l (a0,d0.w),a1; jsr (a1); bra.s reset
+    rom[0x200 : 0x200 + 18] = words(
+        0x6100, 0x00FE, 0x41FA, 0x03FA, 0x3017, 0x2270, 0x0000, 0x4E91, 0x60EE
+    )
     # $300: move.w (a7),d0; lea $30A(pc,d0.w),a0; adda.w (a0),a0; jmp (a0)
     rom[0x300:0x308] = words(0x3017, 0x41FB, 0x0006, 0xD0D0)
     rom[0x308:0x30A] = words(0x4ED0)
-    rom[0x30A:0x30E] = words(0x0036, 0x0044)  # table at $30A: $30A+$36=$340, $30C+$44=$350
+    rom[0x30A:0x30E] = words(
+        0x0036, 0x0044
+    )  # table at $30A: $30A+$36=$340, $30C+$44=$350
     rom[0x340:0x342] = words(0x4E75)
     rom[0x350:0x354] = words(0x4E71, 0x4E75)
     rom[0x600:0x608] = struct.pack(">II", 0x400, 0x420)  # pointer table named by LEA
@@ -102,7 +118,9 @@ def synthetic_rom() -> bytes:
     rom[0x420:0x424] = words(0x4E71, 0x4E75)
     rom[0x4FE:0x500] = words(0x4E75)  # an RTS ends the routine before $500
     rom[0x500:0x504] = words(0x4E71, 0x4E75)
-    rom[0x800:0x80C] = struct.pack(">IHHI", 0x420, 0x1234, 0x5678, 0x500)  # a data record
+    rom[0x800:0x80C] = struct.pack(
+        ">IHHI", 0x420, 0x1234, 0x5678, 0x500
+    )  # a data record
     return bytes(rom)
 
 
@@ -132,15 +150,26 @@ def jump_table_rom() -> bytes:
       -> $3E0, $3F0 (each after an RTS).
 
     Unused bytes are $FF (line F: not code), so no sweep finds more."""
-    rom = bytearray(b"\xFF" * 0x1000)
+    rom = bytearray(b"\xff" * 0x1000)
     rom[0:4] = struct.pack(">I", 0x00FFFE00)
     rom[4:8] = struct.pack(">I", 0x200)
     # bsr $300; bsr $380; bsr $3C0; bra.s reset
     rom[0x200:0x20E] = words(0x6100, 0x00FE, 0x6100, 0x017A, 0x6100, 0x01B6, 0x60F2)
     # $300: lea $400(pc),a0; move.w (a7),d0; lea 0(a0,d0.w),a0; adda.w (a0),a0;
     #       move.w (a7),d0; lea 0(a0,d0.w),a0; adda.w (a0),a0; jmp (a0)
-    rom[0x300:0x316] = words(0x41FA, 0x00FE, 0x3017, 0x41F0, 0x0000, 0xD0D0,
-                             0x3017, 0x41F0, 0x0000, 0xD0D0, 0x4ED0)
+    rom[0x300:0x316] = words(
+        0x41FA,
+        0x00FE,
+        0x3017,
+        0x41F0,
+        0x0000,
+        0xD0D0,
+        0x3017,
+        0x41F0,
+        0x0000,
+        0xD0D0,
+        0x4ED0,
+    )
     rom[0x400:0x404] = words(0x0010, 0x001E)  # $400 -> $410, $402 -> $420
     rom[0x410:0x414] = words(0x00F0, 0x010E)  # $410 -> $500, $412 -> $520
     rom[0x420:0x422] = words(0x0120)  # $420 -> $540
@@ -165,8 +194,13 @@ def test_callgraph_roots_jump_table_handlers() -> None:
     found = {r: g.routines[r].how for r in g.routines}
     # A table picked from a table, and a longword table: each target is a
     # routine of its own, its caller the JMP.
-    for handler, site in ((0x500, 0x314), (0x520, 0x314), (0x540, 0x314),
-                          (0x3E0, 0x3C6), (0x3F0, 0x3C6)):
+    for handler, site in (
+        (0x500, 0x314),
+        (0x520, 0x314),
+        (0x540, 0x314),
+        (0x3E0, 0x3C6),
+        (0x3F0, 0x3C6),
+    ):
         assert found.get(handler) == "jump-table", hex(handler)
         assert g.routines[handler].callers == {site}
     # The jumping routines end at their JMP.
@@ -179,7 +213,9 @@ def test_callgraph_roots_jump_table_handlers() -> None:
     # The manifest names the new roots and the tables.
     m = g.manifest()
     rows = {r["start"]: r for r in m["routines"]}
-    assert rows["000500"]["how"] == "jump-table" and rows["000500"]["callers"] == ["000314"]
+    assert rows["000500"]["how"] == "jump-table" and rows["000500"]["callers"] == [
+        "000314"
+    ]
     assert m["by_how"]["jump-table"] == 5
     tables = {t["base"]: t for t in m["tables"]}
     assert tables["000314"]["kind"] == "tracked"
@@ -187,7 +223,9 @@ def test_callgraph_roots_jump_table_handlers() -> None:
     assert tables["0003C8"]["kind"] == "ptr32"
 
 
-def test_verify_coverage_counts_jump_table_handlers(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_verify_coverage_counts_jump_table_handlers(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A tag on a jump-table handler names a manifest entry; an untagged
     handler is open even when its dispatcher is lifted."""
     g = callgraph.Graph(jump_table_rom(), "test")
@@ -198,7 +236,14 @@ def test_verify_coverage_counts_jump_table_handlers(tmp_path: Path, capsys: pyte
     src.mkdir()
     lifted = [0x200, 0x300, 0x380, 0x3C0, 0x500, 0x520, 0x3E0, 0x3F0]
     (src / "a.c").write_text("".join(f"/* @routine ${a:06X} */\n" for a in lifted))
-    base = ["static", str(manifest), "--src", str(src), "--targets", str(tmp_path / "none.targets")]
+    base = [
+        "static",
+        str(manifest),
+        "--src",
+        str(src),
+        "--targets",
+        str(tmp_path / "none.targets"),
+    ]
     (tmp_path / "none.targets").write_text("")
     assert verify_coverage.main(base) == 1
     out = capsys.readouterr().out
@@ -235,24 +280,38 @@ def coverage_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     $106 class e; $108 is the target of an indirect jump from $200 (a
     dispatched handler, never inner); $500 is @inside, $600 @stub;
     $040000 is in the sound driver."""
+
     def r(start: str, how: str, lens: str) -> dict[str, object]:
         return {"start": start, "how": how, "ranges": [[start, start, lens]]}
-    routines = [r("000100", "call", "11111"), r("000104", "pointer", "111"),
-                r("000106", "pointer", "11"), r("000108", "pointer", "1"),
-                r("000200", "call", "11"), r("000202", "pointer", "1"),
-                r("000300", "record-pointer", "1"), r("000310", "pointer", "1"),
-                r("000320", "call", "1"), r("000500", "call", "1"), r("000600", "call", "1"),
-                r("040000", "call", "1")]
+
+    routines = [
+        r("000100", "call", "11111"),
+        r("000104", "pointer", "111"),
+        r("000106", "pointer", "11"),
+        r("000108", "pointer", "1"),
+        r("000200", "call", "11"),
+        r("000202", "pointer", "1"),
+        r("000300", "record-pointer", "1"),
+        r("000310", "pointer", "1"),
+        r("000320", "call", "1"),
+        r("000500", "call", "1"),
+        r("000600", "call", "1"),
+        r("040000", "call", "1"),
+    ]
     manifest = tmp_path / "scope" / "m.json"
     manifest.parent.mkdir()
     manifest.write_text(json.dumps({"game": "test", "routines": routines}))
     (manifest.parent / "route.targets").write_text("000108 000200 3\n")
     triage = tmp_path / "triage.tsv"
-    triage.write_text("entry\tclass\treason\n$000300\ta\tdata\n$000310\tb\tdead\n"
-                      "$000320\tc\tJapan\n$000106\te\tstate $28\n")
+    triage.write_text(
+        "entry\tclass\treason\n$000300\ta\tdata\n$000310\tb\tdead\n"
+        "$000320\tc\tJapan\n$000106\te\tstate $28\n"
+    )
     src = tmp_path / "src"
     src.mkdir()
-    (src / "a.c").write_text("/* @routine $000100 */\n/* @inside $000500 */\n/* @stub $000600 vblank */\n")
+    (src / "a.c").write_text(
+        "/* @routine $000100 */\n/* @inside $000500 */\n/* @stub $000600 vblank */\n"
+    )
     return manifest, triage, src, manifest.parent / "route.targets"
 
 
@@ -261,30 +320,61 @@ def test_verify_coverage_buckets_every_entry(tmp_path: Path) -> None:
     m = json.loads(manifest.read_text())
     tags = verify_coverage.scan_tags([src])
     pairs = sor2_m22b.read_targets(targets)
-    inner = sor2_m22b.inner_entries(m["routines"], sor2_m22b.dispatch_targets(m["routines"], pairs))
-    got = verify_coverage.classify(m, tags, inner, verify_coverage.read_triage(triage), 0x040000)
-    assert got == {0x100: "lifted", 0x104: "inner", 0x106: "open", 0x108: "open",
-                   0x200: "open", 0x202: "open", 0x300: "not code", 0x310: "unreachable",
-                   0x320: "Japan only", 0x500: "lifted", 0x600: "stub", 0x40000: "sound"}
+    inner = sor2_m22b.inner_entries(
+        m["routines"], sor2_m22b.dispatch_targets(m["routines"], pairs)
+    )
+    got = verify_coverage.classify(
+        m, tags, inner, verify_coverage.read_triage(triage), 0x040000
+    )
+    assert got == {
+        0x100: "lifted",
+        0x104: "inner",
+        0x106: "open",
+        0x108: "open",
+        0x200: "open",
+        0x202: "open",
+        0x300: "not code",
+        0x310: "unreachable",
+        0x320: "Japan only",
+        0x500: "lifted",
+        0x600: "stub",
+        0x40000: "sound",
+    }
     # Lifting $200 makes $202 inner (its holder now counts); $106 (class e)
     # and $108 (dispatched) stay open until lifted themselves.
     tags[0x200] = [("routine", "b.c")]
-    got = verify_coverage.classify(m, tags, inner, verify_coverage.read_triage(triage), 0x040000)
+    got = verify_coverage.classify(
+        m, tags, inner, verify_coverage.read_triage(triage), 0x040000
+    )
     assert got[0x202] == "inner" and got[0x106] == "open" and got[0x108] == "open"
 
 
-def test_verify_coverage_static_gate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_verify_coverage_static_gate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     manifest, triage, src, _ = coverage_fixture(tmp_path)
-    base = ["static", str(manifest), "--src", str(src), "--triage", str(triage),
-            "--sound-base", "040000"]
+    base = [
+        "static",
+        str(manifest),
+        "--src",
+        str(src),
+        "--triage",
+        str(triage),
+        "--sound-base",
+        "040000",
+    ]
     assert verify_coverage.main([*base, "--defer-sound"]) == 1
     out = capsys.readouterr().out
     assert "open (4): $000106(e) $000108 $000200 $000202" in out
-    assert "12 entries; lifted 2, stub 1, sound 1, inner 1, not code 1, unreachable 1, " \
-           "Japan only 1, open 4" in out
+    assert (
+        "12 entries; lifted 2, stub 1, sound 1, inner 1, not code 1, unreachable 1, "
+        "Japan only 1, open 4" in out
+    )
     assert verify_coverage.main([*base, "--defer-sound", "--allow-unported"]) == 0
-    (src / "b.c").write_text("/* @routine $000106 */ /* @routine $000108 */ /* @routine $000200 */\n"
-                             "/* @routine $000999 */\n")
+    (src / "b.c").write_text(
+        "/* @routine $000106 */ /* @routine $000108 */ /* @routine $000200 */\n"
+        "/* @routine $000999 */\n"
+    )
     assert verify_coverage.main(base) == 1  # the sound entry, not deferred
     assert "fails without --defer-sound" in capsys.readouterr().out
     assert verify_coverage.main([*base, "--defer-sound"]) == 0
@@ -334,8 +424,12 @@ def ownership_fixture(tmp_path: Path) -> list[str]:
     scope = tmp_path / "scope"
     scope.mkdir()
     manifest = scope / "m.json"
-    routines = [r("000100", "11111"), r("000200", "1"), r("000220", "1"),
-                r("000240", "1")]
+    routines = [
+        r("000100", "11111"),
+        r("000200", "1"),
+        r("000220", "1"),
+        r("000240", "1"),
+    ]
     manifest.write_text(json.dumps({"game": "test", "routines": routines}))
     (scope / "route.targets").write_text("000200 000108 5\n000220 000108 6\n")
     src = tmp_path / "src"
@@ -343,13 +437,22 @@ def ownership_fixture(tmp_path: Path) -> list[str]:
     (src / "disp.c").write_text(OWN_DISPATCH)
     (src / "handlers.c").write_text(
         OWN_HANDLERS + "/* @routine $000240 */\nvoid c(void) {}\n"
-        "/* @inside $000999 a branch target */\n")
+        "/* @inside $000999 a branch target */\n"
+    )
     (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW)
     (tmp_path / "allow.tsv").write_text(
-        "address\treason\n$000999\ta branch target inside $000240\n")
-    return ["static", str(manifest), "--src", str(src),
-            "--sites", str(tmp_path / "sites.tsv"),
-            "--tags-allow", str(tmp_path / "allow.tsv")]
+        "address\treason\n$000999\ta branch target inside $000240\n"
+    )
+    return [
+        "static",
+        str(manifest),
+        "--src",
+        str(src),
+        "--sites",
+        str(tmp_path / "sites.tsv"),
+        "--tags-allow",
+        str(tmp_path / "allow.tsv"),
+    ]
 
 
 def test_ownership_passes(tmp_path: Path, capsys: CapOut) -> None:
@@ -379,12 +482,15 @@ def test_ownership_rejects_stray_tag(tmp_path: Path, capsys: CapOut) -> None:
     base = ownership_fixture(tmp_path)
     (tmp_path / "src" / "stray.c").write_text("/* @routine $000777 */\n")
     assert verify_coverage.main(base) == 1
-    assert ("FAIL stray tag $000777: names no manifest entry and is not in allow.tsv"
-            in capsys.readouterr().out)
+    assert (
+        "FAIL stray tag $000777: names no manifest entry and is not in allow.tsv"
+        in capsys.readouterr().out
+    )
     # Listed with no reason still fails; a row for a tag that is gone fails
     # too, and --allow-unported does not hide either.
     (tmp_path / "allow.tsv").write_text(
-        "address\treason\n$000999\tbranch\n$000777\t\n$000555\told\n")
+        "address\treason\n$000999\tbranch\n$000777\t\n$000555\told\n"
+    )
     assert verify_coverage.main([*base, "--allow-unported"]) == 1
     out = capsys.readouterr().out
     assert "FAIL stray tag $000777: no reason in allow.tsv" in out
@@ -394,34 +500,44 @@ def test_ownership_rejects_stray_tag(tmp_path: Path, capsys: CapOut) -> None:
 def test_ownership_rejects_unledgered_call(tmp_path: Path, capsys: CapOut) -> None:
     base = ownership_fixture(tmp_path)
     (tmp_path / "src" / "more.c").write_text(
-        "void d(void) {\n    if (x) test_outside_slice(0x000300u);\n}\n")
+        "void d(void) {\n    if (x) test_outside_slice(0x000300u);\n}\n"
+    )
     assert verify_coverage.main(base) == 1
-    assert ("FAIL outside_slice call with no ledger row: more.c:2 in d(0x000300u)"
-            in capsys.readouterr().out)
+    assert (
+        "FAIL outside_slice call with no ledger row: more.c:2 in d(0x000300u)"
+        in capsys.readouterr().out
+    )
     # A ledger row whose call is gone also fails.
     (tmp_path / "src" / "more.c").unlink()
     gone = own_row("-", "unreachable", "was here", call="h#2")
     (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + gone)
     assert verify_coverage.main(base) == 1
-    assert ("ledger row for a call that no longer exists: disp.c in run(h#2)"
-            in capsys.readouterr().out)
+    assert (
+        "ledger row for a call that no longer exists: disp.c in run(h#2)"
+        in capsys.readouterr().out
+    )
     # A row for a dispatcher with no call ("-") needs only its function.
     for fn, code in (("run", 0), ("gone", 1)):
         row = own_row("$000220", "has-case", "case 1", call="-").replace("run", fn)
         (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
         assert verify_coverage.main(base) == code, fn
-    assert ("ledger row for a function that no longer exists: disp.c gone"
-            in capsys.readouterr().out)
+    assert (
+        "ledger row for a function that no longer exists: disp.c gone"
+        in capsys.readouterr().out
+    )
 
 
-def test_ownership_rejects_table_target_without_case(tmp_path: Path,
-                                                     capsys: CapOut) -> None:
+def test_ownership_rejects_table_target_without_case(
+    tmp_path: Path, capsys: CapOut
+) -> None:
     base = ownership_fixture(tmp_path)
     targets = tmp_path / "scope" / "route.targets"
     targets.write_text("000200 000108 5\n000240 000108 9\n")
     assert verify_coverage.main(base) == 1
-    assert ("FAIL jump $000108 target $000240: no case in disp.c "
-            "and no has-case ledger row" in capsys.readouterr().out)
+    assert (
+        "FAIL jump $000108 target $000240: no case in disp.c "
+        "and no has-case ledger row" in capsys.readouterr().out
+    )
     # An index switch: a has-case ledger row in the dispatcher's file answers it.
     row = own_row("$000240", "has-case", "case 2 in run")
     (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
@@ -431,14 +547,20 @@ def test_ownership_rejects_table_target_without_case(tmp_path: Path,
 def test_ownership_rejects_bad_and_stale_rows(tmp_path: Path, capsys: CapOut) -> None:
     base = ownership_fixture(tmp_path)
     cases = [
-        (own_row("$000300", "to-lift", "no case yet"),
-         "FAIL to-lift (reachable, no case): disp.c run(h) target $000300"),
+        (
+            own_row("$000300", "to-lift", "no case yet"),
+            "FAIL to-lift (reachable, no case): disp.c run(h) target $000300",
+        ),
         (own_row("$000300", "maybe", "unsure"), "FAIL ledger class 'maybe' not one of"),
         (own_row("$000300", "unreachable", ""), "FAIL ledger row with no evidence"),
-        (own_row("$000220", "unreachable", "no writer"),
-         "FAIL stale ledger row: target $000220 has a case in disp.c"),
-        (own_row("$000240", "unreachable", "no writer"),
-         "FAIL stale ledger row: target $000240 is lifted (handlers.c)"),
+        (
+            own_row("$000220", "unreachable", "no writer"),
+            "FAIL stale ledger row: target $000220 has a case in disp.c",
+        ),
+        (
+            own_row("$000240", "unreachable", "no writer"),
+            "FAIL stale ledger row: target $000240 is lifted (handlers.c)",
+        ),
     ]
     for row, want in cases:
         (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
@@ -456,7 +578,8 @@ def test_ownership_off_without_ledger(tmp_path: Path, capsys: CapOut) -> None:
     check: stray tags and calls are listed, not failed."""
     base = ownership_fixture(tmp_path)[:4]
     (tmp_path / "src" / "more.c").write_text(
-        "void d(void) { test_outside_slice(1u); }\n/* @routine $000777 */\n")
+        "void d(void) { test_outside_slice(1u); }\n/* @routine $000777 */\n"
+    )
     assert verify_coverage.main(base) == 0
     out = capsys.readouterr().out
     assert "tags naming no manifest entry (2): $000777, $000999" in out
@@ -472,11 +595,14 @@ def test_outside_slice_sites_keyed_by_function_and_argument(tmp_path: Path) -> N
         '    const char *s = "test_outside_slice(8u)";\n'
         "    if (i) { test_outside_slice(0x10u + 4u *\n        i); }\n"
         "    else test_outside_slice(0x10u + 4u * i);\n}\n"
-        "int g(void) { test_outside_slice(sor2_be16(x)); return 0; }\n")
+        "int g(void) { test_outside_slice(sor2_be16(x)); return 0; }\n"
+    )
     sites = verify_coverage.outside_slice_sites([tmp_path], "test")
     assert [(s.function, s.call, s.line) for s in sites] == [
-        ("f", "0x10u + 4u * i", 7), ("f", "0x10u + 4u * i#2", 9),
-        ("g", "sor2_be16(x)", 11)]
+        ("f", "0x10u + 4u * i", 7),
+        ("f", "0x10u + 4u * i#2", 9),
+        ("g", "sor2_be16(x)", 11),
+    ]
 
 
 def test_batches_by_first_context(tmp_path: Path) -> None:
@@ -502,7 +628,11 @@ def test_batches_by_first_context(tmp_path: Path) -> None:
 def test_parity_helpers(tmp_path: Path) -> None:
     script = tmp_path / "s.txt"
     script.write_text("# x\n10:R/S 5:-  # y\n3:B/L\n")
-    assert parity.strip_p2(script, tmp_path / "o.txt").read_text().split() == ["10:R", "5:-", "3:B"]
+    assert parity.strip_p2(script, tmp_path / "o.txt").read_text().split() == [
+        "10:R",
+        "5:-",
+        "3:B",
+    ]
     assert parity.first_difference(["a", "b", "c"], ["a", "b", "c"]) is None
     assert parity.first_difference(["a", "b", "c"], ["a", "x", "c"]) == 2
     assert parity.first_difference(["a", "b"], ["a", "b", "c"]) == 3
@@ -510,7 +640,11 @@ def test_parity_helpers(tmp_path: Path) -> None:
 
 def test_saturn_pad_script_reads_route_files() -> None:
     lines = pad_script.parse("300:- 12:S  # boot\n6:R/L\n")
-    assert [(x.ticks, x.p1, x.p2) for x in lines] == [(300, "", ""), (12, "S", ""), (6, "R", "L")]
+    assert [(x.ticks, x.p1, x.p2) for x in lines] == [
+        (300, "", ""),
+        (12, "S", ""),
+        (6, "R", "L"),
+    ]
     for path in (REPO / "tests" / "parity" / "scripts").glob("*.txt"):
         assert pad_script.total_ticks(pad_script.parse(path.read_text())) == 3150
 
@@ -534,8 +668,22 @@ def test_c_pad_script_parser(tmp_path: Path) -> None:
     if cc is None:
         pytest.skip("C compiler not available")
     exe = tmp_path / "test_pad_script"
-    subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-                    f"-I{REPO / 'tools' / 'host_ref' / 'mdrt'}", str(REPO / "tests" / "c" / "test_pad_script.c"),
-                    "-o", str(exe)], check=True)
-    run = subprocess.run([str(exe), str(tmp_path / "script.txt")], capture_output=True, text=True)
+    subprocess.run(
+        [
+            cc,
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            f"-I{REPO / 'tools' / 'host_ref' / 'mdrt'}",
+            str(REPO / "tests" / "c" / "test_pad_script.c"),
+            "-o",
+            str(exe),
+        ],
+        check=True,
+    )
+    run = subprocess.run(
+        [str(exe), str(tmp_path / "script.txt")], capture_output=True, text=True
+    )
     assert run.returncode == 0, run.stderr

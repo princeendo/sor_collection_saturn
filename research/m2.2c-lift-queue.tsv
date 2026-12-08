@@ -1,4 +1,1 @@
 rank	entry	route	first_tick	place	group	callees	callers	tails
-1	$008550	2p-ab-brawl	54116	stage 4	1	6	1	$008510
-2	$00841A	2p-ab-brawl	59632	stage 4	13	8	1	$008452 $00845C $008510
-3	$008626	2p-ab-brawl	22559	stage 2	13	6	1	$008510
