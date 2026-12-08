@@ -23,23 +23,21 @@
  * start pressed), player 1 out alone, player 1 in state $32, the timer's
  * frames byte at 1 and at 0, the timer stopped.
  *
- * Not checked here (the harness cannot replay them):
- *  - the set-up ($007BD8, $FFFC02 bit 7 clear): it makes more than the
- *    reference's 4,096 logged port accesses (it stops in $0017D0's
- *    writes) and waits for VBlank to clear $FFFC54 bit 0, which
- *    through-waits does not. Checked once out of the suite with a scratch
- *    runner (a 262,144-entry log, $FFFC54 bit 0 cleared at each wait, a
- *    200,000,000-instruction limit): 128 of 128 replays with $FFFC02 = $14
- *    pass, and the set-up mutants listed in the commit are rejected there;
- *  - the game over ($007AA4, both players out): its 300 frames pass the
- *    reference's 1,000,000-instruction limit (98 of 128 unsupported); the
- *    scratch runner passes 8 of 8;
- *  - the time over ($007986, the timer at 0): the players' state 6
- *    ($00BBA0) it sets is outside the slice.
+ * Three more sweeps take the paths that once stopped the reference
+ * (with @through-dma, which clears $FFFC54 bit 0 at each wait as VBlank
+ * does, and the 50,000,000-instruction limit of @through-waits):
+ *  - the set-up ($007BD8, $FFFC02 = $14, bit 7 clear), which waits in
+ *    $00F6D0 for VBlank to clear $FFFC54 bit 0;
+ *  - the game over ($007AA4, both players out), its 300 frames;
+ *  - the time over ($007986, the timer at 0), its 121 play frames with
+ *    the players knocked out ($00BBA0).
+ * These run on the first captures only (--max), as each replays hundreds
+ * of frames.
  *
  * @every 24
  * @device-reads
  * @through-waits
+ * @through-dma
  * @sweep FFFC22 0 0 --set8 FFFC3F FF
  * @sweep FFFC22 0 0 --set8 FFFC3F FF --set8 FFFC09 40 --set8 FFEF4D 03 --set8 FFEF4F 02
  * @sweep FFFC22 0 0 --set8 FFFC3F FF --set8 FFFC0B 40 --set8 FFF04D 01 --set8 FFF04F 0C
@@ -50,6 +48,9 @@
  * @sweep FFFC22 0 0 --set8 FFFC3D 01 --set8 FFFC3E 00
  * @sweep FFFC22 0 0 --set8 FFFC3D 00 --set8 FFFC3E 00
  * @sweep FFFC22 0 0 --set8 FFFC3E FF
+ * @sweep FFFC22 0 0 --set8 FFFC02 14 --max 24
+ * @sweep FFFC22 0 0 --set8 FFEFA4 80 --set8 FFF0A4 80 --max 12
+ * @sweep FFFC22 0 0 --set8 FFFC3C 00 --set8 FFFC3D 00 --set8 FFFC3E 00 --max 12
  * @mutant s/if ((flags \& MODE_SET_UP) == 0u) {/if ((flags \& MODE_SET_UP) != 0u) {/
  * @mutant s/MODE_SET_UP = 0x80u/MODE_SET_UP = 0x40u/
  * @mutant s/if (sor2_r8(CONTINUE) != 0u) {/if (sor2_r8(CONTINUE) == 0u) {/
@@ -73,6 +74,18 @@
  * @mutant s/sor2_w8(CONTINUE, 0u);/sor2_w8(CONTINUE, 1u);/
  * @mutant s/script_object(0x0780u, 0x00A0u, 0u,/script_object(0x0780u, 0x00A0u, 1u,/
  * @mutant s/0x0100u, 0x0050u, 0u); }/0x0100u, 0x0051u, 0u); }/
+ * @mutant s/player_start(P2, 0x01D0u);/player_start(P2, 0x01D8u);/
+ * @mutant s/sor2_w16(0xFFFFFC44u, 0u);/sor2_w16(0xFFFFFC44u, 2u);/
+ * @mutant s/sor2_w8(0xFFFFFC17u, 0xFFu);/sor2_w8(0xFFFFFC17u, 0xFEu);/
+ * @mutant s/sor2_w8(CONTINUE, 0xFFu);/sor2_w8(CONTINUE, 0xFEu);/
+ * @mutant s/sor2_sound_request(0x0119u);/sor2_sound_request(0x011Au);/
+ * @mutant s/sor2_wait_frames(0x012Bu);/sor2_wait_frames(0x012Au);/
+ * @mutant s/sor2_w16(SCREEN_MODE, MODE_GAME_OVER);//
+ * @mutant s/0x0780u, 0x00A0u, 4u/0x0780u, 0x00A0u, 5u/
+ * @mutant s/sor2_sound_request(0x0446u);/sor2_sound_request(0x0447u);/
+ * @mutant s/0x0780u, 0x00A0u, 2u/0x0780u, 0x00A0u, 3u/
+ * @mutant s/sor2_w16(P1 + OBJ_LIFE, 0u);/sor2_w16(P1 + OBJ_LIFE, 1u);/
+ * @mutant s/i <= 0x78u/i <= 0x77u/
  */
 #include "sor2_parity_entry.h"
 
