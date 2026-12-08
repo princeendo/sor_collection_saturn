@@ -360,7 +360,7 @@ void sor2_enemy_pass_start(uint8_t d3) {
     sor2_w16(ENEMY_LIMIT, 0xFFFFu);
     sor2_section_scripts();
     sor2_w16(ENEMY_LIMIT, 0x32u);
-    const sor2_left_t left = {d3, 0u, 0u, 0u, 0u};
+    const sor2_left_t left = {d3, 0u, 0u, 0u, 0u, 0u};
     (void)enemy_pass(left);
 }
 

@@ -26,7 +26,7 @@ enum {
  * (sor2_wait_frames_left).
  */
 void sor2_wait_frames(uint16_t frames) {
-    const sor2_left_t in = {0u, 0u, 0u, 0u, 0u};
+    const sor2_left_t in = {0u, 0u, 0u, 0u, 0u, 0u};
     (void)sor2_wait_frames_left(frames, in);
 }
 

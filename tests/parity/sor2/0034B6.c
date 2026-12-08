@@ -15,6 +15,7 @@
  * @mutant s/sor2_w16(at + 2u, q);/sor2_w16(at + 2u, h);/
  * @mutant s/const uint16_t hq = (uint16_t)(h + q);/const uint16_t hq = (uint16_t)(h + h);/
  * @mutant s/return sor2_scroll_draw_tail(in);/return in;/
+ * @mutant s/    in.d2 = (in.d2 \& 0xFFFF0000u) | h;/    in.d2 = (in.d2 \& 0xFFFF0000u) | (uint16_t)(h + 1u);/
  */
 #include "sor2_parity_entry.h"
 

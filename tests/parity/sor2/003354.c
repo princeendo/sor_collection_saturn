@@ -27,6 +27,8 @@
  * @mutant s/(sor2_r8(PHASE + 1u) ^ 0x02u)/(sor2_r8(PHASE + 1u) ^ 0x03u)/
  * @mutant s/sor2_w16(PHASE, (uint16_t)(phase - 0x200u));/sor2_w16(PHASE, (uint16_t)(phase - 0x100u));/
  * @mutant s/sor2_w16(at, 0u);/sor2_w16(at, 1u);/
+ * @mutant s/    in.d2 = (in.d2 \& 0xFFFF0000u) | d2;/    (void)d2;/
+ * @mutant s/        in.d2 \&= 0xFFFF0000u;/        (void)0;/
  */
 #include "sor2_parity_entry.h"
 

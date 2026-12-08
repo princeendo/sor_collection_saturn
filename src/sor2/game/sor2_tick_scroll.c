@@ -66,9 +66,12 @@ static void write_cells(uint32_t src, uint32_t count, uint32_t stride) {
  * at the column and row), then, when the row is not 0, the address of the
  * column at row 0 and `row` cells of the lower block; then the increment
  * back to 2. It leaves D6.W = the command's low word (D6 = the column's
- * address before the row is added) and A6 just past the lower block's
- * last cell read (its cell at the column, + $40 a cell written); the
- * stage frame's area flow reads them (sor2_left_t, `in` for D3 and D7).
+ * address before the row is added), A6 just past the lower block's last
+ * cell read (its cell at the column, + $40 a cell written) and D2 = the
+ * row's offset (Y & $F8) << 4 in the high word (EXT.L, SWAP) with the
+ * lower block's DBRA count $FFFF in the low word, or 0 when the row is 0;
+ * the stage frame's area flow and the background handler $003616 read
+ * them (sor2_left_t, `in` for D3 and D7).
  */
 sor2_left_t sor2_draw_column(uint32_t maps, uint32_t cmd, sor2_left_t in) {
     const uint32_t map = maps + sx16(rom16(maps + sx16(sor2_r16(SECTION))));
@@ -91,6 +94,7 @@ sor2_left_t sor2_draw_column(uint32_t maps, uint32_t cmd, sor2_left_t in) {
         write_cells(lower + sx16(cell_x), row, BLOCK_ROW);
     }
     sor2_vdp_ctrl(0x8F02u);
+    in.d2 = row == 0u ? 0u : ((uint32_t)(y & 0xF8u) << 20) | 0xFFFFu;
     in.d6 = (uint16_t)at_column;
     in.a6 = lower + sx16(cell_x) + BLOCK_ROW * row;
     return in;
@@ -108,9 +112,11 @@ sor2_left_t sor2_draw_column(uint32_t maps, uint32_t cmd, sor2_left_t in) {
  * c + 12 cells of the second block when c is at most $14, else all 32 and,
  * back at the row's first half, c - 20 cells of the third. It leaves
  * D3.B = the third block's number * 4 (its low byte), D6.W and D7.W = the
- * command's low word (the addresses of the row's two halves) and A6 just
- * past the second block's last cell read; the stage frame's area flow
- * reads them (sor2_left_t).
+ * command's low word (the addresses of the row's two halves), A6 just
+ * past the second block's last cell read and D2 = the row's offset
+ * (Y & $F8) << 4 in the high word (EXT.L, SWAP) with the last DBRA count
+ * $FFFF in the low word; the stage frame's area flow reads them
+ * (sor2_left_t).
  */
 sor2_left_t sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd, sor2_left_t in) {
     const uint32_t map = maps + sx16(rom16(maps + sx16(sor2_r16(SECTION))));
@@ -132,6 +138,7 @@ sor2_left_t sor2_draw_row(uint32_t maps, uint16_t below, uint32_t cmd, sor2_left
     write_cells(first, 0x20u - c, 2u);
     sor2_vdp_ctrl32(cmd + other_half + row_at);
     in.d3 = (uint8_t)((blocks[2] & 0x3Fu) << 2);
+    in.d2 = ((uint32_t)(y & 0xF8u) << 20) | 0xFFFFu;
     in.d6 = (uint16_t)cmd;
     in.d7 = (uint16_t)cmd;
     if (c <= 0x14u) {
@@ -170,9 +177,13 @@ static bool holds_camera(uint32_t player, uint32_t field, uint16_t edge) {
  *    player in play is at least $80 beyond -X at +$20: X - 1; when that is
  *    not the last column drawn ($FC84), it becomes it, $FC46/$FC48 = X/Y
  *    and $003BE0 draws a column.
- * It returns the D3.B, D6.W, D7.W and A6 that its drawing leaves ($003CCA,
- * $003BE0; `in` when it draws nothing), which the stage frame's area flow
- * reads; its other callers ($005E1A and others) read none of them.
+ * It returns the D3.B, D6.W, D7.W, A6 and D2 that its drawing leaves
+ * ($003CCA, $003BE0; `in` when it draws nothing), which the stage frame's
+ * area flow reads; past the first test D2.W is $FC44 << 2 (the limits'
+ * row) until $003BE0 sets all of D2. The background ($003162, the
+ * handler $003616) reads D2.W. With both players out it returns at once
+ * and D2 is what came before (the item pass's handlers: SOR2_LOOSE_D2
+ * stays set); otherwise it clears SOR2_LOOSE_D2.
  */
 sor2_left_t sor2_scroll_camera(sor2_left_t in) {
     if ((int16_t)sor2_r16(PLAYER1 + OBJ_LIVES) < 0 && (int16_t)sor2_r16(PLAYER2 + OBJ_LIVES) < 0) return in;
@@ -194,6 +205,8 @@ sor2_left_t sor2_scroll_camera(sor2_left_t in) {
         }
     }
     limits = stage_list(LIMITS) + sx16((uint16_t)(sor2_r16(SECTION) << 2));
+    in.d2 = (in.d2 & 0xFFFF0000u) | (uint16_t)(sor2_r16(SECTION) << 2);
+    in.loose &= (uint8_t)~SOR2_LOOSE_D2;
     const uint16_t x = sor2_r16(CAMERA_X);
     if ((int16_t)x <= (int16_t)rom16(limits)) return in;
     const uint16_t edge = (uint16_t)(0u - x);

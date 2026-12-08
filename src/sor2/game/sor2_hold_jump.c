@@ -136,6 +136,6 @@ void sor2_hold_jump_state(uint32_t self, uint16_t buttons, uint8_t d3) {
     sor2_w32(held + OBJ_HEIGHT, sor2_r32(self + OBJ_HEIGHT));
     sor2_w32(held + OBJ_SPEED_X, sor2_r32(self + OBJ_SPEED_X));
     sor2_w32(held + OBJ_SPEED_Y, 0u);
-    const sor2_left_t in = {d3, 0u, 0u, 0u, 0u};
+    const sor2_left_t in = {d3, 0u, 0u, 0u, 0u, 0u};
     (void)sor2_player_move_bounded(held, in);
 }

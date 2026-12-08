@@ -287,7 +287,7 @@ void sor2_duel_frame(uint8_t d3) {
         return;
     }
     sor2_w16(FRAMES, (uint16_t)(sor2_r16(FRAMES) + 1u));
-    sor2_left_t r = sor2_wait_frames_left(0u, (sor2_left_t){d3, 0u, 0u, 0u, 0u});
+    sor2_left_t r = sor2_wait_frames_left(0u, (sor2_left_t){d3, 0u, 0u, 0u, 0u, 0u});
     sor2_duel_walls();
     r.d7 = buttons(P1_BUTTONS);
     r = sor2_player_tick(P1, P2, r.d7, r);
@@ -306,6 +306,7 @@ void sor2_duel_frame(uint8_t d3) {
     r = sor2_enemy_pass(r);
     r = sor2_enemy_bars(r);
     sor2_item_pass(r.d3);
+    r.loose |= SOR2_LOOSE_D2; /* the item handlers' D2 */
     r = sor2_scroll_camera(r);
     r = sor2_scroll_background(r);
     sor2_type6c_timer();

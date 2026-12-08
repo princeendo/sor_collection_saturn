@@ -217,20 +217,25 @@ typedef struct {
     uint16_t d6;     /* D6.W: the row's flags, or its +$04/+$0A when moving up */
     uint16_t d7;     /* D7.W: $FFFC44 * 8 */
 } sor2_area_t;
-/* D3.B, D6.W, D7.W and A6 as a routine leaves them, for a later routine
- * that reads them (the stage frame's area flow keeps D6, D7 and A6 at
- * $FFFC32-$FFFC39). A routine passes on the fields of `in` it does not
- * change. */
+/* D3.B, D6.W, D7.W, A6 and D2 as a routine leaves them, for a later
+ * routine that reads them (the stage frame's area flow keeps D6, D7 and A6
+ * at $FFFC32-$FFFC39; the background scroll $003616 writes D2.W). A
+ * routine passes on the fields of `in` it does not change. D2 is set by
+ * the camera ($00385C: its low word), the plane draws ($003BE0, $003CCA:
+ * all of it), the enemy bars ($001DAE) and the background handlers (low
+ * words); the player and item passes do not model it. */
 typedef struct {
     uint8_t d3;
     uint16_t d6;
     uint16_t d7;
     uint32_t a6;
+    uint32_t d2;
     uint8_t loose; /* SOR2_LOOSE_*: what an enemy handler left, not modelled */
 } sor2_left_t;
 enum {
     SOR2_LOOSE_D6_D7 = 0x01u, /* an enemy handler ran after the last area move */
     SOR2_LOOSE_A6 = 0x02u,    /* a palette handler ($01446A, $014A42, $014E16) ran */
+    SOR2_LOOSE_D2 = 0x04u,    /* D2.W is what the item pass ($010AF0) left, not modelled */
 };
 sor2_area_t sor2_move_in_area(uint32_t obj);
 sor2_area_t sor2_enemy_walk_step(uint32_t self, uint16_t anim);
@@ -1453,15 +1458,15 @@ void sor2_bg_scroll_fall_accel(void);                       /* $003510 */
 void sor2_bg_scroll_half_x(void);                           /* $003332 */
 sor2_left_t sor2_bg_scroll_camera_draw(sor2_left_t in);     /* $003344 */
 sor2_left_t sor2_bg_scroll_wave_columns(sor2_left_t in);    /* $003354 */
-uint8_t sor2_bg_scroll_line_wave_low(void);                 /* $003448: D3.B */
+sor2_left_t sor2_bg_scroll_line_wave_low(sor2_left_t in);  /* $003448: D3.B, D2.W */
 void sor2_bg_scroll_eighth_x(void);                         /* $0034A4 */
 sor2_left_t sor2_bg_scroll_layers_draw(sor2_left_t in);     /* $0034B6 */
 void sor2_bg_scroll_frame_shift_x(void);                    /* $00352C */
 void sor2_bg_scroll_sway_y(void);                           /* $00354E */
-uint8_t sor2_bg_scroll_sway_lines(void);                    /* $003596: D3.B */
+sor2_left_t sor2_bg_scroll_sway_lines(sor2_left_t in);     /* $003596: D3.B, D2.W */
 sor2_left_t sor2_bg_scroll_double_x_draw(sor2_left_t in);   /* $0036C4 */
 void sor2_bg_scroll_zero(void);                             /* $0036D8 */
-uint8_t sor2_bg_scroll_row_layers(void);                    /* $0036E2: D3.B */
+sor2_left_t sor2_bg_scroll_row_layers(sor2_left_t in);     /* $0036E2: D3.B, D2.W */
 sor2_left_t sor2_bg_scroll_lower_to_mark(sor2_left_t in);   /* $003776 */
 void sor2_bg_scroll_hold(void);                             /* $0037B6 */
 sor2_left_t sor2_bg_scroll_step_to_mark(sor2_left_t in);    /* $0037C0 */
@@ -1517,3 +1522,5 @@ void sor2_area_end_line_up(uint8_t d3);
 /* $008626: an area's end where the players walk out to the right, then the fade. */
 void sor2_area_end_walk_out(uint8_t d3);
 #endif
+/* $003616: Stage 6's sliding line scroll; writes `in`'s D2.W. */
+sor2_left_t sor2_bg_scroll_slide_lines_draw(sor2_left_t in);  /* $003616: reads D2.W */

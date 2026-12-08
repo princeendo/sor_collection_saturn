@@ -96,7 +96,8 @@ sor2_left_t sor2_bg_scroll_camera_draw(sor2_left_t in) {
  * else W; camera Y + $FC4E) up from it. Then the phase's high byte counts
  * by 2 up (bit 0 of $FC73 clear) or down (set): at the carry it turns, and
  * on the way down bit 1 flips. Returns D3.B (the last pair's up word; `in`
- * on the plain path).
+ * on the plain path) and D2.W (the last pair's down word; 0 on the plain
+ * path).
  */
 sor2_left_t sor2_bg_scroll_wave_columns(sor2_left_t in) {
     back_y_camera();
@@ -115,6 +116,7 @@ sor2_left_t sor2_bg_scroll_wave_columns(sor2_left_t in) {
             sor2_w16(at + 2u, y);
             at += 4u;
         }
+        in.d2 &= 0xFFFF0000u;
         return in;
     }
     const uint16_t x = sor2_r16(CAMERA_X);
@@ -134,10 +136,10 @@ sor2_left_t sor2_bg_scroll_wave_columns(sor2_left_t in) {
     const uint16_t y = (uint16_t)(sor2_r16(CAMERA_Y) + sor2_r16(COLUMN_BASE));
     const uint32_t step2 = (uint32_t)sor2_r16(PHASE) * 2u;
     sor2_w32(SPEED, 0u);
-    uint16_t d3 = 0u;
+    uint16_t d3 = 0u, d2 = 0u;
     for (unsigned i = 0; i < 10u; i++) {
         sor2_w32(SPEED, sor2_r32(SPEED) + step2);
-        uint16_t d2 = sor2_r16(SPEED);
+        d2 = sor2_r16(SPEED);
         d3 = d2;
         if ((sor2_r8(PHASE + 1u) & 0x02u) != 0u) d3 = (uint16_t)(0u - d3);
         else d2 = (uint16_t)(0u - d2);
@@ -150,6 +152,7 @@ sor2_left_t sor2_bg_scroll_wave_columns(sor2_left_t in) {
         up += 4u;
     }
     in.d3 = (uint8_t)d3;
+    in.d2 = (in.d2 & 0xFFFF0000u) | d2;
     const uint16_t phase = sor2_r16(PHASE);
     if ((sor2_r8(PHASE + 1u) & 0x01u) == 0u) {
         sor2_w16(PHASE, (uint16_t)(phase + 0x200u));
@@ -173,19 +176,21 @@ sor2_left_t sor2_bg_scroll_wave_columns(sor2_left_t in) {
  * and H = X >> 1 (arithmetic), the line table below $FFEBB0 (written
  * downwards): 144 pairs (X, then H plus the word at $002098 + the phase,
  * whose low byte steps by 2), $FC73 up by 2, then 112 pairs (X, then H).
- * Returns D3.B = H's low byte.
+ * Returns D3.B = H's low byte and D2.W = the last wave line's word.
  */
-uint8_t sor2_bg_scroll_line_wave_low(void) {
+sor2_left_t sor2_bg_scroll_line_wave_low(sor2_left_t in) {
     back_y_camera();
     const uint16_t x = sor2_r16(CAMERA_X);
     const uint16_t h = asr16(x, 1u);
     uint32_t at = LINES_END;
     uint16_t phase = sor2_r16(PHASE);
+    uint16_t d2 = 0u;
     for (unsigned i = 0; i < 144u; i++) {
         at -= 2u;
         sor2_w16(at, x);
         at -= 2u;
-        sor2_w16(at, (uint16_t)(sor2_be16(sor2_data(WAVE_LOW + sx16(phase), 2u)) + h));
+        d2 = (uint16_t)(sor2_be16(sor2_data(WAVE_LOW + sx16(phase), 2u)) + h);
+        sor2_w16(at, d2);
         phase = (uint16_t)((phase & 0xFF00u) | (uint8_t)(phase + 2u));
     }
     sor2_w8(PHASE + 1u, (uint8_t)(sor2_r8(PHASE + 1u) + 2u));
@@ -195,7 +200,9 @@ uint8_t sor2_bg_scroll_line_wave_low(void) {
         at -= 2u;
         sor2_w16(at, h);
     }
-    return (uint8_t)h;
+    in.d3 = (uint8_t)h;
+    in.d2 = (in.d2 & 0xFFFF0000u) | d2;
+    return in;
 }
 
 /*
@@ -215,7 +222,8 @@ void sor2_bg_scroll_eighth_x(void) {
  * Stage 4, sections 4-8: background Y = camera Y, X = camera X; with
  * H = X >> 1 and Q = H >> 1 (arithmetic), the first line of each row of
  * the line table from $FFE7B0 up: 17 rows (X, Q), one (X, H), one
- * (X, H + Q), 13 rows (X, X). Then the tail $0037FC, with D3.B = H + Q.
+ * (X, H + Q), 13 rows (X, X). Then the tail $0037FC, with D3.B = H + Q
+ * and D2.W = H.
  */
 sor2_left_t sor2_bg_scroll_layers_draw(sor2_left_t in) {
     back_y_camera();
@@ -240,6 +248,7 @@ sor2_left_t sor2_bg_scroll_layers_draw(sor2_left_t in) {
         sor2_w16(at + 2u, x);
     }
     in.d3 = (uint8_t)hq;
+    in.d2 = (in.d2 & 0xFFFF0000u) | h;
     return sor2_scroll_draw_tail(in);
 }
 
@@ -274,9 +283,9 @@ void sor2_bg_scroll_sway_y(void) {
  * X the camera's: 176 words X; 64 pairs (X, W), where the longs below
  * $FFA000 (from $FF9FFC down) each drop by $1xxxx (the low word starting
  * at 0 and dropping by $300 each) and W is the long's word; then 104 pairs
- * (X, 0). Returns D3.B: the step's low byte, 0 at the end.
+ * (X, 0). Returns D3.B: the step's low byte, 0 at the end, and D2.W = 0.
  */
-uint8_t sor2_bg_scroll_sway_lines(void) {
+sor2_left_t sor2_bg_scroll_sway_lines(sor2_left_t in) {
     (void)sor2_stage_sway();
     sor2_w16(BACK_Y, 0u);
     uint32_t at = LINES_END;
@@ -302,7 +311,9 @@ uint8_t sor2_bg_scroll_sway_lines(void) {
         at -= 2u;
         sor2_w16(at, 0u);
     }
-    return (uint8_t)step;
+    in.d3 = (uint8_t)step;
+    in.d2 &= 0xFFFF0000u;
+    return in;
 }
 
 /*
@@ -335,9 +346,9 @@ void sor2_bg_scroll_zero(void) {
  * H = X >> 1, Q = H >> 1 (arithmetic) and P the counter $FC72, the first
  * line of each row of the line table from $FFE7B0 up: 8 rows (Q, X), 2
  * (H, X), one (X - (P >> 1), X), one (H, X), 4 (X - P, X), 16 (H, X).
- * P goes up by 1. Returns D3.B = X - P's low byte.
+ * P goes up by 1. Returns D3.B = X - P's low byte and D2.W = H.
  */
-uint8_t sor2_bg_scroll_row_layers(void) {
+sor2_left_t sor2_bg_scroll_row_layers(sor2_left_t in) {
     back_y_camera();
     const uint16_t x = sor2_r16(CAMERA_X);
     const uint16_t h = asr16(x, 1u);
@@ -367,7 +378,9 @@ uint8_t sor2_bg_scroll_row_layers(void) {
         sor2_w16(at + 2u, x);
     }
     sor2_w16(PHASE, (uint16_t)(sor2_r16(PHASE) + 1u));
-    return (uint8_t)near;
+    in.d3 = (uint8_t)near;
+    in.d2 = (in.d2 & 0xFFFF0000u) | h;
+    return in;
 }
 
 /*
@@ -420,5 +433,68 @@ sor2_left_t sor2_bg_scroll_step_to_mark(sor2_left_t in) {
  */
 sor2_left_t sor2_bg_scroll_camera_x_draw(sor2_left_t in) {
     sor2_w16(BACK_X, sor2_r16(CAMERA_X));
+    return sor2_scroll_draw_tail(in);
+}
+
+/*
+ * @routine $003616
+ *
+ * Stage 6, sections 0 and 2: background Y = camera Y; with X the camera's
+ * ($FC22), when X equals $FC74 the slide is stopped (D3 = D6 = 0, else
+ * D3 = $10000, D6 = $200); $FC74 = X; the line table down from $FFEBB0:
+ * 96 pairs (X, D2.W), then for 96 rows the long at $FFA000 - 4 * (row
+ * + 1) less D3 (D3 less D6 each row), and the pair (X, the wave word at
+ * $002198 + P + the long's high word), P the phase $FC72 with its low
+ * byte stepping by 2; $FC73 += 2; then 64 pairs (X, X >> 1), and
+ * background X = X >> 1 (arithmetic); then the tail $0037FC.
+ * The D2.W written is `in`'s: the one $003162's caller leaves, from
+ * $00385C ($FC44 << 2 when it draws no column, 0 or $FFFF after $003BE0,
+ * $FFFF when $FC48 & $F8 is not 0), or, when both players' +$82 are
+ * negative, what came before (the item pass $010AF0's handlers,
+ * SOR2_LOOSE_D2). Returns what the tail leaves, with D3.B (0), D6.W and
+ * D2.W (X >> 1) set as the tail gets them.
+ */
+sor2_left_t sor2_bg_scroll_slide_lines_draw(sor2_left_t in) {
+    const uint16_t d2 = (uint16_t)in.d2;
+    back_y_camera();
+    uint32_t d3 = 0x10000u, d6 = 0x200u;
+    const uint16_t x = sor2_r16(CAMERA_X);
+    if (x == sor2_r16(SPEED)) {
+        d3 = 0u;
+        d6 = 0u;
+    }
+    sor2_w16(SPEED, x);
+    uint32_t at = LINES_END;
+    for (unsigned i = 0; i < 96u; i++) {
+        at -= 2u;
+        sor2_w16(at, x);
+        at -= 2u;
+        sor2_w16(at, d2);
+    }
+    uint32_t a1 = 0xFFFFA000u;
+    uint16_t p = sor2_r16(PHASE);
+    for (unsigned i = 0; i < 96u; i++) {
+        a1 -= 4u;
+        sor2_w32(a1, sor2_r32(a1) - d3);
+        const uint16_t v = (uint16_t)(sor2_be16(sor2_data(0x002198u + sx16(p), 2u)) + sor2_r16(a1));
+        at -= 2u;
+        sor2_w16(at, x);
+        at -= 2u;
+        sor2_w16(at, v);
+        d3 -= d6;
+        p = (uint16_t)((p & 0xFF00u) | (uint8_t)(p + 2u));
+    }
+    sor2_w8(PHASE + 1u, (uint8_t)(sor2_r8(PHASE + 1u) + 2u));
+    const uint16_t h = asr16(x, 1u);
+    for (unsigned i = 0; i < 64u; i++) {
+        at -= 2u;
+        sor2_w16(at, x);
+        at -= 2u;
+        sor2_w16(at, h);
+    }
+    sor2_w16(BACK_X, h);
+    in.d3 = (uint8_t)d3;
+    in.d6 = (uint16_t)d6;
+    in.d2 = (in.d2 & 0xFFFF0000u) | h;
     return sor2_scroll_draw_tail(in);
 }

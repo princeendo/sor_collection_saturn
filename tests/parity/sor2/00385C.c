@@ -24,6 +24,7 @@
  * @mutant s/if (new_x == sor2_r16(LAST_COLUMN)) return in;//
  * @mutant s/if (new_y != sor2_r16(LAST_ROW))/if (1)/
  * @mutant s/sor2_w16(DRAW_Y, sor2_r16(CAMERA_Y));/sor2_w16(DRAW_Y, sor2_r16(CAMERA_X));/
+ * @mutant s/    in.d2 = (in.d2 \& 0xFFFF0000u) | (uint16_t)(sor2_r16(SECTION) << 2);/    in.d2 = (in.d2 \& 0xFFFF0000u) | sor2_r16(SECTION);/
  */
 #include "sor2_parity_entry.h"
 

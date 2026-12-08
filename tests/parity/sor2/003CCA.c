@@ -13,6 +13,7 @@
  * @mutant s/(sor2_r16(DRAW_Y) + below)/(sor2_r16(DRAW_Y) - below)/
  * @mutant s/0x20u - c, 2u/0x1Fu - c, 2u/
  * @mutant s/block_cells(blocks\[1\]) + sx16(cell_y)/block_cells(blocks[1])/
+ * @mutant s/    in.d2 = ((uint32_t)(y \& 0xF8u) << 20) | 0xFFFFu;/    in.d2 = ((uint32_t)(y \& 0xF8u) << 20);/
  */
 #include "sor2_parity_entry.h"
 

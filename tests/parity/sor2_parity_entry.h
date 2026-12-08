@@ -58,17 +58,25 @@ extern bool g_sor2_vblank_armed;
 
 /* The registers a sor2_left_t carries as the capture has them at entry,
  * and whether the returned ones are the reference's at the return:
- * `which` is a mask of SOR2_LEFT_D3, _D6, _D7, _A6. */
-enum { SOR2_LEFT_D3 = 1u, SOR2_LEFT_D6 = 2u, SOR2_LEFT_D7 = 4u, SOR2_LEFT_A6 = 8u, SOR2_LEFT_ALL = 15u };
+ * `which` is a mask of SOR2_LEFT_D3, _D6, _D7, _A6, _D2 (all 32 bits). */
+enum {
+    SOR2_LEFT_D3 = 1u,
+    SOR2_LEFT_D6 = 2u,
+    SOR2_LEFT_D7 = 4u,
+    SOR2_LEFT_A6 = 8u,
+    SOR2_LEFT_D2 = 16u,
+    SOR2_LEFT_ALL = 31u
+};
 static inline sor2_left_t sor2_left_in(const replay_state_t *in) {
-    const sor2_left_t r = {(uint8_t)in->d[3], (uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6], 0u};
+    const sor2_left_t r = {(uint8_t)in->d[3], (uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6], in->d[2], 0u};
     return r;
 }
 static inline bool sor2_left_matches(sor2_left_t r, const replay_result_t *ref, unsigned which) {
     return ((which & SOR2_LEFT_D3) == 0u || r.d3 == (uint8_t)ref->end.d[3]) &&
            ((which & SOR2_LEFT_D6) == 0u || r.d6 == (uint16_t)ref->end.d[6]) &&
            ((which & SOR2_LEFT_D7) == 0u || r.d7 == (uint16_t)ref->end.d[7]) &&
-           ((which & SOR2_LEFT_A6) == 0u || r.a6 == ref->end.a[6]);
+           ((which & SOR2_LEFT_A6) == 0u || r.a6 == ref->end.a[6]) &&
+           ((which & SOR2_LEFT_D2) == 0u || r.d2 == ref->end.d[2]);
 }
 #define SOR2_PARITY_ENTRY(entry, fn, name, obj_reg)                                  \
     __attribute__((constructor)) static void sor2_parity_entry_register(void) {      \

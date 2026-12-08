@@ -85,17 +85,20 @@ static void sway_phase(void) {
  * table below $FFEBB0 (written downwards): 80 line pairs (H plus the
  * word at $002198 + the phase, then X; the phase is $FC72 with its low
  * byte stepping by 2), $FC73 up by 2, then 176 pairs (H, then X). It
- * leaves D3.W = H (returned as its low byte).
+ * leaves D3.W = H (returned as its low byte) and D2.W = the last wave
+ * line's word.
  */
-static uint8_t line_wave(void) {
+static sor2_left_t line_wave(sor2_left_t in) {
     sor2_w16(BACK_Y, sor2_r16(CAMERA_Y));
     const uint16_t x = sor2_r16(CAMERA_X);
     const uint16_t h = (uint16_t)((int16_t)x >> 1);
     uint32_t at = LINE_TABLE_END;
     uint16_t phase = sor2_r16(PHASE);
+    uint16_t d2 = 0u;
     for (unsigned i = 0; i < 80u; i++) {
         at -= 2u;
-        sor2_w16(at, (uint16_t)(sor2_be16(sor2_data(WAVE_TABLE + sx16(phase), 2u)) + h));
+        d2 = (uint16_t)(sor2_be16(sor2_data(WAVE_TABLE + sx16(phase), 2u)) + h);
+        sor2_w16(at, d2);
         at -= 2u;
         sor2_w16(at, x);
         phase = (uint16_t)((phase & 0xFF00u) | (uint8_t)(phase + 2u));
@@ -107,7 +110,9 @@ static uint8_t line_wave(void) {
         at -= 2u;
         sor2_w16(at, x);
     }
-    return (uint8_t)h;
+    in.d3 = (uint8_t)h;
+    in.d2 = (in.d2 & 0xFFFF0000u) | d2;
+    return in;
 }
 
 /*
@@ -122,11 +127,11 @@ static uint8_t line_wave(void) {
  *  - $00323A (sections 8, $0A): Y = camera Y, X = camera X plus camera
  *    X >> 2 (arithmetic); then the tail;
  *  - $003252 (section $0C): sor2_layer_scroll_half.
- * The later stages' handlers are in sor2_bg_scrolls.c, but $003616
- * (Stage 6, sections 0 and 2), which writes the D2 its caller leaves
- * (not lifted). It returns the D3.B, D6.W,
- * D7.W and A6 the handler leaves (the tail's drawing, $0032D6's D3; `in`
- * otherwise), which the stage frame's area flow reads; its other callers
+ * The later stages' handlers are in sor2_bg_scrolls.c; $003616 (Stage 6,
+ * sections 0 and 2) writes the D2.W its caller leaves (`in`'s). It
+ * returns the D3.B, D6.W, D7.W, A6 and D2 the handler leaves (the tail's
+ * drawing, $0032D6's D3; `in` otherwise), which the stage frame's area
+ * flow reads; its other callers
  * ($005E1E, $008968, $00A566, and $008790, $0087A8, which jump here) read
  * none of them.
  */
@@ -161,7 +166,7 @@ sor2_left_t sor2_scroll_background(sor2_left_t in) {
         sway_phase();
         break;
     case 0x0032D6u:
-        in.d3 = line_wave();
+        in = line_wave(in);
         break;
     case 0x003332u:
         sor2_bg_scroll_half_x();
@@ -173,7 +178,7 @@ sor2_left_t sor2_scroll_background(sor2_left_t in) {
         in = sor2_bg_scroll_wave_columns(in);
         break;
     case 0x003448u:
-        in.d3 = sor2_bg_scroll_line_wave_low();
+        in = sor2_bg_scroll_line_wave_low(in);
         break;
     case 0x0034A4u:
         sor2_bg_scroll_eighth_x();
@@ -191,7 +196,10 @@ sor2_left_t sor2_scroll_background(sor2_left_t in) {
         sor2_bg_scroll_sway_y();
         break;
     case 0x003596u:
-        in.d3 = sor2_bg_scroll_sway_lines();
+        in = sor2_bg_scroll_sway_lines(in);
+        break;
+    case 0x003616u:
+        in = sor2_bg_scroll_slide_lines_draw(in);
         break;
     case 0x0036C4u:
         in = sor2_bg_scroll_double_x_draw(in);
@@ -200,7 +208,7 @@ sor2_left_t sor2_scroll_background(sor2_left_t in) {
         sor2_bg_scroll_zero();
         break;
     case 0x0036E2u:
-        in.d3 = sor2_bg_scroll_row_layers();
+        in = sor2_bg_scroll_row_layers(in);
         break;
     case 0x003776u:
         in = sor2_bg_scroll_lower_to_mark(in);

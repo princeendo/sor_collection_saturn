@@ -17,6 +17,7 @@
  * @mutant s/(n \& 0x3Fu) \* 4u/(n \& 0x3Fu) * 2u/
  * @mutant s/sor2_vdp_ctrl(0x8F02u)/sor2_vdp_ctrl(0x8F00u)/
  * @mutant s/write_cells(lower + sx16(cell_x)/write_cells(lower + sx16(cell_y)/
+ * @mutant s/    in.d2 = row == 0u ? 0u : ((uint32_t)(y \& 0xF8u) << 20) | 0xFFFFu;/    in.d2 = row == 0u ? 0u : ((uint32_t)(y \& 0xF8u) << 16) | 0xFFFFu;/
  */
 #include "sor2_parity_entry.h"
 

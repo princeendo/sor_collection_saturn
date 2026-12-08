@@ -76,7 +76,7 @@ void sor2_walk_in_frame(uint8_t d3) {
     sor2_player_tick_free(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3);
     d3 = sor2_life_step(PLAYER2, d3);
     sor2_item_pass(d3);
-    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, 0u, 0u, 0u, 0u});
+    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, 0u, 0u, 0u, 0u, SOR2_LOOSE_D2});
     const uint16_t stage = sor2_r16(STAGE), area = sor2_r16(AREA);
     if (stage == 2u && area == 8u) return;
     if (stage == 6u && area == 0x12u) return;
@@ -184,7 +184,7 @@ void sor2_area_fade_in(uint16_t d6, uint16_t d7, uint32_t a6) {
                               sor2_r16(FADE_LEVEL), 0x0Fu);
         }
         sor2_fade_palette(by_area(AREA_PALETTES), 0x40u, sor2_r16(FADE_LEVEL), 0x1Fu);
-        (void)sor2_scroll_background(sor2_scroll_camera((sor2_left_t){0u, 0u, 0u, 0u, 0u}));
+        (void)sor2_scroll_background(sor2_scroll_camera((sor2_left_t){0u, 0u, 0u, 0u, 0u, SOR2_LOOSE_D2}));
         sor2_w16(FADE_LEVEL, (uint16_t)(sor2_r16(FADE_LEVEL) - 1u));
     } while ((sor2_r16(FADE_LEVEL) & 0x8000u) == 0u);
 }
@@ -236,7 +236,7 @@ static void walk_in(uint8_t d3) {
     } while (marked);
     for (unsigned i = 0; i <= 0x1Eu; i++) {
         sor2_wait_frames(0u);
-        (void)sor2_scroll_background(sor2_scroll_camera((sor2_left_t){0u, 0u, 0u, 0u, 0u}));
+        (void)sor2_scroll_background(sor2_scroll_camera((sor2_left_t){0u, 0u, 0u, 0u, 0u, SOR2_LOOSE_D2}));
     }
 }
 

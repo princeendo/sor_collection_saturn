@@ -77,6 +77,7 @@ static void put_up(uint32_t player, uint32_t enemy, uint32_t cmd, uint16_t tile,
     uint32_t tiles = ENEMY_BAR_TILES;
     if (sor2_r16(enemy + OBJ_LIVES) != 0u) tiles += 0x00040000u;
     sor2_draw_panel(enemy, tiles);
+    left->d2 = (left->d2 & 0xFFFF0000u) | TILE_NONE; /* $001D98, the panel's last D2.W */
     const uint16_t at = (uint16_t)(sor2_r16(enemy + OBJ_LIVES) << 2);
     const uint8_t *marks = sor2_data((uint32_t)((int32_t)LIVES_MARKS + (int16_t)at), 4u);
     sor2_vdp_ctrl32(sor2_r32(enemy + OBJ_HUD_CMD) + 0x00100000u);
@@ -147,7 +148,7 @@ static void enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile, sor2_left_t 
 }
 
 void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile) {
-    sor2_left_t left = {0u, 0u, 0u, 0u, 0u};
+    sor2_left_t left = {0u, 0u, 0u, 0u, 0u, 0u};
     enemy_bar(player, cmd, tile, &left);
 }
 
@@ -157,11 +158,15 @@ void sor2_enemy_bar(uint32_t player, uint32_t cmd, uint16_t tile) {
  * The enemy bars of both players ($001DCC): player 1 at $51880003 with
  * the face tile $87F8, player 2 (which the original falls into) at
  * $51B20003 with $87FC. It returns the A6, D3.B and D7.W they leave
- * (`in` for the rest), which the stage frame's area flow reads; its
- * other callers ($005E10 and others) read none of them.
+ * (`in` for the rest), which the stage frame's area flow reads, and D2.W:
+ * the face tile ($87F8, then $87FC), or $0780 after a panel is drawn
+ * ($001CE8 ends with it); its other callers ($005E10 and others) read
+ * none of them.
  */
 sor2_left_t sor2_enemy_bars(sor2_left_t in) {
+    in.d2 = (in.d2 & 0xFFFF0000u) | 0x87F8u;
     enemy_bar(PLAYER1, 0x51880003u, 0x87F8u, &in);
+    in.d2 = (in.d2 & 0xFFFF0000u) | 0x87FCu;
     enemy_bar(PLAYER2, 0x51B20003u, 0x87FCu, &in);
     return in;
 }

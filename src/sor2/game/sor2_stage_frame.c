@@ -135,6 +135,7 @@ static sor2_left_t play_objects(sor2_left_t r) {
     r = sor2_enemy_pass(r);
     r = sor2_enemy_bars(r);
     sor2_item_pass(r.d3);
+    r.loose |= SOR2_LOOSE_D2; /* the item handlers' D2 */
     r = sor2_scroll_camera(r);
     r = sor2_scroll_background(r);
     sor2_type6c_timer();
@@ -357,7 +358,7 @@ void sor2_stage_frame(uint8_t d3) {
         game_over();
         return;
     }
-    const sor2_left_t entry = {d3, 0u, 0u, 0u, 0u};
+    const sor2_left_t entry = {d3, 0u, 0u, 0u, 0u, 0u};
     const sor2_left_t r = play_objects(sor2_wait_frames_left(0u, entry)); /* $007660 */
     sor2_area_flow(r.d3, r.d6, r.d7, r.a6);
     if (sor2_r16(P1 + OBJ_STATE) >= STATE_PLAYING && sor2_r16(P2 + OBJ_STATE) >= STATE_PLAYING) return;
