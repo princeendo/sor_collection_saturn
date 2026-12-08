@@ -1,5 +1,49 @@
 # Research Log
 
+## 2026-12-07 — Wave 8: the never-run entries; coverage rule
+
+W8-H made `verify_coverage static` sort every manifest entry into one
+bucket: lifted, stub, sound, inner, triage class, or open. Seven workers
+took the 41 class (e)/(f) entries:
+
+- 27 are lifted.
+- 5 are unreachable (W8-E): no code, script or record writes their states.
+- 3 are Japan only (W8-G): kind `$30`'s throw needs +`$C4` = 0, which an
+  export console never has.
+- 6 are open.
+
+Findings:
+
+- Stage word `$10` is the duel, so `$00A322` is duel stage 4 and not part
+  of a longer ending.
+- `$0221D8` (credits page 6) is drawn only at difficulty 8.
+- Player state `$28` is the forward special, not a jump.
+- `$020258` never ran because `$01FC9E` writes state `$0E` to the grabbed
+  player.
+
+New routes (`research/m2.2a-routes/`):
+
+- `attract-idle`
+- `duel-stage-06`, `duel-p2-ko`, `duel-stage-0c-p2-ko`
+- `forward-special-{max,blaze,skate}`
+- `1p-kind2c-jump-hold`, `1p-kind32-idle-vault`
+
+Harness: the spec tag `@capture-at XXXXXX` takes captures at a sibling
+handler and replays them from the entry (`--as`).
+
+Parity (Host), re-checked on `main`: 35 specs, 50,576 replays, 311 mutants
+rejected, 0 failures. W8-D's renames had already passed on its own branch:
+22,669 replays, 65 mutants.
+
+Coverage on `main`: 646 lifted, 120 sound (M2.3), 1,210 inner, 213 not
+code, 26 unreachable, 11 Japan only, 6 open.
+
+The manifest misses handlers that are reached only through tables. Six of
+the eight duel area set-ups at `$00996C` are absent from it, and 55 tags
+name no entry. The ~40 `sor2_outside_slice` sites are the real list of
+work left.
+[Triage, wave 8](research/m2.2c-never-ran-triage.md#wave-8-results-2026-12-07).
+
 ## 2026-12-07 — Wave 7: D2 in `sor2_left_t`; triage of the never-run entries
 
 W7-A added `d2` to `sor2_left_t` (`SOR2_LEFT_D2`; `SOR2_LOOSE_D2` marks

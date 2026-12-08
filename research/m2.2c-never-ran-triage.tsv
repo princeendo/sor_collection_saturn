@@ -321,16 +321,16 @@ $01339C	e	enemy kind $26 state $28 (table $012948); other states ran Stage 4 and
 $0133D6	a	data words ($0004 $0020) after an RTS, decoded as code	-	-	after-return
 $01374A	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (calls $00F686 with +$EB)	-	-	after-return
 $0137FA	a	animation word table ($0024 repeated) after an RTS	-	-	after-return
-$01622A	e	Electra (enemy kind $10) state $24 (table $0158F8); other states ran Stage 1, 3, 7 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	Electra kind $10 (Stage 1/3/7): state $24	$0158F8#17	data-pointer
-$01623E	e	Electra (enemy kind $10) state $28 (table $0158F8) [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	Electra kind $10 (Stage 1/3/7): state $28	$0158F8#18	data-pointer
-$01624A	e	Electra (enemy kind $10) state $26 (table $0158F8); its code falls into $01623E [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	Electra kind $10 (Stage 1/3/7): state $26	$0158F8#19	data-pointer
+$01622A	b	Electra (kind $10) state $24: unreachable; wave 8 (W8-E): no write of this state anywhere in game code (immediate, register, ADD/OR, MOVEM), place scripts $1F00CE-$1F0CEE, drop records or enemy-script records (always state $14); $015EB4 adds 2 to $FFF100's state but no kind $10 is ever placed at $FFF100	Electra kind $10 (Stage 1/3/7): state $24	$0158F8#17	data-pointer
+$01623E	b	Electra (kind $10) state $28: unreachable; wave 8 (W8-E): no write of this state anywhere in game code (immediate, register, ADD/OR, MOVEM), place scripts $1F00CE-$1F0CEE, drop records or enemy-script records (always state $14)	Electra kind $10 (Stage 1/3/7): state $28	$0158F8#18	data-pointer
+$01624A	b	Electra (kind $10) state $26: unreachable; wave 8 (W8-E): no write of this state anywhere in game code (immediate, register, ADD/OR, MOVEM), place scripts $1F00CE-$1F0CEE, drop records or enemy-script records (always state $14)	Electra kind $10 (Stage 1/3/7): state $26	$0158F8#19	data-pointer
 $01781A	a	data ($200F $0000 ...) read by LEA (PC) at $017766	-	-	pointer
-$018DF8	e	enemy kind $38 state $06 (table $018C30); other states ran Stage 2 and 3 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kind $38 (Stage 2/3): state $06	$018C30#1	data-pointer
+$018DF8	b	kind $38 state $06: unreachable; only its own respawn ($018E0C -> $018C44) writes it, and every outside call to $018C54 passes 8 or $0A	enemy kind $38 (Stage 2/3): state $06	$018C30#1	data-pointer
 $018FB0	b	dead code after a terminating instruction: no call, branch, PC-relative or 32-bit reference to it below $040000, no table entry (clears the object slot $FFFA00 + 32*D0)	-	-	after-return
 $01A3FE	e	enemy kind $20 state $22 (table $0199C0); other states ran Stage 2, 6, 7 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kind $20 (Stage 2/6/7): state $22	$0199C0#12	data-pointer
 $01A86E	e	enemy kind $20 state $30 (table $0199C0) [state written at $01A838]	enemy kind $20 (Stage 2/6/7): state $30	$0199C0#23	data-pointer
 $01A8CC	e	enemy kind $20 state $34 (table $0199C0); trapped in sor2_kind20_start_state.c [state written at $019C08]	enemy kind $20 (Stage 2/6/7): state $34	$0199C0#24	data-pointer
-$01BC46	e	enemy kinds $16/$34/$36 state $24 (table $01A976); other states ran Stage 3, 5, 7 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kinds $16/$34/$36 (Stage 3/5/7): state $24	$01A976#16	data-pointer
+$01BC46	b	kinds $16/$34/$36 state $24: unreachable; wave 8 (W8-E): no write of this state anywhere in game code (immediate, register, ADD/OR, MOVEM), place scripts $1F00CE-$1F0CEE, drop records or enemy-script records (always state $14)	enemy kinds $16/$34/$36 (Stage 3/5/7): state $24	$01A976#16	data-pointer
 $01E0CC	b	lone RTS directly after another RTS; nothing refers to it	-	-	after-return
 $01E100	e	enemy kind $2C state $1A (table $01D58E); other states ran Stage 7 [state written at $01D992]	enemy kind $2C (Stage 7): state $1A	$01D58E#12 $033420#0	data-pointer
 $01E142	b	lone RTS directly after another RTS; nothing refers to it	-	-	after-return
@@ -341,10 +341,10 @@ $01E540	e	enemy kind $2C state $22 (table $01D58E) [state written at $01E50A]	en
 $01E576	e	enemy kind $2C state $24 (table $01D58E) [state written at $01D7D0]	enemy kind $2C (Stage 7): state $24	$01D58E#17	data-pointer
 $01E59C	e	enemy kind $2C state $26 (table $01D58E); its code falls into $01E5C4's neighbour [state written at $01D7FC]	enemy kind $2C (Stage 7): state $26	$01D58E#18	data-pointer
 $01E5C4	e	enemy kind $2C state $28 (table $01D58E) [state written at $01E5A8 (inside $01E59C)]	enemy kind $2C (Stage 7): state $28	$01D58E#19	data-pointer
-$01EE12	e	throw from kind $30 state $1E ($01ED60, sor2_kind48_move_up.c) with +$C4 = 0 on animation step 1 frame 3; trapped	enemy kind $30 (Stage 8): state $1E throw	$01EE04	call
+$01EE12	c	kind $30 state $1E throw: Japan only (W8-G); the throw at $01EDE4 needs +$C4 = 0, and $01E70A sets +$C4 = $20 when $A10001 bit 7 (export console) is set; nothing else writes +$C4	enemy kind $30 (Stage 8): state $1E throw	$01EE04	call
 $01EE2C	a	pointer-like value in data at $143DC4 (no code reads it as a code pointer); lands mid-code in $01EE12	-	$143DC4#2	data-pointer
-$01EE56	f	called only from $01EE28 inside $01EE12 (kind $30 state $1E throw)	enemy kind $30 (Stage 8): state $1E throw	$01EE28	call
-$01EE8C	e	enemy kind $30 state $20 (table $01E674); other states ran Stage 8 [uncertain: no MOVE.W #state write found in the kind's code; reachability unproven]	enemy kind $30 (Stage 8): state $20	$01E66A#12 $01E674#12	data-pointer
+$01EE56	c	called only from $01EE28 inside $01EE12 (the kind $30 throw): Japan only, as $01EE12	enemy kind $30 (Stage 8): state $1E throw	$01EE28	call
+$01EE8C	c	kind $30 state $20, after the throw $01EE12: Japan only, as $01EE12 (W8-G)	enemy kind $30 (Stage 8): state $20	$01E66A#12 $01E674#12	data-pointer
 $01EEBC	a	pointer-like value in data at $15DB72 (no code reads it as a code pointer); lands mid-code in $01EE8C	-	$15DB72#0	data-pointer
 $01EEDC	a	pointer-like value in data at $144ECA (no code reads it as a code pointer); lands mid-code in $01EE8C	-	$144ECA#1	record-pointer
 $01F840	a	data ($010A $0116 $0152 ...); $0039AE is not a code table (its other values merely hit code)	-	$0039AE#4	record-pointer
