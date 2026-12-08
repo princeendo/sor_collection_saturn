@@ -1,5 +1,32 @@
 # Research Log
 
+## 2026-12-08 — M2.2c-parity closed
+
+One worker finished the D-118 gaps:
+
+- No spec still claims sound requests cannot replay. No spec uses
+  `@unreplayable`: `00F6D0` now uses `@through-dma`, and all 118 of its
+  captures replay (60 before).
+- `00DD8A`: new sweeps put kind `$14`'s pair removal (`$01CC2C`,
+  `$01D1F8`) in slot `$FFF600` and check where the enemy pass continues. A
+  hand-made mutant passes the plain run and the old sweeps, and only the
+  new sweep rejects it.
+- `00762C` replays its set-up, game over and time over through the waits.
+  `008188` sweeps area 6's stage clear through its sound `$010B`. `00E356`
+  sweeps the thirteenth slot and the case where no slot is free.
+- **Lifted-code bug fixed:** `$01EBC0` (`sor2_kind30_end_states.c`) read
+  the section byte of the spawn records at `$FFFCD2`/`$FFFCD6` from work
+  RAM. Those pointers are cartridge addresses (`$1F49xx`), so it now reads
+  them through `sor2_data`. The stage `$0A` sweeps (sound `$0232`) found
+  it, and two mutants guard it.
+
+Re-checked on `main` (5 shards): `00762C`, `00DD8A`, `008188`, `00F6D0`,
+`00E356`, `00574C` and `01EBC0`. Result: 11,458 replays, 0 work RAM or
+results differ, 0 reference unsupported, 99/99 mutants rejected. Leftovers
+are in `docs/known_unknowns.md` ("M2.2c-parity leftovers").
+
+`M2.2c-host` is now Ready: all its prerequisites are Done.
+
 ## 2026-12-08 — INV-004: the lost-tick threshold is 5,184 words (D-123)
 
 A census on the lag-free reference covered 30 routes: the 12 M2.2a routes,
