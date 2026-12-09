@@ -59,6 +59,7 @@ typedef struct {
     const uint8_t *data;
     uint32_t count;
     uint32_t data_bytes;
+    uint32_t data_crc; /* the header's CRC-32 of the data */
     uint8_t kind;
     uint8_t edition;
 } sat_spak_t;
@@ -72,6 +73,9 @@ typedef enum {
 
 /* Check a loaded pack (`size` bytes at `blob`): header, index and data CRC. */
 sat_spak_result_t sat_spak_open(sat_spak_t *pak, const void *blob, uint32_t size);
+/* The same without the data CRC (a caller that checks data_crc itself, a
+ * piece at a time). */
+sat_spak_result_t sat_spak_open_index(sat_spak_t *pak, const void *blob, uint32_t size);
 /* The bytes of the entry that starts at cartridge address `address` (or,
  * for raw data, the rest of the entry that holds it); NULL if none. */
 const uint8_t *sat_spak_lookup(const sat_spak_t *pak, uint32_t address, uint32_t *size);

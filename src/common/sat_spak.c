@@ -19,6 +19,16 @@ be32(const uint8_t *p)
 sat_spak_result_t
 sat_spak_open(sat_spak_t *pak, const void *blob, uint32_t size)
 {
+    const sat_spak_result_t r = sat_spak_open_index(pak, blob, size);
+    if (r == SAT_SPAK_OK && sat_crc32(pak->data, pak->data_bytes) != pak->data_crc) {
+        return SAT_SPAK_BAD_DATA;
+    }
+    return r;
+}
+
+sat_spak_result_t
+sat_spak_open_index(sat_spak_t *pak, const void *blob, uint32_t size)
+{
     const uint8_t *const p = (const uint8_t *)blob;
     if (size < SPAK_HEADER || memcmp(p, "SPAK", 4) != 0 || (p[4] << 8 | p[5]) != 1) {
         return SAT_SPAK_BAD_HEADER;
@@ -34,9 +44,6 @@ sat_spak_open(sat_spak_t *pak, const void *blob, uint32_t size)
     if (sat_crc32_update(sat_crc32(p, 24u), index, SPAK_ENTRY * count) != be32(p + 24)) {
         return SAT_SPAK_BAD_HEADER;
     }
-    if (sat_crc32(p + data_offset, data_bytes) != be32(p + 20)) {
-        return SAT_SPAK_BAD_DATA;
-    }
     for (uint32_t i = 0; i < count; i++) {
         const uint8_t *const e = index + SPAK_ENTRY * i;
         if (be32(e + 8) > data_bytes || be32(e + 12) > data_bytes - be32(e + 8) ||
@@ -48,6 +55,7 @@ sat_spak_open(sat_spak_t *pak, const void *blob, uint32_t size)
     pak->data = p + data_offset;
     pak->count = count;
     pak->data_bytes = data_bytes;
+    pak->data_crc = be32(p + 20);
     pak->kind = p[6];
     pak->edition = p[7];
     return SAT_SPAK_OK;

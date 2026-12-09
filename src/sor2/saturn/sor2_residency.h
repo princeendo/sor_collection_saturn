@@ -31,6 +31,8 @@ typedef struct {
     uint32_t misses;    /* lookups that found nothing and ran the rule (sor2_pack_miss) */
     uint32_t failures;  /* a wanted pack that could not be placed, read or opened */
     uint32_t last_fail; /* its pack and why, (pack << 8) | why */
+    uint32_t requests;  /* packs read over frames (object packs during play) */
+    uint32_t waits;     /* of those, finished at once by a miss */
 } sor2_res_stats_t;
 
 /* sizes: each pack's byte size (0: none). region/area: the stage region
@@ -46,5 +48,12 @@ const uint8_t *sor2_res_where(unsigned pack);
  * update's reads and copies, make them visible to the CPU (cache). */
 bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size);
 void sor2_res_platform_sync(void);
+/* A read over frames, for a pack the game reads later (the next section's
+ * objects): request (false: read it now instead), poll (1 in flight, 0
+ * done, -1 failed), wait (finish now; true when read), cancel. */
+bool sor2_res_platform_request(unsigned pack, void *dst, uint32_t size);
+int sor2_res_platform_poll(void);
+bool sor2_res_platform_wait(void);
+void sor2_res_platform_cancel(void);
 
 #endif

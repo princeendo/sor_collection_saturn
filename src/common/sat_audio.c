@@ -399,6 +399,20 @@ cd_play(uint32_t first_sector, uint32_t end_sector)
         cd_block_cmd_disk_play(0, (fad_t)(s_bgm.fad + first_sector), (int32_t)(end_sector - first_sector)) == 0;
 }
 
+static uint32_t s_fill; /* the FIFO's fill at the last fifo_pump */
+static uint32_t s_pak_buffer_min = 0xFFFFFFFFu; /* ring + FIFO bytes during pack reads, least */
+static bool s_pak_reading;                      /* a pack holds the CD */
+
+static void stream_resume(void);
+
+/* A pack read over frames (sat_audio_pak_request): the CD plays the pack's
+ * sectors while `started`; the stream's next_sector waits. */
+static struct {
+    bool on, started, failed;
+    uint32_t fad, sectors, done;
+    uint8_t *dst;
+} s_pak;
+
 /* Ready sectors from the CD block into the prefetch ring. */
 static void
 cd_pump(void)
@@ -470,7 +484,11 @@ fifo_pump(void)
         }
     }
     mb_write(MB_FIFO_W, s_bgm.fifo_w);
-    return (uint16_t)(s_bgm.fifo_w - mb_read(MB_FIFO_R));
+    s_fill = (uint16_t)(s_bgm.fifo_w - mb_read(MB_FIFO_R));
+    if (s_pak_reading && s_bgm.count * ADP_SECTOR + s_fill < s_pak_buffer_min) {
+        s_pak_buffer_min = s_bgm.count * ADP_SECTOR + s_fill;
+    }
+    return s_fill;
 }
 
 /* The header (sector 0 of `buf`), checked, into s_bgm.adp; `size` is the
@@ -754,6 +772,7 @@ sat_audio_bgm_state(void)
 void
 sat_audio_bgm_stop(void)
 {
+    s_pak.started = false; /* the selector reset below ends its play; it starts again */
     s_start.failed = false;
     if (s_start.phase != START_NONE) {
         s_start.phase = START_NONE;
@@ -767,11 +786,129 @@ sat_audio_bgm_stop(void)
     (void)cd_block_cmd_selector_reset(0, 0);
 }
 
+/* The stream holds this much and more before a pack read takes the CD, and
+ * the read gives it back below RESUME_BYTES (INV-005 CD arbitration). */
+#define PAK_START_RING  48u
+#define PAK_START_FIFO  (48u * 1024u)
+#define PAK_RESUME_BYTES 64000u
+
+static void
+stream_resume(void)
+{
+    if (s_bgm.on && s_bgm.next_sector < s_bgm.end_sector && !cd_play(s_bgm.next_sector, s_bgm.end_sector)) {
+        s_bgm.st.cd_errors++;
+    }
+}
+
+/* This frame's share of a pack read; true while the pack holds the CD. */
+static bool
+pak_step(void)
+{
+    if (!s_pak.started) {
+        if (s_bgm.on && (s_bgm.count < PAK_START_RING || s_fill < PAK_START_FIFO)) {
+            return false; /* the stream fills first */
+        }
+        s_pak.started = cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
+            cd_block_cmd_disk_play(0, (fad_t)(s_pak.fad + s_pak.done), (int32_t)(s_pak.sectors - s_pak.done)) == 0;
+        if (!s_pak.started) {
+            s_pak.on = false;
+            s_pak.failed = true;
+            stream_resume();
+            return false;
+        }
+    }
+    for (uint32_t moved = 0u; s_pak.done < s_pak.sectors && moved < FRAME_SECTOR_LIMIT; moved++) {
+        if (cd_block_cmd_sector_number_get(0) <= 0) {
+            break;
+        }
+        if (cd_block_transfer_data(0, 0, s_pak.dst + s_pak.done * ADP_SECTOR, ADP_SECTOR) != 0) {
+            s_pak.failed = true;
+            s_pak.done = s_pak.sectors;
+            break;
+        }
+        s_pak.done++;
+    }
+    if (s_pak.done == s_pak.sectors) {
+        s_pak.on = s_pak.started = false;
+        stream_resume();
+        return false;
+    }
+    if (s_bgm.on && s_bgm.count * ADP_SECTOR + s_fill < PAK_RESUME_BYTES) {
+        s_pak.started = false; /* the stream refills, then the read goes on */
+        stream_resume();
+        return false;
+    }
+    return true;
+}
+
+uint32_t
+sat_audio_pak_buffer_min(void)
+{
+    return s_pak_buffer_min;
+}
+
+bool
+sat_audio_pak_request(uint32_t fad, uint32_t size, void *dst)
+{
+    if (s_pak.on) {
+        return false;
+    }
+    s_pak.fad = fad;
+    s_pak.sectors = sat_pak_sector_round(size) / ADP_SECTOR;
+    s_pak.done = 0u;
+    s_pak.dst = dst;
+    s_pak.failed = false;
+    s_pak.started = false;
+    s_pak.on = true;
+    return true;
+}
+
+int
+sat_audio_pak_status(void)
+{
+    return s_pak.on ? 1 : s_pak.failed ? -1 : 0;
+}
+
+void
+sat_audio_pak_cancel(void)
+{
+    if (s_pak.on && s_pak.started) {
+        (void)cd_block_cmd_selector_reset(0, 0);
+        stream_resume();
+    }
+    s_pak.on = s_pak.started = false;
+}
+
+bool
+sat_audio_pak_wait(void)
+{
+    if (!s_pak.on) {
+        return !s_pak.failed;
+    }
+    const uint32_t fad = s_pak.fad + s_pak.done;
+    uint8_t *const dst = s_pak.dst + s_pak.done * ADP_SECTOR;
+    const uint32_t bytes = (s_pak.sectors - s_pak.done) * ADP_SECTOR;
+    sat_audio_pak_cancel();
+    s_pak.failed = !sat_audio_pak_read(fad, bytes, dst);
+    return !s_pak.failed;
+}
+
 void
 sat_audio_update(void)
 {
     if (s_start.phase != START_NONE) {
         start_step();
+        return;
+    }
+    if (s_pak.on && pak_step()) {
+        if (s_bgm.on) {
+            s_pak_reading = true;
+            const uint32_t fill = fifo_pump();
+            if (fill < s_bgm.st.fifo_min) {
+                s_bgm.st.fifo_min = fill;
+            }
+            s_pak_reading = false;
+        }
         return;
     }
     if (!s_bgm.on) {
@@ -791,11 +928,13 @@ sat_audio_update(void)
  * the ring between them (ring and FIFO hold about 6 s); then the stream
  * resumes from that sector. A stream still starting starts again after.
  */
-#define PACK_CHUNK (16u * ADP_SECTOR)
-
 bool
 sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
 {
+    if (s_pak.started) { /* an asynchronous read goes on after this one */
+        (void)cd_block_cmd_selector_reset(0, 0);
+        s_pak.started = false;
+    }
     char restart[sizeof(s_start.path)];
     restart[0] = '\0';
     if (s_start.phase != START_NONE) {
@@ -806,21 +945,24 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
     if (!s_bgm.on) {
         ok = sat_pak_read(fad, size, dst);
     } else {
-        (void)cd_block_cmd_selector_reset(0, 0); /* drops what the ring has not taken */
-        const uint32_t total = sat_pak_sector_round(size);
-        ok = true;
-        for (uint32_t done = 0u; ok && done < total;) {
-            const uint32_t n = total - done < PACK_CHUNK ? total - done : PACK_CHUNK;
-            ok = cd_block_sectors_read((fad_t)(fad + done / ADP_SECTOR), (uint8_t *)dst + done, n) == 0;
-            done += n;
+        /* One play of the pack's sectors (a seek each way), taken as they
+         * come; the FIFO is fed from the ring after each. */
+        s_pak_reading = true;
+        const uint32_t sectors = sat_pak_sector_round(size) / ADP_SECTOR;
+        ok = cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
+            cd_block_cmd_disk_play(0, (fad_t)fad, (int32_t)sectors) == 0;
+        for (uint32_t done = 0u; ok && done < sectors;) {
+            if (cd_block_cmd_sector_number_get(0) > 0) {
+                ok = cd_block_transfer_data(0, 0, (uint8_t *)dst + done * ADP_SECTOR, ADP_SECTOR) == 0;
+                done++;
+            }
             const uint32_t fill = fifo_pump();
             if (fill < s_bgm.st.fifo_min) {
                 s_bgm.st.fifo_min = fill;
             }
         }
-        if (s_bgm.next_sector < s_bgm.end_sector && !cd_play(s_bgm.next_sector, s_bgm.end_sector)) {
-            s_bgm.st.cd_errors++;
-        }
+        s_pak_reading = false;
+        stream_resume();
     }
     if (restart[0] != '\0') {
         (void)sat_audio_bgm_start(restart);

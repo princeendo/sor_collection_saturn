@@ -265,9 +265,12 @@ typedef struct {
                              * 0x7FFFFFFF none seen */
     uint32_t v1_slack_min_frame;
     uint32_t v1_overruns;   /* plots that ended after their V(n+1) */
-    uint32_t late_display_on; /* late commits with the display on */
+    uint32_t late_display_on; /* late commits with a lit picture (display on, a colour not black) */
     uint32_t stage_busy_max[SOR2_STAGE_SLOTS];   /* busiest frame's busy ticks by $FFFC42 / 2 */
     uint32_t stage_busy_frame[SOR2_STAGE_SLOTS]; /* and its frame */
+    /* version 8: pack residency (M2.3-load, sor2_residency.h), every frame */
+    uint32_t res_loads, res_copies, res_bytes, res_misses, res_failures, res_last_fail, res_requests, res_waits;
+    uint32_t pak_buffer_min; /* least stream ring + FIFO bytes during a pack read (0xFFFFFFFF none) */
 } sor2_probe_t;
 
 #endif

@@ -118,6 +118,16 @@ void sat_audio_update(void);
 /* sat_pak_read with the CD shared with a playing or starting stream: the
  * stream pauses and resumes where it was (a starting one starts again). */
 bool sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst);
+/* A pack read over frames (one at a time; false when one is in flight):
+ * sat_audio_update moves its sectors while the stream holds 48 sectors and
+ * 48 KiB, and gives the CD back below 64,000 B. Status: 1 in flight, 0 done,
+ * -1 failed. Wait finishes it now; cancel drops it. */
+bool sat_audio_pak_request(uint32_t fad, uint32_t size, void *dst);
+int sat_audio_pak_status(void);
+bool sat_audio_pak_wait(void);
+void sat_audio_pak_cancel(void);
+/* The least stream ring + FIFO bytes seen while a pack held the CD. */
+uint32_t sat_audio_pak_buffer_min(void);
 void sat_audio_status(sat_audio_status_t *out);
 
 /* Key SFX `id` on the next SFX slot; pan -1 left, 0 centre, 1 right. */

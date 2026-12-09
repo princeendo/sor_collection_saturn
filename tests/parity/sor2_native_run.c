@@ -508,7 +508,16 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         printf("tick %lu: the native logic returned\n", tick);
         return false;
     }
-    if (s_residency) (void)sor2_res_update(); /* after the tick, as the Saturn after its commit */
+    if (s_residency) {
+        static uint32_t misses;
+        if (sor2_res_stats()->misses != misses && getenv("NR_RES_TRACE") != NULL) {
+            printf("tick %lu: residency miss (mode %02X stage %04X section %04X, dark %d)\n", tick,
+                   g_wram[0xFC03] & 0x7Cu, (unsigned)(g_wram[0xFC42] << 8 | g_wram[0xFC43]),
+                   (unsigned)(g_wram[0xFC44] << 8 | g_wram[0xFC45]), 0);
+        }
+        misses = sor2_res_stats()->misses;
+        (void)sor2_res_update(); /* after the tick, as the Saturn after its commit */
+    }
     if (tick >= 1u && s_hold_life) md_sor2_hold_life(g_wram);
     bool ok = !s_failed && lag_ok;
     if (s_outside != 0u) {
@@ -615,6 +624,32 @@ bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size) {
     return true;
 }
 void sor2_res_platform_sync(void) {}
+/* A read over frames ends after NR_RES_DELAY polls (one a tick; 60). */
+static struct {
+    int left;
+    unsigned pack;
+    void *dst;
+    uint32_t size;
+} s_res_req;
+bool sor2_res_platform_request(unsigned pack, void *dst, uint32_t size) {
+    const char *d = getenv("NR_RES_DELAY");
+    s_res_req.left = d != NULL ? atoi(d) : 60;
+    s_res_req.pack = pack;
+    s_res_req.dst = dst;
+    s_res_req.size = size;
+    return true;
+}
+int sor2_res_platform_poll(void) {
+    if (s_res_req.left > 0 && --s_res_req.left == 0) {
+        return sor2_res_platform_read(s_res_req.pack, s_res_req.dst, s_res_req.size) ? 0 : -1;
+    }
+    return s_res_req.left > 0 ? 1 : 0;
+}
+bool sor2_res_platform_wait(void) {
+    s_res_req.left = 0;
+    return sor2_res_platform_read(s_res_req.pack, s_res_req.dst, s_res_req.size);
+}
+void sor2_res_platform_cancel(void) { s_res_req.left = 0; }
 
 static void open_packs(const char *dir) {
     char path[4096];
@@ -783,9 +818,10 @@ int main(int argc, char **argv) {
     (void)remove(cut);
     if (s_residency) {
         const sor2_res_stats_t *const r = sor2_res_stats();
-        printf("residency: %u loads (%u bytes), %u copies, %u misses, %u failures (last %04X)\n",
-               (unsigned)r->loads, (unsigned)r->bytes, (unsigned)r->copies, (unsigned)r->misses,
-               (unsigned)r->failures, (unsigned)r->last_fail);
+        printf("residency: %u loads (%u bytes), %u copies, %u read over frames (%u finished by a miss), "
+               "%u misses, %u failures (last %04X)\n",
+               (unsigned)r->loads, (unsigned)r->bytes, (unsigned)r->copies, (unsigned)r->requests,
+               (unsigned)r->waits, (unsigned)r->misses, (unsigned)r->failures, (unsigned)r->last_fail);
         if (r->failures != 0u) s_failed = true;
     }
     const bool pass = rc == 0 && !s_failed && s_resynced == 0u && s_lag_mismatch == 0u;

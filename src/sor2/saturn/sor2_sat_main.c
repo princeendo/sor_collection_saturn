@@ -511,6 +511,13 @@ bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size) {
 
 void sor2_res_platform_sync(void) { cpu_cache_purge(); }
 
+bool sor2_res_platform_request(unsigned pack, void *dst, uint32_t size) {
+    return sat_audio_pak_request(s_res_loc[pack].fad, size, (void *)(SAT_UNCACHED | ((uint32_t)dst & 0x07FFFFFFu)));
+}
+int sor2_res_platform_poll(void) { return sat_audio_pak_status(); }
+bool sor2_res_platform_wait(void) { return sat_audio_pak_wait(); }
+void sor2_res_platform_cancel(void) { sat_audio_pak_cancel(); }
+
 static void load_packs(void) {
     const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
     const uint32_t core_size = load("SOR2/CORE_US.PAK", core, sizeof(g_core_pak), 1u);
@@ -595,7 +602,7 @@ static void probe_init(void) {
     memset(p, 0, sizeof(*p));
     p->magic[0] = 0x53325052u; /* "S2PR" */
     p->magic[1] = 0x4F424531u; /* "OBE1" */
-    p->version = 7u;
+    p->version = 8u;
     p->v1_slack_min = 0x7FFFFFFF;
     p->stop_tick = SOR2_STOP_TICK;
     p->wram_addr = (uint32_t)g_wram;
@@ -871,6 +878,18 @@ int main(void) {
         sor2_rnd_commit();
 #ifndef SOR2_CART_PACKS
         (void)sor2_res_update(); /* the packs the next frame's logic reads */
+        {
+            const sor2_res_stats_t *const rs = sor2_res_stats();
+            g_sor2_probe.res_loads = rs->loads;
+            g_sor2_probe.res_copies = rs->copies;
+            g_sor2_probe.res_bytes = rs->bytes;
+            g_sor2_probe.res_misses = rs->misses;
+            g_sor2_probe.res_failures = rs->failures;
+            g_sor2_probe.res_last_fail = rs->last_fail;
+            g_sor2_probe.res_requests = rs->requests;
+            g_sor2_probe.res_waits = rs->waits;
+            g_sor2_probe.pak_buffer_min = sat_audio_pak_buffer_min();
+        }
 #endif
         if (sat_video_stats()->v1_dropped != dropped0) {
             r->flags |= SOR2_FL_V1_DROP;
@@ -883,7 +902,8 @@ int main(void) {
             if (s_t.late < 16u) g_sor2_probe.late_first[s_t.late] = frame;
             if (s_t.late < SOR2_LATE_LIST) g_sor2_probe.late_list[s_t.late] = frame;
             s_t.late++;
-            if (sor2_rnd_stats()->display != 0u) g_sor2_probe.late_display_on++;
+            /* a black picture held while a pack loads is not seen (M2.3-load) */
+            if (!sor2_rnd_dark()) g_sor2_probe.late_display_on++;
         }
         vblanks = now;
         if (frame >= SOR2_HEAVY_FROM &&

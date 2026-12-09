@@ -573,6 +573,14 @@ static const sor2_vdp_sink_t k_sink = { ev_regs, ev_vram, ev_cram, ev_vsram, ev_
 const sor2_vdp_sink_t *sor2_rnd_sink(void) { return &k_sink; }
 const sor2_rnd_stats_t *sor2_rnd_stats(void) { return &s_stats; }
 
+bool sor2_rnd_dark(void) {
+    if (s_stats.display == 0u) return true;
+    for (unsigned k = 0; k < 64u; k++) {
+        if ((s_md_cram[k] & 0x0EEEu) != 0u) return false;
+    }
+    return true;
+}
+
 /* --- VDP2 setup ---------------------------------------------------------- */
 
 static RND_COLD void cell_format(vdp2_scrn_t screen, vdp2_vram_t map, vdp2_vram_t chars) {

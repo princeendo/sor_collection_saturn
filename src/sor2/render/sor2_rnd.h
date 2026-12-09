@@ -99,6 +99,8 @@ void sor2_rnd_build(void);
 void sor2_rnd_commit(void);
 
 const sor2_rnd_stats_t *sor2_rnd_stats(void);
+/* The last build's picture is dark: display off or every colour black. */
+bool sor2_rnd_dark(void);
 
 /* Display: Original (true; boot_handoff_t.sprite_mode 1) or Smooth. */
 void sor2_rnd_set_original(bool on);

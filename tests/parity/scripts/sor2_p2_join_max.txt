@@ -1,0 +1,15 @@
+# M2.3-load CD-timed join (INV-005 contract, recommendation 4): as
+# sor2_p2_join.txt, but player 2's cursor goes two places right (Skate,
+# then Max: P_MAX, the largest player pack) and Start follows the second
+# move at once, so the pack read has the least time before the game reads it.
+# Spans are <ticks>:<p1>/<p2> (tools/host_ref/mdrt/pad_script.h).
+
+# Boot, title and menus to Stage 1 with Axel (EXP-0042's first 1,860 ticks).
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S
+# Stage 1: player 1 walks right.
+300:R
+# Player 2 presses Start (tick 2161), waits, moves right twice and confirms
+# a tick after the second move.
+12:R/S 100:R/- 6:R/R 30:R/- 6:R/R 1:R/- 12:R/S
+# Both play.
+300:R/R 200:RB/LB 300:R/R
