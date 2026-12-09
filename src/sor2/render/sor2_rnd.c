@@ -323,7 +323,22 @@ static inline void mark_word(uint32_t *p0, uint32_t *p1, uint32_t w, uint32_t m,
  * changed word marks its cell in both copies (mark_cell), gathered a pend
  * word at a time (a run's cells are consecutive). Word loads and stores
  * when `src` is even (s_vram is aligned and `a` even). */
+/* A plane's cells, and the pending count from which build_maps redraws it
+ * whole (a quarter of them). */
+static uint32_t rebuild_at(unsigned plane) {
+    return (plane == PW ? (uint32_t)s_win_w * 28u : (uint32_t)s_plane_w * s_plane_h) / 4u;
+}
+
 static void store_plane(unsigned plane, uint32_t base, uint32_t a, const uint8_t *src, uint32_t n) {
+#if SOR2_RND_MUTANT == 0
+    /* Both copies will be redrawn whole from s_vram (a plane rewritten at
+     * an area change): marking cells changes nothing, so only copy. */
+    const uint32_t q = rebuild_at(plane);
+    if (s_pend_n[plane][0] >= q && s_pend_n[plane][1] >= q) {
+        memcpy(&s_vram[a], src, n);
+        return;
+    }
+#endif
     uint32_t *const p0 = s_pend[plane][0];
     uint32_t *const p1 = s_pend[plane][1];
     uint32_t n0 = 0u, n1 = 0u;
@@ -1033,8 +1048,7 @@ static void build_maps(void) {
             /* A quarter of the plane or more (a plane redrawn, cleared or
              * filled): the whole plane row by row, which writes the same
              * cells (the others already hold what it writes). */
-            const uint32_t cells = p == PW ? (uint32_t)s_win_w * 28u : (uint32_t)s_plane_w * s_plane_h;
-            if (s_pend_n[p][back] >= cells / 4u) {
+            if (s_pend_n[p][back] >= rebuild_at(p)) {
                 rebuild_one(p, back);
                 memset(pend, 0, sizeof s_pend[p][back]);
                 s_pend_n[p][back] = 0u;

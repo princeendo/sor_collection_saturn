@@ -24,16 +24,19 @@ __attribute__((weak)) void sor2_vdp_data_words(const uint8_t *be, uint32_t n) {
  * (D5) on, one row ($00800000) further each time. Returns the end of the
  * words (A6), which a caller may go on from; its callers ($005946,
  * $0089F6 and others) read no other register it leaves. A row in work RAM
- * goes out as one sor2_vdp_data_words call (the same words in order).
+ * or in one pack entry goes out as one sor2_vdp_data_words call (the same
+ * words in order).
  */
 uint32_t sor2_draw_tile_map(uint32_t src, uint32_t cmd, uint16_t cols, uint16_t rows) {
     const uint32_t n = (uint32_t)cols + 1u;
     do {
         sor2_vdp_ctrl32(cmd);
-        const uint32_t a = src & 0x00FFFFFFu;
-        if (a >= 0xFF0000u && (a & 0xFFFFu) + 2u * n <= 0x10000u) {
-            /* A row in work RAM: the same words, in one call. */
-            sor2_vdp_data_words(sor2_data(src, 2u * n), n);
+        /* A row in work RAM or in one pack entry: the same words, in one
+         * call (word by word, the rows of an area change cost the Saturn
+         * about 1,600 FRT/128 ticks; research/m2.3-video.md). */
+        const uint8_t *const row = sor2_data_or_null(src, 2u * n);
+        if (row != 0) {
+            sor2_vdp_data_words(row, n);
             src += 2u * n;
         } else {
             uint16_t c = cols;

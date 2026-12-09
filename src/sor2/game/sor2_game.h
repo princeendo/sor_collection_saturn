@@ -112,6 +112,10 @@ static inline uint32_t sor2_be32(const uint8_t *p) {
  * port must not hide (rule 2): sor2_data() halts on the diagnostic screen on
  * the Saturn, and the host tests record it. Never NULL. */
 const uint8_t *sor2_data(uint32_t addr, uint32_t len);
+/* sor2_data without the fault: NULL when nothing holds all `len` bytes. */
+const uint8_t *sor2_data_or_null(uint32_t addr, uint32_t len);
+/* sor2_data without the fault: NULL when nothing holds all `len` bytes. */
+const uint8_t *sor2_data_or_null(uint32_t addr, uint32_t len);
 
 /* Open CORE_US.PAK (`size` bytes at `blob`, which must stay in place) for
  * sor2_data: sat_spak_open, then sor2_data's page directory. */
