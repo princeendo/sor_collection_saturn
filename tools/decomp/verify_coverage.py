@@ -1,7 +1,8 @@
 """Coverage checks against a routine manifest (M2.2a, master plan §5.2).
 
 ``static``: accounts for every entry in ``<game>_manifest.json`` (the
-M2.2c-coverage rule, D-119/D-120). A C file in ``src/<game>/game/`` names
+M2.2c-coverage rule, D-119/D-120). A C file in ``src/<game>/game/`` (and
+``src/<game>/sound/``, the native sound driver, M2.3-audio) names
 the entries it implements with tags in comments:
 
     /* @routine $00B4CC */     a lifted routine
@@ -12,7 +13,7 @@ Each entry falls in the first bucket that holds it:
 
 - ``lifted``: an ``@routine`` or ``@inside`` tag;
 - ``stub``: an ``@stub`` tag;
-- ``sound``: at or above ``--sound-base`` (*SoR2*: the 68000 sound
+- ``sound``: (untagged) at or above ``--sound-base`` (*SoR2*: the 68000 sound
   driver at ``$040000``), deferred to M2.3-audio;
 - ``inner``: only a point inside other code (``sor2_m22b.inner_entries``,
   given the indirect jump targets of the routes' ``.targets`` files: by
@@ -627,7 +628,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "static":
         game = load(args.manifest)["game"]
         if args.src is None:
-            args.src = [REPO / "src" / game / "game"]
+            args.src = [d for d in (REPO / "src" / game / "game", REPO / "src" / game / "sound") if d.is_dir()]
         if args.targets is None:
             args.targets = sorted(args.manifest.parent.glob("*.targets"))
         if args.triage is None and game in TRIAGES and TRIAGES[game].is_file():
