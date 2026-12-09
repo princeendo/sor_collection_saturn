@@ -11,3 +11,5 @@ $01E4D6	@inside (sor2_kind2c_held.c): the ending of $01E476 that $01E3F8 shares 
 $01E512	@inside (sor2_kind2c_held.c): the ending of $01E476 that $01E3F8 shares (let go), reached by a branch
 $01FDCE	@inside (sor2_kind32_held.c): the free-again tail that $01FCBC, $01FCFC, $01FD6E, $0201DA, $020258 and $0202D8 end in; a branch target
 $02456A	@inside (sor2_intro_text.c): the page colour flash inside the story text code, reached by a branch, not a routine start
+$0416B0	the FM instrument load (@inside, sor2_snd_fm.c): an instruction start inside $040E46 reached by the BNE at $0410FA; no call, pointer or vector roots it
+$041BBA	an FM command's second entry (@inside, sor2_snd_cmd.c): an instruction start inside $041BB4 reached by the BNE at $041BC4

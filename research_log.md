@@ -1,5 +1,16 @@
 # Research Log
 
+## 2026-12-09 — M2.3-audio step 2: the native sound driver (Host)
+
+SoR2's 68000 sound driver is native C in `src/sor2/sound/`, with no 68000
+state and no hand-overs. A per-call A/B in `sor2_native_run`
+(`NR_SND_NATIVE`) runs each driver call on the 68000 and in C from the
+same work RAM and device reads: 0 differences in about 2.6 million calls
+over 13 routes, and 0 in 1,408 soak requests. `verify_coverage static`
+passes without `--defer-sound` (sound 0, open 0). Unchecked: paths no
+route or the soak runs (fade-in, the Z80 busy retry, some PSG clamps);
+the Saturn build does not use it yet. Record: research/m2.3-audio.md.
+
 ## 2026-12-09 — M2.3-load done (Emulator)
 
 *SoR2* now runs the campaign on the stock 2 MiB layout: packs are loaded by

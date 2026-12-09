@@ -168,7 +168,7 @@ static void effects_off(void) {
     for (uint32_t a = HDR + 0x0Du; a <= HDR + 0x10u; a++) sor2_w8(a, 0u);
 }
 
-/* @inside $040192: $01xx at $040488, music entry xx. */
+/* @inside $040008 ($040192): $01xx at $040488, music entry xx. */
 static void start_music(uint16_t request) {
     sor2_snd_silence();
     effects_off();
@@ -193,7 +193,7 @@ static void start_music(uint16_t request) {
 }
 
 /*
- * @inside $040192: an effect entry xx on one or two blocks, if its priority
+ * @inside $040008 ($040192): an effect entry xx on one or two blocks, if its priority
  * (header +9) is at least the playing one's at `prio`. $03xx ($0405FA): both
  * FM effect blocks from slot +$0E, both priority bytes; $04xx ($04068C): FM
  * effect block $FFA654 from slot +$12; $06xx ($040780): PSG effect block
@@ -219,7 +219,7 @@ static void start_effect(uint16_t request, uint32_t prio, uint32_t music, uint32
     }
 }
 
-/* @inside $040192: $00E0+ at $04035C, block xx - $E0 (8: the sample block) resends its registers. */
+/* @inside $040008 ($040192): $00E0+ at $04035C, block xx - $E0 (8: the sample block) resends its registers. */
 static void resend(uint16_t request) {
     const uint8_t n = (uint8_t)(request - 0xE0u);
     const uint32_t a6 = n == 8u ? 0xFFA514u : 0xFFA014u + 0xA0u * n;
@@ -227,7 +227,7 @@ static void resend(uint16_t request) {
     bclr(a6 + 0x01u, 0x40u);
 }
 
-/* @inside $040192: $0002 at $040406, unpause: every music block resends its registers. */
+/* @inside $040008 ($040192): $0002 at $040406, unpause: every music block resends its registers. */
 static void resume(void) {
     static const uint8_t set[8] = { 3u, 3u, 3u, 2u, 2u, 2u, 3u, 3u }; /* FM: instrument too; PSG */
     uint32_t a6 = 0xFFA014u;
@@ -238,7 +238,7 @@ static void resume(void) {
     bclr(HDR + 0x0Cu, 0x01u);
 }
 
-/* @routine $040192 (entered from $040008): a request. D1 = 0 at every call site. */
+/* @routine $040008 (a BRA to $040192): a request. D1 = 0 at every call site. */
 void sor2_snd_request(uint16_t request) {
     const uint8_t lo = (uint8_t)request;
     switch (request & 0xFF00u) {
@@ -295,7 +295,7 @@ void sor2_snd_request(uint16_t request) {
     }
 }
 
-/* @routine $040C2E (entered from $04000C): the driver's state cleared, the Z80 program loaded, silence. */
+/* @routine $04000C (a BRA to $040C2E): the driver's state cleared, the Z80 program loaded, silence. */
 void sor2_snd_reset(void) {
     const sor2_snd_io_t *io = &sor2_snd_io;
     for (uint32_t a = HDR; a < HDR + 0x834u; a++) sor2_w8(a, 0u);

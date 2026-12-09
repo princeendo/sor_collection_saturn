@@ -1905,3 +1905,13 @@ VDP1 overrun seen on whole routes is on such a late commit.
 - **Evidence:** Emulator (Mednafen 1.32.1, `-ss.cart none`), M2.3-audio step 1 captures; record `research/m2.3-audio.md`.
 - **Finding:** with `$0001` a fade, `$01xx` arrives while the old stream plays. The SH-2 must not reset the FIFO pointers until the 68000 has acked the stop: a program still decoding writes `MB_FIFO_R` back, and the new stream decodes from the wrong place (heard as the old stream, then a full-scale square). A selector reset may also not keep the last play's sectors out of the buffer; every play on filter 0 now sets a FAD range (cause likely, not proven).
 - **Also:** Mednafen's SDIR bypasses both the envelope and TL (`scsp.inc`), so the fade turns SDIR off and steps TL.
+
+## D-129 — *SoR2*'s sound driver runs natively with the same work RAM and device writes (M2.3-audio, 2026-12-09)
+
+**Verified (Host).** The native driver in `src/sor2/sound/` matches the
+cartridge's 68000 driver call for call: work RAM (`$FFA000`–`$FFA833`)
+and the ordered YM2612, PSG and Z80 RAM writes, on 13 routes (about
+2.6 million calls) and a 1,408-request soak, 0 differences. The YM2612
+busy polls and the Z80 bus requests can be dropped without changing
+either. The longs at `$0429CE` past index `$7F` are not sound entries.
+Record: [research/m2.3-audio.md](../research/m2.3-audio.md).

@@ -92,26 +92,26 @@ static inline void snd_ym_write(uint8_t port, uint8_t reg, uint8_t val) {
 static inline void snd_psg_write(uint8_t v) { sor2_snd_io.psg(sor2_snd_io.ctx, v); }
 
 /* --- sor2_snd_fm.c --- */
-void sor2_snd_z80_load(void);                  /* @routine $040D80: the Z80 program from $0559C2 */
-void snd_fm_channel(snd_ch_t *c);              /* @routine $040E46 */
-/* @routine $041646: release rates of the channel's operators to $FF ($80 + D7.B, step 4) on A3.
+void sor2_snd_z80_load(void);                  /* $040D80: the Z80 program from $0559C2 */
+void snd_fm_channel(snd_ch_t *c);              /* $040E46 */
+/* $041646: release rates of the channel's operators to $FF ($80 + D7.B, step 4) on A3.
  * Leaves D0 = $0000FFFF and D1 = $FFFFFFFF; D7 as it was. */
 void snd_fm_release(snd_ch_t *c);
-void snd_fm_volume(snd_ch_t *c);               /* @routine $041A9A: total levels; carriers get D0.B */
-void snd_fm_sequence_end(snd_ch_t *c);         /* @routine $041CA4 */
+void snd_fm_volume(snd_ch_t *c);               /* $041A9A: total levels; carriers get D0.B */
+void snd_fm_sequence_end(snd_ch_t *c);         /* $041CA4 */
 
 /* --- sor2_snd_psg.c --- */
-void snd_psg_channel(snd_ch_t *c);             /* @routine $042030 */
+void snd_psg_channel(snd_ch_t *c);             /* $042030 */
 void snd_psg_cmd(snd_ch_t *c, uint32_t target); /* the PSG-only command handlers */
 
 /* --- sor2_snd_dac.c --- */
-void snd_dac_channel(snd_ch_t *c);             /* @routine $04262E */
+void snd_dac_channel(snd_ch_t *c);             /* $04262E */
 void snd_dac_cmd(snd_ch_t *c, uint32_t target); /* the sample channel's own command handlers */
 
 /* --- sor2_snd_cmd.c --- */
-void snd_mod_reset(snd_ch_t *c);               /* @routine $040DE4 */
-void snd_mod_step(snd_ch_t *c);                /* @routine $040E08 */
-uint32_t snd_psg_scale(const snd_ch_t *c, uint32_t d0); /* @routine $041F00 */
+void snd_mod_reset(snd_ch_t *c);               /* $040DE4 */
+void snd_mod_step(snd_ch_t *c);                /* $040E08 */
+uint32_t snd_psg_scale(const snd_ch_t *c, uint32_t d0); /* $041F00 */
 /* The music fade from the header flags (FM $041060, sample $0426CC, PSG $0421C6, the same code
  * thrice): true when it ends at the step that reloads the wait (+$71) and asks for the volume. */
 bool snd_fade(snd_ch_t *c);

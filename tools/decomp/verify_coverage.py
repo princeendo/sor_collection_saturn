@@ -432,8 +432,6 @@ def classify(
             out[e] = "lifted"
         elif "stub" in kinds:
             out[e] = "stub"
-        elif sound_base is not None and e >= sound_base:
-            out[e] = "sound"
     credited = set(out)
     candidates = {
         e
@@ -449,7 +447,11 @@ def classify(
                 credited.add(e)
                 grew = True
     for e in entries:
-        if e not in out:
+        if e in out:
+            continue
+        if sound_base is not None and e >= sound_base and e not in triage:
+            out[e] = "sound"  # after the inner rule: a lifted driver routine credits its inner entries
+        else:
             out[e] = RECORDED.get(triage.get(e, ""), "open")
     return out
 

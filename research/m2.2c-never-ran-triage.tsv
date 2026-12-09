@@ -390,3 +390,19 @@ $0244F6	c	called only from $0243CE inside $0242BE (Japanese path)	JP console: st
 $024500	a	pointer-like value in data at $0B6F28 (no code reads it as a code pointer); lands mid-code in $0244F6 (Japan-only)	-	$0B6F28#0	data-pointer
 $02450E	c	called only from $0242EE inside $0242BE (Japanese path)	JP console: story text	$0242EE	call
 $024522	a	pointer-like value in data at $0D8C16 (no code reads it as a code pointer); lands mid-code in $02450E (Japan-only)	-	$0D8C16#1	data-pointer
+$04070C	b	sound driver: code after the $05xx request's return in $040192; no branch, pointer or table reaches it (M2.3-audio step 2 lift)	-	-	after-return
+$0428B0	a	a word of the sample channel's command table at $04288E decoded as a call; it lands inside the BSET at $0428AE	-	$042888#0	call
+$04733C	a	a word of the sample channel's command table at $04288E decoded as a call; sequence data past the driver's code ($0428FF)	-	$042888#0	call
+$048F9C	a	a word of the sample channel's command table at $04288E decoded as a call; sequence data past the driver's code	-	$042888#0	call
+$0D08E0	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$10FFF0	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$110006	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$11005E	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$1100C0	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$111300	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$123000	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$130700	a	pointer-shaped data beyond the sound driver's code ($040000-$0428FF): sequences and samples, not code	-	-	record-pointer
+$110060	a	the instruction after a data word decoded as a return, beyond the sound driver's code; sequence and sample data	-	-	after-return
+$1100C2	a	the instruction after a data word decoded as a return, beyond the sound driver's code; sequence and sample data	-	-	after-return
+$1100C4	a	the instruction after a data word decoded as a return, beyond the sound driver's code; sequence and sample data	-	-	after-return
+$1100C6	a	the instruction after a data word decoded as a return, beyond the sound driver's code; sequence and sample data	-	-	after-return

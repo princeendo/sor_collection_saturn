@@ -309,3 +309,11 @@ latency, so d5 trailed by more. Not growing (the later pause replayed
 less). Unknown: why d5 trails by up to ~6 timer steps, and the figure on
 the console. Harmless after a pause; matters if a later step relies on d5
 being within one step.
+
+## SoR2 sound driver paths no route runs (M2.3-audio, 2026-12-09)
+
+The native driver lifts paths no route or the soak reaches: the fade-in
+(header +$0C bit 2), the Z80-busy retry before a YM write, the D1 ≠ 0
+request path, some PSG volume clamps, and the sample channel's panning
+and extended commands. They follow the listing but are unchecked. A
+soak that answers `$1FFD` as busy would cover the retry.
