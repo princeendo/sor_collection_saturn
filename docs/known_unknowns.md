@@ -277,3 +277,11 @@ never reaches its loop: something before it (`sat_audio_bgm_stop`,
 end mark (`SOR2_END_MARK`) is written before those calls for this reason.
 Unknown: which call waits, and whether the halt screen ever shows. It does
 not change any measured figure. Look at it when the halt screen matters.
+
+## SoR2 column scroll's VDP2 cycle slot on hardware (M2.3-video, 2026-12-09)
+
+Plane A's column scroll reads the NBG0 vertical cell scroll table in VRAM
+bank A0's T0 slot, before NBG0's pattern names. Mednafen draws it as
+expected (Stage 3's ship within the accepted edge error). Unknown: whether
+a real VDP2 accepts that slot order with NBG0–NBG3 all on. Check on the
+console at Stage 3's ship.

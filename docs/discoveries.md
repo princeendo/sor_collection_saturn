@@ -1858,3 +1858,13 @@ machine (`tools/pack/sor2_residency.py`): 208,146 LZ and art accesses,
   move on its script).
 
 [Record](../research/inv-005-residency-contract.md).
+
+## SoR2's late area-change frames: the map block's copy (M2.3-video, 2026-12-09)
+
+Each area change unpacks the area's map block (16–32 KiB) to `$FF0000`,
+writes the plane from it and redraws it in one logic tick; the Genesis
+itself stalls 1.5–10 frames there. On the Saturn the copy from Low WRAM
+costs about 1,220 of 3,507 FRT/128 ticks for 32 KiB (8 KiB: Low WRAM 305,
+cartridge 369, High WRAM 115; the SH-2 DMAC from Low WRAM 278). Every
+VDP1 overrun seen on whole routes is on such a late commit.
+[Record](../research/m2.3-video.md).
