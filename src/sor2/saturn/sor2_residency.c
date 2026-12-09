@@ -78,6 +78,62 @@ static sor2_res_stats_t s_stats;
 
 static uint32_t sectors(unsigned p) { return sat_pak_sector_round(s_size[p]); }
 
+/* The map-block slot. Each area change unpacks the area's map block
+ * ($00970E: per stage, per area, a stream to $FF0000, 16-32 KiB) and
+ * redraws the plane in one tick; from the Low WRAM stage region the copy
+ * alone is a third of the frame. The slot holds the next area's block in
+ * High WRAM, filled ahead a step a frame. The bytes are the stream's either
+ * way: a wrong guess costs only the copy the game makes now. */
+#define SLOT_BYTES 32768u
+#define SLOT_STEP 4096u
+static uint8_t s_slot[SLOT_BYTES] __attribute__((aligned(16)));
+static uint32_t s_slot_addr, s_slot_size, s_slot_packed, s_slot_at;
+static bool s_slot_on;
+
+const uint8_t *sor2_slot(uint32_t addr, uint32_t *size, uint32_t *packed) {
+    if (!s_slot_on || addr != s_slot_addr || s_slot_size == 0u || s_slot_at != s_slot_size) return 0;
+    *size = s_slot_size;
+    *packed = s_slot_packed;
+    s_stats.slot_hits++;
+    return s_slot;
+}
+
+static uint32_t follow(uint32_t at) {
+    const uint8_t *const p = sor2_data_or_null(at, 2u);
+    return p == 0 ? 0u : at + (uint32_t)(int32_t)(int16_t)sor2_be16(p);
+}
+
+/* The stream of the area after this one ($FFFC44 + 2), 0 if none. */
+static uint32_t next_map_block(void) {
+    const uint32_t mode = sor2_r8(0xFFFFFC03u) & 0x7Cu;
+    if (mode != 0x14u && mode != 0x08u) return 0u; /* the game or its demo */
+    const uint32_t stage = follow(0x00970Eu + (uint32_t)(int32_t)(int16_t)sor2_r16(0xFFFFFC42u));
+    if (stage == 0u) return 0u;
+    const uint8_t *const e =
+        sor2_data_or_null(stage + (uint32_t)(int32_t)(int16_t)(uint16_t)((sor2_r16(0xFFFFFC44u) + 2u) * 2u), 4u);
+    return e == 0 ? 0u : sor2_be32(e) & 0x00FFFFFFu;
+}
+
+bool sor2_res_slot_step(void) {
+    if (!s_slot_on) return false;
+    const uint32_t want = next_map_block();
+    if (want == 0u) return false;
+    if (want != s_slot_addr) {
+        s_slot_addr = want;
+        s_slot_size = s_slot_at = 0u;
+    }
+    if (s_slot_size != 0u && s_slot_at == s_slot_size) return false;
+    uint32_t size, packed;
+    const uint8_t *const src = sor2_unpacked_resident(want, &size, &packed);
+    if (src == 0 || size > SLOT_BYTES) return false; /* not loaded yet, or too big */
+    s_slot_size = size;
+    s_slot_packed = packed;
+    const uint32_t n = size - s_slot_at < SLOT_STEP ? size - s_slot_at : SLOT_STEP;
+    memcpy(s_slot + s_slot_at, src + s_slot_at, n);
+    s_slot_at += n;
+    return true;
+}
+
 void sor2_res_init(const uint32_t sizes[SOR2_RES_PACKS], uint8_t *region, uint8_t *area0, uint8_t *area1) {
     memcpy(s_size, sizes, sizeof(s_size));
     s_region = region;
@@ -95,6 +151,8 @@ void sor2_res_init(const uint32_t sizes[SOR2_RES_PACKS], uint8_t *region, uint8_
     s_load_area = -1;
     s_force = false;
     memset(&s_stats, 0, sizeof(s_stats));
+    s_slot_on = true;
+    s_slot_addr = s_slot_size = s_slot_at = 0u;
 }
 
 const sor2_res_stats_t *sor2_res_stats(void) { return &s_stats; }

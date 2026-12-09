@@ -99,8 +99,23 @@ static const uint8_t *unpacked(uint32_t addr, uint32_t *size, uint32_t *packed) 
     return 0;
 }
 
+/* A platform's copy of one stream nearer the CPU (the Saturn's map-block
+ * slot, sor2_residency.c): the same bytes, or NULL. */
+__attribute__((weak)) const uint8_t *sor2_slot(uint32_t addr, uint32_t *size, uint32_t *packed) {
+    (void)addr;
+    (void)size;
+    (void)packed;
+    return 0;
+}
+
+const uint8_t *sor2_unpacked_resident(uint32_t addr, uint32_t *size, uint32_t *packed) {
+    return unpacked(addr & 0x00FFFFFFu, size, packed);
+}
+
 const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed) {
     addr &= 0x00FFFFFFu;
+    const uint8_t *const s = sor2_slot(addr, size, packed);
+    if (s != 0) return s;
     const uint8_t *const p = unpacked(addr, size, packed);
     return p != 0 || !sor2_pack_miss() ? p : unpacked(addr, size, packed);
 }

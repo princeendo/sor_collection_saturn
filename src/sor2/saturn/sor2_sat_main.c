@@ -594,6 +594,7 @@ static void boot_halt(const char *why) {
 }
 
 static uint16_t frt(void) { return cpu_frt_count_get(); }
+#define SOR2_SLOT_BUSY 2800u /* FRT/128 ticks: 80% of the 3,507-tick frame */
 
 static bool vdp1_done(void) { return (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) != 0u; }
 
@@ -878,6 +879,9 @@ int main(void) {
         sor2_rnd_commit();
 #ifndef SOR2_CART_PACKS
         (void)sor2_res_update(); /* the packs the next frame's logic reads */
+        /* The next area's map block, a step at a time in frames that had the
+         * room (a 4 KiB step from Low WRAM is about 150 ticks). */
+        if (s_t.busy < SOR2_SLOT_BUSY) (void)sor2_res_slot_step();
         {
             const sor2_res_stats_t *const rs = sor2_res_stats();
             g_sor2_probe.res_loads = rs->loads;
@@ -889,6 +893,7 @@ int main(void) {
             g_sor2_probe.res_requests = rs->requests;
             g_sor2_probe.res_waits = rs->waits;
             g_sor2_probe.pak_buffer_min = sat_audio_pak_buffer_min();
+            g_sor2_probe.res_slot_hits = rs->slot_hits;
         }
 #endif
         if (sat_video_stats()->v1_dropped != dropped0) {

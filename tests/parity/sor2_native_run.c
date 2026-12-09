@@ -517,6 +517,7 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         }
         misses = sor2_res_stats()->misses;
         (void)sor2_res_update(); /* after the tick, as the Saturn after its commit */
+        (void)sor2_res_slot_step(); /* every tick: the host has no frame budget */
     }
     if (tick >= 1u && s_hold_life) md_sor2_hold_life(g_wram);
     bool ok = !s_failed && lag_ok;
@@ -819,9 +820,10 @@ int main(int argc, char **argv) {
     if (s_residency) {
         const sor2_res_stats_t *const r = sor2_res_stats();
         printf("residency: %u loads (%u bytes), %u copies, %u read over frames (%u finished by a miss), "
-               "%u misses, %u failures (last %04X)\n",
+               "%u misses, %u failures (last %04X), %u from the map-block slot\n",
                (unsigned)r->loads, (unsigned)r->bytes, (unsigned)r->copies, (unsigned)r->requests,
-               (unsigned)r->waits, (unsigned)r->misses, (unsigned)r->failures, (unsigned)r->last_fail);
+               (unsigned)r->waits, (unsigned)r->misses, (unsigned)r->failures, (unsigned)r->last_fail,
+               (unsigned)r->slot_hits);
         if (r->failures != 0u) s_failed = true;
     }
     const bool pass = rc == 0 && !s_failed && s_resynced == 0u && s_lag_mismatch == 0u;

@@ -137,6 +137,8 @@ bool sor2_pack_miss(void);
  * their count in `size` and the stream's packed length in `packed`. NULL
  * when no loaded pack holds a stream starting there. */
 const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed);
+/* sor2_unpacked over the loaded packs only: no slot, no load on a miss. */
+const uint8_t *sor2_unpacked_resident(uint32_t addr, uint32_t *size, uint32_t *packed);
 
 /* --- platform boundary: provided by the build, not lifted --- */
 

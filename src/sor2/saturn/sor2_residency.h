@@ -33,6 +33,7 @@ typedef struct {
     uint32_t last_fail; /* its pack and why, (pack << 8) | why */
     uint32_t requests;  /* packs read over frames (object packs during play) */
     uint32_t waits;     /* of those, finished at once by a miss */
+    uint32_t slot_hits; /* streams unpacked from the map-block slot */
 } sor2_res_stats_t;
 
 /* sizes: each pack's byte size (0: none). region/area: the stage region
@@ -40,6 +41,10 @@ typedef struct {
 void sor2_res_init(const uint32_t sizes[SOR2_RES_PACKS], uint8_t *region, uint8_t *area0, uint8_t *area1);
 /* Brings residency up to the work RAM's state; true when a pack changed. */
 bool sor2_res_update(void);
+/* The map-block slot (M2.3-load): copies up to 4 KiB more of the next
+ * area's map block into a 32 KiB buffer, which sor2_unpacked then serves
+ * from. Call it in frames with that much slack; true when it copied. */
+bool sor2_res_slot_step(void);
 const sor2_res_stats_t *sor2_res_stats(void);
 /* Where a pack is resident, or NULL. */
 const uint8_t *sor2_res_where(unsigned pack);

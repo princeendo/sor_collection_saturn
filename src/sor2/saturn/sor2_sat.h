@@ -187,7 +187,7 @@ typedef struct {
 #define SOR2_FL_V1_DROP    0x0020u /* the VDP1 list was not plotted: the last plot had not ended by V(n) (sat_video v1_dropped) */
 #define SOR2_FL_LOST       0x0040u /* no logic this frame: the last handler's stage DMA lost the tick (D-107) */
 
-#define SOR2_FRAME_RING 2048u  /* records kept (the last ones; frame f, from 1, at (f - 1) % SOR2_FRAME_RING) */
+#define SOR2_FRAME_RING 512u   /* records kept (the last ones; frame f, from 1, at (f - 1) % SOR2_FRAME_RING) */
 #define SOR2_LOAD_FRAMES 12288u /* per-frame busy share and plot slack kept for the first frames */
 #define SOR2_LATE_LIST 64u      /* late frames listed */
 #define SOR2_MUSIC_LIST 8u      /* music starts listed */
@@ -271,6 +271,7 @@ typedef struct {
     /* version 8: pack residency (M2.3-load, sor2_residency.h), every frame */
     uint32_t res_loads, res_copies, res_bytes, res_misses, res_failures, res_last_fail, res_requests, res_waits;
     uint32_t pak_buffer_min; /* least stream ring + FIFO bytes during a pack read (0xFFFFFFFF none) */
+    uint32_t res_slot_hits;  /* streams unpacked from the map-block slot */
 } sor2_probe_t;
 
 #endif
