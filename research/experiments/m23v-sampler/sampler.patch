@@ -1,0 +1,406 @@
+From e3e7280eb353f948c2264ba2146253ef6d541804 Mon Sep 17 00:00:00 2001
+From: Colin <13876322+princeendo@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 08:51:14 -0600
+Subject: [PATCH 1/7] exp: time sor2_decompress in the heavy record's spin
+ field
+
+---
+ src/sor2/game/sor2_lz.c         | 4 ++++
+ src/sor2/saturn/sor2_sat_main.c | 6 ++++--
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/src/sor2/game/sor2_lz.c b/src/sor2/game/sor2_lz.c
+index 497e46ed..e81d2961 100644
+--- a/src/sor2/game/sor2_lz.c
++++ b/src/sor2/game/sor2_lz.c
+@@ -22,7 +22,10 @@
+  * takes the length from it); A0, past the final flag byte, is returned
+  * with it.
+  */
++uint16_t sor2_exp_frt(void);
++uint32_t g_exp_lz_ticks;
+ sor2_lz_t sor2_decompress(uint32_t src, uint32_t dst) {
++    const uint16_t t0 = sor2_exp_frt();
+     uint32_t size, packed;
+     const uint8_t *out = sor2_unpacked(src, &size, &packed);
+     if (out == 0 || (dst & 0xFFFFu) + size > 0x10000u) {
+@@ -30,5 +33,6 @@ sor2_lz_t sor2_decompress(uint32_t src, uint32_t dst) {
+         return (sor2_lz_t){src, dst};
+     }
+     memcpy(&g_wram[dst & 0xFFFFu], out, size);
++    g_exp_lz_ticks += (uint16_t)(sor2_exp_frt() - t0);
+     return (sor2_lz_t){src + packed, dst + size};
+ }
+diff --git a/src/sor2/saturn/sor2_sat_main.c b/src/sor2/saturn/sor2_sat_main.c
+index dd2817f3..fcfffb2c 100644
+--- a/src/sor2/saturn/sor2_sat_main.c
++++ b/src/sor2/saturn/sor2_sat_main.c
+@@ -553,6 +553,8 @@ static void boot_halt(const char *why) {
+ }
+ 
+ static uint16_t frt(void) { return cpu_frt_count_get(); }
++uint16_t sor2_exp_frt(void) { return cpu_frt_count_get(); }
++extern uint32_t g_exp_lz_ticks;
+ 
+ static bool vdp1_done(void) { return (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) != 0u; }
+ 
+@@ -754,7 +756,7 @@ int main(void) {
+         const uint32_t data0 = sor2_vdp_port_stats()->data_writes;
+         const uint32_t fill0 = sor2_vdp_port_stats()->fill, copy0 = sor2_vdp_port_stats()->copy;
+         const uint64_t dma0 = sor2_vdp_port_stats()->dma_bytes;
+-        const uint32_t spin0 = sat_hw_smpc_mark()->spins;
++        const uint32_t spin0 = g_exp_lz_ticks;
+         const uint32_t ev0 = sor2_rnd_stats()->vram_events;
+         s_extra_wait = false;
+         /* The lost tick (D-107; AGENTS.md's exception, Colin's decision of
+@@ -870,7 +872,7 @@ int main(void) {
+                 hv->fills = (uint16_t)((sor2_vdp_port_stats()->fill - fill0) << 8 |
+                                        ((sor2_vdp_port_stats()->copy - copy0) & 0xFFu));
+                 hv->dma = (uint16_t)((sor2_vdp_port_stats()->dma_bytes - dma0) >> 4);
+-                hv->spin = (uint16_t)(sat_hw_smpc_mark()->spins - spin0);
++                hv->spin = (uint16_t)(g_exp_lz_ticks - spin0);
+                 hv->events = (uint16_t)(sor2_rnd_stats()->vram_events - ev0);
+             }
+             g_sor2_probe.heavy++;
+-- 
+2.54.0 (Apple Git-157)
+
+
+From bc0e210f3bd549dc6b94e13f46633332b4a02beb Mon Sep 17 00:00:00 2001
+From: Colin <13876322+princeendo@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 08:59:56 -0600
+Subject: [PATCH 2/7] exp: PC sampler for slow frames
+
+---
+ src/sor2/saturn/sor2_sat_main.c | 58 +++++++++++++++++++++++++++++++++
+ 1 file changed, 58 insertions(+)
+
+diff --git a/src/sor2/saturn/sor2_sat_main.c b/src/sor2/saturn/sor2_sat_main.c
+index fcfffb2c..bd8171ef 100644
+--- a/src/sor2/saturn/sor2_sat_main.c
++++ b/src/sor2/saturn/sor2_sat_main.c
+@@ -553,6 +553,46 @@ static void boot_halt(const char *why) {
+ }
+ 
+ static uint16_t frt(void) { return cpu_frt_count_get(); }
++#ifdef SOR2_EXP_SAMPLE
++/* Experiment only (M2.3-video): FRT output compare A samples the PC every
++ * 16 FRT/128 ticks while armed, into g_exp_samp (magic "S2SAMPL0"). */
++enum { EXP_CAP = 4096 };
++struct exp_samp { char magic[8]; uint32_t self, n, armed; uint32_t pc[EXP_CAP]; };
++__attribute__((used)) volatile struct exp_samp g_exp_samp;
++__asm__(
++    "    .pushsection .text\n    .balign 4\n    .global _exp_samp_isr\n_exp_samp_isr:\n"
++    "    mov.l r0,@-r15\n    mov.l r1,@-r15\n    mov.l r2,@-r15\n    mov.l r3,@-r15\n"
++    "    stc sr,r0\n    or #0xF0,r0\n    ldc r0,sr\n"
++    "    mov.l .Lx_buf,r3\n    mov.l @(16,r3),r0\n    tst r0,r0\n    bt 2f\n"
++    "    mov.l @(12,r3),r2\n    mov.l .Lx_cap,r1\n    cmp/hs r1,r2\n    bt 2f\n"
++    "    mov.l @(16,r15),r1\n    mov r2,r0\n    shll2 r0\n    add #20,r0\n    mov.l r1,@(r0,r3)\n"
++    "    add #1,r2\n    mov.l r2,@(12,r3)\n"
++    "2:  mov.l .Lx_frt,r1\n    mov.b @(3,r1),r0\n    mov r0,r3\n"
++    "    mov.b @(2,r1),r0\n    extu.b r0,r2\n    shll8 r2\n    mov.b @(3,r1),r0\n    extu.b r0,r0\n    or r0,r2\n"
++    "    add #16,r2\n    mov r2,r0\n    shlr8 r0\n    mov.b r0,@(4,r1)\n    mov r2,r0\n    mov.b r0,@(5,r1)\n"
++    "    mov.b @(1,r1),r0\n    and #0xF7,r0\n    mov.b r0,@(1,r1)\n    mov r3,r0\n    mov.b r0,@(4,r1)\n    mov.b @(1,r1),r0\n"
++    "    mov.l @r15+,r3\n    mov.l @r15+,r2\n    mov.l @r15+,r1\n    mov.l @r15+,r0\n    rte\n    nop\n"
++    "    .balign 4\n.Lx_buf: .long _g_exp_samp\n.Lx_cap: .long 4096\n.Lx_frt: .long 0xFFFFFE10\n    .popsection\n");
++extern void exp_samp_isr(void);
++static void exp_samp_start(void) {
++    memcpy((void *)g_exp_samp.magic, "S2SAMPL0", 8);
++    g_exp_samp.self = (uint32_t)(uintptr_t)&g_exp_samp;
++    cpu_intc_mask_set(15);
++    MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) & (uint8_t)~0x08u);
++    cpu_intc_ihr_set(CPU_INTC_INTERRUPT_FRT_OCI, exp_samp_isr);
++    MEMORY_WRITE(16, CPU(IPRB), (uint16_t)((MEMORY_READ(16, CPU(IPRB)) & 0xF0FFu) | (13u << 8)));
++    MEMORY_WRITE(8, CPU(TOCR), MEMORY_READ(8, CPU(TOCR)) & (uint8_t)~0x10u);
++    const uint16_t next = (uint16_t)(cpu_frt_count_get() + 16u);
++    MEMORY_WRITE(8, CPU(OCRAH), (uint8_t)(next >> 8));
++    MEMORY_WRITE(8, CPU(OCRAL), (uint8_t)next);
++    (void)MEMORY_READ(8, CPU(FTCSR));
++    MEMORY_WRITE(8, CPU(FTCSR), MEMORY_READ(8, CPU(FTCSR)) & (uint8_t)~0x08u);
++    MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) | 0x08u);
++    cpu_intc_mask_set(0);
++}
++static void exp_mark(uint32_t m) { if (g_exp_samp.n < EXP_CAP) g_exp_samp.pc[g_exp_samp.n++] = m; }
++#endif
++
+ uint16_t sor2_exp_frt(void) { return cpu_frt_count_get(); }
+ extern uint32_t g_exp_lz_ticks;
+ 
+@@ -702,6 +742,9 @@ int main(void) {
+     sor2_sat_io_set_clock(frt);
+     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
+     sor2_rnd_init(); /* the renderer takes VDP1 and VDP2 from the text console */
++#ifdef SOR2_EXP_SAMPLE
++    exp_samp_start();
++#endif
+ #ifdef SOR2_SPRITE_MODE
+     sor2_rnd_set_original(SOR2_SPRITE_MODE == 1); /* a picture check's build: the launcher has no option yet */
+ #else
+@@ -764,6 +807,11 @@ int main(void) {
+          * handler the Genesis's logic does not run this tick, so neither
+          * does this one. A data rule (sor2_vblank_tick_lost): no timing. */
+         const bool lost = s_tick_lost;
++#ifdef SOR2_EXP_SAMPLE
++        const uint32_t xn0 = g_exp_samp.n;
++        exp_mark(0xF0000000u | frame);
++        g_exp_samp.armed = frame >= SOR2_HEAVY_FROM;
++#endif
+         if (lost) {
+             if (g_sor2_probe.lost < SOR2_LATE_LIST) g_sor2_probe.lost_list[g_sor2_probe.lost] = frame;
+             g_sor2_probe.lost++;
+@@ -775,6 +823,9 @@ int main(void) {
+         }
+         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
+         const uint16_t t1 = frt();
++#ifdef SOR2_EXP_SAMPLE
++        exp_mark(0xE0000000u | frame);
++#endif
+         const uint32_t dec1 = io->vdp_ticks;
+ #ifdef SOR2_HOLD_LIFE
+         hold_life(); /* after the tick's logic, as run_mdrt after each step */
+@@ -798,8 +849,15 @@ int main(void) {
+             g_sor2_probe.music_at[s_music_listed++] = frame;
+         }
+         const uint16_t t2 = frt();
++#ifdef SOR2_EXP_SAMPLE
++        exp_mark(0xD0000000u | frame);
++#endif
+         sor2_rnd_build();
+         const uint16_t t3 = frt();
++#ifdef SOR2_EXP_SAMPLE
++        g_exp_samp.armed = 0u;
++        if ((uint16_t)(t3 - tp) < 3000u) g_exp_samp.n = xn0;
++#endif
+         const bool v1_done_t3 = vdp1_done();
+ 
+         const uint16_t dec_vbl = (uint16_t)(dec2 - dec1);
+-- 
+2.54.0 (Apple Git-157)
+
+
+From 8d76425ae67f386c4ce5716671ee45b644f48e3a Mon Sep 17 00:00:00 2001
+From: Colin <13876322+princeendo@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 09:30:25 -0600
+Subject: [PATCH 3/7] exp: smaller sample buffer
+
+---
+ src/sor2/saturn/sor2_sat_main.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/sor2/saturn/sor2_sat_main.c b/src/sor2/saturn/sor2_sat_main.c
+index bd8171ef..144c71c7 100644
+--- a/src/sor2/saturn/sor2_sat_main.c
++++ b/src/sor2/saturn/sor2_sat_main.c
+@@ -556,7 +556,7 @@ static uint16_t frt(void) { return cpu_frt_count_get(); }
+ #ifdef SOR2_EXP_SAMPLE
+ /* Experiment only (M2.3-video): FRT output compare A samples the PC every
+  * 16 FRT/128 ticks while armed, into g_exp_samp (magic "S2SAMPL0"). */
+-enum { EXP_CAP = 4096 };
++enum { EXP_CAP = 2048 };
+ struct exp_samp { char magic[8]; uint32_t self, n, armed; uint32_t pc[EXP_CAP]; };
+ __attribute__((used)) volatile struct exp_samp g_exp_samp;
+ __asm__(
+@@ -572,7 +572,7 @@ __asm__(
+     "    add #16,r2\n    mov r2,r0\n    shlr8 r0\n    mov.b r0,@(4,r1)\n    mov r2,r0\n    mov.b r0,@(5,r1)\n"
+     "    mov.b @(1,r1),r0\n    and #0xF7,r0\n    mov.b r0,@(1,r1)\n    mov r3,r0\n    mov.b r0,@(4,r1)\n    mov.b @(1,r1),r0\n"
+     "    mov.l @r15+,r3\n    mov.l @r15+,r2\n    mov.l @r15+,r1\n    mov.l @r15+,r0\n    rte\n    nop\n"
+-    "    .balign 4\n.Lx_buf: .long _g_exp_samp\n.Lx_cap: .long 4096\n.Lx_frt: .long 0xFFFFFE10\n    .popsection\n");
++    "    .balign 4\n.Lx_buf: .long _g_exp_samp\n.Lx_cap: .long 2048\n.Lx_frt: .long 0xFFFFFE10\n    .popsection\n");
+ extern void exp_samp_isr(void);
+ static void exp_samp_start(void) {
+     memcpy((void *)g_exp_samp.magic, "S2SAMPL0", 8);
+-- 
+2.54.0 (Apple Git-157)
+
+
+From e877a2fc7e6d983c283badc9a9e06d3a161a2138 Mon Sep 17 00:00:00 2001
+From: Colin <13876322+princeendo@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 09:46:32 -0600
+Subject: [PATCH 4/7] exp: copy timings by source
+
+---
+ src/sor2/saturn/sor2_sat_main.c | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/src/sor2/saturn/sor2_sat_main.c b/src/sor2/saturn/sor2_sat_main.c
+index 144c71c7..6d257f4a 100644
+--- a/src/sor2/saturn/sor2_sat_main.c
++++ b/src/sor2/saturn/sor2_sat_main.c
+@@ -557,7 +557,7 @@ static uint16_t frt(void) { return cpu_frt_count_get(); }
+ /* Experiment only (M2.3-video): FRT output compare A samples the PC every
+  * 16 FRT/128 ticks while armed, into g_exp_samp (magic "S2SAMPL0"). */
+ enum { EXP_CAP = 2048 };
+-struct exp_samp { char magic[8]; uint32_t self, n, armed; uint32_t pc[EXP_CAP]; };
++struct exp_samp { char magic[8]; uint32_t self, n, armed; uint32_t pc[EXP_CAP]; uint32_t t_cart, t_low, t_high; };
+ __attribute__((used)) volatile struct exp_samp g_exp_samp;
+ __asm__(
+     "    .pushsection .text\n    .balign 4\n    .global _exp_samp_isr\n_exp_samp_isr:\n"
+@@ -576,6 +576,19 @@ __asm__(
+ extern void exp_samp_isr(void);
+ static void exp_samp_start(void) {
+     memcpy((void *)g_exp_samp.magic, "S2SAMPL0", 8);
++    {   /* 8 KiB copy times, FRT/128 ticks: cartridge, Low WRAM, High WRAM sources. */
++        void *const d = (void *)g_exp_samp.pc;
++        uint16_t t = cpu_frt_count_get();
++        memcpy(d, (const void *)0x22400000u, 8192u);
++        memcpy(d, (const void *)0x02400000u, 8192u);
++        g_exp_samp.t_cart = (uint16_t)(cpu_frt_count_get() - t);
++        t = cpu_frt_count_get();
++        memcpy(d, (const void *)0x00200000u, 8192u);
++        g_exp_samp.t_low = (uint16_t)(cpu_frt_count_get() - t);
++        t = cpu_frt_count_get();
++        memcpy(d, (const void *)0x06010000u, 8192u);
++        g_exp_samp.t_high = (uint16_t)(cpu_frt_count_get() - t);
++    }
+     g_exp_samp.self = (uint32_t)(uintptr_t)&g_exp_samp;
+     cpu_intc_mask_set(15);
+     MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) & (uint8_t)~0x08u);
+-- 
+2.54.0 (Apple Git-157)
+
+
+From 3439082e8c55097ce9834738ce44ae51a301cf3f Mon Sep 17 00:00:00 2001
+From: Colin <13876322+princeendo@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 09:46:42 -0600
+Subject: [PATCH 5/7] exp: cold copies only
+
+---
+ src/sor2/saturn/sor2_sat_main.c | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/src/sor2/saturn/sor2_sat_main.c b/src/sor2/saturn/sor2_sat_main.c
+index 6d257f4a..87b2fabb 100644
+--- a/src/sor2/saturn/sor2_sat_main.c
++++ b/src/sor2/saturn/sor2_sat_main.c
+@@ -579,7 +579,6 @@ static void exp_samp_start(void) {
+     {   /* 8 KiB copy times, FRT/128 ticks: cartridge, Low WRAM, High WRAM sources. */
+         void *const d = (void *)g_exp_samp.pc;
+         uint16_t t = cpu_frt_count_get();
+-        memcpy(d, (const void *)0x22400000u, 8192u);
+         memcpy(d, (const void *)0x02400000u, 8192u);
+         g_exp_samp.t_cart = (uint16_t)(cpu_frt_count_get() - t);
+         t = cpu_frt_count_get();
+-- 
+2.54.0 (Apple Git-157)
+
+
+From 133bad2737b665a9333db215a86da6a20041521a Mon Sep 17 00:00:00 2001
+From: Colin <13876322+princeendo@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 10:05:57 -0600
+Subject: [PATCH 6/7] exp: DMAC copy timings, LZ call log
+
+---
+ src/sor2/game/sor2_lz.c         |  1 +
+ src/sor2/saturn/sor2_sat_main.c | 24 +++++++++++++++++++++++-
+ 2 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/src/sor2/game/sor2_lz.c b/src/sor2/game/sor2_lz.c
+index e81d2961..ce4aed1f 100644
+--- a/src/sor2/game/sor2_lz.c
++++ b/src/sor2/game/sor2_lz.c
+@@ -33,6 +33,7 @@ sor2_lz_t sor2_decompress(uint32_t src, uint32_t dst) {
+         return (sor2_lz_t){src, dst};
+     }
+     memcpy(&g_wram[dst & 0xFFFFu], out, size);
++    { extern void sor2_exp_lz(uint32_t, uint32_t, uint32_t); sor2_exp_lz(src, dst, size); }
+     g_exp_lz_ticks += (uint16_t)(sor2_exp_frt() - t0);
+     return (sor2_lz_t){src + packed, dst + size};
+ }
+diff --git a/src/sor2/saturn/sor2_sat_main.c b/src/sor2/saturn/sor2_sat_main.c
+index 87b2fabb..f3f24865 100644
+--- a/src/sor2/saturn/sor2_sat_main.c
++++ b/src/sor2/saturn/sor2_sat_main.c
+@@ -557,7 +557,7 @@ static uint16_t frt(void) { return cpu_frt_count_get(); }
+ /* Experiment only (M2.3-video): FRT output compare A samples the PC every
+  * 16 FRT/128 ticks while armed, into g_exp_samp (magic "S2SAMPL0"). */
+ enum { EXP_CAP = 2048 };
+-struct exp_samp { char magic[8]; uint32_t self, n, armed; uint32_t pc[EXP_CAP]; uint32_t t_cart, t_low, t_high; };
++struct exp_samp { char magic[8]; uint32_t self, n, armed; uint32_t pc[EXP_CAP]; uint32_t t_cart, t_low, t_high, d_cart, d_low, d_low_cs; uint32_t lz_n; uint32_t lz[64][4]; };
+ __attribute__((used)) volatile struct exp_samp g_exp_samp;
+ __asm__(
+     "    .pushsection .text\n    .balign 4\n    .global _exp_samp_isr\n_exp_samp_isr:\n"
+@@ -587,6 +587,20 @@ static void exp_samp_start(void) {
+         t = cpu_frt_count_get();
+         memcpy(d, (const void *)0x06010000u, 8192u);
+         g_exp_samp.t_high = (uint16_t)(cpu_frt_count_get() - t);
++        static const uint32_t srcs[3] = { 0x02400000u, 0x00200000u, 0x00200000u };
++        for (unsigned i = 0; i < 3u; i++) {
++            cpu_dmac_cfg_t c = { .channel = 0, .src_mode = CPU_DMAC_SOURCE_INCREMENT,
++                .dst_mode = CPU_DMAC_DESTINATION_INCREMENT, .stride = CPU_DMAC_STRIDE_16_BYTES,
++                .bus_mode = i == 2u ? CPU_DMAC_BUS_MODE_CYCLE_STEAL : CPU_DMAC_BUS_MODE_BURST,
++                .src = srcs[i], .dst = (uint32_t)(uintptr_t)d | 0x20000000u, .len = 8192u, .ihr = NULL };
++            cpu_dmac_enable();
++            t = cpu_frt_count_get();
++            cpu_dmac_channel_config_set(&c);
++            cpu_dmac_channel_start(0);
++            cpu_dmac_channel_wait(0);
++            (&g_exp_samp.d_cart)[i] = (uint16_t)(cpu_frt_count_get() - t);
++        }
++        g_exp_samp.n = 0u;
+     }
+     g_exp_samp.self = (uint32_t)(uintptr_t)&g_exp_samp;
+     cpu_intc_mask_set(15);
+@@ -602,6 +616,13 @@ static void exp_samp_start(void) {
+     MEMORY_WRITE(8, CPU(TIER), MEMORY_READ(8, CPU(TIER)) | 0x08u);
+     cpu_intc_mask_set(0);
+ }
++static uint32_t s_exp_frame;
++void sor2_exp_lz(uint32_t src, uint32_t dst, uint32_t size) {
++    if (s_exp_frame >= SOR2_HEAVY_FROM && g_exp_samp.lz_n < 64u) {
++        volatile uint32_t *const e = g_exp_samp.lz[g_exp_samp.lz_n++];
++        e[0] = s_exp_frame; e[1] = src; e[2] = dst; e[3] = size;
++    }
++}
+ static void exp_mark(uint32_t m) { if (g_exp_samp.n < EXP_CAP) g_exp_samp.pc[g_exp_samp.n++] = m; }
+ #endif
+ 
+@@ -822,6 +843,7 @@ int main(void) {
+ #ifdef SOR2_EXP_SAMPLE
+         const uint32_t xn0 = g_exp_samp.n;
+         exp_mark(0xF0000000u | frame);
++        s_exp_frame = frame;
+         g_exp_samp.armed = frame >= SOR2_HEAVY_FROM;
+ #endif
+         if (lost) {
+-- 
+2.54.0 (Apple Git-157)
+
+
+From 11a8effc4d5a6a8ae4bebae6ee6b4fd63e06b935 Mon Sep 17 00:00:00 2001
+From: Colin <13876322+princeendo@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 11:12:22 -0600
+Subject: [PATCH 7/7] exp: list VDP1 overruns
+
+---
+ src/sor2/saturn/sor2_sat_main.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/sor2/saturn/sor2_sat_main.c b/src/sor2/saturn/sor2_sat_main.c
+index f3f24865..ef238ad1 100644
+--- a/src/sor2/saturn/sor2_sat_main.c
++++ b/src/sor2/saturn/sor2_sat_main.c
+@@ -618,7 +618,7 @@ static void exp_samp_start(void) {
+ }
+ static uint32_t s_exp_frame;
+ void sor2_exp_lz(uint32_t src, uint32_t dst, uint32_t size) {
+-    if (s_exp_frame >= SOR2_HEAVY_FROM && g_exp_samp.lz_n < 64u) {
++    if (0) {
+         volatile uint32_t *const e = g_exp_samp.lz[g_exp_samp.lz_n++];
+         e[0] = s_exp_frame; e[1] = src; e[2] = dst; e[3] = size;
+     }
+@@ -712,6 +712,12 @@ static void v1_ends_note(uint32_t frame) {
+             g_sor2_probe.v1_slack_min_frame = f;
+         }
+         if (rel > 0) g_sor2_probe.v1_overruns++;
++#ifdef SOR2_EXP_SAMPLE
++        if (rel > 0 && g_exp_samp.lz_n < 64u) {
++            volatile uint32_t *const e = g_exp_samp.lz[g_exp_samp.lz_n++];
++            e[0] = 0x80000000u | f; e[1] = (uint32_t)rel; e[2] = s_v1_pending[i].vblank; e[3] = m.vblank;
++        }
++#endif
+         if (f <= SOR2_LOAD_FRAMES) {
+             const int32_t half = rel / 2;
+             s_v1[f - 1u] = (int8_t)(half < -127 ? -127 : half > 127 ? 127 : half);
+-- 
+2.54.0 (Apple Git-157)
+
