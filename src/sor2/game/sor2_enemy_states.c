@@ -260,22 +260,32 @@ void sor2_enemy_blink_out(uint32_t self) {
  * $FFFC22 + X is below $30 (signed), or when a player is found ($00F234)
  * within $70 in X and Y is at most $FFFC26 + $DA (unsigned); otherwise
  * +$DE bit 4 is set.
+ *
+ * It returns the D3.B it leaves: `d3`, or what $00F234 leaves when it ran
+ * (sor2_target_d3). With +$DE bit 4 set no area move follows, so the
+ * enemy pass hands it to the next handler (M2.2c-host, 1p-brawl tick
+ * 22139: $FFF300's attack height). What the reactions leave is not
+ * modelled (`d3`).
  */
-void sor2_enemy_wait_wake(uint32_t self) {
-    if (sor2_hit_reaction(self)) return;
-    if (sor2_hold_reaction(self)) return;
+uint8_t sor2_enemy_wait_wake_d3(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return d3;
+    if (sor2_hold_reaction(self)) return d3;
     if ((int16_t)(uint16_t)(sor2_r16(SCROLL_X) + sor2_r16(self + OBJ_X)) >= 0x30) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > 0x70u ||
             sor2_r16(self + OBJ_Y) > (uint16_t)(sor2_r16(SCROLL_Y) + 0xDAu)) {
             or8(self + OBJ_DE, 0x10u);
-            return;
+            return d3;
         }
     }
     sor2_w16(self + OBJ_CE, 0u);
     sor2_w16(self + OBJ_D0, 0x14u);
     sor2_w16(self + OBJ_STATE, 2u);
+    return d3;
 }
+
+void sor2_enemy_wait_wake(uint32_t self) { (void)sor2_enemy_wait_wake_d3(self, 0u); }
 
 /*
  * @routine $00E908

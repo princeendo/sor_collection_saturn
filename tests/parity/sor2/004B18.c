@@ -1,7 +1,8 @@
 /*
  * $004B18 sor2_find_touching: $004B18: the object in A2. Its callers
  * test C and, when it is set, use the touched object in A3; both are
- * compared here.
+ * compared here, with the D3.B its last $0053EA leaves ($00D6C8's y move
+ * passes it on).
  *
  * @every 60
  * @sweep 2 -96 96
@@ -19,13 +20,17 @@
  * @mutant s/(sor2_r16(self + OBJ_X) - s_half)/(sor2_r16(self + OBJ_X) - s_half + 1u)/
  * @mutant s/if (((uint16_t)(d - limit) \& 0x8000u) != 0u) {/if ((int16_t)d < (int16_t)limit) {/
  * @mutant s/|| (sor2_r8(self + OBJ_FLAGS_48) \& 0x80u) != 0u//
+ * @mutant s/? a_half : a_half \* 2u/? a_half : a_half * 3u/
+ * @mutant s/        \*d3 = depth_overlap_d3(self, other);//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    const uint32_t other = sor2_find_touching(in->a[2]);
+    uint8_t d3 = (uint8_t)in->d[3];
+    const uint32_t other = sor2_find_touching_d3(in->a[2], &d3);
+    if (d3 != (uint8_t)ref->end.d[3]) return false;
     if ((ref->end.sr & 1u) == 0u) return other == 0u;
     return other != 0u && other == ref->end.a[3];
 }
 
-SOR2_PARITY_ENTRY(0x004B18u, call, "sor2_find_touching", 2u)
+SOR2_PARITY_ENTRY(0x004B18u, call, "sor2_find_touching_d3", 2u)

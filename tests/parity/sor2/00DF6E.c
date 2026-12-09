@@ -1,7 +1,7 @@
 /*
- * $00DF6E sor2_enemy_script: the script position in A4. Its callers
- * ($00DEE4, $00DEF0) store A4 at $FFFCD2 or $FFFCD6 and read nothing
- * else; A4 is compared.
+ * $00DF6E sor2_enemy_script: the script position in A4 and D3.B. Its
+ * callers ($00DEE4, $00DEF0) store A4 at $FFFCD2 or $FFFCD6, and
+ * $00DE6A leaves D3.B to the enemy pass; A4 and D3.B are compared.
  *
  * @every 450
  *
@@ -54,11 +54,14 @@
  * @mutant s/if ((int16_t)sor2_r16(DELAY) >= 0) sor2_w16(DELAY, ENEMY_DELAY);/sor2_w16(DELAY, ENEMY_DELAY);/
  * @mutant s/ENEMY_DELAY = 0x32u/ENEMY_DELAY = 0x31u/
  * @mutant s/for (;; rec += ENEMY_RECORD)/for (;; rec += 22u)/
+ * @mutant s/d3 = (uint8_t)arg;/d3 = (uint8_t)(arg >> 8);/
+ * @mutant s/\*d3 = (uint8_t)arg;//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    return sor2_enemy_script(in->a[4]) == ref->end.a[4];
+    uint8_t d3 = (uint8_t)in->d[3];
+    return sor2_enemy_script(in->a[4], &d3) == ref->end.a[4] && d3 == (uint8_t)ref->end.d[3];
 }
 
 SOR2_PARITY_ENTRY(0x00DF6Eu, call, "sor2_enemy_script", 4u)

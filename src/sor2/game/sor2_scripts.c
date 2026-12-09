@@ -109,7 +109,7 @@ uint32_t sor2_place_script(uint32_t rec) {
  */
 typedef enum { WAIT, FIRE, SKIP } trigger_t;
 
-static trigger_t enemy_trigger(const uint8_t *r, uint8_t trigger) {
+static trigger_t enemy_trigger(const uint8_t *r, uint8_t trigger, uint8_t *d3) {
     const uint16_t arg = sor2_be16(r + 6);
     if (trigger == 1u) {
         if (sor2_player1_in_play() && arg < sor2_r16(PLAYER1_X)) return FIRE;
@@ -118,6 +118,7 @@ static trigger_t enemy_trigger(const uint8_t *r, uint8_t trigger) {
     }
     if (trigger == 2u) {
         if (arg < 7u) return sor2_count_enemies() <= arg ? FIRE : WAIT;
+        *d3 = (uint8_t)arg; /* $00E030: D3.W = arg & $FF, left to the caller */
         if ((uint16_t)(arg & 0xFF00u) >= sor2_r16(CAMERA_LIMIT)) return FIRE;
         return sor2_count_enemies() <= (uint16_t)(arg & 0x00FFu) ? FIRE : WAIT;
     }
@@ -225,10 +226,11 @@ static bool spawn_enemy(const uint8_t *r, sor2_pos_t at) {
  * $00E5CA when +6 is nonzero. A spawn sets the delay ($32 unless
  * negative) and goes on to the next record; a spawn with no free enemy
  * object ends the routine. Returns the record it ended at (A4), which its
- * callers ($00DEE4, $00DEF0) store at $FFFCD2 and $FFFCD6; they read
- * nothing else.
+ * callers ($00DEE4, $00DEF0) store at $FFFCD2 and $FFFCD6. `d3` is the
+ * D3.B in and out: a trigger 2 count test with +6 at 7 or more leaves +6's
+ * low byte there ($00E030), which $00DE6A passes on to the enemy pass.
  */
-uint32_t sor2_enemy_script(uint32_t rec) {
+uint32_t sor2_enemy_script(uint32_t rec, uint8_t *d3) {
     for (;; rec += ENEMY_RECORD) {
         const uint16_t delay = sor2_r16(DELAY);
         if ((int16_t)delay > 0) {
@@ -250,7 +252,7 @@ uint32_t sor2_enemy_script(uint32_t rec) {
         sor2_pos_t at = {hi16(sor2_be16(r + 8)), hi16(sor2_be16(r + 0x0A))};
         if (trigger != 0u) {
             if ((int16_t)sor2_r16(DELAY) < 0) return rec;
-            const trigger_t t = enemy_trigger(r, trigger);
+            const trigger_t t = enemy_trigger(r, trigger, d3);
             if (t == WAIT) return rec;
             if (t == SKIP) continue;
             if (sor2_be16(r + 6) != 0u) at = sor2_spawn_position(at.x, at.y);

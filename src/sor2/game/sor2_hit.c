@@ -110,10 +110,12 @@ static bool x_reach(uint32_t self, uint32_t other, uint16_t start, uint16_t len)
  * $FFFC18 is 2. Self then freezes for the last hit's frames and gets +$49
  * bit 1. Then the first of the six small objects at $FFF700 (+$32 bit 6,
  * in play, in depth and X) it reaches is hit for 6 frames with sound
- * $0203, and it returns. Its callers ($00AE96 and others, through the
- * state tables) read no register it leaves.
+ * $0203, and it returns. It leaves D6.W (sor2_hit_test_d6): the small
+ * objects' DBF count, 5 - k on a hit on the k-th, else $FFFF; the jump
+ * ($00C0F2) passes it on. Its other callers ($00AE96 and others, through
+ * the state tables) read no register it leaves.
  */
-void sor2_hit_test(uint32_t self, uint8_t d3) {
+uint16_t sor2_hit_test_d6(uint32_t self, uint8_t d3) {
     const sor2_attack_t box = sor2_attack_box(self, d3);
     uint16_t last = 0u; /* the original's D4.B, 0 (SF) until a hit */
     if ((box.reach_x | box.reach_y) != 0u) {
@@ -202,9 +204,12 @@ void sor2_hit_test(uint32_t self, uint8_t d3) {
         sor2_w16(self + OBJ_SPARK_X, sor2_r16(self + OBJ_ATTACK_X));
         sor2_w16(self + OBJ_SPARK_Y, sor2_r16(self + OBJ_ATTACK_Y));
         sor2_sound_request(SOUND_SMALL_HIT);
-        return;
+        return (uint16_t)(SMALL_COUNT - 1u - k);
     }
+    return 0xFFFFu;
 }
+
+void sor2_hit_test(uint32_t self, uint8_t d3) { (void)sor2_hit_test_d6(self, d3); }
 
 /*
  * @routine $00513A

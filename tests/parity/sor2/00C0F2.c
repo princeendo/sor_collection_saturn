@@ -1,7 +1,7 @@
 /*
  * $00C0F2 sor2_jump_state: the object in A2, the dispatcher's D3.B (for
- * $004CBE's $0048E6) and its buttons (D7.W). Its callers (the state
- * dispatch at $00B47A, $00B516) read no register it leaves; work RAM and
+ * $004CBE's $0048E6) and its buttons (D7.W). D6.W is compared (the
+ * line-up $008550 passes it to $008812 through $00B44E); work RAM and
  * the sound driver's port writes are compared, through sound requests
  * that read the Z80 or YM bus too (2026-12-07). Buttons come from --setreg D7. The
  * sweeps force: held and holding; the steering wait +$3A (-1 to 3) with
@@ -31,7 +31,7 @@
  * @mutant /^void sor2_jump_state/,/^}/s/if (sor2_hit_reaction(self)) return;//
  * @mutant /^void sor2_jump_state/,/^}/s/if (sor2_hold_reaction(self)) return;//
  * @mutant /^void sor2_jump_state/,/^}/s/if (frozen(self)) return;//
- * @mutant /^void sor2_jump_state/,/^}/s/buttons = hit_test_d7(self, d3, buttons);/sor2_hit_test(self, d3);/
+ * @mutant /^void sor2_jump_state/,/^}/s/buttons = hit_test_d7(self, d3, buttons, d6);/sor2_hit_test(self, d3);/
  * @mutant s/return box.hit_sound != 0u ? box.hit_sound : d7;/return d7;/
  * @mutant /^void sor2_jump_state/,/^}/s/if (!last_frame(self)) return;/if (last_frame(self)) return;/
  * @mutant /^void sor2_jump_state/,/^}/s/^        clear8(self + OBJ_FLAGS_48, 0x04u);//
@@ -59,13 +59,17 @@
  * @mutant s/AIR_SOUNDS = 0x00C256u/AIR_SOUNDS = 0x00C258u/
  * @mutant /^void sor2_jump_state/,/^}/s/if ((buttons \& BTN_UP) != 0u) {/if ((buttons \& BTN_UP) == 0u) {/
  * @mutant /^void sor2_jump_state/,/^}/s/set_anim(self, 0x38u);/set_anim(self, 0x3Au);/
+ * @mutant /^void sor2_jump_state/,/^}/s/(\*d6 \& 0xFF00u) | steer/(*d6 \& 0xFF00u) | 0x0Cu/
+ * @mutant s/\*d6 = sor2_hit_test_d6(self, d3);/sor2_hit_test(self, d3);/
+ * @mutant /^void sor2_jump_state/,/^}/s/| sor2_r8(self + OBJ_FLAGS_49));/| 0u);/
+ * @mutant /^void sor2_jump_state/,/^}/s/        \*d6 = (uint16_t)((\*d6 \& 0xFF00u) | (sor2_r8(self + OBJ_STEER) \& 0x0Cu));//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_jump_state(in->a[2], (uint8_t)in->d[3], (uint16_t)in->d[7]);
-    return true;
+    uint16_t d6 = (uint16_t)in->d[6];
+    sor2_jump_state(in->a[2], (uint8_t)in->d[3], (uint16_t)in->d[7], &d6);
+    return d6 == (uint16_t)ref->end.d[6];
 }
 
 SOR2_PARITY_ENTRY(0x00C0F2u, call, "sor2_jump_state", 2u)

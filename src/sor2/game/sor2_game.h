@@ -242,6 +242,8 @@ sor2_area_t sor2_enemy_walk_step(uint32_t self, uint16_t anim);
 /* $0053EA: do two objects overlap in depth (the original's C flag)? */
 bool sor2_depth_overlap(uint32_t a, uint32_t b);
 uint32_t sor2_find_touching(uint32_t self);
+/* $004B18, with the D3.B its last $0053EA leaves (`*d3` kept when none runs). */
+uint32_t sor2_find_touching_d3(uint32_t self, uint8_t *d3);
 uint32_t sor2_find_grab(uint32_t self);
 uint32_t sor2_place_linked(uint32_t obj, uint32_t d2);
 uint32_t sor2_object_pass(uint32_t d2);
@@ -323,6 +325,7 @@ sor2_pos_t sor2_spawn_position(uint32_t x, uint32_t y);
 
 /* $004CBE: an attack's hit test (d3: the caller's D3.B, $0048E6's height). */
 void sor2_hit_test(uint32_t self, uint8_t d3);
+uint16_t sor2_hit_test_d6(uint32_t self, uint8_t d3);
 /* $00513A: a thrown object's hit test. */
 void sor2_thrown_hit(uint32_t self);
 
@@ -386,8 +389,9 @@ void sor2_clear_vscroll(void);
 /* $00E21A: the section's object script from record `rec`; returns where it stopped. */
 uint32_t sor2_place_script(uint32_t rec);
 
-/* $00DF6E: one of the section's enemy scripts from record `rec`; returns where it stopped. */
-uint32_t sor2_enemy_script(uint32_t rec);
+/* $00DF6E: one of the section's enemy scripts from record `rec`; returns where it stopped.
+ * `d3` is the D3.B in and out. */
+uint32_t sor2_enemy_script(uint32_t rec, uint8_t *d3);
 
 /* $0015F4: the VDP's registers at a screen change (PAL: 30 rows). */
 void sor2_vdp_init_regs(void);
@@ -400,7 +404,7 @@ void sor2_moving_attack_state(uint32_t self, uint8_t d3);
 /* $00B0AA: a leaping attack. */
 void sor2_leap_attack_state(uint32_t self, uint8_t d3);
 /* $00C0F2: the jump, with its buttons (D7.W). */
-void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons);
+void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons, uint16_t *d6);
 /* $00C25E: the reel after a hit (state 4), with its buttons (D7.W). */
 void sor2_hit_reel_state(uint32_t self, uint16_t buttons);
 /* $00C468: a combo hit. */
@@ -475,7 +479,7 @@ uint32_t sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons, uin
 /* $00F6D0: unpack an LZ stream (A0) for a DMA to VRAM by the command D0 in VBlank. */
 void sor2_load_graphics(uint32_t src, uint32_t cmd);
 /* $00DE6A: the section's header (a new section), object and enemy scripts, and its end. */
-void sor2_section_scripts(void);
+uint8_t sor2_section_scripts(uint8_t d3);
 /* $00DD12: reset the six enemy objects at $FFF100 and the section state. */
 void sor2_reset_enemies(void);
 /* $00F6B8: the next random word ($FFFCDA). */
@@ -570,6 +574,8 @@ sor2_left_t sor2_player_move_bounded(uint32_t self, sor2_left_t in);
 sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, sor2_left_t in);
 /* $00B44E: a player's frame while it moves freely (as $00B4CC, unbounded). */
 void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
+/* $00B44E, returning the D6.W its state handler leaves (`d6` when it sets none). */
+uint16_t sor2_player_tick_free_d6(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3, uint16_t d6);
 /* $001A5E: wait for frames + 1 frames ($FFFC10 = 2, no object pass). */
 void sor2_wait_frames_bare(uint16_t frames);
 /* $00EADE, $00EAEA: an enemy's cry by kind (the first or second byte). */
@@ -583,6 +589,10 @@ void sor2_enemies_fall(uint32_t self);
 void sor2_enemy_defeated(uint32_t self);             /* $00E7E0, state 6 */
 void sor2_enemy_blink_out(uint32_t self);            /* $00E692, state 8 */
 void sor2_enemy_wait_wake(uint32_t self);            /* $00E63E */
+/* $00E63E, returning the D3.B it leaves (`d3`, or what $00F234 leaves). */
+uint8_t sor2_enemy_wait_wake_d3(uint32_t self, uint8_t d3);
+/* The D3.B $00F234 leaves: |dY|'s low byte, $FF with no player in play. */
+uint8_t sor2_target_d3(sor2_target_t t);
 void sor2_enemy_hit_reel(uint32_t self);             /* $00E908, state 4 */
 void sor2_enemy_knocked_down(uint32_t self);         /* $00E964, state $0A */
 void sor2_enemy_hold_free(uint32_t self);            /* $00EC22 */

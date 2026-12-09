@@ -61,29 +61,36 @@ static uint32_t by_area(uint32_t table) {
     return follow(stage + sx16(sor2_r16(AREA)));
 }
 
-static uint32_t walk_in_frame_d2(uint8_t d3, uint32_t d2) {
-    if (sor2_r16(GAME_MODE) == 2u) return d2;
-    sor2_player_tick_free(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3);
+/* $0087A8 with the D6, A6 and D2 it gets, returning the D6, A6 and D2 it
+ * leaves (the players' state handlers', $00B44E, and the camera's and
+ * background's; the ones it gets when they set none). */
+static sor2_left_t walk_in_frame_left(uint8_t d3, uint32_t d2, uint32_t a6, uint16_t d6) {
+    if (sor2_r16(GAME_MODE) == 2u) return (sor2_left_t){d3, d6, 0u, a6, d2, 0u};
+    d6 = sor2_player_tick_free_d6(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3, d6);
     d3 = sor2_life_step(PLAYER1, d3);
-    sor2_player_tick_free(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3);
+    d6 = sor2_player_tick_free_d6(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3, d6);
     d3 = sor2_life_step(PLAYER2, d3);
     sor2_item_pass(d3);
-    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, 0u, 0u, 0u, d2, SOR2_LOOSE_D2});
+    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, d6, 0u, a6, d2, SOR2_LOOSE_D2});
     const uint16_t stage = sor2_r16(STAGE), area = sor2_r16(AREA);
-    if (stage == 2u && area == 8u) return left.d2;
-    if (stage == 6u && area == 0x12u) return left.d2;
-    return sor2_scroll_background(left).d2;
+    if (stage == 2u && area == 8u) return left;
+    if (stage == 6u && area == 0x12u) return left;
+    return sor2_scroll_background(left);
 }
 
-/* $008790 (sor2_walk_in_start), returning the D2 $0087A8 leaves. */
-static uint32_t walk_in_start_d2(uint8_t d3, uint32_t d2) {
+static uint32_t walk_in_frame_d2(uint8_t d3, uint32_t d2) { return walk_in_frame_left(d3, d2, 0u, 0u).d2; }
+
+/* $008790 (sor2_walk_in_start), returning the D6, A6 and D2 $0087A8 leaves. */
+static sor2_left_t walk_in_start_left(uint8_t d3, uint32_t d2, uint32_t a6, uint16_t d6) {
     sor2_w32(0xFFFFFC60u, 0u);
     sor2_w16(PLAYER1 + 0xAEu, 0x10u);
     sor2_w8(PLAYER1 + 0x58u, 0u);
     sor2_w16(PLAYER2 + 0xAEu, 0x10u);
     sor2_w8(PLAYER2 + 0x58u, 0u);
-    return walk_in_frame_d2(d3, d2);
+    return walk_in_frame_left(d3, d2, a6, d6);
 }
+
+static uint32_t walk_in_start_d2(uint8_t d3, uint32_t d2) { return walk_in_start_left(d3, d2, 0u, 0u).d2; }
 
 /*
  * @routine $0087A8
@@ -141,11 +148,12 @@ static uint32_t end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d
  * out and the objects cleared.
  *
  * $008812 keeps the D6.W, D7.W and A6 it gets at $FFFC32-$FFFC39. Here
- * they are what $008790's callees leave, which no lifted callee returns:
- * on Stage 1's path (stage 0, area 5) D6.W = $FFFF, D7.W = player 2's
- * buttons word $FFFC70 (loaded for $00B44E) and A6 = $FFEC80 (from
- * $001A18); later stages leave other values there. Nothing reads them
- * before $001824 or $001884 writes them again.
+ * they are what $008790's callees leave. D7.W is player 2's buttons word
+ * $FFFC70 (loaded for $00B44E). A6 and D6.W are the last frame's $001A18's
+ * (A6 $FFEC80, or $FFEC86 with no sprite queued, as at stage 4 area 6 on
+ * 2p-ab-brawl; D6.W $FFFF from the object pass) as the players' state
+ * handlers ($00B44E), the camera and the background change or pass them
+ * on ($0000 at stage $0A area 2 on 2p-ab-brawl; M2.2c-host). Nothing reads them before $001824 or $001884 writes them again.
  *
  * It returns the D2 it leaves (`d2`, the dispatcher's, through each
  * frame's wait, camera and background, and the fade's waits), whose upper
@@ -155,13 +163,18 @@ static uint32_t end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d
  */
 uint32_t sor2_area_walk_off(uint8_t d3, uint32_t d2) {
     (void)sor2_end_health();
+    uint32_t a6 = 0u;
+    uint16_t d6 = 0u;
     for (unsigned i = 0; i <= 0xB4u; i++) {
-        d2 = sor2_wait_frames_left(0u, (sor2_left_t){0u, 0u, 0u, 0u, d2, 0u}).d2;
+        const sor2_left_t w = sor2_wait_frames_left(0u, (sor2_left_t){0u, d6, 0u, 0u, d2, 0u});
         (void)sor2_mark_player(PLAYER1, BUTTONS1);
         (void)sor2_mark_player(PLAYER2, BUTTONS2);
-        d2 = walk_in_start_d2(d3, d2);
+        const sor2_left_t left = walk_in_start_left(d3, w.d2, w.a6, w.d6);
+        d2 = left.d2;
+        a6 = left.a6;
+        d6 = left.d6;
     }
-    return end_fade_clear(0xFFFFu, sor2_r16(BUTTONS2), 0xFFFFEC80u, d2);
+    return end_fade_clear(d6, sor2_r16(BUTTONS2), a6, d2);
 }
 
 /*

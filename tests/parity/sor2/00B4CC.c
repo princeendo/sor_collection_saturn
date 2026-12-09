@@ -34,7 +34,7 @@
  * @mutant s/if (state == 0u) return a6;/if (state == 2u) return a6;/
  * @mutant s/table + state - 2u/table + state - 4u/
  * @mutant s/sor2_player_walk(self, buttons)/sor2_player_walk(self, 0u)/
- * @mutant s/sor2_jump_state(self, d3, buttons)/sor2_jump_state(self, d3, 0u)/
+ * @mutant s/sor2_jump_state(self, d3, buttons, d6)/sor2_jump_state(self, d3, 0u, d6)/
  * @mutant s/case 0x00C9B4u: sor2_leap_kind2(self)/case 0x00C9B4u: sor2_leap_kind4(self)/
  * @mutant s/sor2_player_wait_start(self, other, buttons)/sor2_player_wait_start(self, self, buttons)/
  * @mutant s/case 0x00BC80u: sor2_player_timer_out(self)/case 0x00BC80u: sor2_wait_to_enter(self)/

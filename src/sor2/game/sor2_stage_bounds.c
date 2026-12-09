@@ -17,13 +17,15 @@ static uint16_t bound(uint32_t rec, uint32_t off) { return sor2_be16(sor2_data(r
  * and put the old position back when the object then touches one of the
  * six objects at $FFF700 ($004B18). Returns the D6.W $004B18 leaves: its
  * count down from 5 at the object touched (5 - its index), else $FFFF
- * (a player is below $FFF700, so the loop always runs). */
-static uint16_t move_axis(uint32_t self, uint32_t pos, uint32_t screen, uint32_t shift, uint32_t speed, uint32_t value) {
+ * (a player is below $FFF700, so the loop always runs). `d3` takes the
+ * D3.B $004B18's last $0053EA leaves. */
+static uint16_t move_axis(uint32_t self, uint32_t pos, uint32_t screen, uint32_t shift, uint32_t speed, uint32_t value,
+                          uint8_t *d3) {
     const uint32_t old = sor2_r32(self + pos);
     sor2_w32(self + pos, value);
     sor2_w32(self + screen, value + sor2_r32(self + shift));
     sor2_w32(self + speed, 0u);
-    const uint32_t touched = sor2_find_touching(self);
+    const uint32_t touched = sor2_find_touching_d3(self, d3);
     if (touched == 0u) return 0xFFFFu;
     sor2_w32(self + pos, old);
     sor2_w32(self + screen, old + sor2_r32(self + shift));
@@ -35,12 +37,14 @@ static uint16_t move_axis(uint32_t self, uint32_t pos, uint32_t screen, uint32_t
  *
  * The player in `self` (A2) moves by its speed (+$40 x, +$44 y; 16.16),
  * clamped, then the speed is cleared. Called from $00CEE8 and as the tail
- * of $00B4CC. It returns the D6.W and D7.W it leaves (`in` for D3 and A6):
+ * of $00B4CC. It returns the D3.B, D6.W and D7.W it leaves (`in` for A6):
  * D7.W = FC44 * 8 and D6.W = $004B18's count for the y move (the x
  * move's is saved and restored), which the stage frame's area flow
- * reads; its callers read no other register or flag it leaves. The D3.W
- * the y move's $0053EA leaves (self's +$6A, doubled when the depths
- * overlap) is not returned.
+ * reads; D3.B the pinned flag (SF/ST D3, $00 or $FF) unless the y move's
+ * $004B18 runs $0053EA, which leaves self's +$6A there (doubled when its
+ * d is not negative). $0077D4 passes D3.B on for a player not in play
+ * (state $36 or more) to the next dispatcher (M2.2c-host, 1p-grapple tick
+ * 23019). Its callers read no other register or flag it leaves.
  *
  * The section's record is $D890 + FC42, plus the word there, plus
  * FC44 * 8; its words are: +0 top, +2 top past a wall, +4/+6 the first
@@ -119,7 +123,9 @@ sor2_left_t sor2_player_move_bounded(uint32_t self, sor2_left_t in) {
         xi = right;
         clamped = true;
     }
-    (void)move_axis(self, 0x20u, 0x02u, 0x5Au, 0x40u, (uint32_t)(uint16_t)xi << 16 | (x & 0xFFFFu));
+    uint8_t d3 = 0u; /* the x move's D3 is saved and restored (MOVEM.W) */
+    (void)move_axis(self, 0x20u, 0x02u, 0x5Au, 0x40u, (uint32_t)(uint16_t)xi << 16 | (x & 0xFFFFu), &d3);
+    d3 = pinned ? 0xFFu : 0x00u;
 
     if (clamped && (sor2_r8(self + 0x49u) & 0x20u) != 0u) {
         const uint32_t held = sor2_r32(self + 0x86u);
@@ -146,6 +152,7 @@ sor2_left_t sor2_player_move_bounded(uint32_t self, sor2_left_t in) {
         if (pinned) yi = (int16_t)sor2_r16(self + 0x24u);
         if (yi <= limit) yi = limit;
     }
-    in.d6 = move_axis(self, 0x24u, 0x06u, 0x5Eu, 0x44u, (uint32_t)(uint16_t)yi << 16 | (y & 0xFFFFu));
+    in.d6 = move_axis(self, 0x24u, 0x06u, 0x5Eu, 0x44u, (uint32_t)(uint16_t)yi << 16 | (y & 0xFFFFu), &d3);
+    in.d3 = d3;
     return in;
 }

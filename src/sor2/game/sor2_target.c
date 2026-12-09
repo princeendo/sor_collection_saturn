@@ -107,6 +107,9 @@ static sor2_target_t nearest_player(uint32_t self, bool strict) {
  */
 sor2_target_t sor2_pick_target(uint32_t self) { return nearest_player(self, false); }
 
+/* $00F234 and $00F342 leave |dY| in D3.W, or MOVEQ #-1 ($00F2C8) with no player in play. */
+uint8_t sor2_target_d3(sor2_target_t t) { return t.found ? (uint8_t)t.dy : 0xFFu; }
+
 /*
  * @routine $00F342
  *

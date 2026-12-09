@@ -24,11 +24,12 @@ enum {
 /*
  * $00DDE6 (JSR (A0)): the handler at `handler` for `self`, with the D3.B
  * the 68000 has there (`d3`). Handlers that no Stage 1 route runs go to
- * sor2_outside_slice.
+ * sor2_outside_slice. Returns the D3.B the handler leaves: `d3` but for
+ * the handlers that return theirs.
  */
-static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
+static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     switch (handler) {
-    case 0x00E63Eu: sor2_enemy_wait_wake(self); break;
+    case 0x00E63Eu: return sor2_enemy_wait_wake_d3(self, d3);
     case 0x00E692u: sor2_enemy_blink_out(self); break;
     case 0x00E7E0u: sor2_enemy_defeated(self); break;
     case 0x00E908u: sor2_enemy_hit_reel(self); break;
@@ -295,6 +296,7 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01FF0Cu: sor2_kind32_thrown_landing_state(self); break; /* kind $32 state $24 (table $01F626) */
     default: sor2_outside_slice(handler); break;
     }
+    return d3;
 }
 
 /*
@@ -306,13 +308,16 @@ static void run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
  * $00DE68, an RTS, and no table). Then bit 4 of +$DE is cleared; when it
  * was clear, $00EDDC moves the object in the walkable area. `d3` is the
  * D3.B the first handler gets; $00EDDC leaves its edge flag in D3.B for
- * the next. A handler's own D3 is not kept (see the report in the spec).
+ * the next. When bit 4 was set the D3.B the handler leaves goes on to the
+ * next handler (run_handler returns it; handlers that leave none return
+ * the one they got).
  * The A2 a handler leaves is the object the clear, the area move and the
  * next step (+$100) use: every handler leaves its own, but kind $14's
  * pair removal ($01D1F8) can leave another.
- * Returns the D3.B, D6.W and D7.W the last $00EDDC leaves (`left`'s when
- * none runs) and `left`'s A6: what a handler leaves in them is not
- * returned (see sor2_enemy_pass); `loose` marks where that happened.
+ * Returns the D3.B the last handler or $00EDDC leaves, the D6.W and D7.W
+ * the last $00EDDC leaves (`left`'s when none runs) and `left`'s A6: what
+ * a handler leaves in D6, D7 and A6 is not returned (see sor2_enemy_pass);
+ * `loose` marks where that happened.
  */
 static sor2_left_t enemy_pass(sor2_left_t left) {
     uint8_t d3 = left.d3;
@@ -344,7 +349,8 @@ static sor2_left_t enemy_pass(sor2_left_t left) {
                 } else if (handler == 0x01CE98u) {
                     self = sor2_kind14_leave(self, d3);
                 } else {
-                    run_handler(self, handler, d3);
+                    d3 = run_handler(self, handler, d3);
+                    left.d3 = d3;
                 }
                 left.loose |= SOR2_LOOSE_D6_D7;
                 if (handler == 0x01446Au || handler == 0x014A42u || handler == 0x014E16u) left.loose |= SOR2_LOOSE_A6;
@@ -373,7 +379,7 @@ static sor2_left_t enemy_pass(sor2_left_t left) {
  */
 void sor2_enemy_pass_start(uint8_t d3) {
     sor2_w16(ENEMY_LIMIT, 0xFFFFu);
-    sor2_section_scripts();
+    d3 = sor2_section_scripts(d3);
     sor2_w16(ENEMY_LIMIT, 0x32u);
     const sor2_left_t left = {d3, 0u, 0u, 0u, 0u, 0u};
     (void)enemy_pass(left);
@@ -399,6 +405,6 @@ sor2_left_t sor2_enemy_pass(sor2_left_t in) {
         sor2_w8(KNOCK_ALL, 0u);
         sor2_enemies_knock_all();
     }
-    sor2_section_scripts();
+    in.d3 = sor2_section_scripts(in.d3);
     return enemy_pass(in);
 }

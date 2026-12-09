@@ -17,7 +17,7 @@
  * of the dispatcher's registers: A1 `other`, D7 `buttons`, D3.B `d3`.
  * A handler that no Stage 1 route runs stops at sor2_outside_slice.
  */
-static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3, uint32_t a6) {
+static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3, uint32_t a6, uint16_t *d6) {
     const uint16_t state = (uint16_t)(sor2_r16(self + OBJ_STATE) & 0xFEu);
     if (state == 0u) return a6;
     uint32_t table = STATE_TABLES + (uint32_t)(int32_t)(int16_t)(uint16_t)(sor2_r16(self + OBJ_KIND) & 0xFEu);
@@ -40,7 +40,7 @@ static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8
     case 0x00BBA0u: sor2_player_knocked_out(self); break;
     case 0x00BC80u: sor2_player_timer_out(self); break;
     case 0x00BD06u: sor2_player_walk(self, buttons); break;
-    case 0x00C0F2u: sor2_jump_state(self, d3, buttons); break;
+    case 0x00C0F2u: sor2_jump_state(self, d3, buttons, d6); break;
     case 0x00C25Eu: sor2_hit_reel_state(self, buttons); break;
     case 0x00C2B6u: sor2_player_knocked_down(self, buttons); break;
     case 0x00C468u: sor2_combo_attack_state(self, d3); break;
@@ -84,9 +84,9 @@ static uint32_t run_state(uint32_t self, uint32_t other, uint16_t buttons, uint8
  * Then the state's handler, the score ($001B3C), and the move ($00D6C8,
  * the original's tail). `in` holds the caller's D3.B (`d3`, which the
  * attack handlers pass on), A6 and the rest. It returns the D6.W and
- * D7.W the move leaves, which the stage frame's area flow reads, and
- * passes on `in`'s D3.B and A6: the handlers' own D3 (and $0053EA's in
- * the move) are not returned. Of the handlers only $00B5E0 (choosing a
+ * D7.W the move leaves, which the stage frame's area flow reads, the
+ * move's D3.B (SF/ST and the y move's $0053EA) and `in`'s A6. Of the
+ * handlers only $00B5E0 (choosing a
  * character) changes A6 on the routes; its A6 is passed on.
  * Its callers read no other register or flag it leaves.
  */
@@ -99,7 +99,8 @@ sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, so
     }
     const uint16_t timer = sor2_r16(self + OBJ_TIMER);
     if (timer != 0u) sor2_w16(self + OBJ_TIMER, (uint16_t)(timer - 1u));
-    in.a6 = run_state(self, other, buttons, d3, in.a6);
+    uint16_t d6 = in.d6; /* the move sets D6 */
+    in.a6 = run_state(self, other, buttons, d3, in.a6, &d6);
     sor2_draw_score(self);
     return sor2_player_move_bounded(self, in);
 }
@@ -114,12 +115,14 @@ sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, so
  * the score ($001B3C); then the player moves by its speed (+$40 x,
  * +$44 y; 16.16) with no bounds or touch check, the screen copies
  * (+$02 = x + +$5A, +$06 = y + +$5E) follow and the speed is cleared.
- * Its callers read no register or flag it leaves.
+ * It returns the D6.W its state handler leaves (`d6` when none sets it):
+ * the line-up $008550 passes it to $008812. Its callers read no other
+ * register or flag it leaves.
  */
-void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
+uint16_t sor2_player_tick_free_d6(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3, uint16_t d6) {
     if (sor2_r8(0xFFFFFCC9u) != 0u) buttons = 0u;
     sor2_w16(self + OBJ_TIMER, 0x78u);
-    (void)run_state(self, other, buttons, d3, 0u);
+    (void)run_state(self, other, buttons, d3, 0u, &d6);
     sor2_draw_score(self);
     const uint32_t x = sor2_r32(self + 0x20u) + sor2_r32(self + 0x40u);
     sor2_w32(self + 0x20u, x);
@@ -129,4 +132,9 @@ void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint
     sor2_w32(self + 0x24u, y);
     sor2_w32(self + 0x06u, y + sor2_r32(self + 0x5Eu));
     sor2_w32(self + 0x44u, 0u);
+    return d6;
+}
+
+void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3) {
+    (void)sor2_player_tick_free_d6(self, other, buttons, d3, 0u);
 }

@@ -73,6 +73,19 @@ bool sor2_depth_overlap(uint32_t a, uint32_t b) {
  * original's BPL: bit 15 of the difference, not a signed compare).
  */
 uint32_t sor2_find_touching(uint32_t self) {
+    uint8_t d3 = 0u;
+    return sor2_find_touching_d3(self, &d3);
+}
+
+/* $0053EA leaves D3.W = a's +$6A, doubled when its d is not negative. */
+static uint8_t depth_overlap_d3(uint32_t a, uint32_t b) {
+    const uint16_t a_half = sor2_r16(a + OBJ_HALF_DEPTH);
+    const uint16_t d = (uint16_t)((uint16_t)(a_half + sor2_r16(a + OBJ_DEPTH)) -
+                                  (uint16_t)(sor2_r16(b + OBJ_DEPTH) - sor2_r16(b + OBJ_HALF_DEPTH)));
+    return (uint8_t)((d & 0x8000u) != 0u ? a_half : a_half * 2u);
+}
+
+uint32_t sor2_find_touching_d3(uint32_t self, uint8_t *d3) {
     if (self >= TOUCH_FIRST || (sor2_r8(self + OBJ_FLAGS_48) & 0x80u) != 0u) {
         return 0u;
     }
@@ -80,10 +93,11 @@ uint32_t sor2_find_touching(uint32_t self) {
     const uint16_t s_left = (uint16_t)(sor2_r16(self + OBJ_X) - s_half);
     uint32_t other = TOUCH_FIRST;
     for (unsigned i = 0; i < TOUCH_COUNT; i++, other += OBJ_SIZE) {
-        if ((sor2_r8(other + OBJ_FLAGS_32) & 0x40u) == 0u || (sor2_r8(other + OBJ_FLAGS_49) & 0x80u) == 0u ||
-            !sor2_depth_overlap(self, other)) {
+        if ((sor2_r8(other + OBJ_FLAGS_32) & 0x40u) == 0u || (sor2_r8(other + OBJ_FLAGS_49) & 0x80u) == 0u) {
             continue;
         }
+        *d3 = depth_overlap_d3(self, other);
+        if (!sor2_depth_overlap(self, other)) continue;
         const uint16_t o_half = sor2_r16(other + OBJ_HALF_WIDTH);
         const uint16_t d = (uint16_t)((uint16_t)(sor2_r16(other + OBJ_X) + o_half) - s_left);
         if ((d & 0x8000u) != 0u) {

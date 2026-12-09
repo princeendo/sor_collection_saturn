@@ -616,15 +616,17 @@ static void open_packs(const char *dir) {
         fprintf(stderr, "%s: not a valid SPAK\n", path);
         exit(2);
     }
-    /* Stage 1's packs (pack-report.json's load list: MENU, STG1, COMMON,
-     * OBJ1, OBJ2), the four player packs (the join script's player 2 may
-     * pick any), the story's and Stages 2-7's, as sor2_parity.c opens
-     * them: sor2_data takes 16 at most. The Saturn loader opens only the
-     * current stage's; these hold the same cartridge bytes. */
+    /* Every pack of the campaign at once: the menu, the eight stages, the
+     * common pack, the seven sections' object packs, the four player packs
+     * (the join script's player 2 may pick any) and the ending. The build
+     * raises sor2_data's limit (SOR2_MAX_PACKS); the Saturn loader opens
+     * only the current stage's (M2.3-load). These hold the same cartridge
+     * bytes, so the order only decides which copy is read. */
     static const char *const k_packs[] = { "MENU.PAK", "STG1.PAK", "COMMON.PAK", "OBJ1.PAK", "OBJ2.PAK",
                                            "P_AXEL.PAK", "P_BLAZE.PAK", "P_MAX.PAK", "P_SKATE.PAK",
                                            "ENDING.PAK", "STG2.PAK", "STG3.PAK", "STG4.PAK", "STG5.PAK",
-                                           "STG6.PAK" };
+                                           "STG6.PAK", "STG7.PAK", "STG8.PAK", "OBJ3.PAK", "OBJ4.PAK",
+                                           "OBJ5.PAK", "OBJ6.PAK", "OBJ7.PAK" };
     for (size_t i = 0; i < sizeof k_packs / sizeof k_packs[0]; i++) {
         snprintf(path, sizeof path, "%s/%s", dir, k_packs[i]);
         uint8_t *blob = nr_read_file(path, &size); /* kept: the pack is read in place */

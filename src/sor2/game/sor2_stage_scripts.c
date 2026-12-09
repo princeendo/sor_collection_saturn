@@ -73,31 +73,35 @@ static void section_header(void) {
  * is below the camera X $FFFC22 (signed), it sets $FFFC4A (the section
  * is over) when: in stage $0C section $10, $FFFC1E is $0100;
  * elsewhere, the record's word +6 is not 1, or the camera Y $FFFC26 is
- * its word +4. Its callers ($00DD7C in $00DD76, $00DD9A in $00DD8A) read
- * no register it leaves.
+ * its word +4. It returns the D3.B it leaves (`d3`, or what the enemy
+ * scripts leave), which its callers ($00DD7C in $00DD76, $00DD9A in
+ * $00DD8A) hand to the first enemy handler (M2.2c-host, 2p-ms-air tick
+ * 21452); they read no other register it leaves. What the header's
+ * graphics load ($00F6D0, through its frame waits) leaves is not modelled.
  */
-void sor2_section_scripts(void) {
-    if (sor2_r8(SCRIPTS_PAUSED) != 0u) return;
+uint8_t sor2_section_scripts(uint8_t d3) {
+    if (sor2_r8(SCRIPTS_PAUSED) != 0u) return d3;
     const uint16_t section = sor2_r16(SECTION);
     if (section != sor2_r16(LAST_SECTION)) {
         sor2_w16(LAST_SECTION, section);
         section_header();
     }
     sor2_w32(PLACE_AT, sor2_place_script(sor2_r32(PLACE_AT)));
-    sor2_w32(ENEMY_A_AT, sor2_enemy_script(sor2_r32(ENEMY_A_AT)));
-    sor2_w32(ENEMY_B_AT, sor2_enemy_script(sor2_r32(ENEMY_B_AT)));
-    if (sor2_count_enemies() != 0u) return;
+    sor2_w32(ENEMY_A_AT, sor2_enemy_script(sor2_r32(ENEMY_A_AT), &d3));
+    sor2_w32(ENEMY_B_AT, sor2_enemy_script(sor2_r32(ENEMY_B_AT), &d3));
+    if (sor2_count_enemies() != 0u) return d3;
     const uint8_t low = (uint8_t)sor2_r16(SECTION);
-    if (low == *sor2_data(sor2_r32(ENEMY_B_AT) + 1u, 1u)) return;
-    if (low == *sor2_data(sor2_r32(ENEMY_A_AT) + 1u, 1u)) return;
+    if (low == *sor2_data(sor2_r32(ENEMY_B_AT) + 1u, 1u)) return d3;
+    if (low == *sor2_data(sor2_r32(ENEMY_A_AT) + 1u, 1u)) return d3;
     uint32_t rec = sext_add(SECTION_ENDS, sor2_r16(STAGE));
     rec = sext_add(rec, rom16(rec));
     rec = sext_add(rec, (uint16_t)(sor2_r16(SECTION) << 2));
-    if ((int16_t)rom16(rec) < (int16_t)sor2_r16(CAMERA_X)) return;
+    if ((int16_t)rom16(rec) < (int16_t)sor2_r16(CAMERA_X)) return d3;
     if (sor2_r16(STAGE) == 0x0Cu && sor2_r16(SECTION) == 0x10u) {
-        if (sor2_r16(BOSS_X) != 0x0100u) return;
+        if (sor2_r16(BOSS_X) != 0x0100u) return d3;
     } else if (rom16(rec + 6u) == 1u && rom16(rec + 4u) != sor2_r16(CAMERA_Y)) {
-        return;
+        return d3;
     }
     sor2_w8(SCRIPTS_PAUSED, 0xFFu);
+    return d3;
 }

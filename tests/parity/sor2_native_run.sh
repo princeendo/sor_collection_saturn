@@ -68,7 +68,7 @@ build() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
     shift 3
     # shellcheck disable=SC2046
     clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
-        -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSAT_PAD_HOST -DSOR2_CHECK_ALIGN "$@" \
+        -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSAT_PAD_HOST -DSOR2_CHECK_ALIGN -DSOR2_MAX_PACKS=24u "$@" \
         -I$m -Isrc/common -I$game -Isrc/sor2/render -Isrc/sor2/saturn \
         tests/parity/sor2_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \
         $(ls $game/*.c | grep -v "^$b_old\$") $([ "$b_src" = none ] || echo "$b_src") \

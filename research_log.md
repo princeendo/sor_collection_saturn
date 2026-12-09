@@ -1,5 +1,21 @@
 # Research Log
 
+## 2026-12-08 — M2.2c-host checkpoint 1: register hand-ons
+
+First run of all 12 `M2.2a` routes through `tests/parity/sor2_native_run.c`
+at `76cd506` (Host): char0–3, duel, continue-gameover and options pass; the
+five whole-game routes stop between ticks 21,452 and 33,450. Eight fixes,
+each a register the 68000 passes from one routine to the next that the lift
+dropped: `$00845C`'s A6 and D6.W, the D3.B an enemy handler leaves when
++`$DE` bit 4 skips the area move (`$00E63E`), the enemy script's trigger 2
+(`$00E030`), the player move's SF/ST and `$0053EA` D3 (`$00D6C8`), the
+jump's D6.W (`$00C0F2`, including the hit test's small-object count), and
+the host harness opening only 15 of 22 packs. The whole-game routes now
+reach 98,064–137,050 ticks. V6 passes (5/5 failure cases rejected);
+parity on the 23 touched entries passes with every mutant rejected.
+A reference-side census at `$00DDE8` names 21 more handlers that leave
+D3.B to the next slot. Record: `research/m2.2c-campaign-parity.md`.
+
 ## 2026-12-08 — M2.2c-parity review: reopened and closed again
 
 Two read-only reviewers checked `bd08512` against the M2.2c-parity

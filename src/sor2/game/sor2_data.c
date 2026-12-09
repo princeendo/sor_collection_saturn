@@ -38,7 +38,10 @@ sat_spak_result_t sor2_open_core(const void *blob, uint32_t size) {
  * loader opens them when the stage loads and closes them all before the
  * next (sor2_close_packs).
  */
-enum { MAX_PACKS = 16u };
+#ifndef SOR2_MAX_PACKS
+#define SOR2_MAX_PACKS 16u /* the host's whole-campaign run opens every pack (more) */
+#endif
+enum { MAX_PACKS = SOR2_MAX_PACKS };
 static sat_spak_t s_packs[MAX_PACKS];
 static uint32_t s_pack_count;
 

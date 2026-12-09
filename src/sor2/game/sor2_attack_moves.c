@@ -171,12 +171,13 @@ void sor2_leap_attack_state(uint32_t self, uint8_t d3) {
  * The hit test ($004CBE) and the D7.W it leaves: $0048E6 sets D7.W to the
  * box's hit sound when the frame has a box (hit_sound is then nonzero),
  * else D7.W is the caller's `d7`; nothing else in $004CBE writes D7.
+ * It also leaves D6.W, the small objects' count (sor2_hit_test_d6).
  * Taking the box first writes +$62, +$64 and +$28 as the hit test's own
  * $0048E6 then writes them again, from the same fields.
  */
-static uint16_t hit_test_d7(uint32_t self, uint8_t d3, uint16_t d7) {
+static uint16_t hit_test_d7(uint32_t self, uint8_t d3, uint16_t d7, uint16_t *d6) {
     const sor2_attack_t box = sor2_attack_box(self, d3);
-    sor2_hit_test(self, d3);
+    *d6 = sor2_hit_test_d6(self, d3);
     return box.hit_sound != 0u ? box.hit_sound : d7;
 }
 
@@ -197,14 +198,19 @@ static uint16_t hit_test_d7(uint32_t self, uint8_t d3, uint16_t d7) {
  * s, the kind's sound (AIR_SOUNDS), and with D7 bit 9 animation | $38 and
  * +$48 bit 5. Then s bit 3 adds $4000 to the X speed +$2A (stored below
  * $20000), else bit 2 takes $4000 off (stored above -$20000), and X +$40
- * moves by the new speed, stored or not; neither bit: X stays. Its
- * callers ($00B47A, $00B516) read no register it leaves (D0, D1, D6.B).
+ * moves by the new speed, stored or not; neither bit: X stays. In the air
+ * D6 (`*d6`): D6.B = +$49 first ($00541A/$00552C read it), the hit
+ * test's D6.W after it, and s in D6.B after the steer read ($00C152) or a
+ * landing with bit 1 and not bit 5 ($00C224), its upper byte kept. An area
+ * end's line-up ($008550, through $00B44E) passes to $008812; its callers
+ * ($00B47A, $00B516) read no other register it leaves (D0, D1).
  */
-void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons) {
+void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons, uint16_t *d6) {
+    *d6 = (uint16_t)((*d6 & 0xFF00u) | sor2_r8(self + OBJ_FLAGS_49)); /* $00541A, $00552C: D6.B = +$49 */
     if (sor2_hit_reaction(self)) return;
     if (sor2_hold_reaction(self)) return;
     if (frozen(self)) return;
-    if ((sor2_r8(self + OBJ_FLAGS_48) & 0x02u) != 0u) buttons = hit_test_d7(self, d3, buttons);
+    if ((sor2_r8(self + OBJ_FLAGS_48) & 0x02u) != 0u) buttons = hit_test_d7(self, d3, buttons, d6);
     if ((sor2_r8(self + OBJ_FLAGS_48) & 0x04u) != 0u) {
         if (!last_frame(self)) return;
         stand(self);
@@ -227,12 +233,14 @@ void sor2_jump_state(uint32_t self, uint8_t d3, uint16_t buttons) {
         if ((f & 0x02u) == 0u) return;
         sor2_w8(self + OBJ_FLAGS_48, (uint8_t)(f & ~0x22u));
         if ((f & 0x20u) != 0u) return;
+        *d6 = (uint16_t)((*d6 & 0xFF00u) | (sor2_r8(self + OBJ_STEER) & 0x0Cu));
         if ((sor2_r8(self + OBJ_STEER) & 0x0Cu) != 0u) {
             sor2_w16(self + OBJ_ANIM, (uint16_t)(sor2_r16(self + OBJ_ANIM) + 2u));
         }
         return;
     }
     const uint8_t steer = (uint8_t)(sor2_r8(self + OBJ_STEER) & 0x0Cu);
+    *d6 = (uint16_t)((*d6 & 0xFF00u) | steer);
     if ((buttons & BTN_ATTACK) != 0u && (sor2_r8(self + OBJ_FLAGS_48) & 0x02u) == 0u) {
         or8(self + OBJ_FLAGS_48, 0x02u);
         set_anim(self, 0x34u);
