@@ -279,6 +279,9 @@ never reaches its loop: something before it (`sat_audio_bgm_stop`,
 end mark (`SOR2_END_MARK`) is written before those calls for this reason.
 Unknown: which call waits, and whether the halt screen ever shows. It does
 not change any measured figure. Look at it when the halt screen matters.
+**Update 2026-12-09 (M2.3-load step 7):** on an injected pack fault at
+frame 1,623 (stock build) the halt screen shows its text, so `halt_loop`
+reaches its loop there. The 2P route's frame-15,490 case was not rerun.
 
 ## SoR2 column scroll's VDP2 cycle slot on hardware (M2.3-video, 2026-12-09)
 
@@ -287,3 +290,11 @@ bank A0's T0 slot, before NBG0's pattern names. Mednafen draws it as
 expected (Stage 3's ship within the accepted edge error). Unknown: whether
 a real VDP2 accepts that slot order with NBG0–NBG3 all on. Check on the
 console at Stage 3's ship.
+
+## SoR2's join stall and pack reads on the console's CD (M2.3-load, 2026-12-09)
+
+In Mednafen the CD-timed join (`sor2_p2_join_max`) stalls one frame for
+103 ms while `P_MAX.PAK` finishes, and every read leaves the stream ring +
+FIFO ≥ 151,550 B. Mednafen's seek and read timing is not the console's.
+Unknown: both figures on the console (bound 1.51 s, floor 64,000 B).
+Check in `M2.3-hardware`.

@@ -124,8 +124,10 @@
 #include "sat_bup.h"
 #include "sat_diag.h"
 #include "sat_exec.h"
+#include "sat_heap.h"
 #include "sat_hw.h"
 #include "sat_pad.h"
+#include "sat_crc32.h"
 #include "sat_pak.h"
 #include "sat_video.h"
 #include "sor_fiber.h"
@@ -406,7 +408,12 @@ static const char *stop_name(sor2_sat_stop_t why) {
  * takes them back for the text console: the renderer's screens off, an
  * empty VDP1 list, then the console (sat_video_init, sat_video_text_init).
  */
+static vdp2_registers_t s_text_vdp2; /* VDP2's registers as the text console set them, before the renderer */
+
 static void text_screen(void) {
+    /* The renderer's VRAM layout, cycle patterns, maps and special
+     * priority would hide the console (A15): its registers go back first. */
+    *vdp2_regs_get() = s_text_vdp2;
     vdp2_scrn_display_clear();
     sat_video_init();
     sat_video_text_init();
@@ -505,18 +512,142 @@ static const char *const k_cart[] = {
  */
 static sat_pak_loc_t s_res_loc[SOR2_RES_PACKS];
 
+/*
+ * The optional 4 MiB cart cache (INV-005): with the cart, boot copies all
+ * 22 packs to 0x02400000 in whole sectors, a table of name, offset, size
+ * and CRC-32 in its last sector; loads then copy from the cart, checking the
+ * CRC as they copy, and read the CD instead if it does not match. Without
+ * the cart nothing changes.
+ */
+#define CACHE_ADDR 0x02400000u
+#define CACHE_TABLE 0x027FF000u /* the cart's last sector (INV-005 put it at 0x025FD000, before MENU grew 2 KiB) */
+#define CACHE_STEP 4096u /* a live load's copy a frame: ~185 FRT/128 ticks from the cart, plus its CRC */
+typedef struct {
+    char name[12];
+    uint32_t off, size, crc;
+} cache_ent_t;
+#define CACHE ((cache_ent_t *)CACHE_TABLE)
+static bool s_cached[SOR2_RES_PACKS];
+static struct {
+    const uint8_t *src;
+    uint8_t *dst;
+    uint32_t size, at, crc;
+    unsigned pack;
+    bool on;
+} s_copy;
+
+static const uint8_t *cache_src(unsigned p) { return (const uint8_t *)(CACHE_ADDR + CACHE[p].off); }
+
+static void cache_fill(void) {
+    if (s_hw.extram_mb != 4u) return;
+    uint32_t off = 0u;
+    for (unsigned p = 0; p < SOR2_RES_PACKS; p++) {
+        const uint32_t n = sat_pak_sector_round(s_res_loc[p].size);
+        if (CACHE_ADDR + off + n > CACHE_TABLE ||
+            !sat_audio_pak_read(s_res_loc[p].fad, s_res_loc[p].size, (void *)(SAT_UNCACHED | (CACHE_ADDR + off)))) {
+            return; /* the CD path for this pack and the rest */
+        }
+        cpu_cache_purge();
+        cache_ent_t *const e = &CACHE[p];
+        memcpy(e->name, g_sor2_res_names[p], sizeof e->name);
+        e->off = off;
+        e->size = s_res_loc[p].size;
+        e->crc = sat_crc32_update(0u, cache_src(p), e->size);
+        s_cached[p] = true;
+        g_sor2_probe.cache_packs++;
+        off += n;
+    }
+#ifdef SOR2_CACHE_CORRUPT
+    /* Verification: one byte of a pack's cart copy changed after the table (falls back to the CD). */
+    *(volatile uint8_t *)(SAT_UNCACHED | (uint32_t)cache_src(SOR2_CACHE_CORRUPT) + 4096u) ^= 0x5Au;
+    cpu_cache_purge();
+#endif
+}
+
+static bool cache_bad(unsigned p) {
+    s_cached[p] = false;
+    g_sor2_probe.cache_fallbacks++;
+    return false;
+}
+
+static bool read_pack(unsigned pack, void *dst, uint32_t size);
+
 bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size) {
+    const bool ok = read_pack(pack, dst, size);
+#ifdef SOR2_FAULT_PACK
+    /* Verification (A15): this pack's bytes are wrong after every read, so
+     * its CRC fails, the game's lookup misses and the build halts. */
+    if (ok && pack == SOR2_FAULT_PACK) ((volatile uint8_t *)(SAT_UNCACHED | ((uint32_t)dst & 0x07FFFFFFu)))[size / 2u] ^= 0x5Au;
+#endif
+    return ok;
+}
+
+static bool read_pack(unsigned pack, void *dst, uint32_t size) {
+    if (s_cached[pack]) {
+        if (sat_crc32_update(0u, cache_src(pack), size) == CACHE[pack].crc) {
+            memcpy(dst, cache_src(pack), size);
+            g_sor2_probe.cache_hits++;
+            return true;
+        }
+        (void)cache_bad(pack);
+    }
     return sat_audio_pak_read(s_res_loc[pack].fad, size, (void *)(SAT_UNCACHED | ((uint32_t)dst & 0x07FFFFFFu)));
 }
 
 void sor2_res_platform_sync(void) { cpu_cache_purge(); }
 
 bool sor2_res_platform_request(unsigned pack, void *dst, uint32_t size) {
+    if (s_cached[pack]) {
+        s_copy.src = cache_src(pack);
+        s_copy.dst = dst;
+        s_copy.size = size;
+        s_copy.at = s_copy.crc = 0u;
+        s_copy.pack = pack;
+        s_copy.on = true;
+        return true;
+    }
     return sat_audio_pak_request(s_res_loc[pack].fad, size, (void *)(SAT_UNCACHED | ((uint32_t)dst & 0x07FFFFFFu)));
 }
-int sor2_res_platform_poll(void) { return sat_audio_pak_status(); }
-bool sor2_res_platform_wait(void) { return sat_audio_pak_wait(); }
-void sor2_res_platform_cancel(void) { sat_audio_pak_cancel(); }
+
+/* Copy and check `n` more bytes; 1 done, 0 more to do, -1 the CD now reads it. */
+static int copy_step(uint32_t n) {
+    if (n > s_copy.size - s_copy.at) n = s_copy.size - s_copy.at;
+    s_copy.crc = sat_crc32_update(s_copy.crc, s_copy.src + s_copy.at, n);
+    memcpy(s_copy.dst + s_copy.at, s_copy.src + s_copy.at, n);
+    s_copy.at += n;
+    if (s_copy.at < s_copy.size) return 0;
+    s_copy.on = false;
+    if (s_copy.crc == CACHE[s_copy.pack].crc) {
+        g_sor2_probe.cache_hits++;
+        return 1;
+    }
+    (void)cache_bad(s_copy.pack);
+    return sat_audio_pak_request(s_res_loc[s_copy.pack].fad, s_copy.size,
+                                 (void *)(SAT_UNCACHED | ((uint32_t)s_copy.dst & 0x07FFFFFFu)))
+               ? -1
+               : -2;
+}
+
+int sor2_res_platform_poll(void) {
+    if (!s_copy.on) return sat_audio_pak_status();
+    const int r = copy_step(CACHE_STEP); /* to sat_audio_pak_status's 1 in flight, 0 done, -1 failed */
+    return r == 1 ? 0 : r == -2 ? -1 : 1;
+}
+bool sor2_res_platform_wait(void) {
+    if (s_copy.on) {
+        const int r = copy_step(s_copy.size);
+        if (r == 1) return true;
+        if (r == -2) return false;
+    }
+    return sat_audio_pak_wait();
+}
+void sor2_res_platform_cancel(void) {
+    if (s_copy.on) {
+        s_copy.on = false;
+        return;
+    }
+    sat_audio_pak_cancel();
+}
 
 static void load_packs(void) {
     const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
@@ -530,6 +661,7 @@ static void load_packs(void) {
         if (!sat_pak_find(path, &s_res_loc[p])) sor2_sat_stop(SOR2_SAT_BOOT, 4u, p);
         sizes[p] = s_res_loc[p].size;
     }
+    cache_fill();
     sor2_res_init(sizes, (uint8_t *)SAT_LOW_STAGE_ADDR, (uint8_t *)P1_ADDR, (uint8_t *)P2_ADDR);
     sor2_close_packs();
     (void)sor2_res_update();
@@ -734,6 +866,7 @@ int main(void) {
     sor2_sat_io_reset();
     sor2_sat_io_set_clock(frt);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
+    s_text_vdp2 = *vdp2_regs_get();
     sor2_rnd_init(); /* the renderer takes VDP1 and VDP2 from the text console */
 #ifdef SOR2_SPRITE_MODE
     sor2_rnd_set_original(SOR2_SPRITE_MODE == 1); /* a picture check's build: the launcher has no option yet */
@@ -943,5 +1076,10 @@ int main(void) {
         p->v1_ends = sat_video_stats()->v1_ends;
         p->v1_dropped = sat_video_stats()->v1_dropped;
         if ((frame & 15u) == 0u) sat_audio_status(&p->audio);
+        if ((frame & 1023u) == 0u) {
+            sat_heap_stats_t hs;
+            sat_heap_sample(&hs);
+            if (hs.high_water > p->heap_high_water) p->heap_high_water = hs.high_water;
+        }
     }
 }

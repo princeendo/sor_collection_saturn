@@ -81,7 +81,8 @@ PROBE_FIELDS_V7 = (*PROBE_FIELDS_V6, "v1_slack_min", "v1_slack_min_frame", "v1_o
                    *(f"stage_busy_max{i}" for i in range(STAGE_SLOTS)),
                    *(f"stage_busy_frame{i}" for i in range(STAGE_SLOTS)))
 RES_FIELDS = ("res_loads", "res_copies", "res_bytes", "res_misses", "res_failures", "res_last_fail",
-              "res_requests", "res_waits", "pak_buffer_min", "res_slot_hits")
+              "res_requests", "res_waits", "pak_buffer_min", "res_slot_hits",
+              "cache_packs", "cache_hits", "cache_fallbacks", "heap_high_water")
 PROBE_FIELDS_V8 = (*PROBE_FIELDS_V7, *RES_FIELDS)
 HEAVY_LIST = 64
 REC_FIELDS = {
@@ -300,7 +301,8 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
               f"{f['res_requests']} read over frames ({f['res_waits']} finished by a miss), "
               f"{f['res_misses']} misses, {f['res_failures']} failures (last {f['res_last_fail']:04X}); "
               f"stream ring + FIFO during pack reads, least: {'none' if low == 0xFFFFFFFF else low} bytes; "
-              f"map blocks from the slot: {f['res_slot_hits']}")
+              f"map blocks from the slot: {f['res_slot_hits']}; cart cache: {f['cache_packs']} packs, "
+              f"{f['cache_hits']} loads from it, {f['cache_fallbacks']} fell back to the CD; heap high water {f['heap_high_water']} bytes")
     recs = [(n, r) for n, r in records(p) if (first is None or n >= first) and (last is None or n <= last)]
     if not recs:
         print("no frame records in that range")

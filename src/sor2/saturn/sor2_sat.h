@@ -272,6 +272,10 @@ typedef struct {
     uint32_t res_loads, res_copies, res_bytes, res_misses, res_failures, res_last_fail, res_requests, res_waits;
     uint32_t pak_buffer_min; /* least stream ring + FIFO bytes during a pack read (0xFFFFFFFF none) */
     uint32_t res_slot_hits;  /* streams unpacked from the map-block slot */
+    uint32_t cache_packs;     /* packs in the 4 MiB cart cache (0: no cart) */
+    uint32_t cache_hits;      /* loads copied from it */
+    uint32_t cache_fallbacks; /* cart copies whose CRC did not match: read from the CD */
+    uint32_t heap_high_water; /* the malloc pool's high-water mark (bytes from __end), every 1,024 frames */
 } sor2_probe_t;
 
 #endif

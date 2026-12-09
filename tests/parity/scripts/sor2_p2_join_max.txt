@@ -12,4 +12,4 @@
 # a tick after the second move.
 12:R/S 100:R/- 6:R/R 30:R/- 6:R/R 1:R/- 12:R/S
 # Both play.
-300:R/R 200:RB/LB 300:R/R
+300:R/R 200:RB/LB 323:R/R

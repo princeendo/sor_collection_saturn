@@ -1,5 +1,21 @@
 # Research Log
 
+## 2026-12-09 — M2.3-load done (Emulator)
+
+*SoR2* now runs the campaign on the stock 2 MiB layout: packs are loaded by
+the INV-005 rule from the work RAM, share the CD with the music, and the
+next section's objects and a joining player's pack are read over frames.
+Loads the game reads at once wait for a dark picture. A 32 KiB High WRAM
+slot holds the next area's map block; it takes ~1,100 ticks off each area
+change, but the frames stay 2–29% over because both planes are rewritten
+whole (4,096 cells); Colin accepted the one held frame as authentic
+(D-127; the Genesis holds ~4.4). The optional 4 MiB cart caches all 22
+packs with a CRC per pack and falls back to the CD on a mismatch (table
+moved to `0x027FF000`: the packs outgrew INV-005's address). The halt
+screen now shows after the renderer has run (A15). Host: 10 routes pass.
+Saturn, both cart settings: whole routes exact, 0 starves. Record:
+`research/m2.3-load.md`.
+
 ## 2026-12-09 — INV-003 done: *SoR2* effects in Streamed mode
 
 The new `tools/audio/sor2_sfx_census.py` reads the driver's sound table and
