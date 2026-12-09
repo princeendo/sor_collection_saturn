@@ -131,7 +131,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01BFD6u: sor2_kind22_crouch(self); break;
     case 0x01C0E6u: sor2_kind22_recover(self); break;
     case 0x020174u: sor2_kind50_slide(self); break;   /* kind $32 (table $01F626) */
-    case 0x018BCEu: sor2_kind1a_lunge_check(self); break;
+    case 0x018BCEu: return sor2_kind1a_lunge_check(self);
     case 0x01A314u: sor2_kind20_step_to_goal(self); break;
     case 0x0183A4u: sor2_kind22_wait_anim(self); break;
     case 0x018116u: sor2_kind22_recover_18116(self); break;
@@ -157,12 +157,12 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01BA82u: sor2_kind22_turn(self); break; /* kind $16 (table $01A976) */
     case 0x01D436u: sor2_twin_wait_hit(self); break;    /* kind $14 (table $01C110) */
     case 0x01D49Au: sor2_twin_wait_last(self); break;   /* kind $14 */
-    case 0x01D276u: sor2_twin_rise(self); break;        /* kind $14 */
+    case 0x01D276u: return sor2_twin_rise(self, d3);    /* kind $14 */
     case 0x01BCE6u: sor2_kind22_leap(self); break;      /* kinds $16, $34, $36 (table $01A976) */
     case 0x01C004u: sor2_kind22_fall(self, d3); break;  /* kinds $16, $34, $36 */
     case 0x019972u: sor2_kind30_hop(self); break;       /* kind $1E (table $01907E) */
     case 0x018364u: sor2_kind34_fall(self); break;      /* kind $22 (table $01751C) */
-    case 0x01D4C2u: sor2_kind20_lurk(self); break;
+    case 0x01D4C2u: return sor2_kind20_lurk(self, d3);
     case 0x020934u: sor2_kind58_wait(self); break;
     case 0x01BDBEu: sor2_kind22_jump_fall(self, d3); break;
     case 0x01BF84u: sor2_kind22_trail(self); break;
@@ -176,7 +176,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x0138F6u: sor2_kind26_hold_end_state(self); break;
     case 0x018A54u: sor2_kind1a_hop_state(self); break; /* kind $1A (table $0184D2) */
     case 0x020442u: sor2_kind50_run_state(self); break; /* kind $32 (table $01F626) */
-    case 0x01C092u: sor2_kind16_lurk_state(self); break; /* kinds $16, $34, $36 (table $01A976) */
+    case 0x01C092u: return sor2_kind16_lurk_state(self, d3); /* kinds $16, $34, $36 (table $01A976) */
     case 0x01BE08u: sor2_kind16_hop_throw_state(self); break; /* kinds $16, $34, $36 (table $01A976) */
     case 0x0183C6u: sor2_kind22_count_to_3a(self); break; /* kind $22 (table $01751C) */
     case 0x017BACu: sor2_kind22_wait_to_wake(self); break; /* kind $22 (table $01751C) */
@@ -227,7 +227,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x019866u: sor2_kind30_holding_state(self, d3); break;
     case 0x0123EEu: sor2_kind36_holding_state(self, d3); break;
     case 0x0203F4u: sor2_kind50_dash_start(self); break;
-    case 0x01C2EAu: sor2_kind14_setup_state(self); break;          /* kind $14 (table $01C110) */
+    case 0x01C2EAu: return sor2_kind14_setup_state(self, d3);      /* kind $14 (table $01C110) */
     case 0x01CA04u: sor2_kind14_pair_entrance(self); break;        /* kind $14 */
     case 0x01CB80u: sor2_kind14_walk_in(self); break;              /* kind $14 (table $01C110) */
     case 0x01CBDAu: sor2_kind14_slow_down(self); break;            /* kind $14 (table $01C110) */
@@ -259,7 +259,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01EFCAu: sor2_kind48_throw_mid(self); break;
     case 0x01F03Cu: sor2_kind48_throw_low(self); break;
     case 0x01CF2Eu: sor2_twin_stride(self, d3); break;
-    case 0x01851Eu: sor2_kind1a_setup_state(self); break;
+    case 0x01851Eu: return sor2_kind1a_setup_state(self, d3);
     case 0x018040u: sor2_kind34_air_state(self); break;
     case 0x012C00u: sor2_kind38_walk_state(self); break;
     case 0x01342Au: sor2_kind38_attack_chain(self, d3); break;
@@ -285,7 +285,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01201Au: sor2_kind36_walk_state(self); break; /* kind $24 (table $011DB0) */
     case 0x011E0Cu: sor2_kind36_start_state(self); break; /* kind $24 (table $011DB0) */
     case 0x01AD20u: sor2_kind16_fight_state(self); break; /* kinds $16, $34, $36 (table $01A976) */
-    case 0x01AA0Eu: sor2_kind16_setup_state(self); break; /* kinds $16, $34, $36 */
+    case 0x01AA0Eu: return sor2_kind16_setup_state(self, d3); /* kinds $16, $34, $36 */
     case 0x01A86Eu: sor2_kind20_leap_back_state(self, d3); break; /* kind $20 (table $0199C0) */
     case 0x01A8CCu: sor2_kind20_rise_from_below_state(self); break; /* kind $20 (table $0199C0) */
     case 0x01339Cu: sor2_kind26_hold_repeat_state(self, d3); break; /* kind $26 (table $012948) */

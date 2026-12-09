@@ -1,6 +1,7 @@
 /*
  * $01D4C2 sor2_kind20_lurk: the enemy in A2, from the enemy dispatcher
- * ($00DDE6, table $01C110 state $22), which reads no register it leaves.
+ * ($00DDE6, table $01C110 state $22); work RAM and D3.B (handed on with
+ * +$DE bit 4) are compared.
  *
  * @from 20100
  * @every 2
@@ -10,13 +11,12 @@
  * @mutant s/WAKE_SCREEN_X = 0x20;/WAKE_SCREEN_X = 0x30;/
  * @mutant s/STATE_WOKEN = 0x34u/STATE_WOKEN = 0x36u/
  * @mutant s/set8(self + OBJ_FLAGS_DE, 0x10u);//
+ * @mutant s/d3 = sor2_target_d3(t);//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_kind20_lurk(in->a[2]);
-    return true;
+    return sor2_kind20_lurk(in->a[2], (uint8_t)in->d[3]) == (uint8_t)ref->end.d[3];
 }
 
 SOR2_PARITY_ENTRY(0x01D4C2u, call, "sor2_kind20_lurk", 2u)
