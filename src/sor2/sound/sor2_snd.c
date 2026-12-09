@@ -64,7 +64,3 @@ void sor2_snd_effects(void) {
     c.a6 = 0x00FFA794u;
     snd_psg_channel(&c);
 }
-
-/* shortcut: empty until step 2 lifts them; the host A/B fails on any enabled entry. */
-void sor2_snd_request(uint16_t request) { (void)request; }
-void sor2_snd_reset(void) {}

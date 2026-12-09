@@ -508,6 +508,41 @@ void sor2_sound_request(uint16_t request) {
 
 void sor2_sound_driver(uint32_t entry) { snd_call(entry, 0u); }
 
+/*
+ * The request soak (NR_SND_SOAK=TICK, with $040008 in NR_SND_NATIVE): from
+ * that tick, before each tick's work, SOAK_PER_TICK requests through the
+ * A/B, stepping once through $0000-$07FF, the frame and effects calls
+ * still emulated. Sound table indexes $80-$FF are skipped for the classes
+ * that read the table ($01, $03, $04, $06, $07): those longs at $0429CE
+ * are data, not offsets, and point outside the cartridge's sound data.
+ * The driver's reads get no answer (0) on both sides. The reference never
+ * saw the requests, so from then on the tick comparison and the driver's
+ * read checks are off; the game's work RAM outside the driver's
+ * $FFA000-$FFA833 is put back after the injected calls (the $00E0+
+ * requests write past it), so the game runs on as the script plays it.
+ */
+enum { SOAK_PER_TICK = 4u, SOAK_LAST = 0x07FFu };
+static long s_soak_tick = -1;
+static uint32_t s_soak_next;
+static unsigned long s_soak_calls, s_soak_fail;
+static bool soak_on(unsigned long tick) { return s_soak_tick >= 0 && tick >= (unsigned long)s_soak_tick; }
+static void soak_inject(void) {
+    static uint8_t game[0x10000];
+    if (s_soak_next > SOAK_LAST) return;
+    s_read_head = s_read_tail; /* the reference's reads are not the injected calls' */
+    memcpy(game, g_wram, sizeof game);
+    for (unsigned k = 0u; k < SOAK_PER_TICK && s_soak_next <= SOAK_LAST; k++) {
+        const uint32_t r = s_soak_next++, cls = r >> 8;
+        if ((r & 0x80u) != 0u && cls != 0u && cls != 2u && cls != 5u) continue;
+        const unsigned long fail = s_snd_ab_fail;
+        snd_ab(0x040008u, (uint16_t)r);
+        s_soak_calls++;
+        s_soak_fail += s_snd_ab_fail != fail;
+    }
+    memcpy(&game[0xA000], &g_wram[0xA000], 0x834u);
+    memcpy(g_wram, game, sizeof game);
+}
+
 /* --- the native scheduler --- */
 
 static void logic(void *arg) {
@@ -627,6 +662,8 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
                lost ? "the rule loses a tick the reference does not lag"
                     : "the reference lags a tick the rule does not lose");
     }
+    const bool soak = soak_on(tick);
+    if (soak) soak_inject();
     if (!lost && !sor_fiber_resume(&s_fiber)) {
         printf("tick %lu: the native logic returned\n", tick);
         return false;
@@ -653,6 +690,10 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
                s_faults, (unsigned)s_fault_addr);
         ok = false;
     }
+    if (soak) { /* the driver has left the reference: its reads have no answers */
+        s_drv_unanswered = 0u;
+        s_read_head = s_read_tail;
+    }
     if (s_drv_unanswered != 0u) {
         printf("tick %lu: the sound driver made %lu device accesses with no answer, first $%08X\n", tick,
                s_drv_unanswered, (unsigned)s_drv_unanswered_addr);
@@ -662,6 +703,10 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         printf("tick %lu: the reference's sound driver made %u device reads more, next $%06X\n", tick,
                (unsigned)(s_read_tail - s_read_head), (unsigned)s_reads[s_read_head % READ_QUEUE].addr);
         ok = false;
+    }
+    if (soak) {
+        if (ok) s_ticks++;
+        return ok;
     }
     bool wram_ok = memcmp(g_wram, sys->wram, s_floor) == 0;
     for (uint32_t i = s_floor; wram_ok && i < 0x10000u; i++) wram_ok = g_wram[i] == 0u;
@@ -915,6 +960,7 @@ int main(int argc, char **argv) {
         snprintf(cut, sizeof cut, "%s/native-run-script.txt", out);
     }
 
+    if (getenv("NR_SND_SOAK") != NULL) s_soak_tick = strtol(getenv("NR_SND_SOAK"), NULL, 10);
     memset(g_wram, 0, sizeof g_wram);
     sor2_sat_io_reset();
     const sor2_vdp_sink_t sink = vdp_shadow_sink(&s_shadow);
@@ -949,6 +995,7 @@ int main(int argc, char **argv) {
                (unsigned)r->slot_hits);
         if (r->failures != 0u) s_failed = true;
     }
+    if (s_soak_tick >= 0) printf("soak: %lu requests compared, %lu differ\n", s_soak_calls, s_soak_fail);
     if (s_snd_ab_calls != 0u) {
         printf("native sound: %lu calls compared, %lu differ\n", s_snd_ab_calls, s_snd_ab_fail);
     }
