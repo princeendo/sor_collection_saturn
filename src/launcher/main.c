@@ -4,6 +4,7 @@
  * and is returned to with L + R + Start. The 3D shelf replaces the UI in M1.
  */
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <yaul.h>
@@ -69,6 +70,13 @@ handoff_from_manifest(boot_handoff_t *h)
         h->bins[target].fad = bin.fad;
         h->bins[target].byte_size = bin.size;
         h->bins[target].crc32 = be32(e + 20);
+    }
+    /* Every pack and track the manifest lists is on the disc at its size. */
+    const char *const missing = sat_pak_manifest_check(s_manifest, loc.size);
+    if (missing != NULL) {
+        static char msg[48];
+        snprintf(msg, sizeof(msg), "not on the disc: %.24s", missing);
+        return msg;
     }
     return NULL;
 }

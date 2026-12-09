@@ -17,11 +17,32 @@ typedef struct {
     uint32_t size;
 } sat_pak_loc_t;
 
-/* Read the root directory (once per boot). */
+/* List the root and every subdirectory once (per boot). False when the
+ * disc has no listing or a listing may be truncated (SAT_PAK_LIST_MAX). */
 bool sat_pak_init(void);
 /* Locate a file by ISO name: "LAUNCHER.BIN" in the root, or one level
- * down as "AUDIO/S2_01.ADP" (the subdirectory's listing is cached). */
+ * down as "AUDIO/S2_01.ADP". Searches the table only: no CD read. */
 bool sat_pak_find(const char *name, sat_pak_loc_t *loc);
+
+#define SAT_PAK_NAME      12u  /* ISO 8.3 name, NUL-padded; 12 characters leave no NUL */
+#define SAT_PAK_MAX_FILES 384u
+#define SAT_PAK_MAX_DIRS  8u   /* root included */
+#define SAT_PAK_LIST_MAX  192u /* a listing this full may be truncated */
+
+typedef struct {
+    char name[SAT_PAK_NAME];
+    uint32_t fad;
+    uint32_t size;
+} sat_pak_file_t;
+
+/* sat_pak_table.c (no Yaul): the table sat_pak_init fills. dir "" is the
+ * root; a path is "NAME" or "DIR/NAME". */
+void sat_pak_table_reset(void);
+bool sat_pak_table_add(const char *dir, const sat_pak_file_t *files, uint32_t count);
+bool sat_pak_table_find(const char *path, sat_pak_loc_t *loc);
+/* NULL when every file in MANIFEST.BIN's extension is on the disc at its
+ * size; otherwise the first missing path, or "MANIFEST.BIN". */
+const char *sat_pak_manifest_check(const uint8_t *blob, uint32_t size);
 /* Read `size` bytes from `fad` into `dst`, which must hold the size
  * rounded up to whole 2,048-byte sectors. */
 bool sat_pak_read(uint32_t fad, uint32_t size, void *dst);

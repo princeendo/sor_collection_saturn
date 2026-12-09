@@ -6,6 +6,7 @@
 #include "boot_handoff.h"
 #include "sat_crc32.h"
 #include "sat_pad.h"
+#include "sat_pak.h"
 #include "sor_fiber.h"
 
 static int failures;
@@ -145,11 +146,78 @@ test_fiber(void)
     CHECK(sor_fiber_resume(&s_fiber) == 0); /* finished stays finished */
 }
 
+/* The disc table (INV-005 sat_pak contract): 130 files in AUDIO/, listed
+ * out of order, all found; no truncation; the manifest check. */
+static void
+put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+static void
+put32(uint8_t *p, uint32_t v) { put16(p, v >> 16); put16(p + 2, v & 0xFFFFu); }
+
+static void
+test_pak_table(void)
+{
+    static sat_pak_file_t audio[130];
+    for (unsigned i = 0; i < 130u; i++) {
+        const unsigned k = (i * 77u) % 130u; /* a permutation of 0..129 */
+        memset(&audio[i], 0, sizeof(audio[i]));
+        snprintf(audio[i].name, SAT_PAK_NAME, "S2_%03u.ADP", k);
+        audio[i].fad = 1000u + k;
+        audio[i].size = 2048u * k + 5u;
+    }
+    sat_pak_file_t root[2];
+    memset(root, 0, sizeof(root));
+    memcpy(root[0].name, "SOR2.BIN", 8);
+    root[0].fad = 150u;
+    memcpy(root[1].name, "MANIFEST.BIN", 12); /* 12 characters: no NUL */
+    root[1].fad = 151u;
+    sat_pak_file_t sor2[1] = {{"STG1.PAK", 900u, 155648u}};
+    sat_pak_table_reset();
+    CHECK(sat_pak_table_add("", root, 2u));
+    CHECK(sat_pak_table_add("AUDIO", audio, 130u));
+    CHECK(sat_pak_table_add("SOR2", sor2, 1u));
+    sat_pak_loc_t loc;
+    unsigned found = 0;
+    for (unsigned k = 0; k < 130u; k++) {
+        char path[24];
+        snprintf(path, sizeof(path), "AUDIO/S2_%03u.ADP", k);
+        found += sat_pak_table_find(path, &loc) && loc.fad == 1000u + k && loc.size == 2048u * k + 5u;
+    }
+    CHECK(found == 130u);
+    CHECK(sat_pak_table_find("SOR2.BIN", &loc) && loc.fad == 150u);
+    CHECK(sat_pak_table_find("MANIFEST.BIN", &loc) && loc.fad == 151u);
+    CHECK(!sat_pak_table_find("MANIFEST.BINX", &loc));
+    CHECK(!sat_pak_table_find("MANIFEST.BI", &loc));
+    CHECK(sat_pak_table_find("SOR2/STG1.PAK", &loc) && loc.size == 155648u);
+    CHECK(!sat_pak_table_find("SOR2/STG2.PAK", &loc));
+    CHECK(!sat_pak_table_find("AUDIO/S2_130.ADP", &loc));
+    CHECK(!sat_pak_table_find("AUDI/S2_000.ADP", &loc));
+    CHECK(!sat_pak_table_find("STG1.PAK", &loc)); /* not in the root */
+    static sat_pak_file_t many[SAT_PAK_MAX_FILES];
+    memset(many, 0, sizeof(many));
+    CHECK(!sat_pak_table_add("BIG", many, SAT_PAK_MAX_FILES)); /* past the table */
+
+    /* MANIFEST.BIN: no executables, an extension with two files. */
+    uint8_t m[8 + 4 + 12 + 64];
+    memset(m, 0, sizeof(m));
+    memcpy(m, "SJMF", 4);
+    put32(m + 12, 0x534A4D58u);
+    put16(m + 18, 2u);
+    snprintf((char *)m + 24, 24, "SOR2/STG1.PAK");
+    put32(m + 24 + 24, 155648u);
+    snprintf((char *)m + 56, 24, "AUDIO/S2_007.ADP");
+    put32(m + 56 + 24, 2048u * 7u + 5u);
+    CHECK(sat_pak_manifest_check(m, sizeof(m)) == NULL);
+    put32(m + 56 + 24, 1u);
+    CHECK(sat_pak_manifest_check(m, sizeof(m)) == (const char *)m + 56);
+    CHECK(sat_pak_manifest_check(m, 20u) != NULL);
+}
+
 int
 main(void)
 {
     test_crc32();
     test_handoff();
+    test_pak_table();
     test_pad_map();
     test_pad_script_and_hold();
     test_fiber();

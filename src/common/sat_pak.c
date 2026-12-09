@@ -4,73 +4,63 @@
 
 #include <yaul.h>
 
-#define ROOT_ENTRIES 32
-#define DIR_ENTRIES 48
+#include "boot_handoff.h"
 
-static cdfs_filelist_entry_t s_entries[ROOT_ENTRIES];
-static cdfs_filelist_t s_filelist;
 static bool s_ready;
+
+/* One listing's files into the table. The listing (SAT_PAK_LIST_MAX
+ * Yaul entries, 6 KiB) and its compacted copy use the Low WRAM scratch,
+ * which nothing holds before the first pack load. */
+static bool add_listing(const char *dir, const cdfs_filelist_t *list, sat_pak_file_t *files) {
+    if (list->entries_count >= SAT_PAK_LIST_MAX) return false; /* may be truncated */
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < list->entries_count; i++) {
+        const cdfs_filelist_entry_t *const e = &list->entries[i];
+        if (e->type != CDFS_ENTRY_TYPE_FILE) continue;
+        if (strlen(e->name) > SAT_PAK_NAME) return false;
+        memset(files[n].name, 0, SAT_PAK_NAME);
+        memcpy(files[n].name, e->name, strlen(e->name));
+        files[n].fad = (uint32_t)e->starting_fad;
+        files[n].size = (uint32_t)e->size;
+        n++;
+    }
+    return sat_pak_table_add(dir, files, n);
+}
 
 bool
 sat_pak_init(void)
 {
-    cdfs_filelist_default_init(&s_filelist, s_entries, ROOT_ENTRIES);
-    cdfs_filelist_root_read(&s_filelist);
-    s_ready = s_filelist.entries_count != 0u;
-    return s_ready;
-}
-
-static const cdfs_filelist_entry_t *
-list_find(const cdfs_filelist_t *list, const char *name, size_t len, cdfs_entry_type_t type)
-{
-    for (uint32_t i = 0; i < list->entries_count; i++) {
-        const cdfs_filelist_entry_t *const e = &list->entries[i];
-        if (e->type == type && strncmp(e->name, name, len) == 0 && e->name[len] == '\0') {
-            return e;
-        }
+    static cdfs_filelist_entry_t dirs[SAT_PAK_MAX_DIRS - 1u];
+    cdfs_filelist_entry_t *const entries = (cdfs_filelist_entry_t *)SAT_LOW_SCRATCH_ADDR;
+    sat_pak_file_t *const files = (sat_pak_file_t *)(SAT_LOW_SCRATCH_ADDR + SAT_PAK_LIST_MAX * sizeof(*entries));
+    _Static_assert(SAT_PAK_LIST_MAX * (sizeof(cdfs_filelist_entry_t) + sizeof(sat_pak_file_t)) <= SAT_LOW_SCRATCH_SIZE,
+                   "listing fits the scratch");
+    cdfs_filelist_t list;
+    s_ready = false;
+    sat_pak_table_reset();
+    cdfs_filelist_default_init(&list, entries, SAT_PAK_LIST_MAX);
+    cdfs_filelist_root_read(&list);
+    if (list.entries_count == 0u) return false;
+    uint32_t ndirs = 0;
+    for (uint32_t i = 0; i < list.entries_count; i++) {
+        if (list.entries[i].type != CDFS_ENTRY_TYPE_DIRECTORY) continue;
+        if (ndirs == SAT_PAK_MAX_DIRS - 1u) return false;
+        dirs[ndirs++] = list.entries[i];
     }
-    return NULL;
+    if (!add_listing("", &list, files)) return false;
+    for (uint32_t i = 0; i < ndirs; i++) {
+        cdfs_filelist_default_init(&list, entries, SAT_PAK_LIST_MAX);
+        cdfs_filelist_read(&list, dirs[i]);
+        if (!add_listing(dirs[i].name, &list, files)) return false;
+    }
+    s_ready = true;
+    return true;
 }
-
-/* Subdirectory listing, read on demand and kept for repeat lookups. */
-static cdfs_filelist_entry_t s_dir_entries[DIR_ENTRIES];
-static cdfs_filelist_t s_dir_list;
-static char s_dir_name[16];
 
 bool
 sat_pak_find(const char *name, sat_pak_loc_t *loc)
 {
-    if (!s_ready) {
-        return false;
-    }
-    const char *const slash = strchr(name, '/');
-    const cdfs_filelist_entry_t *e;
-    if (slash == NULL) {
-        e = list_find(&s_filelist, name, strlen(name), CDFS_ENTRY_TYPE_FILE);
-    } else {
-        const size_t dlen = (size_t)(slash - name);
-        if (dlen == 0u || dlen >= sizeof(s_dir_name)) {
-            return false;
-        }
-        if (strncmp(s_dir_name, name, dlen) != 0 || s_dir_name[dlen] != '\0') {
-            const cdfs_filelist_entry_t *const dir =
-                list_find(&s_filelist, name, dlen, CDFS_ENTRY_TYPE_DIRECTORY);
-            if (dir == NULL) {
-                return false;
-            }
-            cdfs_filelist_default_init(&s_dir_list, s_dir_entries, DIR_ENTRIES);
-            cdfs_filelist_read(&s_dir_list, *dir);
-            memcpy(s_dir_name, name, dlen);
-            s_dir_name[dlen] = '\0';
-        }
-        e = list_find(&s_dir_list, slash + 1, strlen(slash + 1), CDFS_ENTRY_TYPE_FILE);
-    }
-    if (e == NULL) {
-        return false;
-    }
-    loc->fad = (uint32_t)e->starting_fad;
-    loc->size = (uint32_t)e->size;
-    return true;
+    return s_ready && sat_pak_table_find(name, loc);
 }
 
 bool

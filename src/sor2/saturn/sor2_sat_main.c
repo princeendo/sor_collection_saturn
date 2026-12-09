@@ -688,13 +688,6 @@ int main(void) {
     sat_audio_mode_report_t mode;
     (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, &mode); /* full sound reset; Slave SH-2 stays off */
     d->audio_boot_tries = mode.tries;
-    {
-        /* sat_pak caches one directory's listing: the last lookup here
-         * leaves AUDIO's, so a music start finds its stream without a CD
-         * read (the first one read it: about 9 frames). */
-        sat_pak_loc_t loc;
-        (void)sat_pak_find("AUDIO/S2_00.ADP", &loc);
-    }
 
     sor2_sat_io_reset();
     sor2_sat_io_set_clock(frt);
