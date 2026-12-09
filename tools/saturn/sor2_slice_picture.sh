@@ -8,7 +8,7 @@
 #    --ppm-all-sprites on ROUTE cut to T ticks (OUT_DIR/host-T.ppm). The
 #    Saturn draws every sprite (no 20-a-line limit), hence all sprites.
 # 2. The slice, unattended and muted (FAST=1, no capture, -autosave 1, full
-#    SH-2 cache, no cartridge) for at most SECONDS emulated seconds (default
+#    SH-2 cache, no cartridge unless SS_CART=extram4) for at most SECONDS emulated seconds (default
 #    60): it holds at frame T, and Mednafen saves a state on exit. A build
 #    with SOR2_END_MARK=1 ends as soon as it holds (sor2_slice_run.sh).
 #    CACHE=default runs both steps in Mednafen's default cache mode.
@@ -71,7 +71,7 @@ rm -f "$run/mednafen.lck"
 cem="-ss.dbg_cem full"
 [ "${CACHE:-full}" = full ] || cem=
 # shellcheck disable=SC2086
-MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen $cem -ss.cart none -autosave 1 \
+MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen $cem -ss.cart "${SS_CART:-none}" -autosave 1 \
     -force_module ss -sound 0 -nothrottle 1 -ss.region_autodetect 0 -ss.region_default na \
     -video.glvsync 0 -video.blit_timesync 0 -qtrecord "$run/capture.mov" "$cue" >> "$run/mednafen.log" 2>&1 &
 pid=$!

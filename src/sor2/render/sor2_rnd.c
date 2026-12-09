@@ -31,7 +31,8 @@ enum {
 /*
  * VDP2 VRAM:
  *   A0  NBG0 (plane A) maps 0x00000 / 0x10000, NBG2 (window) maps 0x04000 /
- *       0x14000, NBG0 line scroll tables 0x08000 / 0x08400
+ *       0x14000, NBG0 line scroll tables 0x08000 / 0x08400, NBG0 vertical
+ *       cell scroll tables 0x08800 / 0x08C00
  *   A1  NBG1 (plane B, also NBG3) maps 0x00000 / 0x10000, NBG1 line scroll
  *       tables 0x08000 / 0x08400
  *   B0  characters for NBG0 and NBG2 (64 KiB, the Genesis tiles as they are)
@@ -51,6 +52,7 @@ enum {
 #define MAP_B(c) A1((c) != 0u ? 0x10000UL : 0x00000UL)
 #define LS_A(c) A0((c) != 0u ? 0x08400UL : 0x08000UL)
 #define LS_B(c) A1((c) != 0u ? 0x08400UL : 0x08000UL)
+#define VCS_A(c) A0((c) != 0u ? 0x08C00UL : 0x08800UL)
 
 /* VDP1 VRAM: two 64 KiB character stores. */
 #define V1_STORE(s) ((s) != 0u ? 0x20000UL : 0x10000UL)
@@ -99,6 +101,8 @@ static uint32_t s_v1_lacks[2][TILES / 32];
 static uint32_t s_v1_put_vblank;
 static uint8_t s_ls_front;
 static bool s_ls_on;
+static uint8_t s_vcs_front;
+static bool s_vcs_on;
 static uint16_t s_disp_mask = 0xFFFFu;
 static bool s_display;
 static sor2_rnd_stats_t s_stats;
@@ -585,7 +589,7 @@ static RND_COLD void setup_vdp2(void) {
      * about 28, M2.2b). */
     const vdp2_vram_cycp_t cycp = {
         .pt = {
-            { .t0 = VDP2_VRAM_CYCP_PNDR_NBG0, .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,
+            { .t0 = VDP2_VRAM_CYCP_VCSTDR_NBG0, .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,
               .t2 = VDP2_VRAM_CYCP_PNDR_NBG2, .t3 = VDP2_VRAM_CYCP_PNDR_NBG2,
               .t4 = VDP2_VRAM_CYCP_CPU_RW, .t5 = VDP2_VRAM_CYCP_CPU_RW,
               .t6 = VDP2_VRAM_CYCP_CPU_RW, .t7 = VDP2_VRAM_CYCP_CPU_RW },
@@ -694,6 +698,8 @@ RND_COLD void sor2_rnd_reset(void) {
     s_v1_put_vblank = sat_video_stats()->vblank_in - 1u;
     s_ls_on = false;
     s_ls_front = 0u;
+    s_vcs_on = false;
+    s_vcs_front = 0u;
     s_display = false;
     s_disp_mask = 0xFFFFu;
     s_cmd_count = 3u;
@@ -860,7 +866,15 @@ static uint32_t dup_need(unsigned plane) {
     return 0u; /* failure case: the repeated rows never written */
 #endif
     if (s_plane_h != 32u) return 0u;
-    const uint32_t last = ((s_vsram[plane == PA ? 0u : 1u] & 0xFFu) + (HEIGHT - 1u)) >> 3;
+    uint32_t v = s_vsram[plane == PA ? 0u : 1u] & 0xFFu;
+    if (plane == PA && (s_reg[11] & 4u) != 0u) {
+        /* Column scroll: the rows the lowest-reaching column shows. */
+        for (uint32_t c = 1u; c < 20u; c++) {
+            const uint32_t vc = s_vsram[2u * c] & 0xFFu;
+            if (vc > v) v = vc;
+        }
+    }
+    const uint32_t last = (v + (HEIGHT - 1u)) >> 3;
     return last < 32u ? 0u : (2u << (last - 32u)) - 1u;
 }
 
@@ -1087,8 +1101,35 @@ static void build_scroll(void) {
         s_stats.scroll_lines += 2u * HEIGHT;
         s_stats.cost += 2u * HEIGHT;
     }
-    /* Vertical: full screen (column scroll is not drawn). */
-    vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, (fix16_t)((s_vsram[0] & mask_y) << 16));
+    /* Vertical: plane A's 2-cell columns (register 11 bit 2) through the
+     * NBG0 vertical cell scroll table, two 8-dot entries a column (41 for a
+     * partly shown 41st cell), two copies switched at the commit; else the
+     * full-screen value in the scroll register. */
+    vdp2_registers_t *const r = vdp2_regs_get();
+    if ((s_reg[11] & 4u) != 0u) {
+        /* VDP2 lines its entries up with NBG0's cells (dots 8i - f to
+         * 8i - f + 7, f each line's fine x scroll); the Genesis columns are
+         * fixed 16-dot screen columns. With f > 0, up to f dots differ at a
+         * boundary between columns that differ (M2.3-video record). */
+        const unsigned copy = s_vcs_front ^ 1u;
+        volatile uint32_t *const t = (volatile uint32_t *)VCS_A(copy);
+        for (uint32_t i = 0; i < 41u; i++) {
+            const uint32_t col = i >> 1 < 20u ? i >> 1 : 19u;
+            t[i] = (s_vsram[2u * col] & mask_y) << 16;
+        }
+        const vdp2_scrn_vcs_format_t vf = { .scroll_screen = VDP2_SCRN_NBG0, .table = VCS_A(copy) };
+        vdp2_scrn_vcs_set(&vf);
+        s_vcs_front = (uint8_t)copy;
+        s_vcs_on = true;
+        s_stats.scroll_lines += 41u;
+        s_stats.cost += 41u;
+        vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, 0);
+    } else {
+        s_vcs_on = false;
+        vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG0, (fix16_t)((s_vsram[0] & mask_y) << 16));
+    }
+    /* SCRCTL bit 0 (N0VCSC), after the line scroll registers' copy of it. */
+    r->scrctl = (uint16_t)((r->scrctl & ~1u) | (s_vcs_on ? 1u : 0u));
     vdp2_scrn_scroll_y_set(VDP2_SCRN_NBG1, (fix16_t)((s_vsram[1] & mask_y) << 16));
     /* The window region's plane B (NBG3) and the window (NBG2). */
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG3, xb);
@@ -1172,7 +1213,7 @@ void sor2_rnd_build(void) {
     s_stats.frames++;
     s_stats.cost = 0u;
     const bool on = (s_reg[1] & 0x40u) != 0u;
-    if (on && ((s_reg[11] & 4u) != 0u || (s_reg[12] & 0x81u) != 0x81u || (s_reg[12] & 0x08u) != 0u ||
+    if (on && ((s_reg[12] & 0x81u) != 0x81u || (s_reg[12] & 0x08u) != 0u ||
                (s_reg[12] & 0x06u) != 0u || s_plane_w == 128u)) {
         s_stats.unsupported++;
     }

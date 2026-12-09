@@ -41,8 +41,10 @@
  * Genesis VRAM (the only Genesis state kept) and mark tiles, map cells and
  * tables; a register change that moves a table rebuilds from that copy.
  *
- * Not drawn (counted in stats.unsupported): column scroll (register 11
- * bit 2), H32, 128-cell planes, shadow/highlight, interlace; in a line
+ * - Column scroll (register 11 bit 2): plane A's 2-cell columns through
+ *   the NBG0 vertical cell scroll table (only Stage 3's ship uses it).
+ *
+ * Not drawn (counted in stats.unsupported): H32, 128-cell planes, shadow/highlight, interlace; in a line
  * scroll mode the window region's plane B uses line 0's scroll.
  *
  * SOR2_RND_MUTANT (picture-check failure cases only, never in a build):

@@ -5,7 +5,7 @@
 # Usage: tools/saturn/sor2_slice_run.sh BUILD_DIR RUN_DIR [SECONDS]
 #
 # Boots the image in a working copy of the quiet profile (RUN_DIR, made
-# fresh) with full SH-2 cache emulation, no cartridge, sound off and the
+# fresh) with full SH-2 cache emulation, no cartridge unless SS_CART=extram4, sound off and the
 # throttle off (a timing run: emulated timing does not depend on either),
 # no capture, and -autosave 1, for at most SECONDS emulated seconds
 # (default 90; FAST_DIV 2 wall seconds each, as run_bench.sh). A build made
@@ -49,7 +49,7 @@ cp "$quiet_home/mednafen.cfg" "$run/"
 ln -s "$quiet_home/firmware" "$run/firmware"
 start=$(date +%s)
 # shellcheck disable=SC2086
-MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen $cem -ss.cart none -autosave 1 \
+MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen $cem -ss.cart "${SS_CART:-none}" -autosave 1 \
     -force_module ss -sound 0 -nothrottle 1 -ss.region_autodetect 0 -ss.region_default na \
     -video.glvsync 0 -video.blit_timesync 0 "$cue" > "$run/mednafen.log" 2>&1 &
 pid=$!

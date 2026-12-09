@@ -1265,7 +1265,7 @@ main(int argc, char **argv)
             perror(vdp_census_path);
             return EXIT_FAILURE;
         }
-        fputs("frame,vram_reads,vsram_reads,cram_reads,hint_on,sat_x0\n", vdp_census_fp);
+        fputs("frame,vram_reads,vsram_reads,cram_reads,hint_on,sat_x0,r0,r1,r11,r12,r16,r17,r18,vs_a,vs_b,stage,area\n", vdp_census_fp);
         sys->vdp.census = &vdp_census;
     }
     if (no_refresh) sys->cpu.refresh_period = 0u;
@@ -1599,10 +1599,18 @@ main(int argc, char **argv)
             }
             if (g_bus_fp != NULL) bus_frame_end();
             if (vdp_census_fp != NULL) {
-                fprintf(vdp_census_fp, "%u,%lu,%lu,%lu,%lu,%u\n", frame,
+                /* vs_a / vs_b: how many of the 20 columns' VSRAM differ from column 0's (M2.3-video). */
+                unsigned vs_a = 0u, vs_b = 0u;
+                for (unsigned c = 1u; c < 20u; c++) {
+                    vs_a += sys->vdp.vsram[2u * c] != sys->vdp.vsram[0];
+                    vs_b += sys->vdp.vsram[2u * c + 1u] != sys->vdp.vsram[1];
+                }
+                const uint8_t *r = sys->vdp.reg;
+                fprintf(vdp_census_fp, "%u,%lu,%lu,%lu,%lu,%u,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%u,%u,%02X%02X,%02X%02X\n", frame,
                     (unsigned long)vdp_census.vram_reads, (unsigned long)vdp_census.vsram_reads,
                     (unsigned long)vdp_census.cram_reads, (unsigned long)vdp_census.hint_on,
-                    census_sat_x0(&sys->vdp));
+                    census_sat_x0(&sys->vdp), r[0], r[1], r[11], r[12], r[16], r[17], r[18], vs_a, vs_b,
+                    sys->wram[0xFC42u], sys->wram[0xFC43u], sys->wram[0xFC44u], sys->wram[0xFC45u]);
                 memset(&vdp_census, 0, sizeof(vdp_census));
             }
             if (timing_stats != NULL) {

@@ -481,6 +481,20 @@ static const char *const k_stage[] = {
 };
 #define STAGE_PACKS (sizeof(k_stage) / sizeof(k_stage[0]))
 
+#ifdef SOR2_CART_PACKS
+/* Verification builds only (M2.3-video picture checks past Stage 1): the
+ * other stage, object and ending packs in the 4 MiB cartridge, all open
+ * at once. This is not the 2 MiB residency M2.3-load implements. */
+static const char *const k_cart[] = {
+    "SOR2/STG2.PAK", "SOR2/STG3.PAK", "SOR2/STG4.PAK", "SOR2/STG5.PAK", "SOR2/STG6.PAK",
+    "SOR2/STG7.PAK", "SOR2/STG8.PAK", "SOR2/OBJ3.PAK", "SOR2/OBJ4.PAK", "SOR2/OBJ5.PAK",
+    "SOR2/OBJ6.PAK", "SOR2/OBJ7.PAK", "SOR2/ENDING.PAK",
+};
+#define CART_PACKS (sizeof(k_cart) / sizeof(k_cart[0]))
+#define CART_ADDR 0x02400000u
+#define CART_SIZE 0x00400000u
+#endif
+
 static void load_packs(void) {
     const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
     const uint32_t core_size = load("SOR2/CORE_US.PAK", core, sizeof(g_core_pak), 1u);
@@ -492,6 +506,15 @@ static void load_packs(void) {
         stage_size[i] = load(k_stage[i], SAT_LOW_STAGE_ADDR + used, SAT_LOW_STAGE_SIZE - used, 4u + i);
         used += sat_pak_sector_round(stage_size[i]);
     }
+#ifdef SOR2_CART_PACKS
+    if (s_hw.extram_mb != 4u) sor2_sat_stop(SOR2_SAT_BOOT, 30u, s_hw.extram_mb);
+    uint32_t cart_size[CART_PACKS];
+    uint32_t cart_used = 0u;
+    for (uint32_t i = 0; i < CART_PACKS; i++) {
+        cart_size[i] = load(k_cart[i], CART_ADDR + cart_used, CART_SIZE - cart_used, 31u + i);
+        cart_used += sat_pak_sector_round(cart_size[i]);
+    }
+#endif
     cpu_cache_purge(); /* the reads went through the cache-through mirror */
     if (sor2_open_core(g_core_pak, core_size) != SAT_SPAK_OK) sor2_sat_stop(SOR2_SAT_BOOT, 11u, 0u);
     sor2_close_packs();
@@ -504,6 +527,15 @@ static void load_packs(void) {
         }
         used += sat_pak_sector_round(stage_size[i]);
     }
+#ifdef SOR2_CART_PACKS
+    cart_used = 0u;
+    for (uint32_t i = 0; i < CART_PACKS; i++) {
+        if (sor2_open_pack((const void *)(CART_ADDR + cart_used), cart_size[i]) != SAT_SPAK_OK) {
+            sor2_sat_stop(SOR2_SAT_BOOT, 50u + i, 0u);
+        }
+        cart_used += sat_pak_sector_round(cart_size[i]);
+    }
+#endif
 }
 
 /* --- boot and the scheduler --- */
