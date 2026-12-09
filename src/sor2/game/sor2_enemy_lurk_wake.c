@@ -2,8 +2,8 @@
  * Enemy states that wait out of sight until the screen or a player comes
  * near (M2.2c): kinds $18 (table $016B6A), $1E ($01907E) and $20
  * ($0199C0). The enemy dispatcher's tail $00DD9E calls each through its
- * kind's table (JSR (A0)) with the enemy in A2; it reads no register or
- * flag a handler leaves.
+ * kind's table (JSR (A0)) with the enemy in A2; with +$DE bit 4 set it
+ * hands the D3.B a handler leaves to the next one.
  */
 #include "sor2_game.h"
 
@@ -60,13 +60,15 @@ void sor2_kind32_wait(uint32_t self) {
  * the screen's left it springs at once. Springing picks the target again
  * and faces it (bit 0 of D1; 1 with none), clears +$DE bit 0 and bit 15
  * of +$0A, animation | $30, state $2A, X and Y speeds 0, sound $043D.
+ * It returns the D3.B the last $00F234 leaves (sor2_target_d3; the sound
+ * request keeps D3), which every path runs.
  */
-void sor2_kind24_lurk(uint32_t self) {
+uint8_t sor2_kind24_lurk_d3(uint32_t self) {
     if (screen_x(self) >= 0) {
         const sor2_target_t t = sor2_pick_target(self);
         if (!t.found || t.dx > 0x40u) {
             or8(self + OBJ_FLAGS_DE, 0x10u);
-            return;
+            return sor2_target_d3(t);
         }
     }
     const sor2_target_t t = sor2_pick_target(self);
@@ -79,6 +81,7 @@ void sor2_kind24_lurk(uint32_t self) {
     sor2_w32(self + OBJ_SPEED_X, 0u);
     sor2_w32(self + OBJ_SPEED_Y, 0u);
     sor2_sound_request(SOUND_WAKE_18);
+    return sor2_target_d3(t);
 }
 
 /*
@@ -88,13 +91,16 @@ void sor2_kind24_lurk(uint32_t self) {
  * (+$DE bit 4 set) unless its target ($00F234) is within $50 in X; off
  * the screen's left it wakes at once: +$DE bit 0 and bit 15 of +$0A
  * cleared, state $2C, animation | $1E, X and Y speeds 0.
+ * It returns the D3.B it leaves: $00F234's when it ran (sor2_target_d3),
+ * otherwise `d3`.
  */
-void sor2_kind30_lurk(uint32_t self) {
+uint8_t sor2_kind30_lurk_d3(uint32_t self, uint8_t d3) {
     if (screen_x(self) >= 0) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > 0x50u) {
             or8(self + OBJ_FLAGS_DE, 0x10u);
-            return;
+            return d3;
         }
     }
     clear8(self + OBJ_FLAGS_DE, 0x01u);
@@ -103,4 +109,5 @@ void sor2_kind30_lurk(uint32_t self) {
     set_anim(self, 0x1Eu);
     sor2_w32(self + OBJ_SPEED_X, 0u);
     sor2_w32(self + OBJ_SPEED_Y, 0u);
+    return d3;
 }

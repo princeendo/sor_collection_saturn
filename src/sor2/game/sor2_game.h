@@ -774,8 +774,8 @@ sor2_pos_t sor2_aim_at(uint32_t self, uint32_t target, uint16_t dirs);
 /* State $14 (the first frame) of enemy kinds 8 and $0A ($013AB2; d3: the
  * dispatcher's D3.B, for $0141E2), $0E Barbon ($014E16) and $12 Signal ($01639C). */
 void sor2_kind8_start_state(uint32_t self, uint8_t d3);
-void sor2_barbon_start(uint32_t self);
-void sor2_signal_start(uint32_t self);
+uint8_t sor2_barbon_start_d3(uint32_t self, uint8_t d3);
+uint8_t sor2_signal_start_d3(uint32_t self, uint8_t d3);
 /* Enemies waiting to come in: kinds 8 and $0A, states $24 ($0142E8), $28
  * ($01438E), $2A ($0143B4) and $2C ($0143DC); Signal's state $26
  * ($016B20); Barbon's state $30 ($015882). */
@@ -783,7 +783,7 @@ void sor2_kind8_wait_state(uint32_t self);
 void sor2_kind8_drop_wait_state(uint32_t self);
 void sor2_kind8_drop_state(uint32_t self);
 void sor2_kind8_lurk_state(uint32_t self);
-void sor2_signal_lurk(uint32_t self);
+uint8_t sor2_signal_lurk_d3(uint32_t self, uint8_t d3);
 void sor2_barbon_drop(uint32_t self);
 
 /* $00897E: the stage clear: players re-enter, fade, bonuses tallied, camera eased. */
@@ -1018,8 +1018,8 @@ void sor2_kind50_slide(uint32_t self);
 void sor2_special_max(uint32_t self, uint8_t d3);
 /* sor2_enemy_lurk_wake.c: kinds $20, $18 and $1E waiting out of sight. */
 void sor2_kind32_wait(uint32_t self);
-void sor2_kind24_lurk(uint32_t self);
-void sor2_kind30_lurk(uint32_t self);
+uint8_t sor2_kind24_lurk_d3(uint32_t self);
+uint8_t sor2_kind30_lurk_d3(uint32_t self, uint8_t d3);
 /* sor2_kind34_knock_leap.c: kind $22 (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind34_knocked_down(uint32_t self);
 void sor2_kind34_crouch(uint32_t self);
@@ -1369,7 +1369,7 @@ void sor2_kind2c_held_front_state(uint32_t self);
 void sor2_kind2c_held_behind_state(uint32_t self);
 void sor2_kind2c_flung_state(uint32_t self);
 /* $0190D6, $019866: enemy kind $1E entering play, holding a player. */
-void sor2_kind30_start_state(uint32_t self);
+uint8_t sor2_kind30_start_state_d3(uint32_t self, uint8_t d3);
 void sor2_kind30_holding_state(uint32_t self, uint8_t d3);
 /* $0123EE: enemy kind $24 holding a player. */
 void sor2_kind36_holding_state(uint32_t self, uint8_t d3);
@@ -1426,7 +1426,7 @@ void sor2_kind34_walk_about_state(uint32_t self);
 /* $01759C: enemy kind $22, state $14: its set-up by level and how it starts. */
 void sor2_kind34_start_state(uint32_t self);
 /* $016BBE: enemy kind $18, state $14: its set-up by level and how it starts. */
-void sor2_kind24_start_state(uint32_t self);
+uint8_t sor2_kind24_start_state_d3(uint32_t self, uint8_t d3);
 /* $01722A: the head of kind $18's chain (an item object, state $22). */
 void sor2_kind24_chain_head_state(uint32_t self);
 

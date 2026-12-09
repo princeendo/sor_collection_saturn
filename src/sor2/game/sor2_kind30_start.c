@@ -61,9 +61,13 @@ static void wake(uint32_t self) {
  * $26, animation $1A, $00E63E); 2 it drops in and lurks (state $28,
  * $019924); 3 it drops in and wakes at once (state $2A, $01994A); any
  * other it stands (+$DE bit 0 cleared, state 2, animation 0) and walks
- * ($01930A). The dispatcher reads no register it leaves.
+ * ($01930A).
+ *
+ * It returns the D3.B it leaves: what $00E63E (1) or $019924 (2) leaves;
+ * 3 keeps `d3`; any other `d3`: $01930A can write D3 but sets no +$DE
+ * bit 4, so the area move overwrites it (not modelled).
  */
-void sor2_kind30_start_state(uint32_t self) {
+uint8_t sor2_kind30_start_state_d3(uint32_t self, uint8_t d3) {
     uint8_t level = sor2_r8(self + OBJ_LEVEL);
     if (level > LEVEL_LAST) level = LEVEL_LAST;
     const uint8_t *rec = sor2_data(RECORDS + (uint32_t)level * RECORD_SIZE, RECORD_SIZE);
@@ -75,21 +79,19 @@ void sor2_kind30_start_state(uint32_t self) {
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x26u);
         set_anim(self, 0x1Au);
-        sor2_enemy_wait_wake(self);
-        return;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 2u:
         drop_in(self, 0x28u);
-        sor2_kind30_lurk(self);
-        return;
+        return sor2_kind30_lurk_d3(self, d3);
     case 3u:
         drop_in(self, 0x2Au);
         wake(self);
-        return;
+        return d3;
     default:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x02u);
         set_anim(self, 0x00u);
         sor2_kind1e_walk_state(self);
-        return;
+        return d3;
     }
 }

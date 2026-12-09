@@ -1,6 +1,9 @@
 /*
- * $014E16 sor2_barbon_start: the enemy in A2, from the enemy dispatcher
- * ($00DDE6, table $014DB2 state $14), which reads no register it leaves.
+ * $014E16 sor2_barbon_start_d3: the enemy in A2, D3.B, from the enemy
+ * dispatcher ($00DDE6, table $014DB2 state $14), which hands the D3.B it
+ * leaves to the next handler with +$DE bit 4 set. Work RAM and D3.B are
+ * compared, D3.B except for +$CE 1: $015458's D3 is not modelled (it
+ * sets no +$DE bit 4, so the area move overwrites D3).
  *
  * +$CE = 1 waits at the bar ($015458), whose break-out sound $0211
  * reads the Z80 bus in the driver; those captures replay and are
@@ -20,13 +23,13 @@
  * @mutant s/enter(self, 0x2Cu, 0x1Au);/enter(self, 0x2Cu, 0x18u);/
  * @mutant s/set8(self + OBJ_FLAGS_DE, 0x08u);/set8(self + OBJ_FLAGS_DE, 0x10u);/
  * @mutant s/clr8(self + OBJ_FLAGS_49, 0x80u);/clr8(self + OBJ_FLAGS_49, 0x40u);/
+ * @mutant /^uint8_t sor2_barbon_start_d3/,/^}/s/return sor2_enemy_wait_wake_d3(self, d3);/(void)sor2_enemy_wait_wake_d3(self, d3); return d3;/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_barbon_start(in->a[2]);
-    return true;
+    const uint8_t d3 = sor2_barbon_start_d3(in->a[2], (uint8_t)in->d[3]);
+    return in->wram[(in->a[2] + 0xCFu) & 0xFFFFu] == 1u || d3 == (uint8_t)ref->end.d[3];
 }
 
-SOR2_PARITY_ENTRY(0x014E16u, call, "sor2_barbon_start", 2u)
+SOR2_PARITY_ENTRY(0x014E16u, call, "sor2_barbon_start_d3", 2u)
