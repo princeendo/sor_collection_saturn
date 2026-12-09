@@ -28,7 +28,13 @@
 #     under   SOR2_LOST_TICK_WORDS 3840, the longest display-on DMA that
 #             does not lag (ticks 1639, 15105): must differ at 1639
 #
+# With ROUTES=all (M2.2c-host) it also runs the 12 M2.2a routes whole, in
+# parallel, each in its own folder OUT_DIR/full-NAME (log full-NAME.out):
+# 1p-brawl, 1p-air, 1p-grapple, 2p-ab-brawl, 2p-ms-air and char0-char3 with
+# --hold-life, duel, continue-gameover and options without.
+#
 # Usage: tests/parity/sor2_native_run.sh OUT_DIR
+#   ROUTES        stage1 (default: route, join, nohold) or all
 #   ROM           default local/inputs/streets-of-rage-2-usa.md
 #   CORE          a CORE_US.PAK whose folder holds the other packs, instead
 #                 of building them (as tests/parity/sor2_parity.sh)
@@ -116,6 +122,52 @@ else
     ok=0
     printf 'nohold FAIL: %s\n' "$(summary nohold)" >> "$report"
     grep -E '^tick |^  tick ' "$out/nohold.out" | grep -v ': lost tick (the stage DMA rule), the reference lags too' | head -n 12 | sed 's/^/nohold   /' >> "$report" || true
+fi
+
+if [ "${ROUTES:-stage1}" = all ]; then
+    # Stage 1 with each character, as tools/decomp/sor2_m22a.sh writes them.
+    block="200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B"
+    block="$block 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R"
+    for n in 0 1 2 3; do
+        sel="100:-"
+        k=0
+        while [ "$k" -lt "$n" ]; do
+            sel="$sel 6:R 20:-"
+            k=$((k + 1))
+        done
+        sel="$sel $((100 - 26 * n)):-"
+        {
+            echo "300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S $sel 12:S 300:- 12:S"
+            i=0
+            while [ "$i" -lt 12 ]; do echo "$block"; i=$((i + 1)); done
+        } > "$out/char$n.txt"
+    done
+    full() { # NAME SCRIPT [options]: OUT_DIR/full-NAME.out, its own folder
+        f_name=$1
+        f_script=$2
+        shift 2
+        mkdir -p "$out/full-$f_name"
+        (
+            if "$out/sor2_native_run" "$@" "$rom" "$packs" "$f_script" "$out/full-$f_name" \
+                > "$out/full-$f_name.out" 2>&1; then echo pass; else echo fail; fi > "$out/full-$f_name.status"
+        ) &
+    }
+    full_names="1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air char0 char1 char2 char3 duel continue-gameover options"
+    for r in 1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air; do full "$r" "research/m2.2a-routes/$r.txt" --hold-life; done
+    for n in 0 1 2 3; do full "char$n" "$out/char$n.txt" --hold-life; done
+    for r in duel continue-gameover options; do full "$r" "research/m2.2a-routes/$r.txt"; done
+    wait
+    for r in $full_names; do
+        if [ "$(cat "$out/full-$r.status")" = pass ]; then
+            printf 'full %s pass: %s\n' "$r" "$(summary "full-$r")" >> "$report"
+        else
+            ok=0
+            printf 'full %s FAIL: %s\n' "$r" "$(summary "full-$r")" >> "$report"
+            grep -E '^tick |^  tick ' "$out/full-$r.out" | grep -v ': lost tick (the stage DMA rule), the reference lags too' |
+                head -n 12 | sed "s/^/full $r   /" >> "$report" || true
+        fi
+        rm -rf "$out/full-$r" "$out/full-$r.status"
+    done
 fi
 
 # Failure case 1: player 2 idle on the native side only.
