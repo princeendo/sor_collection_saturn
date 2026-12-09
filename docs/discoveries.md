@@ -1893,3 +1893,9 @@ costs about 1,220 of 3,507 FRT/128 ticks for 32 KiB (8 KiB: Low WRAM 305,
 cartridge 369, High WRAM 115; the SH-2 DMAC from Low WRAM 278). Every
 VDP1 overrun seen on whole routes is on such a late commit.
 [Record](../research/m2.3-video.md).
+
+## D-127 — *SoR2*'s area change rewrites both planes whole; its one held frame is accepted
+
+- **Evidence:** Emulator (Mednafen, quiet profile, `-ss.cart none`), instrumented `SOR2.BIN` on `1p-air` to 37,300; record `research/m2.3-load.md`.
+- **Finding:** at each area change the game rewrites planes A and B entirely (1,946–2,048 of 2,048 words each differ), so the renderer rebuilds 4,096 cells (~1,000 FRT/128 ticks: ~525 pattern names, ~475 VDP2 stores). With the High WRAM map-block slot the area-change frames still run 102–129% of the 3,507-tick frame. The Genesis spends ~4.4 frames on the same logic tick (568,610 cycles).
+- **Decision (Colin, 2026-12-09):** accepted as authentic. The Saturn holds the old picture one frame at an area change; the M2.3-load clause requiring 0 late display-on commits there is replaced by "at most one held frame each, pictures exact".
