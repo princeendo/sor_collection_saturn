@@ -1829,3 +1829,32 @@ that Stage 1 never exercised, found on the whole-game routes:
 With both, all 12 M2.2a routes, join and nohold (943,097 ticks) match
 the lag-free reference with 0 differences.
 [Record](../research/m2.2c-campaign-parity.md).
+
+## D-125 — *SoR2* fits stock RAM with every pack read resident; only object packs and a join are loaded in live play
+
+**Supported, Host (2026-12-09; INV-005).** The 12 `M2.2a` routes and 9
+supplementary ones were replayed in tick order against a residency state
+machine (`tools/pack/sor2_residency.py`): 208,146 LZ and art accesses,
+0 unmapped.
+
+- **Stage region:** peak 421,888 B of 520,192 B. `COMMON` and `STG<n>` go
+  at the bottom. Object packs take two fixed 112,640 B slots at the top
+  (bound 512,000 B). Plain first-fit fragments at Stage 8.
+- **Select reads whole-game player art:** each cursor's character
+  animates from its `P_*.PAK` art (VRAM `$3000`/`$3A00`), and the cursor
+  can move every ~30 ticks. Select therefore holds all four packs (two in
+  the slots, two beside `MENU`).
+- **Duel:** option `$FC44` = 2(n−1) reads stage n's backdrop streams
+  (all 8 options). Every Duel also reads `$1BBE80`, which only `STG1.PAK`
+  holds.
+- **Player 2 presence is its state word:** `$FC6A` is 4 in one-player games
+  too. `$F000` < `$36` means in play; `$34` is the join picker, where
+  `$F00C` follows the cursor.
+- **Load timing:** every load except two kinds runs in a display-off or
+  all-black frame, at most 1 tick after its trigger and at least 1 tick
+  before the data's first read. The exceptions: object packs for the next
+  section, first read ≥ 2,182 ticks after the section change, at most
+  112,640 B; and the mid-stage join pick (67 ticks from the last cursor
+  move on its script).
+
+[Record](../research/inv-005-residency-contract.md).

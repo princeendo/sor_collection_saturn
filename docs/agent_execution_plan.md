@@ -130,6 +130,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Stopping rule / bounded scope:** Stop once the chronological route simulator passes 100% of accesses on all 12 routes and the `sat_pak` / `sat_audio` CD-arbitration API contract is written.
 - **How each outcome changes the plan:** Freezes the `sat_pak` API, FAD directory table size, and transition hooks implemented in `M2.3-load` (and reused by `M1.3-gallery`, `M3.3`, `M4.3`).
 - **Blocked tasks vs. work proceeding meanwhile:** Blocks `M2.3-load`. All `M2.2c-*`, `M1.1`, `M1.2`, `TOOL-001`, `M2.3-video`, and `INV-001`–`INV-004` tasks proceed in parallel.
+- **Result (2026-12-09, Host): success.** [Record](../research/inv-005-residency-contract.md) (D-125). All 12 routes pass in tick order, plus 9 supplementary routes. The worst live read is 157,696 B, not 208.4 KiB, because the next section's objects are preloaded one pack at a time. 2.095 s of BGM remain after it (1 s seek allowance).
 
 ---
 
@@ -335,6 +336,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - If a display-on `OBJ*.PAK` or P2 `P_*.PAK` CD seek starves the `32 KiB` SCSP `.ADP` ring (~0.51 s at 32 kHz stereo 4-bit ADPCM), chunk the `.PAK` read across frames or pre-top the stream FIFO before seeking; never drop to 4 MiB-cart-only operation.
   - If 4 MiB cart verification fails or CRC mismatches on cached copy, disable the cart cache cleanly and fall back to stock CD `.PAK` reads.
 - **Known uncertainties & replanning conditions:** Real Satiator / physical CD-block seek latency during concurrent `.ADP` streaming and `208.4 KiB` Stage 8 `OBJ` reads remains emulator-estimated until `M2.3-hardware`.
+- **INV-005 (2026-12-09) supersedes figures above.** The rule, stage region layout, `sat_pak` FAD table (192 files a directory), CD arbiter and cart layout are in [the contract](../research/inv-005-residency-contract.md). The stream buffers are the 128 KiB Low WRAM ring (4.096 s) and the 64 KiB Sound RAM FIFO (2.048 s), not a 32 KiB ring. The largest live read is `P_MAX` (157,696 B); the largest Stage 8 object read is 112,640 B. Character select holds all four `P_*.PAK`. Duel holds `STG1` and `STG<n>`. Before closing, run the contract's CD-timed join test.
 - **Execution readiness & blockers:** **Blocked** on `M2.2c` and `INV-005`.
 
 ### M2.3-video Complete campaign display modes

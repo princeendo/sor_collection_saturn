@@ -860,6 +860,8 @@ main(int argc, char **argv)
     /* --frame-extra FILE OFFSETS (EXP-0070): per frame, the VDP registers,
      * that frame's YM, PSG and Z80 RAM writes and the listed work RAM bytes. */
     const char *frame_extra_path = NULL;
+    /* --frame-lit FILE (INV-005): per frame, how many CRAM colours are not black. */
+    const char *frame_lit_path = NULL;
     uint32_t extra_off[16];
     unsigned extra_n = 0u;
     /* Work RAM offset of the lowest stack address (--frame-hash); 0x10000: none. */
@@ -1018,6 +1020,10 @@ main(int argc, char **argv)
             }
             argc -= 3;
             argv += 3;
+        } else if (argc > 2 && strcmp(argv[1], "--frame-lit") == 0) {
+            frame_lit_path = argv[2];
+            argc -= 2;
+            argv += 2;
         } else if (argc > 2 && strcmp(argv[1], "--wram-final") == 0) {
             wram_final_path = argv[2];
             argc -= 2;
@@ -1130,7 +1136,7 @@ main(int argc, char **argv)
     if (argc < 4 || (argc == 4 && script_path == NULL) ||
         (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pad-log FILE] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
+            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-lit FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pad-log FILE] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1365,6 +1371,14 @@ main(int argc, char **argv)
             return EXIT_FAILURE;
         }
     }
+    FILE *frame_lit = NULL;
+    if (frame_lit_path != NULL) {
+        frame_lit = fopen(frame_lit_path, "w");
+        if (frame_lit == NULL) {
+            perror(frame_lit_path);
+            return EXIT_FAILURE;
+        }
+    }
 #ifdef MDRT_PORT_CHECK
     {
         g_port_sys = sys;
@@ -1577,6 +1591,11 @@ main(int argc, char **argv)
                         (unsigned long long)(sys->z80_ram_writes - zw0));
                 for (unsigned k = 0; k < extra_n; k++) fprintf(frame_extra, " %02X", wram[extra_off[k]]);
                 fputc('\n', frame_extra);
+            }
+            if (frame_lit != NULL) {
+                unsigned lit = 0u;
+                for (unsigned c = 0; c < 64u; c++) lit += (sys->vdp.cram[c] & 0x0EEEu) != 0u;
+                fprintf(frame_lit, "%u %u\n", frame, lit);
             }
             if (g_bus_fp != NULL) bus_frame_end();
             if (vdp_census_fp != NULL) {
@@ -1846,6 +1865,10 @@ port_check_done:
 #endif
     if (frame_extra != NULL && fclose(frame_extra) != 0) {
         perror(frame_extra_path);
+        ok = false;
+    }
+    if (frame_lit != NULL && fclose(frame_lit) != 0) {
+        perror(frame_lit_path);
         ok = false;
     }
     if (vdp_census_fp != NULL && fclose(vdp_census_fp) != 0) {

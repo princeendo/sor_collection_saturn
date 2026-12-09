@@ -1,5 +1,35 @@
 # Research Log
 
+## 2026-12-09 — INV-005 done: *SoR2* residency and shared-drive contract
+
+The new `tools/pack/sor2_residency.py` replays every LZ call and cartridge
+art DMA of the 12 `M2.2a` routes in tick order (199,949 accesses). It runs
+them against a state machine of the 508 KiB stage region and the two
+160 KiB player slots, driven by mode, stage, section, both kinds, both
+player states and the play mode per tick. Nine supplementary routes add
+8,197 accesses: the mid-stage join, the attract demo and Duel's 7 other
+stage options. All 21 pass: 0 unmapped reads, 0 placement failures.
+
+The rule took four rounds:
+
+- Select animates each cursor's character from the game's player art, so
+  select holds all four `P_*.PAK` files.
+- Duel reads stage n's streams for option 2(n−1), plus `$1BBE80`, which
+  only `STG1` holds.
+- `$FC6A` reads 4 in one-player games too, so player 2's presence is its
+  state word (`$F000` < `$36`).
+- Plain first-fit fragments at Stage 8, so object packs take two fixed
+  112,640 B slots (bound 512,000 B).
+
+Every load runs in a dark window (display off or every CRAM colour black)
+before its first read. Two kinds are exceptions: object packs, first read
+at least 2,182 ticks after the section change, and the join pick (67 ticks
+on its script). BGM keeps 2.095 s after the worst live read under a 1 s
+seek allowance, so no CD-timed probe was due. `run_mdrt` gained
+`--frame-lit`. Unit test (synthetic) 6/6. V1: 517 passed, with the x86_64
+Rosetta case deselected (it hangs on this machine). Record:
+`research/inv-005-residency-contract.md`.
+
 ## 2026-12-09 — M2.2c-host closed: whole-campaign native parity
 
 The 21 enemy handlers from the D3 census return the D3.B they leave

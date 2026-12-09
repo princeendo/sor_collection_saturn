@@ -1,0 +1,5240 @@
+{
+ "command": "tools/pack/sor2_residency.sh build/inv005 research/inv-005-residency.json",
+ "inputs_sha256": {
+  "local/inputs/streets-of-rage-2-usa.md": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+  "research/m2.2a-routes/1p-air.txt": "d9c2e6486d11d3bb294a232198b08d1f3a2e6e0fd3ae956ebc8866007037d353",
+  "research/m2.2a-routes/1p-brawl.txt": "ebf04f2015fb533559c67eb4f9d949dc454404f1d44db029e73dc28ed5d44df0",
+  "research/m2.2a-routes/1p-grapple.txt": "c1084857e91d00958c1536b4bee0eaea1596a6cab5448dd8db6c1f05fae7edfe",
+  "research/m2.2a-routes/1p-kind2c-jump-hold.txt": "69ec97f91753b1a8e07f42079aa5101bad30e561c132d471db9605678e00d634",
+  "research/m2.2a-routes/1p-kind32-idle-vault.txt": "7d4873cdc565a05ed6f46ae72661e1e9658cc53edc85f371cfd771e95dea1f7f",
+  "research/m2.2a-routes/2p-ab-brawl.txt": "6bb956489e367fe6c3288f8459d9fbbfbee30804adbb3b6da1ecaf635bf9eb33",
+  "research/m2.2a-routes/2p-ms-air.txt": "4b025163a17674237000afb62a7d66c660c03b56560e78b7ac79300f5108df5b",
+  "research/m2.2a-routes/2p-stage2-walk-out.txt": "acb70eec108a746979a0598a5828e2625a459d660a9b66d14d42e7014708ecac",
+  "research/m2.2a-routes/attract-idle.txt": "c60366270d988e1a892bd6b66a2304fdb044002ea88d24e90c9b8c956077ccc6",
+  "research/m2.2a-routes/continue-gameover.txt": "babc3a4f45a806e35b602eba99bc4ba08c0254fb975af829eb00fdd26c75aecf",
+  "research/m2.2a-routes/duel-p2-ko-match.txt": "02353c4911f05bf5a8758ae70b7057936b2b15fe4c002dcf313ae29da6cf9c72",
+  "research/m2.2a-routes/duel-p2-ko.txt": "d7b617dbff85a13c87c63c2df1f0aaa4880b2fd235c6cd871f26528a88f72b35",
+  "research/m2.2a-routes/duel-stage-02.txt": "484ffb3ed4b351cf4098d2bde5747b31306ae59109f3b13a3d313a5c0e8b2f8a",
+  "research/m2.2a-routes/duel-stage-04.txt": "f359391bbf3bb0b5d5a6c0e92c204ddd62cea057701d1512077f25ceac299fb0",
+  "research/m2.2a-routes/duel-stage-06.txt": "557fc419eec9ebf85e39fb040ad768da2d74f6de2de70906cdee494a23dd7b26",
+  "research/m2.2a-routes/duel-stage-08.txt": "a1fc515fef373de3c2d1acac6c35697a730a0b1c2f3c8cf9ace60d709591069b",
+  "research/m2.2a-routes/duel-stage-0a.txt": "14932c2027f4dd8da1f1eedf118748170207fa373d0ded9bab65eb6abc72b858",
+  "research/m2.2a-routes/duel-stage-0c-p2-ko.txt": "de5ef08c7a2676f901bc8eda1fc39c279d97abe28410ca39135de6639a42540c",
+  "research/m2.2a-routes/duel-stage-0e.txt": "1cfabc6ac831042fcdf91bb7c183649bb915c86e4a8858239de64ebad594f5e1",
+  "research/m2.2a-routes/duel.txt": "bf3fa5e69096475a099cda1fd02b321bec59eae916bed8ecb3a72727baaaba4f",
+  "research/m2.2a-routes/forward-special-blaze.txt": "b1587311e0abd3df9d4c75539bb7573adc5bd07bc8b6404954c6c584ff571196",
+  "research/m2.2a-routes/forward-special-max.txt": "ff500c7a595f975f4d836fd4fa07877669283c3c39a6a983f30acf25a03421c1",
+  "research/m2.2a-routes/forward-special-skate.txt": "838b8fcd1f25e12ed677e3c0039b542ae8eae6d33d3667a5da29a0bbd0fb0cce",
+  "research/m2.2a-routes/options.txt": "3edcf9b7c3337a72a66f18428cad81b1655c1a0de52e8e3921df01f00c09df02",
+  "tests/parity/scripts/sor2_p2_join.txt": "6f010ac139aace35a0687a501b458b894ab4f58cd8313b3f8e1b05df9fa2ca67",
+  "tools/pack/sor2_layout.json": "001ed7d1a1008742213b5d691a6be8ead43cbbabf54cc54599cd21bd903b32e7"
+ },
+ "pack_bytes_sectors": {
+  "COMMON": 131072,
+  "CORE_US": 342016,
+  "ENDING": 73728,
+  "MENU": 92160,
+  "OBJ1": 63488,
+  "OBJ2": 69632,
+  "OBJ3": 94208,
+  "OBJ4": 75776,
+  "OBJ5": 112640,
+  "OBJ6": 61440,
+  "OBJ7": 102400,
+  "P_AXEL": 126976,
+  "P_BLAZE": 122880,
+  "P_MAX": 157696,
+  "P_SKATE": 81920,
+  "STG1": 155648,
+  "STG2": 77824,
+  "STG3": 133120,
+  "STG4": 77824,
+  "STG5": 57344,
+  "STG6": 61440,
+  "STG7": 86016,
+  "STG8": 69632
+ },
+ "pack_sha256": {
+  "COMMON": "0f3b36243f3ac5fc571effa9e9ff85e6f89a91c2d7c1bf23e92a87dbbd82cf33",
+  "CORE_US": "a9f84645a48a4acd1fa19d0c3f26f4c5fdcdd4b49c116e18abe75b727e029095",
+  "ENDING": "4e479e2e97e30988b5453bff88f07a6214a37d395d04bf94287b9c581dbe9e9f",
+  "MENU": "2581dea17da7a905a838ba019b5b60e2dbc7235b5f6e9de296dd2bdfcd22727e",
+  "OBJ1": "690301971ca932dd4a3b374637ab1759d6dc3cbbaddf0488899195ef813cb492",
+  "OBJ2": "549dbffbb642b17cc9e2a8c87ea28f1ee48f27484a5a5ff422f5e90a03309f0f",
+  "OBJ3": "69e43862876053f0395a22f5615ea2e2e3c04bc22717bf986a2b821de680af1e",
+  "OBJ4": "cee48a46a5d1a70a34b28857ff309bf600d7e72865ce7bc4ad620f3554aff360",
+  "OBJ5": "8fe456437de027c9d900936432d5eb8aeb8f1e5066e857f2c02d16f690f48826",
+  "OBJ6": "d9177b2659df5a342f2d8f9b42f09d287c67eed761f2f06e3c349b59a949534c",
+  "OBJ7": "4237baf38df502b9d48b5f5b3777d48901f445508670be748e3b39636667986e",
+  "P_AXEL": "3a427d07622c76ca50abaadfb07dfb67812ba994c156329cfcf8a3238437be86",
+  "P_BLAZE": "765d16b1dce45cee1341c32f175e1dc9674fb9cc3d65d8a24c32b81631113ed1",
+  "P_MAX": "9d3a7a51195f98be9d46fa1a9055a3f1fe10358c58ed331ac1338a4df183eeeb",
+  "P_SKATE": "039b9858d7c32312c64da22a33273c2304e148a46982310ec3ca16eacfed2a04",
+  "SFX": "6d8ed0f9539ed0aebcc3a262bf62fc863ee7592b3baaea0272dc6f9985a80bf1",
+  "STG1": "3465752ea84de488c2b9d226a3cd6e3e5d92dadb3da14766a97dc30b17544aac",
+  "STG2": "71daa6b03de8bdb58736accc2ba9e523f9579e8266954029b9f9ed4c434e72b3",
+  "STG3": "4c83c3ebbe786bb640012c0eb73271c9a293bf6ab0b5223ff779334613d3ac43",
+  "STG4": "bcd637bbabcd5be2ec8d406e951d3f860637b25c54dd4a1e6075827b1b5e0ad3",
+  "STG5": "a91da05cbda65c31256f007e7cb20cf47e2bae6c1f51d45cb9704b43fcf87c95",
+  "STG6": "f58c0574414c9cf50db5f093053b5db6786425e8f35d272b2dda081daba3e6c0",
+  "STG7": "ece70973081319ede6a4fea0dfb1d99ebd390df25dfe962dd48f9afe51830212",
+  "STG8": "aded50c74dd54b8f23e243b865ec548af727f264ab02f185a119bd1aae4c6247"
+ },
+ "routes": {
+  "1p-brawl": {
+   "ticks": 173100,
+   "accesses": 33936,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 421888,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "OBJ3",
+    "STG3"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 33,
+   "loads_read": 28,
+   "loads_triggered_live": 24,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ],
+    [
+     17658,
+     "stage 2"
+    ],
+    [
+     29998,
+     "stage 3"
+    ],
+    [
+     57366,
+     "stage 4"
+    ],
+    [
+     81810,
+     "stage 5"
+    ],
+    [
+     100882,
+     "stage 6"
+    ],
+    [
+     117486,
+     "stage 7"
+    ],
+    [
+     140022,
+     "stage 8"
+    ],
+    [
+     161142,
+     "ending"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 8178,
+     "first_read_screen": "live",
+     "lead_ticks": 6556,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 6986,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 12331,
+     "first_read_screen": "live",
+     "lead_ticks": 5345,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG2",
+     "where": "stage",
+     "tick": 17658,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 17660,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 17659
+    },
+    {
+     "pack": "STG3",
+     "where": "stage",
+     "tick": 29998,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 30000,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 29999
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 29998,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 39475,
+     "first_read_screen": "live",
+     "lead_ticks": 9477,
+     "dark_before_read": 29999
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 38907,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 55069,
+     "first_read_screen": "live",
+     "lead_ticks": 16162,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG4",
+     "where": "stage",
+     "tick": 57366,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 57368,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 57367
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 57366,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 77825,
+     "first_read_screen": "live",
+     "lead_ticks": 20459,
+     "dark_before_read": 57367
+    },
+    {
+     "pack": "STG5",
+     "where": "stage",
+     "tick": 81810,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 81812,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 81811
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 81810,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 85845,
+     "first_read_screen": "live",
+     "lead_ticks": 4035,
+     "dark_before_read": 81811
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 85839,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 93804,
+     "first_read_screen": "live",
+     "lead_ticks": 7965,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG6",
+     "where": "stage",
+     "tick": 100882,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 100884,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 100883
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 100882,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 113976,
+     "first_read_screen": "live",
+     "lead_ticks": 13094,
+     "dark_before_read": 100883
+    },
+    {
+     "pack": "STG7",
+     "where": "stage",
+     "tick": 117486,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 117488,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 117487
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 117486,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 131245,
+     "first_read_screen": "live",
+     "lead_ticks": 13759,
+     "dark_before_read": 117487
+    },
+    {
+     "pack": "STG8",
+     "where": "stage",
+     "tick": 140022,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 140024,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 140023
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 140022,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 141432,
+     "first_read_screen": "live",
+     "lead_ticks": 1410,
+     "dark_before_read": 140023
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 140022,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 143973,
+     "first_read_screen": "live",
+     "lead_ticks": 3951,
+     "dark_before_read": 140023
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 143187,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 147472,
+     "first_read_screen": "live",
+     "lead_ticks": 4285,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 147089,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 151207,
+     "first_read_screen": "live",
+     "lead_ticks": 4118,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ7",
+     "where": "stage",
+     "tick": 150524,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 153431,
+     "first_read_screen": "live",
+     "lead_ticks": 2907,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ6",
+     "where": "stage",
+     "tick": 153399,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 156776,
+     "first_read_screen": "live",
+     "lead_ticks": 3377,
+     "dark_before_read": null
+    },
+    {
+     "pack": "ENDING",
+     "where": "stage",
+     "tick": 161142,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 162991,
+     "first_read_screen": "display-off",
+     "lead_ticks": 1849,
+     "dark_before_read": 161143
+    },
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 161142,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 171660,
+     "first_read_screen": "display-off",
+     "lead_ticks": 10518,
+     "dark_before_read": 161143
+    }
+   ],
+   "pass": true
+  },
+  "1p-air": {
+   "ticks": 186840,
+   "accesses": 33978,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 421888,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "OBJ3",
+    "STG3"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 33,
+   "loads_read": 28,
+   "loads_triggered_live": 24,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ],
+    [
+     21966,
+     "stage 2"
+    ],
+    [
+     35210,
+     "stage 3"
+    ],
+    [
+     64002,
+     "stage 4"
+    ],
+    [
+     89133,
+     "stage 5"
+    ],
+    [
+     116082,
+     "stage 6"
+    ],
+    [
+     131654,
+     "stage 7"
+    ],
+    [
+     152766,
+     "stage 8"
+    ],
+    [
+     174858,
+     "ending"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 8898,
+     "first_read_screen": "live",
+     "lead_ticks": 7276,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 6989,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 15269,
+     "first_read_screen": "live",
+     "lead_ticks": 8280,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG2",
+     "where": "stage",
+     "tick": 21966,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 21968,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 21967
+    },
+    {
+     "pack": "STG3",
+     "where": "stage",
+     "tick": 35210,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 35212,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 35211
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 35210,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 45292,
+     "first_read_screen": "live",
+     "lead_ticks": 10082,
+     "dark_before_read": 35211
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 44800,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 60683,
+     "first_read_screen": "live",
+     "lead_ticks": 15883,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG4",
+     "where": "stage",
+     "tick": 64002,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 64004,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 64003
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 64002,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 85040,
+     "first_read_screen": "live",
+     "lead_ticks": 21038,
+     "dark_before_read": 64003
+    },
+    {
+     "pack": "STG5",
+     "where": "stage",
+     "tick": 89133,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 89135,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 89134
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 89133,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 95108,
+     "first_read_screen": "live",
+     "lead_ticks": 5975,
+     "dark_before_read": 89134
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 95102,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 110719,
+     "first_read_screen": "live",
+     "lead_ticks": 15617,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG6",
+     "where": "stage",
+     "tick": 116082,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 116084,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 116083
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 116082,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 128507,
+     "first_read_screen": "live",
+     "lead_ticks": 12425,
+     "dark_before_read": 116083
+    },
+    {
+     "pack": "STG7",
+     "where": "stage",
+     "tick": 131654,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 131656,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 131655
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 131654,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 146361,
+     "first_read_screen": "live",
+     "lead_ticks": 14707,
+     "dark_before_read": 131655
+    },
+    {
+     "pack": "STG8",
+     "where": "stage",
+     "tick": 152766,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 152768,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 152767
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 152766,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 154182,
+     "first_read_screen": "live",
+     "lead_ticks": 1416,
+     "dark_before_read": 152767
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 152766,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 156790,
+     "first_read_screen": "live",
+     "lead_ticks": 4024,
+     "dark_before_read": 152767
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 156004,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 160546,
+     "first_read_screen": "live",
+     "lead_ticks": 4542,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 160163,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 164951,
+     "first_read_screen": "live",
+     "lead_ticks": 4788,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ7",
+     "where": "stage",
+     "tick": 164268,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 168175,
+     "first_read_screen": "live",
+     "lead_ticks": 3907,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ6",
+     "where": "stage",
+     "tick": 168143,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 171720,
+     "first_read_screen": "live",
+     "lead_ticks": 3577,
+     "dark_before_read": null
+    },
+    {
+     "pack": "ENDING",
+     "where": "stage",
+     "tick": 174858,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 176707,
+     "first_read_screen": "display-off",
+     "lead_ticks": 1849,
+     "dark_before_read": 174859
+    },
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 174858,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 185376,
+     "first_read_screen": "display-off",
+     "lead_ticks": 10518,
+     "dark_before_read": 174859
+    }
+   ],
+   "pass": true
+  },
+  "1p-grapple": {
+   "ticks": 179460,
+   "accesses": 32836,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 421888,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "OBJ3",
+    "STG3"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 33,
+   "loads_read": 28,
+   "loads_triggered_live": 24,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ],
+    [
+     18573,
+     "stage 2"
+    ],
+    [
+     29766,
+     "stage 3"
+    ],
+    [
+     58242,
+     "stage 4"
+    ],
+    [
+     82261,
+     "stage 5"
+    ],
+    [
+     110098,
+     "stage 6"
+    ],
+    [
+     125190,
+     "stage 7"
+    ],
+    [
+     146828,
+     "stage 8"
+    ],
+    [
+     167502,
+     "ending"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 8073,
+     "first_read_screen": "live",
+     "lead_ticks": 6451,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 6806,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 12822,
+     "first_read_screen": "live",
+     "lead_ticks": 6016,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG2",
+     "where": "stage",
+     "tick": 18573,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 18575,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 18574
+    },
+    {
+     "pack": "STG3",
+     "where": "stage",
+     "tick": 29766,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 29768,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 29767
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 29766,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 39598,
+     "first_read_screen": "live",
+     "lead_ticks": 9832,
+     "dark_before_read": 29767
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 39016,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 55294,
+     "first_read_screen": "live",
+     "lead_ticks": 16278,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG4",
+     "where": "stage",
+     "tick": 58242,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 58244,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 58243
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 58242,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 78593,
+     "first_read_screen": "live",
+     "lead_ticks": 20351,
+     "dark_before_read": 58243
+    },
+    {
+     "pack": "STG5",
+     "where": "stage",
+     "tick": 82261,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 82263,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 82262
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 82261,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 88455,
+     "first_read_screen": "live",
+     "lead_ticks": 6194,
+     "dark_before_read": 82262
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 88449,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 104556,
+     "first_read_screen": "live",
+     "lead_ticks": 16107,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG6",
+     "where": "stage",
+     "tick": 110098,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 110100,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 110099
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 110098,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 122034,
+     "first_read_screen": "live",
+     "lead_ticks": 11936,
+     "dark_before_read": 110099
+    },
+    {
+     "pack": "STG7",
+     "where": "stage",
+     "tick": 125190,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 125192,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 125191
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 125190,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 139583,
+     "first_read_screen": "live",
+     "lead_ticks": 14393,
+     "dark_before_read": 125191
+    },
+    {
+     "pack": "STG8",
+     "where": "stage",
+     "tick": 146828,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 146830,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 146829
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 146828,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 148600,
+     "first_read_screen": "live",
+     "lead_ticks": 1772,
+     "dark_before_read": 146829
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 146828,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 152056,
+     "first_read_screen": "live",
+     "lead_ticks": 5228,
+     "dark_before_read": 146829
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 151270,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 155234,
+     "first_read_screen": "live",
+     "lead_ticks": 3964,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 154851,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 158932,
+     "first_read_screen": "live",
+     "lead_ticks": 4081,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ7",
+     "where": "stage",
+     "tick": 158249,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 161075,
+     "first_read_screen": "live",
+     "lead_ticks": 2826,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ6",
+     "where": "stage",
+     "tick": 161043,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 164357,
+     "first_read_screen": "live",
+     "lead_ticks": 3314,
+     "dark_before_read": null
+    },
+    {
+     "pack": "ENDING",
+     "where": "stage",
+     "tick": 167502,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 169351,
+     "first_read_screen": "display-off",
+     "lead_ticks": 1849,
+     "dark_before_read": 167503
+    },
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 167502,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 178020,
+     "first_read_screen": "display-off",
+     "lead_ticks": 10518,
+     "dark_before_read": 167503
+    }
+   ],
+   "pass": true
+  },
+  "2p-ab-brawl": {
+   "ticks": 141300,
+   "accesses": 47670,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 421888,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "OBJ3",
+    "STG3"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 33,
+   "loads_read": 29,
+   "loads_triggered_live": 25,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1623,
+     "stage 1"
+    ],
+    [
+     15490,
+     "stage 2"
+    ],
+    [
+     26202,
+     "stage 3"
+    ],
+    [
+     44166,
+     "stage 4"
+    ],
+    [
+     63678,
+     "stage 5"
+    ],
+    [
+     78174,
+     "stage 6"
+    ],
+    [
+     92754,
+     "stage 7"
+    ],
+    [
+     112862,
+     "stage 8"
+    ],
+    [
+     129334,
+     "ending"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1634,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1625,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 7356,
+     "first_read_screen": "live",
+     "lead_ticks": 5733,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 6827,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 11020,
+     "first_read_screen": "live",
+     "lead_ticks": 4193,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG2",
+     "where": "stage",
+     "tick": 15490,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 15492,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 15491
+    },
+    {
+     "pack": "STG3",
+     "where": "stage",
+     "tick": 26202,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 26204,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 26203
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 26202,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 35632,
+     "first_read_screen": "live",
+     "lead_ticks": 9430,
+     "dark_before_read": 26203
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 35188,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 41700,
+     "first_read_screen": "live",
+     "lead_ticks": 6512,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG4",
+     "where": "stage",
+     "tick": 44166,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 44168,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 44167
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 44166,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 60151,
+     "first_read_screen": "live",
+     "lead_ticks": 15985,
+     "dark_before_read": 44167
+    },
+    {
+     "pack": "STG5",
+     "where": "stage",
+     "tick": 63678,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 63680,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 63679
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 63678,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 68351,
+     "first_read_screen": "live",
+     "lead_ticks": 4673,
+     "dark_before_read": 63679
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 68345,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 74603,
+     "first_read_screen": "live",
+     "lead_ticks": 6258,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG6",
+     "where": "stage",
+     "tick": 78174,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 78176,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 78175
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 78174,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 89893,
+     "first_read_screen": "live",
+     "lead_ticks": 11719,
+     "dark_before_read": 78175
+    },
+    {
+     "pack": "STG7",
+     "where": "stage",
+     "tick": 92754,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 92756,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 92755
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 92754,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 106040,
+     "first_read_screen": "live",
+     "lead_ticks": 13286,
+     "dark_before_read": 92755
+    },
+    {
+     "pack": "STG8",
+     "where": "stage",
+     "tick": 112862,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 112864,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 112863
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 112862,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 113888,
+     "first_read_screen": "live",
+     "lead_ticks": 1026,
+     "dark_before_read": 112863
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 112862,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 117108,
+     "first_read_screen": "live",
+     "lead_ticks": 4246,
+     "dark_before_read": 112863
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 116057,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 119601,
+     "first_read_screen": "live",
+     "lead_ticks": 3544,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 119218,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 122259,
+     "first_read_screen": "live",
+     "lead_ticks": 3041,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ7",
+     "where": "stage",
+     "tick": 121576,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 123758,
+     "first_read_screen": "live",
+     "lead_ticks": 2182,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ6",
+     "where": "stage",
+     "tick": 123726,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 126285,
+     "first_read_screen": "live",
+     "lead_ticks": 2559,
+     "dark_before_read": null
+    },
+    {
+     "pack": "ENDING",
+     "where": "stage",
+     "tick": 129334,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 131183,
+     "first_read_screen": "display-off",
+     "lead_ticks": 1849,
+     "dark_before_read": 129335
+    },
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 129334,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 139852,
+     "first_read_screen": "display-off",
+     "lead_ticks": 10518,
+     "dark_before_read": 129335
+    }
+   ],
+   "pass": true
+  },
+  "2p-ms-air": {
+   "ticks": 141720,
+   "accesses": 43103,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 421888,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "OBJ3",
+    "STG3"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 32,
+   "loads_read": 31,
+   "loads_triggered_live": 27,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1623,
+     "stage 1"
+    ],
+    [
+     16818,
+     "stage 2"
+    ],
+    [
+     27690,
+     "stage 3"
+    ],
+    [
+     47742,
+     "stage 4"
+    ],
+    [
+     66874,
+     "stage 5"
+    ],
+    [
+     79878,
+     "stage 6"
+    ],
+    [
+     94214,
+     "stage 7"
+    ],
+    [
+     113916,
+     "stage 8"
+    ],
+    [
+     129777,
+     "ending"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1458,
+     "first_read_screen": "live",
+     "lead_ticks": 49,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1458,
+     "first_read_screen": "live",
+     "lead_ticks": 49,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "slot2",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1634,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1625,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1623,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 7693,
+     "first_read_screen": "live",
+     "lead_ticks": 6070,
+     "dark_before_read": 1623
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 7155,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 12512,
+     "first_read_screen": "live",
+     "lead_ticks": 5357,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG2",
+     "where": "stage",
+     "tick": 16818,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 16820,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 16819
+    },
+    {
+     "pack": "STG3",
+     "where": "stage",
+     "tick": 27690,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 27692,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 27691
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 27690,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 39876,
+     "first_read_screen": "live",
+     "lead_ticks": 12186,
+     "dark_before_read": 27691
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 39415,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 44964,
+     "first_read_screen": "live",
+     "lead_ticks": 5549,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG4",
+     "where": "stage",
+     "tick": 47742,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 47744,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 47743
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 47742,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 63738,
+     "first_read_screen": "live",
+     "lead_ticks": 15996,
+     "dark_before_read": 47743
+    },
+    {
+     "pack": "STG5",
+     "where": "stage",
+     "tick": 66874,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 66876,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 66875
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 66874,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 70546,
+     "first_read_screen": "live",
+     "lead_ticks": 3672,
+     "dark_before_read": 66875
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 70540,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 76512,
+     "first_read_screen": "live",
+     "lead_ticks": 5972,
+     "dark_before_read": null
+    },
+    {
+     "pack": "STG6",
+     "where": "stage",
+     "tick": 79878,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 79880,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 79879
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 79878,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 91709,
+     "first_read_screen": "live",
+     "lead_ticks": 11831,
+     "dark_before_read": 79879
+    },
+    {
+     "pack": "STG7",
+     "where": "stage",
+     "tick": 94214,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 94216,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 94215
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 94214,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 107106,
+     "first_read_screen": "live",
+     "lead_ticks": 12892,
+     "dark_before_read": 94215
+    },
+    {
+     "pack": "STG8",
+     "where": "stage",
+     "tick": 113916,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 113918,
+     "first_read_screen": "black",
+     "lead_ticks": 2,
+     "dark_before_read": 113917
+    },
+    {
+     "pack": "OBJ4",
+     "where": "stage",
+     "tick": 113916,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 114997,
+     "first_read_screen": "live",
+     "lead_ticks": 1081,
+     "dark_before_read": 113917
+    },
+    {
+     "pack": "OBJ2",
+     "where": "stage",
+     "tick": 113916,
+     "trigger": "stage,section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 117947,
+     "first_read_screen": "live",
+     "lead_ticks": 4031,
+     "dark_before_read": 113917
+    },
+    {
+     "pack": "OBJ3",
+     "where": "stage",
+     "tick": 116967,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 119988,
+     "first_read_screen": "live",
+     "lead_ticks": 3021,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ5",
+     "where": "stage",
+     "tick": 119605,
+     "trigger": "section,p1 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 122095,
+     "first_read_screen": "live",
+     "lead_ticks": 2490,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ7",
+     "where": "stage",
+     "tick": 121412,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 124026,
+     "first_read_screen": "live",
+     "lead_ticks": 2614,
+     "dark_before_read": null
+    },
+    {
+     "pack": "OBJ6",
+     "where": "stage",
+     "tick": 123994,
+     "trigger": "section",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 126584,
+     "first_read_screen": "live",
+     "lead_ticks": 2590,
+     "dark_before_read": null
+    },
+    {
+     "pack": "ENDING",
+     "where": "stage",
+     "tick": 129777,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 131626,
+     "first_read_screen": "display-off",
+     "lead_ticks": 1849,
+     "dark_before_read": 129778
+    },
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 129777,
+     "trigger": "stage,section,p1 state,p2 state",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 140295,
+     "first_read_screen": "display-off",
+     "lead_ticks": 10518,
+     "dark_before_read": 129778
+    }
+   ],
+   "pass": true
+  },
+  "char0": {
+   "ticks": 9300,
+   "accesses": 1170,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 350208,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "STG1"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 10,
+   "loads_read": 4,
+   "loads_triggered_live": 1,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    }
+   ],
+   "pass": true
+  },
+  "char1": {
+   "ticks": 9300,
+   "accesses": 1212,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 350208,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "STG1"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 10,
+   "loads_read": 5,
+   "loads_triggered_live": 2,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1438,
+     "first_read_screen": "live",
+     "lead_ticks": 29,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    }
+   ],
+   "pass": true
+  },
+  "char2": {
+   "ticks": 9300,
+   "accesses": 1321,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 350208,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "STG1"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 10,
+   "loads_read": 6,
+   "loads_triggered_live": 3,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1438,
+     "first_read_screen": "live",
+     "lead_ticks": 29,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1464,
+     "first_read_screen": "live",
+     "lead_ticks": 55,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    }
+   ],
+   "pass": true
+  },
+  "char3": {
+   "ticks": 9300,
+   "accesses": 1057,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 350208,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "STG1"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 9,
+   "loads_read": 7,
+   "loads_triggered_live": 4,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1490,
+     "first_read_screen": "live",
+     "lead_ticks": 81,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1438,
+     "first_read_screen": "live",
+     "lead_ticks": 29,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1464,
+     "first_read_screen": "live",
+     "lead_ticks": 55,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    }
+   ],
+   "pass": true
+  },
+  "duel": {
+   "ticks": 5164,
+   "accesses": 917,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 296960,
+   "peak_stage_region_packs": [
+    "MENU",
+    "P_BLAZE",
+    "P_SKATE"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 14,
+   "loads_read": 6,
+   "loads_triggered_live": 4,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1986,
+     "duel 00"
+    ],
+    [
+     4126,
+     "select"
+    ],
+    [
+     4135,
+     "menus"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1988,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 4128,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 4128,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 4135,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4136
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 4135,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4136
+    }
+   ],
+   "pass": true
+  },
+  "continue-gameover": {
+   "ticks": 24412,
+   "accesses": 2165,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 350208,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "STG1"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 11,
+   "loads_read": 5,
+   "loads_triggered_live": 1,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ],
+    [
+     20565,
+     "menus"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 20565,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 21553,
+     "first_read_screen": "display-off",
+     "lead_ticks": 988,
+     "dark_before_read": 20565
+    }
+   ],
+   "pass": true
+  },
+  "options": {
+   "ticks": 5438,
+   "accesses": 584,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 296960,
+   "peak_stage_region_packs": [
+    "MENU",
+    "P_BLAZE",
+    "P_SKATE"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 5,
+   "loads_read": 5,
+   "loads_triggered_live": 4,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     3159,
+     "select"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 3159,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 3268,
+     "first_read_screen": "live",
+     "lead_ticks": 109,
+     "dark_before_read": 3160
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 3159,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 3161,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 3160
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 3159,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 3161,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 3160
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 3159,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 3238,
+     "first_read_screen": "live",
+     "lead_ticks": 79,
+     "dark_before_read": 3160
+    }
+   ],
+   "pass": true
+  },
+  "p2-join": {
+   "ticks": 3150,
+   "accesses": 307,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 350208,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "STG1"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 11,
+   "loads_read": 5,
+   "loads_triggered_live": 2,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1622,
+     "stage 1"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1633,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1624,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 1622,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1622
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "slot2",
+     "tick": 2273,
+     "trigger": "p2 kind",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 2340,
+     "first_read_screen": "live",
+     "lead_ticks": 67,
+     "dark_before_read": null
+    }
+   ],
+   "pass": true
+  },
+  "attract-idle": {
+   "ticks": 7800,
+   "accesses": 305,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 350208,
+   "peak_stage_region_packs": [
+    "COMMON",
+    "OBJ1",
+    "STG1"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 8,
+   "loads_read": 4,
+   "loads_triggered_live": 2,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     5193,
+     "stage 1"
+    ],
+    [
+     7067,
+     "menus"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 5193,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 5194
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot2",
+     "tick": 5193,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 5194
+    },
+    {
+     "pack": "COMMON",
+     "where": "stage",
+     "tick": 5193,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 5204,
+     "first_read_screen": "display-off",
+     "lead_ticks": 11,
+     "dark_before_read": 5194
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 5193,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 5195,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 5194
+    },
+    {
+     "pack": "OBJ1",
+     "where": "stage",
+     "tick": 5193,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 5194
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 5196,
+     "trigger": "p1 kind,p1 state",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 5197,
+     "first_read_screen": "display-off",
+     "lead_ticks": 1,
+     "dark_before_read": 5196
+    },
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 7067,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 7067
+    }
+   ],
+   "pass": true
+  },
+  "duel-stage-02": {
+   "ticks": 5164,
+   "accesses": 917,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 325632,
+   "peak_stage_region_packs": [
+    "MENU",
+    "STG1",
+    "STG2"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 15,
+   "loads_read": 7,
+   "loads_triggered_live": 4,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1986,
+     "duel 00"
+    ],
+    [
+     1989,
+     "duel 02"
+    ],
+    [
+     4126,
+     "select"
+    ],
+    [
+     4135,
+     "menus"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1988,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG2",
+     "where": "stage",
+     "tick": 1989,
+     "trigger": "stage,section",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1991,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1989
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 4128,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 4128,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 4135,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4136
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 4135,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4136
+    }
+   ],
+   "pass": true
+  },
+  "duel-stage-04": {
+   "ticks": 5164,
+   "accesses": 1127,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 380928,
+   "peak_stage_region_packs": [
+    "MENU",
+    "STG1",
+    "STG3"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 9,
+   "loads_read": 5,
+   "loads_triggered_live": 2,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1986,
+     "duel 00"
+    ],
+    [
+     1989,
+     "duel 04"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1988,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG3",
+     "where": "stage",
+     "tick": 1989,
+     "trigger": "stage,section",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1991,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1989
+    }
+   ],
+   "pass": true
+  },
+  "duel-stage-06": {
+   "ticks": 5164,
+   "accesses": 917,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 325632,
+   "peak_stage_region_packs": [
+    "MENU",
+    "STG1",
+    "STG4"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 15,
+   "loads_read": 7,
+   "loads_triggered_live": 4,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1986,
+     "duel 00"
+    ],
+    [
+     1989,
+     "duel 06"
+    ],
+    [
+     4126,
+     "select"
+    ],
+    [
+     4135,
+     "menus"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1988,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG4",
+     "where": "stage",
+     "tick": 1989,
+     "trigger": "stage,section",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1991,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1989
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 4128,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 4128,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 4126,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4127
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 4135,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4136
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 4135,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 4136
+    }
+   ],
+   "pass": true
+  },
+  "duel-stage-08": {
+   "ticks": 5164,
+   "accesses": 1464,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 305152,
+   "peak_stage_region_packs": [
+    "MENU",
+    "STG1",
+    "STG5"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 9,
+   "loads_read": 5,
+   "loads_triggered_live": 2,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1986,
+     "duel 00"
+    ],
+    [
+     1989,
+     "duel 08"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1988,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG5",
+     "where": "stage",
+     "tick": 1989,
+     "trigger": "stage,section",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1991,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1989
+    }
+   ],
+   "pass": true
+  },
+  "duel-stage-0a": {
+   "ticks": 5164,
+   "accesses": 1048,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 309248,
+   "peak_stage_region_packs": [
+    "MENU",
+    "STG1",
+    "STG6"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 9,
+   "loads_read": 5,
+   "loads_triggered_live": 2,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1986,
+     "duel 00"
+    ],
+    [
+     1989,
+     "duel 0A"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1988,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG6",
+     "where": "stage",
+     "tick": 1989,
+     "trigger": "stage,section",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1991,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1989
+    }
+   ],
+   "pass": true
+  },
+  "duel-stage-0c-p2-ko": {
+   "ticks": 7600,
+   "accesses": 937,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 333824,
+   "peak_stage_region_packs": [
+    "MENU",
+    "STG1",
+    "STG7"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 15,
+   "loads_read": 7,
+   "loads_triggered_live": 4,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     2022,
+     "duel 00"
+    ],
+    [
+     2025,
+     "duel 0C"
+    ],
+    [
+     5081,
+     "select"
+    ],
+    [
+     5091,
+     "menus"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 2022,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 2022
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 2022,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 2022
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 2022,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 2024,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 2022
+    },
+    {
+     "pack": "STG7",
+     "where": "stage",
+     "tick": 2025,
+     "trigger": "stage,section",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 2027,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 2025
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 5081,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 5082
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 5081,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 5083,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 5082
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 5081,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": 5083,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 5082
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 5081,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 5082
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 5091,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 5092
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 5091,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 5092
+    }
+   ],
+   "pass": true
+  },
+  "duel-stage-0e": {
+   "ticks": 5164,
+   "accesses": 1175,
+   "misses": 0,
+   "miss_examples": [],
+   "unpacked": 0,
+   "unpacked_examples": [],
+   "placement_failures": [],
+   "peak_stage_region_bytes": 317440,
+   "peak_stage_region_packs": [
+    "MENU",
+    "STG1",
+    "STG8"
+   ],
+   "peak_player_slot_bytes": 157696,
+   "loads": 9,
+   "loads_read": 5,
+   "loads_triggered_live": 2,
+   "phases": [
+    [
+     1,
+     "menus"
+    ],
+    [
+     1409,
+     "select"
+    ],
+    [
+     1986,
+     "duel 00"
+    ],
+    [
+     1989,
+     "duel 0E"
+    ]
+   ],
+   "load_table": [
+    {
+     "pack": "MENU",
+     "where": "stage",
+     "tick": 1,
+     "trigger": "boot",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 306,
+     "first_read_screen": "display-off",
+     "lead_ticks": 305,
+     "dark_before_read": 1
+    },
+    {
+     "pack": "P_MAX",
+     "where": "slot1",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot2",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": 1411,
+     "first_read_screen": "live",
+     "lead_ticks": 2,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_SKATE",
+     "where": "stage",
+     "tick": 1409,
+     "trigger": "mode",
+     "screen": "live",
+     "source": "cd",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1410
+    },
+    {
+     "pack": "P_AXEL",
+     "where": "slot1",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "P_BLAZE",
+     "where": "slot2",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "copy",
+     "first_read": null,
+     "first_read_screen": null,
+     "lead_ticks": null,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG1",
+     "where": "stage",
+     "tick": 1986,
+     "trigger": "mode",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1988,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1986
+    },
+    {
+     "pack": "STG8",
+     "where": "stage",
+     "tick": 1989,
+     "trigger": "stage,section",
+     "screen": "display-off",
+     "source": "cd",
+     "first_read": 1991,
+     "first_read_screen": "display-off",
+     "lead_ticks": 2,
+     "dark_before_read": 1989
+    }
+   ],
+   "pass": true
+  }
+ },
+ "stage_region_layout": {
+  "region_bytes": 520192,
+  "object_slot_bytes": 112640,
+  "object_slot_offsets": [
+   294912,
+   407552
+  ],
+  "largest_base_bytes": 286720,
+  "bound_bytes": 512000
+ },
+ "cart_cache": {
+  "packs": {
+   "MENU": {
+    "address": "0x02400000",
+    "bytes": 92160
+   },
+   "P_AXEL": {
+    "address": "0x02416800",
+    "bytes": 126976
+   },
+   "P_BLAZE": {
+    "address": "0x02435800",
+    "bytes": 122880
+   },
+   "P_MAX": {
+    "address": "0x02453800",
+    "bytes": 157696
+   },
+   "P_SKATE": {
+    "address": "0x0247A000",
+    "bytes": 81920
+   },
+   "COMMON": {
+    "address": "0x0248E000",
+    "bytes": 131072
+   },
+   "STG1": {
+    "address": "0x024AE000",
+    "bytes": 155648
+   },
+   "STG2": {
+    "address": "0x024D4000",
+    "bytes": 77824
+   },
+   "STG3": {
+    "address": "0x024E7000",
+    "bytes": 133120
+   },
+   "STG4": {
+    "address": "0x02507800",
+    "bytes": 77824
+   },
+   "STG5": {
+    "address": "0x0251A800",
+    "bytes": 57344
+   },
+   "STG6": {
+    "address": "0x02528800",
+    "bytes": 61440
+   },
+   "STG7": {
+    "address": "0x02537800",
+    "bytes": 86016
+   },
+   "STG8": {
+    "address": "0x0254C800",
+    "bytes": 69632
+   },
+   "OBJ1": {
+    "address": "0x0255D800",
+    "bytes": 63488
+   },
+   "OBJ2": {
+    "address": "0x0256D000",
+    "bytes": 69632
+   },
+   "OBJ3": {
+    "address": "0x0257E000",
+    "bytes": 94208
+   },
+   "OBJ4": {
+    "address": "0x02595000",
+    "bytes": 75776
+   },
+   "OBJ5": {
+    "address": "0x025A7800",
+    "bytes": 112640
+   },
+   "OBJ6": {
+    "address": "0x025C3000",
+    "bytes": 61440
+   },
+   "OBJ7": {
+    "address": "0x025D2000",
+    "bytes": 102400
+   },
+   "ENDING": {
+    "address": "0x025EB000",
+    "bytes": 73728
+   }
+  },
+  "table": "0x025FD000",
+  "pack_bytes": 2084864
+ },
+ "aggregate_twelve": {
+  "load_classes": {
+   "dark": 145,
+   "unread": 29,
+   "copy": 24,
+   "live": 35
+  },
+  "unread_bytes": 3246080,
+  "largest_dark_window": {
+   "route": "1p-brawl",
+   "tick": 1410,
+   "bytes": 489472,
+   "read_s_no_seeks": 1.5933333333333333
+  },
+  "live_object_loads": 35,
+  "live_object_min_lead_ticks": 2182,
+  "live_object_max_bytes": 112640,
+  "live_player_loads": [],
+  "bgm": {
+   "buffer_full_s": 6.144,
+   "buffer_at_read_start_s": 4.608,
+   "worst_live_pack_bytes": 112640,
+   "worst_live_read_s": 2.3666666666666667,
+   "worst_player_pack_bytes": 157696,
+   "worst_player_read_s": 2.513333333333333,
+   "margin_at_read_start_s": 2.0946666666666665,
+   "seek_allowance_s": 1.0
+  }
+ },
+ "aggregate_all": {
+  "load_classes": {
+   "dark": 188,
+   "unread": 56,
+   "copy": 53,
+   "live": 36
+  },
+  "unread_bytes": 6381568,
+  "largest_dark_window": {
+   "route": "attract-idle",
+   "tick": 5194,
+   "bytes": 507904,
+   "read_s_no_seeks": 1.6533333333333333
+  },
+  "live_object_loads": 35,
+  "live_object_min_lead_ticks": 2182,
+  "live_object_max_bytes": 112640,
+  "live_player_loads": [
+   {
+    "route": "p2-join",
+    "pack": "P_SKATE",
+    "where": "slot2",
+    "tick": 2273,
+    "trigger": "p2 kind",
+    "screen": "live",
+    "source": "cd",
+    "first_read": 2340,
+    "first_read_screen": "live",
+    "lead_ticks": 67,
+    "dark_before_read": null,
+    "bytes": 81920
+   }
+  ],
+  "bgm": {
+   "buffer_full_s": 6.144,
+   "buffer_at_read_start_s": 4.608,
+   "worst_live_pack_bytes": 112640,
+   "worst_live_read_s": 2.3666666666666667,
+   "worst_player_pack_bytes": 157696,
+   "worst_player_read_s": 2.513333333333333,
+   "margin_at_read_start_s": 2.0946666666666665,
+   "seek_allowance_s": 1.0
+  }
+ },
+ "pass": true
+}
