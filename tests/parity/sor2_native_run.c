@@ -95,6 +95,7 @@
 #include "sor2_residency.h"
 #include "sor2_game.h"
 #include "sor2_sat.h"
+#include "sor2_snd.h"
 #include "vdp_port_shadow.h"
 
 /* --- options and inputs --- */
@@ -326,11 +327,60 @@ static uint8_t drv_read8(void *ctx, uint32_t addr) { return (uint8_t)drv_read(ct
 static uint16_t drv_read16(void *ctx, uint32_t addr) { return (uint16_t)drv_read(ctx, addr, 2u); }
 static uint32_t drv_read32(void *ctx, uint32_t addr) { return drv_read(ctx, addr, 4u); }
 
+/*
+ * The native driver A/B (M2.3-audio step 2, NR_SND_NATIVE=040000,040004,
+ * 040008,04000C or "all"): each enabled call runs the cartridge's driver
+ * on the 68000 above, then the native C (src/sor2/sound) from the same
+ * work RAM with the same device reads, and compares the work RAM (outside
+ * the 68000's stack) and the device writes. Writes: YM2612 (port 0-3),
+ * PSG, Z80 RAM, in order; the native side's YM status polls and Z80 bus
+ * requests are not made, so the 68000's reads of those are skipped.
+ */
+enum { SND_LOG = 4096 };
+typedef struct { uint8_t kind, port; uint16_t addr; uint8_t value; } snd_ev_t; /* kind 1 YM, 2 PSG, 3 Z80 */
+static snd_ev_t s_snd_log[2][SND_LOG];
+static unsigned s_snd_n[2];
+static int s_snd_side = -1; /* the log being written, -1 none */
+static unsigned long s_snd_ab_calls, s_snd_ab_fail;
+static void snd_log(uint8_t kind, uint8_t port, uint16_t addr, uint8_t v) {
+    if (s_snd_side < 0) return;
+    if (s_snd_n[s_snd_side] < SND_LOG) s_snd_log[s_snd_side][s_snd_n[s_snd_side]] = (snd_ev_t){ kind, port, addr, v };
+    s_snd_n[s_snd_side]++;
+}
+static void nat_ym(void *ctx, uint8_t port, uint8_t v) { (void)ctx; snd_log(1u, port, 0u, v); }
+static void nat_psg(void *ctx, uint8_t v) { (void)ctx; snd_log(2u, 0u, 0u, v); }
+static void nat_z80_w8(void *ctx, uint16_t addr, uint8_t v) { (void)ctx; snd_log(3u, 0u, addr, v); }
+static uint8_t nat_z80_r8(void *ctx, uint16_t addr) {
+    (void)ctx;
+    const uint32_t want = 0xA00000u + addr;
+    while (s_read_head != s_read_tail) { /* skip the 68000's YM status and bus request reads */
+        const uint32_t a = s_reads[s_read_head % READ_QUEUE].addr;
+        if (a >= 0xA00000u && a < 0xA02000u) break;
+        s_read_head++;
+    }
+    if (s_read_head != s_read_tail && s_reads[s_read_head % READ_QUEUE].addr == want &&
+        s_reads[s_read_head % READ_QUEUE].size == 1u) {
+        return (uint8_t)s_reads[s_read_head++ % READ_QUEUE].value;
+    }
+    if (s_drv_unanswered++ == 0u) s_drv_unanswered_addr = want;
+    return 0u;
+}
+
 /* Its writes go to sound hardware: none here (the Saturn answers with sat_audio). */
 static void drv_write(uint32_t addr, uint32_t value, uint8_t size) {
-    (void)value;
-    (void)size;
     const uint32_t a = addr & 0xFFFFFFu;
+    if (a >= 0xA04000u && a < 0xA06000u && size == 1u) {
+        snd_log(1u, (uint8_t)(a & 3u), 0u, (uint8_t)value);
+        return;
+    }
+    if (a >= 0xA00000u && a < 0xA02000u && size == 1u) {
+        snd_log(3u, 0u, (uint16_t)(a & 0x1FFFu), (uint8_t)value);
+        return;
+    }
+    if ((a & 0xE700E0u) == 0xC00000u && (a & 0x1Fu) >= 0x10u && size == 1u) {
+        snd_log(2u, 0u, 0u, (uint8_t)value);
+        return;
+    }
     if (a >= 0xA00000u && a <= 0xA0FFFFu) return;                    /* Z80 RAM, YM2612 */
     if ((a & ~1u) == 0xA11100u || (a & ~1u) == 0xA11200u) return;   /* the Z80's bus and reset */
     if ((a & 0xE700E0u) == 0xC00000u && (a & 0x1Fu) >= 0x10u) return; /* the PSG */
@@ -381,12 +431,82 @@ static void drv_call(uint32_t entry, uint32_t d0) {
     memcpy(&g_wram[lo], saved, DRV_STACK);
 }
 
-void sor2_sound_request(uint16_t request) {
-    if (getenv("NR_SND") != NULL) printf("snd %lu %04X\n", s_ticks, (unsigned)request); /* M2.3-audio request ticks */
-    drv_call(0x040008u, request);
+static bool snd_native_on(uint32_t entry) {
+    const char *e = getenv("NR_SND_NATIVE");
+    if (e == NULL) return false;
+    if (strcmp(e, "all") == 0) return true;
+    char hex[8];
+    snprintf(hex, sizeof(hex), "%06X", (unsigned)entry);
+    return strstr(e, hex) != NULL;
 }
 
-void sor2_sound_driver(uint32_t entry) { drv_call(entry, 0u); }
+static void snd_ab(uint32_t entry, uint16_t d0) {
+    static uint8_t pre[0x10000], post[0x10000];
+    static const sor2_snd_io_t io = { nat_ym, nat_psg, nat_z80_w8, nat_z80_r8, NULL };
+    memcpy(pre, g_wram, sizeof(pre));
+    const uint32_t head = s_read_head;
+    s_snd_n[0] = s_snd_n[1] = 0u;
+    s_snd_side = 0;
+    drv_call(entry, d0);
+    s_snd_side = -1;
+    memcpy(post, g_wram, sizeof(post));
+    const uint32_t head_after = s_read_head;
+    memcpy(g_wram, pre, sizeof(pre));
+    s_read_head = head;
+    sor2_snd_set_io(&io);
+    s_snd_side = 1;
+    switch (entry) {
+    case 0x040000u: sor2_snd_frame(); break;
+    case 0x040004u: sor2_snd_effects(); break;
+    case 0x040008u: sor2_snd_request(d0); break;
+    default: sor2_snd_reset(); break;
+    }
+    s_snd_side = -1;
+    s_read_head = head_after; /* the 68000's reads are the authority */
+    s_snd_ab_calls++;
+    const uint32_t lo = (DRV_SP - DRV_STACK) & 0xFFFFu;
+    long ram_diff = -1;
+    for (uint32_t i = 0u; i < 0x10000u; i++) {
+        if (i >= lo && i < lo + DRV_STACK) continue;
+        if (g_wram[i] != post[i]) { ram_diff = (long)i; break; }
+    }
+    long ev_diff = -1;
+    const unsigned n = s_snd_n[0] < s_snd_n[1] ? s_snd_n[0] : s_snd_n[1];
+    for (unsigned i = 0u; i < n && i < SND_LOG; i++) {
+        const snd_ev_t *a = &s_snd_log[0][i], *b = &s_snd_log[1][i];
+        if (a->kind != b->kind || a->port != b->port || a->addr != b->addr || a->value != b->value) { ev_diff = (long)i; break; }
+    }
+    if (ev_diff < 0 && s_snd_n[0] != s_snd_n[1]) ev_diff = (long)n;
+    if (ram_diff >= 0 || ev_diff >= 0) {
+        if (s_snd_ab_fail++ < 8u) {
+            printf("tick %lu: native sound $%06X (D0 %04X) differs:", s_ticks, (unsigned)entry, (unsigned)d0);
+            if (ram_diff >= 0) printf(" RAM $FF%04lX 68000 %02X native %02X", ram_diff, post[ram_diff], g_wram[ram_diff]);
+            if (ev_diff >= 0) {
+                printf(" write %ld of %u/%u", ev_diff, s_snd_n[0], s_snd_n[1]);
+                if ((unsigned)ev_diff < n) {
+                    const snd_ev_t *a = &s_snd_log[0][ev_diff], *b = &s_snd_log[1][ev_diff];
+                    printf(" (68000 %u:%u:%04X=%02X native %u:%u:%04X=%02X)", a->kind, a->port, a->addr, a->value,
+                           b->kind, b->port, b->addr, b->value);
+                }
+            }
+            printf("\n");
+        }
+        s_failed = true;
+        memcpy(g_wram, post, sizeof(post)); /* go on from the 68000's result */
+    }
+}
+
+static void snd_call(uint32_t entry, uint16_t d0) {
+    if (snd_native_on(entry)) snd_ab(entry, d0);
+    else drv_call(entry, d0);
+}
+
+void sor2_sound_request(uint16_t request) {
+    if (getenv("NR_SND") != NULL) printf("snd %lu %04X\n", s_ticks, (unsigned)request); /* M2.3-audio request ticks */
+    snd_call(0x040008u, request);
+}
+
+void sor2_sound_driver(uint32_t entry) { snd_call(entry, 0u); }
 
 /* --- the native scheduler --- */
 
@@ -828,6 +948,9 @@ int main(int argc, char **argv) {
                (unsigned)r->waits, (unsigned)r->misses, (unsigned)r->failures, (unsigned)r->last_fail,
                (unsigned)r->slot_hits);
         if (r->failures != 0u) s_failed = true;
+    }
+    if (s_snd_ab_calls != 0u) {
+        printf("native sound: %lu calls compared, %lu differ\n", s_snd_ab_calls, s_snd_ab_fail);
     }
     const bool pass = rc == 0 && !s_failed && s_resynced == 0u && s_lag_mismatch == 0u;
     printf("native run %s: %lu ticks compared (0-%lu), %llu bytes, stack floor $FF%04X, "

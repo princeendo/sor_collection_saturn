@@ -76,10 +76,10 @@ build() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
     # shellcheck disable=SC2046
     clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
         -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSAT_PAD_HOST -DSOR2_CHECK_ALIGN -DSOR2_MAX_PACKS=24u "$@" \
-        -I$m -Isrc/common -I$game -Isrc/sor2/render -Isrc/sor2/saturn \
+        -I$m -Isrc/common -I$game -Isrc/sor2/render -Isrc/sor2/saturn -Isrc/sor2/sound \
         tests/parity/sor2_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \
         $(ls $game/*.c | grep -v "^$b_old\$") $([ "$b_src" = none ] || echo "$b_src") \
-        src/sor2/saturn/sor2_sat_io.c src/sor2/saturn/sor2_residency.c src/sor2/render/sor2_vdp_port.c src/sor2/render/sor2_vdp_port_source.c \
+        src/sor2/sound/*.c src/sor2/saturn/sor2_sat_io.c src/sor2/saturn/sor2_residency.c src/sor2/render/sor2_vdp_port.c src/sor2/render/sor2_vdp_port_source.c \
         src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c src/common/sor_fiber.c \
         src/common/sor_fiber_host.c -o "$b_out"
 }
