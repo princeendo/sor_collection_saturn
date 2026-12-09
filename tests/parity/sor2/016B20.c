@@ -1,7 +1,8 @@
 /*
- * $016B20 sor2_signal_lurk: the enemy in A2, from the enemy
- * dispatcher ($00DDE6, table $016350 state $26), which reads no register
- * it leaves.
+ * $016B20 sor2_signal_lurk_d3: the enemy in A2, D3.B, from the enemy
+ * dispatcher ($00DDE6, table $016350 state $26), which hands the D3.B it
+ * leaves to the next handler with +$DE bit 4 set; work RAM and D3.B are
+ * compared.
  *
  * @every 1
  * @sweep FFFC22 -96 96 --step 4 --max 32
@@ -12,13 +13,12 @@
  * @mutant s/set8(self + OBJ_FACING, 0x01u);//
  * @mutant s/sor2_w16(self + OBJ_WAIT, 0x14u);/sor2_w16(self + OBJ_WAIT, 0x15u);/
  * @mutant s/WAKE_SCREEN_X = 0x40;/WAKE_SCREEN_X = 0x50;/
+ * @mutant s/d3 = sor2_target_d3(t);//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_signal_lurk(in->a[2]);
-    return true;
+    return sor2_signal_lurk_d3(in->a[2], (uint8_t)in->d[3]) == (uint8_t)ref->end.d[3];
 }
 
-SOR2_PARITY_ENTRY(0x016B20u, call, "sor2_signal_lurk", 2u)
+SOR2_PARITY_ENTRY(0x016B20u, call, "sor2_signal_lurk_d3", 2u)

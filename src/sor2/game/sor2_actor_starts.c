@@ -59,31 +59,32 @@ static void enter(uint32_t self, uint16_t state, uint16_t anim) {
  * (cleared) says how he starts: 1 waits to wake (state $24, then
  * $00E63E); 2 waits to drop in (bit 7 of +$49 cleared, state $16,
  * animation 6, then $016958); 3 lurks (state $26, animation 2, then
- * $016B20); any other stands (state 2). 1, 3 and the others clear bit 0 of +$DE. The
- * dispatcher reads no register it leaves.
+ * $016B20); any other stands (state 2). 1, 3 and the others clear bit 0 of +$DE.
+ *
+ * It returns the D3.B it leaves: what $00E63E (1) or $016B20 (3) leaves,
+ * otherwise `d3`. $016958 (2) can leave $00F234's but sets no +$DE bit 4,
+ * so the area move overwrites it: not modelled (`d3`).
  */
-void sor2_signal_start(uint32_t self) {
+uint8_t sor2_signal_start_d3(uint32_t self, uint8_t d3) {
     switch (take_odds(self, 0x0163F6u, 0x0Au)) {
     case 1u:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         enter(self, 0x24u, 0x00u);
-        sor2_enemy_wait_wake(self);
-        return;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 2u:
         clr8(self + OBJ_FLAGS_49, 0x80u);
         sor2_w16(self + OBJ_MOVE, 0u);
         enter(self, 0x16u, 0x06u);
         sor2_signal_wait(self);
-        return;
+        return d3;
     case 3u:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         enter(self, 0x26u, 0x02u);
-        sor2_signal_lurk(self);
-        return;
+        return sor2_signal_lurk_d3(self, d3);
     default:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         enter(self, 0x02u, 0x00u);
-        return;
+        return d3;
     }
 }
 
@@ -99,15 +100,19 @@ void sor2_signal_start(uint32_t self) {
  * (palette $015014, state $2E, then $00E63E); 4 (palette $015036, +$5E =
  * $FF000000, +$06 plus $FF000000, bit 7 of +$0A set, state $30) drops
  * in ($015882); 2 and any other stand (palette $015014, state 2). 3 and the others clear bit 0 of
- * +$DE. The dispatcher reads no register it leaves.
+ * +$DE.
+ *
+ * It returns the D3.B it leaves: what $00E63E (3) leaves, otherwise `d3`
+ * (the palette load $001808 keeps D3). $015458 (1) can leave $00F234's
+ * but sets no +$DE bit 4, so the area move overwrites it: not modelled.
  */
-void sor2_barbon_start(uint32_t self) {
+uint8_t sor2_barbon_start_d3(uint32_t self, uint8_t d3) {
     switch (take_odds(self, 0x014E82u, 5u)) {
     case 0u:
         sor2_load_palette(0x014FF2u);
         enter(self, 0x22u, 0x20u);
         sor2_barbon_idle(self);
-        return;
+        return d3;
     case 1u:
         sor2_load_palette(0x014FF2u);
         set8(self + OBJ_FLAGS_DE, 0x08u);
@@ -115,13 +120,12 @@ void sor2_barbon_start(uint32_t self) {
         clr8(self + OBJ_FLAGS_49, 0x80u);
         enter(self, 0x2Cu, 0x1Au);
         sor2_barbon_wait(self);
-        return;
+        return d3;
     case 3u:
         sor2_load_palette(0x015014u);
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         enter(self, 0x2Eu, 0x00u);
-        sor2_enemy_wait_wake(self);
-        return;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 4u:
         sor2_load_palette(0x015036u);
         sor2_w32(self + OBJ_OFFSET_Y, 0xFF000000u);
@@ -129,12 +133,12 @@ void sor2_barbon_start(uint32_t self) {
         set8(self + OBJ_TAG, 0x80u);
         enter(self, 0x30u, 0x00u);
         sor2_barbon_drop(self);
-        return;
+        return d3;
     default:
         sor2_load_palette(0x015014u);
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         enter(self, 0x02u, 0x00u);
-        return;
+        return d3;
     }
 }
 
@@ -146,23 +150,28 @@ void sor2_barbon_start(uint32_t self) {
  * ends the frame) he lurks, facing left (bit 0 of +$0F) and never moving
  * by his speeds (bit 4 of +$DE), until left of screen X $40 or a target
  * ($00F234) is within $40 across; then +$CE is cleared, +$D0 becomes $14
- * and he goes to state 2. The dispatcher reads no register it leaves.
+ * and he goes to state 2.
+ *
+ * It returns the D3.B it leaves: what $00F234 leaves when it ran
+ * (sor2_target_d3), otherwise `d3` (the reactions keep D3).
  */
-void sor2_signal_lurk(uint32_t self) {
-    if (sor2_hit_reaction(self)) return;
-    if (sor2_hold_reaction(self)) return;
+uint8_t sor2_signal_lurk_d3(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return d3;
+    if (sor2_hold_reaction(self)) return d3;
     const int16_t x = (int16_t)(uint16_t)(sor2_r16(CAMERA_X) + sor2_r16(self + OBJ_X));
     if (x >= WAKE_SCREEN_X) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > WAKE_RANGE_X) {
             set8(self + OBJ_FLAGS_DE, 0x10u);
             set8(self + OBJ_FACING, 0x01u);
-            return;
+            return d3;
         }
     }
     sor2_w16(self + OBJ_MOVE, 0u);
     sor2_w16(self + OBJ_WAIT, 0x14u);
     sor2_w16(self + OBJ_STATE, 2u);
+    return d3;
 }
 
 /*

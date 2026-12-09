@@ -44,8 +44,9 @@ static void raise_hidden(uint32_t self, uint16_t state) {
  * the end of $01744A, which sor2_kind24_lurk holds inline; no route runs
  * it from the dispatcher): kind $18 springs. It faces its target
  * ($00F234; bit 0 of D1, 1 with none), clears +$DE bit 0 and +$0A bit 7,
- * animation $30, state $2A, X and Y speeds 0, sound $043D. */
-static void spring(uint32_t self) {
+ * animation $30, state $2A, X and Y speeds 0, sound $043D. Returns the
+ * D3.B $00F234 leaves (the sound request keeps D3). */
+static uint8_t spring(uint32_t self) {
     const sor2_target_t t = sor2_pick_target(self);
     const uint16_t right = t.found ? (uint16_t)(t.dirs & 1u) : 1u;
     sor2_w16(self + OBJ_ANIM, (uint16_t)((sor2_r16(self + OBJ_ANIM) & 0xFFFEu) | right));
@@ -56,6 +57,7 @@ static void spring(uint32_t self) {
     sor2_w32(self + OBJ_SPEED_X, 0u);
     sor2_w32(self + OBJ_SPEED_Y, 0u);
     sor2_sound_request(SOUND_SPRING);
+    return sor2_target_d3(t);
 }
 
 /*
@@ -68,9 +70,13 @@ static void spring(uint32_t self) {
  * animation 4, state $26 and its lurk ($01744A) at once; 3, the same
  * with state $28, then it springs at once ($017470, inside $01744A); any
  * other, +$DE bit 0 cleared, animation 0, state 2 and its walk
- * ($016DD6) at once. The dispatcher reads no register it leaves.
+ * ($016DD6) at once.
+ *
+ * It returns the D3.B it leaves: what $00E63E (1), $01744A (2) or the
+ * spring's $00F234 (3) leaves; any other `d3`: $016DD6 can write D3 but
+ * sets no +$DE bit 4, so the area move overwrites it (not modelled).
  */
-void sor2_kind24_start_state(uint32_t self) {
+uint8_t sor2_kind24_start_state_d3(uint32_t self, uint8_t d3) {
     uint8_t level = sor2_r8(self + OBJ_LEVEL);
     if (level > 9u) level = 9u;
     const uint8_t *params = sor2_data(PARAMS + (uint32_t)level * 32u, 32u);
@@ -83,21 +89,18 @@ void sor2_kind24_start_state(uint32_t self) {
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x24u);
         set_anim(self, 0x04u);
-        sor2_enemy_wait_wake(self);
-        return;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 2u:
         raise_hidden(self, 0x26u);
-        sor2_kind24_lurk(self);
-        return;
+        return sor2_kind24_lurk_d3(self);
     case 3u:
         raise_hidden(self, 0x28u);
-        spring(self);
-        return;
+        return spring(self);
     default:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x02u);
         set_anim(self, 0x00u);
         sor2_kind18_walk_chain(self);
-        return;
+        return d3;
     }
 }
