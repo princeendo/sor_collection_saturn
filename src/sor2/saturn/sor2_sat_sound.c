@@ -15,11 +15,16 @@
  *                           start requests before its title card: injected
  *                           into a paused Stage 1 on the reference it plays
  *                           an 89.7 s loop (M2.2b), so it is not a stop.
- *     $0000, $0001          the music stops (stop, fade; the fade is not
- *                           modelled yet)
- *     anything else         a sound effect or voice: counted (effects).
- *                           TODO: SFX.PAK's samples on slots 2-27 need the
- *                           request-to-sample table (M2.3).
+ *     $0000, $0002          the stream pauses where it is (the effects go
+ *                           on) and resumes from there (INV-003); a $01xx
+ *                           while paused starts the new music
+ *     $0001                 the stream fades out over 187 frames, then stops
+ *                           (the original's fade, research/inv-003)
+ *     $02xx                 a voice: SFX.PAK entry 5 + xx (Z80 sample $8A +
+ *                           xx; $81-$85 are entries 0-4, $86-$89 are not
+ *                           packed) on the voice slot, replacing the last
+ *     anything else         a sound effect: counted (effects; M2.3-audio
+ *                           step 3).
  *   sor2_sound_driver(e)    $040000 and $040004, the VBlank handler's
  *                           driver frame: counted, nothing to do (the 68EC000
  *                           decodes the stream). $04000C, the driver's
@@ -46,20 +51,26 @@ enum {
     DRIVER_FRAME2 = 0x040004u,
     DRIVER_START = 0x04000Cu,
     NO_REQUEST = 0xFFFFu,
+    VOICE_ENTRY0 = 5u,
+    FADE_FRAMES = 187u,
 };
 
 static sor2_sat_sound_stats_t s_stats;
 static uint16_t s_pending = NO_REQUEST; /* music to start, 0 to stop */
 static uint16_t s_starting;               /* the request whose stream is starting, 0 if none */
+static uint16_t s_hold = NO_REQUEST;      /* the frame's last $0000 / $0001 / $0002 */
 
 void sor2_sound_request(uint16_t request) {
     s_stats.requests++;
     s_stats.last_request = request;
-    if (request == 0x0000u || request == 0x0001u) {
-        s_stats.stops++;
-        s_pending = 0u;
+    if (request <= 0x0002u) {
+        s_stats.stops += request != 0x0002u;
+        s_hold = request;
     } else if ((request & 0xFF00u) == 0x0100u) {
         s_pending = request;
+        s_hold = NO_REQUEST; /* the new music ends a pause or fade */
+    } else if ((request & 0xFF00u) == 0x0200u) {
+        s_stats.voices += sat_audio_voice_play(VOICE_ENTRY0 + (request & 0xFFu));
     } else {
         s_stats.effects++;
     }
@@ -96,6 +107,14 @@ void sor2_sat_sound_frame(void) {
                 s_stats.music_missing++;
             }
         }
+    }
+    if (s_hold != NO_REQUEST) {
+        if (s_hold == 0x0001u) {
+            sat_audio_bgm_fade(FADE_FRAMES);
+        } else {
+            sat_audio_bgm_pause(s_hold == 0x0000u);
+        }
+        s_hold = NO_REQUEST;
     }
     sat_audio_update();
     if (s_starting != 0u) {

@@ -113,6 +113,12 @@ typedef enum {
 } sat_audio_bgm_state_t;
 sat_audio_bgm_state_t sat_audio_bgm_state(void);
 void sat_audio_bgm_stop(void);
+/* Pause: the stream's slots off where they are (the CD read stops once the
+ * ring is full); resume: on again from that point, after 512 samples of
+ * silence. A start or stop while paused ends the pause. */
+void sat_audio_bgm_pause(bool paused);
+/* Fade the stream out over `frames` frames (steps of 1.5 dB), then stop it. */
+void sat_audio_bgm_fade(unsigned frames);
 /* Once a frame: CD block -> prefetch ring -> FIFO. */
 void sat_audio_update(void);
 /* sat_pak_read with the CD shared with a playing or starting stream: the
@@ -132,6 +138,8 @@ void sat_audio_status(sat_audio_status_t *out);
 
 /* Key SFX `id` on the next SFX slot; pan -1 left, 0 centre, 1 right. */
 bool sat_audio_sfx_play(unsigned id, int pan);
+/* Key SFX `id` centred on the voice slot, replacing the voice playing. */
+bool sat_audio_voice_play(unsigned id);
 /* PSG voice 0-2 (square) or 3 (noise): pitch is an SCSP OCT/FNS word;
  * level 0 keys it off, 1-7 is DISDL. */
 void sat_audio_psg(unsigned voice, uint16_t pitch, unsigned level);

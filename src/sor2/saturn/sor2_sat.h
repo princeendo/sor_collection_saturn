@@ -110,8 +110,9 @@ typedef struct {
     uint32_t requests;     /* sor2_sound_request calls */
     uint32_t music;        /* $01xx requests whose stream started playing ($0100 is S2_00) */
     uint32_t music_missing; /* $01xx requests whose stream did not start */
-    uint32_t stops;        /* requests that stop the music ($0000, $0001) */
+    uint32_t stops;        /* $0000 (pause) and $0001 (fade) requests */
     uint32_t effects;      /* other requests: no Streamed effects path yet */
+    uint32_t voices;       /* $02xx requests keyed on the voice slot */
     uint32_t driver_frames; /* sor2_sound_driver($040000 / $040004) calls */
     uint16_t last_request;
     uint16_t playing;      /* the request whose stream plays, 0 if none */

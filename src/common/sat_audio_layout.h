@@ -37,13 +37,15 @@ typedef struct {
 #define SAT_AUDIO_SFX_BANK_END  0x60000u /* 352 KiB (M2.1b: SoR2 needs 280,526 B) */
 #define SAT_AUDIO_LOOP_HEAD     0x60000u
 #define SAT_AUDIO_LOOP_HEAD_END 0x68000u
-#define SAT_AUDIO_FIFO          0x68000u /* to 0x77FFF; 0x78000-0x7FFFF unused */
+#define SAT_AUDIO_FIFO          0x68000u /* to 0x77FFF */
+#define SAT_AUDIO_PAUSE_SCRATCH 0x78000u /* the stream's lead at a pause, to 0x7BFFF; 0x7C000-0x7FFFF unused */
 #define SAT_AUDIO_FIFO_BYTES    0x10000u
 
 #define SAT_AUDIO_BGM_SLOT_L    0u
 #define SAT_AUDIO_BGM_SLOT_R    1u
 #define SAT_AUDIO_SFX_SLOT0     2u
 #define SAT_AUDIO_SFX_SLOTS     26u /* 2-27 */
+#define SAT_AUDIO_VOICE_SLOT    27u /* sat_audio_voice_play: one voice at a time */
 #define SAT_AUDIO_PSG_SLOT0     28u /* 28-30 tones, 31 noise */
 
 static const sat_audio_region_t k_sat_audio_streamed_regions[] = {
@@ -57,6 +59,7 @@ static const sat_audio_region_t k_sat_audio_streamed_regions[] = {
     { "SFX bank", SAT_AUDIO_SFX_BANK, SAT_AUDIO_SFX_BANK_END },
     { "loop head", SAT_AUDIO_LOOP_HEAD, SAT_AUDIO_LOOP_HEAD_END },
     { "input FIFO", SAT_AUDIO_FIFO, SAT_AUDIO_FIFO + SAT_AUDIO_FIFO_BYTES },
+    { "pause scratch", SAT_AUDIO_PAUSE_SCRATCH, SAT_AUDIO_PAUSE_SCRATCH + 4u * SAT_AUDIO_RING_SAMPLES },
 };
 
 static const sat_audio_slots_t k_sat_audio_streamed_slots[] = {

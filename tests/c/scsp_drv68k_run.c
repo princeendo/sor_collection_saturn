@@ -9,6 +9,7 @@
  * again), at most FEED bytes a frame.
  *
  *   scsp_drv68k_run play RAM.bin BODY.bin LOOP_END REJOIN SAMPLES FEED OUT.pcm STEP
+ *                        [PAUSE_AT RESUME_CYCLES STOP_AT]
  *   scsp_drv68k_run bench RAM.bin SAMPLES
  *
  * RAM.bin is the 512 KiB Sound RAM image (program, table, loop head and
@@ -17,7 +18,11 @@
  * stream, 47,552 for 32 kHz). `play` writes each ring sample as the slots
  * pass it, as big-endian int16 left/right pairs from key-on, until SAMPLES
  * ring samples, and prints the mailbox counters. `bench` decodes SAMPLES flat out (MB_FREE) and prints the 68000
- * cycles per stereo sample.
+ * cycles per stereo sample. With the optional three: the pause command
+ * once PAUSE_AT samples are out, resume RESUME_CYCLES 68000 cycles later,
+ * the stop command once STOP_AT samples are out (0: never). While the slots
+ * are keyed off nothing is written out (the output is what is heard, gaps
+ * removed); a key-on starts the slots again from the rings' start.
  */
 #include <assert.h>
 #include <stdio.h>
@@ -58,6 +63,7 @@ static unsigned g_timer_pending;
 static uint64_t g_next_overflow;
 static int g_keyed; /* slots 0 and 1 keyed on */
 static uint64_t g_key_cycle;
+static unsigned g_keys; /* key-ons of both slots */
 static unsigned g_stray;
 static unsigned g_guard_misses; /* guard != sample 0 when a slot reached the last sample */
 
@@ -104,7 +110,8 @@ static uint32_t rd32(void *ctx, uint32_t addr)
 static void note_write(uint32_t addr)
 {
     const int ok = (addr >= 0x0F00u && addr < 0x1000u) || (addr >= RING_L && addr < RING_R + 2u * RING + 2u) ||
-        (addr >= 0x0C00u && addr < 0x0F00u); /* stack */
+        (addr >= 0x0C00u && addr < 0x0F00u) || /* stack */
+        (addr >= 0x78000u && addr < 0x7C000u); /* the pause scratch */
     g_stray += !ok;
 }
 
@@ -123,6 +130,9 @@ static void wr16(void *ctx, uint32_t addr, uint16_t v)
         } else if (off == 0x000u && (v & 0x1000u) && (v & 0x0800u) && (g_regs[0x20u >> 1] & 0x0800u)) {
             g_keyed = 1;
             g_key_cycle = g_cpu.cycles;
+            g_keys++;
+        } else if (off == 0x000u && (v & 0x1000u) && !(v & 0x0800u) && !(g_regs[0x20u >> 1] & 0x0800u)) {
+            g_keyed = 0; /* both slots off in one key execute */
         }
         g_regs[off >> 1] = v;
         return;
@@ -212,7 +222,8 @@ static int run_bench(uint32_t samples)
 }
 
 static int run_play(const char *body_path, uint32_t loop_end, uint32_t rejoin, uint32_t samples,
-    uint32_t feed, const char *out_path, uint32_t step)
+    uint32_t feed, const char *out_path, uint32_t step, uint32_t pause_at, uint64_t resume_cycles,
+    uint32_t stop_at)
 {
     FILE *f = fopen(body_path, "rb");
     if (f == NULL) {
@@ -237,7 +248,22 @@ static int run_play(const char *body_path, uint32_t loop_end, uint32_t rejoin, u
     uint64_t slot_pos = 0u; /* 16.16 ring samples since key-on */
     uint32_t emitted = 0u;
     uint64_t next_frame = g_cpu.cycles;
+    uint64_t resume_cycle = 0u;
+    unsigned keys_seen = 0u;
     while (emitted < samples) {
+        if (pause_at != 0u && emitted >= pause_at) {
+            post(3u);
+            pause_at = 0u;
+            resume_cycle = g_cpu.cycles + resume_cycles;
+        }
+        if (resume_cycle != 0u && g_cpu.cycles >= resume_cycle) {
+            post(4u);
+            resume_cycle = 0u;
+        }
+        if (stop_at != 0u && emitted >= stop_at) {
+            post(2u);
+            stop_at = 0u;
+        }
         if (g_cpu.cycles >= next_frame) {
             next_frame += 735u * CYCLES_PER_SAMPLE;
             const uint16_t r = be16(MB_FIFO_R);
@@ -252,7 +278,11 @@ static int run_play(const char *body_path, uint32_t loop_end, uint32_t rejoin, u
         }
         step_until(g_cpu.cycles + 8u);
         if (g_keyed) {
-            if (slot_cycle == 0u) slot_cycle = g_key_cycle + CYCLES_PER_SAMPLE;
+            if (g_keys != keys_seen) { /* (again) from the rings' start */
+                keys_seen = g_keys;
+                slot_cycle = g_key_cycle + CYCLES_PER_SAMPLE;
+                slot_pos = 0u;
+            }
             while (slot_cycle <= g_cpu.cycles && emitted < samples) {
                 const uint64_t from = slot_pos >> 16;
                 slot_pos += step;
@@ -273,9 +303,10 @@ static int run_play(const char *body_path, uint32_t loop_end, uint32_t rejoin, u
         }
     }
     fclose(out);
-    printf("wraps %u\nrejoins %u\nstarves %u\nlate %u\nmin_lead %u\nstray_writes %u\nguard_misses %u\n",
+    printf("wraps %u\nrejoins %u\nstarves %u\nlate %u\nmin_lead %u\nstray_writes %u\nguard_misses %u\n"
+        "keys %u\n",
         be16(MB_WRAPS), be16(MB_REJOINS), be16(MB_STARVES), be16(MB_LATE), be16(MB_MIN_LEAD), g_stray,
-        g_guard_misses);
+        g_guard_misses, g_keys);
     free(body);
     return 0;
 }
@@ -287,12 +318,13 @@ int main(int argc, char **argv)
         wait_status();
         return run_bench((uint32_t)strtoul(argv[3], NULL, 0));
     }
-    if (argc == 10 && strcmp(argv[1], "play") == 0) {
+    if ((argc == 10 || argc == 13) && strcmp(argv[1], "play") == 0) {
         boot(argv[2]);
         wait_status();
         return run_play(argv[3], (uint32_t)strtoul(argv[4], NULL, 0), (uint32_t)strtoul(argv[5], NULL, 0),
             (uint32_t)strtoul(argv[6], NULL, 0), (uint32_t)strtoul(argv[7], NULL, 0), argv[8],
-            (uint32_t)strtoul(argv[9], NULL, 0));
+            (uint32_t)strtoul(argv[9], NULL, 0), argc == 13 ? (uint32_t)strtoul(argv[10], NULL, 0) : 0u,
+            argc == 13 ? strtoull(argv[11], NULL, 0) : 0u, argc == 13 ? (uint32_t)strtoul(argv[12], NULL, 0) : 0u);
     }
     fprintf(stderr, "usage: see the header comment\n");
     return 2;

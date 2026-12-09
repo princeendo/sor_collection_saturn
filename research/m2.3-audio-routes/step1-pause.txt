@@ -1,0 +1,6 @@
+# M2.3-audio step 1 capture route: research/m2.2a-routes/1p-air.txt to tick
+# 2,800 (the $0001 fade at 1,598 cut by $0100 at 1,635; voices from 2,056),
+# then idle, Start (pause, $0000), 300 ticks, Start (unpause, $0002), idle.
+# A first pause at tick 1,800 (Start, 120 ticks, Start) measures the resume
+# point early in the stream; the inputs after it run 144 ticks late.
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 252:- 12:S 120:- 12:S 48:- 12:S 60:DR 60:R 60:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:RC 30:R 29:- 1:RC 30:R 29:- 1:A 59:- 60:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 60:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 30:D 30:R 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:BC 39:- 300:- 12:S 300:- 12:S 400:-

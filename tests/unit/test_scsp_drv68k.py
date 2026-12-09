@@ -120,6 +120,61 @@ def test_slots_play_the_reference_across_three_wraps(runner: Path, tmp_path: Pat
     assert list(got_r[start:start + len(want_r)]) == want_r
 
 
+def _play(runner: Path, tmp_path: Path, extra: list[int]) -> tuple[dict, list[int], list[int], list[int], list[int]]:
+    loop_start, loop_len = 5_123, 41_000
+    left, right, hl, hr = synthetic_loop(loop_start, loop_len)
+    blob, hdr = adp.build(left, right, 44100, (loop_start, loop_start + loop_len), (hl, hr))
+    _, head, body = adp.parse(blob)
+    (tmp_path / "ram.bin").write_bytes(ram_image(head, hdr, drv.TICK_STEP_44K))
+    (tmp_path / "body.bin").write_bytes(body)
+    want_l, want_r = adp.playback(blob, wraps=1)
+    rejoin = hdr.loop_start + hdr.loop_head_bytes
+    res = subprocess.run([str(runner), "play", str(tmp_path / "ram.bin"), str(tmp_path / "body.bin"),
+                          str(hdr.loop_end), str(rejoin), "60000", "2048", str(tmp_path / "out.pcm"),
+                          str(drv.TICK_STEP_44K // 256), *map(str, extra)],
+                         capture_output=True, text=True, check=True)
+    stats = dict(line.split() for line in res.stdout.split("\n") if line)
+    out = (tmp_path / "out.pcm").read_bytes()
+    got = struct.unpack(f">{len(out) // 2}h", out)
+    return stats, list(got[0::2]), list(got[1::2]), want_l, want_r
+
+
+def test_pause_resumes_where_it_stopped(runner: Path, tmp_path: Path) -> None:
+    """$0000/$0002: slots off at the pause; after resume, 512 samples of
+    silence, then the stream from the slots' position at the pause (up to
+    one timer step, 256 samples, before what was last heard)."""
+    pause_at = 20_000
+    stats, got_l, got_r, want_l, want_r = _play(runner, tmp_path, [pause_at, 2_000_000, 0])
+    assert int(stats["keys"]) == 2 and int(stats["late"]) == 0 and int(stats["stray_writes"]) == 0
+    start = next(i for i, v in enumerate(got_l) if v != 0) - next(i for i, v in enumerate(want_l) if v != 0)
+    heard = pause_at - start  # stream samples out before the pause (at least)
+    assert got_l[start:pause_at] == want_l[:heard] and got_r[start:pause_at] == want_r[:heard]
+    # what was out when the slots went off (the runner checks between steps)
+    cut = next(i for i in range(pause_at, len(got_l)) if got_l[i:i + 512] == [0] * 512 and got_r[i:i + 512] == [0] * 512)
+    tail_l, tail_r = got_l[cut + 512:cut + 512 + 20_000], got_r[cut + 512:cut + 512 + 20_000]
+    stream_cut = cut - start
+    j = next(j for j in range(stream_cut - 300, stream_cut + 1) if want_l[j:j + 2_000] == tail_l[:2_000])
+    assert stream_cut - j <= 256, (stream_cut, j)
+    assert tail_l == want_l[j:j + len(tail_l)] and tail_r == want_r[j:j + len(tail_r)]
+
+
+def test_stop_silences_both_channels_together(runner: Path, tmp_path: Path) -> None:
+    """The stop clears left and right at the same ring index: both go
+    silent within one sample of each other (INV-003's 580-sample offset)."""
+    stop_at = 20_000
+    stats, got_l, got_r, _, _ = _play(runner, tmp_path, [0, 0, stop_at])
+    assert int(stats["stray_writes"]) == 0
+
+    def silent_from(ch: list[int]) -> int:
+        i = len(ch)
+        while i > stop_at and ch[i - 1] == 0:
+            i -= 1
+        return i
+
+    assert len(got_l) - silent_from(got_l) > 30_000  # silent to the end
+    assert abs(silent_from(got_l) - silent_from(got_r)) <= 1
+
+
 def test_decode_cost_on_the_host_core(runner: Path, tmp_path: Path) -> None:
     rnd = random.Random(3)
     ram = bytearray(ram_image(b"", None, drv.TICK_STEP_44K))

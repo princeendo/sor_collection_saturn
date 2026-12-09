@@ -36,6 +36,7 @@ sat_pak_init(void)
     _Static_assert(SAT_PAK_LIST_MAX * (sizeof(cdfs_filelist_entry_t) + sizeof(sat_pak_file_t)) <= SAT_LOW_SCRATCH_SIZE,
                    "listing fits the scratch");
     cdfs_filelist_t list;
+    sat_pak_cd_range(0u, 0u); /* the listing's reads: a range a last program left would block them */
     s_ready = false;
     sat_pak_table_reset();
     cdfs_filelist_default_init(&list, entries, SAT_PAK_LIST_MAX);
@@ -69,5 +70,18 @@ sat_pak_read(uint32_t fad, uint32_t size, void *dst)
     if (size == 0u) {
         return true;
     }
+    sat_pak_cd_range(fad, sat_pak_sector_round(size) / 2048u);
     return cd_block_sectors_read((fad_t)fad, dst, sat_pak_sector_round(size)) == 0;
+}
+
+void
+sat_pak_cd_range(uint32_t fad, uint32_t sectors)
+{
+    enum { FILTER_FAD_RANGE = 0x40u };
+    if (sectors == 0u) {
+        (void)cd_block_cmd_filter_mode_set(0u, 0u);
+        return;
+    }
+    (void)cd_block_cmd_filter_range_set(0u, (fad_t)fad, sectors);
+    (void)cd_block_cmd_filter_mode_set(FILTER_FAD_RANGE, 0u);
 }

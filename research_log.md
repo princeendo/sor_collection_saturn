@@ -16,6 +16,18 @@ screen now shows after the renderer has run (A15). Host: 10 routes pass.
 Saturn, both cart settings: whole routes exact, 0 starves. Record:
 `research/m2.3-load.md`.
 
+## 2026-12-09 — M2.3-audio step 1: pause, fade and voices in Streamed mode
+
+`$0000`/`$0002` pause and resume the stream (the program keeps its decoded
+lead in Sound RAM), `$0001` fades it over 187 frames with TL steps, and
+`$02xx` plays `SFX.PAK` entry 5 + xx on one voice slot. The program's stop
+now clears both rings together. Mednafen capture on a Stage 1 route: L/R
+cut equal, voices at their request frames, fade 1.5 dB a step, 0 starves.
+The resume replays 11–35 ms (open). The fade keeps the old stream playing
+into the next start, which exposed two races (D-128): the FIFO reset now
+waits for the stop's ack, and every CD play sets a FAD range. Record:
+`research/m2.3-audio.md`.
+
 ## 2026-12-09 — INV-003 done: *SoR2* effects in Streamed mode
 
 The new `tools/audio/sor2_sfx_census.py` reads the driver's sound table and

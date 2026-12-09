@@ -1899,3 +1899,9 @@ VDP1 overrun seen on whole routes is on such a late commit.
 - **Evidence:** Emulator (Mednafen, quiet profile, `-ss.cart none`), instrumented `SOR2.BIN` on `1p-air` to 37,300; record `research/m2.3-load.md`.
 - **Finding:** at each area change the game rewrites planes A and B entirely (1,946–2,048 of 2,048 words each differ), so the renderer rebuilds 4,096 cells (~1,000 FRT/128 ticks: ~525 pattern names, ~475 VDP2 stores). With the High WRAM map-block slot the area-change frames still run 102–129% of the 3,507-tick frame. The Genesis spends ~4.4 frames on the same logic tick (568,610 cycles).
 - **Decision (Colin, 2026-12-09):** accepted as authentic. The Saturn holds the old picture one frame at an area change; the M2.3-load clause requiring 0 late display-on commits there is replaced by "at most one held frame each, pictures exact".
+
+## D-128 — A Streamed start can replace a playing stream only after the stop's ack
+
+- **Evidence:** Emulator (Mednafen 1.32.1, `-ss.cart none`), M2.3-audio step 1 captures; record `research/m2.3-audio.md`.
+- **Finding:** with `$0001` a fade, `$01xx` arrives while the old stream plays. The SH-2 must not reset the FIFO pointers until the 68000 has acked the stop: a program still decoding writes `MB_FIFO_R` back, and the new stream decodes from the wrong place (heard as the old stream, then a full-scale square). A selector reset may also not keep the last play's sectors out of the buffer; every play on filter 0 now sets a FAD range (cause likely, not proven).
+- **Also:** Mednafen's SDIR bypasses both the envelope and TL (`scsp.inc`), so the fade turns SDIR off and steps TL.

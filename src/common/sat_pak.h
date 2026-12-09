@@ -46,6 +46,11 @@ const char *sat_pak_manifest_check(const uint8_t *blob, uint32_t size);
 /* Read `size` bytes from `fad` into `dst`, which must hold the size
  * rounded up to whole 2,048-byte sectors. */
 bool sat_pak_read(uint32_t fad, uint32_t size, void *dst);
+/* Filter 0 passes only sectors fad .. fad + sectors - 1 (sectors 0: all).
+ * Call before each disk play on filter 0: a selector reset does not stop
+ * sectors of the last play from landing in the buffer after it, so a new
+ * play could read them as its own (M2.3-audio, stream to stream). */
+void sat_pak_cd_range(uint32_t fad, uint32_t sectors);
 
 static inline uint32_t
 sat_pak_sector_round(uint32_t size)

@@ -298,3 +298,14 @@ In Mednafen the CD-timed join (`sor2_p2_join_max`) stalls one frame for
 FIFO ≥ 151,550 B. Mednafen's seek and read timing is not the console's.
 Unknown: both figures on the console (bound 1.51 s, floor 64,000 B).
 Check in `M2.3-hardware`.
+
+## SoR2's Streamed resume point (M2.3-audio, 2026-12-09)
+
+After `$0002` the stream replays what was heard before the pause: 341
+samples (11 ms at 32 kHz) in one Mednafen run, 1,134 (35 ms) in another
+at about the same stream time. The program copies from its play estimate
+(d5), documented to trail the slots by at most 256 samples plus poll
+latency, so d5 trailed by more. Not growing (the later pause replayed
+less). Unknown: why d5 trails by up to ~6 timer steps, and the figure on
+the console. Harmless after a pause; matters if a later step relies on d5
+being within one step.

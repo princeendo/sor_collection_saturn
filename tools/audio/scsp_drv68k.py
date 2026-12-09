@@ -27,7 +27,8 @@ Sound RAM in Streamed mode (68000 addresses; SCSP registers at 0x100000):
     0x8000  SFX bank (SFX.PAK) up to 0x5FFFF (352 KiB since M2.1b)
     0x60000 loop head (at most 32 KiB)
     0x68000 input FIFO, 64 KiB, written by the SH-2
-    0x78000 unused to 0x7FFFF
+    0x78000 pause scratch: the decoded lead at a pause, left/right words
+            interleaved (at most RING samples, 16 KiB), to 0x7C000
 
 Time: timer A runs with no prescaler from 0, so its pending bit (SCIPD bit 6)
 sets every 256 samples; the program polls it at least every 128 decoded
@@ -76,7 +77,7 @@ STARVE_LEAD = 1024
 
 # Mailbox (offsets from 0x0F00; words unless marked L).
 MB_CMD_SEQ = 0x00  # SH-2 increments it after writing a command
-MB_CMD = 0x02  # 1 play, 2 stop
+MB_CMD = 0x02  # 1 play, 2 stop, 3 pause, 4 resume
 MB_ACK_SEQ = 0x04  # the program copies MB_CMD_SEQ once the command is done
 MB_STATUS = 0x06  # 0x5351 once running
 MB_FIFO_W = 0x08  # SH-2: bytes written into the FIFO, modulo 65,536
@@ -104,6 +105,8 @@ MB_PLAY_TICKS = 0x4C  # MB_TICKS at the last play command
 MB_END_TICKS = 0x4E  # MB_TICKS when the first segment ended
 MB_STARVED = 0x50  # internal: in a starve event
 MB_TICK_STEP = 0x2C  # L, SH-2 before SNDON: ring samples per timer overflow, 16.16
+MB_PAUSE_N = 0x52  # samples kept at a pause (the slots' lead, in the scratch area)
+MB_PAUSE_STATE = 0x54  # MB_PLAYING before the pause
 MAILBOX_BYTES = 0x60
 
 SLOT_CTRL = 0x0020  # LPCTL normal loop, 16-bit PCM, SA bits 19-16 = 0
@@ -117,6 +120,8 @@ TICK_STEP_44K = 256 << 16
 SCIRE = 0x422
 TIMER_A = 0x418
 TIMER_A_BIT = 6
+PAUSE_SCRATCH = 0x78000
+PAUSED = 3  # MB_PLAYING while paused: slots keyed off, nothing decoded
 
 D0, D1, D2, D3, D4, D5, D6, D7 = range(8)
 
@@ -238,6 +243,8 @@ PROGRAM: list[tuple] = [
     A.bw("ne", "command"),
     A.move("w", mb(MB_PLAYING), A.d(D0)),
     A.b("eq", "main"),
+    A.cmpi("w", PAUSED, A.d(D0)),
+    A.bw("eq", "main"),
     # --- One chunk: n = min(CHUNK, room ahead, ring to its end, segment,
     # FIFO to its end, FIFO bytes). d2 = n (long).
     A.moveq(0, D2),
@@ -366,12 +373,93 @@ PROGRAM: list[tuple] = [
     # --- Commands.
     A.label("command"),
     A.move("w", mb(MB_CMD), A.d(D1)),
+    A.cmpi("w", PAUSED, mb(MB_PLAYING)),  # stop or play after a pause: slots back on
+    A.b("ne", "not_paused"),
+    A.cmpi("w", 3, A.d(D1)),
+    A.b("cc", "not_paused"),  # pause again or resume: not here
+    A.bw("sr", "zero_rings"),
+    A.bw("sr", "key_on"),
+    A.clr("w", mb(MB_PLAYING)),
+    A.label("not_paused"),
     A.cmpi("w", 1, A.d(D1)),
-    A.b("eq", "play"),
+    A.bw("eq", "play"),
+    A.cmpi("w", 3, A.d(D1)),
+    A.bw("eq", "pause"),
+    A.cmpi("w", 4, A.d(D1)),
+    A.bw("eq", "resume"),
     A.cmpi("w", 2, A.d(D1)),
     A.bw("ne", "ack"),
     A.clr("w", mb(MB_PLAYING)),
     A.bw("sr", "zero_rings"),
+    A.bw("ra", "ack"),
+    # --- Pause: slots 0 and 1 off at once, the lead (play position to write
+    # position) kept in the scratch area; the decoder's state stays.
+    A.label("pause"),
+    A.move("w", mb(MB_PLAYING), A.d(D0)),
+    A.bw("eq", "ack"),
+    A.cmpi("w", PAUSED, A.d(D0)),
+    A.bw("eq", "ack"),
+    A.move("w", A.d(D0), mb(MB_PAUSE_STATE)),
+    A.move("w", A.imm("w", PAUSED), mb(MB_PLAYING)),
+    A.move("w", A.imm("w", SLOT_CTRL), A.disp(6, 0x20)),
+    A.move("w", A.imm("w", SLOT_CTRL | 0x1000), A.ind(6)),
+    *_play_pos(D0),
+    A.move("w", mb(MB_WRITTEN), A.d(D1)),
+    A.sub("w", A.d(D0), D1),  # the lead
+    A.b("pl", "pause_lead"),
+    A.moveq(0, D1),
+    A.label("pause_lead"),
+    A.move("w", A.d(D1), mb(MB_PAUSE_N)),
+    *_ring_at(D0),
+    A.movem_push(0, (1 << 1) | (1 << 3)),
+    A.lea(A.absl(PAUSE_SCRATCH), 1),
+    A.move("w", A.d(D1), A.d(D2)),
+    A.subq("w", 1, A.d(D2)),
+    A.b("mi", "pause_copied"),
+    A.label("pause_copy"),
+    A.move("w", A.postinc(4), A.postinc(1)),
+    A.move("w", A.postinc(5), A.postinc(1)),
+    A.cmpa("w", A.imm("w", RING_L_END), 4),
+    A.b("ne", "pause_next"),
+    A.lea(A.absw(RING_L), 4),
+    A.lea(A.absw(RING_R), 5),
+    A.label("pause_next"),
+    A.dbra(D2, "pause_copy"),
+    A.label("pause_copied"),
+    A.movem_pop(0, (1 << 1) | (1 << 3)),
+    A.bw("ra", "ack"),
+    # --- Resume: LEAD_START samples of silence, then the kept lead, then
+    # the decoder goes on; the slots start again from the ring's start.
+    A.label("resume"),
+    A.cmpi("w", PAUSED, mb(MB_PLAYING)),
+    A.bw("ne", "ack"),
+    A.bw("sr", "zero_rings"),
+    A.movem_push(0, (1 << 1) | (1 << 3)),
+    A.lea(A.absl(PAUSE_SCRATCH), 1),
+    A.lea(A.absw(RING_L + 2 * LEAD_START), 4),
+    A.lea(A.absw(RING_R + 2 * LEAD_START), 5),
+    A.move("w", mb(MB_PAUSE_N), A.d(D2)),
+    A.subq("w", 1, A.d(D2)),
+    A.b("mi", "resume_copied"),
+    A.label("resume_copy"),
+    A.move("w", A.postinc(1), A.postinc(4)),
+    A.move("w", A.postinc(1), A.postinc(5)),
+    A.cmpa("w", A.imm("w", RING_L_END), 4),
+    A.b("ne", "resume_next"),
+    A.lea(A.absw(RING_L), 4),
+    A.lea(A.absw(RING_R), 5),
+    A.label("resume_next"),
+    A.dbra(D2, "resume_copy"),
+    A.label("resume_copied"),
+    A.movem_pop(0, (1 << 1) | (1 << 3)),
+    A.move("w", A.absw(RING_L), A.absw(RING_L_END)),  # guards: sample 0
+    A.move("w", A.absw(RING_R), A.absw(RING_R_END)),
+    A.move("w", mb(MB_PAUSE_N), A.d(D0)),
+    A.addi("w", LEAD_START, A.d(D0)),
+    A.move("w", A.d(D0), mb(MB_WRITTEN)),
+    *_ring_at(D0),
+    A.bw("sr", "key_on"),
+    A.move("w", mb(MB_PAUSE_STATE), mb(MB_PLAYING)),
     A.bw("ra", "ack"),
     A.label("play"),
     A.clr("l", mb(MB_POS)),
@@ -408,15 +496,31 @@ PROGRAM: list[tuple] = [
     A.lea(A.absw(RING_R), 5),
     A.label("ring_wrap_done"),
     A.rts(),
-    # --- Zero both rings (silence).
+    # --- Zero both rings (silence), left and right at the same index
+    # together, so both channels go silent at the same sample.
     A.label("zero_rings"),
     A.lea(A.absw(RING_L), 4),
-    A.move("w", A.imm("w", (RING_R_END + 2 - RING_L) // 2 - 1), A.d(D0)),
+    A.lea(A.absw(RING_R), 5),
+    A.move("w", A.imm("w", RING), A.d(D0)),  # RING + 1 words each: the guards too
     A.label("zero_loop"),
     A.clr("w", A.postinc(4)),
+    A.clr("w", A.postinc(5)),
     A.dbra(D0, "zero_loop"),
     A.lea(A.absw(RING_L), 4),
     A.lea(A.absw(RING_R), 5),
+    A.rts(),
+    # --- Key slots 0 and 1 on together right after a timer overflow; the
+    # play position (d5) starts again from the ring's start.
+    A.label("key_on"),
+    A.move("w", A.imm("w", 1 << TIMER_A_BIT), A.disp(6, SCIRE)),
+    A.label("key_on_tick"),
+    A.move("w", A.disp(6, SCIPD), A.d(D0)),
+    A.btst_imm(TIMER_A_BIT, A.d(D0)),
+    A.b("eq", "key_on_tick"),
+    A.move("w", A.imm("w", 1 << TIMER_A_BIT), A.disp(6, SCIRE)),
+    A.move("w", A.imm("w", SLOT_CTRL | 0x0800), A.disp(6, 0x20)),
+    A.move("w", A.imm("w", SLOT_CTRL | 0x1800), A.ind(6)),
+    A.moveq(0, D5),
     A.rts(),
     # --- Decode d2 (1..65,535) stereo samples, two per pass: (a0)+ into
     # (a4)+ and (a5)+. An odd count enters at the second copy.

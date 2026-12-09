@@ -381,7 +381,10 @@ static void drv_call(uint32_t entry, uint32_t d0) {
     memcpy(&g_wram[lo], saved, DRV_STACK);
 }
 
-void sor2_sound_request(uint16_t request) { drv_call(0x040008u, request); }
+void sor2_sound_request(uint16_t request) {
+    if (getenv("NR_SND") != NULL) printf("snd %lu %04X\n", s_ticks, (unsigned)request); /* M2.3-audio request ticks */
+    drv_call(0x040008u, request);
+}
 
 void sor2_sound_driver(uint32_t entry) { drv_call(entry, 0u); }
 

@@ -22,7 +22,7 @@ enum {
     MB_FREE = 0x1A, MB_STATE0 = 0x1C, MB_TICK_STEP = 0x2C, MB_STATE1 = 0x24, MB_POS = 0x30, MB_WRAPS = 0x34,
     MB_REJOINS = 0x36, MB_STARVES = 0x38, MB_TICKS = 0x3A, MB_PLAYING = 0x3E,
     MB_MIN_LEAD = 0x40, MB_LATE = 0x42, MB_PLAY_TICKS = 0x4C, MB_END_TICKS = 0x4E,
-    CMD_PLAY = 1, CMD_STOP = 2,
+    CMD_PLAY = 1, CMD_STOP = 2, CMD_PAUSE = 3, CMD_RESUME = 4,
 };
 
 /* Slot registers. */
@@ -82,6 +82,10 @@ static uint32_t s_sfx_count;
 static sat_sfx_entry_t s_sfx_table[SAT_SFX_MAX];
 static unsigned s_sfx_next;
 static ym_scsp_t s_ym;
+static bool s_paused;
+/* The fade: TL (0.375 dB a unit) on the stream's slots with SDIR off, which
+ * bypasses TL (Mednafen scsp.inc; without SDIR the gain is 127/128). */
+static unsigned s_fade_tl, s_fade_wait, s_fade_every;
 
 static struct {
     bool on;
@@ -177,6 +181,19 @@ post_nowait(uint16_t cmd)
     s_ack_due = seq;
     s_ack_pending = true;
     return seq;
+}
+
+/* Empty the FIFO for a new stream. Only once the last stop is acked: a
+ * program still decoding writes its read position back over this one. */
+static void
+fifo_reset(void)
+{
+    if (s_ack_pending) {
+        (void)ack_wait(s_ack_due);
+        s_ack_pending = false;
+    }
+    s_bgm.fifo_w = mb_read(MB_FIFO_W);
+    mb_write(MB_FIFO_R, s_bgm.fifo_w); /* empty: the program only reads it */
 }
 
 static bool
@@ -395,6 +412,7 @@ cd_play(uint32_t first_sector, uint32_t end_sector)
     s_bgm.next_sector = first_sector;
     s_bgm.end_sector = end_sector;
     s_bgm.st.cd_restarts++;
+    sat_pak_cd_range(s_bgm.fad + first_sector, end_sector - first_sector);
     return cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
         cd_block_cmd_disk_play(0, (fad_t)(s_bgm.fad + first_sector), (int32_t)(end_sector - first_sector)) == 0;
 }
@@ -535,6 +553,10 @@ bgm_go(void)
         mb_write(MB_STATE1 + 2u * k, a->state[4u + k]);
     }
     s_bgm.st.fifo_min = 0xFFFFFFFFu;
+    s_fade_every = 0u;
+    slot_write(SAT_AUDIO_BGM_SLOT_L, R_TL, TL_DIRECT); /* after a fade */
+    slot_write(SAT_AUDIO_BGM_SLOT_R, R_TL, TL_DIRECT);
+    s_paused = false; /* play ends a pause (the program keys the slots on) */
     s_bgm.on = post(CMD_PLAY);
 }
 
@@ -585,8 +607,7 @@ sat_audio_bgm_play(const char *path, uint32_t *guard_changed)
     memset(&s_bgm.st, 0, sizeof(s_bgm.st));
     s_bgm.fad = loc.fad;
     s_bgm.head = s_bgm.count = 0u;
-    s_bgm.fifo_w = mb_read(MB_FIFO_W);
-    mb_write(MB_FIFO_R, s_bgm.fifo_w); /* empty: the program only reads it */
+    fifo_reset();
     s_bgm.last_sector = ADP_BODY_SECTOR + (a->total - 1u) / ADP_SECTOR;
     s_bgm.last_len = (a->total - 1u) % ADP_SECTOR + 1u;
     if (!cd_play(ADP_BODY_SECTOR, s_bgm.last_sector + 1u)) {
@@ -679,6 +700,7 @@ start_step(void)
         if (s_bgm.next_sector < ADP_BODY_SECTOR) {
             return;
         }
+        fifo_reset(); /* the stop's ack came frames ago: no wait */
         if (!adp_parse(buf, s_start.size)) {
             start_fail();
             return;
@@ -751,8 +773,7 @@ sat_audio_bgm_start(const char *path)
     strncpy(s_start.path, path, sizeof(s_start.path) - 1u);
     s_bgm.fad = loc.fad;
     s_bgm.head = s_bgm.count = 0u;
-    s_bgm.fifo_w = mb_read(MB_FIFO_W);
-    mb_write(MB_FIFO_R, s_bgm.fifo_w); /* empty: the program only reads it */
+    /* The FIFO is emptied once the stop's ack is in (START_HEAD's end). */
     s_start.size = loc.size;
     if (!cd_play(0u, (loc.size + ADP_SECTOR - 1u) / ADP_SECTOR)) {
         (void)cd_block_cmd_selector_reset(0, 0);
@@ -778,10 +799,12 @@ sat_audio_bgm_stop(void)
         s_start.phase = START_NONE;
         (void)cd_block_cmd_selector_reset(0, 0);
     }
+    s_fade_every = 0u;
     if (!s_bgm.on) {
         return;
     }
     s_bgm.on = false;
+    s_paused = false; /* stop ends a pause (the program keys the slots on) */
     (void)post_nowait(CMD_STOP); /* the next post waits for its ack */
     (void)cd_block_cmd_selector_reset(0, 0);
 }
@@ -808,6 +831,7 @@ pak_step(void)
         if (s_bgm.on && (s_bgm.count < PAK_START_RING || s_fill < PAK_START_FIFO)) {
             return false; /* the stream fills first */
         }
+        sat_pak_cd_range(s_pak.fad + s_pak.done, s_pak.sectors - s_pak.done);
         s_pak.started = cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
             cd_block_cmd_disk_play(0, (fad_t)(s_pak.fad + s_pak.done), (int32_t)(s_pak.sectors - s_pak.done)) == 0;
         if (!s_pak.started) {
@@ -894,8 +918,48 @@ sat_audio_pak_wait(void)
 }
 
 void
+sat_audio_bgm_pause(bool paused)
+{
+    if (!s_bgm.on || paused == s_paused) {
+        return;
+    }
+    s_paused = paused;
+    (void)post_nowait(paused ? CMD_PAUSE : CMD_RESUME); /* the lead's copy takes the program ~10 ms */
+}
+
+void
+sat_audio_bgm_fade(unsigned frames)
+{
+    if (!s_bgm.on || s_fade_every != 0u) {
+        return;
+    }
+    /* 63 steps of 4 TL units (1.5 dB) to 252, then the stop: the original's
+     * fade ($0001) adds 2 YM TL units (0.75 dB each) up to $7E. */
+    s_fade_every = (frames + 31u) / 63u != 0u ? (frames + 31u) / 63u : 1u; /* 187: every 3 frames */
+    s_fade_wait = s_fade_every;
+    s_fade_tl = 0u;
+}
+
+static void
+fade_step(void)
+{
+    if (s_fade_every == 0u || --s_fade_wait != 0u) {
+        return;
+    }
+    s_fade_wait = s_fade_every;
+    s_fade_tl += 4u;
+    if (s_fade_tl > 252u) {
+        sat_audio_bgm_stop();
+        return;
+    }
+    slot_write(SAT_AUDIO_BGM_SLOT_L, R_TL, (uint16_t)s_fade_tl);
+    slot_write(SAT_AUDIO_BGM_SLOT_R, R_TL, (uint16_t)s_fade_tl);
+}
+
+void
 sat_audio_update(void)
 {
+    fade_step();
     if (s_start.phase != START_NONE) {
         start_step();
         return;
@@ -949,6 +1013,7 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
          * come; the FIFO is fed from the ring after each. */
         s_pak_reading = true;
         const uint32_t sectors = sat_pak_sector_round(size) / ADP_SECTOR;
+        sat_pak_cd_range(fad, sectors);
         ok = cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
             cd_block_cmd_disk_play(0, (fad_t)fad, (int32_t)sectors) == 0;
         for (uint32_t done = 0u; ok && done < sectors;) {
@@ -988,15 +1053,29 @@ sat_audio_status(sat_audio_status_t *out)
 
 /* --- SFX and PSG ------------------------------------------------------------- */
 
+static bool sfx_key(unsigned slot, unsigned id, int pan);
+
 bool
 sat_audio_sfx_play(unsigned id, int pan)
+{
+    const unsigned slot = SAT_AUDIO_SFX_SLOT0 + s_sfx_next;
+    s_sfx_next = (s_sfx_next + 1u) % SAT_AUDIO_SFX_SLOTS;
+    return sfx_key(slot, id, pan);
+}
+
+bool
+sat_audio_voice_play(unsigned id)
+{
+    return sfx_key(SAT_AUDIO_VOICE_SLOT, id, 0);
+}
+
+static bool
+sfx_key(unsigned slot, unsigned id, int pan)
 {
     if (s_mode != SAT_AUDIO_STREAMED || id >= s_sfx_count) {
         return false;
     }
     const sat_sfx_entry_t *const e = &s_sfx_table[id];
-    const unsigned slot = SAT_AUDIO_SFX_SLOT0 + s_sfx_next;
-    s_sfx_next = (s_sfx_next + 1u) % SAT_AUDIO_SFX_SLOTS;
     const uint32_t sa = SAT_AUDIO_SFX_BANK + e->offset;
     const uint16_t ctrl = (uint16_t)(((sa >> 16) & 0xFu) | ((e->flags & SAT_SFX_LOOP) ? CTRL_LOOP : 0u) |
         ((e->flags & SAT_SFX_16BIT) ? 0u : CTRL_8BIT));
