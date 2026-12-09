@@ -45,7 +45,7 @@ else
 # The M0 stub game (the M0.2/M0.3/M2.1b gates' SOR2.BIN); the lifted code
 # is linked but unreached.
 SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx \
-	$(filter-out sor2_sat_%.c,$(SOR2_SRCS)) $(GAME_SRCS) $(COMMON_SRCS)
+	$(filter-out sor2_sat_%.c sor2_residency.c,$(SOR2_SRCS)) $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=2
 endif
 else ifeq ($(TARGET),sor3)

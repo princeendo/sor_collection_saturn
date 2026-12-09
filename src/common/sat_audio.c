@@ -611,6 +611,7 @@ static struct {
     uint32_t copied;    /* loop head bytes in Sound RAM */
     uint32_t crc;       /* of those bytes */
     uint16_t guard[32]; /* the FIFO's first 64 bytes before the copy */
+    char path[24];      /* the stream starting (sat_audio_pak_read restarts it) */
 } s_start;
 
 static void
@@ -729,6 +730,7 @@ sat_audio_bgm_start(const char *path)
         return false;
     }
     memset(&s_bgm.st, 0, sizeof(s_bgm.st));
+    strncpy(s_start.path, path, sizeof(s_start.path) - 1u);
     s_bgm.fad = loc.fad;
     s_bgm.head = s_bgm.count = 0u;
     s_bgm.fifo_w = mb_read(MB_FIFO_W);
@@ -780,6 +782,50 @@ sat_audio_update(void)
     if (fill < s_bgm.st.fifo_min) {
         s_bgm.st.fifo_min = fill;
     }
+}
+
+/*
+ * A pack read with the CD shared (INV-005, "CD arbitration": a dark-window
+ * load). A playing stream stops at the first sector not yet in the
+ * prefetch ring; the pack is read in chunks, the Sound RAM FIFO fed from
+ * the ring between them (ring and FIFO hold about 6 s); then the stream
+ * resumes from that sector. A stream still starting starts again after.
+ */
+#define PACK_CHUNK (16u * ADP_SECTOR)
+
+bool
+sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
+{
+    char restart[sizeof(s_start.path)];
+    restart[0] = '\0';
+    if (s_start.phase != START_NONE) {
+        memcpy(restart, s_start.path, sizeof(restart));
+        sat_audio_bgm_stop();
+    }
+    bool ok;
+    if (!s_bgm.on) {
+        ok = sat_pak_read(fad, size, dst);
+    } else {
+        (void)cd_block_cmd_selector_reset(0, 0); /* drops what the ring has not taken */
+        const uint32_t total = sat_pak_sector_round(size);
+        ok = true;
+        for (uint32_t done = 0u; ok && done < total;) {
+            const uint32_t n = total - done < PACK_CHUNK ? total - done : PACK_CHUNK;
+            ok = cd_block_sectors_read((fad_t)(fad + done / ADP_SECTOR), (uint8_t *)dst + done, n) == 0;
+            done += n;
+            const uint32_t fill = fifo_pump();
+            if (fill < s_bgm.st.fifo_min) {
+                s_bgm.st.fifo_min = fill;
+            }
+        }
+        if (s_bgm.next_sector < s_bgm.end_sector && !cd_play(s_bgm.next_sector, s_bgm.end_sector)) {
+            s_bgm.st.cd_errors++;
+        }
+    }
+    if (restart[0] != '\0') {
+        (void)sat_audio_bgm_start(restart);
+    }
+    return ok;
 }
 
 void

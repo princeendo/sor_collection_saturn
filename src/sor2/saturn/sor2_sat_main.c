@@ -132,6 +132,7 @@
 #include "sor_game_mem.h"
 #include "sor2_game.h"
 #include "sor2_rnd.h"
+#include "sor2_residency.h"
 #include "sor2_sat.h"
 #include "sor2_vdp_port.h"
 
@@ -495,6 +496,38 @@ static const char *const k_cart[] = {
 #define CART_SIZE 0x00400000u
 #endif
 
+#ifndef SOR2_CART_PACKS
+/*
+ * Stock 2 MiB residency (M2.3-load, sor2_residency.c): the core at boot;
+ * the stage region and the player areas follow the work RAM, updated after
+ * each frame's commit and on a lookup miss. Reads share the CD with the
+ * music (sat_audio_pak_read).
+ */
+static sat_pak_loc_t s_res_loc[SOR2_RES_PACKS];
+
+bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size) {
+    return sat_audio_pak_read(s_res_loc[pack].fad, size, (void *)(SAT_UNCACHED | ((uint32_t)dst & 0x07FFFFFFu)));
+}
+
+void sor2_res_platform_sync(void) { cpu_cache_purge(); }
+
+static void load_packs(void) {
+    const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
+    const uint32_t core_size = load("SOR2/CORE_US.PAK", core, sizeof(g_core_pak), 1u);
+    cpu_cache_purge();
+    if (sor2_open_core(g_core_pak, core_size) != SAT_SPAK_OK) sor2_sat_stop(SOR2_SAT_BOOT, 11u, 0u);
+    uint32_t sizes[SOR2_RES_PACKS];
+    for (unsigned p = 0; p < SOR2_RES_PACKS; p++) {
+        char path[24] = "SOR2/";
+        strcat(path, g_sor2_res_names[p]);
+        if (!sat_pak_find(path, &s_res_loc[p])) sor2_sat_stop(SOR2_SAT_BOOT, 4u, p);
+        sizes[p] = s_res_loc[p].size;
+    }
+    sor2_res_init(sizes, (uint8_t *)SAT_LOW_STAGE_ADDR, (uint8_t *)P1_ADDR, (uint8_t *)P2_ADDR);
+    sor2_close_packs();
+    (void)sor2_res_update();
+}
+#else
 static void load_packs(void) {
     const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
     const uint32_t core_size = load("SOR2/CORE_US.PAK", core, sizeof(g_core_pak), 1u);
@@ -537,6 +570,7 @@ static void load_packs(void) {
     }
 #endif
 }
+#endif
 
 /* --- boot and the scheduler --- */
 
@@ -835,6 +869,9 @@ int main(void) {
         v1_commit_note(frame);
         const uint32_t dropped0 = sat_video_stats()->v1_dropped;
         sor2_rnd_commit();
+#ifndef SOR2_CART_PACKS
+        (void)sor2_res_update(); /* the packs the next frame's logic reads */
+#endif
         if (sat_video_stats()->v1_dropped != dropped0) {
             r->flags |= SOR2_FL_V1_DROP;
             v1_commit_drop(frame);

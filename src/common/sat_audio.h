@@ -115,6 +115,9 @@ sat_audio_bgm_state_t sat_audio_bgm_state(void);
 void sat_audio_bgm_stop(void);
 /* Once a frame: CD block -> prefetch ring -> FIFO. */
 void sat_audio_update(void);
+/* sat_pak_read with the CD shared with a playing or starting stream: the
+ * stream pauses and resumes where it was (a starting one starts again). */
+bool sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst);
 void sat_audio_status(sat_audio_status_t *out);
 
 /* Key SFX `id` on the next SFX slot; pan -1 left, 0 centre, 1 right. */
