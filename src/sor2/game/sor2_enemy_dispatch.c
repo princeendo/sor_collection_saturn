@@ -40,15 +40,15 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x00ED46u: sor2_enemy_follow_throw(self); break;
     case 0x00F03Au: sor2_enemy_attack(self, d3); break;
     /* kinds 8 and $0A (table $013A5A) */
-    case 0x013AB2u: sor2_kind8_start_state(self, d3); break;
+    case 0x013AB2u: return sor2_kind8_start_state_d3(self, d3);
     case 0x013DAAu: sor2_enemy_approach(self, d3); break;
-    case 0x01409Au: sor2_kind8_throw_state(self); break;
+    case 0x01409Au: return sor2_kind8_throw_state_d3(self);
     case 0x014194u: sor2_kind8_leap_state(self); break;
     case 0x0141E2u: sor2_kind8_wield_state(self, d3); break;
-    case 0x0142E8u: sor2_kind8_wait_state(self); break;
-    case 0x01438Eu: sor2_kind8_drop_wait_state(self); break;
+    case 0x0142E8u: return sor2_kind8_wait_state_d3(self, d3);
+    case 0x01438Eu: return sor2_kind8_drop_wait_state_d3(self, d3);
     case 0x0143B4u: sor2_kind8_drop_state(self); break;
-    case 0x0143DCu: sor2_kind8_lurk_state(self); break;
+    case 0x0143DCu: return sor2_kind8_lurk_state_d3(self, d3);
     /* kind $0C (table $014426) */
     case 0x01446Au: sor2_kind12_start_state(self); break;
     case 0x014664u: sor2_kind12_walk_state(self); break;
@@ -71,7 +71,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x015826u: sor2_barbon_guard(self); break;
     case 0x015882u: sor2_barbon_drop(self); break;
     /* Electra, kind $10 (table $0158F8) */
-    case 0x015950u: sor2_electra_enter(self); break;
+    case 0x015950u: return sor2_electra_enter_d3(self, d3);
     case 0x015B04u: sor2_electra_walk(self); break;
     case 0x015E32u: sor2_electra_wait(self); break;
     case 0x015E72u: sor2_electra_whip(self); break;
@@ -190,7 +190,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x01A420u: sor2_kind20_drop_to_floor(self); break; /* kind $20 */
     case 0x01A45Cu: sor2_kind20_landed_leap(self); break;   /* kind $20 */
     case 0x01A5CEu: sor2_kind20_hold_count(self); break;    /* kind $20 */
-    case 0x0162E0u: sor2_electra_return(self); break;       /* Electra, kind $10 */
+    case 0x0162E0u: return sor2_electra_return_d3(self);     /* Electra, kind $10 */
     case 0x0173DCu: sor2_kind18_leap_attack(self, d3); break; /* kind $18 (table $016B6A) */
     case 0x013306u: sor2_kind38_hold(self, d3); break;      /* kind $26 (table $012948) */
     case 0x01323Au: sor2_kind38_grab_state(self); break;    /* kind $26, state $24 */

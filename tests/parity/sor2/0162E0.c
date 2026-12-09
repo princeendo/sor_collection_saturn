@@ -1,7 +1,7 @@
 /*
- * $0162E0 sor2_electra_return: Electra in A2. The dispatcher reads no
- * register it leaves; work RAM and the sound request's writes are
- * compared.
+ * $0162E0 sor2_electra_return_d3: Electra in A2. The dispatcher hands the
+ * D3.B she leaves to the next handler when +$DE bit 4 is set; work RAM,
+ * the sound request's writes and D3.B are compared.
  *
  * The sweeps move her X +$20 off the screen's left and across the
  * players' reach ($40), one pixel a step near it; and with no player in
@@ -33,13 +33,13 @@
  * @mutant s/OBJ_DE) \& ~0x01u)/OBJ_DE))/
  * @mutant s/(uint16_t)(t.dirs \& 1u) : 1u;/(uint16_t)(~t.dirs \& 1u) : 1u;/
  * @mutant s/(uint16_t)(t.dirs \& 1u) : 1u;/(uint16_t)(t.dirs \& 1u) : 0u;/
+ * @mutant s/^            return sor2_target_d3(t);/            return 0u;/
+ * @mutant s/^    return sor2_target_d3(t);/    return 0u;/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_electra_return(in->a[2]);
-    return true;
+    return sor2_electra_return_d3(in->a[2]) == (uint8_t)ref->end.d[3];
 }
 
-SOR2_PARITY_ENTRY(0x0162E0u, call, "sor2_electra_return", 2u)
+SOR2_PARITY_ENTRY(0x0162E0u, call, "sor2_electra_return_d3", 2u)

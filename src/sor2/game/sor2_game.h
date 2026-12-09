@@ -685,7 +685,7 @@ void sor2_barbon_guard(uint32_t self);
  * ($1E; d3: the dispatcher's D3.B, for $004FB2); her sparks (item objects
  * of kind $10) $015FA6 ($20) and $015FEE ($22), thrown by $015F1A (the
  * slot, A0) and placed by $015F60. */
-void sor2_electra_enter(uint32_t self);
+uint8_t sor2_electra_enter_d3(uint32_t self, uint8_t d3);
 void sor2_electra_wait(uint32_t self);
 void sor2_electra_whip(uint32_t self);
 void sor2_electra_jump(uint32_t self, uint8_t d3);
@@ -753,7 +753,7 @@ void sor2_hold_item(uint32_t obj, uint32_t self);
 /* $014104: an enemy of kind 8 takes an item ($3E) to throw. */
 void sor2_kind8_take_item(uint32_t self);
 /* $01409A, $014194: enemy kinds 8 and $0A, states $1C (throw) and $20 (leap). */
-void sor2_kind8_throw_state(uint32_t self);
+uint8_t sor2_kind8_throw_state_d3(uint32_t self);
 void sor2_kind8_leap_state(uint32_t self);
 
 /* $01446A, $014A42, $014B28: enemy kind $0C, states $14 (start), $20 (fading in), $1A (lift an item). */
@@ -773,16 +773,16 @@ sor2_pos_t sor2_aim_at(uint32_t self, uint32_t target, uint16_t dirs);
 
 /* State $14 (the first frame) of enemy kinds 8 and $0A ($013AB2; d3: the
  * dispatcher's D3.B, for $0141E2), $0E Barbon ($014E16) and $12 Signal ($01639C). */
-void sor2_kind8_start_state(uint32_t self, uint8_t d3);
+uint8_t sor2_kind8_start_state_d3(uint32_t self, uint8_t d3);
 void sor2_barbon_start(uint32_t self);
 void sor2_signal_start(uint32_t self);
 /* Enemies waiting to come in: kinds 8 and $0A, states $24 ($0142E8), $28
  * ($01438E), $2A ($0143B4) and $2C ($0143DC); Signal's state $26
  * ($016B20); Barbon's state $30 ($015882). */
-void sor2_kind8_wait_state(uint32_t self);
-void sor2_kind8_drop_wait_state(uint32_t self);
+uint8_t sor2_kind8_wait_state_d3(uint32_t self, uint8_t d3);
+uint8_t sor2_kind8_drop_wait_state_d3(uint32_t self, uint8_t d3);
 void sor2_kind8_drop_state(uint32_t self);
-void sor2_kind8_lurk_state(uint32_t self);
+uint8_t sor2_kind8_lurk_state_d3(uint32_t self, uint8_t d3);
 void sor2_signal_lurk(uint32_t self);
 void sor2_barbon_drop(uint32_t self);
 
@@ -1208,7 +1208,7 @@ void sor2_kind20_drop_to_floor(uint32_t self);
 void sor2_kind20_landed_leap(uint32_t self);
 void sor2_kind20_hold_count(uint32_t self);
 /* $0162E0: Electra (kind $10), state $2A: waiting off to the side, then back in. */
-void sor2_electra_return(uint32_t self);
+uint8_t sor2_electra_return_d3(uint32_t self);
 /* $0173DC: enemy kind $18, state $1A: a leaping attack (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_kind18_leap_attack(uint32_t self, uint8_t d3);
 /* $017274: one step of an enemy's slot chain at $FFFA00; returns the slot (A0). */

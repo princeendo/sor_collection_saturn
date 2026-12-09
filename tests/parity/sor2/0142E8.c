@@ -1,7 +1,8 @@
 /*
- * $0142E8 sor2_kind8_wait_state: the enemy in A2, from the enemy
- * dispatcher ($00DDE6, table $013A5A state $24), which reads no register
- * it leaves.
+ * $0142E8 sor2_kind8_wait_state_d3: the enemy in A2 and the dispatcher's
+ * D3.B, from the enemy dispatcher ($00DDE6, table $013A5A state $24),
+ * which hands the D3.B it leaves to the next handler (+$DE bit 4 is
+ * always set); D3.B is compared.
  *
  * @every 1
  * @sweep FFFC22 -96 96 --step 4 --max 32
@@ -13,13 +14,12 @@
  * @mutant s/set_anim(self, 0x1Au);/set_anim(self, 0x18u);/
  * @mutant s/OBJ_STATE, 0x26u/OBJ_STATE, 0x24u/
  * @mutant s/WAKE_SCREEN_X = 0x40;/WAKE_SCREEN_X = 0x30;/
+ * @mutant /^uint8_t sor2_kind8_wait_state_d3/,/^}/s/d3 = sor2_target_d3(t);//
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_kind8_wait_state(in->a[2]);
-    return true;
+    return sor2_kind8_wait_state_d3(in->a[2], (uint8_t)in->d[3]) == (uint8_t)ref->end.d[3];
 }
 
-SOR2_PARITY_ENTRY(0x0142E8u, call, "sor2_kind8_wait_state", 2u)
+SOR2_PARITY_ENTRY(0x0142E8u, call, "sor2_kind8_wait_state_d3", 2u)

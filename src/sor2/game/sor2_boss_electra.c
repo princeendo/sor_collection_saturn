@@ -61,8 +61,9 @@ static void clear_bit8(uint32_t addr, uint8_t m) { sor2_w8(addr, (uint8_t)(sor2_
 
 /* $016306: jump in toward the nearest player ($00F234): face it (bit 0
  * of D1, which is $0F with no player), +$DE bit 0 and the tile priority
- * cleared, animation $32, state $1E with no speeds, and the jump's sound. */
-static void jump_in(uint32_t self) {
+ * cleared, animation $32, state $1E with no speeds, and the jump's sound
+ * (which keeps D3). Returns the D3.B $00F234 leaves (sor2_target_d3). */
+static uint8_t jump_in(uint32_t self) {
     const sor2_target_t t = sor2_pick_target(self);
     const uint16_t right = t.found ? (uint16_t)(t.dirs & 1u) : 1u;
     sor2_w16(self + OBJ_ANIM, (uint16_t)((sor2_r16(self + OBJ_ANIM) & 0xFFFEu) | right));
@@ -73,6 +74,7 @@ static void jump_in(uint32_t self) {
     sor2_w32(self + OBJ_SPEED_KEEP, 0u);
     sor2_w32(self + OBJ_RISE, 0u);
     sor2_sound_request(SOUND_JUMP);
+    return sor2_target_d3(t);
 }
 
 /* $015AAC, $015AD8: start off screen above (height -$100, the drawn Y
@@ -95,9 +97,11 @@ static void enter_from_above(uint32_t self, uint16_t state) {
  * (state $2A) and, on screen (camera X + shadow X not negative) with no
  * player within $40 across ($00F234; or none), sets bit 4 of +$DE, else
  * jumps in ($016306); 3 drops in (state $2C) and jumps in; any other
- * stands (bit 0 of +$DE cleared, state 2, animation 0).
+ * stands (bit 0 of +$DE cleared, state 2, animation 0). It returns the
+ * D3.B it leaves: 2 and 3 that of the last $00F234 (sor2_target_d3), 1
+ * and the rest `d3`.
  */
-void sor2_electra_enter(uint32_t self) {
+uint8_t sor2_electra_enter_d3(uint32_t self, uint8_t d3) {
     uint8_t level = sor2_r8(self + OBJ_LEVEL);
     if (level > 6u) level = 6u;
     const uint8_t *odds = sor2_data(ODDS_TABLE + ((uint32_t)level << 5), 32u);
@@ -111,28 +115,26 @@ void sor2_electra_enter(uint32_t self) {
         sor2_w16(self + OBJ_MOVE, 0u);
         sor2_w16(self + OBJ_STATE, 0x16u);
         set_anim(self, 4u);
-        return;
+        return d3;
     case 2u: {
         enter_from_above(self, 0x2Au);
         if ((int16_t)(sor2_r16(CAMERA_X) + sor2_r16(self + OBJ_X)) >= 0) {
             const sor2_target_t t = sor2_pick_target(self);
             if (!t.found || t.dx > 0x40u) {
                 set_bit8(self + OBJ_FLAGS_DE, 0x10u);
-                return;
+                return sor2_target_d3(t);
             }
         }
-        jump_in(self);
-        return;
+        return jump_in(self);
     }
     case 3u:
         enter_from_above(self, 0x2Cu);
-        jump_in(self);
-        return;
+        return jump_in(self);
     default:
         clear_bit8(self + OBJ_FLAGS_DE, 1u);
         sor2_w16(self + OBJ_STATE, 2u);
         set_anim(self, 0u);
-        return;
+        return d3;
     }
 }
 
