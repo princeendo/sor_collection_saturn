@@ -338,6 +338,30 @@ static void store_plane(unsigned plane, uint32_t base, uint32_t a, const uint8_t
         memcpy(&s_vram[a], src, n);
         return;
     }
+    if (n >= 32u) {
+        /* A run of rows (a plane being written): skipped if it holds what
+         * VRAM does, else copied and all its cells marked. A cell marked
+         * but unchanged is only drawn again (put_cell writes what the copy
+         * holds); the per-word test cost an area change about 460 FRT/128
+         * ticks (research/m2.3-video.md). */
+        if (memcmp(&s_vram[a], src, n) == 0) return;
+        memcpy(&s_vram[a], src, n);
+        uint32_t *const q0 = s_pend[plane][0];
+        uint32_t *const q1 = s_pend[plane][1];
+        uint32_t c0 = 0u, c1 = 0u;
+        const uint32_t first = (a - base) >> 1, last = first + (n >> 1);
+        for (uint32_t cell = first; cell < last;) {
+            const uint32_t w = cell >> 5;
+            const uint32_t stop = (w + 1u) << 5 < last ? (w + 1u) << 5 : last;
+            const uint32_t lo = cell & 31u, cnt = stop - cell;
+            const uint32_t m = (cnt == 32u ? 0xFFFFFFFFu : ((1u << cnt) - 1u)) << lo;
+            mark_word(q0, q1, w, m, &c0, &c1);
+            cell = stop;
+        }
+        s_pend_n[plane][0] += c0;
+        s_pend_n[plane][1] += c1;
+        return;
+    }
 #endif
     uint32_t *const p0 = s_pend[plane][0];
     uint32_t *const p1 = s_pend[plane][1];

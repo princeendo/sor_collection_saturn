@@ -42,7 +42,7 @@ static sor2_vdp_sink_t s_sink;
  * order, in fewer calls: on the Saturn each call from the lifted logic
  * mostly costs cache misses, so a run of words costs about what one did.
  */
-#define RUN_BYTES 128u
+#define RUN_BYTES 1024u /* a 64-cell plane row is 128: an area change's rows go as one event per 8 */
 static bool s_runs;
 static uint8_t s_run[RUN_BYTES] __attribute__((aligned(4))); /* word loads in the sink (sor2_rnd's store_plane) */
 static uint32_t s_run_dest, s_run_len;
