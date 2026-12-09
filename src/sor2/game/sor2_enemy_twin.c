@@ -163,12 +163,15 @@ void sor2_twin_wait_last(uint32_t self) {
  * goes below 0 it is set to $32 and +$D2 is decremented: still 0 or more,
  * state $40, animation 6 and the long +$06 less $00100000; below 0, +$D0
  * = $1E, +$2E = $00010000, state $48 and animation 0. Every frame ends
- * with +$DE bit 4 set. The dispatcher reads no register it leaves.
+ * with +$DE bit 4 set, so the enemy pass hands the D3.B it leaves to the
+ * next handler: it returns it, what $00F234 leaves when it ran
+ * (sor2_target_d3), else `d3`.
  */
-void sor2_twin_rise(uint32_t self) {
+uint8_t sor2_twin_rise(uint32_t self, uint8_t d3) {
     bool count = true;
     if (sor2_r16(self + OBJ_MOVE_CE) == 0u) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > 0x0060u) {
             count = false;
         } else {
@@ -196,4 +199,5 @@ void sor2_twin_rise(uint32_t self) {
         }
     }
     sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(sor2_r8(self + OBJ_FLAGS_DE) | 0x10u));
+    return d3;
 }

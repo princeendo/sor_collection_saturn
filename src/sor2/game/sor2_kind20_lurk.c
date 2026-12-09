@@ -36,18 +36,21 @@ static void clr8(uint32_t addr, uint8_t bits) { sor2_w8(addr, (uint8_t)(sor2_r8(
  * + X +$20, a signed word) is left of $20, or a target ($00F234) is
  * within $60 across (unsigned). Then state $34, animation 4 (keeping the
  * facing bit), +$CE, +$D0 and the speeds +$2A, +$2E cleared, bit 7 of
- * +$49 set, bit 0 of +$DE and bit 7 of +$0A cleared. The dispatcher
- * reads no register it leaves.
+ * +$49 set, bit 0 of +$DE and bit 7 of +$0A cleared. It returns the
+ * D3.B it leaves: what $00F234 leaves when it ran (sor2_target_d3), else
+ * `d3`; with +$DE bit 4 set the enemy pass hands it to the next handler.
+ * What the reactions leave is not modelled (`d3`).
  */
-void sor2_kind20_lurk(uint32_t self) {
-    if (sor2_hit_reaction(self)) return;
-    if (sor2_hold_reaction(self)) return;
+uint8_t sor2_kind20_lurk(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return d3;
+    if (sor2_hold_reaction(self)) return d3;
     const int16_t x = (int16_t)(uint16_t)(sor2_r16(CAMERA_X) + sor2_r16(self + OBJ_X));
     if (x >= WAKE_SCREEN_X) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > WAKE_RANGE_X) {
             set8(self + OBJ_FLAGS_DE, 0x10u);
-            return;
+            return d3;
         }
     }
     sor2_w16(self + OBJ_STATE, STATE_WOKEN);
@@ -59,4 +62,5 @@ void sor2_kind20_lurk(uint32_t self) {
     set8(self + OBJ_FLAGS_49, 0x80u);
     clr8(self + OBJ_FLAGS_DE, 0x01u);
     clr8(self + OBJ_TAG, 0x80u);
+    return d3;
 }

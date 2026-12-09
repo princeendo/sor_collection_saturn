@@ -29,15 +29,18 @@ static const int16_t WAKE_SCREEN_X = 0x10; /* screen X left of which it wakes */
  * below $10 (signed), or when the target ($00F234) is at |dX| up to $60:
  * +$DE bit 0 and +$0A bit 7 cleared, +$49 bit 7 set, state $2C,
  * animation | $20, speeds +$2A and +$2E 0. Otherwise (no target, or one
- * farther) +$DE bit 4 is set. The dispatcher reads no register it leaves.
+ * farther) +$DE bit 4 is set. It returns the D3.B it leaves: what
+ * $00F234 leaves when it ran (sor2_target_d3), else `d3`; with +$DE bit 4
+ * set the enemy pass hands it to the next handler.
  */
-void sor2_kind16_lurk_state(uint32_t self) {
+uint8_t sor2_kind16_lurk_state(uint32_t self, uint8_t d3) {
     const int16_t screen_x = (int16_t)(uint16_t)(sor2_r16(CAMERA_X) + sor2_r16(self + OBJ_X));
     if (screen_x >= WAKE_SCREEN_X) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > WAKE_RANGE_X) {
             sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(sor2_r8(self + OBJ_FLAGS_DE) | 0x10u));
-            return;
+            return d3;
         }
     }
     sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(sor2_r8(self + OBJ_FLAGS_DE) & ~0x01u));
@@ -47,4 +50,5 @@ void sor2_kind16_lurk_state(uint32_t self) {
     sor2_w16(self + OBJ_ANIM, (uint16_t)((sor2_r16(self + OBJ_ANIM) & 1u) | 0x20u));
     sor2_w32(self + OBJ_SPEED_X, 0u);
     sor2_w32(self + OBJ_SPEED_Z, 0u);
+    return d3;
 }

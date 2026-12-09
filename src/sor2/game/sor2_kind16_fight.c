@@ -675,10 +675,11 @@ static void take_own_item(uint32_t self, uint16_t item, uint16_t tiles, uint16_t
  * (cleared) choose how it starts: 1 waiting ($00E63E, state $46), 2 up
  * high (+$5E and +$06 less the high four bits << 15; state $48, then
  * $01C092), 3 higher still (+$5E $FF000000; state $4C, then awake at
- * once, $01C0B8), any other fighting (state 0, then $01AD20). The
- * dispatcher reads no register it leaves.
+ * once, $01C0B8), any other fighting (state 0, then $01AD20). It returns
+ * the D3.B $00E63E or $01C092 leaves, else `d3` (waking writes none; the
+ * fight leaves +$DE bit 4 clear, so the area move replaces it).
  */
-void sor2_kind16_setup_state(uint32_t self) {
+uint8_t sor2_kind16_setup_state(uint32_t self, uint8_t d3) {
     uint8_t level = sor2_r8(self + OBJ_LEVEL);
     if (level > 0x0Au) level = 0x0Au;
     const uint8_t *params = sor2_data(PARAMS + (uint32_t)level * 0x20u, 0x20u);
@@ -697,8 +698,7 @@ void sor2_kind16_setup_state(uint32_t self) {
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x46u);
         set_anim(self, 0x1Au);
-        sor2_enemy_wait_wake(self);
-        return;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 2u: {
         const uint32_t drop = (uint32_t)-(((uint32_t)(move & 0xF0u) << 16) >> 1);
         sor2_w32(self + OBJ_Z, drop);
@@ -706,8 +706,7 @@ void sor2_kind16_setup_state(uint32_t self) {
         clr8(self + OBJ_FLAGS_49, 0x80u);
         sor2_w16(self + OBJ_STATE, 0x48u);
         set_anim(self, 0x4Cu);
-        sor2_kind16_lurk_state(self);
-        return;
+        return sor2_kind16_lurk_state(self, d3);
     }
     case 3u:
         sor2_w32(self + OBJ_Z, 0xFF000000u);
@@ -716,12 +715,12 @@ void sor2_kind16_setup_state(uint32_t self) {
         sor2_w16(self + OBJ_STATE, 0x4Cu);
         set_anim(self, 0x4Cu);
         wake(self);
-        return;
+        return d3;
     default:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x02u);
         set_anim(self, 0x00u);
         sor2_kind16_fight_state(self);
-        return;
+        return d3;
     }
 }

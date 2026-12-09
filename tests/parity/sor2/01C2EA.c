@@ -1,11 +1,14 @@
 /*
- * $01C2EA sor2_kind14_setup_state: the enemy in A2. The dispatcher reads
- * no register it leaves; work RAM and the sound requests are compared.
+ * $01C2EA sor2_kind14_setup_state: the enemy in A2, D3.B. Work RAM and
+ * the sound requests are compared, and D3.B when +$DE bit 4 is set (the
+ * dispatcher then hands it to the next handler; the other states leave
+ * it clear, and their D3 is not modelled).
  * It runs the state it picks this frame, so the replay covers that state
  * too, and its shared ending $01CA04 (sor2_kind14_pair_entrance, state
  * $42). Sweeps: +$CF over every value (each way in, the knife bit 7 and
  * the high nibble), the row +$DF past 9, $FFFC6A, the camera for the
- * entrances from the sides (4, 5), and every enemy object taken (the
+ * entrances from the sides (4, 5) and for the wait (8, asleep with
+ * +$DE bit 4, so its D3), and every enemy object taken (the
  * entrance finds no twin and removes self). Dropped mutants: copying 31
  * of the 32 setting bytes is equivalent (+$FF is overwritten next); the
  * D3.B the entrance hands on (|dY|) reaches only the attack test
@@ -20,6 +23,7 @@
  * @sweep FFFC6A -2 2 --step 2 --max 16
  * @sweep FFFC22 -300 300 --step 100 --set8 CE 00 --set8 CF 05 --max 8
  * @sweep FFFC22 -300 300 --step 100 --set8 CE 00 --set8 CF 06 --max 8
+ * @sweep FFFC22 -300 300 --step 100 --set8 CE 00 --set8 CF 08 --max 8
  * @sweep FFFC22 0 0 --set8 CE 00 --set8 CF 02 --or8 FFF101 02 --or8 FFF201 02 --or8 FFF301 02 --or8 FFF401 02 --or8 FFF501 02 --or8 FFF601 02 --max 8
  * @mutant s/if (row > 9u) row = 9u;/if (row > 8u) row = 8u;/
  * @mutant s/sor2_data(SETTINGS + (uint32_t)row \* 32u, 32u)/sor2_data(SETTINGS + (uint32_t)row * 32u + 1u, 32u)/
@@ -46,13 +50,16 @@
  * @mutant s/sor2_w16(self + OBJ_ANIM_C8, sor2_r16(self + OBJ_ANIM));//
  * @mutant s/0xFFA00000u);/0xFFB00000u);/
  * @mutant s/0xFFFEu) | left)/0xFFFEu))/
+ * @mutant s/return sor2_twin_rise(self, d3);/(void)sor2_twin_rise(self, d3); return d3;/
+ * @mutant s/return sor2_enemy_wait_wake_d3(self, d3);/(void)sor2_enemy_wait_wake_d3(self, d3); return d3;/
+ * @mutant s/return sor2_kind20_lurk(self, d3);/(void)sor2_kind20_lurk(self, d3); return d3;/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_kind14_setup_state(in->a[2]);
-    return true;
+    const uint8_t d3 = sor2_kind14_setup_state(in->a[2], (uint8_t)in->d[3]);
+    /* Bit 4 of +$DE clear: the area move replaces D3.B (work RAM is compared). */
+    return (sor2_r8(in->a[2] + 0xDEu) & 0x10u) == 0u || d3 == (uint8_t)ref->end.d[3];
 }
 
 SOR2_PARITY_ENTRY(0x01C2EAu, call, "sor2_kind14_setup_state", 2u)

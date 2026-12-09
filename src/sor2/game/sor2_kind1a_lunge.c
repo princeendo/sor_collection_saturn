@@ -26,15 +26,17 @@ enum {
  * Off screen to the left, or near, it starts: it faces the target (bit 0
  * of $00F234's D1, which is $0F, so facing left, when no player is in
  * play), bit 0 of +$DE and bit 7 of +$0A cleared, state $1E, animation
- * $1C, +$2A and +$2E cleared. The pass reads no register it leaves.
+ * $1C, +$2A and +$2E cleared. It returns the D3.B it leaves, what the
+ * last $00F234 leaves (sor2_target_d3); with +$DE bit 4 set the enemy
+ * pass hands it to the next handler.
  */
-void sor2_kind1a_lunge_check(uint32_t self) {
+uint8_t sor2_kind1a_lunge_check(uint32_t self) {
     const uint16_t screen_x = (uint16_t)(sor2_r16(CAMERA_X) + sor2_r16(self + OBJ_X));
     if ((screen_x & 0x8000u) == 0u) {
         const sor2_target_t t = sor2_pick_target(self);
         if (!t.found || t.dx > NEAR_X) {
             sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(sor2_r8(self + OBJ_FLAGS_DE) | 0x10u));
-            return;
+            return sor2_target_d3(t);
         }
     }
     const sor2_target_t t = sor2_pick_target(self);
@@ -45,4 +47,5 @@ void sor2_kind1a_lunge_check(uint32_t self) {
     sor2_w16(self + OBJ_ANIM, (uint16_t)(face | 0x1Cu));
     sor2_w32(self + OBJ_SPEED_2A, 0u);
     sor2_w32(self + OBJ_SPEED_2E, 0u);
+    return sor2_target_d3(t);
 }

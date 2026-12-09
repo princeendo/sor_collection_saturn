@@ -44,9 +44,9 @@ static void drop_in(uint32_t self, uint16_t state) {
  * Kind $1A starts its lunge: it faces the player it goes for ($00F234;
  * bit 0 of D1, which is $0F when no player is in play), bit 0 of +$DE
  * and bit 7 of +$0A cleared, state $1E, animation $1C, +$2A and +$2E
- * cleared.
+ * cleared. It returns the D3.B $00F234 leaves (sor2_target_d3).
  */
-static void lunge_start(uint32_t self) {
+static uint8_t lunge_start(uint32_t self) {
     const sor2_target_t t = sor2_pick_target(self);
     const uint16_t face = t.found ? (uint16_t)(t.dirs & 1u) : 1u;
     clear_de0(self);
@@ -55,6 +55,7 @@ static void lunge_start(uint32_t self) {
     sor2_w16(self + OBJ_ANIM, (uint16_t)(face | 0x1Cu));
     sor2_w32(self + OBJ_SPEED_2A, 0u);
     sor2_w32(self + OBJ_SPEED_2E, 0u);
+    return sor2_target_d3(t);
 }
 
 /*
@@ -67,10 +68,11 @@ static void lunge_start(uint32_t self) {
  * Y +$06, +$0A bit 7 set), state $24 (animation 8) and the lunge check
  * ($018BCE); 3, high up likewise, state $26 (animation 8) and the lunge's
  * start (the code at $018BF4); else bit 0 of +$DE cleared, state 2
- * (animation 0) and its walk ($018752). The pass reads no register it
- * leaves.
+ * (animation 0) and its walk ($018752). It returns the D3.B the state it
+ * runs leaves (`d3` for the walk, which leaves +$DE bit 4 clear, so the
+ * area move replaces it).
  */
-void sor2_kind1a_setup_state(uint32_t self) {
+uint8_t sor2_kind1a_setup_state(uint32_t self, uint8_t d3) {
     uint8_t level = sor2_r8(self + OBJ_LEVEL);
     if (level > 10u) level = 10u;
     const uint8_t *p = sor2_data(PARAMS + (uint32_t)level * 32u, 32u);
@@ -81,20 +83,17 @@ void sor2_kind1a_setup_state(uint32_t self) {
     case 1u:
         clear_de0(self);
         set_state(self, 0x0022u, 0x0008u);
-        sor2_enemy_wait_wake(self);
-        break;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 2u:
         drop_in(self, 0x0024u);
-        sor2_kind1a_lunge_check(self);
-        break;
+        return sor2_kind1a_lunge_check(self);
     case 3u:
         drop_in(self, 0x0026u);
-        lunge_start(self);
-        break;
+        return lunge_start(self);
     default:
         clear_de0(self);
         set_state(self, 0x0002u, 0x0000u);
         sor2_kind1a_walk_state(self);
-        break;
+        return d3;
     }
 }

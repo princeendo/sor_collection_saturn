@@ -1064,7 +1064,7 @@ void sor2_ending_load_font(void);
 uint16_t sor2_ending_font_tile(uint16_t c);
 /* M2.2c worker C1 */
 /* $018BCE: kind $1A's state $1C: wait on screen until a player is near, then lunge. */
-void sor2_kind1a_lunge_check(uint32_t self);
+uint8_t sor2_kind1a_lunge_check(uint32_t self);
 /* $01A314: kind $20 stepping its height to its goal +$AA. */
 void sor2_kind20_step_to_goal(uint32_t self);
 /* $0183A4, $018116, $01812E: kind $22's wait, recovery and slide (d3: the pass's D3.B, for $004FB2). */
@@ -1118,7 +1118,7 @@ void sor2_kind34_slide(uint32_t self);
 /* $017F6A: enemy kind $22: a leap's speeds toward a random point on screen. */
 void sor2_kind34_leap_aim(uint32_t self);
 /* $01D4C2: enemy kind $14, state $22: lurking until a player comes near. */
-void sor2_kind20_lurk(uint32_t self);
+uint8_t sor2_kind20_lurk(uint32_t self, uint8_t d3);
 
 sor2_slot_t sor2_take_any_enemy_slot(void);
 void sor2_twin_copy(uint32_t dst, uint32_t src);
@@ -1144,7 +1144,7 @@ void sor2_enemy_take_pipe(uint32_t self);
 void sor2_enemy_pick_up_item(uint32_t self, uint32_t item);
 void sor2_twin_wait_hit(uint32_t self);
 void sor2_twin_wait_last(uint32_t self);
-void sor2_twin_rise(uint32_t self);
+uint8_t sor2_twin_rise(uint32_t self, uint8_t d3);
 void sor2_kind22_hold_item(uint32_t obj, uint32_t self);
 void sor2_kind22_leap(uint32_t self);
 void sor2_kind22_fall(uint32_t self, uint8_t d3);
@@ -1267,7 +1267,7 @@ void sor2_kind44_bounce(uint32_t self);
 /* $020442: enemy kind $32: its run, slowing to a stop or an attack at a player in reach. */
 void sor2_kind50_run_state(uint32_t self);
 /* $01C092: kinds $16, $34, $36 state $3A, waiting to wake. */
-void sor2_kind16_lurk_state(uint32_t self);
+uint8_t sor2_kind16_lurk_state(uint32_t self, uint8_t d3);
 /* $0183C6: kind $22 state $38, a count down to state $3A. */
 void sor2_kind22_count_to_3a(uint32_t self);
 /* $017BAC: kind $22 state $16, waiting to wake. */
@@ -1391,7 +1391,7 @@ void sor2_kind48_throw_low(uint32_t self);
 /* $01CF2E: enemy kind $14, state $40: a twin striding (d3: the dispatcher's D3.B, for $004FB2). */
 void sor2_twin_stride(uint32_t self, uint8_t d3);
 /* $01851E: enemy kind $1A, state $16: its level's parameters and how it starts. */
-void sor2_kind1a_setup_state(uint32_t self);
+uint8_t sor2_kind1a_setup_state(uint32_t self, uint8_t d3);
 /* $0124A2, $01342A: kinds $24 and $26, state $18: an attack that chains (d3: for $004FB2); $013954: kind $26, state $32: turning back. */
 void sor2_kind36_attack_chain(uint32_t self, uint8_t d3);
 void sor2_kind38_attack_chain(uint32_t self, uint8_t d3);
@@ -1415,7 +1415,7 @@ void sor2_kind20_start_state(uint32_t self);
 /* $01CB80: enemy kind $14, state $18: the pair walks in. */
 void sor2_kind14_walk_in(uint32_t self);
 /* $01C2EA: enemy kind $14, state $14: its settings, then how it comes in. */
-void sor2_kind14_setup_state(uint32_t self);
+uint8_t sor2_kind14_setup_state(uint32_t self, uint8_t d3);
 /* $01CA04 (inside $01C2EA): enemy kind $14, state $42: the pair's entrance. */
 void sor2_kind14_pair_entrance(uint32_t self);
 /* $01BE08: enemy kinds $16, $34, $36, state $34: a hop that throws up to three items. */
@@ -1459,7 +1459,7 @@ void sor2_kind36_start_state(uint32_t self);
 /* $01AD20: kinds $16, $34 and $36, state 2: fighting (three forms). */
 void sor2_kind16_fight_state(uint32_t self);
 /* $01AA0E: kinds $16, $34 and $36, state $14: set up from the level and the starting move. */
-void sor2_kind16_setup_state(uint32_t self);
+uint8_t sor2_kind16_setup_state(uint32_t self, uint8_t d3);
 
 
 /* $0037FC: the background scroll's shared tail, drawing the column or row

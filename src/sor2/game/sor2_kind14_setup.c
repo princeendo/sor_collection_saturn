@@ -158,9 +158,11 @@ static void pair_in(uint32_t self, uint8_t entry) {
  * bit 7 cleared, state $22, animation $22, $01D4C2); $0A to $0C wait for
  * the last (+$49 bit 7 cleared, states $24 to $28, animations $1A, $1C,
  * $1E, $01D49A); 0 and the rest walk (+$DE bit 0 cleared, state 2,
- * $01C5CA). The dispatcher reads no register it leaves.
+ * $01C5CA). It returns the D3.B $01D276, $00E63E or $01D4C2 leaves,
+ * else `d3`: the other states leave +$DE bit 4 clear, so the area move
+ * replaces it.
  */
-void sor2_kind14_setup_state(uint32_t self) {
+uint8_t sor2_kind14_setup_state(uint32_t self, uint8_t d3) {
     uint8_t row = sor2_r8(self + OBJ_LEVEL_DF);
     if (row > 9u) row = 9u;
     const uint8_t *settings = sor2_data(SETTINGS + (uint32_t)row * 32u, 32u);
@@ -176,8 +178,7 @@ void sor2_kind14_setup_state(uint32_t self) {
         sor2_w32(self + OBJ_POS_Y, sor2_r32(self + OBJ_POS_Y) + 0x00100000u);
         sor2_w32(self + OBJ_Y, sor2_r32(self + OBJ_Y) - 0x00500000u);
         enter(self, 0x002Eu, 0x0000u);
-        sor2_twin_rise(self);
-        return;
+        return sor2_twin_rise(self, d3);
     }
     const uint8_t cf = sor2_r8(self + OBJ_SETUP + 1u);
     sor2_w8(self + OBJ_SETUP + 1u, (uint8_t)(cf & 0x7Fu));
@@ -185,38 +186,36 @@ void sor2_kind14_setup_state(uint32_t self) {
     const uint8_t how = (uint8_t)(sor2_r16(self + OBJ_SETUP) & 0x00FFu);
     sor2_w16(self + OBJ_SETUP, 0u);
     switch (how) {
-    case 1u: pair_in(self, 0u); return;
-    case 2u: pair_in(self, 1u); return;
-    case 3u: pair_in(self, 2u); return;
+    case 1u: pair_in(self, 0u); return d3;
+    case 2u: pair_in(self, 1u); return d3;
+    case 3u: pair_in(self, 2u); return d3;
     case 4u:
         sor2_enemy_take_pipe(self);
         pair_in(self, 3u);
-        return;
-    case 5u: pair_in(self, 4u); return;
-    case 6u: pair_in(self, 5u); return;
+        return d3;
+    case 5u: pair_in(self, 4u); return d3;
+    case 6u: pair_in(self, 5u); return d3;
     case 8u:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         enter(self, 0x0020u, 0x0020u);
-        sor2_enemy_wait_wake(self);
-        return;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 9u:
         sor2_w32(self + OBJ_SPEED_5E, 0xFFE80000u);
         sor2_w32(self + OBJ_POS_Y, sor2_r32(self + OBJ_POS_Y) + 0xFFE80000u);
         clr8(self + OBJ_HIT, 0x80u);
         enter(self, 0x0022u, 0x0022u);
-        sor2_kind20_lurk(self);
-        return;
+        return sor2_kind20_lurk(self, d3);
     case 0x0Au:
     case 0x0Bu:
     case 0x0Cu:
         clr8(self + OBJ_HIT, 0x80u);
         enter(self, (uint16_t)(0x0024u + (how - 0x0Au) * 2u), (uint16_t)(0x001Au + (how - 0x0Au) * 2u));
         sor2_twin_wait_last(self);
-        return;
+        return d3;
     default:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         enter(self, 0x0002u, 0x0000u);
         sor2_kind14_walk_state(self);
-        return;
+        return d3;
     }
 }
