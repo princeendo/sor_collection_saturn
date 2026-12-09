@@ -63,6 +63,18 @@ static void set_anim(uint32_t obj, uint16_t bits) { sor2_w16(obj + OBJ_ANIM, (ui
 static bool last_frame(uint32_t self) { return (sor2_r8(self + OBJ_FLAGS_1E) & 0x01u) != 0u; }
 static uint16_t kind(uint32_t obj) { return sor2_r16(obj + OBJ_KIND); }
 
+/* A word (byte) of the holder at +$8A. +$8A can be 0 when the throw comes (2p-ab-brawl
+ * tick 98,421); the 68000 then reads the cartridge's vector table ($00000C:
+ * kind 0), which the work RAM accessors do not reach. */
+static uint16_t holder16(uint32_t self, uint32_t offset) {
+    const uint32_t at = (sor2_r32(self + OBJ_HELD_BY) + offset) & 0xFFFFFFu;
+    return at < 0xFF0000u ? sor2_be16(sor2_data(at, 2u)) : sor2_r16(at);
+}
+static uint8_t holder8(uint32_t self, uint32_t offset) {
+    const uint32_t at = (sor2_r32(self + OBJ_HELD_BY) + offset) & 0xFFFFFFu;
+    return at < 0xFF0000u ? *sor2_data(at, 1u) : sor2_r8(at);
+}
+
 /* A word of a table by a byte offset (the original's d(PC,Dn.W)). */
 static uint16_t table16(uint32_t table, uint16_t offset) {
     return sor2_be16(sor2_data(table + (uint32_t)(int32_t)(int16_t)offset, 2u));
@@ -86,12 +98,11 @@ static bool count_down(uint32_t self) {
  * count ends or the holder lets go (bit 5 of its +$49); else the hit
  * reaction ($00541A, whose result changes nothing here). */
 static void held(uint32_t self, uint16_t buttons) {
-    const uint32_t holder = sor2_r32(self + OBJ_HELD_BY);
-    if (sor2_r16(holder + OBJ_KIND) != KIND_20 && (buttons & 0x7Fu) != 0u && count_down(self)) {
+    if (holder16(self, OBJ_KIND) != KIND_20 && (buttons & 0x7Fu) != 0u && count_down(self)) {
         sor2_leap_done(self);
         return;
     }
-    if ((sor2_r8(holder + OBJ_FLAGS_49) & 0x20u) == 0u) {
+    if ((holder8(self, OBJ_FLAGS_49) & 0x20u) == 0u) {
         sor2_leap_done(self);
         return;
     }
@@ -104,7 +115,7 @@ static uint16_t start_thrown(uint32_t self, uint16_t state) {
     sor2_w16(self + OBJ_STATE, state);
     sor2_w8(self + OBJ_FREEZE, 0u);
     sor2_knock_off_linked(self);
-    return kind(sor2_r32(self + OBJ_HELD_BY));
+    return holder16(self, OBJ_KIND);
 }
 
 /*
@@ -123,7 +134,7 @@ void sor2_held_facing_state(uint32_t self, uint16_t buttons) {
         return;
     }
     const uint16_t k = start_thrown(self, 0x10u);
-    const uint16_t holder_anim = sor2_r16(sor2_r32(self + OBJ_HELD_BY) + OBJ_ANIM);
+    const uint16_t holder_anim = holder16(self, OBJ_ANIM);
     uint16_t anim;
     if (k == 4u && holder_anim >= 0x4Eu) {
         anim = 0x2Au;

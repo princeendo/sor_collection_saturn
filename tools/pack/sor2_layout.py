@@ -20,8 +20,9 @@ cartridge alone.
   Object packs per stage section (``$FC44``).
 - ``CORE``: every byte not attributed to code, graphics, sound or fill, or
   read as data on the routes, plus the sound sequence data, graphics DMA'd
-  from outside the art tables and LZ streams, and data reads of graphics
-  bytes (the census's conservative upper bound without its estimate term).
+  from outside the art tables and LZ streams, data reads of graphics
+  bytes (the census's conservative upper bound without its estimate term)
+  and data reads of code bytes (M2.2c-host).
 
     ./invenv.sh python -m tools.pack.sor2_layout ROM CENSUS_DIR [OUT.json] [--m22a M22A_DIR]
 
@@ -106,7 +107,9 @@ def layout(rom: bytes, runs: Sequence[census.Run]) -> dict[str, Any]:
         for s in detail["stages"]
     ]
     sets = detail["core_sets"]
-    core_set = sets["high"] | sets["sound_sequence"] | sets["dma_other"] | sets["read_graphics"]
+    core_set = (
+        sets["high"] | sets["sound_sequence"] | sets["dma_other"] | sets["read_graphics"] | sets["read_code"]
+    )
     core = merge(core_set.ranges())
     return {
         "rom_sha256": hashlib.sha256(rom).hexdigest(),

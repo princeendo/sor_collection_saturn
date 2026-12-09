@@ -610,6 +610,9 @@ def census(
     )
     dma_other = dma - art_set - lz_read - ByteSet.from_ranges(n, lz_inputs)
     read_graphics = (read - fetch - dac - snd_read) & graphics
+    # Code bytes a run also reads as data (M2.2c-host: $00C86C reads the word at
+    # $00C89A + a holder's kind, which can land in $01288A's instructions).
+    read_code = (read & fetch) - dac - snd_read
     estimated_art = sum(k for k, how in lengths.values() if how == "estimate")
     core_conservative = (
         core_high_set | snd_data | dma_other | read_graphics
@@ -640,6 +643,7 @@ def census(
                 "sound_sequence": snd_data,
                 "dma_other": dma_other,
                 "read_graphics": read_graphics,
+                "read_code": read_code,
             },
             route_data=data,
             route_sound=snd_read - fetch,
@@ -723,6 +727,7 @@ def census(
             "upper_bytes": core_high,
             "dma_other_bytes": dma_other.count(),
             "read_as_graphics_bytes": read_graphics.count(),
+            "read_as_code_bytes": read_code.count(),
             "estimated_art_bytes": estimated_art,
             "upper_conservative_bytes": core_conservative,
             "top_readers": [

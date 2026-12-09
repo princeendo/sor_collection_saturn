@@ -18,10 +18,12 @@
  * @sweep FFF10C 30 34 --step 2 --set8 48 00 --set8 3A 00 --set8 3B 01 --set8 8A FF --set8 8B FF --set8 8C F1 --set8 8D 00 --set8 FFF10C 00 --set8 FFF10D 00 --or8 FFF149 20 --setreg D7 0010
  * @sweep FFF148 0 32 --step 32 --set8 48 00 --set8 3A 00 --set8 3B 05 --set8 8A FF --set8 8B FF --set8 8C F1 --set8 8D 00 --set8 FFF149 00 --setreg D7 0000
  * @sweep 80 0 0 --set8 48 00 --or8 49 04 --set8 3A 00 --set8 3B 05 --set8 8A FF --set8 8B FF --set8 8C F1 --set8 8D 00 --set8 8E 00 --set8 8F 10 --or8 FFF149 20 --setreg D7 0000
+ * @sweep 8C 0 0 --or8 48 80 --set8 4A 03 --set8 8A 00 --set8 8B 00 --set8 8C 00 --set8 8D 00 --set8 FF000C 00 --set8 FF000D 04 --set8 FF000E 00 --set8 FF000F 50
+ * @sweep 3A 0 2 --set8 48 00 --set8 3A 00 --set8 3B 00 --set8 8A 00 --set8 8B 00 --set8 8C 00 --set8 8D 00 --set8 FF000C 00 --set8 FF000D 20 --set8 FF0049 20 --setreg D7 0001
  * @mutant s/KIND_20 = 0x20u/KIND_20 = 0x22u/
  * @mutant s/(buttons \& 0x7Fu) != 0u/(buttons \& 0x3Fu) != 0u/
  * @mutant s/return n == 0u;/return n == 1u;/
- * @mutant s/holder + OBJ_FLAGS_49) \& 0x20u/holder + OBJ_FLAGS_49) \& 0x10u/
+ * @mutant s/holder8(self, OBJ_FLAGS_49) \& 0x20u/holder8(self, OBJ_FLAGS_49) \& 0x10u/
  * @mutant s/(void)sor2_hit_reaction(self);//
  * @mutant s/OBJ_FLAGS_48) \& 0x80u) == 0u) {/OBJ_FLAGS_48) \& 0x40u) == 0u) {/
  * @mutant s/start_thrown(self, 0x12u)/start_thrown(self, 0x13u)/
@@ -29,6 +31,8 @@
  * @mutant s/table16(BEHIND_ANIMS, start_thrown/table16(HELD_ANIMS, start_thrown/
  * @mutant s/BEHIND_ANIMS = 0x00C89Au/BEHIND_ANIMS = 0x00C89Cu/
  * @mutant s/(uint16_t)(facing(obj) | bits)/(uint16_t)(bits)/
+ * @mutant s/return at < 0xFF0000u ? sor2_be16(sor2_data(at, 2u)) : sor2_r16(at);/return sor2_r16(at);/
+ * @mutant s/return at < 0xFF0000u ? \*sor2_data(at, 1u) : sor2_r8(at);/return sor2_r8(at);/
  */
 #include "sor2_parity_entry.h"
 
