@@ -154,15 +154,17 @@ void sor2_kind8_take_item(uint32_t self) {
  * the screen's width ($01A94C), it takes an item ($014104), sets bit 4 of
  * +$1E and bit 7 of +$49, clears bit 0 of +$DE, leaps back (Z speed $FFFC0000,
  * X speed $FFFE0000) with animation $40 in state $20, and launches an item of
- * kind $4E ($014136). Otherwise it stays still this frame ($0140B8). The
- * dispatcher reads no register it leaves.
+ * kind $4E ($014136). Otherwise it stays still this frame ($0140B8).
+ * It returns the D3.B it leaves, $00F234's on every path (sor2_target_d3);
+ * the callees after it keep D3.
  */
-void sor2_kind8_throw_state(uint32_t self) {
+uint8_t sor2_kind8_throw_state_d3(uint32_t self) {
     sor2_w8(self + OBJ_FLAGS_49, (uint8_t)(sor2_r8(self + OBJ_FLAGS_49) & 0x7Fu));
     const sor2_target_t t = sor2_pick_target(self);
+    const uint8_t d3 = sor2_target_d3(t);
     if (!t.found || t.dx > THROW_RANGE_X || sor2_off_screen_x(self)) {
         no_throw(self);
-        return;
+        return d3;
     }
     sor2_kind8_take_item(self);
     sor2_w8(self + OBJ_VISIBLE, (uint8_t)(sor2_r8(self + OBJ_VISIBLE) | 0x10u));
@@ -173,6 +175,7 @@ void sor2_kind8_throw_state(uint32_t self) {
     set_anim(self, 0x40u);
     sor2_w16(self + OBJ_STATE, 0x20u);
     sor2_launch_item_4e();
+    return d3;
 }
 
 /*
@@ -279,10 +282,12 @@ static void clr8(uint32_t addr, uint8_t bits) { sor2_w8(addr, (uint8_t)(sor2_r8(
  * $01429E) and stands. 5 (state $24, then $0142E8), 6 (state $28, then
  * $01438E), 7 (state $2A, then $0143B4) and 8 (state $2C, then $0143DC)
  * wait to come in; 0, 4 and any other stand (state 2, animation 0). 0,
- * 1, 3, 4 and 8 clear bit 0 of +$DE. The dispatcher reads no register it
- * leaves.
+ * 1, 3, 4 and 8 clear bit 0 of +$DE. It returns the D3.B it leaves:
+ * the state it jumps to leaves it (1, 2, 5, 6, 8; the target's from
+ * $00F234 or `d3`); 3 ($0141E2, whose $00F618 and $004FB2 write D3 but
+ * never set +$DE bit 4) and the rest return `d3`.
  */
-void sor2_kind8_start_state(uint32_t self, uint8_t d3) {
+uint8_t sor2_kind8_start_state_d3(uint32_t self, uint8_t d3) {
     uint8_t level = sor2_r8(self + OBJ_LEVEL);
     if (level > START_LAST_ODDS) level = START_LAST_ODDS;
     const uint8_t *odds = sor2_data(START_ODDS + (uint32_t)level * 32u, 32u);
@@ -294,19 +299,17 @@ void sor2_kind8_start_state(uint32_t self, uint8_t d3) {
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x16u);
         set_anim(self, 0x44u);
-        sor2_enemy_wait_wake(self);
-        return;
+        return sor2_enemy_wait_wake_d3(self, d3);
     case 2u:
         sor2_w16(self + OBJ_STATE, 0x1Cu);
         set_anim(self, 0x42u);
-        sor2_kind8_throw_state(self);
-        return;
+        return sor2_kind8_throw_state_d3(self);
     case 3u:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_WAIT, 0u);
         sor2_w16(self + OBJ_STATE, 0x22u);
         sor2_kind8_wield_state(self, d3);
-        return;
+        return d3;
     case 4u: {
         const sor2_slot_t slot = sor2_take_item_slot();
         if (slot.found) {
@@ -328,8 +331,7 @@ void sor2_kind8_start_state(uint32_t self, uint8_t d3) {
         sor2_w16(self + OBJ_CROUCH, 0x3Cu);
         sor2_w16(self + OBJ_STATE, 0x24u);
         set_anim(self, 0x16u);
-        sor2_kind8_wait_state(self);
-        return;
+        return sor2_kind8_wait_state_d3(self, d3);
     case 6u:
     case 7u:
         sor2_w32(self + OBJ_OFFSET_Y, 0xFF000000u);
@@ -337,24 +339,21 @@ void sor2_kind8_start_state(uint32_t self, uint8_t d3) {
         sor2_w8(self + OBJ_TAG, (uint8_t)(sor2_r8(self + OBJ_TAG) | 0x80u));
         sor2_w16(self + OBJ_STATE, how == 6u ? 0x28u : 0x2Au);
         set_anim(self, 0x44u);
-        if (how == 6u) {
-            sor2_kind8_drop_wait_state(self);
-        } else {
-            sor2_kind8_drop_state(self);
-        }
-        return;
+        if (how == 6u) return sor2_kind8_drop_wait_state_d3(self, d3);
+        sor2_kind8_drop_state(self);
+        return d3;
     case 8u:
         clr8(self + OBJ_FLAGS_DE, 0x01u);
         sor2_w16(self + OBJ_STATE, 0x2Cu);
         set_anim(self, 0x00u);
-        sor2_kind8_lurk_state(self);
-        return;
+        return sor2_kind8_lurk_state_d3(self, d3);
     default:
         break;
     }
     clr8(self + OBJ_FLAGS_DE, 0x01u);
     sor2_w16(self + OBJ_STATE, 2u);
     set_anim(self, 0x00u);
+    return d3;
 }
 
 /* The screen X of `self` (+$20 plus the camera word $FFFC22), signed. */
@@ -372,15 +371,17 @@ static void hold_still(uint32_t self) { sor2_w8(self + OBJ_FLAGS_DE, (uint8_t)(s
  * of screen X $40 or a target ($00F234) is within $60 across, and then
  * clears +$CE; then +$D0 counts down, and at zero +$D0 becomes $14 and it
  * goes to state $26 with animation $1A. It never moves by its speeds (bit
- * 4 of +$DE). The dispatcher reads no register it leaves.
+ * 4 of +$DE). It returns the D3.B it leaves: $00F234's when it looked
+ * (sor2_target_d3), else `d3`.
  */
-void sor2_kind8_wait_state(uint32_t self) {
+uint8_t sor2_kind8_wait_state_d3(uint32_t self, uint8_t d3) {
     if (sor2_r16(self + OBJ_MOVE) != 0u) {
         if (screen_x(self) >= WAKE_SCREEN_X) {
             const sor2_target_t t = sor2_pick_target(self);
+            d3 = sor2_target_d3(t);
             if (!t.found || t.dx > WAKE_RANGE_X) {
                 hold_still(self);
-                return;
+                return d3;
             }
         }
         sor2_w16(self + OBJ_MOVE, 0u);
@@ -393,6 +394,7 @@ void sor2_kind8_wait_state(uint32_t self) {
         set_anim(self, 0x1Au);
     }
     hold_still(self);
+    return d3;
 }
 
 /*
@@ -418,17 +420,20 @@ void sor2_kind8_drop_state(uint32_t self) {
  * State $28 of kinds 8 and $0A (table $013A5A; $013AB2 with +$CE 6 sets
  * it): it drops in ($0143B4) once left of screen X 0 or a target
  * ($00F234) is within $40 across; until then it never moves by its speeds
- * (bit 4 of +$DE). The dispatcher reads no register it leaves.
+ * (bit 4 of +$DE). It returns the D3.B it leaves: $00F234's when it
+ * looked (sor2_target_d3), else `d3`.
  */
-void sor2_kind8_drop_wait_state(uint32_t self) {
+uint8_t sor2_kind8_drop_wait_state_d3(uint32_t self, uint8_t d3) {
     if (screen_x(self) >= 0) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > DROP_RANGE_X) {
             hold_still(self);
-            return;
+            return d3;
         }
     }
     sor2_kind8_drop_state(self);
+    return d3;
 }
 
 /*
@@ -439,20 +444,23 @@ void sor2_kind8_drop_wait_state(uint32_t self) {
  * ends the frame) it lurks, facing left (bit 0 of +$0F) and never moving
  * by its speeds (bit 4 of +$DE), until left of screen X $40 or a target
  * ($00F234) is within $40 across; then +$CE is cleared, +$D0 becomes $14
- * and it goes to state 2. The dispatcher reads no register it leaves.
+ * and it goes to state 2. It returns the D3.B it leaves: $00F234's when
+ * it looked (sor2_target_d3), else `d3` (the reactions keep D3).
  */
-void sor2_kind8_lurk_state(uint32_t self) {
-    if (sor2_hit_reaction(self)) return;
-    if (sor2_hold_reaction(self)) return;
+uint8_t sor2_kind8_lurk_state_d3(uint32_t self, uint8_t d3) {
+    if (sor2_hit_reaction(self)) return d3;
+    if (sor2_hold_reaction(self)) return d3;
     if (screen_x(self) >= WAKE_SCREEN_X) {
         const sor2_target_t t = sor2_pick_target(self);
+        d3 = sor2_target_d3(t);
         if (!t.found || t.dx > DROP_RANGE_X) {
             hold_still(self);
             sor2_w8(self + OBJ_ANIM + 1u, (uint8_t)(sor2_r8(self + OBJ_ANIM + 1u) | 0x01u));
-            return;
+            return d3;
         }
     }
     sor2_w16(self + OBJ_MOVE, 0u);
     sor2_w16(self + OBJ_CROUCH, 0x14u);
     sor2_w16(self + OBJ_STATE, 2u);
+    return d3;
 }
