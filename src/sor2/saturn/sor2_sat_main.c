@@ -561,7 +561,8 @@ static void probe_init(void) {
     memset(p, 0, sizeof(*p));
     p->magic[0] = 0x53325052u; /* "S2PR" */
     p->magic[1] = 0x4F424531u; /* "OBE1" */
-    p->version = 6u;
+    p->version = 7u;
+    p->v1_slack_min = 0x7FFFFFFF;
     p->stop_tick = SOR2_STOP_TICK;
     p->wram_addr = (uint32_t)g_wram;
     p->ring_addr = (uint32_t)s_ring;
@@ -631,6 +632,11 @@ static void v1_ends_note(uint32_t frame) {
                             (int32_t)(line >= VBLANK_LINE ? line - VBLANK_LINE : line + FRAME_LINES - VBLANK_LINE);
         const uint32_t delta = m.vblank - s_v1_pending[i].vblank;
         s_ring[(f - 1u) % SOR2_FRAME_RING].v1_end = (uint16_t)(line | (delta < 7u ? delta : 7u) << 12);
+        if (-rel < g_sor2_probe.v1_slack_min) {
+            g_sor2_probe.v1_slack_min = -rel;
+            g_sor2_probe.v1_slack_min_frame = f;
+        }
+        if (rel > 0) g_sor2_probe.v1_overruns++;
         if (f <= SOR2_LOAD_FRAMES) {
             const int32_t half = rel / 2;
             s_v1[f - 1u] = (int8_t)(half < -127 ? -127 : half > 127 ? 127 : half);
@@ -694,6 +700,11 @@ int main(void) {
     sor2_sat_io_set_clock(frt);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
     sor2_rnd_init(); /* the renderer takes VDP1 and VDP2 from the text console */
+#ifdef SOR2_SPRITE_MODE
+    sor2_rnd_set_original(SOR2_SPRITE_MODE == 1); /* a picture check's build: the launcher has no option yet */
+#else
+    sor2_rnd_set_original(h->sprite_mode == 1u);
+#endif
     sor2_vdp_port_init(sor2_rnd_sink());
     sor2_vdp_port_set_runs(true); /* consecutive VRAM words as one renderer event; flushed before each build */
     sor_fiber_init(&s_fiber, g_fiber_stack, sizeof(g_fiber_stack), game_logic, NULL);
@@ -819,6 +830,14 @@ int main(void) {
             s_t.busy_max_frame = frame;
         }
         if (frame <= SOR2_LOAD_FRAMES) s_load[frame - 1u] = (uint8_t)(share < 255u ? share : 255u);
+        {
+            const uint32_t st = sor2_r16(0xFFFFFC42u) >> 1;
+            const uint32_t k = st < SOR2_STAGE_SLOTS - 1u ? st : SOR2_STAGE_SLOTS - 1u;
+            if (s_t.busy > g_sor2_probe.stage_busy_max[k]) {
+                g_sor2_probe.stage_busy_max[k] = s_t.busy;
+                g_sor2_probe.stage_busy_frame[k] = frame;
+            }
+        }
 
         v1_commit_note(frame);
         const uint32_t dropped0 = sat_video_stats()->v1_dropped;
@@ -834,6 +853,7 @@ int main(void) {
             if (s_t.late < 16u) g_sor2_probe.late_first[s_t.late] = frame;
             if (s_t.late < SOR2_LATE_LIST) g_sor2_probe.late_list[s_t.late] = frame;
             s_t.late++;
+            if (sor2_rnd_stats()->display != 0u) g_sor2_probe.late_display_on++;
         }
         vblanks = now;
         if (frame >= SOR2_HEAVY_FROM &&

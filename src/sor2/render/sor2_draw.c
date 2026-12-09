@@ -4,6 +4,7 @@
 #include <string.h>
 
 sor2_tables_t sor2_tables;
+bool sor2_draw_original;
 _Static_assert(offsetof(sor2_tables_t, hscroll) % 4u == 0u, "hs_pair loads line pairs as 32-bit words");
 
 /*
@@ -35,6 +36,43 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
         idx = next;
     }
 
+    /* Display: Original (boot_handoff_t.sprite_mode 1): the Genesis's
+     * per-line limits as md_render applies them, walking the link order on
+     * each screen line: a sprite on a line that already has 20 is dropped
+     * there; otherwise it keeps its leftmost dots until the line's sprite
+     * dots reach 320. keep[s][r] is what sprite order[s] keeps of its row
+     * r; a sprite cut anywhere is drawn under VDP1 user clip rectangles,
+     * one a run of rows keeping the same dots. (A sprite at x 0 masks the
+     * rest of its lines on the Genesis; SoR2 never places one: EXP-0097.) */
+    static uint8_t keep[80][32];
+    bool cut[80];
+    if (sor2_draw_original) {
+        uint8_t line_n[HEIGHT];
+        uint16_t line_px[HEIGHT];
+        memset(line_n, 0, sizeof line_n);
+        memset(line_px, 0, sizeof line_px);
+        for (uint32_t s = 0; s < count; s++) {
+            const uint16_t *const e = &sat[(uint32_t)order[s] * 4u];
+            const int32_t sy0 = (int32_t)(e[0] & 0x03FFu) - 128;
+            const uint32_t rows = (((e[1] >> 8) & 0x03u) + 1u) * 8u;
+            const uint32_t wd = (((e[1] >> 10) & 0x03u) + 1u) * 8u;
+            cut[s] = false;
+            for (uint32_t r = 0; r < rows; r++) {
+                const int32_t y = sy0 + (int32_t)r;
+                if (y < 0 || y >= HEIGHT) continue;
+                uint32_t k = 0u;
+                if (line_n[y] < 20u) {
+                    line_n[y]++;
+                    const uint32_t room = line_px[y] < WIDTH ? WIDTH - line_px[y] : 0u;
+                    k = wd < room ? wd : room;
+                    line_px[y] = (uint16_t)(line_px[y] + k);
+                }
+                keep[s][r] = (uint8_t)k;
+                if (k < wd) cut[s] = true;
+            }
+        }
+    }
+
     const uint32_t t4 = w->tail[0];
     const uint32_t t5 = w->tail[1];
     const uint32_t t6 = w->tail[2];
@@ -62,51 +100,88 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
         /* Priority (bit 15), palette (14-13), V and H flip (12, 11). */
         const uint32_t *const head = w->head[((w2 >> 11) & 0x1Fu)];
         const uint32_t c0 = head[0];
-        const uint32_t c1 = head[1];
-
-        for (uint32_t col = 0u; col < h_cells; col++) {
-            const uint32_t src_col = hflip ? h_cells - 1u - col : col;
-            const int32_t cx = sx0 + (int32_t)(col * 8u);
-            if (cx <= -8 || cx >= WIDTH) {
-                continue;
-            }
-            const uint32_t col_tile = (base_tile + src_col * v_cells) & 0x07FFu;
-            const uint32_t xa = (uint32_t)(uint16_t)cx << 16;
-            if (col_tile + v_cells <= 2048u) {
-                if (n >= limit) {
-                    break;
-                }
-                sor2_cmd_word_t *const c = cmds[n++];
-                c[0] = c0;
-                c[1] = c1;
-                c[2] = (((srca_base + col_tile * 4u) & 0xFFFFu) << 16) | 0x100u | (v_cells * 8u);
-                c[3] = xa | (uint16_t)sy0;
-                c[4] = t4;
-                c[5] = t5;
-                c[6] = t6;
-                c[7] = t7;
-                continue;
-            }
-            for (uint32_t row = 0u; row < v_cells; row++) {
-                if (n >= limit) {
-                    break;
-                }
-                const int32_t cy = sy0 + (int32_t)(row * 8u);
-                if (cy <= -8 || cy >= HEIGHT) {
+        uint32_t c1 = head[1];
+        const bool clipped = sor2_draw_original && cut[s];
+        /* Rows [run0, run1) keeping kx dots: one clip rectangle, then the
+         * sprite's columns that reach into it (all rows when not cut). */
+        uint32_t run0 = 0u;
+        const uint32_t rows = v_cells * 8u;
+        while (run0 < rows) {
+            uint32_t run1 = rows;
+            uint32_t kx = h_cells * 8u;
+            if (clipped) {
+                c1 = head[1] | (0x0400u << 16); /* PMOD Clip: inside the user clip rectangle */
+                const int32_t y0 = sy0 + (int32_t)run0;
+                if (y0 < 0 || y0 >= HEIGHT || keep[s][run0] == 0u) {
+                    run0++;
                     continue;
                 }
-                const uint32_t src_row = vflip ? v_cells - 1u - row : row;
-                const uint32_t tile = (col_tile + src_row) & 0x07FFu;
-                sor2_cmd_word_t *const c = cmds[n++];
-                c[0] = c0;
-                c[1] = c1;
-                c[2] = (((srca_base + tile * 4u) & 0xFFFFu) << 16) | 0x108u;
-                c[3] = xa | (uint16_t)cy;
-                c[4] = t4;
-                c[5] = t5;
-                c[6] = t6;
-                c[7] = t7;
+                kx = keep[s][run0];
+                run1 = run0 + 1u;
+                while (run1 < rows && sy0 + (int32_t)run1 < HEIGHT && keep[s][run1] == kx) run1++;
+                if (n >= limit) break;
+                const int32_t x0 = sx0 < 0 ? 0 : sx0;
+                const int32_t x1 = sx0 + (int32_t)kx - 1;
+                if (x1 < 0) {
+                    run0 = run1;
+                    continue;
+                }
+                sor2_cmd_word_t *const u = cmds[n++];
+                u[0] = 0x0008u << 16; /* user clipping coordinate set */
+                u[1] = 0u;
+                u[2] = 0u;
+                u[3] = (uint32_t)(uint16_t)x0 << 16 | (uint16_t)y0;
+                u[4] = 0u;
+                u[5] = (uint32_t)(uint16_t)(x1 < WIDTH ? x1 : WIDTH - 1) << 16 | (uint16_t)(sy0 + (int32_t)run1 - 1);
+                u[6] = 0u;
+                u[7] = 0u;
             }
+
+            for (uint32_t col = 0u; col < h_cells; col++) {
+                const uint32_t src_col = hflip ? h_cells - 1u - col : col;
+                const int32_t cx = sx0 + (int32_t)(col * 8u);
+                if (cx <= -8 || cx >= WIDTH || col * 8u >= kx) {
+                    continue;
+                }
+                const uint32_t col_tile = (base_tile + src_col * v_cells) & 0x07FFu;
+                const uint32_t xa = (uint32_t)(uint16_t)cx << 16;
+                if (col_tile + v_cells <= 2048u) {
+                    if (n >= limit) {
+                        break;
+                    }
+                    sor2_cmd_word_t *const c = cmds[n++];
+                    c[0] = c0;
+                    c[1] = c1;
+                    c[2] = (((srca_base + col_tile * 4u) & 0xFFFFu) << 16) | 0x100u | (v_cells * 8u);
+                    c[3] = xa | (uint16_t)sy0;
+                    c[4] = t4;
+                    c[5] = t5;
+                    c[6] = t6;
+                    c[7] = t7;
+                    continue;
+                }
+                for (uint32_t row = 0u; row < v_cells; row++) {
+                    if (n >= limit) {
+                        break;
+                    }
+                    const int32_t cy = sy0 + (int32_t)(row * 8u);
+                    if (cy <= -8 || cy >= HEIGHT) {
+                        continue;
+                    }
+                    const uint32_t src_row = vflip ? v_cells - 1u - row : row;
+                    const uint32_t tile = (col_tile + src_row) & 0x07FFu;
+                    sor2_cmd_word_t *const c = cmds[n++];
+                    c[0] = c0;
+                    c[1] = c1;
+                    c[2] = (((srca_base + tile * 4u) & 0xFFFFu) << 16) | 0x108u;
+                    c[3] = xa | (uint16_t)cy;
+                    c[4] = t4;
+                    c[5] = t5;
+                    c[6] = t6;
+                    c[7] = t7;
+                }
+            }
+            run0 = run1;
         }
     }
     return (uint16_t)n;

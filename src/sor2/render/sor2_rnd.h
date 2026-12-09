@@ -76,6 +76,7 @@ typedef struct {
     uint32_t tile_ticks;    /* this frame: build_tiles in FRT ticks (VDP2 queue and VDP1 store copies) */
     uint32_t map_ticks;     /* this frame: build_maps in FRT ticks */
     uint32_t vram_events;   /* VRAM events from the decoder */
+    uint32_t display;       /* the last build's display bit (register 1 bit 6) */
 } sor2_rnd_stats_t;
 
 /* After sat_video_init: VDP2 layout, cycle patterns, priorities, windows,
@@ -98,5 +99,8 @@ void sor2_rnd_build(void);
 void sor2_rnd_commit(void);
 
 const sor2_rnd_stats_t *sor2_rnd_stats(void);
+
+/* Display: Original (true; boot_handoff_t.sprite_mode 1) or Smooth. */
+void sor2_rnd_set_original(bool on);
 
 #endif

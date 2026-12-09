@@ -21,6 +21,10 @@ typedef struct {
 
 extern sor2_tables_t sor2_tables;
 
+/* Display: Original, the Genesis's 20-sprite and 320-dot line limits
+ * (sor2_draw_sprites); false, Smooth: every sprite whole. */
+extern bool sor2_draw_original;
+
 /* A 32-bit word of a VDP1 command (may alias the command structure). */
 typedef uint32_t __attribute__((__may_alias__)) sor2_cmd_word_t;
 

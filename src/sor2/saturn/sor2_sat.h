@@ -192,6 +192,7 @@ typedef struct {
 #define SOR2_LATE_LIST 64u      /* late frames listed */
 #define SOR2_MUSIC_LIST 8u      /* music starts listed */
 #define SOR2_HEAVY_LIST 64u     /* heavy frames kept whole (version 6) */
+#define SOR2_STAGE_SLOTS 10u    /* version 7: stages 1-8, 8 the ending ($FFFC42 = $10), 9 any other */
 #define SOR2_HEAVY_TICKS 2630u  /* busy from 75% of a frame makes a frame heavy */
 #define SOR2_HEAVY_COMMIT 260u  /* so does a VBlank-in copy from half the VBlank */
 #ifndef SOR2_HEAVY_FROM
@@ -258,6 +259,15 @@ typedef struct {
     /* version 6 */
     uint32_t heavy;         /* heavy frames seen (late, lost, or busy from SOR2_HEAVY_TICKS) */
     uint32_t heavy_addr;    /* sor2_heavy_rec_t[SOR2_HEAVY_LIST]: the first ones */
+    /* version 7: lifetime figures, from every frame (the load and plot
+     * arrays above keep only the first SOR2_LOAD_FRAMES) */
+    int32_t v1_slack_min;   /* lines from a plot's end to V(n+1), the fewest seen (negative: after it);
+                             * 0x7FFFFFFF none seen */
+    uint32_t v1_slack_min_frame;
+    uint32_t v1_overruns;   /* plots that ended after their V(n+1) */
+    uint32_t late_display_on; /* late commits with the display on */
+    uint32_t stage_busy_max[SOR2_STAGE_SLOTS];   /* busiest frame's busy ticks by $FFFC42 / 2 */
+    uint32_t stage_busy_frame[SOR2_STAGE_SLOTS]; /* and its frame */
 } sor2_probe_t;
 
 #endif

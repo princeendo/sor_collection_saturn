@@ -18,6 +18,8 @@
 #    (picture_compare.py; diff-T.png if any pixel differs).
 # HOLD_LIFE=1 holds both players' life on the host too, for a build made
 # with SOR2_HOLD_LIFE=1 (without it the route's state differs by tick 9005).
+# ORIGINAL=1 draws the host picture with the Genesis's line limits, for a
+# build made with SOR2_SPRITE_MODE=1 (Display: Original).
 # Prints the probe summary and "mismatched N of 71680". Exit 1 when the
 # run did not reach T or a pixel differs. Never a whole-route recording.
 set -eu
@@ -51,7 +53,10 @@ from tools.decomp.sor2_m22b import cut_script
 Path(sys.argv[2]).write_text(cut_script(parse(Path(sys.argv[1]).read_text()), int(sys.argv[3])))
 " "$route" "$out/route-$tick.txt" "$tick"
 rm -rf "$out/host-run"
-"$mdrt" --lag-free --timing exact ${HOLD_LIFE:+--hold-life} --ppm-all-sprites --ppm-every "$tick" --script "$out/route-$tick.txt" \
+all_sprites=--ppm-all-sprites
+[ -z "${ORIGINAL-}" ] || all_sprites=
+# shellcheck disable=SC2086
+"$mdrt" --lag-free --timing exact ${HOLD_LIFE:+--hold-life} $all_sprites --ppm-every "$tick" --script "$out/route-$tick.txt" \
     ntsc-u "$rom" "$out/host-run" > /dev/null
 mv "$out/host-run/frame-$(printf '%06d' "$tick").ppm" "$out/host-$tick.ppm"
 rm -rf "$out/host-run" "$out/route-$tick.txt"

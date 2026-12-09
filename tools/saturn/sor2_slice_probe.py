@@ -76,6 +76,10 @@ AUDIO_FIELDS = ("playing", "wraps", "rejoins", "starves", "late", "min_lead", "p
 PROBE_FIELDS_V4 = (*PROBE_FIELDS_V3, *(f"audio_{n}" for n in AUDIO_FIELDS))
 PROBE_FIELDS_V5 = (*PROBE_FIELDS_V4, "lost", *(f"lost_list{i}" for i in range(LATE_LIST)))
 PROBE_FIELDS_V6 = (*PROBE_FIELDS_V5, "heavy", "heavy_addr")
+STAGE_SLOTS = 10  # SOR2_STAGE_SLOTS: stages 1-8, the ending, any other
+PROBE_FIELDS_V7 = (*PROBE_FIELDS_V6, "v1_slack_min", "v1_slack_min_frame", "v1_overruns", "late_display_on",
+                   *(f"stage_busy_max{i}" for i in range(STAGE_SLOTS)),
+                   *(f"stage_busy_frame{i}" for i in range(STAGE_SLOTS)))
 HEAVY_LIST = 64
 REC_FIELDS = {
     1: ("logic", "dec_logic", "pad_at", "vblank", "dec_vbl", "sound", "build", "flags"),
@@ -121,7 +125,7 @@ def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
                 while at >= 0:
                     version = struct.unpack_from(">I", ram, at + 8)[0]
                     names = {1: PROBE_FIELDS_V1, 2: PROBE_FIELDS_V2, 3: PROBE_FIELDS_V3, 4: PROBE_FIELDS_V4,
-                             5: PROBE_FIELDS_V5, 6: PROBE_FIELDS_V6}.get(version)
+                             5: PROBE_FIELDS_V5, 6: PROBE_FIELDS_V6, 7: PROBE_FIELDS_V7}.get(version)
                     if names is not None and at + 4 * len(names) <= len(ram):
                         f = dict(zip(names, struct.unpack_from(f">{len(names)}I", ram, at)))
                         # The magic is also in the code's literal pool: the
@@ -277,6 +281,15 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
         lost = [f[f"lost_list{i}"] for i in range(min(LATE_LIST, f["lost"]))]
         print(f"lost ticks (no logic: the last handler's long display-on stage DMA, D-107): {f['lost']}  "
               f"frames: {lost}")
+    if v >= 7:
+        slack = f["v1_slack_min"] - (1 << 32) if f["v1_slack_min"] >= 1 << 31 else f["v1_slack_min"]
+        shown = "none seen" if slack == 0x7FFFFFFF else f"{slack} lines at frame {f['v1_slack_min_frame']}"
+        print(f"lifetime: VDP1 plot slack min {shown}; overruns {f['v1_overruns']}; "
+              f"late with display on {f['late_display_on']}")
+        stages = ["stage %d" % (i + 1) for i in range(8)] + ["ending", "other"]
+        print("busiest frame by stage: " + "; ".join(
+            f"{stages[i]} {pct(f[f'stage_busy_max{i}']):.1f}% at {f[f'stage_busy_frame{i}']}"
+            for i in range(STAGE_SLOTS) if f[f"stage_busy_max{i}"]))
     recs = [(n, r) for n, r in records(p) if (first is None or n >= first) and (last is None or n <= last)]
     if not recs:
         print("no frame records in that range")

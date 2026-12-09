@@ -41,6 +41,7 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
             "tests/c/test_sor2_draw.c",
             ("src/sor2/render/sor2_draw.c", "saturn/port/sor2_render.c", "tools/host_ref/mdrt/md_vdp.c"),
         ),
+        ("tests/c/test_sor2_draw_limits.c", ("src/sor2/render/sor2_draw.c",)),
         (
             "tests/c/test_sor2_vdp_port.c",
             ("src/sor2/render/sor2_vdp_port.c", "tools/host_ref/mdrt/md_vdp.c"),

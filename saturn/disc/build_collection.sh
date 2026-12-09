@@ -63,6 +63,8 @@
 #   SOR2_CART_PACKS=1    (slice) verification only: the other stages' packs
 #                        go to a 4 MiB RAM cartridge, all open (picture checks
 #                        past Stage 1; run with SS_CART=extram4)
+#   SOR2_SPRITE_MODE=n   (slice) 1 Original (Genesis line limits), 0 Smooth,
+#                        whatever boot_handoff_t.sprite_mode says
 #
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).
@@ -131,6 +133,7 @@ sor2_flags=
 [ -z "${SOR2_HOLD_LIFE-}" ] || sor2_flags="$sor2_flags -DSOR2_HOLD_LIFE"
 [ -z "${SOR2_LOG_BYTE-}" ] || sor2_flags="$sor2_flags -DSOR2_LOG_BYTE=${SOR2_LOG_BYTE}u"
 [ -z "${SOR2_END_MARK-}" ] || sor2_flags="$sor2_flags -DSOR2_END_MARK=1u"
+[ -z "${SOR2_SPRITE_MODE-}" ] || sor2_flags="$sor2_flags -DSOR2_SPRITE_MODE=$SOR2_SPRITE_MODE"
 [ -z "${SOR2_CART_PACKS-}" ] || sor2_flags="$sor2_flags -DSOR2_CART_PACKS -DSOR2_MAX_PACKS=24u"
 
 # Editions present in local/inputs/ for MANIFEST.BIN (graceful: none is fine).

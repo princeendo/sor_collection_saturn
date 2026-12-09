@@ -1213,6 +1213,7 @@ void sor2_rnd_build(void) {
     s_stats.frames++;
     s_stats.cost = 0u;
     const bool on = (s_reg[1] & 0x40u) != 0u;
+    s_stats.display = on ? 1u : 0u;
     if (on && ((s_reg[12] & 0x81u) != 0x81u || (s_reg[12] & 0x08u) != 0u ||
                (s_reg[12] & 0x06u) != 0u || s_plane_w == 128u)) {
         s_stats.unsupported++;
@@ -1237,6 +1238,11 @@ void sor2_rnd_build(void) {
         s_cmd_count = 3u;
         s_sat_dirty = true;
     }
+}
+
+void sor2_rnd_set_original(bool on) {
+    sor2_draw_original = on;
+    s_sat_dirty = true;
 }
 
 void sor2_rnd_commit(void) {
