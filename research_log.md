@@ -2997,3 +2997,15 @@ other 24 streams are byte-identical. In Mednafen, on both carts, a
 one-wrap script shows the 18.7-minute wrap and its rejoin seamless, with
 3 SFX keyed and 3 heard, and 0 starves.
 [Record](research/m2.1b-sor2-packer.md#0117-spans-its-passes-2026-12-03).
+
+## 2026-12-09 — M2.3-video late frames and closing checks
+
+Profiled the late frames (Genesis trace, Saturn PC sampler kept as a patch
+in `research/experiments/m23v-sampler/`). Fixed: pack lookups (last-hit
+cache), word-by-word port writes (rows, fills, 1 KiB runs), `store_plane`
+block writes. Busiest Stage 2–8 frame 384% → about 160%; late display-on
+commits 37/38 → 25/26 a route. Area changes stay late: the map block's
+copy (22–32 KiB, about 1,220 ticks from Low WRAM; DMA only 9% faster) →
+Colin chose a High WRAM map-block slot in M2.3-load. VDP1 overruns are all
+on late commits. SCU DMA for redraws and tiles was tried and dropped.
+Duel, Continue/game over pictures exact; timeline 1.08 frames.
