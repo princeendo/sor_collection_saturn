@@ -16,8 +16,8 @@ cartridge alone.
   one index entry, the gap bytes included.
 - Stage packs: the LZ streams each stage unpacks after the menus; streams
   three or more stages load go to ``COMMON.PAK``, streams loaded in the
-  menus to ``MENU.PAK`` (with the Stage 1 streams every Duel loads,
-  ``DUEL_LZ``), streams the ending loads to ``ENDING.PAK``. Object packs per stage section (``$FC44``).
+  menus to ``MENU.PAK`` (with a copy of the Stage 1 streams every
+  Duel loads, ``DUEL_LZ``), streams the ending loads to ``ENDING.PAK``. Object packs per stage section (``$FC44``).
 - ``CORE``: every byte not attributed to code, graphics, sound or fill, or
   read as data on the routes, plus the sound sequence data, graphics DMA'd
   from outside the art tables and LZ streams, data reads of graphics
@@ -48,15 +48,14 @@ LAYOUT = REPO / "tools" / "pack" / "sor2_layout.json"
 RUNS = ("all-brawl", "all-air", "all-grapple", "char0", "char1", "char2", "char3")
 MERGE_GAP = 16  # an index entry costs 16 bytes
 # Every Duel unpacks these Stage 1 streams with its stage's: MENU.PAK holds
-# them, so a Duel needs MENU and STG<n> only (INV-005 recommendation 1).
+# a copy (Stage 1 reads them too, so STG1.PAK keeps them), and a Duel needs
+# MENU and STG<n> only (INV-005 recommendation 1; 720 bytes).
 DUEL_LZ = (0x1BBE80,)
 
 
-def move_duel_streams(stages: list[dict[str, Any]], menu: list[list[Any]]) -> None:
+def copy_duel_streams(stages: list[dict[str, Any]], menu: list[list[Any]]) -> None:
     for st in stages:
-        moved = [x for x in st["lz"] if int(x[0], 16) in DUEL_LZ]
-        st["lz"] = [x for x in st["lz"] if x not in moved]
-        menu += [x for x in moved if x not in menu]
+        menu += [x for x in st["lz"] if int(x[0], 16) in DUEL_LZ and x not in menu]
     menu.sort(key=lambda x: int(x[0], 16))
 
 
@@ -118,7 +117,7 @@ def layout(rom: bytes, runs: Sequence[census.Run]) -> dict[str, Any]:
         for s in detail["stages"]
     ]
     menu_lz = streams(detail["menu_lz"])
-    move_duel_streams(stages, menu_lz)
+    copy_duel_streams(stages, menu_lz)
     sets = detail["core_sets"]
     core_set = (
         sets["high"] | sets["sound_sequence"] | sets["dma_other"] | sets["read_graphics"] | sets["read_code"]

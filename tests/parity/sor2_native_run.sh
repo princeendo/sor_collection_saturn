@@ -28,7 +28,8 @@
 #     under   SOR2_LOST_TICK_WORDS 3840, the longest display-on DMA that
 #             does not lag (ticks 1639, 15105): must differ at 1639
 #
-# With ROUTES=all (M2.2c-host) it also runs the 12 M2.2a routes whole, in
+# With ROUTES=all (M2.2c-host) it also runs the 12 M2.2a routes whole (with
+# the Saturn's pack residency, sor2_residency.c, since M2.3-load), in
 # parallel, each in its own folder OUT_DIR/full-NAME (log full-NAME.out):
 # 1p-brawl, 1p-air, 1p-grapple, 2p-ab-brawl, 2p-ms-air and char0-char3 with
 # --hold-life, duel, continue-gameover and options without.
@@ -78,7 +79,7 @@ build() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
         -I$m -Isrc/common -I$game -Isrc/sor2/render -Isrc/sor2/saturn \
         tests/parity/sor2_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \
         $(ls $game/*.c | grep -v "^$b_old\$") $([ "$b_src" = none ] || echo "$b_src") \
-        src/sor2/saturn/sor2_sat_io.c src/sor2/render/sor2_vdp_port.c src/sor2/render/sor2_vdp_port_source.c \
+        src/sor2/saturn/sor2_sat_io.c src/sor2/saturn/sor2_residency.c src/sor2/render/sor2_vdp_port.c src/sor2/render/sor2_vdp_port_source.c \
         src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c src/common/sor_fiber.c \
         src/common/sor_fiber_host.c -o "$b_out"
 }
@@ -148,7 +149,7 @@ if [ "${ROUTES:-stage1}" = all ]; then
         shift 2
         mkdir -p "$out/full-$f_name"
         (
-            if "$out/sor2_native_run" "$@" "$rom" "$packs" "$f_script" "$out/full-$f_name" \
+            if "$out/sor2_native_run" --residency "$@" "$rom" "$packs" "$f_script" "$out/full-$f_name" \
                 > "$out/full-$f_name.out" 2>&1; then echo pass; else echo fail; fi > "$out/full-$f_name.status"
         ) &
     }

@@ -92,6 +92,7 @@
 #include <unistd.h>
 
 #include "sor_fiber.h"
+#include "sor2_residency.h"
 #include "sor2_game.h"
 #include "sor2_sat.h"
 #include "vdp_port_shadow.h"
@@ -123,6 +124,7 @@ static uint32_t s_floor = 0x10000u; /* work RAM offset: the reference's lowest A
 static sor_fiber_t s_fiber;
 static vdp_shadow_t s_shadow;
 static bool s_failed;
+static bool s_residency; /* --residency */
 static unsigned long s_ticks;     /* ticks compared */
 static unsigned long long s_bytes; /* bytes compared */
 static unsigned long s_waits, s_vblanks, s_vblank_vint_off, s_sound_calls;
@@ -506,6 +508,7 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         printf("tick %lu: the native logic returned\n", tick);
         return false;
     }
+    if (s_residency) (void)sor2_res_update(); /* after the tick, as the Saturn after its commit */
     if (tick >= 1u && s_hold_life) md_sor2_hold_life(g_wram);
     bool ok = !s_failed && lag_ok;
     if (s_outside != 0u) {
@@ -601,6 +604,18 @@ static uint8_t *nr_read_file(const char *path, size_t *size) {
     return buf;
 }
 
+/* --residency: the packs are resident as on the Saturn (sor2_residency.c),
+ * read from these files. */
+static uint8_t *s_res_blob[SOR2_RES_PACKS];
+static uint8_t s_res_region[508u * 1024u], s_res_area[2][160u * 1024u];
+
+bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size) {
+    if (s_res_blob[pack] == NULL) return false;
+    memcpy(dst, s_res_blob[pack], size);
+    return true;
+}
+void sor2_res_platform_sync(void) {}
+
 static void open_packs(const char *dir) {
     char path[4096];
     snprintf(path, sizeof path, "%s/CORE_US.PAK", dir);
@@ -622,6 +637,18 @@ static void open_packs(const char *dir) {
      * raises sor2_data's limit (SOR2_MAX_PACKS); the Saturn loader opens
      * only the current stage's (M2.3-load). These hold the same cartridge
      * bytes, so the order only decides which copy is read. */
+    if (s_residency) {
+        uint32_t sizes[SOR2_RES_PACKS];
+        for (unsigned p = 0; p < SOR2_RES_PACKS; p++) {
+            snprintf(path, sizeof path, "%s/%s", dir, g_sor2_res_names[p]);
+            s_res_blob[p] = nr_read_file(path, &size);
+            sizes[p] = (uint32_t)size;
+        }
+        sor2_res_init(sizes, s_res_region, s_res_area[0], s_res_area[1]);
+        sor2_close_packs();
+        (void)sor2_res_update();
+        return;
+    }
     static const char *const k_packs[] = { "MENU.PAK", "STG1.PAK", "COMMON.PAK", "OBJ1.PAK", "OBJ2.PAK",
                                            "P_AXEL.PAK", "P_BLAZE.PAK", "P_MAX.PAK", "P_SKATE.PAK",
                                            "ENDING.PAK", "STG2.PAK", "STG3.PAK", "STG4.PAK", "STG5.PAK",
@@ -681,6 +708,8 @@ int main(int argc, char **argv) {
             s_hold_life = true;
         } else if (strcmp(argv[i], "--d3-census") == 0) {
             s_d3_census = true;
+        } else if (strcmp(argv[i], "--residency") == 0) {
+            s_residency = true;
         } else if (strcmp(argv[i], "--resync") == 0) {
             s_resync = true;
         } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc) {
@@ -752,6 +781,13 @@ int main(int argc, char **argv) {
     const int rc = run_mdrt_main(n, args);
     (void)rmdir(run_dir);
     (void)remove(cut);
+    if (s_residency) {
+        const sor2_res_stats_t *const r = sor2_res_stats();
+        printf("residency: %u loads (%u bytes), %u copies, %u misses, %u failures (last %04X)\n",
+               (unsigned)r->loads, (unsigned)r->bytes, (unsigned)r->copies, (unsigned)r->misses,
+               (unsigned)r->failures, (unsigned)r->last_fail);
+        if (r->failures != 0u) s_failed = true;
+    }
     const bool pass = rc == 0 && !s_failed && s_resynced == 0u && s_lag_mismatch == 0u;
     printf("native run %s: %lu ticks compared (0-%lu), %llu bytes, stack floor $FF%04X, "
            "%lu frame waits, %lu VBlank interrupts (%lu with VInt off), %lu sound driver calls, "

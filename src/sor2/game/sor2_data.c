@@ -72,20 +72,37 @@ void sor2_close_packs(void) {
     forget_hit();
 }
 
+void sor2_set_packs(const sat_spak_t *const *packs, uint32_t n) {
+    s_pack_count = 0u;
+    for (uint32_t i = 0; i < n && i < MAX_PACKS; i++) s_packs[s_pack_count++] = *packs[i];
+    forget_hit();
+}
+
+/* A lookup found nothing: a platform that loads packs as the game goes
+ * (sor2_residency.c) brings them up to date, and the lookup is tried again
+ * when anything changed. The game can set a new stage and read its data in
+ * one tick. */
+__attribute__((weak)) bool sor2_pack_miss(void) { return false; }
+
 /* The packs whose entries are LZ streams stored unpacked (tools/pack/spak.py
  * kinds: stage, common, menu, ending). */
 static bool holds_lz(const sat_spak_t *pak) {
     return pak->kind == 3u || pak->kind == 4u || pak->kind == 6u || pak->kind == 7u;
 }
 
-const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed) {
-    addr &= 0x00FFFFFFu;
+static const uint8_t *unpacked(uint32_t addr, uint32_t *size, uint32_t *packed) {
     for (uint32_t i = 0; i < s_pack_count; i++) {
         if (!holds_lz(&s_packs[i])) continue;
         const uint8_t *p = sat_spak_entry(&s_packs[i], addr, size, packed);
         if (p != 0) return p;
     }
     return 0;
+}
+
+const uint8_t *sor2_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed) {
+    addr &= 0x00FFFFFFu;
+    const uint8_t *const p = unpacked(addr, size, packed);
+    return p != 0 || !sor2_pack_miss() ? p : unpacked(addr, size, packed);
 }
 
 /* The platform's fault report for an address no pack holds: the Saturn
@@ -127,6 +144,7 @@ const uint8_t *sor2_data_or_null(uint32_t addr, uint32_t len) {
 }
 
 const uint8_t *sor2_data(uint32_t addr, uint32_t len) {
-    const uint8_t *const p = sor2_data_or_null(addr, len);
+    const uint8_t *p = sor2_data_or_null(addr, len);
+    if (p == 0 && sor2_pack_miss()) p = sor2_data_or_null(addr, len);
     return p != 0 ? p : sor2_fault(addr, len);
 }

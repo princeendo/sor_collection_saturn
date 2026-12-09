@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from tools.pack import sor2_residency as rz
 
 REGS_ON = "0464" + "00" * 22  # VDP register 1 = $64: display on
@@ -132,3 +134,23 @@ def test_select_keeps_every_player_pack_and_copies_the_choice() -> None:
         ("P_BLAZE", "stage", "cd"),
         ("P_SKATE", "stage", "cd"),
     ]
+
+
+def test_c_section_table_matches_layout() -> None:
+    """src/sor2/saturn/sor2_residency.c keeps a copy of the layout's object
+    packs by stage section (bit k: OBJ<k+1>)."""
+    import json
+    import re
+
+    repo = Path(__file__).resolve().parents[2]
+    src = (repo / "src" / "sor2" / "saturn" / "sor2_residency.c").read_text()
+    layout = json.loads((repo / "tools" / "pack" / "sor2_layout.json").read_text())
+    arrays = {
+        int(n): [(int(a), int(b, 16)) for a, b in re.findall(r"\{(\d+), 0x([0-9A-Fa-f]+)\}", body)]
+        for n, body in re.findall(r"static const sec_t k_s(\d)\[\] = \{(.*?)\};", src)
+    }
+    for st in layout["stages"]:
+        want = sorted(
+            (int(sec), sum(1 << (int(o[3:]) - 1) for o in objs)) for sec, objs in st["sections"].items()
+        )
+        assert arrays.get(st["stage"], []) == want, st["stage"]

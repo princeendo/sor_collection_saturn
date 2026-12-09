@@ -126,6 +126,11 @@ sat_spak_result_t sor2_open_core(const void *blob, uint32_t size);
  * all, before the next stage's packs are loaded over them. */
 sat_spak_result_t sor2_open_pack(const void *blob, uint32_t size);
 void sor2_close_packs(void);
+/* Replace the open packs with these (already opened, sat_spak_open). */
+void sor2_set_packs(const sat_spak_t *const *packs, uint32_t n);
+/* Called on a lookup that found nothing; true when the packs changed
+ * (then the lookup is tried again). Default: false. */
+bool sor2_pack_miss(void);
 
 /* The LZ stream that starts at cartridge address `addr`, as the stage's
  * packs hold it, unpacked at build time (tools/pack/sor2_lz.py): its bytes,
