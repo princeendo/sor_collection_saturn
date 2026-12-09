@@ -1,5 +1,27 @@
 # Research Log
 
+## 2026-12-09 — INV-003 done: *SoR2* effects in Streamed mode
+
+The new `tools/audio/sor2_sfx_census.py` reads the driver's sound table and
+injects each effect request into the paused Stage 1 of the host reference
+(`run_sound`). It renders each with `ymfm`, less a baseline render, at 32
+and 16 kHz. Results:
+
+- **Requests:** from the ROM's 250 call sites and the sound test: 50 FM
+  effects (`$04xx`), 4 PSG (`$074C`–`$074F`), 53 voices (`$02xx`) and
+  `$0000`–`$0002`. Every call passes D1 = 0.
+- **Hardware:** all FM effects are YM channel 3, and all PSG effects are
+  noise.
+- **Pre-rendering fails:** 797,121 B at 16 kHz against 79,922 B free.
+- **Live effects fit:** 4 slots for the FM channel, slot 31 for noise, and
+  a 57,337 B noise table, leaving 22,585 B of the bank.
+- **`$0000` is a pause** (effects play on) and `$0002` resumes the music at
+  the same note. The slice's stop-on-`$0000` loses the music after a pause.
+
+The L/R stop offset has a hypothesis (`zero_rings` clears left then right).
+`Q-003` is not triggered; M2.3-audio is Ready. Unit test (synthetic) 3/3.
+Record: [research/inv-003-streamed-effects.md](research/inv-003-streamed-effects.md), D-126.
+
 ## 2026-12-09 — INV-005 done: *SoR2* residency and shared-drive contract
 
 The new `tools/pack/sor2_residency.py` replays every LZ call and cartridge

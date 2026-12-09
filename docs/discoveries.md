@@ -1859,6 +1859,31 @@ machine (`tools/pack/sor2_residency.py`): 208,146 LZ and art accesses,
 
 [Record](../research/inv-005-residency-contract.md).
 
+## D-126 — *SoR2*'s effects use one FM channel and one noise voice; `$0000` is a pause
+
+**Confirmed, Host (2026-12-09; INV-003).** The driver's request entry
+(`$040192`) splits a request by its high byte:
+
+- `$02xx` is a voice: Z80 sample `$8A + xx`, always replacing the
+  current one.
+- `$04xx` and `$06xx`/`$07xx` play sound table entry xx (`$0429CE`) on an
+  FM or PSG effect block. The block is chosen by the caller's D1, and all
+  250 call sites pass 0.
+- An effect starts only if its header priority is at least the playing
+  one's on that channel; the channel's end clears the priority.
+
+The game requests 50 FM effects, 4 PSG effects and 53 voices; the options
+screen's sound test lists every one. Injected one at a time into the
+paused Stage 1, every FM effect keys YM2612 channel 3 alone (39 of them in
+channel-3 special mode; none uses the LFO, SSG-EG or AMS/PMS), and every
+PSG effect is the noise channel. As 8-bit mono PCM at 16 kHz they would
+take 797,121 B, against 79,922 B free in the bank, so Streamed mode plays
+them live on SCSP slots. `$0000` keys everything off and pauses the music
+channels, but the effect channels play on. `$0002` resumes the music at
+the same note (290 of 290 frames). The pause button sends `$0000` and
+unpausing sends `$0002`.
+[Record](../research/inv-003-streamed-effects.md).
+
 ## SoR2's late area-change frames: the map block's copy (M2.3-video, 2026-12-09)
 
 Each area change unpacks the area's map block (16–32 KiB) to `$FF0000`,
