@@ -1807,3 +1807,25 @@ On `2p-ab-brawl`, the whole game (ticks 0–141,300) gives 94 lag ticks, all
 predicted, and 0 wrong. Sizes from 3,841 to 5,183 are still unobserved, and
 the Japanese and European editions are checked in M2.3-region.
 [Record](../research/inv-004-lost-tick-campaign.md).
+
+## D-124 — An enemy handler's D3.B reaches the next slot; a thrown player with no holder reads the vector table
+
+**Confirmed, Host (2026-12-09; M2.2c-host).** Two cross-routine contracts
+that Stage 1 never exercised, found on the whole-game routes:
+
+- In the enemy pass (`$00DD9E`), a handler that leaves +`$DE` bit 4 set
+  skips the area move (`$00EDDC`), so the next slot's handler gets the
+  D3.B it left, and `$0048E6` can store it as an attack height
+  (`$FFF329`, 1p-brawl tick 22,139). 22 handlers leave a different D3.B
+  on the routes; each now returns it, and its spec compares D3 and
+  mutates the return.
+- A player thrown while +`$8A` (holder) is 0 reads the holder's kind and
+  +`$49` at addresses `$00000C` and `$000049`: the cartridge's vector
+  table, so kind 0 (2p-ab-brawl tick 98,421). The lift reads such
+  addresses from the cartridge, not work RAM. Those bytes are code read
+  as data, so the pack census now puts bytes both fetched and read into
+  CORE.
+
+With both, all 12 M2.2a routes, join and nohold (943,097 ticks) match
+the lag-free reference with 0 differences.
+[Record](../research/m2.2c-campaign-parity.md).

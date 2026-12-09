@@ -135,14 +135,14 @@ static inline bool lift_call(uint32_t pc, const uint32_t a[8], const uint32_t d[
     case 0x004CBEu: sor2_hit_test(a[2], (uint8_t)d3); return true;
     case 0x0007C8u: sor2_pad_frame(); return true;
     case 0x00E21Au: *result = sor2_place_script(a[4]); return true;
-    case 0x00DF6Eu: *result = sor2_enemy_script(a[4]); return true;
+    case 0x00DF6Eu: { uint8_t b = (uint8_t)d3; *result = sor2_enemy_script(a[4], &b); return true; }
     case 0x00E610u: *result = sor2_player1_in_play() ? 0u : 1u; return true;
     case 0x00E624u: *result = sor2_player2_in_play() ? 0u : 1u; return true;
     case 0x00093Eu: sor2_vblank_game(); return true;
     case 0x00191Cu: sor2_upload_palette(); return true;
     case 0x0019CCu: sor2_read_pads(); return true;
     case 0x0019AEu: sor2_read_pads_z80_off(); return true;
-    case 0x00DE6Au: sor2_section_scripts(); return true;
+    case 0x00DE6Au: (void)sor2_section_scripts((uint8_t)d3); return true;
     case 0x00385Cu: (void)sor2_scroll_camera(left); return true;
     case 0x001DAEu: (void)sor2_enemy_bars(left); return true;
     case 0x0077D4u: *result = sor2_life_step(a[2], (uint8_t)d3); return true;

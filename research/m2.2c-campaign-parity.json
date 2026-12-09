@@ -1,0 +1,195 @@
+{
+  "task": "M2.2c-host",
+  "evidence_tier": "Host",
+  "date": "2026-12-09",
+  "candidate_commit": "0ba772c7",
+  "gate_tree": "a5eb23ea plus the working-tree changes committed as 0ba772c7 (V6 inputs identical; only 00C77C.c/00C86C.c mutant lines differ)",
+  "command": "ROUTES=all tests/parity/sor2_native_run.sh build/m22c-host/gate1",
+  "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2), -O2 -fsanitize=undefined",
+  "reference": "run_mdrt --lag-free --timing exact (tools/host_ref/mdrt)",
+  "inputs_sha256": {
+    "local/inputs/streets-of-rage-2-usa.md": "4a314edbfee92282850fe95c4c764921916efd9d3c2277fdec2581279b1369b1",
+    "research/m2.2a-routes/1p-brawl.txt": "ebf04f2015fb533559c67eb4f9d949dc454404f1d44db029e73dc28ed5d44df0",
+    "research/m2.2a-routes/1p-air.txt": "d9c2e6486d11d3bb294a232198b08d1f3a2e6e0fd3ae956ebc8866007037d353",
+    "research/m2.2a-routes/1p-grapple.txt": "c1084857e91d00958c1536b4bee0eaea1596a6cab5448dd8db6c1f05fae7edfe",
+    "research/m2.2a-routes/2p-ab-brawl.txt": "6bb956489e367fe6c3288f8459d9fbbfbee30804adbb3b6da1ecaf635bf9eb33",
+    "research/m2.2a-routes/2p-ms-air.txt": "4b025163a17674237000afb62a7d66c660c03b56560e78b7ac79300f5108df5b",
+    "research/m2.2a-routes/duel.txt": "bf3fa5e69096475a099cda1fd02b321bec59eae916bed8ecb3a72727baaaba4f",
+    "research/m2.2a-routes/continue-gameover.txt": "babc3a4f45a806e35b602eba99bc4ba08c0254fb975af829eb00fdd26c75aecf",
+    "research/m2.2a-routes/options.txt": "3edcf9b7c3337a72a66f18428cad81b1655c1a0de52e8e3921df01f00c09df02",
+    "tests/parity/scripts/sor2_p2_join.txt": "6f010ac139aace35a0687a501b458b894ab4f58cd8313b3f8e1b05df9fa2ca67",
+    "tests/parity/scripts/sor2_p2_idle.txt": "e22de082552971874fe83f5eb9cc1dc46cd0a7177e1ed3a8e7bfdc696dd56506",
+    "char0.txt (generated)": "d6db599b240fefc31a8c0ecf886351d7108c983a786aaf33f7ed2d163bff6f29",
+    "char1.txt (generated)": "248dde5eded8113550a4b9ee7068362de21c9dc6031ccee0bc209afc8986dc6f",
+    "char2.txt (generated)": "393401f63ca8b4162a1614053c00a9562549011bc3f410c063614ebd8ddf0ec4",
+    "char3.txt (generated)": "81e9d0c912f78c680e3a2315f55f271f21feb1761d0cf165227abcdefc882ec6",
+    "CORE_US.PAK (built)": "a9f84645a48a4acd1fa19d0c3f26f4c5fdcdd4b49c116e18abe75b727e029095"
+  },
+  "runs": {
+    "route": {
+      "ticks": 15491,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 10,
+      "reference_lag_ticks": 10,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "join": {
+      "ticks": 3151,
+      "stack_floor": "$FFFEE0",
+      "lost_by_rule": 3,
+      "reference_lag_ticks": 3,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "nohold": {
+      "ticks": 45300,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 10,
+      "reference_lag_ticks": 10,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "1p-brawl": {
+      "ticks": 173101,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 94,
+      "reference_lag_ticks": 94,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "1p-air": {
+      "ticks": 186841,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 94,
+      "reference_lag_ticks": 94,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "1p-grapple": {
+      "ticks": 179461,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 94,
+      "reference_lag_ticks": 94,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "2p-ab-brawl": {
+      "ticks": 141301,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 94,
+      "reference_lag_ticks": 94,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "2p-ms-air": {
+      "ticks": 141721,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 94,
+      "reference_lag_ticks": 94,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "char0": {
+      "ticks": 9301,
+      "stack_floor": "$FFFEE0",
+      "lost_by_rule": 3,
+      "reference_lag_ticks": 3,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "char1": {
+      "ticks": 9301,
+      "stack_floor": "$FFFEE0",
+      "lost_by_rule": 3,
+      "reference_lag_ticks": 3,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "char2": {
+      "ticks": 9301,
+      "stack_floor": "$FFFEE0",
+      "lost_by_rule": 3,
+      "reference_lag_ticks": 3,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "char3": {
+      "ticks": 9301,
+      "stack_floor": "$FFFEE0",
+      "lost_by_rule": 3,
+      "reference_lag_ticks": 3,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "duel": {
+      "ticks": 5165,
+      "stack_floor": "$FFFED8",
+      "lost_by_rule": 4,
+      "reference_lag_ticks": 4,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "continue-gameover": {
+      "ticks": 24413,
+      "stack_floor": "$FFFEE0",
+      "lost_by_rule": 4,
+      "reference_lag_ticks": 4,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    },
+    "options": {
+      "ticks": 5439,
+      "stack_floor": "$FFFF24",
+      "lost_by_rule": 1,
+      "reference_lag_ticks": 1,
+      "lost_tick_mismatches": 0,
+      "ticks_differed": 0
+    }
+  },
+  "total_ticks_full_routes_join_nohold": 943097,
+  "failure_cases": [
+    "failure idle rejected: player 2 idle on the native side first differs at tick 2161 (join tick 2161)",
+    "failure mutant rejected: $010F0C [s/0x24u, 0x44u, 0x5Eu, 0x06u/0x24u, 0x44u, 0x5Au, 0x06u/] first differs at tick 4688",
+    "failure norule rejected: first differs at tick 665; first mismatch at tick 665 (the reference lags a tick the rule does not lose)",
+    "failure over rejected: first differs at tick 665; first mismatch at tick 665 (the reference lags a tick the rule does not lose)",
+    "failure under rejected: first differs at tick 1639; first mismatch at tick 1639 (the rule loses a tick the reference does not lag)"
+  ],
+  "verdict": "native run: PASS",
+  "verification": {
+    "V5": {
+      "command": "build/m22c-host/v5/run.sh: 10 shards of tests/parity/sor2_parity.sh, CAPS_CACHE=build/m22c/caps, NATIVE_RUN and CORE from gate1",
+      "entries": 675,
+      "replays": 4229762,
+      "mutants_rejected": 4681,
+      "mutants_survived": 0,
+      "result": "parity: PASS (10/10 shards)"
+    },
+    "V8": {
+      "command": "SOR2_SLICE=1 SOR2_PACKS=1 AUDIO_DIR=$PWD/local/m22b-slice/audio saturn/disc/build_collection.sh m22c-host",
+      "packs": "PACKS PASS, CORE 342,016 / 360,448 B",
+      "sor2_end": "0x060eb6b0",
+      "sor2_end_limit": "0x060F8000",
+      "sor2_bin_bytes": 292048,
+      "symbols": 2107,
+      "m68k_md_aot_symbols": 0,
+      "iso_sha256": "3633a31cd3200ed3c29872e71d3cf862ddf07650fc90eb719d69592b24bb8bd4"
+    },
+    "lint": {
+      "files": [
+        "tools/pack/sor2_census.py",
+        "tools/pack/sor2_layout.py"
+      ],
+      "ruff_check": 41,
+      "ruff_format": 2,
+      "mypy": 3,
+      "same_as_a5eb23e": true
+    },
+    "V1": {
+      "command": "UV_NO_SYNC=1 ./invenv.sh pytest -q --deselect \"tests/unit/test_sat_common.py::test_c_suite_each_host_abi[x86_64]\"",
+      "result": "511 passed, 1 deselected",
+      "deselected_reason": "freshly built x86_64 test binary hangs in exec under Rosetta on this host (state U); environment, not code",
+      "fixed_on_the_way": "saturn/liftbench/liftbench.h called sor2_enemy_script and sor2_section_scripts with pre-checkpoint-1 signatures"
+    }
+  }
+}

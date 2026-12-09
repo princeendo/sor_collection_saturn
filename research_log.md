@@ -1,5 +1,22 @@
 # Research Log
 
+## 2026-12-09 — M2.2c-host closed: whole-campaign native parity
+
+The 21 enemy handlers from the D3 census return the D3.B they leave
+(three parallel workers, merged `a5eb23e`). The routes then stopped at
+2p-ab-brawl tick 98,421: a player thrown with no holder (+`$8A` = 0)
+reads the cartridge's vector table on the 68000 and work RAM in the
+lift. Fixed in `$00C86C`/`$00C77C`, and the pack census now keeps code
+bytes read as data in CORE (`0ba772c`). `ROUTES=all` V6 (new mode, one
+process per route) passes: 943,097 ticks, 0 differences, 0 lost-tick
+mismatches, 5/5 failure cases rejected. V5 (675 entries, 4,229,762
+replays, 4,681 mutants rejected), V1 and V8 (SOR2 `__end=0x060eb6b0`,
+no 68000 symbols) pass. A newly built x86_64 test binary hangs in exec
+under Rosetta on this machine (state `U`, survives `kill -9`); V1 ran
+with that one case deselected (511 passed). V1 also caught
+`saturn/liftbench/liftbench.h` calling two routines with their old
+signatures; fixed. Record: `research/m2.2c-campaign-parity.md`.
+
 ## 2026-12-08 — M2.2c-host checkpoint 1: register hand-ons
 
 First run of all 12 `M2.2a` routes through `tests/parity/sor2_native_run.c`
