@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-10 — SoR2 mode switch: 0.57 s, no CD reload (Emulator)
+
+A Streamed ↔ Synthesized switch now moves the SFX bank inside Sound RAM
+(the sound reset keeps it) instead of reading SFX.PAK from the CD again.
+The silence at each switch fell from 2.35 s and 3.2 s to 0.57 s on both
+carts; the moved bank's CRC matches the pack, and the stream comes back
+with 0 starves. Record: research/m2.3-audio.md.
+
 ## 2026-12-09 — SoR2 streams raised 4.7 dB (Host, Emulator)
 
 All 26 streams re-rendered 4.7 dB louder (check PASS, loop points

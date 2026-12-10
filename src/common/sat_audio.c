@@ -89,6 +89,7 @@ static bool s_fx;        /* Streamed: s_ym holds the live effects */
 static uint32_t s_ym_end, s_ym_frac, s_pcm_left;
 static unsigned s_pcm_next; /* the frame's last sample request + 1, 0 none */
 static bool s_synth_bank;
+static uint32_t s_bank_at; /* where Sound RAM holds a whole SFX.PAK bank, 0 none */
 static bool s_paused;
 /* The fade: TL (0.375 dB a unit) on the stream's slots with SDIR off, which
  * bypasses TL (Mednafen scsp.inc; without SDIR the gain is 127/128). */
@@ -256,10 +257,40 @@ sfx_table_read(void)
     return true;
 }
 
-/* The bank, in scratch-sized pieces, into Sound RAM (68EC000 held). */
+/* The bank already in Sound RAM to `base` (the reset keeps Sound RAM), in
+ * scratch-sized pieces taken from the end first when moving up. */
+static void
+sfx_bank_move(uint32_t base)
+{
+    uint16_t *const buf = (uint16_t *)SAT_LOW_SCRATCH_ADDR;
+    const uint32_t bytes = (s_sfx_bytes + 1u) & ~1u, piece = 32u * 1024u;
+    const bool up = base > s_bank_at;
+    for (uint32_t done = 0; done < bytes; done += piece) {
+        const uint32_t n = bytes - done < piece ? bytes - done : piece;
+        const uint32_t at = up ? bytes - done - n : done;
+        for (uint32_t i = 0; i < n; i += 2u) {
+            buf[i / 2u] = MEMORY_READ(16, SOUND_RAM + s_bank_at + at + i);
+        }
+        for (uint32_t i = 0; i < n; i += 2u) {
+            MEMORY_WRITE(16, SOUND_RAM + base + at + i, buf[i / 2u]);
+        }
+    }
+}
+
+/* The bank into Sound RAM at `base` (68EC000 held): moved when Sound RAM
+ * still holds it, else read from the CD in scratch-sized pieces. Call it
+ * before the loader writes anything else: the two modes' banks overlap the
+ * other mode's tables. */
 static bool
 sfx_bank_load(uint32_t base)
 {
+    if (s_bank_at != 0u) {
+        if (s_bank_at != base) {
+            sfx_bank_move(base);
+        }
+        s_bank_at = base;
+        return true;
+    }
     uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
     if (!sat_pak_read(s_sfx.fad, 2048u, buf)) {
         return false;
@@ -278,6 +309,7 @@ sfx_bank_load(uint32_t base)
             MEMORY_WRITE(8, SOUND_RAM + base + done + n - 1u, buf[n - 1u]);
         }
     }
+    s_bank_at = base;
     return true;
 }
 
@@ -288,8 +320,10 @@ sat_audio_bank_crc(void)
     uint8_t chunk[256];
     for (uint32_t done = 0; done < s_sfx_bytes; done += sizeof(chunk)) {
         const uint32_t n = s_sfx_bytes - done < sizeof(chunk) ? s_sfx_bytes - done : sizeof(chunk);
-        for (uint32_t i = 0; i < n; i++) {
-            chunk[i] = MEMORY_READ(8, SOUND_RAM + SAT_AUDIO_SFX_BANK + done + i);
+        for (uint32_t i = 0; i < n; i += 2u) {
+            const uint16_t w = MEMORY_READ(16, SOUND_RAM + SAT_AUDIO_SFX_BANK + done + i);
+            chunk[i] = (uint8_t)(w >> 8);
+            chunk[i + 1u] = (uint8_t)w;
         }
         crc = sat_crc32_update(crc, chunk, n);
     }
@@ -299,6 +333,7 @@ sat_audio_bank_crc(void)
 bool
 sat_audio_init(const char *sfx_pak_path)
 {
+    s_bank_at = 0u;
     s_sfx_ok = sfx_pak_path != NULL && sat_pak_find(sfx_pak_path, &s_sfx) && sfx_table_read();
     return s_sfx_ok;
 }
@@ -315,6 +350,7 @@ static void
 load_streamed(void *ctx)
 {
     bool *const bank_ok = ctx;
+    *bank_ok = s_sfx_ok && sfx_bank_load(SAT_AUDIO_SFX_BANK);
     sat_hw_sound_load_program(k_scsp_drv68k, sizeof(k_scsp_drv68k));
     for (uint32_t i = 0; i < sizeof(k_scsp_drv68k_table); i += 2u) {
         MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_TABLE + i,
@@ -328,7 +364,6 @@ load_streamed(void *ctx)
         MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_PSG_SQUARE + 2u * i,
             i < SAT_AUDIO_PSG_SQUARE_N / 2u ? 0x6000u : 0xA000u);
     }
-    *bank_ok = s_sfx_ok && sfx_bank_load(SAT_AUDIO_SFX_BANK);
     /* The live effects' slots and tables; the white noise follows the bank. */
     const uint32_t noise = SAT_AUDIO_SFX_BANK + (*bank_ok ? (s_sfx_bytes + 1u) & ~1u : 0u);
     s_fx = noise + SAT_AUDIO_FX_NOISE_BYTES <= SAT_AUDIO_SFX_BANK_END;
@@ -399,11 +434,14 @@ load_synth(void *ctx)
     const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
         (volatile uint8_t *)SOUND_RAM };
     s_fx = false;
+    s_synth_bank = s_sfx_ok && SAT_AUDIO_SYNTH_SFX_BANK + s_sfx_bytes <= SAT_AUDIO_SYNTH_SFX_END &&
+        sfx_bank_load(SAT_AUDIO_SYNTH_SFX_BANK);
+    if (!s_synth_bank) {
+        s_bank_at = 0u; /* ym_scsp_init writes over the Streamed bank */
+    }
     ym_scsp_init(&s_ym, &io);
     s_ym_end = s_ym_frac = s_pcm_left = 0u;
     s_pcm_next = 0u;
-    s_synth_bank = s_sfx_ok && SAT_AUDIO_SYNTH_SFX_BANK + s_sfx_bytes <= SAT_AUDIO_SYNTH_SFX_END &&
-        sfx_bank_load(SAT_AUDIO_SYNTH_SFX_BANK);
     if (ctx != NULL) {
         *(bool *)ctx = s_synth_bank;
     }
@@ -417,6 +455,9 @@ sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report)
     bool bank_ok = false;
     const uint32_t tries = mode == SAT_AUDIO_STREAMED ?
         sat_hw_sound_start_with(load_streamed, &bank_ok) : sat_hw_sound_start_with(load_synth, &bank_ok);
+    if (tries == 0u) {
+        s_bank_at = 0u; /* no handshake: trust nothing in Sound RAM */
+    }
     s_mode = mode;
     s_sfx_next = 0u;
     if (report != NULL) {
