@@ -401,7 +401,7 @@ Before any game (`M2`, `M3`, `M4`) boots for full-campaign sign-off:
 
 - **Graceful Partial Builds:** If only the 3 USA/World ROMs are in `local/inputs/`, `build_collection.sh` succeeds cleanly, marks `SOR1_USA`, `SOR1_JP`, `SOR2_USA`, and `SOR3_USA` active in `MANIFEST.BIN`, and hides or badges unavailable regional editions on the launcher card rather than failing!
 - **Edition/timing contract gate (`INV-002`):** Current catalog/save/handoff has seven IDs including a combined `SOR2_JPEU`, no separate `SOR2_EU`. The table above describes required content, not proof of runtime support. Settle how Japan/Europe locale, shared or separate progress and optional 50 Hz pacing/output/audio are encoded before M1.2/M2.3-user/region changes. Default 60 Hz and the requested optional timing mode remain requirements.
-- **60 Hz Default for European Editions:** `SOR2_EU` and `SOR3_EU` run at full-screen NTSC 60 Hz (`320×224`) by default so they play crisply on NTSC Saturns/CRTs; an optional `Timing: 60 Hz / 50 Hz` toggle on the edition card adjusts game-tick pacing for PAL purists.
+- **Timing per edition (Q-002 (d), Colin 2026-12-10):** output is always the console's own standard (NTSC 60 Hz, `320×224`, on NTSC Saturns; the Saturn cannot select PAL video). A `Timing: 60 Hz / 50 Hz` toggle on the edition card sets game-tick pacing: 50 ticks/s repeats one display frame in six and sets the version byte's PAL bit. It defaults to 50 for `SOR3_EU`, whose speeds are tuned for 50 Hz (INV-002), and to 60 for every other edition, `SOR2_EU` included.
 
 ### 6.2 Quality-of-Life & Control Profiles
 1. **Video / Sprite Mode (`Smooth` [default] vs `Original`):**

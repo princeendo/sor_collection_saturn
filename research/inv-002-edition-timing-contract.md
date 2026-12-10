@@ -192,3 +192,10 @@ Not checked: any emulator or console run of a non-USA edition; the purpose
 of SoR1's six bit 7 tests and SoR3's single one (not traced; SoR1 World
 is the only SoR1 cartridge, so its bit 7 gives `SOR1_USA` / `SOR1_JP`);
 the full list of SoR3 Europe constants by object.
+
+## 6. Decisions (Colin, 2026-12-10)
+
+- Q-001: **(A)**, two SoR2 editions, `SOR2_JP` (3) and `SOR2_EU` (7), each with its own scores and unlocks; `sat_save_t` version 2.
+- Q-002: **(d)**, a 50/60 Hz logic-pacing toggle over 60 Hz output, defaulting to 50 for `SOR3_EU` and 60 for the rest.
+
+The ABI changes (`sat_bup.h` version 2, `rom_catalog.EDITIONS`, `MANIFEST.BIN` rows, the version byte per edition from §1) land with `M2.3-user` / `M2.3-region`, not here.

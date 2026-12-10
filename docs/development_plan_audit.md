@@ -134,10 +134,12 @@ Each finding distinguishes a **Confirmed planning/tooling defect** from an **Inv
 Independent work (`INV-001`–`INV-005`, `M2.2c-branches`, `M2.2c-lift`, `M2.2c-parity`, `M2.2c-coverage`, `M2.2c-host`, `M1.1`, `TOOL-001`, `M2.3-load`, `M2.3-video`) proceeds immediately without waiting on these choices. Dependent tasks remain marked `Blocked` until answered:
 
 1. **`Q-001` (*SoR2* Japan vs. Europe Launch Presentation & Save-Key Split — blocks `M1.2`, `M2.3-region`, `M2.3-user`; informed by `INV-002`):**
+   - **Decided (Colin, 2026-12-10): Q-001 (A)** — `SOR2_JP` (id 3) and `SOR2_EU` (id 7) are separate editions with separate scores and unlocks; `sat_save_t` version 2 with the version 1 migration in [INV-002](../research/inv-002-edition-timing-contract.md) §3.
    - *Question:* Retail *Streets of Rage II (Japan, Europe)* (`edeb8a10…b59dc`) is one ROM that switches between Japanese *Bare Knuckle II* (`$A10001` bit 7 = `0`) and European *Streets of Rage II* (bit 7 = `1`) via the console version register.
      - (a) Should `LAUNCHER.BIN` present **separate `Japan (Bare Knuckle II)` and `Europe` edition choices** whenever that ROM is present (rather than one `JP/EU` label)?
      - (b) Should Japan and Europe keep **separate Top-10 high-score and `highest_stage` unlock tables** in `SOR_COLL_01`? (Adding an 8th edition slot takes `88 B` out of `sat_save_t`'s `328 B` reserved padding in `src/common/sat_bup.h:50`, so a version-2 `sat_save_t` with lossless v1 migration stays `1,024 B` / `19` BUP blocks.)
 2. **`Q-002` (Optional `50 Hz` Toggle Semantics — blocks `M1.2`, `M2.3-user`, `M4.3-emulator`; informed by `INV-002`):**
+   - **Decided (Colin, 2026-12-10): Q-002 (d)** — on NTSC Saturns, `Timing: 50 Hz` paces logic at 50 ticks/s over 60 Hz output (one frame in six repeats; version byte bit 6 set); the toggle defaults to 50 for `SOR3_EU` and 60 for every other edition. PAL video cannot be selected (the console fixes it). What a PAL Saturn does with USA/Japan editions stays open until `M2.3-user`.
    - *Question:* When a player selects `Timing: 50 Hz` on a European edition (`boot_handoff_t.video_hz = 1`, Master Plan §6.1), should the Saturn:
      - (a) **Keep NTSC 60 Hz (`320×224`) VDP2 display output** for universal NTSC Saturn/CRT compatibility while pacing game logic at 50 ticks/s (5 logic ticks per 6 VBlanks, keeping 32 kHz `Streamed` ADPCM pitch unchanged and matching *SoR2*'s own PAL music-tempo compensation in `sor2_vblank_handler.c:170-174`), OR
      - (b) Switch VDP2 `TVMD` into hardware 50 Hz PAL video timing?

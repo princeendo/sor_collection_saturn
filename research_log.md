@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-10 — Colin chose Q-001 (A) and Q-002 (d)
+
+SoR2 Japan and Europe become separate editions (`SOR2_JP` 3, `SOR2_EU` 7)
+with their own scores and unlocks (`sat_save_t` version 2). The 50 Hz
+option paces logic at 50 ticks/s over 60 Hz output and defaults to 50
+only for SoR3 Europe. `M2.3-region` and `M2.3-user` are Ready; `M1.2`
+waits on `M1.1` only.
+
 ## 2026-12-10 — INV-002: edition, timing and save facts (Host)
 
 All six cartridges' version-register reads are decoded, with the version
