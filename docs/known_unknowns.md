@@ -336,8 +336,8 @@ soak that answers `$1FFD` as busy would cover the retry.
 
 ## SoR2 Synthesized level (M2.3-audio step 4, 2026-12-09)
 
-Measured in step 5: Synthesized is about 1 dB louder than Streamed on
-`$0100` (the "12 dB" was against the raw `render_stream` scale). Open: the
-voices' level against the FM (the reference render plays no DAC), and 499
-clipped samples where music, effects and voices add up in Streamed mode
-after a switch. Both for Colin's ear with the effects level decision.
+Voices: resolved 2026-12-09. They now go out at level 5, the YM2612's
+DAC-equals-one-channel balance, and the clip plateau is gone in both modes
+(research/m2.3-audio.md, "After close: voice level"). Open: the music is
+about 4–5 dB louder in Synthesized than in Streamed (step 5's "1 dB" was
+masked by unity-level voices). The streams have the headroom to be raised.

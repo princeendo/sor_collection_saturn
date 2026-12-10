@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-09 — SoR2 voice level: −12 dB, clipping gone (Emulator)
+
+SoR2's Z80 samples were packed at unity, 12 dB above the YM2612's balance
+(a full-scale DAC voice equals one full FM channel). At level 5 the
+Streamed clip plateau (6,498 samples at ±27,648 on the 2P route) is gone.
+With the voices quieter, Synthesized music measures about 4–5 dB louder
+than Streamed. That gap is open.
+
 ## 2026-12-09 — M2.3-audio step 8: gates; M2.3-audio closed (Emulator)
 
 The Streamed stream wraps and rejoins seamlessly under live effects, and a

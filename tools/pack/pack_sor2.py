@@ -187,6 +187,9 @@ def sfx_samples(rom: bytes, zram: bytes) -> list[sor2_dac.Play]:
     return plays
 
 
+VOICE_LEVEL = 5  # SCSP direct send level, 7 is unity, each step -6 dB
+
+
 def sfx_pack(plays: Sequence[sor2_dac.Play]) -> tuple[bytes | None, dict[str, Any]]:
     effects, rows, unique = [], [], {}
     for p in plays:
@@ -194,7 +197,9 @@ def sfx_pack(plays: Sequence[sor2_dac.Play]) -> tuple[bytes | None, dict[str, An
         _, rate = sor2_dac.to_pcm(sor2_dac.writes(p))
         pcm = bytes((v - 128) & 0xFF for v in values)
         unique.setdefault(pcm, len(pcm))
-        effects.append(sfx_pak.Sfx(pcm, rate))
+        # Level 5 (-12 dB), as ym_scsp's FM and DAC: the YM2612 DAC stands in for one
+        # 9-bit FM channel, so a full-scale voice is as loud as one full FM channel.
+        effects.append(sfx_pak.Sfx(pcm, rate, level=VOICE_LEVEL))
         rows.append({"request": f"${p.request:02X}", "source": h(p.rom) if p.rom is not None else "Z80 RAM",
                      "dpcm_bytes": p.length, "samples": len(pcm), "rate_hz": rate})
     info = {"effects": len(effects), "unique_samples": len(unique),
