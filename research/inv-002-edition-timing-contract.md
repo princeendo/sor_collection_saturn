@@ -23,8 +23,8 @@ is 1 on an overseas console and 0 on a Japanese one. Bit 6 is 1 on a PAL
 | Cartridge | Region lock | Bit 7 tests (overseas / Japan) | Bit 6 tests (PAL) |
 |---|---|---|---|
 | SoR1 World (`dd44f120…`) | none (`$308` is the TMSS check: version & `$0F`, then `"SEGA"` to `$A14000`) | 6 (`$B4B0`, `$B610`, `$B62A`, `$B682`, `$C378`, `$CC40`) | 0 |
-| SoR2 USA (`4a314edb…`) | none | 29 | 4: `$7A0`, `$1612`, `$1928`, `$57A6` |
-| SoR2 JP/EU (`edeb8a10…`) | none | 30 (one more, at `$5950`) | 4: `$7A0`, `$1616`, `$192C`, `$57B4` |
+| SoR2 USA (`4a314edb…`) | `$57A6`/`$57B0`: only an export NTSC console (`$80` in bits 7–6) passes; corrected 2026-12-10, see below | 29 | 4: `$7A0`, `$1612`, `$1928`, `$57A6` |
+| SoR2 JP/EU (`edeb8a10…`) | `$57AA`/`$57B4`: Japan or export PAL passes, export NTSC (`$80`) is locked out; corrected 2026-12-10 | 30 (one more, at `$5950`) | 4: `$7A0`, `$1616`, `$192C`, `$57B4` |
 | SoR3 USA (`c29f54a1…`) | `$89A`: version & `$C0` must be `$80` | 1 (`$2288`) | 10 |
 | SoR3 Europe (`e9ab569b…`) | the same code, wanting `$C0` (bytes `$8A7`, `$8BF`) | 1 | 10 |
 | Bare Knuckle III (`70d40c55…`) | `$6D0`: locks out version & `$C0` = `$80` | 0 | 10 |
@@ -37,8 +37,18 @@ by 4 bytes):
   already native (`sor2_vblank_handler.c:170-175`).
 - `$1612`: writes VDP register 1 = `$2C` (V30, a 240-line display).
 - `$1928`: a busy-wait (`$6EE` loops) before the Z80 handshake.
-- `$57A6`: a PAL console takes the same branch as a Japanese one, skipping
-  the overseas-only path at `$5806`.
+- `$57A6`: the region lock. On the USA cartridge a PAL or Japanese console
+  gets the "developed for use in North and South America" screen; on the
+  JP/EU cartridge an export NTSC console gets "outside North and South
+  America".
+
+**Correction (2026-12-10, M2.3-region step 2, Host).** This record first
+said SoR2 has no region lock. Running the reference showed the screens
+above (USA cartridge on `ntsc-j`; JP/EU cartridge on `ntsc-u`), and the
+JP/EU listing at `$57AA`–`$57BC` confirms it: bit 7 clear passes, bit 7
+set passes only with bit 6 set. So `SOR2_EU` cannot use `$A0`: it needs
+`$E0` (PAL, with SoR2's 50 Hz behaviour) or a native lock bypass; that
+goes back to Colin.
 
 SoR2 changes no gameplay speed on PAL, so a PAL Mega Drive plays it 1/6
 slower. **Confirmed** (Host): the USA and JP/EU cartridges have no PAL
@@ -65,7 +75,7 @@ the region locks above, and bit 6 must match the timing chosen:
 | `SOR1_JP` | SoR1 World | `$20` | — | |
 | `SOR2_USA` | SoR2 USA | `$A0` (today's `SOR2_SAT_VERSION`) | `$E0` | |
 | `SOR2_JP` | SoR2 JP/EU | `$20` | `$60` | Japanese text and Kanji paths (`M2.3-region`) |
-| `SOR2_EU` | SoR2 JP/EU | `$A0` | `$E0` | overseas paths of the JP/EU cartridge |
+| `SOR2_EU` | SoR2 JP/EU | locked out at `$A0` (corrected) | `$E0` | overseas paths of the JP/EU cartridge; 60 Hz needs a decision |
 | `SOR3_USA` | SoR3 USA | `$A0` | — (the lock wants `$80`) | |
 | `SOR3_JP` | Bare Knuckle III | `$20` | `$60` | |
 | `SOR3_EU` | SoR3 Europe | — (the lock wants `$C0`) | `$E0` | tuned for 50 ticks/s |
