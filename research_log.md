@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region step 4: the JP/EU cartridge alone builds its editions (host + Saturn emulator)
+
+A tracked recipe (copies from the JP/EU cartridge plus restored USA
+addresses, no other cartridge bytes) rebuilds the JP/EU image without the
+USA cartridge. Built from USA only, JP/EU only and both cartridges, each
+disc passes its pack checks. The JP/EU-only `/SOR2J` is byte-identical to
+the both-cartridges one, and its title matches the host. Record:
+research/m2.3-region.md.
+
 ## 2026-12-10 — M2.3-region: hold states' D6/D7 modelled; all routes pass in USA, Japan and Europe (host)
 
 The hold handlers' dead D6/D7 (the hit reaction's `move.b $49(a2),d6`

@@ -28,7 +28,12 @@
 #                        unless PACK_ALLOW_FAIL=1
 #                        With the JP/EU cartridge present, its packs go to
 #                        /SOR2J too (M2.3-region; SOR2.BIN opens them for
-#                        SOR2_JP and SOR2_EU).
+#                        SOR2_JP and SOR2_EU). Either cartridge alone is
+#                        enough: with JP/EU only the image comes from
+#                        tools/pack/sor2_jpeu_recipe.json, there is no
+#                        /SOR2 and SOR2_EDITION defaults to 3.
+#   SOR_INPUTS=DIR       the inputs folder instead of local/inputs/ (in the
+#                        repository; a test uses one cartridge's links)
 #   SOR2_EDITION=n       verification: the launcher starts SoR2 as edition n
 #                        (3 SOR2_JP, 7 SOR2_EU; the edition choice itself
 #                        comes with M2.3-user)
@@ -103,28 +108,35 @@ if [ -n "${AUDIO_DIR-}" ]; then
     done
 fi
 if [ -n "${SOR2_PACKS-}" ]; then
-    if ! "$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$output_dir/packs" \
-            --work "$output_dir/pack-work" ${PACK_ARGS-} >&2; then
-        [ -n "${PACK_ALLOW_FAIL-}" ] || { echo "pack_sor2: budget check failed" >&2; exit 1; }
-        echo "pack_sor2: budget check failed (PACK_ALLOW_FAIL=1: building on)" >&2
-    fi
-    rm -rf "$output_dir/pack-work"
-    mkdir -p "$output_dir/audio/SOR2"
-    cp "$output_dir/packs/SOR2/"*.PAK "$output_dir/audio/SOR2/"
-    cp "$output_dir/packs/pak_check.inc" "$gen_dir/sat_pak_check.inc"
-    # The JP/EU editions' packs (M2.3-region), when that cartridge is
-    # present: the cartridge rebuilt in USA addresses (sor2_jp_image.py),
-    # packed as the USA one, SFX.PAK from its own boot as a Japanese
-    # console; on the disc as /SOR2J.
     jp_work="$output_dir/jp-work"
     mkdir -p "$jp_work"
     roms=$(cd "$repo_dir" && ./invenv.sh python -c 'import sys; from pathlib import Path
 from tools.pack import pack_sor2
-us, jp = pack_sor2.find_roms(Path(sys.argv[1])); print(us); print(jp or "")' "$jp_work")
+us, jp = pack_sor2.find_roms(Path(sys.argv[1])); print(us or ""); print(jp or "")' "$jp_work")
     us_rom=$(printf '%s\n' "$roms" | sed -n 1p)
     jp_rom=$(printf '%s\n' "$roms" | sed -n 2p)
+    [ -n "$us_rom$jp_rom" ] || { echo "SOR2_PACKS=1: no SoR2 cartridge in local/inputs/" >&2; exit 1; }
+    if [ -n "$us_rom" ]; then
+        if ! "$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$output_dir/packs" --rom "$us_rom" \
+                ${jp_rom:+--jp "$jp_rom"} --work "$output_dir/pack-work" ${PACK_ARGS-} >&2; then
+            [ -n "${PACK_ALLOW_FAIL-}" ] || { echo "pack_sor2: budget check failed" >&2; exit 1; }
+            echo "pack_sor2: budget check failed (PACK_ALLOW_FAIL=1: building on)" >&2
+        fi
+        rm -rf "$output_dir/pack-work"
+        mkdir -p "$output_dir/audio/SOR2"
+        cp "$output_dir/packs/SOR2/"*.PAK "$output_dir/audio/SOR2/"
+        cp "$output_dir/packs/pak_check.inc" "$gen_dir/sat_pak_check.inc"
+    else
+        # JP/EU only: the launcher starts SoR2 as SOR2_JP unless told otherwise.
+        SOR2_EDITION=${SOR2_EDITION:-3}
+    fi
+    # The JP/EU editions' packs (M2.3-region), when that cartridge is
+    # present: the cartridge rebuilt in USA addresses (sor2_jp_image.py;
+    # without the USA cartridge, from its tracked recipe), packed as the
+    # USA one, SFX.PAK from its own boot as a Japanese console; on the
+    # disc as /SOR2J.
     if [ -n "$jp_rom" ]; then
-        "$repo_dir/invenv.sh" python -m tools.pack.sor2_jp_image "$us_rom" "$jp_rom" "$jp_work/img.md" \
+        "$repo_dir/invenv.sh" python -m tools.pack.sor2_jp_image "${us_rom:--}" "$jp_rom" "$jp_work/img.md" \
             --layout-out "$jp_work/layout.json" >&2
         if ! "$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$output_dir/packs-jp" --rom "$jp_work/img.md" \
                 --no-jp --layout "$jp_work/layout.json" --work "$jp_work" --sfx-rom "$jp_rom" \
@@ -134,6 +146,7 @@ us, jp = pack_sor2.find_roms(Path(sys.argv[1])); print(us); print(jp or "")' "$j
         fi
         mkdir -p "$output_dir/audio/SOR2J"
         cp "$output_dir/packs-jp/SOR2/"*.PAK "$output_dir/audio/SOR2J/"
+        [ -f "$gen_dir/sat_pak_check.inc" ] || cp "$output_dir/packs-jp/pak_check.inc" "$gen_dir/sat_pak_check.inc"
     fi
     rm -rf "$jp_work"
     # The M2.1b gate's other half: an .ADP per SoR2 music request on the disc,
@@ -173,7 +186,8 @@ sor2_flags=
 [ -z "${SOR2_CART_PACKS-}" ] || sor2_flags="$sor2_flags -DSOR2_CART_PACKS -DSOR2_MAX_PACKS=24u"
 
 # Editions present in local/inputs/ for MANIFEST.BIN (graceful: none is fine).
-"$repo_dir/invenv.sh" python -m tools.pack.rom_catalog --json "$gen_dir/rom-catalog.json" >&2
+"$repo_dir/invenv.sh" python -m tools.pack.rom_catalog "${SOR_INPUTS:-$repo_dir/local/inputs}" \
+    --json "$gen_dir/rom-catalog.json" >&2
 
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \

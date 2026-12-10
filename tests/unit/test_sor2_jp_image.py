@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import random
 
+import pytest
+
 from tools.pack import sor2_jp_image
 
 LAYOUT = {"stages": []}
@@ -100,3 +102,28 @@ def test_a_same_address_object_keeps_shift_0() -> None:
     shift = dict(table)
     assert shift[0x26000] == 0 and shift[0x26100] == 8
     assert not any(0x26000 < a < 0x26100 for a, _ in table)
+
+
+def test_the_recipe_rebuilds_the_image_from_the_jpeu_cartridge_alone() -> None:
+    us, jp = _carts()
+    jp[0x26208:0x2620C] = b"SAMY"
+    img, info = sor2_jp_image.build_image(bytes(us), bytes(jp), LAYOUT)
+    recipe = sor2_jp_image.write_recipe(bytes(jp), img, info, [])
+    assert sor2_jp_image.from_recipe(bytes(jp), recipe) == img
+    # its literals are the restored addresses only, no other cartridge bytes
+    assert all(
+        a in info["restored"]
+        for a, h in recipe["literals"]
+        for a in range(a, a + len(h) // 2)
+    )
+    with pytest.raises(ValueError):
+        sor2_jp_image.from_recipe(bytes(us), recipe)
+
+
+def test_the_recipe_refuses_bytes_that_are_not_addresses() -> None:
+    us, jp = _carts()
+    img, info = sor2_jp_image.build_image(bytes(us), bytes(jp), LAYOUT)
+    bad = bytearray(img)
+    bad[0x26300] ^= 0xFF
+    with pytest.raises(ValueError, match="neither"):
+        sor2_jp_image.write_recipe(bytes(jp), bytes(bad), info, [])

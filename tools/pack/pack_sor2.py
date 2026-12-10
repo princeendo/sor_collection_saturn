@@ -329,11 +329,13 @@ def build(out: Path, us_path: Path, jp_path: Path | None, layout: dict[str, Any]
     }
 
 
-def find_roms(work: Path) -> tuple[Path, Path | None]:
-    """The SoR2 cartridges rom_catalog finds (a .zip member is extracted to
-    ``work``)."""
+def find_roms(work: Path) -> tuple[Path | None, Path | None]:
+    """The SoR2 cartridges rom_catalog finds in local/inputs/ (or $SOR_INPUTS,
+    a folder in the repository), USA and JP/EU, None when absent (a .zip
+    member is extracted to ``work``)."""
+    import os
     import zipfile
-    cat = rom_catalog.catalog(REPO / "local" / "inputs")
+    cat = rom_catalog.catalog(Path(os.environ.get("SOR_INPUTS", REPO / "local" / "inputs")))
     found = {e["edition"]: e["source"] for e in cat["editions"] if e["present"]}
 
     def path(source: str) -> Path:
@@ -345,9 +347,10 @@ def find_roms(work: Path) -> tuple[Path, Path | None]:
             return dest
         return REPO / source
 
-    if "SOR2_USA" not in found:
-        raise FileNotFoundError("SoR2 USA cartridge not in local/inputs/")
-    return path(found["SOR2_USA"]), path(found["SOR2_JP"]) if "SOR2_JP" in found else None
+    def present(edition: str) -> Path | None:
+        return path(found[edition]) if edition in found else None
+
+    return present("SOR2_USA"), present("SOR2_JP")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -366,6 +369,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = ap.parse_args(argv)
     args.work.mkdir(parents=True, exist_ok=True)
     us, jp = (args.rom, args.jp) if args.rom else find_roms(args.work)
+    if us is None:
+        raise FileNotFoundError("SoR2 USA cartridge not in local/inputs/ (give --rom)")
     if args.no_jp:
         jp = None
     grow = {k: int(v) for k, v in (g.split("=") for g in args.grow)}

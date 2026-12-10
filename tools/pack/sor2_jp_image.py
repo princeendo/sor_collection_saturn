@@ -12,9 +12,13 @@ USA cartridge lacks is not in the image; it becomes edition branches in
 the C.
 
 The image is derived from the cartridges: keep it under build/ or local/.
+Its recipe (tools/pack/sor2_jpeu_recipe.json, tracked) holds no cartridge
+bytes: copies from the JP/EU cartridge, and literals that are only the
+restored USA addresses. With it the JP/EU cartridge alone rebuilds the
+image (USA given as `-`), checked by both cartridges' hashes.
 
-    python -m tools.pack.sor2_jp_image USA JPEU OUT [--layout FILE]
-        [--layout-out FILE] [--map FILE]
+    python -m tools.pack.sor2_jp_image USA|- JPEU OUT [--layout FILE]
+        [--layout-out FILE] [--map FILE] [--recipe FILE] [--recipe-out FILE]
 
 The map file (`--map`) is what tests/parity/sor2_native_run.c's `--jpeu`
 takes to compare a native run on these packs with the JP/EU cartridge.
@@ -32,6 +36,7 @@ from typing import Any
 
 from tools.pack import pack_sor2, sor2_census, sor2_lz
 
+RECIPE = Path(__file__).with_name("sor2_jpeu_recipe.json")
 CODE_END = (
     0x25000  # code area: the two cartridges' shifts are exact below here (INV-002 §2)
 )
@@ -136,11 +141,13 @@ def build_image(
         if 0 <= b < len(jp):
             img[a] = jp[b]
     pointers = 0
+    restored: set[int] = set()  # bytes holding a USA address (the recipe's literals)
     for a in range(0, len(us) - 3, 2):
         uv = int.from_bytes(us[a : a + 4], "big")
         iv = int.from_bytes(img[a : a + 4], "big")
         if uv != iv and uv < len(us) and iv - uv == shift(uv):
             img[a : a + 4] = us[a : a + 4]
+            restored.update(range(a, a + 4))
             pointers += 1
     # DMA source registers kept as words ($95ll $96mm $97hh: the art tables)
     for a in range(0, len(us) - 5, 2):
@@ -154,6 +161,7 @@ def build_image(
         uv = dma_source(us, a)
         if uv != dma_source(img, a) and dma_source(img, a) - uv == shift(uv):
             img[a + 1 : a + 6 : 2] = us[a + 1 : a + 6 : 2]
+            restored.update(range(a + 1, a + 6, 2))
             pointers += 1
     streams = 0
     for a in lz_sources(layout):
@@ -178,7 +186,78 @@ def build_image(
         "bytes_differing_from_usa": differ,
         "moved": moved,
         "moved_data": moved_data,
+        "restored": restored,
+        "shift": shift,
     }
+
+
+def write_recipe(
+    jp: bytes, img: bytes, info: dict[str, Any], rows: list[str]
+) -> dict[str, Any]:
+    """The image as copies from the JP/EU cartridge plus literal bytes, which
+    must all be restored USA addresses (pointers, DMA source registers): a
+    build with the JP/EU cartridge alone replays it (from_recipe)."""
+    shift, restored = info["shift"], set(info["restored"])
+    # the moves' rewritten words: new addresses (DMA register bytes, record pointers)
+    restored.update(a + k for *_, a in info["moved"] for k in (1, 3, 5))
+    restored.update(a + k for *_, a in info["moved_data"] for k in range(4))
+    block = {}  # moved blocks: image address -> JP/EU delta
+    for new, b, n, _ in info["moved"] + info["moved_data"]:
+        for k in range(n):
+            block[new + k] = b - new
+    copies: list[list[int]] = []
+    literals: list[list[Any]] = []
+    a, last = 0, 0
+    while a < len(img):
+        run, delta = 0, 0
+        for d in (last, block.get(a, shift(a))):
+            n = 0
+            while (
+                a + n < len(img)
+                and 0 <= a + n + d < len(jp)
+                and img[a + n] == jp[a + n + d]
+            ):
+                n += 1
+            if n > run:
+                run, delta = n, d
+        if run >= 4 or (run and a not in restored):
+            copies.append([a, a + delta, run])
+            a, last = a + run, delta
+            continue
+        if a not in restored:
+            raise ValueError(
+                f"${a:06X}: an image byte neither from the JP/EU cartridge"
+                " nor an address"
+            )
+        if literals and literals[-1][0] + len(literals[-1][1]) // 2 == a:
+            literals[-1][1] += f"{img[a]:02x}"
+        else:
+            literals.append([a, f"{img[a]:02x}"])
+        a += 1
+    return {
+        "jpeu_sha256": hashlib.sha256(jp).hexdigest(),
+        "image_sha256": hashlib.sha256(img).hexdigest(),
+        "size": len(img),
+        "copies": copies,
+        "literals": literals,
+        "moved": info["moved"],
+        "moved_data": info["moved_data"],
+        "map": rows,
+    }
+
+
+def from_recipe(jp: bytes, recipe: dict[str, Any]) -> bytes:
+    if hashlib.sha256(jp).hexdigest() != recipe["jpeu_sha256"]:
+        raise ValueError("not the JP/EU cartridge the recipe was made from")
+    img = bytearray(recipe["size"])
+    for dst, src, n in recipe["copies"]:
+        img[dst : dst + n] = jp[src : src + n]
+    for dst, hexed in recipe["literals"]:
+        raw = bytes.fromhex(hexed)
+        img[dst : dst + len(raw)] = raw
+    if hashlib.sha256(img).hexdigest() != recipe["image_sha256"]:
+        raise ValueError("the recipe does not rebuild its image")
+    return bytes(img)
 
 
 RECORD = (
@@ -275,9 +354,23 @@ def move_art(
     return moved
 
 
+def map_rows(table: list[tuple[int, int]], info: dict[str, Any]) -> list[str]:
+    """The shift table, one 'USA SHIFT' line per change, then each moved block."""
+    rows, last = [], None
+    for a, sh in table:
+        if sh != last:
+            rows.append(f"{a:06X} {sh}")
+            last = sh
+    for new, b, _n, _ in sorted(
+        {m[0]: m for m in info["moved"] + info["moved_data"]}.values()
+    ):
+        rows.append(f"{new:06X} {b - new}")
+    return rows
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("usa", type=Path)
+    ap.add_argument("usa", help="the USA cartridge, or - with --recipe")
     ap.add_argument("jpeu", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--layout", type=Path, default=pack_sor2.LAYOUT)
@@ -292,15 +385,38 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         help="also write the shift table, one 'USA SHIFT' line per change",
     )
-    args = ap.parse_args(argv)
-    img, info = build_image(
-        args.usa.read_bytes(),
-        args.jpeu.read_bytes(),
-        json.loads(args.layout.read_text()),
+    ap.add_argument(
+        "--recipe", type=Path, default=RECIPE, help="the recipe, with USA given as -"
     )
+    ap.add_argument(
+        "--recipe-out", type=Path, help="also write the recipe (both cartridges)"
+    )
+    args = ap.parse_args(argv)
+    jp = args.jpeu.read_bytes()
+    given = json.loads(args.layout.read_text())
+    if args.usa == "-":
+        recipe = json.loads(args.recipe.read_text())
+        img = from_recipe(jp, recipe)
+        info: dict[str, Any] = {
+            "moved": [tuple(m) for m in recipe["moved"]],
+            "moved_data": [tuple(m) for m in recipe["moved_data"]],
+            "from_recipe": args.recipe.name,
+        }
+        rows = recipe["map"]
+    else:
+        us = Path(args.usa).read_bytes()
+        img, info = build_image(us, jp, given)
+        rows = map_rows(
+            shift_table(us, jp, frozenset(lz_sources(given)), same_address(given)), info
+        )
+        if args.recipe_out:
+            args.recipe_out.write_text(
+                json.dumps(write_recipe(jp, img, info, rows)) + "\n"
+            )
+        del info["restored"], info["shift"]
     args.out.write_bytes(img)
     if args.layout_out:
-        layout = json.loads(args.layout.read_text())
+        layout = dict(given)
         layout["rom_sha256"] = hashlib.sha256(img).hexdigest()
         layout["menu_lz"] = layout["menu_lz"] + layout.pop("menu_lz_jpeu", [])
         for new, _, n, word in {
@@ -319,18 +435,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             layout["core"]["ranges"].append(f"{new:06X}+{RECORD:X}")
         args.layout_out.write_text(json.dumps(layout, indent=1) + "\n")
     if args.map:
-        rows, last = [], None
-        given = json.loads(args.layout.read_text())
-        streams = frozenset(lz_sources(given))
-        us_b, jp_b = args.usa.read_bytes(), args.jpeu.read_bytes()
-        for a, s in shift_table(us_b, jp_b, streams, same_address(given)):
-            if s != last:
-                rows.append(f"{a:06X} {s}")
-                last = s
-        for new, b, _n, _ in sorted(
-            {m[0]: m for m in info["moved"] + info["moved_data"]}.values()
-        ):
-            rows.append(f"{new:06X} {b - new}")
         args.map.write_text("\n".join(rows) + "\n")
     moved = info.pop("moved")
     info["records_moved"] = len({m[0] for m in info.pop("moved_data")})
