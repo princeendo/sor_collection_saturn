@@ -904,6 +904,17 @@ int main(void) {
         scu_ihr_guard();
         const uint32_t frame = s_t.frames + 1u;
         v1_ends_note(frame);
+#if defined(SOR2_SWITCH_FRAMES)
+        { /* test builds (SOR2_SWITCH): toggle the audio mode at these frames */
+            static const uint32_t k_switch[] = { SOR2_SWITCH_FRAMES };
+            for (uint32_t i = 0; i < sizeof(k_switch) / sizeof(k_switch[0]); i++) {
+                if (frame == k_switch[i]) {
+                    sor2_sat_sound_switch(sat_audio_mode() == SAT_AUDIO_STREAMED ? SAT_AUDIO_SYNTHESIZED
+                                                                                 : SAT_AUDIO_STREAMED);
+                }
+            }
+        }
+#endif
 
         /* The pads: the newest SMPC results (the INTBACK issued at the
          * last VBlank-out), then the pad step the last frame's VBlank

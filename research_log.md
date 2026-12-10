@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-09 — M2.3-audio step 5: mode switch (Emulator)
+
+SoR2 switches Streamed → Synthesized → Streamed mid-stage: on both carts the
+0x5351 handshake took one try each way, the reloaded SFX.PAK bank's CRC
+matched the pack, and the stream played again with no starves. Each switch
+holds the game while SFX.PAK reloads (2.35 s and 3.2 s of silence); L and
+R stop on the same sample. Synthesized is about 1 dB louder than Streamed
+(step 4's 12 dB was against the raw render scale). Record:
+research/m2.3-audio.md.
+
 ## 2026-12-09 — M2.3-audio step 4: Synthesized mode (Emulator)
 
 SoR2 runs its whole native sound driver through `ym_scsp` and the 68EC000

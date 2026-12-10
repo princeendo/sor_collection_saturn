@@ -74,6 +74,8 @@ static sor2_sat_sound_stats_t s_stats;
 static uint16_t s_pending = NO_REQUEST; /* music to start, 0 to stop */
 static uint16_t s_starting;               /* the request whose stream is starting, 0 if none */
 static uint16_t s_hold = NO_REQUEST;      /* the frame's last $0000 / $0001 / $0002 */
+static uint16_t s_music;                  /* the last $01xx request, 0 after a fade or a start */
+static int s_switch = -1;                 /* the mode to switch to, -1 none */
 
 static void fx_ym(void *ctx, uint8_t port, uint8_t value) { (void)ctx; sat_audio_fx_ym(port, value); }
 static void fx_psg(void *ctx, uint8_t value) { (void)ctx; sat_audio_fx_psg(value); }
@@ -96,6 +98,11 @@ static bool synth(void) { return sat_audio_mode() == SAT_AUDIO_SYNTHESIZED; }
 void sor2_sound_request(uint16_t request) {
     s_stats.requests++;
     s_stats.last_request = request;
+    if ((request & 0xFF00u) == 0x0100u) {
+        s_music = request;
+    } else if (request == 0x0001u) {
+        s_music = 0u;
+    }
     if (synth()) {
         s_stats.effects += request >= 0x0300u;
         sor2_snd_set_io(&k_fx_io);
@@ -129,6 +136,7 @@ void sor2_sound_driver(uint32_t entry) {
         }
     } else if (entry == DRIVER_START) {
         s_pending = synth() ? NO_REQUEST : 0u;
+        s_music = 0u;
         sor2_snd_set_io(&k_fx_io);
         sor2_snd_reset();
     } else {
@@ -136,7 +144,40 @@ void sor2_sound_driver(uint32_t entry) {
     }
 }
 
+void sor2_sat_sound_switch(sat_audio_mode_t mode) { s_switch = (int)mode; }
+
+/*
+ * The switch: a full sound reset into the new mode, then the driver's start
+ * ($04000C) and the music again. shortcut: a pause or fade in progress and
+ * the effects playing are not carried over (the music restarts from its
+ * start); enough for a menu switch, revisit if the switch moves in-game.
+ */
+static void do_switch(sat_audio_mode_t mode) {
+    sat_audio_mode_report_t rep;
+    const bool ok = sat_audio_set_mode(mode, &rep);
+    s_stats.switches++;
+    s_stats.switch_tries = rep.tries;
+    s_stats.switch_bank_crc = rep.bank_crc;
+    s_stats.switch_pak_crc = rep.pak_crc;
+    s_stats.switch_failures += !ok || (mode == SAT_AUDIO_STREAMED && rep.bank_crc != rep.pak_crc);
+    s_stats.playing = 0u;
+    s_starting = 0u;
+    s_hold = NO_REQUEST;
+    sor2_snd_set_io(&k_fx_io);
+    sor2_snd_reset();
+    if (mode == SAT_AUDIO_SYNTHESIZED) {
+        s_pending = NO_REQUEST;
+        if (s_music != 0u) sor2_snd_request(s_music);
+    } else {
+        s_pending = s_music != 0u ? s_music : NO_REQUEST;
+    }
+}
+
 void sor2_sat_sound_frame(void) {
+    if (s_switch >= 0) {
+        do_switch((sat_audio_mode_t)s_switch);
+        s_switch = -1;
+    }
     if (s_pending != NO_REQUEST) {
         const uint16_t r = s_pending;
         s_pending = NO_REQUEST;

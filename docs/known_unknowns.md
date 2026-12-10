@@ -336,8 +336,8 @@ soak that answers `$1FFD` as busy would cover the retry.
 
 ## SoR2 Synthesized level (M2.3-audio step 4, 2026-12-09)
 
-Synthesized output in Mednafen is about 12 dB above the `render_stream`
-(ymfm) reference, the scale of the `.ADP` streams, on the 2P route; a
-switch between modes would jump in level. The reference render plays no
-DAC, so the voices' level against the FM is unmeasured. Step 5 compares
-both modes on one route.
+Measured in step 5: Synthesized is about 1 dB louder than Streamed on
+`$0100` (the "12 dB" was against the raw `render_stream` scale). Open: the
+voices' level against the FM (the reference render plays no DAC), and 499
+clipped samples where music, effects and voices add up in Streamed mode
+after a switch. Both for Colin's ear with the effects level decision.

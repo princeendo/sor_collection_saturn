@@ -116,6 +116,14 @@ typedef struct {
     uint32_t driver_frames; /* sor2_sound_driver($040000 / $040004) calls */
     uint16_t last_request;
     uint16_t playing;      /* the request whose stream plays, 0 if none */
+    /* Mode switches (sor2_sat_sound_switch): how many, how many failed
+     * (no 0x5351 handshake, or a Streamed bank whose CRC is not SFX.PAK's),
+     * and the last one's handshake tries and the two CRCs. */
+    uint32_t switches;
+    uint32_t switch_failures;
+    uint32_t switch_tries;
+    uint32_t switch_bank_crc;
+    uint32_t switch_pak_crc;
 } sor2_sat_sound_stats_t;
 
 /* The frame's sound work, run by the scheduler outside the logic fiber:
@@ -123,6 +131,10 @@ typedef struct {
  * stops), then sat_audio_update moves the stream's sectors. */
 void sor2_sat_sound_frame(void);
 const sor2_sat_sound_stats_t *sor2_sat_sound_stats(void);
+/* Switch the audio mode at the next sor2_sat_sound_frame (master plan §3.2
+ * full reset, 0x5351 handshake): the driver restarts and the music playing
+ * carries over, from its start, into the new mode. */
+void sor2_sat_sound_switch(sat_audio_mode_t mode);
 
 /* --- stops (sor2_sat_main.c) --- */
 
