@@ -1951,3 +1951,19 @@ pass branch for `ED_SOR2_EU` only. At 50 Hz Europe reports `$E0` and
 needs no bypass. Every other read of the version byte sees `$A0`, so
 SoR2's own PAL behaviour (sound step, 240 lines, delay) stays off at
 60 Hz. Record: [research/m2.3-region.md](../research/m2.3-region.md).
+
+## D-133 — SoR2 JP/EU editions: one image in USA addresses, built from either cartridge (2026-12-10)
+
+**Finding (Host, Saturn emulator).** The JP/EU cartridge rebuilt in USA
+addresses (`tools/pack/sor2_jp_image.py`) and packed by the USA packer
+gives `SOR2_JP` and `SOR2_EU` their own packs (`/SOR2J`). The native game
+runs both editions on its USA-address code with three edition branches
+and the lifted Kanji writer. All M2.2a routes, the join and the
+no-hold run match the reference natively in USA, Japan (`ntsc-j`) and
+Europe (`ntsc-u`, lock-passed reference), with the lost ticks the same in
+each. A tracked recipe (copies plus restored USA addresses, no other
+cartridge bytes) rebuilds the image from the JP/EU cartridge alone.
+Muted Mednafen pictures for title, story, select screen and Stage 1 HUD
+match `md_render` in both editions, stock and `extram4`. Record:
+[research/m2.3-region.md](../research/m2.3-region.md).
+

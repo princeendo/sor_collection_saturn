@@ -18,6 +18,7 @@
 #   LINK_LAYOUT=yaul     link with the pinned yaul.x instead of sor.x: the
 #                        game BINs then carry .bss and fail the 400 KiB cap
 #   AUDIO_DIR=DIR        put DIR/AUDIO/*.ADP and DIR/SOR2/SFX.PAK on the disc
+#                        (and DIR/SOR1, SOR2, SOR2J, SOR3 *.PAK)
 #                        (tools/pack/render_bgm_streams.py, tools/pack/sfx_pak.py;
 #                        untracked, from the user's ROM). Without it the games
 #                        run Streamed mode with no stream and no SFX bank.
@@ -99,7 +100,7 @@ gen_dir="$output_dir/gen"
 mkdir -p "$gen_dir"
 mkdir -p "$output_dir/audio"
 if [ -n "${AUDIO_DIR-}" ]; then
-    for dir in AUDIO SOR1 SOR2 SOR3; do
+    for dir in AUDIO SOR1 SOR2 SOR2J SOR3; do
         for f in "$AUDIO_DIR/$dir"/*.ADP "$AUDIO_DIR/$dir"/*.PAK; do
             [ -f "$f" ] || continue
             mkdir -p "$output_dir/audio/$dir"

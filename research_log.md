@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region Done (host + Saturn emulator)
+
+Pictures of SoR2 JP and EU on the Saturn: the story, both titles, the
+select screen and Stage 1 with Sammy/Skate on the HUD. All match the
+host with 0 differing pixels, Japan also with `extram4`. With step 4's
+JP/EU-only build and the all-routes host runs, M2.3-region closes
+(D-133). Next for SoR2: M2.3-user. Record: research/m2.3-region.md.
+
 ## 2026-12-10 — M2.3-region step 4: the JP/EU cartridge alone builds its editions (host + Saturn emulator)
 
 A tracked recipe (copies from the JP/EU cartridge plus restored USA
