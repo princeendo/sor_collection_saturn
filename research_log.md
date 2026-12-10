@@ -1,5 +1,12 @@
 # Research Log
 
+## 2026-12-09 — M2.3-audio step 6: all 26 SoR2 streams (Host)
+
+The full stream set re-rendered in five minutes and passes
+`render_bgm_streams check` 26/26 without `PACK_ALLOW_FAIL`; every file is
+byte-identical to its earlier render (M2.1b record, M2.2b slice). Stored in
+`local/m23-audio` (116 MB, untracked).
+
 ## 2026-12-09 — M2.3-audio step 5: mode switch (Emulator)
 
 SoR2 switches Streamed → Synthesized → Streamed mid-stage: on both carts the
