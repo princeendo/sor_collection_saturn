@@ -60,6 +60,7 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
         ("tests/c/test_aot_div.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_ym_scsp.c", ("src/audio/ym_scsp.c", "tools/host_ref/mdrt/m68k.c", "tools/host_ref/mdrt/md_dac.c")),
         ("tests/c/test_ym_scsp_direct.c", ("src/audio/ym_scsp.c",)),
+    ("tests/c/test_sat_sound_provider.c", ("src/common/sat_sound_provider.c",)),
         ("tests/c/test_replay.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_native.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_hwcost_format.c", ("saturn/hwcost/rows.c",)),

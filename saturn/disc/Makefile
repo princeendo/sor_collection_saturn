@@ -6,7 +6,7 @@ include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 COMMON_SRCS := sat_crc32.c sat_hw.c sat_video.c sat_pad.c sat_pak.c sat_pak_table.c sat_spak.c sat_bup.c \
 	sat_exec.c sat_heap.c exec_switch.sx
 # Games: dual-mode audio (M0.3); ym_scsp.c is the Synthesized backend (§4.2).
-GAME_SRCS := sat_audio.c ym_scsp.c
+GAME_SRCS := sat_audio.c ym_scsp.c sat_sound_provider.c
 
 ifeq ($(TARGET),launcher)
 SH_PROGRAM := LAUNCHER

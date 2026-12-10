@@ -22,6 +22,7 @@
 #include <stdint.h>
 
 #include "sat_audio.h"
+#include "sat_sound_provider.h"
 #include "sor2_vdp_port.h"
 
 /* --- I/O shim (sor2_sat_io.c) --- */
@@ -135,6 +136,11 @@ const sor2_sat_sound_stats_t *sor2_sat_sound_stats(void);
  * full reset, 0x5351 handshake): the driver restarts and the music playing
  * carries over, from its start, into the new mode. */
 void sor2_sat_sound_switch(sat_audio_mode_t mode);
+/* Point the native driver's device writes at sat_audio (the Sound Room's
+ * Synthesized audition, sor2_sat_provider.c). */
+void sor2_sat_sound_use_driver(void);
+/* SoR2's Sound Room provider (sat_sound_provider.h). */
+extern const sat_sound_provider_t g_sor2_sound_provider;
 
 /* --- stops (sor2_sat_main.c) --- */
 

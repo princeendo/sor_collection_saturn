@@ -146,6 +146,8 @@ void sor2_sound_driver(uint32_t entry) {
 
 void sor2_sat_sound_switch(sat_audio_mode_t mode) { s_switch = (int)mode; }
 
+void sor2_sat_sound_use_driver(void) { sor2_snd_set_io(&k_fx_io); }
+
 /*
  * The switch: a full sound reset into the new mode, then the driver's start
  * ($04000C) and the music again. shortcut: a pause or fade in progress and

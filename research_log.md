@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-09 — M2.3-audio step 7: Sound Room provider (Host)
+
+A game-neutral provider table (`sat_sound_provider.h`) and SoR2's
+provider: 26 streams, 58 PCM samples, Synthesized through the native
+driver, with a full sound reset on every mode change. Host tests cover the
+audition rules and the table against `bgm_tables.json`; the launcher's
+jukebox (M1.3-sound) is its first user.
+
 ## 2026-12-09 — M2.3-audio step 6: all 26 SoR2 streams (Host)
 
 The full stream set re-rendered in five minutes and passes
