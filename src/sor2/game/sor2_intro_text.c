@@ -134,6 +134,10 @@ enum {
     FADE_OUT_FRAMES = 0xFFFF9106u,
     EXPORT_TEXT = 0x02496Eu,      /* the export text's line table */
     EXPORT_TILE_BASE = 0x0760u,
+    JAPANESE_TEXT = 0x024682u,    /* the Japanese text's line table, two bytes a character */
+    KANJI_STREAM = 0x02F950u,     /* LZ: the kanji font */
+    KANA_STREAM = 0x02FF80u,      /* LZ: the font the end also uses */
+    STORY_BUFFER = 0xFFFF0000u,
     FIRST_ROW_EXPORT = 0x18u,     /* the first line's text row */
     FIRST_ROW_JAPANESE = 0x15u,
     TEXT_WAIT = 0x3Cu,            /* frames before the later lines */
@@ -321,14 +325,33 @@ static void text_step4(void) {
 }
 
 /*
+ * @routine $023948
+ *
+ * Step 0's Japanese set-up: the kanji font ($02F950) unpacked to $FF0000
+ * ($0030C0) and sent by DMA ($0BC0 words to VRAM $0100, with the Z80 off
+ * the bus, the first word again by the CPU), the font $02FF80 unpacked to
+ * $FF0000, the text's map and slots cleared ($02449A), the Japanese line
+ * table ($024682), two bytes a character and tile base 0. Interrupt
+ * masking is left out.
+ */
+static void japanese_setup(void) {
+    (void)sor2_decompress(KANJI_STREAM, STORY_BUFFER);
+    sor2_dma_with_bus(0x940B93C0u, 0x96809500u, 0x977Fu, 0x4100u, 0x0080u, 0x41000000u, sor2_r16(STORY_BUFFER));
+    (void)sor2_decompress(KANA_STREAM, STORY_BUFFER);
+    sor2_story_text_clear();
+    sor2_w32(TEXT_TABLE, JAPANESE_TEXT);
+    sor2_w8(TEXT_CHAR_SIZE, 2u);
+    sor2_w16(TILE_BASE, 0u);
+}
+
+/*
  * @routine $02391E
  *
  * One frame of the intro's story text (called while $FF9110 is set):
  * $FF9014 counts the frames and $FF9012 picks the step (the table at
  * $023934). Step 0 sets the text up: on an export console the export
  * line table ($02496E), one byte a character and the font ($001C40, tile
- * base $0760; the Japanese set-up, with its kanji font, is outside the
- * slice); then the story's colours ($023A2E), the next step, the text's
+ * base $0760), on a Japanese console its own set-up ($023948); then the story's colours ($023A2E), the next step, the text's
  * scroll ($023A62), the story's palette ($02453E) and $FF9104, $FF9106,
  * $FF9014 cleared. Step 1 types the first line on row $18 ($15 on a
  * Japanese console; $023F70) until line 1 is reached, then holds with
@@ -348,7 +371,7 @@ void sor2_story_text_frame(void) {
             sor2_load_font();
             sor2_w16(TILE_BASE, EXPORT_TILE_BASE);
         } else {
-            sor2_outside_slice(0x023948u);
+            japanese_setup();
         }
         sor2_story_colours();
         sor2_w16(TEXT_STEP, (uint16_t)(sor2_r16(TEXT_STEP) + 1u));

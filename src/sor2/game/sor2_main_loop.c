@@ -9,6 +9,8 @@
  */
 #include "sor2_game.h"
 
+bool g_sor2_jpeu, g_sor2_lock_bypass;
+
 enum {
     SCREEN_MODE = 0xFFFFFC00u,  /* word: the next mode, $FFFF for none */
     MODE_FLAGS = 0xFFFFFC02u,   /* word: the mode ($7C bits index the table) */

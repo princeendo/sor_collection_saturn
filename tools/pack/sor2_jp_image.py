@@ -13,13 +13,17 @@ the C.
 
 The image is derived from the cartridges: keep it under build/ or local/.
 
-    python -m tools.pack.sor2_jp_image USA JPEU OUT [--layout FILE]
+    python -m tools.pack.sor2_jp_image USA JPEU OUT [--layout FILE] [--layout-out FILE] [--map FILE]
+
+The map file (`--map`) is what tests/parity/sor2_native_run.c's `--jpeu`
+takes to compare a native run on these packs with the JP/EU cartridge.
 """
 
 from __future__ import annotations
 
 import argparse
 import bisect
+import hashlib
 import json
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
@@ -30,8 +34,8 @@ from tools.pack import pack_sor2, sor2_lz
 CODE_END = 0x25000  # code area: the two cartridges' shifts are exact below here (INV-002 §2)
 
 
-def shift_map(us: bytes, jp: bytes) -> Callable[[int], int]:
-    """USA address -> JP/EU shift."""
+def shift_table(us: bytes, jp: bytes) -> list[tuple[int, int]]:
+    """(USA address, JP/EU shift) from that address on, sorted."""
     anchors = pack_sor2.address_map(us, jp, step=16, width=32)
     keys = [a for a, _ in anchors]
 
@@ -48,7 +52,12 @@ def shift_map(us: bytes, jp: bytes) -> Callable[[int], int]:
         vj = int.from_bytes(jp[b:b + 4], "big")
         if abs(vj - v) < 0x20000 and vj - v != anchor_shift(v):
             named.setdefault(v, vj - v)
-    table = sorted({**dict(anchors), **named}.items())
+    return sorted({**dict(anchors), **named}.items())
+
+
+def shift_map(us: bytes, jp: bytes) -> Callable[[int], int]:
+    """USA address -> JP/EU shift."""
+    table = shift_table(us, jp)
     tkeys = [a for a, _ in table]
 
     def shift(a: int) -> int:
@@ -61,7 +70,7 @@ def lz_sources(layout: dict[str, Any]) -> Iterator[int]:
     for st in layout["stages"]:
         for src, _ in st["lz"]:
             yield int(src, 16)
-    for key in ("common_lz", "menu_lz", "ending_lz"):
+    for key in ("common_lz", "menu_lz", "ending_lz", "menu_lz_jpeu"):
         for src, _ in layout.get(key) or []:
             yield int(src, 16)
 
@@ -101,9 +110,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("jpeu", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--layout", type=Path, default=pack_sor2.LAYOUT)
+    ap.add_argument("--layout-out", type=Path,
+                    help="also write the layout for packing the image: its hash, menu_lz_jpeu in MENU.PAK")
+    ap.add_argument("--map", type=Path, help="also write the shift table, one 'USA SHIFT' line per change")
     args = ap.parse_args(argv)
     img, info = build_image(args.usa.read_bytes(), args.jpeu.read_bytes(), json.loads(args.layout.read_text()))
     args.out.write_bytes(img)
+    if args.layout_out:
+        layout = json.loads(args.layout.read_text())
+        layout["rom_sha256"] = hashlib.sha256(img).hexdigest()
+        layout["menu_lz"] = layout["menu_lz"] + layout.pop("menu_lz_jpeu", [])
+        args.layout_out.write_text(json.dumps(layout, indent=1) + "\n")
+    if args.map:
+        rows, last = [], None
+        for a, s in shift_table(args.usa.read_bytes(), args.jpeu.read_bytes()):
+            if s != last:
+                rows.append(f"{a:06X} {s}")
+                last = s
+        args.map.write_text("\n".join(rows) + "\n")
     print(json.dumps(info))
     return 0
 

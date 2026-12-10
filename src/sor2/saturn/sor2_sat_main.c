@@ -869,6 +869,10 @@ int main(void) {
 
     sor2_sat_io_reset();
     sor2_sat_io_set_version(sor2_sat_version_for(h->edition_id));
+    /* The JP/EU editions' packs come from that cartridge; Europe at 60 Hz
+     * passes its region lock (D-132; 50 Hz comes with M2.3-user). */
+    g_sor2_jpeu = h->edition_id == ED_SOR2_JP || h->edition_id == ED_SOR2_EU;
+    g_sor2_lock_bypass = h->edition_id == ED_SOR2_EU;
     sor2_sat_io_set_clock(frt);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
     s_text_vdp2 = *vdp2_regs_get();

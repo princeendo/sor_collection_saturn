@@ -578,13 +578,73 @@ static void next_pads(uint16_t out[2]) {
     s_span_used++;
 }
 
+static uint32_t us_to_jp(uint32_t a);
+
 static bool at_frame_wait(uint32_t pc) {
-    pc &= 0xFFFFFFu;
-    return pc == 0x001A4Eu || pc == 0x001A52u || pc == 0x001A6Cu || pc == 0x001A70u;
+    pc &= 0xFFFFFFu; /* a JP/EU reference's wait is where the USA one moved to */
+    return pc == us_to_jp(0x001A4Eu) || pc == us_to_jp(0x001A52u) || pc == us_to_jp(0x001A6Cu) ||
+           pc == us_to_jp(0x001A70u);
+}
+
+/* --jpeu MAP: the reference runs the JP/EU cartridge and the native side
+ * its packs in USA addresses (tools/pack/sor2_jp_image.py). The map gives
+ * each USA address's JP/EU shift. A reference value that is the JP/EU
+ * address of the native side's USA one compares equal: a 32-bit ROM
+ * address in work RAM, and the VDP's DMA source. */
+static struct { uint32_t at; int32_t shift; } *s_map;
+static size_t s_map_n;
+
+static bool load_map(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (f == NULL) return false;
+    unsigned at;
+    int shift;
+    size_t cap = 0u;
+    while (fscanf(f, "%x %d", &at, &shift) == 2) {
+        if (s_map_n == cap) {
+            cap = cap ? cap * 2u : 4096u;
+            s_map = realloc(s_map, cap * sizeof *s_map);
+            if (s_map == NULL) abort();
+        }
+        s_map[s_map_n].at = at;
+        s_map[s_map_n].shift = shift;
+        s_map_n++;
+    }
+    fclose(f);
+    return s_map_n != 0u;
+}
+
+static uint32_t us_to_jp(uint32_t a) {
+    size_t lo = 0u, hi = s_map_n;
+    while (hi - lo > 1u) {
+        const size_t mid = (lo + hi) / 2u;
+        if (s_map[mid].at <= a) lo = mid; else hi = mid;
+    }
+    return s_map_n != 0u && s_map[lo].at <= a ? (uint32_t)((int32_t)a + s_map[lo].shift) : a;
+}
+
+/* Whether the reference's long `r` is the JP/EU address of the native `n`. */
+static bool same_address(uint32_t n, uint32_t r) {
+    return s_map_n != 0u && n != r && (n >> 24) == (r >> 24) && (n & 0xFFFFFFu) < 0x200000u &&
+           us_to_jp(n & 0xFFFFFFu) == (r & 0xFFFFFFu);
+}
+
+static uint32_t be32_at(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+
+/* The reference's work RAM with each mapped address replaced by the
+ * native side's value (a copy, the reference untouched). */
+static const uint8_t *ref_wram_mapped(const uint8_t *ref, uint32_t floor) {
+    static uint8_t out[0x10000];
+    memcpy(out, ref, sizeof out);
+    if (s_map_n == 0u) return out;
+    for (uint32_t p = 0; p + 4u <= floor; p += 2u) {
+        if (same_address(be32_at(g_wram + p), be32_at(out + p))) memcpy(out + p, g_wram + p, 4u);
+    }
+    return out;
 }
 
 static void show_wram_diff(unsigned long tick) {
-    const uint8_t *ref = s_ref->wram;
+    const uint8_t *ref = ref_wram_mapped(s_ref->wram, s_floor);
     unsigned shown = 0u;
     uint32_t n = 0u;
     for (uint32_t i = 0; i < 0x10000u; i++) {
@@ -716,8 +776,18 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         if (ok) s_ticks++;
         return ok;
     }
-    bool wram_ok = memcmp(g_wram, sys->wram, s_floor) == 0;
+    bool wram_ok = memcmp(g_wram, sys->wram, s_floor) == 0 ||
+                   (s_map_n != 0u && memcmp(g_wram, ref_wram_mapped(sys->wram, s_floor), s_floor) == 0);
     for (uint32_t i = s_floor; wram_ok && i < 0x10000u; i++) wram_ok = g_wram[i] == 0u;
+    /* The DMA source (registers 21-23, in words) as a mapped address. */
+    uint8_t dma_saved[3];
+    memcpy(dma_saved, &sys->vdp.reg[21], 3u);
+    if (s_map_n != 0u) {
+        const uint8_t *nr = &s_shadow.reg[21], *rr = &sys->vdp.reg[21];
+        const uint32_t n = ((uint32_t)(nr[2] & 0x7Fu) << 17 | (uint32_t)nr[1] << 9 | (uint32_t)nr[0] << 1);
+        const uint32_t r = ((uint32_t)(rr[2] & 0x7Fu) << 17 | (uint32_t)rr[1] << 9 | (uint32_t)rr[0] << 1);
+        if ((nr[2] & 0x80u) == (rr[2] & 0x80u) && us_to_jp(n) == r) memcpy(&sys->vdp.reg[21], nr, 3u);
+    }
     const uint32_t vdp = vdp_shadow_diff(&s_shadow, &sys->vdp);
     s_bytes += s_floor + VDP_SHADOW_BYTES;
     if (!wram_ok) show_wram_diff(tick);
@@ -725,6 +795,7 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         printf("  tick %lu: %u VDP bytes differ\n", tick, (unsigned)vdp);
         show_vdp_diff(tick);
     }
+    memcpy(&sys->vdp.reg[21], dma_saved, 3u);
     if (!wram_ok || vdp != 0u) {
         printf("tick %lu: the native run differs from the reference (mode %04X)\n", tick,
                (unsigned)sor2_r16(0xFFFFFC02u));
@@ -794,6 +865,7 @@ static uint8_t *nr_read_file(const char *path, size_t *size) {
  * read from these files. */
 static uint8_t *s_res_blob[SOR2_RES_PACKS];
 static bool s_japan; /* --region j: a Japanese console on both sides */
+
 static uint8_t s_res_region[508u * 1024u], s_res_area[2][160u * 1024u];
 
 bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size) {
@@ -925,6 +997,12 @@ int main(int argc, char **argv) {
             s_residency = true;
         } else if (strcmp(argv[i], "--resync") == 0) {
             s_resync = true;
+        } else if (strcmp(argv[i], "--jpeu") == 0 && i + 1 < argc) {
+            if (!load_map(argv[++i])) {
+                fprintf(stderr, "%s: no shift table\n", argv[i]);
+                return 2;
+            }
+            g_sor2_jpeu = true;
         } else if (strcmp(argv[i], "--region") == 0 && i + 1 < argc) {
             s_japan = strcmp(argv[++i], "j") == 0;
         } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc) {
@@ -940,7 +1018,7 @@ int main(int argc, char **argv) {
         }
     }
     if (argc - i != 4) {
-        fprintf(stderr, "Usage: %s [--hold-life] [--region j|u] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
+        fprintf(stderr, "Usage: %s [--hold-life] [--region j|u] [--jpeu MAP] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
                 "ROM PACK_DIR SCRIPT OUT_DIR\n",
                 argv[0]);
         return 2;

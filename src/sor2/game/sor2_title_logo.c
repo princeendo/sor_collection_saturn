@@ -74,8 +74,11 @@ static void logo_setup(void) {
     sor2_dma_with_bus(0x94039310u, 0x96D29554u, 0x9701u, 0x4020u, 0x0080u, 0x40200000u,
                       sor2_be16(sor2_data(LOGO_TILES, 2u)));
     (void)sor2_draw_tile_map(LOGO_MAP, 0x461C0003u, 0x0Bu, 0x03u);
-    sor2_vdp_ctrl32(0x46300003u);
-    sor2_dev_write(0xC00000u, 0x00300031u, 4u);
+    /* JP/EU $005950: a Japanese console skips these two characters. */
+    if (!g_sor2_jpeu || (sor2_dev_read(IO_VERSION, 1u) & 0x80u) != 0u) {
+        sor2_vdp_ctrl32(0x46300003u);
+        sor2_dev_write(0xC00000u, 0x00300031u, 4u);
+    }
     sor2_w16(CYCLE_POS, 0x0028u);
     sor2_w16(TIMER, 0x012Cu);
     sor2_w8(CYCLE_WAIT, 0x0Au);
@@ -91,7 +94,13 @@ static void logo_end(void) {
     sor2_w8(FC17, 0u);
     sor2_clear_screen();
     sor2_load_font();
-    if ((sor2_dev_read(IO_VERSION, 1u) & 0x40u) == 0u && (sor2_dev_read(IO_VERSION, 1u) & 0x80u) != 0u) {
+    /* USA: only an export NTSC console passes. JP/EU ($0057AA): a Japanese
+     * or a PAL console passes, and Europe at 60 Hz by D-132. */
+    const bool pass = g_sor2_jpeu ? (sor2_dev_read(IO_VERSION, 1u) & 0x80u) == 0u ||
+                                        (sor2_dev_read(IO_VERSION, 1u) & 0x40u) != 0u || g_sor2_lock_bypass
+                                  : (sor2_dev_read(IO_VERSION, 1u) & 0x40u) == 0u &&
+                                        (sor2_dev_read(IO_VERSION, 1u) & 0x80u) != 0u;
+    if (pass) {
         sor2_w16(FC5E, 0u);
         sor2_w8(FC40, 0u);
         sor2_w8(FC41, 0u);

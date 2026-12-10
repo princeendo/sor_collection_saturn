@@ -2030,5 +2030,19 @@
   "cart_cache_whole_packs_bytes": 2426603,
   "cart_cache_bytes": 1943067,
   "cart_cache": "fits"
- }
+ },
+ "menu_lz_jpeu": [
+  [
+   "036EB4",
+   "FFA900"
+  ],
+  [
+   "02F950",
+   "FF0000"
+  ],
+  [
+   "02FF80",
+   "FF0000"
+  ]
+ ]
 }

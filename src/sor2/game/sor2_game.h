@@ -112,6 +112,12 @@ static inline uint32_t sor2_be32(const uint8_t *p) {
  * port must not hide (rule 2): sor2_data() halts on the diagnostic screen on
  * the Saturn, and the host tests record it. Never NULL. */
 const uint8_t *sor2_data(uint32_t addr, uint32_t len);
+
+/* The cartridge behind the packs (M2.3-region): true for the JP/EU one,
+ * whose three changed routines ($00049A, $00574C, $00897E) run their extra
+ * code (INV-002 §2). `g_sor2_lock_bypass`: Europe at 60 Hz passes the
+ * JP/EU region lock (D-132). The platform sets both before the reset. */
+extern bool g_sor2_jpeu, g_sor2_lock_bypass;
 /* sor2_data without the fault: NULL when nothing holds all `len` bytes. */
 const uint8_t *sor2_data_or_null(uint32_t addr, uint32_t len);
 /* sor2_data without the fault: NULL when nothing holds all `len` bytes. */

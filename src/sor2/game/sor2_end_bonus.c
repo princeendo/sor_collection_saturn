@@ -180,6 +180,7 @@ uint32_t sor2_stage_clear(void) {
     sor2_w8(FC41, 0u);
     sor2_clear_plane_a();
     sor2_clear_plane_b();
+    if (g_sor2_jpeu) sor2_wait_frames(0u); /* JP/EU $008AD4 */
     sor2_draw_text_at(TEXT_STAGE);
     sor2_draw_text_at(TEXT_TIME);
     sor2_draw_text_at(TEXT_LEVEL);

@@ -173,6 +173,7 @@ void sor2_vblank_interrupt(void) {
     if ((sor2_dev_read(IO_VERSION, 1u) & 0x40u) == 0u) return;
     sor2_w8(PAL_COUNT, (uint8_t)(sor2_r8(PAL_COUNT) + 1u));
     if (sor2_r8(PAL_COUNT) < 5u) return;
+    if (g_sor2_jpeu) sor2_w8(PAL_COUNT, 0u); /* JP/EU $0007B6: the USA count never restarts */
     sor2_sound_driver(DRIVER_FRAME);
     sor2_sound_driver(DRIVER_FRAME2);
 }
