@@ -63,9 +63,11 @@
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_hold_behind_state(in->a[2], (uint16_t)in->d[7]);
-    return true;
+    uint16_t d6 = (uint16_t)in->d[6];
+    const uint16_t d7 = (uint16_t)in->d[7];
+    sor2_hold_behind_state(in->a[2], d7, &d6);
+    /* D6.W and D7.W as the original leaves them (the walk-off's fade saves them). */
+    return (uint16_t)ref->end.d[6] == d6 && (uint16_t)ref->end.d[7] == d7;
 }
 
 SOR2_PARITY_ENTRY(0x00CC48u, call, "sor2_hold_behind_state", 2u)

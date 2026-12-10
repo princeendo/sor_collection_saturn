@@ -429,15 +429,15 @@ void sor2_combo_attack_state(uint32_t self, uint8_t d3);
 /* $00C836: stand again after a leap or a hold (inside $00C900 and others). */
 void sor2_leap_done(uint32_t self);
 /* $00C77C, $00C86C: held facing the holder, from behind, with the buttons (D7.W). */
-void sor2_held_facing_state(uint32_t self, uint16_t buttons);
-void sor2_held_behind_state(uint32_t self, uint16_t buttons);
+void sor2_held_facing_state(uint32_t self, uint16_t *d6, uint16_t *d7);
+void sor2_held_behind_state(uint32_t self, uint16_t *d6, uint16_t *d7);
 /* $00C58E: kneeing a held enemy (d3: the dispatcher's D3.B, for $004CBE). */
 void sor2_knee_state(uint32_t self, uint8_t d3);
 /* $00C5E6: a hold's last blow (d3 as $00C58E). */
 void sor2_hold_blow_state(uint32_t self, uint8_t d3);
 /* $00CA26, $00CC48: holding an enemy face to face, from behind, with the buttons (D7.W). */
 void sor2_hold_front_state(uint32_t self, uint16_t buttons);
-void sor2_hold_behind_state(uint32_t self, uint16_t buttons);
+void sor2_hold_behind_state(uint32_t self, uint16_t buttons, uint16_t *d6);
 
 /* $0019DC: read one pad port into its held and pressed bytes. */
 void sor2_read_pad(uint32_t port, uint32_t pad);
@@ -597,8 +597,10 @@ sor2_left_t sor2_player_move_bounded(uint32_t self, sor2_left_t in);
 sor2_left_t sor2_player_tick(uint32_t self, uint32_t other, uint16_t buttons, sor2_left_t in);
 /* $00B44E: a player's frame while it moves freely (as $00B4CC, unbounded). */
 void sor2_player_tick_free(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3);
-/* $00B44E, returning the D6.W its state handler leaves (`d6` when it sets none). */
-uint16_t sor2_player_tick_free_d6(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3, uint16_t d6);
+/* $00B44E, returning the D6.W its state handler leaves (`d6` when it sets
+ * none) and, in `d7`, the D7.W (the buttons, unless the handler masks them). */
+uint16_t sor2_player_tick_free_d6(uint32_t self, uint32_t other, uint16_t buttons, uint8_t d3, uint16_t d6,
+                                  uint16_t *d7);
 /* $001A5E: wait for frames + 1 frames ($FFFC10 = 2, no object pass). */
 void sor2_wait_frames_bare(uint16_t frames);
 /* $00EADE, $00EAEA: an enemy's cry by kind (the first or second byte). */

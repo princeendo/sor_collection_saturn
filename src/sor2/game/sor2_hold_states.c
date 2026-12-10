@@ -93,19 +93,30 @@ static bool count_down(uint32_t self) {
     return n == 0u;
 }
 
+/* $00541A's first instruction, `move.b $49(a2),d6`: the D6.B it leaves
+ * (dead after the state handlers, but the walk-off saves it). */
+static void hit_reaction_d6(uint32_t self, uint16_t *d6) {
+    *d6 = (uint16_t)((*d6 & 0xFF00u) | sor2_r8(self + OBJ_FLAGS_49));
+}
+
 /* Held by +$8A and not thrown: any of the low seven buttons counts the
- * hold down (not for a holder of kind $20), and it gets free when the
+ * hold down (not for a holder of kind $20, whose test leaves D7.W
+ * unmasked; the others leave D7.W & $7F), and it gets free when the
  * count ends or the holder lets go (bit 5 of its +$49); else the hit
  * reaction ($00541A, whose result changes nothing here). */
-static void held(uint32_t self, uint16_t buttons) {
-    if (holder16(self, OBJ_KIND) != KIND_20 && (buttons & 0x7Fu) != 0u && count_down(self)) {
-        sor2_leap_done(self);
-        return;
+static void held(uint32_t self, uint16_t *d6, uint16_t *d7) {
+    if (holder16(self, OBJ_KIND) != KIND_20) {
+        *d7 &= 0x7Fu;
+        if (*d7 != 0u && count_down(self)) {
+            sor2_leap_done(self);
+            return;
+        }
     }
     if ((holder8(self, OBJ_FLAGS_49) & 0x20u) == 0u) {
         sor2_leap_done(self);
         return;
     }
+    hit_reaction_d6(self, d6);
     (void)sor2_hit_reaction(self);
 }
 
@@ -125,12 +136,12 @@ static uint16_t start_thrown(uint32_t self, uint16_t state) {
  * Thrown (+$48 bit 7): state $10 ($00D132), +$4A = 0, $011BA2, and the
  * animation $2A for a kind 4 holder in animation $4E or above, $2C for
  * kind 0 in $50 or above, else the word at HELD_ANIMS + its kind.
- * Otherwise as held(). Its callers ($00B47A, $00B516) read no register it
- * leaves (it clears D7's high bits for no later reader).
+ * Otherwise as held(). D6.W and D7.W (`d6`, `d7`: in, the buttons; out)
+ * are what it leaves, which only the walk-off's fade saves ($008812).
  */
-void sor2_held_facing_state(uint32_t self, uint16_t buttons) {
+void sor2_held_facing_state(uint32_t self, uint16_t *d6, uint16_t *d7) {
     if ((sor2_r8(self + OBJ_FLAGS_48) & 0x80u) == 0u) {
-        held(self, buttons);
+        held(self, d6, d7);
         return;
     }
     const uint16_t k = start_thrown(self, 0x10u);
@@ -150,12 +161,12 @@ void sor2_held_facing_state(uint32_t self, uint16_t buttons) {
  * @routine $00C86C
  *
  * State $0E: held from behind. As $00C77C, but thrown it takes state $12
- * ($00D356) and the word at BEHIND_ANIMS + the holder's kind. Its callers
- * ($00B47A, $00B516) read no register it leaves.
+ * ($00D356) and the word at BEHIND_ANIMS + the holder's kind. `d6` and
+ * `d7` as $00C77C's.
  */
-void sor2_held_behind_state(uint32_t self, uint16_t buttons) {
+void sor2_held_behind_state(uint32_t self, uint16_t *d6, uint16_t *d7) {
     if ((sor2_r8(self + OBJ_FLAGS_48) & 0x80u) == 0u) {
-        held(self, buttons);
+        held(self, d6, d7);
         return;
     }
     set_anim(self, table16(BEHIND_ANIMS, start_thrown(self, 0x12u)));
@@ -385,14 +396,16 @@ void sor2_hold_front_state(uint32_t self, uint16_t buttons) {
  * by kind): kind 6 sets +$9B bit 0, moves X +$40 by -$18 (+$18 when
  * +$0F bit 0 is set) and rises to height $FFD8; the others throw the
  * enemy (Y speed $FFFD0000, its +$48 bit 7, both +$49 bits 7, self's bit
- * 5 cleared). Its callers ($00B47A, $00B516) read no register it leaves.
+ * 5 cleared). It leaves D6.B as the hit reaction does (`d6`); only the
+ * walk-off's fade saves it ($008812).
  */
-void sor2_hold_behind_state(uint32_t self, uint16_t buttons) {
+void sor2_hold_behind_state(uint32_t self, uint16_t buttons, uint16_t *d6) {
     const uint32_t enemy = sor2_r32(self + OBJ_HOLDING);
     if ((sor2_r8(enemy + OBJ_FLAGS_49) & 0x10u) == 0u) {
         sor2_leap_done(self);
         return;
     }
+    hit_reaction_d6(self, d6);
     if (sor2_hit_reaction(self)) return;
     if (sor2_r16(self + OBJ_HEALTH) > 8u && (buttons & BTN_40) != 0u) {
         jump_off(self, enemy);

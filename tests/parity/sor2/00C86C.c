@@ -21,7 +21,7 @@
  * @sweep 8C 0 0 --or8 48 80 --set8 4A 03 --set8 8A 00 --set8 8B 00 --set8 8C 00 --set8 8D 00 --set8 FF000C 00 --set8 FF000D 04 --set8 FF000E 00 --set8 FF000F 50
  * @sweep 3A 0 2 --set8 48 00 --set8 3A 00 --set8 3B 00 --set8 8A 00 --set8 8B 00 --set8 8C 00 --set8 8D 00 --set8 FF000C 00 --set8 FF000D 20 --set8 FF0049 20 --setreg D7 0001
  * @mutant s/KIND_20 = 0x20u/KIND_20 = 0x22u/
- * @mutant s/(buttons \& 0x7Fu) != 0u/(buttons \& 0x3Fu) != 0u/
+ * @mutant s/d7 \&= 0x7Fu;/d7 \&= 0x3Fu;/
  * @mutant s/return n == 0u;/return n == 1u;/
  * @mutant s/holder8(self, OBJ_FLAGS_49) \& 0x20u/holder8(self, OBJ_FLAGS_49) \& 0x10u/
  * @mutant s/(void)sor2_hit_reaction(self);//
@@ -37,9 +37,10 @@
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor2_held_behind_state(in->a[2], (uint16_t)in->d[7]);
-    return true;
+    uint16_t d6 = (uint16_t)in->d[6], d7 = (uint16_t)in->d[7];
+    sor2_held_behind_state(in->a[2], &d6, &d7);
+    /* D6.W and D7.W as the original leaves them (the walk-off's fade saves them). */
+    return (uint16_t)ref->end.d[6] == d6 && (uint16_t)ref->end.d[7] == d7;
 }
 
 SOR2_PARITY_ENTRY(0x00C86Cu, call, "sor2_held_behind_state", 2u)

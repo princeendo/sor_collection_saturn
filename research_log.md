@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region: hold states' D6/D7 modelled; all routes pass in USA, Japan and Europe (host)
+
+The hold handlers' dead D6/D7 (the hit reaction's `move.b $49(a2),d6`
+and the held states' `andi.w #$7F,d7`) now come out of the lifts. The
+walk-off and line-up save them as the original does. Every route passes
+natively in all three editions, the whole two-player route included.
+Record: research/m2.3-region.md.
+
 ## 2026-12-10 — M2.3-region: every route in Japan and Europe on the host (host)
 
 `sor2_native_run.sh EDITION=jp|eu ROUTES=all`. Europe's reference is a

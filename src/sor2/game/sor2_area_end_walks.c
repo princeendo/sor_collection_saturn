@@ -101,7 +101,8 @@ static uint16_t toward(uint32_t self, uint16_t target) {
  * frame of both players on their own buttons ($FFFC6E, $FFFC70) and the
  * items; then $008512, with D6.W as the last frame leaves it (the
  * object pass's $FFFF, its low byte a jumping player's s, $00C0F2; $FF00
- * on 2p-ms-air at tick 58032), D7.W = player 2's buttons $FFFC70 and A6 =
+ * on 2p-ms-air at tick 58032), D7.W = player 2's buttons $FFFC70 (as its
+ * state handler leaves them) and A6 =
  * $FFEC80 (the 2p-ab-brawl route's values there, stage word $06, area
  * $08). `d3` goes to $00B44E and $010AF0. Its caller,
  * the area flow $008188 (its call at $0081FA), reads no register it
@@ -118,15 +119,15 @@ void sor2_area_end_line_up(uint8_t d3) {
     for (uint32_t o = PLAYER1; o < PLAYER1 + 14u * 0x100u; o += 0x100u) {
         sor2_w8(o + OBJ_FLAGS_1E, (uint8_t)(sor2_r8(o + OBJ_FLAGS_1E) & ~0x08u));
     }
-    uint16_t d6 = 0u;
+    uint16_t d6 = 0u, d7;
     do {
         d6 = sor2_wait_frames_left(0u, (sor2_left_t){0u, d6, 0u, 0u, 0u, 0u}).d6;
-        d6 = sor2_player_tick_free_d6(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3, d6);
-        d6 = sor2_player_tick_free_d6(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3, d6);
+        d6 = sor2_player_tick_free_d6(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3, d6, &d7);
+        d6 = sor2_player_tick_free_d6(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3, d6, &d7);
         sor2_item_pass(d3);
         sor2_w16(CAMERA_X, (uint16_t)(sor2_r16(CAMERA_X) - 1u));
     } while (sor2_r16(CAMERA_X) != 0xFFF0u);
-    fade_and_clear(d6, sor2_r16(BUTTONS2), 0xFFFFEC80u);
+    fade_and_clear(d6, d7, 0xFFFFEC80u);
 }
 
 /* $008662: the thirteen effect objects at $FFFA60 ($20 apart). Each

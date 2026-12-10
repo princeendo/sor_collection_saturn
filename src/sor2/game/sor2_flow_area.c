@@ -66,12 +66,13 @@ static uint32_t by_area(uint32_t table) {
  * background's; the ones it gets when they set none). */
 static sor2_left_t walk_in_frame_left(uint8_t d3, uint32_t d2, uint32_t a6, uint16_t d6) {
     if (sor2_r16(GAME_MODE) == 2u) return (sor2_left_t){d3, d6, 0u, a6, d2, 0u};
-    d6 = sor2_player_tick_free_d6(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3, d6);
+    uint16_t d7;
+    d6 = sor2_player_tick_free_d6(PLAYER1, PLAYER2, sor2_r16(BUTTONS1), d3, d6, &d7);
     d3 = sor2_life_step(PLAYER1, d3);
-    d6 = sor2_player_tick_free_d6(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3, d6);
+    d6 = sor2_player_tick_free_d6(PLAYER2, PLAYER1, sor2_r16(BUTTONS2), d3, d6, &d7);
     d3 = sor2_life_step(PLAYER2, d3);
     sor2_item_pass(d3);
-    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, d6, 0u, a6, d2, SOR2_LOOSE_D2});
+    const sor2_left_t left = sor2_scroll_camera((sor2_left_t){d3, d6, d7, a6, d2, SOR2_LOOSE_D2});
     const uint16_t stage = sor2_r16(STAGE), area = sor2_r16(AREA);
     if (stage == 2u && area == 8u) return left;
     if (stage == 6u && area == 0x12u) return left;
@@ -149,7 +150,8 @@ static uint32_t end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d
  *
  * $008812 keeps the D6.W, D7.W and A6 it gets at $FFFC32-$FFFC39. Here
  * they are what $008790's callees leave. D7.W is player 2's buttons word
- * $FFFC70 (loaded for $00B44E). A6 and D6.W are the last frame's $001A18's
+ * $FFFC70 (loaded for $00B44E; the held states mask it, $00C8E2). A6
+ * and D6.W are the last frame's $001A18's
  * (A6 $FFEC80, or $FFEC86 with no sprite queued, as at stage 4 area 6 on
  * 2p-ab-brawl; D6.W $FFFF from the object pass) as the players' state
  * handlers ($00B44E), the camera and the background change or pass them
@@ -164,7 +166,7 @@ static uint32_t end_fade_clear(uint16_t d6, uint16_t d7, uint32_t a6, uint32_t d
 uint32_t sor2_area_walk_off(uint8_t d3, uint32_t d2) {
     (void)sor2_end_health();
     uint32_t a6 = 0u;
-    uint16_t d6 = 0u;
+    uint16_t d6 = 0u, d7 = 0u;
     for (unsigned i = 0; i <= 0xB4u; i++) {
         const sor2_left_t w = sor2_wait_frames_left(0u, (sor2_left_t){0u, d6, 0u, 0u, d2, 0u});
         (void)sor2_mark_player(PLAYER1, BUTTONS1);
@@ -173,8 +175,9 @@ uint32_t sor2_area_walk_off(uint8_t d3, uint32_t d2) {
         d2 = left.d2;
         a6 = left.a6;
         d6 = left.d6;
+        d7 = left.d7;
     }
-    return end_fade_clear(d6, sor2_r16(BUTTONS2), a6, d2);
+    return end_fade_clear(d6, d7, a6, d2);
 }
 
 /*
