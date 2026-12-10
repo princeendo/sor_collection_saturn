@@ -295,7 +295,11 @@ main(void)
                  * run keeps its script's profile and the default map. */
                 h->audio_mode = s_save.audio_mode;
                 h->sprite_mode = s_save.sprite_mode;
+#ifdef LAUNCHER_VIDEO_HZ
+                h->video_hz = LAUNCHER_VIDEO_HZ; /* a test build's (build_collection.sh VIDEO_HZ) */
+#else
                 h->video_hz = s_save.video_hz;
+#endif
                 h->start_stage = LAUNCHER_START_STAGE;
                 for (unsigned p = 0; p < 2u; p++) {
                     h->pad_profile[p] = sat_pad_script_present() ? LAUNCHER_SCRIPT_PROFILE : s_save.pad_profile[cursor][p];

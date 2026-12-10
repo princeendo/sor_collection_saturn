@@ -1979,3 +1979,18 @@ drops writes to it ($00CF68), as `holder8` does for +$8A (tick 98,421).
 None of the 12 whole-game routes had reached it. Record:
 [research/m2.3-user.md](../research/m2.3-user.md).
 
+## D-135 — SoR2 has three PAL branches: the lock, V30 and a sixth-frame driver call (2026-12-10)
+
+**Verified (Host).** With the version byte's PAL bit set, SoR2 differs
+from NTSC in three places only:
+- the JP/EU lock passes;
+- $0015F4 sets V30 (240 lines, kept at `$FFFDF7`);
+- $00049A counts `$FFFCFF` and runs the sound driver twice every fifth
+  VBlank, so the music keeps NTSC tempo at 50 Hz.
+
+$00191C's PAL spin is timing only. Across all 12 whole-game routes,
+native Europe at `$E0` matches the NTSC Europe reference in every other
+byte (`sor2_native_run --region e`). The Saturn runs it at 50 ticks a
+second by holding one frame in six (Q-002 (d)). The PAL lost tick is
+still open. Record: [research/m2.3-user.md](../research/m2.3-user.md).
+

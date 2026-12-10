@@ -134,6 +134,11 @@ static unsigned long s_faults, s_outside;
 static uint32_t s_fault_addr, s_outside_pc;
 static unsigned long s_drv_unanswered;
 static unsigned long s_lost_ticks, s_first_lost; /* ticks the lost-tick rule took */
+/* --region e: the native side reads a PAL export version byte ($E0, Europe
+ * at 50 Hz, M2.3-user) and passes the lock itself; the reference stays an
+ * NTSC export console on the lock-passed copy. */
+static bool s_pal;
+static unsigned long s_pal_v30; /* --region e: ticks compared with V30 set natively */
 static unsigned long s_lag_ticks;                /* reference lag ticks */
 static unsigned long s_lag_mismatch;             /* ticks where the two disagree */
 static uint32_t s_drv_unanswered_addr;
@@ -764,6 +769,10 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         s_drv_unanswered = 0u;
         s_read_head = s_read_tail;
     }
+    if (s_pal) { /* the PAL driver frames have no reference reads to answer */
+        s_drv_unanswered = 0u;
+        s_read_head = s_read_tail;
+    }
     if (s_drv_unanswered != 0u) {
         printf("tick %lu: the sound driver made %lu device accesses with no answer, first $%08X\n", tick,
                s_drv_unanswered, (unsigned)s_drv_unanswered_addr);
@@ -777,6 +786,23 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
     if (soak) {
         if (ok) s_ticks++;
         return ok;
+    }
+    /* --region e: a PAL console takes two branches the NTSC reference
+     * cannot: $0015F4 sets mode register 2's 30-row bit (V30, bit 3, kept
+     * at $FFFDF7), and $00049A counts $FFFCFF and runs the sound driver a
+     * second time every fifth frame (its own RAM, $FFA000-$FFA833, and its
+     * device reads, which the reference cannot answer). Those take the
+     * native side's values for the comparison; every other byte must
+     * match. */
+    static uint8_t pal_sound[0x834];
+    const uint8_t pal_saved[3] = { sys->wram[0xFDF7u], sys->vdp.reg[1], sys->wram[0xFCFFu] };
+    if (s_pal) {
+        memcpy(pal_sound, &sys->wram[0xA000u], sizeof pal_sound);
+        memcpy(&sys->wram[0xA000u], &g_wram[0xA000u], sizeof pal_sound);
+        sys->wram[0xFCFFu] = g_wram[0xFCFFu];
+        sys->wram[0xFDF7u] = (uint8_t)((sys->wram[0xFDF7u] & ~0x08u) | (g_wram[0xFDF7u] & 0x08u));
+        sys->vdp.reg[1] = (uint8_t)((sys->vdp.reg[1] & ~0x08u) | (s_shadow.reg[1] & 0x08u));
+        if ((g_wram[0xFDF7u] & 0x08u) != 0u) s_pal_v30++;
     }
     bool wram_ok = memcmp(g_wram, sys->wram, s_floor) == 0 ||
                    (s_map_n != 0u && memcmp(g_wram, ref_wram_mapped(sys->wram, s_floor), s_floor) == 0);
@@ -798,6 +824,12 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         show_vdp_diff(tick);
     }
     memcpy(&sys->vdp.reg[21], dma_saved, 3u);
+    sys->wram[0xFDF7u] = pal_saved[0];
+    sys->vdp.reg[1] = pal_saved[1];
+    if (s_pal) {
+        sys->wram[0xFCFFu] = pal_saved[2];
+        memcpy(&sys->wram[0xA000u], pal_sound, sizeof pal_sound);
+    }
     if (!wram_ok || vdp != 0u) {
         printf("tick %lu: the native run differs from the reference (mode %04X)\n", tick,
                (unsigned)sor2_r16(0xFFFFFC02u));
@@ -1008,7 +1040,9 @@ int main(int argc, char **argv) {
             }
             g_sor2_jpeu = true;
         } else if (strcmp(argv[i], "--region") == 0 && i + 1 < argc) {
-            s_japan = strcmp(argv[++i], "j") == 0;
+            ++i;
+            s_japan = strcmp(argv[i], "j") == 0;
+            s_pal = strcmp(argv[i], "e") == 0;
         } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc) {
             ticks = strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--native-script") == 0 && i + 1 < argc) {
@@ -1022,7 +1056,7 @@ int main(int argc, char **argv) {
         }
     }
     if (argc - i != 4) {
-        fprintf(stderr, "Usage: %s [--hold-life] [--region j|u] [--jpeu MAP] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
+        fprintf(stderr, "Usage: %s [--hold-life] [--region j|u|e] [--jpeu MAP] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
                 "ROM PACK_DIR SCRIPT OUT_DIR\n",
                 argv[0]);
         return 2;
@@ -1056,11 +1090,11 @@ int main(int argc, char **argv) {
     if (getenv("NR_SND_SOAK") != NULL) s_soak_tick = strtol(getenv("NR_SND_SOAK"), NULL, 10);
     memset(g_wram, 0, sizeof g_wram);
     sor2_sat_io_reset();
-    sor2_sat_io_set_version(s_japan ? SOR2_SAT_VERSION_JP : SOR2_SAT_VERSION);
+    sor2_sat_io_set_version(s_japan ? SOR2_SAT_VERSION_JP : (uint8_t)(SOR2_SAT_VERSION | (s_pal ? 0x40u : 0u)));
     /* JP/EU on an export console is Europe at 60 Hz: the native side passes
      * the region lock (D-132); its reference is a lock-passed copy
      * (tools/host_ref/sor2_eu_lockpass.py). */
-    g_sor2_lock_bypass = g_sor2_jpeu && !s_japan;
+    g_sor2_lock_bypass = g_sor2_jpeu && !s_japan && !s_pal;
     const sor2_vdp_sink_t sink = vdp_shadow_sink(&s_shadow);
     sor2_vdp_port_init(&sink);
     drv_init();
@@ -1103,6 +1137,7 @@ int main(int argc, char **argv) {
     if (s_snd_ab_calls != 0u) {
         printf("native sound: %lu calls compared, %lu differ\n", s_snd_ab_calls, s_snd_ab_fail);
     }
+    if (s_pal) printf("pal: %lu ticks compared with the native V30 bit set\n", s_pal_v30);
     const bool pass = rc == 0 && !s_failed && s_resynced == 0u && s_lag_mismatch == 0u;
     printf("native run %s: %lu ticks compared (0-%lu), %llu bytes, stack floor $FF%04X, "
            "%lu frame waits, %lu VBlank interrupts (%lu with VInt off), %lu sound driver calls, "

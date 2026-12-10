@@ -42,12 +42,15 @@
 #   CORE          a CORE_US.PAK whose folder holds the other packs, instead
 #                 of building them (as tests/parity/sor2_parity.sh)
 #   MUTANT_ENTRY  default 010F0C
-#   EDITION       jp or eu (M2.3-region): the reference runs the JP/EU
+#   EDITION       jp, eu or eu50 (M2.3-region): the reference runs the JP/EU
 #                 cartridge (ROM: default local/inputs/streets-of-rage-2-
 #                 japan-europe.md) on a Japanese console (jp) or, lock
 #                 passed (tools/host_ref/sor2_eu_lockpass.py), an export one
 #                 (eu); the native side its packs in USA addresses
 #                 (tools/pack/sor2_jp_image.py; needs the USA cartridge too).
+#                 eu50 (M2.3-user): as eu, but the native side reads the PAL
+#                 version byte $E0 and passes the lock itself (Europe at
+#                 50 Hz; its per-tick logic is the 60 Hz one).
 # Writes OUT_DIR/native_run.txt; its last line is "native run: PASS" or
 # "native run: FAIL". Exit 0 only on PASS.
 set -eu
@@ -73,9 +76,10 @@ if [ -n "${EDITION:-}" ]; then
     CORE="$out/packs/SOR2/CORE_US.PAK"
     case $EDITION in
         jp) rom=$jp_rom; edition_args="--region j --jpeu $out/map.txt" ;;
-        eu) rom="$out/eu-lockpass.md"; ./invenv.sh python -m tools.host_ref.sor2_eu_lockpass "$jp_rom" "$rom"
-            edition_args="--region u --jpeu $out/map.txt" ;;
-        *) echo "EDITION: jp or eu" >&2; exit 2 ;;
+        eu|eu50) rom="$out/eu-lockpass.md"; ./invenv.sh python -m tools.host_ref.sor2_eu_lockpass "$jp_rom" "$rom"
+            region=u; [ "$EDITION" = eu ] || region=e
+            edition_args="--region $region --jpeu $out/map.txt" ;;
+        *) echo "EDITION: jp, eu or eu50" >&2; exit 2 ;;
     esac
 fi
 m=tools/host_ref/mdrt

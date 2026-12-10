@@ -1,5 +1,16 @@
 # Research Log
 
+## 2026-12-10 — M2.3-user step 5: 50 Hz Europe (host + Saturn emulator)
+
+SoR2 Europe at 50 Hz reads the PAL version byte, passes its lock itself
+and holds one Saturn frame in six. SoR2 has three PAL branches (D-135):
+the lock, V30, and a sound-driver call every fifth frame. Natively,
+every other byte matches the NTSC Europe reference on all routes. On
+the Saturn, 9,000 ticks take 1,813 more VBlanks than at 60 Hz (1,800
+expected), the picture matches, and no held frame commits late. Whether
+a PAL console loses ticks (D-107) is still open. Record:
+research/m2.3-user.md.
+
 ## 2026-12-10 — M2.3-user step 4: pause menu (host + Saturn emulator)
 
 SoR2's own pause now brings up the collection's menu, drawn with VDP1

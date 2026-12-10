@@ -275,6 +275,7 @@ static bool s_in_handler;
 static uint32_t s_music_listed; /* g_sor2_probe.music_at entries */
 static uint32_t s_v1_drop_listed; /* g_sor2_probe.drop_list entries */
 static bool s_pad_read_due, s_pad_frame_due;
+static bool s_pal; /* 50 Hz: SoR2 Europe with video_hz 1 */
 
 void __wrap_sor2_read_pads_z80_off(void) {
     if (s_in_handler) {
@@ -907,9 +908,12 @@ int main(void) {
     sat_video_commit(NULL, 0);
     memset(g_wram, 0, sizeof(g_wram)); /* $000208's work RAM clear */
     /* The JP/EU editions' packs come from that cartridge (/SOR2J); Europe
-     * at 60 Hz passes its region lock (D-132; 50 Hz comes with M2.3-user). */
+     * at 60 Hz passes its region lock (D-132). At 50 Hz (Q-002 (d), Europe
+     * only) the version byte reads PAL ($E0), which the lock lets through
+     * itself, and one Saturn frame in six runs no tick. */
     g_sor2_jpeu = h->edition_id == ED_SOR2_JP || h->edition_id == ED_SOR2_EU;
-    g_sor2_lock_bypass = h->edition_id == ED_SOR2_EU;
+    s_pal = h->video_hz == 1u && h->edition_id == ED_SOR2_EU;
+    g_sor2_lock_bypass = h->edition_id == ED_SOR2_EU && !s_pal;
     (void)sat_pak_init();
     load_packs();
     (void)sat_audio_init(pak_path(SFX_PAK));
@@ -922,7 +926,7 @@ int main(void) {
     d->audio_boot_tries = mode.tries;
 
     sor2_sat_io_reset();
-    sor2_sat_io_set_version(sor2_sat_version_for(h->edition_id));
+    sor2_sat_io_set_version((uint8_t)(sor2_sat_version_for(h->edition_id) | (s_pal ? 0x40u : 0u)));
     sor2_sat_io_set_clock(frt);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
     s_text_vdp2 = *vdp2_regs_get();
@@ -953,7 +957,19 @@ int main(void) {
     sor2_rnd_commit(); /* start at a VBlank-in */
     uint32_t vblanks = sat_video_stats()->vblank_in;
     uint32_t smpc_seen = sat_hw_smpc_mark()->count;
+    uint32_t pal_phase = 0u;
     for (;;) {
+        if (s_pal && ++pal_phase == 6u) {
+            /* 50 ticks a second on 60 Hz output: this frame shows the last
+             * picture again; no pads, logic, handler or sound frame, as a
+             * VBlank the 50 Hz console does not have. The NTSC lost-tick
+             * rule (D-107) stays (the PAL one is an open question). */
+            pal_phase = 0u;
+            scu_ihr_guard();
+            sor2_rnd_commit();
+            vblanks = sat_video_stats()->vblank_in;
+            continue;
+        }
         const uint16_t t0 = frt();
         const bool v1_done_t0 = vdp1_done();
         scu_ihr_guard();
