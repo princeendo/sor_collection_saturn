@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-09 — SoR2 High WRAM room for M2.3-audio (Host, Saturn build)
+
+CORE no longer packs the Z80 program the sound driver's reset copies
+(the Saturn has no Z80), and `g_core_pak` shrank from 352 to 328 KiB.
+The plain slice image now ends 28,624 B under `0x060F8000` (was 4,048),
+against an 8–19 KB model for steps 4–8. All 12 host routes pass with the
+native sound A/B at 0 differences. Record: docs/superpowers/plans/2026-12-09-m2.3-high-wram.md.
+
 ## 2026-12-09 — M2.3-audio step 3: live effects over the stream (Emulator)
 
 SoR2's FM and PSG effects play in Streamed mode: the native driver's

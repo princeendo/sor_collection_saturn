@@ -9,6 +9,8 @@
  * $27 and $28 go). Bit 2 of D7 selects part 2: the routine works with
  * D7.W - 4 and restores D7.B from the header (+$12) when it returns.
  */
+#include <stddef.h>
+
 #include "sor2_snd_int.h"
 
 enum {
@@ -19,9 +21,14 @@ enum {
     Z80_PROGRAM = 0x000559C2u,
 };
 
-/* @routine $040D80: the Z80's $2000 bytes from the cartridge; leaves D0.W = $FFFF (DBRA). */
+/*
+ * @routine $040D80: the Z80's $2000 bytes from the cartridge; leaves D0.W =
+ * $FFFF (DBRA). CORE does not pack them (the Saturn has no Z80; High WRAM
+ * plan, M2.3-audio), so with no pack holding them the copy is not made.
+ */
 void sor2_snd_z80_load(void) {
-    const uint8_t *p = sor2_data(Z80_PROGRAM, 0x2000u);
+    const uint8_t *p = sor2_data_or_null(Z80_PROGRAM, 0x2000u);
+    if (p == NULL) return;
     for (uint16_t i = 0u; i < 0x2000u; i++) sor2_snd_io.z80_w8(sor2_snd_io.ctx, i, p[i]);
 }
 

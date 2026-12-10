@@ -15,12 +15,13 @@
 #if !defined(SOR_GAME_ID) || SOR_GAME_ID == 2
 /*
  * SoR2 (and the host tools, which only run SoR2). CORE_US.PAK and
- * CORE_JP.PAK are 342,016 B in whole sectors, so 352 KiB leaves 18 KiB;
+ * CORE_JP.PAK are 333,824 B in whole sectors (without the Z80 program), so
+ * 328 KiB leaves 2 KiB (High WRAM plan, M2.3-audio);
  * tools/pack/pack_sor2.py reads this figure and fails a pack that grows
  * past it. Nothing uses the scratch area: the renderer has its own arrays
  * (M2.2c High WRAM study, research/m2.2c-high-wram-fit.md).
  */
-#define SOR_GAME_CORE_PAK_SIZE (352u * 1024u) /* CORE_*.PAK */
+#define SOR_GAME_CORE_PAK_SIZE (328u * 1024u) /* CORE_*.PAK */
 #define SOR_GAME_SCRATCH_SIZE  (32u)
 #else
 #define SOR_GAME_CORE_PAK_SIZE (416u * 1024u) /* CORE_*.PAK */

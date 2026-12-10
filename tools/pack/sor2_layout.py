@@ -19,7 +19,8 @@ cartridge alone.
   menus to ``MENU.PAK`` (with a copy of the Stage 1 streams every
   Duel loads, ``DUEL_LZ``), streams the ending loads to ``ENDING.PAK``. Object packs per stage section (``$FC44``).
 - ``CORE``: every byte not attributed to code, graphics, sound or fill, or
-  read as data on the routes, plus the sound sequence data, graphics DMA'd
+  read as data on the routes, plus the sound sequence data (less the Z80
+  program, ``Z80_PROGRAM``), graphics DMA'd
   from outside the art tables and LZ streams, data reads of graphics
   bytes (the census's conservative upper bound without its estimate term)
   and data reads of code bytes (M2.2c-host).
@@ -47,6 +48,10 @@ REPO = Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "tools" / "pack" / "sor2_layout.json"
 RUNS = ("all-brawl", "all-air", "all-grapple", "char0", "char1", "char2", "char3")
 MERGE_GAP = 16  # an index entry costs 16 bytes
+# The Z80 program the sound driver's reset copies to Z80 RAM ($040D80): the
+# Saturn has no Z80, so the native driver skips the copy when CORE lacks it
+# (High WRAM plan, M2.3-audio; 8 KiB).
+Z80_PROGRAM = (0x0559C2, 0x2000)
 # Every Duel unpacks these Stage 1 streams with its stage's: MENU.PAK holds
 # a copy (Stage 1 reads them too, so STG1.PAK keeps them), and a Duel needs
 # MENU and STG<n> only (INV-005 recommendation 1; 720 bytes).
@@ -121,7 +126,7 @@ def layout(rom: bytes, runs: Sequence[census.Run]) -> dict[str, Any]:
     sets = detail["core_sets"]
     core_set = (
         sets["high"] | sets["sound_sequence"] | sets["dma_other"] | sets["read_graphics"] | sets["read_code"]
-    )
+    ) - census.ByteSet.from_ranges(len(rom), [Z80_PROGRAM])
     core = merge(core_set.ranges())
     return {
         "rom_sha256": hashlib.sha256(rom).hexdigest(),

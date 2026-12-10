@@ -19,7 +19,7 @@ Builds ``OUT/SOR2/*.PAK`` from the user's cartridges in ``local/inputs/``
 Every pack is checked against its §3.2 budget as the Saturn reads it (whole
 2,048-byte sectors): 160 KiB a player slot; per stage, the base pack,
 ``COMMON.PAK`` and the object packs of the two consecutive object-showing
-sections that take the most (three reported); 352 KiB ``CORE`` (``SOR_GAME_CORE_PAK_SIZE``); 352 KiB SFX
+sections that take the most (three reported); 328 KiB ``CORE`` (``SOR_GAME_CORE_PAK_SIZE``); 352 KiB SFX
 bank; the 4 MiB cartridge cache. A failed check is reported and the exit
 status is 1; the packs that were built stay written.
 

@@ -330,5 +330,6 @@ soak that answers `$1FFD` as busy would cover the retry.
   the capture's end). The driver matches the 68000 on them; why they are
   silent is not settled. A capture of the Genesis reference's own effects
   at those ticks would answer it.
-- **High WRAM for step 4.** SOR2.BIN has 2,000 B left under `0x060F8000`;
-  Synthesized mode adds the sequencer path and DAC state.
+- **High WRAM for step 4.** Resolved 2026-12-09: CORE without the Z80
+  program in a 328 KiB array leaves 28,624 B (plain slice) against an
+  8–19 KB model for steps 4–8 (docs/superpowers/plans/2026-12-09-m2.3-high-wram.md).

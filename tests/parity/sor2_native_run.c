@@ -341,6 +341,9 @@ typedef struct { uint8_t kind, port; uint16_t addr; uint8_t value; } snd_ev_t; /
 static snd_ev_t s_snd_log[2][SND_LOG];
 static unsigned s_snd_n[2];
 static int s_snd_side = -1; /* the log being written, -1 none */
+/* The 68000's next Z80 program byte ($040D80's copy), which the log skips
+ * when CORE does not pack the program and the native side makes no copy. */
+static uint32_t s_z80_copy;
 static unsigned long s_snd_ab_calls, s_snd_ab_fail;
 static void snd_log(uint8_t kind, uint8_t port, uint16_t addr, uint8_t v) {
     if (s_snd_side < 0) return;
@@ -374,6 +377,10 @@ static void drv_write(uint32_t addr, uint32_t value, uint8_t size) {
         return;
     }
     if (a >= 0xA00000u && a < 0xA02000u && size == 1u) {
+        if ((a & 0x1FFFu) == s_z80_copy && sor2_data_or_null(0x0559C2u, 0x2000u) == NULL) {
+            s_z80_copy++;
+            return;
+        }
         snd_log(3u, 0u, (uint16_t)(a & 0x1FFFu), (uint8_t)value);
         return;
     }
@@ -446,6 +453,7 @@ static void snd_ab(uint32_t entry, uint16_t d0) {
     memcpy(pre, g_wram, sizeof(pre));
     const uint32_t head = s_read_head;
     s_snd_n[0] = s_snd_n[1] = 0u;
+    s_z80_copy = 0u;
     s_snd_side = 0;
     drv_call(entry, d0);
     s_snd_side = -1;
