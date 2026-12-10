@@ -9,7 +9,8 @@
 # report.png (the last captured frame) and, for BENCH_DUMP=1 builds, leaves
 # the per-frame dump in sav/*.bkr for tools/saturn/bench_dump.py. FRAME_TIMES
 # ("20 35.5") also saves frame-<seconds>.png at those capture times, and
-# KEEP_AUDIO=1 saves the recorded sound as audio.wav. MEDNAFEN_ARGS adds its
+# KEEP_AUDIO=1 saves the recorded sound as audio.wav (AUDIO_RATE=44100,
+# the SCSP's own rate, for tools/saturn/audio_gate.py; default the profile's). MEDNAFEN_ARGS adds its
 # words to the emulator's command line, before the script's own options so
 # that those win, for example "-ss.dbg_cem full" for full SH-2 cache
 # emulation (EXP-0035). Words starting with
@@ -54,7 +55,7 @@ if [ "$fast" = 1 ]; then
     sound_args="-sound 0 -nothrottle 1"
     wall_seconds=$(( (seconds + fast_div - 1) / fast_div ))
 else
-    sound_args="-sound 1 -sound.volume 0"
+    sound_args="-sound 1 -sound.volume 0${AUDIO_RATE:+ -sound.rate $AUDIO_RATE}"
     wall_seconds=$seconds
 fi
 quiet_home="$repo_dir/local/mednafen/saturn-quiet"

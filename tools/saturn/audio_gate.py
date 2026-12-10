@@ -23,7 +23,21 @@ stream starts. At each seam, tau is fitted again just before and just after
 it: a dropped or repeated stream sample moves it by 1 / SLOT_STEP output
 samples. Pure Python; it reads only windows around the seams.
 
-    python -m tools.saturn.audio_gate CAPTURE.wav STREAM.ADP --plays 2 --wraps 3 1
+    python -m tools.saturn.audio_gate CAPTURE.wav STREAM.ADP --wraps 3 1 [--effects]
+    python -m tools.saturn.audio_gate soak STATE.mca CAPTURE.wav [--seconds 400]
+
+``--near SECONDS`` (M2.3-audio) finds the first play mid-game, where
+effects leave no silence before it (``locate_play``), within 5 s of SECONDS.
+``--effects`` (M2.3-audio): the game plays its effects and voices over the
+stream, so each play must also show at least one event (a sound that is
+not the stream), besides being seamless.
+
+``soak`` (M2.3-audio, Synthesized mode): from an ``SOR2.BIN`` slice's save
+state (``tools.saturn.sor2_slice_probe``), at least SECONDS of frames, no
+register queue drops or waits (the stream status's ``starves`` and ``late``
+in that mode, D-057), no stream sectors read (the run was Synthesized), and
+sound in every 5 s block from the game's first sound (after the BIOS
+start-up sound and the quiet after it) to the end of the capture.
 """
 
 from __future__ import annotations
@@ -118,6 +132,18 @@ def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
     return int(onset - ref_first / SLOT_STEP)
 
 
+def locate_play(cap: Sequence[int], ref: Sequence[int], near: int, span: float = 5.0) -> int:
+    """Where a play starts when no silence precedes it (mid-game, effects
+    playing): the start within +-span s of `near`, in steps of 40 output
+    samples, whose model best fits the capture 3 s into the play (best_tau
+    then searches +-400 samples). An envelope correlation was tried first
+    and missed by 1.5 s under loud effects (M2.3-audio step 8)."""
+    lags = range(max(0, near - int(span * RATE)), near + int(span * RATE), 40)
+    # 800 samples rank 6,600 lags cheaply but one may fit by chance; 8,000 settle the best 20.
+    coarse = sorted(lags, key=lambda t: fit(ref, cap, t, t + 3 * RATE, 800)[1])[:20]
+    return min(coarse, key=lambda t: fit(ref, cap, t, t + 3 * RATE, 8000)[1])
+
+
 def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
     """Where a play stops: the first point from `frm` on where either channel
     stays within STOP_LEVEL for at least SILENCE s, or the end of the capture.
@@ -192,7 +218,9 @@ def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
             row[name] = r
         row["seamless"] = ok
         out["seams"].append(row)
-    out["seamless"] = all(r["seamless"] for r in out["seams"])
+    # A fit that never locked (wrong start, wrong stream) must not pass on its seams (M2.3-audio step 8).
+    out["locked"] = all(0.5 <= out[f"{c}_gain"] <= 1.2 and out[f"{c}_resid_db"] <= -20 for c in ("left", "right"))
+    out["seamless"] = out["locked"] and all(r["seamless"] for r in out["seams"])
     # The SFX scan covers the whole play: from its start to where it stops.
     last = seams[-1][2] if seams else hdr.loop_end
     tau0 = min(t for t, _ in taus.values())
@@ -242,14 +270,15 @@ def scan_events(cl: Sequence[int], cr: Sequence[int], left: Sequence[int], right
     return {"scan": [n0, n1], "events": events, "quiet_max_rms": round(quiet_max, 1)}
 
 
-def check(capture: Path, stream: Path, wraps: Sequence[int], search_from: float = 5.0) -> dict:
+def check(capture: Path, stream: Path, wraps: Sequence[int], search_from: float = 5.0,
+          near: float | None = None) -> dict:
     cl, cr = read_wav(capture)
     blob = stream.read_bytes()
     plays = []
     at = int(search_from * RATE)  # past the BIOS start-up sound
     ref_l, _ = adp.playback(blob, 0)
     for w in wraps:
-        start = find_play(cl, ref_l, at)
+        start = locate_play(cl, ref_l, int(near * RATE)) if near is not None and not plays else find_play(cl, ref_l, at)
         res = check_play(cl, cr, blob, start, w)
         plays.append(res)
         at = res["play_end"]  # the next play starts after this one's silence
@@ -257,7 +286,44 @@ def check(capture: Path, stream: Path, wraps: Sequence[int], search_from: float 
             "seamless": all(p["seamless"] for p in plays)}
 
 
+SOAK_BLOCK = 5.0  # seconds
+SOAK_LEVEL = 100  # RMS: a block quieter than this has no sound
+FRAME_HZ = 59.94
+
+
+def soak(state: Path, capture: Path, seconds: float) -> dict:
+    from tools.saturn.sor2_slice_probe import find_probe, read_state
+    f = find_probe(read_state(state)).fields
+    cl, cr = read_wav(capture)
+    with wave.open(str(capture)) as w:
+        rate = w.getframerate()
+    n = int(SOAK_BLOCK * rate)
+    level = [math.sqrt(sum(cl[i] * cl[i] + cr[i] * cr[i] for i in range(b, b + n, 8)) / (2 * len(range(b, b + n, 8))))
+             for b in range(0, len(cl) - n, n)]
+    # The game's first sound: the first loud block after the BIOS start-up sound and the quiet that follows it.
+    boot_quiet = next((i for i, v in enumerate(level) if v <= SOAK_LEVEL), len(level))
+    first = next((i for i in range(boot_quiet, len(level)) if level[i] > SOAK_LEVEL), len(level))
+    quiet = [round(i * SOAK_BLOCK, 1) for i in range(first, len(level)) if level[i] <= SOAK_LEVEL]
+    res = {"frames": f["frames"], "seconds": round(f["frames"] / FRAME_HZ, 1),
+           "queue_drops": f["audio_starves"], "queue_waits": f["audio_late"], "stream_sectors": f["audio_sectors"],
+           "sound_from": round(first * SOAK_BLOCK, 1), "quiet_blocks": quiet}
+    res["pass"] = (res["seconds"] >= seconds and res["queue_drops"] == 0 and res["queue_waits"] == 0
+                   and res["stream_sectors"] == 0 and first < len(level) and not quiet)
+    return res
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["soak"]:
+        sp = argparse.ArgumentParser(description="Synthesized soak")
+        sp.add_argument("state", type=Path)
+        sp.add_argument("capture", type=Path)
+        sp.add_argument("--seconds", type=float, default=400.0)
+        a = sp.parse_args(argv[1:])
+        r = soak(a.state, a.capture, a.seconds)
+        print(json.dumps(r))
+        print("SOAK " + ("PASS" if r["pass"] else "FAIL"))
+        return 0 if r["pass"] else 1
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("capture", type=Path)
     ap.add_argument("stream", type=Path)
@@ -265,8 +331,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                     help="wraps to check in each play, in order")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--search-from", type=float, default=5.0, help="seconds into the capture")
+    ap.add_argument("--near", type=float, help="the first play starts near this many seconds in, "
+                    "with no silence before it (found by a coarse fit within 5 s)")
+    ap.add_argument("--effects", action="store_true", help="each play must also show an event")
     args = ap.parse_args(argv)
-    res = check(args.capture, args.stream, args.wraps, args.search_from)
+    res = check(args.capture, args.stream, args.wraps, args.search_from, args.near)
+    if args.effects:
+        res["effects_heard"] = all(p["events"] for p in res["plays"])
+        res["seamless"] = res["seamless"] and res["effects_heard"]
     text = json.dumps(res, indent=1)
     if args.out:
         args.out.write_text(text + "\n")

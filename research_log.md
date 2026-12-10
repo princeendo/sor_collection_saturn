@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-09 — M2.3-audio step 8: gates; M2.3-audio closed (Emulator)
+
+The Streamed stream wraps and rejoins seamlessly under live effects, and a
+395–402 s Synthesized soak shows no queue drops or waits, on both carts.
+`audio_gate.py` gained an effects check, a mid-game play locator, a
+locked-fit requirement and the soak; the locked-fit rule was added after
+a run passed its seams on a fit that never found the stream. V8: no 68000
+symbols. Console sign-off is Colin's.
+
 ## 2026-12-09 — M2.3-audio step 7: Sound Room provider (Host)
 
 A game-neutral provider table (`sat_sound_provider.h`) and SoR2's
