@@ -1927,3 +1927,16 @@ alone. On the 2P route this adds no late frame (Mednafen 1.32.1, full
 cache). The YM2612 clips a channel's carrier sum at 9 bits and the SCSP mix
 does not: 12 of SoR2's 50 FM effects peak 4–9 dB higher.
 Record: [research/m2.3-audio.md](../research/m2.3-audio.md).
+
+## D-131 — Region and timing in the six cartridges (INV-002, 2026-12-10)
+
+**Confirmed (Host).** Each cartridge's `$A10001` reads were decoded. SoR1
+World has no PAL code and 6 bit-7 tests. SoR2 USA and JP/EU test bit 6 in
+4 places (sound tempo, a V30 240-line display, a delay, one branch) and
+scale no gameplay speed. SoR3 USA and Europe lock on version & `$C0`
+(`$80` / `$C0`); Bare Knuckle III locks `$80` out. SoR3 Europe differs from
+USA in 175 bytes, most of them speed constants ×6/5: it is tuned for
+50 ticks/s and runs 20% fast at 60. SoR2 JP/EU code is USA code moved by
++4 to +30 bytes, the steps being three routines with inserted code
+(`$7B6`, `$5950`, `$8AD4` JP/EU); 308 routines differ only by moved
+addresses. Record: [research/inv-002-edition-timing-contract.md](../research/inv-002-edition-timing-contract.md).

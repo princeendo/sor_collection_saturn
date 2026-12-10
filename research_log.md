@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-10 — INV-002: edition, timing and save facts (Host)
+
+All six cartridges' version-register reads are decoded, with the version
+byte each native edition needs. SoR2 JP/EU code moves through three
+routines with inserted code; the other 2,227 match or only move. SoR3
+Europe is a 50 Hz build (speeds ×6/5), and a Saturn cannot select PAL
+video, so "50 Hz" can only mean logic pacing on NTSC consoles. Q-001 and
+Q-002 go to Colin with byte budgets (an 8th edition costs 88 of the 328
+reserved save bytes). Record: research/inv-002-edition-timing-contract.md.
+
 ## 2026-12-10 — SoR2 mode switch: 0.57 s, no CD reload (Emulator)
 
 A Streamed ↔ Synthesized switch now moves the SFX bank inside Sound RAM
