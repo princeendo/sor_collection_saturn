@@ -30,6 +30,9 @@ static const char *const k_titles[3] = { "Streets of Rage", "Streets of Rage 2",
 #define LAUNCHER_SOR2_EDITION ED_SOR2_USA /* a build knob for now (M2.3-region); the choice is M2.3-user's */
 #endif
 static const uint8_t k_editions[3] = { ED_SOR1_USA, LAUNCHER_SOR2_EDITION, ED_SOR3_USA };
+#ifndef LAUNCHER_SCRIPT_PROFILE
+#define LAUNCHER_SCRIPT_PROFILE SAT_PAD_PROFILE_CLASSIC /* a scripted run's ports (§5.2); a gate may pick QoL */
+#endif
 
 void
 user_init(void)
@@ -196,7 +199,7 @@ main(void)
         h->magic = BOOT_HANDOFF_MAGIC;
         h->version = BOOT_HANDOFF_VERSION;
         h->target = EXEC_TARGET_LAUNCHER;
-        h->pad_profile[0] = SAT_PAD_PROFILE_CLASSIC; /* the script's profile (§5.2) */
+        h->pad_profile[0] = SAT_PAD_PROFILE_CLASSIC; /* the shelf's own; a game gets its saved ones */
         h->pad_profile[1] = SAT_PAD_PROFILE_CLASSIC;
         if (problem == NULL) {
             problem = handoff_from_manifest(h);
@@ -278,6 +281,15 @@ main(void)
                 d->bup_verify_rc = (uint32_t)verify;
                 h->last_shelf_cursor = (uint8_t)cursor;
                 h->edition_id = k_editions[cursor];
+                /* The saved options for the game (M2.3-user). A scripted
+                 * run keeps its script's profile and the default map. */
+                h->audio_mode = s_save.audio_mode;
+                h->sprite_mode = s_save.sprite_mode;
+                h->video_hz = s_save.video_hz;
+                for (unsigned p = 0; p < 2u; p++) {
+                    h->pad_profile[p] = sat_pad_script_present() ? LAUNCHER_SCRIPT_PROFILE : s_save.pad_profile[cursor][p];
+                    memcpy(h->btn_map[p], s_save.btn_map[cursor][p], sizeof(h->btn_map[p]));
+                }
                 boot_handoff_seal(h);
                 sat_heap_sample(&heap);
                 const sat_exec_err_t err = sat_exec_launch(target);

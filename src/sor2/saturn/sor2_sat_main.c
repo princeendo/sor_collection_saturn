@@ -423,8 +423,8 @@ static void halt_loop(void) {
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof(pad));
     sat_diag_t *const d = sat_diag();
-    const uint8_t profile[2] = { SAT_PAD_PROFILE_CLASSIC, SAT_PAD_PROFILE_CLASSIC };
     const boot_handoff_t *const h = sat_exec_handoff();
+    const uint8_t *const profile = h->pad_profile;
     end_mark('S', s_t.frames); /* first: the route run's halt has hung before its loop */
     sat_audio_bgm_stop();
     text_screen();
@@ -877,7 +877,7 @@ int main(void) {
 #if defined(SOR2_SYNTH)
     (void)sat_audio_set_mode(SAT_AUDIO_SYNTHESIZED, &mode); /* full sound reset; Slave SH-2 stays off */
 #else
-    (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, &mode); /* full sound reset; Slave SH-2 stays off */
+    (void)sat_audio_set_mode(h->audio_mode == 1u ? SAT_AUDIO_SYNTHESIZED : SAT_AUDIO_STREAMED, &mode);
 #endif
     d->audio_boot_tries = mode.tries;
 
@@ -905,9 +905,7 @@ int main(void) {
 
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof(pad));
-    /* The slice maps Saturn buttons 1:1 (Classic); the launcher's QoL and
-     * custom profiles come with M2.3 (§6.2). */
-    const uint8_t profile[2] = { SAT_PAD_PROFILE_CLASSIC, SAT_PAD_PROFILE_CLASSIC };
+    const uint8_t *const profile = h->pad_profile; /* the launcher's, per port (§6.2) */
     const sor2_sat_io_stats_t *const io = sor2_sat_io_stats();
     const sor2_sat_sound_stats_t *const snd = sor2_sat_sound_stats();
     sor2_rnd_commit(); /* start at a VBlank-in */

@@ -283,6 +283,12 @@ static void mapping(void) {
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); i++) {
         CHECK(sor2_sat_pad_from_actions(sat_pad_map(k[i].sat, SAT_PAD_PROFILE_CLASSIC, NULL)) == k[i].pad);
     }
+    /* 6-button QoL (M2.3-user): X is SoR2's B + C together; Classic X is
+     * the Genesis X, which SoR2 does not read. */
+    CHECK(sor2_sat_pad_from_actions(sat_pad_map(SAT_BTN_X, SAT_PAD_PROFILE_QOL, NULL)) == (SOR2_PAD_B | SOR2_PAD_C));
+    CHECK(sor2_sat_pad_from_actions(sat_pad_map(SAT_BTN_X, SAT_PAD_PROFILE_CLASSIC, NULL)) == SOR2_PAD_X);
+    CHECK(sor2_sat_pad_from_actions(sat_pad_map(SAT_BTN_A | SAT_BTN_B | SAT_BTN_C, SAT_PAD_PROFILE_QOL, NULL)) ==
+          (SOR2_PAD_A | SOR2_PAD_B | SOR2_PAD_C));
 }
 
 static void other_devices(void) {
