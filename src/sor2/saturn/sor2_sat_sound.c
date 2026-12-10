@@ -1,7 +1,13 @@
 /*
- * SoR2's sound boundary on the Saturn (M2.2b slice), Streamed mode only
- * (master plan §4.1): the music is a stream; the sound driver's effect
- * channels run natively (src/sor2/sound, M2.3-audio step 3).
+ * SoR2's sound boundary on the Saturn (M2.2b slice; master plan §4.1).
+ * Streamed mode: the music is a stream; the sound driver's effect channels
+ * run natively (src/sor2/sound, M2.3-audio step 3), as below.
+ * Synthesized mode (M2.3-audio step 4): every request and both frame
+ * entries go to the native driver, whose YM2612 and PSG writes go through
+ * ym_scsp's sequencer (sat_audio_fx_*); its Z80 sample requests ($1FFF:
+ * $81-$85 are SFX.PAK entries 0-4, $8A + n entry 5 + n) play SFX.PAK's
+ * decoded samples on the PCM slot, and the Z80's "playing" flag ($1FF6)
+ * reads 1 while that sample lasts.
  *
  *   sor2_sound_request(r)   ($040008) recorded; the scheduler acts on it
  *                           after the logic's frame (sor2_sat_sound_frame),
@@ -71,15 +77,30 @@ static uint16_t s_hold = NO_REQUEST;      /* the frame's last $0000 / $0001 / $0
 
 static void fx_ym(void *ctx, uint8_t port, uint8_t value) { (void)ctx; sat_audio_fx_ym(port, value); }
 static void fx_psg(void *ctx, uint8_t value) { (void)ctx; sat_audio_fx_psg(value); }
-/* The Z80 is not there: its RAM takes no writes and reads 0 (not busy, no sample). */
-static void fx_z80_w8(void *ctx, uint16_t addr, uint8_t value) { (void)ctx; (void)addr; (void)value; }
-static uint8_t fx_z80_r8(void *ctx, uint16_t addr) { (void)ctx; (void)addr; return 0u; }
+/* The Z80 is not there: its sample byte plays from SFX.PAK (Synthesized
+ * only), its "playing" flag answers from that, and the rest reads 0. */
+static void fx_z80_w8(void *ctx, uint16_t addr, uint8_t value) {
+    (void)ctx;
+    if (addr == 0x1FFFu && value >= 0x81u && (value <= 0x85u || value >= 0x8Au)) {
+        (void)sat_audio_fx_sample(value <= 0x85u ? value - 0x81u : value - 0x85u);
+    }
+}
+static uint8_t fx_z80_r8(void *ctx, uint16_t addr) {
+    (void)ctx;
+    return addr == 0x1FF6u && sat_audio_fx_sample_playing() ? 1u : 0u;
+}
 static const sor2_snd_io_t k_fx_io = { fx_ym, fx_psg, fx_z80_w8, fx_z80_r8, 0 };
+
+static bool synth(void) { return sat_audio_mode() == SAT_AUDIO_SYNTHESIZED; }
 
 void sor2_sound_request(uint16_t request) {
     s_stats.requests++;
     s_stats.last_request = request;
-    if (request <= 0x0002u) {
+    if (synth()) {
+        s_stats.effects += request >= 0x0300u;
+        sor2_snd_set_io(&k_fx_io);
+        sor2_snd_request(request);
+    } else if (request <= 0x0002u) {
         s_stats.stops += request != 0x0002u;
         s_hold = request;
     } else if ((request & 0xFF00u) == 0x0100u) {
@@ -100,12 +121,14 @@ void sor2_sound_request(uint16_t request) {
 void sor2_sound_driver(uint32_t entry) {
     if (entry == DRIVER_FRAME || entry == DRIVER_FRAME2) {
         s_stats.driver_frames++;
+        sor2_snd_set_io(&k_fx_io);
         if (entry == DRIVER_FRAME2) {
-            sor2_snd_set_io(&k_fx_io);
             sor2_snd_effects();
+        } else if (synth()) {
+            sor2_snd_frame();
         }
     } else if (entry == DRIVER_START) {
-        s_pending = 0u;
+        s_pending = synth() ? NO_REQUEST : 0u;
         sor2_snd_set_io(&k_fx_io);
         sor2_snd_reset();
     } else {

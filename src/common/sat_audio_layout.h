@@ -79,7 +79,12 @@ static const sat_audio_slots_t k_sat_audio_streamed_slots[] = {
     { "PSG", 28u, 31u },
 };
 
-/* Synthesized (ym_scsp.c with scsp_seq68k: src/audio/ym_scsp.c). */
+/* Synthesized (ym_scsp.c with scsp_seq68k: src/audio/ym_scsp.c). A game
+ * either caches Genesis DAC banks (ym_scsp_dac_play) or, like SoR2's native
+ * driver, plays SFX.PAK's decoded samples on the PCM slot. */
+#define SAT_AUDIO_SYNTH_SFX_BANK 0x20000u
+#define SAT_AUDIO_SYNTH_SFX_END  0x80000u
+#define SAT_AUDIO_SYNTH_PCM_SLOT 31u
 static const sat_audio_region_t k_sat_audio_synth_regions[] = {
     { "vectors", 0x00000u, 0x00400u },
     { "scsp_seq68k + stack", 0x00400u, 0x00F00u },
@@ -92,7 +97,7 @@ static const sat_audio_region_t k_sat_audio_synth_regions[] = {
     { "DAC queue", 0x13000u, 0x14000u },
     { "Z80 RAM mirror", 0x14000u, 0x16000u },
     { "DAC ring + spill", 0x16000u, 0x18000u },
-    { "DAC bank cache", 0x20000u, 0x60000u },
+    { "DAC bank cache, or SFX.PAK", SAT_AUDIO_SYNTH_SFX_BANK, SAT_AUDIO_SYNTH_SFX_END },
 };
 
 static const sat_audio_slots_t k_sat_audio_synth_slots[] = {
@@ -101,6 +106,7 @@ static const sat_audio_slots_t k_sat_audio_synth_slots[] = {
     { "PSG", 25u, 28u },
     { "clock", 29u, 29u },
     { "zero input", 30u, 30u },
+    { "PCM (SFX.PAK)", SAT_AUDIO_SYNTH_PCM_SLOT, SAT_AUDIO_SYNTH_PCM_SLOT },
 };
 
 #endif

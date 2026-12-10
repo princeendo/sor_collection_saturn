@@ -1241,8 +1241,39 @@ static void test_full_queue_wait_is_bounded(void)
     }
 }
 
+/* A PCM key after a flush: key off, the words, a delay, key on, all queued
+ * at the flushed frame's time and committed. */
+static void test_slot_key_is_queued_at_the_frame_time(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, NULL };
+    memset(g_regs, 0, sizeof(g_regs));
+    memset(g_ram, 0, sizeof(g_ram));
+    ym_scsp_init(&s, &io);
+    seq_drain(0u);
+    ym_scsp_flush(&s, 889u);
+    const uint16_t first = s.seq_write;
+    const uint32_t t = s.seq_time;
+    uint16_t w[12] = { 0u };
+    w[1] = 0x1234u; /* SA */
+    w[8] = 0x0400u; /* pitch */
+    ym_scsp_slot_key(&s, 31u, 0x0012u, w);
+    assert(be16(SEQ_CONTROL) == s.seq_write); /* committed */
+    assert(((s.seq_write - first) & (SEQ_ENTRIES - 1u)) == 1u + 11u + 1u + 1u);
+    for (unsigned k = 0; k < 14u; k++) {
+        const uint32_t at = SEQ_QUEUE + 8u * ((first + k) & (SEQ_ENTRIES - 1u));
+        assert((((uint32_t)be16(at) << 16) | be16(at + 2u)) == t);
+        const uint16_t off = be16(at + 4u), v = be16(at + 6u);
+        if (k == 0u) assert(off == 31u * 0x20u && v == (0x0012u | 0x1000u));
+        if (k == 1u) assert(off == 31u * 0x20u + 2u && v == 0x1234u);
+        if (k == 12u) assert(off == 0xFFFFu);
+        if (k == 13u) assert(off == 31u * 0x20u && v == (0x0012u | 0x0800u | 0x1000u));
+    }
+}
+
 int main(void)
 {
+    test_slot_key_is_queued_at_the_frame_time();
     test_full_queue_wait_is_bounded();
     test_queue_drains_across_clock_sign_change();
     test_init_clears_dsp_program();

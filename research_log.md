@@ -1,5 +1,16 @@
 # Research Log
 
+## 2026-12-09 — M2.3-audio step 4: Synthesized mode (Emulator)
+
+SoR2 runs its whole native sound driver through `ym_scsp` and the 68EC000
+sequencer, with the Z80's samples played from SFX.PAK on slot 31. A
+448.8 s Mednafen run on the 2P route: the register queue never dropped or
+waited, past the 380.4 s wrap point, and the late-frame list is the same as
+Streamed mode's. A constant buzz in the last two minutes is the game
+requesting one voice four times a tick, which the Genesis Z80 also
+restarts. Open: Synthesized plays about 12 dB louder than the rendered
+streams. Record: research/m2.3-audio.md.
+
 ## 2026-12-09 — SoR2 High WRAM room for M2.3-audio (Host, Saturn build)
 
 CORE no longer packs the Z80 program the sound driver's reset copies

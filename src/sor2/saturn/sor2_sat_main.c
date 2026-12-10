@@ -860,7 +860,11 @@ int main(void) {
     load_packs();
     (void)sat_audio_init(SFX_PAK);
     sat_audio_mode_report_t mode;
+#if defined(SOR2_SYNTH)
+    (void)sat_audio_set_mode(SAT_AUDIO_SYNTHESIZED, &mode); /* full sound reset; Slave SH-2 stays off */
+#else
     (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, &mode); /* full sound reset; Slave SH-2 stays off */
+#endif
     d->audio_boot_tries = mode.tries;
 
     sor2_sat_io_reset();

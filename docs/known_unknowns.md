@@ -333,3 +333,11 @@ soak that answers `$1FFD` as busy would cover the retry.
 - **High WRAM for step 4.** Resolved 2026-12-09: CORE without the Z80
   program in a 328 KiB array leaves 28,624 B (plain slice) against an
   8–19 KB model for steps 4–8 (docs/superpowers/plans/2026-12-09-m2.3-high-wram.md).
+
+## SoR2 Synthesized level (M2.3-audio step 4, 2026-12-09)
+
+Synthesized output in Mednafen is about 12 dB above the `render_stream`
+(ymfm) reference, the scale of the `.ADP` streams, on the 2P route; a
+switch between modes would jump in level. The reference render plays no
+DAC, so the voices' level against the FM is unmeasured. Step 5 compares
+both modes on one route.

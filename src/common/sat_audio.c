@@ -83,6 +83,12 @@ static sat_sfx_entry_t s_sfx_table[SAT_SFX_MAX];
 static unsigned s_sfx_next;
 static ym_scsp_t s_ym;   /* Synthesized: the whole driver; Streamed: the live effects */
 static bool s_fx;        /* Streamed: s_ym holds the live effects */
+/* Synthesized: the frame's end in YM2612 samples (a Genesis NTSC frame is
+ * 896,040 master clocks, a YM2612 sample 1,008), SFX.PAK in Sound RAM, and
+ * the frames the PCM slot's sample has left (the Z80's "playing" flag). */
+static uint32_t s_ym_end, s_ym_frac, s_pcm_left;
+static unsigned s_pcm_next; /* the frame's last sample request + 1, 0 none */
+static bool s_synth_bank;
 static bool s_paused;
 /* The fade: TL (0.375 dB a unit) on the stream's slots with SDIR off, which
  * bypasses TL (Mednafen scsp.inc; without SDIR the gain is 127/128). */
@@ -252,7 +258,7 @@ sfx_table_read(void)
 
 /* The bank, in scratch-sized pieces, into Sound RAM (68EC000 held). */
 static bool
-sfx_bank_load(void)
+sfx_bank_load(uint32_t base)
 {
     uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
     if (!sat_pak_read(s_sfx.fad, 2048u, buf)) {
@@ -266,10 +272,10 @@ sfx_bank_load(void)
             return false;
         }
         for (uint32_t i = 0; i + 1u < n; i += 2u) {
-            MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_SFX_BANK + done + i, (uint16_t)((buf[i] << 8) | buf[i + 1u]));
+            MEMORY_WRITE(16, SOUND_RAM + base + done + i, (uint16_t)((buf[i] << 8) | buf[i + 1u]));
         }
         if (n & 1u) {
-            MEMORY_WRITE(8, SOUND_RAM + SAT_AUDIO_SFX_BANK + done + n - 1u, buf[n - 1u]);
+            MEMORY_WRITE(8, SOUND_RAM + base + done + n - 1u, buf[n - 1u]);
         }
     }
     return true;
@@ -322,7 +328,7 @@ load_streamed(void *ctx)
         MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_PSG_SQUARE + 2u * i,
             i < SAT_AUDIO_PSG_SQUARE_N / 2u ? 0x6000u : 0xA000u);
     }
-    *bank_ok = s_sfx_ok && sfx_bank_load();
+    *bank_ok = s_sfx_ok && sfx_bank_load(SAT_AUDIO_SFX_BANK);
     /* The live effects' slots and tables; the white noise follows the bank. */
     const uint32_t noise = SAT_AUDIO_SFX_BANK + (*bank_ok ? (s_sfx_bytes + 1u) & ~1u : 0u);
     s_fx = noise + SAT_AUDIO_FX_NOISE_BYTES <= SAT_AUDIO_SFX_BANK_END;
@@ -390,11 +396,17 @@ io_wait_sample(void *ctx)
 static void
 load_synth(void *ctx)
 {
-    (void)ctx;
     const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
         (volatile uint8_t *)SOUND_RAM };
     s_fx = false;
     ym_scsp_init(&s_ym, &io);
+    s_ym_end = s_ym_frac = s_pcm_left = 0u;
+    s_pcm_next = 0u;
+    s_synth_bank = s_sfx_ok && SAT_AUDIO_SYNTH_SFX_BANK + s_sfx_bytes <= SAT_AUDIO_SYNTH_SFX_END &&
+        sfx_bank_load(SAT_AUDIO_SYNTH_SFX_BANK);
+    if (ctx != NULL) {
+        *(bool *)ctx = s_synth_bank;
+    }
 }
 
 bool
@@ -404,13 +416,13 @@ sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report)
     s_ack_pending = false; /* a new program and a cleared mailbox */
     bool bank_ok = false;
     const uint32_t tries = mode == SAT_AUDIO_STREAMED ?
-        sat_hw_sound_start_with(load_streamed, &bank_ok) : sat_hw_sound_start_with(load_synth, NULL);
+        sat_hw_sound_start_with(load_streamed, &bank_ok) : sat_hw_sound_start_with(load_synth, &bank_ok);
     s_mode = mode;
     s_sfx_next = 0u;
     if (report != NULL) {
         report->tries = tries;
         report->pak_crc = s_sfx_crc;
-        report->bank_bytes = mode == SAT_AUDIO_STREAMED ? s_sfx_bytes : 0u;
+        report->bank_bytes = bank_ok ? s_sfx_bytes : 0u;
         report->bank_crc = mode == SAT_AUDIO_STREAMED && bank_ok ? sat_audio_bank_crc() : 0u;
     }
     return tries != 0u && (mode != SAT_AUDIO_STREAMED || bank_ok);
@@ -1058,6 +1070,10 @@ sat_audio_status(sat_audio_status_t *out)
 {
     *out = s_bgm.st;
     if (s_mode != SAT_AUDIO_STREAMED) {
+        /* Synthesized: the register queue's stalls (D-057) in the same
+         * fields, so a run's starves and late read 0 only without them. */
+        out->starves = s_ym.seq_dropped;
+        out->late = s_ym.seq_waits;
         return;
     }
     out->playing = mb_read(MB_PLAYING);
@@ -1081,10 +1097,18 @@ sat_audio_sfx_play(unsigned id, int pan)
     return sfx_key(slot, id, pan);
 }
 
+static void pcm_key(unsigned id);
+
+static bool
+fx_on(void)
+{
+    return s_mode == SAT_AUDIO_SYNTHESIZED || (s_fx && s_mode == SAT_AUDIO_STREAMED);
+}
+
 void
 sat_audio_fx_ym(uint8_t port, uint8_t value)
 {
-    if (s_fx && s_mode == SAT_AUDIO_STREAMED) {
+    if (fx_on()) {
         ym_scsp_write(&s_ym, port, value);
     }
 }
@@ -1092,7 +1116,7 @@ sat_audio_fx_ym(uint8_t port, uint8_t value)
 void
 sat_audio_fx_psg(uint8_t value)
 {
-    if (s_fx && s_mode == SAT_AUDIO_STREAMED) {
+    if (fx_on()) {
         ym_scsp_psg_write(&s_ym, value);
     }
 }
@@ -1100,9 +1124,66 @@ sat_audio_fx_psg(uint8_t value)
 void
 sat_audio_fx_flush(void)
 {
-    if (s_fx && s_mode == SAT_AUDIO_STREAMED) {
+    if (s_mode == SAT_AUDIO_SYNTHESIZED) {
+        s_ym_end += 888u;
+        s_ym_frac += 936u;
+        if (s_ym_frac >= 1008u) {
+            s_ym_frac -= 1008u;
+            s_ym_end++;
+        }
+        ym_scsp_flush(&s_ym, s_ym_end);
+        if (s_pcm_left != 0u) {
+            s_pcm_left--;
+        }
+        if (s_pcm_next != 0u) {
+            pcm_key(s_pcm_next - 1u);
+            s_pcm_next = 0u;
+        }
+    } else if (s_fx && s_mode == SAT_AUDIO_STREAMED) {
         ym_scsp_flush(&s_ym, 0u);
     }
+}
+
+bool
+sat_audio_fx_sample(unsigned id)
+{
+    if (s_mode != SAT_AUDIO_SYNTHESIZED || !s_synth_bank || id >= s_sfx_count) {
+        return false;
+    }
+    s_pcm_next = id + 1u;
+    s_pcm_left = 1u; /* playing from the request on, as the Z80 is */
+    return true;
+}
+
+/* After the frame's flush, so the key carries that frame's time. */
+static void
+pcm_key(unsigned id)
+{
+    const sat_sfx_entry_t *const e = &s_sfx_table[id];
+    const uint32_t sa = SAT_AUDIO_SYNTH_SFX_BANK + e->offset;
+    const uint16_t ctrl = (uint16_t)(((sa >> 16) & 0xFu) | ((e->flags & SAT_SFX_LOOP) ? CTRL_LOOP : 0u) |
+        ((e->flags & SAT_SFX_16BIT) ? 0u : CTRL_8BIT));
+    uint16_t w[12] = { 0u };
+    w[R_SA / 2u] = (uint16_t)sa;
+    w[R_LSA / 2u] = (uint16_t)e->loop_start;
+    w[R_LEA / 2u] = (uint16_t)e->samples;
+    w[R_EG1 / 2u] = 0x1Fu;
+    w[R_EG2 / 2u] = 0x1Fu;
+    w[R_TL / 2u] = TL_DIRECT;
+    w[R_PITCH / 2u] = e->pitch;
+    w[R_MIX / 2u] = (uint16_t)((e->level & 7u) << 13);
+    ym_scsp_slot_key(&s_ym, SAT_AUDIO_SYNTH_PCM_SLOT, ctrl, w);
+    /* Its length in frames: 44,100 Hz x (1024 + FNS) / 1024 x 2^OCT. */
+    const int oct = (int16_t)e->pitch >> 11;
+    uint32_t rate = (44100u * (1024u + (e->pitch & 0x3FFu))) >> 10;
+    rate = oct >= 0 ? rate << oct : rate >> -oct;
+    s_pcm_left = (uint32_t)e->samples * 60u / rate + 1u;
+}
+
+bool
+sat_audio_fx_sample_playing(void)
+{
+    return s_pcm_left != 0u;
 }
 
 bool

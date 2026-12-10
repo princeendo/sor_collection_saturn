@@ -51,6 +51,8 @@
 #                        RAM of the reference's tick T and its picture stay
 #                        (tools/saturn/sor2_slice_probe.py reads them)
 #   SOR2_P1=n, SOR2_P2=n (slice) player packs: 0 AXEL, 1 MAX, 2 BLAZE, 3 SKATE
+#   SOR2_SYNTH=1         (slice) boot in Synthesized audio mode (M2.3-audio
+#                        step 4; the launcher's choice arrives in step 5)
 #   SOR2_HOLD_LIFE=1     (slice) run_mdrt --hold-life's life hold, for the
 #                        bot routes recorded with it (2p-ab-brawl.txt)
 #   SOR2_LOG_BYTE=0xADDR (slice) the frame log keeps this work RAM byte per
@@ -131,6 +133,7 @@ sor2_flags=
 [ -z "${SOR2_P1-}" ] || sor2_flags="$sor2_flags -DSOR2_P1=$SOR2_P1"
 [ -z "${SOR2_P2-}" ] || sor2_flags="$sor2_flags -DSOR2_P2=$SOR2_P2"
 [ -z "${SOR2_HOLD_LIFE-}" ] || sor2_flags="$sor2_flags -DSOR2_HOLD_LIFE"
+[ -z "${SOR2_SYNTH-}" ] || sor2_flags="$sor2_flags -DSOR2_SYNTH"
 [ -z "${SOR2_LOG_BYTE-}" ] || sor2_flags="$sor2_flags -DSOR2_LOG_BYTE=${SOR2_LOG_BYTE}u"
 [ -z "${SOR2_END_MARK-}" ] || sor2_flags="$sor2_flags -DSOR2_END_MARK=1u"
 [ -z "${SOR2_SPRITE_MODE-}" ] || sor2_flags="$sor2_flags -DSOR2_SPRITE_MODE=$SOR2_SPRITE_MODE"

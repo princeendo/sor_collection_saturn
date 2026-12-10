@@ -1081,6 +1081,18 @@ uint32_t ym_scsp_dac_cache_check(const ym_scsp_t *s, const uint8_t *rom, uint32_
     return bad;
 }
 
+void ym_scsp_slot_key(ym_scsp_t *s, unsigned slot, uint16_t ctrl, const uint16_t words[12])
+{
+    reg_force(s, slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_EXECUTE));
+    for (unsigned w = 1u; w < 12u; w++) {
+        reg_force(s, slot, 2u * w, words[w]);
+    }
+    seq_push(s, SEQ_DELAY, SEQ_KEY_DELAY);
+    reg_force(s, slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_ON | CTRL_KEY_EXECUTE));
+    s->slot[slot][0] = (uint16_t)(ctrl | CTRL_KEY_ON);
+    seq_commit(s);
+}
+
 void ym_scsp_at(ym_scsp_t *s, uint32_t ym_sample)
 {
     if (!s->batch_set) {

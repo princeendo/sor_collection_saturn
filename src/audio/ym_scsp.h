@@ -208,6 +208,13 @@ void ym_scsp_dac(ym_scsp_t *s, uint32_t ym_sample, uint8_t value);
 void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *data, uint32_t bank,
     uint16_t ptr, uint16_t len, uint8_t delay);
 /*
+ * After ym_scsp_flush (Synthesized): key PCM `slot` (one ym_scsp leaves
+ * free, such as 31) off, set its words 1-11 (`words[0]` unused) and key it
+ * on with `ctrl` a moment later, at the flushed frame's time, so a sample
+ * starts in step with that frame's FM changes. Committed at once.
+ */
+void ym_scsp_slot_key(ym_scsp_t *s, unsigned slot, uint16_t ctrl, const uint16_t words[12]);
+/*
  * The time of the sound writes that follow, in YM2612 samples from the
  * start. The frame's first such time places its register changes; without
  * one they take effect at the frame's end.

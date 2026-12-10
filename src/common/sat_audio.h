@@ -63,8 +63,8 @@ typedef struct {
     uint32_t playing;
     uint32_t wraps;
     uint32_t rejoins;
-    uint32_t starves;
-    uint32_t late;
+    uint32_t starves; /* Synthesized: register queue entries dropped */
+    uint32_t late;    /* Synthesized: flushes that waited for queue room */
     uint32_t min_lead;
     uint32_t pos;
     /* SH-2 side */
@@ -141,15 +141,22 @@ bool sat_audio_sfx_play(unsigned id, int pan);
 /* Key SFX `id` centred on the voice slot, replacing the voice playing. */
 bool sat_audio_voice_play(unsigned id);
 /*
- * Live effects in Streamed mode (M2.3-audio): a 68000 sound driver's YM2612
- * writes for YM channel 3 and its PSG writes, kept and turned into slot
- * settings (slots 2 + 6k and the PSG slots) once a frame by the flush
- * (ym_scsp_init_direct). Ignored in Synthesized mode or when the white
- * noise does not fit the bank after SFX.PAK.
+ * A 68000 sound driver's YM2612 and PSG writes, turned into slot settings
+ * once a frame by the flush (M2.3-audio). Streamed mode: the live effects,
+ * YM channel 3 on slots 2 + 6k and the PSG slots (ym_scsp_init_direct),
+ * ignored when the white noise does not fit the bank after SFX.PAK.
+ * Synthesized mode: every channel through the sequencer (ym_scsp_init),
+ * one flush per Genesis frame.
  */
 void sat_audio_fx_ym(uint8_t port, uint8_t value);
 void sat_audio_fx_psg(uint8_t value);
 void sat_audio_fx_flush(void);
+/* Synthesized: play SFX.PAK entry `id` on the PCM slot, keyed at the next
+ * flush in step with that frame's FM (SoR2's Z80 sample requests); false
+ * in Streamed mode or without the bank. While its sample lasts (counted in
+ * flushes) sat_audio_fx_sample_playing is true. */
+bool sat_audio_fx_sample(unsigned id);
+bool sat_audio_fx_sample_playing(void);
 /* PSG voice 0-2 (square) or 3 (noise): pitch is an SCSP OCT/FNS word;
  * level 0 keys it off, 1-7 is DISDL. */
 void sat_audio_psg(unsigned voice, uint16_t pitch, unsigned level);
