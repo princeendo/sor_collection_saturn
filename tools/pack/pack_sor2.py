@@ -342,7 +342,7 @@ def find_roms(work: Path) -> tuple[Path, Path | None]:
 
     if "SOR2_USA" not in found:
         raise FileNotFoundError("SoR2 USA cartridge not in local/inputs/")
-    return path(found["SOR2_USA"]), path(found["SOR2_JPEU"]) if "SOR2_JPEU" in found else None
+    return path(found["SOR2_USA"]), path(found["SOR2_JP"]) if "SOR2_JP" in found else None
 
 
 def main(argv: Sequence[str] | None = None) -> int:

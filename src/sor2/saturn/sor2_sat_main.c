@@ -868,6 +868,7 @@ int main(void) {
     d->audio_boot_tries = mode.tries;
 
     sor2_sat_io_reset();
+    sor2_sat_io_set_version(sor2_sat_version_for(h->edition_id));
     sor2_sat_io_set_clock(frt);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
     s_text_vdp2 = *vdp2_regs_get();

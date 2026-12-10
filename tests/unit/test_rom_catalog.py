@@ -13,7 +13,7 @@ def test_loose_and_zipped_images_map_to_editions(tmp_path: Path, monkeypatch) ->
     usa, jp = b"usa cart" * 64, b"jp cart" * 64
     monkeypatch.setattr(rom_catalog, "EDITIONS", (
         ("SOR2_USA", 2, 2, hashlib.sha256(usa).hexdigest()),
-        ("SOR2_JPEU", 3, 2, hashlib.sha256(jp).hexdigest()),
+        ("SOR2_JP", 3, 2, hashlib.sha256(jp).hexdigest()),
         ("SOR3_USA", 4, 3, "0" * 64),
     ))
     (tmp_path / "a.md").write_bytes(usa)
@@ -24,7 +24,7 @@ def test_loose_and_zipped_images_map_to_editions(tmp_path: Path, monkeypatch) ->
     cat = rom_catalog.catalog(tmp_path)
     eds = {e["edition"]: e for e in cat["editions"]}
     assert eds["SOR2_USA"]["present"] and eds["SOR2_USA"]["source"].endswith("a.md")
-    assert eds["SOR2_JPEU"]["present"] and eds["SOR2_JPEU"]["source"].endswith("b.zip:inner/b.md")
+    assert eds["SOR2_JP"]["present"] and eds["SOR2_JP"]["source"].endswith("b.zip:inner/b.md")
     assert not eds["SOR3_USA"]["present"]
     assert cat["games"] == [2]
     assert len(cat["other_files"]) == 2  # c.md and the zip's readme

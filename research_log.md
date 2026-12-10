@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region step 1: editions and the version byte (Host)
+
+`SOR2_JP` (3) and `SOR2_EU` (7) replace `SOR2_JPEU`. SoR2's version
+register now follows the edition (`$20` Japan, `$A0` otherwise), and the
+host runner takes `--region j`. The USA host checks pass unchanged. In
+Japanese mode on the USA cartridge the route matches the reference but
+never reaches Stage 1; step 2 starts there. Record: research/m2.3-region.md.
+
 ## 2026-12-10 — Colin chose Q-001 (A) and Q-002 (d)
 
 SoR2 Japan and Europe become separate editions (`SOR2_JP` 3, `SOR2_EU` 7)

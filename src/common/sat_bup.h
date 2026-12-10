@@ -17,14 +17,18 @@
 #define SAT_BUP_COMMENT  "SOR JAM"
 #define SAT_SAVE_MAGIC   0x534A5356u /* "SJSV" */
 #define SAT_SAVE_VERSION 1u
-#define SAT_SAVE_EDITIONS 7u /* SOR1 US/JP, SOR2 US/JPEU, SOR3 US/JP/EU */
+#define SAT_SAVE_EDITIONS 7u /* save v1 tables: ids 0-6; ED_SOR2_EU gets its own with save v2 (M2.3-user) */
 #define SAT_SAVE_GAMES    3u
 
 /* Editions (boot_handoff_t.edition_id). */
 enum {
-    ED_SOR1_USA = 0, ED_SOR1_JP = 1, ED_SOR2_USA = 2, ED_SOR2_JPEU = 3,
-    ED_SOR3_USA = 4, ED_SOR3_JP = 5, ED_SOR3_EU = 6,
+    ED_SOR1_USA = 0, ED_SOR1_JP = 1, ED_SOR2_USA = 2, ED_SOR2_JP = 3,
+    ED_SOR3_USA = 4, ED_SOR3_JP = 5, ED_SOR3_EU = 6, ED_SOR2_EU = 7,
 };
+#define SAT_EDITIONS 8u
+
+/* True when the v1 save has tables for `edition` (index them only then). */
+#define SAT_SAVE_HAS_EDITION(edition) ((edition) < SAT_SAVE_EDITIONS)
 
 typedef struct {
     uint32_t score;

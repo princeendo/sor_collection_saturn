@@ -204,7 +204,7 @@ main(void)
 
     d->bup_load_rc = (uint32_t)sat_bup_load(&s_save);
     d->bup_sessions = s_save.sessions;
-    d->bup_highest_stage = s_save.highest_stage[h->edition_id % SAT_SAVE_EDITIONS][0];
+    d->bup_highest_stage = SAT_SAVE_HAS_EDITION(h->edition_id) ? s_save.highest_stage[h->edition_id][0] : 0u;
     {
         uint32_t blocks, size, files;
         if (sat_bup_record_info(&blocks, &size, &files)) {

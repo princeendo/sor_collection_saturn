@@ -8,7 +8,7 @@
  *                    port read is sor2_vdp_port_status(), which also cancels
  *                    a waiting first command word. Data port and HV counter
  *                    reads are not answered (no lifted routine makes one).
- *   $A10001          version: SOR2_SAT_VERSION (export NTSC, as md_bus.c)
+ *   $A10001          version: sor2_sat_io_set_version (default SOR2_SAT_VERSION, export NTSC)
  *   $A10003/5/7      pad data ports 1, 2 and the expansion port
  *   $A10009/B/D      their control ports (bit 6 set: TH is an output)
  *   $A11100          Z80 bus request: the bus is granted at once (reads 0)
@@ -51,6 +51,7 @@
 
 #include "sor2_sat.h"
 
+#include "sat_bup.h"
 #include "sat_pad.h"
 #include "sor2_game.h"
 
@@ -80,6 +81,7 @@ typedef struct {
 } io_t;
 
 static io_t s_io;
+static uint8_t s_version = SOR2_SAT_VERSION;
 static sor2_sat_io_stats_t s_stats;
 static uint16_t (*s_clock)(void); /* sor2_sat_io_set_clock: NULL on the host */
 
@@ -114,6 +116,12 @@ void sor2_sat_io_set_pads(const uint16_t buttons[2]) {
 }
 
 void sor2_sat_io_set_six_button(bool six) { s_io.six = six; }
+
+uint8_t sor2_sat_version_for(uint8_t edition_id) {
+    return edition_id == ED_SOR2_JP ? SOR2_SAT_VERSION_JP : SOR2_SAT_VERSION;
+}
+
+void sor2_sat_io_set_version(uint8_t version) { s_version = version; }
 
 const sor2_sat_io_stats_t *sor2_sat_io_stats(void) { return &s_stats; }
 
@@ -200,7 +208,7 @@ uint32_t sor2_sat_io_read(uint32_t addr, uint8_t size) {
         const uint32_t reg = addr | 1u; /* the odd byte; a word read gives it in the low byte */
         if (reg == IO_VERSION) {
             s_stats.version_reads++;
-            return SOR2_SAT_VERSION;
+            return s_version;
         }
         if (reg <= PORT_DATA3) {
             s_stats.pad_reads++;

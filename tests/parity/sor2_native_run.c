@@ -793,6 +793,7 @@ static uint8_t *nr_read_file(const char *path, size_t *size) {
 /* --residency: the packs are resident as on the Saturn (sor2_residency.c),
  * read from these files. */
 static uint8_t *s_res_blob[SOR2_RES_PACKS];
+static bool s_japan; /* --region j: a Japanese console on both sides */
 static uint8_t s_res_region[508u * 1024u], s_res_area[2][160u * 1024u];
 
 bool sor2_res_platform_read(unsigned pack, void *dst, uint32_t size) {
@@ -924,6 +925,8 @@ int main(int argc, char **argv) {
             s_residency = true;
         } else if (strcmp(argv[i], "--resync") == 0) {
             s_resync = true;
+        } else if (strcmp(argv[i], "--region") == 0 && i + 1 < argc) {
+            s_japan = strcmp(argv[++i], "j") == 0;
         } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc) {
             ticks = strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--native-script") == 0 && i + 1 < argc) {
@@ -937,7 +940,7 @@ int main(int argc, char **argv) {
         }
     }
     if (argc - i != 4) {
-        fprintf(stderr, "Usage: %s [--hold-life] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
+        fprintf(stderr, "Usage: %s [--hold-life] [--region j|u] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
                 "ROM PACK_DIR SCRIPT OUT_DIR\n",
                 argv[0]);
         return 2;
@@ -971,6 +974,7 @@ int main(int argc, char **argv) {
     if (getenv("NR_SND_SOAK") != NULL) s_soak_tick = strtol(getenv("NR_SND_SOAK"), NULL, 10);
     memset(g_wram, 0, sizeof g_wram);
     sor2_sat_io_reset();
+    sor2_sat_io_set_version(s_japan ? SOR2_SAT_VERSION_JP : SOR2_SAT_VERSION);
     const sor2_vdp_sink_t sink = vdp_shadow_sink(&s_shadow);
     sor2_vdp_port_init(&sink);
     drv_init();
@@ -987,7 +991,7 @@ int main(int argc, char **argv) {
     if (s_hold_life) args[n++] = "--hold-life";
     args[n++] = "--script";
     args[n++] = cut;
-    args[n++] = "ntsc-u";
+    args[n++] = s_japan ? "ntsc-j" : "ntsc-u";
     args[n++] = (char *)rom_path;
     args[n++] = run_dir;
     args[n] = NULL;

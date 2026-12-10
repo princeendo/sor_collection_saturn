@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "md_bus.h"
+#include "sat_bup.h"
 #include "sat_pad.h"
 #include "sor2_game.h"
 #include "sor2_sat.h"
@@ -291,6 +292,16 @@ static void other_devices(void) {
     memset(s_md, 0, sizeof(*s_md));
     md_system_init(s_md, s_md_wram, s_md_vram, s_md_rom, sizeof(s_md_rom), false);
     CHECK(ref_read(0xA10001u, 1u) == SOR2_SAT_VERSION);
+    /* A Japanese console: the edition picks the byte, and a reset keeps it. */
+    CHECK(sor2_sat_version_for(ED_SOR2_JP) == 0x20u && sor2_sat_version_for(ED_SOR2_EU) == 0xA0u &&
+          sor2_sat_version_for(ED_SOR2_USA) == 0xA0u);
+    sor2_sat_io_set_version(sor2_sat_version_for(ED_SOR2_JP));
+    sor2_sat_io_reset();
+    CHECK(sor2_sat_io_read(0xA10001u, 1u) == 0x20u);
+    memset(s_md, 0, sizeof(*s_md));
+    md_system_init(s_md, s_md_wram, s_md_vram, s_md_rom, sizeof(s_md_rom), true);
+    CHECK(ref_read(0xA10001u, 1u) == SOR2_SAT_VERSION_JP);
+    sor2_sat_io_set_version(SOR2_SAT_VERSION);
     /* The Z80 bus: granted at once. */
     sor2_sat_io_write(0xA11100u, 0x0100u, 2u);
     CHECK((sor2_sat_io_read(0xA11100u, 1u) & 1u) == 0u);

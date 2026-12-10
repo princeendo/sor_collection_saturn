@@ -37,10 +37,11 @@ EDITIONS: tuple[tuple[str, int, int, str], ...] = (
     ("SOR1_USA", 0, 1, SOR1_WORLD),
     ("SOR1_JP", 1, 1, SOR1_WORLD),
     ("SOR2_USA", 2, 2, SOR2_USA),
-    ("SOR2_JPEU", 3, 2, SOR2_JPEU),
+    ("SOR2_JP", 3, 2, SOR2_JPEU),  # Bare Knuckle II: the JP/EU cartridge on a Japanese console
     ("SOR3_USA", 4, 3, SOR3_USA),
     ("SOR3_JP", 5, 3, SOR3_JP),
     ("SOR3_EU", 6, 3, SOR3_EU),
+    ("SOR2_EU", 7, 2, SOR2_JPEU),  # the same cartridge on an overseas console (Q-001 (A))
 )
 ROM_SUFFIXES = {".md", ".gen", ".bin", ".smd"}
 MAX_ROM = 4 * 1024 * 1024

@@ -102,8 +102,15 @@ const sor2_sat_io_stats_t *sor2_sat_io_stats(void);
 void sor2_sat_io_set_clock(uint16_t (*clock)(void));
 
 /* The version register: an export (US) NTSC console with no expansion
- * unit, as the reference answers for a non-Japanese cartridge (md_bus.c). */
-#define SOR2_SAT_VERSION 0xA0u
+ * unit, as the reference answers for a non-Japanese cartridge (md_bus.c),
+ * and the Japanese console's byte (INV-002 §1). Bit 6 (PAL) comes with
+ * the 50 Hz pacer (M2.3-user). */
+#define SOR2_SAT_VERSION    0xA0u
+#define SOR2_SAT_VERSION_JP 0x20u
+/* The byte for boot_handoff_t.edition_id: Japanese for ED_SOR2_JP, export
+ * otherwise. sor2_sat_io_reset keeps it. */
+uint8_t sor2_sat_version_for(uint8_t edition_id);
+void sor2_sat_io_set_version(uint8_t version);
 
 /* --- sound (sor2_sat_sound.c) --- */
 
