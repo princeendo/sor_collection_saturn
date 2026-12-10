@@ -850,10 +850,14 @@ static void save_flush(void) {
     }
 }
 
-static void save_frame(uint32_t frame, uint8_t edition) {
+static void save_frame(uint32_t frame, uint8_t edition, uint8_t start_stage) {
     s_save_edition = edition;
     uint8_t *const rows = s_save.sor2_rows[SAT_SAVE_SOR2_INDEX(edition)];
     if (frame == 1u) {
+        /* The launcher's start stage: the first-stage option word the
+         * game's hidden options line sets ($FFFD0E = stage - 1), so a new
+         * game starts there. The cold start has just cleared it. */
+        if (start_stage >= 2u && start_stage <= 8u) sor2_w16(0xFFFFFD0Eu, (uint16_t)(start_stage - 1u));
         sor2_save_rows_in(rows);
         (void)sor2_save_rows_out(rows); /* the table as it now stands */
         return;
@@ -1094,7 +1098,7 @@ int main(void) {
             g_sor2_probe.res_slot_hits = rs->slot_hits;
         }
 #endif
-        if (!lost) save_frame(frame, h->edition_id);
+        if (!lost) save_frame(frame, h->edition_id, h->start_stage);
         if (sat_video_stats()->v1_dropped != dropped0) {
             r->flags |= SOR2_FL_V1_DROP;
             v1_commit_drop(frame);

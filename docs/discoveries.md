@@ -1967,3 +1967,15 @@ Muted Mednafen pictures for title, story, select screen and Stage 1 HUD
 match `md_render` in both editions, stock and `extram4`. Record:
 [research/m2.3-region.md](../research/m2.3-region.md).
 
+## D-134 — SoR2's holds read an empty held object from the cartridge (2026-12-10)
+
+**Finding (Host).** When a hold ends with the held object +$86 = 0,
+$00CA26 and $00CC48 test bit 4 of `$000049`, a vector-table byte that is
+0, and the holder stands. The native accessors had masked that address to
+work RAM `$FF0049`. Started at Stage 8 (`--start-stage 8`, M2.3-user),
+player 1 took the hit reaction instead and the run differed at tick 2,914.
+The native code now reads an empty held object from the cartridge, and
+drops writes to it ($00CF68), as `holder8` does for +$8A (tick 98,421).
+None of the 12 whole-game routes had reached it. Record:
+[research/m2.3-user.md](../research/m2.3-user.md).
+

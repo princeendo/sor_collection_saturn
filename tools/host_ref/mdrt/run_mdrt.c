@@ -856,6 +856,10 @@ main(int argc, char **argv)
     /* --hold-byte OFFSET FILL (EXP-0070): work RAM byte OFFSET back to FILL
      * after each frame while it is 1 to FILL-1; 0x10000: none. */
     uint32_t hold_byte_off = 0x10000u;
+    /* --start-stage N (M2.3-user): after tick 1 (the cold start), SoR2's
+     * first-stage option word $FFFD0E = N - 1, as the Saturn's launcher
+     * start stage does. */
+    unsigned start_stage = 0u;
     uint8_t hold_byte_fill = 0u;
     /* --frame-extra FILE OFFSETS (EXP-0070): per frame, the VDP registers,
      * that frame's YM, PSG and Z80 RAM writes and the listed work RAM bytes. */
@@ -1005,6 +1009,10 @@ main(int argc, char **argv)
             hold_life = true;
             argc -= 1;
             argv += 1;
+        } else if (argc > 2 && strcmp(argv[1], "--start-stage") == 0) {
+            start_stage = (unsigned)strtoul(argv[2], NULL, 10);
+            argc -= 2;
+            argv += 2;
         } else if (argc > 3 && strcmp(argv[1], "--hold-byte") == 0) {
             hold_byte_off = (uint32_t)strtoul(argv[2], NULL, 16) & 0xFFFFu;
             hold_byte_fill = (uint8_t)strtoul(argv[3], NULL, 0);
@@ -1136,7 +1144,7 @@ main(int argc, char **argv)
     if (argc < 4 || (argc == 4 && script_path == NULL) ||
         (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-lit FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pad-log FILE] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
+            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--start-stage N] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-lit FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pad-log FILE] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1577,6 +1585,10 @@ main(int argc, char **argv)
             if (hold_life) {
                 /* Coverage runs only (EXP-0062, as bot_server.c): md_pad_script.h. */
                 md_sor2_hold_life(wram);
+            }
+            if (frame == 1u && start_stage >= 1u && start_stage <= 8u) {
+                wram[0xFD0Eu] = 0u;
+                wram[0xFD0Fu] = (uint8_t)(start_stage - 1u);
             }
             if (hold_byte_off < 0x10000u && wram[hold_byte_off] >= 1u &&
                 wram[hold_byte_off] < hold_byte_fill) {

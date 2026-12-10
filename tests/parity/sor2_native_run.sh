@@ -35,7 +35,9 @@
 # --hold-life, duel, continue-gameover and options without.
 #
 # Usage: tests/parity/sor2_native_run.sh OUT_DIR
-#   ROUTES        stage1 (default: route, join, nohold) or all
+#   ROUTES        stage1 (default: route, join, nohold), all, or stages:
+#                 the character routes started at each of START_STAGES
+#                 (default 2-8) with --start-stage (M2.3-user)
 #   ROM           default local/inputs/streets-of-rage-2-usa.md
 #   CORE          a CORE_US.PAK whose folder holds the other packs, instead
 #                 of building them (as tests/parity/sor2_parity.sh)
@@ -148,7 +150,7 @@ else
     grep -E '^tick |^  tick ' "$out/nohold.out" | grep -v ': lost tick (the stage DMA rule), the reference lags too' | head -n 12 | sed 's/^/nohold   /' >> "$report" || true
 fi
 
-if [ "${ROUTES:-stage1}" = all ]; then
+if [ "${ROUTES:-stage1}" = all ] || [ "${ROUTES:-stage1}" = stages ]; then
     # Stage 1 with each character, as tools/decomp/sor2_m22a.sh writes them.
     block="200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B"
     block="$block 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R"
@@ -177,10 +179,20 @@ if [ "${ROUTES:-stage1}" = all ]; then
                 > "$out/full-$f_name.out" 2>&1; then echo pass; else echo fail; fi > "$out/full-$f_name.status"
         ) &
     }
-    full_names="1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air char0 char1 char2 char3 duel continue-gameover options"
-    for r in 1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air; do full "$r" "research/m2.2a-routes/$r.txt" --hold-life; done
-    for n in 0 1 2 3; do full "char$n" "$out/char$n.txt" --hold-life; done
-    for r in duel continue-gameover options; do full "$r" "research/m2.2a-routes/$r.txt"; done
+    if [ "$ROUTES" = stages ]; then
+        # M2.3-user: the launcher's start stage, $FFFD0E = N - 1 after tick
+        # 1 on both sides; character (N - 1) mod 4's route.
+        full_names=
+        for n in ${START_STAGES:-2 3 4 5 6 7 8}; do
+            full "stage$n" "$out/char$(((n - 1) % 4)).txt" --hold-life --start-stage "$n"
+            full_names="$full_names stage$n"
+        done
+    else
+        full_names="1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air char0 char1 char2 char3 duel continue-gameover options"
+        for r in 1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air; do full "$r" "research/m2.2a-routes/$r.txt" --hold-life; done
+        for n in 0 1 2 3; do full "char$n" "$out/char$n.txt" --hold-life; done
+        for r in duel continue-gameover options; do full "$r" "research/m2.2a-routes/$r.txt"; done
+    fi
     wait
     for r in $full_names; do
         if [ "$(cat "$out/full-$r.status")" = pass ]; then

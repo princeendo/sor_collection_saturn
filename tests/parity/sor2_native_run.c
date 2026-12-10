@@ -6,7 +6,7 @@
  * with the MDRT_WHOLE_RUN hooks) on the same pad script, and compared
  * after every tick. Host only.
  *
- * Usage: sor2_native_run [--hold-life] [--ticks N] [--wram-at TICK FILE]
+ * Usage: sor2_native_run [--hold-life] [--start-stage N] [--ticks N] [--wram-at TICK FILE]
  *                        [--native-script FILE] [--resync] [--d3-census]
  *                        ROM PACK_DIR SCRIPT OUT_DIR
  *   PACK_DIR  the folder holding CORE_US.PAK and the other packs
@@ -101,6 +101,7 @@
 /* --- options and inputs --- */
 
 static bool s_hold_life;
+static unsigned s_start_stage; /* --start-stage N: $FFFD0E = N - 1 after tick 1 (M2.3-user) */
 static bool s_resync; /* --resync: after a divergence, take the reference's state and go on */
 static unsigned long s_resynced;
 static bool s_d3_census; /* --d3-census: show the first handlers whose D3 differs */
@@ -651,7 +652,7 @@ static void show_wram_diff(unsigned long tick) {
         const bool differs = i < s_floor ? g_wram[i] != ref[i] : g_wram[i] != 0u;
         if (!differs) continue;
         n++;
-        if (shown++ < 24u) {
+        if (shown++ < (getenv("NR_DIFF_ALL") != NULL ? 0x10000u : 24u)) {
             printf("  tick %lu $FF%04X reference %02X native %02X%s\n", tick, (unsigned)i, ref[i], g_wram[i],
                    i < s_floor ? "" : " (native wrote the stack area)");
         }
@@ -748,6 +749,7 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
         (void)sor2_res_slot_step(); /* every tick: the host has no frame budget */
     }
     if (tick >= 1u && s_hold_life) md_sor2_hold_life(g_wram);
+    if (tick == 1u && s_start_stage >= 1u && s_start_stage <= 8u) sor2_w16(0xFFFFFD0Eu, (uint16_t)(s_start_stage - 1u));
     bool ok = !s_failed && lag_ok;
     if (s_outside != 0u) {
         printf("tick %lu: native code outside the slice at $%06X\n", tick, (unsigned)s_outside_pc);
@@ -991,6 +993,8 @@ int main(int argc, char **argv) {
     for (; i < argc && argv[i][0] == '-'; i++) {
         if (strcmp(argv[i], "--hold-life") == 0) {
             s_hold_life = true;
+        } else if (strcmp(argv[i], "--start-stage") == 0 && i + 1 < argc) {
+            s_start_stage = (unsigned)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--d3-census") == 0) {
             s_d3_census = true;
         } else if (strcmp(argv[i], "--residency") == 0) {
@@ -1071,6 +1075,12 @@ int main(int argc, char **argv) {
     args[n++] = "--timing";
     args[n++] = "exact";
     if (s_hold_life) args[n++] = "--hold-life";
+    static char stage_arg[4];
+    if (s_start_stage != 0u) {
+        snprintf(stage_arg, sizeof(stage_arg), "%u", s_start_stage);
+        args[n++] = "--start-stage";
+        args[n++] = stage_arg;
+    }
     args[n++] = "--script";
     args[n++] = cut;
     args[n++] = s_japan ? "ntsc-j" : "ntsc-u";

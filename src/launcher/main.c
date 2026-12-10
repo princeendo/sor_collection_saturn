@@ -30,6 +30,9 @@ static const char *const k_titles[3] = { "Streets of Rage", "Streets of Rage 2",
 #define LAUNCHER_SOR2_EDITION ED_SOR2_USA /* a build knob for now (M2.3-region); the choice is M2.3-user's */
 #endif
 static const uint8_t k_editions[3] = { ED_SOR1_USA, LAUNCHER_SOR2_EDITION, ED_SOR3_USA };
+#ifndef LAUNCHER_START_STAGE
+#define LAUNCHER_START_STAGE 0u /* the launch card's Start Stage comes with M1; a test build may set it */
+#endif
 #ifndef LAUNCHER_SCRIPT_PROFILE
 #define LAUNCHER_SCRIPT_PROFILE SAT_PAD_PROFILE_CLASSIC /* a scripted run's ports (§5.2); a gate may pick QoL */
 #endif
@@ -293,6 +296,7 @@ main(void)
                 h->audio_mode = s_save.audio_mode;
                 h->sprite_mode = s_save.sprite_mode;
                 h->video_hz = s_save.video_hz;
+                h->start_stage = LAUNCHER_START_STAGE;
                 for (unsigned p = 0; p < 2u; p++) {
                     h->pad_profile[p] = sat_pad_script_present() ? LAUNCHER_SCRIPT_PROFILE : s_save.pad_profile[cursor][p];
                     memcpy(h->btn_map[p], s_save.btn_map[cursor][p], sizeof(h->btn_map[p]));

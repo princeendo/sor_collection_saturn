@@ -16,6 +16,8 @@
 #    (sound off); its last frame is the held picture (OUT_DIR/saturn-T.png),
 #    compared with the host's as 5-bit levels at offset 0,8
 #    (picture_compare.py; diff-T.png if any pixel differs).
+# START_STAGE=n starts the host's game at stage n (run_mdrt --start-stage),
+# for a build made with START_STAGE=n (M2.3-user).
 # HOLD_LIFE=1 holds both players' life on the host too, for a build made
 # with SOR2_HOLD_LIFE=1 (without it the route's state differs by tick 9005).
 # ROM and REGION (default the USA cartridge, ntsc-u) pick the host's
@@ -58,7 +60,7 @@ rm -rf "$out/host-run"
 all_sprites=--ppm-all-sprites
 [ -z "${ORIGINAL-}" ] || all_sprites=
 # shellcheck disable=SC2086
-"$mdrt" --lag-free --timing exact ${HOLD_LIFE:+--hold-life} $all_sprites --ppm-every "$tick" --script "$out/route-$tick.txt" \
+"$mdrt" --lag-free --timing exact ${HOLD_LIFE:+--hold-life} ${START_STAGE:+--start-stage "$START_STAGE"} $all_sprites --ppm-every "$tick" --script "$out/route-$tick.txt" \
     "${REGION:-ntsc-u}" "$rom" "$out/host-run" > /dev/null
 mv "$out/host-run/frame-$(printf '%06d' "$tick").ppm" "$out/host-$tick.ppm"
 rm -rf "$out/host-run" "$out/route-$tick.txt"

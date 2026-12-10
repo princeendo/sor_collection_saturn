@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-10 — M2.3-user step 3: start stage (host + Saturn emulator)
+
+The launcher's start stage writes SoR2's own first-stage option word
+(`$FFFD0E`) after the cold start. Stages 2–8 run natively against
+`run_mdrt --start-stage` for 9,301 ticks each. Saturn pictures of stages
+2, 5 and 8 match (8 also on `extram4`). Stage 8 exposed a native read of
+an empty held object from work RAM instead of the cartridge (D-134); it
+is fixed, and all whole-game routes still pass. Record:
+research/m2.3-user.md.
+
 ## 2026-12-10 — M2.3-user steps 1–2 (host + Saturn emulator)
 
 Step 1: the launcher passes the saved controls and audio mode on, and

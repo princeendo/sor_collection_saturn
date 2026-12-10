@@ -37,6 +37,8 @@
 #                        repository; a test uses one cartridge's links)
 #   PAD_PROFILE=n        verification: a scripted run's port profile (0 QoL,
 #                        1 Classic, the default; sat_pad.h)
+#   START_STAGE=n        verification: the launcher starts games at stage n
+#                        (2-8; boot_handoff_t.start_stage, M2.3-user)
 #   SOR2_EDITION=n       verification: the launcher starts SoR2 as edition n
 #                        (3 SOR2_JP, 7 SOR2_EU; the edition choice itself
 #                        comes with M2.3-user)
@@ -203,7 +205,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/xorriso-fixed-dates.sh \
     --env FAULT_LAUNCHER="${FAULT_LAUNCHER-}" --env FAULT_GAME="${FAULT_GAME-}" \
-    --env BUP_SEED="${BUP_SEED-}" --env SOR2_EDITION="${SOR2_EDITION-}" --env PAD_PROFILE="${PAD_PROFILE-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
+    --env BUP_SEED="${BUP_SEED-}" --env SOR2_EDITION="${SOR2_EDITION-}" --env PAD_PROFILE="${PAD_PROFILE-}" --env START_STAGE="${START_STAGE-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" \
@@ -239,6 +241,7 @@ docker run --rm --platform=linux/amd64 --network=none \
                     [ -z "$BUP_SEED" ] || flags="$flags -DSAT_BUP_SEED=$BUP_SEED"
                     [ -z "$SOR2_EDITION" ] || flags="$flags -DLAUNCHER_SOR2_EDITION=$SOR2_EDITION"
                     [ -z "$PAD_PROFILE" ] || flags="$flags -DLAUNCHER_SCRIPT_PROFILE=$PAD_PROFILE"
+                    [ -z "$START_STAGE" ] || flags="$flags -DLAUNCHER_START_STAGE=$START_STAGE"
                     launcher_flags=$flags
                     program=LAUNCHER ;;
                 *)

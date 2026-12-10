@@ -75,6 +75,24 @@ static uint8_t holder8(uint32_t self, uint32_t offset) {
     return at < 0xFF0000u ? *sor2_data(at, 1u) : sor2_r8(at);
 }
 
+/* The held object +$86 can be 0 when the hold ends (Stage 8 from the
+ * start-stage option, tick 2,914): the 68000 then reads the cartridge's
+ * vector table ($000049 = 0: not held) and its writes there do nothing,
+ * which the work RAM accessors would put at $FF0049. */
+static uint8_t held8(uint32_t obj, uint32_t offset) {
+    const uint32_t at = (obj + offset) & 0xFFFFFFu;
+    return at < 0xFF0000u ? *sor2_data(at, 1u) : sor2_r8(at);
+}
+static uint16_t held16(uint32_t obj, uint32_t offset) {
+    const uint32_t at = (obj + offset) & 0xFFFFFFu;
+    return at < 0xFF0000u ? sor2_be16(sor2_data(at, 2u)) : sor2_r16(at);
+}
+static void held_or8(uint32_t obj, uint32_t offset, uint8_t bits, bool set) {
+    const uint32_t at = (obj + offset) & 0xFFFFFFu;
+    if (at < 0xFF0000u) return; /* a cartridge write */
+    sor2_w8(at, set ? (uint8_t)(sor2_r8(at) | bits) : (uint8_t)(sor2_r8(at) & ~bits));
+}
+
 /* A word of a table by a byte offset (the original's d(PC,Dn.W)). */
 static uint16_t table16(uint32_t table, uint16_t offset) {
     return sor2_be16(sor2_data(table + (uint32_t)(int32_t)(int16_t)offset, 2u));
@@ -197,7 +215,7 @@ void sor2_knee_state(uint32_t self, uint8_t d3) {
         sor2_hit_test(self, d3);
         return;
     }
-    if (sor2_r16(sor2_r32(self + OBJ_HOLDING) + OBJ_STATE) != 6u) {
+    if (held16(sor2_r32(self + OBJ_HOLDING), OBJ_STATE) != 6u) {
         const uint16_t n = (uint16_t)(sor2_r16(self + OBJ_72) + 2u);
         sor2_w16(self + OBJ_72, n);
         if (n != 6u) {
@@ -329,7 +347,7 @@ static void front_other_buttons(uint32_t self, uint32_t enemy, uint16_t buttons)
  */
 void sor2_hold_front_state(uint32_t self, uint16_t buttons) {
     const uint32_t enemy = sor2_r32(self + OBJ_HOLDING);
-    if ((sor2_r8(enemy + OBJ_FLAGS_49) & 0x10u) == 0u) {
+    if ((held8(enemy, OBJ_FLAGS_49) & 0x10u) == 0u) {
         sor2_leap_done(self);
         return;
     }
@@ -401,7 +419,7 @@ void sor2_hold_front_state(uint32_t self, uint16_t buttons) {
  */
 void sor2_hold_behind_state(uint32_t self, uint16_t buttons, uint16_t *d6) {
     const uint32_t enemy = sor2_r32(self + OBJ_HOLDING);
-    if ((sor2_r8(enemy + OBJ_FLAGS_49) & 0x10u) == 0u) {
+    if ((held8(enemy, OBJ_FLAGS_49) & 0x10u) == 0u) {
         sor2_leap_done(self);
         return;
     }
@@ -490,10 +508,12 @@ static uint16_t hold_x(uint32_t self, uint32_t table, uint16_t face) {
 void sor2_hold_turn_state(uint32_t self, uint16_t buttons) {
     const uint32_t enemy = sor2_r32(self + OBJ_HOLDING);
     clear8(self + OBJ_FLAGS_49, 0x80u);
-    clear8(enemy + OBJ_FLAGS_49, 0x80u);
+    /* shortcut: only these +$49 writes allow an empty +$86; the position
+     * reads and writes below do not, until a route shows one. */
+    held_or8(enemy, OBJ_FLAGS_49, 0x80u, false);
     if (last_frame(self)) {
         or8(self + OBJ_FLAGS_49, 0x80u);
-        or8(enemy + OBJ_FLAGS_49, 0x80u);
+        held_or8(enemy, OBJ_FLAGS_49, 0x80u, true);
         sor2_w32(self + OBJ_5A, 0u);
         sor2_w32(self + OBJ_HEIGHT, 0u);
         set_anim(self, 0x08u);
