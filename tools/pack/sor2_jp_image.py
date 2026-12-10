@@ -38,9 +38,15 @@ CODE_END = (
 
 
 def shift_table(
-    us: bytes, jp: bytes, objects: frozenset[int] = frozenset()
+    us: bytes,
+    jp: bytes,
+    objects: frozenset[int] = frozenset(),
+    same: Sequence[tuple[int, int]] = (),
 ) -> list[tuple[int, int]]:
-    """(USA address, JP/EU shift) from that address on, sorted."""
+    """(USA address, JP/EU shift) from that address on, sorted. `same`:
+    (address, length) objects at the same address in both cartridges
+    (the layout's `jpeu_same_address`), where repeated data can make
+    false anchors."""
     anchors = pack_sor2.address_map(us, jp, step=16, width=32)
     keys = [a for a, _ in anchors]
 
@@ -76,14 +82,27 @@ def shift_table(
             and jp[vj : vj + 8] == us[v : v + 8]
         ):
             named[v] = vj - v
-    return sorted({**dict(anchors), **named}.items())
+    table = sorted({**dict(anchors), **named}.items())
+    for v, n in same:
+        keys = [a for a, _ in table]
+        after = table[bisect.bisect_right(keys, v + n) - 1][1]
+        table = [(a, s) for a, s in table if not v <= a <= v + n]
+        table = sorted([*table, (v, 0), (v + n, after)])
+    return table
+
+
+def same_address(layout: dict[str, Any]) -> list[tuple[int, int]]:
+    return [(int(a, 16), n) for a, n in layout.get("jpeu_same_address", [])]
 
 
 def shift_map(
-    us: bytes, jp: bytes, objects: frozenset[int] = frozenset()
+    us: bytes,
+    jp: bytes,
+    objects: frozenset[int] = frozenset(),
+    same: Sequence[tuple[int, int]] = (),
 ) -> Callable[[int], int]:
     """USA address -> JP/EU shift."""
-    table = shift_table(us, jp, objects)
+    table = shift_table(us, jp, objects, same)
     tkeys = [a for a, _ in table]
 
     def shift(a: int) -> int:
@@ -110,7 +129,7 @@ def dma_source(rom: bytes | bytearray, a: int) -> int:
 def build_image(
     us: bytes, jp: bytes, layout: dict[str, Any]
 ) -> tuple[bytes, dict[str, Any]]:
-    shift = shift_map(us, jp, frozenset(lz_sources(layout)))
+    shift = shift_map(us, jp, frozenset(lz_sources(layout)), same_address(layout))
     img = bytearray(us)
     for a in range(len(us)):
         b = a + shift(a)
@@ -301,8 +320,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.layout_out.write_text(json.dumps(layout, indent=1) + "\n")
     if args.map:
         rows, last = [], None
-        streams = frozenset(lz_sources(json.loads(args.layout.read_text())))
-        for a, s in shift_table(args.usa.read_bytes(), args.jpeu.read_bytes(), streams):
+        given = json.loads(args.layout.read_text())
+        streams = frozenset(lz_sources(given))
+        us_b, jp_b = args.usa.read_bytes(), args.jpeu.read_bytes()
+        for a, s in shift_table(us_b, jp_b, streams, same_address(given)):
             if s != last:
                 rows.append(f"{a:06X} {s}")
                 last = s

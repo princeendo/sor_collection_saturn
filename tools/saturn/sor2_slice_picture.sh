@@ -18,6 +18,8 @@
 #    (picture_compare.py; diff-T.png if any pixel differs).
 # HOLD_LIFE=1 holds both players' life on the host too, for a build made
 # with SOR2_HOLD_LIFE=1 (without it the route's state differs by tick 9005).
+# ROM and REGION (default the USA cartridge, ntsc-u) pick the host's
+# cartridge and console, for a JP/EU edition build (SOR2_EDITION).
 # ORIGINAL=1 draws the host picture with the Genesis's line limits, for a
 # build made with SOR2_SPRITE_MODE=1 (Display: Original).
 # Prints the probe summary and "mismatched N of 71680". Exit 1 when the
@@ -57,7 +59,7 @@ all_sprites=--ppm-all-sprites
 [ -z "${ORIGINAL-}" ] || all_sprites=
 # shellcheck disable=SC2086
 "$mdrt" --lag-free --timing exact ${HOLD_LIFE:+--hold-life} $all_sprites --ppm-every "$tick" --script "$out/route-$tick.txt" \
-    ntsc-u "$rom" "$out/host-run" > /dev/null
+    "${REGION:-ntsc-u}" "$rom" "$out/host-run" > /dev/null
 mv "$out/host-run/frame-$(printf '%06d' "$tick").ppm" "$out/host-$tick.ppm"
 rm -rf "$out/host-run" "$out/route-$tick.txt"
 

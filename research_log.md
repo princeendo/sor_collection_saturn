@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region: the JP and EU editions boot on the Saturn (Saturn emulator)
+
+The disc carries the JP/EU packs as /SOR2J, and SOR2.BIN opens them for
+SOR2_JP and SOR2_EU. In muted Mednafen the Japanese edition matches the
+host pixel for pixel at the Kanji story, the *Bare Knuckle II* title and
+Stage 1. The European edition passes its region lock and shows the
+*Streets of Rage 2* title. Fixed on the way: the export title's tile map,
+which false anchors had scrambled. Record: research/m2.3-region.md.
+
 ## 2026-12-10 — M2.3-region: Stage 1 matches in Japanese mode (Host)
 
 The JP/EU edition branches, the Japanese story set-up and the kanji

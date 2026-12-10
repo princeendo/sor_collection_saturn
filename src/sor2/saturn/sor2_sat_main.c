@@ -468,8 +468,18 @@ static __attribute__((noreturn)) void hold_loop(void) {
 
 /* --- packs --- */
 
+/* `path` ("SOR2/NAME.PAK") in the edition's folder: /SOR2J for JP/EU. */
+static const char *pak_path(const char *path) {
+    static char out[24];
+    if (!g_sor2_jpeu) return path;
+    strcpy(out, "SOR2J/");
+    strcat(out, path + 5);
+    return out;
+}
+
 static uint32_t load(const char *path, uint32_t addr, uint32_t cap, uint32_t step) {
     sat_pak_loc_t loc;
+    path = pak_path(path);
     if (!sat_pak_find(path, &loc)) sor2_sat_stop(SOR2_SAT_BOOT, step, 0u);
     const uint32_t size = sat_pak_sector_round(loc.size);
     if (size > cap) sor2_sat_stop(SOR2_SAT_BOOT, step, size);
@@ -658,7 +668,7 @@ static void load_packs(void) {
     for (unsigned p = 0; p < SOR2_RES_PACKS; p++) {
         char path[24] = "SOR2/";
         strcat(path, g_sor2_res_names[p]);
-        if (!sat_pak_find(path, &s_res_loc[p])) sor2_sat_stop(SOR2_SAT_BOOT, 4u, p);
+        if (!sat_pak_find(pak_path(path), &s_res_loc[p])) sor2_sat_stop(SOR2_SAT_BOOT, 4u, p);
         sizes[p] = s_res_loc[p].size;
     }
     cache_fill();
@@ -856,9 +866,13 @@ int main(void) {
     sat_video_text_puts("\n  SOR2.BIN M2.2b slice: loading packs\n");
     sat_video_commit(NULL, 0);
     memset(g_wram, 0, sizeof(g_wram)); /* $000208's work RAM clear */
+    /* The JP/EU editions' packs come from that cartridge (/SOR2J); Europe
+     * at 60 Hz passes its region lock (D-132; 50 Hz comes with M2.3-user). */
+    g_sor2_jpeu = h->edition_id == ED_SOR2_JP || h->edition_id == ED_SOR2_EU;
+    g_sor2_lock_bypass = h->edition_id == ED_SOR2_EU;
     (void)sat_pak_init();
     load_packs();
-    (void)sat_audio_init(SFX_PAK);
+    (void)sat_audio_init(pak_path(SFX_PAK));
     sat_audio_mode_report_t mode;
 #if defined(SOR2_SYNTH)
     (void)sat_audio_set_mode(SAT_AUDIO_SYNTHESIZED, &mode); /* full sound reset; Slave SH-2 stays off */
@@ -869,10 +883,6 @@ int main(void) {
 
     sor2_sat_io_reset();
     sor2_sat_io_set_version(sor2_sat_version_for(h->edition_id));
-    /* The JP/EU editions' packs come from that cartridge; Europe at 60 Hz
-     * passes its region lock (D-132; 50 Hz comes with M2.3-user). */
-    g_sor2_jpeu = h->edition_id == ED_SOR2_JP || h->edition_id == ED_SOR2_EU;
-    g_sor2_lock_bypass = h->edition_id == ED_SOR2_EU;
     sor2_sat_io_set_clock(frt);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
     s_text_vdp2 = *vdp2_regs_get();

@@ -26,7 +26,10 @@ static sat_save_t s_save;
 static uint8_t s_manifest[SAT_MANIFEST_MAX] __attribute__((aligned(4)));
 static const char *const k_names[EXEC_TARGET_COUNT] = { "LAUNCHER.BIN", "SOR1.BIN", "SOR2.BIN", "SOR3.BIN" };
 static const char *const k_titles[3] = { "Streets of Rage", "Streets of Rage 2", "Streets of Rage 3" };
-static const uint8_t k_editions[3] = { ED_SOR1_USA, ED_SOR2_USA, ED_SOR3_USA };
+#ifndef LAUNCHER_SOR2_EDITION
+#define LAUNCHER_SOR2_EDITION ED_SOR2_USA /* a build knob for now (M2.3-region); the choice is M2.3-user's */
+#endif
+static const uint8_t k_editions[3] = { ED_SOR1_USA, LAUNCHER_SOR2_EDITION, ED_SOR3_USA };
 
 void
 user_init(void)

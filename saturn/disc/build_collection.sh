@@ -26,6 +26,12 @@
 #                        AUDIO_DIR gave an .ADP for every SoR2 music request;
 #                        a failed budget or stream check fails the build
 #                        unless PACK_ALLOW_FAIL=1
+#                        With the JP/EU cartridge present, its packs go to
+#                        /SOR2J too (M2.3-region; SOR2.BIN opens them for
+#                        SOR2_JP and SOR2_EU).
+#   SOR2_EDITION=n       verification: the launcher starts SoR2 as edition n
+#                        (3 SOR2_JP, 7 SOR2_EU; the edition choice itself
+#                        comes with M2.3-user)
 #   PACK_ARGS=...        extra pack_sor2.py options (its test knobs:
 #                        --data-align, --player-art worst, --grow)
 #   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
@@ -106,6 +112,30 @@ if [ -n "${SOR2_PACKS-}" ]; then
     mkdir -p "$output_dir/audio/SOR2"
     cp "$output_dir/packs/SOR2/"*.PAK "$output_dir/audio/SOR2/"
     cp "$output_dir/packs/pak_check.inc" "$gen_dir/sat_pak_check.inc"
+    # The JP/EU editions' packs (M2.3-region), when that cartridge is
+    # present: the cartridge rebuilt in USA addresses (sor2_jp_image.py),
+    # packed as the USA one, SFX.PAK from its own boot as a Japanese
+    # console; on the disc as /SOR2J.
+    jp_work="$output_dir/jp-work"
+    mkdir -p "$jp_work"
+    roms=$(cd "$repo_dir" && ./invenv.sh python -c 'import sys; from pathlib import Path
+from tools.pack import pack_sor2
+us, jp = pack_sor2.find_roms(Path(sys.argv[1])); print(us); print(jp or "")' "$jp_work")
+    us_rom=$(printf '%s\n' "$roms" | sed -n 1p)
+    jp_rom=$(printf '%s\n' "$roms" | sed -n 2p)
+    if [ -n "$jp_rom" ]; then
+        "$repo_dir/invenv.sh" python -m tools.pack.sor2_jp_image "$us_rom" "$jp_rom" "$jp_work/img.md" \
+            --layout-out "$jp_work/layout.json" >&2
+        if ! "$repo_dir/invenv.sh" python -m tools.pack.pack_sor2 "$output_dir/packs-jp" --rom "$jp_work/img.md" \
+                --no-jp --layout "$jp_work/layout.json" --work "$jp_work" --sfx-rom "$jp_rom" \
+                --sfx-region ntsc-j ${PACK_ARGS-} >&2; then
+            [ -n "${PACK_ALLOW_FAIL-}" ] || { echo "pack_sor2 (JP/EU): budget check failed" >&2; exit 1; }
+            echo "pack_sor2 (JP/EU): budget check failed (PACK_ALLOW_FAIL=1: building on)" >&2
+        fi
+        mkdir -p "$output_dir/audio/SOR2J"
+        cp "$output_dir/packs-jp/SOR2/"*.PAK "$output_dir/audio/SOR2J/"
+    fi
+    rm -rf "$jp_work"
     # The M2.1b gate's other half: an .ADP per SoR2 music request on the disc,
     # each passing the §4.1 layout checks (render_bgm_streams.py check).
     # The slice checks only its own streams.
@@ -156,7 +186,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/xorriso-fixed-dates.sh \
     --env FAULT_LAUNCHER="${FAULT_LAUNCHER-}" --env FAULT_GAME="${FAULT_GAME-}" \
-    --env BUP_SEED="${BUP_SEED-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
+    --env BUP_SEED="${BUP_SEED-}" --env SOR2_EDITION="${SOR2_EDITION-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" \
@@ -190,6 +220,7 @@ docker run --rm --platform=linux/amd64 --network=none \
                 launcher)
                     [ -z "$FAULT_LAUNCHER" ] || flags="$flags -DSAT_EXEC_FAULT_CRC=$FAULT_LAUNCHER"
                     [ -z "$BUP_SEED" ] || flags="$flags -DSAT_BUP_SEED=$BUP_SEED"
+                    [ -z "$SOR2_EDITION" ] || flags="$flags -DLAUNCHER_SOR2_EDITION=$SOR2_EDITION"
                     launcher_flags=$flags
                     program=LAUNCHER ;;
                 *)

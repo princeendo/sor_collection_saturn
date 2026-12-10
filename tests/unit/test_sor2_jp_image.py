@@ -92,3 +92,11 @@ def test_a_changed_record_moves_past_the_end() -> None:
     ((new, b, n, word),) = info["moved_data"]
     assert (b, word) == (0x26C30, 0x27504) and img[new : new + n] == jp[b : b + n]
     assert int.from_bytes(img[0x27504:0x27508], "big") == new
+
+
+def test_a_same_address_object_keeps_shift_0() -> None:
+    us, jp = _carts()
+    table = sor2_jp_image.shift_table(bytes(us), bytes(jp), same=[(0x26000, 0x100)])
+    shift = dict(table)
+    assert shift[0x26000] == 0 and shift[0x26100] == 8
+    assert not any(0x26000 < a < 0x26100 for a, _ in table)
