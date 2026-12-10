@@ -259,6 +259,14 @@ def first_music_frame(events: list[tuple[int, int, int]], inject_frame: int) -> 
     return None
 
 
+# Synthesized mode (ym_scsp) plays the music about 4.7 dB louder than the
+# plain ymfm render (median of 19 10 s blocks, 2P route, 2026-12-09); the
+# streams are raised to match, so a mode switch keeps the level. The loudest
+# stream (S2_0E) then peaks about 25,900 at the SCSP output, under
+# Mednafen's 27,648 clip.
+STREAM_GAIN_DB = 4.7
+
+
 def render_pcm(bin_dir: Path, log: Path, first_mclk: int, samples: int, num: int, den: int,
                out: Path) -> tuple[array, array, dict]:
     """The render as two 16-bit arrays (2 bytes a sample: `$0117`'s two
@@ -270,6 +278,15 @@ def render_pcm(bin_dir: Path, log: Path, first_mclk: int, samples: int, num: int
     pcm.frombytes(out.read_bytes())
     if sys.byteorder == "little":
         pcm.byteswap()  # render_stream writes big-endian
+    g = 10 ** (STREAM_GAIN_DB / 20)
+    clipped = 0
+    for i, v in enumerate(pcm):  # in place: no 50 M-entry int list
+        w = round(v * g)
+        if not -32768 <= w <= 32767:
+            clipped += 1
+            w = 32767 if w > 0 else -32768
+        pcm[i] = w
+    stats["gain_clipped"] = clipped
     return pcm[0::2], pcm[1::2], stats
 
 

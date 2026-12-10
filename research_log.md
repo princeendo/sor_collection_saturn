@@ -1,5 +1,11 @@
 # Research Log
 
+## 2026-12-09 — SoR2 streams raised 4.7 dB (Host, Emulator)
+
+All 26 streams re-rendered 4.7 dB louder (check PASS, loop points
+unchanged, no clipping). Synthesized − Streamed fell from +4.7 dB to +1.0
+dB median; the `S2_03` wrap stays seamless under effects.
+
 ## 2026-12-09 — SoR2 voice level: −12 dB, clipping gone (Emulator)
 
 SoR2's Z80 samples were packed at unity, 12 dB above the YM2612's balance

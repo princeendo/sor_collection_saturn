@@ -338,6 +338,5 @@ soak that answers `$1FFD` as busy would cover the retry.
 
 Voices: resolved 2026-12-09. They now go out at level 5, the YM2612's
 DAC-equals-one-channel balance, and the clip plateau is gone in both modes
-(research/m2.3-audio.md, "After close: voice level"). Open: the music is
-about 4–5 dB louder in Synthesized than in Streamed (step 5's "1 dB" was
-masked by unity-level voices). The streams have the headroom to be raised.
+(research/m2.3-audio.md, "After close: voice level"). The streams were then raised 4.7 dB; Synthesized is now
+about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
