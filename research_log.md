@@ -1,5 +1,16 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region: SoR2's region lock; the JP/EU cartridge in USA addresses (Host)
+
+SoR2 locks a Japanese console out of the USA cartridge and an export NTSC
+console out of the JP/EU one, which INV-002 had missed (corrected). Colin
+chose a native lock bypass for Europe at 60 Hz (D-132). A new tool
+rebuilds the JP/EU cartridge in USA addresses: 116/116 LZ streams decode
+to the JP/EU data, and the USA packer builds every pack from it. The first
+native Japanese-mode run differs at tick 2: one JP/EU-only code branch,
+and DMA source addresses the comparison must map. Record:
+research/m2.3-region.md.
+
 ## 2026-12-10 — M2.3-region step 1: editions and the version byte (Host)
 
 `SOR2_JP` (3) and `SOR2_EU` (7) replace `SOR2_JPEU`. SoR2's version
