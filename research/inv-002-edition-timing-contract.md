@@ -75,7 +75,7 @@ the region locks above, and bit 6 must match the timing chosen:
 | `SOR1_JP` | SoR1 World | `$20` | — | |
 | `SOR2_USA` | SoR2 USA | `$A0` (today's `SOR2_SAT_VERSION`) | `$E0` | |
 | `SOR2_JP` | SoR2 JP/EU | `$20` | `$60` | Japanese text and Kanji paths (`M2.3-region`) |
-| `SOR2_EU` | SoR2 JP/EU | locked out at `$A0` (corrected) | `$E0` | overseas paths of the JP/EU cartridge; 60 Hz needs a decision |
+| `SOR2_EU` | SoR2 JP/EU | `$A0` with the native lock bypass (D-132, Colin 2026-12-10) | `$E0` | overseas paths of the JP/EU cartridge |
 | `SOR3_USA` | SoR3 USA | `$A0` | — (the lock wants `$80`) | |
 | `SOR3_JP` | Bare Knuckle III | `$20` | `$60` | |
 | `SOR3_EU` | SoR3 Europe | — (the lock wants `$C0`) | `$E0` | tuned for 50 ticks/s |

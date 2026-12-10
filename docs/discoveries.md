@@ -1941,3 +1941,13 @@ USA in 175 bytes, most of them speed constants ×6/5: it is tuned for
 +4 to +30 bytes, the steps being three routines with inserted code
 (`$7B6`, `$5950`, `$8AD4` JP/EU); 308 routines differ only by moved
 addresses. Record: [research/inv-002-edition-timing-contract.md](../research/inv-002-edition-timing-contract.md).
+
+## D-132 — `SOR2_EU` at 60 Hz bypasses the JP/EU cartridge's region lock (Colin, 2026-12-10)
+
+**Decision (deviation).** The JP/EU cartridge locks out an export NTSC
+console (`$57AA`–`$57BC`: bit 7 set passes only with bit 6, PAL). Europe
+at 60 Hz (Q-002 (d)) reports `$A0`, and the native lock check takes the
+pass branch for `ED_SOR2_EU` only. At 50 Hz Europe reports `$E0` and
+needs no bypass. Every other read of the version byte sees `$A0`, so
+SoR2's own PAL behaviour (sound step, 240 lines, delay) stays off at
+60 Hz. Record: [research/m2.3-region.md](../research/m2.3-region.md).
