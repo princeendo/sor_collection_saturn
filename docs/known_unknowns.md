@@ -317,3 +317,18 @@ The native driver lifts paths no route or the soak reaches: the fade-in
 request path, some PSG volume clamps, and the sample channel's panning
 and extended commands. They follow the listing but are unchecked. A
 soak that answers `$1FFD` as busy would cover the retry.
+
+## SoR2 live effects: mix level and 12 quiet requests (M2.3-audio, 2026-12-09)
+
+- **Level.** 12 FM effects (`$0423 $0427 $0429 $042C $042E $043D $0446
+  $0448 $0449 $0451 $0452 $0454`) peak 4–9 dB above `ymfm`, which clips
+  each channel at 9 bits; all effects are about +2.3 dB. Whether to limit
+  them, and the effects' level against the stream, is open (Colin's ear).
+- **Requests without sound.** In the Stage 1 capture 12 of 80 effect
+  requests show no new sound within 80 ms (repeats of `$0420`/`$0421`
+  during the same-priority effect, two `$0438` before the stage, two at
+  the capture's end). The driver matches the 68000 on them; why they are
+  silent is not settled. A capture of the Genesis reference's own effects
+  at those ticks would answer it.
+- **High WRAM for step 4.** SOR2.BIN has 2,000 B left under `0x060F8000`;
+  Synthesized mode adds the sequencer path and DAC state.

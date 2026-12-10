@@ -140,6 +140,16 @@ void sat_audio_status(sat_audio_status_t *out);
 bool sat_audio_sfx_play(unsigned id, int pan);
 /* Key SFX `id` centred on the voice slot, replacing the voice playing. */
 bool sat_audio_voice_play(unsigned id);
+/*
+ * Live effects in Streamed mode (M2.3-audio): a 68000 sound driver's YM2612
+ * writes for YM channel 3 and its PSG writes, kept and turned into slot
+ * settings (slots 2 + 6k and the PSG slots) once a frame by the flush
+ * (ym_scsp_init_direct). Ignored in Synthesized mode or when the white
+ * noise does not fit the bank after SFX.PAK.
+ */
+void sat_audio_fx_ym(uint8_t port, uint8_t value);
+void sat_audio_fx_psg(uint8_t value);
+void sat_audio_fx_flush(void);
 /* PSG voice 0-2 (square) or 3 (noise): pitch is an SCSP OCT/FNS word;
  * level 0 keys it off, 1-7 is DISDL. */
 void sat_audio_psg(unsigned voice, uint16_t pitch, unsigned level);

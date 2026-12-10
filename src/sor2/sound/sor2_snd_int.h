@@ -120,4 +120,10 @@ void snd_command(snd_ch_t *c, uint32_t table, uint8_t op);
 /* The handler at `target`, as the dispatch's JSR reaches it. */
 void snd_jsr(snd_ch_t *c, uint32_t target);
 
+/* The driver runs once a frame: on the SH-2 it is compiled for size, which
+ * keeps SOR2.BIN's __end under its limit (2.2 KiB less, M2.3-audio). */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize("Os")
+#endif
+
 #endif

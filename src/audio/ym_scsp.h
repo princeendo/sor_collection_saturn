@@ -106,11 +106,10 @@ typedef struct {
      * and the offset from guest time to ring time. */
     uint32_t dac_filled;
     int32_t dac_shift;
-    /* DAC queue (EXP-0033): our write index and its last read index seen,
-     * and the Z80 RAM bytes the sound CPU has. */
+    /* DAC queue (EXP-0033): our write index and its last read index seen
+     * (the Z80 RAM bytes the sound CPU has are in ym_scsp.c). */
     uint16_t dac_write;
     uint16_t dac_read;
-    uint8_t zram_sent[YM_SCSP_ZRAM];
     /* The ROM bank in each cache slot (its 68000 address + 1; 0: none),
      * its chunks sent, and the slot to reuse next. */
     uint32_t bank_tag[YM_SCSP_DAC_BANKS];
@@ -147,9 +146,42 @@ typedef struct {
     uint32_t batch_ym;
     bool batch_set;
     uint32_t dac_frames;         /* frames flushed */
+    /* Which FM channels map to slots (stage k of channel c on 6k + c), the
+     * first of the four PSG slots, the slot whose control word carries each
+     * key execute, and the noise tables' start addresses. */
+    uint8_t fm_mask;
+    uint8_t psg_slot;
+    uint8_t exec_slot;
+    bool direct;                 /* ym_scsp_init_direct */
+    uint32_t noise_sa;
+    uint32_t periodic_sa;
 } ym_scsp_t;
 
+/*
+ * ym_scsp_init_direct's Sound RAM and slots: the FM channels in fm_mask
+ * (their slots 6k + c), PSG on psg_slot..psg_slot + 3 (noise last), the
+ * 1,024-sample sine (below 0x10000), the PSG square (already in Sound RAM)
+ * and the two noise tables, which this writes.
+ */
+typedef struct {
+    uint8_t fm_mask;
+    uint8_t psg_slot;
+    uint32_t sine;
+    uint32_t square;
+    uint32_t periodic;           /* 16 bytes */
+    uint32_t noise;              /* YM_SCSP_NOISE_BYTES */
+} ym_scsp_direct_t;
+
+enum { YM_SCSP_SINE_BYTES = 2048, YM_SCSP_PERIODIC_BYTES = 16, YM_SCSP_NOISE_BYTES = 57337 };
+
 void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io);
+/*
+ * Without the sequencer, DAC or clock (Streamed mode's live effects,
+ * M2.3-audio): only the slots in `d` are written, straight to the SCSP at
+ * each flush, while another program owns the rest. ym_scsp_dac and
+ * ym_scsp_dac_play must not be called; the flush's sample count is unused.
+ */
+void ym_scsp_init_direct(ym_scsp_t *s, const ym_scsp_io_t *io, const ym_scsp_direct_t *d);
 /* A YM2612 port write (port 0-3). */
 void ym_scsp_write(ym_scsp_t *s, uint8_t port, uint8_t value);
 /*

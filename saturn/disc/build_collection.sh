@@ -160,7 +160,7 @@ docker run --rm --platform=linux/amd64 --network=none \
         cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .
         cp /src/audio/ym_scsp.c /src/audio/ym_scsp.h /src/audio/scsp_seq68k.inc .
         cp /src/sor2/game/*.c /src/sor2/game/*.h /src/sor2/render/*.c /src/sor2/render/*.h \
-            /src/sor2/saturn/*.c /src/sor2/saturn/*.h .
+            /src/sor2/saturn/*.c /src/sor2/saturn/*.h /src/sor2/sound/*.c /src/sor2/sound/*.h .
         # src/sor2/render includes "../game/sor2_game.h" (the repository layout).
         mkdir -p /work/game && cp /src/sor2/game/*.h /work/game/
         printf "#define SAT_AUDIO_TRACK \"AUDIO/%s\"\n" "$AUDIO_TRACK" > sat_audio_track.h

@@ -1,6 +1,7 @@
 /*
  * SoR2's sound boundary on the Saturn (M2.2b slice), Streamed mode only
- * (master plan §4.1): the 68000 driver is not run.
+ * (master plan §4.1): the music is a stream; the sound driver's effect
+ * channels run natively (src/sor2/sound, M2.3-audio step 3).
  *
  *   sor2_sound_request(r)   ($040008) recorded; the scheduler acts on it
  *                           after the logic's frame (sor2_sat_sound_frame),
@@ -23,15 +24,22 @@
  *     $02xx                 a voice: SFX.PAK entry 5 + xx (Z80 sample $8A +
  *                           xx; $81-$85 are entries 0-4, $86-$89 are not
  *                           packed) on the voice slot, replacing the last
- *     anything else         a sound effect: counted (effects; M2.3-audio
- *                           step 3).
+ *     $04xx, $06xx, $07xx   a sound effect: the native driver's request
+ *                           ($040008) starts it on the FM or PSG effect
+ *                           channel by the header's priority (INV-003);
+ *                           counted (effects). $03xx and $05xx (the game
+ *                           sends neither) are only counted.
  *   sor2_sound_driver(e)    $040000 and $040004, the VBlank handler's
- *                           driver frame: counted, nothing to do (the 68EC000
- *                           decodes the stream). $04000C, the driver's
- *                           start at reset: the music stops.
+ *                           driver frame: counted. $040000 (the music
+ *                           channels) is not run: the stream plays them.
+ *                           $040004 runs the effect channels natively.
+ *                           $04000C, the driver's start at reset: the
+ *                           music stops and the native driver starts.
  *
- * The 68000 driver's work RAM is not written (host parity runs the real
- * driver; no lifted routine reads its state in the slice).
+ * The native driver keeps its state in the driver's work RAM ($FFA000-),
+ * as the original does; its YM2612 and PSG writes become slot settings
+ * (sat_audio_fx_*) once a frame in sor2_sat_sound_frame. The music's
+ * blocks stay idle, so an effect's end hands nothing back to them.
  * FRAME_SECTOR_LIMIT is 1 in this build (sat_audio.c): a frame's stream
  * work moves at most one sector (two for a start's header and loop
  * head). A music start does not block: it starts the CD read
@@ -45,6 +53,7 @@
 
 #include "sat_audio.h"
 #include "sor2_game.h"
+#include "sor2_snd.h"
 
 enum {
     DRIVER_FRAME = 0x040000u,
@@ -60,6 +69,13 @@ static uint16_t s_pending = NO_REQUEST; /* music to start, 0 to stop */
 static uint16_t s_starting;               /* the request whose stream is starting, 0 if none */
 static uint16_t s_hold = NO_REQUEST;      /* the frame's last $0000 / $0001 / $0002 */
 
+static void fx_ym(void *ctx, uint8_t port, uint8_t value) { (void)ctx; sat_audio_fx_ym(port, value); }
+static void fx_psg(void *ctx, uint8_t value) { (void)ctx; sat_audio_fx_psg(value); }
+/* The Z80 is not there: its RAM takes no writes and reads 0 (not busy, no sample). */
+static void fx_z80_w8(void *ctx, uint16_t addr, uint8_t value) { (void)ctx; (void)addr; (void)value; }
+static uint8_t fx_z80_r8(void *ctx, uint16_t addr) { (void)ctx; (void)addr; return 0u; }
+static const sor2_snd_io_t k_fx_io = { fx_ym, fx_psg, fx_z80_w8, fx_z80_r8, 0 };
+
 void sor2_sound_request(uint16_t request) {
     s_stats.requests++;
     s_stats.last_request = request;
@@ -72,6 +88,11 @@ void sor2_sound_request(uint16_t request) {
     } else if ((request & 0xFF00u) == 0x0200u) {
         s_stats.voices += sat_audio_voice_play(VOICE_ENTRY0 + (request & 0xFFu));
     } else {
+        const unsigned kind = request >> 8;
+        if (kind == 0x04u || kind == 0x06u || kind == 0x07u) {
+            sor2_snd_set_io(&k_fx_io);
+            sor2_snd_request(request);
+        }
         s_stats.effects++;
     }
 }
@@ -79,8 +100,14 @@ void sor2_sound_request(uint16_t request) {
 void sor2_sound_driver(uint32_t entry) {
     if (entry == DRIVER_FRAME || entry == DRIVER_FRAME2) {
         s_stats.driver_frames++;
+        if (entry == DRIVER_FRAME2) {
+            sor2_snd_set_io(&k_fx_io);
+            sor2_snd_effects();
+        }
     } else if (entry == DRIVER_START) {
         s_pending = 0u;
+        sor2_snd_set_io(&k_fx_io);
+        sor2_snd_reset();
     } else {
         sor2_outside_slice(entry);
     }
@@ -116,6 +143,7 @@ void sor2_sat_sound_frame(void) {
         }
         s_hold = NO_REQUEST;
     }
+    sat_audio_fx_flush();
     sat_audio_update();
     if (s_starting != 0u) {
         const sat_audio_bgm_state_t st = sat_audio_bgm_state();

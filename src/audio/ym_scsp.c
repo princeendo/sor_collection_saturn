@@ -89,6 +89,14 @@ enum {
     SEQ_WAIT_SAMPLES = 64,
 };
 
+/*
+ * The Z80 RAM bytes the sound CPU has (ym_scsp_dac_play): outside
+ * ym_scsp_t so that a program that never plays a Z80 sample (SoR2's
+ * Streamed live effects) links without its 8 KiB.
+ * shortcut: one copy for the one Synthesized instance every user has; make it per instance if two ever run at once.
+ */
+static uint8_t s_zram_sent[YM_SCSP_ZRAM];
+
 static const uint8_t k_seq68k[] = {
 #include "scsp_seq68k.inc"
 };
@@ -533,7 +541,7 @@ static uint16_t psg_pitch_word(ym_scsp_t *s, unsigned k, uint32_t units)
 static void update_psg(ym_scsp_t *s)
 {
     for (unsigned ch = 0; ch < 3u; ch++) {
-        const unsigned slot = PSG_SLOT + ch;
+        const unsigned slot = s->psg_slot + ch;
         const uint16_t period = s->psg_period[ch];
         /* f = 3,579,545 / (32 * period): on the 32-sample square loop,
          * 3,579,545 / (44,100 * period) samples per SCSP sample. */
@@ -543,30 +551,118 @@ static void update_psg(ym_scsp_t *s)
     }
     /* Noise: one sequence sample per shift. The shift rate is the clock
      * / 16 / (2 * N) for N = 16, 32, 64, or tone 2's frequency. */
-    const unsigned nslot = PSG_SLOT + 3u;
+    const unsigned nslot = s->psg_slot + 3u;
     const unsigned rate = s->psg_noise & 3u;
     const uint32_t n = rate == 3u ? s->psg_period[2] : (16u << rate);
     const uint16_t pitch = psg_pitch_word(s, 3u, n != 0u ? 32u * n : 0u);
     const bool white = (s->psg_noise & 4u) != 0u;
-    reg_write(s, nslot, R_SA, white ? NOISE_OFFSET : PERIODIC_OFFSET);
+    const uint32_t sa = white ? s->noise_sa : s->periodic_sa;
+    reg_write(s, nslot, R_SA, (uint16_t)sa);
+    if (s->direct) {
+        /* The tables lie in different 64 KiB pages: SA's top bits follow. */
+        reg_write(s, nslot, R_CTRL, (uint16_t)(CTRL_LOOP | CTRL_KEY_ON | CTRL_PCM8 | (sa >> 16)));
+    }
     reg_write(s, nslot, R_LEA, white ? NOISE_SAMPLES : PERIODIC_SAMPLES);
     reg_write(s, nslot, R_PITCH, pitch);
     reg_write(s, nslot, R_TL, k_psg_tl[s->psg_atten[3]]);
 }
 
-void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
+/* The state both inits share, and the sine and noise tables in Sound RAM. */
+static void init_common(ym_scsp_t *s, const ym_scsp_io_t *io, uint32_t sine, uint32_t periodic,
+    uint32_t noise)
 {
     memset(s, 0, sizeof(*s));
     s->io = *io;
+    s->noise_sa = noise;
+    s->periodic_sa = periodic;
     for (unsigned k = 0; k < 4u; k++) {
         s->psg_pitch[k] = (uint16_t)((0xFu & (unsigned)-8) << 11); /* units 0 */
+        s->psg_atten[k] = 15u;
     }
+    s->psg_dirty = true;
     /* The YM2612 resets with every channel sent to both outputs (ymfm). */
     for (unsigned part = 0; part < 2u; part++) {
         for (unsigned c = 0; c < 3u; c++) {
             s->regs[part][0xB4u + c] = 0xC0u;
         }
     }
+    for (unsigned i = 0; i < 24u; i++) {
+        s->step[i] = 0xFFFFFFFFu;
+    }
+    for (unsigned i = 0; i < SINE_SAMPLES; i++) {
+        s->io.ram16(s->io.ctx, sine + 2u * i, (uint16_t)sine_q15(i, SINE_SAMPLES));
+    }
+    uint16_t lfsr = 0x8000u;
+    for (unsigned i = 0; i < NOISE_SAMPLES; i++) {
+        const uint16_t tap = (uint16_t)((lfsr ^ (lfsr >> 3)) & 1u);
+        lfsr = (uint16_t)((lfsr >> 1) | (tap << 15));
+        s->io.ram8(s->io.ctx, noise + i, (lfsr & 1u) ? 0x60u : 0xA0u);
+    }
+    for (unsigned i = 0; i < PERIODIC_SAMPLES; i++) {
+        s->io.ram8(s->io.ctx, periodic + i, i == 0u ? 0x60u : 0xA0u);
+    }
+}
+
+/* PSG slots: square loop tones and the noise source, keyed on and silent. */
+static void psg_slots(ym_scsp_t *s, uint32_t square)
+{
+    for (unsigned k = 0; k < 4u; k++) {
+        const unsigned slot = s->psg_slot + k;
+        reg_force(s, slot, R_SA, (uint16_t)(k == 3u ? s->noise_sa : square));
+        reg_force(s, slot, R_LSA, 0u);
+        reg_force(s, slot, R_LEA, k == 3u ? NOISE_SAMPLES : SQUARE_SAMPLES);
+        reg_force(s, slot, R_EG1, 0x1Fu);
+        reg_force(s, slot, R_EG2, 0x1Fu);
+        reg_force(s, slot, R_MIX, (uint16_t)(PSG_LEVEL << 13));
+    }
+}
+
+void ym_scsp_init_direct(ym_scsp_t *s, const ym_scsp_io_t *io, const ym_scsp_direct_t *d)
+{
+    init_common(s, io, d->sine, d->periodic, d->noise);
+    s->direct = true;
+    s->fm_mask = d->fm_mask;
+    s->psg_slot = d->psg_slot;
+    for (unsigned ch = 0; ch < 6u; ch++) {
+        if ((d->fm_mask >> ch) & 1u) {
+            s->exec_slot = (uint8_t)slot_of(0u, ch);
+            break;
+        }
+    }
+    for (unsigned ch = 0; ch < 6u; ch++) {
+        if (((d->fm_mask >> ch) & 1u) == 0u) {
+            continue;
+        }
+        for (unsigned op = 0; op < 4u; op++) {
+            const unsigned slot = slot_of(op, ch);
+            reg_force(s, slot, R_CTRL, CTRL_LOOP);
+            reg_force(s, slot, R_MIX, 0u);
+            reg_force(s, slot, R_ISEL, 0u);
+            reg_force(s, slot, R_LFO, 0u);
+            reg_force(s, slot, R_TL, 0xFFu);
+            reg_force(s, slot, R_SA, (uint16_t)d->sine);
+            reg_force(s, slot, R_LSA, 0u);
+            reg_force(s, slot, R_LEA, SINE_SAMPLES);
+        }
+    }
+    psg_slots(s, d->square);
+    for (unsigned k = 0; k < 4u; k++) {
+        const unsigned slot = s->psg_slot + k;
+        reg_force(s, slot, R_ISEL, 0u);
+        reg_force(s, slot, R_LFO, 0u);
+        reg_force(s, slot, R_TL, 0xFFu);
+        reg_force(s, slot, R_CTRL, (uint16_t)(CTRL_LOOP | CTRL_KEY_ON |
+            (k == 3u ? CTRL_PCM8 | (s->noise_sa >> 16) : 0u) | CTRL_KEY_EXECUTE));
+        s->slot[slot][0] &= (uint16_t)~CTRL_KEY_EXECUTE;
+    }
+}
+
+void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
+{
+    init_common(s, io, SINE_OFFSET, PERIODIC_OFFSET, NOISE_OFFSET);
+    memset(s_zram_sent, 0, sizeof(s_zram_sent));
+    s->fm_mask = 0x3Fu;
+    s->psg_slot = PSG_SLOT;
     /* The sound CPU's sequencer and an empty queue; it starts later. Its
      * reset vectors, then every other vector to its last word, `halt`. */
     const uint32_t halt = SEQ_ORIGIN + sizeof(k_seq68k) - 2u;
@@ -586,26 +682,11 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
     for (unsigned i = 0; i < YM_SCSP_ZRAM; i += 2u) {
         s->io.ram16(s->io.ctx, SEQ_DAC_MIRROR + i, 0u);
     }
-    for (unsigned i = 0; i < 24u; i++) {
-        s->step[i] = 0xFFFFFFFFu;
-    }
-    for (unsigned i = 0; i < SINE_SAMPLES; i++) {
-        s->io.ram16(s->io.ctx, SINE_OFFSET + 2u * i, (uint16_t)sine_q15(i, SINE_SAMPLES));
-    }
     for (unsigned i = 0; i < SQUARE_SAMPLES; i++) {
         s->io.ram16(s->io.ctx, SQUARE_OFFSET + 2u * i, i < SQUARE_SAMPLES / 2u ? 0x6000u : 0xA000u);
     }
     for (unsigned i = 0; i < YM_SCSP_DAC_RING; i++) {
         s->io.ram8(s->io.ctx, DAC_OFFSET + i, 0u);
-    }
-    uint16_t lfsr = 0x8000u;
-    for (unsigned i = 0; i < NOISE_SAMPLES; i++) {
-        const uint16_t tap = (uint16_t)((lfsr ^ (lfsr >> 3)) & 1u);
-        lfsr = (uint16_t)((lfsr >> 1) | (tap << 15));
-        s->io.ram8(s->io.ctx, NOISE_OFFSET + i, (lfsr & 1u) ? 0x60u : 0xA0u);
-    }
-    for (unsigned i = 0; i < PERIODIC_SAMPLES; i++) {
-        s->io.ram8(s->io.ctx, PERIODIC_OFFSET + i, i == 0u ? 0x60u : 0xA0u);
     }
     s->io.reg16(s->io.ctx, MASTER_CONTROL, 0x020Fu); /* 4 Mbit RAM, master volume 15 */
     /*
@@ -640,16 +721,7 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
     reg_force(s, DAC_SLOT, R_TL, 0x100u); /* direct: no envelope */
     reg_force(s, DAC_SLOT, R_PITCH, 0u);
     reg_force(s, DAC_SLOT, R_MIX, 0u); /* off until register $2B turns it on */
-    /* PSG: square loop tones and the noise source. */
-    for (unsigned k = 0; k < 4u; k++) {
-        const unsigned slot = PSG_SLOT + k;
-        reg_force(s, slot, R_SA, k == 3u ? NOISE_OFFSET : SQUARE_OFFSET);
-        reg_force(s, slot, R_LSA, 0u);
-        reg_force(s, slot, R_LEA, k == 3u ? NOISE_SAMPLES : SQUARE_SAMPLES);
-        reg_force(s, slot, R_EG1, 0x1Fu);
-        reg_force(s, slot, R_EG2, 0x1Fu);
-        reg_force(s, slot, R_MIX, (uint16_t)(PSG_LEVEL << 13));
-    }
+    psg_slots(s, SQUARE_OFFSET);
     /* Clock: a 16-bit address at OCT 7 (128 wave samples per SCSP sample)
      * wraps every 512 SCSP samples, so its monitored step (address bits
      * 15-12) counts 32 samples; EG bypass keeps it reading, no send keeps it
@@ -678,10 +750,6 @@ void ym_scsp_init(ym_scsp_t *s, const ym_scsp_io_t *io)
     }
     reg_force(s, DAC_SLOT, R_CTRL,
         CTRL_LOOP | CTRL_PCM8 | CTRL_KEY_ON | CTRL_KEY_EXECUTE | (DAC_OFFSET >> 16));
-    for (unsigned k = 0; k < 4u; k++) {
-        s->psg_atten[k] = 15u;
-    }
-    s->psg_dirty = true;
     s->dac_value = 0x80u;
     s->dac_filled = DAC_LEAD;
     s->dac_shift = DAC_LEAD;
@@ -945,9 +1013,9 @@ void ym_scsp_dac_play(ym_scsp_t *s, uint32_t frame_mclk, const uint8_t *data, ui
         /* Bring the sample's bytes in the sound CPU's image of Z80 RAM up
          * to date: they rarely change, so compare with what was sent. */
         for (uint32_t a = ptr & ~1u; a < end && a + 1u < YM_SCSP_ZRAM; a += 2u) {
-            if (s->zram_sent[a] != data[a] || s->zram_sent[a + 1u] != data[a + 1u]) {
-                s->zram_sent[a] = data[a];
-                s->zram_sent[a + 1u] = data[a + 1u];
+            if (s_zram_sent[a] != data[a] || s_zram_sent[a + 1u] != data[a + 1u]) {
+                s_zram_sent[a] = data[a];
+                s_zram_sent[a + 1u] = data[a + 1u];
                 s->io.ram16(s->io.ctx, SEQ_DAC_MIRROR + a, (uint16_t)((data[a] << 8) | data[a + 1u]));
             }
         }
@@ -1028,13 +1096,18 @@ void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
      * timeline, at the time of its first sound write, when the sound CPU's
      * clock reaches that point.
      */
-    s->seq_time = dac_sample_in_frame(s, s->batch_set ? s->batch_ym : ym_sample_end);
-    s->batch_set = false;
-    s->seq_wait_left = SEQ_WAIT_SAMPLES;
-    if (s->seq_resync) {
-        seq_resend(s);
+    if (!s->direct) {
+        s->seq_time = dac_sample_in_frame(s, s->batch_set ? s->batch_ym : ym_sample_end);
+        s->batch_set = false;
+        s->seq_wait_left = SEQ_WAIT_SAMPLES;
+        if (s->seq_resync) {
+            seq_resend(s);
+        }
     }
     for (unsigned ch = 0; ch < 6u; ch++) {
+        if (((s->fm_mask >> ch) & 1u) == 0u) {
+            continue;
+        }
         if ((s->dirty & (1u << ch)) != 0u || s->key_on_edge[ch] != 0u) {
             update_channel(s, ch);
         }
@@ -1049,6 +1122,9 @@ void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
     bool off = false;
     bool on = false;
     for (unsigned ch = 0; ch < 6u; ch++) {
+        if (((s->fm_mask >> ch) & 1u) == 0u) {
+            continue;
+        }
         for (unsigned op = 0; op < 4u; op++) {
             const unsigned slot = slot_of(op, ch);
             const bool want = (s->key[ch] >> op) & 1u;
@@ -1063,15 +1139,21 @@ void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
             }
         }
     }
+    const unsigned x = s->exec_slot;
     if (off) {
-        reg_force(s, 0u, R_CTRL, (uint16_t)(s->slot[0][0] | CTRL_KEY_EXECUTE));
-        s->slot[0][0] &= (uint16_t)~CTRL_KEY_EXECUTE;
-        if (on) {
+        reg_force(s, x, R_CTRL, (uint16_t)(s->slot[x][0] | CTRL_KEY_EXECUTE));
+        s->slot[x][0] &= (uint16_t)~CTRL_KEY_EXECUTE;
+        if (on && s->direct) {
+            s->io.wait_sample(s->io.ctx);
+        } else if (on) {
             seq_push(s, SEQ_DELAY, SEQ_KEY_DELAY);
         }
     }
     if (on) {
         for (unsigned ch = 0; ch < 6u; ch++) {
+            if (((s->fm_mask >> ch) & 1u) == 0u) {
+                continue;
+            }
             for (unsigned op = 0; op < 4u; op++) {
                 const unsigned slot = slot_of(op, ch);
                 if (((s->key[ch] >> op) & 1u) && !s->slot_key[slot]) {
@@ -1080,10 +1162,13 @@ void ym_scsp_flush(ym_scsp_t *s, uint32_t ym_sample_end)
                 }
             }
         }
-        reg_force(s, 0u, R_CTRL, (uint16_t)(s->slot[0][0] | CTRL_KEY_EXECUTE));
-        s->slot[0][0] &= (uint16_t)~CTRL_KEY_EXECUTE;
+        reg_force(s, x, R_CTRL, (uint16_t)(s->slot[x][0] | CTRL_KEY_EXECUTE));
+        s->slot[x][0] &= (uint16_t)~CTRL_KEY_EXECUTE;
     }
     memset(s->key_on_edge, 0, sizeof(s->key_on_edge));
+    if (s->direct) {
+        return;
+    }
 
     dac_release(s, dac_sample_at(s, ym_sample_end));
     dac_pace(s);

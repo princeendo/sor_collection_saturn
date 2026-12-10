@@ -81,7 +81,8 @@ static uint32_t s_sfx_bytes;
 static uint32_t s_sfx_count;
 static sat_sfx_entry_t s_sfx_table[SAT_SFX_MAX];
 static unsigned s_sfx_next;
-static ym_scsp_t s_ym;
+static ym_scsp_t s_ym;   /* Synthesized: the whole driver; Streamed: the live effects */
+static bool s_fx;        /* Streamed: s_ym holds the live effects */
 static bool s_paused;
 /* The fade: TL (0.375 dB a unit) on the stream's slots with SDIR off, which
  * bypasses TL (Mednafen scsp.inc; without SDIR the gain is 127/128). */
@@ -298,6 +299,12 @@ sat_audio_init(const char *sfx_pak_path)
 
 /* --- mode loaders ----------------------------------------------------------- */
 
+static void io_reg16(void *ctx, uint32_t offset, uint16_t value);
+static uint16_t io_ram_read16(void *ctx, uint32_t offset);
+static void io_ram8(void *ctx, uint32_t offset, uint8_t value);
+static void io_ram16(void *ctx, uint32_t offset, uint16_t value);
+static void io_wait_sample(void *ctx);
+
 static void
 load_streamed(void *ctx)
 {
@@ -316,6 +323,16 @@ load_streamed(void *ctx)
             i < SAT_AUDIO_PSG_SQUARE_N / 2u ? 0x6000u : 0xA000u);
     }
     *bank_ok = s_sfx_ok && sfx_bank_load();
+    /* The live effects' slots and tables; the white noise follows the bank. */
+    const uint32_t noise = SAT_AUDIO_SFX_BANK + (*bank_ok ? (s_sfx_bytes + 1u) & ~1u : 0u);
+    s_fx = noise + SAT_AUDIO_FX_NOISE_BYTES <= SAT_AUDIO_SFX_BANK_END;
+    if (s_fx) {
+        const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
+            (volatile uint8_t *)SOUND_RAM };
+        const ym_scsp_direct_t d = { 1u << SAT_AUDIO_FX_FM_CH, SAT_AUDIO_PSG_SLOT0, SAT_AUDIO_FX_SINE,
+            SAT_AUDIO_PSG_SQUARE, SAT_AUDIO_FX_PERIODIC, noise };
+        ym_scsp_init_direct(&s_ym, &io, &d);
+    }
     /* BGM slots: 16-bit loops over the rings at the stream rate, no
      * envelope, hard left and right, keyed on by the program after its first
      * timer overflow. */
@@ -376,6 +393,7 @@ load_synth(void *ctx)
     (void)ctx;
     const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
         (volatile uint8_t *)SOUND_RAM };
+    s_fx = false;
     ym_scsp_init(&s_ym, &io);
 }
 
@@ -1061,6 +1079,30 @@ sat_audio_sfx_play(unsigned id, int pan)
     const unsigned slot = SAT_AUDIO_SFX_SLOT0 + s_sfx_next;
     s_sfx_next = (s_sfx_next + 1u) % SAT_AUDIO_SFX_SLOTS;
     return sfx_key(slot, id, pan);
+}
+
+void
+sat_audio_fx_ym(uint8_t port, uint8_t value)
+{
+    if (s_fx && s_mode == SAT_AUDIO_STREAMED) {
+        ym_scsp_write(&s_ym, port, value);
+    }
+}
+
+void
+sat_audio_fx_psg(uint8_t value)
+{
+    if (s_fx && s_mode == SAT_AUDIO_STREAMED) {
+        ym_scsp_psg_write(&s_ym, value);
+    }
+}
+
+void
+sat_audio_fx_flush(void)
+{
+    if (s_fx && s_mode == SAT_AUDIO_STREAMED) {
+        ym_scsp_flush(&s_ym, 0u);
+    }
 }
 
 bool

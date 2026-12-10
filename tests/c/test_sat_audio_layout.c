@@ -54,6 +54,9 @@ main(void)
     /* Fixed parts of the Streamed layout (scsp_drv68k.py). */
     assert(SAT_AUDIO_LOOP_HEAD_END == SAT_AUDIO_FIFO);
     assert(SAT_AUDIO_LOOP_HEAD_END - SAT_AUDIO_LOOP_HEAD == 32768u);
+    /* The live effects' tables and the sine's place below 64 KiB (ym_scsp.h). */
+    assert(SAT_AUDIO_FX_SINE + 2048u <= SAT_AUDIO_RING_L && SAT_AUDIO_FX_SINE < 0x10000u);
+    assert(SAT_AUDIO_FX_FM_CH + 18u <= SAT_AUDIO_VOICE_SLOT - 1u); /* 2 + 6k stays below the voice */
     printf("audio layouts: no overlaps\n");
     return 0;
 }

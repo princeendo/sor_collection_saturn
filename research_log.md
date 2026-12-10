@@ -1,5 +1,18 @@
 # Research Log
 
+## 2026-12-09 — M2.3-audio step 3: live effects over the stream (Emulator)
+
+SoR2's FM and PSG effects play in Streamed mode: the native driver's
+effect channels run each frame and `ym_scsp_init_direct` maps YM channel 3
+to slots 2/8/14/20 and the PSG to 28–31, written straight to the SCSP.
+On the 2P route the late-frame list is unchanged and the stream never
+starves; the sound step costs about 10 ticks more a frame. To fit High
+WRAM, `ym_scsp`'s 8 KiB Z80 copy left the struct and the driver compiles
+with `-Os`: 2,000 B left. On `ymfm`, 50 FM effects: median loudness r
+0.974; 12 loud effects peak 4–9 dB higher (no 9-bit clip). In a Stage 1
+capture 68 of 80 effect requests sound on time; 12 are open.
+Record: research/m2.3-audio.md.
+
 ## 2026-12-09 — M2.3-audio step 2: the native sound driver (Host)
 
 SoR2's 68000 sound driver is native C in `src/sor2/sound/`, with no 68000

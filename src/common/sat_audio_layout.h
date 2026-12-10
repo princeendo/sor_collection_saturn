@@ -28,6 +28,11 @@ typedef struct {
 #define SAT_AUDIO_PSG_WAVES     0x01000u
 #define SAT_AUDIO_PSG_SQUARE    0x01000u /* 32 16-bit samples */
 #define SAT_AUDIO_PSG_SQUARE_N  32u
+/* Live effects (ym_scsp_init_direct, M2.3-audio): the FM sine, the PSG
+ * periodic noise, and the white noise in the SFX bank after SFX.PAK's data. */
+#define SAT_AUDIO_FX_PERIODIC   0x01040u /* 16 bytes */
+#define SAT_AUDIO_FX_SINE       0x01800u /* 1,024 16-bit samples */
+#define SAT_AUDIO_FX_NOISE_BYTES 57337u
 #define SAT_AUDIO_RING_L        0x02000u /* + one guard sample at 0x04000 */
 #define SAT_AUDIO_RING_R        0x04100u /* + one guard sample at 0x06100 */
 #define SAT_AUDIO_RING_SAMPLES  4096u
@@ -47,16 +52,22 @@ typedef struct {
 #define SAT_AUDIO_SFX_SLOTS     26u /* 2-27 */
 #define SAT_AUDIO_VOICE_SLOT    27u /* sat_audio_voice_play: one voice at a time */
 #define SAT_AUDIO_PSG_SLOT0     28u /* 28-30 tones, 31 noise */
+/* The live effects' FM channel: YM channel 3 (index 2), stage k on slot
+ * 2 + 6k (2, 8, 14, 20), inside the SFX range: SoR2 keys PCM only on the
+ * voice slot, so they are free; a game that plays both must not use them. */
+#define SAT_AUDIO_FX_FM_CH      2u
 
 static const sat_audio_region_t k_sat_audio_streamed_regions[] = {
     { "vectors", 0x00000u, 0x00400u },
     { "scsp_drv68k + stack", 0x00400u, 0x00F00u },
     { "mailbox", 0x00F00u, 0x01000u },
-    { "PSG waves", SAT_AUDIO_PSG_WAVES, SAT_AUDIO_RING_L },
+    { "PSG square", SAT_AUDIO_PSG_SQUARE, SAT_AUDIO_PSG_SQUARE + 2u * SAT_AUDIO_PSG_SQUARE_N },
+    { "periodic noise", SAT_AUDIO_FX_PERIODIC, SAT_AUDIO_FX_PERIODIC + 16u },
+    { "FM sine", SAT_AUDIO_FX_SINE, SAT_AUDIO_FX_SINE + 2048u },
     { "left PCM ring + guard", SAT_AUDIO_RING_L, SAT_AUDIO_RING_L + 2u * SAT_AUDIO_RING_SAMPLES + 2u },
     { "right PCM ring + guard", SAT_AUDIO_RING_R, SAT_AUDIO_RING_R + 2u * SAT_AUDIO_RING_SAMPLES + 2u },
     { "decode table", SAT_AUDIO_TABLE, SAT_AUDIO_TABLE + SAT_AUDIO_TABLE_BYTES },
-    { "SFX bank", SAT_AUDIO_SFX_BANK, SAT_AUDIO_SFX_BANK_END },
+    { "SFX bank (SFX.PAK, then the white noise)", SAT_AUDIO_SFX_BANK, SAT_AUDIO_SFX_BANK_END },
     { "loop head", SAT_AUDIO_LOOP_HEAD, SAT_AUDIO_LOOP_HEAD_END },
     { "input FIFO", SAT_AUDIO_FIFO, SAT_AUDIO_FIFO + SAT_AUDIO_FIFO_BYTES },
     { "pause scratch", SAT_AUDIO_PAUSE_SCRATCH, SAT_AUDIO_PAUSE_SCRATCH + 4u * SAT_AUDIO_RING_SAMPLES },

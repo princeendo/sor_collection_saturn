@@ -1915,3 +1915,15 @@ and the ordered YM2612, PSG and Z80 RAM writes, on 13 routes (about
 busy polls and the Z80 bus requests can be dropped without changing
 either. The longs at `$0429CE` past index `$7F` are not sound entries.
 Record: [research/m2.3-audio.md](../research/m2.3-audio.md).
+
+## D-130 — *SoR2*'s effects can share the SCSP with the stream through direct slot writes (M2.3-audio, 2026-12-09)
+
+**Verified (Emulator).** The YM2612→SCSP translator works without its
+sound-CPU sequencer: the SH-2 writes YM channel 3's four slots (2, 8, 14,
+20) and the four PSG slots (28–31) once a frame, while the 68EC000 keeps
+streaming on slots 0–1. Mednafen's key execute keys on only slots in their
+release phase, so a shared execute leaves the stream and a finished voice
+alone. On the 2P route this adds no late frame (Mednafen 1.32.1, full
+cache). The YM2612 clips a channel's carrier sum at 9 bits and the SCSP mix
+does not: 12 of SoR2's 50 FM effects peak 4–9 dB higher.
+Record: [research/m2.3-audio.md](../research/m2.3-audio.md).
