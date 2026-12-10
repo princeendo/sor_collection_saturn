@@ -180,7 +180,7 @@ static void measure(uint32_t *ym_end)
         seed = seed * 1103515245u + 12345u;
         table[i] = (uint8_t)((seed >> 16) | 0x11u);
     }
-    ym_scsp_dac_play(&s_ym, 0u, s_zram, 0x0400u, 16u + 6000u, 1u);
+    ym_scsp_dac_play(&s_ym, 0u, s_zram, YM_SCSP_DAC_LOCAL, 0x0400u, 16u + 6000u, 1u);
     const uint16_t pos = sound_ram16(0x0F42u);
     loops = sound_ram16(0x0F0Cu);
     now = sound_ram16(0x0F04u);
