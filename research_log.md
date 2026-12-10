@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-10 — M2.3-user step 4: pause menu (host + Saturn emulator)
+
+SoR2's own pause now brings up the collection's menu, drawn with VDP1
+commands over the game: Resume, a QoL/Classic toggle per port, and Return
+to Collection Shelf. Resume feeds the game the plain Start it waits for.
+At tick 2820 the Saturn run matches the host's plain pause in picture
+and work RAM, outside the sound driver's RAM and the stack. Return
+flushes the save, and no game frame runs after staging begins. Record:
+research/m2.3-user.md.
+
 ## 2026-12-10 — M2.3-user step 3: start stage (host + Saturn emulator)
 
 The launcher's start stage writes SoR2's own first-stage option word

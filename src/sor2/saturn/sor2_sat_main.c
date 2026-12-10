@@ -945,7 +945,9 @@ int main(void) {
 
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof(pad));
-    const uint8_t *const profile = h->pad_profile; /* the launcher's, per port (§6.2) */
+    uint8_t profile[2] = { h->pad_profile[0], h->pad_profile[1] }; /* the launcher's, per port (§6.2); the pause menu toggles them */
+    static sor2_pause_t s_pause;
+    static const char *s_menu[4];
     const sor2_sat_io_stats_t *const io = sor2_sat_io_stats();
     const sor2_sat_sound_stats_t *const snd = sor2_sat_sound_stats();
     sor2_rnd_commit(); /* start at a VBlank-in */
@@ -976,13 +978,13 @@ int main(void) {
         const uint32_t smpc_new = smpc.count - smpc_seen;
         smpc_seen = smpc.count;
         if (frame > 1u) read_pads(&pad, profile, h); /* frame 1: no handler has run (the route's tick 1) */
-        if (pad.soft_return) {
+        uint16_t act[2] = { pad.actions[0], pad.actions[1] };
+        if (pad.soft_return || sor2_pause_input(&s_pause, act, profile) == SOR2_PAUSE_RETURN) {
             sat_audio_bgm_stop(); /* the CD is shared: before the staging reads */
             save_flush();
             sat_exec_return_to_launcher();
         }
-        const uint16_t buttons[2] = { sor2_sat_pad_from_actions(pad.actions[0]),
-                                      sor2_sat_pad_from_actions(pad.actions[1]) };
+        const uint16_t buttons[2] = { sor2_sat_pad_from_actions(act[0]), sor2_sat_pad_from_actions(act[1]) };
         sor2_sat_io_set_pads(buttons);
         run_pad_step();
         const uint16_t tp = frt();
@@ -999,6 +1001,7 @@ int main(void) {
          * handler the Genesis's logic does not run this tick, so neither
          * does this one. A data rule (sor2_vblank_tick_lost): no timing. */
         const bool lost = s_tick_lost;
+        const bool paused_before = sor2_pause_flag();
         if (lost) {
             if (g_sor2_probe.lost < SOR2_LATE_LIST) g_sor2_probe.lost_list[g_sor2_probe.lost] = frame;
             g_sor2_probe.lost++;
@@ -1009,6 +1012,7 @@ int main(void) {
             if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
         }
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
+        sor2_pause_after(&s_pause, paused_before, sor2_pause_flag(), (uint16_t)(buttons[0] | buttons[1]));
         const uint16_t t1 = frt();
         const uint32_t dec1 = io->vdp_ticks;
 #ifdef SOR2_HOLD_LIFE
@@ -1078,6 +1082,7 @@ int main(void) {
 
         v1_commit_note(frame);
         const uint32_t dropped0 = sat_video_stats()->v1_dropped;
+        sor2_rnd_text(s_menu, sor2_pause_lines(&s_pause, profile, s_menu), s_pause.row);
         sor2_rnd_commit();
 #ifndef SOR2_CART_PACKS
         (void)sor2_res_update(); /* the packs the next frame's logic reads */

@@ -1,0 +1,20 @@
+# M2.3-user step 4: Return to Collection Shelf through the pause menu.
+# The launcher boots and launches SOR2 (the native game), which plays from
+# its title into Stage 1 (the M2.2a char3 route with two right presses on
+# the select screen, cut at tick 2600). Start then pauses the game, the
+# collection's menu opens over it, Up moves to Return to Collection Shelf
+# and A returns: SoR2 writes its highest stage before switching, and no
+# game frame runs once staging begins (exec_gate diag).
+60:-          # shelf settles (cursor 0, SOR1)
+2:R           # cursor -> SOR2
+10:-
+2:A           # launch SOR2
+# SOR2: title to Stage 1
+300:-/- 300:-/- 300:-/- 12:S/- 200:-/- 12:S/- 200:-/- 12:S/- 100:-/- 6:R/- 20:-/- 6:R/- 20:-/- 48:-/- 12:S/- 300:-/- 12:S/- 200:R/- 20:RB/- 20:R/- 20:RB/- 20:R/- 20:RB/- 20:R/- 20:B/- 20:B/- 20:RB/- 20:R/- 20:RB/- 20:B/- 20:RB/- 20:R/- 20:B/- 20:RB/- 20:B/- 20:RB/- 20:B/- 40:R/- 120:R/-
+60:-
+1:S            # SoR2's own pause; the collection's menu opens
+30:-
+1:U            # Resume -> Return to Collection Shelf (the list wraps)
+30:-
+1:A            # Return
+120:-

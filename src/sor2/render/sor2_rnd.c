@@ -92,7 +92,7 @@ static uint32_t s_win_base;
 
 /* Output. */
 static uint16_t s_cram_rgb[64] __attribute__((aligned(4)));
-static vdp1_cmdt_t s_cmdts[MAX_CMDS + 3] __attribute__((aligned(32)));
+static vdp1_cmdt_t s_cmdts[MAX_CMDS + 3 + 80] __attribute__((aligned(32))); /* + the pause menu */
 static uint16_t s_cmd_count;
 static sor2_sprite_words_t s_words;
 static uint8_t s_v1_store, s_list_store;
@@ -757,9 +757,127 @@ RND_COLD void sor2_rnd_reset(void) {
     ls_regs(0u, false, true);
 }
 
+
+/* --- the pause menu (M2.3-user) ------------------------------------------- */
+
+/* A clean-room 5x7 font for the menu's letters, '#' set, at VDP1 VRAM
+ * $30000 (above both sprite stores), 16 colours in CRAM 64-95, which the
+ * game's 64 colours never reach. Drawn after the game's sprites at
+ * priority 4, over every plane. */
+enum {
+    OV_CMDS = 80,
+    OV_GLYPHS = 0x30000UL,
+    OV_CRAM = 64u,
+    OV_X = 88,
+    OV_Y = 76,
+    OV_ROW = 14,
+};
+static const char k_ov_chars[] = " >ACDEFHILMNOPQRSTU12";
+static const char k_ov_font[][36] = {
+    "...................................",
+    ".#.....#.....#.....#...#...#...#...",
+    ".###.#...##...##...#######...##...#",
+    ".###.#...##....#....#....#...#.###.",
+    "####.#...##...##...##...##...#####.",
+    "######....#....####.#....#....#####",
+    "######....#....####.#....#....#....",
+    "#...##...##...#######...##...##...#",
+    ".###...#....#....#....#....#...###.",
+    "#....#....#....#....#....#....#####",
+    "#...###.###.#.##.#.##...##...##...#",
+    "#...###..##.#.##..###...##...##...#",
+    ".###.#...##...##...##...##...#.###.",
+    "####.#...##...#####.#....#....#....",
+    ".###.#...##...##...##.#.##..#..##.#",
+    "####.#...##...#####.#.#..#..#.#...#",
+    ".#####....#.....###.....#....#####.",
+    "#####..#....#....#....#....#....#..",
+    "#...##...##...##...##...##...#.###.",
+    "..#...##....#....#....#....#...###.",
+    ".###.#...#....#...#...#...#...#####",
+};
+
+static const char *const *s_ov_lines;
+static unsigned s_ov_n, s_ov_sel;
+static bool s_ov_shown;
+
+static RND_COLD void ov_setup(void) {
+    volatile uint16_t *const v1 = (volatile uint16_t *)VDP1_VRAM(OV_GLYPHS);
+    for (unsigned g = 0; g < sizeof k_ov_font / sizeof k_ov_font[0]; g++) {
+        for (unsigned y = 0; y < 8u; y++) {
+            for (unsigned w = 0; w < 2u; w++) { /* four pixels a word, the font at x 1-5 */
+                uint16_t v = 0u;
+                for (unsigned k = 0; k < 4u; k++) {
+                    const unsigned x = w * 4u + k;
+                    const bool on = y < 7u && x >= 1u && x <= 5u && k_ov_font[g][y * 5u + x - 1u] == '#';
+                    v = (uint16_t)(v << 4 | (on ? 1u : 0u));
+                }
+                v1[g * 16u + y * 2u + w] = v;
+            }
+        }
+    }
+    volatile uint16_t *const cram = (volatile uint16_t *)VDP2_CRAM_ADDR(OV_CRAM);
+    cram[1] = 0xFFFFu;      /* white letters */
+    cram[2] = 0xB062u;      /* the navy box */
+    cram[16 + 1] = 0x939Fu; /* yellow: the chosen row */
+}
+
+void sor2_rnd_text(const char *const lines[], unsigned n, unsigned selected) {
+    s_ov_lines = lines;
+    s_ov_n = n;
+    s_ov_sel = selected;
+}
+
+/* The menu's commands from s_cmdts[at] (the list's end), and the end
+ * after them; returns the list's new count. */
+static uint16_t ov_put(uint16_t at) {
+    vdp1_cmdt_color_bank_t cb = { .raw = 0u };
+    cb.type_0.data.pr = 1u;
+    cb.type_0.data.dc = (uint16_t)(OV_CRAM + 2u);
+    vdp1_cmdt_t *c = &s_cmdts[at];
+    const vdp1_cmdt_draw_mode_t box_mode = { .bits.color_mode = CMDT_PMOD_CM_COLOR_BANK_16_COLORS,
+                                             .bits.end_code_disable = true };
+    const int16_vec2_t box[4] = {
+        INT16_VEC2_INITIALIZER(OV_X - 16, OV_Y - 10),
+        INT16_VEC2_INITIALIZER(WIDTH - OV_X + 16, OV_Y - 10),
+        INT16_VEC2_INITIALIZER(WIDTH - OV_X + 16, OV_Y + (int)s_ov_n * OV_ROW + 4),
+        INT16_VEC2_INITIALIZER(OV_X - 16, OV_Y + (int)s_ov_n * OV_ROW + 4),
+    };
+    memset(c, 0, sizeof *c);
+    vdp1_cmdt_polygon_set(c);
+    vdp1_cmdt_param_draw_mode_set(c, box_mode);
+    vdp1_cmdt_param_color_bank_set(c, cb);
+    vdp1_cmdt_param_vertices_set(c, box);
+    c++;
+    const vdp1_cmdt_draw_mode_t mode = { .bits.color_mode = CMDT_PMOD_CM_COLOR_BANK_16_COLORS,
+                                         .bits.end_code_disable = true };
+    const vdp1_cmdt_t *const last = &s_cmdts[sizeof s_cmdts / sizeof s_cmdts[0] - 1u];
+    for (unsigned r = 0; r < s_ov_n; r++) {
+        cb.type_0.data.dc = (uint16_t)(OV_CRAM + (r == s_ov_sel ? 16u : 0u));
+        const char *t = s_ov_lines[r];
+        for (int x = r == s_ov_sel ? -12 : 0; *t != '\0' && c < last; x = x < 0 ? 0 : x + 8) {
+            const char ch = x < 0 ? '>' : *t++; /* the cursor, 12 pixels before the row */
+            const char *const at_ch = strchr(k_ov_chars, ch);
+            if (ch == ' ' || at_ch == NULL) continue;
+            const int16_vec2_t pos = INT16_VEC2_INITIALIZER(OV_X + x, OV_Y + (int)r * OV_ROW);
+            memset(c, 0, sizeof *c);
+            vdp1_cmdt_normal_sprite_set(c);
+            vdp1_cmdt_param_draw_mode_set(c, mode);
+            vdp1_cmdt_param_color_mode0_set(c, cb);
+            vdp1_cmdt_param_char_base_set(c, OV_GLYPHS + (uint32_t)(at_ch - k_ov_chars) * 32u);
+            vdp1_cmdt_param_size_set(c, 8u, 8u);
+            vdp1_cmdt_param_vertex_set(c, CMDT_VTX_NORMAL_SPRITE, &pos);
+            c++;
+        }
+    }
+    vdp1_cmdt_end_set(c);
+    return (uint16_t)(c - s_cmdts + 1);
+}
+
 RND_COLD void sor2_rnd_init(void) {
     setup_vdp2();
     setup_vdp1();
+    ov_setup();
     memset((void *)B0_CHARS, 0, 0x10000u);
     memset((void *)B1_CHARS, 0, 0x10000u);
     memset((void *)VDP1_VRAM(V1_STORE(0u)), 0, 0x10000u);
@@ -1293,5 +1411,12 @@ void sor2_rnd_set_original(bool on) {
 
 void sor2_rnd_commit(void) {
     s_v1_put_vblank = sat_video_stats()->vblank_in;
-    sat_video_commit(s_cmdts, s_cmd_count);
+    uint16_t count = s_cmd_count;
+    if (s_ov_n != 0u) {
+        count = ov_put((uint16_t)(s_cmd_count - 1u)); /* over the list's end */
+    } else if (s_ov_shown) {
+        vdp1_cmdt_end_set(&s_cmdts[s_cmd_count - 1u]); /* the end the menu covered */
+    }
+    s_ov_shown = s_ov_n != 0u;
+    sat_video_commit(s_cmdts, count);
 }

@@ -406,8 +406,52 @@ static void save_hooks(void) {
     CHECK(sor2_save_track_stage(high) && high[0] == 8u && high[3] == 8u);
 }
 
+/* The pause menu over SoR2's own pause (M2.3-user step 4). */
+static void pause_menu(void) {
+    memset(g_wram, 0, sizeof(g_wram));
+    set_mode(0x20u, 0x00762Cu);
+    CHECK(!sor2_pause_flag());
+    sor2_w8(0xFFFFFC3Fu, 0xFFu);
+    CHECK(sor2_pause_flag());
+    set_mode(0x08u, 0x005DB4u); /* the demo: never */
+    CHECK(!sor2_pause_flag());
+
+    sor2_pause_t p = { 0 };
+    uint8_t prof[2] = { SAT_PAD_PROFILE_QOL, SAT_PAD_PROFILE_QOL };
+    const char *lines[4];
+    uint16_t a[2] = { SAT_ACT_B, 0u };
+    CHECK(sor2_pause_input(&p, a, prof) == SOR2_PAUSE_PLAY && a[0] == SAT_ACT_B);
+    sor2_pause_after(&p, false, true, 0u); /* a fade sets the byte: no menu */
+    CHECK(!p.up);
+    sor2_pause_after(&p, false, true, SOR2_PAD_START);
+    CHECK(p.up);
+#define STEP(a0, a1, want) (a[0] = (a0), a[1] = (a1), sor2_pause_input(&p, a, prof) == (want))
+    CHECK(STEP(SAT_ACT_START, 0u, SOR2_PAUSE_HOLD) && a[0] == 0u && p.open && p.row == 0u);
+    CHECK(sor2_pause_lines(&p, prof, lines) == 4u && strcmp(lines[1], "1P PAD  QOL") == 0);
+    CHECK(STEP(0u, 0u, SOR2_PAUSE_HOLD));
+    CHECK(STEP(SAT_ACT_DOWN, 0u, SOR2_PAUSE_HOLD) && p.row == 1u);
+    CHECK(STEP(SAT_ACT_A, 0u, SOR2_PAUSE_HOLD) && prof[0] == SAT_PAD_PROFILE_CLASSIC && a[0] == 0u);
+    CHECK(STEP(SAT_ACT_A, 0u, SOR2_PAUSE_HOLD) && prof[0] == SAT_PAD_PROFILE_CLASSIC); /* held: once */
+    CHECK(STEP(0u, SAT_ACT_DOWN, SOR2_PAUSE_HOLD) && p.row == 2u); /* either port moves it */
+    CHECK(STEP(0u, SAT_ACT_RIGHT, SOR2_PAUSE_HOLD) && prof[1] == SAT_PAD_PROFILE_CLASSIC);
+    CHECK(sor2_pause_lines(&p, prof, lines) == 4u && strcmp(lines[2], "2P PAD  CLASSIC") == 0);
+    CHECK(STEP(SAT_ACT_UP, 0u, SOR2_PAUSE_HOLD) && p.row == 1u);
+    CHECK(STEP(SAT_ACT_START | SAT_ACT_A, 0u, SOR2_PAUSE_RESUME) && a[0] == SAT_ACT_START && a[1] == 0u);
+    CHECK(!p.up && sor2_pause_lines(&p, prof, lines) == 0u);
+    sor2_pause_after(&p, true, false, SOR2_PAD_START); /* the game unpaused */
+    CHECK(STEP(SAT_ACT_A | SAT_ACT_LEFT, 0u, SOR2_PAUSE_PLAY) && a[0] == SAT_ACT_LEFT); /* A held through */
+    CHECK(STEP(0u, 0u, SOR2_PAUSE_PLAY) && STEP(SAT_ACT_A, 0u, SOR2_PAUSE_PLAY) && a[0] == SAT_ACT_A);
+
+    sor2_pause_after(&p, false, true, SOR2_PAD_START);
+    CHECK(STEP(SAT_ACT_START, 0u, SOR2_PAUSE_HOLD) && p.row == 0u);
+    CHECK(STEP(SAT_ACT_UP, 0u, SOR2_PAUSE_HOLD) && p.row == 3u); /* wraps */
+    CHECK(STEP(0u, SAT_ACT_C, SOR2_PAUSE_RETURN));
+#undef STEP
+}
+
 int main(void) {
     save_hooks();
+    pause_menu();
     s_md = calloc(1, sizeof(*s_md));
     CHECK(s_md != NULL);
     sor2_vdp_port_init(&k_null_sink);

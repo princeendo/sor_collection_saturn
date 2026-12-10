@@ -120,6 +120,23 @@ bool sor2_save_in_play(void);
 void sor2_save_rows_in(const uint8_t rows[SAT_SAVE_SOR2_ROWS]);
 bool sor2_save_rows_out(uint8_t rows[SAT_SAVE_SOR2_ROWS]);
 bool sor2_save_track_stage(uint8_t highest[8]);
+
+/* The pause menu over SoR2's own pause (sor2_sat_pause.c, M2.3-user).
+ * `flag`: the stage frame runs with $FFFC3F set. After each tick,
+ * `after` raises the menu when a Start the game was fed (`fed`, SOR2_PAD
+ * bits) set the flag. Before each tick, `input` takes the frame's actions
+ * (SAT_ACT bits) and leaves the game's: zero while the menu is up, a
+ * Start to resume. `lines`: the rows to draw (0 when closed). */
+enum { SOR2_PAUSE_PLAY, SOR2_PAUSE_HOLD, SOR2_PAUSE_RESUME, SOR2_PAUSE_RETURN };
+typedef struct {
+    bool up, open;
+    uint8_t row;
+    uint16_t prev[2], mask;
+} sor2_pause_t;
+bool sor2_pause_flag(void);
+void sor2_pause_after(sor2_pause_t *p, bool flag_before, bool flag, uint16_t fed);
+int sor2_pause_input(sor2_pause_t *p, uint16_t actions[2], uint8_t profile[2]);
+unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const char *lines[4]);
 void sor2_sat_io_set_version(uint8_t version);
 
 /* --- sound (sor2_sat_sound.c) --- */

@@ -105,4 +105,9 @@ bool sor2_rnd_dark(void);
 /* Display: Original (true; boot_handoff_t.sprite_mode 1) or Smooth. */
 void sor2_rnd_set_original(bool on);
 
+/* The pause menu: `n` rows of `lines` (A-U letters used by the menu, 1, 2,
+ * space), `selected` marked; drawn over everything from the next commit
+ * until n is 0. The strings must live until then. */
+void sor2_rnd_text(const char *const lines[], unsigned n, unsigned selected);
+
 #endif
