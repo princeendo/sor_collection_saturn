@@ -40,6 +40,12 @@
 #   CORE          a CORE_US.PAK whose folder holds the other packs, instead
 #                 of building them (as tests/parity/sor2_parity.sh)
 #   MUTANT_ENTRY  default 010F0C
+#   EDITION       jp or eu (M2.3-region): the reference runs the JP/EU
+#                 cartridge (ROM: default local/inputs/streets-of-rage-2-
+#                 japan-europe.md) on a Japanese console (jp) or, lock
+#                 passed (tools/host_ref/sor2_eu_lockpass.py), an export one
+#                 (eu); the native side its packs in USA addresses
+#                 (tools/pack/sor2_jp_image.py; needs the USA cartridge too).
 # Writes OUT_DIR/native_run.txt; its last line is "native run: PASS" or
 # "native run: FAIL". Exit 0 only on PASS.
 set -eu
@@ -54,6 +60,22 @@ out=$(CDPATH='' cd -- "$1" && pwd)
 rom=${ROM:-"$repo_dir/local/inputs/streets-of-rage-2-usa.md"}
 mutant_entry=${MUTANT_ENTRY:-010F0C}
 cd "$repo_dir"
+edition_args=
+if [ -n "${EDITION:-}" ]; then
+    jp_rom=${ROM:-"$repo_dir/local/inputs/streets-of-rage-2-japan-europe.md"}
+    ./invenv.sh python -m tools.pack.sor2_jp_image "$repo_dir/local/inputs/streets-of-rage-2-usa.md" "$jp_rom" \
+        "$out/jpeu.md" --map "$out/map.txt" --layout-out "$out/layout.json" > "$out/jpeu.out"
+    ./invenv.sh python -m tools.pack.pack_sor2 "$out/packs" --rom "$out/jpeu.md" --no-jp \
+        --layout "$out/layout.json" --work "$out/pack-work" > "$out/pack.out"
+    rm -rf "$out/pack-work"
+    CORE="$out/packs/SOR2/CORE_US.PAK"
+    case $EDITION in
+        jp) rom=$jp_rom; edition_args="--region j --jpeu $out/map.txt" ;;
+        eu) rom="$out/eu-lockpass.md"; ./invenv.sh python -m tools.host_ref.sor2_eu_lockpass "$jp_rom" "$rom"
+            edition_args="--region u --jpeu $out/map.txt" ;;
+        *) echo "EDITION: jp or eu" >&2; exit 2 ;;
+    esac
+fi
 m=tools/host_ref/mdrt
 game=src/sor2/game
 report="$out/native_run.txt"
@@ -90,7 +112,8 @@ run() { # NAME BINARY SCRIPT [options]: OUT_DIR/NAME.out; status 0 on a pass
     r_bin=$2
     r_script=$3
     shift 3
-    "$r_bin" "$@" "$rom" "$packs" "$r_script" "$out" > "$out/$r_name.out" 2>&1
+    # shellcheck disable=SC2086
+    "$r_bin" $edition_args "$@" "$rom" "$packs" "$r_script" "$out" > "$out/$r_name.out" 2>&1
 }
 # The first tick that differed, or nothing.
 first_diff() { sed -n 's/^tick \([0-9]*\): the native run differs.*/\1/p' "$out/$1.out" | head -n 1; }
@@ -149,7 +172,8 @@ if [ "${ROUTES:-stage1}" = all ]; then
         shift 2
         mkdir -p "$out/full-$f_name"
         (
-            if "$out/sor2_native_run" --residency "$@" "$rom" "$packs" "$f_script" "$out/full-$f_name" \
+            # shellcheck disable=SC2086
+            if "$out/sor2_native_run" --residency $edition_args "$@" "$rom" "$packs" "$f_script" "$out/full-$f_name" \
                 > "$out/full-$f_name.out" 2>&1; then echo pass; else echo fail; fi > "$out/full-$f_name.status"
         ) &
     }
@@ -211,7 +235,8 @@ lost_case() { # NAME EXPECTED_FIRST_TICK(or "any") BINARY [env]
     l_want=$2
     l_bin=$3
     shift 3
-    if env "$@" "$l_bin" --hold-life --ticks 15490 "$rom" "$packs" research/m2.2a-routes/2p-ab-brawl.txt "$out" \
+    # shellcheck disable=SC2086
+    if env "$@" "$l_bin" $edition_args --hold-life --ticks 15490 "$rom" "$packs" research/m2.2a-routes/2p-ab-brawl.txt "$out" \
         > "$out/$l_name.out" 2>&1; then
         ok=0
         printf 'failure %s NOT REJECTED\n' "$l_name" >> "$report"

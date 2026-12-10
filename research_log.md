@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region: every route in Japan and Europe on the host (host)
+
+`sor2_native_run.sh EDITION=jp|eu ROUTES=all`. Europe's reference is a
+lock-passed copy of the JP/EU cartridge (tools/host_ref/sor2_eu_lockpass.py).
+Both editions pass every route but one, and keep the 10 lost ticks. The
+exception is the two-player route at tick 75,180: two dead words that
+the walk-off saves differ while the players hold each other. The native
+lifts return neither register there. Record: research/m2.3-region.md.
+
 ## 2026-12-10 — M2.3-region: the JP and EU editions boot on the Saturn (Saturn emulator)
 
 The disc carries the JP/EU packs as /SOR2J, and SOR2.BIN opens them for

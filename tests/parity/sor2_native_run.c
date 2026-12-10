@@ -1053,6 +1053,10 @@ int main(int argc, char **argv) {
     memset(g_wram, 0, sizeof g_wram);
     sor2_sat_io_reset();
     sor2_sat_io_set_version(s_japan ? SOR2_SAT_VERSION_JP : SOR2_SAT_VERSION);
+    /* JP/EU on an export console is Europe at 60 Hz: the native side passes
+     * the region lock (D-132); its reference is a lock-passed copy
+     * (tools/host_ref/sor2_eu_lockpass.py). */
+    g_sor2_lock_bypass = g_sor2_jpeu && !s_japan;
     const sor2_vdp_sink_t sink = vdp_shadow_sink(&s_shadow);
     sor2_vdp_port_init(&sink);
     drv_init();
