@@ -33,3 +33,14 @@ def test_a_real_data_change_stays_at_its_usa_address() -> None:
     img, info = sor2_jp_image.build_image(bytes(us), bytes(jp), LAYOUT)
     assert img[0x26200:0x26204] == b"SAMY"
     assert info["bytes_differing_from_usa"] == 4
+
+
+
+def test_dma_register_words_give_back_the_usa_source() -> None:
+    us, jp = _carts()
+    src = 0x26600 >> 1
+    us[0x27200:0x27206] = bytes([0x95, src & 0xFF, 0x96, src >> 8 & 0xFF, 0x97, src >> 16])
+    moved = (0x26600 + 8) >> 1
+    jp[0x27208:0x2720E] = bytes([0x95, moved & 0xFF, 0x96, moved >> 8 & 0xFF, 0x97, moved >> 16])
+    img, _ = sor2_jp_image.build_image(bytes(us), bytes(jp), LAYOUT)
+    assert img[0x27200:0x27206] == us[0x27200:0x27206]

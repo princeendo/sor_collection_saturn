@@ -575,6 +575,12 @@ void sor2_story_colours(void);
 void sor2_story_text_reset(void);
 /* $02449A: clear the story text's map and slots. */
 void sor2_story_text_clear(void);
+/* $0242BE: a Japanese character (2x2 tiles; a kanji through a glyph slot) at plane A `vram`. */
+void sor2_kanji_put(uint16_t c, uint16_t vram);
+/* $024282: a Japanese string (words, 0 ending it) from plane A `vram`, 4 bytes a character. */
+void sor2_kanji_put_string(uint32_t str, uint16_t vram);
+/* $0244C0: free the glyph slots of the row $FF9035. */
+void sor2_kanji_free_row(void);
 /* $02453E: the story's palette record. */
 void sor2_story_palette(void);
 /* $024016: a text row below the first line, wrapped at 32. */

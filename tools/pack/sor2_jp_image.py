@@ -34,7 +34,7 @@ from tools.pack import pack_sor2, sor2_lz
 CODE_END = 0x25000  # code area: the two cartridges' shifts are exact below here (INV-002 §2)
 
 
-def shift_table(us: bytes, jp: bytes) -> list[tuple[int, int]]:
+def shift_table(us: bytes, jp: bytes, objects: frozenset[int] = frozenset()) -> list[tuple[int, int]]:
     """(USA address, JP/EU shift) from that address on, sorted."""
     anchors = pack_sor2.address_map(us, jp, step=16, width=32)
     keys = [a for a, _ in anchors]
@@ -50,14 +50,17 @@ def shift_table(us: bytes, jp: bytes) -> list[tuple[int, int]]:
             continue
         b = at + anchor_shift(at)
         vj = int.from_bytes(jp[b:b + 4], "big")
+        # an unmoved word counts only for a known object: code words can look like pointers
+        if vj == v and v not in objects:
+            continue
         if abs(vj - v) < 0x20000 and vj - v != anchor_shift(v):
             named.setdefault(v, vj - v)
     return sorted({**dict(anchors), **named}.items())
 
 
-def shift_map(us: bytes, jp: bytes) -> Callable[[int], int]:
+def shift_map(us: bytes, jp: bytes, objects: frozenset[int] = frozenset()) -> Callable[[int], int]:
     """USA address -> JP/EU shift."""
-    table = shift_table(us, jp)
+    table = shift_table(us, jp, objects)
     tkeys = [a for a, _ in table]
 
     def shift(a: int) -> int:
@@ -75,8 +78,13 @@ def lz_sources(layout: dict[str, Any]) -> Iterator[int]:
             yield int(src, 16)
 
 
+def dma_source(rom: bytes | bytearray, a: int) -> int:
+    """The address in the DMA source register words at `a`."""
+    return (rom[a + 5] & 0x7F) << 17 | rom[a + 3] << 9 | rom[a + 1] << 1
+
+
 def build_image(us: bytes, jp: bytes, layout: dict[str, Any]) -> tuple[bytes, dict[str, int]]:
-    shift = shift_map(us, jp)
+    shift = shift_map(us, jp, frozenset(lz_sources(layout)))
     img = bytearray(us)
     for a in range(len(us)):
         b = a + shift(a)
@@ -88,6 +96,14 @@ def build_image(us: bytes, jp: bytes, layout: dict[str, Any]) -> tuple[bytes, di
         iv = int.from_bytes(img[a:a + 4], "big")
         if uv != iv and uv < len(us) and iv - uv == shift(uv):
             img[a:a + 4] = us[a:a + 4]
+            pointers += 1
+    # DMA source registers kept as words ($95ll $96mm $97hh: the art tables)
+    for a in range(0, len(us) - 5, 2):
+        if us[a] != 0x95 or us[a + 2] != 0x96 or us[a + 4] != 0x97 or img[a:a + 6:2] != us[a:a + 6:2]:
+            continue
+        uv = dma_source(us, a)
+        if uv != dma_source(img, a) and dma_source(img, a) - uv == shift(uv):
+            img[a + 1:a + 6:2] = us[a + 1:a + 6:2]
             pointers += 1
     streams = 0
     for a in lz_sources(layout):
@@ -123,7 +139,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.layout_out.write_text(json.dumps(layout, indent=1) + "\n")
     if args.map:
         rows, last = [], None
-        for a, s in shift_table(args.usa.read_bytes(), args.jpeu.read_bytes()):
+        streams = frozenset(lz_sources(json.loads(args.layout.read_text())))
+        for a, s in shift_table(args.usa.read_bytes(), args.jpeu.read_bytes(), streams):
             if s != last:
                 rows.append(f"{a:06X} {s}")
                 last = s

@@ -5,8 +5,7 @@
  * tiles (palette 3) on the fade's last frame. The version register ($A10001 bit
  * 7, through sor2_dev_read) picks the export text (one byte a character,
  * the font's tiles) or the Japanese (one word a character, drawn by the
- * kanji writer $0242BE, which the US slice never runs:
- * sor2_outside_slice).
+ * kanji writer $0242BE).
  */
 #include "sor2_game.h"
 SOR2_COLD_CODE
@@ -25,7 +24,6 @@ enum {
     TILES_SET = 0xE000u,          /* palette 3: once its fade is done */
     TEXT_PLANE = 0xC000u,         /* plane A in VRAM */
     PLANE_ROW = 0x80u,            /* bytes a plane row */
-    KANJI_WRITER = 0x0242BEu,
 
     TYPE_TIMER = 0xFFFF9038u,     /* word: frames to the next character */
     EXPORT_FRAMES = 7u,           /* frames a character */
@@ -50,7 +48,7 @@ static bool export_console(void) { return (sor2_dev_read(IO_VERSION, 1u) & EXPOR
  * line's first character ($FF9036 0) its column $FF9034 is the line's
  * indent ($02422A); the character goes to plane A at the column ($C000 +
  * row * $80 + column * 2), through $024456 on an export console, else
- * through the kanji writer (outside the slice); then the column moves on
+ * through the kanji writer ($0242BE); then the column moves on
  * by $FF9044 and $FF9036 goes up. At the line's end (a zero character)
  * the line $FF9010 goes up and $FF9036 is -1. Its callers ($023FAA,
  * $024004) read no register.
@@ -71,8 +69,9 @@ void sor2_story_put_next_char(uint16_t row) {
         if (c == 0u) goto line_end;
         sor2_story_put_char(c, vram);
     } else {
-        if (sor2_be16(sor2_data(str, 2u)) == 0u) goto line_end;
-        sor2_outside_slice(KANJI_WRITER);
+        const uint16_t c = sor2_be16(sor2_data(str, 2u));
+        if (c == 0u) goto line_end;
+        sor2_kanji_put(c, vram);
     }
     sor2_w8(TEXT_COLUMN, (uint8_t)(sor2_r8(TEXT_COLUMN) + sor2_r8(TEXT_CHAR_SIZE)));
     sor2_w16(TEXT_CHAR, (uint16_t)(sor2_r16(TEXT_CHAR) + 1u));
