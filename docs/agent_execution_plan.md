@@ -436,7 +436,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M2.3-user Bind controls and persistent player progress
 
 - **Purpose & requirement served:** Connect `LAUNCHER.BIN` → `SOR2.BIN` `boot_handoff_t` options, 6-button QoL shortcuts, per-port remapping, enhanced Pause (`Resume`, `Controls`, `Return to Collection Shelf`), `L+R+Start` hold return, and persistent Saturn Backup RAM (`SOR_COLL_01`) high scores and highest-unlocked-stage progression (`R5`, `R7`, findings `A05`, `A08`).
-- **Current status:** `Blocked`.
+- **Current status:** `Done` (2026-12-10, Host + Emulator; [record](../research/m2.3-user.md), D-136).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Consume every `boot_handoff_t` field in `src/sor2/saturn/sor2_sat_main.c` and `sor2_sat_io.c` (`edition_id`, `start_stage`, `audio_mode`, `display_mode`, `ctrl_profile[2]`, `pad_map[2]`, `hz_mode` per `Q-002`); implement 6-button QoL (`B=Jump`, `C=Attack`, `A=Special`, `X=Dedicated Back-Attack` simultaneous `B+C` pulse without altering `Classic` 3-button mode or breaking parity when unpressed); implement in-game Pause overlay / option (`Resume`, `Controls`, `Return to Collection Shelf`) plus `30`-frame `L+R+Start` hold return via `sat_exec_return_to_launcher()`; synchronize *SoR2*'s internal Top-10 Best Players table and per-(edition, character) cleared stage progress with `sat_bup.c` (`SOR_COLL_01`, upgrading `sat_save_t` from v1 to v2 non-destructively if `INV-002`/`Q-001` adds an 8th edition slot while keeping size `<= 1,024 B` / `19` BUP blocks).
   - *Exclusions:* Do not touch foreign Saturn Backup RAM saves (`R7`), and never resume a game frame once `sat_exec` begins staging `LAUNCHER.BIN` (`master plan` §3.1).

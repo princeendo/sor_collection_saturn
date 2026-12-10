@@ -1994,3 +1994,20 @@ byte (`sor2_native_run --region e`). The Saturn runs it at 50 ticks a
 second by holding one frame in six (Q-002 (d)). The PAL lost tick is
 still open. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 
+## D-136 — M2.3-user: SoR2 takes the launcher's options, saves its own table, and returns from a pause menu (2026-12-10)
+
+**Verified (Host + Emulator).** The native SoR2 now takes from the
+launcher:
+- each port's profile (QoL X = B+C);
+- the audio mode;
+- a start stage, through its own `$FFFD0E`;
+- 50 Hz for Europe (D-135).
+
+It keeps its Best Players rows verbatim, and the highest stage for each
+character, in `SOR_COLL_01` v2 (1,280 B), migrating v1. A pause menu
+over its own pause offers Resume, a profile toggle for each port and
+Return to Collection Shelf. Resuming matches a plain pause byte for byte,
+outside the driver RAM and the stack. Every return flushes the save, and
+no game frame runs after staging, CRC faults included. Stage 8 exposed
+D-134. Record: [research/m2.3-user.md](../research/m2.3-user.md).
+

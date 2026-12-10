@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-10 — M2.3-user Done (host + Saturn emulator)
+
+Item by item against the execution plan's acceptance. With the native
+SoR2, the CRC-fault flow passes every fault check on `none` and
+`extram4`: 7 of 7 failures, two retry screens, and no game frame after
+staging. Its progress check expects a stage the title-screen route never
+reaches. The menu Return passes on `extram4`. D-136. Record:
+research/m2.3-user.md.
+
 ## 2026-12-10 — M2.3-user step 5: 50 Hz Europe (host + Saturn emulator)
 
 SoR2 Europe at 50 Hz reads the PAL version byte, passes its lock itself
