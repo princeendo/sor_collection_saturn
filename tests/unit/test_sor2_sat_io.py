@@ -16,6 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCES = (
     "tests/c/test_sor2_sat_io.c",
     "src/sor2/saturn/sor2_sat_io.c",
+    "src/sor2/saturn/sor2_sat_save.c",
     "src/sor2/game/sor2_io_pads.c",
     "src/sor2/game/sor2_title_io.c",
     "src/sor2/render/sor2_vdp_port.c",

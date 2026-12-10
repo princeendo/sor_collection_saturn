@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-10 — M2.3-user steps 1–2 (host + Saturn emulator)
+
+Step 1: the launcher passes the saved controls and audio mode on, and
+SoR2 uses them (QoL X equals B+C on the Saturn). Step 2: `SOR_COLL_01`
+v2 (1,280 B) keeps SoR2's best-players rows as they are, per edition,
+and the highest stage per character. The v1 move is host-tested. Seeded
+runs and the four Backup RAM gates pass on `none` and `extram4`. Found
+and fixed: after L+R+Start the launcher took held buttons as a press
+and relaunched SoR2 (also in `e622221b`). Record: research/m2.3-user.md.
+
 ## 2026-12-10 — M2.3-region Done (host + Saturn emulator)
 
 Pictures of SoR2 JP and EU on the Saturn: the story, both titles, the

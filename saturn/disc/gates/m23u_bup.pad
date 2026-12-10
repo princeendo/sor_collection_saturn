@@ -1,0 +1,15 @@
+# M2.3-user Backup RAM flow on a seeded image (foreign or nearly full):
+# the launcher boots and launches SOR2 (the native game, SOR2_SLICE=1),
+# which plays from its title into Stage 1 (the M2.2a char3 route with two
+# right presses on the select screen, cut at tick 2600), then holds
+# L+R+Start: SoR2 writes its highest stage before returning, and nothing
+# but SOR_COLL_01 may change; a full image warns and runs unsaved.
+60:-          # shelf settles (cursor 0, SOR1)
+2:R           # cursor -> SOR2
+10:-
+2:A           # launch SOR2
+# SOR2: title to Stage 1
+300:-/- 300:-/- 300:-/- 12:S/- 200:-/- 12:S/- 200:-/- 12:S/- 100:-/- 6:R/- 20:-/- 6:R/- 20:-/- 48:-/- 12:S/- 300:-/- 12:S/- 200:R/- 20:RB/- 20:R/- 20:RB/- 20:R/- 20:RB/- 20:R/- 20:B/- 20:B/- 20:RB/- 20:R/- 20:RB/- 20:B/- 20:RB/- 20:R/- 20:B/- 20:RB/- 20:B/- 20:RB/- 20:B/- 40:R/- 120:R/-
+60:-
+40:SM          # L+R+Start
+120:-

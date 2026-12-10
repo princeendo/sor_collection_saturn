@@ -362,7 +362,52 @@ static void other_devices(void) {
     s_faults = 0u;
 }
 
+/* The mode table's handlers, the only cartridge bytes sor2_sat_save.c reads. */
+static uint8_t s_cart[0x1200];
+const uint8_t *sor2_data(uint32_t addr, uint32_t len) {
+    CHECK(addr + len <= sizeof(s_cart));
+    return s_cart + addr;
+}
+
+static void set_mode(uint16_t mode, uint32_t handler) {
+    uint8_t *p = s_cart + 0x118Cu + mode;
+    p[0] = (uint8_t)(handler >> 24); p[1] = (uint8_t)(handler >> 16);
+    p[2] = (uint8_t)(handler >> 8); p[3] = (uint8_t)handler;
+    sor2_w16(0xFFFFFC02u, mode);
+}
+
+/* SOR_COLL_01's SoR2 part (M2.3-user). */
+static void save_hooks(void) {
+    memset(g_wram, 0, sizeof(g_wram));
+    uint8_t rows[SAT_SAVE_SOR2_ROWS] = { 0 };
+    sor2_w8(0xFFFFFD30u, 0x12u); /* the cartridge's table */
+    sor2_save_rows_in(rows);     /* none saved: kept */
+    CHECK(sor2_r8(0xFFFFFD30u) == 0x12u);
+    CHECK(sor2_save_rows_out(rows) && rows[0] == 0x12u && !sor2_save_rows_out(rows));
+    rows[159] = 0x77u;
+    sor2_save_rows_in(rows);
+    CHECK(sor2_r8(0xFFFFFDCFu) == 0x77u && !sor2_save_rows_out(rows));
+
+    uint8_t high[8] = { 0 };
+    set_mode(0x08u, 0x005DB4u); /* the demo: never counts */
+    sor2_w16(0xFFFFFC42u, 4u);
+    sor2_w16(0xFFFFEF00u, 1u);
+    sor2_w16(0xFFFFEF0Cu, 6u);
+    CHECK(!sor2_save_track_stage(high) && !sor2_save_in_play());
+    set_mode(0x20u, 0x00762Cu); /* the stage frame, stage 3, player 1 kind 6 */
+    CHECK(sor2_save_in_play() && sor2_save_track_stage(high) && high[3] == 3u && !sor2_save_track_stage(high));
+    sor2_w16(0xFFFFFC42u, 2u); /* a lower stage keeps the highest */
+    CHECK(!sor2_save_track_stage(high) && high[3] == 3u);
+    sor2_w16(0xFFFFF000u, 0x32u); /* player 2 out of play */
+    sor2_w16(0xFFFFFC42u, 0x10u); /* the ending */
+    CHECK(!sor2_save_track_stage(high));
+    sor2_w16(0xFFFFFC42u, 0x0Eu);
+    sor2_w16(0xFFFFF000u, 0x05u); /* player 2 in play, kind 0 */
+    CHECK(sor2_save_track_stage(high) && high[0] == 8u && high[3] == 8u);
+}
+
 int main(void) {
+    save_hooks();
     s_md = calloc(1, sizeof(*s_md));
     CHECK(s_md != NULL);
     sor2_vdp_port_init(&k_null_sink);

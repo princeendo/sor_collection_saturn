@@ -93,22 +93,6 @@ fill_dir(bup_dir_t *dir, const char *name, const char *comment, uint32_t size)
     dir->datasize = size;
 }
 
-void
-sat_save_defaults(sat_save_t *save)
-{
-    memset(save, 0, sizeof(*save));
-    save->magic = SAT_SAVE_MAGIC;
-    save->version = SAT_SAVE_VERSION;
-    save->size = (uint16_t)sizeof(*save);
-    for (unsigned g = 0; g < SAT_SAVE_GAMES; g++) {
-        for (unsigned p = 0; p < 2u; p++) {
-            for (unsigned i = 0; i < 8u; i++) {
-                save->btn_map[g][p][i] = (uint8_t)(i < 6u ? i : 6u); /* 1:1, L/R Mode */
-            }
-        }
-    }
-}
-
 sat_bup_status_t
 sat_bup_init(sat_bup_report_t *r)
 {
@@ -175,20 +159,20 @@ sat_bup_status(void)
 int32_t
 sat_bup_load(sat_save_t *save)
 {
-    static sat_save_t buf; /* the BIOS writes datasize bytes */
+    static sat_save_t buf; /* the BIOS writes datasize bytes: v1's 1,024 or v2's 1,280 */
     if (s_status != SAT_BUP_OK || !s_found) {
         sat_save_defaults(save);
         return -1;
     }
+    memset(&buf, 0, sizeof(buf));
     const int32_t rc = BUP_READ(BUP_DEVICE_INTERNAL, (const uint8_t *)SAT_BUP_FILENAME,
         (uint8_t *)&buf);
-    if (rc != 0 || buf.magic != SAT_SAVE_MAGIC || buf.version != SAT_SAVE_VERSION ||
-        buf.size != sizeof(buf) || buf.crc32 != sat_crc32(&buf, offsetof(sat_save_t, crc32))) {
+    if (rc != 0) {
         sat_save_defaults(save);
-        return rc != 0 ? -rc : -2;
+        return -rc;
     }
-    *save = buf;
-    return 0;
+    const int32_t got = sat_save_from_record(save, &buf);
+    return got < 0 ? got : 0; /* a v1 record is rewritten as v2 at the next save */
 }
 
 int32_t

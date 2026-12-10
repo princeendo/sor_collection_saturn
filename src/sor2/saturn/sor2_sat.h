@@ -22,6 +22,7 @@
 #include <stdint.h>
 
 #include "sat_audio.h"
+#include "sat_bup.h"
 #include "sat_sound_provider.h"
 #include "sor2_vdp_port.h"
 
@@ -110,6 +111,15 @@ void sor2_sat_io_set_clock(uint16_t (*clock)(void));
 /* The byte for boot_handoff_t.edition_id: Japanese for ED_SOR2_JP, export
  * otherwise. sor2_sat_io_reset keeps it. */
 uint8_t sor2_sat_version_for(uint8_t edition_id);
+
+/* SOR_COLL_01's SoR2 part (sor2_sat_save.c, M2.3-user). `rows_in` puts a
+ * saved table over the cartridge's (all zero: none saved); `rows_out` and
+ * `track_stage` copy changes out and say whether there were any;
+ * `in_play`: the stage or duel frame runs (no save writes then). */
+bool sor2_save_in_play(void);
+void sor2_save_rows_in(const uint8_t rows[SAT_SAVE_SOR2_ROWS]);
+bool sor2_save_rows_out(uint8_t rows[SAT_SAVE_SOR2_ROWS]);
+bool sor2_save_track_stage(uint8_t highest[8]);
 void sor2_sat_io_set_version(uint8_t version);
 
 /* --- sound (sor2_sat_sound.c) --- */

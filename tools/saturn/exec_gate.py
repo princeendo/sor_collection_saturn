@@ -145,6 +145,38 @@ def owned_bytes(image: bytes, f: BupFile) -> bytes:
     return b"".join(image[b * BLOCK:(b + 1) * BLOCK] for b in f.blocks)
 
 
+def _data_spans(f: BupFile) -> list[tuple[int, int]]:
+    """Image offsets of the file's data: after the head's fields and the block list."""
+    spans = [(f.blocks[0] * BLOCK + 34, (f.blocks[0] + 1) * BLOCK)]
+    spans += [(b * BLOCK + 4, (b + 1) * BLOCK) for b in f.blocks[1:]]
+    skip, left, out = 2 * len(f.blocks), f.size, []  # one u16 per other block, then 0
+    for a, e in spans:
+        s = min(skip, e - a)
+        a, skip = a + s, skip - s
+        n = min(left, e - a)
+        if n > 0:
+            out.append((a, a + n))
+            left -= n
+    if left:
+        raise ValueError(f"{f.name}: data runs past its blocks")
+    return out
+
+
+def file_data(image: bytes, f: BupFile) -> bytes:
+    """The file's `size` data bytes."""
+    return b"".join(image[a:e] for a, e in _data_spans(f))
+
+
+def put_file_data(image: bytearray, f: BupFile, data: bytes) -> None:
+    """Overwrite the file's data in place (same size)."""
+    if len(data) != f.size:
+        raise ValueError(f"{f.name}: {len(data)} bytes for a {f.size}-byte file")
+    at = 0
+    for a, e in _data_spans(f):
+        image[a:e] = data[at:at + e - a]
+        at += e - a
+
+
 # --- running ---------------------------------------------------------------
 
 def run(build: Path, raw: Path, label: str, seconds: int, cart: str, cem: str | None,

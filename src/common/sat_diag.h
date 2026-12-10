@@ -43,7 +43,7 @@ typedef struct {
     uint32_t game_frame_at_stage; /* game frame counter when game -> launcher staging began */
     uint32_t game_frame_at_jump;  /* ... and when the stub was entered: must be equal */
     uint32_t game_frames_total;   /* game frames run in all stubs */
-    uint32_t progress_written;    /* highest_stage value the game saved before switching */
+    uint32_t progress_written;    /* the edition's highest stage the game saved before switching */
     uint32_t progress_save_rc;    /* sat_bup_save result for it */
     uint32_t sound_tries;         /* SNDON handshake attempts of the last boot (0: failed) */
     uint32_t cart_id;             /* dram_cart_id_get() of the last boot */
@@ -76,7 +76,7 @@ typedef struct {
     uint32_t bup_files_before;    /* directory entries at boot (all titles) */
     uint32_t bup_files_after;
     uint32_t bup_sessions;        /* sat_save_t.sessions after the last load */
-    uint32_t bup_highest_stage;   /* sat_save_t.highest_stage of the test slot after the last load */
+    uint32_t bup_highest_stage;   /* the edition's highest stage (all characters) after the last load */
     uint32_t verdict;             /* launcher's final check: SAT_DIAG_PASS / FAIL bits */
     uint32_t verdict_tick;
     /* M0.3 audio (stub games; sat_audio.h) */

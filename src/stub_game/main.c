@@ -348,8 +348,7 @@ main(void)
                 streaming = false;
             }
             /* §3.1 game -> launcher: commit the save first, then stage. */
-            static uint8_t s_no_table; /* an edition the v1 save has no tables for */
-            uint8_t *const stage = SAT_SAVE_HAS_EDITION(h->edition_id) ? &s_save.highest_stage[h->edition_id][0] : &s_no_table;
+            uint8_t *const stage = &s_save.highest_stage[h->edition_id][0];
             *stage = (uint8_t)(*stage % 8u + 1u);
             int32_t verify;
             d->progress_written = *stage;

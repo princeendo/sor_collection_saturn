@@ -15,6 +15,8 @@
 # (RUN_DIR/end.txt: the mark and the wall seconds). Without the mark it
 # waits the whole bound. CACHE=default drops -ss.dbg_cem full (Mednafen's
 # default cache mode): for functional runs only, never for timing figures.
+# SEED_BKR=FILE starts the run from that 32 KiB internal Backup RAM image
+# (sav/ named as exec_gate's, -filesys.fname_sav %f.%x).
 # Mednafen saves a state on exit; from it this writes
 #   RUN_DIR/summary.txt   the probe and the frame log's statistics
 #   RUN_DIR/frames.csv    the frame log (the last 2,048 frames)
@@ -47,10 +49,12 @@ cue=$(ls "$build_dir"/satiator/*.cue)
 (cd "$build_dir/satiator" && shasum -a 256 -c SHA256SUMS >/dev/null)
 cp "$quiet_home/mednafen.cfg" "$run/"
 ln -s "$quiet_home/firmware" "$run/firmware"
+mkdir -p "$run/sav"
+[ -z "${SEED_BKR:-}" ] || cp "$SEED_BKR" "$run/sav/$(basename "$cue" .cue).bkr"
 start=$(date +%s)
 # shellcheck disable=SC2086
 MEDNAFEN_HOME="$run" /opt/homebrew/bin/mednafen $cem -ss.cart "${SS_CART:-none}" -autosave 1 \
-    -force_module ss -sound 0 -nothrottle 1 -ss.region_autodetect 0 -ss.region_default na \
+    -filesys.fname_sav %f.%x -force_module ss -sound 0 -nothrottle 1 -ss.region_autodetect 0 -ss.region_default na \
     -video.glvsync 0 -video.blit_timesync 0 "$cue" > "$run/mednafen.log" 2>&1 &
 pid=$!
 # The end mark (sor2_sat_main.c, SOR2_END_MARK): "SOR2END", a reason

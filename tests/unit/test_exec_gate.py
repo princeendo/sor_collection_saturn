@@ -135,6 +135,18 @@ def test_bup_parser_reads_block_lists_across_blocks() -> None:
     assert files["SOR_COLL_01"].blocks[0] == 8
 
 
+def test_bup_file_data_round_trip() -> None:
+    big = bytes(range(256)) * 5  # 1,280 bytes, a v2 record's size
+    image = bytearray(_bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300),
+                                  ("SOR_COLL_01", "SOR JAM", big)]))
+    files = {f.name: f for f in exec_gate.bup_files(bytes(image))}
+    assert exec_gate.file_data(bytes(image), files["SOR_COLL_01"]) == big
+    new = bytes(reversed(big))
+    exec_gate.put_file_data(image, files["SOR_COLL_01"], new)
+    assert exec_gate.file_data(bytes(image), files["SOR_COLL_01"]) == new
+    assert exec_gate.file_data(bytes(image), files["FOREIGN_SAV"]) == b"x" * 300
+
+
 def test_bup_check_flags_a_changed_foreign_save() -> None:
     before = _bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300)])
     after = bytearray(before)

@@ -15,7 +15,7 @@ from tools.saturn import pad_script
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMON = REPO_ROOT / "src" / "common"
-SOURCES = ("sat_crc32.c", "sat_pad.c", "sat_pak_table.c", "sor_fiber.c", "sor_fiber_host.c")
+SOURCES = ("sat_crc32.c", "sat_pad.c", "sat_pak_table.c", "sat_save.c", "sor_fiber.c", "sor_fiber_host.c")
 
 
 def _compile_and_run(tmp_path: Path, arch: str | None, sanitize: bool) -> None:

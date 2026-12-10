@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "boot_handoff.h"
+#include "sat_bup.h"
 #include "sat_crc32.h"
 #include "sat_pad.h"
 #include "sat_pak.h"
@@ -212,11 +213,47 @@ test_pak_table(void)
     CHECK(sat_pak_manifest_check(m, 20u) != NULL);
 }
 
+/* SOR_COLL_01 v2 and the v1 move (M2.3-user). */
+static void
+test_save(void)
+{
+    static sat_save_t save, out;
+    static union { sat_save_v1_t v1; sat_save_t v2; } rec;
+    sat_save_defaults(&save);
+    save.sor2_rows[SAT_SAVE_SOR2_INDEX(ED_SOR2_EU)][5] = 0x42u;
+    save.highest_stage[ED_SOR2_EU][3] = 7u;
+    save.crc32 = sat_crc32(&save, offsetof(sat_save_t, crc32));
+    rec.v2 = save;
+    CHECK(sat_save_from_record(&out, &rec) == 0 && memcmp(&out, &save, sizeof(save)) == 0);
+    rec.v2.sor2_rows[0][0] ^= 1u; /* a bad CRC: defaults */
+    CHECK(sat_save_from_record(&out, &rec) == -2 && out.sor2_rows[2][5] == 0u && out.btn_map[1][1][7] == 6u);
+
+    memset(&rec, 0, sizeof(rec));
+    rec.v1.magic = SAT_SAVE_MAGIC;
+    rec.v1.version = 1u;
+    rec.v1.size = sizeof(sat_save_v1_t);
+    rec.v1.audio_mode = 1u;
+    rec.v1.pad_profile[1][0] = SAT_PAD_PROFILE_QOL;
+    rec.v1.btn_map[2][1][7] = SAT_MAP_BACK;
+    rec.v1.scores[ED_SOR3_EU][9].score = 1234u;
+    rec.v1.highest_stage[ED_SOR2_JP][1] = 5u;
+    rec.v1.sessions = 9u;
+    rec.v1.crc32 = sat_crc32(&rec.v1, offsetof(sat_save_v1_t, crc32));
+    CHECK(sat_save_from_record(&out, &rec) == 1);
+    CHECK(out.version == 2u && out.size == 1280u && out.audio_mode == 1u &&
+          out.pad_profile[1][0] == SAT_PAD_PROFILE_QOL && out.btn_map[2][1][7] == SAT_MAP_BACK &&
+          out.scores[ED_SOR3_EU][9].score == 1234u && out.highest_stage[ED_SOR2_JP][1] == 5u &&
+          out.highest_stage[ED_SOR2_EU][0] == 0u && out.sessions == 9u && out.sor2_rows[1][0] == 0u);
+    rec.v1.sessions = 10u; /* v1 with a bad CRC */
+    CHECK(sat_save_from_record(&out, &rec) == -2 && out.sessions == 0u);
+}
+
 int
 main(void)
 {
     test_crc32();
     test_handoff();
+    test_save();
     test_pak_table();
     test_pad_map();
     test_pad_script_and_hold();

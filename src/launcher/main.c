@@ -210,7 +210,12 @@ main(void)
 
     d->bup_load_rc = (uint32_t)sat_bup_load(&s_save);
     d->bup_sessions = s_save.sessions;
-    d->bup_highest_stage = SAT_SAVE_HAS_EDITION(h->edition_id) ? s_save.highest_stage[h->edition_id][0] : 0u;
+    d->bup_highest_stage = 0u; /* the edition's highest stage over its characters */
+    for (unsigned c = 0; c < 8u; c++) {
+        if (s_save.highest_stage[h->edition_id][c] > d->bup_highest_stage) {
+            d->bup_highest_stage = s_save.highest_stage[h->edition_id][c];
+        }
+    }
     {
         uint32_t blocks, size, files;
         if (sat_bup_record_info(&blocks, &size, &files)) {
@@ -234,6 +239,8 @@ main(void)
     const char *shelf_msg = NULL;
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof(pad));
+    /* Buttons already down at boot (L+R+Start from a game) are not presses. */
+    pad.raw[0] = pad.raw[1] = 0xFFFFu;
     bool script_was_on = false;
     sat_heap_stats_t heap;
     if (!returning) {

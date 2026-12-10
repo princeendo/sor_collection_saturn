@@ -828,6 +828,41 @@ static void v1_ends_note(uint32_t frame) {
     }
 }
 
+/* SOR_COLL_01 (M2.3-user): loaded at boot; SoR2's table goes in after the
+ * first frame's cold start writes the cartridge's, and changes to it or to
+ * the highest stage are written outside play (a Backup RAM write takes
+ * frames) and before a return to the shelf. */
+static sat_save_t s_save;
+static bool s_save_dirty;
+static uint8_t s_save_edition;
+
+static void save_flush(void) {
+    if (!s_save_dirty) return;
+    s_save_dirty = false; /* one try: a full or failing device runs unsaved */
+    sat_diag_t *const d = sat_diag();
+    int32_t verify;
+    d->progress_save_rc = (uint32_t)sat_bup_save(&s_save, &verify);
+    d->progress_written = 0u;
+    for (unsigned c = 0; c < 8u; c++) {
+        if (s_save.highest_stage[s_save_edition][c] > d->progress_written) {
+            d->progress_written = s_save.highest_stage[s_save_edition][c];
+        }
+    }
+}
+
+static void save_frame(uint32_t frame, uint8_t edition) {
+    s_save_edition = edition;
+    uint8_t *const rows = s_save.sor2_rows[SAT_SAVE_SOR2_INDEX(edition)];
+    if (frame == 1u) {
+        sor2_save_rows_in(rows);
+        (void)sor2_save_rows_out(rows); /* the table as it now stands */
+        return;
+    }
+    if (sor2_save_rows_out(rows)) s_save_dirty = true;
+    if (sor2_save_track_stage(s_save.highest_stage[edition])) s_save_dirty = true;
+    if (!sor2_save_in_play()) save_flush();
+}
+
 /* The frame's pads: the built-in route (SOR2_ROUTE), or SMPC and the
  * launcher's script (PAD_SCRIPT). */
 static void read_pads(sat_pad_state_t *pad, const uint8_t profile[2], const boot_handoff_t *h) {
@@ -851,6 +886,7 @@ int main(void) {
     boot_handoff_t *const h = sat_exec_handoff();
     sat_bup_report_t bup;
     (void)sat_bup_init(&bup); /* before video and text init (sat_bup.h) */
+    (void)sat_bup_load(&s_save); /* defaults when there is none */
     sat_video_init();
     sat_video_text_init();
     sat_video_backdrop(0x8000u);
@@ -938,6 +974,7 @@ int main(void) {
         if (frame > 1u) read_pads(&pad, profile, h); /* frame 1: no handler has run (the route's tick 1) */
         if (pad.soft_return) {
             sat_audio_bgm_stop(); /* the CD is shared: before the staging reads */
+            save_flush();
             sat_exec_return_to_launcher();
         }
         const uint16_t buttons[2] = { sor2_sat_pad_from_actions(pad.actions[0]),
@@ -1057,6 +1094,7 @@ int main(void) {
             g_sor2_probe.res_slot_hits = rs->slot_hits;
         }
 #endif
+        if (!lost) save_frame(frame, h->edition_id);
         if (sat_video_stats()->v1_dropped != dropped0) {
             r->flags |= SOR2_FL_V1_DROP;
             v1_commit_drop(frame);
