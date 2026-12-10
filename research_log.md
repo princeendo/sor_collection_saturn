@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-10 — M2.3-region: Stage 1 matches in Japanese mode (Host)
+
+The JP/EU edition branches, the Japanese story set-up and the kanji
+writer are lifted. The JP/EU cartridge, rebuilt in USA addresses, now
+also moves the art and sprite layouts it redrew (Blaze) past the image's
+end. The native run on these packs matches the JP/EU cartridge on a
+Japanese console from boot to the end of Stage 1 (15,491 ticks), with the
+D-107 lost-tick rule agreeing on all 10 lag ticks. Record:
+research/m2.3-region.md.
+
 ## 2026-12-10 — M2.3-region: SoR2's region lock; the JP/EU cartridge in USA addresses (Host)
 
 SoR2 locks a Japanese console out of the USA cartridge and an export NTSC
