@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-11 — M2.3-verify: row-major sprite re-layout not kept (Saturn emulator)
+
+- **Built:** one texture and command per sprite, with a cache. The
+  pictures match and a host texel test was added.
+- **Result:** worse on every variant, Streamed 4 → 33–62 drops. Copying
+  textures to VDP1 VRAM adds up to 1,440 build ticks in crowded frames.
+- **Kept:** reverted; the patch is kept in
+  research/experiments/m23v-relayout.
+
 ## 2026-12-10 — M2.3-verify renderer round 1 (Saturn emulator)
 
 - **Mednafen's VDP1 costs:** 16 cycles a command, 12 a line, 1 a pixel.

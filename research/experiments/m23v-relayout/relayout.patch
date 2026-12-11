@@ -1,0 +1,340 @@
+diff --git a/src/sor2/render/sor2_draw.c b/src/sor2/render/sor2_draw.c
+index 91027c8e..891f68a8 100644
+--- a/src/sor2/render/sor2_draw.c
++++ b/src/sor2/render/sor2_draw.c
+@@ -5,16 +5,22 @@
+ 
+ sor2_tables_t sor2_tables;
+ bool sor2_draw_original;
+-_Static_assert(offsetof(sor2_tables_t, hscroll) % 4u == 0u, "hs_pair loads line pairs as 32-bit words");
++sor2_draw_tex_t *sor2_draw_tex;
++
++void sor2_draw_tex_reset(sor2_draw_tex_t *t) {
++    t->used = 0u;
++    memset(t->slot, 0, sizeof t->slot);
++}
++
++/* Drop the textures holding cell tile: those starting up to 15 cells before. */
++void sor2_draw_tex_forget(sor2_draw_tex_t *t, uint32_t tile) {
++    for (uint32_t k = 0u; k < 16u; k++) {
++        const uint32_t first = (tile - k) & 0x07FFu;
++        uint32_t *const e = &t->slot[first & 0xFFu];
++        if ((*e >> 16) == (0x8000u | first) && k < (((*e >> 14) & 3u) + 1u) * (((*e >> 12) & 3u) + 1u)) *e = 0u;
++    }
++}
+ 
+-/*
+- * The VDP1 sprite commands (EXP-0099), as saturn_video.c's
+- * build_vdp1_sprites made them from the guest VRAM: the link order walked
+- * from entry 0 (a link of 0, out of range or already seen ends it), then
+- * emitted back to front so entry 0 draws last; one command per 8-pixel
+- * column (Mega Drive sprites are column-major, so a column's cells are
+- * contiguous), or per cell where the column wraps the 2048 tiles.
+- */
+ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca_base,
+                                    sor2_cmd_word_t (*cmds)[8], uint16_t first, uint16_t limit) {
+     enum { WIDTH = 320, HEIGHT = 224 };
+@@ -73,6 +79,8 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
+         }
+     }
+ 
++    if (sor2_draw_tex != NULL && sor2_draw_tex->fill && sor2_draw_tex->used > sor2_draw_tex->longs / 2u)
++        sor2_draw_tex_reset(sor2_draw_tex);
+     const uint32_t t4 = w->tail[0];
+     const uint32_t t5 = w->tail[1];
+     const uint32_t t6 = w->tail[2];
+@@ -139,6 +147,37 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
+ 
+             /* The cells the run's rows lie in: a clipped run draws only
+              * those (VDP1 spends time on clipped dots too). */
++            sor2_draw_tex_t *const t = sor2_draw_tex;
++            const uint32_t tex_need = h_cells * v_cells * 8u;
++            const uint32_t key = 0x80000000u | base_tile << 16 | (uint32_t)((w1 >> 8) & 0x0Fu) << 12;
++            uint32_t *const e = t != NULL ? &t->slot[base_tile & 0xFFu] : NULL;
++            if (!clipped && h_cells > 1u && t != NULL &&
++                ((*e & 0xFFFFF000u) == key || (t->fill && t->used + tex_need <= t->longs))) {
++                if (n >= limit) break;
++                if ((*e & 0xFFFFF000u) != key) {
++                    /* Row y of the texture: column c's 4 bytes from its cell
++                     * base + c * v + y / 8 (columns are contiguous cells). */
++                    const uint32_t *const src = (const uint32_t *)(const void *)t->vram;
++                    uint32_t *dst = t->buf + t->used;
++                    for (uint32_t y = 0u; y < rows; y++) {
++                        for (uint32_t c = 0u; c < h_cells; c++) {
++                            *dst++ = src[((base_tile + c * v_cells + y / 8u) & 0x07FFu) * 8u + (y & 7u)];
++                        }
++                    }
++                    *e = key | t->used / 8u;
++                    t->used += tex_need;
++                }
++                sor2_cmd_word_t *const c = cmds[n++];
++                c[0] = c0;
++                c[1] = c1;
++                c[2] = (((t->srca + (*e & 0x07FFu) * 4u) & 0xFFFFu) << 16) | (h_cells << 8) | rows;
++                c[3] = (uint32_t)(uint16_t)sx0 << 16 | (uint16_t)sy0;
++                c[4] = t4;
++                c[5] = t5;
++                c[6] = t6;
++                c[7] = t7;
++                break; /* an uncut sprite is one run */
++            }
+             const uint32_t cell_a = clipped ? run0 / 8u : 0u;
+             const uint32_t cell_b = clipped ? (run1 - 1u) / 8u : v_cells - 1u;
+             const uint32_t cells = cell_b - cell_a + 1u;
+diff --git a/src/sor2/render/sor2_draw.h b/src/sor2/render/sor2_draw.h
+index 65d4d211..96b6f0fe 100644
+--- a/src/sor2/render/sor2_draw.h
++++ b/src/sor2/render/sor2_draw.h
+@@ -25,6 +25,31 @@ extern sor2_tables_t sor2_tables;
+  * (sor2_draw_sprites); false, Smooth: every sprite whole. */
+ extern bool sor2_draw_original;
+ 
++/*
++ * Row-major sprite textures (M2.3-verify): with sor2_draw_tex set, each
++ * uncut sprite wider than one column is one VDP1 command, its cells copied
++ * from vram (the Genesis VRAM, 64 KiB) into buf as a w x h texture; VDP1
++ * flips the whole texture as the Genesis flips the sprite. Textures are
++ * kept by first cell and size until sor2_draw_tex_forget names one of
++ * their cells (call it for every cell changed since buf was last used) or
++ * the area is over half full when a list starts with fill set. A sprite
++ * that finds no texture and no room (or no fill) falls back to one command a column. sor2_draw_tex NULL: off.
++ */
++typedef struct {
++    uint32_t *buf;       /* VDP1 VRAM (or a host buffer), at most 64 KiB */
++    const uint8_t *vram; /* the Genesis VRAM, 4-byte aligned */
++    uint16_t srca;       /* buf's VDP1 address / 8 */
++    uint32_t longs;      /* buf's size */
++    uint32_t used;       /* longs handed out */
++    bool fill;           /* buf is free to write: new textures allowed; else cached ones only */
++    uint32_t slot[256];  /* by first cell & 255: 1 << 31 | cell << 16 | size << 12 | 32-byte offset */
++} sor2_draw_tex_t;
++
++extern sor2_draw_tex_t *sor2_draw_tex;
++
++void sor2_draw_tex_reset(sor2_draw_tex_t *t);
++void sor2_draw_tex_forget(sor2_draw_tex_t *t, uint32_t tile);
++
+ /* A 32-bit word of a VDP1 command (may alias the command structure). */
+ typedef uint32_t __attribute__((__may_alias__)) sor2_cmd_word_t;
+ 
+diff --git a/src/sor2/render/sor2_rnd.c b/src/sor2/render/sor2_rnd.c
+index 54eac38f..808a2b15 100644
+--- a/src/sor2/render/sor2_rnd.c
++++ b/src/sor2/render/sor2_rnd.c
+@@ -56,6 +56,9 @@ enum {
+ 
+ /* VDP1 VRAM: two 64 KiB character stores. */
+ #define V1_STORE(s) ((s) != 0u ? 0x20000UL : 0x10000UL)
++/* A store's sprite textures (sor2_draw_tex): lists built for store s use
++ * V1_TEX(s), so it is free to write whenever the store is. */
++#define V1_TEX(s) ((s) != 0u ? 0x50000UL : 0x40000UL)
+ #define VDP1_EDSR_CEF 0x0002u
+ 
+ /* Planes tracked for changes. */
+@@ -68,6 +71,7 @@ typedef uint16_t __attribute__((may_alias)) rnd_word_t;
+ 
+ static uint8_t s_vram[0x10000] __attribute__((aligned(4))); /* the Genesis VRAM */
+ static uint8_t s_reg[24];
++static sor2_draw_tex_t s_tex[2]; /* by store: V1_TEX(s) */
+ static uint16_t s_md_cram[64];
+ static uint16_t s_vsram[40];
+ 
+@@ -746,6 +750,8 @@ RND_COLD void sor2_rnd_reset(void) {
+     s_cram_dirty = ~(uint64_t)0u;
+     s_v1_store = s_list_store = 0u;
+     s_v1_both = true;
++    sor2_draw_tex_reset(&s_tex[0]);
++    sor2_draw_tex_reset(&s_tex[1]);
+     s_v1_put_vblank = sat_video_stats()->vblank_in - 1u;
+     s_ls_on = false;
+     s_ls_front = 0u;
+@@ -886,6 +892,12 @@ RND_COLD void sor2_rnd_init(void) {
+     memset((void *)B1_CHARS, 0, 0x10000u);
+     memset((void *)VDP1_VRAM(V1_STORE(0u)), 0, 0x10000u);
+     memset((void *)VDP1_VRAM(V1_STORE(1u)), 0, 0x10000u);
++    for (unsigned k = 0; k < 2u; k++) {
++        s_tex[k].buf = (uint32_t *)VDP1_VRAM(V1_TEX(k));
++        s_tex[k].vram = s_vram;
++        s_tex[k].srca = (uint16_t)(V1_TEX(k) >> 3);
++        s_tex[k].longs = 0x10000u / 4u;
++    }
+     sor2_rnd_reset();
+ }
+ 
+@@ -992,6 +1004,8 @@ static void build_tiles(void) {
+                 volatile uint32_t *dst2 = (volatile uint32_t *)VDP1_VRAM(base2 + off);
+                 for (uint32_t i = 0; i < 8u; i++) dst2[i] = src[i];
+             }
++            sor2_draw_tex_forget(&s_tex[store], (w << 5) | bit);
++            if (both) sor2_draw_tex_forget(&s_tex[store ^ 1u], (w << 5) | bit);
+             s_stats.tiles_v1++;
+             s_stats.cost += 8u;
+         }
+@@ -1366,6 +1380,9 @@ static void build_sprites(void) {
+     if (!s_sat_dirty && s_list_store == s_v1_store) return;
+     const uint32_t sat = s_rng[0].lo;
+     for (uint32_t i = 0; i < 320u; i++) sor2_tables.sat[i] = vram_word(sat + 2u * i);
++    /* A new store's area is free (build_tiles waited); the last list's is in the plot. */
++    s_tex[s_v1_store].fill = s_list_store != s_v1_store;
++    sor2_draw_tex = &s_tex[s_v1_store];
+     const uint16_t n = sor2_draw_sprites(&s_words, h40, (uint16_t)(V1_STORE(s_v1_store) >> 3),
+                                          (sor2_cmd_word_t (*)[8])(void *)&s_cmdts[0], 2u, MAX_CMDS + 2u);
+     vdp1_cmdt_end_set(&s_cmdts[n]);
+diff --git a/tests/unit/test_mdrt_c_suite.py b/tests/unit/test_mdrt_c_suite.py
+index e01d904e..fa387945 100644
+--- a/tests/unit/test_mdrt_c_suite.py
++++ b/tests/unit/test_mdrt_c_suite.py
+@@ -42,6 +42,7 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
+             ("src/sor2/render/sor2_draw.c", "saturn/port/sor2_render.c", "tools/host_ref/mdrt/md_vdp.c"),
+         ),
+         ("tests/c/test_sor2_draw_limits.c", ("src/sor2/render/sor2_draw.c",)),
++        ("tests/c/test_sor2_draw_tex.c", ("src/sor2/render/sor2_draw.c",)),
+         (
+             "tests/c/test_sor2_vdp_port.c",
+             ("src/sor2/render/sor2_vdp_port.c", "tools/host_ref/mdrt/md_vdp.c"),
+diff --git a/tests/c/test_sor2_draw_tex.c b/tests/c/test_sor2_draw_tex.c
+new file mode 100644
+index 00000000..6afcfc45
+--- /dev/null
++++ b/tests/c/test_sor2_draw_tex.c
+@@ -0,0 +1,140 @@
++/*
++ * sor2_draw_sprites' dots, texel by texel, against the Genesis sprite rules
++ * (column-major cells, H/V flip of the whole sprite, colour 0 clear, the
++ * first sprite in link order wins a dot), Smooth display. The VDP1 model
++ * reads 4-bit texels row-major from its VRAM, flipped by CMDCTRL's Dir
++ * bits. Run with the row-major textures off (a command a column) and on
++ * (a command a sprite, cells copied into a texture area), the texture area
++ * also too small for every sprite, so both kinds mix.
++ */
++#include <stdio.h>
++#include <string.h>
++
++#include "../../src/sor2/render/sor2_draw.h"
++
++enum { W = 320, H = 224, STORE = 0x10000u, TEX = 0x40000u };
++
++static uint32_t g_seed = 7u;
++static uint32_t next(void) {
++    g_seed = g_seed * 1103515245u + 12345u;
++    return g_seed >> 8;
++}
++
++static uint8_t g_md[0x10000] __attribute__((aligned(4))); /* Genesis VRAM */
++static uint8_t g_v1[0x80000] __attribute__((aligned(4))); /* VDP1 VRAM */
++static uint8_t g_want[H][W], g_got[H][W];
++
++static unsigned nib(const uint8_t *p, uint32_t i) { return i & 1u ? p[i >> 1] & 15u : p[i >> 1] >> 4; }
++
++static void reference(void) {
++    memset(g_want, 0, sizeof g_want);
++    for (int y = 0; y < H; y++) {
++        unsigned idx = 0u;
++        for (unsigned step = 0; step < 80u; step++) {
++            const uint16_t *e = &sor2_tables.sat[idx * 4u];
++            const int hc = (int)((e[1] >> 10) & 3u) + 1, vc = (int)((e[1] >> 8) & 3u) + 1;
++            const int sy = y - ((int)(e[0] & 0x3FFu) - 128);
++            if (sy >= 0 && sy < vc * 8) {
++                const int sx0 = (int)(e[3] & 0x1FFu) - 128;
++                const int ty = e[2] & 0x1000u ? vc * 8 - 1 - sy : sy;
++                for (int dx = 0; dx < hc * 8; dx++) {
++                    const int x = sx0 + dx;
++                    if (x < 0 || x >= W || g_want[y][x] != 0u) continue;
++                    const int tx = e[2] & 0x0800u ? hc * 8 - 1 - dx : dx;
++                    const uint32_t tile = ((e[2] & 0x7FFu) + (uint32_t)(tx / 8 * vc + ty / 8)) & 0x7FFu;
++                    g_want[y][x] = (uint8_t)nib(g_md, tile * 64u + (uint32_t)(ty % 8) * 8u + (uint32_t)(tx % 8));
++                }
++            }
++            const unsigned link = e[1] & 0x7Fu;
++            if (link == 0u || link >= 80u) break;
++            idx = link;
++        }
++    }
++}
++
++static void draw(sor2_cmd_word_t (*c)[8], uint16_t end) {
++    memset(g_got, 0, sizeof g_got);
++    for (uint16_t i = 0; i < end; i++) {
++        const uint32_t dir = (c[i][0] >> 16) >> 4 & 3u;
++        const uint32_t srca = (c[i][2] >> 16) * 8u, size = c[i][2] & 0xFFFFu;
++        const int wd = (int)((size >> 8) & 0x3Fu) * 8, hgt = (int)(size & 0xFFu);
++        const int x0 = (int16_t)(c[i][3] >> 16), y0 = (int16_t)(c[i][3] & 0xFFFFu);
++        for (int dy = 0; dy < hgt; dy++) {
++            for (int dx = 0; dx < wd; dx++) {
++                const int x = x0 + dx, y = y0 + dy;
++                if (x < 0 || x >= W || y < 0 || y >= H) continue;
++                const int tx = dir & 1u ? wd - 1 - dx : dx, ty = dir & 2u ? hgt - 1 - dy : dy;
++                const unsigned t = nib(g_v1 + srca, (uint32_t)(ty * wd + tx));
++                if (t != 0u) g_got[y][x] = (uint8_t)t;
++            }
++        }
++    }
++}
++
++int main(void) {
++    static sor2_sprite_words_t w;
++    static sor2_cmd_word_t cmds[4000][8];
++    for (unsigned k = 0; k < 32u; k++) {
++        w.head[k][0] = (uint32_t)(k & 3u) << 20; /* CMDCTRL Dir: bit 4 H, bit 5 V */
++        w.head[k][1] = 0u;
++    }
++    static sor2_draw_tex_t tex[2];
++    for (unsigned a = 0; a < 2u; a++) {
++        tex[a].buf = (uint32_t *)(void *)(g_v1 + TEX + a * 0x10000u);
++        tex[a].vram = g_md;
++        tex[a].srca = (uint16_t)((TEX + a * 0x10000u) / 8u);
++        tex[a].longs = a == 0u ? 0x4000u : 600u;
++        tex[a].fill = true;
++        sor2_draw_tex_reset(&tex[a]);
++    }
++    for (uint32_t i = 0; i < sizeof g_md; i++) g_md[i] = (uint8_t)next();
++    unsigned bad = 0u, wide = 0u, cols = 0u;
++    for (unsigned round = 0; round < 300u; round++) {
++        /* Some cells change; both areas forget them. */
++        const unsigned changes = round < 100u ? 2048u : next() % 40u;
++        for (unsigned k = 0; k < changes; k++) {
++            const uint32_t tile = round < 100u ? k : next() & 0x07FFu;
++            for (uint32_t b = 0; b < 32u; b++) g_md[tile * 32u + b] = (uint8_t)next();
++            sor2_draw_tex_forget(&tex[0], tile);
++            sor2_draw_tex_forget(&tex[1], tile);
++        }
++        memcpy(g_v1 + STORE, g_md, sizeof g_md);
++        for (unsigned i = 0; i < 80u; i++) {
++            if (round >= 100u && next() % 4u != 0u) continue; /* most sprites stay */
++            uint16_t *e = &sor2_tables.sat[i * 4u];
++            e[0] = (uint16_t)(128u + next() % 260u - 30u);
++            e[1] = (uint16_t)((next() & 0x0F00u) | (i + 1u < 40u ? i + 1u : 0u));
++            e[2] = (uint16_t)((next() & 0x1800u) | (next() & 0x07FFu)); /* flips, any cell (wraps too) */
++            e[3] = (uint16_t)(1u + next() % 470u);
++        }
++        const unsigned mode = round < 100u ? 0u : 1u + (round & 1u);
++        sor2_draw_tex = mode == 0u ? NULL : &tex[mode - 1u];
++        if (mode != 0u) tex[mode - 1u].fill = next() % 4u != 0u; /* sometimes cached textures only */
++        static uint8_t before[0x10000];
++        if (mode != 0u) memcpy(before, g_v1 + TEX + (mode - 1u) * 0x10000u, sizeof before);
++        const uint16_t end = sor2_draw_sprites(&w, true, (uint16_t)(STORE / 8u), cmds, 0u, 4000u);
++        if (mode != 0u && !tex[mode - 1u].fill && memcmp(before, g_v1 + TEX + (mode - 1u) * 0x10000u, sizeof before) != 0) {
++            printf("round %u: wrote a busy texture area\n", round);
++            bad++;
++        }
++        for (uint16_t i = 0; i < end; i++) {
++            if (((cmds[i][2] >> 8) & 0x3Fu) > 1u) wide++;
++            else cols++;
++        }
++        reference();
++        draw(cmds, end);
++        if (memcmp(g_want, g_got, sizeof g_want) != 0 && bad++ < 5u) {
++            for (int y = 0; y < H; y++)
++                for (int x = 0; x < W; x++)
++                    if (g_want[y][x] != g_got[y][x]) {
++                        printf("round %u (mode %u): dot %d,%d want %u got %u\n", round, mode, x, y, g_want[y][x],
++                               g_got[y][x]);
++                        y = H;
++                        break;
++                    }
++        }
++    }
++    sor2_draw_tex = NULL;
++    printf("test_sor2_draw_tex: %u of 300 rounds differ; %u wide commands, %u column commands\n", bad, wide, cols);
++    return bad == 0u && wide > 1000u && cols > 1000u ? 0 : 1;
++}
