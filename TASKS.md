@@ -10,8 +10,9 @@
   gates pass on both carts.
 - **Accepted by Colin:** the remaining VDP1 dropped lists, a
   Saturn-only one-frame sprite hold (D-137).
-- **Next:** `M2.3-hardware`, Colin's console sign-off, from
-  `build/hardware-m23-sor2/` ([record](research/m2.3-sor2-verification.md)).
+- **Next:** `M2.3-hardware` is Ready for sign-off: Colin's console run
+  from `build/hardware-m23-sor2/README.txt`
+  ([sign-off record](research/m2.3-hardware-signoff.md)).
 
 **Update 2026-12-10 (later):** `M2.3-user` is Done at the Host and Emulator tiers. SoR2 takes the launcher's options:
 - the pad profiles;
@@ -121,7 +122,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `M2.3-region` | Done (Host + Emulator, 2026-12-10; D-132, D-133; [record](research/m2.3-region.md)) | `M2.2c`, `INV-002` | [JP/EU native fidelity](docs/agent_execution_plan.md#m23-region-verify-and-implement-jp-and-europe-behavior); `Q-001` (A): separate `SOR2_JP` and `SOR2_EU`; standalone non-USA pack verified. |
 | `M2.3-user` | Done 2026-12-10, Host + Emulator ([record](research/m2.3-user.md), D-134–D-136; plan: [2026-12-10](docs/superpowers/plans/2026-12-10-m2.3-user.md)) | `M2.2c`, `INV-002` | [Controls, launch options and real saves](docs/agent_execution_plan.md#m23-user-bind-controls-and-persistent-player-progress); Colin chose `Q-001` (A) and `Q-002` (d) on 2026-12-10. |
 | `M2.3-verify` | **Done** (2026-12-11): native SoR2 default build, coverage 100%, host US/JP/EU/EU50, switch and save gates on both carts, candidate staged; VDP1 drops (Streamed 4, Synthesized 16, Original ~270) accepted by Colin as an open item ([record](research/m2.3-sor2-verification.md), D-137) | `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, `M2.3-user` | [Merged full-title acceptance](docs/agent_execution_plan.md#m23-verify-integrate-and-accept-the-full-sor2-candidate); default `SOR2.BIN` build, 100% `2,232`-entry + JP/EU coverage, live-SFX 60 fps gate. |
-| `M2.3-hardware` | Ready (2026-12-11): candidate in `build/hardware-m23-sor2/` | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
+| `M2.3-hardware` | **Ready for sign-off** (2026-12-11): five images and run sheet in `build/hardware-m23-sor2/` ([record](research/m2.3-hardware-signoff.md)) | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
 | `M1.3-gallery` | Blocked | `M1.2` | [Pan/zoom gallery and no-art fallback](docs/agent_execution_plan.md#m13-gallery-implement-the-gallery-experience). |
 | `M1.3-sound` | Blocked | `M1.2`, `M2.3-audio` | [SoR2 Sound Room](docs/agent_execution_plan.md#m13-sound-implement-the-sor2-sound-room); provenanced `bgm_tables.json` metadata; later-title providers join in `M3.3`/`M4.3`. |
 | `M3.3-emulator` | Blocked | `M3.2` | [SoR1 integration and acceptance](docs/agent_execution_plan.md#m33-emulator-integrate-and-verify-native-sor1); includes *SoR1* Sound Room provider; decompose adapters before parallel edits. |

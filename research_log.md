@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-11 — M2.3-hardware Ready for sign-off
+
+- **Images:** five staged in `build/hardware-m23-sor2/`. One is the
+  candidate; four start in a single mode each, because this build has
+  no mode menu yet: JP, Synthesized, Original, and a once-a-minute
+  audio swap.
+- **Run sheet:** `README.txt` holds the seven checks.
+- **Record:** research/m2.3-hardware-signoff.md, with the checksums and
+  an empty results table.
+
 ## 2026-12-11 — M2.3-verify Done (Host + Saturn emulator)
 
 - **VDP1 drops accepted:** Colin accepted the remaining dropped lists
