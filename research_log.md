@@ -1,5 +1,17 @@
 # Research Log
 
+## 2026-12-11 — M2.3-verify Done (Host + Saturn emulator)
+
+- **VDP1 drops accepted:** Colin accepted the remaining dropped lists
+  (Saturn-only one-frame sprite holds).
+- **Whole route on `extram4`:** the same as on `none`.
+- **Gates:** `switch`, `bup-foreign` and `bup-full` pass on both carts.
+- **Candidate:** staged at `build/hardware-m23-sor2/SOR2-M23/`, `.bin`
+  SHA-256 `5dea7cc5…ec76`.
+- **Next:** M2.3-hardware (Colin's sign-off).
+- **Glitch:** Docker Desktop had stopped mid-session, so the first gate
+  builds failed; restarted.
+
 ## 2026-12-11 — M2.3-verify: row-major sprite re-layout not kept (Saturn emulator)
 
 - **Built:** one texture and command per sprite, with a cache. The

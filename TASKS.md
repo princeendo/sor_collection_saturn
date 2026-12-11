@@ -4,13 +4,22 @@
 
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
 
+**Update 2026-12-11:** `M2.3-verify` is Done at the Host and Emulator tiers.
+- **Build and checks:** the native SoR2 is the default build; coverage
+  is 100%; the host routes match in every edition; the switch and save
+  gates pass on both carts.
+- **Accepted by Colin:** the remaining VDP1 dropped lists, a
+  Saturn-only one-frame sprite hold (D-137).
+- **Next:** `M2.3-hardware`, Colin's console sign-off, from
+  `build/hardware-m23-sor2/` ([record](research/m2.3-sor2-verification.md)).
+
 **Update 2026-12-10 (later):** `M2.3-user` is Done at the Host and Emulator tiers. SoR2 takes the launcher's options:
 - the pad profiles;
 - the audio mode;
 - a start stage, which stages 2–8 match on the host;
 - 50 Hz for Europe.
 
-It saves its own score rows and highest stages in `SOR_COLL_01` v2, and has a pause menu with Resume, a pad toggle and Return. Every return flushes the save with no game frame after staging ([record](research/m2.3-user.md), D-134–D-136). Open: the PAL lost tick, and the console sign-off. Next for SoR2: `M2.3-verify`.
+It saves its own score rows and highest stages in `SOR_COLL_01` v2, and has a pause menu with Resume, a pad toggle and Return. Every return flushes the save with no game frame after staging ([record](research/m2.3-user.md), D-134–D-136). Open: the PAL lost tick, and the console sign-off.
 
 **Update 2026-12-10:** `M2.3-region` is Done at the Host and Emulator tiers: `SOR2_JP` and `SOR2_EU` boot their own `/SOR2J` packs, built from either cartridge; every route matches natively in USA, Japan and Europe; JP/EU pictures match `md_render` on stock and `extram4` ([record](research/m2.3-region.md), D-133). Next for SoR2: `M2.3-user`, then `M2.3-verify`.
 
@@ -111,8 +120,8 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `M2.3-audio` | Done (Emulator, 2026-12-09; console sign-off Colin's: all 8 steps: gates on `none` and `extram4`: Streamed wrap and rejoin seamless under live effects, Synthesized 395–402 s soak with 0 queue drops or waits, V8 0 68000 symbols (Emulator); Sound Room provider table, host-tested (Host); 26/26 streams re-rendered byte-identical, check PASS (Host); mode switch both ways on both carts, bank CRC restored (Emulator); Synthesized mode, 0 queue stalls over 448.8 s (Emulator); Streamed pause/fade/voices (Emulator); native driver, 0 differences on 13 routes and a request soak (Host); live FM/PSG effects over the stream, no new late frame, `__end` 2,000 B under the limit (Emulator); [plan](docs/superpowers/plans/2026-12-09-m2.3-audio.md), [record](research/m2.3-audio.md)) | `M2.2c`, `INV-003` | [Effects, native sequencer, synthesis and audition interface](docs/agent_execution_plan.md#m23-audio-integrate-complete-effects-and-both-audio-modes); all `26` `.ADP` tracks without `PACK_ALLOW_FAIL`. Implement [the INV-003 contract](research/inv-003-streamed-effects.md#the-contract-for-m23-audio-streamed-mode): live FM/noise effects, `$0000` pause and `$0002` resume. |
 | `M2.3-region` | Done (Host + Emulator, 2026-12-10; D-132, D-133; [record](research/m2.3-region.md)) | `M2.2c`, `INV-002` | [JP/EU native fidelity](docs/agent_execution_plan.md#m23-region-verify-and-implement-jp-and-europe-behavior); `Q-001` (A): separate `SOR2_JP` and `SOR2_EU`; standalone non-USA pack verified. |
 | `M2.3-user` | Done 2026-12-10, Host + Emulator ([record](research/m2.3-user.md), D-134–D-136; plan: [2026-12-10](docs/superpowers/plans/2026-12-10-m2.3-user.md)) | `M2.2c`, `INV-002` | [Controls, launch options and real saves](docs/agent_execution_plan.md#m23-user-bind-controls-and-persistent-player-progress); Colin chose `Q-001` (A) and `Q-002` (d) on 2026-12-10. |
-| `M2.3-verify` | In progress 2026-12-10: steps 1-3 pass (native default build, coverage 100%, host US/JP/EU/EU50); step 4 fails on VDP1 margin in crowded frames ([record](research/m2.3-sor2-verification.md)) | `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, `M2.3-user` | [Merged full-title acceptance](docs/agent_execution_plan.md#m23-verify-integrate-and-accept-the-full-sor2-candidate); default `SOR2.BIN` build, 100% `2,232`-entry + JP/EU coverage, live-SFX 60 fps gate. |
-| `M2.3-hardware` | Blocked | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
+| `M2.3-verify` | **Done** (2026-12-11): native SoR2 default build, coverage 100%, host US/JP/EU/EU50, switch and save gates on both carts, candidate staged; VDP1 drops (Streamed 4, Synthesized 16, Original ~270) accepted by Colin as an open item ([record](research/m2.3-sor2-verification.md), D-137) | `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, `M2.3-user` | [Merged full-title acceptance](docs/agent_execution_plan.md#m23-verify-integrate-and-accept-the-full-sor2-candidate); default `SOR2.BIN` build, 100% `2,232`-entry + JP/EU coverage, live-SFX 60 fps gate. |
+| `M2.3-hardware` | Ready (2026-12-11): candidate in `build/hardware-m23-sor2/` | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
 | `M1.3-gallery` | Blocked | `M1.2` | [Pan/zoom gallery and no-art fallback](docs/agent_execution_plan.md#m13-gallery-implement-the-gallery-experience). |
 | `M1.3-sound` | Blocked | `M1.2`, `M2.3-audio` | [SoR2 Sound Room](docs/agent_execution_plan.md#m13-sound-implement-the-sor2-sound-room); provenanced `bgm_tables.json` metadata; later-title providers join in `M3.3`/`M4.3`. |
 | `M3.3-emulator` | Blocked | `M3.2` | [SoR1 integration and acceptance](docs/agent_execution_plan.md#m33-emulator-integrate-and-verify-native-sor1); includes *SoR1* Sound Room provider; decompose adapters before parallel edits. |

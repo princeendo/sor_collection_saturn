@@ -355,11 +355,21 @@ about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
 (These are the figures after this session's two fixes, against 18/12,
 ~46/39 and 338/304 before.)
 
-The SH-2 side of those frames fits, at about 89% busy in frame 11,019.
-Unknown:
-- what VDP1 waits on there: VRAM writes during the plot, command
-  fetch, or fill;
-- whether Mednafen's VDP1 timing matches a console's.
+**Accepted by Colin (2026-12-11)** as an open item.
+- A drop holds the sprites for one frame and skips one pose. It is
+  Saturn-only (the Genesis has no frame buffer).
+- Mednafen's cost model explains the time: 16 cycles a command, 12 a
+  line, 1 a pixel.
+- Tried:
+  - Kept: pre-clipping off.
+  - Ruled out: an 8-bit frame buffer.
+  - Built and reverted: a row-major texture re-layout, because its VDP1
+    VRAM writes cost more SH-2 time.
+
+Open:
+- whether a console drops more or fewer lists than Mednafen (to check in
+  M2.3-hardware; revisit then if it drops more);
+- Original mode's cost, from its clip rectangles.
 
 Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.md).
 

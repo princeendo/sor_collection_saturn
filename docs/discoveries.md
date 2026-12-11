@@ -1994,6 +1994,33 @@ byte (`sor2_native_run --region e`). The Saturn runs it at 50 ticks a
 second by holding one frame in six (Q-002 (d)). The PAL lost tick is
 still open. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 
+## D-137 — M2.3-verify: the native SoR2 is the default and passes its gates; VDP1 drops accepted (2026-12-11)
+
+**Verified (Host + Emulator).**
+- **Default build:** `TARGET=sor2` builds the native `SOR2.BIN`
+  (`SOR2_SLICE=0` gives the M0 stub).
+- **Coverage:** 2,300 entries, 100% accounted for.
+- **Host:** every route matches tick for tick in USA, Japan, Europe and
+  Europe 50 Hz.
+- **Saturn (Mednafen 1.32.1, both carts):** the switch and save gates
+  pass. The whole 2P route (all eight stages and the ending) streams
+  with 0 starves and 0 pack misses.
+
+**VDP1 time** (Mednafen `ss/vdp1*.cpp`: a command costs 16 cycles,
+each line 12, each pixel 1):
+- **Pre-clipping off** saves 4 cycles a line on the game's sprite
+  commands, which the builder already culls.
+- **The sound step after the commit** starts the plot earlier.
+- **Rejected:** an 8-bit frame buffer (VDP2 shows every other pixel at
+  320 dots) and row-major sprite textures (writing them into VDP1 VRAM
+  costs more SH-2 time than the plot saves).
+
+Left on the whole route, stock cart: Streamed 4, Synthesized 16,
+Original about 270 dropped lists. Colin accepted these on 2026-12-11
+(a Saturn-only one-frame sprite hold).
+
+Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.md).
+
 ## D-136 — M2.3-user: SoR2 takes the launcher's options, saves its own table, and returns from a pause menu (2026-12-10)
 
 **Verified (Host + Emulator).** The native SoR2 now takes from the
