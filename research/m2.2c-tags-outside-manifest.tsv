@@ -13,3 +13,4 @@ $01FDCE	@inside (sor2_kind32_held.c): the free-again tail that $01FCBC, $01FCFC,
 $02456A	@inside (sor2_intro_text.c): the page colour flash inside the story text code, reached by a branch, not a routine start
 $0416B0	the FM instrument load (@inside, sor2_snd_fm.c): an instruction start inside $040E46 reached by the BNE at $0410FA; no call, pointer or vector roots it
 $041BBA	an FM command's second entry (@inside, sor2_snd_cmd.c): an instruction start inside $041BB4 reached by the BNE at $041BC4
+$023948	the Japanese text set-up (@routine, sor2_intro_text.c, M2.3-region): reached only behind BTST #7,$A10001 on a Japanese console, which the USA manifest's routes never take

@@ -344,3 +344,19 @@ Voices: resolved 2026-12-09. They now go out at level 5, the YM2612's
 DAC-equals-one-channel balance, and the clip plateau is gone in both modes
 (research/m2.3-audio.md, "After close: voice level"). The streams were then raised 4.7 dB; Synthesized is now
 about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
+
+## SoR2 VDP1 plot margin in crowded frames (M2.3-verify, 2026-12-10)
+
+**Open (Emulator).** On the whole 2P route, VDP1 overruns and drops lists:
+- Streamed: 18 overruns, 12 dropped lists;
+- Synthesized: about 46 and 39;
+- Display Original: 338 and 304.
+
+The SH-2 side of those frames fits, at about 89% busy in frame 11,019.
+Unknown:
+- what VDP1 waits on there: VRAM writes during the plot, command
+  fetch, or fill;
+- whether Mednafen's VDP1 timing matches a console's.
+
+Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.md).
+

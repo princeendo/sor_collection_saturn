@@ -21,8 +21,9 @@ SH_PROGRAM := SOR2
 # The lifted game logic (src/sor2/game, M2.2b), the VDP port decoder and
 # renderer (src/sor2/render) and the Saturn platform layer (src/sor2/saturn).
 SOR2_SRCS := $(sort $(wildcard sor2_*.c))
-ifeq ($(SOR2_SLICE),1)
-# The M2.2b slice: the lifted game on the platform layer (sor2_sat_main.c).
+ifneq ($(SOR2_SLICE),0)
+# The native game, the default (SOR2_SLICE=0: the M0 stub below): the
+# lifted game on the platform layer (sor2_sat_main.c).
 # FRAME_SECTOR_LIMIT 1: a stream moves at most 1 sector a frame (2 for a
 # start's header and loop head, sat_audio.c);
 # FRAME_FIFO_BYTES 2048: and writes at most 2 KiB into the FIFO.
@@ -58,6 +59,10 @@ endif
 IP_TITLE ?= SOR COLLECTION M0
 
 SH_CFLAGS += -O2 -I. $(EXTRA_CFLAGS)
+# before footprint.x: DEFINED sees only symbols defined ahead of the script
+ifneq ($(findstring -DSOR2_ROUTE,$(EXTRA_CFLAGS)),)
+SH_LDFLAGS += -Wl,--defsym=__route_allow=0x8000
+endif
 SH_LDFLAGS += -Wl,-T,footprint.x
 
 # LINK_LAYOUT=sor (default): sor.x, yaul.x with .uncached before .bss (see

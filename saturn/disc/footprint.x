@@ -7,5 +7,8 @@
  * which ends with .uncached (Yaul places code there), capped at 400 KiB so it
  * fits the 508 KiB staging area.
  */
-ASSERT (__end <= 0x060F8000, "footprint: __end > 0x060F8000 leaves the heap under 32 KiB (master plan 3.2)")
+/* __route_allow: a route test image's built-in pads (SOR2_ROUTE, never
+ * shipped) may take that much of the pool; the probe's heap_high_water
+ * shows the game still allocates nothing there. */
+ASSERT (__end <= 0x060F8000 + (DEFINED (__route_allow) ? __route_allow : 0), "footprint: __end > 0x060F8000 leaves the heap under 32 KiB (master plan 3.2)")
 ASSERT (LOADADDR (.uncached) + SIZEOF (.uncached) - 0x06004000 <= 409600, "footprint: executable image over 400 KiB (master plan 3.2)")

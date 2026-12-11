@@ -1,5 +1,24 @@
 # Research Log
 
+## 2026-12-10 — M2.3-verify steps 1-4 (host + Saturn emulator)
+
+- **Default build:** the native SoR2 is now the default `TARGET=sor2`.
+  The strict build passes: 26 streams, every pack, `SOR2.BIN` 332,000 B,
+  no 68000 symbols.
+- **Coverage:** 100% after two ledger fixes.
+- **Host:** every whole-game route matches in USA, Japan, Europe and
+  Europe at 50 Hz.
+- **Saturn, whole 2P route** (Streamed and Synthesized, `none` and
+  `extram4`, plus Display: Original): 0 starves, 0 residency misses,
+  heap 0 B. VDP1 overruns and dropped lists: 18/12 Streamed, 44-48/38-40
+  Synthesized, 338/304 Original, against 4/0 at 3043f2f.
+- **Bisect:** the drop at 11,020 starts at M2.3-user step 2, but the
+  frame's work and picture are unchanged. The plot only had 2 lines to
+  spare, and step 2's layout and post-commit work tip it over.
+- **Next:** a decision on the VDP1 margin.
+
+Record: research/m2.3-sor2-verification.md.
+
 ## 2026-12-10 — M2.3-user Done (host + Saturn emulator)
 
 Item by item against the execution plan's acceptance. With the native

@@ -53,12 +53,13 @@
 #                        records the 68EC000's time (M0.3 decode cost)
 #   AUDIO_FAULT_HEAD=1   loop-head loads overrun into the FIFO (negative test
 #                        of the guard on the FIFO's first 64 bytes, 0x68000-0x6803F)
-#   SOR2_SLICE=1         SOR2.BIN is the M2.2b slice (src/sor2/saturn/
-#                        sor2_sat_main.c: the lifted game, no 68000 code)
-#                        instead of the M0 stub; it needs the packs on the
-#                        disc (SOR2_PACKS=1, or AUDIO_DIR holding SOR2/*.PAK).
-#                        With SOR2_PACKS=1 the stream check covers only the
-#                        slice's music (SLICE_TRACKS: title, select, Stage 1)
+#   SOR2_SLICE=0         SOR2.BIN is the M0 stub (the M0/M2.1b gates). The
+#                        default (1, M2.3-verify) is the native game
+#                        (src/sor2/saturn/sor2_sat_main.c, no 68000 code),
+#                        which needs its packs on the disc (SOR2_PACKS=1, or
+#                        AUDIO_DIR holding SOR2/*.PAK)
+#   SLICE_TRACKS="S2_00 ..."  the stream check covers only these .ADP (an
+#                        AUDIO_DIR without all 26; default: all of them)
 #   SOR2_ROUTE=FILE      (slice) the slice's pads come from FILE, a route in
 #                        run_mdrt's script format (tools/saturn/pad_script.py),
 #                        compiled into SOR2.BIN: both ports, tick k + 1 at
@@ -91,6 +92,12 @@
 # Prints the build directory; it holds the images, SHA256SUMS, each
 # executable's .map/.sym, and footprint.txt (__end and size per executable).
 set -eu
+SOR2_SLICE=${SOR2_SLICE-1}
+[ "$SOR2_SLICE" = 1 ] || SOR2_SLICE= # empty: the stub (the checks below test -n)
+if [ -n "$SOR2_SLICE" ] && [ -z "${SOR2_PACKS-}" ] && ! ls "${AUDIO_DIR:-/nonexistent}"/SOR2/*.PAK > /dev/null 2>&1; then
+    echo "the native SOR2.BIN needs its packs: SOR2_PACKS=1 or AUDIO_DIR with SOR2/*.PAK (SOR2_SLICE=0: the stub)" >&2
+    exit 1
+fi
 
 source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH='' cd -- "$source_dir/../.." && pwd)
@@ -158,9 +165,9 @@ us, jp = pack_sor2.find_roms(Path(sys.argv[1])); print(us or ""); print(jp or ""
     rm -rf "$jp_work"
     # The M2.1b gate's other half: an .ADP per SoR2 music request on the disc,
     # each passing the §4.1 layout checks (render_bgm_streams.py check).
-    # The slice checks only its own streams.
+    # SLICE_TRACKS narrows it for a test AUDIO_DIR.
     slice_tracks=
-    [ -z "${SOR2_SLICE-}" ] || slice_tracks="--track ${SLICE_TRACKS:-S2_00 S2_03 S2_0A S2_0B S2_12 S2_18}"
+    [ -z "${SLICE_TRACKS-}" ] || slice_tracks="--track $SLICE_TRACKS"
     # shellcheck disable=SC2086
     if ! "$repo_dir/invenv.sh" python -m tools.pack.render_bgm_streams check "$output_dir/audio" $slice_tracks >&2; then
         [ -n "${PACK_ALLOW_FAIL-}" ] || { echo "render_bgm_streams: stream set incomplete (AUDIO_DIR)" >&2; exit 1; }
@@ -268,7 +275,7 @@ docker run --rm --platform=linux/amd64 --network=none \
                     program=$(echo "$target" | tr a-z A-Z) ;;
             esac
             make --no-print-directory NOCOLOR=1 TARGET=$target SH_BUILD_DIR=/work/obj/$target \
-                LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" SOR2_SLICE="$SOR2_SLICE" \
+                LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" SOR2_SLICE="${SOR2_SLICE:-0}" \
                 /work/obj/$target/$program.bin
             size=$(wc -c < /work/obj/$target/$program.bin)
             if [ "$size" -gt 409600 ]; then
