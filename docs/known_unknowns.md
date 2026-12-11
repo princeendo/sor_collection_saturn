@@ -348,8 +348,8 @@ about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
 ## SoR2 VDP1 plot margin in crowded frames (M2.3-verify, 2026-12-10)
 
 **Open (Emulator).** On the whole 2P route, VDP1 overruns and drops lists:
-- Streamed: 8 overruns, 7 dropped lists;
-- Synthesized: 26 and 26;
+- Streamed: 5 overruns, 4 dropped lists;
+- Synthesized: 16 and 16;
 - Display Original: 287 and 270.
 
 (These are the figures after this session's two fixes, against 18/12,

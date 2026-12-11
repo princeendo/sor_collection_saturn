@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-10 — M2.3-verify renderer round 1 (Saturn emulator)
+
+- **Mednafen's VDP1 costs:** 16 cycles a command, 12 a line, 1 a pixel.
+- **Pre-clipping off** saves 4 of the 12 cycles a line: Streamed drops
+  7→4, Synthesized 26→16.
+- **Tried and reverted:** driver frames after the commit (Synthesized
+  worse: its SH-2 work overruns the frame).
+
 ## 2026-12-10 — M2.3-verify: VDP1 margin investigation (Saturn emulator)
 
 - **Mechanism:** the plot starts at the commit and must end by the next

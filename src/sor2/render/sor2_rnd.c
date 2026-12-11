@@ -697,9 +697,13 @@ static RND_COLD void setup_vdp1(void) {
     vdp1_cmdt_end_set(&s_cmdts[2]);
     s_cmd_count = 3u;
 
+    /* Pre-clipping off: it costs 4 VDP1 cycles a line (Mednafen
+     * SetupDrawLine) and only pays for lines wholly off screen, which the
+     * builder already drops by sprite and column (M2.3-verify). */
     const vdp1_cmdt_draw_mode_t mode = {
         .bits.color_mode = CMDT_PMOD_CM_COLOR_BANK_16_COLORS,
         .bits.end_code_disable = true,
+        .bits.pre_clipping_disable = true,
     };
     vdp1_cmdt_t base = { 0 };
     vdp1_cmdt_normal_sprite_set(&base);
