@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M2.3-hardware checklist: native SoR2 console sign-off</title>
+<style>
+  @page { size: Letter; margin: 0.5in 0.55in; }
+  * { box-sizing: border-box; }
+  body { font: 9.6pt/1.32 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #111; margin: 0; }
+  h1 { font-size: 15pt; margin: 0 0 2pt; }
+  h2 { font-size: 11pt; margin: 10pt 0 4pt; border-bottom: 1.2pt solid #111; padding-bottom: 1pt; }
+  .sub { color: #444; margin: 0 0 6pt; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 0.7pt solid #555; padding: 3pt 4pt; vertical-align: top; text-align: left; }
+  th { background: #e8e8e8; font-size: 8.6pt; }
+  code, .mono { font-family: Menlo, "Courier New", monospace; font-size: 8.2pt; }
+  .fields td { height: 20pt; }
+  .fields td.l { width: 22%; font-weight: 600; background: #f4f4f4; }
+  .num { width: 4%; text-align: center; font-weight: 700; }
+  .img { width: 15%; }
+  .pf { width: 13%; white-space: nowrap; }
+  .notes { width: 27%; }
+  .box { display: inline-block; width: 9pt; height: 9pt; border: 0.9pt solid #111; vertical-align: -1pt; margin-right: 2pt; }
+  tr.check td { height: 44pt; }
+  tr.check.tall td { height: 60pt; }
+  ul { margin: 2pt 0 0 12pt; padding: 0; }
+  li { margin: 0 0 1pt; }
+  .how { color: #333; font-size: 8.6pt; }
+  .keep { break-inside: avoid; }
+  .sig td { height: 26pt; }
+  .small { font-size: 8.2pt; color: #333; }
+</style>
+</head>
+<body>
+
+<h1>M2.3-hardware checklist: native Streets of Rage 2 console sign-off</h1>
+<p class="sub">Staged 2026-12-11 from source <code>4adc5a13</code>. Images in <code>build/hardware-m23-sor2/</code> and the homelab inbox. Run sheet: <code>README.txt</code>. Results go in <code>research/m2.3-hardware-signoff.md</code>; photos of anything odd in <code>build/hardware-m23-sor2/photos/</code>. Satiator read times say nothing about a pressed CD's.</p>
+
+<h2>Images (copy each folder's .bin and .cue to the Satiator card)</h2>
+<table>
+  <tr><th>Folder</th><th>Starts as</th><th><code>sor-collection.bin</code> SHA-256 (first 8 … last 8)</th></tr>
+  <tr><td class="mono">SOR2-M23</td><td>The candidate: USA, Streamed music, Smooth sprites</td><td class="mono">5dea7cc5 … ede7ec76</td></tr>
+  <tr><td class="mono">SOR2-M23-JP</td><td>Japanese edition</td><td class="mono">4480bcc7 … ea576cfa</td></tr>
+  <tr><td class="mono">SOR2-M23-SYN</td><td>Synthesized music (the Saturn's own FM/PSG)</td><td class="mono">622177b3 … ef433857</td></tr>
+  <tr><td class="mono">SOR2-M23-ORIG</td><td>Original sprites (Genesis 20-a-line limit)</td><td class="mono">698de5d3 … 1a8521b2</td></tr>
+  <tr><td class="mono">SOR2-M23-SWITCH</td><td>Music mode swaps every minute, 8 times, from 1 min after SoR2 starts</td><td class="mono">032a74c5 … 94b2b681</td></tr>
+</table>
+<p class="small">No image has a test flag (no end mark, scripted pad, held life, route or save seeding). Full hashes in each folder's <code>SHA256SUMS</code>.</p>
+
+<h2>Setup</h2>
+<table class="fields">
+  <tr><td class="l">Date</td><td></td><td class="l">Console model / region</td><td></td></tr>
+  <tr><td class="l">Video (NTSC) / display</td><td></td><td class="l">Satiator firmware</td><td></td></tr>
+  <tr><td class="l">Pads (port 1 / port 2)</td><td></td><td class="l">4 MiB cart (model)</td><td></td></tr>
+  <tr><td class="l">Saves in memory manager before</td><td colspan="3"></td></tr>
+</table>
+
+<h2>A. No cartridge, <code>SOR2-M23</code></h2>
+<table>
+  <tr><th class="num">#</th><th>Check, and how</th><th class="img">Image, cart</th><th class="pf">Result</th><th class="notes">Notes</th></tr>
+  <tr class="check keep"><td class="num">1</td><td><b>Cold boot into SoR2 (USA).</b><div class="how">Launcher shelf appears; move right to SoR2, press A; title appears; start a 1-player game.</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check tall keep"><td class="num">2</td><td><b>Two 6-button pads, P2 join, pause menu, back attack.</b><div class="how">Play Stage 1 on pad 1; partway in press Start on pad 2: P2 joins while the music plays. All six buttons on both pads. Start: menu shows Resume, 1P PAD, 2P PAD, Return. Set 1P PAD to QoL, Resume, press X: back attack (B+C).</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check keep"><td class="num">3</td><td><b>Streamed music loop and sounds.</b><div class="how">Let the stage music run past its loop point (1–2 min): no gap or click there. Voices and hit sounds play over the music.</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check tall keep"><td class="num">4</td><td><b>Smooth sprites.</b><div class="how">Crowded fights: every sprite whole. Bottom of the screen (last 32 lines) shows no garbage. A rare one-frame sprite hold in a big brawl is the accepted VDP1 drop (D-137): tally any you see and roughly where.</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail<br><span class="small">Holds seen: ____</span></td><td></td></tr>
+  <tr class="check tall keep"><td class="num">5</td><td><b>Stage 8.</b><div class="how">At the title, hold A+B on pad 2 and choose Options with pad 1: a stage line appears. Set it to 8, start a game, play through Stage 8's first area changes. Note any long stall or missing graphics.</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check tall keep"><td class="num">6</td><td><b>Save, return, power cycle.</b><div class="how">Play until you have a score; hold L+R+Start: back to the shelf. Also pause &gt; Return to Collection Shelf. Power off and on, launch SoR2: score table and highest stage kept. Memory manager: every other save still there, unchanged.</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+</table>
+
+<h2>B. No cartridge, the other images (a few minutes each)</h2>
+<table>
+  <tr><th class="num">#</th><th>Check, and how</th><th class="img">Image, cart</th><th class="pf">Result</th><th class="notes">Notes</th></tr>
+  <tr class="check keep"><td class="num">1</td><td><b>Japanese edition boots.</b><div class="how">Japanese title and text; play a little of Stage 1.</div></td><td>SOR2-M23-JP, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check keep"><td class="num">3</td><td><b>Synthesized music.</b><div class="how">Play Stage 1: no wrong notes, silence or hang; hit sounds and voices still play.</div></td><td>SOR2-M23-SYN, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check tall keep"><td class="num">3</td><td><b>Music mode swaps.</b><div class="how">Start a game at once and play about 9 minutes. Each minute the music changes between streamed and synthesized: no hang, long silence, clicks or lost sound effects at a change. Swaps seen: __ of 8.</div></td><td>SOR2-M23-SWITCH, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check keep"><td class="num">4</td><td><b>Original sprites.</b><div class="how">Crowded fights: sprites lose slices or flicker as on the Genesis; no garbage; clean bottom of the screen.</div></td><td>SOR2-M23-ORIG, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+</table>
+
+<h2>C. With the 4 MiB RAM cartridge, <code>SOR2-M23</code></h2>
+<table>
+  <tr><th class="num">#</th><th>Check, and how</th><th class="img">Image, cart</th><th class="pf">Result</th><th class="notes">Notes</th></tr>
+  <tr class="check keep"><td class="num">7</td><td><b>Boot and a stage change.</b><div class="how">Repeat A1, then play into the next stage.</div></td><td>SOR2-M23, 4 MiB</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check keep"><td class="num">7</td><td><b>Stage 8.</b><div class="how">Repeat A5.</div></td><td>SOR2-M23, 4 MiB</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+  <tr class="check keep"><td class="num">7</td><td><b>Save and return.</b><div class="how">Repeat A6 (power cycle included).</div></td><td>SOR2-M23, 4 MiB</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
+</table>
+
+<div class="keep">
+<h2>Anything else seen</h2>
+<table><tr><td style="height:70pt"></td></tr></table>
+<table class="sig" style="margin-top:6pt">
+  <tr><td style="width:50%"><b>Overall:</b> <span class="box"></span>All pass &nbsp; <span class="box"></span>Failures (see notes)</td><td><b>Signed / date:</b></td></tr>
+</table>
+</div>
+
+
+</body>
+</html>
