@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-11 — M2.3-hardware kit on the homelab, printable checklist
+
+- **Homelab:** the five images, the run sheet and a two-page checklist
+  PDF went to the FileBrowser inbox as
+  `Archives/StreetsOfRageCollection-Saturn-2026-12-11-m23-hardware-test`.
+  The server verified 12 of 12 checksums.
+- **Record:** the path and the undo are in
+  research/m2.3-hardware-signoff.md.
+
 ## 2026-12-11 — M2.3-hardware Ready for sign-off
 
 - **Images:** five staged in `build/hardware-m23-sor2/`. One is the
