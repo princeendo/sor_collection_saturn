@@ -137,6 +137,11 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
                 u[7] = 0u;
             }
 
+            /* The cells the run's rows lie in: a clipped run draws only
+             * those (VDP1 spends time on clipped dots too). */
+            const uint32_t cell_a = clipped ? run0 / 8u : 0u;
+            const uint32_t cell_b = clipped ? (run1 - 1u) / 8u : v_cells - 1u;
+            const uint32_t cells = cell_b - cell_a + 1u;
             for (uint32_t col = 0u; col < h_cells; col++) {
                 const uint32_t src_col = hflip ? h_cells - 1u - col : col;
                 const int32_t cx = sx0 + (int32_t)(col * 8u);
@@ -149,18 +154,20 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
                     if (n >= limit) {
                         break;
                     }
+                    /* V flip turns the block of source cells as a whole. */
+                    const uint32_t src_a = vflip ? v_cells - 1u - cell_b : cell_a;
                     sor2_cmd_word_t *const c = cmds[n++];
                     c[0] = c0;
                     c[1] = c1;
-                    c[2] = (((srca_base + col_tile * 4u) & 0xFFFFu) << 16) | 0x100u | (v_cells * 8u);
-                    c[3] = xa | (uint16_t)sy0;
+                    c[2] = (((srca_base + (col_tile + src_a) * 4u) & 0xFFFFu) << 16) | 0x100u | (cells * 8u);
+                    c[3] = xa | (uint16_t)(sy0 + (int32_t)(cell_a * 8u));
                     c[4] = t4;
                     c[5] = t5;
                     c[6] = t6;
                     c[7] = t7;
                     continue;
                 }
-                for (uint32_t row = 0u; row < v_cells; row++) {
+                for (uint32_t row = cell_a; row <= cell_b; row++) {
                     if (n >= limit) {
                         break;
                     }

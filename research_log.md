@@ -1,5 +1,18 @@
 # Research Log
 
+## 2026-12-10 — M2.3-verify: VDP1 margin investigation (Saturn emulator)
+
+- **Mechanism:** the plot starts at the commit and must end by the next
+  VBlank-in, or the next list is dropped.
+- **Probe fix:** in-VBlank VCNT read as about 284 lines over; real
+  overruns are 32-42 lines.
+- **Fixes:** the sound step runs after the commit (Streamed drops
+  12→7, Synthesized 38→26). Original's clipped runs draw only their
+  cells (304→270; pictures unchanged: C rasterizer test plus a Saturn
+  picture at 24,938).
+- **Left:** VDP1 fill and command time in crowded 2P scenes, which
+  needs renderer work.
+
 ## 2026-12-10 — M2.3-verify steps 1-4 (host + Saturn emulator)
 
 - **Default build:** the native SoR2 is now the default `TARGET=sor2`.

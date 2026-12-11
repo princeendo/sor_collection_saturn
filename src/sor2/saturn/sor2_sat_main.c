@@ -809,7 +809,10 @@ static void v1_ends_note(uint32_t frame) {
         s_v1_pending[i].frame = 0u;
         if (v->v1_ends - first >= SAT_VIDEO_V1_ENDS) continue; /* its mark is overwritten */
         const sat_video_mark_t m = v->v1_end[first % SAT_VIDEO_V1_ENDS];
-        const uint32_t line = m.vcnt & 0x3FFu;
+        /* NTSC 224-line VCNT jumps inside the VBlank (to $1E5-$1FF, the
+         * field's last lines): count those as lines up to 262. */
+        const uint32_t raw = m.vcnt & 0x3FFu;
+        const uint32_t line = raw >= 0x100u ? FRAME_LINES - (0x200u - raw) : raw;
         /* A line from VBLANK_LINE on, before the VBlank-in callback's own
          * line, came before that callback counted it. */
         const uint32_t vb = m.vblank + (line >= VBLANK_LINE && line < v->vin_vcnt ? 1u : 0u);
@@ -1047,12 +1050,7 @@ int main(void) {
         const uint16_t t2h = frt();
         const uint32_t dec2 = io->vdp_ticks;
         const uint32_t music0 = snd->music;
-        const uint32_t handled0 = snd->music + snd->music_missing;
-        sor2_sat_sound_frame();
-        if (snd->music + snd->music_missing != handled0 && s_music_listed < SOR2_MUSIC_LIST) {
-            g_sor2_probe.music_at[s_music_listed++] = frame;
-        }
-        const uint16_t t2 = frt();
+        const uint16_t t2 = t2h; /* the sound step runs after the commit (below) */
         sor2_rnd_build();
         const uint16_t t3 = frt();
         const bool v1_done_t3 = vdp1_done();
@@ -1064,9 +1062,8 @@ int main(void) {
         r->dec_logic = (uint16_t)(dec1 - dec0);
         r->vblank = (uint16_t)((uint16_t)(t2h - t1) - dec_vbl);
         r->dec_vbl = dec_vbl;
-        r->sound = (uint16_t)(t2 - t2h);
         r->build = (uint16_t)(t3 - t2);
-        r->flags = (uint16_t)((uint16_t)sor2_r8(SOR2_LOG_BYTE) << 8 | (snd->music != music0 ? SOR2_FL_MUSIC : 0u) |
+        r->flags = (uint16_t)((uint16_t)sor2_r8(SOR2_LOG_BYTE) << 8 |
                               (v1_done_t0 ? SOR2_FL_V1_DONE_T0 : 0u) | (v1_done_t3 ? SOR2_FL_V1_DONE_T3 : 0u) |
                               (s_extra_wait ? SOR2_FL_WAITS : 0u) | (lost ? SOR2_FL_LOST : 0u));
         r->smpc = (uint16_t)((smpc.vcnt & 0x3FFu) | (uint16_t)((smpc_new < 7u ? smpc_new : 7u) << 12));
@@ -1100,6 +1097,19 @@ int main(void) {
         const uint32_t dropped0 = sat_video_stats()->v1_dropped;
         sor2_rnd_text(s_menu, sor2_pause_lines(&s_pause, profile, s_menu), s_pause.row);
         sor2_rnd_commit();
+        {
+            /* The sound step after the commit: the VDP1 plot starts at the
+             * commit and must end by V(n+1), so nothing the picture does not
+             * need runs before it (M2.3-verify). */
+            const uint16_t ts = frt();
+            const uint32_t handled0 = snd->music + snd->music_missing;
+            sor2_sat_sound_frame();
+            if (snd->music + snd->music_missing != handled0 && s_music_listed < SOR2_MUSIC_LIST) {
+                g_sor2_probe.music_at[s_music_listed++] = frame;
+            }
+            r->sound = (uint16_t)(frt() - ts);
+            if (snd->music != music0) r->flags |= SOR2_FL_MUSIC;
+        }
 #ifndef SOR2_CART_PACKS
         (void)sor2_res_update(); /* the packs the next frame's logic reads */
         /* The next area's map block, a step at a time in frames that had the
