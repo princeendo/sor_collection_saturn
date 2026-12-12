@@ -224,7 +224,9 @@ RECORD = REPO_ROOT / "research" / "m0.2-libsor-saturn.json"
 def _recorded_diag(run: str) -> dict[str, int]:
     import json
 
-    return json.loads(RECORD.read_text(encoding="utf-8"))["runs"][run]["diag"]
+    diag = json.loads(RECORD.read_text(encoding="utf-8"))["runs"][run]["diag"]
+    assert isinstance(diag, dict)
+    return diag
 
 
 @pytest.mark.parametrize(

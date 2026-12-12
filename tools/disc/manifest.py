@@ -20,6 +20,7 @@ import sys
 import zlib
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 MAGIC = b"SJMF"
 EXT_MAGIC = b"SJMX"
@@ -119,7 +120,7 @@ def parse(blob: bytes) -> list[dict[str, int | str]]:
     return out
 
 
-def parse_extension(blob: bytes) -> dict[str, list[dict]]:
+def parse_extension(blob: bytes) -> dict[str, list[dict[str, Any]]]:
     count = struct.unpack_from(">H", blob, 6)[0]
     at = 8 + 24 * count + 4
     if blob[at : at + 4] != EXT_MAGIC:

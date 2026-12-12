@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 
-def test_tracks_match_bgm_tables():
+def test_tracks_match_bgm_tables() -> None:
     src = (REPO / "src/sor2/saturn/sor2_sat_provider.c").read_text()
     rows = [
         (n, int(r, 16))
@@ -21,9 +21,11 @@ def test_tracks_match_bgm_tables():
     assert len(rows) == 26
 
 
-def test_sfx_count_matches_the_pack():
+def test_sfx_count_matches_the_pack() -> None:
     src = (REPO / "src/sor2/saturn/sor2_sat_provider.c").read_text()
-    count = int(re.search(r"k_tracks\[0\]\)\), (\d+)u,", src).group(1))
+    match = re.search(r"k_tracks\[0\]\)\), (\d+)u,", src)
+    assert match is not None
+    count = int(match.group(1))
     report = json.loads((REPO / "research/m2.1b-sor2-packer.json").read_text())[
         "pack_report"
     ]["sfx"]

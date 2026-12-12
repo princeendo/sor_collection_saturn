@@ -377,10 +377,10 @@ def build(
             raise ValueError("loop shorter than its head")
         if head_pcm is None or len(head_pcm[0]) != hb:
             raise ValueError(f"the loop head needs {hb} samples")
-        body = bytearray()
-        body += encode_stereo(left[:rejoin], right[:rejoin], ls, rs)
+        encoded = bytearray()
+        encoded += encode_stereo(left[:rejoin], right[:rejoin], ls, rs)
         rejoin_state = (ls.predictor, ls.index, rs.predictor, rs.index)
-        body += encode_stereo(left[rejoin:], right[rejoin:], ls, rs)
+        encoded += encode_stereo(left[rejoin:], right[rejoin:], ls, rs)
         # The head continues from the state the body ends with: the wrap
         # decodes as one stream.
         head_state = (ls.predictor, ls.index, rs.predictor, rs.index)
@@ -398,10 +398,10 @@ def build(
             (BODY_OFFSET + rejoin) // SECTOR,
             (head_state, rejoin_state),
             zlib.crc32(head),
-            zlib.crc32(bytes(body)),
+            zlib.crc32(bytes(encoded)),
             True,
         )
-        body = bytes(body)
+        body = bytes(encoded)
     errors = check_layout(hdr)
     if errors:
         raise ValueError("; ".join(errors))

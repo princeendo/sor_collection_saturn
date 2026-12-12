@@ -6,6 +6,8 @@ import types
 import wave
 from pathlib import Path
 
+import pytest
+
 from tools.saturn import audio_gate, sor2_slice_probe
 
 
@@ -28,7 +30,7 @@ def _wav(path: Path, seconds: float, gap: tuple[float, float] | None = None) -> 
         w.writeframes(bytes(frames))
 
 
-def _state(monkeypatch, **fields) -> None:
+def _state(monkeypatch: pytest.MonkeyPatch, **fields: int) -> None:
     f = {
         "frames": int(26 * 59.94),
         "audio_starves": 0,
@@ -42,7 +44,7 @@ def _state(monkeypatch, **fields) -> None:
     )
 
 
-def test_soak_passes_and_fails(tmp_path, monkeypatch) -> None:
+def test_soak_passes_and_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     good = tmp_path / "good.wav"
     _wav(good, 26.0)
     _state(monkeypatch)

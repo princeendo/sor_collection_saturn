@@ -8,7 +8,7 @@ import pytest
 
 from tools.pack import sor2_jp_image
 
-LAYOUT = {"stages": []}
+LAYOUT: dict[str, list[dict[str, object]]] = {"stages": []}
 
 
 def _carts() -> tuple[bytearray, bytearray]:

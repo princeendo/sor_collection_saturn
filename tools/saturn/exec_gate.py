@@ -609,7 +609,7 @@ def check_audio(
     res = audio_gate.check(
         wav, stream, [max(3, d["audio_wraps_before_toggle"]), max(1, d["audio_wraps"])]
     )
-    (run_dir / "audio.json").write_text(
+    wav.with_name("audio.json").write_text(
         json.dumps(res, indent=1) + "\n", encoding="utf-8"
     )
     for i, play in enumerate(res["plays"]):

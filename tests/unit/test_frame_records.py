@@ -15,7 +15,11 @@ from tools.saturn.frame_records import (
 )
 
 
-def _records(rows, little=False, digest=0x09530CF6):
+def _records(
+    rows: list[tuple[int, int, int, int]],
+    little: bool = False,
+    digest: int = 0x09530CF6,
+) -> bytes:
     end = "<" if little else ">"
     head = struct.pack(
         end + "8H",
@@ -32,7 +36,7 @@ def _records(rows, little=False, digest=0x09530CF6):
     return (head + body).ljust(0x200000, b"\0")
 
 
-def _state(sections):
+def _state(sections: dict[str, dict[str, bytes]]) -> bytes:
     out = bytearray(b"MDFNSVST".ljust(32, b"\0"))
     for name, variables in sections.items():
         body = bytearray()

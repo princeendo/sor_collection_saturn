@@ -6,10 +6,14 @@ import hashlib
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from tools.pack import rom_catalog
 
 
-def test_loose_and_zipped_images_map_to_editions(tmp_path: Path, monkeypatch) -> None:
+def test_loose_and_zipped_images_map_to_editions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     usa, jp = b"usa cart" * 64, b"jp cart" * 64
     monkeypatch.setattr(
         rom_catalog,

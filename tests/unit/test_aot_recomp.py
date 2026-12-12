@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tools.host_ref.m68k import aot_recomp
+from tools.host_ref.m68k.aot_kernels import Kernels
 from tools.host_ref.m68k.aot_recomp import RomReader, generate_aot_c, main
 from tools.host_ref.m68k.test_points import DEFAULT_LIMIT
 from tools.host_ref.m68k.test_points import test_points as find_test_points
@@ -381,7 +382,7 @@ def test_cold_split_regions_are_wholly_hot_or_cold() -> None:
     # Regions grouped by kind cover every block once.
     r = RomReader(rom)
     aot_recomp._ROM_SIZE[0] = r.size
-    kernels = aot_recomp.Kernels(rom)
+    kernels = Kernels(rom)
     seeds = aot_recomp.translator_seeds(r, kernels, [], [])
     blocks = aot_recomp.build_blocks(r, seeds=seeds, max_insns=2000, kernels=kernels)
     assert len(blocks) > 2

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from tools.pack import sor2_census as sc
 
@@ -216,7 +217,7 @@ def test_ending_streams_follow_stage_8_only(tmp_path: Path) -> None:
             "sat-total 1 frames 16 cells 16 tiles 0 shared",
         ],
     )
-    detail: dict = {}
+    detail: dict[str, Any] = {}
     sc.census(bytes(rom), [full, duel], player_tables={0x30000: "TEST"}, detail=detail)
     assert set(detail["ending_lz"]) == {0x4000}
     assert 0x5000 in detail["menu_lz"] and 0x4000 not in detail["menu_lz"]

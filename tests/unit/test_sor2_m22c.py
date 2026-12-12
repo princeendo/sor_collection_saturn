@@ -49,7 +49,7 @@ def test_first_runs_prefers_the_earlier_route(tmp_path: Path) -> None:
 def test_tail_edges_point_at_the_owner_of_shared_code() -> None:
     # 0x100 runs 0x100-0x10A; 0x200 runs 0x200-0x204 then jumps to 0x106,
     # inside 0x100's body.
-    def r(start: str, ranges: list[list[str]]) -> dict:
+    def r(start: str, ranges: list[list[str]]) -> dict[str, object]:
         return {"start": start, "ranges": ranges}
 
     routines = [

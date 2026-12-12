@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tools.audio import scsp_drv68k as drv
+from tools.audio.scsp_seq68k import assemble
 from tools.pack import adp
 
 REPO = Path(__file__).resolve().parents[2]
@@ -27,7 +28,7 @@ def ram_image(
     head: bytes, hdr: adp.AdpHeader | None, tick_step: int = drv.TICK_STEP_32K
 ) -> bytes:
     ram = bytearray(0x80000)
-    _, labels = drv.assemble(drv.PROGRAM, drv.ORIGIN)
+    _, labels = assemble(drv.PROGRAM, drv.ORIGIN)
     vectors = [drv.STACK, drv.ORIGIN] + [labels["halt"]] * 254
     for i, v in enumerate(vectors):
         ram[4 * i : 4 * i + 4] = v.to_bytes(4, "big")
@@ -166,7 +167,7 @@ def test_slots_play_the_reference_across_three_wraps(
 
 def _play(
     runner: Path, tmp_path: Path, extra: list[int]
-) -> tuple[dict, list[int], list[int], list[int], list[int]]:
+) -> tuple[dict[str, str], list[int], list[int], list[int], list[int]]:
     loop_start, loop_len = 5_123, 41_000
     left, right, hl, hr = synthetic_loop(loop_start, loop_len)
     blob, hdr = adp.build(

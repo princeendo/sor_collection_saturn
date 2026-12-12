@@ -39,6 +39,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 MDRT = REPO / "tools" / "host_ref" / "mdrt"
@@ -165,8 +166,12 @@ def first_difference(a: Sequence[str], b: Sequence[str]) -> int | None:
     return None if len(a) == len(b) else min(len(a), len(b)) + 1
 
 
-def p2_join(work: Path, rom: Path, strip: bool) -> dict:
-    result: dict = {"join_tick": JOIN_TICK, "strip_p2": strip, "references": {}}
+def p2_join(work: Path, rom: Path, strip: bool) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "join_tick": JOIN_TICK,
+        "strip_p2": strip,
+        "references": {},
+    }
     ok = True
     for ref in ("mdrt", "gpgx"):
         join = ticks(

@@ -58,6 +58,8 @@ def core_array_bytes() -> int:
     """``SOR_GAME_CORE_PAK_SIZE`` for *SoR2* (``g_core_pak``), read from the header."""
     text = (REPO / "src" / "common" / "sor_game_mem.h").read_text()
     m = re.search(r"#define SOR_GAME_CORE_PAK_SIZE \((\d+)u \* (\d+)u\)", text)
+    if m is None:
+        raise ValueError("Cannot read SOR_GAME_CORE_PAK_SIZE from sor_game_mem.h")
     return int(m.group(1)) * int(m.group(2))
 
 
@@ -224,7 +226,8 @@ VOICE_LEVEL = 5  # SCSP direct send level, 7 is unity, each step -6 dB
 
 
 def sfx_pack(plays: Sequence[sor2_dac.Play]) -> tuple[bytes | None, dict[str, Any]]:
-    effects, rows, unique = [], [], {}
+    effects, rows = [], []
+    unique: dict[bytes, int] = {}
     for p in plays:
         values = [v for v, _ in sor2_dac.writes(p)]
         _, rate = sor2_dac.to_pcm(sor2_dac.writes(p))

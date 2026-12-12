@@ -3191,10 +3191,10 @@ def generate_aot_c(
     lines.append("};")
     lines.append("")
 
-    for name, vals in (("k_blk_rgn", blk_rgn), ("k_blk_lab", blk_lab)):
+    for name, values in (("k_blk_rgn", blk_rgn), ("k_blk_lab", blk_lab)):
         lines.append(f"static const uint16_t {name}[{max(1, len(blocks))}] = {{")
-        for i in range(0, max(1, len(vals)), 16):
-            chunk = vals[i : i + 16] or [0]
+        for i in range(0, max(1, len(values)), 16):
+            chunk = values[i : i + 16] or [0]
             lines.append("    " + ", ".join(str(v) for v in chunk) + ",")
         lines.append("};")
         lines.append("")

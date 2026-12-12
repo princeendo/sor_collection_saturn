@@ -21,6 +21,7 @@ import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 INVENTORY = REPO / "references" / "source_inventory.json"
@@ -64,7 +65,7 @@ class Found:
     size: int
 
 
-def inventory() -> dict[str, dict]:
+def inventory() -> dict[str, dict[str, Any]]:
     out = {}
     for archive in json.loads(INVENTORY.read_text(encoding="utf-8")):
         for m in archive["members"]:
@@ -109,10 +110,10 @@ def scan(input_dir: Path) -> dict[str, Found]:
     return found
 
 
-def catalog(input_dir: Path) -> dict:
+def catalog(input_dir: Path) -> dict[str, Any]:
     inv = inventory()
     found = scan(input_dir)
-    editions = []
+    editions: list[dict[str, Any]] = []
     for name, eid, game, sha in EDITIONS:
         f = found.get(sha)
         editions.append(

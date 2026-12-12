@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 
 from tools.decomp import sor2_m22b
+from tools.decomp.batches import read_ctx
 from tools.saturn.pad_script import parse
 
 
-def routine(start: int, *pcs: int) -> dict:
+def routine(start: int, *pcs: int) -> dict[str, object]:
     # one range per instruction, each two bytes long
     return {"start": f"{start:06X}", "ranges": [[f"{pc:06X}", 0, [1]] for pc in pcs]}
 
@@ -206,7 +207,9 @@ def test_parity_takes_whole_game_entries_from_the_native_run(
 def test_lift_queue_puts_callees_first_and_hot_work_early() -> None:
     from tools.decomp.sor2_m22b import call_edges, lift_queue
 
-    def routine(start: int, insns: int, callers: tuple[int, ...] = ()) -> dict:
+    def routine(
+        start: int, insns: int, callers: tuple[int, ...] = ()
+    ) -> dict[str, object]:
         return {
             "start": f"{start:06X}",
             "ranges": [[f"{start:06X}", f"{start + 2 * insns:06X}", "1" * insns]],
@@ -293,9 +296,7 @@ def test_stage1_play_starts_with_the_display(tmp_path: Path) -> None:
         13: True,
         14: True,
     }
-    assert sor2_m22b.stage1_play(
-        sor2_m22b.read_ctx(ctx), sor2_m22b.read_display(ctx)
-    ) == (12, 14)
+    assert sor2_m22b.stage1_play(read_ctx(ctx), sor2_m22b.read_display(ctx)) == (12, 14)
 
 
 HEAVY = "frame,logic,busy,ends_at\n8992,900,5330,5330\n9001,800,2700,2700\n"
@@ -358,9 +359,10 @@ def test_fps_clause_checks_lost_ticks_starves_busy_and_probe(tmp_path: Path) -> 
     run = sor2_m22b.read_route_run(tmp_path / "summary.txt")
     play = (1635, 15490)
 
-    def why(r: dict, lost: list[int] | None = REF_LOST) -> str:
+    def why(r: dict[str, object], lost: list[int] | None = REF_LOST) -> str:
         out = sor2_m22b.fps_clause(r, play, reference_lost=lost)
         assert out["pass"] is False
+        assert isinstance(out["why"], str)
         return out["why"]
 
     assert "no reference lost ticks" in why(run, None)
@@ -410,9 +412,10 @@ def test_timeline_clause_wants_the_sample_shown_at_the_next_vblank(
         "one_pad_step_stale": True,
     }
 
-    def why(r: dict, genesis: dict | None = GENESIS) -> str:
+    def why(r: dict[str, object], genesis: dict[str, object] | None = GENESIS) -> str:
         out = sor2_m22b.timeline_clause(r, genesis)
         assert out["pass"] is False
+        assert isinstance(out["why"], str)
         return out["why"]
 
     assert "at most 1.5" in why({**run, "latency_frames": 1.81})

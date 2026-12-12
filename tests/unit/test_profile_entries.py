@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import struct
+from pathlib import Path
 
 from tools.host_ref.m68k.aot_recomp import RomReader
 from tools.host_ref.m68k.profile_entries import entries_from_trace
@@ -37,7 +38,7 @@ def test_not_taken_branch_fallthrough_becomes_entry() -> None:
     assert counts == {0x400: 2, 0x404: 2}
 
 
-def test_cli_skip_replaces_defaults_and_reads_lines(tmp_path) -> None:
+def test_cli_skip_replaces_defaults_and_reads_lines(tmp_path: Path) -> None:
     """--skip replaces the first game's default skips; a trace file is read
     line by line (EXP-0047)."""
     from tools.host_ref.m68k.profile_entries import main

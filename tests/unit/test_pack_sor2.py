@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import struct
 import zlib
+from pathlib import Path
 
 import pytest
 
@@ -165,10 +166,9 @@ def test_sectors() -> None:
     assert zlib.crc32(b"") == 0
 
 
-def _spak_driver(tmp_path):
+def _spak_driver(tmp_path: Path) -> Path:
     import shutil
     import subprocess
-    from pathlib import Path
 
     clang = shutil.which("clang")
     if clang is None:
@@ -197,7 +197,7 @@ def _spak_driver(tmp_path):
     return exe
 
 
-def test_saturn_spak_reader_matches_python(tmp_path) -> None:
+def test_saturn_spak_reader_matches_python(tmp_path: Path) -> None:
     import subprocess
 
     exe = _spak_driver(tmp_path)
@@ -350,7 +350,9 @@ def test_pass_difference_check_fails_a_loose_pass() -> None:
         )
 
 
-def test_stream_check_names_missing_and_bad_streams(tmp_path, monkeypatch) -> None:
+def test_stream_check_names_missing_and_bad_streams(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import json
 
     from tools.pack import adp
