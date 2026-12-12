@@ -38,6 +38,7 @@ int main(void) {
     /* Another Synthesized track: no reset; the last is silenced first. */
     g_synth = 0xFFFFu;
     assert(sat_sound_audition_track(&p, 1u, SAT_AUDIO_SYNTHESIZED) && g_resets == 1u && g_synth == 0x011Bu);
+    assert(g_stops == 3u);
     /* Back to Streamed: a reset, and the driver stops running. */
     assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_STREAMED) && g_resets == 2u);
     sat_sound_audition_frame(&p);

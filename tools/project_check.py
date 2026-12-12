@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,6 +100,58 @@ def footprint(path: Path) -> list[str]:
     return errors
 
 
+def probe_compiler(exe: str) -> list[str]:
+    """Exercise compile, link and execution separately from version discovery."""
+    errors = []
+    with tempfile.TemporaryDirectory(prefix="sor-host-") as tmp:
+        for label, flags in (
+            ("C11", []),
+            (
+                "ASan+UBSan",
+                ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"],
+            ),
+        ):
+            target = Path(tmp) / ("probe.exe" if sys.platform == "win32" else "probe")
+            cmd = [
+                exe,
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                *flags,
+                "-x",
+                "c",
+                "-",
+                "-o",
+                str(target),
+            ]
+            try:
+                result = subprocess.run(
+                    cmd,
+                    input="#include <stdio.h>\nint main(void){return 0;}\n",
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                stage = "compile/link"
+                if result.returncode == 0:
+                    stage = "execution"
+                    result = subprocess.run(
+                        [str(target)], capture_output=True, text=True, timeout=15
+                    )
+                if result.returncode:
+                    detail = result.stderr.strip().splitlines()
+                    errors.append(
+                        f"{label} {stage} failed ({result.returncode}): "
+                        + (detail[0] if detail else "no diagnostics")
+                    )
+                else:
+                    print(f"{label} compile, link and execution passed")
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                errors.append(f"{label}: {exc}")
+    return errors
+
+
 def doctor() -> list[str]:
     print(platform.system(), platform.machine(), sys.version, sys.executable)
     errors = []
@@ -111,6 +164,8 @@ def doctor() -> list[str]:
         print(exe, (result.stdout or result.stderr).splitlines()[:1])
         if result.returncode:
             errors.append(f"{name} version check failed")
+        elif name == "clang":
+            errors.extend(probe_compiler(exe))
     for name in ("sh2eb-elf-gcc", "xorriso", "mednafen"):
         print("Optional Saturn tool", name, shutil.which(name) or "absent from PATH")
     return errors

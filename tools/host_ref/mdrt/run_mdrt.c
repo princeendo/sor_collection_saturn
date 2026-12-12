@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
 
 #include "md_bus.h"
 #include "mdrt_profile.h"
@@ -1243,7 +1246,11 @@ main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
+#ifdef _WIN32
+    if (_mkdir(run_dir) != 0) {
+#else
     if (mkdir(run_dir, 0700) != 0) {
+#endif
         perror(run_dir);
         free(rom);
         return EXIT_FAILURE;

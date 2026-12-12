@@ -33,8 +33,18 @@ typedef struct {
 
 #define SOR_FIBER_STACK_FILL 0x5Au /* watermark (§3.2) */
 
+/* The x86-64 host assembly uses System V registers at both boundaries.
+ * Let the Windows compiler bridge the two conventions at the C calls. */
+#if defined(_WIN32) && defined(__x86_64__)
+void __attribute__((sysv_abi)) sor_fiber_trampoline(sor_fiber_t *fiber);
+#define SOR_SWITCH_ABI __attribute__((sysv_abi))
+#else
+#define SOR_SWITCH_ABI
+#endif
+
 /* Save the current context in `from` and resume `to`. */
-void sor_fiber_switch(sor_fiber_ctx_t *from, const sor_fiber_ctx_t *to);
+void SOR_SWITCH_ABI sor_fiber_switch(sor_fiber_ctx_t *from, const sor_fiber_ctx_t *to);
+#undef SOR_SWITCH_ABI
 
 /* Prepare `fiber` to run entry(arg) on `stack`, filled with the watermark. */
 void sor_fiber_init(sor_fiber_t *fiber, void *stack, size_t stack_size,

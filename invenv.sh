@@ -3,11 +3,15 @@ set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-# Git Bash does not inherit the MSYS2 UCRT64 compiler path. Prefer any
-# existing compiler and keep the fallback local to this invocation.
-if [[ ${OS:-} == Windows_NT && -x /c/msys64/ucrt64/bin/clang.exe ]] &&
-    ! command -v clang >/dev/null 2>&1; then
-    export PATH="$PATH:/c/msys64/ucrt64/bin"
+# Git Bash does not inherit MSYS2 compiler paths. CLANG64 provides
+# ASan and UBSan. Preserve explicit compiler choices and the parent PATH.
+if [[ ${OS:-} == Windows_NT ]] && ! command -v clang >/dev/null 2>&1; then
+    for tool_dir in /c/msys64/clang64/bin /c/msys64/ucrt64/bin; do
+        if [[ -x "$tool_dir/clang.exe" ]]; then
+            export PATH="$PATH:$tool_dir"
+            break
+        fi
+    done
 fi
 
 if ! command -v uv >/dev/null 2>&1; then
