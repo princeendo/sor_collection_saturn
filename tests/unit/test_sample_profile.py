@@ -44,4 +44,7 @@ def test_spike_histogram_reads_cold_buckets_and_big_endian_totals() -> None:
     assert (cold[0], cold[-1], frames, kept, full) == (5, 9, 12, 0x10002, 3)
     assert LOW_HIST_OFFSET + 2 * (LOW_BUCKETS + 6) <= 0x29000  # below the cold code
     symbols = [(0x00229000, "_rgn_10"), (0x00229800, "_rgn_11")]
-    assert by_function([1, 2, 4], symbols, LOW_BASE, LOW_SHIFT) == {"_rgn_10": 3, "_rgn_11": 4}
+    assert by_function([1, 2, 4], symbols, LOW_BASE, LOW_SHIFT) == {
+        "_rgn_10": 3,
+        "_rgn_11": 4,
+    }

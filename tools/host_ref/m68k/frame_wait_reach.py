@@ -85,12 +85,19 @@ def self_relative_table(rom: RomReader, base: int, count: int) -> list[int]:
         word = rom.u16(base + 2 * k)
         if word is None:
             raise ValueError(f"table entry ${base + 2 * k:06X} outside the ROM")
-        out.append((base + 2 * k + (word - 0x10000 if word & 0x8000 else word)) & 0x00FFFFFF)
+        out.append(
+            (base + 2 * k + (word - 0x10000 if word & 0x8000 else word)) & 0x00FFFFFF
+        )
     return out
 
 
-def reach(rom: RomReader, entry: int, waits: Iterable[int] = FRAME_WAITS,
-          prune: Iterable[int] = (), tables: dict[int, list[int]] | None = None) -> Reach:
+def reach(
+    rom: RomReader,
+    entry: int,
+    waits: Iterable[int] = FRAME_WAITS,
+    prune: Iterable[int] = (),
+    tables: dict[int, list[int]] | None = None,
+) -> Reach:
     """Follow every static path from `entry`; see the module docstring.
 
     `prune`: instructions not followed (a call to a wait that the native
@@ -150,9 +157,13 @@ def describe(r: Reach) -> str:
     def hexes(pcs: Sequence[int]) -> str:
         return " ".join(f"${pc:06X}" for pc in pcs)
 
-    lines = [f"${r.entry:06X}: {'clean' if r.clean else 'NOT clean'} ({r.visited} instructions)"]
+    lines = [
+        f"${r.entry:06X}: {'clean' if r.clean else 'NOT clean'} ({r.visited} instructions)"
+    ]
     for path in r.waits:
-        lines.append(f"  reaches the frame wait ${path[-1]:06X} via {hexes(path[:-1][-6:])}")
+        lines.append(
+            f"  reaches the frame wait ${path[-1]:06X} via {hexes(path[:-1][-6:])}"
+        )
     if r.indirect:
         lines.append(f"  indirect JMP/JSR at {hexes(r.indirect)}")
     if r.tables:
@@ -167,18 +178,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("rom", type=Path)
     ap.add_argument("entries", nargs="+", type=lambda s: int(s, 16))
     ap.add_argument("--wait", action="append", type=lambda s: int(s, 16))
-    ap.add_argument("--prune", action="append", default=[], type=lambda s: int(s, 16),
-                    help="an instruction not to follow (hex), repeatable")
-    ap.add_argument("--table", action="append", default=[],
-                    help="JUMP:BASE:COUNT (hex, hex, decimal): the jump at JUMP goes through "
-                         "COUNT self-relative words at BASE; repeatable")
+    ap.add_argument(
+        "--prune",
+        action="append",
+        default=[],
+        type=lambda s: int(s, 16),
+        help="an instruction not to follow (hex), repeatable",
+    )
+    ap.add_argument(
+        "--table",
+        action="append",
+        default=[],
+        help="JUMP:BASE:COUNT (hex, hex, decimal): the jump at JUMP goes through "
+        "COUNT self-relative words at BASE; repeatable",
+    )
     args = ap.parse_args(argv)
     rom = RomReader(args.rom.read_bytes())
     tables = {}
     for spec in args.table:
         jump, base, count = spec.split(":")
         tables[int(jump, 16)] = self_relative_table(rom, int(base, 16), int(count))
-    results = [reach(rom, e, args.wait or FRAME_WAITS, args.prune, tables) for e in args.entries]
+    results = [
+        reach(rom, e, args.wait or FRAME_WAITS, args.prune, tables)
+        for e in args.entries
+    ]
     for r in results:
         print(describe(r))
     return 0 if all(r.clean for r in results) else 1

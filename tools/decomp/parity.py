@@ -51,15 +51,49 @@ JOIN_TICK = 2161
 def build(work: Path) -> tuple[Path, Path]:
     work.mkdir(parents=True, exist_ok=True)
     mdrt = work / "run_mdrt_ref"
-    subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", f"-I{MDRT}",
-                    *(str(MDRT / f) for f in ("run_mdrt.c", "m68k.c", "md_bus.c", "md_vdp.c",
-                                              "md_render.c", "md_dac.c")),
-                    "-o", str(mdrt)], check=True)
+    subprocess.run(
+        [
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            f"-I{MDRT}",
+            *(
+                str(MDRT / f)
+                for f in (
+                    "run_mdrt.c",
+                    "m68k.c",
+                    "md_bus.c",
+                    "md_vdp.c",
+                    "md_render.c",
+                    "md_dac.c",
+                )
+            ),
+            "-o",
+            str(mdrt),
+        ],
+        check=True,
+    )
     gpgx = work / "step_core"
-    subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-I",
-                    str(CORE / "libretro" / "libretro-common" / "include"),
-                    str(REPO / "tools" / "genesis" / "step_core.c"),
-                    str(CORE / "genesis_plus_gx_libretro.dylib"), "-o", str(gpgx)], check=True)
+    subprocess.run(
+        [
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            "-I",
+            str(CORE / "libretro" / "libretro-common" / "include"),
+            str(REPO / "tools" / "genesis" / "step_core.c"),
+            str(CORE / "genesis_plus_gx_libretro.dylib"),
+            "-o",
+            str(gpgx),
+        ],
+        check=True,
+    )
     return mdrt, gpgx
 
 
@@ -73,7 +107,9 @@ def strip_p2(script: Path, out: Path) -> Path:
     return out
 
 
-def ticks(ref: str, script: Path, out: Path, work: Path, rom: Path, strip: bool = False) -> list[str]:
+def ticks(
+    ref: str, script: Path, out: Path, work: Path, rom: Path, strip: bool = False
+) -> list[str]:
     """Run one reference over a script; write and return its per-tick hashes."""
     mdrt, gpgx = work / "run_mdrt_ref", work / "step_core"
     if strip:
@@ -83,12 +119,33 @@ def ticks(ref: str, script: Path, out: Path, work: Path, rom: Path, strip: bool 
         subprocess.run(["rm", "-rf", str(run_dir)], check=True)
     raw = work / f"{out.stem}.{ref}.raw"
     if ref == "mdrt":
-        cmd = [str(mdrt), "--no-ppm", "--lag-free", "--timing", "exact", "--frame-hash", str(raw),
-               "--script", str(script), "ntsc-u", str(rom), str(run_dir)]
+        cmd = [
+            str(mdrt),
+            "--no-ppm",
+            "--lag-free",
+            "--timing",
+            "exact",
+            "--frame-hash",
+            str(raw),
+            "--script",
+            str(script),
+            "ntsc-u",
+            str(rom),
+            str(run_dir),
+        ]
         col = 3
         env = None
     else:
-        cmd = [str(gpgx), "--wram-hash", str(raw), "--script", str(script), "ntsc-u", str(rom), str(run_dir)]
+        cmd = [
+            str(gpgx),
+            "--wram-hash",
+            str(raw),
+            "--script",
+            str(script),
+            "ntsc-u",
+            str(rom),
+            str(run_dir),
+        ]
         col = 1
         env = dict(os.environ, DYLD_LIBRARY_PATH=str(CORE))
     proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
@@ -112,25 +169,47 @@ def p2_join(work: Path, rom: Path, strip: bool) -> dict:
     result: dict = {"join_tick": JOIN_TICK, "strip_p2": strip, "references": {}}
     ok = True
     for ref in ("mdrt", "gpgx"):
-        join = ticks(ref, SCRIPTS / "sor2_p2_join.txt", work / f"join-{ref}.ticks", work, rom, strip)
-        idle = ticks(ref, SCRIPTS / "sor2_p2_idle.txt", work / f"idle-{ref}.ticks", work, rom, strip)
+        join = ticks(
+            ref,
+            SCRIPTS / "sor2_p2_join.txt",
+            work / f"join-{ref}.ticks",
+            work,
+            rom,
+            strip,
+        )
+        idle = ticks(
+            ref,
+            SCRIPTS / "sor2_p2_idle.txt",
+            work / f"idle-{ref}.ticks",
+            work,
+            rom,
+            strip,
+        )
         first = first_difference(join, idle)
         differing = sum(1 for x, y in zip(join, idle) if x != y)
         after = len(join) - JOIN_TICK + 1
         passed = first == JOIN_TICK and differing == after
         ok &= passed
-        result["references"][ref] = {"ticks": len(join), "first_difference": first,
-                                     "differing_ticks": differing, "ticks_from_join": after,
-                                     "pass": passed}
-        print(f"{ref}: {len(join)} ticks; first difference at tick {first}; "
-              f"{differing} of {after} ticks from the join differ: {'PASS' if passed else 'FAIL'}")
+        result["references"][ref] = {
+            "ticks": len(join),
+            "first_difference": first,
+            "differing_ticks": differing,
+            "ticks_from_join": after,
+            "pass": passed,
+        }
+        print(
+            f"{ref}: {len(join)} ticks; first difference at tick {first}; "
+            f"{differing} of {after} ticks from the join differ: {'PASS' if passed else 'FAIL'}"
+        )
     result["pass"] = ok
     print("P2-JOIN " + ("PASS" if ok else "FAIL"))
     return result
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--work", type=Path, default=REPO / "build" / "parity-work")
     ap.add_argument("--rom", type=Path, default=ROM)
     sub = ap.add_subparsers(dest="cmd", required=True)

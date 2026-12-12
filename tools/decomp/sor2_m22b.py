@@ -86,6 +86,7 @@ FRAME_WAIT_POLLS = frozenset({0x001A4E, 0x001A52, 0x001A6C, 0x001A70})
 
 # --- input scripts ---------------------------------------------------------
 
+
 def cut_script(lines: Sequence[Line], ticks: int, strip_p2: bool = False) -> str:
     """The first ``ticks`` ticks of a script, as one line of spans.
     ``strip_p2`` drops player 2's buttons (a reader of port 1 only)."""
@@ -105,6 +106,7 @@ def cut_script(lines: Sequence[Line], ticks: int, strip_p2: bool = False) -> str
 
 # --- player 2's object at the join tick --------------------------------------
 
+
 def p2_object_diff(reference: bytes, candidate: bytes) -> list[tuple[int, int, int]]:
     """(address, reference byte, candidate byte) for each byte of player 2's
     object that differs between two 64 KiB work RAM images."""
@@ -112,8 +114,11 @@ def p2_object_diff(reference: bytes, candidate: bytes) -> list[tuple[int, int, i
         if len(image) != WRAM_SIZE:
             raise ValueError(f"{name} work RAM is {len(image)} bytes, not {WRAM_SIZE}")
     lo, hi = P2_OBJECT
-    return [(0xFF0000 + i, reference[i], candidate[i]) for i in range(lo, hi)
-            if reference[i] != candidate[i]]
+    return [
+        (0xFF0000 + i, reference[i], candidate[i])
+        for i in range(lo, hi)
+        if reference[i] != candidate[i]
+    ]
 
 
 def mdrt_wram(mdrt: Path, rom: Path, script_text: str, work: Path, name: str) -> bytes:
@@ -123,9 +128,24 @@ def mdrt_wram(mdrt: Path, rom: Path, script_text: str, work: Path, name: str) ->
     image = work / f"{name}.wram"
     run_dir = work / f"run-{name}"
     subprocess.run(["rm", "-rf", str(run_dir)], check=True)
-    proc = subprocess.run([str(mdrt), "--no-ppm", "--lag-free", "--timing", "exact",
-                           "--wram-final", str(image), "--script", str(script),
-                           "ntsc-u", str(rom), str(run_dir)], capture_output=True, text=True)
+    proc = subprocess.run(
+        [
+            str(mdrt),
+            "--no-ppm",
+            "--lag-free",
+            "--timing",
+            "exact",
+            "--wram-final",
+            str(image),
+            "--script",
+            str(script),
+            "ntsc-u",
+            str(rom),
+            str(run_dir),
+        ],
+        capture_output=True,
+        text=True,
+    )
     subprocess.run(["rm", "-rf", str(run_dir)], check=True)
     if proc.returncode != 0:
         raise RuntimeError(f"run_mdrt failed: {proc.stderr.strip()}")
@@ -140,9 +160,13 @@ def p2_join(work: Path, rom: Path, candidate: Path | None) -> dict:
     ref = mdrt_wram(mdrt, rom, cut_script(join, JOIN_TICK), work, "join")
     again = mdrt_wram(mdrt, rom, cut_script(join, JOIN_TICK), work, "join-again")
     idle_img = mdrt_wram(mdrt, rom, cut_script(idle, JOIN_TICK), work, "idle")
-    stripped = mdrt_wram(mdrt, rom, cut_script(join, JOIN_TICK, strip_p2=True), work, "join-p1only")
+    stripped = mdrt_wram(
+        mdrt, rom, cut_script(join, JOIN_TICK, strip_p2=True), work, "join-p1only"
+    )
     before = mdrt_wram(mdrt, rom, cut_script(join, JOIN_TICK - 1), work, "join-before")
-    before_idle = mdrt_wram(mdrt, rom, cut_script(idle, JOIN_TICK - 1), work, "idle-before")
+    before_idle = mdrt_wram(
+        mdrt, rom, cut_script(idle, JOIN_TICK - 1), work, "idle-before"
+    )
 
     def fmt(diff: Iterable[tuple[int, int, int]]) -> list[str]:
         return [f"${a:06X} {r:02X}/{c:02X}" for a, r, c in diff]
@@ -157,9 +181,11 @@ def p2_join(work: Path, rom: Path, candidate: Path | None) -> dict:
     }
     # The clause has teeth on this tick, the reference is deterministic, and
     # a candidate that ignores port 2 is rejected.
-    result["check_sound"] = (bool(result["join_vs_idle_at_join_tick"])
-                             and not result["join_vs_idle_tick_before"]
-                             and not result["reference_repeat"])
+    result["check_sound"] = (
+        bool(result["join_vs_idle_at_join_tick"])
+        and not result["join_vs_idle_tick_before"]
+        and not result["reference_repeat"]
+    )
     result["failure_case_rejected"] = bool(result["failure_case_port1_only"])
     if candidate is None:
         result["candidate"] = None
@@ -173,6 +199,7 @@ def p2_join(work: Path, rom: Path, candidate: Path | None) -> dict:
 
 
 # --- slice scope and per-tick work -------------------------------------------
+
 
 def read_first(path: Path) -> dict[int, int]:
     out: dict[int, int] = {}
@@ -200,8 +227,11 @@ def stage1_window(ctx: Mapping[int, tuple[int, int, int]]) -> tuple[int, int]:
 
 
 def seed_entries(seed_dir: Path = SEEDS) -> set[int]:
-    return {int(m.group(1), 16) for f in seed_dir.glob("sor2_0*.c")
-            if (m := re.fullmatch(r"sor2_([0-9a-f]{6})\.c", f.name))}
+    return {
+        int(m.group(1), 16)
+        for f in seed_dir.glob("sor2_0*.c")
+        if (m := re.fullmatch(r"sor2_([0-9a-f]{6})\.c", f.name))
+    }
 
 
 def lifted_entries(game_dir: Path = GAME_SRC) -> set[int]:
@@ -212,7 +242,12 @@ def lifted_entries(game_dir: Path = GAME_SRC) -> set[int]:
     out: set[int] = set()
     if game_dir.is_dir():
         for f in game_dir.rglob("*.c"):
-            out |= {int(h, 16) for h in re.findall(r"@(?:routine|inside) \$([0-9A-Fa-f]{6})", f.read_text())}
+            out |= {
+                int(h, 16)
+                for h in re.findall(
+                    r"@(?:routine|inside) \$([0-9A-Fa-f]{6})", f.read_text()
+                )
+            }
     return out
 
 
@@ -228,10 +263,17 @@ def cold_code_clause(hot: Sequence[int], game_dir: Path = GAME_SRC) -> dict:
             if not re.search(r"^SOR2_COLD_CODE$", text, re.M):
                 continue
             cold.append(f.name)
-            tagged = {int(h, 16) for h in re.findall(r"@(?:routine|inside) \$([0-9A-Fa-f]{6})", text)}
+            tagged = {
+                int(h, 16)
+                for h in re.findall(r"@(?:routine|inside) \$([0-9A-Fa-f]{6})", text)
+            }
             hot_in_cold += [f"{f.name}: ${e:06X}" for e in sorted(tagged & hot_set_)]
-    return {"pass": not hot_in_cold, "cold_files": len(cold), "hot_entries": len(hot_set_),
-            "hot_in_cold_files": hot_in_cold}
+    return {
+        "pass": not hot_in_cold,
+        "cold_files": len(cold),
+        "hot_entries": len(hot_set_),
+        "hot_in_cold_files": hot_in_cold,
+    }
 
 
 def inside_entries(game_dir: Path = GAME_SRC) -> dict[int, set[int]]:
@@ -241,13 +283,17 @@ def inside_entries(game_dir: Path = GAME_SRC) -> dict[int, set[int]]:
     if game_dir.is_dir():
         for f in game_dir.rglob("*.c"):
             text = f.read_text()
-            routines = {int(h, 16) for h in re.findall(r"@routine \$([0-9A-Fa-f]{6})", text)}
+            routines = {
+                int(h, 16) for h in re.findall(r"@routine \$([0-9A-Fa-f]{6})", text)
+            }
             for h in re.findall(r"@inside \$([0-9A-Fa-f]{6})", text):
                 out.setdefault(int(h, 16), set()).update(routines)
     return out
 
 
-def slice_scope(routines: Sequence[dict], first: Mapping[int, int], end_tick: int) -> dict:
+def slice_scope(
+    routines: Sequence[dict], first: Mapping[int, int], end_tick: int
+) -> dict:
     game: set[int] = set()
     sound: set[int] = set()
     insns: set[int] = set()
@@ -288,7 +334,9 @@ def owners(routines: Sequence[dict]) -> dict[int, set[int]]:
     return out
 
 
-def dispatch_targets(routines: Sequence[dict], pairs: Iterable[tuple[int, int]]) -> set[int]:
+def dispatch_targets(
+    routines: Sequence[dict], pairs: Iterable[tuple[int, int]]
+) -> set[int]:
     """Targets of a run's indirect JMP or JSR made from other code: no entry
     holds both the jump and its target. A jump table inside one routine
     is lifted with it; a target reached from another routine (a mode
@@ -317,13 +365,16 @@ def inner_entries(routines: Sequence[dict], dispatched: Iterable[int] = ()) -> s
         start = int(r["start"], 16)
         if r.get("how", "call") in ENTRY_HOWS or start in keep:
             continue
-        if any(s != start and (called or s < start) for s, called in owner.get(start, ())):
+        if any(
+            s != start and (called or s < start) for s, called in owner.get(start, ())
+        ):
             out.add(start)
     return out
 
 
-def hot_set(routines: Sequence[dict], counts: Mapping[int, int], ticks: int,
-            seeds: set[int]) -> dict:
+def hot_set(
+    routines: Sequence[dict], counts: Mapping[int, int], ticks: int, seeds: set[int]
+) -> dict:
     """Stage 1's executed instructions per tick, owned by routine entry.
 
     An instruction several entries share belongs to the lowest entry that
@@ -361,9 +412,13 @@ def hot_set(routines: Sequence[dict], counts: Mapping[int, int], ticks: int,
         "owning_entries": len(per),
         "entries_for_share": quantiles,
         "seed_share": round(sum(n for e, n in per.items() if e in seeds) / total, 4),
-        "sound_driver_share": round(sum(n for e, n in per.items() if e >= SOUND_BASE) / total, 4),
-        "hot_99": [{"entry": f"${e:06X}", "per_tick": round(n / ticks, 1), "seed": e in seeds}
-                   for e, n in ranked[:n99]],
+        "sound_driver_share": round(
+            sum(n for e, n in per.items() if e >= SOUND_BASE) / total, 4
+        ),
+        "hot_99": [
+            {"entry": f"${e:06X}", "per_tick": round(n / ticks, 1), "seed": e in seeds}
+            for e, n in ranked[:n99]
+        ],
     }
 
 
@@ -372,8 +427,14 @@ def slice_first(run_dir: Path) -> dict[int, int]:
     join script and the route without the held life run at tick 0: in the
     slice (both must stay in Stage 1)."""
     first = read_first(run_dir / "2p.first")
-    for name, what in (("join", "the join script"), ("nohold", "the route without the held life")):
-        if any(mode == IN_GAME and stage > 0 for mode, stage, _ in read_ctx(run_dir / f"{name}.ctx").values()):
+    for name, what in (
+        ("join", "the join script"),
+        ("nohold", "the route without the held life"),
+    ):
+        if any(
+            mode == IN_GAME and stage > 0
+            for mode, stage, _ in read_ctx(run_dir / f"{name}.ctx").values()
+        ):
             raise ValueError(f"{what} leaves Stage 1")
         for pc in read_first(run_dir / f"{name}.first"):
             first[pc] = 0
@@ -391,8 +452,12 @@ def scope(run_dir: Path) -> dict:
     sc["seed_entries_in_slice"] = len(seeds & entry_set)
     sc["to_lift_beyond_seeds"] = len(entry_set - seeds)
     hot = hot_set(routines, read_counts(run_dir / "stage1.counts"), end - start, seeds)
-    return {"stage1_ticks": [start, end], "manifest_entries": len(routines),
-            "slice": sc, "stage1_work": hot}
+    return {
+        "stage1_ticks": [start, end],
+        "manifest_entries": len(routines),
+        "slice": sc,
+        "stage1_work": hot,
+    }
 
 
 def call_edges(manifest: Mapping, within: set[int]) -> dict[int, set[int]]:
@@ -476,8 +541,12 @@ def scc_groups(edges: Mapping[int, set[int]]) -> tuple[list[list[int]], dict[int
     return groups, comp
 
 
-def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], done: set[int],
-               seeds: set[int]) -> list[dict]:
+def lift_queue(
+    edges: Mapping[int, set[int]],
+    per_tick: Mapping[int, float],
+    done: set[int],
+    seeds: set[int],
+) -> list[dict]:
     """The entries of ``edges`` not in ``done``, each after every entry it
     calls (callees first). Mutually recursive entries form one group, lifted
     together. The 68000 sound driver's entries come after the game's:
@@ -508,16 +577,24 @@ def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], don
     pending: dict[int, int] = {}
     group_callers: dict[int, set[int]] = {g: set() for g in range(len(groups))}
     for g, members in enumerate(groups):
-        deps = {comp[c] for e in members for c in edges[e]
-                if comp[c] != g and not all(m in done for m in groups[comp[c]])}
+        deps = {
+            comp[c]
+            for e in members
+            for c in edges[e]
+            if comp[c] != g and not all(m in done for m in groups[comp[c]])
+        }
         pending[g] = len(deps)
         for d in deps:
             group_callers[d].add(g)
 
     def key(g: int) -> tuple:
         members = groups[g]
-        return (members[0] >= SOUND_BASE, -weight[members[0]], -max(per_tick.get(e, 0.0) for e in members),
-                members[0])
+        return (
+            members[0] >= SOUND_BASE,
+            -weight[members[0]],
+            -max(per_tick.get(e, 0.0) for e in members),
+            members[0],
+        )
 
     heap = [key(g) + (g,) for g in range(len(groups)) if pending[g] == 0]
     heapq.heapify(heap)
@@ -526,11 +603,19 @@ def lift_queue(edges: Mapping[int, set[int]], per_tick: Mapping[int, float], don
         *_, g = heapq.heappop(heap)
         for e in groups[g]:
             if e not in done:
-                out.append({"entry": e, "per_tick": round(per_tick.get(e, 0.0), 1),
-                            "under": round(weight[e], 1),
-                            "kind": "sound" if e >= SOUND_BASE else ("seed" if e in seeds else "game"),
-                            "group": len(groups[g]),
-                            "callees": len(edges[e]), "callers": len(callers[e])})
+                out.append(
+                    {
+                        "entry": e,
+                        "per_tick": round(per_tick.get(e, 0.0), 1),
+                        "under": round(weight[e], 1),
+                        "kind": "sound"
+                        if e >= SOUND_BASE
+                        else ("seed" if e in seeds else "game"),
+                        "group": len(groups[g]),
+                        "callees": len(edges[e]),
+                        "callers": len(callers[e]),
+                    }
+                )
         for c in group_callers[g]:
             pending[c] -= 1
             if pending[c] == 0:
@@ -542,7 +627,11 @@ def run_dispatch(run_dir: Path, routines: Sequence[dict]) -> set[int]:
     """Cross-routine indirect targets of the two-player route to Stage 1's
     end, the join script and the route without the held life
     (sor2_m22b.sh writes all three)."""
-    pairs = [p for name in ("2p", "join", "nohold") for p in read_targets(run_dir / f"{name}.targets")]
+    pairs = [
+        p
+        for name in ("2p", "join", "nohold")
+        for p in read_targets(run_dir / f"{name}.targets")
+    ]
     return dispatch_targets(routines, pairs)
 
 
@@ -561,11 +650,20 @@ def queue(run_dir: Path) -> list[dict]:
     for caller, callees in edges.items():
         if caller < SOUND_BASE:
             callees -= {c for c in callees if c >= SOUND_BASE}
-    return lift_queue(edges, per_tick, lifted_entries() | inner_entries(routines, run_dispatch(run_dir, routines)), seeds)
+    return lift_queue(
+        edges,
+        per_tick,
+        lifted_entries() | inner_entries(routines, run_dispatch(run_dir, routines)),
+        seeds,
+    )
 
 
-def parity_clause(lifted: set[int], report: Path | None, native_report: Path | None = None,
-                  inside: Mapping[int, set[int]] | None = None) -> dict:
+def parity_clause(
+    lifted: set[int],
+    report: Path | None,
+    native_report: Path | None = None,
+    inside: Mapping[int, set[int]] | None = None,
+) -> dict:
     """The parity clause from tests/parity/sor2_parity.sh's report and the
     whole-game native run's (tests/parity/sor2_native_run.sh), which must
     end "native run: PASS". An ``@inside`` entry (``inside``: entry to the
@@ -576,19 +674,37 @@ def parity_clause(lifted: set[int], report: Path | None, native_report: Path | N
     if report is None or not report.exists():
         return {"pass": False, "lifted_entries": len(lifted), "why": "no parity report"}
     lines = report.read_text().splitlines()
-    passing = {int(m.group(1), 16) for line in lines
-               if (m := re.match(r"([0-9A-Fa-f]{6}) plain pass:", line))}
-    missing = sorted(e for e in lifted
-                     if e not in passing and not (e in inside and inside[e] & passing))
-    native = (native_report.read_text().splitlines()
-              if native_report is not None and native_report.exists() else [])
+    passing = {
+        int(m.group(1), 16)
+        for line in lines
+        if (m := re.match(r"([0-9A-Fa-f]{6}) plain pass:", line))
+    }
+    missing = sorted(
+        e
+        for e in lifted
+        if e not in passing and not (e in inside and inside[e] & passing)
+    )
+    native = (
+        native_report.read_text().splitlines()
+        if native_report is not None and native_report.exists()
+        else []
+    )
     native_ok = bool(native) and native[-1] == "native run: PASS"
     ok = bool(lines) and lines[-1] == "parity: PASS" and not missing and native_ok
-    out: dict = {"pass": ok, "lifted_entries": len(lifted), "report": lines, "native_run": native}
+    out: dict = {
+        "pass": ok,
+        "lifted_entries": len(lifted),
+        "report": lines,
+        "native_run": native,
+    }
     if missing:
         out["missing"] = [f"${e:06X}" for e in missing]
     if not native_ok:
-        out["why"] = "the whole-game native run does not pass" if native else "no native run report"
+        out["why"] = (
+            "the whole-game native run does not pass"
+            if native
+            else "no native run report"
+        )
     return out
 
 
@@ -624,7 +740,9 @@ def read_display(path: Path) -> dict[int, bool]:
     return out
 
 
-def stage1_play(ctx: Mapping[int, tuple[int, int, int]], display: Mapping[int, bool]) -> tuple[int, int]:
+def stage1_play(
+    ctx: Mapping[int, tuple[int, int, int]], display: Mapping[int, bool]
+) -> tuple[int, int]:
     """Stage 1's play on the reference: from its first tick with the display
     on to the tick before Stage 2 (the stage's load, display off, is not)."""
     start, end = stage1_window(ctx)
@@ -644,7 +762,9 @@ def read_heavy_busy(path: Path) -> dict[int, int]:
         return {}
     cols = lines[0].split(",")
     fi, bi = cols.index("frame"), cols.index("busy")
-    return {int(r[fi]): int(r[bi]) for r in (line.split(",") for line in lines[1:] if line)}
+    return {
+        int(r[fi]): int(r[bi]) for r in (line.split(",") for line in lines[1:] if line)
+    }
 
 
 def read_native_lost(report: Path | None) -> list[int] | None:
@@ -672,8 +792,14 @@ def genesis_latency(pads: Path | None, window: tuple[int, int]) -> dict | None:
     lat = [1.0 - at[f] / MD_FRAME_MCLK for f in range(first, end) if f in at]
     if not lat:
         return None
-    return {"frames": [first, end - 1], "samples": len(lat), "missing": (end - first) - len(lat),
-            "mean": round(sum(lat) / len(lat), 4), "min": round(min(lat), 4), "max": round(max(lat), 4)}
+    return {
+        "frames": [first, end - 1],
+        "samples": len(lat),
+        "missing": (end - first) - len(lat),
+        "mean": round(sum(lat) / len(lat), 4),
+        "min": round(min(lat), 4),
+        "max": round(max(lat), 4),
+    }
 
 
 def read_route_run(summary: Path) -> dict:
@@ -700,7 +826,8 @@ def read_route_run(summary: Path) -> dict:
         "lost": listed(r"^lost ticks .*frames: \[([^\]]*)\]"),
         # The mean in FRT ticks, not the summary's two-decimal frames.
         "latency_frames": (lambda t: None if t is None else round(t / FRAME_TICKS, 4))(
-            one(r"plane latch\), ticks: mean ([0-9.]+)", float)),
+            one(r"plane latch\), ticks: mean ([0-9.]+)", float)
+        ),
         "pads_fresh": one(r"^pads: new SMPC results at (\d+) of"),
         "pad_steps": one(r"^pads: new SMPC results at \d+ of (\d+) pad steps"),
         "plots_seen": one(r"^VDP1: first plot end seen for (\d+) of"),
@@ -709,9 +836,12 @@ def read_route_run(summary: Path) -> dict:
     }
 
 
-def fps_clause(run: Mapping | None, play: tuple[int, int],
-               accepted: frozenset[int] = ACCEPTED_LATE_FRAMES,
-               reference_lost: Sequence[int] | None = None) -> dict:
+def fps_clause(
+    run: Mapping | None,
+    play: tuple[int, int],
+    accepted: frozenset[int] = ACCEPTED_LATE_FRAMES,
+    reference_lost: Sequence[int] | None = None,
+) -> dict:
     """Stage 1 two-player co-op holds 60.0 fps: the Saturn route run (no
     cartridge: stock 2 MiB, probe version 6 or later) plays all of Stage 1,
     every commit in Stage 1's play is on time except the accepted frames,
@@ -726,27 +856,46 @@ def fps_clause(run: Mapping | None, play: tuple[int, int],
     first, end = play
     bound = int(ACCEPTED_LATE_MAX_FRAMES * FRAME_TICKS)
 
-    def judge(late: Sequence[int], heavy: Mapping[int, int], lost: Sequence[int] | None) -> dict:
-        out: dict = {"stage1_play_frames": [first, end - 1], "accepted": sorted(accepted)}
+    def judge(
+        late: Sequence[int], heavy: Mapping[int, int], lost: Sequence[int] | None
+    ) -> dict:
+        out: dict = {
+            "stage1_play_frames": [first, end - 1],
+            "accepted": sorted(accepted),
+        }
         whys = []
         if (run["probe_version"] or 0) < ROUTE_PROBE_VERSION:
-            whys.append(f"probe version {run['probe_version']}, needs {ROUTE_PROBE_VERSION} (heavy frames)")
+            whys.append(
+                f"probe version {run['probe_version']}, needs {ROUTE_PROBE_VERSION} (heavy frames)"
+            )
         if run["starves"] is None:
             whys.append("the summary lacks the stream's starves")
         elif run["starves"]:
             whys.append(f"the stream starved {run['starves']} times")
         out["lost_ticks"] = lost
         if reference_lost is None:
-            whys.append("no reference lost ticks (the host native run's route lost ticks)")
+            whys.append(
+                "no reference lost ticks (the host native run's route lost ticks)"
+            )
         elif lost is None or list(lost) != list(reference_lost):
-            whys.append(f"lost ticks {lost} are not the reference's {list(reference_lost)}")
-        if run["late"] is None or run["late_listed"] is None or run["v1_dropped"] is None:
+            whys.append(
+                f"lost ticks {lost} are not the reference's {list(reference_lost)}"
+            )
+        if (
+            run["late"] is None
+            or run["late_listed"] is None
+            or run["v1_dropped"] is None
+        ):
             whys.append("the summary lacks the late commits or VDP1 drops")
         else:
             if len(run["late_listed"]) < run["late"]:
-                whys.append(f"only {len(run['late_listed'])} of {run['late']} late commits are listed")
+                whys.append(
+                    f"only {len(run['late_listed'])} of {run['late']} late commits are listed"
+                )
             if (run["route_ticks"] or 0) < end:
-                whys.append(f"the run stopped at route tick {run['route_ticks']}, before Stage 1's end ({end})")
+                whys.append(
+                    f"the run stopped at route tick {run['route_ticks']}, before Stage 1's end ({end})"
+                )
             if run["v1_dropped"]:
                 whys.append(f"{run['v1_dropped']} VDP1 lists dropped")
         in_play = sorted(f for f in late if first <= f < end)
@@ -759,12 +908,18 @@ def fps_clause(run: Mapping | None, play: tuple[int, int],
             if f not in accepted:
                 continue
             busy = heavy.get(f)
-            out["accepted_late_busy_pct"][str(f)] = None if busy is None else round(100 * busy / FRAME_TICKS, 1)
+            out["accepted_late_busy_pct"][str(f)] = (
+                None if busy is None else round(100 * busy / FRAME_TICKS, 1)
+            )
             if busy is None:
-                whys.append(f"accepted late frame {f}: busy not recorded (heavy frames)")
+                whys.append(
+                    f"accepted late frame {f}: busy not recorded (heavy frames)"
+                )
             elif busy >= bound:
-                whys.append(f"accepted late frame {f}: busy {100 * busy / FRAME_TICKS:.0f}%, "
-                            f"bound {100 * ACCEPTED_LATE_MAX_FRAMES:.0f}%")
+                whys.append(
+                    f"accepted late frame {f}: busy {100 * busy / FRAME_TICKS:.0f}%, "
+                    f"bound {100 * ACCEPTED_LATE_MAX_FRAMES:.0f}%"
+                )
         out["pass"] = not whys
         if whys:
             out["why"] = "; ".join(whys)
@@ -779,7 +934,9 @@ def fps_clause(run: Mapping | None, play: tuple[int, int],
     cases = {"one_more_late_frame": judge([*late, spare], heavy, lost)["pass"] is False}
     if in_play_accepted:
         f = in_play_accepted[0]
-        cases["accepted_frame_at_busy_bound"] = judge(late, {**heavy, f: bound}, lost)["pass"] is False
+        cases["accepted_frame_at_busy_bound"] = (
+            judge(late, {**heavy, f: bound}, lost)["pass"] is False
+        )
     if lost:
         cases["one_lost_tick_missing"] = judge(late, heavy, lost[1:])["pass"] is False
     out["failure_cases"] = cases
@@ -802,25 +959,43 @@ def timeline_clause(run: Mapping | None, genesis: Mapping | None = None) -> dict
     def judge(latency: float | None, fresh: int | None) -> list[str]:
         whys = []
         if latency is None or latency >= TIMELINE_MAX_FRAMES:
-            whys.append(f"sample to V(n+1) {latency} frames, at most {TIMELINE_MAX_FRAMES}")
+            whys.append(
+                f"sample to V(n+1) {latency} frames, at most {TIMELINE_MAX_FRAMES}"
+            )
         if genesis is None:
             whys.append("no Genesis pad sample timing (run_mdrt --pad-log)")
-        elif latency is not None and latency - genesis["mean"] >= TIMELINE_MAX_ADDED_FRAMES:
-            whys.append(f"sample to V(n+1) {latency} frames against the Genesis's {genesis['mean']}")
+        elif (
+            latency is not None
+            and latency - genesis["mean"] >= TIMELINE_MAX_ADDED_FRAMES
+        ):
+            whys.append(
+                f"sample to V(n+1) {latency} frames against the Genesis's {genesis['mean']}"
+            )
         if fresh is None or run["pad_steps"] is None or fresh != run["pad_steps"]:
             whys.append(f"new SMPC results at {fresh} of {run['pad_steps']} pad steps")
         if not (run["plots_seen"] and run["plots_before"] == run["plots_seen"]):
-            whys.append(f"VDP1 plots before V(n+1) {run['plots_before']} of {run['plots_seen']}")
+            whys.append(
+                f"VDP1 plots before V(n+1) {run['plots_before']} of {run['plots_seen']}"
+            )
         return whys
 
     lat, fresh = run["latency_frames"], run["pads_fresh"]
     whys = judge(lat, fresh)
-    out: dict = {"sample_to_plane_latch_frames": lat, "genesis": genesis,
-                 "added_frames": None if lat is None or genesis is None else round(lat - genesis["mean"], 4),
-                 "pads_fresh": fresh, "pad_steps": run["pad_steps"],
-                 "vdp1_plots_seen": run["plots_seen"], "vdp1_plots_before_next_vblank": run["plots_before"]}
-    cases = {"sample_a_frame_later": bool(judge((lat or 0.0) + 1.0, fresh)),
-             "one_pad_step_stale": bool(judge(lat, (fresh or 1) - 1))}
+    out: dict = {
+        "sample_to_plane_latch_frames": lat,
+        "genesis": genesis,
+        "added_frames": None
+        if lat is None or genesis is None
+        else round(lat - genesis["mean"], 4),
+        "pads_fresh": fresh,
+        "pad_steps": run["pad_steps"],
+        "vdp1_plots_seen": run["plots_seen"],
+        "vdp1_plots_before_next_vblank": run["plots_before"],
+    }
+    cases = {
+        "sample_a_frame_later": bool(judge((lat or 0.0) + 1.0, fresh)),
+        "one_pad_step_stale": bool(judge(lat, (fresh or 1) - 1)),
+    }
     out["failure_cases"] = cases
     out["failure_case_rejected"] = all(cases.values())
     out["pass"] = not whys and out["failure_case_rejected"]
@@ -846,12 +1021,17 @@ TITLE = 0x04
 def nohold_script(route: str, ticks: int = NOHOLD_TICKS) -> str:
     """The route cut to ``ticks`` (run_mdrt runs exactly a script's spans):
     the script for the route without the held life."""
-    return (f"# The M2.2a route cut at tick {ticks} (tools/decomp/sor2_m22b.py nohold-script).\n"
-            + cut_script(parse(route), ticks))
+    return (
+        f"# The M2.2a route cut at tick {ticks} (tools/decomp/sor2_m22b.py nohold-script).\n"
+        + cut_script(parse(route), ticks)
+    )
 
 
-def nohold_clause(ctx: Mapping[int, tuple[int, int, int]], native_report: Path | None,
-                  pictures: Path | None = None) -> dict:
+def nohold_clause(
+    ctx: Mapping[int, tuple[int, int, int]],
+    native_report: Path | None,
+    pictures: Path | None = None,
+) -> dict:
     """The route without the held life (NOHOLD_TICKS ticks): on the
     reference it plays Stage 1, then the best players screen (mode $28),
     then the title (mode 4), never leaving Stage 1; the whole-game native
@@ -867,29 +1047,44 @@ def nohold_clause(ctx: Mapping[int, tuple[int, int, int]], native_report: Path |
     if any(mode == IN_GAME and stage > 0 for mode, stage, _ in ctx.values()):
         whys.append("the route leaves Stage 1")
     play = modes.index(IN_GAME) if IN_GAME in modes else None
-    over = modes.index(GAME_OVER, play) if play is not None and GAME_OVER in modes[play:] else None
-    title = modes.index(TITLE, over) if over is not None and TITLE in modes[over:] else None
+    over = (
+        modes.index(GAME_OVER, play)
+        if play is not None and GAME_OVER in modes[play:]
+        else None
+    )
+    title = (
+        modes.index(TITLE, over) if over is not None and TITLE in modes[over:] else None
+    )
     if over is None:
         whys.append("no best players screen (mode $28) after play")
     elif title is None:
         whys.append("no title (mode 4) after the best players screen")
-    native = (native_report.read_text().splitlines()
-              if native_report is not None and native_report.exists() else [])
+    native = (
+        native_report.read_text().splitlines()
+        if native_report is not None and native_report.exists()
+        else []
+    )
     line = next((x for x in native if x.startswith("nohold ")), None)
     if line is None or not line.startswith("nohold pass:"):
         whys.append("the native run does not pass the route without the held life")
     shown = picture_clause(pictures, NOHOLD_PICTURE_TICKS)
     if shown["pass"] is False:
         whys.append("a picture differs: " + shown.get("why", ""))
-    out: dict = {"pass": False if whys else (True if shown["pass"] else None), "ticks": len(ticks),
-                 "game_over_tick": ticks[over] if over is not None else None,
-                 "title_tick": ticks[title] if title is not None else None, "native_run": line,
-                 "pictures": {k: v for k, v in shown.items() if k != "pass"}}
+    out: dict = {
+        "pass": False if whys else (True if shown["pass"] else None),
+        "ticks": len(ticks),
+        "game_over_tick": ticks[over] if over is not None else None,
+        "title_tick": ticks[title] if title is not None else None,
+        "native_run": line,
+        "pictures": {k: v for k, v in shown.items() if k != "pass"},
+    }
     if shown["pass"] is None:
         whys.append("no pictures of the route without the held life (NOHOLD_PICTURES)")
     if whys:
         out["why"] = "; ".join(whys)
     return out
+
+
 # Stage 1 play ticks whose held picture must equal the host reference's.
 # 4260 and 15230 kept stale sprites on lines 197-223 before the bottom-row
 # clear (D-113); 7462 is Stage 1's busiest frame.
@@ -901,7 +1096,9 @@ PICTURE_OFFSET = (0, 8)
 PICTURE_FAILURE_PIXEL = (160, 210)
 
 
-def picture_clause(pictures: Path | None, ticks: Sequence[int] = STAGE1_PICTURE_TICKS) -> dict:
+def picture_clause(
+    pictures: Path | None, ticks: Sequence[int] = STAGE1_PICTURE_TICKS
+) -> dict:
     """The slice shows what the reference shows during Stage 1 play: at each
     tick the held Saturn picture equals the host reference's in every pixel.
     Failure case: the first pair with one bottom-line pixel changed (a stale
@@ -932,17 +1129,27 @@ def picture_clause(pictures: Path | None, ticks: Sequence[int] = STAGE1_PICTURE_
         i = 3 * ((y + PICTURE_OFFSET[1]) * w + x + PICTURE_OFFSET[0])
         stale = bytearray(rgb)
         stale[i] ^= 0xF8
-        out["failure_case_rejected"] = compare(host, (w, h, bytes(stale)), PICTURE_OFFSET) > 0
+        out["failure_case_rejected"] = (
+            compare(host, (w, h, bytes(stale)), PICTURE_OFFSET) > 0
+        )
     out["pass"] = not whys and out["failure_case_rejected"]
     if whys:
         out["why"] = "; ".join(whys)
     return out
 
 
-def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: str,
-         parity_report: Path | None = None, native_report: Path | None = None,
-         route_run: Path | None = None, pictures: Path | None = None,
-         nohold_pictures: Path | None = None) -> dict:
+def gate(
+    run_dir: Path,
+    work: Path,
+    rom: Path,
+    candidate: Path | None,
+    command: str,
+    parity_report: Path | None = None,
+    native_report: Path | None = None,
+    route_run: Path | None = None,
+    pictures: Path | None = None,
+    nohold_pictures: Path | None = None,
+) -> dict:
     sc = scope(run_dir)
     play = stage1_play(read_ctx(run_dir / "2p.ctx"), read_display(run_dir / "2p.ctx"))
     run = read_route_run(route_run / "summary.txt") if route_run is not None else None
@@ -950,7 +1157,10 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
     # (plots_seen) frames.
     genesis = None
     if run is not None and run["route_ticks"] and run["plots_seen"]:
-        genesis = genesis_latency(run_dir / "2p.pads", (run["route_ticks"] - run["plots_seen"], run["route_ticks"]))
+        genesis = genesis_latency(
+            run_dir / "2p.pads",
+            (run["route_ticks"] - run["plots_seen"], run["route_ticks"]),
+        )
     join = p2_join(work, rom, candidate)
     lifted = lifted_entries()
     routines = json.loads((run_dir / "sor2_manifest.json").read_text())["routines"]
@@ -963,25 +1173,43 @@ def gate(run_dir: Path, work: Path, rom: Path, candidate: Path | None, command: 
     inner = inner_entries(routines, dispatched)
     slice_set = {e for e in all_entries if e < SOUND_BASE} - inner
     clauses = {
-        "slice_lifted": {"pass": True if slice_set <= lifted else None,
-                         "lifted_in_slice": len(slice_set & lifted), "slice_entries": len(slice_set),
-                         "inner_entries": len(all_entries & inner),
-                         "dispatch_targets_kept": len(all_entries & dispatched),
-                         "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE})},
-        "stage1_2p_60fps_stock_2mib": fps_clause(run, play, reference_lost=read_native_lost(native_report)),
-        "parity_every_lifted_routine": parity_clause(lifted, parity_report, native_report, inside_entries()),
+        "slice_lifted": {
+            "pass": True if slice_set <= lifted else None,
+            "lifted_in_slice": len(slice_set & lifted),
+            "slice_entries": len(slice_set),
+            "inner_entries": len(all_entries & inner),
+            "dispatch_targets_kept": len(all_entries & dispatched),
+            "sound_driver_entries": len({e for e in all_entries if e >= SOUND_BASE}),
+        },
+        "stage1_2p_60fps_stock_2mib": fps_clause(
+            run, play, reference_lost=read_native_lost(native_report)
+        ),
+        "parity_every_lifted_routine": parity_clause(
+            lifted, parity_report, native_report, inside_entries()
+        ),
         "frame_timeline_measured": timeline_clause(run, genesis),
         "stage1_pictures_match": picture_clause(pictures),
-        "cold_code_not_hot": cold_code_clause([int(h["entry"][1:], 16) for h in sc["stage1_work"]["hot_99"]]),
-        "deaths_game_over_to_title": nohold_clause(read_ctx(run_dir / "nohold.ctx"), native_report,
-                                                   nohold_pictures),
-        "p2_object_agrees_at_join_tick": {"pass": join["candidate_agrees"],
-                                          "check_sound": join["check_sound"],
-                                          "failure_case_rejected": join["failure_case_rejected"]},
+        "cold_code_not_hot": cold_code_clause(
+            [int(h["entry"][1:], 16) for h in sc["stage1_work"]["hot_99"]]
+        ),
+        "deaths_game_over_to_title": nohold_clause(
+            read_ctx(run_dir / "nohold.ctx"), native_report, nohold_pictures
+        ),
+        "p2_object_agrees_at_join_tick": {
+            "pass": join["candidate_agrees"],
+            "check_sound": join["check_sound"],
+            "failure_case_rejected": join["failure_case_rejected"],
+        },
     }
     passed = all(c["pass"] is True for c in clauses.values())
-    return {"command": command, "scope": sc, "p2_join": join, "route_run": run, "clauses": clauses,
-            "gate_pass": passed}
+    return {
+        "command": command,
+        "scope": sc,
+        "p2_join": join,
+        "route_run": run,
+        "clauses": clauses,
+        "gate_pass": passed,
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1016,7 +1244,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         cols = ["entry", "per_tick", "under", "kind", "group", "callees", "callers"]
         lines = ["rank\t" + "\t".join(cols)]
         for i, r in enumerate(rows, 1):
-            lines.append(f"{i}\t${r['entry']:06X}\t" + "\t".join(str(r[c]) for c in cols[1:]))
+            lines.append(
+                f"{i}\t${r['entry']:06X}\t" + "\t".join(str(r[c]) for c in cols[1:])
+            )
         args.out.write_text("\n".join(lines) + "\n")
         print(f"queue: {len(rows)} entries to lift")
         return 0
@@ -1031,21 +1261,41 @@ def main(argv: Sequence[str] | None = None) -> int:
         r = p2_join(args.work, args.rom, args.candidate)
         json.dump(r, sys.stdout, indent=1)
         print()
-        return 0 if r["check_sound"] and r["failure_case_rejected"] and r["candidate_agrees"] else 1
-    report = gate(args.run_dir, args.work, args.rom, args.candidate, args.command, args.parity,
-                  args.native_run, args.route_run, args.pictures, args.nohold_pictures)
+        return (
+            0
+            if r["check_sound"] and r["failure_case_rejected"] and r["candidate_agrees"]
+            else 1
+        )
+    report = gate(
+        args.run_dir,
+        args.work,
+        args.rom,
+        args.candidate,
+        args.command,
+        args.parity,
+        args.native_run,
+        args.route_run,
+        args.pictures,
+        args.nohold_pictures,
+    )
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     sc, hot = report["scope"]["slice"], report["scope"]["stage1_work"]
-    print(f"slice: {sc['entries']} entries ({sc['game_entries']} game, "
-          f"{sc['sound_driver_entries']} sound driver), {sc['instruction_starts_executed']} "
-          f"instruction starts run; {sc['seed_entries_in_slice']} seeded, "
-          f"{sc['to_lift_beyond_seeds']} to lift")
-    print(f"stage 1 work: {hot['non_idle_instructions_per_tick_mean']} insns/tick; "
-          f"entries for share {hot['entries_for_share']}; seeds own {hot['seed_share']:.1%}, "
-          f"sound driver {hot['sound_driver_share']:.1%}")
+    print(
+        f"slice: {sc['entries']} entries ({sc['game_entries']} game, "
+        f"{sc['sound_driver_entries']} sound driver), {sc['instruction_starts_executed']} "
+        f"instruction starts run; {sc['seed_entries_in_slice']} seeded, "
+        f"{sc['to_lift_beyond_seeds']} to lift"
+    )
+    print(
+        f"stage 1 work: {hot['non_idle_instructions_per_tick_mean']} insns/tick; "
+        f"entries for share {hot['entries_for_share']}; seeds own {hot['seed_share']:.1%}, "
+        f"sound driver {hot['sound_driver_share']:.1%}"
+    )
     for name, c in report["clauses"].items():
         state = {True: "PASS", False: "FAIL", None: "OPEN"}[c["pass"]]
-        print(f"{name}: {state} {json.dumps({k: v for k, v in c.items() if k not in ('pass', 'report')})}")
+        print(
+            f"{name}: {state} {json.dumps({k: v for k, v in c.items() if k not in ('pass', 'report')})}"
+        )
     print("gate:", "PASS" if report["gate_pass"] else "not passed")
     return 0 if report["gate_pass"] else 1
 

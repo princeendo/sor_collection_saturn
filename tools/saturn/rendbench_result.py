@@ -1,19 +1,19 @@
 """Results of a RENDBENCH run (saturn/rendbench/main.c, M2.2b).
 
-    python -m tools.saturn.rendbench_result results STATE
-        the bench's figures from Mednafen's save state (-autosave 1):
-        per checkpoint the flags, the free-running timer ticks (8 SH-2
-        cycles each, cache purged first) and the renderer's counts
-    python -m tools.saturn.rendbench_result pictures FRAMES_DIR HOST_DIR OUT_DIR NAME...
-        FRAMES_DIR holds the capture's frames in order (PPM, 320 x 240, the
-        picture at 0,8, as ffmpeg's scale=330:240,crop=320:240:5:0 gives
-        them). The bench shows each checkpoint between black frames: the
-        k-th run of non-black frames is checkpoint k,
-        compared with HOST_DIR/host-NAME.ppm (5-bit levels, picture_compare).
-        The k-th run's picture is its most frequent frame (the held one);
-        --skip runs (default 2, the BIOS screens) come before the first.
-        Writes OUT_DIR/saturn-NAME.png and, for a frame that differs,
-        OUT_DIR/diff-NAME.png; prints the mismatches.
+python -m tools.saturn.rendbench_result results STATE
+    the bench's figures from Mednafen's save state (-autosave 1):
+    per checkpoint the flags, the free-running timer ticks (8 SH-2
+    cycles each, cache purged first) and the renderer's counts
+python -m tools.saturn.rendbench_result pictures FRAMES_DIR HOST_DIR OUT_DIR NAME...
+    FRAMES_DIR holds the capture's frames in order (PPM, 320 x 240, the
+    picture at 0,8, as ffmpeg's scale=330:240,crop=320:240:5:0 gives
+    them). The bench shows each checkpoint between black frames: the
+    k-th run of non-black frames is checkpoint k,
+    compared with HOST_DIR/host-NAME.ppm (5-bit levels, picture_compare).
+    The k-th run's picture is its most frequent frame (the held one);
+    --skip runs (default 2, the BIOS screens) come before the first.
+    Writes OUT_DIR/saturn-NAME.png and, for a frame that differs,
+    OUT_DIR/diff-NAME.png; prints the mismatches.
 """
 
 from __future__ import annotations
@@ -31,9 +31,24 @@ from tools.saturn.ppm_tools import read_ppm, write_png
 MAGIC = b"RNDBENCH"
 HEADER_WORDS = 8
 CP_FIELDS = (
-    "frame", "flags", "replay_ticks", "build_ticks", "decoder_ticks", "commit_ticks", "cost",
-    "tiles", "tiles_v1", "map_cells", "colors", "sprite_cmds", "queued_bytes", "direct_bytes",
-    "event_bytes", "v1_waits", "unsupported", "map_rebuilds",
+    "frame",
+    "flags",
+    "replay_ticks",
+    "build_ticks",
+    "decoder_ticks",
+    "commit_ticks",
+    "cost",
+    "tiles",
+    "tiles_v1",
+    "map_cells",
+    "colors",
+    "sprite_cmds",
+    "queued_bytes",
+    "direct_bytes",
+    "event_bytes",
+    "v1_waits",
+    "unsupported",
+    "map_rebuilds",
 )
 FLAGS = ("port", "prev", "chain", "replay", "timer", "decoder")
 CYCLES_PER_TICK = 8
@@ -49,7 +64,7 @@ def find_results(state: dict[str, dict[str, bytes]]) -> list[dict[str, int]]:
                 at = blob.find(magic)
                 while at >= 0:
                     size = 4 * (HEADER_WORDS + 12 * len(CP_FIELDS))
-                    raw = blob[at:at + size]
+                    raw = blob[at : at + size]
                     if swap:
                         raw = bytes(raw[i ^ 1] for i in range(len(raw)))
                     if len(raw) == size:
@@ -67,7 +82,9 @@ def block(words: tuple[int, ...]) -> list[dict[str, int]]:
     done = words[4]
     cps = []
     for k in range(count):
-        vals = words[HEADER_WORDS + k * len(CP_FIELDS):HEADER_WORDS + (k + 1) * len(CP_FIELDS)]
+        vals = words[
+            HEADER_WORDS + k * len(CP_FIELDS) : HEADER_WORDS + (k + 1) * len(CP_FIELDS)
+        ]
         cps.append(dict(zip(CP_FIELDS, vals)))
     if done != 0x444F4E45:
         print("warning: the bench had not finished", file=sys.stderr)
@@ -78,17 +95,23 @@ def block(words: tuple[int, ...]) -> list[dict[str, int]]:
 
 def results(path: Path) -> int:
     cps = find_results(read_state(path))
-    print("frame  flags       replay  build  decoder  commit  (SH-2 cycles, cold)  renderer %frame  "
-          "tiles v1 map_cells rebuilds cmds queued_B direct_B cost")
+    print(
+        "frame  flags       replay  build  decoder  commit  (SH-2 cycles, cold)  renderer %frame  "
+        "tiles v1 map_cells rebuilds cmds queued_B direct_B cost"
+    )
     for c in cps:
         flags = ",".join(n for i, n in enumerate(FLAGS) if c["flags"] >> i & 1)
-        rep, bld, dec, com = (c[k] * CYCLES_PER_TICK for k in ("replay_ticks", "build_ticks", "decoder_ticks",
-                                                               "commit_ticks"))
+        rep, bld, dec, com = (
+            c[k] * CYCLES_PER_TICK
+            for k in ("replay_ticks", "build_ticks", "decoder_ticks", "commit_ticks")
+        )
         renderer = rep - dec + bld + com
-        print(f"{c['frame']:5d}  {flags:<33s} {rep:7d} {bld:6d} {dec:7d} {com:6d}  renderer {renderer:7d} "
-              f"{100.0 * renderer / FRAME_CYCLES:5.2f}%  {c['tiles']:4d} {c['tiles_v1']:4d} {c['map_cells']:5d} {c['map_rebuilds']:2d} "
-              f"{c['sprite_cmds']:4d} {c['queued_bytes']:6d} {c['direct_bytes']:6d} {c['cost']:6d}"
-              f"{'  UNSUPPORTED' if c['unsupported'] else ''}")
+        print(
+            f"{c['frame']:5d}  {flags:<33s} {rep:7d} {bld:6d} {dec:7d} {com:6d}  renderer {renderer:7d} "
+            f"{100.0 * renderer / FRAME_CYCLES:5.2f}%  {c['tiles']:4d} {c['tiles_v1']:4d} {c['map_cells']:5d} {c['map_rebuilds']:2d} "
+            f"{c['sprite_cmds']:4d} {c['queued_bytes']:6d} {c['direct_bytes']:6d} {c['cost']:6d}"
+            f"{'  UNSUPPORTED' if c['unsupported'] else ''}"
+        )
     return 0
 
 
@@ -96,7 +119,9 @@ def is_black(img: tuple[int, int, bytes]) -> bool:
     return max(img[2]) < 16
 
 
-def pictures(frames_dir: Path, host_dir: Path, out_dir: Path, names: Sequence[str], skip: int) -> int:
+def pictures(
+    frames_dir: Path, host_dir: Path, out_dir: Path, names: Sequence[str], skip: int
+) -> int:
     frames = sorted(frames_dir.glob("*.ppm"))
     runs: list[Path] = []
     run: dict[bytes, list[Path]] = {}
@@ -130,7 +155,12 @@ def pictures(frames_dir: Path, host_dir: Path, out_dir: Path, names: Sequence[st
         w, h, rgb = sat
         write_png(out_dir / f"saturn-{name}.png", w, h, rgb)
         if n != 0:
-            write_png(out_dir / f"diff-{name}.png", host[0], host[1], diff_image(host, sat, (0, 8)))
+            write_png(
+                out_dir / f"diff-{name}.png",
+                host[0],
+                host[1],
+                diff_image(host, sat, (0, 8)),
+            )
         print(f"{name}: mismatched {n} of {host[0] * host[1]} ({frame.name})")
     return status
 
@@ -144,7 +174,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("frames", type=Path)
     p.add_argument("host", type=Path)
     p.add_argument("out", type=Path)
-    p.add_argument("--skip", type=int, default=2, help="runs before the bench's (the BIOS screens)")
+    p.add_argument(
+        "--skip", type=int, default=2, help="runs before the bench's (the BIOS screens)"
+    )
     p.add_argument("names", nargs="+")
     args = parser.parse_args(argv)
     if args.cmd == "results":

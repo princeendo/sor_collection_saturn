@@ -17,8 +17,17 @@ from tools.saturn.frame_records import (
 
 def _records(rows, little=False, digest=0x09530CF6):
     end = "<" if little else ">"
-    head = struct.pack(end + "8H", 0x5346, 0x5231, len(rows) >> 16, len(rows) & 0xFFFF,
-                       digest >> 16, digest & 0xFFFF, 0, 0)
+    head = struct.pack(
+        end + "8H",
+        0x5346,
+        0x5231,
+        len(rows) >> 16,
+        len(rows) & 0xFFFF,
+        digest >> 16,
+        digest & 0xFFFF,
+        0,
+        0,
+    )
     body = b"".join(struct.pack(end + "4H", *row) for row in rows)
     return (head + body).ljust(0x200000, b"\0")
 
@@ -28,13 +37,20 @@ def _state(sections):
     for name, variables in sections.items():
         body = bytearray()
         for var, blob in variables.items():
-            body += bytes([len(var)]) + var.encode() + struct.pack("<I", len(blob)) + blob
+            body += (
+                bytes([len(var)]) + var.encode() + struct.pack("<I", len(blob)) + blob
+            )
         out += name.encode().ljust(32, b"\0") + struct.pack("<I", len(body)) + body
     return bytes(out)
 
 
-ROWS = [(3000, 200, 3250, 1), (9000, 300, 9400, 3), (3100, 0xFFFF, 3150, 1),
-        (3000, 250, 3300, 1), (5000, 250, 5300, 2)]
+ROWS = [
+    (3000, 200, 3250, 1),
+    (9000, 300, 9400, 3),
+    (3100, 0xFFFF, 3150, 1),
+    (3000, 250, 3300, 1),
+    (5000, 250, 5300, 2),
+]
 
 
 @pytest.mark.parametrize("little", [False, True])
@@ -46,8 +62,12 @@ def test_records_read_in_either_word_order(little: bool) -> None:
 
 
 def test_state_gives_the_cartridge_upper_half(tmp_path: Path) -> None:
-    state = _state({"MAIN": {"WorkRAML": b"\1" * 64},
-                    "CART_EXTRAM": {"LO": b"\0" * 64, "HI": _records(ROWS)}})
+    state = _state(
+        {
+            "MAIN": {"WorkRAML": b"\1" * 64},
+            "CART_EXTRAM": {"LO": b"\0" * 64, "HI": _records(ROWS)},
+        }
+    )
     path = tmp_path / "run.mca"
     path.write_bytes(gzip.compress(state))
     _, frames = records_from_state(path)

@@ -23,7 +23,9 @@ def _host_image() -> tuple[int, int, bytes]:
     return W, H, bytes(rgb)
 
 
-def _as_saturn(host: tuple[int, int, bytes], sw: int, sh: int, ox: int, oy: int) -> bytearray:
+def _as_saturn(
+    host: tuple[int, int, bytes], sw: int, sh: int, ox: int, oy: int
+) -> bytearray:
     """The host frame as Mednafen would show it: 5-bit levels expanded to 8
     bits, placed at (ox, oy) in a larger black frame."""
     hw, hh, hrgb = host

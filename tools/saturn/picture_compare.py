@@ -38,7 +38,9 @@ def host_level(v8: int) -> int:
     return _HOST_TO_5[v8]
 
 
-def _pixel_differs(host: Image, saturn: Image, x: int, y: int, ox: int, oy: int) -> bool:
+def _pixel_differs(
+    host: Image, saturn: Image, x: int, y: int, ox: int, oy: int
+) -> bool:
     hw, _, hrgb = host
     sw, sh, srgb = saturn
     sx, sy = x + ox, y + oy
@@ -53,7 +55,9 @@ def compare(host: Image, saturn: Image, offset: tuple[int, int]) -> int:
     """Host pixels whose Saturn pixel at host position + offset differs."""
     hw, hh, _ = host
     ox, oy = offset
-    return sum(_pixel_differs(host, saturn, x, y, ox, oy) for y in range(hh) for x in range(hw))
+    return sum(
+        _pixel_differs(host, saturn, x, y, ox, oy) for y in range(hh) for x in range(hw)
+    )
 
 
 def find_offset(host: Image, saturn: Image, radius: int = 24) -> tuple[int, int]:
@@ -62,12 +66,18 @@ def find_offset(host: Image, saturn: Image, radius: int = 24) -> tuple[int, int]
     counts for the best few."""
     hw, hh, _ = host
     sw, sh, _ = saturn
-    cands = [(ox, oy) for oy in range(0, min(radius, sh - hh) + 1)
-             for ox in range(0, min(radius, sw - hw) + 1)]
+    cands = [
+        (ox, oy)
+        for oy in range(0, min(radius, sh - hh) + 1)
+        for ox in range(0, min(radius, sw - hw) + 1)
+    ]
 
     def sampled(off: tuple[int, int]) -> int:
-        return sum(_pixel_differs(host, saturn, x, y, off[0], off[1])
-                   for y in range(3, hh, 7) for x in range(3, hw, 7))
+        return sum(
+            _pixel_differs(host, saturn, x, y, off[0], off[1])
+            for y in range(3, hh, 7)
+            for x in range(3, hw, 7)
+        )
 
     best = sorted(cands, key=sampled)[:4]
     return min(best, key=lambda off: (compare(host, saturn, off), off))

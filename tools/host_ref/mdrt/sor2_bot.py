@@ -18,6 +18,7 @@ the boot spans (two-port spans, ``TICKS:P1/P2``); --p2 mirror gives player
 
 OUT_DIR gets route.txt (every span run), progress.log and failures/.
 """
+
 import argparse
 import os
 import random
@@ -29,7 +30,9 @@ from pathlib import Path
 # Boot, title and menus to Stage 1 with Axel (EXP-0042's first 1,860 frames).
 BOOT = "300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S"
 # M2.2a: the same with 2 PLAYERS chosen on the menu; Axel and Blaze.
-BOOT_2P = "300:- 300:- 300:- 12:S 200:- 12:S 150:- 6:D 44:- 12:S 200:- 12:S/S 300:- 12:S"
+BOOT_2P = (
+    "300:- 300:- 300:- 12:S 200:- 12:S 150:- 6:D 44:- 12:S 200:- 12:S/S 300:- 12:S"
+)
 
 MOVES = {
     "walkR": "60:R",
@@ -82,7 +85,7 @@ BAR = 104
 
 
 def w16(m, a):
-    return int.from_bytes(m[a:a + 2], "big")
+    return int.from_bytes(m[a : a + 2], "big")
 
 
 def s16(m, a):
@@ -92,7 +95,9 @@ def s16(m, a):
 
 def state(m):
     enemies = [a for a in ENEMIES if w16(m, a)]
-    total = sum(max(0, s16(m, a + 0x80)) + BAR * max(0, s16(m, a + 0x82)) for a in enemies)
+    total = sum(
+        max(0, s16(m, a + 0x80)) + BAR * max(0, s16(m, a + 0x82)) for a in enemies
+    )
     return {
         "stage": w16(m, 0xFC42),
         "section": w16(m, 0xFC44),
@@ -106,8 +111,12 @@ def state(m):
 
 def rank(st):
     """Progress first (stage, section, spawn record), then the fight."""
-    return (st["stage"], st["section"], st["spawn"],
-            10 * st["x"] - 30 * st["enemy_total"] + 100 * st["life"] + 1000 * st["lives"])
+    return (
+        st["stage"],
+        st["section"],
+        st["spawn"],
+        10 * st["x"] - 30 * st["enemy_total"] + 100 * st["life"] + 1000 * st["lives"],
+    )
 
 
 def mirror(spans):
@@ -122,12 +131,20 @@ def mirror(spans):
 
 class Server:
     def __init__(self, path, rom, hold_life, reference=False):
-        args = [path, "--timing", "exact", "--lag-free"] if reference else \
-            [path, "--natives", "sor2", "--timing", "transfer"]
+        args = (
+            [path, "--timing", "exact", "--lag-free"]
+            if reference
+            else [path, "--natives", "sor2", "--timing", "transfer"]
+        )
         if hold_life:
             args.append("--hold-life")
-        self.proc = subprocess.Popen(args + [rom], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     text=True, bufsize=1)
+        self.proc = subprocess.Popen(
+            args + [rom],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
 
     def ask(self, line):
         self.proc.stdin.write(line + "\n")
@@ -147,9 +164,13 @@ def main():
     parser.add_argument("--style", choices=sorted(STYLES), default="brawl")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--frames", type=int, default=60000)
-    parser.add_argument("--stages", type=int, default=1, help="stop on reaching this many stages")
+    parser.add_argument(
+        "--stages", type=int, default=1, help="stop on reaching this many stages"
+    )
     parser.add_argument("--no-hold-life", action="store_true")
-    parser.add_argument("--reference", action="store_true", help="lag-free 68000 reference (M2.2a)")
+    parser.add_argument(
+        "--reference", action="store_true", help="lag-free 68000 reference (M2.2a)"
+    )
     parser.add_argument("--boot", default=BOOT, help="boot spans (two-port)")
     parser.add_argument("--p2", choices=["idle", "mirror"], default="idle")
     options = parser.parse_args()
@@ -161,7 +182,9 @@ def main():
     out = Path(options.out)
     (out / "failures").mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="bot-", dir=out))
-    server = Server(options.server, options.rom, not options.no_hold_life, options.reference)
+    server = Server(
+        options.server, options.rom, not options.no_hold_life, options.reference
+    )
     route = options.boot.split()
     reply = server.ask("run " + options.boot)
     frame = int(reply.split()[1])
@@ -181,8 +204,11 @@ def main():
                     failures += 1
                     tag = f"f{frame}-{a}-{b}"
                     (out / "failures" / f"{tag}.txt").write_text(
-                        " ".join(route + f"{chunks[a]} {chunks[b]}".split()) + "\n" +
-                        "frame %s pc %s opcode %s native %s\n" % tuple(fields[1:2] + fields[3:6]))
+                        " ".join(route + f"{chunks[a]} {chunks[b]}".split())
+                        + "\n"
+                        + "frame %s pc %s opcode %s native %s\n"
+                        % tuple(fields[1:2] + fields[3:6])
+                    )
                     continue
                 st = state((work / f"{i}.wram").read_bytes())
                 results.append((rank(st), rng.random(), a, st))
@@ -193,7 +219,11 @@ def main():
                 break
             results.sort(reverse=True)
             key, _, choice, st = results[0]
-            if best_seen is not None and key[:3] == best_seen[:3] and key[3] <= best_seen[3]:
+            if (
+                best_seen is not None
+                and key[:3] == best_seen[:3]
+                and key[3] <= best_seen[3]
+            ):
                 stalled += 1
             else:
                 stalled = 0
@@ -203,13 +233,19 @@ def main():
                 stalled = 0
             if st["lives"] < 0:
                 choice = None
-            spans = chunks[choice] if choice else ("12:S/S 48:-" if options.p2 == "mirror" else "12:S 48:-")
+            spans = (
+                chunks[choice]
+                if choice
+                else ("12:S/S 48:-" if options.p2 == "mirror" else "12:S 48:-")
+            )
             reply = server.ask("run " + spans).split()
             frame = int(reply[1])
             route += spans.split()
-            log.write(f"{frame} {choice} stage {st['stage']} section {st['section']} "
-                      f"spawn {st['spawn']:06X} x {st['x']} enemies {st['enemy_total']} "
-                      f"lives {st['lives']} faults {failures}\n")
+            log.write(
+                f"{frame} {choice} stage {st['stage']} section {st['section']} "
+                f"spawn {st['spawn']:06X} x {st['x']} enemies {st['enemy_total']} "
+                f"lives {st['lives']} faults {failures}\n"
+            )
             log.flush()
             if reply[2] == "1":
                 log.write(f"{frame} chosen chunk faulted: {' '.join(reply)}\n")

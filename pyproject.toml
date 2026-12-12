@@ -22,6 +22,8 @@ addopts = "-ra"
 testpaths = ["tests"]
 
 [tool.ruff]
+# Preserve pre-pivot experiment scripts as recorded.
+extend-exclude = ["research/experiments/EXP-00[0-9][0-9]", "research/experiments/EXP-0100"]
 target-version = "py312"
 line-length = 88
 

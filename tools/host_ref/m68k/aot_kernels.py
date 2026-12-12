@@ -39,12 +39,42 @@ _ROUTINES = (
         "fab5a9521e4b836c7a0e075a4faf4a91af6df7f59e03c7640678199e7fa58fb0",
         {0x10658: "zram_copy"},
     ),
-    (0x807E, 0x8084, "c5aea7c9adda7555de1fec73106108a34eeb48c59bcf65400f8037d52f5a1947", {0x807E: "words"}),
-    (0xB9F0, 0xB9FA, "b1dce0941e482da65a2d711012efdda61abd71e95062578f6378758c9301a500", {0xB9F0: "offset_words"}),
-    (0x19B34, 0x19B48, "aedb6ddc693d55a5b05fa0c1793c9812d721adba30c6c3feb2f2be2dec36a1c9", {0x19B34: "map_pairs"}),
-    (0x8394, 0x83E4, "81ee5a740ef72aea8b95a6beb55c4d05c8a0a0dac0093e2750fb837802439493", {0x8394: "attributes"}),
-    (0x19808, 0x19846, "cd0266f4e253a1746b26212cac799b051c36c1d036999519b92259bb5bbc5126", {0x19808: "plane_col", 0x1982A: "plane_rows"}),
-    (0x1955A, 0x1956E, "faafcde39842fd663a7e81e8b444f15e154f3afc007d320880a1e808cd5dabf4", {0x1955A: "col_pairs"}),
+    (
+        0x807E,
+        0x8084,
+        "c5aea7c9adda7555de1fec73106108a34eeb48c59bcf65400f8037d52f5a1947",
+        {0x807E: "words"},
+    ),
+    (
+        0xB9F0,
+        0xB9FA,
+        "b1dce0941e482da65a2d711012efdda61abd71e95062578f6378758c9301a500",
+        {0xB9F0: "offset_words"},
+    ),
+    (
+        0x19B34,
+        0x19B48,
+        "aedb6ddc693d55a5b05fa0c1793c9812d721adba30c6c3feb2f2be2dec36a1c9",
+        {0x19B34: "map_pairs"},
+    ),
+    (
+        0x8394,
+        0x83E4,
+        "81ee5a740ef72aea8b95a6beb55c4d05c8a0a0dac0093e2750fb837802439493",
+        {0x8394: "attributes"},
+    ),
+    (
+        0x19808,
+        0x19846,
+        "cd0266f4e253a1746b26212cac799b051c36c1d036999519b92259bb5bbc5126",
+        {0x19808: "plane_col", 0x1982A: "plane_rows"},
+    ),
+    (
+        0x1955A,
+        0x1956E,
+        "faafcde39842fd663a7e81e8b444f15e154f3afc007d320880a1e808cd5dabf4",
+        {0x1955A: "col_pairs"},
+    ),
 )
 # The World sound driver's YM2612 write routines (EXP-0027): called with
 # JSR d16(PC), they run natively at the call site and return there.
@@ -84,8 +114,10 @@ _YM_DRIVER_BULK = (
         " * settled at its start if it reaches the Z80 area, then any Z80 bus\n"
         " * wait, which is also when its access happens, then its cost.",
     ),
-    ("    uint32_t cyc;\n    uint32_t rdl;\n    uint32_t insns;\n} aot_ym_t;",
-     "    uint32_t cyc;\n    uint32_t insns;\n} aot_ym_t;"),
+    (
+        "    uint32_t cyc;\n    uint32_t rdl;\n    uint32_t insns;\n} aot_ym_t;",
+        "    uint32_t cyc;\n    uint32_t insns;\n} aot_ym_t;",
+    ),
     (
         "/* Start an instruction: the refresh delay, as AOT_REFRESH. */\n"
         "static inline void aot_ym_insn(aot_ym_t *k) {\n"
@@ -93,8 +125,7 @@ _YM_DRIVER_BULK = (
         "        k->rdl = k->cyc + k->cpu->refresh_period;\n"
         "        k->cyc += 2u;\n"
         "    }\n",
-        "/* Start an instruction. */\n"
-        "static inline void aot_ym_insn(aot_ym_t *k) {\n",
+        "/* Start an instruction. */\nstatic inline void aot_ym_insn(aot_ym_t *k) {\n",
     ),
     (
         "/* A Z80-area access of the current instruction: the wait, then its time. */\n"
@@ -115,8 +146,10 @@ _YM_DRIVER_BULK = (
         " * JSR to `routine` returning to `ret`. Returns the elapsed cycles and\n"
         " * instruction count by value:",
     ),
-    ("    uint32_t cyc;\n    uint32_t rdl;\n    uint32_t insns;\n} aot_ym_out_t;",
-     "    uint32_t cyc;\n    uint32_t insns;\n} aot_ym_out_t;"),
+    (
+        "    uint32_t cyc;\n    uint32_t rdl;\n    uint32_t insns;\n} aot_ym_out_t;",
+        "    uint32_t cyc;\n    uint32_t insns;\n} aot_ym_out_t;",
+    ),
     ("uint32_t cyc, uint32_t rdl) {", "uint32_t cyc) {"),
     ("cyc, rdl, 0u };", "cyc, 0u };"),
     ("{ k.cyc, k.rdl, k.insns }", "{ k.cyc, k.insns }"),
@@ -143,11 +176,11 @@ def _ym_driver_bulk() -> list[str]:
 
 def _stream(rom: bytes, pc: int) -> str | None:
     # Consecutive MOVE.L D1,(A1)[+] or (A1)+,(A2)[+].
-    op = rom[pc:pc + 2]
+    op = rom[pc : pc + 2]
     if op not in (b"\x22\xc1", b"\x22\x81", b"\x24\xd9", b"\x24\x99"):
         return None
     count = 1
-    while count < 32 and rom[pc + 2*count:pc + 2*count + 2] == op:
+    while count < 32 and rom[pc + 2 * count : pc + 2 * count + 2] == op:
         count += 1
     if count < 4:
         return None
@@ -156,14 +189,17 @@ def _stream(rom: bytes, pc: int) -> str | None:
     chunk = 6 if reads else 10
     charges = []
     for i in range(0, count, chunk):
-        costs = ", ".join([str(cost)] * min(count-i, chunk))
+        costs = ", ".join([str(cost)] * min(count - i, chunk))
         charges.append(f"T({costs});")
     values = {
-        "COUNT": str(count), "BYTES": str(4 * count) + "u",
-        "DEST_REG": "2" if reads else "1", "READS": str(int(reads)),
+        "COUNT": str(count),
+        "BYTES": str(4 * count) + "u",
+        "DEST_REG": "2" if reads else "1",
+        "READS": str(int(reads)),
         "ADVANCE": str(int(bool(op[1] & 0x40))),
         "MAX_TIME": str((cost + 2) * count) + "u",
-        "CHARGE": "\n            ".join(charges), "TARGET": hex(pc + count * 2),
+        "CHARGE": "\n            ".join(charges),
+        "TARGET": hex(pc + count * 2),
     }
     body = (_ROOT / "stream.inc").read_text()
     for name, value in values.items():
@@ -173,9 +209,9 @@ def _stream(rom: bytes, pc: int) -> str | None:
 
 def _ym_call(rom: bytes, pc: int) -> str | None:
     """A guarded native call at a JSR d16(PC) to a YM2612 write routine."""
-    if rom[pc:pc + 2] != b"\x4e\xba" or pc + 4 > len(rom):
+    if rom[pc : pc + 2] != b"\x4e\xba" or pc + 4 > len(rom):
         return None
-    target = pc + 2 + int.from_bytes(rom[pc + 2:pc + 4], "big", signed=True)
+    target = pc + 2 + int.from_bytes(rom[pc + 2 : pc + 4], "big", signed=True)
     routine = _YM_ROUTINES.get(target)
     if routine is None:
         return None
@@ -194,7 +230,8 @@ def _descriptor_bit(save: bool) -> str:
     snapshot = (
         "AOT_DW(6) = control | (bit ? AOT_SR_C | AOT_SR_X : 0u) | "
         "(bits == 0u ? AOT_SR_Z : 0u);"
-        if save else ""
+        if save
+        else ""
     )
     return f"""bit = bits & 1u;
             bits >>= 1;

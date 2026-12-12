@@ -23,24 +23,34 @@ from tools.pack import adp
 REPO = Path(__file__).resolve().parents[2]
 
 
-def ram_image(head: bytes, hdr: adp.AdpHeader | None, tick_step: int = drv.TICK_STEP_32K) -> bytes:
+def ram_image(
+    head: bytes, hdr: adp.AdpHeader | None, tick_step: int = drv.TICK_STEP_32K
+) -> bytes:
     ram = bytearray(0x80000)
     _, labels = drv.assemble(drv.PROGRAM, drv.ORIGIN)
     vectors = [drv.STACK, drv.ORIGIN] + [labels["halt"]] * 254
     for i, v in enumerate(vectors):
-        ram[4 * i:4 * i + 4] = v.to_bytes(4, "big")
+        ram[4 * i : 4 * i + 4] = v.to_bytes(4, "big")
     prog = drv.program()
-    ram[drv.ORIGIN:drv.ORIGIN + len(prog)] = prog
-    ram[drv.TABLE:drv.TABLE + drv.TABLE_BYTES] = drv.table()
-    ram[drv.LOOP_HEAD:drv.LOOP_HEAD + len(head)] = head
+    ram[drv.ORIGIN : drv.ORIGIN + len(prog)] = prog
+    ram[drv.TABLE : drv.TABLE + drv.TABLE_BYTES] = drv.table()
+    ram[drv.LOOP_HEAD : drv.LOOP_HEAD + len(head)] = head
     mb = drv.MAILBOX
     struct.pack_into(">I", ram, mb + drv.MB_TICK_STEP, tick_step)
     if hdr is not None:
         rejoin = hdr.loop_start + hdr.loop_head_bytes
-        struct.pack_into(">III", ram, mb + drv.MB_LOOP_END, hdr.loop_end, hdr.loop_head_bytes,
-                         hdr.loop_end - rejoin)
+        struct.pack_into(
+            ">III",
+            ram,
+            mb + drv.MB_LOOP_END,
+            hdr.loop_end,
+            hdr.loop_head_bytes,
+            hdr.loop_end - rejoin,
+        )
         struct.pack_into(">H", ram, mb + drv.MB_LOOP_FLAG, 1)
-        struct.pack_into(">hHhHhHhH", ram, mb + drv.MB_STATE0, *hdr.loop_state[0], *hdr.loop_state[1])
+        struct.pack_into(
+            ">hHhHhHhH", ram, mb + drv.MB_STATE0, *hdr.loop_state[0], *hdr.loop_state[1]
+        )
     return bytes(ram)
 
 
@@ -50,13 +60,28 @@ def runner(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if cc is None:
         pytest.skip("C compiler not available")
     exe = tmp_path_factory.mktemp("drv") / "scsp_drv68k_run"
-    subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    f"-I{REPO / 'tools/host_ref/mdrt'}", str(REPO / "tests/c/scsp_drv68k_run.c"),
-                    str(REPO / "tools/host_ref/mdrt/m68k.c"), "-o", str(exe)], check=True)
+    subprocess.run(
+        [
+            cc,
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            f"-I{REPO / 'tools/host_ref/mdrt'}",
+            str(REPO / "tests/c/scsp_drv68k_run.c"),
+            str(REPO / "tools/host_ref/mdrt/m68k.c"),
+            "-o",
+            str(exe),
+        ],
+        check=True,
+    )
     return exe
 
 
-def synthetic_loop(loop_start: int, loop_len: int) -> tuple[list[int], list[int], list[int], list[int]]:
+def synthetic_loop(
+    loop_start: int, loop_len: int
+) -> tuple[list[int], list[int], list[int], list[int]]:
     """A periodic stereo signal (exact period loop_len) after an intro."""
     rnd = random.Random(7)
     noise = [rnd.randint(-3000, 3000) for _ in range(loop_len)]
@@ -65,7 +90,9 @@ def synthetic_loop(loop_start: int, loop_len: int) -> tuple[list[int], list[int]
         if n < loop_start:
             return int(6000 * math.sin(n * 0.01 * (ch + 1)))
         k = (n - loop_start) % loop_len
-        v = 20000 * math.sin(2 * math.pi * 7 * k / loop_len + ch) + noise[k] * (1 - 2 * ch)
+        v = 20000 * math.sin(2 * math.pi * 7 * k / loop_len + ch) + noise[k] * (
+            1 - 2 * ch
+        )
         return max(-32768, min(32767, int(v)))
 
     end = loop_start + loop_len
@@ -91,20 +118,37 @@ def test_table_matches_reference_decoder() -> None:
 
 
 @pytest.mark.parametrize("tick_step", [drv.TICK_STEP_32K, drv.TICK_STEP_44K])
-def test_slots_play_the_reference_across_three_wraps(runner: Path, tmp_path: Path, tick_step: int) -> None:
+def test_slots_play_the_reference_across_three_wraps(
+    runner: Path, tmp_path: Path, tick_step: int
+) -> None:
     loop_start, loop_len = 5_123, 41_000
     left, right, hl, hr = synthetic_loop(loop_start, loop_len)
-    blob, hdr = adp.build(left, right, 44100, (loop_start, loop_start + loop_len), (hl, hr))
+    blob, hdr = adp.build(
+        left, right, 44100, (loop_start, loop_start + loop_len), (hl, hr)
+    )
     _, head, body = adp.parse(blob)
     (tmp_path / "ram.bin").write_bytes(ram_image(head, hdr, tick_step))
     (tmp_path / "body.bin").write_bytes(body)
     want_l, want_r = adp.playback(blob, wraps=3)
     samples = len(want_l) + 3000
     rejoin = hdr.loop_start + hdr.loop_head_bytes
-    res = subprocess.run([str(runner), "play", str(tmp_path / "ram.bin"), str(tmp_path / "body.bin"),
-                          str(hdr.loop_end), str(rejoin), str(samples), "2048",
-                          str(tmp_path / "out.pcm"), str(tick_step // 256)],
-                         capture_output=True, text=True, check=True)
+    res = subprocess.run(
+        [
+            str(runner),
+            "play",
+            str(tmp_path / "ram.bin"),
+            str(tmp_path / "body.bin"),
+            str(hdr.loop_end),
+            str(rejoin),
+            str(samples),
+            "2048",
+            str(tmp_path / "out.pcm"),
+            str(tick_step // 256),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     stats = dict(line.split() for line in res.stdout.split("\n") if line)
     assert int(stats["late"]) == 0 and int(stats["starves"]) == 0
     assert int(stats["stray_writes"]) == 0
@@ -116,23 +160,41 @@ def test_slots_play_the_reference_across_three_wraps(runner: Path, tmp_path: Pat
     lead = next(i for i, v in enumerate(got_l) if v != 0)
     start = lead - next(i for i, v in enumerate(want_l) if v != 0)
     assert 0 < start < 1400, start
-    assert list(got_l[start:start + len(want_l)]) == want_l
-    assert list(got_r[start:start + len(want_r)]) == want_r
+    assert list(got_l[start : start + len(want_l)]) == want_l
+    assert list(got_r[start : start + len(want_r)]) == want_r
 
 
-def _play(runner: Path, tmp_path: Path, extra: list[int]) -> tuple[dict, list[int], list[int], list[int], list[int]]:
+def _play(
+    runner: Path, tmp_path: Path, extra: list[int]
+) -> tuple[dict, list[int], list[int], list[int], list[int]]:
     loop_start, loop_len = 5_123, 41_000
     left, right, hl, hr = synthetic_loop(loop_start, loop_len)
-    blob, hdr = adp.build(left, right, 44100, (loop_start, loop_start + loop_len), (hl, hr))
+    blob, hdr = adp.build(
+        left, right, 44100, (loop_start, loop_start + loop_len), (hl, hr)
+    )
     _, head, body = adp.parse(blob)
     (tmp_path / "ram.bin").write_bytes(ram_image(head, hdr, drv.TICK_STEP_44K))
     (tmp_path / "body.bin").write_bytes(body)
     want_l, want_r = adp.playback(blob, wraps=1)
     rejoin = hdr.loop_start + hdr.loop_head_bytes
-    res = subprocess.run([str(runner), "play", str(tmp_path / "ram.bin"), str(tmp_path / "body.bin"),
-                          str(hdr.loop_end), str(rejoin), "60000", "2048", str(tmp_path / "out.pcm"),
-                          str(drv.TICK_STEP_44K // 256), *map(str, extra)],
-                         capture_output=True, text=True, check=True)
+    res = subprocess.run(
+        [
+            str(runner),
+            "play",
+            str(tmp_path / "ram.bin"),
+            str(tmp_path / "body.bin"),
+            str(hdr.loop_end),
+            str(rejoin),
+            "60000",
+            "2048",
+            str(tmp_path / "out.pcm"),
+            str(drv.TICK_STEP_44K // 256),
+            *map(str, extra),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     stats = dict(line.split() for line in res.stdout.split("\n") if line)
     out = (tmp_path / "out.pcm").read_bytes()
     got = struct.unpack(f">{len(out) // 2}h", out)
@@ -144,18 +206,42 @@ def test_pause_resumes_where_it_stopped(runner: Path, tmp_path: Path) -> None:
     silence, then the stream from the slots' position at the pause (up to
     one timer step, 256 samples, before what was last heard)."""
     pause_at = 20_000
-    stats, got_l, got_r, want_l, want_r = _play(runner, tmp_path, [pause_at, 2_000_000, 0])
-    assert int(stats["keys"]) == 2 and int(stats["late"]) == 0 and int(stats["stray_writes"]) == 0
-    start = next(i for i, v in enumerate(got_l) if v != 0) - next(i for i, v in enumerate(want_l) if v != 0)
+    stats, got_l, got_r, want_l, want_r = _play(
+        runner, tmp_path, [pause_at, 2_000_000, 0]
+    )
+    assert (
+        int(stats["keys"]) == 2
+        and int(stats["late"]) == 0
+        and int(stats["stray_writes"]) == 0
+    )
+    start = next(i for i, v in enumerate(got_l) if v != 0) - next(
+        i for i, v in enumerate(want_l) if v != 0
+    )
     heard = pause_at - start  # stream samples out before the pause (at least)
-    assert got_l[start:pause_at] == want_l[:heard] and got_r[start:pause_at] == want_r[:heard]
+    assert (
+        got_l[start:pause_at] == want_l[:heard]
+        and got_r[start:pause_at] == want_r[:heard]
+    )
     # what was out when the slots went off (the runner checks between steps)
-    cut = next(i for i in range(pause_at, len(got_l)) if got_l[i:i + 512] == [0] * 512 and got_r[i:i + 512] == [0] * 512)
-    tail_l, tail_r = got_l[cut + 512:cut + 512 + 20_000], got_r[cut + 512:cut + 512 + 20_000]
+    cut = next(
+        i
+        for i in range(pause_at, len(got_l))
+        if got_l[i : i + 512] == [0] * 512 and got_r[i : i + 512] == [0] * 512
+    )
+    tail_l, tail_r = (
+        got_l[cut + 512 : cut + 512 + 20_000],
+        got_r[cut + 512 : cut + 512 + 20_000],
+    )
     stream_cut = cut - start
-    j = next(j for j in range(stream_cut - 300, stream_cut + 1) if want_l[j:j + 2_000] == tail_l[:2_000])
+    j = next(
+        j
+        for j in range(stream_cut - 300, stream_cut + 1)
+        if want_l[j : j + 2_000] == tail_l[:2_000]
+    )
     assert stream_cut - j <= 256, (stream_cut, j)
-    assert tail_l == want_l[j:j + len(tail_l)] and tail_r == want_r[j:j + len(tail_r)]
+    assert (
+        tail_l == want_l[j : j + len(tail_l)] and tail_r == want_r[j : j + len(tail_r)]
+    )
 
 
 def test_stop_silences_both_channels_together(runner: Path, tmp_path: Path) -> None:
@@ -178,10 +264,16 @@ def test_stop_silences_both_channels_together(runner: Path, tmp_path: Path) -> N
 def test_decode_cost_on_the_host_core(runner: Path, tmp_path: Path) -> None:
     rnd = random.Random(3)
     ram = bytearray(ram_image(b"", None, drv.TICK_STEP_44K))
-    ram[drv.FIFO:drv.FIFO + drv.FIFO_BYTES] = bytes(rnd.randrange(256) for _ in range(drv.FIFO_BYTES))
+    ram[drv.FIFO : drv.FIFO + drv.FIFO_BYTES] = bytes(
+        rnd.randrange(256) for _ in range(drv.FIFO_BYTES)
+    )
     (tmp_path / "ram.bin").write_bytes(ram)
-    res = subprocess.run([str(runner), "bench", str(tmp_path / "ram.bin"), "131072"],
-                         capture_output=True, text=True, check=True)
+    res = subprocess.run(
+        [str(runner), "bench", str(tmp_path / "ram.bin"), "131072"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     stats = dict(line.split() for line in res.stdout.split("\n") if line)
     per = float(stats["cycles_per_stereo_sample"])
     print(f"host 68000 core: {per:.2f} cycles per stereo sample")

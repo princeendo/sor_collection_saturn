@@ -54,11 +54,15 @@ class Insn:
 
 
 def _u16(rom: bytes, a: int) -> int | None:
-    return int.from_bytes(rom[a:a + 2], "big") if 0 <= a and a + 2 <= len(rom) else None
+    return (
+        int.from_bytes(rom[a : a + 2], "big") if 0 <= a and a + 2 <= len(rom) else None
+    )
 
 
 def _u32(rom: bytes, a: int) -> int | None:
-    return int.from_bytes(rom[a:a + 4], "big") if 0 <= a and a + 4 <= len(rom) else None
+    return (
+        int.from_bytes(rom[a : a + 4], "big") if 0 <= a and a + 4 <= len(rom) else None
+    )
 
 
 def _s16(v: int) -> int:
@@ -147,7 +151,9 @@ class _Builder:
         if size == 1:
             w = _u16(self.rom, a)
             if w is not None and (w >> 8) not in (0x00, 0xFF):
-                self.ok = False  # an assembler writes a byte immediate as $00xx or $FFxx
+                self.ok = (
+                    False  # an assembler writes a byte immediate as $00xx or $FFxx
+                )
         return _u32(self.rom, a) if size == 4 else _u16(self.rom, a)
 
 
@@ -249,7 +255,12 @@ def decode(rom: bytes, pc: int) -> Insn | None:
             b.ea(ea6, 2, DATA)
         elif (op & 0xFFC0) == 0x46C0:  # MOVE to SR
             b.ea(ea6, 2, DATA)
-        elif (op & 0xFF00) in (0x4000, 0x4200, 0x4400, 0x4600) and ss != 3:  # NEGX CLR NEG NOT
+        elif (op & 0xFF00) in (
+            0x4000,
+            0x4200,
+            0x4400,
+            0x4600,
+        ) and ss != 3:  # NEGX CLR NEG NOT
             b.ea(ea6, SIZES[ss], DATA_ALT)
         elif (op & 0xFFC0) == 0x4800:  # NBCD
             b.ea(ea6, 1, DATA_ALT)
@@ -367,4 +378,6 @@ def decode(rom: bytes, pc: int) -> Insn | None:
         return None
     if b.pc + b.length > len(rom):
         return None
-    return Insn(pc, b.length, op, kind, target, pc_index_base, pc_index_read, tuple(b.addresses))
+    return Insn(
+        pc, b.length, op, kind, target, pc_index_base, pc_index_read, tuple(b.addresses)
+    )

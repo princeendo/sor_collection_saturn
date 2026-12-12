@@ -49,7 +49,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("state", type=Path, help="Mednafen save state (.mca)")
     parser.add_argument("frames", type=int, help="the route's frame count")
-    parser.add_argument("wram", type=lambda v: int(v, 16), help="its final work RAM digest (hex)")
+    parser.add_argument(
+        "wram", type=lambda v: int(v, 16), help="its final work RAM digest (hex)"
+    )
     args = parser.parse_args(argv)
     memory = bus_order(read_state(args.state)["MAIN"]["WorkRAMH"])
     # The result struct holds a nonzero digest; other copies of the pair may not.

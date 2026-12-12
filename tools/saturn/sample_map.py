@@ -152,8 +152,11 @@ def table(symbols: Sequence[tuple[int, str]]) -> list[Entry]:
     those in the sampled span are kept. Where several symbols share an
     address the lowest class and id win.
     """
-    keyed = sorted((addr & ADDRESS_MASK, *classify(name)) for addr, name in symbols
-                   if SPAN_START <= addr & ADDRESS_MASK < SPAN_END)
+    keyed = sorted(
+        (addr & ADDRESS_MASK, *classify(name))
+        for addr, name in symbols
+        if SPAN_START <= addr & ADDRESS_MASK < SPAN_END
+    )
     entries: list[Entry] = []
     for start, cls, rid in keyed:
         if entries and entries[-1][0] == start:

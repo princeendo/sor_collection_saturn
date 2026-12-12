@@ -140,7 +140,9 @@ def emit_compact(lines: Sequence[Line], source: str, name: str) -> str:
             spans.append((chunk, index[pair]))
             left -= chunk
     if len(pairs) > 0x100:
-        raise ValueError(f"{len(pairs)} distinct button pairs: the compact form holds 256")
+        raise ValueError(
+            f"{len(pairs)} distinct button pairs: the compact form holds 256"
+        )
     if not spans:
         pairs, spans = [(0, 0)], [(0, 0)]
     out = [
@@ -152,7 +154,7 @@ def emit_compact(lines: Sequence[Line], source: str, name: str) -> str:
         f"static const uint8_t {name}[][2] = {{",
     ]
     for i in range(0, len(spans), 8):
-        out.append("    " + " ".join(f"{{ {t}u, {k}u }}," for t, k in spans[i:i + 8]))
+        out.append("    " + " ".join(f"{{ {t}u, {k}u }}," for t, k in spans[i : i + 8]))
     out.append("};")
     return "\n".join(out) + "\n"
 
@@ -161,12 +163,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("script", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--name", default="k_sat_pad_script",
-                        help="the C array's name (default k_sat_pad_script)")
-    parser.add_argument("--ticks", type=int,
-                        help="keep only the first TICKS ticks (a route cut short)")
-    parser.add_argument("--compact", action="store_true",
-                        help="the compact route form (SOR2_ROUTE builds)")
+    parser.add_argument(
+        "--name",
+        default="k_sat_pad_script",
+        help="the C array's name (default k_sat_pad_script)",
+    )
+    parser.add_argument(
+        "--ticks", type=int, help="keep only the first TICKS ticks (a route cut short)"
+    )
+    parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="the compact route form (SOR2_ROUTE builds)",
+    )
     args = parser.parse_args(argv)
     try:
         lines = parse(args.script.read_text(encoding="utf-8"))
@@ -183,8 +192,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             left -= kept[-1].ticks
         lines = kept
     try:
-        text = (emit_compact(lines, args.script.name, args.name) if args.compact
-                else emit_c(lines, args.script.name, args.name))
+        text = (
+            emit_compact(lines, args.script.name, args.name)
+            if args.compact
+            else emit_c(lines, args.script.name, args.name)
+        )
     except ValueError as exc:
         print(f"{args.script}: {exc}", file=sys.stderr)
         return 1

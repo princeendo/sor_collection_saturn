@@ -56,12 +56,20 @@ def spike_histogram(low_wram: bytes) -> tuple[list[int], int, int, int]:
     Mednafen's little-endian words, high word first."""
     words = struct.unpack_from(f"<{LOW_BUCKETS + 6}H", low_wram, LOW_HIST_OFFSET)
     t = words[LOW_BUCKETS:]
-    return (list(words[:LOW_BUCKETS]), (t[0] << 16) | t[1], (t[2] << 16) | t[3],
-            (t[4] << 16) | t[5])
+    return (
+        list(words[:LOW_BUCKETS]),
+        (t[0] << 16) | t[1],
+        (t[2] << 16) | t[3],
+        (t[4] << 16) | t[5],
+    )
 
 
-def by_function(buckets: Sequence[int], symbols: Sequence[tuple[int, str]],
-                base: int = BASE, shift: int = SHIFT) -> Counter[str]:
+def by_function(
+    buckets: Sequence[int],
+    symbols: Sequence[tuple[int, str]],
+    base: int = BASE,
+    shift: int = SHIFT,
+) -> Counter[str]:
     starts = [addr & ADDRESS_MASK for addr, _ in symbols]
     names = [name for _, name in symbols]
     totals: Counter[str] = Counter()
@@ -74,14 +82,21 @@ def by_function(buckets: Sequence[int], symbols: Sequence[tuple[int, str]],
     return totals
 
 
-def report(buckets: Sequence[int], other: int, wait: int, symbols: Sequence[tuple[int, str]],
-           top: int) -> str:
+def report(
+    buckets: Sequence[int],
+    other: int,
+    wait: int,
+    symbols: Sequence[tuple[int, str]],
+    top: int,
+) -> str:
     funcs = by_function(buckets, symbols)
     total = sum(buckets) + other + wait
     busy = total - wait
     saturated = sum(1 for c in buckets if c == SATURATED)
-    out = [f"{total} samples: {busy} busy, {wait} waiting for the display, {other} outside"
-           f" High WRAM; {saturated} saturated buckets"]
+    out = [
+        f"{total} samples: {busy} busy, {wait} waiting for the display, {other} outside"
+        f" High WRAM; {saturated} saturated buckets"
+    ]
     out.append("   samples  busy%  function")
     for name, count in funcs.most_common(top):
         out.append(f"{count:10} {100.0 * count / busy:6.2f}  {name}")
@@ -100,24 +115,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("state", type=Path)
     parser.add_argument("nm", type=Path)
     parser.add_argument("--top", type=int, default=40)
-    parser.add_argument("--spike", action="store_true",
-                        help="a BENCH_SAMPLE_SPIKE image: also the cold code histogram")
+    parser.add_argument(
+        "--spike",
+        action="store_true",
+        help="a BENCH_SAMPLE_SPIKE image: also the cold code histogram",
+    )
     args = parser.parse_args(argv)
     low = read_state(args.state)["MAIN"]["WorkRAML"]
     buckets, other, wait = histogram(low)
     symbols = parse_nm(args.nm.read_text(encoding="utf-8"))
     if args.spike:
         cold, frames, kept, full = spike_histogram(low)
-        sys.stdout.write(f"{frames} slow frames, {kept} samples kept"
-                         f" ({kept / max(frames, 1):.1f} a frame), {full} filled the buffer;"
-                         f" the WAIT bucket counts every frame\n")
+        sys.stdout.write(
+            f"{frames} slow frames, {kept} samples kept"
+            f" ({kept / max(frames, 1):.1f} a frame), {full} filled the buffer;"
+            f" the WAIT bucket counts every frame\n"
+        )
     sys.stdout.write(report(buckets, other, wait, symbols, args.top))
     if args.spike:
         funcs = by_function(cold, symbols, LOW_BASE, LOW_SHIFT)
         total = sum(cold)
-        sys.stdout.write(f"cold code, {total} of the {other} samples outside High WRAM:\n")
+        sys.stdout.write(
+            f"cold code, {total} of the {other} samples outside High WRAM:\n"
+        )
         for name, count in funcs.most_common(args.top):
-            sys.stdout.write(f"{count:10} {100.0 * count / max(total, 1):6.2f}  {name}\n")
+            sys.stdout.write(
+                f"{count:10} {100.0 * count / max(total, 1):6.2f}  {name}\n"
+            )
     return 0
 
 

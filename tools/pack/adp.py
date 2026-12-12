@@ -57,12 +57,94 @@ VERSION = 1
 FLAG_LOOP = 1
 
 STEPS = (
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
-    50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
-    253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
-    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
-    3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
-    11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    16,
+    17,
+    19,
+    21,
+    23,
+    25,
+    28,
+    31,
+    34,
+    37,
+    41,
+    45,
+    50,
+    55,
+    60,
+    66,
+    73,
+    80,
+    88,
+    97,
+    107,
+    118,
+    130,
+    143,
+    157,
+    173,
+    190,
+    209,
+    230,
+    253,
+    279,
+    307,
+    337,
+    371,
+    408,
+    449,
+    494,
+    544,
+    598,
+    658,
+    724,
+    796,
+    876,
+    963,
+    1060,
+    1166,
+    1282,
+    1411,
+    1552,
+    1707,
+    1878,
+    2066,
+    2272,
+    2499,
+    2749,
+    3024,
+    3327,
+    3660,
+    4026,
+    4428,
+    4871,
+    5358,
+    5894,
+    6484,
+    7132,
+    7845,
+    8630,
+    9493,
+    10442,
+    11487,
+    12635,
+    13899,
+    15289,
+    16818,
+    18500,
+    20350,
+    22385,
+    24623,
+    27086,
+    29794,
     32767,
 )
 INDEX_ADJUST = (-1, -1, -1, -1, 2, 4, 6, 8)
@@ -151,8 +233,9 @@ def decode_channel(nibbles: Sequence[int], state: ChannelState) -> list[int]:
     return out
 
 
-def encode_stereo(left: Sequence[int], right: Sequence[int],
-                  ls: ChannelState, rs: ChannelState) -> bytes:
+def encode_stereo(
+    left: Sequence[int], right: Sequence[int], ls: ChannelState, rs: ChannelState
+) -> bytes:
     if len(left) != len(right):
         raise ValueError("channels differ in length")
     hi = encode_channel(left, ls)
@@ -160,9 +243,13 @@ def encode_stereo(left: Sequence[int], right: Sequence[int],
     return bytes((h << 4) | l for h, l in zip(hi, lo))
 
 
-def decode_stereo(data: bytes, ls: ChannelState, rs: ChannelState) -> tuple[list[int], list[int]]:
-    return (decode_channel([b >> 4 for b in data], ls),
-            decode_channel([b & 15 for b in data], rs))
+def decode_stereo(
+    data: bytes, ls: ChannelState, rs: ChannelState
+) -> tuple[list[int], list[int]]:
+    return (
+        decode_channel([b >> 4 for b in data], ls),
+        decode_channel([b & 15 for b in data], rs),
+    )
 
 
 def loop_head_bytes(loop_start: int) -> int:
@@ -185,9 +272,16 @@ class AdpHeader:
 
     def pack(self) -> bytes:
         body = MAGIC + struct.pack(
-            ">HHIIIIII", VERSION, FLAG_LOOP if self.looping else 0, self.sample_rate,
-            self.total_samples, self.loop_start, self.loop_end, self.loop_head_bytes,
-            self.rejoin_sector)
+            ">HHIIIIII",
+            VERSION,
+            FLAG_LOOP if self.looping else 0,
+            self.sample_rate,
+            self.total_samples,
+            self.loop_start,
+            self.loop_end,
+            self.loop_head_bytes,
+            self.rejoin_sector,
+        )
         for st in self.loop_state:
             body += struct.pack(">hHhH", *st)
         body += struct.pack(">III", BODY_OFFSET, self.head_crc, self.body_crc)
@@ -200,15 +294,27 @@ class AdpHeader:
             raise ValueError("not an .ADP header")
         if struct.unpack_from(">I", blob, 60)[0] != zlib.crc32(blob[:60]):
             raise ValueError(".ADP header CRC mismatch")
-        version, flags, rate, total, ls, le, head, rejoin = struct.unpack_from(">HHIIIIII", blob, 4)
+        version, flags, rate, total, ls, le, head, rejoin = struct.unpack_from(
+            ">HHIIIIII", blob, 4
+        )
         if version != VERSION:
             raise ValueError(f".ADP version {version}")
         states = tuple(struct.unpack_from(">hHhH", blob, 32 + 8 * k) for k in range(2))
         body_offset, head_crc, body_crc = struct.unpack_from(">III", blob, 48)
         if body_offset != BODY_OFFSET:
             raise ValueError(f"body offset {body_offset:#x}")
-        return cls(rate, total, ls, le, head, rejoin, states, head_crc, body_crc,  # type: ignore[arg-type]
-                   bool(flags & FLAG_LOOP))
+        return cls(
+            rate,
+            total,
+            ls,
+            le,
+            head,
+            rejoin,
+            states,  # type: ignore[arg-type]
+            head_crc,
+            body_crc,
+            bool(flags & FLAG_LOOP),
+        )
 
 
 def check_layout(hdr: AdpHeader) -> list[str]:
@@ -235,17 +341,31 @@ def check_layout(hdr: AdpHeader) -> list[str]:
     return errors
 
 
-def build(left: Sequence[int], right: Sequence[int], rate: int,
-          loop: tuple[int, int] | None, head_pcm: tuple[Sequence[int], Sequence[int]] | None = None
-          ) -> tuple[bytes, AdpHeader]:
+def build(
+    left: Sequence[int],
+    right: Sequence[int],
+    rate: int,
+    loop: tuple[int, int] | None,
+    head_pcm: tuple[Sequence[int], Sequence[int]] | None = None,
+) -> tuple[bytes, AdpHeader]:
     """Encode a stream. `left`/`right` hold the body PCM (0 .. loop_end for a
     loop); `head_pcm` the PCM the loop head plays (loop_head_bytes samples
     cut from the second iteration, with any crossfade already applied)."""
     ls, rs = ChannelState(), ChannelState()
     if loop is None:
         body = encode_stereo(left, right, ls, rs)
-        hdr = AdpHeader(rate, len(body), 0, len(body), 0, 0, ((0, 0, 0, 0), (0, 0, 0, 0)),
-                        0, zlib.crc32(body), False)
+        hdr = AdpHeader(
+            rate,
+            len(body),
+            0,
+            len(body),
+            0,
+            0,
+            ((0, 0, 0, 0), (0, 0, 0, 0)),
+            0,
+            zlib.crc32(body),
+            False,
+        )
         head = b""
     else:
         start, end = loop
@@ -264,18 +384,30 @@ def build(left: Sequence[int], right: Sequence[int], rate: int,
         # The head continues from the state the body ends with: the wrap
         # decodes as one stream.
         head_state = (ls.predictor, ls.index, rs.predictor, rs.index)
-        hl, hr = ChannelState(ls.predictor, ls.index), ChannelState(rs.predictor, rs.index)
+        hl, hr = (
+            ChannelState(ls.predictor, ls.index),
+            ChannelState(rs.predictor, rs.index),
+        )
         head = encode_stereo(head_pcm[0], head_pcm[1], hl, hr)
-        hdr = AdpHeader(rate, end, start, end, hb, (BODY_OFFSET + rejoin) // SECTOR,
-                        (head_state, rejoin_state), zlib.crc32(head), zlib.crc32(bytes(body)),
-                        True)
+        hdr = AdpHeader(
+            rate,
+            end,
+            start,
+            end,
+            hb,
+            (BODY_OFFSET + rejoin) // SECTOR,
+            (head_state, rejoin_state),
+            zlib.crc32(head),
+            zlib.crc32(bytes(body)),
+            True,
+        )
         body = bytes(body)
     errors = check_layout(hdr)
     if errors:
         raise ValueError("; ".join(errors))
     out = bytearray(BODY_OFFSET)
     out[:HEADER_BYTES] = hdr.pack()
-    out[HEAD_OFFSET:HEAD_OFFSET + len(head)] = head
+    out[HEAD_OFFSET : HEAD_OFFSET + len(head)] = head
     out += body
     out += bytes(-len(out) % SECTOR)
     return bytes(out), hdr
@@ -283,8 +415,8 @@ def build(left: Sequence[int], right: Sequence[int], rate: int,
 
 def parse(blob: bytes) -> tuple[AdpHeader, bytes, bytes]:
     hdr = AdpHeader.unpack(blob)
-    head = blob[HEAD_OFFSET:HEAD_OFFSET + hdr.loop_head_bytes]
-    body = blob[BODY_OFFSET:BODY_OFFSET + hdr.total_samples]
+    head = blob[HEAD_OFFSET : HEAD_OFFSET + hdr.loop_head_bytes]
+    body = blob[BODY_OFFSET : BODY_OFFSET + hdr.total_samples]
     if len(body) != hdr.total_samples:
         raise ValueError("truncated body")
     if zlib.crc32(head) != hdr.head_crc or zlib.crc32(body) != hdr.body_crc:
@@ -306,9 +438,12 @@ def playback(blob: bytes, wraps: int) -> tuple[list[int], list[int]]:
     rejoin = hdr.loop_start + hdr.loop_head_bytes
     s0, s1 = hdr.loop_state
     for _ in range(wraps):
-        hl, hr = decode_stereo(head, ChannelState(s0[0], s0[1]), ChannelState(s0[2], s0[3]))
-        bl, br = decode_stereo(body[rejoin:], ChannelState(s1[0], s1[1]),
-                               ChannelState(s1[2], s1[3]))
+        hl, hr = decode_stereo(
+            head, ChannelState(s0[0], s0[1]), ChannelState(s0[2], s0[3])
+        )
+        bl, br = decode_stereo(
+            body[rejoin:], ChannelState(s1[0], s1[1]), ChannelState(s1[2], s1[3])
+        )
         left += hl + bl
         right += hr + br
     return left, right

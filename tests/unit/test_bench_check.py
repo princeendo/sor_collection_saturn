@@ -30,4 +30,6 @@ def test_streamed_checks_match_and_drop_a_partial_last_frame() -> None:
     from tools.saturn.bench_check import stream_checks
 
     trace = b"".join(bytes([f]) * WRAM_SIZE for f in range(1, 13)) + b"\1" * 100
-    assert list(stream_checks(io.BytesIO(trace), every=4)) == checks(trace[:12 * WRAM_SIZE], every=4)
+    assert list(stream_checks(io.BytesIO(trace), every=4)) == checks(
+        trace[: 12 * WRAM_SIZE], every=4
+    )

@@ -48,7 +48,7 @@ def pitch_word(rate: int) -> int:
     octave = math.floor(math.log2(ratio))
     if not -8 <= octave <= 7:
         raise ValueError(f"rate {rate} out of the SCSP's octave range")
-    fns = round((ratio / 2.0 ** octave - 1.0) * 1024)
+    fns = round((ratio / 2.0**octave - 1.0) * 1024)
     if fns == 1024:
         octave, fns = octave + 1, 0
     return ((octave & 0xF) << 11) | fns
@@ -59,7 +59,9 @@ def build(effects: Sequence[Sfx]) -> bytes:
         raise ValueError(f"{len(effects)} effects (1..{MAX_COUNT})")
     data = bytearray()
     entries = bytearray()
-    placed: dict[tuple[bytes, int], int] = {}  # one copy of PCM that several effects play
+    placed: dict[
+        tuple[bytes, int], int
+    ] = {}  # one copy of PCM that several effects play
     for e in effects:
         width = 2 if e.flags & FLAG_16BIT else 1
         samples = len(e.pcm) // width
@@ -71,14 +73,22 @@ def build(effects: Sequence[Sfx]) -> bytes:
                 data.append(0)  # SCSP sample addresses: 16-bit samples need even ones
             placed[key] = len(data)
             data += e.pcm
-        entries += struct.pack(">IIHBBI", placed[key], samples, pitch_word(e.rate), e.flags,
-                               e.level, e.loop_start)
+        entries += struct.pack(
+            ">IIHBBI",
+            placed[key],
+            samples,
+            pitch_word(e.rate),
+            e.flags,
+            e.level,
+            e.loop_start,
+        )
     if len(data) > MAX_DATA:
         raise ValueError(f"bank {len(data)} B over {MAX_DATA // 1024} KiB")
     table_end = 24 + len(entries)
     data_offset = -(-table_end // 2048) * 2048
-    head = MAGIC + struct.pack(">HHIII", VERSION, len(effects), data_offset, len(data),
-                               zlib.crc32(bytes(data)))
+    head = MAGIC + struct.pack(
+        ">HHIII", VERSION, len(effects), data_offset, len(data), zlib.crc32(bytes(data))
+    )
     head += struct.pack(">I", zlib.crc32(head + bytes(entries)))
     out = bytearray(head + entries)
     out += bytes(data_offset - len(out))
@@ -90,24 +100,45 @@ def build(effects: Sequence[Sfx]) -> bytes:
 def parse(blob: bytes) -> tuple[dict[str, int], list[dict[str, int]]]:
     if blob[:4] != MAGIC:
         raise ValueError("not an SFX.PAK")
-    version, count, data_offset, data_bytes, data_crc, table_crc = struct.unpack_from(">HHIIII", blob, 4)
-    entries_raw = blob[24:24 + 16 * count]
+    version, count, data_offset, data_bytes, data_crc, table_crc = struct.unpack_from(
+        ">HHIIII", blob, 4
+    )
+    entries_raw = blob[24 : 24 + 16 * count]
     if version != VERSION or zlib.crc32(blob[:20] + entries_raw) != table_crc:
         raise ValueError("bad SFX.PAK header")
-    data = blob[data_offset:data_offset + data_bytes]
+    data = blob[data_offset : data_offset + data_bytes]
     if len(data) != data_bytes or zlib.crc32(data) != data_crc:
         raise ValueError("SFX.PAK data CRC mismatch")
-    entries = [dict(zip(("offset", "samples", "pitch", "flags", "level", "loop_start"),
-                        struct.unpack_from(">IIHBBI", entries_raw, 16 * i))) for i in range(count)]
-    return {"count": count, "data_offset": data_offset, "data_bytes": data_bytes,
-            "data_crc": data_crc}, entries
+    entries = [
+        dict(
+            zip(
+                ("offset", "samples", "pitch", "flags", "level", "loop_start"),
+                struct.unpack_from(">IIHBBI", entries_raw, 16 * i),
+            )
+        )
+        for i in range(count)
+    ]
+    return {
+        "count": count,
+        "data_offset": data_offset,
+        "data_bytes": data_bytes,
+        "data_crc": data_crc,
+    }, entries
 
 
 def synthetic() -> bytes:
     """Clean-room test effects: a decaying 880 Hz tone and a noise burst."""
+
     def tone(n: int, rate: int) -> bytes:
-        return bytes(int(100 * math.exp(-i / (0.08 * rate)) * math.sin(2 * math.pi * 880 * i / rate)) & 0xFF
-                     for i in range(n))
+        return bytes(
+            int(
+                100
+                * math.exp(-i / (0.08 * rate))
+                * math.sin(2 * math.pi * 880 * i / rate)
+            )
+            & 0xFF
+            for i in range(n)
+        )
 
     def burst(n: int) -> bytes:
         x, out = 1, bytearray()

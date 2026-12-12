@@ -21,7 +21,11 @@ def _find_c_compiler() -> str | None:
 def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
     # The runtime core only: the host runners (run_mdrt.c, replay_*.c, ...) share
     # tools/host_ref/mdrt/ since M0.1 and may use stdio.
-    core = [p for pattern in ("m68k*.[ch]", "md_*.[ch]", "mdrt_*.h") for p in MDRT_DIR.glob(pattern)]
+    core = [
+        p
+        for pattern in ("m68k*.[ch]", "md_*.[ch]", "mdrt_*.h")
+        for p in MDRT_DIR.glob(pattern)
+    ]
     files = sorted(core) + sorted(NATIVE_DIR.rglob("*.[ch]"))
     assert files
     for path in files:
@@ -35,11 +39,21 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
     [
         ("tests/c/test_m68k.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_m68k_timing.c", ("tools/host_ref/mdrt/m68k.c",)),
-        ("tests/c/test_md_vdp.c", ("tools/host_ref/mdrt/md_vdp.c", "tools/host_ref/mdrt/md_render.c")),
-        ("tests/c/test_sor2_render.c", ("saturn/port/sor2_render.c", "tools/host_ref/mdrt/md_vdp.c")),
+        (
+            "tests/c/test_md_vdp.c",
+            ("tools/host_ref/mdrt/md_vdp.c", "tools/host_ref/mdrt/md_render.c"),
+        ),
+        (
+            "tests/c/test_sor2_render.c",
+            ("saturn/port/sor2_render.c", "tools/host_ref/mdrt/md_vdp.c"),
+        ),
         (
             "tests/c/test_sor2_draw.c",
-            ("src/sor2/render/sor2_draw.c", "saturn/port/sor2_render.c", "tools/host_ref/mdrt/md_vdp.c"),
+            (
+                "src/sor2/render/sor2_draw.c",
+                "saturn/port/sor2_render.c",
+                "tools/host_ref/mdrt/md_vdp.c",
+            ),
         ),
         ("tests/c/test_sor2_draw_limits.c", ("src/sor2/render/sor2_draw.c",)),
         (
@@ -47,28 +61,50 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
             ("src/sor2/render/sor2_vdp_port.c", "tools/host_ref/mdrt/md_vdp.c"),
         ),
         ("tests/c/test_md_dac.c", ("tools/host_ref/mdrt/md_dac.c",)),
-        ("tests/c/test_md_dac_flag.c", ("tools/host_ref/mdrt/md_dac.c", "tests/c/md_dac_ref.c")),
+        (
+            "tests/c/test_md_dac_flag.c",
+            ("tools/host_ref/mdrt/md_dac.c", "tests/c/md_dac_ref.c"),
+        ),
         (
             "tests/c/test_md_bus.c",
-            ("tools/host_ref/mdrt/md_bus.c", "tools/host_ref/mdrt/m68k.c", "tools/host_ref/mdrt/md_vdp.c", "tools/host_ref/mdrt/md_dac.c"),
+            (
+                "tools/host_ref/mdrt/md_bus.c",
+                "tools/host_ref/mdrt/m68k.c",
+                "tools/host_ref/mdrt/md_vdp.c",
+                "tools/host_ref/mdrt/md_dac.c",
+            ),
         ),
         (
             "tests/c/test_md_lag_free.c",
-            ("tools/host_ref/mdrt/md_bus.c", "tools/host_ref/mdrt/m68k.c", "tools/host_ref/mdrt/md_vdp.c", "tools/host_ref/mdrt/md_dac.c"),
+            (
+                "tools/host_ref/mdrt/md_bus.c",
+                "tools/host_ref/mdrt/m68k.c",
+                "tools/host_ref/mdrt/md_vdp.c",
+                "tools/host_ref/mdrt/md_dac.c",
+            ),
         ),
         ("tests/c/test_aot_shift.c", ()),
         ("tests/c/test_aot_div.c", ("tools/host_ref/mdrt/m68k.c",)),
-        ("tests/c/test_ym_scsp.c", ("src/audio/ym_scsp.c", "tools/host_ref/mdrt/m68k.c", "tools/host_ref/mdrt/md_dac.c")),
+        (
+            "tests/c/test_ym_scsp.c",
+            (
+                "src/audio/ym_scsp.c",
+                "tools/host_ref/mdrt/m68k.c",
+                "tools/host_ref/mdrt/md_dac.c",
+            ),
+        ),
         ("tests/c/test_ym_scsp_direct.c", ("src/audio/ym_scsp.c",)),
-    ("tests/c/test_sat_sound_provider.c", ("src/common/sat_sound_provider.c",)),
+        ("tests/c/test_sat_sound_provider.c", ("src/common/sat_sound_provider.c",)),
         ("tests/c/test_replay.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_native.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_hwcost_format.c", ("saturn/hwcost/rows.c",)),
         ("tests/c/test_sampler_index.c", ()),
         ("tests/c/test_sat_audio_layout.c", ()),
-
         ("tests/c/test_card_text.c", ("saturn/card/card_text.c",)),
-        ("tests/c/test_card_write.c", ("saturn/card/card_write.c", "saturn/card/card_text.c")),
+        (
+            "tests/c/test_card_write.c",
+            ("saturn/card/card_write.c", "saturn/card/card_text.c"),
+        ),
     ],
 )
 def test_mdrt_c_unit_suites_compile_and_pass(
@@ -114,8 +150,16 @@ def test_native_routines_and_their_replay_tool_compile(tmp_path: Path) -> None:
         [
             "-DMDRT_NATIVE_SOR2",
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "run_mdrt.c"),
-            *(str(MDRT_DIR / name) for name in
-              ("m68k.c", "md_bus.c", "md_vdp.c", "md_render.c", "md_dac.c")),
+            *(
+                str(MDRT_DIR / name)
+                for name in (
+                    "m68k.c",
+                    "md_bus.c",
+                    "md_vdp.c",
+                    "md_render.c",
+                    "md_dac.c",
+                )
+            ),
         ],
         [
             "-DMDRT_NATIVE_SOR2",
@@ -128,7 +172,14 @@ def test_native_routines_and_their_replay_tool_compile(tmp_path: Path) -> None:
     ]
     for index, extra in enumerate(builds):
         for mutant in ([], ["-DSOR2_MUTANT"], ["-DSOR2_FORCE_INTERPRETER"]):
-            cmd = [compiler, *flags, *mutant, *extra, *natives, "-o",
-                   str(tmp_path / f"build{index}")]
+            cmd = [
+                compiler,
+                *flags,
+                *mutant,
+                *extra,
+                *natives,
+                "-o",
+                str(tmp_path / f"build{index}"),
+            ]
             res = subprocess.run(cmd, capture_output=True, text=True, check=False)
             assert res.returncode == 0, res.stderr

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from tools.host_ref.m68k import aot_recomp
-from tools.host_ref.m68k.native_list import natives_from_table, resumes_from_table, to_list
+from tools.host_ref.m68k.native_list import (
+    natives_from_table,
+    resumes_from_table,
+    to_list,
+)
 
 TABLE = """
 const m68k_native_entry_t sor2_natives[] = {
@@ -32,8 +36,12 @@ def test_block_at_resume_point_calls_it() -> None:
     rom = bytearray(0x400)
     rom[0x200:0x206] = bytes([0x70, 0x00, 0x52, 0x80, 0x60, 0xFC])
     src, _ = aot_recomp.generate_aot_c(
-        bytes(rom), seeds=[0x200], max_insns=100, timing="transfer",
-        natives={}, resumes={0x202: "probe_resume"},
+        bytes(rom),
+        seeds=[0x200],
+        max_insns=100,
+        timing="transfer",
+        natives={},
+        resumes={0x202: "probe_resume"},
     )
     assert "uint32_t probe_resume(m68k_t *cpu);" in src
     assert "AOT_NATIVE_RESUME(probe_resume, 0x00000202u);" in src

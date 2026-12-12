@@ -563,8 +563,10 @@ def program() -> bytes:
 
 def c_include() -> str:
     def rows(data: bytes) -> list[str]:
-        return ["    " + ", ".join(f"0x{b:02X}" for b in data[i:i + 16]) + ","
-                for i in range(0, len(data), 16)]
+        return [
+            "    " + ", ".join(f"0x{b:02X}" for b in data[i : i + 16]) + ","
+            for i in range(0, len(data), 16)
+        ]
 
     _, labels = assemble(PROGRAM, ORIGIN)
     lines = [

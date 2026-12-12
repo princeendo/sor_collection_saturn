@@ -32,23 +32,52 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from tools.decomp.batches import SOUND_BASE, place, read_ctx, routine_insns
-from tools.decomp.sor2_m22b import (call_edges, dispatch_targets, inner_entries, lifted_entries,
-                                    read_first, read_targets, scc_groups)
+from tools.decomp.sor2_m22b import (
+    call_edges,
+    dispatch_targets,
+    inner_entries,
+    lifted_entries,
+    read_first,
+    read_targets,
+    scc_groups,
+)
 
 # Capture preference: parity captures an entry on the first route here that
 # runs it. "2p-ab-brawl", "join" and "nohold" are sor2_parity.sh's default
 # captures; the others need "@route NAME" in the spec. The M2.2c-coverage
 # hand routes (waves 8-9) come last, so an entry an earlier route runs keeps
 # its capture there.
-ROUTES = ("2p-ab-brawl", "nohold", "join", "2p-ms-air", "1p-brawl", "1p-air", "1p-grapple",
-          "duel", "continue-gameover", "options",
-          "attract-idle", "duel-stage-02", "duel-stage-04", "duel-stage-06", "duel-stage-0c-p2-ko",
-          "duel-stage-0e", "duel-p2-ko", "duel-p2-ko-match", "forward-special-max",
-          "forward-special-blaze", "forward-special-skate", "1p-kind2c-jump-hold",
-          "1p-kind32-idle-vault", "2p-stage2-walk-out")
+ROUTES = (
+    "2p-ab-brawl",
+    "nohold",
+    "join",
+    "2p-ms-air",
+    "1p-brawl",
+    "1p-air",
+    "1p-grapple",
+    "duel",
+    "continue-gameover",
+    "options",
+    "attract-idle",
+    "duel-stage-02",
+    "duel-stage-04",
+    "duel-stage-06",
+    "duel-stage-0c-p2-ko",
+    "duel-stage-0e",
+    "duel-p2-ko",
+    "duel-p2-ko-match",
+    "forward-special-max",
+    "forward-special-blaze",
+    "forward-special-skate",
+    "1p-kind2c-jump-hold",
+    "1p-kind32-idle-vault",
+    "2p-stage2-walk-out",
+)
 
 
-def first_runs(run_dir: Path, routes: Sequence[str] = ROUTES) -> dict[int, tuple[int, str, int, str]]:
+def first_runs(
+    run_dir: Path, routes: Sequence[str] = ROUTES
+) -> dict[int, tuple[int, str, int, str]]:
     """Each instruction start any route ran -> (route rank, route, first tick
     there, place in the game) for the first route in ``routes`` that ran it."""
     out: dict[int, tuple[int, str, int, str]] = {}
@@ -85,9 +114,12 @@ def tail_edges(routines: Sequence[Mapping], within: set[int]) -> dict[int, set[i
     return out
 
 
-def order_queue(edges: Mapping[int, set[int]], done: set[int],
-                runs: Mapping[int, tuple[int, str, int, str]],
-                tails: Mapping[int, set[int]] | None = None) -> list[dict]:
+def order_queue(
+    edges: Mapping[int, set[int]],
+    done: set[int],
+    runs: Mapping[int, tuple[int, str, int, str]],
+    tails: Mapping[int, set[int]] | None = None,
+) -> list[dict]:
     """The entries of ``edges`` not in ``done``, callees (and the owners of
     code they jump into, ``tails``) first. Among the groups ready at once,
     the one with the earliest (route rank, tick) of any member goes first,
@@ -102,8 +134,12 @@ def order_queue(edges: Mapping[int, set[int]], done: set[int],
     pending: dict[int, int] = {}
     waiting: dict[int, set[int]] = {g: set() for g in range(len(groups))}
     for g, members in enumerate(groups):
-        deps = {comp[c] for e in members for c in edges[e]
-                if comp[c] != g and not all(m in done for m in groups[comp[c]])}
+        deps = {
+            comp[c]
+            for e in members
+            for c in edges[e]
+            if comp[c] != g and not all(m in done for m in groups[comp[c]])
+        }
         pending[g] = len(deps)
         for d in deps:
             waiting[d].add(g)
@@ -120,10 +156,19 @@ def order_queue(edges: Mapping[int, set[int]], done: set[int],
         for e in groups[g]:
             if e not in done:
                 _, route, tick, where = runs[e]
-                out.append({"entry": e, "route": route, "first_tick": tick, "place": where,
-                            "group": len(groups[g]), "callees": len(edges[e]),
-                            "callers": len(callers[e]),
-                            "tails": " ".join(f"${t:06X}" for t in sorted(tails.get(e, ()))) or "-"})
+                out.append(
+                    {
+                        "entry": e,
+                        "route": route,
+                        "first_tick": tick,
+                        "place": where,
+                        "group": len(groups[g]),
+                        "callees": len(edges[e]),
+                        "callers": len(callers[e]),
+                        "tails": " ".join(f"${t:06X}" for t in sorted(tails.get(e, ())))
+                        or "-",
+                    }
+                )
         for c in waiting[g]:
             pending[c] -= 1
             if pending[c] == 0:
@@ -143,13 +188,27 @@ def queue(run_dir: Path, routes: Sequence[str] = ROUTES) -> tuple[list[dict], di
     edges = call_edges(manifest, within)
     done = lifted_entries()
     rows = order_queue(edges, done, runs, tail_edges(routines, within))
-    summary = {"game_routines": len(game), "ran": len(ran), "inner": len(ran & inner),
-               "lifted": len(within & done), "to_lift": len(rows),
-               "never_ran": len(game - ran)}
+    summary = {
+        "game_routines": len(game),
+        "ran": len(ran),
+        "inner": len(ran & inner),
+        "lifted": len(within & done),
+        "to_lift": len(rows),
+        "never_ran": len(game - ran),
+    }
     return rows, summary
 
 
-COLUMNS = ("entry", "route", "first_tick", "place", "group", "callees", "callers", "tails")
+COLUMNS = (
+    "entry",
+    "route",
+    "first_tick",
+    "place",
+    "group",
+    "callees",
+    "callers",
+    "tails",
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -162,7 +221,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     rows, summary = queue(args.run_dir)
     lines = ["rank\t" + "\t".join(COLUMNS)]
     for i, r in enumerate(rows, 1):
-        lines.append(f"{i}\t${r['entry']:06X}\t" + "\t".join(str(r[c]) for c in COLUMNS[1:]))
+        lines.append(
+            f"{i}\t${r['entry']:06X}\t" + "\t".join(str(r[c]) for c in COLUMNS[1:])
+        )
     args.out.write_text("\n".join(lines) + "\n")
     print("queue: " + ", ".join(f"{k} {v}" for k, v in summary.items()))
     return 0

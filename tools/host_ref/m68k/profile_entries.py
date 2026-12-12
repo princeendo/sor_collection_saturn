@@ -42,7 +42,9 @@ def entries_from_trace(
         if prev is not None:
             if prev not in step_info:
                 insn = decode_insn(rom, prev)
-                step_info[prev] = None if insn is None else (insn.length, insn.fallthrough)
+                step_info[prev] = (
+                    None if insn is None else (insn.length, insn.fallthrough)
+                )
             info = step_info[prev]
             sequential = info is not None and info[1] and pc == prev + info[0]
             if not sequential:

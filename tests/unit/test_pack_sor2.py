@@ -21,14 +21,16 @@ def lz_stream(*blocks: bytes) -> bytes:
 
 def test_lz_literal_run_copy_and_continuation() -> None:
     ops = bytes([0x03]) + b"ABC" + bytes([0x41]) + b"x" + bytes([0x80, 0x08, 0x62])
-    rom = b"\xEE" * 5 + lz_stream(ops)
+    rom = b"\xee" * 5 + lz_stream(ops)
     out, packed = sor2_lz.unpack(rom, 5)
     assert out == b"ABCxxxxx" + b"ABCx" + b"xx"
     assert packed == len(rom) - 5
 
 
 def test_lz_long_forms_and_blocks() -> None:
-    lit = bytes([0x20, 0x02]) + bytes(range(2, 2 + 0x02))  # long literal: (0 << 8 | 2) bytes
+    lit = bytes([0x20, 0x02]) + bytes(
+        range(2, 2 + 0x02)
+    )  # long literal: (0 << 8 | 2) bytes
     run = bytes([0x50, 0x01]) + b"z"  # long run: ((0x50 & 0x2F) << 8 | 1) + 4 = 5
     out, _ = sor2_lz.unpack(lz_stream(lit, run), 0)
     assert out == bytes([2, 3]) + b"zzzzz"
@@ -42,7 +44,14 @@ def test_lz_copy_before_start_is_an_error() -> None:
 def test_lz_continuation_stops_at_block_end() -> None:
     # The flag byte after the block looks like a continuation (%011xxxxx) but ends the block.
     ops = bytes([0x01]) + b"q" + bytes([0x80, 0x01])
-    stream = struct.pack("<H", 2 + len(ops)) + ops + b"\x61" + struct.pack("<H", 4) + b"\x01Z" + b"\x00"
+    stream = (
+        struct.pack("<H", 2 + len(ops))
+        + ops
+        + b"\x61"
+        + struct.pack("<H", 4)
+        + b"\x01Z"
+        + b"\x00"
+    )
     out, packed = sor2_lz.unpack(stream, 0)
     assert out == b"qqqqqZ"
     assert packed == len(stream)
@@ -54,7 +63,12 @@ def test_dac_nibbles_repeats_and_periods() -> None:
     w = sor2_dac.writes(play)
     assert [v for v, _ in w] == [0x90, 0xA0, 0xB0, 0xC0]
     d = 13 * 2
-    assert [t for _, t in w] == [0, (218 + d) * 15, (218 + 219 + 2 * d) * 15, (218 + 2 * 219 + 3 * d) * 15]
+    assert [t for _, t in w] == [
+        0,
+        (218 + d) * 15,
+        (218 + 219 + 2 * d) * 15,
+        (218 + 2 * 219 + 3 * d) * 15,
+    ]
 
 
 def test_dac_lookup_local_and_stop() -> None:
@@ -69,8 +83,15 @@ def test_dac_lookup_local_and_stop() -> None:
 
 
 def test_spak_round_trip_lookup_and_crc() -> None:
-    blob = spak.build(spak.KIND_CORE, 0, [spak.Entry(0x200, 4, b"WXYZ"), spak.Entry(0x100, 3, b"abc"),
-                                          spak.Entry(0x300, 9, b"unpacked-longer")])
+    blob = spak.build(
+        spak.KIND_CORE,
+        0,
+        [
+            spak.Entry(0x200, 4, b"WXYZ"),
+            spak.Entry(0x100, 3, b"abc"),
+            spak.Entry(0x300, 9, b"unpacked-longer"),
+        ],
+    )
     pak = spak.parse(blob)
     assert [a for a, *_ in pak.index] == [0x100, 0x200, 0x300]
     assert pak.lookup(0x100) == b"abc"
@@ -100,13 +121,22 @@ def test_spak_duplicate_address_rejected() -> None:
 
 
 def test_merge_joins_close_ranges() -> None:
-    assert sor2_layout.merge([(0, 10), (20, 5), (100, 4), (2, 3)], gap=16) == [(0, 25), (100, 4)]
+    assert sor2_layout.merge([(0, 10), (20, 5), (100, 4), (2, 3)], gap=16) == [
+        (0, 25),
+        (100, 4),
+    ]
     assert sor2_layout.merge([(0, 10), (27, 1)], gap=16) == [(0, 10), (27, 1)]
 
 
 def test_sfx_pak_shares_identical_pcm() -> None:
     pcm = bytes(range(100))
-    blob = sfx_pak.build([sfx_pak.Sfx(pcm, 8000), sfx_pak.Sfx(pcm, 16000), sfx_pak.Sfx(b"\x01\x02", 8000)])
+    blob = sfx_pak.build(
+        [
+            sfx_pak.Sfx(pcm, 8000),
+            sfx_pak.Sfx(pcm, 16000),
+            sfx_pak.Sfx(b"\x01\x02", 8000),
+        ]
+    )
     head, entries = sfx_pak.parse(blob)
     assert entries[0]["offset"] == entries[1]["offset"] == 0
     assert entries[0]["pitch"] != entries[1]["pitch"]
@@ -118,14 +148,20 @@ def test_address_map_follows_a_shift() -> None:
 
     rnd = random.Random(1).randbytes(8192)
     us = rnd
-    jp = rnd[:4096] + b"\x00" * 40 + rnd[4096:]  # everything after 4 KiB moved 40 bytes on
+    jp = (
+        rnd[:4096] + b"\x00" * 40 + rnd[4096:]
+    )  # everything after 4 KiB moved 40 bytes on
     ranges, info = pack_sor2.map_ranges(us, jp, [(100, 50), (6000, 64)])
     assert ranges == [(100, 50), (6040, 64)]
     assert info["bytes_differing"] == 0
 
 
 def test_sectors() -> None:
-    assert pack_sor2.sectors(1) == 2048 and pack_sor2.sectors(2048) == 2048 and pack_sor2.sectors(0) == 0
+    assert (
+        pack_sor2.sectors(1) == 2048
+        and pack_sor2.sectors(2048) == 2048
+        and pack_sor2.sectors(0) == 0
+    )
     assert zlib.crc32(b"") == 0
 
 
@@ -139,11 +175,25 @@ def _spak_driver(tmp_path):
         pytest.skip("clang not available")
     repo = Path(__file__).resolve().parents[2]
     exe = tmp_path / "test_sat_spak"
-    subprocess.run([clang, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-                    "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-                    f"-I{repo / 'src' / 'common'}", str(repo / "tests" / "c" / "test_sat_spak.c"),
-                    str(repo / "src" / "common" / "sat_spak.c"), str(repo / "src" / "common" / "sat_crc32.c"),
-                    "-o", str(exe)], check=True)
+    subprocess.run(
+        [
+            clang,
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+            f"-I{repo / 'src' / 'common'}",
+            str(repo / "tests" / "c" / "test_sat_spak.c"),
+            str(repo / "src" / "common" / "sat_spak.c"),
+            str(repo / "src" / "common" / "sat_crc32.c"),
+            "-o",
+            str(exe),
+        ],
+        check=True,
+    )
     return exe
 
 
@@ -151,14 +201,33 @@ def test_saturn_spak_reader_matches_python(tmp_path) -> None:
     import subprocess
 
     exe = _spak_driver(tmp_path)
-    entries = [spak.Entry(0x1000 + 0x40 * i, 8 + i, bytes([i]) * (8 + i)) for i in range(40)]
+    entries = [
+        spak.Entry(0x1000 + 0x40 * i, 8 + i, bytes([i]) * (8 + i)) for i in range(40)
+    ]
     entries.append(spak.Entry(0x8000, 5, b"packed-to-longer"))
     blob = spak.build(spak.KIND_STAGE, 0, entries)
     path = tmp_path / "t.pak"
     path.write_bytes(blob)
-    addrs = [0, 0xFFF, 0x1000, 0x1003, 0x1008, 0x1040, 0x1049, 0x1A00, 0x8000, 0x8001, 0x9000]
-    out = subprocess.run([str(exe), str(path)], input="".join(f"{a:X}\n" for a in addrs),
-                         capture_output=True, text=True, check=True).stdout.split("\n")
+    addrs = [
+        0,
+        0xFFF,
+        0x1000,
+        0x1003,
+        0x1008,
+        0x1040,
+        0x1049,
+        0x1A00,
+        0x8000,
+        0x8001,
+        0x9000,
+    ]
+    out = subprocess.run(
+        [str(exe), str(path)],
+        input="".join(f"{a:X}\n" for a in addrs),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split("\n")
     assert out[0] == "open 0"
     pak = spak.parse(blob)
     for a, line in zip(addrs, out[1:]):
@@ -167,11 +236,13 @@ def test_saturn_spak_reader_matches_python(tmp_path) -> None:
         if want is None:
             assert off == "-1", hex(a)
         else:
-            assert pak.data[int(off):int(off) + int(size)] == want, hex(a)
+            assert pak.data[int(off) : int(off) + int(size)] == want, hex(a)
     bad = bytearray(blob)
     bad[-1] ^= 0xFF
     path.write_bytes(bytes(bad))
-    res = subprocess.run([str(exe), str(path)], input="", capture_output=True, text=True, check=True)
+    res = subprocess.run(
+        [str(exe), str(path)], input="", capture_output=True, text=True, check=True
+    )
     assert res.stdout.split("\n")[0] == "open 2"  # SAT_SPAK_BAD_DATA
 
 
@@ -179,11 +250,19 @@ def _keyon(frame: int, ch: int, fnum: int) -> list[tuple[int, int, int]]:
     from tools.pack.render_bgm_streams import FRAME_MCLK
 
     m = frame * FRAME_MCLK + 1000
-    return [(m, 0, 0xA4 + ch), (m, 1, 0x22), (m, 0, 0xA0 + ch), (m, 1, fnum), (m, 0, 0x28), (m, 1, 0xF0 | ch)]
+    return [
+        (m, 0, 0xA4 + ch),
+        (m, 1, 0x22),
+        (m, 0, 0xA0 + ch),
+        (m, 1, fnum),
+        (m, 0, 0x28),
+        (m, 1, 0xF0 | ch),
+    ]
 
 
-def _song(passes: int, first_short: bool = False, nudge: bool = False,
-          retune: int = 0) -> list[tuple[int, int, int]]:
+def _song(
+    passes: int, first_short: bool = False, nudge: bool = False, retune: int = 0
+) -> list[tuple[int, int, int]]:
     """Two intro notes, then a 3-note figure every 12 frames, with a per-frame
     write cycling every 7 passes (an LFO phase) so frames repeat exactly only
     after 84 frames."""
@@ -231,10 +310,15 @@ def test_band_difference_ignores_phase_but_sees_other_music() -> None:
 
     rate = 32000
     n = rate  # one second a pass
-    tone = [int(8000 * math.sin(2 * math.pi * 440 * i / rate + (0 if i < n else 1.3))) for i in range(2 * n)]
+    tone = [
+        int(8000 * math.sin(2 * math.pi * 440 * i / rate + (0 if i < n else 1.3)))
+        for i in range(2 * n)
+    ]
     same = R.pass_difference(tone, tone, 0, n)
     assert same["median_db"] < 0.5
-    other = tone[:n] + [int(8000 * math.sin(2 * math.pi * 3000 * i / rate)) for i in range(n)]
+    other = tone[:n] + [
+        int(8000 * math.sin(2 * math.pi * 3000 * i / rate)) for i in range(n)
+    ]
     diff = R.pass_difference(other, other, 0, n)
     assert diff["median_db"] > 10
 
@@ -257,9 +341,13 @@ def test_pass_difference_check_fails_a_loose_pass() -> None:
 
     R.check_pass_difference("ok", {"median_db": 0.17, "control": {"median_db": 2.2}})
     with pytest.raises(ValueError, match="over 0.25"):
-        R.check_pass_difference("loose", {"median_db": 0.3, "control": {"median_db": 2.2}})
+        R.check_pass_difference(
+            "loose", {"median_db": 0.3, "control": {"median_db": 2.2}}
+        )
     with pytest.raises(ValueError, match="half the control"):
-        R.check_pass_difference("near", {"median_db": 0.2, "control": {"median_db": 0.3}})
+        R.check_pass_difference(
+            "near", {"median_db": 0.2, "control": {"median_db": 0.3}}
+        )
 
 
 def test_stream_check_names_missing_and_bad_streams(tmp_path, monkeypatch) -> None:
@@ -268,9 +356,15 @@ def test_stream_check_names_missing_and_bad_streams(tmp_path, monkeypatch) -> No
     from tools.pack import adp
     from tools.pack import render_bgm_streams as R
 
-    table = {"sor2": {"tracks": [{"name": "S2_01", "request": "0x0101"},
-                                 {"name": "S2_02", "request": "0x0102"},
-                                 {"name": "S2_19", "request": "0x0119", "oneshot": True}]}}
+    table = {
+        "sor2": {
+            "tracks": [
+                {"name": "S2_01", "request": "0x0101"},
+                {"name": "S2_02", "request": "0x0102"},
+                {"name": "S2_19", "request": "0x0119", "oneshot": True},
+            ]
+        }
+    }
     (tmp_path / "t.json").write_text(json.dumps(table))
     monkeypatch.setattr(R, "TABLES", tmp_path / "t.json")
     audio = tmp_path / "out" / "AUDIO"
@@ -279,7 +373,13 @@ def test_stream_check_names_missing_and_bad_streams(tmp_path, monkeypatch) -> No
     pcm = [(i * 37) % 2000 - 1000 for i in range(n)]
     start = 3000
     hb = adp.loop_head_bytes(start)
-    blob, _ = adp.build(pcm, pcm, adp.RATE, (start, n), (pcm[start:start + hb], pcm[start:start + hb]))
+    blob, _ = adp.build(
+        pcm,
+        pcm,
+        adp.RATE,
+        (start, n),
+        (pcm[start : start + hb], pcm[start : start + hb]),
+    )
     (audio / "S2_01.ADP").write_bytes(blob)
     (audio / "S2_19.ADP").write_bytes(blob)  # loops, but the table says one-shot
     problems = R.check_streams(tmp_path / "out")

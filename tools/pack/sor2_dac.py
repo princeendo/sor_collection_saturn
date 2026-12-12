@@ -40,9 +40,17 @@ def period_t(prev: int, nxt: int, delay: int) -> int:
         prev_repeat = prev not in (PATH_H, PATH_L)
         first_repeat = nxt in (PATH_H0F, PATH_L0F)
         if not prev_low:
-            base = (242 if first_repeat else 218) if prev_repeat else (218 if first_repeat else 194)
+            base = (
+                (242 if first_repeat else 218)
+                if prev_repeat
+                else (218 if first_repeat else 194)
+            )
         else:
-            base = (294 if first_repeat else 266) if prev_repeat else (266 if first_repeat else 238)
+            base = (
+                (294 if first_repeat else 266)
+                if prev_repeat
+                else (266 if first_repeat else 238)
+            )
     return base + 13 * delay
 
 
@@ -70,9 +78,14 @@ class Play:
 
 def lookup(zram: bytes, rom: bytes, request: int) -> Play | None:
     """The sample a request plays, or None (stop, empty or unreadable)."""
-    iy = _find_code(zram, bytes([0xFD, 0x21, 0, 0, 0xFE, 0x05]), bytes([1, 1, 0, 0, 1, 1]))
-    ix = _find_code(zram, bytes([0x2A, 0xFA, 0x1F, 0xDD, 0x21, 0, 0, 0xDD, 0xBE, 0x00]),
-                    bytes([1, 1, 1, 1, 1, 0, 0, 1, 1, 1]))
+    iy = _find_code(
+        zram, bytes([0xFD, 0x21, 0, 0, 0xFE, 0x05]), bytes([1, 1, 0, 0, 1, 1])
+    )
+    ix = _find_code(
+        zram,
+        bytes([0x2A, 0xFA, 0x1F, 0xDD, 0x21, 0, 0, 0xDD, 0xBE, 0x00]),
+        bytes([1, 1, 1, 1, 1, 0, 0, 1, 1, 1]),
+    )
     table = _rd16(zram, iy + 2) if iy >= 0 else 0x019B
     a = request - REQUEST_FIRST
     relative = False
@@ -96,7 +109,7 @@ def lookup(zram: bytes, rom: bytes, request: int) -> Play | None:
                 window = (t & 0xFFFF) + (t >> 16)
                 a -= c
     bank = (window & 0xFF) << 16 | (window & 0x8000)
-    mapped = rom[bank:bank + BANK_SIZE] if bank + BANK_SIZE <= len(rom) else None
+    mapped = rom[bank : bank + BANK_SIZE] if bank + BANK_SIZE <= len(rom) else None
     entry = []
     for i in range(5):
         z = (table + 5 * a + i) & 0xFFFF
@@ -117,8 +130,14 @@ def lookup(zram: bytes, rom: bytes, request: int) -> Play | None:
     if end <= 0x2000:
         return Play(request, None, ptr, length, delay, bytes(zram[ptr:end]))
     if ptr >= WINDOW and end <= 0x10000 and mapped is not None:
-        return Play(request, bank + ptr - WINDOW, ptr, length, delay,
-                    bytes(mapped[ptr - WINDOW:end - WINDOW]))
+        return Play(
+            request,
+            bank + ptr - WINDOW,
+            ptr,
+            length,
+            delay,
+            bytes(mapped[ptr - WINDOW : end - WINDOW]),
+        )
     return None
 
 
@@ -138,7 +157,9 @@ def writes(play: Play) -> list[tuple[int, int]]:
                 seq = [(PATH_L if low else PATH_H)]
             else:
                 repeats = table[0] or 256
-                seq = [PATH_L0F if low else PATH_H0F] + [PATH_L0R if low else PATH_H0R] * (repeats - 1)
+                seq = [PATH_L0F if low else PATH_H0F] + [
+                    PATH_L0R if low else PATH_H0R
+                ] * (repeats - 1)
             for path in seq:
                 value = (value + last_delta) & 0xFF
                 if prev != PATH_NONE:
@@ -167,4 +188,8 @@ def to_pcm(ws: list[tuple[int, int]]) -> tuple[bytes, int]:
 
 
 def all_plays(zram: bytes, rom: bytes) -> list[Play]:
-    return [p for r in range(REQUEST_FIRST, 0x100) if (p := lookup(zram, rom, r)) is not None]
+    return [
+        p
+        for r in range(REQUEST_FIRST, 0x100)
+        if (p := lookup(zram, rom, r)) is not None
+    ]

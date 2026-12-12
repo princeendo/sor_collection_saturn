@@ -32,19 +32,52 @@ def _run(cmd: list[str]) -> None:
 
 def test_natbench_host_tools_compile(tmp_path: Path) -> None:
     compiler = _compiler()
-    mdrt = [str(MDRT_DIR / name) for name in
-            ("m68k.c", "md_bus.c", "md_vdp.c", "md_render.c", "md_dac.c")]
+    mdrt = [
+        str(MDRT_DIR / name)
+        for name in ("m68k.c", "md_bus.c", "md_vdp.c", "md_render.c", "md_dac.c")
+    ]
     natives = [str(path) for path in sorted((NATIVE_DIR / "sor2").glob("*.c"))]
-    _run([compiler, *FLAGS, f"-I{TOOLS_DIR}", "-DMDRT_TRACE_HOOK",
-          str(TOOLS_DIR / "natbench_capture.c"), *mdrt,
-          "-o", str(tmp_path / "capture")])
-    _run([compiler, *FLAGS, f"-I{TOOLS_DIR}", "-DMDRT_TRACE_HOOK",
-          str(TOOLS_DIR / "drawbench_capture.c"), *mdrt,
-          "-o", str(tmp_path / "drawbench")])
-    _run([compiler, *FLAGS, f"-I{TOOLS_DIR}", f"-I{NATIVE_DIR}", f"-I{NATBENCH_DIR}",
-          "-DREPLAY_NO_AOT", "-DMDRT_NATIVE_SOR2", "-DNAT_CHECK_ALIGN",
-          str(TOOLS_DIR / "natbench_pack.c"), mdrt[0], *natives,
-          "-o", str(tmp_path / "pack")])
+    _run(
+        [
+            compiler,
+            *FLAGS,
+            f"-I{TOOLS_DIR}",
+            "-DMDRT_TRACE_HOOK",
+            str(TOOLS_DIR / "natbench_capture.c"),
+            *mdrt,
+            "-o",
+            str(tmp_path / "capture"),
+        ]
+    )
+    _run(
+        [
+            compiler,
+            *FLAGS,
+            f"-I{TOOLS_DIR}",
+            "-DMDRT_TRACE_HOOK",
+            str(TOOLS_DIR / "drawbench_capture.c"),
+            *mdrt,
+            "-o",
+            str(tmp_path / "drawbench"),
+        ]
+    )
+    _run(
+        [
+            compiler,
+            *FLAGS,
+            f"-I{TOOLS_DIR}",
+            f"-I{NATIVE_DIR}",
+            f"-I{NATBENCH_DIR}",
+            "-DREPLAY_NO_AOT",
+            "-DMDRT_NATIVE_SOR2",
+            "-DNAT_CHECK_ALIGN",
+            str(TOOLS_DIR / "natbench_pack.c"),
+            mdrt[0],
+            *natives,
+            "-o",
+            str(tmp_path / "pack"),
+        ]
+    )
 
 
 @pytest.mark.parametrize("variant", ["lean", "check"])
@@ -62,12 +95,23 @@ def test_natbench_native_variants_compile(tmp_path: Path, variant: str) -> None:
             encoding="utf-8",
         )
         obj = tmp_path / f"{variant}_{name}.o"
-        _run([compiler, *FLAGS, f"-I{work}", f"-I{work / 'native'}", "-c", str(wrapper),
-              "-o", str(obj)])
+        _run(
+            [
+                compiler,
+                *FLAGS,
+                f"-I{work}",
+                f"-I{work / 'native'}",
+                "-c",
+                str(wrapper),
+                "-o",
+                str(obj),
+            ]
+        )
         objects.append(obj)
     prefix = "lean" if variant == "lean" else "chk"
-    symbols = subprocess.run(["nm", *map(str, objects)], capture_output=True, text=True,
-                             check=True).stdout
+    symbols = subprocess.run(
+        ["nm", *map(str, objects)], capture_output=True, text=True, check=True
+    ).stdout
     assert f"{prefix}_natives" in symbols
     assert "sor2_natives" not in symbols
 
@@ -80,8 +124,18 @@ def test_liftbench_header_compiles(tmp_path: Path) -> None:
     header = REPO_ROOT / "saturn" / "liftbench" / "liftbench.h"
     assert "lift_call" in header.read_text()
     src = tmp_path / "use.c"
-    src.write_text('#include "liftbench.h"\nint main(void) { lb_result_t r = 0; '
-                   'return lift_call(0u, (const uint32_t[8]){0}, (const uint32_t[8]){0}, &r) ? 1 : 0; }\n')
-    _run([compiler, *FLAGS, f"-I{REPO_ROOT / 'saturn' / 'liftbench'}",
-          f"-I{REPO_ROOT / 'src' / 'sor2' / 'game'}", f"-I{REPO_ROOT / 'src' / 'common'}",
-          "-fsyntax-only", str(src)])
+    src.write_text(
+        '#include "liftbench.h"\nint main(void) { lb_result_t r = 0; '
+        "return lift_call(0u, (const uint32_t[8]){0}, (const uint32_t[8]){0}, &r) ? 1 : 0; }\n"
+    )
+    _run(
+        [
+            compiler,
+            *FLAGS,
+            f"-I{REPO_ROOT / 'saturn' / 'liftbench'}",
+            f"-I{REPO_ROOT / 'src' / 'sor2' / 'game'}",
+            f"-I{REPO_ROOT / 'src' / 'common'}",
+            "-fsyntax-only",
+            str(src),
+        ]
+    )

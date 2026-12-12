@@ -128,7 +128,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.reference_skip_silence:
             start = next((i for i, v in enumerate(ref_loud) if v > 30.0), 0)
             ref_loud, ref_zcr = ref_loud[start:], ref_zcr[start:]
-            print(f"skipped {start * WINDOW_S:.2f} s of the reference's leading silence")
+            print(
+                f"skipped {start * WINDOW_S:.2f} s of the reference's leading silence"
+            )
     max_lag = int(args.max_lag_ms / 1000 / WINDOW_S)
     best = max(
         range(-max_lag, max_lag + 1),

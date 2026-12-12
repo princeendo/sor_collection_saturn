@@ -10,8 +10,13 @@ def test_bus_order_swaps_each_16_bit_word() -> None:
 
 
 def test_find_vseq_reads_the_word_after_frames_and_digest() -> None:
-    memory = (b"\0" * 6 + struct.pack(">III", 21180, 0x09530CF6, 0) + b"\1" * 3
-              + struct.pack(">III", 21180, 0x09530CF6, 0xD3B6AC3D) + b"\0" * 4)
+    memory = (
+        b"\0" * 6
+        + struct.pack(">III", 21180, 0x09530CF6, 0)
+        + b"\1" * 3
+        + struct.pack(">III", 21180, 0x09530CF6, 0xD3B6AC3D)
+        + b"\0" * 4
+    )
     assert find_vseq(memory, 21180, 0x09530CF6) == [0, 0xD3B6AC3D]
 
 

@@ -10,8 +10,13 @@ REPO = Path(__file__).resolve().parents[2]
 
 def test_tracks_match_bgm_tables():
     src = (REPO / "src/sor2/saturn/sor2_sat_provider.c").read_text()
-    rows = [(n, int(r, 16)) for n, r in re.findall(r'\{ "(S2_[0-9A-F]{2})", (0x[0-9A-F]{4})u \}', src)]
-    tracks = json.loads((REPO / "tools/pack/bgm_tables.json").read_text())["sor2"]["tracks"]
+    rows = [
+        (n, int(r, 16))
+        for n, r in re.findall(r'\{ "(S2_[0-9A-F]{2})", (0x[0-9A-F]{4})u \}', src)
+    ]
+    tracks = json.loads((REPO / "tools/pack/bgm_tables.json").read_text())["sor2"][
+        "tracks"
+    ]
     assert rows == [(t["name"], int(t["request"], 16)) for t in tracks]
     assert len(rows) == 26
 
@@ -19,5 +24,7 @@ def test_tracks_match_bgm_tables():
 def test_sfx_count_matches_the_pack():
     src = (REPO / "src/sor2/saturn/sor2_sat_provider.c").read_text()
     count = int(re.search(r"k_tracks\[0\]\)\), (\d+)u,", src).group(1))
-    report = json.loads((REPO / "research/m2.1b-sor2-packer.json").read_text())["pack_report"]["sfx"]
+    report = json.loads((REPO / "research/m2.1b-sor2-packer.json").read_text())[
+        "pack_report"
+    ]["sfx"]
     assert count == report["effects"] == 58

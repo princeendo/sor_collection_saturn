@@ -46,7 +46,9 @@ def unpack(rom: bytes, src: int) -> tuple[bytes, int]:
                 pos = len(out) - dist
                 while True:
                     if pos < 0:
-                        raise LzError(f"${src:06X}: copy from before the output's start")
+                        raise LzError(
+                            f"${src:06X}: copy from before the output's start"
+                        )
                     for _ in range(n):
                         out.append(out[pos])
                         pos += 1
@@ -67,7 +69,7 @@ def unpack(rom: bytes, src: int) -> tuple[bytes, int]:
                     v = v << 8 | rom[a0]
                     a0 += 1
                 n = v or 0x10000
-                out += rom[a0:a0 + n]
+                out += rom[a0 : a0 + n]
                 a0 += n
         flag = rom[a0]
         a0 += 1

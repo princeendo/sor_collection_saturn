@@ -61,21 +61,68 @@ def tools_dir(work: Path) -> Path:
     run_sound = out / "run_sound"
     if not run_sound.exists():
         mdrt = REPO / "tools" / "host_ref" / "mdrt"
-        subprocess.run(["clang", "-std=c11", "-O2", f"-I{mdrt}", "-DMDRT_SOUND_LOG",
-                        *(str(mdrt / f) for f in ("run_mdrt.c", "m68k.c", "md_bus.c", "md_vdp.c",
-                                                  "md_render.c", "md_dac.c")),
-                        "-o", str(run_sound)], check=True)
+        subprocess.run(
+            [
+                "clang",
+                "-std=c11",
+                "-O2",
+                f"-I{mdrt}",
+                "-DMDRT_SOUND_LOG",
+                *(
+                    str(mdrt / f)
+                    for f in (
+                        "run_mdrt.c",
+                        "m68k.c",
+                        "md_bus.c",
+                        "md_vdp.c",
+                        "md_render.c",
+                        "md_dac.c",
+                    )
+                ),
+                "-o",
+                str(run_sound),
+            ],
+            check=True,
+        )
     render = out / "render_stream"
     if not render.exists():
         ymfm = REPO / "local" / "vendor-src" / "ymfm" / "src"
         if not ymfm.is_dir():
-            raise FileNotFoundError(f"{ymfm}: ymfm sources (docs/references.md, EXP-0028)")
-        subprocess.run(["clang", "-x", "c", "-std=c11", "-O2", "-c", str(REPO / "src/audio/sn76489.c"),
-                        "-o", str(out / "sn76489.o")], check=True)
-        subprocess.run(["clang++", "-std=c++17", "-O2", f"-I{ymfm}", f"-I{REPO / 'src/audio'}",
-                        str(REPO / "tools/audio/render_stream.cpp"),
-                        *(str(ymfm / f) for f in ("ymfm_opn.cpp", "ymfm_adpcm.cpp", "ymfm_ssg.cpp")),
-                        str(out / "sn76489.o"), "-o", str(render)], check=True)
+            raise FileNotFoundError(
+                f"{ymfm}: ymfm sources (docs/references.md, EXP-0028)"
+            )
+        subprocess.run(
+            [
+                "clang",
+                "-x",
+                "c",
+                "-std=c11",
+                "-O2",
+                "-c",
+                str(REPO / "src/audio/sn76489.c"),
+                "-o",
+                str(out / "sn76489.o"),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "clang++",
+                "-std=c++17",
+                "-O2",
+                f"-I{ymfm}",
+                f"-I{REPO / 'src/audio'}",
+                str(REPO / "tools/audio/render_stream.cpp"),
+                *(
+                    str(ymfm / f)
+                    for f in ("ymfm_opn.cpp", "ymfm_adpcm.cpp", "ymfm_ssg.cpp")
+                ),
+                str(out / "sn76489.o"),
+                "-o",
+                str(render),
+            ],
+            check=True,
+        )
     return out
 
 
@@ -84,10 +131,26 @@ def sound_log(bin_dir: Path, game: dict, request: int, frames: int, work: Path) 
     run = work / f"run{request:04x}"
     route = game["route"].split() + [f"{frames}:-"]
     shutil.rmtree(run, ignore_errors=True)  # run_mdrt makes a new run directory
-    subprocess.run([str(bin_dir / "run_sound"), "--snd-inject", str(game["inject_frame"]), "1", "1",
-                    "--snd-base", hex(request), "--sound-log", str(log), "--no-ppm", game["region"],
-                    str(REPO / "local" / "inputs" / game["rom"]), str(run), *route],
-                   check=True, capture_output=True)
+    subprocess.run(
+        [
+            str(bin_dir / "run_sound"),
+            "--snd-inject",
+            str(game["inject_frame"]),
+            "1",
+            "1",
+            "--snd-base",
+            hex(request),
+            "--sound-log",
+            str(log),
+            "--no-ppm",
+            game["region"],
+            str(REPO / "local" / "inputs" / game["rom"]),
+            str(run),
+            *route,
+        ],
+        check=True,
+        capture_output=True,
+    )
     shutil.rmtree(run, ignore_errors=True)
     return log
 
@@ -116,10 +179,10 @@ def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict:
     # The run's last frame may be cut short: leave it out.
     keys = keys[:-1]
     n = len(keys)
-    end_window = tuple(keys[n - WINDOW:n])
+    end_window = tuple(keys[n - WINDOW : n])
     best = None
     for start in range(n - WINDOW - MIN_PERIOD, -1, -1):
-        if tuple(keys[start:start + WINDOW]) != end_window:
+        if tuple(keys[start : start + WINDOW]) != end_window:
             continue
         period = n - WINDOW - start
         # Earliest S with keys[f] == keys[f + period] for f >= S.
@@ -133,9 +196,16 @@ def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict:
         raise ValueError("no loop found: run longer (--frames)")
     period, s = best
     dac_keys = [hash(tuple(x)) for x in dac][:n]
-    dac_off = sum(1 for f in range(s, n - period) if dac_keys[f] != dac_keys[f + period])
-    return {"period_frames": period, "start_frame": s, "verified_frames": n - period - s,
-            "dac_frames_differing": dac_off, "frames_logged": n}
+    dac_off = sum(
+        1 for f in range(s, n - period) if dac_keys[f] != dac_keys[f + period]
+    )
+    return {
+        "period_frames": period,
+        "start_frame": s,
+        "verified_frames": n - period - s,
+        "dac_frames_differing": dac_off,
+        "frames_logged": n,
+    }
 
 
 def note_ons(events: list[tuple[int, int, int]]) -> list[tuple[int, tuple]]:
@@ -154,14 +224,25 @@ def note_ons(events: list[tuple[int, int, int]]) -> list[tuple[int, tuple]]:
                 freq[(part, a)] = v
             if part == 0 and a == 0x28 and v & 0xF0:
                 prt, ch = (1 if v & 4 else 0), v & 3
-                out.append((f, ("fm", v, freq.get((prt, 0xA4 + ch)), freq.get((prt, 0xA0 + ch)))))
+                out.append(
+                    (
+                        f,
+                        (
+                            "fm",
+                            v,
+                            freq.get((prt, 0xA4 + ch)),
+                            freq.get((prt, 0xA0 + ch)),
+                        ),
+                    )
+                )
         elif p == 4 and v & 0x90 == 0x90 and v & 0x0F != 0x0F:
             out.append((f, ("psg", v)))
     return out
 
 
-def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
-                      window: int = MUSICAL_WINDOW) -> dict:
+def find_musical_loop(
+    events: list[tuple[int, int, int]], first_frame: int, window: int = MUSICAL_WINDOW
+) -> dict:
     """The musical loop (master plan §4.1, M2.1b): the note-on sequence
     (``note_ons``) repeats with period T notes from note S to the end of the
     run, the earliest S of any T and then the smallest T (a short figure that
@@ -179,11 +260,11 @@ def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
     n = len(keys)
     if n < 2 * window:
         raise ValueError("too few notes for a musical loop")
-    tail = keys[n - window:]
+    tail = keys[n - window :]
     best = None
     seen: set[int] = set()
     for start in range(n - window - 1, -1, -1):
-        if keys[start:start + window] != tail:
+        if keys[start : start + window] != tail:
             continue
         t = n - window - start
         if t in seen:
@@ -205,21 +286,35 @@ def find_musical_loop(events: list[tuple[int, int, int]], first_frame: int,
         raise ValueError("fewer than two whole iterations: run longer (--frames)")
     first = next((i for i in range(len(iters) - 1) if iters[i] == iters[i + 1]), None)
     if first is None:
-        raise ValueError("no two consecutive iterations of equal length: run longer (--frames)")
+        raise ValueError(
+            "no two consecutive iterations of equal length: run longer (--frames)"
+        )
     period = iters[first]
     # §4.1: the notes land on the same frames each pass. Every note from the
     # loop's first pass on must sound exactly one period after its match in
     # the pass before; pass lengths alone would miss a note moved inside a pass.
-    off_frame = sum(1 for i in range(s + first * t, n - t) if notes[i + t][0] - notes[i][0] != period)
+    off_frame = sum(
+        1
+        for i in range(s + first * t, n - t)
+        if notes[i + t][0] - notes[i][0] != period
+    )
     if off_frame:
-        raise ValueError(f"{off_frame} notes not one period ({period} frames) after their match "
-                         "in the pass before")
-    return {"rule": "musical", "period_frames": period,
-            "start_frame": starts[first] - first_frame, "period_notes": t,
-            "iteration_frames": iters, "first_iteration": first,
-            "seam_drift_frames": abs(iters[first + 1] - period), "notes_off_frame": off_frame,
-            "notes_checked": n - t - (s + first * t),
-            "verified_frames": starts[-1] - starts[0]}
+        raise ValueError(
+            f"{off_frame} notes not one period ({period} frames) after their match "
+            "in the pass before"
+        )
+    return {
+        "rule": "musical",
+        "period_frames": period,
+        "start_frame": starts[first] - first_frame,
+        "period_notes": t,
+        "iteration_frames": iters,
+        "first_iteration": first,
+        "seam_drift_frames": abs(iters[first + 1] - period),
+        "notes_off_frame": off_frame,
+        "notes_checked": n - t - (s + first * t),
+        "verified_frames": starts[-1] - starts[0],
+    }
 
 
 def survey(first: int, last: int, frames: int, work: Path) -> list[dict]:
@@ -234,16 +329,28 @@ def survey(first: int, last: int, frames: int, work: Path) -> list[dict]:
         try:
             loop = find_loop(events, f0) if f0 is not None else None
             if loop:
-                row.update(loop, seconds=round(loop["period_frames"] * FRAME_MCLK / MCLK_HZ, 2),
-                           intro_s=round(loop["start_frame"] * FRAME_MCLK / MCLK_HZ, 2))
+                row.update(
+                    loop,
+                    seconds=round(loop["period_frames"] * FRAME_MCLK / MCLK_HZ, 2),
+                    intro_s=round(loop["start_frame"] * FRAME_MCLK / MCLK_HZ, 2),
+                )
         except ValueError as exc:
             row["error"] = str(exc)
         try:
             mus = find_musical_loop(events, f0) if f0 is not None else None
             if mus:
-                row["musical"] = {k: mus[k] for k in ("period_frames", "start_frame", "period_notes",
-                                                      "seam_drift_frames")}
-                row["musical"]["seconds"] = round(mus["period_frames"] * FRAME_MCLK / MCLK_HZ, 2)
+                row["musical"] = {
+                    k: mus[k]
+                    for k in (
+                        "period_frames",
+                        "start_frame",
+                        "period_notes",
+                        "seam_drift_frames",
+                    )
+                }
+                row["musical"]["seconds"] = round(
+                    mus["period_frames"] * FRAME_MCLK / MCLK_HZ, 2
+                )
         except ValueError as exc:
             row["musical_error"] = str(exc)
         log.unlink()
@@ -252,7 +359,9 @@ def survey(first: int, last: int, frames: int, work: Path) -> list[dict]:
     return out
 
 
-def first_music_frame(events: list[tuple[int, int, int]], inject_frame: int) -> int | None:
+def first_music_frame(
+    events: list[tuple[int, int, int]], inject_frame: int
+) -> int | None:
     for m, _, _ in events:
         if m >= (inject_frame - 1) * FRAME_MCLK:
             return m // FRAME_MCLK
@@ -267,13 +376,34 @@ def first_music_frame(events: list[tuple[int, int, int]], inject_frame: int) -> 
 STREAM_GAIN_DB = 4.7
 
 
-def render_pcm(bin_dir: Path, log: Path, first_mclk: int, samples: int, num: int, den: int,
-               out: Path) -> tuple[array, array, dict]:
+def render_pcm(
+    bin_dir: Path,
+    log: Path,
+    first_mclk: int,
+    samples: int,
+    num: int,
+    den: int,
+    out: Path,
+) -> tuple[array, array, dict]:
     """The render as two 16-bit arrays (2 bytes a sample: `$0117`'s two
     18.7-minute passes would take about 10 GB as Python int lists)."""
-    res = subprocess.run([str(bin_dir / "render_stream"), str(log), str(first_mclk), str(samples),
-                          str(num), str(den), str(out)], check=True, capture_output=True, text=True)
-    stats = {k: int(v) for k, v in (line.split() for line in res.stdout.split("\n") if line)}
+    res = subprocess.run(
+        [
+            str(bin_dir / "render_stream"),
+            str(log),
+            str(first_mclk),
+            str(samples),
+            str(num),
+            str(den),
+            str(out),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    stats = {
+        k: int(v) for k, v in (line.split() for line in res.stdout.split("\n") if line)
+    }
     pcm = array("h")
     pcm.frombytes(out.read_bytes())
     if sys.byteorder == "little":
@@ -305,16 +435,31 @@ def last_sounding_frame(events: list[tuple[int, int, int]]) -> int:
     return last
 
 
-def render_oneshot(track: dict, game: dict, out_dir: Path, work: Path, bin_dir: Path,
-                   log: Path, events: list[tuple[int, int, int]], f0: int) -> dict:
+def render_oneshot(
+    track: dict,
+    game: dict,
+    out_dir: Path,
+    work: Path,
+    bin_dir: Path,
+    log: Path,
+    events: list[tuple[int, int, int]],
+    f0: int,
+) -> dict:
     """A jingle (loop_flag 0): from its first frame to ONESHOT_TAIL seconds
     after its last key-on, at exactly adp.RATE."""
     end = last_sounding_frame(events)
     if end <= f0:
         raise ValueError(f"{track['name']}: no key-on after the request")
     samples = round(((end - f0) * FRAME_MCLK / MCLK_HZ + ONESHOT_TAIL) * adp.RATE)
-    left, right, stats = render_pcm(bin_dir, log, f0 * FRAME_MCLK, samples, MCLK_HZ, adp.RATE,
-                                    work / f"{track['name']}.raw")
+    left, right, stats = render_pcm(
+        bin_dir,
+        log,
+        f0 * FRAME_MCLK,
+        samples,
+        MCLK_HZ,
+        adp.RATE,
+        work / f"{track['name']}.raw",
+    )
     blob, hdr = adp.build(left, right, adp.RATE, None)
     audio = out_dir / "AUDIO"
     audio.mkdir(parents=True, exist_ok=True)
@@ -322,17 +467,30 @@ def render_oneshot(track: dict, game: dict, out_dir: Path, work: Path, bin_dir: 
     log.unlink()
     (work / f"{track['name']}.raw").unlink(missing_ok=True)
     report = {
-        "name": track["name"], "request": track["request"], "rom": game["rom"],
-        "rom_sha256": hashlib.sha256((REPO / "local" / "inputs" / game["rom"]).read_bytes()).hexdigest(),
-        "first_frame": f0, "last_key_on_frame": end, "oneshot": True, "samples": samples,
-        "seconds": round(samples / adp.RATE, 3), "render": stats,
-        "adp_bytes": len(blob), "adp_sha256": hashlib.sha256(blob).hexdigest(),
+        "name": track["name"],
+        "request": track["request"],
+        "rom": game["rom"],
+        "rom_sha256": hashlib.sha256(
+            (REPO / "local" / "inputs" / game["rom"]).read_bytes()
+        ).hexdigest(),
+        "first_frame": f0,
+        "last_key_on_frame": end,
+        "oneshot": True,
+        "samples": samples,
+        "seconds": round(samples / adp.RATE, 3),
+        "render": stats,
+        "adp_bytes": len(blob),
+        "adp_sha256": hashlib.sha256(blob).hexdigest(),
     }
     (audio / f"{track['name']}.json").write_text(json.dumps(report, indent=1) + "\n")
     return report
 
 
-BANDS_HZ = (150.0, 600.0, 2500.0)  # bass, low-mid, mid, high (tools/audio/band_levels.py)
+BANDS_HZ = (
+    150.0,
+    600.0,
+    2500.0,
+)  # bass, low-mid, mid, high (tools/audio/band_levels.py)
 BAND_FLOOR_DB = 50.0  # band blocks quieter than this (dB re 1 LSB^2) are left out
 # A musical loop's second pass may differ from its first by at most this
 # median band difference, and by at most half what different music scores
@@ -342,7 +500,9 @@ BAND_FLOOR_DB = 50.0  # band blocks quieter than this (dB re 1 LSB^2) are left o
 PASS_MEDIAN_MAX_DB = 0.25
 
 
-def band_blocks(left: Sequence[int], right: Sequence[int], start: int, length: int) -> list[list[float]]:
+def band_blocks(
+    left: Sequence[int], right: Sequence[int], start: int, length: int
+) -> list[list[float]]:
     """Per 100 ms block of [start, start + length), the energy (dB re 1 LSB^2)
     of the mono mix in four bands split by two-pole low-passes: insensitive
     to oscillator phase, which differs between passes of the same music."""
@@ -371,7 +531,9 @@ def band_blocks(left: Sequence[int], right: Sequence[int], start: int, length: i
     return out
 
 
-def pass_difference(left: Sequence[int], right: Sequence[int], start: int, length: int) -> dict:
+def pass_difference(
+    left: Sequence[int], right: Sequence[int], start: int, length: int
+) -> dict:
     """How far the loop's second pass differs from its first in the render,
     band by band in 100 ms blocks (``band_blocks``): the median and the
     largest absolute dB difference over band blocks louder than
@@ -381,16 +543,26 @@ def pass_difference(left: Sequence[int], right: Sequence[int], start: int, lengt
     second = band_blocks(left, right, start + length, length)
 
     def score(a: list[list[float]], b: list[list[float]]) -> dict:
-        diffs = sorted(abs(x - y) for ra, rb in zip(a, b) for x, y in zip(ra, rb)
-                       if max(x, y) > BAND_FLOOR_DB)
+        diffs = sorted(
+            abs(x - y)
+            for ra, rb in zip(a, b)
+            for x, y in zip(ra, rb)
+            if max(x, y) > BAND_FLOOR_DB
+        )
         if not diffs:
             return {"median_db": 0.0, "max_db": 0.0, "band_blocks": 0}
-        return {"median_db": round(diffs[len(diffs) // 2], 2), "max_db": round(diffs[-1], 1),
-                "p99_db": round(diffs[min(len(diffs) - 1, int(0.99 * len(diffs)))], 1),
-                "band_blocks": len(diffs)}
+        return {
+            "median_db": round(diffs[len(diffs) // 2], 2),
+            "max_db": round(diffs[-1], 1),
+            "p99_db": round(diffs[min(len(diffs) - 1, int(0.99 * len(diffs)))], 1),
+            "band_blocks": len(diffs),
+        }
 
     half = len(first) // 2
-    return {**score(first, second), "control": score(first, first[half:] + first[:half])}
+    return {
+        **score(first, second),
+        "control": score(first, first[half:] + first[:half]),
+    }
 
 
 def check_pass_difference(name: str, diff: dict) -> None:
@@ -398,9 +570,11 @@ def check_pass_difference(name: str, diff: dict) -> None:
     than PASS_MEDIAN_MAX_DB median, or by more than half the control."""
     limit = min(PASS_MEDIAN_MAX_DB, diff["control"]["median_db"] / 2)
     if diff["median_db"] > limit:
-        raise ValueError(f"{name}: musical passes differ by {diff['median_db']} dB median, over "
-                         f"{limit:.2f} dB (PASS_MEDIAN_MAX_DB, or half the control's "
-                         f"{diff['control']['median_db']} dB)")
+        raise ValueError(
+            f"{name}: musical passes differ by {diff['median_db']} dB median, over "
+            f"{limit:.2f} dB (PASS_MEDIAN_MAX_DB, or half the control's "
+            f"{diff['control']['median_db']} dB)"
+        )
 
 
 def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
@@ -418,8 +592,10 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     else:
         loop = find_loop(events, f0)
     if "period_frames" in track and loop["period_frames"] != track["period_frames"]:
-        raise ValueError(f"{track['name']}: loop of {loop['period_frames']} frames, the survey's "
-                         f"{track['period_frames']}")
+        raise ValueError(
+            f"{track['name']}: loop of {loop['period_frames']} frames, the survey's "
+            f"{track['period_frames']}"
+        )
     period_mclk = loop["period_frames"] * FRAME_MCLK
     loop_len = round(period_mclk * adp.RATE / MCLK_HZ)
     num, den = period_mclk, loop_len  # master clocks per output sample
@@ -430,30 +606,47 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     total = loop_end + head_bytes + SPLICE_WINDOW
     if loop.get("rule") == "musical":
         total = max(total, loop_end + loop_len)  # the whole second pass, to compare
-    left, right, stats = render_pcm(bin_dir, log, f0 * FRAME_MCLK, total, num, den,
-                                    work / f"{track['name']}.raw")
+    left, right, stats = render_pcm(
+        bin_dir, log, f0 * FRAME_MCLK, total, num, den, work / f"{track['name']}.raw"
+    )
     if loop.get("rule") == "musical":
         loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
         check_pass_difference(track["name"], loop["pass_difference"])
     rejoin = loop_start + head_bytes
-    splice = max(max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))
-                 for k in range(-SPLICE_WINDOW // 2, SPLICE_WINDOW // 2))
-    head_l = left[loop_end:loop_end + head_bytes]
-    head_r = right[loop_end:loop_end + head_bytes]
-    blob, hdr = adp.build(left[:loop_end], right[:loop_end], adp.RATE, (loop_start, loop_end),
-                          (head_l, head_r))
+    splice = max(
+        max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))
+        for k in range(-SPLICE_WINDOW // 2, SPLICE_WINDOW // 2)
+    )
+    head_l = left[loop_end : loop_end + head_bytes]
+    head_r = right[loop_end : loop_end + head_bytes]
+    blob, hdr = adp.build(
+        left[:loop_end],
+        right[:loop_end],
+        adp.RATE,
+        (loop_start, loop_end),
+        (head_l, head_r),
+    )
     # The ADPCM error near the rejoin: the noise floor the splice is held to.
-    dl, dr = adp.decode_stereo(adp.parse(blob)[2], adp.ChannelState(), adp.ChannelState())
-    floor = max(max(abs(dl[i] - left[i]), abs(dr[i] - right[i]))
-                for i in range(rejoin - 1600, min(rejoin + 1600, loop_end)))
+    dl, dr = adp.decode_stereo(
+        adp.parse(blob)[2], adp.ChannelState(), adp.ChannelState()
+    )
+    floor = max(
+        max(abs(dl[i] - left[i]), abs(dr[i] - right[i]))
+        for i in range(rejoin - 1600, min(rejoin + 1600, loop_end))
+    )
     crossfade = splice > floor
     if crossfade:
         for j in range(head_bytes - CROSSFADE, head_bytes):
             w = (j - (head_bytes - CROSSFADE) + 1) / CROSSFADE
             head_l[j] = round((1 - w) * left[loop_end + j] + w * left[loop_start + j])
             head_r[j] = round((1 - w) * right[loop_end + j] + w * right[loop_start + j])
-        blob, hdr = adp.build(left[:loop_end], right[:loop_end], adp.RATE, (loop_start, loop_end),
-                              (head_l, head_r))
+        blob, hdr = adp.build(
+            left[:loop_end],
+            right[:loop_end],
+            adp.RATE,
+            (loop_start, loop_end),
+            (head_l, head_r),
+        )
     audio = out_dir / "AUDIO"
     audio.mkdir(parents=True, exist_ok=True)
     path = audio / f"{track['name']}.ADP"
@@ -461,15 +654,28 @@ def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
     log.unlink()
     (work / f"{track['name']}.raw").unlink(missing_ok=True)
     report = {
-        "name": track["name"], "request": track["request"], "rom": game["rom"],
-        "rom_sha256": hashlib.sha256((REPO / "local" / "inputs" / game["rom"]).read_bytes()).hexdigest(),
-        "first_frame": f0, **loop,
-        "loop_start": loop_start, "loop_end": loop_end, "loop_samples": loop_len,
-        "loop_seconds": round(loop_len / adp.RATE, 3), "loop_head_bytes": head_bytes,
-        "rejoin_sector": hdr.rejoin_sector, "mclk_per_sample": [num, den],
-        "rate_hz": round(den / num * MCLK_HZ, 4), "render": stats,
-        "splice_max_diff": splice, "adpcm_error_near_rejoin": floor, "crossfade": crossfade,
-        "adp_bytes": len(blob), "adp_sha256": hashlib.sha256(blob).hexdigest(),
+        "name": track["name"],
+        "request": track["request"],
+        "rom": game["rom"],
+        "rom_sha256": hashlib.sha256(
+            (REPO / "local" / "inputs" / game["rom"]).read_bytes()
+        ).hexdigest(),
+        "first_frame": f0,
+        **loop,
+        "loop_start": loop_start,
+        "loop_end": loop_end,
+        "loop_samples": loop_len,
+        "loop_seconds": round(loop_len / adp.RATE, 3),
+        "loop_head_bytes": head_bytes,
+        "rejoin_sector": hdr.rejoin_sector,
+        "mclk_per_sample": [num, den],
+        "rate_hz": round(den / num * MCLK_HZ, 4),
+        "render": stats,
+        "splice_max_diff": splice,
+        "adpcm_error_near_rejoin": floor,
+        "crossfade": crossfade,
+        "adp_bytes": len(blob),
+        "adp_sha256": hashlib.sha256(blob).hexdigest(),
     }
     (audio / f"{track['name']}.json").write_text(json.dumps(report, indent=1) + "\n")
     return report
@@ -499,7 +705,9 @@ def check_streams(out_dir: Path, names: Sequence[str] | None = None) -> list[str
             problems.append(f"{track['name']}: {exc}")
             continue
         if hdr.looping == bool(track.get("oneshot")):
-            problems.append(f"{track['name']}: looping {hdr.looping}, table oneshot {bool(track.get('oneshot'))}")
+            problems.append(
+                f"{track['name']}: looping {hdr.looping}, table oneshot {bool(track.get('oneshot'))}"
+            )
         report = path.with_suffix(".json")
         if report.is_file():
             want = json.loads(report.read_text()).get("adp_sha256")
@@ -522,14 +730,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     rd.add_argument("--work", type=Path, default=REPO / "local" / "m03" / "bgm-work")
     ck = sub.add_parser("check")
     ck.add_argument("out_dir", type=Path)
-    ck.add_argument("--track", nargs="*", help="check only these tracks (the M2.2b slice's)")
+    ck.add_argument(
+        "--track", nargs="*", help="check only these tracks (the M2.2b slice's)"
+    )
     args = ap.parse_args(argv)
     if args.cmd == "check":
         problems = check_streams(args.out_dir, args.track)
         for line in problems:
             print(line, file=sys.stderr)
-        tracks = len(args.track) if args.track else len(json.loads(TABLES.read_text())["sor2"]["tracks"])
-        print(f"streams: {tracks} music requests, {len(problems)} problems: " + ("FAIL" if problems else "PASS"))
+        tracks = (
+            len(args.track)
+            if args.track
+            else len(json.loads(TABLES.read_text())["sor2"]["tracks"])
+        )
+        print(
+            f"streams: {tracks} music requests, {len(problems)} problems: "
+            + ("FAIL" if problems else "PASS")
+        )
         return 1 if problems else 0
     args.work.mkdir(parents=True, exist_ok=True)
     if args.cmd == "survey":
@@ -541,8 +758,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.track and track["name"] not in args.track:
             continue
         rep = render_track(track, table, args.out_dir, args.work)
-        print(json.dumps({k: rep[k] for k in ("name", "loop_start", "loop_end", "loop_seconds", "seconds",
-                                              "splice_max_diff", "crossfade", "adp_sha256") if k in rep}))
+        print(
+            json.dumps(
+                {
+                    k: rep[k]
+                    for k in (
+                        "name",
+                        "loop_start",
+                        "loop_end",
+                        "loop_seconds",
+                        "seconds",
+                        "splice_max_diff",
+                        "crossfade",
+                        "adp_sha256",
+                    )
+                    if k in rep
+                }
+            )
+        )
         reports.append(rep)
     (args.out_dir / "bgm-report.json").write_text(json.dumps(reports, indent=1) + "\n")
     return 0

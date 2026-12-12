@@ -17,7 +17,11 @@ from tools.host_ref.m68k.aot_recomp import (
     native_slot_hash,
     read_natives,
 )
-from tools.host_ref.m68k.native_list import natives_from_table, resumes_from_table, to_list
+from tools.host_ref.m68k.native_list import (
+    natives_from_table,
+    resumes_from_table,
+    to_list,
+)
 from tools.host_ref.m68k.test_points import DEFAULT_LIMIT
 from tools.host_ref.m68k.test_points import test_points as find_test_points
 
@@ -40,8 +44,12 @@ def _rom() -> tuple[bytes, int]:
     that ends it. The loop mixes the calls with work RAM writes, flags read
     after a call (ADDX reads X, Bcc reads Z) and an ordinary BSR."""
     code: list[int] = [
-        0x207C, 0x00FF, 0x1000,  # MOVEA.L #$FF1000,A0
-        0x227C, 0x0000, NATIVE_A,  # MOVEA.L #NATIVE_A,A1
+        0x207C,
+        0x00FF,
+        0x1000,  # MOVEA.L #$FF1000,A0
+        0x227C,
+        0x0000,
+        NATIVE_A,  # MOVEA.L #NATIVE_A,A1
         0x7E28,  # MOVEQ #40,D7
     ]
 
@@ -138,10 +146,14 @@ def test_dynamic_jsr_tests_its_target() -> None:
     (18 cycles for d16(An)), else pushes and jumps as before; static targets
     need no test, and a translation without such a JSR has no table."""
     code = [
-        0x227C, 0x0000, NATIVE_A,  # MOVEA.L #A,A1
+        0x227C,
+        0x0000,
+        NATIVE_A,  # MOVEA.L #A,A1
         0x4E91,  # JSR (A1)
-        0x4EA9, 0x0010,  # JSR 16(A1)
-        0x4EB1, 0x0800,  # JSR 0(A1,D0.L)
+        0x4EA9,
+        0x0010,  # JSR 16(A1)
+        0x4EB1,
+        0x0800,  # JSR 0(A1,D0.L)
         0x4AFC,  # ILLEGAL
     ]
     rom = bytearray(b"\x4e\x71" * 0x1000)
@@ -169,9 +181,14 @@ def test_dynamic_jsr_tests_its_target() -> None:
 def test_native_slot_hash_is_perfect() -> None:
     """The slot hash puts every listed entry in a slot of its own, for the
     second game's table and for larger synthetic sets."""
-    table = (REPO_ROOT / "tools" / "host_ref" / "sor2_lifted_seed" / "sor2" / "sor2_natives.c").read_text(
-        encoding="utf-8"
-    )
+    table = (
+        REPO_ROOT
+        / "tools"
+        / "host_ref"
+        / "sor2_lifted_seed"
+        / "sor2"
+        / "sor2_natives.c"
+    ).read_text(encoding="utf-8")
     sets = [[a for a, _ in natives_from_table(table)]]
     for n in (1, 40, 300):
         sets.append([(0x1234 + 0x2E * i * i) & 0xFFFFFE for i in range(n)])
@@ -399,14 +416,22 @@ def test_translated_native_calls_match_the_interpreter_hook(
     exe = tmp_path / "harness"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
-            str(tmp_path / "harness.c"), str(tmp_path / "aot.c"),
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            "-DMDRT_IRQ_LOST",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
+            str(tmp_path / "harness.c"),
+            str(tmp_path / "aot.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
-            "-o", str(exe),
+            "-o",
+            str(exe),
         ],
         check=True,
     )
@@ -441,13 +466,27 @@ def _event_rom() -> tuple[bytes, int]:
     level 4; the harness starts with SR $2000) during the call. Returns the
     ROM and the final ILLEGAL's address."""
     code: list[int] = [
-        0x207C, 0x00FF, 0x1000,  # MOVEA.L #$FF1000,A0
-        0x227C, 0x0000, NATIVE_C,  # MOVEA.L #NATIVE_C,A1
-        0x247C, 0x0000, 0x0100,  # MOVEA.L #$100,A2 (cartridge: out of line)
-        0x267C, 0x0000, NATIVE_A - 4,  # MOVEA.L #NATIVE_A-4,A3
-        0x287C, 0x0000, PLAIN_SUB,  # MOVEA.L #PLAIN_SUB,A4
-        0x2A7C, 0x0000, NATIVE_A,  # MOVEA.L #NATIVE_A,A5
-        0x2C7C, 0x0000, 0x0000,  # MOVEA.L #(NATIVE_C - table),A6, patched
+        0x207C,
+        0x00FF,
+        0x1000,  # MOVEA.L #$FF1000,A0
+        0x227C,
+        0x0000,
+        NATIVE_C,  # MOVEA.L #NATIVE_C,A1
+        0x247C,
+        0x0000,
+        0x0100,  # MOVEA.L #$100,A2 (cartridge: out of line)
+        0x267C,
+        0x0000,
+        NATIVE_A - 4,  # MOVEA.L #NATIVE_A-4,A3
+        0x287C,
+        0x0000,
+        PLAIN_SUB,  # MOVEA.L #PLAIN_SUB,A4
+        0x2A7C,
+        0x0000,
+        NATIVE_A,  # MOVEA.L #NATIVE_A,A5
+        0x2C7C,
+        0x0000,
+        0x0000,  # MOVEA.L #(NATIVE_C - table),A6, patched
         0x7800,  # MOVEQ #0,D4
         0x7E28,  # MOVEQ #40,D7
     ]
@@ -481,7 +520,9 @@ def _fault_rom(dynamic: bool) -> bytes:
     """A loop calling NATIVE_F as the third instruction of a run, by JSR (A1)
     or BSR.W; the routine faults inside FAULT_SUB on its seventh call."""
     code: list[int] = [
-        0x227C, 0x0000, NATIVE_F,  # MOVEA.L #NATIVE_F,A1
+        0x227C,
+        0x0000,
+        NATIVE_F,  # MOVEA.L #NATIVE_F,A1
         0x7E28,  # MOVEQ #40,D7
     ]
 
@@ -695,9 +736,7 @@ int main(int argc, char **argv) {
 def _run_event_harness(
     tmp_path: Path, rom: bytes, timing: str, expect: dict[str, int]
 ) -> None:
-    c_src, _ = generate_aot_c(
-        rom, max_insns=2000, timing=timing, natives=EVENT_NATIVES
-    )
+    c_src, _ = generate_aot_c(rom, max_insns=2000, timing=timing, natives=EVENT_NATIVES)
     # Every indirect JSR tests its target.
     assert c_src.count("_jn->fn, ") >= expect.pop("DYNAMIC_SITES")
     points = find_test_points(rom, [], DEFAULT_LIMIT) if timing == "transfer" else []
@@ -721,14 +760,22 @@ def _run_event_harness(
     exe = tmp_path / "harness"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
-            str(tmp_path / "harness.c"), str(tmp_path / "aot.c"),
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            "-DMDRT_IRQ_LOST",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
+            str(tmp_path / "harness.c"),
+            str(tmp_path / "aot.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
-            "-o", str(exe),
+            "-o",
+            str(exe),
         ],
         check=True,
     )

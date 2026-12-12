@@ -146,11 +146,15 @@ def test_c_section_table_matches_layout() -> None:
     src = (repo / "src" / "sor2" / "saturn" / "sor2_residency.c").read_text()
     layout = json.loads((repo / "tools" / "pack" / "sor2_layout.json").read_text())
     arrays = {
-        int(n): [(int(a), int(b, 16)) for a, b in re.findall(r"\{(\d+), 0x([0-9A-Fa-f]+)\}", body)]
+        int(n): [
+            (int(a), int(b, 16))
+            for a, b in re.findall(r"\{(\d+), 0x([0-9A-Fa-f]+)\}", body)
+        ]
         for n, body in re.findall(r"static const sec_t k_s(\d)\[\] = \{(.*?)\};", src)
     }
     for st in layout["stages"]:
         want = sorted(
-            (int(sec), sum(1 << (int(o[3:]) - 1) for o in objs)) for sec, objs in st["sections"].items()
+            (int(sec), sum(1 << (int(o[3:]) - 1) for o in objs))
+            for sec, objs in st["sections"].items()
         )
         assert arrays.get(st["stage"], []) == want, st["stage"]

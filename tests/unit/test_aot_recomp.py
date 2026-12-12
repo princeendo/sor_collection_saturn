@@ -34,23 +34,40 @@ def _timing_rom() -> bytes:
     counter and Z80 RAM) and the stream kernel (EXP-0035)."""
     entry = 0x0400
     code = [
-        0x207C, 0x00FF, 0x1000,  # MOVEA.L #$FF1000,A0
-        0x227C, 0x00FF, 0x2000,  # MOVEA.L #$FF2000,A1
-        0x247C, 0x00A0, 0x0100,  # MOVEA.L #$A00100,A2
-        0x267C, 0x00C0, 0x0008,  # MOVEA.L #$C00008,A3
+        0x207C,
+        0x00FF,
+        0x1000,  # MOVEA.L #$FF1000,A0
+        0x227C,
+        0x00FF,
+        0x2000,  # MOVEA.L #$FF2000,A1
+        0x247C,
+        0x00A0,
+        0x0100,  # MOVEA.L #$A00100,A2
+        0x267C,
+        0x00C0,
+        0x0008,  # MOVEA.L #$C00008,A3
         0x7E14,  # MOVEQ #20,D7
     ]
     loop_pc = entry + len(code) * 2
     code += [
-        0x5280, 0xD280,  # ADDQ.L #1,D0 ; ADD.L D0,D1
-        0xB382, 0xE79A,  # EOR.L D1,D2 ; ROL.L #3,D2
+        0x5280,
+        0xD280,  # ADDQ.L #1,D0 ; ADD.L D0,D1
+        0xB382,
+        0xE79A,  # EOR.L D1,D2 ; ROL.L #3,D2
         0x30C2,  # MOVE.W D2,(A0)+
-        0x5643, 0x9883, 0xE96B,  # ADDQ.W #3,D3 ; SUB.L D3,D4 ; LSL.W D4,D3 (variable)
-        0x48E7, 0xE000, 0x4CDF, 0x0070,  # MOVEM.L D0-D2,-(A7) ; MOVEM.L (A7)+,D4-D6
+        0x5643,
+        0x9883,
+        0xE96B,  # ADDQ.W #3,D3 ; SUB.L D3,D4 ; LSL.W D4,D3 (variable)
+        0x48E7,
+        0xE000,
+        0x4CDF,
+        0x0070,  # MOVEM.L D0-D2,-(A7) ; MOVEM.L (A7)+,D4-D6
         0x4685,  # NOT.L D5
-        0x3C13, 0xD246,  # MOVE.W (A3),D6 (HV counter) ; ADD.W D6,D1
+        0x3C13,
+        0xD246,  # MOVE.W (A3),D6 (HV counter) ; ADD.W D6,D1
         0x14C1,  # MOVE.B D1,(A2)+ (Z80 RAM)
-        0x7A07, 0x82C5,  # MOVEQ #7,D5 ; DIVU.W D5,D1
+        0x7A07,
+        0x82C5,  # MOVEQ #7,D5 ; DIVU.W D5,D1
     ]
     dbra_ext = entry + len(code) * 2 + 2
     code += [0x51CF, (loop_pc - dbra_ext) & 0xFFFF]  # DBRA D7,loop
@@ -258,14 +275,22 @@ def _run_bulk_harness(
     exe = tmp_path / "harness"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            "-DMDRT_IRQ_LOST", f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
-            str(harness_c), str(aot_c),
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            "-DMDRT_IRQ_LOST",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
+            str(harness_c),
+            str(aot_c),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
-            "-o", str(exe),
+            "-o",
+            str(exe),
         ],
         check=True,
     )
@@ -297,7 +322,8 @@ def test_bulk_output_matches_interpreter(
     if block_regions:
         build = aot_recomp.build_regions
         monkeypatch.setattr(
-            aot_recomp, "build_regions",
+            aot_recomp,
+            "build_regions",
             lambda blocks, kernels=None: build(blocks, max_insns=1, kernels=kernels),
         )
     rom_bytes = _timing_rom()
@@ -338,10 +364,16 @@ def test_cold_split_regions_are_wholly_hot_or_cold() -> None:
             '#define AOT_COLD __attribute__((section(".aot_cold"), noinline, noclone))'
             in lines
         )
-        cold = {int(ln.split("rgn_")[1].split("(")[0])
-                for ln in lines if ln.startswith("AOT_COLD static uint32_t rgn_")}
-        hot = {int(ln.split("rgn_")[1].split("(")[0])
-               for ln in lines if ln.startswith("static uint32_t rgn_")}
+        cold = {
+            int(ln.split("rgn_")[1].split("(")[0])
+            for ln in lines
+            if ln.startswith("AOT_COLD static uint32_t rgn_")
+        }
+        hot = {
+            int(ln.split("rgn_")[1].split("(")[0])
+            for ln in lines
+            if ln.startswith("static uint32_t rgn_")
+        }
         assert hot and not cold & hot
         assert (stats.cold_insns == 0) == (not cold)
         if hot_insns >= stats.insns_compiled:
@@ -367,7 +399,9 @@ def test_cli_hot_insns_reports_cold_instructions(
     rom_path = tmp_path / "rom.bin"
     rom_path.write_bytes(_timing_rom())
     out = tmp_path / "aot.c"
-    assert main([str(rom_path), str(out), "--max-insns", "2000", "--hot-insns", "5"]) == 0
+    assert (
+        main([str(rom_path), str(out), "--max-insns", "2000", "--hot-insns", "5"]) == 0
+    )
     assert "cold_insns=" in capsys.readouterr().out
     assert "AOT_COLD static uint32_t rgn_" in out.read_text(encoding="utf-8")
 
@@ -382,24 +416,44 @@ def test_bulk_poll_kernels_match_interpreter(tmp_path: Path, timing: str) -> Non
     rom = bytearray(b"\x4e\x71" * 0x8000)  # 64 KiB NOP-filled ROM
     struct.pack_into(">II", rom, 0, 0x00FFF000, 0x0400)
     code = [
-        0x45F9, 0x00A0, 0x4000,  # LEA $A04000,A2
+        0x45F9,
+        0x00A0,
+        0x4000,  # LEA $A04000,A2
         0x7605,  # MOVEQ #5,D3
-        0x14BC, 0x002A,  # 0x408: MOVE.B #$2A,(A2) (YM2612 address)
-        0x1543, 0x0001,  # MOVE.B D3,1(A2) (YM2612 data: busy)
-        0x0812, 0x0007, 0x66FA,  # 0x410: BTST.B #7,(A2) ; BNE.S 0x410
-        0x51CB, 0xFFF0,  # DBRA D3,0x408
-        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
-        0x3CBC, 0x8114,  # MOVE.W #$8114,(A6): display off, DMA on
-        0x3CBC, 0x8F02,  # MOVE.W #$8F02,(A6): increment 2
+        0x14BC,
+        0x002A,  # 0x408: MOVE.B #$2A,(A2) (YM2612 address)
+        0x1543,
+        0x0001,  # MOVE.B D3,1(A2) (YM2612 data: busy)
+        0x0812,
+        0x0007,
+        0x66FA,  # 0x410: BTST.B #7,(A2) ; BNE.S 0x410
+        0x51CB,
+        0xFFF0,  # DBRA D3,0x408
+        0x2C7C,
+        0x00C0,
+        0x0004,  # MOVEA.L #$C00004,A6
+        0x3CBC,
+        0x8114,  # MOVE.W #$8114,(A6): display off, DMA on
+        0x3CBC,
+        0x8F02,  # MOVE.W #$8F02,(A6): increment 2
     ]
     for length in (0x0020, 0x2000):
         code += [
-            0x3CBC, 0x9780,  # MOVE.W #$9780,(A6): DMA fill
-            0x3CBC, 0x9300 | (length & 0xFF),  # length, low
-            0x3CBC, 0x9400 | (length >> 8),  # length, high
-            0x2CBC, 0x4000, 0x0080,  # MOVE.L #$40000080,(A6): VRAM 0, DMA
-            0x3D7C, 0x1234, 0xFFFC,  # MOVE.W #$1234,-4(A6): fill starts
-            0x4EB9, 0x0000, 0x7FE4,  # JSR $7FE4
+            0x3CBC,
+            0x9780,  # MOVE.W #$9780,(A6): DMA fill
+            0x3CBC,
+            0x9300 | (length & 0xFF),  # length, low
+            0x3CBC,
+            0x9400 | (length >> 8),  # length, high
+            0x2CBC,
+            0x4000,
+            0x0080,  # MOVE.L #$40000080,(A6): VRAM 0, DMA
+            0x3D7C,
+            0x1234,
+            0xFFFC,  # MOVE.W #$1234,-4(A6): fill starts
+            0x4EB9,
+            0x0000,
+            0x7FE4,  # JSR $7FE4
         ]
     code += [0x4AFC]  # ILLEGAL
     rom[0x400 : 0x400 + 2 * len(code)] = _assemble_words(code)
@@ -420,13 +474,23 @@ def test_relaxed_short_loop_matches_interpreter(tmp_path: Path, timing: str) -> 
     """A loop of four work RAM stores and a DBRA (42 cycles) ends every run
     of 1 to 200 cycles where the interpreter does, for every bulk carry: in
     transfer timing, at the first DBRA at or after the target (EXP-0035)."""
-    rom = _build_synthetic_rom(0x400, [
-        0x207C, 0x00FF, 0x0000,  # MOVEA.L #$FF0000,A0
-        0x3E3C, 0x00FF,  # MOVE.W #$00FF,D7
-        0x3080, 0x3080, 0x3080, 0x3080,  # 0x40A: MOVE.W D0,(A0) x4
-        0x51CF, 0xFFF6,  # DBRA D7,0x40A
-        0x4AFC,  # ILLEGAL
-    ])
+    rom = _build_synthetic_rom(
+        0x400,
+        [
+            0x207C,
+            0x00FF,
+            0x0000,  # MOVEA.L #$FF0000,A0
+            0x3E3C,
+            0x00FF,  # MOVE.W #$00FF,D7
+            0x3080,
+            0x3080,
+            0x3080,
+            0x3080,  # 0x40A: MOVE.W D0,(A0) x4
+            0x51CF,
+            0xFFF6,  # DBRA D7,0x40A
+            0x4AFC,  # ILLEGAL
+        ],
+    )
     c_src, _ = generate_aot_c(rom, max_insns=100, timing=timing)
     _run_bulk_harness(tmp_path, rom, c_src, list(range(1, 201)), timing=timing)
 
@@ -441,17 +505,31 @@ def test_relaxed_interrupt_requests_match_interpreter(
     NOP that follows the request. In transfer timing the request waits for
     the DBRA, which ends the loop's only block; V-Int is off again by then,
     so no interrupt is taken and the request counts as lost."""
-    rom = bytearray(_build_synthetic_rom(0x400, [
-        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
-        0x3E3C, 0x7FFF,  # MOVE.W #$7FFF,D7
-        0x46FC, 0x2000,  # MOVE #$2000,SR
-        0x3CBC, 0x8164,  # 0x40E: MOVE.W #$8164,(A6): V-Int on
-        0x4E71, 0x4E71, 0x4E71,  # NOP x3
-        0x3CBC, 0x8104,  # MOVE.W #$8104,(A6): V-Int off
-        0x4E71,  # NOP
-        0x51CF, 0xFFEE,  # DBRA D7,0x40E
-        0x4AFC,  # ILLEGAL
-    ]))
+    rom = bytearray(
+        _build_synthetic_rom(
+            0x400,
+            [
+                0x2C7C,
+                0x00C0,
+                0x0004,  # MOVEA.L #$C00004,A6
+                0x3E3C,
+                0x7FFF,  # MOVE.W #$7FFF,D7
+                0x46FC,
+                0x2000,  # MOVE #$2000,SR
+                0x3CBC,
+                0x8164,  # 0x40E: MOVE.W #$8164,(A6): V-Int on
+                0x4E71,
+                0x4E71,
+                0x4E71,  # NOP x3
+                0x3CBC,
+                0x8104,  # MOVE.W #$8104,(A6): V-Int off
+                0x4E71,  # NOP
+                0x51CF,
+                0xFFEE,  # DBRA D7,0x40E
+                0x4AFC,  # ILLEGAL
+            ],
+        )
+    )
     struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
     rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
     c_src, _ = generate_aot_c(bytes(rom), max_insns=100, timing=timing)
@@ -472,23 +550,42 @@ def test_relaxed_lost_interrupt_requests_match_interpreter(
     the interpreter. Enabling V-Int right before MOVE #$2700,SR loses
     nothing (the SR write is the instruction after the request); with a NOP
     between, transfer timing loses the request."""
-    rom = bytearray(_build_synthetic_rom(0x400, [
-        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
-        0x3E3C, 0x0FFF,  # MOVE.W #$0FFF,D7
-        0x46FC, 0x2000,  # 0x40A: MOVE #$2000,SR
-        0x6002, 0x4E71,  # BRA.S 0x412 ; NOP
-        0x3CBC, 0x8164,  # 0x412: MOVE.W #$8164,(A6): V-Int on
-        0x46FC, 0x2700,  # MOVE #$2700,SR
-        0x3CBC, 0x8104,  # MOVE.W #$8104,(A6): V-Int off
-        0x46FC, 0x2000,  # MOVE #$2000,SR
-        0x6002, 0x4E71,  # BRA.S 0x426 ; NOP
-        0x3CBC, 0x8164,  # 0x426: MOVE.W #$8164,(A6): V-Int on
-        0x4E71,  # NOP
-        0x46FC, 0x2700,  # MOVE #$2700,SR
-        0x3CBC, 0x8104,  # MOVE.W #$8104,(A6): V-Int off
-        0x51CF, 0xFFD4,  # DBRA D7,0x40A
-        0x4AFC,  # ILLEGAL
-    ]))
+    rom = bytearray(
+        _build_synthetic_rom(
+            0x400,
+            [
+                0x2C7C,
+                0x00C0,
+                0x0004,  # MOVEA.L #$C00004,A6
+                0x3E3C,
+                0x0FFF,  # MOVE.W #$0FFF,D7
+                0x46FC,
+                0x2000,  # 0x40A: MOVE #$2000,SR
+                0x6002,
+                0x4E71,  # BRA.S 0x412 ; NOP
+                0x3CBC,
+                0x8164,  # 0x412: MOVE.W #$8164,(A6): V-Int on
+                0x46FC,
+                0x2700,  # MOVE #$2700,SR
+                0x3CBC,
+                0x8104,  # MOVE.W #$8104,(A6): V-Int off
+                0x46FC,
+                0x2000,  # MOVE #$2000,SR
+                0x6002,
+                0x4E71,  # BRA.S 0x426 ; NOP
+                0x3CBC,
+                0x8164,  # 0x426: MOVE.W #$8164,(A6): V-Int on
+                0x4E71,  # NOP
+                0x46FC,
+                0x2700,  # MOVE #$2700,SR
+                0x3CBC,
+                0x8104,  # MOVE.W #$8104,(A6): V-Int off
+                0x51CF,
+                0xFFD4,  # DBRA D7,0x40A
+                0x4AFC,  # ILLEGAL
+            ],
+        )
+    )
     struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
     rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
     c_src, _ = generate_aot_c(
@@ -496,8 +593,13 @@ def test_relaxed_lost_interrupt_requests_match_interpreter(
     )
     assert ("AOT_INSN_INDEX" in c_src) == (timing == "transfer")
     _run_bulk_harness(
-        tmp_path, bytes(rom), c_src, [0], timing=timing,
-        lost_min=1 if timing == "transfer" else 0, seeds=[0x412, 0x426],
+        tmp_path,
+        bytes(rom),
+        c_src,
+        [0],
+        timing=timing,
+        lost_min=1 if timing == "transfer" else 0,
+        seeds=[0x412, 0x426],
     )
 
 
@@ -510,17 +612,30 @@ def test_relaxed_translated_request_served_in_translated_code(
     the same settled time as in the interpreter, which settles, then serves
     (EXP-0035). Whole frames (which raise V-Int) alternate with short
     slices, for every bulk carry; the handler runs in translated code."""
-    rom = bytearray(_build_synthetic_rom(0x400, [
-        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
-        0x3E3C, 0x7FFF,  # MOVE.W #$7FFF,D7 (about 12 frames)
-        0x46FC, 0x2000,  # MOVE #$2000,SR
-        0x3CBC, 0x8164,  # 0x40E: MOVE.W #$8164,(A6): V-Int on
-        0x4E71,  # NOP
-        0x6000, 0x0002,  # BRA.W 0x418 (a test point)
-        0x3CBC, 0x8104,  # 0x418: MOVE.W #$8104,(A6): V-Int off
-        0x51CF, 0xFFF0,  # DBRA D7,0x40E
-        0x4AFC,  # ILLEGAL
-    ]))
+    rom = bytearray(
+        _build_synthetic_rom(
+            0x400,
+            [
+                0x2C7C,
+                0x00C0,
+                0x0004,  # MOVEA.L #$C00004,A6
+                0x3E3C,
+                0x7FFF,  # MOVE.W #$7FFF,D7 (about 12 frames)
+                0x46FC,
+                0x2000,  # MOVE #$2000,SR
+                0x3CBC,
+                0x8164,  # 0x40E: MOVE.W #$8164,(A6): V-Int on
+                0x4E71,  # NOP
+                0x6000,
+                0x0002,  # BRA.W 0x418 (a test point)
+                0x3CBC,
+                0x8104,  # 0x418: MOVE.W #$8104,(A6): V-Int off
+                0x51CF,
+                0xFFF0,  # DBRA D7,0x40E
+                0x4AFC,  # ILLEGAL
+            ],
+        )
+    )
     struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
     rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
     c_src, _ = generate_aot_c(bytes(rom), seeds=[0x40E], max_insns=100, timing=timing)
@@ -528,8 +643,14 @@ def test_relaxed_translated_request_served_in_translated_code(
     assert "goto blk_000418" in block.split("blk_000418:")[0]  # BRA translated
     c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
     _run_bulk_harness(
-        tmp_path, bytes(rom), c_src, [1, 3, 8, 21, 55],
-        ("g_hits_vint",), timing, frames_between=True, seeds=[0x40E],
+        tmp_path,
+        bytes(rom),
+        c_src,
+        [1, 3, 8, 21, 55],
+        ("g_hits_vint",),
+        timing,
+        frames_between=True,
+        seeds=[0x40E],
     )
 
 
@@ -549,15 +670,27 @@ def test_transfer_static_test_points_match_interpreter(tmp_path: Path) -> None:
         + [0x3100] * 12  # MOVE.W D0,-(A0) x12
     )
     dbra_ext = loop + 2 * len(body) + 2
-    rom = bytearray(_build_synthetic_rom(0x400, [
-        0x207C, 0x00FF, 0x0000,  # MOVEA.L #$FF0000,A0
-        0x2C7C, 0x00C0, 0x0004,  # MOVEA.L #$C00004,A6
-        0x3E3C, 0x03FF,  # MOVE.W #$03FF,D7
-        0x46FC, 0x2000,  # MOVE #$2000,SR
-        *body,  # 0x412
-        0x51CF, (loop - dbra_ext) & 0xFFFF,  # DBRA D7,loop
-        0x4AFC,  # ILLEGAL
-    ]))
+    rom = bytearray(
+        _build_synthetic_rom(
+            0x400,
+            [
+                0x207C,
+                0x00FF,
+                0x0000,  # MOVEA.L #$FF0000,A0
+                0x2C7C,
+                0x00C0,
+                0x0004,  # MOVEA.L #$C00004,A6
+                0x3E3C,
+                0x03FF,  # MOVE.W #$03FF,D7
+                0x46FC,
+                0x2000,  # MOVE #$2000,SR
+                *body,  # 0x412
+                0x51CF,
+                (loop - dbra_ext) & 0xFFFF,  # DBRA D7,loop
+                0x4AFC,  # ILLEGAL
+            ],
+        )
+    )
     struct.pack_into(">I", rom, 30 * 4, 0x600)  # level 6 autovector
     rom[0x600:0x604] = _assemble_words([0x5246, 0x4E73])  # ADDQ.W #1,D6 ; RTE
     rom_bytes = bytes(rom)
@@ -569,8 +702,15 @@ def test_transfer_static_test_points_match_interpreter(tmp_path: Path) -> None:
         assert f"{{ exit_pc = 0x{p:08X}u; goto out; }}" in c_src
     c_src = _count_hits(c_src, {"g_hits_vint": "blk_000600:\n"})
     _run_bulk_harness(
-        tmp_path, rom_bytes, c_src, list(range(1, 201)), ("g_hits_vint",),
-        timing="transfer", frames_between=True, seeds=[loop], point_ends_min=1,
+        tmp_path,
+        rom_bytes,
+        c_src,
+        list(range(1, 201)),
+        ("g_hits_vint",),
+        timing="transfer",
+        frames_between=True,
+        seeds=[loop],
+        point_ends_min=1,
     )
 
 
@@ -807,9 +947,15 @@ def test_bulk_settles_once_per_instruction(tmp_path: Path) -> None:
     cycle and records the time it sees."""
     entry = 0x0400
     code = [
-        0x247C, 0x0020, 0x0000,  # MOVEA.L #$200000,A2
-        0x287C, 0x0030, 0x0000,  # MOVEA.L #$300000,A4
-        0xB90A, 0x4E71, 0x60FA,  # loop: CMPM.B (A2)+,(A4)+ ; NOP ; BRA.S loop
+        0x247C,
+        0x0020,
+        0x0000,  # MOVEA.L #$200000,A2
+        0x287C,
+        0x0030,
+        0x0000,  # MOVEA.L #$300000,A4
+        0xB90A,
+        0x4E71,
+        0x60FA,  # loop: CMPM.B (A2)+,(A4)+ ; NOP ; BRA.S loop
     ]
     rom_bytes = _build_synthetic_rom(entry, code)
     c_src, _ = generate_aot_c(rom_bytes, max_insns=100, timing="bulk")
@@ -905,10 +1051,18 @@ int main(void) {
     exe = tmp_path / "harness"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
             f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
-            str(harness_c), str(aot_c), str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
-            "-o", str(exe),
+            str(harness_c),
+            str(aot_c),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            "-o",
+            str(exe),
         ],
         check=True,
     )
@@ -939,11 +1093,20 @@ def test_aot_regions_and_segments_match_interpreter(
     code = [0x207C, 0x00FF, 0x1000, 0x7E14]  # MOVEA.L #$FF1000,A0 ; MOVEQ #20,D7
     loop_pc = entry + len(code) * 2
     code += [
-        0x5280, 0xD280, 0xB382, 0xE79A,  # ADDQ.L #1,D0 ; ADD.L D0,D1 ; EOR.L D1,D2 ; ROL.L #3,D2
+        0x5280,
+        0xD280,
+        0xB382,
+        0xE79A,  # ADDQ.L #1,D0 ; ADD.L D0,D1 ; EOR.L D1,D2 ; ROL.L #3,D2
         0x30C2,  # MOVE.W D2,(A0)+ (may be MMIO: ends a segment)
-        0x5643, 0x9883, 0xE96B,  # ADDQ.W #3,D3 ; SUB.L D3,D4 ; LSL.W D4,D3 (variable)
-        0x48E7, 0xE000, 0x4CDF, 0x0070,  # MOVEM.L D0-D2,-(A7) ; MOVEM.L (A7)+,D4-D6
-        0x4685, 0x3C10,  # NOT.L D5 ; MOVE.W (A0),D6
+        0x5643,
+        0x9883,
+        0xE96B,  # ADDQ.W #3,D3 ; SUB.L D3,D4 ; LSL.W D4,D3 (variable)
+        0x48E7,
+        0xE000,
+        0x4CDF,
+        0x0070,  # MOVEM.L D0-D2,-(A7) ; MOVEM.L (A7)+,D4-D6
+        0x4685,
+        0x3C10,  # NOT.L D5 ; MOVE.W (A0),D6
     ]
     dbra_ext = entry + len(code) * 2 + 2
     code += [0x51CF, (loop_pc - dbra_ext) & 0xFFFF]  # DBRA D7,loop
@@ -1033,14 +1196,21 @@ int main(int argc, char **argv) {
     exe = tmp_path / "harness"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
             f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
-            str(harness_c), str(aot_c),
+            str(harness_c),
+            str(aot_c),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
-            "-o", str(exe),
+            "-o",
+            str(exe),
         ],
         check=True,
     )
@@ -1055,11 +1225,14 @@ def test_aot_dead_flags_within_segment_and_x_live(tmp_path: Path) -> None:
     code = [
         0x7480,  # MOVEQ #-128, D2 (dead NZVC)
         0x7055,  # MOVEQ #0x55, D0 (dead NZVC)
-        0x223C, 0x1234, 0x5678,  # MOVE.L #0x12345678, D1 (dead NZVC)
+        0x223C,
+        0x1234,
+        0x5678,  # MOVE.L #0x12345678, D1 (dead NZVC)
         0xD240,  # ADD.W D0, D1 (dead ALL -> inlined)
         0xE549,  # LSL.W #2, D1 (dead ALL -> inlined)
         0xE002,  # ASR.B #8, D2 (dead ALL -> inlined)
-        0x08C3, 0x0003,  # BSET #3, D3 (dead Z)
+        0x08C3,
+        0x0003,  # BSET #3, D3 (dead Z)
         0x5384,  # SUBQ.L #1, D4 (dead ALL -> inlined)
         0x2A04,  # MOVE.L D4, D5 (dead NZVC)
         0xD240,  # ADD.W D0, D1 (X live via ROXL.W -> must keep aot_add_w)
@@ -1144,14 +1317,21 @@ int main(int argc, char **argv) {
     exe = tmp_path / "harness"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
             f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
-            str(harness_c), str(aot_c),
+            str(harness_c),
+            str(aot_c),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
-            "-o", str(exe),
+            "-o",
+            str(exe),
         ],
         check=True,
     )
@@ -1174,15 +1354,28 @@ def test_aot_divu_divs_match_interpreter(tmp_path: Path) -> None:
     div0_vec = 0x0500
     code = [
         # D0 = 100, D1 = 7 -> DIVU.W D1, D0
-        0x7064, 0x7207, 0x80C1,
+        0x7064,
+        0x7207,
+        0x80C1,
         # D2 = 0xFFFF0000, DIVU.W #1, D2 (overflow -> sets V, clears C, keeps N/Z/X)
-        0x243C, 0xFFFF, 0x0000, 0x84FC, 0x0001,
+        0x243C,
+        0xFFFF,
+        0x0000,
+        0x84FC,
+        0x0001,
         # D3 = -100 (0xFFFFFF9C), D4 = 7 -> DIVS.W D4, D3
-        0x769C, 0x7807, 0x87C4,
+        0x769C,
+        0x7807,
+        0x87C4,
         # D5 = 0x80000000, DIVS.W #-1, D5 (INT32_MIN / -1 overflow)
-        0x2A3C, 0x8000, 0x0000, 0x8BFC, 0xFFFF,
+        0x2A3C,
+        0x8000,
+        0x0000,
+        0x8BFC,
+        0xFFFF,
         # D6 = 0 -> DIVU.W D6, D0 (vector 5 divide-by-zero after prior insn)
-        0x7C00, 0x80C6,
+        0x7C00,
+        0x80C6,
         0x4AFC,  # ILLEGAL
     ]
     rom_ba = bytearray(_build_synthetic_rom(entry, code))
@@ -1260,14 +1453,21 @@ int main(int argc, char **argv) {
     exe = tmp_path / "harness"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
             f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
-            str(harness_c), str(aot_c),
+            str(harness_c),
+            str(aot_c),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_vdp.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_bus.c"),
             str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "md_dac.c"),
-            "-o", str(exe),
+            "-o",
+            str(exe),
         ],
         check=True,
     )
@@ -1354,9 +1554,16 @@ def test_test_point_predicate_matches_runtime(tmp_path: Path) -> None:
     exe = tmp_path / "tp"
     subprocess.run(
         [
-            "clang", "-std=c11", "-Wall", "-Wextra", "-Werror",
-            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}", str(prog),
-            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"), "-o", str(exe),
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            f"-I{REPO_ROOT / 'tools' / 'host_ref' / 'mdrt'}",
+            str(prog),
+            str(REPO_ROOT / "tools" / "host_ref" / "mdrt" / "m68k.c"),
+            "-o",
+            str(exe),
         ],
         check=True,
     )
@@ -1376,11 +1583,12 @@ def test_sr_writes_translate_only_for_transfer_and_end_their_block() -> None:
     that clear the budget, guard supervisor mode and continue at the next
     instruction (RTE: its popped PC)."""
     code = [
-        0x40E7,          # $400 MOVE SR,-(A7)
-        0x007C, 0x0700,  # $402 ORI #$0700,SR
-        0x7001,          # $406 MOVEQ #1,D0
-        0x46DF,          # $408 MOVE (A7)+,SR
-        0x4E73,          # $40A RTE
+        0x40E7,  # $400 MOVE SR,-(A7)
+        0x007C,
+        0x0700,  # $402 ORI #$0700,SR
+        0x7001,  # $406 MOVEQ #1,D0
+        0x46DF,  # $408 MOVE (A7)+,SR
+        0x4E73,  # $40A RTE
     ]
     rom = RomReader(_build_synthetic_rom(0x400, code))
     assert aot_recomp.decode_insn(rom, 0x402) is None
@@ -1389,7 +1597,11 @@ def test_sr_writes_translate_only_for_transfer_and_end_their_block() -> None:
     plain = aot_recomp.build_blocks(rom, seeds=[0x400], max_insns=50)
     assert [len(b.insns) for b in plain] == [1]
     blocks = aot_recomp.build_blocks(rom, seeds=[0x400], max_insns=50, sr_writes=True)
-    assert [(b.entry_pc, len(b.insns)) for b in blocks] == [(0x400, 2), (0x406, 2), (0x40A, 1)]
+    assert [(b.entry_pc, len(b.insns)) for b in blocks] == [
+        (0x400, 2),
+        (0x406, 2),
+        (0x40A, 1),
+    ]
     ori, move, rte = blocks[0].insns[1], blocks[1].insns[1], blocks[2].insns[0]
     for insn in (ori, move, rte):
         assert insn.test_point and not insn.fallthrough
@@ -1411,9 +1623,15 @@ def test_split_at_points_makes_each_static_test_point_a_block_entry() -> None:
     blocks = aot_recomp.build_blocks(rom, seeds=[0x400], max_insns=50)
     assert len(blocks) == 1
     split = aot_recomp.split_at_points(blocks, frozenset({0x400, 0x404, 0x406}))
-    assert [(b.entry_pc, len(b.insns)) for b in split] == [(0x400, 2), (0x404, 1), (0x406, 2)]
+    assert [(b.entry_pc, len(b.insns)) for b in split] == [
+        (0x400, 2),
+        (0x404, 1),
+        (0x406, 2),
+    ]
     assert split[0].insns[-1].fallthrough and split[-1].insns[-1].op == 0x4E75
-    loop = RomReader(_build_synthetic_rom(0x400, [0x7001, 0x7002, 0x66FA]))  # BNE.S $400
+    loop = RomReader(
+        _build_synthetic_rom(0x400, [0x7001, 0x7002, 0x66FA])
+    )  # BNE.S $400
     looped = aot_recomp.build_blocks(loop, seeds=[0x400], max_insns=50)
     assert looped[0].is_self_loop
     assert aot_recomp.split_at_points(looped, frozenset({0x402})) == looped

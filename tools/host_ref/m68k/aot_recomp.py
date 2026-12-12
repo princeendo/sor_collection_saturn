@@ -639,7 +639,15 @@ def _decode_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
             f"aot_nz_l(cpu, 0x{imm_s32:08X}u);",
         ]
         return DecodedInsn(
-            pc, 2, op, lines, 4, "4u", [], True, False,
+            pc,
+            2,
+            op,
+            lines,
+            4,
+            "4u",
+            [],
+            True,
+            False,
             dead_nzvc_lines=(lines[0],),
         )
     if hi == 0x8:
@@ -669,7 +677,9 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         if op == 0x003C:
             lines = [f"cpu->sr = (uint16_t)(cpu->sr | 0x{imm:02X}u);"]
         elif op == 0x023C:
-            lines = [f"cpu->sr = (uint16_t)(cpu->sr & (uint16_t)~(AOT_SR_CCR_MASK & ~0x{imm:02X}u));"]
+            lines = [
+                f"cpu->sr = (uint16_t)(cpu->sr & (uint16_t)~(AOT_SR_CCR_MASK & ~0x{imm:02X}u));"
+            ]
         else:
             lines = [f"cpu->sr = (uint16_t)(cpu->sr ^ 0x{imm:02X}u);"]
         return DecodedInsn(pc, 4, op, lines, 20, "20u", [], True, False)
@@ -710,11 +720,23 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         else:
             cyc = (4 if bit_op == 0 else 8) + ea_time(loc.mode, loc.reg, 1)
         if bit_op == 0:
-            dead_z = () if loc.kind == "dn" else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+            dead_z = (
+                ()
+                if loc.kind == "dn"
+                else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+            )
         else:
             dead_z = (*lines[:-2], lines[-1])
         return DecodedInsn(
-            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+            pc,
+            2 + loc.ext_len,
+            op,
+            lines,
+            cyc,
+            f"{cyc}u",
+            [],
+            True,
+            loc.may_touch_mmio,
             dead_nzvc_lines=dead_z,
         )
 
@@ -752,11 +774,23 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         else:
             cyc = (8 if bit_op == 0 else 12) + ea_time(loc.mode, loc.reg, 1)
         if bit_op == 0:
-            dead_z = () if loc.kind == "dn" else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+            dead_z = (
+                ()
+                if loc.kind == "dn"
+                else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+            )
         else:
             dead_z = (*lines[:-2], lines[-1])
         return DecodedInsn(
-            pc, 4 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+            pc,
+            4 + loc.ext_len,
+            op,
+            lines,
+            cyc,
+            f"{cyc}u",
+            [],
+            True,
+            loc.may_touch_mmio,
             dead_nzvc_lines=dead_z,
         )
 
@@ -828,7 +862,11 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         lines.append(f"aot_nz_{sfx}(cpu, {pfx}_res);")
     else:  # CMPI
         lines.append(f"aot_cmp_{sfx}(cpu, {pfx}_dst, 0x{imm:08X}u);")
-        dead_nzvc = () if loc.kind == "dn" else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+        dead_nzvc = (
+            ()
+            if loc.kind == "dn"
+            else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+        )
 
     if loc.kind == "dn":
         cyc = (14 if kind == 6 else 16) if sz == 4 else 8
@@ -990,7 +1028,15 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         else:
             cyc = (12 if sz == 4 else 8) + ea_time(loc.mode, loc.reg, sz)
         return DecodedInsn(
-            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+            pc,
+            2 + loc.ext_len,
+            op,
+            lines,
+            cyc,
+            f"{cyc}u",
+            [],
+            True,
+            loc.may_touch_mmio,
             dead_nzvc_lines=dead_nzvc,
             dead_all_lines=dead_all,
         )
@@ -1007,7 +1053,18 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             f"cpu->d[{reg}] = {pfx}_r;",
             f"aot_nz_l(cpu, {pfx}_r);",
         ]
-        return DecodedInsn(pc, 2, op, lines, 4, "4u", [], True, False, dead_nzvc_lines=tuple(lines[:-1]))
+        return DecodedInsn(
+            pc,
+            2,
+            op,
+            lines,
+            4,
+            "4u",
+            [],
+            True,
+            False,
+            dead_nzvc_lines=tuple(lines[:-1]),
+        )
 
     # PEA
     if (op & 0xFFC0) == 0x4840:
@@ -1030,7 +1087,18 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             f"AOT_DW({reg}) = {pfx}_r;",
             f"aot_nz_w(cpu, {pfx}_r);",
         ]
-        return DecodedInsn(pc, 2, op, lines, 4, "4u", [], True, False, dead_nzvc_lines=tuple(lines[:-1]))
+        return DecodedInsn(
+            pc,
+            2,
+            op,
+            lines,
+            4,
+            "4u",
+            [],
+            True,
+            False,
+            dead_nzvc_lines=tuple(lines[:-1]),
+        )
 
     if (op & 0xFFF8) == 0x48C0:
         reg = op & 7
@@ -1040,7 +1108,18 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             f"cpu->d[{reg}] = {pfx}_r;",
             f"aot_nz_l(cpu, {pfx}_r);",
         ]
-        return DecodedInsn(pc, 2, op, lines, 4, "4u", [], True, False, dead_nzvc_lines=tuple(lines[:-1]))
+        return DecodedInsn(
+            pc,
+            2,
+            op,
+            lines,
+            4,
+            "4u",
+            [],
+            True,
+            False,
+            dead_nzvc_lines=tuple(lines[:-1]),
+        )
 
     # MOVEM
     if (op & 0xFB80) == 0x4880 and (op & 0x0038) != 0:
@@ -1117,9 +1196,21 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         lines = list(loc.setup_lines)
         lines.append(f"aot_nz_{SZ_SUFFIX[sz]}(cpu, {_ea_read_expr(loc, sz)});")
         cyc = 4 + ea_time(loc.mode, loc.reg, sz)
-        dead_nzvc = () if loc.kind == "dn" else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+        dead_nzvc = (
+            ()
+            if loc.kind == "dn"
+            else (*loc.setup_lines, f"(void){_ea_read_expr(loc, sz)};")
+        )
         return DecodedInsn(
-            pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+            pc,
+            2 + loc.ext_len,
+            op,
+            lines,
+            cyc,
+            f"{cyc}u",
+            [],
+            True,
+            loc.may_touch_mmio,
             dead_nzvc_lines=dead_nzvc,
         )
 
@@ -1292,9 +1383,7 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             lines.append(_ea_write_stmt(loc, 1, f"{pfx}_c ? 0xFFu : 0x00u"))
             lines.append(f"cyc += {pfx}_c ? 6u : 4u;")
             return DecodedInsn(pc, 2, op, lines, None, "", [], True, False)
-        lines.append(
-            _ea_write_stmt(loc, 1, f"{_cond(cc)} ? 0xFFu : 0x00u")
-        )
+        lines.append(_ea_write_stmt(loc, 1, f"{_cond(cc)} ? 0xFFu : 0x00u"))
         cyc = 8 + ea_time(loc.mode, loc.reg, 1)
         return DecodedInsn(
             pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio
@@ -1338,7 +1427,15 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             f"cyc = aot_addq_w_mem(cpu, {loc.addr_expr}, {imm}u, cyc);",
         )
     return DecodedInsn(
-        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+        pc,
+        2 + loc.ext_len,
+        op,
+        lines,
+        cyc,
+        f"{cyc}u",
+        [],
+        True,
+        loc.may_touch_mmio,
         loop_lines=loop_lines,
         dead_all_lines=dead_all,
     )
@@ -1468,7 +1565,15 @@ def _decode_group8(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
     lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
     cyc = logic_time(loc.mode, loc.reg, sz, to_ea)
     return DecodedInsn(
-        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+        pc,
+        2 + loc.ext_len,
+        op,
+        lines,
+        cyc,
+        f"{cyc}u",
+        [],
+        True,
+        loc.may_touch_mmio,
         dead_nzvc_lines=dead_nzvc,
     )
 
@@ -1563,7 +1668,15 @@ def _decode_add_sub(
         )
     cyc = logic_time(loc.mode, loc.reg, sz, to_ea)
     return DecodedInsn(
-        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+        pc,
+        2 + loc.ext_len,
+        op,
+        lines,
+        cyc,
+        f"{cyc}u",
+        [],
+        True,
+        loc.may_touch_mmio,
         dead_all_lines=dead_all,
     )
 
@@ -1638,7 +1751,15 @@ def _decode_group_b(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
     else:
         cyc = (12 if sz == 4 else 8) + ea_time(loc.mode, loc.reg, sz)
     return DecodedInsn(
-        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+        pc,
+        2 + loc.ext_len,
+        op,
+        lines,
+        cyc,
+        f"{cyc}u",
+        [],
+        True,
+        loc.may_touch_mmio,
         dead_nzvc_lines=dead_nzvc,
     )
 
@@ -1723,7 +1844,15 @@ def _decode_group_c(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
     lines.append(f"aot_nz_{sfx}(cpu, {pfx}_r);")
     cyc = logic_time(loc.mode, loc.reg, sz, to_ea)
     return DecodedInsn(
-        pc, 2 + loc.ext_len, op, lines, cyc, f"{cyc}u", [], True, loc.may_touch_mmio,
+        pc,
+        2 + loc.ext_len,
+        op,
+        lines,
+        cyc,
+        f"{cyc}u",
+        [],
+        True,
+        loc.may_touch_mmio,
         dead_nzvc_lines=dead_nzvc,
     )
 
@@ -1803,7 +1932,9 @@ def _decode_group_e(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn |
                 f"(({pfx}_v & {msb}) ? ({mask} & ~({mask} >> {imm_cnt}u)) : 0u);",
                 _ea_write_stmt(dloc, sz, f"{pfx}_r"),
             )
-    return DecodedInsn(pc, 2, op, lines, cyc, f"{cyc}u", [], True, False, dead_all_lines=dead_all)
+    return DecodedInsn(
+        pc, 2, op, lines, cyc, f"{cyc}u", [], True, False, dead_all_lines=dead_all
+    )
 
 
 def _scan_pc_jump_table(rom: RomReader, base_addr: int) -> list[int]:
@@ -1950,7 +2081,11 @@ def read_resumes(text: str) -> dict[int, str]:
     resumes: dict[int, str] = {}
     for raw in text.splitlines():
         fields = raw.split()
-        if len(fields) == 3 and fields[2] == "resume" and not raw.lstrip().startswith("#"):
+        if (
+            len(fields) == 3
+            and fields[2] == "resume"
+            and not raw.lstrip().startswith("#")
+        ):
             if _C_IDENT.fullmatch(fields[1]) is None:
                 raise ValueError(f"bad resume line: {raw!r}")
             resumes[int(fields[0], 16) & 0x00FFFFFF] = fields[1]
@@ -2050,8 +2185,9 @@ def sr_write_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
             "budget = 0u;",
             f"exit_pc = 0x{next_pc:08X}u;",
         ]
-        return DecodedInsn(pc, 4, op, lines, 20, "20u", [next_pc], False, False,
-                           test_point=True)
+        return DecodedInsn(
+            pc, 4, op, lines, 20, "20u", [next_pc], False, False, test_point=True
+        )
     if (op & 0xFFC0) == 0x46C0:
         loc = _resolve_ea(rom, op & 0x3F, 2, EA_DATA, pc + 2, f"{pfx}_sr")
         if loc is None:
@@ -2067,8 +2203,18 @@ def sr_write_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
             "budget = 0u;",
             f"exit_pc = 0x{next_pc:08X}u;",
         ]
-        return DecodedInsn(pc, length, op, lines, cyc, f"{cyc}u", [next_pc], False,
-                           loc.may_touch_mmio, test_point=True)
+        return DecodedInsn(
+            pc,
+            length,
+            op,
+            lines,
+            cyc,
+            f"{cyc}u",
+            [next_pc],
+            False,
+            loc.may_touch_mmio,
+            test_point=True,
+        )
     if op == 0x4E73:
         lines = [
             guard,
@@ -2080,7 +2226,9 @@ def sr_write_insn(rom: RomReader, pc: int) -> DecodedInsn | None:
             "budget = 0u;",
             f"exit_pc = {pfx}_pc;",
         ]
-        return DecodedInsn(pc, 2, op, lines, 20, "20u", [], False, False, test_point=True)
+        return DecodedInsn(
+            pc, 2, op, lines, 20, "20u", [], False, False, test_point=True
+        )
     return None
 
 
@@ -2152,6 +2300,7 @@ def native_slot_hash(addrs: list[int]) -> tuple[int, str, Callable[[int], int]]:
                     )
         size *= 2
     for mult in range(0x9E3779B1, 0x9E3779B1 + 200000, 2):
+
         def mul(k: int, mult: int = mult) -> int:
             return ((k * mult) & 0xFFFFFFFF) >> 20
 
@@ -2286,8 +2435,11 @@ def split_at_points(
     out: list[BasicBlock] = []
     for blk in blocks:
         cuts = [i for i, insn in enumerate(blk.insns) if i > 0 and insn.pc in points]
-        if (not cuts or blk.is_self_loop
-                or (kernels is not None and kernels._template(blk.entry_pc) is not None)):
+        if (
+            not cuts
+            or blk.is_self_loop
+            or (kernels is not None and kernels._template(blk.entry_pc) is not None)
+        ):
             out.append(blk)
             continue
         bounds = [0, *cuts, len(blk.insns)]
@@ -2295,11 +2447,15 @@ def split_at_points(
             insns = blk.insns[a:b]
             last = insns[-1]
             targets = blk.targets if b == len(blk.insns) else []
-            out.append(BasicBlock(
-                insns[0].pc, insns, targets,
-                b == len(blk.insns) and last.branch_target == insns[0].pc,
-                any(i.may_touch_mmio for i in insns),
-            ))
+            out.append(
+                BasicBlock(
+                    insns[0].pc,
+                    insns,
+                    targets,
+                    b == len(blk.insns) and last.branch_target == insns[0].pc,
+                    any(i.may_touch_mmio for i in insns),
+                )
+            )
     return out
 
 
@@ -2519,7 +2675,9 @@ def _emit_insn_lines(
         # A native call needs the instructions of its run before it (insns
         # counts a run only after its last instruction).
         body = [ln.replace("AOT_RUN_INDEX", f"{ctx.run_index}u") for ln in body]
-        opaque = insn.may_touch_mmio and any(fn in ln for ln in body for fn in _OPAQUE_MEM)
+        opaque = insn.may_touch_mmio and any(
+            fn in ln for ln in body for fn in _OPAQUE_MEM
+        )
         if ctx.timing is Timing.TRANSFER:
             # Leaving before DIVU/DIVS by zero is not at a test point.
             body = [ln.replace("goto out;", "goto out_open;") for ln in body]
@@ -2642,8 +2800,10 @@ def build_regions(
             size += n
             for tgt in _block_successors(blocks[bi], kernels):
                 ti = by_entry.get(tgt)
-                if ti is not None and ti not in region_of and (
-                    hot is None or hot[ti] == hot[start]
+                if (
+                    ti is not None
+                    and ti not in region_of
+                    and (hot is None or hot[ti] == hot[start])
                 ):
                     queue.append(ti)
         regions.append(members)
@@ -2679,8 +2839,13 @@ def _emit_run(
     for si, (insn, live_f) in enumerate(zip(seg, live_after, strict=True)):
         ctx.run_index = si
         _emit_insn_lines(
-            insn, body, indent, ctx, in_self_loop=in_self_loop,
-            checked=False, live_flags=live_f,
+            insn,
+            body,
+            indent,
+            ctx,
+            in_self_loop=in_self_loop,
+            checked=False,
+            live_flags=live_f,
         )
     ctx.run_index = 0
     body.append(f"{indent}insns += {n}u;")
@@ -2766,8 +2931,12 @@ def _emit_region_fn(
                 static_test(first.pc)
             if n == 1:
                 _emit_insn_lines(
-                    first, body, indent, ctx,
-                    in_self_loop=block.is_self_loop, budget_exit="goto out",
+                    first,
+                    body,
+                    indent,
+                    ctx,
+                    in_self_loop=block.is_self_loop,
+                    budget_exit="goto out",
                 )
             elif relaxed:
                 # Every start in the run is before the budget, or the run is
@@ -2838,7 +3007,9 @@ def _emit_region_fn(
         body.append("next:")
         body.append("    {")
         body.append("        uint32_t idx = aot_lookup_idx(exit_pc);")
-        body.append(f"        if (idx == 0u || k_blk_rgn[idx - 1u] != {rid}u) goto out;")
+        body.append(
+            f"        if (idx == 0u || k_blk_rgn[idx - 1u] != {rid}u) goto out;"
+        )
         body.append("        lab = k_blk_lab[idx - 1u];")
         body.append("    }")
     body.append("dispatch:")
@@ -2913,7 +3084,11 @@ def generate_aot_c(
     all_seeds = translator_seeds(rom, kernels, seeds or [], profile or [])
     transfer = mode is Timing.TRANSFER
     blocks = build_blocks(
-        rom, seeds=all_seeds, max_insns=max_insns, kernels=kernels, natives=natives,
+        rom,
+        seeds=all_seeds,
+        max_insns=max_insns,
+        kernels=kernels,
+        natives=natives,
         sr_writes=transfer,
     )
     points: frozenset[int] = frozenset()
@@ -3132,16 +3307,18 @@ def generate_aot_c(
                 "#ifdef AOT_COLD_SPLIT",
                 "/* The cold code's tag, at both ends of its sections (EXP-0066). */",
                 f"const uint32_t aot_cold_tag = 0x{tag:08X}u;",
-                "__attribute__((section(\".aot_cold_head\"), used))",
+                '__attribute__((section(".aot_cold_head"), used))',
                 f"const uint32_t aot_cold_head[2] = {{ 0x434F4C44u, 0x{tag:08X}u }};",
-                "__attribute__((section(\".aot_cold_tail\"), used))",
+                '__attribute__((section(".aot_cold_tail"), used))',
                 f"const uint32_t aot_cold_tail[2] = {{ 0x454E4421u, 0x{tag:08X}u }};",
                 "#endif",
                 "",
             ]
         )
     cold_insns = (
-        sum(len(b.insns) for b, h in zip(blocks, hot) if not h) if hot is not None else 0
+        sum(len(b.insns) for b, h in zip(blocks, hot) if not h)
+        if hot is not None
+        else 0
     )
     stats = AotStats(
         blocks_compiled=len(blocks),

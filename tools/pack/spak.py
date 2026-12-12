@@ -36,10 +36,24 @@ MAGIC = b"SPAK"
 VERSION = 1
 HEADER = 32
 ENTRY = 16
-KIND_CORE, KIND_PLAYER, KIND_STAGE, KIND_COMMON, KIND_OBJECT, KIND_MENU = 1, 2, 3, 4, 5, 6
+KIND_CORE, KIND_PLAYER, KIND_STAGE, KIND_COMMON, KIND_OBJECT, KIND_MENU = (
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+)
 KIND_ENDING = 7  # the ending's LZ streams (M2.2a follow-up, Colin's decision)
-KINDS = {KIND_CORE: "core", KIND_PLAYER: "player", KIND_STAGE: "stage", KIND_COMMON: "common",
-         KIND_OBJECT: "object", KIND_MENU: "menu", KIND_ENDING: "ending"}
+KINDS = {
+    KIND_CORE: "core",
+    KIND_PLAYER: "player",
+    KIND_STAGE: "stage",
+    KIND_COMMON: "common",
+    KIND_OBJECT: "object",
+    KIND_MENU: "menu",
+    KIND_ENDING: "ending",
+}
 
 
 @dataclass(frozen=True)
@@ -49,8 +63,13 @@ class Entry:
     data: bytes  # unpacked bytes
 
 
-def build(kind: int, edition: int, entries: Sequence[Entry], align: int = 4,
-          data_align: int = 4) -> bytes:
+def build(
+    kind: int,
+    edition: int,
+    entries: Sequence[Entry],
+    align: int = 4,
+    data_align: int = 4,
+) -> bytes:
     """``align``: each entry's data; ``data_align``: the data's start in the
     file (2,048 puts it on a sector, the layout the gate's failure case uses)."""
     if not entries:
@@ -67,8 +86,17 @@ def build(kind: int, edition: int, entries: Sequence[Entry], align: int = 4,
         data += e.data
     data_offset = HEADER + len(index)
     data_offset += -data_offset % data_align
-    head = MAGIC + struct.pack(">HBBHHIII", VERSION, kind, edition, len(order), align, data_offset,
-                               len(data), zlib.crc32(bytes(data)))
+    head = MAGIC + struct.pack(
+        ">HBBHHIII",
+        VERSION,
+        kind,
+        edition,
+        len(order),
+        align,
+        data_offset,
+        len(data),
+        zlib.crc32(bytes(data)),
+    )
     head += struct.pack(">II", zlib.crc32(head + bytes(index)), 0)
     out = bytearray(head + index)
     out += bytes(data_offset - len(out))
@@ -100,21 +128,31 @@ class Pack:
             return None
         a, rom_bytes, off, size = self.index[lo - 1]
         if address == a:
-            return self.data[off:off + size]
+            return self.data[off : off + size]
         if rom_bytes == size and address < a + size:  # raw: inside the entry
-            return self.data[off + address - a:off + size]
+            return self.data[off + address - a : off + size]
         return None
 
 
 def parse(blob: bytes) -> Pack:
     if blob[:4] != MAGIC:
         raise ValueError("not an SPAK")
-    version, kind, edition, count, align, data_offset, data_bytes, data_crc, head_crc, _ = \
-        struct.unpack_from(">HBBHHIIIII", blob, 4)
-    index_raw = blob[HEADER:HEADER + ENTRY * count]
+    (
+        version,
+        kind,
+        edition,
+        count,
+        align,
+        data_offset,
+        data_bytes,
+        data_crc,
+        head_crc,
+        _,
+    ) = struct.unpack_from(">HBBHHIIIII", blob, 4)
+    index_raw = blob[HEADER : HEADER + ENTRY * count]
     if version != VERSION or zlib.crc32(blob[:24] + index_raw) != head_crc:
         raise ValueError("bad SPAK header")
-    data = blob[data_offset:data_offset + data_bytes]
+    data = blob[data_offset : data_offset + data_bytes]
     if len(data) != data_bytes or zlib.crc32(data) != data_crc:
         raise ValueError("SPAK data CRC mismatch")
     index = [struct.unpack_from(">IIII", index_raw, ENTRY * i) for i in range(count)]

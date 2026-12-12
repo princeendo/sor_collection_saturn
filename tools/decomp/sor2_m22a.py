@@ -45,7 +45,15 @@ from tools.pack import pack_sor2, sor2_census, sor2_layout, spak
 
 REPO = Path(__file__).resolve().parents[2]
 WHOLE_GAME = ("1p-brawl", "1p-air", "1p-grapple", "2p-ab-brawl", "2p-ms-air")
-ROUTES = WHOLE_GAME + ("char0", "char1", "char2", "char3", "duel", "continue-gameover", "options")
+ROUTES = WHOLE_GAME + (
+    "char0",
+    "char1",
+    "char2",
+    "char3",
+    "duel",
+    "continue-gameover",
+    "options",
+)
 ENDING_STAGE = 16
 
 
@@ -63,37 +71,52 @@ def check_routes(out: Path, routes: Sequence[str]) -> tuple[bool, dict]:
     ok = True
     for name in routes:
         s = summary_line(out / f"{name}.out")
-        frames = int(re.search(r"(\d+) frames", (out / f"{name}.out").read_text()).group(1))
+        frames = int(
+            re.search(r"(\d+) frames", (out / f"{name}.out").read_text()).group(1)
+        )
         ctx = batches_mod.read_ctx(out / f"{name}.ctx")
         last_stage = max(st for _, st, _ in ctx.values())
-        r = {"ticks": frames, "faulted": int(s.get("faulted", "1")),
-             "lag_free_giveups": int(s.get("lag_free_giveups", "-1")),
-             "lag_free_catchups": int(s.get("lag_free_catchups", "-1")),
-             "highest_stage_word": last_stage}
-        r["pass"] = r["faulted"] == 0 and r["lag_free_giveups"] == 0 and \
-            (name not in WHOLE_GAME or last_stage >= ENDING_STAGE)
+        r = {
+            "ticks": frames,
+            "faulted": int(s.get("faulted", "1")),
+            "lag_free_giveups": int(s.get("lag_free_giveups", "-1")),
+            "lag_free_catchups": int(s.get("lag_free_catchups", "-1")),
+            "highest_stage_word": last_stage,
+        }
+        r["pass"] = (
+            r["faulted"] == 0
+            and r["lag_free_giveups"] == 0
+            and (name not in WHOLE_GAME or last_stage >= ENDING_STAGE)
+        )
         ok &= r["pass"]
         info[name] = r
     return ok, info
 
 
 def packed_size(rom: bytes, ranges: list[tuple[int, int]]) -> int:
-    entries = [spak.Entry(a, n, rom[a:a + n]) for a, n in ranges]
+    entries = [spak.Entry(a, n, rom[a : a + n]) for a, n in ranges]
     blob = spak.build(spak.KIND_CORE, 0, entries)
     return len(blob)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("rom", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--command", default="")
-    ap.add_argument("--routes", default=",".join(ROUTES), help="comma-separated (development runs)")
+    ap.add_argument(
+        "--routes", default=",".join(ROUTES), help="comma-separated (development runs)"
+    )
     args = ap.parse_args(argv)
     routes = [r for r in args.routes.split(",") if r]
     rom = args.rom.read_bytes()
     out = args.out
-    report: dict = {"command": args.command, "rom_sha256": __import__("hashlib").sha256(rom).hexdigest()}
+    report: dict = {
+        "command": args.command,
+        "rom_sha256": __import__("hashlib").sha256(rom).hexdigest(),
+    }
     gate: dict[str, bool] = {}
 
     # 1. Routes.
@@ -108,18 +131,34 @@ def main(argv: Sequence[str] | None = None) -> int:
     starts = instruction_starts(manifest)
     pcs = read_cover([out / f"{n}.first" for n in routes])
     missing = sorted(pc for pc in pcs if pc not in starts)
-    ran = {r["start"] for r in manifest["routines"] if int(r["start"], 16) in pcs}  # entry ran
-    report["manifest"] = {k: manifest[k] for k in ("routine_count", "instruction_count", "code_bytes",
-                                                    "by_how", "dynamic_sites", "address_constants_not_code")}
+    ran = {
+        r["start"] for r in manifest["routines"] if int(r["start"], 16) in pcs
+    }  # entry ran
+    report["manifest"] = {
+        k: manifest[k]
+        for k in (
+            "routine_count",
+            "instruction_count",
+            "code_bytes",
+            "by_how",
+            "dynamic_sites",
+            "address_constants_not_code",
+        )
+    }
     report["manifest"]["tables"] = len(manifest["tables"])
-    report["dynamic"] = {"executed_instructions": len(pcs), "missing": len(missing),
-                         "missing_first": [f"{pc:06X}" for pc in missing[:20]],
-                         "routines_ran": len(ran)}
+    report["dynamic"] = {
+        "executed_instructions": len(pcs),
+        "missing": len(missing),
+        "missing_first": [f"{pc:06X}" for pc in missing[:20]],
+        "routines_ran": len(ran),
+    }
     gate["manifest_covers_executed"] = not missing
 
     # 3. Batches.
     b = batches_mod.batches(manifest, out)
-    report["batches"] = [{k: v for k, v in x.items() if k != "starts"} for x in b["batches"]]
+    report["batches"] = [
+        {k: v for k, v in x.items() if k != "starts"} for x in b["batches"]
+    ]
     (out / "batches.json").write_text(json.dumps(b, indent=1) + "\n")
     (out / "batches.md").write_text(batches_mod.markdown(b))
 
@@ -130,7 +169,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     data = detail["route_data"] - detail["route_sound"]
     sor2 = out / "packs" / "SOR2"
     core = spak.parse((sor2 / "CORE_US.PAK").read_bytes())
-    core_set = sor2_census.ByteSet.from_ranges(len(rom), [(a, n) for a, n, _, _ in core.index])
+    core_set = sor2_census.ByteSet.from_ranges(
+        len(rom), [(a, n) for a, n, _, _ in core.index]
+    )
     data_missing = data - core_set
     data_ranges = sor2_layout.merge(data.ranges())
     array = core_array_bytes()
@@ -149,15 +190,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         "m2_1a_route_data_bytes": 106097,
     }
     gate["data_reads_in_core_us"] = data_missing.count() == 0
-    gate["data_set_fits_g_core_pak"] = -(-set_packed // 2048) * 2048 <= array and \
-        -(-core_bytes // 2048) * 2048 <= array
+    gate["data_set_fits_g_core_pak"] = (
+        -(-set_packed // 2048) * 2048 <= array
+        and -(-core_bytes // 2048) * 2048 <= array
+    )
 
     report_files = json.loads((out / "packs" / "pack-report.json").read_text())["files"]
     art: list[tuple[int, int]] = []
     lz_all: set[int] = set()
     for name in report_files:
         if name.startswith(("P_", "OBJ")):
-            art += [(a, size) for a, _, _, size in spak.parse((sor2 / name).read_bytes()).index]
+            art += [
+                (a, size)
+                for a, _, _, size in spak.parse((sor2 / name).read_bytes()).index
+            ]
         if name.startswith(("STG", "COMMON", "MENU", "ENDING")):
             lz_all |= {a for a, *_ in spak.parse((sor2 / name).read_bytes()).index}
     art.sort()
@@ -166,7 +212,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     dma_missing, lz_missing, dac_missing = set(), set(), set()
     for run in runs:
         for e in run.events:
-            if e.kind == "dma" and e.fields[3] in (sor2_census.PLAYER_ART_VRAM, sor2_census.OBJECT_ART_VRAM):
+            if e.kind == "dma" and e.fields[3] in (
+                sor2_census.PLAYER_ART_VRAM,
+                sor2_census.OBJECT_ART_VRAM,
+            ):
                 src, n = e.fields[0], e.fields[1]
                 if not any(a <= src and src + n <= a + size for a, size in art):
                     dma_missing.add(src)
@@ -186,15 +235,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     obj_name = {int(v["first"], 16): k for k, v in layout["objects"].items()}
     new_sections = []
     for st in census["stages"]:
-        committed = next((x["sections"] for x in layout["stages"] if x["stage"] == st["stage"]), {})
+        committed = next(
+            (x["sections"] for x in layout["stages"] if x["stage"] == st["stage"]), {}
+        )
         for sec, firsts in st["object_sections"].items():
             names = sorted(obj_name.get(int(f, 16), f) for f in firsts)
             if not set(names) <= set(committed.get(sec, [])):
-                new_sections.append({"stage": st["stage"], "section": int(sec), "objects": names,
-                                     "layout": committed.get(sec, [])})
+                new_sections.append(
+                    {
+                        "stage": st["stage"],
+                        "section": int(sec),
+                        "objects": names,
+                        "layout": committed.get(sec, []),
+                    }
+                )
     report["stage_region"] = {
         "region_bytes": census["verdict"]["stage_region_bytes"],
-        "region_three_sections_bytes": census["verdict"]["stage_region_three_sections_bytes"],
+        "region_three_sections_bytes": census["verdict"][
+            "stage_region_three_sections_bytes"
+        ],
         "stage_budget_bytes": sor2_census.STAGE_BUDGET,
         "sections_not_in_layout": new_sections,
         "census_core_verdict": census["verdict"]["core"],
@@ -216,10 +275,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     for k, v in gate.items():
         print(f"{'PASS' if v else 'FAIL'}  {k}")
     pc = report["pack_coverage"]
-    print(f"{'pass' if pc['pass'] else 'FAIL'}  (reported, M2.1b) pack coverage: art DMAs missing "
-          f"{pc['art_dma_missing']}, LZ streams missing {len(pc['lz_missing'])}, DAC missing {pc['dac_missing']}")
-    print(f"{manifest['routine_count']} routines, {len(ran)} ran; {len(pcs):,} executed instructions, "
-          f"{len(missing)} missing; data reads {data.count():,} B, packed {set_packed:,} B of {array:,}")
+    print(
+        f"{'pass' if pc['pass'] else 'FAIL'}  (reported, M2.1b) pack coverage: art DMAs missing "
+        f"{pc['art_dma_missing']}, LZ streams missing {len(pc['lz_missing'])}, DAC missing {pc['dac_missing']}"
+    )
+    print(
+        f"{manifest['routine_count']} routines, {len(ran)} ran; {len(pcs):,} executed instructions, "
+        f"{len(missing)} missing; data reads {data.count():,} B, packed {set_packed:,} B of {array:,}"
+    )
     print("M2.2a GATE " + ("PASS" if report["gate_pass"] else "FAIL"))
     return 0 if report["gate_pass"] else 1
 

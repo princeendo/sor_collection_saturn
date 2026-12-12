@@ -61,7 +61,7 @@ def load(path: Path) -> tuple[list[int], list[int]]:
         if c != SKIPPED:
             conv.append(c)
             continue
-        near = [x for x in raw[max(0, i - 16):i + 16] if x != SKIPPED]
+        near = [x for x in raw[max(0, i - 16) : i + 16] if x != SKIPPED]
         conv.append(int(statistics.median(near)) if near else 0)
     return step, conv
 
@@ -71,7 +71,9 @@ def _vblanks(t: float) -> int:
     return int(t // REFRESH_TICKS)
 
 
-def current(step: Sequence[int], conv: Sequence[int]) -> tuple[float, list[tuple[int, int]]]:
+def current(
+    step: Sequence[int], conv: Sequence[int]
+) -> tuple[float, list[tuple[int, int]]]:
     t = 0.0
     due = 1
     last_conv = 0
@@ -85,7 +87,9 @@ def current(step: Sequence[int], conv: Sequence[int]) -> tuple[float, list[tuple
             pending = False
         since = t - count * REFRESH_TICKS
         behind = count - due
-        late = behind >= 0 or (behind == -1 and since + last_conv + PACE_SLACK_TICKS > REFRESH_TICKS)
+        late = behind >= 0 or (
+            behind == -1 and since + last_conv + PACE_SLACK_TICKS > REFRESH_TICKS
+        )
         held = pending
         if not late and not held:
             t += conv[i]
@@ -112,7 +116,9 @@ def current(step: Sequence[int], conv: Sequence[int]) -> tuple[float, list[tuple
     return t, shows
 
 
-def ahead(step: Sequence[int], conv: Sequence[int]) -> tuple[float, list[tuple[int, int]]]:
+def ahead(
+    step: Sequence[int], conv: Sequence[int]
+) -> tuple[float, list[tuple[int, int]]]:
     t = 0.0
     last_vb = 0
     shows: list[tuple[int, int]] = []
@@ -125,7 +131,9 @@ def ahead(step: Sequence[int], conv: Sequence[int]) -> tuple[float, list[tuple[i
     return t, shows
 
 
-def fifo(step: Sequence[int], conv: Sequence[int], depth: int) -> tuple[float, list[tuple[int, int]]]:
+def fifo(
+    step: Sequence[int], conv: Sequence[int], depth: int
+) -> tuple[float, list[tuple[int, int]]]:
     t = 0.0
     waiting: list[int] = []
     last_vb = 0
@@ -164,7 +172,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     print("policy     refreshes   lost   shown repeated skipped")
     for name, (t, shows) in runs:
         o = outcome(t, shows, n)
-        print(f"{name:10s} {o.refreshes:9d} {o.lost:6d} {o.shown:7d} {o.repeated:8d} {o.skipped:7d}")
+        print(
+            f"{name:10s} {o.refreshes:9d} {o.lost:6d} {o.shown:7d} {o.repeated:8d} {o.skipped:7d}"
+        )
     return 0
 
 

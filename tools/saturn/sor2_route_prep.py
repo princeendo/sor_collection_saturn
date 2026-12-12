@@ -18,6 +18,7 @@ research/experiments/EXP-0062/route-brawl.txt) and the window ends
 explicitly, for routes whose progress.log was not kept (EXP-0064).
 Then build with BENCH_ROUTE_INC=OUT_DIR/route.inc BENCH_CHECK_INC=OUT_DIR/check.inc.
 """
+
 import argparse
 import os
 import subprocess
@@ -28,8 +29,14 @@ from tools.host_ref.mdrt.route_load import spans_to_c
 
 ROM = "local/inputs/streets-of-rage-2-usa.md"
 PROFILE = "tools/host_ref/m68k/profiles/sor2_aot_profile_natives.txt"
-SOURCES = ["tools/host_ref/mdrt/run_mdrt.c", "tools/host_ref/mdrt/m68k.c", "tools/host_ref/mdrt/md_bus.c", "tools/host_ref/mdrt/md_vdp.c",
-           "tools/host_ref/mdrt/md_render.c", "tools/host_ref/mdrt/md_dac.c"]
+SOURCES = [
+    "tools/host_ref/mdrt/run_mdrt.c",
+    "tools/host_ref/mdrt/m68k.c",
+    "tools/host_ref/mdrt/md_bus.c",
+    "tools/host_ref/mdrt/md_vdp.c",
+    "tools/host_ref/mdrt/md_render.c",
+    "tools/host_ref/mdrt/md_dac.c",
+]
 BOOT_END = 1860
 MAX_WINDOWS = 8
 
@@ -58,8 +65,12 @@ def main():
     parser.add_argument("bot_dir")
     parser.add_argument("out_dir")
     parser.add_argument("--no-hold-life", action="store_true")
-    parser.add_argument("--ends", help="comma-separated window ends instead of progress.log")
-    parser.add_argument("--every", type=int, default=10, help="frames between work RAM checks")
+    parser.add_argument(
+        "--ends", help="comma-separated window ends instead of progress.log"
+    )
+    parser.add_argument(
+        "--every", type=int, default=10, help="frames between work RAM checks"
+    )
     options = parser.parse_args()
     bot, out = Path(options.bot_dir), Path(options.out_dir)
     route = bot / "route.txt" if bot.is_dir() else bot
@@ -67,9 +78,14 @@ def main():
     total = sum(int(s.partition(":")[0]) for s in spans)
     if options.ends:
         ends = [int(e) for e in options.ends.split(",")]
-        if (len(ends) > MAX_WINDOWS or ends[-1] != total
-                or any(b <= a for a, b in zip([0] + ends[:-1], ends))):
-            raise SystemExit(f"--ends must rise to the route's {total} frames in at most {MAX_WINDOWS} windows")
+        if (
+            len(ends) > MAX_WINDOWS
+            or ends[-1] != total
+            or any(b <= a for a, b in zip([0] + ends[:-1], ends))
+        ):
+            raise SystemExit(
+                f"--ends must rise to the route's {total} frames in at most {MAX_WINDOWS} windows"
+            )
     elif bot.is_dir():
         ends = windows(bot / "progress.log", total)
     else:
@@ -79,35 +95,121 @@ def main():
     entries = "\n".join(f"    {spans_to_c(s)}" for s in spans)
     (out / "route.inc").write_text(
         ("#define BENCH_HOLD_LIFE 1\n" if hold else "")
-        + "static const bench_span_t k_route[] = {\n" + entries + "\n};\n"
-        + "static const uint32_t k_window_end[] = { " + ", ".join(map(str, ends)) + " };\n")
-    natives = subprocess.run(["./invenv.sh", "python", "-m", "tools.host_ref.m68k.native_list",
-                              "tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c"],
-                             check=True, capture_output=True, text=True).stdout
+        + "static const bench_span_t k_route[] = {\n"
+        + entries
+        + "\n};\n"
+        + "static const uint32_t k_window_end[] = { "
+        + ", ".join(map(str, ends))
+        + " };\n"
+    )
+    natives = subprocess.run(
+        [
+            "./invenv.sh",
+            "python",
+            "-m",
+            "tools.host_ref.m68k.native_list",
+            "tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
     (out / "natives.txt").write_text(natives)
-    subprocess.run(["./invenv.sh", "python", "-m", "tools.host_ref.m68k.aot_recomp", ROM, str(out / "aot.c"),
-                    "--max-insns", "9000", "--profile", PROFILE, "--timing", "transfer",
-                    "--natives", str(out / "natives.txt")], check=True, capture_output=True)
-    points = subprocess.run(["./invenv.sh", "python", "-m", "tools.host_ref.m68k.test_points", ROM,
-                             "--profile", PROFILE], check=True, capture_output=True, text=True).stdout
+    subprocess.run(
+        [
+            "./invenv.sh",
+            "python",
+            "-m",
+            "tools.host_ref.m68k.aot_recomp",
+            ROM,
+            str(out / "aot.c"),
+            "--max-insns",
+            "9000",
+            "--profile",
+            PROFILE,
+            "--timing",
+            "transfer",
+            "--natives",
+            str(out / "natives.txt"),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    points = subprocess.run(
+        [
+            "./invenv.sh",
+            "python",
+            "-m",
+            "tools.host_ref.m68k.test_points",
+            ROM,
+            "--profile",
+            PROFILE,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
     (out / "points.c").write_text(points)
-    subprocess.run(["clang", "-std=c11", "-O2", "-Itools/host_ref/mdrt", "-DMDRT_ENABLE_AOT", "-DMDRT_TEST_POINTS",
-                    "-DMDRT_NATIVE_SOR2", "-DNAT_CHECK_ALIGN", "-DMDRT_PROFILE", *SOURCES,
-                    *sorted(str(p) for p in Path("tools/host_ref/sor2_lifted_seed/sor2").glob("*.c")),
-                    str(out / "aot.c"), str(out / "points.c"), "-o", str(out / "host")], check=True)
+    subprocess.run(
+        [
+            "clang",
+            "-std=c11",
+            "-O2",
+            "-Itools/host_ref/mdrt",
+            "-DMDRT_ENABLE_AOT",
+            "-DMDRT_TEST_POINTS",
+            "-DMDRT_NATIVE_SOR2",
+            "-DNAT_CHECK_ALIGN",
+            "-DMDRT_PROFILE",
+            *SOURCES,
+            *sorted(
+                str(p) for p in Path("tools/host_ref/sor2_lifted_seed/sor2").glob("*.c")
+            ),
+            str(out / "aot.c"),
+            str(out / "points.c"),
+            "-o",
+            str(out / "host"),
+        ],
+        check=True,
+    )
     pipe_dir = tempfile.mkdtemp(prefix="trace-", dir=out)
     fifo = os.path.join(pipe_dir, "host.wram")
     os.mkfifo(fifo)
-    run = [str(out / "host"), "--natives", "sor2", "--timing", "transfer", "--no-ppm",
-           "--frame-stats", str(out / "host.stats"), "--wram-trace", fifo,
-           "--wram-final", str(out / "host.final")]
+    run = [
+        str(out / "host"),
+        "--natives",
+        "sor2",
+        "--timing",
+        "transfer",
+        "--no-ppm",
+        "--frame-stats",
+        str(out / "host.stats"),
+        "--wram-trace",
+        fifo,
+        "--wram-final",
+        str(out / "host.final"),
+    ]
     if hold:
         run.append("--hold-life")
     with open(out / "check.inc", "w") as check_out:
-        checker = subprocess.Popen(["./invenv.sh", "python", "-m", "tools.saturn.bench_check", fifo,
-                                    "--every", str(options.every)], stdout=check_out)
-        result = subprocess.run(run + ["ntsc-u", ROM, str(out / "run"), *spans],
-                                check=True, capture_output=True, text=True)
+        checker = subprocess.Popen(
+            [
+                "./invenv.sh",
+                "python",
+                "-m",
+                "tools.saturn.bench_check",
+                fifo,
+                "--every",
+                str(options.every),
+            ],
+            stdout=check_out,
+        )
+        result = subprocess.run(
+            run + ["ntsc-u", ROM, str(out / "run"), *spans],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         if checker.wait() != 0:
             raise SystemExit("bench_check failed")
     (out / "host.out").write_text(result.stdout)

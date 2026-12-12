@@ -72,7 +72,9 @@ def c_include(values: Sequence[int], every: int = EVERY) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("trace", type=Path)
-    parser.add_argument("--every", type=int, default=EVERY, help="frames between checks")
+    parser.add_argument(
+        "--every", type=int, default=EVERY, help="frames between checks"
+    )
     args = parser.parse_args(argv)
     with args.trace.open("rb") as trace:
         values = list(stream_checks(trace, args.every))

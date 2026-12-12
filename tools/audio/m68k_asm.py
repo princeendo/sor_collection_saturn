@@ -57,7 +57,9 @@ def idx(n: int, xd: int, offset: int = 0, long: bool = False, xa: bool = False) 
     """d8(An,Xn.w/.l); Xn is a data register unless `xa`."""
     if not -128 <= offset <= 127:
         raise ValueError(f"d8 {offset} out of range")
-    brief = (0x8000 if xa else 0) | (xd << 12) | (0x800 if long else 0) | (offset & 0xFF)
+    brief = (
+        (0x8000 if xa else 0) | (xd << 12) | (0x800 if long else 0) | (offset & 0xFF)
+    )
     return Ea(6, n, (brief,))
 
 
@@ -133,15 +135,21 @@ def cmp(size: str, src: Ea, dn: int) -> tuple:
 
 
 def adda(size: str, src: Ea, an: int) -> tuple:
-    return _w(0xD000 | (an << 9) | ((3 if size == "w" else 7) << 6) | src.field, *src.ext)
+    return _w(
+        0xD000 | (an << 9) | ((3 if size == "w" else 7) << 6) | src.field, *src.ext
+    )
 
 
 def suba(size: str, src: Ea, an: int) -> tuple:
-    return _w(0x9000 | (an << 9) | ((3 if size == "w" else 7) << 6) | src.field, *src.ext)
+    return _w(
+        0x9000 | (an << 9) | ((3 if size == "w" else 7) << 6) | src.field, *src.ext
+    )
 
 
 def cmpa(size: str, src: Ea, an: int) -> tuple:
-    return _w(0xB000 | (an << 9) | ((3 if size == "w" else 7) << 6) | src.field, *src.ext)
+    return _w(
+        0xB000 | (an << 9) | ((3 if size == "w" else 7) << 6) | src.field, *src.ext
+    )
 
 
 def lea(src: Ea, an: int) -> tuple:
@@ -209,8 +217,14 @@ def ext_l(dn: int) -> tuple:
 def _shift(kind: int, left: bool, size: str, count: int, dn: int) -> tuple:
     if not 1 <= count <= 8:
         raise ValueError("shift count 1..8")
-    return _w(0xE000 | ((count & 7) << 9) | (0x100 if left else 0) | (SIZE_STD[size] << 6)
-              | (kind << 3) | dn)
+    return _w(
+        0xE000
+        | ((count & 7) << 9)
+        | (0x100 if left else 0)
+        | (SIZE_STD[size] << 6)
+        | (kind << 3)
+        | dn
+    )
 
 
 def lsl(size: str, count: int, dn: int) -> tuple:
@@ -253,9 +267,24 @@ def nop() -> tuple:
     return _w(0x4E71)
 
 
-CC = {"ra": 0x60, "sr": 0x61, "hi": 0x62, "ls": 0x63, "cc": 0x64, "cs": 0x65, "ne": 0x66,
-      "eq": 0x67, "vc": 0x68, "vs": 0x69, "pl": 0x6A, "mi": 0x6B, "ge": 0x6C, "lt": 0x6D,
-      "gt": 0x6E, "le": 0x6F}
+CC = {
+    "ra": 0x60,
+    "sr": 0x61,
+    "hi": 0x62,
+    "ls": 0x63,
+    "cc": 0x64,
+    "cs": 0x65,
+    "ne": 0x66,
+    "eq": 0x67,
+    "vc": 0x68,
+    "vs": 0x69,
+    "pl": 0x6A,
+    "mi": 0x6B,
+    "ge": 0x6C,
+    "lt": 0x6D,
+    "gt": 0x6E,
+    "le": 0x6F,
+}
 
 
 def b(cc: str, label: str) -> tuple:

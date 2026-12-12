@@ -305,7 +305,9 @@ def parse_events(
         if parts[0] == "sat-total":
             total = (int(parts[1]), int(parts[3]), int(parts[5]), int(parts[7]))
             continue
-        if parts[0] == "sat2-total":  # the object window (M2.1b): read by verify_sor2_packs.py
+        if (
+            parts[0] == "sat2-total"
+        ):  # the object window (M2.1b): read by verify_sor2_packs.py
             continue
         kind, frame, ctx = parts[0], int(parts[1]), int(parts[2])
         section = int(parts[7]) if kind in ("dma", "lz") and len(parts) > 7 else -1

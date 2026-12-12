@@ -50,16 +50,16 @@ def state_sections(data: bytes) -> dict[str, dict[str, bytes]]:
     sections: dict[str, dict[str, bytes]] = {}
     pos = 32
     while pos + 36 <= len(data):
-        name = data[pos:pos + 32].split(b"\0", 1)[0].decode("latin-1")
+        name = data[pos : pos + 32].split(b"\0", 1)[0].decode("latin-1")
         (size,) = struct.unpack_from("<I", data, pos + 32)
         at, end = pos + 36, pos + 36 + size
         variables: dict[str, bytes] = {}
         while at < end:
             length = data[at]
-            var = data[at + 1:at + 1 + length].decode("latin-1")
+            var = data[at + 1 : at + 1 + length].decode("latin-1")
             (vsize,) = struct.unpack_from("<I", data, at + 1 + length)
             start = at + 5 + length
-            variables[var] = data[start:start + vsize]
+            variables[var] = data[start : start + vsize]
             at = start + vsize
         sections[name] = variables
         pos = end
@@ -91,16 +91,22 @@ def parse_records(blob: bytes, partial: bool = False) -> tuple[int, list[Frame]]
             break
     else:
         if not partial:
-            raise ValueError("no SFR1 header: not a BENCH_FRAMES=1 run, or the route did not end")
+            raise ValueError(
+                "no SFR1 header: not a BENCH_FRAMES=1 run, or the route did not end"
+            )
         little, count = True, 0
-        while blob[HEADER_BYTES + 8 * count:HEADER_BYTES + 8 * count + 8].strip(b"\0"):
+        while blob[HEADER_BYTES + 8 * count : HEADER_BYTES + 8 * count + 8].strip(
+            b"\0"
+        ):
             count += 1
         head = (0, 0, count >> 16, count & 0xFFFF, 0, 0)
     count = head[2] << 16 | head[3]
     digest = head[4] << 16 | head[5]
     words = _words(blob, little, RECORD_WORDS * count, HEADER_BYTES)
-    frames = [Frame(n + 1, *words[RECORD_WORDS * n:RECORD_WORDS * n + RECORD_WORDS])
-              for n in range(count)]
+    frames = [
+        Frame(n + 1, *words[RECORD_WORDS * n : RECORD_WORDS * n + RECORD_WORDS])
+        for n in range(count)
+    ]
     return digest, frames
 
 
@@ -108,7 +114,9 @@ def records_from_state(path: Path, partial: bool = False) -> tuple[int, list[Fra
     sections = read_state(path)
     cart = sections.get("CART_EXTRAM")
     if cart is None or "HI" not in cart:
-        raise ValueError("the state has no extended RAM cartridge (run with -ss.cart extram4)")
+        raise ValueError(
+            "the state has no extended RAM cartridge (run with -ss.cart extram4)"
+        )
     return parse_records(cart["HI"], partial)
 
 
@@ -139,8 +147,12 @@ def episodes(frames: Sequence[Frame], gap: int = 30) -> list[Episode]:
 
 
 def _episode(slow: Sequence[Frame]) -> Episode:
-    return Episode(slow[0].number, slow[-1].number, sum(f.vblanks - 1 for f in slow),
-                   max(slow, key=lambda f: f.total))
+    return Episode(
+        slow[0].number,
+        slow[-1].number,
+        sum(f.vblanks - 1 for f in slow),
+        max(slow, key=lambda f: f.total),
+    )
 
 
 def windows(frames: Sequence[Frame], ends: Sequence[int]) -> list[dict[str, int]]:
@@ -150,32 +162,45 @@ def windows(frames: Sequence[Frame], ends: Sequence[int]) -> list[dict[str, int]
         part = frames[start:end]
         if not part:
             break
-        rows.append({
-            "first": start + 1,
-            "last": start + len(part),
-            "frames": len(part),
-            "refreshes": sum(f.vblanks for f in part),
-            "over": sum(f.total > BUDGET_TICKS for f in part),
-            "mean": sum(f.step + (0 if f.conv == SKIPPED else f.conv) for f in part) // len(part),
-            "max": max(f.total for f in part),
-        })
+        rows.append(
+            {
+                "first": start + 1,
+                "last": start + len(part),
+                "frames": len(part),
+                "refreshes": sum(f.vblanks for f in part),
+                "over": sum(f.total > BUDGET_TICKS for f in part),
+                "mean": sum(f.step + (0 if f.conv == SKIPPED else f.conv) for f in part)
+                // len(part),
+                "max": max(f.total for f in part),
+            }
+        )
         start = end
     return rows
 
 
-def summary(digest: int, frames: Sequence[Frame], ends: Sequence[int], gap: int, top: int) -> str:
-    out = [f"{len(frames)} frames, work RAM digest {digest:08X}",
-           "window        frames refreshes speed  over  mean   max"]
+def summary(
+    digest: int, frames: Sequence[Frame], ends: Sequence[int], gap: int, top: int
+) -> str:
+    out = [
+        f"{len(frames)} frames, work RAM digest {digest:08X}",
+        "window        frames refreshes speed  over  mean   max",
+    ]
     for row in windows(frames, ends):
         speed = 100.0 * row["frames"] / row["refreshes"] if row["refreshes"] else 0.0
-        out.append(f"{row['first']:6}-{row['last']:<6} {row['frames']:6} {row['refreshes']:9}"
-                   f" {speed:5.1f}% {row['over']:5} {row['mean']:5} {row['max']:5}")
+        out.append(
+            f"{row['first']:6}-{row['last']:<6} {row['frames']:6} {row['refreshes']:9}"
+            f" {speed:5.1f}% {row['over']:5} {row['mean']:5} {row['max']:5}"
+        )
     eps = episodes(frames, gap)
-    out.append(f"{len(eps)} slowdown episodes, {sum(e.lost for e in eps)} refreshes lost; worst {top}:")
+    out.append(
+        f"{len(eps)} slowdown episodes, {sum(e.lost for e in eps)} refreshes lost; worst {top}:"
+    )
     out.append("  first   last  lost  worst frame (step conv total)")
     for e in eps[:top]:
         w = e.worst
-        out.append(f"{e.first:7}{e.last:7}{e.lost:6}  {w.number} ({w.step} {w.conv} {w.total})")
+        out.append(
+            f"{e.first:7}{e.last:7}{e.lost:6}  {w.number} ({w.step} {w.conv} {w.total})"
+        )
     return "\n".join(out) + "\n"
 
 
@@ -187,7 +212,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     summ.add_argument("--ends", default="", help="window end frames, comma-separated")
     summ.add_argument("--gap", type=int, default=30)
     summ.add_argument("--top", type=int, default=25)
-    summ.add_argument("--partial", action="store_true", help="read a run stopped mid-route")
+    summ.add_argument(
+        "--partial", action="store_true", help="read a run stopped mid-route"
+    )
     csv = sub.add_parser("csv")
     csv.add_argument("state", type=Path)
     args = parser.parse_args(argv)

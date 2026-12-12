@@ -34,8 +34,15 @@ from pathlib import Path
 
 SOUND_BASE = 0x040000
 IN_GAME = 0x14
-MODE_NAMES = {0x00: "reset", 0x04: "title", 0x0C: "menu", 0x18: "select", 0x14: "game",
-              0x24: "logo", 0x28: "game over"}
+MODE_NAMES = {
+    0x00: "reset",
+    0x04: "title",
+    0x0C: "menu",
+    0x18: "select",
+    0x14: "game",
+    0x24: "logo",
+    0x28: "game over",
+}
 
 
 def routine_insns(r: dict) -> set[int]:
@@ -90,8 +97,14 @@ def batches(manifest: dict, run_dir: Path) -> dict:
             mode, stage, _ = ctx.get(int(tick_s), (0, 0, 0))
             order, name = place(mode, stage)
             seen[r].append((order, name, route))
-    ran_1p = {r for r, v in seen.items() if any(not x[2].startswith("2p-") and x[2] not in
-                                                 ("duel", "continue-gameover") for x in v)}
+    ran_1p = {
+        r
+        for r, v in seen.items()
+        if any(
+            not x[2].startswith("2p-") and x[2] not in ("duel", "continue-gameover")
+            for x in v
+        )
+    }
     groups: dict[str, list[str]] = defaultdict(list)
     for r in how:
         start = int(r, 16)
@@ -102,8 +115,12 @@ def batches(manifest: dict, run_dir: Path) -> dict:
         else:
             routes = {x[2] for x in seen[r]}
             if r in ran_1p:
-                order, name, _ = min(x for x in seen[r] if not x[2].startswith("2p-")
-                                     and x[2] not in ("duel", "continue-gameover"))
+                order, name, _ = min(
+                    x
+                    for x in seen[r]
+                    if not x[2].startswith("2p-")
+                    and x[2] not in ("duel", "continue-gameover")
+                )
                 groups[name].append(r)
             elif any(x.startswith("2p-") for x in routes):
                 groups["two-player only"].append(r)
@@ -111,10 +128,17 @@ def batches(manifest: dict, run_dir: Path) -> dict:
                 groups["duel"].append(r)
             else:
                 groups["continue, game over and attract"].append(r)
-    order = ["boot, logos, title and attract", "menus and select"] + \
-        [f"stage {n}" for n in range(1, 9)] + ["ending", "two-player only", "duel",
-                                                "continue, game over and attract",
-                                                "sound driver (68000)"]
+    order = (
+        ["boot, logos, title and attract", "menus and select"]
+        + [f"stage {n}" for n in range(1, 9)]
+        + [
+            "ending",
+            "two-player only",
+            "duel",
+            "continue, game over and attract",
+            "sound driver (68000)",
+        ]
+    )
     names = order + sorted(g for g in groups if g not in order)
     out = []
     counted: set[int] = set()
@@ -122,22 +146,36 @@ def batches(manifest: dict, run_dir: Path) -> dict:
         rs = sorted(groups[name])
         own = set().union(*(insns[r] for r in rs)) - counted
         counted |= own
-        out.append({"batch": i + 1, "name": name, "routines": len(rs),
-                    "instructions": len(own),
-                    "how": dict(Counter(how[r] for r in rs)), "starts": rs})
+        out.append(
+            {
+                "batch": i + 1,
+                "name": name,
+                "routines": len(rs),
+                "instructions": len(own),
+                "how": dict(Counter(how[r] for r in rs)),
+                "starts": rs,
+            }
+        )
     return {"routines": len(how), "batches": out}
 
 
 def markdown(result: dict) -> str:
-    lines = ["| Batch | Routines | Instructions | Found by |", "| --- | ---: | ---: | --- |"]
+    lines = [
+        "| Batch | Routines | Instructions | Found by |",
+        "| --- | ---: | ---: | --- |",
+    ]
     for b in result["batches"]:
         found = ", ".join(f"{k} {v}" for k, v in sorted(b["how"].items()))
-        lines.append(f"| {b['batch']}. {b['name']} | {b['routines']} | {b['instructions']:,} | {found} |")
+        lines.append(
+            f"| {b['batch']}. {b['name']} | {b['routines']} | {b['instructions']:,} | {found} |"
+        )
     return "\n".join(lines) + "\n"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("manifest", type=Path)
     ap.add_argument("run_dir", type=Path)
     ap.add_argument("--json", type=Path)

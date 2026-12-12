@@ -37,11 +37,21 @@ EDITIONS: tuple[tuple[str, int, int, str], ...] = (
     ("SOR1_USA", 0, 1, SOR1_WORLD),
     ("SOR1_JP", 1, 1, SOR1_WORLD),
     ("SOR2_USA", 2, 2, SOR2_USA),
-    ("SOR2_JP", 3, 2, SOR2_JPEU),  # Bare Knuckle II: the JP/EU cartridge on a Japanese console
+    (
+        "SOR2_JP",
+        3,
+        2,
+        SOR2_JPEU,
+    ),  # Bare Knuckle II: the JP/EU cartridge on a Japanese console
     ("SOR3_USA", 4, 3, SOR3_USA),
     ("SOR3_JP", 5, 3, SOR3_JP),
     ("SOR3_EU", 6, 3, SOR3_EU),
-    ("SOR2_EU", 7, 2, SOR2_JPEU),  # the same cartridge on an overseas console (Q-001 (A))
+    (
+        "SOR2_EU",
+        7,
+        2,
+        SOR2_JPEU,
+    ),  # the same cartridge on an overseas console (Q-001 (A))
 )
 ROM_SUFFIXES = {".md", ".gen", ".bin", ".smd"}
 MAX_ROM = 4 * 1024 * 1024
@@ -86,7 +96,10 @@ def scan(input_dir: Path) -> dict[str, Found]:
                             continue
                         data = z.read(info)
                         sha = hashlib.sha256(data).hexdigest()
-                        found.setdefault(sha, Found(sha, f"{_shown(path)}:{info.filename}", len(data)))
+                        found.setdefault(
+                            sha,
+                            Found(sha, f"{_shown(path)}:{info.filename}", len(data)),
+                        )
             except zipfile.BadZipFile:
                 continue
         elif path.suffix.lower() in ROM_SUFFIXES and path.stat().st_size <= MAX_ROM:
@@ -102,28 +115,49 @@ def catalog(input_dir: Path) -> dict:
     editions = []
     for name, eid, game, sha in EDITIONS:
         f = found.get(sha)
-        editions.append({"edition": name, "id": eid, "game": game, "sha256": sha,
-                         "present": f is not None, "source": f.path if f else None,
-                         "catalog_name": inv.get(sha, {}).get("catalog_name")})
+        editions.append(
+            {
+                "edition": name,
+                "id": eid,
+                "game": game,
+                "sha256": sha,
+                "present": f is not None,
+                "source": f.path if f else None,
+                "catalog_name": inv.get(sha, {}).get("catalog_name"),
+            }
+        )
     known = {sha for *_, sha in EDITIONS}
-    others = [{"sha256": f.sha256, "source": f.path, "inventory": f.sha256 in inv}
-              for f in found.values() if f.sha256 not in known]
+    others = [
+        {"sha256": f.sha256, "source": f.path, "inventory": f.sha256 in inv}
+        for f in found.values()
+        if f.sha256 not in known
+    ]
     games = sorted({e["game"] for e in editions if e["present"]})
-    return {"input_dir": _shown(input_dir), "editions": editions, "games": games,
-            "other_files": others}
+    return {
+        "input_dir": _shown(input_dir),
+        "editions": editions,
+        "games": games,
+        "other_files": others,
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("input_dir", type=Path, nargs="?", default=REPO / "local" / "inputs")
+    ap.add_argument(
+        "input_dir", type=Path, nargs="?", default=REPO / "local" / "inputs"
+    )
     ap.add_argument("--json", type=Path)
     args = ap.parse_args(argv)
     cat = catalog(args.input_dir)
     for e in cat["editions"]:
-        print(f"{e['edition']:<10} {'present' if e['present'] else 'absent '}  "
-              f"{e['source'] or ''}")
-    print(f"games: {', '.join(f'SOR{g}' for g in cat['games']) or 'none'}; "
-          f"{len(cat['other_files'])} other images (not editions)")
+        print(
+            f"{e['edition']:<10} {'present' if e['present'] else 'absent '}  "
+            f"{e['source'] or ''}"
+        )
+    print(
+        f"games: {', '.join(f'SOR{g}' for g in cat['games']) or 'none'}; "
+        f"{len(cat['other_files'])} other images (not editions)"
+    )
     if args.json:
         args.json.write_text(json.dumps(cat, indent=1) + "\n", encoding="utf-8")
     return 0

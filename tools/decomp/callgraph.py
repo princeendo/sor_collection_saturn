@@ -120,7 +120,9 @@ def areg_writes(insn: Insn) -> set[int]:
         dmode, dreg = (op >> 6) & 7, (op >> 9) & 7
         if dmode in (1, 3, 4):
             out.add(dreg)
-    if (op & 0xF1C0) == 0x41C0 or (hi in (0x9, 0xD, 0xB) and ((op >> 6) & 3) == 3 and hi != 0xB):
+    if (op & 0xF1C0) == 0x41C0 or (
+        hi in (0x9, 0xD, 0xB) and ((op >> 6) & 3) == 3 and hi != 0xB
+    ):
         out.add((op >> 9) & 7)  # LEA, ADDA, SUBA
     if (op & 0xFB80) == 0x4880 and op & 0x0400:
         out.update(range(8))  # MOVEM to registers
@@ -172,8 +174,12 @@ class Graph:
     def in_rom(self, addr: int) -> bool:
         return 0x200 <= addr < self.size and (addr & 1) == 0
 
-    def note_table(self, base: int, kind: str, targets: Sequence[int], site: int) -> None:
-        t = self.tables.setdefault(base, {"base": base, "kind": kind, "entries": set(), "sites": set()})
+    def note_table(
+        self, base: int, kind: str, targets: Sequence[int], site: int
+    ) -> None:
+        t = self.tables.setdefault(
+            base, {"base": base, "kind": kind, "entries": set(), "sites": set()}
+        )
         t["entries"].update(targets)
         t["sites"].add(site)
 
@@ -259,14 +265,30 @@ class Graph:
             if mode == 7 and reg in (0, 1, 2):
                 val = ("const", frozenset({insn.addresses[0][1]}), 0)
             elif mode == 7 and reg == 3 and ext is not None:
-                val = ("indexed", frozenset({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF}), 0)
+                val = (
+                    "indexed",
+                    frozenset({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF}),
+                    0,
+                )
             elif mode == 2 and reg in regs:
                 val = regs[reg]
-            elif mode == 5 and ext is not None and regs.get(reg, ("", None))[0] in ("const", "ptrs"):
-                val = ("const", frozenset((x + _s16(ext)) & 0xFFFFFF for x in regs[reg][1]), regs[reg][2])
+            elif (
+                mode == 5
+                and ext is not None
+                and regs.get(reg, ("", None))[0] in ("const", "ptrs")
+            ):
+                val = (
+                    "const",
+                    frozenset((x + _s16(ext)) & 0xFFFFFF for x in regs[reg][1]),
+                    regs[reg][2],
+                )
             elif mode == 6 and ext is not None and reg in regs:
                 d8 = _s8(ext & 0xFF)
-                val = ("indexed", frozenset((x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]), regs[reg][2])
+                val = (
+                    "indexed",
+                    frozenset((x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]),
+                    regs[reg][2],
+                )
         elif (op & 0xF1C0) == 0x2040:  # MOVEA.L <ea>,An
             if mode == 7 and reg == 4:
                 val = ("const", frozenset({insn.addresses[0][1]}), 0)
@@ -275,23 +297,47 @@ class Graph:
                 if v is not None and self.in_rom(v & 0xFFFFFF):
                     val = ("const", frozenset({v & 0xFFFFFF}), 0)
             elif mode == 7 and reg == 3 and ext is not None:
-                val = ("ptrs", frozenset(self.pointers({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF})), 1)
+                val = (
+                    "ptrs",
+                    frozenset(
+                        self.pointers({(insn.pc + 2 + _s8(ext & 0xFF)) & 0xFFFFFF})
+                    ),
+                    1,
+                )
             elif mode == 1 and reg in regs:
                 val = regs[reg]
             elif mode in (2, 5) and regs.get(reg, ("", None))[0] in ("const", "ptrs"):
                 d = _s16(ext) if mode == 5 and ext is not None else 0
-                val = ("ptrs", frozenset(self.pointers({(x + d) & 0xFFFFFF for x in regs[reg][1]})),
-                       regs[reg][2])
+                val = (
+                    "ptrs",
+                    frozenset(
+                        self.pointers({(x + d) & 0xFFFFFF for x in regs[reg][1]})
+                    ),
+                    regs[reg][2],
+                )
             elif mode == 6 and ext is not None and reg in regs:
                 d8 = _s8(ext & 0xFF)
-                val = ("ptrs", frozenset(self.pointers({(x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]})),
-                       regs[reg][2] + 1)
+                val = (
+                    "ptrs",
+                    frozenset(
+                        self.pointers(
+                            {(x + max(d8, 0)) & 0xFFFFFF for x in regs[reg][1]}
+                        )
+                    ),
+                    regs[reg][2] + 1,
+                )
         elif (op & 0xF1C0) in (0xD0C0, 0xD1C0):  # ADDA.W/L <ea>,An
             if (op & 0x0100) == 0 and mode == 2 and reg == an and an in regs:
                 kind, xs, depth = regs[an]
-                val = ("const", frozenset(self.self_relative(xs) if kind == "indexed" else
-                                          {(x + _s16(self.rom.u16(x) or 0)) & 0xFFFFFF for x in xs}),
-                       depth + (kind == "indexed"))
+                val = (
+                    "const",
+                    frozenset(
+                        self.self_relative(xs)
+                        if kind == "indexed"
+                        else {(x + _s16(self.rom.u16(x) or 0)) & 0xFFFFFF for x in xs}
+                    ),
+                    depth + (kind == "indexed"),
+                )
             elif mode == 0 and an in regs:
                 val = ("indexed", regs[an][1], regs[an][2])
         for r in written:
@@ -316,14 +362,21 @@ class Graph:
         kind, xs, _ = regs[reg]
         d = _s16(self.rom.u16(insn.pc + 2) or 0) if mode == 5 else 0
         if kind == "ptrs":
-            return sorted(t for t in ((x + d) & 0xFFFFFF for x in xs) if self.routine_start(t))
+            return sorted(
+                t for t in ((x + d) & 0xFFFFFF for x in xs) if self.routine_start(t)
+            )
         if kind == "const":
             return sorted((x + d) & 0xFFFFFF for x in xs)
         return sorted(self.branch_table((x + d) & 0xFFFFFF for x in xs))
 
     # -- one routine ------------------------------------------------------
-    def successors(self, insn: Insn, pending: list[tuple[int, int]], regs: dict[int, AVal],
-                   r: Routine) -> tuple[list[int], list[int]]:
+    def successors(
+        self,
+        insn: Insn,
+        pending: list[tuple[int, int]],
+        regs: dict[int, AVal],
+        r: Routine,
+    ) -> tuple[list[int], list[int]]:
         """(intra-routine successors, call targets) of one instruction.
 
         A ``JMP`` through a longword table read just before it (``ptr32``)
@@ -350,7 +403,9 @@ class Graph:
                 targets = self.pc16_table(insn.pc_index_base)
                 self.note_table(insn.pc_index_base, "pc16", targets, insn.pc)
                 r.jump_tables.add(insn.pc_index_base)
-            elif (insn.op & 0x38) == 0x10 and pending:  # (An) after a MOVE d8(PC,Xn) table read
+            elif (
+                insn.op & 0x38
+            ) == 0x10 and pending:  # (An) after a MOVE d8(PC,Xn) table read
                 targets = []
                 for esz, base in pending:
                     found = _scan_ptr_jump_table(self.rom, base, esz)
@@ -362,8 +417,15 @@ class Graph:
                     own_roots = own_roots or esz == 4
                 pending.clear()
             else:
-                targets = [t for t in self.computed_targets(insn, regs)
-                           if (self.decode(t) is not None if self._checking else self.plausible(t))]
+                targets = [
+                    t
+                    for t in self.computed_targets(insn, regs)
+                    if (
+                        self.decode(t) is not None
+                        if self._checking
+                        else self.plausible(t)
+                    )
+                ]
                 if targets:
                     self.note_table(insn.pc, "tracked", targets, insn.pc)
                     r.jump_tables.add(insn.pc)
@@ -384,7 +446,9 @@ class Graph:
     def walk(self, start: int, limit: int = MAX_ROUTINE_INSNS) -> tuple[Routine, bool]:
         """Decode one routine; (routine, every reachable instruction legal)."""
         r = Routine(start, "")
-        work: list[tuple[int, list[tuple[int, int]], dict[int, AVal]]] = [(start, [], {})]
+        work: list[tuple[int, list[tuple[int, int]], dict[int, AVal]]] = [
+            (start, [], {})
+        ]
         ok = True
         while work:
             pc, pending, regs = work.pop()
@@ -424,22 +488,28 @@ class Graph:
             r, ok = self.walk(addr, PLAUSIBLE_INSNS)
         finally:
             self._checking -= 1
-        good = ok and all(self.decode(t) is not None
-                          for t in r.calls | {t for _, t in r.jump_sites})
+        good = ok and all(
+            self.decode(t) is not None for t in r.calls | {t for _, t in r.jump_sites}
+        )
         if good:
             for pc in r.insns:
                 if self.covered[pc] == 1:
                     good = False
                     break
                 n = self.decode(pc).length
-                if any(pc + k < self.size and self.covered[pc + k] == 2 for k in range(1, n)):
+                if any(
+                    pc + k < self.size and self.covered[pc + k] == 2
+                    for k in range(1, n)
+                ):
                     good = False
                     break
         if not good:
             self.rejected.add(addr)
         return good
 
-    def add_root(self, addr: int, how: str, caller: int | None, queue: list[int]) -> None:
+    def add_root(
+        self, addr: int, how: str, caller: int | None, queue: list[int]
+    ) -> None:
         if not self.in_rom(addr) or self.in_data(addr):
             return
         r = self.routines.get(addr)
@@ -494,7 +564,12 @@ class Graph:
             start = a
             while a + 4 <= self.size:
                 v = self.rom.u32(a)
-                if v is not None and v <= 0xFFFFFF and self.in_rom(v) and self.covered[a] == 0:
+                if (
+                    v is not None
+                    and v <= 0xFFFFFF
+                    and self.in_rom(v)
+                    and self.covered[a] == 0
+                ):
                     if not cur:
                         start = a
                     cur.append(v)
@@ -511,15 +586,22 @@ class Graph:
         """True when a terminating instruction ends right before t."""
         for back in (2, 4, 6):
             insn = self.decode(t - back) if t - back >= 0x200 else None
-            if insn is not None and insn.length == back and \
-                    insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP):
+            if (
+                insn is not None
+                and insn.length == back
+                and insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP)
+            ):
                 return True
         return False
 
     def sweep_pointers(self, queue: list[int]) -> None:
         for base, entries in self.pointer_runs():
-            good = [t for t in entries
-                    if (self.covered[t] == 2 or self.after_terminator(t)) and self.plausible(t)]
+            good = [
+                t
+                for t in entries
+                if (self.covered[t] == 2 or self.after_terminator(t))
+                and self.plausible(t)
+            ]
             if good:
                 self.note_table(base, "data-ptr32", good, base)
             for t in good:
@@ -538,7 +620,11 @@ class Graph:
                 found.append((a, v))
         clusters: list[list[tuple[int, int]]] = []
         for a, v in found:
-            if clusters and a - clusters[-1][-1][0] <= CLUSTER_GAP and a - clusters[-1][-1][0] >= 4:
+            if (
+                clusters
+                and a - clusters[-1][-1][0] <= CLUSTER_GAP
+                and a - clusters[-1][-1][0] >= 4
+            ):
                 clusters[-1].append((a, v))
             elif clusters and a - clusters[-1][-1][0] < 4:
                 continue  # overlaps the previous pointer
@@ -549,7 +635,9 @@ class Graph:
     def sweep_clusters(self, queue: list[int]) -> None:
         for cluster in self.pointer_clusters():
             targets = [v for _, v in cluster]
-            if not any(self.covered[t] == 2 or self.after_terminator(t) for t in targets):
+            if not any(
+                self.covered[t] == 2 or self.after_terminator(t) for t in targets
+            ):
                 continue
             good = [t for t in targets if self.plausible(t)]
             if good:
@@ -562,8 +650,12 @@ class Graph:
         for pc, n in sorted(self.code.items()):
             insn = self.decode(pc)
             after = pc + n
-            if insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP) and after < self.size and \
-                    self.covered[after] == 0 and self.plausible(after):
+            if (
+                insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP)
+                and after < self.size
+                and self.covered[after] == 0
+                and self.plausible(after)
+            ):
                 self.add_root(after, "after-return", None, queue)
 
     def build(self, extra: Sequence[int] = ()) -> None:
@@ -582,7 +674,10 @@ class Graph:
                     r = self.routines[start]
                     walked, _ = self.walk(start)
                     r.insns, r.calls = walked.insns, walked.calls
-                    r.jump_tables, r.dynamic_sites = walked.jump_tables, walked.dynamic_sites
+                    r.jump_tables, r.dynamic_sites = (
+                        walked.jump_tables,
+                        walked.dynamic_sites,
+                    )
                     self.mark(r)
                     for site, t in sorted(walked.call_sites):
                         self.add_root(t, "call", site, queue)
@@ -617,49 +712,66 @@ class Graph:
         for start in sorted(self.routines):
             r = self.routines[start]
             rng = self.ranges(r.insns)
-            routines.append({
-                "start": f"{start:06X}",
-                "end": f"{max(e for _, e, _ in rng):06X}" if rng else f"{start:06X}",
-                "how": r.how,
-                "insns": len(r.insns),
-                "ranges": [[f"{a:06X}", f"{b:06X}", lens] for a, b, lens in rng],
-                "callers": [f"{c:06X}" for c in sorted(r.callers)],
-                "jump_tables": [f"{t:06X}" for t in sorted(r.jump_tables)],
-                "dynamic_sites": [f"{s:06X}" for s in sorted(r.dynamic_sites)],
-            })
+            routines.append(
+                {
+                    "start": f"{start:06X}",
+                    "end": f"{max(e for _, e, _ in rng):06X}"
+                    if rng
+                    else f"{start:06X}",
+                    "how": r.how,
+                    "insns": len(r.insns),
+                    "ranges": [[f"{a:06X}", f"{b:06X}", lens] for a, b, lens in rng],
+                    "callers": [f"{c:06X}" for c in sorted(r.callers)],
+                    "jump_tables": [f"{t:06X}" for t in sorted(r.jump_tables)],
+                    "dynamic_sites": [f"{s:06X}" for s in sorted(r.dynamic_sites)],
+                }
+            )
         return {
             "game": self.game,
             "rom_sha256": hashlib.sha256(self.data).hexdigest(),
             "routine_count": len(routines),
             "instruction_count": len(self.code),
             "code_bytes": sum(self.code.values()),
-            "by_how": {h: sum(1 for r in self.routines.values() if r.how == h)
-                       for h in sorted({r.how for r in self.routines.values()})},
+            "by_how": {
+                h: sum(1 for r in self.routines.values() if r.how == h)
+                for h in sorted({r.how for r in self.routines.values()})
+            },
             "address_constants_not_code": len(self.rejected),
             "dynamic_sites": sum(len(r.dynamic_sites) for r in self.routines.values()),
-            "tables": [{"base": f"{b:06X}", "kind": t["kind"],
-                        "entries": [f"{e:06X}" for e in sorted(t["entries"])],
-                        "sites": [f"{s:06X}" for s in sorted(t["sites"])]}
-                       for b, t in sorted(self.tables.items())],
+            "tables": [
+                {
+                    "base": f"{b:06X}",
+                    "kind": t["kind"],
+                    "entries": [f"{e:06X}" for e in sorted(t["entries"])],
+                    "sites": [f"{s:06X}" for s in sorted(t["sites"])],
+                }
+                for b, t in sorted(self.tables.items())
+            ],
             "routines": routines,
         }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("rom", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--game", default="sor2")
-    ap.add_argument("--extra", default="", help="comma-separated hex entries to add as roots")
+    ap.add_argument(
+        "--extra", default="", help="comma-separated hex entries to add as roots"
+    )
     args = ap.parse_args(argv)
     g = Graph(args.rom.read_bytes(), args.game)
     g.build([int(x, 16) for x in args.extra.split(",") if x])
     m = g.manifest()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(m, indent=1) + "\n")
-    print(f"{m['routine_count']} routines ({m['by_how']}), {m['instruction_count']:,} instructions, "
-          f"{m['code_bytes']:,} B of code, {len(m['tables'])} tables, {m['dynamic_sites']} computed "
-          f"jumps/calls, {m['address_constants_not_code']} address constants not code")
+    print(
+        f"{m['routine_count']} routines ({m['by_how']}), {m['instruction_count']:,} instructions, "
+        f"{m['code_bytes']:,} B of code, {len(m['tables'])} tables, {m['dynamic_sites']} computed "
+        f"jumps/calls, {m['address_constants_not_code']} address constants not code"
+    )
     return 0
 
 

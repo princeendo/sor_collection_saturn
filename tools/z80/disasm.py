@@ -21,10 +21,22 @@ ALU = ("add a,", "adc a,", "sub ", "sbc a,", "and ", "xor ", "or ", "cp ")
 ROT = ("rlc", "rrc", "rl", "rr", "sla", "sra", "sll", "srl")
 IM = ("0", "0", "1", "2", "0", "0", "1", "2")
 BLI = {
-    (4, 0): "ldi", (4, 1): "cpi", (4, 2): "ini", (4, 3): "outi",
-    (5, 0): "ldd", (5, 1): "cpd", (5, 2): "ind", (5, 3): "outd",
-    (6, 0): "ldir", (6, 1): "cpir", (6, 2): "inir", (6, 3): "otir",
-    (7, 0): "lddr", (7, 1): "cpdr", (7, 2): "indr", (7, 3): "otdr",
+    (4, 0): "ldi",
+    (4, 1): "cpi",
+    (4, 2): "ini",
+    (4, 3): "outi",
+    (5, 0): "ldd",
+    (5, 1): "cpd",
+    (5, 2): "ind",
+    (5, 3): "outd",
+    (6, 0): "ldir",
+    (6, 1): "cpir",
+    (6, 2): "inir",
+    (6, 3): "otir",
+    (7, 0): "lddr",
+    (7, 1): "cpdr",
+    (7, 2): "indr",
+    (7, 3): "otdr",
 }
 
 
@@ -96,7 +108,10 @@ def _main(rd: _Reader, op: int, ix: str | None, disp: int | None) -> str:
             return f"ld {rp(p)},{_hex16(rd.u16())}" if q == 0 else f"add {hl},{rp(p)}"
         if z == 2:
             forms = (
-                "ld (bc),a", "ld a,(bc)", "ld (de),a", "ld a,(de)",
+                "ld (bc),a",
+                "ld a,(bc)",
+                "ld (de),a",
+                "ld a,(de)",
             )
             if p < 2:
                 return forms[p * 2 + q]

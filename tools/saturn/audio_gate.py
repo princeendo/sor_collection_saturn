@@ -63,8 +63,12 @@ MAX_DTAU = 0.25  # output samples
 SILENCE = 0.4  # seconds of zero output before a play
 NEAR = 50  # output samples either side of a seam that the timing fits leave out
 NEAR_FLOOR = 64  # a difference this small always passes near a seam
-EVENT_RMS = 50  # a 100 ms block whose difference from the host decode is louder is an event
-SIDE_RATIO = 10  # an event is on one side when that channel's difference is 10x the other's
+EVENT_RMS = (
+    50  # a 100 ms block whose difference from the host decode is louder is an event
+)
+SIDE_RATIO = (
+    10  # an event is on one side when that channel's difference is 10x the other's
+)
 # A play has stopped once a channel stays within this for SILENCE s. Measured
 # (M2.1b review, S2_13 and S2_18 captures): after a stop, at most 3; the
 # quietest 0.4 s of playing music in either channel, peaks of 3,529 and more.
@@ -88,10 +92,12 @@ def model(ch: Sequence[int], n: float, tau: float) -> float:
     return ch[k] + (ch[k + 1] - ch[k]) * (p - k)
 
 
-def fit(ref: Sequence[int], cap: Sequence[int], tau: float, n0: int, n: int) -> tuple[float, float]:
+def fit(
+    ref: Sequence[int], cap: Sequence[int], tau: float, n0: int, n: int
+) -> tuple[float, float]:
     """Gain and residual / signal energy over cap[n0:n0+n]."""
     ms = [model(ref, i, tau) for i in range(n0, n0 + n)]
-    ys = cap[n0:n0 + n]
+    ys = cap[n0 : n0 + n]
     den = sum(m * m for m in ms)
     g = sum(m * y for m, y in zip(ms, ys)) / den if den else 0.0
     sig = sum(y * y for y in ys)
@@ -99,8 +105,15 @@ def fit(ref: Sequence[int], cap: Sequence[int], tau: float, n0: int, n: int) -> 
     return g, (err / sig if sig else 1.0)
 
 
-def best_tau(ref: Sequence[int], cap: Sequence[int], tau0: float, n0: int, n: int,
-             span: float, res: float) -> tuple[float, float, float]:
+def best_tau(
+    ref: Sequence[int],
+    cap: Sequence[int],
+    tau0: float,
+    n0: int,
+    n: int,
+    span: float,
+    res: float,
+) -> tuple[float, float, float]:
     best = None
     k = int(span / res)
     for i in range(-k, k + 1):
@@ -132,7 +145,9 @@ def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
     return int(onset - ref_first / SLOT_STEP)
 
 
-def locate_play(cap: Sequence[int], ref: Sequence[int], near: int, span: float = 5.0) -> int:
+def locate_play(
+    cap: Sequence[int], ref: Sequence[int], near: int, span: float = 5.0
+) -> int:
     """Where a play starts when no silence precedes it (mid-game, effects
     playing): the start within +-span s of `near`, in steps of 40 output
     samples, whose model best fits the capture 3 s into the play (best_tau
@@ -166,7 +181,9 @@ def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
     return min(ends, default=n)
 
 
-def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int) -> dict:
+def check_play(
+    cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
+) -> dict:
     hdr, _, _ = adp.parse(blob)
     # One wrap more than is checked: the scan reaches the play's end, which
     # may lie past the last checked seam.
@@ -199,19 +216,35 @@ def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
                 continue
             tb, gb, rb = best_tau(ref, cap, tau, c - WIN, WIN - NEAR, 0.6, 0.02)
             ta, ga, ra = best_tau(ref, cap, tau, c + NEAR, WIN - NEAR, 0.6, 0.02)
-            errs = {i: abs(cap[i] - (gb if i < c else ga) * model(ref, i, tb if i < c else ta))
-                    for i in range(c - WIN, c + WIN)}
+            errs = {
+                i: abs(
+                    cap[i] - (gb if i < c else ga) * model(ref, i, tb if i < c else ta)
+                )
+                for i in range(c - WIN, c + WIN)
+            }
             near_err = max(errs[i] for i in range(c - NEAR, c + NEAR + 1))
             err_around = max(e for i, e in errs.items() if abs(i - c) > NEAR)
-            near = [abs(cap[i] - cap[i - 1]) for i in range(c - SEAM_GUARD, c + SEAM_GUARD + 1)]
-            around = [abs(cap[i] - cap[i - 1]) for i in range(c - WIN, c - SEAM_GUARD)] + \
-                     [abs(cap[i] - cap[i - 1]) for i in range(c + SEAM_GUARD + 1, c + WIN)]
-            r = {"tau_before": round(tb - tau, 3), "tau_after": round(ta - tau, 3),
-                 "resid_db_before": round(10 * math.log10(rb), 1) if rb > 0 else -999,
-                 "resid_db_after": round(10 * math.log10(ra), 1) if ra > 0 else -999,
-                 "step_at_seam": max(near), "max_step_around": max(around),
-                 "near_err": round(near_err, 1), "max_err_around": round(err_around, 1)}
-            r["no_drop_or_repeat"] = abs(ta - tb) < MAX_DTAU and r["resid_db_after"] <= r["resid_db_before"] + 6
+            near = [
+                abs(cap[i] - cap[i - 1])
+                for i in range(c - SEAM_GUARD, c + SEAM_GUARD + 1)
+            ]
+            around = [
+                abs(cap[i] - cap[i - 1]) for i in range(c - WIN, c - SEAM_GUARD)
+            ] + [abs(cap[i] - cap[i - 1]) for i in range(c + SEAM_GUARD + 1, c + WIN)]
+            r = {
+                "tau_before": round(tb - tau, 3),
+                "tau_after": round(ta - tau, 3),
+                "resid_db_before": round(10 * math.log10(rb), 1) if rb > 0 else -999,
+                "resid_db_after": round(10 * math.log10(ra), 1) if ra > 0 else -999,
+                "step_at_seam": max(near),
+                "max_step_around": max(around),
+                "near_err": round(near_err, 1),
+                "max_err_around": round(err_around, 1),
+            }
+            r["no_drop_or_repeat"] = (
+                abs(ta - tb) < MAX_DTAU
+                and r["resid_db_after"] <= r["resid_db_before"] + 6
+            )
             r["no_step"] = r["step_at_seam"] <= r["max_step_around"]
             r["matches_near_seam"] = near_err <= max(2 * err_around, NEAR_FLOOR)
             ok &= r["no_drop_or_repeat"] and r["no_step"] and r["matches_near_seam"]
@@ -219,7 +252,10 @@ def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
         row["seamless"] = ok
         out["seams"].append(row)
     # A fit that never locked (wrong start, wrong stream) must not pass on its seams (M2.3-audio step 8).
-    out["locked"] = all(0.5 <= out[f"{c}_gain"] <= 1.2 and out[f"{c}_resid_db"] <= -20 for c in ("left", "right"))
+    out["locked"] = all(
+        0.5 <= out[f"{c}_gain"] <= 1.2 and out[f"{c}_resid_db"] <= -20
+        for c in ("left", "right")
+    )
     out["seamless"] = out["locked"] and all(r["seamless"] for r in out["seams"])
     # The SFX scan covers the whole play: from its start to where it stops.
     last = seams[-1][2] if seams else hdr.loop_end
@@ -232,18 +268,31 @@ def check_play(cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
     return out
 
 
-def block_rms(ref: Sequence[int], cap: Sequence[int], tau: float, g: float, n0: int) -> float:
+def block_rms(
+    ref: Sequence[int], cap: Sequence[int], tau: float, g: float, n0: int
+) -> float:
     e = 0.0
     for i in range(n0, n0 + WIN):
         p = (i - tau) * SLOT_STEP
         k = math.floor(p)
-        m = ref[k] + (ref[k + 1] - ref[k]) * (p - k) if 0 <= k and k + 1 < len(ref) else 0.0
+        m = (
+            ref[k] + (ref[k + 1] - ref[k]) * (p - k)
+            if 0 <= k and k + 1 < len(ref)
+            else 0.0
+        )
         e += (cap[i] - g * m) ** 2
     return math.sqrt(e / WIN)
 
 
-def scan_events(cl: Sequence[int], cr: Sequence[int], left: Sequence[int], right: Sequence[int],
-                taus: dict[str, tuple[float, float]], n0: int, n1: int) -> dict:
+def scan_events(
+    cl: Sequence[int],
+    cr: Sequence[int],
+    left: Sequence[int],
+    right: Sequence[int],
+    taus: dict[str, tuple[float, float]],
+    n0: int,
+    n1: int,
+) -> dict:
     """Every 100 ms block in [n0, n1) whose difference from the host decode
     is louder than EVENT_RMS, grouped into events, each with the side it is
     heard on; and the loudest block that is not an event."""
@@ -264,26 +313,44 @@ def scan_events(cl: Sequence[int], cr: Sequence[int], left: Sequence[int], right
             events.append({"start": b, "end": b + WIN, "left_rms": lr, "right_rms": rr})
     for ev in events:
         lr, rr = ev["left_rms"], ev["right_rms"]
-        ev["side"] = ("left" if lr >= SIDE_RATIO * max(rr, 1.0) else
-                      "right" if rr >= SIDE_RATIO * max(lr, 1.0) else "both")
+        ev["side"] = (
+            "left"
+            if lr >= SIDE_RATIO * max(rr, 1.0)
+            else "right"
+            if rr >= SIDE_RATIO * max(lr, 1.0)
+            else "both"
+        )
         ev["left_rms"], ev["right_rms"] = round(lr, 1), round(rr, 1)
     return {"scan": [n0, n1], "events": events, "quiet_max_rms": round(quiet_max, 1)}
 
 
-def check(capture: Path, stream: Path, wraps: Sequence[int], search_from: float = 5.0,
-          near: float | None = None) -> dict:
+def check(
+    capture: Path,
+    stream: Path,
+    wraps: Sequence[int],
+    search_from: float = 5.0,
+    near: float | None = None,
+) -> dict:
     cl, cr = read_wav(capture)
     blob = stream.read_bytes()
     plays = []
     at = int(search_from * RATE)  # past the BIOS start-up sound
     ref_l, _ = adp.playback(blob, 0)
     for w in wraps:
-        start = locate_play(cl, ref_l, int(near * RATE)) if near is not None and not plays else find_play(cl, ref_l, at)
+        start = (
+            locate_play(cl, ref_l, int(near * RATE))
+            if near is not None and not plays
+            else find_play(cl, ref_l, at)
+        )
         res = check_play(cl, cr, blob, start, w)
         plays.append(res)
         at = res["play_end"]  # the next play starts after this one's silence
-    return {"capture": str(capture), "stream": str(stream), "plays": plays,
-            "seamless": all(p["seamless"] for p in plays)}
+    return {
+        "capture": str(capture),
+        "stream": str(stream),
+        "plays": plays,
+        "seamless": all(p["seamless"] for p in plays),
+    }
 
 
 SOAK_BLOCK = 5.0  # seconds
@@ -293,22 +360,46 @@ FRAME_HZ = 59.94
 
 def soak(state: Path, capture: Path, seconds: float) -> dict:
     from tools.saturn.sor2_slice_probe import find_probe, read_state
+
     f = find_probe(read_state(state)).fields
     cl, cr = read_wav(capture)
     with wave.open(str(capture)) as w:
         rate = w.getframerate()
     n = int(SOAK_BLOCK * rate)
-    level = [math.sqrt(sum(cl[i] * cl[i] + cr[i] * cr[i] for i in range(b, b + n, 8)) / (2 * len(range(b, b + n, 8))))
-             for b in range(0, len(cl) - n, n)]
+    level = [
+        math.sqrt(
+            sum(cl[i] * cl[i] + cr[i] * cr[i] for i in range(b, b + n, 8))
+            / (2 * len(range(b, b + n, 8)))
+        )
+        for b in range(0, len(cl) - n, n)
+    ]
     # The game's first sound: the first loud block after the BIOS start-up sound and the quiet that follows it.
     boot_quiet = next((i for i, v in enumerate(level) if v <= SOAK_LEVEL), len(level))
-    first = next((i for i in range(boot_quiet, len(level)) if level[i] > SOAK_LEVEL), len(level))
-    quiet = [round(i * SOAK_BLOCK, 1) for i in range(first, len(level)) if level[i] <= SOAK_LEVEL]
-    res = {"frames": f["frames"], "seconds": round(f["frames"] / FRAME_HZ, 1),
-           "queue_drops": f["audio_starves"], "queue_waits": f["audio_late"], "stream_sectors": f["audio_sectors"],
-           "sound_from": round(first * SOAK_BLOCK, 1), "quiet_blocks": quiet}
-    res["pass"] = (res["seconds"] >= seconds and res["queue_drops"] == 0 and res["queue_waits"] == 0
-                   and res["stream_sectors"] == 0 and first < len(level) and not quiet)
+    first = next(
+        (i for i in range(boot_quiet, len(level)) if level[i] > SOAK_LEVEL), len(level)
+    )
+    quiet = [
+        round(i * SOAK_BLOCK, 1)
+        for i in range(first, len(level))
+        if level[i] <= SOAK_LEVEL
+    ]
+    res = {
+        "frames": f["frames"],
+        "seconds": round(f["frames"] / FRAME_HZ, 1),
+        "queue_drops": f["audio_starves"],
+        "queue_waits": f["audio_late"],
+        "stream_sectors": f["audio_sectors"],
+        "sound_from": round(first * SOAK_BLOCK, 1),
+        "quiet_blocks": quiet,
+    }
+    res["pass"] = (
+        res["seconds"] >= seconds
+        and res["queue_drops"] == 0
+        and res["queue_waits"] == 0
+        and res["stream_sectors"] == 0
+        and first < len(level)
+        and not quiet
+    )
     return res
 
 
@@ -327,13 +418,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("capture", type=Path)
     ap.add_argument("stream", type=Path)
-    ap.add_argument("--wraps", type=int, nargs="+", required=True,
-                    help="wraps to check in each play, in order")
+    ap.add_argument(
+        "--wraps",
+        type=int,
+        nargs="+",
+        required=True,
+        help="wraps to check in each play, in order",
+    )
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--search-from", type=float, default=5.0, help="seconds into the capture")
-    ap.add_argument("--near", type=float, help="the first play starts near this many seconds in, "
-                    "with no silence before it (found by a coarse fit within 5 s)")
-    ap.add_argument("--effects", action="store_true", help="each play must also show an event")
+    ap.add_argument(
+        "--search-from", type=float, default=5.0, help="seconds into the capture"
+    )
+    ap.add_argument(
+        "--near",
+        type=float,
+        help="the first play starts near this many seconds in, "
+        "with no silence before it (found by a coarse fit within 5 s)",
+    )
+    ap.add_argument(
+        "--effects", action="store_true", help="each play must also show an event"
+    )
     args = ap.parse_args(argv)
     res = check(args.capture, args.stream, args.wraps, args.search_from, args.near)
     if args.effects:
@@ -343,15 +447,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.out:
         args.out.write_text(text + "\n")
     for i, p in enumerate(res["plays"]):
-        print(f"play {i + 1}: start {p['start']}, left resid {p['left_resid_db']:.1f} dB "
-              f"gain {p['left_gain']:.4f}, right resid {p['right_resid_db']:.1f} dB")
+        print(
+            f"play {i + 1}: start {p['start']}, left resid {p['left_resid_db']:.1f} dB "
+            f"gain {p['left_gain']:.4f}, right resid {p['right_resid_db']:.1f} dB"
+        )
         for s in p["seams"]:
-            print(f"  {s['kind']:6} {s['index']}: {'SEAMLESS' if s['seamless'] else 'FAIL'}  "
-                  f"L {s['left'] if isinstance(s['left'], str) else (s['left']['tau_before'], s['left']['tau_after'], s['left']['step_at_seam'], s['left']['max_step_around'])}  "
-                  f"R {s['right'] if isinstance(s['right'], str) else (s['right']['tau_before'], s['right']['tau_after'], s['right']['step_at_seam'], s['right']['max_step_around'])}")
+            print(
+                f"  {s['kind']:6} {s['index']}: {'SEAMLESS' if s['seamless'] else 'FAIL'}  "
+                f"L {s['left'] if isinstance(s['left'], str) else (s['left']['tau_before'], s['left']['tau_after'], s['left']['step_at_seam'], s['left']['max_step_around'])}  "
+                f"R {s['right'] if isinstance(s['right'], str) else (s['right']['tau_before'], s['right']['tau_after'], s['right']['step_at_seam'], s['right']['max_step_around'])}"
+            )
         for e in p["events"]:
-            print(f"  event {e['start'] / RATE:7.2f}-{e['end'] / RATE:7.2f} s: {e['side']:5} "
-                  f"(L {e['left_rms']}, R {e['right_rms']} RMS)")
+            print(
+                f"  event {e['start'] / RATE:7.2f}-{e['end'] / RATE:7.2f} s: {e['side']:5} "
+                f"(L {e['left_rms']}, R {e['right_rms']} RMS)"
+            )
         print(f"  loudest other 100 ms block: {p['quiet_max_rms']} RMS")
     print("AUDIO " + ("PASS" if res["seamless"] else "FAIL"))
     return 0 if res["seamless"] else 1

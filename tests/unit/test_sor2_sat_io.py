@@ -27,7 +27,13 @@ SOURCES = (
     "tools/host_ref/mdrt/md_vdp.c",
     "tools/host_ref/mdrt/md_dac.c",
 )
-INCLUDES = ("src/common", "src/sor2/game", "src/sor2/render", "src/sor2/saturn", "tools/host_ref/mdrt")
+INCLUDES = (
+    "src/common",
+    "src/sor2/game",
+    "src/sor2/render",
+    "src/sor2/saturn",
+    "tools/host_ref/mdrt",
+)
 
 
 @pytest.mark.parametrize("sanitize", [False, True])
@@ -36,9 +42,21 @@ def test_sor2_sat_io(tmp_path: Path, sanitize: bool) -> None:
     if compiler is None:
         pytest.skip("C compiler not available")
     exe = tmp_path / "test_sor2_sat_io"
-    cmd = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DSAT_PAD_HOST",
-           "-DSOR2_SAT_IO_NO_BOUNDARY", "-DSOR2_CHECK_ALIGN",
-           *(f"-I{REPO_ROOT / d}" for d in INCLUDES), *(str(REPO_ROOT / s) for s in SOURCES), "-o", str(exe)]
+    cmd = [
+        compiler,
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O2",
+        "-DSAT_PAD_HOST",
+        "-DSOR2_SAT_IO_NO_BOUNDARY",
+        "-DSOR2_CHECK_ALIGN",
+        *(f"-I{REPO_ROOT / d}" for d in INCLUDES),
+        *(str(REPO_ROOT / s) for s in SOURCES),
+        "-o",
+        str(exe),
+    ]
     if sanitize:
         cmd[1:1] = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
     res = subprocess.run(cmd, capture_output=True, text=True, check=False)

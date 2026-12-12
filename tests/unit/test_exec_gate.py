@@ -25,16 +25,23 @@ def test_manifest_round_trip_and_layout() -> None:
     assert manifest.parse_extension(blob) == {"editions": [], "files": [], "tracks": []}
     entries = manifest.parse(blob)
     assert [e["name"] for e in entries] == ["LAUNCHER.BIN", "SOR2.BIN"]  # by target
-    assert entries[1] == {"name": "SOR2.BIN", "target": 2, "size": 100,
-                          "crc32": zlib.crc32(b"\x01" * 100)}
+    assert entries[1] == {
+        "name": "SOR2.BIN",
+        "target": 2,
+        "size": 100,
+        "crc32": zlib.crc32(b"\x01" * 100),
+    }
 
 
-@pytest.mark.parametrize("files", [
-    [("SOR1.BIN", b"x")],                              # no launcher
-    [("LAUNCHER.BIN", b"")],                           # empty
-    [("LAUNCHER.BIN", b"x" * (400 * 1024 + 1))],       # over the 400 KiB cap
-    [("LAUNCHER.BIN", b"x"), ("LAUNCHER.BIN", b"y")],  # duplicate
-])
+@pytest.mark.parametrize(
+    "files",
+    [
+        [("SOR1.BIN", b"x")],  # no launcher
+        [("LAUNCHER.BIN", b"")],  # empty
+        [("LAUNCHER.BIN", b"x" * (400 * 1024 + 1))],  # over the 400 KiB cap
+        [("LAUNCHER.BIN", b"x"), ("LAUNCHER.BIN", b"y")],  # duplicate
+    ],
+)
 def test_manifest_rejects(files: list[tuple[str, bytes]]) -> None:
     with pytest.raises(ValueError):
         manifest.build(files)
@@ -49,19 +56,43 @@ def test_manifest_crc_is_checked() -> None:
 
 def test_manifest_extension_lists_packs_tracks_and_editions() -> None:
     from tools.pack import adp
+
     pcm = [int(1000 * (i % 50)) for i in range(40_000)]
     hb = adp.loop_head_bytes(500)
-    stream, hdr = adp.build(pcm[:36_000], pcm[:36_000], adp.RATE, (500, 36_000),
-                            (pcm[:hb], pcm[:hb]))
+    stream, hdr = adp.build(
+        pcm[:36_000], pcm[:36_000], adp.RATE, (500, 36_000), (pcm[:hb], pcm[:hb])
+    )
     packs = [("SOR2/SFX.PAK", b"\x05" * 300), ("AUDIO/S2_13.ADP", stream)]
-    blob = manifest.build([("LAUNCHER.BIN", b"x")], packs, [(2, 2, True, 0x4A314EDB), (3, 2, False, 1)])
+    blob = manifest.build(
+        [("LAUNCHER.BIN", b"x")], packs, [(2, 2, True, 0x4A314EDB), (3, 2, False, 1)]
+    )
     ext = manifest.parse_extension(blob)
     assert [f["path"] for f in ext["files"]] == ["AUDIO/S2_13.ADP", "SOR2/SFX.PAK"]
-    assert ext["files"][1] == {"path": "SOR2/SFX.PAK", "size": 300, "crc32": zlib.crc32(b"\x05" * 300)}
-    assert ext["tracks"] == [{"game": 2, "number": 0x13, "file": 0, "loop_start": 500,
-                              "loop_end": 36_000, "total": 36_000, "loop": True}]
-    assert ext["editions"][0] == {"id": 2, "game": 2, "present": True, "sha256_4": 0x4A314EDB}
-    assert manifest.parse(blob)[0]["name"] == "LAUNCHER.BIN"  # the launcher's view is unchanged
+    assert ext["files"][1] == {
+        "path": "SOR2/SFX.PAK",
+        "size": 300,
+        "crc32": zlib.crc32(b"\x05" * 300),
+    }
+    assert ext["tracks"] == [
+        {
+            "game": 2,
+            "number": 0x13,
+            "file": 0,
+            "loop_start": 500,
+            "loop_end": 36_000,
+            "total": 36_000,
+            "loop": True,
+        }
+    ]
+    assert ext["editions"][0] == {
+        "id": 2,
+        "game": 2,
+        "present": True,
+        "sha256_4": 0x4A314EDB,
+    }
+    assert (
+        manifest.parse(blob)[0]["name"] == "LAUNCHER.BIN"
+    )  # the launcher's view is unchanged
     bad = bytearray(blob)
     bad[-10] ^= 1
     with pytest.raises(ValueError):
@@ -106,8 +137,12 @@ def _bup_image(files: list[tuple[str, str, bytes]]) -> bytes:
     image[0:16] = b"BackUpRam Format"
     nxt = 2
     for name, comment, data in files:
-        header = (name.encode().ljust(11, b"\0") + b"\x01" + comment.encode().ljust(10, b"\0")
-                  + struct.pack(">II", 0, len(data)))
+        header = (
+            name.encode().ljust(11, b"\0")
+            + b"\x01"
+            + comment.encode().ljust(10, b"\0")
+            + struct.pack(">II", 0, len(data))
+        )
         # find how many extra blocks: stream = header + list + 0 + data over 60-byte payloads
         extra = 0
         while True:
@@ -117,19 +152,28 @@ def _bup_image(files: list[tuple[str, str, bytes]]) -> bytes:
             extra += 1
         blocks = list(range(nxt, nxt + 1 + extra))
         nxt += 1 + extra
-        stream = header + b"".join(struct.pack(">H", b) for b in blocks[1:]) + b"\0\0" + data
+        stream = (
+            header + b"".join(struct.pack(">H", b) for b in blocks[1:]) + b"\0\0" + data
+        )
         for i, b in enumerate(blocks):
             tag = b"\x80\0\0\0" if i == 0 else b"\0\0\0\0"
-            chunk = stream[i * (blk - 4):(i + 1) * (blk - 4)]
-            image[b * blk:b * blk + 4 + len(chunk)] = tag + chunk
+            chunk = stream[i * (blk - 4) : (i + 1) * (blk - 4)]
+            image[b * blk : b * blk + 4 + len(chunk)] = tag + chunk
     return bytes(image)
 
 
 def test_bup_parser_reads_block_lists_across_blocks() -> None:
-    big = bytes(range(256)) * 8  # 2,048 bytes: the block list spills past the head block
-    image = _bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300), ("SOR_COLL_01", "SOR JAM", big)])
+    big = (
+        bytes(range(256)) * 8
+    )  # 2,048 bytes: the block list spills past the head block
+    image = _bup_image(
+        [("FOREIGN_SAV", "OTHER GAME", b"x" * 300), ("SOR_COLL_01", "SOR JAM", big)]
+    )
     files = {f.name: f for f in exec_gate.bup_files(image)}
-    assert files["FOREIGN_SAV"].comment == "OTHER GAME" and files["FOREIGN_SAV"].size == 300
+    assert (
+        files["FOREIGN_SAV"].comment == "OTHER GAME"
+        and files["FOREIGN_SAV"].size == 300
+    )
     assert len(files["FOREIGN_SAV"].blocks) == 6  # as the BIOS counted it in M0.2
     assert len(files["SOR_COLL_01"].blocks) > 13
     assert files["SOR_COLL_01"].blocks[0] == 8
@@ -137,8 +181,11 @@ def test_bup_parser_reads_block_lists_across_blocks() -> None:
 
 def test_bup_file_data_round_trip() -> None:
     big = bytes(range(256)) * 5  # 1,280 bytes, a v2 record's size
-    image = bytearray(_bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300),
-                                  ("SOR_COLL_01", "SOR JAM", big)]))
+    image = bytearray(
+        _bup_image(
+            [("FOREIGN_SAV", "OTHER GAME", b"x" * 300), ("SOR_COLL_01", "SOR JAM", big)]
+        )
+    )
     files = {f.name: f for f in exec_gate.bup_files(bytes(image))}
     assert exec_gate.file_data(bytes(image), files["SOR_COLL_01"]) == big
     new = bytes(reversed(big))
@@ -151,11 +198,23 @@ def test_bup_check_flags_a_changed_foreign_save() -> None:
     before = _bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300)])
     after = bytearray(before)
     after[2 * exec_gate.BLOCK + 40] ^= 1
-    d = {"magic": exec_gate.DIAG_MAGIC, "verdict": exec_gate.PASS, "script_tick": 1,
-         "bup_block_size": 64, "bup_warned": 1, "bup_fit_count": 0, "boots_launcher": 2}
-    checks = {name: ok for name, ok, _ in exec_gate.check_bup(d, before, bytes(after), full=True)}
+    d = {
+        "magic": exec_gate.DIAG_MAGIC,
+        "verdict": exec_gate.PASS,
+        "script_tick": 1,
+        "bup_block_size": 64,
+        "bup_warned": 1,
+        "bup_fit_count": 0,
+        "boots_launcher": 2,
+    }
+    checks = {
+        name: ok
+        for name, ok, _ in exec_gate.check_bup(d, before, bytes(after), full=True)
+    }
     assert checks["foreign save FOREIGN_SAV unchanged"] is False
-    same = {name: ok for name, ok, _ in exec_gate.check_bup(d, before, before, full=True)}
+    same = {
+        name: ok for name, ok, _ in exec_gate.check_bup(d, before, before, full=True)
+    }
     assert all(same.values())
 
 
@@ -164,14 +223,22 @@ RECORD = REPO_ROOT / "research" / "m0.2-libsor-saturn.json"
 
 def _recorded_diag(run: str) -> dict[str, int]:
     import json
+
     return json.loads(RECORD.read_text(encoding="utf-8"))["runs"][run]["diag"]
 
 
-@pytest.mark.parametrize("run,flow,cart", [
-    ("switch-none", "switch", "none"), ("switch-extram4", "switch", "extram4"),
-    ("fault-none", "fault", "none"), ("fault-extram4", "fault", "extram4"),
-])
-def test_recorded_runs_pass_the_tightened_checks(run: str, flow: str, cart: str) -> None:
+@pytest.mark.parametrize(
+    "run,flow,cart",
+    [
+        ("switch-none", "switch", "none"),
+        ("switch-extram4", "switch", "extram4"),
+        ("fault-none", "fault", "none"),
+        ("fault-extram4", "fault", "extram4"),
+    ],
+)
+def test_recorded_runs_pass_the_tightened_checks(
+    run: str, flow: str, cart: str
+) -> None:
     checks = exec_gate.FLOWS[flow](_recorded_diag(run), cart)
     assert [name for name, ok, _ in checks if not ok] == []
 
@@ -179,22 +246,36 @@ def test_recorded_runs_pass_the_tightened_checks(run: str, flow: str, cart: str)
 def test_checks_fail_on_missing_evidence() -> None:
     d = dict(_recorded_diag("switch-none"))
     d["game_frame_at_stage"] = d["game_frame_at_jump"] = 0  # no frame counted at all
-    d["crc_checks"] = 0                                      # switches never CRC-checked
+    d["crc_checks"] = 0  # switches never CRC-checked
     failed = {name for name, ok, _ in exec_gate.check_switch(d, "none") if not ok}
-    assert failed == {"game frame did not advance after staging began",
-                      "every switch CRC-checked, no failure or retry"}
+    assert failed == {
+        "game frame did not advance after staging began",
+        "every switch CRC-checked, no failure or retry",
+    }
 
 
 def test_bup_check_needs_a_foreign_save_and_an_unchanged_full_image() -> None:
-    d = {"magic": exec_gate.DIAG_MAGIC, "verdict": exec_gate.PASS, "script_tick": 1,
-         "bup_block_size": 64, "bup_warned": 1, "bup_fit_count": 0, "boots_launcher": 2}
+    d = {
+        "magic": exec_gate.DIAG_MAGIC,
+        "verdict": exec_gate.PASS,
+        "script_tick": 1,
+        "bup_block_size": 64,
+        "bup_warned": 1,
+        "bup_fit_count": 0,
+        "boots_launcher": 2,
+    }
     empty = _bup_image([])
-    checks = {name: ok for name, ok, _ in exec_gate.check_bup(d, empty, empty, full=True)}
+    checks = {
+        name: ok for name, ok, _ in exec_gate.check_bup(d, empty, empty, full=True)
+    }
     assert checks["seed image holds a foreign save"] is False
     before = _bup_image([("FOREIGN_SAV", "OTHER GAME", b"x" * 300)])
     after = bytearray(before)
     after[40 * exec_gate.BLOCK] ^= 1  # a free block changes; no file's bytes do
-    checks = {name: ok for name, ok, _ in exec_gate.check_bup(d, before, bytes(after), full=True)}
+    checks = {
+        name: ok
+        for name, ok, _ in exec_gate.check_bup(d, before, bytes(after), full=True)
+    }
     assert checks["foreign save FOREIGN_SAV unchanged"] is True
     assert checks["full image: byte-identical after the run"] is False
 
@@ -203,5 +284,14 @@ def test_run_refuses_frame_times_without_the_capture(tmp_path: Path) -> None:
     (tmp_path / "satiator").mkdir()
     (tmp_path / "satiator" / "x.cue").write_text("", encoding="utf-8")
     with pytest.raises(ValueError):
-        exec_gate.run(tmp_path, tmp_path / "raw", "t", 1, "none", None, None,
-                      frame_times=(1.0,), record=False)
+        exec_gate.run(
+            tmp_path,
+            tmp_path / "raw",
+            "t",
+            1,
+            "none",
+            None,
+            None,
+            frame_times=(1.0,),
+            record=False,
+        )

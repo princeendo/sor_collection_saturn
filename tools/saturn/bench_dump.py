@@ -212,8 +212,7 @@ def cmd_summary(dump: Dump, budget: int) -> None:
     total = dump.column("total")
     print(totals_line(dump))
     print(
-        "window  frames  field      mean    p50    p75    p90    p99    max  "
-        f">{budget}"
+        f"window  frames  field      mean    p50    p75    p90    p99    max  >{budget}"
     )
     for name, first, last in WINDOWS:
         frames = window_frames(first, last, len(dump.frames))

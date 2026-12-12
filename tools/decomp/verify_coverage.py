@@ -450,7 +450,9 @@ def classify(
         if e in out:
             continue
         if sound_base is not None and e >= sound_base and e not in triage:
-            out[e] = "sound"  # after the inner rule: a lifted driver routine credits its inner entries
+            out[e] = (
+                "sound"  # after the inner rule: a lifted driver routine credits its inner entries
+            )
         else:
             out[e] = RECORDED.get(triage.get(e, ""), "open")
     return out
@@ -630,7 +632,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "static":
         game = load(args.manifest)["game"]
         if args.src is None:
-            args.src = [d for d in (REPO / "src" / game / "game", REPO / "src" / game / "sound") if d.is_dir()]
+            args.src = [
+                d
+                for d in (REPO / "src" / game / "game", REPO / "src" / game / "sound")
+                if d.is_dir()
+            ]
         if args.targets is None:
             args.targets = sorted(args.manifest.parent.glob("*.targets"))
         if args.triage is None and game in TRIAGES and TRIAGES[game].is_file():

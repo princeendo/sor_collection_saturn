@@ -15,7 +15,14 @@ from tools.saturn import pad_script
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMON = REPO_ROOT / "src" / "common"
-SOURCES = ("sat_crc32.c", "sat_pad.c", "sat_pak_table.c", "sat_save.c", "sor_fiber.c", "sor_fiber_host.c")
+SOURCES = (
+    "sat_crc32.c",
+    "sat_pad.c",
+    "sat_pak_table.c",
+    "sat_save.c",
+    "sor_fiber.c",
+    "sor_fiber_host.c",
+)
 
 
 def _compile_and_run(tmp_path: Path, arch: str | None, sanitize: bool) -> None:
@@ -23,9 +30,20 @@ def _compile_and_run(tmp_path: Path, arch: str | None, sanitize: bool) -> None:
     if compiler is None:
         pytest.skip("clang not available")
     exe = tmp_path / f"test_sat_common_{arch or 'native'}"
-    cmd = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DSAT_PAD_HOST",
-           f"-I{COMMON}", str(REPO_ROOT / "tests" / "c" / "test_sat_common.c"),
-           *(str(COMMON / s) for s in SOURCES), "-o", str(exe)]
+    cmd = [
+        compiler,
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O2",
+        "-DSAT_PAD_HOST",
+        f"-I{COMMON}",
+        str(REPO_ROOT / "tests" / "c" / "test_sat_common.c"),
+        *(str(COMMON / s) for s in SOURCES),
+        "-o",
+        str(exe),
+    ]
     if arch:
         cmd[1:1] = ["-arch", arch]
     if sanitize:
@@ -64,7 +82,9 @@ def test_crc32_matches_zlib_reference() -> None:
 
 
 def test_pad_script_parses_two_ports_and_comments() -> None:
-    lines = pad_script.parse("# boot\n60:-\n2:A\n30:SM/S  # soft return, P2 start\n5:UL/BC\n")
+    lines = pad_script.parse(
+        "# boot\n60:-\n2:A\n30:SM/S  # soft return, P2 start\n5:UL/BC\n"
+    )
     assert lines == [
         pad_script.Line(60, "", ""),
         pad_script.Line(2, "A", ""),
@@ -115,11 +135,19 @@ def high_wram_offenders(line: str) -> list[str]:
     return found
 
 
-@pytest.mark.parametrize("line,bad", [
-    ("#define G (0x060E0000u)", True), ("x = 0x60E0000;", True), ("p = 0x260905C0UL;", True),
-    ("p = (void *)(0x06000000 + off);", True), ("v = 0x06000358;", False),
-    ("load = 0x06004000;", False), ("crc = 0xEDB88320u;", False), ("a = 0x002FEF00;", False),
-])
+@pytest.mark.parametrize(
+    "line,bad",
+    [
+        ("#define G (0x060E0000u)", True),
+        ("x = 0x60E0000;", True),
+        ("p = 0x260905C0UL;", True),
+        ("p = (void *)(0x06000000 + off);", True),
+        ("v = 0x06000358;", False),
+        ("load = 0x06004000;", False),
+        ("crc = 0xEDB88320u;", False),
+        ("a = 0x002FEF00;", False),
+    ],
+)
 def test_high_wram_scan_catches_every_spelling(line: str, bad: bool) -> None:
     assert bool(high_wram_offenders(line)) is bad
 
@@ -141,11 +169,20 @@ def test_pad_script_compact_route_decodes_to_the_same_ticks() -> None:
     lines = pad_script.parse("600:-\n3:A/B\n2:-\n300:-/S\n1:A/B\n")
     text = pad_script.emit_compact(lines, "t.pad", "k_r")
     pads_body = text.split("k_r_pads[][2] = {", 1)[1].split("};", 1)[0]
-    pads = [(int(a, 16), int(b, 16)) for a, b in re.findall(r"0x([0-9A-F]{4})u, 0x([0-9A-F]{4})u", pads_body)]
+    pads = [
+        (int(a, 16), int(b, 16))
+        for a, b in re.findall(r"0x([0-9A-F]{4})u, 0x([0-9A-F]{4})u", pads_body)
+    ]
     spans_body = text.split("k_r[][2] = {", 1)[1].split("};", 1)[0]
-    spans = [(int(t), int(k)) for t, k in re.findall(r"\{ (\d+)u, (\d+)u \}", spans_body)]
+    spans = [
+        (int(t), int(k)) for t, k in re.findall(r"\{ (\d+)u, (\d+)u \}", spans_body)
+    ]
     assert len(pads) == 3  # idle, A/B, -/S once each
     assert all(1 <= t <= 255 for t, _ in spans)
     got = [pads[k] for t, k in spans for _ in range(t)]
-    want = [(pad_script.saturn_mask(l.p1), pad_script.saturn_mask(l.p2)) for l in lines for _ in range(l.ticks)]
+    want = [
+        (pad_script.saturn_mask(l.p1), pad_script.saturn_mask(l.p2))
+        for l in lines
+        for _ in range(l.ticks)
+    ]
     assert got == want
