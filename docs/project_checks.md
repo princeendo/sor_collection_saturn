@@ -22,29 +22,9 @@ Optional Saturn commands may live in a
 separate build environment. Run the full README checks on a clean runner.
 Keep synthetic tests independent of private inputs. Separate mechanical
 formatting from behavioral fixes. Retain the full release gates.
-
-### Temporary diagnostic baseline
-
-```sh
-./invenv.sh python -m tools.check_quality
-```
-
-Run before committing. It requires clean formatting, runs the full Ruff
-and mypy commands, and fails for new findings compared with the
-[Windows baseline](../research/quality-baseline.txt). Each entry records
-the tool, file, rule and a fingerprint of the diagnostic and stripped
-source line. Identical findings on multiple lines count separately.
-A moved line keeps its identity. A changed line can require review even
-if the underlying issue was already present. A different host can also
-report different diagnostics. Review each difference.
-
-After resolving findings, run `./invenv.sh python -m tools.check_quality
---draft build/quality-review.txt` with a fresh output path and compare
-against the tracked file. Retire resolved rows in the same change. Keep
-the baseline shrinking. The temporary check cannot close TOOL-001
-or replace the release checks in README. Remove it when both tools
-are clean. Historical EXP-0001 through EXP-0100 scripts are excluded
-from Ruff under the TOOL-001 contract.
+Repo-wide `ruff check .`, `ruff format --check .`, and `mypy` are clean
+(`TOOL-001` Done); historical `EXP-0001` through `EXP-0100` scripts remain
+excluded from Ruff under the `TOOL-001` contract.
 
 **DOC-001.** TASKS owns status. The board command reads the foundation
 and active tables, prints Ready work, and detects unknown IDs, cycles,
@@ -52,21 +32,32 @@ duplicates, premature readiness or closure, stale blocked roll-ups and
 broken local file links. It does not check anchors or assess evidence quality.
 Keep the existing table structure. Run after editing task rows.
 
+For new or revised hardware sign-off kits, generate the printable HTML
+checklist, plain-text `README.txt` run sheet, and Markdown sign-off tables
+from one validated JSON specification and verify zero drift:
+
+```sh
+./invenv.sh python -m tools.saturn.signoff_forms render SPEC.json \
+  --html OUT/checklist.html --readme OUT/README.txt --markdown OUT/signoff.md
+./invenv.sh python -m tools.saturn.signoff_forms check SPEC.json \
+  --html OUT/checklist.html --readme OUT/README.txt --markdown OUT/signoff.md
+```
+
 ## Resume the process audit work
 
 Start with [TASKS.md](../TASKS.md) and the December 12 entries in
-[research_log.md](../research_log.md). The first implementation series
-runs from ea3d182 through ba9c538. On the Windows checkout, the compiler
-probes passed, 46 compiler-dependent tests passed with two macOS-only
-skips, and 35 process tests passed. The full CLANG64 suite was still
-running when this handoff was prepared. Its local output is
-`build/pytest-clang64.log`. For a fresh run use `./invenv.sh pytest -q -ra`.
+[research_log.md](../research_log.md). `ENV-002` (Windows CLANG64 23.1.5
+probes and full `pytest -q -ra` suite), `TOOL-001` (zero Ruff/mypy findings
+across active `tools/` and `tests/`, temporary baseline retired), and
+`DOC-001` (board graph check and single-source sign-off form generator) are
+Done at the Host tier.
 
 The outstanding evidence is the full archived kit and staged-image
-smoke tests, independently reviewed coverage inputs, and matched
-emulator performance captures. The physical playtest remains with
-Colin. The Windows checkout has the verified base BIN/CUE pair.
-Generated media and local captures stay outside Git.
+smoke tests (`QA-002`), matched emulator performance captures (`QA-003`),
+merged transition/PAL emulator runs (`QA-004`, `QA-005`), and independently
+reviewed full coverage captures (`COV-001`). The physical playtest remains
+with Colin (`M2.3-hardware`). The Windows checkout has the verified base
+BIN/CUE pair. Generated media and local captures stay outside Git.
 
 ## QA-001 and QA-002
 

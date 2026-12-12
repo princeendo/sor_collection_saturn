@@ -3436,3 +3436,37 @@ and 225 mypy errors (140 type-arg). The locked Windows scan with
 and reports zero new findings against this snapshot. The 35 synthetic
 tests in test_check_quality, test_project_check, test_performance_check
 and test_coverage_gate passed. Keep the full release gates.
+
+## 2026-12-12 — ENV-002, TOOL-001, and DOC-001 closed (Windows Host)
+
+Resumed from `abf4426` on Windows AMD64 (CPython 3.12.14, uv 0.12.7,
+Ruff 0.17.6, mypy 2.4.1, pytest 9.2.0, MSYS2 CLANG64 Clang 23.1.5).
+
+- **ENV-002 (Done):** `bash invenv.sh python -m tools.project_check doctor`
+  passed both C11 and ASan+UBSan compile/link/execution probes (optional
+  Saturn tools `sh2eb-elf-gcc`, `xorriso`, `mednafen` absent on this host).
+  Full `bash invenv.sh pytest -q -ra` completed with 579 passed, 2 skipped
+  (`tests/unit/test_sat_common.py:74`: multi-arch builds are checked on macOS),
+  0 failed.
+- **TOOL-001 (Done):** Resolved all remaining 225 mypy strict errors across
+  15 files and all 254 Ruff findings (43 lint + 211 formatting/E501) across
+  active `tools/`, `tests/`, and `research/experiments/m23v-sampler/samp.py`
+  without changing runtime behavior or schemas. Retired the temporary
+  diagnostic baseline (`tools/check_quality.py`,
+  `research/quality-baseline.txt`, `tests/unit/test_check_quality.py`) per
+  `docs/project_checks.md`.
+- **DOC-001 (Done):** Added single-source hardware sign-off form generator
+  `tools/saturn/signoff_forms.py` (renders printable HTML checklist,
+  plain-text `README.txt`, and Markdown sign-off tables from one validated
+  JSON spec, plus `check` drift detection) with 4 synthetic unit tests in
+  `tests/unit/test_signoff_forms.py`. Frozen December 11 M2.3 archive files
+  remain untouched.
+- **Verification after all edits:** `ruff check .` (0 errors),
+  `ruff format --check .` (241 files formatted), `mypy` (0 issues in 148
+  source files), `tools.project_check board` (63 tasks, 0 errors), and
+  `pytest -q -ra` (581 passed, 2 skipped on macOS-only multi-arch, 0 failed).
+- **Remaining process audit items:** `QA-002` (full homelab kit + Mednafen
+  smoke tests), `QA-003` (matched emulator performance captures), `QA-004`
+  and `QA-005` (emulator transition and PAL runs), and `COV-001` (independent
+  private-ROM capture). None can run on this Windows host without the full
+  archived kit, retail ROMs, and Mednafen.
