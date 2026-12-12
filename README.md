@@ -14,6 +14,8 @@ complete architectural blueprint and milestone plan.
 
 ## Development
 
+Start with the [environment, task board and hardware package checks](docs/project_checks.md).
+
 Install [uv](https://docs.astral.sh/uv/) and use Python 3.12 or newer. Run these
 commands from the repository root.
 

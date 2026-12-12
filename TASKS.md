@@ -1,50 +1,22 @@
 # Research and Development Tasks
 
-## Current State — Native Collection Execution Plan (2026-12-07)
+## Current State — Native Collection Execution Plan (2026-12-12)
 
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
 
 **Update 2026-12-11:** `M2.3-verify` is Done at the Host and Emulator tiers.
-- **Build and checks:** the native SoR2 is the default build; coverage
-  is 100%; the host routes match in every edition; the switch and save
+- **Build and checks:** the native SoR2 is the default build; static accounting
+  covers all 2,300 entries; the host routes match in every edition; the switch and save
   gates pass on both carts.
 - **Accepted by Colin:** the remaining VDP1 dropped lists, a
   Saturn-only one-frame sprite hold (D-137).
 - **Next:** `M2.3-hardware` is Ready for sign-off: Colin's console run
-  from `build/hardware-m23-sor2/README.txt`
+  using the archived kit and its `README.txt`
   ([sign-off record](research/m2.3-hardware-signoff.md)).
 
-**Update 2026-12-10 (later):** `M2.3-user` is Done at the Host and Emulator tiers. SoR2 takes the launcher's options:
-- the pad profiles;
-- the audio mode;
-- a start stage, which stages 2–8 match on the host;
-- 50 Hz for Europe.
-
-It saves its own score rows and highest stages in `SOR_COLL_01` v2, and has a pause menu with Resume, a pad toggle and Return. Every return flushes the save with no game frame after staging ([record](research/m2.3-user.md), D-134–D-136). Open: the PAL lost tick, and the console sign-off.
-
-**Update 2026-12-10:** `M2.3-region` is Done at the Host and Emulator tiers: `SOR2_JP` and `SOR2_EU` boot their own `/SOR2J` packs, built from either cartridge; every route matches natively in USA, Japan and Europe; JP/EU pictures match `md_render` on stock and `extram4` ([record](research/m2.3-region.md), D-133). Next for SoR2: `M2.3-user`, then `M2.3-verify`.
-
-**Update 2026-12-09:** `M2.2c` is Done at the Host tier: `M2.2c-host` closed at `0ba772c` (all 12 `M2.2a` routes, join and nohold match the lag-free reference natively; [record](research/m2.2c-campaign-parity.md)). Next: `M2.3`. The snapshot below predates it.
-
-**Current execution snapshot (audited at `1042f08`):** `M0`, `M2.1a/b`, `M2.2a`,
-and the bounded `M2.2b` Stage 1 gate are complete at their recorded tiers.
-`M2.2c` is in progress: after Wave 3 (`e33bae8`..`bd94038`), **603**
-route-observed gameplay entries are lifted on `main`, **3** remain in the
-outer queue (`$008550`, `$00841A`, `$008626`, drafted on local branch
-`m22c-w3h-wip`), **60** route-observed intra-routine branch targets sit
-behind `sor2_outside_slice` inside Stage-1-truncated functions (`D-120`),
-the already-lifted handlers that lacked dispatcher `case` arms are wired (`$00845C`, `$008510`, `$01BCB6`, `$01E050`, `$01F0BE`, `$01F340`; `$01CC2C`/`$01CE98` already ran through the enemy dispatcher's A2 hand-off) (the **14**
-`D-118` spec updates from `m22c-w3j-wip` passed the wave 3 re-check and are
-committed in `c22064f`), and **391** static game entries have never been observed on a route. The
-current static checker reports `583 / 2,232` (`26.1%`) under its `@routine`-only
-model (`D-119`, `D-120`); neither queue exhaustion nor that percentage is
-whole-game acceptance. Python `pytest` passes (`498 passed`), while `ruff` and
-`mypy` currently fail (`TOOL-001`). The Saturn runtime still loads a fixed
-Stage 1 pack set and drops non-music SFX/voices (INV-003 specifies them; `26` *SoR2* BGM streams are
-defined in `bgm_tables.json`). `M1`, full *SoR2* Saturn integration (`M2.3`),
-native *SoR1* (`M3`) and *SoR3* (`M4`), release verification (`M5`), Colin's
-product decisions `Q-001`–`Q-004`, and physical Saturn console sign-offs
-remain open.
+**2026-12-12:** See [process checks](docs/project_checks.md). The full kit is
+archived on the homelab. This checkout has the verified base pair only.
+Earlier snapshots are preserved at `e14b1f4`.
 
 **Execution package:** [audit and requirement traceability](docs/development_plan_audit.md),
 [task contracts, investigations, validation and parallel waves](docs/agent_execution_plan.md).
@@ -68,7 +40,7 @@ On December 3, 2026, Colin reset the project onto the **True *Sonic Jam* Archite
 | Deliverable | Binary | Required Retail Editions | Stock 2 MiB | 4 MiB Cache | 2P Co-op | Streamed Audio | Synth Audio | BUP Saves | Hardware Sign-Off |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Collection Hub** | `LAUNCHER.BIN` | Dynamic (`MANIFEST.BIN`) | Pending (`M1`) | Pending (`M1`) | 2-Pad UI | Pending (`M1`) | Pending (`M2`) | Platform verified (`M0`); UI pending (`M1`) | Pending (`REL-001-hardware`) |
-| **Streets of Rage 2** | `SOR2.BIN` | `USA`, `JP/EU` (*BK II*) | Pending (`M2`) | Pending (`M2`) | Pending (`M2`) | Pending (`M2`) | Pending (`M2`) | Pending (`M2`) | Pending (`M2`) |
+| **Streets of Rage 2** | `SOR2.BIN` | USA, JP, EU (Host + Emulator), EU50 host model | Emulator | Emulator | 2P route (Emulator) | Emulator | Emulator | Emulator | Ready for sign-off, D-137 accepted at Emulator tier |
 | **Streets of Rage** | `SOR1.BIN` | `USA`, `JP` (*Bare Knuckle*) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) |
 | **Streets of Rage 3** | `SOR3.BIN` | `USA`, `JP` (*BK III*), `EU` | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) |
 
@@ -93,7 +65,7 @@ Product specifications, memory maps, struct definitions, and file formats are in
 
 **Execution order (revised 2026-12-03):** `M0` → `M2` → `M1` → `M3` → `M4` → `M5`. `M2.1a` runs as soon as `M0.1` lands, because it can change the memory map. `M1` may be pulled forward once the `M2.2b` slice passes.
 
-**What an agent may close:** console sign-offs are Colin's, so an agent sets them to *Ready for sign-off*, never Done. `rom_catalog.py` currently finds six retail payloads enabling seven existing edition IDs; JP/EU native paths stay *Unverified* until tested. Unattended pad input uses the `M0.2` scripted-pad hook. The numeric "seamless loop" criterion is in the master plan, §8. M2.2b's recorded acceptance excludes SFX and permits only its two named late commits; it is not a full-campaign performance certificate.
+**What an agent may close:** console sign-offs are Colin's, so an agent sets them to *Ready for sign-off*, never Done. `rom_catalog.py` currently finds six retail payloads enabling seven existing edition IDs; SoR2 JP/EU results apply only to the recorded configurations. Unattended pad input uses the `M0.2` scripted-pad hook. The numeric "seamless loop" criterion is in the master plan, §8. M2.2b's recorded acceptance excludes SFX and permits only its two named late commits; it is not a full-campaign performance certificate.
 
 ### Assignable investigations and child tasks
 
@@ -105,12 +77,21 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 
 | ID | Status | Depends on | Deliverable and readiness |
 | --- | --- | --- | --- |
-| `INV-001` | Ready | `M2.2b` | [Reconcile entry/inner/boundary/trap coverage](docs/agent_execution_plan.md#inv-001-reconcile-routine-coverage); prerequisite to honest coverage closure (`D-119`, `D-120`). |
+| `INV-001` | Done (Host, superseded by implemented ownership rules) | `M2.2b` | [Triage](research/m2.2c-never-ran-triage.md), [site audit](research/m2.2c-outside-slice-audit.md), [checker](tools/decomp/verify_coverage.py) and [merged result](research/m2.3-sor2-verification.md). Input completeness belongs to COV-001. |
+| `ENV-002` | In progress | `ENV-001` | [Preflight](docs/project_checks.md). Repeat on a compiler-equipped host. |
+| `QA-001` | Done (Host utility) | `M2.3-verify` | [Pinned kit verifier](docs/project_checks.md). Full destination run belongs to QA-002. |
+| `QA-002` | Ready | `QA-001` | [Verify the transfer and smoke-test staged CUEs](docs/project_checks.md). |
+| `QA-003` | In progress | `M2.3-verify` | [Memory check implemented, timing comparisons pending](docs/project_checks.md). |
+| `QA-004` | Ready | `M2.3-verify` | [Merged transition tests](docs/project_checks.md) including audio restarts. |
+| `QA-005` | Ready | `INV-002` | [PAL source and output verification](docs/project_checks.md). |
+| `DOC-001` | In progress | `ENV-001` | [Graph check implemented](docs/project_checks.md). Generate forms from one source. |
+| `COV-001` | Ready | `M2.2c-coverage` | [Require complete inputs](docs/project_checks.md) at acceptance. |
+| `PORT-001` | Blocked | `M2.3` | [Validate the procedure](docs/project_checks.md) during M3.1. |
 | `INV-002` | Done (Host, 2026-12-10; Colin chose `Q-001` (A), `Q-002` (d)) | `M0.3` | [Edition, timing and save contract](docs/agent_execution_plan.md#inv-002-settle-edition-and-timing-contracts); prepares `Q-001` / `Q-002` options for Colin before dependent UI/ABI code. Facts settled ([record](research/inv-002-edition-timing-contract.md), D-131): version-register reads of all 6 cartridges and the version byte per edition; SoR2 JP/EU code moves (+4 to +30 B) through 3 inserted routines, 308 routines move only; SoR3 Europe is a 50 Hz build (speeds ×6/5); a Saturn cannot pick PAL video. |
 | `INV-003` | Done | `M2.1b` | [Complete Streamed effects representation](docs/agent_execution_plan.md#inv-003-determine-complete-streamed-effects-representation); measure FM/PSG/DAC coverage and `352 KiB` bank fit. Done 2026-12-09 (Host; [record](research/inv-003-streamed-effects.md), D-126). The game requests 50 FM effects (`$04xx`, all on YM channel 3), 4 PSG noise effects (`$074C`–`$074F`), 53 voices (`$02xx`, already in `SFX.PAK`) and `$0000`–`$0002`. Pre-rendering the effects needs 797,121 B at 16 kHz against 79,922 B free, so they run live: one FM channel on 4 SCSP slots plus noise on slot 31, with a 57,337 B noise table (22,585 B of the bank left). `$0000` is a pause and `$0002` resumes the music; the slice loses the music after every pause. `Q-003` not triggered. |
 | `INV-004` | Done | `M2.2a`, `M2.2b` | [Later-route lost-tick applicability](docs/agent_execution_plan.md#inv-004-test-the-lost-tick-rule-beyond-stage-1); bounded reference event study across Stages 2–8. Done 2026-12-08 ([record](research/inv-004-lost-tick-campaign.md), D-123). The 5,200-word rule missed a 5,184-word display-on DMA in Stage 7 area `$12` and at Stage 8's start: 13 lag ticks on 7 of 30 routes, 0 false positives. Colin chose 5,184, which gives 0/0 on all 30 routes. |
 | `INV-005` | Done | `M2.2a` | [Residency and shared-drive contract](docs/agent_execution_plan.md#inv-005-specify-residency-and-shared-drive-ownership); ordered loads, `sat_pak >= 128` cap, and dual directory caching. Done 2026-12-09 (Host; [record](research/inv-005-residency-contract.md), D-125). `tools/pack/sor2_residency.py` replays all 12 routes in tick order (199,949 LZ/art accesses) plus 9 supplementary routes (join, attract demo, 7 Duel stages): 0 unmapped reads. Stage region peak 421,888 B; fixed layout bound 512,000 B. Every load runs in a dark window, except object packs (first read ≥ 2,182 ticks later) and the mid-stage join pick (67 ticks on its script). BGM keeps 2.095 s after the worst live read (1 s seek allowance), so no CD-timed probe was due. The contract freezes the boot-time FAD table (192 files a directory, 0 runtime directory reads), the CD arbiter and the 4 MiB cart layout. |
-| `TOOL-001` | Ready | `ENV-001`, `M0.1` | [Restore Python lint, format and type gates](docs/agent_execution_plan.md#tool-001-restore-python-lint-format-and-type-gates); clean `ruff` and `mypy` across active `tools/` and `tests/`. |
+| `TOOL-001` | In progress | `ENV-001`, `M0.1` | [Restore Python lint, format and type gates](docs/agent_execution_plan.md#tool-001-restore-python-lint-format-and-type-gates); clean `ruff` and `mypy` across active `tools/` and `tests/`. |
 | `M2.2c-branches` | Done | `M2.2b` | [Lift 60 truncated intra-routine blocks and wire 8 lifted handlers](docs/agent_execution_plan.md#m22c-branches-lift-truncated-intra-routine-gameplay-branches-and-wire-lifted-handlers); eliminates `D-120` blind spot and unblocks `$00841A` (`$003510`). Dispatcher cases and the `$018D9A` duplicate done 2026-12-07. Waves 4–6: 17 of 18 `$003176` scroll handlers, 31 of 34 `$009382` area set-ups, `$006B3A`, the 6 intro/story blocks and the area ends `$00841A`, `$008550` lifted. D2 now travels in `sor2_left_t` (wave 7) and `$003616` is lifted. Left: `$009BD4`, `$009DAC`, `$009F2A` (D2's upper word is what the last frame's player and item ticks leave; drafts on `m22c-w6b-wip`); `$008626` (`m22c-w6a-wip`: its one capture never ends); `$023014` was lifted in wave 8 on the new `attract-idle` route. `$008626` was lifted in wave 9 on route `2p-stage2-walk-out`, with `@through-tiles`. Wave 10 (2026-12-08): the D2 contract is in place: the object pass, `$01101A`, the frame waits, the end handlers and the area flow return or carry D2, and `$009BD4`, `$009DAC`, `$009F2A`, `$00A34C`, `$00A3A6` are lifted. All the draft branches are gone. Closed 2026-12-08: every route-seen jump target of a lifted dispatcher has a case arm (`verify_coverage static` check (e), 24 routes), and `V6` passes. |
 | `M2.2c-lift` | Done | `M2.2b`, `M2.2c-branches` | [Finish final 3 observed gameplay queue routines](docs/agent_execution_plan.md#m22c-lift-complete-observed-gameplay-routines); rebase `m22c-w3h-wip` (`$00841A`, `$008550`, `$008626`) once `M2.2c-branches` lands. Closed 2026-12-08: `$008550`, `$00841A`, `$008626` are lifted. `V4` on all 24 routes reports `to_lift 0` (2,180 game routines, 1,843 ran, 690 lifted, 1,153 inner, 337 never ran), and `research/m2.2c-lift-queue.tsv` is empty. |
 | `M2.2c-parity` | Done | `M2.2b` | [Close D-118 replay/spec/mutant gaps](docs/agent_execution_plan.md#m22c-parity-close-sound-request-replay-evidence-gaps); the 14 `m22c-w3j-wip` specs are committed (`c22064f`); clean 5 stale notes and remaining mutants. Done 2026-12-08: no spec still claims sound requests cannot replay, and none uses `@unreplayable` (`00F6D0` replays all 118 captures through the waits). `00DD8A` sweeps the enemy pass's continuation after kind `$14`'s pair removal. `00762C` replays its set-up, game-over and time-over waits, and `008188` sweeps area 6's stage clear. Fixed a lifted-code bug: `$01EBC0` read the spawn records' section byte from work RAM instead of the cartridge. Re-checked on `main`: 7 specs, 11,458 replays, 99/99 mutants rejected. Review of `bd08512` (2026-12-08) reopened it: `01A5CE.c` still said its sound `$020D` path could not replay, with no mutant; now swept, 90 replays, 12/12 mutants rejected; `005A42`'s note records why it stays up to the first wait (180 replays, 3/3). Closed again. |
@@ -122,7 +103,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `M2.3-region` | Done (Host + Emulator, 2026-12-10; D-132, D-133; [record](research/m2.3-region.md)) | `M2.2c`, `INV-002` | [JP/EU native fidelity](docs/agent_execution_plan.md#m23-region-verify-and-implement-jp-and-europe-behavior); `Q-001` (A): separate `SOR2_JP` and `SOR2_EU`; standalone non-USA pack verified. |
 | `M2.3-user` | Done 2026-12-10, Host + Emulator ([record](research/m2.3-user.md), D-134–D-136; plan: [2026-12-10](docs/superpowers/plans/2026-12-10-m2.3-user.md)) | `M2.2c`, `INV-002` | [Controls, launch options and real saves](docs/agent_execution_plan.md#m23-user-bind-controls-and-persistent-player-progress); Colin chose `Q-001` (A) and `Q-002` (d) on 2026-12-10. |
 | `M2.3-verify` | **Done** (2026-12-11): native SoR2 default build, coverage 100%, host US/JP/EU/EU50, switch and save gates on both carts, candidate staged; VDP1 drops (Streamed 4, Synthesized 16, Original ~270) accepted by Colin as an open item ([record](research/m2.3-sor2-verification.md), D-137) | `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, `M2.3-user` | [Merged full-title acceptance](docs/agent_execution_plan.md#m23-verify-integrate-and-accept-the-full-sor2-candidate); default `SOR2.BIN` build, 100% `2,232`-entry + JP/EU coverage, live-SFX 60 fps gate. |
-| `M2.3-hardware` | **Ready for sign-off** (2026-12-11): five images and run sheet in `build/hardware-m23-sor2/` ([record](research/m2.3-hardware-signoff.md)) | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
+| `M2.3-hardware` | **Ready for sign-off** (2026-12-11): five images and run sheet archived on the homelab ([record](research/m2.3-hardware-signoff.md)) | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
 | `M1.3-gallery` | Blocked | `M1.2` | [Pan/zoom gallery and no-art fallback](docs/agent_execution_plan.md#m13-gallery-implement-the-gallery-experience). |
 | `M1.3-sound` | Blocked | `M1.2`, `M2.3-audio` | [SoR2 Sound Room](docs/agent_execution_plan.md#m13-sound-implement-the-sor2-sound-room); provenanced `bgm_tables.json` metadata; later-title providers join in `M3.3`/`M4.3`. |
 | `M3.3-emulator` | Blocked | `M3.2` | [SoR1 integration and acceptance](docs/agent_execution_plan.md#m33-emulator-integrate-and-verify-native-sor1); includes *SoR1* Sound Room provider; decompose adapters before parallel edits. |

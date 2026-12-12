@@ -25,6 +25,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from tools.pack import pack_sor2, sor2_census, sor2_dac, sor2_layout, sor2_lz, spak
 
@@ -62,12 +63,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     bad = []
     unpacked = {}
     for line in filter(None, out):
-        src, packed, n, data = line.split()
-        a = int(src, 16)
+        src_hex, packed, length_text, data_hex = line.split()
+        a = int(src_hex, 16)
         mine, mine_packed = sor2_lz.unpack(rom, a)
         unpacked[a] = (mine, mine_packed)
-        if mine != bytes.fromhex(data) or mine_packed != int(packed) or len(mine) != int(n):
-            bad.append(src)
+        if (
+            mine != bytes.fromhex(data_hex)
+            or mine_packed != int(packed)
+            or len(mine) != int(length_text)
+        ):
+            bad.append(src_hex)
     results.append(("LZ: every layout stream equals the 68000 routine's output",
                     not bad and len(unpacked) == len(streams),
                     f"{len(unpacked) - len(bad)} / {len(streams)} streams, "
@@ -83,8 +88,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                            capture_output=True, text=True, check=True).stdout.split("\n")
     i, differ, writes = 0, [], 0
     for p in plays:
-        _, n = lines[i].split()
-        n = int(n)
+        _, count_text = lines[i].split()
+        n = int(count_text)
         ref = [(int(v, 16), int(t)) for v, t in (lines[i + 1 + k].split() for k in range(n))]
         i += 1 + n
         writes += n
@@ -128,7 +133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # 4. Route coverage.
     if args.census is not None:
         runs = sor2_layout.load_runs(rom, args.census)
-        detail: dict = {}
+        detail: dict[str, Any] = {}
         sor2_census.census(rom, runs, detail=detail)
         core = spak.parse((sor2 / "CORE_US.PAK").read_bytes())
         core_set = sor2_census.ByteSet.from_ranges(len(rom), [(a, n) for a, n, _, _ in core.index])

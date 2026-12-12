@@ -3378,3 +3378,22 @@ copy (22–32 KiB, about 1,220 ticks from Low WRAM; DMA only 9% faster) →
 Colin chose a High WRAM map-block slot in M2.3-load. VDP1 overruns are all
 on late commits. SCU DMA for redraws and tiles was tried and dropped.
 Duel, Continue/game over pictures exact; timeline 1.08 frames.
+
+## 2026-12-12 — First process audit changes (Host, Windows)
+
+Starting revision e14b1f4. [Procedure and follow-ups](docs/project_checks.md).
+Git Bash, bash invenv.sh, CPython 3.12.14, uv 0.12.7, pytest 9.2.0,
+Ruff 0.17.6 and mypy 2.4.1. The kit check against the frozen archive
+inventory passed the actual base pair and correctly failed a full run
+(2/12). Complete-kit success tested with synthetic files only. Base
+footprint margins 6,064 B address and 21,894 B binary. No media changed.
+Host preflight reports missing clang. No emulator or physical run.
+
+The active board check reproduced the INV-001 dependency conflict.
+The implemented checker, triage, site ledger and merged 2,300-entry result
+supersede the proposed investigation output. COV-001 tracks independent
+input validation. The graph now passes for 63 IDs. Pack verifier variable
+types reconciled without changing comparison rules. Full mypy dropped from
+287 to 277 errors and Ruff from 1,198 to 1,197. TOOL-001 remains open.
+The archive PDF stays pinned. Use the updated sign-off guidance for
+restart timing until the duration criterion is decided.
