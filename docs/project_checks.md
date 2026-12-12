@@ -52,6 +52,22 @@ duplicates, premature readiness or closure, stale blocked roll-ups and
 broken local file links. It does not check anchors or assess evidence quality.
 Keep the existing table structure. Run after editing task rows.
 
+## Resume the process audit work
+
+Start with [TASKS.md](../TASKS.md) and the December 12 entries in
+[research_log.md](../research_log.md). The first implementation series
+runs from ea3d182 through ba9c538. On the Windows checkout, the compiler
+probes passed, 46 compiler-dependent tests passed with two macOS-only
+skips, and 35 process tests passed. The full CLANG64 suite was still
+running when this handoff was prepared. Its local output is
+`build/pytest-clang64.log`. For a fresh run use `./invenv.sh pytest -q -ra`.
+
+The outstanding evidence is the full archived kit and staged-image
+smoke tests, independently reviewed coverage inputs, and matched
+emulator performance captures. The physical playtest remains with
+Colin. The Windows checkout has the verified base BIN/CUE pair.
+Generated media and local captures stay outside Git.
+
 ## QA-001 and QA-002
 
 ```sh
