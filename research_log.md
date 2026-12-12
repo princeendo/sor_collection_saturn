@@ -3413,3 +3413,12 @@ passed 16 cases. [Strict inventory procedure](docs/project_checks.md)
 covers 24 route files, manifest and three ledgers. Tested with synthetic
 targets and manifest and real ledger files. No local private capture or
 approved inventory was available. Real acceptance remains open.
+
+## 2026-12-12 — QA-003 performance comparisons (Host)
+
+[Record and compare procedure](docs/project_checks.md#compare-instrumented-runs).
+`bash invenv.sh pytest -q tests/unit/test_performance_check.py` passed
+17 tests, including recording a synthetic Mednafen state through the
+v8 probe reader, detection of incompatible conditions, a hold streak
+regression with equal total drops, and the 64-entry list cutoff. No
+real image or emulator state used, D-137 unchanged.

@@ -11,10 +11,14 @@ A nonzero exit means investigation is required.
 ```
 
 **ENV-002 and TOOL-001.** Record host, tool versions, missing programs and
-pytest skip reasons. Git Bash uses Clang on PATH first and otherwise tries the standard
-MSYS2 UCRT64 location on Windows. On an existing UCRT64 toolchain the
-compiler package is `mingw-w64-ucrt-x86_64-clang`. The wrapper changes
-only its child process environment. Optional Saturn commands may live in a
+pytest skip reasons. Git Bash uses Clang on PATH first, then tries MSYS2 CLANG64
+and UCRT64 under C:/msys64. Only the wrapper's PATH changes.
+For sanitized Windows checks use MSYS2 packages
+`mingw-w64-clang-x86_64-clang`, `mingw-w64-clang-x86_64-compiler-rt`
+and `mingw-w64-clang-x86_64-lld`. The UCRT64 build here lacks ASan.
+The doctor compiles, links and runs a temporary C11 probe twice, once
+plain and once with address and undefined behavior sanitizers.
+Optional Saturn commands may live in a
 separate build environment. Run the full README checks on a clean runner.
 Keep synthetic tests independent of private inputs. Separate mechanical
 formatting from behavioral fixes. Retain the full release gates.
@@ -63,6 +67,31 @@ late lit commits, drops, consecutive holds, starvation and load misses.
 Compare the first 11,100 ticks and repeat the full 141,300-tick run
 before promotion. Compare like configurations against [D-137 results](../research/m2.3-sor2-verification.md).
 Investigate reproducible increases. Preserve the scope of Colin's exception.
+
+### Compare instrumented runs
+
+Use the save state, actual image and exact route input for each run.
+Supply the edition and settings from the run log. These labels cannot be
+recovered reliably from the probe. Include emulator version, timing flags,
+input overrides and reset condition in the profile. Keep the same profile
+for both runs. Give each record a new path.
+
+```sh
+./invenv.sh python -m tools.saturn.performance_check record "$STATE" "$IMAGE" "$ROUTE" build/new.json \
+  --ticks 141300 --cart none --audio streamed --display smooth --edition USA \
+  --profile "Mednafen 1.32.1 full FAST=1 hold-life cold"
+./invenv.sh python -m tools.saturn.performance_check compare build/baseline.json build/new.json
+```
+
+The v8 reader hashes each input and records probe counters. For comparison,
+exit 2 indicates invalid or incompatible evidence. Exit 1 requests a repeat
+after a counter rises, a nonzero stream starvation, CD error or residency
+miss/failure, or heap use above 32 KiB. Exit 0 means no flagged increase
+for available counters. For over 64 dropped lists, the longest consecutive
+hold is unknown. Use a separate trace to investigate that case.
+A comparison is specific to the tested pair. Do not turn the rounded
+Original figure into a numeric limit or extend an exception to other modes.
+Keep images and states local.
 
 ## QA-004 and QA-005
 

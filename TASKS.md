@@ -78,10 +78,10 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | ID | Status | Depends on | Deliverable and readiness |
 | --- | --- | --- | --- |
 | `INV-001` | Done (Host, superseded by implemented ownership rules) | `M2.2b` | [Triage](research/m2.2c-never-ran-triage.md), [site audit](research/m2.2c-outside-slice-audit.md), [checker](tools/decomp/verify_coverage.py) and [merged result](research/m2.3-sor2-verification.md). Input completeness belongs to COV-001. |
-| `ENV-002` | In progress | `ENV-001` | [Preflight](docs/project_checks.md). Windows Clang 23.1.5 detected. Verify full suite. |
+| `ENV-002` | In progress | `ENV-001` | [Preflight](docs/project_checks.md). Windows CLANG64 23.1.5 passes C11 and ASan/UBSan probes. Full suite verification in progress. |
 | `QA-001` | Done (Host utility) | `M2.3-verify` | [Pinned kit verifier](docs/project_checks.md). Full destination run belongs to QA-002. |
 | `QA-002` | Ready | `QA-001` | [Verify the transfer and smoke-test staged CUEs](docs/project_checks.md). |
-| `QA-003` | In progress | `M2.3-verify` | [Memory check implemented, timing comparisons pending](docs/project_checks.md). |
+| `QA-003` | In progress | `M2.3-verify` | [Memory and performance tools](docs/project_checks.md). Synthetic tests pass. Matched emulator captures pending. |
 | `QA-004` | Ready | `M2.3-verify` | [Merged transition tests](docs/project_checks.md) including audio restarts. |
 | `QA-005` | Ready | `INV-002` | [PAL source and output verification](docs/project_checks.md). |
 | `DOC-001` | In progress | `ENV-001` | [Graph check implemented](docs/project_checks.md). Generate forms from one source. |
