@@ -7,7 +7,8 @@ larger frame. Both are compared as 5-bit levels: the host's 3-bit level
 mapped as the port maps colors (k_3to5 in saturn/port/saturn_video.c), the
 Saturn's channel shifted down by three.
 
-    python -m tools.saturn.picture_compare HOST.ppm SATURN.ppm [--offset X,Y | --find-offset] [--diff OUT.png]
+    python -m tools.saturn.picture_compare HOST.ppm SATURN.ppm \
+        [--offset X,Y | --find-offset] [--diff OUT.png]
 
 prints "mismatched <n> of <total> at offset X,Y".
 """

@@ -62,7 +62,8 @@ def test_soak_passes_and_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_locate_play_finds_a_play_with_no_silence_before_it() -> None:
-    # Low-passed noise, band-limited like music (a 40-sample search step lands on it), never repeating.
+    # Low-passed noise, band-limited like music (a 40-sample search step
+    # lands on it), never repeating.
     import itertools
     import random
 
@@ -89,7 +90,7 @@ def test_a_play_that_never_locks_fails() -> None:
     from tools.pack import adp
 
     left = [int(3000 * math.sin(i / 50)) for i in range(100_000)]
-    blob, hdr = adp.build(
+    blob, _hdr = adp.build(
         left[:50_000],
         left[:50_000],
         adp.RATE,

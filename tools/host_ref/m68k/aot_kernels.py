@@ -318,7 +318,10 @@ class Kernels:
         def finish(m: re.Match[str]) -> str:
             target = int(m[1], 16)
             jump = f"blk_{target:06x}" if target in region else "out"
-            return f"{{ lim = rdl < budget ? rdl : budget; exit_pc = {target}u; goto {jump}; }}"
+            return (
+                f"{{ lim = rdl < budget ? rdl : budget; "
+                f"exit_pc = {target}u; goto {jump}; }}"
+            )
 
         if "TAKE_BIT" in template:
             template = template.replace("TAKE_BIT_SAVE", _descriptor_bit(True))

@@ -239,7 +239,7 @@ def test_audio_gate_finds_damage_beside_the_seam(defect: str) -> None:
 
 
 def test_audio_gate_hears_sfx_on_their_side() -> None:
-    blob, hdr, cl, cr, tau, _ = _seam_case()
+    blob, _hdr, cl, cr, _tau, _ = _seam_case()
     assert audio_gate.check_play(cl, cr, blob, 3000, 1)["events"] == []
     at = 8000
     for i in range(4000):

@@ -5,7 +5,8 @@ WRAM (``sor2_probe_t``, sor2_sat.h; magic "S2PROBE1"): its frame count, its
 route position, where it stopped, and the addresses of the frame log (the
 last SOR2_FRAME_RING frames' ``sor2_frame_rec_t``: eight 16-bit words in
 version 1, ten from version 2; version 6 adds a list of heavy frames with
-eight more words, ``tiles``, ``commit``, ``maps``, ``data``, ``fills``, ``dma``, ``spin``, ``events``); FRT ticks of 128 SH-2 cycles), per-frame busy
+eight more words, ``tiles``, ``commit``, ``maps``, ``data``, ``fills``,
+``dma``, ``spin``, ``events``); FRT ticks of 128 SH-2 cycles), per-frame busy
 shares (and, version 2, VDP1 plot ends) for the first frames, and the
 Genesis work RAM (``g_wram``). Run the image with ``-autosave 1``: Mednafen
 saves a state on exit (``mcs/*.mca``), which holds High WRAM.
@@ -46,7 +47,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from tools.saturn.frame_records import read_state
+from tools.saturn.frame_records import read_state as read_state
 
 MAGIC = b"S2PROBE1"
 HIGH_WRAM = 0x06000000
@@ -223,7 +224,11 @@ def find_probe(state: dict[str, dict[str, bytes]]) -> Probe:
                     }.get(version)
                     if names is not None and at + 4 * len(names) <= len(ram):
                         f = dict(
-                            zip(names, struct.unpack_from(f">{len(names)}I", ram, at))
+                            zip(
+                                names,
+                                struct.unpack_from(f">{len(names)}I", ram, at),
+                                strict=True,
+                            )
                         )
                         # The magic is also in the code's literal pool: the
                         # block is the one that names its own address.
@@ -250,14 +255,15 @@ def records(p: Probe) -> list[tuple[int, dict[str, int]]]:
     out = []
     for frame in range(max(1, n - ring + 1), n + 1):
         words = struct.unpack_from(f">{len(names)}H", blob, size * ((frame - 1) % ring))
-        out.append((frame, dict(zip(names, words))))
+        out.append((frame, dict(zip(names, words, strict=True))))
     return out
 
 
 def heavy(p: Probe) -> list[tuple[int, dict[str, int]]]:
     """Version 6: (frame, record) of the first heavy frames from frame 1,770
     (late, lost, or busy from 75% of a frame), kept outside the ring, with
-    ``tiles``, ``commit``, ``maps``, ``data``, ``fills``, ``dma``, ``spin`` and ``events``."""
+    ``tiles``, ``commit``, ``maps``, ``data``, ``fills``, ``dma``, ``spin``
+    and ``events``."""
     if p.version < 6:
         return []
     names = (*rec_fields(p), *HEAVY_EXTRA)
@@ -272,7 +278,9 @@ def heavy(p: Probe) -> list[tuple[int, dict[str, int]]]:
                 frame,
                 dict(
                     zip(
-                        names, struct.unpack_from(f">{len(names)}H", blob, size * i + 4)
+                        names,
+                        struct.unpack_from(f">{len(names)}H", blob, size * i + 4),
+                        strict=True,
                     )
                 ),
             )
@@ -340,7 +348,8 @@ def _stats(vals: list[float]) -> str:
     s = sorted(vals)
     return (
         f"mean {sum(vals) / len(vals):.1f} p50 {s[len(s) // 2]:.1f} "
-        f"p99 {s[min(len(s) - 1, len(s) * 99 // 100)]:.1f} min {s[0]:.1f} max {s[-1]:.1f}"
+        f"p99 {s[min(len(s) - 1, len(s) * 99 // 100)]:.1f} "
+        f"min {s[0]:.1f} max {s[-1]:.1f}"
     )
 
 
@@ -348,7 +357,8 @@ def timeline(p: Probe, recs: list[tuple[int, dict[str, int]]]) -> None:
     """Version 2: the pad sample's age and the VDP1 plot ends."""
     vin = p.fields["vin_vcnt"]
     print(
-        f"VBlank-in callback VCNT {vin} (line {line_of(vin, vin)}); SMPC interrupts {p.fields['smpc_irqs']}, "
+        f"VBlank-in callback VCNT {vin} (line {line_of(vin, vin)}); "
+        f"SMPC interrupts {p.fields['smpc_irqs']}, "
         f"VDP1 plot ends {p.fields['v1_ends']}"
     )
     smpc = [(n, r, smpc_lines(r, vin)) for n, r in recs]
@@ -371,9 +381,10 @@ def timeline(p: Probe, recs: list[tuple[int, dict[str, int]]]) -> None:
     if seen:
         before = [v for _, v in seen if v < 0]
         print("  plot end, lines from V(n+1): " + _stats([v for _, v in seen]))
+        slack_lines = -max(before) if before else 0
         print(
             f"  ended before V(n+1) in {len(before)} frames; least slack "
-            f"{-max(before) if before else 0} lines ({-max(before) * TICKS_PER_LINE if before else 0:.0f} ticks)"
+            f"{slack_lines} lines ({slack_lines * TICKS_PER_LINE:.0f} ticks)"
         )
         late = [n for n, v in seen if v >= 0]
         if late:
@@ -385,10 +396,12 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
     v = p.version
     stop = STOPS[f["stop_why"]] if f["stop_why"] < len(STOPS) else str(f["stop_why"])
     print(
-        f"probe version {v}; frames {f['frames']}  route ticks {f['route_ticks']}  VBlank-in {f['vblank_in']}"
+        f"probe version {v}; frames {f['frames']}  route ticks {f['route_ticks']}"
+        f"  VBlank-in {f['vblank_in']}"
     )
     print(
-        f"stop: {stop} ${f['stop_addr']:06X}; stop tick {f['stop_tick']} reached at frame {f['stopped_at']}"
+        f"stop: {stop} ${f['stop_addr']:06X}; stop tick {f['stop_tick']} "
+        f"reached at frame {f['stopped_at']}"
     )
     if v >= 2:
         listed = [f[f"late_list{i}"] for i in range(min(LATE_LIST, f["late"]))]
@@ -401,7 +414,8 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
         else "pad step at the frame's start, before the logic"
     )
     print(
-        f"busy max {f['busy_max']} ticks ({pct(f['busy_max']):.1f}%) at frame {f['busy_max_frame']}; "
+        f"busy max {f['busy_max']} ticks ({pct(f['busy_max']):.1f}%) "
+        f"at frame {f['busy_max_frame']}; "
         f"music starts {f['music_starts']}; {pads}"
     )
     if v >= 3:
@@ -411,15 +425,16 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
         )
         drops = [f[f"drop_list{i}"] for i in range(min(LATE_LIST, f["v1_dropped"]))]
         print(
-            f"VDP1 lists dropped (the last plot had not ended by V(n)): {f['v1_dropped']}  listed: {drops}"
+            "VDP1 lists dropped (the last plot had not ended by V(n)): "
+            f"{f['v1_dropped']}  listed: {drops}"
         )
     if v >= 4:
         print("stream: " + " ".join(f"{n} {f['audio_' + n]}" for n in AUDIO_FIELDS))
     if v >= 5:
         lost = [f[f"lost_list{i}"] for i in range(min(LATE_LIST, f["lost"]))]
         print(
-            f"lost ticks (no logic: the last handler's long display-on stage DMA, D-107): {f['lost']}  "
-            f"frames: {lost}"
+            "lost ticks (no logic: the last handler's long display-on stage DMA, "
+            f"D-107): {f['lost']}  frames: {lost}"
         )
     if v >= 7:
         slack = (
@@ -436,24 +451,30 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
             f"lifetime: VDP1 plot slack min {shown}; overruns {f['v1_overruns']}; "
             f"late with display on {f['late_display_on']} (lit pictures only)"
         )
-        stages = ["stage %d" % (i + 1) for i in range(8)] + ["ending", "other"]
+        stages = [f"stage {i + 1}" for i in range(8)] + ["ending", "other"]
         print(
             "busiest frame by stage: "
             + "; ".join(
-                f"{stages[i]} {pct(f[f'stage_busy_max{i}']):.1f}% at {f[f'stage_busy_frame{i}']}"
+                f"{stages[i]} {pct(f[f'stage_busy_max{i}']):.1f}% "
+                f"at {f[f'stage_busy_frame{i}']}"
                 for i in range(STAGE_SLOTS)
                 if f[f"stage_busy_max{i}"]
             )
         )
     if v >= 8:
         low = f["pak_buffer_min"]
+        low_s = "none" if low == 0xFFFFFFFF else str(low)
         print(
-            f"residency: {f['res_loads']} loads ({f['res_bytes']} bytes), {f['res_copies']} copies, "
-            f"{f['res_requests']} read over frames ({f['res_waits']} finished by a miss), "
-            f"{f['res_misses']} misses, {f['res_failures']} failures (last {f['res_last_fail']:04X}); "
-            f"stream ring + FIFO during pack reads, least: {'none' if low == 0xFFFFFFFF else low} bytes; "
-            f"map blocks from the slot: {f['res_slot_hits']}; cart cache: {f['cache_packs']} packs, "
-            f"{f['cache_hits']} loads from it, {f['cache_fallbacks']} fell back to the CD; heap high water {f['heap_high_water']} bytes"
+            f"residency: {f['res_loads']} loads ({f['res_bytes']} bytes), "
+            f"{f['res_copies']} copies, {f['res_requests']} read over frames "
+            f"({f['res_waits']} finished by a miss), {f['res_misses']} misses, "
+            f"{f['res_failures']} failures (last {f['res_last_fail']:04X}); "
+            f"stream ring + FIFO during pack reads, least: {low_s} bytes; "
+            f"map blocks from the slot: {f['res_slot_hits']}; "
+            f"cart cache: {f['cache_packs']} packs, "
+            f"{f['cache_hits']} loads from it, "
+            f"{f['cache_fallbacks']} fell back to the CD; "
+            f"heap high water {f['heap_high_water']} bytes"
         )
     recs = [
         (n, r)
@@ -466,8 +487,8 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
     names = rec_fields(p)
     times = [k for k in names if k not in ("flags", "smpc", "v1_end")]
     print(
-        f"frame log: frames {recs[0][0]}..{recs[-1][0]} ({len(recs)}); ticks of {TICK_US:.2f} us, "
-        f"{FRAME_TICKS} a frame"
+        f"frame log: frames {recs[0][0]}..{recs[-1][0]} ({len(recs)}); "
+        f"ticks of {TICK_US:.2f} us, {FRAME_TICKS} a frame"
     )
     print(
         f"{'field':<10}{'mean':>9}{'p50':>7}{'p99':>7}{'max':>7}{'max %':>8}  at frame"
@@ -479,8 +500,10 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
         s = sorted(vals)
         mx = max(vals)
         at = recs[vals.index(mx)][0]
+        p50 = s[len(s) // 2]
+        p99 = s[min(len(s) - 1, len(s) * 99 // 100)]
         print(
-            f"{name:<10}{sum(vals) / len(vals):>9.1f}{s[len(s) // 2]:>7}{s[min(len(s) - 1, len(s) * 99 // 100)]:>7}"
+            f"{name:<10}{sum(vals) / len(vals):>9.1f}{p50:>7}{p99:>7}"
             f"{mx:>7}{pct(mx):>7.1f}%  {at}"
         )
     late = [n for n, r in recs if r["flags"] & FL_LATE]
@@ -489,17 +512,20 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
     v1_t0 = sum(1 for _, r in recs if r["flags"] & FL_V1_DONE_T0)
     v1_t3 = sum(1 for _, r in recs if r["flags"] & FL_V1_DONE_T3)
     print(
-        f"late {len(late)} {late[:20]}; music starts at {music}; extra frame waits {waits}"
+        f"late {len(late)} {late[:20]}; music starts at {music}; "
+        f"extra frame waits {waits}"
     )
     print(
-        f"VDP1 plot ended (EDSR.CEF) at t0 in {v1_t0} of {len(recs)} frames, after build in {v1_t3}"
+        f"VDP1 plot ended (EDSR.CEF) at t0 in {v1_t0} of {len(recs)} frames, "
+        f"after build in {v1_t3}"
     )
     modes: dict[int, list[int]] = {}
     for _, r in recs:
         modes.setdefault(r["flags"] >> 8, []).append(busy(r, v))
     for mode, vals in sorted(modes.items()):
         print(
-            f"mode ${mode:02X}: {len(vals)} frames, busy mean {pct(sum(vals) / len(vals)):.1f}% "
+            f"mode ${mode:02X}: {len(vals)} frames, "
+            f"busy mean {pct(sum(vals) / len(vals)):.1f}% "
             f"max {pct(max(vals)):.1f}%"
         )
     top = sorted(recs, key=lambda nr: -busy(nr[1], v))[:5]
@@ -515,7 +541,8 @@ def summary(p: Probe, first: int | None, last: int | None) -> None:
     if load:
         over = [n + 1 for n, val in enumerate(load) if val >= 100]
         print(
-            f"busy share, frames 1..{len(load)}: max {max(load)}%, frames at 100% or more {len(over)}: "
+            f"busy share, frames 1..{len(load)}: max {max(load)}%, "
+            f"frames at 100% or more {len(over)}: "
             + " ".join(f"{n}({load[n - 1]}%)" for n in over[:80])
         )
 
@@ -526,7 +553,8 @@ def span(p: Probe, first: int, last: int, at: Sequence[int]) -> None:
     last = min(last, n)
     if first > last:
         print(
-            f"frames {first}..{last}: none recorded (per-frame arrays hold frames 1..{n})"
+            f"frames {first}..{last}: none recorded "
+            f"(per-frame arrays hold frames 1..{n})"
         )
         return
     load = list(p.at(f["load_addr"], f["load_size"])[first - 1 : last])
@@ -543,7 +571,8 @@ def span(p: Probe, first: int, last: int, at: Sequence[int]) -> None:
     worst = max(range(len(load)), key=lambda i: load[i])
     print(
         f"frames {first}..{last} ({len(load)}): busy mean {sum(load) / len(load):.1f}% "
-        f"max {load[worst]}% at frame {first + worst}; at 100% or more {len(over)} {over[:20]}; "
+        f"max {load[worst]}% at frame {first + worst}; "
+        f"at 100% or more {len(over)} {over[:20]}; "
         f"late (listed) {len(late)} {late[:20]}"
     )
     if p.version < 2:
@@ -555,8 +584,10 @@ def span(p: Probe, first: int, last: int, at: Sequence[int]) -> None:
         before = [x for _, x in seen if x < 0]
         least = max(seen, key=lambda t: t[1])
         print(
-            f"VDP1 plot end, lines from V(n+1) (2-line steps): seen {len(seen)}, before V(n+1) {len(before)}; "
-            f"mean {sum(x for _, x in seen) / len(seen):.1f}, latest {least[1]} at frame {least[0]} "
+            f"VDP1 plot end, lines from V(n+1) (2-line steps): seen {len(seen)}, "
+            f"before V(n+1) {len(before)}; "
+            f"mean {sum(x for _, x in seen) / len(seen):.1f}, "
+            f"latest {least[1]} at frame {least[0]} "
             f"(slack {-least[1]} lines, {-least[1] * TICKS_PER_LINE:.0f} ticks)"
         )
     for a in at:
@@ -566,7 +597,8 @@ def span(p: Probe, first: int, last: int, at: Sequence[int]) -> None:
                 "none seen"
                 if x == V1_NONE
                 else f"plot end {2 * x} lines from V(n+1) "
-                f"(slack {-2 * x * TICKS_PER_LINE:.0f} ticks, {-2 * x / FRAME_LINES * 100:.1f}% of a frame)"
+                f"(slack {-2 * x * TICKS_PER_LINE:.0f} ticks, "
+                f"{-2 * x / FRAME_LINES * 100:.1f}% of a frame)"
             )
             print(f"frame {a}: busy {load[a - first]}%, {slack}")
 
@@ -601,7 +633,8 @@ def write_wram(p: Probe, out: Path) -> int:
         return 1
     out.write_bytes(p.at(f["wram_addr"], WRAM_SIZE))
     print(
-        f"{out}: work RAM after tick {f['stop_tick']} (route ticks consumed {f['route_ticks']})"
+        f"{out}: work RAM after tick {f['stop_tick']} "
+        f"(route ticks consumed {f['route_ticks']})"
     )
     return 0
 

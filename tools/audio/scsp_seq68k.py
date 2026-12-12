@@ -56,6 +56,9 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
+from typing import Any
+
+AsmItem = tuple[Any, ...]
 
 ORIGIN = 0x0400
 STACK = 0x0E00
@@ -129,7 +132,7 @@ LUT = [
 STEP_H, STEP_HR, STEP_L, STEP_LR = range(4)
 
 
-def _emit(step: int) -> list[tuple]:
+def _emit(step: int) -> list[AsmItem]:
     """Write the decoded write: stop if it is at or past the release time;
     fill the ring with the held value up to it; hold its value."""
     t = f"emit{step}"
@@ -165,7 +168,7 @@ def _emit(step: int) -> list[tuple]:
     ]
 
 
-def _period(path: int, then: str, step: int) -> list[tuple]:
+def _period(path: int, then: str, step: int) -> list[AsmItem]:
     """Time the decoded write by the previous path and `path`, then go on to
     `then`, or stop for this pass (resuming at `step`)."""
     return [
@@ -178,7 +181,7 @@ def _period(path: int, then: str, step: int) -> list[tuple]:
     ]
 
 
-def _zero(path: int, then: str, step: int) -> list[tuple]:
+def _zero(path: int, then: str, step: int) -> list[AsmItem]:
     """A zero nibble: repeat the last delta table[0] times (0: 256)."""
     return [
         ("w", 0x1410),  # move.b  (a0),d2    (repeats)
@@ -192,7 +195,7 @@ def _zero(path: int, then: str, step: int) -> list[tuple]:
     ]
 
 
-def _repeat(path: int, then: str, otherwise: str, step: int) -> list[tuple]:
+def _repeat(path: int, then: str, otherwise: str, step: int) -> list[AsmItem]:
     """The next write repeats the last delta, if any repeats are left."""
     return [
         ("w", 0x342C, REPEAT),  # move.w  REPEAT(a4),d2
@@ -203,7 +206,7 @@ def _repeat(path: int, then: str, otherwise: str, step: int) -> list[tuple]:
     ]
 
 
-def _delta() -> list[tuple]:
+def _delta() -> list[AsmItem]:
     """A nonzero nibble in d2: add its delta."""
     return [
         ("w", 0x1430, 0x2000),  # move.b  0(a0,d2.w),d2
@@ -212,7 +215,7 @@ def _delta() -> list[tuple]:
     ]
 
 
-PROGRAM: list[tuple] = [
+PROGRAM: list[AsmItem] = [
     ("label", "entry"),
     ("w", 0x41F9, 0x0010, 0x0000),  # lea     $100000,a0
     ("w", 0x43F9, QUEUE >> 16, QUEUE & 0xFFFF),  # lea $11000,a1
@@ -566,7 +569,7 @@ PROGRAM: list[tuple] = [
 ]
 
 
-def _size(item: tuple) -> int:
+def _size(item: AsmItem) -> int:
     if item[0] == "label":
         return 0
     if item[0] == "w":
@@ -575,8 +578,8 @@ def _size(item: tuple) -> int:
 
 
 def assemble(
-    program: Sequence[tuple] = PROGRAM, origin: int = ORIGIN
-) -> tuple[list[int], dict]:
+    program: Sequence[AsmItem] = PROGRAM, origin: int = ORIGIN
+) -> tuple[list[int], dict[str, int]]:
     """Return the program's 16-bit words and its label addresses."""
     labels: dict[str, int] = {}
     at = origin

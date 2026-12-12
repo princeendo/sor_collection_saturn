@@ -582,7 +582,7 @@ def census(
         }
     obj_pack_bytes = {f: p["pack_bytes"] for f, p in object_packs.items()}
     common_bytes = sum(u for _, u, _ in common_streams.values())
-    region = {}
+    region: dict[int, dict[str, Any]] = {}
     for st in stages:
         one = object_window(st.object_sections, 1, obj_pack_bytes)
         two = object_window(st.object_sections, 2, obj_pack_bytes)
@@ -654,8 +654,10 @@ def census(
     sat = [r.sat_total for r in runs if r.sat_total]
     player_max = max(p["pack_bytes"] for p in players.values())
     stage_max = max(s.total for s in stages)
-    region_max = max(r["region_bytes"] for r in region.values())
-    region_three_max = max(r["region_three_sections_bytes"] for r in region.values())
+    region_max = max(int(r["region_bytes"]) for r in region.values())
+    region_three_max = max(
+        int(r["region_three_sections_bytes"]) for r in region.values()
+    )
     core_low = core_low_set.count()
     core_high = core_high_set.count()
     players_total = sum(p["pack_bytes"] for p in players.values())
@@ -787,35 +789,65 @@ def markdown(result: dict[str, Any], command: str) -> str:
         "",
         "| Region | Budget | Measured | Verdict |",
         "| --- | ---: | ---: | --- |",
-        f"| Player pack (largest) | {kib(PLAYER_BUDGET)} | {kib(v['player_max_bytes'])} | {v['player']} |",
-        f"| Stage pack holding all its art (largest) | {kib(STAGE_BUDGET)} | {kib(v['stage_max_bytes'])} | {v['stage']} |",
-        f"| Stage region: base + `COMMON.PAK` + two sections' objects (largest) | {kib(STAGE_BUDGET)} | {kib(v['stage_region_bytes'])} | {v['stage_region']} |",
-        f"| Stage region with three sections' objects (margin) | {kib(STAGE_BUDGET)} | {kib(v['stage_region_three_sections_bytes'])} | |",
-        f"| `CORE.PAK` (lower to conservative upper) | {kib(CORE_BUDGET)} | {kib(r['core']['lower_bytes'])} to {kib(r['core']['upper_conservative_bytes'])} | {v['core']} |",
-        f"| 4 MiB cart cache (P + COMMON + STG bases + OBJ) | {kib(CART_BYTES)} | {kib(v['cart_cache_bytes'])} | {v['cart_cache']} |",
+        (
+            f"| Player pack (largest) | {kib(PLAYER_BUDGET)} | "
+            f"{kib(v['player_max_bytes'])} | {v['player']} |"
+        ),
+        (
+            f"| Stage pack holding all its art (largest) | {kib(STAGE_BUDGET)} | "
+            f"{kib(v['stage_max_bytes'])} | {v['stage']} |"
+        ),
+        (
+            "| Stage region: base + `COMMON.PAK` + two sections' objects (largest) | "
+            f"{kib(STAGE_BUDGET)} | {kib(v['stage_region_bytes'])} | "
+            f"{v['stage_region']} |"
+        ),
+        (
+            "| Stage region with three sections' objects (margin) | "
+            f"{kib(STAGE_BUDGET)} | {kib(v['stage_region_three_sections_bytes'])} | |"
+        ),
+        (
+            f"| `CORE.PAK` (lower to conservative upper) | {kib(CORE_BUDGET)} | "
+            f"{kib(r['core']['lower_bytes'])} to "
+            f"{kib(r['core']['upper_conservative_bytes'])} | {v['core']} |"
+        ),
+        (
+            f"| 4 MiB cart cache (P + COMMON + STG bases + OBJ) | {kib(CART_BYTES)} | "
+            f"{kib(v['cart_cache_bytes'])} | {v['cart_cache']} |"
+        ),
         "",
         "## Player packs",
         "",
-        "| Pack | Art table | Art range | Frames (seen) | Art | of it estimated | Table | Pack | Worst case |",
+        (
+            "| Pack | Art table | Art range | Frames (seen) | Art | "
+            "of it estimated | Table | Pack | Worst case |"
+        ),
         "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for name, p in r["players"].items():
         lines.append(
-            f"| `P_{name}.PAK` | `{p['table']}` | `{p['art_range']}` | {p['frames']} ({p['frames_observed']}) "
-            f"| {p['art_bytes']:,} | {p['art_estimated_bytes']:,} | {p['table_bytes']:,} | {kib(p['pack_bytes'])} "
+            f"| `P_{name}.PAK` | `{p['table']}` | `{p['art_range']}` | "
+            f"{p['frames']} ({p['frames_observed']}) "
+            f"| {p['art_bytes']:,} | {p['art_estimated_bytes']:,} | "
+            f"{p['table_bytes']:,} | {kib(p['pack_bytes'])} "
             f"| {kib(p['worst_case_bytes'])} |"
         )
     lines += [
         "",
         "## Stage packs holding all their art",
         "",
-        "| Pack | LZ streams | LZ unpacked (of it block maps) | Object art ($AA00) | Stage-only data | Pack |",
+        (
+            "| Pack | LZ streams | LZ unpacked (of it block maps) | "
+            "Object art ($AA00) | Stage-only data | Pack |"
+        ),
         "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for s in r["stages"]:
         lines.append(
-            f"| `STG{s['stage']}.PAK` | {s['lz_streams']} | {s['lz_unpacked_bytes']:,} ({s['lz_block_map_bytes']:,}) | "
-            f"{s['object_art_bytes']:,} | {s['stage_only_data_bytes']:,} | {kib(s['pack_bytes'])} |"
+            f"| `STG{s['stage']}.PAK` | {s['lz_streams']} | "
+            f"{s['lz_unpacked_bytes']:,} ({s['lz_block_map_bytes']:,}) | "
+            f"{s['object_art_bytes']:,} | {s['stage_only_data_bytes']:,} | "
+            f"{kib(s['pack_bytes'])} |"
         )
     lines += [
         "",
@@ -826,23 +858,32 @@ def markdown(result: dict[str, Any], command: str) -> str:
     ]
     for first, p in r["object_packs"].items():
         lines.append(
-            f"| `${first}` | {p['art_bytes']:,} | {p['table_bytes']:,} | {p['pack_bytes']:,} "
-            f"| {', '.join(str(s) for s in p['stages'])} |"
+            f"| `${first}` | {p['art_bytes']:,} | {p['table_bytes']:,} | "
+            f"{p['pack_bytes']:,} | {', '.join(str(s) for s in p['stages'])} |"
         )
     lines += [
         "",
-        f"`COMMON.PAK`: {len(r['common_lz']['streams'])} LZ streams loaded by {COMMON_STAGES} or more stages, "
-        f"{r['common_lz']['unpacked_bytes']:,} bytes unpacked. "
-        f"Menu LZ streams: {len(r['menu_lz']['streams'])}, {r['menu_lz']['unpacked_bytes']:,} bytes.",
+        (
+            f"`COMMON.PAK`: {len(r['common_lz']['streams'])} LZ streams loaded by "
+            f"{COMMON_STAGES} or more stages, "
+            f"{r['common_lz']['unpacked_bytes']:,} bytes unpacked. "
+            f"Menu LZ streams: {len(r['menu_lz']['streams'])}, "
+            f"{r['menu_lz']['unpacked_bytes']:,} bytes."
+        ),
         "",
-        "| Stage | Base | Objects, one section | Two sections (which) | Three sections | Region | Region, three |",
+        (
+            "| Stage | Base | Objects, one section | Two sections (which) | "
+            "Three sections | Region | Region, three |"
+        ),
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for s in r["stages"]:
+        two_objs = ", ".join(str(x) for x in s["objects_two_sections"]) or "-"
         lines.append(
             f"| {s['stage']} | {s['base_bytes']:,} | {s['objects_current_bytes']:,} | "
-            f"{s['objects_two_sections_bytes']:,} ({', '.join(str(x) for x in s['objects_two_sections']) or '-'}) | "
-            f"{s['objects_three_sections_bytes']:,} | {kib(s['region_bytes'])} | {kib(s['region_three_sections_bytes'])} |"
+            f"{s['objects_two_sections_bytes']:,} ({two_objs}) | "
+            f"{s['objects_three_sections_bytes']:,} | {kib(s['region_bytes'])} | "
+            f"{kib(s['region_three_sections_bytes'])} |"
         )
     c = r["core"]
     a = r["attribution"]
@@ -850,19 +891,35 @@ def markdown(result: dict[str, Any], command: str) -> str:
         "",
         "## `CORE.PAK` bounds",
         "",
-        f"- Lower: {c['lower_bytes']:,} bytes read as data on the runs "
-        f"({c['lower_many_stage_bytes']:,} by two or more stages, {c['lower_one_stage_bytes']:,} by one, "
-        f"{c['lower_menu_or_other_bytes']:,} only in menus or elsewhere).",
-        f"- Sound sequence data read by the sound driver: {c['sound_sequence_bytes']:,} bytes (not in either bound).",
-        f"- Upper: {c['upper_bytes']:,} bytes not attributed to code, graphics, sound or fill.",
-        f"- Conservative upper: {c['upper_conservative_bytes']:,} bytes: the upper bound plus the sound "
-        f"sequence data, {c['dma_other_bytes']:,} bytes DMA'd from outside the art tables and LZ streams, "
-        f"{c['read_as_graphics_bytes']:,} bytes of graphics also read as data, and "
-        f"{c['estimated_art_bytes']:,} bytes of estimated art blocks.",
+        (
+            f"- Lower: {c['lower_bytes']:,} bytes read as data on the runs "
+            f"({c['lower_many_stage_bytes']:,} by two or more stages, "
+            f"{c['lower_one_stage_bytes']:,} by one, "
+            f"{c['lower_menu_or_other_bytes']:,} only in menus or elsewhere)."
+        ),
+        (
+            f"- Sound sequence data read by the sound driver: "
+            f"{c['sound_sequence_bytes']:,} bytes (not in either bound)."
+        ),
+        (
+            f"- Upper: {c['upper_bytes']:,} bytes not attributed to code, "
+            "graphics, sound or fill."
+        ),
+        (
+            f"- Conservative upper: {c['upper_conservative_bytes']:,} bytes: "
+            "the upper bound plus the sound sequence data, "
+            f"{c['dma_other_bytes']:,} bytes DMA'd from outside the art tables "
+            "and LZ streams, "
+            f"{c['read_as_graphics_bytes']:,} bytes of graphics also read as data, "
+            f"and {c['estimated_art_bytes']:,} bytes of estimated art blocks."
+        ),
         "",
-        "Attribution of the cartridge: "
-        f"code {a['code_fetched']:,}, graphics {a['graphics']:,}, sound {a['sound']:,}, "
-        f"fill {a['fill']:,}, data read {a['data_read']:,}, unresolved {a['unresolved']:,}.",
+        (
+            "Attribution of the cartridge: "
+            f"code {a['code_fetched']:,}, graphics {a['graphics']:,}, "
+            f"sound {a['sound']:,}, fill {a['fill']:,}, "
+            f"data read {a['data_read']:,}, unresolved {a['unresolved']:,}."
+        ),
         "",
         "Top data readers: "
         + ", ".join(f"`${x['pc']}` {x['bytes']:,}" for x in c["top_readers"]),
@@ -877,8 +934,11 @@ def markdown(result: dict[str, Any], command: str) -> str:
     s = r["sprite_sharing"]
     lines += [
         "",
-        f"Sprite tile sharing in the player window: {s['frames']:,} frames, {s['cells']:,} cells, "
-        f"{s['tiles']:,} distinct tiles, {s['frames_with_shared_tiles']} frames with shared tiles.",
+        (
+            f"Sprite tile sharing in the player window: {s['frames']:,} frames, "
+            f"{s['cells']:,} cells, {s['tiles']:,} distinct tiles, "
+            f"{s['frames_with_shared_tiles']} frames with shared tiles."
+        ),
         "",
     ]
     return "\n".join(lines)

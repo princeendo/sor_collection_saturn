@@ -9,6 +9,7 @@ import zlib
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from pathlib import Path
 
 from tools.host_ref.m68k.aot_kernels import Kernels
@@ -95,7 +96,8 @@ def _popcount16(val: int) -> int:
     return bin(val & 0xFFFF).count("1")
 
 
-# Instruction timing mirrors tools/host_ref/mdrt/m68k.c (M68000 User's Manual, Section 8).
+# Instruction timing mirrors tools/host_ref/mdrt/m68k.c
+# (M68000 User's Manual, Section 8).
 # Index: 0 Dn, 1 An, 2 (An), 3 (An)+, 4 -(An), 5 d16(An), 6 d8(An,Xn),
 # 7 abs.W, 8 abs.L, 9 d16(PC), 10 d8(PC,Xn), 11 #imm.
 _EA_TIME_BW = (0, 0, 4, 4, 6, 8, 10, 8, 12, 8, 10, 4)
@@ -678,7 +680,8 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             lines = [f"cpu->sr = (uint16_t)(cpu->sr | 0x{imm:02X}u);"]
         elif op == 0x023C:
             lines = [
-                f"cpu->sr = (uint16_t)(cpu->sr & (uint16_t)~(AOT_SR_CCR_MASK & ~0x{imm:02X}u));"
+                f"cpu->sr = (uint16_t)(cpu->sr & "
+                f"(uint16_t)~(AOT_SR_CCR_MASK & ~0x{imm:02X}u));"
             ]
         else:
             lines = [f"cpu->sr = (uint16_t)(cpu->sr ^ 0x{imm:02X}u);"]
@@ -842,7 +845,8 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
         dead_all = (
             *loc.setup_lines,
-            f"uint32_t {pfx}_res = ({_ea_read_expr(loc, sz)} - 0x{imm:08X}u) & {SZ_MASK[sz]};",
+            f"uint32_t {pfx}_res = "
+            f"({_ea_read_expr(loc, sz)} - 0x{imm:08X}u) & {SZ_MASK[sz]};",
             _ea_write_stmt(loc, sz, f"{pfx}_res"),
         )
     elif kind == 3:  # ADDI
@@ -852,7 +856,8 @@ def _decode_group0(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
         lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
         dead_all = (
             *loc.setup_lines,
-            f"uint32_t {pfx}_res = ({_ea_read_expr(loc, sz)} + 0x{imm:08X}u) & {SZ_MASK[sz]};",
+            f"uint32_t {pfx}_res = "
+            f"({_ea_read_expr(loc, sz)} + 0x{imm:08X}u) & {SZ_MASK[sz]};",
             _ea_write_stmt(loc, sz, f"{pfx}_res"),
         )
     elif kind == 5:  # EORI
@@ -1014,7 +1019,8 @@ def _decode_group4(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
                 lines.append(f"uint32_t {pfx}_res = aot_sub_{sfx}(cpu, 0u, {pfx}_v);")
                 dead_all = (
                     *loc.setup_lines,
-                    f"uint32_t {pfx}_res = (0u - {_ea_read_expr(loc, sz)}) & {SZ_MASK[sz]};",
+                    f"uint32_t {pfx}_res = "
+                    f"(0u - {_ea_read_expr(loc, sz)}) & {SZ_MASK[sz]};",
                     _ea_write_stmt(loc, sz, f"{pfx}_res"),
                 )
             else:  # NOT
@@ -1413,7 +1419,8 @@ def _decode_group5(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
     lines.append(_ea_write_stmt(loc, sz, f"{pfx}_res"))
     dead_all = (
         *loc.setup_lines,
-        f"uint32_t {pfx}_res = ({_ea_read_expr(loc, sz)} {op_ch} {imm}u) & {SZ_MASK[sz]};",
+        f"uint32_t {pfx}_res = "
+        f"({_ea_read_expr(loc, sz)} {op_ch} {imm}u) & {SZ_MASK[sz]};",
         _ea_write_stmt(loc, sz, f"{pfx}_res"),
     )
     if loc.kind == "dn":
@@ -1536,7 +1543,8 @@ def _decode_group8(rom: RomReader, pc: int, op: int, pfx: str) -> DecodedInsn | 
             lines.append(f"AOT_REFRESH_SKIP({pfx}_dc);")
         else:
             lines.append(
-                f"if (aot_divu(cpu, {dn}u, {pfx}_dv, &{pfx}_dc)) AOT_REFRESH_SKIP({pfx}_dc);"
+                f"if (aot_divu(cpu, {dn}u, {pfx}_dv, &{pfx}_dc)) "
+                f"AOT_REFRESH_SKIP({pfx}_dc);"
             )
         lines.append(f"cyc += {pfx}_dc + {ea_cyc}u;")
         return DecodedInsn(
@@ -1654,7 +1662,8 @@ def _decode_add_sub(
         lines.append(_ea_write_stmt(loc, sz, f"{pfx}_r"))
         dead_all = (
             *loc.setup_lines,
-            f"uint32_t {pfx}_r = ({_ea_read_expr(loc, sz)} {op_ch} cpu->d[{reg}]) & {SZ_MASK[sz]};",
+            f"uint32_t {pfx}_r = "
+            f"({_ea_read_expr(loc, sz)} {op_ch} cpu->d[{reg}]) & {SZ_MASK[sz]};",
             _ea_write_stmt(loc, sz, f"{pfx}_r"),
         )
     else:
@@ -1663,7 +1672,8 @@ def _decode_add_sub(
         lines.append(_ea_write_stmt(dloc, sz, f"{pfx}_r"))
         dead_all = (
             *loc.setup_lines,
-            f"uint32_t {pfx}_r = (cpu->d[{reg}] {op_ch} {_ea_read_expr(loc, sz)}) & {SZ_MASK[sz]};",
+            f"uint32_t {pfx}_r = "
+            f"(cpu->d[{reg}] {op_ch} {_ea_read_expr(loc, sz)}) & {SZ_MASK[sz]};",
             _ea_write_stmt(dloc, sz, f"{pfx}_r"),
         )
     cyc = logic_time(loc.mode, loc.reg, sz, to_ea)
@@ -2336,12 +2346,12 @@ def build_blocks(
 ) -> list[BasicBlock]:
     """Discover and decode static 68000 basic blocks up to the instruction
     budget. With sr_writes (transfer timing, EXP-0071) SR writes and RTE are
-    translated too (sr_write_insn). A BSR or JSR to a static target in natives becomes a direct call
-    of that native routine, a JSR to a run-time target tests it against
-    natives first (dynamic_native_jsr). A block may start at a native entry
-    (EXP-0069): both the interpreter and translated code call a native at
-    the call instruction, so its entry is reached only after the routine
-    declined or by a jump, where the 68000 code runs as written."""
+    translated too (sr_write_insn). A BSR or JSR to a static target in natives
+    becomes a direct call of that native routine, a JSR to a run-time target
+    tests it against natives first (dynamic_native_jsr). A block may start at a
+    native entry (EXP-0069): both the interpreter and translated code call a
+    native at the call instruction, so its entry is reached only after the
+    routine declined or by a jump, where the 68000 code runs as written."""
     queue: deque[int] = deque(seeds)
     visited_entries: set[int] = set()
     forced_entries: set[int] = set()
@@ -2443,7 +2453,7 @@ def split_at_points(
             out.append(blk)
             continue
         bounds = [0, *cuts, len(blk.insns)]
-        for a, b in zip(bounds, bounds[1:]):
+        for a, b in pairwise(bounds):
             insns = blk.insns[a:b]
             last = insns[-1]
             targets = blk.targets if b == len(blk.insns) else []
@@ -2881,7 +2891,8 @@ def _emit_region_fn(
                 out.append(f"static const uint16_t {name}[]{data} = {{ {offs} }};")
     mark = "AOT_COLD " if cold else ""
     out.append(
-        f"{mark}static uint32_t rgn_{rid}(m68k_t *cpu, uint32_t budget, uint32_t lab) {{"
+        f"{mark}static uint32_t rgn_{rid}"
+        f"(m68k_t *cpu, uint32_t budget, uint32_t lab) {{"
     )
     out.append("    uint32_t cyc = 0u;")
     if not relaxed:
@@ -2915,7 +2926,8 @@ def _emit_region_fn(
             static_test(block.entry_pc)
         if block.entry_pc in _RESUMES:
             body.append(
-                f"{indent}AOT_NATIVE_RESUME({_RESUMES[block.entry_pc]}, 0x{block.entry_pc:08X}u);"
+                f"{indent}AOT_NATIVE_RESUME("
+                f"{_RESUMES[block.entry_pc]}, 0x{block.entry_pc:08X}u);"
             )
         body.extend(kernels.emit(block.entry_pc, in_region))
         checksum = checksum_loop([insn.op for insn in block.insns])
@@ -2957,7 +2969,8 @@ def _emit_region_fn(
                 last_off = _start_offsets(seg)[-1]
                 cn = ctx.label()
                 body.append(
-                    f"{indent}if (AOT_UNLIKELY(cyc + {last_off}u >= lim)) goto cold_{cn};"
+                    f"{indent}if (AOT_UNLIKELY(cyc + {last_off}u >= lim)) "
+                    f"goto cold_{cn};"
                 )
                 body.append(f"{indent}warm_{cn}:;")
                 offs_name = f"k_off_{block.entry_pc:06x}_{first.pc:06x}"
@@ -3110,7 +3123,10 @@ def generate_aot_c(
         "#endif",
         '#include "m68k_aot.h"',
         "",
-        "typedef uint32_t (*aot_region_fn)(m68k_t *cpu, uint32_t budget, uint32_t lab);",
+        (
+            "typedef uint32_t (*aot_region_fn)"
+            "(m68k_t *cpu, uint32_t budget, uint32_t lab);"
+        ),
         "",
     ]
     if natives:
@@ -3271,7 +3287,10 @@ def generate_aot_c(
             "            cpu->aot_missed = true; /* no block at this PC (EXP-0076) */",
             "            break;",
             "        }",
-            "        if (k_regions[k_blk_rgn[idx - 1u]](cpu, (uint32_t)(end - cpu->cycles),",
+            (
+                "        if (k_regions[k_blk_rgn[idx - 1u]]"
+                "(cpu, (uint32_t)(end - cpu->cycles),"
+            ),
             "                                          k_blk_lab[idx - 1u]) == 0u) {",
             "            break;",
             "        }",
@@ -3316,7 +3335,7 @@ def generate_aot_c(
             ]
         )
     cold_insns = (
-        sum(len(b.insns) for b, h in zip(blocks, hot) if not h)
+        sum(len(b.insns) for b, h in zip(blocks, hot, strict=True) if not h)
         if hot is not None
         else 0
     )

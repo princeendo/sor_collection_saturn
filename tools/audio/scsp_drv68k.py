@@ -46,10 +46,13 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
+from typing import Any
 
 from tools.audio import m68k_asm as A
 from tools.audio.scsp_seq68k import assemble
 from tools.pack import adp
+
+AsmItem = tuple[Any, ...]
 
 ORIGIN = 0x0400
 STACK = 0x0F00
@@ -130,7 +133,7 @@ def mb(off: int) -> A.Ea:
     return A.absw(MAILBOX + off)
 
 
-def _load_state(base: int) -> list[tuple]:
+def _load_state(base: int) -> list[AsmItem]:
     """d3/a1 and d4/a3 from a (predictor, index) x 2 block of the mailbox."""
     return [
         A.move("w", mb(base), A.d(D3)),
@@ -144,7 +147,7 @@ def _load_state(base: int) -> list[tuple]:
     ]
 
 
-def _fifo_ptr() -> list[tuple]:
+def _fifo_ptr() -> list[AsmItem]:
     """a0 = FIFO + MB_FIFO_R (unsigned)."""
     return [
         A.moveq(0, D0),
@@ -154,7 +157,7 @@ def _fifo_ptr() -> list[tuple]:
     ]
 
 
-def _ring_at(dn: int) -> list[tuple]:
+def _ring_at(dn: int) -> list[AsmItem]:
     """a4/a5 = the left/right ring addresses of sample dn mod RING."""
     return [
         A.andi("w", RING - 1, A.d(dn)),
@@ -165,12 +168,12 @@ def _ring_at(dn: int) -> list[tuple]:
     ]
 
 
-def _play_pos(dn: int) -> list[tuple]:
+def _play_pos(dn: int) -> list[AsmItem]:
     """dn.w = the slots' ring position (d5's integer part)."""
     return [A.move("l", A.d(D5), A.d(dn)), A.swap(dn)]
 
 
-def _sample(src_row: int, pred: int, off: int, out: int) -> list[tuple]:
+def _sample(src_row: int, pred: int, off: int, out: int) -> list[AsmItem]:
     """One channel: predictor += row[off].diff; row = table + row[off].next;
     store. The encoder guarantees the sum fits 16 bits (tools/pack/adp.py),
     so there is no clamp."""
@@ -182,7 +185,7 @@ def _sample(src_row: int, pred: int, off: int, out: int) -> list[tuple]:
     ]
 
 
-def _split() -> list[tuple]:
+def _split() -> list[AsmItem]:
     """A stream byte into d1 = left nibble x 4 and d0 = right nibble x 4."""
     return [
         A.move("b", A.postinc(0), A.d(D0)),
@@ -195,11 +198,11 @@ def _split() -> list[tuple]:
     ]
 
 
-def _stereo() -> list[tuple]:
+def _stereo() -> list[AsmItem]:
     return [*_split(), *_sample(1, D3, D1, 4), *_sample(3, D4, D0, 5)]
 
 
-PROGRAM: list[tuple] = [
+PROGRAM: list[AsmItem] = [
     A.label("entry"),
     A.lea(A.absl(SCSP), 6),
     A.lea(A.absw(TABLE), 2),
@@ -575,8 +578,10 @@ def c_include() -> str:
         f" * (sound RAM 0x{TABLE:04X}). Do not edit. */",
         f"#define SCSP_DRV68K_DECODE 0x{labels['decode']:04X}u",
         f"#define SCSP_DRV68K_RATE {STREAM_RATE}u /* .ADP sample rate */",
-        f"#define SCSP_DRV68K_SLOT_PITCH 0x{SLOT_PITCH:04X}u /* slots 0/1: OCT -1, FNS 462 */",
-        f"#define SCSP_DRV68K_TICK_STEP 0x{TICK_STEP_32K:08X}u /* MB_TICK_STEP: 185.75 samples */",
+        f"#define SCSP_DRV68K_SLOT_PITCH 0x{SLOT_PITCH:04X}u"
+        " /* slots 0/1: OCT -1, FNS 462 */",
+        f"#define SCSP_DRV68K_TICK_STEP 0x{TICK_STEP_32K:08X}u"
+        " /* MB_TICK_STEP: 185.75 samples */",
         "static const uint8_t k_scsp_drv68k[] = {",
         *rows(program()),
         "};",

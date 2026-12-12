@@ -168,7 +168,11 @@ def emit_ym_poll_loop(an: int, *, timing: Timing = Timing.EXACT) -> list[str]:
         "        while (cyc < budget && budget - cyc >= 30u) {",
         "            uint32_t r_cyc = cyc + (cyc >= rdl ? 2u : 0u);",
         "            uint32_t sample = r_cyc + wait;",
-        "            int32_t mclk = (int32_t)(uint32_t)(cpu->cycles + sample - md->cycle_base) * 7 + md->mclk_base;",
+        (
+            "            int32_t mclk = "
+            "(int32_t)(uint32_t)(cpu->cycles + sample - md->cycle_base) * 7"
+            " + md->mclk_base;"
+        ),
         "            if (mclk >= md->ym_busy_mclk) break;",
         "            if (cyc >= rdl) { rdl = cyc + 128u; cyc += 2u; }",
         "            cyc += 12u + wait;",

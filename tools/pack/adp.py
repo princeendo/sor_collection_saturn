@@ -183,7 +183,7 @@ class ChannelState:
     predictor: int = 0
     index: int = 0
 
-    def copy(self) -> "ChannelState":
+    def copy(self) -> ChannelState:
         return ChannelState(self.predictor, self.index)
 
 
@@ -240,7 +240,7 @@ def encode_stereo(
         raise ValueError("channels differ in length")
     hi = encode_channel(left, ls)
     lo = encode_channel(right, rs)
-    return bytes((h << 4) | l for h, l in zip(hi, lo))
+    return bytes((h << 4) | lo_nib for h, lo_nib in zip(hi, lo, strict=True))
 
 
 def decode_stereo(
@@ -289,7 +289,7 @@ class AdpHeader:
         return body + struct.pack(">I", zlib.crc32(body))
 
     @classmethod
-    def unpack(cls, blob: bytes) -> "AdpHeader":
+    def unpack(cls, blob: bytes) -> AdpHeader:
         if len(blob) < HEADER_BYTES or blob[:4] != MAGIC:
             raise ValueError("not an .ADP header")
         if struct.unpack_from(">I", blob, 60)[0] != zlib.crc32(blob[:60]):

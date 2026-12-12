@@ -74,9 +74,10 @@ _NAMES = {
         "build_vdp1_sprites commit_staged configure_line_scroll configure_map_copy"
         " configure_nbg_plane convert_cram digest_words ls_regs_access map_regs_access"
         " md_cram_to_rgb1555 plane_cells plane_size pnd_2word put_map put_plane_entry"
-        " range_dirty read_vram_word reset_state retarget_sprite_cmds select_line_scroll"
-        " select_map_copy shadow_copy stage_back_color sync_planes sync_scroll_registers"
-        " shadow_update tile_dirty update_plane_dirty upload_tiles video_line chunk_in"
+        " range_dirty read_vram_word reset_state retarget_sprite_cmds"
+        " select_line_scroll select_map_copy shadow_copy stage_back_color sync_planes"
+        " sync_scroll_registers shadow_update tile_dirty update_plane_dirty"
+        " upload_tiles video_line chunk_in"
     ),
     4: _words(  # saturn_sound.c, src/audio/ym_scsp.c, tools/host_ref/mdrt/md_dac.c
         "sound_write sound_write_body io_ram16 io_ram8 io_ram_read16 io_reg16"

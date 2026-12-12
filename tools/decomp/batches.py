@@ -13,7 +13,8 @@ Stage 1 ... Stage 8, ending. Then:
 - routines no route ran are "static only", by how ``callgraph.py`` found
   them (triage: some may be data that decodes as code).
 
-    ./invenv.sh python -m tools.decomp.batches MANIFEST RUN_DIR [--json OUT] [--markdown OUT]
+    ./invenv.sh python -m tools.decomp.batches MANIFEST RUN_DIR \
+        [--json OUT] [--markdown OUT]
 
 RUN_DIR holds ``<route>.first`` and ``<route>.ctx`` per route; route names
 starting ``2p-`` are two-player, ``duel`` the Duel route,
@@ -28,9 +29,9 @@ import argparse
 import json
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-
+from typing import Any
 
 SOUND_BASE = 0x040000
 IN_GAME = 0x14
@@ -45,7 +46,7 @@ MODE_NAMES = {
 }
 
 
-def routine_insns(r: dict) -> set[int]:
+def routine_insns(r: Mapping[str, Any]) -> set[int]:
     out: set[int] = set()
     for a, _, lens in r["ranges"]:
         pc = int(a, 16)
@@ -78,7 +79,7 @@ def place(mode: int, stage: int) -> tuple[int, str]:
     return 1, "boot, logos, title and attract"
 
 
-def batches(manifest: dict, run_dir: Path) -> dict:
+def batches(manifest: dict[str, Any], run_dir: Path) -> dict[str, Any]:
     how = {r["start"]: r["how"] for r in manifest["routines"]}
     insns = {r["start"]: routine_insns(r) for r in manifest["routines"]}
     entries = {int(r["start"], 16): r["start"] for r in manifest["routines"]}
@@ -128,18 +129,17 @@ def batches(manifest: dict, run_dir: Path) -> dict:
                 groups["duel"].append(r)
             else:
                 groups["continue, game over and attract"].append(r)
-    order = (
-        ["boot, logos, title and attract", "menus and select"]
-        + [f"stage {n}" for n in range(1, 9)]
-        + [
-            "ending",
-            "two-player only",
-            "duel",
-            "continue, game over and attract",
-            "sound driver (68000)",
-        ]
-    )
-    names = order + sorted(g for g in groups if g not in order)
+    batch_order = [
+        "boot, logos, title and attract",
+        "menus and select",
+        *[f"stage {n}" for n in range(1, 9)],
+        "ending",
+        "two-player only",
+        "duel",
+        "continue, game over and attract",
+        "sound driver (68000)",
+    ]
+    names = batch_order + sorted(g for g in groups if g not in batch_order)
     out = []
     counted: set[int] = set()
     for i, name in enumerate(n for n in names if groups.get(n)):
@@ -159,7 +159,7 @@ def batches(manifest: dict, run_dir: Path) -> dict:
     return {"routines": len(how), "batches": out}
 
 
-def markdown(result: dict) -> str:
+def markdown(result: dict[str, Any]) -> str:
     lines = [
         "| Batch | Routines | Instructions | Found by |",
         "| --- | ---: | ---: | --- |",
@@ -167,7 +167,8 @@ def markdown(result: dict) -> str:
     for b in result["batches"]:
         found = ", ".join(f"{k} {v}" for k, v in sorted(b["how"].items()))
         lines.append(
-            f"| {b['batch']}. {b['name']} | {b['routines']} | {b['instructions']:,} | {found} |"
+            f"| {b['batch']}. {b['name']} | {b['routines']} "
+            f"| {b['instructions']:,} | {found} |"
         )
     return "\n".join(lines) + "\n"
 

@@ -31,6 +31,7 @@ import struct
 import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 MAGIC = b"SPAK"
 VERSION = 1
@@ -75,7 +76,7 @@ def build(
     if not entries:
         raise ValueError("a pack needs at least one entry")
     order = sorted(entries, key=lambda e: e.address)
-    for a, b in zip(order, order[1:]):
+    for a, b in pairwise(order):
         if a.address == b.address:
             raise ValueError(f"two entries for ${a.address:06X}")
     data = bytearray()
@@ -156,7 +157,7 @@ def parse(blob: bytes) -> Pack:
     if len(data) != data_bytes or zlib.crc32(data) != data_crc:
         raise ValueError("SPAK data CRC mismatch")
     index = [struct.unpack_from(">IIII", index_raw, ENTRY * i) for i in range(count)]
-    for (a, n, off, size), nxt in zip(index, index[1:] + [None]):
+    for (a, _n, off, size), nxt in zip(index, [*index[1:], None], strict=True):
         if off + size > data_bytes or (nxt is not None and nxt[0] <= a):
             raise ValueError("SPAK index out of order or past the data")
     return Pack(kind, edition, align, data_offset, data_bytes, index, data)

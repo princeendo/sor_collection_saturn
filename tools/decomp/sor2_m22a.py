@@ -37,6 +37,7 @@ import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from tools.decomp import batches as batches_mod
 from tools.decomp import callgraph, parity
@@ -45,7 +46,8 @@ from tools.pack import pack_sor2, sor2_census, sor2_layout, spak
 
 REPO = Path(__file__).resolve().parents[2]
 WHOLE_GAME = ("1p-brawl", "1p-air", "1p-grapple", "2p-ab-brawl", "2p-ms-air")
-ROUTES = WHOLE_GAME + (
+ROUTES = (
+    *WHOLE_GAME,
     "char0",
     "char1",
     "char2",
@@ -66,17 +68,17 @@ def summary_line(path: Path) -> dict[str, str]:
     return dict(re.findall(r"(\w+)=([0-9A-Fx]+)", text))
 
 
-def check_routes(out: Path, routes: Sequence[str]) -> tuple[bool, dict]:
-    info: dict = {}
+def check_routes(out: Path, routes: Sequence[str]) -> tuple[bool, dict[str, Any]]:
+    info: dict[str, Any] = {}
     ok = True
     for name in routes:
         s = summary_line(out / f"{name}.out")
-        frames = int(
-            re.search(r"(\d+) frames", (out / f"{name}.out").read_text()).group(1)
-        )
+        m = re.search(r"(\d+) frames", (out / f"{name}.out").read_text())
+        assert m is not None
+        frames = int(m.group(1))
         ctx = batches_mod.read_ctx(out / f"{name}.ctx")
         last_stage = max(st for _, st, _ in ctx.values())
-        r = {
+        r: dict[str, Any] = {
             "ticks": frames,
             "faulted": int(s.get("faulted", "1")),
             "lag_free_giveups": int(s.get("lag_free_giveups", "-1")),
@@ -88,7 +90,7 @@ def check_routes(out: Path, routes: Sequence[str]) -> tuple[bool, dict]:
             and r["lag_free_giveups"] == 0
             and (name not in WHOLE_GAME or last_stage >= ENDING_STAGE)
         )
-        ok &= r["pass"]
+        ok = ok and bool(r["pass"])
         info[name] = r
     return ok, info
 
@@ -113,7 +115,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     routes = [r for r in args.routes.split(",") if r]
     rom = args.rom.read_bytes()
     out = args.out
-    report: dict = {
+    report: dict[str, Any] = {
         "command": args.command,
         "rom_sha256": __import__("hashlib").sha256(rom).hexdigest(),
     }
@@ -164,7 +166,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # 4-5. Data reads and packs.
     runs = [sor2_census.load_run(out / n, len(rom)) for n in routes]
-    detail: dict = {}
+    detail: dict[str, Any] = {}
     census = sor2_census.census(rom, runs, detail=detail)
     data = detail["route_data"] - detail["route_sound"]
     sor2 = out / "packs" / "SOR2"
@@ -235,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     obj_name = {int(v["first"], 16): k for k, v in layout["objects"].items()}
     new_sections = []
     for st in census["stages"]:
-        committed = next(
+        committed: dict[str, list[str]] = next(
             (x["sections"] for x in layout["stages"] if x["stage"] == st["stage"]), {}
         )
         for sec, firsts in st["object_sections"].items():
@@ -276,12 +278,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{'PASS' if v else 'FAIL'}  {k}")
     pc = report["pack_coverage"]
     print(
-        f"{'pass' if pc['pass'] else 'FAIL'}  (reported, M2.1b) pack coverage: art DMAs missing "
-        f"{pc['art_dma_missing']}, LZ streams missing {len(pc['lz_missing'])}, DAC missing {pc['dac_missing']}"
+        f"{'pass' if pc['pass'] else 'FAIL'}  (reported, M2.1b) pack coverage: "
+        f"art DMAs missing {pc['art_dma_missing']}, LZ streams missing "
+        f"{len(pc['lz_missing'])}, DAC missing {pc['dac_missing']}"
     )
     print(
-        f"{manifest['routine_count']} routines, {len(ran)} ran; {len(pcs):,} executed instructions, "
-        f"{len(missing)} missing; data reads {data.count():,} B, packed {set_packed:,} B of {array:,}"
+        f"{manifest['routine_count']} routines, {len(ran)} ran; "
+        f"{len(pcs):,} executed instructions, {len(missing)} missing; "
+        f"data reads {data.count():,} B, packed {set_packed:,} B of {array:,}"
     )
     print("M2.2a GATE " + ("PASS" if report["gate_pass"] else "FAIL"))
     return 0 if report["gate_pass"] else 1

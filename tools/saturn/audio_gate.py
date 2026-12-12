@@ -50,6 +50,7 @@ import sys
 import wave
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from tools.pack import adp
 
@@ -99,9 +100,9 @@ def fit(
     ms = [model(ref, i, tau) for i in range(n0, n0 + n)]
     ys = cap[n0 : n0 + n]
     den = sum(m * m for m in ms)
-    g = sum(m * y for m, y in zip(ms, ys)) / den if den else 0.0
+    g = sum(m * y for m, y in zip(ms, ys, strict=False)) / den if den else 0.0
     sig = sum(y * y for y in ys)
-    err = sum((y - g * m) ** 2 for m, y in zip(ms, ys))
+    err = sum((y - g * m) ** 2 for m, y in zip(ms, ys, strict=False))
     return g, (err / sig if sig else 1.0)
 
 
@@ -154,7 +155,8 @@ def locate_play(
     then searches +-400 samples). An envelope correlation was tried first
     and missed by 1.5 s under loud effects (M2.3-audio step 8)."""
     lags = range(max(0, near - int(span * RATE)), near + int(span * RATE), 40)
-    # 800 samples rank 6,600 lags cheaply but one may fit by chance; 8,000 settle the best 20.
+    # 800 samples rank 6,600 lags cheaply but one may fit by chance; 8,000
+    # settle the best 20.
     coarse = sorted(lags, key=lambda t: fit(ref, cap, t, t + 3 * RATE, 800)[1])[:20]
     return min(coarse, key=lambda t: fit(ref, cap, t, t + 3 * RATE, 8000)[1])
 
@@ -183,13 +185,13 @@ def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
 
 def check_play(
     cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
-) -> dict:
+) -> dict[str, Any]:
     hdr, _, _ = adp.parse(blob)
     # One wrap more than is checked: the scan reaches the play's end, which
     # may lie past the last checked seam.
     left, right = adp.playback(blob, wraps + 1)
     loop = hdr.loop_end - hdr.loop_start
-    out: dict = {"start": start, "seams": []}
+    out: dict[str, Any] = {"start": start, "seams": []}
     taus = {}
     for name, ref, cap in (("left", left, cl), ("right", right, cr)):
         n0 = start + int(2 * RATE)
@@ -204,7 +206,7 @@ def check_play(
         wrap = hdr.loop_end + j * loop
         seams += [("wrap", j + 1, wrap), ("rejoin", j + 1, wrap + hdr.loop_head_bytes)]
     for kind, j, s in seams:
-        row: dict = {"kind": kind, "index": j, "stream_sample": s}
+        row: dict[str, Any] = {"kind": kind, "index": j, "stream_sample": s}
         ok = True
         for name, ref, cap in (("left", left, cl), ("right", right, cr)):
             tau, g = taus[name]
@@ -231,7 +233,7 @@ def check_play(
             around = [
                 abs(cap[i] - cap[i - 1]) for i in range(c - WIN, c - SEAM_GUARD)
             ] + [abs(cap[i] - cap[i - 1]) for i in range(c + SEAM_GUARD + 1, c + WIN)]
-            r = {
+            rec: dict[str, Any] = {
                 "tau_before": round(tb - tau, 3),
                 "tau_after": round(ta - tau, 3),
                 "resid_db_before": round(10 * math.log10(rb), 1) if rb > 0 else -999,
@@ -241,17 +243,23 @@ def check_play(
                 "near_err": round(near_err, 1),
                 "max_err_around": round(err_around, 1),
             }
-            r["no_drop_or_repeat"] = (
+            rec["no_drop_or_repeat"] = (
                 abs(ta - tb) < MAX_DTAU
-                and r["resid_db_after"] <= r["resid_db_before"] + 6
+                and rec["resid_db_after"] <= rec["resid_db_before"] + 6
             )
-            r["no_step"] = r["step_at_seam"] <= r["max_step_around"]
-            r["matches_near_seam"] = near_err <= max(2 * err_around, NEAR_FLOOR)
-            ok &= r["no_drop_or_repeat"] and r["no_step"] and r["matches_near_seam"]
-            row[name] = r
+            rec["no_step"] = rec["step_at_seam"] <= rec["max_step_around"]
+            rec["matches_near_seam"] = near_err <= max(2 * err_around, NEAR_FLOOR)
+            ok = (
+                ok
+                and bool(rec["no_drop_or_repeat"])
+                and bool(rec["no_step"])
+                and bool(rec["matches_near_seam"])
+            )
+            row[name] = rec
         row["seamless"] = ok
         out["seams"].append(row)
-    # A fit that never locked (wrong start, wrong stream) must not pass on its seams (M2.3-audio step 8).
+    # A fit that never locked (wrong start, wrong stream) must not pass on its
+    # seams (M2.3-audio step 8).
     out["locked"] = all(
         0.5 <= out[f"{c}_gain"] <= 1.2 and out[f"{c}_resid_db"] <= -20
         for c in ("left", "right")
@@ -277,7 +285,7 @@ def block_rms(
         k = math.floor(p)
         m = (
             ref[k] + (ref[k + 1] - ref[k]) * (p - k)
-            if 0 <= k and k + 1 < len(ref)
+            if k >= 0 and k + 1 < len(ref)
             else 0.0
         )
         e += (cap[i] - g * m) ** 2
@@ -292,11 +300,11 @@ def scan_events(
     taus: dict[str, tuple[float, float]],
     n0: int,
     n1: int,
-) -> dict:
+) -> dict[str, Any]:
     """Every 100 ms block in [n0, n1) whose difference from the host decode
     is louder than EVENT_RMS, grouped into events, each with the side it is
     heard on; and the loudest block that is not an event."""
-    events: list[dict] = []
+    events: list[dict[str, Any]] = []
     quiet_max = 0.0
     for b in range(n0, n1 - WIN, WIN):
         lr = block_rms(left, cl, *taus["left"], b)
@@ -330,10 +338,10 @@ def check(
     wraps: Sequence[int],
     search_from: float = 5.0,
     near: float | None = None,
-) -> dict:
+) -> dict[str, Any]:
     cl, cr = read_wav(capture)
     blob = stream.read_bytes()
-    plays = []
+    plays: list[dict[str, Any]] = []
     at = int(search_from * RATE)  # past the BIOS start-up sound
     ref_l, _ = adp.playback(blob, 0)
     for w in wraps:
@@ -358,7 +366,7 @@ SOAK_LEVEL = 100  # RMS: a block quieter than this has no sound
 FRAME_HZ = 59.94
 
 
-def soak(state: Path, capture: Path, seconds: float) -> dict:
+def soak(state: Path, capture: Path, seconds: float) -> dict[str, Any]:
     from tools.saturn.sor2_slice_probe import find_probe, read_state
 
     f = find_probe(read_state(state)).fields
@@ -373,7 +381,8 @@ def soak(state: Path, capture: Path, seconds: float) -> dict:
         )
         for b in range(0, len(cl) - n, n)
     ]
-    # The game's first sound: the first loud block after the BIOS start-up sound and the quiet that follows it.
+    # The game's first sound: the first loud block after the BIOS start-up
+    # sound and the quiet that follows it.
     boot_quiet = next((i for i, v in enumerate(level) if v <= SOAK_LEVEL), len(level))
     first = next(
         (i for i in range(boot_quiet, len(level)) if level[i] > SOAK_LEVEL), len(level)
@@ -383,7 +392,7 @@ def soak(state: Path, capture: Path, seconds: float) -> dict:
         for i in range(first, len(level))
         if level[i] <= SOAK_LEVEL
     ]
-    res = {
+    res: dict[str, Any] = {
         "frames": f["frames"],
         "seconds": round(f["frames"] / FRAME_HZ, 1),
         "queue_drops": f["audio_starves"],
@@ -452,15 +461,32 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"gain {p['left_gain']:.4f}, right resid {p['right_resid_db']:.1f} dB"
         )
         for s in p["seams"]:
-            print(
-                f"  {s['kind']:6} {s['index']}: {'SEAMLESS' if s['seamless'] else 'FAIL'}  "
-                f"L {s['left'] if isinstance(s['left'], str) else (s['left']['tau_before'], s['left']['tau_after'], s['left']['step_at_seam'], s['left']['max_step_around'])}  "
-                f"R {s['right'] if isinstance(s['right'], str) else (s['right']['tau_before'], s['right']['tau_after'], s['right']['step_at_seam'], s['right']['max_step_around'])}"
+            lv = (
+                s["left"]
+                if isinstance(s["left"], str)
+                else (
+                    s["left"]["tau_before"],
+                    s["left"]["tau_after"],
+                    s["left"]["step_at_seam"],
+                    s["left"]["max_step_around"],
+                )
             )
+            rv = (
+                s["right"]
+                if isinstance(s["right"], str)
+                else (
+                    s["right"]["tau_before"],
+                    s["right"]["tau_after"],
+                    s["right"]["step_at_seam"],
+                    s["right"]["max_step_around"],
+                )
+            )
+            status = "SEAMLESS" if s["seamless"] else "FAIL"
+            print(f"  {s['kind']:6} {s['index']}: {status}  L {lv}  R {rv}")
         for e in p["events"]:
             print(
-                f"  event {e['start'] / RATE:7.2f}-{e['end'] / RATE:7.2f} s: {e['side']:5} "
-                f"(L {e['left_rms']}, R {e['right_rms']} RMS)"
+                f"  event {e['start'] / RATE:7.2f}-{e['end'] / RATE:7.2f} s:"
+                f" {e['side']:5} (L {e['left_rms']}, R {e['right_rms']} RMS)"
             )
         print(f"  loudest other 100 ms block: {p['quiet_max_rms']} RMS")
     print("AUDIO " + ("PASS" if res["seamless"] else "FAIL"))

@@ -450,9 +450,8 @@ def classify(
         if e in out:
             continue
         if sound_base is not None and e >= sound_base and e not in triage:
-            out[e] = (
-                "sound"  # after the inner rule: a lifted driver routine credits its inner entries
-            )
+            # after the inner rule: a lifted driver routine credits its inner entries
+            out[e] = "sound"
         else:
             out[e] = RECORDED.get(triage.get(e, ""), "open")
     return out

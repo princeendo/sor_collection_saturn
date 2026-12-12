@@ -85,7 +85,7 @@ def block(words: tuple[int, ...]) -> list[dict[str, int]]:
         vals = words[
             HEADER_WORDS + k * len(CP_FIELDS) : HEADER_WORDS + (k + 1) * len(CP_FIELDS)
         ]
-        cps.append(dict(zip(CP_FIELDS, vals)))
+        cps.append(dict(zip(CP_FIELDS, vals, strict=True)))
     if done != 0x444F4E45:
         print("warning: the bench had not finished", file=sys.stderr)
     if words[5]:
@@ -96,7 +96,8 @@ def block(words: tuple[int, ...]) -> list[dict[str, int]]:
 def results(path: Path) -> int:
     cps = find_results(read_state(path))
     print(
-        "frame  flags       replay  build  decoder  commit  (SH-2 cycles, cold)  renderer %frame  "
+        "frame  flags       replay  build  decoder  commit"
+        "  (SH-2 cycles, cold)  renderer %frame  "
         "tiles v1 map_cells rebuilds cmds queued_B direct_B cost"
     )
     for c in cps:
@@ -107,9 +108,11 @@ def results(path: Path) -> int:
         )
         renderer = rep - dec + bld + com
         print(
-            f"{c['frame']:5d}  {flags:<33s} {rep:7d} {bld:6d} {dec:7d} {com:6d}  renderer {renderer:7d} "
-            f"{100.0 * renderer / FRAME_CYCLES:5.2f}%  {c['tiles']:4d} {c['tiles_v1']:4d} {c['map_cells']:5d} {c['map_rebuilds']:2d} "
-            f"{c['sprite_cmds']:4d} {c['queued_bytes']:6d} {c['direct_bytes']:6d} {c['cost']:6d}"
+            f"{c['frame']:5d}  {flags:<33s} {rep:7d} {bld:6d} {dec:7d} {com:6d}"
+            f"  renderer {renderer:7d} {100.0 * renderer / FRAME_CYCLES:5.2f}%"
+            f"  {c['tiles']:4d} {c['tiles_v1']:4d} {c['map_cells']:5d}"
+            f" {c['map_rebuilds']:2d} {c['sprite_cmds']:4d}"
+            f" {c['queued_bytes']:6d} {c['direct_bytes']:6d} {c['cost']:6d}"
             f"{'  UNSUPPORTED' if c['unsupported'] else ''}"
         )
     return 0
@@ -148,7 +151,7 @@ def pictures(
     if len(runs) < len(names):
         print(f"only {len(runs)} pictures for {len(names)} checkpoints")
         status = 1
-    for name, frame in zip(names, runs):
+    for name, frame in zip(names, runs, strict=False):
         host = read_ppm(host_dir / f"host-{name}.ppm")
         sat = read_ppm(frame)
         n = compare(host, sat, (0, 8))

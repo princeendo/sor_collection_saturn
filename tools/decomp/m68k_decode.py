@@ -3,13 +3,13 @@
 A complete decoder for the 68000 instruction set as far as static routine
 enumeration needs it (strict as a disassembler is: a byte immediate's
 extension word must be ``$00xx`` or ``$FFxx`` and a static bit number in
-range, as an assembler writes them, which rejects most data): each instruction's length, whether it is legal
-(opcode and addressing mode), whether execution falls through, and its
-static branch, jump or call target. It does not say what an instruction
-computes. ``tools.host_ref.m68k.aot_recomp.decode_insn`` decodes for
-translation and declines what the translator leaves to the interpreter
-(SR writes, ``MOVEP``, idle polls, ...); this one declines only illegal
-encodings (68000, not 68010+).
+range, as an assembler writes them, which rejects most data): each
+instruction's length, whether it is legal (opcode and addressing mode),
+whether execution falls through, and its static branch, jump or call target.
+It does not say what an instruction computes.
+``tools.host_ref.m68k.aot_recomp.decode_insn`` decodes for translation and
+declines what the translator leaves to the interpreter (SR writes, ``MOVEP``,
+idle polls, ...); this one declines only illegal encodings (68000, not 68010+).
 """
 
 from __future__ import annotations
@@ -55,13 +55,13 @@ class Insn:
 
 def _u16(rom: bytes, a: int) -> int | None:
     return (
-        int.from_bytes(rom[a : a + 2], "big") if 0 <= a and a + 2 <= len(rom) else None
+        int.from_bytes(rom[a : a + 2], "big") if a >= 0 and a + 2 <= len(rom) else None
     )
 
 
 def _u32(rom: bytes, a: int) -> int | None:
     return (
-        int.from_bytes(rom[a : a + 4], "big") if 0 <= a and a + 4 <= len(rom) else None
+        int.from_bytes(rom[a : a + 4], "big") if a >= 0 and a + 4 <= len(rom) else None
     )
 
 
@@ -251,9 +251,7 @@ def decode(rom: bytes, pc: int) -> Insn | None:
             b.ea(ea6, 2, DATA)
         elif (op & 0xFFC0) == 0x40C0:  # MOVE from SR
             b.ea(ea6, 2, DATA_ALT)
-        elif (op & 0xFFC0) == 0x44C0:  # MOVE to CCR
-            b.ea(ea6, 2, DATA)
-        elif (op & 0xFFC0) == 0x46C0:  # MOVE to SR
+        elif (op & 0xFFC0) == 0x44C0 or (op & 0xFFC0) == 0x46C0:  # MOVE to CCR
             b.ea(ea6, 2, DATA)
         elif (op & 0xFF00) in (
             0x4000,
@@ -326,11 +324,11 @@ def decode(rom: bytes, pc: int) -> Insn | None:
         if opm in (3, 7):  # DIVU/DIVS, MULU/MULS
             b.ea(ea6, 2, DATA)
         elif opm in (4, 5, 6) and mode in (0, 1):
-            if hi == 0x8 and opm == 4:  # SBCD
-                pass
-            elif hi == 0xC and opm == 4:  # ABCD
-                pass
-            elif hi == 0xC and ((op >> 3) & 0x3F) in (0x28, 0x29, 0x31):  # EXG
+            if (
+                (hi == 0x8 and opm == 4)
+                or (hi == 0xC and opm == 4)
+                or (hi == 0xC and ((op >> 3) & 0x3F) in (0x28, 0x29, 0x31))
+            ):  # SBCD
                 pass
             else:
                 b.ok = False

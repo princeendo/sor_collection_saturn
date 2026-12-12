@@ -63,10 +63,11 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
-from tools.decomp.batches import SOUND_BASE, IN_GAME, read_ctx, routine_insns
+from tools.decomp.batches import IN_GAME, SOUND_BASE, read_ctx, routine_insns
 from tools.saturn.pad_script import Line, parse
 from tools.saturn.picture_compare import compare
 from tools.saturn.ppm_tools import read_ppm
@@ -152,7 +153,7 @@ def mdrt_wram(mdrt: Path, rom: Path, script_text: str, work: Path, name: str) ->
     return image.read_bytes()
 
 
-def p2_join(work: Path, rom: Path, candidate: Path | None) -> dict:
+def p2_join(work: Path, rom: Path, candidate: Path | None) -> dict[str, Any]:
     """The clause on the reference, its failure case, and a candidate if given."""
     mdrt = work / "run_mdrt_ref"
     join = parse((SCRIPTS / "sor2_p2_join.txt").read_text())
@@ -171,9 +172,11 @@ def p2_join(work: Path, rom: Path, candidate: Path | None) -> dict:
     def fmt(diff: Iterable[tuple[int, int, int]]) -> list[str]:
         return [f"${a:06X} {r:02X}/{c:02X}" for a, r, c in diff]
 
-    result: dict = {
+    result: dict[str, Any] = {
         "join_tick": JOIN_TICK,
-        "p2_object": f"${0xFF0000 + P2_OBJECT[0]:06X}-${0xFF0000 + P2_OBJECT[1] - 1:06X}",
+        "p2_object": (
+            f"${0xFF0000 + P2_OBJECT[0]:06X}-${0xFF0000 + P2_OBJECT[1] - 1:06X}"
+        ),
         "join_vs_idle_at_join_tick": fmt(p2_object_diff(ref, idle_img)),
         "join_vs_idle_tick_before": fmt(p2_object_diff(before, before_idle)),
         "reference_repeat": fmt(p2_object_diff(ref, again)),
@@ -251,7 +254,7 @@ def lifted_entries(game_dir: Path = GAME_SRC) -> set[int]:
     return out
 
 
-def cold_code_clause(hot: Sequence[int], game_dir: Path = GAME_SRC) -> dict:
+def cold_code_clause(hot: Sequence[int], game_dir: Path = GAME_SRC) -> dict[str, Any]:
     """The files marked ``SOR2_COLD_CODE`` (compiled for size on the Saturn,
     sor2_game.h) hold none of ``hot``, the entries doing 99% of Stage 1's
     work (``hot_set``): a hot entry compiled for size would cost frame time."""
@@ -292,8 +295,8 @@ def inside_entries(game_dir: Path = GAME_SRC) -> dict[int, set[int]]:
 
 
 def slice_scope(
-    routines: Sequence[dict], first: Mapping[int, int], end_tick: int
-) -> dict:
+    routines: Sequence[dict[str, Any]], first: Mapping[int, int], end_tick: int
+) -> dict[str, Any]:
     game: set[int] = set()
     sound: set[int] = set()
     insns: set[int] = set()
@@ -324,7 +327,7 @@ def read_targets(path: Path) -> list[tuple[int, int]]:
     return out
 
 
-def owners(routines: Sequence[dict]) -> dict[int, set[int]]:
+def owners(routines: Sequence[dict[str, Any]]) -> dict[int, set[int]]:
     """Each decoded instruction's entries."""
     out: dict[int, set[int]] = {}
     for r in routines:
@@ -335,7 +338,7 @@ def owners(routines: Sequence[dict]) -> dict[int, set[int]]:
 
 
 def dispatch_targets(
-    routines: Sequence[dict], pairs: Iterable[tuple[int, int]]
+    routines: Sequence[dict[str, Any]], pairs: Iterable[tuple[int, int]]
 ) -> set[int]:
     """Targets of a run's indirect JMP or JSR made from other code: no entry
     holds both the jump and its target. A jump table inside one routine
@@ -345,7 +348,9 @@ def dispatch_targets(
     return {t for t, s in pairs if not own.get(s, set()) & own.get(t, set())}
 
 
-def inner_entries(routines: Sequence[dict], dispatched: Iterable[int] = ()) -> set[int]:
+def inner_entries(
+    routines: Sequence[dict[str, Any]], dispatched: Iterable[int] = ()
+) -> set[int]:
     """Entries that are only a point inside other code: found as a pointer
     in data (not as a call or vector target), with their first instruction
     inside a routine that is called or vectored to, or inside a lower entry
@@ -373,8 +378,11 @@ def inner_entries(routines: Sequence[dict], dispatched: Iterable[int] = ()) -> s
 
 
 def hot_set(
-    routines: Sequence[dict], counts: Mapping[int, int], ticks: int, seeds: set[int]
-) -> dict:
+    routines: Sequence[dict[str, Any]],
+    counts: Mapping[int, int],
+    ticks: int,
+    seeds: set[int],
+) -> dict[str, Any]:
     """Stage 1's executed instructions per tick, owned by routine entry.
 
     An instruction several entries share belongs to the lowest entry that
@@ -441,7 +449,7 @@ def slice_first(run_dir: Path) -> dict[int, int]:
     return first
 
 
-def scope(run_dir: Path) -> dict:
+def scope(run_dir: Path) -> dict[str, Any]:
     routines = json.loads((run_dir / "sor2_manifest.json").read_text())["routines"]
     ctx = read_ctx(run_dir / "2p.ctx")
     start, end = stage1_window(ctx)
@@ -460,7 +468,7 @@ def scope(run_dir: Path) -> dict:
     }
 
 
-def call_edges(manifest: Mapping, within: set[int]) -> dict[int, set[int]]:
+def call_edges(manifest: Mapping[str, Any], within: set[int]) -> dict[int, set[int]]:
     """Caller entry -> callee entries, both in ``within``: static calls (each
     routine's call sites, owned by every routine holding the site) and
     jump or pointer tables (from every routine holding a site that reads
@@ -546,7 +554,7 @@ def lift_queue(
     per_tick: Mapping[int, float],
     done: set[int],
     seeds: set[int],
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """The entries of ``edges`` not in ``done``, each after every entry it
     calls (callees first). Mutually recursive entries form one group, lifted
     together. The 68000 sound driver's entries come after the game's:
@@ -587,7 +595,7 @@ def lift_queue(
         for d in deps:
             group_callers[d].add(g)
 
-    def key(g: int) -> tuple:
+    def key(g: int) -> tuple[bool, float, float, int]:
         members = groups[g]
         return (
             members[0] >= SOUND_BASE,
@@ -596,9 +604,9 @@ def lift_queue(
             members[0],
         )
 
-    heap = [key(g) + (g,) for g in range(len(groups)) if pending[g] == 0]
+    heap = [(*key(g), g) for g in range(len(groups)) if pending[g] == 0]
     heapq.heapify(heap)
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     while heap:
         *_, g = heapq.heappop(heap)
         for e in groups[g]:
@@ -619,11 +627,11 @@ def lift_queue(
         for c in group_callers[g]:
             pending[c] -= 1
             if pending[c] == 0:
-                heapq.heappush(heap, key(c) + (c,))
+                heapq.heappush(heap, (*key(c), c))
     return out
 
 
-def run_dispatch(run_dir: Path, routines: Sequence[dict]) -> set[int]:
+def run_dispatch(run_dir: Path, routines: Sequence[dict[str, Any]]) -> set[int]:
     """Cross-routine indirect targets of the two-player route to Stage 1's
     end, the join script and the route without the held life
     (sor2_m22b.sh writes all three)."""
@@ -635,7 +643,7 @@ def run_dispatch(run_dir: Path, routines: Sequence[dict]) -> set[int]:
     return dispatch_targets(routines, pairs)
 
 
-def queue(run_dir: Path) -> list[dict]:
+def queue(run_dir: Path) -> list[dict[str, Any]]:
     manifest = json.loads((run_dir / "sor2_manifest.json").read_text())
     routines = manifest["routines"]
     start, end = stage1_window(read_ctx(run_dir / "2p.ctx"))
@@ -663,7 +671,7 @@ def parity_clause(
     report: Path | None,
     native_report: Path | None = None,
     inside: Mapping[int, set[int]] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """The parity clause from tests/parity/sor2_parity.sh's report and the
     whole-game native run's (tests/parity/sor2_native_run.sh), which must
     end "native run: PASS". An ``@inside`` entry (``inside``: entry to the
@@ -691,7 +699,7 @@ def parity_clause(
     )
     native_ok = bool(native) and native[-1] == "native run: PASS"
     ok = bool(lines) and lines[-1] == "parity: PASS" and not missing and native_ok
-    out: dict = {
+    out: dict[str, Any] = {
         "pass": ok,
         "lifted_entries": len(lifted),
         "report": lines,
@@ -776,7 +784,9 @@ def read_native_lost(report: Path | None) -> list[int] | None:
     return [int(x) for x in m.group(1).split()] if m else None
 
 
-def genesis_latency(pads: Path | None, window: tuple[int, int]) -> dict | None:
+def genesis_latency(
+    pads: Path | None, window: tuple[int, int]
+) -> dict[str, Any] | None:
     """The Genesis reference's pad sample to V(n+1), in frames, over frames
     [first, end): from run_mdrt --pad-log (the first pad data port read of
     each frame, master clocks after its VBlank start) to the next VBlank
@@ -802,13 +812,13 @@ def genesis_latency(pads: Path | None, window: tuple[int, int]) -> dict | None:
     }
 
 
-def read_route_run(summary: Path) -> dict:
+def read_route_run(summary: Path) -> dict[str, Any]:
     """The figures of a Saturn route run (tools/saturn/sor2_slice_run.sh's
     summary.txt, from tools/saturn/sor2_slice_probe.py summary, and the
     heavy frames' busy from heavy.csv beside it)."""
     text = summary.read_text()
 
-    def one(pattern: str, cast=int):
+    def one(pattern: str, cast: Callable[[str], Any] = int) -> Any:
         m = re.search(pattern, text, re.M)
         return cast(m.group(1)) if m else None
 
@@ -837,11 +847,11 @@ def read_route_run(summary: Path) -> dict:
 
 
 def fps_clause(
-    run: Mapping | None,
+    run: Mapping[str, Any] | None,
     play: tuple[int, int],
     accepted: frozenset[int] = ACCEPTED_LATE_FRAMES,
     reference_lost: Sequence[int] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Stage 1 two-player co-op holds 60.0 fps: the Saturn route run (no
     cartridge: stock 2 MiB, probe version 6 or later) plays all of Stage 1,
     every commit in Stage 1's play is on time except the accepted frames,
@@ -858,15 +868,16 @@ def fps_clause(
 
     def judge(
         late: Sequence[int], heavy: Mapping[int, int], lost: Sequence[int] | None
-    ) -> dict:
-        out: dict = {
+    ) -> dict[str, Any]:
+        out: dict[str, Any] = {
             "stage1_play_frames": [first, end - 1],
             "accepted": sorted(accepted),
         }
         whys = []
         if (run["probe_version"] or 0) < ROUTE_PROBE_VERSION:
             whys.append(
-                f"probe version {run['probe_version']}, needs {ROUTE_PROBE_VERSION} (heavy frames)"
+                f"probe version {run['probe_version']}, "
+                f"needs {ROUTE_PROBE_VERSION} (heavy frames)"
             )
         if run["starves"] is None:
             whys.append("the summary lacks the stream's starves")
@@ -890,11 +901,13 @@ def fps_clause(
         else:
             if len(run["late_listed"]) < run["late"]:
                 whys.append(
-                    f"only {len(run['late_listed'])} of {run['late']} late commits are listed"
+                    f"only {len(run['late_listed'])} of {run['late']} "
+                    "late commits are listed"
                 )
             if (run["route_ticks"] or 0) < end:
                 whys.append(
-                    f"the run stopped at route tick {run['route_ticks']}, before Stage 1's end ({end})"
+                    f"the run stopped at route tick {run['route_ticks']}, "
+                    f"before Stage 1's end ({end})"
                 )
             if run["v1_dropped"]:
                 whys.append(f"{run['v1_dropped']} VDP1 lists dropped")
@@ -945,7 +958,9 @@ def fps_clause(
     return out
 
 
-def timeline_clause(run: Mapping | None, genesis: Mapping | None = None) -> dict:
+def timeline_clause(
+    run: Mapping[str, Any] | None, genesis: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     """Rule 3's timeline measured against the Genesis reference: the Saturn
     shows frame n's sample at V(n+1), every pad step had new SMPC results,
     every VDP1 plot in the frame log ends before V(n+1), and the Saturn's
@@ -969,7 +984,8 @@ def timeline_clause(run: Mapping | None, genesis: Mapping | None = None) -> dict
             and latency - genesis["mean"] >= TIMELINE_MAX_ADDED_FRAMES
         ):
             whys.append(
-                f"sample to V(n+1) {latency} frames against the Genesis's {genesis['mean']}"
+                f"sample to V(n+1) {latency} frames "
+                f"against the Genesis's {genesis['mean']}"
             )
         if fresh is None or run["pad_steps"] is None or fresh != run["pad_steps"]:
             whys.append(f"new SMPC results at {fresh} of {run['pad_steps']} pad steps")
@@ -981,7 +997,7 @@ def timeline_clause(run: Mapping | None, genesis: Mapping | None = None) -> dict
 
     lat, fresh = run["latency_frames"], run["pads_fresh"]
     whys = judge(lat, fresh)
-    out: dict = {
+    out: dict[str, Any] = {
         "sample_to_plane_latch_frames": lat,
         "genesis": genesis,
         "added_frames": None
@@ -1022,8 +1038,8 @@ def nohold_script(route: str, ticks: int = NOHOLD_TICKS) -> str:
     """The route cut to ``ticks`` (run_mdrt runs exactly a script's spans):
     the script for the route without the held life."""
     return (
-        f"# The M2.2a route cut at tick {ticks} (tools/decomp/sor2_m22b.py nohold-script).\n"
-        + cut_script(parse(route), ticks)
+        f"# The M2.2a route cut at tick {ticks} "
+        "(tools/decomp/sor2_m22b.py nohold-script).\n" + cut_script(parse(route), ticks)
     )
 
 
@@ -1031,7 +1047,7 @@ def nohold_clause(
     ctx: Mapping[int, tuple[int, int, int]],
     native_report: Path | None,
     pictures: Path | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """The route without the held life (NOHOLD_TICKS ticks): on the
     reference it plays Stage 1, then the best players screen (mode $28),
     then the title (mode 4), never leaving Stage 1; the whole-game native
@@ -1070,7 +1086,7 @@ def nohold_clause(
     shown = picture_clause(pictures, NOHOLD_PICTURE_TICKS)
     if shown["pass"] is False:
         whys.append("a picture differs: " + shown.get("why", ""))
-    out: dict = {
+    out: dict[str, Any] = {
         "pass": False if whys else (True if shown["pass"] else None),
         "ticks": len(ticks),
         "game_over_tick": ticks[over] if over is not None else None,
@@ -1098,14 +1114,14 @@ PICTURE_FAILURE_PIXEL = (160, 210)
 
 def picture_clause(
     pictures: Path | None, ticks: Sequence[int] = STAGE1_PICTURE_TICKS
-) -> dict:
+) -> dict[str, Any]:
     """The slice shows what the reference shows during Stage 1 play: at each
     tick the held Saturn picture equals the host reference's in every pixel.
     Failure case: the first pair with one bottom-line pixel changed (a stale
     sprite pixel) is rejected."""
     if pictures is None:
         return {"pass": None, "why": "no Stage 1 pictures (PICTURES)"}
-    out: dict = {"ticks": list(ticks), "mismatched": {}, "missing": []}
+    out: dict[str, Any] = {"ticks": list(ticks), "mismatched": {}, "missing": []}
     sample = None
     for t in ticks:
         host_path, sat_path = pictures / f"host-{t}.ppm", pictures / f"saturn-{t}.ppm"
@@ -1149,7 +1165,7 @@ def gate(
     route_run: Path | None = None,
     pictures: Path | None = None,
     nohold_pictures: Path | None = None,
-) -> dict:
+) -> dict[str, Any]:
     sc = scope(run_dir)
     play = stage1_play(read_ctx(run_dir / "2p.ctx"), read_display(run_dir / "2p.ctx"))
     run = read_route_run(route_run / "summary.txt") if route_run is not None else None
@@ -1282,20 +1298,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     sc, hot = report["scope"]["slice"], report["scope"]["stage1_work"]
     print(
         f"slice: {sc['entries']} entries ({sc['game_entries']} game, "
-        f"{sc['sound_driver_entries']} sound driver), {sc['instruction_starts_executed']} "
+        f"{sc['sound_driver_entries']} sound driver), "
+        f"{sc['instruction_starts_executed']} "
         f"instruction starts run; {sc['seed_entries_in_slice']} seeded, "
         f"{sc['to_lift_beyond_seeds']} to lift"
     )
     print(
         f"stage 1 work: {hot['non_idle_instructions_per_tick_mean']} insns/tick; "
-        f"entries for share {hot['entries_for_share']}; seeds own {hot['seed_share']:.1%}, "
+        f"entries for share {hot['entries_for_share']}; "
+        f"seeds own {hot['seed_share']:.1%}, "
         f"sound driver {hot['sound_driver_share']:.1%}"
     )
     for name, c in report["clauses"].items():
         state = {True: "PASS", False: "FAIL", None: "OPEN"}[c["pass"]]
-        print(
-            f"{name}: {state} {json.dumps({k: v for k, v in c.items() if k not in ('pass', 'report')})}"
-        )
+        rest = {k: v for k, v in c.items() if k not in ("pass", "report")}
+        print(f"{name}: {state} {json.dumps(rest)}")
     print("gate:", "PASS" if report["gate_pass"] else "not passed")
     return 0 if report["gate_pass"] else 1
 

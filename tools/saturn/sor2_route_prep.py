@@ -8,7 +8,8 @@ section change in the bot's progress.log, at most eight (the report's rows);
 the last window ends with the route.
 
 Usage: invenv.sh python -m tools.saturn.sor2_route_prep BOT_DIR OUT_DIR [--no-hold-life]
-       invenv.sh python -m tools.saturn.sor2_route_prep ROUTE_FILE OUT_DIR --ends E1,E2,...
+       invenv.sh python -m tools.saturn.sor2_route_prep ROUTE_FILE OUT_DIR \
+           --ends E1,E2,...
 Long routes (whole-game bot routes, EXP-0067): the window table is 32-bit,
 the host's work RAM trace goes through a pipe into the check writer instead
 of a file, and --every sets the frames between checks (default 10; 60 keeps
@@ -41,8 +42,9 @@ BOOT_END = 1860
 MAX_WINDOWS = 8
 
 
-def windows(log, total):
-    ends, last = [BOOT_END], None
+def windows(log: Path, total: int) -> list[int]:
+    ends: list[int] = [BOOT_END]
+    last: tuple[str, str] | None = None
     for line in log.read_text().splitlines():
         fields = line.split()
         if "section" not in fields:
@@ -54,13 +56,13 @@ def windows(log, total):
         last = key
     ends = [e for e in ends if e < total] + [total]
     while len(ends) > MAX_WINDOWS:  # merge the two shortest neighbours
-        sizes = [b - a for a, b in zip([0] + ends[:-1], ends)]
+        sizes = [b - a for a, b in zip([0, *ends[:-1]], ends, strict=True)]
         i = min(range(1, len(ends) - 1), key=lambda k: sizes[k] + sizes[k + 1])
         del ends[i]
     return ends
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("bot_dir")
     parser.add_argument("out_dir")
@@ -81,10 +83,11 @@ def main():
         if (
             len(ends) > MAX_WINDOWS
             or ends[-1] != total
-            or any(b <= a for a, b in zip([0] + ends[:-1], ends))
+            or any(b <= a for a, b in zip([0, *ends[:-1]], ends, strict=True))
         ):
             raise SystemExit(
-                f"--ends must rise to the route's {total} frames in at most {MAX_WINDOWS} windows"
+                f"--ends must rise to the route's {total} frames "
+                f"in at most {MAX_WINDOWS} windows"
             )
     elif bot.is_dir():
         ends = windows(bot / "progress.log", total)
@@ -174,7 +177,10 @@ def main():
     )
     pipe_dir = tempfile.mkdtemp(prefix="trace-", dir=out)
     fifo = os.path.join(pipe_dir, "host.wram")
-    os.mkfifo(fifo)
+    mkfifo = getattr(os, "mkfifo", None)
+    if mkfifo is None:
+        raise SystemExit("os.mkfifo is not available on this platform")
+    mkfifo(fifo)
     run = [
         str(out / "host"),
         "--natives",
@@ -205,7 +211,7 @@ def main():
             stdout=check_out,
         )
         result = subprocess.run(
-            run + ["ntsc-u", ROM, str(out / "run"), *spans],
+            [*run, "ntsc-u", ROM, str(out / "run"), *spans],
             check=True,
             capture_output=True,
             text=True,

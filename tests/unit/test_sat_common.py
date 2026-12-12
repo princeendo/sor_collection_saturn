@@ -181,8 +181,8 @@ def test_pad_script_compact_route_decodes_to_the_same_ticks() -> None:
     assert all(1 <= t <= 255 for t, _ in spans)
     got = [pads[k] for t, k in spans for _ in range(t)]
     want = [
-        (pad_script.saturn_mask(l.p1), pad_script.saturn_mask(l.p2))
-        for l in lines
-        for _ in range(l.ticks)
+        (pad_script.saturn_mask(line.p1), pad_script.saturn_mask(line.p2))
+        for line in lines
+        for _ in range(line.ticks)
     ]
     assert got == want

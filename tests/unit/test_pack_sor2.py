@@ -43,7 +43,8 @@ def test_lz_copy_before_start_is_an_error() -> None:
 
 
 def test_lz_continuation_stops_at_block_end() -> None:
-    # The flag byte after the block looks like a continuation (%011xxxxx) but ends the block.
+    # The flag byte after the block looks like a continuation (%011xxxxx)
+    # but ends the block.
     ops = bytes([0x01]) + b"q" + bytes([0x80, 0x01])
     stream = (
         struct.pack("<H", 2 + len(ops))
@@ -230,7 +231,7 @@ def test_saturn_spak_reader_matches_python(tmp_path: Path) -> None:
     ).stdout.split("\n")
     assert out[0] == "open 0"
     pak = spak.parse(blob)
-    for a, line in zip(addrs, out[1:]):
+    for a, line in zip(addrs, out[1:], strict=False):
         _, off, size = line.split()
         want = pak.lookup(a)
         if want is None:
@@ -340,7 +341,7 @@ def test_pass_difference_check_fails_a_loose_pass() -> None:
     from tools.pack import render_bgm_streams as R
 
     R.check_pass_difference("ok", {"median_db": 0.17, "control": {"median_db": 2.2}})
-    with pytest.raises(ValueError, match="over 0.25"):
+    with pytest.raises(ValueError, match=r"over 0\.25"):
         R.check_pass_difference(
             "loose", {"median_db": 0.3, "control": {"median_db": 2.2}}
         )

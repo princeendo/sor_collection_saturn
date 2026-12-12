@@ -827,7 +827,8 @@ def test_aot_matches_interpreter_bit_for_bit(tmp_path: Path) -> None:
 extern uint32_t m68k_aot_run(m68k_t *cpu, uint32_t max_cycles);
 
 static void run_case(const uint8_t *rom, uint32_t rom_size, bool use_aot,
-                     const uint32_t *budgets, size_t nb, md_system_t *out, uint8_t *wram) {
+                     const uint32_t *budgets, size_t nb, md_system_t *out,
+                     uint8_t *wram) {
     memset(wram, 0xA5, MD_WRAM_SIZE);
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(out, wram, vram, rom, rom_size, false);
@@ -1121,7 +1122,7 @@ def test_aot_regions_and_segments_match_interpreter(
     rom_ba[sub_pc : sub_pc + len(sub_words) * 2] = _assemble_words(sub_words)
     rom_bytes = bytes(rom_ba)
 
-    c_src, stats = generate_aot_c(rom_bytes, max_insns=2000, hot_insns=hot_insns)
+    c_src, _stats = generate_aot_c(rom_bytes, max_insns=2000, hot_insns=hot_insns)
     assert "blk_000500:" in c_src and "blk_000506:" in c_src
     assert "k_off_000500_000506" in c_src and "k_off_000506_000506" in c_src
     assert "AOT_REFRESH_BLOCK" in c_src and "goto blk_" in c_src

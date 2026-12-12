@@ -1,17 +1,25 @@
-"""Experiment: read g_exp_samp (S2SAMPL0) from a state; per slow frame, samples by function and phase."""
+"""Experiment: read g_exp_samp (S2SAMPL0) from a state.
 
-import os, sys, struct, bisect
+Per slow frame, prints samples by function and phase.
+"""
+
+import bisect
+import os
+import struct
+import sys
 from collections import Counter
-from tools.saturn.frame_records import read_state
-from tools.saturn.sor2_slice_probe import _swap16, HIGH_WRAM, HIGH_WRAM_SIZE
 from pathlib import Path
 
+from tools.saturn.frame_records import read_state
+from tools.saturn.sor2_slice_probe import HIGH_WRAM, HIGH_WRAM_SIZE, _swap16
+
 state = read_state(Path(sys.argv[1]))
-syms = sorted(
-    (int(a, 16), n.lstrip("_"))
-    for a, t, n in (l.split()[:3] for l in open(sys.argv[2]) if len(l.split()) >= 3)
-    if t in "tTwW"
-)
+with open(sys.argv[2]) as sym_file:
+    syms = sorted(
+        (int(a, 16), n.lstrip("_"))
+        for a, t, n in (line.split()[:3] for line in sym_file if len(line.split()) >= 3)
+        if t in "tTwW"
+    )
 keys = [a for a, _ in syms]
 
 

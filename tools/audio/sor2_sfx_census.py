@@ -40,6 +40,7 @@ import struct
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 TABLE = 0x0429CE
 EFFECT_FIRST, EFFECT_LAST = 0x20, 0x56
@@ -51,7 +52,7 @@ SILENCE = 32  # |sample| at or below this (-60 dBFS) is silent
 RATES = (32000, 16000)
 
 
-def table_entry(rom: bytes, index: int) -> dict | None:
+def table_entry(rom: bytes, index: int) -> dict[str, Any] | None:
     off = struct.unpack_from(">I", rom, TABLE + 4 * index)[0]
     if off == 0:
         return None
@@ -63,7 +64,7 @@ def table_entry(rom: bytes, index: int) -> dict | None:
     return out
 
 
-def channels(events: Sequence[tuple[int, int, int]]) -> dict:
+def channels(events: Sequence[tuple[int, int, int]]) -> dict[str, Any]:
     """The YM2612 channels keyed on and PSG channels given a volume."""
     fm, psg, addr = set(), set(), 0
     for _, p, v in events:
@@ -88,10 +89,10 @@ def mean_square(x: Sequence[int], n: int) -> float:
     return sum(v * v for v in x[:n]) / n if n else 0.0
 
 
-def summarise(events: Sequence[tuple[int, int, int]], inject: int) -> dict:
+def summarise(events: Sequence[tuple[int, int, int]], inject: int) -> dict[str, Any]:
     """Write counts and timing of the events from the request's frame on."""
     after = [e for e in events if e[0] >= (inject - 1) * FRAME_MCLK]
-    out = {
+    out: dict[str, Any] = {
         "fm_writes": sum(1 for _, p, _ in after if p < 4),
         "psg_writes": sum(1 for _, p, _ in after if p == 4),
         "dac_writes": sum(1 for _, p, _ in after if p > 4),
@@ -106,7 +107,9 @@ def summarise(events: Sequence[tuple[int, int, int]], inject: int) -> dict:
 BASELINE = 0x0500  # ignored by the driver: the paused stage's own output
 
 
-def render(bin_dir: Path, log: Path, first: int, n: int, rate: int, work: Path):
+def render(
+    bin_dir: Path, log: Path, first: int, n: int, rate: int, work: Path
+) -> tuple[Sequence[int], Sequence[int]]:
     from tools.pack import render_bgm_streams as rb
 
     left, right, _ = rb.render_pcm(
@@ -117,19 +120,18 @@ def render(bin_dir: Path, log: Path, first: int, n: int, rate: int, work: Path):
 
 
 def measure_one(
-    bin_dir: Path, game: dict, request: int, work: Path, base: Path
-) -> dict:
+    bin_dir: Path, game: dict[str, Any], request: int, work: Path, base: Path
+) -> dict[str, Any]:
     """`base`: the BASELINE request's log, whose render is taken off this one's."""
     from tools.pack import render_bgm_streams as rb
 
     inject = game["inject_frame"]
     log = rb.sound_log(bin_dir, game, request, inject + WINDOW_FRAMES - 2064, work)
-    row = {"request": f"${request:04X}"}
+    row: dict[str, Any] = {"request": f"${request:04X}"}
     row.update(summarise(rb.read_log(log), inject))
     first = (inject - 1) * FRAME_MCLK
-    seconds = (
-        max(row["last_write_frame"], 0) + 2
-    ) * FRAME_MCLK / MCLK_HZ + 1.0  # 1 s release tail
+    last_frame = int(row["last_write_frame"])
+    seconds = (max(last_frame, 0) + 2) * FRAME_MCLK / MCLK_HZ + 1.0  # 1 s release tail
     level = {}
     for rate in RATES:
         n = math.ceil(seconds * rate)

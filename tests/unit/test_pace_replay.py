@@ -1,6 +1,7 @@
 """Frame pacing replay (EXP-0087), on synthetic frame times."""
 
 from collections.abc import Callable
+from itertools import pairwise
 
 from tools.saturn.pace_replay import (
     REFRESH_TICKS,
@@ -46,7 +47,7 @@ def test_step_ahead_shows_every_frame_in_order() -> None:
     t, shows = ahead(steps, [CONV] * len(steps))
     assert [f for _, f in shows] == list(range(len(steps)))
     vbs = [v for v, _ in shows]
-    assert all(b > a for a, b in zip(vbs, vbs[1:]))
+    assert all(b > a for a, b in pairwise(vbs))
     assert shows[-1][0] * REFRESH_TICKS >= t
 
 

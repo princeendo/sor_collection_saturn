@@ -31,8 +31,8 @@ Method (cartridge bytes only; no symbol file):
    and state tables that no instruction names directly) is read; each
    entry that is plausible code and either is a known instruction start or
    follows a terminating instruction (``RTS``, ``RTE``, ``RTR``, ``BRA``,
-   ``JMP``) becomes a root (``"how": "data-pointer"``). Steps 2-4 then run again, and step 5 repeats until
-   nothing new is found.
+   ``JMP``) becomes a root (``"how": "data-pointer"``). Steps 2-4 then run
+   again, and step 5 repeats until nothing new is found.
 6. **After a return.** When step 5 finds nothing, the address right after
    each known ``RTS``, ``RTE``, ``RTR``, ``BRA`` or ``JMP`` that is not yet
    code is tried; plausible code there becomes a root (``"how":
@@ -65,6 +65,7 @@ import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from tools.decomp.m68k_decode import (
     KIND_BRANCH,
@@ -157,7 +158,7 @@ class Graph:
         self.routines: dict[int, Routine] = {}
         self.code: dict[int, int] = {}  # instruction start -> length
         self.covered = bytearray(len(rom))  # 2 at an instruction start, 1 inside one
-        self.tables: dict[int, dict] = {}
+        self.tables: dict[int, dict[str, Any]] = {}
         self.rejected: set[int] = set()
         self._checking = 0  # inside a plausibility walk
         self.sweep = True  # step 5: pointer runs in data
@@ -496,7 +497,9 @@ class Graph:
                 if self.covered[pc] == 1:
                     good = False
                     break
-                n = self.decode(pc).length
+                insn = self.decode(pc)
+                assert insn is not None
+                n = insn.length
                 if any(
                     pc + k < self.size and self.covered[pc + k] == 2
                     for k in range(1, n)
@@ -522,7 +525,9 @@ class Graph:
 
     def mark(self, r: Routine) -> None:
         for pc in r.insns:
-            n = self.decode(pc).length
+            insn = self.decode(pc)
+            assert insn is not None
+            n = insn.length
             self.code[pc] = n
             self.covered[pc] = 2
             for k in range(1, n):
@@ -542,7 +547,9 @@ class Graph:
 
     def harvest(self, queue: list[int], seen: set[int]) -> None:
         for pc in sorted(self.code):
-            for _, addr in self.decode(pc).addresses:
+            insn = self.decode(pc)
+            assert insn is not None
+            for _, addr in insn.addresses:
                 if addr in seen or not self.in_rom(addr) or self.in_data(addr):
                     continue
                 seen.add(addr)
@@ -651,7 +658,8 @@ class Graph:
             insn = self.decode(pc)
             after = pc + n
             if (
-                insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP)
+                insn is not None
+                and insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP)
                 and after < self.size
                 and self.covered[after] == 0
                 and self.plausible(after)
@@ -697,7 +705,7 @@ class Graph:
     def ranges(self, pcs: Iterable[int]) -> list[tuple[int, int, str]]:
         """Contiguous runs of instructions: (start, end, lengths), lengths
         one digit per instruction in order (its byte length / 2)."""
-        out: list[list] = []
+        out: list[list[Any]] = []
         for pc in sorted(pcs):
             n = self.code[pc]
             if out and pc == out[-1][1]:
@@ -707,7 +715,7 @@ class Graph:
                 out.append([pc, pc + n, [str(n // 2)]])
         return [(a, b, "".join(lens)) for a, b, lens in out]
 
-    def manifest(self) -> dict:
+    def manifest(self) -> dict[str, Any]:
         routines = []
         for start in sorted(self.routines):
             r = self.routines[start]
@@ -768,9 +776,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(m, indent=1) + "\n")
     print(
-        f"{m['routine_count']} routines ({m['by_how']}), {m['instruction_count']:,} instructions, "
-        f"{m['code_bytes']:,} B of code, {len(m['tables'])} tables, {m['dynamic_sites']} computed "
-        f"jumps/calls, {m['address_constants_not_code']} address constants not code"
+        f"{m['routine_count']} routines ({m['by_how']}), "
+        f"{m['instruction_count']:,} instructions, "
+        f"{m['code_bytes']:,} B of code, {len(m['tables'])} tables, "
+        f"{m['dynamic_sites']} computed jumps/calls, "
+        f"{m['address_constants_not_code']} address constants not code"
     )
     return 0
 

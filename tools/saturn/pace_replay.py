@@ -173,7 +173,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name, (t, shows) in runs:
         o = outcome(t, shows, n)
         print(
-            f"{name:10s} {o.refreshes:9d} {o.lost:6d} {o.shown:7d} {o.repeated:8d} {o.skipped:7d}"
+            f"{name:10s} {o.refreshes:9d} {o.lost:6d} {o.shown:7d}"
+            f" {o.repeated:8d} {o.skipped:7d}"
         )
     return 0
 

@@ -13,9 +13,10 @@ The queue holds every game routine (below the 68000 sound driver at
 inside other code (``sor2_m22b.inner_entries``). Each entry comes after
 every entry it calls, so its callees exist as C; mutually recursive entries
 form one group. An entry that jumps into another routine's code comes
-after that routine (``tail_edges``; the ``tails`` column). Among entries ready at once, the one the earliest route in
-``ROUTES`` reaches first goes first: the two-player route's entries in game
-order (Stage 2, then Stage 3 ...), then what only the other routes run.
+after that routine (``tail_edges``; the ``tails`` column). Among entries ready
+at once, the one the earliest route in ``ROUTES`` reaches first goes first: the
+two-player route's entries in game order (Stage 2, then Stage 3 ...), then what
+only the other routes run.
 
 Each row names the route parity should capture the entry on
 (``tests/parity/sor2_parity.sh``'s ``@route``) and its first tick there
@@ -30,6 +31,7 @@ import heapq
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 from tools.decomp.batches import SOUND_BASE, place, read_ctx, routine_insns
 from tools.decomp.sor2_m22b import (
@@ -91,7 +93,9 @@ def first_runs(
     return out
 
 
-def tail_edges(routines: Sequence[Mapping], within: set[int]) -> dict[int, set[int]]:
+def tail_edges(
+    routines: Sequence[Mapping[str, Any]], within: set[int]
+) -> dict[int, set[int]]:
     """Entry -> the entries whose code it jumps into. A ``BRA``/``JMP`` into
     another routine's body makes that code part of both routines in the
     manifest; the code belongs to the routine with the nearest entry at or
@@ -119,7 +123,7 @@ def order_queue(
     done: set[int],
     runs: Mapping[int, tuple[int, str, int, str]],
     tails: Mapping[int, set[int]] | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """The entries of ``edges`` not in ``done``, callees (and the owners of
     code they jump into, ``tails``) first. Among the groups ready at once,
     the one with the earliest (route rank, tick) of any member goes first,
@@ -144,13 +148,13 @@ def order_queue(
         for d in deps:
             waiting[d].add(g)
 
-    def key(g: int) -> tuple:
+    def key(g: int) -> tuple[int, int, int]:
         rank, _, tick, _ = min(runs[e] for e in groups[g])
         return (rank, tick, groups[g][0])
 
-    heap = [key(g) + (g,) for g in range(len(groups)) if pending[g] == 0]
+    heap = [(*key(g), g) for g in range(len(groups)) if pending[g] == 0]
     heapq.heapify(heap)
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     while heap:
         *_, g = heapq.heappop(heap)
         for e in groups[g]:
@@ -172,11 +176,13 @@ def order_queue(
         for c in waiting[g]:
             pending[c] -= 1
             if pending[c] == 0:
-                heapq.heappush(heap, key(c) + (c,))
+                heapq.heappush(heap, (*key(c), c))
     return out
 
 
-def queue(run_dir: Path, routes: Sequence[str] = ROUTES) -> tuple[list[dict], dict]:
+def queue(
+    run_dir: Path, routes: Sequence[str] = ROUTES
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
     manifest = json.loads((run_dir / "sor2_manifest.json").read_text())
     routines = manifest["routines"]
     runs = first_runs(run_dir, routes)

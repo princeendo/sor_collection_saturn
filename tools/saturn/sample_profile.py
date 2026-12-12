@@ -44,7 +44,8 @@ LOW_HIST_OFFSET = 0x00228800 - 0x00200000
 
 
 def histogram(low_wram: bytes) -> tuple[list[int], int, int]:
-    """(High WRAM buckets, other, wait); Mednafen keeps work RAM as little-endian words."""
+    """(High WRAM buckets, other, wait); Mednafen keeps work RAM as
+    little-endian words."""
     words = struct.unpack_from(f"<{BUCKETS + 2}H", low_wram, HIST_OFFSET)
     return list(words[:BUCKETS]), words[BUCKETS], words[BUCKETS + 1]
 

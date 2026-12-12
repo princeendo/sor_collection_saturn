@@ -31,7 +31,8 @@ def test_skipped_addresses_are_dropped() -> None:
 
 def test_not_taken_branch_fallthrough_becomes_entry() -> None:
     rom = bytearray(b"\x4e\x71" * 0x800)  # NOP-filled
-    # 0x400 MOVEQ #0,D0; 0x402 BNE.S 0x410 (not taken -> falls through to 0x404 NOP; 0x406 NOP)
+    # 0x400 MOVEQ #0,D0; 0x402 BNE.S 0x410
+    # (not taken -> falls through to 0x404 NOP; 0x406 NOP)
     struct.pack_into(">HH", rom, 0x400, 0x7000, 0x660C)
     trace = ["F 1", "000400 0", "000402 1", "000404 2", "000406 3"]
     counts = entries_from_trace(RomReader(bytes(rom)), trace, set())

@@ -164,7 +164,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 wrong.append(f"{name} ${a:06X}")
     results.append(
         (
-            "packs: every entry holds the cartridge bytes or the unpacked stream at its address",
+            "packs: every entry holds the cartridge bytes or the unpacked stream"
+            " at its address",
             not wrong,
             f"{entries:,} entries" + (f"; wrong {wrong[:5]}" if wrong else ""),
         )
@@ -178,7 +179,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ok = len(ents) == len(plays) and all(
             data[e["offset"] : e["offset"] + e["samples"]]
             == bytes((v - 128) & 0xFF for v, _ in sor2_dac.writes(p))
-            for e, p in zip(ents, plays)
+            for e, p in zip(ents, plays, strict=True)
         )
         results.append(
             (
@@ -204,8 +205,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             (
                 "coverage: every route-time data read is in CORE_US.PAK's index",
                 missing.count() == 0,
-                f"{(detail['route_data'] - detail['route_sound']).count():,} B read; missing "
-                f"{missing.count()} B"
+                f"{(detail['route_data'] - detail['route_sound']).count():,} B read; "
+                f"missing {missing.count()} B"
                 + (
                     f" from {[f'${a:06X}+{n}' for a, n in missing.ranges()[:5]]}"
                     if missing.count()
@@ -256,29 +257,34 @@ def main(argv: Sequence[str] | None = None) -> int:
                     excess = max(excess, int(p_[3]) - int(p_[4]))
         results.append(
             (
-                "object window ($AA00) tile sharing within a frame (reported, M2.1a open question)",
+                "object window ($AA00) tile sharing within a frame"
+                " (reported, M2.1a open question)",
                 True,
-                f"{shared:,} of {frames:,} frames; {cells:,} cells, {tiles:,} distinct tiles; "
+                f"{shared:,} of {frames:,} frames; {cells:,} cells, "
+                f"{tiles:,} distinct tiles; "
                 f"most in one frame {excess} cells ({excess * 32:,} B)",
             )
         )
         results += [
             (
-                "coverage: every art block the routes DMA is in a player or object pack",
+                "coverage: every art block the routes DMA is in a player"
+                " or object pack",
                 not dma_missing,
                 f"missing {sorted(f'${a:06X}' for a in dma_missing)[:5]}"
                 if dma_missing
                 else "",
             ),
             (
-                "coverage: every LZ stream the routes unpack is in a stage, COMMON, MENU or ENDING pack",
+                "coverage: every LZ stream the routes unpack is in a stage,"
+                " COMMON, MENU or ENDING pack",
                 not lz_missing,
                 f"missing {sorted(f'${a:06X}' for a in lz_missing)[:5]}"
                 if lz_missing
                 else "",
             ),
             (
-                "coverage: every banked DAC sample the routes play is an SFX.PAK request",
+                "coverage: every banked DAC sample the routes play is an"
+                " SFX.PAK request",
                 not dac_missing,
                 f"missing {sorted(f'${a:06X}' for a in dac_missing)[:5]}"
                 if dac_missing
@@ -291,7 +297,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name, passed, detail_s in results:
         ok &= passed
         lines_out.append(
-            f"{'PASS' if passed else 'FAIL'}  {name}{'  (' + detail_s + ')' if detail_s else ''}"
+            f"{'PASS' if passed else 'FAIL'}  {name}"
+            f"{'  (' + detail_s + ')' if detail_s else ''}"
         )
     lines_out.append("VERIFY " + ("PASS" if ok else "FAIL"))
     (args.packs / "verify.txt").write_text("\n".join(lines_out) + "\n")

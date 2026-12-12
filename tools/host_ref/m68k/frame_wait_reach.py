@@ -16,10 +16,10 @@ What it cannot follow is reported, not assumed safe:
     followed and the table is listed for checking by hand;
   - an instruction the decoder does not know.
 A jump table resolved by hand can be given (--table, self-relative word
-tables, EXP-0092); its jump then goes to exactly those targets. MOVE to or from SR with a
-    register or (An), (An)+, -(An) operand and ORI/ANDI/EORI #imm,SR, which
-    the translator leaves to the interpreter (interrupt masking around the
-    sound driver's request entry), are stepped over: they change no flow.
+tables, EXP-0092); its jump then goes to exactly those targets. MOVE to or from
+SR with a register or (An), (An)+, -(An) operand and ORI/ANDI/EORI #imm,SR,
+which the translator leaves to the interpreter (interrupt masking around the
+sound driver's request entry), are stepped over: they change no flow.
 
 Usage: python -m tools.host_ref.m68k.frame_wait_reach ROM ENTRY... [--wait PC ...]
 ENTRY and PC are hex. Exit status 0 when every entry is clean (no wait, no
@@ -157,9 +157,8 @@ def describe(r: Reach) -> str:
     def hexes(pcs: Sequence[int]) -> str:
         return " ".join(f"${pc:06X}" for pc in pcs)
 
-    lines = [
-        f"${r.entry:06X}: {'clean' if r.clean else 'NOT clean'} ({r.visited} instructions)"
-    ]
+    status = "clean" if r.clean else "NOT clean"
+    lines = [f"${r.entry:06X}: {status} ({r.visited} instructions)"]
     for path in r.waits:
         lines.append(
             f"  reaches the frame wait ${path[-1]:06X} via {hexes(path[:-1][-6:])}"

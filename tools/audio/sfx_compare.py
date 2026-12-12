@@ -38,6 +38,7 @@ import sys
 import wave
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from tools.audio import compare_audio as ca
 from tools.audio import sound_window as sw
@@ -53,15 +54,23 @@ SILENT = 32
 SEARCH_S = 0.15  # per effect, around the window's alignment
 
 
-def effect_events(events, inject: int) -> list[tuple[int, int, int]]:
+def effect_events(
+    events: Sequence[tuple[int, int, int]], inject: int
+) -> list[tuple[int, int, int]]:
     """YM events from the request's frame on, timed from that frame's start."""
     s = (inject - 1) * FRAME_MCLK
     return [(m - s, p, v) for m, p, v in events if m >= s and p < 4]
 
 
-def layout(effects: dict[str, list], seconds: dict[str, float], pre_writes):
+def layout(
+    effects: dict[str, list[tuple[int, int, int]]],
+    seconds: dict[str, float],
+    pre_writes: Sequence[tuple[int, int]],
+) -> list[tuple[list[tuple[str, int, int]], list[tuple[int, int, int]]]]:
     """Windows of (name, start frame, length) and their event lists."""
-    windows, cur, at = [], [], 0
+    windows: list[list[tuple[str, int, int]]] = []
+    cur: list[tuple[str, int, int]] = []
+    at = 0
     for name, ev in effects.items():
         last = ev[-1][0] // FRAME_MCLK if ev else 0
         length = max(math.ceil(seconds.get(name, 0) * MD_FPS), last + 2) + GAP_FRAMES
@@ -83,7 +92,7 @@ def layout(effects: dict[str, list], seconds: dict[str, float], pre_writes):
     return out
 
 
-def build(a) -> int:
+def build(a: argparse.Namespace) -> int:
     base = sw.parse(a.baseline.read_text().splitlines())
     s = (a.inject - 1) * FRAME_MCLK
     pre_writes = sw.preamble([e for e in base if e[0] < s and e[1] < 4])
@@ -170,7 +179,9 @@ def best_lag(ref: Sequence[float], cand: Sequence[float], lo: int, hi: int) -> i
     return max(range(lo, hi + 1), key=lambda k: ca.pearson(ref, cand[k : k + len(ref)]))
 
 
-def span_stats(left, right, start: int, n: int) -> dict:
+def span_stats(
+    left: Sequence[int], right: Sequence[int], start: int, n: int
+) -> dict[str, int]:
     lt, rt = left[start : start + n], right[start : start + n]
     peak = max(max(map(abs, lt), default=0), max(map(abs, rt), default=0))
     last = next(
@@ -189,10 +200,16 @@ def db(x: float) -> float | None:
     return round(20 * math.log10(x / 32768), 1) if x > 0 else None
 
 
-def score_effect(ref, cand, r0: int, c0: int, n: int) -> dict:
+def score_effect(
+    ref: Sequence[Sequence[int]],
+    cand: Sequence[Sequence[int]],
+    r0: int,
+    c0: int,
+    n: int,
+) -> dict[str, Any]:
     """ref/cand: (left, right); r0/c0 sample starts; n samples in the span."""
-    a, b = span_stats(*ref, r0, n), span_stats(*cand, c0, n)
-    row = {
+    a, b = span_stats(ref[0], ref[1], r0, n), span_stats(cand[0], cand[1], c0, n)
+    row: dict[str, Any] = {
         "peak_ref_db": db(a["peak"]),
         "peak_cand_db": db(b["peak"]),
         "dur_ref_s": round(a["last"] / RATE, 3),
@@ -201,7 +218,7 @@ def score_effect(ref, cand, r0: int, c0: int, n: int) -> dict:
     if a["energy"] and b["energy"]:
         # Mean power over the reference's sounding time on both sides.
         k = a["last"]
-        eb = span_stats(*cand, c0, k)["energy"]
+        eb = span_stats(cand[0], cand[1], c0, k)["energy"]
         row["level_db"] = round(10 * math.log10(max(eb, 1) / a["energy"]), 1)
     k = max(a["last"], b["last"]) + int(0.03 * RATE)
     if k:
@@ -224,7 +241,7 @@ def score_effect(ref, cand, r0: int, c0: int, n: int) -> dict:
     return row
 
 
-def score(a) -> int:
+def score(a: argparse.Namespace) -> int:
     manifest = json.loads((a.dir / "manifest.json").read_text())
     if len(a.wavs) != len(manifest):
         print(
@@ -272,7 +289,7 @@ def score(a) -> int:
     return 0
 
 
-def totals(rows: list[dict]) -> dict:
+def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     out = {}
     for key in ("loud_r", "bright_r", "level_db"):
         vals = [

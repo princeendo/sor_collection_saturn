@@ -1,10 +1,10 @@
 """Do the callers of native routines read the condition codes? (EXP-0043)
 
-A native routine (tools/host_ref/sor2_lifted_seed) does not set the 68000 condition codes the
-original routine leaves. That is safe at a call site when, on every path
-from the instruction after the call, each flag (X, N, Z, V, C) is written
-before any instruction reads it. This module checks it statically on the
-cartridge.
+A native routine (tools/host_ref/sor2_lifted_seed) does not set the 68000
+condition codes the original routine leaves. That is safe at a call site when,
+on every path from the instruction after the call, each flag (X, N, Z, V, C) is
+written before any instruction reads it. This module checks it statically on
+the cartridge.
 
 From the instruction after the call, every path is followed: fallthrough,
 static branch targets (both ways for a conditional branch, which reads its

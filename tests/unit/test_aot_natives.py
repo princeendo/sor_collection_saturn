@@ -101,8 +101,8 @@ def test_native_list_reads_the_runtime_table() -> None:
 
 
 def test_native_list_matches_the_second_game_table() -> None:
-    """The list generated from tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c names every
-    entry of the table once, each declared in sor2.h."""
+    """The list generated from tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c
+    names every entry of the table once, each declared in sor2.h."""
     native_dir = REPO_ROOT / "tools" / "host_ref" / "sor2_lifted_seed" / "sor2"
     table = (native_dir / "sor2_natives.c").read_text(encoding="utf-8")
     header = (native_dir / "sor2.h").read_text(encoding="utf-8")
@@ -357,7 +357,10 @@ int main(int argc, char **argv) {
             assert(a->cpu.native_declines_total == 2u * 11u);
             assert(a->cpu.native_calls_total == 3u * 41u - 2u * 11u);
         } else {
-            assert(a->cpu.native_calls_total == 3u * 41u && a->cpu.native_declines_total == 0u);
+            assert(
+                a->cpu.native_calls_total == 3u * 41u
+                && a->cpu.native_declines_total == 0u
+            );
         }
         /* Every native call saw the same CPU in both runs. */
         assert(g_nseen[0] == g_nseen[1] && g_nseen[0] == 4u * 41u);

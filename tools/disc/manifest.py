@@ -213,7 +213,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     ext = parse_extension(blob)
     print(
-        f"editions {sum(e['present'] for e in ext['editions'])}/{len(ext['editions'])}, "
+        f"editions {sum(e['present'] for e in ext['editions'])}"
+        f"/{len(ext['editions'])}, "
         f"files {len(ext['files'])}, tracks {len(ext['tracks'])}"
     )
     for f in ext["files"]:

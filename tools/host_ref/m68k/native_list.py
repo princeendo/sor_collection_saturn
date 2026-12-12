@@ -1,10 +1,11 @@
 """Native routine list for the translator, from a runtime table (EXP-0047).
 
 Reads a C table of ``m68k_native_entry_t`` entries, such as
-``tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c`` (``{ 0x020D0Eu, sor2_020d0e_build_sprites },``),
-and writes the lines ``ADDR SYMBOL`` that ``tools.host_ref.m68k.aot_recomp --natives``
-reads, in address order. Generating the list from the table keeps the
-translated code's direct calls and the interpreter's hook in step.
+``tools/host_ref/sor2_lifted_seed/sor2/sor2_natives.c``
+(``{ 0x020D0Eu, sor2_020d0e_build_sprites },``), and writes the lines
+``ADDR SYMBOL`` that ``tools.host_ref.m68k.aot_recomp --natives`` reads, in
+address order. Generating the list from the table keeps the translated code's
+direct calls and the interpreter's hook in step.
 """
 
 from __future__ import annotations

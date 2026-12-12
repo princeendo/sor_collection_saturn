@@ -193,7 +193,8 @@ def summary(
         )
     eps = episodes(frames, gap)
     out.append(
-        f"{len(eps)} slowdown episodes, {sum(e.lost for e in eps)} refreshes lost; worst {top}:"
+        f"{len(eps)} slowdown episodes, "
+        f"{sum(e.lost for e in eps)} refreshes lost; worst {top}:"
     )
     out.append("  first   last  lost  worst frame (step conv total)")
     for e in eps[:top]:

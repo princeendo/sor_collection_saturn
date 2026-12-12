@@ -1,4 +1,5 @@
-"""Per-frame records of BENCH_FRAMES=1 runs, read from a Mednafen save state (EXP-0067)."""
+"""Per-frame records of BENCH_FRAMES=1 runs, read from a Mednafen save state
+(EXP-0067)."""
 
 import gzip
 import struct

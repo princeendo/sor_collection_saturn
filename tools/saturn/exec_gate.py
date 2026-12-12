@@ -28,7 +28,6 @@ import re
 import shutil
 import signal
 import subprocess
-import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
@@ -364,14 +363,16 @@ def _common(d: dict[str, int]) -> list[Check]:
             d["progress_save_rc"] == 0
             and d["progress_written"] != 0
             and d["bup_highest_stage"] == d["progress_written"],
-            f"wrote {d['progress_written']} (rc {d['progress_save_rc']}), loaded {d['bup_highest_stage']}",
+            f"wrote {d['progress_written']} (rc {d['progress_save_rc']}), "
+            f"loaded {d['bup_highest_stage']}",
         ),
     ]
 
 
 def check_switch(d: dict[str, int], cart: str) -> list[Check]:
     want_mb = 4 if cart == "extram4" else 0
-    return _common(d) + [
+    return [
+        *_common(d),
         (
             "three games launched and returned",
             (
@@ -382,14 +383,15 @@ def check_switch(d: dict[str, int], cart: str) -> list[Check]:
                 d["switches"],
             )
             == (1, 1, 1, 4, 6),
-            f"sor {d['boots_sor1']}/{d['boots_sor2']}/{d['boots_sor3']}, launcher {d['boots_launcher']}, "
-            f"switches {d['switches']}",
+            f"sor {d['boots_sor1']}/{d['boots_sor2']}/{d['boots_sor3']}, "
+            f"launcher {d['boots_launcher']}, switches {d['switches']}",
         ),
         (
             "every switch CRC-checked, no failure or retry",
             (d["crc_fails"], d["retry_screens"], d["shelf_failures"]) == (0, 0, 0)
             and d["crc_checks"] == d["switches"],
-            f"crc {d['crc_fails']}/{d['crc_checks']} over {d['switches']} switches, retry {d['retry_screens']}",
+            f"crc {d['crc_fails']}/{d['crc_checks']} over {d['switches']} switches, "
+            f"retry {d['retry_screens']}",
         ),
         (
             "cartridge as configured",
@@ -413,7 +415,8 @@ def check_switch(d: dict[str, int], cart: str) -> list[Check]:
 
 def check_fault(d: dict[str, int], cart: str) -> list[Check]:
     del cart
-    return _common(d) + [
+    return [
+        *_common(d),
         (
             "launcher -> game failure stayed on the shelf",
             d["shelf_failures"] == 1,
@@ -422,7 +425,8 @@ def check_fault(d: dict[str, int], cart: str) -> list[Check]:
         (
             "injected failures all seen",
             (d["crc_injected"], d["crc_fails"], d["crc_checks"]) == (7, 7, 9),
-            f"injected {d['crc_injected']}, failed {d['crc_fails']}, checks {d['crc_checks']}",
+            f"injected {d['crc_injected']}, failed {d['crc_fails']}, "
+            f"checks {d['crc_checks']}",
         ),
         (
             "two retry screens, three rounds",
@@ -432,7 +436,8 @@ def check_fault(d: dict[str, int], cart: str) -> list[Check]:
         (
             "launcher reached once the failures cleared",
             (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
-            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, switches {d['switches']}",
+            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, "
+            f"switches {d['switches']}",
         ),
     ]
 
@@ -505,7 +510,8 @@ def check_bup(
                 f"BIOS {d['bup_record_blocks']}, image "
                 f"{len(new['SOR_COLL_01'].blocks) if 'SOR_COLL_01' in new else '-'}",
             ),
-        ] + _common(d)[8:]
+            *_common(d)[8:],
+        ]
     return checks
 
 
@@ -517,7 +523,6 @@ def check_audio(
     track: str = "S2_13.ADP",
 ) -> list[Check]:
     """M0.3: the stream, its wraps, SFX, the mode toggle and the switch."""
-    import zlib
 
     from tools.pack import sfx_pak
     from tools.saturn import audio_gate
@@ -527,11 +532,13 @@ def check_audio(
     if build is not None and (build / "cd" / "SOR2" / "SFX.PAK").exists():
         head, _ = sfx_pak.parse((build / "cd" / "SOR2" / "SFX.PAK").read_bytes())
         pak_crc = head["data_crc"]
-    checks: list[Check] = _common(d) + [
+    checks: list[Check] = [
+        *_common(d),
         (
             "SOR2 launched once and returned",
             (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
-            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, switches {d['switches']}",
+            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, "
+            f"switches {d['switches']}",
         ),
         (
             "cartridge as configured",
@@ -552,7 +559,8 @@ def check_audio(
             and d["audio_bank_crc"] == d["audio_pak_crc"]
             and d["audio_bank_bytes"] > 0
             and (pak_crc is None or d["audio_pak_crc"] == pak_crc),
-            f"loads {d['audio_streamed_loads']}, mismatches {d['audio_bank_mismatch']}, bank "
+            f"loads {d['audio_streamed_loads']}, "
+            f"mismatches {d['audio_bank_mismatch']}, bank "
             f"{d['audio_bank_crc']:08x}, pak {d['audio_pak_crc']:08x}"
             + (f", file {pak_crc:08x}" if pak_crc is not None else ""),
         ),
@@ -562,20 +570,24 @@ def check_audio(
             f"plays {d['audio_bgm_plays']}, fails {d['audio_bgm_fails']}",
         ),
         (
-            "loop-head loads left the FIFO's first 64 bytes (0x68000-0x6803F) unchanged",
+            "loop-head loads left the FIFO's first 64 bytes "
+            "(0x68000-0x6803F) unchanged",
             d["audio_guard_changed"] == 0,
             f"{d['audio_guard_changed']} bytes changed",
         ),
         (
             "three wraps before the toggle, one after",
             d["audio_wraps_before_toggle"] >= 3 and d["audio_wraps"] >= 1,
-            f"before {d['audio_wraps_before_toggle']}, after {d['audio_wraps']}, total {d['audio_wraps_total']}",
+            f"before {d['audio_wraps_before_toggle']}, after {d['audio_wraps']}, "
+            f"total {d['audio_wraps_total']}",
         ),
         (
             "no FIFO starve, no late ring write, no CD error",
             (d["audio_starves"], d["audio_late"], d["audio_cd_errors"]) == (0, 0, 0),
-            f"starves {d['audio_starves']}, late {d['audio_late']}, cd errors {d['audio_cd_errors']}, "
-            f"least lead {d['audio_min_lead']} samples, least FIFO {d['audio_fifo_min']} B",
+            f"starves {d['audio_starves']}, late {d['audio_late']}, "
+            f"cd errors {d['audio_cd_errors']}, "
+            f"least lead {d['audio_min_lead']} samples, "
+            f"least FIFO {d['audio_fifo_min']} B",
         ),
         (
             "Streamed -> Synthesized -> Streamed with the handshake each time",
@@ -594,7 +606,8 @@ def check_audio(
         (
             "switch time recorded, both directions",
             d["stage_vblanks_to_game"] > 0 and d["stage_vblanks_to_launcher"] > 0,
-            f"to game {d['stage_vblanks_to_game']} VBlanks, to launcher {d['stage_vblanks_to_launcher']}",
+            f"to game {d['stage_vblanks_to_game']} VBlanks, "
+            f"to launcher {d['stage_vblanks_to_launcher']}",
         ),
     ]
     wav = run_dir / "capture.wav" if run_dir is not None else None
@@ -615,7 +628,8 @@ def check_audio(
     for i, play in enumerate(res["plays"]):
         for s in play["seams"]:
             detail = "; ".join(
-                f"{ch[0].upper()} dtau {s[ch]['tau_after'] - s[ch]['tau_before']:+.2f} step "
+                f"{ch[0].upper()} dtau "
+                f"{s[ch]['tau_after'] - s[ch]['tau_before']:+.2f} step "
                 f"{s[ch]['step_at_seam']}/{s[ch]['max_step_around']}"
                 if isinstance(s[ch], dict)
                 else s[ch]
@@ -632,7 +646,8 @@ def check_audio(
             (
                 f"play {i + 1} matches the host decode (fit window)",
                 max(play["left_resid_db"], play["right_resid_db"]) < -40,
-                f"residual L {play['left_resid_db']:.1f} dB, R {play['right_resid_db']:.1f} dB, "
+                f"residual L {play['left_resid_db']:.1f} dB, "
+                f"R {play['right_resid_db']:.1f} dB, "
                 f"gain {play['left_gain']:.4f}",
             )
         )
@@ -640,15 +655,18 @@ def check_audio(
     sides = {k: sum(e["side"] == k for e in events) for k in ("left", "right", "both")}
     checks.append(
         (
-            "capture: SFX heard left and right, nothing else differs from the host decode",
+            "capture: SFX heard left and right, nothing else differs "
+            "from the host decode",
             sides["left"] >= 2
             and sides["right"] >= 2
             and sides["both"] == 0
             and len(events) <= d["audio_sfx_played"]
             and all(p["scan_complete"] for p in res["plays"]),
-            f"events left {sides['left']}, right {sides['right']}, both {sides['both']} "
-            f"(keyed {d['audio_sfx_played']}); scanned to each play's end "
-            f"{all(p['scan_complete'] for p in res['plays'])}; loudest other 100 ms block "
+            f"events left {sides['left']}, right {sides['right']}, "
+            f"both {sides['both']} (keyed {d['audio_sfx_played']}); "
+            "scanned to each play's end "
+            f"{all(p['scan_complete'] for p in res['plays'])}; "
+            "loudest other 100 ms block "
             f"{max(p['quiet_max_rms'] for p in res['plays']):.1f} RMS",
         )
     )
@@ -660,7 +678,8 @@ def check_packs(d: dict[str, int], cart: str, build: Path | None = None) -> list
     from tools.pack import spak
 
     want_mb = 4 if cart == "extram4" else 0
-    checks = _common(d)[:2] + [
+    checks = [
+        *_common(d)[:2],
         (
             "RAM cartridge as configured",
             (d["cart_id"] == 0x5C) == (want_mb == 4),
@@ -670,8 +689,10 @@ def check_packs(d: dict[str, int], cart: str, build: Path | None = None) -> list
             "every pack in the list found, read and checked",
             0 < d["pak_expected"] == d["pak_loads"] == d["pak_ok"]
             and d["pak_missing"] == d["pak_over"] == d["pak_bad"] == 0,
-            f"expected {d['pak_expected']}, loaded {d['pak_loads']}, ok {d['pak_ok']}, missing "
-            f"{d['pak_missing']}, over {d['pak_over']}, bad {d['pak_bad']}, first bad {d['pak_first_bad']}",
+            f"expected {d['pak_expected']}, loaded {d['pak_loads']}, "
+            f"ok {d['pak_ok']}, missing {d['pak_missing']}, "
+            f"over {d['pak_over']}, bad {d['pak_bad']}, "
+            f"first bad {d['pak_first_bad']}",
         ),
         (
             "no region's 2 KiB guard changed",
@@ -799,8 +820,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "bup":
         for f in bup_files(args.bkr.read_bytes()):
             print(
-                f"{f.name:<12} lang {f.language} comment {f.comment!r:<14} size {f.size:5d} "
-                f"blocks {len(f.blocks):3d} head {f.blocks[0]}"
+                f"{f.name:<12} lang {f.language} comment {f.comment!r:<14} "
+                f"size {f.size:5d} blocks {len(f.blocks):3d} head {f.blocks[0]}"
             )
         return 0
     if args.cmd == "diag":
@@ -843,7 +864,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name, passed, detail in checks:
         ok &= passed
         lines.append(
-            f"{'PASS' if passed else 'FAIL'}  {name}{'  (' + detail + ')' if detail else ''}"
+            f"{'PASS' if passed else 'FAIL'}  {name}"
+            f"{'  (' + detail + ')' if detail else ''}"
         )
     lines.append("GATE " + ("PASS" if ok else "FAIL"))
     (run_dir / "checks.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")

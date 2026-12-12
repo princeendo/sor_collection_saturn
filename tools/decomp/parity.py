@@ -160,7 +160,7 @@ def ticks(
 
 
 def first_difference(a: Sequence[str], b: Sequence[str]) -> int | None:
-    for i, (x, y) in enumerate(zip(a, b)):
+    for i, (x, y) in enumerate(zip(a, b, strict=False)):
         if x != y:
             return i + 1
     return None if len(a) == len(b) else min(len(a), len(b)) + 1
@@ -191,7 +191,7 @@ def p2_join(work: Path, rom: Path, strip: bool) -> dict[str, Any]:
             strip,
         )
         first = first_difference(join, idle)
-        differing = sum(1 for x, y in zip(join, idle) if x != y)
+        differing = sum(1 for x, y in zip(join, idle, strict=False) if x != y)
         after = len(join) - JOIN_TICK + 1
         passed = first == JOIN_TICK and differing == after
         ok &= passed
@@ -204,7 +204,8 @@ def p2_join(work: Path, rom: Path, strip: bool) -> dict[str, Any]:
         }
         print(
             f"{ref}: {len(join)} ticks; first difference at tick {first}; "
-            f"{differing} of {after} ticks from the join differ: {'PASS' if passed else 'FAIL'}"
+            f"{differing} of {after} ticks from the join differ: "
+            f"{'PASS' if passed else 'FAIL'}"
         )
     result["pass"] = ok
     print("P2-JOIN " + ("PASS" if ok else "FAIL"))

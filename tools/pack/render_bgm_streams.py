@@ -38,7 +38,9 @@ import subprocess
 import sys
 from array import array
 from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 from tools.pack import adp
 
@@ -126,10 +128,12 @@ def tools_dir(work: Path) -> Path:
     return out
 
 
-def sound_log(bin_dir: Path, game: dict, request: int, frames: int, work: Path) -> Path:
+def sound_log(
+    bin_dir: Path, game: dict[str, Any], request: int, frames: int, work: Path
+) -> Path:
     log = work / f"req{request:04x}.snd"
     run = work / f"run{request:04x}"
-    route = game["route"].split() + [f"{frames}:-"]
+    route = [*game["route"].split(), f"{frames}:-"]
     shutil.rmtree(run, ignore_errors=True)  # run_mdrt makes a new run directory
     subprocess.run(
         [
@@ -164,13 +168,13 @@ def read_log(path: Path) -> list[tuple[int, int, int]]:
     return out
 
 
-def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict:
+def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict[str, Any]:
     """Shortest period P (frames) and earliest start S with every frame
     from S repeating P frames later, to the end of the log."""
     last_frame = events[-1][0] // FRAME_MCLK
     n = last_frame - first_frame + 1
-    fm = [[] for _ in range(n)]
-    dac = [[] for _ in range(n)]
+    fm: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]
+    dac: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]
     for m, p, v in events:
         f = m // FRAME_MCLK - first_frame
         if 0 <= f < n:
@@ -208,12 +212,14 @@ def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict:
     }
 
 
-def note_ons(events: list[tuple[int, int, int]]) -> list[tuple[int, tuple]]:
+def note_ons(
+    events: list[tuple[int, int, int]],
+) -> list[tuple[int, tuple[Any, ...]]]:
     """(frame, note) of every YM2612 key-on (the key byte and the channel's
     frequency registers at that moment) and PSG volume latch other than off."""
     addr = [0, 0]
     freq: dict[tuple[int, int], int] = {}
-    out: list[tuple[int, tuple]] = []
+    out: list[tuple[int, tuple[Any, ...]]] = []
     for m, p, v in events:
         f = m // FRAME_MCLK
         if p in (0, 2):
@@ -242,7 +248,7 @@ def note_ons(events: list[tuple[int, int, int]]) -> list[tuple[int, tuple]]:
 
 def find_musical_loop(
     events: list[tuple[int, int, int]], first_frame: int, window: int = MUSICAL_WINDOW
-) -> dict:
+) -> dict[str, Any]:
     """The musical loop (master plan §4.1, M2.1b): the note-on sequence
     (``note_ons``) repeats with period T notes from note S to the end of the
     run, the earliest S of any T and then the smallest T (a short figure that
@@ -281,7 +287,7 @@ def find_musical_loop(
         raise ValueError("no musical loop found: run longer (--frames)")
     t, s = best
     starts = [notes[s + k * t][0] for k in range((n - s - 1) // t + 1)]
-    iters = [b - a for a, b in zip(starts, starts[1:])]
+    iters = [b - a for a, b in pairwise(starts)]
     if len(iters) < 2:
         raise ValueError("fewer than two whole iterations: run longer (--frames)")
     first = next((i for i in range(len(iters) - 1) if iters[i] == iters[i + 1]), None)
@@ -317,7 +323,7 @@ def find_musical_loop(
     }
 
 
-def survey(first: int, last: int, frames: int, work: Path) -> list[dict]:
+def survey(first: int, last: int, frames: int, work: Path) -> list[dict[str, Any]]:
     game = json.loads(TABLES.read_text())["sor2"]
     bin_dir = tools_dir(work)
     out = []
@@ -325,7 +331,7 @@ def survey(first: int, last: int, frames: int, work: Path) -> list[dict]:
         log = sound_log(bin_dir, game, req, frames, work)
         events = read_log(log)
         f0 = first_music_frame(events, game["inject_frame"])
-        row = {"request": f"0x{req:04x}", "events": len(events)}
+        row: dict[str, Any] = {"request": f"0x{req:04x}", "events": len(events)}
         try:
             loop = find_loop(events, f0) if f0 is not None else None
             if loop:
@@ -384,7 +390,7 @@ def render_pcm(
     num: int,
     den: int,
     out: Path,
-) -> tuple[array, array, dict]:
+) -> tuple[array[int], array[int], dict[str, int]]:
     """The render as two 16-bit arrays (2 bytes a sample: `$0117`'s two
     18.7-minute passes would take about 10 GB as Python int lists)."""
     res = subprocess.run(
@@ -428,23 +434,23 @@ def last_sounding_frame(events: list[tuple[int, int, int]]) -> int:
     for m, p, v in events:
         if p == 0:
             addr = v
-        elif p == 1 and addr == 0x28 and v & 0xF0:
-            last = m // FRAME_MCLK
-        elif p == 4 and v & 0x90 == 0x90 and v & 0x0F != 0x0F:
+        elif (p == 1 and addr == 0x28 and v & 0xF0) or (
+            p == 4 and v & 0x90 == 0x90 and v & 0x0F != 0x0F
+        ):
             last = m // FRAME_MCLK
     return last
 
 
 def render_oneshot(
-    track: dict,
-    game: dict,
+    track: dict[str, Any],
+    game: dict[str, Any],
     out_dir: Path,
     work: Path,
     bin_dir: Path,
     log: Path,
     events: list[tuple[int, int, int]],
     f0: int,
-) -> dict:
+) -> dict[str, Any]:
     """A jingle (loop_flag 0): from its first frame to ONESHOT_TAIL seconds
     after its last key-on, at exactly adp.RATE."""
     end = last_sounding_frame(events)
@@ -460,7 +466,7 @@ def render_oneshot(
         adp.RATE,
         work / f"{track['name']}.raw",
     )
-    blob, hdr = adp.build(left, right, adp.RATE, None)
+    blob, _hdr = adp.build(left, right, adp.RATE, None)
     audio = out_dir / "AUDIO"
     audio.mkdir(parents=True, exist_ok=True)
     (audio / f"{track['name']}.ADP").write_bytes(blob)
@@ -533,7 +539,7 @@ def band_blocks(
 
 def pass_difference(
     left: Sequence[int], right: Sequence[int], start: int, length: int
-) -> dict:
+) -> dict[str, Any]:
     """How far the loop's second pass differs from its first in the render,
     band by band in 100 ms blocks (``band_blocks``): the median and the
     largest absolute dB difference over band blocks louder than
@@ -542,11 +548,11 @@ def pass_difference(
     first = band_blocks(left, right, start, length)
     second = band_blocks(left, right, start + length, length)
 
-    def score(a: list[list[float]], b: list[list[float]]) -> dict:
+    def score(a: list[list[float]], b: list[list[float]]) -> dict[str, Any]:
         diffs = sorted(
             abs(x - y)
-            for ra, rb in zip(a, b)
-            for x, y in zip(ra, rb)
+            for ra, rb in zip(a, b, strict=False)
+            for x, y in zip(ra, rb, strict=False)
             if max(x, y) > BAND_FLOOR_DB
         )
         if not diffs:
@@ -565,7 +571,7 @@ def pass_difference(
     }
 
 
-def check_pass_difference(name: str, diff: dict) -> None:
+def check_pass_difference(name: str, diff: dict[str, Any]) -> None:
     """Fail a musical loop whose second pass differs from its first by more
     than PASS_MEDIAN_MAX_DB median, or by more than half the control."""
     limit = min(PASS_MEDIAN_MAX_DB, diff["control"]["median_db"] / 2)
@@ -577,7 +583,9 @@ def check_pass_difference(name: str, diff: dict) -> None:
         )
 
 
-def render_track(track: dict, game: dict, out_dir: Path, work: Path) -> dict:
+def render_track(
+    track: dict[str, Any], game: dict[str, Any], out_dir: Path, work: Path
+) -> dict[str, Any]:
     bin_dir = tools_dir(work)
     req = int(track["request"], 16)
     log = sound_log(bin_dir, game, req, track["frames"], work)
@@ -706,7 +714,8 @@ def check_streams(out_dir: Path, names: Sequence[str] | None = None) -> list[str
             continue
         if hdr.looping == bool(track.get("oneshot")):
             problems.append(
-                f"{track['name']}: looping {hdr.looping}, table oneshot {bool(track.get('oneshot'))}"
+                f"{track['name']}: looping {hdr.looping}, "
+                f"table oneshot {bool(track.get('oneshot'))}"
             )
         report = path.with_suffix(".json")
         if report.is_file():

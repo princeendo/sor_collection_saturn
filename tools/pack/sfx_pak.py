@@ -114,6 +114,7 @@ def parse(blob: bytes) -> tuple[dict[str, int], list[dict[str, int]]]:
             zip(
                 ("offset", "samples", "pitch", "flags", "level", "loop_start"),
                 struct.unpack_from(">IIHBBI", entries_raw, 16 * i),
+                strict=True,
             )
         )
         for i in range(count)

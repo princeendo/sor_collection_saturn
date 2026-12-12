@@ -20,7 +20,6 @@ OUT_DIR gets route.txt (every span run), progress.log and failures/.
 """
 
 import argparse
-import os
 import random
 import shutil
 import subprocess
@@ -84,16 +83,16 @@ ENEMIES = range(0xF100, 0xF700, 0x100)
 BAR = 104
 
 
-def w16(m, a):
+def w16(m: bytes, a: int) -> int:
     return int.from_bytes(m[a : a + 2], "big")
 
 
-def s16(m, a):
+def s16(m: bytes, a: int) -> int:
     v = w16(m, a)
     return v - 0x10000 if v & 0x8000 else v
 
 
-def state(m):
+def state(m: bytes) -> dict[str, int]:
     enemies = [a for a in ENEMIES if w16(m, a)]
     total = sum(
         max(0, s16(m, a + 0x80)) + BAR * max(0, s16(m, a + 0x82)) for a in enemies
@@ -109,7 +108,7 @@ def state(m):
     }
 
 
-def rank(st):
+def rank(st: dict[str, int]) -> tuple[int, int, int, int]:
     """Progress first (stage, section, spawn record), then the fight."""
     return (
         st["stage"],
@@ -119,7 +118,7 @@ def rank(st):
     )
 
 
-def mirror(spans):
+def mirror(spans: str) -> str:
     """Give player 2 player 1's buttons in every span."""
     out = []
     for span in spans.split():
@@ -130,7 +129,9 @@ def mirror(spans):
 
 
 class Server:
-    def __init__(self, path, rom, hold_life, reference=False):
+    def __init__(
+        self, path: str, rom: str, hold_life: bool, reference: bool = False
+    ) -> None:
         args = (
             [path, "--timing", "exact", "--lag-free"]
             if reference
@@ -139,24 +140,25 @@ class Server:
         if hold_life:
             args.append("--hold-life")
         self.proc = subprocess.Popen(
-            args + [rom],
+            [*args, rom],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
             bufsize=1,
         )
 
-    def ask(self, line):
+    def ask(self, line: str) -> str:
+        assert self.proc.stdin is not None and self.proc.stdout is not None
         self.proc.stdin.write(line + "\n")
         self.proc.stdin.flush()
         return self.proc.stdout.readline().strip()
 
-    def close(self):
+    def close(self) -> None:
         self.ask("quit") if self.proc.poll() is None else None
         self.proc.wait()
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("server")
     parser.add_argument("rom")
@@ -206,8 +208,8 @@ def main():
                     (out / "failures" / f"{tag}.txt").write_text(
                         " ".join(route + f"{chunks[a]} {chunks[b]}".split())
                         + "\n"
-                        + "frame %s pc %s opcode %s native %s\n"
-                        % tuple(fields[1:2] + fields[3:6])
+                        + f"frame {fields[1]} pc {fields[3]} "
+                        f"opcode {fields[4]} native {fields[5]}\n"
                     )
                     continue
                 st = state((work / f"{i}.wram").read_bytes())
@@ -218,7 +220,8 @@ def main():
                 log.write(f"{frame} every candidate faulted\n")
                 break
             results.sort(reverse=True)
-            key, _, choice, st = results[0]
+            key, _, choice_name, st = results[0]
+            choice: str | None = choice_name
             if (
                 best_seen is not None
                 and key[:3] == best_seen[:3]
@@ -238,8 +241,8 @@ def main():
                 if choice
                 else ("12:S/S 48:-" if options.p2 == "mirror" else "12:S 48:-")
             )
-            reply = server.ask("run " + spans).split()
-            frame = int(reply[1])
+            reply_fields = server.ask("run " + spans).split()
+            frame = int(reply_fields[1])
             route += spans.split()
             log.write(
                 f"{frame} {choice} stage {st['stage']} section {st['section']} "
@@ -247,8 +250,8 @@ def main():
                 f"lives {st['lives']} faults {failures}\n"
             )
             log.flush()
-            if reply[2] == "1":
-                log.write(f"{frame} chosen chunk faulted: {' '.join(reply)}\n")
+            if reply_fields[2] == "1":
+                log.write(f"{frame} chosen chunk faulted: {' '.join(reply_fields)}\n")
                 break
             if st["stage"] >= 2 * options.stages:
                 break

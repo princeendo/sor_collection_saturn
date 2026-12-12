@@ -59,7 +59,7 @@ def test_manifest_extension_lists_packs_tracks_and_editions() -> None:
 
     pcm = [int(1000 * (i % 50)) for i in range(40_000)]
     hb = adp.loop_head_bytes(500)
-    stream, hdr = adp.build(
+    stream, _hdr = adp.build(
         pcm[:36_000], pcm[:36_000], adp.RATE, (500, 36_000), (pcm[:hb], pcm[:hb])
     )
     packs = [("SOR2/SFX.PAK", b"\x05" * 300), ("AUDIO/S2_13.ADP", stream)]
@@ -108,7 +108,8 @@ def test_manifest_entry_size_matches_c_header() -> None:
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
     assert fields[0] == "magic" and fields[-1] == "pak_vblanks"
-    # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00): keep 1 KiB for it.
+    # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00):
+    # keep 1 KiB for it.
     assert 4 * len(fields) <= 0xE00 - 0x400
     assert len(fields) == len(set(fields))
     text = (REPO_ROOT / "src" / "common" / "sat_diag.h").read_text(encoding="utf-8")
@@ -143,7 +144,8 @@ def _bup_image(files: list[tuple[str, str, bytes]]) -> bytes:
             + comment.encode().ljust(10, b"\0")
             + struct.pack(">II", 0, len(data))
         )
-        # find how many extra blocks: stream = header + list + 0 + data over 60-byte payloads
+        # find how many extra blocks: stream = header + list + 0 + data over
+        # 60-byte payloads
         extra = 0
         while True:
             stream_len = len(header) + 2 * extra + 2 + len(data)

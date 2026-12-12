@@ -20,7 +20,8 @@ return slot). It ends after the first later instruction that reads that slot
 
 The command line needs a log made from the cartridge, which is not tracked:
 
-    ./invenv.sh python -m tools.host_ref.mdrt.access_census LOG --entry 72914 [--idle PC,...]
+    ./invenv.sh python -m tools.host_ref.mdrt.access_census \\
+        LOG --entry 72914 [--idle PC,...]
 """
 
 from __future__ import annotations

@@ -261,17 +261,19 @@ def test_lift_queue_puts_callees_first_and_hot_work_early() -> None:
     assert order.index(0x400) < order.index(0x600)  # 5 a tick before 0
 
 
-SUMMARY = """probe version 6; frames 15490  route ticks 15491  VBlank-in 16042
-stop: no pack $10ABD0; stop tick 0 reached at frame 0
-late commits 4  listed: [1, 2, 1633, 8992]
-VDP1 lists dropped (the last plot had not ended by V(n)): 0  listed: []
-stream: playing 1 wraps 0 rejoins 0 starves 0 late 0 min_lead 454
-lost ticks (no logic: the last handler's long display-on stage DMA, D-107): 2  frames: [665, 1766]
-pads: new SMPC results at 2048 of 2048 pad steps
-  sample to V(n+1) (plane latch), ticks: mean 3773.7 p50 3773.7  = 1.08 frames
-VDP1: first plot end seen for 2048 of 2048 frames
-  ended before V(n+1) in 2048 frames; least slack 32 lines (427 ticks)
-"""
+SUMMARY = (
+    "probe version 6; frames 15490  route ticks 15491  VBlank-in 16042\n"
+    "stop: no pack $10ABD0; stop tick 0 reached at frame 0\n"
+    "late commits 4  listed: [1, 2, 1633, 8992]\n"
+    "VDP1 lists dropped (the last plot had not ended by V(n)): 0  listed: []\n"
+    "stream: playing 1 wraps 0 rejoins 0 starves 0 late 0 min_lead 454\n"
+    "lost ticks (no logic: the last handler's long display-on stage DMA, D-107): "
+    "2  frames: [665, 1766]\n"
+    "pads: new SMPC results at 2048 of 2048 pad steps\n"
+    "  sample to V(n+1) (plane latch), ticks: mean 3773.7 p50 3773.7  = 1.08 frames\n"
+    "VDP1: first plot end seen for 2048 of 2048 frames\n"
+    "  ended before V(n+1) in 2048 frames; least slack 32 lines (427 ticks)\n"
+)
 
 
 def test_stage1_play_starts_with_the_display(tmp_path: Path) -> None:
@@ -376,7 +378,9 @@ def test_fps_clause_checks_lost_ticks_starves_busy_and_probe(tmp_path: Path) -> 
 def test_read_native_lost(tmp_path: Path) -> None:
     report = tmp_path / "native_run.txt"
     report.write_text(
-        "route pass: native run pass: ...\nroute lost ticks: 665 1766 1769 \njoin lost ticks: 665 \n"
+        "route pass: native run pass: ...\n"
+        "route lost ticks: 665 1766 1769 \n"
+        "join lost ticks: 665 \n"
     )
     assert sor2_m22b.read_native_lost(report) == [665, 1766, 1769]
     assert sor2_m22b.read_native_lost(None) is None

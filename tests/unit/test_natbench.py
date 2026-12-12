@@ -126,7 +126,8 @@ def test_liftbench_header_compiles(tmp_path: Path) -> None:
     src = tmp_path / "use.c"
     src.write_text(
         '#include "liftbench.h"\nint main(void) { lb_result_t r = 0; '
-        "return lift_call(0u, (const uint32_t[8]){0}, (const uint32_t[8]){0}, &r) ? 1 : 0; }\n"
+        "return lift_call(0u, (const uint32_t[8]){0}, "
+        "(const uint32_t[8]){0}, &r) ? 1 : 0; }\n"
     )
     _run(
         [
