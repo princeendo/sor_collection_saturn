@@ -78,14 +78,14 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | ID | Status | Depends on | Deliverable and readiness |
 | --- | --- | --- | --- |
 | `INV-001` | Done (Host, superseded by implemented ownership rules) | `M2.2b` | [Triage](research/m2.2c-never-ran-triage.md), [site audit](research/m2.2c-outside-slice-audit.md), [checker](tools/decomp/verify_coverage.py) and [merged result](research/m2.3-sor2-verification.md). Input completeness belongs to COV-001. |
-| `ENV-002` | In progress | `ENV-001` | [Preflight](docs/project_checks.md). Repeat on a compiler-equipped host. |
+| `ENV-002` | In progress | `ENV-001` | [Preflight](docs/project_checks.md). Windows Clang 23.1.5 detected. Verify full suite. |
 | `QA-001` | Done (Host utility) | `M2.3-verify` | [Pinned kit verifier](docs/project_checks.md). Full destination run belongs to QA-002. |
 | `QA-002` | Ready | `QA-001` | [Verify the transfer and smoke-test staged CUEs](docs/project_checks.md). |
 | `QA-003` | In progress | `M2.3-verify` | [Memory check implemented, timing comparisons pending](docs/project_checks.md). |
 | `QA-004` | Ready | `M2.3-verify` | [Merged transition tests](docs/project_checks.md) including audio restarts. |
 | `QA-005` | Ready | `INV-002` | [PAL source and output verification](docs/project_checks.md). |
 | `DOC-001` | In progress | `ENV-001` | [Graph check implemented](docs/project_checks.md). Generate forms from one source. |
-| `COV-001` | Ready | `M2.2c-coverage` | [Require complete inputs](docs/project_checks.md) at acceptance. |
+| `COV-001` | In progress | `M2.2c-coverage` | [Strict wrapper](tools/decomp/coverage_gate.py) and [review procedure](docs/project_checks.md). Independent full capture pending. |
 | `PORT-001` | Blocked | `M2.3` | [Validate the procedure](docs/project_checks.md) during M3.1. |
 | `INV-002` | Done (Host, 2026-12-10; Colin chose `Q-001` (A), `Q-002` (d)) | `M0.3` | [Edition, timing and save contract](docs/agent_execution_plan.md#inv-002-settle-edition-and-timing-contracts); prepares `Q-001` / `Q-002` options for Colin before dependent UI/ABI code. Facts settled ([record](research/inv-002-edition-timing-contract.md), D-131): version-register reads of all 6 cartridges and the version byte per edition; SoR2 JP/EU code moves (+4 to +30 B) through 3 inserted routines, 308 routines move only; SoR3 Europe is a 50 Hz build (speeds ×6/5); a Saturn cannot pick PAL video. |
 | `INV-003` | Done | `M2.1b` | [Complete Streamed effects representation](docs/agent_execution_plan.md#inv-003-determine-complete-streamed-effects-representation); measure FM/PSG/DAC coverage and `352 KiB` bank fit. Done 2026-12-09 (Host; [record](research/inv-003-streamed-effects.md), D-126). The game requests 50 FM effects (`$04xx`, all on YM channel 3), 4 PSG noise effects (`$074C`–`$074F`), 53 voices (`$02xx`, already in `SFX.PAK`) and `$0000`–`$0002`. Pre-rendering the effects needs 797,121 B at 16 kHz against 79,922 B free, so they run live: one FM channel on 4 SCSP slots plus noise on slot 31, with a 57,337 B noise table (22,585 B of the bank left). `$0000` is a pause and `$0002` resumes the music; the slice loses the music after every pause. `Q-003` not triggered. |

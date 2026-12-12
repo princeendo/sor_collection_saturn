@@ -206,15 +206,13 @@ uint32_t nat_b(m68k_t *cpu);
 static uint8_t g_vram[MD_VRAM_SIZE];
 
 /* m68k_aot_run, counting what translated code runs: instructions, native
- * calls it makes itself, and faults inside them. */
-static uint64_t g_aot_insns, g_aot_calls, g_aot_faults;
+ * calls it makes itself. */
+static uint64_t g_aot_insns, g_aot_calls;
 static uint32_t counted_aot_run(m68k_t *cpu, uint32_t max_cycles) {
     const uint64_t i0 = cpu->instructions, n0 = cpu->native_calls_total;
-    const bool f0 = cpu->faulted;
     const uint32_t ran = m68k_aot_run(cpu, max_cycles);
     g_aot_insns += cpu->instructions - i0;
     g_aot_calls += cpu->native_calls_total - n0;
-    g_aot_faults += cpu->faulted && !f0;
     return ran;
 }
 static const uint32_t g_points[] = { POINTS };

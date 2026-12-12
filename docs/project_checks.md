@@ -11,8 +11,10 @@ A nonzero exit means investigation is required.
 ```
 
 **ENV-002 and TOOL-001.** Record host, tool versions, missing programs and
-pytest skip reasons. Restore Clang and the platform C toolchain before
-claiming the host harness passes. Optional Saturn commands may live in a
+pytest skip reasons. Git Bash uses Clang on PATH first and otherwise tries the standard
+MSYS2 UCRT64 location on Windows. On an existing UCRT64 toolchain the
+compiler package is `mingw-w64-ucrt-x86_64-clang`. The wrapper changes
+only its child process environment. Optional Saturn commands may live in a
 separate build environment. Run the full README checks on a clean runner.
 Keep synthetic tests independent of private inputs. Separate mechanical
 formatting from behavioral fixes. Retain the full release gates.
@@ -80,10 +82,25 @@ reference is unavailable.
 
 ## COV-001 and PORT-001
 
-Require an independently reviewed route inventory and digests for manifest,
-target files and all three ownership ledgers. Reject absent, empty,
-unexpected or changed inputs and test removal of each class. Run strict
-static accounting without deferral. Report observed execution separately.
+For the M2.2c baseline, use a clean scope directory from
+`tools/decomp/sor2_m22c.sh`. The acceptance wrapper pins the 24 route
+names from that capture procedure, 2,300 unique manifest starts and
+the three tracked ledgers. It normalizes CRLF to LF before hashing.
+
+```sh
+./invenv.sh python -m tools.decomp.coverage_gate build/m22c/scope --draft build/scope-review.sha256
+# After independent review, compare to the retained, approved inventory.
+./invenv.sh python -m tools.decomp.coverage_gate build/m22c/scope --approved "${APPROVED:?set APPROVED}"
+```
+
+Draft mode refuses overwrites and cannot establish acceptance. Compare
+the draft with a second clean capture, verify the input ROM and route
+hashes, and record revision and reviewer alongside the approved inventory.
+Never regenerate a baseline to clear a mismatch. Investigate differences
+before explicitly replacing it. Approval is a review step outside the tool.
+The second command requires identical evidence before and after running
+the existing static checker with explicit inputs and no deferrals.
+Report observed execution separately.
 Keep local raw data outside Git.
 
 After M2.3 closes, apply the same sequence to M3.1. Inventory editions,

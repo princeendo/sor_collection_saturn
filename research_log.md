@@ -3397,3 +3397,19 @@ types reconciled without changing comparison rules. Full mypy dropped from
 287 to 277 errors and Ruff from 1,198 to 1,197. TOOL-001 remains open.
 The archive PDF stays pinned. Use the updated sign-off guidance for
 restart timing until the duration criterion is decided.
+
+## 2026-12-12 — ENV-002 and COV-001 (Windows Host)
+
+At ea3d182, added MSYS2 UCRT64 Clang 23.1.5 to the existing toolchain.
+Git Bash now finds it within invenv.sh when clang is absent from PATH.
+The first compile found -Wunused-but-set-global in the first native
+test harness. Removed only unused counting there. The fault comparison
+and the second harness's fault-count assertion remain. Rerun with
+`bash invenv.sh pytest -q tests/unit/test_aot_natives.py -k translated_native_calls`
+passed all six affected cases. Full suite reported separately.
+
+`bash invenv.sh pytest -q tests/unit/test_coverage_gate.py tests/unit/test_project_check.py`
+passed 16 cases. [Strict inventory procedure](docs/project_checks.md)
+covers 24 route files, manifest and three ledgers. Tested with synthetic
+targets and manifest and real ledger files. No local private capture or
+approved inventory was available. Real acceptance remains open.
