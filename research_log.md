@@ -3422,3 +3422,17 @@ approved inventory was available. Real acceptance remains open.
 v8 probe reader, detection of incompatible conditions, a hold streak
 regression with equal total drops, and the 64-entry list cutoff. No
 real image or emulator state used, D-137 unchanged.
+
+## 2026-12-12 — TOOL-001 Windows diagnostic baseline
+
+Starting from df847b9. 205ae19 reformatted active tools and tests,
+plus the post-pivot sampler. The only syntax tree difference observed
+in active tools and tests was indentation in the RENDBENCH module
+docstring. EXP-0001 through EXP-0100 are excluded from Ruff per
+the execution plan. 7a90219 resolved test annotations and selected
+tool diagnostics. The project still has 254 Ruff findings (177 E501)
+and 225 mypy errors (140 type-arg). The locked Windows scan with
+`bash invenv.sh python -m tools.check_quality` verifies formatting
+and reports zero new findings against this snapshot. The 35 synthetic
+tests in test_check_quality, test_project_check, test_performance_check
+and test_coverage_gate passed. Keep the full release gates.

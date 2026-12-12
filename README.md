@@ -16,6 +16,8 @@ complete architectural blueprint and milestone plan.
 
 Start with the [environment, task board and hardware package checks](docs/project_checks.md).
 
+During cleanup, run `./invenv.sh python -m tools.check_quality` to catch new diagnostics. The full checks below remain the release criteria.
+
 Install [uv](https://docs.astral.sh/uv/) and use Python 3.12 or newer. Run these
 commands from the repository root.
 

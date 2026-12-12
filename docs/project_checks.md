@@ -23,6 +23,29 @@ separate build environment. Run the full README checks on a clean runner.
 Keep synthetic tests independent of private inputs. Separate mechanical
 formatting from behavioral fixes. Retain the full release gates.
 
+### Temporary diagnostic baseline
+
+```sh
+./invenv.sh python -m tools.check_quality
+```
+
+Run before committing. It requires clean formatting, runs the full Ruff
+and mypy commands, and fails for new findings compared with the
+[Windows baseline](../research/quality-baseline.txt). Each entry records
+the tool, file, rule and a fingerprint of the diagnostic and stripped
+source line. Identical findings on multiple lines count separately.
+A moved line keeps its identity. A changed line can require review even
+if the underlying issue was already present. A different host can also
+report different diagnostics. Review each difference.
+
+After resolving findings, run `./invenv.sh python -m tools.check_quality
+--draft build/quality-review.txt` with a fresh output path and compare
+against the tracked file. Retire resolved rows in the same change. Keep
+the baseline shrinking. The temporary check cannot close TOOL-001
+or replace the release checks in README. Remove it when both tools
+are clean. Historical EXP-0001 through EXP-0100 scripts are excluded
+from Ruff under the TOOL-001 contract.
+
 **DOC-001.** TASKS owns status. The board command reads the foundation
 and active tables, prints Ready work, and detects unknown IDs, cycles,
 duplicates, premature readiness or closure, stale blocked roll-ups and
