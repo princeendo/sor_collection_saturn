@@ -49,9 +49,13 @@ const volatile sat_hw_smpc_mark_t *sat_hw_smpc_mark(void);
 void sat_hw_intback_timed(bool on);
 
 /*
- * From user_init: guard, SSHOFF, sound CPU start with `prog` (a 68EC000
+ * From user_init: CD block reset (`cd_block_init`; if it reports failure,
+ * Abort File, End Data Transfer and Reset Selector 0xFC, repeated until the
+ * block takes the reset;
+ * then Init CD System with standby 0 until the block takes it), guard, SSHOFF, sound CPU start with `prog` (a 68EC000
  * image placed at SAT_SOUND_ORIGIN; NULL loads an idle program that only
  * signs the handshake), cartridge probe, then the VBlank-out INTBACK.
+ * Boot marks 1-4 (SAT_BOOT_TRACE) fall along the way.
  */
 void sat_hw_init(sat_hw_info_t *info, const uint8_t *prog, size_t prog_size);
 
@@ -73,5 +77,21 @@ void sat_hw_sound_load_program(const uint8_t *prog, size_t prog_size);
  * SCU interrupt masked, BIOS SCU vectors unwrapped. Does not return to a
  * state where Yaul's interrupts work: the caller jumps away. */
 void sat_hw_teardown(void);
+
+/*
+ * Console diagnosis (test build SAT_BOOT_TRACE, EXTRA_CFLAGS_ALL): paints
+ * boot stage 1-8 as the VDP2 back screen colour through the registers
+ * themselves, so a hang shows where it stopped, before or after video init.
+ * 1 red: program entered; 2 orange: CD block reset; 3 yellow: sound CPU;
+ * 4 green: cartridge and pads; 5 cyan: Backup RAM; 6 blue: video and text
+ * (grey instead when CR1's low nibble, the play repeat count, is non-zero:
+ * EXP-0101 H6); 7 magenta: CD directory; 8 white: MANIFEST.BIN read, shelf
+ * next.
+ */
+#ifdef SAT_BOOT_TRACE
+void sat_hw_boot_mark(unsigned stage);
+#else
+#define sat_hw_boot_mark(stage) ((void)(stage))
+#endif
 
 #endif

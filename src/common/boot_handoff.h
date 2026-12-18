@@ -47,7 +47,7 @@ typedef enum {
 typedef struct {
     uint32_t fad;        /* CD Frame Address (LBA + 150) */
     uint32_t byte_size;  /* Exact executable byte count */
-    uint32_t crc32;      /* Expected CRC-32 of the file, copied from MANIFEST.BIN at cold boot */
+    uint32_t crc32;      /* Expected CRC-32 of the file, copied from MANIFEST.BIN at each launcher boot */
 } exec_file_loc_t;
 
 typedef struct {

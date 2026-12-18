@@ -10,12 +10,19 @@
   gates pass on both carts.
 - **Accepted by Colin:** the remaining VDP1 dropped lists, a
   Saturn-only one-frame sprite hold (D-137).
-- **Next:** `M2.3-hardware` is Ready for sign-off: Colin's console run
-  using the archived kit and its `README.txt`
-  ([sign-off record](research/m2.3-hardware-signoff.md)).
+- **Next:** `M2.3-hardware` is Ready for sign-off again: Colin's console run
+  from `build/hardware-m23-sor2/README.txt`
+  ([sign-off record](research/m2.3-hardware-signoff.md)). The 2026-12-11
+  kit did not load on the console; EXP-0101 changed the boot (CD block
+  reset, MANIFEST.BIN on every boot, D-138) and the kit was re-staged
+  2026-12-17 with a `SOR2-M23-TRACE` image for diagnosis.
 
 **2026-12-12:** See [process checks](docs/project_checks.md). The full kit is
 archived on the homelab. This checkout has the verified base pair only.
+Since 2026-12-17 the homelab archive is the stale kit (EXP-0101), and
+`build/hardware-m23-sor2/` holds the re-staged kit, which
+`research/m23-kit.sha256` does not pin: `project_check kit` fails there
+until the pin is renewed.
 Earlier snapshots are preserved at `e14b1f4`.
 
 **Execution package:** [audit and requirement traceability](docs/development_plan_audit.md),
@@ -80,7 +87,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `INV-001` | Done (Host, superseded by implemented ownership rules) | `M2.2b` | [Triage](research/m2.2c-never-ran-triage.md), [site audit](research/m2.2c-outside-slice-audit.md), [checker](tools/decomp/verify_coverage.py) and [merged result](research/m2.3-sor2-verification.md). Input completeness belongs to COV-001. |
 | `ENV-002` | Done (Host, Windows CLANG64 23.1.5, 2026-12-12) | `ENV-001` | [Preflight](docs/project_checks.md). Windows CLANG64 23.1.5 passes C11 and ASan/UBSan probes; full `pytest -q -ra` passes (579 passed, 2 macOS-only skips). |
 | `QA-001` | Done (Host utility) | `M2.3-verify` | [Pinned kit verifier](docs/project_checks.md). Full destination run belongs to QA-002. |
-| `QA-002` | Ready | `QA-001` | [Verify the transfer and smoke-test staged CUEs](docs/project_checks.md). |
+| `QA-002` | Ready | `QA-001` | [Verify the transfer and smoke-test staged CUEs](docs/project_checks.md). The pinned 2026-12-11 kit did not load on the console ([EXP-0101](research/experiments/EXP-0101/README.md)); the re-staged kit is not pinned. |
 | `QA-003` | In progress | `M2.3-verify` | [Memory and performance tools](docs/project_checks.md). Synthetic tests pass. Matched emulator captures pending. |
 | `QA-004` | Ready | `M2.3-verify` | [Merged transition tests](docs/project_checks.md) including audio restarts. |
 | `QA-005` | Ready | `INV-002` | [PAL source and output verification](docs/project_checks.md). |
@@ -103,7 +110,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `M2.3-region` | Done (Host + Emulator, 2026-12-10; D-132, D-133; [record](research/m2.3-region.md)) | `M2.2c`, `INV-002` | [JP/EU native fidelity](docs/agent_execution_plan.md#m23-region-verify-and-implement-jp-and-europe-behavior); `Q-001` (A): separate `SOR2_JP` and `SOR2_EU`; standalone non-USA pack verified. |
 | `M2.3-user` | Done 2026-12-10, Host + Emulator ([record](research/m2.3-user.md), D-134–D-136; plan: [2026-12-10](docs/superpowers/plans/2026-12-10-m2.3-user.md)) | `M2.2c`, `INV-002` | [Controls, launch options and real saves](docs/agent_execution_plan.md#m23-user-bind-controls-and-persistent-player-progress); Colin chose `Q-001` (A) and `Q-002` (d) on 2026-12-10. |
 | `M2.3-verify` | **Done** (2026-12-11): native SoR2 default build, coverage 100%, host US/JP/EU/EU50, switch and save gates on both carts, candidate staged; VDP1 drops (Streamed 4, Synthesized 16, Original ~270) accepted by Colin as an open item ([record](research/m2.3-sor2-verification.md), D-137) | `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, `M2.3-user` | [Merged full-title acceptance](docs/agent_execution_plan.md#m23-verify-integrate-and-accept-the-full-sor2-candidate); default `SOR2.BIN` build, 100% `2,232`-entry + JP/EU coverage, live-SFX 60 fps gate. |
-| `M2.3-hardware` | **Ready for sign-off** (2026-12-11): five images and run sheet archived on the homelab ([record](research/m2.3-hardware-signoff.md)) | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
+| `M2.3-hardware` | **Ready for sign-off** (re-staged 2026-12-17): the 2026-12-11 kit did not load on the console; after [EXP-0101](research/experiments/EXP-0101/README.md) (D-138), six images and the run sheet in `build/hardware-m23-sor2/` ([record](research/m2.3-hardware-signoff.md)) | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
 | `M1.3-gallery` | Blocked | `M1.2` | [Pan/zoom gallery and no-art fallback](docs/agent_execution_plan.md#m13-gallery-implement-the-gallery-experience). |
 | `M1.3-sound` | Blocked | `M1.2`, `M2.3-audio` | [SoR2 Sound Room](docs/agent_execution_plan.md#m13-sound-implement-the-sor2-sound-room); provenanced `bgm_tables.json` metadata; later-title providers join in `M3.3`/`M4.3`. |
 | `M3.3-emulator` | Blocked | `M3.2` | [SoR1 integration and acceptance](docs/agent_execution_plan.md#m33-emulator-integrate-and-verify-native-sor1); includes *SoR1* Sound Room provider; decompose adapters before parallel edits. |

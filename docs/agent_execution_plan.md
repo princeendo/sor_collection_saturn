@@ -492,9 +492,9 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M2.3-hardware Obtain native SoR2 console acceptance
 
 - **Purpose & requirement served:** Certify **Physical Saturn Satiator Sign-Off #1** on Colin's retail Sega Saturn hardware (both stock 2 MiB RAM and 4 MiB Extended RAM cart) for the complete native `SOR2.BIN` candidate (`R2`, `R3`, `R4`, `R7`, `R10`).
-- **Current status:** `Ready for sign-off` (2026-12-11; [record](../research/m2.3-hardware-signoff.md)).
+- **Current status:** `Ready for sign-off` (re-staged 2026-12-17 after EXP-0101, D-138; the 2026-12-11 kit did not load on the console; [record](../research/m2.3-hardware-signoff.md)).
 - **Scope, explicit exclusions & expected deliverables:**
-  - *In scope:* Agent prepares a concise hardware test checklist and Satiator card staging bundle from `M2.3-verify`'s exact SHA-256 `MODE1/2352` `BIN/CUE` following `docs/hardware_acceptance.md`, sets task status to `Ready for sign-off`, and records Colin's physical console observations (or diagnoses any hardware-only regression one hypothesis at a time if reported).
+  - *In scope:* Agent prepares a concise hardware test checklist and Satiator card staging bundle from the `MODE1/2352` `BIN/CUE` candidate whose SHA-256s are recorded in `research/m2.3-hardware-signoff.md` (`M2.3-verify`'s image, re-staged after EXP-0101) following `docs/hardware_acceptance.md`, sets task status to `Ready for sign-off`, and records Colin's physical console observations (or diagnoses any hardware-only regression one hypothesis at a time if reported).
   - *Exclusions:* Agents **never** mark `M2.3-hardware` or parent `M2.3` `Done` without Colin's explicit physical Saturn test report (`TASKS.md` line 63, `V11`).
   - *Deliverables:* Staged `build/hardware-m23-sor2/` Satiator image + run sheet, and (after Colin's playtest) recorded hardware evidence in `research/m2.3-hardware-signoff.md` (proposed) + `TASKS.md`.
 - **Relevant files, modules, interfaces & reference documents:** `docs/hardware_acceptance.md`, `research/m2.3-sor2-verification.md`, `TASKS.md`, `research_log.md`.
@@ -505,7 +505,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Observable acceptance criteria:**
   - Agent deliverable: `MODE1/2352` `BIN/CUE` + SHA-256 + checklist staged; status set to `Ready for sign-off`.
   - Final closure (Colin only): Colin confirms all 7 physical console checks pass on stock 2 MiB + Satiator and 4 MiB RAM cart.
-- **Validation commands & expected results:** `V11` hardware staging checksum check (`shasum -a 256`) matching `M2.3-verify`'s build record.
+- **Validation commands & expected results:** `V11` hardware staging checksum check (`shasum -a 256`) matching the hashes in `research/m2.3-hardware-signoff.md`.
 - **Failure cases, compatibility concerns & recovery needs:**
   - Common emulator-vs-hardware divergence traps already discovered in this repo: unsaved `MACH`/`MACL` in a new SCU ISR (`D-038`), single-try `SNDON` timeout (`D-038`), `BUP_Init` called after `dbgio_dev_font_load()` (`M0.2`), 32-bit unaligned SH-2 loads (`D-040`), or 68EC000 Sound RAM wait states exceeding Mednafen's 1.4× factor (`known_unknowns.md` line 45). Any hardware fault returns `M2.3-verify` to active debugging with a targeted reproduction test.
 - **Known uncertainties & replanning conditions:** Satiator menu -> collection boot handoff and real CD-block sector timing under concurrent `.ADP` + `.PAK` seeks are tested on hardware for the first time in native *SoR2* mode here.

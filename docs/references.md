@@ -166,6 +166,13 @@ tested executable hashes and build commands.
   are carried over from the project's own archived port
   (`archive/hybrid-exp0100`, `saturn/port/main.c` and
   `saturn/port/saturn_sound.c`).
+- `src/common/sat_hw.c`'s CD block reset (EXP-0101, D-138) calls libyaul's
+  `cd_block_init` first, as `saturn/port` (tag `archive/hybrid-exp0100`)
+  and `saturn/sound_player` did. The fallback's command order and status
+  handling, and the H6 reading of `cdfs`, come from disassembling
+  `cd-block_*.o` and `cdfs.o` in the pinned SDK image. Standby 0 follows
+  Sega's SBL `CDC_CdInit(0, 0, …)`, used as a *Lead*. No SBL or libyaul
+  file is copied.
 - `saturn/port/aot_cold.x` (EXP-0066) is original. It adds a `SECTIONS`
   block to the image's link after Yaul's `ldscripts/yaul.x` (read in the
   pinned image, not copied) and uses no text from it.

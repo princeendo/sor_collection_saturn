@@ -1,6 +1,6 @@
 /*
- * M0 stub launcher (LAUNCHER.BIN / 1ST_READ.BIN): cold boot, MANIFEST.BIN ->
- * handoff, Backup RAM, and a text shelf that switches into the stub games
+ * M0 stub launcher (LAUNCHER.BIN / 1ST_READ.BIN): boot, MANIFEST.BIN ->
+ * handoff (every boot), Backup RAM, and a text shelf that switches into the stub games
  * and is returned to with L + R + Start. The 3D shelf replaces the UI in M1.
  */
 #include <stdlib.h>
@@ -49,7 +49,7 @@ be32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-/* Cold boot: executables' FADs from the ISO directory, sizes and CRCs from
+/* Every boot: executables' FADs from the ISO directory, sizes and CRCs from
  * MANIFEST.BIN (§3.1). Returns a message for the screen, NULL when fine. */
 static const char *
 handoff_from_manifest(boot_handoff_t *h)
@@ -188,15 +188,18 @@ main(void)
     sat_bup_report_t bup;
     const sat_bup_status_t bup_status = sat_bup_init(&bup);
     bup_report(d, &bup, bup_status);
+    sat_hw_boot_mark(5u);
 
     sat_video_init();
     sat_video_text_init();
     sat_video_backdrop(0x8000u | (2u << 10) | (2u << 5) | 6u);
+    sat_hw_boot_mark(6u);
 
     const char *problem = NULL;
     if (!sat_pak_init()) {
         problem = "CD directory unreadable";
     }
+    sat_hw_boot_mark(7u);
     if (!returning) {
         memset(h, 0, sizeof(*h));
         h->magic = BOOT_HANDOFF_MAGIC;
@@ -204,10 +207,15 @@ main(void)
         h->target = EXEC_TARGET_LAUNCHER;
         h->pad_profile[0] = SAT_PAD_PROFILE_CLASSIC; /* the shelf's own; a game gets its saved ones */
         h->pad_profile[1] = SAT_PAD_PROFILE_CLASSIC;
-        if (problem == NULL) {
-            problem = handoff_from_manifest(h);
-        }
     }
+    /* Also when returning: a reset, or another image in the drive, leaves a
+     * sealed handoff that names the last disc's files (Low WRAM survives).
+     * Cleared even when the directory read failed, so the shelf lists none. */
+    memset(h->bins, 0, sizeof(h->bins));
+    if (problem == NULL) {
+        problem = handoff_from_manifest(h);
+    }
+    sat_hw_boot_mark(8u);
     h->extram_mb = (uint8_t)s_hw.extram_mb;
     boot_handoff_seal(h);
 

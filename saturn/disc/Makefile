@@ -78,7 +78,8 @@ IP_RELEASE_DATE := 20261203
 IP_AREAS := JTUE
 IP_PERIPHERALS := J
 IP_MASTER_STACK_ADDR := 0x06004000
-IP_SLAVE_STACK_ADDR := 0x06002000
+# 0x06001E00 as every console-proven image (saturn/*/Makefile); the slave stays off.
+IP_SLAVE_STACK_ADDR := 0x06001E00
 IP_1ST_READ_ADDR := 0x06004000
 
 include $(YAUL_INSTALL_ROOT)/share/post.common.mk

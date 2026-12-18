@@ -373,3 +373,22 @@ Open:
 
 Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.md).
 
+
+## Why the collection disc did not load on the console (EXP-0101, 2026-12-17)
+
+**Open (Emulator).** The M2.3-hardware kit did not load on Colin's Saturn
+with a Satiator, but it boots in Mednafen (US and JP BIOS) and in Emir. The
+leading cause (H1) is CD block state left by the BIOS or the Satiator menu:
+the collection never reset the CD block, and libyaul's sector read assumes
+filter 0 feeds partition 0. In Mednafen, a build that leaves filter 0
+routed to partition 1 shows the same black screen, and the reset fixes it.
+Other changes made at the same time: the launcher no longer reuses a stale handoff's file
+table (`bins[]` is rebuilt from MANIFEST.BIN on every boot) (H3), and
+Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
+- Also open (H6): libyaul fails a command whose reply has a non-zero
+  play repeat count in CR1's low nibble, so every read would fail; the
+  console's value after the BIOS boot is unknown. The directory read
+  would then never end; `SOR2-M23-TRACE` shows it as grey instead of
+  blue.
+- Settles with: `SOR2-M23` on the console. If it stays black, boot
+  `SOR2-M23-TRACE` and note the back-screen colour (the boot stage).

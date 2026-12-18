@@ -1,5 +1,29 @@
 # Research Log
 
+## 2026-12-17 — EXP-0101: the collection disc did not load on the console; CD reset at boot, kit re-staged
+
+- **Symptom:** Colin's Saturn with a Satiator did not load the
+  M2.3-hardware kit. The staged image boots in Mednafen (USA and Japanese
+  BIOS, full cache) and in Emir, so the fault is in what only the console
+  has.
+- **Leading cause (H1):** no executable reset the CD block. libyaul's
+  sector read assumes filter 0 feeds partition 0, and the BIOS or the
+  Satiator menu may leave other routing. In Mednafen, filter 0 routed to
+  partition 1 without the reset gives the console's black screen; with
+  the reset the disc boots (D-138).
+- **Changes:** CD block reset and default standby in `sat_hw_init`, with a
+  fallback; MANIFEST.BIN read on every launcher boot (a stale handoff from
+  a reset or another image could steer loads); Stack-S `0x06001E00`; a
+  `SAT_BOOT_TRACE` build that shows the boot stage as a colour.
+- **Checks:** switch and bup-foreign gates pass on both carts; every kit
+  image boots to the shelf; 20 three-reviewer rounds, the last two (19
+  and 20, after the rebase onto the 2026-12-12 process-audit commits)
+  clean. Round 12 found that H6 hangs the directory read, so the
+  trace image shows grey instead of blue there.
+- **Kit:** re-staged in `build/hardware-m23-sor2/` with the same folder
+  names plus `SOR2-M23-TRACE`. The homelab copy of 2026-12-11 is stale.
+- **Record:** research/experiments/EXP-0101/README.md.
+
 ## 2026-12-11 — M2.3-hardware kit on the homelab, printable checklist
 
 - **Homelab:** the five images, the run sheet and a two-page checklist

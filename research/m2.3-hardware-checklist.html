@@ -34,18 +34,19 @@
 <body>
 
 <h1>M2.3-hardware checklist: native Streets of Rage 2 console sign-off</h1>
-<p class="sub">Staged 2026-12-11 from source <code>4adc5a13</code>. Images in <code>build/hardware-m23-sor2/</code> and the homelab inbox. Run sheet: <code>README.txt</code>. Results go in <code>research/m2.3-hardware-signoff.md</code>; photos of anything odd in <code>build/hardware-m23-sor2/photos/</code>. Satiator read times say nothing about a pressed CD's.</p>
+<p class="sub">Re-staged 2026-12-17 (EXP-0101); copy over the old folders on the card. Images in <code>build/hardware-m23-sor2/</code>. Run sheet: <code>README.txt</code>. Results go in <code>research/m2.3-hardware-signoff.md</code>; photos of anything odd in <code>build/hardware-m23-sor2/photos/</code>. Satiator read times say nothing about a pressed CD's.</p>
 
 <h2>Images (copy each folder's .bin and .cue to the Satiator card)</h2>
 <table>
   <tr><th>Folder</th><th>Starts as</th><th><code>sor-collection.bin</code> SHA-256 (first 8 … last 8)</th></tr>
-  <tr><td class="mono">SOR2-M23</td><td>The candidate: USA, Streamed music, Smooth sprites</td><td class="mono">5dea7cc5 … ede7ec76</td></tr>
-  <tr><td class="mono">SOR2-M23-JP</td><td>Japanese edition</td><td class="mono">4480bcc7 … ea576cfa</td></tr>
-  <tr><td class="mono">SOR2-M23-SYN</td><td>Synthesized music (the Saturn's own FM/PSG)</td><td class="mono">622177b3 … ef433857</td></tr>
-  <tr><td class="mono">SOR2-M23-ORIG</td><td>Original sprites (Genesis 20-a-line limit)</td><td class="mono">698de5d3 … 1a8521b2</td></tr>
-  <tr><td class="mono">SOR2-M23-SWITCH</td><td>Music mode swaps every minute, 8 times, from 1 min after SoR2 starts</td><td class="mono">032a74c5 … 94b2b681</td></tr>
+  <tr><td class="mono">SOR2-M23</td><td>The candidate: USA, Streamed music, Smooth sprites</td><td class="mono">d9e69cb2 … 33e329d9</td></tr>
+  <tr><td class="mono">SOR2-M23-JP</td><td>Japanese edition</td><td class="mono">9d6d9b58 … e84b79b0</td></tr>
+  <tr><td class="mono">SOR2-M23-SYN</td><td>Synthesized music (the Saturn's own FM/PSG)</td><td class="mono">2a1d18aa … 02820270</td></tr>
+  <tr><td class="mono">SOR2-M23-ORIG</td><td>Original sprites (Genesis 20-a-line limit)</td><td class="mono">7582b8d7 … 4334ff1c</td></tr>
+  <tr><td class="mono">SOR2-M23-SWITCH</td><td>Music mode swaps every minute, 8 times, from 1 min after SoR2 starts</td><td class="mono">9203b267 … db662081</td></tr>
+  <tr><td class="mono">SOR2-M23-TRACE</td><td>Diagnosis only: boot stage as a screen colour</td><td class="mono">5f524263 … d4cb2174</td></tr>
 </table>
-<p class="small">No image has a test flag (no end mark, scripted pad, held life, route or save seeding). Full hashes in each folder's <code>SHA256SUMS</code>.</p>
+<p class="small">Apart from <code>SOR2-M23-TRACE</code>, no image has a test flag (no end mark, scripted pad, held life, route or save seeding). Full hashes in each folder's <code>SHA256SUMS</code>.</p>
 
 <h2>Setup</h2>
 <table class="fields">
@@ -58,6 +59,7 @@
 <h2>A. No cartridge, <code>SOR2-M23</code></h2>
 <table>
   <tr><th class="num">#</th><th>Check, and how</th><th class="img">Image, cart</th><th class="pf">Result</th><th class="notes">Notes</th></tr>
+  <tr class="keep"><td class="num">0</td><td><b>Only if SOR2-M23 does not load:</b> boot SOR2-M23-TRACE (run sheet step 0), note the colour.</td><td>SOR2-M23-TRACE, none</td><td>Colour:</td><td></td></tr>
   <tr class="check keep"><td class="num">1</td><td><b>Cold boot into SoR2 (USA).</b><div class="how">Launcher shelf appears; move right to SoR2, press A; title appears; start a 1-player game.</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
   <tr class="check tall keep"><td class="num">2</td><td><b>Two 6-button pads, P2 join, pause menu, back attack.</b><div class="how">Play Stage 1 on pad 1; partway in press Start on pad 2: P2 joins while the music plays. All six buttons on both pads. Start: menu shows Resume, 1P PAD, 2P PAD, Return. Set 1P PAD to QoL, Resume, press X: back attack (B+C).</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>
   <tr class="check keep"><td class="num">3</td><td><b>Streamed music loop and sounds.</b><div class="how">Let the stage music run past its loop point (1–2 min): no gap or click there. Voices and hit sounds play over the music.</div></td><td>SOR2-M23, none</td><td><span class="box"></span>Pass<br><span class="box"></span>Fail</td><td></td></tr>

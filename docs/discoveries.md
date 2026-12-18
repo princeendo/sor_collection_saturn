@@ -1994,6 +1994,31 @@ byte (`sor2_native_run --region e`). The Saturn runs it at 50 ticks a
 second by holding one frame in six (Q-002 (d)). The PAL lost tick is
 still open. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 
+## D-138 — Every executable resets the CD block at boot; the launcher reads MANIFEST.BIN on every boot (2026-12-17)
+
+**Verified (Emulator); console cause open.** The M2.3-hardware kit did not
+load on Colin's Saturn with a Satiator, but boots in Mednafen and Emir.
+- **CD block:** libyaul's `cd_block_sectors_read` resets only partition 0
+  and waits, with no time limit, for sectors there; it never routes
+  filter 0. `cd_block_init` (Reset Selector `0xFC`) is what makes filter
+  *n* feed partition *n*. The collection never called it. In Mednafen a
+  build that routes filter 0 to partition 1 before boot shows a black
+  screen without the reset and boots with it.
+- **Fix:** `sat_hw_init` calls `cd_block_init()` first in every executable
+  (if it reports failure: Abort File, End Data Transfer and Reset
+  Selector, repeated until the block takes the reset), then Init CD System with standby 0
+  until the block takes it.
+- **Handoff:** the launcher now clears `bins[]` on every boot and rebuilds
+  them from MANIFEST.BIN. Before, a reset or another Satiator image kept the last
+  disc's FADs and CRCs from Low WRAM.
+- **IP.BIN:** Stack-S is `0x06001E00`, as every console-proven image.
+- **Diagnosis:** `EXTRA_CFLAGS_ALL=-DSAT_BOOT_TRACE` paints the VDP2 back
+  screen with the boot stage (1 red … 8 white, `sat_hw.h`; mark 6 grey
+  when CR1's repeat count is non-zero, H6).
+
+Record: [EXP-0101](../research/experiments/EXP-0101/README.md). Settles
+on the console with `SOR2-M23` (see docs/known_unknowns.md).
+
 ## D-137 — M2.3-verify: the native SoR2 is the default and passes its gates; VDP1 drops accepted (2026-12-11)
 
 **Verified (Host + Emulator).**

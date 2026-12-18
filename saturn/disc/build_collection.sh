@@ -14,7 +14,10 @@
 #                        Backup RAM until SOR_COLL_01 no longer fits (2)
 #   FOOTPRINT_OVERFLOW=n add an n-byte .bss array to SOR2.BIN; the link must
 #                        fail (negative test of footprint.x)
-#   EXTRA_CFLAGS_ALL=... extra compiler flags for every executable (experiments)
+#   EXTRA_CFLAGS_ALL=... extra compiler flags for every executable (experiments);
+#                        -DSAT_BOOT_TRACE: boot stage colours for a console
+#                        diagnosis; -DSAT_CD_DIRTY_TEST: a misrouted CD filter
+#                        before the reset (both sat_hw.h / sat_hw.c, EXP-0101)
 #   LINK_LAYOUT=yaul     link with the pinned yaul.x instead of sor.x: the
 #                        game BINs then carry .bss and fail the 400 KiB cap
 #   AUDIO_DIR=DIR        put DIR/AUDIO/*.ADP and DIR/SOR2/SFX.PAK on the disc

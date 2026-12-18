@@ -6,7 +6,7 @@ evidence in the [M0.2 record](../../research/m0.2-libsor-saturn.md).
 
 | File | Role |
 | --- | --- |
-| `sat_hw.c/.h` | `scu_ihr_guard`, SSHOFF, SNDOFF → DSP clear → program → SNDON (`0x5351`), RAM cart probe, VBlank-out INTBACK, §3.1 teardown (INTBACK, sound, slave, DMA, interrupts) |
+| `sat_hw.c/.h` | CD block reset (`cd_block_init`, default standby), `scu_ihr_guard`, SSHOFF, SNDOFF → DSP clear → program → SNDON (`0x5351`), RAM cart probe, VBlank-out INTBACK, §3.1 teardown (INTBACK, sound, slave, DMA, interrupts); the `SAT_BOOT_TRACE` stage colours |
 | `boot_handoff.h` | §3.1 handoff struct (92 bytes) and the Low WRAM map |
 | `exec_switch.S`, `sat_exec.c/.h` | Low WRAM copy-and-jump stub; staging, CRC check, shelf / retry-screen recovery |
 | `sat_pad.c/.h` | two ports, QoL / Classic / custom profiles, L + R + Start, scripted-pad hook (`tools/saturn/pad_script.py`) |

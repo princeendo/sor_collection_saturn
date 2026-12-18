@@ -191,7 +191,7 @@ Every executable (`LAUNCHER.BIN`, `SOR1.BIN`, `SOR2.BIN`, `SOR3.BIN`) links as a
 
 The §3.1 C structure matches the current v1 handoff. The optional region/timing and save-key distinctions are gated by INV-002 before changing this ABI.
 
-At cold boot, `LAUNCHER.BIN` (`1ST_READ.BIN`) scans the root directory via `cdfs`, populates `boot_handoff_t` in uncached Low WRAM (`0x202FEF00`, physical `0x002FEF00`), and installs the small `exec_switch_stub` at `0x002FF000`.
+Every executable first resets the CD block (`cd_block_init`, drive standby back to its default): the BIOS or an ODE menu leaves its own filters and partitions (EXP-0101). At every boot (cold or a return), `LAUNCHER.BIN` (`1ST_READ.BIN`) scans the root directory via `cdfs`, populates `boot_handoff_t` in uncached Low WRAM (`0x202FEF00`, physical `0x002FEF00`), and installs the small `exec_switch_stub` at `0x002FF000`.
 
 ```c
 #define BOOT_HANDOFF_MAGIC 0x534A414Du /* "SJAM" */
@@ -208,7 +208,7 @@ typedef enum {
 typedef struct {
     uint32_t fad;        /* CD Frame Address (LBA + 150) */
     uint32_t byte_size;  /* Exact executable byte count */
-    uint32_t crc32;      /* Expected CRC-32 of the file, copied from MANIFEST.BIN at cold boot */
+    uint32_t crc32;      /* Expected CRC-32 of the file, copied from MANIFEST.BIN at each launcher boot */
 } exec_file_loc_t;
 
 typedef struct {
@@ -231,7 +231,7 @@ typedef struct {
 ```
 
 **Clean Switch Sequence (`sat_exec_switch(exec_target_t next)`):**
-1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executable images are capped at 400 KiB, and a game's is held to about 345.6 KiB by the `__end` limit, §3.2) and check its CRC-32 against `handoff->bins[next].crc32`, which the launcher copies from `MANIFEST.BIN` at cold boot (the handoff CRC covers it; `boot_handoff_t` is 92 bytes, inside `0x002FEF00`–`0x002FEFFF`). The two directions recover differently:
+1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executable images are capped at 400 KiB, and a game's is held to about 345.6 KiB by the `__end` limit, §3.2) and check its CRC-32 against `handoff->bins[next].crc32`, which the launcher copies from `MANIFEST.BIN` at every launcher boot (the handoff CRC covers it; `boot_handoff_t` is 92 bytes, inside `0x002FEF00`–`0x002FEFFF`). The two directions recover differently:
    - **Launcher → game:** the launcher keeps this region free of anything it needs after this step. On a read or CRC failure, report it and stay on the shelf.
    - **Game → launcher:** staging overwrites the active stage pack, so the game commits first. Flush any dirty `BUP` save data, stop gameplay and mask the display, then stage and CRC-check, up to 3 tries a round. On persistent failure, show a fixed "Cannot load LAUNCHER.BIN — A: retry" screen drawn from the executable's own `.rodata` font (no stage-pack data) and retry on `A`. **Gameplay never resumes once staging has begun.**
 2. Mask display (`VDP2 TVMD = 0`), stop VDP1 drawing, flush any dirty `BUP` save data (already done in step 1 for game → launcher).

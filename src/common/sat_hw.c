@@ -235,9 +235,51 @@ sat_hw_sound_start(const uint8_t *prog, size_t prog_size)
     return sat_hw_sound_start_with(load_prog, &p);
 }
 
+/* libyaul's cd_block_cmd_execute sends nothing, and returns -1, while the CD
+ * block's HIRQ CMOK (bit 0) is clear. */
+static void
+cd_cmok_wait(void)
+{
+    while ((MEMORY_READ(16, 0x25890008UL) & 0x0001u) == 0u) {
+    }
+}
+
 void
 sat_hw_init(sat_hw_info_t *info, const uint8_t *prog, size_t prog_size)
 {
+    sat_hw_boot_mark(1u);
+#ifdef SAT_CD_DIRTY_TEST
+    /* Test build only: filter 0 feeds partition 1, as a menu might leave it. */
+    (void)cd_block_cmd_filter_connection_set(0x01u, 1u, 0u, 0u);
+#endif
+    /* Reset the CD block's filters, partitions and transfers: the BIOS or an
+     * ODE menu (Satiator) leaves its own, and cd_block_sectors_read assumes
+     * filter 0 feeds partition 0. The console-proven images that read the CD
+     * (saturn/port at tag archive/hybrid-exp0100, saturn/sound_player) did this first. */
+    if (cd_block_init() != 0) {
+        /* It stops at the first command that fails. -1: not taken (block
+         * busy with CMOK clear and nothing sent, a timeout, REJECT or WAIT).
+         * -6 to -10: done, but libyaul's status check failed on the low
+         * nibble of CR1 (the play repeat count). The selector reset (filter
+         * n -> partition n) is the step that matters: send it until the
+         * block takes it, each time after File Abort and End Data Transfer
+         * as libyaul's init: the block refuses selector commands while a
+         * file-system operation or a transfer runs. */
+        do {
+            cd_cmok_wait();
+            (void)cd_block_cmd_file_abort();
+            cd_cmok_wait();
+            (void)cd_block_cmd_data_transfer_end();
+            cd_cmok_wait();
+        } while (cd_block_cmd_selector_reset(0xFCu, 0u) == -1);
+    }
+    /* Yaul's init sets standby 2; 0 is the drive's default spin-down, as SBL's CDC_CdInit(0, 0, ...).
+     * libyaul's ESEL wait after a selector reset does not clear ESEL first, so
+     * the reset may still run: send this until the block takes it (-1: WAIT). */
+    do {
+        cd_cmok_wait();
+    } while (cd_block_cmd_cd_system_init(0) == -1);
+    sat_hw_boot_mark(2u);
     cpu_frt_init(CPU_FRT_CLOCK_DIV_128);
     scu_ihr_guard();
     /* Streamed audio keeps the slave stopped (rule 6); SMPC commands go
@@ -245,6 +287,7 @@ sat_hw_init(sat_hw_info_t *info, const uint8_t *prog, size_t prog_size)
     s_intback_paused = 1u;
     (void)smpc_smc_sshoff_call();
     info->sound_tries = sat_hw_sound_start(prog, prog_size);
+    sat_hw_boot_mark(3u);
 
     dram_cart_init();
     info->cart_id = (uint32_t)dram_cart_id_get();
@@ -263,7 +306,29 @@ sat_hw_init(sat_hw_info_t *info, const uint8_t *prog, size_t prog_size)
     s_intback_paused = 0u;
     vdp_sync_vblank_out_set(on_vblank_out, NULL);
     scu_ihr_guard();
+    sat_hw_boot_mark(4u);
 }
+
+#ifdef SAT_BOOT_TRACE
+void
+sat_hw_boot_mark(unsigned stage)
+{
+    static const uint16_t k_colour[8] = {
+        0x801Fu, 0x81FFu, 0x83FFu, 0x83E0u, 0xFFE0u, 0xFC00u, 0xFC1Fu, 0xFFFFu,
+    };
+    uint16_t colour = k_colour[(stage - 1u) & 7u];
+    /* EXP-0101 H6: a repeat count in CR1's low nibble fails every libyaul
+     * status check, and the directory read after this mark never ends.
+     * Grey tells that hang apart from other reads that hang on blue. */
+    if (stage == 6u && (MEMORY_READ(16, 0x25890018UL) & 0x000Fu) != 0u) {
+        colour = 0xC210u;
+    }
+    MEMORY_WRITE(16, 0x25E7FFFEUL, colour); /* sat_video's backdrop word */
+    MEMORY_WRITE(16, 0x25F800ACUL, 0x0003u); /* BKTAU: one colour at VRAM 0x7FFFE */
+    MEMORY_WRITE(16, 0x25F800AEUL, 0xFFFFu); /* BKTAL */
+    MEMORY_WRITE(16, 0x25F80000UL, 0x8000u); /* TVMD: display on, 320 x 224 */
+}
+#endif
 
 void
 sat_hw_teardown(void)

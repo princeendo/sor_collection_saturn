@@ -895,9 +895,11 @@ int main(void) {
     sat_bup_report_t bup;
     (void)sat_bup_init(&bup); /* before video and text init (sat_bup.h) */
     (void)sat_bup_load(&s_save); /* defaults when there is none */
+    sat_hw_boot_mark(5u);
     sat_video_init();
     sat_video_text_init();
     sat_video_backdrop(0x8000u);
+    sat_hw_boot_mark(6u);
     if (!boot_handoff_valid(h) || h->target != 2u || d->magic != SAT_DIAG_MAGIC) {
         boot_halt("no valid handoff: boot LAUNCHER.BIN");
     }
