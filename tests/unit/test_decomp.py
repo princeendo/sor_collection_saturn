@@ -687,3 +687,66 @@ def test_c_pad_script_parser(tmp_path: Path) -> None:
         [str(exe), str(tmp_path / "script.txt")], capture_output=True, text=True
     )
     assert run.returncode == 0, run.stderr
+
+
+def test_callgraph_sor1_skips_header_region() -> None:
+    rom = bytearray(0x400)
+    # Reset vector points to $000200; place a bogus NOP inside $000100..$0001FF.
+    struct.pack_into(">II", rom, 0, 0xFFFFFE, 0x000200)
+    struct.pack_into(">H", rom, 0x0100, 0x4E71)
+    # At $000200: BSR.S $000100 (into header DATA_REGION) then RTS.
+    struct.pack_into(">HH", rom, 0x0200, 0x6100, 0xFEFE)
+    struct.pack_into(">H", rom, 0x0204, 0x4E75)
+    g = callgraph.Graph(bytes(rom), "sor1")
+    g.build()
+    m = g.manifest()
+    assert m["game"] == "sor1"
+    starts = {r["start"] for r in m["routines"]}
+    assert "000200" in starts
+    assert "000100" not in starts
+
+
+def test_verify_coverage_sor1_outside_slice_and_tags(tmp_path: Path) -> None:
+    src = tmp_path / "src" / "sor1" / "game"
+    src.mkdir(parents=True)
+    (src / "sor1_main.c").write_text(
+        "/* @routine $000200 */\n"
+        "void sor1_main(void) {\n"
+        "    sor1_outside_slice(0x000300u);\n"
+        "}\n"
+    )
+    manifest = {
+        "game": "sor1",
+        "routines": [
+            {
+                "start": "000200",
+                "end": "000202",
+                "how": "vector",
+                "insns": 1,
+                "ranges": [["000200", "000202", [2]]],
+                "callers": [],
+                "jump_tables": [],
+                "dynamic_sites": [],
+            }
+        ],
+    }
+    manifest_path = tmp_path / "sor1_manifest.json"
+    manifest_path.write_text(json.dumps(manifest))
+    tags = verify_coverage.scan_tags([src])
+    assert tags[0x000200][0][0] == "routine"
+    sites = verify_coverage.outside_slice_sites([src], "sor1")
+    assert [(s.file, s.function, s.call) for s in sites] == [
+        ("sor1_main.c", "sor1_main", "0x000300u")
+    ]
+    assert verify_coverage.outside_slice_sites([src], "sor2") == []
+    # Without a sites ledger, the tagged routine alone passes static coverage.
+    assert verify_coverage.main(["static", str(manifest_path), "--src", str(src)]) == 0
+    # With an empty sites ledger, the unrecorded sor1_outside_slice call fails.
+    ledger = tmp_path / "sites.tsv"
+    ledger.write_text("\t".join(verify_coverage.SITE_COLUMNS) + "\n")
+    assert (
+        verify_coverage.main(
+            ["static", str(manifest_path), "--src", str(src), "--sites", str(ledger)]
+        )
+        == 1
+    )

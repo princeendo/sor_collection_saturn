@@ -85,6 +85,7 @@ CLUSTER_GAP = 12
 
 # Cartridge ranges that are not 68000 code, per game (end exclusive).
 DATA_REGIONS: dict[str, list[tuple[int, int]]] = {
+    "sor1": [(0x000000, 0x000200)],
     "sor2": [(0x000000, 0x000200)],
 }
 

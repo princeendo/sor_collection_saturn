@@ -1,5 +1,20 @@
 # Research Log
 
+## 2026-12-19 — M3 SoR1 plan updated with SoR2 lessons; M3.1a Done
+
+- **Planning:** Decomposed `M3` (*Streets of Rage 1*) in `TASKS.md` and `docs/agent_execution_plan.md` into `M3.1a`–`M3.1c`, `M3.2a`–`M3.2c`, `M3.3-load`/`video`/`audio`/`user`, `M3.3-emulator`, and `M3.3-hardware`, incorporating *SoR2* lessons learned (`INV-001`–`INV-005`, `D-115`–`D-138`, `EXP-0101`, `DOC-001`, `COV-001`, `PORT-001`). Promoted `PORT-001` to `Ready` off `M2.3-verify` while `M2.3-hardware` awaits Colin's console sign-off.
+- **`M3.1a` (Host, no ROM required):**
+  - Added clean-room Mega Drive Nemesis tile decompressor (`tools/pack/nemesis.py`, normal + XOR modes, inline `0b111111` escapes, short-EOF Huffman handling, exact consumed byte count, strict errors).
+  - Added synthetic tests (`tests/unit/test_nemesis.py`), including an unbanked `$019B` DAC table lookup check using `tools/pack/sor2_dac.py` (`D-022`).
+  - Added `DATA_REGIONS["sor1"] = [(0x000000, 0x000200)]` to `tools/decomp/callgraph.py` and confirmed `tools/decomp/verify_coverage.py` handles `sor1_outside_slice(` and `@routine` tags generically (`tests/unit/test_decomp.py`).
+- **Verification (Windows Host, CLANG64 via `invenv.sh`):**
+  - `pytest -q`: `600 passed, 2 skipped` (macOS-only multi-arch skips).
+  - `ruff check .`: `All checks passed!`
+  - `ruff format --check .`: `244 files already formatted`
+  - `mypy`: `Success: no issues found in 150 source files`
+  - `python -m tools.project_check board`: exit `0`.
+- **Next:** `M3.1b` (`Ready`, requires `local/inputs/streets-of-rage-world.gen`, absent in this checkout) and `PORT-001` (`Ready`).
+
 ## 2026-12-17 — EXP-0101: the collection disc did not load on the console; CD reset at boot, kit re-staged
 
 - **Symptom:** Colin's Saturn with a Satiator did not load the
