@@ -33,3 +33,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-census` | 2 | `c728ccc4` | 2 issues: `$E9` up can be dropped; "not from a DMA" in the result | 4 issues: four, not three, Japanese streams; which driver data the effects need; reader ranges; the same result line | No | Yes, in the record and comments |
 | `M3.1b-routes` | 9 | `2aee7ddb` | 1 issue: two Japanese routes end in the story text, not at a second title | none | No | Yes |
 | `M3.1b-census` | 3 | `2aee7ddb` | none | none | Yes | |
+| `M3.1b-census` | 4 | `9697c69f` | none | none (and, outside the census: the map of `M3.1b-ref` calls mode `$2A` the select screen) | Yes | `M3.1b-ref` corrected and reopened |

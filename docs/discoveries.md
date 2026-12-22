@@ -2081,3 +2081,13 @@ frame is about 127,840): the queued Nemesis unpacker met a heavy sound-driver
 frame. Two short player-art DMAs (2,112 B, about 5,091 cycles) tip the Round 2 cases over
 a frame. The longest handler that lost nothing took 126,525.
 Record: [research/m3.1b-sor1-census.md](../research/m3.1b-sor1-census.md#lost-ticks).
+
+## D-141 — *SoR1*'s queued Nemesis unpacker leaves state only it reads (M3.2b, 2026-12-22)
+
+**Confirmed, Host.** The queued unpacker (`$0084BA`, `$008510`) keeps its place in the
+packed stream in work RAM: saved registers at `$FFDD10`–`$FFDD27`, a code table at
+`$FFF600`–`$FFF7FF`, and the stream's address at `$FFDCD0`. On the nineteen routes no
+other instruction reads the first two and no DMA sends them; eight other places
+test `$FFDCD0`, only for zero. The native unpacker copies streams unpacked at build
+time, so it does not reproduce those bytes, and the comparison leaves them out
+([lifting guide](m3.2-lifting-guide.md#unpackers)).
