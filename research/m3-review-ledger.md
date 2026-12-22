@@ -31,3 +31,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-census` | 1 | `0f399059` | 4 issues: classes of `$92` up, a stage's loading counted as menus, the sound driver in no pack, tables among the players' art | 7 issues: a DMA's part in two lost ticks, the classes again, a residency check that could not fail, 4 wordings | No | Yes; the check against the packer's list then found three streams missing, now packed |
 | `M3.1b-routes` | 8 | `c728ccc4` | 1 issue: the demo missing from the player 2 police row | 2 issues: two Japanese routes end before the logo their rows name; where the Japanese bad ending leaves the United States inputs | No | Yes |
 | `M3.1b-census` | 2 | `c728ccc4` | 2 issues: `$E9` up can be dropped; "not from a DMA" in the result | 4 issues: four, not three, Japanese streams; which driver data the effects need; reader ranges; the same result line | No | Yes, in the record and comments |
+| `M3.1b-routes` | 9 | `2aee7ddb` | 1 issue: two Japanese routes end in the story text, not at a second title | none | No | Yes |
+| `M3.1b-census` | 3 | `2aee7ddb` | none | none | Yes | |
