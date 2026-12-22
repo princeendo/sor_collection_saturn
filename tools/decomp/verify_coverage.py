@@ -461,7 +461,7 @@ def classify(
     for e in entries:
         if e in out:
             continue
-        if sound_base is not None and e >= sound_base and e not in triage:
+        if sound_base is not None and e >= sound_base and triage.get(e, "s") == "s":
             # after the inner rule: a lifted driver routine credits its inner entries
             out[e] = "sound"
         else:

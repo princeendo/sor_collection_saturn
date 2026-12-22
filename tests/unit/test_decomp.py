@@ -347,6 +347,10 @@ def test_verify_coverage_buckets_every_entry(tmp_path: Path) -> None:
         m, tags, inner, verify_coverage.read_triage(triage), 0x040000
     )
     assert got[0x202] == "inner" and got[0x106] == "open" and got[0x108] == "open"
+    # A driver entry triaged s is deferred with the driver; one of class e is not.
+    for cls, want in (("s", "sound"), ("e", "open")):
+        got = verify_coverage.classify(m, tags, inner, {0x40000: cls}, 0x040000)
+        assert got[0x40000] == want
 
 
 def test_verify_coverage_static_gate(
