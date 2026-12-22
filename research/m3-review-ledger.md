@@ -46,3 +46,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-routes` | 11 | `2d8aee23` | none | none | Yes | Done |
 | `M3.2a` | 1 | `9697c69f` | 12 issues: `$000200` wrongly not lifted; the object table cut at kind `$96`; jumps through `A3` not in the queue; stale queue row; full sound queue not tested; sweeps see four routes only; capture cache key; two ways a native run hangs or crashes; loose tag pattern; no `@whole-game`; triage reasons | 12 issues: triage classes, counts and reasons; stale queue row; dead routines and commands not written down; `parity.py compare` shows only the first difference | No | Yes |
 | `M3.2a` | 2 | `e3f324f9` | 2 issues: five entries inside the unpackers not named; the dropped-entry check misses calls and tables | 3 issues, wording: five entries inside the unpackers not named; callees can share a batch; two causes swapped at `$000200` | No | Yes |
+| `M3.2a` | 3 | `e6baf8f2` | none | none | Yes | |
