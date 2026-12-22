@@ -217,7 +217,7 @@
   "region": "ntsc-u",
   "route": "600:- 12:S 300:- 12:S 300:-",
   "inject_frame": 1200,
-  "note": "The route stops on a menu that sends no sound request (checked for 30,000 frames), so the injected request plays alone. Surveyed for 30,000 frames in M3.1c; `frames` is the intro plus two loops and 600 frames (four loops for a musical one).",
+  "note": "The route stops on a menu that sends no sound request (checked for 30,000 frames), so the injected request plays alone. Surveyed for 30,000 frames in M3.1c (S1_8F: 110,000); `frames` is the intro plus two loops and 600 frames (four loops for a musical one).",
   "composer": "Yuzo Koshiro",
   "tracks": [
    {
@@ -259,7 +259,7 @@
     "loop": "musical",
     "period_frames": 8064,
     "frames": 34200,
-    "note": "musical loop, 134.57 s; the only exact repeat in 30,000 frames is a 7 s run at the end"
+    "note": "musical loop, 134.57 s; the only exact repeat in 30,000 frames is a 7 s run at the end. Its passes differ by 0.25 dB median, the rule's limit (another half: 1.28)"
    },
    {
     "name": "S1_85",

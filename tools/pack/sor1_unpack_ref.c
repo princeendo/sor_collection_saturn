@@ -5,6 +5,8 @@
  * Usage: sor1_unpack_ref ROM < LIST > OUT
  * LIST has "nem|eni|kos HEX_ADDRESS" lines. OUT has, for each, the unpacked
  * and packed lengths (big-endian longwords), then the unpacked bytes.
+ * The packed length is how far the routine read (its highest A0): with its
+ * read-ahead, up to 2 bytes more than the stream has.
  */
 #include <stdio.h>
 #include <stdlib.h>

@@ -526,6 +526,8 @@ BAND_FLOOR_DB = 50.0  # band blocks quieter than this (dB re 1 LSB^2) are left o
 # (the control). Set at M2.1b review from the measured figures: exact loops
 # 0.11-0.13 dB, musical loops 0.04-0.17, controls 0.28-4.72. Band energy does
 # not hear pitch within a band: this cannot catch a channel retuned per pass.
+# Compared with the figure as reported, to 0.01 dB. SoR1's S1_84 (0.25; control
+# 1.28) is the largest passed; a level change under about 1 dB is not heard.
 PASS_MEDIAN_MAX_DB = 0.25
 
 
