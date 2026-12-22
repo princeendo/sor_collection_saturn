@@ -5,7 +5,8 @@ subtasks one after another, each closed by the review gate below. The
 subtasks are those planned on 2026-12-19: [TASKS.md](../../../TASKS.md) owns
 statuses and dependencies, and the
 [execution cards](../../agent_execution_plan.md#later-title-planning-gates)
-own scope and acceptance. This page adds the gate, and splits `M3.1b`.
+own scope and acceptance. This page adds the gate and splits `M3.1b`. Review
+of this plan added one subtask, `M3.3-slice`, the first native `SOR1.BIN`.
 
 `M3.1a` was Done before this directive and keeps its status. Its Nemesis
 decoder is checked against the cartridge in `M3.1b-census` and `M3.1c`.
@@ -49,13 +50,14 @@ TASKS.md, and stop.
 
 ## `M3.1b`, split
 
-The card's census, residency and lost-tick checks replay whole-game routes,
-and no whole-game *SoR1* route or bot exists. (`route_parity.sh` has three
+This is why the card was split, as things stood on 2026-12-22 before
+`M3.1b-ref`. The card's census, residency and lost-tick checks replay
+whole-game routes, and no whole-game *SoR1* route or bot existed. (`route_parity.sh` had three
 scripted Stage 1 routes, of 1,920, 2,580 and 5,400 frames; the last includes the
-police special.) The host tools also assume *SoR2*:
+police special.) The host tools also assumed *SoR2*:
 `run_mdrt` (`--hold-life`, `--start-stage`, `--natives`) and `bot_server`
-(`--hold-life`, `--natives`) write or replace *SoR2* state whatever the
-cartridge. On *SoR1*, `--hold-life` changes the run and reports nothing.
+(`--hold-life`, `--natives`) wrote or replaced *SoR2* state whatever the
+cartridge. On *SoR1*, `--hold-life` changed the run and reported nothing.
 
 | ID | Work | Done when |
 | --- | --- | --- |

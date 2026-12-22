@@ -10,3 +10,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.0` | 3 | `9e3801d5` | None | None | Yes | |
 | `M3.0` | 4 | `9e3801d5` | 1 issue: no subtask made the first native `SOR1.BIN`, which four parallel cards need before they can close | None | No | Added `M3.3-slice` |
 | `M3.0` | 5 | `6c21c1b4` | 2 issues: no card adapts the *SoR2*-only coverage gate `M3.2b` needs; later stages' pictures could go unchecked (`M3.3-video` did not need `M3.3-load`) | None | No | Both; `M3.3-user` had the same missing dependency |
+| `M3.0` | 6 | `0da2acc5` | None | None | Yes | |
+| `M3.0` | 7 | `0da2acc5` | None | 1 issue: the gate page says its subtasks are those of 2026-12-19, but `M3.3-slice` was added since | No | Yes; the page's `M3.1b` paragraph is also dated now |
