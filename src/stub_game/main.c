@@ -34,7 +34,15 @@
 #ifndef SAT_AUDIO_TRACK
 #define SAT_AUDIO_TRACK "AUDIO/S2_00.ADP"
 #endif
+/* The game whose stub streams music and checks its packs (build knob PACK_GAME). */
+#ifndef SAT_PACK_GAME
+#define SAT_PACK_GAME 2
+#endif
+#if SAT_PACK_GAME == 1
+#define SAT_AUDIO_SFX_PAK "SOR1/SFX.PAK"
+#else
 #define SAT_AUDIO_SFX_PAK "SOR2/SFX.PAK"
+#endif
 
 static sat_hw_info_t s_hw;
 static sat_save_t s_save;
@@ -125,7 +133,7 @@ start_stream(sat_diag_t *d)
     return ok;
 }
 
-#if defined(SAT_PAK_CHECK) && SOR_GAME_ID == 2
+#if defined(SAT_PAK_CHECK) && SOR_GAME_ID == SAT_PACK_GAME
 /*
  * M2.1b: load every SoR2 pack into its §3.2 region through sat_pak, as the
  * game will, and check it (sat_spak_open, then a lookup of every entry's
@@ -244,8 +252,8 @@ pak_check(sat_diag_t *d)
             d->pak_first_bad = i + 1u;
         }
         sat_video_text_clear();
-        sat_video_text_printf("\n  SOR2.BIN pack check\n\n  %lu / %lu  %s\n",
-            (unsigned long)(i + 1u), (unsigned long)d->pak_expected, c->path);
+        sat_video_text_printf("\n  SOR%d.BIN pack check\n\n  %lu / %lu  %s\n",
+            SOR_GAME_ID, (unsigned long)(i + 1u), (unsigned long)d->pak_expected, c->path);
         sat_video_commit(NULL, 0);
     }
     d->pak_vblanks = sat_video_stats()->vblank_in - v0;
@@ -300,8 +308,8 @@ main(void)
         d->audio_fifo_min = 0xFFFFFFFFu;
     }
     (void)sat_pak_init(); /* the root directory, for SOR2/SFX.PAK and AUDIO/ */
-#if defined(SAT_PAK_CHECK) && SOR_GAME_ID == 2
-    if (d->boots_sor2 == 1u) {
+#if defined(SAT_PAK_CHECK) && SOR_GAME_ID == SAT_PACK_GAME
+    if ((SAT_PACK_GAME == 1 ? d->boots_sor1 : d->boots_sor2) == 1u) {
         pak_check(d); /* before the stream: the CD drive is shared */
     }
 #endif
@@ -315,7 +323,7 @@ main(void)
     d->audio_bench_samples = SAT_AUDIO_BENCH;
     d->audio_bench_ticks = sat_audio_bench(SAT_AUDIO_BENCH);
 #endif
-    bool streaming = SOR_GAME_ID == 2 && start_stream(d);
+    bool streaming = SOR_GAME_ID == SAT_PACK_GAME && start_stream(d);
 
     /* The regions a game fills: CORE_*.PAK and the VDP scratch (M2). */
     memset(g_wram, 0, sizeof(g_wram));
@@ -375,7 +383,7 @@ main(void)
                 d->audio_toggle_tries_max = mode_report.tries;
             }
             note_mode(d, &mode_report, mode);
-            if (ok && mode == SAT_AUDIO_STREAMED && SOR_GAME_ID == 2) {
+            if (ok && mode == SAT_AUDIO_STREAMED && SOR_GAME_ID == SAT_PACK_GAME) {
                 streaming = start_stream(d);
             }
         }

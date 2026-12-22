@@ -1,0 +1,7 @@
+# M3.1c pack flow: SOR1.BIN, built with PACK_GAME=1 PAK_CHECK=1, loads and checks
+# the SoR1 packs at its first boot, then returns.
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # launch SOR1: the pack check runs before its first frame
+120:-
+30:SM         # P1 L+R+Start: save, stage LAUNCHER.BIN, switch
+120:-         # shelf; the script ends here: flow complete

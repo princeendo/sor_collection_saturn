@@ -1,0 +1,19 @@
+# M3.1c audio flow, as m03_audio.pad with SOR1.BIN (PACK_GAME=1) and S1_90.ADP
+# (intro 34.7 s, loop 29.9 s: wraps at 64.6, 94.5 and 124.4 s, each rejoin 1.0 s later).
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # launch SOR1: the stream starts before its first frame
+1500:-        # 25 s
+2:A           # SFX 0, left
+60:-
+2:B           # SFX 1, right
+2940:-        # 75 s
+2:A
+2100:-        # 110 s
+2:B
+1194:-        # 130 s: three wraps done
+2:Y           # -> Synthesized
+180:-
+2:Y           # -> Streamed: SFX bank reloaded, stream restarts
+4220:-        # past the restarted stream's first wrap (64.6 s) and rejoin
+30:SM         # L+R+Start: save, stop the stream, stage LAUNCHER.BIN
+120:-         # shelf; the script ends here: flow complete

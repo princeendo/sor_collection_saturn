@@ -53,7 +53,8 @@ MIN_PERIOD = 300  # frames (5 s)
 CROSSFADE = 512  # samples
 SPLICE_WINDOW = 64
 MUSICAL_WINDOW = 16  # notes matched at the run's end to find candidate periods
-ONESHOT_TAIL = 2.0  # seconds rendered after a jingle's last key-on (release)
+ONESHOT_TAIL = 2.0  # least seconds kept after a one-shot's last key-on (release)
+ONESHOT_SILENCE = 15.0  # the log must run this long past it, ending silent
 
 
 def tools_dir(work: Path) -> Path:
@@ -443,6 +444,14 @@ def last_sounding_frame(events: list[tuple[int, int, int]]) -> int:
     return last
 
 
+def sounding_samples(pcm: Sequence[int]) -> int:
+    """How many samples come before the final constant level."""
+    n = len(pcm)
+    while n and abs(pcm[n - 1] - pcm[-1]) <= 1:
+        n -= 1
+    return n
+
+
 def render_oneshot(
     track: dict[str, Any],
     game: dict[str, Any],
@@ -453,12 +462,19 @@ def render_oneshot(
     events: list[tuple[int, int, int]],
     f0: int,
 ) -> dict[str, Any]:
-    """A jingle (loop_flag 0): from its first frame to ONESHOT_TAIL seconds
-    after its last key-on, at exactly adp.RATE."""
+    """A one-shot (loop_flag 0): from its first frame until it is silent, and at
+    least ONESHOT_TAIL seconds after its last key-on, at exactly adp.RATE."""
     end = last_sounding_frame(events)
     if end <= f0:
         raise ValueError(f"{track['name']}: no key-on after the request")
-    samples = round(((end - f0) * FRAME_MCLK / MCLK_HZ + ONESHOT_TAIL) * adp.RATE)
+    logged = (f0 + track["frames"] - end) * FRAME_MCLK / MCLK_HZ
+    if logged < ONESHOT_SILENCE:
+        raise ValueError(
+            f"{track['name']}: a key-on {logged:.1f} s before the log ends: "
+            "raise frames, or it loops"
+        )
+    played = (end - f0) * FRAME_MCLK / MCLK_HZ
+    samples = round((played + ONESHOT_SILENCE) * adp.RATE)
     left, right, stats = render_pcm(
         bin_dir,
         log,
@@ -468,6 +484,11 @@ def render_oneshot(
         adp.RATE,
         work / f"{track['name']}.raw",
     )
+    sounding = max(sounding_samples(left), sounding_samples(right))
+    if samples - sounding < adp.RATE:
+        raise ValueError(f"{track['name']}: still sounding at the end of the render")
+    samples = max(sounding, round((played + ONESHOT_TAIL) * adp.RATE))
+    left, right = left[:samples], right[:samples]
     blob, _hdr = adp.build(left, right, adp.RATE, None)
     audio = out_dir / "AUDIO"
     audio.mkdir(parents=True, exist_ok=True)

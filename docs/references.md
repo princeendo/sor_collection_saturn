@@ -9,6 +9,23 @@
   layout in the census comes from the user's cartridge and the host
   reference alone.
 
+- *Streets of Rage* song titles and composer (`M3.1c`, `"sor1"` in
+  `tools/pack/bgm_tables.json`). `label` is the cartridge's own sound test text
+  (`$01C684`, 12 bytes a row, in the order of the song numbers at `$00128A`).
+  `title` is a public name from two Internet Archive listings, read 2026-12-22:
+  [StreetsOfRageMD](https://archive.org/details/StreetsOfRageMD), which says it
+  follows the official album, and
+  [md_music_streets_of_rage](https://archive.org/details/md_music_streets_of_rage).
+  Only names and lengths were used; no audio was downloaded.
+  - Evidence for the match: the label, and for `$81`, `$82`, `$83`, `$85`, `$86`,
+    `$88`, `$89`, `$8B` and `$8E` the length too (two loops plus 10.6–14.3 s, or the
+    one-shot's own length within 2 s, in the second listing).
+  - The other titles rest on the label alone. `$8D` (`NAME ENTRY`) has no title of
+    its own: it plays the same data as `$8E`.
+  - Composer: Yuzo Koshiro for every track, per the second listing and
+    [Wikipedia](https://en.wikipedia.org/wiki/Music_of_the_Streets_of_Rage_series).
+    The album itself was not seen (Unverified).
+
 - [Sonic CD Saturn README](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/README.md)
   describes the native build and its local-input and validation model. See its
   [source lock](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/sources.lock.json)

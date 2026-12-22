@@ -54,6 +54,8 @@
 #                        --data-align, --player-art worst, --grow)
 #   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
 #                        it at its first boot (needs SOR2_PACKS=1)
+#   PACK_GAME=1          the stub that streams AUDIO_TRACK and runs PAK_CHECK is
+#                        SOR1.BIN, not SOR2.BIN (M3.1c; default 2)
 #   AUDIO_TRACK=NAME     the .ADP SOR2.BIN streams (default S2_00.ADP)
 #   AUDIO_BENCH=n        each game first decodes n samples flat out and
 #                        records the 68EC000's time (M0.3 decode cost)
@@ -185,11 +187,12 @@ if [ -n "${SOR1_PACKS-}" ]; then
     (cd "$repo_dir" && ./invenv.sh python -m tools.pack.pack_sor1 "$output_dir/packs-sor1") >&2
     mkdir -p "$output_dir/audio/SOR1"
     cp "$output_dir/packs-sor1/SOR1/"*.PAK "$output_dir/audio/SOR1/"
-    rm -rf "$output_dir/packs-sor1"
+    rm -rf "$output_dir/packs-sor1/work"
+    [ "${PACK_GAME-}" != 1 ] || cp "$output_dir/packs-sor1/pak_check.inc" "$gen_dir/sat_pak_check.inc"
     (cd "$repo_dir" && ./invenv.sh python -m tools.pack.render_bgm_streams --game sor1 check "$output_dir/audio") >&2
 fi
 if [ -n "${PAK_CHECK-}" ] && [ ! -f "$gen_dir/sat_pak_check.inc" ]; then
-    echo "PAK_CHECK=1 needs SOR2_PACKS=1" >&2
+    echo "PAK_CHECK=1 needs SOR2_PACKS=1 (or SOR1_PACKS=1 with PACK_GAME=1)" >&2
     exit 1
 fi
 if [ -n "${PAD_SCRIPT-}" ]; then
@@ -231,7 +234,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env BUP_SEED="${BUP_SEED-}" --env SOR2_EDITION="${SOR2_EDITION-}" --env PAD_PROFILE="${PAD_PROFILE-}" --env START_STAGE="${START_STAGE-}" --env VIDEO_HZ="${VIDEO_HZ-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
-    --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" \
+    --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" --env PACK_GAME="${PACK_GAME:-2}" \
     --env SOR2_SLICE="${SOR2_SLICE-}" --env SOR2_FLAGS="$sor2_flags" \
     "$sdk_image" /bin/sh -ec '
         mkdir -p /work/src && cd /work/src
@@ -272,7 +275,8 @@ docker run --rm --platform=linux/amd64 --network=none \
                     [ -z "$FAULT_GAME" ] || flags="$flags -DSAT_EXEC_FAULT_CRC=$FAULT_GAME"
                     [ -z "$AUDIO_BENCH" ] || flags="$flags -DSAT_AUDIO_BENCH=$AUDIO_BENCH"
                     [ -z "$AUDIO_FAULT_HEAD" ] || flags="$flags -DSAT_AUDIO_FAULT_HEAD_OVERRUN"
-                    if [ "$target" = sor2 ] && [ -n "$PAK_CHECK" ]; then
+                    flags="$flags -DSAT_PACK_GAME=$PACK_GAME"
+                    if [ "$target" = "sor$PACK_GAME" ] && [ -n "$PAK_CHECK" ]; then
                         cp /work/gen/sat_pak_check.inc .
                         flags="$flags -DSAT_PAK_CHECK"
                     fi

@@ -218,9 +218,12 @@
   "route": "600:- 12:S 300:- 12:S 300:-",
   "inject_frame": 1200,
   "note": "The route stops on a menu that sends no sound request (checked for 30,000 frames), so the injected request plays alone. Surveyed for 30,000 frames in M3.1c; `frames` is the intro plus two loops and 600 frames (four loops for a musical one).",
+  "composer": "Yuzo Koshiro",
   "tracks": [
    {
     "name": "S1_81",
+    "label": "ROUND1",
+    "title": "Fighting in the Street",
     "request": "0x0081",
     "frames": 21208,
     "period_frames": 8512,
@@ -228,6 +231,8 @@
    },
    {
     "name": "S1_82",
+    "label": "GAME OVER",
+    "title": "Game Over",
     "request": "0x0082",
     "frames": 1800,
     "oneshot": true,
@@ -235,13 +240,17 @@
    },
    {
     "name": "S1_83",
+    "label": "TITLE",
+    "title": "The Street of Rage",
     "request": "0x0083",
-    "frames": 1800,
+    "frames": 6600,
     "oneshot": true,
-    "note": "jingle: no loop"
+    "note": "title music, 98.8 s, no loop: the last chord rings 12.3 s after its key-on"
    },
    {
     "name": "S1_84",
+    "label": "ROUND3",
+    "title": "Moon Beach",
     "request": "0x0084",
     "loop": "musical",
     "period_frames": 8064,
@@ -250,6 +259,8 @@
    },
    {
     "name": "S1_85",
+    "label": "ROUND5",
+    "title": "Beatnik on the Ship",
     "request": "0x0085",
     "frames": 17524,
     "period_frames": 7424,
@@ -257,6 +268,8 @@
    },
    {
     "name": "S1_86",
+    "label": "ROUND7",
+    "title": "Violent Breathing",
     "request": "0x0086",
     "frames": 8957,
     "period_frames": 3136,
@@ -264,6 +277,8 @@
    },
    {
     "name": "S1_87",
+    "label": "BOSS",
+    "title": "Attack the Barbarian",
     "request": "0x0087",
     "frames": 12355,
     "period_frames": 4032,
@@ -271,6 +286,8 @@
    },
    {
     "name": "S1_88",
+    "label": "ROUND8",
+    "title": "The Last Soul",
     "request": "0x0088",
     "frames": 15625,
     "period_frames": 5760,
@@ -278,6 +295,8 @@
    },
    {
     "name": "S1_89",
+    "label": "ROUND6",
+    "title": "Stealthy Steps",
     "request": "0x0089",
     "frames": 12914,
     "period_frames": 5120,
@@ -285,6 +304,8 @@
    },
    {
     "name": "S1_8A",
+    "label": "SELECT",
+    "title": "Player Select",
     "request": "0x008A",
     "frames": 11889,
     "period_frames": 4608,
@@ -292,6 +313,8 @@
    },
    {
     "name": "S1_8B",
+    "label": "ROUND2",
+    "title": "Dilapidated Town",
     "request": "0x008B",
     "frames": 14575,
     "period_frames": 5760,
@@ -299,6 +322,8 @@
    },
    {
     "name": "S1_8C",
+    "label": "ROUND4",
+    "title": "Keep the Groovin'",
     "request": "0x008C",
     "frames": 11900,
     "period_frames": 4608,
@@ -306,6 +331,8 @@
    },
    {
     "name": "S1_8D",
+    "label": "NAME ENTRY",
+    "title": "Round Clear",
     "request": "0x008D",
     "frames": 1800,
     "oneshot": true,
@@ -313,6 +340,8 @@
    },
    {
     "name": "S1_8E",
+    "label": "ROUND CLEAR",
+    "title": "Round Clear",
     "request": "0x008E",
     "frames": 1800,
     "oneshot": true,
@@ -320,6 +349,8 @@
    },
    {
     "name": "S1_8F",
+    "label": "BAD ENDING",
+    "title": "You Became the Bad Guy!",
     "request": "0x008F",
     "frames": 33277,
     "period_frames": 13824,
@@ -327,6 +358,8 @@
    },
    {
     "name": "S1_90",
+    "label": "LAST BOSS",
+    "title": "Big Boss",
     "request": "0x0090",
     "frames": 6264,
     "period_frames": 1792,
@@ -334,6 +367,8 @@
    },
    {
     "name": "S1_91",
+    "label": "GOOD ENDING",
+    "title": "My Little Baby",
     "request": "0x0091",
     "frames": 11919,
     "period_frames": 2272,

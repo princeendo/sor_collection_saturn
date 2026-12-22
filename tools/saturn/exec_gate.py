@@ -521,6 +521,7 @@ def check_audio(
     build: Path | None = None,
     run_dir: Path | None = None,
     track: str = "S2_13.ADP",
+    game: int = 2,
 ) -> list[Check]:
     """M0.3: the stream, its wraps, SFX, the mode toggle and the switch."""
 
@@ -529,15 +530,15 @@ def check_audio(
 
     want_mb = 4 if cart == "extram4" else 0
     pak_crc = None
-    if build is not None and (build / "cd" / "SOR2" / "SFX.PAK").exists():
-        head, _ = sfx_pak.parse((build / "cd" / "SOR2" / "SFX.PAK").read_bytes())
+    if build is not None and (build / "cd" / f"SOR{game}" / "SFX.PAK").exists():
+        head, _ = sfx_pak.parse((build / "cd" / f"SOR{game}" / "SFX.PAK").read_bytes())
         pak_crc = head["data_crc"]
     checks: list[Check] = [
         *_common(d),
         (
-            "SOR2 launched once and returned",
-            (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
-            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, "
+            f"SOR{game} launched once and returned",
+            (d[f"boots_sor{game}"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
+            f"sor{game} {d[f'boots_sor{game}']}, launcher {d['boots_launcher']}, "
             f"switches {d['switches']}",
         ),
         (
@@ -673,8 +674,10 @@ def check_audio(
     return checks
 
 
-def check_packs(d: dict[str, int], cart: str, build: Path | None = None) -> list[Check]:
-    """M2.1b: the stub SOR2.BIN loaded every pack into its §3.2 region."""
+def check_packs(
+    d: dict[str, int], cart: str, build: Path | None = None, game: int = 2
+) -> list[Check]:
+    """M2.1b: the stub game loaded every pack into its §3.2 region."""
     from tools.pack import spak
 
     want_mb = 4 if cart == "extram4" else 0
@@ -701,13 +704,16 @@ def check_packs(d: dict[str, int], cart: str, build: Path | None = None) -> list
         ),
         (
             "game returned to the launcher after the check",
-            d["boots_launcher"] == 2 and d["boots_sor2"] == 1,
-            f"launcher {d['boots_launcher']}, sor2 {d['boots_sor2']}",
+            d["boots_launcher"] == 2 and d[f"boots_sor{game}"] == 1,
+            f"launcher {d['boots_launcher']}, sor{game} {d[f'boots_sor{game}']}",
         ),
     ]
-    if build is not None and (build / "packs" / "pack-report.json").exists():
-        report = json.loads((build / "packs" / "pack-report.json").read_text())
-        cd = build / "cd" / "SOR2"
+    report_path = (
+        "packs/pack-report.json" if game == 2 else "packs-sor1/pack-report-sor1.json"
+    )
+    if build is not None and (build / report_path).exists():
+        report = json.loads((build / report_path).read_text())
+        cd = build / "cd" / f"SOR{game}"
         entries = 0
         window = used = 0
         for e in report["load_list"]:
@@ -799,6 +805,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="none",
     )
     r.add_argument("--track", default="S2_13.ADP")
+    r.add_argument("--game", type=int, choices=(1, 2), default=2)
     dg = sub.add_parser("diag")
     dg.add_argument("run_dir", type=Path)
     ck = sub.add_parser("check")
@@ -813,6 +820,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--build", type=Path, help="the build the run used (audio and packs flows)"
     )
     ck.add_argument("--track", default="S2_13.ADP")
+    ck.add_argument("--game", type=int, choices=(1, 2), default=2)
     bp = sub.add_parser("bup")
     bp.add_argument("bkr", type=Path)
     args = parser.parse_args(argv)
@@ -854,9 +862,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         before = (run_dir / "bkr-before.bkr").read_bytes()
         checks = check_bup(d, before, bkr, full=args.flow == "bup-full")
     elif args.flow == "audio":
-        checks = check_audio(d, args.cart, args.build, run_dir, args.track)
+        checks = check_audio(d, args.cart, args.build, run_dir, args.track, args.game)
     elif args.flow == "packs":
-        checks = check_packs(d, args.cart, args.build)
+        checks = check_packs(d, args.cart, args.build, args.game)
     else:
         checks = FLOWS[args.flow](d, args.cart)
     ok = True
