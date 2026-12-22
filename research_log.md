@@ -3542,8 +3542,8 @@ characters in both regions: 0 faults, 0 giveups. *SoR2*'s 141,300-frame
 
 ## 2026-12-22 — M3.1b-routes: *SoR1* bot and recorded routes (Host)
 
-[Record](research/m3.1b-routes.md). Ten routes cover *SoR1* whole games with
+[Record](research/m3.1b-routes.md). Twelve routes cover *SoR1* whole games with
 each character and with two players, both endings, every boss, police specials,
 team throws, continue, game over, options and attract: 0 faults, 0 giveups,
-identical on a second replay. An eleventh ends in a crash of the cartridge's own
+identical on a second replay. A thirteenth ends in a crash of the cartridge's own
 code. `bot_server` had silently cut lines at 4,096 spans; fixed.

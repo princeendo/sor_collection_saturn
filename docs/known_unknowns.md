@@ -395,8 +395,9 @@ Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
 
 ## SoR1's own crash on hit type $0A (M3.1b-routes, 2026-12-22)
 
-**Open.** On the cartridge, a Souther (kind `$55`) hit in one state by a player
-in action `$7C` makes `$017CF2` jump past its 10-entry table into data
+**Open.** On the cartridge, a player in action `$7C` can make the enemy subroutine
+`$017CF2` (10 call sites; seen with a Souther, kind `$55`) jump past its
+10-entry table into data
 ([record](../research/m3.1b-routes.md#findings)). The native game cannot follow
 that, so it needs a rule.
 - Settles with: a choice when `$017CF2` is ported in `M3.2` (for example, treat

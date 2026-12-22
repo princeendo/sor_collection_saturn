@@ -21,3 +21,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-ref` | 5 | `822f83ca` | 1 issue: `+$7E` also links a holding pair (`$0045CA`) | 1 issue: `$010222` stores the maker of a new object in `+$3E`, not an object acting on it | No | Both rows now name only the cases read in the code, and list every other writer |
 | `M3.1b-ref` | 6 | `39c646e3` | None | None | Yes | |
 | `M3.1b-ref` | 7 | `39c646e3` | None | None | Yes | Done: clean rounds 2, 6, 7. Full `pytest`: 603 passed |
+| `M3.1b-routes` | 1 | `832f9886` | None | 5 issues: the options route plays no sound; no two-player continue or game over; a boss life figure; `$017CF2` is a shared subroutine; a wrong address in a comment | No | All; the author also found the police special's address wrong |
