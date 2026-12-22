@@ -737,7 +737,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - `0` work-RAM or VDP diffs across all `USA` and `JP` routes; all negative failure cases rejected; full `sor1_parity.sh` suite green.
 - **Validation commands & expected results:** `V1`, `V5`, `V6` (*SoR1* all routes, `USA` + `JP`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Record any new cross-routine register contract or lost-tick finding in `docs/discoveries.md` and `known_unknowns.md`.
-- **Known uncertainties & replanning conditions:** None if `M3.1b` settled VBlank DMA behavior.
+- **Known uncertainties & replanning conditions:** *SoR1*'s lost ticks (`D-140`) are settled (Colin, 2026-12-22): the native game does not lose them, and the parity run takes the reference's lost ticks as given. Any other tick difference fails.
 - **Execution readiness & blockers:** `Blocked` on `M3.2b`.
 
 ### M3.3-slice Bring up the first native SoR1 build

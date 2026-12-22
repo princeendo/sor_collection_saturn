@@ -405,11 +405,12 @@ that, so it needs a rule.
 
 ## SoR1's lost ticks (M3.1b-census, 2026-12-22)
 
-**Open; Colin's decision.** The cartridge loses 1 or 2 ticks in a whole game when
+**Settled 2026-12-22: Colin chose (A).** The cartridge loses 1 or 2 ticks in a whole game when
 its VBlank handler runs longer than a frame (`D-140`). No data rule like
 *SoR2*'s predicts them; it would take a cycle count of the sound driver.
 - (A) The native game does not lose them, and the parity check takes the
   reference's lost ticks as given (recommended: nobody can feel one tick in an
   hour, and it needs no new exception in `AGENTS.md`).
 - (B) A new exception that models the handler's time.
-- Settles with: Colin's answer, before `M3.2c` runs whole-game parity.
+- `M3.2c` carries it out: the parity run is told at which frames the reference
+  lost a tick, and any other difference in ticks fails.
