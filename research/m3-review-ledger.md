@@ -15,3 +15,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.0` | 8 | `bc26597b` | None | None | Yes | |
 | `M3.0` | 9 | `bc26597b` | None | None | Yes | Done: clean rounds 3, 6, 8, 9 |
 | `M3.1b-ref` | 1 | `ad6e8955` | None | 2 issues in the record: the menu fade ends about 120 frames after Start, not 200; a dead enemy's life can be below `$FFFF` (-1) | No | Both |
+| `M3.1b-ref` | 2 | `d2d514f3` | None | None | Yes | |
+| `M3.1b-ref` | 3 | `d2d514f3` | None | 1 issue: the record gives no two-player run for the rows it calls Confirmed by one | No | Yes; the author also found `+$3E` described wrongly (it is the last contact, not the target) |
