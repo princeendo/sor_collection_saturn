@@ -228,6 +228,13 @@ uint32_t sor1_column_add(uint32_t queue, uint16_t place, uint32_t plane, uint32_
 void sor1_stop(uint32_t object);                                     /* $00B228 */
 void sor1_list_leave(uint32_t object);                               /* $0095E8 */
 
+/* the unpackers (sor1_unpack.c) */
+void sor1_nemesis_vdp(uint32_t src);                                 /* $008192 */
+void sor1_nemesis(uint32_t src, uint32_t dst);                       /* $0081A4 */
+void sor1_enigma(uint32_t src, uint32_t dst, uint16_t add);          /* $0082D6 */
+void sor1_nemesis_start(void);                                       /* $0084BA */
+void sor1_nemesis_send(void);                                        /* $008510 */
+
 /* batch 08 */
 void sor1_player_blow(uint32_t by, uint32_t other, uint8_t move, uint8_t other_move); /* $00450C */
 void sor1_enemy_39(uint32_t enemy, uint16_t kind);                   /* $0093B4 */
