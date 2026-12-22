@@ -22,7 +22,7 @@ is 1 on an overseas console and 0 on a Japanese one. Bit 6 is 1 on a PAL
 
 | Cartridge | Region lock | Bit 7 tests (overseas / Japan) | Bit 6 tests (PAL) |
 |---|---|---|---|
-| SoR1 World (`dd44f120…`) | none (`$308` is the TMSS check: version & `$0F`, then `"SEGA"` to `$A14000`) | 6 (`$B4B0`, `$B610`, `$B62A`, `$B682`, `$C378`, `$CC40`) | 0 |
+| SoR1 World (`dd44f120…`) | none (`$308` is the TMSS check: version & `$0F`, then `"SEGA"` to `$A14000`) | 6 (`$B4B0`, `$B610`, `$B62A`, `$B682`, `$C378`, `$CC40`) | 0; 2 of the copy in `$FFFF44` (below) |
 | SoR2 USA (`4a314edb…`) | `$57A6`/`$57B0`: only an export NTSC console (`$80` in bits 7–6) passes; corrected 2026-12-10, see below | 29 | 4: `$7A0`, `$1612`, `$1928`, `$57A6` |
 | SoR2 JP/EU (`edeb8a10…`) | `$57AA`/`$57B4`: Japan or export PAL passes, export NTSC (`$80`) is locked out; corrected 2026-12-10 | 30 (one more, at `$5950`) | 4: `$7A0`, `$1616`, `$192C`, `$57B4` |
 | SoR3 USA (`c29f54a1…`) | `$89A`: version & `$C0` must be `$80` | 1 (`$2288`) | 10 |
@@ -71,7 +71,7 @@ the region locks above, and bit 6 must match the timing chosen:
 
 | Edition | Cartridge | Version byte, 60 Hz | Version byte, 50 Hz | Note |
 |---|---|---|---|---|
-| `SOR1_USA` | SoR1 World | `$A0` | — (SoR1 has no PAL code) | |
+| `SOR1_USA` | SoR1 World | `$A0` | 60 Hz (PAL code: below) | |
 | `SOR1_JP` | SoR1 World | `$20` | — | |
 | `SOR2_USA` | SoR2 USA | `$A0` (today's `SOR2_SAT_VERSION`) | `$E0` | |
 | `SOR2_JP` | SoR2 JP/EU | `$20` | `$60` | Japanese text and Kanji paths (`M2.3-region`) |
@@ -79,6 +79,13 @@ the region locks above, and bit 6 must match the timing chosen:
 | `SOR3_USA` | SoR3 USA | `$A0` | — (the lock wants `$80`) | |
 | `SOR3_JP` | Bare Knuckle III | `$20` | `$60` | |
 | `SOR3_EU` | SoR3 Europe | — (the lock wants `$C0`) | `$E0` | tuned for 50 ticks/s |
+
+**Correction (2026-12-22).** This table counts reads of the port. *SoR1* also stores
+the byte at boot in `$FFFF44` (`$00035A`) and tests the copy: 22 times bit 7 and
+twice bit 6, the PAL bit. `$007F8A` picks VDP register 1's pair for a 240-line
+display (`$817C`/`$813C` for `$8174`/`$8134`); `$01A088` calls the sound driver
+twice on every sixth VBlank, which keeps the music's tempo at 50 Hz. No game speed
+is scaled.
 
 ## 2. SoR2 JP/EU code against USA
 

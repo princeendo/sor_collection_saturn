@@ -37,3 +37,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-ref` | 8 | `6ee077fa` | none | none | Yes | |
 | `M3.1b-ref` | 9 | `6ee077fa` | none | 1 issue: `--snd-inject` and `--rom-map` not refused on a cartridge whose addresses they do not know | No | Yes |
 | `M3.1c` | 1 | `9697c69f` | 5 issues: `check` accepts a cut or swapped song; packed lengths not compared; the pack gate passes without *SoR1*'s report; `SOR_INPUTS` ignored; stale length in a note | not reported yet; the row is completed with it | No | Yes |
+| `M3.1b-ref` | 10 | `241e40c2` | none | none | Yes | |
+| `M3.1b-census` | 5 | `9697c69f` | 1 issue: `$AE` and `$C7` play on FM channel 4, not 5 (the key-on code skips 3) | 1 issue: the one cartridge is two editions (and, outside the census: `D-131` said *SoR1* has no PAL code) | No | Yes, `D-131` too |

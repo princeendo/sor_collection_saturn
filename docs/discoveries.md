@@ -1931,7 +1931,10 @@ Record: [research/m2.3-audio.md](../research/m2.3-audio.md).
 ## D-131 — Region and timing in the six cartridges (INV-002, 2026-12-10)
 
 **Confirmed (Host).** Each cartridge's `$A10001` reads were decoded. SoR1
-World has no PAL code and 6 bit-7 tests. SoR2 USA and JP/EU test bit 6 in
+World has 6 bit-7 tests of the port itself (corrected 2026-12-22: it also keeps
+the byte in `$FFFF44` and tests that copy 24 more times. Two are PAL tests, bit 6:
+`$007F8A` picks the 240-line display, `$01A088` runs the sound driver twice on
+every sixth VBlank. No game speed is scaled). SoR2 USA and JP/EU test bit 6 in
 4 places (sound tempo, a V30 240-line display, a delay, and the region
 lock: USA passes only export NTSC, JP/EU locks export NTSC out) and
 scale no gameplay speed. SoR3 USA and Europe lock on version & `$C0`
