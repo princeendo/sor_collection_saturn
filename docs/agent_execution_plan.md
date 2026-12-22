@@ -658,7 +658,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.1b Measure SoR1 census sound requests and residency
 
 - **Purpose & requirement served:** Validate `PORT-001` on *SoR1* (`streets-of-rage-world.gen`) by measuring all Saturn-format asset budgets, enumerating every sound request upfront (`D-126`), replaying chronological tick-order residency (`D-125`), and explicitly testing whether *SoR1* has any display-on VBlank DMA lost-tick behavior analogous to *SoR2*'s `D-107`/`D-123` (`R1`, `R2`, `R4`, `R8`).
-- **Current status:** `Ready` (needs `local/inputs/streets-of-rage-world.gen` present on host).
+- **Current status:** `Blocked (roll-up)`. Split on 2026-12-22 into `M3.1b-ref`, `M3.1b-routes` and `M3.1b-census` ([split and review gate](superpowers/plans/2026-12-22-m3-review-gate.md#m31b-split)); the cartridge is present on the Mac host.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Run a *SoR1* size census analogous to `M2.1a` (`CORE.PAK` lower/upper bounds including code-read-as-data per `D-124`, `P_AXEL/BLAZE/ADAM.PAK <= 160 KiB`, `STG1..8.PAK` + `COMMON/MENU/ENDING <= 508 KiB` stage region, 9-sample unbanked `$019B` Z80 DPCM `SFX.PAK <= 352 KiB` per `D-022`/`D-047`); check for any `OBJ*.PAK` split need before freezing layout; run tick-order residency simulator (`D-125` pattern) across representative 1P/2P/ending routes; classify every *SoR1* sound request (DAC/FM/PSG/pause/fade) and measure pre-rendered PCM vs. live-slot fit (`D-126` pattern); compare lag-free vs. retail VBlank DMA ticks to confirm whether *SoR1* needs any lost-tick data rule (escalate to Colin before adopting any new `AGENTS.md` exception); record cumulative disc-space estimate (`<= 700 MiB`).
   - *Exclusions:* Do not build shipping `.PAK`/`.ADP` files (`M3.1c`) or lift gameplay C code (`M3.2b`).
@@ -670,7 +670,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `V7`, census/residency/sound-survey reports recorded in `research/`.
 - **Failure cases, compatibility concerns & recovery needs:** If any *SoR1* stage exceeds `508 KiB` unpacked, apply *SoR2*'s section-loaded `OBJ*.PAK` fixed-slot split (`D-125`).
 - **Known uncertainties & replanning conditions:** Needs `local/inputs/streets-of-rage-world.gen` present on host.
-- **Execution readiness & blockers:** `Ready` (needs `local/inputs/streets-of-rage-world.gen`).
+- **Execution readiness & blockers:** `Blocked (roll-up)` on `M3.1b-census`.
 
 ### M3.1c Build SoR1 packs and BGM streams
 

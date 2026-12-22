@@ -1,0 +1,57 @@
+# M3 — how *SoR1* subtasks are run and closed
+
+Colin's directive, 2026-12-22: get *SoR1* working by going through its
+subtasks one after another, each closed by the review gate below. The
+subtasks are those planned on 2026-12-19: [TASKS.md](../../../TASKS.md) owns
+statuses and dependencies, and the
+[execution cards](../../agent_execution_plan.md#later-title-planning-gates)
+own scope and acceptance. This page adds the gate, and splits `M3.1b`.
+
+`M3.1a` was Done before this directive and keeps its status. Its Nemesis
+decoder is checked against the cartridge in `M3.1b-census` and `M3.1c`.
+
+*SoR1* is "working" when `M3.3-emulator` is Done and `M3.3-hardware` is
+Ready for sign-off. The console run stays Colin's.
+
+## Closing a subtask
+
+1. Implement, run the card's checks, and commit. Record the commit.
+2. **Round:** start two new subagents at the same time on the same commit. Neither
+   sees the other's report or an earlier round's.
+   - Reviewer A checks correctness: logic, edge cases, tests that could pass
+     while the code is wrong, and effects on the shared *SoR2* code.
+   - Reviewer B checks the evidence: re-runs the commands, compares every
+     claim and figure in the docs with the output, and checks scope against the
+     card and `AGENTS.md`.
+3. Any issue from either reviewer, of any severity, makes the round *not
+   clean*. Fix it, or record why it is not a fault; the round is still not
+   clean. Commit, then start the next round on the new commit.
+4. A subtask is Done when at least three rounds have run **and** the last two
+   were both clean. A commit that changes the subtask's files after a clean
+   round restarts the count of clean rounds. The commit that only records
+   review results and status does not.
+5. Record each round in the [review ledger](../../../research/m3-review-ledger.md):
+   commit, each reviewer's result, and what was fixed. A reviewer that
+   stops early or cannot run its checks has given no result: run it again.
+
+A subtask that is too large for one review (`M3.2b` above all) is split into
+rows of its own in TASKS.md, and each row passes the gate.
+
+**Usage.** A subtask costs at least six reviewers. Check plan usage before
+every round. Start no agent once the weekly or the 5-hour window is at 80%,
+and never use paid extra usage. At a limit: commit, write the next step in
+TASKS.md, and stop.
+
+## `M3.1b`, split
+
+The card's census, residency and lost-tick checks replay whole-game routes,
+and no *SoR1* route or bot exists. The host tools also assume *SoR2*:
+`run_mdrt` (`--hold-life`, `--start-stage`, `--natives`) and `bot_server`
+(`--hold-life`, `--natives`) write or replace *SoR2* state whatever the
+cartridge. On *SoR1*, `--hold-life` changes the run and reports nothing.
+
+| ID | Work | Done when |
+| --- | --- | --- |
+| `M3.1b-ref` | Per-game life holding in the host reference; the *SoR2*-only options refused on another cartridge. A work RAM map (mode, stage, players, lives, objects) read from the code | *SoR2* runs give the same result as before; *SoR1* Stage 1 runs with each character in both regions with life held, 0 faults, 0 giveups |
+| `M3.1b-routes` | *SoR1* bot and recorded routes: 1P and 2P whole game, each character, police special, team throws, continue and game over, options, attract, both endings | Every route replays to the same final state; the stages, bosses and endings each one reaches are listed |
+| `M3.1b-census` | The rest of the `M3.1b` card | The card's acceptance criteria |

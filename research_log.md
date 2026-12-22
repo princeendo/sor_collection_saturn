@@ -3509,3 +3509,25 @@ Ruff 0.17.6, mypy 2.4.1, pytest 9.2.0, MSYS2 CLANG64 Clang 23.1.5).
   and `QA-005` (emulator transition and PAL runs), and `COV-001` (independent
   private-ROM capture). None can run on this Windows host without the full
   archived kit, retail ROMs, and Mednafen.
+
+## 2026-12-22 — M3 review gate; *SoR2*-only host options on *SoR1* (Host)
+
+Colin directed that the `M3` subtasks be run in order, each closed by the
+[review gate](docs/superpowers/plans/2026-12-22-m3-review-gate.md).
+
+First look at the cartridge (`local/inputs/streets-of-rage-world.gen`):
+
+- `run_mdrt` built with `clang -std=c11 -Wall -Wextra -Werror -O2
+  -Itools/host_ref/mdrt -DMDRT_TRACE_HOOK` from `run_mdrt.c`, `m68k.c`,
+  `md_bus.c`, `md_vdp.c`, `md_render.c`, `md_dac.c`; options `--no-ppm --lag-free --timing exact
+  ntsc-u`; route `600:- 12:S 300:- 12:S 300:- 12:S 300:- 12:S 300:- 200:R
+  20:B 200:R 20:B 200:R`. Result: 2,488 frames, 0 faults, 6 catch-ups, 0
+  giveups, final VDP hash `A5C75885`.
+- The same run with `--hold-life` ends at `9B7E0843`. The option writes
+  *SoR2*'s player life addresses (`md_sor2_hold_life`), so it must not be
+  used on this cartridge (Confirmed, Host).
+- The main loop at `$0003A2` calls the handler that the mode word `$FFFF00`
+  selects from the 22 longwords at `$0003BA`, then waits for VBlank at
+  `$010502` (sets `$FFFA00` to 1; the VBlank handler `$019D16` clears it).
+- `tools.decomp.callgraph --game sor1`: 1,656 routines, 19,257 instructions,
+  70,090 B of code. Not yet compared with executed code.

@@ -4,6 +4,9 @@
 
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
 
+**Update 2026-12-22:** Colin directed that the `M3` subtasks be run one after another, each closed by the
+[review gate](docs/superpowers/plans/2026-12-22-m3-review-gate.md): two new reviewers a round, at least three rounds, the last two clean.
+
 **Update 2026-12-19:** Planned *SoR1* (`M3`) integration incorporating *SoR2* lessons learned (`INV-001`–`INV-005`, `D-115`–`D-138`, `EXP-0101`, `DOC-001`, `COV-001`, `PORT-001`). Decomposed `M3` into `M3.1a`–`M3.1c`, `M3.2a`–`M3.2c`, `M3.3-load`/`video`/`audio`/`user`, `M3.3-emulator`, and `M3.3-hardware`. Colin authorized starting host/tooling prep (`M3.1a`, `PORT-001`) off `M2.3-verify` while `M2.3-hardware` awaits physical console sign-off.
 
 **Update 2026-12-11:** `M2.3-verify` is Done at the Host and Emulator tiers.
@@ -116,7 +119,11 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `M1.3-gallery` | Blocked | `M1.2` | [Pan/zoom gallery and no-art fallback](docs/agent_execution_plan.md#m13-gallery-implement-the-gallery-experience). |
 | `M1.3-sound` | Blocked | `M1.2`, `M2.3-audio` | [SoR2 Sound Room](docs/agent_execution_plan.md#m13-sound-implement-the-sor2-sound-room); provenanced `bgm_tables.json` metadata; later-title providers join in `M3.3`/`M4.3`. |
 | `M3.1a` | Done (Host, 2026-12-19) | `M2.3-verify` | [SoR1 tooling prep & Nemesis decompressor](docs/agent_execution_plan.md#m31a-prepare-sor1-nemesis-decompressor-and-decomp-hooks): `tools/pack/nemesis.py`, `callgraph`/`verify_coverage` `sor1` hooks, unbanked `$019B` DAC test. Evidence: `pytest` 600 passed / 2 macOS skips (`invenv.sh` via CLANG64), `ruff check`/`format`, `mypy` (150 files), `project_check board` all exit 0. |
-| `M3.1b` | Ready | `M3.1a` | [SoR1 size census, sound-request & DMA/residency study](docs/agent_execution_plan.md#m31b-measure-sor1-census-sound-requests-and-residency): `PORT-001` validation, `CORE`/`P_*`/`STG*`/`SFX` budgets, tick-order residency (`D-125`), sound request census (`D-126`), VBlank DMA lost-tick check (`D-123`). Needs `local/inputs/streets-of-rage-world.gen`. |
+| `M3.0` | In progress | `M3.1a` | [Review gate for every M3 subtask and the `M3.1b` split](docs/superpowers/plans/2026-12-22-m3-review-gate.md); [ledger](research/m3-review-ledger.md). |
+| `M3.1b-ref` | Blocked | `M3.0` | [Game-aware host reference and *SoR1* work RAM map](docs/superpowers/plans/2026-12-22-m3-review-gate.md#m31b-split). |
+| `M3.1b-routes` | Blocked | `M3.1b-ref` | [*SoR1* bot and whole-game routes](docs/superpowers/plans/2026-12-22-m3-review-gate.md#m31b-split). |
+| `M3.1b-census` | Blocked | `M3.1b-routes` | [The rest of the `M3.1b` card](docs/superpowers/plans/2026-12-22-m3-review-gate.md#m31b-split). |
+| `M3.1b` | Blocked (roll-up) | `M3.1b-census` | [SoR1 size census, sound-request & DMA/residency study](docs/agent_execution_plan.md#m31b-measure-sor1-census-sound-requests-and-residency): `PORT-001` validation, `CORE`/`P_*`/`STG*`/`SFX` budgets, tick-order residency (`D-125`), sound request census (`D-126`), VBlank DMA lost-tick check (`D-123`). Needs `local/inputs/streets-of-rage-world.gen`. |
 | `M3.1c` | Blocked | `M3.1b` | [SoR1 offline packer & `.ADP` streams](docs/agent_execution_plan.md#m31c-build-sor1-packs-and-bgm-streams): `tools/pack/pack_sor1.py`, `sor1_layout.json`, `"sor1"` in `bgm_tables.json` (with provenanced Sound Room titles/composers), `/AUDIO/S1_*.ADP` & cumulative disc-size check, Mednafen pack/stream gate (`none` & `extram4`). |
 | `M3.2a` | Blocked | `M3.1c` | [SoR1 enumeration, parity harness & lift queue](docs/agent_execution_plan.md#m32a-enumerate-sor1-and-build-parity-harness): `callgraph.py --game sor1` (jump-table targets rooted), multi-route `USA`/`JP` 1P/2P/team-throw/police-special/good+bad-ending traces, upfront never-run triage (`INV-001`), `sor1_parity.sh` (all device reads answered, `D-118`) & `sor1_native_run.sh`, disjoint `research/m3.2-lift-queue.tsv`. |
 | `M3.2b` | Blocked | `M3.2a` | [SoR1 100% gameplay C lifting & static coverage](docs/agent_execution_plan.md#m32b-lift-complete-sor1-gameplay-and-close-coverage): ~45 KiB gameplay lifted onto `sor_yield_frame()` (zero `m68k_t`, zero `D-120` partial `@routine` traps, `SOR1_COLD_CODE` `-Os` early per `D-115`, `__end` tracked per merge, `verify_coverage static` + `COV-001` gate). |
