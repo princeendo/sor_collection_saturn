@@ -44,6 +44,7 @@ SOURCE = REPO / "src" / "sor1" / "game"
 SOUND_BASE = 0x072000
 BATCH = 300
 IN_GAME = 0x16
+OVERRUN = {0x003244}  # table $002D00 read past its end: inside an instruction
 ROUTES = (  # the queue's order: the first route that runs an entry places it
     "2p-good-ending",
     "2p-blaze",
@@ -148,10 +149,23 @@ def batches(
     return out
 
 
+def reached(manifest: Mapping[str, Any], within: set[int]) -> set[int]:
+    """The entries that the code of ``within`` runs into, calls or has in a table."""
+    own = owners(manifest["routines"])
+    out = {e for e, by in own.items() if by & within}
+    for r in manifest["routines"]:
+        if any(own.get(int(c, 16), set()) & within for c in r["callers"]):
+            out.add(int(r["start"], 16))
+    for t in manifest["tables"]:
+        if any(own.get(int(s, 16), set()) & within for s in t["sites"]):
+            out |= {int(e, 16) for e in t["entries"]}
+    return out - OVERRUN
+
+
 def check(
     manifest: Mapping[str, Any], pairs: Sequence[tuple[int, int]], reached: set[int]
 ) -> None:
-    """Stop on a dropped entry that code to lift runs into (``reached``), and on a
+    """Stop on a dropped entry that code to lift needs (``reached``), and on a
     table's jump that a route took to an entry no table holds: one was cut short."""
     if reached:
         raise SystemExit(
@@ -191,10 +205,7 @@ def queue(
     for e in within - runs.keys():  # class e: after everything a route runs
         runs[e] = (len(ROUTES), "-", 0, "not run")
     own_of = owners(routines)
-    # Class a in a table is that table read past its end, into another instruction.
-    overrun = {int(e, 16) for t in manifest["tables"] for e in t["entries"]}
-    overrun = {e for e in overrun if classes.get(e) == "a"}
-    check(manifest, pairs, {e for e in dropped - overrun if own_of[e] & within})
+    check(manifest, pairs, reached(manifest, within) & dropped)
     edges = call_edges(manifest, within)
     unread = {int(s, 16) for r in routines for s in r["dynamic_sites"]}
     for callee, site in pairs:  # a jump through a register the graph cannot read

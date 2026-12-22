@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from tools.decomp.sor1_m32 import batches, check
+from tools.decomp.sor1_m32 import batches, check, reached
 
 
 def _cut(needs: dict[int, set[int]], size: int, limit: int) -> list[tuple[int, ...]]:
@@ -51,3 +51,27 @@ def test_the_queue_stops_on_a_dropped_entry_or_a_table_cut_short() -> None:
         check(manifest, [(0x300, 0x100)], set())
     with pytest.raises(SystemExit, match=r"dropped but reached: \$000200"):
         check(manifest, [], {0x200})
+
+
+def test_an_entry_kept_code_needs_is_reached() -> None:
+    def routine(start: str, end: str, *callers: str) -> dict[str, Any]:
+        n = str((int(end, 16) - int(start, 16)) // 2)
+        return {
+            "start": start,
+            "ranges": [[start, end, "1" * int(n)]],
+            "callers": callers,
+        }
+
+    manifest = {
+        "routines": [
+            routine("000100", "000110"),
+            routine("000108", "000110"),
+            routine("000200", "000202", "000104"),
+            routine("000300", "000302"),
+            routine("000400", "000402", "000300"),
+        ],
+        "tables": [{"entries": ["000500"], "sites": ["000106"]}],
+    }
+    found = reached(manifest, {0x100})
+    assert {0x108, 0x200, 0x500} <= found
+    assert not found & {0x300, 0x400}
