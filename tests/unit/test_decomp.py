@@ -750,3 +750,50 @@ def test_verify_coverage_sor1_outside_slice_and_tags(tmp_path: Path) -> None:
         )
         == 1
     )
+
+
+def _sor1_graph(*chunks: tuple[int, str]) -> callgraph.Graph:
+    """A 128 KiB image whose reset vector is $000200, with `chunks` of hex."""
+    rom = bytearray(0x20000)
+    rom[4:8] = (0x200).to_bytes(4, "big")
+    for at, text in chunks:
+        code = bytes.fromhex(text)
+        rom[at : at + len(code)] = code
+    g = callgraph.Graph(bytes(rom), "sor1")
+    g.build()
+    return g
+
+
+def _reached(g: callgraph.Graph) -> set[int]:
+    return {pc for r in g.routines.values() for pc in r.insns}
+
+
+def test_word_table_through_a_base_register() -> None:
+    # LEA t(PC),A1; MOVE.W (A1,D0.W),D0; JMP (A1,D0.W); t: +4, +8
+    g = _sor1_graph((0x200, "43FA000A 30310000 4EF10000 0004 0008 7001 4E75 7002 4E75"))
+    assert {0x210, 0x214} <= g.routines[0x200].insns  # case arms of the JMP
+
+
+def test_word_table_passed_to_a_shared_dispatcher() -> None:
+    # Two callers pass different address tables in A1 to the dispatcher at $400:
+    # MOVEQ #0,D0; MOVE.W (A1,D0.W),D0; MOVEA.L D0,A1; JMP (A1)
+    g = _sor1_graph(
+        (0x200, "43F80300 4EB80400 43F80310 4EB80400 4E75"),
+        (0x300, "0500 0508"),
+        (0x310, "4E75 0510"),  # slot 0 unused
+        (0x400, "7000 30310000 2240 4ED1"),
+        (0x500, "7001 4E75"),
+        (0x508, "7002 4E75"),
+        (0x510, "7003 4E75"),
+    )
+    assert {0x500, 0x508, 0x510} <= _reached(g)
+
+
+def test_word_table_of_addresses_above_64k() -> None:
+    # MOVEQ #1,D0; SWAP D0 before the read: the handlers are at $01xxxx.
+    g = _sor1_graph(
+        (0x200, "43F80300 7001 4840 30310000 2240 4ED1"),
+        (0x300, "2000 2004"),
+        (0x12000, "7001 4E75 7002 4E75"),
+    )
+    assert {0x12000, 0x12004} <= _reached(g)

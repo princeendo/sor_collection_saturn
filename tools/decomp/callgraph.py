@@ -20,6 +20,9 @@ Method (cartridge bytes only; no symbol file):
    handlers: each target becomes a new root (``"how": "jump-table"``, its
    caller the ``JMP``). A single inline table's targets stay code of the
    jumping routine (switch cases).
+   A word table read through an address register loaded with its address
+   (*SoR1*: ``LEA t,A1`` / ``MOVE.W (A1,D0.W),D0``) is followed too, also when
+   the caller passes it to a shared dispatcher (``$00B186``, ``$012B3C``).
 3. **Address constants.** Every decoded instruction's address operands
    (``abs.W``, ``abs.L``, ``d16(PC)``, ``#imm.L``) that point into the
    cartridge are looked at: a run of two or more longwords that all point
@@ -91,6 +94,7 @@ DATA_REGIONS: dict[str, list[tuple[int, int]]] = {
 
 
 MAX_TABLE = 256
+MAX_DISPATCHER_INSNS = 12
 
 # An address register's value along one straight-line path: ("const", set of
 # addresses), ("ptrs", set of addresses read from longword pointer tables,
@@ -99,6 +103,10 @@ MAX_TABLE = 256
 # or absent when unknown. The third field counts the indexed table reads
 # that made the value (a self-relative word table or a longword pointer
 # table read at base + index): 2 or more is a table picked from a table.
+# Keys 0-7 are A0-A7. Key 8+n is Dn right after ``MOVE.W d8(An,Xn),Dn`` from a
+# word table at a known An: ("word", the first entries' addresses, 0). Key
+# 16+n is a constant in Dn's high word, set by MOVEQ and SWAP: ("moveq" before
+# the SWAP, "high" after, the value, 0).
 AVal = tuple[str, frozenset[int], int]
 
 
@@ -163,6 +171,7 @@ class Graph:
         self.rejected: set[int] = set()
         self._checking = 0  # inside a plausibility walk
         self.sweep = True  # step 5: pointer runs in data
+        self.dispatcher: dict[int, bool] = {}
 
     def decode(self, pc: int) -> Insn | None:
         if pc not in self._decoded:
@@ -222,6 +231,46 @@ class Graph:
             if t > base:
                 bound = t if bound is None else min(bound, t)
             e += 2
+        return out
+
+    def sound(self, t: int) -> bool:
+        """Straight-line code at t to its first jump or return: it decodes, stays
+        in the cartridge, and does not start inside a known instruction."""
+        if t & 1 or self.in_data(t) or self.covered[t : t + 1] == b"\x01":
+            return False
+        for _ in range(MAX_ROUTINE_INSNS):
+            insn = self.decode(t) if self.in_rom(t) else None
+            if insn is None or (
+                insn.target is not None and not self.in_rom(insn.target)
+            ):
+                return False
+            if insn.kind in (KIND_JUMP, KIND_RETURN, KIND_STOP):
+                return True
+            t += insn.length
+        return False
+
+    def word_table(
+        self, tables: Iterable[int], bases: Iterable[int], signed: bool = True
+    ) -> set[int]:
+        """Entries base + s16(word) of the word tables at `tables`, each stopping
+        before the lowest target above it (code follows its table). Unsigned:
+        MOVEA.L of a Dn whose high word (`bases`) was set before the read."""
+        out: set[int] = set()
+        for table in tables:
+            for base in bases:
+                bound = None
+                for e in range(table, table + 2 * MAX_TABLE, 2):
+                    w = self.rom.u16(e)
+                    if w is None or w == 0 or (bound is not None and e >= bound):
+                        break
+                    t = (base + (_s16(w) if signed else w)) & 0xFFFFFF
+                    if not self.sound(t):
+                        if e == table:
+                            continue  # slot 0 unused (SoR1's objects, $00B236)
+                        break
+                    out.add(t)
+                    if t > table:
+                        bound = t if bound is None else min(bound, t)
         return out
 
     def routine_start(self, t: int) -> bool:
@@ -308,6 +357,11 @@ class Graph:
                 )
             elif mode == 1 and reg in regs:
                 val = regs[reg]
+            elif mode == 0 and 8 + reg in regs:  # the word is the address
+                high = regs.get(16 + reg, ("", frozenset({0}), 0))
+                bank = high[1] if high[0] == "high" else {0}
+                words = self.word_table(regs[8 + reg][1], bank, signed=False)
+                val = ("const", frozenset(words), 0)
             elif mode in (2, 5) and regs.get(reg, ("", None))[0] in ("const", "ptrs"):
                 d = _s16(ext) if mode == 5 and ext is not None else 0
                 val = (
@@ -340,8 +394,40 @@ class Graph:
                     ),
                     depth + (kind == "indexed"),
                 )
+            elif mode == 0 and an in regs and 8 + reg in regs:
+                val = (
+                    "const",
+                    frozenset(self.word_table(regs[8 + reg][1], regs[an][1])),
+                    0,
+                )
+            elif (
+                (op & 0x0100) == 0
+                and mode == 6
+                and ext is not None
+                and all(regs.get(k, ("",))[0] == "const" for k in (an, reg))
+            ):
+                first = {x + max(_s8(ext & 0xFF), 0) for x in regs[reg][1]}
+                val = ("const", frozenset(self.word_table(first, regs[an][1])), 0)
             elif mode == 0 and an in regs:
                 val = ("indexed", regs[an][1], regs[an][2])
+        read = None
+        if (
+            (op & 0xF1F8) == 0x3030  # MOVE.W d8(An,Xn),Dn
+            and ext is not None
+            and regs.get(reg, ("",))[0] == "const"
+        ):
+            read = {x + max(_s8(ext & 0xFF), 0) for x in regs[reg][1]}
+        if (op & 0xFFF8) != 0x48C0:  # EXT.L keeps the word
+            for k in range(8, 16):
+                regs.pop(k, None)
+        if read:
+            regs[8 + an] = ("word", frozenset(read), 0)
+        if (op & 0xF180) == 0x7000:  # MOVEQ #0-127,Dn
+            regs[16 + an] = ("moveq", frozenset({op & 0x7F}), 0)
+        elif (op & 0xFFF8) == 0x4840 and 16 + reg in regs:  # SWAP Dn
+            kind, xs, _ = regs.pop(16 + reg)
+            if kind == "moveq":
+                regs[16 + reg] = ("high", frozenset(x << 16 for x in xs), 0)
         for r in written:
             regs.pop(r, None)
         if val is not None and val[1]:
@@ -359,6 +445,14 @@ class Graph:
     def computed_targets(self, insn: Insn, regs: dict[int, AVal]) -> list[int]:
         """Targets of JMP/JSR (An) or d16(An) from the tracked value of An."""
         mode, reg = (insn.op >> 3) & 7, insn.op & 7
+        if mode == 6 and regs.get(reg, ("",))[0] == "const":  # d8(An,Dn.W)
+            ext = self.rom.u16(insn.pc + 2) or 0
+            word = regs.get(8 + ((ext >> 12) & 7))
+            if word is None or ext & 0x8000:
+                return []
+            return sorted(
+                self.word_table(word[1], {x + _s8(ext & 0xFF) for x in regs[reg][1]})
+            )
         if mode not in (2, 5) or reg not in regs:
             return []
         kind, xs, _ = regs[reg]
@@ -402,7 +496,12 @@ class Graph:
             if insn.target is not None:
                 targets = [insn.target]
             elif insn.pc_index_base is not None:
-                targets = self.pc16_table(insn.pc_index_base)
+                jumps = self.branch_table({insn.pc_index_base})
+                targets = (  # a table of BRA/JMP instructions, or of offsets
+                    sorted(jumps)
+                    if len(jumps) > 1
+                    else self.pc16_table(insn.pc_index_base)
+                )
                 self.note_table(insn.pc_index_base, "pc16", targets, insn.pc)
                 r.jump_tables.add(insn.pc_index_base)
             elif (
@@ -435,6 +534,8 @@ class Graph:
                 else:
                     r.dynamic_sites.add(insn.pc)
             targets = [t for t in targets if self.in_rom(t)]
+            if insn.target is not None and targets:
+                targets += self.passed_table(insn, regs)
             if insn.kind == KIND_CALL:
                 regs.clear()
                 return [nxt], targets
@@ -443,7 +544,40 @@ class Graph:
                 return [], []
             return targets, []
         self.track(insn, regs)
+        if any(8 <= k < 16 for k in regs):
+            pending.clear()  # a word table read through An is the newer one
         return [nxt], []
+
+    def passed_table(self, insn: Insn, regs: dict[int, AVal]) -> list[int]:
+        """Handlers a shared dispatcher jumps to through a table passed in An
+        (SoR1: ``LEA table,A1`` / ``JSR $00B186``). Also for a JMP to one: the
+        walk enters it once per routine, with the first table only."""
+        assert insn.target is not None
+        passed = {k: v for k, v in regs.items() if k < 8 and v[0] == "const"}
+        if not passed:
+            return []
+        if insn.target not in self.dispatcher:
+            self.dispatcher[insn.target] = False  # a dispatcher calls nothing
+            bare, ok = self.walk(insn.target, MAX_DISPATCHER_INSNS)
+            self.dispatcher[insn.target] = (
+                ok and not bare.calls and len(bare.dynamic_sites) == 1
+            )
+        if not self.dispatcher[insn.target]:
+            return []
+        out: list[int] = []
+        pc, here = insn.target, dict(passed)
+        for _ in range(MAX_DISPATCHER_INSNS):
+            step = self.decode(pc)
+            if step is None or (step.kind == KIND_JUMP and step.target is None):
+                if step is not None:
+                    out = self.computed_targets(step, here)
+                break
+            self.track(step, here)
+            pc = step.target if step.target is not None else pc + step.length
+        found = [t for t in out if self.plausible(t)]
+        if found:
+            self.note_table(insn.pc, "passed", found, insn.pc)
+        return found
 
     def walk(self, start: int, limit: int = MAX_ROUTINE_INSNS) -> tuple[Routine, bool]:
         """Decode one routine; (routine, every reachable instruction legal)."""
@@ -494,15 +628,25 @@ class Graph:
             self.decode(t) is not None for t in r.calls | {t for _, t in r.jump_sites}
         )
         if good:
+            # A routine may branch into its own instruction and run both
+            # readings (SoR1 $00238C); only other code's readings conflict.
+            inside = {
+                pc + k
+                for pc in r.insns
+                if (own := self.decode(pc)) is not None
+                for k in range(1, own.length)
+            }
             for pc in r.insns:
-                if self.covered[pc] == 1:
+                if self.covered[pc] == 1 and pc not in inside:
                     good = False
                     break
                 insn = self.decode(pc)
                 assert insn is not None
                 n = insn.length
                 if any(
-                    pc + k < self.size and self.covered[pc + k] == 2
+                    pc + k < self.size
+                    and self.covered[pc + k] == 2
+                    and pc + k not in r.insns
                     for k in range(1, n)
                 ):
                     good = False
