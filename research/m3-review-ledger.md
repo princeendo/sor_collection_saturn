@@ -12,3 +12,6 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.0` | 5 | `6c21c1b4` | 2 issues: no card adapts the *SoR2*-only coverage gate `M3.2b` needs; later stages' pictures could go unchecked (`M3.3-video` did not need `M3.3-load`) | None | No | Both; `M3.3-user` had the same missing dependency |
 | `M3.0` | 6 | `0da2acc5` | None | None | Yes | |
 | `M3.0` | 7 | `0da2acc5` | None | 1 issue: the gate page says its subtasks are those of 2026-12-19, but `M3.3-slice` was added since | No | Yes; the page's `M3.1b` paragraph is also dated now |
+| `M3.0` | 8 | `bc26597b` | None | None | Yes | |
+| `M3.0` | 9 | `bc26597b` | None | None | Yes | Done: clean rounds 3, 6, 8, 9 |
+| `M3.1b-ref` | 1 | `ad6e8955` | None | 2 issues in the record: the menu fade ends about 120 frames after Start, not 200; a dead enemy's life can be below `$FFFF` (-1) | No | Both |
