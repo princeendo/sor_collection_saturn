@@ -52,6 +52,26 @@ def test_duplicate_start(scope: Path) -> None:
         gate.inventory(scope)
 
 
+def test_sor1_has_its_own_baseline(tmp_path: Path) -> None:
+    base = gate.GAMES["sor1"]
+    routes = gate.ROOT / "research" / "m3.1b-routes"
+    recorded = {p.stem for p in routes.glob("*.txt")} - {"2p-souther-fault"}
+    assert set(base.routes) == recorded
+    for name in base.routes:
+        (tmp_path / f"{name}.targets").write_bytes(b"000000 000002 1\n")
+    starts = [{"start": f"{i * 2:06X}"} for i in range(base.routines)]
+    text = json.dumps({"game": "sor1", "routines": starts})
+    (tmp_path / base.manifest).write_text(text)
+    research = tmp_path / "research"
+    research.mkdir()
+    for ledger in base.ledgers.values():
+        (research / ledger).write_text("a\tb\n1\t2\n")
+    assert len(gate.inventory(tmp_path, tmp_path, "sor1").splitlines()) == 22
+    (tmp_path / base.manifest).write_text(text.replace("sor1", "sor2"))
+    with pytest.raises(ValueError, match="Expected sor1"):
+        gate.inventory(tmp_path, tmp_path, "sor1")
+
+
 def test_acceptance(scope: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pin = scope / "review.sha256"
     argv = ["coverage_gate", str(scope), "--draft", str(pin)]

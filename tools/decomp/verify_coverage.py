@@ -95,11 +95,17 @@ TAG = re.compile(r"@(routine|inside|stub)\s+\$?([0-9A-Fa-f]{1,6})\b")
 RECORDED = {"a": "not code", "b": "unreachable", "c": "Japan only"}
 BUCKETS = ("lifted", "stub", "sound", "inner", *RECORDED.values(), "open")
 # Per-game defaults: the sound driver's first address and the never-run triage.
-SOUND_BASES = {"sor2": 0x040000}
-TRIAGES = {"sor2": REPO / "research" / "m2.2c-never-ran-triage.tsv"}
+SOUND_BASES = {"sor1": 0x072000, "sor2": 0x040000}
+TRIAGES = {
+    "sor1": REPO / "research" / "m3.2a-never-ran-triage.tsv",
+    "sor2": REPO / "research" / "m2.2c-never-ran-triage.tsv",
+}
 # Per-game defaults: the outside_slice sites ledger and the allowlist of
 # tags that name no manifest entry.
-SITES = {"sor2": REPO / "research" / "m2.2c-outside-slice-sites.tsv"}
+SITES = {
+    "sor1": REPO / "research" / "m3.2b-outside-slice-sites.tsv",
+    "sor2": REPO / "research" / "m2.2c-outside-slice-sites.tsv",
+}
 TAGS_ALLOW = {"sor2": REPO / "research" / "m2.2c-tags-outside-manifest.tsv"}
 # Ledger classes that pass; any other (to-lift: a reachable target with
 # no case) fails the check.

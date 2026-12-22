@@ -1,4 +1,9 @@
-"""Validate the complete M2.2c evidence set before running static acceptance."""
+"""Validate a game's complete coverage evidence before running static acceptance.
+
+SoR2: M2.2c. SoR1 (--game sor1): M3.2b, over tools/decomp/sor1_m32.sh's output;
+it fails until M3.2b's sites ledger exists, and defers the sound driver to
+M3.3-audio.
+"""
 
 import argparse
 import hashlib
@@ -7,6 +12,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
 # Independent of directory contents. Keep in sync with sor2_m22c.sh.
@@ -44,33 +50,78 @@ LEDGERS = {
 MANIFEST = "sor2_manifest.json"
 
 
-def inventory(scope: Path, root: Path = ROOT) -> str:
-    targets = {f"{name}.targets" for name in ROUTES}
+class Baseline(NamedTuple):
+    manifest: str
+    routines: int
+    routes: list[str]
+    ledgers: dict[str, str]
+    options: list[str]
+
+
+GAMES = {
+    "sor2": Baseline(MANIFEST, 2300, ROUTES, LEDGERS, []),
+    "sor1": Baseline(
+        "sor1_manifest.json",
+        1425,
+        # Independent of directory contents. Keep in sync with sor1_routes.sh.
+        [
+            "1p-adam",
+            "1p-adam-accept",
+            "1p-axel",
+            "1p-blaze",
+            "2p-bad-ending",
+            "2p-blaze",
+            "2p-blaze-partner",
+            "2p-continue",
+            "2p-game-over",
+            "2p-good-ending",
+            "attract",
+            "continue",
+            "game-over",
+            "join",
+            "jp-1p-axel",
+            "jp-2p-bad-ending",
+            "jp-2p-good-ending",
+            "jp-attract",
+            "options",
+        ],
+        {
+            "--triage": "m3.2a-never-ran-triage.tsv",
+            "--sites": "m3.2b-outside-slice-sites.tsv",
+        },
+        ["--defer-sound"],
+    ),
+}
+
+
+def inventory(scope: Path, root: Path = ROOT, game: str = "sor2") -> str:
+    base = GAMES[game]
+    targets = {f"{name}.targets" for name in base.routes}
     actual = {p.name for p in scope.glob("*.targets")}
     if actual != targets:
         raise ValueError(
             f"Missing {sorted(targets - actual)}, extra {sorted(actual - targets)}"
         )
-    paths = [scope / MANIFEST, *(scope / k for k in sorted(targets))]
-    paths.extend(root / "research" / name for name in LEDGERS.values())
+    paths = [scope / base.manifest, *(scope / k for k in sorted(targets))]
+    paths.extend(root / "research" / name for name in base.ledgers.values())
     lines = []
     for path in paths:
         # Git may convert tracked ledgers to CRLF on Windows.
         data = path.read_bytes().replace(b"\r\n", b"\n")
         rows = data.decode("utf-8").strip().splitlines()
-        if path.name == MANIFEST:
+        if path.name == base.manifest:
             obj = json.loads(data)
-            if not isinstance(obj, dict) or obj.get("game") != "sor2":
-                raise ValueError("Expected sor2 manifest")
+            if not isinstance(obj, dict) or obj.get("game") != game:
+                raise ValueError(f"Expected {game} manifest")
             routines = obj.get("routines")
-            if not isinstance(routines, list) or len(routines) != 2300:
-                raise ValueError("Expected 2300 routines for this baseline")
+            if not isinstance(routines, list) or len(routines) != base.routines:
+                raise ValueError(f"Expected {base.routines} routines for this baseline")
             starts = {
                 int(row["start"], 16)
                 for row in routines
                 if isinstance(row, dict) and isinstance(row.get("start"), str)
             }
-            if len(starts) != 2300:
+            if len(starts) != base.routines:
                 raise ValueError("Invalid or duplicate routine starts")
         elif path.suffix == ".targets":
             if not rows or any(
@@ -89,13 +140,15 @@ def inventory(scope: Path, root: Path = ROOT) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scope", type=Path)
+    parser.add_argument("--game", choices=sorted(GAMES), default="sor2")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--draft", type=Path)
     mode.add_argument("--approved", type=Path)
     args = parser.parse_args()
     scope = args.scope.resolve()
+    base = GAMES[args.game]
     try:
-        current = inventory(scope)
+        current = inventory(scope, game=args.game)
         if args.draft:
             with args.draft.open("x", encoding="utf-8", newline="\n") as output:
                 output.write(current)
@@ -110,14 +163,15 @@ def main() -> int:
             "-m",
             "tools.decomp.verify_coverage",
             "static",
-            str(scope / MANIFEST),
+            str(scope / base.manifest),
+            *base.options,
         ]
-        for name in ROUTES:
+        for name in base.routes:
             cmd.extend(["--targets", str(scope / f"{name}.targets")])
-        for option, ledger in LEDGERS.items():
+        for option, ledger in base.ledgers.items():
             cmd.extend([option, str(ROOT / "research" / ledger)])
         result = subprocess.run(cmd, cwd=ROOT)
-        if current != inventory(scope):
+        if current != inventory(scope, game=args.game):
             raise ValueError("Inputs changed during verification")
         return result.returncode
     except (OSError, ValueError) as exc:
