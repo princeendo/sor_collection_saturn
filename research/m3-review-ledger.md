@@ -7,3 +7,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | --- | ---: | --- | --- | --- | --- | --- |
 | `M3.0` | 1 | `01df92cc` | 4 issues: gate weaker than the directive's strict reading; `M3.1b-routes` could pass without whole-game coverage; no dependency on the Sound Room (`M1.3-sound`); stale prerequisite in the `M3.1b` card | None | No | All 4 |
 | `M3.0` | 2 (new pair, kept from here on) | `f24f7a3f` | 2 issues: the directive keeps the same two reviewers; the `M3.3-audio` card's blocker line lacked `M1.3-sound` | 1 issue: three Stage 1 *SoR1* routes do exist (`route_parity.sh`) | No | All 3 |
+| `M3.0` | 3 | `9e3801d5` | None | None | Yes | |
+| `M3.0` | 4 | `9e3801d5` | 1 issue: no subtask made the first native `SOR1.BIN`, which four parallel cards need before they can close | None | No | Added `M3.3-slice` |

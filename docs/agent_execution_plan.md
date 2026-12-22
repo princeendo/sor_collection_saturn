@@ -740,61 +740,77 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Known uncertainties & replanning conditions:** None if `M3.1b` settled VBlank DMA behavior.
 - **Execution readiness & blockers:** `Blocked` on `M3.2b`.
 
+### M3.3-slice Bring up the first native SoR1 build
+
+- **Purpose & requirement served:** Produce the first native `SOR1.BIN` that runs on the Saturn, so the four `M3.3` streams complete one shared build instead of each making its own (`R1`, `R2`, `R8`). It is *SoR1*'s counterpart of `M2.2b`.
+- **Current status:** `Blocked` on `M3.2c`.
+- **Scope, explicit exclusions & expected deliverables:**
+  - *In scope:* the Saturn entry point and frame loop for `src/sor1/game/` on `sor_yield_frame()`; `SOR1_SLICE=1` in `saturn/disc/Makefile` and `build_collection.sh`, which builds the native game instead of `stub_game_main.c`; loading `CORE`, one player and the Stage 1 packs from the disc; the smallest VDP1/VDP2 output that shows menus and Stage 1; the `Streamed` Stage 1 music; two pads.
+  - *Exclusions:* everything the `M3.3-load`, `-video`, `-audio` and `-user` cards add: other stages' residency and the cart cache, `Original` display, sound effects and `Synthesized`, editions, saves and the pause menu. `SOR1_SLICE` stays off by default; `M3.3-emulator` makes the native build the default.
+  - *Deliverables:* `src/sor1/{render,saturn}/**`, the build wiring, and `research/m3.3-slice.md` (proposed), which names the files each of the four streams owns next.
+- **Relevant files, modules, interfaces & reference documents:** `src/sor2/{render,saturn}/**` (pattern), `src/common/**`, `saturn/disc/{Makefile,build_collection.sh,footprint.x}`, [M2.2b record](../research/m2.2b-sor2-slice.md).
+- **Prerequisites & dependency IDs:** `M3.2c`.
+- **Observable acceptance criteria:** On `-ss.cart none`, a scripted run boots from the launcher through the menus and plays Stage 1 to its end with one and with two players, in step with the host reference; Stage 1 checkpoint pictures match `md_render` apart from listed differences; frame times are recorded, and late frames are listed for the stream that owns them; `0` forbidden symbols (`V8`); `__end <= 0x060F8000`.
+- **Validation commands & expected results:** `V1`, `V6`, `V8`, and `V9`/`V10` adapted to *SoR1* -> pass.
+- **Failure cases, compatibility concerns & recovery needs:** The default collection build and `SOR2.BIN` must not change.
+- **Known uncertainties & replanning conditions:** If Stage 1 is far from 60 fps, find the cause here, before the four streams start.
+- **Execution readiness & blockers:** `Blocked` on `M3.2c`.
+
 ### M3.3-load Implement SoR1 residency and cache
 
 - **Purpose & requirement served:** Implement *SoR1* ordered `.PAK` loading, fixed stage-region layout, single-CD-head arbitration with BGM, optional 4 MiB RAM-cart preload, and post-init fault screen on `libsor_saturn` (`D-125`, `R2`, `R4`, `R7`).
-- **Current status:** `Blocked` on `M3.2c`.
+- **Current status:** `Blocked` on `M3.3-slice`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Reuse `sat_pak.c` boot-time FAD table (`>= 128` entries per directory, `0` runtime directory reads); fixed stage-region slots (matching `M3.1b` residency contract); CD arbiter protecting `128 KiB` ADPCM ring during live P2 join/stage loads; 4 MiB cart cache with CD fallback; post-renderer fault screen; `EXP-0101` CD block reset inherited via `sat_hw_init()`.
   - *Deliverables:* `src/sor1/saturn/sor1_residency.c` + `sor1_sat_load.c` (proposed) and Mednafen residency/CD-timed join checks (`none` & `extram4`).
-- **Prerequisites & dependency IDs:** `M3.2c`.
+- **Prerequisites & dependency IDs:** `M3.3-slice`.
 - **Observable acceptance criteria:**
   - Whole campaigns run with `0` residency misses, `0` BGM starves, `0` CD errors on stock 2 MiB and 4 MiB cart.
 - **Validation commands & expected results:** `V8`, `V10` (residency + CD-timed P2 join on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Refuse oversized packs explicitly on the post-init fault screen.
-- **Execution readiness & blockers:** `Blocked` on `M3.2c`.
+- **Execution readiness & blockers:** `Blocked` on `M3.3-slice`.
 
 ### M3.3-video Implement SoR1 renderer and display modes
 
 - **Purpose & requirement served:** Implement *SoR1*'s direct VDP1/VDP2 renderer on `sat_video.c` incorporating all *SoR2* visual and timing fixes (`D-111`, `D-127`, `D-137`, `R3`, `R4`, `R5`).
-- **Current status:** `Blocked` on `M3.2c`.
+- **Current status:** `Blocked` on `M3.3-slice`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* `NBG0`/`NBG1` per-character priority + line/column scroll, `NBG2` 4-row fixed HUD, VDP1 sprites from packs, VDP1 bottom-row clear polygon (preventing sprite trails on lines 197–223), VDP1 pre-clipping off (`D-137`), avoid row-major sprite re-layout (`D-137`), `Smooth`/`Original` display modes, lifetime `sor1_probe_t` scalar counters (`QA-003` v8 format), and explicit audit of Shadow/Highlight or HBlank raster writes across Stages 1–8 and endings (`known_unknowns.md`).
   - *Deliverables:* `src/sor1/render/**` (proposed) and paired `md_render` screenshot verification record.
-- **Prerequisites & dependency IDs:** `M3.2c`.
+- **Prerequisites & dependency IDs:** `M3.3-slice`.
 - **Observable acceptance criteria:**
   - Paired `Smooth` and `Original` checkpoints match `md_render` (including police-car special and any Shadow/Highlight effects); lifetime probe reports `0` leaks and captures VDP1 margin cleanly.
 - **Validation commands & expected results:** `V8`, `V9`, `V10` (*SoR1* picture + frame checks) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Map any Shadow/Highlight spotlight/explosion darkening onto VDP2 color-calculation / VDP1 mesh cleanly rather than dropping it.
-- **Execution readiness & blockers:** `Blocked` on `M3.2c`.
+- **Execution readiness & blockers:** `Blocked` on `M3.3-slice`.
 
 ### M3.3-audio Integrate SoR1 dual-mode audio and Sound Room
 
 - **Purpose & requirement served:** Deliver complete *SoR1* Dual-Mode Audio (`Streamed` default + `Synthesized` toggle) and wire the *SoR1* Sound Room provider in `LAUNCHER.BIN` (`D-126`, `D-128`, `D-129`, `D-130`, `R4`, `R5`).
-- **Current status:** `Blocked` on `M3.2c` and `M1.3-sound`.
+- **Current status:** `Blocked` on `M3.3-slice` and `M1.3-sound`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Native C lift of *SoR1*'s 68000 sound driver (`src/sor1/sound/`, zero `m68k_t`, call-for-call WRAM & device-write parity against cartridge driver per `D-129`); `Streamed` mode (`.ADP` + 9-sample `SFX.PAK` + live FM/PSG SFX via direct SCSP slot writes per `D-126`/`D-130` if `M3.1b` shows live is required); stop-ack before FIFO reset and TL fade with SDIR off (`D-128`); `Synthesized` mode (`ym_scsp.c`); `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* `sat_sound_provider_t`.
   - *Deliverables:* `src/sor1/sound/**`, `src/sor1/saturn/sor1_sat_sound.c` (proposed), updated `src/launcher/ui_jukebox.c` (*SoR1* provider), and host + Mednafen audio verification.
-- **Prerequisites & dependency IDs:** `M3.2c`; `M1.3-sound` (creates the `ui_jukebox.c` this card extends).
+- **Prerequisites & dependency IDs:** `M3.3-slice`; `M1.3-sound` (creates the `ui_jukebox.c` this card extends).
 - **Observable acceptance criteria:**
   - Native sound driver matches reference call-for-call (`0` diffs); Streamed wraps/rejoins seamless under live SFX; Streamed ↔ Synthesized switches pass `0x5351` handshake and restore `SFX.PAK` CRC on both carts; Sound Room auditions *SoR1* tracks with live `Y` toggle.
 - **Validation commands & expected results:** `V1`, `V5` (sound driver parity), `V8`, `V10` (`audio_gate.py` on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `LAUNCHER.BIN` `__end <= 0x060F8000` with *SoR2* + *SoR1* providers linked.
-- **Execution readiness & blockers:** `Blocked` on `M3.2c` and `M1.3-sound`.
+- **Execution readiness & blockers:** `Blocked` on `M3.3-slice` and `M1.3-sound`.
 
 ### M3.3-user Bind SoR1 controls editions and saves
 
 - **Purpose & requirement served:** Connect `SOR1.BIN` to `LAUNCHER.BIN` options, `USA`/`JP` edition switching, 6-button QoL, Pause menu return, and `SOR_COLL_01` v2 saves (`D-131`, `D-135`, `D-136`, `R3`, `R4`, `R7`).
-- **Current status:** `Blocked` on `M3.2c`.
+- **Current status:** `Blocked` on `M3.3-slice`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* `boot_handoff_t` options (`ED_SOR1_USA` `$A0` / `ED_SOR1_JP` `$20`, audio/display mode, start stage, optional 50 Hz pacing per `Q-002 (d)` — note `D-131` confirmed *SoR1* has no PAL code); 6-button QoL (`A` police, `B`/`C` combat, `X` = `B+C` back-attack) + per-port remap; Pause menu (`Resume`, profile toggles, `Return to Collection Shelf`) + `L+R+Start` hold return with save-before-stage and retry screen on CRC faults (`D-136`); `SOR_COLL_01` v2 Top-10 scores & highest stage per `(edition, character)`; `sat_bup_init()` called before video/text init (`M0.2`).
   - *Deliverables:* `src/sor1/saturn/sor1_sat_user.c` + `sor1_sat_io.c` (proposed) and switch/BUP gate results.
-- **Prerequisites & dependency IDs:** `M3.2c`.
+- **Prerequisites & dependency IDs:** `M3.3-slice`.
 - **Observable acceptance criteria:**
   - Switch, CRC-fault retry, `bup-foreign`, and `bup-full` gates pass on both carts; resuming from Pause matches plain pause byte-for-byte outside driver RAM/stack; `SOR1` scores never corrupt `SOR2` slots.
 - **Validation commands & expected results:** `V8`, `V10` (`exec_gate.py` switch, `bup-foreign`, `bup-full` on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `SOR_COLL_01` size remains `<= 1,536 B + CRC`.
-- **Execution readiness & blockers:** `Blocked` on `M3.2c`.
+- **Execution readiness & blockers:** `Blocked` on `M3.3-slice`.
 
 ### M3.3-emulator Integrate and verify native SoR1
 
@@ -1080,7 +1096,7 @@ flowchart TD
   subgraph M3_M4_M5["Sequential Later Titles & v1.0 Release"]
     M31A["M3.1a Nemesis + Decomp Hooks"] --> M31B["M3.1b Census/SFX/Residency"] --> M31C["M3.1c pack_sor1 + ADP"]
     M31C --> M32A["M3.2a Enum + Harness"] --> M32B["M3.2b Lift + Coverage"] --> M32C["M3.2c Campaign Parity"]
-    M32C --> M33L["M3.3-load"] & M33V["M3.3-video"] & M33A["M3.3-audio"] & M33U["M3.3-user"] --> M33E["M3.3-emulator Native SoR1"] --> M33H["M3.3-hardware Sign-Off #2 (Colin)"]
+    M32C --> M33S["M3.3-slice First Native SOR1.BIN"] --> M33L["M3.3-load"] & M33V["M3.3-video"] & M33A["M3.3-audio"] & M33U["M3.3-user"] --> M33E["M3.3-emulator Native SoR1"] --> M33H["M3.3-hardware Sign-Off #2 (Colin)"]
     M33H --> M41["M4.1 SoR3 3-Edition Census & Packer"] --> M42["M4.2 SoR3 100% Lift"] --> M43E["M4.3-emulator Native SoR3"] --> M43H["M4.3-hardware Sign-Off #3 (Colin)"]
     RELB["REL-001-build Deterministic RELEASE=1 Matrix"] --> RELV["REL-001-verify Cross-Title Marathon"] --> RELH["REL-001-hardware Final v1.0 Sign-Off (Colin)"]
   end
@@ -1192,7 +1208,7 @@ No numerical duration or speedup estimate is claimed (the repository does not me
   - `M3.1a` (ROM-free tooling prep: `nemesis.py`, `callgraph`/`verify_coverage` `sor1` hooks, `$019B` DAC test), then `M3.1b` (census + `PORT-001` + sound-request/DMA/residency study) and `M3.1c` (`pack_sor1.py` + `S1_*.ADP`).
   - `M3.2a` (enumeration + upfront triage + `sor1_parity.sh` / `sor1_native_run.sh` + disjoint `research/m3.2-lift-queue.tsv`), `M3.2b` (`2–4` parallel lifting workers on disjoint `src/sor1/game/sor1_<area>.c` + `tests/parity/sor1/<entry>.c` files; `SOR1_COLD_CODE` `-Os` early; zero `D-120` traps; coordinator owns `sor1_game.h`), and `M3.2c` (full `USA`/`JP` campaign equivalence).
 - **`W6` (*SoR1* Saturn integration & Sign-Off #2):**
-  - Run `M3.3-load`, `M3.3-video`, `M3.3-audio` (+ `LAUNCHER.BIN` *SoR1* Sound Room tab), and `M3.3-user` in parallel with disjoint ownership mirroring `W3`, merge into `M3.3-emulator` (default `TARGET=sor1`, `V1`–`V10`, `V12`, `QA-003`, `DOC-001`, `EXP-0101`/`D-138` CD reset), then stage `M3.3-hardware` (`Ready for sign-off` for Colin's Physical Saturn Sign-Off #2).
+  - Run `M3.3-slice` first (the first native `SOR1.BIN`, Stage 1), then `M3.3-load`, `M3.3-video`, `M3.3-audio` (+ `LAUNCHER.BIN` *SoR1* Sound Room tab), and `M3.3-user` in parallel with disjoint ownership mirroring `W3`, merge into `M3.3-emulator` (default `TARGET=sor1`, `V1`–`V10`, `V12`, `QA-003`, `DOC-001`, `EXP-0101`/`D-138` CD reset), then stage `M3.3-hardware` (`Ready for sign-off` for Colin's Physical Saturn Sign-Off #2).
 
 #### Waves `W7`–`W8` — *Streets of Rage 3 / Bare Knuckle III* (`M4.1` → `M4.2` → `M4.3-emulator` → `M4.3-hardware`)
 
