@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
+from collections import defaultdict
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from tools.pack import pack_sor1, render_bgm_streams, spak
+from tools.saturn import exec_gate
 
 
 def test_rest_covers_every_byte_the_ranges_leave() -> None:
@@ -31,6 +36,46 @@ def test_layout_lists_each_stream_once_in_order() -> None:
     addresses = [int(a, 16) for _, a in layout["streams"]]
     assert addresses == sorted(set(addresses))
     assert {k for k, _ in layout["streams"]} == set(pack_sor1.UNPACK)
+
+
+def test_a_stream_length_the_cartridge_does_not_read_stops_the_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its extra bytes would be in no pack."""
+    rom = tmp_path / "rom"
+    rom.write_bytes(bytes(64))
+    layout = tmp_path / "layout.json"
+    digest = hashlib.sha256(bytes(64)).hexdigest()
+    streams = [["kos", "000000"], ["nem", "000020"]]
+    layout.write_text(json.dumps({"rom_sha256": digest, "streams": streams}))
+    monkeypatch.setattr(pack_sor1, "LAYOUT", layout)
+    art = [spak.Entry(0, 9, b"a"), spak.Entry(32, 8, b"b")]
+    monkeypatch.setattr(pack_sor1, "unpack_streams", lambda *_: art)
+    monkeypatch.setattr(pack_sor1, "reference", lambda *_: [(b"a", 8), (b"b", 10)])
+    with pytest.raises(ValueError, match=r"differently: \['\$000000'\]"):
+        pack_sor1.build(rom, tmp_path, tmp_path)
+
+
+def test_check_streams_refuses_a_song_that_is_not_the_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "AUDIO").mkdir()
+    (tmp_path / "AUDIO" / "S1_81.ADP").write_bytes(b"swapped")
+    header = SimpleNamespace(looping=True)
+    monkeypatch.setattr(
+        "tools.pack.render_bgm_streams.adp.parse", lambda _: (header, None, None)
+    )
+    problems = render_bgm_streams.check_streams(tmp_path, ["S1_81"], "sor1")
+    assert problems == ["S1_81: not the stream bgm_tables.json names"]
+    tracks = json.loads(render_bgm_streams.TABLES.read_text())["sor1"]["tracks"]
+    # $8D and $8E are one tune.
+    assert (len(tracks), len({t["adp_sha256"] for t in tracks})) == (17, 16)
+
+
+def test_the_pack_gate_fails_without_the_builds_report(tmp_path: Path) -> None:
+    diag: Any = defaultdict(int)
+    checks = exec_gate.check_packs(diag, "none", tmp_path, game=1)
+    assert ("the build has its pack report", False) in [c[:2] for c in checks]
 
 
 @pytest.mark.skipif(shutil.which("clang") is None, reason="needs clang")

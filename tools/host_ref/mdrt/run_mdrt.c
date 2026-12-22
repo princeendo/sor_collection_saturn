@@ -1318,6 +1318,16 @@ main(int argc, char **argv)
         free(rom);
         return EXIT_FAILURE;
     }
+    /* Both read or call the game's own addresses, known for the same two. */
+    bool own_addresses = inject_count != 0u;
+#ifdef MDRT_TRACE_HOOK
+    own_addresses = own_addresses || romap_prefix != NULL;
+#endif
+    if (rom != NULL && own_addresses && hold_life_fn == NULL) {
+        fputs("--snd-inject and --rom-map: SoR1 and SoR2 cartridges only\n", stderr);
+        free(rom);
+        return EXIT_FAILURE;
+    }
     if (rom != NULL && (start_stage != 0u || natives_name != NULL) &&
         !md_rom_is(rom, rom_size, MD_CODE_SOR2)) {
         fputs("--start-stage and --natives sor2: SoR2 cartridges only\n", stderr);

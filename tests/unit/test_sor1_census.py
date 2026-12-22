@@ -54,7 +54,7 @@ def test_classify_covers_every_request_range() -> None:
     rom[entry : entry + 4] = (0x74000).to_bytes(4, "big")
     rom[0x74000:0x74008] = bytes([0, 0, 5, 4, 0, 6, c.PAUSE_COMMAND, 0])
     image = bytes(rom)
-    assert c.classify(image, 0xA0) == "effect, FM 5, toggles pause"
+    assert c.classify(image, 0xA0) == "effect, FM 4, toggles pause"
     assert c.classify(image, 0x81) == "music"
     assert c.classify(image, 0xD0) == "DAC sample $86"
     assert c.classify(image, 0xE1) == "stop all"

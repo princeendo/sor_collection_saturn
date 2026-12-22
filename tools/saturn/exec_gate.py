@@ -711,7 +711,9 @@ def check_packs(
     report_path = (
         "packs/pack-report.json" if game == 2 else "packs-sor1/pack-report-sor1.json"
     )
-    if build is not None and (build / report_path).exists():
+    if build is not None and not (build / report_path).exists():
+        checks.append(("the build has its pack report", False, report_path))
+    elif build is not None:
         report = json.loads((build / report_path).read_text())
         cd = build / "cd" / f"SOR{game}"
         entries = 0

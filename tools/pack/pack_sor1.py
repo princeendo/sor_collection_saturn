@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -63,8 +64,11 @@ def rest(rom: bytes, taken: Sequence[tuple[int, int]]) -> list[spak.Entry]:
     return out
 
 
-def reference(rom_path: Path, streams: Sequence[Sequence[str]]) -> list[bytes]:
-    """Each stream unpacked by the cartridge's own code."""
+def reference(
+    rom_path: Path, streams: Sequence[Sequence[str]]
+) -> list[tuple[bytes, int]]:
+    """Each stream unpacked by the cartridge's own code, and how many packed bytes
+    it read."""
     mdrt = REPO / "tools" / "host_ref" / "mdrt"
     with tempfile.TemporaryDirectory() as tmp:
         tool = Path(tmp) / "sor1_unpack_ref"
@@ -86,8 +90,8 @@ def reference(rom_path: Path, streams: Sequence[Sequence[str]]) -> list[bytes]:
         ).stdout
     out, at = [], 0
     while at < len(blob):
-        size, _packed = struct.unpack_from(">II", blob, at)
-        out.append(blob[at + 8 : at + 8 + size])
+        size, packed = struct.unpack_from(">II", blob, at)
+        out.append((blob[at + 8 : at + 8 + size], packed))
         at += 8 + size
     return out
 
@@ -114,10 +118,18 @@ def build(rom_path: Path, out: Path, work: Path) -> dict[str, Any]:
     if hashlib.sha256(rom).hexdigest() != layout["rom_sha256"]:
         raise ValueError(f"{rom_path}: not the cartridge the layout was made from")
     art = unpack_streams(rom, layout["streams"])
+    # The cartridge reads up to 2 bytes past a Nemesis or Enigma stream. A length too
+    # long here would take bytes out of CORE.PAK that no other pack holds.
     differ = [
         f"${e.address:06X}"
-        for e, ref in zip(art, reference(rom_path, layout["streams"]), strict=True)
-        if e.data != ref
+        for (kind, _), e, (data, packed) in zip(
+            layout["streams"],
+            art,
+            reference(rom_path, layout["streams"]),
+            strict=True,
+        )
+        if e.data != data
+        or not packed - (0 if kind == "kos" else 2) <= e.rom_bytes <= packed
     ]
     if differ:
         raise ValueError(f"streams the cartridge unpacks differently: {differ}")
@@ -180,7 +192,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--rom",
         type=Path,
-        default=REPO / "local" / "inputs" / "streets-of-rage-world.gen",
+        default=Path(os.environ.get("SOR_INPUTS", REPO / "local" / "inputs"))
+        / "streets-of-rage-world.gen",
+        help="default: in $SOR_INPUTS or local/inputs",
     )
     parser.add_argument("--work", type=Path, help="default OUT_DIR/work")
     args = parser.parse_args(argv)

@@ -2069,7 +2069,7 @@ D-134. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 435,010 B, under the 520,192 B stage region. The three players' art is 126,250 B
 together, under one 160 KiB slot. Everything that is not graphics, the
 sound driver and its data included, is 189,646 B, under the 416 KiB `CORE.PAK` budget. *SoR1* can read all its packs once
-at boot. Its 48 effects each use one FM channel (3, or 5 for `$AE` and `$C7`), none
+at boot. Its 48 effects each use one FM channel (3, or 4 for `$AE` and `$C7`), none
 the PSG, and need at least 857,866 B as PCM, so they play live.
 Record: [research/m3.1b-sor1-census.md](../research/m3.1b-sor1-census.md).
 

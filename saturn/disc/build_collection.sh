@@ -191,7 +191,8 @@ if [ -n "${SOR1_PACKS-}" ]; then
     [ "${PACK_GAME-}" != 1 ] || cp "$output_dir/packs-sor1/pak_check.inc" "$gen_dir/sat_pak_check.inc"
     (cd "$repo_dir" && ./invenv.sh python -m tools.pack.render_bgm_streams --game sor1 check "$output_dir/audio") >&2
 fi
-if [ -n "${PAK_CHECK-}" ] && [ ! -f "$gen_dir/sat_pak_check.inc" ]; then
+if [ -n "${PAK_CHECK-}" ] && { [ ! -f "$gen_dir/sat_pak_check.inc" ] ||
+    { [ "${PACK_GAME-}" = 1 ] && [ -z "${SOR1_PACKS-}" ]; }; }; then
     echo "PAK_CHECK=1 needs SOR2_PACKS=1 (or SOR1_PACKS=1 with PACK_GAME=1)" >&2
     exit 1
 fi

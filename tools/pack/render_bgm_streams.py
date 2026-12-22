@@ -717,9 +717,10 @@ def check_streams(
 ) -> list[str]:
     """Every music request in the table (or the tracks ``names``) has
     OUT_DIR/AUDIO/<name>.ADP, which parses (CRCs and the §4.1 layout
-    checks), loops unless the track is a one-shot, and equals the render's
-    own report when that sits beside it. Returns the problems found (none:
-    the set is complete)."""
+    checks), loops unless the track is a one-shot, and has the table's
+    ``adp_sha256`` where it gives one (SoR1's all do: a cut or swapped song
+    also parses) and that of the render's own report when it sits beside it.
+    Returns the problems found (none: the set is complete)."""
     problems = []
     tracks = json.loads(TABLES.read_text())[game]["tracks"]
     if names:
@@ -742,10 +743,13 @@ def check_streams(
                 f"{track['name']}: looping {hdr.looping}, "
                 f"table oneshot {bool(track.get('oneshot'))}"
             )
+        digest = hashlib.sha256(blob).hexdigest()
+        if track.get("adp_sha256", digest) != digest:
+            problems.append(f"{track['name']}: not the stream {TABLES.name} names")
         report = path.with_suffix(".json")
         if report.is_file():
             want = json.loads(report.read_text()).get("adp_sha256")
-            if want != hashlib.sha256(blob).hexdigest():
+            if want != digest:
                 problems.append(f"{track['name']}: SHA-256 differs from {report.name}")
     return problems
 

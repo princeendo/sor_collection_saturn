@@ -34,3 +34,6 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-routes` | 9 | `2aee7ddb` | 1 issue: two Japanese routes end in the story text, not at a second title | none | No | Yes |
 | `M3.1b-census` | 3 | `2aee7ddb` | none | none | Yes | |
 | `M3.1b-census` | 4 | `9697c69f` | none | none (and, outside the census: the map of `M3.1b-ref` calls mode `$2A` the select screen) | Yes | `M3.1b-ref` corrected and reopened |
+| `M3.1b-ref` | 8 | `6ee077fa` | none | none | Yes | |
+| `M3.1b-ref` | 9 | `6ee077fa` | none | 1 issue: `--snd-inject` and `--rom-map` not refused on a cartridge whose addresses they do not know | No | Yes |
+| `M3.1c` | 1 | `9697c69f` | 5 issues: `check` accepts a cut or swapped song; packed lengths not compared; the pack gate passes without *SoR1*'s report; `SOR_INPUTS` ignored; stale length in a note | not reported yet; the row is completed with it | No | Yes |

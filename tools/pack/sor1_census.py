@@ -74,7 +74,8 @@ COMMANDS = {0xE0: "music fade-out", 0xE1: "stop all", 0xE2: "stop effects"}
 # ($072824), so the queue drops them while a sound of higher priority plays.
 STOP_ALL_TOO = range(0xE3, 0x100)
 PAUSE_COMMAND = 0xF9  # sequence command that toggles the driver's pause flag
-FM_CHANNELS = {2: "FM 3", 4: "FM 5"}
+# By the YM2612 key-on code (register $28), which skips 3.
+FM_CHANNELS = {2: "FM 3", 4: "FM 4"}
 EFFECT_START, EFFECT_EVERY = 1800, 1200
 FRAME_CYCLES = 127_840
 PCM_RATE = 16_000
