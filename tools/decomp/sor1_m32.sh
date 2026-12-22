@@ -35,20 +35,24 @@ clang -std=c11 -Wall -Wextra -Werror -O2 tools/decomp/pc_targets.c -o "$out/pc_t
 run() { # NAME
     rm -rf "${out:?}/$1-run"
     # shellcheck disable=SC2046
-    MDRT_TRACE_FILE=/dev/stdout MDRT_TRACE_FIRST=0 MDRT_TRACE_LAST=1000000 \
+    { MDRT_TRACE_FILE=/dev/stdout MDRT_TRACE_FIRST=0 MDRT_TRACE_LAST=1000000 \
         "$out/run_mdrt_ref" --no-ppm $(sor1_hold "$1") --lag-free --timing exact \
         --pc-first "$out/$1.first" --rom-map "$out/$1" 0 --frame-extra "$out/$1.ctx" FF00,FF01,FF02,FF03,FF02,FF03 \
         --script "research/m3.1b-routes/$1.txt" "$(sor1_console "$1")" "$rom" "$out/$1-run" 2> "$out/$1.err" \
-        | "$out/pc_targets" "$rom" > "$out/$1.targets"
+        && : > "$out/$1.ok"; } | "$out/pc_targets" "$rom" > "$out/$1.targets" || rm -f "$out/$1.ok"
     rm -f "$out/$1.events" "$out/$1.reader"
     rm -rf "${out:?}/$1-run"
 }
 
-rm -f "$out"/*.first "$out"/*.ctx "$out"/*.targets
+rm -f "$out"/*.first "$out"/*.ctx "$out"/*.targets "$out"/*.map "$out"/*.ok
 for r in $(sor1_routes); do
     run "$r" &
 done
 wait
+for r in $(sor1_routes); do
+    [ -f "$out/$r.ok" ] || { echo "route $r failed: see $out/$r.err" >&2; exit 1; }
+done
+rm -f "$out"/*.ok
 
 ./invenv.sh python -m tools.decomp.verify_coverage dynamic "$out/sor1_manifest.json" "$out"/*.first
 ./invenv.sh python -m tools.decomp.sor1_m32 "$out" "$out/lift_queue.tsv"

@@ -91,7 +91,7 @@ if [ -n "${CAPS_CACHE:-}" ]; then
     fi
 fi
 "$OUT/capture_set" "$OUT/capture.list" "$MAX" "$dir" --no-ppm $(sor1_hold "$1") --lag-free --timing exact \
-    --script "$script" "$(sor1_console "$1")" "$ROM" "$dir/run" > "$dir/log"
+    --script "$script" "$(sor1_console "$1")" "$ROM" "$dir/run" > "$dir/log" 2> "$dir/err"
 : > "$dir/done"
 if [ -n "${CAPS_CACHE:-}" ]; then
     mkdir -p "$CAPS_CACHE/$key"
@@ -106,7 +106,7 @@ export OUT="$out" MAX="$max" ROM="$rom"
 # shellcheck disable=SC2086
 printf '%s\n' $routes | xargs -P "${JOBS:-4}" -I R sh "$out/capture_route.sh" R || true
 for r in $routes; do
-    [ -f "$out/caps/$r/done" ] || fail "route $r FAIL: no captures (see $out/caps/$r/log)"
+    [ -f "$out/caps/$r/done" ] || fail "route $r FAIL: no captures: $(tail -n 1 "$out/caps/$r/err" 2> /dev/null)"
 done
 
 # --- replays ---

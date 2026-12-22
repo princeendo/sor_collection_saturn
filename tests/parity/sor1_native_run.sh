@@ -35,6 +35,8 @@ case $mode in
     reference) label=reference only=--reference-only ;;
     *) echo "MODE is native or reference" >&2; exit 2 ;;
 esac
+report="$out/native_run.txt"
+: > "$report" # before the build: an old report must not outlive a failed one
 core=${CORE:-}
 if [ -z "$core" ]; then
     ./invenv.sh python -m tools.pack.pack_sor1 "$out/packs" --rom "$rom" > "$out/pack.out"
@@ -64,8 +66,6 @@ export OUT="$out" ROM="$rom" CORE="$core" ONLY="$only"
 # shellcheck disable=SC2086
 printf '%s\n' $routes | xargs -P "${JOBS:-4}" -I R sh "$out/route.sh" R || true
 
-report="$out/native_run.txt"
-: > "$report"
 ok=1
 for r in $routes; do
     [ -f "$out/$r.ok" ] || ok=0

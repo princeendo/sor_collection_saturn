@@ -62,5 +62,5 @@ int main(int argc, char **argv) {
     for (unsigned i = 0; i < npairs; i++) {
         printf("%06X %06X %llu\n", (unsigned)pairs[i].target, (unsigned)pairs[i].source, pairs[i].n);
     }
-    return 0;
+    return fflush(stdout) != 0 || ferror(stdout) ? 1 : 0;
 }
