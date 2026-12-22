@@ -675,7 +675,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.1c Build SoR1 packs and BGM streams
 
 - **Purpose & requirement served:** Implement `tools/pack/pack_sor1.py`, `tools/pack/sor1_layout.json`, `"sor1"` entries in `tools/pack/bgm_tables.json` (with provenanced Sound Room titles and composer credits recorded in `docs/references.md`), and build/verify `/SOR1/*.PAK` + `/AUDIO/S1_*.ADP` (`R1`, `R2`, `R4`, `R8`, `R9`).
-- **Current status:** `Blocked` on `M3.1b`.
+- **Current status:** `In progress`; `M3.1b` is Done. Review rounds: [ledger](../research/m3-review-ledger.md).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Offline Nemesis tile/sprite unpacking, tilemaps, palettes, `CORE.PAK`, `SFX.PAK` (9 DPCM samples decoded to 8-bit PCM), `P_*.PAK`, `STG1..8.PAK`, `COMMON`/`MENU`/`ENDING` (as settled by `M3.1b`); `"sor1"` entries in `bgm_tables.json` with provenanced titles/composers; `render_bgm_streams.py` `.ADP` rendering (32 kHz, exact vs. musical loop rule, cumulative disc-size check `<= 700 MiB`); wire `SOR1_PACKS=1` into `saturn/disc/build_collection.sh`; Mednafen pack/stream load gate on `-ss.cart none` and `extram4`.
   - *Exclusions:* Gameplay C lifting (`M3.2b`) and Saturn renderer/audio runtime binding (`M3.3-*`).
@@ -687,7 +687,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `render_bgm_streams.py check --game sor1`, Mednafen pack + `.ADP` gate (`none` and `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `/AUDIO/` count against `sat_pak.c`'s `DIR_ENTRIES >= 128` cap and `MANIFEST.BIN <= 8,192 B`.
 - **Known uncertainties & replanning conditions:** Exact *SoR1* stream byte total measured toward the 700 MiB CD-R budget.
-- **Execution readiness & blockers:** `Blocked` on `M3.1b`.
+- **Execution readiness & blockers:** `In progress`; `M3.1b` is Done. Review rounds: [ledger](../research/m3-review-ledger.md).
 
 ### M3.2a Enumerate SoR1 and build parity harness
 
