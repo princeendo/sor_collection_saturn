@@ -50,3 +50,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2a` | 4 | `e6baf8f2` | 1 issue: six triaged sound driver entries stay open in the coverage gate, so it could never pass | 1 issue: the whole-game harness still compared the queued unpacker's own bytes (`D-141`) | No | Yes |
 | `M3.2a` | 5 | `48686998` | none | none | Yes | |
 | `M3.2a` | 6 | `48686998` | 2 issues: a route that fails does not stop the trace script, and an old ROM map can stand in; the parity script deletes the log it names | 1 issue: an old native report outlives a failed build | No | Yes |
+| `M3.2a` | 7 | `5f27eb53` | none | none | Yes | |
