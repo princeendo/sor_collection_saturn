@@ -20,7 +20,13 @@ audio=$(CDPATH='' cd -- "$1" && pwd)
 mkdir -p "$2"
 out=$(CDPATH='' cd -- "$2" && pwd)
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
-songs=${SONGS:-$(cd "$audio/AUDIO" && grep -l '"loop_seconds"' S1_*.json | sed 's/\.json$//')}
+songs=${SONGS:-$(./invenv.sh python -c '
+import json
+tracks = json.load(open("tools/pack/bgm_tables.json"))["sor1"]["tracks"]
+print(*[t["name"] for t in tracks if not t.get("oneshot")])
+')}
+[ -n "$songs" ] || { echo "no songs" >&2; exit 1; }
+: > "$out/songs.txt"
 
 cat > "$out/song.sh" << 'EOF'
 #!/bin/sh

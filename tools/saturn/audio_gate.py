@@ -186,7 +186,8 @@ def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
 def residual_holds(before: float, after: float) -> bool:
     """The fit is no worse after a seam: within 6 dB, or below the fit window's
     own -40 dB. S1_90's notes after its rejoin rise 5.7 dB where there is no
-    seam either; one dropped or repeated sample leaves about -16 dB (M3.1c)."""
+    seam either; a shift of one 44.1 kHz recording sample leaves about
+    -16 dB, of one 32 kHz stream sample about -11 dB (M3.1c)."""
     return after <= max(before + 6, -40)
 
 
