@@ -130,7 +130,12 @@ def mirror(spans: str) -> str:
 
 class Server:
     def __init__(
-        self, path: str, rom: str, hold_life: bool, reference: bool = False
+        self,
+        path: str,
+        rom: str,
+        hold_life: bool,
+        reference: bool = False,
+        japan: bool = False,
     ) -> None:
         args = (
             [path, "--timing", "exact", "--lag-free"]
@@ -139,6 +144,8 @@ class Server:
         )
         if hold_life:
             args.append("--hold-life")
+        if japan:
+            args.append("--japan")
         self.proc = subprocess.Popen(
             [*args, rom],
             stdin=subprocess.PIPE,

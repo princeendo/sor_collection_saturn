@@ -43,7 +43,7 @@ def test_residency_reports_unknown_streams_and_split_transfers() -> None:
         Event("dma", 4, 1, (16, 32, 0x21, 0xB000)),  # half in each pack
         Event("dma", 5, 1, (0xFF0000, 32, 0x21, 0xE000)),  # work RAM
     )
-    result = c.residency([run], {("nem", 4, 0): None}, packs)
+    result = c.residency([run], {("nem", 4)}, packs)
     assert result["accesses"] == 4
     assert [m[1] for m in result["first_unmapped"]] == [2, 4]
 
@@ -58,4 +58,11 @@ def test_classify_covers_every_request_range() -> None:
     assert c.classify(image, 0x81) == "music"
     assert c.classify(image, 0xD0) == "DAC sample $86"
     assert c.classify(image, 0xE1) == "stop all"
-    assert c.classify(image, 0xF0) == "ignored"
+    assert c.classify(image, 0xE2) == "stop effects"
+    assert c.classify(image, 0xE3) == c.classify(image, 0xF0) == "stop all"
+    assert c.classify(image, 0x92) == c.classify(image, 0xDC) == "invalid"
+    assert c.classify(image, 0x80) == "ignored"
+
+
+def test_spans_join_near_ranges_only() -> None:
+    assert c.spans([(0, 4), (100, 4), (1000, 2)]) == [(0, 104), (1000, 2)]

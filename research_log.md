@@ -3542,24 +3542,26 @@ characters in both regions: 0 faults, 0 giveups. *SoR2*'s 141,300-frame
 
 ## 2026-12-22 — M3.1b-routes: *SoR1* bot and recorded routes (Host)
 
-[Record](research/m3.1b-routes.md). Twelve routes cover *SoR1* whole games with
+[Record](research/m3.1b-routes.md). Nineteen routes cover *SoR1* whole games with
 each character and with two players, both endings, every boss, police specials,
 team throws, continue, game over, options and attract: 0 faults, 0 giveups,
-identical on a second replay. A thirteenth ends in a crash of the cartridge's own
-code. `bot_server` had silently cut lines at 4,096 spans; fixed.
+identical on a second replay. The reviews added Blaze as a partner (`2p-blaze`,
+`2p-blaze-partner`), a mid-game join with pauses (`join`) and a Japanese console
+(`jp-*`), whose title and Mr. X scene use art no other route loads. A twentieth
+route ends in a crash of the cartridge's own code. `bot_server` had silently cut lines at 4,096 spans; fixed.
 
 ## 2026-12-22 — M3.1b-census: *SoR1* sizes, sound requests, residency, lost ticks (Host)
 
 [Record](research/m3.1b-sor1-census.md). `tools/pack/sor1_census.sh` replays the
-twelve routes: all art unpacked is 427,858 B and fits the stage region at once
-(`D-139`); 274,666 accesses, 0 unmapped; all sound numbers classified; lost ticks
-come from handler time, not DMA (`D-140`). `run_mdrt --rom-map` and
+nineteen routes: all art unpacked is 435,010 B and fits the stage region at once
+(`D-139`); 528,660 accesses, 0 unmapped; all sound numbers classified; lost ticks
+come from handler time, not from a long DMA (`D-140`). `run_mdrt --rom-map` and
 `--snd-inject` now work on *SoR1*; *SoR2* output is unchanged.
 
 ## 2026-12-22 — M3.1c: *SoR1* packs and music streams (Host, Emulator)
 
 [Record](research/m3.1c-sor1-packer.md). Four packs hold the game and stay loaded;
-all 128 compressed streams equal what the cartridge's own code unpacks. 17 songs,
+all 131 compressed streams equal what the cartridge's own code unpacks. 17 songs,
 62.2 MiB. The pack and stream gates pass in Mednafen without a cartridge and with
 the 4 MiB one. Found on the way: the title music had been cut at 32 s of 98.6 s,
 and two rules of the audio analyser were wrong for *SoR1*.

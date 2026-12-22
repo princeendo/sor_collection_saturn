@@ -76,8 +76,7 @@ cat > "$out/capture_route.sh" <<'EOF'
 # ROUTE: capture every entry of capture.list on it, or take it from the cache.
 set -eu
 script=research/m3.1b-routes/$1.txt
-hold=
-case $1 in 1p-* | 2p-*-ending | 2p-blaze*) hold=--hold-life ;; esac
+. tools/decomp/sor1_routes.sh
 dir=$OUT/caps/$1
 rm -rf "${dir:?}"
 mkdir -p "$dir"
@@ -88,8 +87,8 @@ if [ -n "${CAPS_CACHE:-}" ]; then
         exit 0
     fi
 fi
-"$OUT/capture_set" "$OUT/capture.list" "$MAX" "$dir" --no-ppm $hold --lag-free --timing exact \
-    --script "$script" ntsc-u "$ROM" "$dir/run" > "$dir/log"
+"$OUT/capture_set" "$OUT/capture.list" "$MAX" "$dir" --no-ppm $(sor1_hold "$1") --lag-free --timing exact \
+    --script "$script" "$(sor1_console "$1")" "$ROM" "$dir/run" > "$dir/log"
 : > "$dir/done"
 if [ -n "${CAPS_CACHE:-}" ]; then
     mkdir -p "$CAPS_CACHE/$key"

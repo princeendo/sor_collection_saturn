@@ -2,11 +2,11 @@
  "rom_sha256": "dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0",
  "packs": {
   "ART.PAK": {
-   "bytes": 429940,
-   "in_sectors": 430080,
+   "bytes": 437140,
+   "in_sectors": 438272,
    "budget": 520192,
    "fits": true,
-   "sha256": "09cac3ff59dc498fd8cbed09a56935a1e83109c39c720d6566976179d941db56"
+   "sha256": "503d000191afa26f7aaa4571913f0cb2edb117968eadbe57059834701d8b48a9"
   },
   "PLAYERS.PAK": {
    "bytes": 126298,
@@ -16,11 +16,11 @@
    "sha256": "163c1a0c8d10c6bc9045fe55255ee5f9e62c8d3773bab5a6e6025984e0a8a830"
   },
   "CORE.PAK": {
-   "bytes": 195069,
-   "in_sectors": 196608,
+   "bytes": 191505,
+   "in_sectors": 192512,
    "budget": 425984,
    "fits": true,
-   "sha256": "2d2943202a767e20d8f7b2b5e947661c6d6cb4760fc7479a6122ece12a80dd04"
+   "sha256": "3fb6d46a7a03a3c60f17cf5324d356e64f3f334a7573e5778d4bec572c81264f"
   },
   "SFX.PAK": {
    "bytes": 28672,
@@ -30,9 +30,9 @@
    "sha256": "846906ca1504d557475f71c2a15795ea80df214ef00c9822cc0eb95384da51b5"
   }
  },
- "streams": 128,
- "streams_equal_to_the_cartridge": 128,
- "core_entries": 100,
+ "streams": 131,
+ "streams_equal_to_the_cartridge": 131,
+ "core_entries": 103,
  "sfx": {
   "effects": 16,
   "unique_samples": 11,

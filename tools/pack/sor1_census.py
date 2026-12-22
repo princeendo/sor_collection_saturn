@@ -13,9 +13,10 @@ Reads the cartridge and ``run_mdrt --rom-map`` output for the routes of
   the DAC samples' decoded size and the effects' lengths;
 - the longest VBlank handlers and the skipped ones (lost ticks);
 - residency: each stream started and each cartridge DMA of every route, in
-  order, against ``ASSETS`` (all streams), ``PLAYERS`` (the direct art) and
-  ``CORE`` (the rest). All three stay loaded for the whole game, so an access
-  is mapped when one of them holds all of its bytes.
+  order, against the packs: ``ART`` (the streams ``pack_sor1.py`` packs,
+  ``sor1_layout.json``), ``PLAYERS`` (the direct art) and ``CORE`` (the rest).
+  All three stay loaded for the whole game, so an access is mapped when one of
+  them holds all of its bytes.
 
 ``tools/pack/sor1_census.sh OUT_DIR`` makes the runs and calls this:
 
@@ -32,7 +33,7 @@ import argparse
 import hashlib
 import json
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +54,7 @@ from tools.pack.sor2_census import (
 )
 from tools.z80 import sor1_dac
 
+LAYOUT = Path(__file__).with_name("sor1_layout.json")
 KIB = 1024
 STAGE_BUDGET = 508 * KIB
 PLAYER_BUDGET = 160 * KIB
@@ -68,6 +70,7 @@ EFFECTS = range(0xA0, 0xD0)
 EFFECT_TABLE = 0x73B56
 SAMPLES = range(0xD0, 0xDC)  # posts $86-$91 to the Z80
 COMMANDS = {0xE0: "music fade-out", 0xE1: "stop all", 0xE2: "stop effects"}
+STOP_ALL_TOO = range(0xE3, 0x100)  # $072D7A: $E3's branch, and all above it
 PAUSE_COMMAND = 0xF9  # sequence command that toggles the driver's pause flag
 FM_CHANNELS = {2: "FM 3", 4: "FM 5"}
 EFFECT_START, EFFECT_EVERY = 1800, 1200
@@ -112,7 +115,12 @@ def classify(rom: bytes, number: int) -> str:
         return name + (", toggles pause" if rom[track] == PAUSE_COMMAND else "")
     if number in SAMPLES:
         return f"DAC sample ${number + 0xB6 - 0x100:02X}"
-    return COMMANDS.get(number, "ignored")
+    if number in COMMANDS:
+        return COMMANDS[number]
+    if number in STOP_ALL_TOO:
+        return "stop all"
+    # Past the end of the driver's song or sample table; $80 and below: no slot.
+    return "invalid" if number > SONGS.start else "ignored"
 
 
 def effect_lengths(lines: Iterable[str]) -> list[int]:
@@ -192,7 +200,7 @@ def handlers(runs: Iterable[Run]) -> dict[str, Any]:
 
 
 def residency(
-    runs: Iterable[Run], streams: dict[Stream, Any], packs: Sequence[ByteSet]
+    runs: Iterable[Run], streams: Collection[tuple[str, int]], packs: Sequence[ByteSet]
 ) -> dict[str, Any]:
     """Count the stream starts and cartridge DMAs no resident pack holds."""
     masks = [p.mask() for p in packs]
@@ -202,7 +210,7 @@ def residency(
             stream = stream_of(ev)
             if stream is not None:
                 seen += 1
-                if stream not in streams:
+                if stream[:2] not in streams:
                     missing.append((run.name, ev.frame, ev.kind, stream[1]))
             elif ev.kind == "dma":
                 src, length = ev.fields[0], ev.fields[1]
@@ -214,8 +222,23 @@ def residency(
     return {"accesses": seen, "unmapped": len(missing), "first_unmapped": missing[:5]}
 
 
+def spans(ranges: Iterable[tuple[int, int]], gap: int = 256) -> list[tuple[int, int]]:
+    """(start, length) ranges, joined over gaps shorter than `gap`."""
+    out: list[tuple[int, int]] = []
+    for a, n in sorted(ranges):
+        if out and a - sum(out[-1]) < gap:
+            out[-1] = (out[-1][0], a + n - out[-1][0])
+        else:
+            out.append((a, n))
+    return out
+
+
 def census(
-    rom: bytes, zram: bytes, effects: Sequence[int], runs: Sequence[Run]
+    rom: bytes,
+    zram: bytes,
+    effects: Sequence[int],
+    runs: Sequence[Run],
+    packed: Collection[tuple[str, int]],
 ) -> dict[str, Any]:
     size = len(rom)
     samples = sample_values(zram, rom)
@@ -253,6 +276,7 @@ def census(
     lower_with_code = (read | direct) - graphics - sound
     upper = (~(graphics | sound | fetched | fill_runs(rom))) | lower_with_code
     core = ~(graphics | sound)
+    with_sound = ~graphics  # one stream, $0795A2, lies among the driver's data
     dma = Counter(
         (ev.fields[3] in PLAYER_VRAM, ev.fields[0], ev.fields[1])
         for r in runs
@@ -277,6 +301,9 @@ def census(
             "packed_bytes": stream_bytes.count(),
             "unpacked_bytes": whole,
             "budget": STAGE_BUDGET,
+            "not_in_the_pack": sorted(
+                f"{s[1]:06X}" for s in lengths if s[:2] not in packed
+            ),
             "not_seen": [f"{s[1]:06X}" for s, w in contexts.items() if not w],
             "by_context": {CONTEXT_NAMES[c]: total(c) for c in range(10)},
         },
@@ -286,12 +313,17 @@ def census(
             "blocks_seen": sum(1 for k in dma if k[0]),
             "blocks_outside": len(outside),
             "longest_block": max((k[2] for k in dma if k[0]), default=0),
+            "read_as_data": (read & art).count(),
+            "read_as_data_at": [
+                f"{a:06X}-{a + n - 1:06X}" for a, n in spans((read & art).ranges())
+            ],
         },
         "core": {
             "lower": lower.count(),
             "lower_with_code_read_as_data": lower_with_code.count(),
             "upper": upper.count(),
             "everything_but_graphics_and_sound": core.count(),
+            "with_the_sound_driver_and_its_data": with_sound.count(),
             "code_seen": fetched.count(),
             "budget": CORE_BUDGET,
             "graphics_read_as_data": (read & stream_bytes).count(),
@@ -306,6 +338,7 @@ def census(
         "sound": {
             "requests": table,
             "driver_and_data_bytes": size - SOUND_DRIVER,
+            "read_by_the_driver_not_code": (flag_set(plane, SND) - fetched).count(),
             "read_or_played_bytes": (
                 flag_set(plane, SND) | flag_set(plane, DAC)
             ).count(),
@@ -321,7 +354,7 @@ def census(
             "pcm_bytes": sum(pcm.values()),
         },
         "vblank": handlers(runs),
-        "residency": residency(runs, lengths, [stream_bytes, art, core]),
+        "residency": residency(runs, packed, [stream_bytes, art, with_sound]),
     }
 
 
@@ -337,7 +370,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     with args.effects.open() as f:
         effects = effect_lengths(f)
     runs = [load_run(p, len(rom)) for p in args.runs]
-    result = census(rom, args.zram.read_bytes(), effects, runs)
+    streams = json.loads(LAYOUT.read_text())["streams"]
+    packed = {(kind, int(at, 16)) for kind, at in streams}
+    result = census(rom, args.zram.read_bytes(), effects, runs, packed)
     args.json_out.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
     return 0 if result["residency"]["unmapped"] == 0 else 1
 

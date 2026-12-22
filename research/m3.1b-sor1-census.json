@@ -1,12 +1,13 @@
 {
  "core": {
   "budget": 425984,
-  "code_seen": 90924,
-  "everything_but_graphics_and_sound": 145546,
+  "code_seen": 91658,
+  "everything_but_graphics_and_sound": 141931,
   "graphics_read_as_data": 0,
-  "lower": 39153,
-  "lower_with_code_read_as_data": 39156,
-  "upper": 58207
+  "lower": 40195,
+  "lower_with_code_read_as_data": 40198,
+  "upper": 53944,
+  "with_the_sound_driver_and_its_data": 189646
  },
  "effects": {
   "budget": 360448,
@@ -67,29 +68,40 @@
   "blocks_seen": 207,
   "budget": 163840,
   "bytes": 126250,
-  "longest_block": 1088
+  "longest_block": 1088,
+  "read_as_data": 6262,
+  "read_as_data_at": [
+   "049AE0-04A5BD",
+   "053EFE-054A29",
+   "05E90A-05ED29"
+  ]
  },
  "residency": {
-  "accesses": 344309,
+  "accesses": 528660,
   "first_unmapped": [],
   "unmapped": 0
  },
  "rom_sha256": "dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0",
  "routes": [
+  "1p-adam-accept",
+  "1p-adam",
   "1p-axel",
   "1p-blaze",
-  "1p-adam",
-  "1p-adam-accept",
-  "2p-good-ending",
   "2p-bad-ending",
-  "2p-blaze",
   "2p-blaze-partner",
-  "options",
+  "2p-blaze",
+  "2p-continue",
+  "2p-game-over",
+  "2p-good-ending",
   "attract",
   "continue",
   "game-over",
-  "2p-continue",
-  "2p-game-over"
+  "join",
+  "jp-1p-axel",
+  "jp-2p-bad-ending",
+  "jp-2p-good-ending",
+  "jp-attract",
+  "options"
  ],
  "samples": {
   "distinct": 11,
@@ -184,12 +196,13 @@
  },
  "sound": {
   "driver_and_data_bytes": 55296,
-  "read_or_played_bytes": 41539,
+  "read_by_the_driver_not_code": 36076,
+  "read_or_played_bytes": 41594,
   "requests": [
    {
     "class": "music",
     "number": "81",
-    "requests": 16
+    "requests": 22
    },
    {
     "class": "music",
@@ -199,162 +212,162 @@
    {
     "class": "music",
     "number": "83",
-    "requests": 22
+    "requests": 29
    },
    {
     "class": "music",
     "number": "84",
-    "requests": 7
+    "requests": 10
    },
    {
     "class": "music",
     "number": "85",
-    "requests": 7
+    "requests": 10
    },
    {
     "class": "music",
     "number": "86",
-    "requests": 7
+    "requests": 10
    },
    {
     "class": "music",
     "number": "87",
-    "requests": 49
+    "requests": 71
    },
    {
     "class": "music",
     "number": "88",
-    "requests": 7
+    "requests": 10
    },
    {
     "class": "music",
     "number": "89",
-    "requests": 11
+    "requests": 15
    },
    {
     "class": "music",
     "number": "8A",
-    "requests": 12
+    "requests": 16
    },
    {
     "class": "music",
     "number": "8B",
-    "requests": 8
+    "requests": 11
    },
    {
     "class": "music",
     "number": "8C",
-    "requests": 7
+    "requests": 10
    },
    {
     "class": "music",
     "number": "8D",
-    "requests": 8
+    "requests": 11
    },
    {
     "class": "music",
     "number": "8E",
-    "requests": 55
+    "requests": 79
    },
    {
     "class": "music",
     "number": "8F",
-    "requests": 1
+    "requests": 2
    },
    {
     "class": "music",
     "number": "90",
-    "requests": 6
+    "requests": 9
    },
    {
     "class": "music",
     "number": "91",
-    "requests": 5
+    "requests": 7
    },
    {
     "class": "effect, FM 3",
     "number": "A0",
-    "requests": 3474
+    "requests": 4911
    },
    {
     "class": "effect, FM 3",
     "number": "A1",
-    "requests": 5335
+    "requests": 7513
    },
    {
     "class": "effect, FM 3",
     "number": "A2",
-    "requests": 3123
+    "requests": 4643
    },
    {
     "class": "effect, FM 3",
     "number": "A3",
-    "requests": 13797
+    "requests": 19794
    },
    {
     "class": "effect, FM 3",
     "number": "A4",
-    "requests": 128
+    "requests": 182
    },
    {
     "class": "effect, FM 3",
     "number": "A5",
-    "requests": 23
+    "requests": 29
    },
    {
     "class": "effect, FM 3",
     "number": "A6",
-    "requests": 20963
+    "requests": 31974
    },
    {
     "class": "effect, FM 3",
     "number": "A7",
-    "requests": 723
+    "requests": 1087
    },
    {
     "class": "effect, FM 3",
     "number": "A8",
-    "requests": 119
+    "requests": 176
    },
    {
     "class": "effect, FM 3",
     "number": "A9",
-    "requests": 65
+    "requests": 95
    },
    {
     "class": "effect, FM 3",
     "number": "AA",
-    "requests": 65
+    "requests": 95
    },
    {
     "class": "effect, FM 3",
     "number": "AB",
-    "requests": 2
+    "requests": 4
    },
    {
     "class": "effect, FM 3",
     "number": "AC",
-    "requests": 23
+    "requests": 39
    },
    {
     "class": "effect, FM 3",
     "number": "AD",
-    "requests": 65
+    "requests": 95
    },
    {
     "class": "effect, FM 5",
     "number": "AE",
-    "requests": 89
+    "requests": 136
    },
    {
     "class": "effect, FM 3",
     "number": "AF",
-    "requests": 254
+    "requests": 430
    },
    {
     "class": "effect, FM 3",
     "number": "B0",
-    "requests": 324
+    "requests": 491
    },
    {
     "class": "effect, FM 3",
@@ -364,157 +377,157 @@
    {
     "class": "effect, FM 3",
     "number": "B2",
-    "requests": 15378
+    "requests": 22494
    },
    {
     "class": "effect, FM 3",
     "number": "B3",
-    "requests": 47
+    "requests": 64
    },
    {
     "class": "effect, FM 3",
     "number": "B4",
-    "requests": 267
+    "requests": 389
    },
    {
     "class": "effect, FM 3",
     "number": "B5",
-    "requests": 52
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "B6",
-    "requests": 203
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "B7",
-    "requests": 16
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "B8",
-    "requests": 267
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "B9",
-    "requests": 32
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "BA",
-    "requests": 39
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "BB",
-    "requests": 39
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "BC",
-    "requests": 2405
-   },
-   {
-    "class": "effect, FM 3, toggles pause",
-    "number": "BD",
-    "requests": 0
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "BE",
-    "requests": 44
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "BF",
-    "requests": 5
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "C0",
-    "requests": 30
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "C1",
     "requests": 80
    },
    {
     "class": "effect, FM 3",
-    "number": "C2",
-    "requests": 124
+    "number": "B6",
+    "requests": 301
    },
    {
     "class": "effect, FM 3",
-    "number": "C3",
-    "requests": 112
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "C4",
-    "requests": 239
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "C5",
-    "requests": 14
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "C6",
-    "requests": 102
-   },
-   {
-    "class": "effect, FM 5",
-    "number": "C7",
-    "requests": 18
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "C8",
-    "requests": 35
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "C9",
-    "requests": 35
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "CA",
-    "requests": 21
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "CB",
-    "requests": 52
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "CC",
-    "requests": 112
-   },
-   {
-    "class": "effect, FM 3",
-    "number": "CD",
+    "number": "B7",
     "requests": 24
    },
    {
     "class": "effect, FM 3",
+    "number": "B8",
+    "requests": 419
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B9",
+    "requests": 42
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BA",
+    "requests": 53
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BB",
+    "requests": 62
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BC",
+    "requests": 3519
+   },
+   {
+    "class": "effect, FM 3, toggles pause",
+    "number": "BD",
+    "requests": 4
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BE",
+    "requests": 64
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BF",
+    "requests": 6
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C0",
+    "requests": 49
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C1",
+    "requests": 121
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C2",
+    "requests": 180
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C3",
+    "requests": 160
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C4",
+    "requests": 358
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C5",
+    "requests": 23
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C6",
+    "requests": 147
+   },
+   {
+    "class": "effect, FM 5",
+    "number": "C7",
+    "requests": 27
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C8",
+    "requests": 50
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C9",
+    "requests": 50
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CA",
+    "requests": 30
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CB",
+    "requests": 75
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CC",
+    "requests": 163
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CD",
+    "requests": 41
+   },
+   {
+    "class": "effect, FM 3",
     "number": "CE",
-    "requests": 89
+    "requests": 136
    },
    {
     "class": "effect, FM 3",
     "number": "CF",
-    "requests": 1045
+    "requests": 1505
    },
    {
     "class": "DAC sample $86",
     "number": "D0",
-    "requests": 1206
+    "requests": 1787
    },
    {
     "class": "DAC sample $87",
@@ -524,12 +537,12 @@
    {
     "class": "DAC sample $88",
     "number": "D2",
-    "requests": 651
+    "requests": 655
    },
    {
     "class": "DAC sample $89",
     "number": "D3",
-    "requests": 210
+    "requests": 281
    },
    {
     "class": "DAC sample $8A",
@@ -539,47 +552,47 @@
    {
     "class": "DAC sample $8B",
     "number": "D5",
-    "requests": 387
+    "requests": 559
    },
    {
     "class": "DAC sample $8C",
     "number": "D6",
-    "requests": 22
+    "requests": 35
    },
    {
     "class": "DAC sample $8D",
     "number": "D7",
-    "requests": 24
+    "requests": 30
    },
    {
     "class": "DAC sample $8E",
     "number": "D8",
-    "requests": 1286
+    "requests": 1868
    },
    {
     "class": "DAC sample $8F",
     "number": "D9",
-    "requests": 1281
+    "requests": 1840
    },
    {
     "class": "DAC sample $90",
     "number": "DA",
-    "requests": 120
+    "requests": 179
    },
    {
     "class": "DAC sample $91",
     "number": "DB",
-    "requests": 975
+    "requests": 1723
    },
    {
     "class": "music fade-out",
     "number": "E0",
-    "requests": 49
+    "requests": 71
    },
    {
     "class": "stop all",
     "number": "E1",
-    "requests": 93
+    "requests": 127
    },
    {
     "class": "stop effects",
@@ -597,10 +610,10 @@
     "total": 36600
    },
    "menus": {
-    "eni": 15920,
-    "kos": 179770,
-    "nem": 42304,
-    "total": 237994
+    "eni": 224,
+    "kos": 62042,
+    "nem": 16448,
+    "total": 78714
    },
    "stage 1": {
     "eni": 2776,
@@ -609,60 +622,64 @@
     "total": 123016
    },
    "stage 2": {
-    "nem": 77760,
-    "total": 77760
+    "eni": 1800,
+    "kos": 23632,
+    "nem": 84320,
+    "total": 109752
    },
    "stage 3": {
-    "nem": 82496,
-    "total": 82496
+    "eni": 3584,
+    "kos": 25904,
+    "nem": 87648,
+    "total": 117136
    },
    "stage 4": {
-    "nem": 77056,
-    "total": 77056
+    "eni": 1832,
+    "kos": 23632,
+    "nem": 83520,
+    "total": 108984
    },
    "stage 5": {
-    "nem": 96224,
-    "total": 96224
+    "eni": 1896,
+    "kos": 26064,
+    "nem": 102208,
+    "total": 130168
    },
    "stage 6": {
-    "nem": 91488,
-    "total": 91488
+    "eni": 2200,
+    "kos": 26512,
+    "nem": 97984,
+    "total": 126696
    },
    "stage 7": {
-    "nem": 53792,
-    "total": 53792
+    "eni": 2528,
+    "kos": 21872,
+    "nem": 59616,
+    "total": 84016
    },
    "stage 8": {
-    "eni": 720,
-    "nem": 136608,
-    "total": 137328
+    "eni": 3560,
+    "kos": 26160,
+    "nem": 146688,
+    "total": 176408
    }
   },
   "count": {
-   "eni": 22,
-   "kos": 51,
+   "eni": 23,
+   "kos": 53,
    "nem": 55
   },
-  "not_seen": [
-   "01D42A"
-  ],
-  "packed_bytes": 204777,
-  "unpacked_bytes": 427858
+  "not_in_the_pack": [],
+  "not_seen": [],
+  "packed_bytes": 208392,
+  "unpacked_bytes": 435010
  },
  "unattributed": {
-  "bytes": 19051,
+  "bytes": 13746,
   "longest": [
-   [
-    "03AAB9",
-    3583
-   ],
    [
     "01C69B",
     865
-   ],
-   [
-    "03FD8C",
-    628
    ],
    [
     "00007C",
@@ -681,14 +698,6 @@
     276
    ],
    [
-    "01227E",
-    274
-   ],
-   [
-    "00C492",
-    250
-   ],
-   [
     "0013D6",
     230
    ],
@@ -699,6 +708,22 @@
    [
     "016A3C",
     176
+   ],
+   [
+    "0147B2",
+    156
+   ],
+   [
+    "02ED5F",
+    155
+   ],
+   [
+    "01F88C",
+    150
+   ],
+   [
+    "010BF8",
+    144
    ]
   ]
  },
@@ -706,6 +731,30 @@
   "frame_cycles": 127840,
   "longest_without_loss": 126525,
   "lost_ticks": [
+   {
+    "cycles": 128572,
+    "frame": 26592,
+    "route": "1p-adam-accept",
+    "stage": 2
+   },
+   {
+    "cycles": 132372,
+    "frame": 160236,
+    "route": "1p-adam-accept",
+    "stage": 8
+   },
+   {
+    "cycles": 128572,
+    "frame": 26592,
+    "route": "1p-adam",
+    "stage": 2
+   },
+   {
+    "cycles": 132372,
+    "frame": 160236,
+    "route": "1p-adam",
+    "stage": 8
+   },
    {
     "cycles": 135358,
     "frame": 134796,
@@ -717,42 +766,6 @@
     "frame": 41114,
     "route": "1p-blaze",
     "stage": 3
-   },
-   {
-    "cycles": 128572,
-    "frame": 26592,
-    "route": "1p-adam",
-    "stage": 2
-   },
-   {
-    "cycles": 132372,
-    "frame": 160236,
-    "route": "1p-adam",
-    "stage": 8
-   },
-   {
-    "cycles": 128572,
-    "frame": 26592,
-    "route": "1p-adam-accept",
-    "stage": 2
-   },
-   {
-    "cycles": 132372,
-    "frame": 160236,
-    "route": "1p-adam-accept",
-    "stage": 8
-   },
-   {
-    "cycles": 132651,
-    "frame": 25332,
-    "route": "2p-good-ending",
-    "stage": 2
-   },
-   {
-    "cycles": 139785,
-    "frame": 137148,
-    "route": "2p-good-ending",
-    "stage": 8
    },
    {
     "cycles": 132651,
@@ -770,6 +783,48 @@
     "cycles": 132304,
     "frame": 155568,
     "route": "2p-blaze",
+    "stage": 8
+   },
+   {
+    "cycles": 132651,
+    "frame": 25332,
+    "route": "2p-good-ending",
+    "stage": 2
+   },
+   {
+    "cycles": 139785,
+    "frame": 137148,
+    "route": "2p-good-ending",
+    "stage": 8
+   },
+   {
+    "cycles": 135358,
+    "frame": 134796,
+    "route": "jp-1p-axel",
+    "stage": 8
+   },
+   {
+    "cycles": 132651,
+    "frame": 25332,
+    "route": "jp-2p-bad-ending",
+    "stage": 2
+   },
+   {
+    "cycles": 139785,
+    "frame": 137148,
+    "route": "jp-2p-bad-ending",
+    "stage": 8
+   },
+   {
+    "cycles": 132651,
+    "frame": 25332,
+    "route": "jp-2p-good-ending",
+    "stage": 2
+   },
+   {
+    "cycles": 139785,
+    "frame": 137148,
+    "route": "jp-2p-good-ending",
     "stage": 8
    }
   ]

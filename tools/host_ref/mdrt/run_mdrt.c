@@ -560,8 +560,8 @@ static void acc_write32(void *ctx, uint32_t addr, uint32_t val) {
  * context. Data reads are also access-log records of kind 4 (address below
  * $400000).
  * Streets of Rage 1 (M3.1b-census) differs: the addresses above are SoR2's.
- * Its context is the stage in $FFFF02 plus 1 while the mode ($FFFF00) is $14
- * to $1A, 9 in the two endings ($1C-$1E, $24-$26) and 0 in any other;
+ * Its context is the stage in $FFFF02 plus 1 while the mode ($FFFF00) is $28 or
+ * $2A (the stage's art is loaded) or $14 to $1A, 9 in the two endings ($1C-$1E, $24-$26) and 0 in any other;
  * BOOT_FRAMES is not used. Its unpackers are ROMAP_LZ and log one event per
  * stream started, "nem", "eni" or "kos", with the frame, context, source and
  * destination ($0 for Nemesis) and Enigma's added word; "snd" logs each sound
@@ -599,7 +599,7 @@ static unsigned romap_context(void) {
     if (g_romap_sor1) {
         const uint8_t *w = g_romap_sys->wram;
         const unsigned mode = w[0xFF01];
-        if (mode >= 0x14u && mode <= 0x1Au) return w[0xFF03] < 8u ? w[0xFF03] + 1u : 9u;
+        if ((mode >= 0x14u && mode <= 0x1Au) || mode == 0x28u || mode == 0x2Au) return w[0xFF03] < 8u ? w[0xFF03] + 1u : 9u;
         return mode == 0x1Cu || mode == 0x1Eu || mode == 0x24u || mode == 0x26u ? 9u : 0u;
     }
     if (g_trace_frame <= g_romap_boot) return 0u;

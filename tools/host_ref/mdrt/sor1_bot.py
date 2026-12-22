@@ -8,7 +8,7 @@ first of the pair. The work RAM addresses are in research/m3.1b-sor1-ref.md.
 Usage:
     invenv.sh python -m tools.host_ref.mdrt.sor1_bot SERVER ROM OUT_DIR
         [--style brawl] [--seed 1] [--frames 120000] [--who axel]
-        [--p2 mirror] [--resume ROUTE]
+        [--p2 mirror] [--resume ROUTE] [--japan]
 
 --resume starts from a recorded route file instead of the boot spans.
 OUT_DIR gets route.txt (every span run) and progress.log.
@@ -94,6 +94,7 @@ def main() -> None:
     parser.add_argument("--who", choices=sorted(SELECT), default="axel")
     parser.add_argument("--p2", choices=["none", "mirror"], default="none")
     parser.add_argument("--resume", type=Path, help="route file to continue")
+    parser.add_argument("--japan", action="store_true", help="a Japanese console")
     options = parser.parse_args()
     rng = random.Random(options.seed)
     two = options.p2 == "mirror"
@@ -110,7 +111,7 @@ def main() -> None:
     out = Path(options.out)
     out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="bot-", dir=out))
-    server = Server(options.server, options.rom, True, True)
+    server = Server(options.server, options.rom, True, True, options.japan)
     route = boot.split()
     frame = int(server.ask("run " + boot).split()[1])
     log = (out / "progress.log").open("w")

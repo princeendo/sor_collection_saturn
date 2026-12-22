@@ -1,6 +1,6 @@
 #!/bin/sh
 # M3.1b census of Streets of Rage 1 (World): build the host reference, replay
-# the fourteen routes without the crash, play every effect alone, write census.json.
+# every route without the crash, play every effect alone, write census.json.
 #
 # Usage: tools/pack/sor1_census.sh OUT_DIR
 #   ROM  default local/inputs/streets-of-rage-world.gen
@@ -13,6 +13,7 @@ fi
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
 mkdir -p "$1"
 out=$(CDPATH='' cd -- "$1" && pwd)
+. tools/decomp/sor1_routes.sh
 rom=${ROM:-local/inputs/streets-of-rage-world.gen}
 want=dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0
 have=$(shasum -a 256 "$rom" | cut -d ' ' -f 1)
@@ -26,23 +27,21 @@ clang -std=c11 -Wall -Wextra -Werror -O2 -I$ref -DMDRT_TRACE_HOOK \
     $ref/run_mdrt.c $ref/m68k.c $ref/md_bus.c $ref/md_vdp.c $ref/md_render.c $ref/md_dac.c \
     -o "$out/run_mdrt_census"
 
-replay() { # NAME OPTION...
+replay() { # NAME CONSOLE OPTION...
     name=$1
-    shift
+    console=$2
+    shift 2
     rm -rf "$out/$name-run"
-    "$out/run_mdrt_census" --no-ppm --lag-free --timing exact "$@" ntsc-u "$rom" "$out/$name-run" > "$out/$name.out"
+    "$out/run_mdrt_census" --no-ppm --lag-free --timing exact "$@" "$console" "$rom" "$out/$name-run" > "$out/$name.out"
     rm -rf "$out/$name-run"
 }
 
 pids=
 prefixes=
-for name in 1p-axel 1p-blaze 1p-adam 1p-adam-accept 2p-good-ending 2p-bad-ending \
-    2p-blaze 2p-blaze-partner \
-    options attract continue game-over 2p-continue 2p-game-over; do
-    hold=
-    case $name in *-ending | 1p-* | 2p-blaze*) hold=--hold-life ;; esac
-    # shellcheck disable=SC2086
-    replay "$name" $hold --rom-map "$out/$name" 0 --script "research/m3.1b-routes/$name.txt" &
+for name in $(sor1_routes); do
+    # shellcheck disable=SC2046
+    replay "$name" "$(sor1_console "$name")" $(sor1_hold "$name") --rom-map "$out/$name" 0 \
+        --script "research/m3.1b-routes/$name.txt" &
     pids="$pids $!"
     prefixes="$prefixes $out/$name"
 done
@@ -58,7 +57,7 @@ printf '600:- 12:S 300:- 12:S 58600:-\n' > "$out/effects.txt"
         n=$((n + 1))
     done
 } > "$out/effects.list"
-replay effects --script "$out/effects.txt" --frame-extra "$out/effects.log" F1F0,F220 \
+replay effects ntsc-u --script "$out/effects.txt" --frame-extra "$out/effects.log" F1F0,F220 \
     --snd-inject 1200 600 97 --snd-list "$out/effects.list" --zram-final "$out/zram.bin" &
 pids="$pids $!"
 for pid in $pids; do wait "$pid"; done

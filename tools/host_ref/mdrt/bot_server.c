@@ -5,7 +5,7 @@
  * each try runs in a fork()ed child (the whole process state is copied).
  *
  * Usage: bot_server [--natives sor2] [--timing exact|bulk|transfer]
- *                   [--hold-life] [--lag-free] ROM
+ *                   [--hold-life] [--lag-free] [--japan] ROM
  *
  * Commands (one per line; spans as run_mdrt's TICKS:P1[/P2], pad_script.h):
  *   run SPANS...          advance the current state; reply
@@ -111,6 +111,7 @@ main(int argc, char **argv)
     bool natives = false;
     bool lag_free = false;
     bool hold_life = false;
+    bool japan = false;
     int arg = 1;
     for (; arg < argc - 1; arg++) {
         if (strcmp(argv[arg], "--natives") == 0 && arg + 1 < argc - 1 &&
@@ -127,12 +128,14 @@ main(int argc, char **argv)
             hold_life = true;
         } else if (strcmp(argv[arg], "--lag-free") == 0) {
             lag_free = true;
+        } else if (strcmp(argv[arg], "--japan") == 0) {
+            japan = true;
         } else {
             break;
         }
     }
     if (arg != argc - 1) {
-        fprintf(stderr, "Usage: %s [--natives sor2] [--timing exact|bulk|transfer] [--hold-life] [--lag-free] ROM\n",
+        fprintf(stderr, "Usage: %s [--natives sor2] [--timing exact|bulk|transfer] [--hold-life] [--lag-free] [--japan] ROM\n",
                 argv[0]);
         return 2;
     }
@@ -149,7 +152,7 @@ main(int argc, char **argv)
         free(rom);
         return 2;
     }
-    md_system_init(&s_sys, s_wram, s_vram, rom, rom_size, false);
+    md_system_init(&s_sys, s_wram, s_vram, rom, rom_size, japan);
     md_system_set_timing(&s_sys, timing);
     md_system_set_no_lag(&s_sys, lag_free);
 #ifdef MDRT_NATIVE_SOR2

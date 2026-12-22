@@ -2065,18 +2065,19 @@ D-134. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 
 ## D-139 — All of *SoR1*'s art fits in stock RAM at once (M3.1b-census, 2026-12-22)
 
-**Confirmed, Host.** The World cartridge's 128 compressed streams unpack to
-427,858 B, under the 520,192 B stage region. The three players' art is 126,250 B
-together, under one 160 KiB slot. Everything that is not graphics or sound is
-145,546 B, under the 416 KiB `CORE.PAK` budget. *SoR1* can read all its packs once
+**Confirmed, Host.** The World cartridge's 131 compressed streams (three only on a Japanese console) unpack to
+435,010 B, under the 520,192 B stage region. The three players' art is 126,250 B
+together, under one 160 KiB slot. Everything that is not graphics, the
+sound driver and its data included, is 189,646 B, under the 416 KiB `CORE.PAK` budget. *SoR1* can read all its packs once
 at boot. Its 48 effects each use one FM channel (3, or 5 for `$AE` and `$C7`), none
 the PSG, and need at least 857,866 B as PCM, so they play live.
 Record: [research/m3.1b-sor1-census.md](../research/m3.1b-sor1-census.md).
 
-## D-140 — *SoR1*'s lost ticks come from a VBlank handler longer than a frame, not from a DMA (M3.1b-census, 2026-12-22)
+## D-140 — *SoR1*'s lost ticks come from a VBlank handler longer than a frame, not from a long DMA (M3.1b-census, 2026-12-22)
 
-**Confirmed, Host.** On seven whole games the lag-free reference loses 1 or 2
+**Confirmed, Host.** On ten whole games the lag-free reference loses 1 or 2
 ticks each in play. Each time the VBlank handler ran for 128,572–139,785 cycles (a
 frame is about 127,840): the queued Nemesis unpacker met a heavy sound-driver
-frame. The longest handler that lost nothing took 126,525.
+frame. Two short player-art DMAs (2,112 B, about 5,091 cycles) tip the Round 2 cases over
+a frame. The longest handler that lost nothing took 126,525.
 Record: [research/m3.1b-sor1-census.md](../research/m3.1b-sor1-census.md#lost-ticks).
