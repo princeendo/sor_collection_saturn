@@ -117,8 +117,7 @@ def main() -> None:
             server.ask(f"wram {work / 'now'}")
             now = state((work / "now").read_bytes())
             if now["mode"] != MODE_PLAY and stage == LAST_STAGE:
-                # The name entry (mode $1A) waits for buttons; it reads them every
-                # second frame, so an odd period reaches it. Then idle.
+                # The name entry (mode $1A) waits for buttons. Then idle.
                 choice = "ending"
                 spans = "12:S 49:-" if now["mode"] == MODE_CLEAR else "60:-"
                 if now["mode"] < MODE_STAGE:  # back at the logo or the title

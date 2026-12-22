@@ -23,3 +23,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-ref` | 7 | `39c646e3` | None | None | Yes | Done: clean rounds 2, 6, 7. Full `pytest`: 603 passed |
 | `M3.1b-routes` | 1 | `832f9886` | None | 5 issues: the options route plays no sound; no two-player continue or game over; a boss life figure; `$017CF2` is a shared subroutine; a wrong address in a comment | No | All; the author also found the police special's address wrong |
 | `M3.1b-routes` | 2 | `fc231625` | None | 1 issue: the count of hit type `$0A` per whole game depends on how it is sampled | No | The count is removed |
+| `M3.1b-routes` | 3 | `ceb956bd` | None | 1 issue: the name entry takes a press on any frame; only the Continue prompt looks every second frame | No | Yes, in the record and the bot's comment |
