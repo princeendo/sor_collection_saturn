@@ -211,5 +211,134 @@
    }
   ],
   "loop_rule": "A track keeps the exact rule (every frame's register writes repeat) when its exact period equals its musical one; otherwise it loops musically (`loop: musical`): the note-on sequence repeats with the notes on the same frames each pass (seam drift 0 frames), and only per-frame effects such as modulation phase differ. Colin's decision, M2.1b."
+ },
+ "sor1": {
+  "rom": "streets-of-rage-world.gen",
+  "region": "ntsc-u",
+  "route": "600:- 12:S 300:- 12:S 300:-",
+  "inject_frame": 1200,
+  "note": "The route stops on a menu that sends no sound request (checked for 30,000 frames), so the injected request plays alone. Surveyed for 30,000 frames in M3.1c; `frames` is the intro plus two loops and 600 frames (four loops for a musical one).",
+  "tracks": [
+   {
+    "name": "S1_81",
+    "request": "0x0081",
+    "frames": 21208,
+    "period_frames": 8512,
+    "note": "142.05 s loop after a 59.81 s intro"
+   },
+   {
+    "name": "S1_82",
+    "request": "0x0082",
+    "frames": 1800,
+    "oneshot": true,
+    "note": "jingle: no loop"
+   },
+   {
+    "name": "S1_83",
+    "request": "0x0083",
+    "frames": 1800,
+    "oneshot": true,
+    "note": "jingle: no loop"
+   },
+   {
+    "name": "S1_84",
+    "request": "0x0084",
+    "loop": "musical",
+    "period_frames": 8064,
+    "frames": 34200,
+    "note": "musical loop, 134.57 s; the only exact repeat in 30,000 frames is a 7 s run at the end"
+   },
+   {
+    "name": "S1_85",
+    "request": "0x0085",
+    "frames": 17524,
+    "period_frames": 7424,
+    "note": "123.89 s loop after a 34.64 s intro"
+   },
+   {
+    "name": "S1_86",
+    "request": "0x0086",
+    "frames": 8957,
+    "period_frames": 3136,
+    "note": "52.33 s loop after a 34.79 s intro"
+   },
+   {
+    "name": "S1_87",
+    "request": "0x0087",
+    "frames": 12355,
+    "period_frames": 4032,
+    "note": "67.29 s loop after a 61.6 s intro"
+   },
+   {
+    "name": "S1_88",
+    "request": "0x0088",
+    "frames": 15625,
+    "period_frames": 5760,
+    "note": "96.12 s loop after a 58.49 s intro"
+   },
+   {
+    "name": "S1_89",
+    "request": "0x0089",
+    "frames": 12914,
+    "period_frames": 5120,
+    "note": "85.44 s loop after a 34.61 s intro"
+   },
+   {
+    "name": "S1_8A",
+    "request": "0x008A",
+    "frames": 11889,
+    "period_frames": 4608,
+    "note": "76.9 s loop after a 34.59 s intro"
+   },
+   {
+    "name": "S1_8B",
+    "request": "0x008B",
+    "frames": 14575,
+    "period_frames": 5760,
+    "note": "96.12 s loop after a 40.97 s intro"
+   },
+   {
+    "name": "S1_8C",
+    "request": "0x008C",
+    "frames": 11900,
+    "period_frames": 4608,
+    "note": "76.9 s loop after a 34.78 s intro"
+   },
+   {
+    "name": "S1_8D",
+    "request": "0x008D",
+    "frames": 1800,
+    "oneshot": true,
+    "note": "jingle: no loop"
+   },
+   {
+    "name": "S1_8E",
+    "request": "0x008E",
+    "frames": 1800,
+    "oneshot": true,
+    "note": "jingle: no loop"
+   },
+   {
+    "name": "S1_8F",
+    "request": "0x008F",
+    "frames": 33277,
+    "period_frames": 13824,
+    "note": "230.7 s loop after a 83.9 s intro; six musical passes of 38.5 s, whose sound differs by 0.37 dB, over the musical rule's limit"
+   },
+   {
+    "name": "S1_90",
+    "request": "0x0090",
+    "frames": 6264,
+    "period_frames": 1792,
+    "note": "29.91 s loop after a 34.71 s intro"
+   },
+   {
+    "name": "S1_91",
+    "request": "0x0091",
+    "frames": 11919,
+    "period_frames": 2272,
+    "note": "37.92 s loop after a 113.06 s intro"
+   }
+  ]
  }
 }

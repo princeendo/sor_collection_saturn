@@ -20,7 +20,7 @@ For each track in `tools/pack/bgm_tables.json`:
    CROSSFADE samples fade into the first iteration, so the rejoin is
    continuous.
 
-    python -m tools.pack.render_bgm_streams survey FIRST LAST [--frames N]
+    python -m tools.pack.render_bgm_streams [--game sor1] survey FIRST LAST [--frames N]
     python -m tools.pack.render_bgm_streams render OUT_DIR [--track S2_00 ...]
     python -m tools.pack.render_bgm_streams check OUT_DIR [--track S2_00 ...]
 
@@ -323,8 +323,10 @@ def find_musical_loop(
     }
 
 
-def survey(first: int, last: int, frames: int, work: Path) -> list[dict[str, Any]]:
-    game = json.loads(TABLES.read_text())["sor2"]
+def survey(
+    first: int, last: int, frames: int, work: Path, name: str = "sor2"
+) -> list[dict[str, Any]]:
+    game = json.loads(TABLES.read_text())[name]
     bin_dir = tools_dir(work)
     out = []
     for req in range(first, last + 1):
@@ -689,14 +691,16 @@ def render_track(
     return report
 
 
-def check_streams(out_dir: Path, names: Sequence[str] | None = None) -> list[str]:
+def check_streams(
+    out_dir: Path, names: Sequence[str] | None = None, game: str = "sor2"
+) -> list[str]:
     """Every music request in the table (or the tracks ``names``) has
     OUT_DIR/AUDIO/<name>.ADP, which parses (CRCs and the §4.1 layout
     checks), loops unless the track is a one-shot, and equals the render's
     own report when that sits beside it. Returns the problems found (none:
     the set is complete)."""
     problems = []
-    tracks = json.loads(TABLES.read_text())["sor2"]["tracks"]
+    tracks = json.loads(TABLES.read_text())[game]["tracks"]
     if names:
         unknown = sorted(set(names) - {t["name"] for t in tracks})
         problems += [f"{n}: not in {TABLES.name}" for n in unknown]
@@ -727,6 +731,7 @@ def check_streams(out_dir: Path, names: Sequence[str] | None = None) -> list[str
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--game", choices=("sor1", "sor2"), default="sor2")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sv = sub.add_parser("survey")
     sv.add_argument("first", type=lambda s: int(s, 0))
@@ -744,13 +749,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     if args.cmd == "check":
-        problems = check_streams(args.out_dir, args.track)
+        problems = check_streams(args.out_dir, args.track, args.game)
         for line in problems:
             print(line, file=sys.stderr)
         tracks = (
             len(args.track)
             if args.track
-            else len(json.loads(TABLES.read_text())["sor2"]["tracks"])
+            else len(json.loads(TABLES.read_text())[args.game]["tracks"])
         )
         print(
             f"streams: {tracks} music requests, {len(problems)} problems: "
@@ -759,9 +764,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1 if problems else 0
     args.work.mkdir(parents=True, exist_ok=True)
     if args.cmd == "survey":
-        survey(args.first, args.last, args.frames, args.work)
+        survey(args.first, args.last, args.frames, args.work, args.game)
         return 0
-    table = json.loads(TABLES.read_text())["sor2"]
+    table = json.loads(TABLES.read_text())[args.game]
     reports = []
     for track in table["tracks"]:
         if args.track and track["name"] not in args.track:
