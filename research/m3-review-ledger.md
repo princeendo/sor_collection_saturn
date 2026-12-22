@@ -48,3 +48,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2a` | 2 | `e3f324f9` | 2 issues: five entries inside the unpackers not named; the dropped-entry check misses calls and tables | 3 issues, wording: five entries inside the unpackers not named; callees can share a batch; two causes swapped at `$000200` | No | Yes |
 | `M3.2a` | 3 | `e6baf8f2` | none | none | Yes | |
 | `M3.2a` | 4 | `e6baf8f2` | 1 issue: six triaged sound driver entries stay open in the coverage gate, so it could never pass | 1 issue: the whole-game harness still compared the queued unpacker's own bytes (`D-141`) | No | Yes |
+| `M3.2a` | 5 | `48686998` | none | none | Yes | |
