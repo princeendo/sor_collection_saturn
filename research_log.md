@@ -3531,3 +3531,11 @@ First look at the cartridge (`local/inputs/streets-of-rage-world.gen`):
   `$010502` (sets `$FFFA00` to 1; the VBlank handler `$019D16` clears it).
 - `tools.decomp.callgraph --game sor1`: 1,656 routines, 19,257 instructions,
   70,090 B of code. Not yet compared with executed code.
+
+## 2026-12-22 — M3.1b-ref: host reference on *SoR1* (Host)
+
+[Record](research/m3.1b-sor1-ref.md). `--hold-life` now follows the
+cartridge's product code and holds *SoR1* life (`+$32`, `$50`) in play;
+*SoR2*-only options are refused elsewhere. Stage 1 runs with all three
+characters in both regions: 0 faults, 0 giveups. *SoR2*'s 141,300-frame
+`2p-ab-brawl` run is byte-identical before and after. First *SoR1* work RAM map.

@@ -19,9 +19,8 @@
  *   quit                  exit
  *
  * --hold-life (host-only coverage runs): after each frame, each player's life
- * (word +$80 of the objects at $FFEF00 and $FFF000, Streets of Rage 2) is set
- * back to 104 when the object is in use and the life is between 1 and 103, so the
- * bot is not stopped by difficulty. Runs that use it are not the game as
+ * is set back to full when it is between 1 and full - 1, so the bot is not
+ * stopped by difficulty (Streets of Rage 1 and 2; md_hold_life_for). Runs that use it are not the game as
  * played; they are for finding faults, slow code and divergence.
  */
 #include <errno.h>
@@ -46,7 +45,7 @@ enum { LINE_MAX_BYTES = 1 << 20, MAX_SPANS = 4096 };
 static md_system_t s_sys;
 static uint8_t s_wram[MD_WRAM_SIZE];
 static uint8_t s_vram[MD_VRAM_SIZE];
-static bool s_hold_life;
+static md_hold_life_fn s_hold_life;
 static unsigned s_frame;
 
 static uint8_t *
@@ -81,7 +80,7 @@ run_spans(char **tokens, int n)
         for (unsigned f = 0; f < span.ticks && !s_sys.cpu.faulted; f++) {
             md_system_step_frame(&s_sys);
             s_frame++;
-            if (s_hold_life) md_sor2_hold_life(s_wram);
+            if (s_hold_life != NULL) s_hold_life(s_wram);
         }
     }
     return true;
@@ -110,6 +109,7 @@ main(int argc, char **argv)
     m68k_timing_t timing = M68K_TIMING_TRANSFER;
     bool natives = false;
     bool lag_free = false;
+    bool hold_life = false;
     int arg = 1;
     for (; arg < argc - 1; arg++) {
         if (strcmp(argv[arg], "--natives") == 0 && arg + 1 < argc - 1 &&
@@ -123,7 +123,7 @@ main(int argc, char **argv)
             else if (strcmp(t, "transfer") == 0) timing = M68K_TIMING_TRANSFER;
             else break;
         } else if (strcmp(argv[arg], "--hold-life") == 0) {
-            s_hold_life = true;
+            hold_life = true;
         } else if (strcmp(argv[arg], "--lag-free") == 0) {
             lag_free = true;
         } else {
@@ -138,6 +138,16 @@ main(int argc, char **argv)
     uint32_t rom_size = 0;
     uint8_t *rom = load_rom(argv[arg], &rom_size);
     if (rom == NULL) return 2;
+    if (hold_life && (s_hold_life = md_hold_life_for(rom, rom_size)) == NULL) {
+        fputs("--hold-life: SoR1 and SoR2 cartridges only\n", stderr);
+        free(rom);
+        return 2;
+    }
+    if (natives && !md_rom_is(rom, rom_size, MD_CODE_SOR2)) {
+        fputs("--natives sor2: SoR2 cartridges only\n", stderr);
+        free(rom);
+        return 2;
+    }
     md_system_init(&s_sys, s_wram, s_vram, rom, rom_size, false);
     md_system_set_timing(&s_sys, timing);
     md_system_set_no_lag(&s_sys, lag_free);

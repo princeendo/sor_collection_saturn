@@ -5,6 +5,8 @@
 #ifndef MD_PAD_SCRIPT_H
 #define MD_PAD_SCRIPT_H
 
+#include <string.h>
+
 #include "md_bus.h"
 #include "pad_script.h"
 
@@ -49,6 +51,40 @@ static inline void md_sor2_hold_life(uint8_t *wram) {
             wram[obj + 0x81u] = 104u;
         }
     }
+}
+
+/*
+ * The same for Streets of Rage 1 (M3.1b-ref): life is the word +$32 of the
+ * objects at $FFB800 and $FFB880, full at 80. Only in play (mode word
+ * $FFFF00 = $16): other modes use these slots for other objects.
+ */
+static inline void md_sor1_hold_life(uint8_t *wram) {
+    if (wram[0xFF00u] != 0u || wram[0xFF01u] != 0x16u) return;
+    for (uint32_t obj = 0xB800u; obj <= 0xB880u; obj += 0x80u) {
+        const uint16_t life = (uint16_t)((wram[obj + 0x32u] << 8) | wram[obj + 0x33u]);
+        if (wram[obj] != 0u && life >= 1u && life < 80u) {
+            wram[obj + 0x32u] = 0u;
+            wram[obj + 0x33u] = 80u;
+        }
+    }
+}
+
+typedef void (*md_hold_life_fn)(uint8_t *wram);
+
+/* The cartridge's product code ($180) starts with code. */
+static inline bool md_rom_is(const uint8_t *rom, uint32_t size, const char *code) {
+    const size_t len = strlen(code);
+    return size >= 0x180u + len && memcmp(rom + 0x180u, code, len) == 0;
+}
+
+#define MD_CODE_SOR1 "MK 00001019-"
+#define MD_CODE_SOR2 "GM MK-1054 "
+
+/* --hold-life for this cartridge; NULL when its life addresses are not known. */
+static inline md_hold_life_fn md_hold_life_for(const uint8_t *rom, uint32_t size) {
+    if (md_rom_is(rom, size, MD_CODE_SOR1)) return md_sor1_hold_life;
+    if (md_rom_is(rom, size, MD_CODE_SOR2)) return md_sor2_hold_life;
+    return NULL;
 }
 
 #endif

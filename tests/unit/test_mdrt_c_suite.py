@@ -83,6 +83,15 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
                 "tools/host_ref/mdrt/md_dac.c",
             ),
         ),
+        (
+            "tests/c/test_hold_life.c",
+            (
+                "tools/host_ref/mdrt/md_bus.c",
+                "tools/host_ref/mdrt/m68k.c",
+                "tools/host_ref/mdrt/md_vdp.c",
+                "tools/host_ref/mdrt/md_dac.c",
+            ),
+        ),
         ("tests/c/test_aot_shift.c", ()),
         ("tests/c/test_aot_div.c", ("tools/host_ref/mdrt/m68k.c",)),
         (

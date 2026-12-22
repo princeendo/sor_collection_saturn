@@ -850,7 +850,7 @@ main(int argc, char **argv)
     const char *wram_final_path = NULL;
     const char *zram_final_path = NULL; /* M2.1b: the Z80 RAM at the end (DAC tables) */
     const char *vdp_final_path = NULL;
-    /* --hold-life: both players' life held at 104 (SoR2 coverage runs, EXP-0062; P2 M2.2a). */
+    /* --hold-life: both players' life held full (SoR1 and SoR2 coverage runs, EXP-0062; P2 M2.2a). */
     bool hold_life = false;
     /* --script FILE (M2.2a): two-port spans (pad_script.h), run before any on the command line. */
     const char *script_path = NULL;
@@ -1242,6 +1242,18 @@ main(int argc, char **argv)
 
     uint32_t rom_size = 0;
     uint8_t *rom = load_rom(rom_path, &rom_size);
+    const md_hold_life_fn hold_life_fn = rom == NULL ? NULL : md_hold_life_for(rom, rom_size);
+    if (rom != NULL && hold_life && hold_life_fn == NULL) {
+        fputs("--hold-life: SoR1 and SoR2 cartridges only\n", stderr);
+        free(rom);
+        return EXIT_FAILURE;
+    }
+    if (rom != NULL && (start_stage != 0u || natives_name != NULL) &&
+        !md_rom_is(rom, rom_size, MD_CODE_SOR2)) {
+        fputs("--start-stage and --natives sor2: SoR2 cartridges only\n", stderr);
+        free(rom);
+        return EXIT_FAILURE;
+    }
     if (rom == NULL) {
         return EXIT_FAILURE;
     }
@@ -1591,7 +1603,7 @@ main(int argc, char **argv)
 #endif
             if (hold_life) {
                 /* Coverage runs only (EXP-0062, as bot_server.c): md_pad_script.h. */
-                md_sor2_hold_life(wram);
+                hold_life_fn(wram);
             }
             if (frame == 1u && start_stage >= 1u && start_stage <= 8u) {
                 wram[0xFD0Eu] = 0u;
