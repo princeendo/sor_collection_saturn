@@ -128,12 +128,12 @@ def best_tau(
 
 def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
     """Output sample where a play starts: the first sound after at least
-    SILENCE s of exact zeros (the rings are zeroed before a play), refined
-    by envelope correlation within +-1 s."""
+    SILENCE s within STOP_LEVEL (play_end's rule: the idle output of a mode
+    change need not reach exact zeros before the next play)."""
     zeros = 0
     onset = None
     for i in range(start, len(cap)):
-        if cap[i] == 0:
+        if abs(cap[i]) <= STOP_LEVEL:
             zeros += 1
         else:
             if zeros >= SILENCE * RATE:
@@ -142,7 +142,7 @@ def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
             zeros = 0
     if onset is None:
         raise ValueError("no play found after silence")
-    ref_first = next(i for i, v in enumerate(ref) if v != 0)
+    ref_first = next(i for i, v in enumerate(ref) if abs(v) > STOP_LEVEL)
     return int(onset - ref_first / SLOT_STEP)
 
 
@@ -181,6 +181,13 @@ def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
             else:
                 quiet = 0
     return min(ends, default=n)
+
+
+def residual_holds(before: float, after: float) -> bool:
+    """The fit is no worse after a seam: within 6 dB, or below the fit window's
+    own -40 dB. S1_90's notes after its rejoin rise 5.7 dB where there is no
+    seam either; one dropped or repeated sample leaves about -16 dB (M3.1c)."""
+    return after <= max(before + 6, -40)
 
 
 def check_play(
@@ -243,9 +250,8 @@ def check_play(
                 "near_err": round(near_err, 1),
                 "max_err_around": round(err_around, 1),
             }
-            rec["no_drop_or_repeat"] = (
-                abs(ta - tb) < MAX_DTAU
-                and rec["resid_db_after"] <= rec["resid_db_before"] + 6
+            rec["no_drop_or_repeat"] = abs(ta - tb) < MAX_DTAU and residual_holds(
+                rec["resid_db_before"], rec["resid_db_after"]
             )
             rec["no_step"] = rec["step_at_seam"] <= rec["max_step_around"]
             rec["matches_near_seam"] = near_err <= max(2 * err_around, NEAR_FLOOR)

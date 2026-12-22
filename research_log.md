@@ -3555,3 +3555,11 @@ twelve routes: all art unpacked is 427,858 B and fits the stage region at once
 (`D-139`); 274,666 accesses, 0 unmapped; all sound numbers classified; lost ticks
 come from handler time, not DMA (`D-140`). `run_mdrt --rom-map` and
 `--snd-inject` now work on *SoR1*; *SoR2* output is unchanged.
+
+## 2026-12-22 — M3.1c: *SoR1* packs and music streams (Host, Emulator)
+
+[Record](research/m3.1c-sor1-packer.md). Four packs hold the game and stay loaded;
+all 128 compressed streams equal what the cartridge's own code unpacks. 17 songs,
+62.2 MiB. The pack and stream gates pass in Mednafen without a cartridge and with
+the 4 MiB one. Found on the way: the title music had been cut at 32 s of 98.6 s,
+and two rules of the audio analyser were wrong for *SoR1*.

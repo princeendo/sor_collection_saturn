@@ -103,3 +103,9 @@ def test_a_play_that_never_locks_fails() -> None:
     ]  # not the stream
     res = audio_gate.check_play(hiss, hiss, blob, 3000, 1)
     assert not res["locked"] and not res["seamless"]
+
+
+def test_a_seam_passes_on_brighter_notes_and_fails_on_a_lost_sample() -> None:
+    assert audio_gate.residual_holds(-54.6, -48.4)  # S1_90 rejoin 1
+    assert not audio_gate.residual_holds(-54.6, -16.2)  # one sample dropped
+    assert not audio_gate.residual_holds(-50.0, -39.0)
