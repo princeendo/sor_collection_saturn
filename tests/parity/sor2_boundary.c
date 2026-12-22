@@ -13,7 +13,6 @@
 #include <string.h>
 
 #include "replay.h"
-#include "sor2_game.h"
 #include "sor2_parity_entry.h"
 
 /* Device writes, logged in the reference's format for check(). */
@@ -51,7 +50,7 @@ void sor2_parity_tiles_sent(uint8_t *wram) {
 
 void sor2_wait_vblank(void) {
     if (g_sor2_wait_through) {
-        sor2_w8(0xFFFFFC10u, 0u);
+        sor2_w8(PARITY_WAIT_FLAG, 0u);
         if (g_sor2_wait_dma) sor2_w8(0xFFFFFC54u, (uint8_t)(sor2_r8(0xFFFFFC54u) & ~0x01u));
         if (g_sor2_wait_tiles) sor2_parity_tiles_sent(g_wram);
         g_sor2_waits++;
@@ -135,10 +134,12 @@ static void run68k(uint32_t pc, uint32_t d0) {
     }
 }
 
+#ifndef PARITY_SOR1 /* SoR1's request entry only writes a queue, and is lifted */
 void sor2_sound_request(uint16_t request) { run68k(0x040008u, request); }
+#endif
 
 void sor2_sound_driver(uint32_t entry) {
-    if (entry != 0x040000u && entry != 0x040004u && entry != 0x04000Cu) {
+    if (!PARITY_SOUND_FRAME(entry)) {
         fprintf(stderr, "sor2_sound_driver: $%06X is not a driver frame entry\n", (unsigned)entry);
         g_boundary_failures++;
         return;

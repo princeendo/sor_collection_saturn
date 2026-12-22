@@ -1,0 +1,203 @@
+#!/bin/sh
+# Host parity of the lifted SoR1 routines in src/sor1/game/ (M3.2). Needs the
+# cartridge.
+#
+# One replay of each route captures a random sample of the calls of every
+# entry asked for (tools/host_ref/mdrt/capture_set.c). Then, as in
+# sor2_parity.sh, each capture runs on the 68000 interpreter and the lifted C
+# (sor2_parity.c built with sor1_parity_names.h, ASan and UBSan, device reads
+# always answered), must give the same work RAM and device accesses, and again
+# with the sweeps of the entry's spec; every @mutant of the spec must fail.
+# An entry without a mutant fails.
+#
+# Specs (tests/parity/sor1/XXXXXX.c) take these directives of
+# sor2_parity_entry.h: @sweep, @mutant, @capture-at, @unreplayable, @dead,
+# @through-waits and @interrupt.
+#
+# Usage: tests/parity/sor1_parity.sh OUT_DIR
+#   ROM         default local/inputs/streets-of-rage-world.gen
+#   CORE        a CORE.PAK built before, beside its PLAYERS.PAK and ART.PAK
+#   ENTRIES     only these entries (space-separated); default every tag
+#   ROUTES      only these routes; default all of research/m3.1b-routes/ but
+#               2p-souther-fault, which ends in the game's own crash
+#   MAX         calls kept of each entry on each route (default 32)
+#   JOBS        route replays at once (default 4)
+#   CAPS_CACHE  a directory of captures to reuse and add to
+# Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
+# "parity: FAIL". Exit 0 only on PASS.
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    printf 'Usage: %s OUT_DIR\n' "$0" >&2
+    exit 2
+fi
+repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+mkdir -p "$1/caps"
+out=$(CDPATH='' cd -- "$1" && pwd)
+rom=${ROM:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
+cd "$repo_dir"
+m=tools/host_ref/mdrt
+game=src/sor1/game
+specs=tests/parity/sor1
+max=${MAX:-32}
+report="$out/parity.txt"
+: > "$report"
+ok=1
+say() { printf '%s\n' "$*" >> "$report"; }
+fail() { say "$*"; ok=0; }
+spec() { sed -n "s/^ \* @$2 //p" "$specs/$1.c"; }
+flag() { grep -q "^ \* @$2" "$specs/$1.c"; }
+
+entries=${ENTRIES:-$(grep -ho '@routine \$[0-9A-Fa-f]\{6\}' $game/*.c | cut -c11- | sort -u)}
+if [ -z "$entries" ]; then fail "no lifted routines"; fi
+routes=${ROUTES:-$(find research/m3.1b-routes -name '*.txt' | sed 's:.*/::; s/\.txt$//' | grep -v '^2p-souther-fault$' | sort)}
+
+core=${CORE:-}
+if [ -z "$core" ]; then
+    ./invenv.sh python -m tools.pack.pack_sor1 "$out/packs" --rom "$rom" > "$out/pack.out"
+    core="$out/packs/SOR1/CORE.PAK"
+fi
+
+# --- captures: one replay a route ---
+: > "$out/capture.names"
+for e in $entries; do
+    if [ ! -f "$specs/$e.c" ]; then
+        fail "$e FAIL: no spec $specs/$e.c"
+        continue
+    fi
+    at=$(spec "$e" capture-at | tr -d '$')
+    echo "${at:-$e}" >> "$out/capture.names"
+done
+sort -u "$out/capture.names" > "$out/capture.list"
+clang -std=c11 -Wall -Wextra -Werror -O2 -I$m -DMDRT_TRACE_HOOK $m/capture_set.c $m/m68k.c \
+    $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c -o "$out/capture_set"
+cat > "$out/capture_route.sh" <<'EOF'
+#!/bin/sh
+# ROUTE: capture every entry of capture.list on it, or take it from the cache.
+set -eu
+script=research/m3.1b-routes/$1.txt
+hold=
+case $1 in 1p-* | 2p-*-ending) hold=--hold-life ;; esac
+dir=$OUT/caps/$1
+rm -rf "${dir:?}"
+mkdir -p "$dir"
+if [ -n "${CAPS_CACHE:-}" ]; then
+    key=$(cat "$OUT/ref.hash" "$OUT/capture.list" "$script" | shasum -a 256 | cut -c1-32)-$1
+    if [ -f "$CAPS_CACHE/$key/done" ]; then
+        cp "$CAPS_CACHE/$key"/* "$dir/"
+        exit 0
+    fi
+fi
+"$OUT/capture_set" "$OUT/capture.list" "$MAX" "$dir" --no-ppm $hold --lag-free --timing exact \
+    --script "$script" ntsc-u "$ROM" "$dir/run" > "$dir/log"
+: > "$dir/done"
+if [ -n "${CAPS_CACHE:-}" ]; then
+    mkdir -p "$CAPS_CACHE/$key"
+    for f in "$dir"/*.caps "$dir/log"; do
+        [ ! -f "$f" ] || cp "$f" "$CAPS_CACHE/$key/"
+    done
+    : > "$CAPS_CACHE/$key/done"
+fi
+EOF
+{ cat $m/*.c $m/*.h "$rom" | shasum -a 256; echo "$max"; } > "$out/ref.hash"
+export OUT="$out" MAX="$max" ROM="$rom"
+# shellcheck disable=SC2086
+printf '%s\n' $routes | xargs -P "${JOBS:-4}" -I R sh "$out/capture_route.sh" R || true
+for r in $routes; do
+    [ -f "$out/caps/$r/done" ] || fail "route $r FAIL: no captures (see $out/caps/$r/log)"
+done
+
+# --- replays ---
+runner() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
+    r_out=$1 r_old=$2 r_src=$3
+    shift 3
+    # shellcheck disable=SC2010,SC2046
+    clang -std=c11 -Wall -Wextra -Werror -include tests/parity/sor1_parity_names.h -I$m -Isrc/common \
+        -I$game -Itests/parity -DSOR_GAME_ID=1 -DREPLAY_NO_MAIN -DREPLAY_NO_AOT -DSOR1_CHECK_ALIGN "$@" \
+        tests/parity/sor2_parity.c tests/parity/sor2_boundary.c $specs/*.c \
+        $(ls $game/*.c | grep -v "^$r_old\$") $([ "$r_src" = none ] || echo "$r_src") \
+        src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c \
+        $m/replay_run.c $m/m68k.c -o "$r_out"
+}
+runner "$out/sor1_parity" none none -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined
+
+# A mutant that loops forever is stopped (and so caught) by a CPU time limit.
+mutant_run() { (ulimit -t 120; "$out/mutant" "$rom" "$core" "$@") > /dev/null 2>&1; }
+
+for e in $entries; do
+    [ -f "$specs/$e.c" ] || continue
+    at=$(spec "$e" capture-at | tr -d '$')
+    at=${at:-$e}
+    caps="$out/$e.caps"
+    : > "$caps"
+    from=
+    for r in $routes; do
+        [ -f "$out/caps/$r/$at.caps" ] || continue
+        cat "$out/caps/$r/$at.caps" >> "$caps"
+        from="$from $r"
+    done
+    if [ ! -s "$caps" ]; then
+        fail "$e FAIL: no route calls $at"
+        rm -f "$caps"
+        continue
+    fi
+    opts=--device-reads
+    [ "$at" = "$e" ] || opts="$opts --as $e"
+    if flag "$e" unreplayable; then opts="$opts --allow-unreplayable"; fi
+    if flag "$e" through-waits; then opts="$opts --through-waits"; fi
+    if flag "$e" interrupt; then opts="$opts --interrupt"; fi
+    while read -r dead; do [ -z "$dead" ] || opts="$opts --dead $dead"; done <<EOF_DEAD
+$(spec "$e" dead | tr -d '$')
+EOF_DEAD
+    good=1
+    r=pass
+    # shellcheck disable=SC2086
+    "$out/sor1_parity" "$rom" "$core" "$caps" $opts > "$out/$e.txt" 2> "$out/$e.err" || { r=FAIL; good=0; }
+    say "$e plain $r: $(tail -n 1 "$out/$e.txt") [$from ]"
+    spec "$e" sweep > "$out/$e.sweeps"
+    while read -r sweep; do
+        r=pass
+        # shellcheck disable=SC2086
+        "$out/sor1_parity" "$rom" "$core" "$caps" $opts --max 128 --sweep $sweep > "$out/$e.sweep.txt" \
+            2>> "$out/$e.err" || { r=FAIL; good=0; }
+        say "$e sweep [$sweep] $r: $(tail -n 1 "$out/$e.sweep.txt")"
+    done < "$out/$e.sweeps"
+    if [ "$good" = 0 ]; then
+        # A mutant would fail the same replay too and count as rejected.
+        fail "$e mutants not run: a replay fails"
+        grep -m 3 -E 'ERROR|SUMMARY|#[0-9] ' "$out/$e.err" | sed "s/^/$e   /" >> "$report" || true
+        rm -f "$caps"
+        continue
+    fi
+    src=$(grep -l "@routine \$$e" $game/*.c || true)
+    spec "$e" mutant > "$out/$e.mutants"
+    [ -n "$src" ] || fail "$e FAIL: no source tagged @routine \$$e"
+    [ -s "$out/$e.mutants" ] || fail "$e FAIL: no @mutant"
+    while read -r expr; do
+        [ -n "$src" ] || break
+        sed "$expr" "$src" > "$out/mutant.c"
+        if cmp -s "$out/mutant.c" "$src"; then
+            fail "$e mutant [$expr] FAIL: the expression changed nothing"
+            continue
+        fi
+        # Warnings are not errors here: a mutant may leave a parameter unused.
+        if ! runner "$out/mutant" "$src" "$out/mutant.c" -O2 -Wno-error 2> "$out/mutant.err"; then
+            fail "$e mutant [$expr] FAIL: does not compile ($(grep -m 1 error: "$out/mutant.err"))"
+            continue
+        fi
+        caught=0
+        # shellcheck disable=SC2086
+        mutant_run "$caps" $opts || caught=1
+        while read -r sweep; do
+            [ "$caught" = 0 ] || break
+            # shellcheck disable=SC2086
+            mutant_run "$caps" $opts --max 128 --sweep $sweep || caught=1
+        done < "$out/$e.sweeps"
+        if [ "$caught" = 1 ]; then say "$e mutant [$expr] rejected"; else fail "$e mutant [$expr] NOT REJECTED"; fi
+    done < "$out/$e.mutants"
+    rm -f "$caps" "$out/mutant" "$out/mutant.c"
+done
+rm -rf "${out:?}/caps"
+if [ "$ok" = 1 ]; then say "parity: PASS"; else say "parity: FAIL"; fi
+cat "$report"
+[ "$ok" = 1 ]

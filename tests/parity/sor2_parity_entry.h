@@ -36,7 +36,18 @@
 #include <stdint.h>
 
 #include "replay.h"
-#include "sor2_game.h"
+#ifndef PARITY_GAME_H /* SoR1's build sets these first: sor1_parity_names.h */
+#define PARITY_GAME_H "sor2_game.h"
+#define PARITY_WAIT_FLAG 0xFFFC10u
+#define PARITY_SOUND_FRAME(entry) ((entry) == 0x040000u || (entry) == 0x040004u || (entry) == 0x04000Cu)
+/* Every LZ stream pack: the routes pass through the menus and several stages. */
+#define PARITY_PACKS "STG1.PAK", "STG2.PAK", "STG3.PAK", "STG4.PAK", "STG5.PAK", "STG6.PAK", \
+                     "STG7.PAK", "STG8.PAK", "COMMON.PAK", "MENU.PAK", "ENDING.PAK"
+#define SOR2_VBLANK_WAIT_PC 0x001A4Eu
+/* $001A5E's wait ($FFFC10 = 2): the same boundary, sor2_wait_vblank(). */
+#define SOR2_VBLANK_WAIT2_PC 0x001A6Cu
+#endif
+#include PARITY_GAME_H
 
 typedef bool (*sor2_adapter_fn)(const replay_state_t *in, const replay_result_t *ref);
 
@@ -53,9 +64,6 @@ bool sor2_parity_dev_matches(const replay_result_t *ref);
 /* The frame wait (sor2_wait_vblank): check() arms it around the adapter;
  * the candidate's call jumps back there, as the reference stops at
  * SOR2_VBLANK_WAIT_PC. Disarmed, a call counts as a boundary failure. */
-#define SOR2_VBLANK_WAIT_PC 0x001A4Eu
-/* $001A5E's wait ($FFFC10 = 2): the same boundary, sor2_wait_vblank(). */
-#define SOR2_VBLANK_WAIT2_PC 0x001A6Cu
 /* --through-waits: sor2_wait_vblank clears $FFFC10 and returns, counted. */
 extern bool g_sor2_wait_through;
 /* --through-dma: each wait also clears the pending DMA bit 0 of $FFFC54. */
@@ -79,6 +87,7 @@ enum {
     SOR2_LEFT_D2 = 16u,
     SOR2_LEFT_ALL = 31u
 };
+#ifndef PARITY_SOR1
 static inline sor2_left_t sor2_left_in(const replay_state_t *in) {
     const sor2_left_t r = {(uint8_t)in->d[3], (uint16_t)in->d[6], (uint16_t)in->d[7], in->a[6], in->d[2], 0u};
     return r;
@@ -90,6 +99,7 @@ static inline bool sor2_left_matches(sor2_left_t r, const replay_result_t *ref, 
            ((which & SOR2_LEFT_A6) == 0u || r.a6 == ref->end.a[6]) &&
            ((which & SOR2_LEFT_D2) == 0u || r.d2 == ref->end.d[2]);
 }
+#endif
 #define SOR2_PARITY_ENTRY(entry, fn, name, obj_reg)                                  \
     __attribute__((constructor)) static void sor2_parity_entry_register(void) {      \
         sor2_parity_register((entry), (fn), (name), (obj_reg));                       \

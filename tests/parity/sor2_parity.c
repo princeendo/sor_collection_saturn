@@ -69,7 +69,6 @@
 
 #include "replay.h"
 #include "sat_pak.h"
-#include "sor2_game.h"
 #include "sor2_parity_entry.h"
 
 /* replay_run.c: called at each wait a --through-waits replay passes (declared
@@ -248,13 +247,9 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s: not a valid SPAK\n", argv[2]);
         return 2;
     }
-    /* Every LZ stream pack, from the core's folder: the routes pass
-     * through the menus and several stages, and $0030C0 copies their
-     * streams from them. The Saturn loader opens only the current stage's;
-     * these hold the same cartridge streams. */
-    static const char *const k_stage_packs[] = { "STG1.PAK", "STG2.PAK", "STG3.PAK", "STG4.PAK",
-                                                 "STG5.PAK", "STG6.PAK", "STG7.PAK", "STG8.PAK",
-                                                 "COMMON.PAK", "MENU.PAK", "ENDING.PAK" };
+    /* The other packs, from the core's folder. The Saturn loader opens only
+     * the current stage's; these hold the same cartridge streams. */
+    static const char *const k_stage_packs[] = { PARITY_PACKS };
     const char *slash = strrchr(argv[2], '/');
     const size_t dir_len = slash != NULL ? (size_t)(slash - argv[2]) + 1u : 0u;
     for (size_t i = 0; i < sizeof k_stage_packs / sizeof k_stage_packs[0]; i++) {
@@ -309,7 +304,7 @@ int main(int argc, char **argv) {
             max = strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--through-waits") == 0) {
             replay_wait_through = true;
-            replay_wait_flag = 0xFFFC10u;
+            replay_wait_flag = PARITY_WAIT_FLAG;
             g_sor2_wait_through = true;
         } else if (strcmp(argv[i], "--through-dma") == 0) {
             replay_wait_clear = 0xFFFC54u;
