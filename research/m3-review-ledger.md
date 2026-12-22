@@ -51,3 +51,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2a` | 5 | `48686998` | none | none | Yes | |
 | `M3.2a` | 6 | `48686998` | 2 issues: a route that fails does not stop the trace script, and an old ROM map can stand in; the parity script deletes the log it names | 1 issue: an old native report outlives a failed build | No | Yes |
 | `M3.2a` | 7 | `5f27eb53` | none | none | Yes | |
+| `M3.2a` | 8 | `5f27eb53` | 1 issue: the guide does not say how to rebuild the queue, that batch numbers then restart, or to leave the unpackers' inner rows for later | none | No | Yes |
