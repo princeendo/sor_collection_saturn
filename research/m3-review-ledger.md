@@ -18,3 +18,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-ref` | 2 | `d2d514f3` | None | None | Yes | |
 | `M3.1b-ref` | 3 | `d2d514f3` | None | 1 issue: the record gives no two-player run for the rows it calls Confirmed by one | No | Yes; the author also found `+$3E` described wrongly (it is the last contact, not the target) |
 | `M3.1b-ref` | 4 | `c584f74c` | None | 1 issue: a player hit by an enemy has the attacker in `+$7E`, not `+$3E` | No | Yes |
+| `M3.1b-ref` | 5 | `822f83ca` | 1 issue: `+$7E` also links a holding pair (`$0045CA`) | 1 issue: `$010222` stores the maker of a new object in `+$3E`, not an object acting on it | No | Both rows now name only the cases read in the code, and list every other writer |
