@@ -18,8 +18,10 @@ must close first; they pass the same gate.
 ## Closing a subtask
 
 1. Implement, run the card's checks, and commit. Record the commit.
-2. **Round:** start two new subagents at the same time on the same commit. Neither
-   sees the other's report or an earlier round's.
+2. **Round:** two subagents review the same commit at the same time. The same
+   two do every round of a subtask, and each time review the whole change
+   again, not only the last fix. Neither sees the other's reports. Replace
+   one only if it can no longer be continued, and note that in the ledger.
    - Reviewer A checks correctness: logic, edge cases, tests that could pass
      while the code is wrong, and effects on the shared *SoR2* code.
    - Reviewer B checks the evidence: re-runs the commands, compares every
@@ -40,7 +42,7 @@ must close first; they pass the same gate.
 A subtask that is too large for one review (`M3.2b` above all) is split into
 rows of its own in TASKS.md, and each row passes the gate.
 
-**Usage.** A subtask costs at least six reviewers. Check plan usage before
+**Usage.** A subtask costs at least six reviews. Check plan usage before
 every round. Start no agent once the weekly or the 5-hour window is at 80%,
 and never use paid extra usage. At a limit: commit, write the next step in
 TASKS.md, and stop.
@@ -48,7 +50,9 @@ TASKS.md, and stop.
 ## `M3.1b`, split
 
 The card's census, residency and lost-tick checks replay whole-game routes,
-and no *SoR1* route or bot exists. The host tools also assume *SoR2*:
+and no whole-game *SoR1* route or bot exists. (`route_parity.sh` has three
+scripted Stage 1 routes, of 1,920, 2,580 and 5,400 frames; the last includes the
+police special.) The host tools also assume *SoR2*:
 `run_mdrt` (`--hold-life`, `--start-stage`, `--natives`) and `bot_server`
 (`--hold-life`, `--natives`) write or replace *SoR2* state whatever the
 cartridge. On *SoR1*, `--hold-life` changes the run and reports nothing.

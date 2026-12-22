@@ -771,7 +771,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-audio Integrate SoR1 dual-mode audio and Sound Room
 
 - **Purpose & requirement served:** Deliver complete *SoR1* Dual-Mode Audio (`Streamed` default + `Synthesized` toggle) and wire the *SoR1* Sound Room provider in `LAUNCHER.BIN` (`D-126`, `D-128`, `D-129`, `D-130`, `R4`, `R5`).
-- **Current status:** `Blocked` on `M3.2c`.
+- **Current status:** `Blocked` on `M3.2c` and `M1.3-sound`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Native C lift of *SoR1*'s 68000 sound driver (`src/sor1/sound/`, zero `m68k_t`, call-for-call WRAM & device-write parity against cartridge driver per `D-129`); `Streamed` mode (`.ADP` + 9-sample `SFX.PAK` + live FM/PSG SFX via direct SCSP slot writes per `D-126`/`D-130` if `M3.1b` shows live is required); stop-ack before FIFO reset and TL fade with SDIR off (`D-128`); `Synthesized` mode (`ym_scsp.c`); `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* `sat_sound_provider_t`.
   - *Deliverables:* `src/sor1/sound/**`, `src/sor1/saturn/sor1_sat_sound.c` (proposed), updated `src/launcher/ui_jukebox.c` (*SoR1* provider), and host + Mednafen audio verification.
@@ -780,7 +780,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - Native sound driver matches reference call-for-call (`0` diffs); Streamed wraps/rejoins seamless under live SFX; Streamed ↔ Synthesized switches pass `0x5351` handshake and restore `SFX.PAK` CRC on both carts; Sound Room auditions *SoR1* tracks with live `Y` toggle.
 - **Validation commands & expected results:** `V1`, `V5` (sound driver parity), `V8`, `V10` (`audio_gate.py` on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `LAUNCHER.BIN` `__end <= 0x060F8000` with *SoR2* + *SoR1* providers linked.
-- **Execution readiness & blockers:** `Blocked` on `M3.2c`.
+- **Execution readiness & blockers:** `Blocked` on `M3.2c` and `M1.3-sound`.
 
 ### M3.3-user Bind SoR1 controls editions and saves
 

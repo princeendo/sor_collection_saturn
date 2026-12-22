@@ -5,7 +5,7 @@
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
 
 **Update 2026-12-22:** Colin directed that the `M3` subtasks be run one after another, each closed by the
-[review gate](docs/superpowers/plans/2026-12-22-m3-review-gate.md): two new reviewers a round, at least three clean rounds in all, the last two rounds clean.
+[review gate](docs/superpowers/plans/2026-12-22-m3-review-gate.md): the same two reviewers every round, at least three clean rounds in all, the last two rounds clean.
 
 **Update 2026-12-19:** Planned *SoR1* (`M3`) integration incorporating *SoR2* lessons learned (`INV-001`–`INV-005`, `D-115`–`D-138`, `EXP-0101`, `DOC-001`, `COV-001`, `PORT-001`). Decomposed `M3` into `M3.1a`–`M3.1c`, `M3.2a`–`M3.2c`, `M3.3-load`/`video`/`audio`/`user`, `M3.3-emulator`, and `M3.3-hardware`. Colin authorized starting host/tooling prep (`M3.1a`, `PORT-001`) off `M2.3-verify` while `M2.3-hardware` awaits physical console sign-off.
 
