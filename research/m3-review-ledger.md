@@ -36,7 +36,7 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-census` | 4 | `9697c69f` | none | none (and, outside the census: the map of `M3.1b-ref` calls mode `$2A` the select screen) | Yes | `M3.1b-ref` corrected and reopened |
 | `M3.1b-ref` | 8 | `6ee077fa` | none | none | Yes | |
 | `M3.1b-ref` | 9 | `6ee077fa` | none | 1 issue: `--snd-inject` and `--rom-map` not refused on a cartridge whose addresses they do not know | No | Yes |
-| `M3.1c` | 1 | `9697c69f` | 5 issues: `check` accepts a cut or swapped song; packed lengths not compared; the pack gate passes without *SoR1*'s report; `SOR_INPUTS` ignored; stale length in a note | not reported yet; the row is completed with it | No | Yes |
+| `M3.1c` | 1 | `9697c69f` | 5 issues: `check` accepts a cut or swapped song; packed lengths not compared; the pack gate passes without *SoR1*'s report; `SOR_INPUTS` ignored; stale length in a note | 10 issues: one song streamed on the emulated Saturn, not every looping one; `S2_00` missing from the disc total; `S1_84` at the loop limit by rounding; DAC differences, the DAC comparison, the survey length and the pack rerun not recorded; two wrong figures; packed length of the reference tool; the −16 dB figure | No | Yes |
 | `M3.1b-ref` | 10 | `241e40c2` | none | none | Yes | |
 | `M3.1b-census` | 5 | `9697c69f` | 1 issue: `$AE` and `$C7` play on FM channel 4, not 5 (the key-on code skips 3) | 1 issue: the one cartridge is two editions (and, outside the census: `D-131` said *SoR1* has no PAL code) | No | Yes, `D-131` too |
 | `M3.1b-ref` | 11 | `241e40c2` | none | none | Yes | Done |
@@ -45,3 +45,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-routes` | 10 | `9697c69f` | none | none | Yes | |
 | `M3.1b-routes` | 11 | `2d8aee23` | none | none | Yes | Done |
 | `M3.2a` | 1 | `9697c69f` | 12 issues: `$000200` wrongly not lifted; the object table cut at kind `$96`; jumps through `A3` not in the queue; stale queue row; full sound queue not tested; sweeps see four routes only; capture cache key; two ways a native run hangs or crashes; loose tag pattern; no `@whole-game`; triage reasons | 12 issues: triage classes, counts and reasons; stale queue row; dead routines and commands not written down; `parity.py compare` shows only the first difference | No | Yes |
+| `M3.2a` | 2 | `e3f324f9` | not reported yet; the row is completed with it | 3 issues, wording: five entries inside the unpackers not named; callees can share a batch; two causes swapped at `$000200` | No | Yes |

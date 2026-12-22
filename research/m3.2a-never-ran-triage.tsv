@@ -1,5 +1,5 @@
 entry	class	reason	callers	how
-$000200	e	restarts the game: $000884 and $000D6C jump here (no free object; an unknown kind), and most CPU faults; runs on into the reset	-	vector
+$000200	e	restarts the game: $000884 and $000D6C jump here (an unknown kind; no free object), and most CPU faults; runs on into the reset	-	vector
 $000202	i	a point inside $01087A's code: lifted with it	-	data-pointer
 $000204	i	a point inside $01087A's code: lifted with it	-	data-pointer
 $00022C	i	a point inside $000208's code: lifted with it	-	data-pointer
