@@ -9,3 +9,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.0` | 2 (new pair, kept from here on) | `f24f7a3f` | 2 issues: the directive keeps the same two reviewers; the `M3.3-audio` card's blocker line lacked `M1.3-sound` | 1 issue: three Stage 1 *SoR1* routes do exist (`route_parity.sh`) | No | All 3 |
 | `M3.0` | 3 | `9e3801d5` | None | None | Yes | |
 | `M3.0` | 4 | `9e3801d5` | 1 issue: no subtask made the first native `SOR1.BIN`, which four parallel cards need before they can close | None | No | Added `M3.3-slice` |
+| `M3.0` | 5 | `6c21c1b4` | 2 issues: no card adapts the *SoR2*-only coverage gate `M3.2b` needs; later stages' pictures could go unchecked (`M3.3-video` did not need `M3.3-load`) | None | No | Both; `M3.3-user` had the same missing dependency |
