@@ -2075,7 +2075,7 @@ Record: [research/m3.1b-sor1-census.md](../research/m3.1b-sor1-census.md).
 
 ## D-140 — *SoR1*'s lost ticks come from a VBlank handler longer than a frame, not from a DMA (M3.1b-census, 2026-12-22)
 
-**Confirmed, Host.** On six whole games the lag-free reference loses 1 or 2
+**Confirmed, Host.** On seven whole games the lag-free reference loses 1 or 2
 ticks each in play. Each time the VBlank handler ran for 128,572–139,785 cycles (a
 frame is about 127,840): the queued Nemesis unpacker met a heavy sound-driver
 frame. The longest handler that lost nothing took 126,525.

@@ -28,9 +28,9 @@ SELECT = {
     "blaze": "240:- 6:R 20:- 6:R 28:-",
 }
 BOOT = "600:- 12:S 300:- 12:S 300:- 12:S {} 12:S 300:-"
-# 2 PLAYERS on the menu, Adam and Axel.
+# 2 PLAYERS on the menu: Adam and Axel, or Axel and Blaze with --who blaze.
 BOOT_2P = (
-    "600:- 12:S 300:- 12:S 150:- 6:D 144:- 12:S 240:- 6:-/R 54:- 12:S 60:- 12:-/S 300:-"
+    "600:- 12:S 300:- 12:S 150:- 6:D 144:- 12:S 240:- {} 54:- 12:S 60:- 12:-/S 300:-"
 )
 
 MODE_STAGE, MODE_PLAY, MODE_CLEAR = 0x14, 0x16, 0x1A
@@ -101,7 +101,10 @@ def main() -> None:
     if two:
         chunks = {k: mirror(v) for k, v in chunks.items()}
     names = sorted(chunks)
-    boot = BOOT_2P if two else BOOT.format(SELECT[options.who])
+    if two:
+        boot = BOOT_2P.format("6:L/-" if options.who == "blaze" else "6:-/R")
+    else:
+        boot = BOOT.format(SELECT[options.who])
     if options.resume:
         boot = " ".join(options.resume.read_text().split())
     out = Path(options.out)
@@ -117,9 +120,10 @@ def main() -> None:
             server.ask(f"wram {work / 'now'}")
             now = state((work / "now").read_bytes())
             if now["mode"] != MODE_PLAY and stage == LAST_STAGE:
-                # The name entry (mode $1A) waits for buttons. Then idle.
+                # The name entry (mode $1A) waits for each player. Then idle.
                 choice = "ending"
-                spans = "12:S 49:-" if now["mode"] == MODE_CLEAR else "60:-"
+                start = "12:S/S 49:-" if two else "12:S 49:-"
+                spans = start if now["mode"] == MODE_CLEAR else "60:-"
                 if now["mode"] < MODE_STAGE:  # back at the logo or the title
                     break
             elif now["mode"] != MODE_PLAY:

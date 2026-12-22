@@ -26,4 +26,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1b-routes` | 3 | `ceb956bd` | None | 1 issue: the name entry takes a press on any frame; only the Continue prompt looks every second frame | No | Yes, in the record and the bot's comment |
 | `M3.1b-routes` | 4 | `cf8cff12` | None | None | Yes | |
 | `M3.1b-routes` | 5 | `cf8cff12` | None | None | Yes | |
-| `M3.1b-routes` | 6 | `cf8cff12` | 1 issue: no two-player route has Blaze, so Blaze as a partner never ran, and the record did not say so | None | No | A route with Axel and Blaze (in progress) |
+| `M3.1b-routes` | 6 | `cf8cff12` | 1 issue: no two-player route has Blaze, so Blaze as a partner never ran, and the record did not say so | None | No | Two routes added: `2p-blaze`, `2p-blaze-partner` |

@@ -1,6 +1,6 @@
 #!/bin/sh
 # M3.1b census of Streets of Rage 1 (World): build the host reference, replay
-# the twelve finishing routes, play every effect alone, write census.json.
+# the fourteen routes without the crash, play every effect alone, write census.json.
 #
 # Usage: tools/pack/sor1_census.sh OUT_DIR
 #   ROM  default local/inputs/streets-of-rage-world.gen
@@ -37,9 +37,10 @@ replay() { # NAME OPTION...
 pids=
 prefixes=
 for name in 1p-axel 1p-blaze 1p-adam 1p-adam-accept 2p-good-ending 2p-bad-ending \
+    2p-blaze 2p-blaze-partner \
     options attract continue game-over 2p-continue 2p-game-over; do
     hold=
-    case $name in *-ending | 1p-*) hold=--hold-life ;; esac
+    case $name in *-ending | 1p-* | 2p-blaze*) hold=--hold-life ;; esac
     # shellcheck disable=SC2086
     replay "$name" $hold --rom-map "$out/$name" 0 --script "research/m3.1b-routes/$name.txt" &
     pids="$pids $!"

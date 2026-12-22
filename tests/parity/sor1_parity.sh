@@ -77,7 +77,7 @@ cat > "$out/capture_route.sh" <<'EOF'
 set -eu
 script=research/m3.1b-routes/$1.txt
 hold=
-case $1 in 1p-* | 2p-*-ending) hold=--hold-life ;; esac
+case $1 in 1p-* | 2p-*-ending | 2p-blaze*) hold=--hold-life ;; esac
 dir=$OUT/caps/$1
 rm -rf "${dir:?}"
 mkdir -p "$dir"
