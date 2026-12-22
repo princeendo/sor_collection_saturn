@@ -252,4 +252,116 @@ void sor1_jump_steer(uint32_t player);                               /* $0038C0 
 void sor1_player_cry(uint32_t player);                               /* $0035DC */
 bool sor1_blow_holds(uint32_t player);                               /* $0021B4 */
 
+/* batch 09 */
+void sor1_tilemaps(uint32_t list);                                   /* $00A5F4 */
+void sor1_fill16(uint32_t dst, uint32_t value);                      /* $010408 */
+void sor1_pads_read(void);                                           /* $00810C */
+void sor1_tilemap_waiting(uint32_t map);                             /* $0125E6 */
+void sor1_planes_send(void);                                         /* $0196A4 */
+void sor1_players_cells(void);                                       /* $01A0B4 */
+void sor1_companion(uint32_t object);                                /* $00B132 */
+void sor1_ports_start(void);                                         /* $007F50 */
+void sor1_options_reset(void);                                       /* $011992 */
+void sor1_script_step(void);                                         /* $00B6DE */
+void sor1_story_unpack(uint16_t index);                              /* $00B748 */
+
+/* batch 10 */
+uint32_t sor1_tile_send2(uint32_t tile);                             /* $0104B6 */
+void sor1_palette_full(uint32_t src);                                /* $010538 */
+void sor1_animation_set(uint32_t object, uint32_t animations, uint16_t offset, uint16_t tile); /* $00B19A */
+uint16_t sor1_fade_in_all(void);                                     /* $0105CC */
+void sor1_players_edges(void);                                       /* $0043AA */
+void sor1_frame_step(uint32_t player);                               /* $0039E8 */
+void sor1_gravity_slow_fall(uint32_t object);                        /* $0038AE */
+void sor1_move(uint32_t object);                                     /* $00B20E */
+void sor1_state_animation(uint32_t player, uint32_t animations, uint16_t offset); /* $0035D0 */
+void sor1_wall_stop(uint32_t player);                                /* $003C92 */
+void sor1_player_boxes(uint32_t player);                             /* $004140 */
+void sor1_blow_mark(uint32_t player);                                /* $004650 */
+void sor1_panel_score(uint32_t player);                              /* $004D60 */
+void sor1_strength_add(uint32_t player, uint16_t amount);            /* $004E6C */
+void sor1_story_darken(uint32_t object);                             /* $00D5C8 */
+void sor1_planes_clear(void);                                        /* $00B7F8 */
+void sor1_byte_map_block(uint32_t block);                            /* $0080DC */
+void sor1_animation_own(uint32_t object, uint16_t offset);           /* $001C2E */
+
+/* batch 11 */
+void sor1_player_lead(uint32_t player);                              /* $0050A6 */
+bool sor1_appear(uint32_t object);                                   /* $00A59C */
+uint8_t sor1_ground_here(uint32_t object, uint16_t *height);         /* $00AD2A */
+void sor1_copy32(uint32_t from, uint32_t to);                        /* $010484 */
+void sor1_panel_number(uint32_t number);                             /* $010CCC */
+void sor1_tile_rows_send(uint32_t list, uint32_t tiles, uint16_t last, uint16_t last_tile); /* $010F32 */
+void sor1_demo_start(void);                                          /* $0119AC */
+void sor1_strips_map(uint32_t plane, uint16_t offset, uint32_t to);  /* $0199C6 */
+void sor1_opening(void);                                             /* $01077C */
+void sor1_state_gravity(uint32_t player);                            /* $002ADC */
+
+/* batch 15 */
+void sor1_beaten_cry(uint32_t object);                               /* $0166D4 */
+void sor1_link_clear(uint32_t object);                               /* $017F9C */
+void sor1_score_send(bool second);                                   /* $018ABC */
+void sor1_digits_cells(uint8_t digits, uint32_t to, uint16_t add);   /* $018516 */
+uint32_t sor1_line_queue(uint32_t text, uint16_t palette);           /* $018532 */
+void sor1_bonus_sound(void);                                         /* $01881C */
+void sor1_digits_send(uint8_t digits, uint16_t add);                 /* $0188A8 */
+void sor1_score_add(uint32_t end, uint32_t from_end);                /* $0189A4 */
+uint32_t sor1_lines_send(uint32_t list, uint32_t last);              /* $018A52 */
+bool sor1_free_d080(uint32_t *object);                               /* $007E92 */
+uint8_t sor1_ground_under(uint32_t object, uint16_t dy, uint16_t *height); /* $00AD24 */
+void sor1_make_28(uint32_t object);                                  /* $00F544 */
+void sor1_move_street(uint32_t object);                              /* $0100A4 */
+void sor1_note_state(uint32_t object, uint8_t state);                /* $0162A4 */
+uint16_t sor1_player_apart(uint32_t object, uint32_t player, uint16_t x, uint16_t *depth, bool *facing); /* $0162C4 */
+void sor1_state_clear(uint32_t object);                              /* $0163B0 */
+void sor1_part_follow(uint32_t part, uint32_t of);                   /* $016C6E */
+void sor1_type_offsets(uint32_t object, uint16_t row, uint16_t *x, uint16_t *height); /* $016886 */
+void sor1_sea_start(void);                                           /* $019D08 */
+void sor1_bands_scroll(uint32_t plane, uint32_t lines, uint16_t x);  /* $0190EA */
+void sor1_object_idle(uint32_t object);                              /* $007250 */
+void sor1_pickup_sound(void);                                        /* $006A60 */
+void sor1_wait_state_3(uint32_t object);                             /* $0072E2 */
+bool sor1_side_changed(uint32_t object);                             /* $00F996 */
+
+/* batch 16 */
+void sor1_side_place(uint32_t object);                               /* $00F93C */
+void sor1_five_colours(void);                                        /* $00708A */
+void sor1_aim_word(uint32_t object);                                 /* $0129F8 */
+int16_t sor1_aim_way(uint32_t object, int16_t *depth);               /* $012A4E */
+void sor1_pair_strength(uint32_t enemy);                             /* $01455C */
+void sor1_find_30(uint32_t object);                                  /* $0145B6 */
+void sor1_other_with(uint32_t object, uint16_t pair);                /* $01569C */
+void sor1_both_face(uint32_t object);                                /* $0156E0 */
+uint8_t sor1_aim_far(uint32_t object, uint16_t x, uint16_t depth, uint16_t *far_x); /* $012A78 */
+void sor1_throw_step(uint32_t object);                               /* $014E5E */
+void sor1_place_3e(uint32_t object);                                 /* $012AEA */
+void sor1_thrown_speed(uint32_t object);                             /* $015604 */
+void sor1_wait_state_a(uint32_t object);                             /* $0129DE */
+void sor1_held_offset(uint32_t object, uint16_t row, int16_t way);   /* $015220 */
+void sor1_ripple_step(void);                                         /* $0191E0 */
+void sor1_life_take(uint32_t player);                                /* $003448 */
+void sor1_player_cry_2(uint32_t player);                             /* $0106DA */
+
+/* batch 17 */
+uint32_t sor1_goes_for(uint32_t object);                             /* $01753A */
+void sor1_part_before(uint32_t part, uint32_t of);                   /* $0178D0 */
+void sor1_enemy_off(void);                                           /* $0092F0 */
+bool sor1_near_state_7(uint32_t object);                             /* $00F482 */
+void sor1_speed_60(uint32_t object, uint16_t pixels);                /* $01792C */
+void sor1_speed_60_back(uint32_t object, uint16_t pixels);           /* $017942 */
+void sor1_speed_61(uint32_t object);                                 /* $017954 */
+void sor1_floor_shake(uint32_t plane);                               /* $018ECA */
+void sor1_camera_follow_y(uint32_t plane);                           /* $018FE8 */
+void sor1_camera_move_y(uint32_t plane);                             /* $0190AA */
+void sor1_camera_stop_y(uint32_t plane);                             /* $0194E4 */
+uint32_t sor1_row_add(uint32_t queue, uint16_t place, uint32_t plane, uint32_t map); /* $01951A */
+void sor1_flag_1_7(uint32_t object);                                 /* $00763C */
+void sor1_hit_45(uint32_t object, uint32_t other);                   /* $007424 */
+void sor1_tile_animation(uint32_t object, uint16_t tile, uint16_t offset); /* $0140CE */
+uint32_t sor1_text_line(uint32_t text, uint32_t to, uint32_t count, uint16_t first, uint16_t fill); /* $01221E */
+void sor1_text_time(uint32_t object);                                /* $012D9E */
+void sor1_cells_fill(uint32_t command, uint32_t last_column, uint32_t last_row, uint16_t cell); /* $00808C */
+void sor1_strength_13ebc(uint32_t enemy);                            /* $013EBC */
+void sor1_aim_turn(uint32_t object);                                 /* $014048 */
+
 #endif
