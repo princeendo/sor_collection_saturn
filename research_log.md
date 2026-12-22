@@ -1,5 +1,18 @@
 # Research Log
 
+## 2026-12-22 — M3.2a review gate met; M3.2b: first 226 *SoR1* entries lifted (Host)
+
+- **`M3.2a` review:** 11 rounds with the same two reviewers found 36 issues, all fixed. Rounds 3, 5, 7,
+  10 and 11 were clean ([ledger](research/m3-review-ledger.md)). The row waits for `M3.1c`.
+- **`M3.2b` (started ahead):** 226 entries are in `src/sor1/game/` (`sor1_b01.c`–`sor1_b17.c` without 12–14,
+  and `sor1_unpack.c`); 600 remain (20,574 instructions, 72 batches). Each entry passed
+  `tests/parity/sor1_parity.sh` on its captures from the 19 routes, and each mutant was rejected.
+  Not run yet: all entries in one pass at one commit, and `sor1_native_run.sh`.
+- **`$01061C`** loads the Z80 program. It is left for the sound boundary of `M3.2c`.
+- **`M3.1c`:** `tools/saturn/sor1_songs_gate.sh` streamed all 13 looping songs in Mednafen on both cartridge
+  settings: 26 of 26 runs passed (Emulator).
+- **Next:** finish `M3.1c`'s review rounds, then the remaining `M3.2b` batches.
+
 ## 2026-12-22 — M3.2a: SoR1 enumerated, harnesses and lift queue ready
 
 - Question: is every *SoR1* instruction a route can reach known, and can lifted C be
