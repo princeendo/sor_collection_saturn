@@ -664,7 +664,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - *Exclusions:* Do not build shipping `.PAK`/`.ADP` files (`M3.1c`) or lift gameplay C code (`M3.2b`).
   - *Deliverables:* `research/m3.1b-sor1-census.{md,json}` (proposed) and `PORT-001` validation record.
 - **Relevant files, modules, interfaces & reference documents:** `local/inputs/streets-of-rage-world.gen`, `references/source_inventory.json`, `tools/pack/{nemesis.py,sor2_dac.py}`, `tools/host_ref/mdrt/`, `src/common/{sor_game_mem.h,sat_audio_layout.h}`, `docs/discoveries.md` (`D-022`, `D-039`, `D-123`, `D-124`, `D-125`, `D-126`).
-- **Prerequisites & dependency IDs:** `M3.1a`.
+- **Prerequisites & dependency IDs:** `M3.1a` for the first part, `M3.1b-ref`; the roll-up closes with `M3.1b-census`.
 - **Observable acceptance criteria:**
   - Every player, stage-region, `CORE.PAK`, and `SFX.PAK` budget confirmed (or §3.2 / `sor_game_mem.h` revised before packing); sound-request table 100% classified; VBlank DMA lost-tick question answered with reference evidence; chronological residency has `0` unmapped reads.
 - **Validation commands & expected results:** `V1`, `V7`, census/residency/sound-survey reports recorded in `research/`.
@@ -775,7 +775,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Native C lift of *SoR1*'s 68000 sound driver (`src/sor1/sound/`, zero `m68k_t`, call-for-call WRAM & device-write parity against cartridge driver per `D-129`); `Streamed` mode (`.ADP` + 9-sample `SFX.PAK` + live FM/PSG SFX via direct SCSP slot writes per `D-126`/`D-130` if `M3.1b` shows live is required); stop-ack before FIFO reset and TL fade with SDIR off (`D-128`); `Synthesized` mode (`ym_scsp.c`); `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* `sat_sound_provider_t`.
   - *Deliverables:* `src/sor1/sound/**`, `src/sor1/saturn/sor1_sat_sound.c` (proposed), updated `src/launcher/ui_jukebox.c` (*SoR1* provider), and host + Mednafen audio verification.
-- **Prerequisites & dependency IDs:** `M3.2c`.
+- **Prerequisites & dependency IDs:** `M3.2c`; `M1.3-sound` (creates the `ui_jukebox.c` this card extends).
 - **Observable acceptance criteria:**
   - Native sound driver matches reference call-for-call (`0` diffs); Streamed wraps/rejoins seamless under live SFX; Streamed ↔ Synthesized switches pass `0x5351` handshake and restore `SFX.PAK` CRC on both carts; Sound Room auditions *SoR1* tracks with live `Y` toggle.
 - **Validation commands & expected results:** `V1`, `V5` (sound driver parity), `V8`, `V10` (`audio_gate.py` on `none` & `extram4`) -> `PASS`.
@@ -1086,6 +1086,7 @@ flowchart TD
   end
 
   M23VF --> M31A
+  M13S --> M33A
   M13 & M23HW & M33H & M43H & TOOL1 --> RELB
   TOOL1 -.->|"preferred before M2.3-verify"| M23VF
 ```

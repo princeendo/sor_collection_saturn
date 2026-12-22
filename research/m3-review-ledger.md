@@ -1,7 +1,8 @@
 # M3 review ledger
 
 Rounds of the [M3 review gate](../docs/superpowers/plans/2026-12-22-m3-review-gate.md#closing-a-subtask).
-Done needs at least three rounds with the last two clean.
+Done needs at least three clean rounds in all, with the last two rounds clean.
 
 | Subtask | Round | Commit | Reviewer A (correctness) | Reviewer B (evidence) | Clean | Fixed after |
 | --- | ---: | --- | --- | --- | --- | --- |
+| `M3.0` | 1 | `01df92cc` | 4 issues: gate weaker than the directive's strict reading; `M3.1b-routes` could pass without whole-game coverage; no dependency on the Sound Room (`M1.3-sound`); stale prerequisite in the `M3.1b` card | None | No | All 4 |

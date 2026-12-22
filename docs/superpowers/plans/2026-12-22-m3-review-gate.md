@@ -11,7 +11,9 @@ own scope and acceptance. This page adds the gate, and splits `M3.1b`.
 decoder is checked against the cartridge in `M3.1b-census` and `M3.1c`.
 
 *SoR1* is "working" when `M3.3-emulator` is Done and `M3.3-hardware` is
-Ready for sign-off. The console run stays Colin's.
+Ready for sign-off. The console run stays Colin's. The `M3.3-audio` card
+plays *SoR1* in the launcher's Sound Room, so `M1.1`, `M1.2` and `M1.3-sound`
+must close first; they pass the same gate.
 
 ## Closing a subtask
 
@@ -26,10 +28,11 @@ Ready for sign-off. The console run stays Colin's.
 3. Any issue from either reviewer, of any severity, makes the round *not
    clean*. Fix it, or record why it is not a fault; the round is still not
    clean. Commit, then start the next round on the new commit.
-4. A subtask is Done when at least three rounds have run **and** the last two
-   were both clean. A commit that changes the subtask's files after a clean
-   round restarts the count of clean rounds. The commit that only records
-   review results and status does not.
+4. A subtask is Done when at least three rounds in all were clean **and** the
+   last two rounds were both clean, on the subtask's final files. A commit
+   that changes those files after a clean round keeps that round in the total
+   but starts the run of successive clean rounds again. The commit that only
+   records review results and status does not.
 5. Record each round in the [review ledger](../../../research/m3-review-ledger.md):
    commit, each reviewer's result, and what was fixed. A reviewer that
    stops early or cannot run its checks has given no result: run it again.
@@ -53,5 +56,5 @@ cartridge. On *SoR1*, `--hold-life` changes the run and reports nothing.
 | ID | Work | Done when |
 | --- | --- | --- |
 | `M3.1b-ref` | Per-game life holding in the host reference; the *SoR2*-only options refused on another cartridge. A work RAM map (mode, stage, players, lives, objects) read from the code | *SoR2* runs give the same result as before; *SoR1* Stage 1 runs with each character in both regions with life held, 0 faults, 0 giveups |
-| `M3.1b-routes` | *SoR1* bot and recorded routes: 1P and 2P whole game, each character, police special, team throws, continue and game over, options, attract, both endings | Every route replays to the same final state; the stages, bosses and endings each one reaches are listed |
+| `M3.1b-routes` | *SoR1* bot and recorded routes: 1P and 2P whole game, each character, police special, team throws, continue and game over, options, attract, both endings | Every route replays to the same final state. Together they reach all 8 stages, every boss, both endings and each other item in this row, in 1P and in 2P where it applies; a table lists what each route reaches |
 | `M3.1b-census` | The rest of the `M3.1b` card | The card's acceptance criteria |
