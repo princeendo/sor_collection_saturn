@@ -6,9 +6,12 @@
  *
  * The comparison point of tick T is the logic's frame wait ($01050C or
  * $01051E) after frame T's VBlank interrupt; tick 0 is the boot. A reference
- * anywhere else then fails the run. Compared: every byte of work RAM but the 68000 stack (from the
- * lowest A7 so far up to $FFFF00, the reset's A7), which the native side must
- * leave zero, and the VDP's memories and registers.
+ * anywhere else then fails the run. Compared: the VDP's memories and registers,
+ * and every byte of work RAM but
+ * - the 68000 stack (from the lowest A7 so far up to $FFFF00, the reset's A7),
+ *   which the native side must leave zero;
+ * - the queued unpacker's own state (D-141): $FFDD10-$FFDD27, $FFF600-$FFF7FF,
+ *   and $FFDCD0-$FFDCD3 while both sides have a stream (neither is zero).
  *
  * - Lost ticks are the reference's (Colin, 2026-12-22): when its handler
  *   overran a frame, $FFFA00 is still clear at the comparison point, and the
@@ -142,6 +145,8 @@ static void logic(void *arg) {
     sor1_reset();
 }
 
+static bool long_set(const uint8_t *p) { return (p[0] | p[1] | p[2] | p[3]) != 0u; }
+
 static bool compare(md_system_t *sys, unsigned long tick) {
     md_system_finish_logic(sys);
     const uint32_t pc = sys->cpu.pc & 0xFFFFFFu;
@@ -175,7 +180,10 @@ static bool compare(md_system_t *sys, unsigned long tick) {
         return false;
     }
     unsigned shown = 0u;
+    const bool streams = long_set(&sys->wram[0xDCD0]) && long_set(&g_wram[0xDCD0]);
     for (uint32_t i = 0; i < 0x10000u; i++) {
+        if ((i >= 0xDD10u && i < 0xDD28u) || (i >= 0xF600u && i < 0xF800u)) continue;
+        if (streams && i >= 0xDCD0u && i < 0xDCD4u) continue;
         const uint8_t want = i >= s_floor && i < STACK_TOP ? 0u : sys->wram[i];
         if (g_wram[i] != want && shown++ < 16u) {
             printf("  $FF%04X: native %02X, reference %02X\n", (unsigned)i, g_wram[i], want);

@@ -2092,5 +2092,5 @@ packed stream in work RAM: saved registers at `$FFDD10`–`$FFDD27`, a code tabl
 `$FFF600`–`$FFF7FF`, and the stream's address at `$FFDCD0`. On the nineteen routes no
 other instruction reads the first two and no DMA sends them; eight other places
 test `$FFDCD0`, only for zero. The native unpacker copies streams unpacked at build
-time, so it does not reproduce those bytes, and the comparison leaves them out
+time, so it does not reproduce those bytes, and the whole-game comparison leaves them out
 ([lifting guide](m3.2-lifting-guide.md#unpackers)).
