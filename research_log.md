@@ -3547,3 +3547,11 @@ each character and with two players, both endings, every boss, police specials,
 team throws, continue, game over, options and attract: 0 faults, 0 giveups,
 identical on a second replay. A thirteenth ends in a crash of the cartridge's own
 code. `bot_server` had silently cut lines at 4,096 spans; fixed.
+
+## 2026-12-22 — M3.1b-census: *SoR1* sizes, sound requests, residency, lost ticks (Host)
+
+[Record](research/m3.1b-sor1-census.md). `tools/pack/sor1_census.sh` replays the
+twelve routes: all art unpacked is 427,858 B and fits the stage region at once
+(`D-139`); 274,666 accesses, 0 unmapped; all sound numbers classified; lost ticks
+come from handler time, not DMA (`D-140`). `run_mdrt --rom-map` and
+`--snd-inject` now work on *SoR1*; *SoR2* output is unchanged.

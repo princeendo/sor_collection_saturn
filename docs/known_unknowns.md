@@ -402,3 +402,14 @@ Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
 that, so it needs a rule.
 - Settles with: a choice when `$017CF2` is ported in `M3.2` (for example, treat
   type `$0A` as another type), recorded as a deviation.
+
+## SoR1's lost ticks (M3.1b-census, 2026-12-22)
+
+**Open; Colin's decision.** The cartridge loses 1 or 2 ticks in a whole game when
+its VBlank handler runs longer than a frame (`D-140`). No data rule like
+*SoR2*'s predicts them; it would take a cycle count of the sound driver.
+- (A) The native game does not lose them, and the parity check takes the
+  reference's lost ticks as given (recommended: nobody can feel one tick in an
+  hour, and it needs no new exception in `AGENTS.md`).
+- (B) A new exception that models the handler's time.
+- Settles with: Colin's answer, before `M3.2c` runs whole-game parity.

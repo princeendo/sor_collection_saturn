@@ -438,8 +438,9 @@ static void bus_write32(void *ctx, uint32_t addr, uint32_t val) {
  * other register and SR; D0 is put back afterwards, so the game's own code
  * sees no register changed. --snd-base N starts the numbers at N;
  * --snd-list FILE requests the numbers listed there (hex) in order instead.
+ * Streets of Rage 1's entry takes the number in D7 (its game-side queue).
  */
-enum { SND_REQUEST_ENTRY = 0x040008u };
+enum { SND_REQUEST_ENTRY = 0x040008u, SND_REQUEST_ENTRY_SOR1 = 0x01069Eu };
 
 #ifdef MDRT_TRACE_HOOK
 /*
@@ -558,6 +559,15 @@ static void acc_write32(void *ctx, uint32_t addr, uint32_t val) {
  * DMA from the 68000 bus, DAC plays and LZ calls with their frame and
  * context. Data reads are also access-log records of kind 4 (address below
  * $400000).
+ * Streets of Rage 1 (M3.1b-census) differs: the addresses above are SoR2's.
+ * Its context is the stage in $FFFF02 plus 1 while the mode ($FFFF00) is $14
+ * to $1A, 9 in the two endings ($1C-$1E, $24-$26) and 0 in any other;
+ * BOOT_FRAMES is not used. Its unpackers are ROMAP_LZ and log one event per
+ * stream started, "nem", "eni" or "kos", with the frame, context, source and
+ * destination ($0 for Nemesis) and Enigma's added word; "snd" logs each sound
+ * number the driver takes from its queue ($072D26). "vint" logs a VBlank
+ * handler that took 100,000 cycles or more, or that found $FFFA00 clear and
+ * skipped the game's work: its cycles (hex) and 1 for a skip.
  */
 enum {
     ROMAP_FETCH = 0x01u, ROMAP_READ = 0x02u, ROMAP_LZ = 0x04u, ROMAP_SND = 0x08u,
@@ -566,6 +576,10 @@ enum {
     ROMAP_CONTEXTS = 10u,
     LZ_ENTRY = 0x0030C0u, LZ_RTS = 0x003160u,
     SND_FIRST = 0x040000u, SND_END = 0x050000u,
+    S1_NEM = 0x0081AEu, S1_NEM_END = 0x0082D2u, S1_ENI = 0x0082D6u, S1_ENI_END = 0x008454u,
+    S1_CUE = 0x0084D0u, S1_CUE_END = 0x008592u, S1_KOS = 0x0085A2u, S1_KOS_END = 0x008642u,
+    S1_SUM = 0x000336u, S1_SUM_END = 0x00034Au,
+    S1_REQUEST = 0x072D26u, S1_VINT = 0x019D16u, S1_VINT_END = 0x01A0AEu, S1_VINT_LONG = 100000u, S1_SND_FIRST = 0x072800u,
     STAGE_WORD = 0xFC42u,
     SECTION_WORD = 0xFC44u,
 };
@@ -577,8 +591,17 @@ static FILE *g_romap_events;
 static const md_system_t *g_romap_sys;
 static uint32_t g_lz_a0, g_lz_a1, g_lz_sp;
 static bool g_lz_open;
+static bool g_romap_sor1;
+static uint64_t g_vint_start;
+static bool g_vint_skips;
 
 static unsigned romap_context(void) {
+    if (g_romap_sor1) {
+        const uint8_t *w = g_romap_sys->wram;
+        const unsigned mode = w[0xFF01];
+        if (mode >= 0x14u && mode <= 0x1Au) return w[0xFF03] < 8u ? w[0xFF03] + 1u : 9u;
+        return mode == 0x1Cu || mode == 0x1Eu || mode == 0x24u || mode == 0x26u ? 9u : 0u;
+    }
     if (g_trace_frame <= g_romap_boot) return 0u;
     const uint8_t *w = g_romap_sys->wram;
     const unsigned stage = ((unsigned)w[STAGE_WORD] << 8 | w[STAGE_WORD + 1u]) / 2u + 1u;
@@ -605,7 +628,16 @@ static void romap_rom_read(const m68k_t *cpu, uint32_t addr, uint32_t size) {
     if (g_acc_fp != NULL) acc_put(at, (size << 24) | (addr & 0xFFFFFFu), 4u);
     if (g_romap == NULL) return;
     uint8_t kind = ROMAP_READ;
-    if (at >= SUM_FIRST && at < SUM_END) {
+    if (g_romap_sor1) {
+        if ((at >= S1_NEM && at < S1_NEM_END) || (at >= S1_ENI && at < S1_ENI_END) ||
+            (at >= S1_CUE && at < S1_CUE_END) || (at >= S1_KOS && at < S1_KOS_END)) {
+            kind = ROMAP_LZ;
+        } else if (at >= S1_SND_FIRST) {
+            kind = ROMAP_SND;
+        } else if (at >= S1_SUM && at < S1_SUM_END) {
+            kind = ROMAP_SUM;
+        }
+    } else if (at >= SUM_FIRST && at < SUM_END) {
         kind = ROMAP_SUM;
     } else if (at >= LZ_ENTRY && at <= LZ_RTS) {
         kind = ROMAP_LZ;
@@ -675,7 +707,7 @@ static void romap_window(const md_system_t *sys, romap_window_t *win) {
 }
 
 static void romap_frame(const md_system_t *sys) {
-    if (g_romap_events == NULL) return;
+    if (g_romap_events == NULL || g_romap_sor1) return; /* the windows are SoR2's */
     for (unsigned i = 0; i < 2u; i++) romap_window(sys, &g_sat_win[i]);
 }
 
@@ -729,9 +761,47 @@ static void romap_native(const m68k_t *cpu, uint32_t entry, bool done) {
     }
 }
 
+static void romap_sor1_insn(const m68k_t *cpu, uint32_t pc) {
+    const char *name = NULL;
+    uint32_t dst = 0u, base = 0u;
+    if (pc == S1_REQUEST) {
+        fprintf(g_romap_events, "snd %u %u %02X\n", g_trace_frame, romap_context(), (unsigned)(cpu->d[0] & 0xFFu));
+        return;
+    }
+    if (pc == S1_VINT) {
+        g_vint_start = cpu->cycles;
+        g_vint_skips = g_romap_sys->wram[0xFA00] == 0u;
+        return;
+    }
+    if (pc == S1_VINT_END) {
+        const uint64_t took = cpu->cycles - g_vint_start;
+        if (took >= S1_VINT_LONG || g_vint_skips) {
+            fprintf(g_romap_events, "vint %u %u %X %u\n", g_trace_frame, romap_context(), (unsigned)took,
+                    g_vint_skips ? 1u : 0u);
+        }
+        return;
+    }
+    if (pc == S1_NEM || pc == S1_CUE) {
+        name = "nem";
+    } else if (pc == S1_ENI) {
+        name = "eni";
+        base = cpu->d[0] & 0xFFFFu;
+    } else if (pc == S1_KOS) {
+        name = "kos";
+    }
+    if (name == NULL) return;
+    if (name[0] != 'n') dst = cpu->a[1] & 0xFFFFFFu;
+    fprintf(g_romap_events, "%s %u %u %06X %06X %04X\n", name, g_trace_frame, romap_context(),
+            (unsigned)(cpu->a[0] & 0xFFFFFFu), (unsigned)dst, (unsigned)base);
+}
+
 static void romap_insn(const m68k_t *cpu) {
     if (g_romap_events == NULL) return;
     const uint32_t pc = cpu->pc & 0xFFFFFFu;
+    if (g_romap_sor1) {
+        romap_sor1_insn(cpu, pc);
+        return;
+    }
     if (pc == LZ_ENTRY) {
         if (g_lz_open && cpu->a[0] != g_lz_a0) { /* not a declined native's own call */
             fprintf(g_romap_events, "lz-nested %u %u %06X\n", g_trace_frame, romap_context(),
@@ -1329,6 +1399,7 @@ main(int argc, char **argv)
     if (romap_prefix != NULL) {
         char path[4096];
         g_romap_sys = sys;
+        g_romap_sor1 = md_rom_is(rom, rom_size, MD_CODE_SOR1);
         g_romap_size = rom_size;
         g_romap = calloc((size_t)ROMAP_CONTEXTS * rom_size, 1u);
         g_romap_reader = calloc(rom_size, sizeof(uint32_t));
@@ -1505,17 +1576,19 @@ main(int argc, char **argv)
                     ? (index < inject_list_n ? inject_list[index] : 0xFFFFFFFFu)
                     : (inject_base + index) & 0xFFFFu;
                 if (number == 0xFFFFFFFFu) goto stepped; /* past the list */
-                const uint32_t d0 = sys->cpu.d[0];
-                sys->cpu.d[0] = number;
+                const bool sor1 = md_rom_is(rom, rom_size, MD_CODE_SOR1);
+                uint32_t *const arg = &sys->cpu.d[sor1 ? 7 : 0];
+                const uint32_t d0 = *arg;
+                *arg = number;
 #ifdef MDRT_TRACE_HOOK
                 m68k_aot_run_fn aot = sys->cpu.aot_run;
                 if (g_cover != NULL) sys->cpu.aot_run = cover_probe;
 #endif
-                (void)m68k_call(&sys->cpu, SND_REQUEST_ENTRY);
+                (void)m68k_call(&sys->cpu, sor1 ? SND_REQUEST_ENTRY_SOR1 : SND_REQUEST_ENTRY);
 #ifdef MDRT_TRACE_HOOK
                 sys->cpu.aot_run = aot;
 #endif
-                sys->cpu.d[0] = d0;
+                *arg = d0;
                 if (sys->cpu.faulted) {
                     fprintf(stderr, "CPU FAULT in sound request %04X at frame %u: pc=0x%06X\n",
                             (unsigned)number, frame, sys->cpu.fault_pc);

@@ -1,0 +1,769 @@
+{
+ "core": {
+  "budget": 425984,
+  "code_seen": 90660,
+  "everything_but_graphics_and_sound": 145546,
+  "graphics_read_as_data": 0,
+  "lower": 38742,
+  "lower_with_code_read_as_data": 38745,
+  "upper": 58471
+ },
+ "effects": {
+  "budget": 360448,
+  "frames": {
+   "A0": 18,
+   "A1": 5,
+   "A2": 26,
+   "A3": 39,
+   "A4": 17,
+   "A5": 11,
+   "A6": 12,
+   "A7": 19,
+   "A8": 10,
+   "A9": 38,
+   "AA": 169,
+   "AB": 87,
+   "AC": 539,
+   "AD": 151,
+   "AE": 19,
+   "AF": 17,
+   "B0": 27,
+   "B1": 43,
+   "B2": 11,
+   "B3": 69,
+   "B4": 10,
+   "B5": 60,
+   "B6": 229,
+   "B7": 31,
+   "B8": 31,
+   "B9": 4,
+   "BA": 34,
+   "BB": 37,
+   "BC": 7,
+   "BD": 31,
+   "BE": 61,
+   "BF": 64,
+   "C0": 79,
+   "C1": 37,
+   "C2": 25,
+   "C3": 121,
+   "C4": 31,
+   "C5": 15,
+   "C6": 52,
+   "C7": 49,
+   "C8": 241,
+   "C9": 53,
+   "CA": 135,
+   "CB": 91,
+   "CC": 137,
+   "CD": 151,
+   "CE": 58,
+   "CF": 16
+  },
+  "pcm_bytes_at_16khz_at_least": 857866
+ },
+ "players": {
+  "blocks_outside": 0,
+  "blocks_seen": 204,
+  "budget": 163840,
+  "bytes": 126250,
+  "longest_block": 1088
+ },
+ "residency": {
+  "accesses": 274666,
+  "first_unmapped": [],
+  "unmapped": 0
+ },
+ "rom_sha256": "dd44f120446654bb91c448762f3e0cd0d9b034f35d0e3266a4dc34402ada95c0",
+ "routes": [
+  "1p-adam-accept",
+  "1p-adam",
+  "1p-axel",
+  "1p-blaze",
+  "2p-bad-ending",
+  "2p-continue",
+  "2p-game-over",
+  "2p-good-ending",
+  "attract",
+  "continue",
+  "game-over",
+  "options"
+ ],
+ "samples": {
+  "distinct": 11,
+  "pcm_bytes": 26053,
+  "requests": {
+   "81": {
+    "packed": 915,
+    "pointer": 456,
+    "values": 2146
+   },
+   "82": {
+    "packed": 1274,
+    "pointer": 1371,
+    "values": 2516
+   },
+   "83": {
+    "packed": 1011,
+    "pointer": 2645,
+    "values": 2008
+   },
+   "84": {
+    "packed": 1976,
+    "pointer": 3656,
+    "values": 3920
+   },
+   "85": {
+    "packed": 0,
+    "pointer": 5632,
+    "values": 0
+   },
+   "86": {
+    "packed": 1288,
+    "pointer": 5632,
+    "values": 2626
+   },
+   "87": {
+    "packed": 1288,
+    "pointer": 5632,
+    "values": 2626
+   },
+   "88": {
+    "packed": 959,
+    "pointer": 6920,
+    "values": 1894
+   },
+   "89": {
+    "packed": 959,
+    "pointer": 6920,
+    "values": 1894
+   },
+   "8A": {
+    "packed": 1880,
+    "pointer": 32808,
+    "values": 3751
+   },
+   "8B": {
+    "packed": 1880,
+    "pointer": 32808,
+    "values": 3751
+   },
+   "8C": {
+    "packed": 456,
+    "pointer": 34688,
+    "values": 892
+   },
+   "8D": {
+    "packed": 456,
+    "pointer": 34688,
+    "values": 892
+   },
+   "8E": {
+    "packed": 664,
+    "pointer": 35144,
+    "values": 1302
+   },
+   "8F": {
+    "packed": 664,
+    "pointer": 35144,
+    "values": 1302
+   },
+   "90": {
+    "packed": 1117,
+    "pointer": 35808,
+    "values": 2249
+   },
+   "91": {
+    "packed": 1381,
+    "pointer": 36925,
+    "values": 2749
+   }
+  }
+ },
+ "sound": {
+  "driver_and_data_bytes": 55296,
+  "read_or_played_bytes": 41539,
+  "requests": [
+   {
+    "class": "music",
+    "number": "81",
+    "requests": 14
+   },
+   {
+    "class": "music",
+    "number": "82",
+    "requests": 2
+   },
+   {
+    "class": "music",
+    "number": "83",
+    "requests": 20
+   },
+   {
+    "class": "music",
+    "number": "84",
+    "requests": 6
+   },
+   {
+    "class": "music",
+    "number": "85",
+    "requests": 6
+   },
+   {
+    "class": "music",
+    "number": "86",
+    "requests": 6
+   },
+   {
+    "class": "music",
+    "number": "87",
+    "requests": 42
+   },
+   {
+    "class": "music",
+    "number": "88",
+    "requests": 6
+   },
+   {
+    "class": "music",
+    "number": "89",
+    "requests": 10
+   },
+   {
+    "class": "music",
+    "number": "8A",
+    "requests": 10
+   },
+   {
+    "class": "music",
+    "number": "8B",
+    "requests": 7
+   },
+   {
+    "class": "music",
+    "number": "8C",
+    "requests": 6
+   },
+   {
+    "class": "music",
+    "number": "8D",
+    "requests": 7
+   },
+   {
+    "class": "music",
+    "number": "8E",
+    "requests": 47
+   },
+   {
+    "class": "music",
+    "number": "8F",
+    "requests": 1
+   },
+   {
+    "class": "music",
+    "number": "90",
+    "requests": 5
+   },
+   {
+    "class": "music",
+    "number": "91",
+    "requests": 4
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A0",
+    "requests": 3023
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A1",
+    "requests": 4595
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A2",
+    "requests": 2548
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A3",
+    "requests": 11549
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A4",
+    "requests": 98
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A5",
+    "requests": 22
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A6",
+    "requests": 16063
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A7",
+    "requests": 698
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A8",
+    "requests": 99
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "A9",
+    "requests": 55
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "AA",
+    "requests": 55
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "AB",
+    "requests": 2
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "AC",
+    "requests": 15
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "AD",
+    "requests": 55
+   },
+   {
+    "class": "effect, FM 5",
+    "number": "AE",
+    "requests": 71
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "AF",
+    "requests": 178
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B0",
+    "requests": 324
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B1",
+    "requests": 32
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B2",
+    "requests": 12771
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B3",
+    "requests": 45
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B4",
+    "requests": 236
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B5",
+    "requests": 44
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B6",
+    "requests": 156
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B7",
+    "requests": 14
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B8",
+    "requests": 235
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "B9",
+    "requests": 27
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BA",
+    "requests": 32
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BB",
+    "requests": 28
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BC",
+    "requests": 1887
+   },
+   {
+    "class": "effect, FM 3, toggles pause",
+    "number": "BD",
+    "requests": 0
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BE",
+    "requests": 35
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "BF",
+    "requests": 5
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C0",
+    "requests": 23
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C1",
+    "requests": 64
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C2",
+    "requests": 102
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C3",
+    "requests": 96
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C4",
+    "requests": 191
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C5",
+    "requests": 12
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C6",
+    "requests": 85
+   },
+   {
+    "class": "effect, FM 5",
+    "number": "C7",
+    "requests": 14
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C8",
+    "requests": 30
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "C9",
+    "requests": 30
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CA",
+    "requests": 18
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CB",
+    "requests": 44
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CC",
+    "requests": 97
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CD",
+    "requests": 16
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CE",
+    "requests": 71
+   },
+   {
+    "class": "effect, FM 3",
+    "number": "CF",
+    "requests": 885
+   },
+   {
+    "class": "DAC sample $86",
+    "number": "D0",
+    "requests": 1206
+   },
+   {
+    "class": "DAC sample $87",
+    "number": "D1",
+    "requests": 0
+   },
+   {
+    "class": "DAC sample $88",
+    "number": "D2",
+    "requests": 369
+   },
+   {
+    "class": "DAC sample $89",
+    "number": "D3",
+    "requests": 192
+   },
+   {
+    "class": "DAC sample $8A",
+    "number": "D4",
+    "requests": 1
+   },
+   {
+    "class": "DAC sample $8B",
+    "number": "D5",
+    "requests": 334
+   },
+   {
+    "class": "DAC sample $8C",
+    "number": "D6",
+    "requests": 19
+   },
+   {
+    "class": "DAC sample $8D",
+    "number": "D7",
+    "requests": 24
+   },
+   {
+    "class": "DAC sample $8E",
+    "number": "D8",
+    "requests": 1093
+   },
+   {
+    "class": "DAC sample $8F",
+    "number": "D9",
+    "requests": 1067
+   },
+   {
+    "class": "DAC sample $90",
+    "number": "DA",
+    "requests": 97
+   },
+   {
+    "class": "DAC sample $91",
+    "number": "DB",
+    "requests": 747
+   },
+   {
+    "class": "music fade-out",
+    "number": "E0",
+    "requests": 42
+   },
+   {
+    "class": "stop all",
+    "number": "E1",
+    "requests": 81
+   },
+   {
+    "class": "stop effects",
+    "number": "E2",
+    "requests": 0
+   }
+  ]
+ },
+ "streams": {
+  "budget": 520192,
+  "by_context": {
+   "ending": {
+    "kos": 6168,
+    "nem": 30432,
+    "total": 36600
+   },
+   "menus": {
+    "eni": 15920,
+    "kos": 179770,
+    "nem": 42304,
+    "total": 237994
+   },
+   "stage 1": {
+    "eni": 2776,
+    "kos": 44112,
+    "nem": 76128,
+    "total": 123016
+   },
+   "stage 2": {
+    "nem": 77760,
+    "total": 77760
+   },
+   "stage 3": {
+    "nem": 82496,
+    "total": 82496
+   },
+   "stage 4": {
+    "nem": 77056,
+    "total": 77056
+   },
+   "stage 5": {
+    "nem": 96224,
+    "total": 96224
+   },
+   "stage 6": {
+    "nem": 91488,
+    "total": 91488
+   },
+   "stage 7": {
+    "nem": 53792,
+    "total": 53792
+   },
+   "stage 8": {
+    "eni": 720,
+    "nem": 136608,
+    "total": 137328
+   }
+  },
+  "count": {
+   "eni": 22,
+   "kos": 51,
+   "nem": 55
+  },
+  "not_seen": [
+   "01D42A"
+  ],
+  "packed_bytes": 204777,
+  "unpacked_bytes": 427858
+ },
+ "unattributed": {
+  "bytes": 19726,
+  "longest": [
+   [
+    "03AAB9",
+    3583
+   ],
+   [
+    "01C69B",
+    865
+   ],
+   [
+    "03FD8C",
+    628
+   ],
+   [
+    "00007C",
+    396
+   ],
+   [
+    "00DEC6",
+    344
+   ],
+   [
+    "01F990",
+    316
+   ],
+   [
+    "0113C6",
+    276
+   ],
+   [
+    "01227E",
+    274
+   ],
+   [
+    "00C492",
+    250
+   ],
+   [
+    "0013D6",
+    230
+   ],
+   [
+    "01AA4C",
+    202
+   ],
+   [
+    "016A3C",
+    176
+   ]
+  ]
+ },
+ "vblank": {
+  "frame_cycles": 127840,
+  "longest_without_loss": 126525,
+  "lost_ticks": [
+   {
+    "cycles": 128572,
+    "frame": 26592,
+    "route": "1p-adam-accept",
+    "stage": 2
+   },
+   {
+    "cycles": 132372,
+    "frame": 160236,
+    "route": "1p-adam-accept",
+    "stage": 8
+   },
+   {
+    "cycles": 128572,
+    "frame": 26592,
+    "route": "1p-adam",
+    "stage": 2
+   },
+   {
+    "cycles": 132372,
+    "frame": 160236,
+    "route": "1p-adam",
+    "stage": 8
+   },
+   {
+    "cycles": 135358,
+    "frame": 134796,
+    "route": "1p-axel",
+    "stage": 8
+   },
+   {
+    "cycles": 131461,
+    "frame": 41114,
+    "route": "1p-blaze",
+    "stage": 3
+   },
+   {
+    "cycles": 132651,
+    "frame": 25332,
+    "route": "2p-bad-ending",
+    "stage": 2
+   },
+   {
+    "cycles": 139785,
+    "frame": 137148,
+    "route": "2p-bad-ending",
+    "stage": 8
+   },
+   {
+    "cycles": 132651,
+    "frame": 25332,
+    "route": "2p-good-ending",
+    "stage": 2
+   },
+   {
+    "cycles": 139785,
+    "frame": 137148,
+    "route": "2p-good-ending",
+    "stage": 8
+   }
+  ]
+ }
+}
