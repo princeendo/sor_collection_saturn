@@ -16,7 +16,8 @@ Commands:
 
     parity.py build                       build both readers under --work
     parity.py ticks {mdrt|gpgx} SCRIPT OUT [--strip-p2]
-    parity.py compare A B                 first tick where two state files differ
+    parity.py compare A B                 first tick where two state files differ,
+                                          and how many from there do
     parity.py p2-join [--strip-p2]        the M2.2a gate check (below)
 
 ``p2-join``: ``tests/parity/scripts/sor2_p2_join.txt`` (player 2 presses
@@ -236,7 +237,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         a = [line.split()[1] for line in args.a.read_text().splitlines()]
         b = [line.split()[1] for line in args.b.read_text().splitlines()]
         first = first_difference(a, b)
-        print("identical" if first is None else f"first difference at tick {first}")
+        if first is None:
+            print("identical")
+        else:
+            same = sum(x == y for x, y in zip(a[first:], b[first:], strict=False))
+            rest = max(len(a), len(b)) - first + 1
+            print(
+                f"first difference at tick {first}; {rest - same} of the {rest} ticks "
+                "from there differ"
+            )
         return 0 if first is None else 1
     build(args.work)
     if args.cmd == "build":

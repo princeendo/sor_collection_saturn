@@ -808,3 +808,10 @@ def test_word_table_of_addresses_above_64k() -> None:
         (0x12000, "7001 4E75 7002 4E75"),
     )
     assert {0x12000, 0x12004} <= _reached(g)
+
+
+@pytest.mark.parametrize("tag", ["000100", "$100", " $000100", "$00010G"])
+def test_a_malformed_tag_stops_the_scan(tmp_path: Path, tag: str) -> None:
+    (tmp_path / "a.c").write_text(f"/* @routine {tag} */\n")
+    with pytest.raises(SystemExit, match="malformed tag"):
+        verify_coverage.scan_tags([tmp_path])

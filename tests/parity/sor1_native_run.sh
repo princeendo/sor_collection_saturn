@@ -52,6 +52,7 @@ cat > "$out/route.sh" <<'EOF'
 #!/bin/sh
 . tools/decomp/sor1_routes.sh
 rm -rf "${OUT:?}/run-$1"
+ulimit -t 3600 # native code that never yields
 # shellcheck disable=SC2046
 "$OUT/sor1_native_run" "$ROM" "$CORE" "research/m3.1b-routes/$1.txt" "$(sor1_console "$1")" "$OUT/run-$1" \
     $(sor1_hold "$1") $ONLY > "$OUT/$1.out" 2>&1 && : > "$OUT/$1.ok"

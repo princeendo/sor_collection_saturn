@@ -14,7 +14,7 @@ Each entry falls in the first bucket that holds it:
 - ``lifted``: an ``@routine`` or ``@inside`` tag;
 - ``stub``: an ``@stub`` tag;
 - ``sound``: (untagged) at or above ``--sound-base`` (*SoR2*: the 68000 sound
-  driver at ``$040000``), deferred to M2.3-audio;
+  driver at ``$040000``), deferred to M2.3-audio (SoR1: M3.3-audio);
 - ``inner``: only a point inside other code (``sor2_m22b.inner_entries``,
   given the indirect jump targets of the routes' ``.targets`` files: by
   default every ``*.targets`` file next to the manifest) whose holding
@@ -89,7 +89,10 @@ from tools.decomp.batches import routine_insns
 from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, owners, read_targets
 
 REPO = Path(__file__).resolve().parents[2]
-TAG = re.compile(r"@(routine|inside|stub)\s+\$?([0-9A-Fa-f]{1,6})\b")
+TAG = re.compile(r"@(routine|inside|stub) \$([0-9A-Fa-f]{6})\b")
+BAD_TAG = re.compile(
+    r"@(?:routine|inside|stub)(?! \$[0-9A-Fa-f]{6}\b)\s+(?:\$(?!X)\w*|[0-9A-Fa-f]+\b)"
+)
 # Never-run triage classes recorded instead of lifted
 # (research/m2.2c-never-ran-triage.md).
 RECORDED = {"a": "not code", "b": "unreachable", "c": "Japan only"}
@@ -161,7 +164,10 @@ def scan_tags(dirs: Sequence[Path]) -> dict[int, list[tuple[str, str]]]:
         if not d.exists():
             continue
         for f in sorted(d.rglob("*.[ch]")):
-            for m in TAG.finditer(f.read_text(errors="replace")):
+            text = f.read_text(errors="replace")
+            if bad := BAD_TAG.search(text):
+                raise SystemExit(f"{f}: malformed tag: {bad.group(0)}")
+            for m in TAG.finditer(text):
                 tags.setdefault(int(m.group(2), 16), []).append((m.group(1), str(f)))
     return tags
 
@@ -503,7 +509,8 @@ def static(args: argparse.Namespace) -> int:
         )
     if counts["sound"]:
         print(
-            f"sound ({counts['sound']}): deferred to M2.3-audio"
+            f"sound ({counts['sound']}): deferred to "
+            f"{'M3.3-audio' if m.get('game') == 'sor1' else 'M2.3-audio'}"
             + ("" if args.defer_sound else " (fails without --defer-sound)")
         )
     bad = bool(opens) or bool(dup) or (counts["sound"] > 0 and not args.defer_sound)
@@ -615,7 +622,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     st.add_argument(
         "--defer-sound",
         action="store_true",
-        help="sound driver entries do not fail the check (M2.3-audio owns them)",
+        help="sound driver entries do not fail the check (M2.3-/M3.3-audio)",
     )
     st.add_argument(
         "--sites",

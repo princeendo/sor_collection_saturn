@@ -94,6 +94,9 @@ DATA_REGIONS: dict[str, list[tuple[int, int]]] = {
 
 
 MAX_TABLE = 256
+# Table entries whose reader adds $10000 (BSET #16 at $00AE26): the last kinds of
+# SoR1's objects. $90-$95 are unused.
+BANKED = {"sor1": range(0x00B236 + 2 * 0x96, 0x00B236 + 2 * 0x9A, 2)}
 MAX_DISPATCHER_INSNS = 12
 
 # An address register's value along one straight-line path: ("const", set of
@@ -269,6 +272,8 @@ class Graph:
                             break  # nothing says where this table ends
                         continue  # an unused slot (SoR1's player states, $001CE2)
                     t = (base + (_s16(w) if signed else w)) & 0xFFFFFF
+                    if e in BANKED.get(self.game, ()):
+                        t += 0x10000
                     if not self.sound(t):
                         if e == table:
                             continue  # slot 0 unused (SoR1's objects, $00B236)

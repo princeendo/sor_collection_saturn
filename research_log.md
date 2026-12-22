@@ -5,14 +5,14 @@
 - Question: is every *SoR1* instruction a route can reach known, and can lifted C be
   checked against it?
 - `callgraph.py --game sor1` gives 1,425 routines and 26,185 instructions; the 24,499
-  the nineteen routes execute are all in it. 6,601 were missing at first: *SoR1*
+  the nineteen routes execute are all in it. On the twelve routes recorded then, 6,601 were missing at first: *SoR1*
   dispatches through word tables whose base is in an address register.
 - Every cartridge byte those routes read is in the packs (`sor1_reads.py`).
 - `sor1_parity.sh` passes on the first three lifted routines over all nineteen routes and
   rejects every mutant. `MODE=reference sor1_native_run.sh`: the reference is at a
   frame wait on every tick and loses the census's 16 ticks.
-- The lift queue has 822 entries in 88 batches and 17 waves. 190 entries never ran and
-  are triaged. Uncertain: the 16 of class `e` have no route, so parity for them needs
+- The lift queue has 823 entries in 86 batches and 16 waves. 190 entries never ran and
+  are triaged. Uncertain: the 17 of class `e` have no route, so parity for them needs
   made-up inputs.
 - Record: [research/m3.2a-sor1-enumeration.md](research/m3.2a-sor1-enumeration.md).
 

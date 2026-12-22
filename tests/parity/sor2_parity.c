@@ -34,7 +34,8 @@
  * another object word first, so two conditions can hold at once; --set8 and
  * --or8 OFFSET VALUE (hex) set or OR an object byte first. --setreg Dn|An
  * VALUE (hex, up to 8) sets a register the caller passes, for a value the
- * route never passes. --max uses only the first N captures.
+ * route never passes. --max uses only the first N captures, --spread N
+ * (SoR1) at most N taken evenly across the file.
  * --through-waits (a spec's @through-waits) runs both sides past each
  * frame wait (sor2_wait_vblank) to the routine's return, as if VBlank did
  * nothing but end the wait, and compares the number of waits too.
@@ -268,7 +269,7 @@ int main(int argc, char **argv) {
         return 2;
     }
     static replay_state_t in, run;
-    unsigned long max = (unsigned long)-1;
+    unsigned long max = (unsigned long)-1, spread = 0u;
     long sweep_off = -1, sweep_from = 0, sweep_to = 0, sweep_step = 1;
     long poke_off[32], poke_delta[32];
     int poke_kind[32]; /* 0 add to word, 1 set byte, 2 OR byte */
@@ -302,6 +303,8 @@ int main(int argc, char **argv) {
             if (sweep_step < 1) sweep_step = 1;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             max = strtoul(argv[++i], NULL, 10);
+        } else if (strcmp(argv[i], "--spread") == 0 && i + 1 < argc) {
+            spread = strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--through-waits") == 0) {
             replay_wait_through = true;
             replay_wait_flag = PARITY_WAIT_FLAG;
@@ -333,8 +336,13 @@ int main(int argc, char **argv) {
             return 2;
         }
     }
-    unsigned long captures = 0u;
-    while (captures < max && fread(&in, sizeof in, 1u, caps) == 1u) {
+    unsigned long captures = 0u, held = 0u;
+    if (spread != 0u && fseek(caps, 0L, SEEK_END) == 0) {
+        held = (unsigned long)ftell(caps) / sizeof in;
+        rewind(caps);
+    }
+    for (unsigned long at = 0u; captures < max && fread(&in, sizeof in, 1u, caps) == 1u; at++) {
+        if (held > spread && at != 0u && at * spread / held == (at - 1u) * spread / held) continue;
         captures++;
         if (as_entry != 0u) in.pc = as_entry;
         for (long delta = sweep_from; delta <= sweep_to; delta += sweep_step) {

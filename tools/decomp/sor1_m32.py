@@ -12,7 +12,8 @@ order counts, so Stage 1 is complete before Stage 2 begins.
 
 Rows are cut into waves and, in each, batches of about ``BATCH`` instructions, one
 worker and one source file each: the batches of a wave need nothing of each other.
-``cold``: no route ran the entry while a stage loads or plays (menus, endings).
+``cold``: no route ran the entry while a stage loads or plays (menus, endings);
+``?``: no route ran it at all.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from tools.decomp.sor2_m22b import (
     call_edges,
     dispatch_targets,
     inner_entries,
+    owners,
     read_first,
     read_targets,
 )
@@ -146,6 +148,31 @@ def batches(
     return out
 
 
+def check(
+    manifest: Mapping[str, Any], pairs: Sequence[tuple[int, int]], reached: set[int]
+) -> None:
+    """Stop on a dropped entry that code to lift runs into (``reached``), and on a
+    table's jump that a route took to an entry no table holds: one was cut short."""
+    if reached:
+        raise SystemExit(
+            "dropped but reached: " + " ".join(f"${e:06X}" for e in reached)
+        )
+    routines = manifest["routines"]
+    held = {int(e, 16) for t in manifest["tables"] for e in t["entries"]}
+    # "passed": the site is a plain jump to a dispatcher that reads the table.
+    read = [t for t in manifest["tables"] if t["kind"] != "passed"]
+    sites = {int(s, 16) for t in read for s in t["sites"]}
+    # An interrupt can come at a site.
+    held |= {int(r["start"], 16) for r in routines if r["how"] == "vector"}
+    own = owners(routines)
+    if cut := {
+        f"${s:06X}->${t:06X}"
+        for t, s in pairs
+        if s in sites and t not in held and not own[s] & own.get(t, set())
+    }:
+        raise SystemExit("in no table: " + " ".join(sorted(cut)))
+
+
 def queue(
     run_dir: Path, triage: Path = TRIAGE
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
@@ -163,7 +190,17 @@ def queue(
     within = game - inner - dropped
     for e in within - runs.keys():  # class e: after everything a route runs
         runs[e] = (len(ROUTES), "-", 0, "not run")
+    own_of = owners(routines)
+    # Class a in a table is that table read past its end, into another instruction.
+    overrun = {int(e, 16) for t in manifest["tables"] for e in t["entries"]}
+    overrun = {e for e in overrun if classes.get(e) == "a"}
+    check(manifest, pairs, {e for e in dropped - overrun if own_of[e] & within})
     edges = call_edges(manifest, within)
+    unread = {int(s, 16) for r in routines for s in r["dynamic_sites"]}
+    for callee, site in pairs:  # a jump through a register the graph cannot read
+        for caller in own_of.get(site, set()) & within if site in unread else ():
+            if callee in within - {caller}:
+                edges[caller].add(callee)
     tails = tail_edges(routines, within)
     done = lifted()
     rows = order_queue(edges, done, runs, tails)
@@ -181,7 +218,9 @@ def queue(
     hot = warm(run_dir)
     for row in rows:
         row["insns"] = size[row["entry"]]
-        row["cold"] = "-" if hot[row["entry"]] or row["route"] == "-" else "cold"
+        row["cold"] = (
+            "?" if row["route"] == "-" else "-" if hot[row["entry"]] else "cold"
+        )
     return rows, {
         "entries": len(game),
         "inner": len(inner & game),

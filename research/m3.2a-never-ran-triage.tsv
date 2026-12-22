@@ -1,41 +1,41 @@
 entry	class	reason	callers	how
-$000200	b	CPU exception vectors: runs on into the reset; only after a CPU fault	-	vector
-$000202	i	a point inside $000436's code: lifted with it	-	data-pointer
-$000204	i	a point inside $000436's code: lifted with it	-	data-pointer
-$00022C	i	a point inside $000226's code: lifted with it	-	data-pointer
-$000434	i	a point inside $000330's code: lifted with it	-	data-pointer
-$000502	i	a point inside $000500's code: lifted with it	-	pointer
-$000518	i	a point inside $000500's code: lifted with it	-	data-pointer
-$000524	i	a point inside $000500's code: lifted with it	-	data-pointer
+$000200	e	restarts the game: $000884 and $000D6C jump here (no free object; an unknown kind), and most CPU faults; runs on into the reset	-	vector
+$000202	i	a point inside $01087A's code: lifted with it	-	data-pointer
+$000204	i	a point inside $01087A's code: lifted with it	-	data-pointer
+$00022C	i	a point inside $000208's code: lifted with it	-	data-pointer
+$000434	i	a point inside $000208's code: lifted with it	-	data-pointer
+$000502	i	a point inside $000436's code: lifted with it	-	pointer
+$000518	i	a point inside $000436's code: lifted with it	-	data-pointer
+$000524	i	a point inside $000436's code: lifted with it	-	data-pointer
 $000734	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $000744	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
 $000882	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $000B22	i	a point inside $000A66's code: lifted with it	-	data-pointer
-$000D66	i	a point inside $000D44's code: lifted with it	-	data-pointer
-$000D6C	i	a point inside $000D44's code: lifted with it	-	data-pointer
+$000D66	i	a point inside $000CC0's code: lifted with it	-	data-pointer
+$000D6C	i	a point inside $000CC0's code: lifted with it	-	data-pointer
 $000FA0	i	a point inside $000F46's code: lifted with it	-	record-pointer
-$00117A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$001336	i	a point inside $001330's code: lifted with it	-	data-pointer
+$00117A	a	a data table read by the code at $001156	-	after-return
+$001336	i	a point inside $00919A's code: lifted with it	-	data-pointer
 $0013E6	e	options screen lines shown when $FFFA7B is set (at $00116E); no route sets it	$0011AE	call
-$001408	i	a point inside $009170's code: lifted with it	-	record-pointer
-$001412	i	a point inside $009170's code: lifted with it	-	data-pointer
-$001430	i	a point inside $009170's code: lifted with it	-	data-pointer
+$001408	i	a point inside $00919A's code: lifted with it	-	record-pointer
+$001412	i	a point inside $00919A's code: lifted with it	-	data-pointer
+$001430	i	a point inside $00919A's code: lifted with it	-	data-pointer
 $00145A	e	options screen lines shown when $FFFA7B is set (at $00116E); no route sets it	$0011B2	call
-$001578	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$001578	a	a data table loaded by the code at $001568	-	pointer
 $001600	i	a point inside $001564's code: lifted with it	-	pointer
-$001706	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$001708	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$001706	a	a data table loaded by the code at $001698	-	pointer
+$001708	a	a data table loaded by the code at $00167A	-	pointer
 $0017F0	i	a point inside $0017DA's code: lifted with it	-	data-pointer
-$0018F6	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$0018F6	a	a data table loaded by the code at $0018EC	-	pointer
 $002100	e	player state in $001CE2 no route enters	$001C98	call
 $00211C	e	player state in $001CE2 no route enters	$001C98	call
 $0022D0	i	a point inside $0022A4's code: lifted with it	-	data-pointer
 $002AE0	e	player state in $001CE2 no route enters	$001C98	call
-$002C70	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$002D9A	i	a point inside $002D54's code: lifted with it	-	data-pointer
+$002C70	a	a data table read by the code at $002C52	-	after-return
+$002D9A	i	a point inside $002452's code: lifted with it	-	data-pointer
 $003244	a	a word inside $003230; table $002D00 read past its end	-	data-pointer
-$003800	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$003B74	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$003800	a	the number a MOVE.L at $0038A6 loads, not an address	-	pointer
+$003B74	a	a data table read by the code at $003B6C and $003B70	-	after-return
 $005200	i	a point inside $0051D6's code: lifted with it	-	data-pointer
 $005202	i	a point inside $0051D6's code: lifted with it	-	data-pointer
 $005234	i	a point inside $005218's code: lifted with it	-	data-pointer
@@ -43,26 +43,26 @@ $005242	a	a word or pointer in data that looks like an address; no code uses it 
 $005244	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
 $005250	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
 $005254	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
-$005350	i	a point inside $005340's code: lifted with it	-	data-pointer
+$005350	i	a point inside $005218's code: lifted with it	-	data-pointer
 $005444	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
-$005452	i	a point inside $005434's code: lifted with it	-	data-pointer
+$005452	i	a point inside $005218's code: lifted with it	-	data-pointer
 $005500	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
 $005502	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
 $005520	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
 $005522	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
 $005524	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
-$005534	i	a point inside $005434's code: lifted with it	-	data-pointer
-$005542	i	a point inside $005434's code: lifted with it	-	data-pointer
-$00554E	i	a point inside $005434's code: lifted with it	-	data-pointer
-$005554	i	a point inside $005434's code: lifted with it	-	record-pointer
-$005566	i	a point inside $005434's code: lifted with it	-	data-pointer
-$005904	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$005534	i	a point inside $005218's code: lifted with it	-	data-pointer
+$005542	i	a point inside $005218's code: lifted with it	-	data-pointer
+$00554E	i	a point inside $005218's code: lifted with it	-	data-pointer
+$005554	i	a point inside $005218's code: lifted with it	-	record-pointer
+$005566	i	a point inside $005218's code: lifted with it	-	data-pointer
+$005904	a	a data table read by the code at $0058F8	-	after-return
 $006192	a	its one caller, $0061C6, is a table word ($61CA) decoded as BSR	$0061C6	call
-$0061C6	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0062BA	e	object state in $005C36 no route enters	$005C28	call
+$0061C6	a	a data table loaded by the code at $0061BE	-	pointer
+$0062BA	e	object state in $00625E no route enters	$005C28	call
 $006610	i	a point inside $00654E's code: lifted with it	-	data-pointer
-$006DEA	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0070C0	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$006DEA	a	a data table loaded by the code at $006DE2	-	pointer
+$0070C0	a	a data table loaded by the code at $00706E	-	pointer
 $007252	e	object state in $007226 no route enters	$00721E	call
 $007266	i	a point inside $007252's code: lifted with it	-	data-pointer
 $007270	i	a point inside $007252's code: lifted with it	-	data-pointer
@@ -72,22 +72,22 @@ $007312	e	object state in $007226 no route enters	$00721E	call
 $00733A	e	object state in $007226 no route enters	$00721E	call
 $007340	i	a point inside $00733A's code: lifted with it	-	data-pointer
 $007356	e	object state in $007226 no route enters	$00721E	call
-$007618	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00764C	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00766A	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0077B4	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$007C78	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$007E28	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0080AE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$007618	a	a data table loaded by the code at $00760C	-	pointer
+$00764C	a	a data table loaded by the code at $007644	-	pointer
+$00766A	a	a data table loaded by the code at $007662	-	pointer
+$0077B4	a	a data table loaded by the code at $00781A	-	pointer
+$007C78	a	a data table loaded by the code at $007C70	-	pointer
+$007E28	a	a data table loaded by the code at $007E20	-	pointer
+$0080AE	b	called only from $00A896, which nothing refers to	-	after-return
 $008484	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $008642	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $009234	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$00A99A	i	a point inside $00A990's code: lifted with it	-	data-pointer
+$00A99A	i	a point inside $00A932's code: lifted with it	-	data-pointer
 $00A9A4	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $00A9B0	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
 $00ACA6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $00ACE8	b	called only from $00ACA6, which nothing refers to	$00ACD4 $00ACDE	call
-$00AF36	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$00AF36	a	a data table loaded by the code at $00AEAC	-	pointer
 $00B1EA	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $00B1EE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $00B1F6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
@@ -97,91 +97,91 @@ $00B202	b	after a return; no branch, call, table or pointer refers to it	-	after
 $00B206	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $00B20A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $00B36A	e	RTS, the handler of the unused object kinds in $00B236	$00ADB2 $00AE30	call
-$00B5A0	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$00BAA8	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$00BB2A	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00BB60	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00BBA6	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00BC00	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00BC6E	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00BCB4	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00BECC	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00BFF2	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$00C8FA	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00C92C	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00C982	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00C9D8	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00CA2E	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00CBE0	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$00CCFA	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00CD34	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00CFCA	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00D0B4	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00D124	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00D5D0	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$00DBC8	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$00B5A0	a	a data table read by the code at $00B58C	-	after-return
+$00BAA8	a	a data table read by the code at $00BAA0 and $00BAA4	-	after-return
+$00BB2A	a	a data table loaded by the code at $00BB22	-	pointer
+$00BB60	a	a data table loaded by the code at $00BB58	-	pointer
+$00BBA6	a	a data table loaded by the code at $00BB9E	-	pointer
+$00BC00	a	a data table loaded by the code at $00BBF8	-	pointer
+$00BC6E	a	a data table loaded by the code at $00BC66	-	pointer
+$00BCB4	a	a data table loaded by the code at $00BCAC	-	pointer
+$00BECC	a	a data table loaded by the code at $00BEC4	-	pointer
+$00BFF2	a	a data table read by the code at $00BFE4	-	after-return
+$00C8FA	a	a data table loaded by the code at $00C8F2	-	pointer
+$00C92C	a	a data table loaded by the code at $00C924	-	pointer
+$00C982	a	a data table loaded by the code at $00C97A	-	pointer
+$00C9D8	a	a data table loaded by the code at $00C9D0	-	pointer
+$00CA2E	a	a data table loaded by the code at $00CA26	-	pointer
+$00CBE0	a	a data table read by the code at $00CBB2	-	after-return
+$00CCFA	a	a data table loaded by the code at $00CCF2	-	pointer
+$00CD34	a	a data table loaded by the code at $00CD2C	-	pointer
+$00CFCA	a	a data table loaded by the code at $00CFC2	-	pointer
+$00D0B4	a	a data table loaded by the code at $00D0AC	-	pointer
+$00D124	a	a data table loaded by the code at $00D11C	-	pointer
+$00D5D0	a	a data table loaded by the code at $00D5C8	-	pointer
+$00DBC8	a	a data table loaded by the code at $00DB40	-	pointer
 $00DFF0	i	a point inside $00DD78's code: lifted with it	-	data-pointer
-$00E8B6	i	a point inside $00E80A's code: lifted with it	-	data-pointer
-$00F53C	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$00E8B6	i	a point inside $00E4D2's code: lifted with it	-	data-pointer
+$00F53C	a	a data table loaded by the code at $00F4F2	-	pointer
 $00F8C8	i	a point inside $00F7D0's code: lifted with it	-	data-pointer
-$00FFF4	i	a point inside $00FFEE's code: lifted with it	-	data-pointer
-$00FFFC	i	a point inside $00FFEE's code: lifted with it	-	data-pointer
-$010000	i	a point inside $00FFEE's code: lifted with it	-	pointer
-$010002	i	a point inside $00FFEE's code: lifted with it	-	data-pointer
-$010008	i	a point inside $00FFEE's code: lifted with it	-	data-pointer
-$010020	i	a point inside $00FFEE's code: lifted with it	-	record-pointer
-$01006C	i	a point inside $00FFEE's code: lifted with it	-	data-pointer
-$010070	i	a point inside $00FFEE's code: lifted with it	-	record-pointer
-$010074	i	a point inside $00FFEE's code: lifted with it	-	record-pointer
-$01007A	i	a point inside $00FFEE's code: lifted with it	-	record-pointer
-$01007E	i	a point inside $00FFEE's code: lifted with it	-	record-pointer
-$010086	i	a point inside $00FFEE's code: lifted with it	-	record-pointer
-$01008A	i	a point inside $00FFEE's code: lifted with it	-	data-pointer
+$00FFF4	i	a point inside $00FC14's code: lifted with it	-	data-pointer
+$00FFFC	i	a point inside $00FC14's code: lifted with it	-	data-pointer
+$010000	i	a point inside $00FC14's code: lifted with it	-	pointer
+$010002	i	a point inside $00FC14's code: lifted with it	-	data-pointer
+$010008	i	a point inside $00FC14's code: lifted with it	-	data-pointer
+$010020	i	a point inside $00FC14's code: lifted with it	-	record-pointer
+$01006C	i	a point inside $00FC14's code: lifted with it	-	data-pointer
+$010070	i	a point inside $00FC14's code: lifted with it	-	record-pointer
+$010074	i	a point inside $00FC14's code: lifted with it	-	record-pointer
+$01007A	i	a point inside $00FC14's code: lifted with it	-	record-pointer
+$01007E	i	a point inside $00FC14's code: lifted with it	-	record-pointer
+$010086	i	a point inside $00FC14's code: lifted with it	-	record-pointer
+$01008A	i	a point inside $00FC14's code: lifted with it	-	data-pointer
 $010534	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$010690	e	50 Hz console only ($FFFF44 bit 6): skips a sound-driver call now and then	$01A098	call
-$0106D6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$0106E6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$010690	e	50 Hz console only ($FFFF44 bit 6): calls the sound driver a second time every sixth frame	$01A098	call
+$0106D6	a	a data table read by the code at $0106D0	-	after-return
+$0106E6	a	a data table read by the code at $0106E0	-	after-return
 $0109EA	e	table $0109D6 by $FFFF18: only player 2 in the game	$0109DC	call
-$010D08	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0110A8	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$010D08	a	a data table loaded by the code at $010CF4	-	pointer
+$0110A8	a	a data table loaded by the code at $011076 and $011084	-	pointer
 $0113C8	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $01146E	b	called only from $0113C8, which nothing refers to	$011442 $011452 $011460	call
-$011988	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$011988	a	a data table loaded by the code at $011856	-	pointer
 $011C74	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$0125F6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0125F6	a	a data table read by the code at $0125D8	-	after-return
 $0128DC	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $012AAE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$013220	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$01362A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$013724	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$013B02	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$013B5C	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$013220	a	a data table loaded by the code at $013218	-	pointer
+$01362A	a	a data table read by the code at $013622 and $013626	-	after-return
+$013724	a	a data table loaded by the code at $01371C	-	pointer
+$013B02	a	a data table loaded by the code at $013AFA	-	pointer
+$013B5C	a	a data table loaded by the code at $013B54	-	pointer
 $013BC2	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$013ED0	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$013ED0	a	a data table read by the code at $013EC2	-	after-return
 $013FE4	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $01409A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $0140B4	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$0140E4	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$01426E	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$014320	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0145AE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$0145E6	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0146EA	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$014A84	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$014D36	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$014EAA	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0155B2	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0140E4	a	a data table loaded by the code at $0140DC	-	pointer
+$01426E	a	a data table loaded by the code at $014266	-	pointer
+$014320	a	a data table loaded by the code at $014318	-	pointer
+$0145AE	a	a data table read by the code at $014562	-	after-return
+$0145E6	a	a data table loaded by the code at $0145DE	-	pointer
+$0146EA	a	a data table loaded by the code at $0146E2	-	pointer
+$014A84	a	a data table loaded by the code at $014A7C	-	pointer
+$014D36	a	a data table loaded by the code at $014D2E	-	pointer
+$014EAA	a	a data table loaded by the code at $014EA2	-	pointer
+$0155B2	a	a data table read by the code at $0155A0	-	after-return
 $01585A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $017920	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $01793E	b	after a return; no branch, call, table or pointer refers to it	-	after-return
 $017F06	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$017F26	b	after a return; no branch, call, table or pointer refers to it	-	after-return
-$018A1E	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$017F26	a	a data table read by the code at $017EE6	-	after-return
+$018A1E	a	a data table loaded by the code at $018A10	-	pointer
 $018A50	e	colour loader reached through $018A3A	$018A3A	call
 $018A90	e	table $018A82 by $FFFF18: only player 2 in the game	$018A88	call
-$018C34	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$01933A	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
-$0199B6	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$018C34	a	a data table loaded by the code at $018C22	-	pointer
+$01933A	a	a data table loaded by the code at $019332	-	pointer
+$0199B6	a	a data table loaded by the code at $019870	-	pointer
 $0654DA	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
 $072B06	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
 $072DCC	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return

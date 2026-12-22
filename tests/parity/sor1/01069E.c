@@ -3,8 +3,10 @@
  *
  * @sweep FFF00A 0 256 --step 256
  * @sweep FFF00B 0 255
+ * @sweep FFF00A 0 0 --set8 FFF00A 91 --set8 FFF00B 92 --set8 FFF00C 93 --setreg D7 94
  * @mutant s/== request) return/== request) break/
  * @mutant s/SLOTS = 3/SLOTS = 2/
+ * @mutant s/SLOTS = 3/SLOTS = 4/
  */
 #include "sor2_parity_entry.h"
 

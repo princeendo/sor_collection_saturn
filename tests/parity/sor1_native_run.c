@@ -45,6 +45,7 @@ static vdp_shadow_t s_shadow;
 static unsigned long s_ticks, s_lost;
 static uint32_t s_outside, s_unread;
 static bool s_is_outside, s_is_unread;
+static bool s_on_fiber; /* the main loop's code runs, not the VBlank handler's */
 
 static struct {
     uint32_t addr, value;
@@ -80,6 +81,11 @@ static uint32_t ref_read32(void *c, uint32_t a) { return record(a, 4u, s_bus.rea
 
 /* --- the platform boundary (sor1_game.h) --- */
 
+/* The run stops at this tick: the main loop's code goes no further. */
+static void stop_logic(void) {
+    while (s_on_fiber) sor_yield_frame();
+}
+
 void sor1_reset(void); /* $000208, into the main loop: never returns */
 void sor1_vblank_interrupt(void); /* $019D16 */
 __attribute__((weak)) void sor1_reset(void) { sor1_outside_slice(0x000208u); }
@@ -98,9 +104,11 @@ const uint8_t *sor1_fault(uint32_t addr, uint32_t len) {
 void sor1_outside_slice(uint32_t pc) {
     if (!s_is_outside) s_outside = pc;
     s_is_outside = true;
-    for (;;) sor_yield_frame(); /* the run stops at this tick */
+    stop_logic();
 }
 void sor1_wait_vblank(void) {
+    if (!s_on_fiber) sor1_outside_slice(0x01050Cu); /* no wait belongs in the handler */
+    if (!s_on_fiber) return;
     do {
         sor_yield_frame();
     } while (sor1_r8(0xFFFA00u) != 0u);
@@ -121,6 +129,7 @@ uint32_t sor1_dev_read(uint32_t addr, uint8_t size) {
         return s_reads[s_head++ % READ_QUEUE].value;
     }
     (void)sor1_fault(addr, size);
+    stop_logic(); /* a poll would never end */
     return 0u;
 }
 /* A VDP DMA's source bytes (sor2_vdp_port.h). */
@@ -150,7 +159,10 @@ static bool compare(md_system_t *sys, unsigned long tick) {
     if (s_reference_only) return !s_bad;
 
     if (tick >= 2u) sor1_vblank_interrupt(); /* the reference's first frame has none (md_bus.c) */
-    if (!lost && !sor_fiber_resume(&s_fiber)) {
+    s_on_fiber = true;
+    const bool alive = lost || sor_fiber_resume(&s_fiber);
+    s_on_fiber = false;
+    if (!alive) {
         printf("tick %lu: the native logic returned\n", tick);
         return false;
     }

@@ -2,7 +2,9 @@
 
 from typing import Any
 
-from tools.decomp.sor1_m32 import batches
+import pytest
+
+from tools.decomp.sor1_m32 import batches, check
 
 
 def _cut(needs: dict[int, set[int]], size: int, limit: int) -> list[tuple[int, ...]]:
@@ -33,3 +35,19 @@ def test_small_levels_share_a_batch() -> None:
 def test_a_recursive_group_is_never_split() -> None:
     needs: dict[int, set[int]] = {1: set(), 2: {3}, 3: {2, 1}}
     assert _cut(needs, 60, 100) == [(1, 1, 1), (2, 2, 2), (3, 2, 2)]
+
+
+def test_the_queue_stops_on_a_dropped_entry_or_a_table_cut_short() -> None:
+    routine = {"how": "call", "ranges": [["000100", "000102", "1"]]}
+    manifest = {
+        "routines": [{"start": "000100", **routine}],
+        "tables": [
+            {"kind": "pc16", "entries": ["000200"], "sites": ["000100"]},
+            {"kind": "passed", "entries": ["000200"], "sites": ["000120"]},
+        ],
+    }
+    check(manifest, [(0x200, 0x100), (0x300, 0x110), (0x300, 0x120)], set())
+    with pytest.raises(SystemExit, match=r"in no table: \$000100->\$000300"):
+        check(manifest, [(0x300, 0x100)], set())
+    with pytest.raises(SystemExit, match=r"dropped but reached: \$000200"):
+        check(manifest, [], {0x200})

@@ -12,7 +12,8 @@
 #
 # Specs (tests/parity/sor1/XXXXXX.c) take these directives of
 # sor2_parity_entry.h: @sweep, @mutant, @capture-at, @unreplayable, @dead,
-# @through-waits and @interrupt.
+# @through-waits, @interrupt and @whole-game (code that never returns, such as the
+# reset and the main loop: tests/parity/sor1_native_run.sh checks it instead, once).
 #
 # Usage: tests/parity/sor1_parity.sh OUT_DIR
 #   ROM         default local/inputs/streets-of-rage-world.gen
@@ -21,6 +22,7 @@
 #   ROUTES      only these routes; default all of research/m3.1b-routes/ but
 #               2p-souther-fault, which ends in the game's own crash
 #   MAX         calls kept of each entry on each route (default 32)
+#   NATIVE_RUN  a report of sor1_native_run.sh to use for the @whole-game entries
 #   JOBS        route replays at once (default 4)
 #   CAPS_CACHE  a directory of captures to reuse and add to
 # Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
@@ -65,6 +67,7 @@ for e in $entries; do
         fail "$e FAIL: no spec $specs/$e.c"
         continue
     fi
+    flag "$e" whole-game && continue
     at=$(spec "$e" capture-at | tr -d '$')
     echo "${at:-$e}" >> "$out/capture.names"
 done
@@ -81,7 +84,7 @@ dir=$OUT/caps/$1
 rm -rf "${dir:?}"
 mkdir -p "$dir"
 if [ -n "${CAPS_CACHE:-}" ]; then
-    key=$(cat "$OUT/ref.hash" "$OUT/capture.list" "$script" | shasum -a 256 | cut -c1-32)-$1
+    key=$(cat "$OUT/ref.hash" "$OUT/capture.list" "$script" tools/decomp/sor1_routes.sh "$0" | shasum -a 256 | cut -c1-32)-$1
     if [ -f "$CAPS_CACHE/$key/done" ]; then
         cp "$CAPS_CACHE/$key"/* "$dir/"
         exit 0
@@ -123,8 +126,22 @@ runner "$out/sor1_parity" none none -O1 -g -fsanitize=address,undefined -fno-san
 # A mutant that loops forever is stopped (and so caught) by a CPU time limit.
 mutant_run() { (ulimit -t 120; "$out/mutant" "$rom" "$core" "$@") > /dev/null 2>&1; }
 
+native=
 for e in $entries; do
     [ -f "$specs/$e.c" ] || continue
+    if flag "$e" whole-game; then
+        if [ -z "$native" ]; then
+            native=${NATIVE_RUN:-$out/native/native_run.txt}
+            [ -n "${NATIVE_RUN:-}" ] || CORE="$core" MODE=native tests/parity/sor1_native_run.sh "$out/native" > /dev/null || true
+        fi
+        verdict=$(tail -n 1 "$native" 2> /dev/null || true)
+        if [ "$verdict" = "native run: PASS" ]; then
+            say "$e plain pass: the whole-game native run passes ($native)"
+        else
+            fail "$e FAIL: the whole-game native run does not pass (\"$verdict\" in $native)"
+        fi
+        continue
+    fi
     at=$(spec "$e" capture-at | tr -d '$')
     at=${at:-$e}
     caps="$out/$e.caps"
@@ -157,7 +174,7 @@ EOF_DEAD
     while read -r sweep; do
         r=pass
         # shellcheck disable=SC2086
-        "$out/sor1_parity" "$rom" "$core" "$caps" $opts --max 128 --sweep $sweep > "$out/$e.sweep.txt" \
+        "$out/sor1_parity" "$rom" "$core" "$caps" $opts --spread 128 --sweep $sweep > "$out/$e.sweep.txt" \
             2>> "$out/$e.err" || { r=FAIL; good=0; }
         say "$e sweep [$sweep] $r: $(tail -n 1 "$out/$e.sweep.txt")"
     done < "$out/$e.sweeps"
@@ -190,7 +207,7 @@ EOF_DEAD
         while read -r sweep; do
             [ "$caught" = 0 ] || break
             # shellcheck disable=SC2086
-            mutant_run "$caps" $opts --max 128 --sweep $sweep || caught=1
+            mutant_run "$caps" $opts --spread 128 --sweep $sweep || caught=1
         done < "$out/$e.sweeps"
         if [ "$caught" = 1 ]; then say "$e mutant [$expr] rejected"; else fail "$e mutant [$expr] NOT REJECTED"; fi
     done < "$out/$e.mutants"
