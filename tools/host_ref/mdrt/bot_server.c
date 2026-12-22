@@ -40,7 +40,8 @@
 #include "../sor2_lifted_seed/sor2/sor2.h"
 #endif
 
-enum { LINE_MAX_BYTES = 1 << 20, MAX_SPANS = 4096 };
+/* A token and its separator take two bytes, so no line has more spans. */
+enum { LINE_MAX_BYTES = 1 << 20, MAX_SPANS = LINE_MAX_BYTES / 2 };
 
 static md_system_t s_sys;
 static uint8_t s_wram[MD_WRAM_SIZE];

@@ -34,4 +34,5 @@ gives player 2 Start). `--hold-life` holds both players' life
 FILE` writes the first frame each instruction start ran. `bot_server` takes
 the same `--lag-free` and two-port spans; `sor2_bot.py --reference` records
 routes on the reference, `--p2 mirror` with player 2 copying player 1.
+`sor1_bot.py` does the same for *SoR1* ([routes](../../research/m3.1b-routes.md)).
 `tools/decomp/` holds the enumeration and parity tools that use it.

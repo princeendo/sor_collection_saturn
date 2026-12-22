@@ -47,5 +47,13 @@ int main(void) {
             assert(memcmp(before, wram, sizeof wram) == 0); /* nothing else written */
         }
     }
+    /* SoR1: the players' fight against each other must be able to end. */
+    memset(wram, 0, sizeof wram);
+    put16(0xFF00u, 0x16u);
+    put16(0xB800u, 0x0100u);
+    put16(0xB832u, 5u);
+    wram[0xFA43u] = 1u;
+    md_sor1_hold_life(wram);
+    assert(get16(0xB832u) == 5u);
     return 0;
 }

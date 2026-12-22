@@ -56,10 +56,11 @@ static inline void md_sor2_hold_life(uint8_t *wram) {
 /*
  * The same for Streets of Rage 1 (M3.1b-ref): life is the word +$32 of the
  * objects at $FFB800 and $FFB880, full at 80. Only in play (mode word
- * $FFFF00 = $16): other modes use these slots for other objects.
+ * $FFFF00 = $16): other modes use these slots for other objects. Not while the
+ * players fight each other ($FFFA43, set at $011FB8), or that fight never ends.
  */
 static inline void md_sor1_hold_life(uint8_t *wram) {
-    if (wram[0xFF00u] != 0u || wram[0xFF01u] != 0x16u) return;
+    if (wram[0xFF00u] != 0u || wram[0xFF01u] != 0x16u || wram[0xFA43u] != 0u) return;
     for (uint32_t obj = 0xB800u; obj <= 0xB880u; obj += 0x80u) {
         const uint16_t life = (uint16_t)((wram[obj + 0x32u] << 8) | wram[obj + 0x33u]);
         if (wram[obj] != 0u && life >= 1u && life < 80u) {
