@@ -503,6 +503,7 @@ class Graph:
                     else self.pc16_table(insn.pc_index_base)
                 )
                 self.note_table(insn.pc_index_base, "pc16", targets, insn.pc)
+                pending.clear()  # the index read before it belongs to this jump
                 r.jump_tables.add(insn.pc_index_base)
             elif (
                 insn.op & 0x38
