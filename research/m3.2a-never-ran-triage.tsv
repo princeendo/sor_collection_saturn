@@ -1,0 +1,195 @@
+entry	class	reason	callers	how
+$000200	b	CPU exception vectors: runs on into the reset; only after a CPU fault	-	vector
+$000202	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$000204	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00022C	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$000434	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$000502	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$000518	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$000524	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$000734	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$000744	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$000882	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$000B22	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$000D66	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$000D6C	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$000FA0	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$00117A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$001336	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$0013E6	e	options screen lines shown when $FFFA7B is set (at $00116E); no route sets it	$0011AE	call
+$001408	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$001412	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$001430	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$00145A	e	options screen lines shown when $FFFA7B is set (at $00116E); no route sets it	$0011B2	call
+$001578	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$001600	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$001706	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$001708	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0017F0	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$0018F6	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$002100	e	player state in $001CE2 no route enters	$001C98	call
+$00211C	e	player state in $001CE2 no route enters	$001C98	call
+$0022D0	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$002AE0	e	player state in $001CE2 no route enters	$001C98	call
+$002C70	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$002D9A	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$003244	a	a word inside $003230; table $002D00 read past its end	-	data-pointer
+$003800	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$003B74	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$005200	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$005202	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$005234	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$005242	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005244	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005250	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005254	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005350	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$005444	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005452	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$005500	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005502	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005520	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005522	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005524	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005534	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$005542	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00554E	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$005554	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	record-pointer
+$005566	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$005904	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$006192	a	its one caller, $0061C6, is a table word ($61CA) decoded as BSR	$0061C6	call
+$0061C6	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0062BA	e	object state in $005C36 no route enters	$005C28	call
+$006610	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$006DEA	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0070C0	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$007252	e	object state in $007226 no route enters	$00721E	call
+$007266	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$007270	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$007276	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$0072F4	e	object state in $007226 no route enters	$00721E	call
+$007312	e	object state in $007226 no route enters	$00721E	call
+$00733A	e	object state in $007226 no route enters	$00721E	call
+$007340	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$007356	e	object state in $007226 no route enters	$00721E	call
+$007618	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00764C	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00766A	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0077B4	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$007C78	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$007E28	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0080AE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$008484	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$008642	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$009234	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00A99A	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00A9A4	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00A9B0	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00ACA6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00ACE8	b	called only from $00ACA6, which nothing refers to	$00ACD4 $00ACDE	call
+$00AF36	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00B1EA	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00B1EE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00B1F6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00B1FE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00B200	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00B202	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00B206	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00B20A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00B36A	e	RTS, the handler of the unused object kinds in $00B236	$00ADB2 $00AE30	call
+$00B5A0	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00BAA8	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00BB2A	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00BB60	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00BBA6	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00BC00	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00BC6E	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00BCB4	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00BECC	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00BFF2	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00C492	e	object kind $81 in $00B236	$00ADB2 $00AE30	call
+$00C544	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00C89C	e	object kind $80 in $00B236	$00ADB2 $00AE30	call
+$00C8F2	e	object kind $88 in $00B236	$00ADB2 $00AE30	call
+$00C8FA	a	a word or pointer in data that looks like an address; no code uses it as one	-	pointer
+$00C92C	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00C982	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00C9D8	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00CA2E	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00CBE0	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$00CCFA	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00CD34	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00CFCA	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00D0B4	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00D124	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00D5D0	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00DBC8	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00DFF0	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$00E8B6	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$00F53C	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$00F8C8	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00FFF4	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$00FFFC	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	data-pointer
+$010000	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$010002	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$010008	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$010020	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$01006C	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$010070	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$010074	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$01007A	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$01007E	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$010086	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$01008A	a	a word or pointer in data that looks like an address; no code uses it as one	-	data-pointer
+$010534	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$010690	e	50 Hz console only ($FFFF44 bit 6): skips a sound-driver call now and then	$01A098	call
+$0106D6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0106E6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0109EA	e	table $0109D6 by $FFFF18: only player 2 in the game	$0109DC	call
+$010D08	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0110A8	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0113C8	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$01146E	b	called only from $0113C8, which nothing refers to	$011442 $011452 $011460	call
+$011988	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$011C74	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0125F6	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0128DC	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$012AAE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$013220	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$01362A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$013724	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$013B02	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$013B5C	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$013BC2	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$013ED0	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$013FE4	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$01409A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0140B4	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0140E4	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$01426E	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$014320	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0145AE	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$0145E6	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0146EA	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$014A84	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$014D36	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$014EAA	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0155B2	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$01585A	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$017920	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$01793E	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$017F06	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$017F26	b	after a return; no branch, call, table or pointer refers to it	-	after-return
+$018A1E	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$018A50	e	colour loader reached through $018A3A	$018A3A	call
+$018A90	e	table $018A82 by $FFFF18: only player 2 in the game	$018A88	call
+$018C34	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$01933A	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0199B6	a	a word or pointer in data that looks like an address; no code uses it as one (lands in code that ran)	-	pointer
+$0654DA	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
+$072B06	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
+$072DCC	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
+$0730BA	s	inside the sound driver ($072000 up): M3.3-audio	$073006	call
+$073538	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
+$07353A	s	inside the sound driver ($072000 up): M3.3-audio	-	pointer
+$0737D6	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return

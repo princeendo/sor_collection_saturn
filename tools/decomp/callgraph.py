@@ -253,7 +253,8 @@ class Graph:
         self, tables: Iterable[int], bases: Iterable[int], signed: bool = True
     ) -> set[int]:
         """Entries base + s16(word) of the word tables at `tables`, each stopping
-        before the lowest target above it (code follows its table). Unsigned:
+        before the lowest target above it (code follows its table); a zero word
+        is an unused slot. Unsigned:
         MOVEA.L of a Dn whose high word (`bases`) was set before the read."""
         out: set[int] = set()
         for table in tables:
@@ -261,8 +262,12 @@ class Graph:
                 bound = None
                 for e in range(table, table + 2 * MAX_TABLE, 2):
                     w = self.rom.u16(e)
-                    if w is None or w == 0 or (bound is not None and e >= bound):
+                    if w is None or (bound is not None and e >= bound):
                         break
+                    if w == 0:
+                        if bound is None:
+                            break  # nothing says where this table ends
+                        continue  # an unused slot (SoR1's player states, $001CE2)
                     t = (base + (_s16(w) if signed else w)) & 0xFFFFFF
                     if not self.sound(t):
                         if e == table:
