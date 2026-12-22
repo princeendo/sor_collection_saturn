@@ -125,7 +125,7 @@ def main() -> None:
                 choice = "ending"
                 start = "12:S/S 49:-" if two else "12:S 49:-"
                 spans = start if now["mode"] == MODE_CLEAR else "60:-"
-                if now["mode"] < MODE_STAGE:  # back at the logo or the title
+                if now["mode"] < MODE_STAGE:  # ranking, logo or title
                     break
             elif now["mode"] != MODE_PLAY:
                 choice, spans = "start", "12:S 48:-"

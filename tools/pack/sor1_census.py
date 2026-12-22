@@ -70,7 +70,9 @@ EFFECTS = range(0xA0, 0xD0)
 EFFECT_TABLE = 0x73B56
 SAMPLES = range(0xD0, 0xDC)  # posts $86-$91 to the Z80
 COMMANDS = {0xE0: "music fade-out", 0xE1: "stop all", 0xE2: "stop effects"}
-STOP_ALL_TOO = range(0xE3, 0x100)  # $072D7A: $E3's branch, and all above it
+# $072D7A: $E3's branch, and all above it. $E9 up are past the priority table
+# ($072824), so the queue drops them while a sound of higher priority plays.
+STOP_ALL_TOO = range(0xE3, 0x100)
 PAUSE_COMMAND = 0xF9  # sequence command that toggles the driver's pause flag
 FM_CHANNELS = {2: "FM 3", 4: "FM 5"}
 EFFECT_START, EFFECT_EVERY = 1800, 1200

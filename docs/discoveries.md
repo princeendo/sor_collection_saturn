@@ -2065,7 +2065,7 @@ D-134. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 
 ## D-139 — All of *SoR1*'s art fits in stock RAM at once (M3.1b-census, 2026-12-22)
 
-**Confirmed, Host.** The World cartridge's 131 compressed streams (three only on a Japanese console) unpack to
+**Confirmed, Host.** The World cartridge's 131 compressed streams (four only on a Japanese console) unpack to
 435,010 B, under the 520,192 B stage region. The three players' art is 126,250 B
 together, under one 160 KiB slot. Everything that is not graphics, the
 sound driver and its data included, is 189,646 B, under the 416 KiB `CORE.PAK` budget. *SoR1* can read all its packs once

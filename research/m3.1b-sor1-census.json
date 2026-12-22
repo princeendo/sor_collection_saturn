@@ -77,7 +77,7 @@
   ]
  },
  "residency": {
-  "accesses": 528660,
+  "accesses": 529612,
   "first_unmapped": [],
   "unmapped": 0
  },
@@ -202,7 +202,7 @@
    {
     "class": "music",
     "number": "81",
-    "requests": 22
+    "requests": 24
    },
    {
     "class": "music",
@@ -212,7 +212,7 @@
    {
     "class": "music",
     "number": "83",
-    "requests": 29
+    "requests": 33
    },
    {
     "class": "music",
@@ -262,7 +262,7 @@
    {
     "class": "music",
     "number": "8D",
-    "requests": 11
+    "requests": 13
    },
    {
     "class": "music",
@@ -287,22 +287,22 @@
    {
     "class": "effect, FM 3",
     "number": "A0",
-    "requests": 4911
+    "requests": 4917
    },
    {
     "class": "effect, FM 3",
     "number": "A1",
-    "requests": 7513
+    "requests": 7681
    },
    {
     "class": "effect, FM 3",
     "number": "A2",
-    "requests": 4643
+    "requests": 4655
    },
    {
     "class": "effect, FM 3",
     "number": "A3",
-    "requests": 19794
+    "requests": 19818
    },
    {
     "class": "effect, FM 3",
@@ -312,12 +312,12 @@
    {
     "class": "effect, FM 3",
     "number": "A5",
-    "requests": 29
+    "requests": 37
    },
    {
     "class": "effect, FM 3",
     "number": "A6",
-    "requests": 31974
+    "requests": 31988
    },
    {
     "class": "effect, FM 3",
@@ -342,12 +342,12 @@
    {
     "class": "effect, FM 3",
     "number": "AB",
-    "requests": 4
+    "requests": 6
    },
    {
     "class": "effect, FM 3",
     "number": "AC",
-    "requests": 39
+    "requests": 41
    },
    {
     "class": "effect, FM 3",
@@ -357,7 +357,7 @@
    {
     "class": "effect, FM 5",
     "number": "AE",
-    "requests": 136
+    "requests": 138
    },
    {
     "class": "effect, FM 3",
@@ -377,7 +377,7 @@
    {
     "class": "effect, FM 3",
     "number": "B2",
-    "requests": 22494
+    "requests": 22517
    },
    {
     "class": "effect, FM 3",
@@ -392,7 +392,7 @@
    {
     "class": "effect, FM 3",
     "number": "B5",
-    "requests": 80
+    "requests": 82
    },
    {
     "class": "effect, FM 3",
@@ -512,12 +512,12 @@
    {
     "class": "effect, FM 3",
     "number": "CD",
-    "requests": 41
+    "requests": 43
    },
    {
     "class": "effect, FM 3",
     "number": "CE",
-    "requests": 136
+    "requests": 138
    },
    {
     "class": "effect, FM 3",
@@ -537,7 +537,7 @@
    {
     "class": "DAC sample $88",
     "number": "D2",
-    "requests": 655
+    "requests": 659
    },
    {
     "class": "DAC sample $89",
@@ -567,12 +567,12 @@
    {
     "class": "DAC sample $8E",
     "number": "D8",
-    "requests": 1868
+    "requests": 1875
    },
    {
     "class": "DAC sample $8F",
     "number": "D9",
-    "requests": 1840
+    "requests": 1843
    },
    {
     "class": "DAC sample $90",
@@ -582,7 +582,7 @@
    {
     "class": "DAC sample $91",
     "number": "DB",
-    "requests": 1723
+    "requests": 1725
    },
    {
     "class": "music fade-out",
@@ -592,7 +592,7 @@
    {
     "class": "stop all",
     "number": "E1",
-    "requests": 127
+    "requests": 129
    },
    {
     "class": "stop effects",
