@@ -44,9 +44,10 @@ A subtask that is too large for one review (`M3.2b` above all) is split into
 rows of its own in TASKS.md, and each row passes the gate.
 
 **Usage.** A subtask costs at least six reviews. Check plan usage before
-every round. Start no agent once the weekly window is at 90% (Colin,
-2026-12-22; it was 80%) or the 5-hour window at 80%, and never use paid extra usage. At a limit: commit, write the next step in
-TASKS.md, and stop.
+every round. Start no agent once the weekly window is at 97% (Colin,
+2026-12-22) or when a round could take the 5-hour window past 95%. Past 95% of the 5-hour
+window, stop until Colin resumes by hand (Colin, 2026-12-23). Never use paid extra usage. At a
+limit: commit, write the next step in TASKS.md, and stop.
 
 ## `M3.1b`, split
 
