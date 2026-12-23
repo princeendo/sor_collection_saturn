@@ -72,8 +72,8 @@ SIDE_RATIO = (
 )
 # A play has stopped once a channel stays within this for SILENCE s. Measured:
 # after a stop, at most 3 (M2.1b review, S2_13 and S2_18 captures). The quietest
-# 0.4 s of a looping stream peaks at 752 (S2_08; all 43 streams decoded, M3.1c),
-# but for S1_91's first 0.65 s, before any seam, and S2_0B.
+# 0.4 s of a looping stream peaks at 892 in the file, 752 at the output (S2_08; all
+# 43 streams decoded, M3.1c), but for S1_91's first 0.65 s, before any seam, and S2_0B.
 # shortcut: S2_0B's loop ends in 5 s of silence, which reads as a stop and leaves its
 # seams nothing to fit; check its repeats' timing by hand until a song must loop so.
 STOP_LEVEL = 16
