@@ -64,7 +64,7 @@ routes=${ROUTES:-$(sor1_routes)}
 for r in $routes; do rm -f "$out/$r.ok"; done
 export OUT="$out" ROM="$rom" CORE="$core" ONLY="$only"
 # shellcheck disable=SC2086
-printf '%s\n' $routes | xargs -P "${JOBS:-4}" -I R sh "$out/route.sh" R || true
+printf '%s\n' $routes | xargs -P "${JOBS:-4}" -n 1 sh "$out/route.sh" || true
 
 ok=1
 for r in $routes; do

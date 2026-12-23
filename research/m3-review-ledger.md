@@ -63,3 +63,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1c` | 7 | `aa746ec` | 1 issue: every song starts at the chip's resting level, a step from the Saturn's zero | none | No | Yes |
 | `M3.1c` | 8 | `e47fcbbe` | 2 issues: the `S1_90` stream row had another run's residual; *SoR2*'s total was the old one | 3 issues: the same two, and the analyser changed three times, not twice | No | Yes |
 | `M3.1c` | 9 | `a6b7a1d1` | 1 issue: the research log still says two analyser rules were wrong, not three | none | No | Yes |
+| `M3.1c` | 10 | `908afb4a` | none | 1 issue: no unit test fails when the packer's byte-for-byte check is switched off | No | Yes |
+| `M3.2a` | 12 | `872555b7` | 2 issues in the faster parity script: a stopped run's objects are linked into the next run in the same folder; Ctrl-C leaves its workers running | 1 issue: the same stale objects | No | Yes |

@@ -45,6 +45,17 @@ max=${MAX:-32}
 jobs=${JOBS:-4}
 report="$out/parity.txt"
 : > "$report"
+# A stopped run leaves objects and claimed entries: none may reach this one.
+rm -rf "${out:?}/san" "${out:?}/plain" "${out:?}/work"
+# A background job ignores Ctrl-C: stop them all when the script ends.
+stop_tree() {
+    kids=$(pgrep -P "$1" || true)
+    [ "$1" = "$$" ] || kill "$1" 2> /dev/null || true
+    for k in $kids; do stop_tree "$k"; done
+}
+trap 'stop_tree $$' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 ok=1
 say() { printf '%s\n' "$*" >> "$report"; }
 fail() { say "$*"; ok=0; }
@@ -105,7 +116,7 @@ EOF
 { cat $m/*.c $m/*.h "$rom" | shasum -a 256; echo "$max"; } > "$out/ref.hash"
 export OUT="$out" MAX="$max" ROM="$rom"
 # shellcheck disable=SC2086
-printf '%s\n' $routes | xargs -P "$jobs" -I R sh "$out/capture_route.sh" R || true
+printf '%s\n' $routes | xargs -P "$jobs" -n 1 sh "$out/capture_route.sh" || true
 for r in $routes; do
     [ -f "$out/caps/$r/done" ] || fail "route $r FAIL: no captures: $(tail -n 1 "$out/caps/$r/err" 2> /dev/null)"
 done
@@ -258,7 +269,6 @@ worker() {
         echo "$ok" > "$work/ok"
     done
 }
-rm -rf "${out:?}/work"
 mkdir -p "$out/work"
 pids=
 n=0

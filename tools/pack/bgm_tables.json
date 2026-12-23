@@ -8,6 +8,7 @@
   "tracks": [
    {
     "name": "S2_00",
+    "adp_sha256": "e61cd46b2ed9a0ddce7ae45d23e1c3dd449a312b25c1acbe1ef702cac0cb3dc6",
     "request": "0x0100",
     "frames": 14941,
     "period_frames": 5376,
@@ -15,6 +16,7 @@
    },
    {
     "name": "S2_01",
+    "adp_sha256": "f7f58853912cd82883f6319c179af3fab41069fb1585feee97abdd5dd560fb50",
     "request": "0x0101",
     "frames": 13138,
     "period_frames": 4480,
@@ -22,6 +24,7 @@
    },
    {
     "name": "S2_02",
+    "adp_sha256": "71ec193f12e6748ffab6462d05d6bc654f7722dae3217f2f435f7b6973e67a9a",
     "request": "0x0102",
     "frames": 18529,
     "period_frames": 6272,
@@ -29,6 +32,7 @@
    },
    {
     "name": "S2_03",
+    "adp_sha256": "a0f6a598d8162326c3e0a924c31d2e4a2b36649a9beb31ceeeb6ad5f9c390921",
     "request": "0x0103",
     "loop": "musical",
     "period_frames": 2160,
@@ -37,6 +41,7 @@
    },
    {
     "name": "S2_04",
+    "adp_sha256": "539dd53dcae25218c42b472bc079fea3abacf55c6de22b4f39f326f5dc65b390",
     "request": "0x0104",
     "loop": "musical",
     "period_frames": 2592,
@@ -45,6 +50,7 @@
    },
    {
     "name": "S2_05",
+    "adp_sha256": "865cf84192d7701ef4d0c185de526359724f73286cec37b82eb25e10bb9a5f37",
     "request": "0x0105",
     "frames": 14888,
     "period_frames": 6272,
@@ -52,6 +58,7 @@
    },
    {
     "name": "S2_06",
+    "adp_sha256": "ecc3e80ac192b53b7d2b5c7ceda14f2adef71bce07d5b4972b7bc6ba4b5850d0",
     "request": "0x0106",
     "frames": 9816,
     "period_frames": 4032,
@@ -59,6 +66,7 @@
    },
    {
     "name": "S2_07",
+    "adp_sha256": "b49101a759b87aa7845017a35e1be01ddd69f11cb247a623f712f320ceb676ea",
     "request": "0x0107",
     "loop": "musical",
     "period_frames": 7680,
@@ -67,6 +75,7 @@
    },
    {
     "name": "S2_08",
+    "adp_sha256": "6a17e61b3277e13cb65db45b79d0dc90ae0a2853396f2a259f7df528bd1eefce",
     "request": "0x0108",
     "loop": "musical",
     "period_frames": 6256,
@@ -75,6 +84,7 @@
    },
    {
     "name": "S2_09",
+    "adp_sha256": "8095fb24a7abe4163e32490f71bf118c3108a2d09d13614a0a4fe8d3f92d57c3",
     "request": "0x0109",
     "loop": "musical",
     "period_frames": 5120,
@@ -83,6 +93,7 @@
    },
    {
     "name": "S2_0A",
+    "adp_sha256": "d1848c3d5b5ac1cc8067c8b9a9166b7915bff0f2144fa2604cfd14541d9906e2",
     "request": "0x010A",
     "loop": "musical",
     "period_frames": 9216,
@@ -91,6 +102,7 @@
    },
    {
     "name": "S2_0B",
+    "adp_sha256": "546e92f2e1abe26c29c05174167532406e19f7d99198747fb78ac840b3af7644",
     "request": "0x010B",
     "frames": 1750,
     "period_frames": 336,
@@ -98,6 +110,7 @@
    },
    {
     "name": "S2_0D",
+    "adp_sha256": "c1bcd0153857a682101d75a7bb12a2731483702769cb6d92214962de38615bd1",
     "request": "0x010D",
     "frames": 12293,
     "period_frames": 5376,
@@ -105,6 +118,7 @@
    },
    {
     "name": "S2_0E",
+    "adp_sha256": "f0df9e795b5d6e311e6a34445c6ea2d5c75879cdeb7fc6e4c464195993d24a9a",
     "request": "0x010E",
     "loop": "musical",
     "period_frames": 3456,
@@ -113,6 +127,7 @@
    },
    {
     "name": "S2_0F",
+    "adp_sha256": "504d7bbfef78d9b8147c1324d7ef2f1ba05e4fc1cd24c06780107262565bbb2e",
     "request": "0x010F",
     "frames": 8668,
     "period_frames": 3584,
@@ -120,6 +135,7 @@
    },
    {
     "name": "S2_11",
+    "adp_sha256": "046d5ef2cac71baa66d37605ac2fc6ebe8d5cd572c101932e0847b6d77b87ac9",
     "request": "0x0111",
     "frames": 7770,
     "period_frames": 2688,
@@ -127,6 +143,7 @@
    },
    {
     "name": "S2_12",
+    "adp_sha256": "614813f8c6e4b2848c03a8f3fa2f33cdcf32a1372f9b5b08dbbd37db2cd3057f",
     "request": "0x0112",
     "frames": 18977,
     "period_frames": 6272,
@@ -134,6 +151,7 @@
    },
    {
     "name": "S2_13",
+    "adp_sha256": "39c042553931013e29d4d62b57fa8c5820a74d2dd2cc4797147a2f2600878ecc",
     "request": "0x0113",
     "frames": 5979,
     "period_frames": 1792,
@@ -141,6 +159,7 @@
    },
    {
     "name": "S2_14",
+    "adp_sha256": "5a1e840755d890363d071d30ad65c6b2fee801e8a236ee8331972d9625600adf",
     "request": "0x0114",
     "frames": 14969,
     "period_frames": 5376,
@@ -148,6 +167,7 @@
    },
    {
     "name": "S2_15",
+    "adp_sha256": "56ab4c84f97cdf920600da727fae1ab121f5600b5f5272c6c511446dc0bb3e6c",
     "request": "0x0115",
     "loop": "musical",
     "period_frames": 4224,
@@ -156,6 +176,7 @@
    },
    {
     "name": "S2_16",
+    "adp_sha256": "5a5487c25dddf84ccd31230135c2de969cc7d9c5dd073d1515fa136f7b9413fe",
     "request": "0x0116",
     "frames": 6997,
     "period_frames": 2688,
@@ -163,6 +184,7 @@
    },
    {
     "name": "S2_17",
+    "adp_sha256": "bef358867499afe8fdd11dd9bc4504e1b9b316035e7b247b1da97afff479f20b",
     "request": "0x0117",
     "loop": "musical",
     "period_frames": 67200,
@@ -171,6 +193,7 @@
    },
    {
     "name": "S2_18",
+    "adp_sha256": "c8a779eb7179634373f4ae81088c17af81697317ba14bcb4a608204e25da373f",
     "request": "0x0118",
     "loop": "musical",
     "period_frames": 1152,
@@ -179,6 +202,7 @@
    },
    {
     "name": "S2_19",
+    "adp_sha256": "41b0cdec65a8acacb92bfb723744cd15272372b3ce55e9d66e6db4d3d93db522",
     "request": "0x0119",
     "frames": 1200,
     "oneshot": true,
@@ -186,6 +210,7 @@
    },
    {
     "name": "S2_1A",
+    "adp_sha256": "fc8e5a60bab4c56f3247e30701aa40d09282a3aff9dc51fcfe8352e17372daf8",
     "request": "0x011A",
     "frames": 5099,
     "period_frames": 1792,
@@ -193,6 +218,7 @@
    },
    {
     "name": "S2_1B",
+    "adp_sha256": "57b94c1ac3d2a5478bc7f628b44d428b2aa7095dc41c16e856d65ab9d7f9c750",
     "request": "0x011B",
     "loop": "musical",
     "period_frames": 2304,

@@ -38,7 +38,7 @@ def test_layout_lists_each_stream_once_in_order() -> None:
     assert {k for k, _ in layout["streams"]} == set(pack_sor1.UNPACK)
 
 
-def test_a_stream_length_the_cartridge_does_not_read_stops_the_build(
+def test_a_stream_the_cartridge_reads_differently_stops_the_build(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Its extra bytes would be in no pack."""
@@ -53,6 +53,10 @@ def test_a_stream_length_the_cartridge_does_not_read_stops_the_build(
     monkeypatch.setattr(pack_sor1, "unpack_streams", lambda *_: art)
     monkeypatch.setattr(pack_sor1, "reference", lambda *_: [(b"a", 8), (b"b", 10)])
     with pytest.raises(ValueError, match=r"differently: \['\$000000'\]"):
+        pack_sor1.build(rom, tmp_path, tmp_path)
+    # The right lengths, but other bytes than the cartridge unpacks.
+    monkeypatch.setattr(pack_sor1, "reference", lambda *_: [(b"a", 9), (b"x", 8)])
+    with pytest.raises(ValueError, match=r"differently: \['\$000020'\]"):
         pack_sor1.build(rom, tmp_path, tmp_path)
 
 

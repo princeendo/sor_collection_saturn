@@ -63,7 +63,7 @@ EOF
 for s in $songs; do rm -rf "${out:?}/$s"; done
 export AUDIO="$audio" OUT="$out"
 # shellcheck disable=SC2086
-printf '%s\n' $songs | xargs -P "${JOBS:-3}" -I S sh "$out/song.sh" S || true
+printf '%s\n' $songs | xargs -P "${JOBS:-3}" -n 1 sh "$out/song.sh" || true
 
 ok=1
 for s in $songs; do
