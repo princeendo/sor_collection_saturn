@@ -58,6 +58,7 @@ $005554	i	a point inside $005218's code: lifted with it	-	record-pointer
 $005566	i	a point inside $005218's code: lifted with it	-	data-pointer
 $005904	a	a data table read by the code at $0058F8	-	after-return
 $006192	a	its one caller, $0061C6, is a table word ($61CA) decoded as BSR	$0061C6	call
+$0061AA	a	its one caller, $0061C8, is a table word ($61E0) decoded as BSR; $0061AA itself is the DBF of $00614E's loop, lifted with it	$0061C8	call
 $0061C6	a	a data table loaded by the code at $0061BE	-	pointer
 $0062BA	e	object state in $00625E no route enters	$005C28	call
 $006610	i	a point inside $00654E's code: lifted with it	-	data-pointer
