@@ -51,11 +51,11 @@ static void object_step(uint32_t object) {
     case 0x28u: sor1_outside_slice(0x00FC14u); break;
     case 0x29u: sor1_car_blow(object); break;
     case 0x2Au: sor1_outside_slice(0x00F7D0u); break;
-    case 0x30u: sor1_outside_slice(0x00B36Cu); break;
+    case 0x30u: sor1_boss_pair_one(object); break;
     case 0x31u: sor1_object_33b(object); break;
     case 0x33u: sor1_boss_chair(object); break;
     case 0x34u: sor1_shaker(object); break;
-    case 0x35u: sor1_outside_slice(0x00B378u); break;
+    case 0x35u: sor1_boss_fight(object); break;
     case 0x36u: sor1_shot(object); break;
     case 0x37u: sor1_shot_piece(object); break;
     case 0x38u: sor1_bounce_away(object); break;

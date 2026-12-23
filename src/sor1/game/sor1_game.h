@@ -1037,4 +1037,11 @@ void sor1_boss_fight(uint32_t object);                               /* $00B378 
 void sor1_boss_pair_one(uint32_t object);                            /* $00B36C */
 void sor1_scores_open(void);                                         /* $009128 */
 
+/* batch 82 */
+void sor1_z80_load(void);                                            /* $01061C */
+void sor1_first_screen_start(void);                                  /* $008EAC */
+void sor1_select_mode_start(void);                                   /* $00927C */
+
+
+
 #endif
