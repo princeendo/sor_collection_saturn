@@ -49,6 +49,25 @@ every round. Start no agent once the weekly window is at 97% (Colin,
 window, stop until Colin resumes by hand (Colin, 2026-12-23). Never use paid extra usage. At a
 limit: commit, write the next step in TASKS.md, and stop.
 
+## `M3.2b`, split for review
+
+`M3.2b` was lifted as one task, and all its checks passed on one commit (`3ba86ee5`). It is too large for one review, so
+it is reviewed in five rows, each with its own two reviewers and its own rounds. `M3.2b` is their roll-up: Done
+when all five are.
+
+| Row | What it covers | Size |
+| --- | --- | --- |
+| `M3.2b-check` | the coverage gate, the sites ledger, the whole-game run and the parity script | tools and ledgers |
+| `M3.2b-base` | batches 1 to 29 | 38 files, 5,876 lines |
+| `M3.2b-play` | players, menus, story, endings and the stage's script; `sor1_game.h`, `sor1_data.c`, `sor1_sound.c`, `sor1_unpack.c` (batches 30-36, 41-43, 45, 47, 67-68, 71, 80-83, 90) | 26 files, 5,911 lines |
+| `M3.2b-foes` | enemies and bosses; `sor1_enemy.h` (batches 44, 46, 49, 52-54, 70, 72-75) | 13 files, 6,823 lines |
+| `M3.2b-things` | objects, weapons, containers, scrolling and the panel (batches 40, 48, 50-51, 55-56, 60-66, 69) | 19 files, 4,656 lines |
+
+A batch's number is in its file names (`src/sor1/game/sor1_b<number>.c` and `_cold.c`). The spec in
+`tests/parity/sor1/` of an entry goes with the C file that has its `@routine` tag. A commit restarts the
+successive clean rounds only of the rows whose files it changes. A change to `sor1_game.h` counts for `play`, and
+for another row when it changes something that row's code uses.
+
 ## `M3.1b`, split
 
 This is why the card was split, as things stood on 2026-12-22 before
