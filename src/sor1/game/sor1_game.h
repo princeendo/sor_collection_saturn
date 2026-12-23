@@ -433,4 +433,45 @@ void sor1_object_clear(uint32_t object);                             /* $0171F8 
 void sor1_boss_depth_close(uint32_t boss);                           /* $01797E */
 void sor1_boss_sway(uint32_t boss, uint16_t above);                  /* $017A6E */
 
+/* batch 18 */
+typedef struct { uint32_t text, to; } sor1_text_cells_t;             /* $011708 */
+void sor1_scores_sort(void);                                         /* $0127BA */
+sor1_text_cells_t sor1_text_cells(uint32_t text, uint32_t to);       /* $011708 */
+void sor1_state_fall(uint32_t player);                               /* $002B38 */
+uint32_t sor1_block_four(uint32_t blocks, uint16_t block, uint32_t to, uint16_t row); /* $0078AE */
+void sor1_score_cells(uint32_t player);                              /* $01177A */
+void sor1_player_label(uint32_t player);                             /* $0117BC */
+void sor1_cell_send(uint32_t place, uint16_t cell);                  /* $00BAFE */
+uint32_t sor1_make_82(uint8_t value);                                /* $00C31E */
+void sor1_story_map_next(uint32_t object);                           /* $00C336 */
+void sor1_story_palette_next(uint32_t object);                       /* $00BE2E */
+void sor1_restart_check(void);                                       /* $009152 */
+uint32_t sor1_number_send(uint32_t digits, uint32_t command, uint32_t last, uint16_t first); /* $012888 */
+void sor1_scroll_a_add(uint16_t delta, uint32_t lines);              /* $00BA38 */
+void sor1_colour_446(uint32_t colour);                               /* $00CFA4 */
+void sor1_letter_start(uint32_t text);                               /* $0088F2 */
+void sor1_letter_fade(uint32_t text);                                /* $008942 */
+void sor1_letters_wait_start(void);                                  /* $0089BC */
+void sor1_letters_wait(void);                                        /* $0089C8 */
+void sor1_letters_again(void);                                       /* $0089D4 */
+void sor1_letter_fade_out(void);                                     /* $008A0C */
+
+/* batch 19 */
+void sor1_credits_roll(void);                                        /* $008A62 */
+void sor1_ending_hold(void);                                         /* $008D74 */
+void sor1_ending_fade_start(void);                                   /* $008D76 */
+void sor1_ending_fade(void);                                         /* $008D82 */
+void sor1_ending_start_wait(void);                                   /* $008DF6 */
+void sor1_ending_fade_out(void);                                     /* $008E1E */
+void sor1_options_name(uint16_t add);                                /* $0011D4 */
+void sor1_vram_d000_clear(void);                                     /* $007F30 */
+bool sor1_options_move(void);                                        /* $0014F2 */
+void sor1_player_lives_start(uint32_t player, uint32_t cell);        /* $00565C */
+void sor1_options_lives(uint16_t add);                               /* $0013E6 */
+void sor1_options_stage(uint16_t add);                               /* $00145A */
+void sor1_wait_state_6(uint32_t object);                             /* $0072F4 */
+void sor1_wait_state_8(uint32_t object);                             /* $00733A */
+void sor1_object_none(uint32_t object);                              /* $00B36A */
+uint8_t sor1_count_round(uint32_t counter, uint8_t first, uint8_t last); /* $010690 */
+
 #endif
