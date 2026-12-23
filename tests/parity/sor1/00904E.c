@@ -29,6 +29,7 @@
  * @sweep FFFF00 0 0 --set8 FFFC05 7F --set8 FFFA30 80 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB06 00 --set8 FFFB07 10 --set8 FFFF00 00 --set8 FFFF01 00
  * @sweep FFFF00 0 0 --set8 FFFC05 7F --set8 FFFA30 80 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB06 00 --set8 FFFB07 10 --set8 FFFF00 00 --set8 FFFF01 06
  * @sweep FFFF00 0 0 --set8 FFFC05 7F --set8 FFFA30 80 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB06 00 --set8 FFFB07 10 --set8 FFFF00 00 --set8 FFFF01 04
+ * @sweep FFFF00 0 0 --set8 FFFC05 00 --set8 FFFA30 05 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB06 00 --set8 FFFB07 00 --set8 FFFF00 00 --set8 FFFF01 06 --set8 FFFA31 05 --set8 FFFA33 04
  * @mutant / sor1_opening_mode(/,/^}/s/0xE1u/0xE2u/
  * @mutant / sor1_opening_mode(/,/^}/s/>= 0x16/>= 0x15/
  * @mutant / sor1_opening_mode(/,/^}/s/>= 0x16/> 0x16/

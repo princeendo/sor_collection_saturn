@@ -245,6 +245,7 @@
  * @sweep FFFF00 0 0 --set8 00000A 04 --set8 000030 08 --set8 000031 07 --set8 000042 B8 --set8 000043 00 --set8 000050 03 --set8 000051 05 --set8 FFB830 02 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB23 00 --set8 FFFF18 00
  * @sweep FFFF00 0 0 --set8 00000A 05 --set8 000030 08 --set8 000031 07 --set8 000042 B8 --set8 000043 00 --set8 000050 01 --set8 000051 05 --set8 FFB830 02 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB23 00 --set8 FFFF18 00
  * @sweep FFFF00 0 0 --set8 00000A 05 --set8 000030 08 --set8 000031 07 --set8 000042 B8 --set8 000043 00 --set8 000050 03 --set8 000051 05 --set8 FFB830 02 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB23 00 --set8 FFFF18 00
+ * @sweep FFFF00 0 0 --set8 000002 01 --set8 00000A 04 --set8 000030 08 --set8 000031 01 --set8 000040 01 --set8 000042 B8 --set8 000043 00 --set8 000051 01 --set8 FFB864 00 --set8 FFB865 00 --set8 FFB870 80 --set8 FFB871 01 --set8 FFB872 7F --set8 FFB873 FF --set8 FFB874 80 --set8 FFB875 01 --set8 FFB876 7F --set8 FFB877 FF --set8 FFB878 80 --set8 FFB879 01 --set8 FFB87A 7F --set8 FFB87B FF --set8 FFB87C 00 --set8 FFB87D 05 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFB23 00 --set8 FFFF18 01
  * @mutant s/x10u) != 0u) {/x10u) == 0u) {/
  * @mutant s/u) && (!/u) || (!/
  * @mutant s/y) || be/y) \&\& be/
