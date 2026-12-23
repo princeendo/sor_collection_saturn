@@ -32,6 +32,7 @@ void sor1_panel_send(void) {
         if (source == 0u) continue;
         sor1_dev_write(VDP_CTRL, 0x5B400003u + (i << 21), 4u);
         sor1_bar_tile(slot, source);
+        if (i == 1u) return; /* the bosses' bars wait a frame */
     }
     for (uint32_t i = 0; i < 2u; i++) {
         const uint32_t slot = 0xFFF502u + i * 6u;

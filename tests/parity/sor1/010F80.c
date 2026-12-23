@@ -20,6 +20,8 @@
  * @sweep FFFF00 0 0 --set8 FFFF00 00 --set8 FFFF01 14 --set8 FFFA7A 00 --set8 FFDE00 00 --set8 FFFA77 00 --set8 FFF500 00 --set8 FF6000 40 --set8 FF6001 00 --set8 FF6002 00 --set8 FF6003 03 --set8 FF6004 00 --set8 FF6005 03 --set8 FF6006 00 --set8 FF6007 01 --set8 FFFC0C 00 --set8 FFFC0D 00 --set8 FFFC0E 00 --set8 FFFC0F 00 --set8 FFFC10 00 --set8 FFFC11 01 --set8 FFFC12 AB --set8 FFFC13 8E --set8 FFF502 00 --set8 FFF503 00 --set8 FFF508 00 --set8 FFF509 00
  * @sweep FFFF00 0 0 --set8 FFFF00 00 --set8 FFFF01 14 --set8 FFFA7A 00 --set8 FFDE00 00 --set8 FFFA77 00 --set8 FFF500 00 --set8 FF6000 40 --set8 FF6001 00 --set8 FF6002 00 --set8 FF6003 03 --set8 FF6004 00 --set8 FF6005 03 --set8 FF6006 00 --set8 FF6007 01 --set8 FFFC0C 00 --set8 FFFC0D 00 --set8 FFFC0E 00 --set8 FFFC0F 00 --set8 FFFC10 00 --set8 FFFC11 00 --set8 FFFC12 00 --set8 FFFC13 00 --set8 FFF502 00 --set8 FFF503 01 --set8 FFF508 00 --set8 FFF509 00 --set8 FFF504 00 --set8 FFF505 01 --set8 FFF506 10 --set8 FFF507 A8
  * @sweep FFFF00 0 0 --set8 FFFF00 00 --set8 FFFF01 14 --set8 FFFA7A 00 --set8 FFDE00 00 --set8 FFFA77 00 --set8 FFF500 00 --set8 FF6000 40 --set8 FF6001 00 --set8 FF6002 00 --set8 FF6003 03 --set8 FF6004 00 --set8 FF6005 03 --set8 FF6006 00 --set8 FF6007 01 --set8 FFFC0C 00 --set8 FFFC0D 00 --set8 FFFC0E 00 --set8 FFFC0F 00 --set8 FFFC10 00 --set8 FFFC11 00 --set8 FFFC12 00 --set8 FFFC13 00 --set8 FFF502 00 --set8 FFF503 00 --set8 FFF508 01 --set8 FFF509 00 --set8 FFF50A 00 --set8 FFF50B 01 --set8 FFF50C 10 --set8 FFF50D A8
+ * @sweep FFFF00 0 0 --set8 FFFF00 00 --set8 FFFF01 14 --set8 FFFA7A 00 --set8 FFDE00 00 --set8 FFFA77 00 --set8 FFF500 00 --set8 FF6000 40 --set8 FF6001 00 --set8 FF6002 00 --set8 FF6003 03 --set8 FF6004 00 --set8 FF6005 03 --set8 FF6006 00 --set8 FF6007 01 --set8 FFFC0C 00 --set8 FFFC0D 01 --set8 FFFC0E AB --set8 FFFC0F 8E --set8 FFFC10 00 --set8 FFFC11 00 --set8 FFFC12 00 --set8 FFFC13 00 --set8 FFF502 00 --set8 FFF503 01 --set8 FFF508 00 --set8 FFF509 00 --set8 FFF504 00 --set8 FFF505 01 --set8 FFF506 10 --set8 FFF507 A8
+ * @sweep FFFF00 0 0 --set8 FFFF00 00 --set8 FFFF01 14 --set8 FFFA7A 00 --set8 FFDE00 00 --set8 FFFA77 00 --set8 FFF500 00 --set8 FF6000 40 --set8 FF6001 00 --set8 FF6002 00 --set8 FF6003 03 --set8 FF6004 00 --set8 FF6005 03 --set8 FF6006 00 --set8 FF6007 01 --set8 FFFC0C 00 --set8 FFFC0D 00 --set8 FFFC0E 00 --set8 FFFC0F 00 --set8 FFFC10 00 --set8 FFFC11 01 --set8 FFFC12 AB --set8 FFFC13 8E --set8 FFF502 00 --set8 FFF503 01 --set8 FFF508 00 --set8 FFF509 00 --set8 FFF504 00 --set8 FFF505 01 --set8 FFF506 10 --set8 FFF507 A8
  * @mutant s/mode != 0x28u \&\&/mode != 0x29u \&\&/
  * @mutant s/mode != 0x2Au \&\&/mode != 0x2Bu \&\&/
  * @mutant s/mode < 0x14u/mode < 0x15u/
@@ -35,6 +37,8 @@
  * @mutant s/0x5F800003u + (i << 21)/0x5F800003u + (i << 20)/
  * @mutant s/tilemaps(9u)/tilemaps(8u)/
  * @mutant s/from(slot + 2u)/from(slot + 4u)/
+ * @mutant s/if (i == 1u) return;//
+ * @mutant s/if (i == 1u) return;/return;/
  */
 #include "sor2_parity_entry.h"
 
