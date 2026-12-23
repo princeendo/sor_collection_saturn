@@ -543,6 +543,14 @@ def test_ownership_rejects_table_target_without_case(
         "FAIL jump $000108 target $000240: no case in disp.c "
         "and no has-case ledger row" in capsys.readouterr().out
     )
+    # A row in another file answers it only when it names the jump.
+    for jump, code in (("$000108", 0), ("$00010A", 1)):
+        row = own_row("$000240", "has-case", "case 2", call="-")
+        row = row.replace("disp.c\trun", "handlers.c\tc").replace(
+            "slot", f"jump {jump}"
+        )
+        (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
+        assert verify_coverage.main(base) == code, jump
     # An index switch: a has-case ledger row in the dispatcher's file answers it.
     row = own_row("$000240", "has-case", "case 2 in run")
     (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
@@ -731,7 +739,10 @@ def test_callgraph_sor1_skips_header_region() -> None:
     assert "000100" not in starts
 
 
-def test_verify_coverage_sor1_outside_slice_and_tags(tmp_path: Path) -> None:
+def test_verify_coverage_sor1_outside_slice_and_tags(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delitem(verify_coverage.SITES, "sor1")
     src = tmp_path / "src" / "sor1" / "game"
     src.mkdir(parents=True)
     (src / "sor1_main.c").write_text(

@@ -58,7 +58,9 @@ file). Each failure is listed and exits 1, whatever ``--allow-unported``:
   ``case 0x…u`` arm or an ``== 0x…u`` test of it in a dispatcher file,
   an ``@routine``/``@inside`` tag of it in a dispatcher file (the arm is
   lifted there), or a ``has-case`` ledger row for it in a dispatcher file
-  (a switch on an index rather than on the address). With ``--rom``, a
+  (a switch on an index rather than on the address), or in another file
+  when the row's ``how_reached`` says ``jump $`` and the site: the callers
+  of a shared jump each hold their own switch. With ``--rom``, a
   ``JSR`` or ``JMP (d16,PC)`` is left out: it has one fixed target.
 
 ``dynamic``: every program counter the host reference executed (``run_mdrt
@@ -388,11 +390,13 @@ def check_dispatch(
     by_site: dict[int, set[int]] = {}
     for t, s in pairs:
         by_site.setdefault(s, set()).add(t)
-    cased = set()
+    cased: set[tuple[str | int, int]] = set()  # (file or jump site, target)
     for r in ledger:
         a = hex_target(r.get("target", ""))
         if r.get("class") == "has-case" and a is not None:
             cased.add((r.get("file", ""), a))
+            for site in re.findall(r"jump \$([0-9A-F]{6})", r.get("how_reached", "")):
+                cased.add((int(site, 16), a))
     texts: dict[str, str] = {}
     bad: list[str] = []
     for site in sorted(by_site):
@@ -411,7 +415,7 @@ def check_dispatch(
                 continue
             if any(k in LIFTED_KINDS and f in files for k, f in tags.get(t, ())):
                 continue
-            if any((Path(f).name, t) in cased for f in files):
+            if (site, t) in cased or any((Path(f).name, t) in cased for f in files):
                 continue
             names = ", ".join(Path(f).name for f in files)
             bad.append(
