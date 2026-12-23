@@ -6,6 +6,7 @@
  * @sweep FFFF23 0 0 --set8 FFFF23 99 --set8 FFFF24 99 --set8 FFFB01 99
  * @sweep FFFF23 0 0 --set8 FFFF23 98 --set8 FFFF24 98 --set8 FFFB01 98
  * @sweep FFFF23 0 0 --set8 FFFF23 90 --set8 FFFF24 90 --set8 FFFB01 90
+ * @sweep FFFF23 0 0 --set8 FFFF23 09 --setreg A6 FFFFFF24 --setreg D7 00000000
  * @mutant s/> 9u) sum/> 10u) sum/
  * @mutant s/sum > 0x9Fu/sum > 0xFFu/
  * @mutant s/index \* 4u/index * 0u/

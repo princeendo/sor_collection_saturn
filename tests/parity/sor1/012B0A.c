@@ -2,6 +2,7 @@
  * $012B0A sor1_object_find: the type and group D0; the object A1, and Z set when one is free.
  *
  * @sweep FFB800 0 0 --set8 FFB800 01
+ * @sweep FFB800 0 0 --set8 FFB800 01 --set8 FFB880 01 --setreg D0 00000000
  * @mutant s/== type) return true/!= type) return true/
  * @mutant s/be16(row + 2) + 1u/be16(row + 2)/
  * @mutant s/    return false;/    return true;/

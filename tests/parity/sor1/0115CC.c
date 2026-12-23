@@ -35,6 +35,7 @@
  * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFA1A 00 --set8 FFFA1B 00 --set8 FFFF22 00 --set8 FFFF25 01 --set8 FFFF2A 00 --set8 FFFC0A 00 --set8 FFFF18 01 --set8 FFB800 01 --set8 FFB880 00 --set8 FFFA21 05 --set8 FFFA22 00 --set8 FFFC08 00 --set8 FFFF1E 00 --set8 FFFA25 01
  * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFA1A 00 --set8 FFFA1B 00 --set8 FFFF22 00 --set8 FFFF25 01 --set8 FFFF2A 00 --set8 FFFC0A 00 --set8 FFFF18 01 --set8 FFB800 01 --set8 FFB880 00 --set8 FFFA21 05 --set8 FFFA22 00 --set8 FFFC08 00 --set8 FFFF1E 00 --set8 FFFA25 02
  * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFA1A 00 --set8 FFFA1B 00 --set8 FFFF22 00 --set8 FFFF25 01 --set8 FFFF2A 00 --set8 FFFC0A 00 --set8 FFFF18 01 --set8 FFB800 01 --set8 FFB880 00 --set8 FFFA21 05 --set8 FFFA22 00 --set8 FFFC08 00 --set8 FFFF1E 00 --set8 FFFA25 03
+ * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFA1A 01 --set8 FFFA1B 00 --set8 FFFF22 01 --set8 FFFF25 00 --set8 FFFA23 05 --set8 FF600A 00 --set8 FF600B 00 --set8 FF6012 00 --set8 FF6013 00
  * @mutant /^static void panel_lines(/,/^}/s/0xFF6038u/0xFF603Au/
  * @mutant /^static void panel_lines(/,/^}/s/i < 3u/i < 2u/
  * @mutant /^static void panel_lines(/,/^}/s/at.to += 2u/at.to += 4u/

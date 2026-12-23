@@ -2,6 +2,7 @@
  * $01290A sor1_text_send: the text A6, the command D7, the cell base D5, the last cell D6;
  * callers go on from A6.
  *
+ * @sweep FFFF00 0 0 --setreg D5 00008123
  * @mutant s/cells\[i\] + add/cells[i]/
  * @mutant s/text + last + 1u/text + last/
  */

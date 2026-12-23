@@ -11,6 +11,7 @@
  * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFE144 00 --set8 FFE145 00 --set8 FFE146 00 --set8 FFE147 03 --set8 FFE14C 70 --set8 FFE14D 00 --set8 FFE14E 00 --set8 FFE14F 02 --setreg A1 FFFFE100
  * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 04 --set8 FFE144 00 --set8 FFE145 01 --set8 FFE146 00 --set8 FFE147 02 --set8 FFE14C 00 --set8 FFE14D 01 --set8 FFE14E 00 --set8 FFE14F 02 --set8 FFE158 00 --set8 FFE159 01 --set8 FFE15E 00 --set8 FFE15F 03 --set8 FFE160 FF --set8 FFE161 FC --set8 FFE1A8 01 --set8 FFE1A9 20 --set8 FFE002 01 --set8 FFE003 56 --set8 FFE006 01 --set8 FFE007 50 --setreg A1 FFFFE100
  * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 04 --set8 FFE144 00 --set8 FFE145 01 --set8 FFE146 00 --set8 FFE147 02 --set8 FFE14C 00 --set8 FFE14D 01 --set8 FFE14E 00 --set8 FFE14F 02 --set8 FFE158 00 --set8 FFE159 01 --set8 FFE15E 00 --set8 FFE15F 03 --set8 FFE160 FF --set8 FFE161 FC --set8 FFE1A8 02 --set8 FFE1A9 20 --set8 FFE002 01 --set8 FFE003 56 --set8 FFE006 01 --set8 FFE007 50 --setreg A1 FFFFE100
+ * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFE044 00 --set8 FFE045 00 --set8 FFE046 00 --set8 FFE047 03 --set8 FFE04C 7F --set8 FFE04D FF --set8 FFE04E 00 --set8 FFE04F 02 --setreg D0 00000004 --setreg A1 FFFFE000
  * @mutant s/> 0x7FFF ? product/> 0x7FFF ? scroll/
  * @mutant s/2u + 2u;/2u + 1u;/
  * @mutant s/stage == 4u \&\&/stage == 3u \&\&/

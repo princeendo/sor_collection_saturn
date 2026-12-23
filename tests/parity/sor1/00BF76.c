@@ -26,6 +26,7 @@
  * @sweep FFFF00 0 0 --set8 FFD930 03 --set8 FFD954 00 --set8 FFD955 01 --set8 FFD931 05 --set8 FFD958 04 --set8 FFD959 01 --set8 FFD95A 01 --set8 FFD95B 23 --set8 FFD950 E6 --set8 FFD951 06 --set8 FFD952 E6 --set8 FFD953 86 --set8 FFD95E 00 --set8 FFD95F FF --set8 FFD960 90 --set8 FFD961 00 --set8 FF9000 FC --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD930 05 --set8 FFD937 00 --set8 FFD959 04 --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD930 05 --set8 FFD937 01 --set8 FFD959 04 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD930 00 --set8 FFD959 00 --set8 FFF402 00 --set8 FFF403 00 --setreg A0 FFFFD900
  * @mutant s/xt > 3)/xt >= 3)/
  * @mutant s/x37u) == 0u) r/x37u) != 0u) r/
  * @mutant s/ft == 0u/ft != 0u/
