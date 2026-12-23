@@ -211,9 +211,16 @@ def check_play(
     loop = hdr.loop_end - hdr.loop_start
     out: dict[str, Any] = {"start": start, "seams": []}
     taus = {}
+    # An effect in the channel that is still silent makes find_play take the song's
+    # first sound in one channel for its first in both (S2_17: 40 ms too early).
+    sounds = [
+        next((i for i, v in enumerate(c) if abs(v) > STOP_LEVEL), 0)
+        for c in (left, right)
+    ]
+    span = 400 + abs(sounds[0] - sounds[1]) / SLOT_STEP
     for name, ref, cap in (("left", left, cl), ("right", right, cr)):
         n0 = start + int(2 * RATE)
-        tau, _, _ = best_tau(ref, cap, start, n0, FIT, 400, 1.0)
+        tau, _, _ = best_tau(ref, cap, start, n0, FIT, span, 1.0)
         tau, g, r = best_tau(ref, cap, tau, n0, FIT, 1.0, 0.02)
         taus[name] = (tau, g)
         out[f"{name}_tau"] = tau

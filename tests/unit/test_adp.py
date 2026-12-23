@@ -223,6 +223,28 @@ def test_audio_gate_aligns_a_channel_that_is_silent_for_a_moment() -> None:
     assert res["events"] == []
 
 
+def test_audio_gate_aligns_a_song_whose_channels_start_apart() -> None:
+    """S2_17's right channel starts 40 ms before its left, under the launch effect."""
+    loop_start, loop_len = 2000, 40_000
+    left, right = periodic(loop_start, loop_len, 32_768)
+    left[:1600] = [0] * 1600
+    end = loop_start + loop_len
+    hb = adp.loop_head_bytes(loop_start)
+    head = (left[end : end + hb], right[end : end + hb])
+    blob, _ = adp.build(left[:end], right[:end], adp.RATE, (loop_start, end), head)
+    pl, pr = adp.playback(blob, 1)
+    tau = 30_000.4
+    n = int(tau + (len(pl) - 2) / audio_gate.SLOT_STEP)
+    cl, cr = _capture(pl, tau, n, None), _capture(pr, tau, n, None)
+    for i in range(int(tau) - 100, int(tau) + 3000):  # the effect, on the left only
+        cl[i] += 3000 if i % 40 < 20 else -3000
+    start = audio_gate.find_play(audio_gate.both(cl, cr), audio_gate.both(pl, pr), 0)
+    assert start < tau - 1000
+    res = audio_gate.check_play(cl, cr, blob, start, 1)
+    assert res["locked"] and res["seamless"], res
+    assert [e["side"] for e in res["events"]] == ["left"]
+
+
 def _seam_case() -> tuple[bytes, adp.AdpHeader, list[int], list[int], float, int]:
     loop_start, loop_len = 2000, 40_000
     left, right = periodic(loop_start, loop_len, 32_768)
