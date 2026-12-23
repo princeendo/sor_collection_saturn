@@ -61,3 +61,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1c` | 5 | `efd3becc` | 1 issue: the architecture page's new sentence is wrong about `SFX.PAK` | none | No | Yes |
 | `M3.1c` | 6 | `bc1477af` | none | 1 issue: one-shot songs stop at a level other than zero, which would click on the Saturn | No | Yes |
 | `M3.1c` | 7 | `aa746ec` | 1 issue: every song starts at the chip's resting level, a step from the Saturn's zero | none | No | Yes |
+| `M3.1c` | 8 | `e47fcbb2` | 2 issues: the `S1_90` stream row had another run's residual; *SoR2*'s total was the old one | 3 issues: the same two, and the analyser changed three times, not twice | No | Yes |

@@ -418,7 +418,7 @@ its VBlank handler runs longer than a frame (`D-140`). No data rule like
 ## SoR2's songs start with a small step (M3.1c review, 2026-12-22)
 
 **Settled 2026-12-22: Colin chose to render them again now.** Every *SoR2* stream made for `M2`
-starts at the chip's resting level (866 of 32,767, −31.5 dB of full scale) while the Saturn's
+starts at the chip's resting level (866 of 32,767, −31.6 dB of full scale) while the Saturn's
 output is at zero, and `S2_19` also ends there. Read from the files and the driver; not heard on
 the Saturn. All 26 are rendered again without it
 ([record](../research/m3.1c-sor1-packer.md#songs)).
