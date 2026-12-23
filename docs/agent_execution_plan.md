@@ -795,7 +795,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Observable acceptance criteria:**
   - Native sound driver matches reference call-for-call (`0` diffs); Streamed wraps/rejoins seamless under live SFX; Streamed ↔ Synthesized switches pass `0x5351` handshake and restore `SFX.PAK` CRC on both carts; Sound Room auditions *SoR1* tracks with live `Y` toggle.
 - **Validation commands & expected results:** `V1`, `V5` (sound driver parity), `V8`, `V10` (`audio_gate.py` on `none` & `extram4`) -> `PASS`.
-- **Failure cases, compatibility concerns & recovery needs:** Check `LAUNCHER.BIN` `__end <= 0x060F8000` with *SoR2* + *SoR1* providers linked.
+- **Failure cases, compatibility concerns & recovery needs:** Check `LAUNCHER.BIN` `__end <= 0x060F8000` with *SoR2* + *SoR1* providers linked. On the cartridge the title song `$83` holds for 35 frames right after its first driver tick (`attract` replay, `M3.1c` review, round 13; cause not traced), and the stream does not: check that the title picture and music stay together.
 - **Execution readiness & blockers:** `Blocked` on `M3.3-slice` and `M1.3-sound`.
 
 ### M3.3-user Bind SoR1 controls editions and saves
