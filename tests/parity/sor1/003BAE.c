@@ -39,11 +39,13 @@
  * @sweep FFB900 0 0 --set8 FFB900 41 --set8 FFB910 02 --set8 FFB911 00 --set8 FFB914 02 --set8 FFB915 00 --setreg A1 FFB900 --setreg D0 01DD --setreg D1 0204
  * @sweep FFB900 0 0 --set8 FFB800 01 --set8 FFB900 45 --set8 FFB91C 01 --setreg A1 FFB900 --setreg A0 FFB800 --setreg D0 0010 --setreg D1 0010
  * @sweep FFB900 0 0 --set8 FFB800 01 --set8 FFB900 18 --set8 FFB910 02 --set8 FFB911 00 --set8 FFB914 02 --set8 FFB915 00 --set8 FFB820 00 --set8 FFB821 00 --set8 FFB822 00 --set8 FFB823 00 --setreg A1 FFB900 --setreg A0 FFB800 --setreg D0 0200 --setreg D1 0200
+ * @sweep FFB900 0 0 --set8 FFB900 11 --set8 FFB910 02 --set8 FFB911 00 --set8 FFB914 02 --set8 FFB915 00 --set8 FFB91D 03 --set8 FFB920 00 --set8 FFB921 00 --set8 FFB922 00 --set8 FFB923 00 --setreg A0 FFB900 --setreg A1 FFB900 --setreg D0 0200 --setreg D1 0200
  * @mutant s/left >= x/left > x/
  * @mutant s/x >= right/x > right/
  * @mutant s/back >= z/back > z/
  * @mutant s/z >= front/z > front/
- * @mutant s/? right : left/? left : right/
+ * @mutant s/? (uint16_t)(right - left) : 0u/? 0u : (uint16_t)(right - left)/
+ * @mutant s/(at + sor1_be16(size) + side)/(left + side)/
  * @mutant s/== 0x18u ? 1u/== 0x18u ? 2u/
  * @mutant s/== 0x1Fu ? 3u/== 0x1Fu ? 4u/
  * @mutant s/== 0x45u/== 0x44u/

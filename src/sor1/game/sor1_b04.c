@@ -116,7 +116,10 @@ bool sor1_solid_stops(uint32_t object, uint32_t solid, uint16_t x, uint16_t z) {
     sor1_w32(object + 0x10u, sor1_r32(object + 0x10u) - sor1_r32(object + 0x1Cu));
     sor1_w32(object + 0x14u, sor1_r32(object + 0x14u) - sor1_r32(object + 0x20u));
     if (sor1_r32(object + 0x20u) == 0u) {
-        sor1_w16(object + 0x10u, sor1_r16(solid + 0x10u) < sor1_r16(object + 0x10u) ? right : left);
+        /* Read again: an object that meets itself has just been moved. */
+        const uint16_t at = sor1_r16(solid + 0x10u);
+        const uint16_t side = at < sor1_r16(object + 0x10u) ? (uint16_t)(right - left) : 0u;
+        sor1_w16(object + 0x10u, (uint16_t)(at + sor1_be16(size) + side));
     }
     sor1_w32(object + 0x20u, 0u);
     sor1_w32(object + 0x1Cu, 0u);
