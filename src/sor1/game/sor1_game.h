@@ -1042,6 +1042,39 @@ void sor1_z80_load(void);                                            /* $01061C 
 void sor1_first_screen_start(void);                                  /* $008EAC */
 void sor1_select_mode_start(void);                                   /* $00927C */
 
+/* batch 72 */
+void sor1_enemy_down(uint32_t enemy);                                /* $00991A */
+void sor1_enemy_struck(uint32_t enemy);                              /* $009B36 */
+void sor1_enemy_out(uint32_t enemy);                                 /* $009D16 */
+void sor1_enemy_held(uint32_t enemy);                                /* $00A04A */
+void sor1_enemy_waits(uint32_t enemy);                               /* $00A43E */
+void sor1_enemy_state_by_kind(uint32_t enemy, uint32_t states);      /* $00933C */
+void sor1_enemy_out_armed(uint32_t enemy);                           /* $00D62A */
+void sor1_enemy_down_armed(uint32_t enemy);                          /* $00D948 */
+void sor1_enemy_type_20(uint32_t enemy);                             /* $00D606 */
 
+/* batch 73 */
+void sor1_enemy_type_23(uint32_t enemy);                             /* $00E326 */
+void sor1_enemy_strikes(uint32_t enemy);                             /* $00E190 */
+void sor1_enemy_runs(uint32_t enemy);                                /* $00E124 */
+void sor1_enemy_type_21(uint32_t enemy);                             /* $00D99A */
+void sor1_enemy_hidden(uint32_t enemy);                              /* $00DDE6 */
+void sor1_enemy_type_22(uint32_t enemy);                             /* $00DD78 */
+void sor1_enemy_type_26(uint32_t enemy);                             /* $00F038 */
+
+/* batch 74 */
+void sor1_enemy_type_24(uint32_t enemy);                             /* $00E4D2 */
+void sor1_enemy_strikes_once(uint32_t enemy);                        /* $00EB6E */
+void sor1_enemy_jumps_low(uint32_t enemy);                           /* $00EBAC */
+void sor1_enemy_jumps(uint32_t enemy);                               /* $00EDD8 */
+void sor1_enemy_jumps_high(uint32_t enemy);                          /* $00EE8A */
+void sor1_enemy_runs_in(uint32_t enemy);                             /* $00EF0A */
+void sor1_enemy_type_25(uint32_t enemy);                             /* $00E8F0 */
+
+/* batch 75 */
+bool sor1_enemy_hit_things(uint32_t enemy);                          /* $00F7C0 */
+void sor1_enemy_type_27(uint32_t enemy);                             /* $00F27E */
+void sor1_enemy_type_2a(uint32_t enemy);                             /* $00F7D0 */
+void sor1_enemy_thing(uint32_t thing);                               /* $00FC14 */
 
 #endif
