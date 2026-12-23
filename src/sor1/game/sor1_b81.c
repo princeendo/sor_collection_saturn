@@ -448,7 +448,7 @@ void sor1_stage_script_start(void) {
     sets_load();
 }
 
-/* $0106EA, not an accepted entry yet: it reaches the object types that sor1_objects_frame() has no routine for.
+/* @routine $0106EA
  * Start a stage with the display off: work RAM, the Z80, the planes, tiles, panel and
  * script, then the players and a first frame, with eleven sprites before its own. */
 void sor1_play_open(void) {
@@ -481,7 +481,7 @@ void sor1_play_open(void) {
     add8(0xFFFA02u, 0x0Bu);
 }
 
-/* $010840, not an accepted entry yet: it reaches the object types that sor1_objects_frame() has no routine for.
+/* @routine $010840
  * The mode before a stage's frames. A demonstration ($FFFF2A) starts its stage here. */
 void sor1_play_start(void) {
     if (sor1_r8(0xFFFF2Au) != 0u) {
@@ -539,23 +539,7 @@ static void time_up(void) {
     if ((playing & 1u) != 0u) sor1_strength_add(PLAYER_1, 0xFFB0u);
 }
 
-/* The object that $00AD8E drew last: the last of the lowest depth's list at $FFE200, which
- * keeps its order after the frame. */
-static uint32_t drawn_last(void) {
-    uint32_t lowest = 0x200u, count = 0u;
-    for (uint32_t object = PLAYER_1; object < 0xFFDA00u; object += OBJECT) {
-        if (sor1_r8(object) == 0u || (sor1_r8(object + 1u) & 1u) != 0u) continue;
-        const uint32_t row = ((uint32_t)sor1_r16(object + 0x14u) << 3) & 0xFFE0u;
-        if (row < lowest) count = 0u;
-        if (row <= lowest) {
-            lowest = row;
-            if (count < 15u) count++;
-        }
-    }
-    return count == 0u ? 0u : 0xFF0000u | sor1_r16(0xFFE200u + lowest + count * 2u);
-}
-
-/* $01087A, not an accepted entry yet: it reaches the object types that sor1_objects_frame() has no routine for.
+/* @routine $01087A
  * A frame of a stage: the picture coming in or going out, the time up, a pause, or play. */
 void sor1_play_frame(void) {
     if (sor1_r8(0xFFFA1Fu) != 0u) {
@@ -583,11 +567,10 @@ void sor1_play_frame(void) {
     sor1_boss_bars();
     sor1_stage_sounds();
     sor1_cycles_step();
-    sor1_objects_frame();
+    const uint32_t drawn = sor1_objects_frame();
     sor1_flash_step();
     sor1_dma_next();
     const bool starts = queue_busy() && sor1_r16(0xFFDD28u) == 0u; /* $0084BA leaves A0 in the stream */
-    const uint32_t drawn = starts ? 0u : drawn_last();
     sor1_nemesis_start();
-    sor1_stage_script(drawn);
+    sor1_stage_script(starts ? 0u : drawn);
 }

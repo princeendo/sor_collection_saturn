@@ -9,6 +9,7 @@ enum { VDP_DATA = 0xC00000, VDP_CTRL = 0xC00004, PSG = 0xC00011, Z80_BUS = 0xA11
 static void mode_step(uint16_t mode) {
     switch (mode) {
     case 0x00u: sor1_first_screen_start(); break;
+    case 0x02u: sor1_first_screen_mode(); break;
     case 0x04u: sor1_opening_mode_start(); break;
     case 0x06u: sor1_opening_mode(); break;
     case 0x08u: sor1_opening_mode_end(); break;
@@ -29,7 +30,7 @@ static void mode_step(uint16_t mode) {
     case 0x26u: sor1_ending_mode(); break;
     case 0x28u: sor1_play_open(); break;
     case 0x2Au: sor1_opening(); break;
-    default: sor1_outside_slice(0x0003AAu); break; /* $02 is not lifted yet */
+    default: sor1_outside_slice(0x0003AAu); break; /* past the table */
     }
 }
 

@@ -1029,7 +1029,7 @@ void sor1_story_flash_0(uint32_t object);                            /* $00D548 
 void sor1_player_out(uint32_t player);                               /* $005218 */
 
 /* batch 69 */
-void sor1_objects_frame(void);                                       /* $00AD8E */
+uint32_t sor1_objects_frame(void);                                   /* $00AD8E */
 void sor1_objects_frame_all(void);                                   /* $00AE8E */
 void sor1_select_mode(void);                                         /* $0092A8 */
 void sor1_ending_mode(void);                                         /* $009214 */

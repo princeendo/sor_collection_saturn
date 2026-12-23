@@ -1,5 +1,6 @@
 /*
- * $00AD8E sor1_objects_frame: no argument. No result.
+ * $00AD8E sor1_objects_frame: no argument. The result is the object drawn last (A0),
+ * or $FFDA00 when none is drawn: the last sweep empties most captures of objects.
  *
  * @through-waits
  * @sweep FFFF00 0 0 --set8 FFFF00 00 --set8 FFFF01 15 --set8 FFFFA1 00
@@ -21,6 +22,7 @@
  * @sweep FFFF00 0 0 --set8 FFD980 02 --set8 FFD981 00 --set8 FFD994 00 --set8 FFD995 10
  * @sweep FFFF00 0 0 --set8 FFFF01 15 --set8 FFFF18 03 --set8 FFB859 02 --set8 FFB900 58 --set8 FFB901 01 --set8 FFB902 00 --set8 FFB903 00 --set8 FFB905 02 --set8 FFB906 DD --set8 FFB907 70 --set8 FFB910 09 --set8 FFB930 01 --set8 FFB966 00 --set8 FFB967 00 --set8 FFB974 00 --set8 FFB980 58 --set8 FFB981 01 --set8 FFB982 00 --set8 FFB983 00 --set8 FFB985 02 --set8 FFB986 DD --set8 FFB987 70 --set8 FFB990 09 --set8 FFB9B0 01 --set8 FFB9E6 00 --set8 FFB9E7 00 --set8 FFB9F4 00
  * @sweep FFFF00 0 0 --set8 FFE9E0 00 --set8 FFE9E1 02 --set8 FFE9E2 B9 --set8 FFE9E3 00 --set8 FFB900 02 --set8 FFB901 00 --set8 FFB914 00 --set8 FFB915 40
+ * @sweep FFFF00 0 0 --set8 FFB800 00 --set8 FFB880 00 --set8 FFB900 00 --set8 FFB980 00 --set8 FFBA00 00 --set8 FFBA80 00 --set8 FFBB00 00 --set8 FFBB80 00 --set8 FFBC00 00 --set8 FFBC80 00 --set8 FFBD00 00 --set8 FFBD80 00 --set8 FFBE00 00 --set8 FFBE80 00 --set8 FFBF00 00 --set8 FFBF80 00 --set8 FFC000 00 --set8 FFC180 00 --set8 FFC900 00 --set8 FFC980 00 --set8 FFCA00 00 --set8 FFCA80 00 --set8 FFCB00 00 --set8 FFCB80 00 --set8 FFCC00 00 --set8 FFCC80 00 --set8 FFCD00 00 --set8 FFD100 00 --set8 FFD180 00 --set8 FFD200 00 --set8 FFD980 00
  * @mutant s/58_step(object, sor1_left_d2)/58_step(object, 0u)/
  * @mutant s/0xFFFA75u, 0u/0xFFFA75u, 1u/
  * @mutant s/0xFFFB56u, 0xFB72u/0xFFFB56u, 0xFB70u/
@@ -49,14 +51,14 @@
  * @mutant s/^    sor1_companion(object);/    ;/
  * @mutant s/LISTS_LAST; list >= LISTS/LISTS_LAST - LIST; list >= LISTS/
  * @mutant s/^    sor1_w32(0xFF0000u | sor1_r16(0xFFFB04u), 0u);/    ;/
+ * @mutant s/drawn = 0xFF0000u | sor1_r16(at);/drawn = 0xFF0000u | sor1_r16(list + 2u);/
+ * @mutant s/return sprites_build(end);/return sprites_build(end - OBJECT);/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
     sor1_left_d2 = (uint16_t)in->d[2];
-    sor1_objects_frame();
-    return true;
+    return sor1_objects_frame() == (ref->end.a[0] & 0xFFFFFFu);
 }
 
 SOR1_PARITY_ENTRY(0x00AD8Eu, call, "sor1_objects_frame", 0u)

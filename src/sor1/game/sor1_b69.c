@@ -145,8 +145,9 @@ static void object_step(uint32_t object) {
 }
 
 /* @inside $00AE96: the sprites: the ones at $00AF36 with $FFFA04 set, the messages, then the draw
- * lists from the front ($FFE9E0) to the back, each emptied. */
-static void sprites_build(void) {
+ * lists from the front ($FFE9E0) to the back, each emptied. Returns the object drawn last, or
+ * `drawn` when the lists are empty. */
+static uint32_t sprites_build(uint32_t drawn) {
     uint32_t next = SPRITES;
     sor1_w8(0xFFFA02u, 0u);
     sor1_w8(0xFFFA03u, 0x4Fu);
@@ -163,15 +164,19 @@ static void sprites_build(void) {
         uint32_t at = list;
         do {
             at += 2u;
-            sor1_object_draw(0xFF0000u | sor1_r16(at));
+            drawn = 0xFF0000u | sor1_r16(at);
+            sor1_object_draw(drawn);
             sor1_w16(list, (uint16_t)(sor1_r16(list) - 2u));
         } while (sor1_r16(list) != 0u);
     }
     sor1_w32(0xFF0000u | sor1_r16(0xFFFB04u), 0u);
+    return drawn;
 }
 
-/* @inside $00AE10: 66 objects from `object`: a step, then the draw list; then the sprites. */
-static void objects_frame(uint32_t object) {
+/* @inside $00AE10: 66 objects from `object`: a step, then the draw list; then the sprites.
+ * Returns the object drawn last, as A0 has it in the original: the end of the 66 objects when
+ * none is drawn. */
+static uint32_t objects_frame(uint32_t object) {
     const uint32_t end = object + 66u * OBJECT;
     for (; object < end; object += OBJECT) {
         if (sor1_r8(object) == 0u) continue;
@@ -179,16 +184,18 @@ static void objects_frame(uint32_t object) {
         sor1_draw_list_add(object);
     }
     sor1_w8(0xFFFA1Bu, sor1_r8(0xFFFA1Bu) & 0xFEu);
-    sprites_build();
+    return sprites_build(end);
 }
 
 /* @inside $00AE8E: the same from the first player's object, without the players' own work. */
-void sor1_objects_frame_all(void) { objects_frame(PLAYER_1); }
+void sor1_objects_frame_all(void) { (void)objects_frame(PLAYER_1); }
 
 /* @routine $00AD8E
  * A frame in play: the players' steps, their blows (modes $14 and $16), what they push against and
- * the street's edges, a frame's wait, their buttons, then the other objects and the sprites. */
-void sor1_objects_frame(void) {
+ * the street's edges, a frame's wait, their buttons, then the other objects and the sprites.
+ * Returns the object drawn last ($01087A writes through it), or $FFDA00, the end of the
+ * objects, when none is drawn: the original has either in A0. */
+uint32_t sor1_objects_frame(void) {
     sor1_w8(0xFFFA75u, 0u);
     sor1_w16(0xFFFB56u, 0xFB72u);
     if (sor1_r8(PLAYER_1) != 0u) object_step(PLAYER_1);
@@ -207,5 +214,5 @@ void sor1_objects_frame(void) {
     sor1_w8(0xFFFA48u, sor1_r8(0xFFFC09u));
     sor1_draw_list_add(PLAYER_1);
     sor1_draw_list_add(PLAYER_2);
-    objects_frame(OBJECTS);
+    return objects_frame(OBJECTS);
 }
