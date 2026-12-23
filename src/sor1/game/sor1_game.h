@@ -1010,4 +1010,7 @@ void sor1_story_flash_3(uint32_t object);                            /* $00D444 
 void sor1_story_flash_1(uint32_t object);                            /* $00D4B2 */
 void sor1_story_flash_0(uint32_t object);                            /* $00D548 */
 
+/* batch 80 */
+void sor1_player_out(uint32_t player);                               /* $005218 */
+
 #endif
