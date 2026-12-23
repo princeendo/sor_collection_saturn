@@ -1026,6 +1026,15 @@ void sor1_ending_mode_start(void);                                   /* $0091D4 
 void sor1_opening_mode_start(void);                                  /* $008FD0 */
 void sor1_title_mode(void);                                          /* $009102 */
 
+/* batch 49 */
+void sor1_rise_step(uint32_t object);                                /* $01292E */
+void sor1_bounce_step(uint32_t object);                              /* $0137CA */
+void sor1_held_behind(uint32_t object, uint16_t tile, uint16_t offset, uint8_t thrown, uint8_t away); /* $013218 */
+void sor1_thrown_over(uint32_t object, uint16_t tile, uint16_t offset); /* $0132B2 */
+void sor1_boss_fight(uint32_t object);                               /* $00B378 */
 
+/* batch 46 */
+void sor1_boss_pair_one(uint32_t object);                            /* $00B36C */
+void sor1_scores_open(void);                                         /* $009128 */
 
 #endif
