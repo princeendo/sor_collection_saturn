@@ -254,7 +254,17 @@ def run(
     env = dict(os.environ, MEDNAFEN_HOME=str(run_dir))
     with open(run_dir / "mednafen.log", "wb") as log:
         proc = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
+        started = time.monotonic()
         time.sleep(seconds)
+        # On a loaded machine the emulator falls behind real time: wait until the
+        # recording holds SECONDS of its own time (16-bit stereo), 4 times at most.
+        while (
+            wav
+            and proc.poll() is None
+            and (run_dir / "capture.wav").stat().st_size < seconds * 44100 * 4
+            and time.monotonic() - started < 4 * seconds
+        ):
+            time.sleep(1)
         proc.send_signal(signal.SIGINT)
         proc.wait(timeout=60)
     if not record:
