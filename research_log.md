@@ -3604,3 +3604,14 @@ all 131 compressed streams equal what the cartridge's own code unpacks. 17 songs
 62.2 MiB. The pack and stream gates pass in Mednafen without a cartridge and with
 the 4 MiB one. Found on the way: the title music had been cut at 32 s of 98.6 s,
 and three rules of the audio analyser were wrong for *SoR1*.
+
+## 2026-12-23 — M3.2b, M3.2c: every *SoR1* routine lifted; whole games match (Host)
+
+All 825 entries of the queue are lifted (`$0061AA` was a table word read as code). From its own
+reset the native game matches the reference on all nineteen routes: 1,951,841 ticks, work RAM and
+VDP equal at each, the reference's 16 lost ticks taken as given; the three planted faults are rejected
+(`tests/parity/sor1_native_run.sh`, tree `1469df70`). The sound driver runs under the interpreter in
+that run; nothing was built for the Saturn. The run found one lifting error that no per-routine check
+had seen: `$010F80` leaves after player 2's bar tile, by a branch into another routine's tail.
+A rare crash of the original is not reproduced (`D-142`). Still to do: the official parity run of
+all entries at one commit, the last rows of the coverage gate, and the reviews.
