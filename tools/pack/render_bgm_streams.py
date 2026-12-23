@@ -54,6 +54,7 @@ CROSSFADE = 512  # samples
 SPLICE_WINDOW = 64
 MUSICAL_WINDOW = 16  # notes matched at the run's end to find candidate periods
 ONESHOT_TAIL = 2.0  # least seconds kept after a one-shot's last key-on (release)
+ONESHOT_FADE = 0.1  # seconds from the level a one-shot ends on to zero
 ONESHOT_SILENCE = 15.0  # the log must run this long past it, ending silent
 
 
@@ -452,6 +453,14 @@ def sounding_samples(pcm: Sequence[int]) -> int:
     return n
 
 
+def fade_to_zero(pcm: Sequence[int]) -> array[int]:
+    """`pcm`, then a line from its last level to zero. The YM2612 DAC holds its last
+    value after a song; the Saturn writes zeros, which would click."""
+    n = round(ONESHOT_FADE * adp.RATE)
+    fade = (round(pcm[-1] * (n - i) / n) for i in range(1, n + 1))
+    return array("h", [*pcm, *fade])
+
+
 def render_oneshot(
     track: dict[str, Any],
     game: dict[str, Any],
@@ -463,7 +472,8 @@ def render_oneshot(
     f0: int,
 ) -> dict[str, Any]:
     """A one-shot (loop_flag 0): from its first frame until it is silent, and at
-    least ONESHOT_TAIL seconds after its last key-on, at exactly adp.RATE."""
+    least ONESHOT_TAIL seconds after its last key-on, then ONESHOT_FADE to zero,
+    at exactly adp.RATE."""
     end = last_sounding_frame(events)
     if end <= f0:
         raise ValueError(f"{track['name']}: no key-on after the request")
@@ -488,7 +498,8 @@ def render_oneshot(
     if samples - sounding < adp.RATE:
         raise ValueError(f"{track['name']}: still sounding at the end of the render")
     samples = max(sounding, round((played + ONESHOT_TAIL) * adp.RATE))
-    left, right = left[:samples], right[:samples]
+    left, right = fade_to_zero(left[:samples]), fade_to_zero(right[:samples])
+    samples = len(left)
     blob, _hdr = adp.build(left, right, adp.RATE, None)
     audio = out_dir / "AUDIO"
     audio.mkdir(parents=True, exist_ok=True)

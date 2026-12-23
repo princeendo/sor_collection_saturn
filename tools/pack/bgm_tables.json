@@ -235,7 +235,7 @@
     "label": "GAME OVER",
     "title": "Game Over",
     "request": "0x0082",
-    "adp_sha256": "3bd7adcb3865c134295d0fb7c25b686b965799c72e49412a4725a2215ca9c43a",
+    "adp_sha256": "0a83b39baa8109adf0478b0529ae165fe94de60493b1b082b33301351ce1736e",
     "frames": 1800,
     "oneshot": true,
     "note": "jingle: no loop"
@@ -245,10 +245,10 @@
     "label": "TITLE",
     "title": "The Street of Rage",
     "request": "0x0083",
-    "adp_sha256": "3690f864e6d9bc30e5d4e707d40e35e724e5f0b4e7aa5e90253ba1a8f2cecbf0",
+    "adp_sha256": "f5b56e724059d9aea9b75c6b528f7a0173dc32d931fe2f0cf694db0504787fa9",
     "frames": 6600,
     "oneshot": true,
-    "note": "title music, 98.6 s, no loop: the last chord rings 12.1 s after its key-on"
+    "note": "title music, 98.7 s, no loop: the last chord rings 12.1 s after its key-on"
    },
    {
     "name": "S1_84",
@@ -346,7 +346,7 @@
     "label": "NAME ENTRY",
     "title": "Round Clear",
     "request": "0x008D",
-    "adp_sha256": "54c7f75a4b2fa2b23a621fde536bc288172bfd013da428a12e3978fcb2fb049b",
+    "adp_sha256": "728109308b22bb667baadbd4d88ea024afe7f6070815e22d89bcd5abe190d359",
     "frames": 1800,
     "oneshot": true,
     "note": "jingle: no loop"
@@ -356,7 +356,7 @@
     "label": "ROUND CLEAR",
     "title": "Round Clear",
     "request": "0x008E",
-    "adp_sha256": "54c7f75a4b2fa2b23a621fde536bc288172bfd013da428a12e3978fcb2fb049b",
+    "adp_sha256": "728109308b22bb667baadbd4d88ea024afe7f6070815e22d89bcd5abe190d359",
     "frames": 1800,
     "oneshot": true,
     "note": "jingle: no loop"

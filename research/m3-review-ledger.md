@@ -59,3 +59,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1c` | 3 | `6f1d9aa0` | none | 1 issue: the master plan still lists the *SoR1* packs first planned | No | Yes, in all four plan texts that had it |
 | `M3.1c` | 4 | `422fce9f` | 1 issue: the sample count and stage packs of the first plan in later cards | 3 issues: the same sample count; the `M3.3-load` card plans loads that no longer exist; the architecture page | No | Yes |
 | `M3.1c` | 5 | `efd3becc` | 1 issue: the architecture page's new sentence is wrong about `SFX.PAK` | none | No | Yes |
+| `M3.1c` | 6 | `bc1477af` | none | 1 issue: one-shot songs stop at a level other than zero, which would click on the Saturn | No | Yes |

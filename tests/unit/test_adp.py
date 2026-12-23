@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 import re
@@ -304,3 +305,10 @@ def test_audio_gate_says_when_the_play_outlasts_the_model() -> None:
     blob, _, cl, cr, _, _ = _played(3)
     res = audio_gate.check_play(cl, cr, blob, 3000, 1)  # the model covers two wraps
     assert not res["scan_complete"]
+
+
+def test_a_one_shot_fades_from_its_last_level_to_zero() -> None:
+    out = render_bgm_streams.fade_to_zero([0, 9000, 4122])
+    assert list(out[:3]) == [0, 9000, 4122] and out[-1] == 0
+    assert len(out) == 3 + round(render_bgm_streams.ONESHOT_FADE * adp.RATE)
+    assert max(abs(a - b) for a, b in itertools.pairwise(out[2:])) <= 2
