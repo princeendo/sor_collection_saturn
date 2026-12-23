@@ -146,6 +146,13 @@ def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
     return int(onset - ref_first / SLOT_STEP)
 
 
+def both(left: Sequence[int], right: Sequence[int]) -> list[int]:
+    """The quieter channel's level, sample by sample. The flow's effects are in one
+    channel, so find_play sees only the stream: the press that launches the game
+    also plays an effect, while a song may still be silent (S1_91, 0.65 s)."""
+    return [min(abs(a), abs(b)) for a, b in zip(left, right, strict=False)]
+
+
 def locate_play(
     cap: Sequence[int], ref: Sequence[int], near: int, span: float = 5.0
 ) -> int:
@@ -350,12 +357,13 @@ def check(
     blob = stream.read_bytes()
     plays: list[dict[str, Any]] = []
     at = int(search_from * RATE)  # past the BIOS start-up sound
-    ref_l, _ = adp.playback(blob, 0)
+    ref_l, ref_r = adp.playback(blob, 0)
+    cap_both, ref_both = both(cl, cr), both(ref_l, ref_r)
     for w in wraps:
         start = (
             locate_play(cl, ref_l, int(near * RATE))
             if near is not None and not plays
-            else find_play(cl, ref_l, at)
+            else find_play(cap_both, ref_both, at)
         )
         res = check_play(cl, cr, blob, start, w)
         plays.append(res)

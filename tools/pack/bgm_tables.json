@@ -225,7 +225,7 @@
     "label": "ROUND1",
     "title": "Fighting in the Street",
     "request": "0x0081",
-    "adp_sha256": "a13deba41f1fad3c52f6728774903adb17271dc9844a89fe1cdfdae8c5d6be34",
+    "adp_sha256": "c4aac43d3196d18c0428e05839b3e212c17b141366aa788e4757953a142a326c",
     "frames": 21208,
     "period_frames": 8512,
     "note": "142.05 s loop after a 59.81 s intro"
@@ -235,7 +235,7 @@
     "label": "GAME OVER",
     "title": "Game Over",
     "request": "0x0082",
-    "adp_sha256": "0a83b39baa8109adf0478b0529ae165fe94de60493b1b082b33301351ce1736e",
+    "adp_sha256": "9d55f18f65b0eece4ffeb678ec976df9ecf6cdbc342f20acf8f3f1325ca4a34f",
     "frames": 1800,
     "oneshot": true,
     "note": "jingle: no loop"
@@ -245,7 +245,7 @@
     "label": "TITLE",
     "title": "The Street of Rage",
     "request": "0x0083",
-    "adp_sha256": "f5b56e724059d9aea9b75c6b528f7a0173dc32d931fe2f0cf694db0504787fa9",
+    "adp_sha256": "194ec8b986cd1aa01d7ac08af814ed8d3b571c77811a7391753d9d9bc32b6606",
     "frames": 6600,
     "oneshot": true,
     "note": "title music, 98.7 s, no loop: the last chord rings 12.1 s after its key-on"
@@ -255,18 +255,18 @@
     "label": "ROUND3",
     "title": "Moon Beach",
     "request": "0x0084",
-    "adp_sha256": "ea316ddda6554d93085468c58230b4ceedd913b52021ee7cb6cf2a2d14df3525",
+    "adp_sha256": "fbf70ecb0011ff7db78a9a66daf39ecdbea4ed90826002af869466f26d5784e8",
     "loop": "musical",
     "period_frames": 8064,
     "frames": 34200,
-    "note": "musical loop, 134.57 s; the only exact repeat in 30,000 frames is a 7 s run at the end. Its passes differ by 0.25 dB median, the rule's limit (another half: 1.28)"
+    "note": "musical loop, 134.57 s; the only exact repeat in 30,000 frames is a 7 s run at the end. Its passes differ by 0.20 dB median (another half: 1.12)"
    },
    {
     "name": "S1_85",
     "label": "ROUND5",
     "title": "Beatnik on the Ship",
     "request": "0x0085",
-    "adp_sha256": "ebaeb4252b3cc76e5c49929ef6b4d684d44626201221f7c2bbf06f3bca646f49",
+    "adp_sha256": "a6ea4aa792bf1322f1ea219e927a24af08d0694f1d4c2991df84302954eb0a20",
     "frames": 17524,
     "period_frames": 7424,
     "note": "123.89 s loop after a 34.64 s intro"
@@ -276,7 +276,7 @@
     "label": "ROUND7",
     "title": "Violent Breathing",
     "request": "0x0086",
-    "adp_sha256": "8aac5da3053316b041910bceb8b5582aa857777c4527f3e42cd65974d63d63f4",
+    "adp_sha256": "3317f3e9f517abb6ebce1c4c140d511886e89832521d894d02e5766fa9f9109a",
     "frames": 8957,
     "period_frames": 3136,
     "note": "52.33 s loop after a 34.79 s intro"
@@ -286,7 +286,7 @@
     "label": "BOSS",
     "title": "Attack the Barbarian",
     "request": "0x0087",
-    "adp_sha256": "ce2a41b3444e5cfb55d898c3d3bb1a3b190fe100d19273f7a7c5ef817c4bdc63",
+    "adp_sha256": "773e19f93e6338526f09e20cd0346a28aa847d5b632cd9110ea00030dfcdf50d",
     "frames": 12355,
     "period_frames": 4032,
     "note": "67.29 s loop after a 61.6 s intro"
@@ -296,7 +296,7 @@
     "label": "ROUND8",
     "title": "The Last Soul",
     "request": "0x0088",
-    "adp_sha256": "a03b2e06747dd7af12203d782f494d4af32cde9a1366e6a5d97fcfcc88bd181d",
+    "adp_sha256": "b25ba9a342e0cc5bd813468e05bb574dca27d5e95e9ece9897cae5120307ae66",
     "frames": 15625,
     "period_frames": 5760,
     "note": "96.12 s loop after a 58.49 s intro"
@@ -306,7 +306,7 @@
     "label": "ROUND6",
     "title": "Stealthy Steps",
     "request": "0x0089",
-    "adp_sha256": "126d475754fce85c16ed19f379c5121e94017d5f38ed7533830d0aed3168072d",
+    "adp_sha256": "2ba12537988bd4104781766ff17cbd67a1db7801495be286fd074159eae6dd9a",
     "frames": 12914,
     "period_frames": 5120,
     "note": "85.44 s loop after a 34.61 s intro"
@@ -316,7 +316,7 @@
     "label": "SELECT",
     "title": "Player Select",
     "request": "0x008A",
-    "adp_sha256": "b6a287a9e32c074649db6d197bd805af566b5231cc339b1bd2b929fd850a11f0",
+    "adp_sha256": "e4641dc9b1b8393c84294342991aa5086b9762b143deaca330ec85337c5b480a",
     "frames": 11889,
     "period_frames": 4608,
     "note": "76.9 s loop after a 34.59 s intro"
@@ -326,7 +326,7 @@
     "label": "ROUND2",
     "title": "Dilapidated Town",
     "request": "0x008B",
-    "adp_sha256": "2c0746c73299e5b4dab695e6cd643a501f97688ee3d8735aa9c5507142f29862",
+    "adp_sha256": "3c15e26458daecf3229bcf30de82f5cbf29eb9a24b366338221b083c4d063864",
     "frames": 14575,
     "period_frames": 5760,
     "note": "96.12 s loop after a 40.97 s intro"
@@ -336,7 +336,7 @@
     "label": "ROUND4",
     "title": "Keep the Groovin'",
     "request": "0x008C",
-    "adp_sha256": "91c8e3ca1e5648d60002f60992306a8b2d56dfd96dea9bd2b6b0a1659c0f5b7c",
+    "adp_sha256": "5b501be73dfa3e2c8c41534bc696f99439667f80eaa3804f3ab147011162e642",
     "frames": 11900,
     "period_frames": 4608,
     "note": "76.9 s loop after a 34.78 s intro"
@@ -346,7 +346,7 @@
     "label": "NAME ENTRY",
     "title": "Round Clear",
     "request": "0x008D",
-    "adp_sha256": "728109308b22bb667baadbd4d88ea024afe7f6070815e22d89bcd5abe190d359",
+    "adp_sha256": "df98cc115231856d4cd1fc34819423b08a3f39b0cb904e94343d72470ce9e4a4",
     "frames": 1800,
     "oneshot": true,
     "note": "jingle: no loop"
@@ -356,7 +356,7 @@
     "label": "ROUND CLEAR",
     "title": "Round Clear",
     "request": "0x008E",
-    "adp_sha256": "728109308b22bb667baadbd4d88ea024afe7f6070815e22d89bcd5abe190d359",
+    "adp_sha256": "df98cc115231856d4cd1fc34819423b08a3f39b0cb904e94343d72470ce9e4a4",
     "frames": 1800,
     "oneshot": true,
     "note": "jingle: no loop"
@@ -366,17 +366,17 @@
     "label": "BAD ENDING",
     "title": "You Became the Bad Guy!",
     "request": "0x008F",
-    "adp_sha256": "8a697cd639cc3c3a06d867613f4d54e439b5af9db23f2736a2d1b10f6a5601b8",
+    "adp_sha256": "44ed110ee5fde625105404efec976978acd096c8c425c14ade2cb45eb848c392",
     "frames": 33277,
     "period_frames": 13824,
-    "note": "230.7 s loop after a 83.9 s intro; six musical passes of 38.5 s, whose sound differs by 0.37 dB, over the musical rule's limit"
+    "note": "230.7 s loop after a 83.9 s intro; six musical passes of 38.5 s, whose sound differs by 0.33 dB, over the musical rule's limit"
    },
    {
     "name": "S1_90",
     "label": "LAST BOSS",
     "title": "Big Boss",
     "request": "0x0090",
-    "adp_sha256": "9c3394ab838cec39076a577be7178fdb397bf40c8385cd5366fd62a3feb4742a",
+    "adp_sha256": "a5e7d1924c0b8f4ea272407fa374cc8cb47e052318fb2ff1ef22205a07717356",
     "frames": 6264,
     "period_frames": 1792,
     "note": "29.91 s loop after a 34.71 s intro"
@@ -386,7 +386,7 @@
     "label": "GOOD ENDING",
     "title": "My Little Baby",
     "request": "0x0091",
-    "adp_sha256": "b6ece09aad12a6a165fa9d50aaa10aac6bb41ac70e2acaa8aef0630cce2f9f03",
+    "adp_sha256": "4fa7e6217c14d8c0192f604afdedbfa5a1a121014c9ba424c443ddf81b51bdc4",
     "frames": 11919,
     "period_frames": 2272,
     "note": "37.92 s loop after a 113.06 s intro"

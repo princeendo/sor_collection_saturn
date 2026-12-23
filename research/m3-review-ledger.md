@@ -60,3 +60,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1c` | 4 | `422fce9f` | 1 issue: the sample count and stage packs of the first plan in later cards | 3 issues: the same sample count; the `M3.3-load` card plans loads that no longer exist; the architecture page | No | Yes |
 | `M3.1c` | 5 | `efd3becc` | 1 issue: the architecture page's new sentence is wrong about `SFX.PAK` | none | No | Yes |
 | `M3.1c` | 6 | `bc1477af` | none | 1 issue: one-shot songs stop at a level other than zero, which would click on the Saturn | No | Yes |
+| `M3.1c` | 7 | `aa746ec` | 1 issue: every song starts at the chip's resting level, a step from the Saturn's zero | none | No | Yes |

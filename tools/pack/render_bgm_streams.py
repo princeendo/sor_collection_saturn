@@ -385,6 +385,11 @@ def first_music_frame(
 # Mednafen's 27,648 clip.
 STREAM_GAIN_DB = 4.7
 
+# What ymfm's YM2612 puts out at rest (its DAC ladder's offset). The console's
+# output is AC-coupled, so it is taken away: kept, each song would start with
+# a step from the Saturn's zero.
+CHIP_REST = 504
+
 
 def render_pcm(
     bin_dir: Path,
@@ -421,7 +426,7 @@ def render_pcm(
     g = 10 ** (STREAM_GAIN_DB / 20)
     clipped = 0
     for i, v in enumerate(pcm):  # in place: no 50 M-entry int list
-        w = round(v * g)
+        w = round((v - CHIP_REST) * g)
         if not -32768 <= w <= 32767:
             clipped += 1
             w = 32767 if w > 0 else -32768
@@ -537,8 +542,8 @@ BAND_FLOOR_DB = 50.0  # band blocks quieter than this (dB re 1 LSB^2) are left o
 # (the control). Set at M2.1b review from the measured figures: exact loops
 # 0.11-0.13 dB, musical loops 0.04-0.17, controls 0.28-4.72. Band energy does
 # not hear pitch within a band: this cannot catch a channel retuned per pass.
-# Compared with the figure as reported, to 0.01 dB. SoR1's S1_84 (0.25; control
-# 1.28) is the largest passed; a level change under about 1 dB is not heard.
+# Compared with the figure as reported, to 0.01 dB. SoR1's S1_84 (0.20; control
+# 1.12) is the largest passed; a level change under about 1 dB is not heard.
 PASS_MEDIAN_MAX_DB = 0.25
 
 
