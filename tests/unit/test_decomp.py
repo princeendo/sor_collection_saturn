@@ -577,6 +577,21 @@ def test_a_fixed_jump_needs_no_case(tmp_path: Path, jump: str, code: int) -> Non
         verify_coverage.main(with_rom)
 
 
+@pytest.mark.parametrize(("vblank", "code"), [(0x240, 0), (0x242, 1)])
+def test_an_interrupt_after_a_jump_is_no_target(
+    tmp_path: Path, vblank: int, code: int
+) -> None:
+    base = ownership_fixture(tmp_path)
+    (tmp_path / "scope" / "route.targets").write_text("000240 000108 9\n")
+    rom = bytes(0x78) + vblank.to_bytes(4) + bytes(0x90)
+    (tmp_path / "rom.bin").write_bytes(rom)
+    manifest = tmp_path / "scope" / "m.json"
+    m = json.loads(manifest.read_text())
+    m["rom_sha256"] = hashlib.sha256(rom).hexdigest()
+    manifest.write_text(json.dumps(m))
+    assert verify_coverage.main([*base, "--rom", str(tmp_path / "rom.bin")]) == code
+
+
 def test_ownership_rejects_bad_and_stale_rows(tmp_path: Path, capsys: CapOut) -> None:
     base = ownership_fixture(tmp_path)
     cases = [

@@ -61,7 +61,8 @@ file). Each failure is listed and exits 1, whatever ``--allow-unported``:
   (a switch on an index rather than on the address), or in another file
   when the row's ``how_reached`` says ``jump $`` and the site: the callers
   of a shared jump each hold their own switch. With ``--rom``, a
-  ``JSR`` or ``JMP (d16,PC)`` is left out: it has one fixed target.
+  ``JSR`` or ``JMP (d16,PC)`` is left out: it has one fixed target; and so is
+  the VBlank handler, which an interrupt puts right after a jump in the trace.
 
 ``dynamic``: every program counter the host reference executed (``run_mdrt
 --pc-cover`` or ``--pc-first`` files) must be an instruction start in the
@@ -539,7 +540,14 @@ def static(args: argparse.Namespace) -> int:
             rom = args.rom.read_bytes()
             if hashlib.sha256(rom).hexdigest() != m["rom_sha256"]:
                 raise SystemExit(f"{args.rom} is not the manifest's cartridge")
-            jumps = [(t, s) for t, s in jumps if rom[s : s + 2] not in FIXED_JUMPS]
+            # The trace takes the next address as a jump's target, which is the
+            # VBlank handler's ($78) when that interrupt comes first.
+            vblank = int.from_bytes(rom[0x78:0x7C])
+            jumps = [
+                (t, s)
+                for t, s in jumps
+                if rom[s : s + 2] not in FIXED_JUMPS and t != vblank
+            ]
         owned += check_dispatch(m["routines"], jumps, tags, ledger)
         n = Counter(r.get("class", "") for r in ledger)
         print(
