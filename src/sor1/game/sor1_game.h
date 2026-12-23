@@ -1077,4 +1077,13 @@ void sor1_enemy_type_27(uint32_t enemy);                             /* $00F27E 
 void sor1_enemy_type_2a(uint32_t enemy);                             /* $00F7D0 */
 void sor1_enemy_thing(uint32_t thing);                               /* $00FC14 */
 
+/* batch 53 */
+void sor1_boss_55_step(uint32_t boss);                               /* $00B3A2 */
+void sor1_boss_56_step(uint32_t boss);                               /* $00B3A8 */
+void sor1_boss_57_step(uint32_t boss);                               /* $00B3AE */
+void sor1_boss_58_step(uint32_t boss, uint16_t above);               /* $00B3B4 */
+
+/* batch 56 */
+bool sor1_player_out_done(uint32_t player);                          /* $0189D6 */
+
 #endif
