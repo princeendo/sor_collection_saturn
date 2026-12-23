@@ -752,7 +752,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Prerequisites & dependency IDs:** `M3.2c`.
 - **Observable acceptance criteria:** On `-ss.cart none`, a scripted run boots from the launcher through the menus and plays Stage 1 to its end with one and with two players, in step with the host reference; Stage 1 checkpoint pictures match `md_render` apart from listed differences; frame times are recorded, and late frames are listed for the stream that owns them; `0` forbidden symbols (`V8`); `__end <= 0x060F8000`.
 - **Validation commands & expected results:** `V1`, `V6`, `V8`, and `V9`/`V10` adapted to *SoR1* -> pass.
-- **Failure cases, compatibility concerns & recovery needs:** The default collection build and `SOR2.BIN` must not change.
+- **Failure cases, compatibility concerns & recovery needs:** The default collection build and `SOR2.BIN` must not change. In `CORE.PAK`, 60 of 103 entries start at an odd cartridge address but on a multiple of 4 in RAM, so an even cartridge address there is an odd Saturn address: read such data byte by byte (`sor1_be16`, `sor1_be32`), never by a word access or DMA (`M3.1c` review, round 13).
 - **Known uncertainties & replanning conditions:** If Stage 1 is far from 60 fps, find the cause here, before the four streams start.
 - **Execution readiness & blockers:** `Blocked` on `M3.2c`.
 
