@@ -213,7 +213,7 @@ def check_play(
     taus = {}
     for name, ref, cap in (("left", left, cl), ("right", right, cr)):
         n0 = start + int(2 * RATE)
-        tau, _, _ = best_tau(ref, cap, start, n0, 600, 400, 1.0)
+        tau, _, _ = best_tau(ref, cap, start, n0, FIT, 400, 1.0)
         tau, g, r = best_tau(ref, cap, tau, n0, FIT, 1.0, 0.02)
         taus[name] = (tau, g)
         out[f"{name}_tau"] = tau

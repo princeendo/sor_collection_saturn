@@ -204,6 +204,25 @@ def test_audio_gate_finds_a_dropped_sample() -> None:
     )
 
 
+def test_audio_gate_aligns_a_channel_that_is_silent_for_a_moment() -> None:
+    """S2_08's left channel is silent for the first 600 samples that the fit reads."""
+    loop_start, loop_len = 2000, 40_000
+    left, right = periodic(loop_start, loop_len, 32_768)
+    end = loop_start + loop_len
+    for at in (24_000, 24_000 + loop_len):  # 2 s into the play, in both passes
+        left[at - 300 : at + 500] = [0] * 800
+    hb = adp.loop_head_bytes(loop_start)
+    head = (left[end : end + hb], right[end : end + hb])
+    blob, _ = adp.build(left[:end], right[:end], adp.RATE, (loop_start, end), head)
+    pl, pr = adp.playback(blob, 1)
+    tau = 3000.4
+    n = int(tau + (len(pl) - 2) / audio_gate.SLOT_STEP)
+    cl, cr = _capture(pl, tau, n, None), _capture(pr, tau, n, None)
+    res = audio_gate.check_play(cl, cr, blob, 3000, 1)
+    assert res["locked"] and abs(res["left_tau"] - tau) < 0.05, res
+    assert res["events"] == []
+
+
 def _seam_case() -> tuple[bytes, adp.AdpHeader, list[int], list[int], float, int]:
     loop_start, loop_len = 2000, 40_000
     left, right = periodic(loop_start, loop_len, 32_768)
