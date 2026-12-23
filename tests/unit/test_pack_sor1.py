@@ -71,9 +71,11 @@ def test_check_streams_refuses_a_song_that_is_not_the_tables(
     )
     problems = render_bgm_streams.check_streams(tmp_path, ["S1_81"], "sor1")
     assert problems == ["S1_81: not the stream bgm_tables.json names"]
-    tracks = json.loads(render_bgm_streams.TABLES.read_text())["sor1"]["tracks"]
+    tables = json.loads(render_bgm_streams.TABLES.read_text())
     # $8D and $8E are one tune.
-    assert (len(tracks), len({t["adp_sha256"] for t in tracks})) == (17, 16)
+    for game, songs, tunes in (("sor1", 17, 16), ("sor2", 26, 26)):
+        tracks = tables[game]["tracks"]
+        assert (len(tracks), len({t["adp_sha256"] for t in tracks})) == (songs, tunes)
 
 
 def test_the_pack_gate_fails_without_the_builds_report(tmp_path: Path) -> None:

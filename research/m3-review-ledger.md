@@ -65,3 +65,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1c` | 9 | `a6b7a1d1` | 1 issue: the research log still says two analyser rules were wrong, not three | none | No | Yes |
 | `M3.1c` | 10 | `908afb4a` | none | 1 issue: no unit test fails when the packer's byte-for-byte check is switched off | No | Yes |
 | `M3.2a` | 12 | `872555b7` | 2 issues in the faster parity script: a stopped run's objects are linked into the next run in the same folder; Ctrl-C leaves its workers running | 1 issue: the same stale objects | No | Yes |
+| `M3.1c` | 11 | `8d5ea540` | 1 issue: the `check_streams` docstring says only *SoR1*'s tracks all have a hash | 1 issue: `local/m22b-slice/audio` holds old *SoR2* songs too, so `sor2_stage1_pictures.sh` would stop on the new hashes; the refusal is not written down | No | Yes |

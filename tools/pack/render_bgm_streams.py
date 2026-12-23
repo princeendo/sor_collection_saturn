@@ -736,8 +736,8 @@ def check_streams(
     """Every music request in the table (or the tracks ``names``) has
     OUT_DIR/AUDIO/<name>.ADP, which parses (CRCs and the §4.1 layout
     checks), loops unless the track is a one-shot, and has the table's
-    ``adp_sha256`` where it gives one (SoR1's all do: a cut or swapped song
-    also parses) and that of the render's own report when it sits beside it.
+    ``adp_sha256`` (every track has one: a cut or swapped song also parses)
+    and that of the render's own report when it sits beside it.
     Returns the problems found (none: the set is complete)."""
     problems = []
     tracks = json.loads(TABLES.read_text())[game]["tracks"]

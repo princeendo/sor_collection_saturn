@@ -423,4 +423,6 @@ output is at zero, and `S2_19` also ends there. Read from the files and the driv
 the Saturn. All 26 are rendered again without it
 ([record](../research/m3.1c-sor1-packer.md#songs)).
 
+- The new files are in `local/m23-audio` and `local/m22b-slice/audio`. `bgm_tables.json` has their
+  SHA-256, so a disc build refuses a copy of the old ones.
 - Still to do: the emulator run of the new files, then the `M2.3-hardware` kit made with them.
