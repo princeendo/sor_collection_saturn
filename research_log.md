@@ -3593,4 +3593,4 @@ come from handler time, not from a long DMA (`D-140`). `run_mdrt --rom-map` and
 all 131 compressed streams equal what the cartridge's own code unpacks. 17 songs,
 62.2 MiB. The pack and stream gates pass in Mednafen without a cartridge and with
 the 4 MiB one. Found on the way: the title music had been cut at 32 s of 98.6 s,
-and two rules of the audio analyser were wrong for *SoR1*.
+and three rules of the audio analyser were wrong for *SoR1*.
