@@ -19,13 +19,17 @@
  * - Device reads (pads, version, VDP status, Z80 and YM2612) get the
  *   reference's answers, in its order; another address or size fails the run.
  * - Cartridge data comes from the packs; a read outside them fails the run.
+ * - The cartridge's sound driver ($072914) runs on its own 68000 over the native
+ *   work RAM, with the same answers. The Saturn has no such 68000: sat_audio
+ *   takes the call there. Writes to the sound hardware are not compared.
+ * - $FFFF44, the console's version byte, must be $A0 on ntsc-u and $20 on ntsc-j.
  *
- * sor1_reset() and sor1_vblank() are not lifted yet (M3.2b): the weak
- * ones below stop the run at their address. --reference-only checks the
- * reference's side alone.
+ * sor1_reset() is not lifted yet (M3.2b): the weak one below stops the run at its
+ * address. --reference-only checks the reference's side alone. --plant-wram and
+ * --plant-vdp flip one native bit at that tick, which the run must reject.
  *
  * Usage: sor1_native_run ROM CORE.PAK SCRIPT CONSOLE RUN_DIR
- *            [--hold-life] [--reference-only]
+ *            [--hold-life] [--reference-only] [--plant-wram TICK] [--plant-vdp TICK]
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -42,10 +46,14 @@ enum { STACK_TOP = 0xFF00, WAIT_FLAG = 0xFA00, READ_QUEUE = 1 << 16 };
 static md_system_t *s_ref;
 static m68k_bus_t s_bus; /* the reference's own callbacks */
 static uint32_t s_floor = STACK_TOP;
-static bool s_reference_only, s_bad;
+static bool s_reference_only, s_bad, s_hold;
+static unsigned long s_plant_wram = ~0ul, s_plant_vdp = ~0ul; /* no tick */
+static uint8_t s_version; /* $FFFF44 as this console has it */
+static m68k_t s_drv;      /* the native side's sound driver */
+static uint32_t s_drv_low; /* its lowest A7 in this call */
 static sor_fiber_t s_fiber;
 static vdp_shadow_t s_shadow;
-static unsigned long s_ticks, s_lost;
+static unsigned long s_ticks, s_lost, s_drv_calls;
 static uint32_t s_outside, s_unread;
 static bool s_is_outside, s_is_unread;
 static bool s_on_fiber; /* the main loop's code runs, not the VBlank handler's */
@@ -59,6 +67,10 @@ static uint32_t s_head, s_tail;
 /* --- the reference --- */
 
 void mdrt_trace_insn(const m68k_t *cpu) {
+    if (cpu == &s_drv) {
+        if ((cpu->a[7] & 0xFFFFu) < s_drv_low) s_drv_low = cpu->a[7] & 0xFFFFu;
+        return;
+    }
     run_mdrt_trace_insn(cpu);
     if (s_ref == NULL || cpu != &s_ref->cpu) return;
     const uint32_t a7 = cpu->a[7] & 0xFFFFFFu;
@@ -90,12 +102,7 @@ static void stop_logic(void) {
 }
 
 void sor1_reset(void); /* $000208, into the main loop: never returns */
-void sor1_vblank(void); /* $019D16 */
 __attribute__((weak)) void sor1_reset(void) { sor1_outside_slice(0x000208u); }
-__attribute__((weak)) void sor1_vblank(void) {
-    if (!s_is_outside) s_outside = 0x019D16u;
-    s_is_outside = true;
-}
 
 const uint8_t *sor1_fault(uint32_t addr, uint32_t len) {
     static const uint8_t zeros[0x10000];
@@ -116,12 +123,6 @@ void sor1_wait_vblank(void) {
         sor_yield_frame();
     } while (sor1_r8(0xFFFA00u) != 0u);
 }
-/* shortcut: no driver runs here, so the run stops at the first call; M3.2c
- * gives it the interpreter, as sor2_native_run.c does. */
-void sor1_sound_driver(uint32_t entry) {
-    if (!s_is_outside) s_outside = entry;
-    s_is_outside = true;
-}
 void sor1_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
     addr &= 0xFFFFFFu;
     if (addr >= 0xC00000u && addr < 0xE00000u) sor2_vdp_port_write(addr, value, size);
@@ -135,6 +136,42 @@ uint32_t sor1_dev_read(uint32_t addr, uint8_t size) {
     stop_logic(); /* a poll would never end */
     return 0u;
 }
+
+static uint8_t drv_read8(void *c, uint32_t a) { (void)c; return (uint8_t)sor1_dev_read(a, 1u); }
+static uint16_t drv_read16(void *c, uint32_t a) { (void)c; return (uint16_t)sor1_dev_read(a, 2u); }
+static uint32_t drv_read32(void *c, uint32_t a) { (void)c; return sor1_dev_read(a, 4u); }
+static void drv_write8(void *c, uint32_t a, uint8_t v) { (void)c; sor1_dev_write(a, v, 1u); }
+static void drv_write16(void *c, uint32_t a, uint16_t v) { (void)c; sor1_dev_write(a, v, 2u); }
+static void drv_write32(void *c, uint32_t a, uint32_t v) { (void)c; sor1_dev_write(a, v, 4u); }
+
+static void drv_init(void) {
+    m68k_bus_t bus = { .read8 = drv_read8, .read16 = drv_read16, .read32 = drv_read32,
+                       .write8 = drv_write8, .write16 = drv_write16, .write32 = drv_write32,
+                       .fast_rom = s_bus.fast_rom, .fast_rom_size = s_bus.fast_rom_size, .fast_wram = g_wram };
+    m68k_init(&s_drv, &bus);
+}
+
+/* The driver's stack is the reference's: at most as deep, and zero again after. */
+void sor1_sound_driver(uint32_t entry) {
+    if (entry != 0x072914u) {
+        sor1_outside_slice(entry);
+        return;
+    }
+    memset(s_drv.d, 0, sizeof s_drv.d);
+    memset(s_drv.a, 0, sizeof s_drv.a);
+    s_drv.a[7] = s_drv.ssp = 0xFFFF0000u | STACK_TOP;
+    s_drv.sr = 0x2700u;
+    s_drv_low = STACK_TOP;
+    (void)m68k_call(&s_drv, entry);
+    s_drv_calls++;
+    if (s_drv.faulted || s_drv_low < s_floor) {
+        printf("the sound driver %s at $%06X\n", s_drv.faulted ? "faulted" : "went below the reference's stack",
+               (unsigned)(s_drv.fault_pc & 0xFFFFFFu));
+        s_bad = true;
+        return;
+    }
+    memset(&g_wram[s_drv_low], 0, STACK_TOP - s_drv_low);
+}
 /* A VDP DMA's source bytes (sor2_vdp_port.h). */
 const uint8_t *sor2_vdp_port_source(uint32_t addr, uint32_t len) { return sor1_data(addr, len); }
 
@@ -146,6 +183,28 @@ static void logic(void *arg) {
 }
 
 static bool long_set(const uint8_t *p) { return (p[0] | p[1] | p[2] | p[3]) != 0u; }
+
+/* Each memory's first differences. */
+static void show_vdp_diff(const md_vdp_t *v) {
+    unsigned shown = 0u;
+    for (uint32_t i = 0; i < MD_VRAM_SIZE && shown < 16u; i++) {
+        if (s_shadow.vram[i] == v->vram[i]) continue;
+        printf("  VRAM %04X: native %02X, reference %02X\n", (unsigned)i, s_shadow.vram[i], v->vram[i]);
+        shown++;
+    }
+    for (uint32_t i = 0; i < 64u; i++) {
+        if (s_shadow.cram[i] == v->cram[i]) continue;
+        printf("  CRAM %02X: native %04X, reference %04X\n", (unsigned)i, s_shadow.cram[i], v->cram[i]);
+    }
+    for (uint32_t i = 0; i < 40u; i++) {
+        if (s_shadow.vsram[i] == v->vsram[i]) continue;
+        printf("  VSRAM %02X: native %04X, reference %04X\n", (unsigned)i, s_shadow.vsram[i], v->vsram[i]);
+    }
+    for (uint32_t i = 0; i < 24u; i++) {
+        if (s_shadow.reg[i] == v->reg[i]) continue;
+        printf("  register %u: native %02X, reference %02X\n", (unsigned)i, s_shadow.reg[i], v->reg[i]);
+    }
+}
 
 static bool compare(md_system_t *sys, unsigned long tick) {
     md_system_finish_logic(sys);
@@ -171,6 +230,9 @@ static bool compare(md_system_t *sys, unsigned long tick) {
         printf("tick %lu: the native logic returned\n", tick);
         return false;
     }
+    if (s_hold && tick >= 1u) md_sor1_hold_life(g_wram); /* as run_mdrt.c after each frame */
+    if (tick == s_plant_wram) g_wram[0xB811] ^= 1u; /* in the first player's object */
+    if (tick == s_plant_vdp) s_shadow.vram[0x8000] ^= 1u;
     if (s_is_outside) printf("tick %lu: native code not lifted: $%06X\n", tick, (unsigned)s_outside);
     if (s_is_unread) printf("tick %lu: a read with no answer: $%06X\n", tick, (unsigned)s_unread);
     if (s_is_outside || s_is_unread || s_bad) return false;
@@ -190,6 +252,7 @@ static bool compare(md_system_t *sys, unsigned long tick) {
         }
     }
     const uint32_t vdp = vdp_shadow_diff(&s_shadow, &sys->vdp);
+    if (vdp != 0u) show_vdp_diff(&sys->vdp);
     if (shown != 0u || vdp != 0u) {
         printf("tick %lu: %u work RAM and %u VDP bytes differ (mode %02X%02X)\n", tick, shown, (unsigned)vdp,
                sys->wram[0xFF00], sys->wram[0xFF01]);
@@ -205,10 +268,16 @@ bool mdrt_whole_tick(md_system_t *sys, unsigned frame) {
         sys->cpu.bus.read8 = ref_read8;
         sys->cpu.bus.read16 = ref_read16;
         sys->cpu.bus.read32 = ref_read32;
+        drv_init();
     }
     return compare(sys, frame - 1u);
 }
-bool mdrt_whole_end(md_system_t *sys, unsigned frame) { return compare(sys, frame); }
+bool mdrt_whole_end(md_system_t *sys, unsigned frame) {
+    if (!compare(sys, frame)) return false;
+    if (sys->wram[0xFF44] == s_version) return true;
+    printf("version byte $%02X, not $%02X\n", sys->wram[0xFF44], s_version);
+    return false;
+}
 
 /* --- setup --- */
 
@@ -239,42 +308,39 @@ static void open_pack(const char *core, const char *name) {
 }
 
 int main(int argc, char **argv) {
-    bool hold = false;
     if (argc < 6) {
-        fprintf(stderr, "Usage: %s ROM CORE.PAK SCRIPT CONSOLE RUN_DIR [--hold-life] [--reference-only]\n", argv[0]);
+        fprintf(stderr, "Usage: %s ROM CORE.PAK SCRIPT CONSOLE RUN_DIR [--hold-life] [--reference-only] "
+                "[--plant-wram TICK] [--plant-vdp TICK]\n", argv[0]);
         return 2;
     }
     for (int i = 6; i < argc; i++) {
-        if (strcmp(argv[i], "--hold-life") == 0) hold = true;
+        if (strcmp(argv[i], "--hold-life") == 0) s_hold = true;
         else if (strcmp(argv[i], "--reference-only") == 0) s_reference_only = true;
+        else if (strcmp(argv[i], "--plant-wram") == 0 && i + 1 < argc) s_plant_wram = strtoul(argv[++i], NULL, 10);
+        else if (strcmp(argv[i], "--plant-vdp") == 0 && i + 1 < argc) s_plant_vdp = strtoul(argv[++i], NULL, 10);
         else {
             fprintf(stderr, "unknown option %s\n", argv[i]);
             return 2;
         }
     }
+    s_version = strcmp(argv[4], "ntsc-j") == 0 ? 0x20u : 0xA0u;
     open_pack(argv[2], "CORE.PAK");
     open_pack(argv[2], "PLAYERS.PAK");
     open_pack(argv[2], "ART.PAK");
-    if (hold && !s_reference_only) {
-        /* shortcut: the native side cannot hold the life yet; M3.2c adds it
-         * once a routine to hold it for is lifted. */
-        fputs("--hold-life needs --reference-only for now\n", stderr);
-        return 2;
-    }
     const sor2_vdp_sink_t sink = vdp_shadow_sink(&s_shadow);
     sor2_vdp_port_init(&sink);
     static uint8_t stack[1u << 20];
     sor_fiber_init(&s_fiber, stack, sizeof stack, logic, NULL);
     char *args[] = { argv[0], "--no-ppm", "--lag-free", "--timing", "exact", "--script", argv[3], argv[4],
-                     argv[1], argv[5], hold ? "--hold-life" : NULL, NULL };
-    if (hold) { /* options come before the console */
+                     argv[1], argv[5], s_hold ? "--hold-life" : NULL, NULL };
+    if (s_hold) { /* options come before the console */
         for (int i = 10; i > 1; i--) args[i] = args[i - 1];
         args[1] = "--hold-life";
     }
-    const bool pass = run_mdrt_main(hold ? 11 : 10, args) == 0 && s_ticks != 0u;
+    const bool pass = run_mdrt_main(s_hold ? 11 : 10, args) == 0 && s_ticks != 0u;
     printf("%s %s: %lu ticks, %lu of them lost, "
-           "stack floor $FF%04X\n",
-           s_reference_only ? "reference" : "native run", pass ? "pass" : "FAIL", s_ticks, s_lost,
+           "%lu driver calls, stack floor $FF%04X\n",
+           s_reference_only ? "reference" : "native run", pass ? "pass" : "FAIL", s_ticks, s_lost, s_drv_calls,
            (unsigned)s_floor);
     return pass ? 0 : 1;
 }

@@ -10,11 +10,17 @@
 #   ROM     default local/inputs/streets-of-rage-world.gen
 #   CORE    a CORE.PAK built before, beside its PLAYERS.PAK and ART.PAK
 #   JOBS    routes at once (default 4)
+#   MUTANT_ENTRY  the routine of the game-code fault below; default 0085A2
 # Writes OUT_DIR/native_run.txt; its last line is "native run: PASS" or
 # "native run: FAIL" ("reference: ..." in that mode). Exit 0 only on PASS.
 #
-# Until M3.2b has lifted the reset and the main loop, native mode fails at tick 0
-# with "native code not lifted: $000208".
+# Native mode then replays the first route with a planted fault: one bit of work RAM
+# and one of VRAM flipped at tick 2000, and one wrong line in a hot lifted routine
+# (the first @mutant of tests/parity/sor1/$MUTANT_ENTRY.c). Each must be rejected by
+# the comparison, the first two at that tick, or the run is a FAIL.
+#
+# Until M3.2b has lifted the reset, native mode fails at tick 0 with
+# "native code not lifted: $000208", the planted faults with it.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -43,22 +49,30 @@ if [ -z "$core" ]; then
     core="$out/packs/SOR1/CORE.PAK"
 fi
 # UBSan costs little beside the interpreter; the parity harness has ASan.
-clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
-    -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_CHECK_ALIGN \
-    -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor2/render \
-    tests/parity/sor1_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \
-    src/sor1/game/*.c src/sor2/render/sor2_vdp_port.c src/common/sat_spak.c src/common/sat_crc32.c \
-    src/common/sor_game_mem.c src/common/sor_fiber.c src/common/sor_fiber_host.c -o "$out/sor1_native_run"
+build() { # OUT GAME_SOURCE...
+    b_out=$1
+    shift
+    clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
+        -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_CHECK_ALIGN \
+        -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor2/render \
+        tests/parity/sor1_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \
+        "$@" src/sor2/render/sor2_vdp_port.c src/common/sat_spak.c src/common/sat_crc32.c \
+        src/common/sor_game_mem.c src/common/sor_fiber.c src/common/sor_fiber_host.c -o "$b_out"
+}
+build "$out/sor1_native_run" src/sor1/game/*.c
 
 cat > "$out/route.sh" <<'EOF'
 #!/bin/sh
+# ROUTE [NAME BINARY [options]]: OUT/NAME.out, and OUT/NAME.ok on a pass
 . tools/decomp/sor1_routes.sh
-rm -rf "${OUT:?}/run-$1"
+route=$1 name=${2:-$1} bin=${3:-"$OUT/sor1_native_run"}
+shift "$(($# < 3 ? $# : 3))"
+rm -rf "${OUT:?}/run-$name" "$OUT/$name.ok"
 ulimit -t 3600 # native code that never yields
 # shellcheck disable=SC2046
-"$OUT/sor1_native_run" "$ROM" "$CORE" "research/m3.1b-routes/$1.txt" "$(sor1_console "$1")" "$OUT/run-$1" \
-    $(sor1_hold "$1") $ONLY > "$OUT/$1.out" 2>&1 && : > "$OUT/$1.ok"
-rm -rf "${OUT:?}/run-$1"
+"$bin" "$ROM" "$CORE" "research/m3.1b-routes/$route.txt" "$(sor1_console "$route")" "$OUT/run-$name" \
+    $(sor1_hold "$route") $ONLY "$@" > "$OUT/$name.out" 2>&1 && : > "$OUT/$name.ok"
+rm -rf "${OUT:?}/run-$name"
 EOF
 routes=${ROUTES:-$(sor1_routes)}
 for r in $routes; do rm -f "$out/$r.ok"; done
@@ -71,6 +85,35 @@ for r in $routes; do
     [ -f "$out/$r.ok" ] || ok=0
     { echo "$r: $(tail -n 1 "$out/$r.out")"; grep '^tick' "$out/$r.out" | sed 's/^/  /' || true; } >> "$report"
 done
+
+fault() { # NAME BINARY PATTERN [options]: the first route must fail with a line that matches
+    f_name=$1 f_bin=$2 f_want=$3
+    shift 3
+    # shellcheck disable=SC2086
+    sh "$out/route.sh" "$(printf '%s\n' $routes | head -n 1)" "$f_name" "$f_bin" "$@" || true
+    if [ ! -f "$out/$f_name.ok" ] && grep -q "$f_want" "$out/$f_name.out"; then
+        echo "$f_name rejected: $(grep "$f_want" "$out/$f_name.out")" >> "$report"
+    else
+        ok=0
+        echo "$f_name NOT REJECTED: $(tail -n 1 "$out/$f_name.out")" >> "$report"
+    fi
+}
+if [ "$mode" = native ]; then
+    fault fault-wram "$out/sor1_native_run" '^tick 2000: 1 work RAM and 0 VDP bytes' --plant-wram 2000
+    fault fault-vdp "$out/sor1_native_run" '^tick 2000: 0 work RAM and 1 VDP bytes' --plant-vdp 2000
+    entry=${MUTANT_ENTRY:-0085A2}
+    expr=$(sed -n 's/^ \* @mutant //p' "tests/parity/sor1/$entry.c" | head -n 1)
+    src=$(grep -l "@routine \$$entry" src/sor1/game/*.c)
+    sed "$expr" "$src" > "$out/mutant.c"
+    if cmp -s "$out/mutant.c" "$src"; then
+        echo "\$$entry: the mutant changes nothing" >&2
+        exit 1
+    fi
+    # shellcheck disable=SC2046,SC2010
+    build "$out/mutant" $(ls src/sor1/game/*.c | grep -vxF "$src") "$out/mutant.c"
+    fault fault-code "$out/mutant" '^tick [0-9]*: [0-9]* work RAM and [0-9]* VDP bytes'
+    rm -f "$out/mutant" "$out/mutant.c"
+fi
 if [ "$ok" = 1 ]; then echo "$label: PASS" >> "$report"; else echo "$label: FAIL" >> "$report"; fi
 cat "$report"
 [ "$ok" = 1 ]
