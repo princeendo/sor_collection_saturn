@@ -25,11 +25,22 @@ index. ``verify_coverage`` check (e) reports each such target that no
 
 ``mismatch`` is an arm that calls another slot's routine and not its own, and
 ``unlike`` one whose code is more like another slot's. Either is a defect or a
-form that the script cannot follow: read it. ``hand`` is not settled, ``open``
-is a table that only code not yet lifted names, ``no table`` is a target that
-no table read here holds. Only confirmed targets get a row. With ``--ledger``
-the script checks the rows it wrote before again, and drops the ones that no
-longer hold; it keeps all other rows.
+form that the script cannot follow. ``hand`` is not settled. ``open`` is a
+target not lifted yet, or a table that only code not yet lifted names, and
+``no table`` a target that no table read here holds.
+
+Read each ``mismatch``, ``unlike`` and ``hand``. When the C is right, add a
+has-case row to the ledger with the jump and the table in ``how_reached`` as in
+this script's rows and ``evidence`` that begins with ``read by hand``: the
+target then counts as ``read``. A ``mismatch`` does only when the evidence also
+holds what the script says of it (``calls $XXXXXX``). The exit code is 1 while
+one of the three that nobody has read is left.
+
+Only confirmed targets get a row. With ``--ledger`` the script also checks
+every target again whose row names its jump and table, drops its own rows that
+no longer hold and keeps all others.
+shortcut: a later change to an arm read by hand shows only as a ``mismatch``;
+note what was read (a hash of the arm) if such arms are ever edited.
 
 Usage: sor1_case_rows.py MANIFEST ROM GATE_OUTPUT [--source DIR] [--ledger TSV]
 """
@@ -131,7 +142,8 @@ def read_table(
         (
             k
             for k in range(len(path) - 2, -1, -1)
-            if path[k].op & 0xF1F8 == 0x3030 or path[k].op & 0xF1FF == 0x303B
+            if path[k].op & 0xF1F8 in (0x3030, 0xD0F0)  # MOVE.W, ADDA.W d8(An,Xn)
+            or path[k].op & 0xF1FF == 0x303B
         ),
         None,
     )
@@ -216,9 +228,9 @@ def find_tables(rom: bytes, starts: set[int], sites: Iterable[int]) -> list[Tabl
         jump = decode(rom, site)
         if jump is None:
             continue
-        heads = sorted(names)
-        if jump.pc_index_base is not None:
-            heads = [p for p in range(site - 8, site, 2) if p in starts]
+        heads = [p for p in range(site - 8, site, 2) if p in starts]
+        if jump.pc_index_base is None:
+            heads = sorted({*heads, *names})
         for pc in heads:
             path = path_to(rom, pc, site)
             if path is None:
@@ -374,7 +386,7 @@ class Source:
     def __init__(self, folder: Path) -> None:
         self.functions: list[Function] = []
         self.numbers: dict[str, dict[str, int]] = {}
-        for path in sorted(folder.glob("*.c")):
+        for path in sorted(folder.glob("*.[ch]")):
             text = path.read_text()
             code = blank_c(text)
             self.numbers[path.name] = {
@@ -407,9 +419,15 @@ class Source:
                 last = end + 1
         self.named = {f.name: f for f in self.functions if f.tags}
         self.local = {(f.file, f.name): f for f in self.functions}
+        self.shared = {  # not the memory accessors: their masks are no game numbers
+            f.name: f
+            for f in self.functions
+            if f.file.endswith(".h") and f.file != "sor1_game.h"
+        }
 
     def callee(self, file: str, name: str) -> Function | None:
-        return self.local.get((file, name)) or self.named.get(name)
+        found = self.local.get((file, name))
+        return found or self.shared.get(name) or self.named.get(name)
 
     def closure(self, tags: set[int]) -> list[Function]:
         """The functions tagged with one of tags and the untagged ones they call."""
@@ -686,6 +704,9 @@ def check_table(
             for x in code
             if x != t and ends[x] != ends[t] and {x, ends[x]} & called.keys()
         ]
+        if any(f"sor1_outside_slice(0x{t:06X}u)" in d for d in arms[k].did):
+            out.append(Verdict("open", table, k, f, "the target is not lifted"))
+            continue
         others = [x for x in others if not code[t] & {("call", x), ("call", ends[x])}]
         best = score[k, t]
         rival = max((score[k, x] for x in code if x != t), default=0.0)
@@ -833,7 +854,10 @@ class Judge:
 
 
 MARK = "checked by tools/decomp/sor1_case_rows.py: "
-OWN_ROW = re.compile(r"\t\$(\w{6})\tindex switch at the jump \$(\w{6}):")
+NAMED = re.compile(
+    r"\t\$(\w{6})\tindex switch at the jump \$(\w{6}): table \$(\w{6})"
+    r".*\t(read by hand.*)?"
+)
 
 
 def row(verdicts: Sequence[Verdict]) -> str:
@@ -871,8 +895,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         (int(m[1], 16), int(m[2], 16)) for m in FAILURE.finditer(args.gate.read_text())
     }
     ledger = args.ledger.read_text().splitlines() if args.ledger else []
-    mine = [m for line in ledger if MARK in line and (m := OWN_ROW.search(line))]
-    want |= {(int(m[2], 16), int(m[1], 16)) for m in mine}
+    named = [m for line in ledger if (m := NAMED.search(line))]
+    want |= {(int(m[2], 16), int(m[1], 16)) for m in named}
+    read = {(int(m[2], 16), int(m[3], 16), int(m[1], 16)): m[4] for m in named if m[4]}
     starts = {pc for r in routines for pc in routine_insns(r)}
     tables = find_tables(rom, starts, {site for site, _ in want})
     judge = Judge(rom, tables, Source(args.source), owners(routines))
@@ -882,8 +907,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             continue
         for v in judge.table(table):
             t = table.targets[v.slot]
-            if t is not None and (table.site, t) in want:
-                by_pair[table.site, t].append(v)
+            if t is None or (table.site, t) not in want:
+                continue
+            by_hand = read.get((table.site, table.base, t))
+            if by_hand and (v.kind != "mismatch" or v.why in by_hand):
+                v = v._replace(kind="read")
+            by_pair[table.site, t].append(v)
     tally: Counter[str] = Counter()
     rows: list[str] = []
     for site, t in sorted(want):
@@ -892,11 +921,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         worst = next(
             (k for k in ("mismatch", "unlike", "hand", "open") if k in kinds), ""
         )
-        kind = worst or ("confirmed" if got else "no table")
+        kind = worst or ("read" if kinds == {"read"} else "confirmed")
+        kind = kind if got else "no table"
         tally[kind] += 1
-        if kind == "confirmed":
+        if kind in ("confirmed", "read"):
             groups: dict[tuple[int, str], list[Verdict]] = defaultdict(list)
-            for v in got:
+            for v in (v for v in got if v.kind != "read"):
                 groups[v.table.base, v.where.name if v.where else ""].append(v)
             rows += [row(g) for g in groups.values()]
             continue
@@ -911,7 +941,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         kept = [line for line in ledger if MARK not in line]
         args.ledger.write_text("\n".join([*kept, *rows]) + "\n")
     print(", ".join(f"{n} {k}" for k, n in sorted(tally.items())))
-    return 1 if tally["mismatch"] else 0
+    return int(any(tally[k] for k in ("mismatch", "unlike", "hand")))
 
 
 if __name__ == "__main__":

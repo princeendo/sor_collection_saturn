@@ -38,33 +38,55 @@ void step(uint32_t object) {{
 """
 
 
-@pytest.mark.parametrize(
-    ("cases", "confirmed"),
-    [((0, 1, 2), {"$000120", "$000130", "$000140"}), ((0, 2, 1), set())],
+READ = (
+    "game.c\tstep\t-\t${:06X}\tindex switch at the jump $00010C: table $000110, "
+    "slot 0 (index 0x0)\thas-case\tread by hand: fine{}"
 )
-def test_rows(tmp_path: Path, cases: tuple[int, ...], confirmed: set[str]) -> None:
+
+
+def made_up(folder: Path, cases: tuple[int, ...], rows: list[str]) -> list[str]:
+    """The arguments for a check of the three targets, with rows in the ledger."""
     rom = bytearray(0x400)
     for at, text in CODE.items():
         data = bytes.fromhex(text)
         rom[at : at + len(data)] = data
-    (tmp_path / "rom").write_bytes(rom)
-    (tmp_path / "game.c").write_text(C.format(*cases))
+    (folder / "rom").write_bytes(rom)
+    (folder / "game.c").write_text(C.format(*cases))
     routine = {"start": "100", "ranges": [["100", "110", "12122"]]}
-    (tmp_path / "manifest").write_text(json.dumps({"routines": [routine]}))
-    (tmp_path / "gate").write_text(
+    (folder / "manifest").write_text(json.dumps({"routines": [routine]}))
+    (folder / "gate").write_text(
         "".join(
             f"FAIL table jump $00010C target ${t:06X}: no case in x.c "
             "and no has-case ledger row\n"
             for t in (0x120, 0x130, 0x140)
         )
     )
-    ledger = tmp_path / "ledger"
-    ledger.write_text("file\tfunction\n")
-    args = [str(tmp_path / n) for n in ("manifest", "rom", "gate")]
-    args += ["--source", str(tmp_path), "--ledger", str(ledger)]
+    (folder / "ledger").write_text("\n".join(["file\tfunction", *rows]) + "\n")
+    args = [str(folder / n) for n in ("manifest", "rom", "gate")]
+    return [*args, "--source", str(folder), "--ledger", str(folder / "ledger")]
+
+
+@pytest.mark.parametrize(
+    ("cases", "confirmed"),
+    [((0, 1, 2), {"$000120", "$000130", "$000140"}), ((0, 2, 1), set())],
+)
+def test_rows(tmp_path: Path, cases: tuple[int, ...], confirmed: set[str]) -> None:
+    args = made_up(tmp_path, cases, [])
     for _ in range(2):  # the second run finds its own rows and keeps them
-        sor1_case_rows.main(args)
-        head, *rows = ledger.read_text().splitlines()
+        assert sor1_case_rows.main(args) == (0 if confirmed else 1)
+        head, *rows = (tmp_path / "ledger").read_text().splitlines()
         assert head == "file\tfunction"
         assert {row.split("\t")[3] for row in rows} == confirmed
-        (tmp_path / "gate").write_text("")
+        if confirmed:
+            (tmp_path / "gate").write_text("")
+
+
+def test_read_by_hand(tmp_path: Path) -> None:
+    """Swapped inline cases pass once read; a wrong call when the row names it too."""
+    targets = (0x120, 0x130, 0x140)
+    rows = [READ.format(t, "") for t in targets]
+    assert sor1_case_rows.main(made_up(tmp_path, (0, 2, 1), rows)) == 0
+    assert sor1_case_rows.main(made_up(tmp_path, (0, 2, 1), rows[:2])) == 1
+    assert sor1_case_rows.main(made_up(tmp_path, (1, 0, 2), rows)) == 1
+    rows = [READ.format(t, ", calls $000120") for t in targets]
+    assert sor1_case_rows.main(made_up(tmp_path, (1, 0, 2), rows)) == 0
