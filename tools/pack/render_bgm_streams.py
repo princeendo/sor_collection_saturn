@@ -381,7 +381,8 @@ def first_music_frame(
 # Synthesized mode (ym_scsp) plays the music about 4.7 dB louder than the
 # plain ymfm render (median of 19 10 s blocks, 2P route, 2026-12-09); the
 # streams are raised to match, so a mode switch keeps the level. The loudest
-# stream (S2_0E) then peaks about 25,900 at the SCSP output, under
+# of the 43 finished streams (S1_87; next S2_0E, 26,400) then peaks about
+# 26,700 at the SCSP output (its measured gain is 0.844), 0.3 dB under
 # Mednafen's 27,648 clip.
 STREAM_GAIN_DB = 4.7
 

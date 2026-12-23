@@ -69,3 +69,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1c` | 12 | `682596d7` | none | none | Yes | |
 | `M3.2a` | 13 | `8d5ea540` | none | none | Yes | |
 | `M3.1c` | 13 | `682596d7` | none | none | Yes | |
+| `M3.1c` | 14 | `682596d7` | 1 issue: the comment on `STREAM_GAIN_DB` names `S2_0E` as the loudest stream; it is `S1_87` | none | No | Yes |
