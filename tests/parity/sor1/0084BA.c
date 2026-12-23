@@ -6,6 +6,7 @@
  * @dead $FFF600 $FFF7FF
  * @sweep FFFF00 0 0 --set8 FFDD28 00 --set8 FFDD29 00 --set8 FFDCD0 00 --set8 FFDCD1 00 --set8 FFDCD2 00 --set8 FFDCD3 00
  * @sweep FFFF00 0 0 --set8 FFDD28 00 --set8 FFDD29 03
+ * @sweep FFFF00 0 0 --set8 FFDD28 00 --set8 FFDD29 00 --set8 FFDCD0 00 --set8 FFDCD1 01 --set8 FFDCD2 B0 --set8 FFDCD3 46
  * @mutant s/size \/ TILE)/size \/ TILE + 1u)/
  * @mutant s/ || sor1_r16(TILES_LEFT) != 0u//
  */

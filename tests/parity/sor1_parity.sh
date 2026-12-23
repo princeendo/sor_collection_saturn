@@ -23,7 +23,7 @@
 #               2p-souther-fault, which ends in the game's own crash
 #   MAX         calls kept of each entry on each route (default 32)
 #   NATIVE_RUN  a report of sor1_native_run.sh to use for the @whole-game entries
-#   JOBS        route replays at once (default 4)
+#   JOBS        route replays, compilers and entries at once (default 4)
 #   CAPS_CACHE  a directory of captures to reuse and add to
 # Writes OUT_DIR/parity.txt; its last line is "parity: PASS" or
 # "parity: FAIL". Exit 0 only on PASS.
@@ -42,6 +42,7 @@ m=tools/host_ref/mdrt
 game=src/sor1/game
 specs=tests/parity/sor1
 max=${MAX:-32}
+jobs=${JOBS:-4}
 report="$out/parity.txt"
 : > "$report"
 ok=1
@@ -104,43 +105,71 @@ EOF
 { cat $m/*.c $m/*.h "$rom" | shasum -a 256; echo "$max"; } > "$out/ref.hash"
 export OUT="$out" MAX="$max" ROM="$rom"
 # shellcheck disable=SC2086
-printf '%s\n' $routes | xargs -P "${JOBS:-4}" -I R sh "$out/capture_route.sh" R || true
+printf '%s\n' $routes | xargs -P "$jobs" -I R sh "$out/capture_route.sh" R || true
 for r in $routes; do
     [ -f "$out/caps/$r/done" ] || fail "route $r FAIL: no captures: $(tail -n 1 "$out/caps/$r/err" 2> /dev/null)"
 done
 
 # --- replays ---
-runner() { # OUT REPLACED_SOURCE REPLACEMENT [extra clang flags]
-    r_out=$1 r_old=$2 r_src=$3
-    shift 3
-    # shellcheck disable=SC2010,SC2046
+sources="tests/parity/sor2_parity.c tests/parity/sor2_boundary.c $(ls $specs/*.c $game/*.c | tr '\n' ' ')
+    src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c $m/replay_run.c $m/m68k.c"
+compile() { # SOURCE OBJECT [clang flags]
+    c_src=$1 c_obj=$2
+    shift 2
     clang -std=c11 -Wall -Wextra -Werror -include tests/parity/sor1_parity_names.h -I$m -Isrc/common \
         -I$game -Itests/parity -DSOR_GAME_ID=1 -DREPLAY_NO_MAIN -DREPLAY_NO_AOT -DSOR1_CHECK_ALIGN "$@" \
-        tests/parity/sor2_parity.c tests/parity/sor2_boundary.c $specs/*.c \
-        $(ls $game/*.c | grep -v "^$r_old\$") $([ "$r_src" = none ] || echo "$r_src") \
-        src/common/sat_spak.c src/common/sat_crc32.c src/common/sor_game_mem.c \
-        $m/replay_run.c $m/m68k.c -o "$r_out"
+        -c "$c_src" -o "$c_obj"
 }
-runner "$out/sor1_parity" none none -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined
+object() { printf '%s' "$1" | tr '/' '_'; } # the object's name for a source
+objects() { # DIR [clang flags]: compile every source, JOBS at a time
+    o_dir=$1
+    shift
+    mkdir -p "$o_dir"
+    n=0
+    pids=
+    for c in $sources; do
+        compile "$c" "$o_dir/$(object "$c").o" "$@" &
+        pids="$pids $!"
+        n=$((n + 1))
+        if [ "$n" -ge "$jobs" ]; then
+            for p in $pids; do wait "$p"; done
+            n=0
+            pids=
+        fi
+    done
+    for p in $pids; do wait "$p"; done
+}
+sanitize="-fsanitize=address,undefined -fno-sanitize-recover=undefined"
+# shellcheck disable=SC2086
+objects "$out/san" -O1 -g $sanitize
+# shellcheck disable=SC2086
+clang $sanitize "$out"/san/*.o -o "$out/sor1_parity"
+# Mutants: only the mutated source is compiled again. Warnings are not errors
+# there: a mutant may leave a parameter unused.
+objects "$out/plain" -O2 -Wno-error
 
 # A mutant that loops forever is stopped (and so caught) by a CPU time limit.
-mutant_run() { (ulimit -t 120; "$out/mutant" "$rom" "$core" "$@") > /dev/null 2>&1; }
+mutant_run() { (ulimit -t 120; "$work/mutant" "$rom" "$core" "$@") > /dev/null 2>&1; }
 
-native=
-for e in $entries; do
-    [ -f "$specs/$e.c" ] || continue
+native=${NATIVE_RUN:-$out/native/native_run.txt}
+if [ -z "${NATIVE_RUN:-}" ]; then
+    for e in $entries; do
+        [ -f "$specs/$e.c" ] && flag "$e" whole-game || continue
+        CORE="$core" MODE=native tests/parity/sor1_native_run.sh "$out/native" > /dev/null || true
+        break
+    done
+fi
+
+check_entry() { # ENTRY: its lines go to $report; $ok is 0 after a failure
+    e=$1
     if flag "$e" whole-game; then
-        if [ -z "$native" ]; then
-            native=${NATIVE_RUN:-$out/native/native_run.txt}
-            [ -n "${NATIVE_RUN:-}" ] || CORE="$core" MODE=native tests/parity/sor1_native_run.sh "$out/native" > /dev/null || true
-        fi
         verdict=$(tail -n 1 "$native" 2> /dev/null || true)
         if [ "$verdict" = "native run: PASS" ]; then
             say "$e plain pass: the whole-game native run passes ($native)"
         else
             fail "$e FAIL: the whole-game native run does not pass (\"$verdict\" in $native)"
         fi
-        continue
+        return 0
     fi
     at=$(spec "$e" capture-at | tr -d '$')
     at=${at:-$e}
@@ -155,7 +184,7 @@ for e in $entries; do
     if [ ! -s "$caps" ]; then
         fail "$e FAIL: no route calls $at"
         rm -f "$caps"
-        continue
+        return 0
     fi
     opts=--device-reads
     [ "$at" = "$e" ] || opts="$opts --as $e"
@@ -183,7 +212,7 @@ EOF_DEAD
         fail "$e mutants not run: a replay fails"
         grep -m 3 -E 'ERROR|SUMMARY|#[0-9] ' "$out/$e.err" | sed "s/^/$e   /" >> "$report" || true
         rm -f "$caps"
-        continue
+        return 0
     fi
     src=$(grep -l "@routine \$$e" $game/*.c || true)
     spec "$e" mutant > "$out/$e.mutants"
@@ -191,14 +220,15 @@ EOF_DEAD
     [ -s "$out/$e.mutants" ] || fail "$e FAIL: no @mutant"
     while read -r expr; do
         [ -n "$src" ] || break
-        sed "$expr" "$src" > "$out/mutant.c"
-        if cmp -s "$out/mutant.c" "$src"; then
+        sed "$expr" "$src" > "$work/mutant.c"
+        if cmp -s "$work/mutant.c" "$src"; then
             fail "$e mutant [$expr] FAIL: the expression changed nothing"
             continue
         fi
-        # Warnings are not errors here: a mutant may leave a parameter unused.
-        if ! runner "$out/mutant" "$src" "$out/mutant.c" -O2 -Wno-error 2> "$out/mutant.err"; then
-            fail "$e mutant [$expr] FAIL: does not compile ($(grep -m 1 error: "$out/mutant.err"))"
+        if ! compile "$work/mutant.c" "$work/mutant.o" -O2 -Wno-error 2> "$work/mutant.err" ||
+            ! clang "$work/mutant.o" $(ls "$out"/plain/*.o | grep -v "/$(object "$src").o\$") \
+                -o "$work/mutant" 2>> "$work/mutant.err"; then
+            fail "$e mutant [$expr] FAIL: does not compile ($(grep -m 1 error: "$work/mutant.err"))"
             continue
         fi
         caught=0
@@ -211,8 +241,43 @@ EOF_DEAD
         done < "$out/$e.sweeps"
         if [ "$caught" = 1 ]; then say "$e mutant [$expr] rejected"; else fail "$e mutant [$expr] NOT REJECTED"; fi
     done < "$out/$e.mutants"
-    rm -f "$caps" "$out/mutant" "$out/mutant.c"
+    rm -f "$caps"
+}
+
+# JOBS workers go through the list; the one that makes an entry's folder checks it.
+worker() {
+    for entry in $entries; do
+        [ -f "$specs/$entry.c" ] || continue
+        work=$out/work/$entry
+        mkdir "$work" 2> /dev/null || continue
+        report=$work/report
+        : > "$report"
+        ok=1
+        check_entry "$entry"
+        rm -f "$work"/mutant*
+        echo "$ok" > "$work/ok"
+    done
+}
+rm -rf "${out:?}/work"
+mkdir -p "$out/work"
+pids=
+n=0
+while [ "$n" -lt "$jobs" ]; do
+    worker &
+    pids="$pids $!"
+    n=$((n + 1))
 done
+for p in $pids; do wait "$p" || fail "a worker FAIL: it stopped early"; done
+for e in $entries; do
+    [ -f "$specs/$e.c" ] || continue
+    [ ! -f "$out/work/$e/report" ] || cat "$out/work/$e/report" >> "$report"
+    case "$(cat "$out/work/$e/ok" 2> /dev/null)" in
+        1) ;;
+        0) ok=0 ;;
+        *) fail "$e FAIL: its check did not finish" ;;
+    esac
+done
+rm -rf "${out:?}/san" "${out:?}/plain" "${out:?}/work"
 rm -rf "${out:?}/caps"
 if [ "$ok" = 1 ]; then say "parity: PASS"; else say "parity: FAIL"; fi
 cat "$report"
