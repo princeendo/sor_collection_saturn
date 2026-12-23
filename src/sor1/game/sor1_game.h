@@ -742,4 +742,65 @@ void sor1_player_beaten(uint32_t player);                            /* $0033E4 
 void sor1_options_level(uint16_t add);                               /* $0012E4 */
 void sor1_options_buttons(uint16_t add);                             /* $001370 */
 
+/* batch 32 */
+void sor1_state_stand(uint32_t player);                              /* $001F7C */
+void sor1_state_wait(uint32_t player);                               /* $001F8E */
+void sor1_state_walk(uint32_t player);                               /* $001FB0 */
+void sor1_state_blow(uint32_t player);                               /* $00201E */
+void sor1_state_last_blow(uint32_t player);                          /* $002096 */
+void sor1_state_back_blow(uint32_t player);                          /* $0020EC */
+void sor1_state_picking(uint32_t player);                            /* $00212C */
+void sor1_state_stand_armed(uint32_t player);                        /* $002140 */
+void sor1_state_walk_armed(uint32_t player);                         /* $002148 */
+void sor1_state_swing(uint32_t player);                              /* $0021E6 */
+void sor1_state_swing_3(uint32_t player);                            /* $00225C */
+void sor1_state_to_frame_2(uint32_t player);                         /* $0023B4 */
+void sor1_state_to_frame_2_2426(uint32_t player);                    /* $002426 */
+void sor1_state_to_frame_3(uint32_t player);                         /* $0023B8 */
+void sor1_state_frames_back(uint32_t player);                        /* $0023F8 */
+void sor1_state_hold_last(uint32_t player);                          /* $002452 */
+
+/* batch 34 */
+void sor1_player_ground(uint32_t player);                            /* $003B00 */
+void sor1_special_call(uint32_t player);                             /* $003FCC */
+void sor1_player_enter(uint32_t player);                             /* $001E0E */
+void sor1_player_again(uint32_t player);                             /* $002B48 */
+void sor1_state_beaten(uint32_t player);                             /* $002B3C */
+void sor1_state_life(uint32_t player);                               /* $002AE0 */
+bool sor1_player_fallen(uint32_t player);                            /* $00358C */
+
+/* batch 42 */
+void sor1_type_step(uint32_t object, uint32_t text, uint16_t place, uint16_t add, uint16_t row, bool erase); /* $00BA82 */
+uint32_t sor1_story_map_light(uint32_t object);                      /* $00C318 */
+void sor1_story_8b(uint32_t object);                                 /* $00BD10 */
+void sor1_story_8c(uint32_t object);                                 /* $00BB94 */
+void sor1_story_8d(uint32_t object);                                 /* $00BB18 */
+void sor1_story_87(uint32_t object);                                 /* $00BBEE */
+void sor1_story_89(uint32_t object);                                 /* $00BC5C */
+void sor1_story_8a(uint32_t object);                                 /* $00BCA2 */
+void sor1_story_85(uint32_t object);                                 /* $00BEBA */
+void sor1_story_86(uint32_t object);                                 /* $00BF00 */
+void sor1_story_text(uint32_t object);                               /* $00BF76 */
+void sor1_story_82(uint32_t object);                                 /* $00C114 */
+void sor1_story_83(uint32_t object);                                 /* $00C17C */
+
+/* batch 43 */
+void sor1_players_text(uint32_t object);                             /* $00CA7C */
+void sor1_words_lines(uint32_t object);                              /* $00CBE6 */
+void sor1_words_rise(uint32_t object);                               /* $00CCE8 */
+void sor1_words_left(uint32_t object);                               /* $00CD22 */
+void sor1_players_show(uint32_t object);                             /* $00CD66 */
+void sor1_players_apart(uint32_t object);                            /* $00CFB8 */
+
+/* batch 44 */
+void sor1_boss_chair(uint32_t object);                               /* $00B37E */
+void sor1_bounce_away(uint32_t object);                              /* $00B396 */
+void sor1_shot(uint32_t object);                                     /* $00B38A */
+void sor1_shot_piece(uint32_t object);                               /* $00B390 */
+void sor1_boss_pair(uint32_t object);                                /* $00B39C */
+
+/* batch 48 */
+void sor1_stack(uint32_t object);                                    /* $00B3BA */
+void sor1_car_blow(uint32_t object);                                 /* $00B3C0 */
+
 #endif
