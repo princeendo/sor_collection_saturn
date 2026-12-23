@@ -32,9 +32,6 @@
  * @mutant s/x30u) != 0u) {/x30u) == 0u) {/
  * @mutant s/x59u) != 0u ? /x59u) == 0u ? /
  * @mutant s/x5Au) == 0u) {/x5Au) != 0u) {/
- * @mutant s/u) <= 0x/u) < 0x/
- * @mutant s/u) >= 0x/u) > 0x/
- * @mutant s/ed < 0x/ed <= 0x/
  * @mutant s/x30u) != 0u) {/x30u) != 1u) {/
  * @mutant s/    const uint32_t entry = 0x0350FCu + sor1_r8(object + 0x58u) \* 8u;/    const uint32_t entry = 0x350FDu + sor1_r8(object + 0x58u) * 8u;/
  * @mutant s/    const uint32_t entry = 0x0350FCu + sor1_r8(object + 0x58u) \* 8u;/    const uint32_t entry = 0x0350FCu + sor1_r8(object + 0x58u) * 9u;/
@@ -52,19 +49,11 @@
  * @mutant s/x20u, 1u);/x20u, 2u);/
  * @mutant s/u, 0xFFFC0000u);/u, 0xFFFC0001u);/
  * @mutant s/u, 0x2000u);/u, 0x2001u);/
- * @mutant s/<= 0x80) s/<= 0x81) s/
- * @mutant s/x20u, 0u);/x20u, 1u);/
- * @mutant s/>= 0xA0) {/>= 0xA1) {/
- * @mutant s/u, 0x00A00000u);/u, 0xA00001u);/
- * @mutant s/ < 0x10000) r/ < 0x10001) r/
- * @mutant s/bject + 0x24u, 0u - (uint32_t)(s/bject + 0x24u, 1u - (uint32_t)(s/
  * @mutant s/    const uint32_t entry = 0x0350FCu + sor1_r8(object + 0x58u) \* 8u;/    const uint32_t entry = 0x0350FCu - sor1_r8(object + 0x58u) * 8u;/
  * @mutant s/    sor1_w32(object + 4u, ANIMATIONS);/    sor1_w32(object - 4u, ANIMATIONS);/
  * @mutant s/u ? 0u - speed /u ? 0u + speed /
  * @mutant s/way(entry + 2u) << 4)/way(entry - 2u) << 4)/
  * @mutant s/        sor1_w16(object + 0x18u, (uint16_t)(sor1_r16(object + 0x18u) - 0x30u));/        sor1_w16(object + 0x18u, (uint16_t)(sor1_r16(object + 0x18u) + 0x30u));/
- * @mutant s/ + 0x24u, 0u - (uint32_t)(s/ + 0x24u, 0u + (uint32_t)(s/
- * @mutant s/4u) + sor/4u) - sor/
  * @mutant s/^    sor1_tile_animation(object, 0x225Cu, 0x24u);$//
  * @mutant s/^    sor1_w32(object + 0x1Cu, sor1_r8(object + 0x59u) != 0u ? 0u - speed : speed);$//
  * @mutant s/^    sor1_w32(object + 0x20u, (uint32_t)way(entry + 2u) << 4);$//
@@ -72,9 +61,6 @@
  * @mutant s/^        sor1_w32(object + 0x62u, 0x1C000u);$//
  * @mutant s/^        sor1_w32(object + 0x24u, 0xFFFC0000u);$//
  * @mutant s/^        sor1_w32(object + 0x62u, 0x2000u);$//
- * @mutant s/^        sor1_w32(object + 0x18u, 0x00A00000u);$//
- * @mutant s/^        sor1_w32(object + 0x24u, 0u - (uint32_t)(speed >> 1));$//
- * @mutant s/^    sor1_w32(object + 0x24u, sor1_r32(object + 0x24u) + sor1_r32(object + 0x62u));$//
  * @mutant s/ + 0x30u) !/ + 0x32u) !/
  * @mutant s/    const uint32_t entry = 0x0350FCu + sor1_r8(object + 0x58u) \* 8u;/    const uint32_t entry = 0x0350FCu + sor1_r8(object + 0x5Au) * 8u;/
  * @mutant s/    sor1_w32(object + 4u, ANIMATIONS);/    sor1_w32(object + 6u, ANIMATIONS);/
@@ -91,15 +77,6 @@
  * @mutant s/ + 0x20u, 1/ + 0x22u, 1/
  * @mutant s/object + 0x24u, 0xFFFC0/object + 0x26u, 0xFFFC0/
  * @mutant s/ect + 0x62u, 0x20/ect + 0x64u, 0x20/
- * @mutant s/ + 0x2Cu) </ + 0x2Eu) </
- * @mutant s/ect + 0x20u, 0u);/ect + 0x22u, 0u);/
- * @mutant s/ + 0x18u) >/ + 0x1Au) >/
- * @mutant s/ + 0x18u, 0/ + 0x1Au, 0/
- * @mutant s/_t)sor1_r32(object + 0x24u);/_t)sor1_r32(object + 0x26u);/
- * @mutant s/   sor1_w32(object + 0x24u, 0u - (uint32_t)(spe/   sor1_w32(object + 0x26u, 0u - (uint32_t)(spe/
- * @mutant s/ect + 0x24u, sor1/ect + 0x26u, sor1/
- * @mutant s/ + 0x24u) +/ + 0x26u) +/
- * @mutant s/4u) + sor1_r32(object + 0x62u));/4u) + sor1_r32(object + 0x64u));/
  */
 #include "sor2_parity_entry.h"
 

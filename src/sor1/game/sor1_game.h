@@ -899,4 +899,61 @@ void sor1_select_start(void);                                        /* $001634 
 void sor1_select_mark(uint32_t mark);                                /* $0018D4 */
 void sor1_select_character(uint32_t object);                         /* $001A12 */
 
+/* batch 63 */
+void sor1_weapon_5c1e(uint32_t object);                              /* $005C1E */
+void sor1_weapon_6114(uint32_t object);                              /* $006114 */
+void sor1_weapon_piece(uint32_t object);                             /* $0061BE */
+void sor1_weapon_61f6(uint32_t object);                              /* $0061F6 */
+void sor1_weapon_6226(uint32_t object);                              /* $006226 */
+void sor1_weapon_6256(uint32_t object);                              /* $006256 */
+void sor1_pickup_strength(uint32_t object);                          /* $006988 */
+void sor1_pickup_quarter(uint32_t object);                           /* $006926 */
+void sor1_pickup_life(uint32_t object);                              /* $006948 */
+void sor1_pickup_special(uint32_t object);                           /* $006968 */
+void sor1_pickup_score(uint32_t object);                             /* $0068E2 */
+void sor1_pickup_score_2(uint32_t object);                           /* $006904 */
+void sor1_box_6af4(uint32_t object);                                 /* $006AF4 */
+void sor1_box_6c84(uint32_t object);                                 /* $006C84 */
+void sor1_box_70c4(uint32_t object);                                 /* $0070C4 */
+void sor1_box_7370(uint32_t object);                                 /* $007370 */
+void sor1_box_7448(uint32_t object);                                 /* $007448 */
+void sor1_box_746a(uint32_t object);                                 /* $00746A */
+void sor1_box_7cbc(uint32_t object);                                 /* $007CBC */
+void sor1_box_791a(uint32_t object);                                 /* $00791A */
+void sor1_barrel(uint32_t object);                                   /* $007534 */
+void sor1_object_760c(uint32_t object);                              /* $00760C */
+void sor1_object_7214(uint32_t object);                              /* $007214 */
+void sor1_short_lived(uint32_t object);                              /* $006862 */
+void sor1_shadow(uint32_t object);                                   /* $006894 */
+void sor1_go_sign(uint32_t object);                                  /* $0067A4 */
+void sor1_drop(uint32_t object);                                     /* $006D40 */
+void sor1_object_6ddc(uint32_t object);                              /* $006DDC */
+void sor1_blown(uint32_t object);                                    /* $006E2A */
+void sor1_blower(uint32_t object);                                   /* $006E9E */
+void sor1_faller(uint32_t object);                                   /* $006F7C */
+void sor1_object_71dc(uint32_t object);                              /* $0071DC */
+void sor1_press_part(uint32_t object);                               /* $007C70 */
+void sor1_object_7d4a(uint32_t object);                              /* $007D4A */
+void sor1_object_7d7a(uint32_t object);                              /* $007D7A */
+void sor1_object_7df0(uint32_t object);                              /* $007DF0 */
+void sor1_object_7e20(uint32_t object);                              /* $007E20 */
+void sor1_object_7644(uint32_t object);                              /* $007644 */
+void sor1_object_673c(uint32_t object);                              /* $00673C */
+
+/* batch 64 */
+void sor1_police_car(uint32_t object);                               /* $00597C */
+void sor1_rockets(uint32_t object);                                  /* $0063F6 */
+void sor1_napalm(uint32_t object);                                   /* $00654E */
+void sor1_window(uint32_t object);                                   /* $007662 */
+void sor1_wall(uint32_t object);                                     /* $0077B6 */
+void sor1_press(uint32_t object);                                    /* $007A6C */
+void sor1_credits_load(void);                                        /* $0087C6 */
+void sor1_credits_man(uint32_t object);                              /* $008E2C */
+
+/* batch 65 */
+void sor1_name_entry(uint32_t player);                               /* $0056E6 */
+
+/* batch 66 */
+bool sor1_enemy_start(uint32_t enemy);                               /* $00937A */
+
 #endif

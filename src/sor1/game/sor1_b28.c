@@ -55,7 +55,7 @@ void sor1_boss_score(uint32_t boss) {
 /* @routine $00949E
  * Beat every enemy that shows (+$E set, bit 0 of +1 and bit 7 of +$48 clear, not in state
  * 6): state 3 without strength, and bit 1 of +$37. Each player gets 5 in +$7D. The code from
- * $00950E is for a D1 that is not 0, which nothing passes: it is left out. */
+ * $00950E is for a D1 that is not 0, which only $009494 passes: see sor1_enemies_throw(). */
 void sor1_enemies_beat(void) {
     if (sor1_r8(0xFFB800u) != 0u) sor1_w8(0xFFB87Du, 5u);
     if (sor1_r8(0xFFB880u) != 0u) sor1_w8(0xFFB8FDu, 5u);

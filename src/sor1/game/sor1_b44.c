@@ -242,23 +242,6 @@ void sor1_bounce_away(uint32_t object) {
     sor1_object_clear(object);
 }
 
-/* @inside $014214
- * A piece that falls and jumps on the floor (height $A0), faster by +$62 each call; past screen depth $80
- * +$20 goes on. True when it is off the screen or lies still. */
-static bool piece_over(uint32_t object) {
-    if (!sor1_on_screen(object)) return true;
-    if ((int16_t)sor1_r16(object + 0x2Cu) <= 0x80) sor1_w32(object + 0x20u, 0u);
-    if ((int16_t)sor1_r16(object + 0x18u) >= 0xA0) {
-        sor1_w32(object + 0x18u, 0x00A00000u);
-        const int32_t speed = (int32_t)sor1_r32(object + 0x24u);
-        if (speed < 0x10000) return true;
-        sor1_w32(object + 0x24u, 0u - (uint32_t)(speed >> 1));
-    }
-    sor1_w32(object + 0x24u, sor1_r32(object + 0x24u) + sor1_r32(object + 0x62u));
-    sor1_move(object);
-    return false;
-}
-
 /* Halve a speed `by` times. */
 static void slower(uint32_t speed, uint32_t by) { sor1_w32(speed, (uint32_t)((int32_t)sor1_r32(speed) >> by)); }
 
@@ -290,7 +273,7 @@ void sor1_shot(uint32_t object) {
         return;
     }
     if (state == 2u) {
-        if (piece_over(object)) sor1_object_clear(object);
+        if (sor1_bounce_floor(object)) sor1_object_clear(object);
         return;
     }
     if (!sor1_on_screen(object) || (int32_t)sor1_r32(object + 0x14u) > 0x708000) {
@@ -324,7 +307,7 @@ void sor1_shot(uint32_t object) {
  * at half the speed and falling slowly. */
 void sor1_shot_piece(uint32_t object) {
     if (sor1_r8(object + 0x30u) != 0u) {
-        if (piece_over(object)) sor1_object_clear(object);
+        if (sor1_bounce_floor(object)) sor1_object_clear(object);
         return;
     }
     const uint32_t entry = 0x0350FCu + sor1_r8(object + 0x58u) * 8u;
