@@ -978,4 +978,11 @@ void sor1_menu_start(void);                                          /* $000FE8 
 void sor1_ending_load(void);                                         /* $00B3C6 */
 void sor1_opening_load(void);                                        /* $00B42E */
 
+/* batch 70 */
+bool sor1_enemy_reaches(uint32_t enemy);                             /* $00E102 */
+bool sor1_enemy_near(uint32_t enemy);                                /* $00E0EC */
+void sor1_enemy_go(uint32_t enemy);                                  /* $00E20A */
+bool sor1_enemy_seizes(uint32_t enemy);                              /* $00E7B0 */
+void sor1_enemy_around(uint32_t enemy);                              /* $00DBCC */
+
 #endif
