@@ -970,6 +970,12 @@ void sor1_bonus_start(void);                                         /* $0181EA 
 void sor1_planes_load(void);                                         /* $019848 */
 void sor1_scores_screen(void);                                       /* $01260E */
 
+/* batch 45 */
+void sor1_state_next_0_fe2(uint32_t object, uint32_t animations, uint16_t tile); /* $000FE2 */
+void sor1_menu_start(void);                                          /* $000FE8 */
 
+/* batch 47 */
+void sor1_ending_load(void);                                         /* $00B3C6 */
+void sor1_opening_load(void);                                        /* $00B42E */
 
 #endif
