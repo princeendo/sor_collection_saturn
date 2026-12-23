@@ -746,7 +746,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Current status:** `Blocked` on `M3.2c`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* the Saturn entry point and frame loop for `src/sor1/game/` on `sor_yield_frame()`; `SOR1_SLICE=1` in `saturn/disc/Makefile` and `build_collection.sh`, which builds the native game instead of `stub_game_main.c`; loading `CORE`, `PLAYERS`, `ART` and `SFX` from the disc; the smallest VDP1/VDP2 output that shows menus and Stage 1; the `Streamed` Stage 1 music; two pads.
-  - *Exclusions:* everything the `M3.3-load`, `-video`, `-audio` and `-user` cards add: other stages' residency and the cart cache, `Original` display, sound effects and `Synthesized`, editions, saves and the pause menu. `SOR1_SLICE` stays off by default; `M3.3-emulator` makes the native build the default.
+  - *Exclusions:* everything the `M3.3-load`, `-video`, `-audio` and `-user` cards add: the fault screen, the cart cache decision, `Original` display, sound effects and `Synthesized`, editions, saves and the pause menu. `SOR1_SLICE` stays off by default; `M3.3-emulator` makes the native build the default.
   - *Deliverables:* `src/sor1/{render,saturn}/**`, the build wiring, and `research/m3.3-slice.md` (proposed), which names the files each of the four streams owns next.
 - **Relevant files, modules, interfaces & reference documents:** `src/sor2/{render,saturn}/**` (pattern), `src/common/**`, `saturn/disc/{Makefile,build_collection.sh,footprint.x}`, [M2.2b record](../research/m2.2b-sor2-slice.md).
 - **Prerequisites & dependency IDs:** `M3.2c`.
@@ -758,15 +758,15 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 
 ### M3.3-load Implement SoR1 residency and cache
 
-- **Purpose & requirement served:** Implement *SoR1* ordered `.PAK` loading, fixed stage-region layout, single-CD-head arbitration with BGM, optional 4 MiB RAM-cart preload, and post-init fault screen on `libsor_saturn` (`D-125`, `R2`, `R4`, `R7`).
+- **Purpose & requirement served:** Load *SoR1*'s four packs once at boot and keep them ([record](../research/m3.1c-sor1-packer.md), `D-139`), then leave the CD to the music; post-init fault screen on `libsor_saturn` (`D-125`, `R2`, `R4`, `R7`).
 - **Current status:** `Blocked` on `M3.3-slice`.
 - **Scope, explicit exclusions & expected deliverables:**
-  - *In scope:* Reuse `sat_pak.c` boot-time FAD table (`>= 128` entries per directory, `0` runtime directory reads); `ART.PAK` whole in the stage region and `PLAYERS.PAK` in one player slot (`M3.1c`; there are no stage packs); CD arbiter protecting `128 KiB` ADPCM ring during live P2 join/stage loads; 4 MiB cart cache with CD fallback; post-renderer fault screen; `EXP-0101` CD block reset inherited via `sat_hw_init()`.
-  - *Deliverables:* `src/sor1/saturn/sor1_residency.c` + `sor1_sat_load.c` (proposed) and Mednafen residency/CD-timed join checks (`none` & `extram4`).
+  - *In scope:* Reuse `sat_pak.c` boot-time FAD table (`>= 128` entries per directory, `0` runtime directory reads); `ART.PAK` whole in the stage region and `PLAYERS.PAK` in one player slot (`M3.1c`; there are no stage packs, and `PLAYERS.PAK` holds all three characters, so neither a stage change nor a P2 join reads a pack); music starts and changes are the only CD reads after boot; decide whether the 4 MiB cart cache has any use for *SoR1*; post-renderer fault screen; `EXP-0101` CD block reset inherited via `sat_hw_init()`.
+  - *Deliverables:* `src/sor1/saturn/sor1_residency.c` + `sor1_sat_load.c` (proposed) and Mednafen residency checks: no pack read after boot, through stage changes and a P2 join (`none` & `extram4`).
 - **Prerequisites & dependency IDs:** `M3.3-slice`.
 - **Observable acceptance criteria:**
-  - Whole campaigns run with `0` residency misses, `0` BGM starves, `0` CD errors on stock 2 MiB and 4 MiB cart.
-- **Validation commands & expected results:** `V8`, `V10` (residency + CD-timed P2 join on `none` & `extram4`) -> `PASS`.
+  - Whole campaigns run with `0` pack reads after boot, `0` residency misses, `0` BGM starves, `0` CD errors on stock 2 MiB and 4 MiB cart.
+- **Validation commands & expected results:** `V8`, `V10` (residency, with a P2 join and stage changes, on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Refuse oversized packs explicitly on the post-init fault screen.
 - **Execution readiness & blockers:** `Blocked` on `M3.3-slice`.
 
@@ -789,7 +789,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Purpose & requirement served:** Deliver complete *SoR1* Dual-Mode Audio (`Streamed` default + `Synthesized` toggle) and wire the *SoR1* Sound Room provider in `LAUNCHER.BIN` (`D-126`, `D-128`, `D-129`, `D-130`, `R4`, `R5`).
 - **Current status:** `Blocked` on `M3.3-slice` and `M1.3-sound`.
 - **Scope, explicit exclusions & expected deliverables:**
-  - *In scope:* Native C lift of *SoR1*'s 68000 sound driver (`src/sor1/sound/`, zero `m68k_t`, call-for-call WRAM & device-write parity against cartridge driver per `D-129`); `Streamed` mode (`.ADP` + 9-sample `SFX.PAK` + live FM/PSG SFX via direct SCSP slot writes per `D-126`/`D-130` if `M3.1b` shows live is required); stop-ack before FIFO reset and TL fade with SDIR off (`D-128`); `Synthesized` mode (`ym_scsp.c`); `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* `sat_sound_provider_t`.
+  - *In scope:* Native C lift of *SoR1*'s 68000 sound driver (`src/sor1/sound/`, zero `m68k_t`, call-for-call WRAM & device-write parity against cartridge driver per `D-129`); `Streamed` mode (`.ADP` + `SFX.PAK` (11 samples, 16 requests) + live FM/PSG SFX via direct SCSP slot writes per `D-126`/`D-130` if `M3.1b` shows live is required); stop-ack before FIFO reset and TL fade with SDIR off (`D-128`); `Synthesized` mode (`ym_scsp.c`); `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* `sat_sound_provider_t`.
   - *Deliverables:* `src/sor1/sound/**`, `src/sor1/saturn/sor1_sat_sound.c` (proposed), updated `src/launcher/ui_jukebox.c` (*SoR1* provider), and host + Mednafen audio verification.
 - **Prerequisites & dependency IDs:** `M3.3-slice`; `M1.3-sound` (creates the `ui_jukebox.c` this card extends).
 - **Observable acceptance criteria:**
@@ -1210,7 +1210,7 @@ No numerical duration or speedup estimate is claimed (the repository does not me
   - `M3.1a` (ROM-free tooling prep: `nemesis.py`, `callgraph`/`verify_coverage` `sor1` hooks, `$019B` DAC test), then `M3.1b` (census + `PORT-001` + sound-request/DMA/residency study) and `M3.1c` (`pack_sor1.py` + `S1_*.ADP`).
   - `M3.2a` (enumeration + upfront triage + `sor1_parity.sh` / `sor1_native_run.sh` + disjoint `research/m3.2-lift-queue.tsv`), `M3.2b` (`2–4` parallel lifting workers on disjoint `src/sor1/game/sor1_<area>.c` + `tests/parity/sor1/<entry>.c` files; `SOR1_COLD_CODE` `-Os` early; zero `D-120` traps; coordinator owns `sor1_game.h`), and `M3.2c` (full `USA`/`JP` campaign equivalence).
 - **`W6` (*SoR1* Saturn integration & Sign-Off #2):**
-  - Run `M3.3-slice` first (the first native `SOR1.BIN`, Stage 1), then `M3.3-load` and `M3.3-audio` (+ `LAUNCHER.BIN` *SoR1* Sound Room tab) in parallel, then `M3.3-video` and `M3.3-user` in parallel (they need every stage's packs), with disjoint ownership mirroring `W3`, merge into `M3.3-emulator` (default `TARGET=sor1`, `V1`–`V10`, `V12`, `QA-003`, `DOC-001`, `EXP-0101`/`D-138` CD reset), then stage `M3.3-hardware` (`Ready for sign-off` for Colin's Physical Saturn Sign-Off #2).
+  - Run `M3.3-slice` first (the first native `SOR1.BIN`, Stage 1), then `M3.3-load` and `M3.3-audio` (+ `LAUNCHER.BIN` *SoR1* Sound Room tab) in parallel, then `M3.3-video` and `M3.3-user` in parallel (they build on `M3.3-load`), with disjoint ownership mirroring `W3`, merge into `M3.3-emulator` (default `TARGET=sor1`, `V1`–`V10`, `V12`, `QA-003`, `DOC-001`, `EXP-0101`/`D-138` CD reset), then stage `M3.3-hardware` (`Ready for sign-off` for Colin's Physical Saturn Sign-Off #2).
 
 #### Waves `W7`–`W8` — *Streets of Rage 3 / Bare Knuckle III* (`M4.1` → `M4.2` → `M4.3-emulator` → `M4.3-hardware`)
 
