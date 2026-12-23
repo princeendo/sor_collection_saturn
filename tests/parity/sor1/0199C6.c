@@ -1,6 +1,7 @@
 /*
  * $0199C6 sor1_strips_map: the plane A1, the entry D0, the map A4. No result.
  *
+ * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 06 --set8 FFE02E 00 --set8 FFE02F 50 --set8 FFE042 00 --set8 FFE043 02 --setreg D0 18 --setreg A1 FFFFE000 --setreg A4 00FF0000
  * @mutant s/plane + 0x44u, next/plane + 0x46u, next/
  * @mutant s/== 7u ? 0x140u : 0x150u/== 7u ? 0x150u : 0x150u/
  * @mutant s/== 7u ? 0x140u : 0x150u/== 7u ? 0x140u : 0x140u/

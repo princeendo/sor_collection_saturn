@@ -1,6 +1,7 @@
 /*
  * $01040A sor1_fill12: D1 to A1; $00416E goes on from A1.
  *
+ * @sweep FFFF00 0 0 --setreg A1 FFFFB900 --setreg D1 12345678 --set8 FFB908 00 --set8 FFB909 00 --set8 FFB90A 00 --set8 FFB90B 00
  * @mutant s/i < 12u; i += 4u/i < 8u; i += 4u/
  * @mutant s/dst + 12u/dst + 8u/
  */

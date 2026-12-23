@@ -1,6 +1,8 @@
 /*
  * $019922 sor1_plane_start: the plane A1, the list A2, the block map A4; the end of the list A2.
  *
+ * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 06 --setreg A1 FFFFE000 --setreg A2 0005F738 --setreg A4 00FF0000
+ * @sweep FFFF00 0 0 --set8 FFFF02 00 --set8 FFFF03 06 --setreg A1 FFFFE100 --setreg A2 0005F744 --setreg A4 00FF2000
  * @mutant s/plane + 0x2Au, map/plane + 0x2Au, 0u/
  * @mutant s/plane + 0x2Eu, sor1_be16(head)/plane + 0x2Eu, sor1_be16(head + 2)/
  * @mutant s/plane + 0x30u, sor1_be16(head + 2)/plane + 0x30u, sor1_be16(head)/

@@ -1,6 +1,8 @@
 /*
  * $00B1A2 sor1_animation_start: the object A0, the table A1, the offset D0. No result.
  *
+ * @sweep FFFF00 0 0 --setreg A0 FFFFB900 --setreg A1 0002E44A --setreg D0 0
+ * @sweep FFFF00 0 0 --setreg A0 FFFFB900 --setreg A1 0002E8B4 --setreg D0 0
  * @mutant s/0xCu, head\[1\]/0xCu, head[0]/
  * @mutant s/!= 0u ? 2u : 0u/!= 0u ? 0u : 2u/
  * @mutant s/at + 1u + (first/at + (first/
