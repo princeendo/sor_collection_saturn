@@ -3631,3 +3631,9 @@ entries (`d1dfcf4e`, `MAX=32`) matched everywhere but let 4 of 13,018 mutants th
 call a route (`MAX=1`) let 74 through. Those and 26 more now have fixed sweeps. The run at
 `c4715213` has one failing line, a new sweep of `$00AD8E` that the reference cannot replay on 3 of 128
 captures; no comparison differs. The coverage gate passes: 1,425 entries, 0 open. Next step in TASKS.md, `M3.2b`.
+
+## 2026-12-23 — M3.2b: the official parity run passes (Host)
+
+`sor1_parity.sh` over every `@routine` entry at `3ba86ee5` (default `MAX=32`): 807 specs, 12,662 passing lines,
+13,018 mutants rejected, `parity: PASS`. `$00AD8E`'s failing sweep had forced a state that, from the code,
+no game reaches ([notes](research/m3.2b-review-notes.md)). Next: the review pair.
