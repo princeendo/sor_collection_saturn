@@ -985,4 +985,11 @@ void sor1_enemy_go(uint32_t enemy);                                  /* $00E20A 
 bool sor1_enemy_seizes(uint32_t enemy);                              /* $00E7B0 */
 void sor1_enemy_around(uint32_t enemy);                              /* $00DBCC */
 
+/* batch 67 */
+void sor1_menu_step(void);                                           /* $00108E */
+
+/* batch 68 */
+void sor1_menu_mode(void);                                           /* $00919A */
+void sor1_menu_mode_start(void);                                     /* $009170 */
+
 #endif
