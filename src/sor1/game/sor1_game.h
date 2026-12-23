@@ -1104,4 +1104,17 @@ void sor1_boss_58_step(uint32_t boss, uint16_t above);               /* $00B3B4 
 /* batch 56 */
 bool sor1_player_out_done(uint32_t player);                          /* $0189D6 */
 
+/* batch 81 */
+void sor1_stage_script(uint32_t drawn);                              /* $000436 */
+void sor1_script_place(void);                                        /* $000CC0 */
+void sor1_stage_script_start(void);                                  /* $000E5C */
+void sor1_play_open(void);                                           /* $0106EA */
+void sor1_play_start(void);                                          /* $010840 */
+void sor1_play_frame(void);                                          /* $01087A */
+void sor1_reset(void);                                               /* $000208 */
+
+/* batch 83 */
+void sor1_bonus_mode(void);                                          /* $0091CE */
+void sor1_bonus_mode_start(void);                                    /* $0091A0 */
+
 #endif
