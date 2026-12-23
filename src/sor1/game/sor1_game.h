@@ -1013,4 +1013,19 @@ void sor1_story_flash_0(uint32_t object);                            /* $00D548 
 /* batch 80 */
 void sor1_player_out(uint32_t player);                               /* $005218 */
 
+/* batch 69 */
+void sor1_objects_frame(void);                                       /* $00AD8E */
+void sor1_objects_frame_all(void);                                   /* $00AE8E */
+void sor1_select_mode(void);                                         /* $0092A8 */
+void sor1_ending_mode(void);                                         /* $009214 */
+void sor1_credits_mode_start(void);                                  /* $009250 */
+void sor1_credits_mode(void);                                        /* $009278 */
+void sor1_opening_mode(void);                                        /* $00904E */
+void sor1_opening_mode_end(void);                                    /* $0090C8 */
+void sor1_ending_mode_start(void);                                   /* $0091D4 */
+void sor1_opening_mode_start(void);                                  /* $008FD0 */
+void sor1_title_mode(void);                                          /* $009102 */
+
+
+
 #endif
