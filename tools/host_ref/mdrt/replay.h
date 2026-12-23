@@ -36,8 +36,9 @@ typedef struct {
 } replay_state_t;
 /* The most bus accesses one replay logs; one more makes it unsupported.
  * An area set-up that redraws the background through its frame waits
- * ($009ED4, $009F26: 6,866) needs more than the 4,096 it had. */
-#define REPLAY_MAX_WRITES 16384u
+ * ($009ED4, $009F26: 6,866) needs more than the 4,096 it had, and SoR1's
+ * stage start ($0106EA: 27,338) more than 16,384. */
+#define REPLAY_MAX_WRITES 32768u
 /* A bus access outside work RAM: a write, or (read set) a device read. */
 typedef struct { uint32_t addr; uint32_t value; uint8_t size; uint8_t read; } replay_write_t;
 typedef struct {

@@ -20,7 +20,7 @@
  *   reference's answers, in its order; another address or size fails the run.
  * - Cartridge data comes from the packs; a read outside them fails the run.
  *
- * sor1_reset() and sor1_vblank_interrupt() are not lifted yet (M3.2b): the weak
+ * sor1_reset() and sor1_vblank() are not lifted yet (M3.2b): the weak
  * ones below stop the run at their address. --reference-only checks the
  * reference's side alone.
  *
@@ -90,9 +90,9 @@ static void stop_logic(void) {
 }
 
 void sor1_reset(void); /* $000208, into the main loop: never returns */
-void sor1_vblank_interrupt(void); /* $019D16 */
+void sor1_vblank(void); /* $019D16 */
 __attribute__((weak)) void sor1_reset(void) { sor1_outside_slice(0x000208u); }
-__attribute__((weak)) void sor1_vblank_interrupt(void) {
+__attribute__((weak)) void sor1_vblank(void) {
     if (!s_is_outside) s_outside = 0x019D16u;
     s_is_outside = true;
 }
@@ -163,7 +163,7 @@ static bool compare(md_system_t *sys, unsigned long tick) {
     }
     if (s_reference_only) return !s_bad;
 
-    if (tick >= 2u) sor1_vblank_interrupt(); /* the reference's first frame has none (md_bus.c) */
+    if (tick >= 2u) sor1_vblank(); /* the reference's first frame has none (md_bus.c) */
     s_on_fiber = true;
     const bool alive = lost || sor_fiber_resume(&s_fiber);
     s_on_fiber = false;
