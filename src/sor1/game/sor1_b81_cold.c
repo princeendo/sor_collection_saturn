@@ -62,7 +62,8 @@ static void cold_start(void) {
     sor1_dev_write(Z80_RESET, 0u, 2u);
 }
 
-/* $000200 (two NOPs) and $000208, not accepted entries yet: mode $02 has no routine here.
+/* @routine $000200 (two NOPs)
+ * @routine $000208
  * The reset, then the main loop: a mode's step and a frame's wait, for ever. The original
  * also sums the cartridge ($00032A-$00034A) and stops on a red screen ($000412) if the sum is
  * wrong; the build checks the cartridge's SHA-256 before it takes anything from it, so only the
