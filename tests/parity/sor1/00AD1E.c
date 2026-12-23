@@ -7,6 +7,7 @@
  * @sweep FFFF00 0 0  --setreg D2 FFF8
  * @sweep FFFF00 0 0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD912 00 --set8 FFD913 00 --set8 FFD914 00 --set8 FFD915 40 --set8 FFD916 00 --set8 FFD917 00 --set8 FFD918 00 --set8 FFD919 00 --setreg A0 FFFFD900 --setreg D2 8
  * @sweep FFFF00 0 0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD912 00 --set8 FFD913 00 --set8 FFD914 00 --set8 FFD915 40 --set8 FFD916 00 --set8 FFD917 00 --set8 FFD918 00 --set8 FFD919 A0 --setreg A0 FFFFD900 --setreg D2 8
+ * @sweep FFFF00 0 0 --set8 FFD910 00 --set8 FFD911 00 --set8 FFD914 00 --set8 FFD915 00 --set8 FFD918 00 --set8 FFD919 00 --set8 FFE02E 00 --set8 FFE02F 10 --set8 FFA000 00 --set8 FFA010 11 --set8 FFA011 22 --set8 FFFC34 00 --set8 FFFC35 01 --set8 FFFC36 9C --set8 FFFC37 22 --set8 FFFC38 00 --set8 FFFC39 01 --set8 FFFC3A 9C --set8 FFFC3B 28 --setreg A0 FFFFD900 --setreg D2 8
  * @mutant s/(object, 0u, dz, 0u, height); }/(object, 0u, 0u, 0u, height); }/
  * @mutant s/(object, 0u, dz, 0u, height); }/(object, 16u, dz, 0u, height); }/
  * @mutant s/(object, 0u, dz, 0u, height); }/(object, 0u, dz, 0x4000u, height); }/

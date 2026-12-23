@@ -21,6 +21,7 @@
  * @sweep FFFF00 0 0 --set8 FFD900 58 --set8 FFD910 01 --set8 FFD911 0A --set8 FFD914 00 --set8 FFD915 40 --set8 FFD918 00 --set8 FFD919 80 --set8 FFB810 01 --set8 FFB811 00 --set8 FFB814 00 --set8 FFB815 40 --set8 FFB818 00 --set8 FFB819 80 --setreg A0 FFFFD900 --setreg A1 FFFFB800 --setreg D0 1 --setreg D1 1
  * @sweep FFFF00 0 0 --set8 FFD900 58 --set8 FFD910 00 --set8 FFD911 E9 --set8 FFD914 00 --set8 FFD915 40 --set8 FFD918 00 --set8 FFD919 80 --set8 FFB810 01 --set8 FFB811 00 --set8 FFB814 00 --set8 FFB815 40 --set8 FFB818 00 --set8 FFB819 80 --setreg A0 FFFFD900 --setreg A1 FFFFB800 --setreg D0 1 --setreg D1 1
  * @sweep FFFF00 0 0 --set8 FFD900 58 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD914 00 --set8 FFD915 40 --set8 FFD918 00 --set8 FFD919 80 --set8 FFB810 01 --set8 FFB811 00 --set8 FFB814 00 --set8 FFB815 40 --set8 FFB818 00 --set8 FFB819 80 --setreg A0 FFFFD900 --setreg A1 FFFFB800 --setreg D0 2 --setreg D1 1
+ * @sweep FFFF00 0 0 --set8 FFD900 20 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD914 00 --set8 FFD915 40 --set8 FFD918 00 --set8 FFD919 80 --set8 FFB810 01 --set8 FFB811 00 --set8 FFB814 00 --set8 FFB815 40 --set8 FFB818 01 --set8 FFB819 80 --setreg A0 FFFFD900 --setreg A1 FFFFB800 --setreg D0 1 --setreg D1 1
  * @mutant s/(other_box \* 5u)/(other_box * 4u)/
  * @mutant s/(box \* 5u)/(box * 4u)/
  * @mutant s/== 0x58u/== 0x57u/

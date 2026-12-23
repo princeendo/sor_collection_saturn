@@ -1,6 +1,7 @@
 /*
  * $0078AE sor1_block_four: the blocks A6, the block D0, the cells A4, the row offset D1; the cells after.
  *
+ * @sweep FFFF00 0 0 --set8 FF4258 12 --set8 FF425C 34 --setreg A6 00FF4000 --setreg D0 4B
  * @mutant s/0x80008000u);$/0u);/
  * @mutant s/i < 4u; i++) {/i < 3u; i++) {/
  * @mutant s/cells + 4) |/cells) |/

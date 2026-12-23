@@ -7,6 +7,8 @@
  * @dead $FFDD10 $FFDD27
  * @dead $FFF600 $FFF7FF
  * @sweep FFFF00 0 0 --set8 FFDD28 00 --set8 FFDD29 00
+ * @sweep FFFF00 0 0 --set8 FFDCD0 00 --set8 FFDCD1 02 --set8 FFDCD2 B9 --set8 FFDCD3 3C --set8 FFDCD4 C1 --set8 FFDCD5 20 --set8 FFDD28 00 --set8 FFDD29 31 --set8 FFDD10 00 --set8 FFDD11 00 --set8 FFDD12 82 --set8 FFDD13 5E --set8 FFDD16 00 --set8 FFDD17 08 --set8 FFDD1B 02 --set8 FFDD22 2A --set8 FFDD23 AA --set8 FFDD26 00 --set8 FFDD27 0F --set8 FFF6AA 04 --set8 FFF6AB 70 --set8 FFF6B4 04 --set8 FFF6B5 70 --set8 FFF6BE 04 --set8 FFF6BF 70 --set8 FFF74E 05 --set8 FFF74F 30 --set8 FFDD1C 22 --set8 FFDD1D 22 --set8 FFDD1E 22 --set8 FFDD1F 22
+ * @sweep FFFF00 0 0 --set8 FFDCD0 00 --set8 FFDCD1 07 --set8 FFDCD2 0A --set8 FFDCD3 75 --set8 FFDCD4 C1 --set8 FFDCD5 20 --set8 FFDCD6 00 --set8 FFDCD7 01 --set8 FFDCD8 23 --set8 FFDCD9 45 --set8 FFDCDA C3 --set8 FFDCDB 40 --set8 FFDD28 00 --set8 FFDD29 01 --set8 FFDD10 00 --set8 FFDD11 00 --set8 FFDD12 82 --set8 FFDD13 54 --set8 FFDD16 00 --set8 FFDD17 01 --set8 FFDD1B 0F --set8 FFDD22 40 --set8 FFDD23 00 --set8 FFDD26 00 --set8 FFDD27 0D --set8 FFF600 04 --set8 FFF601 70 --set8 FFF61A 04 --set8 FFF61B 70 --set8 FFF7BC 08 --set8 FFF7BD 60
  * @mutant s/(uint32_t)left \* TILE, /(uint32_t)now * TILE, /
  * @mutant s/left < 5u ? left : 5u/left < 4u ? left : 4u/
  * @mutant s/6u - now/5u - now/

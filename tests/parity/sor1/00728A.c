@@ -17,6 +17,7 @@
  * @sweep FFFF00 0 0 --set8 FFD931 01 --set8 FFD950 00 --set8 FFD930 04 --set8 FFD901 10 --set8 FFD91C 00 --set8 FFD91D 01 --set8 FFD91E 00 --set8 FFD91F 00 --set8 FFFF40 12 --set8 FFFF41 34 --set8 FFFF42 56 --set8 FFFF43 78 --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD931 FE --set8 FFD950 02 --set8 FFD930 04 --set8 FFD901 10 --set8 FFD91C 00 --set8 FFD91D 01 --set8 FFD91E 00 --set8 FFD91F 00 --set8 FFFF40 12 --set8 FFFF41 34 --set8 FFFF42 56 --set8 FFFF43 78 --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD931 02 --set8 FFD950 01 --set8 FFD930 04 --set8 FFD901 10 --set8 FFD91C 00 --set8 FFD91D 01 --set8 FFD91E 00 --set8 FFD91F 00 --set8 FFFF40 12 --set8 FFFF41 34 --set8 FFFF42 56 --set8 FFFF43 78 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD931 01 --set8 FFD950 01 --set8 FFD901 04 --setreg A0 FFFFD900
  * @mutant s/random \& 0x1Fu/random \& 0x3Fu/
  * @mutant s/(random \& 7u)/(random \& 3u)/
  * @mutant s/flags | 1u);/flags | 3u);/

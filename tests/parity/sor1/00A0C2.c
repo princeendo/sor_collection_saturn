@@ -9,6 +9,7 @@
  * @sweep FFFF00 0 0 --set8 FFD93E B8 --set8 FFD93F 00 --set8 FFB809 02 --setreg A0 FFFFD900 --setreg D0 12FE --setreg D1 4 --setreg D2 3 --setreg D3 1C
  * @sweep FFFF00 0 0 --set8 FFD93E B8 --set8 FFD93F 00 --set8 FFB809 00 --setreg A0 FFFFD900 --setreg D0 12FE --setreg D1 6 --setreg D2 3 --setreg D3 1C
  * @sweep FFFF00 0 0 --set8 FFD93E B8 --set8 FFD93F 00 --set8 FFB809 02 --setreg A0 FFFFD900 --setreg D0 12FE --setreg D1 6 --setreg D2 3 --setreg D3 1C
+ * @sweep FFFF00 0 0 --set8 FFD93E B8 --set8 FFD93F 00 --set8 FFD901 04 --setreg A0 FFFFD900 --setreg D0 12FE --setreg D1 0 --setreg D2 3 --setreg D3 1C
  * @mutant s/(sor1_r8(holder + 9u) \& 2u) == 0u/(sor1_r8(holder + 9u) \& 2u) != 0u/
  * @mutant s/((offset + 2u) \& 0xFFu)/(offset + 2u)/
  * @mutant s/way == 2u || way == 6u/way == 2u/

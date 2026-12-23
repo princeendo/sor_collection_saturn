@@ -6,6 +6,7 @@
  * @sweep FFFF2A 0 0 --set8 FFFF2A 01 --set8 FFFF2C 00 --set8 FFFF2D 01 --set8 FFFF2E 05 --set8 FFFF2F B8 --set8 FFFF30 00 --set8 FFFF31 01 --set8 FFFF32 05 --set8 FFFF33 C0
  * @sweep FFFC04 0 0 --set8 FFFC04 00 --set8 FFFC08 00
  * @sweep FFFC04 0 0 --set8 FFFC04 FF --set8 FFFC08 FF
+ * @sweep FFFF2A 0 0 --set8 FFFF2A 01 --set8 FFFF2C 00 --set8 FFFF2D 01 --set8 FFFF2E 05 --set8 FFFF2F BC --set8 FFFF30 00 --set8 FFFF31 01 --set8 FFFF32 05 --set8 FFFF33 BC
  * @mutant s/(low << 2) \& 0xC0u/(low << 1) \& 0xC0u/
  * @mutant s/port, 1u) \& 0x3Fu/port, 1u) \& 0x7Fu/
  * @mutant s/held \& 0x80u) | step/held \& 0xC0u) | step/
