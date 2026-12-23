@@ -25,6 +25,7 @@
  * @sweep FFFF00 0 0 --set8 FFB855 10 --set8 FFB84C B9 --set8 FFB84D 00 --set8 FFB97D 77 --set8 FFB900 01 --set8 FFB858 40 --set8 FFB861 6E --set8 FFB850 00 --set8 FFB854 00 --set8 FFB830 60 --set8 FFFA43 00 --setreg A0 FFFFB800
  * @sweep FFFF00 0 0 --set8 FFB855 10 --set8 FFB84C B9 --set8 FFB84D 00 --set8 FFB97D 77 --set8 FFB900 01 --set8 FFB858 40 --set8 FFB861 6F --set8 FFB850 00 --set8 FFB854 00 --set8 FFB830 60 --set8 FFFA43 00 --setreg A0 FFFFB800
  * @sweep FFFF00 0 0 --set8 FFB855 10 --set8 FFB84C B9 --set8 FFB84D 00 --set8 FFB97D 77 --set8 FFB900 01 --set8 FFB858 00 --set8 FFB861 6A --set8 FFB850 00 --set8 FFB854 00 --set8 FFB830 60 --set8 FFFA43 00 --setreg A0 FFFFB800
+ * @sweep FFFF00 0 0 --set8 30 61 --set8 4C B9 --set8 4D 00 --set8 50 00 --set8 54 00 --set8 55 10 --set8 58 00 --set8 61 00 --set8 FFB900 20 --set8 FFFA43 00
  * @mutant /sor1_hold_blow(uint32_t player/,/^}/s/0x10u) == 0u/0x10u) != 0u/
  * @mutant /sor1_hold_blow(uint32_t player/,/^}/s/0x60u);/0x62u);/
  * @mutant /sor1_hold_blow(uint32_t player/,/^}/s/== 1u/== 2u/

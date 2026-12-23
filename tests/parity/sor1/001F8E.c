@@ -29,6 +29,7 @@
  * @sweep FFFF00 0 0 --set8 FFB80A 02 --set8 FFB80D 05 --set8 FFB830 02 --set8 FFB850 01 --set8 FFB854 00 --set8 FFB855 00 --set8 FFB858 00 --set8 FFB859 00 --set8 FFB860 00 --set8 FFB87C 00 --set8 FFB85E B9 --set8 FFB85F 80 --set8 FFB810 70 --set8 FFB811 00 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFB824 11 --set8 FFB825 11 --set8 FFB826 22 --set8 FFB827 22 --set8 FFB847 01 --setreg A0 FFFFB800
  * @sweep FFFF00 0 0 --set8 FFB80A 0B --set8 FFB80D 05 --set8 FFB830 02 --set8 FFB850 01 --set8 FFB854 00 --set8 FFB855 00 --set8 FFB858 00 --set8 FFB859 00 --set8 FFB860 00 --set8 FFB87C 00 --set8 FFB85E B9 --set8 FFB85F 80 --set8 FFB810 70 --set8 FFB811 00 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFB824 11 --set8 FFB825 11 --set8 FFB826 22 --set8 FFB827 22 --set8 FFB847 01 --setreg A0 FFFFB800
  * @sweep FFFF00 0 0 --set8 FFB80A 01 --set8 FFB80D 01 --set8 FFB830 02 --set8 FFB850 00 --set8 FFB854 00 --set8 FFB855 00 --set8 FFB858 00 --set8 FFB859 00 --set8 FFB860 00 --set8 FFB87C 00 --set8 FFB85E B9 --set8 FFB85F 80 --set8 FFB810 70 --set8 FFB811 00 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFB824 11 --set8 FFB825 11 --set8 FFB826 22 --set8 FFB827 22 --set8 FFB847 01 --setreg A0 FFFFB800
+ * @sweep FFFF00 0 0 --set8 A 0B --set8 D 05 --set8 30 04 --set8 50 01 --set8 54 00 --set8 55 00 --set8 58 00 --set8 59 00 --set8 7C 00
  * @mutant /uint8_t walk(/,/^}/s/flags | 1u/flags/
  * @mutant /uint8_t walk(/,/^}/s/flags \& 1u/flags \& 2u/
  * @mutant /uint8_t walk(/,/^}/s/flags | 2u/flags/

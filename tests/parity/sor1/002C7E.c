@@ -7,6 +7,7 @@
  * @sweep FFFF00 0 0 --set8 30 00 --setreg D0 4
  * @sweep FFFF00 0 0 --set8 30 06 --setreg D0 3
  * @sweep FFFF00 0 0 --set8 30 01 --setreg D0 5
+ * @sweep FFFF00 0 0 --set8 23 78 --set8 30 00 --setreg D0 2
  * @mutant s/player + 0x30u) == state) return;/player + 0x30u) == 0xFFu) return;/
  * @mutant s/sor1_w8(player + 0x30u, state);/sor1_w8(player + 0x30u, 0u);/
  * @mutant s/0x002F2Cu + state/0x002F2Du + state/

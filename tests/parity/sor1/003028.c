@@ -13,6 +13,7 @@
  * @sweep FFFF00 0 0 --set8 FFB855 10 --set8 FFB858 00 --set8 FFB859 01 --set8 FFB830 02 --set8 FFB85D 1E --set8 FFB85A 00 --set8 FFB85B 00 --set8 FFB85C 00 --set8 FFB810 70 --set8 FFB811 00 --setreg A0 FFFFB800
  * @sweep FFFF00 0 0 --set8 FFB855 10 --set8 FFB858 00 --set8 FFB859 FE --set8 FFB830 02 --set8 FFB85D 1A --set8 FFB85A 00 --set8 FFB85B 00 --set8 FFB85C 00 --set8 FFB810 70 --set8 FFB811 00 --setreg A0 FFFFB800
  * @sweep FFFF00 0 0 --set8 FFB855 10 --set8 FFB858 00 --set8 FFB859 01 --set8 FFB830 02 --set8 FFB85D 18 --set8 FFB85A 00 --set8 FFB85B 00 --set8 FFB85C 00 --set8 FFB810 01 --set8 FFB811 00 --set8 FFB814 00 --set8 FFB815 40 --set8 FFB818 01 --set8 FFB819 00 --set8 FFB910 01 --set8 FFB911 00 --set8 FFB914 00 --set8 FFB915 40 --set8 FFB918 01 --set8 FFB919 00 --set8 FFB900 47 --set8 FFB860 00 --setreg A0 FFFFB800
+ * @sweep FFFF00 0 0 --set8 10 70 --set8 11 00 --set8 30 18 --set8 55 00 --set8 58 20 --set8 59 00
  * @mutant /sor1_strike(uint32_t player/,/^}/s/flags & 0x20u/flags \& 0x40u/
  * @mutant /sor1_strike(uint32_t player/,/^}/s/flags & 0xDFu/flags/
  * @mutant /sor1_strike(uint32_t player/,/^}/s/| 2u/| 0u/

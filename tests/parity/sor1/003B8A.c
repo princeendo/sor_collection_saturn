@@ -2,6 +2,7 @@
  * $003B8A sor1_solid_find: the object A0; the solid A1, and Z clear when it stops the object.
  *
  * @sweep FFD97A 0 0 --set8 FFD97A 01 --setreg A0 FFD900
+ * @sweep FFFF00 0 0 --set8 FFB800 01 --set8 FFB900 45 --set8 FFB91F 01 --set8 FFB93A 01 --setreg A0 FFFFB800
  * @mutant s/i < 66u/i < 1u/
  * @mutant s/0x3Au) \& 1u/0x3Au) \& 2u/
  */
