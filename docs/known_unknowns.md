@@ -425,4 +425,5 @@ the Saturn. All 26 are rendered again without it
 
 - The new files are in `local/m23-audio` and `local/m22b-slice/audio`. `bgm_tables.json` has their
   SHA-256, so a disc build refuses a copy of the old ones.
-- Still to do: the emulator run of the new files, then the `M2.3-hardware` kit made with them.
+- **Done 2026-12-23:** the 25 looping songs pass in Mednafen on both carts, all 26 files start at zero,
+  and the `M2.3-hardware` kit holds them ([record](../research/m2.3-hardware-signoff.md)). Not heard on the Saturn yet.

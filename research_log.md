@@ -3615,3 +3615,11 @@ that run; nothing was built for the Saturn. The run found one lifting error that
 had seen: `$010F80` leaves after player 2's bar tile, by a branch into another routine's tail.
 A rare crash of the original is not reproduced (`D-142`). Still to do: the official parity run of
 all entries at one commit, the last rows of the coverage gate, and the reviews.
+
+## 2026-12-23 — M2.3-hardware: kit staged again with the new songs (Emulator, Host)
+
+*SoR2*'s 26 songs were rendered again without the step at their start (Colin's choice). The 25 looping
+ones pass the sound test in Mednafen on both carts; `S2_19` was checked on the host. `S2_17` had failed
+first because `audio_gate.py` looked for the song's start in too short a span: its right channel starts 40 ms
+before its left. The kit in `build/hardware-m23-sor2/` holds the tested files; its programs are
+those of 2026-12-17 ([record](research/m2.3-hardware-signoff.md)). Ready for sign-off.
