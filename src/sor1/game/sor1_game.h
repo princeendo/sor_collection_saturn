@@ -992,4 +992,22 @@ void sor1_menu_step(void);                                           /* $00108E 
 void sor1_menu_mode(void);                                           /* $00919A */
 void sor1_menu_mode_start(void);                                     /* $009170 */
 
+/* batch 36 */
+void sor1_player_frame(uint32_t player);                             /* $001C44 */
+
+/* batch 71 */
+void sor1_story_b_left(uint32_t object);                             /* $00D08E */
+void sor1_story_a_right(uint32_t object);                            /* $00D0AC */
+void sor1_story_line_1_up(uint32_t object);                          /* $00D112 */
+void sor1_story_scene(uint32_t object);                              /* $00D150 */
+void sor1_story_scene_end(uint32_t object);                          /* $00D210 */
+void sor1_story_two_colours(uint32_t object);                        /* $00D2A4 */
+void sor1_story_sprite_1(uint32_t object);                           /* $00D32C */
+void sor1_story_sprite_2(uint32_t object);                           /* $00D362 */
+void sor1_story_sprite_3(uint32_t object);                           /* $00D39C */
+void sor1_story_flash_2(uint32_t object);                            /* $00D3D6 */
+void sor1_story_flash_3(uint32_t object);                            /* $00D444 */
+void sor1_story_flash_1(uint32_t object);                            /* $00D4B2 */
+void sor1_story_flash_0(uint32_t object);                            /* $00D548 */
+
 #endif
