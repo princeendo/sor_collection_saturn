@@ -151,12 +151,10 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
 /SOR2.BIN              # Standalone SoR2 native SH-2 binary (present when any SoR2 ROM supplied)
 /SOR3.BIN              # Standalone SoR3 native SH-2 binary (present when any SoR3 ROM supplied)
 /SOR1/
-  CORE.PAK             # Non-graphical ROM tables + resident HUD/weapon sprites
+  CORE.PAK             # Every cartridge byte the other packs do not hold, code included (M3.1c)
+  PLAYERS.PAK          # The three characters' art, fits one player slot
+  ART.PAK              # All 131 compressed streams, unpacked; fits the stage region, so there are no stage packs
   SFX.PAK              # Pre-decoded 8-bit PCM SFX & voice samples for SCSP RAM
-  P_AXEL.PAK           # Pre-converted VDP1 4bpp player animation sheets
-  P_BLAZE.PAK
-  P_ADAM.PAK
-  STG1.PAK .. STG8.PAK # Per-stage VDP2 tiles, maps, palettes, enemy VDP1 sheets, scripts
 /SOR2/
   CORE_US.PAK          # USA tables (present if streets-of-rage-2-usa.md supplied)
   CORE_JP.PAK          # JP/EU Bare Knuckle II tables (present if JP/EU ROM supplied)

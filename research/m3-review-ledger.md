@@ -56,3 +56,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2a` | 10 | `182ad86b` | none | none | Yes | |
 | `M3.2a` | 11 | `182ad86b` | none | none | Yes | gate met: rounds 10 and 11 clean in a row, five clean in all |
 | `M3.1c` | 2 | `56cbc753` | 2 issues: the songs gate passes with no song to run; the lost-sample figure disagrees between the record and the code | 2 issues: the same songs gate fault; the card in the execution plan still says Blocked | No | Yes |
+| `M3.1c` | 3 | `6f1d9aa0` | none | 1 issue: the master plan still lists the *SoR1* packs first planned | No | Yes, in all four plan texts that had it |
