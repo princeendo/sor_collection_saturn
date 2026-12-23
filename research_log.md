@@ -1,5 +1,15 @@
 # Research Log
 
+## 2026-12-22 — M3.1c and M3.2a Done; M3.2b: 553 *SoR1* entries lifted (Host, Emulator)
+
+- `M3.1c` closed after 18 review rounds, `M3.2a` after 14 ([ledger](research/m3-review-ledger.md)).
+- The songs started with a step: ymfm's output at rest is 504, not 0. Taken away in the renderer; all
+  17 *SoR1* and 26 *SoR2* songs rendered again. *SoR1*: 26 of 26 emulator runs pass. *SoR2*'s
+  run is going on ([status](docs/known_unknowns.md)).
+- `sor1_parity.sh` compiles each source once and checks entries side by side: 423 entries in about 9
+  minutes, hours before. Its review found that a stopped run's objects reached the next one; fixed.
+- `M3.2b`: 121 more entries merged; checked together, 1,501 mutants rejected.
+
 ## 2026-12-22 — M3.2a review gate met; M3.2b: first 226 *SoR1* entries lifted (Host)
 
 - **`M3.2a` review:** 11 rounds with the same two reviewers found 36 issues, all fixed. Rounds 3, 5, 7,

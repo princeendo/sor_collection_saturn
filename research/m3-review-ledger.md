@@ -73,3 +73,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.1c` | 15 | `c734a0d6` | 1 issue: the renderer's description gives *SoR2*'s paused route as every game's | none | No | Yes; the author also brought its loop rules and usage lines, and the gate's silence figures, up to date |
 | `M3.2a` | 14 | `8d5ea540` | none | none | Yes | gate met: rounds 13 and 14 clean in a row, seven clean in all |
 | `M3.1c` | 16 | `0cebb601` | 1 issue: the new `STOP_LEVEL` figure is the output's level, and the comment does not say so | none | No | Yes |
+| `M3.1c` | 17 | `21981065` | none | none | Yes | |
+| `M3.1c` | 18 | `21981065` | none | none | Yes | Done: clean rounds 12, 13, 17, 18. `M3.2a`, whose gate was met at round 14, is Done with it |

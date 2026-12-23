@@ -675,7 +675,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.1c Build SoR1 packs and BGM streams
 
 - **Purpose & requirement served:** Implement `tools/pack/pack_sor1.py`, `tools/pack/sor1_layout.json`, `"sor1"` entries in `tools/pack/bgm_tables.json` (with provenanced Sound Room titles and composer credits recorded in `docs/references.md`), and build/verify `/SOR1/*.PAK` + `/AUDIO/S1_*.ADP` (`R1`, `R2`, `R4`, `R8`, `R9`).
-- **Current status:** `In progress`; `M3.1b` is Done. Review rounds: [ledger](../research/m3-review-ledger.md).
+- **Current status:** `Done` (2026-12-22). Review rounds: [ledger](../research/m3-review-ledger.md).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Offline Nemesis tile/sprite unpacking, tilemaps, palettes, `CORE.PAK`, `SFX.PAK` (9 DPCM samples decoded to 8-bit PCM), `P_*.PAK`, `STG1..8.PAK`, `COMMON`/`MENU`/`ENDING` (as settled by `M3.1b`) — built as `PLAYERS.PAK` and one `ART.PAK`, with 11 samples, see the [record](../research/m3.1c-sor1-packer.md); `"sor1"` entries in `bgm_tables.json` with provenanced titles/composers; `render_bgm_streams.py` `.ADP` rendering (32 kHz, exact vs. musical loop rule, cumulative disc-size check `<= 700 MiB`); wire `SOR1_PACKS=1` into `saturn/disc/build_collection.sh`; Mednafen pack/stream load gate on `-ss.cart none` and `extram4`.
   - *Exclusions:* Gameplay C lifting (`M3.2b`) and Saturn renderer/audio runtime binding (`M3.3-*`).
@@ -687,12 +687,12 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `render_bgm_streams.py check --game sor1`, Mednafen pack + `.ADP` gate (`none` and `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `/AUDIO/` count against `sat_pak.c`'s `DIR_ENTRIES >= 128` cap and `MANIFEST.BIN <= 8,192 B`.
 - **Known uncertainties & replanning conditions:** Exact *SoR1* stream byte total measured toward the 700 MiB CD-R budget.
-- **Execution readiness & blockers:** `In progress`; `M3.1b` is Done. Review rounds: [ledger](../research/m3-review-ledger.md).
+- **Execution readiness & blockers:** `Done` (2026-12-22). Review rounds: [ledger](../research/m3-review-ledger.md).
 
 ### M3.2a Enumerate SoR1 and build parity harness
 
 - **Purpose & requirement served:** Statically and dynamically enumerate 100% of *SoR1*'s ~45 KiB 68000 code section (`USA` & `JP` `$A10001` paths), triage never-run entries upfront (`INV-001`), stand up the *SoR1* parity/native-run harness with all device reads answered from day 1 (`D-118`), and emit disjoint callee-first lifting batches (`R1`, `R5`, `R6`, `R8`).
-- **Current status:** `Blocked` on `M3.1c`.
+- **Current status:** `Done` (2026-12-22). Review rounds: [ledger](../research/m3-review-ledger.md).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Run `callgraph.py --game sor1` (with jump-table targets rooted) + multi-route `run_mdrt` / Genesis Plus GX whole-game traces (1P & 2P Axel/Blaze/Adam, 2P team throws/vaults, police-car bazooka/napalm specials, all 8 stages & bosses, 1P good ending, 2P good & bad betrayal endings, `USA` `$A0` & `JP` `$20`); verify `0` unmanifested PCs and `0` unindexed `CORE.PAK` reads; upfront triage TSV for never-run entries; `tests/parity/sor1_parity.sh` (answering all device reads from day 1, `D-118`, plus mutant rejection and `CAPS_CACHE`) and `tests/parity/sor1_native_run.{c,sh}` skeleton; emit disjoint `research/m3.2-lift-queue.tsv` with file ownership and cold-file markings (`D-115`).
   - *Exclusions:* Bulk gameplay C lifting is `M3.2b`.
@@ -704,12 +704,12 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `V2` + `verify_coverage dynamic` (*SoR1*) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Record any unmanifested indirect dispatch table and extend `callgraph.py` before bulk lifting begins.
 - **Known uncertainties & replanning conditions:** Optional corroboration against `Dandaman955/Streets-of-Rage-1-Disassembly-Redux` (`Q-004`) stays strictly optional; ROM bytes + reference execution are authoritative.
-- **Execution readiness & blockers:** `Blocked` on `M3.1c`.
+- **Execution readiness & blockers:** `Done` (2026-12-22). Review rounds: [ledger](../research/m3-review-ledger.md).
 
 ### M3.2b Lift complete SoR1 gameplay and close coverage
 
 - **Purpose & requirement served:** Lift 100% of reachable *SoR1* gameplay (~45 KiB, `USA` & `JP`) into standalone SH-2-clean C (`src/sor1/game/`) on `sor_yield_frame()` with zero `m68k_t`, zero `D-120` partial `@routine` traps, and strict `COV-001` static coverage closure (`R1`, `R5`, `R6`, `R8`).
-- **Current status:** `Blocked` on `M3.2a`.
+- **Current status:** `In progress`; `M3.2a` is Done.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Parallel callee-first lifting waves over disjoint `src/sor1/game/sor1_<area>.c` + `tests/parity/sor1/<entry>.c` batches; apply `SOR1_COLD_CODE` (`-Os`) to non-combat menus/endings/boot files early (`D-115`) and track `__end` on each wave merge; model cross-routine register hand-ons (`D-124`) and `$000000` vector-table reads (`D-134`) explicitly where reached; keep `sor1_outside_slice` limited strictly to proven unreachable/oob-guard sites in a tracked ledger; close `verify_coverage static` (`V3`, `V12`) and `COV-001` wrapper check (sound driver entries explicitly owned by `M3.3-audio` until merged).
   - *Exclusions:* Saturn VDP1/VDP2 renderer and SCSP audio binding belong to `M3.3-*`.
@@ -721,7 +721,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `V3`, `V5`, `V12` -> all `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Disallow partial `@routine` tags on multi-stage/multi-ending dispatchers from the first commit so `D-120` cannot recur.
 - **Known uncertainties & replanning conditions:** None beyond lifting discoveries fed back through `research_log.md`.
-- **Execution readiness & blockers:** `Blocked` on `M3.2a`.
+- **Execution readiness & blockers:** `In progress`; `M3.2a` is Done.
 
 ### M3.2c Verify SoR1 host campaign equivalence
 
