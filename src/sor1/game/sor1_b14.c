@@ -73,6 +73,7 @@ void sor1_boss_strength(uint32_t boss) {
     }
     sor1_w8(boss + 0x4Au, value);
     sor1_w16(boss + 0x32u, strength);
+    sor1_left_d2 = strength;
 }
 
 /* @routine $017F2E

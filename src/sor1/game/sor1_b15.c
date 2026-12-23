@@ -188,6 +188,7 @@ void sor1_type_offsets(uint32_t object, uint16_t row, uint16_t *x, uint16_t *hei
     const uint8_t *pair = sor1_data(at, 2u);
     *x = (uint16_t)(int16_t)(int8_t)pair[0];
     *height = (uint16_t)(int16_t)(int8_t)pair[1];
+    sor1_left_d2 = *height;
 }
 
 /* @routine $019D08

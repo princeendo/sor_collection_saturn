@@ -6,9 +6,10 @@ enum {
     LISTS = 0xFFE200, LISTS_LAST = 0xFFE9E0, LIST = 0x20, SPRITES = 0xFFDA00
 };
 
+uint16_t sor1_left_d2;
+
 /* @inside $00ADA4: the routine of an object's type, from the table at $00B236 ($90 and up in the
- * next 64 KiB). The types left out do nothing ($00B36A); sor1_outside_slice marks a type whose
- * routine is not lifted yet. */
+ * next 64 KiB). The types left out do nothing ($00B36A). */
 static void object_step(uint32_t object) {
     switch (sor1_r8(object)) {
     case 0x01u: sor1_player_frame(object); break;
@@ -40,17 +41,17 @@ static void object_step(uint32_t object) {
     case 0x1Du: sor1_box_746a(object); break;
     case 0x1Eu: sor1_weapon_piece(object); break;
     case 0x1Fu: sor1_box_7cbc(object); break;
-    case 0x20u: sor1_outside_slice(0x00D606u); break;
-    case 0x21u: sor1_outside_slice(0x00D99Au); break;
-    case 0x22u: case 0x32u: sor1_outside_slice(0x00DD78u); break;
-    case 0x23u: sor1_outside_slice(0x00E326u); break;
-    case 0x24u: sor1_outside_slice(0x00E4D2u); break;
-    case 0x25u: sor1_outside_slice(0x00E8F0u); break;
-    case 0x26u: sor1_outside_slice(0x00F038u); break;
-    case 0x27u: sor1_outside_slice(0x00F27Eu); break;
-    case 0x28u: sor1_outside_slice(0x00FC14u); break;
+    case 0x20u: sor1_enemy_type_20(object); break;
+    case 0x21u: sor1_enemy_type_21(object); break;
+    case 0x22u: case 0x32u: sor1_enemy_type_22(object); break;
+    case 0x23u: sor1_enemy_type_23(object); break;
+    case 0x24u: sor1_enemy_type_24(object); break;
+    case 0x25u: sor1_enemy_type_25(object); break;
+    case 0x26u: sor1_enemy_type_26(object); break;
+    case 0x27u: sor1_enemy_type_27(object); break;
+    case 0x28u: sor1_enemy_thing(object); break;
     case 0x29u: sor1_car_blow(object); break;
-    case 0x2Au: sor1_outside_slice(0x00F7D0u); break;
+    case 0x2Au: sor1_enemy_type_2a(object); break;
     case 0x30u: sor1_boss_pair_one(object); break;
     case 0x31u: sor1_object_33b(object); break;
     case 0x33u: sor1_boss_chair(object); break;
@@ -83,10 +84,10 @@ static void object_step(uint32_t object) {
     case 0x52u: sor1_object_7df0(object); break;
     case 0x53u: sor1_object_7e20(object); break;
     case 0x54u: sor1_stack(object); break;
-    case 0x55u: sor1_outside_slice(0x00B3A2u); break;
-    case 0x56u: sor1_outside_slice(0x00B3A8u); break;
-    case 0x57u: sor1_outside_slice(0x00B3AEu); break;
-    case 0x58u: sor1_outside_slice(0x00B3B4u); break;
+    case 0x55u: sor1_boss_55_step(object); break;
+    case 0x56u: sor1_boss_56_step(object); break;
+    case 0x57u: sor1_boss_57_step(object); break;
+    case 0x58u: sor1_boss_58_step(object, sor1_left_d2); break;
     case 0x60u: sor1_words_left(object); break;
     case 0x61u: sor1_story_line_1_up(object); break;
     case 0x62u: sor1_story_scene_end(object); break;
@@ -184,8 +185,8 @@ static void objects_frame(uint32_t object) {
 /* @inside $00AE8E: the same from the first player's object, without the players' own work. */
 void sor1_objects_frame_all(void) { objects_frame(PLAYER_1); }
 
-/* $00AD8E, not an accepted entry yet: the object types that have no routine here stop in
- * sor1_outside_slice. A frame in play: the players' steps, their blows (modes $14 and $16), what they push against and
+/* @routine $00AD8E
+ * A frame in play: the players' steps, their blows (modes $14 and $16), what they push against and
  * the street's edges, a frame's wait, their buttons, then the other objects and the sprites. */
 void sor1_objects_frame(void) {
     sor1_w8(0xFFFA75u, 0u);

@@ -24,6 +24,21 @@
 #define SOR1_COLD_CODE
 #endif
 
+/* What the original leaves in D2 where a boss of type $58 reads it: sor1_boss_choose() takes
+ * the high byte for player 2's distance. On the recorded routes such a boss comes after the
+ * players' part or after another one of type $58, and D2 is then the last of these:
+ *   sor1_player_edges()   $20
+ *   sor1_ground()         the place in the ground's map
+ *   sor1_boss_choose()    player 2's distance
+ *   sor1_boxes_meet()     the box
+ *   sor1_player_touch()   the two heights' difference
+ *   sor1_type_offsets()   the height
+ *   sor1_boss_strength()  the strength
+ *   sor1_b53.c            the ground's height (+$4C, +$4E), a held player's step aside, 0
+ * shortcut: D2 from other object types and from the planes' step is not kept; add them if a
+ * boss of type $58 ever comes after one. */
+extern uint16_t sor1_left_d2;
+
 /* --- work RAM (big-endian, as the 68000 stores it) --- */
 
 /* Words sit at even addresses, as on the 68000; SOR1_CHECK_ALIGN (the host
@@ -1076,6 +1091,9 @@ bool sor1_enemy_hit_things(uint32_t enemy);                          /* $00F7C0 
 void sor1_enemy_type_27(uint32_t enemy);                             /* $00F27E */
 void sor1_enemy_type_2a(uint32_t enemy);                             /* $00F7D0 */
 void sor1_enemy_thing(uint32_t thing);                               /* $00FC14 */
+
+/* batch 90 */
+void sor1_first_screen_mode(void);                                   /* $008F44 */
 
 /* batch 53 */
 void sor1_boss_55_step(uint32_t boss);                               /* $00B3A2 */

@@ -114,6 +114,7 @@ bool sor1_boxes_meet(uint32_t object, uint32_t other, uint16_t other_box, uint16
     const uint32_t a = 0x01A68Eu + (uint32_t)(int32_t)(int16_t)(uint16_t)(other_box * 5u);
     const uint32_t b = (sor1_r8(object) == 0x58u ? 0x01ABA8u : 0x01A68Eu) + (uint32_t)(int32_t)(int16_t)(uint16_t)(box * 5u);
     const uint32_t depths = 0x01AB8Eu;
+    sor1_left_d2 = box;
     return sor1_spans_meet(sor1_r16(other + 0x10u), a, sor1_r16(object + 0x10u), b) &&
            sor1_spans_meet(sor1_r16(other + 0x14u), depths + sor1_data(a + 2u, 1u)[0] * 2u, sor1_r16(object + 0x14u),
                            depths + sor1_data(b + 2u, 1u)[0] * 2u) &&

@@ -5,6 +5,7 @@
  * @sweep FFFF00 0 0  --setreg D2 8000
  * @sweep FFFF00 0 0  --setreg D3 8000
  * @sweep FFFF00 0 0  --setreg D3 0000
+ * @sweep FFFF00 0 0 --set8 FFA000 01 --setreg D1 8000 --setreg D2 8000
  * @mutant s/x \& 8u) != 0u ?/x \& 8u) == 0u ?/
  * @mutant s/y < \*height ? 0u : kind/kind/
  * @mutant s/z >> 3/z >> 4/

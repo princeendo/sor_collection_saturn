@@ -113,6 +113,7 @@ static void thrown(uint32_t boss, uint32_t across, uint32_t up) {
 static bool all_thrown(uint32_t boss) {
     const uint8_t asked = sor1_r8(0xFFFA53u), number = sor1_r8(boss + 0x5Du), state = sor1_r8(boss + 0x30u);
     if (asked == 0u) return false;
+    sor1_left_d2 = 0u;
     sor1_w8(0xFFFA53u, number == 0u ? 0u : (uint8_t)(asked & ~(1u << ((number - 1u) & 7u))));
     if (state == 0u || (state >= 3u && state <= 9u)) return false;
     sor1_w8(boss + 9u, (uint8_t)((sor1_r8(boss + 9u) & 0xFDu) | (sor1_r16(STAGE) != 7u ? 2u : 0u)));
@@ -295,6 +296,7 @@ static void state_3(uint32_t boss) {
         if (sor1_r16(boss + 8u) <= 0x0Au) add16(boss + 0x10u, (frames & 1u) != 0u ? 0xFFFEu : 2u);
     } else if (sor1_r32(boss + 0x4Cu) != sor1_r32(boss + 0x18u)) {
         const uint32_t speed = sor1_r32(boss + 0x24u) + 0x00010000u;
+        sor1_left_d2 = sor1_r16(boss + 0x4Eu);
         sor1_w32(boss + 0x24u, speed);
         if (speed == 0u && bounces == 2u) add16(boss + 8u, 0x0Cu);
     } else {
@@ -425,6 +427,7 @@ static void state_6(uint32_t boss) {
         sor1_w16(boss + 0x1Cu, (uint16_t)speed);
         add16(boss + 0x10u, aside);
     } else if (frame < 0x29u && !(type_57 && frame == 0x1Bu)) {
+        sor1_left_d2 = sor1_r16(boss + 0x4Cu);
         if (!on_ground(boss)) {
             add16(boss + 0x24u, 2u);
         } else {
@@ -1330,7 +1333,8 @@ static void boss_58_holds(uint32_t boss, uint32_t target, uint8_t frame) {
     sor1_w8(boss + 0x79u, how);
     sor1_w32(target + 0x14u, sor1_r32(boss + 0x14u));
     sor1_w32(target + 0x18u, sor1_r32(boss + 0x4Cu));
-    sor1_w16(target + 0x10u, (uint16_t)(right ? x - aside : x + aside));
+    sor1_left_d2 = (uint16_t)(right ? 0u - aside : aside);
+    sor1_w16(target + 0x10u, (uint16_t)(x + sor1_left_d2));
     animation(boss, (uint16_t)((behind ? 0x30u : 0x34u) | (right ? 2u : 0u)));
 }
 
@@ -1478,6 +1482,7 @@ static void boss_58_state_2(uint32_t boss) {
     } else {
         if (frame == 0x18u) sor1_sound_queue(0xD3u);
         if (frame == 0x14u) sor1_boss_animation_face(boss, 0x2Cu);
+        sor1_left_d2 = sor1_r16(boss + 0x4Cu);
         if (!on_ground(boss)) {
             sor1_w32(boss + 0x24u, sor1_r32(boss + 0x24u) + 0xC000u);
             sor1_boss_move(boss);

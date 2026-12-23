@@ -163,6 +163,7 @@ uint32_t sor1_boss_choose(uint32_t boss, uint16_t above) {
             const uint16_t x = sor1_r16(boss + 0x10u);
             const uint16_t to_one = apart(x, sor1_r16(one + 0x10u));
             const uint16_t to_two = apart((uint16_t)((above & 0xFF00u) | (x & 0xFFu)), sor1_r16(two + 0x10u));
+            sor1_left_d2 = to_two;
             target = to_two >= to_one ? one : two;
         } else if (one_safe) {
             target = one;

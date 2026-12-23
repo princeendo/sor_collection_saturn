@@ -14,6 +14,7 @@ void sor1_player_edges(uint32_t player, uint32_t states) {
     if (sor1_r8(player) == 0u) return;
     if (sor1_data(states + (sor1_r8(player + 0x30u) >> 1), 1u)[0] < 0x80u && sor1_r8(0xFFFA73u) == 0u) {
         const int32_t left = (int16_t)(uint16_t)(sor1_r16(0xFFE002u) + 0x20u);
+        sor1_left_d2 = 0x20u;
         sor1_w16(player + 0x10u, clamp(sor1_r16(player + 0x10u), left, left + 0x100));
     }
     const int32_t front = sor1_r16(0xFFFF02u) == 6u ? 0xA0 : 0x70;

@@ -131,7 +131,8 @@ uint8_t sor1_player_touch(uint32_t object, uint32_t player) {
             return 2u;
         }
         if (sor1_r16(player + 0x4Cu) != 0u || sor1_r8(player + 0x7Cu) == 3u) return 0u;
-        return (int16_t)apart(sor1_r16(player + 0x18u), sor1_r16(object + 0x18u)) > 8 ? 0u : 3u;
+        sor1_left_d2 = apart(sor1_r16(player + 0x18u), sor1_r16(object + 0x18u));
+        return (int16_t)sor1_left_d2 > 8 ? 0u : 3u;
     }
     if (blow == 0u || sor1_r16(player + 0x70u) == 0u || !sor1_box_meets(object, player + 0x72u, blow)) return 0u;
     return (sor1_r8(player + 0x7Cu) & 1u) != 0u ? 0u : 1u;

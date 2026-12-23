@@ -14,7 +14,8 @@ uint8_t sor1_ground(uint32_t object, uint16_t dx, uint16_t dz, uint16_t dy, uint
     if ((y & 0x8000u) != 0u) y = 0u;
     if ((z & 0x8000u) != 0u) z = 0u;
     const uint32_t row = (uint32_t)(z >> 3) * sor1_r16(0xFFE02Eu);
-    const uint8_t pair = sor1_r8(0xFFA000u + (uint32_t)(int16_t)(uint16_t)(row + (x >> 4)));
+    sor1_left_d2 = (uint16_t)(row + (x >> 4));
+    const uint8_t pair = sor1_r8(0xFFA000u + (uint32_t)(int16_t)sor1_left_d2);
     const uint32_t ground = (x & 8u) != 0u ? pair & 0x0Fu : pair >> 4;
     const uint8_t kind = sor1_data(sor1_r32(0xFFFC34u) + ground, 1u)[0];
     *height = sor1_be16(sor1_data(sor1_r32(0xFFFC38u) + ground * 2u, 2u));
