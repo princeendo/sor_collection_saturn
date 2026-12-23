@@ -56,6 +56,7 @@ class Baseline(NamedTuple):
     routes: list[str]
     ledgers: dict[str, str]
     options: list[str]
+    rom: str | None = None  # relative to the repository
 
 
 GAMES = {
@@ -90,6 +91,7 @@ GAMES = {
             "--sites": "m3.2b-outside-slice-sites.tsv",
         },
         ["--defer-sound"],
+        "local/inputs/streets-of-rage-world.gen",
     ),
 }
 
@@ -170,6 +172,8 @@ def main() -> int:
             cmd.extend(["--targets", str(scope / f"{name}.targets")])
         for option, ledger in base.ledgers.items():
             cmd.extend([option, str(ROOT / "research" / ledger)])
+        if base.rom is not None:
+            cmd.extend(["--rom", str(ROOT / base.rom)])
         result = subprocess.run(cmd, cwd=ROOT)
         if current != inventory(scope, game=args.game):
             raise ValueError("Inputs changed during verification")

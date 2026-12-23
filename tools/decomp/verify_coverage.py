@@ -58,7 +58,8 @@ file). Each failure is listed and exits 1, whatever ``--allow-unported``:
   ``case 0x…u`` arm or an ``== 0x…u`` test of it in a dispatcher file,
   an ``@routine``/``@inside`` tag of it in a dispatcher file (the arm is
   lifted there), or a ``has-case`` ledger row for it in a dispatcher file
-  (a switch on an index rather than on the address).
+  (a switch on an index rather than on the address). With ``--rom``, a
+  ``JSR`` or ``JMP (d16,PC)`` is left out: it has one fixed target.
 
 ``dynamic``: every program counter the host reference executed (``run_mdrt
 --pc-cover`` or ``--pc-first`` files) must be an instruction start in the
@@ -69,7 +70,7 @@ exits 1 on any miss.
 
     ./invenv.sh python -m tools.decomp.verify_coverage static MANIFEST [--src DIR]
         [--targets FILE] [--triage TSV] [--sound-base HEX] [--defer-sound]
-        [--sites TSV] [--tags-allow TSV]
+        [--sites TSV] [--tags-allow TSV] [--rom ROM]
     ./invenv.sh python -m tools.decomp.verify_coverage dynamic MANIFEST COVER... \
         [--json OUT]
 """
@@ -77,6 +78,7 @@ exits 1 on any miss.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -89,6 +91,7 @@ from tools.decomp.batches import routine_insns
 from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, owners, read_targets
 
 REPO = Path(__file__).resolve().parents[2]
+FIXED_JUMPS = (b"\x4e\xba", b"\x4e\xfa")  # JSR, JMP (d16,PC): no table
 TAG = re.compile(r"@(routine|inside|stub) \$([0-9A-Fa-f]{6})\b")
 BAD_TAG = re.compile(
     r"@(?:routine|inside|stub)(?! \$[0-9A-Fa-f]{6}\b)\s+(?:\$(?!X)\w*|[0-9A-Fa-f]+\b)"
@@ -527,7 +530,13 @@ def static(args: argparse.Namespace) -> int:
             for f in sorted(d.rglob("*.c"))
         }
         owned += check_sites(sites, ledger, tags, files)
-        owned += check_dispatch(m["routines"], pairs, tags, ledger)
+        jumps = pairs
+        if args.rom is not None:
+            rom = args.rom.read_bytes()
+            if hashlib.sha256(rom).hexdigest() != m["rom_sha256"]:
+                raise SystemExit(f"{args.rom} is not the manifest's cartridge")
+            jumps = [(t, s) for t, s in jumps if rom[s : s + 2] not in FIXED_JUMPS]
+        owned += check_dispatch(m["routines"], jumps, tags, ledger)
         n = Counter(r.get("class", "") for r in ledger)
         print(
             f"outside_slice: {len(sites)} calls, {len(ledger)} ledger rows ("
@@ -635,6 +644,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         default=None,
         help="allowlist TSV of tags naming no manifest entry (default per game)",
+    )
+    st.add_argument(
+        "--rom",
+        type=Path,
+        default=None,
+        help="the manifest's cartridge: leaves (d16,PC) jumps out of check (e)",
     )
     dy = sub.add_parser("dynamic")
     dy.add_argument("manifest", type=Path)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import struct
@@ -546,6 +547,26 @@ def test_ownership_rejects_table_target_without_case(
     row = own_row("$000240", "has-case", "case 2 in run")
     (tmp_path / "sites.tsv").write_text(OWN_HEAD + OWN_ROW + row)
     assert verify_coverage.main(base) == 0
+
+
+@pytest.mark.parametrize(
+    ("jump", "code"), [("4EBA", 0), ("4EFA", 0), ("4EFB", 1), ("4ED0", 1)]
+)
+def test_a_fixed_jump_needs_no_case(tmp_path: Path, jump: str, code: int) -> None:
+    base = ownership_fixture(tmp_path)
+    (tmp_path / "scope" / "route.targets").write_text("000240 000108 9\n")
+    rom = bytes(0x108) + bytes.fromhex(jump) + bytes(2)
+    (tmp_path / "rom.bin").write_bytes(rom)
+    manifest = tmp_path / "scope" / "m.json"
+    m = json.loads(manifest.read_text())
+    m["rom_sha256"] = hashlib.sha256(rom).hexdigest()
+    manifest.write_text(json.dumps(m))
+    with_rom = [*base, "--rom", str(tmp_path / "rom.bin")]
+    assert verify_coverage.main(base) == 1  # without the cartridge every pair counts
+    assert verify_coverage.main(with_rom) == code
+    (tmp_path / "rom.bin").write_bytes(rom + b"x")
+    with pytest.raises(SystemExit, match="not the manifest's cartridge"):
+        verify_coverage.main(with_rom)
 
 
 def test_ownership_rejects_bad_and_stale_rows(tmp_path: Path, capsys: CapOut) -> None:
