@@ -3623,3 +3623,11 @@ ones pass the sound test in Mednafen on both carts; `S2_19` was checked on the h
 first because `audio_gate.py` looked for the song's start in too short a span: its right channel starts 40 ms
 before its left. The kit in `build/hardware-m23-sor2/` holds the tested files; its programs are
 those of 2026-12-17 ([record](research/m2.3-hardware-signoff.md)). Ready for sign-off.
+
+## 2026-12-23 — M3.2b: all entries through the parity script; weak mutants (Host)
+
+`capture_set.c` samples with a fixed seed, so one entry list always replays the same calls. The first run of all
+entries (`d1dfcf4e`, `MAX=32`) matched everywhere but let 4 of 13,018 mutants through; a run with one
+call a route (`MAX=1`) let 74 through. Those and 26 more now have fixed sweeps. The run at
+`c4715213` has one failing line, a new sweep of `$00AD8E` that the reference cannot replay on 3 of 128
+captures; no comparison differs. The coverage gate passes: 1,425 entries, 0 open. Next step in TASKS.md, `M3.2b`.

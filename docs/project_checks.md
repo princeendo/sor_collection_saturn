@@ -69,8 +69,8 @@ kit=build/hardware-m23-sor2
 ./invenv.sh python -m tools.project_check kit "$kit" --destination "${DEST:?set DEST}"
 ```
 
-The [frozen inventory](../research/m23-kit.sha256) pins the December 11
-archive. It was taken from its SHA256SUMS. The ten media hashes match
+The [frozen inventory](../research/m23-kit.sha256) pins the kit staged on
+2026-12-23. It was taken from its SHA256SUMS. The ten media hashes match
 the [sign-off record](../research/m2.3-hardware-signoff.md). Keep the
 original README and PDF with this version. Additional files are ignored.
 Partial mode verifies only the base pair and cannot certify a transfer.
