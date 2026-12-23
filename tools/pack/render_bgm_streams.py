@@ -3,14 +3,16 @@
 For each track in `tools/pack/bgm_tables.json`:
 
 1. The host reference (`tools/host_ref/mdrt/run_mdrt.c`, built with
-   `-DMDRT_SOUND_LOG`) runs the table's route, which pauses the game (the
-   pause silences the music and the game requests no sound), and injects the
-   track's sound request (`--snd-inject`). The register log then holds that
-   track alone.
+   `-DMDRT_SOUND_LOG`) runs the table's route to a point where the
+   game plays and requests no sound (SoR2: Stage 1 paused; SoR1: a menu), and
+   injects the track's sound request (`--snd-inject`). The register log then
+   holds that track alone.
 2. The loop is found in the log: per frame, the YM2612/PSG writes with their
    in-frame master-clock offsets are hashed; the loop is the shortest period P
    after which every frame repeats to the end of the run, from the earliest
-   frame S on. The DAC writes are checked against the same period.
+   frame S on. The DAC writes are checked against the same period. A track
+   marked `loop: musical` repeats by its notes instead (`find_musical_loop`),
+   and a one-shot has no loop (`render_oneshot`).
 3. `tools/audio/render_stream.cpp` renders the log with ymfm at the stream
    rate, with the master clocks per output sample chosen so that P is a whole
    number of output samples (a rate within a fraction of a ppm of 32 kHz).
@@ -21,8 +23,8 @@ For each track in `tools/pack/bgm_tables.json`:
    continuous.
 
     python -m tools.pack.render_bgm_streams [--game sor1] survey FIRST LAST [--frames N]
-    python -m tools.pack.render_bgm_streams render OUT_DIR [--track S2_00 ...]
-    python -m tools.pack.render_bgm_streams check OUT_DIR [--track S2_00 ...]
+    python -m tools.pack.render_bgm_streams [--game sor1] render OUT_DIR [--track X ...]
+    python -m tools.pack.render_bgm_streams [--game sor1] check OUT_DIR [--track X ...]
 
 `render` writes OUT_DIR/AUDIO/<name>.ADP and OUT_DIR/AUDIO/<name>.json, and
 OUT_DIR/bgm-report.json. Inputs and outputs are untracked (local/, build/).

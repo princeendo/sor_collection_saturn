@@ -70,3 +70,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2a` | 13 | `8d5ea540` | none | none | Yes | |
 | `M3.1c` | 13 | `682596d7` | none | none | Yes | |
 | `M3.1c` | 14 | `682596d7` | 1 issue: the comment on `STREAM_GAIN_DB` names `S2_0E` as the loudest stream; it is `S1_87` | none | No | Yes |
+| `M3.1c` | 15 | `c734a0d6` | 1 issue: the renderer's description gives *SoR2*'s paused route as every game's | none | No | Yes; the author also brought its loop rules and usage lines, and the gate's silence figures, up to date |
+| `M3.2a` | 14 | `8d5ea540` | none | none | Yes | gate met: rounds 13 and 14 clean in a row, seven clean in all |
