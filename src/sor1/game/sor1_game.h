@@ -956,4 +956,20 @@ void sor1_name_entry(uint32_t player);                               /* $0056E6 
 /* batch 66 */
 bool sor1_enemy_start(uint32_t enemy);                               /* $00937A */
 
+/* batch 54 */
+uint8_t sor1_touched(uint32_t object);                               /* $0154E0 */
+void sor1_touched_13ed8(uint32_t object);                            /* $013ED8 */
+void sor1_boss_part_97_step(uint32_t part);                          /* $017858 */
+void sor1_boss_part_96_step(uint32_t part);                          /* $017262 */
+void sor1_scene_step(void);                                          /* $011B4C */
+void sor1_stage_tiles(void);                                         /* $0110AC */
+
+/* batch 55 */
+void sor1_panel_join(void);                                          /* $0115CC */
+void sor1_bonus_start(void);                                         /* $0181EA */
+void sor1_planes_load(void);                                         /* $019848 */
+void sor1_scores_screen(void);                                       /* $01260E */
+
+
+
 #endif
