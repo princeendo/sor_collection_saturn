@@ -1,0 +1,45 @@
+/*
+ * $005C66 sor1_weapon_lies: the object A0. No result.
+ *
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 03 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 04 --set8 FFD951 01 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 02 --set8 FFD951 01 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD950 00 --set8 FFD951 01 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD901 00 --set8 FFD930 01 --set8 FFB800 01 --set8 FFB85E D9 --set8 FFB85F 00 --set8 FFB808 00 --set8 FFB809 28 --set8 FFB80A 00 --set8 FFB850 00 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD950 01 --set8 FFD951 01 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD901 00 --set8 FFD930 01 --set8 FFB800 01 --set8 FFB85E D9 --set8 FFB85F 00 --set8 FFB808 00 --set8 FFB809 28 --set8 FFB80A 00 --set8 FFB850 00 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD950 02 --set8 FFD951 01 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD901 00 --set8 FFD930 01 --set8 FFB800 01 --set8 FFB85E D9 --set8 FFB85F 00 --set8 FFB808 00 --set8 FFB809 28 --set8 FFB80A 00 --set8 FFB850 00 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 01 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 02 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 02 --set8 FFD951 03 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 02 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 03 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 00 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 00 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 06 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 00 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 06 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 60 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 06 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 00 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 05 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 02 --set8 FFD812 00 --set8 FFD813 60 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 02 --set8 FFD919 00 --set8 FFD950 00 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD904 00 --set8 FFD905 06 --set8 FFD906 FA --set8 FFD907 06 --set8 FFFF03 06 --set8 FFD901 00 --set8 FFD956 00 --set8 FFD930 01 --setreg A0 FFFFD900
+ * @mutant s/>= 3u) {/> 3u) {/
+ * @mutant s/>= 3u) {/>= 2u) {/
+ * @mutant s/0x56u, 0x10u/0x56u, 0x11u/
+ * @mutant s/STATE, 5u/STATE, 6u/
+ * @mutant s/0x14u);$/0x12u);/
+ * @mutant s/object + 0x51u) == 1u) {/object + 0x51u) != 0u) {/
+ * @mutant s/add8(object + 0x50u, 1u)/add8(object + 0x50u, 2u)/
+ * @mutant s/STATE, 4u/STATE, 3u/
+ * @mutant s/if (kind == 2u) add16/if (kind == 1u) add16/
+ * @mutant s/if (kind == 3u) add16/if (kind == 1u) add16/
+ * @mutant s/== 6u \&\& (height == 0u/== 5u \&\& (height == 0u/
+ * @mutant s/(height == 0u || height == 0x60u)/(height == 0x60u)/
+ * @mutant s/(height == 0u || height == 0x60u)/(height == 0u)/
+ * @mutant s/0x18u, 0x88u/0x18u, 0x80u/
+ * @mutant s/if (kind == 1u \&\& /if (kind != 9u \&\& /
+ */
+#include "sor2_parity_entry.h"
+
+static bool call(const replay_state_t *in, const replay_result_t *ref) {
+    (void)ref;
+    sor1_weapon_lies(in->a[0]);
+    return true;
+}
+
+SOR1_PARITY_ENTRY(0x005C66u, call, "sor1_weapon_lies", 0u)
