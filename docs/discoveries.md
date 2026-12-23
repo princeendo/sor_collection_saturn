@@ -2094,3 +2094,14 @@ other instruction reads the first two and no DMA sends them; eight other places
 test `$FFDCD0`, only for zero. The native unpacker copies streams unpacked at build
 time, so it does not reproduce those bytes, and the whole-game comparison leaves them out
 ([lifting guide](m3.2-lifting-guide.md#unpackers)).
+
+## D-142 — *SoR1*: a boss's hold table has ten slots, and its holder's +`$7D` can be 10 (M3.2b, 2026-12-23)
+
+**Host, static; not replayed.** `$017CF2` jumps through the ten words at `$017D10` by +`$7D`
+of the player who holds the boss. State `$7C` of a player has 10 there. An
+eleventh word would be the code at `$017D24` (`$08E8`), so the original would jump to `$0185F8`,
+which is data. The one way found: the boss is struck while held, which gives it 8 frames
+without a look at its holder; in them the player lets go, an enemy of type `$21` seizes
+that player from behind, and the player presses button 5. No recorded route does this. The native
+`held()` (`src/sor1/game/sor1_b53.c`) does nothing for 9 and up, so it goes on where the
+original would probably crash. This is a deliberate difference.
