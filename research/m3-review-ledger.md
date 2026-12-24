@@ -134,3 +134,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-sounddriver` | 3 | `6c7cb41d` (branch) | none | none | Yes | |
 | `M3.3-slice` | 1 | `621edeeb` (branch `m33-slice`) | 2 issues: an empty port 2 read as a pad; a pause lost while the music starts | 3 issues in the record: the two-player run's late frames, no `V1`/`V6` result, two conditions of the runs not stated | No | All fixed; the 14 checkpoints repeated |
 | `M3.3-sounddriver` | 4 | `6c7cb41d` (branch) | none | 1 issue in the record: the code size on the SH-2 cannot be repeated (7,694 bytes, not 7,710) | No | Measured again and corrected at `b9282eef`, with two notes of round 3; no code changed |
+| `M3.3-sounddriver` | 5 | `b9282eef` (branch) | none | none | Yes | |
