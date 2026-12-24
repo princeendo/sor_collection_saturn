@@ -46,6 +46,33 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
      * rest of its lines on the Genesis; SoR2 never places one: EXP-0097.) */
     static uint8_t keep[80][32];
     bool cut[80];
+#ifdef SOR1_RENDER
+    /* SoR1 keeps its players out of the score panel with one: in both
+     * modes, a sprite after it keeps no dots of the lines it covers. */
+    uint8_t masked[HEIGHT];
+    int32_t mask_lo = HEIGHT, mask_hi = 0; /* all masked lines are in [lo, hi) */
+    memset(masked, 0, sizeof masked);
+    for (uint32_t s = 0; s < count && !sor2_draw_original; s++) {
+        const uint16_t *const e = &sat[(uint32_t)order[s] * 4u];
+        const int32_t sy0 = (int32_t)(e[0] & 0x03FFu) - 128;
+        const int32_t rows = (int32_t)(((e[1] >> 8) & 0x03u) + 1u) * 8;
+        const uint8_t wd = (uint8_t)((((e[1] >> 10) & 0x03u) + 1u) * 8u);
+        const int32_t y0 = sy0 < 0 ? 0 : sy0;
+        const int32_t y1 = sy0 + rows < HEIGHT ? sy0 + rows : HEIGHT;
+        cut[s] = false;
+        if (y0 >= y1) continue;
+        if ((e[3] & 0x01FFu) == 0u) {
+            memset(&masked[y0], 1, (size_t)(y1 - y0));
+            if (y0 < mask_lo) mask_lo = y0;
+            if (y1 > mask_hi) mask_hi = y1;
+        } else if (y0 < mask_hi && y1 > mask_lo) {
+            for (int32_t y = y0; y < y1; y++) {
+                keep[s][y - sy0] = masked[y] != 0u ? 0u : wd;
+                if (masked[y] != 0u) cut[s] = true;
+            }
+        }
+    }
+#endif
     if (sor2_draw_original) {
         uint8_t line_n[HEIGHT];
         uint16_t line_px[HEIGHT];
@@ -61,6 +88,10 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
                 const int32_t y = sy0 + (int32_t)r;
                 if (y < 0 || y >= HEIGHT) continue;
                 uint32_t k = 0u;
+#ifdef SOR1_RENDER
+                if ((e[3] & 0x01FFu) == 0u) masked[y] = 1u;
+                if (masked[y] != 0u) line_n[y] = 20u;
+#endif
                 if (line_n[y] < 20u) {
                     line_n[y]++;
                     const uint32_t room = line_px[y] < WIDTH ? WIDTH - line_px[y] : 0u;
@@ -101,7 +132,11 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
         const uint32_t *const head = w->head[((w2 >> 11) & 0x1Fu)];
         const uint32_t c0 = head[0];
         uint32_t c1 = head[1];
+#ifdef SOR1_RENDER
+        const bool clipped = cut[s];
+#else
         const bool clipped = sor2_draw_original && cut[s];
+#endif
         /* Rows [run0, run1) keeping kx dots: one clip rectangle, then the
          * sprite's columns that reach into it (all rows when not cut). */
         uint32_t run0 = 0u;

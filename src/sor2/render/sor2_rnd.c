@@ -537,8 +537,7 @@ static void ev_vsram(void *ctx, uint8_t index, const uint8_t *words, uint32_t n)
     }
 }
 
-static void ev_regs(void *ctx, uint8_t reg, uint8_t value) {
-    (void)ctx;
+static void set_reg(uint8_t reg, uint8_t value) {
     if (s_reg[reg] == value) return;
     s_reg[reg] = value;
     switch (reg) {
@@ -566,6 +565,23 @@ static void ev_regs(void *ctx, uint8_t reg, uint8_t value) {
         default:
             break;
     }
+}
+
+#ifdef SOR1_RENDER
+/* SoR1 writes the window's height twice in a VBlank (4 rows, then 5 with a boss's
+ * life bar): sor2_rnd_build takes the last value, not two layouts a frame. */
+static uint8_t s_reg18;
+#endif
+
+static void ev_regs(void *ctx, uint8_t reg, uint8_t value) {
+    (void)ctx;
+#ifdef SOR1_RENDER
+    if (reg == 18u) {
+        s_reg18 = value;
+        return;
+    }
+#endif
+    set_reg(reg, value);
 }
 
 static const sor2_vdp_sink_t k_sink = { ev_regs, ev_vram, ev_cram, ev_vsram, ev_fill, ev_copy, NULL };
@@ -1380,6 +1396,9 @@ static void build_sprites(void) {
 void sor2_rnd_build(void) {
     s_stats.frames++;
     s_stats.cost = 0u;
+#ifdef SOR1_RENDER
+    set_reg(18u, s_reg18);
+#endif
     const bool on = (s_reg[1] & 0x40u) != 0u;
     s_stats.display = on ? 1u : 0u;
     if (on && ((s_reg[12] & 0x81u) != 0x81u || (s_reg[12] & 0x08u) != 0u ||

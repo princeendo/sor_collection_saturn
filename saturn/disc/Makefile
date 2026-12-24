@@ -21,7 +21,7 @@ ifeq ($(SOR1_SLICE),1)
 NOLTO_OBJS := $(SH_BUILD_PATH)/nolto-sor1_b09.o
 SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out sor1_b09.c,$(sort $(wildcard sor1_*.c))) \
 	sor2_rnd.c sor2_draw.c sor2_vdp_port.c sor2_sat_io.c $(GAME_SRCS) $(COMMON_SRCS)
-SH_CFLAGS += -DSOR_GAME_ID=1 -DSOR1_SLICE -DSOR2_SAT_IO_NO_BOUNDARY \
+SH_CFLAGS += -DSOR_GAME_ID=1 -DSOR1_SLICE -DSOR1_RENDER -DSOR2_SAT_IO_NO_BOUNDARY \
 	-DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
 SH_LDFLAGS += $(NOLTO_OBJS) -Wl,--wrap=sor1_pads_read
 else

@@ -33,7 +33,7 @@ static void reference(bool limit) {
             const int hgt = (int)((((e[1] >> 8) & 3u) + 1u) * 8u);
             const int wd = (int)((((e[1] >> 10) & 3u) + 1u) * 8u);
             if (sy >= 0 && sy < hgt) {
-                if (limit && n >= 20u) break;
+                if ((limit && n >= 20u) || (e[3] & 0x1FFu) == 0u) break;
                 n++;
                 const int sx0 = (int)(e[3] & 0x1FFu) - 128;
                 for (int dx = 0; dx < wd; dx++) {
@@ -96,6 +96,9 @@ int main(void) {
             e[1] = (uint16_t)((next() & 0x0F00u) | (i + 1u < 80u ? i + 1u : 0u));
             e[2] = (uint16_t)((next() & 0x1800u) | (i * 16u)); /* flips, own tiles */
             e[3] = (uint16_t)(1u + next() % 470u);              /* never x = 0 */
+#ifdef SOR1_RENDER
+            if (next() % 40u == 0u) e[3] = 0u; /* a mask: test_sor1_draw_masks.c */
+#endif
         }
         sor2_draw_original = original;
         const uint16_t end = sor2_draw_sprites(&w, true, SRCA, cmds, 0u, 4000u);
