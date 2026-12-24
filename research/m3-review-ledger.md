@@ -137,7 +137,7 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-sounddriver` | 5 | `b9282eef` (branch) | none | none | Yes | |
 | `M3.3-sounddriver` | 6 | `b9282eef` (branch) | none | none | Yes | gate passed: rounds 2, 3, 5 and 6 clean, 5 and 6 on the final files |
 | `M3.3-slice` | 2 | `739557b7` (branch) | none | none | Yes | |
-| `M1.2` | 1 | `7c404d72` (branch `m12-shelf`) | 3 issues: the score table swaps Axel and Max; stage 9 for a finished game; a box frozen in its turn after a failed launch | 6 issues: the frame figure leaves out the list's work; gate and model rules no test holds; a commit on no branch; `STAGE 1` does the same as `TITLE`; no `V1`/`V8` result | No | |
+| `M1.2` | 1 | `7c404d72` (branch `m12-shelf`) | 3 issues: the score table swaps Axel and Max; stage 9 for a finished game; a box frozen in its turn after a failed launch | 6 issues: the frame figure leaves out the list's work; gate and model rules no test holds; a commit on no branch; `STAGE 1` does the same as `TITLE`; no `V1`/`V8` result | No | All fixed; the games' programs stay those of `main` |
 | `M3.3-slice` | 3 | `739557b7` (branch) | 1 issue: the character profiles in `attract` are cut off (128-cell planes), and the record does not say so | 1 issue: the cause and owner of most late screen-change frames | No | Both in the record; the fault itself is `M3.3-video`'s |
 | `M3.3-slice` | 4 | `1e7242af` (branch) | 1 issue: the late-frame table gives the `INTBACK` wait after a late commit (D-111) to other causes | 1 issue, the same table: 79% of a frame unexplained in 11676 | No | Every late frame measured with and without the wait |
 | `M3.3-slice` | 5 | `a1d3adc8` (branch) | none | none | Yes | |
