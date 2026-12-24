@@ -36,14 +36,18 @@ def rows(ram: bytes) -> list[dict[str, int]]:
     """The table in a High WRAM image; it knows its own address."""
     at = ram.find(b"S1LATE01")
     while at >= 0:
-        own, late = struct.unpack_from(">2I", ram, at + 8)
+        own, late, room = struct.unpack_from(">3I", ram, at + 8)
         if own == HIGH_WRAM + at:
-            data = ram[at + 16 : at + 16 + late * ROW.size]
+            data = ram[at + 20 : at + 20 + late * ROW.size]
             table = [
                 dict(zip(ROW_NAMES, r, strict=True)) for r in ROW.iter_unpack(data)
             ]
             ticks = [r["tick"] for r in table]
-            if ticks != sorted(set(ticks)) or any(r["frames"] < 2 for r in table):
+            if (
+                late > room
+                or ticks != sorted(set(ticks))
+                or any(r["frames"] < 2 for r in table)
+            ):
                 raise ValueError(
                     f"{late} late frames do not fit the build's SOR1_LATE_TABLE"
                 )

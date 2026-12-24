@@ -61,7 +61,7 @@ static const uint32_t k_lost[] = { SOR1_LOST_TICKS };
  * save state). `sound` is the frame before's, which runs in this one; `commit` includes its wait for the VBlank. */
 static volatile struct {
     char magic[8];
-    uint32_t self, late;
+    uint32_t self, late, room;
     struct {
         uint32_t frame, logic;
         uint16_t vblanks, sound, pad_at, handler, build, commit;
@@ -405,6 +405,7 @@ static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, 
     if (s_late.self == 0u) {
         memcpy((void *)s_late.magic, "S1LATE01", 8u);
         s_late.self = (uint32_t)(uintptr_t)&s_late;
+        s_late.room = SOR1_LATE_TABLE;
     }
     if (frames > 1u) {
         const uint32_t at = s_late.late++;

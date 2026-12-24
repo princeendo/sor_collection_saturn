@@ -9,8 +9,10 @@ from tools.saturn.sor1_late import ROW, join, rows
 ROW2 = (2, 7014, 3, 351, 0, 0, 3507, 0, 0x16, 0, 1, 0b10100)
 
 
-def ram(table: list[tuple[int, ...]], late: int, own: int = 0x06000100) -> bytes:
-    head = b"S1LATE01" + struct.pack(">2I", own, late)
+def ram(
+    table: list[tuple[int, ...]], late: int, own: int = 0x06000100, room: int = 1
+) -> bytes:
+    head = b"S1LATE01" + struct.pack(">3I", own, late, room)
     return bytes(0x100) + head + b"".join(ROW.pack(*r) for r in table) + bytes(200)
 
 
@@ -26,7 +28,7 @@ def test_rows_joined_with_the_cartridges_tick() -> None:
 
 
 @pytest.mark.parametrize(
-    "blob", [ram([ROW2], 2), ram([ROW2], 1, own=0x06000104), bytes(400)]
+    "blob", [ram([ROW2, (3, *ROW2[1:])], 2), ram([ROW2], 1, own=0x06000104), bytes(400)]
 )
 def test_an_overrun_or_absent_table_is_refused(blob: bytes) -> None:
     with pytest.raises(ValueError):
