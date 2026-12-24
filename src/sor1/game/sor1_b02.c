@@ -105,8 +105,7 @@ void sor1_draw_list_add(uint32_t object) {
 /* @routine $0104C6
  * One tile (32 bytes) to the VDP data port; callers go on from A1. */
 uint32_t sor1_tile_send(uint32_t tile) {
-    const uint8_t *cells = sor1_data(tile, 32u);
-    for (uint32_t i = 0; i < 32u; i += 4u) sor1_dev_write(VDP_DATA, sor1_be32(cells + i), 4u);
+    sor1_dev_tiles(sor1_data(tile, 32u), 32u);
     return tile + 32u;
 }
 

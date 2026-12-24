@@ -18,7 +18,9 @@ static const uint8_t *unpacked(uint32_t src, uint32_t *size) {
     return out;
 }
 
-static void to_vdp(const uint8_t *from, uint32_t size) {
+/* sor1_game.h's default: a longword at a time, as the original; the Saturn's build
+ * (sor1_sat_main.c) replaces it. */
+__attribute__((weak)) void sor1_dev_tiles(const uint8_t *from, uint32_t size) {
     for (uint32_t i = 0; i < size; i += 4u) sor1_dev_write(0xC00000u, sor1_be32(from + i), 4u);
 }
 
@@ -34,7 +36,7 @@ static void to_vdp(const uint8_t *from, uint32_t size) {
 void sor1_nemesis_vdp(uint32_t src) {
     uint32_t size;
     const uint8_t *out = unpacked(src, &size);
-    if (out != 0) to_vdp(out, size);
+    if (out != 0) sor1_dev_tiles(out, size);
 }
 
 /* @routine $0081A4
@@ -82,7 +84,7 @@ void sor1_nemesis_send(void) {
     const uint8_t *out = unpacked(sor1_r32(STREAM), &size);
     if (out == 0) return;
     const uint16_t now = left < 5u ? left : 5u;
-    to_vdp(out + size - (uint32_t)left * TILE, (uint32_t)now * TILE);
+    sor1_dev_tiles(out + size - (uint32_t)left * TILE, (uint32_t)now * TILE);
     left = (uint16_t)(left - now);
     sor1_w16(TILES_LEFT, left);
     if (left != 0u) {

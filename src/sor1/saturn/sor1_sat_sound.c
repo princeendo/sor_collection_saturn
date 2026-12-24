@@ -22,7 +22,7 @@
 
 enum {
     FADE = 0xFFF002, FADE_WAIT = 0xFFF003, PAUSED = 0xFFF007, QUEUE = 0xFFF00A,
-    PRIORITIES = 0x072824, FIRST = 0x81, LAST_MUSIC = 0x91, LAST = 0xE8,
+    PRIORITIES = 0x072824, FIRST = SOR1_FIRST_SONG, LAST_MUSIC = SOR1_LAST_SONG, LAST = 0xE8,
     FADE_STEPS = 16, FADE_FRAMES = FADE_STEPS * 5,
 };
 
@@ -85,17 +85,36 @@ void sor1_sound_driver(uint32_t entry) {
     else sor1_w8(FADE_WAIT, 4u);
 }
 
-void sor1_sat_sound_frame(void) {
+const char *sor1_sat_song_path(uint8_t song) {
     static const char k_hex[] = "0123456789ABCDEF";
-    char path[] = "AUDIO/S1_xx.ADP";
+    static char s_path[] = "AUDIO/S1_xx.ADP";
+    s_path[9] = k_hex[song >> 4];
+    s_path[10] = k_hex[song & 0xFu];
+    return s_path;
+}
+
+/* sat_audio's counters begin again with each song, so each frame's rise is added up here,
+ * before this frame can start another. */
+static uint32_t s_starves, s_cd_errors;
+static void note_errors(void) {
+    sat_audio_status_t now;
+    sat_audio_status(&now);
+    s_stats.starves += now.starves >= s_starves ? now.starves - s_starves : now.starves;
+    s_stats.cd_errors += now.cd_errors >= s_cd_errors ? now.cd_errors - s_cd_errors : now.cd_errors;
+    s_starves = now.starves;
+    s_cd_errors = now.cd_errors;
+}
+
+void sor1_sat_sound_frame(void) {
+    note_errors();
     switch (s_todo) {
     case START:
-        path[9] = k_hex[s_song >> 4];
-        path[10] = k_hex[s_song & 0xFu];
-        s_starting = sat_audio_bgm_start(path);
+        s_starting = sat_audio_bgm_start(sor1_sat_song_path(s_song));
         if (!s_starting) {
             sat_audio_bgm_stop();
             s_stats.music_missing++;
+        } else {
+            s_cd_errors = 0u;
         }
         break;
     case STOP:

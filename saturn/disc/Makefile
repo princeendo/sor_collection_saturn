@@ -24,6 +24,8 @@ SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out sor1_b09.c,$
 SH_CFLAGS += -DSOR_GAME_ID=1 -DSOR1_SLICE -DSOR1_RENDER -DSOR2_SAT_IO_NO_BOUNDARY \
 	-DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
 SH_LDFLAGS += $(NOLTO_OBJS) -Wl,--wrap=sor1_pads_read
+# Every read of the disc starts with this libyaul call: sor1_sat_load.c counts them.
+SH_LDFLAGS += -Wl,--wrap=cd_block_cmd_disk_play
 else
 SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=1

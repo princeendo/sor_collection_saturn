@@ -127,6 +127,8 @@ void sor1_sound_driver(uint32_t entry);
 /* A device access the original makes, in its order and size (1, 2 or 4). */
 void sor1_dev_write(uint32_t addr, uint32_t value, uint8_t size);
 uint32_t sor1_dev_read(uint32_t addr, uint8_t size);
+/* `size` bytes (a multiple of 4) to the VDP's data port, in longwords. */
+void sor1_dev_tiles(const uint8_t *from, uint32_t size);
 
 /* --- lifted routines --- */
 

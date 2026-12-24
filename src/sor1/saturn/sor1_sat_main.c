@@ -17,11 +17,14 @@
  * So frame k's logic is tick k of run_mdrt --lag-free. SoR1's lost ticks (D-140) are not
  * lost here (Colin, 2026-12-22).
  *
- * CORE.PAK is in g_core_pak, PLAYERS.PAK in the first player slot and ART.PAK in the stage
- * region, all read before the first stream; after that only the music reads the CD.
+ * CORE.PAK is in g_core_pak, PLAYERS.PAK in the first player slot, ART.PAK in the stage
+ * region and SFX.PAK's samples in Sound RAM, all read before the first frame
+ * (sor1_sat_load.c); after that only the music reads the CD.
  *
  * Test builds (build_collection.sh): SOR1_ROUTE, SOR1_STOP_TICK, SOR1_HOLD_LIFE and
- * SOR1_END_MARK are SOR2_*'s twins.
+ * SOR1_END_MARK are SOR2_*'s twins. SOR1_PLANT=1 or 2 (EXTRA_CFLAGS_ALL) breaks the rule at
+ * frame 1,000, to show that the counters see it: a pack's sector read again, or a lookup no
+ * pack answers.
  */
 #include <string.h>
 
@@ -100,6 +103,9 @@ void __wrap_sor1_pads_read(void) {
 }
 
 void sor1_wait_vblank(void) {
+#ifdef SOR1_PLANT
+    if (SOR1_PLANT == 2 && g_sor2_probe.frames == 999u) (void)sor1_data(0x090000u, 2u);
+#endif
     for (;;) {
         sor_yield_frame();
         if (sor1_r8(0xFFFA00u) == 0u) return;
@@ -110,16 +116,23 @@ void sor1_wait_vblank(void) {
 uint32_t sor1_dev_read(uint32_t addr, uint8_t size) { return sor2_sat_io_read(addr, size); }
 
 void sor1_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
-    if (addr == 0xC00000u && size == 2u) {
-        sor2_vdp_port_data((uint16_t)value); /* the decoder's short path */
+    if (addr == 0xC00000u && size != 1u) { /* the decoder's short path */
+        if (size == 4u) sor2_vdp_port_data((uint16_t)(value >> 16));
+        sor2_vdp_port_data((uint16_t)value);
     } else if (addr < 0xA00000u || addr >= 0xA02000u) { /* there is no Z80 whose RAM to load */
         sor2_sat_io_write(addr, value, size);
     }
 }
 
+/* Whole tiles at once: a longword at a time, the title's art took 13 frames. */
+void sor1_dev_tiles(const uint8_t *from, uint32_t size) { sor2_vdp_port_data_words(from, size / 2u); }
+
 const uint8_t *sor2_vdp_port_source(uint32_t addr, uint32_t len) { return sor1_data(addr, len); }
 
-const uint8_t *sor1_fault(uint32_t addr, uint32_t len) { sor2_sat_stop(SOR2_SAT_NO_PACK, addr, len); }
+const uint8_t *sor1_fault(uint32_t addr, uint32_t len) {
+    g_sor2_probe.res_misses++;
+    sor2_sat_stop(SOR2_SAT_NO_PACK, addr, len);
+}
 /* sor2_sat_io.c's, for a device access it does not answer. */
 const uint8_t *sor2_fault(uint32_t addr, uint32_t len);
 const uint8_t *sor2_fault(uint32_t addr, uint32_t len) { sor2_sat_stop(SOR2_SAT_DEVICE, addr, len); }
@@ -140,12 +153,34 @@ static void end_mark(char why, uint32_t frame) {
     for (unsigned i = 0; i < 16u; i++) bup[2u * i] = mark[i];
 }
 
+/* The probe's figures of the packs and the CD, for the run's report. */
+static void note_disc(void) {
+    sor2_probe_t *const p = &g_sor2_probe;
+    const sor1_sat_load_t *const l = sor1_sat_load_stats();
+    const sor1_sat_sound_stats_t *const snd = sor1_sat_sound_stats();
+    p->res_loads = l->packs;
+    p->res_bytes = l->bytes;
+    p->res_requests = l->reads_after_boot;
+    p->audio.starves = snd->starves;
+    p->audio.cd_errors = snd->cd_errors + snd->music_missing;
+}
+
+static void print_pack_fault(void) {
+    static const char *const k_fault[] = { "good", "missing from the disc", "too large", "not readable", "damaged" };
+    const sor1_sat_load_t *const l = sor1_sat_load_stats();
+    sat_video_text_printf("\n  SOR1 CANNOT START\n\n  /%s\n  is %s.\n", l->name, k_fault[l->fault]);
+    if (l->fault == SOR1_PACK_TOO_LARGE) {
+        sat_video_text_printf("\n  %lu bytes, room for %lu\n", (unsigned long)l->size, (unsigned long)l->room);
+    }
+}
+
 static __attribute__((noreturn)) void halt_loop(void) {
     static const char *const k_why[] = { "running", "no routine at", "no pack holds", "device not answered:",
-                                         "logic returned", "boot failed, step" };
+                                         "logic returned", "bad handoff" };
     const boot_handoff_t *const h = sat_exec_handoff();
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof pad);
+    note_disc();
     end_mark('S', g_sor2_probe.frames);
     sat_audio_bgm_stop();
     *vdp2_regs_get() = s_text_vdp2; /* the renderer's screens off, the console back */
@@ -156,10 +191,14 @@ static __attribute__((noreturn)) void halt_loop(void) {
     for (;;) {
         scu_ihr_guard();
         sat_video_text_clear();
-        sat_video_text_printf("\n  SOR1 STOPPED\n\n  %s $%06lX (%lu)\n\n  frame %lu  mode %02X  stage %u\n"
-                              "\n  hold L+R+Start to return\n",
-                              k_why[s_stop.why], (unsigned long)s_stop.addr, (unsigned long)s_stop.len,
-                              (unsigned long)g_sor2_probe.frames, sor1_r8(MODE), sor1_r16(STAGE) + 1u);
+        if (sor1_sat_load_stats()->fault != SOR1_PACK_GOOD) {
+            print_pack_fault();
+        } else {
+            sat_video_text_printf("\n  SOR1 STOPPED\n\n  %s $%06lX (%lu)\n\n  frame %lu  mode %02X  stage %u\n",
+                                  k_why[s_stop.why], (unsigned long)s_stop.addr, (unsigned long)s_stop.len,
+                                  (unsigned long)g_sor2_probe.frames, sor1_r8(MODE), sor1_r16(STAGE) + 1u);
+        }
+        sat_video_text_puts("\n  hold L+R+Start to return\n");
         sat_pad_poll(&pad, NULL, h->pad_profile, h->btn_map);
         if (pad.soft_return) sat_exec_return_to_launcher();
         sat_video_commit(NULL, 0);
@@ -181,6 +220,7 @@ void sor2_sat_stop(sor2_sat_stop_t why, uint32_t addr, uint32_t len) {
 /* SOR1_STOP_TICK reached: the work RAM and the picture stay as they are. */
 static __attribute__((noreturn)) void hold_loop(uint32_t frame) {
     g_sor2_probe.stopped_at = frame;
+    note_disc();
     sat_audio_bgm_stop();
     sor2_vdp_port_flush();
     end_mark('H', frame);
@@ -194,23 +234,15 @@ static __attribute__((noreturn)) void hold_loop(uint32_t frame) {
 
 /* --- boot --- */
 
-static uint32_t load(const char *path, uint32_t addr, uint32_t cap, uint32_t step) {
-    sat_pak_loc_t loc;
-    if (!sat_pak_find(path, &loc)) sor2_sat_stop(SOR2_SAT_BOOT, step, 0u);
-    if (sat_pak_sector_round(loc.size) > cap) sor2_sat_stop(SOR2_SAT_BOOT, step, loc.size);
-    if (!sat_pak_read(loc.fad, loc.size, (void *)(SAT_UNCACHED | addr))) sor2_sat_stop(SOR2_SAT_BOOT, step, 1u);
-    return loc.size;
-}
+void sor1_sat_load_sync(void) { cpu_cache_purge(); }
 
+/* The stop's address: the pack, then the fault (sor1_sat.h). */
 static void load_packs(void) {
-    (void)sat_pak_init();
-    const uint32_t core = load("SOR1/CORE.PAK", (uint32_t)g_core_pak & 0x07FFFFFFu, sizeof g_core_pak, 1u);
-    const uint32_t players = load("SOR1/PLAYERS.PAK", PLAYERS_ADDR, PLAYERS_SIZE, 2u);
-    const uint32_t art = load("SOR1/ART.PAK", SAT_LOW_STAGE_ADDR, SAT_LOW_STAGE_SIZE, 3u);
-    cpu_cache_purge(); /* the reads went through the cache-through mirror */
-    if (sor1_open_core(g_core_pak, core) != SAT_SPAK_OK) sor2_sat_stop(SOR2_SAT_BOOT, 4u, 0u);
-    if (sor1_open_pack((const void *)PLAYERS_ADDR, players) != SAT_SPAK_OK) sor2_sat_stop(SOR2_SAT_BOOT, 5u, 0u);
-    if (sor1_open_pack((const void *)SAT_LOW_STAGE_ADDR, art) != SAT_SPAK_OK) sor2_sat_stop(SOR2_SAT_BOOT, 6u, 0u);
+    uint8_t *const at[] = { g_core_pak, (uint8_t *)PLAYERS_ADDR, (uint8_t *)SAT_LOW_STAGE_ADDR };
+    static const uint32_t k_room[] = { sizeof g_core_pak, PLAYERS_SIZE, SAT_LOW_STAGE_SIZE };
+    if (sor1_sat_load(at, k_room)) return;
+    const sor1_sat_load_t *const l = sor1_sat_load_stats();
+    sor2_sat_stop(SOR2_SAT_BOOT, l->pack << 8 | (uint32_t)l->fault, l->size);
 }
 
 void user_init(void) {
@@ -290,9 +322,12 @@ static void hold_life(void) {
 }
 #endif
 
-/* The frame's figures; `now` is the VBlank-in count after its commit. */
+/* The frame's figures; `now` is the VBlank-in count after its commit. The probe's lost_list, which has no
+ * use here (no tick is lost), holds the VBlanks that each frame in late_list took. */
 static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint32_t vblanks, uint32_t now) {
     sor2_probe_t *const p = &g_sor2_probe;
+    /* The clock goes round every 65,536 ticks, 18.7 frames: put back the rounds. */
+    busy += ((now - vblanks) * FRAME_TICKS - busy + 0x8000u) & ~0xFFFFu;
     const uint32_t share = (busy * 100u + FRAME_TICKS / 2u) / FRAME_TICKS;
     const uint32_t stage = sor1_r16(STAGE) < SOR2_STAGE_SLOTS - 1u ? sor1_r16(STAGE) : SOR2_STAGE_SLOTS - 1u;
     if (busy > p->busy_max) {
@@ -307,7 +342,10 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
     if (now - vblanks > 1u) {
         r->flags |= SOR2_FL_LATE;
         if (p->late < 16u) p->late_first[p->late] = frame;
-        if (p->late < SOR2_LATE_LIST) p->late_list[p->late] = frame;
+        if (p->late < SOR2_LATE_LIST) {
+            p->late_list[p->late] = frame;
+            p->lost_list[p->late] = now - vblanks;
+        }
         p->late++;
         if (!sor2_rnd_dark()) p->late_display_on++;
     }
@@ -323,6 +361,7 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
     p->v1_ends = sat_video_stats()->v1_ends;
     p->music_starts = sor1_sat_sound_stats()->music;
     if ((frame & 15u) == 0u) sat_audio_status(&p->audio);
+    note_disc();
     if ((frame & 1023u) == 0u) {
         sat_heap_stats_t heap;
         sat_heap_sample(&heap);
@@ -345,11 +384,6 @@ int main(void) {
     d->sound_tries = s_hw.sound_tries;
     probe_init();
     memset(g_wram, 0, sizeof g_wram);
-    load_packs();
-    (void)sat_audio_init("SOR1/SFX.PAK");
-    sat_audio_mode_report_t mode;
-    (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, &mode);
-    d->audio_boot_tries = mode.tries;
 
     sor2_sat_io_reset();
     sor2_sat_io_set_six_button(false);
@@ -359,6 +393,8 @@ int main(void) {
     sor2_rnd_set_original(h->sprite_mode == 1u);
     sor2_vdp_port_init(sor2_rnd_sink());
     sor2_vdp_port_set_runs(true);
+    load_packs(); /* after the renderer's start, so that a pack's fault and one in play stop the same way */
+    d->audio_boot_tries = sor1_sat_load_stats()->sound_tries;
     sor_fiber_init(&s_fiber, g_fiber_stack, sizeof g_fiber_stack, game_logic, NULL);
     sat_exec_watch_frame_counter(&s_frame_counter);
 
@@ -366,6 +402,7 @@ int main(void) {
     memset(&pad, 0, sizeof pad);
     read_pads(NULL, h); /* a route's tick 1 */
     sor2_rnd_commit();  /* start at a VBlank-in */
+    sor1_sat_load_done();
     uint32_t vblanks = sat_video_stats()->vblank_in;
     for (uint32_t frame = 1u;; frame++) {
         const uint16_t t0 = frt();
@@ -394,6 +431,12 @@ int main(void) {
         const uint16_t t2 = frt();
         if (SOR1_STOP_TICK != 0u && frame == SOR1_STOP_TICK) hold_loop(frame);
 
+#ifdef SOR1_PLANT
+        if (frame == 1000u) {
+            sat_pak_loc_t loc;
+            if (SOR1_PLANT == 1 && sat_pak_find("SOR1/ART.PAK", &loc)) (void)sat_pak_read(loc.fad, 2048u, (void *)SAT_LOW_SCRATCH_ADDR);
+        }
+#endif
         s_in_handler = true;
         sor1_vblank();
         s_in_handler = false;

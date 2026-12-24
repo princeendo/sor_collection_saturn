@@ -1,6 +1,7 @@
 #!/bin/sh
 # Compare the native SOR1.BIN with the host reference at one tick of a recorded route
-# (M3.3-slice): the work RAM and the picture.
+# (M3.3-slice): the work RAM and the picture; and see that after boot only the music read
+# the CD (M3.3-load): no other read, no lookup without a pack, no starve, no CD error.
 #
 # Usage: AUDIO_DIR=DIR tools/saturn/sor1_slice_check.sh ROUTE TICK OUT_DIR
 #   ROUTE      a name in research/m3.1b-routes
@@ -8,6 +9,7 @@
 #   ROM        default local/inputs/streets-of-rage-world.gen
 #   SS_CART    default none
 #   KEEP=1     keep the build (350 MB with every song)
+#   BUILD=DIR  a build kept from the same route and tick, for the other cart
 #
 # Builds SOR1.BIN with the route compiled in, held at TICK, and runs it muted with full
 # cache emulation (sor2_slice_picture.sh). Left out of the work RAM: the 68000's stack,
@@ -29,9 +31,9 @@ hold=$(sor1_hold "$route")
 ROM=${ROM:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
 REGION=$(sor1_console "$route")
 export ROM REGION
-build=$(SOR1_SLICE=1 SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/m33_launch.pad SOR1_ROUTE="$script" \
+build=${BUILD:-$(SOR1_SLICE=1 SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/m33_launch.pad SOR1_ROUTE="$script" \
     SOR1_ROUTE_TICKS=$((tick + 10)) SOR1_STOP_TICK="$tick" SOR1_HOLD_LIFE=${hold:+1} SOR1_END_MARK=1 \
-    sh saturn/disc/build_collection.sh slice 2> "$out/build.log" | tail -n 1)
+    sh saturn/disc/build_collection.sh slice 2> "$out/build.log" | tail -n 1)}
 picture=0
 HOLD_LIFE=${hold:+1} sh tools/saturn/sor2_slice_picture.sh "$build" "$script" "$tick" "$out" $((tick / 60 + 60)) \
     > "$out/run.log" 2>&1 || picture=1
@@ -45,6 +47,8 @@ rm -rf "$out/ref"
 import sys
 from pathlib import Path
 
+from tools.saturn.sor2_slice_probe import find_probe, read_state
+
 out = Path(sys.argv[1])
 ours = next(out.glob("run-*/wram.bin")).read_bytes()
 ref = (out / "ref.bin").read_bytes()
@@ -53,11 +57,17 @@ if any(ours[0xDCD0:0xDCD4]) and any(ref[0xDCD0:0xDCD4]):
     skip.append((0xDCD0, 0xDCD4))
 bad = [i for i in range(0x10000) if ours[i] != ref[i] and not any(a <= i < b for a, b in skip)]
 print(f"work RAM: {len(bad)} bytes differ", *(f"$FF{i:04X}" for i in bad[:16]))
-sys.exit(bool(bad))
+f = find_probe(read_state(next(out.glob("run-*/mcs/*.mca")))).fields
+counts = [f[k] for k in ("res_requests", "res_misses", "audio_starves", "audio_cd_errors")]
+print("after boot: {} reads not the music's, {} lookups without a pack, {} starves, {} CD errors;".format(*counts),
+      f"at boot {f['res_loads']} packs, {f['res_bytes']} bytes")
+print(f"late with display on: {f['late_display_on']}; frames each late tick took:",
+      *(f"{f[f'late_list{i}']}:{f[f'lost_list{i}']}" for i in range(min(64, f["late"]))))
+sys.exit(bool(bad or any(counts) or f["res_loads"] != 4))
 EOF
 grep -E "^(late commits|busy max|music|tick)|mismatched|^VDP1 lists|^busiest frame by" "$out/run.log" >> "$out/check.txt" || true
 grep -E "^SOR1" "$build/footprint.txt" >> "$out/check.txt"
-[ -n "${KEEP:-}" ] || rm -rf "${build:?}"
+[ -n "${KEEP:-}${BUILD:-}" ] || rm -rf "${build:?}"
 rm -rf "$out/ref" "$out/run_mdrt"
 if [ "$picture" = 0 ]; then echo "slice check: PASS"; else echo "slice check: FAIL"; fi >> "$out/check.txt"
 cat "$out/check.txt"
