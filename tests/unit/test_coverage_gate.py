@@ -57,6 +57,7 @@ def test_sor1_has_its_own_baseline(tmp_path: Path) -> None:
     routes = gate.ROOT / "research" / "m3.1b-routes"
     recorded = {p.stem for p in routes.glob("*.txt")} - {"2p-souther-fault"}
     assert set(base.routes) == recorded
+    assert set(base.ledgers) == set(gate.LEDGERS)
     for name in base.routes:
         (tmp_path / f"{name}.targets").write_bytes(b"000000 000002 1\n")
     starts = [{"start": f"{i * 2:06X}"} for i in range(base.routines)]
@@ -66,7 +67,7 @@ def test_sor1_has_its_own_baseline(tmp_path: Path) -> None:
     research.mkdir()
     for ledger in base.ledgers.values():
         (research / ledger).write_text("a\tb\n1\t2\n")
-    assert len(gate.inventory(tmp_path, tmp_path, "sor1").splitlines()) == 22
+    assert len(gate.inventory(tmp_path, tmp_path, "sor1").splitlines()) == 23
     (tmp_path / base.manifest).write_text(text.replace("sor1", "sor2"))
     with pytest.raises(ValueError, match="Expected sor1"):
         gate.inventory(tmp_path, tmp_path, "sor1")

@@ -758,6 +758,7 @@ def test_verify_coverage_sor1_outside_slice_and_tags(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delitem(verify_coverage.SITES, "sor1")
+    monkeypatch.delitem(verify_coverage.TAGS_ALLOW, "sor1")
     src = tmp_path / "src" / "sor1" / "game"
     src.mkdir(parents=True)
     (src / "sor1_main.c").write_text(
