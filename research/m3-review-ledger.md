@@ -159,3 +159,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-load` | 5 | `81e60843` (branch) | none | none | Yes | reviewer B: whole `1p-axel` at the final code, PASS, 440 late |
 | `M3.3-load` | 6 | `81e60843` (branch) | 1: the record gives the wrong limit for names in a directory (128; it is 191) | none | No | Fixed in the record |
 | `M3.3-load` | 7 | `766ad8e7` (branch) | 1: a sentence on the two-player run with the cart is out of date | none | No | Fixed in the record |
+| `M3.3-load` | 8 | `ee2cf043` (branch) | 1: two ticks at the story's end are said to unpack tiles; they clear the planes | none | No | Fixed in the record; the speed-up is on `M3.3-video`'s list |
