@@ -2136,6 +2136,8 @@ holder: the original then jumps to the odd address `$017D47`, and `held()` does 
 ## D-145 — *SoR1*'s sound driver runs natively with the same work RAM and device writes (M3.3-audio, 2026-12-24)
 
 **Verified (Host).** `src/sor1/sound/` equals the cartridge's driver (`$072914`) frame by frame: the same work RAM and
-the same writes to the sound hardware in the same order, for the 79 requests alone, their 6,241 pairs, random mixes and the
-19 recorded routes. The cartridge's waits for the YM2612 and its Z80 bus requests are left out; they change neither.
+the same writes to the sound hardware in the same order, for the 79 requests alone, their 6,241 pairs (the second asked
+for while the first sounds), each song once through under random effects, random mixes with pauses, and the 19 recorded routes:
+18.5 million frames and 1.95 million ticks, 0 differences. A request made in the 79 frames of the music's fade is lost: the
+fade's end clears the queue. The cartridge's waits for the YM2612 and its Z80 bus requests are left out; they change neither.
 Record: [m3.3-sor1-sound-driver.md](../research/m3.3-sor1-sound-driver.md).
