@@ -1,0 +1,18 @@
+# M1.2: FAULT_LAUNCHER=1. The first launch fails its CRC check and stays on the
+# launch card, the cover still turns, the second launch works (exec_gate --flow
+# shelf-fault).
+60:-
+2:R           # SoR2
+40:-
+2:A
+40:-
+2:S           # play: the staged image is refused
+150:-         # the covers are read again
+2:D
+6:-
+2:R           # USA -> Japan, a cover from the memory the failed launch overwrote
+90:-
+2:S           # play: works
+600:-
+40:SM
+120:-

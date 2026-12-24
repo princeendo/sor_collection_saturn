@@ -1,7 +1,11 @@
 /*
- * M0 stub launcher (LAUNCHER.BIN / 1ST_READ.BIN): boot, MANIFEST.BIN ->
- * handoff (every boot), Backup RAM, and a text shelf that switches into the stub games
- * and is returned to with L + R + Start. The 3D shelf replaces the UI in M1.
+ * LAUNCHER.BIN / 1ST_READ.BIN: boot, MANIFEST.BIN -> handoff (every boot),
+ * Backup RAM, then the shelf (M1.2: shelf_model.c, drawn by ui_shelf.c), which
+ * launches a game and is returned to with L + R + Start.
+ *
+ * With LAUNCHER_GATE (build_collection.sh: PAD_SCRIPT without PAD_SHELF) the M0
+ * text shelf runs instead: the gates' recorded pads expect a game to start at
+ * the first A, a stub game too. It is also the screen for a disc problem.
  */
 #include <stdlib.h>
 #include <stdio.h>
@@ -20,18 +24,21 @@
 #include "sat_pad.h"
 #include "sat_pak.h"
 #include "sat_video.h"
+#include "shelf_model.h"
+#include "ui_shelf.h"
 
 static sat_hw_info_t s_hw;
 static sat_save_t s_save;
+static shelf_t s_shelf;
 static uint8_t s_manifest[SAT_MANIFEST_MAX] __attribute__((aligned(4)));
 static const char *const k_names[EXEC_TARGET_COUNT] = { "LAUNCHER.BIN", "SOR1.BIN", "SOR2.BIN", "SOR3.BIN" };
 static const char *const k_titles[3] = { "Streets of Rage", "Streets of Rage 2", "Streets of Rage 3" };
 #ifndef LAUNCHER_SOR2_EDITION
-#define LAUNCHER_SOR2_EDITION ED_SOR2_USA /* a build knob for now (M2.3-region); the choice is M2.3-user's */
+#define LAUNCHER_SOR2_EDITION ED_SOR2_USA /* text shelf only */
 #endif
 static const uint8_t k_editions[3] = { ED_SOR1_USA, LAUNCHER_SOR2_EDITION, ED_SOR3_USA };
 #ifndef LAUNCHER_START_STAGE
-#define LAUNCHER_START_STAGE 0u /* the launch card's Start Stage comes with M1; a test build may set it */
+#define LAUNCHER_START_STAGE 0u /* text shelf only; a test build may set it */
 #endif
 #ifndef LAUNCHER_SCRIPT_PROFILE
 #define LAUNCHER_SCRIPT_PROFILE SAT_PAD_PROFILE_CLASSIC /* a scripted run's ports (§5.2); a gate may pick QoL */
@@ -169,6 +176,36 @@ seed(sat_diag_t *d)
 }
 #endif
 
+/* Save, fill the handoff and stage `edition`'s game. Returns only when the
+ * game could not be loaded: why. */
+static const char *
+launch(uint8_t edition, bool text_shelf)
+{
+    sat_diag_t *const d = sat_diag();
+    boot_handoff_t *const h = sat_exec_handoff();
+    const unsigned game = shelf_game_of(edition);
+    s_save.sessions++;
+    s_save.last_shelf_cursor = (uint8_t)game;
+    s_save.last_edition[game] = edition;
+    int32_t verify;
+    d->bup_save_rc = (uint32_t)sat_bup_save(&s_save, &verify);
+    d->bup_verify_rc = (uint32_t)verify;
+    shelf_handoff(&s_save, edition, h);
+    if (text_shelf) {
+#ifdef LAUNCHER_VIDEO_HZ
+        h->video_hz = LAUNCHER_VIDEO_HZ; /* a test build's (build_collection.sh VIDEO_HZ) */
+#endif
+        h->start_stage = LAUNCHER_START_STAGE;
+        for (unsigned p = 0; p < 2u && sat_pad_script_present(); p++) {
+            h->pad_profile[p] = LAUNCHER_SCRIPT_PROFILE;
+        }
+    }
+    boot_handoff_seal(h);
+    sat_heap_stats_t heap;
+    sat_heap_sample(&heap);
+    return sat_exec_err_name(sat_exec_launch((exec_target_t)(EXEC_TARGET_SOR1 + game)));
+}
+
 int
 main(void)
 {
@@ -191,8 +228,6 @@ main(void)
     sat_hw_boot_mark(5u);
 
     sat_video_init();
-    sat_video_text_init();
-    sat_video_backdrop(0x8000u | (2u << 10) | (2u << 5) | 6u);
     sat_hw_boot_mark(6u);
 
     const char *problem = NULL;
@@ -237,6 +272,7 @@ main(void)
     }
 
 #ifdef SAT_BUP_SEED
+    sat_video_text_init();
     sat_video_text_clear();
     sat_video_text_puts("\n  BACKUP RAM SEED IMAGE\n\n");
     seed(d);
@@ -245,6 +281,28 @@ main(void)
         sat_video_commit(NULL, 0);
     }
 #endif
+
+    /* Editions the disc holds whose program the directory shows too. */
+    uint8_t playable = shelf_playable(s_manifest, sizeof(s_manifest));
+    for (uint8_t e = 0; e < SAT_EDITIONS; e++) {
+        if (problem != NULL || h->bins[EXEC_TARGET_SOR1 + shelf_game_of(e)].fad == 0u) {
+            playable &= (uint8_t)~(1u << e);
+        }
+    }
+    d->shelf_playable = playable;
+    shelf_init(&s_shelf, &s_save, playable, returning ? h->last_shelf_cursor : s_save.last_shelf_cursor);
+#ifdef LAUNCHER_GATE
+    const bool text_shelf = true;
+#else
+    if (problem == NULL) {
+        problem = ui_shelf_init(&s_shelf);
+    }
+    const bool text_shelf = problem != NULL;
+#endif
+    if (text_shelf) {
+        sat_video_text_init();
+        sat_video_backdrop(0x8000u | (2u << 10) | (2u << 5) | 6u);
+    }
 
     unsigned cursor = h->last_shelf_cursor < 3u ? h->last_shelf_cursor : 0u;
     const char *shelf_msg = NULL;
@@ -281,6 +339,24 @@ main(void)
         }
 
         const uint16_t pressed = (uint16_t)(pad.pressed[0] | pad.pressed[1]);
+        if (!text_shelf) {
+            const uint8_t edition = shelf_step(&s_shelf, &s_save, pressed);
+            if (edition != SHELF_NONE) {
+                ui_shelf_frame(&s_shelf, &s_save, "LOADING", NULL);
+                s_shelf.message = launch(edition, false); /* still on the shelf (§3.1) */
+                problem = ui_shelf_reload(); /* the staging area held part of the covers */
+                if (problem != NULL) {
+                    s_shelf.message = problem;
+                }
+            }
+            if ((frame & 15u) == 0u) {
+                sat_heap_sample(&heap);
+            }
+            ui_shelf_frame(&s_shelf, &s_save, NULL,
+                bup_status != SAT_BUP_OK ? "BACKUP RAM FULL OR ABSENT: NOT SAVING" : NULL);
+            continue;
+        }
+
         if (pressed & SAT_BTN_LEFT) {
             cursor = (cursor + 2u) % 3u;
         }
@@ -288,36 +364,8 @@ main(void)
             cursor = (cursor + 1u) % 3u;
         }
         if ((pressed & (SAT_BTN_A | SAT_BTN_C | SAT_BTN_START)) != 0u && problem == NULL) {
-            const exec_target_t target = (exec_target_t)(EXEC_TARGET_SOR1 + cursor);
-            if (h->bins[target].fad == 0u) {
-                shelf_msg = "not on this disc";
-            } else {
-                s_save.sessions++;
-                s_save.last_shelf_cursor = (uint8_t)cursor;
-                int32_t verify;
-                d->bup_save_rc = (uint32_t)sat_bup_save(&s_save, &verify);
-                d->bup_verify_rc = (uint32_t)verify;
-                h->last_shelf_cursor = (uint8_t)cursor;
-                h->edition_id = k_editions[cursor];
-                /* The saved options for the game (M2.3-user). A scripted
-                 * run keeps its script's profile and the default map. */
-                h->audio_mode = s_save.audio_mode;
-                h->sprite_mode = s_save.sprite_mode;
-#ifdef LAUNCHER_VIDEO_HZ
-                h->video_hz = LAUNCHER_VIDEO_HZ; /* a test build's (build_collection.sh VIDEO_HZ) */
-#else
-                h->video_hz = s_save.video_hz;
-#endif
-                h->start_stage = LAUNCHER_START_STAGE;
-                for (unsigned p = 0; p < 2u; p++) {
-                    h->pad_profile[p] = sat_pad_script_present() ? LAUNCHER_SCRIPT_PROFILE : s_save.pad_profile[cursor][p];
-                    memcpy(h->btn_map[p], s_save.btn_map[cursor][p], sizeof(h->btn_map[p]));
-                }
-                boot_handoff_seal(h);
-                sat_heap_sample(&heap);
-                const sat_exec_err_t err = sat_exec_launch(target);
-                shelf_msg = sat_exec_err_name(err); /* still on the shelf (§3.1) */
-            }
+            shelf_msg = h->bins[EXEC_TARGET_SOR1 + cursor].fad == 0u ? "not on this disc"
+                                                                     : launch(k_editions[cursor], true);
         }
 
         if ((frame & 15u) == 0u) {

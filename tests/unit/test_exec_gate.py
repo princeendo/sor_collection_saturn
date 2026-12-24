@@ -92,6 +92,7 @@ def test_manifest_extension_lists_packs_tracks_and_editions() -> None:
         "id": 2,
         "game": 2,
         "present": True,
+        "playable": False,  # one pack of the 24 is not enough
         "sha256_4": 0x4A314EDB,
     }
     assert (
@@ -111,7 +112,7 @@ def test_manifest_entry_size_matches_c_header() -> None:
 
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
-    assert fields[0] == "magic" and fields[-1] == "pak_vblanks"
+    assert fields[0] == "magic" and fields[-1] == "shelf_playable"
     # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00):
     # keep 1 KiB for it.
     assert 4 * len(fields) <= 0xE00 - 0x400

@@ -290,14 +290,14 @@ def test_the_full_disc_manifest_fits_with_the_gallery() -> None:
     stream, _ = adp.build(
         pcm[:36_000], pcm[:36_000], adp.RATE, (500, 36_000), (pcm[:head], pcm[:head])
     )
-    counts = {"SOR1": 4, "SOR2": 25, "SOR3": 19}
+    counts = {"SOR1": 4, "SOR2": 25, "SOR2J": 24, "SOR3": 19}
     packs = [(f"{d}/P{i}.PAK", b"x") for d, n in counts.items() for i in range(n)]
     packs += [(f"AUDIO/S{1 + i % 3}_{i:02X}.ADP", stream) for i in range(90)]
     packs += [("GALLERY/COVERS.PAK", b"x")]
     packs += [(f"GALLERY/GAL_{g}.PAK", b"x") for g in pack_gallery.GAMES]
     files = [(name, b"x") for name in manifest.TARGETS]
     blob = manifest.build(files, packs, [(i, 1, True, 0) for i in range(8)])
-    assert len(blob) == 6532  # of MAX_MANIFEST_BYTES, 8,192
+    assert len(blob) == 7300  # of MAX_MANIFEST_BYTES, 8,192
 
 
 @needs_sips

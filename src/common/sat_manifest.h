@@ -15,8 +15,9 @@
  *   0  "SJMX"
  *   4  u16 edition count, u16 file count, u16 track count, u16 0
  *   12 editions, 8 bytes: u8 edition id (sat_bup.h), u8 game, u8 present
- *      (its cartridge is in local/inputs/), u8 0, u32 cartridge SHA-256's
- *      first 4 bytes
+ *      (its cartridge is in local/inputs/), u8 playable (present, its game's
+ *      BIN is the native game and all its packs are on the disc; M1.2),
+ *      u32 cartridge SHA-256's first 4 bytes
  *   .. files, 32 bytes: char path[24] ("AUDIO/S2_13.ADP", "SOR2/SFX.PAK"),
  *      u32 byte size, u32 CRC-32
  *   .. tracks, 20 bytes: u8 game, u8 number, u16 file index, u32 loop start,

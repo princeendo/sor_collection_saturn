@@ -123,6 +123,16 @@ typedef struct {
     uint32_t pak_window_max;      /* most bytes one stage-region window held */
     uint32_t pak_lookups;         /* entries looked up by address */
     uint32_t pak_vblanks;         /* VBlanks the whole check took */
+    /* M1.2 shelf (LAUNCHER.BIN; over every launcher boot) */
+    uint32_t shelf_frames;
+    uint32_t shelf_ticks_max;     /* FRT/128 ticks: a frame's work up to its commit, plus the last VBlank's queued writes */
+    uint32_t shelf_ticks_tick;    /* script_tick of that frame */
+    uint32_t shelf_late;          /* VBlanks a frame missed (loads and launches left out) */
+    uint32_t shelf_v1_dropped;    /* VDP1 lists dropped because the last was still being drawn */
+    uint32_t shelf_v1_line_max;   /* latest VDP1 plot end: scanlines after the frame's VBlank-in */
+    uint32_t shelf_swaps;         /* covers swapped for another edition's */
+    uint32_t shelf_load_vblanks;  /* COVERS.PAK read, checked and shown (last boot) */
+    uint32_t shelf_playable;      /* bit e: edition e can be launched */
     /* sat_diag fields end */
 } sat_diag_t;
 

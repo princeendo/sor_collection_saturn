@@ -1,0 +1,80 @@
+# M1.2: the 3D shelf (PAD_SHELF=1; a disc with SoR2's packs of both cartridges).
+# Every kind of motion, then a launch of Bare Knuckle II with changed options,
+# back to the shelf, and out (exec_gate --flow shelf).
+60:-          # shelf settles (box 0, SoR1)
+2:L           # round the ring to the left: SoR3
+40:-
+2:A           # not on this disc: a message
+20:-
+2:R           # quickly over two boxes
+4:-
+2:R
+60:-          # SoR2
+2:D           # Sound Room
+10:-
+2:A           # not there yet
+20:-
+2:R           # Gallery
+10:-
+2:U
+10:-
+2:-/A         # port 2 opens the launch card
+40:-
+2:D           # EDITION
+6:-
+2:R           # USA -> Japan: the box turns
+60:-
+2:R           # Japan -> Europe, and on before the cover is there
+4:-
+2:R           # USA
+4:-
+2:R           # Japan
+90:-
+2:D           # START AT (no stage reached: only TITLE)
+6:-
+2:R
+6:-
+2:D           # AUDIO
+6:-
+2:R           # SYNTH
+6:-
+2:D           # DISPLAY
+6:-
+2:L           # ORIGINAL
+6:-
+2:D           # PORT 1 (Japan has no TIMING row)
+6:-
+2:R           # CLASSIC
+6:-
+2:D           # PORT 2
+6:-
+2:A           # set its buttons: attack A, jump B, special C, back attack L (M: L and R at once),
+6:-
+2:-/A         # X Y Z their own, no MODE
+6:-
+2:-/A         # taken
+6:-
+2:-/B
+6:-
+2:-/C
+6:-
+2:-/M
+6:-
+2:-/X
+6:-
+2:-/Y
+6:-
+2:-/Z
+6:-
+2:-/S
+10:-
+2:D           # HIGH SCORES
+6:-
+2:A
+40:-
+2:B
+10:-
+2:S           # play
+600:-         # SoR2 loads and runs
+40:SM         # soft return
+120:-

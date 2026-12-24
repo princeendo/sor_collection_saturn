@@ -46,7 +46,7 @@ typedef struct {
     uint16_t size;                                  /* sizeof(sat_save_t) */
     uint8_t audio_mode;                             /* 1. global defaults */
     uint8_t sprite_mode;
-    uint8_t video_hz;
+    uint8_t video_hz;                               /* bit e: edition e runs at the timing that is not its default (M1.2) */
     uint8_t last_shelf_cursor;
     uint8_t last_edition[SAT_SAVE_GAMES];
     uint8_t pad_profile[SAT_SAVE_GAMES][2];         /* 2. per-port controls per game */
@@ -56,7 +56,8 @@ typedef struct {
     uint8_t highest_stage[SAT_SAVE_EDITIONS][8];    /* 4. per (edition, character) */
     uint32_t sessions;                              /* games launched */
     uint8_t sor2_rows[3][SAT_SAVE_SOR2_ROWS];       /* SoR2's table per edition; all 0 = none yet */
-    uint8_t reserved[16];
+    uint8_t start_stage[SAT_SAVE_EDITIONS];         /* the launch card's last choice, 0 the title (M1.2; 0 in older v2 records) */
+    uint8_t reserved[8];
     uint32_t crc32;                                 /* over every byte before it */
 } sat_save_t;
 

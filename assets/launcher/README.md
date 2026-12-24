@@ -43,8 +43,8 @@ wider than high) and never enlarged. A game without pages gets no pack.
 
 ## Memory budget (stock 2 MiB Saturn)
 
-Calculated from the pack sizes; the launcher that uses them (M1.2, M1.3) is not
-written yet, and nothing here is measured on a Saturn.
+The boxes' rows are what `src/launcher/ui_shelf.c` uses (M1.2). The gallery's are
+calculated from the pack sizes; its viewer (M1.3-gallery) is not written yet.
 
 | | Bytes |
 | --- | ---: |
@@ -54,14 +54,12 @@ written yet, and nothing here is measured on a Saturn.
 | Icons | 8,192 |
 | Left of VDP1's 524,288 for command lists and the rest | 121,856 |
 
-- Do not load `COVERS.PAK` (479,232 B) whole. Read its first sector (the
-  index), then the pictures needed: each starts on a sector. One box is 49
-  sectors, about 0.33 s at double speed plus the seek.
-- Other editions' boxes can wait in Low WRAM `0x00200000`-`0x0024FFFF` (320
-  KiB, three boxes). With the art in this folder the three Japanese fronts and
-  spines are all there is to hold. The launcher must keep nothing it needs at
-  `0x00250000` or above: `sat_exec` stages the next program there (master plan
-  3.1).
+- The shelf keeps `COVERS.PAK` whole (479,232 B; at most 815,104 B, with eight
+  different user editions) in Low WRAM from `0x00200000`, so turning to another
+  edition needs no CD read. Its end lies in the staging area `0x00250000`:
+  after `sat_exec` has started to load a game the shelf does not read it, and
+  when the launch failed it reads the pack from the CD again (master plan 3.1).
+  SCU DMA cannot read Low WRAM, so the CPU copies the pictures: 4,096 B a frame.
 - A gallery page is at most 54 tiles of 8,192 B: 442,368 B. A whole page fits
   VDP1 VRAM with 81,920 B left, so panning and zooming need no disc read, but
   the boxes must be loaded again afterwards. The largest page is 216 sectors,

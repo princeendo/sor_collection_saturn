@@ -10,7 +10,7 @@ GAME_SRCS := sat_audio.c ym_scsp.c sat_sound_provider.c
 
 ifeq ($(TARGET),launcher)
 SH_PROGRAM := LAUNCHER
-SH_SRCS := launcher_main.c $(COMMON_SRCS)
+SH_SRCS := launcher_main.c shelf_model.c ui_shelf.c $(COMMON_SRCS)
 IP_TITLE := SOR COLLECTION M0
 else ifeq ($(TARGET),sor1)
 SH_PROGRAM := SOR1

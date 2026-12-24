@@ -7,9 +7,10 @@ Standard library only, so the Yaul build container can run it
         [--root CD_ROOT] [--catalog ROM_CATALOG.json]
 
 Each executable's target comes from its file name. With --root, every pack
-under CD_ROOT (AUDIO/*.ADP, SOR1/ SOR2/ SOR3/ GALLERY/ *.PAK) gets a file entry with
-its CRC-32, and every .ADP a track entry. --catalog
-(tools/pack/rom_catalog.py --json) supplies the editions present.
+under CD_ROOT (AUDIO/*.ADP, SOR1/ SOR2/ SOR2J/ SOR3/ GALLERY/ *.PAK) gets a file
+entry with its CRC-32, and every .ADP a track entry. --catalog
+(tools/pack/rom_catalog.py --json) supplies the editions present; the launcher
+offers those marked playable (playable()).
 """
 
 from __future__ import annotations
@@ -28,7 +29,28 @@ VERSION = 2
 TARGETS = {"LAUNCHER.BIN": 0, "SOR1.BIN": 1, "SOR2.BIN": 2, "SOR3.BIN": 3}
 MAX_EXEC_BYTES = 400 * 1024
 MAX_MANIFEST_BYTES = 8 * 1024
-PACK_DIRS = ("AUDIO", "SOR1", "SOR2", "SOR3", "GALLERY")
+PACK_DIRS = ("AUDIO", "SOR1", "SOR2", "SOR2J", "SOR3", "GALLERY")
+# The packs a native game opens, by edition id. An edition not listed here has no
+# native game yet.
+SOR1_PACKS = tuple(f"SOR1/{n}.PAK" for n in ("CORE", "PLAYERS", "ART", "SFX"))
+SOR2_PACKS = tuple(
+    f"SOR2/{n}.PAK"
+    for n in (
+        *("CORE_US", "P_AXEL", "P_MAX", "P_BLAZE", "P_SKATE", "MENU", "COMMON"),
+        *(f"STG{i}" for i in range(1, 9)),
+        *(f"OBJ{i}" for i in range(1, 8)),
+        *("ENDING", "SFX"),
+    )
+)
+SOR2J_PACKS = tuple(p.replace("SOR2/", "SOR2J/") for p in SOR2_PACKS)
+EDITION_PACKS = {
+    0: SOR1_PACKS,
+    1: SOR1_PACKS,
+    2: SOR2_PACKS,
+    3: SOR2J_PACKS,
+    7: SOR2J_PACKS,
+}
+STUB_MARK = b".BIN stub game"  # src/stub_game/main.c's screen text
 PATH_BYTES = 24
 GAME_PREFIX = {"S1": 1, "S2": 2, "S3": 3}
 
@@ -46,6 +68,12 @@ def adp_track(name: str, data: bytes) -> tuple[int, int, int, int, int, int]:
     if game is None:
         raise ValueError(f"{name}: track names start S1_, S2_ or S3_")
     return game, int(stem[3:], 16), ls, le, total, flags
+
+
+def playable(edition: int, game: int, names: set[str], native: set[int]) -> bool:
+    """Can the launcher start this edition (its cartridge being present)?"""
+    needed = EDITION_PACKS.get(edition)
+    return game in native and needed is not None and names.issuperset(needed)
 
 
 def build(
@@ -80,8 +108,11 @@ def build(
     ext = bytearray(
         EXT_MAGIC + struct.pack(">HHHH", len(editions), len(packs), len(tracks), 0)
     )
+    native = {TARGETS[name] for name, data in files if STUB_MARK not in data}
+    paths = {path for path, _ in packs}
     for eid, game, present, sha4 in editions:
-        ext += struct.pack(">BBBBI", eid, game, 1 if present else 0, 0, sha4)
+        play = present and playable(eid, game, paths, native)
+        ext += struct.pack(">BBBBI", eid, game, bool(present), play, sha4)
     for path, data in packs:
         raw = path.encode("ascii")
         if len(raw) >= PATH_BYTES:
@@ -132,9 +163,15 @@ def parse_extension(blob: bytes) -> dict[str, list[dict[str, Any]]]:
     p = at + 12
     eds, files, tracks = [], [], []
     for _ in range(ne):
-        eid, game, present, _, sha4 = struct.unpack_from(">BBBBI", blob, p)
+        eid, game, present, play, sha4 = struct.unpack_from(">BBBBI", blob, p)
         eds.append(
-            {"id": eid, "game": game, "present": bool(present), "sha256_4": sha4}
+            {
+                "id": eid,
+                "game": game,
+                "present": bool(present),
+                "playable": bool(play),
+                "sha256_4": sha4,
+            }
         )
         p += 8
     for _ in range(nf):
@@ -214,7 +251,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ext = parse_extension(blob)
     print(
         f"editions {sum(e['present'] for e in ext['editions'])}"
-        f"/{len(ext['editions'])}, "
+        f"/{len(ext['editions'])} present, "
+        f"{sum(e['playable'] for e in ext['editions'])} playable, "
         f"files {len(ext['files'])}, tracks {len(ext['tracks'])}"
     )
     for f in ext["files"]:

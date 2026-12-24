@@ -33,6 +33,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from tools.saturn.frame_records import read_state
 
@@ -314,13 +315,13 @@ def run(
     return run_dir
 
 
-def run_evidence(run_dir: Path) -> tuple[dict[str, int], bytes]:
+def run_evidence(run_dir: Path) -> tuple[bytes, bytes]:
+    """Low WRAM at the end of the run, and the Backup RAM file."""
     states = sorted((run_dir / "mcs").glob("*"))
     if not states:
         raise FileNotFoundError(f"{run_dir}: no save state (was -autosave 1 honoured?)")
-    wram = low_wram(read_state(states[-1]))
     bkr = (run_dir / "sav" / BKR_NAME).read_bytes()
-    return read_diag(wram), bkr
+    return low_wram(read_state(states[-1])), bkr
 
 
 # --- expectations ----------------------------------------------------------
@@ -774,6 +775,116 @@ def check_packs(
     return checks
 
 
+SHELF_FLOWS = ("shelf", "shelf-again", "shelf-fault")
+SHELF_TICKS = 1500  # FRT/128 a frame (M1.2), of 3,507
+
+# What gates/m12_shelf.pad chooses: Bare Knuckle II, Synthesized, Original, port 1
+# Classic, port 2 with attack on A, jump B, special C, back attack L, no Mode.
+SHELF_CHOICE = {
+    "edition": 3,
+    "audio_mode": 1,
+    "sprite_mode": 1,
+    "video_hz": 0,
+    "pad_profile": [1, 2],
+    "port_2_map": [1, 2, 0, 3, 4, 5, 7, 255],
+    "start_stage": 0,
+    "cursor": 1,
+}
+
+
+def handoff_choice(wram: bytes) -> dict[str, Any]:
+    """The launch card's part of boot_handoff_t (src/common/boot_handoff.h)."""
+    h = wram[HANDOFF_OFFSET : HANDOFF_OFFSET + 92]
+    return {
+        "edition": h[7],
+        "audio_mode": h[8],
+        "sprite_mode": h[9],
+        "video_hz": h[10],
+        "pad_profile": list(h[11:13]),
+        "port_2_map": list(h[21:29]),
+        "start_stage": h[29],
+        "cursor": h[30],
+    }
+
+
+def saved_choice(record: bytes) -> dict[str, Any]:
+    """The same from SOR_COLL_01 (sat_save_t, src/common/sat_bup.h)."""
+    game = record[11]
+    edition = record[12 + game]
+    return {
+        "edition": edition,
+        "audio_mode": record[8],
+        "sprite_mode": record[9],
+        "video_hz": record[10] >> edition & 1,
+        "pad_profile": list(record[15 + 2 * game : 17 + 2 * game]),
+        "port_2_map": list(record[29 + 16 * game : 37 + 16 * game]),
+        "start_stage": record[1260 + edition],
+        "cursor": game,
+    }
+
+
+def check_shelf(
+    d: dict[str, int], cart: str, wram: bytes, bkr: bytes, flow: str
+) -> list[Check]:
+    """M1.2: the 3D shelf's frame time, its launch and what it hands over."""
+    fault = flow == "shelf-fault"
+    fails = 1 if fault else 0
+    choice = handoff_choice(wram)
+    mine = [f for f in bup_files(bkr) if f.name == "SOR_COLL_01"]
+    saved = saved_choice(file_data(bkr, mine[0])) if mine else None
+    checks = [
+        *_common(d)[:9],
+        (
+            f"every shelf frame's work <= {SHELF_TICKS} FRT/128 ticks",
+            d["shelf_frames"] > 200 and d["shelf_ticks_max"] <= SHELF_TICKS,
+            f"most {d['shelf_ticks_max']} at tick {d['shelf_ticks_tick']}, "
+            f"{d['shelf_frames']} frames",
+        ),
+        (
+            "no frame late, no VDP1 list dropped, every plot in its frame",
+            (d["shelf_late"], d["shelf_v1_dropped"]) == (0, 0)
+            and 0 < d["shelf_v1_line_max"] < 263,
+            f"late {d['shelf_late']}, dropped {d['shelf_v1_dropped']}, "
+            f"plots end by line {d['shelf_v1_line_max']} of 263",
+        ),
+        (
+            "SoR2 launched once and returned",
+            (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
+            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, "
+            f"switches {d['switches']}",
+        ),
+        (
+            "failed launches stayed on the shelf",
+            (d["shelf_failures"], d["crc_fails"], d["crc_injected"]) == (fails,) * 3,
+            f"{d['shelf_failures']}, crc {d['crc_fails']} of {d['crc_checks']}, "
+            f"injected {d['crc_injected']}",
+        ),
+        (
+            "cartridge as configured",
+            (d["cart_id"] == 0x5C) == (cart == "extram4"),
+            f"id 0x{d['cart_id']:02x}",
+        ),
+        (
+            "SOR_COLL_01 holds what the game was given",
+            d["bup_save_rc"] == 0 and d["bup_verify_rc"] == 0 and saved == choice,
+            f"{saved}",
+        ),
+    ]
+    if not fault:
+        checks.append(
+            ("the script's choices reached boot_handoff_t", choice == SHELF_CHOICE, "")
+        )
+    if flow != "shelf-again":
+        checks.append(
+            (
+                "covers changed with the edition",
+                d["shelf_swaps"] >= (1 if fault else 2),
+                f"{d['shelf_swaps']}",
+            )
+        )
+    return checks
+
+
 FLOWS: dict[str, Callable[..., list[Check]]] = {
     "switch": check_switch,
     "fault": check_fault,
@@ -817,6 +928,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "packs",
             "bup-foreign",
             "bup-full",
+            *SHELF_FLOWS,
             "none",
         ),
         default="none",
@@ -829,7 +941,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ck.add_argument("run_dir", type=Path)
     ck.add_argument(
         "--flow",
-        choices=("switch", "fault", "audio", "packs", "bup-foreign", "bup-full"),
+        choices=(
+            *("switch", "fault", "audio", "packs", "bup-foreign", "bup-full"),
+            *SHELF_FLOWS,
+        ),
         required=True,
     )
     ck.add_argument("--cart", choices=("none", "extram4"), default="none")
@@ -850,7 +965,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         return 0
     if args.cmd == "diag":
-        d, _ = run_evidence(args.run_dir)
+        d = read_diag(run_evidence(args.run_dir)[0])
         print(json.dumps(d, indent=1))
         return 0
 
@@ -870,7 +985,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.wav,
         )
         print(run_dir)
-    d, bkr = run_evidence(run_dir)
+    wram, bkr = run_evidence(run_dir)
+    d = read_diag(wram)
     (run_dir / "diag.json").write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
     if args.flow == "none":
         print(json.dumps(d, indent=1))
@@ -880,6 +996,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         checks = check_bup(d, before, bkr, full=args.flow == "bup-full")
     elif args.flow == "audio":
         checks = check_audio(d, args.cart, args.build, run_dir, args.track, args.game)
+    elif args.flow in SHELF_FLOWS:
+        checks = check_shelf(d, args.cart, wram, bkr, args.flow)
     elif args.flow == "packs":
         checks = check_packs(d, args.cart, args.build, args.game)
     else:

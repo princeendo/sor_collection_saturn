@@ -1,0 +1,10 @@
+# M1.2: open the launch card in front and play, changing nothing: on a Backup
+# RAM image from m12_shelf.pad the same choices go to the game (exec_gate
+# --flow shelf-again).
+60:-
+2:A
+40:-
+2:S           # play
+600:-
+40:SM
+120:-
