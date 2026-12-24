@@ -52,7 +52,7 @@ entry(uint32_t id, uint32_t bytes)
 #define SPINE_BYTES (BOX_D * BOX_H * 2u)
 #define SLOT_BYTES  (2u * FRONT_BYTES + SPINE_BYTES)
 #define SLOTS       (SHELF_GAMES + 1u) /* one to fill while three are shown */
-#define UPLOAD_BYTES 4096u             /* a frame: 24 for a cover */
+#define UPLOAD_BYTES 4096u             /* a frame: 25 for a cover */
 
 /* VRAM: 256 commands, the shade tables, the icons, the covers. */
 #define V1_SHADES VDP1_VRAM(0x02000UL)
