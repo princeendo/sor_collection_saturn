@@ -7,6 +7,8 @@
 #   MODE    native (default), or reference: only check that the reference is at a
 #           frame wait on every tick, which the comparison rests on
 #   ROUTES  only these routes; default all of tools/decomp/sor1_routes.sh
+#   ROUTE_DIR  their input scripts; default research/m3.1b-routes
+#   CONSOLE ntsc-u or ntsc-j for every route; default each route's own
 #   ROM     default local/inputs/streets-of-rage-world.gen
 #   CORE    a CORE.PAK built before, beside its PLAYERS.PAK and ART.PAK
 #   JOBS    routes at once (default 4)
@@ -19,7 +21,8 @@
 # (the first @mutant of tests/parity/sor1/$MUTANT_ENTRY.c). Each must be rejected by
 # the comparison, the first two at that tick, or the run is a FAIL.
 #
-# The report's first line names the source it was built from (sor1_native_source).
+# The report's first line names the source it was built from (sor1_native_source), and
+# CONSOLE and the scripts of ROUTE_DIR if either is set.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -41,7 +44,11 @@ case $mode in
     *) echo "MODE is native or reference" >&2; exit 2 ;;
 esac
 report="$out/native_run.txt"
-sor1_native_source > "$report" # before the build: an old report must not outlive a failed one
+source=$(sor1_native_source)
+if [ -n "${CONSOLE:-}${ROUTE_DIR:-}" ]; then # sor1_parity.sh must not take these for the routes as recorded
+    source="$source, console ${CONSOLE:-own}, routes $(cat "${ROUTE_DIR:-research/m3.1b-routes}"/*.txt | shasum -a 256 | cut -c 1-64)"
+fi
+echo "$source" > "$report" # before the build: an old report must not outlive a failed one
 core=${CORE:-}
 if [ -z "$core" ]; then
     ./invenv.sh python -m tools.pack.pack_sor1 "$out/packs" --rom "$rom" > "$out/pack.out"
@@ -69,13 +76,13 @@ shift "$(($# < 3 ? $# : 3))"
 rm -rf "${OUT:?}/run-$name" "$OUT/$name.ok"
 ulimit -t 3600 # native code that never yields
 # shellcheck disable=SC2046
-"$bin" "$ROM" "$CORE" "research/m3.1b-routes/$route.txt" "$(sor1_console "$route")" "$OUT/run-$name" \
+"$bin" "$ROM" "$CORE" "$ROUTE_DIR/$route.txt" "${CONSOLE:-$(sor1_console "$route")}" "$OUT/run-$name" \
     $(sor1_hold "$route") $ONLY "$@" > "$OUT/$name.out" 2>&1 && : > "$OUT/$name.ok"
 rm -rf "${OUT:?}/run-$name"
 EOF
 routes=${ROUTES:-$(sor1_routes)}
 for r in $routes; do rm -f "$out/$r.ok"; done
-export OUT="$out" ROM="$rom" CORE="$core" ONLY="$only"
+export OUT="$out" ROM="$rom" CORE="$core" ONLY="$only" ROUTE_DIR="${ROUTE_DIR:-research/m3.1b-routes}"
 # shellcheck disable=SC2086
 printf '%s\n' $routes | xargs -P "${JOBS:-4}" -n 1 sh "$out/route.sh" || true
 
