@@ -85,3 +85,8 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2b-play` | 2 | `c3a701b7` | 1 issue: D-143 names the wrong reset vector; its native path was run and is sane | none | No | Yes |
 | `M3.2b-foes` | 2 | `c3a701b7` | 2 issues: hold value 12 can reach the bosses of batches 46 and 49, which was not recorded; a false comment | 2 issues: two false comments | No | Yes (D-144) |
 | `M3.2b-things` | 2 | `c3a701b7` | 4 issues: four false comments | 2 issues: one of A's; a false reason in the notes | No | Yes. After this round every comment of the game code was checked against the listing by four helpers who are not reviewers: about 123 corrected, no code changed |
+| `M3.2b-check` | 3 | `8d98e778` | none | none | Yes | the next commit changes nine sites rows (part foes) |
+| `M3.2b-base` | 3 | `8d98e778` | none | none | Yes | |
+| `M3.2b-play` | 3 | `8d98e778` | none | none | Yes | |
+| `M3.2b-foes` | 3 | `8d98e778` | 1 issue: a new comment on a held boss's facing is false for a hold from behind | 1 issue: nine sites rows leave out two stores to a held player's state | No | Yes; D-144 also names the bosses of `$017D10` |
+| `M3.2b-things` | 3 | `8d98e778` | none | none | Yes | |
