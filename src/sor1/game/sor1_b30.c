@@ -201,9 +201,9 @@ bool sor1_back_blow(uint32_t player) {
 }
 
 /* @routine $003266
- * Take hold of the object at +$7E when a player's +$7C is 3 and it does not have its back
- * to it: state $60 from the front (both face each other), $66 from behind; +$4C names it.
- * Else its +$7D is cleared, and another player's becomes 5. */
+ * When a player's +$7C is 3, take hold of the object at +$7E: state $60 from the front (they
+ * face opposite ways), $66 from behind (the same way); +$4C names it. But with its back to one
+ * that faces the same way, the player's +$7D is cleared, and another player's becomes 5. */
 bool sor1_hold_begin(uint32_t player) {
     if (sor1_r8(player + 0x7Cu) != 3u) return false;
     sor1_w8(player + 0x4Bu, sor1_r8(player + 0x4Bu) & 0x7Fu);
@@ -364,8 +364,8 @@ void sor1_state_26b0(uint32_t player) {
 }
 
 /* @routine $0040A6
- * While $FFFA1A (a special attack) is set, a player that is right of the screen's edge
- * ($160 from the camera), not in the air and not down is put on the ground at rest,
+ * While $FFFA1A (a special attack) is set, a player that is 32 pixels or more right of the
+ * screen ($160 from the camera), not in the air and not down is put on the ground at rest,
  * standing. False only when $FFFA1A is clear: the caller, sor1's player step, then goes on. */
 bool sor1_player_hold_off(uint32_t player) {
     if (sor1_r8(0xFFFA1Au) == 0u) return false;

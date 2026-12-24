@@ -1,5 +1,6 @@
 /*
- * $01069E sor1_sound_queue: D7.B is the request; no caller reads a result.
+ * $01069E sor1_sound_queue: D7.B is the request. The callers of $0014F2 read Z after it:
+ * sor1_options_move() works that out itself.
  *
  * @sweep FFF00A 0 256 --step 256
  * @sweep FFF00B 0 255

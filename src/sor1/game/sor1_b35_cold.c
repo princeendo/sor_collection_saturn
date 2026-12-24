@@ -43,8 +43,9 @@ void sor1_select_start(void) {
 
 /* @routine $0018D4
  * A player's mark on the select screen, at the character +$58 (0 to 2 from the left). Left
- * and right move it, past the other player's; each character shows in its colours, and only
- * a chosen one's +$5C is set. A button takes the character ($FFFF1E, $FFFF1F). */
+ * and right move it, past the other player's: the character it leaves gets the palette at
+ * $0019F0 and +$5C clear, the one it comes to that at $0019F6 and +$5C set. A button takes the
+ * character ($FFFF1E, $FFFF1F). */
 void sor1_select_mark(uint32_t mark) {
     sor1_w16(mark + 0x54u, sor1_r16(mark + 0x54u) | sor1_r16(first(mark) ? 0xFFFC04u : 0xFFFC08u));
     if (sor1_r8(mark + 0x30u) == 0u) {

@@ -207,7 +207,7 @@ static void panel_start(uint32_t player) {
 
 /* @routine $001E0E
  * A player enters the stage, at its place in the table at $001F2C, or after a life (bit 2
- * of +$59) from above the camera's: the time starts again, and, unless bit 3 of +$4B was
+ * of +$59) from height 0 at an X by the camera's: the time starts again, and, unless bit 3 of +$4B was
  * set, the enemies are thrown (sor1_enemies_throw()); all its strength, and one attack
  * ($FFFF35 more), none in stage 8. */
 void sor1_player_enter(uint32_t player) {

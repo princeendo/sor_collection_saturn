@@ -292,8 +292,8 @@ void sor1_title_tiles(uint32_t object) {
 }
 
 /* @routine $00C36E
- * Kind $7E: becomes the one that builds the title's texts: kind $77, or $81 on a Japanese
- * console. */
+ * Kind $7E: makes the one that builds the title's texts, kind $77, or $81 on a Japanese
+ * console, and ends. */
 void sor1_title_texts(uint32_t object) {
     (void)make(1u, japanese() ? 0x81u : 0x77u);
     sor1_object_clear(object);

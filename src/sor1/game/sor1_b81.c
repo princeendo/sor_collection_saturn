@@ -334,7 +334,7 @@ static void sets_load(void) {
     } else go_on();
 }
 
-/* A player of a kind other than 1 leaves the last fight. */
+/* A player of a kind above 1 leaves the last fight. */
 static void player_leaves(uint32_t player, uint32_t out, uint8_t bit) {
     if (sor1_r8(player) <= 1u) return;
     sor1_w8(out, 1u);

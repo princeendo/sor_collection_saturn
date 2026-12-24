@@ -140,7 +140,7 @@ static void choose(uint32_t player) {
     if ((pressed & 0xF0u) != 0u) next_state(player);
 }
 
-/* A player back in the game for a credit: $00541A. */
+/* A player back in the game for a credit; $00541A is its end. */
 static void come_in(uint32_t player, const side_t *side) {
     add16(side->credits, 0xFFFFu);
     sor1_object_end(player);

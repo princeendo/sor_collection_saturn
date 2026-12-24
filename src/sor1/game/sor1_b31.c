@@ -64,7 +64,7 @@ static void seized(uint32_t player, uint8_t state) {
  * What a hit (+$7C is 1) does to a player, by its kind (+$7D): 0 a blow, or a fall in the
  * air; 1 a fall; 2 and 3 a hold; the others nothing. Nothing either while bit 1 of +$59 is
  * set, as it is in states $50 to $5F. With no strength left it is beaten. One that holds
- * another lets it go: a player's +$7D becomes 5, and in states $78 to $7D the holder's
+ * another lets it go: a player's +$7D becomes 5, and in states $78 to $7D any other holder's
  * +$37 gets bit 2; else the player's own +$7D becomes 5. */
 void sor1_player_struck(uint32_t player) {
     if ((sor1_r8(player + 0x59u) & 2u) != 0u) return;
@@ -171,7 +171,8 @@ void sor1_state_hold_front(uint32_t player) {
     }
 }
 
-/* The end of a throw: 32 pixels forward and up into the air, away from the way it went. */
+/* The end of a throw: 32 pixels forward and up into the air, with an X speed against that of
+ * state $5C, which is backward. */
 static void thrown_off(uint32_t player) {
     add16(player + 0x10u, faces_left(player) ? 0xFFE0u : 0x20u);
     sor1_knocked_up(player);
@@ -337,8 +338,8 @@ void sor1_state_held_front(uint32_t player) {
 
 /* @routine $0025B8
  * A player held from behind, by +$7D: held from the front (2), state $84 with its weapon
- * gone (4), let go (5) or thrown (11). Else button 4 within +$62 frames of bit 7 of +$58
- * is state $7E (animation $80 or $82 for character 2) with bit 3 of the holder's +$37,
+ * gone (4), let go (5) or thrown (11). Else button 4 while bit 7 of +$58 is set and +$62
+ * counts down is state $7E (animation $80 or $82 for character 2) with bit 3 of the holder's +$37,
  * button 5 state $7C unless the holder is of type $58 or in state $76 or $80; and it
  * slips away after its frame time. */
 void sor1_state_held_behind(uint32_t player) {

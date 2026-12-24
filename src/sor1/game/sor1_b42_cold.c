@@ -80,7 +80,7 @@ static void cell_next(uint32_t object) {
 }
 
 /* @routine $00BD10
- * Kind $8B: changes a picture's palettes and colours by the clock, then, when it is told to (+$5A), the
+ * Kind $8B: changes a picture's palettes and colours by the clock, then, when it is told to (+$5A), ends the
  * two objects of kinds $87 and $89 (their +$58), and then keeps five cells going round. */
 void sor1_story_8b(uint32_t object) {
     static const struct {
@@ -118,7 +118,7 @@ void sor1_story_8b(uint32_t object) {
 }
 
 /* @routine $00BB94
- * Kind $8C: a still picture whose palette line 3 lights up. It ends with its life (+$66). */
+ * Kind $8C: a still picture whose colour 13 of palette line 3 lights up. It ends with its life (+$66). */
 void sor1_story_8c(uint32_t object) {
     if (life_over(object)) return;
     const uint8_t state = sor1_r8(object + 0x30u);

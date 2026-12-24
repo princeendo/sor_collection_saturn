@@ -7,7 +7,7 @@ enum { STEP = 0xFFFB0E, PRESSED = 0xFFFC05, ALL_OPTIONS = 0xFFFA7B, MODE = 0xFFF
 
 static void next_step(void) { sor1_w16(STEP, (uint16_t)(sor1_r16(STEP) + 2u)); }
 
-/* An options line reached: its byte maps, and its value in the chosen palette or not. */
+/* An options line reached: its byte maps, and its value in the chosen palette. */
 static void line_reached(uint32_t maps, void (*show)(uint16_t)) {
     next_step();
     sor1_byte_maps(maps);
@@ -49,7 +49,7 @@ static void menu_chosen(void) {
     next_step();
 }
 
-/* @inside $00117C: the options screen, no line chosen yet. */
+/* @inside $00117C: the options screen, its first line shown as chosen. */
 static void options_build(void) {
     sor1_vram_planes_clear();
     sor1_w32(0xFFDA00u, 0u);

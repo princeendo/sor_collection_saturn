@@ -64,7 +64,7 @@ static void step(uint32_t player) {
 }
 
 /* @routine $001C44
- * A player's frame: its place kept at $FFFB56 (which goes on by 4), its buttons, what hits it,
+ * A player's frame: its place kept where $FFFB56 points (which goes on by 4), its buttons, what hits it,
  * then the state's step, and, while it is still a player in play (type 1), its place, the ground
  * and its hit data. A player that is held off ($0040A6) only shows; one that has fallen off
  * the street does neither. */

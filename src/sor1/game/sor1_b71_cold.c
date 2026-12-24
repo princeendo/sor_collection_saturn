@@ -1,4 +1,4 @@
-/* Batch 71, cold: objects of the story and the ending, that fade colours, scroll and draw. */
+/* Batch 71, cold: objects of the opening and the title, that fade colours, scroll and draw. */
 #include "sor1_game.h"
 SOR1_COLD_CODE
 
@@ -166,7 +166,7 @@ void sor1_story_scene_end(uint32_t object) {
 
 /* @routine $00D2A4
  * After $60 calls, two colours of line 1 change every 16, until the time is over: the pair at
- * +$58 (0 to 5) times 4 in the words at $03F53E. */
+ * +$58 (0 to 5) times 4 in the words at $03F53E, with the first word as its second from 3 on. */
 void sor1_story_two_colours(uint32_t object) {
     sor1_w8(0xFFFA01u, 1u);
     if (over(object)) return;
@@ -221,7 +221,7 @@ void sor1_story_sprite_2(uint32_t object) { sprite(object, 0x415Du, 1u); }
  * The same in line 3, at the third frame. */
 void sor1_story_sprite_3(uint32_t object) { sprite(object, 0x615Du, 2u); }
 
-/* A palette line goes white for $40 calls, then to its new full colours, until the time is
+/* A palette line goes white for $3F calls, then to its new full colours, until the time is
  * over. True at the change, which back() does. */
 static bool flash(uint32_t object, uint32_t line, uint8_t steps) {
     const uint8_t state = sor1_r8(object + 0x30u);
