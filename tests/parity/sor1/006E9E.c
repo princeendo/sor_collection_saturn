@@ -16,6 +16,7 @@
  * @sweep FFFF00 0 0 --set8 FFD930 04 --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD930 05 --set8 FFD962 00 --set8 FFD963 01 --set8 FFFA54 01 --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD930 05 --set8 FFD962 00 --set8 FFD963 02 --set8 FFFA54 01 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD930 02 --set8 FFD962 00 --set8 FFD963 01 --set8 FFCD00 00 --set8 FFCD10 77 --set8 FFCD11 77 --set8 FFCD18 77 --set8 FFCD19 77 --set8 FFCD80 00 --set8 FFCD90 77 --set8 FFCD91 77 --set8 FFCD98 77 --set8 FFCD99 77 --setreg A0 FFFFD900
  * @mutant / sor1_blower(/,/^}/s/case 0u: blower_start(object); break;/case 0u: blower_wait(object); break;/
  * @mutant / sor1_blower(/,/^}/s/case 1u: blower_wait(object); break;/case 1u: blower_more(object); break;/
  * @mutant / sor1_blower(/,/^}/s/case 2u: blower_more(object); break;/case 2u: blower_pause(object); break;/
@@ -41,6 +42,8 @@
  * @mutant s/+ 0x140u)/+ 0x141u)/
  * @mutant s/if (count16(object + 0x62u)) blower_send/if (!count16(object + 0x62u)) blower_send/
  * @mutant s/^    if (!count16(object + 0x62u)) return;/    if (count16(object + 0x62u)) return;/
+ * @mutant s/^        sor1_w16(made + 0x10u, .*$//
+ * @mutant s/^        sor1_w16(made + 0x18u, .*$//
  */
 #include "sor2_parity_entry.h"
 

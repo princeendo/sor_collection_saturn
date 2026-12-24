@@ -44,6 +44,8 @@
  * @sweep FFFF00 0 0 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD951 01 --set8 FFB800 01 --set8 FFB85E D9 --set8 FFB85F 00 --set8 FFB808 00 --set8 FFB809 38 --set8 FFB80A 01 --set8 FFB850 00 --set8 FFB810 00 --set8 FFB811 CA --set8 FFB814 00 --set8 FFB815 30 --set8 FFB818 00 --set8 FFB819 1F --set8 FFD902 00 --set8 FFD903 01 --set8 FFD928 01 --set8 FFD929 00 --set8 FFB900 01 --set8 FFB910 01 --set8 FFB911 04 --set8 FFB914 00 --set8 FFB915 30 --set8 FFB919 00 --set8 FFB902 02 --set8 FFB903 00 --set8 FFFB23 01 --set8 FFFB24 B9 --set8 FFFB25 00 --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD951 01 --set8 FFB800 01 --set8 FFB85E D9 --set8 FFB85F 00 --set8 FFB808 00 --set8 FFB809 38 --set8 FFB80A 01 --set8 FFB850 00 --set8 FFB810 00 --set8 FFB811 CA --set8 FFB814 00 --set8 FFB815 30 --set8 FFB818 00 --set8 FFB819 1F --set8 FFD902 00 --set8 FFD903 01 --set8 FFD928 01 --set8 FFD929 00 --set8 FFB900 22 --set8 FFB910 01 --set8 FFB911 04 --set8 FFB914 00 --set8 FFB915 30 --set8 FFB919 00 --set8 FFB902 02 --set8 FFB903 00 --set8 FFFB23 01 --set8 FFFB24 B9 --set8 FFFB25 00 --setreg A0 FFFFD900
  * @sweep FFFF00 0 0 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFD951 01 --set8 FFB800 01 --set8 FFB85E D9 --set8 FFB85F 00 --set8 FFB808 00 --set8 FFB809 38 --set8 FFB80A 01 --set8 FFB850 00 --set8 FFB810 00 --set8 FFB811 CA --set8 FFB814 00 --set8 FFB815 30 --set8 FFB818 00 --set8 FFB819 1F --set8 FFD902 02 --set8 FFD903 00 --set8 FFD928 01 --set8 FFD929 00 --set8 FFB900 01 --set8 FFB910 01 --set8 FFB911 04 --set8 FFB914 00 --set8 FFB915 30 --set8 FFB919 00 --set8 FFB902 00 --set8 FFB903 01 --set8 FFFB23 01 --set8 FFFB24 B9 --set8 FFFB25 00 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD900 08 --set8 FFD901 00 --set8 FFD918 00 --set8 FFD919 11 --set8 FFD951 00 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFB800 01 --set8 FFB818 00 --set8 FFB819 40 --set8 FFFB22 00 --set8 FFFB23 01 --set8 FFFB24 D9 --set8 FFFB25 00 --set8 FFFB26 00 --set8 FFFB27 00 --set8 FFFB28 00 --set8 FFFB29 00 --set8 FFFB2A 00 --set8 FFFB2B 00 --set8 FFFB2C 00 --set8 FFFB2D 00 --setreg A0 FFFFD900
+ * @sweep FFFF00 0 0 --set8 FFD900 08 --set8 FFD901 00 --set8 FFD918 00 --set8 FFD919 11 --set8 FFD951 02 --set8 FFD952 B8 --set8 FFD953 00 --set8 FFB800 01 --set8 FFB818 00 --set8 FFB819 40 --set8 FFFB22 00 --set8 FFFB23 01 --set8 FFFB24 D9 --set8 FFFB25 00 --set8 FFFB26 00 --set8 FFFB27 00 --set8 FFFB28 00 --set8 FFFB29 00 --set8 FFFB2A 00 --set8 FFFB2B 00 --set8 FFFB2C 00 --set8 FFFB2D 00 --setreg A0 FFFFD900
  * @mutant s/if (animation >= 0x1Cu) {/if (animation >= 0x1Bu) {/
  * @mutant s/if (animation >= 0x1Cu) {/if (animation > 0x1Cu) {/
  * @mutant s/- 0x28u);$/- 0x24u);/
@@ -75,6 +77,8 @@
  * @mutant s/STATE, 1u);$/STATE, 2u);/
  * @mutant s/holder + 0x18u));/holder + 0x10u));/
  * @mutant s/else if (is_player(holder)) {/else if (holder != 0u) {/
+ * @mutant /how == 0u) {/,/how == 2u) {/s/sor1_list_leave(object);/;/
+ * @mutant /how == 2u) {/,/is_player(holder)/s/sor1_list_leave(object);/;/
  */
 #include "sor2_parity_entry.h"
 

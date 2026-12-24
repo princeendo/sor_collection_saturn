@@ -22,6 +22,7 @@
  * @sweep FFFF00 0 0 --set8 FFE100 00 --set8 FFE101 07 --set8 FFE102 02 --set8 FFE103 00 --set8 FFE104 11 --set8 FFE105 22 --set8 FFE10E 01 --set8 FFE10F 10 --set8 FFE126 00 --set8 FFE127 00 --set8 FFFA1D 00 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFA1C 00 --set8 FFFA1B 00 --set8 FFD100 00 --set8 FFE122 07 --set8 FFE123 00 --set8 FFE194 00 --set8 FFE195 02 --set8 FFE19E 03 --set8 FFE19F 21 --set8 FFE1A2 01 --set8 FFE1A3 00 --set8 FFE090 44 --set8 FFE091 44 --set8 FFE09E 55 --set8 FFE09F 55 --set8 FFE0A2 66 --set8 FFE0A3 66 --setreg A1 FFFFE100
  * @sweep FFFF00 0 0 --set8 FFE100 00 --set8 FFE101 07 --set8 FFE102 02 --set8 FFE103 00 --set8 FFE104 11 --set8 FFE105 22 --set8 FFE10E 01 --set8 FFE10F 10 --set8 FFE126 00 --set8 FFE127 00 --set8 FFFA1D 00 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFA1C 00 --set8 FFFA1B 00 --set8 FFD100 00 --set8 FFE122 07 --set8 FFE123 00 --set8 FFE194 00 --set8 FFE195 02 --set8 FFE19E 03 --set8 FFE19F 21 --set8 FFE1A2 00 --set8 FFE1A3 FF --set8 FFE090 44 --set8 FFE091 44 --set8 FFE09E 55 --set8 FFE09F 55 --set8 FFE0A2 66 --set8 FFE0A3 66 --setreg A1 FFFFE100
  * @sweep FFFF00 0 0 --set8 FFE100 00 --set8 FFE101 07 --set8 FFE102 02 --set8 FFE103 00 --set8 FFE104 11 --set8 FFE105 22 --set8 FFE10E 01 --set8 FFE10F 10 --set8 FFE126 00 --set8 FFE127 00 --set8 FFFA1D 00 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFA1C 01 --set8 FFFA1B 00 --set8 FFD100 00 --set8 FFE122 07 --set8 FFE123 00 --set8 FFE194 00 --set8 FFE195 02 --set8 FFE19E 03 --set8 FFE19F 21 --set8 FFE1A2 02 --set8 FFE1A3 00 --set8 FFE090 44 --set8 FFE091 44 --set8 FFE09E 55 --set8 FFE09F 55 --set8 FFE0A2 66 --set8 FFE0A3 66 --setreg A1 FFFFE100
+ * @sweep FFFF00 0 0 --set8 FFE100 00 --set8 FFE101 05 --set8 FFE102 04 --set8 FFE103 00 --set8 FFE10E 01 --set8 FFE10F 23 --set8 FFE126 03 --set8 FFE127 00 --set8 FFFA1D 00 --set8 FFFF02 00 --set8 FFFF03 06 --set8 FFFA1C 00 --set8 FFFA1B 00 --set8 FFD100 00 --set8 FFE18C 08 --set8 FFE18D 00 --set8 FFE190 01 --set8 FFE191 00 --setreg A1 FFFFE100
  * @mutant s/0xFF5400u/0xFF5404u/
  * @mutant s/!= 4u) sor1_w32(plane + 0x0Eu, sor1/!= 5u) sor1_w32(plane + 0x0Eu, sor1/
  * @mutant s/^        sor1_w32(plane + 6u, sor1_r32(plane + 2u));$//
@@ -66,6 +67,8 @@
  * @mutant s/PLANE_A + 0xA2u/PLANE_A + 0xA6u/
  * @mutant s/PLANE_A + 0x90u/PLANE_A + 0x92u/
  * @mutant /^void sor1_back_step(/,/^}/s/make_player_mark(plane);//
+ * @mutant s/stage == 6u ? 0xFFC0u : x/x/
+ * @mutant s/0xFFC0u : x/0xFFC1u : x/
  */
 #include "sor2_parity_entry.h"
 

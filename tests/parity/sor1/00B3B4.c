@@ -87,6 +87,12 @@
  * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFFA1A 00 --set8 FFFA53 00 --set8 FFB859 00 --set8 FFB8D9 00 --set8 FFB810 01 --set8 FFB811 00 --set8 FFB890 01 --set8 FFB891 F0 --set8 FFB87C 01 --set8 FFB8FC 01 --set8 10 01 --set8 11 80 --set8 30 00 --set8 66 00 --set8 74 00 --set8 6C 00 --set8 5D 00 --set8 7B 00 --set8 67 00 --set8 40 01 --setreg D2 100
  * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFFA1A 00 --set8 FFFA53 04 --set8 FFB859 00 --set8 FFB8D9 00 --set8 FFB810 01 --set8 FFB811 F0 --set8 FFB890 01 --set8 FFB891 00 --set8 FFB87C 01 --set8 FFB8FC 01 --set8 10 01 --set8 11 80 --set8 30 00 --set8 66 00 --set8 74 00 --set8 6C 00 --set8 5D 00 --set8 7B 00 --set8 67 00 --set8 40 01 --setreg D2 100
  * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFFA1A 00 --set8 FFFA53 00 --set8 FFB859 00 --set8 FFB8D9 00 --set8 FFB810 01 --set8 FFB811 F0 --set8 FFB890 01 --set8 FFB891 00 --set8 FFB87C 01 --set8 FFB8FC 01 --set8 10 01 --set8 11 80 --set8 30 00 --set8 66 00 --set8 74 00 --set8 6C 00 --set8 5D 00 --set8 7B 00 --set8 67 00 --set8 40 01 --setreg D2 100
+ * @sweep FFFF00 0 0 --set8 FFFF18 01 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFB87C 01 --set8 FFFA1A 00 --set8 FFFA53 00 --set8 6C 00 --set8 30 03 --set8 62 05 --set8 63 01 --set8 8 00 --set8 9 08 --set8 24 FF --set8 25 FF --set8 26 00 --set8 27 00 --set8 66 00 --set8 32 00 --set8 33 01 --set8 18 00 --set8 19 60 --set8 1A 12 --set8 1B 34 --set8 4C 00 --set8 4D 60 --set8 4E 12 --set8 4F 34
+ * @sweep FFFF00 0 0 --set8 FFFF18 01 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFB87C 01 --set8 FFFA1A 00 --set8 FFFA53 00 --set8 6C 00 --set8 30 03 --set8 62 05 --set8 63 02 --set8 8 00 --set8 9 08 --set8 24 FF --set8 25 FF --set8 26 00 --set8 27 00 --set8 66 00 --set8 32 00 --set8 33 01 --set8 18 00 --set8 19 60 --set8 1A 12 --set8 1B 34 --set8 4C 00 --set8 4D 60 --set8 4E 12 --set8 4F 34
+ * @sweep FFFF00 0 0 --set8 FFFF18 01 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFB87C 01 --set8 FFFA1A 00 --set8 FFFA53 00 --set8 6C 00 --set8 30 03 --set8 62 05 --set8 63 01 --set8 8 00 --set8 9 08 --set8 24 FF --set8 25 FF --set8 26 00 --set8 27 00 --set8 66 00 --set8 32 00 --set8 33 01 --set8 18 00 --set8 19 60 --set8 1A 12 --set8 1B 34 --set8 4C 00 --set8 4D 61 --set8 4E 12 --set8 4F 34
+ * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFB87C 01 --set8 FFFA1A 00 --set8 FFFA53 01 --set8 FFFA54 00 --set8 6C 00 --set8 30 00 --set8 FFFA5A 00 --set8 40 00 --set8 78 01 --set8 5D 00 --set8 10 02 --set8 11 00 --set8 66 00 --set8 72 00 --set8 73 00 --set8 74 00 --set8 FFB830 00 --set8 FFB84B 00 --set8 FFB859 00 --set8 FFB8B0 00 --set8 FFB8CB 00 --set8 FFB8D9 02 --set8 FFB810 02 --set8 FFB811 40 --set8 FFB890 02 --set8 FFB891 10 --setreg D2 200
+ * @sweep FFFF00 0 0 --set8 FFFF18 01 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFB87C 01 --set8 FFFA1A 00 --set8 FFFA53 00 --set8 6C 00 --set8 30 02 --set8 37 FE --set8 77 55 --set8 72 B8 --set8 73 00 --set8 78 00 --set8 7B 00 --set8 66 00
+ * @sweep FFFF00 0 0 --set8 FFFF18 01 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFB87C 01 --set8 FFFA1A 00 --set8 FFFA53 00 --set8 6C 00 --set8 30 01 --set8 FFB810 02 --set8 FFB811 40 --set8 FFB814 00 --set8 FFB815 60 --set8 10 02 --set8 11 00 --set8 14 00 --set8 15 30 --set8 66 00 --set8 67 01 --set8 7B 00 --set8 4B 00 --set8 74 00 --set8 78 00 --set8 5D 00
  * @mutant /^static void boss_58_holds(/,/^}/s/sor1_w8(boss + 0x67u, 0u);//
  * @mutant s/sor1_w16(boss + 0x72u, (uint16_t)target);//
  * @mutant s/r8(0xFFFA53u) != 0u) abov/r8(0xFFFA53u) == 0u) abov/
@@ -207,13 +213,17 @@
  * @mutant s/sor1_w8(boss + 1u, 0x1Cu);//
  * @mutant s/s, 0x02DD70u, 0u, 0x2000u/s, 0x02DD70u, 1u, 0x2000u/
  * @mutant /^void sor1_boss_58_step(/,/^}/s/sor1_w8(boss + 0x34u, 0u);//
+ * @mutant s/if (bounces != 0u) sor1_left_d2/if (bounces != 0u \&\& sor1_r32(boss + 0x4Cu) != sor1_r32(boss + 0x18u)) sor1_left_d2/
  */
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    (void)ref;
-    sor1_boss_58_step(in->a[0], (uint16_t)in->d[2]);
-    return true;
+    const uint8_t *boss = in->wram + (in->a[0] & 0xFFFFu);
+    /* State 3 with bounces, not at its last frame: D2 is what it leaves for the next object. */
+    const bool leaves = boss[0x30] == 3u && boss[0x62] != 1u && boss[0x63] != 0u;
+    sor1_left_d2 = (uint16_t)in->d[2];
+    sor1_boss_58_step(in->a[0], sor1_left_d2);
+    return !leaves || sor1_left_d2 == (uint16_t)ref->end.d[2];
 }
 
 SOR1_PARITY_ENTRY(0x00B3B4u, call, "sor1_boss_58_step", 0u)
