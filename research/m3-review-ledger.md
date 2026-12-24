@@ -131,3 +131,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2c` | 5 | `3df17c62` | none | none | Yes | gate passed: rounds 3, 4 and 5 clean, on the final files |
 | `M3.3-sounddriver` | 1 | `2d30ec86` (branch `m33-sounddriver`) | none | 5 issues, none in the driver: requests in a fade are lost, not kept; pairs that do not overlap; long songs' late parts never under effects; eight distinct faults, not ten; stale hash and commit | No | |
 | `M3.3-sounddriver` | 2 | `6c7cb41d` (branch) | none | none | Yes | |
+| `M3.3-sounddriver` | 3 | `6c7cb41d` (branch) | none | none | Yes | |
+| `M3.3-slice` | 1 | `621edeeb` (branch `m33-slice`) | 2 issues: an empty port 2 read as a pad; a pause lost while the music starts | 3 issues in the record: the two-player run's late frames, no `V1`/`V6` result, two conditions of the runs not stated | No | All fixed; the 14 checkpoints repeated |
