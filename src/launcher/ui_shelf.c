@@ -409,7 +409,8 @@ draw_card(const shelf_t *s, const sat_save_t *save)
         for (unsigned n = 0; n < 10u; n++) {
             char score[24];
             if (shelf_score_line(save, ed, n, score)) {
-                panel_line(9u + lines++, PAL_WHITE, score);
+                panel_line(9u + lines, lines % 2u == 0u ? PAL_WHITE : PAL_YELLOW, score);
+                lines++;
             }
         }
         if (lines == 0u) {
@@ -601,7 +602,7 @@ draw_font(const uint8_t *font)
         for (unsigned y = 0; y < 8u; y++) {
             for (unsigned x = 0; x < 8u; x++) {
                 const bool ink = (bits[y] >> (7u - x) & 1u) != 0u;
-                const bool shadow = x > 0u && y > 0u && (bits[y - 1u] >> (8u - x) & 1u) != 0u;
+                const bool shadow = paper == 0u && x > 0u && y > 0u && (bits[y - 1u] >> (8u - x) & 1u) != 0u;
                 px[y][x] = ink ? 1u : shadow ? 3u : paper;
             }
         }

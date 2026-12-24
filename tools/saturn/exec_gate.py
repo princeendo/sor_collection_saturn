@@ -876,8 +876,14 @@ def check_shelf(
         ),
     ]
     if not fault:
+        # On a disc without Bare Knuckle II the edition row stays at USA.
+        edition = 3 if d["shelf_playable"] & 1 << 3 else 2
         checks.append(
-            ("the script's choices reached boot_handoff_t", choice == SHELF_CHOICE, "")
+            (
+                "the script's choices reached boot_handoff_t",
+                choice == SHELF_CHOICE | {"edition": edition},
+                "",
+            )
         )
     if flow != "shelf-again":
         checks.append(

@@ -421,3 +421,49 @@ def test_the_song_test_judges_the_recording(
     checks = exec_gate.check_audio(diag, "none", tmp_path / "build", run, track="X.ADP")
     rows = [ok for name, ok, _ in checks if "host decode" in name]
     assert rows == [match_ok, match_ok, effects_ok]
+
+
+def test_the_shelf_flow_fails_on_each_broken_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """M1.2: frame time, dropped frames, the launch, and that the handoff and
+    the saved record hold what the script chose."""
+    wram = bytearray(exec_gate.HANDOFF_OFFSET + 96)
+    at = exec_gate.HANDOFF_OFFSET
+    wram[at + 7 : at + 13] = bytes([3, 1, 1, 0, 1, 2])
+    wram[at + 21 : at + 31] = bytes([1, 2, 0, 3, 4, 5, 7, 255, 0, 1])
+    record = bytearray(1280)
+    record[8:12] = bytes([1, 1, 0, 1])
+    record[13] = 3
+    record[17:19] = bytes([1, 2])
+    record[45:53] = bytes([1, 2, 0, 3, 4, 5, 7, 255])
+    name = type("F", (), {"name": "SOR_COLL_01"})()
+    monkeypatch.setattr(exec_gate, "bup_files", lambda _: [name])
+    monkeypatch.setattr(exec_gate, "file_data", lambda image, _: image)
+    good = dict.fromkeys(exec_gate.diag_fields(), 0) | {
+        **{"shelf_frames": 900, "shelf_ticks_max": 1500, "shelf_v1_line_max": 150},
+        **{"shelf_playable": 0x8C, "shelf_swaps": 2, "switches": 2},
+        **{"boots_sor2": 1, "boots_launcher": 2},
+    }
+    skipped = {n for n, _, _ in exec_gate._common(good)}
+
+    def failed(d: dict[str, int], w: bytes = bytes(wram)) -> int:
+        checks = exec_gate.check_shelf(d, "none", w, bytes(record), "shelf")
+        return sum(not ok for n, ok, _ in checks if n not in skipped)
+
+    assert failed(good) == 0
+    for change in (
+        {"shelf_ticks_max": 1501},
+        {"shelf_late": 1},
+        {"shelf_v1_dropped": 1},
+        {"shelf_playable": 0x84},
+        {"boots_launcher": 1},
+        {"shelf_failures": 1},
+        {"bup_save_rc": 1},
+        {"shelf_swaps": 1},
+    ):
+        assert failed(good | change) >= 1, change
+    for i in (7, 8, 9, 10, 11, 12, 21, 28, 29, 30):
+        w = bytearray(wram)
+        w[at + i] ^= 1
+        assert failed(good, bytes(w)) == 2, i
