@@ -35,6 +35,7 @@ typedef struct {
     uint32_t queue_spill; /* frames whose queue was still being written after VBlank */
     uint32_t queue_full;  /* sat_video_queue calls refused */
     uint32_t commit_ticks; /* free-running timer ticks of the last VBlank's queued writes */
+    uint32_t wait_ticks;  /* ... that the last sat_video_commit waited: for the VDP1's frame change and for the VBlank */
     uint32_t v1_ends;     /* VDP1 sprite draw end interrupts (plots ended) */
     sat_video_mark_t v1_end[SAT_VIDEO_V1_ENDS]; /* plot end k (from 1) at [k % SAT_VIDEO_V1_ENDS] */
     uint16_t vin_vcnt;    /* VDP2 VCNT in the last VBlank-in callback */

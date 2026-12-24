@@ -77,13 +77,8 @@ copy_longs(uint32_t dst, const uint8_t *src, uint32_t bytes)
     }
 }
 
-static struct {
-    uint8_t slot;     /* the cover shown */
-    uint8_t edition;
-    uint8_t spin;     /* frames into the turn that changes the cover; 0 still */
-} s_box[SHELF_GAMES];
-static struct {
-    uint8_t slot, box, edition; /* box SHELF_NONE: nothing to load */
+static shelf_turn_t s_turn;
+static struct { /* how far the copy of s_turn.wanted into s_turn.spare is */
     uint8_t face;
     uint32_t at;
 } s_up;
@@ -107,8 +102,8 @@ upload(uint32_t budget)
         const uint32_t size = k_face_bytes[s_up.face];
         const uint32_t left = size - s_up.at;
         const uint32_t n = left < budget ? left : budget;
-        copy_longs(V1_SLOT(s_up.slot) + k_face_at[s_up.face] + s_up.at,
-            entry((uint32_t)s_up.edition << 4 | s_up.face, size) + s_up.at, n);
+        copy_longs(V1_SLOT(s_turn.spare) + k_face_at[s_up.face] + s_up.at,
+            entry((uint32_t)s_turn.wanted << 4 | s_up.face, size) + s_up.at, n);
         budget -= n;
         s_up.at += n;
         if (s_up.at == size) {
@@ -119,44 +114,15 @@ upload(uint32_t budget)
     return s_up.face == FACES;
 }
 
-#define SPIN_FRAMES 48u
-
-/* One box turns at a time: its new cover is copied while it turns, and
- * goes on when the box shows its back; it waits there if the copy is not done. */
 static void
 covers_frame(const shelf_t *s, bool copy)
 {
-    if (!s_pak_ok) {
-        return;
-    }
-    if (s_up.box == SHELF_NONE) {
-        for (unsigned g = 0; g < SHELF_GAMES; g++) {
-            if (s_box[g].spin == 0u && shelf_cover(s, g) != s_box[g].edition) {
-                s_up.box = (uint8_t)g;
-                s_up.edition = shelf_cover(s, g);
-                s_up.face = 0u;
-                s_up.at = 0u;
-                s_box[g].spin = 1u;
-                break;
-            }
-        }
-    } else if (shelf_cover(s, s_up.box) != s_up.edition) {
-        s_up.edition = shelf_cover(s, s_up.box);
+    if (shelf_turn_want(&s_turn, s, s_pak_ok)) {
         s_up.face = 0u;
         s_up.at = 0u;
     }
-    if (s_up.box != SHELF_NONE && copy && upload(UPLOAD_BYTES) && s_box[s_up.box].spin == SPIN_FRAMES / 2u) {
-        const uint8_t free_slot = s_box[s_up.box].slot;
-        s_box[s_up.box].slot = s_up.slot;
-        s_box[s_up.box].edition = s_up.edition;
-        s_up.slot = free_slot;
-        s_up.box = SHELF_NONE;
+    if (shelf_turn_step(&s_turn, s_turn.box != SHELF_NONE && copy && upload(UPLOAD_BYTES))) {
         sat_diag()->shelf_swaps++;
-    }
-    for (unsigned g = 0; g < SHELF_GAMES; g++) {
-        if (s_box[g].spin != 0u && !(s_up.box == g && s_box[g].spin == SPIN_FRAMES / 2u)) {
-            s_box[g].spin = (uint8_t)((s_box[g].spin + 1u) % SPIN_FRAMES);
-        }
     }
 }
 
@@ -252,7 +218,7 @@ box(const shelf_t *s, unsigned g, int32_t phi, bool mirrored)
     const int32_t depth = NEAR_Z + RING - ((sine(phi + TURN / 4) * RING) >> 16);
     const int32_t centre = ((sine(phi) * RING_X) >> 16) * (16 + 2 * s_pan) / 16;
     const int32_t yaw = TURN / 16 + (sine((int32_t)(s_clock * 16u)) * (TURN / 40) >> 16) +
-        (int32_t)s_box[g].spin * (TURN / (int32_t)SPIN_FRAMES);
+        (int32_t)s_turn.spin[g] * (TURN / (int32_t)SHELF_SPIN_FRAMES);
     const fix16_t sn = sine(yaw), cs = sine(yaw + TURN / 4);
     static const int8_t corner[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }; /* round from the front's left */
     edge_t e[4];
@@ -266,7 +232,7 @@ box(const shelf_t *s, unsigned g, int32_t phi, bool mirrored)
         e[i].bottom = (int16_t)(EYE_Y + ((BOX_H / 2 * scale) >> 12));
     }
     const int shade = 16 - (int)((depth - NEAR_Z) / 40) - (s->edition[g] == SHELF_NONE ? 5 : 0);
-    const uint32_t tex = V1_SLOT(s_box[g].slot);
+    const uint32_t tex = V1_SLOT(s_turn.slot[g]);
     side(&e[0], &e[1], tex + k_face_at[FACE_FRONT], BOX_W, shade, mirrored);
     side(&e[1], &e[2], 0u, BOX_D, shade - 3, mirrored);
     side(&e[2], &e[3], tex + k_face_at[FACE_BACK], BOX_W, shade, mirrored);
@@ -725,14 +691,14 @@ ui_shelf_init(const shelf_t *s)
     }
     setup_video(font, icons);
     for (unsigned g = 0; g < SHELF_GAMES; g++) {
-        s_up.slot = s_box[g].slot = (uint8_t)g;
-        s_up.edition = s_box[g].edition = shelf_cover(s, g);
+        s_turn.spare = s_turn.slot[g] = (uint8_t)g;
+        s_turn.wanted = s_turn.edition[g] = shelf_cover(s, g);
         s_up.face = 0u;
         s_up.at = 0u;
         (void)upload(SLOT_BYTES);
     }
-    s_up.slot = SHELF_GAMES;
-    s_up.box = SHELF_NONE;
+    s_turn.spare = SHELF_GAMES;
+    s_turn.box = SHELF_NONE;
     s_cam = (int32_t)s->cursor * (TURN / 3);
     frame_start();
     sat_diag()->shelf_load_vblanks = s_vblank - v0;
@@ -748,12 +714,13 @@ ui_shelf_frame(const shelf_t *s, const sat_save_t *save, const char *note, const
     boxes_frame(s);
 
     const uint32_t ends = v->v1_ends;
-    const uint32_t ticks = (uint16_t)(cpu_frt_count_get() - s_t0) + v->commit_ticks;
+    sat_video_commit(s_cmds, (uint16_t)s_ncmds);
+    /* All of the frame but the commit's waits: the VBlank's work is in it. */
+    const uint32_t ticks = (uint16_t)(cpu_frt_count_get() - s_t0) - v->wait_ticks;
     if (ticks > d->shelf_ticks_max) {
         d->shelf_ticks_max = ticks;
         d->shelf_ticks_tick = d->script_tick;
     }
-    sat_video_commit(s_cmds, (uint16_t)s_ncmds);
     const uint32_t missed = v->vblank_in - s_vblank - 1u;
     d->shelf_frames++;
     d->shelf_late += missed;

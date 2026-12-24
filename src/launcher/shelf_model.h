@@ -61,6 +61,24 @@ const char *shelf_region(uint8_t edition);
 /* The edition whose cover the box shows (the USA one when none can be launched). */
 uint8_t shelf_cover(const shelf_t *s, unsigned game);
 
+/* The turn that changes a box's cover: one box at a time; the new cover is
+ * copied into the spare slot while the box turns and goes on when it shows its
+ * back, where the box waits for the copy. */
+#define SHELF_SPIN_FRAMES 48u
+typedef struct {
+    uint8_t slot[SHELF_GAMES];    /* where each box's cover is */
+    uint8_t edition[SHELF_GAMES]; /* and whose it is */
+    uint8_t spin[SHELF_GAMES];    /* frames into its turn, 0 still */
+    uint8_t spare;                /* the slot not shown */
+    uint8_t box;                  /* the box waiting for a cover, or SHELF_NONE */
+    uint8_t wanted;               /* the edition being copied */
+} shelf_turn_t;
+/* A frame's two steps. The first is true when the copy (box, wanted) has to
+ * begin anew. No readable covers: a turn goes on with the cover the box has.
+ * The second, told whether the copy is whole, is true when the cover changed. */
+bool shelf_turn_want(shelf_turn_t *t, const shelf_t *s, bool readable);
+bool shelf_turn_step(shelf_turn_t *t, bool copied);
+
 void shelf_init(shelf_t *s, const sat_save_t *save, uint8_t playable, uint8_t cursor);
 /* One frame's new presses (raw SAT_BTN_* of both ports). Option changes go
  * into `save`. Returns the edition to launch, or SHELF_NONE. */
@@ -72,7 +90,8 @@ const char *shelf_row_name(unsigned row);
 void shelf_row_value(const shelf_t *s, const sat_save_t *save, unsigned row, char out[20]);
 /* The action the remap screen asks for, and whether START may skip it. */
 const char *shelf_remap_action(const shelf_t *s, bool *optional);
-/* Line n (0-9) of an edition's high scores; false when there is none. */
+/* Line n (0-9, the best first) of an edition's high scores, at most 21 characters
+ * (the card's width); false when there is none. */
 bool shelf_score_line(const sat_save_t *save, uint8_t edition, unsigned n, char out[24]);
 
 /* boot_handoff_t's options from the save, for a launch of `edition`. The

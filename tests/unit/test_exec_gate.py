@@ -462,14 +462,27 @@ def test_the_shelf_flow_fails_on_each_broken_rule() -> None:
     the saved record hold what the script chose."""
     wram, record = _shelf_run()
 
-    def failed(d: dict[str, int], w: bytearray = wram, flow: str = "shelf") -> int:
+    def failed(d: dict[str, int], w: bytearray = wram, cart: str = "none") -> int:
         bkr = _bup_image([("SOR_COLL_01", "SOR JAM", bytes(record))])
-        checks = exec_gate.check_shelf(d, "none", bytes(w), bkr, flow)
+        checks = exec_gate.check_shelf(d, cart, bytes(w), bkr, "shelf")
         return sum(not ok for _, ok, _ in checks)
 
     assert failed(SHELF_DIAG) == 0
     for change in (
         {"shelf_ticks_max": 1501},
+        {"shelf_frames": 200},
+        {"shelf_v1_line_max": 0},
+        {"shelf_v1_line_max": 263},
+        # what every flow asks of a run (_common)
+        {"magic": 0},
+        {"verdict": 0},
+        {"sound_tries": 0},
+        {"heap_probe_ok": 0},
+        {"heap_high_water": 32 * 1024 + 1},
+        {"end_symbol_max": 0x060F8001},
+        {"bup_init_vector": 0},
+        {"bup_lib_used": 0},
+        {"bup_guard_changed": 1},
         {"shelf_late": 1},
         {"shelf_v1_dropped": 1},
         {"shelf_playable": 0x84},
@@ -479,11 +492,56 @@ def test_the_shelf_flow_fails_on_each_broken_rule() -> None:
         {"shelf_swaps": 1},
     ):
         assert failed(SHELF_DIAG | change) >= 1, change
+    assert failed(SHELF_DIAG, cart="extram4") == 1
+    assert failed(SHELF_DIAG | {"cart_id": 0x5C}) == 1
+    assert failed(SHELF_DIAG | {"cart_id": 0x5C}, cart="extram4") == 0
     for i in (7, 8, 9, 10, 11, 12, 21, 28, 29, 30):
         assert failed(SHELF_DIAG, _flipped(wram, exec_gate.HANDOFF_OFFSET + i)) == 2, i
-    # The other scripts choose something else.
-    assert failed(SHELF_DIAG, flow="shelf-europe") == 1
-    assert failed(SHELF_DIAG | {"shelf_failures": 1}, flow="shelf-fault") >= 1
+
+
+def _defaults(edition: int, hz: int) -> tuple[bytearray, bytearray]:
+    """Low WRAM and SOR_COLL_01 with nothing but the edition and timing chosen."""
+    wram = bytearray(exec_gate.HANDOFF_OFFSET + 96)
+    at = exec_gate.HANDOFF_OFFSET
+    wram[at + 7 : at + 13] = bytes([edition, 0, 0, hz, 0, 0])
+    wram[at + 21 : at + 31] = bytes([0, 1, 2, 3, 4, 5, 6, 6, 0, 1])
+    record = bytearray(1280)
+    record[10:12] = bytes([hz << edition, 1])
+    record[13] = edition
+    record[45:53] = bytes([0, 1, 2, 3, 4, 5, 6, 6])
+    return wram, record
+
+
+FAULT_DIAG = SHELF_DIAG | {"shelf_failures": 1, "crc_fails": 1, "crc_injected": 1}
+
+
+@pytest.mark.parametrize(
+    ("flow", "diag", "edition", "hz", "wrong"),
+    [
+        ("shelf-fault", FAULT_DIAG, 3, 0, ((2, 0), (3, 1))),
+        ("shelf-europe", SHELF_DIAG, 7, 1, ((7, 0), (3, 1))),
+    ],
+)
+def test_the_other_shelf_flows_want_their_own_choice(
+    flow: str,
+    diag: dict[str, int],
+    edition: int,
+    hz: int,
+    wrong: tuple[tuple[int, int], ...],
+) -> None:
+    def failed(e: int, h: int, d: dict[str, int] = diag) -> list[str]:
+        wram, record = _defaults(e, h)
+        bkr = _bup_image([("SOR_COLL_01", "SOR JAM", bytes(record))])
+        checks = exec_gate.check_shelf(d, "none", bytes(wram), bkr, flow)
+        return [name for name, ok, _ in checks if not ok]
+
+    assert failed(edition, hz) == []
+    for e, h in wrong:
+        assert failed(e, h) == ["the script's choices reached boot_handoff_t"]
+    # The failed launch: neither missing nor another one, in any of the counters.
+    for key in ("shelf_failures", "crc_fails", "crc_injected"):
+        other = diag | {key: diag[key] ^ 1}
+        assert failed(edition, hz, other) == ["failed launches stayed on the shelf"]
 
 
 @pytest.mark.parametrize("full", [False, True])

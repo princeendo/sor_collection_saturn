@@ -53,8 +53,12 @@ test_only_playable_editions(void)
         CHECK(press(SAT_BTN_START) == SHELF_NONE && press(SAT_BTN_A) == SHELF_NONE);
         CHECK(s.screen == SHELF_BOXES && s.message != NULL);
         (void)press(SAT_BTN_RIGHT);
-        CHECK(s.message == NULL);
+        CHECK(s.message == NULL && s.cursor == (g + 1u) % SHELF_GAMES);
     }
+    (void)press(SAT_BTN_LEFT);
+    CHECK(s.cursor == 2u);
+    (void)press(SAT_BTN_LEFT);
+    CHECK(s.cursor == 1u);
     /* Only the JP/EU cartridge: Europe and Japan, never the USA edition. */
     start(BIT(ED_SOR2_JP) | BIT(ED_SOR2_EU), 1u);
     CHECK(s.edition[0] == SHELF_NONE && s.edition[2] == SHELF_NONE && s.edition[1] == ED_SOR2_JP);
@@ -93,6 +97,12 @@ test_launch_and_defaults(void)
     CHECK(press(SAT_BTN_B) == SHELF_NONE && s.screen == SHELF_BOXES);
     (void)press(SAT_BTN_C);
     CHECK(press(SAT_BTN_C) == ED_SOR2_USA); /* START GAME is the first row */
+    (void)press(SAT_BTN_DOWN);
+    CHECK(s.row == SHELF_ROW_EDITION);
+    (void)press(SAT_BTN_UP);
+    CHECK(s.row == SHELF_ROW_START);
+    (void)press(SAT_BTN_UP); /* round the end */
+    CHECK(s.row == SHELF_ROW_SCORES);
     to_row(SHELF_ROW_AUDIO);
     CHECK(press(SAT_BTN_START) == ED_SOR2_USA);
     for (uint8_t e = 0; e < SAT_EDITIONS; e++) {
@@ -122,7 +132,7 @@ test_options_reach_the_handoff_and_the_save(void)
     CHECK(shelf_row_shown(&s, SHELF_ROW_TIMING));
     to_row(SHELF_ROW_STAGE);
     CHECK(strcmp(value(SHELF_ROW_STAGE), "TITLE") == 0);
-    for (unsigned n = 1; n <= 4u; n++) {
+    for (unsigned n = 2; n <= 4u; n++) { /* no stage 1: the title starts there */
         (void)press(SAT_BTN_RIGHT);
         CHECK(save.start_stage[ED_SOR2_EU] == n);
     }
@@ -201,6 +211,125 @@ test_remap(void)
     CHECK(s.screen == SHELF_CARD && memcmp(&before, &save, sizeof(save)) == 0);
 }
 
+/* Each game and port has its own buttons. */
+static void
+test_maps_go_to_their_own_game_and_port(void)
+{
+    static const uint16_t row[2][8] = {
+        { SAT_BTN_X, SAT_BTN_Y, SAT_BTN_Z, 0u, 0u, 0u, 0u, 0u },
+        { SAT_BTN_L, SAT_BTN_R, SAT_BTN_A, 0u, 0u, 0u, 0u, 0u },
+    };
+    static const uint8_t none = SAT_MAP_NONE;
+    boot_handoff_t h;
+    start(0xFFu, 0u);
+    const sat_save_t fresh = save;
+    (void)press(SAT_BTN_RIGHT);
+    (void)press(SAT_BTN_RIGHT); /* SoR3 */
+    (void)press(SAT_BTN_A);
+    for (unsigned p = 0; p < 2u; p++) {
+        to_row(SHELF_ROW_PORT1 + p);
+        (void)press(SAT_BTN_A);
+        for (unsigned i = 0; i < 8u; i++) {
+            (void)press(row[p][i] != 0u ? row[p][i] : SAT_BTN_START);
+        }
+        CHECK(s.screen == SHELF_CARD);
+        if (p == 0u) {
+            CHECK(memcmp(save.btn_map[2][1], fresh.btn_map[2][1], 8u) == 0 && save.pad_profile[2][1] == 0u);
+        }
+    }
+    shelf_handoff(&save, ED_SOR3_USA, &h);
+    /* A B C X Y Z L R */
+    const uint8_t want[2][8] = {
+        { none, none, none, SAT_MAP_B, SAT_MAP_C, SAT_MAP_A, none, none },
+        { SAT_MAP_A, none, none, none, none, none, SAT_MAP_B, SAT_MAP_C },
+    };
+    CHECK(memcmp(h.btn_map, want, sizeof(want)) == 0);
+    CHECK(memcmp(save.btn_map[0], fresh.btn_map[0], 2u * sizeof(save.btn_map[0])) == 0);
+    save.btn_map[0][0][0] = SAT_MAP_X; /* SoR1's, and SoR2's */
+    save.btn_map[1][1][7] = SAT_MAP_Y;
+    for (uint8_t e = 0; e < SAT_EDITIONS; e++) {
+        shelf_handoff(&save, e, &h);
+        CHECK(memcmp(h.btn_map, save.btn_map[shelf_game_of(e)], sizeof(h.btn_map)) == 0);
+    }
+}
+
+static void
+test_furthest_stage(void)
+{
+    boot_handoff_t h;
+    start(0xFFu, 1u);
+    (void)press(SAT_BTN_A);
+    to_row(SHELF_ROW_STAGE);
+    for (unsigned c = 0; c < 8u; c++) { /* any character's counts */
+        memset(save.highest_stage, 0, sizeof(save.highest_stage));
+        save.start_stage[ED_SOR2_USA] = 0u;
+        save.highest_stage[ED_SOR2_USA][c] = 3u;
+        (void)press(SAT_BTN_LEFT);
+        CHECK(save.start_stage[ED_SOR2_USA] == 3u);
+    }
+    save.highest_stage[ED_SOR2_USA][7] = 200u; /* no game has a ninth stage */
+    save.start_stage[ED_SOR2_USA] = 0u;
+    (void)press(SAT_BTN_LEFT);
+    CHECK(save.start_stage[ED_SOR2_USA] == 8u);
+    save.start_stage[ED_SOR2_USA] = 200u;
+    shelf_handoff(&save, ED_SOR2_USA, &h);
+    CHECK(h.start_stage == 8u);
+    /* Stage 1 is the title's own: nothing to choose, and never handed over. */
+    save.highest_stage[ED_SOR2_USA][7] = 1u;
+    for (unsigned c = 0; c < 7u; c++) {
+        save.highest_stage[ED_SOR2_USA][c] = 0u;
+    }
+    save.start_stage[ED_SOR2_USA] = 1u;
+    shelf_handoff(&save, ED_SOR2_USA, &h);
+    CHECK(h.start_stage == 0u && strcmp(value(SHELF_ROW_STAGE), "TITLE") == 0);
+    (void)press(SAT_BTN_RIGHT);
+    CHECK(save.start_stage[ED_SOR2_USA] == 0u);
+}
+
+/* Frames until box 1 is still, `copied` from frame `from` on. */
+static unsigned
+turn_until_still(shelf_turn_t *t, unsigned from, bool readable, unsigned *changes)
+{
+    unsigned n = 0u;
+    do {
+        (void)shelf_turn_want(t, &s, readable);
+        *changes += shelf_turn_step(t, n >= from) ? 1u : 0u;
+        n++;
+    } while (t->spin[1] != 0u && n < 500u);
+    return n;
+}
+
+static void
+test_the_turn(void)
+{
+    unsigned changes = 0u;
+    start(0xFFu, 1u);
+    const shelf_turn_t still = {
+        { 0u, 1u, 2u }, { ED_SOR1_USA, ED_SOR2_USA, ED_SOR3_USA }, { 0u, 0u, 0u }, 3u, SHELF_NONE, 0u,
+    };
+    shelf_turn_t t = still;
+    CHECK(!shelf_turn_want(&t, &s, true) && !shelf_turn_step(&t, false) && memcmp(&t, &still, sizeof(t)) == 0);
+    s.edition[1] = ED_SOR2_JP;
+    CHECK(shelf_turn_want(&t, &s, true) && t.box == 1u && t.wanted == ED_SOR2_JP);
+    CHECK(!shelf_turn_step(&t, true)); /* not before the box shows its back */
+    CHECK(turn_until_still(&t, 0u, true, &changes) < SHELF_SPIN_FRAMES && changes == 1u);
+    CHECK(t.slot[1] == 3u && t.spare == 1u && t.edition[1] == ED_SOR2_JP && t.box == SHELF_NONE);
+    /* A slow copy holds the box at its back; another choice begins it anew. */
+    s.edition[1] = ED_SOR2_EU;
+    for (unsigned n = 0; n < 100u; n++) {
+        CHECK(shelf_turn_want(&t, &s, true) == (n == 0u) && !shelf_turn_step(&t, false));
+    }
+    CHECK(t.spin[1] == SHELF_SPIN_FRAMES / 2u);
+    s.edition[1] = ED_SOR2_USA;
+    CHECK(shelf_turn_want(&t, &s, true) && t.wanted == ED_SOR2_USA);
+    /* The covers cannot be read any more: the turn ends with the old one. */
+    changes = 0u;
+    CHECK(turn_until_still(&t, 0u, false, &changes) <= SHELF_SPIN_FRAMES && changes == 0u);
+    CHECK(t.edition[1] == ED_SOR2_JP && t.slot[1] == 3u);
+    CHECK(!shelf_turn_want(&t, &s, false) && t.box == SHELF_NONE);
+    CHECK(shelf_turn_want(&t, &s, true) && t.box == 1u); /* and starts again when they can */
+}
+
 static void
 test_tabs_and_scores(void)
 {
@@ -216,10 +345,22 @@ test_tabs_and_scores(void)
     CHECK(!shelf_score_line(&save, ED_SOR2_JP, 0u, line) && !shelf_score_line(&save, ED_SOR1_USA, 0u, line));
     static const uint8_t row[16] = { 0x12, 0x34, 0x50, 0x0E, 0x06, 'C', 'W', 0x01 };
     memcpy(&save.sor2_rows[1][16u * 9u], row, sizeof(row));
-    CHECK(shelf_score_line(&save, ED_SOR2_JP, 9u, line) && strcmp(line, "10 123450 CW  SAMMY 8") == 0);
+    CHECK(shelf_score_line(&save, ED_SOR2_JP, 9u, line) && strcmp(line, "123450 CW  SAMMY ST8") == 0);
+    /* The ROM's names ($00664A) by row byte 4 / 2, and the stages by byte 3 / 2. */
+    static const char *const who[4] = { "MAX  ", "AXEL ", "BLAZE", "SKATE" };
+    static const char *const stage[9] = { "ST1", "ST2", "ST3", "ST4", "ST5", "ST6", "ST7", "ST8", "END" };
+    for (unsigned k = 0; k < 36u; k++) {
+        char want[24];
+        uint8_t *const r = save.sor2_rows[0];
+        memcpy(r, row, sizeof(row));
+        r[4] = (uint8_t)(2u * (k % 4u));
+        r[3] = (uint8_t)(2u * (k / 4u));
+        (void)snprintf(want, sizeof(want), "123450 CW  %s %s", who[k % 4u], stage[k / 4u]);
+        CHECK(shelf_score_line(&save, ED_SOR2_USA, 0u, line) && strcmp(line, want) == 0 && strlen(line) <= 21u);
+    }
     CHECK(!shelf_score_line(&save, ED_SOR2_EU, 9u, line));
     save.scores[ED_SOR1_JP][0] = (sat_save_score_t){ 4294967295u, { 'A', 'B', 'C', 0 } };
-    CHECK(shelf_score_line(&save, ED_SOR1_JP, 0u, line) && strcmp(line, " 1 94967295 ABC") == 0);
+    CHECK(shelf_score_line(&save, ED_SOR1_JP, 0u, line) && strcmp(line, "94967295 ABC") == 0);
 }
 
 int
@@ -240,6 +381,9 @@ main(int argc, char **argv)
     test_launch_and_defaults();
     test_options_reach_the_handoff_and_the_save();
     test_remap();
+    test_maps_go_to_their_own_game_and_port();
+    test_furthest_stage();
+    test_the_turn();
     test_tabs_and_scores();
     if (failures == 0) {
         printf("shelf_model OK\n");

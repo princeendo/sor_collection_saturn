@@ -99,6 +99,48 @@ can_launch(const shelf_t *s, uint8_t edition)
     return edition < SAT_EDITIONS && (s->playable >> edition & 1u) != 0u;
 }
 
+bool
+shelf_turn_want(shelf_turn_t *t, const shelf_t *s, bool readable)
+{
+    if (!readable) {
+        t->box = SHELF_NONE;
+        return false;
+    }
+    for (uint8_t g = 0; g < SHELF_GAMES && t->box == SHELF_NONE; g++) {
+        if (t->spin[g] == 0u && shelf_cover(s, g) != t->edition[g]) {
+            t->box = g;
+            t->spin[g] = 1u;
+            t->wanted = shelf_cover(s, g);
+            return true;
+        }
+    }
+    if (t->box != SHELF_NONE && shelf_cover(s, t->box) != t->wanted) {
+        t->wanted = shelf_cover(s, t->box);
+        return true;
+    }
+    return false;
+}
+
+bool
+shelf_turn_step(shelf_turn_t *t, bool copied)
+{
+    const uint8_t b = t->box;
+    const bool change = b != SHELF_NONE && copied && t->spin[b] == SHELF_SPIN_FRAMES / 2u;
+    if (change) {
+        const uint8_t old = t->slot[b];
+        t->slot[b] = t->spare;
+        t->edition[b] = t->wanted;
+        t->spare = old;
+        t->box = SHELF_NONE;
+    }
+    for (unsigned g = 0; g < SHELF_GAMES; g++) {
+        if (t->spin[g] != 0u && !(t->box == g && t->spin[g] == SHELF_SPIN_FRAMES / 2u)) {
+            t->spin[g] = (uint8_t)((t->spin[g] + 1u) % SHELF_SPIN_FRAMES);
+        }
+    }
+    return change;
+}
+
 void
 shelf_init(shelf_t *s, const sat_save_t *save, uint8_t playable, uint8_t cursor)
 {
@@ -133,11 +175,14 @@ stage_limit(const sat_save_t *save, uint8_t edition)
     return top < 8u ? top : 8u;
 }
 
+/* 0, the title, or 2 and up: a new game from the title begins at stage 1, and
+ * the game takes a start stage of 1 for just that (sor2_sat_main.c). */
 static uint8_t
 stage_of(const sat_save_t *save, uint8_t edition)
 {
     const uint8_t limit = stage_limit(save, edition);
-    return save->start_stage[edition] < limit ? save->start_stage[edition] : limit;
+    const uint8_t stage = save->start_stage[edition] < limit ? save->start_stage[edition] : limit;
+    return stage < 2u ? 0u : stage;
 }
 
 /* 1: 50 logic ticks a second. SoR3 Europe's speeds are made for that, so it
@@ -185,9 +230,12 @@ change(shelf_t *s, sat_save_t *save, bool right)
         s->edition[g] = k_editions[g][i];
         break;
     }
-    case SHELF_ROW_STAGE:
-        save->start_stage[ed] = turn(stage_of(save, ed), stage_limit(save, ed) + 1u, right);
+    case SHELF_ROW_STAGE: { /* title, 2, 3, ... */
+        const uint8_t stage = stage_of(save, ed), limit = stage_limit(save, ed);
+        const uint8_t at = turn(stage != 0u ? (uint8_t)(stage - 1u) : 0u, limit < 2u ? 1u : limit, right);
+        save->start_stage[ed] = at != 0u ? (uint8_t)(at + 1u) : 0u;
         break;
+    }
     case SHELF_ROW_AUDIO:
         save->audio_mode = save->audio_mode == 0u;
         break;
@@ -365,24 +413,26 @@ bool
 shelf_score_line(const sat_save_t *save, uint8_t edition, unsigned n, char out[24])
 {
     if (shelf_game_of(edition) == 1u) {
-        /* SoR2's own row ($00BAD4): BCD score, stage in twos, character in
-         * twos, initials. */
-        const char *const who[4] = { "AXEL", "MAX", "BLAZE", is_japan(edition) ? "SAMMY" : "SKATE" };
+        /* SoR2's own row ($00BAD4): BCD score, stage in twos (8: the game was
+         * finished; the game prints ':'), character in twos, initials. The
+         * names' order is the ROM's ($00664A, $00666A). */
+        const char *const who[4] = { "MAX", "AXEL", "BLAZE", is_japan(edition) ? "SAMMY" : "SKATE" };
         const uint8_t *const r = &save->sor2_rows[SAT_SAVE_SOR2_INDEX(edition)][16u * n];
         const unsigned long score = (unsigned long)r[0] << 16 | (unsigned long)r[1] << 8 | r[2];
         if (score == 0u) {
             return false;
         }
-        (void)snprintf(out, 24u, "%2u %6lX %c%c%c %-5s %u", (n + 1u) % 100u, score, printable(r[5]),
-            printable(r[6]), printable(r[7]), who[r[4] / 2u % 4u], r[3] / 2u + 1u);
+        static const char *const stages[9] = { "ST1", "ST2", "ST3", "ST4", "ST5", "ST6", "ST7", "ST8", "END" };
+        (void)snprintf(out, 24u, "%6lX %c%c%c %-5s %s", score, printable(r[5]), printable(r[6]), printable(r[7]),
+            who[r[4] / 2u % 4u], stages[r[3] / 2u < 8u ? r[3] / 2u : 8u]);
         return true;
     }
     const sat_save_score_t *const e = &save->scores[edition][n];
     if (e->score == 0u) {
         return false;
     }
-    (void)snprintf(out, 24u, "%2u %8lu %c%c%c", (n + 1u) % 100u, (unsigned long)(e->score % 100000000u),
-        printable(e->initials[0]), printable(e->initials[1]), printable(e->initials[2]));
+    (void)snprintf(out, 24u, "%8lu %c%c%c", (unsigned long)(e->score % 100000000u), printable(e->initials[0]),
+        printable(e->initials[1]), printable(e->initials[2]));
     return true;
 }
 

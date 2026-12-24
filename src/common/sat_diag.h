@@ -125,7 +125,7 @@ typedef struct {
     uint32_t pak_vblanks;         /* VBlanks the whole check took */
     /* M1.2 shelf (LAUNCHER.BIN; over every launcher boot) */
     uint32_t shelf_frames;
-    uint32_t shelf_ticks_max;     /* FRT/128 ticks: a frame's work up to its commit, plus the last VBlank's queued writes */
+    uint32_t shelf_ticks_max;     /* FRT/128 ticks: a frame's time, commit return to commit return, less sat_video_stats' wait_ticks */
     uint32_t shelf_ticks_tick;    /* script_tick of that frame */
     uint32_t shelf_late;          /* VBlanks a frame missed (loads and launches left out) */
     uint32_t shelf_v1_dropped;    /* VDP1 lists dropped because the last was still being drawn */

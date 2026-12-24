@@ -23,6 +23,7 @@ static volatile bool s_commit_ready;
 static uint16_t s_backdrop;
 static volatile bool s_backdrop_ready;
 static sat_video_stats_t s_stats;
+static volatile uint16_t s_vin_ticks; /* timer when the last commit's VBlank came to its writes */
 static vdp1_cmdt_t s_base[3] __aligned(32);
 static bool s_text;
 static bool s_v1_at_commit; /* Yaul's variable interval: plot at the commit */
@@ -191,6 +192,7 @@ on_vblank_in(void *context)
     s_stats.vblank_in++;
     if (s_commit_ready) {
         const uint16_t t0 = cpu_frt_count_get();
+        s_vin_ticks = t0;
         commit_staged();
         s_stats.commit_ticks = (uint16_t)(cpu_frt_count_get() - t0);
         s_commit_ready = false;
@@ -256,6 +258,7 @@ sat_video_backdrop(uint16_t rgb1555)
 void
 sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count)
 {
+    uint32_t waited = 0u;
     if (s_v1_at_commit) {
         /*
          * The last list's frame change comes first: a plot started before
@@ -270,7 +273,9 @@ sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count)
          */
         if (cmdts != NULL && count != 0u) {
             if (!vdp1_sync_busy() || s_v1_swap_due) {
+                const uint16_t w0 = cpu_frt_count_get();
                 vdp1_sync_wait();
+                waited = (uint16_t)(cpu_frt_count_get() - w0);
                 uint16_t at = 0u;
                 if (s_v1_bottom[s_v1_draw] >= V1_CLEAR_FIRST_ROW) {
                     v1_clear_put();
@@ -297,7 +302,18 @@ sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count)
     }
     s_commit_ready = true;   /* written at the next VBlank-in, with the registers */
     vdp2_sync();
+    /* The VBlank handler reads the timer too, and a read inside another spoils it. */
+    const uint32_t mask = cpu_intc_mask_get();
+    cpu_intc_mask_set(15);
+    const uint16_t t1 = cpu_frt_count_get();
+    const bool early = s_commit_ready; /* the VBlank is still to come */
+    cpu_intc_mask_set(mask);
     vdp2_sync_wait();
+    /* The VBlank began `late` before s_vin_ticks. Yaul's handler ran in between,
+     * which is work, not waiting. A line is 13.3 ticks. */
+    const uint32_t late = s_stats.vin_vcnt > SAT_VIDEO_HEIGHT ? (s_stats.vin_vcnt - (uint32_t)SAT_VIDEO_HEIGHT) * 14u : 0u;
+    const uint32_t idle = early ? (uint16_t)(s_vin_ticks - t1) : 0u;
+    s_stats.wait_ticks = waited + (idle > late ? idle - late : 0u);
     s_stats.commits++;
 }
 
