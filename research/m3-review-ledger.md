@@ -152,3 +152,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-load` | 1 | `b9b5616d` (branch) | 2: an unreadable `SFX.PAK` or listing is given the wrong reason on the fault screen; the record names a change this task did not make | 5: the record leaves out the late frames' total (426), the tick after each stage start and tick 915; two figures without a source | No | Fixed: right reasons; every late frame of two whole games listed by a check build (433 and 1,097) |
 | `M1.2` | 9 | `87f5a55a` (branch) | none | none | Yes | |
 | `M1.2` | 10 | `87f5a55a` (branch) | none | none | Yes | gate passed: rounds 6, 9 and 10 clean, 9 and 10 on the final files |
+| `M3.3-load` | 2 | `ca3fd0b4` (branch) | 1: the record quotes the wrong text for an unreadable listing | 2: the same; tick 177,228 is late without its logic too | No | Fixed; the late table now also holds its size |
