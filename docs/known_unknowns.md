@@ -427,3 +427,13 @@ the Saturn. All 26 are rendered again without it
   SHA-256, so a disc build refuses a copy of the old ones.
 - **Done 2026-12-23:** the 25 looping songs pass in Mednafen on both carts, all 26 files start at zero,
   and the `M2.3-hardware` kit holds them ([record](../research/m2.3-hardware-signoff.md)). Not heard on the Saturn yet.
+
+## A CD read that never gets its sector (M1.2 review, 2026-12-24)
+
+`sat_pak_read` (`src/common/sat_pak.c`) uses Yaul's `cd_block_sectors_read`, which waits for sectors with no time limit
+([discoveries](discoveries.md)). If the CD block takes the command and then delivers nothing, for example with the lid open,
+the launcher or a game would stay on its loading screen and show no message.
+
+- **Not shown:** it comes from reading the code. In Mednafen a damaged sector is still delivered, and the CRC check then stops the load as it should.
+- **To settle:** open the lid during a load on the Saturn, when a console run is planned anyway (`M3.3-hardware` at the latest). If it hangs, give the
+  shared read a time limit; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
