@@ -23,6 +23,10 @@
  */
 #define SOR_GAME_CORE_PAK_SIZE (328u * 1024u) /* CORE_*.PAK */
 #define SOR_GAME_SCRATCH_SIZE  (32u)
+#elif SOR_GAME_ID == 1 && defined(SOR1_SLICE)
+/* SoR1's native game (M3.3-slice): CORE.PAK is 192,512 B in whole sectors. */
+#define SOR_GAME_CORE_PAK_SIZE (192u * 1024u)
+#define SOR_GAME_SCRATCH_SIZE  (32u)
 #else
 #define SOR_GAME_CORE_PAK_SIZE (416u * 1024u) /* CORE_*.PAK */
 #define SOR_GAME_SCRATCH_SIZE  (92u * 1024u)  /* VDP1 builder, VDP2 queues, scroll staging */

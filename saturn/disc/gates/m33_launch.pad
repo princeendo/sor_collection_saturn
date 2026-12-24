@@ -1,0 +1,4 @@
+# M3.3 launch: the launcher's part only. SOR1 is the shelf's first box; the native
+# SOR1.BIN then takes its pads from the route built into it (SOR1_ROUTE).
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # launch SOR1

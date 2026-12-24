@@ -14,8 +14,20 @@ SH_SRCS := launcher_main.c $(COMMON_SRCS)
 IP_TITLE := SOR COLLECTION M0
 else ifeq ($(TARGET),sor1)
 SH_PROGRAM := SOR1
+ifeq ($(SOR1_SLICE),1)
+# The native game (M3.3-slice): the lifted logic on sor1_sat_main.c, with SoR2's
+# renderer and device answers. sor1_b09.c holds the pad read the scheduler holds back
+# by --wrap, so it is compiled without LTO (SOR2_PAD_SRCS below says why).
+NOLTO_OBJS := $(SH_BUILD_PATH)/nolto-sor1_b09.o
+SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out sor1_b09.c,$(sort $(wildcard sor1_*.c))) \
+	sor2_rnd.c sor2_draw.c sor2_vdp_port.c sor2_sat_io.c $(GAME_SRCS) $(COMMON_SRCS)
+SH_CFLAGS += -DSOR_GAME_ID=1 -DSOR1_SLICE -DSOR2_SAT_IO_NO_BOUNDARY \
+	-DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
+SH_LDFLAGS += $(NOLTO_OBJS) -Wl,--wrap=sor1_pads_read
+else
 SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=1
+endif
 else ifeq ($(TARGET),sor2)
 SH_PROGRAM := SOR2
 # The lifted game logic (src/sor2/game, M2.2b), the VDP port decoder and
@@ -37,11 +49,11 @@ ifneq ($(SOR2_SLICE),0)
 # without LTO and linked as plain objects: every call to them from the
 # game's IR is then an undefined reference, which --wrap redirects.
 SOR2_PAD_SRCS := sor2_pads.c sor2_io_pads.c
-SOR2_PAD_OBJS := $(addprefix $(SH_BUILD_PATH)/nolto-,$(SOR2_PAD_SRCS:.c=.o))
+NOLTO_OBJS := $(addprefix $(SH_BUILD_PATH)/nolto-,$(SOR2_PAD_SRCS:.c=.o))
 SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out $(SOR2_PAD_SRCS),$(SOR2_SRCS)) \
 	$(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=2 -DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
-SH_LDFLAGS += $(SOR2_PAD_OBJS) -Wl,--wrap=sor2_read_pads_z80_off -Wl,--wrap=sor2_pad_frame
+SH_LDFLAGS += $(NOLTO_OBJS) -Wl,--wrap=sor2_read_pads_z80_off -Wl,--wrap=sor2_pad_frame
 else
 # The M0 stub game (the M0.2/M0.3/M2.1b gates' SOR2.BIN); the lifted code
 # is linked but unreached.
@@ -60,7 +72,7 @@ IP_TITLE ?= SOR COLLECTION M0
 
 SH_CFLAGS += -O2 -I. $(EXTRA_CFLAGS)
 # before footprint.x: DEFINED sees only symbols defined ahead of the script
-ifneq ($(findstring -DSOR2_ROUTE,$(EXTRA_CFLAGS)),)
+ifneq ($(findstring _ROUTE,$(EXTRA_CFLAGS)),)
 SH_LDFLAGS += -Wl,--defsym=__route_allow=0x8000
 endif
 SH_LDFLAGS += -Wl,-T,footprint.x
@@ -84,11 +96,11 @@ IP_1ST_READ_ADDR := 0x06004000
 
 include $(YAUL_INSTALL_ROOT)/share/post.common.mk
 
-ifneq ($(SOR2_PAD_OBJS),)
-# The slice's pad-step files without LTO (see SOR2_PAD_SRCS above).
+ifneq ($(NOLTO_OBJS),)
+# The pad-step files without LTO (see SOR2_PAD_SRCS above).
 $(SH_BUILD_PATH)/nolto-%.o: %.c
 	@mkdir -p $(dir $@)
 	$(SH_CC) $(SH_CFLAGS) $(foreach specs,$(SH_SPECS),-specs=$(specs)) -fno-lto -c -o $@ $<
 
-$(SH_BUILD_PATH)/$(SH_PROGRAM).elf: $(SOR2_PAD_OBJS)
+$(SH_BUILD_PATH)/$(SH_PROGRAM).elf: $(NOLTO_OBJS)
 endif

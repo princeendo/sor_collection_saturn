@@ -55,6 +55,11 @@
 #                        comes with M2.3-user)
 #   PACK_ARGS=...        extra pack_sor2.py options (its test knobs:
 #                        --data-align, --player-art worst, --grow)
+#   SOR1_SLICE=1         SOR1.BIN is the native game (M3.3-slice), not the stub; it
+#                        needs its packs on the disc (SOR1_PACKS=1, or AUDIO_DIR
+#                        holding SOR1/*.PAK). SOR1_ROUTE, SOR1_ROUTE_TICKS,
+#                        SOR1_STOP_TICK, SOR1_HOLD_LIFE and SOR1_END_MARK are the
+#                        SOR2_* ones below for it
 #   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
 #                        it at its first boot (needs SOR2_PACKS=1)
 #   PACK_GAME=1          the stub that streams AUDIO_TRACK and runs PAK_CHECK is
@@ -217,6 +222,15 @@ if [ -n "${SOR2_ROUTE-}" ]; then
         --name k_sor2_route --compact ${SOR2_ROUTE_TICKS:+--ticks "$SOR2_ROUTE_TICKS"}
     cp "$SOR2_ROUTE" "$output_dir/route.txt"
 fi
+if [ -n "${SOR1_ROUTE-}" ]; then
+    "$repo_dir/invenv.sh" python -m tools.saturn.pad_script "$SOR1_ROUTE" "$gen_dir/sor1_route.inc" \
+        --name k_sor1_route --compact ${SOR1_ROUTE_TICKS:+--ticks "$SOR1_ROUTE_TICKS"}
+    cp "$SOR1_ROUTE" "$output_dir/route.txt"
+fi
+sor1_flags=
+[ -z "${SOR1_STOP_TICK-}" ] || sor1_flags="$sor1_flags -DSOR1_STOP_TICK=${SOR1_STOP_TICK}u"
+[ -z "${SOR1_HOLD_LIFE-}" ] || sor1_flags="$sor1_flags -DSOR1_HOLD_LIFE"
+[ -z "${SOR1_END_MARK-}" ] || sor1_flags="$sor1_flags -DSOR1_END_MARK=1u"
 sor2_flags=
 [ -z "${SOR2_STOP_TICK-}" ] || sor2_flags="$sor2_flags -DSOR2_STOP_TICK=${SOR2_STOP_TICK}u"
 [ -z "${SOR2_P1-}" ] || sor2_flags="$sor2_flags -DSOR2_P1=$SOR2_P1"
@@ -249,12 +263,14 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" --env PACK_GAME="${PACK_GAME:-2}" \
     --env SOR2_SLICE="${SOR2_SLICE-}" --env SOR2_FLAGS="$sor2_flags" \
+    --env SOR1_SLICE="${SOR1_SLICE-}" --env SOR1_FLAGS="$sor1_flags" \
     "$sdk_image" /bin/sh -ec '
         mkdir -p /work/src && cd /work/src
         cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .
         cp /src/audio/ym_scsp.c /src/audio/ym_scsp.h /src/audio/scsp_seq68k.inc .
         cp /src/sor2/game/*.c /src/sor2/game/*.h /src/sor2/render/*.c /src/sor2/render/*.h \
             /src/sor2/saturn/*.c /src/sor2/saturn/*.h /src/sor2/sound/*.c /src/sor2/sound/*.h .
+        cp /src/sor1/game/*.c /src/sor1/game/*.h /src/sor1/saturn/*.c /src/sor1/saturn/*.h .
         # src/sor2/render includes "../game/sor2_game.h" (the repository layout).
         mkdir -p /work/game && cp /src/sor2/game/*.h /work/game/
         printf "#define SAT_AUDIO_TRACK \"AUDIO/%s\"\n" "$AUDIO_TRACK" > sat_audio_track.h
@@ -303,10 +319,17 @@ docker run --rm --platform=linux/amd64 --network=none \
                             flags="$flags -DSOR2_ROUTE"
                         fi
                     fi
+                    if [ "$target" = sor1 ] && [ "$SOR1_SLICE" = 1 ]; then
+                        flags="$flags $SOR1_FLAGS"
+                        if [ -f /work/gen/sor1_route.inc ]; then
+                            cp /work/gen/sor1_route.inc .
+                            flags="$flags -DSOR1_ROUTE"
+                        fi
+                    fi
                     program=$(echo "$target" | tr a-z A-Z) ;;
             esac
             make --no-print-directory NOCOLOR=1 TARGET=$target SH_BUILD_DIR=/work/obj/$target \
-                LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" SOR2_SLICE="${SOR2_SLICE:-0}" \
+                LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" SOR2_SLICE="${SOR2_SLICE:-0}" SOR1_SLICE="$SOR1_SLICE" \
                 /work/obj/$target/$program.bin
             size=$(wc -c < /work/obj/$target/$program.bin)
             if [ "$size" -gt 409600 ]; then
