@@ -120,3 +120,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.1` | 1 | `176cdf32` (branch `m11-gallery`) | 2 issues: a JPEG with a rotation tag stops the build; misplaced files and an absent art folder are ignored | 4 issues: BMP row padding and `spak.build`'s default have no test; the docstring's read recipe fails; the manifest estimate's pack counts | No | All fixed at `c876158a` |
 | `M1.1` | 2 | `c876158a` (branch `m11-gallery`) | none | none | Yes | |
 | `M1.1` | 3 | `eaaed086` (branch `m11-gallery`) | none | none | Yes | |
+| `M1.1` | 4 | `eaaed086` (branch `m11-gallery`) | none | none | Yes | gate passed: rounds 2, 3 and 4 clean, on the final files; to be merged after `M3.2c`, whose reports name the sources it changes |
