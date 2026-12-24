@@ -2141,3 +2141,11 @@ for while the first sounds), each song once through under random effects, random
 18.5 million frames and 1.95 million ticks, 0 differences. A request made in the 79 frames of the music's fade is lost: the
 fade's end clears the queue. The cartridge's waits for the YM2612 and its Z80 bus requests are left out; they change neither.
 Record: [m3.3-sor1-sound-driver.md](../research/m3.3-sor1-sound-driver.md).
+
+## D-146 — *SoR1*: the cartridge itself is dark for 16 to 54 frames at its screen changes; the Saturn takes 3 to 23 (M3.3-load, 2026-12-24)
+
+**Verified (Host for the cartridge, Emulator for the Saturn; `1p-axel` and `2p-good-ending`).** The cartridge unpacks a screen's art in one logic tick
+with the display dark. In the timing-exact reference such a tick lasts 16 to 54 frames: the screens at power-on, the character select, each stage's start, the bonuses and the ending. The native
+game unpacks all of it in one tick too, in 3 to 23 frames, so these late frames are not longer than the original's.
+**Not covered:** the story's map (tick 619), the title's art (914, as long as the cartridge's own) and three ticks of the ending (173,423, 177,227, 178,224). They
+are not dark for long, or not at all, on the cartridge, and are listed in the [record](../research/m3.3-load.md#late-frames) for Colin.
