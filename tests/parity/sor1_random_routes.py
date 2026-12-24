@@ -4,7 +4,9 @@ at a random tick and gone on with random pads.
 Usage: python -m tests.parity.sor1_random_routes OUT_DIR COUNT [SEED]
 
 Half keep the route's name first, so the players' life is held; half begin with
-free-, so they can die, continue and see the ranking. Half of each are jp-.
+free-, so they can die, continue and see the ranking. Half of each are jp-: cut
+from the Japanese recording where that game has one, else the USA recording
+played on a Japanese console.
 """
 
 from __future__ import annotations
@@ -51,14 +53,20 @@ def script(rng: random.Random, route: str, players: int) -> str:
     return " ".join(out) + "\n"
 
 
+def recording(jp: str, game: str) -> Path:
+    own = ROUTES / f"{jp}{game}.txt"
+    return own if own.exists() else ROUTES / f"{game}.txt"
+
+
 def main(out_dir: str, count: str, seed: str = "1") -> None:
     rng = random.Random(int(seed))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     for i in range(int(count)):
         game = GAMES[i % len(GAMES)]
-        text = (ROUTES / f"{game}.txt").read_text(encoding="utf-8")
-        name = ("jp-" if i // 6 % 2 else "") + ("free-" if i // 12 % 2 else "")
+        jp = "jp-" if i // 6 % 2 else ""
+        text = recording(jp, game).read_text(encoding="utf-8")
+        name = jp + ("free-" if i // 12 % 2 else "")
         path = out / f"{name}{game}-{seed}-{i:03}.txt"
         path.write_text(script(rng, text, int(game[0])), encoding="utf-8")
 

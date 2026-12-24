@@ -25,10 +25,12 @@
  * - $FFFF44, the console's version byte, must be $A0 on ntsc-u and $20 on ntsc-j.
  *
  * --reference-only checks the reference's side alone. --plant-wram and
- * --plant-vdp flip one native bit at that tick, which the run must reject.
+ * --plant-vdp flip one native bit at that tick, and --plant-idle releases the first
+ * player's pad on the native side from that tick on, which the run must reject.
  *
  * Usage: sor1_native_run ROM CORE.PAK SCRIPT CONSOLE RUN_DIR
  *            [--hold-life] [--reference-only] [--plant-wram TICK] [--plant-vdp TICK]
+ *            [--plant-idle TICK]
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -46,7 +48,7 @@ static md_system_t *s_ref;
 static m68k_bus_t s_bus; /* the reference's own callbacks */
 static uint32_t s_floor = STACK_TOP;
 static bool s_reference_only, s_bad, s_hold;
-static unsigned long s_plant_wram = ~0ul, s_plant_vdp = ~0ul; /* no tick */
+static unsigned long s_plant_wram = ~0ul, s_plant_vdp = ~0ul, s_plant_idle = ~0ul; /* no tick */
 static uint8_t s_version; /* $FFFF44 as this console has it */
 static m68k_t s_drv;      /* the native side's sound driver */
 static uint32_t s_drv_low; /* its lowest A7 in this call */
@@ -129,7 +131,8 @@ void sor1_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
 uint32_t sor1_dev_read(uint32_t addr, uint8_t size) {
     addr &= 0xFFFFFFu;
     if (s_head != s_tail && s_reads[s_head % READ_QUEUE].addr == addr && s_reads[s_head % READ_QUEUE].size == size) {
-        return s_reads[s_head++ % READ_QUEUE].value;
+        const uint32_t value = s_reads[s_head++ % READ_QUEUE].value;
+        return addr == 0xA10003u && s_ticks > s_plant_idle ? value | 0x3Fu : value;
     }
     (void)sor1_fault(addr, size);
     stop_logic(); /* a poll would never end */
@@ -309,7 +312,7 @@ static void open_pack(const char *core, const char *name) {
 int main(int argc, char **argv) {
     if (argc < 6) {
         fprintf(stderr, "Usage: %s ROM CORE.PAK SCRIPT CONSOLE RUN_DIR [--hold-life] [--reference-only] "
-                "[--plant-wram TICK] [--plant-vdp TICK]\n", argv[0]);
+                "[--plant-wram TICK] [--plant-vdp TICK] [--plant-idle TICK]\n", argv[0]);
         return 2;
     }
     for (int i = 6; i < argc; i++) {
@@ -317,6 +320,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--reference-only") == 0) s_reference_only = true;
         else if (strcmp(argv[i], "--plant-wram") == 0 && i + 1 < argc) s_plant_wram = strtoul(argv[++i], NULL, 10);
         else if (strcmp(argv[i], "--plant-vdp") == 0 && i + 1 < argc) s_plant_vdp = strtoul(argv[++i], NULL, 10);
+        else if (strcmp(argv[i], "--plant-idle") == 0 && i + 1 < argc) s_plant_idle = strtoul(argv[++i], NULL, 10);
         else {
             fprintf(stderr, "unknown option %s\n", argv[i]);
             return 2;

@@ -12,14 +12,16 @@
 #   ROM     default local/inputs/streets-of-rage-world.gen
 #   CORE    a CORE.PAK built before, beside its PLAYERS.PAK and ART.PAK
 #   JOBS    routes at once (default 4)
+#   COVERAGE  a file: which lines of the lifted code ran, counted over all routes
+#           (llvm-cov's text), written there
 #   MUTANT_ENTRY  the routine of the game-code fault below; default 0085A2
 # Writes OUT_DIR/native_run.txt; its last line is "native run: PASS" or
 # "native run: FAIL" ("reference: ..." in that mode). Exit 0 only on PASS.
 #
 # Native mode then replays the first route with a planted fault: one bit of work RAM
-# and one of VRAM flipped at tick 2000, and one wrong line in a hot lifted routine
+# and one of VRAM flipped at tick 2000, the first player's pad idle from that tick, and one wrong line in a hot lifted routine
 # (the first @mutant of tests/parity/sor1/$MUTANT_ENTRY.c). Each must be rejected by
-# the comparison, the first two at that tick, or the run is a FAIL.
+# the comparison, the bits at that tick and the pad after it, or the run is a FAIL.
 #
 # The report's first line names the source it was built from (sor1_native_source), and
 # CONSOLE and the scripts of ROUTE_DIR if either is set.
@@ -59,13 +61,15 @@ build() { # OUT GAME_SOURCE...
     b_out=$1
     shift
     clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
-        -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_CHECK_ALIGN \
+        ${COVERAGE:+-fprofile-instr-generate -fcoverage-mapping} -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_CHECK_ALIGN \
         -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor2/render \
         tests/parity/sor1_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \
         "$@" src/sor2/render/sor2_vdp_port.c src/common/sat_spak.c src/common/sat_crc32.c \
         src/common/sor_game_mem.c src/common/sor_fiber.c src/common/sor_fiber_host.c -o "$b_out"
 }
 build "$out/sor1_native_run" src/sor1/game/*.c
+export LLVM_PROFILE_FILE="$out/%m.profraw" # runs add to it; only a COVERAGE build writes it
+rm -f "$out"/*.profraw
 
 cat > "$out/route.sh" <<'EOF'
 #!/bin/sh
@@ -86,6 +90,10 @@ export OUT="$out" ROM="$rom" CORE="$core" ONLY="$only" ROUTE_DIR="${ROUTE_DIR:-r
 # shellcheck disable=SC2086
 printf '%s\n' $routes | xargs -P "${JOBS:-4}" -n 1 sh "$out/route.sh" || true
 
+if [ -n "${COVERAGE:-}" ]; then # before the faults below, which must not count
+    xcrun llvm-profdata merge "$out"/*.profraw -o "$out/cov.profdata"
+    xcrun llvm-cov show "$out/sor1_native_run" -instr-profile="$out/cov.profdata" src/sor1/game > "$COVERAGE"
+fi
 ok=1
 for r in $routes; do
     [ -f "$out/$r.ok" ] || ok=0
@@ -107,6 +115,7 @@ fault() { # NAME BINARY PATTERN [options]: the first route must fail with a line
 if [ "$mode" = native ]; then
     fault fault-wram "$out/sor1_native_run" '^tick 2000: 1 work RAM and 0 VDP bytes' --plant-wram 2000
     fault fault-vdp "$out/sor1_native_run" '^tick 2000: 0 work RAM and 1 VDP bytes' --plant-vdp 2000
+    fault fault-idle "$out/sor1_native_run" '^tick [0-9]\{4,\}: [0-9]* work RAM and [0-9]* VDP bytes' --plant-idle 2000
     entry=${MUTANT_ENTRY:-0085A2}
     expr=$(sed -n 's/^ \* @mutant //p' "tests/parity/sor1/$entry.c" | head -n 1)
     src=$(grep -l "@routine \$$entry" src/sor1/game/*.c)
