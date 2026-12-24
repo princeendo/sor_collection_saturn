@@ -150,3 +150,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.2` | 7 | `32fb7a82` (branch) | none | 2: no full suite since the branch moved; a commit name that is not on the branch | No | Fixed: 738 tests pass; a comment's number corrected, all six programs the same files |
 | `M1.2` | 8 | `5dd605fb` (branch) | 1: the comment's change was described but not in the commit | 1: the same | No | Committed; built again after the edit, all six programs the same files |
 | `M3.3-load` | 1 | `b9b5616d` (branch) | 2: an unreadable `SFX.PAK` or listing is given the wrong reason on the fault screen; the record names a change this task did not make | 5: the record leaves out the late frames' total (426), the tick after each stage start and tick 915; two figures without a source | No | |
+| `M1.2` | 9 | `87f5a55a` (branch) | none | none | Yes | |
