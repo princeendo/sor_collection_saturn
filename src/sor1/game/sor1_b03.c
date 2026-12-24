@@ -1,6 +1,4 @@
 /* Batch 3: the draw list's order, sprite clipping, animation and movement, fades. */
-#include <string.h>
-
 #include "sor1_game.h"
 
 enum { VDP_DATA = 0xC00000, VDP_CTRL = 0xC00004 };
@@ -8,10 +6,10 @@ enum { VDP_DATA = 0xC00000, VDP_CTRL = 0xC00004 };
 /* @routine $010412
  * `value` 32 times to the VDP data port: four tiles or 64 cells. */
 void sor1_vdp_fill(uint32_t value) {
-    uint8_t cells[128];
-    for (uint32_t i = 0; i < 4u; i++, value <<= 8) cells[i] = (uint8_t)(value >> 24);
-    for (uint32_t i = 4u; i < sizeof cells; i += 4u) memcpy(cells + i, cells, 4u);
-    sor1_dev_tiles(cells, sizeof cells);
+    uint32_t cells[32];
+    const uint32_t be = sor1_be32((const uint8_t *)&value); /* its bytes in the 68000's order */
+    for (uint32_t i = 0; i < 32u; i++) cells[i] = be;
+    sor1_dev_tiles((const uint8_t *)cells, sizeof cells);
 }
 
 /* @routine $00AEEE

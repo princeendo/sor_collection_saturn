@@ -63,8 +63,8 @@ build() { # OUT GAME_SOURCE...
     b_out=$1
     shift
     clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
-        ${COVERAGE:+-fprofile-instr-generate -fcoverage-mapping} -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_CHECK_ALIGN \
-        -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor2/render \
+        ${COVERAGE:+-fprofile-instr-generate -fcoverage-mapping} -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_RENDER -DSOR1_CHECK_ALIGN \
+        -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor2/render -Itests/parity/host_yaul \
         tests/parity/sor1_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \
         "$@" src/sor2/render/sor2_vdp_port.c src/common/sat_spak.c src/common/sat_crc32.c \
         src/common/sor_game_mem.c src/common/sor_fiber.c src/common/sor_fiber_host.c -o "$b_out"

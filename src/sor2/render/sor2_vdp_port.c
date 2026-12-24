@@ -14,6 +14,7 @@
  *   5  a data port word to an odd VRAM address is not byte-swapped
  *   6  a stretch of data port words (sor2_vdp_port_data_words) goes on
  *      with the run whatever register 15 says
+ *   7  (SOR1_RENDER) a DMA at another stride does not stop at VRAM's end
  */
 #include "sor2_vdp_port.h"
 
@@ -179,6 +180,15 @@ static void dma_68k(void) {
                 s_sink.vsram(s_sink.ctx, index, words, run);
             }
             s.addr = (uint16_t)(s.addr + 2u * run);
+#ifdef SOR1_RENDER
+        } else if (target == CODE_VRAM && ((s.addr | inc) & 1u) == 0u && inc != 0u) {
+            const uint32_t room = (0x10000u - s.addr + inc - 1u) / inc;
+            if (run > room && SOR2_VDP_PORT_MUTANT != 7) {
+                run = room;
+            }
+            s_sink.vram_step(s_sink.ctx, s.addr, inc, sor2_vdp_port_source(src, 2u * run), run);
+            s.addr = (uint16_t)(s.addr + inc * run);
+#endif
         } else {
             /* Any other stride, or VRAM from an odd address: word by word. */
             const uint8_t *w = sor2_vdp_port_source(src, 2u);

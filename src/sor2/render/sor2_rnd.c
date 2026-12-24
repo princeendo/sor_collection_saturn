@@ -53,6 +53,11 @@ enum {
 #define LS_A(c) A0((c) != 0u ? 0x08400UL : 0x08000UL)
 #define LS_B(c) A1((c) != 0u ? 0x08400UL : 0x08000UL)
 #define VCS_A(c) A0((c) != 0u ? 0x08C00UL : 0x08800UL)
+#ifdef SOR1_RENDER
+/* Planes 128 cells wide (SoR1's attract screens): each map of plane A or B has a second
+ * page for cells 64 to 127 this far on, planes B and D of its screen. */
+#define WIDE 0x0C000UL
+#endif
 
 /* VDP1 VRAM: two 64 KiB character stores. */
 #define V1_STORE(s) ((s) != 0u ? 0x20000UL : 0x10000UL)
@@ -109,7 +114,11 @@ static sor2_rnd_stats_t s_stats;
 
 /* Saved VDP2 registers for each map copy and line scroll state. */
 enum { MAP_REGS = 9, LS_REGS = 5 };
+#ifdef SOR1_RENDER
+static uint16_t s_map_regs[4][MAP_REGS]; /* [copy], [2 + copy] with planes 128 cells wide */
+#else
 static uint16_t s_map_regs[2][MAP_REGS];
+#endif
 static uint16_t s_ls_regs[2][2][LS_REGS];
 
 static const uint32_t k_bit[32] = {
@@ -450,6 +459,27 @@ static void ev_vram(void *ctx, uint16_t dest, const uint8_t *bytes, uint32_t len
     }
 }
 
+#ifdef SOR1_RENDER
+/* `n` words, `inc` bytes apart (sor2_vdp_port.h). */
+static void ev_vram_step(void *ctx, uint16_t dest, uint8_t inc, const uint8_t *words, uint32_t n) {
+    const uint32_t end = dest + (n - 1u) * inc + 2u;
+    if (ranges_met(dest, end) != 2u || ((uintptr_t)words & 1u) != 0u) {
+        for (uint32_t i = 0; i < n; i++) ev_vram(ctx, (uint16_t)(dest + i * inc), words + 2u * i, 2u);
+        return;
+    }
+    /* Only the line scroll table. */
+    const rnd_word_t *w = (const rnd_word_t *)(const void *)words;
+    uint32_t diff = 0u;
+    for (uint32_t a = dest; a < end; a += inc) {
+        rnd_word_t *const d = (rnd_word_t *)(void *)&s_vram[a];
+        const uint16_t v = *w++;
+        diff |= (uint32_t)(*d ^ v);
+        *d = v;
+    }
+    if (diff != 0u) s_hs_dirty = true;
+}
+#endif
+
 /* Everything in [lo, hi) changed (a fill or a copy; rare). */
 static void mark_range(uint32_t lo, uint32_t hi) {
     uint32_t a = lo & ~1u;
@@ -537,9 +567,36 @@ static void ev_vsram(void *ctx, uint8_t index, const uint8_t *words, uint32_t n)
     }
 }
 
+#ifdef SOR1_RENDER
+/*
+ * The window's band of rows moved (register 18; SoR1 moves it a row a tick in Stage 8's
+ * talk): only the window's cells in new rows are drawn, and only tiles where rows went
+ * are sent, not every map and tile as for the other registers of set_reg.
+ */
+static void window_rows(void) {
+    const range_t was = s_rng[4];
+    set_layout();
+    s_regs_dirty = true;
+    const range_t now = s_rng[4];
+    for (uint32_t a = now.lo; a < now.hi; a += 2u) {
+        if (a < was.lo || a >= was.hi) mark_cell(PW, (a - s_win_base) >> 1);
+    }
+    for (uint32_t a = was.lo; a < was.hi; a += 2u) {
+        uint32_t end;
+        if (!in_table(a, &end)) mark_tile(a >> 5);
+    }
+}
+#endif
+
 static void set_reg(uint8_t reg, uint8_t value) {
     if (s_reg[reg] == value) return;
     s_reg[reg] = value;
+#ifdef SOR1_RENDER
+    if (reg == 18u) {
+        window_rows();
+        return;
+    }
+#endif
     switch (reg) {
         case 2: case 3: case 4: case 12: case 16: case 17: case 18:
             /* The maps move or change shape: both copies whole. */
@@ -584,7 +641,11 @@ static void ev_regs(void *ctx, uint8_t reg, uint8_t value) {
     set_reg(reg, value);
 }
 
-static const sor2_vdp_sink_t k_sink = { ev_regs, ev_vram, ev_cram, ev_vsram, ev_fill, ev_copy, NULL };
+static const sor2_vdp_sink_t k_sink = { ev_regs, ev_vram, ev_cram, ev_vsram, ev_fill, ev_copy, NULL
+#ifdef SOR1_RENDER
+                                        , ev_vram_step
+#endif
+};
 
 const sor2_vdp_sink_t *sor2_rnd_sink(void) { return &k_sink; }
 const sor2_rnd_stats_t *sor2_rnd_stats(void) { return &s_stats; }
@@ -599,6 +660,12 @@ bool sor2_rnd_dark(void) {
 
 /* --- VDP2 setup ---------------------------------------------------------- */
 
+#ifdef SOR1_RENDER
+static vdp2_vram_t s_wide; /* setup_vdp2: WIDE for the wide maps' registers, else 0 */
+#else
+enum { s_wide = 0 };
+#endif
+
 static RND_COLD void cell_format(vdp2_scrn_t screen, vdp2_vram_t map, vdp2_vram_t chars) {
     const vdp2_scrn_cell_format_t f = {
         .scroll_screen = screen,
@@ -610,9 +677,9 @@ static RND_COLD void cell_format(vdp2_scrn_t screen, vdp2_vram_t map, vdp2_vram_
         .cp_table = chars,
         .color_palette = VDP2_CRAM_MODE_0_OFFSET(0, 0, 0),
         .map_bases.plane_a = map,
-        .map_bases.plane_b = map,
+        .map_bases.plane_b = map + s_wide,
         .map_bases.plane_c = map,
-        .map_bases.plane_d = map,
+        .map_bases.plane_d = map + s_wide,
     };
     vdp2_scrn_cell_format_set(&f);
 }
@@ -674,6 +741,17 @@ static RND_COLD void setup_vdp2(void) {
     vdp2_vram_cycp_set(&cycp);
     vdp2_cram_mode_set(0);
 
+#ifdef SOR1_RENDER
+    for (unsigned c = 0; c < 2u; c++) {
+        s_wide = WIDE;
+        cell_format(VDP2_SCRN_NBG0, MAP_A(c), B0_CHARS);
+        cell_format(VDP2_SCRN_NBG1, MAP_B(c), B1_CHARS);
+        cell_format(VDP2_SCRN_NBG3, MAP_B(c), B1_CHARS);
+        s_wide = 0u;
+        cell_format(VDP2_SCRN_NBG2, MAP_W(c), B0_CHARS);
+        map_regs(2u + c, false);
+    }
+#endif
     for (unsigned c = 0; c < 2u; c++) {
         cell_format(VDP2_SCRN_NBG0, MAP_A(c), B0_CHARS);
         cell_format(VDP2_SCRN_NBG1, MAP_B(c), B1_CHARS);
@@ -1098,6 +1176,12 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
         page = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy));
         chars = ((plane == PA ? B0_CHARS : B1_CHARS) & 0x7FFFFu) >> 5;
     }
+#ifdef SOR1_RENDER
+    if (cx >= 64u) {
+        page += WIDE / 4u;
+        cx -= 64u;
+    }
+#endif
     if (cx >= 64u || cy >= 64u) return; /* 128-cell planes: not drawn */
     uint16_t e = vram_word(base + cell * 2u);
 #if SOR2_RND_MUTANT == 1
@@ -1143,6 +1227,10 @@ static void put_plane_row(volatile uint32_t *page, uint32_t y, bool dup, uint32_
     }
     s_stats.map_cells += dup ? 128u : 64u;
     s_stats.cost += dup ? 128u : 64u;
+#ifdef SOR1_RENDER
+    /* Cells 64 to 127 (a plane's base is a multiple of 8 KiB). */
+    if (pw == 128u && (base & 128u) == 0u) put_plane_row(page + WIDE / 4u, y, dup, base + 128u, chars, pw, cy);
+#endif
 }
 
 /*
@@ -1251,7 +1339,11 @@ static void build_maps(void) {
         s_dup_have[PA][back] |= lack_a;
         s_dup_have[PB][back] |= lack_b;
         s_map_front = (uint8_t)back;
+#ifdef SOR1_RENDER
+        map_regs(s_plane_w == 128u ? 2u + back : back, true);
+#else
         map_regs(back, true);
+#endif
     }
 }
 
@@ -1402,7 +1494,11 @@ void sor2_rnd_build(void) {
     const bool on = (s_reg[1] & 0x40u) != 0u;
     s_stats.display = on ? 1u : 0u;
     if (on && ((s_reg[12] & 0x81u) != 0x81u || (s_reg[12] & 0x08u) != 0u ||
-               (s_reg[12] & 0x06u) != 0u || s_plane_w == 128u)) {
+               (s_reg[12] & 0x06u) != 0u
+#ifndef SOR1_RENDER
+               || s_plane_w == 128u
+#endif
+               )) {
         s_stats.unsupported++;
     }
     build_colors();

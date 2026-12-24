@@ -30,7 +30,8 @@
  *
  * Usage: sor1_native_run ROM CORE.PAK SCRIPT CONSOLE RUN_DIR
  *            [--hold-life] [--reference-only] [--plant-wram TICK] [--plant-vdp TICK]
- *            [--plant-idle TICK]
+ *            [--plant-idle TICK] [--pictures N]
+ * --pictures N also draws the Saturn's picture on every Nth tick (sor1_pictures.h).
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -64,6 +65,8 @@ static struct {
     uint8_t size;
 } s_reads[READ_QUEUE];
 static uint32_t s_head, s_tail;
+
+#include "sor1_pictures.h"
 
 /* --- the reference --- */
 
@@ -225,7 +228,9 @@ static bool compare(md_system_t *sys, unsigned long tick) {
     }
     if (s_reference_only) return !s_bad;
 
+    if (s_every != 0u) pictures_before(tick);
     if (tick >= 2u) sor1_vblank(); /* the reference's first frame has none (md_bus.c) */
+    if (s_every != 0u) pictures(tick);
     s_on_fiber = true;
     const bool alive = lost || sor_fiber_resume(&s_fiber);
     s_on_fiber = false;
@@ -319,6 +324,7 @@ int main(int argc, char **argv) {
     for (int i = 6; i < argc; i++) {
         if (strcmp(argv[i], "--hold-life") == 0) s_hold = true;
         else if (strcmp(argv[i], "--reference-only") == 0) s_reference_only = true;
+        else if (strcmp(argv[i], "--pictures") == 0 && i + 1 < argc) s_every = strtoul(argv[++i], NULL, 10);
         else if (strcmp(argv[i], "--plant-wram") == 0 && i + 1 < argc) s_plant_wram = strtoul(argv[++i], NULL, 10);
         else if (strcmp(argv[i], "--plant-vdp") == 0 && i + 1 < argc) s_plant_vdp = strtoul(argv[++i], NULL, 10);
         else if (strcmp(argv[i], "--plant-idle") == 0 && i + 1 < argc) s_plant_idle = strtoul(argv[++i], NULL, 10);
@@ -331,7 +337,7 @@ int main(int argc, char **argv) {
     open_pack(argv[2], "CORE.PAK");
     open_pack(argv[2], "PLAYERS.PAK");
     open_pack(argv[2], "ART.PAK");
-    const sor2_vdp_sink_t sink = vdp_shadow_sink(&s_shadow);
+    const sor2_vdp_sink_t sink = s_every != 0u ? picture_sink() : vdp_shadow_sink(&s_shadow);
     sor2_vdp_port_init(&sink);
     static uint8_t stack[1u << 20];
     sor_fiber_init(&s_fiber, stack, sizeof stack, logic, NULL);
@@ -341,7 +347,11 @@ int main(int argc, char **argv) {
         for (int i = 10; i > 1; i--) args[i] = args[i - 1];
         args[1] = "--hold-life";
     }
-    const bool pass = run_mdrt_main(s_hold ? 11 : 10, args) == 0 && s_ticks != 0u;
+    const bool pass = run_mdrt_main(s_hold ? 11 : 10, args) == 0 && s_ticks != 0u && s_wrong == 0u;
+    if (s_every != 0u) {
+        printf("pictures: %lu, %lu of them wrong\n", s_pictures, s_wrong);
+        audit();
+    }
     printf("%s %s: %lu ticks, %lu of them lost, "
            "%lu driver calls, stack floor $FF%04X\n",
            s_reference_only ? "reference" : "native run", pass ? "pass" : "FAIL", s_ticks, s_lost, s_drv_calls,

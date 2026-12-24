@@ -60,10 +60,20 @@ static void vdp_shadow_copy(void *ctx, uint16_t dest, uint16_t src, uint32_t len
     }
 }
 
+#ifdef SOR1_RENDER
+static void vdp_shadow_step(void *ctx, uint16_t dest, uint8_t inc, const uint8_t *words, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) memcpy(((vdp_shadow_t *)ctx)->vram + dest + i * inc, words + 2u * i, 2u);
+}
+#endif
+
 static inline sor2_vdp_sink_t vdp_shadow_sink(vdp_shadow_t *sh) {
     memset(sh, 0, sizeof(*sh));
     const sor2_vdp_sink_t sink = { vdp_shadow_regs, vdp_shadow_vram, vdp_shadow_cram, vdp_shadow_vsram,
-                                   vdp_shadow_fill, vdp_shadow_copy, sh };
+                                   vdp_shadow_fill, vdp_shadow_copy, sh
+#ifdef SOR1_RENDER
+                                   , vdp_shadow_step
+#endif
+    };
     return sink;
 }
 
