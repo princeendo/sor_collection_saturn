@@ -141,3 +141,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-slice` | 3 | `739557b7` (branch) | 1 issue: the character profiles in `attract` are cut off (128-cell planes), and the record does not say so | 1 issue: the cause and owner of most late screen-change frames | No | Both in the record; the fault itself is `M3.3-video`'s |
 | `M3.3-slice` | 4 | `1e7242af` (branch) | 1 issue: the late-frame table gives the `INTBACK` wait after a late commit (D-111) to other causes | 1 issue, the same table: 79% of a frame unexplained in 11676 | No | Every late frame measured with and without the wait |
 | `M3.3-slice` | 5 | `a1d3adc8` (branch) | none | none | Yes | |
+| `M3.3-slice` | 6 | `a1d3adc8` (branch) | none | none | Yes | gate passed: rounds 2, 5 and 6 clean, 5 and 6 on the final files |
