@@ -165,7 +165,7 @@ void sor1_state_clear(uint32_t object) {
 /* @routine $016C6E
  * Put the object `part` with `of`, 4 in front in depth. It shows (bit 0 of +1 clear)
  * only for frames 3, 4, $C and $D of `of`, with the opposite of its facing bit (bit 1 of
- * +9); frames 3 and $C sound as they begin. */
+ * +9); frames 3 and $C sound at their last call. */
 void sor1_part_follow(uint32_t part, uint32_t of) {
     const uint8_t frame = sor1_r8(of + 0x0Au);
     const bool first = frame == 3u || frame == 4u, second = frame == 0x0Cu || frame == 0x0Du;

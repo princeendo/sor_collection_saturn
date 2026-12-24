@@ -44,7 +44,7 @@ void sor1_state_air_frames(uint32_t player) {
 }
 
 /* @routine $007312
- * An object that moves, faster in depth each frame, up to depth $30: there it goes to
+ * An object that moves back in depth, slower each frame, up to depth $30: there it goes to
  * state 7, with $A in +$50 and bit 2 of +1 clear. */
 void sor1_to_depth_30(uint32_t object) {
     sor1_w32(object + 0x20u, sor1_r32(object + 0x20u) + 0x1000u);
