@@ -153,3 +153,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.2` | 9 | `87f5a55a` (branch) | none | none | Yes | |
 | `M1.2` | 10 | `87f5a55a` (branch) | none | none | Yes | gate passed: rounds 6, 9 and 10 clean, 9 and 10 on the final files |
 | `M3.3-load` | 2 | `ca3fd0b4` (branch) | 1: the record quotes the wrong text for an unreadable listing | 2: the same; tick 177,228 is late without its logic too | No | Fixed; the late table now also holds its size |
+| `M3.3-load` | 3 | `be8c59fd` (branch) | none | 1: the final build has 1,152 late frames with two players, outside the spread the record gives | No | Fixed in the record |
