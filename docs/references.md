@@ -50,8 +50,11 @@
     song (the area handlers at `$0098DC` and the bosses' code): 104 s: `$02`, `$12`
     Never Return Alive (bosses), `$08` Too Deep (Stage 4's second area), `$05` Jungle Base;
     89.7 s: `$00` Go Straight (Stage 1), `$0D` Wave 131 (Stage 6), `$14` Alien Power
-    (Stage 3); 44.9 s: `$11` Under Logic (Stage 4), `$16`, `$17` Ready Funk
-    (Stages 3 and 2); 29.9 s: `$13` Revenge of Mr. X, `$1A` Back to the Industry (Stage 7).
+    (Stage 3); 44.9 s: `$11` Under Logic (Stage 4), `$16` Ready Funk
+    (Stage 3); 29.9 s: `$13` Revenge of Mr. X, `$1A` Back to the Industry (Stage 7).
+  - `$17` Ready Funk (Stage 2): not by our stream's loop, which is 1,121.4 s, but by the
+    44.9 s figure that this loop repeats 25 times with small pitch changes
+    (`bgm_tables.json`), and by its scene.
   - By the scene alone: `$0A` S.O.R. Super Mix (the introduction and Stage 8; the first
     listing's length does not agree with ours), `$0B` Round Clear, `$19` Game Over. By what is left over: `$04`, the
     other In the Bar.
