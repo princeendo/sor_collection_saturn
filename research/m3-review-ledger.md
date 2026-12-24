@@ -161,3 +161,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-load` | 7 | `766ad8e7` (branch) | 1: a sentence on the two-player run with the cart is out of date | none | No | Fixed in the record |
 | `M3.3-load` | 8 | `ee2cf043` (branch) | 1: two ticks at the story's end are said to unpack tiles; they clear the planes | none | No | Fixed in the record; the speed-up is on `M3.3-video`'s list |
 | `M3.3-load` | 9 | `590f5078` (branch) | none | none | Yes | the whole record compared sentence by sentence |
+| `M3.3-load` | 10 | `590f5078` (branch) | none | none | Yes | gate passed: rounds 4, 5, 9 and 10 clean, 9 and 10 on the final files |
