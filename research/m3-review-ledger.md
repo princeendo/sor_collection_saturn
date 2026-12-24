@@ -128,3 +128,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2c` | 2 | `df6f7eae` | 1 issue: the idle-pad fault unplugs the pad, so its rejection does not show that a let-go button is caught | 3 issues in the record's new text: `$0014F2` did run; what `$018A50` and `$018A90` are; what the first line says with `COVERAGE` | No | The fault lets the buttons go; the text corrected and its other rows read again |
 | `M3.2c` | 3 | `3df17c62` | none | none | Yes | |
 | `M3.2c` | 4 | `3df17c62` | none | none | Yes | |
+| `M3.2c` | 5 | `3df17c62` | none | none | Yes | gate passed: rounds 3, 4 and 5 clean, on the final files |

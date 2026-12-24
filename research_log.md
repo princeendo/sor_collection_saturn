@@ -9,7 +9,8 @@
   set afterwards, so parity saw 4 routes. Run each step in a subshell.
 - Its first review found that no random game had been cut from a Japanese recording, as the record said: the generator took the
   USA one. Corrected, and every run repeated.
-- Next: its other review rounds, then `M3.3-slice`'s.
+- Its review closed after 5 rounds. The second found that the check's idle-pad fault unplugged the pad; now it lets the buttons go.
+- `M3.2c` and `M3.2` are Done. Next: `M3.3-slice`'s review.
 
 ## 2026-12-24 — Song test: every looping song of both games passes (Emulator)
 
