@@ -3,6 +3,8 @@ bad files, and the manifest. Every picture here is made by the test."""
 
 from __future__ import annotations
 
+import ctypes
+import os
 import shutil
 import struct
 import subprocess
@@ -15,6 +17,9 @@ from tools.disc import manifest
 from tools.pack import make_launcher_art as art
 from tools.pack import pack_gallery, spak
 from tools.pack.rom_catalog import EDITIONS
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "saturn" / "disc" / "build_collection.sh"
 
 RED, GREEN, BLUE = (248, 0, 0), (0, 248, 0), (0, 0, 248)
 EDITION = {name: number for name, number, _, _ in EDITIONS}
@@ -71,7 +76,7 @@ def test_the_font_draws_every_character_differently() -> None:
 @pytest.fixture(scope="module")
 def plain(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
     """The packs without a local/art folder."""
-    return pack_gallery.build(tmp_path_factory.mktemp("art") / "absent")
+    return pack_gallery.build(tmp_path_factory.mktemp("art"))
 
 
 @needs_sips
@@ -128,8 +133,9 @@ def test_own_covers_replace_by_edition_then_game(
 @needs_sips
 def test_gallery_pages_are_tiled_in_name_order(tmp_path: Path) -> None:
     folder = tmp_path / "gallery" / "sor2"
-    # 100 x 70: two columns and two rows of tiles, the last ones part filled.
-    page = [[(8 * (x // 8), 8 * (y // 8), 128) for x in range(100)] for y in range(70)]
+    # 101 x 70: two columns and two rows of tiles, the last ones part filled,
+    # and a width whose rows the BMP pads.
+    page = [[(8 * (x // 8), 8 * (y // 8), 128) for x in range(101)] for y in range(70)]
     folder.mkdir(parents=True)
     (folder / "02.png").write_bytes(art.png(page))
     solid(folder / "01.png", RED, 768, 1152)
@@ -139,20 +145,20 @@ def test_gallery_pages_are_tiled_in_name_order(tmp_path: Path) -> None:
     assert sorted(packs) == ["COVERS.PAK", "GAL_SOR2.PAK"]
     got = entries(packs["GAL_SOR2.PAK"])
     assert spak.parse(packs["GAL_SOR2.PAK"]).data_offset == 2048
-    assert [v[:2] for v in got.values()] == [(384, 576), (100, 70), (576, 230)]
+    assert [v[:2] for v in got.values()] == [(384, 576), (101, 70), (576, 230)]
     assert [len(v[3]) for v in got.values()] == [54 * 8192, 4 * 8192, 36 * 8192]
     assert got[0][3] == rgb1555(RED) * (384 * 576)
     data = got[1][3]
     for y in range(128):
         for x in range(128):
             at = 8192 * (y // 64 * 2 + x // 64) + 2 * (y % 64 * 64 + x % 64)
-            want = rgb1555(page[y][x]) if x < 100 and y < 70 else b"\0\0"
+            want = rgb1555(page[y][x]) if x < 101 and y < 70 else b"\0\0"
             assert data[at : at + 2] == want, (x, y)
 
 
 @needs_sips
 def test_jpeg_and_paletted_png(tmp_path: Path) -> None:
-    folder = tmp_path / "gallery" / "SOR1"
+    folder = tmp_path / "art" / "gallery" / "SOR1"
     source = solid(tmp_path / "source.png", (200, 40, 80), 64, 64)
     folder.mkdir(parents=True)
     subprocess.run(
@@ -172,7 +178,7 @@ def test_jpeg_and_paletted_png(tmp_path: Path) -> None:
         + chunk(b"IDAT", zlib.compress(bytes((0, 2, 0, 1))))
         + chunk(b"IEND", b"")
     )
-    got = entries(pack_gallery.build(tmp_path)["GAL_SOR1.PAK"])
+    got = entries(pack_gallery.build(tmp_path / "art")["GAL_SOR1.PAK"])
     (value,) = struct.unpack_from(">H", got[0][3], 8192 - 2)
     assert abs((value & 31) - 25) <= 1 and value >> 15 == 1
     assert abs((value >> 5 & 31) - 5) <= 1 and abs((value >> 10 & 31) - 10) <= 1
@@ -217,6 +223,11 @@ WIDE = art.png([[RED] * (pack_gallery.MAX_SIDE + 1)])
         ("gallery/sor1/1.pdf", b"%PDF", "only .png"),
         ("gallery/sor4/1.png", GOOD, "sor1, sor2, sor3"),
         ("gallery/1.png", GOOD, "sor1, sor2, sor3"),
+        ("SOR1.png", GOOD, "holds covers/ and gallery/"),
+        ("cover/SOR1.png", GOOD, "holds covers/ and gallery/"),
+        ("galery/sor1/1.png", GOOD, "holds covers/ and gallery/"),
+        ("covers", GOOD, "not a folder"),
+        ("gallery", GOOD, "not a folder"),
     ],
 )
 def test_a_bad_file_stops_the_build_and_is_named(
@@ -232,8 +243,11 @@ def test_a_bad_file_stops_the_build_and_is_named(
     out = tmp_path / "out"
     assert pack_gallery.main([str(out), "--art", str(tmp_path / "art")]) == 1
     message = capsys.readouterr().err
-    named = path.parent if name.startswith("gallery/sor4") else path
-    assert str(named) in message and why in message
+    folders = [
+        f for f in ("cover", "galery", "gallery/sor4") if name.startswith(f"{f}/")
+    ]
+    named = tmp_path / "art" / (folders or [name])[0]
+    assert f"{named}: " in message and why in message
     assert not out.exists()
 
 
@@ -276,11 +290,167 @@ def test_the_full_disc_manifest_fits_with_the_gallery() -> None:
     stream, _ = adp.build(
         pcm[:36_000], pcm[:36_000], adp.RATE, (500, 36_000), (pcm[:head], pcm[:head])
     )
-    counts = {"SOR1": 4, "SOR2": 23, "SOR3": 26}
+    counts = {"SOR1": 4, "SOR2": 25, "SOR3": 19}
     packs = [(f"{d}/P{i}.PAK", b"x") for d, n in counts.items() for i in range(n)]
     packs += [(f"AUDIO/S{1 + i % 3}_{i:02X}.ADP", stream) for i in range(90)]
     packs += [("GALLERY/COVERS.PAK", b"x")]
     packs += [(f"GALLERY/GAL_{g}.PAK", b"x") for g in pack_gallery.GAMES]
     files = [(name, b"x") for name in manifest.TARGETS]
     blob = manifest.build(files, packs, [(i, 1, True, 0) for i in range(8)])
-    assert len(blob) == 6692  # of MAX_MANIFEST_BYTES, 8,192
+    assert len(blob) == 6532  # of MAX_MANIFEST_BYTES, 8,192
+
+
+@needs_sips
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_a_photo_is_packed_upright(orientation: int, tmp_path: Path) -> None:
+    # Stored wide, red on the left and blue on the right.
+    source = tmp_path / "source.png"
+    source.write_bytes(art.png([[RED] * 600 + [BLUE] * 600] * 800))
+    plain = tmp_path / "plain.jpg"
+    subprocess.run(
+        ["sips", "-s", "format", "jpeg", source, "--out", plain],
+        check=True,
+        capture_output=True,
+    )
+    entry = struct.pack(">HHHIHH", 1, 0x112, 3, 1, orientation, 0)
+    exif = b"Exif\0\0MM\0*\0\0\0\x08" + entry + bytes(4)
+    data = plain.read_bytes()
+    segment = b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+    page = tmp_path / "art" / "gallery" / "sor1" / "1.jpg"
+    page.parent.mkdir(parents=True)
+    page.write_bytes(data[:2] + segment + data[2:])
+
+    turned = orientation >= 5
+    upright = pack_gallery.load(page)
+    want = (384, 576) if turned else (576, 384)
+    assert (upright.width, upright.height) == want
+    cover = pack_gallery.load(page, (128, 176))
+    assert (cover.width, cover.height) == (128, 176)
+    first_is_red = orientation in (1, 4, 5, 6)  # the top or the left half
+    for p in (upright, cover):
+        near = 2 * (8 * p.width + 8)
+        far = 2 * ((p.height - 8) * p.width + 8) if turned else near + 2 * p.width - 32
+        (a,), (b,) = (struct.unpack_from(">H", p.data, at) for at in (near, far))
+        red, blue = (a, b) if first_is_red else (b, a)
+        assert red & 31 > 24 and red >> 10 & 31 < 6
+        assert blue & 31 < 6 and blue >> 10 & 31 > 24
+
+
+@needs_sips
+def test_a_transparent_part_stays_so_when_resized(tmp_path: Path) -> None:
+    source = tmp_path / "1.png"
+    source.write_bytes(art.png([[art.KEY] * 128 + [RED] * 128] * 352))
+    data = pack_gallery.load(source, (128, 176)).data
+    assert data[2 * 128 * 88 : 2 * 128 * 88 + 100] == bytes(100)
+    assert data[2 * 128 * 89 - 100 : 2 * 128 * 89] == rgb1555(RED) * 50
+
+
+def test_bmp_rows_from_the_bottom_up_and_other_depths() -> None:
+    def bmp(height: int, bits: int, body: bytes) -> bytes:
+        head = b"BM" + struct.pack("<IIIIiiHH", 0, 0, 54, 40, 1, height, 1, bits)
+        return head.ljust(54, b"\0") + body
+
+    path = Path("x.png")
+    rows = bytes((0, 0, 248, 0)) + bytes((248, 0, 0, 0))  # red, then blue; BGR
+    up = pack_gallery.read_bmp(path, bmp(2, 24, rows))
+    down = pack_gallery.read_bmp(path, bmp(-2, 24, rows))
+    assert (up.width, up.height) == (down.width, down.height) == (1, 2)
+    assert up.data == rgb1555(BLUE) + rgb1555(RED)
+    assert down.data == rgb1555(RED) + rgb1555(BLUE)
+    with pytest.raises(ValueError, match=r"x\.png: 8-bit"):
+        pack_gallery.read_bmp(path, bmp(1, 8, b"\0" * 4))
+    with pytest.raises(ValueError, match=r"x\.png: this kind"):
+        pack_gallery.read_bmp(path, b"no header")
+
+
+def test_only_the_default_art_folder_may_be_absent(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    absent = tmp_path / "absent"
+    assert pack_gallery.main([str(tmp_path / "out"), "--art", str(absent)]) == 1
+    assert f"{absent}: not a folder" in capsys.readouterr().err
+    seen: list[Path | None] = []
+
+    def build(where: Path | None) -> dict[str, bytes]:
+        seen.append(where)
+        return {}
+
+    monkeypatch.setattr(pack_gallery, "build", build)
+    monkeypatch.setattr(pack_gallery, "LOCAL_ART", absent)
+    assert pack_gallery.main([str(tmp_path / "out")]) == 0
+    absent.symlink_to(tmp_path / "nowhere")  # a broken link is not "absent"
+    assert pack_gallery.main([str(tmp_path / "out")]) == 0
+    assert seen == [None, absent]
+
+
+def test_without_sips_the_message_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    assert pack_gallery.main([str(tmp_path / "out"), "--art", str(tmp_path)]) == 1
+    assert "needs macOS (sips)" in capsys.readouterr().err
+
+
+def run_script(cwd: Path, art_dir: str) -> str:
+    """build_collection.sh up to a failure before the container starts."""
+    env = {k: v for k, v in os.environ.items() if k != "AUDIO_DIR"}
+    env |= {"SOR2_SLICE": "0", "ART_DIR": art_dir, "SOR2_PACKS": "", "SOR1_PACKS": ""}
+    run = subprocess.run(
+        ["sh", str(SCRIPT), "arttest"],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    for line in run.stderr.splitlines():
+        if line.startswith("Build directory: "):
+            shutil.rmtree(line.removeprefix("Build directory: "))
+    assert run.returncode == 1, run.stderr
+    return run.stderr
+
+
+def test_the_build_script_takes_art_dir_from_the_callers_folder(tmp_path: Path) -> None:
+    (tmp_path / "mine" / "galery").mkdir(parents=True)  # stops the packer
+    message = run_script(tmp_path, "mine")
+    assert f"{(tmp_path / 'mine' / 'galery').resolve()}: the art folder" in message
+    assert "ART_DIR: no such folder: absent" in run_script(tmp_path, "absent")
+
+
+def test_equal_entries_are_stored_once_only_when_asked() -> None:
+    pair = [spak.Entry(1, 4, b"same"), spak.Entry(2, 4, b"same")]
+    plain = spak.parse(spak.build(spak.KIND_CORE, 0, pair))
+    assert [at for _, _, at, _ in plain.index] == [0, 4] and len(plain.data) == 8
+    shared = spak.parse(spak.build(spak.KIND_CORE, 0, pair, share=True))
+    assert [at for _, _, at, _ in shared.index] == [0, 0] and len(shared.data) == 4
+
+
+def test_the_saturn_reader_needs_the_first_sector_and_the_files_size(
+    tmp_path: Path,
+) -> None:
+    """The docstring's recipe, with src/common/sat_spak.c on the host."""
+    compiler = shutil.which("clang")
+    if compiler is None:
+        pytest.skip("clang not available")
+    common, library = REPO / "src" / "common", tmp_path / "spak.so"
+    sources = [common / "sat_spak.c", common / "sat_crc32.c"]
+    subprocess.run(
+        [compiler, "-shared", "-fPIC", f"-I{common}", *sources, "-o", library],
+        check=True,
+    )
+    reader = ctypes.CDLL(str(library))
+    reader.sat_spak_entry.restype = ctypes.c_void_p
+    pages = [spak.Entry(i, 64 << 16 | 64, bytes([i + 1]) * 8192) for i in range(3)]
+    blob = spak.build(spak.KIND_GALLERY, 0, pages, 2048, 2048)
+    sector = ctypes.create_string_buffer(blob[:2048], 2048)
+    pack = ctypes.create_string_buffer(64)  # sat_spak_t
+    assert reader.sat_spak_open_index(pack, sector, 2048) == 1  # BAD_HEADER
+    assert reader.sat_spak_open_index(pack, sector, len(blob)) == 0
+    size, word = ctypes.c_uint32(), ctypes.c_uint32()
+    at = reader.sat_spak_entry(pack, 2, ctypes.byref(size), ctypes.byref(word))
+    place = at - ctypes.addressof(sector)
+    assert (size.value, word.value) == (8192, 64 << 16 | 64)
+    assert blob[place : place + 8192] == pages[2].data
+    assert (
+        reader.sat_spak_entry(pack, 3, ctypes.byref(size), ctypes.byref(word)) is None
+    )

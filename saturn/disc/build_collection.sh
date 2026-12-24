@@ -26,8 +26,8 @@
 #                        untracked, from the user's ROM). Without it the games
 #                        run Streamed mode with no stream and no SFX bank.
 #   ART_DIR=DIR          the folder of your own covers and gallery pages
-#                        (default local/art, which may be absent; layout in
-#                        assets/launcher/README.md)
+#                        (default local/art, which may be absent; a folder
+#                        named here may not; layout in assets/launcher/README.md)
 #   SOR1_PACKS=1         run tools/pack/pack_sor1.py and put /SOR1/*.PAK on the disc
 #                        (M3.1c), and check that AUDIO_DIR gave an .ADP for
 #                        every SoR1 music request; a failure stops the build
@@ -116,6 +116,12 @@ sdk_image=docker.io/ijacquez/yaul@sha256:68f7dc6fe3997e84941cc058bbde03c9dd2c79b
 label=${1:-collection}
 program=sor-collection
 
+# Taken from the caller's folder, as AUDIO_DIR is: the packer runs in $repo_dir.
+art_dir=
+if [ -n "${ART_DIR-}" ]; then
+    art_dir=$(CDPATH='' cd -- "$ART_DIR" 2> /dev/null && pwd) || { echo "ART_DIR: no such folder: $ART_DIR" >&2; exit 1; }
+fi
+
 mkdir -p "$repo_dir/build"
 output_dir=$(mktemp -d "$repo_dir/build/$label.XXXXXX")
 printf 'Build directory: %s\n' "$output_dir" >&2
@@ -134,7 +140,7 @@ if [ -n "${AUDIO_DIR-}" ]; then
 fi
 # The launcher's covers, font and icons, and any gallery pages (M1.1).
 (cd "$repo_dir" && ./invenv.sh python -m tools.pack.pack_gallery "$output_dir/audio/GALLERY" \
-    --art "${ART_DIR:-$repo_dir/local/art}") >&2
+    ${art_dir:+--art "$art_dir"}) >&2
 if [ -n "${SOR2_PACKS-}" ]; then
     jp_work="$output_dir/jp-work"
     mkdir -p "$jp_work"

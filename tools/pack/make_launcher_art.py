@@ -225,7 +225,7 @@ def lettering(
             c.fill(
                 [
                     [(px + dx, py + dy) for px, py in (place(pen + x, y) for x, y in g)]
-                    for g in LETTERS.get(ch, [])
+                    for g in (LETTERS[ch] if ch != " " else [])
                 ],
                 paint,
             )

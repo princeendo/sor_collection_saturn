@@ -1,19 +1,22 @@
 """Pack the launcher's covers, UI art and gallery pages: /GALLERY/*.PAK (M1.1).
 
-    python -m tools.pack.pack_gallery OUT_DIR [--art local/art]
+    python -m tools.pack.pack_gallery OUT_DIR [--art DIR]
 
 Pictures come from the committed clean-room art (assets/launcher/), replaced
 or joined by the user's own files under --art (untracked; its layout and the
-memory budget are in assets/launcher/README.md). No such folder: the
-clean-room art alone.
+memory budget are in assets/launcher/README.md). Without --art, local/art is
+optional: when it is absent, the clean-room art alone.
 
 Both kinds of pack are SPAKs (spak.py; Saturn reader src/common/sat_spak.c),
 with ids in place of cartridge addresses. In each index entry the "bytes it
 takes in the cartridge" word holds a picture's size instead, width << 16 |
 height, so sat_spak_entry() returns bytes and size together. The index fits
 the file's first 2,048-byte sector and every entry's data starts on a sector:
-read sector 0 into memory, check it with sat_spak_open_index(), then read only
-the pictures needed from the disc. Pixels are big-endian RGB1555 as VDP1 takes
+read sector 0 into memory, check it with sat_spak_open_index(), passing the
+whole file's size and not 2,048 (that gives SAT_SPAK_BAD_HEADER: the data would
+not fit), then read only the pictures needed from the disc: the pointer
+sat_spak_entry() returns, less the start of sector 0 in memory, is the
+picture's place in the file. Pixels are big-endian RGB1555 as VDP1 takes
 them: bit 15 set, blue 14-10, green 9-5, red 4-0; 0x0000 is transparent and
 black is stored as 0x8421.
 
@@ -56,6 +59,7 @@ from tools.pack.rom_catalog import EDITIONS
 
 REPO = Path(__file__).resolve().parents[2]
 ASSETS = REPO / "assets" / "launcher"
+LOCAL_ART = REPO / "local" / "art"
 SECTOR = 2048
 FACES = (("", 128, 176), ("_SPINE", 24, 176), ("_BACK", 128, 176))
 FONT_ID, ICONS_ID = 0x100, 0x101
@@ -115,14 +119,20 @@ class Picture:
         return self.width << 16 | self.height
 
 
-def read_bmp(path: Path, bmp: bytes) -> Picture:
+def bmp_size(path: Path, bmp: bytes) -> tuple[int, int]:
     if bmp[:2] != b"BM":
         raise ValueError(f"{path}: this kind of picture is not supported")
+    width, height = struct.unpack_from("<ii", bmp, 18)
+    return width, abs(height)
+
+
+def read_bmp(path: Path, bmp: bytes) -> Picture:
+    width, height = bmp_size(path, bmp)
     (start,) = struct.unpack_from("<I", bmp, 10)
-    width, high, _, bits = struct.unpack_from("<iiHH", bmp, 18)
+    high, _, bits = struct.unpack_from("<iHH", bmp, 22)
     if bits not in (24, 32):
         raise ValueError(f"{path}: {bits}-bit picture is not supported")
-    height, step = abs(high), bits // 8
+    step = bits // 8
     stride = (width * step + 3) & ~3
     out = bytearray()
     for y in range(height):
@@ -156,35 +166,43 @@ def load(path: Path, target: tuple[int, int] | None = None) -> Picture:
         raise ValueError(
             f"{path}: {width} x {height} pixels, over the limit of {MAX_SIDE} a side"
         )
-    if target is None:
-        box = (PAGE_LONG, PAGE_SHORT) if width > height else (PAGE_SHORT, PAGE_LONG)
-        k = min(1.0, box[0] / width, box[1] / height)
-        target = max(1, round(width * k)), max(1, round(height * k))
-    # Matching to sRGB also makes sips write true colour: it writes a
-    # paletted picture as a BMP without its header.
-    args = ["-m", SRGB, "-s", "format", "bmp"]
-    if target != (width, height):
-        args += ["-z", str(target[1]), str(target[0])]
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "picture.bmp"
-        sips(path, *args, str(path), "--out", str(out))
+        # Matching to sRGB also makes sips write true colour: it writes a
+        # paletted picture as a BMP without its header.
+        sips(path, "-m", SRGB, "-s", "format", "bmp", str(path), "--out", str(out))
+        # Only now is a photo's rotation tag applied, so measure again and
+        # resize the upright picture.
+        with out.open("rb") as bmp:
+            width, height = bmp_size(path, bmp.read(54))
+        if target is None:
+            box = (PAGE_LONG, PAGE_SHORT) if width > height else (PAGE_SHORT, PAGE_LONG)
+            k = min(1.0, box[0] / width, box[1] / height)
+            target = max(1, round(width * k)), max(1, round(height * k))
+        if target != (width, height):
+            small = Path(tmp) / "small.bmp"
+            size = str(target[1]), str(target[0])
+            sips(path, "-z", *size, str(out), "--out", str(small))
+            out = small
         picture = read_bmp(path, out.read_bytes())
     if (picture.width, picture.height) != target:
         raise ValueError(f"{path}: decoded to the wrong size")
     return picture
 
 
-def files_in(folder: Path) -> list[Path]:
-    """Everything but dot files, in name order; an absent folder is empty."""
-    if not folder.exists():
+def files_in(folder: Path | None) -> list[Path]:
+    """Everything but dot files, in name order; None is empty."""
+    if folder is None:
         return []
+    if not folder.is_dir():
+        raise ValueError(f"{folder}: not a folder")
     return sorted(
         (p for p in folder.iterdir() if not p.name.startswith(".")),
         key=lambda p: p.name,
     )
 
 
-def cover_files(folder: Path) -> dict[str, Path]:
+def cover_files(folder: Path | None) -> dict[str, Path]:
     """The folder's covers by upper-case stem (SOR2_JP_SPINE)."""
     titles = [*GAMES, *(name for name, *_ in EDITIONS)]
     allowed = {title + face for title in titles for face, _, _ in FACES}
@@ -202,8 +220,9 @@ def cover_files(folder: Path) -> dict[str, Path]:
     return out
 
 
-def pack_covers(art: Path) -> bytes:
-    sources = (cover_files(art / "covers"), cover_files(ASSETS / "covers"))
+def pack_covers(own: Path | None) -> bytes:
+    """`own`: the user's covers folder."""
+    sources = (cover_files(own), cover_files(ASSETS / "covers"))
     loaded: dict[Path, Picture] = {}
     entries = []
     for name, edition, game, _ in EDITIONS:
@@ -261,29 +280,38 @@ def pack_pages(files: Sequence[Path]) -> bytes:
     return spak.build(spak.KIND_GALLERY, 0, entries, SECTOR, SECTOR)
 
 
-def build(art: Path) -> dict[str, bytes]:
-    """File name -> bytes of every pack."""
+def build(art: Path | None) -> dict[str, bytes]:
+    """File name -> bytes of every pack; None: the clean-room art alone."""
+    top: dict[str, Path] = {}
+    for path in files_in(art):
+        name = path.name.lower()
+        if name not in ("covers", "gallery") or name in top:
+            raise ValueError(f"{path}: the art folder holds covers/ and gallery/")
+        top[name] = path
     out = {}
     seen: dict[str, Path] = {}
-    for folder in files_in(art / "gallery"):
+    for folder in files_in(top.get("gallery")):
         game = folder.name.upper()
         if game not in GAMES or not folder.is_dir() or game in seen:
             raise ValueError(f"{folder}: gallery/ holds the folders sor1, sor2, sor3")
         seen[game] = folder
         if pages := files_in(folder):
             out[f"GAL_{game}.PAK"] = pack_pages(pages)
-    out["COVERS.PAK"] = pack_covers(art)
+    out["COVERS.PAK"] = pack_covers(top.get("covers"))
     return out
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Pack /GALLERY (M1.1).")
     parser.add_argument("out", type=Path)
-    parser.add_argument("--art", type=Path, default=REPO / "local" / "art")
+    parser.add_argument("--art", type=Path, help="default: local/art, if it exists")
     args = parser.parse_args(argv)
+    art = args.art
+    if art is None and (LOCAL_ART.exists() or LOCAL_ART.is_symlink()):
+        art = LOCAL_ART
     try:
-        packs = build(args.art)
-    except ValueError as exc:
+        packs = build(art)
+    except (ValueError, OSError) as exc:
         print(f"pack_gallery: {exc}", file=sys.stderr)
         return 1
     args.out.mkdir(parents=True, exist_ok=True)

@@ -23,10 +23,11 @@ docstring gives the pack format.
 ## Your own art
 
 Put your files under `local/art/` (never tracked). `ART_DIR=DIR` gives
-`saturn/disc/build_collection.sh` another folder. PNG and JPEG only, at most
+`saturn/disc/build_collection.sh` another folder, which must exist. It holds
+`covers/` and `gallery/` and nothing else. PNG and JPEG only, at most
 8,192 pixels a side. A damaged, oversized or misnamed file stops the build with
 a message that names it. Files whose names start with a dot are ignored, and
-capitals do not matter.
+capitals do not matter. A photo's rotation tag is applied.
 
 **Covers:** `local/art/covers/<title>[_spine|_back].png` (or `.jpg`, `.jpeg`).
 `<title>` is an edition (`SOR1_USA`, `SOR1_JP`, `SOR2_USA`, `SOR2_JP`,
