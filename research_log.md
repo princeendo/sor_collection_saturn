@@ -7,7 +7,7 @@
 - Longest shelf frame 957 of 1,500 FRT/128 ticks, none late, on both cartridge settings. The card's choices reach the game and
   survive a restart; a failed launch stays on the shelf; foreign saves are untouched.
 - A build with `PAD_SCRIPT` still gets the M0 text shelf, so the older gates run as before; `PAD_SHELF=1` scripts the 3D one.
-- Not run on a Saturn. No menu music yet. Next: its review, then `M1.3`.
+- Not run on a Saturn. No menu music yet. Review: 10 rounds. Next: `M1.3-sound`, then `M3.3-audio`.
 
 ## 2026-12-24 — M3.3-slice: the first native `SOR1.BIN` plays Stage 1 in Mednafen (Emulator)
 
