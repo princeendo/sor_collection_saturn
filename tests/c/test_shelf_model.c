@@ -211,7 +211,6 @@ test_remap(void)
     CHECK(s.screen == SHELF_CARD && memcmp(&before, &save, sizeof(save)) == 0);
 }
 
-/* Each game and port has its own buttons. */
 /* The words on the card, tied to the values the game and the pad code read. */
 static void
 test_words_name_their_values(void)
@@ -257,6 +256,150 @@ test_words_name_their_values(void)
     }
 }
 
+/* Every edition: its game, title, region, and only its own pads and scores on the card. */
+static void
+test_each_edition_shows_its_own(void)
+{
+    static const struct { uint8_t edition; uint8_t game; const char *title; const char *region; } all[SAT_EDITIONS] = {
+        { ED_SOR1_USA, 0u, "STREETS OF RAGE", "USA" }, { ED_SOR1_JP, 0u, "BARE KNUCKLE", "JAPAN" },
+        { ED_SOR2_USA, 1u, "STREETS OF RAGE 2", "USA" }, { ED_SOR2_JP, 1u, "BARE KNUCKLE II", "JAPAN" },
+        { ED_SOR2_EU, 1u, "STREETS OF RAGE 2", "EUROPE" }, { ED_SOR3_USA, 2u, "STREETS OF RAGE 3", "USA" },
+        { ED_SOR3_JP, 2u, "BARE KNUCKLE III", "JAPAN" }, { ED_SOR3_EU, 2u, "STREETS OF RAGE 3", "EUROPE" },
+    };
+    for (unsigned i = 0; i < SAT_EDITIONS; i++) {
+        const uint8_t ed = all[i].edition;
+        const unsigned g = all[i].game;
+        char line[24], want[24];
+        start(BIT(ed), (uint8_t)g);
+        CHECK(shelf_game_of(ed) == g && s.edition[g] == ed && shelf_cover(&s, g) == ed);
+        CHECK(strcmp(shelf_title(g, ed), all[i].title) == 0 && strcmp(shelf_region(ed), all[i].region) == 0);
+        CHECK(strcmp(value(SHELF_ROW_EDITION), all[i].region) == 0);
+        for (unsigned v = 0; v < 3u; v++) { /* this game's profile, not another's */
+            memset(save.pad_profile, (int)((v + 1u) % 3u), sizeof(save.pad_profile));
+            save.pad_profile[g][1] = (uint8_t)v;
+            CHECK(strcmp(value(SHELF_ROW_PORT2), v == 0u ? "6-BUTTON" : v == 1u ? "CLASSIC" : "CUSTOM") == 0);
+        }
+        /* A row for each edition, with its number in the score. */
+        for (unsigned e = 0; e < SAT_EDITIONS; e++) {
+            if (all[e].game == 1u) {
+                uint8_t *const r = &save.sor2_rows[SAT_SAVE_SOR2_INDEX(all[e].edition)][16u * 2u];
+                memset(r, 0, 16u);
+                r[1] = (uint8_t)(0x10u + e);
+                memcpy(r + 5, "XYZ", 3u);
+            } else {
+                save.scores[all[e].edition][2] = (sat_save_score_t){ 1000u + e, { 'X', 'Y', 'Z', 0 } };
+            }
+        }
+        if (g == 1u) {
+            (void)snprintf(want, sizeof(want), "  1%X00 XYZ MAX   ST1", i);
+        } else {
+            (void)snprintf(want, sizeof(want), "    %u XYZ", 1000u + i);
+        }
+        CHECK(shelf_score_line(&save, ed, 2u, line) && strcmp(line, want) == 0);
+        CHECK(!shelf_score_line(&save, ed, 1u, line) && !shelf_score_line(&save, ed, 3u, line));
+    }
+}
+
+/* Buttons without a job do nothing, the way back works, and messages are the right ones. */
+static void
+test_every_button_on_every_screen(void)
+{
+    static const uint16_t idle[5] = { SAT_BTN_X, SAT_BTN_Y, SAT_BTN_Z, SAT_BTN_L, SAT_BTN_R };
+    static const uint16_t leave[4] = { SAT_BTN_A, SAT_BTN_B, SAT_BTN_C, SAT_BTN_START };
+    start(0xFFu, SHELF_GAMES);
+    CHECK(s.cursor == 0u);
+    start(0u, 0u);
+    (void)press(SAT_BTN_A);
+    CHECK(strcmp(s.message, "THIS GAME IS NOT ON THIS DISC") == 0);
+
+    start(0xFFu, 1u);
+    for (unsigned k = 0; k < 10u; k++) { /* on the boxes, then on the tabs */
+        if (k == 5u) {
+            (void)press(SAT_BTN_DOWN);
+        }
+        const shelf_t was = s;
+        (void)press(idle[k % 5u]);
+        CHECK(memcmp(&was, &s, sizeof(s)) == 0);
+    }
+    CHECK(s.screen == SHELF_TABS && s.tab == 0u);
+    (void)press(SAT_BTN_A);
+    CHECK(strcmp(s.message, "THE SOUND ROOM IS NOT THERE YET") == 0);
+    (void)press(SAT_BTN_LEFT);
+    CHECK(s.tab == 1u && s.message == NULL);
+    (void)press(SAT_BTN_START);
+    CHECK(strcmp(s.message, "THE GALLERY IS NOT THERE YET") == 0);
+    (void)press(SAT_BTN_RIGHT);
+    CHECK(s.tab == 0u);
+    (void)press(SAT_BTN_B);
+    CHECK(s.screen == SHELF_BOXES);
+
+    (void)press(SAT_BTN_A);
+    for (unsigned i = 0; i < 4u; i++) {
+        to_row(SHELF_ROW_SCORES);
+        (void)press(SAT_BTN_A);
+        CHECK(s.screen == SHELF_SCORES);
+        for (unsigned k = 0; k < 5u; k++) {
+            const shelf_t was = s;
+            (void)press(idle[k]);
+            CHECK(memcmp(&was, &s, sizeof(s)) == 0);
+        }
+        CHECK(press(leave[i]) == SHELF_NONE && s.screen == SHELF_CARD);
+    }
+    const sat_save_t before = save;
+    for (unsigned row = 0; row < SHELF_ROW_COUNT; row++) {
+        if (shelf_row_shown(&s, row)) {
+            to_row(row);
+            for (unsigned k = 0; k < 5u; k++) {
+                CHECK(press(idle[k]) == SHELF_NONE && s.screen == SHELF_CARD && s.row == row);
+            }
+        }
+    }
+    CHECK(memcmp(&before, &save, sizeof(save)) == 0 && s.edition[1] == ED_SOR2_USA);
+    /* Only START leaves an optional action out; a new remap begins at the first. */
+    bool optional;
+    to_row(SHELF_ROW_PORT1);
+    (void)press(SAT_BTN_A);
+    (void)press(SAT_BTN_A);
+    (void)press(SAT_BTN_A);
+    CHECK(strcmp(s.message, "THAT BUTTON IS TAKEN") == 0);
+    (void)press(SAT_BTN_B);
+    (void)press(SAT_BTN_C);
+    CHECK(s.remap_at == 3u && shelf_remap_action(&s, &optional) != NULL && optional);
+    (void)press(SAT_BTN_DOWN);
+    CHECK(s.remap_at == 3u);
+    (void)press(SAT_BTN_START);
+    CHECK(s.remap_at == 4u);
+    (void)press(SAT_BTN_LEFT);
+    (void)press(SAT_BTN_A);
+    CHECK(s.screen == SHELF_REMAP && s.remap_at == 0u);
+    /* A profile byte no version writes. */
+    save.pad_profile[1][0] = 3u;
+    CHECK(strcmp(value(SHELF_ROW_PORT1), "6-BUTTON") == 0);
+}
+
+/* Audio, display and timing go back too; SoR3 Europe's 60 Hz is the other bit value. */
+static void
+test_options_go_back(void)
+{
+    static const unsigned rows[3] = { SHELF_ROW_AUDIO, SHELF_ROW_DISPLAY, SHELF_ROW_TIMING };
+    boot_handoff_t h;
+    start(BIT(ED_SOR3_EU), 2u);
+    const sat_save_t before = save;
+    (void)press(SAT_BTN_A);
+    for (unsigned i = 0; i < 3u; i++) {
+        to_row(rows[i]);
+        (void)press(SAT_BTN_RIGHT);
+        CHECK(memcmp(&before, &save, sizeof(save)) != 0);
+        if (rows[i] == SHELF_ROW_TIMING) {
+            shelf_handoff(&save, ED_SOR3_EU, &h);
+            CHECK(h.video_hz == 0u && strcmp(value(SHELF_ROW_TIMING), "60 HZ") == 0);
+        }
+        (void)press(SAT_BTN_RIGHT);
+        CHECK(memcmp(&before, &save, sizeof(save)) == 0);
+    }
+}
+
+/* Each game and port has its own buttons. */
 static void
 test_maps_go_to_their_own_game_and_port(void)
 {
@@ -312,6 +455,17 @@ test_furthest_stage(void)
         (void)press(SAT_BTN_LEFT);
         CHECK(save.start_stage[ED_SOR2_USA] == 3u);
     }
+    for (uint8_t top = 1u; top <= 8u; top++) { /* the title, then 2 to the furthest, and round */
+        memset(save.highest_stage, 0, sizeof(save.highest_stage));
+        save.start_stage[ED_SOR2_USA] = 0u;
+        save.highest_stage[ED_SOR2_USA][0] = top;
+        for (uint8_t n = 2u; n <= top; n++) {
+            (void)press(SAT_BTN_RIGHT);
+            CHECK(save.start_stage[ED_SOR2_USA] == n);
+        }
+        (void)press(SAT_BTN_RIGHT);
+        CHECK(save.start_stage[ED_SOR2_USA] == 0u);
+    }
     save.highest_stage[ED_SOR2_USA][7] = 200u; /* no game has a ninth stage */
     save.start_stage[ED_SOR2_USA] = 0u;
     (void)press(SAT_BTN_LEFT);
@@ -338,7 +492,11 @@ turn_until_still(shelf_turn_t *t, unsigned from, bool readable, unsigned *change
     unsigned n = 0u;
     do {
         (void)shelf_turn_want(t, &s, readable);
-        *changes += shelf_turn_step(t, n >= from) ? 1u : 0u;
+        const unsigned at = t->spin[1];
+        if (shelf_turn_step(t, n >= from)) {
+            CHECK(at == SHELF_SPIN_FRAMES / 2u); /* seen from behind */
+            (*changes)++;
+        }
         n++;
     } while (t->spin[1] != 0u && n < 500u);
     return n;
@@ -403,6 +561,12 @@ test_tabs_and_scores(void)
         (void)snprintf(want, sizeof(want), "123450 CW  %s %s", who[k % 4u], stage[k / 4u]);
         CHECK(shelf_score_line(&save, ED_SOR2_USA, 0u, line) && strcmp(line, want) == 0 && strlen(line) <= 21u);
     }
+    /* Bytes the game never writes stay inside the tables; initials outside ASCII are blanks. */
+    static const uint8_t odd[16] = { 0x12, 0x34, 0x50, 0xFF, 0x08, 0x7F, 0x1F, 0x7E };
+    memcpy(save.sor2_rows[0], odd, sizeof(odd));
+    CHECK(shelf_score_line(&save, ED_SOR2_USA, 0u, line) && strcmp(line, "123450   ~ MAX   END") == 0);
+    save.sor2_rows[0][3] = 0x12u; /* the first one past END */
+    CHECK(shelf_score_line(&save, ED_SOR2_USA, 0u, line) && strcmp(line, "123450   ~ MAX   END") == 0);
     CHECK(!shelf_score_line(&save, ED_SOR2_EU, 9u, line));
     for (unsigned t = 0; t < sizeof(save.sor2_rows) / sizeof(save.sor2_rows[0]); t++) memcpy(&save.sor2_rows[t][16u * 9u], row, sizeof(row));
     CHECK(shelf_score_line(&save, ED_SOR2_EU, 9u, line) && strcmp(line, "123450 CW  SKATE ST8") == 0);
@@ -429,6 +593,9 @@ main(int argc, char **argv)
     test_options_reach_the_handoff_and_the_save();
     test_remap();
     test_words_name_their_values();
+    test_each_edition_shows_its_own();
+    test_every_button_on_every_screen();
+    test_options_go_back();
     test_maps_go_to_their_own_game_and_port();
     test_furthest_stage();
     test_the_turn();
