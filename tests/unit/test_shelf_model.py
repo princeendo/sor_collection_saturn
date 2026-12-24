@@ -116,6 +116,15 @@ def test_the_listed_packs_are_the_ones_the_games_open_and_the_packers_make() -> 
     assert set(manifest.SOR1_PACKS) == {f"SOR1/{n}" for n in made}
 
 
+def test_every_pack_a_game_opens_is_collected_from_the_disc(tmp_path: Path) -> None:
+    want = {p for packs in manifest.EDITION_PACKS.values() for p in packs}
+    want |= {"AUDIO/S1_81.ADP", "GALLERY/COVERS.PAK"}
+    for name in want | {"SOR2/README.TXT"}:
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_bytes(name.encode())
+    assert dict(manifest.collect_packs(tmp_path)) == {n: n.encode() for n in want}
+
+
 def test_a_scripted_build_gets_the_text_shelf_unless_told_otherwise() -> None:
     """The gates' recorded pads launch with the first A."""
     script = (REPO / "saturn/disc/build_collection.sh").read_text(encoding="utf-8")

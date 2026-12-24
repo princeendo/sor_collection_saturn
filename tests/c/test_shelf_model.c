@@ -311,6 +311,9 @@ test_every_button_on_every_screen(void)
     start(0u, 0u);
     (void)press(SAT_BTN_A);
     CHECK(strcmp(s.message, "THIS GAME IS NOT ON THIS DISC") == 0);
+    CHECK(press(0u) == SHELF_NONE && s.message != NULL); /* it stays until the next press */
+    (void)press(SAT_BTN_X);
+    CHECK(s.message == NULL);
 
     start(0xFFu, 1u);
     for (unsigned k = 0; k < 10u; k++) { /* on the boxes, then on the tabs */
@@ -372,6 +375,31 @@ test_every_button_on_every_screen(void)
     (void)press(SAT_BTN_LEFT);
     (void)press(SAT_BTN_A);
     CHECK(s.screen == SHELF_REMAP && s.remap_at == 0u);
+    /* The card opens on START GAME, whatever row it was left on. */
+    (void)press(SAT_BTN_LEFT);
+    CHECK(s.screen == SHELF_CARD && s.row == SHELF_ROW_PORT1);
+    (void)press(SAT_BTN_B);
+    (void)press(SAT_BTN_A);
+    CHECK(s.screen == SHELF_CARD && s.row == SHELF_ROW_START);
+    /* LEFT leaves the button screen, whatever else is pressed with it. */
+    to_row(SHELF_ROW_PORT1);
+    (void)press(SAT_BTN_A);
+    (void)press(SAT_BTN_LEFT | SAT_BTN_A);
+    CHECK(s.screen == SHELF_CARD && s.remap_at == 0u);
+    /* The cursor passes over a row that is not shown. */
+    to_row(SHELF_ROW_DISPLAY);
+    (void)press(SAT_BTN_DOWN);
+    CHECK(!shelf_row_shown(&s, SHELF_ROW_TIMING) && s.row == SHELF_ROW_PORT1);
+    (void)press(SAT_BTN_UP);
+    CHECK(s.row == SHELF_ROW_DISPLAY);
+    /* The three profiles, both ways round. */
+    to_row(SHELF_ROW_PORT1);
+    save.pad_profile[1][0] = 0u;
+    static const uint8_t right[3] = { 1u, 2u, 0u }, left[3] = { 2u, 1u, 0u };
+    for (unsigned i = 0; i < 6u; i++) {
+        (void)press(i < 3u ? SAT_BTN_RIGHT : SAT_BTN_LEFT);
+        CHECK(save.pad_profile[1][0] == (i < 3u ? right[i] : left[i - 3u]) && save.pad_profile[1][1] == 0u);
+    }
     /* A profile byte no version writes. */
     save.pad_profile[1][0] = 3u;
     CHECK(strcmp(value(SHELF_ROW_PORT1), "6-BUTTON") == 0);
@@ -531,6 +559,34 @@ test_the_turn(void)
     CHECK(t.edition[1] == ED_SOR2_JP && t.slot[1] == 3u);
     CHECK(!shelf_turn_want(&t, &s, false) && t.box == SHELF_NONE);
     CHECK(shelf_turn_want(&t, &s, true) && t.box == 1u); /* and starts again when they can */
+    /* Every box turns, frame by frame, and only that one. */
+    for (unsigned g = 0; g < SHELF_GAMES; g++) {
+        start(0xFFu, 0u);
+        t = still;
+        s.edition[g] = g == 0u ? ED_SOR1_JP : g == 1u ? ED_SOR2_JP : ED_SOR3_JP;
+        CHECK(shelf_turn_want(&t, &s, true) && t.box == g && t.spin[g] == 1u);
+        for (unsigned n = 1u; n < SHELF_SPIN_FRAMES; n++) {
+            CHECK(t.spin[g] == n && t.edition[g] == (n <= SHELF_SPIN_FRAMES / 2u ? still.edition[g] : s.edition[g]));
+            CHECK(shelf_turn_step(&t, true) == (n == SHELF_SPIN_FRAMES / 2u) && !shelf_turn_want(&t, &s, true));
+        }
+        shelf_turn_t done = still;
+        done.slot[g] = 3u;
+        done.spare = (uint8_t)g;
+        done.edition[g] = done.wanted = s.edition[g];
+        CHECK(memcmp(&t, &done, sizeof(t)) == 0);
+    }
+    /* All three chosen at once: one after the other, and all end still. */
+    start(0xFFu, 0u);
+    t = still;
+    s.edition[0] = ED_SOR1_JP;
+    s.edition[1] = ED_SOR2_JP;
+    s.edition[2] = ED_SOR3_JP;
+    for (unsigned n = 0; n < 4u * SHELF_SPIN_FRAMES; n++) {
+        (void)shelf_turn_want(&t, &s, true);
+        (void)shelf_turn_step(&t, true);
+    }
+    CHECK(memcmp(t.edition, s.edition, sizeof(t.edition)) == 0 && t.box == SHELF_NONE);
+    CHECK(t.spin[0] == 0u && t.spin[1] == 0u && t.spin[2] == 0u);
 }
 
 static void
