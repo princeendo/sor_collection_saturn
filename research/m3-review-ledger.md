@@ -126,3 +126,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.1` | 3 | `eaaed086` (branch `m11-gallery`) | none | none | Yes | |
 | `M1.1` | 4 | `eaaed086` (branch `m11-gallery`) | none | none | Yes | gate passed: rounds 2, 3 and 4 clean, on the final files; to be merged after `M3.2c`, whose reports name the sources it changes |
 | `M3.2c` | 2 | `df6f7eae` | 1 issue: the idle-pad fault unplugs the pad, so its rejection does not show that a let-go button is caught | 3 issues in the record's new text: `$0014F2` did run; what `$018A50` and `$018A90` are; what the first line says with `COVERAGE` | No | The fault lets the buttons go; the text corrected and its other rows read again |
+| `M3.2c` | 3 | `3df17c62` | none | none | Yes | |
