@@ -341,7 +341,8 @@ static void falls(uint32_t object) {
     }
 }
 
-/* What the player who holds him does (that one's +$7D, 0 to $B in the original's table). */
+/* What the player who holds him does (that one's +$7D, 0 to $B in the original's table; 12 does
+ * nothing here, D-144). */
 static void held_step(uint32_t object, uint32_t player) {
     switch (sor1_r8(player + 0x7Du)) {
     case 0u:

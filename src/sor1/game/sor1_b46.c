@@ -404,7 +404,8 @@ static void hold_over(uint32_t object) {
     }
 }
 
-/* What the player who holds it does (that one's +$7D, 0 to $B in the original's table). */
+/* What the player who holds it does (that one's +$7D, 0 to $B in the original's table; 12 does
+ * nothing here, D-144). */
 static void held_step(uint32_t object, uint32_t player) {
     switch (sor1_r8(player + 0x7Du)) {
     case 0u:
@@ -650,7 +651,7 @@ static void is_thrown(uint32_t object) {
 }
 
 /* State $F: hit by a thing of kind $C: its hurt pose three times (+$58): 10 calls
- * with it and 11 without. */
+ * with it, then 11 without, 10 after the last. */
 static void is_stunned(uint32_t object) {
     const uint8_t sub = sor1_r8(object + 0x5Bu);
     if (sub <= 1u) {
