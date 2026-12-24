@@ -1,12 +1,13 @@
 #!/bin/sh
-# M3.1c: stream every looping SoR1 song in Mednafen through the audio gate
+# Stream every looping song of a game in Mednafen through the audio gate
 # (exec_gate --flow audio), on both cartridge settings.
 #
 # saturn/disc/gates/m31c_audio.pad is this flow for S1_90; here its waits are
 # worked out from each song's lengths: three wraps, the mode toggle, one more wrap.
+# S2_17 wraps once in 19 minutes: m21b_s17_wrap.pad, one wrap, audio_gate alone.
 #
-# Usage: tools/saturn/sor1_songs_gate.sh AUDIO_DIR OUT_DIR
-#   AUDIO_DIR  has AUDIO/, every S1_XX.ADP and .json (render_bgm_streams --game sor1 render)
+# Usage: GAME=1|2 tools/saturn/songs_gate.sh AUDIO_DIR OUT_DIR
+#   AUDIO_DIR  has AUDIO/, every .ADP and .json (render_bgm_streams --game sorN render)
 #   SONGS      only these ("S1_81 S1_84"); default every looping song
 #   JOBS       songs at once (default 3; each runs two emulators in real time)
 # Writes OUT_DIR/songs.txt: a line per run; the last is "songs: PASS" or "songs:
@@ -20,9 +21,11 @@ audio=$(CDPATH='' cd -- "$1" && pwd)
 mkdir -p "$2"
 out=$(CDPATH='' cd -- "$2" && pwd)
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
+case ${GAME-} in 1 | 2) ;; *) echo "GAME=1 or GAME=2" >&2; exit 2 ;; esac
+export GAME
 songs=${SONGS:-$(./invenv.sh python -c '
-import json
-tracks = json.load(open("tools/pack/bgm_tables.json"))["sor1"]["tracks"]
+import json, os
+tracks = json.load(open("tools/pack/bgm_tables.json"))["sor" + os.environ["GAME"]]["tracks"]
 print(*[t["name"] for t in tracks if not t.get("oneshot")])
 ')}
 [ -n "$songs" ] || { echo "no songs" >&2; exit 1; }
@@ -35,27 +38,43 @@ song=$1
 dir="$OUT/$song"
 rm -rf "${OUT:?}/$song"
 mkdir -p "$dir"
+[ "$song" = S2_17 ] && long=1 || long=
 seconds=$(./invenv.sh python - "$AUDIO/AUDIO/$song.json" "$dir/song.pad" << 'PY'
-import json, sys
+import json, os, sys
 d = json.load(open(sys.argv[1]))
 rate = d["rate_hz"]
 intro, loop = d["loop_start"] / rate, d["loop_seconds"]
 before, after = round((intro + 3 * loop + 8) * 60), round((intro + loop + 8) * 60)
+launch = "2:R\n10:-\n2:A" if os.environ["GAME"] == "2" else "2:A"
+gap = min(1500, before // 4)  # effects at the start, spread over a short song
+rest = before - 3 * gap - 128
 open(sys.argv[2], "w").write(
-    f"60:-\n2:A\n1500:-\n2:A\n60:-\n2:B\n2940:-\n2:A\n600:-\n2:B\n{before - 5106}:-\n"
+    f"60:-\n{launch}\n{gap}:-\n2:A\n60:-\n2:B\n{2 * gap}:-\n2:A\n60:-\n2:B\n{rest}:-\n"
     f"2:Y\n180:-\n2:Y\n{after}:-\n30:SM\n120:-\n"
 )
 print(round((before + after) / 60 * 1.25 + 60))
 PY
 )
-SOR2_SLICE=0 SOR1_PACKS=1 PACK_GAME=1 AUDIO_DIR="$AUDIO" AUDIO_TRACK="$song.ADP" PAD_SCRIPT="$dir/song.pad" \
+pad="$dir/song.pad"
+[ -z "$long" ] || { seconds=1175 pad=saturn/disc/gates/m21b_s17_wrap.pad; }
+export "SOR${GAME}_PACKS=1"
+SOR2_SLICE=0 PACK_GAME="$GAME" AUDIO_DIR="$AUDIO" AUDIO_TRACK="$song.ADP" PAD_SCRIPT="$pad" \
     saturn/disc/build_collection.sh "songs-$song" > "$dir/build.txt" 2> "$dir/build.err" || true
 build=$(sed -n 's/^Build directory: //p' "$dir/build.err")
 trap 'rm -rf "${build:?}"' EXIT
 [ -s "$dir/build.txt" ] || exit 1
 for cart in none extram4; do
-    ./invenv.sh python -m tools.saturn.exec_gate run "$build" "$dir" "$cart" --seconds "$seconds" --cart "$cart" \
-        --flow audio --game 1 --track "$song.ADP" --no-record --wav > "$dir/$cart.txt" 2>&1 &
+    {
+        set -- run "$build" "$dir" "$cart" --seconds "$seconds" --cart "$cart" --game "$GAME" --no-record --wav
+        if [ -n "$long" ]; then
+            ./invenv.sh python -m tools.saturn.exec_gate "$@" --flow none || true
+            ./invenv.sh python -m tools.saturn.audio_gate "$dir/$cart".*/capture.wav "$AUDIO/AUDIO/$song.ADP" \
+                --wraps 1 --out "$dir/$cart.json" &&
+                ! grep -q '"scan_complete": false' "$dir/$cart.json" && echo "GATE PASS (audio_gate alone, 1 wrap)"
+        else
+            ./invenv.sh python -m tools.saturn.exec_gate "$@" --flow audio --track "$song.ADP"
+        fi
+    } > "$dir/$cart.txt" 2>&1 &
 done
 wait
 find "$dir" -name '*.wav' -delete
