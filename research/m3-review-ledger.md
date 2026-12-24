@@ -136,3 +136,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-sounddriver` | 4 | `6c7cb41d` (branch) | none | 1 issue in the record: the code size on the SH-2 cannot be repeated (7,694 bytes, not 7,710) | No | Measured again and corrected at `b9282eef`, with two notes of round 3; no code changed |
 | `M3.3-sounddriver` | 5 | `b9282eef` (branch) | none | none | Yes | |
 | `M3.3-sounddriver` | 6 | `b9282eef` (branch) | none | none | Yes | gate passed: rounds 2, 3, 5 and 6 clean, 5 and 6 on the final files |
+| `M3.3-slice` | 2 | `739557b7` (branch) | none | none | Yes | |
