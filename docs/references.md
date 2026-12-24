@@ -255,3 +255,13 @@ sources were read only.
   `kit/vendor/PELE-LICENSE`. Used to draw local HTML explanations under
   `build/explainers/`; the rule for its use is in [AGENTS.md](../AGENTS.md).
   It builds nothing that ships in a Saturn image.
+
+## Launcher art
+
+- `assets/launcher/**/*.png` (M1.1, 2026-12-24): original work, drawn by
+  `tools/pack/make_launcher_art.py` from coordinates and font rows written by
+  hand for this project (project licence, MIT). No retail cover, screenshot,
+  ROM graphic, logo or font file was used as a source. The game titles appear
+  as plain words in the project's own lettering. Users' own scans stay under
+  `local/art/`, which is never tracked
+  ([README](../assets/launcher/README.md)).

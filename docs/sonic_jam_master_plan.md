@@ -177,7 +177,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   S3_xx.ADP ..
 /GALLERY/
   COVERS.PAK           # 3D clamshell sprites (local/art/covers/ override -> assets/launcher/ default)
-  MANUALS.PAK          # Optional high-res manual/flyer pages from local/art/gallery/
+  GAL_SOR1.PAK .. GAL_SOR3.PAK  # Manual/flyer pages from local/art/gallery/<game>/, only for a game that has any (M1.1)
 ```
 
 ---
@@ -442,7 +442,7 @@ Runs at `320×224` non-interlaced 60.0 fps with stylized dark urban night parall
 3. **Sound Room Jukebox (`ui_jukebox.c`):**
    - Full tracklist across *SoR1*, *SoR2*, and *SoR3* + SFX audition bank, displaying track title, game, composer credit (*Yuzo Koshiro* / *Motohiro Kawashima*), elapsed loop counter, real-time SCSP channel level meters, and live `Y` button toggle between `Streamed` and `Synthesized` playback!
 4. **Box / Manual / Artwork Viewer (`ui_gallery.c`):**
-   - Packs any PNG/JPG scans placed under `local/art/gallery/<game>/` (boxes, cartridges, manual pages, flyers) into `GALLERY/MANUALS.PAK` as tiled RGB1555 pages with smooth D-pad panning, `L`/`R` page turn, and `A`/`B` zoom. When `local/art/gallery/` is empty, displays the built-in 3D cover & historical edition trivia cards cleanly without errors.
+   - Packs any PNG/JPG scans placed under `local/art/gallery/<game>/` (boxes, cartridges, manual pages, flyers) into one `GALLERY/GAL_<game>.PAK` a game as tiled RGB1555 pages with smooth D-pad panning, `L`/`R` page turn, and `A`/`B` zoom. When `local/art/gallery/` is empty, displays the built-in 3D cover & historical edition trivia cards cleanly without errors.
 
 ---
 

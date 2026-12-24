@@ -81,7 +81,7 @@ def h(x: int) -> str:
 
 
 def art_pack(
-    rom: bytes, spec: dict[str, Any], kind: int, worst: bool, **kw: int
+    rom: bytes, spec: dict[str, Any], kind: int, worst: bool, **kw: Any
 ) -> bytes:
     table_at, table_bytes = int(spec["table"][0], 16), spec["table"][1]
     ranges = [(int(a, 16), n) for a, n in spec["ranges"]]
@@ -97,7 +97,7 @@ def art_pack(
 
 
 def lz_pack(
-    rom: bytes, streams: Sequence[Sequence[str]], kind: int, **kw: int
+    rom: bytes, streams: Sequence[Sequence[str]], kind: int, **kw: Any
 ) -> bytes:
     entries = []
     for src, _dst in streams:
@@ -116,7 +116,7 @@ def core_ranges(layout: dict[str, Any]) -> list[tuple[int, int]]:
 
 
 def core_pack(
-    rom: bytes, ranges: Sequence[tuple[int, int]], edition: int, **kw: int
+    rom: bytes, ranges: Sequence[tuple[int, int]], edition: int, **kw: Any
 ) -> bytes:
     return spak.build(
         spak.KIND_CORE,

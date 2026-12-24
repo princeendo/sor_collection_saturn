@@ -46,6 +46,7 @@ KIND_CORE, KIND_PLAYER, KIND_STAGE, KIND_COMMON, KIND_OBJECT, KIND_MENU = (
     6,
 )
 KIND_ENDING = 7  # the ending's LZ streams (M2.2a follow-up, Colin's decision)
+KIND_COVERS, KIND_GALLERY = 8, 9  # /GALLERY (pack_gallery.py: ids, not addresses)
 KINDS = {
     KIND_CORE: "core",
     KIND_PLAYER: "player",
@@ -54,6 +55,8 @@ KINDS = {
     KIND_OBJECT: "object",
     KIND_MENU: "menu",
     KIND_ENDING: "ending",
+    KIND_COVERS: "covers",
+    KIND_GALLERY: "gallery",
 }
 
 
@@ -70,9 +73,11 @@ def build(
     entries: Sequence[Entry],
     align: int = 4,
     data_align: int = 4,
+    share: bool = False,
 ) -> bytes:
     """``align``: each entry's data; ``data_align``: the data's start in the
-    file (2,048 puts it on a sector, the layout the gate's failure case uses)."""
+    file (2,048 puts it on a sector, the layout the gate's failure case uses);
+    ``share``: entries with equal bytes hold the same offset."""
     if not entries:
         raise ValueError("a pack needs at least one entry")
     order = sorted(entries, key=lambda e: e.address)
@@ -81,10 +86,14 @@ def build(
             raise ValueError(f"two entries for ${a.address:06X}")
     data = bytearray()
     index = bytearray()
+    placed: dict[bytes, int] = {}
     for e in order:
-        data += bytes(-len(data) % align)
-        index += struct.pack(">IIII", e.address, e.rom_bytes, len(data), len(e.data))
-        data += e.data
+        at = placed.get(e.data) if share else None
+        if at is None:
+            data += bytes(-len(data) % align)
+            at = placed[e.data] = len(data)
+            data += e.data
+        index += struct.pack(">IIII", e.address, e.rom_bytes, at, len(e.data))
     data_offset = HEADER + len(index)
     data_offset += -data_offset % data_align
     head = MAGIC + struct.pack(

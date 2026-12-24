@@ -7,7 +7,7 @@ Standard library only, so the Yaul build container can run it
         [--root CD_ROOT] [--catalog ROM_CATALOG.json]
 
 Each executable's target comes from its file name. With --root, every pack
-under CD_ROOT (AUDIO/*.ADP, SOR1/ SOR2/ SOR3/ *.PAK) gets a file entry with
+under CD_ROOT (AUDIO/*.ADP, SOR1/ SOR2/ SOR3/ GALLERY/ *.PAK) gets a file entry with
 its CRC-32, and every .ADP a track entry. --catalog
 (tools/pack/rom_catalog.py --json) supplies the editions present.
 """
@@ -28,7 +28,7 @@ VERSION = 2
 TARGETS = {"LAUNCHER.BIN": 0, "SOR1.BIN": 1, "SOR2.BIN": 2, "SOR3.BIN": 3}
 MAX_EXEC_BYTES = 400 * 1024
 MAX_MANIFEST_BYTES = 8 * 1024
-PACK_DIRS = ("AUDIO", "SOR1", "SOR2", "SOR3")
+PACK_DIRS = ("AUDIO", "SOR1", "SOR2", "SOR3", "GALLERY")
 PATH_BYTES = 24
 GAME_PREFIX = {"S1": 1, "S2": 2, "S3": 3}
 

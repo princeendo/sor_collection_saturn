@@ -25,6 +25,9 @@
 #                        (tools/pack/render_bgm_streams.py, tools/pack/sfx_pak.py;
 #                        untracked, from the user's ROM). Without it the games
 #                        run Streamed mode with no stream and no SFX bank.
+#   ART_DIR=DIR          the folder of your own covers and gallery pages
+#                        (default local/art, which may be absent; layout in
+#                        assets/launcher/README.md)
 #   SOR1_PACKS=1         run tools/pack/pack_sor1.py and put /SOR1/*.PAK on the disc
 #                        (M3.1c), and check that AUDIO_DIR gave an .ADP for
 #                        every SoR1 music request; a failure stops the build
@@ -129,6 +132,9 @@ if [ -n "${AUDIO_DIR-}" ]; then
         done
     done
 fi
+# The launcher's covers, font and icons, and any gallery pages (M1.1).
+(cd "$repo_dir" && ./invenv.sh python -m tools.pack.pack_gallery "$output_dir/audio/GALLERY" \
+    --art "${ART_DIR:-$repo_dir/local/art}") >&2
 if [ -n "${SOR2_PACKS-}" ]; then
     jp_work="$output_dir/jp-work"
     mkdir -p "$jp_work"
