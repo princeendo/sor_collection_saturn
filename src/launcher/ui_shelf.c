@@ -19,18 +19,20 @@ enum { FACE_FRONT, FACE_SPINE, FACE_BACK, FACES };
 enum { ICON_LEFT = 9, ICON_RIGHT = 10, ICON_SOUND = 12, ICON_GALLERY = 13, ICON_LOCK = 14 };
 
 static sat_spak_t s_pak;
+static bool s_pak_ok; /* false: the boxes keep the covers they have */
 
 static const char *
 load_pak(void)
 {
     sat_pak_loc_t loc;
+    s_pak_ok = false;
     if (!sat_pak_find("GALLERY/COVERS.PAK", &loc) || sat_pak_sector_round(loc.size) > PAK_LIMIT ||
         !sat_pak_read(loc.fad, loc.size, (void *)PAK_ADDR)) {
         return "GALLERY/COVERS.PAK unreadable";
     }
     cpu_cache_purge();
-    return sat_spak_open(&s_pak, (const void *)PAK_ADDR, loc.size) == SAT_SPAK_OK ? NULL
-                                                                                  : "GALLERY/COVERS.PAK damaged";
+    s_pak_ok = sat_spak_open(&s_pak, (const void *)PAK_ADDR, loc.size) == SAT_SPAK_OK;
+    return s_pak_ok ? NULL : "GALLERY/COVERS.PAK damaged";
 }
 
 static const uint8_t *
@@ -124,6 +126,9 @@ upload(uint32_t budget)
 static void
 covers_frame(const shelf_t *s, bool copy)
 {
+    if (!s_pak_ok) {
+        return;
+    }
     if (s_up.box == SHELF_NONE) {
         for (unsigned g = 0; g < SHELF_GAMES; g++) {
             if (s_box[g].spin == 0u && shelf_cover(s, g) != s_box[g].edition) {

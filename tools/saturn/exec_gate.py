@@ -854,6 +854,11 @@ def check_shelf(
             f"switches {d['switches']}",
         ),
         (
+            "the launched edition is one the disc marks playable",
+            d["shelf_playable"] >> choice["edition"] & 1 == 1,
+            f"edition {choice['edition']}, playable 0x{d['shelf_playable']:02x}",
+        ),
+        (
             "failed launches stayed on the shelf",
             (d["shelf_failures"], d["crc_fails"], d["crc_injected"]) == (fails,) * 3,
             f"{d['shelf_failures']}, crc {d['crc_fails']} of {d['crc_checks']}, "
