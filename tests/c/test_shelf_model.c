@@ -247,8 +247,13 @@ test_words_name_their_values(void)
     to_row(SHELF_ROW_PORT1);
     (void)press(SAT_BTN_A);
     for (unsigned i = 0; i < 8u; i++) {
-        bool optional;
+        bool optional = false;
         CHECK(s.screen == SHELF_REMAP && strcmp(shelf_remap_action(&s, &optional), remap[i].name) == 0);
+        CHECK(optional == (i >= 3u)); /* attack, jump and special need a button */
+        if (!optional) {
+            (void)press(SAT_BTN_START);
+            CHECK(s.screen == SHELF_REMAP && s.remap_at == i);
+        }
         (void)press(button[i]); /* btn_map's order (sat_pad.h) */
     }
     for (unsigned i = 0; i < 8u; i++) {
@@ -642,6 +647,16 @@ main(int argc, char **argv)
         const size_t n = fread(blob, 1, sizeof(blob), f);
         fclose(f);
         printf("%u\n", shelf_playable(blob, (uint32_t)n));
+        /* Cut off anywhere: nothing can be launched, and nothing past the end is read (ASan). */
+        for (size_t cut = 0; cut <= n; cut++) {
+            uint8_t *const part = malloc(cut + 1u);
+            memcpy(part + 1, blob, cut);
+            const uint8_t got = shelf_playable(part + 1, (uint32_t)cut);
+            free(part);
+            if (cut < n && got != 0u) {
+                return 3;
+            }
+        }
         return 0;
     }
     test_only_playable_editions();

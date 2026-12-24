@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import zlib
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,8 @@ from tools.pack.rom_catalog import EDITIONS
 
 REPO = Path(__file__).resolve().parents[2]
 NATIVE = b"a native game"
+_HEAD = b"SADP".ljust(60, b"\0")
+TRACK = _HEAD + zlib.crc32(_HEAD).to_bytes(4, "big")
 STUB = b"SOR%d.BIN stub game"
 
 
@@ -51,7 +54,7 @@ def disc(present: set[str], native: set[int], packs: tuple[str, ...]) -> bytes:
             ("LAUNCHER.BIN", b"l"),
             *((f"SOR{g}.BIN", NATIVE if g in native else STUB) for g in (1, 2, 3)),
         ],
-        [(p, p.encode()) for p in packs],
+        [("AUDIO/S1_81.ADP", TRACK), *((p, p.encode()) for p in packs)],
         [(eid, game, name in present, 7) for name, eid, game, _ in EDITIONS],
     )
 
@@ -95,7 +98,18 @@ def test_only_complete_native_games_are_playable(
     # A damaged or cut-off extension: nothing can be launched.
     damaged = bytearray(blob)
     damaged[8 + 4 * 24 + 4 + 12 + 3] ^= 1
-    assert read(bytes(damaged)) == read(blob[:-8]) == read(blob[:4]) == 0
+    assert read(bytes(damaged)) == 0
+
+    def resealed(offset: int, value: int) -> bytes:
+        ext = bytearray(blob[8 + 4 * 24 + 4 : -4])
+        ext[offset] = value
+        head = blob[: 8 + 4 * 24 + 4]
+        return head + bytes(ext) + zlib.crc32(ext).to_bytes(4, "big")
+
+    assert read(resealed(12 + 3, 1)) == read(blob) | 1  # the CRC is right again
+    assert read(resealed(0, 0)) == 0  # not an extension
+    ninth = bytearray(resealed(12, len(EDITIONS)))  # an edition nobody knows
+    assert read(bytes(ninth)) == read(blob) & ~1
 
 
 def test_the_stub_says_so() -> None:
