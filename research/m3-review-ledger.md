@@ -146,3 +146,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.2` | 3 | `5e757d19` (branch) | none | 2: the record misread the end of *SoR1*'s run; the card was tested almost only for *SoR2* | No | All fixed, with a sweep of 431 breaks over the menu code; no source changed |
 | `M1.2` | 4 | `8ccae5ae` (branch) | none | 2: the record called breaks harmless that a player would see; the pack folders' fix had no test | No | All fixed, with a wider sweep (704) read break by break; no source changed |
 | `M1.2` | 5 | `3012b9ac` (branch) | none | 1: nothing tested that JUMP and SPECIAL need a button, so the record's sweep claimed too much | No | Fixed; the manifest reader and the playable rules swept too; no source changed |
+| `M1.2` | 6 | `32fb7a82` (branch) | none | none | Yes | |
