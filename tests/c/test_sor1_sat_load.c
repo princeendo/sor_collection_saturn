@@ -11,7 +11,7 @@ enum { PACK = 100, SONG_FAD = 5000, SONG_SECTORS = 40 }; /* a pack's bytes: head
 static uint8_t g_disc[SOR1_PACKS][PACK];
 static uint32_t g_size[SOR1_PACKS];
 static unsigned g_unread;
-static bool g_missing[SOR1_PACKS], g_table = true;
+static bool g_missing[SOR1_PACKS], g_table = true, g_listed = true;
 static sat_audio_mode_report_t g_mode;
 
 static void put(uint8_t *p, uint32_t v) {
@@ -42,6 +42,7 @@ static void make(void) {
 }
 
 bool sat_pak_init(void) {
+    if (!g_listed) return false;
     static const char *const k_file[] = { "CORE.PAK", "PLAYERS.PAK", "ART.PAK", "SFX.PAK" };
     sat_pak_file_t files[SOR1_PACKS], song = { "S1_84.ADP", SONG_FAD, SONG_SECTORS * 2048u };
     uint32_t n = 0;
@@ -106,6 +107,9 @@ int main(void) {
         g_disc[k][40] ^= 1u; /* index */
         refused(k, SOR1_PACK_DAMAGED);
     }
+    g_listed = false;
+    assert(!load() && sor1_sat_load_stats()->fault == SOR1_PACK_UNREAD && strcmp(sor1_sat_load_stats()->name, "SOR1") == 0);
+    g_listed = true;
     g_table = false;
     refused(SOR1_PACK_SFX, SOR1_PACK_DAMAGED);
     g_mode.bank_bytes = 0u;

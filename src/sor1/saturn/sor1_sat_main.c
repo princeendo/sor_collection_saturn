@@ -173,7 +173,7 @@ static void note_disc(void) {
 }
 
 static void print_pack_fault(void) {
-    static const char *const k_fault[] = { "good", "missing from the disc", "too large", "not readable", "damaged" };
+    static const char *const k_fault[] = { "good", "missing from the disc", "too large", "not readable", "damaged or not readable" };
     const sor1_sat_load_t *const l = sor1_sat_load_stats();
     sat_video_text_printf("\n  SOR1 CANNOT START\n\n  /%s\n  is %s.\n", l->name, k_fault[l->fault]);
     if (l->fault == SOR1_PACK_TOO_LARGE) {

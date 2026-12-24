@@ -19,7 +19,7 @@ typedef enum {
     SOR1_PACK_MISSING,
     SOR1_PACK_TOO_LARGE, /* for the memory it goes to */
     SOR1_PACK_UNREAD,    /* the CD block gave an error */
-    SOR1_PACK_DAMAGED,   /* a wrong header, index or CRC */
+    SOR1_PACK_DAMAGED,   /* a wrong header, index or CRC; for SFX.PAK, which sat_audio reads, an error of the CD block too */
 } sor1_pack_fault_t;
 
 typedef struct {

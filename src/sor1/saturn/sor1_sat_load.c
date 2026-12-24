@@ -43,7 +43,11 @@ bool sor1_sat_load(uint8_t *const at[SOR1_PACK_SFX], const uint32_t room[SOR1_PA
     memset(&s_load, 0, sizeof s_load);
     s_booted = false;
     s_music_from = s_music_to = 0u;
-    (void)sat_pak_init(); /* without a listing no pack is found */
+    if (!sat_pak_init()) {
+        (void)fault(SOR1_PACK_CORE, SOR1_PACK_UNREAD, 0u, 0u);
+        s_load.name = "SOR1"; /* no listing, so not one pack's fault */
+        return false;
+    }
     for (unsigned p = 0; p < SOR1_PACK_SFX; p++) {
         if (!found(p, room[p], &loc)) return false;
         if (!sat_pak_read(loc.fad, loc.size, at[p])) return fault(p, SOR1_PACK_UNREAD, loc.size, room[p]);
