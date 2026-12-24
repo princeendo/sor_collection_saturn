@@ -155,3 +155,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-load` | 2 | `ca3fd0b4` (branch) | 1: the record quotes the wrong text for an unreadable listing | 2: the same; tick 177,228 is late without its logic too | No | Fixed; the late table now also holds its size |
 | `M3.3-load` | 3 | `be8c59fd` (branch) | none | 1: the final build has 1,152 late frames with two players, outside the spread the record gives | No | Fixed in the record |
 | `M1.3-sound` | 1 | `0df130e2` (branch) | 3: the gate passes with every Synthesized song silent; a song's starves vanish from the totals after `Y`; a damaged `SNDROOM.PAK` and `Y` show a silent song as playing | 4: the same gate; two asserts that prove nothing; the 51-minute figure cannot be repeated; one title's stated evidence is wrong | No | |
+| `M3.3-load` | 4 | `81e60843` (branch) | none | none | Yes | |
