@@ -10,9 +10,9 @@ sor1_routes() {
 }
 
 # The run_mdrt options of a route: the whole games and 2p-blaze-partner with the
-# players' life held.
+# players' life held, and random games cut from them (tests/parity/sor1_random_routes.py).
 sor1_hold() {
-    case ${1#jp-} in 1p-* | 2p-*-ending | 2p-blaze*) echo --hold-life ;; esac
+    case ${1#jp-} in 1p-* | 2p-*-ending* | 2p-blaze*) echo --hold-life ;; esac
 }
 
 # What a report of tests/parity/sor1_native_run.sh stands for: the files it is built from, the packs' too.
