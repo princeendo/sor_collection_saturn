@@ -23,9 +23,9 @@
  * (sor1_sat_load.c); after that only the music reads the CD.
  *
  * Test builds (build_collection.sh): SOR1_ROUTE, SOR1_STOP_TICK, SOR1_HOLD_LIFE and
- * SOR1_END_MARK are SOR2_*'s twins. SOR1_PLANT=1 or 2 (EXTRA_CFLAGS_ALL) breaks the rule at
- * frame 1,000, to show that the counters see it: a pack's sector read again, or a lookup no
- * pack answers.
+ * SOR1_END_MARK are SOR2_*'s twins. SOR1_LATE_TABLE=n lists every late frame, up to n.
+ * SOR1_PLANT=1 or 2 (EXTRA_CFLAGS_ALL) breaks the rule at frame 1,000, to show that the
+ * counters see it: a pack's sector read again, or a lookup no pack answers.
  */
 #include <string.h>
 
@@ -55,6 +55,19 @@
 #endif
 #ifdef SOR1_LOST_TICKS
 static const uint32_t k_lost[] = { SOR1_LOST_TICKS };
+#endif
+#ifdef SOR1_LATE_TABLE
+/* A check build's list of every late frame, in ticks of the clock (tools/saturn/sor1_late.py reads it from the
+ * save state). `sound` is the frame before's, which runs in this one; `commit` includes its wait for the VBlank. */
+static volatile struct {
+    char magic[8];
+    uint32_t self, late;
+    struct {
+        uint32_t frame, logic;
+        uint16_t vblanks, sound, pad_at, handler, build, commit;
+        uint8_t mode, dark, dropped, intback_waits;
+    } row[SOR1_LATE_TABLE];
+} s_late __attribute__((used));
 #endif
 #ifndef SOR1_STOP_TICK
 #define SOR1_STOP_TICK 0u
@@ -378,6 +391,38 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
     }
 }
 
+#ifdef SOR1_LATE_TABLE
+static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, uint32_t commit, uint32_t frames) {
+    static uint16_t sound;
+    static uint32_t spins;
+    const uint32_t spun = sat_hw_smpc_mark()->spins;
+    if (s_late.self == 0u) {
+        memcpy((void *)s_late.magic, "S1LATE01", 8u);
+        s_late.self = (uint32_t)(uintptr_t)&s_late;
+    }
+    if (frames > 1u) {
+        const uint32_t at = s_late.late++;
+        busy += (frames * FRAME_TICKS - busy + 0x8000u) & ~0xFFFFu; /* as note_frame does */
+        if (at < SOR1_LATE_TABLE) {
+            s_late.row[at].frame = frame;
+            s_late.row[at].logic = busy - r->pad_at - r->vblank - r->build;
+            s_late.row[at].vblanks = (uint16_t)frames;
+            s_late.row[at].sound = sound;
+            s_late.row[at].pad_at = r->pad_at;
+            s_late.row[at].handler = r->vblank;
+            s_late.row[at].build = r->build;
+            s_late.row[at].commit = (uint16_t)commit;
+            s_late.row[at].mode = (uint8_t)(r->flags >> 8);
+            s_late.row[at].dark = sor2_rnd_dark();
+            s_late.row[at].dropped = (r->flags & SOR2_FL_V1_DROP) != 0u;
+            s_late.row[at].intback_waits = (uint8_t)(spun - spins);
+        }
+    }
+    sound = r->sound;
+    spins = spun;
+}
+#endif
+
 int main(void) {
     sat_diag_t *const d = sat_diag();
     boot_handoff_t *const h = sat_exec_handoff();
@@ -474,6 +519,9 @@ int main(void) {
             .v1_end = 0xFFFFu,
         };
         note_frame(frame, r, (uint16_t)(t4 - t0), vblanks, now);
+#ifdef SOR1_LATE_TABLE
+        note_late(frame, r, (uint16_t)(t4 - t0), (uint16_t)(t5 - t4), now - vblanks);
+#endif
         vblanks = now;
         s_frame_counter = frame;
         d->game_frames_total++;

@@ -15,8 +15,9 @@
 # cache emulation (sor2_slice_picture.sh). Left out of the work RAM: the 68000's stack,
 # the queued unpacker's state (D-141) and the sound driver's memory, which the Saturn's
 # driver does not keep. The ticks the reference loses (D-140) are given to the build, as in
-# tests/parity/sor1_native_run.c: the game itself never loses one. Writes OUT_DIR/{build.log,run.log,check.txt}; the last line of
-# check.txt is "slice check: PASS" or "slice check: FAIL". Exit 0 only on PASS.
+# tests/parity/sor1_native_run.c: the game itself never loses one. Writes
+# OUT_DIR/{build.log,run.log,late.csv,check.txt}: late.csv has every late frame, its steps and
+# the cartridge's own time for the tick (sor1_late.py); the last line of check.txt is "slice check: PASS" or "slice check: FAIL". Exit 0 only on PASS.
 set -eu
 [ "$#" -eq 3 ] || { echo "Usage: AUDIO_DIR=DIR $0 ROUTE TICK OUT_DIR" >&2; exit 2; }
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -41,7 +42,7 @@ case $route in # research/m3.1b-sor1-census.md, "Lost ticks"
     *) lost= ;;
 esac
 build=${BUILD:-$(SOR1_LOST_TICKS=$lost SOR1_SLICE=1 SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/m33_launch.pad SOR1_ROUTE="$script" \
-    SOR1_ROUTE_TICKS=$((tick + 10)) SOR1_STOP_TICK="$tick" SOR1_HOLD_LIFE=${hold:+1} SOR1_END_MARK=1 \
+    SOR1_ROUTE_TICKS=$((tick + 10)) SOR1_STOP_TICK="$tick" SOR1_HOLD_LIFE=${hold:+1} SOR1_END_MARK=1 SOR1_LATE_TABLE=2048 \
     sh saturn/disc/build_collection.sh slice 2> "$out/build.log" | tail -n 1)}
 picture=0
 HOLD_LIFE=${hold:+1} sh tools/saturn/sor2_slice_picture.sh "$build" "$script" "$tick" "$out" $((tick / 60 + 60)) \
@@ -50,12 +51,14 @@ awk -v t="$tick" '{ for (i = 1; i <= NF && n < t; i++) { split($i, a, ":"); k = 
     if (k > t - n) k = t - n; n += k; printf "%d:%s ", k, a[2] } }' "$script" > "$out/cut.txt"
 rm -rf "$out/ref"
 # shellcheck disable=SC2086
-"$out/run_mdrt" $hold --no-ppm --lag-free --timing exact --wram-final "$out/ref.bin" --script "$out/cut.txt" \
+"$out/run_mdrt" $hold --no-ppm --lag-free --timing exact --wram-final "$out/ref.bin" \
+    --timing-stats "$out/ref.time" --frame-lit "$out/ref.lit" --frame-extra "$out/ref.regs" FF00 --script "$out/cut.txt" \
     "$REGION" "$ROM" "$out/ref" > /dev/null
 ./invenv.sh python - "$out" "$lost" > "$out/check.txt" <<'EOF' || picture=1
 import sys
 from pathlib import Path
 
+from tools.saturn import sor1_late
 from tools.saturn.sor2_slice_probe import find_probe, read_state
 
 out = Path(sys.argv[1])
@@ -66,21 +69,22 @@ if any(ours[0xDCD0:0xDCD4]) and any(ref[0xDCD0:0xDCD4]):
     skip.append((0xDCD0, 0xDCD4))
 bad = [i for i in range(0x10000) if ours[i] != ref[i] and not any(a <= i < b for a, b in skip)]
 print(f"work RAM: {len(bad)} bytes differ", *(f"$FF{i:04X}" for i in bad[:16]))
-f = find_probe(read_state(next(out.glob("run-*/mcs/*.mca")))).fields
+state = read_state(next(out.glob("run-*/mcs/*.mca")))
+f = find_probe(state).fields
 lost = sys.argv[2]
 counts = [f[k] for k in ("res_requests", "res_misses", "audio_starves", "audio_cd_errors")]
 print("after boot: {} reads not the music's, {} lookups without a pack, {} starves, {} CD errors;".format(*counts),
       f"at boot {f['res_loads']} packs, {f['res_bytes']} bytes, {f['res_copies']} disc reads counted")
-print(f"late with display on: {f['late_display_on']}; frames each late tick took:",
-      *(f"{f[f'late_list{i}']}:{f[f'lost_list{i}']}" for i in range(64) if f[f"late_list{i}"]))
+late = sor1_late.write_csv(state, out)
+print(f"late with display on: {f['late_display_on']}; every late tick: late.csv, {late} rows")
 if lost:
     print("ticks lost as the reference loses them, given to the build:", lost)
-sys.exit(bool(bad or any(counts) or f["res_loads"] != 4 or f["res_copies"] == 0))
+sys.exit(bool(bad or any(counts) or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"]))
 EOF
 grep -E "^(late commits|busy max|music|tick)|mismatched|^VDP1 lists|^busiest frame by" "$out/run.log" >> "$out/check.txt" || true
 grep -E "^SOR1" "$build/footprint.txt" >> "$out/check.txt"
 [ -n "${KEEP:-}${BUILD:-}" ] || rm -rf "${build:?}"
-rm -rf "$out/ref" "$out/run_mdrt"
+rm -rf "$out/ref" "$out/run_mdrt" "$out"/ref.time "$out"/ref.lit "$out"/ref.regs
 if [ "$picture" = 0 ]; then echo "slice check: PASS"; else echo "slice check: FAIL"; fi >> "$out/check.txt"
 cat "$out/check.txt"
 [ "$picture" = 0 ]
