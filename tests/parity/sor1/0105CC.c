@@ -1,5 +1,5 @@
 /*
- * $0105CC sor1_fade_in_all: callers test the count, D7 less one (Z).
+ * $0105CC sor1_fade_in_all: callers test the count left in $FFFB0C (Z).
  *
  * @sweep FFFF00 0 0 --set8 FFFB0C 00 --set8 FFFB0D 01
  * @sweep FFFF00 0 0 --set8 FFFB0C 00 --set8 FFFB0D 02

@@ -10,8 +10,8 @@ void sor1_options_default(void) {
 }
 
 /* @routine $008F98
- * One frame of the fade that moves back through the 22-byte palettes at $07224C,
- * a word every fourth frame. The caller reads D0, the place left: 0 at the end. */
+ * One frame of the fade: a window of 22 bytes on the colours at $07224C moves back a
+ * word every fourth frame. The caller reads D0, the place left: 0 at the end. */
 uint16_t sor1_palette_slide(void) {
     sor1_w16(0xFFFB00u, (uint16_t)(sor1_r16(0xFFFB00u) + 1u));
     if ((sor1_r16(0xFFFB00u) & 3u) == 0u) sor1_w16(0xFFFB02u, (uint16_t)(sor1_r16(0xFFFB02u) - 2u));

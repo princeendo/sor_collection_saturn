@@ -29,10 +29,10 @@ uint32_t sor1_story_palette(uint32_t index) {
 }
 
 /* @routine $00B884
- * Shown palette line `line` from the full one at $FFF480, with `level` (-15 to
- * 15) added to each component. A component stays from 0 to its full value; a
- * level below 0 starts from the shown colour alone. A set bit of `skip` leaves
- * its colour. */
+ * Add `level` (-15 to 15) to each component of shown palette line `line`. A
+ * component stays from 0 to its value in the full line (from $FFF480); a level
+ * below 0 does not look at the full line. A set bit of `skip` leaves its
+ * colour. */
 void sor1_palette_level(uint32_t line, int16_t level, uint16_t skip) {
     uint32_t shown = 0xFFF400u + line * 32u;
     for (uint32_t i = 0; i < 16u; i++, shown += 2u, skip >>= 1) {

@@ -1,4 +1,4 @@
-/* Batch 16: enemies of stage 3 that hold and throw a player ($3E, $50 and $5C name the
+/* Batch 16: enemies that hold and throw a player ($3E, $50 and $5C name the
  * other object), a ripple of lines, and a player's lives. */
 #include "sor1_game.h"
 
@@ -175,8 +175,8 @@ void sor1_wait_state_a(uint32_t object) {
 }
 
 /* @routine $015220
- * Move an object in X (back when `way` is negative) and height from the player at +$5C,
- * by row `row` of that player's tables from $035060, at its frame. */
+ * Move an object in X (back when `way` is negative) and height by row `row` of the tables
+ * from $035060 of the player at +$5C (by its character), at that player's frame. */
 void sor1_held_offset(uint32_t object, uint16_t row, int16_t way) {
     const uint32_t player = sor1_r16(object + 0x5Cu), tables = 0x035060u;
     const uint32_t who = tables + sor1_r8(player + 0x50u) * 2u;

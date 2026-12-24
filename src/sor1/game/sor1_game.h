@@ -34,7 +34,8 @@
  *   sor1_player_touch()   the two heights' difference
  *   sor1_type_offsets()   the height
  *   sor1_boss_strength()  the strength
- *   sor1_b53.c            the ground's height (+$4C, +$4E), a held player's step aside, 0
+ *   sor1_b53.c            the height kept at +$4C, or its low word +$4E (state 3 with bounces),
+ *                         a held player's step aside, 0
  * shortcut: D2 from other object types and from the planes' step is not kept; add them if a
  * boss of type $58 ever comes after one. */
 extern uint16_t sor1_left_d2;
@@ -115,7 +116,7 @@ const uint8_t *sor1_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed);
 /* The platform's report of a read outside the packs. The Saturn halts on its
  * diagnostic screen; the host tests record it and return zeros. */
 const uint8_t *sor1_fault(uint32_t addr, uint32_t len);
-/* Code at `pc` that no lifted routine holds yet: reaching it is an error. */
+/* A state or step at `pc` that has no routine, or is past its table: reaching it is an error. */
 void sor1_outside_slice(uint32_t pc);
 /* The poll of $FFFA00 at $01050C and $01051E, until the VBlank handler
  * clears it. */

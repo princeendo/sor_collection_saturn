@@ -1,4 +1,4 @@
-/* Batch 12: the players' blows on each other, a flashing palette, drops, how an enemy
+/* Batch 12: the players' blows on each other, a flashing palette, objects beside another, how an enemy
  * is made, faces and aims, hit tests, the random number and the score. */
 #include "sor1_game.h"
 

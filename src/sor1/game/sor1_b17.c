@@ -98,7 +98,7 @@ void sor1_speed_61(uint32_t object) {
 
 /* @routine $018ECA
  * While $FFFA14 is set, shake a plane's Y (+$E): every $FFFA13 frames ($FFFA12) a step
- * ($FFFB36) of the table at $018F2C, up to 3. Then, once ($FFFA16), take plane B's
+ * ($FFFB36) of the table at $018F2C, steps 1 and 2. Then, once ($FFFA16), take plane B's
  * +$26 from the table at $018F20, by $FFFF04, and set $FFFA15. */
 void sor1_floor_shake(uint32_t plane) {
     if (sor1_r8(0xFFFA14u) == 0u) return;

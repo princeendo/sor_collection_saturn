@@ -1,5 +1,5 @@
 /* Batch 8: players hitting each other, how an enemy is made and aims, the street's
- * edges, a grab's timer and jumps. */
+ * edges, a blow's hold and jumps. */
 #include "sor1_game.h"
 
 static bool apart(uint32_t a, uint32_t b) {
@@ -7,9 +7,9 @@ static bool apart(uint32_t a, uint32_t b) {
 }
 
 /* @routine $00450C
- * The blow of player `by` (box +$64) against the body of `other` (box +$70), when both
- * may hit each other. `move` and `other_move` are the kinds of their moves; kind 2 never
- * hits here while +$34 of `by` is 0. A blow gives +$7C, +$7D (how `other` falls) and +$7E (each other). */
+ * The blow of player `by` (box +$64) against the body of `other` (box +$70).
+ * `move` and `other_move` are the kinds of their moves; while +$34 of `by` is 0 there is
+ * no blow when either is 2. A blow gives +$7C, +$7D (how `other` falls) and +$7E (each other). */
 void sor1_player_blow(uint32_t by, uint32_t other, uint8_t move, uint8_t other_move) {
     const uint32_t hit = by + 0x64u, body = other + 0x70u;
     if (apart(hit + 8u, body + 8u) || apart(hit, body) || apart(hit + 4u, body + 4u)) return;
@@ -88,7 +88,7 @@ bool sor1_aim(uint32_t object) {
 
 /* @routine $009842
  * The direction from (x, y) to (to_x, to_y): the octant (bit 0 x falls, bit 1 y falls,
- * bit 2 steeper than 45 degrees) and in `slope` the smaller part over the larger, in
+ * bit 2 at 45 degrees or steeper) and in `slope` the smaller part over the larger, in
  * 64ths, at most 63. */
 uint8_t sor1_direction(uint16_t to_x, uint16_t to_y, uint16_t x, uint16_t y, uint8_t *slope) {
     uint8_t octant = 0u;

@@ -21,8 +21,8 @@ void sor1_take_34(uint32_t player) {
 void sor1_state_gravity_2a10(uint32_t player) { sor1_gravity(player); }
 
 /* @routine $000576
- * Load the stage's palette, from the table at $01C378. Returns the address after its entry
- * there (A3), where the stage's lists of patterns are named. */
+ * Load the stage's palette, from the table at $01C378. Returns the address after the
+ * pointer there (A3): the byte that names the stage's list of patterns. */
 uint32_t sor1_stage_palette(void) {
     const uint32_t entry = 0x01C378u + sor1_r16(0xFFFF02u) * 6u;
     sor1_palette_load(sor1_be32(sor1_data(entry, 4u)));

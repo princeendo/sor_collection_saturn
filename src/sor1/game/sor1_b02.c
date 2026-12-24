@@ -67,7 +67,7 @@ void sor1_player_cells(uint32_t player, uint32_t body, uint32_t part) {
 
 /* @routine $010576
  * One step of the fade to black: take one step off one component of all 64
- * shown colours, red, green and blue in turn, and count $FFFB0C down. The
+ * shown colours, blue, green and red in turn, and count $FFFB0C down. The
  * callers test the count, which is returned. */
 uint16_t sor1_fade_out(void) {
     sor1_w8(0xFFFA01u, 1u);

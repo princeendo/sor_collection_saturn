@@ -88,8 +88,8 @@ void sor1_bar_tile_plain(uint32_t value) { tile_rows(value, 0x07u); }
 
 /* @routine $01119E
  * The stage's colour cycles, from the table at $01C400, set up at $FFEE00: records
- * of an on flag, the time twice, a step, a count and the address of the colours, and
- * the last count; the colours, each after its place in the palette, from $FFEE40. */
+ * of an on flag, the time twice, a step, the count of steps, the address of the colours and
+ * how many a step takes; the colours, each after its place in the palette, from $FFEE40. */
 void sor1_cycles_start(void) {
     uint32_t record = 0xFFEE00u, colours = 0xFFEE40u, list = 0x01C400u;
     list += (uint32_t)(int16_t)sor1_be16(sor1_data(list + sor1_r16(0xFFFF02u) * 2u, 2u));

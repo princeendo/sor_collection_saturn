@@ -114,7 +114,7 @@ static void bonuses_add(uint32_t score_end) {
 
 /* @routine $0188BE
  * Start, pressed by a player in the game as the bonuses are counted ($FFFB4C from $14 to
- * $51, but not in stage 8), ends the count: the time is shown, and all bonuses go to the
+ * $51, but not in stage 8), ends the count: the time shows the byte at $FFFB00, and all bonuses go to the
  * scores at once. The original also has the two steps of $018970 for stage 8 after player
  * 1's part, which this test of the stage keeps from running. */
 void sor1_bonus_skip(void) {

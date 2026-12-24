@@ -1,5 +1,5 @@
 /*
- * $012B0A sor1_object_find: the type and group D0; the object A1, and Z set when one is free.
+ * $012B0A sor1_object_find: the type and group D0; the object A1, and Z set when one is found.
  *
  * @sweep FFB800 0 0 --set8 FFB800 01
  * @sweep FFB800 0 0 --set8 FFB800 01 --set8 FFB880 01 --setreg D0 00000000

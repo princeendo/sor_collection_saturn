@@ -44,7 +44,7 @@ void sor1_panel_send(void) {
 
 /* @routine $0051D6
  * Move a player in play whose ground is at height 0 out of it: to the nearest place left
- * or right, by steps of 8 pixels, where the ground is higher. Stage 7 starts from 24 to the
+ * or right, by steps of 8 pixels, where the ground is not at height 0. Stage 7 starts from 24 to the
  * left. The original never ends when there is none. */
 void sor1_player_push_out(uint32_t player) {
     if (sor1_r8(player) != 1u) return;

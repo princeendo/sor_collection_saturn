@@ -10,7 +10,7 @@ void sor1_vdp_fill(uint32_t value) {
 }
 
 /* @routine $00AEEE
- * Sort one depth's draw list (a byte count, then objects), deepest (+$14) first.
+ * Sort one depth's draw list (a byte count, then objects), the nearest (highest +$14) first.
  * Of two at one depth, one with bit 7 of +1 set goes after one without. */
 void sor1_draw_list_sort(uint32_t list) {
     const uint32_t end = list + 2u + sor1_r16(list);

@@ -139,7 +139,7 @@ void sor1_note_state(uint32_t object, uint8_t state) {
 }
 
 /* @routine $0162C4
- * How far `player` is from the place `x` (D1); `depth` is how far in depth from the
+ * How far `player` is (D1) from the place `x`; `depth` is how far in depth from the
  * object (D3), `facing` whether the player faces `x` (D5). */
 uint16_t sor1_player_apart(uint32_t object, uint32_t player, uint16_t x, uint16_t *depth, bool *facing) {
     const int16_t dx = (int16_t)(uint16_t)(sor1_r16(player + 0x10u) - x);
@@ -199,7 +199,7 @@ void sor1_sea_start(void) {
     sor1_w16(0xFFFB50u, 0x0238u);
 }
 
-/* The camera's X times a band's fraction (+6 over +8). A result too big for a word
+/* `x` times a band's fraction (+6 over +8). A result too big for a word
  * leaves the product. */
 static uint16_t band_scroll(uint16_t x, uint32_t band) {
     const int32_t product = (int32_t)(int16_t)x * (int16_t)sor1_r16(band + 6u);
@@ -208,9 +208,9 @@ static uint16_t band_scroll(uint16_t x, uint32_t band) {
 }
 
 /* @routine $0190EA
- * The horizontal scroll of a plane in bands (+$44 counts them, 18 bytes each from +$46),
- * as a word for each line at `lines`. In stage 5, plane B's bands move on by themselves
- * and the plane rolls up and down. Stage 3 stretches the words to eight lines each. */
+ * The horizontal scroll of a plane in bands (one more than +$44, 18 bytes each from +$46),
+ * as a word for each eight lines at `lines`. In stage 5, plane B's bands move on by themselves
+ * and the plane rolls up and down. Stage 3 also writes a word for each line. */
 void sor1_bands_scroll(uint32_t plane, uint32_t lines, uint16_t x) {
     const uint16_t stage = sor1_r16(0xFFFF02u);
     const bool moving = stage == 4u && (plane & 0xFFFFu) == 0xE100u;

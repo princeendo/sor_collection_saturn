@@ -4,7 +4,7 @@
 
 /* @routine $0050A6
  * While $FFFA56 is set, lead a player who stands on the ground: in place of its pad, press
- * the direction to depth $28-$2B and X $23C, then (bit 5 of +$4B) to depth $50-$53
+ * the direction to depth $28-$2B and X below $23C, then (bit 5 of +$4B) to depth $50-$53
  * and X $CB-$D6 for player 1, $159-$164 for player 2. The first to get to the first
  * place makes an object of type $46. When all in the game are at the second (bit 6),
  * $FFFA56 ends and $FFDE00 and $FFFA79 are set. */
