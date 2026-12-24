@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import struct
+import time
 import zlib
 from collections import defaultdict
 from pathlib import Path
@@ -304,8 +305,26 @@ def test_run_refuses_frame_times_without_the_capture(tmp_path: Path) -> None:
         )
 
 
+class _Clock:
+    """Stands in for the time module: the recording holds 0, then 0.5, then 1 s of
+    sound, whatever the load of the machine."""
+
+    def __init__(self, raw: Path, sizes: tuple[int, ...]) -> None:
+        self.raw, self.sizes, self.now = raw, list(sizes), 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        while not (pids := list(self.raw.glob("t.*/pid"))):  # the fake has started
+            time.sleep(0.01)
+        if self.sizes:
+            (pids[0].parent / "capture.wav").write_bytes(bytes(self.sizes.pop(0)))
+
+
 def _fake_emulator(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *sizes: int
 ) -> tuple[Path, Path]:
     sat = tmp_path / "satiator"
     sat.mkdir()
@@ -317,28 +336,36 @@ def _fake_emulator(
     (home / "mednafen.cfg").write_text("", encoding="utf-8")
     fake = tmp_path / "emulator"
     fake.write_text(
-        f'#!/bin/sh\ncd "$MEDNAFEN_HOME"\necho $$ > pid\n{body}\nexec sleep 60\n',
+        '#!/bin/sh\ncd "$MEDNAFEN_HOME"\necho $$ > new && mv new pid\nexec sleep 60\n',
         encoding="utf-8",
     )
     fake.chmod(0o755)
     monkeypatch.setattr(exec_gate, "MEDNAFEN", str(fake))
     monkeypatch.setattr(exec_gate, "QUIET_HOME", home)
+    monkeypatch.setattr(exec_gate, "time", _Clock(tmp_path / "raw", sizes))
     return tmp_path, tmp_path / "raw"
 
 
 def test_run_waits_for_the_recording_to_hold_the_time(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    body = ": > capture.wav; sleep 3; head -c 176400 /dev/zero > capture.wav"
-    build, raw = _fake_emulator(tmp_path, monkeypatch, body)
+    build, raw = _fake_emulator(tmp_path, monkeypatch, 0, 88200, 176400, 999)
     out = exec_gate.run(build, raw, "t", 1, "none", None, None, record=False, wav=True)
     assert (out / "capture.wav").stat().st_size == 176400
+
+
+def test_run_stops_waiting_at_four_times_the_length(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    build, raw = _fake_emulator(tmp_path, monkeypatch, 1, 2, 3, 4, 5)
+    out = exec_gate.run(build, raw, "t", 1, "none", None, None, record=False, wav=True)
+    assert (out / "capture.wav").stat().st_size == 4
 
 
 def test_run_ends_an_emulator_that_records_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    build, raw = _fake_emulator(tmp_path, monkeypatch, "")
+    build, raw = _fake_emulator(tmp_path, monkeypatch)
     with pytest.raises(FileNotFoundError):
         exec_gate.run(build, raw, "t", 1, "none", None, None, record=False, wav=True)
     pid = int(next(raw.glob("t.*/pid")).read_text(encoding="utf-8"))
