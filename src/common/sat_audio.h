@@ -85,6 +85,8 @@ typedef struct {
 
 /* Locate SFX.PAK (path as sat_pak_find takes it) for Streamed mode loads. */
 bool sat_audio_init(const char *sfx_pak_path);
+/* Its effects; 0 when the last sat_audio_init failed. */
+unsigned sat_audio_sfx_count(void);
 /* Full sound reset into `mode`; Streamed loads SFX.PAK's bank. */
 bool sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report);
 sat_audio_mode_t sat_audio_mode(void);

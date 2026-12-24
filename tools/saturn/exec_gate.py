@@ -937,9 +937,106 @@ def check_shelf(
     return checks
 
 
+ROOM_SONGS = {"sor1": 17, "sor2": 26}
+
+
+def check_room(d: dict[str, int], cart: str) -> list[Check]:
+    """M1.3-sound: the Sound Room (gates/m13_room.pad): every SoR2 song in both
+    modes with samples over them, fast skipping, Y while a song starts, out and in
+    again, then SoR2 launched from the shelf and back."""
+    every = (1 << ROOM_SONGS["sor2"]) - 1
+    return [
+        *_room_frames(d, cart),
+        (
+            "every SoR2 song started, Streamed and Synthesized",
+            (d["room_heard_sor2"], d["room_heard_synth"]) == (every, every),
+            f"0x{d['room_heard_sor2']:07x}, 0x{d['room_heard_synth']:07x}",
+        ),
+        ("samples played over them", d["room_samples"] >= 50, f"{d['room_samples']}"),
+        (
+            "left twice, and nothing left behind: SoR2 launched once and returned",
+            (d["room_opens"], d["room_leaves"]) == (2, 2)
+            and (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2)
+            and (d["crc_fails"], d["shelf_failures"], d["retry_screens"]) == (0, 0, 0),
+            f"opens {d['room_opens']}, leaves {d['room_leaves']}, sor2 "
+            f"{d['boots_sor2']}, launcher {d['boots_launcher']}",
+        ),
+    ]
+
+
+def check_room_loop(d: dict[str, int], cart: str) -> list[Check]:
+    """gates/m13_loop.pad: one song past its loop point, three times round, then
+    Synthesized and back. tools/saturn/audio_gate.py checks the recording."""
+    return [
+        *_room_frames(d, cart),
+        (
+            "the loop counter advanced on each wrap",
+            d["room_loops_max"] == 3,
+            f"{d['room_loops_max']}",
+        ),
+    ]
+
+
+def _room_frames(d: dict[str, int], cart: str) -> list[Check]:
+    return [
+        *_common(d)[:9],
+        (
+            f"every room frame's work <= {SHELF_TICKS} FRT/128 ticks",
+            d["room_frames"] > 200 and d["room_ticks_max"] <= SHELF_TICKS,
+            f"most {d['room_ticks_max']} at tick {d['room_ticks_tick']}, "
+            f"{d['room_frames']} frames",
+        ),
+        (
+            "no frame late, no VDP1 list dropped, every plot in its frame",
+            (d["room_late"], d["room_v1_dropped"]) == (0, 0)
+            and 0 < d["room_v1_line_max"] < 263,
+            f"late {d['room_late']}, dropped {d['room_v1_dropped']}, "
+            f"plots end by line {d['room_v1_line_max']} of 263",
+        ),
+        (
+            "every song asked for started",
+            d["room_songs"] >= ROOM_SONGS["sor2"]
+            and d["room_starts"] > 0
+            and d["room_fails"] == 0,
+            f"{d['room_starts']} heard, {d['room_fails']} failed, at most "
+            f"{d['room_start_frames']} frames to start, {d['room_songs']} listed",
+        ),
+        (
+            "every sound reset signed the handshake; SFX.PAK's CRC back in Sound RAM",
+            d["room_switches"] >= 3
+            and d["room_switch_fails"] == 0
+            and d["room_bank_crc"] == d["room_pak_crc"] != 0,
+            f"{d['room_switches']} resets, {d['room_switch_fails']} failed, "
+            f"0x{d['room_bank_crc']:08x} of 0x{d['room_pak_crc']:08x}, the longest "
+            f"{d['room_switch_vblanks']} VBlanks",
+        ),
+        (
+            "no CD error, starvation, slip or driver fault",
+            (d["room_cd_errors"], d["room_starves"], d["room_slips"], d["room_faults"])
+            == (0, 0, 0, 0),
+            f"cd {d['room_cd_errors']}, starved {d['room_starves']}, slips "
+            f"{d['room_slips']}, faults {d['room_faults']}",
+        ),
+        (
+            "both meters moved",
+            min(d["room_level_max_l"], d["room_level_max_r"]) > 0
+            and d["room_level_moves"] > 100,
+            f"most {d['room_level_max_l']} and {d['room_level_max_r']} of 14, "
+            f"{d['room_level_moves']} moves",
+        ),
+        (
+            "cartridge as configured",
+            (d["cart_id"] == 0x5C) == (cart == "extram4"),
+            f"id 0x{d['cart_id']:02x}",
+        ),
+    ]
+
+
 FLOWS: dict[str, Callable[..., list[Check]]] = {
     "switch": check_switch,
     "fault": check_fault,
+    "room": check_room,
+    "room-loop": check_room_loop,
 }
 
 
@@ -981,6 +1078,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "bup-foreign",
             "bup-full",
             *SHELF_FLOWS,
+            *("room", "room-loop"),
             "none",
         ),
         default="none",
@@ -996,6 +1094,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=(
             *("switch", "fault", "audio", "packs", "bup-foreign", "bup-full"),
             *SHELF_FLOWS,
+            *("room", "room-loop"),
         ),
         required=True,
     )

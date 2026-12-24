@@ -13,6 +13,12 @@ The collection hub (master plan §7).
   (`tests/c/test_shelf_model.c`).
 - `ui_shelf.c/.h`: the pictures. The boxes are VDP1 distorted sprites with the
   covers of `COVERS.PAK`; the city, the street and the text are on VDP2.
+- `jukebox_model.c/.h`: the Sound Room without its drawing and its sound: the lists
+  (only what `MANIFEST.BIN` has), the selection, the clock and the loop counter,
+  the refusals, the meters' scale. Host-tested (`tests/c/test_jukebox_model.c`).
+- `ui_jukebox.c/.h`: the room's screen, and its sound through
+  `src/common/sat_sound_provider.c`: Streamed songs, `SFX.PAK`'s samples and, for
+  *SoR2*, the native driver of `src/sor2/sound`. Titles and composers come from
+  `/GALLERY/SNDROOM.PAK` (`tools/pack/pack_gallery.py`).
 
-The Sound Room and the Gallery are menu entries without a screen yet
-(`M1.3-sound`, `M1.3-gallery`).
+The Gallery is a menu entry without a screen yet (`M1.3-gallery`).

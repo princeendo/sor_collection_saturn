@@ -291,7 +291,8 @@ docker run --rm --platform=linux/amd64 --network=none \
         cp /src/common/sor_fiber.S sor_fiber_sh2.sx
         rm -f sor_fiber_host.c
         cp /src/launcher/main.c launcher_main.c
-        cp /src/launcher/shelf_model.* /src/launcher/ui_shelf.* .
+        cp /src/launcher/shelf_model.* /src/launcher/ui_shelf.* /src/launcher/jukebox_model.* \
+            /src/launcher/ui_jukebox.* .
         cp /src/stub_game/main.c stub_game_main.c
         common_flags=${EXTRA_CFLAGS_ALL-}
         if [ -f /work/gen/sat_pad_script.inc ]; then

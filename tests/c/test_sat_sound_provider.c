@@ -43,6 +43,12 @@ int main(void) {
     assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_STREAMED) && g_resets == 2u);
     sat_sound_audition_frame(&p);
     assert(g_frames == 1u && sat_sound_audition_sfx(&p, 5u) && g_voice == 5u);
+    /* A reset asked for: also into the current mode, and the driver stops. */
+    assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_SYNTHESIZED) && g_resets == 3u);
+    assert(sat_sound_audition_mode(SAT_AUDIO_STREAMED, NULL) && g_resets == 4u);
+    assert(sat_sound_audition_mode(SAT_AUDIO_STREAMED, NULL) && g_resets == 5u);
+    sat_sound_audition_frame(&p);
+    assert(g_frames == 1u);
     /* Out of range, or no Synthesized hooks. */
     assert(!sat_sound_audition_track(&p, 2u, SAT_AUDIO_STREAMED));
     p.synth_start = NULL;

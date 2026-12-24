@@ -39,6 +39,9 @@ typedef struct {
     void (*synth_frame)(void);
 } sat_sound_provider_t;
 
+/* The full reset into `mode`, also when it is the current one (the first call
+ * of a program that has not loaded sound yet); `report` may be NULL. */
+bool sat_sound_audition_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report);
 /* Play `track` in `mode`; false when the mode switch or the start fails, or
  * the provider has no Synthesized hooks. */
 bool sat_sound_audition_track(const sat_sound_provider_t *p, unsigned track, sat_audio_mode_t mode);

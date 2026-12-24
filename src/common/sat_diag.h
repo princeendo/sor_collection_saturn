@@ -133,6 +133,37 @@ typedef struct {
     uint32_t shelf_swaps;         /* covers swapped for another edition's */
     uint32_t shelf_load_vblanks;  /* COVERS.PAK read, checked and shown (last boot) */
     uint32_t shelf_playable;      /* bit e: edition e can be launched */
+    /* M1.3-sound, the Sound Room (LAUNCHER.BIN; over every launcher boot) */
+    uint32_t room_frames;         /* the six as the shelf's; mode changes and loads left out */
+    uint32_t room_ticks_max;
+    uint32_t room_ticks_tick;
+    uint32_t room_late;
+    uint32_t room_v1_dropped;
+    uint32_t room_v1_line_max;
+    uint32_t room_opens;
+    uint32_t room_leaves;
+    uint32_t room_songs;          /* songs listed, of all games */
+    uint32_t room_starts;         /* songs started and heard: Streamed PLAYING, Synthesized a frame of the driver */
+    uint32_t room_heard_sor1;     /* bit n: song n of the list played */
+    uint32_t room_heard_sor2;
+    uint32_t room_heard_synth;    /* SoR2's, Synthesized */
+    uint32_t room_fails;          /* songs that did not start */
+    uint32_t room_start_frames;   /* the most frames a Streamed song took to start */
+    uint32_t room_loops_max;      /* the highest loop counter shown */
+    uint32_t room_samples;        /* SFX.PAK entries played */
+    uint32_t room_switches;       /* full sound resets: the opening, a game change, Y */
+    uint32_t room_switch_fails;   /* ... without a handshake, or a bank unlike SFX.PAK */
+    uint32_t room_switch_vblanks; /* the longest, without the reading of CORE_*.PAK */
+    uint32_t room_bank_crc;       /* the last Streamed bank, read back from Sound RAM */
+    uint32_t room_pak_crc;        /* SFX.PAK's own */
+    uint32_t room_core_loads;     /* CORE_*.PAK read and checked */
+    uint32_t room_level_max_l;    /* meter segments, of 14 */
+    uint32_t room_level_max_r;
+    uint32_t room_level_moves;    /* frames a meter differed from the frame before */
+    uint32_t room_cd_errors;      /* of all songs, as the next two */
+    uint32_t room_starves;        /* Synthesized: register writes dropped */
+    uint32_t room_slips;          /* Streamed: the slots passed the write position; Synthesized: waits for queue room */
+    uint32_t room_faults;         /* reads of the driver that CORE_*.PAK does not hold */
     /* sat_diag fields end */
 } sat_diag_t;
 

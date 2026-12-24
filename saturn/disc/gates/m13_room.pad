@@ -1,0 +1,87 @@
+# M1.3-sound: the Sound Room (PAD_SHELF=1; a disc with SoR2's packs and 26 songs).
+# Every song in both modes, samples over them, skipping faster than a song starts,
+# Y while the CD seeks, out by L+R+Start and by B, then SoR2 and back
+# (exec_gate --flow room).
+60:-          # shelf settles
+2:R           # SoR2 in front
+40:-
+2:D           # the tabs: Sound Room
+10:-
+2:A           # opens: sound program, SFX.PAK
+60:-
+# every song, a sample over each
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+2:A 70:- 2:X 6:- 2:R 20:- 2:D 4:-
+# Synthesized, every song
+2:A 60:- 2:Y 60:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:D 2:- 2:A 20:- 2:X 14:-
+2:Y           # Streamed again: SFX.PAK's CRC, the song from its start
+90:- 2:X 60:-
+# skipping: a new song every 6 frames, then every 24
+2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:- 2:D 1:- 2:A 1:-
+2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:- 2:D 1:- 2:A 19:-
+# Y while the song starts
+2:A 3:- 2:Y 3:- 2:Y 3:- 2:A 3:- 2:Y 3:- 2:Y 3:- 2:A 3:- 2:Y 3:- 2:Y 3:- 2:A 3:- 2:Y 3:- 2:Y 3:- 2:A 3:- 2:Y 3:- 2:Y 3:-
+90:-
+2:S 20:-      # stop
+2:A 100:-
+34:SM         # out with a song playing, back to the tabs
+60:-
+2:A 60:-      # in again
+2:A 10:-      # a song starts to load
+2:B 60:-      # out in the middle of it
+2:U 10:-
+2:A 40:-      # SoR2's launch card
+2:S           # play
+600:-
+40:SM         # soft return
+120:-

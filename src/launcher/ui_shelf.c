@@ -137,6 +137,34 @@ add(void)
     return c;
 }
 
+void
+ui_list_begin(void)
+{
+    const int16_vec2_t clip = INT16_VEC2_INITIALIZER(SAT_VIDEO_WIDTH - 1, SAT_VIDEO_HEIGHT - 1);
+    s_ncmds = 0u;
+    vdp1_cmdt_t *const c = add();
+    vdp1_cmdt_system_clip_coord_set(c);
+    vdp1_cmdt_param_vertex_set(c, CMDT_VTX_SYSTEM_CLIP, &clip);
+    vdp1_cmdt_local_coord_set(add());
+}
+
+void
+ui_rect(int16_t x, int16_t y, int16_t width, int16_t height, uint16_t colour)
+{
+    vdp1_cmdt_t *const c = add();
+    vdp1_cmdt_draw_mode_t mode = { .raw = 0u };
+    mode.bits.color_mode = CMDT_PMOD_CM_RGB_32768_COLORS;
+    mode.bits.end_code_disable = 1;
+    mode.bits.trans_pixel_disable = 1;
+    vdp1_cmdt_polygon_set(c);
+    c->cmd_colr = colour;
+    c->cmd_pmod = mode.raw;
+    c->cmd_xa = c->cmd_xd = x;
+    c->cmd_xb = c->cmd_xc = (int16_t)(x + width - 1);
+    c->cmd_ya = c->cmd_yb = y;
+    c->cmd_yc = c->cmd_yd = (int16_t)(y + height - 1);
+}
+
 static void
 icon(unsigned n, int16_t x, int16_t y)
 {
@@ -277,12 +305,7 @@ boxes_frame(const shelf_t *s)
             order[k - 1u] = t;
         }
     }
-    const int16_vec2_t clip = INT16_VEC2_INITIALIZER(SAT_VIDEO_WIDTH - 1, SAT_VIDEO_HEIGHT - 1);
-    s_ncmds = 0u;
-    vdp1_cmdt_t *c = add();
-    vdp1_cmdt_system_clip_coord_set(c);
-    vdp1_cmdt_param_vertex_set(c, CMDT_VTX_SYSTEM_CLIP, &clip);
-    vdp1_cmdt_local_coord_set(add());
+    ui_list_begin();
     for (unsigned i = 0; i < SHELF_GAMES; i++) {
         box(s, order[i], phi[order[i]], true);
     }
@@ -295,8 +318,6 @@ boxes_frame(const shelf_t *s)
         icon(ICON_SOUND, 52, 187);
         icon(ICON_GALLERY, 180, 187);
     }
-    memset(&s_cmds[s_ncmds], 0, sizeof(s_cmds[0]));
-    vdp1_cmdt_end_set(&s_cmds[s_ncmds++]);
     vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, (fix16_t)((s_cam / 16 & 511) << 16));
 }
 
@@ -309,7 +330,7 @@ boxes_frame(const shelf_t *s)
 #define V2_BACK      VDP2_VRAM_ADDR(3, 0x10000)
 #define CELL_NO(addr) (((addr) & 0x7FFFFUL) / 32u)
 
-enum { PAL_NEAR, PAL_FAR, PAL_NEAR_WET, PAL_FAR_WET, PAL_WHITE, PAL_GREY, PAL_YELLOW, PAL_RED, PAL_BAR, PALS };
+enum { PAL_NEAR, PAL_FAR, PAL_NEAR_WET, PAL_FAR_WET, PALS = PAL_BAR + 1 }; /* then ui_shelf.h's text colours */
 #define RGB(r, g, b) ((uint16_t)(0x8000u | (b) << 10 | (g) << 5 | (r)))
 /* Colours 1-4. City: wall, lit window, neon, star. Text: letter, panel, shadow. */
 static const uint16_t k_colours[PALS][4] = {
@@ -330,9 +351,18 @@ static const uint16_t k_colours[PALS][4] = {
 static uint32_t s_text[ROWS][COLS];
 static uint32_t s_shown[ROWS][COLS];
 
-/* Printable ASCII only (shelf_model.c sees to it for the initials). */
-static void
-put(unsigned row, unsigned col, unsigned pal, bool panel, const char *str)
+void
+ui_text_clear(void)
+{
+    for (unsigned r = 0; r < ROWS; r++) {
+        for (unsigned c = 0; c < COLS; c++) {
+            s_text[r][c] = CELL_NO(V2_TEXT_CELL); /* a space */
+        }
+    }
+}
+
+void
+ui_put(unsigned row, unsigned col, unsigned pal, bool panel, const char *str)
 {
     const uint32_t first = (uint32_t)pal << 16 | (CELL_NO(V2_TEXT_CELL) + (panel ? GLYPHS : 0u));
     for (; *str != '\0' && col < COLS; str++, col++) {
@@ -340,23 +370,29 @@ put(unsigned row, unsigned col, unsigned pal, bool panel, const char *str)
     }
 }
 
-static void
-centre(unsigned row, unsigned pal, const char *str)
+void
+ui_centre(unsigned row, unsigned pal, const char *str)
 {
     const size_t n = strlen(str);
-    put(row, n < COLS ? (unsigned)(COLS - n) / 2u : 0u, pal, false, str);
+    ui_put(row, n < COLS ? (unsigned)(COLS - n) / 2u : 0u, pal, false, str);
 }
 
-/* The panel at the right: 22 columns from 17, rows 3-25. Not padded with printf:
- * that made the shelf's longest frame about 600 ticks longer. */
+/* Not padded with printf: that made the shelf's longest frame about 600 ticks longer. */
+void
+ui_bar(unsigned row, unsigned col, unsigned width, unsigned pal, const char *str)
+{
+    for (unsigned c = col; c < col + width; c++) {
+        s_text[row][c] = (uint32_t)pal << 16 | (CELL_NO(V2_TEXT_CELL) + GLYPHS);
+    }
+    ui_put(row, col + 1u, pal, true, str);
+}
+
+/* The panel at the right: 22 columns from 17, rows 3-25. */
 #define PANEL_COL 17u
 static void
 panel_line(unsigned row, unsigned pal, const char *str)
 {
-    for (unsigned c = PANEL_COL; c < PANEL_COL + 22u; c++) {
-        s_text[row][c] = (uint32_t)pal << 16 | (CELL_NO(V2_TEXT_CELL) + GLYPHS);
-    }
-    put(row, PANEL_COL + 1u, pal, true, str);
+    ui_bar(row, PANEL_COL, 22u, pal, str);
 }
 
 static void
@@ -404,7 +440,7 @@ draw_card(const shelf_t *s, const sat_save_t *save)
         }
         shelf_row_value(s, save, r, value);
         panel_line(at, r == s->row ? PAL_BAR : PAL_WHITE, shelf_row_name(r));
-        put(at, PANEL_COL + 13u, r == s->row ? PAL_BAR : PAL_WHITE, true, value);
+        ui_put(at, PANEL_COL + 13u, r == s->row ? PAL_BAR : PAL_WHITE, true, value);
         at += 2u;
     }
     panel_line(25u, PAL_GREY,
@@ -419,13 +455,13 @@ draw_shelf(const shelf_t *s)
     char line[COLS + 1u];
     (void)snprintf(line, sizeof(line), "%s - %s", shelf_title(g, shelf_cover(s, g)),
         s->edition[g] != SHELF_NONE ? shelf_region(s->edition[g]) : "NOT ON THIS DISC");
-    centre(22u, s->edition[g] == SHELF_NONE ? PAL_GREY : tabs ? PAL_WHITE : PAL_YELLOW, line);
-    put(24u, 9u, tabs && s->tab == 0u ? PAL_YELLOW : PAL_GREY, false, "SOUND ROOM");
-    put(24u, 25u, tabs && s->tab == 1u ? PAL_YELLOW : PAL_GREY, false, "GALLERY");
+    ui_centre(22u, s->edition[g] == SHELF_NONE ? PAL_GREY : tabs ? PAL_WHITE : PAL_YELLOW, line);
+    ui_put(24u, 9u, tabs && s->tab == 0u ? PAL_YELLOW : PAL_GREY, false, "SOUND ROOM");
+    ui_put(24u, 25u, tabs && s->tab == 1u ? PAL_YELLOW : PAL_GREY, false, "GALLERY");
 }
 
-static void
-text_queue(void)
+void
+ui_text_show(void)
 {
     for (unsigned r = 0; r < ROWS; r++) {
         if (memcmp(s_text[r], s_shown[r], sizeof(s_text[r])) != 0) {
@@ -453,26 +489,22 @@ text_frame(const shelf_t *s, const sat_save_t *save, const char *note, const cha
     memcpy(&s_told.save, save, sizeof(*save));
     s_told.note = note;
     s_told.warning = warning;
-    for (unsigned r = 0; r < ROWS; r++) {
-        for (unsigned c = 0; c < COLS; c++) {
-            s_text[r][c] = CELL_NO(V2_TEXT_CELL); /* a space */
-        }
-    }
+    ui_text_clear();
     if (warning != NULL) {
-        centre(2u, PAL_RED, warning);
+        ui_centre(2u, PAL_RED, warning);
     }
     if (s->screen >= SHELF_CARD) {
         draw_card(s, save);
     } else {
-        centre(1u, PAL_WHITE, "STREETS OF RAGE COLLECTION");
+        ui_centre(1u, PAL_WHITE, "STREETS OF RAGE COLLECTION");
         draw_shelf(s);
     }
     if (s->message != NULL || note != NULL) {
-        centre(26u, PAL_RED, s->message != NULL ? s->message : note);
+        ui_centre(26u, PAL_RED, s->message != NULL ? s->message : note);
     } else if (s->screen < SHELF_CARD) {
-        centre(26u, PAL_GREY, "LEFT RIGHT: CHOOSE   A: OPEN");
+        ui_centre(26u, PAL_GREY, "LEFT RIGHT: CHOOSE   A: OPEN");
     }
-    text_queue();
+    ui_text_show();
     return true;
 }
 
@@ -659,8 +691,8 @@ static uint16_t s_t0;      /* timer at the frame's start: the last commit's retu
 static uint32_t s_vblank;  /* VBlank count then */
 static uint32_t s_dropped; /* v1_dropped then */
 
-static void
-frame_start(void)
+void
+ui_frame_start(void)
 {
     s_t0 = cpu_frt_count_get();
     s_vblank = sat_video_stats()->vblank_in;
@@ -670,7 +702,7 @@ const char *
 ui_shelf_reload(void)
 {
     const char *const problem = load_pak();
-    frame_start();
+    ui_frame_start();
     return problem;
 }
 
@@ -700,38 +732,50 @@ ui_shelf_init(const shelf_t *s)
     s_turn.spare = SHELF_GAMES;
     s_turn.box = SHELF_NONE;
     s_cam = (int32_t)s->cursor * (TURN / 3);
-    frame_start();
+    ui_frame_start();
     sat_diag()->shelf_load_vblanks = s_vblank - v0;
     return NULL;
 }
 
 void
-ui_shelf_frame(const shelf_t *s, const sat_save_t *save, const char *note, const char *warning)
+ui_commit(ui_counts_t *n)
 {
-    sat_diag_t *const d = sat_diag();
     const sat_video_stats_t *const v = sat_video_stats();
-    covers_frame(s, !text_frame(s, save, note, warning)); /* not both in one frame */
-    boxes_frame(s);
-
+    memset(&s_cmds[s_ncmds], 0, sizeof(s_cmds[0]));
+    vdp1_cmdt_end_set(&s_cmds[s_ncmds++]);
     const uint32_t ends = v->v1_ends;
     sat_video_commit(s_cmds, (uint16_t)s_ncmds);
     /* All of the frame but the commit's waits: the VBlank's work is in it. */
     const uint32_t ticks = (uint16_t)(cpu_frt_count_get() - s_t0) - v->wait_ticks;
-    if (ticks > d->shelf_ticks_max) {
-        d->shelf_ticks_max = ticks;
-        d->shelf_ticks_tick = d->script_tick;
+    if (ticks > n->ticks_max) {
+        n->ticks_max = ticks;
+        n->ticks_tick = sat_diag()->script_tick;
     }
     const uint32_t missed = v->vblank_in - s_vblank - 1u;
-    d->shelf_frames++;
-    d->shelf_late += missed;
-    d->shelf_v1_dropped += v->v1_dropped - s_dropped;
+    n->frames++;
+    n->late += missed;
+    n->v1_dropped += v->v1_dropped - s_dropped;
     s_dropped = v->v1_dropped;
     if (v->v1_ends != ends) {
         const sat_video_mark_t *const m = &v->v1_end[v->v1_ends % SAT_VIDEO_V1_ENDS];
         const uint32_t line = (m->vblank - s_vblank) * 263u + (m->vcnt + 263u - SAT_VIDEO_HEIGHT) % 263u;
-        if (line > d->shelf_v1_line_max) {
-            d->shelf_v1_line_max = line;
+        if (line > n->v1_line_max) {
+            n->v1_line_max = line;
         }
     }
-    frame_start();
+    ui_frame_start();
+}
+
+void
+ui_shelf_frame(const shelf_t *s, const sat_save_t *save, const char *note, const char *warning)
+{
+    covers_frame(s, !text_frame(s, save, note, warning)); /* not both in one frame */
+    boxes_frame(s);
+    ui_commit((ui_counts_t *)&sat_diag()->shelf_frames);
+}
+
+void
+ui_shelf_redraw(void)
+{
+    memset(&s_told, 0xFF, sizeof(s_told)); /* no shelf looks like this */
 }

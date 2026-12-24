@@ -1,0 +1,22 @@
+# M1.3-sound: Revenge of Mr. X (S2_13: 29.9 s loop after a 30.0 s intro) three
+# times round in the Sound Room, then Synthesized and back while it is stopped, and
+# once round again (audio_gate S2_13.ADP --wraps 3 1; exec_gate --flow room-loop).
+60:-
+2:D
+10:-
+2:A           # the room
+90:-
+2:U 4:- 2:U 4:- 2:U 4:- 2:U 4:- 2:U 4:- 2:U 4:- 2:U 4:- 2:U 4:- 2:U 4:-
+60:-
+2:A
+7680:-        # 128 s
+2:S
+60:-
+2:Y
+60:-
+2:Y
+90:-
+2:A
+4080:-        # 68 s
+2:S
+120:-

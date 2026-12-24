@@ -112,7 +112,7 @@ def test_manifest_entry_size_matches_c_header() -> None:
 
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
-    assert fields[0] == "magic" and fields[-1] == "shelf_playable"
+    assert fields[0] == "magic" and fields[-1] == "room_faults"
     # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00):
     # keep 1 KiB for it.
     assert 4 * len(fields) <= 0xE00 - 0x400
@@ -497,6 +497,56 @@ def test_the_shelf_flow_fails_on_each_broken_rule() -> None:
     assert failed(SHELF_DIAG | {"cart_id": 0x5C}, cart="extram4") == 0
     for i in (7, 8, 9, 10, 11, 12, 21, 28, 29, 30):
         assert failed(SHELF_DIAG, _flipped(wram, exec_gate.HANDOFF_OFFSET + i)) == 2, i
+
+
+ROOM_DIAG = SHELF_DIAG | {
+    **{"room_frames": 7000, "room_ticks_max": 1500, "room_v1_line_max": 60},
+    **{"room_songs": 26, "room_starts": 90, "room_switches": 14, "room_samples": 50},
+    **{"room_heard_sor2": 0x3FFFFFF, "room_heard_synth": 0x3FFFFFF},
+    **{"room_bank_crc": 7, "room_pak_crc": 7, "room_loops_max": 3},
+    **{"room_level_max_l": 9, "room_level_max_r": 9, "room_level_moves": 900},
+    **{"room_opens": 2, "room_leaves": 2},
+}
+
+
+def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
+    def failed(check: Any, d: dict[str, int], cart: str = "none") -> int:
+        return sum(not ok for _, ok, _ in check(d, cart))
+
+    both = (exec_gate.check_room, exec_gate.check_room_loop)
+    for check in both:
+        assert failed(check, ROOM_DIAG) == 0
+        assert failed(check, ROOM_DIAG, "extram4") == 1
+        for change in (
+            {"verdict": 0},
+            {"room_frames": 200},
+            {"room_ticks_max": 1501},
+            {"room_late": 1},
+            {"room_v1_dropped": 1},
+            {"room_v1_line_max": 263},
+            {"room_songs": 25},
+            {"room_fails": 1},
+            {"room_switch_fails": 1},
+            {"room_bank_crc": 8},
+            {"room_bank_crc": 0, "room_pak_crc": 0},
+            {"room_cd_errors": 1},
+            {"room_starves": 1},
+            {"room_slips": 1},
+            {"room_faults": 1},
+            {"room_level_max_r": 0},
+            {"room_level_moves": 100},
+        ):
+            assert failed(check, ROOM_DIAG | change) == 1, change
+    for change in (
+        {"room_heard_sor2": 0x3FFFFFE},
+        {"room_heard_synth": 0x1FFFFFF},
+        {"room_samples": 49},
+        {"room_leaves": 1},
+        {"boots_launcher": 1},
+        {"shelf_failures": 1},
+    ):
+        assert failed(exec_gate.check_room, ROOM_DIAG | change) == 1, change
+    assert failed(exec_gate.check_room_loop, ROOM_DIAG | {"room_loops_max": 2}) == 1
 
 
 def _defaults(edition: int, hz: int) -> tuple[bytearray, bytearray]:

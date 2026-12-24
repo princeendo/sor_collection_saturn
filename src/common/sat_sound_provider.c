@@ -5,12 +5,13 @@
 
 static bool s_synth_on; /* the provider's driver runs each frame */
 
-static bool to_mode(sat_audio_mode_t mode) {
-    if (sat_audio_mode() == mode) {
-        return true;
-    }
+bool sat_sound_audition_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report) {
     s_synth_on = false;
-    return sat_audio_set_mode(mode, NULL);
+    return sat_audio_set_mode(mode, report);
+}
+
+static bool to_mode(sat_audio_mode_t mode) {
+    return sat_audio_mode() == mode || sat_sound_audition_mode(mode, NULL);
 }
 
 bool sat_sound_audition_track(const sat_sound_provider_t *p, unsigned track, sat_audio_mode_t mode) {

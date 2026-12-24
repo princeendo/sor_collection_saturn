@@ -10,7 +10,13 @@ GAME_SRCS := sat_audio.c ym_scsp.c sat_sound_provider.c
 
 ifeq ($(TARGET),launcher)
 SH_PROGRAM := LAUNCHER
-SH_SRCS := launcher_main.c shelf_model.c ui_shelf.c $(COMMON_SRCS)
+# The Sound Room (M1.3-sound): the games' audio, and SoR2's native sound driver on
+# its boundary (sor2_sat_sound.c, sor2_sat_provider.c); no game logic. The stream's
+# limits are the games' (below).
+SH_SRCS := launcher_main.c shelf_model.c ui_shelf.c jukebox_model.c ui_jukebox.c \
+	$(sort $(wildcard sor2_snd*.c)) sor2_data.c sor2_sat_sound.c sor2_sat_provider.c sor_game_mem.c \
+	$(GAME_SRCS) $(COMMON_SRCS)
+SH_CFLAGS += -DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
 IP_TITLE := SOR COLLECTION M0
 else ifeq ($(TARGET),sor1)
 SH_PROGRAM := SOR1

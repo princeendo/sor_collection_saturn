@@ -1,7 +1,8 @@
 /*
  * LAUNCHER.BIN / 1ST_READ.BIN: boot, MANIFEST.BIN -> handoff (every boot),
  * Backup RAM, then the shelf (M1.2: shelf_model.c, drawn by ui_shelf.c), which
- * launches a game and is returned to with L + R + Start.
+ * launches a game and is returned to with L + R + Start, and the Sound Room
+ * (M1.3-sound: jukebox_model.c, ui_jukebox.c).
  *
  * With LAUNCHER_GATE (build_collection.sh: PAD_SCRIPT without PAD_SHELF) the M0
  * text shelf runs instead: the gates' recorded pads expect a game to start at
@@ -25,6 +26,7 @@
 #include "sat_pak.h"
 #include "sat_video.h"
 #include "shelf_model.h"
+#include "ui_jukebox.h"
 #include "ui_shelf.h"
 
 static sat_hw_info_t s_hw;
@@ -339,6 +341,16 @@ main(void)
         }
 
         const uint16_t pressed = (uint16_t)(pad.pressed[0] | pad.pressed[1]);
+        if (s_shelf.screen == SHELF_SOUND) {
+            if ((frame & 15u) == 0u) {
+                sat_heap_sample(&heap);
+            }
+            if (ui_jukebox_frame(pressed, pad.soft_return)) {
+                s_shelf.screen = SHELF_TABS;
+                ui_shelf_redraw();
+            }
+            continue;
+        }
         if (!text_shelf) {
             const uint8_t edition = shelf_step(&s_shelf, &s_save, pressed);
             if (edition != SHELF_NONE) {
@@ -347,6 +359,15 @@ main(void)
                 problem = ui_shelf_reload(); /* the staging area held part of the covers */
                 if (problem != NULL) {
                     s_shelf.message = problem;
+                }
+            }
+            if (s_shelf.screen == SHELF_SOUND) {
+                s_shelf.screen = SHELF_TABS;
+                ui_shelf_frame(&s_shelf, &s_save, "LOADING", NULL);
+                s_shelf.message = ui_jukebox_open(s_manifest, sizeof(s_manifest));
+                if (s_shelf.message == NULL) {
+                    s_shelf.screen = SHELF_SOUND;
+                    continue;
                 }
             }
             if ((frame & 15u) == 0u) {

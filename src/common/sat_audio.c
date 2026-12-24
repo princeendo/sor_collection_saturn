@@ -338,6 +338,12 @@ sat_audio_init(const char *sfx_pak_path)
     return s_sfx_ok;
 }
 
+unsigned
+sat_audio_sfx_count(void)
+{
+    return s_sfx_ok ? s_sfx_count : 0u;
+}
+
 /* --- mode loaders ----------------------------------------------------------- */
 
 static void io_reg16(void *ctx, uint32_t offset, uint16_t value);
