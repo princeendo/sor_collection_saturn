@@ -157,3 +157,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.3-sound` | 1 | `0df130e2` (branch) | 3: the gate passes with every Synthesized song silent; a song's starves vanish from the totals after `Y`; a damaged `SNDROOM.PAK` and `Y` show a silent song as playing | 4: the same gate; two asserts that prove nothing; the 51-minute figure cannot be repeated; one title's stated evidence is wrong | No | |
 | `M3.3-load` | 4 | `81e60843` (branch) | none | none | Yes | |
 | `M3.3-load` | 5 | `81e60843` (branch) | none | none | Yes | reviewer B: whole `1p-axel` at the final code, PASS, 440 late |
+| `M3.3-load` | 6 | `81e60843` (branch) | 1: the record gives the wrong limit for names in a directory (128; it is 191) | none | No | Fixed in the record |
