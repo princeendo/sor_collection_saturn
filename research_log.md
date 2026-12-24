@@ -3,11 +3,13 @@
 ## 2026-12-24 — M3.2c: the native *SoR1* equals the cartridge over whole games (Host)
 
 - All 19 routes on their own console and on a Japanese one, the four Japanese routes on a USA one, and 480 random games
-  (the 240 cut from Japanese routes on both consoles): work RAM and VDP equal after every tick ([record](research/m3.2c-sor1-campaign-parity.md)).
+  (half on each console): work RAM and VDP equal after every tick ([record](research/m3.2c-sor1-campaign-parity.md)).
 - `sor1_parity.sh` over all 807 entries, 19 routes, `MAX=32`: PASS, 13,048 mutants rejected.
 - The first full run failed because of its caller: in `sh`, `ROUTES=... f` in front of a shell function leaves `ROUTES`
   set afterwards, so parity saw 4 routes. Run each step in a subshell.
-- Next: its review rounds, then `M3.3-slice`'s.
+- Its first review found that no random game had been cut from a Japanese recording, as the record said: the generator took the
+  USA one. Corrected, and every run repeated.
+- Next: its other review rounds, then `M3.3-slice`'s.
 
 ## 2026-12-24 — Song test: every looping song of both games passes (Emulator)
 
