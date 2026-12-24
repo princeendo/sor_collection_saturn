@@ -2120,3 +2120,13 @@ too, or the bonus clears it, and the game ends without the answer.
 **The native path: host run by a reviewer, with the state planted at tick 6000 of `1p-axel`; not played.** Against an
 ordinary game over planted at the same tick, the modes are the same but for `$18`, and from mode 2 on the work RAM
 and the VDP were equal at every sample.
+
+## D-144 — *SoR1*: a player who holds a boss and is held and struck by the other sends the boss past its table (M3.2b, 2026-12-23)
+
+**Host, static; not replayed.** The bosses of batches 46 and 49 jump by +`$7D` of the player who holds them, through the
+twelve words at `$014984` and `$01362A`. The third blow of a hold (`$002C16`, `$002466`) stores 12 in the +`$7D` of a held player.
+The way found, by reading, needs two players: player 2 touches player 1 from behind in the frame in which player 1 touches the boss, so
+player 1 holds the boss and is held; player 2 vaults to the front and strikes three times. The thirteenth words are code:
+`$01362A` gives the odd address `$017853` (an address error, so a reset), and `$014984` gives `$015D00`, in another boss's
+code. No recorded route does this. The native `held_step()` (`src/sor1/game/sor1_b46.c`, `sor1_b49.c`) does nothing for 12, so the
+game goes on. This is a deliberate difference, as in D-142.
