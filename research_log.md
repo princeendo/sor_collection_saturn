@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-24 — M3.3-sounddriver: *SoR1*'s sound driver as native C (Host)
+
+- `src/sor1/sound/` makes the cartridge driver's work RAM and device writes, in order: 79 requests, their pairs, each song
+  under effects, random mixes and the 19 routes, 0 differences ([record](research/m3.3-sor1-sound-driver.md), D-145).
+- Its review found that the first version of the test overlapped fewer sounds than it said, and never played the late parts of
+  long songs under effects. Widened; still 0 differences.
+- Not run on an SH-2. `M3.3-audio` connects it to the Saturn's sound hardware.
+
 ## 2026-12-24 — M1.1: launcher art and the gallery packer (Host)
 
 - 17 clean-room pictures (covers, spines, backs, font, icons) and `tools/pack/pack_gallery.py`: every collection disc now has
