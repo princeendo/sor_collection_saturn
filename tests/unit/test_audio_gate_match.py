@@ -21,6 +21,7 @@ def _play(**changes: Any) -> dict[str, Any]:
         "seams": [],
         "locked": True,
         "scan_complete": True,
+        "stops_early": False,
         "left_resid_db": -53.0,
         "right_resid_db": -53.0,
         "left_gain": 0.84,
@@ -36,6 +37,7 @@ def _play(**changes: Any) -> dict[str, Any]:
         ({}, True),
         ({"locked": False}, False),
         ({"scan_complete": False}, False),
+        ({"stops_early": True}, False),
         ({"right_resid_db": -39.0}, False),
         ({"events": [_event(), _event("both")]}, False),
         ({"events": [_event(), _event("right", 4.5)]}, False),  # a channel drops out

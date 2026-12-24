@@ -346,18 +346,35 @@ def test_run_ends_an_emulator_that_records_nothing(
         os.kill(pid, 0)
 
 
-@pytest.mark.parametrize("locked", [True, False])
-def test_the_song_test_fails_when_the_channels_are_apart(
-    locked: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("locked", "seconds", "match_ok", "effects_ok"),
+    [
+        (True, 0.4, True, True),
+        (False, 0.4, False, False),  # one channel lags the other
+        (True, 4.5, True, False),  # one channel drops out
+    ],
+)
+def test_the_song_test_judges_the_recording(
+    locked: bool,
+    seconds: float,
+    match_ok: bool,
+    effects_ok: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    events = [
+        {"side": side, "start": 0, "end": round(seconds * 44100)}
+        for side in ("left", "right")
+    ]
     play = {
         "seams": [],
         "locked": locked,
         "left_resid_db": -60.0,
         "right_resid_db": -60.0,
         "left_gain": 0.84,
-        "events": [],
+        "events": events,
         "scan_complete": True,
+        "stops_early": False,
         "quiet_max_rms": 1.0,
     }
     monkeypatch.setattr(
@@ -368,8 +385,7 @@ def test_the_song_test_fails_when_the_channels_are_apart(
     for f in (run / "capture.wav", stream):
         f.parent.mkdir(parents=True)
         f.touch()
-    checks = exec_gate.check_audio(
-        defaultdict(int), "none", tmp_path / "build", run, track="X.ADP"
-    )
-    rows = [ok for name, ok, _ in checks if "matches the host decode" in name]
-    assert rows == [locked, locked]
+    diag = defaultdict(int, audio_sfx_played=4)
+    checks = exec_gate.check_audio(diag, "none", tmp_path / "build", run, track="X.ADP")
+    rows = [ok for name, ok, _ in checks if "host decode" in name]
+    assert rows == [match_ok, match_ok, effects_ok]

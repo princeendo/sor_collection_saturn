@@ -344,6 +344,23 @@ def test_audio_gate_scans_to_the_end_of_the_play() -> None:
     assert len(ev) == 1 and ev[0]["side"] == "right"
 
 
+@pytest.mark.parametrize("lost", ["", "right", "both"])
+def test_audio_gate_says_when_sound_is_lost_after_the_last_seam(
+    lost: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audio_gate, "TAIL", 0.7)  # this play goes on for 0.9 s
+    blob, hdr, cl, cr, tau, _ = _played(2)
+    seam = round(tau + (hdr.loop_end + hdr.loop_head_bytes) / audio_gate.SLOT_STEP)
+    at = seam + 2 * audio_gate.WIN
+    if lost:
+        cr[at:] = [0] * (len(cr) - at)
+    if lost == "both":
+        cl[at:] = [0] * (len(cl) - at)
+    res = audio_gate.check_play(cl, cr, blob, 3000, 1)
+    assert res["seamless"] and res["scan_complete"]
+    assert res["stops_early"] is bool(lost)
+
+
 def test_audio_gate_says_when_the_play_outlasts_the_model() -> None:
     blob, _, cl, cr, _, _ = _played(3)
     res = audio_gate.check_play(cl, cr, blob, 3000, 1)  # the model covers two wraps

@@ -296,6 +296,13 @@ def check_play(
     model_end = math.floor(tau0 + (len(left) - 1) / SLOT_STEP)
     out["play_end"] = end
     out["scan_complete"] = end <= model_end
+    # Soon after the last seam only a decode that is silent too may fall silent.
+    after = range(end, min(end + round(SILENCE * RATE), model_end))
+    out["stops_early"] = end < tau0 + last / SLOT_STEP + TAIL * RATE and any(
+        abs(model(ref, i, taus[c][0])) > STOP_LEVEL
+        for c, ref in (("left", left), ("right", right))
+        for i in after
+    )
     out.update(scan_events(cl, cr, left, right, taus, start, min(end, model_end)))
     return out
 
@@ -387,16 +394,18 @@ def check(
 
 
 EFFECT_MAX = 0.6  # seconds: no effect the song test keys is heard for longer
+TAIL = 7.0  # seconds: songs_gate.sh lets a song play 8 s past its last wrap
 MATCH_DB = -40  # a play whose residual is above this does not match
 
 
 def plays_match(plays: Sequence[dict[str, Any]], keyed: int) -> bool:
     """The channels are together and match the host decode to each play's end,
-    and the only differences heard are the effects keyed: each in one channel,
+# songs_gate.sh lets a song play 8 s past its last wrap: less than this is not a stop.
+TAIL = 7.0  # seconds after the last seam
     none longer than an effect."""
     events = [e for p in plays for e in p["events"]]
     return (
-        all(p["locked"] and p["scan_complete"] for p in plays)
+        all(p["locked"] and p["scan_complete"] and not p["stops_early"] for p in plays)
         and all(max(p["left_resid_db"], p["right_resid_db"]) < MATCH_DB for p in plays)
         and len(events) == keyed
         and all(
