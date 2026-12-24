@@ -137,3 +137,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-sounddriver` | 5 | `b9282eef` (branch) | none | none | Yes | |
 | `M3.3-sounddriver` | 6 | `b9282eef` (branch) | none | none | Yes | gate passed: rounds 2, 3, 5 and 6 clean, 5 and 6 on the final files |
 | `M3.3-slice` | 2 | `739557b7` (branch) | none | none | Yes | |
+| `M1.2` | 1 | `7c404d72` (branch `m12-shelf`) | 3 issues: the score table swaps Axel and Max; stage 9 for a finished game; a box frozen in its turn after a failed launch | 6 issues: the frame figure leaves out the list's work; gate and model rules no test holds; a commit on no branch; `STAGE 1` does the same as `TITLE`; no `V1`/`V8` result | No | |
