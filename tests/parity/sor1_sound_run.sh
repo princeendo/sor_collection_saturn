@@ -9,7 +9,8 @@
 # Needs the cartridge.
 #
 # Usage: tests/parity/sor1_sound_run.sh OUT_DIR
-#   ROUTES  only these routes; default all of tools/decomp/sor1_routes.sh
+#   ROUTES  only these routes; default all of tools/decomp/sor1_routes.sh. The first must have a
+#           fade of the music (1p-adam-accept has): a planted fault is caught by it alone
 #   ROM     default local/inputs/streets-of-rage-world.gen
 #   CORE    a CORE.PAK built before, beside its PLAYERS.PAK and ART.PAK
 #   JOBS    programs at once (default 3)
