@@ -143,3 +143,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-slice` | 5 | `a1d3adc8` (branch) | none | none | Yes | |
 | `M3.3-slice` | 6 | `a1d3adc8` (branch) | none | none | Yes | gate passed: rounds 2, 5 and 6 clean, 5 and 6 on the final files |
 | `M1.2` | 2 | `76baff04` (branch) | 2: the record said *Bare Knuckle* starts the USA game, and that Europe has Sammy | 3: Europe's Sammy again; no test tied the card's words to their values; the record's base commit was out of date | No | All fixed; no source changed |
+| `M1.2` | 3 | `5e757d19` (branch) | none | 2: the record misread the end of *SoR1*'s run; the card was tested almost only for *SoR2* | No | All fixed, with a sweep of 431 breaks over the menu code; no source changed |
