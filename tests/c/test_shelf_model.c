@@ -359,6 +359,8 @@ test_tabs_and_scores(void)
         CHECK(shelf_score_line(&save, ED_SOR2_USA, 0u, line) && strcmp(line, want) == 0 && strlen(line) <= 21u);
     }
     CHECK(!shelf_score_line(&save, ED_SOR2_EU, 9u, line));
+    for (unsigned t = 0; t < sizeof(save.sor2_rows) / sizeof(save.sor2_rows[0]); t++) memcpy(&save.sor2_rows[t][16u * 9u], row, sizeof(row));
+    CHECK(shelf_score_line(&save, ED_SOR2_EU, 9u, line) && strcmp(line, "123450 CW  SKATE ST8") == 0);
     save.scores[ED_SOR1_JP][0] = (sat_save_score_t){ 4294967295u, { 'A', 'B', 'C', 0 } };
     CHECK(shelf_score_line(&save, ED_SOR1_JP, 0u, line) && strcmp(line, "94967295 ABC") == 0);
 }
