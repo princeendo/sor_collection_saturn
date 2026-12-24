@@ -107,7 +107,7 @@ static bool behind_target(uint32_t enemy) {
     return faces_left(target) == ((int16_t)sor1_r16(enemy + 0x10u) > (int16_t)sor1_r16(target + 0x10u));
 }
 
-/* Whether a player stands or walks with somebody at its back (states $7A to $7F). */
+/* Whether a player is held from behind, or makes a move while it is (states $7A to $7F). */
 static bool is_seized(uint32_t player) {
     const uint8_t now = sor1_r8(player + 0x30u) & 0xFEu;
     return now == 0x7Au || now == 0x7Cu || now == 0x7Eu;
