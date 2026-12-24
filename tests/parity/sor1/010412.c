@@ -1,9 +1,9 @@
 /*
  * $010412 sor1_vdp_fill: the value D1; A1 is the data port.
  *
- * @mutant s/sor1_dev_tiles(cells, sizeof cells)/sor1_dev_tiles(cells, 124u)/
+ * @mutant s/cells, sizeof cells/cells, 124u/
  * @sweep FFFF00 0 0 --setreg D1 12345678
- * @mutant s/value >> 24/value >> 16/
+ * @mutant s/sor1_be32((const uint8_t \*)&value)/value/
  */
 #include "sor2_parity_entry.h"
 

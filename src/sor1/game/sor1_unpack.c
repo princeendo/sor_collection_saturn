@@ -18,8 +18,11 @@ static const uint8_t *unpacked(uint32_t src, uint32_t *size) {
     return out;
 }
 
-/* sor1_game.h's default: a longword at a time, as the original; the Saturn's build
- * (sor1_sat_main.c) replaces it. */
+/* sor1_game.h's defaults: a longword or a word at a time, as the original; the Saturn's
+ * build (sor1_sat_main.c) replaces them. */
+__attribute__((weak)) void sor1_dev_cells(const uint8_t *from, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) sor1_dev_write(0xC00000u, sor1_be16(from + i * 2u), 2u);
+}
 __attribute__((weak)) void sor1_dev_tiles(const uint8_t *from, uint32_t size) {
     for (uint32_t i = 0; i < size; i += 4u) sor1_dev_write(0xC00000u, sor1_be32(from + i), 4u);
 }

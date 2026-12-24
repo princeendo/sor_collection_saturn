@@ -3,7 +3,7 @@
 
 #include <string.h>
 
-enum { VDP_DATA = 0xC00000, VDP_CTRL = 0xC00004, Z80_BUSREQ = 0xA11100 };
+enum { VDP_CTRL = 0xC00004, Z80_BUSREQ = 0xA11100 };
 
 /* @routine $007F6C
  * The 19 VDP registers' start values ($007FA4), then the mode register 2 pair
@@ -27,7 +27,7 @@ uint32_t sor1_tilemap(uint32_t map) {
     for (uint32_t y = 0; y < rows; y++, command += 0x800000u, map += columns * 2u) {
         const uint8_t *cells = sor1_data(map, columns * 2u);
         sor1_dev_write(VDP_CTRL, command, 4u);
-        for (uint32_t x = 0; x < columns; x++) sor1_dev_write(VDP_DATA, sor1_be16(cells + x * 2u), 2u);
+        sor1_dev_cells(cells, columns);
     }
     return map;
 }

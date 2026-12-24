@@ -129,6 +129,8 @@ void sor1_dev_write(uint32_t addr, uint32_t value, uint8_t size);
 uint32_t sor1_dev_read(uint32_t addr, uint8_t size);
 /* `size` bytes (a multiple of 4) to the VDP's data port, in longwords. */
 void sor1_dev_tiles(const uint8_t *from, uint32_t size);
+/* `n` words to the VDP's data port, one at a time. */
+void sor1_dev_cells(const uint8_t *from, uint32_t n);
 
 /* --- lifted routines --- */
 

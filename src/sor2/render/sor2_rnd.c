@@ -1061,6 +1061,25 @@ static void build_tiles(void) {
                 (MEMORY_READ(16, VDP1(EDSR)) & VDP1_EDSR_CEF) == 0u) || sat_video_vdp1_plotting()) {
         }
     }
+#ifdef SOR1_RENDER
+    /*
+     * One store: a list is plotted once, at its commit, and that plot has ended here, so no
+     * list reads the store. (The second one cost every tile twice, and after a screen's
+     * load a second tick of more than a frame.)
+     */
+    for (uint32_t w = 0; w < TILES / 32u; w++) {
+        uint32_t todo = s_tile_dirty[w];
+        s_tile_dirty[w] = 0u;
+        for (uint32_t off = w << 10; todo != 0u; off += 32u, todo >>= 1) {
+            if ((todo & 1u) == 0u) continue;
+            const uint32_t *src = (const uint32_t *)(const void *)&s_vram[off];
+            volatile uint32_t *dst = (volatile uint32_t *)VDP1_VRAM(V1_STORE(0u) + off);
+            for (uint32_t i = 0; i < 8u; i++) dst[i] = src[i];
+            s_stats.tiles_v1++;
+            s_stats.cost += 8u;
+        }
+    }
+#else
     const unsigned store = s_v1_store ^ 1u;
     uint32_t *const lacks = s_v1_lacks[store];
     uint32_t *const other = s_v1_lacks[store ^ 1u];
@@ -1090,9 +1109,10 @@ static void build_tiles(void) {
             s_stats.cost += 8u;
         }
     }
+    s_v1_store = (uint8_t)store;
+#endif
     s_stats.tiles += s_tile_count;
     s_tile_count = 0u;
-    s_v1_store = (uint8_t)store;
 }
 
 /* A Genesis name table entry as a 2-word pattern name (char base in
@@ -1150,6 +1170,13 @@ static inline void put_row_cell(volatile uint32_t *page, uint32_t y, uint32_t cx
     }
 }
 
+#ifdef SOR1_RENDER
+/* cell / pw, for the three widths there are: the division was 5 to 9% of a frame in Stage 3. */
+#define CELL_ROW(cell, pw) ((pw) == 64u ? (cell) >> 6 : (pw) == 32u ? (cell) >> 5 : (cell) >> 7)
+#else
+#define CELL_ROW(cell, pw) ((cell) / (pw))
+#endif
+
 /* One Genesis cell into a map copy: its page row (and, for plane A or B,
  * the row 32 down when s_dup_have has it), repeated across the page. */
 static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
@@ -1161,7 +1188,7 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
         pw = s_win_w;
         ph = 32u;
         cx = cell & (pw - 1u);
-        cy = cell / pw;
+        cy = CELL_ROW(cell, pw);
         if (cy >= 32u) return;
         base = s_win_base;
         page = (volatile uint32_t *)MAP_W(copy);
@@ -1170,7 +1197,7 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
         pw = s_plane_w;
         ph = s_plane_h;
         cx = cell & (pw - 1u);
-        cy = cell / pw;
+        cy = CELL_ROW(cell, pw);
         if (cy >= ph) return;
         base = plane == PA ? s_rng[2].lo : s_rng[3].lo;
         page = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy));
@@ -1347,6 +1374,16 @@ static void build_maps(void) {
     }
 }
 
+/* A table's `n` words from s_vram (its base is a multiple of 512, and it ends inside). */
+#if defined(SOR1_RENDER) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define TABLE_WORDS(to, a, n) memcpy((to), &s_vram[a], 2u * (n))
+#else
+#define TABLE_WORDS(to, a, n)                                                    \
+    do {                                                                         \
+        for (uint32_t i_ = 0; i_ < (n); i_++) (to)[i_] = vram_word((a) + 2u * i_); \
+    } while (0)
+#endif
+
 /* Scroll registers, line scroll tables, windows and display. */
 static void build_scroll(void) {
     if (!s_hs_dirty && !s_vs_dirty) return;
@@ -1367,7 +1404,7 @@ static void build_scroll(void) {
         }
     } else {
         const unsigned copy = s_ls_front ^ 1u;
-        for (uint32_t i = 0; i < 512u; i++) sor2_tables.hscroll[i] = vram_word(hs + 2u * i);
+        TABLE_WORDS(sor2_tables.hscroll, hs, 512u);
         sor2_draw_line_scroll(mode, (uint16_t)mask_x, (volatile int32_t *)LS_A(copy), (volatile int32_t *)LS_B(copy));
         vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG0, 0);
         vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG1, 0);
@@ -1473,7 +1510,7 @@ static void build_sprites(void) {
     const bool h40 = (s_reg[12] & 1u) != 0u;
     if (!s_sat_dirty && s_list_store == s_v1_store) return;
     const uint32_t sat = s_rng[0].lo;
-    for (uint32_t i = 0; i < 320u; i++) sor2_tables.sat[i] = vram_word(sat + 2u * i);
+    TABLE_WORDS(sor2_tables.sat, sat, 320u);
     const uint16_t n = sor2_draw_sprites(&s_words, h40, (uint16_t)(V1_STORE(s_v1_store) >> 3),
                                          (sor2_cmd_word_t (*)[8])(void *)&s_cmdts[0], 2u, MAX_CMDS + 2u);
     vdp1_cmdt_end_set(&s_cmdts[n]);

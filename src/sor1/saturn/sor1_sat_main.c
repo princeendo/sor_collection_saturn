@@ -146,6 +146,7 @@ void sor1_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
 
 /* Whole tiles at once: a screen's art takes about half the time (research/m3.3-load.md). */
 void sor1_dev_tiles(const uint8_t *from, uint32_t size) { sor2_vdp_port_data_words(from, size / 2u); }
+void sor1_dev_cells(const uint8_t *from, uint32_t n) { sor2_vdp_port_data_words(from, n); }
 
 const uint8_t *sor2_vdp_port_source(uint32_t addr, uint32_t len) { return sor1_data(addr, len); }
 
@@ -563,6 +564,10 @@ int main(void) {
         note_late(frame, r, (uint16_t)(t4 - t0), (uint16_t)(t5 - t4), now - vblanks);
 #endif
         vblanks = now;
+#ifdef SOR1_SHOW_TICKS
+        show(frame + 1u); /* this frame's handler is the start of the reference's next tick */
+        vblanks = sat_video_stats()->vblank_in;
+#endif
         s_frame_counter = frame;
         d->game_frames_total++;
     }

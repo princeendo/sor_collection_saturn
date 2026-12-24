@@ -5,14 +5,17 @@ enum { MAX_PACKS = 4, KIND_STAGE = 3 }; /* ART.PAK's kind: unpacked streams */
 static sat_spak_t s_packs[MAX_PACKS];
 static uint32_t s_count;
 
-/* The raw cartridge bytes the last lookup found, so a loop over a table
- * searches once. */
-static uint32_t s_hit_lo, s_hit_hi;
-static const uint8_t *s_hit;
+/* The raw cartridge bytes the last lookups found, one for each 4 KiB of addresses (every
+ * 64 KiB again), so that a table read over and over is searched once. */
+enum { HITS = 16 };
+static struct {
+    uint32_t lo, hi;
+    const uint8_t *at;
+} s_hits[HITS];
 
 sat_spak_result_t sor1_open_core(const void *blob, uint32_t size) {
     s_count = 0u;
-    s_hit_lo = s_hit_hi = 0u;
+    for (uint32_t i = 0; i < HITS; i++) s_hits[i].hi = 0u;
     return sor1_open_pack(blob, size);
 }
 
@@ -37,15 +40,16 @@ const uint8_t *sor1_data(uint32_t addr, uint32_t len) {
     if (addr >= 0xFF0000u) {
         return (addr & 0xFFFFu) + len <= SOR_GAME_WRAM_SIZE ? &g_wram[addr & 0xFFFFu] : sor1_fault(addr, len);
     }
-    if (addr >= s_hit_lo && addr < s_hit_hi && len <= s_hit_hi - addr) return s_hit + (addr - s_hit_lo);
+    const uint32_t k = addr >> 12 & (HITS - 1u);
+    if (addr >= s_hits[k].lo && addr < s_hits[k].hi && len <= s_hits[k].hi - addr) return s_hits[k].at + (addr - s_hits[k].lo);
     for (uint32_t i = 0; i < s_count; i++) {
         uint32_t size;
         if (s_packs[i].kind == KIND_STAGE) continue; /* not cartridge bytes */
         const uint8_t *p = sat_spak_lookup(&s_packs[i], addr, &size);
         if (p != 0 && len <= size) {
-            s_hit_lo = addr;
-            s_hit_hi = addr + size;
-            s_hit = p;
+            s_hits[k].lo = addr;
+            s_hits[k].hi = addr + size;
+            s_hits[k].at = p;
             return p;
         }
     }

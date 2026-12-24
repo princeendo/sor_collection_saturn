@@ -104,7 +104,8 @@ for route in "$@"; do
         wait "$pid" || true
         before=$t
         if [ -z "$found" ]; then
-            echo "$route $t: the run did not hold here: FAIL" >> "$out/$route.txt"
+            echo "$route $t: the run did not hold here ($route.log): FAIL" >> "$out/$route.txt"
+            cp "$work/run/mednafen.log" "$out/$route.log"
             break
         fi
         cp -R "$work/run" "$work/rec"
