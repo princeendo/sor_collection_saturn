@@ -331,7 +331,9 @@ test_every_button_on_every_screen(void)
     }
     CHECK(s.screen == SHELF_TABS && s.tab == 0u);
     (void)press(SAT_BTN_A);
-    CHECK(strcmp(s.message, "THE SOUND ROOM IS NOT THERE YET") == 0);
+    CHECK(s.screen == SHELF_SOUND && s.message == NULL);
+    CHECK(press(SAT_BTN_START) == SHELF_NONE && s.screen == SHELF_SOUND); /* the room's presses */
+    s.screen = SHELF_TABS; /* main.c, when the room is left */
     (void)press(SAT_BTN_LEFT);
     CHECK(s.tab == 1u && s.message == NULL);
     (void)press(SAT_BTN_START);
@@ -600,10 +602,9 @@ test_tabs_and_scores(void)
     char line[24];
     start(0xFFu, 0u);
     (void)press(SAT_BTN_DOWN);
-    for (unsigned i = 0; i < 2u; i++) {
-        CHECK(press(SAT_BTN_A) == SHELF_NONE && s.screen == SHELF_TABS && s.message != NULL);
-        (void)press(SAT_BTN_RIGHT);
-    }
+    (void)press(SAT_BTN_RIGHT);
+    CHECK(press(SAT_BTN_A) == SHELF_NONE && s.screen == SHELF_TABS && s.message != NULL);
+    (void)press(SAT_BTN_RIGHT);
     (void)press(SAT_BTN_UP);
     CHECK(s.screen == SHELF_BOXES && s.cursor == 0u);
     CHECK(!shelf_score_line(&save, ED_SOR2_JP, 0u, line) && !shelf_score_line(&save, ED_SOR1_USA, 0u, line));

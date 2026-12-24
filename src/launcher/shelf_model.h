@@ -22,6 +22,7 @@ typedef enum {
     SHELF_CARD,   /* the launch card */
     SHELF_SCORES,
     SHELF_REMAP,  /* one port's buttons */
+    SHELF_SOUND,  /* the Sound Room (ui_jukebox.c); main.c brings the tabs back */
 } shelf_screen_t;
 
 typedef enum {
@@ -50,6 +51,9 @@ typedef struct {
     const char *message;          /* until the next press; NULL none */
 } shelf_t;
 
+/* Where MANIFEST.BIN's extension begins (sat_manifest.h); 0 when it is missing
+ * or damaged. */
+uint32_t shelf_manifest_extension(const uint8_t *manifest, uint32_t size);
 /* Editions MANIFEST.BIN's extension marks playable, as bits; 0 when the
  * extension is missing or damaged. */
 uint8_t shelf_playable(const uint8_t *manifest, uint32_t size);

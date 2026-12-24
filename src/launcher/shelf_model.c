@@ -30,8 +30,8 @@ static const struct {
 static uint32_t be16(const uint8_t *p) { return (uint32_t)p[0] << 8 | p[1]; }
 static uint32_t be32(const uint8_t *p) { return be16(p) << 16 | be16(p + 2); }
 
-uint8_t
-shelf_playable(const uint8_t *m, uint32_t size)
+uint32_t
+shelf_manifest_extension(const uint8_t *m, uint32_t size)
 {
     if (size < 8u) {
         return 0u;
@@ -40,11 +40,18 @@ shelf_playable(const uint8_t *m, uint32_t size)
     if (at + 12u > size || be32(m + at) != SAT_MANIFEST_EXT_MAGIC) {
         return 0u;
     }
-    const uint32_t editions = be16(m + at + 4u);
-    const uint32_t body = 12u + 8u * editions + 32u * be16(m + at + 6u) + 20u * be16(m + at + 8u);
-    if (at + body + 4u > size || be32(m + at + body) != sat_crc32(m + at, body)) {
+    const uint32_t body = 12u + 8u * be16(m + at + 4u) + 32u * be16(m + at + 6u) + 20u * be16(m + at + 8u);
+    return at + body + 4u > size || be32(m + at + body) != sat_crc32(m + at, body) ? 0u : at;
+}
+
+uint8_t
+shelf_playable(const uint8_t *m, uint32_t size)
+{
+    const uint32_t at = shelf_manifest_extension(m, size);
+    if (at == 0u) {
         return 0u;
     }
+    const uint32_t editions = be16(m + at + 4u);
     uint8_t out = 0u;
     for (uint32_t i = 0; i < editions; i++) {
         const uint8_t *const e = m + at + 12u + 8u * i;
@@ -326,13 +333,17 @@ shelf_step(shelf_t *s, sat_save_t *save, uint16_t pressed)
     case SHELF_REMAP:
         remap_step(s, save, pressed);
         break;
+    case SHELF_SOUND: /* jukebox_model.c takes the presses */
+        break;
     case SHELF_TABS:
         if ((pressed & (SAT_BTN_UP | SAT_BTN_B)) != 0u) {
             s->screen = SHELF_BOXES;
         } else if ((pressed & (SAT_BTN_LEFT | SAT_BTN_RIGHT)) != 0u) {
             s->tab ^= 1u;
+        } else if (enter && s->tab == 0u) {
+            s->screen = SHELF_SOUND;
         } else if (enter) {
-            s->message = s->tab == 0u ? "THE SOUND ROOM IS NOT THERE YET" : "THE GALLERY IS NOT THERE YET";
+            s->message = "THE GALLERY IS NOT THERE YET";
         }
         break;
     default:
