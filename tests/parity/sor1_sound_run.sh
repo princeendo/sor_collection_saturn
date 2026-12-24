@@ -72,12 +72,14 @@ soak|^\$A[0-9] alone, .* work RAM F001|s/sor1_w8(PRIORITY_2, 0u);/sor1_w8(PRIORI
 soak|^\$[0-9A-F]* alone, .* a write 0011|s/psg(0xE7u);/psg(0xE6u);/
 soak|^\$[0-9A-F]* alone, .* a read not made|s/if (s_io.z80_r8(s_io.ctx, Z80_EFFECT) != 0u) set(track, TAKEN);//
 soak|^\$[0-9A-F]* while .* a write 4001|s/is(music, SPECIAL) ? 0x40u : 0u/0u/
-soak|^\$[0-9A-F]* while .* work RAM F130|s/(s_io.z80_r8(s_io.ctx, Z80_EFFECT) != 0u) set/(s_io.z80_r8(s_io.ctx, Z80_EFFECT) == 0xFFu) set/
+soak|^\$[0-9A-F]* while .* work RAM F0A0|s/set(music, RESTS);/if (!is(music, TIED)) set(music, RESTS);/
+soak|^\$A0 [0-9]* frames after |s/if (sor1_r8(FADE) == 0u \&\& !samples) volume_set(track, (uint8_t)(a +/if (!samples) volume_set(track, (uint8_t)(a +/
+soak|^\$[0-9A-F]* under effects, |s/if (sor1_r8(PLAYING) == 0u) clear(track, ON);/if (sor1_r8(PLAYING) == 0u \&\& track < EFFECT_FM3) clear(track, ON);/
 soak|^\$[0-9A-F]* mixed, .* work RAM F00C|s/slot < QUEUE + 3u/slot < QUEUE + 2u/
 soak|^\$80, invalid, |s/(index & 0xFF00u) | request/request/
 route|sound call .* a write to \$A04001|s/ym_part1(reg, 0xC0u);/ym_part1(reg, 0x80u);/
-route|sound call .* a read not made, of \$A01FF6|s/if (s_io.z80_r8(s_io.ctx, Z80_EFFECT) != 0u) set(track, TAKEN);//
-route|^tick [0-9]*: [0-9]* work RAM and 0 VDP|s/sor1_w8(PRIORITY_2, 0u);/sor1_w8(PRIORITY_2, 1u);/
+route|sound call .* a read not made, of \$A01FF6|s/if (s_io.z80_r8(s_io.ctx, Z80_EFFECT) == 0u) {/{/
+route|^tick [0-9]*: [0-9]* work RAM and 0 VDP|s/FADE_FRAMES = 4u/FADE_FRAMES = 5u/
 EOF
 routes=${ROUTES:-$(sor1_routes)}
 # shellcheck disable=SC2086
