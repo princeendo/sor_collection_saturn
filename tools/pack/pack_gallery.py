@@ -40,11 +40,19 @@ with pages:
                              column and row are filled up with 0x0000.
     A page is at most 384 x 576 or 576 x 384, 54 tiles, 432 KiB: a whole page
     fits VDP1 VRAM.
+
+SNDROOM.PAK (KIND_SOUND_ROOM), always built: the Sound Room's catalogue
+(M1.3-sound), from bgm_tables.json. Which songs a disc has is MANIFEST.BIN's to
+say; this names them.
+    game << 8 | song number  40 bytes: u16 the game's request for the song, u8
+                             composers (bit 0 Koshiro, bit 1 Kawashima; 0 not
+                             known), u8 0, char title[36], NUL-padded ASCII
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import struct
 import subprocess
@@ -53,6 +61,7 @@ import tempfile
 import zlib
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from tools.pack import spak
 from tools.pack.rom_catalog import EDITIONS
@@ -70,6 +79,9 @@ MAX_SIDE = 8192
 SUFFIXES = {".png", ".jpg", ".jpeg"}
 SRGB = "/System/Library/ColorSync/Profiles/sRGB Profile.icc"
 GAMES = ("SOR1", "SOR2", "SOR3")
+TABLES = REPO / "tools" / "pack" / "bgm_tables.json"
+COMPOSERS = {"Yuzo Koshiro": 1, "Motohiro Kawashima": 2}
+TITLE = 35  # and a NUL; the room's column
 
 
 def check_whole(path: Path, data: bytes) -> None:
@@ -280,6 +292,22 @@ def pack_pages(files: Sequence[Path]) -> bytes:
     return spak.build(spak.KIND_GALLERY, 0, entries, SECTOR, SECTOR)
 
 
+def pack_sound_room(tables: dict[str, Any]) -> bytes:
+    """Titles, requests and composers of every song in bgm_tables.json."""
+    entries = []
+    for game, table in tables.items():
+        for track in table["tracks"]:
+            title = track["title"].encode("ascii")
+            if not 0 < len(title) <= TITLE:
+                raise ValueError(f"{track['name']}: title of {len(title)} bytes")
+            names = track.get("composer", table.get("composer"))
+            credit = sum(COMPOSERS[n] for n in names.split(", ")) if names else 0
+            number = int(track["name"][3:], 16)
+            record = struct.pack(">HBB36s", int(track["request"], 16), credit, 0, title)
+            entries.append(spak.Entry(int(game[3:]) << 8 | number, len(record), record))
+    return spak.build(spak.KIND_SOUND_ROOM, 0, entries)
+
+
 def build(art: Path | None) -> dict[str, bytes]:
     """File name -> bytes of every pack; None: the clean-room art alone."""
     top: dict[str, Path] = {}
@@ -298,6 +326,7 @@ def build(art: Path | None) -> dict[str, bytes]:
         if pages := files_in(folder):
             out[f"GAL_{game}.PAK"] = pack_pages(pages)
     out["COVERS.PAK"] = pack_covers(top.get("covers"))
+    out["SNDROOM.PAK"] = pack_sound_room(json.loads(TABLES.read_text("utf-8")))
     return out
 
 

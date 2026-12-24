@@ -4,10 +4,12 @@
   "region": "ntsc-u",
   "route": "300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S 200:- 4:S",
   "inject_frame": 2200,
-  "note": "The route reaches Stage 1 and pauses it (frame 2061); the pause silences the music and the game requests no sound, so the injected request plays alone. Request $01xx starts music (EXP-0049). Titles and composer credits for the Sound Room come with M1.3. Request $010C loops in the register log but keys no note: not music (M0.3 survey). M2.1b: every music request 0x0101-0x0120 surveyed (30,000 frames, then 120,000 for those with no loop); `frames` is the survey's intro plus two loops and 600 frames, and `period_frames` must match.",
+  "note": "The route reaches Stage 1 and pauses it (frame 2061); the pause silences the music and the game requests no sound, so the injected request plays alone. Request $01xx starts music (EXP-0049). Titles and composers: docs/references.md (M1.3-sound). Request $010C loops in the register log but keys no note: not music (M0.3 survey). M2.1b: every music request 0x0101-0x0120 surveyed (30,000 frames, then 120,000 for those with no loop); `frames` is the survey's intro plus two loops and 600 frames, and `period_frames` must match.",
   "tracks": [
    {
     "name": "S2_00",
+    "title": "Go Straight",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "e61cd46b2ed9a0ddce7ae45d23e1c3dd449a312b25c1acbe1ef702cac0cb3dc6",
     "request": "0x0100",
     "frames": 14941,
@@ -16,6 +18,8 @@
    },
    {
     "name": "S2_01",
+    "title": "Go Straight (Alternate)",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "f7f58853912cd82883f6319c179af3fab41069fb1585feee97abdd5dd560fb50",
     "request": "0x0101",
     "frames": 13138,
@@ -24,6 +28,8 @@
    },
    {
     "name": "S2_02",
+    "title": "Never Return Alive",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "71ec193f12e6748ffab6462d05d6bc654f7722dae3217f2f435f7b6973e67a9a",
     "request": "0x0102",
     "frames": 18529,
@@ -32,6 +38,8 @@
    },
    {
     "name": "S2_03",
+    "title": "In the Bar",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "a0f6a598d8162326c3e0a924c31d2e4a2b36649a9beb31ceeeb6ad5f9c390921",
     "request": "0x0103",
     "loop": "musical",
@@ -41,6 +49,8 @@
    },
    {
     "name": "S2_04",
+    "title": "In the Bar (Alternate)",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "539dd53dcae25218c42b472bc079fea3abacf55c6de22b4f39f326f5dc65b390",
     "request": "0x0104",
     "loop": "musical",
@@ -50,6 +60,8 @@
    },
    {
     "name": "S2_05",
+    "title": "Jungle Base",
+    "composer": "Yuzo Koshiro, Motohiro Kawashima",
     "adp_sha256": "865cf84192d7701ef4d0c185de526359724f73286cec37b82eb25e10bb9a5f37",
     "request": "0x0105",
     "frames": 14888,
@@ -58,6 +70,8 @@
    },
    {
     "name": "S2_06",
+    "title": "Slow Moon",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "ecc3e80ac192b53b7d2b5c7ceda14f2adef71bce07d5b4972b7bc6ba4b5850d0",
     "request": "0x0106",
     "frames": 9816,
@@ -66,6 +80,8 @@
    },
    {
     "name": "S2_07",
+    "title": "Spin on the Bridge",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "b49101a759b87aa7845017a35e1be01ddd69f11cb247a623f712f320ceb676ea",
     "request": "0x0107",
     "loop": "musical",
@@ -75,6 +91,8 @@
    },
    {
     "name": "S2_08",
+    "title": "Too Deep",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "6a17e61b3277e13cb65db45b79d0dc90ae0a2853396f2a259f7df528bd1eefce",
     "request": "0x0108",
     "loop": "musical",
@@ -84,6 +102,8 @@
    },
    {
     "name": "S2_09",
+    "title": "Little Money Avenue",
+    "composer": "Motohiro Kawashima",
     "adp_sha256": "8095fb24a7abe4163e32490f71bf118c3108a2d09d13614a0a4fe8d3f92d57c3",
     "request": "0x0109",
     "loop": "musical",
@@ -93,6 +113,8 @@
    },
    {
     "name": "S2_0A",
+    "title": "S.O.R. Super Mix",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "d1848c3d5b5ac1cc8067c8b9a9166b7915bff0f2144fa2604cfd14541d9906e2",
     "request": "0x010A",
     "loop": "musical",
@@ -102,6 +124,8 @@
    },
    {
     "name": "S2_0B",
+    "title": "Round Clear",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "546e92f2e1abe26c29c05174167532406e19f7d99198747fb78ac840b3af7644",
     "request": "0x010B",
     "frames": 1750,
@@ -110,6 +134,8 @@
    },
    {
     "name": "S2_0D",
+    "title": "Wave 131",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "c1bcd0153857a682101d75a7bb12a2731483702769cb6d92214962de38615bd1",
     "request": "0x010D",
     "frames": 12293,
@@ -118,6 +144,8 @@
    },
    {
     "name": "S2_0E",
+    "title": "Max Man",
+    "composer": "Motohiro Kawashima",
     "adp_sha256": "f0df9e795b5d6e311e6a34445c6ea2d5c75879cdeb7fc6e4c464195993d24a9a",
     "request": "0x010E",
     "loop": "musical",
@@ -127,6 +155,8 @@
    },
    {
     "name": "S2_0F",
+    "title": "Dreamer",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "504d7bbfef78d9b8147c1324d7ef2f1ba05e4fc1cd24c06780107262565bbb2e",
     "request": "0x010F",
     "frames": 8668,
@@ -135,6 +165,8 @@
    },
    {
     "name": "S2_11",
+    "title": "Under Logic",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "046d5ef2cac71baa66d37605ac2fc6ebe8d5cd572c101932e0847b6d77b87ac9",
     "request": "0x0111",
     "frames": 7770,
@@ -143,6 +175,8 @@
    },
    {
     "name": "S2_12",
+    "title": "Never Return Alive (Round 1)",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "614813f8c6e4b2848c03a8f3fa2f33cdcf32a1372f9b5b08dbbd37db2cd3057f",
     "request": "0x0112",
     "frames": 18977,
@@ -151,6 +185,8 @@
    },
    {
     "name": "S2_13",
+    "title": "Revenge of Mr. X",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "39c042553931013e29d4d62b57fa8c5820a74d2dd2cc4797147a2f2600878ecc",
     "request": "0x0113",
     "frames": 5979,
@@ -159,6 +195,8 @@
    },
    {
     "name": "S2_14",
+    "title": "Alien Power",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "5a1e840755d890363d071d30ad65c6b2fee801e8a236ee8331972d9625600adf",
     "request": "0x0114",
     "frames": 14969,
@@ -167,6 +205,8 @@
    },
    {
     "name": "S2_15",
+    "title": "Expander",
+    "composer": "Motohiro Kawashima",
     "adp_sha256": "56ab4c84f97cdf920600da727fae1ab121f5600b5f5272c6c511446dc0bb3e6c",
     "request": "0x0115",
     "loop": "musical",
@@ -176,6 +216,8 @@
    },
    {
     "name": "S2_16",
+    "title": "Ready Funk",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "5a5487c25dddf84ccd31230135c2de969cc7d9c5dd073d1515fa136f7b9413fe",
     "request": "0x0116",
     "frames": 6997,
@@ -184,6 +226,8 @@
    },
    {
     "name": "S2_17",
+    "title": "Ready Funk (Round 2)",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "bef358867499afe8fdd11dd9bc4504e1b9b316035e7b247b1da97afff479f20b",
     "request": "0x0117",
     "loop": "musical",
@@ -193,6 +237,8 @@
    },
    {
     "name": "S2_18",
+    "title": "Player Select",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "c8a779eb7179634373f4ae81088c17af81697317ba14bcb4a608204e25da373f",
     "request": "0x0118",
     "loop": "musical",
@@ -202,6 +248,8 @@
    },
    {
     "name": "S2_19",
+    "title": "Game Over",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "41b0cdec65a8acacb92bfb723744cd15272372b3ce55e9d66e6db4d3d93db522",
     "request": "0x0119",
     "frames": 1200,
@@ -210,6 +258,8 @@
    },
    {
     "name": "S2_1A",
+    "title": "Back to the Industry",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "fc8e5a60bab4c56f3247e30701aa40d09282a3aff9dc51fcfe8352e17372daf8",
     "request": "0x011A",
     "frames": 5099,
@@ -218,6 +268,8 @@
    },
    {
     "name": "S2_1B",
+    "title": "Good End",
+    "composer": "Yuzo Koshiro",
     "adp_sha256": "57b94c1ac3d2a5478bc7f628b44d428b2aa7095dc41c16e856d65ab9d7f9c750",
     "request": "0x011B",
     "loop": "musical",

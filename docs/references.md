@@ -26,6 +26,45 @@
     [Wikipedia](https://en.wikipedia.org/wiki/Music_of_the_Streets_of_Rage_series).
     The album itself was not seen (Unverified).
 
+- *Streets of Rage 2* song titles and composers (`M1.3-sound`, `"sor2"` in
+  `tools/pack/bgm_tables.json`). The cartridge numbers its songs and names none, so
+  every title comes from public pages, read 2026-12-24 as text. No audio or other
+  file was downloaded. Titles, lengths and names were used, nothing else.
+  - The two listings: [md_music_streets_of_rage_2](https://archive.org/details/md_music_streets_of_rage_2)
+    (the Project 2612 set: 24 titles, a loop length and a composer for each) and
+    [StreetsofRageII](https://archive.org/details/StreetsofRageII) (recorded from the
+    game's own sound test, in the order of the Data Discs album: 26 songs, with
+    alternates of Go Straight, In the Bar, Never Return Alive and Ready Funk).
+    Further: [a listing with the alternates' names](https://archive.org/details/streets-of-rage-ii-sega-mega-drive-megadrivecodex),
+    [Square Enix Music Online](https://www.squareenixmusic.com/albums/b/bareknuckle2.shtml)
+    (the album's tracks and its Kawashima credits) and
+    [Sega-16](https://www.sega-16.com/?p=14308) (Kawashima's songs with their sound
+    test numbers).
+  - By sound test number, as `sor2_options_screen.c` turns it into a request
+    (`$00FA0A`): 05 `$0105` Jungle Base, 09 `$0109` Little Money Avenue, 13 `$010E`
+    Max Man, 19 `$0115` Expander (Sega-16).
+  - By a loop length no other song has (our stream's, against the first listing's,
+    within 1 s): `$01` 74.8, `$03` 36.0, `$06` 67.3, `$07` 128.2, `$09` 85.4, `$0E`
+    57.7, `$0F` 59.8, `$15` 70.5, `$18` 19.2, `$1B` 38.4 s.
+  - By a loop length that a few songs share, then by where the cartridge plays the
+    song (the area handlers at `$0098DC` and the bosses' code): 104 s: `$02`, `$12`
+    Never Return Alive (bosses), `$08` Too Deep (Stage 4's second area), `$05` Jungle Base;
+    89.7 s: `$00` Go Straight (Stage 1), `$0D` Wave 131 (Stage 6), `$14` Alien Power
+    (Stage 3); 44.9 s: `$11` Under Logic (Stage 4), `$16`, `$17` Ready Funk
+    (Stages 3 and 2); 29.9 s: `$13` Revenge of Mr. X, `$1A` Back to the Industry (Stage 7).
+  - By the scene alone: `$0A` S.O.R. Super Mix (the introduction and Stage 8; the first
+    listing's length does not agree with ours), `$0B` Round Clear, `$19` Game Over. By what is left over: `$04`, the
+    other In the Bar.
+  - One source only: the names "(Round 1)" and "(Round 2)", which fit the scenes
+    (`$12` is Stage 1's boss, `$17` plays in Stage 2), and the credit of Player Select,
+    Round Clear and Game Over to Koshiro. An alternate has its song's credit.
+  - Composers: Yuzo Koshiro; Motohiro Kawashima wrote Expander, Max Man and Little
+    Money Avenue, and Jungle Base with Koshiro (three of the pages above agree).
+    OC ReMix credits both for Slow Moon, as it does for the whole game; the per-song
+    listings give Koshiro, and so does the table.
+  - VGMdb, VGMRips, MusicBrainz and Sega Retro refused an automated reader and were
+    not read. The album itself was not seen (Unverified).
+
 - [Sonic CD Saturn README](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/README.md)
   describes the native build and its local-input and validation model. See its
   [source lock](https://github.com/t3chnaztea/sonic-cd-saturn/blob/eabde006e6837359fbe05f6b5491e50077571458/sources.lock.json)

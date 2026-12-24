@@ -46,7 +46,8 @@ KIND_CORE, KIND_PLAYER, KIND_STAGE, KIND_COMMON, KIND_OBJECT, KIND_MENU = (
     6,
 )
 KIND_ENDING = 7  # the ending's LZ streams (M2.2a follow-up, Colin's decision)
-KIND_COVERS, KIND_GALLERY = 8, 9  # /GALLERY (pack_gallery.py: ids, not addresses)
+# /GALLERY (pack_gallery.py: ids, not addresses)
+KIND_COVERS, KIND_GALLERY, KIND_SOUND_ROOM = 8, 9, 10
 KINDS = {
     KIND_CORE: "core",
     KIND_PLAYER: "player",
@@ -57,6 +58,7 @@ KINDS = {
     KIND_ENDING: "ending",
     KIND_COVERS: "covers",
     KIND_GALLERY: "gallery",
+    KIND_SOUND_ROOM: "sound room",
 }
 
 

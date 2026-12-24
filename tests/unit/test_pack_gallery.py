@@ -82,7 +82,7 @@ def plain(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
 @needs_sips
 def test_clean_room_covers(plain: dict[str, bytes]) -> None:
     packs = plain
-    assert list(packs) == ["COVERS.PAK"]
+    assert list(packs) == ["COVERS.PAK", "SNDROOM.PAK"]
     pack = spak.parse(packs["COVERS.PAK"])
     assert (pack.kind, pack.data_offset) == (spak.KIND_COVERS, 2048)
     got = entries(packs["COVERS.PAK"])
@@ -142,7 +142,7 @@ def test_gallery_pages_are_tiled_in_name_order(tmp_path: Path) -> None:
     solid(folder / "03.png", GREEN, 1000, 400)
     (tmp_path / "gallery" / "sor3").mkdir()  # no pages: no pack
     packs = pack_gallery.build(tmp_path)
-    assert sorted(packs) == ["COVERS.PAK", "GAL_SOR2.PAK"]
+    assert sorted(packs) == ["COVERS.PAK", "GAL_SOR2.PAK", "SNDROOM.PAK"]
     got = entries(packs["GAL_SOR2.PAK"])
     assert spak.parse(packs["GAL_SOR2.PAK"]).data_offset == 2048
     assert [v[:2] for v in got.values()] == [(384, 576), (101, 70), (576, 230)]
@@ -194,7 +194,7 @@ def test_same_input_same_packs(tmp_path: Path) -> None:
     a, b = (tmp_path / side for side in ("a", "b"))
     assert pack_gallery.main([str(a / "out"), "--art", str(a)]) == 0
     assert pack_gallery.main([str(b / "out"), "--art", str(b)]) == 0
-    names = ["COVERS.PAK", "GAL_SOR1.PAK"]
+    names = ["COVERS.PAK", "GAL_SOR1.PAK", "SNDROOM.PAK"]
     assert sorted(p.name for p in (a / "out").iterdir()) == names
     for name in names:
         assert (a / "out" / name).read_bytes() == (b / "out" / name).read_bytes()
@@ -275,7 +275,8 @@ def test_the_manifest_lists_the_gallery(tmp_path: Path) -> None:
         manifest.main([str(out), str(root / "LAUNCHER.BIN"), "--root", str(root)]) == 0
     )
     listed = manifest.parse_extension(out.read_bytes())["files"]
-    assert [f["path"] for f in listed] == ["GALLERY/COVERS.PAK", "GALLERY/GAL_SOR1.PAK"]
+    names = ["COVERS.PAK", "GAL_SOR1.PAK", "SNDROOM.PAK"]
+    assert [f["path"] for f in listed] == [f"GALLERY/{n}" for n in names]
     for f in listed:
         data = (root / f["path"]).read_bytes()
         assert (f["size"], f["crc32"]) == (len(data), zlib.crc32(data))
@@ -293,11 +294,11 @@ def test_the_full_disc_manifest_fits_with_the_gallery() -> None:
     counts = {"SOR1": 4, "SOR2": 25, "SOR2J": 24, "SOR3": 19}
     packs = [(f"{d}/P{i}.PAK", b"x") for d, n in counts.items() for i in range(n)]
     packs += [(f"AUDIO/S{1 + i % 3}_{i:02X}.ADP", stream) for i in range(90)]
-    packs += [("GALLERY/COVERS.PAK", b"x")]
+    packs += [(f"GALLERY/{n}.PAK", b"x") for n in ("COVERS", "SNDROOM")]
     packs += [(f"GALLERY/GAL_{g}.PAK", b"x") for g in pack_gallery.GAMES]
     files = [(name, b"x") for name in manifest.TARGETS]
     blob = manifest.build(files, packs, [(i, 1, True, 0) for i in range(8)])
-    assert len(blob) == 7300  # of MAX_MANIFEST_BYTES, 8,192
+    assert len(blob) == 7332  # of MAX_MANIFEST_BYTES, 8,192
 
 
 @needs_sips
