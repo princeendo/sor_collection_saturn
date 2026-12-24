@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-24 — M3.3-slice: the first native `SOR1.BIN` plays Stage 1 in Mednafen (Emulator)
+
+- `SOR1_SLICE=1 saturn/disc/build_collection.sh` builds it (off by default). At 14 checkpoints of 4 routes, up to the start of Stage 2, work RAM and
+  picture equal the reference ([record](research/m3.3-slice.md)); music streams, no sound effects yet.
+- 12 late frames to the end of Stage 1, one pair of them in play. Three are late only by the `INTBACK` wait after a late commit (D-111).
+- Known fault: the character profiles in `attract` are cut off (planes 128 cells wide); `M3.3-video` fixes it.
+- Review: 6 rounds. Next: `M3.3-load` (in work), then `-video` and `-user`; `-audio` also needs `M1.3-sound`.
+
 ## 2026-12-24 — M3.3-sounddriver: *SoR1*'s sound driver as native C (Host)
 
 - `src/sor1/sound/` makes the cartridge driver's work RAM and device writes, in order: 79 requests, their pairs, each song

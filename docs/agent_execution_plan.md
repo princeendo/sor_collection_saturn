@@ -776,7 +776,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Current status:** `Blocked` on `M3.3-load`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* `NBG0`/`NBG1` per-character priority + line/column scroll, `NBG2` 4-row fixed HUD, VDP1 sprites from packs, VDP1 bottom-row clear polygon (preventing sprite trails on lines 197–223), VDP1 pre-clipping off (`D-137`), avoid row-major sprite re-layout (`D-137`), `Smooth`/`Original` display modes, lifetime `sor1_probe_t` scalar counters (`QA-003` v8 format), and explicit audit of Shadow/Highlight or HBlank raster writes across Stages 1–8 and endings (`known_unknowns.md`).
-  - *Known fault to fix:* the character profiles in `attract` (ticks 11,300 to 12,000 and around) use planes 128 cells wide, of which the renderer draws 64 ([record](../research/m3.3-slice.md#not-done-here)). Its checkpoints must include that screen.
+  - *Known fault to fix:* the character profiles in `attract` (ticks 11,300 to 12,000 and around) use planes 128 cells wide, of which the renderer draws 64 ([record](../research/m3.3-slice.md#not-done-here)). Its checkpoints must include that screen. VDP1 lists are also dropped in Stage 1 play: `2p-good-ending` 10076 and `1p-blaze` 10262.
   - *Deliverables:* `src/sor1/render/**` (proposed) and paired `md_render` screenshot verification record.
 - **Prerequisites & dependency IDs:** `M3.3-load`.
 - **Observable acceptance criteria:**
