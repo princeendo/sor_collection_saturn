@@ -13,7 +13,7 @@
 
 - `tools/saturn/songs_gate.sh` at `a87d9d60`, both carts: 25 *SoR2* songs (50 runs) and 13 *SoR1* songs (26 runs), all pass. The test now
   wants the same time in both channels (only `S2_17`'s run enforced it; review rounds 2 to 4 put one stricter rule on all of them, and the 76 kept reports meet it), and recordings wait for the emulator's own time.
-- Not heard on the Saturn. Next: the review rounds of `M3.1c-songtest`.
+- Not heard on the Saturn. `M3.1c-songtest` is Done after 8 review rounds.
 
 ## 2026-12-22 — M3.1c and M3.2a Done; M3.2b: 553 *SoR1* entries lifted (Host, Emulator)
 
