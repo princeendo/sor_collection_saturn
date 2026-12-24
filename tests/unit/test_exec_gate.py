@@ -317,7 +317,9 @@ class _Clock:
 
     def sleep(self, seconds: float) -> None:
         self.now += seconds
-        while not (pids := list(self.raw.glob("t.*/pid"))):  # the fake has started
+        # The fake has started. Its shell runs no command of its own before `exec`: a
+        # shell that waits for one can lose the interrupt.
+        while not (pids := [p for p in self.raw.glob("t.*/pid") if p.stat().st_size]):
             time.sleep(0.01)
         if self.sizes:
             (pids[0].parent / "capture.wav").write_bytes(bytes(self.sizes.pop(0)))
@@ -336,7 +338,7 @@ def _fake_emulator(
     (home / "mednafen.cfg").write_text("", encoding="utf-8")
     fake = tmp_path / "emulator"
     fake.write_text(
-        '#!/bin/sh\ncd "$MEDNAFEN_HOME"\necho $$ > new && mv new pid\nexec sleep 60\n',
+        '#!/bin/sh\ncd "$MEDNAFEN_HOME"\necho $$ > pid\nexec sleep 60\n',
         encoding="utf-8",
     )
     fake.chmod(0o755)
@@ -366,8 +368,10 @@ def test_run_ends_an_emulator_that_records_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     build, raw = _fake_emulator(tmp_path, monkeypatch)
+    started = time.monotonic()
     with pytest.raises(FileNotFoundError):
         exec_gate.run(build, raw, "t", 1, "none", None, None, record=False, wav=True)
+    assert time.monotonic() - started < 30  # the fake ends by itself after 60 s
     pid = int(next(raw.glob("t.*/pid")).read_text(encoding="utf-8"))
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
