@@ -157,7 +157,7 @@ void sor1_pickup_score(uint32_t object) { pickup(object, sor1_pickup_start_score
 void sor1_pickup_score_2(uint32_t object) { pickup(object, sor1_pickup_start_score_2); }
 
 /* @routine $006AF4
- * A container that breaks to ten pieces, and those. */
+ * A container that breaks to up to eight pieces, and those. */
 void sor1_box_6af4(uint32_t object) {
     switch (sor1_r8(object + STATE)) {
     case 0u: sor1_crate_start(object); break;
@@ -529,8 +529,8 @@ static void paper_rest(uint32_t object) {
 }
 
 /* @routine $006E2A
- * A type $12, blown to the left 10 pixels a frame until it is off the screen; after a special
- * attack's stop ($FFFA1A) it rests. */
+ * A type $12, blown to the left 10 pixels a frame until it is off the screen; a special
+ * attack ($FFFA1A) stops it for good. */
 void sor1_blown(uint32_t object) {
     if (sor1_r16(0xFFFA1Au) != 0u) sor1_w8(object + STATE, 3u);
     switch (sor1_r8(object + STATE)) {

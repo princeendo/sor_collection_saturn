@@ -107,7 +107,7 @@ uint8_t sor1_touch_other(uint32_t object) {
 
 /* @routine $00A9BA
  * Whether an enemy is hit: -1, by a blow that gives it another state (+$30) and, for 4 and 5
- * of sor1_touch(), takes strength (+$32); 1, its own blow meets a player, whose +$7D goes to `kind`
+ * of sor1_touch() but not from a type $0C, takes strength (+$32); 1, its own blow meets a player, whose +$7D goes to `kind`
  * (D5) and is cleared; 0, nothing. The other one (A1) is at +$3E. */
 int8_t sor1_enemy_hit(uint32_t enemy, uint8_t *kind) {
     const uint8_t touch = sor1_touch(enemy);
@@ -227,9 +227,9 @@ void sor1_state_next_2(uint32_t object, uint32_t animations, uint16_t tile) { so
 void sor1_state_next_4(uint32_t object, uint32_t animations, uint16_t tile) { sor1_state_next(object, animations, 4u, tile); }
 
 /* @routine $00B372
- * A jump to $015794: an object with five states (+$30). 0 sets it up; 1 waits; 2 and 3 start
- * the animation that +$58 asks for (3 waits for one); 4 shows one of two still frames, by the
- * sign of +$58. 3 and 4 go on to 1. */
+ * A jump to $015794: an object with five states (+$30). 0 sets it up; 1 waits; 2 starts
+ * the animation that +$58 asks for; 3 waits until +$58 is set, then starts the one that follows it; 4 shows
+ * one of two still frames, by the sign of +$58. 3 and 4 go on to 1. */
 void sor1_object_33b(uint32_t object) {
     switch (sor1_r8(object + 0x30u)) {
     case 0u:

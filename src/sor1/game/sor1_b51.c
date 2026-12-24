@@ -71,7 +71,7 @@ void sor1_patterns_next(uint32_t plane) {
     sor1_patterns_add(list);
 }
 
-/* Note where a plane is as where it was (+$50 to +$53, +$54 to +$57). */
+/* Note where a plane is and where it was: X at +$50 and +$52, Y at +$54 and +$56. */
 static void note_x(uint32_t plane) {
     sor1_w16(plane + 0x50u, sor1_r16(plane + 2u));
     sor1_w16(plane + 0x52u, sor1_r16(plane + 6u));
@@ -97,8 +97,8 @@ static void make_5(uint32_t plane) {
     sor1_w16(object + 0x10u, stage == 6u ? 0xFFC0u : x);
 }
 
-/* The object that a finished scroll makes at a plane's X, by $FFFA1C. */
-static void make_player_mark(uint32_t plane) {
+/* The rockets (type $D, with $FFFA1C set) or the napalm (type $E) that a finished scroll makes at a plane's X. */
+static void make_blast(uint32_t plane) {
     uint32_t object;
     (void)sor1_free_d100(&object);
     sor1_w8(object, sor1_r8(0xFFFA1Cu) != 0u ? 0x0Du : 0x0Eu);
@@ -112,7 +112,7 @@ static void scroll_end(uint32_t plane) {
     if (sor1_r16(plane + 0x8Cu) > sor1_r16(plane + 2u)) return;
     for (uint32_t i = 0; i < 16u; i += 4u) sor1_w32(plane + 0x1Au + i, sor1_r32(plane + 0x96u + i));
     sor1_w16(plane, sor1_r16(plane + 0x94u));
-    make_player_mark(plane);
+    make_blast(plane);
 }
 
 /* @routine $018C22
@@ -264,7 +264,7 @@ void sor1_back_step(uint32_t plane) {
         sor1_w32(PLANE_A + 0x22u, sor1_r32(PLANE_A + 0x9Eu));
         sor1_w32(PLANE_A + 0x26u, sor1_r32(PLANE_A + 0xA2u));
         sor1_w32(PLANE_A + 0x0Eu, sor1_r32(PLANE_A + 0x90u));
-        make_player_mark(plane);
+        make_blast(plane);
         return;
     default:
         return; /* no state: past the table */
@@ -272,7 +272,7 @@ void sor1_back_step(uint32_t plane) {
 }
 
 /* @routine $018AF8
- * Scroll both planes, queue the cells that come into view, and forget the shakes. */
+ * Scroll both planes, queue the cells that come into view, and clear the planes' moves (+$A, +$16). */
 void sor1_planes_step(void) {
     sor1_front_step(PLANE_A);
     sor1_plane_edges(PLANE_A, 0xFF0000u, 0xFFEA00u, 0xFFEC40u);
@@ -285,7 +285,7 @@ void sor1_planes_step(void) {
 }
 
 /* The VDP's registers for a DMA from work RAM, with the Z80 off the bus: the length's two,
- * the source's low two, and the command, whose second word must come from work RAM. */
+ * the source's low two, and the command, by way of $FFFC00. */
 static void dma(uint32_t length, uint16_t low, uint16_t middle, uint32_t command) {
     sor1_dev_write(Z80_BUSREQ, 0x0100u, 2u);
     sor1_dev_write(VDP_CTRL, length, 4u);

@@ -1,5 +1,5 @@
 /* Batch 61: the weapons on the street and in a hand (+$52 is the one that holds them), the
- * pick-ups, and the first containers, whose hits let out what they hold. */
+ * pick-ups, and what the containers share: how they are touched, and their end. */
 #include "sor1_game.h"
 
 enum { OBJECT_BITS = 1, STATE = 0x30, HOLDER = 0x52 };
@@ -132,8 +132,8 @@ void sor1_frame_4_end(uint32_t object) {
 
 /* The place of a held weapon in a player's hand, by the player's animation (+8, from $28: seven
  * words at $005FC8, each to a list by the player's character, +$50) and frame: X and height from the player, the
- * weapon's own facing and frame bits in +9, bit 7 of +1, and whether it is swung (the list at
- * $FFFB24 and hits). */
+ * weapon's animation in +9 (bit 1 turned round with the player), bit 7 of the player's +1, and whether
+ * it is swung (the list at $FFFB24 and hits). */
 static void weapon_in_hand(uint32_t object, uint32_t player) {
     if ((object & 0xFFFFu) != sor1_r16(player + 0x5Eu)) {
         sor1_weapon_end(object);

@@ -1,5 +1,5 @@
-/* Batch 60: how an enemy walks and is stopped, its fall in place, the ends of a stage's
- * enemies when they jump away, the players' push out of walls, and two cleared planes. */
+/* Batch 60: how an enemy walks and is stopped, its fall in place, the throw of all
+ * the enemies shown, the players' push out of walls, and two cleared planes. */
 #include "sor1_game.h"
 
 enum { VDP_CTRL = 0xC00004 };
@@ -28,8 +28,9 @@ static void carried(uint32_t object, uint8_t kind) {
     if (kind == 3u) sor1_w16(object + 0x10u, (uint16_t)(sor1_r16(object + 0x10u) - 1u));
 }
 
-/* Whether stage 7's ground stops an object: more than $F0 high 48 pixels to the right, or,
- * while it goes left and to the back, at height 0 there. */
+/* Whether stage 7's ground stops an object: more than $F0 high 48 pixels to the right,
+ * unless it goes to the back and not to the right; or, while it goes left and to the back, at height 0
+ * 10 pixels to the left and 4 to the back. */
 static bool stopped_stage_7(uint32_t object) {
     const int32_t x = (int32_t)sor1_r32(object + 0x1Cu), z = (int32_t)sor1_r32(object + 0x20u);
     uint16_t height;

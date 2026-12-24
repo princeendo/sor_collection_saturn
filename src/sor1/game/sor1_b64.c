@@ -418,8 +418,8 @@ void sor1_window(uint32_t object) {
 }
 
 /* @inside $0077FC: by the players in the game ($FFFF18) one of the three records at $0077C2: the
- * VDP address, the cells of a row and the rows, the blocks of a row, where in the text at
- * $0078A2 they start, and the bytes from a block's upper row to its lower. */
+ * VDP address, the cells of a row, the rows and the blocks of a row (one less each), where in the text at
+ * $0078A2 they start, and the bytes from the end of a block's upper row to its lower. */
 static void wall_break(uint32_t object) {
     uint32_t at = 0xFFA000u;
     for (uint32_t i = 0; i < 48u; i++) at = sor1_fill128(at, 0u);

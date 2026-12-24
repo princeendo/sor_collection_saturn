@@ -1,4 +1,4 @@
-/* Batch 48: a stack of five parts that falls, and the police car's blow at everybody. */
+/* Batch 48: a stack of five parts, of which the lower four rise to the top one, and the police car's blow at everybody. */
 #include "sor1_game.h"
 
 static void flags_on(uint32_t object, uint8_t bits) { sor1_w8(object + 1u, sor1_r8(object + 1u) | bits); }
@@ -11,8 +11,8 @@ static bool noted(uint32_t object, uint8_t bit) {
     return (before & bit) != 0u;
 }
 
-/* Make the five parts, kind $54, 16 apart in height, with a time of $40 for the first and the last
- * and less for each between (+$50). */
+/* Make the five parts, type $54, each 16 above the one before, with a time of $40 for the first and
+ * the last and less for each between (+$50). */
 static void stack_start(uint32_t object) {
     uint32_t made;
     uint16_t height = (uint16_t)(sor1_r16(object + 0x18u) - 0x12u);
@@ -33,8 +33,8 @@ static void stack_start(uint32_t object) {
     sor1_w16(object + 0x30u, 0x300u);
 }
 
-/* State 3: once its target (+$42) is nearer than 32 pixels, or to the right, the one at +$3E is shown; it
- * ends when the last part has fallen (bit 1 of +$31). */
+/* State 3: once its target (+$42) is at most 32 pixels to the left, or to the right, the one at +$3E is
+ * shown; it ends when the time of the last part is over (bit 1 of +$31). */
 static void stack_waits(uint32_t object) {
     const uint32_t other = 0xFF0000u | sor1_r16(object + 0x3Eu);
     if ((sor1_r8(object + 0x31u) & 4u) == 0u) {
@@ -48,8 +48,9 @@ static void stack_waits(uint32_t object) {
     sor1_object_clear(object);
 }
 
-/* State 2: a part that falls, when the one at +$3E says so (bit 2 of +$31), for the time at +$50. */
-static void part_falls(uint32_t object) {
+/* State 2: when the one at +$3E says so (bit 2 of +$31), a part rises a pixel a call for the time at +$50,
+ * then ends; the last one made, at the top, stays where it is and goes to state 4. */
+static void part_rises(uint32_t object) {
     const uint32_t stack = 0xFF0000u | sor1_r16(object + 0x3Eu);
     if ((sor1_r8(object + 0x31u) & 8u) == 0u) {
         if ((sor1_r8(stack + 0x31u) & 4u) == 0u) return;
@@ -80,7 +81,7 @@ void sor1_stack(uint32_t object) {
     switch (sor1_r8(object + 0x30u)) {
     case 0u: stack_start(object); break;
     case 1u: sor1_state_next_0(object, 0x026F7Au, 0x6578u); break;
-    case 2u: part_falls(object); break;
+    case 2u: part_rises(object); break;
     case 3u: stack_waits(object); break;
     default: break;
     }
@@ -98,9 +99,9 @@ static void strike(uint32_t enemy, uint16_t player) {
 }
 
 /* @routine $00B3C0
- * A jump to $0100B6: the police car's shots reach the enemies: those deeper than $FFFB40, and at
- * the end ($FFFA41) all of them; player 2's ($FFFA1C) one every 5 calls. One in animation 4 or 6 is
- * left out, at the end only before its frame 3. */
+ * A jump to $0100B6: the police car's shots reach the enemies: those in front of the depth
+ * $FFFB40, and at the end ($FFFA41) all of them; one in animation 4 or 6 is left out, at the end only when
+ * not at its frame 3. Player 2's ($FFFA1C) reach any, but only at the end and one every 5 calls. */
 void sor1_car_blow(uint32_t object) {
     if (!noted(object, 1u)) flags_on(object, 1u);
     const bool end = sor1_r8(0xFFFA41u) != 0u;

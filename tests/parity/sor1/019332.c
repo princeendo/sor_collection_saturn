@@ -66,7 +66,7 @@
  * @mutant s/PLANE_A + 0x9Eu/PLANE_A + 0x9Au/
  * @mutant s/PLANE_A + 0xA2u/PLANE_A + 0xA6u/
  * @mutant s/PLANE_A + 0x90u/PLANE_A + 0x92u/
- * @mutant /^void sor1_back_step(/,/^}/s/make_player_mark(plane);//
+ * @mutant /^void sor1_back_step(/,/^}/s/make_blast(plane);//
  * @mutant s/stage == 6u ? 0xFFC0u : x/x/
  * @mutant s/0xFFC0u : x/0xFFC1u : x/
  */

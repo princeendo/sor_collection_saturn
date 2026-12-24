@@ -191,7 +191,7 @@ static uint32_t objects_frame(uint32_t object) {
 void sor1_objects_frame_all(void) { (void)objects_frame(PLAYER_1); }
 
 /* @routine $00AD8E
- * A frame in play: the players' steps, their blows (modes $14 and $16), what they push against and
+ * A frame in play: the players' steps, their blows and the planes' scroll (modes $14 and $16), what they push against and
  * the street's edges, a frame's wait, their buttons, then the other objects and the sprites.
  * Returns the object drawn last ($01087A writes through it), or $FFDA00, the end of the
  * objects, when none is drawn: the original has either in A0. */

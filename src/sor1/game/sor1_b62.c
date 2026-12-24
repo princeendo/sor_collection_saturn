@@ -1,6 +1,6 @@
 /* Batch 62: containers (what a hit does to them, what comes out: +$41, $007E54), their
- * pieces, and the clearing of the VDP and of its tables. In all, sor1_touch_side() says how it
- * was touched: 5 and 2 are hits, 3 a hit that does nothing to a container (the other's note
+ * pieces, and the clearing of the VDP and of its tables. In all, sor1_touch() or sor1_touch_side()
+ * says how it was touched: 5 and 2 are hits, 3 a hit that does nothing to a container (the other's note
  * of it is taken back). */
 #include "sor1_game.h"
 
@@ -85,7 +85,7 @@ static void crate_forget(uint32_t object) {
 
 /* @routine $006B34
  * That container: a hit lets out what it holds, animates it for ten frames (state 3), then 8 (state 4), and makes
- * ten pieces of type $11. */
+ * pieces of type $11, as many of ten as there are free objects of the eight at $FFCD00. */
 void sor1_crate(uint32_t object) {
     const uint8_t touch = sor1_touch(object);
     if (touch == 3u) crate_forget(object);
@@ -135,7 +135,7 @@ void sor1_box_start_6c96(uint32_t object) {
 
 /* A hit container that flies off: it lets out what it holds, goes to the hit's side at the
  * speed the table `speeds` has for it, `up` pixels a frame up, with animation `offset`,
- * in state 2 for $18 frames. */
+ * in state 2. */
 static void knocked(uint32_t object, uint32_t speeds, uint16_t side, uint16_t offset, uint16_t up) {
     solid_clear(object);
     sor1_drop_held(object);
@@ -145,6 +145,7 @@ static void knocked(uint32_t object, uint32_t speeds, uint16_t side, uint16_t of
     sor1_w8(object + STATE, 2u);
 }
 
+/* The same for $18 frames (+$47), with sound $C1. */
 static void knocked_18(uint32_t object, uint32_t speeds, uint16_t side, uint16_t offset, uint16_t up) {
     knocked(object, speeds, side, offset, up);
     sor1_w8(object + 0x47u, 0x18u);
@@ -176,8 +177,8 @@ void sor1_box_flies(uint32_t object) {
 }
 
 /* @routine $0070D6
- * Start the container of $007142, or, with +$B set, one of its pieces (state 2, by the
- * second animation, in state 1). */
+ * Start the container of $007142, or, with +$B set, one of its pieces (state 2, with the
+ * second animation). */
 void sor1_box_start_70d6(uint32_t object) {
     bits_set(object, 0x40u);
     if (sor1_r8(object + 0x0Bu) != 0u) {
@@ -215,7 +216,7 @@ void sor1_box_bounces(uint32_t object) {
 }
 
 /* @routine $0075EE
- * The same, falling faster on its way up than down. */
+ * The same, but pulled down by $0.E8 a frame on its way up and $0.68 on its way down. */
 void sor1_box_bounces_75ee(uint32_t object) {
     add32(object + 0x24u, (sor1_r8(object + 0x24u) & 0x80u) != 0u ? 0xE800u : 0x6800u);
     sor1_move(object);
@@ -245,7 +246,7 @@ void sor1_box_7142(uint32_t object) {
 }
 
 /* @routine $007238
- * Start an object in the state that +$40 says, added to its own. */
+ * Start an object in the state after its own plus +$40. */
 void sor1_object_start_7238(uint32_t object) {
     sor1_w16(object + 0x18u, 0xA0u);
     sor1_w8(object + STATE, (uint8_t)(sor1_r8(object + STATE) + sor1_r8(object + 0x40u)));

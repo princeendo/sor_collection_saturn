@@ -1,4 +1,4 @@
-/* Batch 69: the modes of the opening, the title, the select screen, the credits and the ending. */
+/* Batch 69: the modes of the opening, the title, the select screen and the two endings. */
 #include "sor1_game.h"
 
 SOR1_COLD_CODE
@@ -25,7 +25,7 @@ static void demo_start(void) {
 }
 
 /* @routine $009214
- * The ending: a step of its script and of the objects. Start, once $FFFA30 is $12 and the wait
+ * The good ending: a step of its script and of the objects. Start, once $FFFA30 is $12 and the wait
  * $FFFB06 is $3E8 or less, goes to mode $C. */
 void sor1_ending_mode(void) {
     if ((int8_t)sor1_r8(0xFFFA30u) >= 0x12 && (int16_t)sor1_r16(0xFFFB06u) <= 0x3E8 && start_pressed()) {
@@ -38,7 +38,7 @@ void sor1_ending_mode(void) {
 }
 
 /* @routine $0091D4
- * Build the ending's screen, then its first frame. */
+ * Build the good ending's screen, then its first frame. */
 void sor1_ending_mode_start(void) {
     screen_off();
     clear(507u);
@@ -135,7 +135,7 @@ void sor1_title_mode(void) {
 }
 
 /* @routine $009278
- * The credits: the step $FFF910 of the table at $0088A0, then the objects. */
+ * The bad ending, with its credits: the step $FFF910 of the table at $0088A0, then the objects. */
 void sor1_credits_mode(void) {
     switch (sor1_r16(CREDITS_STEP)) {
     case 0x00u: sor1_fade_in_next(); break;
@@ -167,7 +167,7 @@ void sor1_credits_mode(void) {
 }
 
 /* @routine $009250
- * Build the credits' screen, then its first frame. */
+ * Build the bad ending's screen, then its first frame. */
 void sor1_credits_mode_start(void) {
     screen_off();
     sor1_vdp_clear();

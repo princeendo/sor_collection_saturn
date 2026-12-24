@@ -1,12 +1,12 @@
-/* Batch 64, cold: the start of the good ending. */
+/* Batch 64, cold: the start of the bad ending, and the player in it. */
 #include "sor1_game.h"
 SOR1_COLD_CODE
 
 enum { VDP_CTRL = 0xC00004 };
 
 /* @routine $0087C6
- * Clear the objects and $FFF910, and load the credits' tiles, maps and palettes: the players'
- * palette by $FFFF1E, or $FFFF1F with $FFFF22 set. */
+ * Clear 53 objects and the 16 bytes at $FFF910, and load the ending's tiles, maps and palettes: the player's
+ * by $FFFF1E, or $FFFF1F with $FFFF22 set. */
 void sor1_credits_load(void) {
     uint32_t at = 0xFFB800u;
     for (uint32_t i = 0; i < 53u; i++) at = sor1_fill128(at, 0u);
@@ -62,7 +62,7 @@ static void credits_man_end(uint32_t object) {
 }
 
 /* @routine $008E2C
- * The player in the good ending: he stands until his state is set to 2, moves for $5A frames,
+ * The player in the bad ending: he stands until his state is set to 2, moves for $5A frames,
  * then takes the ending ($FFF910) a step on. */
 void sor1_credits_man(uint32_t object) {
     switch (sor1_r8(object + STATE)) {

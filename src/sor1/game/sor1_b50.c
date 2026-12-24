@@ -88,7 +88,7 @@ uint32_t sor1_message_sprites(uint32_t next) {
 /* @routine $010E42
  * The panel's tiles, but in a demonstration: 64 bytes for the stage out of $06F3D4, with
  * only three colours kept (sor1_colour_kept()), then letters and digits out of $01D0DA in
- * colour 1. Stage 8 sends some of them to two more places. */
+ * colour 1. Stage 8 sends some of them to three more places. */
 void sor1_panel_tiles(void) {
     if (sor1_r8(0xFFFF2Au) != 0u) return;
     sor1_nemesis(0x06F3D4u, 0xFF8000u);
@@ -197,8 +197,8 @@ void sor1_time_step(void) {
 
 /* @routine $011876
  * The ten cells at `cells` of a boss's bar, by the strength (+$32) of the object `slot`
- * names, if it is of `type`, else empty: full cells and one of eight widths out of `table`,
- * whose colour rows (from $011930) go after the name in the slot. A strength past 20 is
+ * names, if it is of `type`, else empty: out of `table` full cells, one filled in part and empty ones;
+ * the part's colour rows (from $011930) go after the name in the slot. A strength past 20 is
  * ten cells of $86FA, past 24 of $86FB. */
 void sor1_boss_bar(uint32_t slot, uint32_t cells, uint32_t table, uint8_t type) {
     const uint16_t boss = sor1_r16(slot);
