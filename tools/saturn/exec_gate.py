@@ -661,7 +661,8 @@ def check_audio(
             (
                 f"play {i + 1} matches the host decode (fit window)",
                 play["locked"]
-                and max(play["left_resid_db"], play["right_resid_db"]) < -40,
+                and max(play["left_resid_db"], play["right_resid_db"])
+                < audio_gate.MATCH_DB,
                 f"residual L {play['left_resid_db']:.1f} dB, "
                 f"R {play['right_resid_db']:.1f} dB, "
                 f"gain {play['left_gain']:.4f}, channels "
@@ -676,9 +677,7 @@ def check_audio(
             "from the host decode",
             sides["left"] >= 2
             and sides["right"] >= 2
-            and sides["both"] == 0
-            and len(events) <= d["audio_sfx_played"]
-            and all(p["scan_complete"] for p in res["plays"]),
+            and audio_gate.plays_match(res["plays"], d["audio_sfx_played"]),
             f"events left {sides['left']}, right {sides['right']}, "
             f"both {sides['both']} (keyed {d['audio_sfx_played']}); "
             "scanned to each play's end "

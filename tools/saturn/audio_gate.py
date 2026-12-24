@@ -386,6 +386,26 @@ def check(
     }
 
 
+EFFECT_MAX = 0.6  # seconds: no effect the song test keys is heard for longer
+MATCH_DB = -40  # a play whose residual is above this does not match
+
+
+def plays_match(plays: Sequence[dict[str, Any]], keyed: int) -> bool:
+    """The channels are together and match the host decode to each play's end,
+    and the only differences heard are the effects keyed: each in one channel,
+    none longer than an effect."""
+    events = [e for p in plays for e in p["events"]]
+    return (
+        all(p["locked"] and p["scan_complete"] for p in plays)
+        and all(max(p["left_resid_db"], p["right_resid_db"]) < MATCH_DB for p in plays)
+        and len(events) == keyed
+        and all(
+            e["side"] != "both" and e["end"] - e["start"] <= EFFECT_MAX * RATE
+            for e in events
+        )
+    )
+
+
 SOAK_BLOCK = 5.0  # seconds
 SOAK_LEVEL = 100  # RMS: a block quieter than this has no sound
 FRAME_HZ = 59.94
@@ -472,11 +492,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument(
         "--effects", action="store_true", help="each play must also show an event"
     )
+    ap.add_argument(
+        "--keyed",
+        type=int,
+        help="nothing but this many effects may differ from the host decode",
+    )
     args = ap.parse_args(argv)
     res = check(args.capture, args.stream, args.wraps, args.search_from, args.near)
     if args.effects:
         res["effects_heard"] = all(p["events"] for p in res["plays"])
         res["seamless"] = res["seamless"] and res["effects_heard"]
+    if args.keyed is not None:
+        res["seamless"] = res["seamless"] and plays_match(res["plays"], args.keyed)
     text = json.dumps(res, indent=1)
     if args.out:
         args.out.write_text(text + "\n")
