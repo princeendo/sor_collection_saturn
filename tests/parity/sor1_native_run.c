@@ -31,7 +31,8 @@
  * Usage: sor1_native_run ROM CORE.PAK SCRIPT CONSOLE RUN_DIR
  *            [--hold-life] [--reference-only] [--plant-wram TICK] [--plant-vdp TICK]
  *            [--plant-idle TICK] [--pictures N]
- * --pictures N also draws the Saturn's picture on every Nth tick (sor1_pictures.h).
+ * --pictures N also draws the Saturn's picture on every Nth tick (sor1_pictures.h), and with
+ * --picture-files DIR writes md_render's as DIR/smooth-TICK.ppm and DIR/original-TICK.ppm.
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -325,6 +326,7 @@ int main(int argc, char **argv) {
         if (strcmp(argv[i], "--hold-life") == 0) s_hold = true;
         else if (strcmp(argv[i], "--reference-only") == 0) s_reference_only = true;
         else if (strcmp(argv[i], "--pictures") == 0 && i + 1 < argc) s_every = strtoul(argv[++i], NULL, 10);
+        else if (strcmp(argv[i], "--picture-files") == 0 && i + 1 < argc) s_files = argv[++i];
         else if (strcmp(argv[i], "--plant-wram") == 0 && i + 1 < argc) s_plant_wram = strtoul(argv[++i], NULL, 10);
         else if (strcmp(argv[i], "--plant-vdp") == 0 && i + 1 < argc) s_plant_vdp = strtoul(argv[++i], NULL, 10);
         else if (strcmp(argv[i], "--plant-idle") == 0 && i + 1 < argc) s_plant_idle = strtoul(argv[++i], NULL, 10);

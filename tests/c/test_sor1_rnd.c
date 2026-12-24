@@ -1,0 +1,104 @@
+/*
+ * SoR1's build of the renderer against md_render without the game: random writes to random
+ * places, and the picture after each frame (tests/parity/sor1_pictures.h), in Smooth and in
+ * Original. The registers are those SoR1 moves: the bases of the tables, planes of 32, 64
+ * and 128 cells, the window's rows, the scroll mode and the display.
+ */
+#define SOR1_RENDER
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "vdp_port_shadow.h"
+
+static vdp_shadow_t s_shadow;
+static uint8_t g_wram[0x10000];
+
+#include "../parity/sor1_pictures.h"
+
+const uint8_t *sor2_vdp_port_source(uint32_t src, uint32_t len) { /* no DMA goes through the decoder here */
+    (void)src;
+    (void)len;
+    abort();
+}
+
+static uint32_t s_seed = 1u;
+static uint32_t next(uint32_t n) {
+    s_seed ^= s_seed << 13;
+    s_seed ^= s_seed >> 17;
+    s_seed ^= s_seed << 5;
+    return s_seed % n;
+}
+
+static void reg(uint8_t r, uint8_t v) { both_regs(&s_shadow, r, v); }
+
+/* The renderer takes no tile from a table's memory (sor2_rnd.c in_table), so the tiles are in
+ * the lower half of VRAM and the tables in the upper, whose words name lower tiles only. */
+static void random_event(void) {
+    static uint16_t words[1024];
+    static const uint8_t k_size[] = { 0x01u, 0x11u, 0x03u, 0x01u };
+    const bool tables = next(2u) != 0u;
+    const uint32_t half = tables ? 0x8000u : 0u;
+    for (unsigned i = 0; i < 1024u; i++) {
+        const uint32_t v = next(0x10000u) & (tables ? 0xFBEFu : 0xFFFFu);
+        words[i] = (uint16_t)(v << 8 | v >> 8); /* bytes in the 68000's order */
+    }
+    const uint8_t *const w = (const uint8_t *)words;
+    const uint16_t at = (uint16_t)(half + next(0x4000u) * 2u);
+    const uint32_t room = (half + 0x8000u - at) / 2u;
+    switch (next(40u)) {
+        case 0: reg(2u, (uint8_t)((4u + next(4u)) << 3)); break;
+        case 1: reg(3u, (uint8_t)((8u + next(8u)) << 2)); break;
+        case 2: reg(4u, (uint8_t)(4u + next(4u))); break;
+        case 3: reg(5u, (uint8_t)((32u + next(32u)) << 1)); break;
+        case 4: /* line scroll and the window in turn: plane B in the window's rows has no line scroll (NBG3) */
+            reg(11u, next(2u) != 0u ? 3u : next(2u) != 0u ? 2u : 0u);
+            if (s_shadow.reg[11] != 0u) reg(18u, 0u);
+            break;
+        case 5: reg(13u, (uint8_t)(32u + next(32u))); break;
+        case 6: reg(16u, k_size[next(4u)]); break;
+        case 7: case 8: case 9: case 10: case 11: case 12:
+            if (s_shadow.reg[11] == 0u) reg(18u, (uint8_t)(next(30u) | (next(8u) == 0u ? 0x80u : 0u)));
+            break;
+        case 13: reg(1u, next(6u) == 0u ? 0x34u : 0x74u); break;
+        case 14: reg(7u, (uint8_t)next(64u)); break;
+        case 15: both_fill(&s_shadow, at, w[0] & 0xEBu, 2u * (1u + next(room)), 1u); break;
+        case 16: case 17: case 18: { /* a DMA at a stride: often half of the scroll table */
+            const bool scroll = tables && next(2u) != 0u;
+            const uint8_t inc = scroll ? (next(2u) != 0u ? 4u : 32u) : (uint8_t)(4u + 2u * next(62u));
+            const uint32_t dest = scroll ? ((s_shadow.reg[13] & 0x3Fu) << 10) + 2u * next(2u) : at;
+            const uint32_t n = scroll ? 1024u / inc : 1u + next(256u);
+            const uint32_t most = (half + 0x8000u - dest + inc - 1u) / inc;
+            both_step(&s_shadow, (uint16_t)dest, inc, w, n < most ? n : most);
+            break;
+        }
+        case 19: both_cram(&s_shadow, 0u, w, 64u); break;
+        case 20: both_vsram(&s_shadow, 0u, w, 2u); break;
+        default: {
+            const uint32_t n = next(3u) == 0u ? 1u : 1u + next(1024u);
+            both_vram(&s_shadow, at, w, 2u * (n < room ? n : room));
+            break;
+        }
+    }
+}
+
+int main(void) {
+    picture_sink();
+    s_every = 1u;
+    reg(12u, 0x81u);
+    reg(16u, 0x01u);
+    reg(2u, 0x20u);
+    reg(3u, 0x28u);
+    reg(4u, 0x06u);
+    reg(5u, 0x78u);
+    reg(13u, 0x3Eu);
+    reg(1u, 0x74u);
+    for (unsigned long tick = 1; tick <= 1500u; tick++) {
+        pictures_before(tick);
+        for (uint32_t k = next(12u); k != 0u; k--) random_event();
+        pictures(tick);
+    }
+    audit();
+    printf("sor1 renderer: %lu pictures, %lu wrong\n", s_pictures, s_wrong);
+    return s_wrong == 0u && s_pictures > 2000u ? 0 : 1;
+}

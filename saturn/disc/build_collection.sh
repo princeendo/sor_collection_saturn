@@ -66,7 +66,8 @@
 #                        SOR1_STOP_TICK, SOR1_HOLD_LIFE and SOR1_END_MARK are the
 #                        SOR2_* ones below for it; SOR1_LOST_TICKS="n n" are
 #                        ticks whose logic the reference lost (D-140);
-#                        SOR1_LATE_TABLE=n lists its late frames, up to n
+#                        SOR1_LATE_TABLE=n lists its late frames, up to n;
+#                        SOR1_SHOW_TICKS="n n" are ticks whose picture is held
 #   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
 #                        it at its first boot (needs SOR2_PACKS=1)
 #   PACK_GAME=1          the stub that streams AUDIO_TRACK and runs PAK_CHECK is
@@ -238,6 +239,7 @@ sor1_flags=
 [ -z "${SOR1_STOP_TICK-}" ] || sor1_flags="$sor1_flags -DSOR1_STOP_TICK=${SOR1_STOP_TICK}u"
 [ -z "${SOR1_HOLD_LIFE-}" ] || sor1_flags="$sor1_flags -DSOR1_HOLD_LIFE"
 [ -z "${SOR1_LOST_TICKS-}" ] || sor1_flags="$sor1_flags -DSOR1_LOST_TICKS=$(echo "$SOR1_LOST_TICKS" | tr ' ' ',')"
+[ -z "${SOR1_SHOW_TICKS-}" ] || sor1_flags="$sor1_flags -DSOR1_SHOW_TICKS=$(echo "$SOR1_SHOW_TICKS" | tr ' ' ',')"
 [ -z "${SOR1_LATE_TABLE-}" ] || sor1_flags="$sor1_flags -DSOR1_LATE_TABLE=${SOR1_LATE_TABLE}u"
 [ -z "${SOR1_END_MARK-}" ] || sor1_flags="$sor1_flags -DSOR1_END_MARK=1u"
 sor2_flags=

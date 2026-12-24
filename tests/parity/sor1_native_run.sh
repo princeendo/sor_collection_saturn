@@ -62,7 +62,7 @@ fi
 build() { # OUT GAME_SOURCE...
     b_out=$1
     shift
-    clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
+    clang -std=c11 -Wall -Wextra -Werror -Wno-unknown-attributes -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
         ${COVERAGE:+-fprofile-instr-generate -fcoverage-mapping} -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_RENDER -DSOR1_CHECK_ALIGN \
         -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor2/render -Itests/parity/host_yaul \
         tests/parity/sor1_native_run.c $m/m68k.c $m/md_bus.c $m/md_vdp.c $m/md_render.c $m/md_dac.c \

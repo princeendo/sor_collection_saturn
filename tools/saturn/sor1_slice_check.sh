@@ -33,14 +33,7 @@ hold=$(sor1_hold "$route")
 ROM=${ROM:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
 REGION=$(sor1_console "$route")
 export ROM REGION
-case $route in # research/m3.1b-sor1-census.md, "Lost ticks"
-    *1p-axel) lost=134795 ;;
-    *2p-good-ending | *2p-bad-ending) lost="25331 137147" ;;
-    1p-adam*) lost="26591 160235" ;;
-    1p-blaze) lost=41113 ;;
-    2p-blaze) lost=155567 ;;
-    *) lost= ;;
-esac
+lost=$(sor1_lost "$route")
 build=${BUILD:-$(SOR1_LOST_TICKS=$lost SOR1_SLICE=1 SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/m33_launch.pad SOR1_ROUTE="$script" \
     SOR1_ROUTE_TICKS=$((tick + 10)) SOR1_STOP_TICK="$tick" SOR1_HOLD_LIFE=${hold:+1} SOR1_END_MARK=1 SOR1_LATE_TABLE=2048 \
     sh saturn/disc/build_collection.sh slice 2> "$out/build.log" | tail -n 1)}

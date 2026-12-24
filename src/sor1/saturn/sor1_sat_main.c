@@ -100,6 +100,7 @@ sor2_probe_t g_sor2_probe;
 static sor2_frame_rec_t s_ring[SOR2_FRAME_RING];
 static uint8_t s_load[SOR2_LOAD_FRAMES];
 static int8_t s_v1[SOR2_LOAD_FRAMES];
+#include "sor2_sat_v1.h"
 
 /* --- the platform boundary (sor1_game.h) --- */
 
@@ -252,6 +253,28 @@ static __attribute__((noreturn)) void hold_loop(uint32_t frame) {
     }
 }
 
+#ifdef SOR1_SHOW_TICKS
+/*
+ * A check build's pictures (tools/saturn/sor1_picture_check.sh): each of these ticks is held for 20 seconds, 30
+ * VBlanks in Smooth and 30 in Original in turn, and then the game goes on. The music stops at the first one.
+ */
+static const uint32_t k_show[] = { SOR1_SHOW_TICKS };
+static void show(uint32_t frame) {
+    for (uint32_t i = 0; i < sizeof k_show / sizeof k_show[0]; i++) {
+        if (k_show[i] != frame) continue;
+        sat_audio_bgm_stop();
+        end_mark('H', frame);
+        for (uint32_t k = 0; k < 1200u; k++) {
+            scu_ihr_guard();
+            sor2_rnd_set_original(k / 30u % 2u != 0u);
+            sor2_rnd_build();
+            sor2_rnd_commit();
+        }
+        sor2_rnd_set_original(false);
+    }
+}
+#endif
+
 /* --- boot --- */
 
 void sor1_sat_load_sync(void) { cpu_cache_purge(); }
@@ -286,7 +309,7 @@ static void probe_init(void) {
     p->load_size = SOR2_LOAD_FRAMES;
     p->self = (uint32_t)p;
     p->v1_slack_min = 0x7FFFFFFF;
-    memset(s_v1, -128, sizeof s_v1); /* shortcut: plot ends are not timed; take sor2_sat_main.c's v1_ends_note when M3.3-video needs them */
+    memset(s_v1, -128, sizeof s_v1);
     p->v1_addr = (uint32_t)s_v1;
     p->heavy_addr = (uint32_t)s_ring; /* heavy stays 0 */
 }
@@ -373,6 +396,7 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
     }
     const uint32_t dropped = sat_video_stats()->v1_dropped;
     if (dropped != p->v1_dropped) {
+        v1_commit_drop(frame);
         r->flags |= SOR2_FL_V1_DROP;
         if (p->v1_dropped < SOR2_LATE_LIST) p->drop_list[p->v1_dropped] = frame;
         p->v1_dropped = dropped;
@@ -470,6 +494,7 @@ int main(void) {
         const uint16_t t0 = frt();
         STEP_END(0);
         scu_ihr_guard();
+        v1_ends_note(frame);
         if (frame > 1u) read_pads(&pad, h);
         if (pad.soft_return) {
             sat_audio_bgm_stop(); /* the CD is shared */
@@ -515,6 +540,7 @@ int main(void) {
         sor2_rnd_build();
         const uint16_t t4 = frt();
         STEP_END(4);
+        v1_commit_note(frame);
         sor2_rnd_commit();
         const uint32_t now = sat_video_stats()->vblank_in;
         const uint16_t t5 = frt();

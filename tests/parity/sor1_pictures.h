@@ -33,6 +33,7 @@ bool sat_video_vdp1_plotting(void) { return false; }
 
 enum { PIC_W = 320, PIC_H = 224 };
 static unsigned long s_every, s_pictures, s_wrong, s_shown;
+static const char *s_files; /* --picture-files */
 static uint16_t s_frame[PIC_H][PIC_W]; /* the VDP1's: 0, or priority bit 14 and a colour */
 
 static uint8_t cell_dot(const uint8_t *cell, unsigned x, unsigned y) {
@@ -123,6 +124,15 @@ static void picture(unsigned long tick, bool original) {
     memcpy(ref.vsram, s_shadow.vsram, sizeof s_shadow.vsram);
     memcpy(ref.reg, s_shadow.reg, sizeof s_shadow.reg);
     md_render_frame_opts(&ref, rgb, original);
+    if (s_files != NULL) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s-%lu.ppm", s_files, original ? "original" : "smooth", tick);
+        FILE *const f = fopen(path, "wb");
+        if (f == NULL || fprintf(f, "P6\n320 224\n255\n") < 0 || fwrite(rgb, sizeof rgb, 1, f) != 1u || fclose(f) != 0) {
+            perror(path);
+            exit(1);
+        }
+    }
     draw_vdp1();
     unsigned bad = 0u;
     for (int y = 0; y < PIC_H; y++) {
@@ -164,7 +174,7 @@ static void audit(void) {
 static void both_regs(void *c, uint8_t r, uint8_t v) {
     if (r == 12u && (v & 0x0Eu) != 0u) s_shadow_highlight++;
     if (r == 0u && (v & 0x10u) != 0u) s_line_int++;
-    if (v != s_shadow.reg[r]) lit(0u);
+    if (v != s_shadow.reg[r] && !(r == 1u && (v & 0x40u) == 0u)) lit(0u); /* not the display's own switch-off */
     vdp_shadow_regs(c, r, v);
     ev_regs(c, r, v);
 }

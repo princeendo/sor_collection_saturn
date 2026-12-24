@@ -62,6 +62,14 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
             ("src/sor2/render/sor2_vdp_port.c", "tools/host_ref/mdrt/md_vdp.c"),
         ),
         ("tests/c/test_sor1_vdp_port.c", ("tools/host_ref/mdrt/md_vdp.c",)),
+        (
+            "tests/c/test_sor1_rnd.c",
+            (
+                "src/sor2/render/sor2_vdp_port.c",
+                "tools/host_ref/mdrt/md_vdp.c",
+                "tools/host_ref/mdrt/md_render.c",
+            ),
+        ),
         ("tests/c/test_md_dac.c", ("tools/host_ref/mdrt/md_dac.c",)),
         (
             "tests/c/test_md_dac_flag.c",
@@ -143,11 +151,14 @@ def test_mdrt_c_unit_suites_compile_and_pass(
         "-Wall",
         "-Wextra",
         "-Werror",
+        "-Wno-unknown-attributes",  # clang: GCC's optimize("Os") in sor2_rnd.c
         "-O2",
         f"-I{MDRT_DIR}",
         f"-I{REPO_ROOT / 'src' / 'audio'}",
         f"-I{REPO_ROOT / 'src' / 'common'}",
         f"-I{REPO_ROOT / 'src' / 'sor1' / 'game'}",
+        f"-I{REPO_ROOT / 'src' / 'sor2' / 'render'}",
+        f"-I{REPO_ROOT / 'tests' / 'parity' / 'host_yaul'}",
         str(REPO_ROOT / test_rel),
         *(str(REPO_ROOT / src) for src in srcs),
         "-o",
