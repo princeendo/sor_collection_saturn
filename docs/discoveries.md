@@ -2132,3 +2132,10 @@ code. No recorded route does this. The native `held_step()` (`src/sor1/game/sor1
 game goes on. This is a deliberate difference, as in D-142. By reading, the same double hold can bring 12 to the bosses of
 `$017D10` as well, if player 2's first two blows each fall in frames in which such a boss, just hit, does not look at its
 holder: the original then jumps to the odd address `$017D47`, and `held()` does nothing.
+
+## D-145 — *SoR1*'s sound driver runs natively with the same work RAM and device writes (M3.3-audio, 2026-12-24)
+
+**Verified (Host).** `src/sor1/sound/` equals the cartridge's driver (`$072914`) frame by frame: the same work RAM and
+the same writes to the sound hardware in the same order, for the 79 requests alone, their 6,241 pairs, random mixes and the
+19 recorded routes. The cartridge's waits for the YM2612 and its Z80 bus requests are left out; they change neither.
+Record: [m3.3-sor1-sound-driver.md](../research/m3.3-sor1-sound-driver.md).
