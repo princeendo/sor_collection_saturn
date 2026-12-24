@@ -1,4 +1,4 @@
-/* What the enemies of the street (batches 72 to 76) share: their fields. */
+/* What the enemies of the street (batches 72 to 75) share: their fields. */
 #ifndef SOR1_ENEMY_H
 #define SOR1_ENEMY_H
 

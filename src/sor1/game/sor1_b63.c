@@ -1,5 +1,5 @@
 /* Batch 63: the objects of the street by their states (+$30): the weapons, the pick-ups, the
- * containers, and the smaller moving things of stages 1 to 6. */
+ * containers, and the smaller moving things of the stages. */
 #include "sor1_game.h"
 
 enum { STATE = 0x30 };

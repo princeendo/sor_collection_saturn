@@ -323,7 +323,7 @@ docker run --rm --platform=linux/amd64 --network=none \
             printf "%s __end=0x%s bin=%s\n" "$program" "$end" "$(wc -c < cd/$program.BIN)"
             cp $obj/$program.map $obj/$program.sym .
             # No 68000 code may be linked (master plan 1.2 rule 1).
-            if grep -E " (m68k_|md_vdp|md_bus|md_render|mdrt_|aot_)" $obj/$program.sym >&2 ||
+            if grep -E " _?(m68k_|md_vdp|md_bus|md_render|mdrt_|aot_)" $obj/$program.sym >&2 ||
                 grep -E "(m68k|md_vdp|md_bus|aot_recomp|_aot)[a-z_]*\.o" $obj/$program.map >&2; then
                 echo "$program: 68000 runtime linked" >&2
                 exit 1

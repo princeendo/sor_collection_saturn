@@ -57,6 +57,8 @@ trap 'stop_tree $$' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 ok=1
+# shellcheck source=tools/decomp/sor1_routes.sh
+. tools/decomp/sor1_routes.sh
 say() { printf '%s\n' "$*" >> "$report"; }
 fail() { say "$*"; ok=0; }
 spec() { sed -n "s/^ \* @$2 //p" "$specs/$1.c"; }

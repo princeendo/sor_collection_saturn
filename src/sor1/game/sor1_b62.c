@@ -33,21 +33,21 @@ static bool hit(uint32_t object, uint8_t touch) {
     return touch == 5u || touch == 2u;
 }
 
-/* The object has left its first state: frame `frame` of the first animation. */
-static void frame_kept(uint32_t object, uint8_t frame) {
-    sor1_w8(object + 9u, frame);
+/* The object is in state 2, with the animation at `offset` in its table (+9). */
+static void animation_kept(uint32_t object, uint8_t offset) {
+    sor1_w8(object + 9u, offset);
     sor1_w8(object + STATE, 2u);
 }
 
 /* @routine $006B0A
- * Start a container ($006B34), or, with +$31 set, one of its pieces: that frame, state 2. */
+ * Start a container ($006B34), or, with +$31 set, one of its pieces: the animation at that offset, state 2. */
 void sor1_crate_start(uint32_t object) {
     sor1_state_next_shown(object, 0x06CCE8u);
     const uint8_t piece = sor1_r8(object + 0x31u);
     if (piece == 0u) {
         stand(object);
     } else {
-        frame_kept(object, piece);
+        animation_kept(object, piece);
     }
 }
 
@@ -84,7 +84,7 @@ static void crate_forget(uint32_t object) {
 }
 
 /* @routine $006B34
- * That container: a hit lets out what it holds, animates it for ten frames (state 3, then 4) and makes
+ * That container: a hit lets out what it holds, animates it for ten frames (state 3), then 8 (state 4), and makes
  * ten pieces of type $11. */
 void sor1_crate(uint32_t object) {
     const uint8_t touch = sor1_touch(object);
@@ -304,14 +304,14 @@ void sor1_box_moves(uint32_t object) {
 }
 
 /* @routine $00747C
- * Start the container of $0074A6, or, with +$B set, its piece: that frame, state 2. */
+ * Start the container of $0074A6, or, with +$B set, its piece: the animation at that offset, state 2. */
 void sor1_box_start_747c(uint32_t object) {
     sor1_state_next_shown(object, 0x06DBC8u);
     const uint8_t piece = sor1_r8(object + 0x0Bu);
     if (piece == 0u) {
         stand(object);
     } else {
-        frame_kept(object, piece);
+        animation_kept(object, piece);
     }
 }
 

@@ -15,10 +15,10 @@ sor1_hold() {
     case ${1#jp-} in 1p-* | 2p-*-ending | 2p-blaze*) echo --hold-life ;; esac
 }
 
-# What a report of tests/parity/sor1_native_run.sh stands for: the files it is built from.
+# What a report of tests/parity/sor1_native_run.sh stands for: the files it is built from, the packs' too.
 sor1_native_source() {
     echo "source $(cat src/sor1/game/*.[ch] src/common/*.[ch] src/sor2/render/*.[ch] tools/host_ref/mdrt/*.[ch] \
-        tests/parity/sor1_native_run.* tools/decomp/sor1_routes.sh research/m3.1b-routes/*.txt | shasum -a 256 | cut -c 1-64)"
+        tools/pack/*.py tools/pack/*.json tests/parity/sor1_native_run.* tools/decomp/sor1_routes.sh research/m3.1b-routes/*.txt | shasum -a 256 | cut -c 1-64)"
 }
 
 sor1_console() {

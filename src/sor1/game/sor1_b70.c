@@ -103,8 +103,8 @@ static bool goes_up(uint32_t enemy, uint32_t target) {
 }
 
 /* @routine $00DBCC
- * An enemy goes around its target. First in depth, to $18 or $58, faster each time it begins
- * again within 7 frames (+$6C, +$6E), and then every other time the other way. Then in X, at
+ * An enemy goes around its target. First in depth, to $18 or $58, faster once it has
+ * begun again within 7 frames (+$6C) 5 times, and once more at $10 times (+$6E), and then every other time the other way. Then in X, at
  * paces and for times at random, until it is $50 pixels from the target: state 1. Type
  * $24 seizes on its way (sor1_enemy_seizes()). */
 void sor1_enemy_around(uint32_t enemy) {

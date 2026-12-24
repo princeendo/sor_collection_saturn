@@ -54,7 +54,7 @@ docker run --rm --platform=linux/amd64 --network=none \
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-objdump" -d build/saturn-liftbench.elf > saturn-liftbench.dis
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-size" -A build/saturn-liftbench.elf
         # No 68000 code may be linked (AGENTS.md).
-        if "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-nm" build/saturn-liftbench.elf | grep -E " (m68k_|md_vdp|md_bus|mdrt_)" ; then
+        if "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-nm" build/saturn-liftbench.elf | grep -E " _?(m68k_|md_vdp|md_bus|mdrt_)" ; then
             echo "68000 runtime symbols linked" >&2
             exit 1
         fi

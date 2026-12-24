@@ -8,7 +8,7 @@
  * @mutant s/0x18u, 0xA0u);$/0x18u, 0xA8u);/
  * @mutant s/0x06CCE8u/0x06D2E6u/
  * @mutant s/piece == 0u/piece == 1u/
- * @mutant s/object + 9u, frame/object + 9u, 1u/
+ * @mutant s/object + 9u, offset/object + 9u, 1u/
  * @mutant s/STATE, 2u);$/STATE, 3u);/
  */
 #include "sor2_parity_entry.h"

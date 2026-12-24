@@ -22,7 +22,7 @@ objs: $(notdir $(SRCS:.c=.o))
 EOF
         make -s -j4 objs
         bin=$YAUL_INSTALL_ROOT/bin/sh2eb-elf
-        if $bin-nm ./*.o | grep -E " (m68k_|md_vdp|md_bus|mdrt_)"; then echo "68000 runtime symbols" >&2; exit 1; fi
+        if $bin-nm ./*.o | grep -E " _?(m68k_|md_vdp|md_bus|mdrt_)"; then echo "68000 runtime symbols" >&2; exit 1; fi
         $bin-size ./*.o | awk -v game="$GAME" "NR > 1 { t += \$1; d += \$2; b += \$3 }
             END { printf \"%s game code: %d files, text %d, data %d, bss %d bytes\n\", game, NR - 1, t, d, b }"
     '

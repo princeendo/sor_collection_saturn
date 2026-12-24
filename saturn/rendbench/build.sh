@@ -62,7 +62,7 @@ docker run --rm --platform=linux/amd64 --network=none \
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-objdump" -d build/saturn-rendbench.elf > saturn-rendbench.dis
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-nm" -n build/saturn-rendbench.elf > saturn-rendbench.sym
         # No 68000 code and no Genesis VDP may be linked (AGENTS.md).
-        if "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-nm" build/saturn-rendbench.elf | grep -E " (m68k_|md_vdp|md_bus|md_render|mdrt_)" ; then
+        if "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-nm" build/saturn-rendbench.elf | grep -E " _?(m68k_|md_vdp|md_bus|md_render|mdrt_)" ; then
             echo "68000 runtime or Genesis VDP symbols linked" >&2
             exit 1
         fi

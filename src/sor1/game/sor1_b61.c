@@ -202,7 +202,7 @@ static void weapon_in_other_hand(uint32_t object, uint32_t by) {
 }
 
 /* @routine $005DDE
- * A weapon with a holder, by +$51: 0, it falls from the holder's height (state 1, off the
+ * A weapon with a holder, by +$51: 0, it lies at the holder's height (state 1, off the
  * list at $FFFB24); 2, it shows and falls (state 2); else it goes with the holder's hand. */
 void sor1_weapon_held(uint32_t object) {
     const uint8_t how = sor1_r8(object + 0x51u);
