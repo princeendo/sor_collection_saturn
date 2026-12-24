@@ -147,3 +147,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.2` | 4 | `8ccae5ae` (branch) | none | 2: the record called breaks harmless that a player would see; the pack folders' fix had no test | No | All fixed, with a wider sweep (704) read break by break; no source changed |
 | `M1.2` | 5 | `3012b9ac` (branch) | none | 1: nothing tested that JUMP and SPECIAL need a button, so the record's sweep claimed too much | No | Fixed; the manifest reader and the playable rules swept too; no source changed |
 | `M1.2` | 6 | `32fb7a82` (branch) | none | none | Yes | |
+| `M1.2` | 7 | `32fb7a82` (branch) | none | 2: no full suite since the branch moved; a commit name that is not on the branch | No | Fixed: 738 tests pass; a comment's number corrected, all six programs the same files |
