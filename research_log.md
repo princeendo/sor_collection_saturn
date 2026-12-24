@@ -3658,3 +3658,10 @@ Ten reviews at `a5a60ff4` found two faults of the lift, neither shown by any rec
 their lines is unsigned (`$018F5C`, `$018FE8`), and a landing type `$58` boss leaves its ground height for the next one's choice
 of target (`$0163DE`). A third case is the original's own crash (D-143). Rows in the [ledger](research/m3-review-ledger.md); settled and
 open doubts in the [notes](research/m3.2b-review-notes.md). A second coverage capture of all 19 routes equals the first byte for byte.
+
+## 2026-12-23 — M3.2b: review round 2; all comments checked (Host)
+
+Round 2 at `c3a701b7` found no fault in the lift. `sor1_parity.sh`'s new check of the native run's report could never pass, since the script did
+not read `sor1_routes.sh`; it now accepts a report of the same source and refuses another. The build scripts' search for 68000 runtime
+symbols missed SH-2 names, which begin with an underscore; *SoR2*'s game code passes the repaired one. The
+whole-game run passed at `c3a701b7`. D-144 records a second case where the original jumps past a table. *SoR1*'s game code is now 213,392 bytes.
