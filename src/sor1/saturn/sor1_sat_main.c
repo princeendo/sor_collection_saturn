@@ -65,7 +65,7 @@ static volatile struct {
     struct {
         uint32_t frame, logic;
         uint16_t vblanks, sound, pad_at, handler, build, commit;
-        uint8_t mode, dark, dropped, intback_waits;
+        uint8_t mode, dark, dropped, waits_in; /* waits_in: bit k, a timed INTBACK waited in step k */
     } row[SOR1_LATE_TABLE];
 } s_late __attribute__((used));
 #endif
@@ -392,10 +392,16 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
 }
 
 #ifdef SOR1_LATE_TABLE
+static uint32_t s_spun[6]; /* timed INTBACKs that waited, as counted at the end of each step of STEPS (sor1_late.py) */
+#define STEP_END(step) (s_spun[step] = sat_hw_smpc_mark()->spins)
 static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, uint32_t commit, uint32_t frames) {
     static uint16_t sound;
     static uint32_t spins;
-    const uint32_t spun = sat_hw_smpc_mark()->spins;
+    uint8_t waits_in = 0u;
+    for (uint32_t i = 0; i < 6u; i++) {
+        if (s_spun[i] != spins) waits_in |= (uint8_t)(1u << i);
+        spins = s_spun[i];
+    }
     if (s_late.self == 0u) {
         memcpy((void *)s_late.magic, "S1LATE01", 8u);
         s_late.self = (uint32_t)(uintptr_t)&s_late;
@@ -415,12 +421,13 @@ static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, 
             s_late.row[at].mode = (uint8_t)(r->flags >> 8);
             s_late.row[at].dark = sor2_rnd_dark();
             s_late.row[at].dropped = (r->flags & SOR2_FL_V1_DROP) != 0u;
-            s_late.row[at].intback_waits = (uint8_t)(spun - spins);
+            s_late.row[at].waits_in = waits_in;
         }
     }
     sound = r->sound;
-    spins = spun;
 }
+#else
+#define STEP_END(step) ((void)0)
 #endif
 
 int main(void) {
@@ -460,6 +467,7 @@ int main(void) {
     uint32_t vblanks = sat_video_stats()->vblank_in;
     for (uint32_t frame = 1u;; frame++) {
         const uint16_t t0 = frt();
+        STEP_END(0);
         scu_ihr_guard();
         if (frame > 1u) read_pads(&pad, h);
         if (pad.soft_return) {
@@ -473,6 +481,7 @@ int main(void) {
         s_pads_due = false;
         s_extra_wait = false;
         const uint16_t t1 = frt();
+        STEP_END(1);
 
         s_in_fiber = true;
         bool lost = false;
@@ -487,6 +496,7 @@ int main(void) {
         hold_life();
 #endif
         const uint16_t t2 = frt();
+        STEP_END(2);
         if (SOR1_STOP_TICK != 0u && frame == SOR1_STOP_TICK) hold_loop(frame);
 
 #ifdef SOR1_PLANT
@@ -500,11 +510,14 @@ int main(void) {
         s_in_handler = false;
         sor2_vdp_port_flush();
         const uint16_t t3 = frt();
+        STEP_END(3);
         sor2_rnd_build();
         const uint16_t t4 = frt();
+        STEP_END(4);
         sor2_rnd_commit();
         const uint32_t now = sat_video_stats()->vblank_in;
         const uint16_t t5 = frt();
+        STEP_END(5);
         sor1_sat_sound_frame();
 
         sor2_frame_rec_t *const r = &s_ring[(frame - 1u) % SOR2_FRAME_RING];

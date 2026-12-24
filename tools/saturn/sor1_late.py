@@ -20,12 +20,12 @@ from tools.saturn.sor2_slice_probe import (
 ROW = struct.Struct(">2I6H4B")
 ROW_NAMES = [
     *("tick", "logic", "frames", "sound", "pads", "handler", "build", "commit"),
-    *("mode", "dark", "list_dropped", "intback_waits"),
+    *("mode", "dark", "list_dropped", "waits_in"),
 ]
 COLUMNS = [
     *("tick", "mode", "frames"),
     *("sound", "pads", "logic", "handler", "build", "commit"),
-    *("intback_waits", "list_dropped", "dark"),
+    *("intback_wait_in", "list_dropped", "dark"),
     *("cartridge_frames", "cartridge_display", "cartridge_lit_before"),
 ]
 STEPS = ("sound", "pads", "logic", "handler", "build", "commit")
@@ -65,6 +65,10 @@ def join(
         n = r["tick"]
         row: dict[str, object] = {**r, "mode": f"{r['mode']:02X}"}
         row |= {k: round(100 * r[k] / FRAME_TICKS) for k in STEPS}
+        del row["waits_in"]
+        row["intback_wait_in"] = "+".join(
+            s for i, s in enumerate(STEPS) if r["waits_in"] >> i & 1
+        )
         if n < len(time):  # the run's last tick has no later line
             stall, run = map(int, time[n].split()[1:3])
             row["cartridge_frames"] = f"{(stall + run) / CARTRIDGE_FRAME:.2f}"

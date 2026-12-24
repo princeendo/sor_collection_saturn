@@ -6,7 +6,7 @@ import pytest
 
 from tools.saturn.sor1_late import ROW, join, rows
 
-ROW2 = (2, 7014, 3, 351, 0, 0, 3507, 0, 0x16, 0, 1, 1)
+ROW2 = (2, 7014, 3, 351, 0, 0, 3507, 0, 0x16, 0, 1, 0b10100)
 
 
 def ram(table: list[tuple[int, ...]], late: int, own: int = 0x06000100) -> bytes:
@@ -22,6 +22,7 @@ def test_rows_joined_with_the_cartridges_tick() -> None:
     assert (row["logic"], row["sound"], row["build"]) == (200, 10, 100)
     assert (row["cartridge_frames"], row["cartridge_display"]) == ("1.50", 0)
     assert (row["cartridge_lit_before"], row["list_dropped"]) == ("57", 1)
+    assert row["intback_wait_in"] == "logic+build"
 
 
 @pytest.mark.parametrize(
