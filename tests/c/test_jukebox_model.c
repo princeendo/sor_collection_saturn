@@ -127,6 +127,34 @@ test_modes(void)
     (void)room_step(&r, SAT_BTN_Z);
     (void)room_step(&r, SAT_BTN_Y);
     CHECK(room_step(&r, SAT_BTN_A) == 0u && r.message != NULL && r.playing == ROOM_NONE);
+    /* A Streamed song goes on: Y refuses before anything stops. */
+    (void)room_step(&r, SAT_BTN_Y);
+    CHECK(r.mode == SAT_AUDIO_STREAMED && room_step(&r, SAT_BTN_A) == ROOM_DO_PLAY);
+    CHECK(room_step(&r, SAT_BTN_Y) == 0u && r.mode == SAT_AUDIO_STREAMED);
+    CHECK(r.message != NULL && r.playing == 0u && r.state == ROOM_STARTING);
+}
+
+static void
+test_error_totals(void)
+{
+    room_errors_t e = { 0u, 0u, 0u, 0u, 0u };
+    sat_audio_status_t st = status(0u, 0u, 0u);
+    st.cd_errors = 1u;
+    st.starves = 5u;
+    st.late = 7u;
+    room_note(&e, &st, false);
+    CHECK(e.cd_errors == 1u && e.starves == 5u && e.slips == 7u);
+    /* Synthesized counts from 0 at Y, then on from song to song. */
+    room_note(&e, &st, true);
+    CHECK(e.cd_errors == 1u && e.starves == 10u && e.slips == 14u);
+    st.starves = 6u;
+    room_note(&e, &st, true);
+    CHECK(e.starves == 11u && e.slips == 14u);
+    /* Streamed again: each song its own. */
+    room_note(&e, &st, false);
+    st.starves = 2u;
+    room_note(&e, &st, false);
+    CHECK(e.cd_errors == 3u && e.starves == 19u && e.slips == 28u);
 }
 
 static void
@@ -219,6 +247,7 @@ main(int argc, char **argv)
     CHECK(sat_spak_open(&pak, catalog, load(argv[3], catalog)) == SAT_SPAK_OK);
     test_choosing();
     test_modes();
+    test_error_totals();
     test_streamed_clock();
     test_synthesized_clock();
     test_meters();

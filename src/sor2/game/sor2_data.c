@@ -32,7 +32,16 @@ static uint16_t s_page_first[PAGES + 1u];
  */
 static uint32_t s_hit_lo, s_hit_hi;
 static const uint8_t *s_hit;
+#ifdef SOR2_DATA_TWO_HITS
+/* The launcher's Sound Room (saturn/disc/Makefile): also the range found before
+ * that one. The sound driver goes to and fro between a song's data and its own
+ * tables, 239 searches in the longest tick (research/m1.3-sound.md). The games are
+ * built without it. */
+static struct { uint32_t lo, hi; const uint8_t *p; } s_old;
+static void forget_hit(void) { s_hit_lo = s_hit_hi = s_old.lo = s_old.hi = 0u; }
+#else
 static void forget_hit(void) { s_hit_lo = s_hit_hi = 0u; }
+#endif
 
 sat_spak_result_t sor2_open_core(const void *blob, uint32_t size) {
     const sat_spak_result_t r = sat_spak_open(&g_sor2_core, blob, size);
@@ -133,6 +142,19 @@ const uint8_t *sor2_data_or_null(uint32_t addr, uint32_t len) {
         }
     } else if (addr < CART_END) {
         if (addr >= s_hit_lo && addr < s_hit_hi && len <= s_hit_hi - addr) return s_hit + (addr - s_hit_lo);
+#ifdef SOR2_DATA_TWO_HITS
+        const uint32_t lo = s_old.lo, hi = s_old.hi;
+        const uint8_t *const old = s_old.p;
+        s_old.lo = s_hit_lo;
+        s_old.hi = s_hit_hi;
+        s_old.p = s_hit;
+        if (addr >= lo && addr < hi && len <= hi - addr) {
+            s_hit_lo = lo;
+            s_hit_hi = hi;
+            s_hit = old;
+            return old + (addr - lo);
+        }
+#endif
         const uint32_t page = addr >> PAGE_SHIFT;
         const uint32_t first = s_page_first[page];
         uint32_t size;

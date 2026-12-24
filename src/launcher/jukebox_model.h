@@ -88,6 +88,15 @@ void room_started(room_t *r, bool started);
  * that never started must be stopped (it is reported and the room goes on). */
 bool room_frame(room_t *r, sat_audio_bgm_state_t state, const sat_audio_status_t *st);
 
+/* A song's error counters into the totals, before the next song clears them. The
+ * sound CPU's (Streamed) count from the song's start; the driver's register queue's
+ * (Synthesized) from the mode's, over all its songs. */
+typedef struct {
+    uint32_t cd_errors, starves, slips;
+    uint32_t last_starves, last_slips; /* Synthesized: what the totals hold already */
+} room_errors_t;
+void room_note(room_errors_t *e, const sat_audio_status_t *st, bool synthesized);
+
 const room_song_t *room_song(const room_t *r, unsigned song);
 const char *room_title(const room_t *r, unsigned song);
 const char *room_composer(const room_song_t *s);

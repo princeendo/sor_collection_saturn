@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from tools.disc import manifest
-from tools.pack import pack_gallery
+from tools.pack import pack_gallery, spak
 
 REPO = Path(__file__).resolve().parents[2]
 TABLES: dict[str, Any] = json.loads(pack_gallery.TABLES.read_text(encoding="utf-8"))
@@ -115,3 +115,31 @@ def test_c_suite(tmp_path: Path) -> None:
         for g in ("sor1", "sor2")
         for t in TABLES[g]["tracks"]
     ]
+
+
+def test_two_remembered_ranges_give_what_a_search_gives(tmp_path: Path) -> None:
+    if shutil.which("clang") is None:
+        pytest.skip("clang not available")
+    for k in range(2):
+        entries = [
+            spak.Entry(
+                at,
+                300,
+                bytes((a * 7 + a // 256 + k) & 0xFF for a in range(at, at + 300)),
+            )
+            for at in (0x40000, 0x40200, 0x41000, 0x432F0, 0x50000)
+        ]
+        (tmp_path / f"{k}").write_bytes(spak.build(spak.KIND_CORE, 0, entries))
+    exe, src = tmp_path / "two_hits", REPO / "src"
+    subprocess.run(
+        [
+            *("clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1"),
+            *("-fsanitize=address,undefined", "-fno-sanitize-recover=all"),
+            *(f"-I{src / d}" for d in ("common", "sor2/game")),
+            str(REPO / "tests" / "c" / "test_sor2_data_two_hits.c"),
+            *(str(src / "common" / n) for n in ("sat_spak.c", "sat_crc32.c")),
+            *("-o", str(exe)),
+        ],
+        check=True,
+    )
+    subprocess.run([str(exe), str(tmp_path / "0"), str(tmp_path / "1")], check=True)

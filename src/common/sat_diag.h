@@ -143,7 +143,7 @@ typedef struct {
     uint32_t room_opens;
     uint32_t room_leaves;
     uint32_t room_songs;          /* songs listed, of all games */
-    uint32_t room_starts;         /* songs started and heard: Streamed PLAYING, Synthesized a frame of the driver */
+    uint32_t room_starts;         /* songs started: Streamed PLAYING, Synthesized heard (levels_frame, not the sample slot) */
     uint32_t room_heard_sor1;     /* bit n: song n of the list played */
     uint32_t room_heard_sor2;
     uint32_t room_heard_synth;    /* SoR2's, Synthesized */

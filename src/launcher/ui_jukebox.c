@@ -80,16 +80,16 @@ static void
 note_song(void)
 {
     sat_diag_t *const d = sat_diag();
-    static sat_audio_status_t was; /* Synthesized: they go on from song to song */
+    static room_errors_t e;
     sat_audio_status_t st;
     sat_audio_status(&st);
-    if (sat_audio_mode() == SAT_AUDIO_STREAMED) {
-        memset(&was, 0, sizeof(was));
-        d->room_cd_errors += st.cd_errors;
-    }
-    d->room_starves += st.starves - was.starves;
-    d->room_slips += st.late - was.late;
-    was = st;
+    e.cd_errors = d->room_cd_errors; /* they outlive a launch */
+    e.starves = d->room_starves;
+    e.slips = d->room_slips;
+    room_note(&e, &st, sat_audio_mode() == SAT_AUDIO_SYNTHESIZED);
+    d->room_cd_errors = e.cd_errors;
+    d->room_starves = e.starves;
+    d->room_slips = e.slips;
 }
 
 /* The full reset into the room's mode. */
@@ -213,12 +213,14 @@ ui_jukebox_open(const uint8_t *manifest, uint32_t size)
 #define SCSP_SOUS 0x600UL /* the sound stack: every slot's last two samples */
 #define PASSES 6u         /* over the slots that are heard: 12 samples, about 0.4 ms */
 
+#define HEARD 256        /* a slot sounds: over -42 dB of full scale */
+
 static uint8_t s_level[2]; /* lit segments, left and right */
 
 /* What the SCSP mixes right now, both modes alike: the slots' own output
  * samples by their direct send and pan. A falling meter falls a segment every
- * second frame. */
-static void
+ * second frame. True when a slot other than the samples' (Synthesized) sounds. */
+static bool
 levels_frame(void)
 {
     sat_diag_t *const d = sat_diag();
@@ -232,11 +234,14 @@ levels_frame(void)
         }
     }
     int32_t peak[2] = { 0, 0 };
+    bool music = false;
     for (unsigned pass = 0; pass < 2u * PASSES; pass++) {
         int32_t sum[2] = { 0, 0 };
         for (unsigned i = 0; i < n; i++) {
             const uint32_t at = SCSP_REGS + SCSP_SOUS + 2u * (slot[i] + 32u * (pass & 1u));
-            room_mix(mix[i], (int16_t)MEMORY_READ(16, at), sum);
+            const int16_t sample = (int16_t)MEMORY_READ(16, at);
+            room_mix(mix[i], sample, sum);
+            music |= slot[i] != SAT_AUDIO_SYNTH_PCM_SLOT && (sample >= HEARD || sample <= -HEARD);
         }
         for (unsigned k = 0; k < 2u; k++) {
             const int32_t v = sum[k] < 0 ? -sum[k] : sum[k];
@@ -252,6 +257,7 @@ levels_frame(void)
     d->room_level_moves += moved;
     d->room_level_max_l = s_level[0] > d->room_level_max_l ? s_level[0] : d->room_level_max_l;
     d->room_level_max_r = s_level[1] > d->room_level_max_r ? s_level[1] : d->room_level_max_r;
+    return music;
 }
 
 #define METER_X 40
@@ -361,6 +367,7 @@ draw_text(void)
 
 /* --- frames --- */
 
+#define SETTLED 8u /* frames after a Synthesized start: the song before is silent, the driver runs */
 #define BUSY_TICKS 450u /* FRT/128 of the 1,500; the text takes about 600 */
 
 bool
@@ -372,7 +379,7 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
         uint8_t state;
         bool there;
     } told; /* what the clock line was made from; presses change the rest */
-    static bool noted; /* the song started last is in the evidence */
+    static bool noted; /* Synthesized: the song started last is in the evidence */
     sat_diag_t *const d = sat_diag();
     uint16_t t0 = cpu_frt_count_get();
 
@@ -402,20 +409,15 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
     if (room_frame(&s_room, sat_audio_bgm_state(), &st)) {
         sat_sound_audition_stop(&s_provider);
         d->room_fails++;
-    } else if (was == ROOM_STARTING && s_room.state != ROOM_STARTING && !noted) {
-        noted = true;
+    } else if (s_room.mode == SAT_AUDIO_STREAMED && was == ROOM_STARTING && s_room.state != ROOM_STARTING) {
         d->room_starts++;
         const uint32_t bit = 1u << (s_room.playing & 31u);
-        if (s_room.mode == SAT_AUDIO_SYNTHESIZED) {
-            d->room_heard_synth |= bit;
+        if (s_room.games[s_room.game].number == 1u) {
+            d->room_heard_sor1 |= bit;
         } else {
-            if (s_room.games[s_room.game].number == 1u) {
-                d->room_heard_sor1 |= bit;
-            } else {
-                d->room_heard_sor2 |= bit;
-            }
-            d->room_start_frames = waited > d->room_start_frames ? waited : d->room_start_frames;
+            d->room_heard_sor2 |= bit;
         }
+        d->room_start_frames = waited > d->room_start_frames ? waited : d->room_start_frames;
     }
     d->room_loops_max = s_room.loops > d->room_loops_max ? s_room.loops : d->room_loops_max;
 
@@ -432,8 +434,11 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
         told.loops = s_room.loops;
         told.state = s_room.state;
         told.message = s_room.message;
-    } else if (!busy) {
-        levels_frame();
+    } else if (!busy && levels_frame() && !noted && s_room.mode == SAT_AUDIO_SYNTHESIZED &&
+        s_room.playing != ROOM_NONE && s_room.frames >= SETTLED) {
+        noted = true;
+        d->room_starts++;
+        d->room_heard_synth |= 1u << (s_room.playing & 31u);
     }
     draw_meters();
     ui_commit((ui_counts_t *)&d->room_frames);

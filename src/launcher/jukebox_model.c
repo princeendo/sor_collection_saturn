@@ -156,6 +156,10 @@ room_step(room_t *r, uint16_t pressed)
             r->message = "NO SYNTHESIZED SOUND FOR THIS GAME";
             return 0u;
         }
+        if (r->mode == SAT_AUDIO_STREAMED && r->playing != ROOM_NONE && room_song(r, r->playing)->title == NULL) {
+            r->message = "THIS SONG'S NUMBER IS NOT KNOWN";
+            return 0u; /* it goes on Streamed */
+        }
         r->mode = r->mode == SAT_AUDIO_STREAMED ? SAT_AUDIO_SYNTHESIZED : SAT_AUDIO_STREAMED;
         if (r->playing == ROOM_NONE) {
             return ROOM_DO_MODE;
@@ -239,6 +243,16 @@ room_frame(room_t *r, sat_audio_bgm_state_t state, const sat_audio_status_t *st)
     forget(r);
     r->message = "THIS SONG CANNOT BE READ";
     return true;
+}
+
+void
+room_note(room_errors_t *e, const sat_audio_status_t *st, bool synthesized)
+{
+    e->cd_errors += synthesized ? 0u : st->cd_errors;
+    e->starves += st->starves - (synthesized ? e->last_starves : 0u);
+    e->slips += st->late - (synthesized ? e->last_slips : 0u);
+    e->last_starves = synthesized ? st->starves : 0u;
+    e->last_slips = synthesized ? st->late : 0u;
 }
 
 void

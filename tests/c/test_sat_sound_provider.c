@@ -56,15 +56,20 @@ int main(void) {
     g_synth = 0xFFFFu;
     assert(sat_sound_audition_track(&p, 1u, SAT_AUDIO_SYNTHESIZED) && g_resets == 1u && g_synth == 0x011Bu);
     assert(g_stops == 3u);
-    /* Back to Streamed: a reset, and the driver stops running. */
+    /* Back to Streamed: a reset, and the driver stops running (7 frames: past
+     * the song's first ones, some of which only write). */
     assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_STREAMED) && g_resets == 2u);
-    sat_sound_audition_frame(&p, clock);
+    for (unsigned i = 0; i < 7u; i++) {
+        sat_sound_audition_frame(&p, clock);
+    }
     assert(g_frames == 11u && sat_sound_audition_sfx(&p, 5u) && g_voice == 5u);
     /* A reset asked for: also into the current mode, and the driver stops. */
     assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_SYNTHESIZED) && g_resets == 3u);
     assert(sat_sound_audition_mode(SAT_AUDIO_STREAMED, NULL) && g_resets == 4u);
     assert(sat_sound_audition_mode(SAT_AUDIO_STREAMED, NULL) && g_resets == 5u);
-    sat_sound_audition_frame(&p, clock);
+    for (unsigned i = 0; i < 7u; i++) {
+        sat_sound_audition_frame(&p, clock);
+    }
     assert(g_frames == 11u);
     /* Out of range, or no Synthesized hooks. */
     assert(!sat_sound_audition_track(&p, 2u, SAT_AUDIO_STREAMED));

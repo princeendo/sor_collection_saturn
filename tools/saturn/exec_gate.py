@@ -948,7 +948,7 @@ def check_room(d: dict[str, int], cart: str) -> list[Check]:
     return [
         *_room_frames(d, cart),
         (
-            "every SoR2 song started, Streamed and Synthesized",
+            "every SoR2 song started Streamed, and is heard Synthesized",
             (d["room_heard_sor2"], d["room_heard_synth"]) == (every, every),
             f"0x{d['room_heard_sor2']:07x}, 0x{d['room_heard_synth']:07x}",
         ),
@@ -960,6 +960,24 @@ def check_room(d: dict[str, int], cart: str) -> list[Check]:
             and (d["crc_fails"], d["shelf_failures"], d["retry_screens"]) == (0, 0, 0),
             f"opens {d['room_opens']}, leaves {d['room_leaves']}, sor2 "
             f"{d['boots_sor2']}, launcher {d['boots_launcher']}",
+        ),
+    ]
+
+
+def check_room_long(d: dict[str, int], cart: str) -> list[Check]:
+    """gates/m13_long.py: every SoR2 song Synthesized past its loop's end."""
+    every = (1 << ROOM_SONGS["sor2"]) - 1
+    return [
+        *_room_frames(d, cart),
+        (
+            "every SoR2 song heard Synthesized",
+            d["room_heard_synth"] == every,
+            f"0x{d['room_heard_synth']:07x}",
+        ),
+        (
+            "51 minutes of frames, a sample each second",
+            d["room_frames"] >= 180000 and d["room_samples"] >= 3000,
+            f"{d['room_frames']}, {d['room_samples']}",
         ),
     ]
 
@@ -1052,6 +1070,7 @@ FLOWS: dict[str, Callable[..., list[Check]]] = {
     "fault": check_fault,
     "room": check_room,
     "room-loop": check_room_loop,
+    "room-long": check_room_long,
     "room-games": check_room_games,
 }
 
@@ -1094,7 +1113,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "bup-foreign",
             "bup-full",
             *SHELF_FLOWS,
-            *("room", "room-loop", "room-games"),
+            *("room", "room-loop", "room-long", "room-games"),
             "none",
         ),
         default="none",
@@ -1110,7 +1129,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=(
             *("switch", "fault", "audio", "packs", "bup-foreign", "bup-full"),
             *SHELF_FLOWS,
-            *("room", "room-loop", "room-games"),
+            *("room", "room-loop", "room-long", "room-games"),
         ),
         required=True,
     )

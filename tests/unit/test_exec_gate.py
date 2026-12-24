@@ -548,6 +548,10 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
     ):
         assert failed(exec_gate.check_room, ROOM_DIAG | change) == 1, change
     assert failed(exec_gate.check_room_loop, ROOM_DIAG | {"room_loops_max": 2}) == 1
+    long = ROOM_DIAG | {"room_frames": 180000, "room_samples": 3000}
+    assert failed(exec_gate.check_room_long, long) == 0
+    for change in ({"room_heard_synth": 1}, {"room_samples": 9}, {"room_frames": 9000}):
+        assert failed(exec_gate.check_room_long, long | change) == 1, change
     games = ROOM_DIAG | {
         **{"room_songs": 43, "room_heard_sor1": 0x1FFFF, "room_samples": 18},
     }
