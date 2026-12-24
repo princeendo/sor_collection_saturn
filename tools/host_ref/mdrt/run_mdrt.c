@@ -931,8 +931,9 @@ main(int argc, char **argv)
     uint32_t hold_byte_off = 0x10000u;
     /* --start-stage N (M2.3-user): after tick 1 (the cold start), SoR2's
      * first-stage option word $FFFD0E = N - 1, as the Saturn's launcher
-     * start stage does. */
-    unsigned start_stage = 0u;
+     * start stage does. SoR1's stage word $FFFF02 whenever its menu opens
+     * from the title (M3.3-user, src/sor1/saturn/sor1_sat_user.c). */
+    unsigned start_stage = 0u, sor1_mode = 0u;
     uint8_t hold_byte_fill = 0u;
     /* --frame-extra FILE OFFSETS (EXP-0070): per frame, the VDP registers,
      * that frame's YM, PSG and Z80 RAM writes and the listed work RAM bytes. */
@@ -1328,9 +1329,10 @@ main(int argc, char **argv)
         free(rom);
         return EXIT_FAILURE;
     }
-    if (rom != NULL && (start_stage != 0u || natives_name != NULL) &&
+    const bool rom_is_sor1 = rom != NULL && md_rom_is(rom, rom_size, MD_CODE_SOR1);
+    if (rom != NULL && ((start_stage != 0u && !rom_is_sor1) || natives_name != NULL) &&
         !md_rom_is(rom, rom_size, MD_CODE_SOR2)) {
-        fputs("--start-stage and --natives sor2: SoR2 cartridges only\n", stderr);
+        fputs("--start-stage: SoR1 and SoR2 cartridges only; --natives sor2: SoR2 only\n", stderr);
         free(rom);
         return EXIT_FAILURE;
     }
@@ -1688,7 +1690,14 @@ main(int argc, char **argv)
                 /* Coverage runs only (EXP-0062, as bot_server.c): md_pad_script.h. */
                 hold_life_fn(wram);
             }
-            if (frame == 1u && start_stage >= 1u && start_stage <= 8u) {
+            if (rom_is_sor1) {
+                const unsigned mode = (unsigned)(wram[0xFF00u] << 8 | wram[0xFF01u]);
+                if (mode == 0x10u && sor1_mode != 0x10u && sor1_mode != 0x12u && start_stage >= 1u && start_stage <= 8u) {
+                    wram[0xFF02u] = 0u;
+                    wram[0xFF03u] = (uint8_t)(start_stage - 1u);
+                }
+                sor1_mode = mode;
+            } else if (frame == 1u && start_stage >= 1u && start_stage <= 8u) {
                 wram[0xFD0Eu] = 0u;
                 wram[0xFD0Fu] = (uint8_t)(start_stage - 1u);
             }

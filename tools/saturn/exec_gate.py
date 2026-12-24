@@ -428,7 +428,7 @@ def check_switch(d: dict[str, int], cart: str) -> list[Check]:
     ]
 
 
-def check_fault(d: dict[str, int], cart: str) -> list[Check]:
+def check_fault(d: dict[str, int], cart: str, game: int = 2) -> list[Check]:
     del cart
     return [
         *_common(d),
@@ -450,8 +450,8 @@ def check_fault(d: dict[str, int], cart: str) -> list[Check]:
         ),
         (
             "launcher reached once the failures cleared",
-            (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
-            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, "
+            (d[f"boots_sor{game}"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
+            f"sor{game} {d[f'boots_sor{game}']}, launcher {d['boots_launcher']}, "
             f"switches {d['switches']}",
         ),
     ]
@@ -1186,6 +1186,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         checks = check_shelf(d, args.cart, wram, bkr, args.flow)
     elif args.flow == "packs":
         checks = check_packs(d, args.cart, args.build, args.game)
+    elif args.flow == "fault":
+        checks = check_fault(d, args.cart, args.game)
     else:
         checks = FLOWS[args.flow](d, args.cart)
     ok = True

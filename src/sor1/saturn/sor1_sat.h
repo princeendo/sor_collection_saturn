@@ -11,6 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "sat_bup.h"
+
 /* --- packs (sor1_sat_load.c, M3.3-load) --- */
 
 enum { SOR1_PACK_CORE, SOR1_PACK_PLAYERS, SOR1_PACK_ART, SOR1_PACK_SFX, SOR1_PACKS };
@@ -61,5 +63,25 @@ typedef struct {
     uint32_t cd_errors;     /* the same */
 } sor1_sat_sound_stats_t;
 const sor1_sat_sound_stats_t *sor1_sat_sound_stats(void);
+
+/* --- controls, pause and saves (sor1_sat_user.c, M3.3-user) --- */
+
+/* A port's raw buttons as the three-button pad's actions (sat_pad.h). */
+uint16_t sor1_user_actions(uint16_t raw, uint8_t profile, const uint8_t btn_map[8]);
+/* The game's own pause is on; the menu over it is sor2_sat_pause.c's. */
+bool sor1_user_paused(void);
+/* Give the menu's Resume to a port that the game listens to. */
+void sor1_user_resume(uint16_t actions[2]);
+
+/* After the first frame, whose cold start wrote the cartridge's best scores: the saved ones,
+ * if there are any. A row is the save's score, three letters, and a byte of the stage
+ * reached (high half) and the level (low half). */
+void sor1_user_start(sat_save_t *save, uint8_t edition);
+/* After each later frame: the launch card's start stage (2-8) for a new game, and the highest
+ * stage of each character. True when `save` has changed and the game is not in play: a write
+ * to Backup RAM takes frames. */
+bool sor1_user_frame(sat_save_t *save, uint8_t edition, uint8_t start_stage);
+/* True once if `save` has changed since it was last written; for the return to the shelf. */
+bool sor1_user_changed(sat_save_t *save, uint8_t edition);
 
 #endif

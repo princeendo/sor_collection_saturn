@@ -38,7 +38,10 @@ static const char *const k_titles[3] = { "Streets of Rage", "Streets of Rage 2",
 #ifndef LAUNCHER_SOR2_EDITION
 #define LAUNCHER_SOR2_EDITION ED_SOR2_USA /* text shelf only */
 #endif
-static const uint8_t k_editions[3] = { ED_SOR1_USA, LAUNCHER_SOR2_EDITION, ED_SOR3_USA };
+#ifndef LAUNCHER_SOR1_EDITION
+#define LAUNCHER_SOR1_EDITION ED_SOR1_USA /* the same */
+#endif
+static const uint8_t k_editions[3] = { LAUNCHER_SOR1_EDITION, LAUNCHER_SOR2_EDITION, ED_SOR3_USA };
 #ifndef LAUNCHER_START_STAGE
 #define LAUNCHER_START_STAGE 0u /* text shelf only; a test build may set it */
 #endif

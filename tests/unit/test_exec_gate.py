@@ -254,6 +254,15 @@ def test_recorded_runs_pass_the_tightened_checks(
     assert [name for name, ok, _ in checks if not ok] == []
 
 
+def test_fault_check_asks_for_the_game_that_was_started() -> None:
+    d = _recorded_diag("fault-none")
+    d = d | {"boots_sor1": d["boots_sor2"], "boots_sor2": 0}
+    last = "launcher reached once the failures cleared"
+    for game, want in ((1, []), (2, [last])):
+        checks = exec_gate.check_fault(d, "none", game)
+        assert [name for name, ok, _ in checks if not ok] == want
+
+
 def test_checks_fail_on_missing_evidence() -> None:
     d = dict(_recorded_diag("switch-none"))
     d["game_frame_at_stage"] = d["game_frame_at_jump"] = 0  # no frame counted at all

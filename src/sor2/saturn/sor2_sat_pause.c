@@ -19,10 +19,12 @@ enum {
     PICK = SAT_ACT_A | SAT_ACT_B | SAT_ACT_C,
 };
 
+#ifndef SOR1_SLICE /* SoR1 has the rest over its own flag (sor1_sat_user.c) */
 bool sor2_pause_flag(void) {
     const uint32_t h = sor2_be32(sor2_data(MODE_TABLE + (sor2_r16(MODE_FLAGS) & 0x7Cu), 4u));
     return h == STAGE_FRAME && sor2_r8(PAUSED) != 0u;
 }
+#endif
 
 void sor2_pause_after(sor2_pause_t *p, bool flag_before, bool flag, uint16_t fed) {
     /* Only a Start the game was fed raises the menu: fades and the game

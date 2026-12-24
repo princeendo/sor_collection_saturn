@@ -1,0 +1,11 @@
+# M3.3-user Backup RAM flow on a seeded image (foreign or nearly full): the
+# launcher starts SOR1 (the native game, SOR1_SLICE=1), which plays from its
+# title into Stage 1 (research/m3.1b-routes/1p-axel.txt to tick 1960), then holds
+# L+R+Start: SoR1 writes its highest stage before it returns, and nothing but
+# SOR_COLL_01 may change; a full image warns and runs unsaved.
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # launch SOR1
+# SOR1: title to Stage 1
+600:- 12:S 300:- 12:S 300:- 12:S 240:- 6:R 54:- 12:S 300:- 12:S 48:- 52:DR
+40:SM          # L+R+Start
+120:-

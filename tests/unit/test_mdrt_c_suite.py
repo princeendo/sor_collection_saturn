@@ -124,6 +124,10 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
                 "src/common/sor_game_mem.c",
             ),
         ),
+        (
+            "tests/c/test_sor1_sat_user.c",
+            ("src/sor1/game/sor1_b05.c", "src/common/sor_game_mem.c"),
+        ),
         ("tests/c/test_sat_sound_provider.c", ("src/common/sat_sound_provider.c",)),
         ("tests/c/test_replay.c", ("tools/host_ref/mdrt/m68k.c",)),
         ("tests/c/test_native.c", ("tools/host_ref/mdrt/m68k.c",)),

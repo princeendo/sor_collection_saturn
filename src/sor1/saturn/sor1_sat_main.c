@@ -324,7 +324,7 @@ static void game_logic(void *arg) {
 
 /* --- the frame --- */
 
-static void read_pads(sat_pad_state_t *pad, const boot_handoff_t *h) {
+static void read_pads(sat_pad_state_t *pad, const uint8_t profile[2], const boot_handoff_t *h) {
 #ifdef SOR1_ROUTE
     /* Tick k + 1 at frame k; the reference's first two ticks read no pads. */
     static uint32_t span, used;
@@ -339,13 +339,12 @@ static void read_pads(sat_pad_state_t *pad, const boot_handoff_t *h) {
         used++;
         g_sor2_probe.route_ticks++;
     }
-    static const uint8_t k_classic[2] = { SAT_PAD_PROFILE_CLASSIC, SAT_PAD_PROFILE_CLASSIC };
-    if (pad != NULL) sat_pad_update(pad, raw, true, k_classic, h->btn_map);
+    if (pad != NULL) sat_pad_update(pad, raw, true, profile, h->btn_map);
 #else
     sat_diag_t *const d = sat_diag();
     if (pad == NULL) return;
     sat_pad_script_cursor_t cur = { d->script_line, d->script_used, d->script_tick };
-    sat_pad_poll(pad, &cur, h->pad_profile, h->btn_map);
+    sat_pad_poll(pad, &cur, profile, h->btn_map);
     d->script_line = cur.line;
     d->script_used = cur.used;
     d->script_tick = cur.tick;
@@ -462,9 +461,25 @@ static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, 
 #define STEP_END(step) ((void)0)
 #endif
 
+static sat_save_t s_save;
+
+/* One try: a full or failing device runs unsaved. The figures are sor2_sat_main.c's. */
+static void save_write(uint8_t edition) {
+    sat_diag_t *const d = sat_diag();
+    int32_t verify;
+    d->progress_save_rc = (uint32_t)sat_bup_save(&s_save, &verify);
+    d->progress_written = 0u;
+    for (unsigned c = 0; c < 8u; c++) {
+        if (s_save.highest_stage[edition][c] > d->progress_written) d->progress_written = s_save.highest_stage[edition][c];
+    }
+}
+
 int main(void) {
     sat_diag_t *const d = sat_diag();
     boot_handoff_t *const h = sat_exec_handoff();
+    sat_bup_report_t bup;
+    (void)sat_bup_init(&bup);    /* before video and text init (sat_bup.h) */
+    (void)sat_bup_load(&s_save); /* defaults when there is none */
     sat_video_init();
     sat_video_text_init();
     sat_video_backdrop(0x8000u);
@@ -480,7 +495,9 @@ int main(void) {
 
     sor2_sat_io_reset();
     sor2_sat_io_set_six_button(false);
-    sor2_sat_io_set_version(h->edition_id == ED_SOR1_JP ? SOR2_SAT_VERSION_JP : SOR2_SAT_VERSION);
+    /* 50 ticks a second (Q-002 (d)), as on a European console: its version byte, and one frame in six without a tick */
+    const bool pal = h->video_hz == 1u && h->edition_id == ED_SOR1_USA;
+    sor2_sat_io_set_version(h->edition_id == ED_SOR1_JP ? SOR2_SAT_VERSION_JP : pal ? SOR2_SAT_VERSION | 0x40u : SOR2_SAT_VERSION);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) */
     sor2_rnd_init();
     sor2_rnd_set_original(h->sprite_mode == 1u);
@@ -493,7 +510,10 @@ int main(void) {
 
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof pad);
-    read_pads(NULL, h); /* a route's tick 1 */
+    uint8_t profile[2] = { h->pad_profile[0], h->pad_profile[1] }; /* the pause menu changes them */
+    static sor2_pause_t s_pause;
+    static const char *s_menu[4];
+    read_pads(NULL, profile, h); /* a route's tick 1 */
     sor2_rnd_commit();  /* start at a VBlank-in */
     sor1_sat_load_done();
     uint32_t vblanks = sat_video_stats()->vblank_in;
@@ -502,13 +522,17 @@ int main(void) {
         STEP_END(0);
         scu_ihr_guard();
         v1_ends_note(frame);
-        if (frame > 1u) read_pads(&pad, h);
-        if (pad.soft_return) {
+        if (frame > 1u) read_pads(&pad, profile, h);
+        uint16_t act[2];
+        for (unsigned p = 0; p < 2u; p++) act[p] = sor1_user_actions(pad.raw[p], profile[p], h->btn_map[p]);
+        const int menu = sor2_pause_input(&s_pause, act, profile);
+        if (pad.soft_return || menu == SOR2_PAUSE_RETURN) {
             sat_audio_bgm_stop(); /* the CD is shared */
+            if (sor1_user_changed(&s_save, h->edition_id)) save_write(h->edition_id);
             sat_exec_return_to_launcher();
         }
-        const uint16_t buttons[2] = { sor2_sat_pad_from_actions(pad.actions[0]),
-                                      sor2_sat_pad_from_actions(pad.actions[1]) };
+        if (menu == SOR2_PAUSE_RESUME) sor1_user_resume(act);
+        const uint16_t buttons[2] = { sor2_sat_pad_from_actions(act[0]), sor2_sat_pad_from_actions(act[1]) };
         sor2_sat_io_set_pads(buttons);
         if (s_pads_due) pads_now();
         s_pads_due = false;
@@ -521,8 +545,10 @@ int main(void) {
 #ifdef SOR1_LOST_TICKS
         for (uint32_t i = 0; i < sizeof k_lost / sizeof k_lost[0]; i++) lost = lost || k_lost[i] == frame;
 #endif
+        const bool paused_before = sor1_user_paused();
         const int alive = lost || sor_fiber_resume(&s_fiber);
         s_in_fiber = false;
+        sor2_pause_after(&s_pause, paused_before, sor1_user_paused(), (uint16_t)(buttons[0] | buttons[1]));
         if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
 #ifdef SOR1_HOLD_LIFE
@@ -548,6 +574,7 @@ int main(void) {
         const uint16_t t4 = frt();
         STEP_END(4);
         v1_commit_note(frame);
+        sor2_rnd_text(s_menu, sor2_pause_lines(&s_pause, profile, s_menu), s_pause.row);
         sor2_rnd_commit();
         const uint32_t now = sat_video_stats()->vblank_in;
         const uint16_t t5 = frt();
@@ -576,5 +603,12 @@ int main(void) {
 #endif
         s_frame_counter = frame;
         d->game_frames_total++;
+        if (frame == 1u) sor1_user_start(&s_save, h->edition_id);
+        else if (sor1_user_frame(&s_save, h->edition_id, h->start_stage)) save_write(h->edition_id);
+        if (pal && frame % 5u == 0u) { /* the last picture again, as sor2_sat_main.c does */
+            scu_ihr_guard();
+            sor2_rnd_commit();
+            vblanks = sat_video_stats()->vblank_in;
+        }
     }
 }

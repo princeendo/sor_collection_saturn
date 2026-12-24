@@ -1,0 +1,16 @@
+# M3.3-user switch recovery: m02_fault.pad with the native SOR1, played into Stage 1
+# so that it has a stage to save. Built with FAULT_LAUNCHER=1 FAULT_GAME=6: the
+# launcher's first CRC check fails (it must stay on the shelf), then SOR1's first two
+# staging rounds of three tries (two retry screens, A to retry each).
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # injected CRC failure: stays on the shelf
+60:-
+2:A           # launch SOR1
+# SOR1: title to Stage 1
+600:- 12:S 300:- 12:S 300:- 12:S 240:- 6:R 54:- 12:S 300:- 12:S 48:- 52:DR
+30:SM         # save, then stage: round 1 fails
+60:-          # retry screen 1
+1:A           # round 2 fails
+60:-          # retry screen 2
+1:A           # round 3 succeeds
+120:-

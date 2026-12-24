@@ -4,11 +4,14 @@
 # the CD (M3.3-load): no other read, no lookup without a pack, no starve, no CD error.
 #
 # Usage: AUDIO_DIR=DIR tools/saturn/sor1_slice_check.sh ROUTE TICK OUT_DIR
-#   ROUTE      a name in research/m3.1b-routes
+#   ROUTE      a name in ROUTE_DIR, default research/m3.1b-routes
 #   AUDIO_DIR  as build_collection.sh takes it: SOR1/*.PAK and AUDIO/S1_*.ADP
 #   ROM        default local/inputs/streets-of-rage-world.gen
 #   SS_CART    default none
 #   DISPLAY_MODE  smooth (default), or original: chosen on the launch card
+#   SAT_SCRIPT=FILE    the Saturn's pads, when they are not the reference's (M3.3-user: X for
+#                      B+C, the pause menu for a plain pause); PAD_PROFILE=0 gives it X
+#   START_STAGE=n      both games start at stage n, as from the launch card
 #   KEEP=1     keep the build (350 MB with every song)
 #   BUILD=DIR  a build kept from the same route, tick and mode, for the other cart
 #
@@ -31,10 +34,11 @@ out=$(CDPATH='' cd -- "$3" && pwd)
 cd "$repo_dir"
 # shellcheck source=tools/decomp/sor1_routes.sh
 . tools/decomp/sor1_routes.sh
-script=$repo_dir/research/m3.1b-routes/$route.txt
+script=$repo_dir/${ROUTE_DIR:-research/m3.1b-routes}/$route.txt
 hold=$(sor1_hold "$route")
 ROM=${ROM:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
 REGION=$(sor1_console "$route")
+case $REGION in ntsc-j) edition=1 ;; *) edition= ;; esac # a jp- route plays the Japanese edition
 export ROM REGION
 lost=$(sor1_lost "$route")
 case ${DISPLAY_MODE:-smooth} in
@@ -43,8 +47,8 @@ case ${DISPLAY_MODE:-smooth} in
     *) echo "DISPLAY_MODE is smooth or original" >&2; exit 2 ;;
 esac
 export ORIGINAL
-build=${BUILD:-$(SOR1_LOST_TICKS=$lost SOR1_SLICE=1 SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/$pad.pad PAD_SHELF=$shelf \
-    SOR1_ROUTE="$script" \
+build=${BUILD:-$(SOR1_LOST_TICKS=$lost SOR1_SLICE=1 SOR1_EDITION=$edition SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/$pad.pad PAD_SHELF=$shelf \
+    SOR1_ROUTE="${SAT_SCRIPT:-$script}" \
     SOR1_ROUTE_TICKS=$((tick + 10)) SOR1_STOP_TICK="$tick" SOR1_HOLD_LIFE=${hold:+1} SOR1_END_MARK=1 SOR1_LATE_TABLE=2048 \
     sh saturn/disc/build_collection.sh slice 2> "$out/build.log" | tail -n 1)}
 picture=0
@@ -54,7 +58,7 @@ awk -v t="$tick" '{ for (i = 1; i <= NF && n < t; i++) { split($i, a, ":"); k = 
     if (k > t - n) k = t - n; n += k; printf "%d:%s ", k, a[2] } }' "$script" > "$out/cut.txt"
 rm -rf "$out/ref"
 # shellcheck disable=SC2086
-"$out/run_mdrt" $hold --no-ppm --lag-free --timing exact --wram-final "$out/ref.bin" \
+"$out/run_mdrt" $hold ${START_STAGE:+--start-stage "$START_STAGE"} --no-ppm --lag-free --timing exact --wram-final "$out/ref.bin" \
     --timing-stats "$out/ref.time" --frame-lit "$out/ref.lit" --frame-extra "$out/ref.regs" FF00 --script "$out/cut.txt" \
     "$REGION" "$ROM" "$out/ref" > /dev/null
 ./invenv.sh python - "$out" "$lost" "$original" "$build/SOR1.sym" > "$out/check.txt" <<'EOF' || picture=1

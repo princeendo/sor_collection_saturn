@@ -1,0 +1,13 @@
+# M3.3-user: Return to Shelf through the pause menu, over SoR1's own pause, after
+# m33u_bup.pad's way into Stage 1. SoR1 writes its highest stage before the
+# switch, and no game frame runs once the staging begins (exec_gate.py).
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # launch SOR1
+# SOR1: title to Stage 1
+600:- 12:S 300:- 12:S 300:- 12:S 240:- 6:R 54:- 12:S 300:- 12:S 48:- 52:DR
+1:S            # SoR1's own pause; the collection's menu opens
+30:-
+1:U            # Resume -> Return to Shelf (the list wraps)
+30:-
+1:A            # Return
+120:-

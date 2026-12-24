@@ -55,9 +55,11 @@
 #   START_STAGE=n        verification: the launcher starts games at stage n
 #                        (2-8; boot_handoff_t.start_stage, M2.3-user)
 #   VIDEO_HZ=n           verification: the launcher hands games video_hz n
-#                        (1: 50 logic ticks a second; SoR2 Europe only)
+#                        (1: 50 logic ticks a second; SoR1 USA and SoR2 Europe only)
 #   SOR2_EDITION=n       verification: the launcher starts SoR2 as edition n
 #                        (3 SOR2_JP, 7 SOR2_EU)
+#   SOR1_EDITION=n       verification: the launcher starts SoR1 as edition n
+#                        (1 SOR1_JP)
 #   PACK_ARGS=...        extra pack_sor2.py options (its test knobs:
 #                        --data-align, --player-art worst, --grow)
 #   SOR1_SLICE=1         SOR1.BIN is the native game (M3.3-slice), not the stub; it
@@ -269,7 +271,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1795392000 \
     --env MAKE_ISO_XORRISO=/xorriso-fixed-dates.sh \
     --env FAULT_LAUNCHER="${FAULT_LAUNCHER-}" --env FAULT_GAME="${FAULT_GAME-}" \
-    --env BUP_SEED="${BUP_SEED-}" --env SOR2_EDITION="${SOR2_EDITION-}" --env PAD_PROFILE="${PAD_PROFILE-}" --env PAD_SHELF="${PAD_SHELF-}" --env START_STAGE="${START_STAGE-}" --env VIDEO_HZ="${VIDEO_HZ-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
+    --env BUP_SEED="${BUP_SEED-}" --env SOR2_EDITION="${SOR2_EDITION-}" --env SOR1_EDITION="${SOR1_EDITION-}" --env PAD_PROFILE="${PAD_PROFILE-}" --env PAD_SHELF="${PAD_SHELF-}" --env START_STAGE="${START_STAGE-}" --env VIDEO_HZ="${VIDEO_HZ-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" --env PACK_GAME="${PACK_GAME:-2}" \
@@ -308,6 +310,7 @@ docker run --rm --platform=linux/amd64 --network=none \
                     [ -z "$FAULT_LAUNCHER" ] || flags="$flags -DSAT_EXEC_FAULT_CRC=$FAULT_LAUNCHER"
                     [ -z "$BUP_SEED" ] || flags="$flags -DSAT_BUP_SEED=$BUP_SEED"
                     [ -z "$SOR2_EDITION" ] || flags="$flags -DLAUNCHER_SOR2_EDITION=$SOR2_EDITION"
+                    [ -z "$SOR1_EDITION" ] || flags="$flags -DLAUNCHER_SOR1_EDITION=$SOR1_EDITION"
                     [ -z "$PAD_PROFILE" ] || flags="$flags -DLAUNCHER_SCRIPT_PROFILE=$PAD_PROFILE"
                     [ -z "$START_STAGE" ] || flags="$flags -DLAUNCHER_START_STAGE=$START_STAGE"
                     [ ! -f sat_pad_script.inc ] || [ -n "$PAD_SHELF" ] || flags="$flags -DLAUNCHER_GATE"
