@@ -85,9 +85,18 @@ static int8_t s_v1[SOR2_LOAD_FRAMES];
 
 void __real_sor1_pads_read(void);
 void __wrap_sor1_pads_read(void);
+static bool s_no_pad[2];
+/* The game asks if a pad answers at each port ($FFFC06, $FFFC0A): without a second one its menu has no
+ * two-player game. sor2_sat_io.c always answers as a pad. */
+static void pads_now(void) {
+    __real_sor1_pads_read();
+    if (s_no_pad[0]) sor1_w8(0xFFFC06u, 1u);
+    if (s_no_pad[1]) sor1_w8(0xFFFC0Au, 1u);
+}
+
 void __wrap_sor1_pads_read(void) {
     if (s_in_handler) s_pads_due = true;
-    else __real_sor1_pads_read();
+    else pads_now();
 }
 
 void sor1_wait_vblank(void) {
@@ -262,6 +271,11 @@ static void read_pads(sat_pad_state_t *pad, const boot_handoff_t *h) {
     d->script_line = cur.line;
     d->script_used = cur.used;
     d->script_tick = cur.tick;
+    for (unsigned p = 0; p < 2u; p++) {
+        smpc_peripheral_digital_t digital;
+        smpc_peripheral_digital_port((uint8_t)(p + 1u), &digital);
+        s_no_pad[p] = !pad->scripted && !digital.connected;
+    }
 #endif
 }
 
@@ -364,7 +378,7 @@ int main(void) {
         const uint16_t buttons[2] = { sor2_sat_pad_from_actions(pad.actions[0]),
                                       sor2_sat_pad_from_actions(pad.actions[1]) };
         sor2_sat_io_set_pads(buttons);
-        if (s_pads_due) __real_sor1_pads_read();
+        if (s_pads_due) pads_now();
         s_pads_due = false;
         s_extra_wait = false;
         const uint16_t t1 = frt();

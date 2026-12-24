@@ -26,7 +26,7 @@ enum {
     FADE_STEPS = 16, FADE_FRAMES = FADE_STEPS * 5,
 };
 
-static enum { NOTHING, START, STOP, FADE_OUT, PAUSE } s_todo;
+static enum { NOTHING, START, STOP, FADE_OUT } s_todo;
 static uint8_t s_song;     /* START's */
 static bool s_starting;
 static sor1_sat_sound_stats_t s_stats;
@@ -64,7 +64,6 @@ static void request(uint8_t r) {
         s_todo = FADE_OUT;
     } else if (r == 0xBDu) {
         sor1_w8(PAUSED, sor1_r8(PAUSED) != 0u ? 0u : 1u);
-        s_todo = PAUSE;
     } else if (r >= 0xA0u && r < 0xE0u) {
         s_stats.effects++;
     } else if (r != 0xE2u) { /* $E2 ends the effects only */
@@ -106,14 +105,12 @@ void sor1_sat_sound_frame(void) {
     case FADE_OUT:
         sat_audio_bgm_fade(FADE_FRAMES);
         break;
-    case PAUSE:
-        sat_audio_bgm_pause(sor1_r8(PAUSED) != 0u);
-        break;
     default:
         break;
     }
     s_todo = NOTHING;
     sat_audio_update();
+    sat_audio_bgm_pause(sor1_r8(PAUSED) != 0u); /* every frame: a stream that is still starting takes none */
     if (!s_starting || sat_audio_bgm_state() == SAT_BGM_STARTING) return;
     s_starting = false;
     if (sat_audio_bgm_state() == SAT_BGM_PLAYING) {
