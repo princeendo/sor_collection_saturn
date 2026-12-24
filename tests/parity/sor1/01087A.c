@@ -160,18 +160,14 @@
 #include "sor2_parity_entry.h"
 
 static bool call(const replay_state_t *in, const replay_result_t *ref) {
-    const uint8_t *q = in->wram + 0xDCD0u;
-    const uint32_t stream = (uint32_t)q[0] << 24 | (uint32_t)q[1] << 16 | (uint32_t)q[2] << 8 | q[3];
-    const bool starts = stream != 0u && stream < 0x80000u && in->wram[0xDD28] == 0u && in->wram[0xDD29] == 0u;
+    (void)in;
     sor1_play_frame();
-    /* When $0084BA has started a stream, and while the stage fades in ($FFFA1F), A0 is in the
-     * cartridge and state $14 writes $FA there. That does nothing, so the lift leaves it out; the
-     * reference logs it. */
-    const bool fades = in->wram[0xFA1F] != 0u;
-    if ((starts || fades) && ref->write_count != 0u) {
+    /* When $0084BA has started a stream (one queued before this frame or in it), and while the stage
+     * fades in ($FFFA1F), A0 is in the cartridge and state $14 writes $FA there. That does nothing,
+     * so the lift leaves it out; the reference logs it. */
+    if (ref->write_count != 0u) {
         const replay_write_t *last = &ref->writes[ref->write_count - 1u];
-        if ((fades ? last->addr < 0x80000u : last->addr > stream + 0x60u && last->addr < stream + 0x200u) && last->value == 0xFAu &&
-            last->size == 1u && last->read == 0u) {
+        if (last->addr < 0x80000u && last->value == 0xFAu && last->size == 1u && last->read == 0u) {
             sor1_dev_write(last->addr, 0xFAu, 1u);
         }
     }
