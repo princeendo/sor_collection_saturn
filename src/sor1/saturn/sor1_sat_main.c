@@ -119,12 +119,14 @@ void sor1_dev_write(uint32_t addr, uint32_t value, uint8_t size) {
     if (addr == 0xC00000u && size != 1u) { /* the decoder's short path */
         if (size == 4u) sor2_vdp_port_data((uint16_t)(value >> 16));
         sor2_vdp_port_data((uint16_t)value);
+    } else if (addr == 0xC00004u || addr == 0xC00000u) {
+        sor2_vdp_port_write(addr, value, size);
     } else if (addr < 0xA00000u || addr >= 0xA02000u) { /* there is no Z80 whose RAM to load */
         sor2_sat_io_write(addr, value, size);
     }
 }
 
-/* Whole tiles at once: a longword at a time, the title's art took 13 frames. */
+/* Whole tiles at once: a screen's art takes about half the time (research/m3.3-load.md). */
 void sor1_dev_tiles(const uint8_t *from, uint32_t size) { sor2_vdp_port_data_words(from, size / 2u); }
 
 const uint8_t *sor2_vdp_port_source(uint32_t addr, uint32_t len) { return sor1_data(addr, len); }

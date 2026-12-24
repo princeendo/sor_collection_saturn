@@ -1,7 +1,7 @@
 /*
  * $0104C6 sor1_tile_send: the tile A1; callers go on from A1. A2 is the data port.
  *
- * @mutant s/i < 32u; i += 4u/i < 28u; i += 4u/
+ * @mutant s/tile, 32u), 32u/tile, 32u), 28u/
  * @mutant s/return tile + 32u/return tile + 30u/
  */
 #include "sor2_parity_entry.h"
