@@ -1,5 +1,6 @@
 /*
- * $0062BA sor1_weapon_lobbed: the object A0. No result. No route runs it: its first state's calls stand in.
+ * $0062BA sor1_weapon_lobbed: the object A0. No result. No route runs it: the calls of $005D34, the
+ * same state of the other weapons, stand in.
  *
  * @capture-at 005D34
  * @sweep FFFF00 0 0 --set8 FFFC35 FF --set8 FFFC36 D8 --set8 FFFC37 00 --set8 FFFC39 FF --set8 FFFC3A D8 --set8 FFFC3B 10 --set8 FFE02E 00 --set8 FFE02F 00 --set8 FFA010 11 --set8 FFD801 01 --set8 FFD812 00 --set8 FFD813 A0 --set8 FFD910 01 --set8 FFD911 00 --set8 FFD918 01 --set8 FFD919 00 --set8 FFD97C 00 --set8 FFD928 01 --set8 FFD929 00 --set8 FFD902 00 --set8 FFD903 00 --set8 FFFB22 00 --set8 FFFB23 00 --set8 FFC900 00 --setreg A0 FFFFD900

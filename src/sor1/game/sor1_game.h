@@ -35,7 +35,8 @@
  *   sor1_type_offsets()   the height
  *   sor1_boss_strength()  the strength
  *   sor1_b53.c            the height kept at +$4C, or its low word +$4E (state 3 with bounces),
- *                         a held player's step aside, 0
+ *                         a held player's step aside, 0 (the original leaves 1 for the second
+ *                         of two bosses thrown; nothing reads the low byte)
  * shortcut: D2 from other object types and from the planes' step is not kept; add them if a
  * boss of type $58 ever comes after one. */
 extern uint16_t sor1_left_d2;

@@ -90,3 +90,6 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2b-play` | 3 | `8d98e778` | none | none | Yes | |
 | `M3.2b-foes` | 3 | `8d98e778` | 1 issue: a new comment on a held boss's facing is false for a hold from behind | 1 issue: nine sites rows leave out two stores to a held player's state | No | Yes; D-144 also names the bosses of `$017D10` |
 | `M3.2b-things` | 3 | `8d98e778` | none | none | Yes | |
+| `M3.2b-base` | 4 | `8d98e778` | none | none | Yes | the next commit changes `sor1_game.h` |
+| `M3.2b-play` | 4 | `8d98e778` | none | 1 issue: the list at `sor1_left_d2` leaves out a value of 1 | No | Yes; also the header of `00358C` |
+| `M3.2b-things` | 4 | `8d98e778` | 2 issues: a comment of `$012730` names the wrong words; the header of `0062BA` names the wrong state | none | No | Yes |

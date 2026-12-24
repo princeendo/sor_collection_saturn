@@ -266,8 +266,8 @@ void sor1_score_cells_1(void) { sor1_score_cells(0xFFFFB800u); }
 
 /* @routine $012730
  * Whether the score at `score` goes among the best: above the last of them ($FFFFB6). The
- * original compares the low word of the score, not the round and stage it has just read, with
- * the last's two other words when both are the same. Clears the player's marks
+ * original compares the low word of the score, not the stage and the word at $FFFFC2 it has
+ * just read, with the last's two other words when both are the same. Clears the player's marks
  * (sor1_marks_clear()). */
 bool sor1_score_best(uint32_t player, uint32_t score) {
     const uint32_t mine = sor1_r32(score) & 0x3FFFFFFFu, last = sor1_r32(0xFFFFB6u) & 0x3FFFFFFFu;

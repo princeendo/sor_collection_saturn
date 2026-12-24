@@ -1,5 +1,5 @@
 /*
- * $00358C sor1_player_fallen: the player A0; Z clear when it fell.
+ * $00358C sor1_player_fallen: the player A0; Z clear when it fell, but in stage 8.
  *
  * @sweep FFFF00 0 0 --set8 FFB818 01 --set8 FFB819 C0 --set8 FFB832 00 --set8 FFB833 50 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFF20 02 --set8 FFB850 01 --set8 FFB84B 08 --set8 FFFA71 00 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFC40 00 --setreg A0 FFFFB800
  * @sweep FFFF00 0 0 --set8 FFB818 01 --set8 FFB819 BF --set8 FFB832 00 --set8 FFB833 50 --set8 FFFF02 00 --set8 FFFF03 00 --set8 FFFF20 02 --set8 FFB850 01 --set8 FFB84B 08 --set8 FFFA71 00 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFFC40 00 --setreg A0 FFFFB800
