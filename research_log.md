@@ -3651,3 +3651,10 @@ pinned SDK, 213,364 bytes; *SoR2*'s is 244,586 (`saturn/game_size.sh`, objects w
 The parity sweeps, not the coverage gate, guard an arm of a table that no route reached. A trace of all 805 specs that replay
 (12 captures a route) ran 24,422 of 24,563 lifted instructions; 88 more ran only on the routes, 53 in neither, most of them
 dead code or known omissions (reviewer's measurement, not repeated).
+
+## 2026-12-23 — M3.2b: review round 1 of the five parts (Host)
+
+Ten reviews at `a5a60ff4` found two faults of the lift, neither shown by any recorded route: the camera's compare of two players past
+their lines is unsigned (`$018F5C`, `$018FE8`), and a landing type `$58` boss leaves its ground height for the next one's choice
+of target (`$0163DE`). A third case is the original's own crash (D-143). Rows in the [ledger](research/m3-review-ledger.md); settled and
+open doubts in the [notes](research/m3.2b-review-notes.md). A second coverage capture of all 19 routes equals the first byte for byte.
