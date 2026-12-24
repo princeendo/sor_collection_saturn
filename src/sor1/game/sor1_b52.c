@@ -7,8 +7,9 @@
 void sor1_boss_animation_0(uint32_t boss) { sor1_boss_animation_face(boss, 0u); }
 
 /* @routine $017E22
- * Put a boss beside `target` as sor1_boss_stand() does, but on the other side: to its
- * right, turned left, when the target faces left, else to its left. */
+ * Put a boss beside `target` as sor1_boss_stand() does, but turned the way the target faces:
+ * the table's distance is added when that is left, else taken off, so a negative one, as in the
+ * tables $017DB0 and $017E90, puts the boss in front of the target. */
 void sor1_boss_stand_behind(uint32_t boss, uint32_t target, uint32_t table) {
     const uint32_t aside = sor1_boss_beside(boss, table);
     uint32_t x = sor1_r32(target + 0x10u);
