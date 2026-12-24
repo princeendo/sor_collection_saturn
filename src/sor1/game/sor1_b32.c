@@ -226,7 +226,7 @@ void sor1_state_hold_last(uint32_t player) {
     sor1_player_frame_sound(player);
     const uint32_t held = sor1_r16(player + 0x4Cu);
     const uint8_t frame = sor1_r8(player + 0x0Au);
-    if (sor1_r8(held) == 1u) sor1_w8(held + 0x7Du, 12u);
+    if (held != 0u && sor1_r8(held) == 1u) sor1_w8(held + 0x7Du, 12u); /* at 0 the original reads a 0 */
     if (sor1_r8(player + 0x50u) == 2u) {
         if (frame < 3u) return;
         sor1_w16(player + 0x4Cu, 0u);

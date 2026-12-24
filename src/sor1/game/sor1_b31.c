@@ -115,7 +115,7 @@ void sor1_player_struck(uint32_t player) {
 }
 
 /* @inside $00235A
- * With the pad held to the player's back for 4 frames (+$63), it lets go and turns round;
+ * After 4 frames of the hold with the pad to the player's back, in a row or not (+$63), it lets go and turns round;
  * another player's +$7D becomes 5. */
 static void hold_turn(uint32_t player) {
     const uint8_t pad = sor1_r8(player + 0x54u);

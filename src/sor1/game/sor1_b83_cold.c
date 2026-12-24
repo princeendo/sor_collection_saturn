@@ -190,6 +190,11 @@ void sor1_bonus_mode_start(void) {
     sor1_planes_data_clear();
     sor1_bonus_start();
     sor1_dev_write(VDP_CTRL, sor1_r16(0xFFFF46u), 2u);
+    if (sor1_r8(PLAYING) == 0u) { /* the original crashes here ($0182FC); this is a game over's way out (D-143) */
+        sor1_sound_queue(0xE1u);
+        sor1_w16(MODE, 0x0Cu);
+        return;
+    }
     sor1_w16(MODE, (uint16_t)(sor1_r16(MODE) + 2u));
     sor1_bonus_mode();
 }

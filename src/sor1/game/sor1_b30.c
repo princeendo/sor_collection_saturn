@@ -460,8 +460,8 @@ static bool someone_ahead(uint32_t player) {
 
 /* @routine $003084
  * Button 4 with a weapon (+$60): pick something else up, or strike: state $48 for types
- * $A and $B, with sound $A7; for 9 with its +$54 set, or for the others when someone is
- * just ahead, $46; else $44. */
+ * $A and $B, with sound $A7; for 9 with its +$54 set, or for the others but $C when
+ * someone is just ahead, $46; else $44. */
 bool sor1_strike_armed(uint32_t player) {
     if ((sor1_r8(player + 0x55u) & 0x10u) == 0u) return false;
     if (sor1_pick_up(player)) return true;

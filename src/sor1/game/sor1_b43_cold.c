@@ -196,7 +196,7 @@ static void colour_ace(uint32_t colour) {
     sor1_w8(0xFFFA01u, 1u);
 }
 
-/* States 3 and 6 of kind $69 end with a new object, whose address goes to +$50, and 39 calls of
+/* States 3 and 6 of kind $69 end with a new object, whose address goes to +$50, and 40 calls of
  * state 9 before state `next`. */
 static void next_part(uint32_t object, uint8_t type, uint8_t next) {
     sor1_w16(object + 0x50u, (uint16_t)make(type));

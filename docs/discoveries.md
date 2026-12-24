@@ -2105,3 +2105,12 @@ without a look at its holder; in them the player lets go, an enemy of type `$21`
 that player from behind, and the player presses button 5. No recorded route does this. The native
 `held()` (`src/sor1/game/sor1_b53.c`) does nothing for 9 and up, so it goes on where the
 original would probably crash. This is a deliberate difference.
+
+## D-143 — *SoR1*: a stage's bonus with nobody playing crashes the original (M3.2b, 2026-12-23)
+
+**Host, static; not replayed.** When the last player in the game loses the last life while a
+stage's last boss is already beaten and falling, `$FFFF18` is 0 and `$FFFA71` comes before the
+game over's `$FA` frames end and set `$FFFA4B`. `$0108CC` then picks mode `$18`, the bonus. There `$0182FC` reads the
+word before its table (`$4ED1`) and jumps to the odd address `$01D1E1`: an address error,
+whose vector is the reset's (`$000200`). The native bonus (`src/sor1/game/sor1_b83_cold.c`)
+goes to mode `$0C` instead, as `$0108CC` does after a game over. This is a deliberate difference.

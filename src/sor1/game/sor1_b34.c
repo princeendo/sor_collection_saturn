@@ -193,7 +193,7 @@ void sor1_special_call(uint32_t player) {
 
 /* @inside $004CD0
  * A player's part of the panel's map at $FF600A: its cells from the list at $004D30 or
- * $004D38, and three more. */
+ * $004D38, and six more. */
 static void panel_start(uint32_t player) {
     const uint32_t list = first(player) ? 0x004D30u : 0x004D38u;
     const uint32_t row = first(player) ? 0xFF600Au : 0xFF603Eu, mark = first(player) ? row + 0x1Au : row - 0x0Au;

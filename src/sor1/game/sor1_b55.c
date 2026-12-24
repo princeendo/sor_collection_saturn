@@ -84,7 +84,8 @@ static void player_out(uint32_t player, uint32_t lost, uint8_t bit) {
 /* @routine $0181EA
  * Begin the count of a stage's score (state 4 of $FFFF06): its music, tiles, palette and
  * numbers: the scores there $FFFC3C, $FFFC42, $FFFC45, and after stage 8 the one for each
- * life left. A game with neither player is outside the original's table. */
+ * life left. With neither player the original crashes: the
+ * caller ends that game (D-143). */
 void sor1_bonus_start(void) {
     player_out(0xFFB800u, 0xFFFF22u, 1u);
     player_out(0xFFB880u, 0xFFFF25u, 2u);
