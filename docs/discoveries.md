@@ -2150,3 +2150,10 @@ game unpacks all of it in one tick too, in 2 to 23 frames, so these late frames 
 **Not covered:** the story's map (tick 619), the title's art (914, as long as the cartridge's own), 173,423 and the end of the story (177,227 to 178,225 with one
 player). They are not dark for long, or not at all, on the cartridge. Nor are the tick after a stage's start, the ticks before bosses and bonuses and all late
 ticks in play, where the cartridge takes about one frame. Every late tick is listed in the [record](../research/m3.3-load.md#late-frames) for Colin.
+
+## D-147 — *SoR2*'s native sound driver: a song's first tick takes about half a frame (M1.3-sound, 2026-12-24)
+
+**Verified (Emulator, the Sound Room).** With its register writes, the first tick of a song in Synthesized mode took up to 1,632 FRT/128 ticks of the 3,507 in a
+frame (1,109 for the driver and 520 for the writes in one that was measured apart). Later ticks with new notes and instruments on most channels are nearly as long.
+The Sound Room lets the writes of such a tick go out one frame later. The games do not do this.
+Record: [m1.3-sound.md](../research/m1.3-sound.md#long-ticks).
