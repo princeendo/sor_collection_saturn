@@ -103,3 +103,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2b-play` | 6 | `f1a7c1c5` | none; withdraws the issue of round 5 | none | Yes | |
 | `M3.2b-things` | 6 | `f1a7c1c5` | none | none | Yes | |
 | `M3.2b-foes` | 5 | `f1a7c1c5` | 1 issue: the sites row of `$009B80` gives $16, not $17, as the largest state outside the players | none; two incomplete comments mentioned | No | Yes; the two comments also |
+| `M3.2b-play` | 7 | `f1a7c1c5` | none | none | Yes | gate passed: rounds 3, 6 and 7 clean, the last two on the final files |
+| `M3.2b-things` | 7 | `f1a7c1c5` | none | none | Yes | gate passed: rounds 3, 6 and 7 clean, the last two on the final files |
