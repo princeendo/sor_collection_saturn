@@ -130,3 +130,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2c` | 4 | `3df17c62` | none | none | Yes | |
 | `M3.2c` | 5 | `3df17c62` | none | none | Yes | gate passed: rounds 3, 4 and 5 clean, on the final files |
 | `M3.3-sounddriver` | 1 | `2d30ec86` (branch `m33-sounddriver`) | none | 5 issues, none in the driver: requests in a fade are lost, not kept; pairs that do not overlap; long songs' late parts never under effects; eight distinct faults, not ten; stale hash and commit | No | |
+| `M3.3-sounddriver` | 2 | `6c7cb41d` (branch) | none | none | Yes | |
