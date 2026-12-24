@@ -382,7 +382,7 @@ centre(unsigned row, unsigned pal, const char *str)
 }
 
 /* The panel at the right: 22 columns from 17, rows 3-25. Not padded with printf:
- * the shelf's longest frame was 1,510 ticks with it and is 912 without. */
+ * that made the shelf's longest frame about 600 ticks longer. */
 #define PANEL_COL 17u
 static void
 panel_line(unsigned row, unsigned pal, const char *str)

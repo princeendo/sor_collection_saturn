@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-24 — M1.2: the shelf and the launch card (Emulator)
+
+- The launcher opens on a 3D shelf: three boxes over a night city, a card with edition, start stage, audio, display, timing,
+  buttons and high scores ([record](research/m1.2-shelf.md)). It offers only what `MANIFEST.BIN` marks playable: a native game with all its packs.
+- Longest shelf frame 925 of 1,500 FRT/128 ticks, none late, on both cartridge settings. The card's choices reach the game and
+  survive a restart; a failed launch stays on the shelf; foreign saves are untouched.
+- A build with `PAD_SCRIPT` still gets the M0 text shelf, so the older gates run as before; `PAD_SHELF=1` scripts the 3D one.
+- Not run on a Saturn. No menu music yet. Next: its review, then `M1.3`.
+
 ## 2026-12-24 — M3.3-slice: the first native `SOR1.BIN` plays Stage 1 in Mednafen (Emulator)
 
 - `SOR1_SLICE=1 saturn/disc/build_collection.sh` builds it (off by default). At 14 checkpoints of 4 routes, up to the start of Stage 2, work RAM and
