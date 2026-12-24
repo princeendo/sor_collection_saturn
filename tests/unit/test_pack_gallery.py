@@ -268,7 +268,7 @@ def test_the_manifest_lists_the_gallery(tmp_path: Path) -> None:
 
 
 def test_the_full_disc_manifest_fits_with_the_gallery() -> None:
-    """The trilogy's files at their planned counts (master plan 2.2)."""
+    """An estimate of the trilogy: the packs of master plan 2.2, 90 songs."""
     from tools.pack import adp
 
     pcm = [0] * 40_000
@@ -283,4 +283,4 @@ def test_the_full_disc_manifest_fits_with_the_gallery() -> None:
     packs += [(f"GALLERY/GAL_{g}.PAK", b"x") for g in pack_gallery.GAMES]
     files = [(name, b"x") for name in manifest.TARGETS]
     blob = manifest.build(files, packs, [(i, 1, True, 0) for i in range(8)])
-    assert len(blob) <= manifest.MAX_MANIFEST_BYTES
+    assert len(blob) == 6692  # of MAX_MANIFEST_BYTES, 8,192
