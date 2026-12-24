@@ -48,6 +48,8 @@ bool sat_sound_audition_track(const sat_sound_provider_t *p, unsigned track, sat
 /* Play SFX.PAK entry `id` in the current mode. */
 bool sat_sound_audition_sfx(const sat_sound_provider_t *p, unsigned id);
 void sat_sound_audition_stop(const sat_sound_provider_t *p);
-void sat_sound_audition_frame(const sat_sound_provider_t *p);
+/* `clock` is the free-running timer (FRT/128) that says how long the driver's
+ * tick took. */
+void sat_sound_audition_frame(const sat_sound_provider_t *p, uint16_t (*clock)(void));
 
 #endif

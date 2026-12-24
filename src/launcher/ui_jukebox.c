@@ -17,6 +17,8 @@
 #include "sor_game_mem.h"
 #include "ui_shelf.h"
 
+static uint16_t clock(void) { return cpu_frt_count_get(); }
+
 static room_t s_room;
 static sat_sound_provider_t s_provider; /* the game chosen, with the songs the disc has */
 static uint8_t s_catalog[4096] __attribute__((aligned(4)));
@@ -139,6 +141,15 @@ load_game(void)
     change_mode();
 }
 
+/* A load or a full reset took several frames and ended anywhere in one: the
+ * next frame counts from the VBlank. */
+static void
+loaded(void)
+{
+    sat_video_wait_vblank();
+    ui_frame_start();
+}
+
 static void
 act(unsigned what)
 {
@@ -156,7 +167,7 @@ act(unsigned what)
         change_mode();
     }
     if ((what & (ROOM_DO_GAME | ROOM_DO_MODE)) != 0u) {
-        ui_frame_start(); /* a full reset takes several frames: not a late one */
+        loaded();
     }
     if ((what & ROOM_DO_PLAY) != 0u) {
         const bool ok = sat_sound_audition_track(&s_provider, s_room.playing, (sat_audio_mode_t)s_room.mode);
@@ -191,7 +202,7 @@ ui_jukebox_open(const uint8_t *manifest, uint32_t size)
         load_game();
         d->room_opens++;
     }
-    ui_frame_start();
+    loaded();
     return shut;
 }
 
@@ -278,11 +289,12 @@ digits(char *p, unsigned v, unsigned width)
     return p;
 }
 
+/* In capitals, as the shelf's text: the font's small letters touch the row below. */
 static char *
 text(char *p, const char *str)
 {
-    while (*str != '\0') {
-        *p++ = *str++;
+    for (; *str != '\0'; str++) {
+        *p++ = (char)(*str >= 'a' && *str <= 'z' ? *str - 'a' + 'A' : *str);
     }
     return p;
 }
@@ -349,6 +361,8 @@ draw_text(void)
 
 /* --- frames --- */
 
+#define BUSY_TICKS 450u /* FRT/128 of the 1,500; the text takes about 600 */
+
 bool
 ui_jukebox_frame(uint16_t pressed, bool leave)
 {
@@ -360,21 +374,25 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
     } told; /* what the clock line was made from; presses change the rest */
     static bool noted; /* the song started last is in the evidence */
     sat_diag_t *const d = sat_diag();
+    uint16_t t0 = cpu_frt_count_get();
 
     unsigned what = room_step(&s_room, pressed);
     if (leave) {
         what |= room_step(&s_room, SAT_BTN_B);
     }
     act(what);
+    if ((what & (ROOM_DO_GAME | ROOM_DO_MODE)) != 0u) {
+        t0 = cpu_frt_count_get();
+    }
     if ((what & ROOM_DO_LEAVE) != 0u) {
         (void)sat_hw_sound_start(NULL, 0u); /* the launcher's idle program, as at boot */
         d->room_leaves++;
         s_level[0] = s_level[1] = 0u;
         told.there = false;
-        ui_frame_start();
+        loaded();
         return true;
     }
-    sat_sound_audition_frame(&s_provider);
+    sat_sound_audition_frame(&s_provider, clock);
 
     const uint8_t was = s_room.state;
     sat_audio_status_t st;
@@ -401,17 +419,23 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
     }
     d->room_loops_max = s_room.loops > d->room_loops_max ? s_room.loops : d->room_loops_max;
 
-    levels_frame();
-    draw_meters();
-    if (!told.there || pressed != 0u || told.seconds != s_room.seconds || told.loops != s_room.loops ||
-        told.state != s_room.state || told.message != s_room.message) {
+    /* One of the two a frame, neither after a long tick of the driver: they wait
+     * for the next frame, the song does not. */
+    told.there &= pressed == 0u;
+    const bool same = told.there && told.seconds == s_room.seconds && told.loops == s_room.loops &&
+        told.state == s_room.state && told.message == s_room.message;
+    const bool busy = (uint16_t)(cpu_frt_count_get() - t0) > BUSY_TICKS;
+    if (!same && !busy) {
         draw_text();
         told.there = true;
         told.seconds = s_room.seconds;
         told.loops = s_room.loops;
         told.state = s_room.state;
         told.message = s_room.message;
+    } else if (!busy) {
+        levels_frame();
     }
+    draw_meters();
     ui_commit((ui_counts_t *)&d->room_frames);
     return false;
 }

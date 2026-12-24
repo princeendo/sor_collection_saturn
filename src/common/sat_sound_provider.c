@@ -4,9 +4,17 @@
 #include <stddef.h>
 
 static bool s_synth_on; /* the provider's driver runs each frame */
+/* A tick with a new note and instrument on most channels takes up to about 1,800
+ * FRT/128 ticks, a third of it for the register writes: over the Sound Room's
+ * 1,500 a frame. The writes of a long one go out at the start of the next frame.
+ * A song's first two ticks are always long: while s_halves counts down, odd frames
+ * only write and even ones only run the driver (the song starts 3 frames later). */
+#define LONG_TICK 600u
+static bool s_held;
+static uint8_t s_halves;
 
 bool sat_sound_audition_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report) {
-    s_synth_on = false;
+    s_synth_on = s_held = false;
     return sat_audio_set_mode(mode, report);
 }
 
@@ -26,6 +34,8 @@ bool sat_sound_audition_track(const sat_sound_provider_t *p, unsigned track, sat
     if (mode == SAT_AUDIO_SYNTHESIZED) {
         p->synth_start(t->request);
         s_synth_on = true;
+        s_halves = 5u;
+        s_held = false;
         return true;
     }
     char path[] = "AUDIO/xxxxx.ADP";
@@ -49,10 +59,27 @@ void sat_sound_audition_stop(const sat_sound_provider_t *p) {
     }
 }
 
-void sat_sound_audition_frame(const sat_sound_provider_t *p) {
-    if (s_synth_on && p->synth_frame != NULL) {
-        p->synth_frame();
+void sat_sound_audition_frame(const sat_sound_provider_t *p, uint16_t (*clock)(void)) {
+    const uint16_t t0 = clock();
+    if (s_held) {
+        sat_audio_fx_flush();
+        s_held = false;
     }
-    sat_audio_fx_flush();
+    const bool on = s_synth_on && p->synth_frame != NULL;
+    if (on && s_halves != 0u) {
+        if ((s_halves-- & 1u) != 0u) {
+            sat_audio_fx_flush();
+        } else {
+            p->synth_frame();
+        }
+        return;
+    }
+    if (on) {
+        p->synth_frame();
+        s_held = (uint16_t)(clock() - t0) > LONG_TICK;
+    }
+    if (!s_held) {
+        sat_audio_fx_flush();
+    }
     sat_audio_update();
 }

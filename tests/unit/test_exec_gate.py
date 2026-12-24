@@ -547,6 +547,12 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
     ):
         assert failed(exec_gate.check_room, ROOM_DIAG | change) == 1, change
     assert failed(exec_gate.check_room_loop, ROOM_DIAG | {"room_loops_max": 2}) == 1
+    games = ROOM_DIAG | {
+        **{"room_songs": 43, "room_heard_sor1": 0x1FFFF, "room_samples": 18},
+    }
+    assert failed(exec_gate.check_room_games, games) == 0
+    for change in ({"room_songs": 42}, {"room_heard_sor1": 1}, {"room_samples": 17}):
+        assert failed(exec_gate.check_room_games, games | change) == 1, change
 
 
 def _defaults(edition: int, hz: int) -> tuple[bytearray, bytearray]:

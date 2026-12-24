@@ -977,6 +977,21 @@ def check_room_loop(d: dict[str, int], cart: str) -> list[Check]:
     ]
 
 
+def check_room_games(d: dict[str, int], cart: str) -> list[Check]:
+    """gates/m13_games.pad: SoR1's songs beside SoR2's, on a disc with both."""
+    every = (1 << ROOM_SONGS["sor1"]) - 1
+    return [
+        *_room_frames(d, cart),
+        (
+            "both games' songs listed, every SoR1 song started",
+            (d["room_songs"], d["room_heard_sor1"]) == (sum(ROOM_SONGS.values()), every)
+            and d["room_heard_sor2"] != 0 != d["room_heard_synth"],
+            f"{d['room_songs']} listed, 0x{d['room_heard_sor1']:05x}",
+        ),
+        ("samples of both", d["room_samples"] == 18, f"{d['room_samples']}"),
+    ]
+
+
 def _room_frames(d: dict[str, int], cart: str) -> list[Check]:
     return [
         *_common(d)[:9],
@@ -1037,6 +1052,7 @@ FLOWS: dict[str, Callable[..., list[Check]]] = {
     "fault": check_fault,
     "room": check_room,
     "room-loop": check_room_loop,
+    "room-games": check_room_games,
 }
 
 
@@ -1078,7 +1094,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "bup-foreign",
             "bup-full",
             *SHELF_FLOWS,
-            *("room", "room-loop"),
+            *("room", "room-loop", "room-games"),
             "none",
         ),
         default="none",
@@ -1094,7 +1110,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=(
             *("switch", "fault", "audio", "packs", "bup-foreign", "bup-full"),
             *SHELF_FLOWS,
-            *("room", "room-loop"),
+            *("room", "room-loop", "room-games"),
         ),
         required=True,
     )

@@ -12,8 +12,10 @@
 60:-          # SoR2
 2:D           # Sound Room
 10:-
-2:A           # not there yet
-20:-
+2:A           # in and out again (M1.3-sound)
+90:-
+2:B
+40:-
 2:R           # Gallery
 10:-
 2:U
