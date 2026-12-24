@@ -199,7 +199,7 @@ void sor1_time_step(void) {
  * The ten cells at `cells` of a boss's bar, by the strength (+$32) of the object `slot`
  * names, if it is of `type`, else empty: full cells and one of eight widths out of `table`,
  * whose colour rows (from $011930) go after the name in the slot. A strength past 20 is
- * ten cells of $86FA, past 23 of $86FB. */
+ * ten cells of $86FA, past 24 of $86FB. */
 void sor1_boss_bar(uint32_t slot, uint32_t cells, uint32_t table, uint8_t type) {
     const uint16_t boss = sor1_r16(slot);
     uint16_t width = 0u;

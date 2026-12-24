@@ -142,7 +142,8 @@ static void blast_send(uint32_t object) {
     if (sor1_r8(object + 0x0Au) >= 3u) sor1_object_clear_5be2(object);
 }
 
-/* @inside $005BF8: the end, which moves the other plane 4 pixels, or in stage 7 1. */
+/* @inside $005BF8: the end, which moves the front plane on 4 scroll states ($FFE000), or in stage 7 the
+ * back plane 1 ($FFE100). */
 static void blast_end(uint32_t object) {
     if (sor1_r16(0xFFFF02u) == 6u) add16(0xFFE100u, 1u);
     else add16(0xFFE000u, 4u);
@@ -492,7 +493,7 @@ static void press_blink(uint32_t object) {
     sor1_list_join(object);
 }
 
-/* @inside $007B48: down, with three touches a frame and a part made at each height of the table
+/* @inside $007B48: down, with two touches a frame and a part made at each height of the table
  * at $007BC4. */
 static void press_down(uint32_t object) {
     sor1_w8(object + 2u, 0xF4u);

@@ -37,7 +37,11 @@
  * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFB828 01 --set8 FFB829 10 --set8 FFB82A 00 --set8 FFB82B 00 --set8 FFB8A8 01 --set8 FFB8A9 40 --set8 FFB8AA 00 --set8 FFB8AB 00 --set8 FFE00A 12 --set8 FFE00B 34 --set8 FFE00C 56 --set8 FFE00D 78 --setreg A1 FFE000
  * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFB828 01 --set8 FFB829 10 --set8 FFB82A 00 --set8 FFB82B 00 --set8 FFB8A8 01 --set8 FFB8A9 20 --set8 FFB8AA 00 --set8 FFB8AB 00 --set8 FFE00A 12 --set8 FFE00B 34 --set8 FFE00C 56 --set8 FFE00D 78 --setreg A1 FFE000
  * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFB828 01 --set8 FFB829 00 --set8 FFB82A 00 --set8 FFB82B 00 --set8 FFB8A8 01 --set8 FFB8A9 30 --set8 FFB8AA 00 --set8 FFB8AB 00 --set8 FFE00A 12 --set8 FFE00B 34 --set8 FFE00C 56 --set8 FFE00D 78 --setreg A1 FFE000
- * @mutant s/right < left ? right : left/right < left ? left : right/
+ * One player left of the screen (a negative X, huge unsigned), the other past the middle:
+ * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFB828 FF --set8 FFB829 FF --set8 FFB82A 00 --set8 FFB82B 00 --set8 FFB8A8 01 --set8 FFB8A9 20 --set8 FFB8AA 00 --set8 FFB8AB 00 --set8 FFE00A 12 --set8 FFE00B 34 --set8 FFE00C 56 --set8 FFE00D 78 --setreg A1 FFE000
+ * @sweep FFFF00 0 0 --set8 FFFF18 03 --set8 FFB828 01 --set8 FFB829 00 --set8 FFB82A 00 --set8 FFB82B 00 --set8 FFB8A8 FF --set8 FFB8A9 FF --set8 FFB8AA 00 --set8 FFB8AB 00 --set8 FFE00A 12 --set8 FFE00B 34 --set8 FFE00C 56 --set8 FFE00D 78 --setreg A1 FFE000
+ * @mutant s/(uint32_t)right < (uint32_t)left ? right : left/right < left ? right : left/
+ * @mutant s/(uint32_t)right < (uint32_t)left ? right : left/(uint32_t)right < (uint32_t)left ? left : right/
  * @mutant s/right > left ? right : left/right > left ? left : right/
  * @mutant s/low < LEFT) return/low < LEFT + 1) return/
  * @mutant s/low >= LEFT) return/low > LEFT) return/

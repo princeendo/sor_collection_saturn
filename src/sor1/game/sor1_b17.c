@@ -138,7 +138,12 @@ void sor1_camera_follow_y(uint32_t plane) {
     }
     const int32_t up = (int32_t)(low - TOP), down = (int32_t)(high - BOTTOM);
     if (low >= TOP && high < BOTTOM) return;
-    int32_t move = (low >= TOP) == (down < up) ? down : up;
+    int32_t move;
+    if (low >= TOP) {
+        move = (uint32_t)down < (uint32_t)up ? down : up; /* a player above the screen is far down */
+    } else {
+        move = down > up ? down : up;
+    }
     if (move < -MOST) move = -MOST;
     if (move > MOST) move = MOST;
     sor1_w32(plane + 0x16u, (uint32_t)move);

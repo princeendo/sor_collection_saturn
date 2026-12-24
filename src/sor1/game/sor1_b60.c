@@ -44,8 +44,8 @@ static bool stopped_stage_7(uint32_t object) {
 
 /* @routine $009E68
  * A step of a walking enemy in X and depth; in the air it falls as well. True when it has
- * landed or was stopped: the ground ahead (state 7), a place at height 0 or a solid object
- * (state 7, or 1 from 7). Callers read only that. */
+ * landed or was stopped: the ground ahead or a solid object (state 7), a place at height 0
+ * or stage 7's ground (state 7, or 1 from 7). Callers read only that. */
 bool sor1_enemy_walk(uint32_t object) {
     uint16_t height;
     uint8_t kind = sor1_ground_here(object, &height);

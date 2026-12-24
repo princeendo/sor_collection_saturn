@@ -147,7 +147,7 @@ static void frame_sprites(uint32_t object, uint32_t from, uint32_t count, uint16
     uint32_t to = 0xFF0000u | sor1_r16(SPRITE_AT);
     for (uint32_t left = count + 1u; left != 0u && sor1_r8(SPRITES_LEFT) != 0u; left--, from += 5u) {
         const uint16_t at_y = (uint16_t)((int8_t)sor1_data(from, 1u)[0] + y);
-        if (sor1_piece_off_x(at_y)) continue; /* the packs may not hold the rest of it */
+        if (sor1_piece_off_y(at_y)) continue; /* the packs may not hold the rest of it */
         const uint8_t *piece = sor1_data(from, 5u);
         sor1_w16(to, at_y);
         sor1_w8(to + 2u, piece[1]);
@@ -158,7 +158,7 @@ static void frame_sprites(uint32_t object, uint32_t from, uint32_t count, uint16
         uint8_t dx = piece[4];
         if (flipped) dx = (uint8_t)-(dx + ((piece[1] * 2u + 8u) & 0xF8u));
         const uint16_t at_x = (uint16_t)((int8_t)dx + x);
-        if (sor1_piece_off_y(at_x)) continue;
+        if (sor1_piece_off_x(at_x)) continue;
         sor1_w16(to + 6u, at_x);
         to += 8u;
         sor1_w8(SPRITES_LEFT, sor1_r8(SPRITES_LEFT) - 1u);

@@ -292,11 +292,11 @@ static void lies(uint32_t boss) {
 static void state_3(uint32_t boss) {
     sor1_boss_x_to(boss, object_at(boss + 0x70u));
     const uint8_t bounces = sor1_r8(boss + 0x63u), frames = sor1_r8(boss + 0x62u);
+    if (bounces != 0u) sor1_left_d2 = sor1_r16(boss + 0x4Eu);
     if (bounces == 0u) {
         if (sor1_r16(boss + 8u) <= 0x0Au) add16(boss + 0x10u, (frames & 1u) != 0u ? 0xFFFEu : 2u);
     } else if (sor1_r32(boss + 0x4Cu) != sor1_r32(boss + 0x18u)) {
         const uint32_t speed = sor1_r32(boss + 0x24u) + 0x00010000u;
-        sor1_left_d2 = sor1_r16(boss + 0x4Eu);
         sor1_w32(boss + 0x24u, speed);
         if (speed == 0u && bounces == 2u) add16(boss + 8u, 0x0Cu);
     } else {

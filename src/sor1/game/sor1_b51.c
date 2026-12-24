@@ -206,7 +206,7 @@ void sor1_back_step(uint32_t plane) {
     case 2:
         sor1_ripple_step();
         return;
-    case 3: /* the lift goes down to its next floor (+$26), a pixel a frame */
+    case 3: /* the lift goes up to its next floor (+$26), a pixel a frame */
         if (sor1_r8(0xFFFA15u) != 0u) {
             if (sor1_r16(plane + 0x0Eu) == sor1_r16(plane + 0x26u)) {
                 sor1_w8(0xFFFA15u, 0u);
@@ -298,7 +298,7 @@ static void dma(uint32_t length, uint16_t low, uint16_t middle, uint32_t command
     sor1_dev_write(Z80_BUSREQ, 0u, 2u);
 }
 
-/* The sprites from $FFDA00, to $F000 in VRAM. */
+/* The sprites from $FFDA00, to where `command` says in VRAM. */
 static void sprites_send(uint32_t command) { dma(0x93409401u, 0x9500u, 0x96EDu, command); }
 
 /* @routine $019D16

@@ -130,8 +130,8 @@ void sor1_frame_4_end(uint32_t object) {
     if (sor1_r8(object + 0x0Au) == 4u) sor1_weapon_end(object);
 }
 
-/* The place of a held weapon in a player's hand, by the player's animation (+8, from $28;
- * two tables, by the weapon, are at $005FC8) and frame: X and height from the player, the
+/* The place of a held weapon in a player's hand, by the player's animation (+8, from $28: seven
+ * words at $005FC8, each to a list by the player's character, +$50) and frame: X and height from the player, the
  * weapon's own facing and frame bits in +9, bit 7 of +1, and whether it is swung (the list at
  * $FFFB24 and hits). */
 static void weapon_in_hand(uint32_t object, uint32_t player) {
@@ -424,7 +424,7 @@ void sor1_pickup_taken(uint32_t object) {
 
 /* @routine $006AD0
  * sor1_touch(), with the way the thing hit goes in `*side`: 2 to the right, 0 to the left, by
- * the object's own X speed, or, when it is still, away from where the other (+$3E) looks.
+ * the object's own X speed, or, when it is still, the way the other (+$3E) looks.
  * Not set when nothing touches it. */
 uint8_t sor1_touch_side(uint32_t object, uint16_t *side) {
     const uint8_t touch = sor1_touch(object);
@@ -443,7 +443,7 @@ void sor1_container_end(uint32_t object) {
 }
 
 /* @inside $006A70
- * End an object once the camera is $60 pixels past it, or, in stage 7, $168 before it. */
+ * End an object once the camera is $60 pixels past it, or, in stage 8, more than $168 before it. */
 void sor1_passed_end(uint32_t object) {
     const uint16_t camera = sor1_r16(0xFFE002u), x = sor1_r16(object + 0x10u);
     if (sor1_r16(0xFFFF02u) == 7u ? (uint16_t)(camera + 0x168u) >= x : (uint16_t)(camera - 0x60u) < x) return;

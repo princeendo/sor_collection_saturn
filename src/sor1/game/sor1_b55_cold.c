@@ -14,7 +14,7 @@ static bool mark_take(uint32_t address, uint8_t bit) {
  * The screen of the best scores (state 3 of $FFE000): its tiles, maps, palette and music,
  * then the ten lines from $FFFF4A, 12 bytes each: marks, a score, a round, a name and a
  * number of the text at $012714. A line in one of the marks' colours (bits 7 and 6) loses the
- * mark, and the first $1B in its name. */
+ * mark, and every line the first $1B in its name. */
 void sor1_scores_screen(void) {
     sor1_dev_write(VDP_CTRL, sor1_r16(0xFFFF48u), 2u);
     sor1_vdp_clear();

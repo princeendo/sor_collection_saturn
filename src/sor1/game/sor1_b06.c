@@ -190,7 +190,7 @@ void sor1_camera_follow(uint32_t plane) {
     int32_t move;
     if (high >= RIGHT) {
         if (low < LEFT) return;
-        move = right < left ? right : left;
+        move = (uint32_t)right < (uint32_t)left ? right : left; /* a player left of the screen is far right */
     } else {
         if (low >= LEFT) return;
         move = right > left ? right : left;

@@ -31,15 +31,15 @@ void sor1_draw_list_sort(uint32_t list) {
 }
 
 /* @routine $00B0E8
- * Whether a sprite's X is off the screen. The original then skips the piece's
+ * Whether a sprite's Y is off the screen. The original then skips the piece's
  * other 4 bytes (A1), and sets D5 and clears Z. */
-bool sor1_piece_off_x(uint16_t x) { return x < 0x60u || x >= 0x180u; }
+bool sor1_piece_off_y(uint16_t y) { return y < 0x60u || y >= 0x180u; }
 
 /* @routine $00B0FE
- * Whether a sprite's Y is off the screen; if so its link number is given back
+ * Whether a sprite's X is off the screen; if so its link number is given back
  * ($FFFA02). The original also takes the 6 bytes written back (A2). */
-bool sor1_piece_off_y(uint16_t y) {
-    if (y >= 0x60u && y < 0x1E0u) return false;
+bool sor1_piece_off_x(uint16_t x) {
+    if (x >= 0x60u && x < 0x1E0u) return false;
     sor1_w8(0xFFFA02u, sor1_r8(0xFFFA02u) - 1u);
     return true;
 }

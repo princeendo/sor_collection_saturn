@@ -631,7 +631,7 @@ static void rain_start(uint32_t object) {
     sor1_state_next_0(object, 0x06D5EEu, 0u);
 }
 
-/* @inside $00706E: the first of them for good, and the end. */
+/* @inside $00706E: the fourth of them for good, and the end. */
 static void rain_stop(uint32_t object) {
     (void)sor1_palette_load(0x0070C0u);
     sor1_container_end(object);
@@ -704,7 +704,7 @@ static void lit_step(uint32_t object) {
 
 /* @routine $0071DC
  * A thing at height $60 that shows its second frame after bit 6 of $FFFA05 is set while the
- * colour at $FFF50E is not 0. */
+ * number of the bosses' bars, $FFF50E, is not 0. */
 void sor1_object_71dc(uint32_t object) {
     bits_set(object, 0x80u);
     switch (sor1_r8(object + STATE)) {

@@ -166,8 +166,8 @@ void sor1_scroll_set(uint32_t value, uint32_t lines);                /* $00BA5C 
 /* batch 03 */
 void sor1_vdp_fill(uint32_t value);                                  /* $010412 */
 void sor1_draw_list_sort(uint32_t list);                             /* $00AEEE */
-bool sor1_piece_off_x(uint16_t x);                                   /* $00B0E8 */
-bool sor1_piece_off_y(uint16_t y);                                   /* $00B0FE */
+bool sor1_piece_off_y(uint16_t y);                                   /* $00B0E8 */
+bool sor1_piece_off_x(uint16_t x);                                   /* $00B0FE */
 uint32_t sor1_frame_cells(uint32_t object, uint32_t frame);          /* $00B118 */
 void sor1_animation_start(uint32_t object, uint32_t animations, uint16_t offset); /* $00B1A2 */
 void sor1_menu_cursor(void);                                         /* $001564 */

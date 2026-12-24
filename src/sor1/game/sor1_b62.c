@@ -84,7 +84,7 @@ static void crate_forget(uint32_t object) {
 }
 
 /* @routine $006B34
- * That container: a hit lets out what it holds, hides it for ten frames (state 3) and makes
+ * That container: a hit lets out what it holds, animates it for ten frames (state 3, then 4) and makes
  * ten pieces of type $11. */
 void sor1_crate(uint32_t object) {
     const uint8_t touch = sor1_touch(object);
