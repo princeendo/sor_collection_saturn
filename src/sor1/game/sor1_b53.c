@@ -124,7 +124,7 @@ static bool all_thrown(uint32_t boss) {
 /* @inside $017C36
  * Whether the handler ends here: a boss hit by the object at +$70 for +$6C goes to state 3,
  * turned to it, and is held no more (+$66). A light hit on the ground leaves it held, turned to its
- * holder. */
+ * holder, or away from one that holds it from behind (bit 2 of +$66). */
 static bool hit(uint32_t boss) {
     const uint8_t strength = sor1_r8(boss + 0x6Cu);
     sor1_w8(boss + 0x6Cu, 0u);

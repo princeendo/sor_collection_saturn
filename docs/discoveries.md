@@ -2129,4 +2129,6 @@ The way found, by reading, needs two players: player 2 touches player 1 from beh
 player 1 holds the boss and is held; player 2 vaults to the front and strikes three times. The thirteenth words are code:
 `$01362A` gives the odd address `$017853` (an address error, so a reset), and `$014984` gives `$015D00`, in another boss's
 code. No recorded route does this. The native `held_step()` (`src/sor1/game/sor1_b46.c`, `sor1_b49.c`) does nothing for 12, so the
-game goes on. This is a deliberate difference, as in D-142.
+game goes on. This is a deliberate difference, as in D-142. By reading, the same double hold can bring 12 to the bosses of
+`$017D10` as well, if player 2's first two blows fall in the 8 frames in which such a boss does not look at its holder: the
+original then jumps to the odd address `$017D47`, and `held()` does nothing.
