@@ -92,7 +92,7 @@ static void seizer_runs(uint32_t enemy) {
 }
 
 /* State 12: it has seized the player at +$3E and throws that one to the middle of the screen (in
- * stage 7 to the right), at frame 1. Bit 2 of +$37 ends it, as frame 3 does. */
+ * stage 7 to the right), at the last call of frame 0. Bit 2 of +$37 ends it, as frame 3 does. */
 static void seizer_throws(uint32_t enemy) {
     const uint32_t player = other_of(enemy);
     if (once(enemy, 1u)) {

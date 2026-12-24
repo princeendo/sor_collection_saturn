@@ -61,8 +61,8 @@ static bool strength_left(uint32_t boss, uint8_t hit) {
 static void land_sound(void) { sor1_sound_queue(0xA3u); }
 
 /* @inside $016AEC
- * Whether the handler ends here. With nobody in the game, a boss past state 0 shows no more
- * (bit 2 of +1 clear). When $FFFA1A is set, each boss with strength goes once (bit 0 of
+ * Whether the handler ends here. With nobody in the game, a boss past state 0 stands still
+ * (bit 2 of +1 clear: its frames stop). When $FFFA1A is set, each boss with strength goes once (bit 0 of
  * +$56, clear again while $FFFA1B is set) to state $A, for the player $FFFA1C names. */
 static bool special_starts(uint32_t boss) {
     const uint8_t state = sor1_r8(boss + 0x30u);
@@ -108,7 +108,7 @@ static void thrown(uint32_t boss, uint32_t across, uint32_t up) {
 }
 
 /* @inside $016A1A
- * Whether the handler ends here: a boss in state 1 or 2 is thrown when $FFFA53 asks for it,
+ * Whether the handler ends here: a boss in state 1, 2 or $A is thrown when $FFFA53 asks for it,
  * one bit for each of two (+$5D). It is turned left, but in stage 8. */
 static bool all_thrown(uint32_t boss) {
     const uint8_t asked = sor1_r8(0xFFFA53u), number = sor1_r8(boss + 0x5Du), state = sor1_r8(boss + 0x30u);
@@ -1267,7 +1267,8 @@ static bool boss_58_retreats(uint32_t boss) {
 
 /* @inside $015C72
  * Whether the handler ends here: a jump, step 2, at a target that faces it and is nearer
- * than $40, or than $70 on the boss's ground and not going away from it. */
+ * than $40, or than $70 on the boss's ground and going away from it (or, to the right of it,
+ * standing still). */
 static bool boss_58_jumps(uint32_t boss, uint32_t target) {
     const uint16_t x = sor1_r16(boss + 0x50u);
     const bool before = sor1_r8(boss + 0x60u) != 0u, goes_left = s16(target + 0x1Cu) < 0;

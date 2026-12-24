@@ -396,7 +396,7 @@
  * @mutant s/u, 0x15u);/u, 0x16u);/
  * @mutant s/        set_sub(object, 2u);/        set_sub(object, 3u);/
  * @mutant s/u, 0xFFu);/u, 0x100u);/
- * @mutant s/<= 0x11u) s/<= 0x12u) s/
+ * @mutant s/<= 0x11u) f/<= 0x12u) f/
  * @mutant s/ + 0x10u) -/ + 0x11u) -/
  * @mutant s/ ? 0x0Au : / ? 0xBu : /
  * @mutant s/ : 8u);/ : 9u);/

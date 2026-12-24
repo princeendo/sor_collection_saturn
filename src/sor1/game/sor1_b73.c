@@ -276,7 +276,7 @@ void sor1_enemy_type_21(uint32_t enemy) {
 }
 
 /* @inside $00DDE6
- * An enemy in the object of type $54 that it makes. When flag 2 of +$31 is set, it falls to the
+ * An enemy in the object of type $54 that it makes. When flag 4 of +$31 is set, it falls to the
  * ground: state 1, of kind 0. */
 void sor1_enemy_hidden(uint32_t enemy) {
     if (once(enemy, 1u)) {
@@ -481,8 +481,9 @@ static void kneels(uint32_t enemy) {
     state(enemy, 0x0804u);
 }
 
-/* State 9: it comes for $50 frames at the most, and strikes (8) once its place by the target was
- * reached for $50 frames, or when it and the target came to face the same way (+$52, bit 1) twice. */
+/* State 9: it comes, and strikes (8) once its place by the target was reached for $50 frames, or at the
+ * second call that finds it and the target facing the same way with bit 1 of +$52 set. +$52 also counts
+ * down from $50, and facing apart sets the bit again: so the count may never end, and it sets the bit too. */
 static void kicker_comes(uint32_t enemy) {
     if (once(enemy, 1u)) {
         if (!sor1_aim(enemy)) return;
@@ -525,7 +526,7 @@ static void kicker_comes(uint32_t enemy) {
     if (counted(enemy + 0x51u)) state(enemy, 0x0800u);
 }
 
-/* Go to the target and kick: whether that is over. With flag 2 of +$31 it is three times. */
+/* Go to the target and kick: whether that is over. With flag 4 of +$31 it is three times. */
 static bool kick(uint32_t enemy) {
     if (!flag(enemy, 2u)) {
         if (!sor1_target_meets(enemy, faces_left(enemy) ? 0x23u : 0x22u)) {

@@ -11,7 +11,7 @@ static void set_state(uint32_t object, uint8_t state) {
     sor1_w8(object + 0x30u, state);
 }
 static void flags_on(uint32_t object, uint8_t bits) { sor1_w8(object + 1u, sor1_r8(object + 1u) | bits); }
-static void shown(uint32_t object) { sor1_w8(object + 1u, sor1_r8(object + 1u) & 0xFBu); }
+static void frames_stop(uint32_t object) { sor1_w8(object + 1u, sor1_r8(object + 1u) & 0xFBu); }
 static void let_go(uint32_t object) { sor1_w8(object + 0x37u, sor1_r8(object + 0x37u) | 2u); }
 static uint32_t held(uint32_t object) { return sor1_r16(object + 0x5Cu); }
 static bool faces_left(uint32_t object) { return (sor1_r8(object + 9u) & 2u) != 0u; }
@@ -52,7 +52,7 @@ static bool at_edge(uint32_t object) {
 
 static void wait_near(uint32_t object) {
     sor1_w16(object + 0x54u, 0x0Au);
-    shown(object);
+    frames_stop(object);
     sor1_w8(object + 0x30u, 3u);
 }
 
@@ -86,7 +86,7 @@ static void starts(uint32_t object) {
         sor1_w8(0xFFFA56u, 0u);
         sor1_strength_13ebc(object);
     }
-    shown(object);
+    frames_stop(object);
     flags_on(object, 8u);
     sor1_w16(object + 0x54u, 5u);
     set_sub(object, 2u);
@@ -100,7 +100,7 @@ static void starts(uint32_t object) {
 static void strikes(uint32_t object) {
     const uint8_t sub = sor1_r8(object + 0x5Bu);
     if (sub == 0u) {
-        shown(object);
+        frames_stop(object);
         sor1_w16(object + 8u, 0x0Cu);
         sor1_aim_turn(object);
         sor1_tile_animation(object, DASH_TILE, sor1_r16(object + 8u));
@@ -230,7 +230,7 @@ static void runs_at(uint32_t object) {
     sor1_touched_13ed8(object);
 }
 
-/* State 7: runs to the back, and shoots from there, a frame and a shot every 2 calls. */
+/* State 7: runs to the back, and shoots from there, a frame every 2 calls and a shot every 4. */
 static void shoots(uint32_t object) {
     switch (sor1_r8(object + 0x5Bu)) {
     case 0u:
@@ -254,12 +254,12 @@ static void shoots(uint32_t object) {
         break;
     case 2u:
         if (!counted(object + 0x54u)) {
-            if (sor1_r16(object + 0x54u) <= 0x11u) shown(object);
+            if (sor1_r16(object + 0x54u) <= 0x11u) frames_stop(object);
             sor1_touched_13ed8(object);
             return;
         }
         sor1_tile_animation(object, FIRE_TILE, (int32_t)(sor1_r32(held(object) + 0x10u) - sor1_r32(object + 0x10u)) < 0 ? 0x0Au : 8u);
-        shown(object);
+        frames_stop(object);
         sor1_w16(object + 0x54u, 0x10u);
         sor1_w16(object + 0x56u, 2u);
         set_sub(object, 3u);
@@ -285,7 +285,7 @@ static void shoots(uint32_t object) {
 /* State 8: hit, he shakes for 9 calls, and runs away. */
 static void is_hit(uint32_t object) {
     if (sor1_r8(object + 0x5Bu) == 0u) {
-        shown(object);
+        frames_stop(object);
         hurt_pose(object, 1u);
     } else if (counted(object + 0x54u)) {
         set_state(object, 5u);
@@ -324,7 +324,7 @@ static void falls(uint32_t object) {
     switch (sor1_r8(object + 0x5Bu)) {
     case 0u:
         sor1_list_join(object);
-        shown(object);
+        frames_stop(object);
         sor1_tile_animation(object, HIT_TILE, (int16_t)sor1_r16(object + 0x1Cu) < 0 ? 0x18u : 0x1Au);
         sor1_w32(object + 0x62u, 0x12000u);
         sor1_w32(object + 0x20u, 0u);
@@ -376,7 +376,7 @@ static void is_held(uint32_t object) {
     case 0u: {
         sor1_aim_dash(object);
         sor1_toward(object);
-        shown(object);
+        frames_stop(object);
         sor1_w16(object + 0x54u, 0x28u);
         set_sub(object, 1u);
         sor1_place_3e(object);
@@ -443,7 +443,7 @@ void sor1_held_behind(uint32_t object, uint16_t tile, uint16_t offset, uint8_t t
     const uint32_t player = held(object);
     if (sor1_r8(object + 0x5Bu) == 0u) {
         const bool left = faces_left(player);
-        shown(object);
+        frames_stop(object);
         sor1_w16(object + 0x58u, left ? 1u : 0xFFFFu);
         sor1_tile_animation(object, tile, (uint16_t)(offset + (left ? 2u : 0u)));
         sor1_place_3e(object);
@@ -467,7 +467,7 @@ void sor1_thrown_over(uint32_t object, uint16_t tile, uint16_t offset) {
     if (sor1_r8(object + 0x5Bu) == 0u) {
         const uint32_t player = held(object);
         const bool left = faces_left(player) != (sor1_r8(player + 0x50u) == 2u);
-        shown(object);
+        frames_stop(object);
         sor1_w16(object + 0x58u, left ? 0xFFFFu : 1u);
         sor1_tile_animation(object, tile, (uint16_t)(offset + (left ? 2u : 0u)));
         frame_next(object);
@@ -582,7 +582,7 @@ static void is_beaten(uint32_t object) {
         sor1_w8(0xFFFA79u, 1u);
         sor1_enemies_beat();
         sor1_sound_queue(0xB2u);
-        shown(object);
+        frames_stop(object);
         sor1_w32(object + 0x20u, 0u);
         sor1_w32(object + 0x5Eu, 0u);
         sor1_w32(object + 0x62u, 0xF00u);
@@ -694,7 +694,7 @@ static void is_beaten(uint32_t object) {
  * has no strength left. */
 void sor1_boss_fight(uint32_t object) {
     if (sor1_r8(0xFFB800u) != 1u && sor1_r8(0xFFB880u) != 1u) {
-        shown(object);
+        frames_stop(object);
         return;
     }
     const uint8_t down = sor1_r8(0xFFFA53u), before = sor1_r8(object + 0x30u);

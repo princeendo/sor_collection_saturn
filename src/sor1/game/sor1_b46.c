@@ -647,7 +647,8 @@ static void is_thrown(uint32_t object) {
     }
 }
 
-/* State $F: hit by a thing of kind $C: shakes no more than its pose, three times (+$58) 9 calls each. */
+/* State $F: hit by a thing of kind $C: shakes no more than its pose, three times (+$58): 10 calls
+ * with it and 10 without. */
 static void is_stunned(uint32_t object) {
     const uint8_t sub = sor1_r8(object + 0x5Bu);
     if (sub <= 1u) {

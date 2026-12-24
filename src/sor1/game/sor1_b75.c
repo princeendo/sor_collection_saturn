@@ -178,7 +178,8 @@ static void goes_aside(uint32_t enemy) {
     state(enemy, 0x0900u);
 }
 
-/* State 9: from $40 pixels or less it goes away from the target; from more, at it (10). */
+/* State 9: from $28 pixels or less it goes away from the target; from more to state 1, from more
+ * than $40 to state 10. */
 static void backs_off(uint32_t enemy) {
     if (once(enemy, 1u)) {
         const int16_t apart = (int16_t)between(enemy, target_of(enemy), 0x10u);

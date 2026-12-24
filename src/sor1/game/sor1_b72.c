@@ -2,7 +2,7 @@
  * enemy of type $20. */
 #include "sor1_enemy.h"
 
-/* An enemy in the air or on its back: it flies, comes down twice, and gets up (state 1) or,
+/* An enemy in the air or on its back: it flies, comes down three times, and gets up (state 1) or,
  * with no strength, is out (state 6). */
 static void flies(uint32_t enemy) {
     if (!flag(enemy, 4u)) {
