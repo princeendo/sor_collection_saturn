@@ -212,6 +212,51 @@ test_remap(void)
 }
 
 /* Each game and port has its own buttons. */
+/* The words on the card, tied to the values the game and the pad code read. */
+static void
+test_words_name_their_values(void)
+{
+    static const char *const names[SHELF_ROW_COUNT] = {
+        [SHELF_ROW_START] = "START GAME", [SHELF_ROW_EDITION] = "EDITION", [SHELF_ROW_STAGE] = "START AT",
+        [SHELF_ROW_AUDIO] = "AUDIO", [SHELF_ROW_DISPLAY] = "DISPLAY", [SHELF_ROW_TIMING] = "TIMING",
+        [SHELF_ROW_PORT1] = "PORT 1", [SHELF_ROW_PORT2] = "PORT 2", [SHELF_ROW_SCORES] = "HIGH SCORES",
+    };
+    static const char *const profile[3] = {
+        [SAT_PAD_PROFILE_QOL] = "6-BUTTON", [SAT_PAD_PROFILE_CLASSIC] = "CLASSIC", [SAT_PAD_PROFILE_CUSTOM] = "CUSTOM",
+    };
+    static const struct { uint8_t action; const char *name; } remap[8] = {
+        { SAT_MAP_B, "ATTACK (B)" }, { SAT_MAP_C, "JUMP (C)" }, { SAT_MAP_A, "SPECIAL (A)" }, { SAT_MAP_BACK, "BACK ATTACK (B+C)" },
+        { SAT_MAP_X, "X" }, { SAT_MAP_Y, "Y" }, { SAT_MAP_Z, "Z" }, { SAT_MAP_MODE, "MODE" },
+    };
+    static const uint16_t button[8] = { SAT_BTN_A, SAT_BTN_B, SAT_BTN_C, SAT_BTN_X, SAT_BTN_Y, SAT_BTN_Z, SAT_BTN_L, SAT_BTN_R };
+    start(0xFFu, 1u);
+    for (unsigned r = 0; r < SHELF_ROW_COUNT; r++) {
+        CHECK(strcmp(shelf_row_name(r), names[r]) == 0);
+    }
+    for (unsigned v = 0; v < 2u; v++) {
+        save.audio_mode = (uint8_t)v;
+        save.sprite_mode = (uint8_t)v;
+        CHECK(strcmp(value(SHELF_ROW_AUDIO), v == 0u ? "STREAMED" : "SYNTH") == 0);
+        CHECK(strcmp(value(SHELF_ROW_DISPLAY), v == 0u ? "SMOOTH" : "ORIGINAL") == 0);
+    }
+    for (unsigned v = 0; v < 9u; v++) {
+        save.pad_profile[1][0] = (uint8_t)(v % 3u);
+        save.pad_profile[1][1] = (uint8_t)(v / 3u);
+        CHECK(strcmp(value(SHELF_ROW_PORT1), profile[v % 3u]) == 0 && strcmp(value(SHELF_ROW_PORT2), profile[v / 3u]) == 0);
+    }
+    (void)press(SAT_BTN_A);
+    to_row(SHELF_ROW_PORT1);
+    (void)press(SAT_BTN_A);
+    for (unsigned i = 0; i < 8u; i++) {
+        bool optional;
+        CHECK(s.screen == SHELF_REMAP && strcmp(shelf_remap_action(&s, &optional), remap[i].name) == 0);
+        (void)press(button[i]); /* btn_map's order (sat_pad.h) */
+    }
+    for (unsigned i = 0; i < 8u; i++) {
+        CHECK(save.btn_map[1][0][i] == remap[i].action);
+    }
+}
+
 static void
 test_maps_go_to_their_own_game_and_port(void)
 {
@@ -383,6 +428,7 @@ main(int argc, char **argv)
     test_launch_and_defaults();
     test_options_reach_the_handoff_and_the_save();
     test_remap();
+    test_words_name_their_values();
     test_maps_go_to_their_own_game_and_port();
     test_furthest_stage();
     test_the_turn();
