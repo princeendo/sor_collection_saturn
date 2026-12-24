@@ -142,3 +142,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-slice` | 4 | `1e7242af` (branch) | 1 issue: the late-frame table gives the `INTBACK` wait after a late commit (D-111) to other causes | 1 issue, the same table: 79% of a frame unexplained in 11676 | No | Every late frame measured with and without the wait |
 | `M3.3-slice` | 5 | `a1d3adc8` (branch) | none | none | Yes | |
 | `M3.3-slice` | 6 | `a1d3adc8` (branch) | none | none | Yes | gate passed: rounds 2, 5 and 6 clean, 5 and 6 on the final files |
+| `M1.2` | 2 | `76baff04` (branch) | 2: the record said *Bare Knuckle* starts the USA game, and that Europe has Sammy | 3: Europe's Sammy again; no test tied the card's words to their values; the record's base commit was out of date | No | All fixed; no source changed |
