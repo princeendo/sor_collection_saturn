@@ -400,9 +400,8 @@ MATCH_DB = -40  # a play whose residual is above this does not match
 
 def plays_match(plays: Sequence[dict[str, Any]], keyed: int) -> bool:
     """The channels are together and match the host decode to each play's end,
-# songs_gate.sh lets a song play 8 s past its last wrap: less than this is not a stop.
-TAIL = 7.0  # seconds after the last seam
-    none longer than an effect."""
+    which is not early, and the only differences heard are the effects keyed:
+    each in one channel, none longer than an effect."""
     events = [e for p in plays for e in p["events"]]
     return (
         all(p["locked"] and p["scan_complete"] and not p["stops_early"] for p in plays)
