@@ -132,7 +132,8 @@ uint32_t sor1_dev_read(uint32_t addr, uint8_t size) {
     addr &= 0xFFFFFFu;
     if (s_head != s_tail && s_reads[s_head % READ_QUEUE].addr == addr && s_reads[s_head % READ_QUEUE].size == size) {
         const uint32_t value = s_reads[s_head++ % READ_QUEUE].value;
-        return addr == 0xA10003u && s_ticks > s_plant_idle ? value | 0x3Fu : value;
+        /* A pad with no button held still answers: bits 2 and 3 are 0 while TH (bit 6) is. */
+        return addr == 0xA10003u && s_ticks > s_plant_idle ? value | ((value & 0x40u) != 0u ? 0x3Fu : 0x33u) : value;
     }
     (void)sor1_fault(addr, size);
     stop_logic(); /* a poll would never end */

@@ -19,9 +19,11 @@
 # "native run: FAIL" ("reference: ..." in that mode). Exit 0 only on PASS.
 #
 # Native mode then replays the first route with a planted fault: one bit of work RAM
-# and one of VRAM flipped at tick 2000, the first player's pad idle from that tick, and one wrong line in a hot lifted routine
-# (the first @mutant of tests/parity/sor1/$MUTANT_ENTRY.c). Each must be rejected by
-# the comparison, the bits at that tick and the pad after it, or the run is a FAIL.
+# and one of VRAM flipped at tick 2000, the first player's buttons let go from that tick,
+# and one wrong line in a hot lifted routine (the first @mutant of
+# tests/parity/sor1/$MUTANT_ENTRY.c). Each must be rejected by the comparison, the bits
+# at that tick, or the run is a FAIL: so it is when the first route presses no button of the
+# first player after that tick (attract, jp-attract).
 #
 # The report's first line names the source it was built from (sor1_native_source), and
 # CONSOLE and the scripts of ROUTE_DIR if either is set.
