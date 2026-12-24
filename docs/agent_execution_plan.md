@@ -759,7 +759,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-load Implement SoR1 residency and cache
 
 - **Purpose & requirement served:** Load *SoR1*'s four packs once at boot and keep them ([record](../research/m3.1c-sor1-packer.md), `D-139`), then leave the CD to the music; post-init fault screen on `libsor_saturn` (`D-125`, `R2`, `R4`, `R7`).
-- **Current status:** `Blocked` on `M3.3-slice`.
+- **Current status:** `Done` (Emulator, 2026-12-24; [record](../research/m3.3-load.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Reuse `sat_pak.c` boot-time FAD table (`>= 128` entries per directory, `0` runtime directory reads); `ART.PAK` whole in the stage region and `PLAYERS.PAK` in one player slot (`M3.1c`; there are no stage packs, and `PLAYERS.PAK` holds all three characters, so neither a stage change nor a P2 join reads a pack); after boot only the music streams read the CD during play; decide whether the 4 MiB cart cache has any use for *SoR1*; post-renderer fault screen; `EXP-0101` CD block reset inherited via `sat_hw_init()`.
   - *Deliverables:* `src/sor1/saturn/sor1_residency.c` + `sor1_sat_load.c` (proposed) and Mednafen residency checks: no pack read after boot, through stage changes and a P2 join (`none` & `extram4`).

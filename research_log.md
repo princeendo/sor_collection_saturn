@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-24 — M3.3-load: *SoR1* whole on the Saturn build, packs read once at boot (Emulator)
+
+- After boot only the music reads the CD. Whole `1p-axel` and `2p-good-ending`, eight stages and an ending each, end with work RAM and
+  picture equal to the reference's on both cartridge settings ([record](research/m3.3-load.md)).
+- Every late frame of both games is listed with its cause: 433 and 1,097 (1,152 in the last build), mostly the picture's transfer in Stage 3. For `M3.3-video`.
+- The cartridge is itself dark for 16 to 54 frames at screen changes; the Saturn takes 2 to 23 (D-146).
+- Not run on a Saturn. Review: 10 rounds. Next: `M3.3-video` and `M3.3-user`.
+
 ## 2026-12-24 — M1.2: the shelf and the launch card (Emulator)
 
 - The launcher opens on a 3D shelf: three boxes over a night city, a card with edition, start stage, audio, display, timing,
