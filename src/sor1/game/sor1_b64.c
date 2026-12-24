@@ -493,8 +493,8 @@ static void press_blink(uint32_t object) {
     sor1_list_join(object);
 }
 
-/* @inside $007B48: down, with two touches a frame and a part made at each height of the table
- * at $007BC4. */
+/* @inside $007B48: down, with two touches a frame and a part made as it passes each of the first
+ * four heights in the table at $007BC4; it stops above the fifth. */
 static void press_down(uint32_t object) {
     sor1_w8(object + 2u, 0xF4u);
     sor1_touch_mark(object);

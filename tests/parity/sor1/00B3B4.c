@@ -114,7 +114,7 @@
  * @mutant s/   if (frame > 4u) {/   if (frame >= 4u) {/
  * @mutant s/lse if (frame == 4u) {/lse if (frame != 4u) {/
  * @mutant /^static void boss_58_leap(/,/^}/s/boss + 0x61u) != 0u ? 0xF/boss + 0x61u) == 0u ? 0xF/
- * @mutant s/ehind = right != faces_le/ehind = right == faces_le/
+ * @mutant s/n_front = right != faces_le/n_front = right == faces_le/
  * @mutant s/ol right = x >= sor1_r16(/ol right = x > sor1_r16(/
  * @mutant s/boss + 0x5Du) != 0u) retu/boss + 0x5Du) == 0u) retu/
  * @mutant s/boss + 0x77u) != 0u;/boss + 0x77u) == 0u;/
@@ -172,10 +172,10 @@
  * @mutant /^static void boss_58_leap(/,/^}/s/0u ? 0xFFFF0000u : 0x0001/0u ? 0xFFFF0001u : 0x0001/
  * @mutant s/sor1_w32(boss + 0x24u, 0xFFF8C000u);//
  * @mutant /^static void boss_58_leap(/,/^}/s/ound_queue(0xA0u);/ound_queue(0xA1u);/
- * @mutant s/behind ? 2u : 3u;/behind ? 2u : 4u;/
+ * @mutant s/in_front ? 2u : 3u;/in_front ? 2u : 4u;/
  * @mutant /^static void boss_58_holds(/,/^}/s/boss + 0x67u, 0u);/boss + 0x67u, 1u);/
  * @mutant s/sor1_w8(boss + 0x79u, how);//
- * @mutant s/((behind ? 0x30u : 0x34u)/((behind ? 0x31u : 0x34u)/
+ * @mutant s/((in_front ? 0x30u : 0x34u)/((in_front ? 0x31u : 0x34u)/
  * @mutant s/(right ? 2u : 0u)));/(right ? 2u : 1u)));/
  * @mutant s/s + 0x77u) != 0u;/s + 0x77u) != 1u;/
  * @mutant /^static void boss_58_state_1(/,/^}/s/ if (touch == 1u) sor1_w8/ if (touch == 2u) sor1_w8/

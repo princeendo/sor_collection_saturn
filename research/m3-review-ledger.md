@@ -93,3 +93,8 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2b-base` | 4 | `8d98e778` | none | none | Yes | the next commit changes `sor1_game.h` |
 | `M3.2b-play` | 4 | `8d98e778` | none | 1 issue: the list at `sor1_left_d2` leaves out a value of 1 | No | Yes; also the header of `00358C` |
 | `M3.2b-things` | 4 | `8d98e778` | 2 issues: a comment of `$012730` names the wrong words; the header of `0062BA` names the wrong state | none | No | Yes |
+| `M3.2b-check` | 4 | `55d4df3b` | 1 issue: nine sites rows say that `$00E73E` sets the bit it clears | 1 issue: a sites row and the notes give `$018280` for `$01827E` | No | Yes |
+| `M3.2b-base` | 5 | `55d4df3b` | none | none | Yes | |
+| `M3.2b-play` | 5 | `55d4df3b` | 1 issue: the comment of `hit()` on a held boss's facing | none | No | No change: the claim does not hold, `$017CC2` clears +9 before the bit is set |
+| `M3.2b-foes` | 4 | `55d4df3b` | 2 issues: where a boss held from behind stands; three sites rows' lists of states | 2 issues: a variable named for the wrong side in `boss_58_holds()`; the comment of `touched()` leaves out a second player | No | Yes |
+| `M3.2b-things` | 5 | `55d4df3b` | 2 issues: the nine sites rows; `press_down()` makes four parts, not one for each table word | 1 issue: the nine sites rows | No | Yes; the rows belong to foes |
