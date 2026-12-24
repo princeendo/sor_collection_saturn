@@ -1,8 +1,7 @@
 /*
  * SoR1's packs (M3.3-load): all four are read once at boot and stay (D-139). After
- * sor1_sat_load_done only the music may read the disc; __wrap_cd_block_cmd_disk_play counts
- * every other read, a directory's too, since each one starts with that command
- * (saturn/disc/Makefile links it by --wrap).
+ * sor1_sat_load_done only the music may read the disc: sor1_sat_cd.c reports each read here,
+ * a directory's too, and every other one is counted.
  *
  * No Yaul here: tests/c/test_sor1_sat_load.c runs it against stubs.
  */
@@ -81,9 +80,10 @@ void sor1_sat_load_done(void) {
 
 const sor1_sat_load_t *sor1_sat_load_stats(void) { return &s_load; }
 
-int __real_cd_block_cmd_disk_play(int32_t mode, uint32_t fad, int32_t sectors);
-int __wrap_cd_block_cmd_disk_play(int32_t mode, uint32_t fad, int32_t sectors);
-int __wrap_cd_block_cmd_disk_play(int32_t mode, uint32_t fad, int32_t sectors) {
-    if (s_booted && (fad < s_music_from || fad >= s_music_to)) s_load.reads_after_boot++;
-    return __real_cd_block_cmd_disk_play(mode, fad, sectors);
+void sor1_sat_load_note_read(uint32_t fad) {
+    if (!s_booted) {
+        s_load.reads_at_boot++;
+    } else if (fad < s_music_from || fad >= s_music_to) {
+        s_load.reads_after_boot++;
+    }
 }

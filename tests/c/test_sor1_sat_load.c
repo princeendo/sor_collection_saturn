@@ -10,7 +10,7 @@
 enum { PACK = 100, SONG_FAD = 5000, SONG_SECTORS = 40 }; /* a pack's bytes: header, one entry, data */
 static uint8_t g_disc[SOR1_PACKS][PACK];
 static uint32_t g_size[SOR1_PACKS];
-static unsigned g_unread, g_plays;
+static unsigned g_unread;
 static bool g_missing[SOR1_PACKS], g_table = true;
 static sat_audio_mode_report_t g_mode;
 
@@ -73,13 +73,6 @@ const uint8_t *sor1_fault(uint32_t addr, uint32_t len) {
     (void)len;
     return 0;
 }
-int __real_cd_block_cmd_disk_play(int32_t mode, uint32_t fad, int32_t sectors) {
-    (void)mode;
-    (void)fad;
-    (void)sectors;
-    g_plays++;
-    return 0;
-}
 
 static uint8_t g_at[SOR1_PACK_SFX][2048];
 static bool load(void) {
@@ -121,14 +114,15 @@ int main(void) {
     refused(SOR1_PACK_SFX, SOR1_PACK_DAMAGED);
 
     assert(load());
-    __wrap_cd_block_cmd_disk_play(0, 100u, 1); /* still booting */
+    sor1_sat_load_note_read(100u); /* still booting */
     sor1_sat_load_done();
-    __wrap_cd_block_cmd_disk_play(0, SONG_FAD, SONG_SECTORS);
-    __wrap_cd_block_cmd_disk_play(0, SONG_FAD + SONG_SECTORS - 1u, 1);
-    assert(sor1_sat_load_stats()->reads_after_boot == 0u);
-    __wrap_cd_block_cmd_disk_play(0, SONG_FAD - 1u, 1);
-    __wrap_cd_block_cmd_disk_play(0, SONG_FAD + SONG_SECTORS, 1);
-    assert(sor1_sat_load_stats()->reads_after_boot == 2u && g_plays == 5u);
+    sor1_sat_load_note_read(SONG_FAD);
+    sor1_sat_load_note_read(SONG_FAD + SONG_SECTORS - 1u);
+    assert(sor1_sat_load_stats()->reads_at_boot == 1u && sor1_sat_load_stats()->reads_after_boot == 0u);
+    sor1_sat_load_note_read(SONG_FAD - 1u);
+    sor1_sat_load_note_read(SONG_FAD + SONG_SECTORS);
+    sor1_sat_load_note_read(0u);
+    assert(sor1_sat_load_stats()->reads_at_boot == 1u && sor1_sat_load_stats()->reads_after_boot == 3u);
     puts("sor1_sat_load: ok");
     return 0;
 }

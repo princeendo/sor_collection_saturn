@@ -15,7 +15,8 @@
  *   sound    after the commit: music requests and the stream
  *
  * So frame k's logic is tick k of run_mdrt --lag-free. SoR1's lost ticks (D-140) are not
- * lost here (Colin, 2026-12-22).
+ * lost here (Colin, 2026-12-22); only a check build takes a route's from SOR1_LOST_TICKS, as
+ * tests/parity/sor1_native_run.c takes the reference's as given.
  *
  * CORE.PAK is in g_core_pak, PLAYERS.PAK in the first player slot, ART.PAK in the stage
  * region and SFX.PAK's samples in Sound RAM, all read before the first frame
@@ -51,6 +52,9 @@
 #ifdef SOR1_ROUTE
 #include "sor1_route.inc"
 #define ROUTE_COUNT (sizeof(k_sor1_route) / sizeof(k_sor1_route[0]))
+#endif
+#ifdef SOR1_LOST_TICKS
+static const uint32_t k_lost[] = { SOR1_LOST_TICKS };
 #endif
 #ifndef SOR1_STOP_TICK
 #define SOR1_STOP_TICK 0u
@@ -162,6 +166,7 @@ static void note_disc(void) {
     const sor1_sat_sound_stats_t *const snd = sor1_sat_sound_stats();
     p->res_loads = l->packs;
     p->res_bytes = l->bytes;
+    p->res_copies = l->reads_at_boot; /* not 0, or the count of the next line is broken */
     p->res_requests = l->reads_after_boot;
     p->audio.starves = snd->starves;
     p->audio.cd_errors = snd->cd_errors + snd->music_missing;
@@ -325,7 +330,8 @@ static void hold_life(void) {
 #endif
 
 /* The frame's figures; `now` is the VBlank-in count after its commit. The probe's lost_list, which has no
- * use here (no tick is lost), holds the VBlanks that each frame in late_list took. */
+ * use here, holds the VBlanks that each frame in late_list took. From its middle on, late_list takes
+ * only frames of three VBlanks or more, so that a whole game's screen changes fit. */
 static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint32_t vblanks, uint32_t now) {
     sor2_probe_t *const p = &g_sor2_probe;
     /* The clock goes round every 65,536 ticks, 18.7 frames: put back the rounds. */
@@ -344,9 +350,10 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
     if (now - vblanks > 1u) {
         r->flags |= SOR2_FL_LATE;
         if (p->late < 16u) p->late_first[p->late] = frame;
-        if (p->late < SOR2_LATE_LIST) {
-            p->late_list[p->late] = frame;
-            p->lost_list[p->late] = now - vblanks;
+        static uint32_t listed;
+        if (listed < SOR2_LATE_LIST && (listed < SOR2_LATE_LIST / 2u || now - vblanks > 2u)) {
+            p->late_list[listed] = frame;
+            p->lost_list[listed++] = now - vblanks;
         }
         p->late++;
         if (!sor2_rnd_dark()) p->late_display_on++;
@@ -423,7 +430,11 @@ int main(void) {
         const uint16_t t1 = frt();
 
         s_in_fiber = true;
-        const int alive = sor_fiber_resume(&s_fiber);
+        bool lost = false;
+#ifdef SOR1_LOST_TICKS
+        for (uint32_t i = 0; i < sizeof k_lost / sizeof k_lost[0]; i++) lost = lost || k_lost[i] == frame;
+#endif
+        const int alive = lost || sor_fiber_resume(&s_fiber);
         s_in_fiber = false;
         if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
