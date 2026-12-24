@@ -3665,3 +3665,10 @@ Round 2 at `c3a701b7` found no fault in the lift. `sor1_parity.sh`'s new check o
 not read `sor1_routes.sh`; it now accepts a report of the same source and refuses another. The build scripts' search for 68000 runtime
 symbols missed SH-2 names, which begin with an underscore; *SoR2*'s game code passes the repaired one. The
 whole-game run passed at `c3a701b7`. D-144 records a second case where the original jumps past a table. *SoR1*'s game code is now 213,392 bytes.
+
+## 2026-12-23 — M3.2b done: every *SoR1* gameplay routine lifted and reviewed (Host)
+
+All five parts passed the review gate (rows in the [ledger](research/m3-review-ledger.md)). At `f434ad3a` the whole-game run passes on
+all 19 routes, and `sor1_parity.sh` passes for all entries: 807 specs, 12,692 passing lines, 13,048 mutants rejected (`MAX=32`). Reports are kept in
+`local/m32b-keep/`. The [coverage inventory](research/m3.2b-coverage-inventory.sha256) is approved. Host evidence only: nothing of *SoR1*'s game
+code has run on a Saturn or in Mednafen yet. Next: `M3.2c`, and `M3.1c-songtest`'s open points.
