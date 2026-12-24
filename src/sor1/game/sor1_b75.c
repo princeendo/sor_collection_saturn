@@ -159,7 +159,8 @@ static void comes_with_things(uint32_t enemy) {
     if (!sor1_enemy_hit_things(enemy)) go_or(enemy, 0x0800u);
 }
 
-/* State 8: it goes to the other half of the street in depth, then $28 pixels away from the target. */
+/* State 8: it goes to the other half of the street in depth, then $28 pixels nearer to
+ * the target. */
 static void goes_aside(uint32_t enemy) {
     if (once(enemy, 1u)) sor1_w16(enemy + 0x62u, (int16_t)sor1_r16(target_of(enemy) + 0x14u) > 0x20 ? 8u : 0x38u);
     if (sor1_enemy_hit_things(enemy)) return;
@@ -408,8 +409,8 @@ static void jumps_over(uint32_t enemy) {
     state(enemy, between(enemy, target_of(enemy), 0x10u) < 0x30u ? 0x0E00u : 0x0100u);
 }
 
-/* State 15: it waits at its place for the others. When one of them is gone it is of type $25 from then
- * on. */
+/* State 15: it waits at its place for the others. It is of type $25 from then on when the first
+ * is gone, or, for the first, one of the others. */
 static void waits_in_row(uint32_t enemy) {
     if (once(enemy, 1u)) {
         frames_go(enemy, false);
@@ -640,8 +641,8 @@ static void bounces(uint32_t thing, uint32_t by) {
     state(thing, 0x0300u);
 }
 
-/* Struck by a thing of a player (at +$52 of the other one) in state $48: the first time it goes back to that side of
- * the screen, to a depth at random. */
+/* Struck by a thing of a player (at +$52 of the other one) in state $48 or $49: the first
+ * time it goes back to the side of the screen it came from, to a depth at random. */
 static void struck_back(uint32_t thing) {
     const uint32_t other = other_of(thing);
     const uint32_t player = other == 0xFF0000u ? other : object_at(other + 0x52u);

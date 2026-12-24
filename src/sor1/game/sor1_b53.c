@@ -123,7 +123,8 @@ static bool all_thrown(uint32_t boss) {
 
 /* @inside $017C36
  * Whether the handler ends here: a boss hit by the object at +$70 for +$6C goes to state 3,
- * turned to it, and lets go of what it holds (+$66). */
+ * turned to it, and is held no more (+$66). A light hit on the ground leaves it held, turned to its
+ * holder. */
 static bool hit(uint32_t boss) {
     const uint8_t strength = sor1_r8(boss + 0x6Cu);
     sor1_w8(boss + 0x6Cu, 0u);
@@ -388,7 +389,7 @@ static void throw_57(uint32_t boss, uint32_t player, uint8_t frames) {
     (void)add8(boss + 0x63u, 0xFFu);
     add16(boss + 0x14u, 1u);
 }
-/* Before that, bit 1 of the player's +$59 goes with his strength. */
+/* After that, a player with no strength loses bit 1 of +$59. */
 static void throw_57_dead(uint32_t player) {
     if (sor1_r16(player + 0x32u) == 0u) (void)clear_bit(player + 0x59u, 2u);
 }
@@ -877,7 +878,7 @@ static void boss_56_depth(uint32_t boss) {
     sor1_w32(boss + 0x20u, sor1_r8(boss + 0x61u) != 0u ? 0xFFFF0000u : 0x00010000u);
 }
 /* @inside $017088
- * Go on, inside the field: at least $40 in X, and slower to its edges. */
+ * Go on, at $40 to $200 in X (+$28), a pixel a frame slower toward an edge that is near, then back. */
 static void boss_56_moves(uint32_t boss) {
     const uint16_t x = sor1_r16(boss + 0x28u);
     if ((uint16_t)(0x40u - x) < 0x8000u) add16(boss + 0x10u, 0x40u - (uint32_t)x);
@@ -1255,7 +1256,7 @@ static bool boss_58_leaps(uint32_t boss) {
 
 /* @inside $015BE8
  * Whether the handler ends here: a target that cannot be hit (+$77), nearer than $90, with
- * the boss well inside the field: step 3. */
+ * the boss on the screen: step 3. */
 static bool boss_58_retreats(uint32_t boss) {
     const int16_t x = s16(boss + 0x28u);
     if (sor1_r8(boss + 0x77u) == 0u || sor1_r16(boss + 0x50u) >= 0x90u || x <= 0x80 || x >= 0x1C0) return false;

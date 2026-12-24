@@ -46,7 +46,7 @@ static void flies(uint32_t enemy) {
     if (sor1_r8(enemy + 0x0Au) == 4u) state(enemy, 0x0100u);
 }
 
-/* Thrown by a player: after +$50 frames or at the ground it turns round and flies on. */
+/* Thrown by a player: after +$50 frames or at the ground it turns away from its target and flies on. */
 static void thrown(uint32_t enemy) {
     if (!counted(enemy + 0x50u)) {
         uint8_t kind;
@@ -215,8 +215,9 @@ void sor1_enemy_struck(uint32_t enemy) {
 }
 
 /* @inside $009D16
- * State 6, out: it blinks eight times, then is counted out, and its worth goes to the player
- * that beat it. The original looks at the target (+$42) again and again when no player did. */
+ * State 6, out: it is hidden and shown in turn seven times, then is counted out, and its worth goes to
+ * the player that beat it. The original looks at the target (+$42) again and again when that is no
+ * player either. */
 void sor1_enemy_out(uint32_t enemy) {
     if (once(enemy, 1u)) {
         sor1_w8(enemy + 9u, (uint8_t)((sor1_r8(enemy + 9u) & 2u) | 4u));
@@ -493,8 +494,9 @@ void sor1_enemy_out_armed(uint32_t enemy) {
 }
 
 /* @inside $00D948
- * State 3 of an enemy with a thing: it drops it and is of type $22 from then on, but not type
- * $20 of kind 1, nor one with no strength. The state is 11 for a type $20 that keeps its type. */
+ * State 3 of an enemy with a thing: it drops it and is of type $22 from then on. A type $20
+ * with no strength drops it but keeps its type, else one of kind 1 keeps both: the state is 11 for
+ * these. */
 void sor1_enemy_down_armed(uint32_t enemy) {
     const bool beaten = (sor1_r16(enemy + 0x32u) & 0x8000u) != 0u;
     if (sor1_r8(enemy) == 0x20u && (beaten || sor1_r8(enemy + 0x40u) == 1u)) {

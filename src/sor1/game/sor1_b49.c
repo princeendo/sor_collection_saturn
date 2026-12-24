@@ -2,7 +2,7 @@
 #include "sor1_game.h"
 
 enum { ANIMATIONS = 0x03468A, HIT_TILE = 0x23B6, FIRE_TILE = 0x22EC, DASH_TILE = 0x225C };
-/* Above this depth and below that one he does not go. */
+/* He stays between these depths. */
 enum { DEPTH_MIN = 0x28000, DEPTH_MAX = 0x708000 };
 
 static void set_sub(uint32_t object, uint8_t sub) { sor1_w8(object + 0x5Bu, sub); }
@@ -96,7 +96,7 @@ static void starts(uint32_t object) {
     sor1_aim_turn(object);
 }
 
-/* State 2: a blow at the end of a short slide; then away (5), or 1 time in 4 to the back (7). */
+/* State 2: a blow in a short slide; then away (5), or, on the screen, 1 time in 4 to the back (7). */
 static void strikes(uint32_t object) {
     const uint8_t sub = sor1_r8(object + 0x5Bu);
     if (sub == 0u) {
@@ -190,7 +190,7 @@ static void crosses(uint32_t object) {
     }
 }
 
-/* State 5: runs away, for 40 calls at most. */
+/* State 5: runs away, for 39 calls at most. */
 static void runs_away(uint32_t object) {
     if (sor1_r8(object + 0x5Bu) == 0u) {
         sor1_dash(object);
@@ -295,7 +295,7 @@ static void is_hit(uint32_t object) {
 }
 
 /* @inside $01292E
- * An object thrown up: it moves, faster by +$5E and +$62, until it stops rising; then step 2 (+$5B). */
+ * An object thrown up: it moves, +$5E and +$62 added to its speeds in X and height, until it stops rising; then step 2 (+$5B). */
 void sor1_rise_step(uint32_t object) {
     if ((int32_t)sor1_r32(object + 0x24u) <= 0) {
         add_to(object + 0x1Cu, object + 0x5Eu);

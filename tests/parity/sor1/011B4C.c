@@ -142,7 +142,7 @@
  * @sweep FFFF00 0 0 --set8 FFDE00 01 --set8 FFDE04 00 --set8 FFDE05 32 --set8 FFFF18 01 --set8 FFFF44 00 --set8 FFB859 EF --set8 FFB8D9 00 --set8 FFB854 12 --set8 FFB855 34 --set8 FFB8D4 56 --set8 FFB8D5 78 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFB859 FF --set8 FFB8D9 FF
  * @sweep FFFF00 0 0 --set8 FFDE00 01 --set8 FFDE04 00 --set8 FFDE05 32 --set8 FFFF18 02 --set8 FFFF44 00 --set8 FFB859 EF --set8 FFB8D9 00 --set8 FFB854 12 --set8 FFB855 34 --set8 FFB8D4 56 --set8 FFB8D5 78 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFB859 FF --set8 FFB8D9 FF
  * @sweep FFFF00 0 0 --set8 FFDE00 01 --set8 FFDE04 00 --set8 FFDE05 32 --set8 FFFF18 03 --set8 FFFF44 00 --set8 FFB859 EF --set8 FFB8D9 00 --set8 FFB854 12 --set8 FFB855 34 --set8 FFB8D4 56 --set8 FFB8D5 78 --set8 FFF00A 00 --set8 FFF00B 00 --set8 FFF00C 00 --set8 FFB859 FF --set8 FFB8D9 FF
- * @mutant /^static void text_wide(/,/^}/s/if (who != 0u)/if (who == 0x21u)/
+ * @mutant /^static void text_wide(/,/^}/s/if (answer != 0u)/if (answer == 0x21u)/
  * @mutant /^static void text_wide(/,/^}/s/^    text_next();$//
  * @mutant /^static void text_wide(/,/^}/s/0xFFDE08u, 0u/0xFFDE08u, 1u/
  * @mutant /^static void text_wide(/,/^}/s/0x0202u/0x0203u/

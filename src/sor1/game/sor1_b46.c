@@ -59,7 +59,7 @@ static void hurt_pose(uint32_t object) {
     flags_on(part(object), 1u);
 }
 
-/* Turn to the player, and choose again after `time` calls (state 2). */
+/* Choose again after `time` calls (state 2). */
 static void choose_after(uint32_t object, uint16_t time) {
     sor1_w16(object + 0x54u, time);
     set_state(object, 2u);
@@ -145,7 +145,7 @@ static void chooses(uint32_t object) {
     set_state(object, next);
 }
 
-/* State 3: goes back for 19 calls. */
+/* State 3: goes back for 19 calls, or till it is off the screen. */
 static void goes_back(uint32_t object) {
     if (sor1_r8(object + 0x5Bu) == 0u) {
         both_on(object);
@@ -508,7 +508,8 @@ static void score(uint32_t object) {
     sor1_score_add_entry(two ? 0xFFFF14u : 0xFFFF0Cu, 0x0Au);
 }
 
-/* The last step of state $C: the end of the stage, or, for one that is not alone, of the object. */
+/* The last step of state $C. One that is watched (kind $39) sets its +$68, but not with 2 in +$49's high
+ * digit. Else, with 0 there, the stage ends, and with more only the object. */
 static void ends(uint32_t object) {
     uint32_t pair;
     const uint8_t place = sor1_r8(object + 0x49u) >> 4;
@@ -531,7 +532,8 @@ static void ends(uint32_t object) {
     sor1_enemy_off();
 }
 
-/* State $C: beaten: gets up, shakes, falls for good, gives its score and blinks. */
+/* State $C: beaten: gets up, is hurt, falls for good and shakes up and down, gives its score and blinks;
+ * with a number in +$40's low digit only the last two. */
 static void is_beaten(uint32_t object) {
     switch (sor1_r8(object + 0x5Bu)) {
     case 0u: {
@@ -647,8 +649,8 @@ static void is_thrown(uint32_t object) {
     }
 }
 
-/* State $F: hit by a thing of kind $C: shakes no more than its pose, three times (+$58): 10 calls
- * with it and 10 without. */
+/* State $F: hit by a thing of kind $C: its hurt pose three times (+$58): 10 calls
+ * with it and 11 without. */
 static void is_stunned(uint32_t object) {
     const uint8_t sub = sor1_r8(object + 0x5Bu);
     if (sub <= 1u) {

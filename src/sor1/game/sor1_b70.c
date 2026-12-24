@@ -33,7 +33,7 @@ bool sor1_enemy_near(uint32_t enemy) {
 /* @routine $00E20A
  * An enemy goes to a place by its target. At first it chooses the place, moved at random, and
  * its speed and frame time, by its X; type $27 has numbers of its own. Then it walks, and at
- * frame 1, once it has had another frame, takes a state at random. The target in its reach
+ * frame 1, once it has had another frame, takes a state by the frame count ($FFFB09). The target in its reach
  * comes first, but not for type $27. */
 void sor1_enemy_go(uint32_t enemy) {
     const bool own = sor1_r8(enemy) == 0x27u;
@@ -68,7 +68,7 @@ void sor1_enemy_go(uint32_t enemy) {
 
 /* @routine $00E7B0
  * Whether an enemy that wants to seize its target has a new state: $D when the target is
- * struck (its state $5C), one of sor1_enemy_hit()'s, or $C when its blow meets a player that
+ * knocked into the air (its state $5C), one of sor1_enemy_hit()'s, or $C when its blow meets a player that
  * holds nobody at less than 8 pixels in height: that one's +$7D is 2 then. Else a player it
  * meets gets its +$7D back, and +$7E its own +$4C. */
 bool sor1_enemy_seizes(uint32_t enemy) {
@@ -103,9 +103,10 @@ static bool goes_up(uint32_t enemy, uint32_t target) {
 }
 
 /* @routine $00DBCC
- * An enemy goes around its target. First in depth, to $18 or $58, faster once it has
- * begun again within 7 frames (+$6C) 5 times, and once more at $10 times (+$6E), and then every other time the other way. Then in X, at
- * paces and for times at random, until it is $50 pixels from the target: state 1. Type
+ * An enemy goes around its target. First in depth, to $18 or $58. Begun again within 7
+ * frames (+$6C), which +$6E counts, it goes the other way every other time, and faster from 5 and
+ * from $10 such times. Then in X, at paces and for times at random, until it is $50 pixels past the
+ * target: state 1. Type
  * $24 seizes on its way (sor1_enemy_seizes()). */
 void sor1_enemy_around(uint32_t enemy) {
     const uint8_t type = sor1_r8(enemy);

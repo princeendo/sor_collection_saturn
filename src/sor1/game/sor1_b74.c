@@ -156,7 +156,7 @@ static void slides(uint32_t enemy) {
     if (counted(enemy + 0x50u)) state(enemy, 0x0100u);
 }
 
-/* State 13: it stands while the target is struck (state $5C). */
+/* State 13: it stands while the target is knocked into the air (state $5C). */
 static void seizer_waits(uint32_t enemy) {
     if (once(enemy, 1u)) {
         (void)sor1_animation_face(enemy, 0u);
@@ -240,7 +240,8 @@ static void jumps_in(uint32_t enemy) {
     state(enemy, 0x0E00u);
 }
 
-/* State 3: down (18), but one with bit 4 of +$40 may turn over in the air (16), at random. */
+/* State 3: down (18), but one with bit 4 of +$40 may turn over in the air (16), by
+ * the frame count ($FFFB09). */
 static void jumper_down(uint32_t enemy) {
     sor1_w8(enemy + 0x30u, 0x12u);
     if ((sor1_r16(enemy + 0x32u) & 0x8000u) != 0u || flag(enemy, 1u) || (sor1_r8(enemy + 0x40u) & 0x10u) == 0u) return;
@@ -303,7 +304,7 @@ void sor1_enemy_strikes_once(uint32_t enemy) {
 }
 
 /* @inside $00EBAC
- * State 13 of types $25 and $2A: a low jump at the target, from $30 pixels a strike where it
+ * State 13 of types $25 and $2A: a low jump at the target, within $30 pixels a strike where it
  * stands; then at random a jump back (12), a run (15, type $25 only) or state 1. */
 void sor1_enemy_jumps_low(uint32_t enemy) {
     if (once(enemy, 1u)) {

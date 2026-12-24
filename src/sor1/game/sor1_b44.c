@@ -1,8 +1,8 @@
 /* Batch 44: the last stage: the boss who talks from his chair, and the things thrown there. */
 #include "sor1_game.h"
 
-/* $FFFA78: bit 0, the text is over; bit 1, it may begin; bits 4 to 7, the answer. $FFFA72: bits 1 and 3, how
- * far the talk is. */
+/* $FFFA78: bit 0, the scene (sor1_scene_step()) has come to a new text; bit 1, its wall may break; bits 4
+ * to 7, the answer. $FFFA72: bit 1, the first enemies he sends are beaten; bit 3, the second. */
 enum { ANSWER = 0xFFFA78, TALK = 0xFFFA72, ANIMATIONS = 0x03468A };
 
 static void set_state(uint32_t object, uint8_t state) { sor1_w8(object + 0x30u, state); }
@@ -16,8 +16,8 @@ static bool counted(uint32_t at) {
     return left == 0u;
 }
 
-/* Whether the text is over; its bit is cleared. */
-static bool text_over(void) {
+/* Whether the scene has come to a new text; its bit is cleared. */
+static bool next_text(void) {
     const uint8_t answer = sor1_r8(ANSWER);
     sor1_w8(ANSWER, answer & 0xFEu);
     return (answer & 1u) != 0u;
@@ -32,7 +32,7 @@ static uint32_t make_here(uint32_t object, uint32_t group, uint8_t type) {
     return made;
 }
 
-/* Animation `offset` from its first frame, by way of `state`; state `next` (+$5A) comes after. */
+/* Go to `state`; state `next` (+$5A) comes after. */
 static void pose_to(uint32_t object, uint8_t state, uint8_t next) {
     sor1_w8(object + 0x5Au, next);
     set_state(object, state);
@@ -57,7 +57,7 @@ static void pose_done(uint32_t object) {
     set_state(object, sor1_r8(object + 0x5Au));
 }
 
-/* State 0: his chair's two parts, kinds $34 and $38 (their addresses to +$50 and +$52). */
+/* State 0: the two objects with him, kinds $34 and $38 (their addresses to +$50 and +$52). */
 static void chair_start(uint32_t object) {
     sor1_w32(object + 4u, ANIMATIONS);
     flags_on(object, 0x40u);
@@ -84,7 +84,7 @@ static void chair_leave(uint32_t object) {
 
 /* @routine $00B37E
  * A jump to $012B5C: the boss in his chair. States 1 to 9 and $17 lead the talk by the answers;
- * they go by way of $C and $D (a time), $E and $F (a text's time), $10 and $11 (a text's end) or
+ * they go by way of $C and $D (a time), $E and $F (a text's time), $10 and $11 (the scene's next text) or
  * $12 to $14 (two frames) to the state at +$5A. The original's table of answers in state 3
  * has places for 1 to 3 only, and the one of states for 0 to $17. */
 void sor1_boss_chair(uint32_t object) {
@@ -92,7 +92,7 @@ void sor1_boss_chair(uint32_t object) {
     switch (state) {
     case 0x00u: chair_start(object); break;
     case 0x01u:
-        if (!text_over()) return;
+        if (!next_text()) return;
         sor1_w16(object + 0x54u, 0x3Cu);
         pose_to(object, 0x0Cu, 2u);
         break;
@@ -101,7 +101,7 @@ void sor1_boss_chair(uint32_t object) {
         speak(object, 3u);
         break;
     case 0x03u: {
-        if (!text_over()) return;
+        if (!next_text()) return;
         const uint8_t answer = sor1_r8(ANSWER) >> 4;
         if (answer == 1u) {
             speak(object, 7u);
@@ -130,7 +130,7 @@ void sor1_boss_chair(uint32_t object) {
         break;
     case 0x08u: speak(object, 9u); break;
     case 0x09u: {
-        if (!text_over()) return;
+        if (!next_text()) return;
         const uint8_t answer = sor1_r8(ANSWER) & 0xF0u;
         sor1_w8(ANSWER, answer);
         speak(object, answer == 0x20u ? 0x0Au : 0x17u);
@@ -160,7 +160,7 @@ void sor1_boss_chair(uint32_t object) {
         break;
     case 0x10u: pose_shown(object, 0x2Au); break;
     case 0x11u:
-        if (!text_over()) return;
+        if (!next_text()) return;
         sor1_w8(object + 0x0Au, 0u);
         pose_done(object);
         break;
@@ -192,11 +192,11 @@ void sor1_boss_chair(uint32_t object) {
         break;
     case 0x16u:
         if (!counted(object + 0x54u)) return;
-        (void)text_over();
+        (void)next_text();
         pose_to(object, 0x10u, 8u);
         break;
     case 0x17u:
-        if (text_over()) speak(object, 4u);
+        if (next_text()) speak(object, 4u);
         break;
     default: break;
     }
@@ -342,7 +342,7 @@ static void beaten(uint32_t object, uint32_t link, uint8_t bit) {
 
 /* @routine $00B39C
  * A jump to $014318: watches two bosses of kind $30 (+$50 and +$52) until both are beaten: the
- * stage's clock ($FFFB0C) and $FFFA71 are set then, or, with +$40, it ends in sor1_enemy_off(). The original
+ * stage ends then with a fade ($FFFA71, $FFFB0C), or, with +$40, it ends in sor1_enemy_off(). The original
  * looks for the second one again and again while the first in the group has its +$41 set, which
  * would not end. */
 void sor1_boss_pair(uint32_t object) {

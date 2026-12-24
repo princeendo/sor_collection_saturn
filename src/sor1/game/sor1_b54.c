@@ -14,7 +14,7 @@ static bool bit_take(uint32_t address, uint8_t bit) {
     return (before & bit) != 0u;
 }
 
-/* Go on in `state`, its animation from the start (+$5B). */
+/* Go to `state`, from its first step (+$5B). */
 static void state_go(uint32_t object, uint8_t state) {
     sor1_w8(object + 0x5Bu, 0u);
     sor1_w8(object + 0x30u, state);
@@ -143,7 +143,7 @@ static uint8_t part_touch(uint32_t part) {
 }
 
 /* @routine $017858
- * A boss's part of type $97: before the boss (+$6E); it goes when the boss leaves state 2. */
+ * A boss's part of type $97: before the boss (+$6E); from its state 1 it goes when the boss leaves state 2. */
 void sor1_boss_part_97_step(uint32_t part) {
     (void)part_touch(part);
     const uint32_t boss = sor1_r16(part + 0x6Eu);
@@ -259,9 +259,10 @@ static bool only_first(void) { return sor1_r8(0xFFFF18u) == 1u; }
 
 /* @inside $0121DA
  * Begin to write a text of four lines, eight in the other font, of 25 cells: they are made at
- * $FF9000, and sent a letter at a time (text_letter()). `who` is who speaks, for $FFFA78. */
-static void text_wide(uint8_t who, uint32_t other, uint32_t own) {
-    if (who != 0u) sor1_w8(0xFFFA78u, who);
+ * $FF9000, and sent a letter at a time (text_letter()). `answer` is for
+ * the boss in his chair ($FFFA78), and 0 leaves it. */
+static void text_wide(uint8_t answer, uint32_t other, uint32_t own) {
+    if (answer != 0u) sor1_w8(0xFFFA78u, answer);
     text_next();
     sor1_w16(0xFFDE08u, 0u);
     sor1_w16(0xFFDE0Au, 0x0202u);
@@ -270,7 +271,7 @@ static void text_wide(uint8_t who, uint32_t other, uint32_t own) {
     sor1_text_lines(by_language(other, own), 0xFF9000u, 25u);
 }
 
-/* Every $FFDE0B frames queue the next letter, two cells one above the other, with a sound. */
+/* Every $FFDE0B frames queue the next letter, two cells one above the other, with a sound unless the lower is blank. */
 static void text_letter(void) {
     const uint8_t wait = (uint8_t)(sor1_r8(0xFFDE0Au) - 1u);
     sor1_w8(0xFFDE0Au, wait);
@@ -418,7 +419,7 @@ void sor1_scene_step(void) {
         text_next();
         bits_clear(asked() + 0x59u, 0x10u);
         return;
-    case 17: { /* the boss's helper, of type $1A */
+    case 17: { /* a wall that breaks at once, of type $1A */
         uint32_t object;
         if (!bit_take(0xFFFA78u, 2u)) return;
         (void)sor1_free_d100(&object);

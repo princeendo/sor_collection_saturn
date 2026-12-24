@@ -133,7 +133,8 @@ static void holder_comes(uint32_t enemy) {
     go_or(enemy, 0x0C00u);
 }
 
-/* State 12: it stands until the target turns its back, $28 frames at the most. */
+/* State 12: it stands at its place by the target until that one turns its back (8), $28 frames at
+ * the most. */
 static void holder_stands(uint32_t enemy) {
     if (once(enemy, 1u)) {
         frames_go(enemy, false);
@@ -150,7 +151,7 @@ static void holder_stands(uint32_t enemy) {
 }
 
 /* State 8: it runs at the target's back, to hold it (9) or, when that one holds somebody or is
- * held already, to strike it (12). */
+ * held already, to strike it and stand again (12). */
 static void holder_runs(uint32_t enemy) {
     if (once(enemy, 1u)) {
         if (!sor1_aim(enemy)) return;
@@ -176,7 +177,7 @@ static void holder_runs(uint32_t enemy) {
 }
 
 /* State 9: it holds the player at +$3E, which moves with it, until that one is in another
- * state. A blow on the enemy frees the player (+$7D 5); +$7D 8 is a throw by it. */
+ * state. A blow on the enemy frees the player (+$7D 5); +$7D 8 is a throw by the player. */
 static void holder_holds(uint32_t enemy) {
     if (once(enemy, 1u)) {
         sor1_w16(enemy + 0x5Au, sor1_r16(enemy + 0x3Eu));
@@ -424,7 +425,7 @@ static void puncher_stands(uint32_t enemy) {
     state(enemy, at_depth(enemy) ? 0x0900u : 0x0100u);
 }
 
-/* State 12: it stands for a time at random. */
+/* State 12: it stands for a time by the frame count ($FFFB09). */
 static void puncher_rests(uint32_t enemy) {
     if (once(enemy, 1u)) {
         (void)sor1_animation_face(enemy, 0u);
