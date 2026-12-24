@@ -98,3 +98,7 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2b-play` | 5 | `55d4df3b` | 1 issue: the comment of `hit()` on a held boss's facing | none | No | No change: the claim does not hold, `$017CC2` clears +9 before the bit is set |
 | `M3.2b-foes` | 4 | `55d4df3b` | 2 issues: where a boss held from behind stands; three sites rows' lists of states | 2 issues: a variable named for the wrong side in `boss_58_holds()`; the comment of `touched()` leaves out a second player | No | Yes |
 | `M3.2b-things` | 5 | `55d4df3b` | 2 issues: the nine sites rows; `press_down()` makes four parts, not one for each table word | 1 issue: the nine sites rows | No | Yes; the rows belong to foes |
+| `M3.2b-check` | 5 | `f1a7c1c5` | none | none | Yes | the next commit changes a sites row (part foes) |
+| `M3.2b-base` | 6 | `f1a7c1c5` | none | none | Yes | gate passed: four clean rounds, the last two on the final files |
+| `M3.2b-play` | 6 | `f1a7c1c5` | none; withdraws the issue of round 5 | none | Yes | |
+| `M3.2b-things` | 6 | `f1a7c1c5` | none | none | Yes | |
