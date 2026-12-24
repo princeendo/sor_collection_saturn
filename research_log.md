@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-24 — M1.1: launcher art and the gallery packer (Host)
+
+- 17 clean-room pictures (covers, spines, backs, font, icons) and `tools/pack/pack_gallery.py`: every collection disc now has
+  `/GALLERY/COVERS.PAK` (479,232 B), and a pack of pages for each game with files in `local/art/gallery/`
+  ([record](research/m1.1-launcher-art.md), [README](assets/launcher/README.md)).
+- Your own covers and pages replace or join them; a misplaced, misnamed or damaged file stops the build with its name.
+- Every collection build now needs macOS `sips`. Nothing here has run on an emulator or a Saturn. Next: `M1.2` draws them.
+
 ## 2026-12-24 — M3.2c: the native *SoR1* equals the cartridge over whole games (Host)
 
 - All 19 routes on their own console and on a Japanese one, the four Japanese routes on a USA one, and 480 random games
