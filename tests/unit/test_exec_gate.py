@@ -7,6 +7,7 @@ import os
 import re
 import struct
 import zlib
+from collections import defaultdict
 from pathlib import Path
 
 import pytest
@@ -343,3 +344,32 @@ def test_run_ends_an_emulator_that_records_nothing(
     pid = int(next(raw.glob("t.*/pid")).read_text(encoding="utf-8"))
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
+
+
+@pytest.mark.parametrize("locked", [True, False])
+def test_the_song_test_fails_when_the_channels_are_apart(
+    locked: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    play = {
+        "seams": [],
+        "locked": locked,
+        "left_resid_db": -60.0,
+        "right_resid_db": -60.0,
+        "left_gain": 0.84,
+        "events": [],
+        "scan_complete": True,
+        "quiet_max_rms": 1.0,
+    }
+    monkeypatch.setattr(
+        "tools.saturn.audio_gate.check", lambda *_: {"plays": [play, play]}
+    )
+    run = tmp_path / "run"
+    stream = tmp_path / "build" / "cd" / "AUDIO" / "X.ADP"
+    for f in (run / "capture.wav", stream):
+        f.parent.mkdir(parents=True)
+        f.touch()
+    checks = exec_gate.check_audio(
+        defaultdict(int), "none", tmp_path / "build", run, track="X.ADP"
+    )
+    rows = [ok for name, ok, _ in checks if "matches the host decode" in name]
+    assert rows == [locked, locked]

@@ -70,7 +70,9 @@ for cart in none extram4; do
             ./invenv.sh python -m tools.saturn.exec_gate "$@" --flow none || true
             ./invenv.sh python -m tools.saturn.audio_gate "$dir/$cart".*/capture.wav "$AUDIO/AUDIO/$song.ADP" \
                 --wraps 1 --out "$dir/$cart.json" &&
-                ! grep -q '"scan_complete": false' "$dir/$cart.json" && echo "GATE PASS (audio_gate alone, 1 wrap)"
+                ! grep -qE '"scan_complete": false|"side": "both"' "$dir/$cart.json" &&
+                [ "$(grep -cE '"audio_(starves|late|cd_errors)": 0,?$' "$dir/$cart".*/diag.json)" = 3 ] &&
+                echo "GATE PASS (audio_gate alone, 1 wrap)"
         else
             ./invenv.sh python -m tools.saturn.exec_gate "$@" --flow audio --track "$song.ADP"
         fi

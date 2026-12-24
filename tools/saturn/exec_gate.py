@@ -660,10 +660,12 @@ def check_audio(
         checks.append(
             (
                 f"play {i + 1} matches the host decode (fit window)",
-                max(play["left_resid_db"], play["right_resid_db"]) < -40,
+                play["locked"]
+                and max(play["left_resid_db"], play["right_resid_db"]) < -40,
                 f"residual L {play['left_resid_db']:.1f} dB, "
                 f"R {play['right_resid_db']:.1f} dB, "
-                f"gain {play['left_gain']:.4f}",
+                f"gain {play['left_gain']:.4f}, channels "
+                f"{'together' if play['locked'] else 'apart or not found'}",
             )
         )
     events = [e for play in res["plays"] for e in play["events"]]
