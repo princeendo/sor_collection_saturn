@@ -412,8 +412,8 @@ its VBlank handler runs longer than a frame (`D-140`). No data rule like
   reference's lost ticks as given (recommended: nobody can feel one tick in an
   hour, and it needs no new exception in `AGENTS.md`).
 - (B) A new exception that models the handler's time.
-- `M3.2c` carries it out: the parity run is told at which frames the reference
-  lost a tick, and any other difference in ticks fails.
+- `M3.2c` carried it out ([record](../research/m3.2c-sor1-campaign-parity.md)): the native logic waits only on
+  the frames where the reference lost a tick, and any other difference in ticks fails.
 
 ## SoR2's songs start with a small step (M3.1c review, 2026-12-22)
 

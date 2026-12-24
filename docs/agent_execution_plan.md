@@ -726,11 +726,11 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.2c Verify SoR1 host campaign equivalence
 
 - **Purpose & requirement served:** Prove integrated host whole-game equivalence for `src/sor1/game/` across all `USA` (`$A0`) and `JP` (`$20`) campaigns (`R1`, `R5`, `R6`, `R8`).
-- **Current status:** `Blocked` on `M3.2b`.
+- **Current status:** In review ([record](../research/m3.2c-sor1-campaign-parity.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Run `tests/parity/sor1_native_run.sh` across all 1P, 2P, team-throw/vault, police-car bazooka/napalm, Stage 1–8, continue/game-over, 1P good ending, and 2P good/bad betrayal ending routes in both `USA` (`ntsc-u`) and `JP` (`ntsc-j`) modes; verify negative failure cases (idle, mutant, etc.) are rejected; fix any campaign-level register hand-on or cartridge-read gaps.
   - *Exclusions:* Saturn runtime integration belongs to `M3.3-*`.
-  - *Deliverables:* `research/m3.2c-sor1-campaign-parity.md` (proposed) and green `sor1_native_run.sh`.
+  - *Deliverables:* `research/m3.2c-sor1-campaign-parity.md` and green `sor1_native_run.sh`.
 - **Relevant files, modules, interfaces & reference documents:** `src/sor1/game/**`, `tests/parity/sor1_native_run.{c,sh}`, `docs/discoveries.md` (`D-124`, `D-134`).
 - **Prerequisites & dependency IDs:** `M3.2b`.
 - **Observable acceptance criteria:**
@@ -738,7 +738,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `V5`, `V6` (*SoR1* all routes, `USA` + `JP`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Record any new cross-routine register contract or lost-tick finding in `docs/discoveries.md` and `known_unknowns.md`.
 - **Known uncertainties & replanning conditions:** *SoR1*'s lost ticks (`D-140`) are settled (Colin, 2026-12-22): the native game does not lose them, and the parity run takes the reference's lost ticks as given. Any other tick difference fails.
-- **Execution readiness & blockers:** `Blocked` on `M3.2b`.
+- **Execution readiness & blockers:** `In progress`: in review; `M3.2b` is Done.
 
 ### M3.3-slice Bring up the first native SoR1 build
 
