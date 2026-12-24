@@ -243,6 +243,8 @@ def test_audio_gate_aligns_a_song_whose_channels_start_apart() -> None:
     res = audio_gate.check_play(cl, cr, blob, start, 1)
     assert res["locked"] and res["seamless"], res
     assert [e["side"] for e in res["events"]] == ["left"]
+    late = audio_gate.check_play([0] * 1500 + cl, cr + [0] * 1500, blob, int(tau), 1)
+    assert late["left_resid_db"] <= -20 and not late["locked"], late
 
 
 def _seam_case() -> tuple[bytes, adp.AdpHeader, list[int], list[int], float, int]:

@@ -74,8 +74,8 @@ SIDE_RATIO = (
 # after a stop, at most 3 (M2.1b review, S2_13 and S2_18 captures). The quietest
 # 0.4 s of a looping stream peaks at 892 in the file, 752 at the output (S2_08; all
 # 43 streams decoded, M3.1c), but for S1_91's first 0.65 s, before any seam, and S2_0B.
-# shortcut: S2_0B's loop ends in 5 s of silence, so its seam rows compare nothing. The
-# scan for effects still checks its repeats: it holds them to the first pass's timing.
+# shortcut: S2_0B's repeats are silent (its last sound is at 8.6 s), so its seam rows
+# compare nothing and a recording cannot show whether it loops.
 STOP_LEVEL = 16
 
 
@@ -283,8 +283,8 @@ def check_play(
         row["seamless"] = ok
         out["seams"].append(row)
     # A fit that never locked (wrong start, wrong stream) must not pass on its
-    # seams (M2.3-audio step 8).
-    out["locked"] = all(
+    # seams (M2.3-audio step 8), nor a channel that lags the other.
+    out["locked"] = abs(taus["left"][0] - taus["right"][0]) < MAX_DTAU and all(
         0.5 <= out[f"{c}_gain"] <= 1.2 and out[f"{c}_resid_db"] <= -20
         for c in ("left", "right")
     )

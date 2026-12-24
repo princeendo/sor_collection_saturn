@@ -112,3 +112,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2b-check` | 8 | `f434ad3a` | none | none | Yes | gate passed: rounds 3, 5, 7 and 8 clean, the last two on the final files |
 | `M3.2b-foes` | 8 | `f434ad3a` | none | none | Yes | |
 | `M3.2b-foes` | 9 | `f434ad3a` | none | none | Yes | gate passed: rounds 7, 8 and 9 clean, on the final files |
+| `M3.1c-songtest` | 1 | `973161e8` | 2 issues: the `S2_0B` comment is wrong (its repeats are silent); one channel can lag the other and still pass | 4 issues: no kept report of the *SoR2* song runs; the `S2_0B` comment; `exec_gate.py` leaves the emulator running when no recording appears, and its wait has no test; `research/m3.1c-sor1-packer.md:88` is out of date | No | A's two (the second is B's too); B's other three are open |
