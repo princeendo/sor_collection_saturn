@@ -215,8 +215,9 @@ static bool held(uint32_t boss, uint32_t *target) {
 
 /* @inside $017B52
  * Whether the handler ends here. Who touches the boss (sor1_touch()): `touch` is how, and
- * `target` becomes the other one, but for 4, which also lets go of the boss. 3 holds it, 2
- * and 5 hit it; an object of type $0C that hits it on the ground sends it to state 9. */
+ * `target` becomes the other one, but for 4, which also lets go of the boss. 3 holds it, unless
+ * another player has it: then that one is the target and the other's hold is cleared. 2 and 5
+ * hit it; an object of type $0C that hits it on the ground sends it to state 9. */
 static bool touched(uint32_t boss, uint32_t *target, uint8_t *touch) {
     const uint32_t before = *target;
     *touch = sor1_touch(boss);
@@ -1324,9 +1325,9 @@ static void boss_58_leap(uint32_t boss) {
  * hold begins (+$78). */
 static void boss_58_holds(uint32_t boss, uint32_t target, uint8_t frame) {
     const uint16_t x = sor1_r16(boss + 0x10u);
-    const bool right = x >= sor1_r16(target + 0x10u), behind = right != faces_left(target);
-    const uint8_t how = behind ? 2u : 3u;
-    const uint16_t aside = behind ? 0x2Cu : 0x18u;
+    const bool right = x >= sor1_r16(target + 0x10u), in_front = right != faces_left(target);
+    const uint8_t how = in_front ? 2u : 3u;
+    const uint16_t aside = in_front ? 0x2Cu : 0x18u;
     sor1_w8(boss + 0x78u, frame);
     sor1_w8(boss + 0x67u, 0u);
     (void)add8(boss + 0x30u, 1u);
@@ -1337,7 +1338,7 @@ static void boss_58_holds(uint32_t boss, uint32_t target, uint8_t frame) {
     sor1_w32(target + 0x18u, sor1_r32(boss + 0x4Cu));
     sor1_left_d2 = (uint16_t)(right ? 0u - aside : aside);
     sor1_w16(target + 0x10u, (uint16_t)(x + sor1_left_d2));
-    animation(boss, (uint16_t)((behind ? 0x30u : 0x34u) | (right ? 2u : 0u)));
+    animation(boss, (uint16_t)((in_front ? 0x30u : 0x34u) | (right ? 2u : 0u)));
 }
 
 /* Change bit 1 of +$7B, which picks its ways; not for one of two. Whether it did. */
