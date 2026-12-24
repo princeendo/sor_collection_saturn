@@ -154,7 +154,8 @@ void sor1_throw_step(uint32_t object) {
 void sor1_place_3e(uint32_t object) { place_copy(object, sor1_r16(object + 0x3Eu)); }
 
 /* @routine $015604
- * Speeds that throw an object up and the way the one at +$5C faces; +$5E slows it in X. */
+ * Speeds that throw an object up and the way the one at +$5C faces; +$5E is added to its speed in X
+ * by sor1_bounce(). */
 void sor1_thrown_speed(uint32_t object) {
     const bool left = (sor1_r8(sor1_r16(object + 0x5Cu) + 9u) & 2u) != 0u;
     sor1_w32(object + 0x5Eu, left ? 0u - 0x3000u : 0x3000u);

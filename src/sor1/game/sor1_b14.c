@@ -37,7 +37,8 @@ static uint16_t apart(uint16_t a, uint16_t b) {
 
 /* @routine $016D40
  * The player a boss goes for (A1): the one it has (+$64) while +$66 is set, the only one,
- * or the nearer; one within $78 pixels goes first, by the way +$5D says. */
+ * or the nearer; but with +$5D set, one within $78 pixels sends it after the other (player
+ * 2 is looked at first for 1, player 1 above). */
 uint32_t sor1_boss_target(uint32_t boss) {
     const uint32_t one = 0xFFB800u, two = 0xFFB880u;
     if (sor1_r8(boss + 0x66u) != 0u) return 0xFF0000u | sor1_r16(boss + 0x64u);

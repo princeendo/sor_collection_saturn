@@ -19,8 +19,7 @@
 # (the first @mutant of tests/parity/sor1/$MUTANT_ENTRY.c). Each must be rejected by
 # the comparison, the first two at that tick, or the run is a FAIL.
 #
-# Until M3.2b has lifted the reset, native mode fails at tick 0 with
-# "native code not lifted: $000208", the planted faults with it.
+# The report's first line names the source it was built from (sor1_native_source).
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -42,7 +41,7 @@ case $mode in
     *) echo "MODE is native or reference" >&2; exit 2 ;;
 esac
 report="$out/native_run.txt"
-: > "$report" # before the build: an old report must not outlive a failed one
+sor1_native_source > "$report" # before the build: an old report must not outlive a failed one
 core=${CORE:-}
 if [ -z "$core" ]; then
     ./invenv.sh python -m tools.pack.pack_sor1 "$out/packs" --rom "$rom" > "$out/pack.out"

@@ -84,7 +84,7 @@ void sor1_pads_ignore(void) {
 }
 
 /* $010542, shared with $010534: colours at `src` into the palette buffer
- * `palette`. A word is 0000BBB4GGG8RRRE with the colour's number in the bits a
+ * `palette`. A word is 0000BBB8GGG4RRRE with the colour's number in the bits a
  * colour does not use: 4 its line's low bit, 8 the high bit, the top four its
  * place in the line; bit 0 set marks the last. Returns the address after it. */
 uint32_t sor1_palette_words(uint32_t src, uint32_t palette) {

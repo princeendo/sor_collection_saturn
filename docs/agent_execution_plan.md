@@ -717,7 +717,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Relevant files, modules, interfaces & reference documents:** `src/common/sor_fiber.h`, `src/sor1/game/` (proposed), `tests/parity/sor1/` (proposed), `tools/decomp/{verify_coverage.py,coverage_gate.py}`, `docs/discoveries.md` (`D-039`, `D-115`, `D-118`, `D-120`, `D-124`, `D-134`).
 - **Prerequisites & dependency IDs:** `M3.2a`.
 - **Observable acceptance criteria:**
-  - `verify_coverage static --defer-sound` exits `0` (`0` open entries, `0` duplicate `@routine` tags, `0` reachable `sor1_outside_slice` traps); every lifted spec passes ASan/UBSan parity + mutant rejection (`V5`); `__end <= 0x060F8000` tracked per wave.
+  - `verify_coverage static --defer-sound` exits `0` (`0` open entries, `0` duplicate `@routine` tags, `0` reachable `sor1_outside_slice` traps); every lifted spec passes ASan/UBSan parity + mutant rejection (`V5`); the game code's SH-2 size recorded (`saturn/game_size.sh sor1`; no program links it yet, so `__end <= 0x060F8000` is checked in `M3.3-slice`).
 - **Validation commands & expected results:** `V1`, `V3`, `V5`, `V12` -> all `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Disallow partial `@routine` tags on multi-stage/multi-ending dispatchers from the first commit so `D-120` cannot recur.
 - **Known uncertainties & replanning conditions:** None beyond lifting discoveries fed back through `research_log.md`.

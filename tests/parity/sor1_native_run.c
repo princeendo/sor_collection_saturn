@@ -24,8 +24,7 @@
  *   takes the call there. Writes to the sound hardware are not compared.
  * - $FFFF44, the console's version byte, must be $A0 on ntsc-u and $20 on ntsc-j.
  *
- * sor1_reset() is not lifted yet (M3.2b): the weak one below stops the run at its
- * address. --reference-only checks the reference's side alone. --plant-wram and
+ * --reference-only checks the reference's side alone. --plant-wram and
  * --plant-vdp flip one native bit at that tick, which the run must reject.
  *
  * Usage: sor1_native_run ROM CORE.PAK SCRIPT CONSOLE RUN_DIR

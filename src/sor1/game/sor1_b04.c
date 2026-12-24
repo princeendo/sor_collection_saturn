@@ -100,9 +100,8 @@ void sor1_frame_box(uint32_t object) {
 }
 
 /* @routine $003BAE
- * Whether `solid` stops `object` at X `x` and depth `z`. If it does, the object's
- * last step is taken back, and one that moved in X alone is put at the solid's side
- * and stopped. A type $45 in motion stops a player (type 1) and changes nothing. */
+ * Whether `solid` stops `object` at X `x` and depth `z`. If it does, the object
+ * is stopped and its last step taken back; one that moved in X alone is put at the solid's side. A type $45 in motion stops a player (type 1) and changes nothing. */
 bool sor1_solid_stops(uint32_t object, uint32_t solid, uint16_t x, uint16_t z) {
     const uint8_t type = sor1_r8(solid);
     if (sor1_r8(object) == 1u && type == 0x45u && sor1_r32(solid + 0x1Cu) != 0u) return true;

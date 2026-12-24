@@ -1,0 +1,185 @@
+address	reason
+$000D70	@inside (sor1_b81.c): an instruction inside $000446; JMP at $000F42; in the table at $00044C
+$00108E	@routine (sor1_b67_cold.c): an instruction inside $009170; JMP at $00919A
+$00114A	@inside (sor1_b67_cold.c): an instruction inside $009170; in the table at $0010C0
+$00117C	@inside (sor1_b67_cold.c): an instruction inside $00117A; in the table at $0010C0
+$00235A	@inside (sor1_b31.c): an instruction inside $002310; Bcc at $002278, Bcc at $00231A
+$0033E4	@inside (sor1_b31.c): an instruction inside $003360; Bcc at $002554, Bcc at $002A0A, Bcc at $003364, Bcc at $003366 and 3 more
+$003496	@inside (sor1_b31.c): an instruction inside $003360; JMP at $0025A0, Bcc at $00346C; in the table at $0033C8
+$0034E6	@inside (sor1_b31.c): an instruction inside $003360; JMP at $0024E6; in the table at $0033C8
+$0034EA	@inside (sor1_b31.c): an instruction inside $003360; JMP at $0025DA; in the table at $0033C8
+$00384E	@inside (sor1_b30.c): an instruction inside $002158; JMP at $001FD6, JMP at $00216E
+$003914	@inside (sor1_b30.c): an instruction inside $002174; JMP at $001FE4, JMP at $00217C
+$004CD0	@inside (sor1_b34.c): an instruction inside $002B48; JMP at $001F1C
+$005256	@inside (sor1_b80.c): an instruction inside $005254; in the table at $005230, $00B194
+$005278	@inside (sor1_b80.c): an instruction inside $005222; in the table at $005230, $00B194
+$00529A	@inside (sor1_b80.c): an instruction inside $005222; in the table at $005230, $00B194
+$0052AE	@inside (sor1_b80.c): an instruction inside $005222; in the table at $005230, $00B194
+$0053A2	@inside (sor1_b80.c): an instruction inside $005222; in the table at $005230, $00B194
+$0053E0	@inside (sor1_b80.c): an instruction inside $005222; in the table at $005230, $00B194
+$0055C6	@inside (sor1_b80.c): an instruction inside $005534; Bcc at $00546E, Bcc at $00553E; in the table at $005442
+$0056F6	@inside (sor1_b65.c): an instruction inside $0056E6; in the table at $0056EA, $00B194
+$0057D2	@inside (sor1_b65.c): an instruction inside $0056E6; in the table at $0056EA, $00B194
+$00599E	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005A12	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005A96	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005ACC	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005B16	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005B22	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005B40	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005B94	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005BA4	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005BEC	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$005BF8	@inside (sor1_b64.c): an instruction inside $00597C; BRA at $005C1A; in the table at $005980, $00B194
+$005C0E	@inside (sor1_b64.c): an instruction inside $00597C; in the table at $005980, $00B194
+$006416	@inside (sor1_b64.c): an instruction inside $0063F6; in the table at $006406, $00B194
+$006448	@inside (sor1_b64.c): an instruction inside $0063F6; in the table at $006406, $00B194
+$0064F2	@inside (sor1_b64.c): an instruction inside $0063F6; in the table at $006406, $00B194
+$006532	@inside (sor1_b64.c): an instruction inside $0063F6; in the table at $006406, $00B194
+$00653E	@inside (sor1_b64.c): an instruction inside $0063F6; in the table at $006406, $00B194
+$00656E	@inside (sor1_b64.c): an instruction inside $00654E; in the table at $00655E, $00B194
+$0065BE	@inside (sor1_b64.c): an instruction inside $00654E; in the table at $00655E, $00B194
+$0065DC	@inside (sor1_b64.c): an instruction inside $00654E; in the table at $00655E, $00B194
+$006618	@inside (sor1_b64.c): an instruction inside $00654E; in the table at $00655E, $00B194
+$0066C4	@inside (sor1_b64.c): an instruction inside $00654E; in the table at $00655E, $00B194
+$006748	@inside (sor1_b63.c): an instruction inside $00673C; in the table at $006740, $00B194
+$0067B6	@inside (sor1_b63.c): an instruction inside $0067A4; in the table at $0067A8, $00B194
+$0067F2	@inside (sor1_b63.c): an instruction inside $0067A4; in the table at $0067A8, $00B194
+$006810	@inside (sor1_b63.c): an instruction inside $0067A4; in the table at $0067A8, $00B194
+$006828	@inside (sor1_b63.c): an instruction inside $0067A4; in the table at $0067A8, $00B194
+$006856	@inside (sor1_b63.c): an instruction inside $0067A4; in the table at $0067A8, $00B194
+$00686E	@inside (sor1_b63.c): an instruction inside $006862; in the table at $006866, $00B194
+$00688A	@inside (sor1_b63.c): an instruction inside $006862; in the table at $006866, $00B194
+$0068A0	@inside (sor1_b63.c): an instruction inside $006894; in the table at $006898, $00B194
+$0068AE	@inside (sor1_b63.c): an instruction inside $006894; in the table at $006898, $00B194
+$006A70	@inside (sor1_b61.c): an instruction inside $006A66; JMP at $0068EE, JMP at $006910, JMP at $006932, JMP at $006954 and 14 more
+$006D56	@inside (sor1_b63.c): an instruction inside $006D40; in the table at $006D44, $00B194
+$006D72	@inside (sor1_b63.c): an instruction inside $006D40; BRA at $006DAE; in the table at $006D44, $00B194
+$006D88	@inside (sor1_b63.c): an instruction inside $006D40; in the table at $006D44, $00B194
+$006D94	@inside (sor1_b63.c): an instruction inside $006D40; in the table at $006D44, $00B194
+$006DB2	@inside (sor1_b63.c): an instruction inside $006D40; in the table at $006D44, $00B194
+$006DEE	@inside (sor1_b63.c): an instruction inside $006DEA; in the table at $006DE6, $00B194
+$006E0E	@inside (sor1_b63.c): an instruction inside $006DDC; in the table at $006DE6, $00B194
+$006E46	@inside (sor1_b63.c): an instruction inside $006E2A; in the table at $006E3A, $00B194
+$006E60	@inside (sor1_b63.c): an instruction inside $006E2A; in the table at $006E3A, $00B194
+$006E7E	@inside (sor1_b63.c): an instruction inside $006E2A; in the table at $006E3A, $00B194
+$006E94	@inside (sor1_b63.c): an instruction inside $006E2A; in the table at $006E3A, $00B194
+$006EB2	@inside (sor1_b63.c): an instruction inside $006E9E; in the table at $006EA2, $00B194
+$006EC2	@inside (sor1_b63.c): an instruction inside $006E9E; in the table at $006EA2, $00B194
+$006F4A	@inside (sor1_b63.c): an instruction inside $006E9E; in the table at $006EA2, $00B194
+$006F5E	@inside (sor1_b63.c): an instruction inside $006E9E; in the table at $006EA2, $00B194
+$006F6A	@inside (sor1_b63.c): an instruction inside $006E9E; in the table at $006EA2, $00B194
+$006F94	@inside (sor1_b63.c): an instruction inside $006F7C; in the table at $006F88, $00B194
+$006FEE	@inside (sor1_b63.c): an instruction inside $006F7C; in the table at $006F88, $00B194
+$007056	@inside (sor1_b63.c): an instruction inside $006F7C; in the table at $006F88, $00B194
+$00706E	@inside (sor1_b63.c): an instruction inside $006F7C; Bcc at $006F80, Bcc at $007064
+$00707C	@inside (sor1_b63.c): an instruction inside $006F7C; in the table at $006F88, $00B194
+$0071EE	@inside (sor1_b63.c): an instruction inside $0071DC; in the table at $0071E6, $00B194
+$0071FE	@inside (sor1_b63.c): an instruction inside $0071DC; in the table at $0071E6, $00B194
+$00766E	@inside (sor1_b64.c): an instruction inside $00766A; in the table at $007666, $00B194
+$007678	@inside (sor1_b64.c): an instruction inside $007662; in the table at $007666, $00B194
+$0077EC	@inside (sor1_b64.c): an instruction inside $0077B6; in the table at $0077BA, $00B194
+$0077FC	@inside (sor1_b64.c): an instruction inside $0077F6; in the table at $0077BA, $00B194
+$007A8E	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007AA4	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007ADE	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007B48	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007BFA	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007C36	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007C4A	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007C68	@inside (sor1_b64.c): an instruction inside $007A6C; in the table at $007A76, $00B194
+$007C7C	@inside (sor1_b63.c): an instruction inside $007C78; in the table at $007C74, $00B194
+$007C94	@inside (sor1_b63.c): an instruction inside $007C78; in the table at $007C74, $00B194
+$007D56	@inside (sor1_b63.c): an instruction inside $007D4A; in the table at $007D4E, $00B194
+$007D88	@inside (sor1_b63.c): an instruction inside $007D7A; in the table at $007D7E, $00B194
+$007DAA	@inside (sor1_b63.c): an instruction inside $007D7A; in the table at $007D7E, $00B194
+$007DC4	@inside (sor1_b63.c): an instruction inside $007D7A; in the table at $007D7E, $00B194
+$007DFC	@inside (sor1_b63.c): an instruction inside $007DF0; in the table at $007DF4, $00B194
+$007E2C	@inside (sor1_b63.c): an instruction inside $007E28; in the table at $007E24, $00B194
+$007E42	@inside (sor1_b63.c): an instruction inside $007E20; in the table at $007E24, $00B194
+$008E3E	@inside (sor1_b64_cold.c): an instruction inside $008E2C; in the table at $008E30, $00B194
+$008E7C	@inside (sor1_b64_cold.c): an instruction inside $008E2C; in the table at $008E30, $00B194
+$008E96	@inside (sor1_b64_cold.c): an instruction inside $008E2C; in the table at $008E30, $00B194
+$0090AA	@inside (sor1_b69_cold.c): an instruction inside $00904E; Bcc at $009068
+$00933C	@inside (sor1_b72.c): an instruction inside $00D606; JMP at $00D6B6, JMP at $00DDD4, JMP at $00E946, JMP at $00F0F0 and 1 more
+$00991A	@inside (sor1_b72.c): an instruction inside $00D606; JMP at $00A374, JMP at $00D986, Bcc at $00EA7E, JMP at $00F2B6; in the table at $00B194, $00D60A, $00D99E, $00DD7C, $00E32A, $00E4D6, $00E8F4, $00F03C, $00F282, $00F7D4
+$009B36	@inside (sor1_b72.c): an instruction inside $00D606; in the table at $00B194, $00D60A, $00D99E, $00DD7C, $00E32A, $00E4D6, $00E8F4, $00F03C, $00F282, $00F7D4
+$009D16	@inside (sor1_b72.c): an instruction inside $00D606; JMP at $00D648; in the table at $00B194, $00D99E, $00DD7C, $00E4D6, $00E8F4, $00F03C, $00F282, $00F7D4
+$00A04A	@inside (sor1_b72.c): an instruction inside $00D606; JMP at $00DBAE; in the table at $00B194, $00D60A, $00D99E, $00DD7C, $00E32A, $00E4D6, $00E8F4, $00F03C, $00F282, $00F7D4
+$00A43E	@inside (sor1_b72.c): an instruction inside $00D606; in the table at $00B194, $00D60A, $00D99E, $00DD7C, $00E32A, $00E4D6, $00E8F4, $00F03C, $00F282, $00F7D4
+$00ADA4	@inside (sor1_b69.c): an instruction inside $00AD8E; no branch to it: the code before it runs into it
+$00AE8E	@inside (sor1_b69.c): an instruction inside $009214; JMP at $009074, JMP at $0090FE, JMP at $009116, JMP at $009230
+$00AE96	@inside (sor1_b69.c): an instruction inside $00AE10; JMP at $00AE48
+$00B838	@inside (sor1_b41_cold.c): an instruction inside $00BB94; JMP at $00BBEA, JMP at $00C16A, JMP at $00C178, JMP at $00C450 and 12 more
+$00B85A	@inside (sor1_b10_cold.c): an instruction inside $00D5C8; JMP at $00D5FA
+$00B90A	@inside (sor1_b71_cold.c): an instruction inside $00BB94; BRA at $00B854
+$00BC2E	@inside (sor1_b42_cold.c): an instruction inside $00BBEE; in the table at $00BBFC, $00BC6A, $012B48
+$00BE44	@inside (sor1_b42_cold.c): an instruction inside $00BD10; JMP at $00BD3E, JMP at $00BD58, JMP at $00BD88, JMP at $00BDA4
+$00BE74	@inside (sor1_b42_cold.c): an instruction inside $00BD10; JMP at $00BE0A, JMP at $00BE1C, JMP at $00BE28
+$00BF2A	@inside (sor1_b42_cold.c): an instruction inside $00BF00; JMP at $00BEFA, JMP at $00BF24
+$00C0BC	@inside (sor1_b42_cold.c): an instruction inside $00C000; JMP at $00BFAA, JMP at $00C006, JMP at $00C070, JMP at $00C082
+$00CBAA	@inside (sor1_b43_cold.c): an instruction inside $00CA7C; JMP at $00CAAE
+$00CFAA	@inside (sor1_b43_cold.c): an instruction inside $00CD66; JMP at $00CE02, JMP at $00CEBE, JMP at $00CF6E
+$00D62A	@inside (sor1_b72.c): an instruction inside $00D606; in the table at $00B194, $00D60A, $00E32A
+$00D948	@inside (sor1_b72.c): an instruction inside $00D606; in the table at $00B194, $00D60A, $00E32A
+$00DDE6	@inside (sor1_b73.c): an instruction inside $00DD78; in the table at $00B194, $00DD7C, $00F03C
+$00E124	@inside (sor1_b73.c): an instruction inside $00DD78; in the table at $00B194, $00D99E, $00DD7C
+$00E190	@inside (sor1_b73.c): an instruction inside $00DD78; in the table at $00B194, $00D99E, $00DD7C
+$00EB6E	@inside (sor1_b74.c): an instruction inside $00E8F0; in the table at $00B194, $00E8F4, $00F7D4
+$00EBAC	@inside (sor1_b74.c): an instruction inside $00E8F0; in the table at $00B194, $00E8F4, $00F7D4
+$00EDD8	@inside (sor1_b74.c): an instruction inside $00E8F0; in the table at $00B194, $00E8F4, $00F7D4
+$00EE8A	@inside (sor1_b74.c): an instruction inside $00E8F0; in the table at $00B194, $00E8F4, $00F7D4
+$00EF0A	@inside (sor1_b74.c): an instruction inside $00E8F0; in the table at $00B194, $00E8F4, $00F7D4
+$0121DA	@inside (sor1_b54.c): an instruction inside $011B4C; JMP at $011CFA, JMP at $011E4C, JMP at $011ECC, JMP at $011FD6 and 2 more
+$0121F2	@inside (sor1_b24.c): an instruction inside $0121B0; BRA at $0121AE, BRA at $0121D8
+$012784	@inside (sor1_b65.c): an instruction inside $0056E6; JMP at $00586E
+$01292E	@inside (sor1_b49.c): an instruction inside $00B378; JMP at $0137C6, JMP at $014B62
+$013218	@inside (sor1_b49.c): an instruction inside $00B378; in the table at $012B48, $0130B4
+$0132B2	@inside (sor1_b49.c): an instruction inside $00B378; in the table at $012B48, $0130B4
+$0137CA	@inside (sor1_b49.c): an instruction inside $00B378; in the table at $012B58, $01377C
+$0154B4	@inside (sor1_b46.c): an instruction inside $00B36C; JMP at $0152D6, JMP at $0153F0
+$01586A	@inside (sor1_b53.c): an instruction inside $00B3B4; JMP at $016466, JMP at $01646C, JMP at $016BB6
+$01589C	@inside (sor1_b53.c): an instruction inside $015898; Bcc at $015860, BRA at $015866, Bcc at $015870, BRA at $015876 and 5 more
+$0158EE	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4
+$0159C2	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4
+$015ABA	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015A5A, $015BDC, $017A6A
+$015AF4	@inside (sor1_b53.c): an instruction inside $00B3B4; Bcc at $015AC6, JMP at $015D06
+$015B0A	@inside (sor1_b53.c): an instruction inside $00B3B4; Bcc at $015AFC, JMP at $015E3C
+$015B5A	@inside (sor1_b53.c): an instruction inside $00B3B4; Bcc at $015B50
+$015D0C	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4
+$015E06	@inside (sor1_b53.c): an instruction inside $00B3B4; Bcc at $015D3A
+$015EDA	@inside (sor1_b53.c): an instruction inside $00B3A2; in the table at $015858, $015E80
+$015F98	@inside (sor1_b53.c): an instruction inside $00B3A2; in the table at $015F8E, $017A6A
+$01605E	@inside (sor1_b53.c): an instruction inside $00B3A2; Bcc at $016052, Bcc at $01605A, Bcc at $0160FC, BRA at $016102
+$01606A	@inside (sor1_b53.c): an instruction inside $00B3A2; Bcc at $015FA8, Bcc at $016020, BRA at $016040, Bcc at $016048
+$016118	@inside (sor1_b53.c): an instruction inside $00B3A2; in the table at $015858, $015E80
+$0163D0	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$01647A	@inside (sor1_b53.c): an instruction inside $00B3B4; JMP at $0166D0, JMP at $016814, JMP at $016A16
+$0164CA	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$0164FC	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$01659A	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$016702	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$0168CC	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$016A60	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$016B88	@inside (sor1_b53.c): an instruction inside $00B3B4; in the table at $015858, $0158D4, $015E80, $016CF0, $0174F0
+$016DA0	@inside (sor1_b53.c): an instruction inside $00B3A8; in the table at $015858, $016CF0
+$016E88	@inside (sor1_b53.c): an instruction inside $00B3A8; JMP at $017164
+$01700E	@inside (sor1_b53.c): an instruction inside $00B3A8; Bcc at $01704A, Bcc at $017068, Bcc at $0170C4, Bcc at $0170EA and 3 more
+$017032	@inside (sor1_b53.c): an instruction inside $00B3A8; Bcc at $01702E, Bcc at $01707E, BRA at $017082
+$017084	@inside (sor1_b53.c): an instruction inside $00B3A8; Bcc at $017042, Bcc at $0170BC
+$017088	@inside (sor1_b53.c): an instruction inside $00B3A8; Bcc at $017060, BRA at $017102, BRA at $017108, Bcc at $017124 and 2 more
+$0170C8	@inside (sor1_b53.c): an instruction inside $00B3A8; Bcc at $016FEA, Bcc at $017056
+$017132	@inside (sor1_b53.c): an instruction inside $00B3A8; in the table at $016F3E, $017A6A
+$01727A	@inside (sor1_b54.c): an instruction inside $017262; in the table at $015858, $01726E
+$017286	@inside (sor1_b54.c): an instruction inside $017262; Bcc at $0172D2, Bcc at $017340
+$0172B2	@inside (sor1_b54.c): an instruction inside $017262; in the table at $015858, $01726E
+$017320	@inside (sor1_b54.c): an instruction inside $017262; in the table at $015858, $01726E
+$0173D8	@inside (sor1_b54.c): an instruction inside $017262; in the table at $015858, $01726E
+$0175BA	@inside (sor1_b53.c): an instruction inside $00B3AE; in the table at $015858, $0174F0
+$017682	@inside (sor1_b53.c): an instruction inside $00B3AE; in the table at $015858, $0174F0
+$017744	@inside (sor1_b53.c): an instruction inside $00B3AE; JMP at $01764A, Bcc at $0176B8, Bcc at $0176DA, Bcc at $0176EA
+$017A34	@inside (sor1_b53.c): an instruction inside $00B3AE; JMP at $01781A
+$017AAE	@inside (sor1_b53.c): an instruction inside $00B3B4; JMP at $016192, JMP at $01619A, Bcc at $016476, Bcc at $0164F6 and 4 more
+$01833C	@inside (sor1_b83_cold.c): an instruction inside $0091CE; JMP at $0091CE
+$01850C	@inside (sor1_b23.c): an instruction inside $018500; JMP at $01861C, JMP at $018630, JMP at $018644, JMP at $018658 and 1 more
+$018AC8	@inside (sor1_b15.c): an instruction inside $018A96; BRA at $018AF6; in the table at $018AB2

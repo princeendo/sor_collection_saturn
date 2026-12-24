@@ -9,8 +9,8 @@ enum { VDP_CTRL = 0xC00004 };
  * +$79 becomes 1 when that player's state is one sor1_note_state() knows. With two in the
  * game, in this order: one in such a state, player 1 first; one within $12 in depth and
  * nearer than $68 (player 1; $78 for player 2) in X while the other is $78 ($68) or more
- * away, with $78 in +$7B; by +$5D, player 1 for 1 and player 2 above; the only one that
- * faces the object; the one kept while +$78 is set; the farther in X when both face it,
+ * away, with $78 in +$7B; by +$5D, player 1 for 1 and player 2 above; the one that
+ * does not face the object when the other does; the one kept while +$78 is set; the farther in X when both face it,
  * the nearer when none does.
  * The original has player 2's depth, a byte, in a word whose high byte is `over`, the one
  * its caller leaves in D7: $FF after $017F2E looked for a partner in vain. */

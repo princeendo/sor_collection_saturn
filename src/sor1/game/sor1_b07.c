@@ -71,8 +71,9 @@ bool sor1_pause(void) {
 }
 
 /* @routine $011210
- * A step of the stage's colour cycles (sor1_cycles_start()). In stage 8, steps 0, 2,
- * 5 and 7 wait until the camera is back at the places of the table at $0112B8. */
+ * A step of the stage's colour cycles (sor1_cycles_start()). In stage 8, steps 0, 2
+ * and 5 wait until the camera is back at the places of the table at $0112B8; step 7, the
+ * fourth, never goes on: only three waits can end ($011292). */
 void sor1_cycles_step(void) {
     for (uint32_t record = 0xFFEE00u; sor1_r16(record) != 0u; record += 14u) {
         const uint16_t at = sor1_r16(record + 6u);

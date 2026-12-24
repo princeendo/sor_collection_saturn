@@ -37,7 +37,8 @@ file). Each failure is listed and exits 1, whatever ``--allow-unported``:
 
 - (b) a tag naming no manifest entry that the tags allowlist
   (``--tags-allow``, a TSV of address and reason; *SoR2*
-  ``research/m2.2c-tags-outside-manifest.tsv``) does not list with a
+  ``research/m2.2c-tags-outside-manifest.tsv``, *SoR1*
+  ``research/m3.2b-tags-outside-manifest.tsv``) does not list with a
   reason, or an allowlist row whose address is no longer such a tag;
 - (c) a ``<game>_outside_slice(`` call in ``src/<game>/game/*.c`` with no
   row in the sites ledger (``--sites``; *SoR2*
@@ -115,7 +116,10 @@ SITES = {
     "sor1": REPO / "research" / "m3.2b-outside-slice-sites.tsv",
     "sor2": REPO / "research" / "m2.2c-outside-slice-sites.tsv",
 }
-TAGS_ALLOW = {"sor2": REPO / "research" / "m2.2c-tags-outside-manifest.tsv"}
+TAGS_ALLOW = {
+    "sor1": REPO / "research" / "m3.2b-tags-outside-manifest.tsv",
+    "sor2": REPO / "research" / "m2.2c-tags-outside-manifest.tsv",
+}
 # Ledger classes that pass; any other (to-lift: a reachable target with
 # no case) fails the check.
 SITE_CLASSES = ("has-case", "unreachable", "japan-only", "oob-guard", "deferred-sound")

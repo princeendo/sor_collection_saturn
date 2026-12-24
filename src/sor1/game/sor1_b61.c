@@ -301,7 +301,8 @@ void sor1_weapon_throw(uint32_t object) {
 /* @routine $00614E
  * A held weapon that breaks the first time +$7C is set: sound $C0, the animations at
  * $06FCAE, and three pieces of type $1E, their speeds from $0061B2 (up) and $0061B8 (X,
- * turned round unless bit 1 of +9 is set). Then as sor1_weapon_held(). */
+ * turned round unless bit 1 of +9 is set). Then as sor1_weapon_held().
+ * @inside $0061AA the end of the pieces' loop */
 void sor1_weapon_held_breaks(uint32_t object) {
     if (sor1_r8(object + 0x7Cu) != 0u && sor1_r8(object + 0x54u) == 0u) {
         sor1_w8(object + 0x54u, 1u);

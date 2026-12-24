@@ -1,8 +1,7 @@
 """Validate a game's complete coverage evidence before running static acceptance.
 
 SoR2: M2.2c. SoR1 (--game sor1): M3.2b, over tools/decomp/sor1_m32.sh's output;
-it fails until M3.2b's sites ledger exists, and defers the sound driver to
-M3.3-audio.
+it defers the sound driver to M3.3-audio.
 """
 
 import argparse
@@ -89,6 +88,7 @@ GAMES = {
         {
             "--triage": "m3.2a-never-ran-triage.tsv",
             "--sites": "m3.2b-outside-slice-sites.tsv",
+            "--tags-allow": "m3.2b-tags-outside-manifest.tsv",
         },
         ["--defer-sound"],
         "local/inputs/streets-of-rage-world.gen",

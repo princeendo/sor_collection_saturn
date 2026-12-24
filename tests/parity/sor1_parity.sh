@@ -171,14 +171,23 @@ if [ -z "${NATIVE_RUN:-}" ]; then
     done
 fi
 
+native_verdict() { # what is wrong with the native run's report; nothing when it passes
+    [ -f "$native" ] || { echo "no report"; return 0; }
+    [ "$(tail -n 1 "$native")" = "native run: PASS" ] || { echo "its last line is not a PASS"; return 0; }
+    [ "$(head -n 1 "$native")" = "$(sor1_native_source)" ] || { echo "it is of another source"; return 0; }
+    for r in $(sor1_routes); do
+        grep -q "^$r: native run pass" "$native" || { echo "route $r is not in it"; return 0; }
+    done
+}
+
 check_entry() { # ENTRY: its lines go to $report; $ok is 0 after a failure
     e=$1
     if flag "$e" whole-game; then
-        verdict=$(tail -n 1 "$native" 2> /dev/null || true)
-        if [ "$verdict" = "native run: PASS" ]; then
+        verdict=$(native_verdict)
+        if [ -z "$verdict" ]; then
             say "$e plain pass: the whole-game native run passes ($native)"
         else
-            fail "$e FAIL: the whole-game native run does not pass (\"$verdict\" in $native)"
+            fail "$e FAIL: the whole-game native run does not pass: $verdict ($native)"
         fi
         return 0
     fi

@@ -3607,7 +3607,9 @@ and three rules of the audio analyser were wrong for *SoR1*.
 
 ## 2026-12-23 — M3.2b, M3.2c: every *SoR1* routine lifted; whole games match (Host)
 
-All 825 entries of the queue are lifted (`$0061AA` was a table word read as code). From its own
+All 823 entries of the queue are lifted. The coverage gate counts 833 entries of the manifest as lifted: those and ten more.
+806 have an `@routine` tag and 27 an `@inside` tag, a point inside another routine's code. Each `@routine` has a spec; with `$00108E`, a
+common tail that is no manifest entry, that makes 807. From its own
 reset the native game matches the reference on all nineteen routes: 1,951,841 ticks, work RAM and
 VDP equal at each, the reference's 16 lost ticks taken as given; the three planted faults are rejected
 (`tests/parity/sor1_native_run.sh`, tree `1469df70`). The sound driver runs under the interpreter in
@@ -3637,3 +3639,15 @@ captures; no comparison differs. The coverage gate passes: 1,425 entries, 0 open
 `sor1_parity.sh` over every `@routine` entry at `3ba86ee5` (default `MAX=32`): 807 specs, 12,662 passing lines,
 13,018 mutants rejected, `parity: PASS`. `$00AD8E`'s failing sweep had forced a state that, from the code,
 no game reaches ([notes](research/m3.2b-review-notes.md)). Next: the review pair.
+
+## 2026-12-23 — M3.2b: review split in five; first findings; the SH-2 size (Host)
+
+`M3.2b` is reviewed in [five parts](docs/superpowers/plans/2026-12-22-m3-review-gate.md#m32b-split-for-review). Round 1 of the checking tools
+found no wrong game code. It found that the gate did not check *SoR1*'s tags outside the manifest (184, all true;
+[ledger](research/m3.2b-tags-outside-manifest.tsv)), and that `sor1_parity.sh` took any file ending in a PASS for the whole-game run's
+report: it now needs every route and the source the report was made from. *SoR1*'s game code compiles for the SH-2 with the
+pinned SDK, 213,364 bytes; *SoR2*'s is 244,586 (`saturn/game_size.sh`, objects without link-time optimization).
+
+The parity sweeps, not the coverage gate, guard an arm of a table that no route reached. A trace of all 805 specs that replay
+(12 captures a route) ran 24,422 of 24,563 lifted instructions; 88 more ran only on the routes, 53 in neither, most of them
+dead code or known omissions (reviewer's measurement, not repeated).

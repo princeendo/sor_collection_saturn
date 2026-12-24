@@ -3,7 +3,7 @@
 #include "sor1_game.h"
 
 /* @routine $00A0C2
- * Put an object `ahead` pixels in front of the one that holds it (+$3E), at the same depth
+ * Put an object -`ahead` pixels in front of the one that holds it (+$3E), at the same depth
  * and height, in frame `frame` of animation `offset`, two more when the holder faces
  * right. `way` (+$4B) 2 or 6 turns the animation round. */
 void sor1_hold_place(uint32_t object, uint16_t offset, uint8_t way, uint8_t frame, uint16_t ahead) {

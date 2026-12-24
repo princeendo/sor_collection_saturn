@@ -9,7 +9,7 @@ static bool apart(uint32_t a, uint32_t b) {
 /* @routine $00450C
  * The blow of player `by` (box +$64) against the body of `other` (box +$70), when both
  * may hit each other. `move` and `other_move` are the kinds of their moves; kind 2 never
- * hits here. A blow gives +$7C, +$7D (how `other` falls) and +$7E (each other). */
+ * hits here while +$34 of `by` is 0. A blow gives +$7C, +$7D (how `other` falls) and +$7E (each other). */
 void sor1_player_blow(uint32_t by, uint32_t other, uint8_t move, uint8_t other_move) {
     const uint32_t hit = by + 0x64u, body = other + 0x70u;
     if (apart(hit + 8u, body + 8u) || apart(hit, body) || apart(hit + 4u, body + 4u)) return;
@@ -37,8 +37,8 @@ void sor1_enemy_39(uint32_t enemy, uint16_t kind) {
 }
 
 /* @routine $0093CE
- * An enemy's strength (+$33, +$38) and +$34, for its kind and its +$49; 4 more at the
- * highest difficulty. */
+ * An enemy's strength (+$33, +$38) and +$34, for its kind and its +$49; +$33 and +$34 get 4
+ * more at the highest difficulty. */
 void sor1_enemy_strength(uint32_t enemy, uint16_t kind) {
     const uint8_t *row = sor1_data(0x026FCEu + (uint8_t)(kind * 6u + sor1_r8(enemy + 0x49u)), 4u);
     const uint8_t more = sor1_r16(0xFFFFC6u) == 3u ? 4u : 0u;
@@ -139,7 +139,7 @@ bool sor1_step_depth(uint32_t object) {
 
 /* @routine $00AB88
  * Whether the span at `at` of `size` (two signed bytes: its start and its length) meets
- * the one held as two words at `span`. */
+ * the one held as two words at `span` - 2 and `span`. */
 bool sor1_span_meets(uint32_t span, uint32_t size, uint16_t at) {
     const uint8_t *bytes = sor1_data(size, 2u);
     const uint16_t from = (uint16_t)(at + (uint32_t)(int32_t)(int8_t)bytes[0]);
@@ -186,7 +186,8 @@ void sor1_player_cry(uint32_t player) {
 }
 
 /* @routine $0021B4
- * Hold a player still for four frames (+$4F) after a blow that hit (+$7C is 2). True
+ * Hold a player still for five frames after a blow that hit (+$7C is 2): this one, which
+ * sets +$4F to 4, and the four that count it down. True
  * while held. */
 bool sor1_blow_holds(uint32_t player) {
     const uint8_t flags = sor1_r8(player + 0x59u);
