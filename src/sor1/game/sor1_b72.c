@@ -80,7 +80,7 @@ static void knocked(uint32_t enemy) {
 }
 
 /* @inside $00991A
- * An enemy knocked down (state 3, for some states 11 and 18 too), away from who did it. +$4A is
+ * An enemy knocked down (state 3, 11, 17 or 18, by its type), away from who did it. +$4A is
  * how: 0 it flies, 1 it is thrown, 2 it goes along the ground first. */
 void sor1_enemy_down(uint32_t enemy) {
     if (once(enemy, 1u)) {

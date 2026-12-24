@@ -82,7 +82,7 @@ static void striker_runs(uint32_t enemy) {
 
 /* @routine $00E326
  * An enemy of type $23, by its state (+$30): with a thing of type $A, or $B for another kind
- * than 0, that it strikes with and keeps. */
+ * than 0, that it strikes with. */
 void sor1_enemy_type_23(uint32_t enemy) {
     switch (sor1_r8(enemy + 0x30u)) {
     case 0: (void)sor1_enemy_start(enemy); return;
