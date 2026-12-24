@@ -458,8 +458,11 @@ def check_fault(d: dict[str, int], cart: str) -> list[Check]:
 
 
 def check_bup(
-    d: dict[str, int], before: bytes, after: bytes, full: bool
+    d: dict[str, int], before: bytes, after: bytes, full: bool, wram: bytes = b""
 ) -> list[Check]:
+    """M0.2; on the 3D shelf (shelf_frames, gates/m12_shelf.pad) M1.2's too:
+    `wram` is then Low WRAM at the end of the run."""
+    shelf = d["shelf_frames"] > 0
     checks: list[Check] = [
         ("diag block present", d["magic"] == DIAG_MAGIC, ""),
         (
@@ -525,8 +528,18 @@ def check_bup(
                 f"BIOS {d['bup_record_blocks']}, image "
                 f"{len(new['SOR_COLL_01'].blocks) if 'SOR_COLL_01' in new else '-'}",
             ),
-            *_common(d)[8:],
+            # The last asks for the stage number that the stub game writes, or a
+            # native game that is played into a stage. From the 3D shelf the
+            # native game only shows its title.
+            *_common(d)[8 : 10 if shelf else 11],
         ]
+    if shelf:
+        checks += [
+            _launched_once(d),
+            _choices_arrived(d, wram, "shelf"),
+        ]
+        if not full:
+            checks.append(_choices_saved(d, wram, after))
     return checks
 
 
@@ -775,7 +788,7 @@ def check_packs(
     return checks
 
 
-SHELF_FLOWS = ("shelf", "shelf-again", "shelf-fault")
+SHELF_FLOWS = ("shelf", "shelf-again", "shelf-fault", "shelf-europe")
 SHELF_TICKS = 1500  # FRT/128 a frame (M1.2), of 3,507
 
 # What gates/m12_shelf.pad chooses: Bare Knuckle II, Synthesized, Original, port 1
@@ -787,6 +800,17 @@ SHELF_CHOICE = {
     "video_hz": 0,
     "pad_profile": [1, 2],
     "port_2_map": [1, 2, 0, 3, 4, 5, 7, 255],
+    "start_stage": 0,
+    "cursor": 1,
+}
+
+# What the card holds when nothing is chosen.
+SHELF_DEFAULTS = {
+    "audio_mode": 0,
+    "sprite_mode": 0,
+    "video_hz": 0,
+    "pad_profile": [0, 0],
+    "port_2_map": [0, 1, 2, 3, 4, 5, 6, 6],
     "start_stage": 0,
     "cursor": 1,
 }
@@ -823,6 +847,43 @@ def saved_choice(record: bytes) -> dict[str, Any]:
     }
 
 
+def _launched_once(d: dict[str, int]) -> Check:
+    return (
+        "SoR2 launched once and returned",
+        (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
+        f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, "
+        f"switches {d['switches']}",
+    )
+
+
+def _choices_arrived(d: dict[str, int], wram: bytes, flow: str) -> Check:
+    if flow == "shelf-europe":
+        want = SHELF_DEFAULTS | {"edition": 7, "video_hz": 1}
+    elif flow == "shelf-fault":
+        want = SHELF_DEFAULTS | {"edition": 3}
+    else:
+        # On a disc without Bare Knuckle II the edition row stays at USA.
+        want = SHELF_CHOICE | {"edition": 3 if d["shelf_playable"] & 1 << 3 else 2}
+    choice = handoff_choice(wram)
+    return (
+        "the script's choices reached boot_handoff_t",
+        choice == want,
+        f"{choice}",
+    )
+
+
+def _choices_saved(d: dict[str, int], wram: bytes, bkr: bytes) -> Check:
+    mine = [f for f in bup_files(bkr) if f.name == "SOR_COLL_01"]
+    saved = saved_choice(file_data(bkr, mine[0])) if mine else None
+    return (
+        "SOR_COLL_01 holds what the game was given",
+        d["bup_save_rc"] == 0
+        and d["bup_verify_rc"] == 0
+        and saved == handoff_choice(wram),
+        "" if saved == handoff_choice(wram) else f"{saved}",
+    )
+
+
 def check_shelf(
     d: dict[str, int], cart: str, wram: bytes, bkr: bytes, flow: str
 ) -> list[Check]:
@@ -830,8 +891,6 @@ def check_shelf(
     fault = flow == "shelf-fault"
     fails = 1 if fault else 0
     choice = handoff_choice(wram)
-    mine = [f for f in bup_files(bkr) if f.name == "SOR_COLL_01"]
-    saved = saved_choice(file_data(bkr, mine[0])) if mine else None
     checks = [
         *_common(d)[:9],
         (
@@ -847,12 +906,7 @@ def check_shelf(
             f"late {d['shelf_late']}, dropped {d['shelf_v1_dropped']}, "
             f"plots end by line {d['shelf_v1_line_max']} of 263",
         ),
-        (
-            "SoR2 launched once and returned",
-            (d["boots_sor2"], d["boots_launcher"], d["switches"]) == (1, 2, 2),
-            f"sor2 {d['boots_sor2']}, launcher {d['boots_launcher']}, "
-            f"switches {d['switches']}",
-        ),
+        _launched_once(d),
         (
             "the launched edition is one the disc marks playable",
             d["shelf_playable"] >> choice["edition"] & 1 == 1,
@@ -869,27 +923,14 @@ def check_shelf(
             (d["cart_id"] == 0x5C) == (cart == "extram4"),
             f"id 0x{d['cart_id']:02x}",
         ),
-        (
-            "SOR_COLL_01 holds what the game was given",
-            d["bup_save_rc"] == 0 and d["bup_verify_rc"] == 0 and saved == choice,
-            f"{saved}",
-        ),
+        _choices_saved(d, wram, bkr),
+        _choices_arrived(d, wram, flow),
     ]
-    if not fault:
-        # On a disc without Bare Knuckle II the edition row stays at USA.
-        edition = 3 if d["shelf_playable"] & 1 << 3 else 2
-        checks.append(
-            (
-                "the script's choices reached boot_handoff_t",
-                choice == SHELF_CHOICE | {"edition": edition},
-                "",
-            )
-        )
     if flow != "shelf-again":
         checks.append(
             (
                 "covers changed with the edition",
-                d["shelf_swaps"] >= (1 if fault else 2),
+                d["shelf_swaps"] >= (2 if flow == "shelf" else 1),
                 f"{d['shelf_swaps']}",
             )
         )
@@ -1004,7 +1045,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.flow.startswith("bup-"):
         before = (run_dir / "bkr-before.bkr").read_bytes()
-        checks = check_bup(d, before, bkr, full=args.flow == "bup-full")
+        checks = check_bup(d, before, bkr, args.flow == "bup-full", wram)
     elif args.flow == "audio":
         checks = check_audio(d, args.cart, args.build, run_dir, args.track, args.game)
     elif args.flow in SHELF_FLOWS:

@@ -1,0 +1,25 @@
+# M1.2: Streets of Rage 2 Europe at 50 Hz from the launch card, all else as it
+# comes (exec_gate --flow shelf-europe).
+60:-
+2:R           # SoR2
+40:-
+2:A
+40:-
+2:D           # EDITION
+6:-
+2:L           # USA -> Europe
+90:-
+2:D           # START AT
+6:-
+2:D           # AUDIO
+6:-
+2:D           # DISPLAY
+6:-
+2:D           # TIMING
+6:-
+2:R           # 60 -> 50 Hz
+6:-
+2:S           # play
+600:-
+40:SM
+120:-

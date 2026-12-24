@@ -213,6 +213,7 @@ def test_bup_check_flags_a_changed_foreign_save() -> None:
         "bup_warned": 1,
         "bup_fit_count": 0,
         "boots_launcher": 2,
+        "shelf_frames": 0,
     }
     checks = {
         name: ok
@@ -272,6 +273,7 @@ def test_bup_check_needs_a_foreign_save_and_an_unchanged_full_image() -> None:
         "bup_warned": 1,
         "bup_fit_count": 0,
         "boots_launcher": 2,
+        "shelf_frames": 0,
     }
     empty = _bup_image([])
     checks = {
@@ -423,11 +425,20 @@ def test_the_song_test_judges_the_recording(
     assert rows == [match_ok, match_ok, effects_ok]
 
 
-def test_the_shelf_flow_fails_on_each_broken_rule(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """M1.2: frame time, dropped frames, the launch, and that the handoff and
-    the saved record hold what the script chose."""
+FOREIGN = ("FOREIGN_SAV", "OTHER GAME", b"x" * 300)
+SHELF_DIAG = dict.fromkeys(exec_gate.diag_fields(), 0) | {
+    **{"magic": exec_gate.DIAG_MAGIC, "verdict": exec_gate.PASS, "sound_tries": 1},
+    **{"heap_probe_ok": 1, "end_symbol_max": 0x06029000, "bup_init_vector": 0x7D600},
+    **{"bup_lib_used": 14394, "bup_block_size": 64},
+    **{"game_frame_at_stage": 631, "game_frame_at_jump": 631},
+    **{"shelf_frames": 900, "shelf_ticks_max": 1500, "shelf_v1_line_max": 150},
+    **{"shelf_playable": 0x8C, "shelf_swaps": 2, "switches": 2},
+    **{"boots_sor2": 1, "boots_launcher": 2},
+}
+
+
+def _shelf_run() -> tuple[bytearray, bytearray]:
+    """Low WRAM and SOR_COLL_01 with what gates/m12_shelf.pad chooses."""
     wram = bytearray(exec_gate.HANDOFF_OFFSET + 96)
     at = exec_gate.HANDOFF_OFFSET
     wram[at + 7 : at + 13] = bytes([3, 1, 1, 0, 1, 2])
@@ -437,21 +448,26 @@ def test_the_shelf_flow_fails_on_each_broken_rule(
     record[13] = 3
     record[17:19] = bytes([1, 2])
     record[45:53] = bytes([1, 2, 0, 3, 4, 5, 7, 255])
-    name = type("F", (), {"name": "SOR_COLL_01"})()
-    monkeypatch.setattr(exec_gate, "bup_files", lambda _: [name])
-    monkeypatch.setattr(exec_gate, "file_data", lambda image, _: image)
-    good = dict.fromkeys(exec_gate.diag_fields(), 0) | {
-        **{"shelf_frames": 900, "shelf_ticks_max": 1500, "shelf_v1_line_max": 150},
-        **{"shelf_playable": 0x8C, "shelf_swaps": 2, "switches": 2},
-        **{"boots_sor2": 1, "boots_launcher": 2},
-    }
-    skipped = {n for n, _, _ in exec_gate._common(good)}
+    return wram, record
 
-    def failed(d: dict[str, int], w: bytes = bytes(wram)) -> int:
-        checks = exec_gate.check_shelf(d, "none", w, bytes(record), "shelf")
-        return sum(not ok for n, ok, _ in checks if n not in skipped)
 
-    assert failed(good) == 0
+def _flipped(data: bytearray, at: int) -> bytearray:
+    out = bytearray(data)
+    out[at] ^= 1
+    return out
+
+
+def test_the_shelf_flow_fails_on_each_broken_rule() -> None:
+    """M1.2: frame time, dropped frames, the launch, and that the handoff and
+    the saved record hold what the script chose."""
+    wram, record = _shelf_run()
+
+    def failed(d: dict[str, int], w: bytearray = wram, flow: str = "shelf") -> int:
+        bkr = _bup_image([("SOR_COLL_01", "SOR JAM", bytes(record))])
+        checks = exec_gate.check_shelf(d, "none", bytes(w), bkr, flow)
+        return sum(not ok for _, ok, _ in checks)
+
+    assert failed(SHELF_DIAG) == 0
     for change in (
         {"shelf_ticks_max": 1501},
         {"shelf_late": 1},
@@ -462,8 +478,55 @@ def test_the_shelf_flow_fails_on_each_broken_rule(
         {"bup_save_rc": 1},
         {"shelf_swaps": 1},
     ):
-        assert failed(good | change) >= 1, change
+        assert failed(SHELF_DIAG | change) >= 1, change
     for i in (7, 8, 9, 10, 11, 12, 21, 28, 29, 30):
-        w = bytearray(wram)
-        w[at + i] ^= 1
-        assert failed(good, bytes(w)) == 2, i
+        assert failed(SHELF_DIAG, _flipped(wram, exec_gate.HANDOFF_OFFSET + i)) == 2, i
+    # The other scripts choose something else.
+    assert failed(SHELF_DIAG, flow="shelf-europe") == 1
+    assert failed(SHELF_DIAG | {"shelf_failures": 1}, flow="shelf-fault") >= 1
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_the_backup_ram_flows_on_the_shelf(full: bool) -> None:
+    """The native game shows only its title there, so no stage number is asked
+    for; the foreign saves, the launch and the choices are."""
+    wram, record = _shelf_run()
+    other = ("ZZ_TENCHARS", "1234567890", b"y" * 100)
+    seed = _bup_image([FOREIGN, other])
+
+    def after(mine: bytes | None) -> bytearray:
+        files = [FOREIGN, other]
+        if mine is not None:
+            files.append(("SOR_COLL_01", "SOR JAM", mine))
+        return bytearray(_bup_image(files))
+
+    good = after(None if full else bytes(record))
+    diag = SHELF_DIAG | {"bup_warned": int(full), "bup_fit_count": int(not full)}
+    if not full:
+        blocks = {f.name: len(f.blocks) for f in exec_gate.bup_files(bytes(good))}
+        diag["bup_record_blocks"] = blocks["SOR_COLL_01"]
+
+    def failed(d: dict[str, int], image: bytearray = good, w: bytearray = wram) -> bool:
+        checks = exec_gate.check_bup(d, seed, bytes(image), full, bytes(w))
+        return not all(ok for _, ok, _ in checks)
+
+    assert not failed(diag)
+    old = {f.name: f for f in exec_gate.bup_files(seed)}
+    for name in ("FOREIGN_SAV", "ZZ_TENCHARS"):  # a byte of a foreign save
+        assert failed(diag, _flipped(good, old[name].blocks[0] * 64 + 40)), name
+    for i in (7, 8, 9, 11, 12, 21, 30):  # a choice that did not reach the game
+        assert failed(diag, w=_flipped(wram, exec_gate.HANDOFF_OFFSET + i)), i
+    assert failed(diag | {"boots_sor2": 0})  # no launch
+    assert failed(diag | {"verdict": 0})
+    if full:
+        assert failed(diag, after(bytes(record)))
+        assert failed(diag | {"bup_warned": 0})
+    else:
+        assert failed(diag, after(None))  # not written
+        for at in (8, 9, 11, 13, 17, 45):  # a choice that was not saved
+            assert failed(diag, after(bytes(_flipped(record, at)))), at
+        assert failed(diag | {"bup_save_rc": 1})
+        assert failed(diag | {"game_frame_at_jump": 632})
+    if not full:
+        # On the text shelf the stage number is still asked for.
+        assert failed(diag | {"shelf_frames": 0})
