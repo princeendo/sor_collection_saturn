@@ -155,6 +155,13 @@ the three tracked ledgers. It normalizes CRLF to LF before hashing.
 Draft mode refuses overwrites and cannot establish acceptance. Compare
 the draft with a second clean capture, verify the input ROM and route
 hashes, and record revision and reviewer alongside the approved inventory.
+
+The approved *SoR1* inventory is
+[m3.2b-coverage-inventory.sha256](../research/m3.2b-coverage-inventory.sha256)
+(revision `f434ad3a`, 2026-12-23; reviewers: the two of `M3.2b-check`, rounds 7 and 8 of the
+[review ledger](../research/m3-review-ledger.md); a second clean capture
+of all 19 routes was byte-equal). Check with `--game sor1`.
+
 Never regenerate a baseline to clear a mismatch. Investigate differences
 before explicitly replacing it. Approval is a review step outside the tool.
 The second command requires identical evidence before and after running

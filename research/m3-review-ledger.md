@@ -109,3 +109,6 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.2b-check` | 6 | `cfa2a893` | none | 1 issue: the operand's address in the sites row of `$009B80`, as for foes | No | Yes |
 | `M3.2b-check` | 7 | `f434ad3a` | none | none | Yes | |
 | `M3.2b-foes` | 7 | `f434ad3a` | none | none | Yes | |
+| `M3.2b-check` | 8 | `f434ad3a` | none | none | Yes | gate passed: rounds 3, 5, 7 and 8 clean, the last two on the final files |
+| `M3.2b-foes` | 8 | `f434ad3a` | none | none | Yes | |
+| `M3.2b-foes` | 9 | `f434ad3a` | none | none | Yes | gate passed: rounds 7, 8 and 9 clean, on the final files |
