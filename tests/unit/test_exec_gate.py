@@ -524,9 +524,12 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
             {"room_ticks_max": 1501},
             {"room_late": 1},
             {"room_v1_dropped": 1},
+            {"room_v1_line_max": 0},
             {"room_v1_line_max": 263},
             {"room_songs": 25},
+            {"room_starts": 0},
             {"room_fails": 1},
+            {"room_switches": 2},
             {"room_switch_fails": 1},
             {"room_bank_crc": 8},
             {"room_bank_crc": 0, "room_pak_crc": 0},
@@ -534,17 +537,27 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
             {"room_starves": 1},
             {"room_slips": 1},
             {"room_faults": 1},
+            {"room_level_max_l": 0},
             {"room_level_max_r": 0},
             {"room_level_moves": 100},
         ):
             assert failed(check, ROOM_DIAG | change) == 1, change
+        least = {"room_frames": 201, "room_starts": 1, "room_switches": 3}
+        least |= {"room_v1_line_max": 262, "room_level_moves": 101}
+        least |= {"room_level_max_l": 1, "room_level_max_r": 1}
+        assert failed(check, ROOM_DIAG | least) == 0
     for change in (
         {"room_heard_sor2": 0x3FFFFFE},
         {"room_heard_synth": 0x1FFFFFF},
         {"room_samples": 49},
+        {"room_opens": 1},
         {"room_leaves": 1},
+        {"boots_sor2": 0},
         {"boots_launcher": 1},
         {"shelf_failures": 1},
+        {"switches": 0},
+        {"crc_fails": 1},
+        {"retry_screens": 1},
     ):
         assert failed(exec_gate.check_room, ROOM_DIAG | change) == 1, change
     assert failed(exec_gate.check_room_loop, ROOM_DIAG | {"room_loops_max": 2}) == 1
@@ -556,7 +569,13 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
         **{"room_songs": 43, "room_heard_sor1": 0x1FFFF, "room_samples": 18},
     }
     assert failed(exec_gate.check_room_games, games) == 0
-    for change in ({"room_songs": 42}, {"room_heard_sor1": 1}, {"room_samples": 17}):
+    for change in (
+        {"room_songs": 42},
+        {"room_heard_sor1": 1},
+        {"room_heard_sor2": 0},
+        {"room_heard_synth": 0},
+        {"room_samples": 17},
+    ):
         assert failed(exec_gate.check_room_games, games | change) == 1, change
 
 

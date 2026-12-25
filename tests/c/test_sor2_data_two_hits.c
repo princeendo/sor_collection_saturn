@@ -8,6 +8,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 uint8_t g_wram[SOR_GAME_WRAM_SIZE];
 const uint8_t *sor2_fault(uint32_t addr, uint32_t len) { (void)addr; (void)len; return 0; }
@@ -47,5 +48,12 @@ int main(int argc, char **argv) {
         assert(sor2_open_core(pack[n & 1u], size[n & 1u]) == SAT_SPAK_OK);
         walk(n & 1u);
     }
+    /* Two ranges in turn: found again when a search finds nothing. */
+    const uint8_t *const a = sor2_data_or_null(k_at[0], 4u), *const b = sor2_data_or_null(k_at[3], 4u);
+    memset(s_page_first, 0, sizeof(s_page_first));
+    for (unsigned n = 0; n < 4u; n++) {
+        assert(sor2_data_or_null(k_at[0], 4u) == a && sor2_data_or_null(k_at[3], 4u) == b);
+    }
+    assert(sor2_data_or_null(k_at[4], 4u) == 0);
     return 0;
 }
