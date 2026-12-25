@@ -169,3 +169,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.3-sound` | 6 | `32f23c7a` (branch) | none | none | Yes | the damaged disc and `room-loop` with its audio repeated by the reviewers |
 | `M1.3-sound` | 7 | `32f23c7a` (branch) | none | none | Yes | the search counts and the last four songs of the long run repeated |
 | `M1.3-sound` | 8 | `32f23c7a` (branch) | none | 1: no test sees that Stop silences the Synthesized driver (it does) | No | Fixed in the two C tests, with six more gaps found by deleting each line |
+| `M1.3-sound` | 9 | `26143cae` (branch) | none | none | Yes | both repeated the deletion sweep with scripts of their own |
