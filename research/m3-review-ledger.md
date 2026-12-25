@@ -164,3 +164,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-load` | 10 | `590f5078` (branch) | none | none | Yes | gate passed: rounds 4, 5, 9 and 10 clean, 9 and 10 on the final files |
 | `M1.3-sound` | 2 | `973d3309` (branch) | none | 1: the 51-minute run cannot be built as written (needs `SOR2_SLICE=0`) | No | Fixed; branch moved onto `main` with `M3.3-load` |
 | `M1.3-sound` | 3 | `72a54ea9` (branch) | none | 1: the record names commits by hashes that the move onto `main` changed | No | Fixed: named by title |
+| `M1.3-sound` | 4 | `f3b9b4b0` (branch) | none | 3: "the third rule" points at another rule; D-147 disagrees with the record; what `M3.3-audio` must add is incomplete | No | Fixed in the documents; a title may have 29 bytes, was 35 |
