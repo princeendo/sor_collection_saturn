@@ -2158,3 +2158,11 @@ frame, in the longest frame of the first run. Later ticks with new notes and ins
 took 1,928 in all.
 The Sound Room lets the writes of such a tick go out one frame later. The games do not do this.
 Record: [m1.3-sound.md](../research/m1.3-sound.md#long-ticks).
+
+## D-148 — *SoR1* uses no Shadow/Highlight, no line interrupts and no lit-screen colour or scroll writes; its late frames in play came from the renderer it shares with *SoR2* (M3.3-video, 2026-12-24)
+
+**Verified (Host, all 19 routes; Emulator, three whole games).** *SoR1* never uses Shadow/Highlight, interlace, line interrupts or lit-screen colour and scroll writes on any of the 19 recorded routes. Its late play frames on the
+Saturn were *SoR2* renderer costs that *SoR1*'s habits hit: a line scroll table rewritten every tenth tick in Stage 3, and a panel whose height register changes
+in play. Taking the table as one event and redrawing only a moved table's cells removed all of them on three whole games, with 20% of a frame free at the busiest play tick.
+The logic does write registers 16 (the planes' size) and 18 (the panel's height) with the display on.
+Record: [m3.3-video.md](../research/m3.3-video.md).
