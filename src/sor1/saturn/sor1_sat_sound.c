@@ -45,7 +45,6 @@ static uint8_t s_level;    /* of the stream's fade */
 static bool s_starting;
 static int s_switch = -1;
 static int s_voice = -1;   /* the sample to play on the voice slot */
-static bool s_cut;         /* the sample that plays is cut */
 sor1_sat_sound_stats_t g_sor1_sound_stats; /* sor1_slice_check.sh reads it */
 
 static bool synth(void) { return sat_audio_mode() == SAT_AUDIO_SYNTHESIZED; }
@@ -95,10 +94,9 @@ static void z80_w8(void *ctx, uint16_t addr, uint8_t value) {
     s_left = effect ? k_frames[(value - FIRST_EFFECT) % sizeof k_frames] : 0u;
     if (value == NO_SAMPLE) {
         s_voice = -1;
-        s_cut = true;
+        sat_audio_fx_sample_stop(); /* Synthesized's own */
         return;
     }
-    s_cut = false;
     const unsigned entry = value - (effect ? 0x82u : 0x81u);
     if (synth()) (void)sat_audio_fx_sample(entry);
     else if (effect) s_voice = (int)entry;
@@ -132,14 +130,15 @@ const char *sor1_sat_song_path(uint8_t song) {
 }
 
 /* sat_audio's counters begin again with a song and with a mode, so each frame's rise is added
- * up, before this frame can do either; `count` false takes them as they stand after it. In
+ * up, before this frame can do either; `count` false takes them as they stand after it. The
+ * sound CPU clears its own (starves) only when the stream plays, so a fall is a new count. In
  * Synthesized mode a starve is a write that the register queue had no room for. */
 static void note_errors(bool count) {
     static uint32_t starves, cd_errors;
     sat_audio_status_t now;
     sat_audio_status(&now);
     if (count) {
-        g_sor1_sound_stats.starves += now.starves - starves;
+        g_sor1_sound_stats.starves += now.starves >= starves ? now.starves - starves : now.starves;
         g_sor1_sound_stats.cd_errors += now.cd_errors - cd_errors;
     }
     starves = now.starves;
@@ -214,27 +213,33 @@ void sor1_sat_sound_switch(void) {
 
 /* The stream's own part of the frame. */
 static void stream_frame(void) {
+    if (s_starting) {
+        const sat_audio_bgm_state_t state = sat_audio_bgm_state();
+        if (state == SAT_BGM_STARTING) return; /* no level and no pause reaches it yet */
+        s_starting = false;
+        if (state == SAT_BGM_PLAYING) {
+            g_sor1_sound_stats.music++;
+        } else {
+            sat_audio_bgm_stop();
+            g_sor1_sound_stats.music_missing++;
+        }
+    }
     const uint8_t fade = sor1_r8(FADE);
     const uint8_t level = fade != 0u ? (uint8_t)(STEP_TL * (FADE_STEPS - fade)) : 0u;
     if (level != s_level) {
         s_level = level;
         sat_audio_bgm_level(level);
     }
-    sat_audio_bgm_pause(sor1_r8(PAUSED) != 0u); /* every frame: a stream that is still starting takes none */
-    if (!s_starting || sat_audio_bgm_state() == SAT_BGM_STARTING) return;
-    s_starting = false;
-    if (sat_audio_bgm_state() == SAT_BGM_PLAYING) {
-        g_sor1_sound_stats.music++;
-    } else {
-        sat_audio_bgm_stop();
-        g_sor1_sound_stats.music_missing++;
-    }
+    sat_audio_bgm_pause(sor1_r8(PAUSED) != 0u);
 }
 
 void sor1_sat_sound_work(void) {
     const uint16_t t0 = cpu_frt_count_get();
     note_errors(true);
-    for (; s_calls != 0u; s_calls--) driver_frame();
+    while (s_calls != 0u) {
+        s_calls--; /* first: a driver that stops the game shows the halt screen through this same hook */
+        driver_frame();
+    }
     sat_audio_update();
     if (!synth()) stream_frame();
     g_sor1_sound_stats.work_ticks = (uint16_t)(cpu_frt_count_get() - t0);
@@ -246,8 +251,6 @@ void sor1_sat_sound_frame(void) {
         s_switch = -1;
     }
     sat_audio_fx_flush();
-    if (s_cut) sat_audio_fx_sample_stop();
-    s_cut = false;
     if (s_voice >= 0) g_sor1_sound_stats.samples += sat_audio_voice_play((unsigned)s_voice);
     s_voice = -1;
 }

@@ -77,6 +77,23 @@ int main(void) {
             assert(g_words[s][0x0E / 2] == 0u && g_words[s][0x12 / 2] == 0u && g_words[s][0x14 / 2] == 0u);
         }
     }
+    /* Synthesized: a sample's length by its pitch, and its cut. */
+    static const sat_sfx_entry_t k_slow[1] = { { .samples = 2516u, .level = 5u, .pitch = 0x71ACu } }; /* OCT -2: 15,651 Hz */
+    memcpy(s_sfx_table, k_slow, sizeof k_slow);
+    s_mode = SAT_AUDIO_SYNTHESIZED;
+    load_synth(&ok);
+    s_synth_bank = true;
+    unsigned frames = 0u;
+    assert(sat_audio_fx_sample(0u));
+    for (sat_audio_fx_flush(); sat_audio_fx_sample_playing(); sat_audio_fx_flush()) frames++;
+    assert(frames == 10u); /* 9.6 */
+    assert(sat_audio_fx_sample(0u));
+    sat_audio_fx_flush();
+    sat_audio_fx_sample_stop();
+    assert(!sat_audio_fx_sample_playing() && s_pcm_next == PCM_CUT);
+    assert(sat_audio_fx_sample(0u)); /* the last wins */
+    sat_audio_fx_flush();
+    assert(sat_audio_fx_sample_playing());
     puts("sat_audio key: ok");
     return 0;
 }

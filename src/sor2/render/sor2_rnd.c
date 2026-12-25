@@ -925,9 +925,13 @@ static const char k_ov_font[][36] = {
     ".#####....#.....###.....#....#####.",
     "#####..#....#....#....#....#....#..",
     "#...##...##...##...##...##...#.###.",
+#ifdef SOR1_RENDER
+    "#...##...#.#.#...#....#....#....#..",
+#endif
     "..#...##....#....#....#....#...###.",
     ".###.#...#....#...#...#...#...#####",
 };
+_Static_assert(sizeof k_ov_font / sizeof k_ov_font[0] == sizeof k_ov_chars - 1u, "a glyph for each character");
 
 static const char *const *s_ov_lines;
 static unsigned s_ov_n, s_ov_sel;

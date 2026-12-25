@@ -163,7 +163,7 @@ void sat_audio_fx_flush(void);
  * flushes) sat_audio_fx_sample_playing is true. */
 bool sat_audio_fx_sample(unsigned id);
 bool sat_audio_fx_sample_playing(void);
-/* Cut the PCM slot's sample (SoR1's Z80 request $85); after the frame's flush, as the key is. */
+/* Cut the PCM slot's sample (SoR1's Z80 request $85), at the frame's flush, as a key: the last of the two wins. */
 void sat_audio_fx_sample_stop(void);
 /* PSG voice 0-2 (square) or 3 (noise): pitch is an SCSP OCT/FNS word;
  * level 0 keys it off, 1-7 is DISDL. */
