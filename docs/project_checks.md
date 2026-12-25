@@ -160,7 +160,9 @@ The approved *SoR1* inventory is
 [m3.2b-coverage-inventory.sha256](../research/m3.2b-coverage-inventory.sha256)
 (revision `f434ad3a`, 2026-12-23; reviewers: the two of `M3.2b-check`, rounds 7 and 8 of the
 [review ledger](../research/m3-review-ledger.md); a second clean capture
-of all 19 routes was byte-equal). Check with `--game sor1`.
+of all 19 routes was byte-equal). `M3.3-audio` made it again on 2026-12-25 with three lines changed;
+[its record](../research/m3.3-audio.md#coverage) says which and why, and its two reviewers check them.
+Check with `--game sor1`.
 
 Never regenerate a baseline to clear a mismatch. Investigate differences
 before explicitly replacing it. Approval is a review step outside the tool.
