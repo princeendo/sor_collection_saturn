@@ -52,7 +52,8 @@ from tools.saturn.audio_gate import (
     model,
 )
 
-FRAME = 44100 * 263 * 1708 / 26874100  # output samples in a Saturn NTSC frame
+FRAME = 44100 * 263 * 1708 / (1746818182 / 65)  # output samples in an NTSC frame, by
+# Mednafen's clock: 26,874,100 Hz is 126 samples out after 160,000 ticks
 EFFECT_LEVEL = 20  # RMS; no effect leaves 7, the last keys of one that dies away 29
 SEAM_LOOK = 15  # seconds
 TL_DB = 0.375
@@ -89,11 +90,15 @@ def open_wav(path: Path) -> Channels:
     return pcm[0::2], pcm[1::2]
 
 
-def find_stream(cap: Channels, ref: Channels, near: int, n: int) -> list[float]:
+def find_stream(
+    cap: Channels, ref: Channels, near: int, n: int, last: int
+) -> list[float]:
     """The play's start, gain and residual (dB) in both channels, from `n` samples of
-    it 1 s in; later where effects cover it there."""
+    it 1 s in; later, up to `last`, where effects cover it there."""
     best: list[float] = []
-    for at in (RATE, 2 * RATE, 3 * RATE):
+    for at in range(RATE, 24 * RATE, RATE):
+        if best and near + round(START_FRAMES * FRAME) + at + n > last:
+            break
         ch, rf = cap[0], ref[0]
         lags = range(near, near + round(START_FRAMES * FRAME), 20)
         coarse = sorted(lags, key=lambda t: fit(rf, ch, t, t + at, 800)[1])[:20]
@@ -105,7 +110,7 @@ def find_stream(cap: Channels, ref: Channels, near: int, n: int) -> list[float]:
             out += [tau, g, 10 * math.log10(res) if res > 0 else -999.0]
         if not best or max(out[2], out[5]) < max(best[2], best[5]):
             best = out
-        if max(best[2], best[5]) <= -20:
+        if max(best[2], best[5]) <= -40:
             break
     return best
 
@@ -217,7 +222,7 @@ def check(
             loop = max(1, hdr.loop_end - hdr.loop_start)
             wraps = int((last - sample(tick)) * SLOT_STEP / loop) + 1
             ref = adp.playback(blob, wraps)
-            fits = find_stream(cap, ref, sample(tick), 8000)
+            fits = find_stream(cap, ref, sample(tick), 8000, last)
             heard_db = max(fits[2], fits[5])
             songs.append((tick, f"{value:02X}", round(heard_db, 1), heard_db <= -10))
             waits.append(round((fits[0] - sample(tick)) / FRAME, 1))

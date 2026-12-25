@@ -1,7 +1,6 @@
 """Validate a game's complete coverage evidence before running static acceptance.
 
-SoR2: M2.2c. SoR1 (--game sor1): M3.2b, over tools/decomp/sor1_m32.sh's output;
-it defers the sound driver to M3.3-audio.
+SoR2: M2.2c. SoR1 (--game sor1): M3.2b, over tools/decomp/sor1_m32.sh's output.
 """
 
 import argparse
