@@ -42,6 +42,9 @@ typedef struct {
     sat_video_mark_t v1_end[SAT_VIDEO_V1_ENDS]; /* plot end k (from 1) at [k % SAT_VIDEO_V1_ENDS] */
     uint16_t vin_vcnt;    /* VDP2 VCNT in the last VBlank-in callback */
     uint32_t v1_dropped;  /* lists not plotted: the last plot had not ended by the VBlank-in before the commit */
+#if defined(SOR_GAME_ID) && SOR_GAME_ID == 1
+    uint32_t blanked;     /* commits too long for a VBlank, written with the display off */
+#endif
 } sat_video_stats_t;
 
 void sat_video_init(void);

@@ -185,10 +185,39 @@ on_v1_end(void)
     s_stats.v1_ends = k;
 }
 
+#if defined(SOR_GAME_ID) && SOR_GAME_ID == 1
+/* A VBlank has room for some 17,000 words. A screen's load is 55,000: written over the lit
+ * picture, it would show a part of both screens for a frame. The display stays off for that
+ * frame, as the cartridge's is while it loads. In play a frame is under 6,000 words. */
+#define BLANK_WORDS 12288u
+#define TVMD_DISP 0x8000u
+static bool s_blanked;
+
+static void
+blank_long_commit(void)
+{
+    uint32_t words = 0u;
+    for (uint32_t n = 0; n < s_queue_count; n++) {
+        words += s_queue[n].words;
+    }
+    if (words > BLANK_WORDS) {
+        MEMORY_WRITE(16, VDP2_TVMD, MEMORY_READ(16, VDP2_TVMD) & (uint16_t)~TVMD_DISP);
+        s_blanked = true;
+        s_stats.blanked++;
+    }
+}
+#endif
+
 static void
 on_vblank_in(void *context)
 {
     (void)context;
+#if defined(SOR_GAME_ID) && SOR_GAME_ID == 1
+    if (s_blanked) {
+        MEMORY_WRITE(16, VDP2_TVMD, MEMORY_READ(16, VDP2_TVMD) | TVMD_DISP);
+        s_blanked = false;
+    }
+#endif
     s_stats.vin_vcnt = vcnt();
     s_v1_swap_due = (MEMORY_READ(16, VDP1_EDSR) & VDP1_EDSR_CEF) != 0u;
     s_stats.vblank_in++;
@@ -196,6 +225,9 @@ on_vblank_in(void *context)
         const uint16_t t0 = cpu_frt_count_get();
 #ifndef SOR_GAME_ID
         s_vin_ticks = t0;
+#endif
+#if defined(SOR_GAME_ID) && SOR_GAME_ID == 1
+        blank_long_commit();
 #endif
         commit_staged();
         s_stats.commit_ticks = (uint16_t)(cpu_frt_count_get() - t0);

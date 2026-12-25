@@ -82,9 +82,11 @@ late = sor1_late.write_csv(state, out)
 print(f"late with display on: {f['late_display_on']}; every late tick: late.csv, {late} rows")
 original = sor1_late.byte_of(state, Path(sys.argv[4]), "_sor2_draw_original")
 print("display:", "Original" if original else "Smooth")
+torn, blanked = (sor1_late.byte_of(state, Path(sys.argv[4]), f"_s_commits_{k}") for k in ("torn", "blanked"))
+print(f"commits past the VBlank: {torn} on the lit screen, {blanked} with the display off")
 if lost:
     print("ticks lost as the reference loses them, given to the build:", lost)
-sys.exit(bool(bad or any(counts) or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
+sys.exit(bool(bad or torn or any(counts) or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
 EOF
 grep -E "^(late commits|busy max|music|tick)|mismatched" "$out/run.log" >> "$out/check.txt" || true
 grep -hE "^(VDP1 lists|busiest frame by)" "$out"/run-*/summary.txt >> "$out/check.txt" || true

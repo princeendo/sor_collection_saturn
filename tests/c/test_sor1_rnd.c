@@ -141,7 +141,10 @@ static uint32_t stale_cells(void) {
 static bool audit_counts(void) {
     static const uint8_t zero[8] = { 0u };
     const uint16_t table = (uint16_t)s_rng[1].lo;
-    const unsigned long before = s_lit[3];
+    const unsigned long before = s_lit[3], columns = s_columns;
+    const uint8_t mode = s_shadow.reg[11];
+    reg(11u, 0x04u);
+    reg(11u, mode);
     reg(1u, 0x74u);
     s_handler = false;
     both_vram(&s_shadow, table, zero, 2u);
@@ -149,7 +152,7 @@ static bool audit_counts(void) {
     both_copy(&s_shadow, (uint16_t)(table - 1u), 0u, 2u, 1u);
     both_step(&s_shadow, (uint16_t)(table - 4u), 4u, zero, 2u);
     both_step(&s_shadow, (uint16_t)(table - 8u), 4u, zero, 2u); /* ends before it */
-    return s_lit[3] == before + 4u;
+    return s_lit[3] == before + 4u && s_columns == columns + 1u;
 }
 
 /* What the pictures cannot show: a sprite past tile 2047 goes on at tile 0, and a list never passes its limit. */
@@ -193,6 +196,6 @@ int main(void) {
     const bool edges = list_edges();
     if (!edges) printf("a sprite list's edges are wrong\n");
     const bool counted = audit_counts();
-    if (!counted) printf("the audit misses a store to the scroll table\n");
+    if (!counted) printf("the audit misses a store to the scroll table or a column scroll setting\n");
     return edges && counted && s_wrong == 0u && stale == 0u && cells == 0u && s_torn == 0u && s_pictures > 2000u ? 0 : 1;
 }

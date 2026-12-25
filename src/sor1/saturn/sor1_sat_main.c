@@ -68,6 +68,8 @@ static volatile struct {
         uint8_t mode, dark, dropped, waits_in; /* waits_in: bit k, a timed INTBACK waited in step k */
     } row[SOR1_LATE_TABLE];
 } s_late __attribute__((used));
+/* Commits still being written with the display on after the VBlank, or with a write refused; and those written with it off. */
+static volatile uint8_t s_commits_torn __attribute__((used)), s_commits_blanked __attribute__((used));
 #endif
 #ifndef SOR1_STOP_TICK
 #define SOR1_STOP_TICK 0u
@@ -450,6 +452,10 @@ static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, 
             s_late.row[at].waits_in = waits_in;
         }
     }
+    const sat_video_stats_t *const v = sat_video_stats();
+    const uint32_t torn = v->queue_spill + v->queue_full;
+    s_commits_torn = (uint8_t)(torn < 255u ? torn : 255u);
+    s_commits_blanked = (uint8_t)(v->blanked < 255u ? v->blanked : 255u);
     sound = r->sound;
 }
 #else

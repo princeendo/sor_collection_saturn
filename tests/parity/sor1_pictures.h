@@ -157,16 +157,16 @@ static void picture(unsigned long tick, bool original) {
  * display on outside the VBlank handler, which on the Genesis can fall in the lit lines.
  */
 static bool s_handler;
-static unsigned long s_shadow_highlight, s_line_int, s_lit[4], s_lit_tick[4];
+static unsigned long s_shadow_highlight, s_line_int, s_columns, s_lit[4], s_lit_tick[4];
 static unsigned long s_now;
 static void lit(unsigned kind) {
     if (s_handler || (s_shadow.reg[1] & 0x40u) == 0u) return;
     if (s_lit[kind]++ == 0u) s_lit_tick[kind] = s_now;
 }
 static void audit(void) {
-    printf("audit: %lu Shadow/Highlight or interlace settings, %lu line interrupt settings; lit writes from the logic: "
+    printf("audit: %lu Shadow/Highlight or interlace settings, %lu line interrupt settings, %lu column scroll settings; lit writes from the logic: "
            "%lu register (first at tick %lu), %lu colour (%lu), %lu vertical scroll (%lu), %lu scroll table (%lu)\n",
-           s_shadow_highlight, s_line_int, s_lit[0], s_lit_tick[0], s_lit[1], s_lit_tick[1], s_lit[2], s_lit_tick[2],
+           s_shadow_highlight, s_line_int, s_columns, s_lit[0], s_lit_tick[0], s_lit[1], s_lit_tick[1], s_lit[2], s_lit_tick[2],
            s_lit[3], s_lit_tick[3]);
 }
 
@@ -174,6 +174,7 @@ static void audit(void) {
 static void both_regs(void *c, uint8_t r, uint8_t v) {
     if (r == 12u && (v & 0x0Eu) != 0u) s_shadow_highlight++;
     if (r == 0u && (v & 0x10u) != 0u) s_line_int++;
+    if (r == 11u && (v & 0x04u) != 0u) s_columns++;
     if (v != s_shadow.reg[r] && !(r == 1u && (v & 0x40u) == 0u)) lit(0u); /* not the display's own switch-off */
     vdp_shadow_regs(c, r, v);
     ev_regs(c, r, v);
