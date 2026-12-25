@@ -69,7 +69,9 @@
 #                        SOR2_* ones below for it; SOR1_LOST_TICKS="n n" are
 #                        ticks whose logic the reference lost (D-140);
 #                        SOR1_LATE_TABLE=n lists its late frames, up to n;
-#                        SOR1_SHOW_TICKS="n n" are ticks whose picture is held
+#                        SOR1_SHOW_TICKS="n n" are ticks whose picture is held;
+#                        SOR1_SYNTH=1 boots in Synthesized mode and SOR1_SWITCH=F1,F2
+#                        changes the mode at those ticks
 #   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
 #                        it at its first boot (needs SOR2_PACKS=1)
 #   PACK_GAME=1          the stub that streams AUDIO_TRACK and runs PAK_CHECK is
@@ -242,6 +244,8 @@ sor1_flags=
 [ -z "${SOR1_HOLD_LIFE-}" ] || sor1_flags="$sor1_flags -DSOR1_HOLD_LIFE"
 [ -z "${SOR1_LOST_TICKS-}" ] || sor1_flags="$sor1_flags -DSOR1_LOST_TICKS=$(echo "$SOR1_LOST_TICKS" | tr ' ' ',')"
 [ -z "${SOR1_SHOW_TICKS-}" ] || sor1_flags="$sor1_flags -DSOR1_SHOW_TICKS=$(echo "$SOR1_SHOW_TICKS" | tr ' ' ',')"
+[ -z "${SOR1_SYNTH-}" ] || sor1_flags="$sor1_flags -DSOR1_SYNTH"
+[ -z "${SOR1_SWITCH-}" ] || sor1_flags="$sor1_flags -DSOR1_SWITCH_FRAMES=$SOR1_SWITCH"
 [ -z "${SOR1_LATE_TABLE-}" ] || sor1_flags="$sor1_flags -DSOR1_LATE_TABLE=${SOR1_LATE_TABLE}u"
 [ -z "${SOR1_END_MARK-}" ] || sor1_flags="$sor1_flags -DSOR1_END_MARK=1u"
 sor2_flags=
@@ -283,7 +287,8 @@ docker run --rm --platform=linux/amd64 --network=none \
         cp /src/audio/ym_scsp.c /src/audio/ym_scsp.h /src/audio/scsp_seq68k.inc .
         cp /src/sor2/game/*.c /src/sor2/game/*.h /src/sor2/render/*.c /src/sor2/render/*.h \
             /src/sor2/saturn/*.c /src/sor2/saturn/*.h /src/sor2/sound/*.c /src/sor2/sound/*.h .
-        cp /src/sor1/game/*.c /src/sor1/game/*.h /src/sor1/saturn/*.c /src/sor1/saturn/*.h .
+        cp /src/sor1/game/*.c /src/sor1/game/*.h /src/sor1/saturn/*.c /src/sor1/saturn/*.h \
+            /src/sor1/sound/*.c /src/sor1/sound/*.h .
         # src/sor2/render includes "../game/sor2_game.h" (the repository layout).
         mkdir -p /work/game && cp /src/sor2/game/*.h /work/game/
         printf "#define SAT_AUDIO_TRACK \"AUDIO/%s\"\n" "$AUDIO_TRACK" > sat_audio_track.h

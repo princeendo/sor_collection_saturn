@@ -13,13 +13,13 @@
 #   SAT_SCRIPT=FILE    the Saturn's pads, when they are not the reference's (M3.3-user: X for
 #                      B+C, the pause menu for a plain pause); PAD_PROFILE=0 gives it X
 #   START_STAGE=n      both games start at stage n, as from the launch card
+#   SOR1_SYNTH=1  Synthesized sound; SOR1_SWITCH=T1,T2 changes the mode at those ticks
 #   KEEP=1     keep the build (350 MB with every song)
 #   BUILD=DIR  a build kept from the same route, tick and mode, for the other cart
 #
 # Builds SOR1.BIN with the route compiled in, held at TICK, and runs it muted with full
 # cache emulation (sor2_slice_picture.sh). Left out of the work RAM: the 68000's stack,
-# the queued unpacker's state (D-141) and the sound driver's memory, which the Saturn's
-# driver does not keep. The ticks the reference loses (D-140) are given to the build, as in
+# and the queued unpacker's state (D-141). The ticks the reference loses (D-140) are given to the build, as in
 # tests/parity/sor1_native_run.c: the game itself never loses one. Writes
 # OUT_DIR/{build.log,run.log,late.csv,check.txt}: late.csv has every late frame, its steps and
 # the cartridge's own time for the tick (sor1_late.py); the last line of
@@ -66,6 +66,7 @@ rm -rf "$out/ref"
     --timing-stats "$out/ref.time" --frame-lit "$out/ref.lit" --frame-extra "$out/ref.regs" FF00 --script "$out/cut.txt" \
     "$REGION" "$ROM" "$out/ref" > /dev/null
 ./invenv.sh python - "$out" "$lost" "$original" "$build/SOR1.sym" > "$out/check.txt" <<'EOF' || picture=1
+import struct
 import sys
 from pathlib import Path
 
@@ -75,7 +76,7 @@ from tools.saturn.sor2_slice_probe import find_probe, read_state
 out = Path(sys.argv[1])
 ours = next(out.glob("run-*/wram.bin")).read_bytes()
 ref = (out / "ref.bin").read_bytes()
-skip = [(0xDD10, 0xDD28), (0xF000, 0xF400), (0xF600, 0xF800), (0xFE98, 0xFF00)]
+skip = [(0xDD10, 0xDD28), (0xF600, 0xF800), (0xFE98, 0xFF00)]
 if any(ours[0xDCD0:0xDCD4]) and any(ref[0xDCD0:0xDCD4]):
     skip.append((0xDCD0, 0xDCD4))
 bad = [i for i in range(0x10000) if ours[i] != ref[i] and not any(a <= i < b for a, b in skip)]
@@ -86,6 +87,10 @@ lost = sys.argv[2]
 counts = [f[k] for k in ("res_requests", "res_misses", "audio_starves", "audio_cd_errors")]
 print("after boot: {} reads not the music's, {} lookups without a pack, {} starves, {} CD errors;".format(*counts),
       f"at boot {f['res_loads']} packs, {f['res_bytes']} bytes, {f['res_copies']} disc reads counted")
+at = next(int(x[0], 16) for x in map(str.split, open(sys.argv[4])) if x[-1].lstrip("_") == "g_sor1_sound_stats")
+snd = struct.unpack(">9I", find_probe(state).at(at & 0x0FFFFFFF, 36))
+print("sound: {} songs, {} missing, {} samples; {} mode changes, {} failed; the last one's bank CRC"
+      " {:08x}, SFX.PAK's {:08x}".format(*snd[:3], *snd[5:]))
 late = sor1_late.write_csv(state, out)
 print(f"late with display on: {f['late_display_on']}; every late tick: late.csv, {late} rows")
 original = sor1_late.byte_of(state, Path(sys.argv[4]), "_sor2_draw_original")
@@ -94,7 +99,7 @@ torn, blanked = (sor1_late.byte_of(state, Path(sys.argv[4]), f"_s_commits_{k}") 
 print(f"commits past the VBlank: {torn} on the lit screen, {blanked} with the display off")
 if lost:
     print("ticks lost as the reference loses them, given to the build:", lost)
-sys.exit(bool(bad or torn or any(counts) or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
+sys.exit(bool(bad or torn or any(counts) or snd[6] or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
 EOF
 grep -E "^(late commits|busy max|music|tick)|mismatched" "$out/run.log" >> "$out/check.txt" || true
 grep -hE "^(VDP1 lists|busiest frame by)" "$out"/run-*/summary.txt >> "$out/check.txt" || true

@@ -1,71 +1,256 @@
-/* sor1_sat_sound.c against a stub sat_audio: a pause pressed while the music is still
- * starting holds the music once it plays (M3.3-slice review, round 1); starves and CD errors
- * add up over songs, though sat_audio counts each song from 0 (M3.3-load). */
+/* sor1_sat_sound.c (M3.3-audio) with a stub driver and a stub sat_audio. What the driver itself
+ * writes is tests/parity/sor1_sound_run.sh's; here: which of its writes reach the SCSP in each mode,
+ * the samples, the song, the fade, the pause, and the change of mode. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "../../src/sor1/saturn/sor1_sat_sound.c"
 
-static bool g_on, g_paused, g_starting;
+/* --- the driver: one frame is what s_play does --- */
+static const sor1_snd_io_t *g_io;
+static void (*g_play)(void);
+void sor1_snd_set_io(const sor1_snd_io_t *io) { g_io = io; }
+void sor1_snd_frame(void) {
+    if (g_play != NULL) g_play();
+    for (uint32_t i = 0; i < 3u; i++) sor1_w8(QUEUE + i, 0u);
+}
+
+/* --- sat_audio --- */
+static sat_audio_mode_t g_mode;
+static bool g_on, g_paused, g_starting, g_bad_bank, g_cut;
+static unsigned g_level, g_voice, g_sample;
+static uint8_t g_song;
+static struct { uint8_t part, reg, value; } g_ym[1024];
+static uint32_t g_yms, g_psgs;
 static sat_audio_status_t g_status;
 
-bool sat_audio_bgm_start(const char *path) {
-    assert(path[9] == '8' && path[10] == '1');
-    g_on = g_paused = false;
-    g_starting = true;
-    memset(&g_status, 0, sizeof g_status);
+sat_audio_mode_t sat_audio_mode(void) { return g_mode; }
+bool sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *r) {
+    g_mode = mode;
+    g_on = g_starting = false;
+    *r = (sat_audio_mode_report_t){ .tries = 1u, .bank_crc = g_bad_bank ? 2u : 1u, .pak_crc = 1u, .bank_bytes = 1u };
     return true;
 }
-void sat_audio_bgm_stop(void) { g_on = g_starting = g_paused = false; }
-void sat_audio_bgm_fade(unsigned frames) { (void)frames; }
-/* As sat_audio.c: nothing before the stream is on. */
-void sat_audio_bgm_pause(bool paused) { if (g_on) g_paused = paused; }
+bool sat_audio_bgm_start(const char *path) {
+    assert(memcmp(path, "AUDIO/S1_", 9u) == 0);
+    g_song = (uint8_t)((path[9] - '0') << 4 | (path[10] <= '9' ? path[10] - '0' : path[10] - 'A' + 10));
+    g_on = g_paused = false;
+    g_level = 0u;
+    memset(&g_status, 0, sizeof g_status);
+    return g_starting = g_song != 0x91u; /* one song is not on the disc */
+}
+void sat_audio_bgm_stop(void) { g_on = g_starting = g_paused = false; g_song = 0u; }
+void sat_audio_bgm_level(unsigned tl) { g_level = tl; }
+void sat_audio_bgm_pause(bool paused) { if (g_on) g_paused = paused; } /* as sat_audio.c: nothing before the stream is on */
 void sat_audio_update(void) {}
 void sat_audio_status(sat_audio_status_t *out) { *out = g_status; }
 sat_audio_bgm_state_t sat_audio_bgm_state(void) {
     return g_on ? SAT_BGM_PLAYING : g_starting ? SAT_BGM_STARTING : SAT_BGM_OFF;
 }
-const uint8_t *sor1_data(uint32_t addr, uint32_t len) {
-    static const uint8_t k_same = 1u;
-    (void)addr;
-    (void)len;
-    return &k_same;
+void sat_audio_fx_reg(uint8_t part, uint8_t reg, uint8_t value) {
+    g_ym[g_yms].part = part;
+    g_ym[g_yms].reg = reg;
+    g_ym[g_yms++].value = value;
+}
+void sat_audio_fx_psg(uint8_t value) { (void)value; g_psgs++; }
+void sat_audio_fx_flush(void) {}
+bool sat_audio_fx_sample(unsigned id) { g_sample = id; return true; }
+void sat_audio_fx_sample_stop(void) { g_cut = true; }
+bool sat_audio_voice_play(unsigned id) { g_voice = id; return true; }
+
+/* --- the checks --- */
+static void frame(void (*play)(void)) {
+    g_play = play;
+    g_yms = g_psgs = 0u;
+    g_voice = g_sample = 99u;
+    sor1_sound_driver(0x072914u);
+    sor1_sat_sound_frame();
+    g_play = NULL;
+}
+static void ask(uint8_t a, uint8_t b) {
+    sor1_w8(QUEUE, a);
+    sor1_w8(QUEUE + 1u, b);
+}
+static void song(void) { /* a stop, then the voices */
+    g_io->ym(NULL, 0u, 0x2Bu, 0x80u);
+    sor1_w8(FADE, 0u);
+    sor1_w8(PAUSED, 0u);
+    sor1_w32(MUSIC_VOICES, 0x74000u);
+}
+static void stop(void) {
+    song();
+    sor1_w32(MUSIC_VOICES, 0u);
+}
+static void start(uint8_t s) {
+    ask(s, 0u);
+    frame(song);
+    g_on = g_starting;
+    g_starting = false;
 }
 
-static void frame(uint8_t ask) {
-    sor1_w8(0xFFF00Au, ask);
-    sor1_sound_driver(0u);
-    sor1_sat_sound_frame();
+static void songs(void) {
+    ask(0x81u, 0x8Eu); /* the last song asked for wins, whatever else is in the queue */
+    sor1_w8(QUEUE + 2u, 0xA3u);
+    frame(song);
+    assert(g_song == 0x8Eu && sor1_sat_sound_stats()->music == 0u);
+    sor1_w8(PAUSED, 1u);
+    frame(NULL); /* the stream is not on yet */
+    assert(!g_paused);
+    g_on = true;
+    g_starting = false;
+    frame(NULL);
+    assert(g_paused && sor1_sat_sound_stats()->music == 1u);
+    sor1_w8(PAUSED, 0x80u); /* the pause's last frame: the driver does nothing in it */
+    frame(NULL);
+    assert(g_paused);
+    sor1_w8(PAUSED, 0u);
+    frame(NULL);
+    assert(!g_paused);
+
+    sor1_w8(FADE, 16u);
+    frame(NULL);
+    assert(g_level == 0u);
+    sor1_w8(FADE, 15u);
+    frame(NULL);
+    assert(g_level == 2u); /* 0.75 dB */
+    sor1_w8(FADE, 1u);
+    frame(NULL);
+    assert(g_level == 30u);
+    start(0x82u);
+    assert(g_song == 0x82u && g_level == 0u);
+    sor1_w8(FADE, 15u);
+    frame(NULL);
+    assert(g_level == 2u); /* though the last fade began the same */
+
+    frame(stop);
+    assert(g_song == 0u);
+    start(0x91u);
+    assert(g_song == 0u && sor1_sat_sound_stats()->music_missing == 1u);
+    start(0x83u);
+    sor1_w32(MUSIC_VOICES, 0u); /* the game clears the driver's memory */
+    frame(NULL);
+    assert(g_song == 0u);
+
+    start(0x84u);
+    g_status.starves = 2u;
+    frame(NULL);
+    g_status.starves = 3u;
+    g_status.cd_errors = 1u;
+    start(0x85u);            /* counted in the frame that starts the next song */
+    g_status.cd_errors = 1u; /* the next song's first */
+    g_status.starves = 1u;
+    frame(NULL);
+    frame(NULL);
+    assert(sor1_sat_sound_stats()->starves == 4u && sor1_sat_sound_stats()->cd_errors == 2u);
+}
+
+static void every_write(void) {
+    for (unsigned part = 0; part < 2u; part++) {
+        for (unsigned reg = 0x30u; reg < 0xB7u; reg++) g_io->ym(NULL, (uint8_t)part, (uint8_t)reg, 0x11u);
+    }
+    for (unsigned c = 0; c < 7u; c++) g_io->ym(NULL, 0u, 0x28u, (uint8_t)(0xF0u | c));
+    g_io->psg(NULL, 0x9Fu);
+}
+static void cuts(void) {
+    g_io->ym(NULL, 0u, 0x42u, 0x7Fu);
+    g_io->ym(NULL, 1u, 0x8Cu, 0x0Fu);
+    g_io->ym(NULL, 0u, 0x28u, 0x02u);
+    g_io->ym(NULL, 0u, 0x27u, 0x40u);
+    g_io->ym(NULL, 0u, 0x42u, 0x7Eu); /* not one */
+}
+static void writes(void) {
+    frame(every_write);
+    assert(g_yms == 0u && g_psgs == 0u); /* the stream has them */
+    frame(cuts);
+    assert(g_yms == 4u);
+    sor1_w8(MUSIC_FM3, 0x81u);
+    frame(every_write);
+    assert(g_yms != 0u && g_psgs == 0u);
+    for (uint32_t i = 0; i < g_yms; i++) {
+        const uint8_t reg = g_ym[i].reg;
+        assert(g_ym[i].part == 0u && (reg == 0x28u ? g_ym[i].value == 0xF2u : (reg & 3u) == 2u || (reg >= 0xA8u && reg < 0xB0u)));
+    }
+    sor1_w8(MUSIC_FM3, 0x80u);
+    sor1_w8(MUSIC_FM4, 0x81u);
+    frame(every_write);
+    assert(g_yms == 0x22u + 1u); /* $30, $34 .. $B4 of part 2, and the key on */
+    for (uint32_t i = 0; i < g_yms; i++) {
+        assert(g_ym[i].reg == 0x28u ? g_ym[i].value == 0xF4u : g_ym[i].part == 1u && (g_ym[i].reg & 3u) == 0u);
+    }
+    sor1_w8(MUSIC_FM4, 0x80u);
+}
+
+static uint8_t g_ask;
+static void sample(void) { g_io->z80_w8(NULL, 0x1FFFu, g_ask); }
+static uint8_t g_plays;
+static void read_flag(void) { g_plays = g_io->z80_r8(NULL, 0x1FF6u); }
+static void samples(void) {
+    static const struct { uint8_t ask, entry; } k[] = { { 0x81u, 0u }, { 0x84u, 3u }, { 0x86u, 4u }, { 0x91u, 15u } };
+    for (unsigned synth_too = 0; synth_too < 2u; synth_too++) {
+        g_mode = synth_too != 0u ? SAT_AUDIO_SYNTHESIZED : SAT_AUDIO_STREAMED;
+        for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
+            g_ask = k[i].ask;
+            frame(sample);
+            /* the drums of the music are in the stream */
+            assert(g_voice == (synth_too == 0u && k[i].ask >= 0x86u ? k[i].entry : 99u));
+            assert(g_sample == (synth_too != 0u ? k[i].entry : 99u));
+        }
+        g_ask = 0x86u;
+        frame(sample);
+        for (unsigned n = 1; n < 32u; n++) {
+            frame(read_flag);
+            assert(g_plays == (n < 29u));
+        }
+        frame(sample);
+        g_ask = 0x85u; /* the empty sample */
+        g_cut = false;
+        frame(sample);
+        assert(g_voice == 99u && g_sample == 99u && g_cut);
+        frame(read_flag);
+        assert(g_plays == 0u);
+    }
+    g_mode = SAT_AUDIO_STREAMED;
+}
+
+static void note(void) {
+    g_io->ym(NULL, 1u, 0xA5u, 0x22u);
+    g_io->ym(NULL, 1u, 0xA1u, 0x69u);
+    g_io->ym(NULL, 0u, 0x28u, 0xF5u);
+    g_io->psg(NULL, 0x8Eu);
+    g_io->psg(NULL, 0x0Fu);
+}
+static void change(void) {
+    start(0x81u);
+    frame(note);
+    assert(g_yms == 0u);
+    sor1_sat_sound_switch();
+    frame(NULL);
+    assert(g_mode == SAT_AUDIO_SYNTHESIZED && sor1_sat_sound_stats()->switches == 1u);
+    uint32_t hi = 0u, lo = 0u, key = 0u;
+    for (uint32_t i = 0; i < g_yms; i++) {
+        if (g_ym[i].part == 1u && g_ym[i].reg == 0xA5u && g_ym[i].value == 0x22u) hi = i;
+        if (g_ym[i].part == 1u && g_ym[i].reg == 0xA1u && g_ym[i].value == 0x69u) lo = i;
+        if (g_ym[i].reg == 0x28u && g_ym[i].value == 0xF5u) key = i;
+    }
+    assert(hi != 0u && hi < lo && lo < key && g_psgs >= 2u); /* the note that sounds goes on */
+    start(0x82u); /* no stream in this mode, but it is the song to come back to */
+    sor1_sat_sound_switch();
+    frame(NULL);
+    assert(g_mode == SAT_AUDIO_STREAMED && g_song == 0x82u && sor1_sat_sound_stats()->switch_failures == 0u);
+    sor1_sat_sound_switch();
+    frame(NULL);
+    g_bad_bank = true;
+    sor1_sat_sound_switch();
+    frame(NULL);
+    assert(sor1_sat_sound_stats()->switches == 4u && sor1_sat_sound_stats()->switch_failures == 1u);
 }
 
 int main(void) {
-    frame(0x81u);
-    frame(0xBDu); /* pause: the stream is not on yet */
-    assert(sor1_r8(0xFFF007u) == 1u && !g_paused);
-    g_on = true;
-    g_starting = false;
-    frame(0u);
-    assert(g_paused && sor1_sat_sound_stats()->music == 1u);
-    frame(0xBDu);
-    assert(!g_paused);
-    frame(0xBDu);
-    assert(g_paused);
-    frame(0x81u); /* a new song ends the pause */
-    g_on = true;
-    frame(0u);
-    assert(!g_paused);
-    g_status.starves = 2u;
-    frame(0u);
-    g_status.starves = 3u;
-    g_status.cd_errors = 1u;
-    frame(0x81u); /* counted in the frame that starts the next song */
-    g_status.cd_errors = 1u; /* the next song's first */
-    g_status.starves = 1u;
-    frame(0u);
-    frame(0u);
-    frame(0u);
-    assert(sor1_sat_sound_stats()->starves == 4u && sor1_sat_sound_stats()->cd_errors == 2u);
+    songs();
+    writes();
+    samples();
+    change();
     puts("sor1_sat_sound: ok");
     return 0;
 }

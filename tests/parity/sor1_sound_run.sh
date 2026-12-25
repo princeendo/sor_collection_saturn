@@ -4,7 +4,12 @@
 # 2. the whole native game with it, on the recorded routes: work RAM and the sound
 #    hardware's writes against the reference's (tests/parity/sor1_sound_run.c);
 # 3. planted faults, each of which one named check must reject;
-# 4. what the soak did not run of the cartridge's driver, tables included, and the lines
+# 4. the same game with the Saturn's sound layer (src/sor1/saturn/sor1_sat_sound.c) around the
+#    driver, Streamed (tests/parity/sor1_sat_sound_run.c): the driver's memory and writes stay the
+#    reference's, the stream is the song the driver plays, and $A01FF6's answers, from the layer's
+#    own count of frames, are the reference's but for one in 200 at most. OUT_DIR/sat-ROUTE.log
+#    lists what it asks of the SCSP, by tick;
+# 5. what the soak did not run of the cartridge's driver, tables included, and the lines
 #    of the native one that neither 1 nor 2 ran.
 # Needs the cartridge.
 #
@@ -32,7 +37,7 @@ cd "$repo_dir"
 m=tools/host_ref/mdrt
 snd=src/sor1/sound/sor1_snd.c
 report="$out/sound_run.txt"
-echo "$(sor1_native_source), sound $(cat src/sor1/sound/*.[ch] tests/parity/sor1_sound_*.* | shasum -a 256 | cut -c 1-64)" > "$report"
+echo "$(sor1_native_source), sound $(cat src/sor1/sound/*.[ch] src/sor1/saturn/sor1_sat_sound.c tests/parity/sor1_*sound_*.* | shasum -a 256 | cut -c 1-64)" > "$report"
 core=${CORE:-}
 if [ -z "$core" ]; then
     ./invenv.sh python -m tools.pack.pack_sor1 "$out/packs" --rom "$rom" > "$out/pack.out"
@@ -41,8 +46,8 @@ fi
 
 cc() { # clang's arguments
     clang -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
-        -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_CHECK_ALIGN \
-        -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor1/sound -Isrc/sor2/render "$@"
+        -Wno-unknown-attributes -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN -DSOR_GAME_ID=1 -DSOR1_RENDER -DSOR1_CHECK_ALIGN \
+        -I$m -Isrc/common -Isrc/sor1/game -Isrc/sor1/sound -Isrc/sor2/render -Itests/parity/host_yaul "$@"
 }
 mkdir -p "$out/obj"
 rm -f "$out/obj"/*.o "$out"/*.profraw "$out"/*.ok
@@ -57,6 +62,11 @@ build_run() { # OUT DRIVER_SOURCE [options]
     shift
     cc "$@" "$out/obj"/*.o -o "$b_out"
 }
+build_sat() { # OUT LAYER_SOURCE
+    cc -Isrc/sor1/saturn -Itests/parity "-DLAYER=\"$2\"" -c tests/parity/sor1_sat_sound_run.c -o "$out/sat.o"
+    # shellcheck disable=SC2046
+    cc "$out/sat.o" "$snd" $(find "$out/obj" -name '*.o' ! -name sor1_sound_run.o) -o "$1"
+}
 build_soak() { # OUT DRIVER_SOURCE [options]
     b_out=$1
     shift
@@ -65,6 +75,8 @@ build_soak() { # OUT DRIVER_SOURCE [options]
 }
 build_run "$out/run" "$snd" -fprofile-instr-generate -fcoverage-mapping
 build_soak "$out/soak" "$snd" -fprofile-instr-generate -fcoverage-mapping
+layer="$repo_dir/src/sor1/saturn/sor1_sat_sound.c"
+build_sat "$out/sat" "$layer"
 
 # A fault: the program (soak, or the first route), the line that must reject it, and what
 # it changes. Each soak fault is one that the checks before the named one let pass.
@@ -103,7 +115,7 @@ done < "$out/faults"
 
 cat > "$out/job.sh" <<'EOF'
 #!/bin/sh
-# soak|ROUTE [FAULT]: OUT/NAME.out, and OUT/NAME.ok on a pass; NAME is FAULT or the first
+# soak|ROUTE [FAULT|sat-ROUTE sat]: OUT/NAME.out, and OUT/NAME.ok on a pass; NAME is the second or the first
 . tools/decomp/sor1_routes.sh
 name=${2:-$1}
 ulimit -t 3600 # native code that never yields
@@ -113,13 +125,13 @@ if [ "$1" = soak ]; then
 else
     rm -rf "${OUT:?}/run-$name"
     # shellcheck disable=SC2046
-    "$OUT/${2:-run}" "$ROM" "$CORE" "research/m3.1b-routes/$1.txt" "$(sor1_console "$1")" "$OUT/run-$name" \
+    SOUND_LOG="$OUT/$name.log" "$OUT/${3:-${2:-run}}" "$ROM" "$CORE" "research/m3.1b-routes/$1.txt" "$(sor1_console "$1")" "$OUT/run-$name" \
         $(sor1_hold "$1") > "$OUT/$name.out" 2>&1 && : > "$OUT/$name.ok"
     rm -rf "${OUT:?}/run-$name"
 fi
 EOF
 export OUT="$out" ROM="$rom" CORE="$core"
-{ echo soak; printf '%s\n' "$@"; cat "$out/jobs"; } | xargs -P "${JOBS:-3}" -L 1 sh "$out/job.sh" || true
+{ echo soak; printf '%s\n' "$@"; for r in "$@"; do echo "$r sat-$r sat"; done; cat "$out/jobs"; } | xargs -P "${JOBS:-3}" -L 1 sh "$out/job.sh" || true
 
 ok=1
 [ -f "$out/soak.ok" ] || ok=0
@@ -132,6 +144,10 @@ for r in "$@"; do
         echo "$r: $(tail -n 2 "$out/$r.out" | sed 's/, 0 driver calls//' | tr '\n' ';')"
         grep '^tick' "$out/$r.out" | sed 's/^/  /' || true
     } >> "$report"
+done
+for r in "$@"; do
+    { [ -f "$out/sat-$r.ok" ] && awk '/^answers/ { ok = $4 + 0 >= 200 * $5 } END { exit !ok }' "$out/sat-$r.out"; } || ok=0
+    echo "the Saturn's layer, $r: $(tail -n 2 "$out/sat-$r.out" | tr '\n' ';')" >> "$report"
 done
 n=0
 while IFS='|' read -r job want expr; do

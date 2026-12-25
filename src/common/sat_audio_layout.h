@@ -56,6 +56,11 @@ typedef struct {
  * 2 + 6k (2, 8, 14, 20), inside the SFX range: SoR2 keys PCM only on the
  * voice slot, so they are free; a game that plays both must not use them. */
 #define SAT_AUDIO_FX_FM_CH      2u
+/* The channels taken, a bit each. SoR1's effects also use YM channel 4 (slots 3, 9, 15, 21):
+ * its program is built with 0xC (saturn/disc/Makefile). */
+#ifndef SAT_AUDIO_FX_FM_MASK
+#define SAT_AUDIO_FX_FM_MASK    (1u << SAT_AUDIO_FX_FM_CH)
+#endif
 
 static const sat_audio_region_t k_sat_audio_streamed_regions[] = {
     { "vectors", 0x00000u, 0x00400u },

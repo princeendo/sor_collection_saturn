@@ -900,7 +900,11 @@ enum {
     OV_Y = 76,
     OV_ROW = 14,
 };
+#ifdef SOR1_RENDER
+static const char k_ov_chars[] = " >ACDEFHILMNOPQRSTUY12"; /* with SYNTH */
+#else
 static const char k_ov_chars[] = " >ACDEFHILMNOPQRSTU12";
+#endif
 static const char k_ov_font[][36] = {
     "...................................",
     ".#.....#.....#.....#...#...#...#...",

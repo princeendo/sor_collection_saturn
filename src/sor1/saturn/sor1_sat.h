@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "sat_bup.h"
+#include "sat_sound_provider.h"
 
 /* --- packs (sor1_sat_load.c, M3.3-load) --- */
 
@@ -51,16 +52,23 @@ void sor1_sat_load_sync(void);
 enum { SOR1_FIRST_SONG = 0x81, SOR1_LAST_SONG = 0x91 };
 const char *sor1_sat_song_path(uint8_t song); /* "AUDIO/S1_xx.ADP", until the next call */
 
-/* The frame's sound work, outside the logic fiber: act on the music requests the
- * driver's frame took, then move the stream. */
+/* The frame's sound work, outside the logic fiber: the driver's frame that the VBlank
+ * handler asked for, its writes to the SCSP, and the stream. */
 void sor1_sat_sound_frame(void);
+/* The other audio mode from the next sor1_sat_sound_frame on, with the full sound reset. */
+void sor1_sat_sound_switch(void);
+/* One frame of the driver (sor1_snd.h) through this layer: the Sound Room's too. */
+void sor1_sat_sound_tick(void);
+extern const sat_sound_provider_t g_sor1_sound_provider; /* sor1_sat_provider.c */
 
 typedef struct {
     uint32_t music;         /* requests whose stream started playing */
     uint32_t music_missing; /* whose stream did not */
-    uint32_t effects;       /* effect and sample requests: counted, not played (M3.3-audio) */
+    uint32_t samples;       /* effects' samples keyed on the voice slot (Streamed) */
     uint32_t starves;       /* over all songs: sat_audio counts one song */
     uint32_t cd_errors;     /* the same */
+    uint32_t switches, switch_failures; /* of the mode: no handshake, or a wrong SFX.PAK bank */
+    uint32_t switch_bank_crc, switch_pak_crc;
 } sor1_sat_sound_stats_t;
 const sor1_sat_sound_stats_t *sor1_sat_sound_stats(void);
 

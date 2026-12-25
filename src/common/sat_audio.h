@@ -121,6 +121,9 @@ void sat_audio_bgm_stop(void);
 void sat_audio_bgm_pause(bool paused);
 /* Fade the stream out over `frames` frames (steps of 1.5 dB), then stop it. */
 void sat_audio_bgm_fade(unsigned frames);
+/* The stream's level at once, `tl` units of 0.375 dB down (0 to 255), until the next play:
+ * a fade whose steps the game's own driver counts (SoR1). */
+void sat_audio_bgm_level(unsigned tl);
 /* Once a frame: CD block -> prefetch ring -> FIFO. */
 void sat_audio_update(void);
 /* sat_pak_read with the CD shared with a playing or starting stream: the
@@ -145,12 +148,13 @@ bool sat_audio_voice_play(unsigned id);
 /*
  * A 68000 sound driver's YM2612 and PSG writes, turned into slot settings
  * once a frame by the flush (M2.3-audio). Streamed mode: the live effects,
- * YM channel 3 on slots 2 + 6k and the PSG slots (ym_scsp_init_direct),
+ * YM channel 3 (SoR1: and 4) on slots 2 + 6k (3 + 6k) and the PSG slots (ym_scsp_init_direct),
  * ignored when the white noise does not fit the bank after SFX.PAK.
  * Synthesized mode: every channel through the sequencer (ym_scsp_init),
  * one flush per Genesis frame.
  */
 void sat_audio_fx_ym(uint8_t port, uint8_t value);
+void sat_audio_fx_reg(uint8_t part, uint8_t reg, uint8_t value); /* the same as two of these */
 void sat_audio_fx_psg(uint8_t value);
 void sat_audio_fx_flush(void);
 /* Synthesized: play SFX.PAK entry `id` on the PCM slot, keyed at the next
@@ -159,6 +163,8 @@ void sat_audio_fx_flush(void);
  * flushes) sat_audio_fx_sample_playing is true. */
 bool sat_audio_fx_sample(unsigned id);
 bool sat_audio_fx_sample_playing(void);
+/* Cut the PCM slot's sample at the next flush (SoR1's Z80 request $85). */
+void sat_audio_fx_sample_stop(void);
 /* PSG voice 0-2 (square) or 3 (noise): pitch is an SCSP OCT/FNS word;
  * level 0 keys it off, 1-7 is DISDL. */
 void sat_audio_psg(unsigned voice, uint16_t pitch, unsigned level);

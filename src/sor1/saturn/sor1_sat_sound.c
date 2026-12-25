@@ -1,89 +1,120 @@
 /*
- * SoR1's sound driver on the Saturn, Streamed mode, music only (M3.3-slice;
- * effects and Synthesized mode are M3.3-audio's).
+ * SoR1's sound on the Saturn (M3.3-audio): the native driver (src/sor1/sound) with its
+ * device writes turned into the SCSP's by sat_audio.
  *
- * sor1_sound_driver ($072914) runs in the VBlank handler and keeps what the game
- * itself reads of the driver's work RAM: it empties the request queue at
- * $FFF00A-$FFF00C, and counts the fade at $FFF002-$FFF003, during which the game
- * takes no pause ($010D2E). Of the queue the request with the highest priority
- * wins ($072D08, the table at $072824). The CD work waits for
- * sor1_sat_sound_frame, after the frame's commit and outside the logic fiber.
+ * The VBlank handler ends with the driver ($019D16), so its frame runs in
+ * sor1_sat_sound_frame, after the picture's commit: the game sees the same work RAM, and
+ * the sprites' plot starts earlier (D-137). The whole driver runs in both modes, so its
+ * memory is the cartridge's in both.
  *
- *   $81-$91  music: AUDIO/S1_xx.ADP
- *   $E0      a fade of 16 steps of 5 frames, then silence
- *   $BD      an effect whose track turns the pause at $FFF007 on or off
- *   $A0-$DF  other effects and samples: counted
- *   others   from $E1: silence
+ *   Synthesized  every write goes to ym_scsp; the Z80's samples play on the PCM slot
+ *   Streamed     the music is AUDIO/S1_xx.ADP, so its own writes go nowhere: the effects take
+ *                FM channel 3 or 4 from it (the track's flag $01), and only a taken channel's
+ *                writes pass, with the key offs and cuts, which a stop makes. The music's
+ *                drums ($81-$85) are in the stream; an effect's sample plays on the voice slot.
+ *                The fade and the pause are read from the driver's memory
+ *
+ * CD work stays out of the logic fiber.
  */
 #include "sor1_sat.h"
 
 #include "sat_audio.h"
 #include "sor1_game.h"
+#include "sor1_snd.h"
 
 enum {
-    FADE = 0xFFF002, FADE_WAIT = 0xFFF003, PAUSED = 0xFFF007, QUEUE = 0xFFF00A,
-    PRIORITIES = 0x072824, FIRST = SOR1_FIRST_SONG, LAST_MUSIC = SOR1_LAST_SONG, LAST = 0xE8,
-    FADE_STEPS = 16, FADE_FRAMES = FADE_STEPS * 5,
+    FADE = 0xFFF002, PAUSED = 0xFFF007, QUEUE = 0xFFF00A,
+    MUSIC_VOICES = 0xFFF014, /* 0 when no song was started since the last stop */
+    MUSIC_FM3 = 0xFFF0A0, MUSIC_FM4 = 0xFFF0D0, TAKEN = 0x01,
+    FADE_STEPS = 16, STEP_TL = 2, /* the driver's step, 0.75 dB, in the SCSP's 0.375 dB */
+    SAMPLE = 0x1FFF, SAMPLE_PLAYS = 0x1FF6, FIRST_EFFECT = 0x86, NO_SAMPLE = 0x85,
 };
 
-static enum { NOTHING, START, STOP, FADE_OUT } s_todo;
-static uint8_t s_song;     /* START's */
+/* The YM2612 and the PSG as the driver left them, for a change of mode. */
+static struct {
+    uint8_t reg[2][256], key[8], psg[8][2], latch;
+} s_chip;
+static uint32_t s_calls;   /* of the driver, asked for by the handler */
+static bool s_stopped;     /* the driver's frame stopped everything */
+static uint8_t s_song;     /* the last one started, 0 after a stop */
+static uint8_t s_left;     /* frames that $A01FF6 still says an effect's sample plays */
+static uint8_t s_level;    /* of the stream's fade */
 static bool s_starting;
-static sor1_sat_sound_stats_t s_stats;
+static int s_switch = -1;
+sor1_sat_sound_stats_t g_sor1_sound_stats; /* sor1_slice_check.sh reads it */
 
-static void silence(void) {
-    sor1_w8(FADE, 0u);
-    sor1_w8(FADE_WAIT, 0u);
-    sor1_w8(PAUSED, 0u);
+static bool synth(void) { return sat_audio_mode() == SAT_AUDIO_SYNTHESIZED; }
+
+/* --- the driver's writes --- */
+
+/* Whether the write is an effect's, in Streamed mode. */
+static bool effects_write(unsigned part, uint8_t reg, uint8_t value) {
+    if (part == 0u && reg < 0x30u) {
+        if (reg != 0x28u || (value & 0xF0u) == 0u) return true;
+        part = value >> 2 & 1u;
+        reg = value & 3u;
+    }
+    if ((reg & 0xF0u) == 0x40u && value == 0x7Fu) return true; /* a cut */
+    if ((reg & 0xF0u) == 0x80u && value == 0x0Fu) return true;
+    if (part == 0u && ((reg & 3u) == 2u || (reg >= 0xA8u && reg < 0xB0u))) return (sor1_r8(MUSIC_FM3) & TAKEN) != 0u;
+    return part == 1u && (reg & 3u) == 0u && (sor1_r8(MUSIC_FM4) & TAKEN) != 0u;
 }
 
-static uint8_t next_request(void) {
-    uint8_t best = 0u, top = 0u;
-    for (uint32_t i = 0; i < 3u; i++) {
-        const uint8_t r = sor1_r8(QUEUE + i);
-        sor1_w8(QUEUE + i, 0u);
-        if (r < FIRST || r > LAST) continue;
-        const uint8_t priority = sor1_data(PRIORITIES + r - FIRST, 1u)[0];
-        if (priority < top) continue;
-        top = priority;
-        best = r;
-    }
-    return best;
+static void ym_pass(unsigned part, uint8_t reg, uint8_t value) {
+    if (!synth() && !effects_write(part, reg, value)) return;
+    sat_audio_fx_reg((uint8_t)part, reg, value);
 }
 
-static void request(uint8_t r) {
-    if (r == 0u) return;
-    if (r <= LAST_MUSIC) {
-        silence(); /* $072EAA */
-        s_todo = START;
-        s_song = r;
-    } else if (r == 0xE0u) {
-        if (sor1_r8(FADE) != 0u) return;
-        sor1_w8(FADE, FADE_STEPS);
-        sor1_w8(FADE_WAIT, 4u);
-        s_todo = FADE_OUT;
-    } else if (r == 0xBDu) {
-        sor1_w8(PAUSED, sor1_r8(PAUSED) != 0u ? 0u : 1u);
-    } else if (r >= 0xA0u && r < 0xE0u) {
-        s_stats.effects++;
-    } else if (r != 0xE2u) { /* $E2 ends the effects only */
-        silence();
-        s_todo = STOP;
+static void ym(void *ctx, uint8_t part, uint8_t reg, uint8_t value) {
+    (void)ctx;
+    s_chip.reg[part][reg] = value;
+    if (part == 0u && reg == 0x28u) s_chip.key[value & 7u] = value;
+    if (part == 0u && reg == 0x2Bu) s_stopped = true; /* only a stop writes it */
+    ym_pass(part, reg, value);
+}
+
+static void psg(void *ctx, uint8_t value) {
+    (void)ctx;
+    if ((value & 0x80u) != 0u) s_chip.latch = value >> 4 & 7u;
+    s_chip.psg[s_chip.latch][(value & 0x80u) == 0u] = value;
+    if (synth()) sat_audio_fx_psg(value); /* no effect uses it */
+}
+
+/* A sample's number: SFX.PAK has $81-$84, then $86-$91. */
+static void z80_w8(void *ctx, uint16_t addr, uint8_t value) {
+    /* Frames from the request on in which $A01FF6 is not 0, by the Z80's own time. */
+    static const uint8_t k_frames[] = { 29, 26, 15, 17, 27, 29, 14, 10, 17, 13, 20, 24 };
+    (void)ctx;
+    if (addr != SAMPLE) return;
+    const bool effect = value >= FIRST_EFFECT;
+    s_left = effect ? k_frames[(value - FIRST_EFFECT) % sizeof k_frames] : 0u;
+    if (value == NO_SAMPLE) {
+        sat_audio_fx_sample_stop();
+        return;
     }
+    const unsigned entry = value - (effect ? 0x82u : 0x81u);
+    if (synth()) (void)sat_audio_fx_sample(entry);
+    else if (effect) g_sor1_sound_stats.samples += sat_audio_voice_play(entry);
+}
+
+static uint8_t z80_r8(void *ctx, uint16_t addr) {
+    (void)ctx;
+    return addr == SAMPLE_PLAYS && s_left != 0u ? 1u : 0u;
+}
+
+void sor1_sat_sound_tick(void) {
+    static const sor1_snd_io_t k_io = { ym, psg, z80_w8, z80_r8, 0 };
+    sor1_snd_set_io(&k_io);
+    if (s_left != 0u) s_left--;
+    sor1_snd_frame();
 }
 
 void sor1_sound_driver(uint32_t entry) {
     (void)entry;
-    if (sor1_r8(FADE) == 0u) request(next_request());
-    if (sor1_r8(FADE) == 0u) return;
-    if (sor1_r8(FADE_WAIT) != 0u) {
-        sor1_w8(FADE_WAIT, sor1_r8(FADE_WAIT) - 1u);
-        return;
-    }
-    sor1_w8(FADE, sor1_r8(FADE) - 1u);
-    if (sor1_r8(FADE) == 0u) silence();
-    else sor1_w8(FADE_WAIT, 4u);
+    s_calls++;
 }
+
+/* --- the frame --- */
 
 const char *sor1_sat_song_path(uint8_t song) {
     static const char k_hex[] = "0123456789ABCDEF";
@@ -93,51 +124,116 @@ const char *sor1_sat_song_path(uint8_t song) {
     return s_path;
 }
 
-/* sat_audio's counters begin again with each song, so each frame's rise is added up here,
- * before this frame can start another. */
-static uint32_t s_starves, s_cd_errors;
-static void note_errors(void) {
+/* sat_audio's counters begin again with a song and with a mode, so each frame's rise is added
+ * up, before this frame can do either; `count` false takes them as they stand after it. In
+ * Synthesized mode a starve is a write that the register queue had no room for. */
+static void note_errors(bool count) {
+    static uint32_t starves, cd_errors;
     sat_audio_status_t now;
     sat_audio_status(&now);
-    s_stats.starves += now.starves >= s_starves ? now.starves - s_starves : now.starves;
-    s_stats.cd_errors += now.cd_errors >= s_cd_errors ? now.cd_errors - s_cd_errors : now.cd_errors;
-    s_starves = now.starves;
-    s_cd_errors = now.cd_errors;
+    if (count) {
+        g_sor1_sound_stats.starves += now.starves - starves;
+        g_sor1_sound_stats.cd_errors += now.cd_errors - cd_errors;
+    }
+    starves = now.starves;
+    cd_errors = now.cd_errors;
 }
 
-void sor1_sat_sound_frame(void) {
-    note_errors();
-    switch (s_todo) {
-    case START:
-        s_starting = sat_audio_bgm_start(sor1_sat_song_path(s_song));
-        if (!s_starting) {
-            sat_audio_bgm_stop();
-            s_stats.music_missing++;
-        } else {
-            s_cd_errors = 0u;
-        }
-        break;
-    case STOP:
-        sat_audio_bgm_stop();
-        s_starting = false;
-        break;
-    case FADE_OUT:
-        sat_audio_bgm_fade(FADE_FRAMES);
-        break;
-    default:
-        break;
+static void stream_start(void) {
+    s_level = 0u;
+    s_starting = s_song != 0u && sat_audio_bgm_start(sor1_sat_song_path(s_song));
+    note_errors(false);
+    if (s_starting) return;
+    sat_audio_bgm_stop();
+    g_sor1_sound_stats.music_missing += s_song != 0u;
+}
+
+/* One frame of the driver; a song, a stop. */
+static void driver_frame(void) {
+    uint8_t song = 0u;
+    for (uint32_t i = 0; i < 3u; i++) { /* of the queue the last song wins: they alone have the top priority */
+        const uint8_t r = sor1_r8(QUEUE + i);
+        if (r >= SOR1_FIRST_SONG && r <= SOR1_LAST_SONG) song = r;
     }
-    s_todo = NOTHING;
-    sat_audio_update();
+    s_stopped = false;
+    sor1_sat_sound_tick();
+    const bool playing = sor1_r32(MUSIC_VOICES) != 0u;
+    if (!s_stopped && (playing || s_song == 0u)) return; /* the game clears the driver's memory itself at a stage's start */
+    s_song = playing ? song : 0u;
+    if (!synth()) stream_start();
+}
+
+/* The chip's state again, into a mode that has just begun. */
+static void chip_again(void) {
+    static const uint8_t k_order[] = { 0xA4, 0xA0, 0xA5, 0xA1, 0xA6, 0xA2 };
+    static const uint8_t k_order3[] = { 0xAC, 0xA8, 0xAD, 0xA9, 0xAE, 0xAA };
+    static const uint8_t k_global[] = { 0x22, 0x27, 0x2B };
+    for (unsigned i = 0; i < sizeof k_global; i++) ym_pass(0u, k_global[i], s_chip.reg[0][k_global[i]]);
+    for (unsigned part = 0; part < 2u; part++) {
+        for (unsigned reg = 0x30u; reg < 0xB7u; reg++) {
+            if ((reg & 3u) != 3u && (reg < 0xA0u || reg >= 0xB0u)) ym_pass(part, (uint8_t)reg, s_chip.reg[part][reg]);
+        }
+        for (unsigned i = 0; i < sizeof k_order; i++) ym_pass(part, k_order[i], s_chip.reg[part][k_order[i]]);
+    }
+    for (unsigned i = 0; i < sizeof k_order3; i++) ym_pass(0u, k_order3[i], s_chip.reg[0][k_order3[i]]);
+    for (unsigned c = 0; c < 7u; c++) {
+        if (c != 3u) ym_pass(0u, 0x28u, (uint8_t)((s_chip.key[c] & 0xF0u) | c));
+    }
+    for (unsigned l = 0; synth() && l < 8u; l++) {
+        if (s_chip.psg[l][0] == 0u) continue;
+        sat_audio_fx_psg(s_chip.psg[l][0]);
+        if (s_chip.psg[l][1] != 0u && l < 6u && (l & 1u) == 0u) sat_audio_fx_psg(s_chip.psg[l][1]);
+    }
+}
+
+/* The full reset into the other mode (master plan §3.2). The driver's memory is not
+ * touched: Synthesized goes on where the driver is, Streamed starts the song again. */
+static void do_switch(sat_audio_mode_t mode) {
+    sat_audio_mode_report_t rep;
+    const bool ok = sat_audio_set_mode(mode, &rep);
+    g_sor1_sound_stats.switches++;
+    g_sor1_sound_stats.switch_bank_crc = rep.bank_crc;
+    g_sor1_sound_stats.switch_pak_crc = rep.pak_crc;
+    g_sor1_sound_stats.switch_failures += !ok || (mode == SAT_AUDIO_STREAMED && rep.bank_crc != rep.pak_crc);
+    s_starting = false;
+    note_errors(false);
+    chip_again();
+    if (mode == SAT_AUDIO_STREAMED) stream_start();
+}
+
+void sor1_sat_sound_switch(void) {
+    s_switch = synth() ? (int)SAT_AUDIO_STREAMED : (int)SAT_AUDIO_SYNTHESIZED;
+}
+
+/* The stream's own part of the frame. */
+static void stream_frame(void) {
+    const uint8_t fade = sor1_r8(FADE);
+    const uint8_t level = fade != 0u ? (uint8_t)(STEP_TL * (FADE_STEPS - fade)) : 0u;
+    if (level != s_level) {
+        s_level = level;
+        sat_audio_bgm_level(level);
+    }
     sat_audio_bgm_pause(sor1_r8(PAUSED) != 0u); /* every frame: a stream that is still starting takes none */
     if (!s_starting || sat_audio_bgm_state() == SAT_BGM_STARTING) return;
     s_starting = false;
     if (sat_audio_bgm_state() == SAT_BGM_PLAYING) {
-        s_stats.music++;
+        g_sor1_sound_stats.music++;
     } else {
         sat_audio_bgm_stop();
-        s_stats.music_missing++;
+        g_sor1_sound_stats.music_missing++;
     }
 }
 
-const sor1_sat_sound_stats_t *sor1_sat_sound_stats(void) { return &s_stats; }
+void sor1_sat_sound_frame(void) {
+    note_errors(true);
+    if (s_switch >= 0) {
+        do_switch((sat_audio_mode_t)s_switch);
+        s_switch = -1;
+    }
+    for (; s_calls != 0u; s_calls--) driver_frame();
+    sat_audio_fx_flush();
+    sat_audio_update();
+    if (!synth()) stream_frame();
+}
+
+const sor1_sat_sound_stats_t *sor1_sat_sound_stats(void) { return &g_sor1_sound_stats; }

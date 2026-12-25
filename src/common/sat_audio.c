@@ -88,6 +88,7 @@ static bool s_fx;        /* Streamed: s_ym holds the live effects */
  * the frames the PCM slot's sample has left (the Z80's "playing" flag). */
 static uint32_t s_ym_end, s_ym_frac, s_pcm_left;
 static unsigned s_pcm_next; /* the frame's last sample request + 1, 0 none */
+static bool s_pcm_stop;         /* the slot is cut at the next flush */
 static bool s_synth_bank;
 static uint32_t s_bank_at; /* where Sound RAM holds a whole SFX.PAK bank, 0 none */
 static bool s_paused;
@@ -376,7 +377,7 @@ load_streamed(void *ctx)
     if (s_fx) {
         const ym_scsp_io_t io = { io_reg16, io_ram_read16, io_ram8, io_ram16, io_wait_sample, NULL,
             (volatile uint8_t *)SOUND_RAM };
-        const ym_scsp_direct_t d = { 1u << SAT_AUDIO_FX_FM_CH, SAT_AUDIO_PSG_SLOT0, SAT_AUDIO_FX_SINE,
+        const ym_scsp_direct_t d = { SAT_AUDIO_FX_FM_MASK, SAT_AUDIO_PSG_SLOT0, SAT_AUDIO_FX_SINE,
             SAT_AUDIO_PSG_SQUARE, SAT_AUDIO_FX_PERIODIC, noise };
         ym_scsp_init_direct(&s_ym, &io, &d);
     }
@@ -1017,6 +1018,15 @@ sat_audio_bgm_fade(unsigned frames)
     s_fade_tl = 0u;
 }
 
+void
+sat_audio_bgm_level(unsigned tl)
+{
+    if (s_bgm.on) {
+        slot_write(SAT_AUDIO_BGM_SLOT_L, R_TL, (uint16_t)(tl != 0u ? tl : TL_DIRECT));
+        slot_write(SAT_AUDIO_BGM_SLOT_R, R_TL, (uint16_t)(tl != 0u ? tl : TL_DIRECT));
+    }
+}
+
 static void
 fade_step(void)
 {
@@ -1161,6 +1171,14 @@ sat_audio_fx_ym(uint8_t port, uint8_t value)
 }
 
 void
+sat_audio_fx_reg(uint8_t part, uint8_t reg, uint8_t value)
+{
+    if (fx_on()) {
+        ym_scsp_reg(&s_ym, part, reg, value);
+    }
+}
+
+void
 sat_audio_fx_psg(uint8_t value)
 {
     if (fx_on()) {
@@ -1181,6 +1199,11 @@ sat_audio_fx_flush(void)
         ym_scsp_flush(&s_ym, s_ym_end);
         if (s_pcm_left != 0u) {
             s_pcm_left--;
+        }
+        if (s_pcm_stop) {
+            static const uint16_t silent[12];
+            ym_scsp_slot_key(&s_ym, SAT_AUDIO_SYNTH_PCM_SLOT, 0u, silent);
+            s_pcm_stop = false;
         }
         if (s_pcm_next != 0u) {
             pcm_key(s_pcm_next - 1u);
@@ -1225,6 +1248,13 @@ pcm_key(unsigned id)
     uint32_t rate = (44100u * (1024u + (e->pitch & 0x3FFu))) >> 10;
     rate = oct >= 0 ? rate << oct : rate >> -oct;
     s_pcm_left = (uint32_t)e->samples * 60u / rate + 1u;
+}
+
+void
+sat_audio_fx_sample_stop(void)
+{
+    s_pcm_stop = s_mode == SAT_AUDIO_SYNTHESIZED;
+    s_pcm_next = s_pcm_left = 0u;
 }
 
 bool

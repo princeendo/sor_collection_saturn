@@ -12,7 +12,8 @@
  *   handler  sor1_vblank ($019D16): what the logic built goes through the VDP port
  *            decoder to the renderer
  *   render   sor2_rnd_build, sor2_rnd_commit: shown at V(n+1)
- *   sound    after the commit: music requests and the stream
+ *   sound    after the commit: the sound driver's frame, its effects and the stream
+ *            (sor1_sat_sound.c)
  *
  * So frame k's logic is tick k of run_mdrt --lag-free. SoR1's lost ticks (D-140) are not
  * lost here (Colin, 2026-12-22); only a check build takes a route's from SOR1_LOST_TICKS, as
@@ -505,6 +506,12 @@ int main(void) {
     sor2_vdp_port_set_runs(true);
     load_packs(); /* after the renderer's start, so that a pack's fault and one in play stop the same way */
     d->audio_boot_tries = sor1_sat_load_stats()->sound_tries;
+#ifdef SOR1_SYNTH
+    const bool synth = true;
+#else
+    const bool synth = h->audio_mode == 1u;
+#endif
+    if (synth) (void)sat_audio_set_mode(SAT_AUDIO_SYNTHESIZED, NULL);
     sor_fiber_init(&s_fiber, g_fiber_stack, sizeof g_fiber_stack, game_logic, NULL);
     sat_exec_watch_frame_counter(&s_frame_counter);
 
@@ -512,7 +519,7 @@ int main(void) {
     memset(&pad, 0, sizeof pad);
     uint8_t profile[2] = { h->pad_profile[0], h->pad_profile[1] }; /* the pause menu changes them */
     static sor2_pause_t s_pause;
-    static const char *s_menu[4];
+    static const char *s_menu[SOR2_PAUSE_ROWS];
     read_pads(NULL, profile, h); /* a route's tick 1 */
     sor2_rnd_commit();  /* start at a VBlank-in */
     sor1_sat_load_done();
@@ -532,6 +539,7 @@ int main(void) {
             sat_exec_return_to_launcher();
         }
         if (menu == SOR2_PAUSE_RESUME) sor1_user_resume(act);
+        if (menu == SOR2_PAUSE_AUDIO) sor1_sat_sound_switch();
         const uint16_t buttons[2] = { sor2_sat_pad_from_actions(act[0]), sor2_sat_pad_from_actions(act[1]) };
         sor2_sat_io_set_pads(buttons);
         if (s_pads_due) pads_now();
@@ -580,6 +588,12 @@ int main(void) {
         const uint32_t now = sat_video_stats()->vblank_in;
         const uint16_t t5 = frt();
         STEP_END(5);
+#ifdef SOR1_SWITCH_FRAMES
+        static const uint32_t k_switch[] = { SOR1_SWITCH_FRAMES };
+        for (uint32_t i = 0; i < sizeof k_switch / sizeof k_switch[0]; i++) {
+            if (k_switch[i] == frame) sor1_sat_sound_switch();
+        }
+#endif
         sor1_sat_sound_frame();
 
         sor2_frame_rec_t *const r = &s_ring[(frame - 1u) % SOR2_FRAME_RING];
@@ -593,7 +607,9 @@ int main(void) {
             .smpc = (uint16_t)(sat_hw_smpc_mark()->vcnt & 0x3FFu),
             .v1_end = 0xFFFFu,
         };
-        note_frame(frame, r, (uint16_t)(t4 - t0), vblanks, now);
+        static uint16_t sound; /* the frame before's runs in this one */
+        note_frame(frame, r, (uint16_t)(t4 - t0) + sound, vblanks, now);
+        sound = r->sound;
 #ifdef SOR1_LATE_TABLE
         note_late(frame, r, (uint16_t)(t4 - t0), (uint16_t)(t5 - t4), now - vblanks);
 #endif

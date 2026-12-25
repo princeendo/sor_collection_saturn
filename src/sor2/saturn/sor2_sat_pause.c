@@ -1,11 +1,15 @@
 /*
  * The collection's pause menu over SoR2's own pause (M2.3-user step 4):
- * Resume, each port's pad profile (QoL/Classic) and Return to the shelf.
+ * Resume, each port's pad profile (QoL/Classic), in SoR1 the audio mode, and
+ * Return to the shelf.
  * SoR2 pauses itself ($FFFC3F set by a player's Start, $00B4CC) and
  * unpauses on a Start press ($007802); the menu holds the pads at zero
  * while it is up and resumes by feeding that Start. The game's code is
  * unchanged.
  */
+#ifdef SOR1_SLICE
+#include "sat_audio.h"
+#endif
 #include "sat_pad.h"
 #include "sor2_game.h"
 #include "sor2_sat.h"
@@ -15,7 +19,12 @@ enum {
     MODE_FLAGS = 0xFFFFFC02u, /* word: & $7C indexes the table at $00118C */
     MODE_TABLE = 0x00118Cu,
     STAGE_FRAME = 0x00762Cu,
+#ifdef SOR1_SLICE
+    ROWS = 5u,
+    AUDIO = 3u,
+#else
     ROWS = 4u,
+#endif
     PICK = SAT_ACT_A | SAT_ACT_B | SAT_ACT_C,
 };
 
@@ -64,6 +73,10 @@ int sor2_pause_input(sor2_pause_t *p, uint16_t actions[2], uint8_t profile[2]) {
         r = SOR2_PAUSE_RESUME;
     } else if ((e & PICK) != 0u && p->row == ROWS - 1u) {
         r = SOR2_PAUSE_RETURN;
+#ifdef SOR1_SLICE
+    } else if ((e & (PICK | SAT_ACT_LEFT | SAT_ACT_RIGHT)) != 0u && p->row == AUDIO) {
+        r = SOR2_PAUSE_AUDIO;
+#endif
     } else if ((e & (PICK | SAT_ACT_LEFT | SAT_ACT_RIGHT)) != 0u && p->row != 0u && p->row != ROWS - 1u) {
         profile[p->row - 1u] = other_profile(profile[p->row - 1u]);
     }
@@ -75,7 +88,7 @@ int sor2_pause_input(sor2_pause_t *p, uint16_t actions[2], uint8_t profile[2]) {
     return r;
 }
 
-unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const char *lines[4]) {
+unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const char *lines[SOR2_PAUSE_ROWS]) {
     static const char *const k_pad[2][3] = {
         { "1P PAD  QOL", "1P PAD  CLASSIC", "1P PAD  CUSTOM" },
         { "2P PAD  QOL", "2P PAD  CLASSIC", "2P PAD  CUSTOM" },
@@ -84,6 +97,9 @@ unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const
     lines[0] = "RESUME";
     lines[1] = k_pad[0][profile[0] < 3u ? profile[0] : 0u];
     lines[2] = k_pad[1][profile[1] < 3u ? profile[1] : 0u];
-    lines[3] = "RETURN TO SHELF";
+#ifdef SOR1_SLICE
+    lines[AUDIO] = sat_audio_mode() == SAT_AUDIO_STREAMED ? "AUDIO  STREAMED" : "AUDIO  SYNTH";
+#endif
+    lines[ROWS - 1u] = "RETURN TO SHELF";
     return ROWS;
 }
