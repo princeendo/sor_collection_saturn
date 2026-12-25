@@ -1257,7 +1257,7 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
 static void put_cells(unsigned plane, unsigned copy, uint32_t w, uint32_t m) {
     const uint32_t pw = plane == PW ? s_win_w : s_plane_w;
     const uint32_t cell = w << 5, cy = pw == 64u ? w >> 1 : pw == 32u ? w : w >> 2;
-    if (cy >= (plane == PW ? 32u : s_plane_h)) return;
+    if (cy >= (plane == PW ? 32u : s_plane_h) || cy >= 64u) return; /* rows 64 to 127: no map has them */
     const uint32_t base = plane == PW ? s_win_base : s_rng[2u + plane].lo;
     const uint32_t chars = ((plane == PB ? B1_CHARS : B0_CHARS) & 0x7FFFFu) >> 5;
     const uint16_t *e = (const uint16_t *)(const void *)&s_vram[(base + cell * 2u) & 0xFFFEu];

@@ -11,7 +11,7 @@
  *   written outside the tables goes, at the next commit, to VDP2 character
  *   memory (one copy per bank, B0 and B1, written in the VBlank through
  *   sat_video_queue) and to the VDP1 character store the next command
- *   table uses (two stores, as the hybrid port's EXP-0064 scheme).
+ *   table uses (two stores, as the hybrid port's EXP-0064 scheme; one with SOR1_RENDER).
  * - Planes: plane A on NBG0, plane B on NBG1, the window on NBG2, and plane
  *   B again on NBG3 (the same map as NBG1), all 16-colour cells with
  *   2-word pattern names and per-character special priority (the Genesis

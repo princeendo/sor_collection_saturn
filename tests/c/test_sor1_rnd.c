@@ -2,7 +2,7 @@
  * SoR1's build of the renderer against md_render without the game: random writes to random
  * places, and the picture after each frame (tests/parity/sor1_pictures.h), in Smooth and in
  * Original. The registers are those SoR1 moves: the bases of the tables, planes of 32, 64
- * and 128 cells, the window's rows, the scroll mode and the display.
+ * and 128 cells (and 32 by 128, which it does not), the window's rows, the scroll mode and the display.
  */
 #define SOR1_RENDER
 #include <stdio.h>
@@ -36,7 +36,7 @@ static void reg(uint8_t r, uint8_t v) { both_regs(&s_shadow, r, v); }
  * the lower half of VRAM and the tables in the upper, whose words name lower tiles only. */
 static void random_event(void) {
     static uint16_t words[1024];
-    static const uint8_t k_size[] = { 0x01u, 0x11u, 0x03u, 0x00u };
+    static const uint8_t k_size[] = { 0x01u, 0x11u, 0x03u, 0x00u, 0x30u };
     const bool tables = next(2u) != 0u;
     const uint32_t half = tables ? 0x8000u : 0u;
     for (unsigned i = 0; i < 1024u; i++) {
@@ -56,7 +56,7 @@ static void random_event(void) {
             if (s_shadow.reg[11] != 0u) reg(18u, 0u);
             break;
         case 5: reg(13u, (uint8_t)(32u + next(32u))); break;
-        case 6: reg(16u, k_size[next(4u)]); break;
+        case 6: reg(16u, k_size[next(5u)]); break;
         case 7: case 8: case 9: case 10: case 11: case 12:
             if (s_shadow.reg[11] == 0u) reg(18u, (uint8_t)(next(30u) | (next(8u) == 0u ? 0x80u : 0u)));
             break;
@@ -115,6 +115,22 @@ static uint32_t stale_tiles(void) {
     return stale;
 }
 
+/* The window's cells in each map copy that lacks none: a write past the end of plane A's map lands there. */
+static uint32_t stale_window(void) {
+    uint32_t stale = 0u;
+    for (unsigned c = 0; c < 2u; c++) {
+        const volatile uint32_t *const map = (const volatile uint32_t *)MAP_W(c);
+        if (s_full[c] || s_pend_n[PW][c] != 0u) continue;
+        for (uint32_t k = 0; k < 28u * 64u; k++) {
+            const uint32_t cell = (k >> 6) * s_win_w + (k & (s_win_w - 1u));
+            const uint32_t at = s_win_base + cell * 2u;
+            if (at < s_rng[4].lo || at >= s_rng[4].hi) continue; /* a row that cannot show is not kept */
+            stale += map[k] != pnd_of(vram_word(at), (B0_CHARS & 0x7FFFFu) >> 5);
+        }
+    }
+    return stale;
+}
+
 /* What the pictures cannot show: a sprite past tile 2047 goes on at tile 0, and a list never passes its limit. */
 static bool list_edges(void) {
     static sor2_cmd_word_t list[24][8];
@@ -128,7 +144,7 @@ static bool list_edges(void) {
 }
 
 int main(void) {
-    unsigned long stale = 0u;
+    unsigned long stale = 0u, window = 0u;
     picture_sink();
     s_every = 1u;
     reg(12u, 0x81u);
@@ -143,14 +159,17 @@ int main(void) {
         pictures_before(tick);
         for (uint32_t k = next(8u) == 0u ? 20u : next(3u); k != 0u; k--) random_event();
         /* With the window at $6000, among the tiles, some tiles are cells: no picture then, but
-         * what was written there must be in the tiles after it. Nor with 32 cells. */
-        s_every = s_shadow.reg[3] == 0x18u || s_shadow.reg[12] != 0x81u ? 1000000u : 1u;
+         * what was written there must be in the tiles after it. Nor with 32 cells, or with planes 128
+         * high, whose lower rows no map has: but they must leave the window's map as it is. */
+        s_every = s_shadow.reg[3] == 0x18u || s_shadow.reg[12] != 0x81u || s_shadow.reg[16] == 0x30u ? 1000000u : 1u;
         pictures(tick);
         stale += stale_tiles();
+        window += stale_window();
     }
     audit();
-    printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles\n", s_pictures, s_wrong, stale);
+    printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles, %lu stale window cells\n", s_pictures, s_wrong, stale,
+           window);
     const bool edges = list_edges();
     if (!edges) printf("a sprite list's edges are wrong\n");
-    return edges && s_wrong == 0u && stale == 0u && s_pictures > 3000u ? 0 : 1;
+    return edges && s_wrong == 0u && stale == 0u && window == 0u && s_pictures > 2000u ? 0 : 1;
 }
