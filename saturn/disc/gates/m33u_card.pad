@@ -1,0 +1,23 @@
+# M3.3-user: SoR1 from the 3D shelf's launch card at Stage 4 (PAD_SHELF=1), on a Backup
+# RAM image where only Adam has a highest stage (6). Axel then plays into the stage
+# (research/m3.1b-routes/1p-axel.txt to tick 1960), and L+R+Start returns: the record must
+# hold start stage 4, and highest stage 4 for Axel.
+60:-          # shelf settles (box 0, SOR1)
+2:A           # its launch card
+40:-
+2:D           # EDITION
+6:-
+2:D           # START AT
+6:-
+2:R           # title -> 2
+6:-
+2:R           # 3
+6:-
+2:R           # 4
+40:-
+2:S           # play
+# SOR1: title to Stage 4
+600:- 12:S 300:- 12:S 300:- 12:S 240:- 6:R 54:- 12:S 300:- 12:S 48:- 52:DR
+60:-
+40:SM          # L+R+Start
+120:-
