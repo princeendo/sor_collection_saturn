@@ -379,7 +379,7 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
         p->busy_max = busy;
         p->busy_max_frame = frame;
     }
-    if (busy > p->stage_busy_max[stage]) {
+    if (sor1_r8(MODE) == 0x16u && busy > p->stage_busy_max[stage]) { /* in play: the room left */
         p->stage_busy_max[stage] = busy;
         p->stage_busy_frame[stage] = frame;
     }
