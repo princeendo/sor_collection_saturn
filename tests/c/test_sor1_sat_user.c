@@ -53,6 +53,12 @@ static void controls(void) {
         assert(sor1_user_actions((uint16_t)raw, 0u, k_map) == sat_pad_map((uint16_t)raw, 0u, k_map));
         sor1_w16(BUTTONS, 2u);
         assert(sor1_user_actions((uint16_t)raw, 1u, k_map) == sat_pad_map((uint16_t)raw, 1u, k_map));
+        for (uint16_t option = 1u; option < 3u; option++) { /* X among the others */
+            const uint16_t rest = sat_pad_map((uint16_t)(raw & ~(uint32_t)SAT_BTN_X), SAT_PAD_PROFILE_QOL, k_map);
+            const uint16_t back = (raw & SAT_BTN_X) == 0u ? 0u : option == 1u ? SAT_ACT_A | SAT_ACT_B : SAT_ACT_A | SAT_ACT_C;
+            sor1_w16(BUTTONS, option);
+            assert(sor1_user_actions((uint16_t)raw, SAT_PAD_PROFILE_QOL, k_map) == (rest | back));
+        }
     }
     sor1_w16(BUTTONS, 0u);
 }
@@ -190,6 +196,8 @@ static void stages(uint8_t edition) {
     sor1_w8(PLAYING, 1u);
     sor1_w8(DEMO, 1u);
     assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 0u); /* the demonstration */
+    sor1_w8(DEMO, 0x81u); /* and its end by a Start */
+    assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 0u);
     sor1_w8(DEMO, 0u);
     assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 4u && high[0] == 0u); /* not written in play */
     sor1_w16(STAGE, 0xFEu);
@@ -217,6 +225,19 @@ static void stages(uint8_t edition) {
     sor1_w32(TABLE, 0x00300000u);
     sor1_w16(MODE, PLAY); /* nor on the way into play */
     assert(!sor1_user_frame(&save, edition, 0u) && save.scores[edition][0].score == 200000u);
+
+    for (uint8_t playing = 0u; playing < 4u; playing++) { /* each player's own character, and only who plays */
+        memset(save.highest_stage[edition], 0, 3u);
+        sor1_w16(STAGE, 4u);
+        sor1_w8(PLAYING, playing);
+        sor1_w8(WHO, 1u);
+        sor1_w8(WHO + 1u, 2u);
+        assert(!sor1_user_frame(&save, edition, 0u));
+        assert(high[0] == 0u && high[1] == (playing & 1u ? 5u : 0u) && high[2] == (playing & 2u ? 5u : 0u));
+    }
+    sor1_w32(TABLE, 0x00400000u); /* a new stage and a new score in one save */
+    sor1_w16(MODE, 0x18u);
+    assert(sor1_user_frame(&save, edition, 0u) && save.scores[edition][0].score == 400000u);
 
     /* the start stage: at the menu, but not on the way back from the options */
     static const struct { uint16_t before; uint8_t start; uint16_t want; } k_start[] = {
