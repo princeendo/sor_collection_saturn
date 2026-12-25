@@ -174,45 +174,49 @@ static void every_row(void) {
     }
 }
 
-static void stages(void) {
-    static sat_save_t save;
+static void stages(uint8_t edition) {
+    static sat_save_t save, before;
+    memset(&save, 8, sizeof save); /* every other part has Stage 8, which must neither hold this one back nor change */
+    memset(save.scores[edition], 0, sizeof save.scores[0]);
+    memset(save.highest_stage[edition], 0, sizeof save.highest_stage[0]);
     memset(g_wram, 0, sizeof g_wram);
     cartridge_rows();
-    sor1_user_start(&save, ED_SOR1_USA);
-    const uint8_t *const high = save.highest_stage[ED_SOR1_USA];
+    before = save;
+    sor1_user_start(&save, edition);
+    const uint8_t *const high = save.highest_stage[edition];
     sor1_w16(MODE, PLAY);
     sor1_w16(STAGE, 3u);
     sor1_w8(WHO, 2u);
     sor1_w8(PLAYING, 1u);
     sor1_w8(DEMO, 1u);
-    assert(!sor1_user_frame(&save, 0u, 0u) && high[2] == 0u); /* the demonstration */
+    assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 0u); /* the demonstration */
     sor1_w8(DEMO, 0u);
-    assert(!sor1_user_frame(&save, 0u, 0u) && high[2] == 4u && high[0] == 0u); /* not written in play */
+    assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 4u && high[0] == 0u); /* not written in play */
     sor1_w16(STAGE, 0xFEu);
     sor1_w8(PLAYING, 3u);
-    assert(!sor1_user_frame(&save, 0u, 0u) && high[2] == 4u && high[0] == 0u);
+    assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 4u && high[0] == 0u);
     sor1_w16(STAGE, 0u);
     sor1_w8(WHO - 1u, 1u); /* not player 2's byte */
-    assert(!sor1_user_frame(&save, 0u, 0u) && high[2] == 4u && high[0] == 1u && high[1] == 0u); /* Stage 1 counts, and 4 stays 4 */
+    assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 4u && high[0] == 1u && high[1] == 0u); /* Stage 1 counts, and 4 stays 4 */
     sor1_w16(STAGE, 8u); /* no such stage */
-    assert(!sor1_user_frame(&save, 0u, 0u) && high[2] == 4u && high[0] == 1u);
+    assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 4u && high[0] == 1u);
     sor1_w16(STAGE, 7u);
-    assert(!sor1_user_frame(&save, 0u, 0u) && high[2] == 8u && high[0] == 8u);
+    assert(!sor1_user_frame(&save, edition, 0u) && high[2] == 8u && high[0] == 8u);
     sor1_w8(WHO, 3u); /* no character: the next byte is not his */
-    assert(!sor1_user_frame(&save, 0u, 0u) && high[3] == 0u);
+    assert(!sor1_user_frame(&save, edition, 0u) && high[3] == 0u);
     sor1_w16(MODE, BONUS);
-    assert(!sor1_user_frame(&save, 0u, 0u));
+    assert(!sor1_user_frame(&save, edition, 0u));
     sor1_w16(MODE, 0x18u);
-    assert(sor1_user_frame(&save, 0u, 0u) && !sor1_user_frame(&save, 0u, 0u)); /* once */
+    assert(sor1_user_frame(&save, edition, 0u) && !sor1_user_frame(&save, edition, 0u)); /* once */
     sor1_w16(MODE, 0x1Cu);
-    assert(!sor1_user_frame(&save, 0u, 0u)); /* nothing new at the next change of mode */
+    assert(!sor1_user_frame(&save, edition, 0u)); /* nothing new at the next change of mode */
     sor1_w32(TABLE, 0x00200000u); /* a new score is seen at the next change of mode */
-    assert(!sor1_user_frame(&save, 0u, 0u));
+    assert(!sor1_user_frame(&save, edition, 0u));
     sor1_w16(MODE, 0x0Cu);
-    assert(sor1_user_frame(&save, 0u, 0u) && save.scores[ED_SOR1_USA][0].score == 200000u);
+    assert(sor1_user_frame(&save, edition, 0u) && save.scores[edition][0].score == 200000u);
     sor1_w32(TABLE, 0x00300000u);
     sor1_w16(MODE, PLAY); /* nor on the way into play */
-    assert(!sor1_user_frame(&save, 0u, 0u) && save.scores[ED_SOR1_USA][0].score == 200000u);
+    assert(!sor1_user_frame(&save, edition, 0u) && save.scores[edition][0].score == 200000u);
 
     /* the start stage: at the menu, but not on the way back from the options */
     static const struct { uint16_t before; uint8_t start; uint16_t want; } k_start[] = {
@@ -221,12 +225,15 @@ static void stages(void) {
     };
     for (uint32_t i = 0; i < sizeof k_start / sizeof k_start[0]; i++) {
         sor1_w16(MODE, k_start[i].before);
-        (void)sor1_user_frame(&save, 0u, 0u);
+        (void)sor1_user_frame(&save, edition, 0u);
         sor1_w16(STAGE, 3u);
         sor1_w16(MODE, MENU);
-        (void)sor1_user_frame(&save, 0u, k_start[i].start);
+        (void)sor1_user_frame(&save, edition, k_start[i].start);
         assert(sor1_r16(STAGE) == k_start[i].want);
     }
+    memcpy(before.scores[edition], save.scores[edition], sizeof save.scores[0]);
+    memcpy(before.highest_stage[edition], save.highest_stage[edition], sizeof save.highest_stage[0]);
+    assert(memcmp(&save, &before, sizeof save) == 0);
 }
 
 int main(void) {
@@ -234,7 +241,8 @@ int main(void) {
     resume();
     scores();
     every_row();
-    stages();
+    stages(ED_SOR1_USA);
+    stages(ED_SOR1_JP);
     printf("sor1_sat_user OK\n");
     return 0;
 }
