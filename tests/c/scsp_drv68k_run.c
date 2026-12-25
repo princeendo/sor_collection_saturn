@@ -304,9 +304,11 @@ static int run_play(const char *body_path, uint32_t loop_end, uint32_t rejoin, u
     }
     fclose(out);
     printf("wraps %u\nrejoins %u\nstarves %u\nlate %u\nmin_lead %u\nstray_writes %u\nguard_misses %u\n"
-        "keys %u\n",
+        "keys %u\nbehind %lld\n",
         be16(MB_WRAPS), be16(MB_REJOINS), be16(MB_STARVES), be16(MB_LATE), be16(MB_MIN_LEAD), g_stray,
-        g_guard_misses, g_keys);
+        g_guard_misses, g_keys,
+        /* the slots' true position less the one the program reckons with (d5) */
+        (long long)(slot_pos >> 16) - (long long)(g_cpu.d[5] >> 16));
     free(body);
     return 0;
 }

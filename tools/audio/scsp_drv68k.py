@@ -173,6 +173,19 @@ def _play_pos(dn: int) -> list[AsmItem]:
     return [A.move("l", A.d(D5), A.d(dn)), A.swap(dn)]
 
 
+def _tick(done: str) -> list[AsmItem]:
+    """Count a timer overflow, if one is pending, into d5 and MB_TICKS."""
+    return [
+        A.move("w", A.disp(6, SCIPD), A.d(D0)),
+        A.btst_imm(TIMER_A_BIT, A.d(D0)),
+        A.b("eq", done),
+        A.move("w", A.imm("w", 1 << TIMER_A_BIT), A.disp(6, SCIRE)),
+        A.add("l", mb(MB_TICK_STEP), D5),
+        A.addq("w", 1, mb(MB_TICKS)),
+        A.label(done),
+    ]
+
+
 def _sample(src_row: int, pred: int, off: int, out: int) -> list[AsmItem]:
     """One channel: predictor += row[off].diff; row = table + row[off].next;
     store. The encoder guarantees the sum fits 16 bits (tools/pack/adp.py),
@@ -234,13 +247,7 @@ PROGRAM: list[AsmItem] = [
     # Main loop.
     A.label("main"),
     A.addq("w", 1, mb(MB_PASSES)),
-    A.move("w", A.disp(6, SCIPD), A.d(D0)),
-    A.btst_imm(TIMER_A_BIT, A.d(D0)),
-    A.b("eq", "no_tick"),
-    A.move("w", A.imm("w", 1 << TIMER_A_BIT), A.disp(6, SCIRE)),
-    A.add("l", mb(MB_TICK_STEP), D5),
-    A.addq("w", 1, mb(MB_TICKS)),
-    A.label("no_tick"),
+    *_tick("no_tick"),
     A.move("w", mb(MB_CMD_SEQ), A.d(D7)),
     A.cmp("w", mb(MB_ACK_SEQ), D7),
     A.bw("ne", "command"),
@@ -500,15 +507,23 @@ PROGRAM: list[AsmItem] = [
     A.label("ring_wrap_done"),
     A.rts(),
     # --- Zero both rings (silence), left and right at the same index
-    # together, so both channels go silent at the same sample.
+    # together, so both channels go silent at the same sample. It takes over
+    # two timer overflows, and the pending bit holds one: they are counted on
+    # the way, or the play position (d5) falls behind the slots at each stop.
     A.label("zero_rings"),
     A.lea(A.absw(RING_L), 4),
     A.lea(A.absw(RING_R), 5),
-    A.move("w", A.imm("w", RING), A.d(D0)),  # RING + 1 words each: the guards too
+    A.moveq(RING // 128 - 1, D2),
+    A.label("zero_block"),
+    A.moveq(127, D0),
     A.label("zero_loop"),
     A.clr("w", A.postinc(4)),
     A.clr("w", A.postinc(5)),
     A.dbra(D0, "zero_loop"),
+    *_tick("zero_no_tick"),
+    A.dbra(D2, "zero_block"),
+    A.clr("w", A.ind(4)),  # the guards
+    A.clr("w", A.ind(5)),
     A.lea(A.absw(RING_L), 4),
     A.lea(A.absw(RING_R), 5),
     A.rts(),

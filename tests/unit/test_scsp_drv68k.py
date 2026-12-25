@@ -260,6 +260,10 @@ def test_stop_silences_both_channels_together(runner: Path, tmp_path: Path) -> N
 
     assert len(got_l) - silent_from(got_l) > 30_000  # silent to the end
     assert abs(silent_from(got_l) - silent_from(got_r)) <= 1
+    # Clearing the rings takes over two timer steps. The program counts them:
+    # its play position stays within a step of the slots'. A stop that lost
+    # them put the start of a later song behind the slots, unheard.
+    assert 0 <= int(stats["behind"]) <= 256 + 8
 
 
 def test_decode_cost_on_the_host_core(runner: Path, tmp_path: Path) -> None:
