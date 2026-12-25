@@ -3,7 +3,7 @@
 
 /*
  * As much of libyaul as src/sor2/render/sor2_rnd.c names, for the host's picture check
- * (sor1_picture_run.c): VDP memory is arrays, and what the renderer sets is kept in g_sat.
+ * (sor1_pictures.h): VDP memory is arrays, and what the renderer sets is kept in g_sat.
  * VRAM and CRAM words are in the host's own order, except cells, which are bytes.
  */
 #include <stdbool.h>

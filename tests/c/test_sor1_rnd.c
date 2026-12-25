@@ -77,11 +77,11 @@ static void random_event(void) {
         case 23: reg(12u, s_shadow.reg[12] ^ 0x01u); break; /* 32 cells, main: every map is due */
         case 24: case 25: case 26: { /* a crowd: 20 to 80 linked sprites in 96 lines, over a line's 20 or 320 dots, some of them masks */
             uint8_t *const e = (uint8_t *)words;
-            const uint32_t count = 20u + next(61u), top = 120u + next(200u), wide = 2u * next(2u); /* bit 10 clear: a word may be a cell too */
+            const uint32_t count = 20u + next(61u), top = 120u + next(200u);
             for (uint32_t i = 0; i < count; i++) {
                 const uint32_t y = top + next(96u), x = next(24u) == 0u ? 0u : 100u + next(340u);
                 const uint32_t tile = next(0x10000u) & 0xFBEFu; /* its 16 tiles in the lower half */
-                const uint8_t k[8] = { (uint8_t)(y >> 8), (uint8_t)y, (uint8_t)(wide << 2 | next(4u)),
+                const uint8_t k[8] = { (uint8_t)(y >> 8), (uint8_t)y, (uint8_t)(next(2u) << 3 | next(4u)), /* 8 or 24 dots */
                                        (uint8_t)(i + 1u < count ? i + 1u : 0u), (uint8_t)(tile >> 8), (uint8_t)tile,
                                        (uint8_t)(x >> 8), (uint8_t)x };
                 memcpy(&e[8u * i], k, sizeof k);
@@ -115,20 +115,41 @@ static uint32_t stale_tiles(void) {
     return stale;
 }
 
-/* The window's cells in each map copy that lacks none: a write past the end of plane A's map lands there. */
-static uint32_t stale_window(void) {
+/* Every cell of a map copy that lacks none, with its repeats across (planes of 32 cells) and 32 rows down. */
+static uint32_t stale_cells(void) {
     uint32_t stale = 0u;
-    for (unsigned c = 0; c < 2u; c++) {
-        const volatile uint32_t *const map = (const volatile uint32_t *)MAP_W(c);
-        if (s_full[c] || s_pend_n[PW][c] != 0u) continue;
-        for (uint32_t k = 0; k < 28u * 64u; k++) {
-            const uint32_t cell = (k >> 6) * s_win_w + (k & (s_win_w - 1u));
-            const uint32_t at = s_win_base + cell * 2u;
-            if (at < s_rng[4].lo || at >= s_rng[4].hi) continue; /* a row that cannot show is not kept */
-            stale += map[k] != pnd_of(vram_word(at), (B0_CHARS & 0x7FFFFu) >> 5);
+    for (unsigned k = 0; k < 2u * PLANES; k++) {
+        const unsigned p = k / 2u, c = k % 2u;
+        if (s_full[c] || s_pend_n[p][c] != 0u) continue;
+        const volatile uint32_t *const map = (const volatile uint32_t *)(p == PA ? MAP_A(c) : p == PB ? MAP_B(c) : MAP_W(c));
+        const uint32_t w = p == PW ? s_win_w : s_plane_w, h = p == PW ? 28u : s_plane_h < 64u ? s_plane_h : 64u;
+        const uint32_t base = p == PW ? s_win_base : s_rng[2u + p].lo, chars = ((p == PB ? B1_CHARS : B0_CHARS) & 0x7FFFFu) >> 5;
+        for (uint32_t y = 0; y < h; y++) {
+            const bool twice = p != PW && h == 32u && (s_dup_have[p][c] >> y & 1u) != 0u;
+            for (uint32_t x = 0; x < (w > 64u ? w : 64u); x++) {
+                const uint32_t at = base + (y * w + x % w) * 2u, d = (x >= 64u ? WIDE / 4u : 0u) + y * 64u + x % 64u;
+                if (p == PW && (at < s_rng[4].lo || at >= s_rng[4].hi)) continue; /* a row that cannot show is not kept */
+                const uint32_t want = pnd_of(vram_word(at), chars);
+                stale += (uint32_t)(map[d] != want) + (uint32_t)(twice && map[d + 2048u] != want);
+            }
         }
     }
     return stale;
+}
+
+/* The audit counts a store to the scroll table of each kind, with the display on, outside the handler. */
+static bool audit_counts(void) {
+    static const uint8_t zero[8] = { 0u };
+    const uint16_t table = (uint16_t)s_rng[1].lo;
+    const unsigned long before = s_lit[3];
+    reg(1u, 0x74u);
+    s_handler = false;
+    both_vram(&s_shadow, table, zero, 2u);
+    both_fill(&s_shadow, (uint16_t)(table - 1u), 0u, 2u, 1u);
+    both_copy(&s_shadow, (uint16_t)(table - 1u), 0u, 2u, 1u);
+    both_step(&s_shadow, (uint16_t)(table - 4u), 4u, zero, 2u);
+    both_step(&s_shadow, (uint16_t)(table - 8u), 4u, zero, 2u); /* ends before it */
+    return s_lit[3] == before + 4u;
 }
 
 /* What the pictures cannot show: a sprite past tile 2047 goes on at tile 0, and a list never passes its limit. */
@@ -144,7 +165,7 @@ static bool list_edges(void) {
 }
 
 int main(void) {
-    unsigned long stale = 0u, window = 0u;
+    unsigned long stale = 0u, cells = 0u;
     picture_sink();
     s_every = 1u;
     reg(12u, 0x81u);
@@ -164,12 +185,14 @@ int main(void) {
         s_every = s_shadow.reg[3] == 0x18u || s_shadow.reg[12] != 0x81u || s_shadow.reg[16] == 0x30u ? 1000000u : 1u;
         pictures(tick);
         stale += stale_tiles();
-        window += stale_window();
+        cells += stale_cells();
     }
     audit();
-    printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles, %lu stale window cells\n", s_pictures, s_wrong, stale,
-           window);
+    printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles, %lu stale cells\n", s_pictures, s_wrong, stale,
+           cells);
     const bool edges = list_edges();
     if (!edges) printf("a sprite list's edges are wrong\n");
-    return edges && s_wrong == 0u && stale == 0u && window == 0u && s_pictures > 2000u ? 0 : 1;
+    const bool counted = audit_counts();
+    if (!counted) printf("the audit misses a store to the scroll table\n");
+    return edges && counted && s_wrong == 0u && stale == 0u && cells == 0u && s_pictures > 2000u ? 0 : 1;
 }
