@@ -4,7 +4,7 @@
  * as there; tests/unit/test_sound_provider.py checks), SFX.PAK's 58
  * samples (Z80 requests $81-$85, then $8A on), and Synthesized audition
  * through the native driver, which needs CORE_*.PAK loaded (SOR2.BIN; the
- * launcher passes NULL hooks until it loads CORE, M1.3-sound).
+ * launcher loads CORE at the first Y in its Sound Room).
  */
 #include "sor2_sat.h"
 

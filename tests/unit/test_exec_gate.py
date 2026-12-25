@@ -518,6 +518,7 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
     for check in both:
         assert failed(check, ROOM_DIAG) == 0
         assert failed(check, ROOM_DIAG, "extram4") == 1
+        assert failed(check, ROOM_DIAG | {"cart_id": 0x5C}, "extram4") == 0
         for change in (
             {"verdict": 0},
             {"room_frames": 200},
