@@ -179,3 +179,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-video` | 2 | `9e02083a` (branch) | 1: with planes 32 by 128 a changed cell is drawn into the window's map | 2: the random test misses two faults that change the picture; two figures of the record | No | Fixed, with the notes of both reviewers |
 | `M3.3-user` | 2 | `f6ef2b55` (branch) | none | 1: "none is in play" is wrong for the attract routes, two late dark ticks in mode `$16` | No | Fixed, with a test for the note on a Start while the pause byte is set |
 | `M3.3-user` | 3 | `a8a5a584` (branch) | none | 1: three sentences of the record that new rows had made wrong | No | Fixed |
+| `M3.3-user` | 4 | `87803bc5` (branch) | none | none | **Yes** | One sentence made clearer after it (which run left the Backup RAM) |
