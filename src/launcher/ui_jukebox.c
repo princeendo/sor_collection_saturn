@@ -12,6 +12,8 @@
 #include "sat_pad.h"
 #include "sat_pak.h"
 #include "sat_video.h"
+#include "sor1_game.h"
+#include "sor1_sat.h"
 #include "sor2_game.h"
 #include "sor2_sat.h"
 #include "sor_game_mem.h"
@@ -27,7 +29,7 @@ static const char *s_core;  /* the CORE pack in g_core_pak, NULL none */
 
 /* --- sound --- */
 
-/* SoR2's driver asked for cartridge bytes CORE_*.PAK does not hold (a game
+/* A driver asked for cartridge bytes that its CORE pack does not hold (a game
  * halts here): it reads zeros, and the run's evidence counts it. */
 const uint8_t *
 sor2_fault(uint32_t addr, uint32_t len)
@@ -39,12 +41,24 @@ sor2_fault(uint32_t addr, uint32_t len)
     return zeros;
 }
 
-/* snd_jsr's default (sor2_sat_sound.c): an entry the driver does not have. */
+const uint8_t *
+sor1_fault(uint32_t addr, uint32_t len)
+{
+    return sor2_fault(addr, len);
+}
+
+/* An entry that a driver does not have. */
 void
 sor2_outside_slice(uint32_t pc)
 {
     (void)pc;
     sat_diag()->room_faults++;
+}
+
+void
+sor1_outside_slice(uint32_t pc)
+{
+    sor2_outside_slice(pc);
 }
 
 /* A pack whole into `to`; its size, or 0. */
@@ -61,12 +75,13 @@ load(const char *path, void *to, uint32_t room)
 
 /* The driver's data, once. */
 static bool
-have_core(const char *path)
+have_core(const room_game_t *g)
 {
+    const char *const path = g->core_pak;
     if (s_core != path) {
         s_core = NULL;
         const uint32_t size = load(path, g_core_pak, sizeof(g_core_pak));
-        if (size == 0u || sor2_open_core(g_core_pak, size) != SAT_SPAK_OK) {
+        if (size == 0u || (g->number == 1u ? sor1_open_core : sor2_open_core)(g_core_pak, size) != SAT_SPAK_OK) {
             return false;
         }
         s_core = path;
@@ -97,7 +112,7 @@ static void
 change_mode(void)
 {
     sat_diag_t *const d = sat_diag();
-    if (s_room.mode == SAT_AUDIO_SYNTHESIZED && !have_core(s_room.games[s_room.game].core_pak)) {
+    if (s_room.mode == SAT_AUDIO_SYNTHESIZED && !have_core(&s_room.games[s_room.game])) {
         s_room.mode = SAT_AUDIO_STREAMED; /* stay: the song starts again */
         s_room.message = "SYNTHESIZED SOUND CANNOT BE READ";
     }
@@ -114,9 +129,11 @@ change_mode(void)
         ok = rep.bank_bytes != 0u && rep.bank_crc == rep.pak_crc;
         if (!ok) {
             s_room.message = "SFX.PAK CANNOT BE READ";
-            s_room.sample_count = s_provider.sfx_count = 0u;
+            s_provider.sfx_count = 0u;
         }
     }
+    s_room.sample_count = (uint8_t)(s_provider.sfx_count + (s_room.mode == SAT_AUDIO_SYNTHESIZED ? s_provider.effect_count : 0u));
+    s_room.sample = s_room.sample < s_room.sample_count ? s_room.sample : 0u;
     d->room_switches++;
     d->room_switch_fails += !ok;
     if (vblanks > d->room_switch_vblanks) {
@@ -128,15 +145,14 @@ change_mode(void)
 static void
 load_game(void)
 {
-    static const char *const names[ROOM_GAMES] = { "SoR1", "SoR2", "SoR3" };
+    static const sat_sound_provider_t none = { .game = "SoR3" };
     const room_game_t *const g = &s_room.games[s_room.game];
-    const bool driver = g->core_pak != NULL;
+    const sat_sound_provider_t *const p = g->number == 1u ? &g_sor1_sound_provider : g->number == 2u ? &g_sor2_sound_provider : &none;
     (void)sat_audio_init(g->sfx_pak);
-    s_room.sample_count = (uint8_t)sat_audio_sfx_count();
     s_room.sample = 0u;
     s_provider = (sat_sound_provider_t) {
-        names[g->number - 1u], g->sfx_pak, &s_room.tracks[g->first], g->count, s_room.sample_count,
-        driver ? g_sor2_sound_provider.synth_start : NULL, driver ? g_sor2_sound_provider.synth_frame : NULL,
+        p->game, g->sfx_pak, &s_room.tracks[g->first], g->count, (uint8_t)sat_audio_sfx_count(),
+        p->synth_start, p->synth_frame, p->synth_effect, p->effect_count,
     };
     change_mode();
 }
@@ -175,7 +191,8 @@ act(unsigned what)
         d->room_fails += !ok;
     }
     if ((what & ROOM_DO_SAMPLE) != 0u) {
-        d->room_samples += sat_sound_audition_sfx(&s_provider, s_room.sample);
+        const bool ok = sat_sound_audition_sfx(&s_provider, s_room.sample);
+        *(s_room.sample < s_provider.sfx_count ? &d->room_samples : &d->room_effects) += ok;
     }
 }
 
@@ -352,8 +369,10 @@ draw_text(void)
     ui_put(18u, 3u, PAL_WHITE, false, "L");
     ui_put(20u, 3u, PAL_WHITE, false, "R");
     if (s_room.sample_count != 0u) {
-        p = digits(text(line, "SAMPLE "), s_room.sample + 1u, 2u);
-        *digits(text(p, " OF "), s_room.sample_count, 2u) = '\0';
+        const bool sample = s_room.sample < s_provider.sfx_count;
+        const unsigned first = sample ? 0u : s_provider.sfx_count; /* the effects follow the samples */
+        p = digits(text(line, sample ? "SAMPLE " : "EFFECT "), s_room.sample - first + 1u, 2u);
+        *digits(text(p, " OF "), sample ? s_provider.sfx_count : s_provider.effect_count, 2u) = '\0';
         ui_centre(22u, PAL_WHITE, line);
     }
     ui_centre(23u, PAL_GREY, "UP DOWN: SONG   LEFT RIGHT: SAMPLE");
@@ -438,7 +457,7 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
         s_room.playing != ROOM_NONE && s_room.frames >= SETTLED) {
         noted = true;
         d->room_starts++;
-        d->room_heard_synth |= 1u << (s_room.playing & 31u);
+        *(s_room.games[s_room.game].number == 1u ? &d->room_heard_synth1 : &d->room_heard_synth) |= 1u << (s_room.playing & 31u);
     }
     draw_meters();
     ui_commit((ui_counts_t *)&d->room_frames);

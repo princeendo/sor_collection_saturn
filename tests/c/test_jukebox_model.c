@@ -55,7 +55,7 @@ test_lists(void)
     room_init(&r, both, both_size, &pak);
     CHECK(r.playing == ROOM_NONE);
     CHECK(r.game_count == 2u && r.games[0].number == 1u && r.games[1].number == 2u);
-    CHECK(strcmp(r.games[0].sfx_pak, "SOR1/SFX.PAK") == 0 && r.games[0].core_pak == NULL);
+    CHECK(strcmp(r.games[0].sfx_pak, "SOR1/SFX.PAK") == 0 && strcmp(r.games[0].core_pak, "SOR1/CORE.PAK") == 0);
     CHECK(strcmp(r.games[1].sfx_pak, "SOR2J/SFX.PAK") == 0 && strcmp(r.games[1].core_pak, "SOR2J/CORE_US.PAK") == 0);
     for (r.game = 0u; r.game < 2u; r.game++) {
         for (unsigned i = 0; i < r.games[r.game].count; i++) {
@@ -132,7 +132,8 @@ test_modes(void)
     /* Another game starts Streamed. */
     CHECK(room_step(&r, SAT_BTN_Z) == (ROOM_DO_STOP | ROOM_DO_GAME));
     CHECK(r.game == 0u && r.mode == SAT_AUDIO_STREAMED && r.playing == ROOM_NONE && r.song == 0u);
-    /* SoR1 has no driver here: Y says so and changes nothing. */
+    /* SoR3 has no driver here: Y says so and changes nothing. */
+    r.games[0].core_pak = NULL;
     (void)room_step(&r, SAT_BTN_A);
     CHECK(room_step(&r, SAT_BTN_Y) == 0u && r.mode == SAT_AUDIO_STREAMED && r.message != NULL && r.playing == 0u);
     /* Without the catalogue the driver's request is not known. */

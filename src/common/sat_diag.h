@@ -146,7 +146,7 @@ typedef struct {
     uint32_t room_starts;         /* songs started: Streamed PLAYING, Synthesized heard (levels_frame, not the sample slot) */
     uint32_t room_heard_sor1;     /* bit n: song n of the list played */
     uint32_t room_heard_sor2;
-    uint32_t room_heard_synth;    /* SoR2's, Synthesized */
+    uint32_t room_heard_synth;    /* SoR2's, Synthesized; SoR1's: room_heard_synth1 */
     uint32_t room_fails;          /* songs that did not start */
     uint32_t room_start_frames;   /* the most frames a Streamed song took to start */
     uint32_t room_loops_max;      /* the highest loop counter shown */
@@ -163,7 +163,9 @@ typedef struct {
     uint32_t room_cd_errors;      /* of all songs, as the next two */
     uint32_t room_starves;        /* Synthesized: register writes dropped */
     uint32_t room_slips;          /* Streamed: the slots passed the write position; Synthesized: waits for queue room */
-    uint32_t room_faults;         /* reads of the driver that CORE_*.PAK does not hold */
+    uint32_t room_faults;         /* reads of a driver that its CORE pack does not hold */
+    uint32_t room_heard_synth1;   /* SoR1's songs, Synthesized */
+    uint32_t room_effects;        /* effects of the FM and PSG channels asked for */
     /* sat_diag fields end */
 } sat_diag_t;
 

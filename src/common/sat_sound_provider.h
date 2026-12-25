@@ -37,6 +37,10 @@ typedef struct {
      * game's music (its driver or data are not linked or loaded). */
     void (*synth_start)(uint16_t request); /* 0: silence */
     void (*synth_frame)(void);
+    /* The effects of the FM and PSG channels, played by the same driver over the song;
+     * a build without the hooks has none. */
+    void (*synth_effect)(unsigned effect); /* below effect_count */
+    uint8_t effect_count;
 } sat_sound_provider_t;
 
 /* The full reset into `mode`, also when it is the current one (the first call
@@ -45,7 +49,7 @@ bool sat_sound_audition_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *rep
 /* Play `track` in `mode`; false when the mode switch or the start fails, or
  * the provider has no Synthesized hooks. */
 bool sat_sound_audition_track(const sat_sound_provider_t *p, unsigned track, sat_audio_mode_t mode);
-/* Play SFX.PAK entry `id` in the current mode. */
+/* Play SFX.PAK entry `id` in the current mode; in Synthesized mode the effects follow the entries. */
 bool sat_sound_audition_sfx(const sat_sound_provider_t *p, unsigned id);
 void sat_sound_audition_stop(const sat_sound_provider_t *p);
 /* `clock` is the free-running timer (FRT/128) that says how long the driver's

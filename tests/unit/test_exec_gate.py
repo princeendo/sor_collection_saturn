@@ -113,7 +113,7 @@ def test_manifest_entry_size_matches_c_header() -> None:
 
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
-    assert fields[0] == "magic" and fields[-1] == "room_faults"
+    assert fields[0] == "magic" and fields[-1] == "room_effects"
     # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00):
     # keep 1 KiB for it.
     assert 4 * len(fields) <= 0xE00 - 0x400
@@ -576,7 +576,8 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
     for change in ({"room_heard_synth": 1}, {"room_samples": 9}, {"room_frames": 9000}):
         assert failed(exec_gate.check_room_long, long | change) == 1, change
     games = ROOM_DIAG | {
-        **{"room_songs": 43, "room_heard_sor1": 0x1FFFF, "room_samples": 18},
+        **{"room_songs": 43, "room_heard_sor1": 0x1FFFF, "room_samples": 123},
+        **{"room_heard_synth1": 0x1FFFF, "room_effects": 150},
     }
     assert failed(exec_gate.check_room_games, games) == 0
     for change in (
@@ -584,7 +585,9 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
         {"room_heard_sor1": 1},
         {"room_heard_sor2": 0},
         {"room_heard_synth": 0},
-        {"room_samples": 17},
+        {"room_heard_synth1": 0xFFFF},
+        {"room_samples": 122},
+        {"room_effects": 149},
     ):
         assert failed(exec_gate.check_room_games, games | change) == 1, change
 

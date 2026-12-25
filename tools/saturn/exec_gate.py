@@ -996,17 +996,23 @@ def check_room_loop(d: dict[str, int], cart: str) -> list[Check]:
 
 
 def check_room_games(d: dict[str, int], cart: str) -> list[Check]:
-    """gates/m13_games.pad: SoR1's songs beside SoR2's, on a disc with both."""
+    """gates/m13_games.pad: SoR1's sound beside SoR2's, on a disc with both."""
     every = (1 << ROOM_SONGS["sor1"]) - 1
     return [
         *_room_frames(d, cart),
         (
-            "both games' songs listed, every SoR1 song started",
-            (d["room_songs"], d["room_heard_sor1"]) == (sum(ROOM_SONGS.values()), every)
+            "both games' songs listed, every SoR1 song started, and heard Synthesized",
+            (d["room_songs"], d["room_heard_sor1"], d["room_heard_synth1"])
+            == (sum(ROOM_SONGS.values()), every, every)
             and d["room_heard_sor2"] != 0 != d["room_heard_synth"],
-            f"{d['room_songs']} listed, 0x{d['room_heard_sor1']:05x}",
+            f"{d['room_songs']} listed, 0x{d['room_heard_sor1']:05x}, "
+            f"0x{d['room_heard_synth1']:05x}",
         ),
-        ("samples of both", d["room_samples"] == 18, f"{d['room_samples']}"),
+        (
+            "samples and effects of both",
+            (d["room_samples"], d["room_effects"]) == (123, 150),
+            f"{d['room_samples']}, {d['room_effects']}",
+        ),
     ]
 
 

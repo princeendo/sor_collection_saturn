@@ -34,7 +34,7 @@ room_init(room_t *r, const uint8_t *m, uint32_t size, const sat_spak_t *catalog)
         uint8_t game;
         const char *sfx, *core;
     } k_packs[] = { /* a game's first ones on the disc */
-        { 1u, "SOR1/SFX.PAK", NULL }, /* its native driver comes with M3.3-audio */
+        { 1u, "SOR1/SFX.PAK", "SOR1/CORE.PAK" },
         { 2u, "SOR2/SFX.PAK", "SOR2/CORE_US.PAK" },
         { 2u, "SOR2J/SFX.PAK", "SOR2J/CORE_US.PAK" },
         { 3u, "SOR3/SFX.PAK", NULL },

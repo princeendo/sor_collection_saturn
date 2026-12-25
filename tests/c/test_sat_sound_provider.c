@@ -26,9 +26,25 @@ static uint16_t g_clock = 0xFF00u, g_tick;
 static uint16_t clock(void) { return g_clock; }
 static void synth_frame(void) { g_frames++; g_clock = (uint16_t)(g_clock + g_tick); }
 
+static unsigned g_effect = 99u;
+static void synth_effect(unsigned n) { g_effect = n; }
+
 int main(void) {
+    /* The effects come after the samples, with the driver only, which they start when no song has. */
+    {
+        const sat_sound_provider_t e = { "SoR1", "SOR1/SFX.PAK", NULL, 0u, 16u, synth_start, synth_frame, synth_effect, 47u };
+        assert(!sat_sound_audition_sfx(&e, 16u) && sat_sound_audition_mode(SAT_AUDIO_SYNTHESIZED, NULL));
+        assert(sat_sound_audition_sfx(&e, 15u) && g_sample == 15u && g_effect == 99u);
+        assert(sat_sound_audition_sfx(&e, 62u) && g_effect == 46u && g_silences == 1u && !sat_sound_audition_sfx(&e, 63u));
+        assert(sat_sound_audition_sfx(&e, 16u) && g_effect == 0u && g_silences == 1u);
+        sat_sound_audition_frame(&e, clock);
+        assert(g_frames == 1u);
+        assert(sat_sound_audition_mode(SAT_AUDIO_STREAMED, NULL));
+        g_silences = g_resets = g_frames = g_updates = 0u;
+        g_synth = 0xFFFFu;
+    }
     static const sat_sound_track_t tracks[] = { { "S2_00", 0x0100u }, { "S2_1B", 0x011Bu } };
-    sat_sound_provider_t p = { "SoR2", "SOR2/SFX.PAK", tracks, 2u, 58u, synth_start, synth_frame };
+    sat_sound_provider_t p = { "SoR2", "SOR2/SFX.PAK", tracks, 2u, 58u, synth_start, synth_frame, synth_effect, 54u };
     /* Streamed in Streamed mode: no reset, the stream's path. */
     assert(sat_sound_audition_track(&p, 1u, SAT_AUDIO_STREAMED));
     assert(g_resets == 0u && strcmp(g_path, "AUDIO/S2_1B.ADP") == 0);
@@ -55,7 +71,7 @@ int main(void) {
         sat_sound_audition_frame(&p, clock);
         assert(g_frames - ticks == 1u && g_writes - writes == k_long[i].writes);
     }
-    assert(sat_sound_audition_sfx(&p, 57u) && g_sample == 57u && !sat_sound_audition_sfx(&p, 58u));
+    assert(sat_sound_audition_sfx(&p, 57u) && g_sample == 57u && !sat_sound_audition_sfx(&p, 112u));
     /* A long tick's writes do not outlive its song. */
     g_tick = 900u;
     sat_sound_audition_frame(&p, clock);

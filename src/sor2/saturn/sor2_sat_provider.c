@@ -4,7 +4,8 @@
  * as there; tests/unit/test_sound_provider.py checks), SFX.PAK's 58
  * samples (Z80 requests $81-$85, then $8A on), and Synthesized audition
  * through the native driver, which needs CORE_*.PAK loaded (SOR2.BIN; the
- * launcher loads CORE at the first Y in its Sound Room).
+ * launcher loads CORE at the first Y in its Sound Room): the songs, and the
+ * 54 effects that the game asks for (INV-003), 50 FM and 4 PSG.
  */
 #include "sor2_sat.h"
 
@@ -51,7 +52,16 @@ static void synth_frame(void) {
     sor2_snd_effects();
 }
 
+static void synth_effect(unsigned n) {
+    static const struct { uint16_t first; uint8_t count; } k_ranges[] = {
+        { 0x0420u, 44u }, { 0x0450u, 5u }, { 0x0456u, 1u }, { 0x074Cu, 4u },
+    };
+    unsigned r = 0u;
+    while (n >= k_ranges[r].count) n -= k_ranges[r++].count;
+    sor2_snd_request((uint16_t)(k_ranges[r].first + n));
+}
+
 const sat_sound_provider_t g_sor2_sound_provider = {
     "SoR2", "SOR2/SFX.PAK", k_tracks, (uint8_t)(sizeof(k_tracks) / sizeof(k_tracks[0])), 58u,
-    synth_start, synth_frame,
+    synth_start, synth_frame, synth_effect, 54u,
 };

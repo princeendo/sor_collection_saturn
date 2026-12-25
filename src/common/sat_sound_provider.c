@@ -47,7 +47,16 @@ bool sat_sound_audition_track(const sat_sound_provider_t *p, unsigned track, sat
 
 bool sat_sound_audition_sfx(const sat_sound_provider_t *p, unsigned id) {
     if (id >= p->sfx_count) {
-        return false;
+        id -= p->sfx_count;
+        if (id >= p->effect_count || p->synth_effect == NULL || sat_audio_mode() != SAT_AUDIO_SYNTHESIZED) {
+            return false;
+        }
+        if (!s_synth_on) { /* no song yet */
+            p->synth_start(0u);
+            s_synth_on = true;
+        }
+        p->synth_effect(id);
+        return true;
     }
     return sat_audio_mode() == SAT_AUDIO_SYNTHESIZED ? sat_audio_fx_sample(id) : sat_audio_voice_play(id);
 }
