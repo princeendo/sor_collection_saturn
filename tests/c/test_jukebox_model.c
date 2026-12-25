@@ -52,6 +52,7 @@ static void
 test_lists(void)
 {
     room_init(&r, both, both_size, &pak);
+    CHECK(r.playing == ROOM_NONE);
     CHECK(r.game_count == 2u && r.games[0].number == 1u && r.games[1].number == 2u);
     CHECK(strcmp(r.games[0].sfx_pak, "SOR1/SFX.PAK") == 0 && r.games[0].core_pak == NULL);
     CHECK(strcmp(r.games[1].sfx_pak, "SOR2J/SFX.PAK") == 0 && strcmp(r.games[1].core_pak, "SOR2J/CORE_US.PAK") == 0);
@@ -96,9 +97,11 @@ test_choosing(void)
     CHECK(room_step(&r, SAT_BTN_LEFT) == 0u && r.sample == 57u);
     CHECK(room_step(&r, SAT_BTN_RIGHT) == 0u && r.sample == 0u);
     CHECK(room_step(&r, SAT_BTN_X) == ROOM_DO_SAMPLE && r.playing == 0u);
+    CHECK(room_step(&r, SAT_BTN_DOWN | SAT_BTN_X) == 0u && r.song == 1u); /* one thing a press */
     r.sample_count = 0u; /* SFX.PAK missing or unreadable */
     CHECK(room_step(&r, SAT_BTN_X) == 0u && r.message != NULL);
     CHECK(room_step(&r, SAT_BTN_RIGHT) == 0u && r.sample == 0u && r.message != NULL);
+    CHECK(room_step(&r, 0u) == 0u && r.message != NULL); /* until the next press */
     CHECK(room_step(&r, SAT_BTN_START) == ROOM_DO_STOP && r.playing == ROOM_NONE && r.message == NULL);
     CHECK(room_step(&r, SAT_BTN_A) == ROOM_DO_PLAY);
     CHECK(room_step(&r, SAT_BTN_B) == (ROOM_DO_STOP | ROOM_DO_LEAVE) && r.playing == ROOM_NONE);
@@ -195,6 +198,7 @@ test_synthesized_clock(void)
     (void)room_step(&r, SAT_BTN_A);
     const room_song_t *const s = room_song(&r, 17u);
     CHECK(strcmp(room_title(&r, 17u), "Revenge of Mr. X") == 0 && s->loops);
+    CHECK(s->loop_start == 957334u && s->loop_end == 1913067u && s->total == 1913067u); /* the header the test disc gives it */
     const uint32_t end = (s->loop_end * 3u + 1599u) / 1600u; /* the first frame at or past it */
     const uint32_t loop = (s->loop_end - s->loop_start) * 3u / 1600u;
     sat_audio_status_t st = status(0u, 0u, 0u);
@@ -207,7 +211,7 @@ test_synthesized_clock(void)
     CHECK(r.seconds == (end + 2u * loop) / 60u);
     r.song = 23u; /* S2_19: a jingle */
     (void)room_step(&r, SAT_BTN_A);
-    CHECK(!room_song(&r, 23u)->loops);
+    CHECK(!room_song(&r, 23u)->loops && room_song(&r, 23u)->total > 32000u);
     const uint32_t over = room_song(&r, 23u)->total * 3u / 1600u + 2u;
     for (uint32_t f = 0u; f < over; f++) {
         (void)room_frame(&r, SAT_BGM_OFF, &st);

@@ -7,18 +7,21 @@
 
 static sat_audio_mode_t g_mode = SAT_AUDIO_STREAMED;
 static unsigned g_resets, g_stops, g_frames, g_writes, g_voice = 99u, g_sample = 99u;
+static bool g_refuse;
 static char g_path[32];
 static uint16_t g_synth = 0xFFFFu;
+static unsigned g_silences;
 
-bool sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *r) { (void)r; g_mode = mode; g_resets++; return true; }
+bool sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *r) { (void)r; g_resets++; if (g_refuse) return false; g_mode = mode; return true; }
 sat_audio_mode_t sat_audio_mode(void) { return g_mode; }
 bool sat_audio_bgm_start(const char *path) { strcpy(g_path, path); return true; }
 void sat_audio_bgm_stop(void) { g_stops++; }
 bool sat_audio_voice_play(unsigned id) { g_voice = id; return true; }
 bool sat_audio_fx_sample(unsigned id) { g_sample = id; return true; }
 void sat_audio_fx_flush(void) { g_writes++; }
-void sat_audio_update(void) {}
-static void synth_start(uint16_t r) { g_synth = r; }
+static unsigned g_updates;
+void sat_audio_update(void) { g_updates++; }
+static void synth_start(uint16_t r) { g_synth = r; g_silences += r == 0u; }
 static uint16_t g_clock = 0xFF00u, g_tick;
 static uint16_t clock(void) { return g_clock; }
 static void synth_frame(void) { g_frames++; g_clock = (uint16_t)(g_clock + g_tick); }
@@ -30,10 +33,11 @@ int main(void) {
     assert(sat_sound_audition_track(&p, 1u, SAT_AUDIO_STREAMED));
     assert(g_resets == 0u && strcmp(g_path, "AUDIO/S2_1B.ADP") == 0);
     sat_sound_audition_frame(&p, clock);
-    assert(g_frames == 0u);
+    assert(g_frames == 0u && g_updates == 1u);
+    g_path[0] = '\0';
     /* Synthesized: one full reset, the request, the driver each frame. */
     assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_SYNTHESIZED));
-    assert(g_resets == 1u && g_synth == 0x0100u);
+    assert(g_resets == 1u && g_synth == 0x0100u && g_path[0] == '\0');
     /* The first two ticks and their register writes in frames of their own. */
     g_writes = 0u;
     static const char k_frames[] = "wtwtwbb";
@@ -52,17 +56,24 @@ int main(void) {
         assert(g_frames - ticks == 1u && g_writes - writes == k_long[i].writes);
     }
     assert(sat_sound_audition_sfx(&p, 57u) && g_sample == 57u && !sat_sound_audition_sfx(&p, 58u));
-    /* Another Synthesized track: no reset; the last is silenced first. */
-    g_synth = 0xFFFFu;
+    /* A long tick's writes do not outlive its song. */
+    g_tick = 900u;
+    sat_sound_audition_frame(&p, clock);
+    /* Stop silences the driver; another Synthesized track does so first, with no reset. */
+    sat_sound_audition_stop(&p);
+    assert(g_synth == 0u && g_silences == 1u && g_stops == 3u);
     assert(sat_sound_audition_track(&p, 1u, SAT_AUDIO_SYNTHESIZED) && g_resets == 1u && g_synth == 0x011Bu);
-    assert(g_stops == 3u);
+    assert(g_silences == 2u && g_stops == 4u);
+    g_writes = 0u;
+    sat_sound_audition_frame(&p, clock);
+    assert(g_writes == 1u);
     /* Back to Streamed: a reset, and the driver stops running (7 frames: past
      * the song's first ones, some of which only write). */
     assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_STREAMED) && g_resets == 2u);
     for (unsigned i = 0; i < 7u; i++) {
         sat_sound_audition_frame(&p, clock);
     }
-    assert(g_frames == 11u && sat_sound_audition_sfx(&p, 5u) && g_voice == 5u);
+    assert(g_frames == 12u && sat_sound_audition_sfx(&p, 5u) && g_voice == 5u);
     /* A reset asked for: also into the current mode, and the driver stops. */
     assert(sat_sound_audition_track(&p, 0u, SAT_AUDIO_SYNTHESIZED) && g_resets == 3u);
     assert(sat_sound_audition_mode(SAT_AUDIO_STREAMED, NULL) && g_resets == 4u);
@@ -70,7 +81,12 @@ int main(void) {
     for (unsigned i = 0; i < 7u; i++) {
         sat_sound_audition_frame(&p, clock);
     }
-    assert(g_frames == 11u);
+    assert(g_frames == 12u);
+    /* A reset that fails starts nothing. */
+    g_refuse = true;
+    g_synth = 0xFFFFu;
+    assert(!sat_sound_audition_track(&p, 0u, SAT_AUDIO_SYNTHESIZED) && g_synth == 0xFFFFu);
+    g_refuse = false;
     /* Out of range, or no Synthesized hooks. */
     assert(!sat_sound_audition_track(&p, 2u, SAT_AUDIO_STREAMED));
     p.synth_start = NULL;
