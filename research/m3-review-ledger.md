@@ -168,3 +168,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.3-sound` | 5 | `95852a11` (branch) | 2: the `room` run does not leave over a playing song; the room also writes its evidence in Low WRAM | 1: no test guards the 29-byte title limit | No | Fixed |
 | `M1.3-sound` | 6 | `32f23c7a` (branch) | none | none | Yes | the damaged disc and `room-loop` with its audio repeated by the reviewers |
 | `M1.3-sound` | 7 | `32f23c7a` (branch) | none | none | Yes | the search counts and the last four songs of the long run repeated |
+| `M1.3-sound` | 8 | `32f23c7a` (branch) | none | 1: no test sees that Stop silences the Synthesized driver (it does) | No | Fixed in the two C tests, with six more gaps found by deleting each line |
