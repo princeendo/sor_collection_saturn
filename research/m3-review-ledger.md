@@ -175,3 +175,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-video` | 1 | `81127942` (branch) | 3: a DMA running past the scroll table leaves stale tiles; two wrong figures (D-148, a comment) | 4: `Original` has late frames in play and was not timed; D-148's cause; the lit-write audit misses two kinds of DMA; the check does not show dropped lists | No | |
 | `M1.3-sound` | 12 | `9362b1fe` (branch) | none | none | Yes | |
 | `M1.3-sound` | 13 | `9362b1fe` (branch) | none | none | Yes | Gate passed: rounds 6, 7, 9, 12 and 13 clean, the last two in a row |
+| `M3.3-user` | 1 | `1f4ad5ca` (branch) | 1: finishing the game with a top-ten score loses the saved table at the next boot | 3: B+C also calls the police; "Programs" of an older base; the host test misses six faults | No | |

@@ -802,7 +802,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-user Bind SoR1 controls editions and saves
 
 - **Purpose & requirement served:** Connect `SOR1.BIN` to `LAUNCHER.BIN` options, `USA`/`JP` edition switching, 6-button QoL, Pause menu return, and `SOR_COLL_01` v2 saves (`D-131`, `D-135`, `D-136`, `R3`, `R4`, `R7`).
-- **Current status:** `Blocked` on `M3.3-load`.
+- **Current status:** `In progress`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* `boot_handoff_t` options (`ED_SOR1_USA` `$A0` / `ED_SOR1_JP` `$20`, audio/display mode, start stage, optional 50 Hz pacing per `Q-002 (d)` — `D-131`: *SoR1*'s PAL code is a 240-line display and the sound tempo only); 6-button QoL (`A` police, `B`/`C` combat, `X` = `B+C` back-attack) + per-port remap; Pause menu (`Resume`, profile toggles, `Return to Collection Shelf`) + `L+R+Start` hold return with save-before-stage and retry screen on CRC faults (`D-136`); `SOR_COLL_01` v2 Top-10 scores & highest stage per `(edition, character)`; `sat_bup_init()` called before video/text init (`M0.2`).
   - *Deliverables:* `src/sor1/saturn/sor1_sat_user.c` + `sor1_sat_io.c` (proposed) and switch/BUP gate results.
@@ -811,7 +811,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - Switch, CRC-fault retry, `bup-foreign`, and `bup-full` gates pass on both carts; resuming from Pause matches plain pause byte-for-byte outside driver RAM/stack; `SOR1` scores never corrupt `SOR2` slots.
 - **Validation commands & expected results:** `V8`, `V10` (`exec_gate.py` switch, `bup-foreign`, `bup-full` on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `SOR_COLL_01` size remains `<= 1,536 B + CRC`.
-- **Execution readiness & blockers:** `Blocked` on `M3.3-load`.
+- **Execution readiness & blockers:** Ready: `M3.3-load` is Done.
 
 ### M3.3-emulator Integrate and verify native SoR1
 
