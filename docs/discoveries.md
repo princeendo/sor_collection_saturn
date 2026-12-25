@@ -2163,7 +2163,7 @@ Record: [m1.3-sound.md](../research/m1.3-sound.md#long-ticks).
 
 **Verified (Host, all 19 routes; Emulator, three whole games).** *SoR1* never uses Shadow/Highlight, interlace, line interrupts or lit-screen colour and scroll writes on any of the 19 recorded routes. Its late play frames on the
 Saturn were *SoR2* renderer costs that *SoR1*'s habits hit: a line scroll table rewritten every second tick in Stage 3 (2 × 256 words; 6,486 of 12,844 ticks), and a panel whose height register changes
-in play. Taking the table as one event and redrawing only a moved table's cells removed all of them on three whole games in `Smooth`, with 20% of a frame free at the busiest play tick. `Original` had five more late ticks in Stage 3 with two players, from walking the line limits on
-every line; it now walks only lines that lose dots, and was on time in the same three games, also with 20% free. A later speed-up of the sprite list is checked on the host only.
+in play. Taking the table as one event and redrawing only a moved table's cells removed all of them on three whole games in `Smooth`. `Original` had five more late ticks in Stage 3 with two players, from walking
+every line; it now walks only lines that lose dots, and is on time in the same three games. The busiest play tick takes 69% of a frame in `Smooth` and 79% in `Original`, both with two players.
 The logic does write registers 16 (the planes' size) and 18 (the panel's height) with the display on.
 Record: [m3.3-video.md](../research/m3.3-video.md).
