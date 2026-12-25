@@ -99,7 +99,7 @@ torn, blanked = (sor1_late.byte_of(state, Path(sys.argv[4]), f"_s_commits_{k}") 
 print(f"commits past the VBlank: {torn} on the lit screen, {blanked} with the display off")
 if lost:
     print("ticks lost as the reference loses them, given to the build:", lost)
-sys.exit(bool(bad or torn or any(counts) or snd[6] or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
+sys.exit(bool(bad or torn or any(counts) or snd[1] or snd[6] or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
 EOF
 grep -E "^(late commits|busy max|music|tick)|mismatched" "$out/run.log" >> "$out/check.txt" || true
 grep -hE "^(VDP1 lists|busiest frame by)" "$out"/run-*/summary.txt >> "$out/check.txt" || true

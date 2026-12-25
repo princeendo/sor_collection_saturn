@@ -5,10 +5,10 @@
 #    hardware's writes against the reference's (tests/parity/sor1_sound_run.c);
 # 3. planted faults, each of which one named check must reject;
 # 4. the same game with the Saturn's sound layer (src/sor1/saturn/sor1_sat_sound.c) around the
-#    driver, Streamed (tests/parity/sor1_sat_sound_run.c): the driver's memory and writes stay the
+#    driver, Streamed and Synthesized (tests/parity/sor1_sat_sound_run.c): the driver's memory and writes stay the
 #    reference's, the stream is the song the driver plays, and $A01FF6's answers, from the layer's
 #    own count of frames, are the reference's but for one in 200 at most. OUT_DIR/sat-ROUTE.log
-#    lists what it asks of the SCSP, by tick;
+#    and synth-ROUTE.log list what it asks of the SCSP, by tick;
 # 5. what the soak did not run of the cartridge's driver, tables included, and the lines
 #    of the native one that neither 1 nor 2 ran.
 # Needs the cartridge.
@@ -115,7 +115,7 @@ done < "$out/faults"
 
 cat > "$out/job.sh" <<'EOF'
 #!/bin/sh
-# soak|ROUTE [FAULT|sat-ROUTE sat]: OUT/NAME.out, and OUT/NAME.ok on a pass; NAME is the second or the first
+# soak|ROUTE [FAULT|sat-ROUTE sat|synth-ROUTE sat synth]: OUT/NAME.out, and OUT/NAME.ok on a pass; NAME is the second or the first
 . tools/decomp/sor1_routes.sh
 name=${2:-$1}
 ulimit -t 3600 # native code that never yields
@@ -125,13 +125,13 @@ if [ "$1" = soak ]; then
 else
     rm -rf "${OUT:?}/run-$name"
     # shellcheck disable=SC2046
-    SOUND_LOG="$OUT/$name.log" "$OUT/${3:-${2:-run}}" "$ROM" "$CORE" "research/m3.1b-routes/$1.txt" "$(sor1_console "$1")" "$OUT/run-$name" \
+    SOUND_MODE=${4:-} SOUND_LOG="$OUT/$name.log" "$OUT/${3:-${2:-run}}" "$ROM" "$CORE" "research/m3.1b-routes/$1.txt" "$(sor1_console "$1")" "$OUT/run-$name" \
         $(sor1_hold "$1") > "$OUT/$name.out" 2>&1 && : > "$OUT/$name.ok"
     rm -rf "${OUT:?}/run-$name"
 fi
 EOF
 export OUT="$out" ROM="$rom" CORE="$core"
-{ echo soak; printf '%s\n' "$@"; for r in "$@"; do echo "$r sat-$r sat"; done; cat "$out/jobs"; } | xargs -P "${JOBS:-3}" -L 1 sh "$out/job.sh" || true
+{ echo soak; printf '%s\n' "$@"; for r in "$@"; do echo "$r sat-$r sat"; echo "$r synth-$r sat synth"; done; cat "$out/jobs"; } | xargs -P "${JOBS:-3}" -L 1 sh "$out/job.sh" || true
 
 ok=1
 [ -f "$out/soak.ok" ] || ok=0
@@ -146,8 +146,10 @@ for r in "$@"; do
     } >> "$report"
 done
 for r in "$@"; do
-    { [ -f "$out/sat-$r.ok" ] && awk '/^answers/ { ok = $4 + 0 >= 200 * $5 } END { exit !ok }' "$out/sat-$r.out"; } || ok=0
-    echo "the Saturn's layer, $r: $(tail -n 2 "$out/sat-$r.out" | tr '\n' ';')" >> "$report"
+    for mode in sat synth; do
+        { [ -f "$out/$mode-$r.ok" ] && awk '/^answers/ { ok = $4 + 0 >= 200 * $5 } END { exit !ok }' "$out/$mode-$r.out"; } || ok=0
+        echo "the Saturn's layer, $mode-$r: $(tail -n 2 "$out/$mode-$r.out" | tr '\n' ';')" >> "$report"
+    done
 done
 n=0
 while IFS='|' read -r job want expr; do
