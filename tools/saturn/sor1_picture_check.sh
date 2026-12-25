@@ -12,8 +12,8 @@
 #
 # For each route one SOR1.BIN with the route compiled in, which holds the listed ticks and
 # shows each in Smooth and Original in turn (SOR1_SHOW_TICKS, sor1_sat_main.c). At each hold
-# Mednafen is stopped, a copy of its state is resumed for one recorded second, and then the
-# run goes on from the state. Every frame of that second must be one of the two host
+# Mednafen is stopped, a copy of its state is resumed and recorded for 80 frames, and then the
+# run goes on from the state. Every one of those frames must be one of the two host
 # pictures, and both must be seen. The host's come from sor1_native_run.c --picture-files,
 # which holds that VDP state equal to the reference's. OUT_DIR/ROUTE.txt has a line for each
 # tick; the last line printed is "picture check: PASS" or "picture check: FAIL".
@@ -111,15 +111,19 @@ for route in "$@"; do
             cp "$work/run/mednafen.log" "$out/$route.log"
             break
         fi
-        cp -R "$work/run" "$work/rec"
-        emulate "$work/rec" -qtrecord "$work/rec/capture.mov"
-        sleep 1
-        kill -INT "$pid"
-        wait "$pid" || true
-        mkdir "$work/rec/f"
-        # as sor2_slice_picture.sh; 80 frames have both modes
-        ffmpeg -nostdin -loglevel error -y -i "$work/rec/capture.mov" -frames:v 80 \
-            -vf "scale=330:240:flags=neighbor,crop=320:240:5:0" -pix_fmt rgb24 "$work/rec/f/%03d.ppm"
+        for seconds in 1 2 4 8; do # a busy machine records fewer frames in a second
+            rm -rf "${work:?}/rec"
+            cp -R "$work/run" "$work/rec"
+            emulate "$work/rec" -qtrecord "$work/rec/capture.mov"
+            sleep "$seconds"
+            kill -INT "$pid"
+            wait "$pid" || true
+            mkdir "$work/rec/f"
+            # as sor2_slice_picture.sh; 80 frames have both modes
+            ffmpeg -nostdin -loglevel error -y -i "$work/rec/capture.mov" -frames:v 80 \
+                -vf "scale=330:240:flags=neighbor,crop=320:240:5:0" -pix_fmt rgb24 "$work/rec/f/%03d.ppm"
+            [ ! -f "$work/rec/f/080.ppm" ] || break
+        done
         ./invenv.sh python -m tools.saturn.sor1_picture_check "$work" "$t" | sed "s/^/$route /" >> "$out/$route.txt"
         rm -rf "${work:?}/rec"
     done
