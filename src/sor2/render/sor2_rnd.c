@@ -1093,9 +1093,9 @@ static void build_tiles(void) {
     }
 #ifdef SOR1_RENDER
     /*
-     * One store: a list is plotted once, at its commit, and that plot has ended here, so no
-     * list reads the store. (The second one cost every tile twice, and after a screen's
-     * load a second tick of more than a frame.)
+     * One store: a list is plotted at its commit only (again when it is committed again, at
+     * 50 ticks a second), and the last plot has ended here, so no list reads the store. (The
+     * second one cost every tile twice, and after a screen's load a second tick of more than a frame.)
      */
     for (uint32_t w = 0; w < TILES / 32u; w++) {
         uint32_t todo = s_tile_dirty[w];

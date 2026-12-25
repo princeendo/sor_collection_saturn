@@ -610,6 +610,7 @@ int main(void) {
             scu_ihr_guard();
             sor2_rnd_commit();
             vblanks = sat_video_stats()->vblank_in;
+            g_sor2_probe.v1_dropped = sat_video_stats()->v1_dropped; /* the repeat's drop is counted, but is not the next tick's */
         }
     }
 }
