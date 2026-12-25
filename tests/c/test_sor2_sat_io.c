@@ -417,7 +417,7 @@ static void pause_menu(void) {
     CHECK(!sor2_pause_flag());
 
     sor2_pause_t p = { 0 };
-    uint8_t prof[3] = { SAT_PAD_PROFILE_QOL, SAT_PAD_PROFILE_QOL, 9u }; /* 9: not the menu's */
+    uint8_t around[4] = { 9u, SAT_PAD_PROFILE_QOL, SAT_PAD_PROFILE_QOL, 9u }, *const prof = around + 1; /* 9: not the menu's */
     const char *lines[4];
     uint16_t a[2] = { SAT_ACT_B, 0u };
     CHECK(sor2_pause_input(&p, a, prof) == SOR2_PAUSE_PLAY && a[0] == SAT_ACT_B);
@@ -431,6 +431,7 @@ static void pause_menu(void) {
     CHECK(STEP(SAT_ACT_START, 0u, SOR2_PAUSE_HOLD) && a[0] == 0u && p.open && p.row == 0u);
     CHECK(sor2_pause_lines(&p, prof, lines) == 4u && strcmp(lines[1], "1P PAD  QOL") == 0);
     CHECK(STEP(0u, 0u, SOR2_PAUSE_HOLD));
+    CHECK(STEP(SAT_ACT_LEFT, SAT_ACT_RIGHT, SOR2_PAUSE_HOLD) && around[0] == 9u); /* RESUME has no profile either */
     CHECK(STEP(SAT_ACT_DOWN, 0u, SOR2_PAUSE_HOLD) && p.row == 1u);
     CHECK(STEP(SAT_ACT_A, 0u, SOR2_PAUSE_HOLD) && prof[0] == SAT_PAD_PROFILE_CLASSIC && a[0] == 0u);
     CHECK(STEP(SAT_ACT_A, 0u, SOR2_PAUSE_HOLD) && prof[0] == SAT_PAD_PROFILE_CLASSIC); /* held: once */
