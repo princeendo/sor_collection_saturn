@@ -1124,10 +1124,12 @@ static void build_tiles(void) {
             s_stats.cost += 8u;
         }
     }
-    s_v1_store = (uint8_t)store;
 #endif
     s_stats.tiles += s_tile_count;
     s_tile_count = 0u;
+#ifndef SOR1_RENDER
+    s_v1_store = (uint8_t)store;
+#endif
 }
 
 /* A Genesis name table entry as a 2-word pattern name (char base in

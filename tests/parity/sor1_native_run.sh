@@ -12,6 +12,9 @@
 #   ROM     default local/inputs/streets-of-rage-world.gen
 #   CORE    a CORE.PAK built before, beside its PLAYERS.PAK and ART.PAK
 #   JOBS    routes at once (default 4)
+#   PICTURES  N: also draw the Saturn's picture on every Nth tick, in Smooth and in Original,
+#           and compare it with md_render's (sor1_pictures.h); a renderer that forgets plane
+#           A's priority must then be rejected
 #   COVERAGE  a file: which lines of the lifted code ran, counted over all routes
 #           (llvm-cov's text), written there
 #   MUTANT_ENTRY  the routine of the game-code fault below; default 0085A2
@@ -83,7 +86,7 @@ rm -rf "${OUT:?}/run-$name" "$OUT/$name.ok"
 ulimit -t 3600 # native code that never yields
 # shellcheck disable=SC2046
 "$bin" "$ROM" "$CORE" "$ROUTE_DIR/$route.txt" "${CONSOLE:-$(sor1_console "$route")}" "$OUT/run-$name" \
-    $(sor1_hold "$route") $ONLY "$@" > "$OUT/$name.out" 2>&1 && : > "$OUT/$name.ok"
+    $(sor1_hold "$route") $ONLY ${PICTURES:+--pictures "$PICTURES"} "$@" > "$OUT/$name.out" 2>&1 && : > "$OUT/$name.ok"
 rm -rf "${OUT:?}/run-$name"
 EOF
 routes=${ROUTES:-$(sor1_routes)}
@@ -99,7 +102,7 @@ fi
 ok=1
 for r in $routes; do
     [ -f "$out/$r.ok" ] || ok=0
-    { echo "$r: $(tail -n 1 "$out/$r.out")"; grep '^tick' "$out/$r.out" | sed 's/^/  /' || true; } >> "$report"
+    { echo "$r: $(tail -n 1 "$out/$r.out")"; grep -E '^(tick|pictures:|audit:)' "$out/$r.out" | sed 's/^/  /' || true; } >> "$report"
 done
 
 fault() { # NAME BINARY PATTERN [options]: the first route must fail with a line that matches
@@ -128,6 +131,11 @@ if [ "$mode" = native ]; then
     fi
     # shellcheck disable=SC2046,SC2010
     build "$out/mutant" $(ls src/sor1/game/*.c | grep -vxF "$src") "$out/mutant.c"
+    if [ -n "${PICTURES:-}" ]; then
+        build "$out/mutant-picture" -DSOR2_RND_MUTANT=1 -Wno-unused-function src/sor1/game/*.c
+        fault fault-picture "$out/mutant-picture" '^tick [0-9]*: [0-9]* dots of the Smooth picture'
+        rm -f "$out/mutant-picture"
+    fi
     fault fault-code "$out/mutant" '^tick [0-9]*: [0-9]* work RAM and [0-9]* VDP bytes'
     rm -f "$out/mutant" "$out/mutant.c"
 fi
