@@ -88,7 +88,6 @@ static bool s_fx;        /* Streamed: s_ym holds the live effects */
  * the frames the PCM slot's sample has left (the Z80's "playing" flag). */
 static uint32_t s_ym_end, s_ym_frac, s_pcm_left;
 static unsigned s_pcm_next; /* the frame's last sample request + 1, 0 none */
-static bool s_pcm_stop;         /* the slot is cut at the next flush */
 static bool s_synth_bank;
 static uint32_t s_bank_at; /* where Sound RAM holds a whole SFX.PAK bank, 0 none */
 static bool s_paused;
@@ -1200,11 +1199,6 @@ sat_audio_fx_flush(void)
         if (s_pcm_left != 0u) {
             s_pcm_left--;
         }
-        if (s_pcm_stop) {
-            static const uint16_t silent[12];
-            ym_scsp_slot_key(&s_ym, SAT_AUDIO_SYNTH_PCM_SLOT, 0u, silent);
-            s_pcm_stop = false;
-        }
         if (s_pcm_next != 0u) {
             pcm_key(s_pcm_next - 1u);
             s_pcm_next = 0u;
@@ -1253,8 +1247,11 @@ pcm_key(unsigned id)
 void
 sat_audio_fx_sample_stop(void)
 {
-    s_pcm_stop = s_mode == SAT_AUDIO_SYNTHESIZED;
-    s_pcm_next = s_pcm_left = 0u;
+    if (s_mode == SAT_AUDIO_SYNTHESIZED) {
+        static const uint16_t silent[12];
+        ym_scsp_slot_key(&s_ym, SAT_AUDIO_SYNTH_PCM_SLOT, 0u, silent);
+        s_pcm_next = s_pcm_left = 0u;
+    }
 }
 
 bool

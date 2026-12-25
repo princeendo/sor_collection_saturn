@@ -45,6 +45,7 @@ static uint8_t s_level;    /* of the stream's fade */
 static bool s_starting;
 static int s_switch = -1;
 static int s_voice = -1;   /* the sample to play on the voice slot */
+static bool s_cut;         /* the sample that plays is cut */
 sor1_sat_sound_stats_t g_sor1_sound_stats; /* sor1_slice_check.sh reads it */
 
 static bool synth(void) { return sat_audio_mode() == SAT_AUDIO_SYNTHESIZED; }
@@ -94,9 +95,10 @@ static void z80_w8(void *ctx, uint16_t addr, uint8_t value) {
     s_left = effect ? k_frames[(value - FIRST_EFFECT) % sizeof k_frames] : 0u;
     if (value == NO_SAMPLE) {
         s_voice = -1;
-        sat_audio_fx_sample_stop();
+        s_cut = true;
         return;
     }
+    s_cut = false;
     const unsigned entry = value - (effect ? 0x82u : 0x81u);
     if (synth()) (void)sat_audio_fx_sample(entry);
     else if (effect) s_voice = (int)entry;
@@ -244,6 +246,8 @@ void sor1_sat_sound_frame(void) {
         s_switch = -1;
     }
     sat_audio_fx_flush();
+    if (s_cut) sat_audio_fx_sample_stop();
+    s_cut = false;
     if (s_voice >= 0) g_sor1_sound_stats.samples += sat_audio_voice_play((unsigned)s_voice);
     s_voice = -1;
 }

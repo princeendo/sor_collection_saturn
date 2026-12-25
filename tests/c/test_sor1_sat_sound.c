@@ -202,6 +202,10 @@ static void cut_sample(void) {
     g_io->z80_w8(NULL, 0x1FFFu, 0x86u);
     g_io->z80_w8(NULL, 0x1FFFu, 0x85u);
 }
+static void cut_then_sample(void) {
+    g_io->z80_w8(NULL, 0x1FFFu, 0x85u);
+    g_io->z80_w8(NULL, 0x1FFFu, 0x86u);
+}
 static uint8_t g_plays;
 static void read_flag(void) { g_plays = g_io->z80_r8(NULL, 0x1FF6u); }
 static void samples(void) {
@@ -232,6 +236,9 @@ static void samples(void) {
             frame(cut_sample);
             assert(g_voice == 99u);
         }
+        g_cut = false;
+        frame(cut_then_sample);
+        assert(!g_cut);
     }
     g_mode = SAT_AUDIO_STREAMED;
 }
