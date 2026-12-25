@@ -3,6 +3,9 @@ Sound Room, Synthesized, to 4 s past its first loop's end (S2_17, whose loop is 
 minutes: 320 s), with a sample and the next one chosen each second.
 
     python saturn/disc/gates/m13_long.py AUDIO_DIR/AUDIO > long.pad
+
+Build with SOR2_SLICE=0: every program gets the script, and the native SOR2.BIN
+has no room for one this long.
 """
 
 import struct
