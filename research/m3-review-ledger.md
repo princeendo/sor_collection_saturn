@@ -165,3 +165,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.3-sound` | 2 | `973d3309` (branch) | none | 1: the 51-minute run cannot be built as written (needs `SOR2_SLICE=0`) | No | Fixed; branch moved onto `main` with `M3.3-load` |
 | `M1.3-sound` | 3 | `72a54ea9` (branch) | none | 1: the record names commits by hashes that the move onto `main` changed | No | Fixed: named by title |
 | `M1.3-sound` | 4 | `f3b9b4b0` (branch) | none | 3: "the third rule" points at another rule; D-147 disagrees with the record; what `M3.3-audio` must add is incomplete | No | Fixed in the documents; a title may have 29 bytes, was 35 |
+| `M1.3-sound` | 5 | `95852a11` (branch) | 2: the `room` run does not leave over a playing song; the room also writes its evidence in Low WRAM | 1: no test guards the 29-byte title limit | No | Fixed |
