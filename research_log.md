@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-24 — M1.3-sound: the Sound Room (Emulator)
+
+- The shelf opens a screen that plays every song on the disc: *SoR2*'s 26 Streamed and Synthesized, *SoR1*'s 17 Streamed, with titles,
+  composers, clock, loop counter, level meters and samples ([record](research/m1.3-sound.md), D-147).
+- Longest frame 1,235 of 1,500 FRT/128 ticks in 51 minutes of Synthesized play; none late. The loop's 8 seams are seamless on the recording.
+- The games' programs are byte for byte what they were.
+- Not run on a Saturn. The effects of the FM and PSG channels are not offered yet. Review: 13 rounds. Next: `M3.3-audio`.
+
 ## 2026-12-24 — M3.3-load: *SoR1* whole on the Saturn build, packs read once at boot (Emulator)
 
 - After boot only the music reads the CD. Whole `1p-axel` and `2p-good-ending`, eight stages and an ending each, end with work RAM and

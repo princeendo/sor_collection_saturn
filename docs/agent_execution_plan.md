@@ -598,7 +598,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M1.3-sound Implement the SoR2 Sound Room
 
 - **Purpose & requirement served:** Implement the *Sonic Jam* Sound Room jukebox (`src/launcher/ui_jukebox.c`) inside `LAUNCHER.BIN` with provenance-backed track titles/composer credits, real-time loop counter, stereo level meters, SFX/voice audition, and live `Y`-button `Streamed` ↔ `Synthesized` audio-mode toggle (wired first for *SoR2* and structured via data-driven provider tables so *SoR1* and *SoR3* plug in during `M3.3` and `M4.3`) (`R4`, `R5`, `R9`, findings `A10`, `A11`, `A12`).
-- **Current status:** `Blocked`.
+- **Current status:** `Done` (Emulator, 2026-12-24; [record](../research/m1.3-sound.md)). The effects of the FM and PSG channels are not offered yet: they come with `M3.3-audio`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Enrich `tools/pack/bgm_tables.json` (currently `26` *SoR2* entries `S2_00`..`S2_1A` with raw fields `{id, req, file, fade_frames}`, `A11`) with verified track titles and composer attributions (Yuzo Koshiro / Motohiro Kawashima per track, recording provenance in `docs/references.md`, `R9`) and pack a compact Sound Room catalog (in `/GALLERY/SNDROOM.PAK` or `MANIFEST.BIN` without exceeding `SAT_MANIFEST_MAX = 8,192 B`, `A12`); implement `src/launcher/ui_jukebox.{h,c}` (proposed) displaying game/track selector, composer tag, elapsed time & loop wrap counter, SCSP slot/output level meters, PCM/FM SFX & voice audition trigger, and `Y`-button live `Streamed` ↔ `Synthesized` toggle performing the full §3.2 SCSP sound reset + `0x5351` handshake via `M2.3-audio`'s audition provider.
   - *Exclusions:* *SoR1* and *SoR3* `Synthesized` providers and `bgm_tables.json` track lists arrive in `M3.3-emulator` and `M4.3-emulator`; the Sound Room UI must automatically list only games whose audio packs/providers are present in `MANIFEST.BIN`.
@@ -788,7 +788,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-audio Integrate SoR1 dual-mode audio and Sound Room
 
 - **Purpose & requirement served:** Deliver complete *SoR1* Dual-Mode Audio (`Streamed` default + `Synthesized` toggle) and wire the *SoR1* Sound Room provider in `LAUNCHER.BIN` (`D-126`, `D-128`, `D-129`, `D-130`, `R4`, `R5`).
-- **Current status:** `Blocked` on `M3.3-slice` and `M1.3-sound`.
+- **Current status:** `In progress`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Native C lift of *SoR1*'s 68000 sound driver (`src/sor1/sound/`, zero `m68k_t`, call-for-call WRAM & device-write parity against cartridge driver per `D-129`); `Streamed` mode (`.ADP` + `SFX.PAK` (11 samples, 16 requests) + live FM/PSG SFX via direct SCSP slot writes per `D-126`/`D-130` if `M3.1b` shows live is required); stop-ack before FIFO reset and TL fade with SDIR off (`D-128`); `Synthesized` mode (`ym_scsp.c`); `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* `sat_sound_provider_t`.
   - *Deliverables:* `src/sor1/sound/**`, `src/sor1/saturn/sor1_sat_sound.c` (proposed), updated `src/launcher/ui_jukebox.c` (*SoR1* provider), and host + Mednafen audio verification.
@@ -797,7 +797,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - Native sound driver matches reference call-for-call (`0` diffs); Streamed wraps/rejoins seamless under live SFX; Streamed ↔ Synthesized switches pass `0x5351` handshake and restore `SFX.PAK` CRC on both carts; Sound Room auditions *SoR1* tracks with live `Y` toggle.
 - **Validation commands & expected results:** `V1`, `V5` (sound driver parity), `V8`, `V10` (`audio_gate.py` on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `LAUNCHER.BIN` `__end <= 0x060F8000` with *SoR2* + *SoR1* providers linked. On the cartridge the title song `$83` holds for 35 frames right after its first driver tick (`attract` replay, `M3.1c` review, round 13; cause not traced), and the stream does not: check that the title picture and music stay together. `S1_87` alone peaks 0.3 dB under Mednafen's output clip: measure it with effects over it.
-- **Execution readiness & blockers:** `Blocked` on `M3.3-slice` and `M1.3-sound`.
+- **Execution readiness & blockers:** Ready: all prerequisites are Done.
 
 ### M3.3-user Bind SoR1 controls editions and saves
 
