@@ -118,6 +118,8 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
             ("src/audio/ym_scsp.c", "src/common/sat_crc32.c"),
         ),
         ("tests/c/test_sor1_sat_sound.c", ("src/common/sor_game_mem.c",)),
+        ("tests/c/test_sor1_sat_provider.c", ("src/common/sor_game_mem.c",)),
+        ("tests/c/test_sor2_sat_provider.c", ()),
         (
             "tests/c/test_sor1_sat_load.c",
             (
@@ -174,6 +176,7 @@ def test_mdrt_c_unit_suites_compile_and_pass(
         f"-I{REPO_ROOT / 'src' / 'sor1' / 'sound'}",
         f"-I{REPO_ROOT / 'src' / 'sor2' / 'game'}",
         f"-I{REPO_ROOT / 'src' / 'sor2' / 'render'}",
+        f"-I{REPO_ROOT / 'src' / 'sor2' / 'sound'}",
         f"-I{REPO_ROOT / 'tests' / 'parity' / 'host_yaul'}",
         str(REPO_ROOT / test_rel),
         *(str(REPO_ROOT / src) for src in srcs),

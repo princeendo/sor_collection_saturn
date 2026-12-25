@@ -189,7 +189,7 @@ static void chip_again(void) {
     for (unsigned l = 0; synth() && l < 8u; l++) {
         if (s_chip.psg[l][0] == 0u) continue;
         sat_audio_fx_psg(s_chip.psg[l][0]);
-        if (s_chip.psg[l][1] != 0u && l < 6u && (l & 1u) == 0u) sat_audio_fx_psg(s_chip.psg[l][1]);
+        if (s_chip.psg[l][1] != 0u) sat_audio_fx_psg(s_chip.psg[l][1]); /* a pitch's high bits */
     }
 }
 
