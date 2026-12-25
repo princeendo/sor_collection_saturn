@@ -36,7 +36,7 @@ static void reg(uint8_t r, uint8_t v) { both_regs(&s_shadow, r, v); }
  * the lower half of VRAM and the tables in the upper, whose words name lower tiles only. */
 static void random_event(void) {
     static uint16_t words[1024];
-    static const uint8_t k_size[] = { 0x01u, 0x11u, 0x03u, 0x01u };
+    static const uint8_t k_size[] = { 0x01u, 0x11u, 0x03u, 0x00u };
     const bool tables = next(2u) != 0u;
     const uint32_t half = tables ? 0x8000u : 0u;
     for (unsigned i = 0; i < 1024u; i++) {
@@ -89,6 +89,11 @@ static void random_event(void) {
             both_vram(&s_shadow, (uint16_t)((s_shadow.reg[5] & 0x7Eu) << 9), w, 8u * count);
             break;
         }
+        case 27: /* a tile sent again with only its last word changed */
+            memcpy(words, &s_vram[at & 0x7FE0u], 32u);
+            words[15] ^= 0x0101u;
+            both_vram(&s_shadow, at & 0x7FE0u, w, 32u);
+            break;
         default: {
             const uint32_t n = next(3u) == 0u ? 1u : 1u + next(1024u);
             both_vram(&s_shadow, at, w, 2u * (n < room ? n : room));
