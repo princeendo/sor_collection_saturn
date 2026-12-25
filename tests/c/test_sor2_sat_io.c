@@ -423,6 +423,8 @@ static void pause_menu(void) {
     CHECK(sor2_pause_input(&p, a, prof) == SOR2_PAUSE_PLAY && a[0] == SAT_ACT_B);
     sor2_pause_after(&p, false, true, 0u); /* a fade sets the byte: no menu */
     CHECK(!p.up);
+    sor2_pause_after(&p, true, true, SOR2_PAD_START); /* nor a Start while it is set */
+    CHECK(!p.up);
     sor2_pause_after(&p, false, true, SOR2_PAD_START);
     CHECK(p.up);
 #define STEP(a0, a1, want) (a[0] = (a0), a[1] = (a1), sor2_pause_input(&p, a, prof) == (want))
