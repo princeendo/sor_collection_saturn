@@ -70,8 +70,8 @@ def test_every_song_has_a_title_and_a_composer() -> None:
 
 
 def test_a_title_that_does_not_fit_or_an_unknown_composer_stops_the_pack() -> None:
-    song = {"name": "S2_00", "request": "0x0100", "title": "x" * 36}
-    with pytest.raises(ValueError, match="title of 36 bytes"):
+    song = {"name": "S2_00", "request": "0x0100", "title": "x" * 30}
+    with pytest.raises(ValueError, match="title of 30 bytes"):
         pack_gallery.pack_sound_room({"sor2": {"tracks": [song]}})
     song |= {"title": "x", "composer": "Somebody"}
     with pytest.raises(KeyError):

@@ -74,7 +74,7 @@
 90:-
 2:S 20:-      # stop
 2:A 100:-
-34:SM         # out with a song playing, back to the tabs
+34:SM         # Start stops the song; 30 polls later out, back to the tabs
 60:-
 2:A 60:-      # in again
 2:A 10:-      # a song starts to load
