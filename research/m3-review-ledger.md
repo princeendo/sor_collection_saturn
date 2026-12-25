@@ -177,3 +177,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.3-sound` | 13 | `9362b1fe` (branch) | none | none | Yes | Gate passed: rounds 6, 7, 9, 12 and 13 clean, the last two in a row |
 | `M3.3-user` | 1 | `1f4ad5ca` (branch) | 1: finishing the game with a top-ten score loses the saved table at the next boot | 3: B+C also calls the police; "Programs" of an older base; the host test misses six faults | No | |
 | `M3.3-video` | 2 | `9e02083a` (branch) | 1: with planes 32 by 128 a changed cell is drawn into the window's map | 2: the random test misses two faults that change the picture; two figures of the record | No | Fixed, with the notes of both reviewers |
+| `M3.3-user` | 2 | `f6ef2b55` (branch) | none | 1: "none is in play" is wrong for the attract routes, two late dark ticks in mode `$16` | No | Fixed, with a test for the note on a Start while the pause byte is set |
