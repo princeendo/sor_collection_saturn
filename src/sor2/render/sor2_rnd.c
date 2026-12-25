@@ -568,23 +568,37 @@ static void ev_vsram(void *ctx, uint8_t index, const uint8_t *words, uint32_t n)
 }
 
 #ifdef SOR1_RENDER
+/* Tiles of [a, end) that no table holds now. */
+static void untable(uint32_t a, uint32_t end) {
+    while (a < end) {
+        uint32_t stop;
+        const bool table = in_table(a, &stop);
+        if (stop > end) stop = end;
+        for (uint32_t t = a >> 5; !table && t <= (stop - 1u) >> 5; t++) mark_tile(t);
+        a = stop;
+    }
+}
+
 /*
- * The window's band of rows moved (register 18; SoR1 moves it a row a tick in Stage 8's
- * talk): only the window's cells in new rows are drawn, and only tiles where rows went
- * are sent, not every map and tile as for the other registers of set_reg.
+ * A table moved or changed shape: only what that touches is drawn and sent again, not
+ * every map and tile as in set_reg. Register 18 moves the window's band of rows (SoR1
+ * does it a row a tick in Stage 8's talk): of the window, only its new rows.
  */
-static void window_rows(void) {
-    const range_t was = s_rng[4];
+static void relayout(uint8_t reg) {
+    range_t was[5];
+    memcpy(was, s_rng, sizeof was);
     set_layout();
-    s_regs_dirty = true;
-    const range_t now = s_rng[4];
-    for (uint32_t a = now.lo; a < now.hi; a += 2u) {
-        if (a < was.lo || a >= was.hi) mark_cell(PW, (a - s_win_base) >> 1);
+    if (reg == 17u || reg == 18u) {
+        for (uint32_t a = s_rng[4].lo; a < s_rng[4].hi; a += 2u) {
+            if (a < was[4].lo || a >= was[4].hi) mark_cell(PW, (a - s_win_base) >> 1);
+        }
+    } else {
+        s_sat_dirty = s_hs_dirty = s_vs_dirty = true;
     }
-    for (uint32_t a = was.lo; a < was.hi; a += 2u) {
-        uint32_t end;
-        if (!in_table(a, &end)) mark_tile(a >> 5);
-    }
+    if (reg == 2u || reg == 16u) mark_cells(PA, 0u, MAP_CELLS - 1u);
+    if (reg == 4u || reg == 16u) mark_cells(PB, 0u, MAP_CELLS - 1u);
+    if (reg == 3u) mark_cells(PW, 0u, MAP_CELLS - 1u);
+    for (unsigned i = 0; i < 5u; i++) untable(was[i].lo, was[i].hi);
 }
 #endif
 
@@ -592,8 +606,9 @@ static void set_reg(uint8_t reg, uint8_t value) {
     if (s_reg[reg] == value) return;
     s_reg[reg] = value;
 #ifdef SOR1_RENDER
-    if (reg == 18u) {
-        window_rows();
+    if ((reg >= 2u && reg <= 5u) || reg == 13u || (reg >= 16u && reg <= 18u)) {
+        s_regs_dirty = true;
+        relayout(reg);
         return;
     }
 #endif
@@ -1322,6 +1337,20 @@ static RND_COLD void rebuild_maps(unsigned copy) {
 static void build_maps(void) {
     const unsigned back = s_map_front ^ 1u;
     bool wrote = false;
+#ifdef SOR1_RENDER
+    /* The shown copy lacks nothing: the back copy only catches up, and one plane drawn
+     * whole is enough for a tick (after a screen's load the three took 85% of a frame). */
+    const bool idle = !s_full[s_map_front] && (s_pend_n[PA][s_map_front] | s_pend_n[PB][s_map_front] |
+                                               s_pend_n[PW][s_map_front]) == 0u &&
+                      (dup_need(PA) & ~s_dup_have[PA][s_map_front]) == 0u &&
+                      (dup_need(PB) & ~s_dup_have[PB][s_map_front]) == 0u;
+    if (s_full[back] && idle) {
+        s_full[back] = false;
+        for (unsigned p = 0; p < PLANES; p++) s_pend_n[p][back] = MAP_CELLS;
+    }
+#else
+    enum { idle = 0 };
+#endif
     if (s_full[back]) {
         rebuild_maps(back);
         wrote = true;
@@ -1337,6 +1366,7 @@ static void build_maps(void) {
                 rebuild_one(p, back);
                 memset(pend, 0, sizeof s_pend[p][back]);
                 s_pend_n[p][back] = 0u;
+                if (idle) return;
                 wrote = true;
                 continue;
             }

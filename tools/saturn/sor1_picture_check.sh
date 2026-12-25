@@ -31,12 +31,15 @@ core=${CORE:-"$AUDIO_DIR/SOR1/CORE.PAK"}
 
 ticks_of() {
     case $1 in
-    # title, player and menu screens, story; stages 1 to 8, each with its boss and its bonus
-    # screen or police car; the last talk (a tall panel), the good ending and the credits
-    1p-axel) echo 500 750 1000 1500 1750 2100 5000 11500 12000 12250 12550 20000 24000 30000 37500 45000 \
-        52000 60000 75000 90000 110000 120000 124400 140000 159000 163000 165500 170000 173800 ;;
-    # two players: the police car's second shape, bosses, the bad ending
-    2p-bad-ending) echo 1000 2200 2850 12500 26000 42000 56500 82000 108500 159000 177000 183000 190000 198000 ;;
+    # title, player and menu screens, story; stages 1 to 8, each with its boss, its bonus screen
+    # or police car (Original drops sprites at 7500, 16250, 29250, 60750, 83000 and 126500);
+    # the last talk (a tall panel), the good ending and the credits
+    1p-axel) echo 500 750 1000 1500 1750 2100 5000 7500 11500 12000 12250 12500 16250 24000 29250 37500 \
+        45000 52000 60750 75000 83000 110000 124500 126500 140000 159000 163000 165500 166500 169000 \
+        170500 172000 173750 ;;
+    # two players: the police car, bosses, more dropped sprites, the bad ending
+    2p-bad-ending) echo 1000 2250 2750 10250 12500 22750 26000 42000 46000 56500 72250 82000 88250 108500 \
+        138000 159000 177000 183000 185000 187000 190000 195000 ;;
     attract) echo 3300 3500 11550 11850 ;;
     *) echo "no ticks listed for $1: set TICKS" >&2; exit 2 ;;
     esac

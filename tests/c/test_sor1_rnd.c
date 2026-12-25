@@ -48,7 +48,7 @@ static void random_event(void) {
     const uint32_t room = (half + 0x8000u - at) / 2u;
     switch (next(40u)) {
         case 0: reg(2u, (uint8_t)((4u + next(4u)) << 3)); break;
-        case 1: reg(3u, (uint8_t)((8u + next(8u)) << 2)); break;
+        case 1: reg(3u, next(3u) == 0u ? 0x18u : (uint8_t)((8u + next(8u)) << 2)); break; /* $6000: main */
         case 2: reg(4u, (uint8_t)(4u + next(4u))); break;
         case 3: reg(5u, (uint8_t)((32u + next(32u)) << 1)); break;
         case 4: /* line scroll and the window in turn: plane B in the window's rows has no line scroll (NBG3) */
@@ -73,7 +73,8 @@ static void random_event(void) {
             break;
         }
         case 19: both_cram(&s_shadow, 0u, w, 64u); break;
-        case 20: both_vsram(&s_shadow, 0u, w, 2u); break;
+        case 20: case 21: case 22: both_vsram(&s_shadow, 0u, w, 2u); break;
+        case 23: reg(12u, s_shadow.reg[12] ^ 0x01u); break; /* 32 cells, main: every map is due */
         default: {
             const uint32_t n = next(3u) == 0u ? 1u : 1u + next(1024u);
             both_vram(&s_shadow, at, w, 2u * (n < room ? n : room));
@@ -93,12 +94,15 @@ int main(void) {
     reg(5u, 0x78u);
     reg(13u, 0x3Eu);
     reg(1u, 0x74u);
-    for (unsigned long tick = 1; tick <= 1500u; tick++) {
+    for (unsigned long tick = 1; tick <= 6000u; tick++) {
         pictures_before(tick);
-        for (uint32_t k = next(12u); k != 0u; k--) random_event();
+        for (uint32_t k = next(8u) == 0u ? 20u : next(3u); k != 0u; k--) random_event();
+        /* With the window at $6000, among the tiles, some tiles are cells: no picture then, but
+         * what was written there must be in the tiles after it. Nor with 32 cells. */
+        s_every = s_shadow.reg[3] == 0x18u || s_shadow.reg[12] != 0x81u ? 1000000u : 1u;
         pictures(tick);
     }
     audit();
     printf("sor1 renderer: %lu pictures, %lu wrong\n", s_pictures, s_wrong);
-    return s_wrong == 0u && s_pictures > 2000u ? 0 : 1;
+    return s_wrong == 0u && s_pictures > 3000u ? 0 : 1;
 }
