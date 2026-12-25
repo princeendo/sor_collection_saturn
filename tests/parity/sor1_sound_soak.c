@@ -111,7 +111,11 @@ static void match(uint8_t kind, uint16_t to, uint8_t v) {
     const write_t *w = &s_writes[s_native++];
     if (w->kind != kind || w->to != to || w->value != v) fail("a write", to, v, w->value);
 }
-static void ym(void *c, uint8_t port, uint8_t v) { (void)c; match('y', (uint16_t)(0x4000u + port), v); }
+static void ym(void *c, uint8_t part, uint8_t reg, uint8_t v) {
+    (void)c;
+    match('y', (uint16_t)(0x4000u + 2u * part), reg);
+    match('y', (uint16_t)(0x4001u + 2u * part), v);
+}
 static void psg(void *c, uint8_t v) { (void)c; match('p', 0x0011u, v); }
 static void z80_w8(void *c, uint16_t a, uint8_t v) { (void)c; match('z', a, v); }
 static uint8_t z80_r8(void *c, uint16_t a) {

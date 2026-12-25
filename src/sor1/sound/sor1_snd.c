@@ -98,8 +98,14 @@ static sor1_snd_io_t s_io;
 
 void sor1_snd_set_io(const sor1_snd_io_t *io) { s_io = *io; }
 
-static uint8_t rom8(uint32_t addr) { return sor1_data(addr, 1u)[0]; }
-static uint16_t rom16(uint32_t addr) { return sor1_be16(sor1_data(addr, 2u)); }
+/* The driver, its songs and its effects are one piece of the cartridge, and of CORE.PAK. */
+enum { ROM = 0x072680u, ROM_END = 0x0795A0u };
+static const uint8_t *s_rom;
+static const uint8_t *rom(uint32_t addr, uint32_t len) {
+    return addr >= ROM && addr <= ROM_END - len ? s_rom + (addr - ROM) : sor1_data(addr, len);
+}
+static uint8_t rom8(uint32_t addr) { return rom(addr, 1u)[0]; }
+static uint16_t rom16(uint32_t addr) { return sor1_be16(rom(addr, 2u)); }
 static bool is(uint32_t track, uint8_t flags) { return (sor1_r8(track) & flags) != 0u; }
 static void set(uint32_t track, uint8_t flags) { sor1_w8(track, sor1_r8(track) | flags); }
 static void clear(uint32_t track, uint8_t flags) { sor1_w8(track, sor1_r8(track) & (uint8_t)~flags); }
@@ -114,15 +120,15 @@ static uint8_t count_down(uint32_t addr) {
 /* @routine $073206
  * A register of the YM2612's part 1.
  * @routine $073286
- * The same, asking for the Z80 bus first. */
+ * The same, asking for the Z80 bus first.
+ * @inside $073298
+ * The two writes and their wait. */
 static void ym_part1(uint8_t reg, uint8_t value) {
-    s_io.ym(s_io.ctx, 0u, reg);
-    s_io.ym(s_io.ctx, 1u, value);
+    s_io.ym(s_io.ctx, 0u, reg, value);
 }
 /* @routine $07323E */
 static void ym_part2(uint8_t reg, uint8_t value) {
-    s_io.ym(s_io.ctx, 2u, reg);
-    s_io.ym(s_io.ctx, 3u, value);
+    s_io.ym(s_io.ctx, 1u, reg, value);
 }
 /* @routine $0731FA
  * A register of the track's channel. */
@@ -283,6 +289,7 @@ static void fm_pitch(uint32_t track, uint16_t add) {
 }
 
 /* @routine $073980
+ * @inside $073964
  * The note's pitch and `add` sixteenths to the PSG channel. */
 static void psg_pitch(uint32_t track, uint16_t add) {
     const uint16_t f = (uint16_t)(sor1_r16(track + PITCH) + ((int16_t)add >> 4) +
@@ -301,12 +308,13 @@ static void psg_cut(uint32_t track) {
 }
 
 /* @routine $0739B6
+ * @inside $0739AC
  * The level with the envelope's next step: $81 holds the level and $83 cuts the note.
  * ($80 would start the envelope again; none of the five has it.) */
 static void psg_level(uint32_t track) {
     uint8_t level = sor1_r8(track + LEVEL);
     if (sor1_r8(track + VOICE) != 0u) {
-        const uint32_t envelope = sor1_be32(sor1_data(ENVELOPES + 4u * (sor1_r8(track + VOICE) - 1u), 4u));
+        const uint32_t envelope = sor1_be32(rom(ENVELOPES + 4u * (sor1_r8(track + VOICE) - 1u), 4u));
         const uint8_t at = sor1_r8(track + ENVELOPE), step = rom8(envelope + at);
         sor1_w8(track + ENVELOPE, (uint8_t)(at + 1u));
         if (step == 0x83u) {
@@ -346,7 +354,8 @@ static void track_end(uint32_t track) {
     else set(track, ENDED);
 }
 
-/* Command $F4: 0 and five bytes set the vibrato and start it, the others change it. No
+/* @inside $073400
+ * Command $F4: 0 and five bytes set the vibrato and start it, the others change it. No
  * sequence has 4 (the speed) or 6 (the steps in one direction). */
 static uint32_t vibrato_command(uint32_t track, uint32_t at) {
     const uint32_t v = track + VIBRATO;
@@ -497,7 +506,9 @@ static uint8_t next_note(uint32_t track, uint32_t *at) {
     return b;
 }
 
-/* Whether a note is at the frame that ends it early. */
+/* @inside $072BFE
+ * @inside $0738BC
+ * Whether a note is at the frame that ends it early. */
 static bool note_cut(uint32_t track, uint32_t at) {
     return rom8(at) != 0xFDu && sor1_r8(track + LEFT) == sor1_r8(track + CUT);
 }
@@ -556,7 +567,7 @@ static void fm_frame(uint32_t track) {
     } else if (is(track, RESTS)) {
         clear(track, TIED);
         key_off(track);
-    } else if (note_cut(track, at)) { /* $072BFE */
+    } else if (note_cut(track, at)) {
         key_off(track);
     } else if (vibrato_step(track)) {
         fm_pitch(track, sor1_r16(track + VIB_ADD));
@@ -640,18 +651,20 @@ static void psg_frame(uint32_t track) {
         return;
     }
     if (is(track, RESTS)) return;
-    if (note_cut(track, sor1_r32(track + SEQUENCE))) { /* $0738BC */
+    if (note_cut(track, sor1_r32(track + SEQUENCE))) {
         psg_cut(track);
         return;
     }
-    if (!is(track, SILENT)) psg_level(track); /* $0739AC */
+    if (!is(track, SILENT)) psg_level(track);
     if (vibrato_step(track)) psg_pitch(track, sor1_r16(track + VIB_ADD));
 }
 
 /* --- the requests --- */
 
 /* @routine $072F8A
- * Stop everything and clear the driver's memory. */
+ * Stop everything and clear the driver's memory.
+ * @inside $072F82
+ * Channel 3's special mode off: register $27 alone, here and where a song or an effect starts. */
 static void stop_all(void) {
     ym_part1(0x2Bu, 0x80u);
     ym_part1(0x27u, 0u);
@@ -745,9 +758,9 @@ static void request_take(void) {
         s_io.z80_w8(s_io.ctx, Z80_SAMPLE, (uint8_t)(request - 0x4Au));
         sor1_w8(PRIORITY, 0u);
     } else if (request >= 0xA0u) {
-        effect_start(sor1_be32(sor1_data(EFFECTS + 4u * (request - 0xA0u), 4u)));
+        effect_start(sor1_be32(rom(EFFECTS + 4u * (request - 0xA0u), 4u)));
     } else if (request > 0x80u) {
-        song_start(sor1_be32(sor1_data(SONGS + 4u * (request - 0x81u), 4u)));
+        song_start(sor1_be32(rom(SONGS + 4u * (request - 0x81u), 4u)));
     }
     sor1_w8(REQUEST, 0x80u);
 }
@@ -776,6 +789,7 @@ static void fade_step(void) {
  * One frame. While paused only the effects run, and the frame that ends the pause does
  * nothing else. A sample track's end ends the frame: neither the PSG nor the effects run. */
 void sor1_snd_frame(void) {
+    s_rom = sor1_data(ROM, ROM_END - ROM);
     const uint8_t paused = sor1_r8(PAUSED);
     if (paused >= 0x80u) {
         sor1_w8(PAUSED, 0u);

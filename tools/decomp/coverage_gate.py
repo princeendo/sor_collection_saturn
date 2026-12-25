@@ -90,7 +90,7 @@ GAMES = {
             "--sites": "m3.2b-outside-slice-sites.tsv",
             "--tags-allow": "m3.2b-tags-outside-manifest.tsv",
         },
-        ["--defer-sound"],
+        [],
         "local/inputs/streets-of-rage-world.gen",
     ),
 }

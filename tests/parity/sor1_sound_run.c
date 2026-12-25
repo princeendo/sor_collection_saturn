@@ -112,7 +112,11 @@ static void match(uint32_t addr, uint8_t value) {
     if (want != addr || v != value) sound_bad("a write to", addr, value, v);
     s_compared++;
 }
-static void native_ym(void *c, uint8_t port, uint8_t v) { (void)c; match(0xA04000u + port, v); }
+static void native_ym(void *c, uint8_t part, uint8_t reg, uint8_t v) {
+    (void)c;
+    match(0xA04000u + 2u * part, reg);
+    match(0xA04001u + 2u * part, v);
+}
 static void native_psg(void *c, uint8_t v) { (void)c; match(0xC00011u, v); }
 static void native_z80_w8(void *c, uint16_t a, uint8_t v) { (void)c; match(0xA00000u + a, v); }
 
@@ -135,6 +139,7 @@ static void show_count(void) {
            s_bad ? "one differs" : "0 differ");
 }
 
+#ifndef SOR1_SAT_SOUND_RUN /* sor1_sat_sound_run.c has its own */
 void sor1_sound_driver(uint32_t entry);
 void sor1_sound_driver(uint32_t entry) {
     static const sor1_snd_io_t io = { native_ym, native_psg, native_z80_w8, native_z80_r8, NULL };
@@ -153,3 +158,4 @@ void sor1_sound_driver(uint32_t entry) {
                   s_writes[s_write_head % WRITE_QUEUE].value);
     }
 }
+#endif

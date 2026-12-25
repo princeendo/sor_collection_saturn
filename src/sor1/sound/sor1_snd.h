@@ -17,10 +17,10 @@
 #include <stdint.h>
 
 typedef struct {
-    void (*ym)(void *ctx, uint8_t port, uint8_t value);      /* port 0-3: $A04000 + port */
-    void (*psg)(void *ctx, uint8_t value);                   /* $C00011 */
-    void (*z80_w8)(void *ctx, uint16_t addr, uint8_t value); /* $A01FFF: a sample's number */
-    uint8_t (*z80_r8)(void *ctx, uint16_t addr);             /* $A01FF6: not 0 while an effect's sample plays */
+    void (*ym)(void *ctx, uint8_t part, uint8_t reg, uint8_t value); /* $A04000 + 2 * part, then + 1 */
+    void (*psg)(void *ctx, uint8_t value);                           /* $C00011 */
+    void (*z80_w8)(void *ctx, uint16_t addr, uint8_t value);         /* $A01FFF: a sample's number */
+    uint8_t (*z80_r8)(void *ctx, uint16_t addr);                     /* $A01FF6: not 0 while an effect's sample plays */
     void *ctx;
 } sor1_snd_io_t;
 

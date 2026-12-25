@@ -183,3 +183,7 @@ $017AAE	@inside (sor1_b53.c): an instruction inside $00B3B4; JMP at $016192, JMP
 $01833C	@inside (sor1_b83_cold.c): an instruction inside $0091CE; JMP at $0091CE
 $01850C	@inside (sor1_b23.c): an instruction inside $018500; JMP at $01861C, JMP at $018630, JMP at $018644, JMP at $018658 and 1 more
 $018AC8	@inside (sor1_b15.c): an instruction inside $018A96; BRA at $018AF6; in the table of the JMP at $018AB2
+$072DCE	@inside (sor1_snd.c): an instruction inside $072D08; an effect's start, where the request falls through its range tests
+$072EA0	@inside (sor1_snd.c): an instruction inside $072D08; a song's start
+$073730	@routine (sor1_snd.c): an instruction inside $072B5E; the end of a track, for the FM, sample and PSG tracks
+$073762	@routine (sor1_snd.c): an instruction inside $072B08; the frame after an effect's end

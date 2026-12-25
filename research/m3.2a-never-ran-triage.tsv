@@ -184,9 +184,9 @@ $018C34	a	a data table loaded by the code at $018C22	-	pointer
 $01933A	a	a data table loaded by the code at $019332	-	pointer
 $0199B6	a	a data table loaded by the code at $019870	-	pointer
 $0654DA	a	a word or pointer in data that looks like an address; no code uses it as one	-	record-pointer
-$072B06	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
-$072DCC	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
-$0730BA	s	inside the sound driver ($072000 up): M3.3-audio	$073006	call
-$073538	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
-$07353A	s	inside the sound driver ($072000 up): M3.3-audio	-	pointer
-$0737D6	s	inside the sound driver ($072000 up): M3.3-audio	-	after-return
+$072B06	b	a return after the jump at $072B02: no branch, pointer or table reaches it	-	after-return
+$072DCC	b	a return after the jump at $072DC8: no branch, pointer or table reaches it	-	after-return
+$0730BA	b	called at $073006 alone, in the stop of the effects (request $E2, $072FE4), which the game never sends (m3.3-sor1-sound-driver.md)	$073006	call
+$073538	b	a return after the jump at $073534: no branch, pointer or table reaches it	-	after-return
+$07353A	a	the four bytes of the panning table ($C0 $80 $40 $C0) that command $F8 reads ($073526); the code after it starts at $07353E	-	pointer
+$0737D6	b	a PSG case of an effect's end, after the jump at $0737D2: no branch, pointer or table reaches it, and no effect has a PSG track	-	after-return
