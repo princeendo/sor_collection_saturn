@@ -10,10 +10,10 @@
 2:A
 2100:-        # 110 s
 2:B
-1194:-        # 130 s: three wraps done
+1374:-        # 133 s: 8 s past the third wrap (audio_gate wants 7: TAIL)
 2:Y           # -> Synthesized
 180:-
 2:Y           # -> Streamed: SFX bank reloaded, stream restarts
-4220:-        # past the restarted stream's first wrap (64.6 s) and rejoin
+4380:-        # 8 s past the restarted stream's first wrap (64.6 s) and rejoin
 30:SM         # L+R+Start: save, stop the stream, stage LAUNCHER.BIN
 120:-         # shelf; the script ends here: flow complete
