@@ -609,7 +609,7 @@ int main(void) {
         if (pal && frame % 5u == 0u) { /* the last picture again, as sor2_sat_main.c does */
             scu_ihr_guard();
             sor2_rnd_commit();
-            vblanks = sat_video_stats()->vblank_in;
+            vblanks++; /* a repeat that takes longer makes the next tick late */
             g_sor2_probe.v1_dropped = sat_video_stats()->v1_dropped; /* the repeat's drop is counted, but is not the next tick's */
         }
     }

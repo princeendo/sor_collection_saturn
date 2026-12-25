@@ -2172,9 +2172,10 @@ Record: [m3.3-video.md](../research/m3.3-video.md).
 
 **Verified (Host for the original's code on a reference route, Emulator for the Saturn).** The control option (`$FFFFC8`, 0-2) changes
 the three buttons between the pad and the player (`$00568A`), not in the menus. The back attack is the player's B and C together (`$00322A`), so
-one button for it must send A+B under option 1 and A+C under option 2. Under option 2 the pad's own B+C is a plain blow.
+one button for it must send A+B under option 1 and A+C under option 2. Under option 2 the pad's own B+C gives state `$18`, and under
+option 1 state `$10`, and both call the police car.
 Of the game's own work only Start sets the pause flag (`$FFFA46`), so a menu over the pause can open on the flag alone. It must not ask for a Start in the same
 tick: in the walk into a stage the game keeps the press in `$FFFA47` and pauses one tick later.
 The ten best scores (`$FFFF4A`, 12 bytes each) fit `SOR_COLL_01`'s `scores[edition]`, with the stage and the level in the fourth byte of the name; its
-layout and version are unchanged. **Not covered:** a console.
+layout and version are unchanged. A name given after Stage 8 has `$FF` for the stage (`$0189D6` puts `$FE` in the stage word), kept as 15. **Not covered:** a console.
 Record: [m3.3-user.md](../research/m3.3-user.md).

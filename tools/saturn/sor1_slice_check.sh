@@ -8,7 +8,8 @@
 #   AUDIO_DIR  as build_collection.sh takes it: SOR1/*.PAK and AUDIO/S1_*.ADP
 #   ROM        default local/inputs/streets-of-rage-world.gen
 #   SS_CART    default none
-#   DISPLAY_MODE  smooth (default), or original: chosen on the launch card
+#   DISPLAY_MODE  smooth (default), or original: chosen on the launch card, so
+#              not with a jp- route, START_STAGE, VIDEO_HZ or PAD_PROFILE
 #   SAT_SCRIPT=FILE    the Saturn's pads, when they are not the reference's (M3.3-user: X for
 #                      B+C, the pause menu for a plain pause); PAD_PROFILE=0 gives it X
 #   START_STAGE=n      both games start at stage n, as from the launch card
@@ -43,7 +44,10 @@ export ROM REGION
 lost=$(sor1_lost "$route")
 case ${DISPLAY_MODE:-smooth} in
     smooth) pad=m33_launch shelf='' original=0 ORIGINAL='' ;;
-    original) pad=m33_original shelf=1 original=1 ORIGINAL=1 ;;
+    original)
+        # the 3D shelf's own choices would replace these
+        [ -z "$edition${START_STAGE:-}${VIDEO_HZ:-}${PAD_PROFILE:-}" ] || { echo "DISPLAY_MODE=original: not with a jp- route, START_STAGE, VIDEO_HZ or PAD_PROFILE" >&2; exit 2; }
+        pad=m33_original shelf=1 original=1 ORIGINAL=1 ;;
     *) echo "DISPLAY_MODE is smooth or original" >&2; exit 2 ;;
 esac
 export ORIGINAL

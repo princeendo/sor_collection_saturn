@@ -209,7 +209,7 @@ profile_of(sat_save_t *save, const shelf_t *s, unsigned row)
 bool
 shelf_row_shown(const shelf_t *s, unsigned row)
 {
-    /* Of the native games only SoR2 Europe has a 50 Hz mode; SoR3 Europe is to have one. */
+    /* SoR2 Europe has a 50 Hz mode and SoR3 Europe is to have one. SoR1's (M3.3-user) is not offered. */
     return row != SHELF_ROW_TIMING || is_europe(s->edition[s->cursor]);
 }
 

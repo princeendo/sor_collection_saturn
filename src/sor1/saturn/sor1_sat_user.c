@@ -18,6 +18,7 @@ enum {
     ROWS = 10, ROW = 12,
     BEST_SCORE = 39999999, /* the two top bits of a row mark whose it is */
     END_SIGN = 0x1B,       /* in a name, till the score screen clears it */
+    ALL_CLEAR = 0xFF,      /* in place of the stage 1-8: the name was given after the last one ($0189D6) */
     MENU = 0x10, OPTIONS = 0x12, PLAY = 0x16, BONUS = 0x1A,
     BACK = SAT_ACT_B | SAT_ACT_C,
 };
@@ -54,7 +55,7 @@ static bool row_good(const sat_save_score_t *s) {
     for (uint32_t i = 0; i < 3u; i++) {
         if (s->initials[i] != ' ' && (s->initials[i] < 'A' || s->initials[i] > 'Z')) return false;
     }
-    return s->score <= BEST_SCORE && stage >= 1u && stage <= 8u && level <= 3u;
+    return s->score <= BEST_SCORE && ((stage >= 1u && stage <= 8u) || stage == (ALL_CLEAR & 15u)) && level <= 3u;
 }
 
 static bool rows_out(sat_save_score_t rows[ROWS]) {
@@ -77,22 +78,21 @@ static bool rows_out(sat_save_score_t rows[ROWS]) {
 
 void sor1_user_start(sat_save_t *save, uint8_t edition) {
     sat_save_score_t *const rows = save->scores[edition];
-    bool good = true;
-    for (uint32_t r = 0; r < ROWS; r++) good = good && row_good(&rows[r]);
-    for (uint32_t r = 0; good && r < ROWS; r++) {
-        const uint32_t at = TABLE + r * ROW;
+    for (uint32_t r = 0; r < ROWS; r++) {
+        if (!row_good(&rows[r])) continue; /* the cartridge's stays: all ten in a record that has none yet */
+        const uint32_t at = TABLE + r * ROW, stage = rows[r].initials[3] >> 4;
         uint32_t bcd = 0u, score = rows[r].score;
         for (uint32_t shift = 0; shift < 32u; shift += 4u, score /= 10u) bcd |= score % 10u << shift;
         sor1_w32(at, bcd);
-        sor1_w16(at + 4u, rows[r].initials[3] >> 4);
+        sor1_w16(at + 4u, stage == (ALL_CLEAR & 15u) ? ALL_CLEAR : stage);
         for (uint32_t i = 0; i < 3u; i++) {
             const uint8_t c = rows[r].initials[i];
             sor1_w8(at + 7u + i, c == ' ' ? 0u : (uint8_t)(c - 'A' + 1u));
         }
         sor1_w16(at + 10u, rows[r].initials[3] & 15u);
     }
+    sor1_scores_sort();
     (void)rows_out(rows); /* the table as it now stands */
-    s_mode = sor1_r16(MODE);
 }
 
 bool sor1_user_changed(sat_save_t *save, uint8_t edition) {

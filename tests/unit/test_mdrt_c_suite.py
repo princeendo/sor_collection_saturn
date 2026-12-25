@@ -126,7 +126,12 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
         ),
         (
             "tests/c/test_sor1_sat_user.c",
-            ("src/sor1/game/sor1_b05.c", "src/common/sor_game_mem.c"),
+            (
+                "src/sor1/game/sor1_b05.c",
+                "src/sor1/game/sor1_b18.c",
+                "src/sor1/game/sor1_b65.c",
+                "src/common/sor_game_mem.c",
+            ),
         ),
         ("tests/c/test_sat_sound_provider.c", ("src/common/sat_sound_provider.c",)),
         ("tests/c/test_replay.c", ("tools/host_ref/mdrt/m68k.c",)),
@@ -221,3 +226,43 @@ def test_native_routines_and_their_replay_tool_compile(tmp_path: Path) -> None:
             ]
             res = subprocess.run(cmd, capture_output=True, text=True, check=False)
             assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.parametrize(
+    ("argument", "before", "want"),
+    [("4", 0x0A, 3), ("8", 0x0A, 7), ("4", 0x12, 0), ("9", 0x0A, 0)],
+)
+def test_run_mdrt_start_stage_on_sor1(
+    tmp_path: Path, argument: str, before: int, want: int
+) -> None:
+    """--start-stage sets SoR1's stage word when the menu (mode $10) opens, but not
+    on the way back from the options (mode $12). The cartridge here is made up: it
+    waits out some frames in mode `before`, then sets mode $10 and stays there."""
+    compiler = _find_c_compiler()
+    if compiler is None:
+        pytest.skip("C compiler not available")
+    exe = tmp_path / "run_mdrt"
+    names = ("run_mdrt", "m68k", "md_bus", "md_vdp", "md_render", "md_dac")
+    sources = [str(MDRT_DIR / f"{name}.c") for name in names]
+    cmd = [compiler, "-std=c11", "-O2", f"-I{MDRT_DIR}", *sources, "-o", str(exe)]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
+
+    code = bytes.fromhex(
+        f"33FC{before:04X}00FFFF00"  # move.w #before,$FFFF00
+        "203C00080000"  # move.l #$80000,d0
+        "538066FC"  # subq.l #1,d0; bne: several frames
+        "33FC001000FFFF00"  # move.w #$10,$FFFF00
+        "60FE"  # bra to itself
+    )
+    rom = bytearray(0x1000)
+    rom[0:8] = (0x00FF0000).to_bytes(4, "big") + (0x200).to_bytes(4, "big")
+    rom[0x180:0x18C] = b"MK 00001019-"
+    rom[0x200 : 0x200 + len(code)] = code
+    (tmp_path / "rom").write_bytes(rom)
+    final = tmp_path / "wram"
+    cmd = [str(exe), "--start-stage", argument, "--no-ppm", "--wram-final", str(final)]
+    cmd += ["ntsc-u", str(tmp_path / "rom"), str(tmp_path / "run"), "200:-"]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert final.read_bytes()[0xFF00:0xFF04] == bytes([0, 0x10, 0, want])

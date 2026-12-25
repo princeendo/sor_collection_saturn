@@ -417,7 +417,7 @@ static void pause_menu(void) {
     CHECK(!sor2_pause_flag());
 
     sor2_pause_t p = { 0 };
-    uint8_t prof[2] = { SAT_PAD_PROFILE_QOL, SAT_PAD_PROFILE_QOL };
+    uint8_t prof[3] = { SAT_PAD_PROFILE_QOL, SAT_PAD_PROFILE_QOL, 9u }; /* 9: not the menu's */
     const char *lines[4];
     uint16_t a[2] = { SAT_ACT_B, 0u };
     CHECK(sor2_pause_input(&p, a, prof) == SOR2_PAUSE_PLAY && a[0] == SAT_ACT_B);
@@ -445,7 +445,27 @@ static void pause_menu(void) {
     sor2_pause_after(&p, false, true, SOR2_PAD_START);
     CHECK(STEP(SAT_ACT_START, 0u, SOR2_PAUSE_HOLD) && p.row == 0u);
     CHECK(STEP(SAT_ACT_UP, 0u, SOR2_PAUSE_HOLD) && p.row == 3u); /* wraps */
+    CHECK(STEP(SAT_ACT_LEFT, SAT_ACT_LEFT, SOR2_PAUSE_HOLD) && a[1] == 0u); /* port 2 is held at zero too */
+    CHECK(prof[0] == SAT_PAD_PROFILE_CLASSIC && prof[1] == SAT_PAD_PROFILE_CLASSIC && prof[2] == 9u); /* the last row has no profile */
     CHECK(STEP(0u, SAT_ACT_C, SOR2_PAUSE_RETURN));
+
+    CHECK(STEP(0u, SAT_ACT_UP, SOR2_PAUSE_HOLD) && p.row == 2u && STEP(0u, SAT_ACT_UP, SOR2_PAUSE_HOLD) && p.row == 2u);
+    CHECK(STEP(0u, SAT_ACT_LEFT, SOR2_PAUSE_HOLD) && prof[1] == SAT_PAD_PROFILE_QOL && prof[0] == SAT_PAD_PROFILE_CLASSIC);
+    prof[0] = SAT_PAD_PROFILE_CUSTOM;
+    prof[1] = 3u; /* not one of the three */
+    CHECK(sor2_pause_lines(&p, prof, lines) == 4u && strcmp(lines[0], "RESUME") == 0 && strcmp(lines[3], "RETURN TO SHELF") == 0);
+    CHECK(strcmp(lines[1], "1P PAD  CUSTOM") == 0 && strcmp(lines[2], "2P PAD  QOL") == 0);
+    prof[0] = 3u;
+    prof[1] = SAT_PAD_PROFILE_CUSTOM;
+    CHECK(sor2_pause_lines(&p, prof, lines) == 4u && strcmp(lines[1], "1P PAD  QOL") == 0 && strcmp(lines[2], "2P PAD  CUSTOM") == 0);
+    CHECK(STEP(SAT_ACT_UP, 0u, SOR2_PAUSE_HOLD) && STEP(0u, 0u, SOR2_PAUSE_HOLD) && STEP(0u, SAT_ACT_UP, SOR2_PAUSE_HOLD) && p.row == 0u);
+    CHECK(STEP(SAT_ACT_B, SAT_ACT_LEFT, SOR2_PAUSE_RESUME) && a[1] == 0u);
+    CHECK(STEP(SAT_ACT_DOWN, SAT_ACT_LEFT, SOR2_PAUSE_PLAY) && a[0] == SAT_ACT_DOWN && a[1] == 0u); /* port 2's way held through */
+
+    sor2_pause_after(&p, false, true, SOR2_PAD_START);
+    CHECK(p.up && STEP(0u, 0u, SOR2_PAUSE_HOLD) && p.open);
+    sor2_pause_after(&p, true, false, 0u); /* the game unpaused by itself: the menu goes */
+    CHECK(!p.up && STEP(0u, 0u, SOR2_PAUSE_PLAY) && sor2_pause_lines(&p, prof, lines) == 0u);
 #undef STEP
 }
 
