@@ -20,8 +20,11 @@ gap, leaves the song's level in all of them.
 
 AUDIO_DIR holds AUDIO/ and SOR1/SFX.PAK.
 
-``--synth``: the music is no stream, so a key cannot be told from it. Then only the
-level of the whole output is compared; the samples, drums too, are found as above.
+``--synth SECONDS``: the music is no stream, so a key cannot be told from it. Then only
+the level of the whole output is compared; the samples, drums too, are found as above.
+SECONDS is where the first drum is heard, to a tenth or so: the first drums' waveforms
+then give tick 0. The music may cover one drum, so of each drum the middle level counts:
+half of one drum's strokes could be missing unseen.
 """
 
 import argparse
@@ -29,6 +32,7 @@ import csv
 import itertools
 import json
 import math
+import statistics
 import sys
 import wave
 from collections.abc import Sequence
@@ -56,6 +60,7 @@ START_FRAMES = 90  # a stream starts within these after its request
 QUIET_TICKS = 150  # an effect's sound is over so long after its last key on
 CLIP = 27647  # Mednafen's output stops at 27,648 (research/m2.3-audio.md)
 SAMPLE_GAIN = 42.0  # of a sample's 8 bits at send level 5, measured
+DRUMS = 4  # samples 0 to 3 are the music's, $81-$84
 SAMPLE_MOST = 6615  # output samples of it compared: 150 ms
 Channels = tuple[Sequence[int], Sequence[int]]
 Event = tuple[int, str, int]
@@ -177,9 +182,10 @@ def check(
         tuple[int, str, float, float]
     ] = []  # left just after it, least after it
     count, worst = 0, 1e9
-    # Synthesized's sound follows its request by up to two frames, Streamed's by none.
-    lags = range(-45, 46, 3) if audio else range(-45, 1500, 3)
+    # Synthesized's moves with the sequencer's queue: 6 ms, measured.
+    lags = range(-45, 46, 3) if audio else range(-300, 301, 3)
     ref: Channels | None = None
+    drums: list[list[float]] = [[] for _ in range(DRUMS)]
     fits: list[float] = []
     tl, busy = 0, -QUIET_TICKS
     end = len(cap[0]) - 2 * WIN
@@ -238,7 +244,9 @@ def check(
                 music = (ref[0], fits[0], fits[1] * 10 ** (-tl * TL_DB / 20))
             gain, lag = sample_gain(cap[0], n0, *bank[value], most, lags, music)
             gains.append((round(gain, 1), lag))
-            if not 0.5 < gain / SAMPLE_GAIN < 1.5:
+            if value < DRUMS:
+                drums[value].append(gain)
+            elif not 0.5 < gain / SAMPLE_GAIN < 1.5:
                 low.append((tick, what, value, round(gain, 1)))
             busy = tick
         elif what == "key":
@@ -251,7 +259,12 @@ def check(
         ahead = next((e[0] for e in events[i + 1 :]), tick)
         if ref is not None and tl == 0 and ahead - max(busy, tick) > QUIET_TICKS + 10:
             quiet.append(round(level(cap, sample(ahead - 8), ref, fits, 0), 1))
+    middles = [round(statistics.median(d), 1) if d else None for d in drums]
+    for kind, mid in enumerate(middles):
+        if mid is not None and not 0.5 < mid / SAMPLE_GAIN < 1.5:
+            low.append((0, "drum", kind, mid))
     return {
+        "drums": middles,
         "songs": songs,
         "frames_to_start": waits,
         "seams": seams,
@@ -287,21 +300,46 @@ def find_first(cap: Channels, events: Sequence[Event], frames: Sequence[int]) ->
     return find_play(loud, [0, 1000, 1000], at) - round(frames[effect] * FRAME)
 
 
+def find_first_drums(
+    cap: Channels,
+    events: Sequence[Event],
+    frames: Sequence[int],
+    bank: Sequence[tuple[Sequence[int], float]],
+    near: float,
+) -> int:
+    """Tick 0's output sample without a stream, from the first drums' own waveforms."""
+    drums = [e for e in events if e[1] == "sample"][:25]
+    at = round(near * RATE) - round(frames[drums[0][0]] * FRAME)
+    lags = []
+    for e, after in itertools.pairwise(drums):
+        n0 = at + round(frames[e[0]] * FRAME)
+        most = min(round((after[0] - e[0]) * FRAME), 3000)
+        lags.append(
+            sample_gain(cap[0], n0, *bank[e[2]], most, range(-4410, 4410, 3), None)[1]
+        )
+    return at + sorted(lags)[len(lags) // 2]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("capture", type=Path)
     ap.add_argument("events", type=Path)
     ap.add_argument("late", type=Path)
     ap.add_argument("audio", type=Path)
-    ap.add_argument("--synth", action="store_true")
+    ap.add_argument("--synth", type=float, metavar="SECONDS")
     a = ap.parse_args(argv)
     events = read_events(a.events.read_text())
     with a.late.open() as f:
         late = [(int(r["tick"]), int(r["frames"])) for r in csv.DictReader(f)]
     cap, frames = open_wav(a.capture), tick_frames(late, events[-1][0])
-    audio = None if a.synth else a.audio / "AUDIO"
+    audio = None if a.synth is not None else a.audio / "AUDIO"
     bank = read_bank((a.audio / "SOR1" / "SFX.PAK").read_bytes())
-    out = check(cap, events, frames, find_first(cap, events, frames), audio, bank)
+    first = (
+        find_first(cap, events, frames)
+        if a.synth is None
+        else find_first_drums(cap, events, frames, bank, a.synth)
+    )
+    out = check(cap, events, frames, first, audio, bank)
     print(json.dumps(out, indent=1))
     return (
         0 if out["songs_heard"] and out["seams_hold"] and not out["effects_low"] else 1

@@ -110,3 +110,38 @@ def test_every_sound_asked_for_is_heard(
     capsys.readouterr()
     assert run(clip=True) == 0  # reported, not a failure
     assert json.loads(capsys.readouterr().out)["clipped_samples"] == {"83": 1}
+
+
+def test_synthesized_drums_and_effects(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rnd = random.Random(6)
+    (tmp_path / "SOR1").mkdir()
+    kinds = [[rnd.randint(-100, 100) for _ in range(500)] for _ in range(5)]
+    packed = [sfx_pak.Sfx(bytes(v & 0xFF for v in k), PCM_RATE, 0, 5) for k in kinds]
+    (tmp_path / "SOR1" / "SFX.PAK").write_bytes(sfx_pak.build(packed))
+    drums = [(100 + 7 * n, n % 3 % 2) for n in range(30)]
+    asked = [*drums, (400, 4)]
+    text = "".join(f"{t} sample {k:02X}\n" for t, k in asked)
+    (tmp_path / "events").write_text(text)
+    (tmp_path / "late").write_text("tick,frames\n")
+
+    def run(played: list[tuple[int, int]]) -> int:
+        pcm = array("h", bytes(4 * (FIRST + round(500 * FRAME))))
+        for tick, kind in played:
+            for n in range(500 * RATE // PCM_RATE):
+                i = 2 * (FIRST + round(tick * FRAME) + n)
+                pcm[i] += round(SAMPLE_GAIN * kinds[kind][n * PCM_RATE // RATE])
+        with wave.open(str(tmp_path / "cap.wav"), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            w.writeframes(pcm.tobytes())
+        near = str(round((FIRST + 100 * FRAME) / RATE + 0.04, 2))
+        paths = [str(tmp_path / n) for n in ("cap.wav", "events", "late", ".")]
+        return main([*paths, "--synth", near])
+
+    assert run(asked) == 0
+    assert json.loads(capsys.readouterr().out)["samples"] == 31
+    assert run(drums) == 1  # the effect is missing
+    assert run([a for a in asked if a[1] != 1]) == 1  # one kind of drum is missing
