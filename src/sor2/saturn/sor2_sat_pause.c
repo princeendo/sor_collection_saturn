@@ -88,7 +88,7 @@ int sor2_pause_input(sor2_pause_t *p, uint16_t actions[2], uint8_t profile[2]) {
     return r;
 }
 
-unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const char *lines[SOR2_PAUSE_ROWS]) {
+unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const char *lines[]) {
     static const char *const k_pad[2][3] = {
         { "1P PAD  QOL", "1P PAD  CLASSIC", "1P PAD  CUSTOM" },
         { "2P PAD  QOL", "2P PAD  CLASSIC", "2P PAD  CUSTOM" },

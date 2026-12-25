@@ -137,7 +137,7 @@ typedef struct {
 bool sor2_pause_flag(void);
 void sor2_pause_after(sor2_pause_t *p, bool flag_before, bool flag, uint16_t fed);
 int sor2_pause_input(sor2_pause_t *p, uint16_t actions[2], uint8_t profile[2]);
-unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const char *lines[SOR2_PAUSE_ROWS]);
+unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const char *lines[]);
 void sor2_sat_io_set_version(uint8_t version);
 
 /* --- sound (sor2_sat_sound.c) --- */

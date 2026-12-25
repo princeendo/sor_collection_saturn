@@ -16,6 +16,8 @@
  *
  * CD work stays out of the logic fiber.
  */
+#include <yaul.h>
+
 #include "sor1_sat.h"
 
 #include "sat_audio.h"
@@ -28,6 +30,7 @@ enum {
     MUSIC_FM3 = 0xFFF0A0, MUSIC_FM4 = 0xFFF0D0, TAKEN = 0x01,
     FADE_STEPS = 16, STEP_TL = 2, /* the driver's step, 0.75 dB, in the SCSP's 0.375 dB */
     SAMPLE = 0x1FFF, SAMPLE_PLAYS = 0x1FF6, FIRST_EFFECT = 0x86, NO_SAMPLE = 0x85,
+    DRIVER_LONG = 80, REFILL_WAITS = 15, /* a frame is 3,507 of these ticks */
 };
 
 /* The YM2612 and the PSG as the driver left them, for a change of mode. */
@@ -230,9 +233,16 @@ void sor1_sat_sound_frame(void) {
         do_switch((sat_audio_mode_t)s_switch);
         s_switch = -1;
     }
+    const uint16_t t0 = cpu_frt_count_get();
     for (; s_calls != 0u; s_calls--) driver_frame();
     sat_audio_fx_flush();
-    sat_audio_update();
+    /* The stream's refill takes up to 330 ticks and has seconds in hand: it waits for a frame in which
+     * the driver had little to do. Both together made a frame late (2p-good-ending, tick 34,006). */
+    static uint8_t s_waited;
+    const bool wait = (uint16_t)(cpu_frt_count_get() - t0) > DRIVER_LONG && s_waited < REFILL_WAITS &&
+                      sat_audio_bgm_state() == SAT_BGM_PLAYING;
+    s_waited = wait ? (uint8_t)(s_waited + 1u) : 0u;
+    if (!wait) sat_audio_update();
     if (!synth()) stream_frame();
 }
 

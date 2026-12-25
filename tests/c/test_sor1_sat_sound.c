@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <yaul.h>
+static uint16_t g_frt, g_driver_ticks;
+#define cpu_frt_count_get() g_frt
 #include "../../src/sor1/saturn/sor1_sat_sound.c"
 
 /* --- the driver: one frame is what s_play does --- */
@@ -13,6 +16,7 @@ static void (*g_play)(void);
 void sor1_snd_set_io(const sor1_snd_io_t *io) { g_io = io; }
 void sor1_snd_frame(void) {
     if (g_play != NULL) g_play();
+    g_frt = (uint16_t)(g_frt + g_driver_ticks);
     for (uint32_t i = 0; i < 3u; i++) sor1_w8(QUEUE + i, 0u);
 }
 
@@ -43,7 +47,8 @@ bool sat_audio_bgm_start(const char *path) {
 void sat_audio_bgm_stop(void) { g_on = g_starting = g_paused = false; g_song = 0u; }
 void sat_audio_bgm_level(unsigned tl) { g_level = tl; }
 void sat_audio_bgm_pause(bool paused) { if (g_on) g_paused = paused; } /* as sat_audio.c: nothing before the stream is on */
-void sat_audio_update(void) {}
+static unsigned g_updates;
+void sat_audio_update(void) { g_updates++; }
 void sat_audio_status(sat_audio_status_t *out) { *out = g_status; }
 sat_audio_bgm_state_t sat_audio_bgm_state(void) {
     return g_on ? SAT_BGM_PLAYING : g_starting ? SAT_BGM_STARTING : SAT_BGM_OFF;
@@ -87,6 +92,29 @@ static void start(uint8_t s) {
     frame(song);
     g_on = g_starting;
     g_starting = false;
+}
+
+/* The stream's refill waits while the driver is busy, but not for ever, and never while a song starts. */
+static void refills(void) {
+    ask(0x81u, 0u);
+    g_driver_ticks = 81u;
+    g_updates = 0u;
+    frame(song);
+    assert(g_updates == 1u); /* it is starting */
+    g_on = true;
+    g_starting = false;
+    for (unsigned i = 0; i < 15u; i++) frame(NULL);
+    assert(g_updates == 1u);
+    frame(NULL);
+    assert(g_updates == 2u);
+    frame(NULL);
+    assert(g_updates == 2u);
+    g_driver_ticks = 80u;
+    frame(NULL);
+    frame(NULL);
+    assert(g_updates == 4u);
+    g_driver_ticks = 0u;
+    frame(stop);
 }
 
 static void songs(void) {
@@ -248,6 +276,7 @@ static void change(void) {
 
 int main(void) {
     songs();
+    refills();
     writes();
     samples();
     change();

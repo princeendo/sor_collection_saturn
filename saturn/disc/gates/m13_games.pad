@@ -1,7 +1,8 @@
 # M1.3-sound, M3.3-audio: two games in the Sound Room (PAD_SHELF=1; a disc with SoR1's and
 # SoR2's packs and songs): SoR2 first; every SoR1 song with a sample over it in both modes; SoR1's
 # 16 samples and 47 effects over a song, then alone; SoR2 in both modes, with its 58 samples and 54
-# effects; and out (exec_gate --flow room-games).
+# effects; and out (exec_gate --flow room-games). Build with SOR2_SLICE=0: the native SOR2.BIN
+# has no room for a script this long.
 60:-
 2:D
 10:-
