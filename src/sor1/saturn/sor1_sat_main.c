@@ -588,18 +588,21 @@ int main(void) {
         STEP_END(5);
         sor1_sat_sound_frame();
 
+        static uint16_t after; /* the commit of the frame before: its writes to the SCSP ran in this one */
+        const uint16_t sound = (uint16_t)(after + sor1_sat_sound_stats()->work_ticks);
+        after = (uint16_t)(frt() - t5);
         sor2_frame_rec_t *const r = &s_ring[(frame - 1u) % SOR2_FRAME_RING];
         *r = (sor2_frame_rec_t){
             .pad_at = (uint16_t)(t1 - t0),
             .logic = (uint16_t)(t2 - t1),
             .vblank = (uint16_t)(t3 - t2), /* the decoder's time included */
             .build = (uint16_t)(t4 - t3),
-            .sound = (uint16_t)(frt() - t5 + sor1_sat_sound_stats()->work_ticks),
+            .sound = sound,
             .flags = (uint16_t)((uint16_t)sor1_r8(MODE) << 8 | (s_extra_wait ? SOR2_FL_WAITS : 0u)),
             .smpc = (uint16_t)(sat_hw_smpc_mark()->vcnt & 0x3FFu),
             .v1_end = 0xFFFFu,
         };
-        note_frame(frame, r, (uint16_t)(t4 - t0) + r->sound, vblanks, now);
+        note_frame(frame, r, (uint16_t)(t4 - t0) + sound, vblanks, now);
 #ifdef SOR1_LATE_TABLE
         note_late(frame, r, (uint16_t)(t4 - t0), (uint16_t)(t5 - t4), now - vblanks);
 #endif
