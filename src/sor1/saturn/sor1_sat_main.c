@@ -588,12 +588,6 @@ int main(void) {
         const uint32_t now = sat_video_stats()->vblank_in;
         const uint16_t t5 = frt();
         STEP_END(5);
-#ifdef SOR1_SWITCH_FRAMES
-        static const uint32_t k_switch[] = { SOR1_SWITCH_FRAMES };
-        for (uint32_t i = 0; i < sizeof k_switch / sizeof k_switch[0]; i++) {
-            if (k_switch[i] == frame) sor1_sat_sound_switch();
-        }
-#endif
         sor1_sat_sound_frame();
 
         sor2_frame_rec_t *const r = &s_ring[(frame - 1u) % SOR2_FRAME_RING];

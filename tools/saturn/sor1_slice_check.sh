@@ -13,7 +13,7 @@
 #   SAT_SCRIPT=FILE    the Saturn's pads, when they are not the reference's (M3.3-user: X for
 #                      B+C, the pause menu for a plain pause); PAD_PROFILE=0 gives it X
 #   START_STAGE=n      both games start at stage n, as from the launch card
-#   SOR1_SYNTH=1  Synthesized sound; SOR1_SWITCH=T1,T2 changes the mode at those ticks
+#   SOR1_SYNTH=1  Synthesized sound from the start
 #   KEEP=1     keep the build (350 MB with every song)
 #   BUILD=DIR  a build kept from the same route, tick and mode, for the other cart
 #
