@@ -6,14 +6,17 @@ passes to the SCSP over a whole route. LATE.csv is the same route's slice check:
 late tick takes more than one frame. The recording is the same route's, 44.1 kHz.
 
 Streamed: each song's stream is found where its request says and taken away with its
-fades, as audio_gate does. What is left is the effects. Every sample and key on must
-leave at least EFFECT_LEVEL in the 100 ms from its own frame on; where no effect is
-near, less than that is left, or the level would show nothing.
+fades, as audio_gate does. What is left is the effects. Every key on must leave at
+least EFFECT_LEVEL in the 100 ms from its own frame on; where no effect is near, less
+than that is left, or the level would show nothing. Every sample's own waveform must be
+there, at the level SFX.PAK gives it: a level alone would take another effect for it.
 
     python -m tools.saturn.heard_check CAPTURE.wav EVENTS.log LATE.csv AUDIO_DIR
 
-``--synth``: the music is no stream, so an effect cannot be told from it. Then only the
-level of the whole output is compared.
+AUDIO_DIR holds AUDIO/ and SOR1/SFX.PAK.
+
+``--synth``: the music is no stream, so a key cannot be told from it. Then only the
+level of the whole output is compared; the samples, drums too, are found as above.
 """
 
 import argparse
@@ -26,7 +29,7 @@ import wave
 from collections.abc import Sequence
 from pathlib import Path
 
-from tools.pack import adp
+from tools.pack import adp, sfx_pak
 from tools.saturn.audio_gate import (
     FIT,
     RATE,
@@ -37,13 +40,17 @@ from tools.saturn.audio_gate import (
     both,
     find_play,
     fit,
+    model,
 )
 
 FRAME = 44100 * 263 * 1708 / 26874100  # output samples in a Saturn NTSC frame
-EFFECT_LEVEL = 50  # RMS, audio_gate's EVENT_RMS
+EFFECT_LEVEL = 20  # RMS; no effect leaves 7, the last keys of one that dies away 29
 TL_DB = 0.375
 START_FRAMES = 90  # a stream starts within these after its request
 QUIET_TICKS = 150  # an effect's sound is over so long after its last key on
+CLIP = 27647  # Mednafen's output stops at 27,648 (research/m2.3-audio.md)
+SAMPLE_GAIN = 42.0  # of a sample's 8 bits at send level 5, measured
+SAMPLE_MOST = 6615  # output samples of it compared: 150 ms
 Channels = tuple[Sequence[int], Sequence[int]]
 Event = tuple[int, str, int]
 
@@ -72,18 +79,24 @@ def open_wav(path: Path) -> Channels:
 
 
 def find_stream(cap: Channels, ref: Channels, near: int, n: int) -> list[float]:
-    """The play's start and gain in both channels, from `n` samples of it 1 s in."""
-    ch, rf = cap[0], ref[0]
-    at = RATE
-    lags = range(near, near + round(START_FRAMES * FRAME), 20)
-    coarse = sorted(lags, key=lambda t: fit(rf, ch, t, t + at, 800)[1])[:20]
-    start = min(coarse, key=lambda t: fit(rf, ch, t, t + at, n)[1])
-    out: list[float] = []
-    for c, r in zip(cap, ref, strict=True):
-        tau, _, _ = best_tau(r, c, start, start + at, FIT, 40, 1.0)
-        tau, g, res = best_tau(r, c, tau, start + at, FIT, 1.0, 0.05)
-        out += [tau, g, 10 * math.log10(res) if res > 0 else -999.0]
-    return out
+    """The play's start, gain and residual (dB) in both channels, from `n` samples of
+    it 1 s in; later where effects cover it there."""
+    best: list[float] = []
+    for at in (RATE, 2 * RATE, 3 * RATE):
+        ch, rf = cap[0], ref[0]
+        lags = range(near, near + round(START_FRAMES * FRAME), 20)
+        coarse = sorted(lags, key=lambda t: fit(rf, ch, t, t + at, 800)[1])[:20]
+        start = min(coarse, key=lambda t: fit(rf, ch, t, t + at, n)[1])
+        out: list[float] = []
+        for c, r in zip(cap, ref, strict=True):
+            tau, _, _ = best_tau(r, c, start, start + at, FIT, 40, 1.0)
+            tau, g, res = best_tau(r, c, tau, start + at, FIT, 1.0, 0.05)
+            out += [tau, g, 10 * math.log10(res) if res > 0 else -999.0]
+        if not best or max(out[2], out[5]) < max(best[2], best[5]):
+            best = out
+        if max(best[2], best[5]) <= -20:
+            break
+    return best
 
 
 def level(
@@ -99,12 +112,52 @@ def level(
     )
 
 
+def read_bank(blob: bytes) -> list[tuple[Sequence[int], float]]:
+    """Each sample's PCM and its step an output sample."""
+    head, entries = sfx_pak.parse(blob)
+    out: list[tuple[Sequence[int], float]] = []
+    for e in entries:
+        at = head["data_offset"] + e["offset"]
+        pcm = memoryview(blob)[at : at + e["samples"]].cast("b")
+        octave = ((e["pitch"] >> 11) ^ 8) - 8
+        out.append((pcm, 2.0**octave * (1 + (e["pitch"] & 1023) / 1024)))
+    return out
+
+
+def sample_gain(
+    left: Sequence[int],
+    n0: int,
+    pcm: Sequence[int],
+    step: float,
+    most: int,
+    lags: Sequence[int],
+    music: tuple[Sequence[int], float, float] | None,
+) -> tuple[float, int]:
+    """The sample's gain in the left channel from n0 on, and how late it is."""
+    ns = range(0, min(int(len(pcm) / step) - 1, most), 7)
+    ms = [pcm[int(n * step)] for n in ns]
+    power = sum(m * m for m in ms) or 1
+    n1, size = n0 + lags[0], lags[-1] - lags[0] + ns[-1] + 1
+    ys = [float(v) for v in left[n1 : n1 + size]]
+    if music is not None:
+        ref, tau, g = music
+        ys = [y - g * model(ref, n1 + i, tau) for i, y in enumerate(ys)]
+    return max(
+        (
+            sum(ys[lag - lags[0] + n] * m for n, m in zip(ns, ms, strict=True)) / power,
+            lag,
+        )
+        for lag in lags
+    )
+
+
 def check(
     cap: Channels,
     events: Sequence[Event],
     frames: Sequence[int],
     first: int,
     audio: Path | None,
+    bank: Sequence[tuple[Sequence[int], float]],
 ) -> dict[str, object]:
     """`first`: the output sample of tick 0's frame."""
 
@@ -113,7 +166,10 @@ def check(
 
     songs: list[tuple[int, str, float, bool]] = []
     low, quiet, waits = [], [], []
+    gains: list[tuple[float, int]] = []
     count, worst = 0, 1e9
+    # Synthesized's sound follows its request by up to two frames, Streamed's by none.
+    lags = range(-45, 46, 3) if audio else range(-45, 1500, 3)
     ref: Channels | None = None
     fits: list[float] = []
     tl, busy = 0, -QUIET_TICKS
@@ -129,7 +185,7 @@ def check(
         elif what == "song":
             after = [e for e in events[i + 1 :] if e[1] in ("song", "stop")]
             last = min(sample(after[0][0]) if after else end, end)
-            n = sum(abs(v) >= 32767 for c in cap for v in c[sample(tick) : last])
+            n = sum(abs(v) >= CLIP for c in cap for v in c[sample(tick) : last])
             if n:
                 full[f"{value:02X}"] = full.get(f"{value:02X}", 0) + n
             if audio is None:
@@ -150,7 +206,21 @@ def check(
             heard_db = max(fits[2], fits[5])
             songs.append((tick, f"{value:02X}", round(heard_db, 1), heard_db <= -10))
             waits.append(round((fits[0] - sample(tick)) / FRAME, 1))
-        elif what in ("voice", "key"):
+        elif what in ("voice", "sample"):
+            after = [e for e in events[i + 1 :] if e[1] == what][:1]
+            if after and after[0][0] == tick:
+                continue  # the last one of a frame plays
+            n0 = sample(tick)
+            most = min(sample(after[0][0]) - n0 if after else SAMPLE_MOST, SAMPLE_MOST)
+            music = None
+            if ref is not None:
+                music = (ref[0], fits[0], fits[1] * 10 ** (-tl * TL_DB / 20))
+            gain, lag = sample_gain(cap[0], n0, *bank[value], most, lags, music)
+            gains.append((round(gain, 1), lag))
+            if not 0.5 < gain / SAMPLE_GAIN < 1.5:
+                low.append((tick, what, value, round(gain, 1)))
+            busy = tick
+        elif what == "key":
             now = level(cap, sample(tick), ref, fits, tl)
             count += 1
             worst = min(worst, now)
@@ -165,9 +235,14 @@ def check(
         "frames_to_start": waits,
         "clipped_samples": full,
         "songs_heard": all(s[3] for s in songs),
-        "effects": count,
+        "samples": len(gains),
+        "sample_gain": (min(gains)[0], max(gains)[0]) if gains else None,
+        "sample_lag": (min(g[1] for g in gains), max(g[1] for g in gains))
+        if gains
+        else None,
+        "keys": count,
         "effects_low": low,
-        "effects_least": round(worst),
+        "key_level_least": round(worst),
         "quiet_blocks": len(quiet),
         "quiet_max": max(quiet, default=0.0),
     }
@@ -201,8 +276,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     with a.late.open() as f:
         late = [(int(r["tick"]), int(r["frames"])) for r in csv.DictReader(f)]
     cap, frames = open_wav(a.capture), tick_frames(late, events[-1][0])
-    audio = None if a.synth else a.audio
-    out = check(cap, events, frames, find_first(cap, events, frames), audio)
+    audio = None if a.synth else a.audio / "AUDIO"
+    bank = read_bank((a.audio / "SOR1" / "SFX.PAK").read_bytes())
+    out = check(cap, events, frames, find_first(cap, events, frames), audio, bank)
     print(json.dumps(out, indent=1))
     return 0 if out["songs_heard"] and not out["effects_low"] else 1
 

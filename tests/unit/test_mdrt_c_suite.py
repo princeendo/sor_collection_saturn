@@ -113,6 +113,10 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
             ),
         ),
         ("tests/c/test_ym_scsp_direct.c", ("src/audio/ym_scsp.c",)),
+        (
+            "tests/c/test_sat_audio_key.c",
+            ("src/audio/ym_scsp.c", "src/common/sat_crc32.c"),
+        ),
         ("tests/c/test_sor1_sat_sound.c", ("src/common/sor_game_mem.c",)),
         (
             "tests/c/test_sor1_sat_load.c",

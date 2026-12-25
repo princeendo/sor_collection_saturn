@@ -1286,6 +1286,7 @@ sfx_key(unsigned slot, unsigned id, int pan)
     slot_write(slot, R_PITCH, e->pitch);
     const unsigned dipan = pan < 0 ? PAN_LEFT : pan > 0 ? PAN_RIGHT : 0u;
     slot_write(slot, R_MIX, (uint16_t)(((e->level & 7u) << 13) | (dipan << 8)));
+    io_wait_sample(NULL); /* the chip takes a key once a sample, and keys on only a slot that is off */
     slot_write(slot, R_CTRL, (uint16_t)(ctrl | CTRL_KEY_ON | CTRL_KEY_EXECUTE));
     return true;
 }
