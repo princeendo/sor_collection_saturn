@@ -437,3 +437,10 @@ the launcher or a game would stay on its loading screen and show no message.
 - **Not shown:** it comes from reading the code. In Mednafen a damaged sector is still delivered, and the CRC check then stops the load as it should.
 - **To settle:** open the lid during a load on the Saturn, when a console run is planned anyway (`M3.3-hardware` at the latest). If it hangs, give the
   shared read a time limit; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+
+## *SoR2*'s commits longer than a VBlank (M3.3-video, 2026-12-25)
+
+*SoR1* queued more VDP2 words than a VBlank can take at 16 screen changes a game, so the end of the writing ran into the shown picture; its build now has the display off for that frame
+([record](../research/m3.3-video.md)). *SoR2* uses the same queue without that rule, and its loads were not measured.
+
+- **To settle:** count `queue_spill` and the display flag over *SoR2*'s two-player route. If a lit frame is hit, compile the rule for *SoR2* too; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
