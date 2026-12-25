@@ -344,6 +344,12 @@ sat_video_commit(const vdp1_cmdt_t *cmdts, uint16_t count)
     }
     s_commit_ready = true;   /* written at the next VBlank-in, with the registers */
     vdp2_sync();
+#ifdef SAT_VIDEO_WHILE_PLOTTING
+    /* The game's work that no picture waits for: the list plots meanwhile, and the
+     * VBlank handler shows this frame even if the work goes on past it. */
+    extern void SAT_VIDEO_WHILE_PLOTTING(void);
+    SAT_VIDEO_WHILE_PLOTTING();
+#endif
 #ifndef SOR_GAME_ID
     /* The VBlank handler reads the timer too, and a read inside another spoils it. */
     const uint32_t mask = cpu_intc_mask_get();

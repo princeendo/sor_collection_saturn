@@ -52,8 +52,10 @@ void sor1_sat_load_sync(void);
 enum { SOR1_FIRST_SONG = 0x81, SOR1_LAST_SONG = 0x91 };
 const char *sor1_sat_song_path(uint8_t song); /* "AUDIO/S1_xx.ADP", until the next call */
 
-/* The frame's sound work, outside the logic fiber: the driver's frame that the VBlank
- * handler asked for, its writes to the SCSP, and the stream. */
+/* The frame's sound, outside the logic fiber. While the sprites plot (sat_video.c's
+ * SAT_VIDEO_WHILE_PLOTTING): the driver's frame that the VBlank handler asked for, and the
+ * stream. After the commit: the driver's writes to the SCSP, and a change of mode. */
+void sor1_sat_sound_work(void);
 void sor1_sat_sound_frame(void);
 /* The other audio mode from the next sor1_sat_sound_frame on, with the full sound reset. */
 void sor1_sat_sound_switch(void);
@@ -69,6 +71,7 @@ typedef struct {
     uint32_t cd_errors;     /* the same */
     uint32_t switches, switch_failures; /* of the mode: no handshake, or a wrong SFX.PAK bank */
     uint32_t switch_bank_crc, switch_pak_crc;
+    uint16_t work_ticks;    /* the last sor1_sat_sound_work */
 } sor1_sat_sound_stats_t;
 const sor1_sat_sound_stats_t *sor1_sat_sound_stats(void);
 

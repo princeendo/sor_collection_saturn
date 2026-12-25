@@ -12,8 +12,8 @@
  *   handler  sor1_vblank ($019D16): what the logic built goes through the VDP port
  *            decoder to the renderer
  *   render   sor2_rnd_build, sor2_rnd_commit: shown at V(n+1)
- *   sound    after the commit: the sound driver's frame, its effects and the stream
- *            (sor1_sat_sound.c)
+ *   sound    in the commit, while the sprites plot: the sound driver's frame and the stream;
+ *            after it, the driver's writes to the SCSP (sor1_sat_sound.c)
  *
  * So frame k's logic is tick k of run_mdrt --lag-free. SoR1's lost ticks (D-140) are not
  * lost here (Colin, 2026-12-22); only a check build takes a route's from SOR1_LOST_TICKS, as
@@ -59,7 +59,7 @@ static const uint32_t k_lost[] = { SOR1_LOST_TICKS };
 #endif
 #ifdef SOR1_LATE_TABLE
 /* A check build's list of every late frame, in ticks of the clock (tools/saturn/sor1_late.py reads it from the
- * save state). `sound` is the frame before's, which runs in this one; `commit` includes its wait for the VBlank. */
+ * save state). `commit` includes its wait for the VBlank, and most of `sound`. */
 static volatile struct {
     char magic[8];
     uint32_t self, late, room;
@@ -422,7 +422,6 @@ static void note_frame(uint32_t frame, sor2_frame_rec_t *r, uint32_t busy, uint3
 static uint32_t s_spun[6]; /* timed INTBACKs that waited, as counted at the end of each step of STEPS (sor1_late.py) */
 #define STEP_END(step) (s_spun[step] = sat_hw_smpc_mark()->spins)
 static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, uint32_t commit, uint32_t frames) {
-    static uint16_t sound;
     static uint32_t spins;
     uint8_t waits_in = 0u;
     for (uint32_t i = 0; i < 6u; i++) {
@@ -441,7 +440,7 @@ static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, 
             s_late.row[at].frame = frame;
             s_late.row[at].logic = busy - r->pad_at - r->vblank - r->build;
             s_late.row[at].vblanks = (uint16_t)frames;
-            s_late.row[at].sound = sound;
+            s_late.row[at].sound = r->sound;
             s_late.row[at].pad_at = r->pad_at;
             s_late.row[at].handler = r->vblank;
             s_late.row[at].build = r->build;
@@ -456,7 +455,6 @@ static void note_late(uint32_t frame, const sor2_frame_rec_t *r, uint32_t busy, 
     const uint32_t torn = v->queue_spill + v->queue_full;
     s_commits_torn = (uint8_t)(torn < 255u ? torn : 255u);
     s_commits_blanked = (uint8_t)(v->blanked < 255u ? v->blanked : 255u);
-    sound = r->sound;
 }
 #else
 #define STEP_END(step) ((void)0)
@@ -596,14 +594,12 @@ int main(void) {
             .logic = (uint16_t)(t2 - t1),
             .vblank = (uint16_t)(t3 - t2), /* the decoder's time included */
             .build = (uint16_t)(t4 - t3),
-            .sound = (uint16_t)(frt() - t5),
+            .sound = (uint16_t)(frt() - t5 + sor1_sat_sound_stats()->work_ticks),
             .flags = (uint16_t)((uint16_t)sor1_r8(MODE) << 8 | (s_extra_wait ? SOR2_FL_WAITS : 0u)),
             .smpc = (uint16_t)(sat_hw_smpc_mark()->vcnt & 0x3FFu),
             .v1_end = 0xFFFFu,
         };
-        static uint16_t sound; /* the frame before's runs in this one */
-        note_frame(frame, r, (uint16_t)(t4 - t0) + sound, vblanks, now);
-        sound = r->sound;
+        note_frame(frame, r, (uint16_t)(t4 - t0) + r->sound, vblanks, now);
 #ifdef SOR1_LATE_TABLE
         note_late(frame, r, (uint16_t)(t4 - t0), (uint16_t)(t5 - t4), now - vblanks);
 #endif

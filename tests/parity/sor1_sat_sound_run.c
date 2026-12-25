@@ -102,6 +102,7 @@ void sor1_sound_driver(uint32_t entry) {
         (void)atexit(show_count);
     }
     layer_sound_driver(entry);
+    sor1_sat_sound_work();
     sor1_sat_sound_frame();
     /* The stream is the song whose voices the driver plays, and none after a stop. */
     if (sor1_r32(0xFFF014u) != song_voices(s_song)) sound_bad("the stream's song, voices at", sor1_r32(0xFFF014u), s_song, 0u);

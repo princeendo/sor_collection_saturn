@@ -5,9 +5,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <yaul.h>
-static uint16_t g_frt, g_driver_ticks;
-#define cpu_frt_count_get() g_frt
 #include "../../src/sor1/saturn/sor1_sat_sound.c"
 
 /* --- the driver: one frame is what s_play does --- */
@@ -16,7 +13,6 @@ static void (*g_play)(void);
 void sor1_snd_set_io(const sor1_snd_io_t *io) { g_io = io; }
 void sor1_snd_frame(void) {
     if (g_play != NULL) g_play();
-    g_frt = (uint16_t)(g_frt + g_driver_ticks);
     for (uint32_t i = 0; i < 3u; i++) sor1_w8(QUEUE + i, 0u);
 }
 
@@ -49,8 +45,7 @@ bool sat_audio_bgm_start(const char *path) {
 void sat_audio_bgm_stop(void) { g_on = g_starting = g_paused = false; g_song = 0u; }
 void sat_audio_bgm_level(unsigned tl) { g_level = tl; }
 void sat_audio_bgm_pause(bool paused) { if (g_on) g_paused = paused; } /* as sat_audio.c: nothing before the stream is on */
-static unsigned g_updates;
-void sat_audio_update(void) { g_updates++; }
+void sat_audio_update(void) {}
 void sat_audio_status(sat_audio_status_t *out) { *out = g_status; }
 sat_audio_bgm_state_t sat_audio_bgm_state(void) {
     return g_on ? SAT_BGM_PLAYING : g_starting ? SAT_BGM_STARTING : SAT_BGM_OFF;
@@ -61,7 +56,8 @@ void sat_audio_fx_reg(uint8_t part, uint8_t reg, uint8_t value) {
     g_ym[g_yms++].value = value;
 }
 void sat_audio_fx_psg(uint8_t value) { g_psg[g_psgs++] = value; }
-void sat_audio_fx_flush(void) {}
+static unsigned g_flushes;
+void sat_audio_fx_flush(void) { g_flushes++; }
 bool sat_audio_fx_sample(unsigned id) { g_sample = id; return true; }
 void sat_audio_fx_sample_stop(void) { g_cut = true; }
 bool sat_audio_voice_play(unsigned id) { g_voice = id; return true; }
@@ -72,7 +68,11 @@ static void frame(void (*play)(void)) {
     g_yms = g_psgs = 0u;
     g_voice = g_sample = 99u;
     sor1_sound_driver(0x072914u);
+    g_flushes = 0u;
+    sor1_sat_sound_work();
+    assert(g_flushes == 0u && g_voice == 99u); /* nothing sounds before the VBlank */
     sor1_sat_sound_frame();
+    assert(g_flushes == 1u);
     g_play = NULL;
 }
 static void ask(uint8_t a, uint8_t b) {
@@ -94,29 +94,6 @@ static void start(uint8_t s) {
     frame(song);
     g_on = g_starting;
     g_starting = false;
-}
-
-/* The stream's refill waits while the driver is busy, but not for ever, and never while a song starts. */
-static void refills(void) {
-    ask(0x81u, 0u);
-    g_driver_ticks = 81u;
-    g_updates = 0u;
-    frame(song);
-    assert(g_updates == 1u); /* it is starting */
-    g_on = true;
-    g_starting = false;
-    for (unsigned i = 0; i < 15u; i++) frame(NULL);
-    assert(g_updates == 1u);
-    frame(NULL);
-    assert(g_updates == 2u);
-    frame(NULL);
-    assert(g_updates == 2u);
-    g_driver_ticks = 80u;
-    frame(NULL);
-    frame(NULL);
-    assert(g_updates == 4u);
-    g_driver_ticks = 0u;
-    frame(stop);
 }
 
 static void songs(void) {
@@ -221,6 +198,10 @@ static void writes(void) {
 
 static uint8_t g_ask;
 static void sample(void) { g_io->z80_w8(NULL, 0x1FFFu, g_ask); }
+static void cut_sample(void) {
+    g_io->z80_w8(NULL, 0x1FFFu, 0x86u);
+    g_io->z80_w8(NULL, 0x1FFFu, 0x85u);
+}
 static uint8_t g_plays;
 static void read_flag(void) { g_plays = g_io->z80_r8(NULL, 0x1FF6u); }
 static void samples(void) {
@@ -247,6 +228,10 @@ static void samples(void) {
         assert(g_voice == 99u && g_sample == 99u && g_cut);
         frame(read_flag);
         assert(g_plays == 0u);
+        if (synth_too == 0u) {
+            frame(cut_sample);
+            assert(g_voice == 99u);
+        }
     }
     g_mode = SAT_AUDIO_STREAMED;
 }
@@ -288,6 +273,7 @@ static void change(void) {
     g_bad_bank = true;
     sor1_sat_sound_switch();
     frame(NULL);
+    frame(NULL);
     assert(g_level == 10u); /* the new stream is in the fade too */
     sor1_w8(FADE, 0u);
     assert(sor1_sat_sound_stats()->switches == 4u && sor1_sat_sound_stats()->switch_failures == 1u);
@@ -295,7 +281,6 @@ static void change(void) {
 
 int main(void) {
     songs();
-    refills();
     writes();
     samples();
     change();

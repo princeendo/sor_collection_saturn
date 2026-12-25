@@ -2,10 +2,11 @@
  * SoR1's sound on the Saturn (M3.3-audio): the native driver (src/sor1/sound) with its
  * device writes turned into the SCSP's by sat_audio.
  *
- * The VBlank handler ends with the driver ($019D16), so its frame runs in
- * sor1_sat_sound_frame, after the picture's commit: the game sees the same work RAM, and
- * the sprites' plot starts earlier (D-137). The whole driver runs in both modes, so its
- * memory is the cartridge's in both.
+ * The VBlank handler ends with the driver ($019D16). Its frame runs in sor1_sat_sound_work,
+ * while the picture's sprites plot and before the VBlank that shows them: the game sees the
+ * same work RAM, no picture waits for it, and it may end after that VBlank. What it wrote
+ * reaches the SCSP in sor1_sat_sound_frame, always at the VBlank, so the tempo is even. The
+ * whole driver runs in both modes, so its memory is the cartridge's in both.
  *
  *   Synthesized  every write goes to ym_scsp; the Z80's samples play on the PCM slot
  *   Streamed     the music is AUDIO/S1_xx.ADP, so its own writes go nowhere: the effects take
@@ -30,7 +31,6 @@ enum {
     MUSIC_FM3 = 0xFFF0A0, MUSIC_FM4 = 0xFFF0D0, TAKEN = 0x01,
     FADE_STEPS = 16, STEP_TL = 2, /* the driver's step, 0.75 dB, in the SCSP's 0.375 dB */
     SAMPLE = 0x1FFF, SAMPLE_PLAYS = 0x1FF6, FIRST_EFFECT = 0x86, NO_SAMPLE = 0x85,
-    DRIVER_LONG = 80, REFILL_WAITS = 15, /* a frame is 3,507 of these ticks */
 };
 
 /* The YM2612 and the PSG as the driver left them, for a change of mode. */
@@ -44,6 +44,7 @@ static uint8_t s_left;     /* frames that $A01FF6 still says an effect's sample 
 static uint8_t s_level;    /* of the stream's fade */
 static bool s_starting;
 static int s_switch = -1;
+static int s_voice = -1;   /* the sample to play on the voice slot */
 sor1_sat_sound_stats_t g_sor1_sound_stats; /* sor1_slice_check.sh reads it */
 
 static bool synth(void) { return sat_audio_mode() == SAT_AUDIO_SYNTHESIZED; }
@@ -92,12 +93,13 @@ static void z80_w8(void *ctx, uint16_t addr, uint8_t value) {
     const bool effect = value >= FIRST_EFFECT;
     s_left = effect ? k_frames[(value - FIRST_EFFECT) % sizeof k_frames] : 0u;
     if (value == NO_SAMPLE) {
+        s_voice = -1;
         sat_audio_fx_sample_stop();
         return;
     }
     const unsigned entry = value - (effect ? 0x82u : 0x81u);
     if (synth()) (void)sat_audio_fx_sample(entry);
-    else if (effect) g_sor1_sound_stats.samples += sat_audio_voice_play(entry);
+    else if (effect) s_voice = (int)entry;
 }
 
 static uint8_t z80_r8(void *ctx, uint16_t addr) {
@@ -227,23 +229,23 @@ static void stream_frame(void) {
     }
 }
 
-void sor1_sat_sound_frame(void) {
+void sor1_sat_sound_work(void) {
+    const uint16_t t0 = cpu_frt_count_get();
     note_errors(true);
+    for (; s_calls != 0u; s_calls--) driver_frame();
+    sat_audio_update();
+    if (!synth()) stream_frame();
+    g_sor1_sound_stats.work_ticks = (uint16_t)(cpu_frt_count_get() - t0);
+}
+
+void sor1_sat_sound_frame(void) {
     if (s_switch >= 0) {
         do_switch((sat_audio_mode_t)s_switch);
         s_switch = -1;
     }
-    const uint16_t t0 = cpu_frt_count_get();
-    for (; s_calls != 0u; s_calls--) driver_frame();
     sat_audio_fx_flush();
-    /* The stream's refill takes up to 330 ticks and has seconds in hand: it waits for a frame in which
-     * the driver had little to do. Both together made a frame late (2p-good-ending, tick 34,006). */
-    static uint8_t s_waited;
-    const bool wait = (uint16_t)(cpu_frt_count_get() - t0) > DRIVER_LONG && s_waited < REFILL_WAITS &&
-                      sat_audio_bgm_state() == SAT_BGM_PLAYING;
-    s_waited = wait ? (uint8_t)(s_waited + 1u) : 0u;
-    if (!wait) sat_audio_update();
-    if (!synth()) stream_frame();
+    if (s_voice >= 0) g_sor1_sound_stats.samples += sat_audio_voice_play((unsigned)s_voice);
+    s_voice = -1;
 }
 
 const sor1_sat_sound_stats_t *sor1_sat_sound_stats(void) { return &g_sor1_sound_stats; }
