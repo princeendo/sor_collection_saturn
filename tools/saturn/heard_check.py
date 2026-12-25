@@ -13,6 +13,11 @@ there, at the level SFX.PAK gives it: a level alone would take another effect fo
 
     python -m tools.saturn.heard_check CAPTURE.wav EVENTS.log LATE.csv AUDIO_DIR
 
+A song that goes round must be the same play after each seam (the loop's end, the
+rejoin): within SEAM_LOOK of it the stream, taken away as it was found at the song's
+start, leaves nothing in a block without effects. A sample dropped or repeated, or a
+gap, leaves the song's level in all of them.
+
 AUDIO_DIR holds AUDIO/ and SOR1/SFX.PAK.
 
 ``--synth``: the music is no stream, so a key cannot be told from it. Then only the
@@ -45,6 +50,7 @@ from tools.saturn.audio_gate import (
 
 FRAME = 44100 * 263 * 1708 / 26874100  # output samples in a Saturn NTSC frame
 EFFECT_LEVEL = 20  # RMS; no effect leaves 7, the last keys of one that dies away 29
+SEAM_LOOK = 15  # seconds
 TL_DB = 0.375
 START_FRAMES = 90  # a stream starts within these after its request
 QUIET_TICKS = 150  # an effect's sound is over so long after its last key on
@@ -167,6 +173,9 @@ def check(
     songs: list[tuple[int, str, float, bool]] = []
     low, quiet, waits = [], [], []
     gains: list[tuple[float, int]] = []
+    seams: list[
+        tuple[int, str, float, float]
+    ] = []  # left just after it, least after it
     count, worst = 0, 1e9
     # Synthesized's sound follows its request by up to two frames, Streamed's by none.
     lags = range(-45, 46, 3) if audio else range(-45, 1500, 3)
@@ -206,6 +215,18 @@ def check(
             heard_db = max(fits[2], fits[5])
             songs.append((tick, f"{value:02X}", round(heard_db, 1), heard_db <= -10))
             waits.append(round((fits[0] - sample(tick)) / FRAME, 1))
+            body = [] if wraps < 1 or not hdr.looping else range(wraps)
+            for at in (
+                round(fits[0] + (hdr.loop_end + n * loop + rejoin) / SLOT_STEP)
+                for n in body
+                for rejoin in (0, hdr.loop_head_bytes)
+            ):
+                left = [
+                    round(level(cap, n, ref, fits, 0), 1)
+                    for n in range(at + 10, min(at + SEAM_LOOK * RATE, last - WIN), WIN)
+                ]
+                if left:
+                    seams.append((tick, f"{value:02X}", left[0], min(left)))
         elif what in ("voice", "sample"):
             after = [e for e in events[i + 1 :] if e[1] == what][:1]
             if after and after[0][0] == tick:
@@ -233,6 +254,8 @@ def check(
     return {
         "songs": songs,
         "frames_to_start": waits,
+        "seams": seams,
+        "seams_hold": all(m[3] < EFFECT_LEVEL for m in seams),
         "clipped_samples": full,
         "songs_heard": all(s[3] for s in songs),
         "samples": len(gains),
@@ -280,7 +303,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     bank = read_bank((a.audio / "SOR1" / "SFX.PAK").read_bytes())
     out = check(cap, events, frames, find_first(cap, events, frames), audio, bank)
     print(json.dumps(out, indent=1))
-    return 0 if out["songs_heard"] and not out["effects_low"] else 1
+    return (
+        0 if out["songs_heard"] and out["seams_hold"] and not out["effects_low"] else 1
+    )
 
 
 if __name__ == "__main__":
