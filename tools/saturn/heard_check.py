@@ -46,7 +46,7 @@ import zlib
 from array import array
 from collections.abc import Sequence
 from dataclasses import replace
-from operator import sub
+from operator import itemgetter, mul, sub
 from pathlib import Path
 
 from tools.pack import adp, sfx_pak
@@ -59,7 +59,6 @@ from tools.saturn.audio_gate import (
     best_tau,
     both,
     find_play,
-    fit,
     model,
 )
 
@@ -117,12 +116,24 @@ def find_stream(music: Channels, near: int, ref: Channels) -> list[float]:
     """The play's start, gain and residual (dB) in both channels, from 1 s of it on."""
     ch, rf = music[0], ref[0]
     lags = range(near, near + round(START_FRAMES * FRAME), 4)
-    coarse = sorted(lags, key=lambda t: fit(rf, ch, t, t + RATE, 200)[1])[:20]
-    start = min(coarse, key=lambda t: fit(rf, ch, t, t + RATE, FIT)[1])
+    # Samples spread over 1.5 s: a few milliseconds of a held bass fit at many lags.
+    at = [i for i in range(lags[-1], lags[-1] + 3 * RATE // 2, 211) if i < len(ch)]
+    ys = [ch[i] for i in at]
+
+    def apart(t: int) -> float:
+        ms = [model(rf, i, t) for i in at]
+        both_ways = sum(map(mul, ms, ys))
+        return -both_ways * abs(both_ways) / (sum(map(mul, ms, ms)) or 1)
+
+    coarse = sorted(lags, key=apart)[:20]
+    # Two samples off, the right lag can fit worse than a wrong one: move each a little.
+    near_by = [best_tau(rf, ch, t, t + RATE, 1000, 2, 0.5) for t in coarse]
+    start = round(min(near_by, key=itemgetter(2))[0])
     out: list[float] = []
     for c, r in zip(music, ref, strict=True):
         tau, _, _ = best_tau(r, c, start, start + RATE, FIT, 20, 1.0)
-        tau, g, res = best_tau(r, c, tau, start + RATE, FIT, 1.0, 0.05)
+        tau, _, _ = best_tau(r, c, tau, start + RATE, FIT, 1.0, 0.05)
+        tau, g, res = best_tau(r, c, tau, start + RATE, FIT, 0.05, 0.005)
         out += [tau, g, 10 * math.log10(res) if res > 0 else -999.0]
     return out
 
