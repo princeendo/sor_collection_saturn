@@ -116,7 +116,7 @@ def silent(blob: bytes) -> bytes:
 def find_stream(music: Channels, near: int, ref: Channels) -> list[float]:
     """The play's start, gain and residual (dB) in both channels, from 1 s of it on."""
     ch, rf = music[0], ref[0]
-    lags = range(near, near + round(START_FRAMES * FRAME), 20)
+    lags = range(near, near + round(START_FRAMES * FRAME), 4)
     coarse = sorted(lags, key=lambda t: fit(rf, ch, t, t + RATE, 200)[1])[:20]
     start = min(coarse, key=lambda t: fit(rf, ch, t, t + RATE, FIT)[1])
     out: list[float] = []
@@ -295,21 +295,22 @@ def check(
         n0 = sample(tick) + late
         if what == "song":
             stop = next((e[0] for e in later if e[1] in ("song", "stop")), None)
-            a, b = sample(tick), sample(stop) if stop is not None else end
+            # A stop in the tick after a late one is heard before that one's extra
+            # frames: the song is judged up to the frame its last tick starts at.
+            a, b = sample(tick), sample(stop - 1) if stop is not None else end
             row: dict[str, object] = {"tick": tick, "song": f"{value:02X}"}
             row["clipped"] = sum(abs(v) >= CLIP for c in cap for v in c[a:b])
             if effects is None:
                 heard = max(level(cap, n) for n in range(a, min(b, a + 3 * RATE), WIN))
                 row |= {"level": round(heard), "ok": heard >= 100}
             else:
-                # A stream stops in the frame before the one where a sample sounds.
                 blob = (audio / f"S1_{value:02X}.ADP").read_bytes()
                 steps = [
                     (sample(t), v)
                     for t, w, v in later
                     if w == "level" and sample(t) < b
                 ]
-                row |= judge_song(cap, effects, late, blob, a + 740, b - 1480, steps)
+                row |= judge_song(cap, effects, late, blob, a + 740, b - 740, steps)
             songs.append(row)
         elif what in ("voice", "sample"):
             after = next((e[0] for e in later if e[1] == what), None)
