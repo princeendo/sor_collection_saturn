@@ -137,6 +137,10 @@ static void stages(void) {
     assert(!sor1_user_frame(&save, 0u, 0u));
     sor1_w16(MODE, 0x18u);
     assert(sor1_user_frame(&save, 0u, 0u) && !sor1_user_frame(&save, 0u, 0u)); /* once */
+    sor1_w32(TABLE, 0x00200000u); /* a new score is seen at the next change of mode */
+    assert(!sor1_user_frame(&save, 0u, 0u));
+    sor1_w16(MODE, 0x0Cu);
+    assert(sor1_user_frame(&save, 0u, 0u) && save.scores[ED_SOR1_USA][0].score == 200000u);
 
     /* the start stage: at the menu, but not on the way back from the options */
     static const struct { uint16_t before; uint8_t start; uint16_t want; } k_start[] = {

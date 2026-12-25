@@ -107,6 +107,7 @@ bool sor1_user_frame(sat_save_t *save, uint8_t edition, uint8_t start_stage) {
     if (mode == MENU && s_mode != MENU && s_mode != OPTIONS && start_stage >= 2u && start_stage <= 8u) {
         sor1_w16(STAGE, start_stage - 1u);
     }
+    const bool moved = mode != s_mode; /* the ten rows cost too much to look at on every tick */
     s_mode = mode;
     if (mode == PLAY && sor1_r8(DEMO) == 0u && stage < 8u) {
         for (uint32_t p = 0; p < 2u; p++) {
@@ -116,5 +117,5 @@ bool sor1_user_frame(sat_save_t *save, uint8_t edition, uint8_t start_stage) {
             s_changed = true;
         }
     }
-    return mode != PLAY && mode != BONUS && sor1_user_changed(save, edition);
+    return moved && mode != PLAY && mode != BONUS && sor1_user_changed(save, edition);
 }
