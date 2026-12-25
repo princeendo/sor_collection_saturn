@@ -2,10 +2,12 @@ r"""Is every sound that SoR1's driver asks the Saturn for in the recording, at i
 
 EVENTS.log comes from tests/parity/sor1_sat_sound_run.c (SOUND_LOG): the tick of
 every song, stop, fade step, sample ("voice") and FM key on that sor1_sat_sound.c
-passes to the SCSP over a whole route. LATE.csv is the same route's slice check: a
-late tick takes more than one frame. The recording is the same route's, 44.1 kHz.
+passes to the SCSP over a whole route. LATE is the recording's own save
+state (mcs/*.mca, of a build with SOR1_LATE_TABLE), or the late.csv of a slice check
+of the same run: a late tick takes more than one frame. The recording is the same
+route's, 44.1 kHz.
 
-    python -m tools.saturn.heard_check CAPTURE.wav EVENTS.log LATE.csv AUDIO_DIR \
+    python -m tools.saturn.heard_check CAPTURE.wav EVENTS.log LATE AUDIO_DIR \
         --effects EFFECTS.wav
 
 EFFECTS.wav is a second recording of the same disc, but with streams that are silent
@@ -48,6 +50,7 @@ from operator import sub
 from pathlib import Path
 
 from tools.pack import adp, sfx_pak
+from tools.saturn import sor1_late
 from tools.saturn.audio_gate import (
     FIT,
     RATE,
@@ -406,10 +409,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         for path in sorted((a.paths[0] / "AUDIO").glob("S1_*.ADP")):
             (a.paths[1] / "AUDIO" / path.name).write_bytes(silent(path.read_bytes()))
         return 0
-    capture, log, late_csv, audio = a.paths
+    capture, log, late_path, audio = a.paths
     events = read_events(log.read_text())
-    with late_csv.open() as f:
-        late = [(int(r["tick"]), int(r["frames"])) for r in csv.DictReader(f)]
+    if late_path.suffix == ".mca":
+        late = sor1_late.of_state(late_path)
+    else:
+        with late_path.open() as f:
+            late = [(int(r["tick"]), int(r["frames"])) for r in csv.DictReader(f)]
     cap, frames = open_wav(capture), tick_frames(late, events[-1][0])
     bank = read_bank((audio / "SOR1" / "SFX.PAK").read_bytes())
     effects = open_wav(a.effects) if a.effects else None

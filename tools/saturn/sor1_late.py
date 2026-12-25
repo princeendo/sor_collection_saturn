@@ -15,6 +15,7 @@ from tools.saturn.sor2_slice_probe import (
     HIGH_WRAM,
     HIGH_WRAM_SIZE,
     _swap16,
+    read_state,
 )
 
 ROW = struct.Struct(">2I6H4B")
@@ -54,6 +55,11 @@ def rows(ram: bytes) -> list[dict[str, int]]:
             return table
         at = ram.find(b"S1LATE01", at + 1)
     raise ValueError("no late table: not a build with SOR1_LATE_TABLE")
+
+
+def of_state(path: Path) -> list[tuple[int, int]]:
+    """Each late tick and the frames it took, from a save state."""
+    return [(r["tick"], r["frames"]) for r in rows(_high_wram(read_state(path)))]
 
 
 def join(
