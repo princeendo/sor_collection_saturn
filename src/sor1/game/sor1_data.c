@@ -5,9 +5,9 @@ enum { MAX_PACKS = 4, KIND_STAGE = 3 }; /* ART.PAK's kind: unpacked streams */
 static sat_spak_t s_packs[MAX_PACKS];
 static uint32_t s_count;
 
-/* The raw cartridge bytes the last lookups found, one for each 4 KiB of addresses (every
- * 64 KiB again), so that a table read over and over is searched once. */
-enum { HITS = 16 };
+/* The raw cartridge bytes the last lookups found, one for each 512 bytes of addresses (every
+ * 32 KiB again), so that a table read over and over is searched once. */
+enum { HITS = 64 };
 static struct {
     uint32_t lo, hi;
     const uint8_t *at;
@@ -35,13 +35,9 @@ const uint8_t *sor1_unpacked(uint32_t addr, uint32_t *size, uint32_t *packed) {
     return 0;
 }
 
-const uint8_t *sor1_data(uint32_t addr, uint32_t len) {
-    addr &= 0x00FFFFFFu;
-    if (addr >= 0xFF0000u) {
-        return (addr & 0xFFFFu) + len <= SOR_GAME_WRAM_SIZE ? &g_wram[addr & 0xFFFFu] : sor1_fault(addr, len);
-    }
-    const uint32_t k = addr >> 12 & (HITS - 1u);
-    if (addr >= s_hits[k].lo && addr < s_hits[k].hi && len <= s_hits[k].hi - addr) return s_hits[k].at + (addr - s_hits[k].lo);
+/* The search, apart so that the usual lookup saves no registers. */
+static __attribute__((noinline)) const uint8_t *find(uint32_t addr, uint32_t len) {
+    const uint32_t k = addr >> 9 & (HITS - 1u);
     for (uint32_t i = 0; i < s_count; i++) {
         uint32_t size;
         if (s_packs[i].kind == KIND_STAGE) continue; /* not cartridge bytes */
@@ -54,4 +50,14 @@ const uint8_t *sor1_data(uint32_t addr, uint32_t len) {
         }
     }
     return sor1_fault(addr, len);
+}
+
+const uint8_t *sor1_data(uint32_t addr, uint32_t len) {
+    addr &= 0x00FFFFFFu;
+    if (addr >= 0xFF0000u) {
+        return (addr & 0xFFFFu) + len <= SOR_GAME_WRAM_SIZE ? &g_wram[addr & 0xFFFFu] : sor1_fault(addr, len);
+    }
+    const uint32_t k = addr >> 9 & (HITS - 1u);
+    if (addr >= s_hits[k].lo && addr < s_hits[k].hi && len <= s_hits[k].hi - addr) return s_hits[k].at + (addr - s_hits[k].lo);
+    return find(addr, len);
 }

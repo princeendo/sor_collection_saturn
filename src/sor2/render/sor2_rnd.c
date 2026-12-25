@@ -304,6 +304,21 @@ static void store_tiles(uint32_t a, const uint8_t *src, uint32_t n) {
     while (a < end) {
         uint32_t e = (a | 31u) + 1u;
         if (e > end) e = end;
+#ifdef SOR1_RENDER
+        /* A whole new tile, as nearly all are in play: not read back past the first word that differs.
+         * By words: the packs' tiles are not all on a long's boundary, and store() took those by bytes. */
+        if (e - a == 32u && ((uintptr_t)src & 1u) == 0u) {
+            const rnd_word_t *const from = (const rnd_word_t *)(const void *)src;
+            rnd_word_t *const to = (rnd_word_t *)(void *)&s_vram[a];
+            uint32_t i = 0u;
+            while (i < 16u && to[i] == from[i]) i++;
+            if (i < 16u) mark_tile(a >> 5);
+            for (; i < 16u; i++) to[i] = from[i];
+            src += 32u;
+            a = e;
+            continue;
+        }
+#endif
         if (store(a, src, e - a)) mark_tile(a >> 5);
         src += e - a;
         a = e;
@@ -1187,13 +1202,13 @@ static inline void put_row_cell(volatile uint32_t *page, uint32_t y, uint32_t cx
     }
 }
 
-#ifdef SOR1_RENDER
-/* cell / pw, for the three widths there are: the division was 5 to 9% of a frame in Stage 3. */
-#define CELL_ROW(cell, pw) ((pw) == 64u ? (cell) >> 6 : (pw) == 32u ? (cell) >> 5 : (cell) >> 7)
+/* SoR1 draws the changed cells of a pend word, which are in one row, in one loop (put_cells). */
+#if defined(SOR1_RENDER) && SOR2_RND_MUTANT == 0
+#define ROW_CELLS 1
 #else
-#define CELL_ROW(cell, pw) ((cell) / (pw))
+#define ROW_CELLS 0
 #endif
-
+#if !ROW_CELLS
 /* One Genesis cell into a map copy: its page row (and, for plane A or B,
  * the row 32 down when s_dup_have has it), repeated across the page. */
 static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
@@ -1205,7 +1220,7 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
         pw = s_win_w;
         ph = 32u;
         cx = cell & (pw - 1u);
-        cy = CELL_ROW(cell, pw);
+        cy = cell / pw;
         if (cy >= 32u) return;
         base = s_win_base;
         page = (volatile uint32_t *)MAP_W(copy);
@@ -1214,7 +1229,7 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
         pw = s_plane_w;
         ph = s_plane_h;
         cx = cell & (pw - 1u);
-        cy = CELL_ROW(cell, pw);
+        cy = cell / pw;
         if (cy >= ph) return;
         base = plane == PA ? s_rng[2].lo : s_rng[3].lo;
         page = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : MAP_B(copy));
@@ -1237,6 +1252,41 @@ static void put_cell(unsigned plane, unsigned copy, uint32_t cell) {
         put_row_cell(page, cy + 32u, cx, pw, v);
     }
 }
+#else
+/* put_cell for each of the cells `m` (bits) of pend word `w`. */
+static void put_cells(unsigned plane, unsigned copy, uint32_t w, uint32_t m) {
+    const uint32_t pw = plane == PW ? s_win_w : s_plane_w;
+    const uint32_t cell = w << 5, cy = pw == 64u ? w >> 1 : pw == 32u ? w : w >> 2;
+    if (cy >= (plane == PW ? 32u : s_plane_h)) return;
+    const uint32_t base = plane == PW ? s_win_base : s_rng[2u + plane].lo;
+    const uint32_t chars = ((plane == PB ? B1_CHARS : B0_CHARS) & 0x7FFFFu) >> 5;
+    const uint16_t *e = (const uint16_t *)(const void *)&s_vram[(base + cell * 2u) & 0xFFFEu];
+    volatile uint32_t *d = (volatile uint32_t *)(plane == PA ? MAP_A(copy) : plane == PB ? MAP_B(copy) : MAP_W(copy));
+    uint32_t cx = cell & (pw - 1u);
+    if (cx >= 64u) {
+        d += WIDE / 4u;
+        cx -= 64u;
+    }
+    d += (cy << 6) + cx;
+    const bool dup = plane != PW && s_plane_h == 32u && (s_dup_have[plane][copy] & k_bit[cy]) != 0u;
+    const uint32_t n = (uint32_t)__builtin_popcount(m) * (pw == 32u ? 2u : 1u) * (dup ? 2u : 1u);
+    s_stats.map_cells += n;
+    s_stats.cost += n;
+    for (; m != 0u; m >>= 1, e++, d++) {
+        if ((m & 1u) == 0u) continue;
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+        const uint32_t v = s_pnd_hi[*e >> 8] + chars + (*e & 0xFFu);
+#else
+        const uint32_t v = s_pnd_hi[*e & 0xFFu] + chars + (*e >> 8);
+#endif
+        d[0] = v;
+        if (pw == 32u) d[32] = v;
+        if (!dup) continue;
+        d[2048] = v; /* 32 rows down */
+        if (pw == 32u) d[2080] = v;
+    }
+}
+#endif
 
 /*
  * Source row `cy` of a plane (`pw` cells at `base`) into page row `y`, and
@@ -1377,9 +1427,13 @@ static void build_maps(void) {
                 uint32_t m = pend[w];
                 if (m == 0u) continue;
                 pend[w] = 0u;
+#if ROW_CELLS
+                put_cells(p, back, w, m);
+#else
                 for (uint32_t bit = 0; m != 0u; bit++, m >>= 1) {
                     if ((m & 1u) != 0u) put_cell(p, back, (w << 5) | bit);
                 }
+#endif
             }
             s_pend_n[p][back] = 0u;
             wrote = true;
