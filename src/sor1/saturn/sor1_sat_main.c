@@ -548,7 +548,8 @@ int main(void) {
         const bool paused_before = sor1_user_paused();
         const int alive = lost || sor_fiber_resume(&s_fiber);
         s_in_fiber = false;
-        sor2_pause_after(&s_pause, paused_before, sor1_user_paused(), (uint16_t)(buttons[0] | buttons[1]));
+        /* Only a Start sets SoR1's flag, but it may do so a tick late ($FFFA47 keeps it): so not by this tick's pads. */
+        sor2_pause_after(&s_pause, paused_before, sor1_user_paused(), SOR2_PAD_START);
         if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
 #ifdef SOR1_HOLD_LIFE
