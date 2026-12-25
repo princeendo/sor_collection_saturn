@@ -2167,3 +2167,14 @@ in play. Taking the table as one event and redrawing only a moved table's cells 
 every line; it now walks only lines that lose dots, and is on time in the same three games. The busiest play tick takes 69% of a frame in `Smooth` and 79% in `Original`, both with two players.
 The logic does write registers 16 (the planes' size) and 18 (the panel's height) with the display on.
 Record: [m3.3-video.md](../research/m3.3-video.md).
+
+## D-149 — *SoR1*: the control option turns A, B and C round in play, and Start may pause one tick late (M3.3-user, 2026-12-24)
+
+**Verified (Host for the original's code on a reference route, Emulator for the Saturn).** The control option (`$FFFFC8`, 0-2) changes
+the three buttons between the pad and the player (`$00568A`), not in the menus. The back attack is the player's B and C together (`$00322A`), so
+one button for it must send A+B under option 1 and A+C under option 2. Under option 2 the pad's own B+C is a plain blow.
+Of the game's own work only Start sets the pause flag (`$FFFA46`), so a menu over the pause can open on the flag alone. It must not ask for a Start in the same
+tick: in the walk into a stage the game keeps the press in `$FFFA47` and pauses one tick later.
+The ten best scores (`$FFFF4A`, 12 bytes each) fit `SOR_COLL_01`'s `scores[edition]`, with the stage and the level in the fourth byte of the name; its
+layout and version are unchanged. **Not covered:** a console.
+Record: [m3.3-user.md](../research/m3.3-user.md).
