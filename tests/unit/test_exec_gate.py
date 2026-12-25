@@ -577,7 +577,7 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
         assert failed(exec_gate.check_room_long, long | change) == 1, change
     games = ROOM_DIAG | {
         **{"room_songs": 43, "room_heard_sor1": 0x1FFFF, "room_samples": 123},
-        **{"room_heard_synth1": 0x1FFFF, "room_effects": 150},
+        **{"room_heard_synth1": 0x1FFFF, "room_effects": 204},
     }
     assert failed(exec_gate.check_room_games, games) == 0
     for change in (
@@ -587,7 +587,7 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
         {"room_heard_synth": 0},
         {"room_heard_synth1": 0xFFFF},
         {"room_samples": 122},
-        {"room_effects": 149},
+        {"room_effects": 203},
     ):
         assert failed(exec_gate.check_room_games, games | change) == 1, change
 

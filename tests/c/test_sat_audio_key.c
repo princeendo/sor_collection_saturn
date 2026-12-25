@@ -87,7 +87,7 @@ int main(void) {
     /* What the slot plays: every field of the entry. */
     static const sat_sfx_entry_t k_fields[2] = {
         { .offset = 0x11234u, .samples = 0x3456u, .loop_start = 0x789u, .pitch = 0x7123u, .level = 6u, .flags = SAT_SFX_LOOP },
-        { .offset = 0x20u, .samples = 9u, .pitch = 0x0801u, .level = 3u, .flags = SAT_SFX_16BIT },
+        { .offset = 0x20u, .samples = 5000u, .pitch = 0x0801u, .level = 3u, .flags = SAT_SFX_16BIT },
     };
     memcpy(s_sfx_table, k_fields, sizeof k_fields);
     s_sfx_count = 2u;
@@ -122,7 +122,7 @@ int main(void) {
         sat_audio_fx_flush();
         entry_plays(g_pcm, &k_fields[n], SAT_AUDIO_SYNTH_SFX_BANK);
     }
-    assert(s_pcm_left == 1u && !sat_audio_fx_sample(2u)); /* 9 samples at 88.3 kHz */
+    assert(s_pcm_left == 4u && !sat_audio_fx_sample(2u)); /* 3.4 at 88,286 Hz */
     sat_audio_fx_reg(1u, 0xA5u, 0x22u);
     sat_audio_fx_reg(0u, 0x40u, 0x33u);
     assert(s_ym.regs[1][0xA5] == 0x22u && s_ym.regs[0][0x40] == 0x33u);

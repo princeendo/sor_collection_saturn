@@ -1010,7 +1010,7 @@ def check_room_games(d: dict[str, int], cart: str) -> list[Check]:
         ),
         (
             "samples and effects of both",
-            (d["room_samples"], d["room_effects"]) == (123, 150),
+            (d["room_samples"], d["room_effects"]) == (123, 204),
             f"{d['room_samples']}, {d['room_effects']}",
         ),
     ]
