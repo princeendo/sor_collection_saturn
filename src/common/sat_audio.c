@@ -370,6 +370,13 @@ load_streamed(void *ctx)
         MEMORY_WRITE(16, SOUND_RAM + SAT_AUDIO_PSG_SQUARE + 2u * i,
             i < SAT_AUDIO_PSG_SQUARE_N / 2u ? 0x6000u : 0xA000u);
     }
+    /* Synthesized leaves its operators' modulation, LFO and DSP input behind (a slot's words
+     * 0x0E, 0x12 and 0x14), and no write of this mode's sets them: the stream would be noise. */
+    for (unsigned k = 0; k < 32u; k++) {
+        slot_write(k, 0x0Eu, 0u);
+        slot_write(k, 0x12u, 0u);
+        slot_write(k, 0x14u, 0u);
+    }
     /* The live effects' slots and tables; the white noise follows the bank. */
     const uint32_t noise = SAT_AUDIO_SFX_BANK + (*bank_ok ? (s_sfx_bytes + 1u) & ~1u : 0u);
     s_fx = noise + SAT_AUDIO_FX_NOISE_BYTES <= SAT_AUDIO_SFX_BANK_END;

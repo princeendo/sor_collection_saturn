@@ -1,4 +1,4 @@
-"""heard_check finds songs, seams, samples and effects at their ticks, and a missing one."""
+"""heard_check finds songs, seams, samples and effects at their ticks, or misses it."""
 
 import json
 import random
