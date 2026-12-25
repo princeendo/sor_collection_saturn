@@ -122,8 +122,9 @@ def find_stream(music: Channels, near: int, ref: Channels) -> list[float]:
 
     def apart(t: int) -> float:
         ms = [model(rf, i, t) for i in at]
-        both_ways = sum(map(mul, ms, ys))
-        return -both_ways * abs(both_ways) / (sum(map(mul, ms, ms)) or 1)
+        both_ways: float = sum(map(mul, ms, ys))
+        power: float = sum(map(mul, ms, ms)) or 1.0
+        return -both_ways * abs(both_ways) / power
 
     coarse = sorted(lags, key=apart)[:20]
     # Two samples off, the right lag can fit worse than a wrong one: move each a little.
