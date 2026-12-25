@@ -81,7 +81,7 @@ SRGB = "/System/Library/ColorSync/Profiles/sRGB Profile.icc"
 GAMES = ("SOR1", "SOR2", "SOR3")
 TABLES = REPO / "tools" / "pack" / "bgm_tables.json"
 COMPOSERS = {"Yuzo Koshiro": 1, "Motohiro Kawashima": 2}
-TITLE = 35  # and a NUL; the room's column
+TITLE = 29  # what fits the room's panel; the entry has space for 35 and a NUL
 
 
 def check_whole(path: Path, data: bytes) -> None:

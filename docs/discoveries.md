@@ -2153,7 +2153,8 @@ ticks in play, where the cartridge takes about one frame. Every late tick is lis
 
 ## D-147 — *SoR2*'s native sound driver: a song's first tick takes about half a frame (M1.3-sound, 2026-12-24)
 
-**Verified (Emulator, the Sound Room).** With its register writes, the first tick of a song in Synthesized mode took up to 1,632 FRT/128 ticks of the 3,507 in a
-frame (1,109 for the driver and 520 for the writes in one that was measured apart). Later ticks with new notes and instruments on most channels are nearly as long.
+**Verified (Emulator, the Sound Room).** With its register writes, the first tick of a song in Synthesized mode took 1,626 FRT/128 ticks of the 3,507 in a
+frame, in the longest frame of the first run. Later ticks with new notes and instruments on most channels can take longer: a frame of the room with one of them
+took 1,928 in all.
 The Sound Room lets the writes of such a tick go out one frame later. The games do not do this.
 Record: [m1.3-sound.md](../research/m1.3-sound.md#long-ticks).
