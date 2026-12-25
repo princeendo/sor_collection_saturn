@@ -188,11 +188,11 @@ int main(void) {
         cells += stale_cells();
     }
     audit();
-    printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles, %lu stale cells\n", s_pictures, s_wrong, stale,
-           cells);
+    printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles, %lu stale cells; %lu maps or line tables drawn while shown\n", s_pictures, s_wrong, stale,
+           cells, s_torn);
     const bool edges = list_edges();
     if (!edges) printf("a sprite list's edges are wrong\n");
     const bool counted = audit_counts();
     if (!counted) printf("the audit misses a store to the scroll table\n");
-    return edges && counted && s_wrong == 0u && stale == 0u && cells == 0u && s_pictures > 2000u ? 0 : 1;
+    return edges && counted && s_wrong == 0u && stale == 0u && cells == 0u && s_torn == 0u && s_pictures > 2000u ? 0 : 1;
 }

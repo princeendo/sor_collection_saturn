@@ -212,11 +212,28 @@ static void pictures_before(unsigned long tick) {
     s_now = tick;
     s_handler = true;
 }
+/* The maps and line scroll tables on the screen: a build draws only into the other copy, as the picture still shows. */
+static unsigned long s_torn;
+static void build_unseen(void) {
+    static uint8_t was[5][0x4000];
+    const unsigned c = (g_sat.regs.mpabn0 >> 2) & 1u; /* the copy that the registers show */
+    const void *const at[5] = { (const void *)MAP_A(c), (const void *)MAP_W(c), (const void *)MAP_B(c),
+                                (const void *)(MAP_A(c) + WIDE), (const void *)(MAP_B(c) + WIDE) };
+    const bool seen = g_sat.disp != 0u, lines = seen && (g_sat.regs.scrctl & 0x0202u) != 0u;
+    static uint8_t line[2][4u * PIC_H];
+    const uint16_t *const la = &g_sat.regs.lsta0u, *const lb = &g_sat.regs.lsta1u;
+    const uint8_t *const table[2] = { &g_sat.vdp2[(uint32_t)la[0] << 16 | la[1]], &g_sat.vdp2[(uint32_t)lb[0] << 16 | lb[1]] };
+    for (unsigned i = 0; lines && i < 2u; i++) memcpy(line[i], table[i], sizeof line[i]);
+    for (unsigned i = 0; seen && i < 5u; i++) memcpy(was[i], at[i], sizeof was[i]);
+    sor2_rnd_build();
+    for (unsigned i = 0; seen && i < 5u; i++) s_torn += memcmp(was[i], at[i], sizeof was[i]) != 0;
+    for (unsigned i = 0; lines && i < 2u; i++) s_torn += memcmp(line[i], table[i], sizeof line[i]) != 0;
+}
 static void pictures(unsigned long tick) {
     sor2_vdp_port_flush();
     s_handler = false;
     s_video.vblank_in++;
-    sor2_rnd_build();
+    build_unseen();
     if (tick % s_every != 0u) return;
     picture(tick, false);
     if (!s_display) return;

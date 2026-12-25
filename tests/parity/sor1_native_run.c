@@ -349,9 +349,9 @@ int main(int argc, char **argv) {
         for (int i = 10; i > 1; i--) args[i] = args[i - 1];
         args[1] = "--hold-life";
     }
-    const bool pass = run_mdrt_main(s_hold ? 11 : 10, args) == 0 && s_ticks != 0u && s_wrong == 0u;
+    const bool pass = run_mdrt_main(s_hold ? 11 : 10, args) == 0 && s_ticks != 0u && s_wrong == 0u && s_torn == 0u;
     if (s_every != 0u) {
-        printf("pictures: %lu, %lu of them wrong\n", s_pictures, s_wrong);
+        printf("pictures: %lu, %lu of them wrong; %lu maps or line tables drawn while shown\n", s_pictures, s_wrong, s_torn);
         audit();
     }
     printf("%s %s: %lu ticks, %lu of them lost, "

@@ -44,8 +44,10 @@
  * - Column scroll (register 11 bit 2): plane A's 2-cell columns through
  *   the NBG0 vertical cell scroll table (only Stage 3's ship uses it).
  *
- * Not drawn (counted in stats.unsupported): H32, 128-cell planes, shadow/highlight, interlace; in a line
- * scroll mode the window region's plane B uses line 0's scroll.
+ * Not drawn (counted in stats.unsupported): H32, planes 128 cells wide
+ * (SOR1_RENDER draws them), shadow/highlight, interlace. Not drawn and not
+ * counted: rows 64 to 127 of a plane 128 cells high; in a line scroll mode
+ * the window region's plane B uses line 0's scroll.
  *
  * SOR2_RND_MUTANT (picture-check failure cases only, never in a build):
  *   1  plane A's priority bit is dropped (every plane A cell low)

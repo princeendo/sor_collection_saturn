@@ -59,7 +59,7 @@ enum {
 #define WIDE 0x0C000UL
 #endif
 
-/* VDP1 VRAM: two 64 KiB character stores. */
+/* VDP1 VRAM: two 64 KiB character stores; SOR1_RENDER uses the first alone. */
 #define V1_STORE(s) ((s) != 0u ? 0x20000UL : 0x10000UL)
 #define VDP1_EDSR_CEF 0x0002u
 
@@ -1460,7 +1460,8 @@ static void build_maps(void) {
     }
 }
 
-/* A table's `n` words from s_vram (its base is a multiple of 512, and it ends inside). */
+/* A table's `n` words from s_vram. It ends inside with 40 cells across; with 32, which is not
+ * drawn, the read of the sprites' may run 128 bytes on into the renderer's own data. */
 #if defined(SOR1_RENDER) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #define TABLE_WORDS(to, a, n) memcpy((to), &s_vram[a], 2u * (n))
 #else
