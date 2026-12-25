@@ -84,6 +84,7 @@ static void song(void) { /* a stop, then the voices */
     sor1_w8(FADE, 0u);
     sor1_w8(PAUSED, 0u);
     sor1_w32(MUSIC_VOICES, 0x74000u);
+    sor1_w8(0xFFF1C0u, 0x80u); /* the last of its tracks */
 }
 static void stop(void) {
     song();
@@ -203,7 +204,8 @@ static void writes(void) {
     for (uint32_t i = 0; i < g_yms; i++) {
         assert(g_ym[i].reg == 0x28u ? g_ym[i].value == 0xF4u : g_ym[i].part == 1u && (g_ym[i].reg & 3u) == 0u);
     }
-    sor1_w8(MUSIC_FM4, 0x80u);
+    sor1_w8(MUSIC_FM3, 0u);
+    sor1_w8(MUSIC_FM4, 0u);
 }
 
 static uint8_t g_ask;
@@ -312,6 +314,15 @@ static void change(void) {
     assert(g_level == 10u); /* the new stream is in the fade too */
     sor1_w8(FADE, 0u);
     assert(sor1_sat_sound_stats()->switches == 4u && sor1_sat_sound_stats()->switch_failures == 1u);
+
+    sor1_sat_sound_switch();
+    frame(NULL);
+    /* A song that plays once has ended: only an effect's track runs. */
+    for (uint32_t at = MUSIC_TRACKS; at < MUSIC_END; at += TRACK) sor1_w8(at, 0u);
+    sor1_w8(0xFFF1F0u, 0x80u);
+    sor1_sat_sound_switch();
+    frame(NULL);
+    assert(g_mode == SAT_AUDIO_STREAMED && g_song == 0u);
 }
 
 int main(void) {

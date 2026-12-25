@@ -29,6 +29,7 @@ enum {
     FADE = 0xFFF002, PAUSED = 0xFFF007, QUEUE = 0xFFF00A,
     MUSIC_VOICES = 0xFFF014, /* 0 when no song was started since the last stop */
     MUSIC_FM3 = 0xFFF0A0, MUSIC_FM4 = 0xFFF0D0, TAKEN = 0x01,
+    MUSIC_TRACKS = 0xFFF040, MUSIC_END = 0xFFF1F0, TRACK = 0x30, ON = 0x80,
     FADE_STEPS = 16, STEP_TL = 2, /* the driver's step, 0.75 dB, in the SCSP's 0.375 dB */
     SAMPLE = 0x1FFF, SAMPLE_PLAYS = 0x1FF6, FIRST_EFFECT = 0x86, NO_SAMPLE = 0x85,
 };
@@ -192,8 +193,15 @@ static void chip_again(void) {
     }
 }
 
-/* The full reset into the other mode (master plan §3.2). The driver's memory is not
- * touched: Synthesized goes on where the driver is, Streamed starts the song again. */
+static bool song_goes_on(void) {
+    for (uint32_t at = MUSIC_TRACKS; at < MUSIC_END; at += TRACK) {
+        if ((sor1_r8(at) & ON) != 0u) return true;
+    }
+    return false;
+}
+
+/* The full reset into the other mode (master plan §3.2). The driver's memory is not touched:
+ * Synthesized goes on where the driver is, Streamed starts the song again, but not one that has ended. */
 static void do_switch(sat_audio_mode_t mode) {
     sat_audio_mode_report_t rep;
     const bool ok = sat_audio_set_mode(mode, &rep);
@@ -204,7 +212,7 @@ static void do_switch(sat_audio_mode_t mode) {
     s_starting = false;
     note_errors(false);
     chip_again();
-    if (mode == SAT_AUDIO_STREAMED) stream_start();
+    if (mode == SAT_AUDIO_STREAMED && song_goes_on()) stream_start();
 }
 
 void sor1_sat_sound_switch(void) {
