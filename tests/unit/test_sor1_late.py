@@ -1,10 +1,12 @@
 """sor1_late.py: a check build's late table, joined with the cartridge's ticks."""
 
 import struct
+from pathlib import Path
 
 import pytest
 
-from tools.saturn.sor1_late import ROW, join, rows
+from tools.saturn.sor1_late import ROW, byte_of, join, rows
+from tools.saturn.sor2_slice_probe import HIGH_WRAM_SIZE, _swap16
 
 ROW2 = (2, 7014, 3, 351, 0, 0, 3507, 0, 0x16, 0, 1, 0b10100)
 
@@ -33,3 +35,16 @@ def test_rows_joined_with_the_cartridges_tick() -> None:
 def test_an_overrun_or_absent_table_is_refused(blob: bytes) -> None:
     with pytest.raises(ValueError):
         rows(blob)
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+def test_the_byte_at_a_symbol(tmp_path: Path, swapped: bool) -> None:
+    wram = bytearray(HIGH_WRAM_SIZE)
+    wram[0x100:0x108] = b"S1LATE01"
+    wram[0x42] = 1
+    blob = _swap16(bytes(wram)) if swapped else bytes(wram)
+    (tmp_path / "s").write_text("06000043 b _mode_b\n06000042 b _mode\n")
+    state = {"MAIN": {"small": b"S1LATE01", "WorkRAMH": blob}}
+    assert byte_of(state, tmp_path / "s", "_mode") == 1
+    with pytest.raises(ValueError):
+        byte_of(state, tmp_path / "s", "_mod")
