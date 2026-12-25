@@ -104,12 +104,23 @@ def test_c_suite(tmp_path: Path) -> None:
     (tmp_path / "pak").write_bytes(pack_gallery.pack_sound_room(TABLES))
     two = (*packs, "SOR2/CORE_US.PAK", "SOR2/SFX.PAK")
     (tmp_path / "all").write_bytes(disc(("sor2",), two))
-    args = [str(tmp_path / n) for n in ("both", "one", "pak", "all")]
+    s3 = [(f"AUDIO/S3_{n:02X}.ADP", header({"frames": 3000})) for n in range(60)]
+    songs = [
+        (f"AUDIO/{t['name']}.ADP", header(t))
+        for g in ("sor1", "sor2")
+        for t in TABLES[g]["tracks"]
+    ]
+    editions = ((1, 1, True, 0), (2, 2, False, 0))
+    three = manifest.build(
+        [("LAUNCHER.BIN", b"l")], [*songs, *s3, ("SOR3/SFX.PAK", b"x")], editions
+    )
+    (tmp_path / "three").write_bytes(three)
+    args = [str(tmp_path / n) for n in ("both", "one", "pak", "all", "three")]
     run = subprocess.run([str(exe), *args], capture_output=True, text=True, check=False)
     assert run.returncode == 0, run.stdout + run.stderr
-    *songs, last = run.stdout.splitlines()
+    *listed, last = run.stdout.splitlines()
     assert last == "jukebox_model OK"
-    assert songs == [
+    assert listed == [
         f"{t['name']}|{int(t['request'], 16):04X}|{t['title']}|"
         + SHOWN[t.get("composer", TABLES[g].get("composer"))]
         for g in ("sor1", "sor2")
