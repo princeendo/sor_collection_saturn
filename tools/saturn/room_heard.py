@@ -21,7 +21,7 @@ from tools.saturn.heard_check import FRAME, Channels, open_wav
 
 BLOCK = 441  # 10 ms
 SILENT = 60  # peak
-AFTER = 22  # blocks in which a sound must begin
+AFTER = 60  # blocks in which a sound must begin: one of SoR2's starts 0.5 s late
 MOST = 240  # blocks to the next press
 
 
