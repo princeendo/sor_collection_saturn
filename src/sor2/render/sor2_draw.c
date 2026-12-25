@@ -72,13 +72,11 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
             }
         }
     }
-#endif
-#ifdef SOR1_RENDER
     /*
      * Only the lines that lose dots are walked: those a mask covers, and those over 20
      * sprites or 320 dots, counted at each sprite's first line and the line after its last.
      */
-    uint8_t loses[HEIGHT];
+    uint8_t loses[HEIGHT], before[HEIGHT + 1]; /* before[y]: the losing lines above y */
     if (sor2_draw_original) {
         int16_t step_n[HEIGHT + 1], step_px[HEIGHT + 1];
         memset(step_n, 0, sizeof step_n);
@@ -99,15 +97,15 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
             step_px[y1] = (int16_t)(step_px[y1] - wd);
             if ((e[3] & 0x01FFu) == 0u) memset(&loses[y0], 1, (size_t)(y1 - y0));
         }
-        int32_t n = 0, px = 0;
+        int32_t n = 0, px = 0, lost = 0;
         for (int32_t y = 0; y < HEIGHT; y++) {
             n += step_n[y];
             px += step_px[y];
             if (n > 20 || px > WIDTH) loses[y] = 1u;
-            if (loses[y] == 0u) continue;
-            if (y < mask_lo) mask_lo = y;
-            mask_hi = y + 1;
+            before[y] = (uint8_t)lost;
+            lost += loses[y];
         }
+        before[HEIGHT] = (uint8_t)lost;
     }
 #endif
     if (sor2_draw_original) {
@@ -122,17 +120,17 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
             const uint32_t wd = (((e[1] >> 10) & 0x03u) + 1u) * 8u;
             cut[s] = false;
 #ifdef SOR1_RENDER
-            if (sy0 >= mask_hi || sy0 + (int32_t)rows <= mask_lo) continue;
+            const int32_t y0 = sy0 < 0 ? 0 : sy0;
+            const int32_t y1 = sy0 + (int32_t)rows < HEIGHT ? sy0 + (int32_t)rows : HEIGHT;
+            if (y0 >= y1 || before[y0] == before[y1]) continue;
+            memset(&keep[s][y0 - sy0], (int)wd, (size_t)(y1 - y0));
 #endif
             for (uint32_t r = 0; r < rows; r++) {
                 const int32_t y = sy0 + (int32_t)r;
                 if (y < 0 || y >= HEIGHT) continue;
                 uint32_t k = 0u;
 #ifdef SOR1_RENDER
-                if (loses[y] == 0u) {
-                    keep[s][r] = (uint8_t)wd;
-                    continue;
-                }
+                if (loses[y] == 0u) continue;
                 if ((e[3] & 0x01FFu) == 0u) masked[y] = 1u;
                 if (masked[y] != 0u) line_n[y] = 20u;
 #endif
@@ -221,6 +219,37 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
             const uint32_t cell_a = clipped ? run0 / 8u : 0u;
             const uint32_t cell_b = clipped ? (run1 - 1u) / 8u : v_cells - 1u;
             const uint32_t cells = cell_b - cell_a + 1u;
+#ifdef SOR1_RENDER
+            if (base_tile + h_cells * v_cells <= 2048u) {
+                /* The loop below for a sprite that does not wrap the tiles, with steps
+                 * in place of products: it was 10% of a frame. */
+                const uint32_t col0 = sx0 < 0 ? (uint32_t)-sx0 / 8u : 0u;
+                const uint32_t room = ((uint32_t)(WIDTH - sx0) + 7u) / 8u;
+                uint32_t col1 = (kx + 7u) / 8u;
+                if (col1 > room) col1 = room;
+                if (col1 > col0 + (limit - n)) col1 = col0 + (limit - n);
+                const uint32_t src_col = hflip ? h_cells - 1u - col0 : col0;
+                const uint32_t step = (hflip ? 0u - v_cells : v_cells) << 18;
+                uint32_t src = ((srca_base + (base_tile + src_col * v_cells + (vflip ? v_cells - 1u - cell_b : cell_a)) * 4u) << 16)
+                               | 0x100u | (cells * 8u);
+                uint32_t xy = (uint32_t)(sx0 + (int32_t)(col0 * 8u)) << 16 | (uint16_t)(sy0 + (int32_t)(cell_a * 8u));
+                for (uint32_t col = col0; col < col1; col++) {
+                    sor2_cmd_word_t *const c = cmds[n++];
+                    c[0] = c0;
+                    c[1] = c1;
+                    c[2] = src;
+                    c[3] = xy;
+                    c[4] = t4;
+                    c[5] = t5;
+                    c[6] = t6;
+                    c[7] = t7;
+                    src += step;
+                    xy += 8u << 16;
+                }
+                run0 = run1;
+                continue;
+            }
+#endif
             for (uint32_t col = 0u; col < h_cells; col++) {
                 const uint32_t src_col = hflip ? h_cells - 1u - col : col;
                 const int32_t cx = sx0 + (int32_t)(col * 8u);

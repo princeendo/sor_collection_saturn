@@ -115,6 +115,18 @@ static uint32_t stale_tiles(void) {
     return stale;
 }
 
+/* What the pictures cannot show: a sprite past tile 2047 goes on at tile 0, and a list never passes its limit. */
+static bool list_edges(void) {
+    static sor2_cmd_word_t list[24][8];
+    const uint16_t sat[4] = { 128u + 50u, 0x0F00u, 2044u, 128u + 50u }; /* 4 x 4 cells, tiles 2044 to 2047 and 0 to 11 */
+    memcpy(sor2_tables.sat, sat, sizeof sat);
+    const unsigned wrapped = sor2_draw_sprites(&s_words, true, 0u, list, 0u, 24u);
+    bool ok = wrapped == 4u && list[0][2] >> 16 == 2044u * 4u && list[1][2] >> 16 == 0u && list[3][2] >> 16 == 8u * 4u;
+    sor2_tables.sat[2] = 100u;
+    list[2][0] = 0x5A5A5A5Au;
+    return sor2_draw_sprites(&s_words, true, 0u, list, 0u, 2u) == 2u && list[2][0] == 0x5A5A5A5Au && ok;
+}
+
 int main(void) {
     unsigned long stale = 0u;
     picture_sink();
@@ -138,5 +150,7 @@ int main(void) {
     }
     audit();
     printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles\n", s_pictures, s_wrong, stale);
-    return s_wrong == 0u && stale == 0u && s_pictures > 3000u ? 0 : 1;
+    const bool edges = list_edges();
+    if (!edges) printf("a sprite list's edges are wrong\n");
+    return edges && s_wrong == 0u && stale == 0u && s_pictures > 3000u ? 0 : 1;
 }
