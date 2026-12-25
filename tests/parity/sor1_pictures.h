@@ -178,18 +178,31 @@ static void both_regs(void *c, uint8_t r, uint8_t v) {
     vdp_shadow_regs(c, r, v);
     ev_regs(c, r, v);
 }
+/* `n` stores `inc` bytes apart from `d`: a lit write if one is in the line scroll table. */
+static void lit_step(uint32_t d, uint32_t inc, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t a = (d + i * inc) & 0xFFFFu;
+        if (a >= s_rng[1].lo && a < s_rng[1].hi) {
+            lit(3u);
+            return;
+        }
+    }
+}
 static void both_vram(void *c, uint16_t d, const uint8_t *b, uint32_t n) { if (ranges_met(d, d + n) & 2u) lit(3u); vdp_shadow_vram(c, d, b, n); ev_vram(c, d, b, n); }
 static void both_cram(void *c, uint8_t i, const uint8_t *w, uint32_t n) { lit(1u); vdp_shadow_cram(c, i, w, n); ev_cram(c, i, w, n); }
 static void both_vsram(void *c, uint8_t i, const uint8_t *w, uint32_t n) { lit(2u); vdp_shadow_vsram(c, i, w, n); ev_vsram(c, i, w, n); }
 static void both_fill(void *c, uint16_t d, uint8_t b, uint32_t n, uint8_t inc) {
+    lit_step(d, inc, n);
     vdp_shadow_fill(c, d, b, n, inc);
     ev_fill(c, d, b, n, inc);
 }
 static void both_copy(void *c, uint16_t d, uint16_t s, uint32_t n, uint8_t inc) {
+    lit_step(d, inc, n);
     vdp_shadow_copy(c, d, s, n, inc);
     ev_copy(c, d, s, n, inc);
 }
 static void both_step(void *c, uint16_t d, uint8_t inc, const uint8_t *w, uint32_t n) {
+    lit_step(d, inc, n);
     vdp_shadow_step(c, d, inc, w, n);
     ev_vram_step(c, d, inc, w, n);
 }

@@ -83,7 +83,21 @@ static void random_event(void) {
     }
 }
 
+/* Every tile with no part in a table is in both VDP2 banks and the VDP1's store, whether a cell or a sprite shows it or not. */
+static uint32_t stale_tiles(void) {
+    uint32_t stale = 0u;
+    for (uint32_t t = 0; t < TILES; t++) {
+        const uint8_t *const want = &s_vram[t * 32u];
+        if (ranges_met(t * 32u, t * 32u + 32u) != 0u) continue;
+        stale += memcmp((const void *)(uintptr_t)(B0_CHARS + t * 32u), want, 32u) != 0 ||
+                 memcmp((const void *)(uintptr_t)(B1_CHARS + t * 32u), want, 32u) != 0 ||
+                 memcmp((const void *)(uintptr_t)VDP1_VRAM(V1_STORE(0u) + t * 32u), want, 32u) != 0;
+    }
+    return stale;
+}
+
 int main(void) {
+    unsigned long stale = 0u;
     picture_sink();
     s_every = 1u;
     reg(12u, 0x81u);
@@ -101,8 +115,9 @@ int main(void) {
          * what was written there must be in the tiles after it. Nor with 32 cells. */
         s_every = s_shadow.reg[3] == 0x18u || s_shadow.reg[12] != 0x81u ? 1000000u : 1u;
         pictures(tick);
+        stale += stale_tiles();
     }
     audit();
-    printf("sor1 renderer: %lu pictures, %lu wrong\n", s_pictures, s_wrong);
-    return s_wrong == 0u && s_pictures > 3000u ? 0 : 1;
+    printf("sor1 renderer: %lu pictures, %lu wrong; %lu stale tiles\n", s_pictures, s_wrong, stale);
+    return s_wrong == 0u && stale == 0u && s_pictures > 3000u ? 0 : 1;
 }

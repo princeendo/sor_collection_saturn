@@ -54,7 +54,7 @@ typedef struct {
 #ifdef SOR1_RENDER
     /*
      * A 68000 DMA to VRAM at an even address and an even increment but 2
-     * (SoR1's line scroll table, 1,024 words a frame in Stage 3): word i of
+     * (SoR1's line scroll table, two DMAs of 256 words every second tick in Stage 3): word i of
      * `words` goes to dest + i * inc, which stays below $10000.
      */
     void (*vram_step)(void *ctx, uint16_t dest, uint8_t inc, const uint8_t *words, uint32_t n);

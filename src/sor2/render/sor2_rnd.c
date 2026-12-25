@@ -463,11 +463,11 @@ static void ev_vram(void *ctx, uint16_t dest, const uint8_t *bytes, uint32_t len
 /* `n` words, `inc` bytes apart (sor2_vdp_port.h). */
 static void ev_vram_step(void *ctx, uint16_t dest, uint8_t inc, const uint8_t *words, uint32_t n) {
     const uint32_t end = dest + (n - 1u) * inc + 2u;
-    if (ranges_met(dest, end) != 2u || ((uintptr_t)words & 1u) != 0u) {
+    if (ranges_met(dest, end) != 2u || dest < s_rng[1].lo || end > s_rng[1].hi || ((uintptr_t)words & 1u) != 0u) {
         for (uint32_t i = 0; i < n; i++) ev_vram(ctx, (uint16_t)(dest + i * inc), words + 2u * i, 2u);
         return;
     }
-    /* Only the line scroll table. */
+    /* All of it in the line scroll table, and in no other. */
     const rnd_word_t *w = (const rnd_word_t *)(const void *)words;
     uint32_t diff = 0u;
     for (uint32_t a = dest; a < end; a += inc) {
