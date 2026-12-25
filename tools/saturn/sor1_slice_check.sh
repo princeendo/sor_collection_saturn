@@ -8,8 +8,9 @@
 #   AUDIO_DIR  as build_collection.sh takes it: SOR1/*.PAK and AUDIO/S1_*.ADP
 #   ROM        default local/inputs/streets-of-rage-world.gen
 #   SS_CART    default none
+#   DISPLAY_MODE  smooth (default), or original: chosen on the launch card
 #   KEEP=1     keep the build (350 MB with every song)
-#   BUILD=DIR  a build kept from the same route and tick, for the other cart
+#   BUILD=DIR  a build kept from the same route, tick and mode, for the other cart
 #
 # Builds SOR1.BIN with the route compiled in, held at TICK, and runs it muted with full
 # cache emulation (sor2_slice_picture.sh). Left out of the work RAM: the 68000's stack,
@@ -17,7 +18,9 @@
 # driver does not keep. The ticks the reference loses (D-140) are given to the build, as in
 # tests/parity/sor1_native_run.c: the game itself never loses one. Writes
 # OUT_DIR/{build.log,run.log,late.csv,check.txt}: late.csv has every late frame, its steps and
-# the cartridge's own time for the tick (sor1_late.py); the last line of check.txt is "slice check: PASS" or "slice check: FAIL". Exit 0 only on PASS.
+# the cartridge's own time for the tick (sor1_late.py); the last line of
+# check.txt is "slice check: PASS" or "slice check: FAIL", with the number of VDP1 lists dropped
+# (the sprites then stay a frame behind for a tick), which does not decide it. Exit 0 only on PASS.
 set -eu
 [ "$#" -eq 3 ] || { echo "Usage: AUDIO_DIR=DIR $0 ROUTE TICK OUT_DIR" >&2; exit 2; }
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -34,7 +37,14 @@ ROM=${ROM:-"$repo_dir/local/inputs/streets-of-rage-world.gen"}
 REGION=$(sor1_console "$route")
 export ROM REGION
 lost=$(sor1_lost "$route")
-build=${BUILD:-$(SOR1_LOST_TICKS=$lost SOR1_SLICE=1 SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/m33_launch.pad SOR1_ROUTE="$script" \
+case ${DISPLAY_MODE:-smooth} in
+    smooth) pad=m33_launch shelf='' original=0 ORIGINAL='' ;;
+    original) pad=m33_original shelf=1 original=1 ORIGINAL=1 ;;
+    *) echo "DISPLAY_MODE is smooth or original" >&2; exit 2 ;;
+esac
+export ORIGINAL
+build=${BUILD:-$(SOR1_LOST_TICKS=$lost SOR1_SLICE=1 SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/$pad.pad PAD_SHELF=$shelf \
+    SOR1_ROUTE="$script" \
     SOR1_ROUTE_TICKS=$((tick + 10)) SOR1_STOP_TICK="$tick" SOR1_HOLD_LIFE=${hold:+1} SOR1_END_MARK=1 SOR1_LATE_TABLE=2048 \
     sh saturn/disc/build_collection.sh slice 2> "$out/build.log" | tail -n 1)}
 picture=0
@@ -47,7 +57,7 @@ rm -rf "$out/ref"
 "$out/run_mdrt" $hold --no-ppm --lag-free --timing exact --wram-final "$out/ref.bin" \
     --timing-stats "$out/ref.time" --frame-lit "$out/ref.lit" --frame-extra "$out/ref.regs" FF00 --script "$out/cut.txt" \
     "$REGION" "$ROM" "$out/ref" > /dev/null
-./invenv.sh python - "$out" "$lost" > "$out/check.txt" <<'EOF' || picture=1
+./invenv.sh python - "$out" "$lost" "$original" "$build/SOR1.sym" > "$out/check.txt" <<'EOF' || picture=1
 import sys
 from pathlib import Path
 
@@ -70,14 +80,18 @@ print("after boot: {} reads not the music's, {} lookups without a pack, {} starv
       f"at boot {f['res_loads']} packs, {f['res_bytes']} bytes, {f['res_copies']} disc reads counted")
 late = sor1_late.write_csv(state, out)
 print(f"late with display on: {f['late_display_on']}; every late tick: late.csv, {late} rows")
+original = sor1_late.byte_of(state, Path(sys.argv[4]), "_sor2_draw_original")
+print("display:", "Original" if original else "Smooth")
 if lost:
     print("ticks lost as the reference loses them, given to the build:", lost)
-sys.exit(bool(bad or any(counts) or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"]))
+sys.exit(bool(bad or any(counts) or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
 EOF
-grep -E "^(late commits|busy max|music|tick)|mismatched|^VDP1 lists|^busiest frame by" "$out/run.log" >> "$out/check.txt" || true
+grep -E "^(late commits|busy max|music|tick)|mismatched" "$out/run.log" >> "$out/check.txt" || true
+grep -hE "^(VDP1 lists|busiest frame by)" "$out"/run-*/summary.txt >> "$out/check.txt" || true
 grep -E "^SOR1" "$build/footprint.txt" >> "$out/check.txt"
 [ -n "${KEEP:-}${BUILD:-}" ] || rm -rf "${build:?}"
 rm -rf "$out/ref" "$out/run_mdrt" "$out"/ref.time "$out"/ref.lit "$out"/ref.regs
-if [ "$picture" = 0 ]; then echo "slice check: PASS"; else echo "slice check: FAIL"; fi >> "$out/check.txt"
+if [ "$picture" = 0 ]; then verdict=PASS; else verdict=FAIL; fi
+echo "slice check: $verdict, $(sed -n 's/^VDP1 lists dropped.*: \([0-9]*\)  listed.*/\1/p' "$out/check.txt") VDP1 lists dropped" >> "$out/check.txt"
 cat "$out/check.txt"
 [ "$picture" = 0 ]

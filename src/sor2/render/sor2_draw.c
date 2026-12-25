@@ -73,6 +73,43 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
         }
     }
 #endif
+#ifdef SOR1_RENDER
+    /*
+     * Only the lines that lose dots are walked: those a mask covers, and those over 20
+     * sprites or 320 dots, counted at each sprite's first line and the line after its last.
+     */
+    uint8_t loses[HEIGHT];
+    if (sor2_draw_original) {
+        int16_t step_n[HEIGHT + 1], step_px[HEIGHT + 1];
+        memset(step_n, 0, sizeof step_n);
+        memset(step_px, 0, sizeof step_px);
+        memset(loses, 0, sizeof loses);
+        for (uint32_t s = 0; s < count; s++) {
+            const uint16_t *const e = &sat[(uint32_t)order[s] * 4u];
+            const int32_t sy0 = (int32_t)(e[0] & 0x03FFu) - 128;
+            const int32_t end = sy0 + (int32_t)(((e[1] >> 8) & 0x03u) + 1u) * 8;
+            const int16_t wd = (int16_t)((((e[1] >> 10) & 0x03u) + 1u) * 8u);
+            const int32_t y0 = sy0 < 0 ? 0 : sy0;
+            const int32_t y1 = end < HEIGHT ? end : HEIGHT;
+            cut[s] = false;
+            if (y0 >= y1) continue;
+            step_n[y0]++;
+            step_n[y1]--;
+            step_px[y0] = (int16_t)(step_px[y0] + wd);
+            step_px[y1] = (int16_t)(step_px[y1] - wd);
+            if ((e[3] & 0x01FFu) == 0u) memset(&loses[y0], 1, (size_t)(y1 - y0));
+        }
+        int32_t n = 0, px = 0;
+        for (int32_t y = 0; y < HEIGHT; y++) {
+            n += step_n[y];
+            px += step_px[y];
+            if (n > 20 || px > WIDTH) loses[y] = 1u;
+            if (loses[y] == 0u) continue;
+            if (y < mask_lo) mask_lo = y;
+            mask_hi = y + 1;
+        }
+    }
+#endif
     if (sor2_draw_original) {
         uint8_t line_n[HEIGHT];
         uint16_t line_px[HEIGHT];
@@ -84,11 +121,18 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
             const uint32_t rows = (((e[1] >> 8) & 0x03u) + 1u) * 8u;
             const uint32_t wd = (((e[1] >> 10) & 0x03u) + 1u) * 8u;
             cut[s] = false;
+#ifdef SOR1_RENDER
+            if (sy0 >= mask_hi || sy0 + (int32_t)rows <= mask_lo) continue;
+#endif
             for (uint32_t r = 0; r < rows; r++) {
                 const int32_t y = sy0 + (int32_t)r;
                 if (y < 0 || y >= HEIGHT) continue;
                 uint32_t k = 0u;
 #ifdef SOR1_RENDER
+                if (loses[y] == 0u) {
+                    keep[s][r] = (uint8_t)wd;
+                    continue;
+                }
                 if ((e[3] & 0x01FFu) == 0u) masked[y] = 1u;
                 if (masked[y] != 0u) line_n[y] = 20u;
 #endif

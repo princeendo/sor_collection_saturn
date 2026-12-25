@@ -1,0 +1,16 @@
+# M3.3 launch in Original: the launch card's DISPLAY row, as a player sets it (a build with
+# PAD_SHELF=1). The native SOR1.BIN then takes its pads from the route built into it.
+60:-
+2:A           # SoR1's card
+40:-
+2:D           # EDITION
+6:-
+2:D           # START AT
+6:-
+2:D           # AUDIO
+6:-
+2:D           # DISPLAY
+6:-
+2:R           # SMOOTH -> ORIGINAL
+6:-
+2:S           # play

@@ -84,9 +84,22 @@ def join(
     return out
 
 
-def write_csv(state: dict[str, dict[str, bytes]], out: Path) -> int:
+def _high_wram(state: dict[str, dict[str, bytes]]) -> bytes:
     blobs = [b for v in state.values() for b in v.values() if len(b) == HIGH_WRAM_SIZE]
-    ram = next(b for blob in blobs for b in (blob, _swap16(blob)) if b"S1LATE01" in b)
+    return next(b for blob in blobs for b in (blob, _swap16(blob)) if b"S1LATE01" in b)
+
+
+def byte_of(state: dict[str, dict[str, bytes]], symbols: Path, name: str) -> int:
+    """The byte at a symbol of the build, such as the renderer's display mode."""
+    for line in symbols.read_text().splitlines():
+        at, _, *symbol = line.split()
+        if symbol == [name]:
+            return _high_wram(state)[int(at, 16) - HIGH_WRAM]
+    raise ValueError(f"no {name} in {symbols}")
+
+
+def write_csv(state: dict[str, dict[str, bytes]], out: Path) -> int:
+    ram = _high_wram(state)
     files = [
         (out / f"ref.{k}").read_text().splitlines() for k in ("time", "lit", "regs")
     ]

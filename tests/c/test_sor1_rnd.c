@@ -75,6 +75,20 @@ static void random_event(void) {
         case 19: both_cram(&s_shadow, 0u, w, 64u); break;
         case 20: case 21: case 22: both_vsram(&s_shadow, 0u, w, 2u); break;
         case 23: reg(12u, s_shadow.reg[12] ^ 0x01u); break; /* 32 cells, main: every map is due */
+        case 24: case 25: case 26: { /* a crowd: 20 to 80 linked sprites in 96 lines, over a line's 20 or 320 dots, some of them masks */
+            uint8_t *const e = (uint8_t *)words;
+            const uint32_t count = 20u + next(61u), top = 120u + next(200u), wide = 2u * next(2u); /* bit 10 clear: a word may be a cell too */
+            for (uint32_t i = 0; i < count; i++) {
+                const uint32_t y = top + next(96u), x = next(24u) == 0u ? 0u : 100u + next(340u);
+                const uint32_t tile = next(0x10000u) & 0xFBEFu; /* its 16 tiles in the lower half */
+                const uint8_t k[8] = { (uint8_t)(y >> 8), (uint8_t)y, (uint8_t)(wide << 2 | next(4u)),
+                                       (uint8_t)(i + 1u < count ? i + 1u : 0u), (uint8_t)(tile >> 8), (uint8_t)tile,
+                                       (uint8_t)(x >> 8), (uint8_t)x };
+                memcpy(&e[8u * i], k, sizeof k);
+            }
+            both_vram(&s_shadow, (uint16_t)((s_shadow.reg[5] & 0x7Eu) << 9), w, 8u * count);
+            break;
+        }
         default: {
             const uint32_t n = next(3u) == 0u ? 1u : 1u + next(1024u);
             both_vram(&s_shadow, at, w, 2u * (n < room ? n : room));
