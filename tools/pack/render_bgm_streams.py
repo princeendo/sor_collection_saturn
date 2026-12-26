@@ -90,6 +90,22 @@ def tools_dir(work: Path) -> Path:
             ],
             check=True,
         )
+    sor3_log = out / "sor3_sound_log"
+    if not sor3_log.exists():
+        mdrt = REPO / "tools" / "host_ref" / "mdrt"
+        subprocess.run(
+            [
+                "clang",
+                "-std=c11",
+                "-O2",
+                f"-I{mdrt}",
+                str(REPO / "tools/audio/sor3_sound_log.c"),
+                str(mdrt / "m68k.c"),
+                "-o",
+                str(sor3_log),
+            ],
+            check=True,
+        )
     render = out / "render_stream"
     if not render.exists():
         ymfm = REPO / "local" / "vendor-src" / "ymfm" / "src"
@@ -136,6 +152,19 @@ def sound_log(
     bin_dir: Path, game: dict[str, Any], request: int, frames: int, work: Path
 ) -> Path:
     log = work / f"req{request:04x}.snd"
+    if game.get("driver_alone"):
+        subprocess.run(
+            [
+                str(bin_dir / "sor3_sound_log"),
+                str(REPO / "local" / "inputs" / game["rom"]),
+                str(game["inject_frame"] + frames),
+                str(log),
+                f"{game['inject_frame']}:{request:x}",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return log
     run = work / f"run{request:04x}"
     route = [*game["route"].split(), f"{frames}:-"]
     shutil.rmtree(run, ignore_errors=True)  # run_mdrt makes a new run directory
@@ -172,9 +201,14 @@ def read_log(path: Path) -> list[tuple[int, int, int]]:
     return out
 
 
-def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict[str, Any]:
+def find_loop(
+    events: list[tuple[int, int, int]], first_frame: int, timed: bool = True
+) -> dict[str, Any]:
     """Shortest period P (frames) and earliest start S with every frame
-    from S repeating P frames later, to the end of the log."""
+    from S repeating P frames later, to the end of the log. Not ``timed``: the
+    same writes in the same order, but at any time in the frame. (SoR3's Z80
+    copies the FM writes between its samples' steps, so that a write may come up
+    to a step earlier or later in the next pass.)"""
     last_frame = events[-1][0] // FRAME_MCLK
     n = last_frame - first_frame + 1
     fm: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]
@@ -182,7 +216,8 @@ def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict[str,
     for m, p, v in events:
         f = m // FRAME_MCLK - first_frame
         if 0 <= f < n:
-            (fm if p < 5 else dac)[f].append((p, v, m - (f + first_frame) * FRAME_MCLK))
+            at = m - (f + first_frame) * FRAME_MCLK if timed else 0
+            (fm if p < 5 else dac)[f].append((p, v, at))
     keys = [hash(tuple(x)) for x in fm]
     # The run's last frame may be cut short: leave it out.
     keys = keys[:-1]
@@ -339,7 +374,8 @@ def survey(
         f0 = first_music_frame(events, game["inject_frame"])
         row: dict[str, Any] = {"request": f"0x{req:04x}", "events": len(events)}
         try:
-            loop = find_loop(events, f0) if f0 is not None else None
+            timed = not game.get("driver_alone")
+            loop = find_loop(events, f0, timed) if f0 is not None else None
             if loop:
                 row.update(
                     loop,
@@ -642,7 +678,7 @@ def render_track(
     if track.get("loop") == "musical":
         loop = find_musical_loop(events, f0)
     else:
-        loop = find_loop(events, f0)
+        loop = find_loop(events, f0, not game.get("driver_alone"))
     if "period_frames" in track and loop["period_frames"] != track["period_frames"]:
         raise ValueError(
             f"{track['name']}: loop of {loop['period_frames']} frames, the survey's "
