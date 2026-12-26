@@ -660,7 +660,18 @@ def judge():
                 lab.run("1:-")
             states = f"{lab.h(0xDF00):02X} {lab.h(0xE000):02X}"
             print(g, f"{name}: ${lab.h(0xFB00):02X} after ${before:02X}", end=", ")
-            print(f"scene {lab.h(0x88EC):X}, players {states}, $FFF518 was {over}")
+            print(
+                f"scene {lab.h(0x88EC):X}, players {states}, $FFF518 was {over}", end=""
+            )
+            begin, seen = lab.f, []
+            while over and lab.b(0xF518) and lab.f - begin < 30000:
+                if lab.h(0xFB00) not in seen:
+                    seen.append(lab.h(0xFB00))
+                lab.run("1:-")
+            if over:
+                modes = " ".join(f"${m:02X}" for m in seen)
+                print(f", 0 again after {lab.f - begin} frames, modes {modes}", end="")
+            print()
 
         watch("attract", Lab(g))
         for two in (False, True):

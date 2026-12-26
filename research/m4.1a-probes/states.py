@@ -4,6 +4,7 @@ states.py [BOT_OUTPUT...]
 A state looks at a hit when the code reached from its handler is a copy of the hit
 routine, or tests +$58 bit 2 of its own object and branches on it. With outputs of
 bot.py it also prints the states where life fell although the code never looks.
+Last, the kinds whose state $0C (held) never tests the player's state for the vault.
 """
 
 import collections
@@ -25,6 +26,12 @@ TESTS = tuple(  # btst or bclr #2,$58(a0), then beq or bne
     for op in ("0828", "08a8")
     for branch in ("66", "67")
 )
+
+
+VAULT = tuple(  # cmpi.w #$22,$0(An): is the player in the vault?
+    bytes.fromhex(op + "00220000") for op in ("0c68", "0c6a", "0c6b")
+)
+blind = {}  # state $0C without that test: {(edition, handler): kinds}
 
 
 def reach(rom, start):
@@ -82,6 +89,8 @@ def states(g):
             if handler & 1 or not 0x4000 <= handler < 0x60000:
                 break
             seen = reach(rom, handler)
+            if state == 0x0C and not any(rom.startswith(VAULT, a) for a in seen):
+                blind.setdefault((g, handler), []).append(f"{kind:02X}")
             out[kind][state] = any(rom.startswith((LOAD, *TESTS), a) for a in seen)
             at, state = at + 4, state + 2
     return out
@@ -95,10 +104,12 @@ for g in "ej":
 groups = collections.defaultdict(list)
 for kind, table in tables["u"].items():
     groups[max(table), tuple(s for s, hit in table.items() if not hit)].append(kind)
-for (last, blind), kinds in groups.items():
+for (last, deaf), kinds in groups.items():
     names = ", ".join(f"`${k:02X}`" for k in kinds)
-    rest = [f"`${s:02X}`" for s in blind if s not in (6, 8, 0x0A, 0x10, 0x12)]
+    rest = [f"`${s:02X}`" for s in deaf if s not in (6, 8, 0x0A, 0x10, 0x12)]
     print(f"| {names} | `${last:02X}` |", ", ".join(rest), "|")
+for (g, handler), kinds in blind.items():
+    print(f"{g} state 0C at {handler:06X} never looks for the vault:", *kinds)
 for name in sys.argv[1:]:
     for line in Path(name).read_text().splitlines():
         m = re.match(r"kind (\w+) state (\w+) (\d+) (\d+) (\d+)$", line)
