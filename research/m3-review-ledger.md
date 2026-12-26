@@ -218,3 +218,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-emulator` | 11 | `c99fab1d` (branch) | 0 | 0 | Yes | Done: 4 clean rounds, the last two in a row; merged |
 | `M4.1b-editions` | 3 | `b3de6ef5` (branch) | 1: 56 bytes of Japanese code also counted as data | 1: the size of one Japanese routine is the old one | No | Being fixed |
 | `M4.1a-ref` | 6 | `5b4ccf92` (branch) | 0 | 0 | Yes | Both reviewers' notes mended after it (wording, `others.sh`) |
+| `M4.1b-editions` | 4 | `264bb06a` (branch) | 1: the record names the commit before the one its figures come from | 1: the same | No | Fixed on the branch |
