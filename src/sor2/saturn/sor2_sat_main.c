@@ -246,6 +246,7 @@ enum {
 
 static void game_logic(void *arg) {
     (void)arg;
+    g_sor2_all_levels = true;
     sor2_reset(); /* never returns: it ends in sor2_main_loop ($00046A) */
 }
 
