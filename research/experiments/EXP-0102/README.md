@@ -72,8 +72,8 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
 
 `tests/c/test_sat_cd.c`: a model of a block that works on after its answer, answers WAIT meanwhile and leaves ESEL set. The read passes with no command
 sent twice. With the clearing of the flag taken out, as in libyaul, the test fails. It also plants a refused sector (for a while; after two good ones, through
-several plays; until the reset; for ever), a flag that never comes, a slow disc, a play that brings nothing, a block without ranges, that and silence
-together, and a dead block, and for the music's takes a block that is busy after a play, for a while and for ever. The model is this record's reading of the block, not a measurement of one.
+several plays; until the reset; for ever), a refused count, a flag that never comes, a slow disc, a play that brings nothing, a block without ranges, that and silence
+together, and a dead block, and for the music's takes a block that is busy after a play, one that then refuses for ever, and a late answer (a sector must not be lost). The model is this record's reading of the block, not a measurement of one.
 `tests/c/test_sat_pak.c`: a listing whose sector fails ends and says so. `tests/c/test_sat_audio_key.c`: refused sectors of the music and of packs.
 
 ## Emulator results

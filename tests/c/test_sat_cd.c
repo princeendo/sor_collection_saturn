@@ -21,7 +21,7 @@ static struct {
     uint16_t hirq, cr[4], answer[4], words;
     uint32_t now, busy_until, seek_until, from, to, at, range_from, range_to, taken_fad;
     bool range_on, connected, transfer;
-    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length, late_gets;
+    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length, late_gets, no_counts;
     uint32_t time, pace, answer_at; /* FRT ticks; between sectors; of a late answer */
 } b;
 static uint16_t g_frt;
@@ -44,7 +44,7 @@ static void run(void) {
     b.answer[0] = 0x0100u; /* paused */
     if (code == 0x63 && b.late_gets != 0u) b.late_gets--, b.answer_at = b.time + SECOND / 100u;
     else b.hirq |= 1u;
-    if (b.dead || (b.no_ranges != 0u && code == 0x40)) { b.answer[0] = 0xFF00u; return; }
+    if (b.dead || (b.no_counts != 0u && code == 0x51) || (b.no_ranges != 0u && code == 0x40)) { b.answer[0] = 0xFF00u; return; }
     if (b.now < b.busy_until) { b.answer[0] |= 0x8000u; b.waits++; return; }
     const uint32_t fad = (uint32_t)(c[0] & 0x7Fu) << 16 | c[1], count = (uint32_t)(c[2] & 0x7Fu) << 16 | c[3];
     bool selector = true;
@@ -206,6 +206,10 @@ int main(void) {
     power_on(); /* a block that refuses everything */
     b.dead = 1u;
     assert(!sat_cd_read(400u, 1u, to) && f->first.step == SAT_CD_RANGE);
+
+    power_on(); /* a block that never says how many have come: a whole read fails and names it */
+    b.no_counts = 1u;
+    assert(!sat_cd_read(400u, 1u, to) && f->faults == READ_TRIES && f->first.step == SAT_CD_COUNT && f->first.cr1 == 0xFF00u);
 
     power_on(); /* a late answer to the taking of a sector: the sector is not lost */
     assert(sat_cd_play(300u, 2u));
