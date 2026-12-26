@@ -942,6 +942,60 @@ static void test_init_clears_dsp_program(void)
     }
 }
 
+/* The whole state init leaves, over whatever another program left (0xA5): each slot's control, SA,
+ * LSA, LEA, EG1, EG2, TL, pitch, LFO, ISEL and send; 0xA5A5 where the driver's writes set it first. */
+static void test_init_sets_every_slot_and_table(void)
+{
+    static ym_scsp_t s;
+    const ym_scsp_io_t io = { rec_reg16, rec_ram_read16, rec_ram8, rec_ram16, rec_wait, NULL, g_ram };
+    enum { NOT = 0xA5A5 };
+    static const struct { unsigned first, last; uint16_t want[11]; } k_slots[] = {
+        { 0u, 23u, { 0x0020u, 0x1000u, 0u, 1024u, NOT, NOT, 0xFFu, NOT, 0u, 0u, 0u } },            /* operators: the sine */
+        { 24u, 24u, { 0u, 0x6000u, 0u, 4096u, 0x1Fu, 0x1Fu, 0x100u, 0u, 0u, 0u, 0u } },            /* the DAC's ring */
+        { 25u, 27u, { 0u, 0x1800u, 0u, 32u, 0x1Fu, 0x1Fu, 0xFFu, NOT, 0u, 0u, 0xA000u } },         /* PSG tones: the square */
+        { 28u, 28u, { 0u, 0x3000u, 0u, 57337u, 0x1Fu, 0x1Fu, 0xFFu, NOT, 0u, 0u, 0xA000u } },      /* noise */
+        { 29u, 29u, { 0x1820u, 0x1000u, 0u, 0xFFFFu, NOT, 0x8000u, 0x1FFu, 0x3800u, 0u, 0u, 0u } }, /* the clock */
+        { 30u, 30u, { 0u, NOT, NOT, NOT, NOT, NOT, 0x2FFu, NOT, 0u, 0u, 0u } },                     /* a zero input: no write to the stack */
+        { 31u, 31u, { 0u, NOT, NOT, NOT, NOT, NOT, 0xFFu, NOT, 0u, 0u, 0u } },
+    };
+    static const uint8_t k_word[11] = { 0u, 1u, 2u, 3u, 4u, 5u, 6u, 8u, 9u, 10u, 11u };
+    memset(g_regs, 0xA5, sizeof(g_regs));
+    memset(g_ram, 0xA5, sizeof(g_ram));
+    const unsigned waits = g_waits;
+    ym_scsp_init(&s, &io);
+    assert(g_waits == waits + 1u);
+    for (unsigned k = 0; k < sizeof(k_slots) / sizeof(k_slots[0]); k++) {
+        for (unsigned slot = k_slots[k].first; slot <= k_slots[k].last; slot++) {
+            for (unsigned i = 0; i < 11u; i++) {
+                assert(g_regs[slot * 16u + k_word[i]] == k_slots[k].want[i]);
+            }
+        }
+    }
+    assert(g_regs[0x400u / 2u] == 0x020Fu && g_regs[0x408u / 2u] == 29u << 11); /* 4 Mbit, volume 15; the clock's slot */
+
+    for (unsigned v = 0; v < 256u; v++) { /* the sound CPU's vectors: stack, entry, the program's last word */
+        assert(be16(4u * v) == 0u && be16(4u * v + 2u) == (v == 0u ? 0x0E00u : v == 1u ? 0x0400u : be16(8u + 2u)));
+    }
+    assert(be16(be16(8u + 2u)) == 0x60FEu); /* bra to itself */
+    for (unsigned i = 0; i < 0x2000u; i++) {
+        assert(g_ram[MIRROR + i] == 0u && (i >= 4096u || g_ram[DAC_RING + i] == 0u));
+    }
+    for (unsigned i = 0; i < 32u; i++) {
+        assert(be16(0x1800u + 2u * i) == (i < 16u ? 0x6000u : 0xA000u) && (i >= 16u || g_ram[0x1900u + i] == (i == 0u ? 0x60u : 0xA0u)));
+    }
+    assert(be16(0x1000u) == 0u && be16(0x1000u + 512u) == 32767u && (int16_t)be16(0x1000u + 1536u) == -32767);
+    /* The control words and the player's state are zero but the ring's lead, the guard and what waits in the queue. */
+    for (unsigned i = 0; i < 0xC0u; i += 2u) {
+        assert(i == 0u || be16(SEQ_CONTROL + i) == (i == 16u ? 64u : i == 0x50u ? 1800u : 0u));
+    }
+    assert(be16(SEQ_CONTROL) != 0u);
+    seq_drain(0u); /* the keys, at the sequencer's time 0: loops, 8 bits for the noise and the DAC */
+    assert(g_regs[24u * 16u] == 0x1831u && g_regs[28u * 16u] == 0x0830u);
+    for (unsigned slot = 25u; slot < 28u; slot++) {
+        assert(g_regs[slot * 16u] == 0x0820u);
+    }
+}
+
 /*
  * YM2612 LFO on the SCSP's per-slot LFO (EXP-0054): pitch depth (FMS) on
  * all four slots of the channel, amplitude depth (AMS) on operators with AM
@@ -1277,6 +1331,7 @@ int main(void)
     test_full_queue_wait_is_bounded();
     test_queue_drains_across_clock_sign_change();
     test_init_clears_dsp_program();
+    test_init_sets_every_slot_and_table();
     test_wrap_at_ring_end();
     test_player_long_gap_stays_in_ring();
     test_underrun_guard_holds_the_ring();

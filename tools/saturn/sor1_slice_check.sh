@@ -13,7 +13,9 @@
 #   SAT_SCRIPT=FILE    the Saturn's pads, when they are not the reference's (M3.3-user: X for
 #                      B+C, the pause menu for a plain pause); PAD_PROFILE=0 gives it X
 #   START_STAGE=n      both games start at stage n, as from the launch card
-#   SOR1_SYNTH=1  Synthesized sound from the start
+#   SOR1_SYNTH=1  Synthesized sound from the start; SOR1_SYNTH=card: chosen on the launch card
+#              (not with what DISPLAY_MODE=original excludes, nor with it). Streamed counts its songs
+#              and Synthesized has none: checked from tick 1,500, by which the title's has begun
 #   KEEP=1     keep the build (350 MB with every song)
 #   BUILD=DIR  a build kept from the same route, tick and mode, for the other cart
 #
@@ -51,6 +53,14 @@ case ${DISPLAY_MODE:-smooth} in
     *) echo "DISPLAY_MODE is smooth or original" >&2; exit 2 ;;
 esac
 export ORIGINAL
+if [ "${SOR1_SYNTH:-}" = card ]; then
+    [ -z "$edition${START_STAGE:-}${VIDEO_HZ:-}${PAD_PROFILE:-}$shelf" ] || { echo "SOR1_SYNTH=card: not with a jp- route, START_STAGE, VIDEO_HZ, PAD_PROFILE or DISPLAY_MODE=original" >&2; exit 2; }
+    pad=m33_synth shelf=1
+    unset SOR1_SYNTH # the build must not choose it
+    synth=1
+else
+    synth=${SOR1_SYNTH:+1}
+fi
 build=${BUILD:-$(SOR1_LOST_TICKS=$lost SOR1_SLICE=1 SOR1_EDITION=$edition SOR2_SLICE=0 PAD_SCRIPT=saturn/disc/gates/$pad.pad PAD_SHELF=$shelf \
     SOR1_ROUTE="${SAT_SCRIPT:-$script}" \
     SOR1_ROUTE_TICKS=$((tick + 10)) SOR1_STOP_TICK="$tick" SOR1_HOLD_LIFE=${hold:+1} SOR1_END_MARK=1 SOR1_LATE_TABLE=2048 \
@@ -65,7 +75,7 @@ rm -rf "$out/ref"
 "$out/run_mdrt" $hold ${START_STAGE:+--start-stage "$START_STAGE"} --no-ppm --lag-free --timing exact --wram-final "$out/ref.bin" \
     --timing-stats "$out/ref.time" --frame-lit "$out/ref.lit" --frame-extra "$out/ref.regs" FF00 --script "$out/cut.txt" \
     "$REGION" "$ROM" "$out/ref" > /dev/null
-./invenv.sh python - "$out" "$lost" "$original" "$build/SOR1.sym" > "$out/check.txt" <<'EOF' || picture=1
+./invenv.sh python - "$out" "$lost" "$original" "$build/SOR1.sym" "${synth:-0}" "$tick" > "$out/check.txt" <<'EOF' || picture=1
 import struct
 import sys
 from pathlib import Path
@@ -91,6 +101,9 @@ at = next(int(x[0], 16) for x in map(str.split, open(sys.argv[4])) if x[-1].lstr
 snd = struct.unpack(">9I", find_probe(state).at(at & 0x0FFFFFFF, 36))
 print("sound: {} songs, {} missing, {} samples; {} mode changes, {} failed; the last one's bank CRC"
       " {:08x}, SFX.PAK's {:08x}".format(*snd[:3], *snd[5:]))
+synth, tick = sys.argv[5] == "1", int(sys.argv[6])
+mode_bad = snd[0] != 0 if synth else snd[0] == 0 and tick >= 1500
+print("sound mode:", "Synthesized" if synth else "Streamed", "was wanted" + (", but the songs say otherwise" if mode_bad else ""))
 late = sor1_late.write_csv(state, out)
 print(f"late with display on: {f['late_display_on']}; every late tick: late.csv, {late} rows")
 original = sor1_late.byte_of(state, Path(sys.argv[4]), "_sor2_draw_original")
@@ -99,7 +112,7 @@ torn, blanked = (sor1_late.byte_of(state, Path(sys.argv[4]), f"_s_commits_{k}") 
 print(f"commits past the VBlank: {torn} on the lit screen, {blanked} with the display off")
 if lost:
     print("ticks lost as the reference loses them, given to the build:", lost)
-sys.exit(bool(bad or torn or any(counts) or snd[1] or snd[6] or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
+sys.exit(bool(bad or mode_bad or torn or any(counts) or snd[1] or snd[6] or f["res_loads"] != 4 or f["res_copies"] == 0 or late != f["late"] or original != int(sys.argv[3])))
 EOF
 grep -E "^(late commits|busy max|music|tick)|mismatched" "$out/run.log" >> "$out/check.txt" || true
 grep -hE "^(VDP1 lists|busiest frame by)" "$out"/run-*/summary.txt >> "$out/check.txt" || true
