@@ -730,7 +730,8 @@ def tick_log(lab, z80, call):
 
 
 def effects():
-    """Every number of $3xx and $4xx with data, asked for 400 ticks into song $105,
+    """$320 (the game asks for it; its data are song $120's) and every number of $3xx and
+    $4xx with data of its own, asked for 400 ticks into song $105,
     beside the same ticks without it: what changes, until 100 ticks after its end, and
     whether the music has its channel back. Then how long each lasts alone."""
     for g in "uej":
@@ -742,7 +743,7 @@ def effects():
         here = lab.save()
         plain = [tick_log(lab, z80, call) for _ in range(3000)]
         groups, long = collections.defaultdict(list), []
-        for at in range(0x40, 0x100):
+        for at in (0x20, *range(0x40, 0x100)):
             if not any(lab.rom[0x1AA6E4 + 4 * at : 0x1AA6E8 + 4 * at]):
                 continue
             n = (0x400 if at >= 0xA0 else 0x300) + at
