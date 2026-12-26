@@ -235,3 +235,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 11 | `521be97f` (branch) | 0 | 1: an unexplained case is not among the open points | No | Fixed on the branch |
 | `M4.1b-editions` | 14 | `97c8c4db` (branch) | 0 | 1: that Japan has samples of its own is not said where the packs are planned | No | Fixed on the branch |
 | `M4.1b-editions` | 15 | `62cea12a` (branch) | 0 | 0 | Yes (2nd) | — |
+| `M4.1a-ref` | 12 | `f971f23e` (branch) | 1: no test covers the new switches of `run_mdrt` and `bot_server` | 1: the music numbers are wrong by edition | No | Being fixed |
