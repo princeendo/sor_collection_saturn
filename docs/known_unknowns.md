@@ -451,3 +451,11 @@ the launcher or a game would stay on its loading screen and show no message.
 
 - **Not shown:** it comes from reading the code; no BIOS read error was made.
 - **To settle:** decide whether a read error should stop saving for the session. That changes `LAUNCHER.BIN` and `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+
+## *SoR2* leaves held notes sounding while it returns to the shelf (M3.3-audio review, 2026-12-25)
+
+`sor2_sat_main.c` stops only the stream when the player returns to the shelf, and its halt screen does no more. In Synthesized the notes held at that moment, and in Streamed a held effect, sound until the
+shelf's own sound reset, and on a retry or halt screen for as long as it stays. *SoR1* had the same and now ends them (`sor1_sat_sound_end`).
+
+- **Not shown for *SoR2*:** it comes from reading the code; *SoR1*'s was heard in a recording.
+- **To settle:** call the same few writes in *SoR2*. That changes its game code, so not before `M2.3-hardware` is signed off.

@@ -59,6 +59,8 @@ void sor1_sat_sound_work(void);
 void sor1_sat_sound_frame(void);
 /* The other audio mode from the next sor1_sat_sound_frame on, with the full sound reset. */
 void sor1_sat_sound_switch(void);
+/* The game ends here (the shelf, the halt screen): the stream stops and every held note with it. */
+void sor1_sat_sound_end(void);
 /* One frame of the driver (sor1_snd.h) through this layer: the Sound Room's too. */
 void sor1_sat_sound_tick(void);
 extern const sat_sound_provider_t g_sor1_sound_provider; /* sor1_sat_provider.c */

@@ -263,4 +263,20 @@ void sor1_sat_sound_frame(void) {
     s_voice = -1;
 }
 
+void sor1_sat_sound_end(void) {
+    sat_audio_bgm_stop();
+    for (unsigned part = 0; part < 2u; part++) {
+        for (unsigned reg = 0x40u; reg < 0x50u; reg++) {
+            if ((reg & 3u) != 3u) sat_audio_fx_reg((uint8_t)part, (uint8_t)reg, 0x7Fu);
+        }
+    }
+    for (unsigned c = 0; c < 7u; c++) {
+        if (c != 3u) sat_audio_fx_reg(0u, 0x28u, (uint8_t)c);
+    }
+    for (unsigned v = 0; synth() && v < 4u; v++) sat_audio_fx_psg((uint8_t)(0x9Fu | v << 5));
+    sat_audio_fx_sample_stop();
+    sat_audio_fx_flush();
+    s_voice = -1;
+}
+
 const sor1_sat_sound_stats_t *sor1_sat_sound_stats(void) { return &g_sor1_sound_stats; }

@@ -440,12 +440,39 @@ static void change(void) {
     assert(sor1_sat_sound_stats()->switch_failures == 1u);
 }
 
+/* The game ends with notes held: each operator and PSG voice silent, each key off, all sent at once. */
+static void ends(sat_audio_mode_t mode) {
+    g_mode = mode;
+    g_on = true;
+    g_cut = false;
+    g_yms = g_psgs = 0u;
+    g_flushes = 0u;
+    s_voice = 3;
+    sor1_sat_sound_end();
+    uint32_t level = 0u, off = 0u;
+    for (uint32_t i = 0; i < g_yms; i++) {
+        if (g_ym[i].reg == 0x28u) {
+            assert(g_ym[i].part == 0u && g_ym[i].value < 7u && (g_ym[i].value & 3u) != 3u);
+            off |= 1u << g_ym[i].value;
+        } else {
+            assert((g_ym[i].reg & 0xF0u) == 0x40u && g_ym[i].value == 0x7Fu && off == 0u);
+            level |= 1u << ((g_ym[i].reg & 0xFu) + 16u * g_ym[i].part);
+        }
+    }
+    assert(level == 0x77777777u && off == 0x77u && !g_on && s_voice == -1 && g_flushes == 1u);
+    const bool synthesized = mode == SAT_AUDIO_SYNTHESIZED;
+    assert(g_cut == synthesized && g_psgs == (synthesized ? 4u : 0u));
+    assert(g_psgs == 0u || memcmp(g_psg, "\x9F\xBF\xDF\xFF", 4u) == 0);
+}
+
 int main(void) {
     songs();
     writes();
     samples();
     change();
     halts();
+    ends(SAT_AUDIO_SYNTHESIZED);
+    ends(SAT_AUDIO_STREAMED);
     puts("sor1_sat_sound: ok");
     return 0;
 }

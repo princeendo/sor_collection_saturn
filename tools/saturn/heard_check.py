@@ -67,8 +67,11 @@ FRAME = 44100 * 263 * 1708 / (1746818182 / 65)  # output samples in an NTSC fram
 EFFECT_LEVEL = 20  # RMS
 TL_DB = 0.375
 STEP_SHARE = 0.2  # of the music's level, which two of a fade's steps may leave
+MUSIC_GAIN = 0.844  # of a stream in the recording, measured: 29 songs, both channels
+GAIN_SHARE = 0.05  # it may be off by
 START_FRAMES = 90  # a stream starts within these after its request
 QUIET_TICKS = 150  # an effect's sound is over so long after its last key on
+CLIP_MOST = 100  # clipped samples in a song; the whole game has one
 CLIP = 27647  # Mednafen's output stops at 27,648 (research/m2.3-audio.md)
 SAMPLE_GAIN = 42.0  # of a sample's 8 bits at send level 5, measured
 DRUMS = 4  # samples 0 to 3 are the music's, $81-$84
@@ -266,7 +269,9 @@ def judge_song(
         "seams": len(seams),
         "seams_under_effects": sum(over for _, over in seams),
         "seam_worst": max((w for w, _ in seams), default=None),
-        "ok": min(fits[1], fits[4]) > 0.5 and not any(b for _, b, _ in blocks),
+        "gain": [round(fits[1], 3), round(fits[4], 3)],
+        "ok": all(abs(g / MUSIC_GAIN - 1) < GAIN_SHARE for g in (fits[1], fits[4]))
+        and not any(b for _, b, _ in blocks),
     }
 
 
@@ -311,7 +316,8 @@ def check(
             # frames: the song is judged up to the frame its last tick starts at.
             a, b = sample(tick), sample(stop - 1) if stop is not None else end
             row: dict[str, object] = {"tick": tick, "song": f"{value:02X}"}
-            row["clipped"] = sum(abs(v) >= CLIP for c in cap for v in c[a:b])
+            clipped = sum(abs(v) >= CLIP for c in cap for v in c[a:b])
+            row["clipped"] = clipped
             if effects is None:
                 heard = max(level(cap, n) for n in range(a, min(b, a + 3 * RATE), WIN))
                 row |= {"level": round(heard), "ok": heard >= 100}
@@ -323,6 +329,7 @@ def check(
                     if w == "level" and sample(t) < b
                 ]
                 row |= judge_song(cap, effects, late, blob, a + 740, b - 740, steps)
+                row["ok"] = row["ok"] and clipped <= CLIP_MOST
             songs.append(row)
         elif what in ("voice", "sample"):
             after = next((e[0] for e in later if e[1] == what), None)

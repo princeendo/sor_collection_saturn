@@ -90,16 +90,18 @@ def test_every_sound_asked_for_is_heard(
         keys: tuple[int, ...] = (460, 725),
         noise: int | None = None,
         slip: int = 0,
-        clip: bool = False,
+        clip: int = 0,
         hole: tuple[int, int, int] | None = None,
         burst: tuple[int, int] | None = None,
         gains: tuple[float, float] = (1.0, 1.0),
+        music: tuple[float, float] = (1.0, 1.0),
         loud: int = 1500,
         late: int = 0,
     ) -> int:
         """`noise`: this sample's place has another effect; `slip`: 81 loses so many
         samples where it goes round; `hole`: from, to and the channel in which the music
-        is silent; `burst`: noise in the music; `gains`: a sample's by channel."""
+        is silent; `burst`: noise in the music; `gains`: a sample's by channel;
+        `music`: the songs'."""
         effects = array("h", bytes(4 * place(1000)))
         for tick in samples:
             for n in range(1500 * RATE // PCM_RATE):
@@ -122,9 +124,11 @@ def test_every_sound_asked_for_is_heard(
                         v = 0
                     if burst and burst[0] <= n < burst[1]:
                         v += rnd.randint(-3000, 3000)
+                    v = round(music[c] * v)
                     pcm[2 * n + c] = adp.clamp16(pcm[2 * n + c] + v)
         if clip:
-            pcm[2 * place(300)] = CLIP
+            for n in range(clip):
+                pcm[2 * (place(300) + n)] = CLIP
         write_wav(tmp_path / "cap.wav", pcm)
         write_wav(tmp_path / "effects.wav", array("h", bytes(4 * late)) + effects)
         paths = [str(tmp_path / n) for n in ("cap.wav", "events", "late", ".")]
@@ -164,10 +168,17 @@ def test_every_sound_asked_for_is_heard(
         {"burst": (wrap, wrap + RATE // 10)},
         {"hole": (place(200), stop["83"] + 1, 0)},  # silent from there on
         {"hole": (place(250), place(250) + RATE // 50, 1)},
+        {"hole": (place(890) - 300, place(890) + 600, 0)},  # as the fade steps
+        {"music": (1, 0.9)},  # the whole song, by channel
+        {"music": (0.9, 1)},
+        {"music": (0, 1)},
+        {"music": (1, 0)},
+        {"music": (1.1, 1.1)},
+        {"clip": 200},
     ):
         assert run(**fault) == 1, fault
         assert not json.loads(capsys.readouterr().out)["effects_low"]
-    assert run(clip=True) == 0  # reported, not a failure
+    assert run(clip=1) == 0  # reported, not a failure
     assert [s["clipped"] for s in json.loads(capsys.readouterr().out)["songs"]] == [
         1,
         0,

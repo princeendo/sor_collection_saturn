@@ -207,7 +207,7 @@ static __attribute__((noreturn)) void halt_loop(void) {
     memset(&pad, 0, sizeof pad);
     note_disc();
     end_mark('S', g_sor2_probe.frames);
-    sat_audio_bgm_stop();
+    sor1_sat_sound_end();
     *vdp2_regs_get() = s_text_vdp2; /* the renderer's screens off, the console back */
     vdp2_scrn_display_clear();
     sat_video_init();
@@ -532,7 +532,7 @@ int main(void) {
         for (unsigned p = 0; p < 2u; p++) act[p] = sor1_user_actions(pad.raw[p], profile[p], h->btn_map[p]);
         const int menu = sor2_pause_input(&s_pause, act, profile);
         if (pad.soft_return || menu == SOR2_PAUSE_RETURN) {
-            sat_audio_bgm_stop(); /* the CD is shared */
+            sor1_sat_sound_end(); /* the CD is shared, and no driver ends a held note */
             if (sor1_user_changed(&s_save, h->edition_id)) save_write(h->edition_id);
             sat_exec_return_to_launcher();
         }
