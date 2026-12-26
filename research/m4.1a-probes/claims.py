@@ -30,6 +30,22 @@ def rom():
         print(g, sum(u[a] != ROM[g][a] for a in range(0x1D000A, 0x200000)))
     diff = [a for a in range(0x200, len(u)) if u[a] != e[a]]
     print("Europe against USA, from $200:", len(diff), "bytes,")
+    groups = {  # the record's table
+        "region": [(0x8A7, 0x8C0)],
+        "tables": [(0x8408, 0x8736), (0x8C3A, 0x8C48)],
+        "longs": [(0x8A96, 0x8AB2)],
+        "words": [(0x8FD8, 0xF8B4), (0x11C70, 0x11D34)],
+        "count": [(0xF8B4, 0xF8CC)],
+        "pictures": [(0x49A9E, 0x49DAC)],
+        "text ends": [(0x4A224, 0x4A356)],
+        "animation": [(0x114DDB, 0x124EE4)],
+    }
+    sums = {
+        name: sum(a <= d < b for d in diff for a, b in spans)
+        for name, spans in groups.items()
+    }
+    print("  groups", sums)
+    assert sum(sums.values()) == len(diff) == 162
     longs = range(0x8A96, 0x8AB2, 4)  # 16.16
     print("  longs", [f"{a:06X} {fixed(u, a)} > {fixed(e, a)}" for a in longs])
     words = sorted({a & ~1 for a in diff if a not in range(0x8A96, 0x8AB2)})
