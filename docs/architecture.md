@@ -25,7 +25,7 @@ host lifting in progress. See the [audit](development_plan_audit.md).
    - All retail titles run at locked 60.0 fps on an unmodified **stock 2 MiB Saturn**. If a 4 MiB Extended RAM cartridge (`0x5C`) is detected, packs are pre-cached in `0x02400000`–`0x027FFFFF` to eliminate inter-stage and mid-stage 2P-join seeks.
 4. **Dual-Mode Audio (Option C):**
    - **`Streamed` (Default):** Build-time `ymfm`-rendered 32 kHz 4-bit Stereo ADPCM files (`AUDIO/*.ADP`, `1× intro + 1× loop`, trilogy total unmeasured; historical SoR2 set alone 111.6 MiB) with the first 32 KiB of each loop point pinned in SCSP RAM (`0x60000`) for **zero-gap, zero-seek sample-accurate looping** decoded by the 11.3 MHz 68EC000, alongside live pre-decoded PCM/PSG SFX on SCSP Slots `2–31` (Slave SH-2 stays stopped via `SSHOFF` for `0%` WRAM bus contention).
-   - **`Synthesized` (Launch/Jukebox Toggle):** Native sound sequencers (*SoR1/2* C drivers; *SoR3* Z80 core) driving calibrated SCSP FM (`ym_scsp.c`) in `M2`; a Slave SH-2 software YM2612 + PSG synth is deferred until after `M2`.
+   - **`Synthesized` (Launch/Jukebox Toggle):** Native sound sequencers (each game's 68000 driver in C) driving calibrated SCSP FM (`ym_scsp.c`) in `M2`; a Slave SH-2 software YM2612 + PSG synth is deferred until after `M2`.
 5. **Graceful Multi-Edition & Stretch-Goal Separation:**
    - Builds cleanly from whichever verified retail ROMs are present in `local/inputs/` (`SoR1 World` [US/JP], `SoR2` [US, JP/EU], `SoR3` [US, JP *BK III*, EU at 60 Hz default / 50 Hz optional]).
    - Curated `.ips`/`.bps` ROM hacks and *TMNT: Shredder's Re-Revenge* are deferred to post-v1 stretch goals (`STRETCH-001`–`003`).
@@ -43,7 +43,7 @@ See [sonic_jam_master_plan.md](sonic_jam_master_plan.md) for byte-exact memory m
 - **Display geometry across trilogy:** `320×224` (`H40`) non-interlaced across all three games, Shadow/Highlight disabled, HBlank raster IRQs disabled in gameplay.
   - *SoR1*: `64×64` planes on intro/title (`HScroll=line`); `64×32` planes in gameplay (`HScroll=full`, `VScroll=full`) with top 4-row Window HUD (`reg 18 = 0x04`).
   - *SoR2*: Full/line horizontal scroll + 2-cell vertical column scroll (`VSRAM`) + top 5-row Window HUD (`reg 18 = 0x05`); reads no VRAM back and uses no `x = 0` sprite masking.
-  - *SoR3*: Per-cell (`reg 11 = 0x02`) and per-line (`0x03`) horizontal scroll; no Window plane (`reg 18 = 0x00`); Z80-hosted music/SFX driver with 8 KiB Z80 RAM + banked ROM samples.
+  - *SoR3*: Per-cell (`reg 11 = 0x02`) and per-line (`0x03`) horizontal scroll; no Window plane (`reg 18 = 0x00`); 68000 music/SFX driver at `$1A8000`; the Z80 copies its FM writes and plays banked ROM samples (`D-062`, corrected).
 - **Confirmed Saturn Hardware Timing & Invariants ([EXP-0006](../research/experiments/EXP-0006/README.md), [EXP-0008](../research/experiments/EXP-0008/README.md), [EXP-0034](../research/experiments/EXP-0034/README.md), [EXP-0064](../research/experiments/EXP-0064/README.md), [EXP-0082](../research/experiments/EXP-0082/README.md), [EXP-0083](../research/experiments/EXP-0083/README.md)):**
   - `320×224` NTSC cadence = `3,507 FRT/128` ticks per VBlank (`26.87 MHz` clock); Mednafen `-ss.dbg_cem full` tracks physical Saturn SH-2 execution within ~2% (`D-059`).
   - BIOS SCU interrupt dispatcher clobbers `MACH`/`MACL` unless wrapped (`scu_ihr_guard`); `SNDON` must complete before SMPC `INTBACK` starts; SCSP BIOS DSP residual program must be cleared at init; VDP2 per-character priority on `NBG0` and `NBG1` reproduces Mega Drive plane/sprite layering cleanly.
