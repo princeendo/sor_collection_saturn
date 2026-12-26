@@ -247,3 +247,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 20 | `562976bf` (branch) | 1: 5.0 is not free of every refusal of a continue | 3: the same; what the end of a section waits for; the arguments of two probes | No | Fixed on the branch |
 | `M4.1a-ref` | 21 | `1ead33d2` (branch) | 2: the end of a section in 3.1; four sections that do not use the walk | 3: the same two; places measured from the wrong picture edge | No | Sent to the author |
 | `M4.1a-ref` | 22 | `454753a2` (branch) | 0 | 0 | Yes (3rd, 1st in a row) | Nothing changed |
+| `M4.1a-ref` | 23 | `454753a2` (branch) | 1: a test named that round 12 replaced | 1: the same | No | Fixed on the branch |
