@@ -193,3 +193,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-audio` | 3 | `40dd633a` (branch) | none | 1: the test of the sound's end does not see a flush before the writes | No | Fixed on the branch |
 | `M3.3-audio` | 4 | `7000227b` (branch) | none | none | Yes | |
 | `M3.3-audio` | 5 | `7000227b` (branch) | 1: a VBlank inside a read of the timer can end a wait for the sound CPU early | 2: four of the driver's addresses are judged by no check; two faults that a sweep missed | No | Fixed on the branch |
+| `M3.3-audio` | 6 | `e9e8adbd` (branch) | 1: the record gives three stage loads to the wrong mode | 3: the same; no check sees FM channel 4 lost over a stream; none sees the timer read without its mask | No | Fixed on the branch, tests and record only |
