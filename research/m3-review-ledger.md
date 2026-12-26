@@ -259,3 +259,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 32 | `fde58612` (branch) | 2: two more of Japan's words ("ROUND 5", "OPTION") | 2: tracks of three songs end while the rest loop; "ROUND 5" too | No | Fixed on the branch; `claims.py channels` names those tracks |
 | `M4.1a-ref` | 33 | `92ff44ca` (branch) | 0 | 0 | Yes | First of the two in a row (5 clean in total); round 34 on the same files |
 | `M4.1a-ref` | 34 | `92ff44ca` (branch) | 2: the execution plan's M4 cards used old cartridge file names and called the wrong stages branches | 0 | No | Fixed on the branch |
+| `M4.1a-ref` | 35 | `308e48ed` (branch) | 1: two of the Z80's three sample registers are on the first port, not the second | 1: the plans asked for four endings in Japan, which has three | No | Fixed on the branch |
