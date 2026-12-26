@@ -251,3 +251,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 24 | `53b13d2b` (branch) | 1: typing initials (state `$62`) after the last life left out | 0 | No | Sent to the author |
 | `M4.1a-ref` | 25 | `de4d2c85` (branch) | 2: when initials come after a continue or a refused one | 1: the state tables differ by character | No | One fixed; two sent to the author, with the word to narrow rules to what was run |
 | `M4.1a-ref` | 26 | `c05a14bd` (branch) | 0, but a note that was an issue: the condition for a loss left out player 1 | 0 | No (counted as an issue by the lead) | Fixed on the branch, with the other notes |
+| `M4.1a-ref` | 27 | `eabe5909` (branch) | 0 | 1: a rule on choosing a character to continue is not Japan's | No | Fixed; every pair of USA and Japan addresses in the record is compared before round 28 |
