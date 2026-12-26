@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
                     }
                 } else if (e.port == 4) {
                     sn76489_write(&psg, e.value);
-                } else {
+                } else if (e.port == 5) {
                     ym.write(0, 0x2A);
                     ym.write(1, e.value);
                     ym.write(last_addr_port, last_addr);

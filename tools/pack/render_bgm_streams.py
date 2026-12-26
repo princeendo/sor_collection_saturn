@@ -217,7 +217,7 @@ def find_loop(
         f = m // FRAME_MCLK - first_frame
         if 0 <= f < n:
             at = m - (f + first_frame) * FRAME_MCLK if timed else 0
-            (fm if p < 5 else dac)[f].append((p, v, at))
+            (dac if p == 5 else fm)[f].append((p, v, at))
     keys = [hash(tuple(x)) for x in fm]
     # The run's last frame may be cut short: leave it out.
     keys = keys[:-1]
@@ -255,7 +255,8 @@ def note_ons(
     events: list[tuple[int, int, int]],
 ) -> list[tuple[int, tuple[Any, ...]]]:
     """(frame, note) of every YM2612 key-on (the key byte and the channel's
-    frequency registers at that moment) and PSG volume latch other than off."""
+    frequency registers at that moment), PSG volume latch other than off, and
+    sample started (port 6, logged for SoR3 alone)."""
     addr = [0, 0]
     freq: dict[tuple[int, int], int] = {}
     out: list[tuple[int, tuple[Any, ...]]] = []
@@ -282,11 +283,16 @@ def note_ons(
                 )
         elif p == 4 and v & 0x90 == 0x90 and v & 0x0F != 0x0F:
             out.append((f, ("psg", v)))
+        elif p == 6:
+            out.append((f, ("sample", v)))
     return out
 
 
 def find_musical_loop(
-    events: list[tuple[int, int, int]], first_frame: int, window: int = MUSICAL_WINDOW
+    events: list[tuple[int, int, int]],
+    first_frame: int,
+    window: int = MUSICAL_WINDOW,
+    slack: int = 0,
 ) -> dict[str, Any]:
     """The musical loop (master plan §4.1, M2.1b): the note-on sequence
     (``note_ons``) repeats with period T notes from note S to the end of the
@@ -299,7 +305,9 @@ def find_musical_loop(
     first iteration as long as the one after it, so the seam drifts by 0
     frames when the run has such a pair. Notes match with their frequency
     registers: a track that retunes a channel each pass (`$0117`) loops only
-    when the pitch comes round, so its run must hold two such periods."""
+    when the pitch comes round, so its run must hold two such periods. A note may
+    be ``slack`` frames early or late: SoR3's Z80 copies a tick's writes for up to
+    a frame, so that a note may fall on either side of a frame's end."""
     notes = [(f, k) for f, k in note_ons(events) if f >= first_frame]
     keys = [hash(k) for _, k in notes]
     n = len(keys)
@@ -341,7 +349,7 @@ def find_musical_loop(
     off_frame = sum(
         1
         for i in range(s + first * t, n - t)
-        if notes[i + t][0] - notes[i][0] != period
+        if abs(notes[i + t][0] - notes[i][0] - period) > slack
     )
     if off_frame:
         raise ValueError(
@@ -373,8 +381,8 @@ def survey(
         events = read_log(log)
         f0 = first_music_frame(events, game["inject_frame"])
         row: dict[str, Any] = {"request": f"0x{req:04x}", "events": len(events)}
+        timed = not game.get("driver_alone")
         try:
-            timed = not game.get("driver_alone")
             loop = find_loop(events, f0, timed) if f0 is not None else None
             if loop:
                 row.update(
@@ -385,7 +393,8 @@ def survey(
         except ValueError as exc:
             row["error"] = str(exc)
         try:
-            mus = find_musical_loop(events, f0) if f0 is not None else None
+            slack = int(not timed)
+            mus = find_musical_loop(events, f0, slack=slack) if f0 is not None else None
             if mus:
                 row["musical"] = {
                     k: mus[k]
@@ -676,7 +685,7 @@ def render_track(
     if track.get("oneshot"):
         return render_oneshot(track, game, out_dir, work, bin_dir, log, events, f0)
     if track.get("loop") == "musical":
-        loop = find_musical_loop(events, f0)
+        loop = find_musical_loop(events, f0, slack=int(bool(game.get("driver_alone"))))
     else:
         loop = find_loop(events, f0, not game.get("driver_alone"))
     if "period_frames" in track and loop["period_frames"] != track["period_frames"]:
@@ -813,7 +822,7 @@ def check_streams(
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--game", choices=("sor1", "sor2"), default="sor2")
+    ap.add_argument("--game", choices=("sor1", "sor2", "sor3"), default="sor2")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sv = sub.add_parser("survey")
     sv.add_argument("first", type=lambda s: int(s, 0))

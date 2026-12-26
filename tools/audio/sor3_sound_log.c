@@ -10,7 +10,8 @@
  * tools/host_ref/mdrt/m68k.c. Unlike run_mdrt this also has a Z80, because the
  * driver hands every FM write to it: the instructions that the driver's Z80
  * program uses, with their T-states, and a stop on any other. Writes of the
- * YM2612's register $2A are logged as port 5, like run_mdrt's samples.
+ * YM2612's register $2A are logged as port 5, like run_mdrt's samples, and each
+ * sample's start as port 6 with its number.
  * Frames count from FIRST_FRAME. Prints the DAC writes; the hand-overs that waited
  * for the Z80 and the longest wait; the mean T-states between DAC writes while no FM
  * block is copied; and how often each sample was started, by a song (command
@@ -244,7 +245,11 @@ static void z80_to(int64_t t) {
     }
     while (nowz < t) {
         if (z.pc >= COPY && z.pc < COPY_END) idle = false;
-        if (z.pc == PLAY_SONG || z.pc == PLAY_EFFECT) played[z.pc == PLAY_EFFECT][zram[rp(2) & 0x1FFF]]++;
+        if (z.pc == PLAY_SONG || z.pc == PLAY_EFFECT) {
+            const uint8_t n = zram[rp(2) & 0x1FFF];
+            played[z.pc == PLAY_EFFECT][n]++;
+            fprintf(out, "%lld 6 %02X\n", (long long)nowz, n);
+        }
         nowz += z80_step() * Z80_MCLK;
     }
 }

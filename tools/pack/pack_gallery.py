@@ -293,10 +293,12 @@ def pack_pages(files: Sequence[Path]) -> bytes:
 
 
 def pack_sound_room(tables: dict[str, Any]) -> bytes:
-    """Titles, requests and composers of every song in bgm_tables.json."""
+    """Titles, requests and composers of every song with a title in bgm_tables.json."""
     entries = []
     for game, table in tables.items():
         for track in table["tracks"]:
+            if "title" not in track:
+                continue  # SoR3's have none yet
             title = track["title"].encode("ascii")
             if not 0 < len(title) <= TITLE:
                 raise ValueError(f"{track['name']}: title of {len(title)} bytes")
