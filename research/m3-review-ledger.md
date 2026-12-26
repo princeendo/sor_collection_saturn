@@ -229,3 +229,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1b-editions` | 10 | `a2c9f290` (branch) | 0 | 0 | Yes (1st) | — |
 | `M4.1b-editions` | 11 | `1f8a8037` (branch) | 2: gaps in the tests: *SoR1*'s and *SoR2*'s rules in `callgraph.py`; two rules of `editions.py` | 2: padding counted as data; four rows of section 3 leave out differences | No | Being fixed |
 | `M4.1b-editions` | 12 | `a3fe302b` (branch) | 3: old figures in two places; runs of `$FF` that the game reads called padding | 2: the same old figures | No | Being fixed |
+| `M4.1a-ref` | 9 | `05a1cc1c` (branch) | 2: the trap in 6.4 is C while holding, not a throw; a state table entry wrong behind a jump table | 3: Japan's code differs for one enemy; life falling in states said to be safe; the throw has no probe | No | Being fixed |
