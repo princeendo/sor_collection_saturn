@@ -1,6 +1,6 @@
 """Each enemy kind's state table, and the states whose code never looks at a hit.
 
-states.py [BOT_OUTPUT...]; needs capstone, which the project's environment lacks.
+states.py [BOT_OUTPUT...], with the repository's root on PYTHONPATH.
 A state looks at a hit when the code reached from its handler is a copy of the hit
 routine, or tests +$58 bit 2 of its own object and branches on it. With outputs of
 bot.py it also prints the states where life fell although the code never looks.
@@ -12,8 +12,9 @@ import struct
 import sys
 from pathlib import Path
 
-from capstone import CS_ARCH_M68K, CS_MODE_M68K_000, Cs
 from lab import F, P
+
+from tools.decomp.m68k_decode import decode
 
 KINDS = {"u": 0x2211A, "e": 0x2211A, "j": 0x22E92}
 LOAD = bytes.fromhex("1c280058 08060002")  # move.b $58(a0),d6; btst #2,d6
@@ -23,7 +24,6 @@ TESTS = tuple(  # btst or bclr #2,$58(a0), then beq or bne
     for op in ("0828", "08a8")
     for branch in ("66", "67")
 )
-CPU = Cs(CS_ARCH_M68K, CS_MODE_M68K_000)
 
 
 def reach(rom, start):
@@ -49,10 +49,10 @@ def reach(rom, start):
                 todo.append(a + 2 + (short or word(a + 2)))
             if op in (0x4EF9, 0x4EFA) or op >> 8 == 0x60:
                 break
-            step = next(CPU.disasm(rom[a : a + 10], a), None)
+            step = decode(rom, a)
             if step is None:
                 break
-            a += step.size
+            a += step.length
     return seen
 
 
