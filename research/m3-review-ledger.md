@@ -231,3 +231,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1b-editions` | 12 | `a3fe302b` (branch) | 3: old figures in two places; runs of `$FF` that the game reads called padding | 2: the same old figures | No | Being fixed |
 | `M4.1a-ref` | 9 | `05a1cc1c` (branch) | 2: the trap in 6.4 is C while holding, not a throw; a state table entry wrong behind a jump table | 3: Japan's code differs for one enemy; life falling in states said to be safe; the throw has no probe | No | Being fixed |
 | `M4.1b-editions` | 13 | `7a44ab6b` (branch) | 0 | 1: the claim on padding leaves out that the runs have no Z80, so sample reads are not seen | No | Being fixed, with a question of mine on the sound driver, which stalls in these runs |
+| `M4.1a-ref` | 10 | `52f078f1` (branch) | 1: other kinds break a hold too; what sets kind `$4A` apart is a test that it lacks | 0 | No | Being fixed |
