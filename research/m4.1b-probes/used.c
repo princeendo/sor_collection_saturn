@@ -70,7 +70,7 @@ bool mdrt_whole_tick(md_system_t *sys, unsigned frame) {
     }
     if (getenv("USED_LIFE") != NULL) used_hold_life(sys->wram);
     /* The Z80's answer (run_mdrt has no Z80): it took the block. Without it the sound driver,
-     * which is 68000 code, waits for ever. $C3 is the first byte of the Z80's program. */
+     * which is 68000 code, hands over one block and never the next. $C3 is the first byte of the Z80's program. */
     if (sys->zram[0] == 0xC3u) sys->zram[4] = 0u;
     const char *at = getenv("USED_POKE");
     unsigned when, addr, word;
