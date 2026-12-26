@@ -747,7 +747,8 @@ static RND_COLD void setup_vdp2(void) {
      * name read at T1 allows no character read at T4), which a console
      * enforces and Mednafen does not: a layer that breaks it is drawn 8 dots
      * to the right (D-157). CPU slots are the same in both banks of a pair,
-     * after a slot without access, and as many as fit (D-111). */
+     * after a slot without access (D-111). A0/A1 have as many as fit; B0/B1
+     * could have a fifth, with NBG1's characters at T5: not measured. */
     const vdp2_vram_cycp_t cycp = {
         .pt = {
             { .t0 = VDP2_VRAM_CYCP_VCSTDR_NBG0, .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,

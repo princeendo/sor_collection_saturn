@@ -8,6 +8,8 @@
 - Missing hit sounds: the cartridge's own priority rule (D-156). Kept, Colin's choice.
 - *SoR2*'s options now offer VERY EASY and MANIA without the button code (Colin's wish). No recorded route had played either level, so the native game was held against the cartridge with the level set in work RAM:
   VERY EASY (`1p-brawl`) and MANIA (`1p-brawl`, `2p-ab-brawl`) from each of the eight stages, 40,000 ticks each, life held: 24 runs, 0 ticks differ.
+- MANIA's speed in the emulator (code of `251fd636`, no cartridge, Streamed, two players, life held). `2p-ab-brawl` with MANIA picked in the options, 141,300 frames, never leaves Stage 1: 11 late frames, 0 sprite lists dropped.
+  The same fight begun in stages 3 to 8, 40,000 frames each: 11, 9, 9, 10, 10 and 10 late frames, of which 8 or 9 a run come before frame 2,700 (boot, menus, the stage's load); lists dropped 0, 1, 0, 0, 6 and 1. Every last picture equals the cartridge's.
 - Next: Colin's run of `SOR1-M33C`. Neither picture change has been on a console.
 
 ## 2026-12-26 — M3.3-hardware: the console could not read the collection's first file (Hardware, then Emulator)
