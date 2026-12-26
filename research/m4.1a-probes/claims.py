@@ -1383,12 +1383,47 @@ def queue():
         print(g, "sent while paused ->", *call(send, 0, full))
 
 
+def priority():
+    """A request at priority $40, then others: D0 on return, and whose data the class's
+    track holds; then the low one sent from the queue: the sends until its slot is free."""
+    classes = {  # two numbers, and the field of the track that tells them apart
+        "$1xx": (0x101, 0x102, 0x9F1E + 2, 4),
+        "$2xx": (0x211, 0x212, 0xA43E + 0x79, 1),
+        "$3xx": (0x341, 0x342, EFFECT_FM + 2, 4),
+        "$4xx": (0x4A0, 0x4A1, EFFECT_PSG + 2, 4),
+    }
+    for g in "uej":
+        lab, _z80, call, restart = sound_calls(g)
+        for name, (first, second, at, size) in classes.items():
+            out = []
+            for level in (0x30, 0x40, 0x50):
+                restart()
+                call(0x1A8004, 0x400000 | first)
+                held = lab.w[at : at + size]
+                call(0x1A8004, level << 16 | second)
+                d0, now = lab.l.lab_d0(), lab.w[at : at + size]
+                out.append(
+                    f"${level:X}: D0 {d0:X}, {'first' if now == held else 'new'}"
+                )
+            restart()
+            call(0x1A8004, 0x400000 | first)
+            lab.poke(0xF505, 0)
+            lab.poke(0xF52A, 4)
+            lab.poke(0xF790, *(0x300000 | second).to_bytes(4, "big"), *[0] * 28)
+            sends = 0
+            while lab.q(0xF790) and sends < 9:
+                call(0x41C8 if g == "j" else 0x32B2)
+                sends += 1
+            print(g, name, "over $40:", "; ".join(out), "| queued at $30: sends", sends)
+
+
 ALL = [rom, regions, setup, seed, inputs, twice, cont, difficulty, pause, gauge]
 ALL += [
     objects,
     maps,
     flags,
     queue,
+    priority,
     reset,
     openings,
     starts,
