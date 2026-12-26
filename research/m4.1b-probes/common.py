@@ -38,6 +38,11 @@ def aligned(a: str, b: str) -> Alignment:
     return Alignment(program(a), program(b))
 
 
+# The loop that sums the cartridge at power-on reads every byte.
+CHECKSUM = 0x000374
+REGIONS = (0x200, 0x4D400, 0x50000, 0x114BC0, 0x131800, 0x18E3BE, 0x1A8000, 0x1D0000)
+REGIONS += (0x200000, 0x230000, 0x2F8D00, 0x300000)
+
 # The kind of pad and the flag for each player, only in the USA and Europe.
 PAD = {0xFFFF24, 0xFFFF2A, 0xFFFF32, 0xFFFF33, 0xFFFF34, 0xFFFF35}
 PAD_READER = (0x000DDE, 0x000F46)  # its parts that name none of these

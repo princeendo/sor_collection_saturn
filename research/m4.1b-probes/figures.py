@@ -115,6 +115,15 @@ def main() -> None:
     lone = sum(x < RAM and al.place[x] != y for x, y in once)
     print("  table addresses resting on one instruction", lone)
 
+    back = aligned("jp", "usa")
+    print("pairs of one direction only:", end=" ")
+    one = al.pairs.items() ^ {(y, x) for x, y in back.pairs.items()}
+    print([f"{x:06X} {y:06X}" for x, y in sorted(one)], end="; ")
+    print("class that depends on the direction:")
+    for x, y in sorted(al.pairs.items() - one):
+        if (there := al.classify(x, y)) != (here := back.classify(y, x)):
+            print(f"  {x:06X} {y:06X} USA - Japan {there}, Japan - USA {here}")
+
     places, named, moves = 0, set(), set()
     for t in a.tokens.values():
         for kind, x in t.refs:

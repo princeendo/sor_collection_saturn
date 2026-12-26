@@ -4,10 +4,23 @@ the calls from the handlers of the modes for what did not run. An estimate."""
 
 from __future__ import annotations
 
+import itertools
 import random
 from collections import Counter
 
-from common import Job, aligned, out, program, run, second_controls, two_runs
+from common import (
+    CHECKSUM,
+    REGIONS,
+    Job,
+    Used,
+    aligned,
+    out,
+    program,
+    run,
+    second_controls,
+    two_runs,
+)
+from tools.decomp.editions import DATA_CLASSES, blank
 
 MODES = 0x00040A  # the table of 38 handlers, one for each value of $FFFB00
 # Named by what each handler shows. Most come in pairs: one sets up, the next runs.
@@ -73,19 +86,24 @@ def main() -> None:
     p = program("usa")
     modes: Counter[int] = Counter()
 
-    def add(ran: dict[int, int]) -> None:
-        for pc, bits in ran.items():
-            modes[pc] |= bits
+    kinds = aligned("usa", "jp").kinds[0]
+    ff = [x for x, k in enumerate(blank(p.rom)) if k and kinds[x] and p.rom[x] == 0xFF]
+    read: set[int] = set()  # of these, by any instruction or by DMA in any run
+
+    def add(u: Used) -> None:
+        for pc in u.ran:
+            modes[pc] |= u.modes[pc]
+        read.update(x for x in ff if u.dma[x] or u.reader[x] not in (0, CHECKSUM))
 
     for u in two_runs("usa"):
-        add({pc: u.modes[pc] for pc in u.ran})
+        add(u)
     todo, faults = jobs(), []
     for i in range(0, len(todo), 6):
         for key, u in run(todo[i : i + 6]).items():
             if u is None:
                 faults.append(key)
             else:
-                add({pc: u.modes[pc] for pc in u.ran})
+                add(u)
             (out() / f"{key}.used").unlink(missing_ok=True)
     listed = set(p.owner)
     print("runs", len(todo) + 2, "with a fault (not counted)", faults)
@@ -95,6 +113,12 @@ def main() -> None:
         "not listed",
         [f"{x:06X}" for x in sorted(set(modes) - listed)],
     )
+    print("FF in runs of 32 or more", len(ff), "of them read in any run", len(read))
+    only = {x for x in ff if kinds[x] == 1 + DATA_CLASSES.index("only")}
+    print("  only in the USA", len(only), "read", len(only & read))
+    for lo, hi in itertools.pairwise(REGIONS):
+        here = {x for x in ff if lo <= x < hi}
+        print(f"  {lo:06X}-{hi - 1:06X} {len(here)} read {len(here & read)}")
     seen = 0
     for bits in modes.values():
         seen |= bits

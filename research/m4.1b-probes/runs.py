@@ -5,15 +5,11 @@ from __future__ import annotations
 import itertools
 from collections import Counter
 
-from common import aligned, program, two_runs
+from common import CHECKSUM, REGIONS, aligned, program, two_runs
 from tools.decomp.editions import DATA_CLASSES, Program, blank
 from tools.decomp.m68k_decode import KIND_JUMP, KIND_RETURN
 
-# The loop that sums the cartridge at power-on reads every byte.
-CHECKSUM = 0x000374
 SOUND = range(0x1A8000, 0x1D0000)
-REGIONS = (0x200, 0x4D400, 0x50000, 0x114BC0, 0x131800, 0x18E3BE, 0x1A8000, 0x1D0000)
-REGIONS += (0x200000, 0x230000, 0x2F8D00, 0x300000)
 # The USA routines that read each kind (what each does was read in its code).
 KINDS = {
     "art, plain (DMA)": (),
