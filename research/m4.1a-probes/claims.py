@@ -499,6 +499,63 @@ def fields():
         print(lab.f - start, "turns of the main loop", end=" ")
         print(sum(h[1] == loop for h in lab.hits()))
 
+        lab.load(state)
+        lab.poke(0xF616, 0, 64, 0, 48)
+        lab.poke(0xF525, 1)
+        lab.poke(0xF61E, 0, 4)
+        lab.poke(0xFB00, 0, 0x0C)
+        while lab.h(0xF616):
+            lab.run("1:-")
+        now = [lab.h(a) for a in (0xF616, 0xF618, 0xF61E, 0xF608)] + [lab.b(0xF525)]
+        print(
+            f"   in the set-up, mode ${lab.h(0xFB00):02X}, $FFF616, 618, 61E, 608, 525",
+            now,
+        )
+
+        lab, was, falls = Lab(g), 0, []
+        for _ in range(10000):
+            lab.run("1:-")
+            now = lab.h(0xF608)
+            if now < was:
+                falls.append(f"{lab.f} from {was} to {now} in ${lab.h(0xFB00):02X}")
+            was = now
+        print("   attract, lag-free, from power-on: $FFF608 set back at", falls)
+
+
+def lives():
+    """Lives lost to enemies (life set to 1): state $58, and the states before each."""
+    for g in "uej":
+        lab = boot(g)
+        state, before = lab.save(), collections.defaultdict(set)
+        for stage, section in ((0, 0), (1, 1), (4, 5), (7, 1)):
+            lab.load(state)
+            random.seed(5)
+            lab.poke(0xFB02, 0, section, 0, stage)
+            lab.poke(0xFB06, 0, 0)
+            lab.poke(0xFB00, 0, 0x0C)
+            while lab.h(0xFB00) != 0x0E:
+                lab.run("1:-")
+            was, start, back = lab.h(0xDF00), None, []
+            for i in range(9000):
+                if i % 8 == 0:
+                    pad = random.choice(BUTTONS)
+                lab.poke(0xDF6C, min(lab.b(0xDF6C), 1))
+                lab.run("1:" + pad)
+                now = lab.h(0xDF00)
+                if now == was:
+                    continue
+                before[f"{now:02X}"].add(f"{was:02X}")
+                if now == 0x58:
+                    start = lab.f
+                    seen = f"height {lab.sh(0xDF3C)}, lives {lab.h(0xDF8A)}"
+                elif was == 0x58 and start:
+                    back.append(f"{seen}, then {now:02X} after {lab.f - start}")
+                was = now
+                if now >= 0x5A:
+                    break
+            print(g, f"{stage}.{section}", back)
+        print("  states before", {a: sorted(b) for a, b in sorted(before.items())})
+
 
 def scene_ends():
     """What each scene leads to with no button pressed ($FF88F2 = 1 after the +)."""
@@ -615,6 +672,7 @@ ALL += [
     starts,
     stage_select,
     fields,
+    lives,
     scene_ends,
     countdown,
     readers,
