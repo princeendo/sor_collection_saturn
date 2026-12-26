@@ -60,8 +60,12 @@ void sat_audio_fx_reg(uint8_t part, uint8_t reg, uint8_t value) {
     g_ym[g_yms++].value = value;
 }
 void sat_audio_fx_psg(uint8_t value) { g_psg[g_psgs++] = value; }
-static unsigned g_flushes;
-void sat_audio_fx_flush(void) { g_flushes++; }
+static unsigned g_flushes, g_sent, g_sent_cut; /* what the last flush had to send */
+void sat_audio_fx_flush(void) {
+    g_flushes++;
+    g_sent = g_yms + g_psgs;
+    g_sent_cut = g_cut;
+}
 bool sat_audio_fx_sample(unsigned id) { g_sample = id; g_cut = false; return true; }
 void sat_audio_fx_sample_stop(void) { g_cut = g_mode == SAT_AUDIO_SYNTHESIZED; }
 bool sat_audio_voice_play(unsigned id) { g_voice = id; g_voices++; return true; }
@@ -448,7 +452,9 @@ static void ends(sat_audio_mode_t mode) {
     g_yms = g_psgs = 0u;
     g_flushes = 0u;
     s_voice = 3;
+    sor1_sound_driver(0x072914u);
     sor1_sat_sound_end();
+    assert(g_sent == g_yms + g_psgs && g_sent_cut == g_cut && s_calls == 0u);
     uint32_t level = 0u, off = 0u;
     for (uint32_t i = 0; i < g_yms; i++) {
         if (g_ym[i].reg == 0x28u) {

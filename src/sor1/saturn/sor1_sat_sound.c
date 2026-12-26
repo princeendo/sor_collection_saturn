@@ -264,6 +264,7 @@ void sor1_sat_sound_frame(void) {
 }
 
 void sor1_sat_sound_end(void) {
+    s_calls = 0u; /* no song starts on the halt screen */
     sat_audio_bgm_stop();
     for (unsigned part = 0; part < 2u; part++) {
         for (unsigned reg = 0x40u; reg < 0x50u; reg++) {
