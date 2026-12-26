@@ -1,6 +1,6 @@
 from lab import Lab
 
-for g in "uj":
+for g in "uej":
     for sec in (0, 7):
         L = Lab(g)
         L.run("250:-")

@@ -48,7 +48,8 @@ for n in (2, 3):
     L.run("600:R")
     take(L)
 nsec = [3, 3, 3, 3, 8, 8, 5, 4]
-for ec in range(15):
+# Japan's table of scenes has no entry $E: its address is 0.
+for ec in range(14 if g == "j" else 15):
     L.load(m)
     L.poke(0x88EC, 0, ec)
     L.poke(0xFB00, 0, 0x24)

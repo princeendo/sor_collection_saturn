@@ -8,7 +8,7 @@ g = sys.argv[1]
 L = boot(g)
 s = L.save()
 ims = []
-for f1, k in [(0, k) for k in range(15)] + [(1, 5)]:
+for f1, k in [(0, k) for k in range(14 if g == "j" else 15)] + [(1, 5)]:
     L.load(s)
     L.poke(0x88EC, 0, k)
     L.poke(0x88F1, f1)

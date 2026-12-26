@@ -112,11 +112,16 @@ static void test_z80_driver_flag(void) {
     free(sys);
 }
 
-/* Nine reads of port 1 with TH high, low, high... */
-static void read_pad(m68k_bus_t *bus, uint8_t out[static 9]) {
-    for (unsigned i = 0u; i < 9u; i++) {
-        bus->write8(bus->bus_ctx, 0xA10003u, (i & 1u) != 0u ? 0x00u : 0x40u);
-        out[i] = bus->read8(bus->bus_ctx, 0xA10003u) & 0x7Fu;
+/* The 68000's clock runs on by n cycles. */
+static void pass(md_system_t *sys, uint32_t n) { sys->cycle_base -= n; }
+
+/* n reads of a pad with TH high, low, high..., 20 cycles apart. */
+static void read_pad(md_system_t *sys, uint32_t port, uint8_t *out, unsigned n) {
+    m68k_bus_t *bus = &sys->cpu.bus;
+    for (unsigned i = 0u; i < n; i++) {
+        pass(sys, 20u);
+        bus->write8(bus->bus_ctx, 0xA10003u + 2u * port, (i & 1u) != 0u ? 0x00u : 0x40u);
+        out[i] = bus->read8(bus->bus_ctx, 0xA10003u + 2u * port) & 0x7Fu;
     }
 }
 
@@ -127,24 +132,41 @@ static void test_pads_and_region(void) {
     assert(sys != NULL);
     md_system_init(sys, g_wram, g_vram, g_rom, sizeof(g_rom), false);
     m68k_bus_t *bus = &sys->cpu.bus;
-    bus->write8(bus->bus_ctx, 0xA10009u, 0x40u);
-    md_system_set_pad(sys, 0u, MD_BTN_UP | MD_BTN_A | MD_BTN_C | MD_BTN_X | MD_BTN_MODE);
-    uint8_t got[9];
-    read_pad(bus, got);
-    static const uint8_t three[9] = { 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu };
-    assert(memcmp(got, three, sizeof three) == 0);
-    sys->six_button = true;
-    sys->frame_count++; /* 1/60 s later */
-    static const uint8_t six[9] = { 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x20u, 0x53u, 0x2Fu, 0x5Eu };
-    read_pad(bus, got);
-    assert(memcmp(got, six, sizeof six) == 0);
-    /* Two falls, a pause, and the count starts again. */
-    for (unsigned i = 0u; i < 4u; i++) {
-        bus->write8(bus->bus_ctx, 0xA10003u, (i & 1u) != 0u ? 0x40u : 0x00u);
+    for (uint8_t port = 0u; port < 2u; port++) {
+        sys->six_button = false;
+        bus->write8(bus->bus_ctx, 0xA10009u + 2u * port, 0x40u);
+        md_system_set_pad(sys, port, MD_BTN_UP | MD_BTN_A | MD_BTN_C | MD_BTN_X | MD_BTN_MODE);
+        md_system_set_pad(sys, 1u - port, MD_BTN_LEFT);
+        uint8_t got[17];
+        read_pad(sys, port, got, 9u);
+        static const uint8_t three[9] = { 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu };
+        assert(memcmp(got, three, sizeof three) == 0);
+        sys->six_button = true;
+        pass(sys, 12000u); /* over 1.5 ms: the count starts at 0 */
+        static const uint8_t six[9] = { 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x20u, 0x53u, 0x2Fu, 0x5Eu };
+        read_pad(sys, port, got, 17u); /* and again from the fifth fall on */
+        assert(memcmp(got, six, sizeof six) == 0 && memcmp(got + 8, six, sizeof six) == 0);
+        /* Two falls, a pause under 1.5 ms: the third fall is next. */
+        pass(sys, 12000u);
+        read_pad(sys, port, got, 5u);
+        pass(sys, 11000u);
+        read_pad(sys, port, got, 4u);
+        assert(memcmp(got, six + 4, 4u) == 0);
+        /* Over 1.5 ms: the count starts again. */
+        pass(sys, 12000u);
+        read_pad(sys, port, got, 9u);
+        assert(memcmp(got, six, sizeof six) == 0);
+        /* The third fall's bits 0 to 3, low when held. */
+        static const struct { uint16_t button; uint8_t bits; } extra[] = {
+            { MD_BTN_Z, 0x7Eu }, { MD_BTN_Y, 0x7Du }, { MD_BTN_X, 0x7Bu }, { MD_BTN_MODE, 0x77u },
+        };
+        for (size_t i = 0; i < sizeof extra / sizeof extra[0]; i++) {
+            md_system_set_pad(sys, port, extra[i].button);
+            pass(sys, 12000u);
+            read_pad(sys, port, got, 7u);
+            assert(got[6] == extra[i].bits);
+        }
     }
-    sys->frame_count++; /* 1/60 s later */
-    read_pad(bus, got);
-    assert(memcmp(got, six, sizeof six) == 0);
 
     assert((bus->read16(bus->bus_ctx, 0xC00004u) & 1u) == 0u);
     md_system_set_pal(sys);

@@ -297,3 +297,28 @@ def test_run_mdrt_start_stage_on_sor1(
     res = subprocess.run(cmd, capture_output=True, text=True, check=False)
     assert res.returncode == 0, res.stdout + res.stderr
     assert final.read_bytes()[0xFF00:0xFF04] == bytes([0, 0x10, 0, want])
+
+
+def test_bot_server_start_stage_is_1_to_8(tmp_path: Path) -> None:
+    """--start-stage takes 1 to 8 and refuses anything else, not only 9."""
+    compiler = _find_c_compiler()
+    if compiler is None:
+        pytest.skip("C compiler not available")
+    exe = tmp_path / "bot_server"
+    names = ("bot_server", "m68k", "md_bus", "md_vdp", "md_dac")
+    sources = [str(MDRT_DIR / f"{name}.c") for name in names]
+    cmd = [compiler, "-std=c11", "-O1", f"-I{MDRT_DIR}", *sources, "-o", str(exe)]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
+    rom = bytearray(0x1000)
+    rom[0:8] = (0x00FF0000).to_bytes(4, "big") + (0x200).to_bytes(4, "big")
+    rom[0x180:0x18C] = b"MK 00001019-"
+    rom[0x200:0x202] = bytes.fromhex("60FE")
+    (tmp_path / "rom").write_bytes(rom)
+    codes = {}
+    for value in ("1", "8", "0", "9", "x", "3x", "-1", "18", ""):
+        cmd = [str(exe), "--start-stage", value, str(tmp_path / "rom")]
+        res = subprocess.run(cmd, input="", capture_output=True, text=True, check=False)
+        codes[value] = res.returncode
+    assert codes.pop("1") == codes.pop("8") == 0
+    assert set(codes.values()) == {2}, codes

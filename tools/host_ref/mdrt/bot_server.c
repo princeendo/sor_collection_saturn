@@ -145,7 +145,10 @@ main(int argc, char **argv)
         } else if (strcmp(argv[arg], "--six-button") == 0) {
             six_button = true;
         } else if (strcmp(argv[arg], "--start-stage") == 0 && arg + 1 < argc - 1) {
-            s_start_stage = (unsigned)strtoul(argv[++arg], NULL, 10);
+            const char *stage = argv[++arg];
+            /* One digit, 1 to 8; anything else is refused with the message below. */
+            s_start_stage = stage[0] >= '1' && stage[0] <= '8' && stage[1] == '\0'
+                ? (unsigned)(stage[0] - '0') : 9u;
         } else {
             break;
         }

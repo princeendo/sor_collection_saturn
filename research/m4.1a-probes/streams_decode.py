@@ -17,7 +17,8 @@ for g in "uej":
     s = L.save()
     L.l.lab_brk()
     for k in ("nem", "eni"):
-        al = sorted(x for x in set(st[k]) | set(dy[k]) if x < len(r))
+        al = sorted(set(st[k]) | set(dy[k]))
+        assert al[-1] < len(r)
         bad = []
         pk = un = 0
         for x in al:

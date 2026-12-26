@@ -1,0 +1,302 @@
+"""Runs behind single statements of the record: claims.py NAME... (or all)."""
+
+import collections
+import ctypes as C
+import itertools
+import random
+import sys
+
+from lab import F, Lab, P
+
+from common import boot
+
+ROM = {g: open(P + F[g], "rb").read() for g in "uej"}  # noqa: SIM115
+BUTTONS = ["-", "R", "R", "RB", "B", "BC", "A", "L", "D", "U", "R", "RC"]
+
+
+def rom():
+    u, e, j = ROM["u"], ROM["e"], ROM["j"]
+    assert u[0x1A8000:0x1D000A] == e[0x1A8000:0x1D000A] == j[0x1A8000:0x1D000A]
+    print("driver the same; after it, to $1FFFFF, bytes that differ from the USA:")
+    for g in "ej":
+        print(g, sum(u[a] != ROM[g][a] for a in range(0x1D000A, 0x200000)))
+    diff = [a for a in range(0x200, len(u)) if u[a] != e[a]]
+    print("Europe against USA, from $200:", len(diff), "bytes,")
+    print("  words", [f"{a:06X}" for a in sorted({a & ~1 for a in diff})])
+
+
+def regions():
+    for g in "uej":
+        for region, name in enumerate(("ntsc-u", "ntsc-j", "pal")):
+            lab = Lab(g, region=region, lagfree=0)
+            lab.run("700:-")
+            print(g, name, f"PC {lab.l.lab_pc():06X} mode {lab.h(0xFB00):02X}", end=" ")
+            print("picture", lab.img()[:2])
+
+
+def setup():
+    """Frames per mode in which the VBlank handler did not start, up to play."""
+    for g in "uej":
+        lab = Lab(g, lagfree=0)
+        entry = 0x1BE0 if g == "j" else 0x92E
+        lab.brk(entry)
+        modes = {}
+        while lab.h(0xFB00) != 0x0E:
+            pad = "S" if lab.f > 250 and lab.f % 120 < 6 else "-"
+            lab.run("1:" + pad)
+            modes[lab.f] = lab.h(0xFB00)
+        started = {h[0] for h in lab.hits()}
+        none = collections.Counter(m for f, m in modes.items() if f not in started)
+        print(g, {f"{m:02X}": n for m, n in none.items()})
+
+
+def seed():
+    """The first tick of play in 0.0 at which the random seed is not 0."""
+    for g in "uej":
+        for buttons in (["-"], BUTTONS):
+            random.seed(5)
+            lab = boot(g)
+            start, first = lab.f, None
+            for i in range(6000):
+                if i % 8 == 0:
+                    pad = random.choice(buttons)
+                lab.poke(0xDF6C, 52)
+                lab.run("1:" + pad)
+                if lab.q(0xFF00) and first is None:
+                    first = (lab.f - start, hex(lab.q(0xFF00)), hex(lab.h(0xFB00)))
+            print(g, "no buttons" if len(buttons) == 1 else "random", "first", first)
+
+
+def inputs():
+    """Axel's state and picture after each input, both kinds of pad."""
+    spans = {
+        "A": "4:A",
+        "B": "4:B",
+        "C": "4:C",
+        "R R": "4:R 4:- 10:R",
+        "R R B": "4:R 4:- 10:R 4:RB",
+        "U U": "4:U 4:- 4:U",
+        "D D": "4:D 4:- 4:D",
+        "X": "4:X",
+        "Y": "4:Y",
+        "Z": "4:Z",
+        "M": "4:M",
+    }
+    for g in "uej":
+        for six in (0, 1):
+            lab = boot(g, six=six)
+            lab.run("150:-")
+            held = [(lab.q(0xF704), lab.q(0xF708))]
+            state = lab.save()
+            print(g, "six" if six else "three", "character", lab.h(0xDF0C), end=" ")
+            print("pads", [f"{a:08X} {b:08X}" for a, b in held])
+            for name, span in spans.items():
+                if name in "XYZM" and not six:
+                    continue
+                lab.load(state)
+                lab.run(span)
+                seen = [(lab.h(0xDF00), lab.h(0xDF0E))]
+                for _ in range(30):
+                    lab.run("1:-")
+                    now = (lab.h(0xDF00), lab.h(0xDF0E))
+                    if now != seen[-1]:
+                        seen.append(now)
+                print("  ", name, " ".join(f"{s:02X}/{p:02X}" for s, p in seen[:7]))
+
+
+def twice():
+    """The characters in play after pad 2 moved 0 to 5 times on the select screen."""
+    for g in "uej":
+        for pad2 in ("-", "DC"):
+            lab = Lab(g)
+            lab.run("250:-")
+            while lab.h(0xFB00) != 0x1A:
+                lab.run("6:S 114:-")
+            lab.run(f"60:- 6:D 20:- 10:-/{pad2} 6:S/{pad2} 200:-")
+            flag, state, pairs = lab.b(0x88F0), lab.save(), []
+            for moves in range(6):
+                lab.load(state)
+                lab.run("4:-/R 26:- " * moves + "6:S 40:- 6:-/S 20:-")
+                while lab.h(0xFB00) != 0x0E and lab.f < 6000:
+                    lab.run("6:C 54:-")
+                pairs.append((lab.h(0xDF0C), lab.h(0xE00C)))
+            print(g, "pad 2", pad2, "$FF88F0", flag, "characters", pairs)
+
+
+def cont():
+    """Which button takes "CONTINUE" (state $5E), and the continues at first."""
+    for g in "uej":
+        lab = boot(g)
+        print(g, "continues at first", lab.h(0xDFA0), end=" ")
+        lab.poke(0xDF8A, 0, 0)
+        for _ in range(600):
+            if lab.h(0xDF00) >= 0x5A:
+                break
+            lab.poke(0xDF6C, 1)
+            lab.poke(0xDF8A, 0, 0)
+            lab.run("10:R 10:-")
+        for _ in range(900):
+            if lab.h(0xDF00) == 0x5E:
+                break
+            lab.run("1:-")
+        lab.run("30:-")
+        print("state", hex(lab.h(0xDF00)), end=" ")
+        state = lab.save()
+        for pad in "SABC":
+            lab.load(state)
+            lab.run(f"4:{pad} 10:-")
+            print(pad, f"{lab.h(0xDF00):02X}", "continues", lab.h(0xDFA0), end="; ")
+        print()
+
+
+def difficulty():
+    """The scene and the place after 4.7, for each value the menu offers."""
+    for g in "uej":
+        for value in (2, 4, 6, 8):
+            lab = boot(g)
+            lab.poke(0xFF08, 0, value)
+            lab.poke(0xFB02, 0, 7, 0, 4)
+            lab.poke(0xFB09, 0)
+            lab.poke(0xFB00, 0, 0x20)
+            scenes, modes = [], []
+            for i in range(20000):
+                lab.run("1:S" if i % 240 < 5 else "1:-")
+                mode = lab.h(0xFB00)
+                if mode == 0x26 and lab.h(0x88EC) not in scenes:
+                    scenes.append(lab.h(0x88EC))
+                if not modes or modes[-1] != mode:
+                    modes.append(mode)
+                if mode == 0x0E or mode == 0x02:
+                    break
+            place = f"{lab.h(0xFB04)}.{lab.h(0xFB02)}"
+            print(g, "option", value, "scene", scenes, "modes", end=" ")
+            print(" ".join(f"{m:02X}" for m in modes), "at", place)
+
+
+def pause():
+    for g in "uej":
+        lab = boot(g)
+        lab.run("150:-")
+        out = [lab.b(0xF505)]
+        for _ in range(2):
+            lab.run("4:S 20:-")
+            out.append(lab.b(0xF505))
+        print(g, "$FFF505 before, after Start, after Start again", out)
+
+
+def gauge():
+    for g in "uej":
+        lab = boot(g)
+        lab.run("150:- 4:A")
+        seen = [(0, lab.h(0xF616))]
+        for _ in range(900):
+            lab.run("1:-")
+            now = lab.h(0xF616)
+            if now != seen[-1][1]:
+                seen.append((lab.f, now))
+        print(g, [(b[0] - a[0], b[1]) for a, b in itertools.pairwise(seen)][:14])
+
+
+def objects():
+    """Slots and kinds in play in 0.0, held life, buttons by chance."""
+    for g in "uej":
+        random.seed(5)
+        lab = boot(g)
+        seen = collections.defaultdict(set)
+        for i in range(6000):
+            if i % 8 == 0:
+                pad = random.choice(BUTTONS)
+            lab.poke(0xDF6C, 52)
+            lab.run("1:" + pad)
+            for a in [*range(0xE000, 0xE700, 0x100), *range(0xE700, 0xF200, 0x80)]:
+                if lab.h(a):
+                    seen[a].add(lab.h(a + 0x0C))
+        print(g, f"at {lab.h(0xFB04)}.{lab.h(0xFB02)}", end=" ")
+        print({f"{a:04X}": [f"{k:02X}" for k in sorted(v)] for a, v in seen.items()})
+
+
+def maps():
+    """The sections whose set-up reads the three Enigma maps with an index of 0 bits."""
+    for g, maps3 in (("u", (0x2C1C5E, 0x2D2560, 0x2D25B6)), ("j", ())):
+        lab = Lab(g)
+        entry = 0x2564 if g == "j" else 0x1592
+        lab.run("250:-")
+        while lab.h(0xFB00) != 0x1A:
+            lab.run("6:S 114:-")
+        lab.run("60:-")
+        lab.brk(entry)
+        state = lab.save()
+        used = collections.defaultdict(list)
+        for stage, sections in enumerate([3, 3, 3, 3, 8, 8, 5, 4]):
+            for section in range(sections):
+                lab.load(state)
+                lab.clr()
+                lab.poke(0xFB02, 0, section, 0, stage)
+                lab.poke(0xFF18, 0, 6, 0xFF, 0xFF)
+                lab.poke(0xFB06, 0, 0)
+                lab.poke(0xFB00, 0, 0x0C)
+                lab.run("300:-")
+                for h in lab.hits():
+                    a = h[3][0]
+                    if h[1] == entry and ROM[g][a] == 0:
+                        used[f"{a:06X}"].append(f"{stage}.{section}")
+        print(g, dict(used), [f"{m:06X}" for m in maps3 if f"{m:06X}" not in used])
+
+
+def flags():
+    """$FFFB0C (Ash) and $FFFB0D (Shiva) over later set-ups, then a new game."""
+    for g in "uej":
+        lab = boot(g)
+        out = []
+        for stage, section, kept in (
+            (0, 2, 1),
+            (1, 0, 1),
+            (1, 1, 0),
+            (1, 2, 0),
+            (2, 0, 0),
+        ):
+            lab.poke(0xFB02, 0, section, 0, stage)
+            lab.poke(0xFB12, kept)
+            lab.poke(0xFB00, 0, 0x0C)
+            lab.run("400:-")
+            out.append((f"{stage}.{section}", lab.b(0xFB0C), lab.b(0xFB0D)))
+        lab.poke(0xFB00, 0, 0x18)
+        lab.run("200:-")
+        print(g, out, "menu's set-up", lab.b(0xFB0C), lab.b(0xFB0D))
+
+
+def queue():
+    """The sound queue's rules, by calling its two routines on a made-up queue."""
+    full = [0x211, 0x212, 0x213, 0x311, 0x214, 0x215, 0x216, 0x217]
+    cases = {
+        "$345 on a full queue": (full, 0x345),
+        "$2AA on a full queue": (full, 0x2AA),
+        "$2AA on a full queue without $3xx": ([0x211] * 8, 0x2AA),
+        "$4A0 on an empty queue": ([0] * 8, 0x4A0),
+        "$4A0 behind one entry": ([0x211] + [0] * 7, 0x4A0),
+        "$345 behind one entry": ([0x211] + [0] * 7, 0x345),
+    }
+    for g in "uej":
+        put, send = (0x4184, 0x41C8) if g == "j" else (0x326E, 0x32B2)
+        lab = Lab(g)
+        lab.run("5:-")
+
+        def call(pc, d0, entries, lab=lab):
+            regs = [(C.c_uint32 * 8)() for _ in range(3)]
+            regs[0][0] = d0
+            lab.poke(0xF790, *b"".join(x.to_bytes(4, "big") for x in entries))
+            assert lab.l.lab_call(pc, *regs)
+            return [f"{lab.q(0xF790 + 4 * i):X}" for i in range(8)]
+
+        for name, (entries, number) in cases.items():
+            print(g, name, "->", *call(put, number, entries))
+        lab.poke(0xF505, 1)
+        print(g, "sent while paused ->", *call(send, 0, full))
+
+
+ALL = [rom, regions, setup, seed, inputs, twice, cont, difficulty, pause, gauge]
+ALL += [objects, maps, flags, queue]
+for claim in ALL:
+    if not sys.argv[1:] or claim.__name__ in sys.argv[1:]:
+        print("==", claim.__name__, flush=True)
+        claim()

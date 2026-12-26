@@ -2,7 +2,7 @@ from lab import Lab, sheet
 
 from common import objs
 
-for g in "uj":
+for g in "uej":
     L = Lab(g)
     L.run("250:-")
     while L.h(0xFB00) != 0x1A:

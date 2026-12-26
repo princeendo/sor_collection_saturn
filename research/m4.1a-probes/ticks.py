@@ -5,7 +5,7 @@ import sys
 from lab import Lab
 
 g = sys.argv[1]
-ent = {"u": 0x92E, "j": 0x1BE0}[g]
+ent = {"u": 0x92E, "e": 0x92E, "j": 0x1BE0}[g]
 chk = ent + 8
 nsec = [3, 3, 3, 3, 8, 8, 5, 4]
 L = Lab(g, lagfree=0)
@@ -47,7 +47,8 @@ for st in range(8):
             L.poke(0xDF6C, 52)
             L.poke(0xE06C, 52)
             ok = L.run("1:" + b)
-            z[4] = 0
+            if "silent" not in sys.argv:  # u|j|e [silent]: the Z80 answers or not
+                z[4] = 0
             md[L.f] = L.h(0xFB00)
             vdp1[L.f] = (
                 f"PC ${L.l.lab_pc():06X} SR ${L.l.lab_stat(6):04X} "

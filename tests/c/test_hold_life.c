@@ -101,9 +101,41 @@ int main(void) {
         assert(starts[i].stage < 1u || starts[i].stage > 8u || last == starts[i].mode);
     }
 
+    /* SoR1: when the menu opens (mode $10), unless it follows the options ($12). */
+    memcpy(rom + 0x180, "MK 00001019-00", 14u);
+    static const struct { unsigned last, mode, stage, want; } starts1[] = {
+        { 0x0Au, 0x10u, 1u, 0u }, { 0x0Au, 0x10u, 8u, 7u }, { 0x0Au, 0x10u, 9u, 9u },
+        { 0x12u, 0x10u, 3u, 9u }, { 0x10u, 0x10u, 3u, 9u }, { 0x0Au, 0x16u, 3u, 9u },
+    };
+    for (size_t i = 0; i < sizeof starts1 / sizeof starts1[0]; i++) {
+        unsigned last = starts1[i].last;
+        memset(wram, 0, sizeof wram);
+        put16(0xFF00u, starts1[i].mode);
+        put16(0xFF02u, 9u);
+        md_start_stage(wram, rom, sizeof rom, 1u, starts1[i].stage, &last);
+        assert(get16(0xFF02u) == starts1[i].want);
+        assert(starts1[i].stage > 8u || last == starts1[i].mode);
+    }
+
+    /* SoR2: after frame 1 only. */
+    memcpy(rom + 0x180, "GM MK-1054 -00", 14u);
+    for (unsigned frame = 0u; frame < 4u; frame++) {
+        unsigned last = 0u;
+        memset(wram, 0, sizeof wram);
+        put16(0xFD0Eu, 9u);
+        md_start_stage(wram, rom, sizeof rom, frame, 4u, &last);
+        assert(get16(0xFD0Eu) == (frame == 1u ? 3u : 9u));
+    }
+
     /* The buttons of a six-button pad are refused for a three-button one. */
     uint16_t pads = 0u;
     assert(!md_pad_mask(PAD_X, false, &pads) && md_pad_mask(PAD_SIX_BUTTON, true, &pads));
     assert(pads == (MD_BTN_X | MD_BTN_Y | MD_BTN_Z | MD_BTN_MODE));
+    static const struct { uint16_t letter, md; } six[] = {
+        { PAD_X, MD_BTN_X }, { PAD_Y, MD_BTN_Y }, { PAD_Z, MD_BTN_Z }, { PAD_M, MD_BTN_MODE },
+    };
+    for (size_t i = 0; i < sizeof six / sizeof six[0]; i++) {
+        assert(md_pad_mask(six[i].letter, true, &pads) && pads == six[i].md);
+    }
     return 0;
 }

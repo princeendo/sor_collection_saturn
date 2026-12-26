@@ -4,7 +4,7 @@ from lab import sheet
 from common import boot
 
 ims = []
-for g in "uj":
+for g in "uej":
     L = boot(g)
     L.run("30:-")
     s = L.save()
