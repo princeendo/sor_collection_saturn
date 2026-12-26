@@ -267,3 +267,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-cdread` | 4 | `e0506a01` (branch) | 1: a late answer to the taking of a sector lost it, and the music with it | 0 | No | Fixed on the branch |
 | `M3.3-cdread` | 5 | `6403b71b` (branch) | 0 | 0 | Yes (1 in total) | |
 | `M4.1a-ref` | 37 | `571a62e9` (branch) | 2: state 8 is not the end of kinds `$40`, `$32` and `$38` either; a figure (72, 77) | 2: boss sections do not wait for empty slots; a figure (685, 687) | No | Fixed on the branch |
+| `M4.1a-ref` | 38 | `329e584c` (branch) | 5: which bosses end a section with slots used; kind `$42` in 0.2; an address; a run's condition; a probe that could crash on a freed ROM | 1: the same bosses | No | Fixed on the branch |
