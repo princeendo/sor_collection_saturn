@@ -33,7 +33,7 @@ def pad(lab, tick, still):
         if lab.h(a) not in (0, 8) and lab.b(a + 0x58) & 0x80:
             there.append((lab.sh(a + 0x40) - x, lab.sh(a + 0x44) - y, lab.sh(a + 0x3C)))
         if lab.h(a) in (0x0C, 0x0E) and lab.h(0xDF00) in (0x16, 0x1A):
-            return "B" if tick % 12 < 4 else "-"  # held: hit it, do not throw it
+            return "B" if tick % 12 < 4 else "-"  # no C while holding: vault.py
     near = min(there, key=lambda d: abs(d[0]) + 2 * abs(d[1]), default=(999, 0, 0))
     dx, dy, height = near
     to, away = ("R", "L") if dx > 0 else ("L", "R")

@@ -1,6 +1,6 @@
 """Each enemy kind's state table, and the states whose code never looks at a hit.
 
-states.py [BOT_OUTPUT...], with the repository's root on PYTHONPATH.
+states.py [BOT_OUTPUT...]
 A state looks at a hit when the code reached from its handler is a copy of the hit
 routine, or tests +$58 bit 2 of its own object and branches on it. With outputs of
 bot.py it also prints the states where life fell although the code never looks.
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from lab import F, P
 
+sys.path.insert(0, str(Path(P).parents[1]))
 from tools.decomp.m68k_decode import decode
 
 KINDS = {"u": 0x2211A, "e": 0x2211A, "j": 0x22E92}
@@ -38,6 +39,17 @@ def reach(rom, start):
         while a not in seen and 0x400 <= a < 0x60000:
             seen.add(a)
             op = word(a) & 0xFFFF
+            if op == 0x4EFB:  # through a table of BRA.W, or of word offsets
+                base = at = a + 2 + (rom[a + 3] ^ 0x80) - 0x80
+                if word(base) == 0x6000:
+                    while word(at) == 0x6000:
+                        todo.append(at)
+                        at += 4
+                else:
+                    end = base + word(base)
+                    while at < end:
+                        todo.append(base + word(at))
+                        end, at = min(end, todo[-1]), at + 2
             if op in (0x4E75, 0x4E73, 0x4ED0, 0x4ED1, 0x4EFB):
                 break
             if op in (0x4EB9, 0x4EF9):
