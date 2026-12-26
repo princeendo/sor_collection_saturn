@@ -920,12 +920,13 @@ main(int argc, char **argv)
     const char *wram_final_path = NULL;
     const char *zram_final_path = NULL; /* M2.1b: the Z80 RAM at the end (DAC tables) */
     const char *vdp_final_path = NULL;
-    /* --hold-life: both players' life held full (SoR1 and SoR2 coverage runs, EXP-0062; P2 M2.2a). */
+    /* --hold-life: both players' life held full (coverage runs, EXP-0062; P2 M2.2a; SoR1 M3.1b, SoR3 M4.1a). */
     bool hold_life = false;
     /* --script FILE (M2.2a): two-port spans (pad_script.h), run before any on the command line. */
     const char *script_path = NULL;
     /* --lag-free (M2.2a): every logic tick completes inside its video frame (md_system_t). */
     bool lag_free = false;
+    bool six_button = false; /* --six-button: such pads in both ports (M4.1a) */
     /* --hold-byte OFFSET FILL (EXP-0070): work RAM byte OFFSET back to FILL
      * after each frame while it is 1 to FILL-1; 0x10000: none. */
     uint32_t hold_byte_off = 0x10000u;
@@ -933,7 +934,7 @@ main(int argc, char **argv)
      * first-stage option word $FFFD0E = N - 1, as the Saturn's launcher
      * start stage does. SoR1's stage word $FFFF02 whenever its menu opens
      * from the title (M3.3-user, src/sor1/saturn/sor1_sat_user.c). */
-    unsigned start_stage = 0u, sor1_mode = 0u;
+    unsigned start_stage = 0u, stage_mode = 0u;
     uint8_t hold_byte_fill = 0u;
     /* --frame-extra FILE OFFSETS (EXP-0070): per frame, the VDP registers,
      * that frame's YM, PSG and Z80 RAM writes and the listed work RAM bytes. */
@@ -983,6 +984,12 @@ main(int argc, char **argv)
             script_path = argv[2];
             argc -= 2;
             argv += 2;
+            continue;
+        }
+        if (argc > 1 && strcmp(argv[1], "--six-button") == 0) {
+            six_button = true;
+            argc -= 1;
+            argv += 1;
             continue;
         }
         if (argc > 1 && strcmp(argv[1], "--lag-free") == 0) {
@@ -1216,9 +1223,10 @@ main(int argc, char **argv)
         }
     }
     if (argc < 4 || (argc == 4 && script_path == NULL) ||
-        (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0)) {
+        (strcmp(argv[1], "ntsc-u") != 0 && strcmp(argv[1], "ntsc-j") != 0 &&
+         strcmp(argv[1], "pal") != 0)) {
         fprintf(stderr,
-            "Usage: %s [--script FILE] [--lag-free] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--start-stage N] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-lit FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pad-log FILE] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
+            "Usage: %s [--script FILE] [--lag-free] [--six-button] [--wram-trace FILE] [--wram-final FILE] [--zram-final FILE] [--vdp-final FILE] [--hold-life] [--start-stage N] [--hold-byte HEX FILL] [--frame-extra FILE HEX,...] [--frame-lit FILE] [--frame-hash FILE [--stack-floor HEX] [--hash-skip HEX]] [--no-ppm | --ppm-every N] [--ppm-all-sprites] [--natives sor2] [--dac-log FILE] [--frame-stats FILE] [--vdp-census FILE] [--timing {exact|bulk|transfer}] [--timing-stats FILE] [--cpu-trace] [--snd-inject FIRST EVERY COUNT [--snd-base N | --snd-list FILE]] [--bus-log FILE [--bus-log-frames FIRST LAST]] [--pad-log FILE] [--pc-cover FILE] [--pc-first FILE] [--rom-map PREFIX BOOT_FRAMES] {ntsc-u|ntsc-j|pal} ROM NEW_RUN_DIR [TICKS:P1[/P2] ...]\n",
             argv[0]);
         return EXIT_FAILURE;
     }
@@ -1315,24 +1323,24 @@ main(int argc, char **argv)
     uint8_t *rom = load_rom(rom_path, &rom_size);
     const md_hold_life_fn hold_life_fn = rom == NULL ? NULL : md_hold_life_for(rom, rom_size);
     if (rom != NULL && hold_life && hold_life_fn == NULL) {
-        fputs("--hold-life: SoR1 and SoR2 cartridges only\n", stderr);
+        fputs("--hold-life: SoR1, SoR2 and SoR3 cartridges only\n", stderr);
         free(rom);
         return EXIT_FAILURE;
     }
-    /* Both read or call the game's own addresses, known for the same two. */
+    /* Both read or call the game's own addresses, known for SoR1 and SoR2. */
     bool own_addresses = inject_count != 0u;
 #ifdef MDRT_TRACE_HOOK
     own_addresses = own_addresses || romap_prefix != NULL;
 #endif
-    if (rom != NULL && own_addresses && hold_life_fn == NULL) {
+    if (rom != NULL && own_addresses && !md_rom_is(rom, rom_size, MD_CODE_SOR1) &&
+        !md_rom_is(rom, rom_size, MD_CODE_SOR2)) {
         fputs("--snd-inject and --rom-map: SoR1 and SoR2 cartridges only\n", stderr);
         free(rom);
         return EXIT_FAILURE;
     }
-    const bool rom_is_sor1 = rom != NULL && md_rom_is(rom, rom_size, MD_CODE_SOR1);
-    if (rom != NULL && ((start_stage != 0u && !rom_is_sor1) || natives_name != NULL) &&
-        !md_rom_is(rom, rom_size, MD_CODE_SOR2)) {
-        fputs("--start-stage: SoR1 and SoR2 cartridges only; --natives sor2: SoR2 only\n", stderr);
+    if (rom != NULL && ((start_stage != 0u && hold_life_fn == NULL) ||
+                        (natives_name != NULL && !md_rom_is(rom, rom_size, MD_CODE_SOR2)))) {
+        fputs("--start-stage: SoR1, SoR2 and SoR3 cartridges only; --natives sor2: SoR2 only\n", stderr);
         free(rom);
         return EXIT_FAILURE;
     }
@@ -1364,6 +1372,8 @@ main(int argc, char **argv)
 
     static uint8_t vram[MD_VRAM_SIZE];
     md_system_init(sys, wram, vram, rom, rom_size, is_japan);
+    if (strcmp(argv[1], "pal") == 0) md_system_set_pal(sys);
+    sys->six_button = six_button;
     md_system_set_timing(sys, timing);
     md_system_set_no_lag(sys, lag_free);
     static md_vdp_census_t vdp_census;
@@ -1690,17 +1700,7 @@ main(int argc, char **argv)
                 /* Coverage runs only (EXP-0062, as bot_server.c): md_pad_script.h. */
                 hold_life_fn(wram);
             }
-            if (rom_is_sor1) {
-                const unsigned mode = (unsigned)(wram[0xFF00u] << 8 | wram[0xFF01u]);
-                if (mode == 0x10u && sor1_mode != 0x10u && sor1_mode != 0x12u && start_stage >= 1u && start_stage <= 8u) {
-                    wram[0xFF02u] = 0u;
-                    wram[0xFF03u] = (uint8_t)(start_stage - 1u);
-                }
-                sor1_mode = mode;
-            } else if (frame == 1u && start_stage >= 1u && start_stage <= 8u) {
-                wram[0xFD0Eu] = 0u;
-                wram[0xFD0Fu] = (uint8_t)(start_stage - 1u);
-            }
+            md_start_stage(wram, rom, rom_size, frame, start_stage, &stage_mode);
             if (hold_byte_off < 0x10000u && wram[hold_byte_off] >= 1u &&
                 wram[hold_byte_off] < hold_byte_fill) {
                 /* Coverage runs only (EXP-0070: the third game's player 1 life, $FFDF6C). */

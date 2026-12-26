@@ -22,7 +22,9 @@ static md_hold_life_fn for_code(const char *code) {
 int main(void) {
     assert(for_code("MK 00001019-00") == md_sor1_hold_life);
     assert(for_code("GM MK-1054 -00") == md_sor2_hold_life);
-    assert(for_code("GM MK-1539 -00") == NULL); /* SoR3 */
+    assert(for_code("GM MK-1539 -00") == md_sor3_hold_life);
+    assert(for_code("GM   G-4116-00") == md_sor3_hold_life);
+    assert(for_code("GM MK-1563 -00") == NULL); /* another game */
     uint8_t tiny[0x181] = { 0 };
     tiny[0x180] = 'M';
     assert(md_hold_life_for(tiny, sizeof tiny) == NULL); /* no read past the end */
@@ -55,5 +57,53 @@ int main(void) {
     wram[0xFA43u] = 1u;
     md_sor1_hold_life(wram);
     assert(get16(0xB832u) == 5u);
+
+    /* SoR3: both players, in play only, living players only, to their own full life. */
+    static const struct { unsigned mode, state, life, full, want; } cases3[] = {
+        { 0x0Eu, 0x0002u, 1u, 0x34u, 0x34u }, { 0x0Eu, 0x0058u, 7u, 0x34u, 0x34u },
+        { 0x0Eu, 0x0002u, 0u, 0x34u, 0u },    { 0x0Eu, 0x0000u, 5u, 0x34u, 5u },
+        { 0x0Eu, 0x005Au, 5u, 0x34u, 5u },    { 0x2Cu, 0x0002u, 5u, 0x34u, 5u },
+        { 0x10Eu, 0x0002u, 5u, 0x34u, 5u },   { 0x0Eu, 0x0002u, 0xFFu, 0x34u, 0xFFu },
+    };
+    for (size_t i = 0; i < sizeof cases3 / sizeof cases3[0]; i++) {
+        for (uint32_t obj = 0xDF00u; obj <= 0xE000u; obj += 0x100u) {
+            memset(wram, 0, sizeof wram);
+            put16(0xFB00u, cases3[i].mode);
+            put16(obj, cases3[i].state);
+            wram[obj + 0x6Cu] = (uint8_t)cases3[i].life;
+            wram[obj + 0x6Du] = (uint8_t)cases3[i].full;
+            uint8_t before[0x10000];
+            memcpy(before, wram, sizeof wram);
+            md_sor3_hold_life(wram);
+            assert(wram[obj + 0x6Cu] == cases3[i].want);
+            wram[obj + 0x6Cu] = (uint8_t)cases3[i].life;
+            assert(memcmp(before, wram, sizeof wram) == 0);
+        }
+    }
+
+    /* --start-stage on SoR3: at the menu's set-up, unless it follows the options. */
+    uint8_t rom[0x200] = { 0 };
+    memcpy(rom + 0x180, "GM   G-4116-00", 14u);
+    static const struct { unsigned last, mode, stage, want_stage, want_section; } starts[] = {
+        { 0x0Au, 0x18u, 1u, 0u, 0u }, { 0x0Au, 0x18u, 6u, 5u, 0u }, { 0x0Au, 0x18u, 7u, 6u, 1u },
+        { 0x0Au, 0x18u, 8u, 7u, 1u }, { 0x0Au, 0x18u, 9u, 9u, 9u }, { 0x0Au, 0x18u, 0u, 9u, 9u },
+        { 0x1Eu, 0x18u, 3u, 9u, 9u }, { 0x18u, 0x18u, 3u, 9u, 9u }, { 0x0Au, 0x0Eu, 3u, 9u, 9u },
+    };
+    for (size_t i = 0; i < sizeof starts / sizeof starts[0]; i++) {
+        unsigned last = starts[i].last;
+        memset(wram, 0, sizeof wram);
+        put16(0xFB00u, starts[i].mode);
+        put16(0xFB02u, 9u);
+        put16(0xFB04u, 9u);
+        md_start_stage(wram, rom, sizeof rom, 100u, starts[i].stage, &last);
+        assert(get16(0xFB04u) == starts[i].want_stage);
+        assert(get16(0xFB02u) == starts[i].want_section);
+        assert(starts[i].stage < 1u || starts[i].stage > 8u || last == starts[i].mode);
+    }
+
+    /* The buttons of a six-button pad are refused for a three-button one. */
+    uint16_t pads = 0u;
+    assert(!md_pad_mask(PAD_X, false, &pads) && md_pad_mask(PAD_SIX_BUTTON, true, &pads));
+    assert(pads == (MD_BTN_X | MD_BTN_Y | MD_BTN_Z | MD_BTN_MODE));
     return 0;
 }

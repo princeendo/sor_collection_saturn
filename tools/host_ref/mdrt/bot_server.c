@@ -5,7 +5,8 @@
  * each try runs in a fork()ed child (the whole process state is copied).
  *
  * Usage: bot_server [--natives sor2] [--timing exact|bulk|transfer]
- *                   [--hold-life] [--lag-free] [--japan] ROM
+ *                   [--hold-life] [--lag-free] [--japan | --europe]
+ *                   [--six-button] [--start-stage N] ROM
  *
  * Commands (one per line; spans as run_mdrt's TICKS:P1[/P2], pad_script.h):
  *   run SPANS...          advance the current state; reply
@@ -20,8 +21,9 @@
  *
  * --hold-life (host-only coverage runs): after each frame, each player's life
  * is set back to full when it is between 1 and full - 1, so the bot is not
- * stopped by difficulty (Streets of Rage 1 and 2; md_hold_life_for). Runs that use it are not the game as
- * played; they are for finding faults, slow code and divergence.
+ * stopped by difficulty (Streets of Rage 1, 2 and 3; md_hold_life_for). Runs
+ * that use it are not the game as played; they are for finding faults, slow
+ * code and divergence. --start-stage N: md_start_stage.
  */
 #include <errno.h>
 #include <limits.h>
@@ -48,6 +50,11 @@ static uint8_t s_wram[MD_WRAM_SIZE];
 static uint8_t s_vram[MD_VRAM_SIZE];
 static md_hold_life_fn s_hold_life;
 static unsigned s_frame;
+/* --start-stage N (md_start_stage) and the mode it saw last. */
+static unsigned s_start_stage;
+static unsigned s_stage_mode;
+static const uint8_t *s_rom;
+static uint32_t s_rom_size;
 
 static uint8_t *
 load_rom(const char *path, uint32_t *out_size)
@@ -82,6 +89,7 @@ run_spans(char **tokens, int n)
             md_system_step_frame(&s_sys);
             s_frame++;
             if (s_hold_life != NULL) s_hold_life(s_wram);
+            md_start_stage(s_wram, s_rom, s_rom_size, s_frame, s_start_stage, &s_stage_mode);
         }
     }
     return true;
@@ -112,6 +120,8 @@ main(int argc, char **argv)
     bool lag_free = false;
     bool hold_life = false;
     bool japan = false;
+    bool europe = false;
+    bool six_button = false;
     int arg = 1;
     for (; arg < argc - 1; arg++) {
         if (strcmp(argv[arg], "--natives") == 0 && arg + 1 < argc - 1 &&
@@ -130,12 +140,18 @@ main(int argc, char **argv)
             lag_free = true;
         } else if (strcmp(argv[arg], "--japan") == 0) {
             japan = true;
+        } else if (strcmp(argv[arg], "--europe") == 0) {
+            europe = true;
+        } else if (strcmp(argv[arg], "--six-button") == 0) {
+            six_button = true;
+        } else if (strcmp(argv[arg], "--start-stage") == 0 && arg + 1 < argc - 1) {
+            s_start_stage = (unsigned)strtoul(argv[++arg], NULL, 10);
         } else {
             break;
         }
     }
-    if (arg != argc - 1) {
-        fprintf(stderr, "Usage: %s [--natives sor2] [--timing exact|bulk|transfer] [--hold-life] [--lag-free] [--japan] ROM\n",
+    if (arg != argc - 1 || (japan && europe)) {
+        fprintf(stderr, "Usage: %s [--natives sor2] [--timing exact|bulk|transfer] [--hold-life] [--lag-free] [--japan | --europe] [--six-button] [--start-stage N] ROM\n",
                 argv[0]);
         return 2;
     }
@@ -143,7 +159,14 @@ main(int argc, char **argv)
     uint8_t *rom = load_rom(argv[arg], &rom_size);
     if (rom == NULL) return 2;
     if (hold_life && (s_hold_life = md_hold_life_for(rom, rom_size)) == NULL) {
-        fputs("--hold-life: SoR1 and SoR2 cartridges only\n", stderr);
+        fputs("--hold-life: SoR1, SoR2 and SoR3 cartridges only\n", stderr);
+        free(rom);
+        return 2;
+    }
+    s_rom = rom;
+    s_rom_size = rom_size;
+    if (s_start_stage > 8u || (s_start_stage != 0u && md_hold_life_for(rom, rom_size) == NULL)) {
+        fputs("--start-stage: 1 to 8, SoR1, SoR2 and SoR3 cartridges only\n", stderr);
         free(rom);
         return 2;
     }
@@ -153,6 +176,8 @@ main(int argc, char **argv)
         return 2;
     }
     md_system_init(&s_sys, s_wram, s_vram, rom, rom_size, japan);
+    if (europe) md_system_set_pal(&s_sys);
+    s_sys.six_button = six_button;
     md_system_set_timing(&s_sys, timing);
     md_system_set_no_lag(&s_sys, lag_free);
 #ifdef MDRT_NATIVE_SOR2

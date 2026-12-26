@@ -112,7 +112,49 @@ static void test_z80_driver_flag(void) {
     free(sys);
 }
 
+/* Nine reads of port 1 with TH high, low, high... */
+static void read_pad(m68k_bus_t *bus, uint8_t out[static 9]) {
+    for (unsigned i = 0u; i < 9u; i++) {
+        bus->write8(bus->bus_ctx, 0xA10003u, (i & 1u) != 0u ? 0x00u : 0x40u);
+        out[i] = bus->read8(bus->bus_ctx, 0xA10003u) & 0x7Fu;
+    }
+}
+
+/* A six-button pad's answers over four falls of TH, a three-button pad's,
+ * the count's restart after a pause, and what makes a console European. */
+static void test_pads_and_region(void) {
+    md_system_t *sys = calloc(1, sizeof(*sys));
+    assert(sys != NULL);
+    md_system_init(sys, g_wram, g_vram, g_rom, sizeof(g_rom), false);
+    m68k_bus_t *bus = &sys->cpu.bus;
+    bus->write8(bus->bus_ctx, 0xA10009u, 0x40u);
+    md_system_set_pad(sys, 0u, MD_BTN_UP | MD_BTN_A | MD_BTN_C | MD_BTN_X | MD_BTN_MODE);
+    uint8_t got[9];
+    read_pad(bus, got);
+    static const uint8_t three[9] = { 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu };
+    assert(memcmp(got, three, sizeof three) == 0);
+    sys->six_button = true;
+    sys->frame_count++; /* 1/60 s later */
+    static const uint8_t six[9] = { 0x5Eu, 0x22u, 0x5Eu, 0x22u, 0x5Eu, 0x20u, 0x53u, 0x2Fu, 0x5Eu };
+    read_pad(bus, got);
+    assert(memcmp(got, six, sizeof six) == 0);
+    /* Two falls, a pause, and the count starts again. */
+    for (unsigned i = 0u; i < 4u; i++) {
+        bus->write8(bus->bus_ctx, 0xA10003u, (i & 1u) != 0u ? 0x40u : 0x00u);
+    }
+    sys->frame_count++; /* 1/60 s later */
+    read_pad(bus, got);
+    assert(memcmp(got, six, sizeof six) == 0);
+
+    assert((bus->read16(bus->bus_ctx, 0xC00004u) & 1u) == 0u);
+    md_system_set_pal(sys);
+    assert(bus->read8(bus->bus_ctx, 0xA10001u) == 0xE0u);
+    assert((bus->read16(bus->bus_ctx, 0xC00004u) & 1u) == 1u);
+    free(sys);
+}
+
 int main(void) {
+    test_pads_and_region();
     test_fifo_timing_by_mode();
     test_z80_driver_flag();
     test_native_quick_write16();
