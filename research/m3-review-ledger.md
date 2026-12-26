@@ -250,3 +250,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 23 | `454753a2` (branch) | 1: a test named that round 12 replaced | 1: the same | No | Fixed on the branch |
 | `M4.1a-ref` | 24 | `53b13d2b` (branch) | 1: typing initials (state `$62`) after the last life left out | 0 | No | Sent to the author |
 | `M4.1a-ref` | 25 | `de4d2c85` (branch) | 2: when initials come after a continue or a refused one | 1: the state tables differ by character | No | One fixed; two sent to the author, with the word to narrow rules to what was run |
+| `M4.1a-ref` | 26 | `c05a14bd` (branch) | 0, but a note that was an issue: the condition for a loss left out player 1 | 0 | No (counted as an issue by the lead) | Fixed on the branch, with the other notes |
