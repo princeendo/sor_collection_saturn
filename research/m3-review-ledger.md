@@ -194,3 +194,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-audio` | 4 | `7000227b` (branch) | none | none | Yes | |
 | `M3.3-audio` | 5 | `7000227b` (branch) | 1: a VBlank inside a read of the timer can end a wait for the sound CPU early | 2: four of the driver's addresses are judged by no check; two faults that a sweep missed | No | Fixed on the branch |
 | `M3.3-audio` | 6 | `e9e8adbd` (branch) | 1: the record gives three stage loads to the wrong mode | 3: the same; no check sees FM channel 4 lost over a stream; none sees the timer read without its mask | No | Fixed on the branch, tests and record only |
+| `M3.3-audio` | 7 | `854f658e` (branch) | 0 | 3: no run chose Synthesized on the launch card and no check judged the mode; none judged the live effects' waveform; none judged the pause menu's letters | No | Fixed on the branch: tests, one check, record |
