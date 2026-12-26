@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-26 — M4.1a-ref: what a tool must know to drive the three *SoR3* cartridges (Host)
+
+- [Record](research/m4.1a-sor3-ref.md), with each address for the USA, Japan and Europe and a run behind it: boot, menus, stages and their branches, players, enemies, pads, unpackers, sound requests. Probes in `research/m4.1a-probes/`.
+- The host reference runs *SoR3* now: life held, stages chosen at the start, the Z80's acknowledgement stood in for. *SoR1* and *SoR2* run as before (seven whole comparisons equal).
+- The music and effects run on the 68000, not the Z80 (D-062 corrected).
+- Review: 44 rounds, 8 of them clean. Most late finds were figures of one run given as a rule; the record gives the mechanism instead.
+- Next: `M4.1c-routes` and `M4.1d-sound`.
+
 ## 2026-12-26 — M4.1b-editions: how far the three *SoR3* programs differ (Host)
 
 - `tools/decomp/editions.py` pairs the routines and the data of the USA, Japanese and European cartridges. One `SOR3.BIN` can hold all three ([record](research/m4.1b-sor3-editions.md), D-153).

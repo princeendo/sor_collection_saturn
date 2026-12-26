@@ -869,7 +869,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1` (`pytest` including 1/2/3-ROM subset matrix), `render_bgm_streams.py check --game sor3`, and Mednafen pack/audio loader checks on `none` and `extram4` -> all `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** If *SoR3*'s `CORE_US/JP/EU.PAK` exceeds *SoR2*'s `352 KiB` trim (`D-117`), `sor_game_mem.h` is compiled per-executable (`SOR3.BIN` links separately from `SOR2.BIN`), so `SOR3.BIN` may size `g_core_pak` up to `416 KiB` provided `SOR3.BIN` `__end <= 0x060F8000` holds!
 - **Known uncertainties & replanning conditions:** Exact structural diff between `USA`, `JP` (*BK III*), and `EU` 68000 code binaries (single unified `SOR3.BIN` with edition tables vs. shared core + edition data modules) was measured by `M4.1b-editions`: one source and one program can hold all three (`D-153`). Open: how to fit the code, which is too large for one edition too.
-- **Execution readiness & blockers:** `M4.1b-editions` is Done; `M4.1a-ref` is in review.
+- **Execution readiness & blockers:** `M4.1a-ref` and `M4.1b-editions` are Done; `M4.1c-routes` and `M4.1d-sound` can start.
 
 ### M4.2 Enumerate and lift complete SoR3 gameplay
 

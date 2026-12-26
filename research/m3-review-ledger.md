@@ -273,3 +273,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 41 | `0fb79312` (branch) | 0 | 1: when kind `$4A`'s slot comes free with a score | No | Fixed on the branch |
 | `M4.1a-ref` | 42 | `d9651310` (branch) | 2: the same line, its figures for Japan and for a score without initials | 1: the same line | No | Fixed on the branch |
 | `M4.1a-ref` | 43 | `490d1e3f` (branch) | 0 | 0 | Yes (7 in all, 1 in a row) | |
+| `M4.1a-ref` | 44 | `490d1e3f` (branch) | 0 | 0 | Yes (8 in all, 2 in a row) | **Done**; rebased onto main without a change to its files |
