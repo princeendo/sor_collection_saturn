@@ -933,7 +933,8 @@ main(int argc, char **argv)
     /* --start-stage N (M2.3-user): after tick 1 (the cold start), SoR2's
      * first-stage option word $FFFD0E = N - 1, as the Saturn's launcher
      * start stage does. SoR1's stage word $FFFF02 whenever its menu opens
-     * from the title (M3.3-user, src/sor1/saturn/sor1_sat_user.c). */
+     * from the title (M3.3-user, src/sor1/saturn/sor1_sat_user.c); SoR3's stage
+     * and section words when its menu's set-up starts (md_start_stage). */
     unsigned start_stage = 0u, stage_mode = 0u;
     uint8_t hold_byte_fill = 0u;
     /* --frame-extra FILE OFFSETS (EXP-0070): per frame, the VDP registers,
