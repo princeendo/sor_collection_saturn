@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SITE_DIR = REPO_ROOT / "site"
 INDEX_HTML = SITE_DIR / "index.html"
 APP_JS = SITE_DIR / "app.js"
+STYLES_CSS = SITE_DIR / "styles.css"
 
 
 class _AssetParser(HTMLParser):
@@ -30,7 +31,7 @@ class _AssetParser(HTMLParser):
             alt = attr.get("alt")
             if src:
                 self.refs.append(src)
-            if attr.get("id") != "lightbox-img" and not (alt and alt.strip()):
+            if attr.get("id") != "lightbox-img" and alt is None:
                 self.imgs_missing_alt.append(src or "<empty>")
         if tag == "source" and attr.get("src"):
             self.refs.append(attr["src"] or "")
@@ -49,16 +50,16 @@ def _is_local_ref(ref: str) -> bool:
 
 
 def test_site_media_integrity() -> None:
-    """Covers match assets/launcher/, shots are 320x240 PNGs, clips fit bounds."""
+    """Covers, art tiles/logos/icons, sprites, 320x240 shots, and clips are valid."""
     assert build_media.check_media() == []
 
 
-def test_html_and_js_local_refs_exist() -> None:
+def test_html_css_and_js_local_refs_exist() -> None:
     parser = _AssetParser()
     html_text = INDEX_HTML.read_text(encoding="utf-8")
     parser.feed(html_text)
 
-    assert not parser.imgs_missing_alt, f"Missing alt text: {parser.imgs_missing_alt}"
+    assert not parser.imgs_missing_alt, f"Missing alt attr: {parser.imgs_missing_alt}"
 
     checked = 0
     for ref in parser.refs:
@@ -69,7 +70,7 @@ def test_html_and_js_local_refs_exist() -> None:
         assert target.is_file(), f"Missing HTML asset: {clean}"
         assert target.stat().st_size > 0, f"Empty HTML asset: {clean}"
         checked += 1
-    assert checked >= 15, f"Unexpectedly few local HTML references: {checked}"
+    assert checked >= 25, f"Unexpectedly few local HTML references: {checked}"
 
     js_text = APP_JS.read_text(encoding="utf-8")
     js_refs = sorted(set(re.findall(r"media/[A-Za-z0-9_./-]+", js_text)))
@@ -79,6 +80,14 @@ def test_html_and_js_local_refs_exist() -> None:
         assert target.is_file(), f"Missing JS asset: {ref}"
         assert target.stat().st_size > 0, f"Empty JS asset: {ref}"
 
+    css_text = STYLES_CSS.read_text(encoding="utf-8")
+    css_refs = sorted(set(re.findall(r"media/[A-Za-z0-9_./-]+", css_text)))
+    assert css_refs, "Expected media/ references in site/styles.css"
+    for ref in css_refs:
+        target = SITE_DIR / ref
+        assert target.is_file(), f"Missing CSS asset: {ref}"
+        assert target.stat().st_size > 0, f"Empty CSS asset: {ref}"
+
 
 def test_no_local_art_scans_in_site_covers() -> None:
     """Ensure every cover in site/media/covers/ is byte-identical to clean-room art."""
@@ -87,3 +96,11 @@ def test_no_local_art_scans_in_site_covers() -> None:
         shipped = build_media.COVERS_DIR / name
         assert shipped.is_file()
         assert shipped.read_bytes() == clean_src.read_bytes()
+
+
+def test_no_em_or_en_dashes_in_site_copy() -> None:
+    """Keep prose free of em-dashes and en-dashes per humanizer rules."""
+    for path in (INDEX_HTML, APP_JS):
+        text = path.read_text(encoding="utf-8")
+        for token in ("\u2014", "\u2013", "&mdash;", "&ndash;"):
+            assert token not in text, f"{path.name} contains disallowed dash {token!r}"

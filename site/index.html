@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Streets of Rage Collection — Sega Saturn (Native SH-2)</title>
+    <title>Streets of Rage Collection: Sega Saturn</title>
     <meta
       name="description"
-      content="Three legendary brawlers. One Sega Saturn disc. Zero 68000 emulation. A Sonic Jam-style native SH-2 collection uniting Streets of Rage 1, 2, and 3 (plus Bare Knuckle I, II & III) on stock 2 MiB Saturn hardware with optional 4 MiB RAM cache."
+      content="A Sonic Jam-style Sega Saturn trilogy collection with standalone native SH-2 ports of Streets of Rage 1, 2, and 3 (plus Bare Knuckle I, II, and III), a 3D clamshell shelf, and a Koshiro Sound Room. Zero 68000 emulation."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,160 +14,190 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Russo+One&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=1" />
+    <link rel="stylesheet" href="styles.css?v=2" />
   </head>
   <body>
-    <!-- 90s HAZARD BROADCAST STRIP -->
-    <div class="broadcast-ticker" role="banner">
-      <div class="broadcast-ticker-inner">
-        SEGA SATURN FAN PRESERVATION PROJECT &bull; TRUE SONIC JAM MULTI-BIN ARCHITECTURE &bull; STOCK 2 MiB + 4 MiB TURBO CACHE &bull; ZERO 68000 EMULATION
-      </div>
-    </div>
-
-    <!-- EXPLOSIVE 90s SEGA MAGAZINE HERO SPREAD -->
-    <header class="hero-spread" id="top">
-      <div class="hero-burst-bg" aria-hidden="true"></div>
-      <div class="container hero-grid">
-        <div>
-          <div class="hero-kicker-row">
-            <span class="sticker sticker-red">32-Bit Street Justice!</span>
-            <span class="sticker sticker-gold">Stock 2 MiB Saturn!</span>
-            <span class="sticker sticker-cyan">Locked 60.0 FPS!</span>
-          </div>
-
-          <h1 class="hero-title">
-            Three Legendary Brawlers.<br />
-            <span class="accent-gold">One Saturn Disc.</span><br />
-            <span class="accent-cyan">Zero Emulation.</span> All Rage.
-          </h1>
-
-          <p class="hero-subhead">
-            Mr. X thought the 32-bit era left the streets behind. He thought wrong!
-          </p>
-
-          <p class="hero-copy">
-            Strap in for the ultimate <em>Sonic Jam</em>-style trilogy hub on
-            <strong>Sega Saturn</strong>: a razor-sharp 60&nbsp;fps <strong>3D clamshell box shelf</strong>,
-            gapless <strong>Yuzo Koshiro Sound Room</strong>, and standalone
-            <strong>100% native SH-2 C ports</strong> of <em>Streets of Rage</em>,
-            <em>Streets of Rage 2</em>, and <em>Streets of Rage 3</em> — including their Japanese
-            <em>Bare Knuckle</em> and European releases!
-          </p>
-
-          <div class="hero-callout-row">
-            <span class="sticker sticker-green">Dual-Mode Audio</span>
-            <span class="sticker sticker-purple">7 Retail Editions</span>
-            <span class="sticker sticker-red">2-Player Co-op</span>
-          </div>
-
-          <div class="btn-row">
-            <a class="arcade-btn arcade-btn-fire" href="#hub"><span>Spin the 3D Box Shelf</span></a>
-            <a class="arcade-btn arcade-btn-cyan" href="#gallery"><span>Real Saturn Shots</span></a>
-            <a class="arcade-btn arcade-btn-dark" href="#build"><span>Build Your Disc</span></a>
-            <a
-              class="arcade-btn arcade-btn-dark"
-              href="https://github.com/princeendo/sor_collection_saturn"
-              target="_blank"
-              rel="noopener"
-              ><span>GitHub</span></a
-            >
-          </div>
+    <!-- REAL LAUNCHER.BIN NIGHT SKYLINE + FIGHTER SPRITES + PIXEL MARQUEE -->
+    <header class="title-banner" id="top">
+      <div class="container title-stage">
+        <div class="hero-fighters hero-fighters-left" aria-hidden="true">
+          <img class="hero-sprite pixelated" src="media/fighters/fighter-max.png" alt="" width="246" height="288" />
+          <img class="hero-sprite pixelated" src="media/fighters/fighter-axel.png" alt="" width="246" height="288" />
         </div>
 
-        <div class="hero-monitor-wrap">
-          <div class="hero-star-badge" aria-hidden="true">REAL<br />SATURN<br />CAPTURE</div>
-          <figure class="monitor monitor-hero">
-            <div class="monitor-hud">
-              <span>LAUNCHER.BIN &middot; 3D Shelf</span>
-              <span class="hud-live">60 FPS &middot; Mednafen</span>
-            </div>
-            <div class="monitor-screen">
-              <video
-                class="pixelated"
-                autoplay
-                loop
-                muted
-                playsinline
-                preload="metadata"
-                poster="media/shots/hub-shelf-carousel.png"
-                aria-label="Sega Saturn LAUNCHER.BIN 3D clamshell box carousel spinning across Streets of Rage 1, 2, and 3"
-              >
-                <source src="media/clips/shelf-spin.webm" type="video/webm" />
-                <source src="media/clips/shelf-spin.mp4" type="video/mp4" />
-                <img
-                  class="pixelated"
-                  src="media/clips/shelf-spin.gif"
-                  alt="Sega Saturn LAUNCHER.BIN 3D clamshell box carousel spinning across Streets of Rage 1, 2, and 3"
-                  width="320"
-                  height="240"
-                />
-              </video>
-            </div>
-            <figcaption>
-              Actual <code>LAUNCHER.BIN</code> running on Sega Saturn hardware timing (clean-room box art).
-              Spin straight from the 3D shelf into standalone native SH-2 executables!
-            </figcaption>
-          </figure>
+        <div class="title-banner-inner">
+          <img
+            class="title-logo pixelated"
+            src="media/art/logo-collection.png"
+            alt="Streets of Rage"
+            width="628"
+            height="196"
+          />
+          <p class="title-edition">Sega Saturn Collection</p>
+          <p class="title-sub">
+            Native SH-2 Ports &middot; Stock 2 MiB + 4 MiB Cache &middot; Zero 68000 Emulation
+          </p>
         </div>
-      </div>
 
-      <!-- HYPE STAT STRIP -->
-      <div class="container">
-        <div class="stat-strip" aria-label="Headline technical numbers">
-          <div class="stat-card">
-            <div class="stat-num">0</div>
-            <div class="stat-label">68000 Emulation<br />Cycles at Runtime</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-num">60.0 FPS</div>
-            <div class="stat-label">Stock 2 MiB Saturn<br />Zero Added Lag</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-num">2.89M+</div>
-            <div class="stat-label">Host Parity Ticks<br />0 WRAM Diffs</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-num">0.00</div>
-            <div class="stat-label">Sample Loop Drift<br />32 kHz SCSP Stream</div>
-          </div>
+        <div class="hero-fighters hero-fighters-right" aria-hidden="true">
+          <img class="hero-sprite pixelated" src="media/fighters/fighter-blaze.png" alt="" width="246" height="288" />
+          <img class="hero-sprite pixelated" src="media/fighters/fighter-skate.png" alt="" width="246" height="288" />
         </div>
       </div>
     </header>
 
-    <!-- STICKY ARCADE NAV -->
     <nav class="nav-strip" aria-label="Sections">
       <div class="container nav-strip-inner">
-        <a href="#hub">3D Shelf Hub</a>
-        <a href="#power">32-Bit Power</a>
-        <a href="#trilogy">The Trilogy</a>
+        <a href="#hub">3D Box Shelf</a>
+        <a href="#controls">Fighters &amp; 6-Btn Pad</a>
+        <a href="#trilogy">Trilogy Lineup</a>
         <a href="#extras">Sound Room &amp; Museum</a>
-        <a href="#gallery">Screenshot Wall</a>
-        <a class="nav-cta" href="#build">Build &amp; Roadmap</a>
+        <a href="#gallery">Screenshots</a>
+        <a class="nav-accent" href="#build">Build &amp; Status</a>
       </div>
     </nav>
 
     <main class="container">
-      <!-- SECTION 1: INTERACTIVE 3D CLAMSHELL SHELF & LAUNCH CARD -->
+      <!-- INTRO + HERO CLIP -->
+      <section class="intro-grid">
+        <div class="saturn-box">
+          <h1>What we're building</h1>
+          <p>
+            This project puts the Sega Genesis <em>Streets of Rage</em> trilogy onto a single
+            Sega Saturn disc using Sonic Team's <em>Sonic Jam</em> setup: a 60&nbsp;fps menu hub
+            that boots straight into standalone native SH-2 C ports for each game.
+          </p>
+          <ul class="clean-list">
+            <li><strong>Zero 68000 emulation:</strong> <code>SOR1.BIN</code>, <code>SOR2.BIN</code>, and <code>SOR3.BIN</code> run native SH-2 code directly on VDP1, VDP2, and SCSP.</li>
+            <li><strong>Stock 2 MiB Saturn baseline:</strong> every stage and fighter streams from build-time <code>.PAK</code> archives. A 4 MiB RAM cart caches packs automatically to skip loads.</li>
+            <li><strong>Dual-mode Koshiro audio:</strong> gapless 32&nbsp;kHz stereo ADPCM streams with live SFX by default, plus a selectable live FM synth toggle.</li>
+            <li><strong>All seven retail editions:</strong> US, Japanese (<em>Bare Knuckle</em>), and European releases on one disc, built from cartridges you already own.</li>
+          </ul>
+          <div class="btn-row">
+            <a class="arcade-btn arcade-btn-gold" href="#hub">3D Box Shelf</a>
+            <a class="arcade-btn arcade-btn-blue" href="#gallery">Screenshots</a>
+            <a
+              class="arcade-btn arcade-btn-blue"
+              href="https://github.com/princeendo/sor_collection_saturn"
+              target="_blank"
+              rel="noopener"
+              >GitHub</a
+            >
+          </div>
+        </div>
+
+        <figure class="monitor">
+          <div class="monitor-hud">
+            <span>LAUNCHER.BIN &middot; 3D Shelf</span>
+            <span>60 FPS &middot; Mednafen</span>
+          </div>
+          <div class="monitor-screen">
+            <video
+              class="pixelated"
+              autoplay
+              loop
+              muted
+              playsinline
+              preload="metadata"
+              poster="media/shots/hub-shelf-carousel.png"
+              aria-label="Sega Saturn LAUNCHER.BIN 3D clamshell box carousel spinning across Streets of Rage 1, 2, and 3"
+            >
+              <source src="media/clips/shelf-spin.webm" type="video/webm" />
+              <source src="media/clips/shelf-spin.mp4" type="video/mp4" />
+              <img
+                class="pixelated"
+                src="media/clips/shelf-spin.gif"
+                alt="Sega Saturn LAUNCHER.BIN 3D clamshell box carousel spinning across Streets of Rage 1, 2, and 3"
+                width="320"
+                height="240"
+              />
+            </video>
+          </div>
+          <figcaption class="caption">
+            <code>LAUNCHER.BIN</code> running on Saturn hardware timing with clean-room box art.
+            Spin between games and flip straight to Japanese <em>Bare Knuckle II</em>.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- HARDWARE COMPARISON TABLE -->
+      <div class="table-wrap mt-md">
+        <table>
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>16-Bit Cartridge</th>
+              <th>Typical Emulator Port</th>
+              <th>Stock 2 MiB Saturn</th>
+              <th>Saturn + 4 MiB Cart</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>CPU execution</strong></td>
+              <td class="dim">7.67 MHz 68000</td>
+              <td class="warn">Runtime interpreter</td>
+              <td class="yes">Native SH-2 C</td>
+              <td class="yes">Native SH-2 C</td>
+            </tr>
+            <tr>
+              <td><strong>Sprite flicker</strong></td>
+              <td class="dim">20 sprites/line cap</td>
+              <td class="dim">Genesis limits</td>
+              <td class="yes">Smooth default or Original toggle</td>
+              <td class="yes">Same</td>
+            </tr>
+            <tr>
+              <td><strong>Input latency</strong></td>
+              <td class="dim">~1.00 frame</td>
+              <td class="warn">2 to 5 frames queued</td>
+              <td class="yes">1.08 frames measured (SoR2)</td>
+              <td class="yes">Same</td>
+            </tr>
+            <tr>
+              <td><strong>Pack loading</strong></td>
+              <td class="dim">Instant ROM reads</td>
+              <td class="dim">Host RAM</td>
+              <td class="yes">CD .PAK streaming, 60.0 fps</td>
+              <td class="yes">Pre-cached in 4 MiB cart</td>
+            </tr>
+            <tr>
+              <td><strong>Audio modes</strong></td>
+              <td class="dim">YM2612 + 8-bit DAC</td>
+              <td class="warn">Resampled loops</td>
+              <td class="yes">32 kHz ADPCM + live SFX, or live FM</td>
+              <td class="yes">Same</td>
+            </tr>
+            <tr>
+              <td><strong>Exit to menu</strong></td>
+              <td class="dim">Power reset</td>
+              <td class="dim">Wrapper overlay</td>
+              <td class="yes">Pause menu or L+R+Start</td>
+              <td class="yes">Same</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SECTION 1: 3D CLAMSHELL SHELF -->
       <section class="section" id="hub">
-        <div class="section-header">
-          <h2>Your 3D Clamshell Arcade Shelf</h2>
+        <div class="section-title-row">
+          <h2>3D Clamshell Shelf &amp; Launch Card</h2>
           <span class="tag tag-live">Playable Now &middot; M1.2</span>
         </div>
-        <div class="hazard-bar" aria-hidden="true"></div>
-        <p class="section-lead">
-          Just like Sonic Team’s legendary <em>Sonic Jam</em> (1997), booting the disc drops you straight
-          onto a neon-drenched midnight street lined with standing <strong>3D clamshell boxes</strong>.
-          Pick your game, swap regions on the fly, dial in your pad and audio mode, and hit Start —
-          <code>LAUNCHER.BIN</code> cleanly swaps straight into a dedicated native SH-2 game binary.
-          Try the interactive clean-room box shelf below!
+        <div class="life-divider" aria-hidden="true"></div>
+        <p class="section-intro">
+          Booting the disc opens <code>LAUNCHER.BIN</code> on a wet midnight street drawn with
+          VDP2 parallax buildings and VDP1 distorted sprites for the 3D game cases. Pick a title,
+          switch its region, pick your audio and pad settings, and launch into its standalone binary.
         </p>
 
-        <div class="shelf-widget">
+        <div class="shelf-panel">
           <div class="shelf-stage">
-            <div class="switch-row" role="group" aria-label="Select trilogy game">
-              <button type="button" class="pill-btn" data-shelf-game="sor1" aria-pressed="false">SoR 1</button>
-              <button type="button" class="pill-btn" data-shelf-game="sor2" aria-pressed="true">SoR 2</button>
-              <button type="button" class="pill-btn" data-shelf-game="sor3" aria-pressed="false">SoR 3</button>
+            <div class="option-switch" role="group" aria-label="Select trilogy game">
+              <button type="button" class="opt-btn" data-shelf-game="sor1" aria-pressed="false">SoR 1</button>
+              <button type="button" class="opt-btn" data-shelf-game="sor2" aria-pressed="true">SoR 2</button>
+              <button type="button" class="opt-btn" data-shelf-game="sor3" aria-pressed="false">SoR 3</button>
             </div>
 
             <div class="clamshell-wrap">
@@ -206,16 +236,16 @@
               </div>
             </div>
 
-            <div class="switch-row" role="group" aria-label="Select regional edition">
-              <button type="button" class="pill-btn" data-shelf-region="usa" aria-pressed="true">USA</button>
-              <button type="button" class="pill-btn" data-shelf-region="jp" aria-pressed="false">Japan</button>
-              <button type="button" class="pill-btn" data-shelf-region="eu" aria-pressed="false">Europe</button>
+            <div class="option-switch" role="group" aria-label="Select regional edition">
+              <button type="button" class="opt-btn" data-shelf-region="usa" aria-pressed="true">USA</button>
+              <button type="button" class="opt-btn" data-shelf-region="jp" aria-pressed="false">Japan</button>
+              <button type="button" class="opt-btn" data-shelf-region="eu" aria-pressed="false">Europe</button>
             </div>
 
-            <div class="switch-row" role="group" aria-label="Rotate clamshell box">
-              <button type="button" class="pill-btn" data-shelf-angle="front" aria-pressed="true">Front</button>
-              <button type="button" class="pill-btn" data-shelf-angle="spine" aria-pressed="false">Spine</button>
-              <button type="button" class="pill-btn" data-shelf-angle="back" aria-pressed="false">Back</button>
+            <div class="option-switch" role="group" aria-label="Rotate clamshell box">
+              <button type="button" class="opt-btn" data-shelf-angle="front" aria-pressed="true">Front</button>
+              <button type="button" class="opt-btn" data-shelf-angle="spine" aria-pressed="false">Spine</button>
+              <button type="button" class="opt-btn" data-shelf-angle="back" aria-pressed="false">Back</button>
             </div>
           </div>
 
@@ -225,7 +255,7 @@
                 <h3 class="launch-card-title" id="card-title">Streets of Rage 2</h3>
                 <div class="launch-card-year" id="card-year">1992 &middot; SOR2.BIN</div>
               </div>
-              <span class="tag tag-live" id="card-status">Complete in Emulator &middot; M2.3</span>
+              <span class="tag tag-live" id="card-status">HW Kit Staged &middot; M2.3</span>
             </div>
             <table class="launch-table" aria-label="Launch Card configuration">
               <tbody>
@@ -247,41 +277,33 @@
                 </tr>
                 <tr>
                   <td>Controls</td>
-                  <td id="card-pad">6-Btn QoL (X = B+C) / Classic / Custom</td>
+                  <td id="card-pad">6-Button QoL (X = B+C) / Classic / Custom</td>
                 </tr>
                 <tr>
                   <td>Save File</td>
-                  <td id="card-save">SOR_COLL_01 (Scores + Stage 2-8 Select)</td>
+                  <td id="card-save">SOR_COLL_01 (Scores and Stages 2 to 8)</td>
                 </tr>
               </tbody>
             </table>
             <p class="launch-blurb" id="card-blurb">
-              All 8 stages, 2-player co-op &amp; Duel, live FM/PSG effects, gapless Yuzo Koshiro music, and hardware sign-off kit staged!
+              All 8 stages, 2-player co-op, Duel mode, live FM/PSG effects, and 26 gapless music streams. Staged for physical Saturn sign-off.
             </p>
           </div>
         </div>
 
-        <!-- REAL SATURN HUB SCREENSHOTS -->
-        <div class="grid-3 mt-md">
+        <div class="three-col mt-md">
           <figure class="shot">
             <button
               type="button"
               class="shot-btn"
               data-lightbox-src="media/shots/hub-shelf-carousel.png"
-              data-lightbox-caption="Real Sega Saturn capture: LAUNCHER.BIN 3D Clamshell Shelf centered on Streets of Rage 2 over the glowing wet-asphalt city skyline."
+              data-lightbox-caption="LAUNCHER.BIN on Saturn: 3D clamshell shelf centered on Streets of Rage 2 with wet-street reflections."
             >
-              <img
-                class="pixelated"
-                src="media/shots/hub-shelf-carousel.png"
-                alt="LAUNCHER.BIN 3D clamshell shelf on Sega Saturn showing Streets of Rage 2"
-                width="320"
-                height="240"
-                loading="lazy"
-              />
+              <img class="pixelated" src="media/shots/hub-shelf-carousel.png" alt="LAUNCHER.BIN 3D clamshell shelf on Sega Saturn" width="320" height="240" loading="lazy" />
             </button>
             <figcaption>
-              <strong>Real Saturn 3D Shelf</strong>
-              VDP1 distorted sprites draw standing 3D cases over a wet neon street reflection!
+              <strong>Real Saturn 3D shelf</strong>
+              Standing VDP1 box cases reflected across the midnight street.
             </figcaption>
           </figure>
 
@@ -290,20 +312,13 @@
               type="button"
               class="shot-btn"
               data-lightbox-src="media/shots/hub-launch-card.png"
-              data-lightbox-caption="Real Sega Saturn capture: Launch Card open with Edition switched to Japanese Bare Knuckle II, spinning the 3D box cover live!"
+              data-lightbox-caption="LAUNCHER.BIN on Saturn: Launch card open with Edition switched to Japanese Bare Knuckle II."
             >
-              <img
-                class="pixelated"
-                src="media/shots/hub-launch-card.png"
-                alt="LAUNCHER.BIN launch options card showing Bare Knuckle II edition"
-                width="320"
-                height="240"
-                loading="lazy"
-              />
+              <img class="pixelated" src="media/shots/hub-launch-card.png" alt="LAUNCHER.BIN launch card switched to Bare Knuckle II" width="320" height="240" loading="lazy" />
             </button>
             <figcaption>
-              <strong>Live Region Swap Card</strong>
-              Switch USA / Japan / Europe, Audio, Display, Stage Select &amp; custom 6-button remap.
+              <strong>Live edition swap</strong>
+              Changing USA, Japan, or Europe turns the 3D box cover in place.
             </figcaption>
           </figure>
 
@@ -312,308 +327,290 @@
               type="button"
               class="shot-btn"
               data-lightbox-src="media/shots/hub-sound-room.png"
-              data-lightbox-caption="Real Sega Saturn capture: The Sound Room Jukebox playing Go Straight by Yuzo Koshiro with live 14-segment SCSP stereo level meters."
+              data-lightbox-caption="LAUNCHER.BIN on Saturn: Sound Room playing Go Straight by Yuzo Koshiro with stereo SCSP meters."
             >
-              <img
-                class="pixelated"
-                src="media/shots/hub-sound-room.png"
-                alt="LAUNCHER.BIN Sound Room playing Go Straight with stereo dB meters"
-                width="320"
-                height="240"
-                loading="lazy"
-              />
+              <img class="pixelated" src="media/shots/hub-sound-room.png" alt="LAUNCHER.BIN Sound Room playing Go Straight" width="320" height="240" loading="lazy" />
             </button>
             <figcaption>
-              <strong>Sound Room Jukebox</strong>
-              Composer credits, loop counter, SFX tester, live stereo meters &amp; <code>Y</code> synth toggle!
+              <strong>Sound Room jukebox</strong>
+              Track titles, composer credits, loop counter, and live stereo dB bars.
             </figcaption>
           </figure>
         </div>
       </section>
 
-      <!-- SECTION 2: 32-BIT POWER TECH SHOWDOWN -->
-      <section class="section" id="power">
-        <div class="section-header">
-          <h2>Why Settle for Slowdown &amp; Flicker?</h2>
-          <span class="tag tag-done">True Sonic Jam Model</span>
+      <!-- SECTION 2: FIGHTER SELECT & SEGA SATURN 6-BUTTON PAD -->
+      <section class="section" id="controls">
+        <div class="section-title-row">
+          <h2>Fighters &amp; 6-Button Saturn Pad</h2>
+          <span class="tag tag-live">Per-Port Profiles</span>
         </div>
-        <div class="hazard-bar" aria-hidden="true"></div>
-        <p class="section-lead">
-          Forget sluggish emulators, mushy frame buffers, and mystery lag. Every game in this collection
-          is statically decompiled from retail 68000 machine code straight into <strong>native SH-2 C</strong>
-          running directly on Sega Saturn’s VDP1, VDP2, and SCSP chips — verified instruction-for-instruction
-          against the original cartridges.
+        <div class="life-divider" aria-hidden="true"></div>
+        <p class="section-intro">
+          The Genesis originals ran on a 3-button pad. On Saturn, each port picks between
+          <code>6-Button QoL</code> (putting the B+C back attack on one button), <code>Classic</code>,
+          or a custom 8-button remap stored inside internal Backup RAM (<code>SOR_COLL_01</code>).
         </p>
 
-        <div class="table-wrap">
-          <table class="spec-table">
-            <thead>
-              <tr>
-                <th>What You Feel</th>
-                <th>1990s 16-Bit Cart</th>
-                <th>Typical Emulator Port</th>
-                <th>Saturn Collection (Native SH-2)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>CPU Execution</strong></td>
-                <td class="col-dim">7.67 MHz 68000</td>
-                <td class="col-warn">Runtime interpreter / jittery dynarec</td>
-                <td class="col-win"><strong>100% Native SH-2 C.</strong> Zero 68000 emulation, zero AOT fallback!</td>
-              </tr>
-              <tr>
-                <td><strong>Sprite Flicker</strong></td>
-                <td class="col-dim">Drops over 20 sprites/line</td>
-                <td class="col-dim">Stuck at 16-bit caps</td>
-                <td class="col-win"><strong>Smooth Saturn Mode (default)</strong> wipes flicker — or toggle <strong>Original Limits</strong> for purists!</td>
-              </tr>
-              <tr>
-                <td><strong>Input Latency</strong></td>
-                <td class="col-dim">~1.00 frame pad-to-screen</td>
-                <td class="col-warn">2–5 frames queued buffering</td>
-                <td class="col-win"><strong>1.08 frames</strong> measured! Zero multi-frame output queues.</td>
-              </tr>
-              <tr>
-                <td><strong>Memory Hardware</strong></td>
-                <td class="col-dim">ROM cartridge</td>
-                <td class="col-dim">Needs extra RAM</td>
-                <td class="col-win"><strong>Stock 2 MiB Saturn baseline!</strong> Auto-detects 4 MiB RAM cart for instant pack caching.</td>
-              </tr>
-              <tr>
-                <td><strong>Soundtrack &amp; SFX</strong></td>
-                <td class="col-dim">YM2612 + crackling DAC</td>
-                <td class="col-warn">Resampled loops or desync</td>
-                <td class="col-win"><strong>Dual-Mode Audio:</strong> gapless 32 kHz SCSP streams + live SFX <em>or</em> real-time chip synthesis!</td>
-              </tr>
-              <tr>
-                <td><strong>Back to Menu</strong></td>
-                <td class="col-dim">Get up and hit Reset</td>
-                <td class="col-dim">Wrapper overlay</td>
-                <td class="col-win"><strong>Pause &rarr; Return to Shelf</strong> or hold <code>L + R + Start</code> anytime!</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="select-panel">
+          <div>
+            <div class="portrait-strip" role="group" aria-label="Select fighter">
+              <button type="button" class="portrait-btn" data-fighter="max" aria-pressed="false" aria-label="Max Thunder">
+                <img class="pixelated" src="media/fighters/portrait-max.png" alt="Max Thunder portrait" width="128" height="128" />
+              </button>
+              <button type="button" class="portrait-btn" data-fighter="axel" aria-pressed="true" aria-label="Axel Stone">
+                <img class="pixelated" src="media/fighters/portrait-axel.png" alt="Axel Stone portrait" width="128" height="128" />
+              </button>
+              <button type="button" class="portrait-btn" data-fighter="blaze" aria-pressed="false" aria-label="Blaze Fielding">
+                <img class="pixelated" src="media/fighters/portrait-blaze.png" alt="Blaze Fielding portrait" width="128" height="128" />
+              </button>
+              <button type="button" class="portrait-btn" data-fighter="skate" aria-pressed="false" aria-label="Skate / Sammy">
+                <img class="pixelated" src="media/fighters/portrait-skate.png" alt="Skate / Sammy portrait" width="128" height="128" />
+              </button>
+            </div>
+            <div class="sprite-pedestal">
+              <img
+                id="fighter-sprite"
+                class="pixelated"
+                src="media/fighters/fighter-axel.png"
+                alt="Axel Stone Sega Saturn character select sprite"
+                width="246"
+                height="288"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div class="fighter-meta">
+              <h3 class="fighter-name" id="fighter-name">Axel Stone</h3>
+              <span class="fighter-note" id="fighter-note">All-Rounder &middot; Grand Upper</span>
+            </div>
+
+            <div class="stat-bars" aria-label="Fighter stats">
+              <div class="stat-cell"><span>Power</span><strong id="stat-power">**.</strong></div>
+              <div class="stat-cell"><span>Tech</span><strong id="stat-tech">***</strong></div>
+              <div class="stat-cell"><span>Speed</span><strong id="stat-speed">**.</strong></div>
+              <div class="stat-cell"><span>Jump</span><strong id="stat-jump">*..</strong></div>
+              <div class="stat-cell"><span>Stamina</span><strong id="stat-stamina">**.</strong></div>
+            </div>
+
+            <p id="fighter-blurb" style="margin: 0 0 0.9rem; font-size: 0.92rem; color: var(--text);">
+              Default fighter across all three games. His Dragon Wing and Grand Upper hit cleanly in Smooth Saturn Mode with zero sprite flicker.
+            </p>
+
+            <div class="toolbar">
+              <span style="font-family: var(--font-pixel); font-size: 0.5rem; color: var(--gold); text-transform: uppercase;">Saturn Control Pad</span>
+              <div class="option-switch" role="group" aria-label="Pad mapping profile">
+                <button type="button" class="opt-btn" data-pad-mode="qol" aria-pressed="true">6-Btn QoL</button>
+                <button type="button" class="opt-btn" data-pad-mode="classic" aria-pressed="false">Classic</button>
+              </div>
+            </div>
+
+            <div class="saturn-pad-shell">
+              <div class="saturn-pad-shoulders">
+                <button type="button" class="saturn-face-btn btn-shoulder" data-pad-btn="L" aria-pressed="false">
+                  <img class="pixelated" src="media/art/icon-l.png" alt="L trigger" width="32" height="32" />
+                  <span>Exit</span>
+                </button>
+                <span class="saturn-pad-label">Sega Saturn Pad</span>
+                <button type="button" class="saturn-face-btn btn-shoulder" data-pad-btn="R" aria-pressed="false">
+                  <img class="pixelated" src="media/art/icon-r.png" alt="R trigger" width="32" height="32" />
+                  <span>Exit</span>
+                </button>
+              </div>
+              <div class="saturn-pad-grid">
+                <button type="button" class="saturn-face-btn" data-pad-btn="X" aria-pressed="true">
+                  <img class="pixelated" src="media/art/icon-x.png" alt="X button" width="32" height="32" />
+                  <span>X</span>
+                </button>
+                <button type="button" class="saturn-face-btn" data-pad-btn="Y" aria-pressed="false">
+                  <img class="pixelated" src="media/art/icon-y.png" alt="Y button" width="32" height="32" />
+                  <span>Y</span>
+                </button>
+                <button type="button" class="saturn-face-btn" data-pad-btn="Z" aria-pressed="false">
+                  <img class="pixelated" src="media/art/icon-z.png" alt="Z button" width="32" height="32" />
+                  <span>Z</span>
+                </button>
+                <button type="button" class="saturn-face-btn btn-row-bottom" data-pad-btn="A" aria-pressed="false">
+                  <img class="pixelated" src="media/art/icon-a.png" alt="A button" width="32" height="32" />
+                  <span>A</span>
+                </button>
+                <button type="button" class="saturn-face-btn btn-row-bottom" data-pad-btn="B" aria-pressed="false">
+                  <img class="pixelated" src="media/art/icon-b.png" alt="B button" width="32" height="32" />
+                  <span>B</span>
+                </button>
+                <button type="button" class="saturn-face-btn btn-row-bottom" data-pad-btn="C" aria-pressed="false">
+                  <img class="pixelated" src="media/art/icon-c.png" alt="C button" width="32" height="32" />
+                  <span>C</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pad-readout">
+              <p class="pad-readout-title" id="pad-readout-title">X button: Back Attack (B+C)</p>
+              <p class="pad-readout-desc" id="pad-readout-desc">Triggers the Genesis B+C back attack with a single thumb press.</p>
+            </div>
+          </div>
         </div>
       </section>
 
-      <!-- SECTION 3: THE TRILOGY LINEUP -->
+      <!-- SECTION 3: TRILOGY LINEUP -->
       <section class="section" id="trilogy">
-        <div class="section-header">
-          <h2>The Complete Trilogy Lineup</h2>
-          <span class="tag tag-vision">Playable Today + Final Vision</span>
+        <div class="section-title-row">
+          <h2>Trilogy Lineup</h2>
+          <span class="tag tag-plan">Live Builds + M4 Plan</span>
         </div>
-        <div class="hazard-bar" aria-hidden="true"></div>
-        <p class="section-lead">
-          Here’s every heavyweight contender on the finished collection disc — showing real Sega Saturn
-          captures of what runs right now alongside our full final-vision blueprint for <em>Streets of Rage 3</em>.
+        <div class="life-divider" aria-hidden="true"></div>
+        <p class="section-intro">
+          <em>Streets of Rage 2</em> is feature complete in Mednafen with a physical console kit staged.
+          <em>Streets of Rage 1</em> has 100% of its gameplay lifted and runs natively through Stage 1 and
+          Stage 2 in its Saturn slice. <em>Streets of Rage 3</em> comes next in Milestone M4.
         </p>
 
-        <!-- STREETS OF RAGE 2 -->
-        <article class="trilogy-card trilogy-card-sor2">
-          <div class="trilogy-head">
-            <div>
-              <h3>II. Streets of Rage 2 <span class="bin-name">SOR2.BIN</span></h3>
-            </div>
-            <span class="tag tag-live">Complete in Emulator &middot; Hardware Kit Staged (M2.3)</span>
+        <!-- SOR2 -->
+        <article class="trilogy-card">
+          <div class="genesis-grid-head">
+            <h3>Streets of Rage 2 / Bare Knuckle II <span class="bin-tag">SOR2.BIN</span></h3>
+            <span class="tag tag-live">HW Kit Staged &middot; M2.3</span>
           </div>
-          <p class="mt-sm" style="color: var(--text-soft); margin-bottom: 0;">
-            The undisputed king of 16-bit brawlers — rebuilt natively on Sega Saturn! All 8 stages,
-            every boss, <strong>2-player co-op &amp; Duel mode</strong>, all <strong>26 music tracks</strong>
-            in both Streamed and Synthesized modes, live FM/PSG sound effects, and full
-            <strong>USA / Japan (<em>Bare Knuckle II</em>) / Europe</strong> edition support (with 60&nbsp;Hz default and 50&nbsp;Hz pacing option).
-            943,097 host parity ticks across 12 whole-game routes with <strong>0 bytes differing</strong>!
-          </p>
-
-          <div class="grid-4 mt-md">
-            <figure class="shot">
-              <button
-                type="button"
-                class="shot-btn"
-                data-lightbox-src="media/shots/sor2-2p-brawl.png"
-                data-lightbox-caption="Native SOR2.BIN on Saturn: Axel launches a Grand Upper as Blaze cartwheel-kicks beside Y.Signal, Galsia & Donovan in 2-player co-op!"
-              >
-                <img class="pixelated" src="media/shots/sor2-2p-brawl.png" alt="Streets of Rage 2 two-player brawl on Sega Saturn" width="320" height="240" loading="lazy" />
-              </button>
-              <figcaption><strong>2P Co-op Action!</strong> Grand Upper chaos with zero sprite flicker.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <button
-                type="button"
-                class="shot-btn"
-                data-lightbox-src="media/shots/sor2-2p-bar.png"
-                data-lightbox-caption="Native SOR2.BIN on Saturn: Axel & Blaze inside the neon-lit Bar room with per-character VDP2 priority layering."
-              >
-                <img class="pixelated" src="media/shots/sor2-2p-bar.png" alt="Streets of Rage 2 Bar interior stage on Sega Saturn" width="320" height="240" loading="lazy" />
-              </button>
-              <figcaption><strong>Pixel-Exact Priority</strong> True VDP2 per-character depth behind pillars.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <button
-                type="button"
-                class="shot-btn"
-                data-lightbox-src="media/shots/sor2-jp-select.png"
-                data-lightbox-caption="Native SOR2.BIN (JP Edition): Bare Knuckle II character select featuring Sammy alongside Max, Axel & Blaze."
-              >
-                <img class="pixelated" src="media/shots/sor2-jp-select.png" alt="Bare Knuckle II Japanese character select screen on Saturn" width="320" height="240" loading="lazy" />
-              </button>
-              <figcaption><strong>Bare Knuckle II</strong> Play as Sammy straight from the regional card!</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <button
-                type="button"
-                class="shot-btn"
-                data-lightbox-src="media/shots/sor2-pause-shelf.png"
-                data-lightbox-caption="Native SOR2.BIN on Saturn: In-game Saturn Pause overlay offering instant pad switching and Return to Shelf."
-              >
-                <img class="pixelated" src="media/shots/sor2-pause-shelf.png" alt="Streets of Rage 2 Saturn pause menu with Return to Shelf" width="320" height="240" loading="lazy" />
-              </button>
-              <figcaption><strong>QoL Pause Overlay</strong> Swap 1P/2P pad profiles or jump back to the shelf!</figcaption>
-            </figure>
+          <div class="trilogy-body">
+            <div class="logo-pair">
+              <img class="pixelated" src="media/art/logo-sor2.png" alt="Streets of Rage 2 Saturn title logo" width="560" height="272" loading="lazy" />
+              <img class="pixelated" src="media/art/logo-bk2.png" alt="Bare Knuckle II Saturn title logo" width="600" height="256" loading="lazy" />
+            </div>
+            <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+              Covers all 8 stages, 2-player co-op, Duel mode, all 26 music tracks in both Streamed and
+              Synthesized modes, live FM/PSG sound effects, and USA, Japan, and Europe editions.
+              Host parity verified 943,097 ticks across 12 full routes with zero work RAM differences.
+            </p>
+            <div class="four-col mt-md">
+              <figure class="shot">
+                <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-2p-brawl.png" data-lightbox-caption="SOR2.BIN on Saturn: Axel and Blaze in Stage 1 two-player combat with Smooth sprite mode.">
+                  <img class="pixelated" src="media/shots/sor2-2p-brawl.png" alt="Streets of Rage 2 two-player brawl on Saturn" width="320" height="240" loading="lazy" />
+                </button>
+                <figcaption><strong>2P Stage 1 brawl</strong>No 20-sprite scanline flicker.</figcaption>
+              </figure>
+              <figure class="shot">
+                <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-2p-bar.png" data-lightbox-caption="SOR2.BIN on Saturn: Bar interior using VDP2 per-character priority behind foreground pillars.">
+                  <img class="pixelated" src="media/shots/sor2-2p-bar.png" alt="Streets of Rage 2 Bar room on Saturn" width="320" height="240" loading="lazy" />
+                </button>
+                <figcaption><strong>Bar interior</strong>Exact VDP2 tile priority.</figcaption>
+              </figure>
+              <figure class="shot">
+                <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-jp-select.png" data-lightbox-caption="SOR2.BIN (Japan): Bare Knuckle II character select screen showing Sammy.">
+                  <img class="pixelated" src="media/shots/sor2-jp-select.png" alt="Bare Knuckle II select screen with Sammy" width="320" height="240" loading="lazy" />
+                </button>
+                <figcaption><strong>Bare Knuckle II</strong>Sammy and Japanese scripts.</figcaption>
+              </figure>
+              <figure class="shot">
+                <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-pause-shelf.png" data-lightbox-caption="SOR2.BIN on Saturn: Pause overlay with live pad profile switching and Return to Shelf.">
+                  <img class="pixelated" src="media/shots/sor2-pause-shelf.png" alt="Streets of Rage 2 pause menu on Saturn" width="320" height="240" loading="lazy" />
+                </button>
+                <figcaption><strong>Pause menu</strong>Pad switch and shelf return.</figcaption>
+              </figure>
+            </div>
           </div>
         </article>
 
-        <!-- STREETS OF RAGE 1 -->
-        <article class="trilogy-card trilogy-card-sor1 mt-md">
-          <div class="trilogy-head">
-            <div>
-              <h3>I. Streets of Rage <span class="bin-name">SOR1.BIN</span></h3>
-            </div>
-            <span class="tag tag-slice">100% Gameplay Lifted &middot; Saturn Slice Running (M3)</span>
+        <!-- SOR1 -->
+        <article class="trilogy-card mt-md">
+          <div class="genesis-grid-head">
+            <h3>Streets of Rage / Bare Knuckle <span class="bin-tag">SOR1.BIN</span></h3>
+            <span class="tag tag-slice">Slice Running &middot; M3</span>
           </div>
-          <p class="mt-sm" style="color: var(--text-soft); margin-bottom: 0;">
-            Where the war on Mr. X began! All 823 game routines are 100% lifted to native SH-2 C — passing
-            <strong>1,951,841 ticks across 19 routes with 0 diffs</strong>. Even wilder: all four
-            <code>.PAK</code> archives load straight into Saturn RAM at boot, leaving <strong>zero CD seeks during gameplay</strong>!
-            Two-player team throws, the police-car bazooka special, good &amp; bad endings, and both
-            <strong>USA (<em>Streets of Rage</em>)</strong> and <strong>Japan (<em>Bare Knuckle</em>)</strong> modes are built in.
-          </p>
-
-          <div class="grid-3 mt-md">
-            <figure class="shot">
-              <button
-                type="button"
-                class="shot-btn"
-                data-lightbox-src="media/shots/sor1-title.png"
-                data-lightbox-caption="Native SOR1.BIN on Saturn: Streets of Rage title screen rendered with zero 68000 emulation."
-              >
-                <img class="pixelated" src="media/shots/sor1-title.png" alt="Streets of Rage 1 title screen running natively on Sega Saturn" width="320" height="240" loading="lazy" />
-              </button>
-              <figcaption><strong>Native Title Boot</strong> Straight from the 3D shelf into <code>SOR1.BIN</code>!</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <button
-                type="button"
-                class="shot-btn"
-                data-lightbox-src="media/shots/sor1-2p-select.png"
-                data-lightbox-caption="Native SOR1.BIN on Saturn: 2-Player character select with Adam, Axel & Blaze ready for co-op."
-              >
-                <img class="pixelated" src="media/shots/sor1-2p-select.png" alt="Streets of Rage 1 two-player character select on Sega Saturn" width="320" height="240" loading="lazy" />
-              </button>
-              <figcaption><strong>2-Player Ready</strong> Adam, Axel &amp; Blaze lock in with zero lag.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <button
-                type="button"
-                class="shot-btn"
-                data-lightbox-src="media/shots/sor1-2p-stage1.png"
-                data-lightbox-caption="Native SOR1.BIN on Saturn: 2-player Stage 1 police-car napalm special exploding across the street with zero gameplay CD reads."
-              >
-                <img class="pixelated" src="media/shots/sor1-2p-stage1.png" alt="Streets of Rage 1 police-car special explosions in two-player Stage 1 on Sega Saturn" width="320" height="240" loading="lazy" />
-              </button>
-              <figcaption><strong>Police Special!</strong> Explosive 2P Stage 1 action with zero CD seeks!</figcaption>
-            </figure>
+          <div class="trilogy-body">
+            <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+              All 823 game routines are lifted to native SH-2 C and passed 1,951,841 host parity ticks
+              across 19 routes with zero differences. All four <code>.PAK</code> archives load once at boot,
+              so only music reads the CD during play. Includes USA and Japan (<em>Bare Knuckle</em>) modes.
+            </p>
+            <div class="three-col mt-md">
+              <figure class="shot">
+                <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-title.png" data-lightbox-caption="SOR1.BIN on Saturn: Streets of Rage title screen running natively.">
+                  <img class="pixelated" src="media/shots/sor1-title.png" alt="Streets of Rage 1 title screen on Saturn" width="320" height="240" loading="lazy" />
+                </button>
+                <figcaption><strong>Title screen</strong>Native SH-2 boot from the shelf.</figcaption>
+              </figure>
+              <figure class="shot">
+                <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-2p-select.png" data-lightbox-caption="SOR1.BIN on Saturn: Two-player character select with Adam, Axel, and Blaze.">
+                  <img class="pixelated" src="media/shots/sor1-2p-select.png" alt="Streets of Rage 1 character select on Saturn" width="320" height="240" loading="lazy" />
+                </button>
+                <figcaption><strong>2P select</strong>Adam, Axel, and Blaze ready.</figcaption>
+              </figure>
+              <figure class="shot">
+                <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-2p-stage1.png" data-lightbox-caption="SOR1.BIN on Saturn: Police-car napalm special exploding across Stage 1 in two-player play.">
+                  <img class="pixelated" src="media/shots/sor1-2p-stage1.png" alt="Streets of Rage 1 police car special on Saturn" width="320" height="240" loading="lazy" />
+                </button>
+                <figcaption><strong>Police special</strong>Stage 1 explosions with zero CD seeks.</figcaption>
+              </figure>
+            </div>
           </div>
         </article>
 
-        <!-- STREETS OF RAGE 3 (COMING NEXT) -->
-        <article class="trilogy-card trilogy-card-sor3 mt-md">
-          <div class="trilogy-head">
-            <div>
-              <h3>III. Streets of Rage 3 / Bare Knuckle III <span class="bin-name">SOR3.BIN</span></h3>
-            </div>
-            <span class="tag tag-next">Coming Next &middot; Milestone M4 Blueprint</span>
+        <!-- SOR3 -->
+        <article class="trilogy-card mt-md">
+          <div class="genesis-grid-head">
+            <h3>Streets of Rage 3 / Bare Knuckle III <span class="bin-tag">SOR3.BIN</span></h3>
+            <span class="tag tag-next">Planned &middot; M4</span>
           </div>
-
-          <div class="sor3-preview-grid">
-            <div class="sor3-cover-pair">
-              <img
-                class="pixelated"
-                src="media/covers/SOR3.png"
-                alt="Streets of Rage 3 (USA) clean-room cover art"
-                width="118"
-                height="162"
-                loading="lazy"
-              />
-              <img
-                class="pixelated"
-                src="media/covers/SOR3_JP.png"
-                alt="Bare Knuckle III (Japan) clean-room cover art"
-                width="118"
-                height="162"
-                loading="lazy"
-              />
-            </div>
-
-            <div class="blueprint-box">
-              <span class="blueprint-label">Target Saturn Edition Spec &mdash; Not Yet Playable</span>
-              <p style="margin: 0 0 0.6rem; color: var(--text-main); font-weight: 600;">
-                The final powerhouse arrives in Milestone <strong>M4</strong> — completing the entire
-                16-bit trilogy on one blazing 32-bit disc!
-              </p>
-              <ul class="clean-list">
-                <li><strong>7 Playable &amp; Unlockable Fighters:</strong> Axel, Blaze, Skate, Zan, Roo, Shiva &amp; Ash!</li>
-                <li><strong>High-Octane Mechanics:</strong> Sprint, vertical roll, upgradable Blitz meter &amp; weapon durability.</li>
-                <li><strong>Branching Campaign &amp; 4 Endings:</strong> Every Stage 4–7 split and secret boss route lifted natively.</li>
-                <li><strong>Three Editions, One Disc:</strong> Hardcore USA <em>Streets of Rage 3</em>, uncensored JP <em>Bare Knuckle III</em>, and EU (60&nbsp;Hz default / 50&nbsp;Hz pacing).</li>
-                <li><strong>Dual-Mode Z80 Audio:</strong> Day-1 gapless 32&nbsp;kHz <code>S3_*.ADP</code> streams + compact native Z80 synth backend!</li>
-              </ul>
+          <div class="trilogy-body">
+            <div class="sor3-layout">
+              <div class="cover-pair">
+                <img class="pixelated" src="media/covers/SOR3.png" alt="Streets of Rage 3 (USA) clean-room cover" width="112" height="154" loading="lazy" />
+                <img class="pixelated" src="media/covers/SOR3_JP.png" alt="Bare Knuckle III (Japan) clean-room cover" width="112" height="154" loading="lazy" />
+              </div>
+              <div class="saturn-box saturn-box-tight">
+                <h3>Target M4 spec (not yet playable)</h3>
+                <ul class="clean-list">
+                  <li><strong>Roster:</strong> Axel, Blaze, Skate, Zan, Roo, Shiva, and Ash.</li>
+                  <li><strong>Moves and routes:</strong> sprint, vertical roll, blitz upgrades, branching Stage 4 to 7 paths, and all four endings.</li>
+                  <li><strong>Editions:</strong> USA <em>Streets of Rage 3</em>, Japanese <em>Bare Knuckle III</em>, and Europe (60&nbsp;Hz default, 50&nbsp;Hz option).</li>
+                  <li><strong>Audio:</strong> gapless 32&nbsp;kHz <code>S3_*.ADP</code> streams paired with a compact native Z80 synth backend.</li>
+                </ul>
+              </div>
             </div>
           </div>
         </article>
       </section>
 
-      <!-- SECTION 4: SOUND ROOM & MUSEUM VIEWER -->
+      <!-- SECTION 4: SOUND ROOM & MUSEUM -->
       <section class="section" id="extras">
-        <div class="section-header">
-          <h2>Sound Room &amp; Museum Vault</h2>
-          <span class="tag tag-live">Sound Room Live &middot; Gallery Next</span>
+        <div class="section-title-row">
+          <h2>Sound Room &amp; Museum Viewer</h2>
+          <span class="tag tag-live">Sound Room Live</span>
         </div>
-        <div class="hazard-bar" aria-hidden="true"></div>
+        <div class="life-divider" aria-hidden="true"></div>
 
-        <div class="grid-2">
-          <div class="panel panel-fire">
-            <span class="tag tag-live">Playable Now &middot; M1.3-sound</span>
-            <h3 class="mt-sm">Yuzo Koshiro &amp; Motohiro Kawashima Sound Room</h3>
-            <p style="margin: 0; color: var(--text-soft); font-size: 0.94rem;">
-              Crank the club bass! Every looping track gets its intro plus the first
-              <strong>32&nbsp;KiB of its loop point pinned straight in SCSP Sound RAM</strong> — delivering
-              <strong>zero-seek, sample-exact looping</strong> at 32&nbsp;kHz 4-bit stereo ADPCM with
-              live PCM SFX riding the remaining 30 SCSP slots.
+        <div class="two-col">
+          <div class="saturn-box">
+            <div class="icon-heading">
+              <img class="pixelated" src="media/art/icon-sound.png" alt="" width="32" height="32" />
+              <h3>Sound Room Jukebox</h3>
+            </div>
+            <p style="margin: 0; font-size: 0.92rem; color: var(--text-muted);">
+              <code>Streamed</code> mode pins the first 32&nbsp;KiB of each track's loop point inside SCSP
+              Sound RAM for seamless, zero-seek looping at 32&nbsp;kHz 4-bit ADPCM while PCM sound effects
+              share the remaining 30 slots. Press <code>Y</code> to swap between Streamed and live FM synth.
             </p>
             <ul class="clean-list">
-              <li><strong>43 Catalogued Tracks Today:</strong> All 26 <em>SoR2</em> songs (Streamed <em>and</em> live Synthesized!) + all 17 <em>SoR1</em> Streamed songs (Synth arrives with <code>M3.3-audio</code>).</li>
-              <li><strong>One-Button Audio Flip:</strong> Tap <code>Y</code> to hear the exact SCSP hardware reset swap from gapless stream to live chip synthesis!</li>
-              <li><strong>14-Segment Stereo Meters:</strong> Real-time SCSP sound-stack dB readout with composer credits and loop counter.</li>
+              <li><strong>43 tracks listed today:</strong> all 26 <em>SoR2</em> songs (Streamed and Synthesized) plus 17 <em>SoR1</em> Streamed songs (Synth arrives in <code>M3.3-audio</code>).</li>
+              <li><strong>Live meters:</strong> 14-segment stereo SCSP output meters, loop counter, elapsed clock, and composer credits.</li>
             </ul>
           </div>
 
-          <div class="panel panel-purple">
-            <span class="tag tag-next">Incoming &middot; M1.3-gallery</span>
-            <h3 class="mt-sm">Box, Manual &amp; Flyer Museum Viewer</h3>
-            <p style="margin: 0; color: var(--text-soft); font-size: 0.94rem;">
-              Built directly into <code>LAUNCHER.BIN</code>’s asset packer (<code>pack_gallery.py</code>),
-              ready for the pan-and-zoom VDP1/VDP2 high-color museum screen!
+          <div class="saturn-box">
+            <div class="icon-heading">
+              <img class="pixelated" src="media/art/icon-gallery.png" alt="" width="32" height="32" />
+              <h3>Art &amp; Manual Viewer (M1.3-gallery)</h3>
+            </div>
+            <p style="margin: 0; font-size: 0.92rem; color: var(--text-muted);">
+              The offline packer (<code>tools/pack/pack_gallery.py</code>) already packs RGB1555 tiled pages
+              into <code>GAL_SOR1..3.PAK</code>. The pan-and-zoom screen inside <code>LAUNCHER.BIN</code> is
+              ready to be built next.
             </p>
             <ul class="clean-list">
-              <li><strong>High-Color RGB1555 Pages:</strong> Up to <code>576&times;384</code> or <code>384&times;576</code> tiled pages fitting straight inside VDP1 VRAM (<code>GAL_SOR1..3.PAK</code>).</li>
-              <li><strong>100% Clean-Room Defaults:</strong> Ships with committed pixel-art covers &amp; UI sprites; drop your own cover/manual scans into ignored <code>local/art/</code> to pack a personal collector’s disc!</li>
-              <li><strong>Automatic Graceful Fallback:</strong> Runs slick and sharp with zero external scans required.</li>
+              <li><strong>Page format:</strong> up to <code>576&times;384</code> or <code>384&times;576</code> per page in VDP1 VRAM.</li>
+              <li><strong>Local overrides:</strong> ships with clean-room default art; optional cover or manual scans go in ignored <code>local/art/</code>.</li>
             </ul>
           </div>
         </div>
@@ -621,134 +618,121 @@
 
       <!-- SECTION 5: FILTERABLE SCREENSHOT WALL -->
       <section class="section" id="gallery">
-        <div class="section-header">
-          <h2>Real Sega Saturn Screenshot Wall</h2>
-          <span class="tag tag-done">Pixel-Exact 320&times;240</span>
+        <div class="section-title-row">
+          <h2>Saturn Screenshots (320&times;240)</h2>
+          <span class="tag tag-done">Pixel-Exact Captures</span>
         </div>
-        <div class="hazard-bar" aria-hidden="true"></div>
-        <p class="section-lead">
-          Every screenshot below is captured straight at native <strong>320&times;240</strong> resolution
-          from our native SH-2 Saturn builds — click any shot to inspect every crisp pixel in the lightbox!
+        <div class="life-divider" aria-hidden="true"></div>
+        <p class="section-intro">
+          Every image below is captured at native 320&times;240 resolution from our SH-2 Saturn builds.
+          Click any shot to open the lightbox (left and right arrows step through shots; Escape closes).
         </p>
 
-        <div class="filter-bar" role="group" aria-label="Filter screenshots">
-          <button type="button" class="pill-btn" data-gallery-filter="all" aria-pressed="true">All (13)</button>
-          <button type="button" class="pill-btn" data-gallery-filter="hub" aria-pressed="false">3D Hub &amp; Sound Room (4)</button>
-          <button type="button" class="pill-btn" data-gallery-filter="sor2" aria-pressed="false">Streets of Rage 2 (6)</button>
-          <button type="button" class="pill-btn" data-gallery-filter="sor1" aria-pressed="false">Streets of Rage 1 (3)</button>
+        <div class="option-switch" role="group" aria-label="Filter screenshots" style="margin-bottom: 1rem;">
+          <button type="button" class="opt-btn" data-gallery-filter="all" aria-pressed="true">All (13)</button>
+          <button type="button" class="opt-btn" data-gallery-filter="hub" aria-pressed="false">Hub &amp; Sound Room (4)</button>
+          <button type="button" class="opt-btn" data-gallery-filter="sor2" aria-pressed="false">SoR 2 (6)</button>
+          <button type="button" class="opt-btn" data-gallery-filter="sor1" aria-pressed="false">SoR 1 (3)</button>
         </div>
 
-        <div class="grid-4">
+        <div class="four-col">
           <figure class="shot" data-gallery-item data-gallery-cat="hub">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-shelf-carousel.png" data-lightbox-caption="LAUNCHER.BIN: 3D clamshell box carousel centered on Streets of Rage 2.">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-shelf-carousel.png" data-lightbox-caption="LAUNCHER.BIN: 3D clamshell shelf centered on Streets of Rage 2.">
               <img class="pixelated" src="media/shots/hub-shelf-carousel.png" alt="3D Shelf showing Streets of Rage 2" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>3D Shelf: SoR 2</strong>VDP1 boxes + wet street reflection.</figcaption>
+            <figcaption><strong>Shelf: SoR 2</strong>VDP1 boxes and wet street.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="hub">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-shelf-sor3.png" data-lightbox-caption="LAUNCHER.BIN: 3D clamshell shelf spun right to Streets of Rage 3 (locked until M4).">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-shelf-sor3.png" data-lightbox-caption="LAUNCHER.BIN: 3D shelf spun to Streets of Rage 3 (locked until M4).">
               <img class="pixelated" src="media/shots/hub-shelf-sor3.png" alt="3D Shelf showing Streets of Rage 3" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>3D Shelf: SoR 3</strong>Clean-room cover ready for M4.</figcaption>
+            <figcaption><strong>Shelf: SoR 3</strong>Clean-room placeholder for M4.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="hub">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-launch-card.png" data-lightbox-caption="LAUNCHER.BIN: Launch Card switched to Bare Knuckle II (Japan).">
-              <img class="pixelated" src="media/shots/hub-launch-card.png" alt="Launch Card switched to Bare Knuckle II" width="320" height="240" loading="lazy" />
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-launch-card.png" data-lightbox-caption="LAUNCHER.BIN: Launch card switched to Bare Knuckle II (Japan).">
+              <img class="pixelated" src="media/shots/hub-launch-card.png" alt="Launch card switched to Bare Knuckle II" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>Launch Card (JP)</strong>Live regional edition box flip.</figcaption>
+            <figcaption><strong>Launch card (JP)</strong>Box flips when region changes.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="hub">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-sound-room.png" data-lightbox-caption="LAUNCHER.BIN: Sound Room Jukebox playing Go Straight by Yuzo Koshiro.">
-              <img class="pixelated" src="media/shots/hub-sound-room.png" alt="Sound Room Jukebox playing Go Straight" width="320" height="240" loading="lazy" />
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/hub-sound-room.png" data-lightbox-caption="LAUNCHER.BIN: Sound Room playing Go Straight by Yuzo Koshiro.">
+              <img class="pixelated" src="media/shots/hub-sound-room.png" alt="Sound Room playing Go Straight" width="320" height="240" loading="lazy" />
             </button>
             <figcaption><strong>Sound Room</strong>Live stereo SCSP dB meters.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor2">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-2p-brawl.png" data-lightbox-caption="SOR2.BIN: Two-player Stage 1 brawl — Axel & Blaze vs Y.Signal, Galsia & Donovan.">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-2p-brawl.png" data-lightbox-caption="SOR2.BIN: Two-player Stage 1 brawl with Axel and Blaze.">
               <img class="pixelated" src="media/shots/sor2-2p-brawl.png" alt="SoR2 two-player Stage 1 combat" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>SoR2: 2P Brawl</strong>Zero flicker, full SH-2 speed.</figcaption>
+            <figcaption><strong>SoR2: 2P brawl</strong>No scanline sprite flicker.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor2">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-2p-bar.png" data-lightbox-caption="SOR2.BIN: Inside the Stage 1 Bar room with VDP2 per-character priority.">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-2p-bar.png" data-lightbox-caption="SOR2.BIN: Stage 1 Bar room with VDP2 per-character priority.">
               <img class="pixelated" src="media/shots/sor2-2p-bar.png" alt="SoR2 inside the Bar room" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>SoR2: Neon Bar</strong>Depth-accurate pillars &amp; lighting.</figcaption>
+            <figcaption><strong>SoR2: Bar room</strong>Depth-accurate foreground pillars.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor2">
             <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-jp-select.png" data-lightbox-caption="SOR2.BIN (JP): Bare Knuckle II character select featuring Sammy.">
               <img class="pixelated" src="media/shots/sor2-jp-select.png" alt="Bare Knuckle II select screen with Sammy" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>BK II: Select</strong>Authentic JP names &amp; art.</figcaption>
+            <figcaption><strong>BK II: Select</strong>Original JP names and art.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor2">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-pause-shelf.png" data-lightbox-caption="SOR2.BIN: In-game Saturn Pause overlay with pad switching and Return to Shelf.">
-              <img class="pixelated" src="media/shots/sor2-pause-shelf.png" alt="SoR2 Saturn Pause menu" width="320" height="240" loading="lazy" />
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-pause-shelf.png" data-lightbox-caption="SOR2.BIN: Pause overlay with pad switching and Return to Shelf.">
+              <img class="pixelated" src="media/shots/sor2-pause-shelf.png" alt="SoR2 pause menu" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>SoR2: Pause Menu</strong>Quick return straight to shelf.</figcaption>
+            <figcaption><strong>SoR2: Pause menu</strong>Return directly to the shelf.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor2">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-best-players.png" data-lightbox-caption="SOR2.BIN: The Best 10 Players high-score table saved to Saturn Backup RAM (SOR_COLL_01).">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-best-players.png" data-lightbox-caption="SOR2.BIN: Best 10 Players table saved in Saturn Backup RAM (SOR_COLL_01).">
               <img class="pixelated" src="media/shots/sor2-best-players.png" alt="SoR2 Best 10 Players leaderboard" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>SoR2: High Scores</strong>Saved in internal Backup RAM.</figcaption>
+            <figcaption><strong>SoR2: High scores</strong>Saved to internal Backup RAM.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor2">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-intro-city.png" data-lightbox-caption="SOR2.BIN: Glowing night city skyline intro rendered natively on VDP2.">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor2-intro-city.png" data-lightbox-caption="SOR2.BIN: Night city skyline intro rendered on VDP2.">
               <img class="pixelated" src="media/shots/sor2-intro-city.png" alt="SoR2 night skyline intro" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>SoR2: City Intro</strong>Glowing skyline via Saturn VDP2.</figcaption>
+            <figcaption><strong>SoR2: City intro</strong>Skyline layers on Saturn VDP2.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor1">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-title.png" data-lightbox-caption="SOR1.BIN: Streets of Rage title screen running natively on Sega Saturn.">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-title.png" data-lightbox-caption="SOR1.BIN: Streets of Rage title screen running natively on Saturn.">
               <img class="pixelated" src="media/shots/sor1-title.png" alt="SoR1 title screen on Saturn" width="320" height="240" loading="lazy" />
             </button>
             <figcaption><strong>SoR1: Title</strong>Native SH-2 boot from shelf.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor1">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-2p-select.png" data-lightbox-caption="SOR1.BIN: Two-player character select screen running natively on Sega Saturn.">
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-2p-select.png" data-lightbox-caption="SOR1.BIN: Two-player character select with Adam, Axel, and Blaze.">
               <img class="pixelated" src="media/shots/sor1-2p-select.png" alt="SoR1 two-player character select" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>SoR1: 2P Select</strong>Adam, Axel &amp; Blaze ready!</figcaption>
+            <figcaption><strong>SoR1: 2P select</strong>Adam, Axel, and Blaze.</figcaption>
           </figure>
-
           <figure class="shot" data-gallery-item data-gallery-cat="sor1">
-            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-2p-stage1.png" data-lightbox-caption="SOR1.BIN: Two-player Stage 1 police-car napalm special running natively on Sega Saturn with zero gameplay CD reads.">
-              <img class="pixelated" src="media/shots/sor1-2p-stage1.png" alt="SoR1 two-player Stage 1 police-car special" width="320" height="240" loading="lazy" />
+            <button type="button" class="shot-btn" data-lightbox-src="media/shots/sor1-2p-stage1.png" data-lightbox-caption="SOR1.BIN: Stage 1 police-car napalm special in two-player play.">
+              <img class="pixelated" src="media/shots/sor1-2p-stage1.png" alt="SoR1 police car special on Stage 1" width="320" height="240" loading="lazy" />
             </button>
-            <figcaption><strong>SoR1: Police Special</strong>Zero CD seeks during gameplay!</figcaption>
+            <figcaption><strong>SoR1: Police special</strong>Zero CD reads during play.</figcaption>
           </figure>
         </div>
       </section>
 
-      <!-- SECTION 6: CLEAN-ROOM BUILDER & MILESTONE ROADMAP -->
+      <!-- SECTION 6: BUILD & STATUS -->
       <section class="section" id="build">
-        <div class="section-header">
-          <h2>Build Your Own Disc &amp; Live Roadmap</h2>
-          <span class="tag tag-done">Clean-Room &middot; MIT Tooling</span>
+        <div class="section-title-row">
+          <h2>Build Your Own Disc &amp; Status</h2>
+          <span class="tag tag-done">MIT Tooling</span>
         </div>
-        <div class="hazard-bar" aria-hidden="true"></div>
+        <div class="life-divider" aria-hidden="true"></div>
 
-        <div class="grid-2">
-          <div class="panel">
-            <h3>Bring Your Own Retail ROMs</h3>
-            <p style="margin: 0; font-size: 0.93rem; color: var(--text-soft);">
-              Zero copyrighted ROMs, BIOS files, extracted <code>.PAK</code>/<code>.ADP</code> assets,
-              or playable disc images are stored or distributed here. Drop any verified retail Mega Drive /
-              Genesis dumps you own into <code>local/inputs/</code> — whether you have 1 cartridge or all 6 —
-              and the reproducible builder automatically packs a bootable Saturn ISO + Satiator
-              <code>MODE1/2352</code> <code>BIN/CUE</code>!
+        <div class="two-col">
+          <div class="saturn-box">
+            <h3>Clean-room builder</h3>
+            <p style="margin: 0; font-size: 0.92rem; color: var(--text-muted);">
+              No ROMs, BIOS files, extracted <code>.PAK</code>/<code>.ADP</code> assets, or playable ISOs
+              are stored in this repository. Copy retail Mega Drive or Genesis dumps you own into
+              <code>local/inputs/</code> (one cartridge or all six) and build a bootable Saturn ISO plus
+              Satiator <code>MODE1/2352</code> <code>BIN/CUE</code>:
             </p>
             <pre class="code-box">./setup_venv.sh
 ./invenv.sh pytest
@@ -756,73 +740,33 @@ SOR2_PACKS=1 AUDIO_DIR=local/m23-audio \
   sh saturn/disc/build_collection.sh my-disc</pre>
             <p style="margin: 0.65rem 0 0; font-size: 0.84rem; color: var(--text-dim);">
               Uses pinned Yaul 1.0.0 (<code>sh2eb-elf</code> GCC 11.2.0) in Docker.
-              <code>MANIFEST.BIN</code> dynamically unlocks only the editions built from your local cartridges.
+              <code>MANIFEST.BIN</code> enables only the editions found on disk.
             </p>
             <div class="btn-row">
-              <a
-                class="arcade-btn arcade-btn-fire"
-                href="https://github.com/princeendo/sor_collection_saturn/blob/main/docs/sonic_jam_master_plan.md"
-                target="_blank"
-                rel="noopener"
-                ><span>Master Plan</span></a
-              >
-              <a
-                class="arcade-btn arcade-btn-dark"
-                href="https://github.com/princeendo/sor_collection_saturn/blob/main/TASKS.md"
-                target="_blank"
-                rel="noopener"
-                ><span>Live Task Board</span></a
-              >
+              <a class="arcade-btn arcade-btn-gold" href="https://github.com/princeendo/sor_collection_saturn/blob/main/docs/sonic_jam_master_plan.md" target="_blank" rel="noopener">Master Plan</a>
+              <a class="arcade-btn arcade-btn-blue" href="https://github.com/princeendo/sor_collection_saturn/blob/main/TASKS.md" target="_blank" rel="noopener">Task Ledger</a>
             </div>
           </div>
 
-          <div class="panel">
-            <h3>Trilogy Progress Scoreboard</h3>
-            <div class="table-wrap" style="border-width: 2px; box-shadow: none; margin-top: 0.5rem;">
-              <table class="spec-table" style="min-width: 0;">
+          <div class="saturn-box">
+            <h3>Milestone ledger</h3>
+            <div class="table-wrap mt-sm" style="box-shadow: none;">
+              <table style="min-width: 0;">
                 <thead>
                   <tr>
-                    <th>Milestone</th>
-                    <th>What</th>
+                    <th>ID</th>
+                    <th>Scope</th>
                     <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td><strong>M0</strong></td>
-                    <td><code>libsor_saturn</code>, multi-BIN switch, Dual-Mode SCSP</td>
-                    <td><span class="tag tag-live">Done</span></td>
-                  </tr>
-                  <tr>
-                    <td><strong>M1</strong></td>
-                    <td>3D Shelf, Launch Card, Sound Room &amp; Gallery</td>
-                    <td><span class="tag tag-slice">Sound Live</span></td>
-                  </tr>
-                  <tr>
-                    <td><strong>M2</strong></td>
-                    <td><em>Streets of Rage 2</em> (US / JP / EU)</td>
-                    <td><span class="tag tag-live">HW Kit Ready</span></td>
-                  </tr>
-                  <tr>
-                    <td><strong>M3</strong></td>
-                    <td><em>Streets of Rage 1</em> (US / JP)</td>
-                    <td><span class="tag tag-slice">Slice Running</span></td>
-                  </tr>
-                  <tr>
-                    <td><strong>M4</strong></td>
-                    <td><em>Streets of Rage 3 / BK III</em> (US / JP / EU)</td>
-                    <td><span class="tag tag-next">Up Next</span></td>
-                  </tr>
-                  <tr>
-                    <td><strong>M5</strong></td>
-                    <td>Full Collection v1.0 &amp; Console Sign-Off</td>
-                    <td><span class="tag tag-vision">Planned</span></td>
-                  </tr>
-                  <tr>
-                    <td><strong>Post-v1</strong></td>
-                    <td>Curated <code>.ips</code>/<code>.bps</code> hacks (SoR1+, BK3 EN, Restoration)</td>
-                    <td><span class="tag tag-vision">Stretch</span></td>
-                  </tr>
+                  <tr><td><strong>M0</strong></td><td><code>libsor_saturn</code>, multi-BIN switch, SCSP audio</td><td><span class="tag tag-live">Done</span></td></tr>
+                  <tr><td><strong>M1</strong></td><td>3D shelf, Launch card, Sound Room, Gallery</td><td><span class="tag tag-slice">Sound live</span></td></tr>
+                  <tr><td><strong>M2</strong></td><td><em>Streets of Rage 2</em> (US / JP / EU)</td><td><span class="tag tag-live">HW kit staged</span></td></tr>
+                  <tr><td><strong>M3</strong></td><td><em>Streets of Rage 1</em> (US / JP)</td><td><span class="tag tag-slice">Slice running</span></td></tr>
+                  <tr><td><strong>M4</strong></td><td><em>Streets of Rage 3 / BK III</em> (US / JP / EU)</td><td><span class="tag tag-next">Up next</span></td></tr>
+                  <tr><td><strong>M5</strong></td><td>Collection v1.0 and final console sign-off</td><td><span class="tag tag-plan">Planned</span></td></tr>
+                  <tr><td><strong>Post-v1</strong></td><td>Curated <code>.ips</code>/<code>.bps</code> hacks (SoR1+, BK3 EN)</td><td><span class="tag tag-plan">Stretch</span></td></tr>
                 </tbody>
               </table>
             </div>
@@ -833,12 +777,12 @@ SOR2_PACKS=1 AUDIO_DIR=local/m23-audio \
 
     <footer class="footer">
       <div class="container footer-inner">
-        <span>Clean-room code, tooling, docs &amp; default pixel-art covers: MIT License. Zero ROMs, BIOS files, or retail scans in this repo.</span>
-        <span><em>Streets of Rage</em> / <em>Bare Knuckle</em> &amp; Sega Saturn &copy; SEGA. Unofficial fan preservation project.</span>
+        <span>Clean-room code, tooling, docs, and default covers: MIT license. No ROMs, BIOS files, or retail scans in this repo.</span>
+        <span>Streets of Rage, Bare Knuckle, and Sega Saturn &copy; SEGA. Unofficial fan preservation project.</span>
       </div>
     </footer>
 
-    <!-- Accessible Lightbox -->
+    <!-- Lightbox -->
     <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview" hidden>
       <div class="lightbox-dialog">
         <div class="lightbox-img-wrap">
@@ -855,6 +799,6 @@ SOR2_PACKS=1 AUDIO_DIR=local/m23-audio \
       </div>
     </div>
 
-    <script src="app.js?v=1" defer></script>
+    <script src="app.js?v=2" defer></script>
   </body>
 </html>
