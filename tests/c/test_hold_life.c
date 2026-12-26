@@ -28,6 +28,10 @@ int main(void) {
     uint8_t tiny[0x181] = { 0 };
     tiny[0x180] = 'M';
     assert(md_hold_life_for(tiny, sizeof tiny) == NULL); /* no read past the end */
+    /* A cartridge that ends one byte before its code does is not that game. */
+    uint8_t cut[0x18C] = { 0 };
+    memcpy(cut + 0x180, MD_CODE_SOR1, 12u);
+    assert(md_rom_is(cut, 0x18Cu, MD_CODE_SOR1) && !md_rom_is(cut, 0x18Bu, MD_CODE_SOR1));
 
     /* SoR1: both players, in play only, never a dead or full player. */
     static const struct { unsigned mode, id, life, want; } cases[] = {

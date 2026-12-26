@@ -85,8 +85,11 @@ static void check_poll_done(md_system_t *sys) {
             put16(at, (uint16_t)((beq ? 0x6700u : 0x6600u) | ((0x220u - at - 2u) & 0xFFu)));
             memset(g_wram, 0, sizeof(g_wram));
             md_system_init(sys, g_wram, g_vram, g_rom, sizeof(g_rom), false);
-            for (unsigned set = 0; set < 2u; set++) {
-                g_wram[polls[i].last] = (uint8_t)set;
+            for (unsigned at_byte = 0; at_byte < 3u; at_byte++) {
+                /* No byte of the operand set, its last, its first. */
+                const unsigned set = at_byte != 0u;
+                g_wram[polls[i].last] = (uint8_t)(at_byte == 1u);
+                if (at_byte == 2u) g_wram[0xFC10] = 1u;
                 g_wram[polls[i].last + 1u] = 1u; /* outside the operand */
                 sys->cpu.pc = 0x220u;
                 assert(m68k_at_idle_poll(&sys->cpu) && m68k_idle_poll_done(&sys->cpu) == (set == beq));

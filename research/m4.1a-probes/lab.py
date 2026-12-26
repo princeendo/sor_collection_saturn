@@ -38,6 +38,7 @@ class Lab:
         l.lab_ev.restype = C.POINTER(Ev)
         l.lab_hit.restype = C.POINTER(Hit)
         l.lab_size.restype = C.c_size_t
+        l.lab_snd.restype = C.POINTER(C.c_uint16)
         l.lab_stat.restype = C.c_uint64
         if region is None:
             region = {"u": 0, "j": 1, "e": 2}[g]
@@ -113,6 +114,12 @@ class Lab:
             (p[i].frame, p[i].pc, list(p[i].d), list(p[i].a), p[i].caller)
             for i in range(n.value)
         ]
+
+    def snd(s):
+        """Sound writes of the 68000 since the last call: (port, byte); 4 is the PSG."""
+        n = C.c_uint32()
+        p = s.l.lab_snd(C.byref(n))
+        return [(p[i] >> 8, p[i] & 0xFF) for i in range(n.value)]
 
     def clr(s):
         s.l.lab_clr()

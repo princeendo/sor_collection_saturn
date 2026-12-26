@@ -18,7 +18,10 @@ uint64_t lab_cost(int k){return k<2?ni[k]:nc[k-2];}
 void mdrt_trace_insn(const m68k_t *c){uint32_t pc=c->pc&0xffffff;cost(c,pc);if(nw)chk(lastpc);lastpc=pc;
  if(cov&&pc<0x400000)cov[pc]=1;
  if(brk&&pc<0x400000&&brk[pc]&&nH<400000){hit*h=&H[nH++];h->frame=frame;h->pc=pc;memcpy(h->d,c->d,32);memcpy(h->a,c->a,32);uint32_t sp=(c->a[7]+(pc==0x92e||pc==0x1be0?2:0))&0xffff;h->caller=(uint32_t)W[sp]<<24|W[(sp+1)&0xffff]<<16|W[(sp+2)&0xffff]<<8|W[(sp+3)&0xffff];}}
-void lab_init(const uint8_t*rom,uint32_t n,int region,int six,int lagfree){md_system_init(&S,W,V,rom,n,region==1);if(region==2)md_system_set_pal(&S);S.six_button=six;md_system_set_no_lag(&S,lagfree);
+/* Every sound write of the 68000: port 4 the PSG, 0 to 3 the YM2612 (md_bus.h); port << 8 | byte */
+static uint16_t snd[1<<18];static uint32_t nsnd;static void sound(void*c,uint8_t port,uint8_t v){(void)c;if(nsnd<1<<18)snd[nsnd++]=port<<8|v;}
+uint16_t*lab_snd(uint32_t*n){*n=nsnd;nsnd=0;return snd;}
+void lab_init(const uint8_t*rom,uint32_t n,int region,int six,int lagfree){md_system_init(&S,W,V,rom,n,region==1);if(region==2)md_system_set_pal(&S);S.six_button=six;S.sound_write=sound;md_system_set_no_lag(&S,lagfree);
  if(lagfree==2)S.no_lag_reads_flag=false; /* 2: the rule of SoR1 and SoR2 */
  if(!cov){cov=calloc(1,0x400000);brk=calloc(1,0x400000);E=malloc(200000*sizeof(ev));H=malloc(400000*sizeof(hit));}frame=0;nw=0;nE=nH=0;}
 int lab_run(uint32_t n,int p1,int p2){md_system_set_pad(&S,0,p1);md_system_set_pad(&S,1,p2);for(uint32_t i=0;i<n;i++){frame++;md_system_step_frame(&S);if(S.cpu.faulted)return 1;}return 0;}

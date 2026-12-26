@@ -598,24 +598,188 @@ def block(z80):
     return out
 
 
+PSG = ("tone 1", "tone 2", "tone 3", "noise")
+
+
+def psg_writes(writes):
+    """PSG bytes by the channel they reach: a byte without bit 7 goes to the last one
+    named. "heard" counts the volume writes that are not silence."""
+    seen, last = collections.Counter(), 0
+    for port, byte in writes:
+        if port != 4:
+            continue
+        if byte & 0x80:
+            last = byte
+        volume = last & 0x10
+        seen[PSG[last >> 5 & 3] + (" volume" if volume else "")] += 1
+        seen[PSG[last >> 5 & 3] + " heard"] += bool(volume and last & 15 != 15)
+    return dict(sorted((+seen).items()))
+
+
+def sound_calls(g):
+    """The driver alone: (call(pc, d0), restart()) and the Z80's RAM."""
+    lab = Lab(g)
+    lab.run("200:-")
+    z80, rest = lab.l.lab_z(), lab.save()
+
+    def call(pc, d0=0):
+        regs = [(C.c_uint32 * 8)() for _ in range(3)]
+        regs[0][0] = d0
+        assert lab.l.lab_call(pc, *regs)
+
+    def restart():
+        """Nothing plays, and the writes that silence the chips are not counted."""
+        lab.load(rest)
+        call(0x1A8004, 0)
+        z80[4] = 0
+        call(0x1A8000)
+        z80[4] = 0
+        lab.snd()
+
+    return lab, z80, call, restart
+
+
+def channels():
+    """Which channel each song and effect reaches, by the log of what is written."""
+    for g in "uej":
+        lab, z80, call, restart = sound_calls(g)
+        noisy = []
+        for n in range(1, 0x24):
+            restart()
+            call(0x1A8004, 0x100 + n)
+            keys, writes = collections.Counter(), []
+            for _ in range(1500):
+                call(0x1A8000)
+                for _t, command, data in block(z80) if z80[4] else ():
+                    if command == 0:  # register $28: 0, 1, 2, 4, 5, 6
+                        keys[(data[0] & 3) + 1 + 3 * (data[0] >> 2 & 1)] += 1
+                z80[4] = 0
+                writes += lab.snd()
+            psg = psg_writes(writes)
+            noisy += [n] if {"noise", "noise heard"} & set(psg) else []
+            heard = [p for p in PSG if p + " heard" in psg]
+            print(g, f"$1{n:02X}: FM channels", sorted(keys), "PSG heard", heard)
+        print(g, "songs that use the noise channel, 1,500 ticks:", noisy)
+        for n in (0x4A0, 0x4A1, 0x4A4, 0x4A5):
+            restart()
+            call(0x1A8004, 0x300000 | n)
+            writes = []
+            for _ in range(300):
+                call(0x1A8000)
+                z80[4] = 0
+                writes += lab.snd()
+            first = " ".join(f"{b:02X}" for p, b in writes[:6] if p == 4)
+            print(g, f"${n:X}: {len(writes)} writes, {first}...", psg_writes(writes))
+        for n in (0x341, 0x4A0):  # over song $105
+            restart()
+            call(0x1A8004, 0x105)
+            for tick in range(490):
+                if tick == 400:
+                    call(0x1A8004, 0x300000 | n)
+                call(0x1A8000)
+                if tick == 399:
+                    lab.snd()
+                if tick >= 400 and tick % 10 == 0:
+                    keep = [t for t, c, _d in block(z80) if c < 2] if z80[4] else []
+                    tones = psg_writes(lab.snd())
+                    if tick < 440:
+                        fm3 = "effect" if 6 in keep and 3 not in keep else "music"
+                        print(g, f"${n:X} over $105, tick {tick - 400}:", end=" ")
+                        print("FM channel 3 has the", fm3, "| PSG", tones)
+                z80[4] = 0
+
+
+def sound_test():
+    """The number that the sound test sends for each value of its three rows."""
+    tables = {"u": (0x4AD70, 0x4C764, 0x4AFA4), "j": (0xC14, 0x17A4, 0xE24)}
+    for g in "uej":
+        lab, tabs = to_options(g), tables["j" if g == "j" else "u"]
+        lab.brk(0x1A8004)
+        z80, rest = lab.l.lab_z(), lab.save()
+        for row, (table, size) in enumerate(zip(tabs, (37, 104, 42), strict=True)):
+            wrong = 0
+            lab.load(rest)
+            lab.run(" ".join(["4:D 12:-"] * (row + 2)))
+            here = lab.save()
+            for k in range(size):
+                lab.load(here)
+                lab.poke(0xFF0C + 2 * row, 0, k)
+                lab.clr()
+                for pad in "AAAA------------":
+                    lab.run("1:" + pad)
+                    z80[4] = 0
+                sent = [h[2][0] & 0xFFFF for h in lab.hits() if h[1] == 0x1A8004]
+                base = (0x100, 0x300, 0x200 if k < 39 else 0x400)[row]
+                wrong += base + lab.rom[table + k] not in sent
+            print(
+                g, ("music", "effects", "voices")[row], size, "values,", wrong, "wrong"
+            )
+
+
+def stars():
+    """The lowest score for each star, by character, and the stars after a lost life."""
+
+    def put(lab, a, v):
+        lab.poke(a, *v.to_bytes(4, "big"))
+
+    for g in "uej":
+        lab = boot(g)
+        lab.run("120:-")
+        rest = lab.save()
+
+        def count(score, kind, battle, base, lab=lab, rest=rest):
+            lab.load(rest)
+            lab.poke(0xDF0C, 0, kind)
+            lab.poke(0x88EE, battle)
+            put(lab, 0xDF80, score)
+            put(lab, 0xDFEA, base)
+            lab.poke(0xDFE9, 0)
+            lab.run("3:-")
+            return lab.b(0xDFE9)
+
+        for battle in (0, 1):
+            for base in (0, 5000):
+                for kind in range(0, 14, 2):
+                    first = []
+                    for n in range(1, 1 + count(300000, kind, battle, base)):
+                        low, high = 0, 300000
+                        while high - low > 1:
+                            mid = (low + high) // 2
+                            if count(mid, kind, battle, base) >= n:
+                                high = mid
+                            else:
+                                low = mid
+                        first.append(high)
+                    print(
+                        g,
+                        f"battle {battle} +$EA {base} kind {kind:X}:",
+                        first or "none",
+                    )
+        for n in range(4):
+            lab.load(rest)
+            put(lab, 0xDF80, 130000)
+            put(lab, 0xDFEA, 130000 - 40000 * n)
+            lab.run("3:-")
+            had, lives = lab.b(0xDFE9), lab.sh(0xDF8A)
+            for _ in range(900):
+                if lab.sh(0xDF8A) != lives:
+                    break
+                lab.poke(0xDF6C, 1)
+                lab.run("5:R 5:-")
+            lab.run("120:-")
+            print(g, "a life lost with", had, "stars: then", lab.b(0xDFE9), end=", ")
+            print("score", lab.q(0xDF80), "+$EA", lab.q(0xDFEA))
+
+
 def driver():
     """Who does what: the driver called with one request, 200 ticks, the Z80's flag
     cleared after each; then what it costs and hands over in attract and in play."""
     for g in "uej":
-        lab = Lab(g)
-        lab.run("200:-")
-        z80, rest = lab.l.lab_z(), lab.save()
-
-        def call(pc, d0=0, lab=lab):
-            regs = [(C.c_uint32 * 8)() for _ in range(3)]
-            regs[0][0] = d0
-            assert lab.l.lab_call(pc, *regs)
-
+        lab, z80, call, restart = sound_calls(g)
         for number in (0x101, 0x211, 0x00300341, 0x003004A0):
-            lab.load(rest)
-            call(0x1A8004, 0)
+            restart()
             call(0x1A8004, number)
-            z80[4], psg, seen = 0, lab.l.lab_stat(5), collections.Counter()
+            seen = collections.Counter()
             for _ in range(200):
                 call(0x1A8000)
                 for track, command, data in block(z80) if z80[4] else ():
@@ -625,10 +789,8 @@ def driver():
                     if track == 0 and command >= 0x10:
                         seen[f"sample {data[0]:X}"] += 1
                 z80[4] = 0
-            psg = lab.l.lab_stat(5) - psg
-            print(
-                g, f"${number & 0xFFFF:X}: PSG writes {psg}", dict(sorted(seen.items()))
-            )
+            psg = psg_writes(lab.snd())
+            print(g, f"${number & 0xFFFF:X}: PSG {psg}", dict(sorted(seen.items())))
 
         for name in ("attract", "play"):
             for answered in (False, True):
@@ -940,6 +1102,9 @@ ALL += [
     ways,
     judge,
     driver,
+    channels,
+    sound_test,
+    stars,
     scene_ends,
     countdown,
     readers,
