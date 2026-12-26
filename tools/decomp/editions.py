@@ -32,7 +32,8 @@ only through a pointer in data, or through a register set elsewhere, is not look
 
 Data (what is no routine's code) is compared by content: equal runs at the same
 or at another address; within what is left, pointers and offsets that agree with
-the map (``pointers``); and the rest (``changed``).
+the map (``pointers``); and the rest (``changed``). Of each class, the bytes in runs
+of ``BLANK`` or more equal ones are also counted alone: mostly padding.
 
     ./invenv.sh python -m tools.decomp.editions OUT.json usa=ROM jp=ROM eu=ROM
 """
@@ -42,6 +43,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from array import array
 from bisect import bisect_right
@@ -60,6 +62,7 @@ from tools.decomp.m68k_decode import Insn
 RAM = 0xE00000
 CLASSES = ("same", "moved", "tables", "constants", "changed", "only")
 DATA_CLASSES = ("same", "moved", "pointers", "changed", "only")
+BLANK = 32
 MAX_ROUNDS = 40
 MIN_SIMILAR = 0.5  # of the instructions, for a pair the map does not name
 MIN_GLOBAL = 8  # instructions, for a pair from anywhere in the program
@@ -164,6 +167,14 @@ class Program:
         )
 
 
+def blank(rom: bytes) -> bytearray:
+    """Per byte: 1 in a run of BLANK or more equal bytes."""
+    out = bytearray(len(rom))
+    for m in re.finditer(rb"(.)\1{%d,}" % (BLANK - 1), rom, re.DOTALL):
+        out[m.start() : m.end()] = b"\1" * (m.end() - m.start())
+    return out
+
+
 def blocks(a: Sequence[Any], b: Sequence[Any]) -> list[tuple[int, int, int]]:
     found = SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()
     return [(m.a, m.b, m.size) for m in found if m.size]
@@ -183,7 +194,7 @@ def runs(
     while i <= hi - window:
         j = where.get(a[i : i + window], -1)
         if j < 0:
-            i += 2
+            i += 1  # b's windows start at even addresses: a run may lie an odd way off
             continue
         n = window
         while i + n < hi and j + n < end and a[i + n] == b[j + n]:
@@ -191,9 +202,13 @@ def runs(
         while i > floor and j > start and a[i - 1] == b[j - 1]:
             i, j, n = i - 1, j - 1, n + 1
         out.append((i, j, n))
-        floor = i + n
-        i = floor + (floor & 1)
+        i = floor = i + n
     return out
+
+
+def longest_first(found: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
+    """Of two runs that want the same bytes of b, the longer one is the better proof."""
+    return sorted(found, key=lambda r: -r[2])
 
 
 @dataclass
@@ -414,7 +429,7 @@ class Alignment:
             for x in range(0, min(len(a), len(b)) - 31, 2)
             if a[x : x + 32] == b[x : x + 32] and len(set(a[x : x + 32])) > 2
         ]
-        for x, y, n in still + runs(a, b, 0, len(a), 0, len(b), 32):
+        for x, y, n in still + longest_first(runs(a, b, 0, len(a), 0, len(b), 32)):
             put(x, y, n)
         for x, y in self.refs.items():
             if x < len(a) and y < len(b):
@@ -426,7 +441,9 @@ class Alignment:
                 if end < start or (window and end - start > 0x20000):
                     continue
                 if window:
-                    for x, y, n in runs(a, b, lo, hi, start, end, window):
+                    for x, y, n in longest_first(
+                        runs(a, b, lo, hi, start, end, window)
+                    ):
                         put(x, y, n)
                 elif end - start == hi - lo:
                     put(lo, start, hi - lo)
@@ -634,6 +651,10 @@ def summary(al: Alignment) -> dict[str, Any]:
     data = {}
     for i, c in enumerate(DATA_CLASSES):
         data[c] = {"a_bytes": here.count(i + 1), "b_bytes": there.count(i + 1)}
+        for side, kinds, p in (("a", here, al.a), ("b", there, al.b)):
+            data[c][f"{side}_blank"] = sum(
+                k == i + 1 and e for k, e in zip(kinds, blank(p.rom), strict=True)
+            )
     return {
         "rounds": al.rounds,
         "routines": routines,

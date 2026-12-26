@@ -27,14 +27,14 @@
      "b_bytes": 45916
     },
     "moved": {
-     "routines": 834,
-     "a_bytes": 100632,
-     "b_bytes": 100630
+     "routines": 835,
+     "a_bytes": 100672,
+     "b_bytes": 100670
     },
     "tables": {
-     "routines": 60,
-     "a_bytes": 14486,
-     "b_bytes": 14486
+     "routines": 59,
+     "a_bytes": 14446,
+     "b_bytes": 14446
     },
     "constants": {
      "routines": 12,
@@ -58,24 +58,34 @@
    },
    "data": {
     "same": {
-     "a_bytes": 1281372,
-     "b_bytes": 1281372
+     "a_bytes": 1289306,
+     "b_bytes": 1289306,
+     "a_blank": 164668,
+     "b_blank": 164549
     },
     "moved": {
-     "a_bytes": 1124464,
-     "b_bytes": 1124464
+     "a_bytes": 1135722,
+     "b_bytes": 1135722,
+     "a_blank": 58627,
+     "b_blank": 58688
     },
     "pointers": {
-     "a_bytes": 13486,
-     "b_bytes": 13486
+     "a_bytes": 14073,
+     "b_bytes": 14073,
+     "a_blank": 0,
+     "b_blank": 0
     },
     "changed": {
-     "a_bytes": 103318,
-     "b_bytes": 103318
+     "a_bytes": 106272,
+     "b_bytes": 106272,
+     "a_blank": 16,
+     "b_blank": 0
     },
     "only": {
-     "a_bytes": 366598,
-     "b_bytes": 367420
+     "a_bytes": 343865,
+     "b_bytes": 344687,
+     "a_blank": 100790,
+     "b_blank": 15078
     }
    }
   },
@@ -120,23 +130,33 @@
    "data": {
     "same": {
      "a_bytes": 2889127,
-     "b_bytes": 2889127
+     "b_bytes": 2889127,
+     "a_blank": 324101,
+     "b_blank": 324101
     },
     "moved": {
      "a_bytes": 0,
-     "b_bytes": 0
+     "b_bytes": 0,
+     "a_blank": 0,
+     "b_blank": 0
     },
     "pointers": {
      "a_bytes": 0,
-     "b_bytes": 0
+     "b_bytes": 0,
+     "a_blank": 0,
+     "b_blank": 0
     },
     "changed": {
      "a_bytes": 111,
-     "b_bytes": 111
+     "b_bytes": 111,
+     "a_blank": 0,
+     "b_blank": 0
     },
     "only": {
      "a_bytes": 0,
-     "b_bytes": 0
+     "b_bytes": 0,
+     "a_blank": 0,
+     "b_blank": 0
     }
    }
   },
@@ -180,24 +200,34 @@
    },
    "data": {
     "same": {
-     "a_bytes": 1285090,
-     "b_bytes": 1285090
+     "a_bytes": 1287458,
+     "b_bytes": 1287458,
+     "a_blank": 162264,
+     "b_blank": 162386
     },
     "moved": {
-     "a_bytes": 1127415,
-     "b_bytes": 1127415
+     "a_bytes": 1138574,
+     "b_bytes": 1138574,
+     "a_blank": 62969,
+     "b_blank": 62877
     },
     "pointers": {
-     "a_bytes": 12519,
-     "b_bytes": 12519
+     "a_bytes": 14041,
+     "b_bytes": 14041,
+     "a_blank": 0,
+     "b_blank": 0
     },
     "changed": {
-     "a_bytes": 108127,
-     "b_bytes": 108127
+     "a_bytes": 106613,
+     "b_bytes": 106613,
+     "a_blank": 0,
+     "b_blank": 17
     },
     "only": {
-     "a_bytes": 356909,
-     "b_bytes": 356087
+     "a_bytes": 343374,
+     "b_bytes": 342552,
+     "a_blank": 13082,
+     "b_blank": 98821
     }
    }
   }

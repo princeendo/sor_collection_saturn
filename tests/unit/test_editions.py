@@ -894,6 +894,20 @@ def test_zeros_at_one_address_are_no_evidence(blank: bytes) -> None:
     assert [place[at["z"] + k] - there["z"] for k in (0, 0x20, 0x3F)] == [0, 0x20, 0x3F]
 
 
+@pytest.mark.parametrize("size", [0x80, 0x1C])  # anywhere; only between neighbours
+def test_the_longer_of_two_runs_gets_the_bytes(size: int) -> None:
+    # a has a piece alone, and later the whole; b has the whole once.
+    whole, p, q = table(20, size), table(21), table(22)
+    piece = whole[size // 4 : 3 * size // 4]
+    ours = {"p": p, "piece": piece, "whole": whole, "m": table(24, 0x20), "q": q}
+    theirs = {"p": p, "n": table(23, 0x60), "whole": whole, "m": table(25), "q": q}
+    a, at = cartridge(ROUTINES, TABLES | ours)
+    b, there = cartridge(ROUTINES, TABLES | theirs)
+    place = aligned(a, b).place
+    found = [place[at["whole"] + k] - there["whole"] for k in range(size)]
+    assert found == list(range(size))
+
+
 def test_the_first_place_of_a_byte_stays() -> None:
     # A block three times in a and four times in b, and then the same data, which
     # would take the last block along.
@@ -1000,6 +1014,11 @@ def test_equal_runs_grow_both_ways_and_do_not_overlap() -> None:
     assert editions.runs(b"XYabcdefgh", b"ZWVUTSabcdefgh", 0, 10, 0, 14, 4) == [
         (2, 6, 8)
     ]
+    # An odd way off, after a byte that is not in b: every start in a is tried.
+    assert editions.runs(b"QRabcdefgh", b"Zabcdefgh", 0, 10, 0, 9, 4) == [(2, 1, 8)]
+    # So also right after a run of an odd length.
+    a, b = b"abcdeQRSTU", b"abcdeZQRSTU"
+    assert editions.runs(a, b, 0, 10, 0, 11, 4) == [(0, 0, 5), (5, 6, 5)]
     assert editions.runs(b"Xbcdefgh", b"Ybcdefgh", 0, 8, 0, 8, 4) == [(1, 1, 7)]
     assert editions.runs(b"abcd", b"abcd", 0, 4, 0, 4, 4) == [(0, 0, 4)]
     assert editions.runs(b"abcd", b"abcdabcd", 0, 4, 0, 8, 4) == []  # twice
@@ -1040,6 +1059,11 @@ def test_neighbours_are_paired_in_their_gap() -> None:
     al = loose([10, 20], [1, 2], {(10, 1): 0.9, (10, 2): 0.8, (20, 1): 0.7})
     al._by_neighbours()
     assert al.pairs == {10: 1}  # each gets one partner
+    # A gap starts behind the pair before it: 1 lies before 10's partner.
+    al = loose([10, 20], [1, 2, 3], {(20, 1): 0.9, (20, 3): 0.6})
+    al.pairs = {10: 2}
+    al._by_neighbours()
+    assert al.pairs == {10: 2, 20: 3}
 
 
 def test_likeness_pairs_what_is_left_and_long_enough() -> None:
@@ -1050,6 +1074,13 @@ def test_likeness_pairs_what_is_left_and_long_enough() -> None:
     al.b.own[3] = [3] * 7
     al._by_likeness()
     assert al.pairs == {40: 1}
+    # The best partner on each side, not the last one looked at.
+    al = loose([10], [1, 2], {(10, 1): 0.9, (10, 2): 0.6})
+    al._by_likeness()
+    assert al.pairs == {10: 1}
+    al = loose([10, 20], [1], {(10, 1): 0.9, (20, 1): 0.6})
+    al._by_likeness()
+    assert al.pairs == {10: 1}
 
 
 def test_votes_for_what_is_no_routine_pair_nothing() -> None:
@@ -1113,6 +1144,23 @@ def test_code_that_one_edition_does_not_list_is_no_moved_data(listed_in: str) ->
     for side, p in (("a_bytes", al.a), ("b_bytes", al.b)):
         code = len(p.rom) - p.graph.covered.count(0)
         assert sum(d[side] for d in data) + code == len(p.rom)
+
+
+def test_runs_of_equal_bytes_are_counted_alone() -> None:
+    rom = b"ab" + b"\xff" * 32 + b"\n" * 40 + b"c" * 31
+    assert editions.blank(rom) == bytes(2) + b"\1" * 72 + bytes(31)
+    a, _ = cartridge(ROUTINES, TABLES)
+    b, _ = cartridge(ROUTINES, TABLES | {"n": table(95, 0x40), "pad": b"\xa5" * 40})
+    al = aligned(a, b)
+    data = editions.summary(al)["data"]
+    for side, kinds, p in (("a", al.kinds[0], al.a), ("b", al.kinds[1], al.b)):
+        mask = editions.blank(p.rom)
+        for i, c in enumerate(editions.DATA_CLASSES, 1):
+            found = [pc for pc in range(len(p.rom)) if mask[pc] and kinds[pc] == i]
+            assert data[c][f"{side}_blank"] == len(found)
+    # The padding stands where a has only its fill; the tables are not blank.
+    assert data["changed"]["b_blank"] == 40
+    assert data["same"]["a_blank"] < data["same"]["a_bytes"]
 
 
 def test_the_classes_of_the_bytes_and_of_the_rows() -> None:

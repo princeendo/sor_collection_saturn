@@ -125,8 +125,9 @@ def synthetic_rom() -> bytes:
     return bytes(rom)
 
 
-def test_callgraph_finds_calls_tables_and_records() -> None:
-    g = callgraph.Graph(synthetic_rom(), "test")
+@pytest.mark.parametrize("game", ["sor2", "test"])  # its rules; the strict ones
+def test_callgraph_finds_calls_tables_and_records(game: str) -> None:
+    g = callgraph.Graph(synthetic_rom(), game)
     g.build()
     found = {r: g.routines[r].how for r in g.routines}
     assert found[0x200] == "vector"
@@ -189,8 +190,9 @@ def jump_table_rom() -> bytes:
     return bytes(rom)
 
 
-def test_callgraph_roots_jump_table_handlers() -> None:
-    g = callgraph.Graph(jump_table_rom(), "test")
+@pytest.mark.parametrize("game", ["sor2", "test"])  # its rules; the strict ones
+def test_callgraph_roots_jump_table_handlers(game: str) -> None:
+    g = callgraph.Graph(jump_table_rom(), game)
     g.build()
     found = {r: g.routines[r].how for r in g.routines}
     # A table picked from a table, and a longword table: each target is a

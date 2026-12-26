@@ -7,10 +7,22 @@ from collections import Counter
 
 from common import ROOT, aligned, second_controls
 from tools.decomp.callgraph import Graph
-from tools.decomp.editions import RAM
+from tools.decomp.editions import RAM, Program, blank
 
 CAP, STAGE, SCREENS = 409_600, 520_192, 6_038  # image limits; screens.py's code
 PACK = ((0x200, 0x4D400), (0x114BC0, 0x131800))
+
+
+def rows_alone(p: Program, start: int, alone: set[int]) -> list[list[int]]:
+    """The instructions of a routine without a partner, in rows without a gap."""
+    out: list[list[int]] = []
+    for pc in p.own[start]:
+        if pc in alone:
+            if out and out[-1][-1] + p.graph.code[out[-1][-1]] == pc:
+                out[-1].append(pc)
+            else:
+                out.append([pc])
+    return out
 
 
 def sor2_not_code() -> None:
@@ -70,6 +82,11 @@ def main() -> None:
     for r in sorted(read.values(), key=lambda r: -max(r["a_bytes"], r["b_bytes"])):
         print(f"  {r['a']:06X} {r['b']:06X}", end=" ")
         print(f"{r['a_bytes']}/{r['b_bytes']} {r['a_new']}/{r['b_new']}")
+        for p, start, alone in ((a, r["a"], alone_a), (b, r["b"], alone_b)):
+            for row in rows_alone(p, start, alone):
+                end = row[-1] + p.graph.code[row[-1]]
+                print(f"      {p.name} {row[0]:06X}-{end - 1:06X}", end=" ")
+                print(len(row), "instructions,", end - row[0], "B")
 
     routines, here = second_controls(al)
     print(f"second controls: {routines} routines name the pad's kind;", end=" ")
@@ -120,6 +137,12 @@ def main() -> None:
     # The two parts of a core pack that are known: program tables, animation data.
     pack = [hi - lo - kinds[lo:hi].count(0) for lo, hi in PACK]
     print("\nat least in the core pack:", *pack, "=", sum(pack))
+    mask = blank(rom)
+    pad = [
+        sum(mask[x] and kinds[x] > 0 and rom[x] == 0xFF for x in range(*p))
+        for p in PACK
+    ]
+    print("  of them FF in runs of 32 or more:", *pad)
     print(
         "C bytes per instruction, editions, C, image, left for the core pack, missing"
     )

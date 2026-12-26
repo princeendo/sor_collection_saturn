@@ -6,7 +6,7 @@ import itertools
 from collections import Counter
 
 from common import aligned, program, two_runs
-from tools.decomp.editions import DATA_CLASSES, Program
+from tools.decomp.editions import DATA_CLASSES, Program, blank
 from tools.decomp.m68k_decode import KIND_JUMP, KIND_RETURN
 
 # The loop that sums the cartridge at power-on reads every byte.
@@ -48,6 +48,10 @@ def unclaimed(p: Program) -> tuple[int, int]:
     return runs, size
 
 
+def is_only(kind: int) -> bool:
+    return kind == 1 + DATA_CLASSES.index("only")
+
+
 def main() -> None:
     for name in ("usa", "jp", "eu"):
         g = program(name).graph
@@ -73,8 +77,10 @@ def main() -> None:
             f" unclaimed (runs, B) {unclaimed(program(name))}"
         )
     al = aligned("usa", "jp")
-    kinds = al.data_classes()[0]
-    print("\nby region, USA - Japan:", *DATA_CLASSES)
+    kinds, there = al.kinds
+    pad = blank(al.a.rom)
+    print("\nby region, USA - Japan:", *DATA_CLASSES, end=" ")
+    print("= all; in runs of 32 or more equal bytes: only, all")
     for lo, hi in itertools.pairwise(REGIONS):
         c = Counter(kinds[lo:hi])
         print(
@@ -82,7 +88,25 @@ def main() -> None:
             *(c[i + 1] for i in range(5)),
             "=",
             hi - lo - c[0],
+            *(
+                sum(pad[x] and k(kinds[x]) for x in range(lo, hi))
+                for k in (is_only, bool)
+            ),
         )
+    print("the longest such runs of data, with their class and byte:")
+    for p, ks in ((al.a, kinds), (al.b, there)):
+        mask, start, found = blank(p.rom), 0, Counter[tuple[int, str, int]]()
+        for x, k in enumerate(ks):
+            if mask[x] and k:
+                if not mask[x - 1] or (ks[x - 1], p.rom[x - 1]) != (k, p.rom[x]):
+                    start = x
+                found[start, DATA_CLASSES[k - 1], p.rom[x]] += 1
+        ff = Counter[tuple[str, bool]]()
+        for (_, k, v), n in found.items():
+            ff[k, v == 0xFF] += n
+        print(f"  {p.name}, class and whether FF:", dict(ff))
+        for (x, k, v), n in found.most_common(16):
+            print(f"  {p.name} {x:06X} {n} {k} {v:02X}")
     owner = al.a.owner
     by: dict[str, Counter[int]] = {k: Counter() for k in KINDS}
     of = {r: k for k, rs in KINDS.items() for r in rs}
@@ -104,6 +128,13 @@ def main() -> None:
     print("\nby kind, bytes that the two USA runs read:", *DATA_CLASSES)
     for kind, c in by.items():
         print(f"  {kind:22}", sum(c.values()), "=", *(c[i + 1] for i in range(5)))
+    read_blank = sum(
+        pad[x]
+        and is_only(kinds[x])
+        and any(u.reader[x] not in (0, CHECKSUM) for u in runs)
+        for x in range(len(pad))
+    )
+    print("  only, in runs of 32 or more equal bytes, and read:", read_blank)
     print("  other readers:", sum(rest.values()), rest.most_common(6))
 
 
