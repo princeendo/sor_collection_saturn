@@ -444,3 +444,10 @@ the launcher or a game would stay on its loading screen and show no message.
 ([record](../research/m3.3-video.md)). *SoR2* uses the same queue without that rule, and its loads were not measured.
 
 - **To settle:** count `queue_spill` and the display flag over *SoR2*'s two-player route. If a lit frame is hit, compile the rule for *SoR2* too; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+
+## A save that the BIOS cannot read is replaced (M3.3-user review, 2026-12-25)
+
+`sat_bup_load` starts with the defaults when the read of an existing `SOR_COLL_01` fails, as it does without a record, and the next save then overwrites the record. This is older than `M3.3-user` and the same in every program.
+
+- **Not shown:** it comes from reading the code; no BIOS read error was made.
+- **To settle:** decide whether a read error should stop saving for the session. That changes `LAUNCHER.BIN` and `SOR2.BIN`, so not before `M2.3-hardware` is signed off.

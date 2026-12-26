@@ -773,7 +773,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-video Implement SoR1 renderer and display modes
 
 - **Purpose & requirement served:** Implement *SoR1*'s direct VDP1/VDP2 renderer on `sat_video.c` incorporating all *SoR2* visual and timing fixes (`D-111`, `D-127`, `D-137`, `R3`, `R4`, `R5`).
-- **Current status:** `Blocked` on `M3.3-load`.
+- **Current status:** `Done` (Emulator, 2026-12-25; [record](../research/m3.3-video.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* `NBG0`/`NBG1` per-character priority + line/column scroll, `NBG2` 4-row fixed HUD, VDP1 sprites from packs, VDP1 bottom-row clear polygon (preventing sprite trails on lines 197–223), VDP1 pre-clipping off (`D-137`), avoid row-major sprite re-layout (`D-137`), `Smooth`/`Original` display modes, lifetime `sor1_probe_t` scalar counters (`QA-003` v8 format), and explicit audit of Shadow/Highlight or HBlank raster writes across Stages 1–8 and endings (`known_unknowns.md`).
   - *Known fault to fix:* the character profiles in `attract` (ticks 11,300 to 12,000 and around) use planes 128 cells wide, of which the renderer draws 64 ([record](../research/m3.3-slice.md#not-done-here)). Its checkpoints must include that screen. VDP1 lists are also dropped in Stage 1 play: `2p-good-ending` 10076 and `1p-blaze` 10262.
@@ -783,7 +783,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - Paired `Smooth` and `Original` checkpoints match `md_render` in the title and menus, each of Stages 1–8, every boss and both endings (including police-car special and any Shadow/Highlight effects); lifetime probe reports `0` leaks and captures VDP1 margin cleanly.
 - **Validation commands & expected results:** `V8`, `V9`, `V10` (*SoR1* picture + frame checks) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Map any Shadow/Highlight spotlight/explosion darkening onto VDP2 color-calculation / VDP1 mesh cleanly rather than dropping it.
-- **Execution readiness & blockers:** `Blocked` on `M3.3-load`.
+- **Execution readiness & blockers:** None: done.
 
 ### M3.3-audio Integrate SoR1 dual-mode audio and Sound Room
 
@@ -802,7 +802,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-user Bind SoR1 controls editions and saves
 
 - **Purpose & requirement served:** Connect `SOR1.BIN` to `LAUNCHER.BIN` options, `USA`/`JP` edition switching, 6-button QoL, Pause menu return, and `SOR_COLL_01` v2 saves (`D-131`, `D-135`, `D-136`, `R3`, `R4`, `R7`).
-- **Current status:** `In progress`.
+- **Current status:** `Done` (Emulator, 2026-12-25; [record](../research/m3.3-user.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* `boot_handoff_t` options (`ED_SOR1_USA` `$A0` / `ED_SOR1_JP` `$20`, audio/display mode, start stage, optional 50 Hz pacing per `Q-002 (d)` — `D-131`: *SoR1*'s PAL code is a 240-line display and the sound tempo only); 6-button QoL (`A` police, `B`/`C` combat, `X` = `B+C` back-attack) + per-port remap; Pause menu (`Resume`, profile toggles, `Return to Collection Shelf`) + `L+R+Start` hold return with save-before-stage and retry screen on CRC faults (`D-136`); `SOR_COLL_01` v2 Top-10 scores & highest stage per `(edition, character)`; `sat_bup_init()` called before video/text init (`M0.2`).
   - *Deliverables:* `src/sor1/saturn/sor1_sat_user.c` + `sor1_sat_io.c` (proposed) and switch/BUP gate results.
@@ -811,12 +811,12 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - Switch, CRC-fault retry, `bup-foreign`, and `bup-full` gates pass on both carts; resuming from Pause matches plain pause byte-for-byte outside driver RAM/stack; `SOR1` scores never corrupt `SOR2` slots.
 - **Validation commands & expected results:** `V8`, `V10` (`exec_gate.py` switch, `bup-foreign`, `bup-full` on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `SOR_COLL_01` size remains `<= 1,536 B + CRC`.
-- **Execution readiness & blockers:** Ready: `M3.3-load` is Done.
+- **Execution readiness & blockers:** None: done.
 
 ### M3.3-emulator Integrate and verify native SoR1
 
 - **Purpose & requirement served:** Merge `M3.3-load`, `M3.3-video`, `M3.3-audio`, and `M3.3-user`, flip `TARGET=sor1` to build native `SOR1.BIN` by default (replacing `stub_game_main.c`), verify full-title gates on both carts/editions/audio modes, and stage the console kit for Colin (`R1`–`R10`, `D-137`, `D-138`, `DOC-001`, `QA-003`).
-- **Current status:** `Blocked` on `M3.3-load`, `M3.3-video`, `M3.3-audio`, `M3.3-user`.
+- **Current status:** `Blocked` on `M3.3-audio` (the other three are done).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Default `TARGET=sor1` in `saturn/disc/Makefile` (`SOR1_SLICE=0` retains stub if needed); `--wrap` `-fno-lto` pad step at frame start (1.08-frame latency) and sound step after commit (`D-137`); verify `EXP-0101` CD block reset (`D-138`) + `MANIFEST.BIN` reload + `Stack-S = 0x06001E00`; full 1P & 2P Stages 1–8 + police-car bazooka/napalm specials on `-ss.cart none` and `extram4` in both `Streamed` and `Synthesized` modes and both `USA` & `JP` editions; `QA-003` footprint/performance JSON record; stage clean `MODE1/2352` `BIN/CUE` under `build/hardware-m33-sor1/` with `signoff_forms.py` (`DOC-001`).
   - *Exclusions:* Physical Saturn console sign-off is `M3.3-hardware`.
@@ -830,7 +830,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `V3`, `V6`, `V7`, `V8`, `V9`, `V10`, `V12`, `project_check footprint`, and `signoff_forms check` -> all `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Any regression reopens its owning `M3.3-*` child task with a single-hypothesis test.
 - **Known uncertainties & replanning conditions:** Hardware verification waits for `M3.3-hardware`.
-- **Execution readiness & blockers:** `Blocked` on `M3.3-load`, `M3.3-video`, `M3.3-audio`, `M3.3-user`.
+- **Execution readiness & blockers:** `Blocked` on `M3.3-audio` (the other three are done).
 
 ### M3.3-hardware Obtain native SoR1 console acceptance
 

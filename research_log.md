@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-25 — M3.3-video and M3.3-user: *SoR1*'s pictures, controls, editions and saves (Emulator)
+
+- No late frame in play in three whole games, `Smooth` and `Original`; 780,736 host pictures and 59 emulator checkpoints right ([record](research/m3.3-video.md), D-148).
+- The last picture fault came from a reviewer's note: a commit longer than a VBlank ran into the shown picture at two changes after the ending. The display is off for that frame now. *SoR2* was not measured for it.
+- Pause menu, control profiles, the back-attack button, both editions, 50 Hz pacing, scores and stages in `SOR_COLL_01` ([record](research/m3.3-user.md), D-149).
+- Review: 6 and 8 rounds. Not run on a Saturn. Look at on the console: the black frame of a screen change may show the new screen's lower part early.
+- Next: `M3.3-audio`, round 2.
+
 ## 2026-12-24 — M1.3-sound: the Sound Room (Emulator)
 
 - The shelf opens a screen that plays every song on the disc: *SoR2*'s 26 Streamed and Synthesized, *SoR1*'s 17 Streamed, with titles,
