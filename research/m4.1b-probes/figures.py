@@ -7,6 +7,7 @@ from collections import Counter
 from common import aligned, second_controls
 from tools.decomp.editions import RAM
 
+CAP, STAGE, SCREENS = 409_600, 520_192, 5_887  # image limits; screens.py's code
 PACK = ((0x200, 0x4D400), (0x114BC0, 0x131800))
 
 
@@ -112,6 +113,25 @@ def main() -> None:
             "the USA's:",
             round(rate * len(alone_a)),
         )
+
+    roof = 999_424 - 325_488 - sum(pack)
+    print(
+        "\nan image may be", CAP, "(footprint.x) and", roof, "(__end, least core pack);"
+    )
+    print("rate, editions, bytes over: footprint.x, the staging area, __end;")
+    print("instructions to keep out of the image, out of High WRAM; without screens")
+    for rate in (7.0, 7.45, 8.36, 8.91, 9.04):
+        for label, n in (("USA", usa), ("all", usa + extra)):
+            image = round(rate * n) + 77_914
+            out = [n - int((limit - 77_914) / rate) for limit in (CAP, roof)]
+            print(
+                f"  {rate} {label}", *(image - x for x in (CAP, STAGE, roof)), end=" "
+            )
+            print(*out, *(x - SCREENS for x in out))
+    for p, side in ((a, "a"), (b, "b")):
+        own = [r[side] for r in rows if side in r and r["class"] in ("changed", "only")]
+        print(p.name, "changed and only, whole routines:", end=" ")
+        print(sum(len(p.own[x]) for x in own), "instructions of", len(p.owner))
 
     a.named = b.named = []  # every table runs on to the next code
     wide = Counter(r["class"] for r in al.rows())
