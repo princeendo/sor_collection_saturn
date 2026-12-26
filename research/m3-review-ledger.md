@@ -266,3 +266,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-cdread` | 3 | `984fb871` (branch) | 2: a CD block that is only busy stopped a song or failed a pack; a song's failed read shows no fault | 2: the Sound Room could blame the disc for a damaged bank; how long a command is sent again | No | Fixed on the branch |
 | `M3.3-cdread` | 4 | `e0506a01` (branch) | 1: a late answer to the taking of a sector lost it, and the music with it | 0 | No | Fixed on the branch |
 | `M3.3-cdread` | 5 | `6403b71b` (branch) | 0 | 0 | Yes (1 in total) | |
+| `M4.1a-ref` | 37 | `571a62e9` (branch) | 2: state 8 is not the end of kinds `$40`, `$32` and `$38` either; a figure (72, 77) | 2: boss sections do not wait for empty slots; a figure (685, 687) | No | Fixed on the branch |
