@@ -300,7 +300,7 @@ def reset():
 
 def openings():
     """Modes and scenes ($FF88EC) in attract and from each way to start a game."""
-    names = {None: "attract", 0: "1 player", 2: "2 players", 6: "battle"}
+    names = {None: "attract", 0: "1 player", 2: "2 players", 4: "options", 6: "battle"}
     for g in "uej":
         for cursor, name in names.items():
             lab = Lab(g)
@@ -321,9 +321,34 @@ def openings():
                 step = f"{mode:02X}" + f".{scene:X}" * (mode in (0x24, 0x26))
                 if not seen or seen[-1] != step:
                     seen.append(step)
-                if mode in (0x0E, 0x32) and cursor is not None:
+                if mode in (0x0E, 0x1E, 0x32) and cursor is not None:
                     break
             print(g, name, "$FF88EE", lab.b(0x88EE), " ".join(seen))
+
+
+def starts():
+    """The modes from the menu to play, and player 2 then, for each start stage."""
+    for g in "uej":
+        for two in (False, True):
+            for stage in range(8):
+                lab = Lab(g)
+                lab.run("250:-")
+                while lab.h(0xFB00) != 0x1A:
+                    lab.run("6:S 114:-")
+                lab.run("60:- 6:D 20:-" if two else "60:-")
+                lab.poke(0xFB02, 0, int(stage >= 6), 0, stage)  # as md_start_stage
+                seen, start = [], lab.f
+                while lab.h(0xFB00) != 0x0E and lab.f < start + 6000:
+                    pads = (
+                        "S" if lab.f < start + 6 else "C/C" if lab.f % 60 < 6 else "-"
+                    )
+                    lab.run("1:" + pads)
+                    if not seen or seen[-1] != lab.h(0xFB00):
+                        seen.append(lab.h(0xFB00))
+                place = f"{lab.h(0xFB04)}.{lab.h(0xFB02)}"
+                print(g, 1 + two, "players, stage", stage, place, end=" ")
+                print(f"player 2 state {lab.h(0xE000):02X}", end=" ")
+                print(" ".join(f"{m:02X}" for m in seen))
 
 
 def scene_ends():
@@ -339,7 +364,7 @@ def scene_ends():
             lab.poke(0x88F1, 1)
             lab.poke(0xFB00, 0, 0x24)
             seen = []
-            for _ in range(16000):
+            for _ in range(30000):
                 assert lab.run("1:-")
                 mode = lab.h(0xFB00)
                 step = f"{mode:02X}"
@@ -431,7 +456,18 @@ def queue():
 
 
 ALL = [rom, regions, setup, seed, inputs, twice, cont, difficulty, pause, gauge]
-ALL += [objects, maps, flags, queue, reset, openings, scene_ends, countdown, readers]
+ALL += [
+    objects,
+    maps,
+    flags,
+    queue,
+    reset,
+    openings,
+    starts,
+    scene_ends,
+    countdown,
+    readers,
+]
 for claim in ALL:
     if not sys.argv[1:] or claim.__name__ in sys.argv[1:]:
         print("==", claim.__name__, flush=True)
