@@ -189,3 +189,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-video` | 4 | `b3d0e50b` (branch) | none | none | **Yes** | First clean round |
 | `M3.3-video` | 5 | `ff2f094a` (branch) | none | none | **Yes** | The code changed since round 4: the display is off for a commit longer than a VBlank, and every game was run again |
 | `M3.3-video` | 6 | `ff2f094a` (branch) | none | none | **Yes** | Gate passed: rounds 4, 5 and 6 clean, the last two on the same, final files |
+| `M3.3-audio` | 2 | `e9e7d4c7` (branch) | 1: a held chord sounds on when the player leaves the game | 2: the recording check does not judge a song's level or balance; no test plants a fault inside a fade | No | Fixed on the branch |
