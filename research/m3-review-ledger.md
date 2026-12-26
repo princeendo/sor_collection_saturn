@@ -233,3 +233,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1b-editions` | 13 | `7a44ab6b` (branch) | 0 | 1: the claim on padding leaves out that the runs have no Z80, so sample reads are not seen | No | Being fixed, with a question of mine on the sound driver, which stalls in these runs |
 | `M4.1a-ref` | 10 | `52f078f1` (branch) | 1: other kinds break a hold too; what sets kind `$4A` apart is a test that it lacks | 0 | No | Being fixed |
 | `M4.1a-ref` | 11 | `521be97f` (branch) | 0 | 1: an unexplained case is not among the open points | No | Fixed on the branch |
+| `M4.1b-editions` | 14 | `97c8c4db` (branch) | 0 | 1: that Japan has samples of its own is not said where the packs are planned | No | Fixed on the branch |
