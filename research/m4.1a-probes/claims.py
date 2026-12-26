@@ -721,6 +721,7 @@ def sound_calls(g):
 
 # The driver's tracks: samples, FM 1 to 5, PSG tones 1 to 3; then the two effects'.
 TRACKS = (0xA43E, 0x9F1E, 0x9FC2, 0xA066, 0xA2F6, 0xA39A, 0xA10A, 0xA1AE, 0xA252)
+NAMES = ("samples", "FM 1", "FM 2", "FM 3", "FM 4", "FM 5", *PSG[:3])
 EFFECT_FM, EFFECT_PSG = 0xA4B8, 0xA55C
 LOOPS = (0x1A92DE, 0x1A9C12, 0x1A9ED4)  # a track goes back to its loop
 
@@ -784,6 +785,9 @@ def channels():
             print("not before", late, end="; ") if late else None
             print("loops of", sorted(set(loops.values())), "ends at", end=" ")
             print(sorted(set(ends.values())), "known after", tick, "ticks", end=" ")
+            late = {NAMES[TRACKS.index(t)]: at for t, at in ends.items() if at > 1}
+            if late and loops:  # these end while the others go on
+                print("ended", late, end=" ")
             print("OPEN" if open_ else "", flush=True)
         print(g, "longest run", longest)
 
