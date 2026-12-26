@@ -39,6 +39,7 @@ class Lab:
         l.lab_hit.restype = C.POINTER(Hit)
         l.lab_size.restype = C.c_size_t
         l.lab_snd.restype = C.POINTER(C.c_uint16)
+        l.lab_d0.restype = C.c_uint32
         l.lab_stat.restype = C.c_uint64
         if region is None:
             region = {"u": 0, "j": 1, "e": 2}[g]

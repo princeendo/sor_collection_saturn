@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Runs behind single statements of the record: claims.py NAME... (or all)."""
 
 import collections
@@ -226,14 +227,20 @@ def pause():
 def gauge():
     for g in "uej":
         lab = boot(g)
-        lab.run("150:- 4:A")
-        seen = [(0, lab.h(0xF616))]
-        for _ in range(900):
-            lab.run("1:-")
-            now = lab.h(0xF616)
-            if now != seen[-1][1]:
-                seen.append((lab.f, now))
-        print(g, [(b[0] - a[0], b[1]) for a, b in itertools.pairwise(seen)][:14])
+        rest = lab.save()
+        for kind in range(0, 14, 2):
+            lab.load(rest)
+            lab.poke(0xDF0C, 0, kind)
+            lab.run("150:- 4:A")
+            seen = [(0, lab.h(0xF616))]
+            for _ in range(900):
+                lab.poke(0xDF6C, 52)
+                lab.run("1:-")
+                now = lab.h(0xF616)
+                if now != seen[-1][1]:
+                    seen.append((lab.f, now))
+            steps = [(b[0] - a[0], b[1]) for a, b in itertools.pairwise(seen)][:14]
+            print(g, f"character {kind:X}", steps)
 
 
 def objects():
@@ -639,54 +646,278 @@ def sound_calls(g):
     return lab, z80, call, restart
 
 
+# The driver's tracks: samples, FM 1 to 5, PSG tones 1 to 3; then the two effects'.
+TRACKS = (0xA43E, 0x9F1E, 0x9FC2, 0xA066, 0xA2F6, 0xA39A, 0xA10A, 0xA1AE, 0xA252)
+EFFECT_FM, EFFECT_PSG = 0xA4B8, 0xA55C
+LOOPS = (0x1A92DE, 0x1A9C12, 0x1A9ED4)  # a track goes back to its loop
+
+
+def on(lab, track):
+    return not lab.b(track) & 0x10
+
+
 def channels():
-    """Which channel each song and effect reaches, by the log of what is written."""
+    """The channels of each song, run until every track has ended or repeats itself:
+    a track repeats when it goes back to its loop in the state that it had at an earlier
+    return. Its state is its own $A4 bytes; +$17, the side that chance may pick, is left
+    out. No track reads another's, so from there on it does the same for ever."""
     for g in "uej":
         lab, z80, call, restart = sound_calls(g)
-        noisy = []
-        for n in range(1, 0x24):
+        lab.brk(*LOOPS)
+        longest = 0
+        for n in range(0x24):
             restart()
+            lab.clr()
             call(0x1A8004, 0x100 + n)
-            keys, writes = collections.Counter(), []
-            for _ in range(1500):
+            open_, passes, first, last = set(TRACKS), {}, {}, 0
+            ends, loops, tick = {}, {}, 0
+            while open_ and tick < 2000000:
                 call(0x1A8000)
-                for _t, command, data in block(z80) if z80[4] else ():
-                    if command == 0:  # register $28: 0, 1, 2, 4, 5, 6
-                        keys[(data[0] & 3) + 1 + 3 * (data[0] >> 2 & 1)] += 1
+                tick += 1
+                for t, command, data in block(z80) if z80[4] else ():
+                    if command == 0 and data[0] & 0xF0:  # key on: 0, 1, 2, 4, 5, 6
+                        fm = (data[0] & 3) + 1 + 3 * (data[0] >> 2 & 1)
+                        first.setdefault(f"FM {fm}", tick)
+                    elif t == 0 and command == 0x10:
+                        first.setdefault("samples", tick)
                 z80[4] = 0
-                writes += lab.snd()
-            psg = psg_writes(writes)
-            noisy += [n] if {"noise", "noise heard"} & set(psg) else []
-            heard = [p for p in PSG if p + " heard" in psg]
-            print(g, f"$1{n:02X}: FM channels", sorted(keys), "PSG heard", heard)
-        print(g, "songs that use the noise channel, 1,500 ticks:", noisy)
-        for n in (0x4A0, 0x4A1, 0x4A4, 0x4A5):
+                for port, byte in lab.snd():
+                    last = byte if byte & 0x80 else last
+                    if (
+                        port == 4
+                        and tick > 1
+                        and last & 0x90 == 0x90
+                        and last & 15 < 15
+                    ):
+                        first.setdefault(PSG[last >> 5 & 3], tick)
+                    elif port == 4 and last & 0xF0 == 0xE0:
+                        first.setdefault("noise control", tick)
+                back = {h[3][6] & 0xFFFF for h in lab.hits()}
+                lab.clr()
+                for t in tuple(open_):
+                    if not on(lab, t):
+                        ends[t] = tick
+                        open_.discard(t)
+                    elif t in back:
+                        state = bytearray(lab.w[t : t + 0xA4])
+                        state[0x17] = 0
+                        was = passes.setdefault((t, bytes(state)), tick)
+                        if was != tick:
+                            loops[t] = tick - was
+                            open_.discard(t)
+            longest = max(longest, tick)
+            late = {k: v for k, v in sorted(first.items()) if v > 1500}
+            print(g, f"$1{n:02X}:", *sorted(first), end="; ")
+            print("not before", late, end="; ") if late else None
+            print("loops of", sorted(set(loops.values())), "ends at", end=" ")
+            print(sorted(set(ends.values())), "known after", tick, "ticks", end=" ")
+            print("OPEN" if open_ else "", flush=True)
+        print(g, "longest run", longest)
+
+
+def tick_log(lab, z80, call):
+    """One tick: {track: its commands}, and {PSG channel: its bytes}."""
+    call(0x1A8000)
+    fm, psg, last = collections.defaultdict(list), collections.defaultdict(list), 0
+    for t, command, data in block(z80) if z80[4] else ():
+        fm[t].append((command, bytes(data)))
+    z80[4] = 0
+    for port, byte in lab.snd():
+        if port == 4:
+            last = byte if byte & 0x80 else last
+            psg[PSG[last >> 5 & 3]].append(byte)
+    return fm, psg
+
+
+def effects():
+    """Every number of $3xx and $4xx with data, asked for 400 ticks into song $105,
+    beside the same ticks without it: what changes, until 100 ticks after its end, and
+    whether the music has its channel back. Then how long each lasts alone."""
+    for g in "uej":
+        lab, z80, call, restart = sound_calls(g)
+        restart()
+        call(0x1A8004, 0x105)
+        for _ in range(400):
+            tick_log(lab, z80, call)
+        here = lab.save()
+        plain = [tick_log(lab, z80, call) for _ in range(3000)]
+        groups, long = collections.defaultdict(list), []
+        for at in range(0x40, 0x100):
+            if not any(lab.rom[0x1AA6E4 + 4 * at : 0x1AA6E8 + 4 * at]):
+                continue
+            n = (0x400 if at >= 0xA0 else 0x300) + at
+            track = EFFECT_FM if n < 0x400 else EFFECT_PSG
+            lab.load(here)
+            z80[4] = 0
+            call(0x1A8004, 0x300000 | n)
+            changed, keys, others, end, back = set(), set(), set(), 0, True
+            for tick in range(3000):
+                fm, psg = tick_log(lab, z80, call)
+                was_fm, was_psg = plain[tick]
+                changed |= {f"FM {t}" for t in range(1, 6) if fm[t] != was_fm[t]}
+                changed |= {t for t in PSG if psg[t] != was_psg[t]}
+                keys |= {d[0] & 7 for c, d in fm[6] if c == 0 and d[0] & 0xF0}
+                others |= {f"${d[0]:X}" for c, d in fm[6] if c == 3}
+                if end and n < 0x400:  # the music writes to channel 3 as without it
+                    back &= [c for c, _d in fm[3]] == [
+                        c for c, _d in was_fm[3]
+                    ] or tick < end + 60
+                elif end and tick > end + 60:
+                    back &= psg["tone 3"] == was_psg["tone 3"]
+                if not end and not on(lab, track):
+                    end = tick + 1
+                if end and tick > end + 100:
+                    break
+            key = [tuple(sorted(x)) for x in (changed, keys, others)]
+            groups[(*key, bool(end), back)].append((n, end))
+        for (changed, keys, others, ended, back), found in groups.items():
+            print(
+                g, len(found), "effects: change", *changed, "| keys", *keys, end=" | "
+            )
+            print(
+                "command 3 to", *others, "|", "ended" if ended else "NOT ENDED", end=" "
+            )
+            print("given back" if back else "NOT AS BEFORE", end=" ")
+            print(
+                "in ticks", min(e for _n, e in found), "to", max(e for _n, e in found)
+            )
+            print("  ", *(f"{n:X}" for n, _e in found))
+            long += [n for n, e in found if not e]
+        regs = [(C.c_uint32 * 8)() for _ in range(3)]
+        for n in long:
             restart()
             call(0x1A8004, 0x300000 | n)
-            writes = []
-            for _ in range(300):
-                call(0x1A8000)
+            tick, ram = 0, lab.l.lab_w()
+            while not ram[EFFECT_FM] & 0x10 and tick < 5000000:
+                assert lab.l.lab_call(0x1A8000, *regs)
                 z80[4] = 0
-                writes += lab.snd()
-            first = " ".join(f"{b:02X}" for p, b in writes[:6] if p == 4)
-            print(g, f"${n:X}: {len(writes)} writes, {first}...", psg_writes(writes))
-        for n in (0x341, 0x4A0):  # over song $105
-            restart()
-            call(0x1A8004, 0x105)
-            for tick in range(490):
-                if tick == 400:
-                    call(0x1A8004, 0x300000 | n)
-                call(0x1A8000)
-                if tick == 399:
+                tick += 1
+                if tick % 1000 == 0:
                     lab.snd()
-                if tick >= 400 and tick % 10 == 0:
-                    keep = [t for t, c, _d in block(z80) if c < 2] if z80[4] else []
-                    tones = psg_writes(lab.snd())
-                    if tick < 440:
-                        fm3 = "effect" if 6 in keep and 3 not in keep else "music"
-                        print(g, f"${n:X} over $105, tick {tick - 400}:", end=" ")
-                        print("FM channel 3 has the", fm3, "| PSG", tones)
-                z80[4] = 0
+            print(g, f"${n:X} alone: over after", tick, "ticks")
+
+
+def commands():
+    """The numbers below $100: what each does to a song and to an effect."""
+    names = ("samples", "FM 1", "FM 2", "FM 3", "FM 4", "FM 5", *PSG[:3])
+    every = (*TRACKS, EFFECT_FM, EFFECT_PSG)
+    for g in "uej":
+        lab, z80, call, restart = sound_calls(g)
+
+        def ask(number, lab=lab, call=call):
+            call(0x1A8004, number)
+            return lab.l.lab_d0()
+
+        def ticks(count, lab=lab, z80=z80, call=call):
+            return [tick_log(lab, z80, call) for _ in range(count)]
+
+        def fades(lab=lab):
+            return [lab.b(t + 0x70) for t in every]
+
+        def begin(song, restart=restart, ask=ask, ticks=ticks):
+            restart()
+            ask(song)
+            ticks(400)
+
+        for song in (0x101, 0x105, 0x118):
+            begin(song)
+            here = lab.save()
+            for number in (0, 1, 3):
+                lab.load(here)
+                ask(number)
+                last, ended, levels, steps = {}, {}, [], []
+                for tick in range(1, 401):
+                    ((fm, psg),) = ticks(1)
+                    for t, name in enumerate(names):
+                        if psg.get(name) or any(c < 3 or c == 0x10 for c, _d in fm[t]):
+                            last[name] = tick
+                        if not on(lab, TRACKS[t]):
+                            ended.setdefault(name, tick)
+                    for byte in psg["tone 3"]:
+                        if byte & 0xF0 == 0xD0 and (
+                            not levels or levels[-1][1] != byte & 15
+                        ):
+                            levels.append((tick, byte & 15))
+                    if not steps or steps[-1][1] != fades()[1]:
+                        steps.append((tick, fades()[1]))
+                print(g, f"${song:X}, then {number}: last write", last)
+                print("   tracks end", ended)
+                print("   fade", *steps[:3], "...", steps[-1], "tone 3", *levels[:20])
+        for then in (None, 0x300341, 0x105, 0):  # 1 with two effects at work
+            begin(0x105)
+            ask(0x300372)
+            ask(0x3004A4)
+            ask(1)
+            ended = {}
+            for tick in range(1, 401):
+                if tick == 11 and then is not None:
+                    ask(then)
+                ticks(1)
+                for t in (TRACKS[1], EFFECT_FM, EFFECT_PSG):
+                    if not on(lab, t):
+                        ended.setdefault(f"{t:X}", tick)
+            shown = "nothing" if then is None else f"{then & 0xFFFF:X}"
+            print(
+                g, f"1 with $372, $4A4; after 10 ticks {shown}: ended", ended, fades()
+            )
+        lab.load(here)
+        ask(3)
+        ticks(100)
+        print(
+            g, "3, 100 ticks on:", fades(), "tracks on", sum(on(lab, t) for t in TRACKS)
+        )
+        ask(4)
+        for n in (30, 60):
+            ticks(n)
+            print(g, f"then 4, {n} more:", fades(), f"flags {lab.b(0x9F18):02X}")
+        begin(0x105)
+        here = lab.save()
+        plain = ticks(300)
+        lab.load(here)
+        ask(0)
+        wrote = sum(bool(p) or any(f.values()) for f, p in ticks(100)[1:])
+        ask(2)
+        after = ticks(300)
+        for off in (0, 1):
+            a, b = plain[20 + off :], after[20:]
+            same = [
+                t
+                for t in range(1, 6)
+                if all(x[0][t] == y[0][t] for x, y in zip(a, b, strict=False))
+            ]
+            print(
+                g,
+                f"0: {wrote} ticks of 99 write; then 2: FM tracks as before, {off} later:",
+                same,
+            )
+        for number in (5, None):
+            begin(0x105)
+            if number:
+                ask(number)
+            tick = 400
+            while any(on(lab, t) for t in TRACKS) and tick < 20000:
+                ticks(1)
+                tick += 1
+            print(
+                g,
+                "$105 with",
+                number,
+                "over at tick",
+                tick if tick < 20000 else "never",
+            )
+        restart()
+        ask(0x105)
+        print(g, f"6 gives {ask(6):X} in $105,", end=" ")
+        ask(0x300341)
+        ask(0x3004A0)
+        print(f"{ask(6):X} with $341 and $4A0,", end=" ")
+        ask(0)
+        print(f"{ask(6):X} after 0; refused:", end=" ")
+        refused = [n for n in range(0x100) if ask(n) == 0xFFFFFFFF]
+        print(f"${refused[0]:X} to ${refused[-1]:X}, {len(refused)};", end=" ")
+        print(
+            "$500 up:", all(ask(n) == 0xFFFFFFFF for n in range(0x500, 0x10000, 0x55))
+        )
 
 
 def sound_test():
@@ -769,6 +1000,66 @@ def stars():
             lab.run("120:-")
             print(g, "a life lost with", had, "stars: then", lab.b(0xDFE9), end=", ")
             print("score", lab.q(0xDF80), "+$EA", lab.q(0xDFEA))
+        lab.load(rest)  # the last life, with three stars; then a character is chosen
+        put(lab, 0xDF80, 130000)
+        lab.poke(0xDF8A, 0, 0)
+        lab.run("3:-")
+        print(g, "the last life lost with", lab.b(0xDFE9), "stars:", end=" ")
+        for state in (0x5E, 0x5A, 0x02):
+            for i in range(3000):
+                if lab.h(0xDF00) == state:
+                    break
+                if state == 0x5E:
+                    lab.poke(0xDF6C, min(1, lab.b(0xDF6C)))
+                    lab.run("5:R 5:-")
+                else:
+                    lab.run("4:C 36:-" if i % 4 == 0 else "10:-")
+            shown = [lab.b(0xDFE9), lab.q(0xDF80), lab.q(0xDFEA)]
+            print(f"state {lab.h(0xDF00):02X} stars, score, +$EA", shown, end="; ")
+        print()
+
+
+def ranges():
+    """The places that the hit test's window and the doors of stage 5 take, by calls."""
+    ways_in = {"u": (0x253F8, 0x2A40, 0x2AD8), "j": (0x26146, 0x39B0, 0x3A1E)}
+    regs = [(C.c_uint32 * 8)() for _ in range(3)]
+    for g in "uej":
+        lab, (window, door, table) = boot(g), ways_in["j" if g == "j" else "u"]
+        rest, rom = lab.save(), lab.rom
+        regs[1][3], screen = 0xFFFFE100, lab.sh(0xF710)
+        hit = []
+        for d in range(-400, 800):
+            lab.load(rest)
+            lab.poke(0xE140, *((screen + d) & 0xFFFF).to_bytes(2, "big"))
+            assert lab.l.lab_call(window, *regs)
+            hit += [d] if not lab.l.lab_sr() & 1 else []
+        print(g, "hit window", hit[0], "to", hit[-1], len(hit), "places")
+
+        def taken(kind, place, depth, up=1, lab=lab, rest=rest, door=door):
+            lab.load(rest)
+            lab.poke(0x8823, 1)
+            lab.poke(0x8894, kind)
+            lab.poke(0xF512, 0)
+            lab.poke(0xF704, up)
+            lab.poke(0xDF40, *place.to_bytes(2, "big"))
+            lab.poke(0xDF44, 0, depth)
+            assert lab.l.lab_call(door, *regs)
+            return lab.b(0x88E3) if lab.b(0xF512) else 0
+
+        for kind in range(3):
+            at = table + int.from_bytes(
+                rom[table + 2 * kind : table + 2 * kind + 2], "big"
+            )
+            for k in range(int.from_bytes(rom[at : at + 2], "big") + 1):
+                place = int.from_bytes(rom[at + 2 + 4 * k : at + 4 + 4 * k], "big")
+                near = [d for d in range(-40, 41) if taken(kind, place + d, 160)]
+                deep = [d for d in range(256) if taken(kind, place, d)]
+                print(g, f"door {taken(kind, place, 160)} at {place}:", end=" ")
+                print(
+                    f"{near[0]} to {near[-1]}, {len(near)}; depth to {deep[-1]};",
+                    end=" ",
+                )
+                print("without Up", taken(kind, place, 160, 0))
 
 
 def driver():
@@ -886,11 +1177,16 @@ def ways():
             lab.run("1:-")
         lab.run("60:-")
         state = lab.save()
-        lab.poke(0x8823, 1)
-        start = lab.f
-        while not lab.h(0xFB02):
-            lab.run("1:-")
-        print(g, "no choice: after", lab.f - start, "frames on to 4.", lab.h(0xFB02))
+        for wait in (0, 1, 40, 273):  # frames in 4.0 before the flag; another seed
+            lab.load(state)
+            lab.poke(0xFF00, 1, 2, 3, wait & 255)
+            lab.run(f"{wait}:-" if wait else "")
+            lab.poke(0x8823, 1)
+            start = lab.f
+            while not lab.h(0xFB02):
+                lab.run("1:-")
+            print(g, "no choice: after", lab.f - start, "frames on to 4.", end="")
+            print(lab.h(0xFB02))
         for way in range(4):
             at = table[g] + 14 * way
             left, right, near, far = (
@@ -1103,8 +1399,11 @@ ALL += [
     judge,
     driver,
     channels,
+    effects,
+    commands,
     sound_test,
     stars,
+    ranges,
     scene_ends,
     countdown,
     readers,

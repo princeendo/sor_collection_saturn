@@ -44,3 +44,5 @@ uint8_t*lab_pic(int*w,int*h){md_render_frame(&S.vdp,rgb);*w=md_vdp_width(&S.vdp)
 /* run one routine of the ROM to its RTS; returns 1 when it came back */
 int lab_call(uint32_t pc,const uint32_t*d,const uint32_t*a,uint32_t*oa){m68k_t*c=&S.cpu;memcpy(c->d,d,32);memcpy(c->a,a,32);c->sr=0x2700;c->a[7]=0xFFFFF7F0u;uint32_t s=0xF7F0;W[s]=0;W[s+1]=0;W[s+2]=2;W[s+3]=0;c->pc=pc;
  for(long i=0;i<40000000&&c->pc!=0x200&&!c->faulted;i++)m68k_run(c,1);memcpy(oa,c->a,32);return c->pc==0x200;}
+uint32_t lab_d0(void){return S.cpu.d[0];}
+int lab_sr(void){return S.cpu.sr;}
