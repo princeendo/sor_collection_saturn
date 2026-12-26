@@ -373,7 +373,7 @@ def starts():
                 lab.run("60:- 6:D 20:-" if two else "60:-")
                 lab.poke(0xFB02, 0, int(stage >= 6), 0, stage)  # as md_start_stage
                 seen, start = [], lab.f
-                while lab.h(0xFB00) != 0x0E and lab.f < start + 6000:
+                while lab.h(0xFB00) != 0x0E and lab.f < start + 4000:
                     pads = (
                         "S" if lab.f < start + 6 else "C/C" if lab.f % 60 < 6 else "-"
                     )
@@ -405,7 +405,7 @@ def play(lab):
     while lab.h(0xF61E) != 0:
         lab.run("4:U 20:-")
     modes, start = [], lab.f
-    while lab.h(0xFB00) != 0x0E and lab.f < start + 6000:
+    while lab.h(0xFB00) != 0x0E and lab.f < start + 4000:
         lab.run("1:S" if lab.f < start + 6 else "1:C" if lab.f % 60 < 6 else "1:-")
         if not modes or modes[-1] != lab.h(0xFB00):
             modes.append(lab.h(0xFB00))
@@ -1036,14 +1036,18 @@ def ranges():
             hit += [d] if not lab.l.lab_sr() & 1 else []
         print(g, "hit window", hit[0], "to", hit[-1], len(hit), "places")
 
-        def taken(kind, place, depth, up=1, lab=lab, rest=rest, door=door):
+        def taken(kind, place, depth, up=1, who=0, lab=lab, rest=rest, door=door):
             lab.load(rest)
             lab.poke(0x8823, 1)
             lab.poke(0x8894, kind)
             lab.poke(0xF512, 0)
-            lab.poke(0xF704, up)
-            lab.poke(0xDF40, *place.to_bytes(2, "big"))
-            lab.poke(0xDF44, 0, depth)
+            if who:  # player 2 is in play and player 1 is away, without Up
+                lab.poke(0xE000, 0, 2)
+                lab.poke(0xDF40, 0, 100)
+            lab.poke(0xF708 if who else 0xF704, up)
+            lab.poke(0xF704 if who else 0xF708, 0)
+            lab.poke(0xDF40 + who, *place.to_bytes(2, "big"))
+            lab.poke(0xDF44 + who, 0, depth)
             assert lab.l.lab_call(door, *regs)
             return lab.b(0x88E3) if lab.b(0xF512) else 0
 
@@ -1060,7 +1064,8 @@ def ranges():
                     f"{near[0]} to {near[-1]}, {len(near)}; depth to {deep[-1]};",
                     end=" ",
                 )
-                print("without Up", taken(kind, place, 160, 0))
+                print("without Up", taken(kind, place, 160, 0), end="; ")
+                print("player 2 alone at it", taken(kind, place, 160, 1, 0x100))
 
 
 def driver():
@@ -1219,6 +1224,118 @@ def ways():
             while not lab.h(0xFB02):
                 lab.run("1:-")
             print("B leads to 4.", lab.h(0xFB02))
+        ways_of_two(g)
+
+
+def go_to(lab, stage, section):
+    lab.poke(0xFB02, 0, section, 0, stage)
+    lab.poke(0xFB06, 0, 0)
+    lab.poke(0xFB00, 0, 0x0C)
+    while lab.h(0xFB00) != 0x0E:
+        lab.run("1:-")
+
+
+def toward(lab, player, place, depth):
+    """The pad that brings a player to a place, or "-" when there."""
+    x, y = lab.sh(player + 0x40), lab.sh(player + 0x44)
+    pad = "R" * (x < place - 3) + "L" * (x > place + 3)
+    return pad + "D" * (y < depth - 1) + "U" * (y > depth + 1) or "-"
+
+
+def ways_of_two(g):
+    """4.0 with two players, put by hand on the first screen. The flag is set by hand; the
+    one who chooses then walks to the place by the pad and presses B."""
+    lab = boot(g, two=True)
+    go_to(lab, 4, 0)
+    lab.run("60:-")
+    state = lab.save()
+    spots = {1: (297, 165), 2: (384, 172), 3: (450, 216), 4: (309, 219)}
+    cases = []  # name, player 1, player 2, who walks and presses, where, who is out
+    for way in spots:
+        for left in (250, 310):
+            name = f"way {way}, 2 at place {left}: 1 presses"
+            cases.append((name, (240, 200), (left, 172), 0, way, None))
+    cases += [
+        ("way 4: 1 presses, then 2 presses C", (240, 200), (250, 172), 0, 4, "C"),
+        (
+            "way 4: 1 presses at once, 2 at depth 200",
+            spots[4],
+            (250, 200),
+            0,
+            4,
+            "at once",
+        ),
+        ("way 4: 2 presses", (150, 172), spots[4], 1, 4, None),
+        ("way 4: 2 presses, 1 is out", (150, 172), spots[4], 1, 4, "out"),
+        ("no pad, both at the left", (130, 200), (72, 200), 0, 0, None),
+        ("no pad, 1 left, 2 right", (130, 200), (300, 172), 0, 0, None),
+        ("no pad, both at the left, 2 is out", (130, 200), (72, 200), 0, 0, "out"),
+    ]
+    for name, one, two, who, way, more in cases:
+        lab.load(state)
+        for player, (place, depth) in ((0xDF40, one), (0xE040, two)):
+            lab.poke(player, *place.to_bytes(2, "big"), 0, 0, 0, depth, 0, 0)
+        if more == "out":
+            lab.poke(0xE000 if way == 0 else 0xDF00, 0, 0x60)
+        lab.poke(0x8823, 1)
+        start, before = lab.f, "-/" * who
+        lab.run("2:-" if more == "at once" else "100:-")
+        while way and more != "at once" and lab.f < start + 500:
+            pad = toward(lab, (0xDF00, 0xE000)[who], *spots[way])
+            if pad == "-":
+                break
+            lab.run(f"1:{before}{pad}")
+        shown = f"2 in state {lab.h(0xE000):02X} at depth {lab.sh(0xE044)}; "
+        lab.run(f"4:{before}B 4:-" if way else "1:-")
+        shown += f"way {lab.b(0xFB08)}"
+        while not lab.h(0xFB02) and lab.f < start + 4000:
+            lab.run("6:-/C 6:-" if more == "C" else "1:-")
+        print(g, name, "->", shown, "; on to 4.", end="")
+        print(lab.h(0xFB02), "after", lab.f - start)
+
+
+def ends():
+    """How a cleared section ends with one and two players, no pads: $FF8823 set by hand,
+    and $FFF50E where the game's own table has 1. "held": kept standing for 1,000 frames.
+    Then the countdown of 5.0 with one and two players."""
+    for g in "uej":
+        table = 0x3396E if g == "j" else 0x326B8
+        assert ROM[g][table - 16 : table - 8] == bytes((2, 2, 2, 2, 7, 7, 4, 3))
+        places = [(1, 0), (2, 0), (3, 0), *((4, n) for n in range(1, 7)), (5, 1)]
+        for two in (False, True):
+            lab = boot(g, two=two)
+            rest = lab.save()
+            for stage, section in [*places, (6, 1), (7, 1)]:
+                lab.load(rest)
+                go_to(lab, stage, section)
+                lab.run("150:-")
+                state, out = lab.save(), []
+                walks = ROM[g][table + 8 * stage + section]
+                for case in ("both", "2 out", "2 held", "1 held")[: 4 if two else 1]:
+                    lab.load(state)
+                    lab.poke(0x8823, 1)
+                    lab.poke(0xF50E, walks)
+                    if case == "2 out":
+                        lab.poke(0xE000, 0, 0x60)
+                    frames = 0
+                    while not lab.b(0xF50F) and frames < 3000:
+                        if case.endswith("held") and frames < 1000:
+                            at = 0xDF00 if case[0] == "1" else 0xE000
+                            lab.poke(at, 0, 2)
+                            lab.poke(at + 0x40, 1, 0)
+                        lab.run("1:-")
+                        frames += 1
+                    out.append(f"{case if two else 'one'} {frames}")
+                print(g, 1 + two, "players", f"{stage}.{section} walks {walks}:", out)
+            lab.load(rest)
+            go_to(lab, 5, 0)
+            lab.run("60:-")
+            lab.poke(0x88E8, 0, 4)
+            before = lab.h(0x88EA)
+            lab.run("100:-")
+            print(
+                g, 1 + two, "players, countdown in 100 frames", before - lab.h(0x88EA)
+            )
 
 
 def enemies():
@@ -1432,6 +1549,7 @@ ALL += [
     lives,
     enemies,
     ways,
+    ends,
     judge,
     driver,
     channels,
