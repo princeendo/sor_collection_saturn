@@ -86,7 +86,7 @@ preservation of existing saves. Only Colin closes physical acceptance.
 ## QA-003
 
 ```sh
-./invenv.sh python -m tools.project_check footprint build/hardware-m33-sor1/SOR1-M33/footprint.txt
+./invenv.sh python -m tools.project_check footprint build/hardware-m33b-sor1/SOR1-M33B/footprint.txt
 ```
 
 Use a freshly generated footprint for each clean build. The command checks, for *SoR1* and *SoR2*,

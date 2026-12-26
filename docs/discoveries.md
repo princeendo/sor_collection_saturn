@@ -2203,3 +2203,10 @@ constants in 28 routines and 111 other bytes. Japan has 3,420 instructions of it
 *SoR3* has 60,227 instructions, 2.0 times *SoR2*'s. At the rates of the two finished games (8.36 and 9.04 B of C an instruction) the USA's image is 172 to 213 KB over the 400 KiB
 limit, and 92 to 133 KB over the end of High WRAM. With the code of screens loaded only when needed and the image limit raised to 508 KiB, 42 to 79 KB are still missing.
 Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editions.md).
+
+## D-154 — libyaul's filter commands return before the CD block has carried them out (M3.3-hardware, 2026-12-26)
+
+**Verified (libyaul 1.0.0's disassembly; Host test).** `cd_block_cmd_filter_range_set`, `cd_block_cmd_filter_mode_set` and `cd_block_cmd_selector_reset` wait for the ESEL flag without clearing it first, so a flag left
+by an earlier command ends the wait at once. Its readers also take a failed `cd_block_cmd_sector_number_get` for ready sectors, and send no command twice.
+On Colin's Saturn the collection's first file read failed right after two filter commands (Hardware). That the one caused the other is **not proven**.
+`src/common/sat_cd.c` now clears the flag, waits for it, and sends a refused command again. Record: [EXP-0102](../research/experiments/EXP-0102/README.md).

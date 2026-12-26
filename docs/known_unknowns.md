@@ -376,7 +376,10 @@ Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.
 
 ## Why the collection disc did not load on the console (EXP-0101, 2026-12-17)
 
-**Open (Emulator).** The M2.3-hardware kit did not load on Colin's Saturn
+**Partly settled (Hardware, 2026-12-26).** `SOR1-M33`, which has the reset, starts on Colin's Saturn and reads the disc's directories; it then failed
+to read its first file (the next section). No console run compares it with the build that had no reset. What was open before:
+
+The M2.3-hardware kit did not load on Colin's Saturn
 with a Satiator, but it boots in Mednafen (US and JP BIOS) and in Emir. The
 leading cause (H1) is CD block state left by the BIOS or the Satiator menu:
 the collection never reset the CD block, and libyaul's sector read assumes
@@ -390,8 +393,16 @@ Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
   console's value after the BIOS boot is unknown. The directory read
   would then never end; `SOR2-M23-TRACE` shows it as grey instead of
   blue.
-- Settles with: `SOR2-M23` on the console. If it stays black, boot
+- Settles with (if it still matters): `SOR2-M23` on the console. If it stays black, boot
   `SOR2-M23-TRACE` and note the back-screen colour (the boot stage).
+
+## Why the collection could not read a file on the console (EXP-0102, 2026-12-26)
+
+**Open (Hardware for the symptom).** On Colin's Saturn the first file read, `MANIFEST.BIN`, failed at once, after the directories had been read. The leading cause is
+that libyaul sends the next command while the CD block still works on a filter command ([EXP-0102](../research/experiments/EXP-0102/README.md), D-154).
+The reads were rewritten so that this cannot happen, but only an emulator and a model have run them.
+- Settles with: the new kit on the console. If it fails, its red screen names the step (`cd step`, `cr1`, `hirq`): a photo of it is enough.
+- A CD block ROM image would let Ymir run the block's own program; there is none here.
 
 ## SoR1's own crash on hit type $0A (M3.1b-routes, 2026-12-22)
 
@@ -430,13 +441,16 @@ the Saturn. All 26 are rendered again without it
 
 ## A CD read that never gets its sector (M1.2 review, 2026-12-24)
 
-`sat_pak_read` (`src/common/sat_pak.c`) uses Yaul's `cd_block_sectors_read`, which waits for sectors with no time limit
+**Mostly mended (EXP-0102, 2026-12-26):** a file read now gives up after four tries of 8 seconds without a sector, and shows an error. Only *SoR2*'s pack read under playing music
+still has no limit. Before:
+
+`sat_pak_read` (`src/common/sat_pak.c`) used Yaul's `cd_block_sectors_read`, which waits for sectors with no time limit
 ([discoveries](discoveries.md)). If the CD block takes the command and then delivers nothing, for example with the lid open,
 the launcher or a game would stay on its loading screen and show no message.
 
 - **Not shown:** it comes from reading the code. In Mednafen a damaged sector is still delivered, and the CRC check then stops the load as it should.
 - **To settle:** open the lid during a load on the Saturn, when a console run is planned anyway (`M3.3-hardware` at the latest). If it hangs, give the
-  shared read a time limit; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+  last read a time limit too.
 
 ## *SoR2*'s commits longer than a VBlank (M3.3-video, 2026-12-25)
 
