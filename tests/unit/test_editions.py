@@ -931,7 +931,9 @@ def test_code_is_placed_by_its_pairs_when_as_long() -> None:
 def test_a_pair_alone_places_code_of_one_length(size: int, found: list[int]) -> None:
     al = loose([], [], {})
     al.a.rom, al.b.rom = bytes(range(0x40)), bytes(range(0x80, 0xD0))
-    graphs: list[Any] = [SimpleNamespace(code=c) for c in ({0x10: 4}, {0x30: size})]
+    graphs: list[Any] = [
+        SimpleNamespace(code=c, covered=bytes(0x50)) for c in ({0x10: 4}, {0x30: size})
+    ]
     al.a.graph, al.b.graph = graphs
     al.code, al.refs = {0x10: 0x30}, {}
     al.place = [-1] * 0x40  # type: ignore[assignment]
@@ -1085,6 +1087,32 @@ def test_what_an_address_leads_to() -> None:
         ("data", 8, 14, True),  # unless it has no place
     ):
         assert al.agrees(kind, x, y) is found
+
+
+@pytest.mark.parametrize("listed_in", ["a", "b"])
+def test_code_that_one_edition_does_not_list_is_no_moved_data(listed_in: str) -> None:
+    # The same bytes: a routine that a pointer names in one, and that nothing calls
+    # in the other. Every byte is code or data, once, on both sides.
+    body: list[Item] = [*(w for k in range(20) for w in (0x0640, 0x1100 + k)), RTS]
+    dead = {"dead": words(*(w for w in body if isinstance(w, int)))}
+    one = cartridge(ROUTINES, dead | TABLES)
+    routines: dict[str, list[Item]] = {**ROUTINES, "live": body}
+    two = cartridge(routines, TABLES)
+    (a, at), (b, there) = (two, one) if listed_in == "a" else (one, two)
+    al = aligned(a, b)
+    x, y = (
+        (at["live"], there["dead"]) if listed_in == "a" else (at["dead"], there["live"])
+    )
+    assert a[x : x + 82] == b[y : y + 82]
+    only = 1 + editions.DATA_CLASSES.index("only")
+    here, there_kinds = (
+        set(k[z : z + 82]) for k, z in zip(al.kinds, (x, y), strict=True)
+    )
+    assert (here, there_kinds) == (({0}, {only}) if listed_in == "a" else ({only}, {0}))
+    data = editions.summary(al)["data"].values()
+    for side, p in (("a_bytes", al.a), ("b_bytes", al.b)):
+        code = len(p.rom) - p.graph.covered.count(0)
+        assert sum(d[side] for d in data) + code == len(p.rom)
 
 
 def test_the_classes_of_the_bytes_and_of_the_rows() -> None:

@@ -62,8 +62,8 @@
      "b_bytes": 1281372
     },
     "moved": {
-     "a_bytes": 1124520,
-     "b_bytes": 1124520
+     "a_bytes": 1124464,
+     "b_bytes": 1124464
     },
     "pointers": {
      "a_bytes": 13486,
@@ -74,7 +74,7 @@
      "b_bytes": 103318
     },
     "only": {
-     "a_bytes": 366542,
+     "a_bytes": 366598,
      "b_bytes": 367420
     }
    }

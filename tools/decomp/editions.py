@@ -394,10 +394,13 @@ class Alignment:
         """Where each byte of a is in b: code from the pairs, data from its content
         and from the references, and what lies between two placed bytes."""
         a, b, place = self.a.rom, self.b.rom, self.place
+        code_a, code_b = self.a.graph.covered, self.b.graph.covered
         taken = bytearray(len(b))
 
         def put(x: int, y: int, n: int) -> None:
             for k in range(n):
+                if code_b[y + k] and not code_a[x + k]:
+                    continue  # data here, but b lists it as code
                 if place[x + k] < 0 and not taken[y + k]:
                     place[x + k] = y + k
                     taken[y + k] = 1

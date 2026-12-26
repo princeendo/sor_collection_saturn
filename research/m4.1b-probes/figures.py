@@ -113,5 +113,9 @@ def main() -> None:
             round(rate * len(alone_a)),
         )
 
+    a.named = b.named = []  # every table runs on to the next code
+    wide = Counter(r["class"] for r in al.rows())
+    print("\nroutines with other tables, if none ended at a name:", wide["tables"])
+
 
 main()
