@@ -157,7 +157,11 @@ def cont():
             lab.load(state)
             lab.run(f"4:{pad} 10:-")
             print(pad, f"{lab.h(0xDF00):02X}", "continues", lab.h(0xDFA0), end="; ")
-        print()
+        lab.load(state)
+        start = lab.f
+        while lab.h(0xDF00) == 0x5E and lab.f < start + 4000:
+            lab.run("1:-")
+        print("no button", f"{lab.h(0xDF00):02X} after", lab.f - start)
 
 
 def difficulty():
@@ -351,6 +355,151 @@ def starts():
                 print(" ".join(f"{m:02X}" for m in seen))
 
 
+def to_options(g):
+    """The options with the stage select, opened from the menu as a player does."""
+    lab = Lab(g)
+    lab.run("250:-")
+    while lab.h(0xFB00) != 0x1A:
+        lab.run("6:S 114:-")
+    lab.run("60:-")
+    while lab.h(0xF61E) != 6:
+        lab.run("4:D 20:-")
+    lab.run("10:UB 6:UBS 120:-")
+    assert lab.h(0xFB00) == 0x1E and lab.b(0xF525)
+    return lab
+
+
+def play(lab):
+    """The modes from the menu's 1 PLAYER to play."""
+    while lab.h(0xF61E) != 0:
+        lab.run("4:U 20:-")
+    modes, start = [], lab.f
+    while lab.h(0xFB00) != 0x0E and lab.f < start + 6000:
+        lab.run("1:S" if lab.f < start + 6 else "1:C" if lab.f % 60 < 6 else "1:-")
+        if not modes or modes[-1] != lab.h(0xFB00):
+            modes.append(lab.h(0xFB00))
+    return " ".join(f"{m:02X}" for m in modes)
+
+
+def stage_select():
+    """Pads only: which button leaves the options, then a game from the chosen stage."""
+    for g in "uej":
+        lab = to_options(g)
+        lab.run("4:D 12:- " * 6)
+        state, leaves = lab.save(), []
+        for pad in "SABC":
+            lab.load(state)
+            lab.run(f"4:{pad} 120:-")
+            if lab.h(0xFB00) == 0x1A:
+                leaves.append(pad)
+        print(g, "row 6, the options are left by", leaves)
+        for right in range(6):
+            lab.load(state)
+            lab.run("4:R 12:- " * right + f"4:{leaves[0]} 120:-")
+            value = lab.h(0xFF2C if g == "j" else 0xFF30)
+            print(g, "Right", right, "value", value, "modes", play(lab), end=" ")
+            print("at", f"{lab.h(0xFB04)}.{lab.h(0xFB02)}")
+
+
+def fields():
+    """The fields of the work RAM map that no other probe shows, by pads alone."""
+    for g in "uej":
+        lab = to_options(g)
+        lab.run("4:R 12:- 4:D 12:- 4:R 12:-")
+        lab.run(f"4:{'S' if g == 'j' else 'B'} 120:-")
+        chosen = lab.h(0xFF08), lab.h(0xFF0A)
+        play(lab)
+        used = lab.h(0xFB14), lab.h(0xFB1C)
+        print(g, "difficulty, lives chosen", chosen, "in use", used, end=" ")
+        print("lives after this one", lab.h(0xDF8A))
+
+        lab = boot(g, two=True)
+        print("   two players, $FFFF18", lab.h(0xFF18), lab.h(0xFF1A), end=" ")
+        print("characters", lab.h(0xDF0C), lab.h(0xE00C))
+        lab.run("150:-")
+        gauges = [lab.h(0xF616), lab.h(0xF618)]
+        lab.run("4:-/A 4:-")
+        gauges += [lab.h(0xF616), lab.h(0xF618)]
+        print("   gauges before and after player 2's A", gauges)
+
+        lab = boot(g)
+        lab.run("150:-")
+        state = lab.save()
+        place = [0xDF3C, 0xDF40, 0xDF44]
+        for name, span in {
+            "C": "4:C 12:-",
+            "R": "20:R",
+            "L": "20:L",
+            "U": "20:U",
+        }.items():
+            lab.load(state)
+            was = [lab.sh(a) for a in place]
+            lab.run(span)
+            now = [lab.sh(a) for a in place]
+            print("  ", name, was, now, "picture", f"{lab.h(0xDF0E):02X}", end=";")
+        print()
+        lab.load(state)
+        random.seed(5)
+        life, score, lives, log = lab.b(0xDF6C), lab.q(0xDF80), lab.h(0xDF8A), []
+        while lab.h(0xDF8A) == lives and lab.f < 20000:
+            lab.run("8:" + random.choice(BUTTONS))
+            if lab.q(0xDF80) != score and len(log) < 4:
+                log.append(("score", lab.q(0xDF80)))
+            if lab.b(0xDF6C) != life and len(log) < 8:
+                log.append(("life", lab.b(0xDF6C)))
+            life, score = lab.b(0xDF6C), lab.q(0xDF80)
+        print("  ", log, "lives", lives, "then", lab.h(0xDF8A), "at frame", lab.f)
+
+        entries = collections.defaultdict(list)
+        for stage, sections in enumerate([3, 3, 3, 3, 8, 8, 5, 4]):
+            for section in range(int(stage >= 6), sections):
+                lab.load(state)
+                lab.poke(0xFB02, 0, section, 0, stage)
+                lab.poke(0xFB06, 0, 0)
+                lab.poke(0xFB00, 0, 0x0C)
+                while lab.h(0xFB00) != 0x0E:
+                    lab.run("1:-")
+                now, was = lab.h(0xDF00), [lab.sh(a) for a in place]
+                while lab.h(0xDF00) == now and now != 2:
+                    lab.run("1:-")
+                moves = [a != lab.sh(b) for a, b in zip(was, place, strict=True)]
+                name = f"{now:02X} moves in height, place, depth {moves}"
+                entries[name].append(f"{stage}.{section}")
+        print("   state at a section's start", dict(entries))
+
+        lab.load(state)
+        lab.poke(0xFB02, 0, 0, 0, 5)
+        lab.poke(0xFB06, 0, 0)
+        lab.poke(0xFB00, 0, 0x0C)
+        while lab.h(0xFB00) != 0x0E:
+            lab.run("1:-")
+        for a, b in ((4, 4), (4, 0), (2, 4), (2, 0)):  # $FF88E8, $FF881A
+            lab.poke(0x88E8, 0, a)
+            lab.poke(0x881A, b)
+            was = lab.h(0x88EA)
+            lab.run("100:-")
+            print("   countdown with", a, b, "falls", was - lab.h(0x88EA), end=";")
+        print()
+
+        lab = boot(g, two=True, lagfree=0)
+        lab.poke(0xFB02, 0, 4, 0, 5)
+        lab.poke(0xFB06, 0, 0)
+        lab.poke(0xFB00, 0, 0x0C)
+        while lab.h(0xFB00) != 0x0E:
+            lab.run("1:-")
+        loop = 0x3DA if g == "j" else 0x3E0
+        lab.brk(loop)
+        lab.clr()
+        was, start = lab.h(0xF608), lab.f
+        for _ in range(2000):
+            lab.poke(0xDF6C, 52)
+            lab.poke(0xE06C, 52)
+            lab.run("1:R")
+        print("   5.4: $FFF608 rose", lab.h(0xF608) - was, "frames", end=" ")
+        print(lab.f - start, "turns of the main loop", end=" ")
+        print(sum(h[1] == loop for h in lab.hits()))
+
+
 def scene_ends():
     """What each scene leads to with no button pressed ($FF88F2 = 1 after the +)."""
     for g in "uej":
@@ -464,6 +613,8 @@ ALL += [
     reset,
     openings,
     starts,
+    stage_select,
+    fields,
     scene_ends,
     countdown,
     readers,
