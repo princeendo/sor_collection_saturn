@@ -590,6 +590,38 @@ def test_a_repeated_block_that_did_not_move() -> None:
     assert set(kinds) == {1 + editions.DATA_CLASSES.index("same")}
 
 
+@pytest.mark.parametrize(
+    ("first", "then", "gap", "found"),
+    [
+        # A short piece between placed data; one that crosses a longer one; a piece
+        # in a gap too long to search.
+        ("xsyyy", "xxsyy", 0, True),
+        ("sxl", "lxs", 0, False),
+        ("xsy", "xsyy", 0x20000, False),
+    ],
+)
+def test_short_pieces_of_equal_data(
+    first: str, then: str, gap: int, found: bool
+) -> None:
+    # s and l are the same bytes in both; every x and y is other bytes.
+    piece = {"s": table(20, 8), "l": table(21, 14)}
+
+    def rom(order: str, seed: int, more: int) -> tuple[bytes, dict[str, int]]:
+        parts = {
+            f"{c}{i}": piece.get(c) or table(seed + i, 10) for i, c in enumerate(order)
+        }
+        if more:
+            parts["more"] = b"\xee" * more
+        return cartridge(ROUTINES, {**TABLES, **parts, "tail": table(9, 0x40)})
+
+    a, at = rom(first, 30, 0)
+    b, there = rom(then, 40, gap)
+    s, t = f"s{first.index('s')}", f"s{then.index('s')}"
+    al = aligned(a, b)
+    assert a[at["tail"] :][:0x40] == b[there["tail"] :][:0x40]
+    assert (al.place[at[s] + 2] == there[t] + 2) == found
+
+
 def test_a_short_routine_is_not_known_by_its_likeness_alone() -> None:
     short: dict[str, list[Item]] = {"short": [0x4840, 0x4841, RTS]}
     a, at = cartridge(short | ROUTINES)
