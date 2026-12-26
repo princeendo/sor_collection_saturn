@@ -1176,6 +1176,13 @@ static uint16_t md_merge_end(const md_system_t *sys, uint16_t k) {
  */
 void md_system_set_no_lag(md_system_t *sys, bool on) {
     sys->no_lag = on;
+    sys->no_lag_reads_flag = md_rom_is_sor3(sys->rom, sys->rom_size);
+}
+
+/* The 68000 is where the no-lag reference may start a frame. */
+static bool md_no_lag_waits(const md_system_t *sys) {
+    const m68k_t *cpu = &sys->cpu;
+    return m68k_at_idle_poll(cpu) && !(sys->no_lag_reads_flag && m68k_idle_poll_done(cpu));
 }
 
 /*
@@ -1188,12 +1195,12 @@ void md_system_set_no_lag(md_system_t *sys, bool on) {
  */
 static void md_no_lag_finish(md_system_t *sys) {
     m68k_t *cpu = MD_CPU(sys);
-    if (cpu->stopped || cpu->faulted || m68k_at_idle_poll(cpu)) {
+    if (cpu->stopped || cpu->faulted || md_no_lag_waits(sys)) {
         return;
     }
     sys->no_lag_catchups++;
     uint64_t spent = 0u;
-    while (!m68k_at_idle_poll(cpu) && !cpu->faulted && !cpu->stopped) {
+    while (!md_no_lag_waits(sys) && !cpu->faulted && !cpu->stopped) {
         if (spent >= MD_NO_LAG_LIMIT) {
             sys->no_lag_giveups++;
             sys->no_lag_last = sys->frame_count + 1u;

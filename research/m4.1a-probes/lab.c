@@ -16,8 +16,10 @@ void mdrt_trace_insn(const m68k_t *c){uint32_t pc=c->pc&0xffffff;if(nw)chk(lastp
 void lab_init(const uint8_t*rom,uint32_t n,int region,int six,int lagfree){md_system_init(&S,W,V,rom,n,region==1);if(region==2)md_system_set_pal(&S);S.six_button=six;md_system_set_no_lag(&S,lagfree);
  if(!cov){cov=calloc(1,0x400000);brk=calloc(1,0x400000);E=malloc(200000*sizeof(ev));H=malloc(400000*sizeof(hit));}frame=0;nw=0;nE=nH=0;}
 int lab_run(uint32_t n,int p1,int p2){md_system_set_pad(&S,0,p1);md_system_set_pad(&S,1,p2);for(uint32_t i=0;i<n;i++){frame++;md_system_step_frame(&S);if(S.cpu.faulted)return 1;}return 0;}
+/* lag-free only: end the tick, as the next frame would first */
+void lab_finish(void){md_system_finish_logic(&S);}
 uint8_t*lab_w(void){return W;}uint8_t*lab_v(void){return V;}uint8_t*lab_cov(void){return cov;}uint8_t*lab_brk(void){return brk;}uint8_t*lab_z(void){return S.zram;}
-uint32_t lab_frame(void){return frame;}uint32_t lab_pc(void){return S.cpu.pc;}uint32_t lab_fault(void){return S.cpu.fault_pc;}uint64_t lab_stat(int k){return k==0?S.no_lag_catchups:k==1?S.no_lag_giveups:k==2?S.ym_writes:k==3?S.z80_ram_writes:k==4?S.z80_ram_reads:S.psg_writes;}
+uint32_t lab_frame(void){return frame;}uint32_t lab_pc(void){return S.cpu.pc;}uint32_t lab_fault(void){return S.cpu.fault_pc;}uint64_t lab_stat(int k){return k==0?S.no_lag_catchups:k==1?S.no_lag_giveups:k==2?S.ym_writes:k==3?S.z80_ram_writes:k==4?S.z80_ram_reads:k==5?S.psg_writes:k==6?S.cpu.sr:k==7?S.vdp.reg[1]:k==8?S.dma_remaining:S.vdp.vint_pending;}
 void lab_watch(const uint16_t*a,int n){nw=n;for(int i=0;i<n;i++){wa[i]=a[i];wv[i]=W[a[i]];}}
 ev*lab_ev(uint32_t*n){*n=nE;return E;}hit*lab_hit(uint32_t*n){*n=nH;return H;}void lab_clr(void){nE=nH=0;}
 size_t lab_size(void){return sizeof S+sizeof W+sizeof V+4;}

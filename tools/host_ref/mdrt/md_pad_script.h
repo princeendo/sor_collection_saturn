@@ -92,22 +92,11 @@ static inline void md_sor3_hold_life(uint8_t *wram) {
 
 typedef void (*md_hold_life_fn)(uint8_t *wram);
 
-/* The cartridge's product code ($180) starts with code. */
-static inline bool md_rom_is(const uint8_t *rom, uint32_t size, const char *code) {
-    const size_t len = strlen(code);
-    return size >= 0x180u + len && memcmp(rom + 0x180u, code, len) == 0;
-}
-
-#define MD_CODE_SOR1 "MK 00001019-"
-#define MD_CODE_SOR2 "GM MK-1054 "
-#define MD_CODE_SOR3 "GM MK-1539 "    /* USA and Europe */
-#define MD_CODE_SOR3_JP "GM   G-4116-" /* Bare Knuckle III */
-
 /* --hold-life for this cartridge; NULL when its life addresses are not known. */
 static inline md_hold_life_fn md_hold_life_for(const uint8_t *rom, uint32_t size) {
     if (md_rom_is(rom, size, MD_CODE_SOR1)) return md_sor1_hold_life;
     if (md_rom_is(rom, size, MD_CODE_SOR2)) return md_sor2_hold_life;
-    if (md_rom_is(rom, size, MD_CODE_SOR3) || md_rom_is(rom, size, MD_CODE_SOR3_JP)) return md_sor3_hold_life;
+    if (md_rom_is_sor3(rom, size)) return md_sor3_hold_life;
     return NULL;
 }
 

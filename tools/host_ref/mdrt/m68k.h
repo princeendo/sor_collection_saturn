@@ -358,6 +358,8 @@ uint32_t m68k_run(m68k_t *cpu, uint32_t target_cycles);
  * parity reference that does not lag).
  */
 bool m68k_at_idle_poll(const m68k_t *cpu);
+/* True in such a loop when the value it reads in work RAM already ends it. */
+bool m68k_idle_poll_done(const m68k_t *cpu);
 
 /*
  * Select the timing mode; a relaxed mode also sets refresh_period to 0. In a

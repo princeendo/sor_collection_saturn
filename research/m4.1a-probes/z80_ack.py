@@ -37,12 +37,14 @@ for play in (0, 1):
                 break
             if ack:
                 z[4] = 0
+            L.l.lab_finish()
             w = L.w
             fr.append(w)
             sts.append(L.h(0xFB00))
         res.append((fr, sts, L.l.lab_stat(2), L.l.lab_stat(3), L.l.lab_stat(0)))
     A, B = res[0][0], res[1][0]
     bad = []
+    beyond = 0  # frames that differ outside the sound queue as well
     for i, (x, y) in enumerate(zip(A, B)):
         if x != y:
             d = [
@@ -51,6 +53,7 @@ for play in (0, 1):
                 if x[a] != y[a] and not (0x9F00 <= a < 0xA800 or 0xFE00 <= a < 0xFF00)
             ]
             if d:
+                beyond += any(a != 0xF52A and not 0xF790 <= a < 0xF7B0 for a in d)
                 bad.append(
                     (i + 1, len(d), [f"{a:04x}:{x[a]:02x}/{y[a]:02x}" for a in d[:6]])
                 )
@@ -61,6 +64,8 @@ for play in (0, 1):
         len(A),
         "frames that differ outside driver/stack:",
         len(bad),
+        "of them outside the sound queue:",
+        beyond,
         bad[:4],
         bad[-2:],
         "ym/z80w/catch",

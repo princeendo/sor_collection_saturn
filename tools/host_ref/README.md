@@ -18,7 +18,8 @@ Saturn binary (master plan §1.2 rule 1).
 `run_mdrt --lag-free --timing exact` with no `--natives` is the parity
 reference of master plan §5.2: the original 68000 code with an unlimited
 per-frame budget. Before each VBlank, a 68000 that is not yet in a work RAM
-poll loop (the game's frame wait, `TST.x abs / BNE` back, `m68k_at_idle_poll`)
+poll loop (the game's frame wait, `TST.x abs / BNE` back, `m68k_at_idle_poll`;
+on *SoR3* also with a flag that keeps it there, `m68k_idle_poll_done`)
 runs on with the frame clock held, and DMA, the VDP write FIFO and the YM2612
 busy flag finish at once meanwhile, so each logic tick completes inside one
 video frame (`md_system_set_no_lag`, `tests/c/test_md_lag_free.c`). The

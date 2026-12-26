@@ -34,6 +34,8 @@ for st in range(8):
             L.poke(o, 0, 0x58)
         L.poke(0xFB06, 0, 0)
         md = {}
+        vdp1 = {}
+        start = L.f
         ok = True
         for i in range(3000):
             if i % 8 == 0:
@@ -47,12 +49,22 @@ for st in range(8):
             ok = L.run("1:" + b)
             z[4] = 0
             md[L.f] = L.h(0xFB00)
+            vdp1[L.f] = (
+                f"PC ${L.l.lab_pc():06X} SR ${L.l.lab_stat(6):04X} "
+                f"VDP register 1 ${L.l.lab_stat(7):02X} DMA left {L.l.lab_stat(8)}"
+            )
             if not ok:
                 break
         h = L.hits()
         fr = {x[0] for x in h if x[1] == ent}
         pl = [f for f in md if md[f] == 0xE]
         miss = sum(f not in fr for f in pl)
+        for f in pl:
+            if f not in fr:
+                print(
+                    f"\nno handler: {st}.{sec} frame {f - start}, mode "
+                    f"${md[f - 1]:02X} before, {vdp1[f]}"
+                )
         late = sum(
             1 for x in h if x[1] == chk and x[2][1] & 0xFF == 0 and md.get(x[0]) == 0xE
         )
