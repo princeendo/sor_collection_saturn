@@ -214,3 +214,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 5 | `85deffa2` (branch) | 1: player state `$58` is also the return after a lost life | 2: the countdown without its Japanese addresses; a figure that did not say how it was taken | No | Being fixed |
 | `M3.3-emulator` | 8 | `d3691118` (branch) | 0 (built the disc again: the kit's, byte for byte) | 0 (ran both games on one save again: the same) | Yes | |
 | `M3.3-emulator` | 9 | `d3691118` (branch) | 0 (20 planted faults; none lets a wrong kit through) | 1: the console form opens the lid at a stage change, where *SoR1* reads no data | No | Fixed on the branch; the kit's forms made again, its image unchanged |
+| `M3.3-emulator` | 10 | `c99fab1d` (branch) | 0 | 0 | Yes | |
