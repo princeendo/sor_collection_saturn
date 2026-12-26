@@ -86,7 +86,8 @@ class Lab:
     def save(s):
         b = C.create_string_buffer(s.l.lab_size())
         s.l.lab_save(b)
-        return b, list(s.log)
+        # The state points into the ROM's buffer, which must live as long.
+        return b, list(s.log), s.buf
 
     def load(s, b):
         s.l.lab_load(b[0])
