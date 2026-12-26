@@ -49,6 +49,15 @@ Method (cartridge bytes only; no symbol file):
    entry that is plausible code becomes a root (``"how":
    "record-pointer"``). Then steps 2-7 repeat.
 
+**Strict rules** (every game but *SoR1* and *SoR2*, whose manifests were pinned
+before them). An inline table ends where the walk has already found code. A
+slot that leads to no code is unused, also in front of the first used one. A
+longword table read serves only the jump through the register it loaded. A
+two-level table (``nested_table``) is followed. A table that code reads is not
+code, and a pointer makes a routine only where one can start (``starts``).
+*SoR3*'s pointers are read from its program and tables only
+(``POINTER_REGIONS``).
+
 "Plausible code": every instruction reachable inside the routine is a
 legal 68000 instruction, every branch stays in the cartridge on an even
 address, and no instruction starts inside an instruction already known as
@@ -183,7 +192,6 @@ class Graph:
         self.sweep = True  # step 5: pointer runs in data
         self.dispatcher: dict[int, bool] = {}
         self.known: set[int] = set()  # code the current walk reached
-        self.table_ends: set[int] = set()  # ends of the longword tables jumps read
         self.data_bases: set[int] = set()  # tables that code reads: not code
         self.read_into: dict[tuple[int, int], int] = {}  # table read -> its An
         # Stricter rules, from SoR3 on (the manifests of SoR1 and SoR2 are pinned
@@ -211,14 +219,10 @@ class Graph:
 
     def starts(self, t: int, alone: bool = False) -> bool:
         """Strict: t is not the middle of known code. ``alone``: no table names
-        it, so an ending instruction or a table must also come right before it."""
+        it, so an ending instruction must also come right before it."""
         return not self.strict or (
             t not in self.data_bases
-            and (
-                self.after_terminator(t)
-                or t in self.table_ends
-                or (not alone and self.covered[t] != 2)
-            )
+            and (self.after_terminator(t) or (not alone and self.covered[t] != 2))
         )
 
     def note_table(
@@ -603,13 +607,8 @@ class Graph:
                         base = self.first_slot(base)
                     found = _scan_ptr_jump_table(self.rom, base, esz)
                     if esz == 4:
-                        if self.strict and base + 4 * len(found) in found:
-                            self.table_ends.add(base + 4 * len(found))
-                        found = [
-                            t
-                            for t in found
-                            if self.routine_start(t) or t in self.table_ends
-                        ]
+                        end = base + 4 * len(found) if self.strict else None
+                        found = [t for t in found if self.routine_start(t) or t == end]
                     self.note_table(base, f"ptr{esz * 8}", found, insn.pc)
                     r.jump_tables.add(base)
                     targets.extend(found)

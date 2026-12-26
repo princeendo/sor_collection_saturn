@@ -76,9 +76,10 @@ def token(rom: bytes, insn: Insn) -> Token:
         return Token((op >> 8,), (0, b""), (("code", insn.target or 0),))
     if hi == 7:
         masked = op & 0xFF00
-    elif (hi == 5 and op & 0xC0 != 0xC0) or (hi == 0xE and op & 0xE0 < 0xC0):
-        if hi == 5 or not op & 0x20:
-            masked = op & 0xF1FF
+    elif (hi == 5 and op & 0xC0 != 0xC0) or (
+        hi == 0xE and op & 0xC0 != 0xC0 and not op & 0x20
+    ):  # ADDQ and SUBQ; a shift by a number
+        masked = op & 0xF1FF
     literal = op ^ masked
     layout: list[int] = []
     refs: list[tuple[str, int]] = []
@@ -246,7 +247,6 @@ class Alignment:
             self._by_votes(calls)
             self._by_neighbours()
             self._by_likeness()
-            self._among_twins()
         else:
             raise SystemExit("the alignment did not settle")
 
@@ -354,24 +354,6 @@ class Alignment:
             if back[y][1] == x:
                 self.pairs[x] = y
 
-    def _among_twins(self) -> None:
-        """Routines of one shape that order alone paired crosswise."""
-        shapes: dict[int, list[int]] = defaultdict(list)
-        for x in self.pairs:
-            shapes[hash(tuple(self.a.tokens[pc].shape for pc in self.a.own[x]))].append(
-                x
-            )
-        for group in shapes.values():
-            wrong = [x for x in group if self.differences(x, self.pairs[x])]
-            for i, x in enumerate(wrong):
-                for z in wrong[i + 1 :]:
-                    y, w = self.pairs[x], self.pairs[z]
-                    if len(self.b.own[y]) != len(self.b.own[w]):
-                        continue
-                    now = self.differences(x, y) + self.differences(z, w)
-                    if len(self.differences(x, w) + self.differences(z, y)) < len(now):
-                        self.pairs[x], self.pairs[z] = w, y
-
     # -- data -------------------------------------------------------------
     def _place(self) -> None:
         """Where each byte of a is in b: code from the pairs, data from its content
@@ -437,9 +419,7 @@ class Alignment:
                     return True
         at = x & ~1  # an offset from its own address
         v = at + int.from_bytes(a[at : at + 2], "big", signed=True)
-        w = place[at] + int.from_bytes(
-            b[place[at] : place[at] + 2], "big", signed=True
-        )
+        w = place[at] + int.from_bytes(b[place[at] : place[at] + 2], "big", signed=True)
         return 0x200 <= v < len(a) and self.code.get(v) == w
 
     def data_classes(self) -> tuple[bytearray, bytearray]:
@@ -548,10 +528,12 @@ def grouped(
     for (first, second), al in pairs.items():
         for r in al.rows():
             x, y = r.get("a"), r.get("b")
-            here = [of.get((n, s)) for n, s in ((first, x), (second, y)) if s is not None]
+            here = [
+                of.get((n, s)) for n, s in ((first, x), (second, y)) if s is not None
+            ]
             known = [i for i in here if i is not None]
-            if len(set(known)) > 1 or (known and None in here and second in rows[known[0]]["at"]
-                                       and first in rows[known[0]]["at"]):  # fmt: skip
+            both = known and {first, second} <= set(rows[known[0]]["at"])
+            if len(set(known)) > 1 or (both and None in here):
                 torn += 1
                 continue
             if known:
@@ -562,7 +544,7 @@ def grouped(
             for name, s, n in ((first, x, "a_bytes"), (second, y, "b_bytes")):
                 if s is not None:
                     row["at"][name], row["bytes"][name] = s, r[n]
-                    of[name, s] = rows.index(row) if not known else known[0]
+                    of[name, s] = known[0] if known else len(rows) - 1
             if x is not None and y is not None:
                 row["pairs"][f"{first}-{second}"] = r["class"]
     for row in rows:
@@ -590,7 +572,8 @@ def summary(al: Alignment) -> dict[str, Any]:
         "rounds": al.rounds,
         "routines": routines,
         "unpaired_in_changed": {
-            k: sum(r.get(f"{k[0]}_new", 0) for r in rows) for k in ("a_bytes", "b_bytes")
+            k: sum(r.get(f"{k[0]}_new", 0) for r in rows)
+            for k in ("a_bytes", "b_bytes")
         },
         "data": data,
     }
