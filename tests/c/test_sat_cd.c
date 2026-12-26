@@ -199,14 +199,25 @@ int main(void) {
     b.stuck = 1u;
     uint32_t since = b.time;
     assert(sat_cd_take(to) == -1 && f->last.step == SAT_CD_GET && b.time - since < SECOND / 60u);
-    b.dead = 1u;
-    since = b.time;
-    assert(sat_cd_take(to) == -1 && f->last.step == SAT_CD_COUNT && b.time - since < SECOND / 60u);
     assert(strcmp(sat_cd_fault_line(), "CD read failed: 7 FF00 0041 at 300") == 0);
 
     power_on(); /* a block that refuses everything */
     b.dead = 1u;
-    assert(!sat_cd_read(400u, 1u, to) && sat_cd_take(to) == -1 && f->last.step == SAT_CD_COUNT);
+    assert(!sat_cd_read(400u, 1u, to) && f->first.step == SAT_CD_RANGE);
+
+    power_on(); /* busy after a play, as the music's take meets it: nothing yet, and it costs little */
+    assert(sat_cd_play(300u, 9u));
+    b.busy_until = b.now + 100000u;
+    since = b.time;
+    assert(sat_cd_take(to) == 0 && f->faults == 0u && f->waits != 0u && b.time - since < SECOND / 60u);
+    b.busy_until = 1u;
+    int got;
+    while ((got = sat_cd_take(to)) == 0) {}
+    assert(got == 1 && f->faults == 0u);
+    check(to, 300u, 1u);
+    b.dead = 1u; /* and then for ever: the silence ends it */
+    while ((got = sat_cd_take(to)) == 0) {}
+    assert(got == -1 && f->faults == 1u && f->first.step == SAT_CD_SILENT && f->first.cr1 == 0xFF00u);
     puts("sat_cd: ok");
     return 0;
 }

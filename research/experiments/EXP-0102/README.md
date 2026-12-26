@@ -58,19 +58,21 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
   The last two go without the filter's range, which no read that worked on the console has used, and pause the drive first instead. If they work,
   that program's later plays do the same. So a disc that gives nothing takes about 20 seconds a read before the error shows;
 - a pack read while the music plays (*SoR2*) is asked for again at most 3 times (a play that brings nothing before the music must have the CD back
-  counts too), or, where the game waits for it, finished as a whole read. A sector of the playing music that is refused is asked for again in the next
-  frame, for at most about 5 ms a frame (as libyaul's failure, it costs the music and not the game's speed); its play is not started again. A song whose
-  first sectors fail is not started, as before. A drive that stays silent under the music leaves it silent;
+  counts too), or, where the game waits for it, finished as a whole read. While the block does not say how many sectors have come (busy,
+  or refusing), the music and these packs take it for "none yet" and ask again in the next frame, about 5 ms a frame at most; 5 seconds of that is a fault.
+  A sector of the playing music that is refused is asked for again in the next frame as well; its play is not started again. A song whose first
+  sectors are refused or never come is not started, as before. A drive that stays silent under the music leaves it silent;
 - the red screen, "Cannot load LAUNCHER.BIN" and the stop screens of *SoR1* and *SoR2* show the first and the last fault: the step (numbers in
   `sat_cd.h`, `n` = without the range), the block's answer to that command, its flags, the place on the disc; then the counts of faults, of commands
-  sent again and of flags that did not come. The drawn shelf (a game that cannot be read) and the Sound Room have one line, with the first fault.
+  sent again and of flags that did not come. The drawn shelf (a game that cannot be read) and the Sound Room (a song, the effects, the
+  synthesized sound) have one line, with the first fault since the program started.
 
 ## Test
 
 `tests/c/test_sat_cd.c`: a model of a block that works on after its answer, answers WAIT meanwhile and leaves ESEL set. The read passes with no command
 sent twice. With the clearing of the flag taken out, as in libyaul, the test fails. It also plants a refused sector (for a while; after two good ones, through
 several plays; until the reset; for ever), a flag that never comes, a slow disc, a play that brings nothing, a block without ranges, that and silence
-together, and a dead block. The model is this record's reading of the block, not a measurement of one.
+together, and a dead block, and for the music's takes a block that is busy after a play, for a while and for ever. The model is this record's reading of the block, not a measurement of one.
 `tests/c/test_sat_pak.c`: a listing whose sector fails ends and says so. `tests/c/test_sat_audio_key.c`: refused sectors of the music and of packs.
 
 ## Emulator results

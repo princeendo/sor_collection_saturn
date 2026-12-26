@@ -12,8 +12,8 @@
 /* Play `sectors` sectors from `fad` into the empty buffer. The filter's range lets only them in,
  * unless reads work only without it (sat_cd_read): then the drive is paused first. */
 bool sat_cd_play(uint32_t fad, uint32_t sectors);
-/* The next sector of the play into dst (2,048 bytes): 1 taken, 0 none has come yet,
- * -1 the CD block refused it, or none came for SAT_CD_SILENT_S seconds. Never waits for the disc,
+/* The next sector of the play into dst (2,048 bytes): 1 taken, 0 none has come yet or the CD
+ * block is busy, -1 it refused the sector, or none came for SAT_CD_SILENT_S seconds. Never waits for the disc,
  * and hardly for a block that refuses: the caller may ask again. */
 int sat_cd_take(void *dst);
 /* Drop what is in the buffer. */

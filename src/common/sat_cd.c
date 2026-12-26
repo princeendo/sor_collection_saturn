@@ -154,11 +154,13 @@ sat_cd_play(uint32_t fad, uint32_t sectors)
         COMMAND(SAT_CD_PLAY, 0u, 0x1080u | fad_high, (uint16_t)fad, 0x0080u | count_high, (uint16_t)sectors);
 }
 
+/* `ask_again`: the caller will, so a count that the block does not give yet is no sector yet. */
 static int
-take(void *dst)
+take(void *dst, bool ask_again)
 {
     uint16_t ready = 0u;
-    if (!command(SAT_CD_COUNT, 0u, (const uint16_t[4]){ 0x5100u, 0u, 0u, 0u }, &ready)) {
+    if (!command(ask_again ? SAT_CD_QUIET : SAT_CD_COUNT, 0u, (const uint16_t[4]){ 0x5100u, 0u, 0u, 0u }, &ready) &&
+        !ask_again) {
         return -1;
     }
     if (ready == 0u) {
@@ -186,7 +188,7 @@ int
 sat_cd_take(void *dst)
 {
     s_patience = TAKE_TICKS;
-    const int got = take(dst);
+    const int got = take(dst, true);
     s_patience = STEP_TICKS;
     return got;
 }
@@ -248,7 +250,7 @@ sat_cd_read(uint32_t fad, uint32_t sectors, void *dst)
             continue;
         }
         while (done < sectors) {
-            const int got = take((uint8_t *)dst + 2048u * done);
+            const int got = take((uint8_t *)dst + 2048u * done, false);
             if (got < 0) {
                 break;
             }
