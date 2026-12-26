@@ -2208,5 +2208,17 @@ Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editi
 
 **Verified (libyaul 1.0.0's disassembly; Host test).** `cd_block_cmd_filter_range_set`, `cd_block_cmd_filter_mode_set` and `cd_block_cmd_selector_reset` wait for the ESEL flag without clearing it first, so a flag left
 by an earlier command ends the wait at once. Its readers also take a failed `cd_block_cmd_sector_number_get` for ready sectors, and send no command twice.
-On Colin's Saturn the collection's first file read failed right after two filter commands (Hardware). That the one caused the other is **not proven**.
+On Colin's Saturn the collection's first file read failed right after two filter commands; with the change below it reads the disc and starts games (Hardware). Which part of the change cured it is **not proven**.
 `src/common/sat_cd.c` now clears the flag, waits for it, and sends a refused command again. Record: [EXP-0102](../research/experiments/EXP-0102/README.md).
+
+## D-155 — On a console the VBlank erase of a 320-wide VDP1 buffer ends at about row 190, not 196 (M3.3-hardware, 2026-12-26)
+
+**Observed (Hardware, one console, one video).** In *SoR2* on Colin's Saturn one line of old sprite pixels stays across the whole screen, just above our clearing polygon, which began at row 192 (D-113). In a still of the
+video, set straight by its corners, the line's middle is at 192.1 rows from the top, and the status panel's known rows read 0 to 1 row too low: row 191. Mednafen erases rows 0 to 196, so no emulator run shows it.
+At 328 cycles a row the console erases for about 3 lines less than Mednafen's 38. The polygon now begins at row 176 (`V1_CLEAR_FIRST_ROW`), 15 rows above. **Not covered:** other consoles, PAL, and a console run of the change.
+
+## D-156 — *SoR2* itself leaves out about a fifth of its hit sounds (M3.3-hardware, 2026-12-26)
+
+**Verified (Host, the cartridge's driver and ours side by side, 0 of 31,803 calls differ).** All FM effects share one channel, and a request is refused while an effect of higher priority sounds (D-126). In `1p-brawl` to tick 15,490, 94 of 498
+FM effect requests are refused and 13 more are replaced in the same tick. A combo's hit (`$25`, priority 2) refuses the next swings (`$21`, `$22`, priority 0). Axel's Grand Upper asks for a voice, `$56` twice and `$26`
+(priority 3); all three effects are refused while `$39` (the timer's warning, priority 5) sounds. A voice always replaces the one before it.

@@ -254,8 +254,8 @@ list whenever the buffer's previous list reached those rows. The held
 pictures at 7462 and 15000 now match the reference in every pixel, and
 rule 3's same-frame sprites are kept. The gate now checks pictures during Stage 1
 play (`stage1_pictures_match`: ticks 4260, 7462 and 15230, all 0 differ).
-Still open: how far a console's VBlank erase reaches (row 192 is 5 rows
-above Mednafen's 197).
+On Colin's console it reaches about row 190 (D-155, 2026-12-26), so the
+polygon now starts at row 176. Still open: that this is enough there.
 [Review](../research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).
 
 ## Two accepted late Stage 1 commits (M2.2b, tracked)
