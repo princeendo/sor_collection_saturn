@@ -210,3 +210,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-emulator` | 5 | `6317d268` (branch) | 1: two overrun figures from runs before the last change of the programs | 0 | No | Both run again on the final programs: 4 and 10 lines |
 | `M3.3-emulator` | 6 | `9210b182` (branch) | 1: "Not checked" did not know the new run of `Original` with Synthesized | 1: the same | No | Fixed on the branch |
 | `M4.1a-ref` | 4 | `fbaf0020` (branch) | 1: the stage select by its menu marked as run for all three, with a probe that does not use the menu | 0 | No | Being fixed (the statement itself holds) |
+| `M3.3-emulator` | 7 | `d3691118` (branch) | 0 | 0 | Yes | |
