@@ -216,3 +216,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-emulator` | 9 | `d3691118` (branch) | 0 (20 planted faults; none lets a wrong kit through) | 1: the console form opens the lid at a stage change, where *SoR1* reads no data | No | Fixed on the branch; the kit's forms made again, its image unchanged |
 | `M3.3-emulator` | 10 | `c99fab1d` (branch) | 0 | 0 | Yes | |
 | `M3.3-emulator` | 11 | `c99fab1d` (branch) | 0 | 0 | Yes | Done: 4 clean rounds, the last two in a row; merged |
+| `M4.1b-editions` | 3 | `b3de6ef5` (branch) | 1: 56 bytes of Japanese code also counted as data | 1: the size of one Japanese routine is the old one | No | Being fixed |
