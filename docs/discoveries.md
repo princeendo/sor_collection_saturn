@@ -2195,3 +2195,11 @@ Record: [m3.3-audio.md](../research/m3.3-audio.md).
 
 **Verified (Host test and Emulator).** Clearing both rings takes longer than two overflows, so the sound program's play position fell behind the slots at each stop. After 13 commands it was 2,262 samples behind, of 4,096, and the next song's first 23 to 46 ms were not heard,
 with every counter at 0. The clearing now counts the overflows. Record: [m3.3-audio.md](../research/m3.3-audio.md).
+
+## D-153 — The three *SoR3* cartridges are one program to 94%, and its code is too large for *SoR2*'s memory layout (M4.1b-editions, 2026-12-26)
+
+**Confirmed (Host, static and runs); the sizes in C are Modelled.** 1,535 routines are the same or only moved in all three. Europe is the USA's program with other
+constants in 28 routines and 111 other bytes. Japan has 3,420 instructions of its own, 329,609 B of data that the USA lacks, and 8 of 44 sound samples of its own.
+*SoR3* has 60,227 instructions, 2.0 times *SoR2*'s. At the rates of the two finished games (8.36 and 9.04 B of C an instruction) the USA's image is 172 to 213 KB over the 400 KiB
+limit, and 92 to 133 KB over the end of High WRAM. With the code of screens loaded only when needed and the image limit raised to 508 KiB, 42 to 79 KB are still missing.
+Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editions.md).

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import signal
 import struct
 import time
 import zlib
@@ -355,6 +356,8 @@ def _fake_emulator(
         encoding="utf-8",
     )
     fake.chmod(0o755)
+    # A test run started with `&` ignores SIGINT, and so would the fake, which has no handler.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     monkeypatch.setattr(exec_gate, "MEDNAFEN", str(fake))
     monkeypatch.setattr(exec_gate, "QUIET_HOME", home)
     monkeypatch.setattr(exec_gate, "time", _Clock(tmp_path / "raw", sizes))

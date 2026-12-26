@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-26 — M4.1b-editions: how far the three *SoR3* programs differ (Host)
+
+- `tools/decomp/editions.py` pairs the routines and the data of the USA, Japanese and European cartridges. One `SOR3.BIN` can hold all three ([record](research/m4.1b-sor3-editions.md), D-153).
+- The code is the risk: even the USA alone does not fit *SoR2*'s layout at the rates of the finished games. An estimate; nothing was built.
+- Review: 16 rounds. Late finds: a second limit (400 KiB for the image) left out of the conclusions, blank bytes counted as data, eight samples that differ, and a sound driver that stood still in the runs.
+- One gap known in the tests: lowering the search limit in `editions.py` (`0x20000`) fails none.
+- Next: `M4.1a-ref`, then `M4.1c-routes` and `M4.1d-sound`.
+
 ## 2026-12-26 — M3.3-emulator: *SoR1* whole in the emulator, and its console kit (Emulator)
 
 - `SOR1.BIN` is the native game by default. 15 whole games to an ending, both editions, sound modes and cartridge settings: work RAM and picture equal to the
