@@ -553,7 +553,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
 - **`M4.2` 100% Static C Decompilation of *SoR3* (`src/sor3/`):**
   - Enumerate 100% of *SoR3*'s code & jump tables (`gsaurus/sor-disassemblies` read-only lead) across USA, Japan (*Bare Knuckle III*), and Europe editions; isolate regional logic/table deltas cleanly behind `edition_id`.
-  - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching routes (stage words 4 to 7), 4 endings), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
+  - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching routes (stage words 4 to 7), 4 endings (3 in Japan)), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
 - **`M4.3` Saturn Video, Dual-Mode Audio (Streamed + Synth) & QoL:**
   - Map *SoR3*'s per-cell (`reg 11 = $02`) and per-line (`$03`) scrolling onto VDP2 `NBG0`/`NBG1`.
   - Wire Day-1 `Streamed` `.ADP` BGM + SCSP PCM SFX, plus the native C sound sequencer driving the `Synthesized` backend chosen after `M2` (§4.2); native 6-button Saturn pad mapping + `60 Hz / 50 Hz` option for `SOR3_EU` + `BUP` saves.
