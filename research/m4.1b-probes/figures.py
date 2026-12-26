@@ -2,16 +2,37 @@
 
 from __future__ import annotations
 
+import csv
 from collections import Counter
 
-from common import aligned, second_controls
+from common import ROOT, aligned, second_controls
+from tools.decomp.callgraph import Graph
 from tools.decomp.editions import RAM
 
 CAP, STAGE, SCREENS = 409_600, 520_192, 6_038  # image limits; screens.py's code
 PACK = ((0x200, 0x4D400), (0x114BC0, 0x131800))
 
 
+def sor2_not_code() -> None:
+    """*SoR2*'s C per instruction, with and without what the never-ran triage calls no
+    code (class a): the instructions that no other entry reaches."""
+    rom = ROOT / "local/inputs/streets-of-rage-2-usa.md"
+    g = Graph(rom.read_bytes(), "sor2")
+    g.build()
+    with (ROOT / "research/m2.2c-never-ran-triage.tsv").open() as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    no = {int(r["entry"][1:], 16) for r in rows if r["class"] == "a"}
+    code = {pc for x, r in g.routines.items() if x not in no for pc in r.insns}
+    print("SoR2:", len(g.code), "instructions,", len(g.code) - len(code), end=" ")
+    print(
+        "only in the", len(no), "entries that are no code; C bytes for each:", end=" "
+    )
+    c = 332_000 - 77_914  # the executable less what is not game C
+    print(f"{c / len(g.code):.2f}, without them {c / len(code):.2f}")
+
+
 def main() -> None:
+    sor2_not_code()
     al = aligned("usa", "jp")
     a, b, rows = al.a, al.b, al.rows()
     alone_a, alone_b = set(a.owner), set(b.owner)

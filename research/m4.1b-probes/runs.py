@@ -54,7 +54,7 @@ def main() -> None:
         runs = two_runs(name)
         ran = set().union(*(u.ran for u in runs))
         read = {
-            pc
+            pc: u.reader[pc]
             for u in runs
             for pc in range(0x200, 0x4D400)
             if g.covered[pc] and u.reader[pc] not in (0, CHECKSUM)
@@ -66,7 +66,8 @@ def main() -> None:
             f" ran {[len(u.ran) for u in runs]}, both {len(ran)},"
             f" not listed {len(ran - set(g.code))};"
             f" entries that ran {len(ran & set(g.routines))};"
-            f" code bytes read as data {len(read)};"
+            f" code bytes read as data {len(read)}, by"
+            f" {' '.join(f'{pc:06X}' for pc in sorted(set(read.values())))};"
             f" computed jumps without targets"
             f" {len({s for r in g.routines.values() for s in r.dynamic_sites})};"
             f" unclaimed (runs, B) {unclaimed(program(name))}"
