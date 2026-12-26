@@ -187,3 +187,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-user` | 8 | `46b8929b` (branch) | none | none | **Yes** | Gate passed: rounds 4, 7 and 8 clean, the last two on the same, final files. Merged after `M3.3-video`, which it is built on |
 | `M3.3-video` | 3 | `41037259` (branch) | none | 1: the record gives the route `score` to the last renderer commit, but it ran on the one before | No | The route run again; the pictures now also check that nothing on the screen is drawn over |
 | `M3.3-video` | 4 | `b3d0e50b` (branch) | none | none | **Yes** | First clean round |
+| `M3.3-video` | 5 | `ff2f094a` (branch) | none | none | **Yes** | The code changed since round 4: the display is off for a commit longer than a VBlank, and every game was run again |
