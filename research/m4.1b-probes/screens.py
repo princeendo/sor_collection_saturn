@@ -10,15 +10,18 @@ from collections import Counter
 from common import Job, aligned, out, program, run, second_controls, two_runs
 
 MODES = 0x00040A  # the table of 38 handlers, one for each value of $FFFB00
+# Named by what each handler shows. Most come in pairs: one sets up, the next runs.
 NAMES = {
     "logo, title": (0x02, 0x04, 0x06, 0x08, 0x0A),
-    "menu, options, select, ranking, text": (
-        *(0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E, 0x36, 0x38, 0x46),
+    # Round and scene select, player select, menu, options, ranking (ten scores),
+    # Japan's text screen, the players' biographies.
+    "menu, selects, options, ranking, biographies": (
+        *(0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E),
+        *(0x34, 0x36, 0x38, 0x44, 0x46),
     ),
-    "stage start and clear, game over": (0x28, 0x2A, 0x2C, 0x2E, 0x34),
+    "stage start and clear": (0x28, 0x2A, 0x2C, 0x2E),
     "scenes, story, endings": (0x24, 0x26, 0x3A, 0x3C, 0x3E),
-    # They lead only to other screens ($0442C6, $006E96), or come after a battle.
-    "four without a name": (0x10, 0x12, 0x40, 0x42),
+    "result of a battle": (0x40, 0x42),
 }
 SCREEN = {m // 2 for ms in NAMES.values() for m in ms}
 SECTIONS = (3, 3, 3, 3, 8, 8, 5, 4)

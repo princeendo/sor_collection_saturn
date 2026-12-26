@@ -7,7 +7,7 @@ from collections import Counter
 from common import aligned, second_controls
 from tools.decomp.editions import RAM
 
-CAP, STAGE, SCREENS = 409_600, 520_192, 5_887  # image limits; screens.py's code
+CAP, STAGE, SCREENS = 409_600, 520_192, 6_038  # image limits; screens.py's code
 PACK = ((0x200, 0x4D400), (0x114BC0, 0x131800))
 
 
