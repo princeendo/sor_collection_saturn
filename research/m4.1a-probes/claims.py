@@ -1296,12 +1296,15 @@ def ways_of_two(g):
 
 def ends():
     """How a cleared section ends with one and two players, no pads: $FF8823 set by hand,
-    and $FFF50E where the game's own table has 1. "held": kept standing for 1,000 frames.
+    and $FFF50E where the game's own table has 1. Each case prints the frames to the fade,
+    and each player's place and depth then, with +$AF. "target": the section's word in the
+    table of $008214. "held": kept standing for 1,000 frames.
     Then the countdown of 5.0 with one and two players."""
     for g in "uej":
         table = 0x3396E if g == "j" else 0x326B8
         assert ROM[g][table - 16 : table - 8] == bytes((2, 2, 2, 2, 7, 7, 4, 3))
         places = [(1, 0), (2, 0), (3, 0), *((4, n) for n in range(1, 7)), (5, 1)]
+        goals = 0x8F7C if g == "j" else 0x8214
         for two in (False, True):
             lab = boot(g, two=two)
             rest = lab.save()
@@ -1311,6 +1314,8 @@ def ends():
                 lab.run("150:-")
                 state, out = lab.save(), []
                 walks = ROM[g][table + 8 * stage + section]
+                line = goals + int(word(ROM[g], goals + 2 * stage), 16)
+                goal = int(word(ROM[g], line + 4 * section + 2), 16)
                 for case in ("both", "2 out", "2 held", "1 held")[: 4 if two else 1]:
                     lab.load(state)
                     lab.poke(0x8823, 1)
@@ -1325,8 +1330,15 @@ def ends():
                             lab.poke(at + 0x40, 1, 0)
                         lab.run("1:-")
                         frames += 1
-                    out.append(f"{case if two else 'one'} {frames}")
-                print(g, 1 + two, "players", f"{stage}.{section} walks {walks}:", out)
+                    at = [
+                        (lab.sh(p + 0x40), lab.sh(p + 0x44), lab.b(p + 0xAF))
+                        for p in (0xDF00, 0xE000)[: 1 + two]
+                    ]
+                    out.append(f"{case if two else 'one'} {frames} at {at}")
+                print(
+                    g, 1 + two, "players", f"{stage}.{section} walks {walks}", end=" "
+                )
+                print("target", goal, "picture from", lab.sh(0xF710), *out, sep="; ")
             lab.load(rest)
             go_to(lab, 5, 0)
             lab.run("60:-")
