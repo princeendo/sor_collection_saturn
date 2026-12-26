@@ -276,3 +276,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 44 | `490d1e3f` (branch) | 0 | 0 | Yes (8 in all, 2 in a row) | **Done**; rebased onto main without a change to its files |
 | `M3.3-console` | 1 | `c5edb446` (branch) | 4: D-155's figure, *SoR1*'s dropped list not recorded, a code comment on CPU slots, where the line was seen | 7: two of the same; a stale open question, D-157's name reads, two figures of the all-sounds study, the first kit called present | No | Records corrected on the branch; the comment follows once the builds end |
 | `M3.3-console` | 2 | `73e222d7` (branch) | 0 | 0 | Yes (1 in all, 1 in a row) | |
+| `M3.3-console` | 3 | `73e222d7` (branch) | 1: when the shelf cannot be read after play, its error screen is not visible | 6: stale statements (EXP-0102, the M2.3 kit, a path), two gaps in the console checks | No | Being fixed on the branch |
