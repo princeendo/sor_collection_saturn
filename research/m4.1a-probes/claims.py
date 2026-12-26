@@ -298,6 +298,60 @@ def reset():
         print("game over: runs", len(over), "flags after it", flags)
 
 
+def openings():
+    """Modes and scenes ($FF88EC) in attract and from each way to start a game."""
+    names = {None: "attract", 0: "1 player", 2: "2 players", 6: "battle"}
+    for g in "uej":
+        for cursor, name in names.items():
+            lab = Lab(g)
+            if cursor is not None:
+                lab.run("250:-")
+                while lab.h(0xFB00) != 0x1A:
+                    lab.run("6:S 114:-")
+                lab.run("60:-")
+                while lab.h(0xF61E) != cursor:
+                    lab.run("4:D 20:-")
+            seen, start = [], lab.f
+            while lab.f < start + (14500 if cursor is None else 6000):
+                tap = lab.f % 60 < 6 and cursor is not None
+                lab.run("1:C/C" if tap and lab.h(0xFB00) != 0x1A else "1:-")
+                if lab.f == start + 1 and cursor is not None:
+                    lab.run("6:S 6:-")
+                mode, scene = lab.h(0xFB00), lab.h(0x88EC)
+                step = f"{mode:02X}" + f".{scene:X}" * (mode in (0x24, 0x26))
+                if not seen or seen[-1] != step:
+                    seen.append(step)
+                if mode in (0x0E, 0x32) and cursor is not None:
+                    break
+            print(g, name, "$FF88EE", lab.b(0x88EE), " ".join(seen))
+
+
+def scene_ends():
+    """What each scene leads to with no button pressed ($FF88F2 = 1 after the +)."""
+    for g in "uej":
+        lab = boot(g)
+        state = lab.save()
+        cases = [(k, 0) for k in range(14 if g == "j" else 15)] + [(6, 1)]
+        for scene, flag in cases:
+            lab.load(state)
+            lab.poke(0x88EC, 0, scene)
+            lab.poke(0x88F2, flag)
+            lab.poke(0x88F1, 1)
+            lab.poke(0xFB00, 0, 0x24)
+            seen = []
+            for _ in range(16000):
+                assert lab.run("1:-")
+                mode = lab.h(0xFB00)
+                step = f"{mode:02X}"
+                if mode in (0x24, 0x26):
+                    step += f".{lab.h(0x88EC):X}"
+                if not seen or seen[-1] != step:
+                    seen.append(step)
+                if mode in (0x02, 0x04, 0x08, 0x0E):
+                    break
+            print(g, f"scene {scene:X}" + "+" * flag, "->", " ".join(seen))
+
+
 def countdown():
     """The countdown of 5.0 at its start, for each value of the difficulty option."""
     for g in "uej":
@@ -377,7 +431,7 @@ def queue():
 
 
 ALL = [rom, regions, setup, seed, inputs, twice, cont, difficulty, pause, gauge]
-ALL += [objects, maps, flags, queue, reset, countdown, readers]
+ALL += [objects, maps, flags, queue, reset, openings, scene_ends, countdown, readers]
 for claim in ALL:
     if not sys.argv[1:] or claim.__name__ in sys.argv[1:]:
         print("==", claim.__name__, flush=True)

@@ -93,11 +93,11 @@ int main(void) {
         unsigned last = starts[i].last;
         memset(wram, 0, sizeof wram);
         put16(0xFB00u, starts[i].mode);
-        put16(0xFB02u, 9u);
-        put16(0xFB04u, 9u);
+        put16(0xFB02u, 0x0909u);
+        put16(0xFB04u, 0x0909u);
         md_start_stage(wram, rom, sizeof rom, 100u, starts[i].stage, &last);
-        assert(get16(0xFB04u) == starts[i].want_stage);
-        assert(get16(0xFB02u) == starts[i].want_section);
+        assert(get16(0xFB04u) == (starts[i].want_stage == 9u ? 0x0909u : starts[i].want_stage));
+        assert(get16(0xFB02u) == (starts[i].want_section == 9u ? 0x0909u : starts[i].want_section));
         assert(starts[i].stage < 1u || starts[i].stage > 8u || last == starts[i].mode);
     }
 
@@ -111,9 +111,9 @@ int main(void) {
         unsigned last = starts1[i].last;
         memset(wram, 0, sizeof wram);
         put16(0xFF00u, starts1[i].mode);
-        put16(0xFF02u, 9u);
+        put16(0xFF02u, 0x0909u);
         md_start_stage(wram, rom, sizeof rom, 1u, starts1[i].stage, &last);
-        assert(get16(0xFF02u) == starts1[i].want);
+        assert(get16(0xFF02u) == (starts1[i].want == 9u ? 0x0909u : starts1[i].want));
         assert(starts1[i].stage > 8u || last == starts1[i].mode);
     }
 
@@ -122,9 +122,9 @@ int main(void) {
     for (unsigned frame = 0u; frame < 4u; frame++) {
         unsigned last = 0u;
         memset(wram, 0, sizeof wram);
-        put16(0xFD0Eu, 9u);
+        put16(0xFD0Eu, 0x0909u);
         md_start_stage(wram, rom, sizeof rom, frame, 4u, &last);
-        assert(get16(0xFD0Eu) == (frame == 1u ? 3u : 9u));
+        assert(get16(0xFD0Eu) == (frame == 1u ? 3u : 0x0909u));
     }
 
     /* The buttons of a six-button pad are refused for a three-button one. */
@@ -137,5 +137,15 @@ int main(void) {
     for (size_t i = 0; i < sizeof six / sizeof six[0]; i++) {
         assert(md_pad_mask(six[i].letter, true, &pads) && pads == six[i].md);
     }
+
+    /* Each port gets its own buttons, and either port's X is refused without six buttons. */
+    static md_system_t sys;
+    const pad_span_t both = { .pad = { PAD_A, PAD_B } };
+    const pad_span_t first = { .pad = { PAD_X, PAD_B } }, second = { .pad = { PAD_A, PAD_X } };
+    assert(md_pad_apply(&sys, &both));
+    assert(sys.pad_state[0] == MD_BTN_A && sys.pad_state[1] == MD_BTN_B);
+    assert(!md_pad_apply(&sys, &first) && !md_pad_apply(&sys, &second));
+    sys.six_button = true;
+    assert(md_pad_apply(&sys, &second) && sys.pad_state[1] == MD_BTN_X);
     return 0;
 }

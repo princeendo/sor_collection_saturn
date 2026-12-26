@@ -152,6 +152,14 @@ static void test_pads_and_region(void) {
         pass(sys, 11000u);
         read_pad(sys, port, got, 4u);
         assert(memcmp(got, six + 4, 4u) == 0);
+        /* The pause runs from the last move of TH, a rise too. */
+        pass(sys, 12000u);
+        read_pad(sys, port, got, 4u);
+        pass(sys, 8000u);
+        read_pad(sys, port, got, 1u);
+        pass(sys, 8000u);
+        read_pad(sys, port, got, 4u);
+        assert(memcmp(got, six + 4, 4u) == 0);
         /* Over 1.5 ms: the count starts again. */
         pass(sys, 12000u);
         read_pad(sys, port, got, 9u);
