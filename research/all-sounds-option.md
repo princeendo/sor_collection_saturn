@@ -21,8 +21,8 @@ Of 299 voices, 182 come within 30 ticks of the one before and may cut it; 51 of 
 - **Streamed only.** The stream has slots 0 and 1, the PSG 28 to 31. FM channels 3 to 6 would take slots 2-5, 8-11, 14-17 and 20-23: four effects at once.
   Slots 6, 7, 12, 13, 18, 19 and 24 to 27 stay free for voices. In Synthesized the music uses all six FM channels: no room.
 - **The driver** has one FM block for effects, in the game's work RAM. The option needs three more, kept outside it, so that the default's work RAM stays equal to the cartridge's.
-- **Channel 3's special mode** (39 of the 50 FM effects) gives each operator its own frequency. `ym_scsp` has it for that channel alone; the other three would need it too.
-- **Time.** The sound step takes 12.8 ticks of a frame's 3,507 on average and 382 in the costliest frame seen, with one effect channel. Four were not measured.
+- **Channel 3's special mode** (38 of the 50 FM effects) gives each operator its own frequency. `ym_scsp` has it for that channel alone; the other three would need it too.
+- **Time.** With one effect channel the sound step took 155 ticks of a frame's 3,507 on average and 375 at most in the last 512 frames of a whole Streamed `2p-ab-brawl` (code of `bb53e484`); an earlier slice's costliest effect frame spent 382 ([m2.3-audio.md](m2.3-audio.md)). Four channels were not measured.
 - **Level.** Effects and voices add up over the music and may clip; they would have to be turned down or measured.
 
 ## To decide before building

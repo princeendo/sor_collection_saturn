@@ -397,12 +397,12 @@ Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
 - Settles with (if it still matters): `SOR2-M23` on the console. If it stays black, boot
   `SOR2-M23-TRACE` and note the back-screen colour (the boot stage).
 
-## Why the collection could not read a file on the console (EXP-0102, 2026-12-26)
+## Which fault kept the collection from reading a file on the console (EXP-0102, 2026-12-26)
 
-**Open (Hardware for the symptom).** On Colin's Saturn the first file read, `MANIFEST.BIN`, failed, after the root directory had been read. Several causes are possible, among them
+**Open (Hardware: the symptom, and that the rewritten reads cure it).** On Colin's Saturn the first file read, `MANIFEST.BIN`, failed, after the root directory had been read. Several causes are possible, among them
 that libyaul sends the next command while the CD block still works on a filter command ([EXP-0102](../research/experiments/EXP-0102/README.md), D-154).
-The reads were rewritten against all but a drive that does not deliver the place, but only an emulator and a model have run them.
-- Settles with: the new kit on the console. If it fails, its red screen names the first and the last step that failed (`cd first`, `cd last`): a photo of it is enough.
+The reads were rewritten against all but a drive that does not deliver the place, and that code reads the disc on the same console (`SOR1-M33B`). Which part of the change cured it is not known.
+- Settles with (if it still matters): kits with one part of the change each, on the console.
 - A CD block ROM image would let Ymir run the block's own program; there is none here.
 
 ## SoR1's own crash on hit type $0A (M3.1b-routes, 2026-12-22)
