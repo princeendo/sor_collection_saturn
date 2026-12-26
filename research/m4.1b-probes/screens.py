@@ -50,19 +50,19 @@ def jobs() -> list[Job]:
                     *((0xDF00, 0x58), (0xE000, 0x58), (0xFB06, 0)),
                 )
                 name = f"play-{stage}.{section}-{one:X}"
-                found.append(("usa", name, fight, ["--hold-life"], at))
+                found.append(("usa", name, fight, True, at))
     slow = presses(6000, "- - - - - - - - - - - - - - - - - - - S", 5)
     for flags in (0, 1):  # $FF88F1 and $FF88F2: which ending
         for scene in range(15):
             at = poke(
                 (0x88EC, scene), (0x88F0, flags), (0x88F2, flags << 8), (0xFB00, 0x24)
             )
-            found.append(("usa", f"scene-{scene}-{flags}", slow, [], at))
+            found.append(("usa", f"scene-{scene}-{flags}", slow, False, at))
     menus = presses(6000, "- - - U D L R C A B S", 6)
     for mode in sorted(2 * m for m in SCREEN):
         for label, script in (("slow", slow), ("menus", menus)):
             at = poke((0xFB00, mode))
-            found.append(("usa", f"mode-{mode:02X}-{label}", script, [], at))
+            found.append(("usa", f"mode-{mode:02X}-{label}", script, False, at))
     return found
 
 

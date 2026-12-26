@@ -57,8 +57,11 @@ two-level table (``nested_table``) is followed. Every entry of a longword table
 that a jump reads is code (``long_table``). A cluster of step 7 counts only
 when at least half of its longwords lead right after an ending
 instruction: pairs of numbers look like pointers one at a time, not together. A
-table that code reads is not code, and a pointer makes a routine only where one
-can start (``starts``). *SoR3*'s pointers are read from its program and tables
+table that code reads is not code: an address that an instruction reads or writes,
+stores as a number, or puts in a register that the code after it, or a routine it
+calls, reads through (``names_data``), and what lies before a table that is read
+backwards (``before_data_end``). A pointer makes a routine only where one can
+start (``starts``). *SoR3*'s pointers are read from its program and tables
 only (``POINTER_REGIONS``).
 
 "Plausible code": every instruction reachable inside the routine is a
@@ -77,6 +80,7 @@ import argparse
 import hashlib
 import json
 import sys
+from collections import deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -112,6 +116,7 @@ POINTER_REGIONS: dict[str, tuple[int, int]] = {"sor3": (0x000200, 0x04D400)}
 
 MAX_TABLE = 256
 MAX_UNUSED_SLOTS = 8
+MAX_NAMED_WALK = 2000
 # Table entries whose reader adds $10000 (BSET #16 at $00AE26): the last kinds of
 # SoR1's objects. $90-$95 are unused.
 BANKED = {"sor1": range(0x00B236 + 2 * 0x96, 0x00B236 + 2 * 0x9A, 2)}
@@ -164,6 +169,19 @@ def areg_writes(insn: Insn) -> set[int]:
     return out
 
 
+def through(insn: Insn, reg: int) -> int:
+    """The addressing mode (2-6) by which the instruction reads or writes memory
+    through A<reg>, or 0."""
+    op, hi = insn.op, insn.op >> 12
+    mode = op >> 3 & 7
+    if hi in (6, 7) or op & 0xF1C0 == 0x41C0 or op & 0xFFC0 == 0x4840:
+        return 0  # Bcc, MOVEQ; LEA and PEA only make an address
+    if 2 <= mode <= 6 and op & 7 == reg and (hi != 0xE or op & 0xC0 == 0xC0):
+        return mode
+    to = op >> 6 & 7
+    return to if hi in (1, 2, 3) and 2 <= to <= 6 and op >> 9 & 7 == reg else 0
+
+
 @dataclass
 class Routine:
     start: int
@@ -196,6 +214,7 @@ class Graph:
         self.dispatcher: dict[int, bool] = {}
         self.known: set[int] = set()  # code the current walk reached
         self.data_bases: set[int] = set()  # tables that code reads: not code
+        self.data_ends: set[int] = set()  # where a table read backwards ends
         self.read_into: dict[tuple[int, int], int] = {}  # table read -> its An
         # Stricter rules, from SoR3 on (the manifests of SoR1 and SoR2 are pinned
         # from before them): a table ends where the walk already found code; an
@@ -227,8 +246,19 @@ class Graph:
         return not self.strict or (
             t < self.pointers_in[1]
             and t not in self.data_bases
+            and not self.before_data_end(t)
             and (self.after_terminator(t) or (not alone and self.covered[t] != 2))
         )
+
+    def before_data_end(self, t: int) -> bool:
+        """The bytes at t run, read as code, into the end of a table."""
+        while not self.covered[t] and (insn := self.decode(t)) is not None:
+            if insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP):
+                return False
+            t += insn.length
+            if t in self.data_ends:
+                return True
+        return False
 
     def note_table(
         self, base: int, kind: str, targets: Sequence[int], site: int
@@ -821,6 +851,38 @@ class Graph:
                 if pc + k < self.size and self.covered[pc + k] == 0:
                     self.covered[pc + k] = 1
 
+    def names_data(self, pc: int, addr: int) -> str:
+        """ "base": the instruction at pc reads or writes addr, stores it as a
+        number (*SoR3* keeps no address of code so), or puts it in an address
+        register through which the code after it, or a routine that it calls, reads
+        or writes before the register gets another value. "end": that code reads
+        backwards from addr. "code": it jumps there. Else ""."""
+        insn = self.decode(pc)
+        if insn is None or insn.kind != KIND_PLAIN:
+            return ""
+        op = insn.op
+        if op & 0xF1C0 != 0x41C0 and op & 0xF1FF != 0x207C:  # LEA t,An; MOVEA.L #t,An
+            if ("imm32", addr) in insn.addresses:  # MOVE.L #t,Dn is any number
+                return "base" if op & 0xF03F == 0x203C and op & 0x1C0 else ""
+            return "" if op & 0xFFC0 == 0x4840 else "base"  # PEA
+        reg = op >> 9 & 7
+        work, seen = deque([pc + insn.length]), set[int]()
+        while work and len(seen) < MAX_NAMED_WALK:
+            at = work.popleft()
+            if at in seen or (step := self.decode(at)) is None:
+                continue
+            seen.add(at)
+            if step.kind == KIND_PLAIN and (mode := through(step, reg)):
+                return "end" if mode == 4 else "base"
+            if step.op & 0xFFBF == 0x4E90 | reg:  # JSR (An), JMP (An)
+                return "code"
+            runs_on = step.kind in (KIND_PLAIN, KIND_CALL, KIND_BRANCH)
+            if runs_on and reg not in areg_writes(step):
+                work.append(at + step.length)
+            if step.target is not None:
+                work.append(step.target)
+        return ""
+
     def pointer_table(self, base: int) -> list[int]:
         entries: list[int] = []
         a = base
@@ -839,13 +901,18 @@ class Graph:
             for _, addr in insn.addresses:
                 if addr in seen or not self.in_rom(addr) or self.in_data(addr):
                     continue
+                what = self.names_data(pc, addr) if self.strict else ""
+                if what == "base":
+                    self.data_bases.add(addr)
+                if what == "end":
+                    self.data_ends.add(addr)
                 seen.add(addr)
                 table = self.pointer_table(addr)
                 if table and all(self.starts(t) and self.plausible(t) for t in table):
                     self.note_table(addr, "ptr32", table, pc)
                     for t in table:
                         self.add_root(t, "pointer", None, queue)
-                elif self.starts(addr, alone=True) and self.plausible(addr):
+                elif self.starts(addr, alone=what != "code") and self.plausible(addr):
                     self.add_root(addr, "pointer", None, queue)
 
     def pointer_runs(self) -> list[tuple[int, list[int]]]:

@@ -24,9 +24,11 @@ this repeats until neither changes. Each pair then has one class:
 - ``changed``: the shape differs, or a branch or call goes elsewhere;
 - ``only``: a routine with no partner.
 
-A table is taken to run from the address that an instruction names to the next one
-that any instruction names, or to code (``table_differs``). What is reached only
-through a pointer in data, or through a register set elsewhere, is not looked at.
+A table is taken to run from the address that an instruction names (or from the end
+of the code there: a base may lie before its table) to the next address that any
+instruction names, or to code (``Program.table``). So it can hold more than the
+routine reads, or end too early where another name lies inside it. What is reached
+only through a pointer in data, or through a register set elsewhere, is not looked at.
 
 Data (what is no routine's code) is compared by content: equal runs at the same
 or at another address; within what is left, pointers and offsets that agree with
@@ -90,7 +92,7 @@ def token(rom: bytes, insn: Insn) -> Token:
     literal = op ^ masked
     layout: list[int] = []
     refs: list[tuple[str, int]] = []
-    if op & 0xFB80 == 0x4880 and op & 0x38:  # MOVEM: its register list
+    if op & 0xFB80 == 0x4880:  # MOVEM: its register list (EXT has none)
         layout.append(int.from_bytes(raw[:2], "big"))
     for kind, at, size, address in insn.operands:
         if kind == "index":
@@ -136,14 +138,25 @@ class Program:
     def size(self, start: int) -> int:
         return sum(self.graph.code[pc] for pc in self.own[start])
 
-    def table_end(self, x: int) -> int:
-        """The end of the table at x: the next address that an instruction names,
-        or code."""
-        after = bisect_right(self.named, x)
-        named = self.named[after] if after < len(self.named) else len(self.rom)
-        end = min(named, len(self.rom))
-        code = self.graph.covered
-        return next((e for e in range(x, end) if code[e]), max(end, x))
+    def table(self, pc: int, x: int) -> range:
+        """The bytes of the table that the instruction at pc names by x. They start at
+        x, or after the code that x lies in, where the first index is above 0, and
+        run to the next address that an instruction names, or to code. A table read
+        backwards ends at x. None, if x lies in code that pc does not read."""
+        code, how = self.graph.covered, self.graph.names_data(pc, x)
+        if how == "end":
+            at = x
+            while not code[at - 1]:
+                at -= 1
+            return range(at, x)
+        if how == "code" or (code[x] and not how):
+            return range(0)
+        at = x
+        while at < len(code) and code[at]:
+            at += 1
+        after = bisect_right(self.named, at)
+        end = min([*self.named[after : after + 1], len(code)])
+        return range(at, next((e for e in range(at, end) if code[e]), end))
 
     def code(self, start: int) -> bytes:
         return b"".join(
@@ -302,9 +315,7 @@ class Alignment:
             p, q = self.a.tokens[pc], self.b.tokens[other]
             if p.shape != q.shape:
                 continue
-            for (kind, x), (kind_b, y) in zip(p.refs, q.refs, strict=True):
-                if "number" in (kind, kind_b):
-                    continue
+            for (kind, x), (_, y) in zip(p.refs, q.refs, strict=True):
                 if kind == "code":
                     calls.add(x, y)
                 if kind == "data":  # a table's base may lie over code
@@ -395,18 +406,15 @@ class Alignment:
             n = self.a.graph.code[pc]
             if n == self.b.graph.code[other]:
                 put(pc, other, n)
-        code_a, code_b = self.a.graph.covered, self.b.graph.covered
         still = [
             (x, x, 32)
             for x in range(0, min(len(a), len(b)) - 31, 2)
             if a[x : x + 32] == b[x : x + 32] and len(set(a[x : x + 32])) > 2
         ]
         for x, y, n in still + runs(a, b, 0, len(a), 0, len(b), 32):
-            for k in range(n):
-                if not code_a[x + k] and not code_b[y + k]:
-                    put(x + k, y + k, 1)
+            put(x, y, n)
         for x, y in self.refs.items():
-            if x < len(a) and y < len(b) and not code_a[x] and not code_b[y]:
+            if x < len(a) and y < len(b):
                 put(x, y, 1)
         for window in (12, 6, 0):
             for lo, hi in list(self._unplaced()):
@@ -499,22 +507,14 @@ class Alignment:
                     elif kind == "code" or r in self.a.owner or t in self.b.owner:
                         what = "code"
                     else:
-                        what = "ram" if r >= RAM else "data"
+                        what = "address"
                     out.append((pc, other, what))
         return out
-
-    def table_differs(self, x: int, y: int) -> bool:
-        """The table at x and its partner at y do not hold the same."""
-        other = {DATA_CLASSES.index("changed") + 1, DATA_CLASSES.index("only") + 1}
-        return any(
-            other & set(kinds[at : p.table_end(at)])
-            for p, at, kinds in zip((self.a, self.b), (x, y), self.kinds, strict=True)
-        )
 
     def tables(self, x: int, y: int) -> list[tuple[int, int]]:
         """The tables that the paired instructions of x and y name and that differ."""
         named = {
-            (r, t)
+            (pc, other, r, t)
             for pc, other in self.matches(x, y)
             for (kind, r), (_, t) in zip(
                 self.a.tokens[pc].refs, self.b.tokens[other].refs, strict=True
@@ -524,7 +524,16 @@ class Alignment:
             if kind in ("data", "imm32")
             if 0x200 <= r < len(self.a.rom) and 0x200 <= t < len(self.b.rom)
         }
-        return sorted(p for p in named if self.table_differs(*p))
+        other = {DATA_CLASSES.index("changed") + 1, DATA_CLASSES.index("only") + 1}
+        here, there = self.kinds
+        return sorted(
+            {
+                (r, t)
+                for pc, q, r, t in named
+                if other & {here[k] for k in self.a.table(pc, r)}
+                or other & {there[k] for k in self.b.table(q, t)}
+            }
+        )
 
     def classify(self, x: int, y: int) -> str:
         found = self.matches(x, y)

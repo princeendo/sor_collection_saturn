@@ -643,7 +643,7 @@ def test_a_table_ends_at_code() -> None:
         )
 
     al = aligned(rom(1), rom(2))
-    assert al.a.table_end(0x240) == 0x280
+    assert al.a.table(0x200, 0x240) == range(0x240, 0x280)
     assert [r["class"] for r in al.rows()] == ["same", "constants"]
 
 
@@ -755,3 +755,467 @@ def test_a_call_to_no_code_pairs_nothing() -> None:
     a = rom_of({0x200: words(0x6100, 0x7E, 0x6100, 0x3A, RTS), 0x240: LOOSE})
     b = rom_of({0x200: words(0x6100, 0x6E, 0x6100, 0x3A, RTS), 0x240: LOOSE})
     assert aligned(a, b).pairs == {0x200: 0x200, 0x240: 0x240}
+
+
+LEA = (0x41F8, 0x0240)  # lea $240.w,a0
+
+
+@pytest.mark.parametrize(
+    ("code", "listed"),
+    [
+        ((*LEA, 0x3018), False),  # move.w (a0)+,d0
+        ((*LEA, 0x30C0), False),  # move.w d0,(a0)+
+        ((*LEA, 0x4850, 0x3018), False),  # pea (a0), then it reads
+        ((*LEA, 0x4EB8, 0x0300), False),  # jsr to a routine that reads (a0)
+        ((*LEA, 0x4E71, 0x6702, 0x4E71, 0x3018), False),  # after a branch
+        ((0x207C, 0, 0x0240, 0xD058), False),  # movea.l #$240,a0; add.w (a0)+,d0
+        ((0x3038, 0x0240), False),  # move.w $240.w,d0
+        ((0x217C, 0, 0x0240, 0x0078), False),  # move.l #$240,$78(a0)
+        ((0x41F8, 0x0248, 0x3020), False),  # lea $248.w,a0; move.w -(a0),d0
+        ((0x41F8, 0x0248, 0x3018), True),  # it reads from $248 on, not before it
+        ((*LEA, 0x204D, 0x3018), True),  # a0 gets another value first
+        ((*LEA, 0x3019), True),  # move.w (a1)+,d0
+        ((*LEA, 0x4850), True),  # pea (a0)
+        ((*LEA, 0x43D0), True),  # lea (a0),a1
+        ((*LEA, 0xE558), True),  # rol.w #2,d0, whose low bits look like (a0)+
+        ((*LEA, 0x7018), True),  # moveq #$18,d0: the same
+        ((*LEA, 0x4E75, 0x3018), True),  # it returns before it reads
+        ((0x4878, 0x0240), True),  # pea: a return address
+        ((0x203C, 0, 0x0240), True),  # move.l #$240,d0: any number
+    ],
+)
+def test_data_that_an_instruction_names_is_no_routine(
+    code: tuple[int, ...], listed: bool
+) -> None:
+    # Eight zeros decode as ORI.B #0,D0, twice. They stand after an RTS and before
+    # code, so only the instruction that names them says what they are.
+    g = code_of(
+        {
+            0x200: words(0x4EB8, 0x023C, *code, RTS),  # jsr $23C.w
+            0x23C: words(0x4E71, RTS) + bytes(8) + words(0x7001, RTS),
+            0x300: words(0x3018, RTS),
+        }
+    )
+    assert (0x240 in g.routines) is listed
+
+
+def test_code_that_a_register_leads_to() -> None:
+    # lea $240.w,a6; jsr $300.w, which calls and ends in jmp (a6) or jsr (a6). No code
+    # ends before $240.
+    for jump in (0x4ED6, 0x4E96):
+        g = code_of(
+            {
+                0x200: words(0x4DF8, 0x0240, 0x4EB8, 0x0300, RTS),
+                0x240: LOOSE,
+                0x300: words(0x4EB8, 0x0310, jump, RTS),
+                0x310: LOOSE,
+            }
+        )
+        assert 0x240 in g.routines
+
+
+def test_more_unused_slots_before_a_longword_table() -> None:
+    for unused, found in ((7, {0x400, 0x410}), (8, set())):
+        chunks = {
+            0x200: words(0x207B, 0x003E, 0x4ED0),
+            0x240: longs(*[1] * unused, 0x400, 0x410),
+        } | {t - 2: ENDED for t in (0x400, 0x410)}
+        assert jumps(code_of(chunks)) == found
+
+
+def test_a_zero_ends_a_self_relative_table_of_the_pinned_games() -> None:
+    g = callgraph.Graph(rom_of({0x240: words(0x40, 0, 0x40), 0x280: LOOSE}), "sor2")
+    assert g.self_relative([0x240]) == {0x280}
+
+
+def table_rom(handler: int) -> bytes:
+    """movea.l $24A(pc,d0.w),a1; jsr (a1); jmp $254, whose last word is $24A: the base
+    lies before the table of two handlers, inside code."""
+    return rom_of(
+        {
+            0x200: words(0x4EB8, 0x0240, RTS),
+            0x240: words(0x227B, 0x0008, 0x4E91, 0x4EF9, 0, 0x254),
+            0x24C: longs(0x310, handler),
+            0x254: words(0x4E71, 0x4E71, RTS),
+            0x310: words(0x7001, 0xD040, RTS),
+            0x320: words(0x7001, 0xD041, 0xD042, RTS),
+        }
+    )
+
+
+def test_a_table_whose_base_lies_in_code() -> None:
+    al = aligned(table_rom(0x310), table_rom(0x320))
+    assert al.a.graph.covered[0x24A]
+    assert al.a.table(0x240, 0x24A) == range(0x24C, 0x254)
+    assert al.classify(0x240, 0x240) == "tables"
+    al = aligned(table_rom(0x310), table_rom(0x310))
+    assert al.classify(0x240, 0x240) == "same"
+
+
+def test_a_table_read_backwards_and_an_address_of_code() -> None:
+    def rom(n: int, read: int) -> bytes:
+        code = words(0x4EB8, 0x023C, 0x41F8, 0x0248, read, RTS)
+        zeros = bytes(7) + bytes([n])
+        return rom_of(
+            {0x200: code, 0x23C: words(0x4E71, RTS) + zeros + words(0x7001, RTS)}
+        )
+
+    al = aligned(rom(0, 0x3020), rom(1, 0x3020))  # move.w -(a0),d0
+    assert al.a.table(0x204, 0x248) == range(0x240, 0x248)
+    assert al.classify(0x200, 0x200) == "tables"
+    al = aligned(rom(0, 0x4E90), rom(1, 0x4E90))  # jsr (a0)
+    assert not al.a.table(0x204, 0x248)
+
+
+def test_a_byte_has_one_partner() -> None:
+    # A piece that one edition holds twice and the other once.
+    one, two = table(40, 0x40), table(41, 0x40)
+    end = {"q": table(42, 0x40)}
+    for x, y in (((one, two, one), (one, two)), ((one, two), (one, two, one))):
+        a, at = cartridge(
+            ROUTINES, TABLES | {f"p{i}": p for i, p in enumerate(x)} | end
+        )
+        b, there = cartridge(
+            ROUTINES, TABLES | {f"p{i}": p for i, p in enumerate(y)} | end
+        )
+        place = aligned(a, b).place
+        found = [p for p in place if p >= 0]
+        assert len(found) == len(set(found))
+        assert place[at["p0"]] == there["p0"]
+
+
+@pytest.mark.parametrize("blank", [bytes(0x40), bytes([0, 1] * 0x20)])
+def test_zeros_at_one_address_are_no_evidence(blank: bytes) -> None:
+    # b has 32 bytes more before the zeros: they moved with what stands around them.
+    around = {"p": table(50, 0x40), "z": blank, "q": table(51)}
+    a, at = cartridge(ROUTINES, TABLES | around)
+    b, there = cartridge(ROUTINES, TABLES | {"n": table(52, 0x20)} | around)
+    place = aligned(a, b).place
+    assert [place[at["z"] + k] - there["z"] for k in (0, 0x20, 0x3F)] == [0, 0x20, 0x3F]
+
+
+def test_the_first_place_of_a_byte_stays() -> None:
+    # A block three times in a and four times in b, and then the same data, which
+    # would take the last block along.
+    r = table(80, 0x20)
+    a, at = cartridge(ROUTINES, TABLES | {"r": r * 3, "u": table(81)})
+    b, _ = cartridge(ROUTINES, TABLES | {"map": table(9), "r": r * 4, "u": table(81)})
+    place = aligned(a, b).place
+    assert [place[at["r"] + k] - at["r"] for k in (0, 0x40, 0x5F)] == [0, 0x40, 0x5F]
+
+
+def test_code_is_placed_by_its_pairs_when_as_long() -> None:
+    # The BEQ of "count", short in a and long in b, to the same instruction.
+    far: list[Item] = [
+        0x3017,
+        0x5340,
+        0x0C40,
+        0x0012,
+        0x6700,
+        0x0004,
+        0x4E71,
+        0xD040,
+        RTS,
+    ]
+    a, at = cartridge(ROUTINES, shift=0x20)
+    b, there = cartridge(ROUTINES | {"count": far})
+    place = aligned(a, b).place
+    assert place[at["count"]] == there["count"]
+    assert place[at["count"] + 9] == -1  # the short distance
+    assert place[at["count"] + 10] == there["count"] + 12
+
+
+@pytest.mark.parametrize(
+    ("size", "found"), [(4, [0x30, 0x31, 0x32, 0x33]), (6, [-1] * 4)]
+)
+def test_a_pair_alone_places_code_of_one_length(size: int, found: list[int]) -> None:
+    al = loose([], [], {})
+    al.a.rom, al.b.rom = bytes(range(0x40)), bytes(range(0x80, 0xD0))
+    graphs: list[Any] = [SimpleNamespace(code=c) for c in ({0x10: 4}, {0x30: size})]
+    al.a.graph, al.b.graph = graphs
+    al.code, al.refs = {0x10: 0x30}, {}
+    al.place = [-1] * 0x40  # type: ignore[assignment]
+    al._place()
+    assert list(al.place[0x10:0x14]) == found
+
+
+def test_a_gap_is_filled_only_when_it_is_as_long() -> None:
+    for more, found in ((0, True), (8, False), (-8, False)):
+        a, at = cartridge(ROUTINES, TABLES | {"g": table(60, 0x20), "q": table(61)})
+        b, there = cartridge(
+            ROUTINES, TABLES | {"g": table(62, 0x20 + more), "q": table(61)}
+        )
+        assert (aligned(a, b).place[at["g"] + 4] == there["g"] + 4) is found
+
+
+def token_of(*ws: int) -> editions.Token:
+    rom = rom_of({0x200: words(*ws, 0x4E71, 0x4E71)})
+    insn = callgraph.Graph(rom, "test").decode(0x200)
+    assert insn is not None
+    return editions.token(rom, insn)
+
+
+@pytest.mark.parametrize(
+    ("one", "two", "shape", "constants"),
+    [
+        ((0x5247,), (0x5447,), True, False),  # addq #1 and #2: a number
+        ((0x51C8, 4), (0x50C8, 4), False, None),  # dbf and dbt: another operation
+        ((0x4240,), (0x4440,), False, None),  # clr and neg
+        ((0xE24F,), (0xE44F,), True, False),  # lsr #1 and #2
+        ((0xE26F,), (0xE46F,), False, None),  # lsr by d1 and by d2: a register
+        ((0xE2D0,), (0xE4D0,), False, None),  # lsr (a0) and roxr (a0)
+        ((0x6704,), (0x6700, 0x0010), True, True),  # beq.s and beq.w elsewhere
+        ((0x3038, 0xF600), (0x3038, 0xF700), True, True),  # two addresses
+        ((0x3039, 0xFF, 0xF600), (0x3039, 0, 0xF600), True, True),  # two of 24 bits
+        ((0x3039, 0xFF, 0xF600), (0x3039, 0xFFFF, 0xF600), True, False),  # above them
+        ((0x4CD0, 1), (0x4CD0, 2), False, None),  # movem of d0 and of d1
+    ],
+)
+def test_what_an_instruction_is_compared_by(
+    one: tuple[int, ...], two: tuple[int, ...], shape: bool, constants: bool | None
+) -> None:
+    x, y = token_of(*one), token_of(*two)
+    assert (x.shape == y.shape) is shape
+    if constants is not None:
+        assert (x.constants == y.constants) is constants
+
+
+def test_the_kinds_of_reference() -> None:
+    for ws, refs in (
+        ((0x4EFB, 0x0010), (("data", 0x212),)),  # jmp $212(pc,d0.w): a table
+        ((0x4EB8, 0x0300), (("code", 0x300),)),
+        ((0x3039, 0x00C0, 0x0004), (("number", 0xC00004),)),
+        ((0x3039, 0x00FF, 0xF600), (("data", 0xFFF600),)),
+        ((0x203C, 0x0000, 0x0300), (("imm32", 0x300),)),
+    ):
+        assert token_of(*ws).refs == refs
+
+
+def test_equal_runs_grow_both_ways_and_do_not_overlap() -> None:
+    a = b"abcdefghijklmnopqrstuvwx"
+    assert editions.runs(a, b"--" + a, 0, 24, 0, 26, 4) == [(0, 2, 24)]
+    # From an odd shift only a window that starts at an even address of b is found.
+    assert editions.runs(b"XYabcdefgh", b"ZWVUTSabcdefgh", 0, 10, 0, 14, 4) == [
+        (2, 6, 8)
+    ]
+    assert editions.runs(b"Xbcdefgh", b"Ybcdefgh", 0, 8, 0, 8, 4) == [(1, 1, 7)]
+    assert editions.runs(b"abcd", b"abcd", 0, 4, 0, 4, 4) == [(0, 0, 4)]
+    assert editions.runs(b"abcd", b"abcdabcd", 0, 4, 0, 8, 4) == []  # twice
+    # The second run does not grow back into the first.
+    a, b = b"abcdefQRefgh", b"abcdefghijklefgh"[:8] + b"SSefQRef"
+    found = editions.runs(a, b, 0, 12, 0, 16, 4)
+    ends = [x + n for x, _, n in found]
+    assert all(e <= x for e, (x, _, _) in zip(ends, found[1:], strict=False))
+
+
+def loose(
+    a: list[int], b: list[int], like: dict[tuple[int, int], float]
+) -> editions.Alignment:
+    """An alignment before its first pair, with routines of eight instructions."""
+    al = editions.Alignment.__new__(editions.Alignment)
+    sides: list[Any] = [
+        SimpleNamespace(starts=s, own={x: [x + k for k in range(8)] for x in s})
+        for s in (a, b)
+    ]
+    al.a, al.b = sides
+    al.pairs = {}
+    al.similar = lambda x, y: like.get((x, y), 0.0)  # type: ignore[method-assign]
+    al.alike = lambda x, y: 0  # type: ignore[method-assign]
+    return al
+
+
+def test_neighbours_are_paired_in_their_gap() -> None:
+    al = loose(
+        [10, 20, 30, 40], [1, 2, 3, 4], {(20, 2): 0.5, (30, 2): 0.4, (40, 4): 0.9}
+    )
+    al.pairs = {10: 1}
+    al._by_neighbours()
+    assert al.pairs == {
+        10: 1,
+        20: 2,
+        40: 4,
+    }  # also behind the last pair; half is enough
+    al = loose([10, 20], [1, 2], {(10, 1): 0.9, (10, 2): 0.8, (20, 1): 0.7})
+    al._by_neighbours()
+    assert al.pairs == {10: 1}  # each gets one partner
+
+
+def test_likeness_pairs_what_is_left_and_long_enough() -> None:
+    like = {(10, 1): 1.0, (20, 2): 1.0, (30, 3): 1.0, (40, 4): 1.0}
+    al = loose([10, 20, 30, 40], [1, 2, 3, 4], like)
+    al.pairs = {40: 1}
+    al.a.own[20] = [20] * 7
+    al.b.own[3] = [3] * 7
+    al._by_likeness()
+    assert al.pairs == {40: 1}
+
+
+def test_votes_for_what_is_no_routine_pair_nothing() -> None:
+    al = loose([10, 20], [1, 2], {(10, 1): 1.0, (10, 9): 1.0, (90, 2): 1.0})
+    al.pairs = {20: 2}
+    calls = editions.Votes()
+    for x, y in ((10, 9), (90, 2)):
+        calls.add(x, y)
+    al._by_votes(calls)
+    assert al.pairs == {20: 2}
+    al._pair(10, 2)  # takes the partner of 20, and of no other
+    al.pairs[30] = 3
+    al._pair(10, 1)
+    assert al.pairs == {10: 1, 30: 3}
+
+
+def test_what_an_address_leads_to() -> None:
+    al = loose([], [], {})
+    graph: Any = SimpleNamespace(covered=bytearray(0x20))
+    al.a.rom, al.a.graph = bytes(0x20), graph
+    graph.covered[4] = graph.covered[5] = 1
+    al.code, al.refs = {2: 8}, {4: 10, 6: 12, 0xFF0000: 0xFF0002, 8: 14}
+    al.place = [-1] * 0x20  # type: ignore[assignment]
+    al.place[4], al.place[5], al.place[6] = 9, 11, 13
+    for kind, x, y, found in (
+        ("code", 2, 8, True),
+        ("data", 0xFF0000, 0xFF0002, True),
+        ("data", 0xFF0000, 0xFF0000, False),  # equal, but the map says otherwise
+        ("imm32", 0xFF0000, 0xFF0000, True),  # an equal number
+        ("data", 4, 10, True),  # a base in code: the references say where
+        ("data", 5, 11, True),  # or its place
+        ("data", 5, 12, False),
+        ("data", 6, 13, True),  # data: its content does,
+        ("data", 6, 12, False),  # and the references do not
+        ("data", 8, 14, True),  # unless it has no place
+    ):
+        assert al.agrees(kind, x, y) is found
+
+
+def test_the_classes_of_the_bytes_and_of_the_rows() -> None:
+    a, at = cartridge(ROUTINES, TABLES)
+    more = ROUTINES | {"new": [0x4E71, 0x4840, 0x4841, 0x4842, RTS]}
+    more["count"] = [
+        0x3017,
+        0x5340,
+        0x4E71,
+        0x0C40,
+        0x0012,
+        0x6702,
+        0xD040,
+        0xD040,
+        RTS,
+    ]
+    b, there_at = cartridge(more, TABLES | {"added": table(70)})
+    al = aligned(a, b)
+    here, there = al.kinds
+    for kinds, p in ((here, al.a), (there, al.b)):
+        assert all(
+            bool(k) != bool(c) for k, c in zip(kinds, p.graph.covered, strict=True)
+        )
+    only = 1 + editions.DATA_CLASSES.index("only")
+    added = there_at["added"]
+    assert here[0] == there[0] == 1 + editions.DATA_CLASSES.index("same")
+    assert set(there[added : added + 0x80]) == {only}
+    assert all((k == only) == (y < 0) for k, y in zip(here, al.place, strict=True) if k)
+    row = next(r for r in al.rows() if r.get("a") == at["count"])
+    assert row["class"] == "changed"
+    assert (row["a_new"], row["b_new"]) == (2, 4)
+
+
+def test_through() -> None:
+    for ws, reg, mode in (
+        ((0x3018,), 0, 3),  # move.w (a0)+,d0
+        ((0x3018,), 1, 0),
+        ((0x3080,), 0, 2),  # move.w d0,(a0)
+        ((0x3080,), 1, 0),
+        ((0x3140, 4), 0, 5),  # move.w d0,4(a0)
+        ((0xD158,), 0, 3),  # add.w d0,(a0)+
+        ((0x5280,), 1, 0),  # addq.l #1,d0, whose size bits look like (a1)
+        ((0xD280,), 1, 0),  # add.l d0,d1
+        ((0xE0D0,), 0, 2),  # asr.w (a0)
+    ):
+        insn = callgraph.Graph(rom_of({0x200: words(*ws)}), "test").decode(0x200)
+        assert insn is not None
+        assert callgraph.through(insn, reg) == mode
+
+
+def bare(chunks: dict[int, bytes]) -> callgraph.Graph:
+    return callgraph.Graph(rom_of(chunks), "test")
+
+
+def test_where_tables_of_the_strict_rules_end() -> None:
+    # Self-relative words: the table ends at its lowest target above it, here an
+    # instruction whose own word would be an entry too.
+    g = bare({0x240: words(4, 0x3E), 0x244: words(0x007C, 0x0700, RTS), 0x280: LOOSE})
+    assert g.self_relative([0x240]) == {0x244, 0x280}
+    g.known = {0x242}
+    assert g.self_relative([0x240]) == {0x244}  # or where the walk found code
+    # Longwords: a target below the table ends nothing.
+    low = bare({0x210: LOOSE, 0x240: longs(0x210, 0x300), 0x300: LOOSE})
+    assert low.long_table(0x240) == [0x210, 0x300]
+    # Two levels: the first ends where a second begins, a second where the next one
+    # does, the last at the code.
+    two = {
+        0x240: words(4, 8),
+        0x244: words(0x0A, 0x30),
+        0x248: words(0x1C, 0x0C),  # read from $244 it would lead to $260
+        0x24E: words(0x0040, 0x0001, RTS),
+    } | dict.fromkeys((0x254, 0x260, 0x264, 0x266, 0x274, 0x288), LOOSE)
+    assert bare(two).nested_table(0x240) == [0x24E, 0x254, 0x264, 0x274]
+    # A word read before a jump that it does not serve is no such table.
+    jump = {0x200: words(0x303B, 0x003E, 0x4ED0)}  # move.w $240(pc,d0.w),d0; jmp (a0)
+    assert set(code_of(two | jump).code) == {0x200, 0x204}
+    # The words of one jump: jmp $240(pc,d0.w).
+    g = code_of(
+        {0x200: words(0x4EFB, 0x003E), 0x240: words(0x20, 0x30)}
+        | {0x260: LOOSE, 0x270: LOOSE}
+    )
+    assert {0x260, 0x270} <= set(g.code)
+
+
+def test_one_good_pointer_in_a_run_of_them() -> None:
+    # Two of three lead to code that nothing ends before: only the third is taken.
+    g = code_of(
+        {
+            0x200: words(0x4EB8, 0x0600, RTS),
+            0x400: longs(0x500, 0x520, 0x540),
+            0x500: LOOSE,
+            0x520: LOOSE,
+            0x53E: ENDED,
+            0x600: LOOSE,
+        }
+    )
+    assert set(g.routines) == {0x200, 0x540, 0x600}
+
+
+def test_a_pointer_needs_sound_code_that_can_start() -> None:
+    bad = words(0x4E71, 0xFFFF)  # nop, then no instruction
+    for chunks, found in (
+        ({0x400: longs(0x500, 0x510)}, {0x500, 0x510}),
+        ({0x400: longs(0x500, 0x520)}, {0x500, 0x520}),  # nothing ends before $520
+        ({0x400: longs(0x500, 0x602)}, {0x500}),  # in the middle of known code
+        ({0x400: longs(0x500, 0x530)}, {0x500}),  # no code
+    ):
+        rom = {
+            0x200: words(0x203C, 0, 0x400, 0x4EB8, 0x0600, RTS),  # move.l #$400,d0
+            0x600: LOOSE,
+            0x520: LOOSE,
+            0x530: bad,
+            0x4FE: ENDED,
+            0x50E: ENDED,
+            0x52E: words(RTS),
+        }
+        g = code_of(rom | chunks)
+        assert set(g.routines) - {0x200, 0x600} == found
+    # The same for one address: the table is of one.
+    for at, found in ((0x500, {0x500}), (0x520, set()), (0x530, set())):
+        g = code_of(rom | {0x200: words(0x203C, 0, at, 0x4EB8, 0x0600, RTS)})
+        assert set(g.routines) - {0x200, 0x600} == found
+
+
+def test_an_index_register_makes_a_table_only_for_pc() -> None:
+    # move.w (a3)+,d0 has no t(PC,Xn), though $204 would be one.
+    g = code_of({0x200: words(0x301B, 0x4E71, RTS)})
+    assert g.data_bases == set()
+
+
+def test_a_loop_that_never_reads_ends() -> None:
+    # lea $240.w,a0; bra to itself
+    g = code_of({0x200: words(0x41F8, 0x0240, 0x60FE)})
+    assert g.names_data(0x200, 0x240) == ""

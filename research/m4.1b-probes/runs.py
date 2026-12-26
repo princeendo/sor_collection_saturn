@@ -76,7 +76,12 @@ def main() -> None:
     print("\nby region, USA - Japan:", *DATA_CLASSES)
     for lo, hi in itertools.pairwise(REGIONS):
         c = Counter(kinds[lo:hi])
-        print(f"  {lo:06X}-{hi - 1:06X}", *(c[i + 1] for i in range(5)))
+        print(
+            f"  {lo:06X}-{hi - 1:06X}",
+            *(c[i + 1] for i in range(5)),
+            "=",
+            hi - lo - c[0],
+        )
     owner = al.a.owner
     by: dict[str, Counter[int]] = {k: Counter() for k in KINDS}
     of = {r: k for k, rs in KINDS.items() for r in rs}

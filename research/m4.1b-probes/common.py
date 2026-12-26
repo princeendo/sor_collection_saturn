@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ROMS = {
     "usa": ("ntsc-u", ROOT / "local/inputs/streets-of-rage-3-usa.md"),
     "jp": ("ntsc-j", ROOT / "local/inputs/bare-knuckle-3-japan.md"),
-    "eu": ("pal", ROOT / "local/inputs/streets-of-rage-3-europe.md"),
+    "eu": ("ntsc-u", ROOT / "local/inputs/streets-of-rage-3-europe.md"),
 }
 PLAY = ROOT / "research/experiments/EXP-0070/play-sor3.txt"
 ATTRACT = "60000:-"
@@ -65,23 +65,26 @@ class Used:
         self.ran = {pc for pc, modes in enumerate(self.modes) if modes}
 
 
-Job = tuple[str, str, str, list[str], str]  # edition, name, script, options, pokes
+Job = tuple[str, str, str, bool, str]  # edition, name, script, life held, pokes
 
 
 def run(jobs: Iterable[Job]) -> dict[str, Used | None]:
     """Each job's record, by "edition-name"; None when the 68000 faulted."""
 
     def one(job: Job) -> tuple[str, Path | None]:
-        edition, name, script, options, pokes = job
+        edition, name, script, held, pokes = job
         key = f"{edition}-{name}"
         used, log = out() / f"{key}.used", out() / f"{key}.log"
         if not (used.exists() and log.exists() and "faulted=" in log.read_text()):
             region, rom = ROMS[edition]
-            command = [str(out() / "used"), "--no-ppm", "--timing", "exact", *options]
+            command = [str(out() / "used"), "--no-ppm", "--timing", "exact"]
             folder = out() / f"{key}.run{os.getpid()}"
             done = subprocess.run(
                 [*command, region, str(rom), str(folder), *script.split()],
-                env=os.environ | {"USED_OUT": str(used), "USED_POKE": pokes},
+                env=os.environ
+                | {"USED_OUT": str(used), "USED_POKE": pokes}
+                | ({"USED_PAL": "1"} if edition == "eu" else {})
+                | ({"USED_LIFE": "1"} if held else {}),
                 capture_output=True,
                 text=True,
                 check=False,
@@ -98,8 +101,8 @@ def two_runs(edition: str) -> list[Used]:
     """60,000 frames of the attract mode, and 49,500 of simple play, life held."""
     found = run(
         [
-            (edition, "attract", ATTRACT, [], ""),
-            (edition, "play", PLAY.read_text(), ["--hold-life"], ""),
+            (edition, "attract", ATTRACT, False, ""),
+            (edition, "play", PLAY.read_text(), True, ""),
         ]
     )
     assert None not in found.values(), found

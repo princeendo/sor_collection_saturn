@@ -1,11 +1,12 @@
 /*
- * M4.1b: run_mdrt (its commit is in build.sh), which also records, for every address of
+ * M4.1b: run_mdrt, which also records, for every address of
  * the cartridge, in USED_OUT (little-endian, one entry per byte of 4 MiB each):
  *   u64  the modes ($FFFB00 / 2) in which the instruction there started;
  *   u32  the instruction that last read the byte as data;
  *   u8   1 when DMA read it.
  * USED_POKE="FRAME ADDR WORD ..." (FRAME decimal, the rest hex) writes words to work
- * RAM before a frame: it starts a section or a scene. Built by build.sh.
+ * RAM before a frame: it starts a section or a scene. USED_PAL=1 is a European
+ * console. USED_LIFE=1 holds both players' life full. Built by build.sh.
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -44,12 +45,29 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     if (s_pc < ROM_MAX) s_modes[s_pc] |= UINT64_C(1) << (mode < 63u ? mode : 63u);
 }
 
+/* Life is the byte +$6C of the objects $FFDF00 and $FFE000, full at the byte +$6D. Held
+ * only in play (mode $0E) and while the player's state is of a living one (below $5A). */
+static void used_hold_life(uint8_t *wram) {
+    if (wram[0xFB00u] != 0u || wram[0xFB01u] != 0x0Eu) return;
+    for (uint32_t obj = 0xDF00u; obj <= 0xE000u; obj += 0x100u) {
+        const uint16_t state = (uint16_t)(wram[obj] << 8 | wram[obj + 1u]);
+        const uint8_t full = wram[obj + 0x6Du];
+        if (state != 0u && state < 0x5Au && wram[obj + 0x6Cu] >= 1u && wram[obj + 0x6Cu] < full)
+            wram[obj + 0x6Cu] = full;
+    }
+}
+
 bool mdrt_whole_tick(md_system_t *sys, unsigned frame) {
     if (frame == 1u) {
         s_sys = sys;
         mdrt_trace_rom_read = used_read;
         mdrt_trace_dma = used_dma;
+        if (getenv("USED_PAL") != NULL) {
+            sys->region_reg = 0xE0u;
+            sys->vdp.pal_mode = true;
+        }
     }
+    if (getenv("USED_LIFE") != NULL) used_hold_life(sys->wram);
     const char *at = getenv("USED_POKE");
     unsigned when, addr, word;
     int n;

@@ -7,6 +7,8 @@ from collections import Counter
 from common import aligned, second_controls
 from tools.decomp.editions import RAM
 
+PACK = ((0x200, 0x4D400), (0x114BC0, 0x131800))
+
 
 def main() -> None:
     al = aligned("usa", "jp")
@@ -93,11 +95,23 @@ def main() -> None:
         print(len(p.graph.routines) - how["call"] - how["vector"])
 
     usa, extra = len(a.owner), len(alone_b)
-    print("\nC bytes per instruction, editions, C, image, left for the core pack")
+    # The two parts of a core pack that are known: program tables, animation data.
+    pack = [hi - lo - kinds[lo:hi].count(0) for lo, hi in PACK]
+    print("\nat least in the core pack:", *pack, "=", sum(pack))
+    print(
+        "C bytes per instruction, editions, C, image, left for the core pack, missing"
+    )
     for rate in (7.0, 7.45, 8.36, 8.73, 8.91, 9.04):
         for label, n in (("USA", usa), ("all", usa + extra)):
             c = round(rate * n)
-            print(f"  {rate} {label} {c} {c + 77_914} {999_424 - 325_488 - c - 77_914}")
+            left = 999_424 - 325_488 - c - 77_914
+            print(f"  {rate} {label} {c} {c + 77_914} {left} {sum(pack) - left}")
+        print(
+            "    Japan's own:",
+            round(rate * extra),
+            "the USA's:",
+            round(rate * len(alone_a)),
+        )
 
 
 main()
