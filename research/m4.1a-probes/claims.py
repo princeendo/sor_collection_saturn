@@ -1298,7 +1298,7 @@ def ends():
     """How a cleared section ends with one and two players, no pads: $FF8823 set by hand,
     and $FFF50E where the game's own table has 1. Each case prints the frames to the fade,
     the picture's left edge and each player's place, depth and +$AF then. "target": the section's word in the
-    table of $008214. "held": kept standing for 1,000 frames. In 3.1 the player is put past
+    table of $008214. "held": kept standing until the fade, for 1,000 frames at most. In 3.1 the player is put past
     the target, at four depths, and kept there for 100 frames.
     Then the countdown of 5.0 with one and two players."""
     for g in "uej":
