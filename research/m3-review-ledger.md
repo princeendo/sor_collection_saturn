@@ -244,3 +244,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 17 | `88fb85e3` (branch) | 1: a refused `$2xx` answers 0, not -1 | 2: `$320` left out of the effects; a fade figure true only early in the song | No | Sent to the author; the driver's inner behaviour moved to a list for `M4.1d-sound` |
 | `M4.1a-ref` | 18 | `5ae020eb` (branch) | 1: examples of where the game stops or fades its music read as the whole list | 1: the same | No | Fixed on the branch |
 | `M4.1a-ref` | 19 | `b1ea8cdc` (branch) | 1: the choice of way in 4.0 holds for one player only | 0 | No | Fixed on the branch, with a section on two players |
+| `M4.1a-ref` | 20 | `562976bf` (branch) | 1: 5.0 is not free of every refusal of a continue | 3: the same; what the end of a section waits for; the arguments of two probes | No | Fixed on the branch |
