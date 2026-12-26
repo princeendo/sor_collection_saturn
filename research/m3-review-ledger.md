@@ -264,3 +264,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 36 | `6dca6b0f` (branch) | 0 | 1: "state 8 is out" is false for kind `$4A` of 6.4, which gets up again | No | Fixed on the branch |
 | `M3.3-cdread` | 2 | `1ee00a6c` (branch) | 4: the covers' message hid the launch's fault; a silent pack read under music never counted; a refused music read held each frame half a second; a stale note | 4: the same hidden fault; "every screen" untrue; a song's start gives up; a log line | No | Fixed on the branch |
 | `M3.3-cdread` | 3 | `984fb871` (branch) | 2: a CD block that is only busy stopped a song or failed a pack; a song's failed read shows no fault | 2: the Sound Room could blame the disc for a damaged bank; how long a command is sent again | No | Fixed on the branch |
+| `M3.3-cdread` | 4 | `e0506a01` (branch) | 1: a late answer to the taking of a sector lost it, and the music with it | 0 | No | Fixed on the branch |
