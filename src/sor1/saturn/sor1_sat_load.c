@@ -1,6 +1,6 @@
 /*
  * SoR1's packs (M3.3-load): all four are read once at boot and stay (D-139). After
- * sor1_sat_load_done only the music may read the disc: sor1_sat_cd.c reports each read here,
+ * sor1_sat_load_done only the music may read the disc: sat_cd.c reports each play here,
  * a directory's too, and every other one is counted.
  *
  * No Yaul here: tests/c/test_sor1_sat_load.c runs it against stubs.

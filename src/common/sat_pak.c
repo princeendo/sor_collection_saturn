@@ -5,8 +5,10 @@
 #include <yaul.h>
 
 #include "boot_handoff.h"
+#include "sat_cd.h"
 
 static bool s_ready;
+static bool s_unread; /* a listing's sector */
 
 /* One listing's files into the table. The listing (SAT_PAK_LIST_MAX
  * Yaul entries, 6 KiB) and its compacted copy use the Low WRAM scratch,
@@ -27,6 +29,19 @@ static bool add_listing(const char *dir, const cdfs_filelist_t *list, sat_pak_fi
     return sat_pak_table_add(dir, files, n);
 }
 
+/* cdfs's sector reader. cdfs is not told of a failure and walks what it is given: a
+ * directory sector with no entries that says the directory is one sector long ends the walk. */
+static void
+list_sector_read(sector_t sector, void *ptr)
+{
+    if (!s_unread && sat_cd_read(sector + 150u, 1u, ptr)) {
+        return;
+    }
+    s_unread = true;
+    memset(ptr, 0, 2048u);
+    ((uint8_t *)ptr)[16] = 2048u >> 8;
+}
+
 bool
 sat_pak_init(void)
 {
@@ -36,12 +51,12 @@ sat_pak_init(void)
     _Static_assert(SAT_PAK_LIST_MAX * (sizeof(cdfs_filelist_entry_t) + sizeof(sat_pak_file_t)) <= SAT_LOW_SCRATCH_SIZE,
                    "listing fits the scratch");
     cdfs_filelist_t list;
-    sat_pak_cd_range(0u, 0u); /* the listing's reads: a range a last program left would block them */
     s_ready = false;
+    s_unread = !sat_cd_reset();
     sat_pak_table_reset();
-    cdfs_filelist_default_init(&list, entries, SAT_PAK_LIST_MAX);
+    cdfs_filelist_init(&list, entries, list_sector_read, SAT_PAK_LIST_MAX);
     cdfs_filelist_root_read(&list);
-    if (list.entries_count == 0u) return false;
+    if (s_unread || list.entries_count == 0u) return false;
     uint32_t ndirs = 0;
     for (uint32_t i = 0; i < list.entries_count; i++) {
         if (list.entries[i].type != CDFS_ENTRY_TYPE_DIRECTORY) continue;
@@ -50,12 +65,12 @@ sat_pak_init(void)
     }
     if (!add_listing("", &list, files)) return false;
     for (uint32_t i = 0; i < ndirs; i++) {
-        cdfs_filelist_default_init(&list, entries, SAT_PAK_LIST_MAX);
+        cdfs_filelist_init(&list, entries, list_sector_read, SAT_PAK_LIST_MAX);
         cdfs_filelist_read(&list, dirs[i]);
         if (!add_listing(dirs[i].name, &list, files)) return false;
     }
-    s_ready = true;
-    return true;
+    s_ready = !s_unread;
+    return s_ready;
 }
 
 bool
@@ -67,21 +82,5 @@ sat_pak_find(const char *name, sat_pak_loc_t *loc)
 bool
 sat_pak_read(uint32_t fad, uint32_t size, void *dst)
 {
-    if (size == 0u) {
-        return true;
-    }
-    sat_pak_cd_range(fad, sat_pak_sector_round(size) / 2048u);
-    return cd_block_sectors_read((fad_t)fad, dst, sat_pak_sector_round(size)) == 0;
-}
-
-void
-sat_pak_cd_range(uint32_t fad, uint32_t sectors)
-{
-    enum { FILTER_FAD_RANGE = 0x40u };
-    if (sectors == 0u) {
-        (void)cd_block_cmd_filter_mode_set(0u, 0u);
-        return;
-    }
-    (void)cd_block_cmd_filter_range_set(0u, (fad_t)fad, sectors);
-    (void)cd_block_cmd_filter_mode_set(FILTER_FAD_RANGE, 0u);
+    return sat_cd_read(fad, sat_pak_sector_round(size) / 2048u, dst);
 }

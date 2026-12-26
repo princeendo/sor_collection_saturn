@@ -35,6 +35,7 @@
 #include "boot_handoff.h"
 #include "sat_audio.h"
 #include "sat_bup.h"
+#include "sat_cd.h"
 #include "sat_diag.h"
 #include "sat_exec.h"
 #include "sat_heap.h"
@@ -197,6 +198,8 @@ static void print_pack_fault(void) {
     if (l->fault == SOR1_PACK_TOO_LARGE) {
         sat_video_text_printf("\n  %lu bytes, room for %lu\n", (unsigned long)l->size, (unsigned long)l->room);
     }
+    sat_video_text_puts("\n");
+    sat_video_text_puts(sat_cd_fault_text());
 }
 
 static __attribute__((noreturn)) void halt_loop(void) {

@@ -5,6 +5,7 @@
 #include <yaul.h>
 
 #include "boot_handoff.h"
+#include "sat_cd.h"
 #include "sat_crc32.h"
 #include "sat_hw.h"
 #include "sat_pak.h"
@@ -497,9 +498,7 @@ cd_play(uint32_t first_sector, uint32_t end_sector)
     s_bgm.next_sector = first_sector;
     s_bgm.end_sector = end_sector;
     s_bgm.st.cd_restarts++;
-    sat_pak_cd_range(s_bgm.fad + first_sector, end_sector - first_sector);
-    return cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
-        cd_block_cmd_disk_play(0, (fad_t)(s_bgm.fad + first_sector), (int32_t)(end_sector - first_sector)) == 0;
+    return sat_cd_play(s_bgm.fad + first_sector, end_sector - first_sector);
 }
 
 static uint32_t s_fill; /* the FIFO's fill at the last fifo_pump */
@@ -522,13 +521,10 @@ cd_pump(void)
 {
     uint32_t moved = 0u;
     while (s_bgm.count < RING_SECTORS && s_bgm.next_sector < s_bgm.end_sector && moved < FRAME_SECTOR_LIMIT) {
-        if (cd_block_cmd_sector_number_get(0) <= 0) {
-            break;
-        }
         const uint32_t slot = (s_bgm.head + s_bgm.count) % RING_SECTORS;
-        uint8_t *const dst = (uint8_t *)SAT_LOW_STREAM_ADDR + slot * ADP_SECTOR;
-        if (cd_block_transfer_data(0, 0, dst, ADP_SECTOR) != 0) {
-            s_bgm.st.cd_errors++;
+        const int got = sat_cd_take((uint8_t *)SAT_LOW_STREAM_ADDR + slot * ADP_SECTOR);
+        if (got <= 0) {
+            s_bgm.st.cd_errors += got < 0;
             break;
         }
         s_bgm.used[slot] = 0u;
@@ -743,7 +739,7 @@ start_fail(void)
 {
     s_start.phase = START_NONE;
     s_start.failed = true;
-    (void)cd_block_cmd_selector_reset(0, 0);
+    sat_cd_stop();
 }
 
 /* The header's and the loop head's sectors into the scratch buffer. */
@@ -753,10 +749,11 @@ head_pump(void)
     uint8_t *const buf = (uint8_t *)SAT_LOW_SCRATCH_ADDR;
     uint32_t moved = 0u;
     while (s_bgm.next_sector < ADP_BODY_SECTOR && moved < HEAD_SECTOR_LIMIT) {
-        if (cd_block_cmd_sector_number_get(0) <= 0) {
+        const int got = sat_cd_take(buf + s_bgm.next_sector * ADP_SECTOR);
+        if (got == 0) {
             break;
         }
-        if (cd_block_transfer_data(0, 0, buf + s_bgm.next_sector * ADP_SECTOR, ADP_SECTOR) != 0) {
+        if (got < 0) {
             s_bgm.st.cd_errors++;
             return false;
         }
@@ -861,7 +858,7 @@ sat_audio_bgm_start(const char *path)
     /* The FIFO is emptied once the stop's ack is in (START_HEAD's end). */
     s_start.size = loc.size;
     if (!cd_play(0u, (loc.size + ADP_SECTOR - 1u) / ADP_SECTOR)) {
-        (void)cd_block_cmd_selector_reset(0, 0);
+        sat_cd_stop();
         return false;
     }
     s_start.phase = START_HEAD;
@@ -882,7 +879,7 @@ sat_audio_bgm_stop(void)
     s_start.failed = false;
     if (s_start.phase != START_NONE) {
         s_start.phase = START_NONE;
-        (void)cd_block_cmd_selector_reset(0, 0);
+        sat_cd_stop();
     }
     s_fade_every = 0u;
     if (!s_bgm.on) {
@@ -891,7 +888,7 @@ sat_audio_bgm_stop(void)
     s_bgm.on = false;
     s_paused = false; /* stop ends a pause (the program keys the slots on) */
     (void)post_nowait(CMD_STOP); /* the next post waits for its ack */
-    (void)cd_block_cmd_selector_reset(0, 0);
+    sat_cd_stop();
 }
 
 /* The stream holds this much and more before a pack read takes the CD, and
@@ -916,9 +913,7 @@ pak_step(void)
         if (s_bgm.on && (s_bgm.count < PAK_START_RING || s_fill < PAK_START_FIFO)) {
             return false; /* the stream fills first */
         }
-        sat_pak_cd_range(s_pak.fad + s_pak.done, s_pak.sectors - s_pak.done);
-        s_pak.started = cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
-            cd_block_cmd_disk_play(0, (fad_t)(s_pak.fad + s_pak.done), (int32_t)(s_pak.sectors - s_pak.done)) == 0;
+        s_pak.started = sat_cd_play(s_pak.fad + s_pak.done, s_pak.sectors - s_pak.done);
         if (!s_pak.started) {
             s_pak.on = false;
             s_pak.failed = true;
@@ -927,10 +922,11 @@ pak_step(void)
         }
     }
     for (uint32_t moved = 0u; s_pak.done < s_pak.sectors && moved < FRAME_SECTOR_LIMIT; moved++) {
-        if (cd_block_cmd_sector_number_get(0) <= 0) {
+        const int got = sat_cd_take(s_pak.dst + s_pak.done * ADP_SECTOR);
+        if (got == 0) {
             break;
         }
-        if (cd_block_transfer_data(0, 0, s_pak.dst + s_pak.done * ADP_SECTOR, ADP_SECTOR) != 0) {
+        if (got < 0) {
             s_pak.failed = true;
             s_pak.done = s_pak.sectors;
             break;
@@ -982,7 +978,7 @@ void
 sat_audio_pak_cancel(void)
 {
     if (s_pak.on && s_pak.started) {
-        (void)cd_block_cmd_selector_reset(0, 0);
+        sat_cd_stop();
         stream_resume();
     }
     s_pak.on = s_pak.started = false;
@@ -1090,7 +1086,7 @@ bool
 sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
 {
     if (s_pak.started) { /* an asynchronous read goes on after this one */
-        (void)cd_block_cmd_selector_reset(0, 0);
+        sat_cd_stop();
         s_pak.started = false;
     }
     char restart[sizeof(s_start.path)];
@@ -1107,14 +1103,11 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
          * come; the FIFO is fed from the ring after each. */
         s_pak_reading = true;
         const uint32_t sectors = sat_pak_sector_round(size) / ADP_SECTOR;
-        sat_pak_cd_range(fad, sectors);
-        ok = cd_block_cmd_selector_reset(0, 0) == 0 && cd_block_cmd_cd_dev_connection_set(0) == 0 &&
-            cd_block_cmd_disk_play(0, (fad_t)fad, (int32_t)sectors) == 0;
+        ok = sat_cd_play(fad, sectors);
         for (uint32_t done = 0u; ok && done < sectors;) {
-            if (cd_block_cmd_sector_number_get(0) > 0) {
-                ok = cd_block_transfer_data(0, 0, (uint8_t *)dst + done * ADP_SECTOR, ADP_SECTOR) == 0;
-                done++;
-            }
+            const int got = sat_cd_take((uint8_t *)dst + done * ADP_SECTOR);
+            ok = got >= 0;
+            done += got > 0;
             const uint32_t fill = fifo_pump();
             if (fill < s_bgm.st.fifo_min) {
                 s_bgm.st.fifo_min = fill;

@@ -16,6 +16,7 @@
 
 #include "boot_handoff.h"
 #include "sat_bup.h"
+#include "sat_cd.h"
 #include "sat_crc32.h"
 #include "sat_diag.h"
 #include "sat_exec.h"
@@ -399,6 +400,7 @@ main(void)
         sat_video_text_puts("\n  SoR Collection - M0 stub shelf\n\n");
         if (problem != NULL) {
             sat_video_text_printf("  DISC PROBLEM: %s\n", problem);
+            sat_video_text_puts(sat_cd_fault_text());
         }
         for (unsigned i = 0; i < 3u; i++) {
             const bool present = h->bins[EXEC_TARGET_SOR1 + i].fad != 0u;

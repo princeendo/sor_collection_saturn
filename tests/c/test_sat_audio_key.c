@@ -16,12 +16,6 @@ static uint16_t bus_read(uint32_t at);
 #define MEMORY_READ(size, at)       bus_read((uint32_t)(at))
 #define MEMORY_WRITE(size, at, v)   bus_write((uint32_t)(at), (uint16_t)(v))
 #define cpu_frt_count_get           only_through_sat_hw_frt /* interrupts masked */
-typedef uint32_t fad_t;
-#define cd_block_cmd_selector_reset(a, b)     0
-#define cd_block_cmd_cd_dev_connection_set(a) 0
-#define cd_block_cmd_disk_play(a, b, c)       0
-#define cd_block_cmd_sector_number_get(a)     0
-#define cd_block_transfer_data(a, b, c, d)    ((void)(c), 0)
 
 #include "sat_audio.h"
 #include "boot_handoff.h"
@@ -37,7 +31,9 @@ uint32_t sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx) { load(c
 void sat_hw_sound_load_program(const uint8_t *prog, size_t size) { g_program = size == sizeof k_scsp_drv68k ? prog : NULL; }
 bool sat_pak_find(const char *name, sat_pak_loc_t *loc) { (void)name, (void)loc; return false; }
 bool sat_pak_read(uint32_t fad, uint32_t size, void *dst) { (void)fad, (void)size, (void)dst; return false; }
-void sat_pak_cd_range(uint32_t fad, uint32_t sectors) { (void)fad, (void)sectors; }
+bool sat_cd_play(uint32_t fad, uint32_t sectors) { (void)fad, (void)sectors; return true; }
+int sat_cd_take(void *dst) { (void)dst; return 0; }
+void sat_cd_stop(void) {}
 
 enum { SAMPLE_TICKS = 5 }; /* 1/44,100 s in FRT/128 ticks of 4.76 us, rounded up */
 static bool g_on[32], g_execute, g_bit[32];
