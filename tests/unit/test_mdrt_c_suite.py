@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -11,6 +12,11 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MDRT_DIR = REPO_ROOT / "tools" / "host_ref" / "mdrt"
 NATIVE_DIR = REPO_ROOT / "tools" / "host_ref" / "sor2_lifted_seed"
+# The FM channels that SOR1.BIN plays over a stream, as its Makefile gives them.
+SOR1_FX_MASK = re.findall(
+    r"-DSAT_AUDIO_FX_FM_MASK=\S+",
+    (REPO_ROOT / "saturn" / "disc" / "Makefile").read_text(encoding="utf-8"),
+)
 FORBIDDEN_PORTABILITY_TOKENS = ("stdio.h", "malloc", "calloc", "realloc", "free")
 
 
@@ -117,6 +123,16 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
             "tests/c/test_sat_audio_key.c",
             ("src/audio/ym_scsp.c", "src/common/sat_crc32.c"),
         ),
+        (
+            "tests/c/test_sat_audio_key.c",
+            (
+                "src/audio/ym_scsp.c",
+                "src/common/sat_crc32.c",
+                "-DFX_FM4=1",
+                *SOR1_FX_MASK,
+            ),
+        ),
+        ("tests/c/test_sat_hw_frt.c", ()),
         ("tests/c/test_sor1_sat_sound.c", ("src/common/sor_game_mem.c",)),
         ("tests/c/test_sor1_sat_provider.c", ("src/common/sor_game_mem.c",)),
         ("tests/c/test_sor2_sat_provider.c", ()),
@@ -179,7 +195,7 @@ def test_mdrt_c_unit_suites_compile_and_pass(
         f"-I{REPO_ROOT / 'src' / 'sor2' / 'sound'}",
         f"-I{REPO_ROOT / 'tests' / 'parity' / 'host_yaul'}",
         str(REPO_ROOT / test_rel),
-        *(str(REPO_ROOT / src) for src in srcs),
+        *(src if src.startswith("-D") else str(REPO_ROOT / src) for src in srcs),
         "-o",
         str(exe),
     ]

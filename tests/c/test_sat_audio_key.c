@@ -107,6 +107,17 @@ int main(void) {
             assert(g_words[s][0x0E / 2] == 0u && g_words[s][0x12 / 2] == 0u && g_words[s][0x14 / 2] == 0u);
         }
     }
+    /* Over a stream: *SoR2*'s effects have FM channel 3; *SoR1*'s, by its Makefile's mask, 3 and 4. */
+#ifndef FX_FM4
+#define FX_FM4 0
+#endif
+    for (unsigned channel = 0; channel < 6u; channel++) {
+        memset(g_bit, 0, sizeof g_bit);
+        sat_audio_fx_reg(0u, 0x28u, (uint8_t)(0xF0u | (channel + channel / 3u)));
+        sat_audio_fx_flush();
+        const bool sounds = channel == 2u || (channel == 3u && FX_FM4);
+        for (unsigned op = 0; op < 4u; op++) assert(g_bit[channel + 6u * op] == sounds);
+    }
     /* Synthesized: a sample's length by its pitch, and its cut. */
     static const sat_sfx_entry_t k_slow[1] = { { .samples = 2516u, .level = 5u, .pitch = 0x71ACu } }; /* OCT -2: 15,651 Hz */
     memcpy(s_sfx_table, k_slow, sizeof k_slow);

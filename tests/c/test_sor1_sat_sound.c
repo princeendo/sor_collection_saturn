@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <yaul.h>
+#define cpu_frt_count_get only_through_sat_hw_frt /* interrupts masked */
 #include "../../src/sor1/saturn/sor1_sat_sound.c"
 
 /* --- the driver: one frame is what s_play does --- */
