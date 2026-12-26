@@ -40,6 +40,7 @@ def aligned(a: str, b: str) -> Alignment:
 
 # The loop that sums the cartridge at power-on reads every byte.
 CHECKSUM = 0x000374
+SOUND = range(0x1A8000, 0x1D0000)  # the driver, its songs and the Z80's program
 REGIONS = (0x200, 0x4D400, 0x50000, 0x114BC0, 0x131800, 0x18E3BE, 0x1A8000, 0x1D0000)
 REGIONS += (0x200000, 0x230000, 0x2F8D00, 0x300000)
 

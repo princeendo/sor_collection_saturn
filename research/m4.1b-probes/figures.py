@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import struct
 from collections import Counter
 
 from common import ROOT, aligned, second_controls
@@ -23,6 +24,16 @@ def rows_alone(p: Program, start: int, alone: set[int]) -> list[list[int]]:
             else:
                 out.append([pc])
     return out
+
+
+BANKS = range(0x1D0000, 0x200000, 0x8000)
+
+
+def samples(rom: bytes, bank: int) -> list[tuple[int, int]]:
+    """Address and bytes of each sample of one of the six banks that the Z80's program
+    reads (its $0490 and $04E5): 16 entries, two words with the low byte first."""
+    entries = struct.iter_unpack("<HH", rom[bank : bank + 0x40])
+    return [(bank + at - 0x8000, n) for at, n in entries if at]
 
 
 def sor2_not_code() -> None:
@@ -99,6 +110,27 @@ def main() -> None:
             for p, q in zip(divmod(rom[x], 16), divmod(other[al.place[x]], 16)):  # noqa: B905
                 pixels, edge = pixels + (p != q), edge + ((p == 0) != (q == 0))
     print("changed pixels in 050000-0B3FFF:", pixels, "of them at an edge:", edge)
+
+    ours, theirs = (
+        [[p.rom[x : x + n] for x, n in samples(p.rom, bank)] for bank in BANKS]
+        for p in (a, b)
+    )
+    print("samples, a bank: how many, bytes with the table; behind them")
+    for p in (a, b):
+        for bank in BANKS:
+            found = samples(p.rom, bank)
+            end = max(start + size for start, size in found)
+            tail = p.rom[end : bank + 0x8000]
+            print(f"  {p.name} {bank:06X} {len(found)} {end - bank};", end=" ")
+            print(len(tail), "B, all FF" if set(tail) <= {0xFF} else "B, other")
+    for n, bank in enumerate(BANKS):
+        print(f"  {bank:06X} equal by number", end=" ")
+        print(sum(x == y for x, y in zip(ours[n], theirs[n])))  # noqa: B905
+    for p, here, there in ((a, ours, theirs), (b, theirs, ours)):
+        every = {x for bank_samples in there for x in bank_samples}
+        lone = [x for bank_samples in here for x in bank_samples if x not in every]
+        print(f"  {p.name} samples that the other lacks", len(lone), end=" of ")
+        print(sum(map(len, here)), "with", sum(map(len, lone)), "B")
 
     ram = {x: y for x, y in al.refs.items() if x >= RAM}
     moved = [f"{x:06X}>{y:06X}" for x, y in sorted(ram.items()) if x != y]

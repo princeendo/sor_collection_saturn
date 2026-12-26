@@ -5,11 +5,10 @@ from __future__ import annotations
 import itertools
 from collections import Counter
 
-from common import CHECKSUM, REGIONS, aligned, program, two_runs
+from common import CHECKSUM, REGIONS, SOUND, aligned, program, two_runs
 from tools.decomp.editions import DATA_CLASSES, Program, blank
 from tools.decomp.m68k_decode import KIND_JUMP, KIND_RETURN
 
-SOUND = range(0x1A8000, 0x1D0000)
 # The USA routines that read each kind (what each does was read in its code).
 KINDS = {
     "art, plain (DMA)": (),
@@ -23,6 +22,7 @@ KINDS = {
     "ASCII text and font": (0x04A000, 0x04A126),
     "recorded pads": (0x000F06,),
     "Z80 program": (0x1A8A42,),
+    "songs and effects": (),  # any other routine in SOUND
 }
 
 
@@ -64,6 +64,7 @@ def main() -> None:
             f" {sum(g.code.values())} B of code,"
             f" {sum(n for pc, n in g.code.items() if pc in SOUND)} B of them sound;"
             f" ran {[len(u.ran) for u in runs]}, both {len(ran)},"
+            f" of them sound {sum(pc in SOUND for pc in ran)},"
             f" not listed {len(ran - set(g.code))};"
             f" entries that ran {len(ran & set(g.routines))};"
             f" code bytes read as data {len(read)}, by"
@@ -119,6 +120,8 @@ def main() -> None:
         elif readers and readers[0] is not None:
             if readers[0] in of:
                 by[of[readers[0]]][kinds[x]] += 1
+            elif readers[0] in SOUND:
+                by["songs and effects"][kinds[x]] += 1
             else:
                 rest[f"{readers[0]:06X}"] += 1
     print("\nby kind, bytes that the two USA runs read:", *DATA_CLASSES)

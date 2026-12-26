@@ -11,6 +11,7 @@ from collections import Counter
 from common import (
     CHECKSUM,
     REGIONS,
+    SOUND,
     Job,
     Used,
     aligned,
@@ -114,11 +115,20 @@ def main() -> None:
         [f"{x:06X}" for x in sorted(set(modes) - listed)],
     )
     print("FF in runs of 32 or more", len(ff), "of them read in any run", len(read))
+    first = [x for x in sorted(read) if x - 1 not in read]
+    print("  read from", *(f"{x:06X}" for x in first))
     only = {x for x in ff if kinds[x] == 1 + DATA_CLASSES.index("only")}
     print("  only in the USA", len(only), "read", len(only & read))
     for lo, hi in itertools.pairwise(REGIONS):
         here = {x for x in ff if lo <= x < hi}
         print(f"  {lo:06X}-{hi - 1:06X} {len(here)} read {len(here & read)}")
+    driver = listed.intersection(SOUND)
+    print("sound driver:", len(driver), "instructions, ran", len(driver & set(modes)))
+    for end in (0x2AD8, 0x2F04):
+        some = [pc for pc in listed if 0x2A40 <= pc < end]
+        print(
+            f"from 002A40 to {end:06X}", len(some), "ran", sum(x in modes for x in some)
+        )
     seen = 0
     for bits in modes.values():
         seen |= bits
@@ -180,6 +190,7 @@ def main() -> None:
         alone = {pc for pc in some if not modes[pc] & ~mask}
         print(f"  {name}: {len(some)} ran, not in play; on this only {len(alone)}")
     pad = second_controls(aligned("usa", "jp"))[1]
+    print("sound driver, counted for play:", len(driver & resident))
     both = len(pad & (ran | called_by))
     print("second controls:", len(pad), "of them counted for screens", both)
     never = listed - resident - ran - called_by

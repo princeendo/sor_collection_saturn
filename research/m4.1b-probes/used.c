@@ -6,7 +6,8 @@
  *   u8   1 when DMA read it.
  * USED_POKE="FRAME ADDR WORD ..." (FRAME decimal, the rest hex) writes words to work
  * RAM before a frame: it starts a section or a scene. USED_PAL=1 is a European
- * console. USED_LIFE=1 holds both players' life full. Built by build.sh.
+ * console. USED_LIFE=1 holds both players' life full. The Z80's answer to the sound
+ * driver is always given. The Z80's own reads are not recorded. Built by build.sh.
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -68,6 +69,9 @@ bool mdrt_whole_tick(md_system_t *sys, unsigned frame) {
         }
     }
     if (getenv("USED_LIFE") != NULL) used_hold_life(sys->wram);
+    /* The Z80's answer (run_mdrt has no Z80): it took the block. Without it the sound driver,
+     * which is 68000 code, waits for ever. $C3 is the first byte of the Z80's program. */
+    if (sys->zram[0] == 0xC3u) sys->zram[4] = 0u;
     const char *at = getenv("USED_POKE");
     unsigned when, addr, word;
     int n;
