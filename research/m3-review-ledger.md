@@ -207,3 +207,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-emulator` | 4 | `b8ae14a3` (branch) | 0 | 4: *SoR1*'s old status and "zero CD reads" on the site; one overrun without its figure; the range of late ticks | No | Fixed on the branch |
 | `M4.1a-ref` | 3 | `ebec749a` (branch) | 0 | 3: 35 sections run, not 33; the opening scene only on a start at stage 0; three labels older than the probes | No | Being fixed |
 | `M4.1b-editions` | 2 | `d98489ac` (branch) | 2: small data tables listed as code; tables named by a base inside code not compared | 3: one of Europe's tables misread; an old sum; commits that no branch holds | No | Being fixed |
+| `M3.3-emulator` | 5 | `6317d268` (branch) | 1: two overrun figures from runs before the last change of the programs | 0 | No | Both run again on the final programs: 4 and 10 lines |
