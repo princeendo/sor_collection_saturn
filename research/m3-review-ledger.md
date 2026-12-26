@@ -221,3 +221,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1b-editions` | 4 | `264bb06a` (branch) | 1: the record names the commit before the one its figures come from | 1: the same | No | Fixed on the branch |
 | `M4.1b-editions` | 5 | `dfd7000e` (branch) | 0 | 2: the 409,600 B limit on the image left out of the recommendations; loading one edition's own code not weighed | No | Being fixed |
 | `M4.1a-ref` | 7 | `97ff9802` (branch) | 1: the map does not say when an enemy is out, and its life misleads | 3: mode `$34` is not only a game over; the 68000 plays the music, against D-062; limits missing from "Not done" | No | Being fixed |
+| `M4.1b-editions` | 6 | `f87d720f` (branch) | 3: a fourth place holds the image limit; the 508 KiB case; an address in a table row | 2: the same fourth place; what a program for each edition saves | No | Being fixed |
