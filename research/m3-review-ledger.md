@@ -224,3 +224,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1b-editions` | 6 | `f87d720f` (branch) | 3: a fourth place holds the image limit; the 508 KiB case; an address in a table row | 2: the same fourth place; what a program for each edition saves | No | Being fixed |
 | `M4.1b-editions` | 7 | `4ffb17c0` (branch) | 1: mode `$34` is the score ranking, not "game over" | 0 | No | Being fixed |
 | `M4.1b-editions` | 8 | `fb085346` (branch) | 0 | 1: the record does not say that the pictures behind the mode names were made by hand, nor that one name is from code | No | Being fixed |
+| `M4.1a-ref` | 8 | `e386ce92` (branch) | 1: the rule for enemies stalls a bot on those that wait behind the wall | 2: two documents still give the Z80 the music; the driver's cost missing from the limits | No | Being fixed |
