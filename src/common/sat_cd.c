@@ -104,7 +104,7 @@ command(sat_cd_step_t step, uint16_t done, const uint16_t cr[4], uint16_t *cr4)
         for (unsigned i = 0; i < 4u; i++) {
             MEMORY_WRITE(16, CD_CR1 + 4u * i, cr[i]);
         }
-        const bool answered = hirq_wait(HIRQ_CMOK, s_patience);
+        const bool answered = hirq_wait(HIRQ_CMOK, STEP_TICKS); /* it was sent: giving up could lose a sector */
         cr1 = MEMORY_READ(16, CD_CR1);
         const uint16_t last = MEMORY_READ(16, CD_CR1 + 12u);
         if (answered && ((cr1 >> 8) & STATUS_WAIT) == 0u) {

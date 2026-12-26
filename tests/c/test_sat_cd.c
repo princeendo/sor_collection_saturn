@@ -21,8 +21,8 @@ static struct {
     uint16_t hirq, cr[4], answer[4], words;
     uint32_t now, busy_until, seek_until, from, to, at, range_from, range_to, taken_fad;
     bool range_on, connected, transfer;
-    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length;
-    uint32_t time, pace; /* FRT ticks; between sectors */
+    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length, late_gets;
+    uint32_t time, pace, answer_at; /* FRT ticks; between sectors; of a late answer */
 } b;
 static uint16_t g_frt;
 
@@ -42,7 +42,8 @@ static void run(void) {
     const uint8_t code = (uint8_t)(c[0] >> 8);
     memset(b.answer, 0, sizeof b.answer);
     b.answer[0] = 0x0100u; /* paused */
-    b.hirq |= 1u;
+    if (code == 0x63 && b.late_gets != 0u) b.late_gets--, b.answer_at = b.time + SECOND / 100u;
+    else b.hirq |= 1u;
     if (b.dead || (b.no_ranges != 0u && code == 0x40)) { b.answer[0] = 0xFF00u; return; }
     if (b.now < b.busy_until) { b.answer[0] |= 0x8000u; b.waits++; return; }
     const uint32_t fad = (uint32_t)(c[0] & 0x7Fu) << 16 | c[1], count = (uint32_t)(c[2] & 0x7Fu) << 16 | c[3];
@@ -83,6 +84,7 @@ static void run(void) {
 
 static uint16_t bus_read(uint32_t at) {
     b.now++;
+    if (b.answer_at != 0u && b.time >= b.answer_at) b.answer_at = 0u, b.hirq |= 1u;
     if (b.busy_until != 0u && b.now >= b.busy_until) {
         b.busy_until = 0u;
         if (b.no_connect_flag == 0u || b.cr[0] != 0x3000u) b.hirq |= 0x40u;
@@ -205,13 +207,20 @@ int main(void) {
     b.dead = 1u;
     assert(!sat_cd_read(400u, 1u, to) && f->first.step == SAT_CD_RANGE);
 
+    power_on(); /* a late answer to the taking of a sector: the sector is not lost */
+    assert(sat_cd_play(300u, 2u));
+    b.late_gets = 1u;
+    int got;
+    while ((got = sat_cd_take(to)) == 0) {}
+    assert(got == 1 && f->faults == 0u);
+    check(to, 300u, 1u);
+
     power_on(); /* busy after a play, as the music's take meets it: nothing yet, and it costs little */
     assert(sat_cd_play(300u, 9u));
     b.busy_until = b.now + 100000u;
     since = b.time;
     assert(sat_cd_take(to) == 0 && f->faults == 0u && f->waits != 0u && b.time - since < SECOND / 60u);
     b.busy_until = 1u;
-    int got;
     while ((got = sat_cd_take(to)) == 0) {}
     assert(got == 1 && f->faults == 0u);
     check(to, 300u, 1u);
