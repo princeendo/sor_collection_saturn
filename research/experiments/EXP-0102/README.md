@@ -73,3 +73,11 @@ together, and a dead block. The model is this record's reading of the block, not
 
 ## Emulator results
 
+Mednafen 1.32.1, final code (`baa64847`). Kit `SOR1-M33B` is this build.
+
+| Run | Result |
+|---|---|
+| Boot, no cartridge | the shelf |
+| Boot, 4 MiB cartridge | the shelf |
+| Boot of a damaged copy (`MANIFEST.BIN`'s directory entry points to LBA 120,000, past the disc's end) | after 4 tries the red screen: `cd first 8 0100 0DD7 at 120150`, `cd last 8n 0100 0DD7 at 120150`, `faults 4 waits 0 late 0`; all of it readable |
+| Switching the games, saves, *SoR1*'s and *SoR2*'s whole routes | still running |
