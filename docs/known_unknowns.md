@@ -376,7 +376,7 @@ Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.
 
 ## Why the collection disc did not load on the console (EXP-0101, 2026-12-17)
 
-**Partly settled (Hardware, 2026-12-26).** `SOR1-M33`, which has the reset, starts on Colin's Saturn and reads the disc's directories; it then failed
+**Partly settled (Hardware, 2026-12-26).** `SOR1-M33`, which has the reset, starts on Colin's Saturn and reads the disc's root directory; it then failed
 to read its first file (the next section). No console run compares it with the build that had no reset. What was open before:
 
 The M2.3-hardware kit did not load on Colin's Saturn
@@ -390,7 +390,8 @@ table (`bins[]` is rebuilt from MANIFEST.BIN on every boot) (H3), and
 Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
 - Also open (H6): libyaul fails a command whose reply has a non-zero
   play repeat count in CR1's low nibble, so every read would fail; the
-  console's value after the BIOS boot is unknown. The directory read
+  console's value after the BIOS boot is unknown. (2026-12-26: 0 when the
+  root was read, or that read would never have ended. `sat_cd.c` ignores it.) The directory read
   would then never end; `SOR2-M23-TRACE` shows it as grey instead of
   blue.
 - Settles with (if it still matters): `SOR2-M23` on the console. If it stays black, boot
@@ -398,10 +399,10 @@ Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
 
 ## Why the collection could not read a file on the console (EXP-0102, 2026-12-26)
 
-**Open (Hardware for the symptom).** On Colin's Saturn the first file read, `MANIFEST.BIN`, failed at once, after the directories had been read. The leading cause is
+**Open (Hardware for the symptom).** On Colin's Saturn the first file read, `MANIFEST.BIN`, failed, after the root directory had been read. Several causes are possible, among them
 that libyaul sends the next command while the CD block still works on a filter command ([EXP-0102](../research/experiments/EXP-0102/README.md), D-154).
-The reads were rewritten so that this cannot happen, but only an emulator and a model have run them.
-- Settles with: the new kit on the console. If it fails, its red screen names the step (`cd step`, `cr1`, `hirq`): a photo of it is enough.
+The reads were rewritten against all but a drive that does not deliver the place, but only an emulator and a model have run them.
+- Settles with: the new kit on the console. If it fails, its red screen names the first and the last step that failed (`cd first`, `cd last`): a photo of it is enough.
 - A CD block ROM image would let Ymir run the block's own program; there is none here.
 
 ## SoR1's own crash on hit type $0A (M3.1b-routes, 2026-12-22)

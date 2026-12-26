@@ -10,9 +10,10 @@
 `DISC PROBLEM: MANIFEST.BIN unreadable`, `boots 1`, `SNDON tries 1`, `cart 5C RAM 4 MiB`, `BUP 0 blk 500/512`.
 
 So on the console these work: the boot, video, text, the sound CPU's start, the cartridge, Backup RAM, and the reads of the disc's
-directories (the root and five folders; without them the message is another one). That is further than the kit of 2026-12-11, which
-stayed black, so EXP-0101's CD block reset is consistent with having helped (H1); no run compares the two.
-The first read of a file fails. It fails with an error, not a wait: libyaul's wait for a sector has no end.
+volume descriptor and root directory. The five folders are not shown to have been read: the old listing was not told of a failed read, and
+libyaul's walk would then have gone over the root's sector again (by its disassembly), with the same message at the end.
+That is further than the kit of 2026-12-11, which stayed black, so EXP-0101's CD block reset is consistent with having helped (H1); no run compares the two.
+The read of the first file fails, with an error and not an endless wait. The photo does not show how long it took.
 
 ## What was ruled out
 
@@ -20,35 +21,44 @@ The staged image is well formed: 95,517 sectors, `MANIFEST.BIN` at LBA 91,803, 4
 
 ## Differences between the reads that worked and the one that failed
 
-| | Directories (work) | MANIFEST.BIN (fails) |
+| | Root directory (works) | MANIFEST.BIN (fails) |
 |---|---|---|
 | Before the read | filter 0 set to pass everything | filter 0's range, then its mode (D-128) |
 | Reader | `cd_block_sector_read`: one sector, sets the sector length first | `cd_block_sectors_read`: three sectors |
-| Place | LBA 16 to about 25 | LBA 91,803 |
+| Place | LBA 16 and 18 | LBA 91,803 |
 
-## Leading cause (from libyaul's disassembly; not proven on the console)
+## Possible causes (from libyaul's disassembly; none proven on the console)
 
-A filter or buffer command goes on working after its answer; the ESEL flag says when it took effect. libyaul's `cd_block_cmd_filter_range_set`,
-`cd_block_cmd_filter_mode_set` and `cd_block_cmd_selector_reset` wait for ESEL but do not clear it first, so they return at once on the flag
-an earlier command left set. The next command then meets a block still at work. The block answers WAIT (status bit `0x80`), libyaul returns -1,
-and `cd_block_sectors_read` gives up. `MANIFEST.BIN`'s read is the first place with three such commands in a row.
-**Against it:** the directory reads also send two such commands without waiting between them (the sector length, then the emptying of the buffer), and they work;
-the cause holds only if the block takes longer over a range or a mode. Neither Mednafen nor Ymir's default
-CD block works on after an answer, so no emulator run could show it.
+1. **A command sent too early.** A filter or buffer command goes on working after its answer; the ESEL flag says when it took effect.
+   libyaul's `cd_block_cmd_filter_range_set`, `cd_block_cmd_filter_mode_set` and `cd_block_cmd_selector_reset` wait for ESEL but do not clear it
+   first, so they return at once on the flag an earlier command left set. If the block is still at work it answers the next command WAIT (status
+   bit `0x80`), libyaul returns -1, and `cd_block_sectors_read` gives up.
+   Against it: the listing also sent three such commands in a row (the mode, the sector length, the emptying of the buffer), and the root was read. So
+   it needs a block that takes longer over the range, or over a mode with the range on, which only the file's read uses. Mednafen's block is busy
+   after its answer too, but it holds the next command and carries it out later, without a WAIT; Ymir's default block is not busy at all. If the
+   real one does as Mednafen's, this is not the cause.
+2. **The repeat count** (H6 of EXP-0101). libyaul takes a command that was carried out for failed (-6 to -10) when the low four bits of the
+   answer's first word are not 0. `cd_block_sectors_read` gives up on that at the emptying, the connection, the play and the taking of a sector. The root was
+   read through some of the same commands, so the count was 0 then.
+3. **The range itself**: a block, or a replacement for the disc drive, that does not accept it as sent.
+4. **The place on the disc**: the drive or its replacement does not deliver it. That is outside the commands.
+5. Any other refused command: libyaul sends none again, and takes a failed `cd_block_cmd_sector_number_get` for ready sectors.
 
-Other steps of the same read could fail too, and the change covers them: `cd_block_cmd_sector_number_get`'s -1 is taken for "sectors are ready",
-and any refused command ends the read. A block that does not accept the range at all is covered as well (below). A cause outside the commands (the disc drive or its replacement refusing that place) is not excluded.
+The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
 
 ## Change
 
-`src/common/sat_cd.c` sends the CD block's commands itself, and every program's reads go through it (files, directories, the music):
+`src/common/sat_cd.c` sends the CD block's commands itself, and all reads of the four programs on the disc go through it (files, directories, the music). `sound_player`,
+`natbench` and `audio_bench`, which are not on it, still use libyaul's:
 
 - the flag of a filter or buffer command is cleared before it and waited for after it, at most 50 ms: a flag that never comes is counted, not a
   fault. A command answered WAIT or refused is sent again, for half a second;
-- a read that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
+- of the answer only WAIT and the refusal count, not the repeat count;
+- a whole read (`sat_cd_read`: files, directories) that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
   The last two go without the filter's range, which no read that worked on the console has used, and pause the drive first instead. If they work,
   that program's later plays do the same. So a disc that gives nothing takes about 20 seconds a read before the error shows;
-- a pack read while the music plays (*SoR2*) is asked for again too, and no read waits for ever for a sector;
+- a pack read while the music plays (*SoR2*) is asked for again at most 3 times, or, where the game waits for it, finished as a whole read. A refused sector
+  of the music is asked for again in the next frame, but its play is not started again. No read waits for ever for a sector;
 - every screen that reports a failed read shows the first and the last fault: the step (numbers in `sat_cd.h`, `n` = without the range), the block's
   answer to that command, its flags, the place on the disc; then the counts of faults, of commands sent again and of flags that did not come. The
   drawn shelf has room for the first fault only.
@@ -56,8 +66,10 @@ and any refused command ends the read. A block that does not accept the range at
 ## Test
 
 `tests/c/test_sat_cd.c`: a model of a block that works on after its answer, answers WAIT meanwhile and leaves ESEL set. The read passes with no command
-sent twice. With the clearing of the flag taken out, as in libyaul, the test fails. It also plants a refused sector (for a while, for longer, for ever), a flag that never comes, a play that brings nothing, a block without ranges, that and silence together, and a dead block.
-The model is this record's reading of the block, not a measurement of one.
+sent twice. With the clearing of the flag taken out, as in libyaul, the test fails. It also plants a refused sector (for a while; after two good ones, through
+several plays; until the reset; for ever), a flag that never comes, a slow disc, a play that brings nothing, a block without ranges, that and silence
+together, and a dead block. The model is this record's reading of the block, not a measurement of one.
+`tests/c/test_sat_pak.c`: a listing whose sector fails ends and says so. `tests/c/test_sat_audio_key.c`: refused sectors of the music and of packs.
 
 ## Emulator results
 

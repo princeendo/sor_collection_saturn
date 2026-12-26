@@ -158,7 +158,7 @@
         {
           "number": "16",
           "title": "Lid open during a load",
-          "how": "Only if your setup lets you. Start SoR1 from its launch card and open the lid at once, while LOADING shows or on the screen after it, before the game's first picture. (Later is too late: the game reads all its data here, and then only music.) Wait 10 seconds, close it. Note what happens: it goes on, an error screen, or it hangs. Any answer is useful; this is not a pass or fail of the game.",
+          "how": "Only if your setup lets you. Start SoR1 from its launch card and open the lid at once, while LOADING shows or on the screen after it, before the game's first picture. (Later is too late: the game reads all its data here, and then only music.) Wait 10 seconds, close it, and give it two minutes. Note what happens: it goes on, an error screen, or it hangs. Any answer is useful; this is not a pass or fail of the game.",
           "image": "SOR1-M33B",
           "cart": "no cartridge"
         }

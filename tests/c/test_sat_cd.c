@@ -1,4 +1,5 @@
-/* sat_cd.c against a CD block that, unlike the emulators', takes time: a filter or buffer
+/* sat_cd.c against a CD block that is busy after its answer (Mednafen's is too, but it holds the
+ * next command and carries it out later): a filter or buffer
  * command works on after its answer, any command sent meanwhile is answered WAIT and lost, and
  * ESEL stays set from the command before until someone clears it. */
 #include <assert.h>
@@ -20,15 +21,17 @@ static struct {
     uint16_t hirq, cr[4], answer[4], words;
     uint32_t now, busy_until, seek_until, from, to, at, range_from, range_to, taken_fad;
     bool range_on, connected, transfer;
-    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused;
+    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length;
+    uint32_t time, pace; /* FRT ticks; between sectors */
 } b;
 static uint16_t g_frt;
 
-uint16_t sat_hw_frt(void) { return g_frt += 50u; }
+uint16_t sat_hw_frt(void) { b.time += 50u; return g_frt += 50u; }
 void note_play(uint32_t fad) { (void)fad; b.plays++; }
 
 static uint16_t ready(void) {
     uint32_t n = b.now > b.seek_until && b.connected ? (b.now - b.seek_until) / 20u : 0u;
+    if (b.pace != 0u) n = b.time / b.pace;
     if (n > b.to - b.from) n = b.to - b.from;
     n -= b.at - b.from < n ? b.at - b.from : n;
     return (uint16_t)(n > BLOCKS ? BLOCKS : n);
@@ -47,9 +50,9 @@ static void run(void) {
     switch (code) {
     case 0x40: b.range_from = fad; b.range_to = fad + count; break;
     case 0x44: b.range_on = (c[0] & 0x40u) != 0u; break;
-    case 0x48: b.at = b.from = b.to = 0u; if ((c[0] & 0xFFu) != 0u) b.range_on = b.connected = false; break;
+    case 0x48: b.at = b.from = b.to = 0u; if ((c[0] & 0xFFu) != 0u) b.range_on = b.connected = false, b.stuck = 0u; break;
     case 0x30: b.connected = true; break;
-    case 0x60: break;
+    case 0x60: b.no_length = 0u; break;
     default: selector = false; break;
     }
     if (selector) b.busy_until = b.now + WORK;
@@ -67,7 +70,9 @@ static void run(void) {
     if (code == 0x51) b.answer[3] = ready();
     if (code == 0x63) {
         assert(ready() != 0u && !b.transfer && c[3] == 1u);
-        if (b.refuse_gets != 0u) { b.refuse_gets--; b.answer[0] = 0xFF00u; return; }
+        if (b.good_gets != 0u) b.good_gets--;
+        else if (b.stuck != 0u || b.no_length != 0u) { b.answer[0] = 0xFF00u; return; }
+        else if (b.refuse_gets != 0u) { b.refuse_gets--; b.answer[0] = 0xFF00u; return; }
         b.transfer = true;
         b.words = 0u;
         b.taken_fad = b.at++;
@@ -134,6 +139,24 @@ int main(void) {
     assert(sat_cd_read(600u, 5u, to) && f->faults == 1u && b.plays == 2u);
     check(to, 600u, 5u);
 
+    power_on(); /* refused after two sectors, through more than one play: goes on from the third */
+    b.good_gets = 2u;
+    b.refuse_gets = 2500u;
+    memset(to, 0, sizeof to);
+    assert(sat_cd_read(600u, 5u, to) && f->faults > 1u && b.plays == f->faults + 1u && f->last.fad == 602u);
+    assert(f->first.fad == 600u && f->first.step == SAT_CD_GET);
+    check(to, 600u, 5u);
+
+    power_on(); /* refused until the filters are reset and the sector length is set */
+    b.stuck = b.no_length = 1u;
+    assert(sat_cd_read(600u, 5u, to) && f->faults == 1u && b.plays == 2u);
+    check(to, 600u, 5u);
+
+    power_on(); /* slow, 3 seconds a sector: the silence is counted from the last one */
+    b.pace = 3u * SECOND;
+    assert(sat_cd_read(600u, 4u, to) && f->faults == 0u && b.plays == 1u);
+    check(to, 600u, 4u);
+
     power_on(); /* refused for ever: the answer shown is the refusal, not the clean-up's after it */
     b.refuse_gets = 0xFFFFFFFFu;
     assert(!sat_cd_read(400u, 5u, to) && f->first.step == SAT_CD_GET && f->last.step == SAT_CD_GET);
@@ -161,6 +184,11 @@ int main(void) {
     b.silent_plays = 99u;
     assert(!sat_cd_read(91953u, 3u, to));
     assert(strncmp(sat_cd_fault_text(), "  cd first 1 FF00 0001 at 91953\n  cd last 8n 0100 0041 at 91953\n  faults 4 ", 74u) == 0);
+
+    s_f.faults = 12u;
+    s_f.waits = 34u;
+    s_f.late = 56u;
+    assert(strstr(sat_cd_fault_text(), "\n  faults 12 waits 34 late 56\n") != NULL);
 
     power_on(); /* nothing yet is not a fault */
     assert(sat_cd_play(300u, 1u) && sat_cd_take(to) == 0 && f->faults == 0u);
