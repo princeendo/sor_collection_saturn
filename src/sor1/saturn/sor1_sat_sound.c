@@ -22,6 +22,7 @@
 #include "sor1_sat.h"
 
 #include "sat_audio.h"
+#include "sat_hw.h"
 #include "sor1_game.h"
 #include "sor1_snd.h"
 
@@ -242,7 +243,7 @@ static void stream_frame(void) {
 }
 
 void sor1_sat_sound_work(void) {
-    const uint16_t t0 = cpu_frt_count_get();
+    const uint16_t t0 = sat_hw_frt();
     note_errors(true);
     while (s_calls != 0u) {
         s_calls--; /* first: a driver that stops the game shows the halt screen through this same hook */
@@ -250,7 +251,7 @@ void sor1_sat_sound_work(void) {
     }
     sat_audio_update();
     if (!synth()) stream_frame();
-    g_sor1_sound_stats.work_ticks = (uint16_t)(cpu_frt_count_get() - t0);
+    g_sor1_sound_stats.work_ticks = (uint16_t)(sat_hw_frt() - t0);
 }
 
 void sor1_sat_sound_frame(void) {

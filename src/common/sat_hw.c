@@ -209,8 +209,8 @@ sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx)
         MEMORY_WRITE(16, SOUND_RAM + SAT_SOUND_STATUS, 0u);
         MEMORY_WRITE(16, SCSP_REGS + SCSP_MASTER, 0x020Fu); /* 4 Mbit, master volume 15 */
         smpc_smc_sndon_call();
-        const uint16_t start = cpu_frt_count_get();
-        while ((uint16_t)(cpu_frt_count_get() - start) < START_WAIT_TICKS) {
+        const uint16_t start = sat_hw_frt();
+        while ((uint16_t)(sat_hw_frt() - start) < START_WAIT_TICKS) {
             if (MEMORY_READ(16, SOUND_RAM + SAT_SOUND_STATUS) == SAT_SOUND_MAGIC) {
                 tries_done = tries;
                 break;
@@ -329,6 +329,16 @@ sat_hw_boot_mark(unsigned stage)
     MEMORY_WRITE(16, 0x25F80000UL, 0x8000u); /* TVMD: display on, 320 x 224 */
 }
 #endif
+
+uint16_t
+sat_hw_frt(void)
+{
+    const uint32_t mask = cpu_intc_mask_get();
+    cpu_intc_mask_set(15);
+    const uint16_t now = cpu_frt_count_get();
+    cpu_intc_mask_set(mask);
+    return now;
+}
 
 void
 sat_hw_teardown(void)

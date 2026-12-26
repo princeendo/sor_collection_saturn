@@ -153,8 +153,8 @@ slot_write(unsigned slot, unsigned reg, uint16_t v)
 static void
 frt_delay(uint16_t ticks)
 {
-    const uint16_t start = cpu_frt_count_get();
-    while ((uint16_t)(cpu_frt_count_get() - start) < ticks) {
+    const uint16_t start = sat_hw_frt();
+    while ((uint16_t)(sat_hw_frt() - start) < ticks) {
     }
 }
 
@@ -165,9 +165,9 @@ static uint16_t s_ack_due;
 static bool
 ack_wait(uint16_t seq)
 {
-    const uint16_t start = cpu_frt_count_get();
+    const uint16_t start = sat_hw_frt();
     while (mb_read(MB_ACK_SEQ) != seq) {
-        if ((uint16_t)(cpu_frt_count_get() - start) > 20000u) { /* ~90 ms */
+        if ((uint16_t)(sat_hw_frt() - start) > 20000u) { /* ~90 ms */
             return false;
         }
     }
@@ -437,8 +437,8 @@ static void
 io_wait_sample(void *ctx)
 {
     (void)ctx;
-    const uint16_t start = cpu_frt_count_get();
-    while ((uint16_t)(cpu_frt_count_get() - start) < 7u) {
+    const uint16_t start = sat_hw_frt();
+    while ((uint16_t)(sat_hw_frt() - start) < 7u) {
     }
 }
 

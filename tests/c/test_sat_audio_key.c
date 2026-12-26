@@ -14,7 +14,7 @@ static uint16_t frt(void);
 #undef MEMORY_READ
 #define MEMORY_READ(size, at)       ((uint16_t)((at) & 0u))
 #define MEMORY_WRITE(size, at, v)   bus_write((uint32_t)(at), (uint16_t)(v))
-#define cpu_frt_count_get           frt
+#define cpu_frt_count_get           only_through_sat_hw_frt /* interrupts masked */
 typedef uint32_t fad_t;
 #define cd_block_cmd_selector_reset(a, b)     0
 #define cd_block_cmd_cd_dev_connection_set(a) 0
@@ -24,6 +24,7 @@ typedef uint32_t fad_t;
 
 #include "../../src/common/sat_audio.c"
 
+uint16_t sat_hw_frt(void) { return frt(); }
 /* not used here */
 uint32_t sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx) { (void)load, (void)ctx; return 0u; }
 void sat_hw_sound_load_program(const uint8_t *prog, size_t size) { (void)prog, (void)size; }

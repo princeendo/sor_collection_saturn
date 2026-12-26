@@ -78,7 +78,7 @@ build_soak "$out/soak" "$snd" -fprofile-instr-generate -fcoverage-mapping
 layer="$repo_dir/src/sor1/saturn/sor1_sat_sound.c"
 build_sat "$out/sat" "$layer"
 
-# A fault: the program (soak, or the first route), the line that must reject it, and what
+# A fault: the program (soak, the first route, or that with the layer, Streamed), the line that must reject it, and what
 # it changes. Each soak fault is one that the checks before the named one let pass.
 cat > "$out/faults" <<'EOF'
 soak|^\$A[0-9] alone, .* work RAM F001|s/sor1_w8(PRIORITY_2, 0u);/sor1_w8(PRIORITY_2, 1u);/
@@ -93,6 +93,10 @@ soak|^\$80, invalid, |s/(index & 0xFF00u) | request/request/
 route|sound call .* a write to \$A04001|s/ym_part1(reg, 0xC0u);/ym_part1(reg, 0x80u);/
 route|sound call .* a read not made, of \$A01FF6|s/if (s_io.z80_r8(s_io.ctx, Z80_EFFECT) == 0u) {/{/
 route|^tick [0-9]*: [0-9]* work RAM and 0 VDP|s/FADE_FRAMES = 4u/FADE_FRAMES = 5u/
+layer|a key write passed, or not, to channel|s/MUSIC_FM3 = 0xFFF0A0/MUSIC_FM3 = 0xFFF0A1/
+layer|a key write passed, or not, to channel|s/MUSIC_FM4 = 0xFFF0D0/MUSIC_FM4 = 0xFFF0D1/
+layer|the stream's level, at fade step|s/FADE = 0xFFF002/FADE = 0xFFF003/
+layer|the stream's pause, at |s/PAUSED = 0xFFF007/PAUSED = 0xFFF008/
 EOF
 routes=${ROUTES:-$(sor1_routes)}
 # shellcheck disable=SC2086
@@ -102,13 +106,15 @@ first=$1
 n=0
 while IFS='|' read -r job want expr; do
     n=$((n + 1))
-    sed "$expr" "$snd" > "$out/fault.c"
-    cmp -s "$out/fault.c" "$snd" && { echo "fault $n changes nothing: $expr" >&2; exit 1; }
+    from=$snd
+    [ "$job" != layer ] || from=$layer
+    sed "$expr" "$from" > "$out/fault.c"
+    cmp -s "$out/fault.c" "$from" && { echo "fault $n changes nothing: $expr" >&2; exit 1; }
     if [ "$job" = soak ]; then
         build_soak "$out/fault-$n" "$out/fault.c"
         echo "soak fault-$n" >> "$out/jobs"
     else
-        build_run "$out/fault-$n" "$out/fault.c"
+        if [ "$job" = layer ]; then build_sat "$out/fault-$n" "$out/fault.c"; else build_run "$out/fault-$n" "$out/fault.c"; fi
         echo "$first fault-$n" >> "$out/jobs"
     fi
 done < "$out/faults"

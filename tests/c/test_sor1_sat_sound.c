@@ -16,6 +16,8 @@ void sor1_snd_frame(void) {
     for (uint32_t i = 0; i < 3u; i++) sor1_w8(QUEUE + i, 0u);
 }
 
+uint16_t sat_hw_frt(void) { return 0u; }
+
 /* --- sat_audio --- */
 static sat_audio_mode_t g_mode;
 static bool g_on, g_paused, g_starting, g_bad_bank, g_cut;
@@ -55,6 +57,7 @@ sat_audio_bgm_state_t sat_audio_bgm_state(void) {
     return g_on ? SAT_BGM_PLAYING : g_starting ? SAT_BGM_STARTING : SAT_BGM_OFF;
 }
 void sat_audio_fx_reg(uint8_t part, uint8_t reg, uint8_t value) {
+    assert(part < 2u);
     g_ym[g_yms].part = part;
     g_ym[g_yms].reg = reg;
     g_ym[g_yms++].value = value;
@@ -372,6 +375,9 @@ static void halts(void) {
 static void change(void) {
     start(0x81u);
     assert(g_song == 0x81u);
+    ym(NULL, 0u, 0x28u, 0x02u);
+    ym(NULL, 0u, 0x32u, 0x72u); /* only $28 is a key */
+    assert(s_chip.key[2] == 0x02u);
     frame(all_registers);
     sor1_sat_sound_switch();
     frame(NULL);

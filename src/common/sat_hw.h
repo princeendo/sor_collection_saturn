@@ -73,6 +73,11 @@ uint32_t sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx);
  * and a program at SAT_SOUND_ORIGIN; for loaders. */
 void sat_hw_sound_load_program(const uint8_t *prog, size_t prog_size);
 
+/* The free-running timer, its two bytes read with interrupts masked. The VBlank handler
+ * reads the timer too: inside another read it spoils the low byte, and a wait that then
+ * sees time go back ends at once. For every wait an interrupt can fall into. */
+uint16_t sat_hw_frt(void);
+
 /* §3.1 steps 3-4: INTBACK off, SNDOFF, slots silent, SSHOFF, every CPU and
  * SCU interrupt masked, BIOS SCU vectors unwrapped. Does not return to a
  * state where Yaul's interrupts work: the caller jumps away. */

@@ -26,11 +26,12 @@ def test_each_sound_alone(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     assert presses == [226, 384, 542]
     (tmp_path / "pad").write_text(SCRIPT)
 
-    def run(pitches: tuple[int, ...]) -> int:
+    def run(pitches: tuple[int, ...], first: int = RATE // 2) -> int:
         pcm = array("h", bytes(4 * 20 * RATE))
         for press, hz in zip(presses, pitches, strict=True):
             n0 = 3 * RATE + round(press * FRAME) + 2000
-            for n in range(RATE // 2 if hz else 0):
+            length = first if press == presses[0] else RATE // 2
+            for n in range(length if hz else 0):
                 pcm[2 * (n0 + n) + 1] = round(3000 * math.sin(n * hz * math.tau / RATE))
         with wave.open(str(tmp_path / "cap.wav"), "wb") as w:
             w.setnchannels(2)
@@ -43,6 +44,8 @@ def test_each_sound_alone(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     assert run((300, 0, 700)) == 1
     assert "2 heard, 2 different; not heard: [1]" in capsys.readouterr().out
     assert run((300, 500, 300)) == 1
+    assert run((300, 0, 700), 4 * RATE) == 1  # the first still sounds there
+    assert "not heard: [1]" in capsys.readouterr().out
 
 
 def test_the_gate_plays_every_effect_alone() -> None:
