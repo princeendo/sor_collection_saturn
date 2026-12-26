@@ -2,7 +2,7 @@
   "milestone": "M3.3-hardware",
   "title": "native SoR1 console sign-off",
   "staged_date": "2026-12-26",
-  "source_commit": "232bcae9, EXP-0102's fix",
+  "source_commit": "baa64847, EXP-0102's fix",
   "kit_dir": "build/hardware-m33b-sor1/",
   "signoff_record": "research/m3.3-hardware-signoff.md",
   "caveat": "One image holds everything: the edition, sound and display are chosen on the launch card. SoR3 is a placeholder. Satiator read times say nothing about a pressed CD's.",
@@ -11,10 +11,10 @@
       "folder": "SOR1-M33B",
       "starts_as": "the whole collection: SoR1 and SoR2 native, USA, Streamed, Smooth",
       "build_setting": "none",
-      "bin_sha256": "f3dc8b64fc98c6b1fafdce90d8ed76b3b04fbe54e8b9cca82347a5491018555f",
+      "bin_sha256": "f3805e98cba813011339f10be5615250e111ac33dcdc24817d93a77fa8a3d01b",
       "cue_sha256": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-      "game_bin_sha256": "ae9d1cc0845e505c5a10e0fa344001e6a9b1049aedd34e152369cca503fe34a1",
-      "launcher_bin_sha256": "ee61f6cf6ea2657170b0566fa2c8563cd1462022c0e812738da1d16ac0e4b060"
+      "game_bin_sha256": "0b762c4ec27b2c5bbd06a9f1010fe05067ca1a2ae93d024a42d392f4e8d66990",
+      "launcher_bin_sha256": "314f3658990984ca41bb1c660502ac42f794c4c603a1d10781422833413ed5a4"
     }
   ],
   "groups": [
