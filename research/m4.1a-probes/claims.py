@@ -1297,8 +1297,9 @@ def ways_of_two(g):
 def ends():
     """How a cleared section ends with one and two players, no pads: $FF8823 set by hand,
     and $FFF50E where the game's own table has 1. Each case prints the frames to the fade,
-    and each player's place and depth then, with +$AF. "target": the section's word in the
-    table of $008214. "held": kept standing for 1,000 frames.
+    the picture's left edge and each player's place, depth and +$AF then. "target": the section's word in the
+    table of $008214. "held": kept standing for 1,000 frames. In 3.1 the player is put past
+    the target, at four depths, and kept there for 100 frames.
     Then the countdown of 5.0 with one and two players."""
     for g in "uej":
         table = 0x3396E if g == "j" else 0x326B8
@@ -1334,11 +1335,30 @@ def ends():
                         (lab.sh(p + 0x40), lab.sh(p + 0x44), lab.b(p + 0xAF))
                         for p in (0xDF00, 0xE000)[: 1 + two]
                     ]
-                    out.append(f"{case if two else 'one'} {frames} at {at}")
+                    edge = lab.sh(0xF710)
+                    out.append(f"{case if two else 'one'} {frames} edge {edge} at {at}")
                 print(
                     g, 1 + two, "players", f"{stage}.{section} walks {walks}", end=" "
                 )
-                print("target", goal, "picture from", lab.sh(0xF710), *out, sep="; ")
+                print("target", goal, *out, sep="; ")
+            lab.load(rest)
+            go_to(lab, 3, 1)
+            lab.run("150:-")
+            state = lab.save()
+            for depth in (170, 199, 200, 205):
+                lab.load(state)
+                lab.poke(0x8823, 1)
+                lab.poke(0xF50E, 1)
+                frames = 0
+                while not lab.b(0xF50F) and frames < 1000:
+                    for p in (0xDF00, 0xE000)[: (1 + two) * (frames < 100)]:
+                        lab.poke(p + 0x40, 1330 >> 8, 1330 & 255)
+                        lab.poke(p + 0x44, 0, depth)
+                    lab.run("1:-")
+                    frames += 1
+                at = lab.sh(0xDF40), lab.sh(0xDF44)
+                print(g, 1 + two, "players, 3.1 from 1330,", depth, end=" ")
+                print("fade after", frames, "at", at)
             lab.load(rest)
             go_to(lab, 5, 0)
             lab.run("60:-")
