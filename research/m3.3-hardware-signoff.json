@@ -32,7 +32,7 @@
         {
           "number": "2",
           "title": "SoR1 starts",
-          "how": "Press A on Streets of Rage: the launch card opens. Set EDITION to USA, START AT to TITLE, AUDIO to STREAMED and DISPLAY to SMOOTH (the card remembers the last choice), then press Start. The game reaches its title with music. Start a 1-player game.",
+          "how": "Press A on Streets of Rage: the launch card opens. Set EDITION to USA, START AT to TITLE, AUDIO to STREAMED and DISPLAY to SMOOTH (the card remembers the choices a game was last started with), then press Start. The game reaches its title with music. Start a 1-player game.",
           "image": "SOR1-M33",
           "cart": "no cartridge"
         },
@@ -90,7 +90,7 @@
         {
           "number": "9",
           "title": "Japanese edition",
-          "how": "Set EDITION to JAPAN. Bare Knuckle's title and texts appear. Play a little of Round 1. Afterwards set EDITION back to USA: Japan has its own score table.",
+          "how": "Set EDITION to JAPAN. Bare Knuckle's title and texts appear. Play a little of Round 1. Afterwards set EDITION back to USA and start the game once, so that the choice is kept: Japan has its own score table.",
           "image": "SOR1-M33",
           "cart": "no cartridge"
         },

@@ -544,6 +544,13 @@ def check_bup(
     return checks
 
 
+# SOR_COLL_01 after gates/m33e_both.pad, the same on both carts (M3.3-emulator): both
+# USA score tables as the cartridges start them, one stage each, the first settings, 3
+# launches. A change of the record's layout or of a first setting changes it: look at
+# the bytes, then set it again.
+BOTH_RECORD_CRC = 0xDAEE4C0E
+
+
 def check_both(d: dict[str, int], before: bytes, after: bytes) -> list[Check]:
     """gates/m33e_both.pad: SoR1 into Stage 1, SoR2 into Stage 1, SoR1 again, on a
     seeded image. The one record (sat_save_t, src/common/sat_bup.h) then holds each
@@ -554,28 +561,22 @@ def check_both(d: dict[str, int], before: bytes, after: bytes) -> list[Check]:
     # as the fourth, both in Stage 1.
     stages = [bytes(record[712 + 8 * e : 720 + 8 * e]) for e in range(8)]
     played = {0: bytes([1, 0, 0, 0, 0, 0, 0, 0]), 2: bytes([0, 0, 0, 1, 0, 0, 0, 0])}
-    tables = [bytes(record[72 + 80 * e : 152 + 80 * e]) for e in range(8)]
-    sor2 = [bytes(record[780 + 160 * n : 940 + 160 * n]) for n in range(3)]
-    sound = record[:8] == bytes.fromhex("534a535600020500") and (
-        zlib.crc32(record[:-4]) == int.from_bytes(record[-4:], "big")
-    )
+    crc = int.from_bytes(record[-4:], "big")
+    body = zlib.crc32(record[:-4])
     boots = (d["boots_sor1"], d["boots_sor2"], d["boots_launcher"], d["switches"])
     return [
         *check_bup(d, before, after, full=False),
         ("SoR1, SoR2, SoR1 started and left", boots == (2, 1, 4, 6), f"{boots}"),
-        ("the record is whole (header, CRC)", sound, bytes(record[:8]).hex()),
+        ("the record's CRC is right", body == crc, f"{crc:08x}"),
+        (
+            "every byte of it is as this script leaves it",
+            body == BOTH_RECORD_CRC,
+            f"{body:08x}, wanted {BOTH_RECORD_CRC:08x}",
+        ),
         (
             "each game's stage is in its own place, and no other",
             stages == [played.get(e, bytes(8)) for e in range(8)],
             " ".join(s.hex() for s in stages),
-        ),
-        (
-            "each game's score table is in its own place, and no other",
-            # SoR1's begins with the cartridge's 100,000 "AAA"
-            tables[0][:7] == bytes.fromhex("000186a0414141")
-            and any(sor2[0])
-            and not any(b"".join(tables[2:] + sor2[1:])),
-            f"{tables[0][:8].hex()} {sor2[0][:8].hex()}",
         ),
         (
             "every switch CRC-checked, no failure or retry",

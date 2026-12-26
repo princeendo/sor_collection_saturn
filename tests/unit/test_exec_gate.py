@@ -701,6 +701,8 @@ def test_both_games_save_into_one_record(
         return _bup_image([FOREIGN, ("SOR_COLL_01", "SOR JAM", mine)])
 
     good_record = sealed(bytes(record))
+    crc = int.from_bytes(good_record[-4:], "big")
+    monkeypatch.setattr(exec_gate, "BOTH_RECORD_CRC", crc)
     good = after(good_record)
     blocks = {f.name: len(f.blocks) for f in exec_gate.bup_files(good)}
     diag = SHELF_DIAG | {
@@ -714,16 +716,17 @@ def test_both_games_save_into_one_record(
         return [n for n, ok, _ in exec_gate.check_both(d, seed, image) if not ok]
 
     assert not failed(diag)
-    # a stage lost, another edition's row filled, a score table lost or misplaced
-    for at in (712, 731, 720, 73, 152 + 80, 780, 940):
-        wrong = bytearray(record)
-        wrong[at] ^= 1 if wrong[at] != 0x10 else 0x10
-        assert len(failed(diag, after(sealed(bytes(wrong))))) == 1, at
+    for at in range(1276):  # any byte: a score table, a setting, another edition
+        stage = 712 <= at < 776
+        changed = after(sealed(bytes(_flipped(record, at))))
+        assert len(failed(diag, changed)) == 1 + stage, at
     crossed = bytearray(record)
     crossed[712:720], crossed[728:736] = record[728:736], record[712:720]
-    assert len(failed(diag, after(sealed(bytes(crossed))))) == 1
+    assert len(failed(diag, after(sealed(bytes(crossed))))) == 2
     assert len(failed(diag, after(bytes(record)))) == 1  # its CRC is wrong
-    assert failed(diag | {"boots_sor1": 1})
+    for name in ("boots_sor1", "boots_sor2", "boots_launcher"):
+        assert failed(diag | {name: diag[name] + 1}), name
+    assert failed(diag | {"switches": 7, "crc_checks": 7})
     assert failed(diag | {"crc_fails": 1})
     assert failed(diag, seed)  # nothing written
     other = _bup_image(
