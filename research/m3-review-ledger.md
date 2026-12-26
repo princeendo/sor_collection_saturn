@@ -238,3 +238,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 12 | `f971f23e` (branch) | 1: no test covers the new switches of `run_mdrt` and `bot_server` | 1: the music numbers are wrong by edition | No | Being fixed |
 | `M4.1b-editions` | 16 | `62cea12a` (branch) | 0 | 0 | Yes (3rd, 2nd in a row) | Done |
 | `M4.1a-ref` | 13 | `eba873e2` (branch) | 0 | 2: another pad called a Sega Mouse; three of Europe's 162 bytes not listed | No | Fixed on the branch |
+| `M4.1a-ref` | 14 | `b92c2ef6` (branch) | 0 | 0 | Yes (2nd, 1st in a row) | Two notes on the words around the continues in the `M4.1b` record, not counted, kept for after the gate |
