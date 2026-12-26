@@ -270,3 +270,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 38 | `329e584c` (branch) | 5: which bosses end a section with slots used; kind `$42` in 0.2; an address; a run's condition; a probe that could crash on a freed ROM | 1: the same bosses | No | Fixed on the branch |
 | `M4.1a-ref` | 39 | `c8feaaea` (branch) | 1: a figure of kind `$42` in 0.2 (304, 308) | 0 | No | Fixed on the branch |
 | `M4.1a-ref` | 40 | `0fb79312` (branch) | 0 | 0 | Yes (6 in all, 1 in a row) | |
+| `M4.1a-ref` | 41 | `0fb79312` (branch) | 0 | 1: when kind `$4A`'s slot comes free with a score | No | Fixed on the branch |
