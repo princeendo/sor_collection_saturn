@@ -2214,8 +2214,8 @@ On Colin's Saturn the collection's first file read failed right after two filter
 ## D-155 — On a console the VBlank erase of a 320-wide VDP1 buffer ends at about row 190, not 196 (M3.3-hardware, 2026-12-26)
 
 **Observed (Hardware, one console, one video).** In *SoR2* on Colin's Saturn one line of old sprite pixels stays across the whole screen, just above our clearing polygon, which began at row 192 (D-113). In a still of the
-video, set straight by its corners, the line's middle is at 192.1 rows from the top, and the status panel's known rows read 0 to 1 row too low: row 191. Mednafen erases rows 0 to 196, so no emulator run shows it.
-At 328 cycles a row the console erases for about 3 lines less than Mednafen's 38. The polygon now begins at row 176 (`V1_CLEAR_FIRST_ROW`), 15 rows above. **Not covered:** other consoles, PAL, and a console run of the change.
+video, set straight by its corners, the line's middle is at 192.1 rows from the top, and the status panel's known rows read 0 to 1 row too low: row 191. A photo of *SoR1*'s Round 1 shows such a line too, at the figures' feet and knees (its row was not measured). Mednafen erases rows 0 to 196, so no emulator run shows it.
+That is 6 rows fewer than Mednafen's: 1,968 cycles at 328 a row, about 1.2 lines of 1,703 cycles. The polygon now begins at row 176 (`V1_CLEAR_FIRST_ROW`), 15 rows above. **Not covered:** other consoles, PAL, and a console run of the change.
 
 ## D-156 — *SoR2* itself leaves out about a fifth of its hit sounds (M3.3-hardware, 2026-12-26)
 
