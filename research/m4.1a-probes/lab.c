@@ -14,6 +14,7 @@ void mdrt_trace_insn(const m68k_t *c){uint32_t pc=c->pc&0xffffff;if(nw)chk(lastp
  if(cov&&pc<0x400000)cov[pc]=1;
  if(brk&&pc<0x400000&&brk[pc]&&nH<400000){hit*h=&H[nH++];h->frame=frame;h->pc=pc;memcpy(h->d,c->d,32);memcpy(h->a,c->a,32);uint32_t sp=(c->a[7]+(pc==0x92e||pc==0x1be0?2:0))&0xffff;h->caller=(uint32_t)W[sp]<<24|W[(sp+1)&0xffff]<<16|W[(sp+2)&0xffff]<<8|W[(sp+3)&0xffff];}}
 void lab_init(const uint8_t*rom,uint32_t n,int region,int six,int lagfree){md_system_init(&S,W,V,rom,n,region==1);if(region==2)md_system_set_pal(&S);S.six_button=six;md_system_set_no_lag(&S,lagfree);
+ if(lagfree==2)S.no_lag_reads_flag=false; /* 2: the rule of SoR1 and SoR2 */
  if(!cov){cov=calloc(1,0x400000);brk=calloc(1,0x400000);E=malloc(200000*sizeof(ev));H=malloc(400000*sizeof(hit));}frame=0;nw=0;nE=nH=0;}
 int lab_run(uint32_t n,int p1,int p2){md_system_set_pad(&S,0,p1);md_system_set_pad(&S,1,p2);for(uint32_t i=0;i<n;i++){frame++;md_system_step_frame(&S);if(S.cpu.faulted)return 1;}return 0;}
 /* lag-free only: end the tick, as the next frame would first */
@@ -22,6 +23,12 @@ uint8_t*lab_w(void){return W;}uint8_t*lab_v(void){return V;}uint8_t*lab_cov(void
 uint32_t lab_frame(void){return frame;}uint32_t lab_pc(void){return S.cpu.pc;}uint32_t lab_fault(void){return S.cpu.fault_pc;}uint64_t lab_stat(int k){return k==0?S.no_lag_catchups:k==1?S.no_lag_giveups:k==2?S.ym_writes:k==3?S.z80_ram_writes:k==4?S.z80_ram_reads:k==5?S.psg_writes:k==6?S.cpu.sr:k==7?S.vdp.reg[1]:k==8?S.dma_remaining:S.vdp.vint_pending;}
 void lab_watch(const uint16_t*a,int n){nw=n;for(int i=0;i<n;i++){wa[i]=a[i];wv[i]=W[a[i]];}}
 ev*lab_ev(uint32_t*n){*n=nE;return E;}hit*lab_hit(uint32_t*n){*n=nH;return H;}void lab_clr(void){nE=nH=0;}
+/* From now on, count each instruction that reads Z80 RAM (nR) or the driver's work RAM (nD) */
+static uint8_t(*r8)(void*,uint32_t);static uint16_t(*r16)(void*,uint32_t);static uint32_t *nR,*nD;
+static void rd(uint32_t a){a&=0xffffff;uint32_t p=lastpc&0x3fffff;if(a>=0xA00000&&a<0xA02000)nR[p]++;else if(a>=0xE00000&&(a&0xffff)>=0x9F00&&(a&0xffff)<0xA800)nD[p]++;}
+static uint8_t rd8(void*c,uint32_t a){rd(a);return r8(c,a);}static uint16_t rd16(void*c,uint32_t a){rd(a);return r16(c,a);}
+void lab_reads(void){m68k_bus_t*b=&S.cpu.bus;if(b->read8==rd8)return;r8=b->read8;r16=b->read16;b->read8=rd8;b->read16=rd16;b->fast_wram=NULL;if(!nR){nR=calloc(0x400000,4);nD=calloc(0x400000,4);}}
+uint32_t*lab_readers(int driver){return driver?nD:nR;}
 size_t lab_size(void){return sizeof S+sizeof W+sizeof V+4;}
 void lab_save(uint8_t*b){memcpy(b,&S,sizeof S);memcpy(b+sizeof S,W,sizeof W);memcpy(b+sizeof S+sizeof W,V,sizeof V);memcpy(b+sizeof S+sizeof W+sizeof V,&frame,4);}
 void lab_load(const uint8_t*b){memcpy(&S,b,sizeof S);memcpy(W,b+sizeof S,sizeof W);memcpy(V,b+sizeof S+sizeof W,sizeof V);memcpy(&frame,b+sizeof S+sizeof W+sizeof V,4);}

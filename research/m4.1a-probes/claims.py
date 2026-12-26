@@ -14,6 +14,14 @@ ROM = {g: open(P + F[g], "rb").read() for g in "uej"}  # noqa: SIM115
 BUTTONS = ["-", "R", "R", "RB", "B", "BC", "A", "L", "D", "U", "R", "RC"]
 
 
+def fixed(data, a):
+    return int.from_bytes(data[a : a + 4], "big", signed=True) / 65536
+
+
+def word(data, a):
+    return data[a : a + 2].hex()
+
+
 def rom():
     u, e, j = ROM["u"], ROM["e"], ROM["j"]
     assert u[0x1A8000:0x1D000A] == e[0x1A8000:0x1D000A] == j[0x1A8000:0x1D000A]
@@ -22,7 +30,10 @@ def rom():
         print(g, sum(u[a] != ROM[g][a] for a in range(0x1D000A, 0x200000)))
     diff = [a for a in range(0x200, len(u)) if u[a] != e[a]]
     print("Europe against USA, from $200:", len(diff), "bytes,")
-    print("  words", [f"{a:06X}" for a in sorted({a & ~1 for a in diff})])
+    longs = range(0x8A96, 0x8AB2, 4)  # 16.16
+    print("  longs", [f"{a:06X} {fixed(u, a)} > {fixed(e, a)}" for a in longs])
+    words = sorted({a & ~1 for a in diff if a not in range(0x8A96, 0x8AB2)})
+    print("  words", [f"{a:06X} {word(u, a)} > {word(e, a)}" for a in words])
 
 
 def regions():
@@ -265,6 +276,77 @@ def flags():
         print(g, out, "menu's set-up", lab.b(0xFB0C), lab.b(0xFB0D))
 
 
+def reset():
+    """Where the reset that clears $FFFB0C and $FFFB0D runs, and the mode then."""
+    for g in "uej":
+        entry = 0x333C if g == "j" else 0x2398
+        lab = Lab(g)
+        lab.brk(entry)
+        modes = {}
+        for _ in range(20000):
+            modes[lab.f + 1] = lab.h(0xFB00)
+            lab.run("1:-")
+        seen = [(h[0], f"{modes[h[0]]:02X}") for h in lab.hits() if h[1] == entry]
+        lab = boot(g)
+        lab.clr()
+        lab.poke(0xFB0C, 1, 1)
+        lab.poke(0xFB00, 0, 0x34)
+        lab.run("2:-")
+        over = [h[1] for h in lab.hits() if h[1] == entry]
+        flags = lab.b(0xFB0C), lab.b(0xFB0D)
+        print(g, "attract: frame, mode before it", seen, end=" ")
+        print("game over: runs", len(over), "flags after it", flags)
+
+
+def countdown():
+    """The countdown of 5.0 at its start, for each value of the difficulty option."""
+    for g in "uej":
+        for value in (2, 4, 6, 8):
+            lab = boot(g)
+            lab.poke(0xFF08, 0, value, 0, 5)
+            lab.poke(0xFB00, 0, 0x18)
+            lab.run("200:- 6:C 180:-")
+            lab.poke(0xFB02, 0, 0, 0, 5)
+            lab.run("6:C 20:-")
+            while lab.h(0xFB00) != 0x0E and lab.f < 9000:
+                lab.run("6:C 54:-")
+            place = f"{lab.h(0xFB04)}.{lab.h(0xFB02)}"
+            print(g, "option", value, "at", place, "countdown", lab.h(0x88EA), end=" ")
+            print("$FFFB14", lab.h(0xFB14), "$FFFB1C", lab.h(0xFB1C))
+
+
+def readers():
+    """Which code reads Z80 RAM, and which the driver's work RAM, outside the driver."""
+    for g in "uej":
+        lab = Lab(g, lagfree=0)
+        z80 = lab.l.lab_z()
+        lab.l.lab_readers.restype = C.POINTER(C.c_uint32)
+        lab.l.lab_reads()
+
+        def go(n, pads, lab=lab, z80=z80):
+            for i in range(n):
+                lab.poke(0xDF6C, *([52] if lab.h(0xFB00) == 0x0E else []))
+                assert lab.run("1:" + pads[i // 8 % len(pads)])
+                z80[4] = 0
+
+        go(6000, ["-"])
+        random.seed(5)
+        for stage, sections in enumerate([3, 3, 3, 3, 8, 8, 5, 4]):
+            for section in range(int(stage >= 6), sections):
+                lab.poke(0xFB02, 0, section, 0, stage)
+                lab.poke(0xFF18, 0, 6, 0xFF, 0xFF)
+                lab.poke(0xDF00, 0, 0x58)
+                lab.poke(0xDF0C, 0, 6)
+                lab.poke(0xFB06, 0, 0)
+                lab.poke(0xFB00, 0, 0x0C)
+                go(900, random.choices(BUTTONS, k=40))
+        for driver, name in enumerate(("Z80 RAM", "the driver's work RAM")):
+            n = lab.l.lab_readers(driver)
+            pcs = [a for a in range(0x400000) if n[a]]
+            out = [f"{a:06X}" for a in pcs if not 0x1A8000 <= a < 0x1D000A]
+            print(g, name, "readers", len(pcs), "outside the driver", out)
+
+
 def queue():
     """The sound queue's rules, by calling its two routines on a made-up queue."""
     full = [0x211, 0x212, 0x213, 0x311, 0x214, 0x215, 0x216, 0x217]
@@ -295,7 +377,7 @@ def queue():
 
 
 ALL = [rom, regions, setup, seed, inputs, twice, cont, difficulty, pause, gauge]
-ALL += [objects, maps, flags, queue]
+ALL += [objects, maps, flags, queue, reset, countdown, readers]
 for claim in ALL:
     if not sys.argv[1:] or claim.__name__ in sys.argv[1:]:
         print("==", claim.__name__, flush=True)

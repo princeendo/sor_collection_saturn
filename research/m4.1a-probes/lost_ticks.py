@@ -1,7 +1,8 @@
 """Late ticks and frames without a VBlank handler under the lag-free reference.
 
-lost_ticks.py u|j|e: 6,000 frames of attract, one and two players, with the Z80
-answering (its flag cleared each frame) and not.
+lost_ticks.py u|j|e [plain]: 6,000 frames of attract, one and two players, with the Z80
+answering (its flag cleared each frame) and not. plain: with the wait test that
+SoR1 and SoR2 keep, which is how the reference was before M4.1a.
 """
 
 import random
@@ -12,12 +13,17 @@ from lab import Lab
 from common import boot
 
 g = sys.argv[1]
+LAG_FREE = 2 if "plain" in sys.argv else 1
 ENTRY = 0x1BE0 if g == "j" else 0x92E
 BUTTONS = ["-", "R", "R", "RB", "B", "BC", "A", "L", "D", "U", "R", "RC"]
 
 
 def count(kind: str, answered: bool) -> str:
-    lab = Lab(g) if kind == "attract" else boot(g, two=kind == "two players")
+    lab = (
+        Lab(g, lagfree=LAG_FREE)
+        if kind == "attract"
+        else boot(g, two=kind == "two players", lagfree=LAG_FREE)
+    )
     z80 = lab.l.lab_z()
     lab.brk(ENTRY, ENTRY + 8)
     lab.clr()

@@ -58,13 +58,15 @@ for st in range(8):
                 break
         h = L.hits()
         fr = {x[0] for x in h if x[1] == ent}
+        caller = {x[0]: x[4] for x in h if x[1] == ent}
         pl = [f for f in md if md[f] == 0xE]
         miss = sum(f not in fr for f in pl)
         for f in pl:
             if f not in fr:
                 print(
                     f"\nno handler: {st}.{sec} frame {f - start}, mode "
-                    f"${md[f - 1]:02X} before, {vdp1[f]}"
+                    f"${md[f - 1]:02X} before, {vdp1[f]}, "
+                    f"next handler from ${caller.get(f + 1, 0):06X}"
                 )
         late = sum(
             1 for x in h if x[1] == chk and x[2][1] & 0xFF == 0 and md.get(x[0]) == 0xE
