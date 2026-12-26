@@ -58,7 +58,7 @@ PY
 pad="$dir/song.pad"
 [ -z "$long" ] || { seconds=1175 pad=saturn/disc/gates/m21b_s17_wrap.pad; }
 export "SOR${GAME}_PACKS=1"
-SOR2_SLICE=0 PACK_GAME="$GAME" AUDIO_DIR="$AUDIO" AUDIO_TRACK="$song.ADP" PAD_SCRIPT="$pad" \
+SOR1_SLICE=0 SOR2_SLICE=0 PACK_GAME="$GAME" AUDIO_DIR="$AUDIO" AUDIO_TRACK="$song.ADP" PAD_SCRIPT="$pad" \
     saturn/disc/build_collection.sh "songs-$song" > "$dir/build.txt" 2> "$dir/build.err" || true
 build=$(sed -n 's/^Build directory: //p' "$dir/build.err")
 trap 'rm -rf "${build:?}"' EXIT

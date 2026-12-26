@@ -395,7 +395,8 @@ def test_without_sips_the_message_says_so(
 def run_script(cwd: Path, art_dir: str) -> str:
     """build_collection.sh up to a failure before the container starts."""
     env = {k: v for k, v in os.environ.items() if k != "AUDIO_DIR"}
-    env |= {"SOR2_SLICE": "0", "ART_DIR": art_dir, "SOR2_PACKS": "", "SOR1_PACKS": ""}
+    env |= {"SOR1_SLICE": "0", "SOR2_SLICE": "0"}
+    env |= {"ART_DIR": art_dir, "SOR2_PACKS": "", "SOR1_PACKS": ""}
     run = subprocess.run(
         ["sh", str(SCRIPT), "arttest"],
         cwd=cwd,

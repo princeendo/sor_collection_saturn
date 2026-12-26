@@ -1,7 +1,7 @@
 # Collection disc builder (`saturn/disc/`)
 
-`build_collection.sh` builds `LAUNCHER.BIN` (also `1ST_READ.BIN`), the stub
-`SOR1/2/3.BIN` (`src/stub_game/`) and `MANIFEST.BIN` into an ISO/CUE and a
+`build_collection.sh` builds `LAUNCHER.BIN` (also `1ST_READ.BIN`), the native
+`SOR1.BIN` and `SOR2.BIN` (`SOR1_SLICE=0`, `SOR2_SLICE=0`: the stub, `src/stub_game/`), the stub `SOR3.BIN` and `MANIFEST.BIN` into an ISO/CUE and a
 Satiator `MODE1/2352` BIN/CUE in the pinned Yaul image (master plan §2.2).
 Its header lists the test knobs (`PAD_SCRIPT`, `PAD_SHELF`, `FAULT_LAUNCHER`,
 `FAULT_GAME`, `BUP_SEED`, `FOOTPRINT_OVERFLOW`, `LINK_LAYOUT`).

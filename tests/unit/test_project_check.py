@@ -56,11 +56,15 @@ def test_untrusted_manifest(tmp_path: Path, line: str) -> None:
 
 def test_memory(tmp_path: Path) -> None:
     path = tmp_path / "footprint.txt"
-    path.write_text("SOR2 __end=0x060F8000 bin=353894\n")
+    most = "SOR{} __end=0x060F8000 bin=353894\n"
+    over = "SOR{} __end=0x060F8001 bin=353895\n"
+    path.write_text(most.format(1) + most.format(2))
     assert not check.footprint(path)
-    path.write_text("SOR2 __end=0x060F8001 bin=353895\n")
+    path.write_text(over.format(1) + most.format(2))
     assert len(check.footprint(path)) == 2
-    path.write_text("")
+    path.write_text(most.format(1) + over.format(2))
+    assert len(check.footprint(path)) == 2
+    path.write_text(most.format(2))
     with pytest.raises(ValueError):
         check.footprint(path)
 

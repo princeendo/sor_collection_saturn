@@ -681,3 +681,33 @@ def test_the_backup_ram_flows_on_the_shelf(full: bool) -> None:
     if not full:
         # On the text shelf the stage number is still asked for.
         assert failed(diag | {"shelf_frames": 0})
+
+
+def test_both_games_save_into_one_record() -> None:
+    _, record = _shelf_run()
+    record[712] = record[728 + 1] = 1  # SoR1 USA, SoR2 USA
+    seed = _bup_image([FOREIGN])
+
+    def after(mine: bytes) -> bytes:
+        return _bup_image([FOREIGN, ("SOR_COLL_01", "SOR JAM", mine)])
+
+    good = after(bytes(record))
+    blocks = {f.name: len(f.blocks) for f in exec_gate.bup_files(good)}
+    diag = SHELF_DIAG | {
+        **{"shelf_frames": 0, "boots_sor1": 2, "boots_sor2": 1, "boots_launcher": 4},
+        **{"switches": 6, "crc_checks": 6, "crc_fails": 0, "retry_screens": 0},
+        **{"shelf_failures": 0, "bup_record_blocks": blocks["SOR_COLL_01"]},
+        **{"progress_save_rc": 0, "progress_written": 1, "bup_highest_stage": 1},
+    }
+
+    def failed(d: dict[str, int], image: bytes = good) -> list[str]:
+        return [n for n, ok, _ in exec_gate.check_both(d, seed, image) if not ok]
+
+    assert not failed(diag)
+    for at in (712, 729):  # one game's stage is gone
+        lost = bytearray(record)
+        lost[at] = 0
+        assert len(failed(diag, after(bytes(lost)))) == 1, at
+    assert failed(diag | {"boots_sor1": 1})
+    assert failed(diag | {"crc_fails": 1})
+    assert failed(diag, seed)  # nothing written

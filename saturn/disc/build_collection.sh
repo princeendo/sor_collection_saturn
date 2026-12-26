@@ -62,7 +62,8 @@
 #                        (1 SOR1_JP)
 #   PACK_ARGS=...        extra pack_sor2.py options (its test knobs:
 #                        --data-align, --player-art worst, --grow)
-#   SOR1_SLICE=1         SOR1.BIN is the native game (M3.3-slice), not the stub; it
+#   SOR1_SLICE=0         SOR1.BIN is the M0 stub. The default (1, M3.3-emulator) is
+#                        the native game (src/sor1/saturn/sor1_sat_main.c), which
 #                        needs its packs on the disc (SOR1_PACKS=1, or AUDIO_DIR
 #                        holding SOR1/*.PAK). SOR1_ROUTE, SOR1_ROUTE_TICKS,
 #                        SOR1_STOP_TICK, SOR1_HOLD_LIFE and SOR1_END_MARK are the
@@ -123,6 +124,12 @@ SOR2_SLICE=${SOR2_SLICE-1}
 [ "$SOR2_SLICE" = 1 ] || SOR2_SLICE= # empty: the stub (the checks below test -n)
 if [ -n "$SOR2_SLICE" ] && [ -z "${SOR2_PACKS-}" ] && ! ls "${AUDIO_DIR:-/nonexistent}"/SOR2/*.PAK > /dev/null 2>&1; then
     echo "the native SOR2.BIN needs its packs: SOR2_PACKS=1 or AUDIO_DIR with SOR2/*.PAK (SOR2_SLICE=0: the stub)" >&2
+    exit 1
+fi
+SOR1_SLICE=${SOR1_SLICE-1}
+[ "$SOR1_SLICE" = 1 ] || SOR1_SLICE=0
+if [ "$SOR1_SLICE" = 1 ] && [ -z "${SOR1_PACKS-}" ] && ! ls "${AUDIO_DIR:-/nonexistent}"/SOR1/*.PAK > /dev/null 2>&1; then
+    echo "the native SOR1.BIN needs its packs: SOR1_PACKS=1 or AUDIO_DIR with SOR1/*.PAK (SOR1_SLICE=0: the stub)" >&2
     exit 1
 fi
 
@@ -278,7 +285,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" --env PACK_GAME="${PACK_GAME:-2}" \
     --env SOR2_SLICE="${SOR2_SLICE-}" --env SOR2_FLAGS="$sor2_flags" \
-    --env SOR1_SLICE="${SOR1_SLICE-}" --env SOR1_FLAGS="$sor1_flags" \
+    --env SOR1_SLICE="$SOR1_SLICE" --env SOR1_FLAGS="$sor1_flags" \
     "$sdk_image" /bin/sh -ec '
         mkdir -p /work/src && cd /work/src
         cp /src/common/*.c /src/common/*.h /src/common/*.inc /disc/Makefile /disc/footprint.x /disc/sor.x .

@@ -21,8 +21,8 @@ SH_CFLAGS += -DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048
 IP_TITLE := SOR COLLECTION M0
 else ifeq ($(TARGET),sor1)
 SH_PROGRAM := SOR1
-ifeq ($(SOR1_SLICE),1)
-# The native game (M3.3-slice): the lifted logic on sor1_sat_main.c, with SoR2's
+ifneq ($(SOR1_SLICE),0)
+# The native game (M3.3-slice), the default (SOR1_SLICE=0: the M0 stub below): the lifted logic on sor1_sat_main.c, with SoR2's
 # renderer and device answers. sor1_b09.c holds the pad read the scheduler holds back
 # by --wrap, so it is compiled without LTO (SOR2_PAD_SRCS below says why).
 NOLTO_OBJS := $(SH_BUILD_PATH)/nolto-sor1_b09.o

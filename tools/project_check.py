@@ -78,25 +78,32 @@ def kit(folder: Path, partial: bool = False, pin: Path = PIN) -> list[str]:
     return errors
 
 
+# Of a clean build: __end and the file, each with its size when it was accepted.
+FOOTPRINTS = {
+    "SOR1": (0x060F8000, 0x060F8000, 353894, 353894),
+    "SOR2": (0x060F8000, 0x060F6850, 353894, 332000),
+}
+
+
 def footprint(path: Path) -> list[str]:
-    rows = re.findall(
-        r"^SOR2 __end=(0x[0-9a-fA-F]+) bin=(\d+)\s*$",
-        path.read_text(encoding="ascii"),
-        re.MULTILINE,
-    )
-    if len(rows) != 1:
-        raise ValueError("Expected one SOR2 footprint row")
-    end, size = int(rows[0][0], 16), int(rows[0][1])
-    if end < 0x06004000 or size <= 0:
-        raise ValueError("Invalid SOR2 footprint")
+    text = path.read_text(encoding="ascii")
     errors = []
-    for label, actual, limit, baseline in (
-        ("end address", end, 0x060F8000, 0x060F6850),
-        ("binary", size, 353894, 332000),
-    ):
-        print(f"{label}: {limit - actual} bytes free, {actual - baseline:+d} B vs base")
-        if actual > limit:
-            errors.append(f"{label} exceeds clean build limit")
+    for game, (end_limit, end_base, size_limit, size_base) in FOOTPRINTS.items():
+        row = rf"^{game} __end=(0x[0-9a-fA-F]+) bin=(\d+)\s*$"
+        rows = re.findall(row, text, re.MULTILINE)
+        if len(rows) != 1:
+            raise ValueError(f"Expected one {game} footprint row")
+        end, size = int(rows[0][0], 16), int(rows[0][1])
+        if end < 0x06004000 or size <= 0:
+            raise ValueError(f"Invalid {game} footprint")
+        for label, actual, limit, baseline in (
+            (f"{game} end address", end, end_limit, end_base),
+            (f"{game} binary", size, size_limit, size_base),
+        ):
+            free, more = limit - actual, actual - baseline
+            print(f"{label}: {free} bytes free, {more:+d} B vs base")
+            if actual > limit:
+                errors.append(f"{label} exceeds clean build limit")
     return errors
 
 

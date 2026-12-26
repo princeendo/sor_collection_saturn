@@ -543,6 +543,26 @@ def check_bup(
     return checks
 
 
+def check_both(d: dict[str, int], before: bytes, after: bytes) -> list[Check]:
+    """gates/m33e_both.pad: SoR1 into Stage 1, SoR2 into Stage 1, SoR1 again, on a
+    seeded image. Each game's own stage is then in the one record."""
+    mine = [f for f in bup_files(after) if f.name == "SOR_COLL_01"]
+    record = file_data(after, mine[0]) if mine else bytes(1280)
+    stages = [max(record[712 + 8 * e : 720 + 8 * e]) for e in (0, 2)]  # USA editions
+    boots = (d["boots_sor1"], d["boots_sor2"], d["boots_launcher"], d["switches"])
+    return [
+        *check_bup(d, before, after, full=False),
+        ("SoR1, SoR2, SoR1 started and left", boots == (2, 1, 4, 6), f"{boots}"),
+        ("the record holds a stage of both games", min(stages) > 0, f"{stages}"),
+        (
+            "every switch CRC-checked, no failure or retry",
+            (d["crc_fails"], d["retry_screens"], d["shelf_failures"]) == (0, 0, 0)
+            and d["crc_checks"] == d["switches"],
+            f"crc {d['crc_fails']}/{d['crc_checks']} over {d['switches']} switches",
+        ),
+    ]
+
+
 def check_audio(
     d: dict[str, int],
     cart: str,
@@ -1118,6 +1138,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "packs",
             "bup-foreign",
             "bup-full",
+            "bup-both",
             *SHELF_FLOWS,
             *("room", "room-loop", "room-long", "room-games"),
             "none",
@@ -1133,7 +1154,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ck.add_argument(
         "--flow",
         choices=(
-            *("switch", "fault", "audio", "packs", "bup-foreign", "bup-full"),
+            *("switch", "fault", "audio", "packs"),
+            *("bup-foreign", "bup-full", "bup-both"),
             *SHELF_FLOWS,
             *("room", "room-loop", "room-long", "room-games"),
         ),
@@ -1185,7 +1207,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.flow.startswith("bup-"):
         before = (run_dir / "bkr-before.bkr").read_bytes()
-        checks = check_bup(d, before, bkr, args.flow == "bup-full", wram)
+        if args.flow == "bup-both":
+            checks = check_both(d, before, bkr)
+        else:
+            checks = check_bup(d, before, bkr, args.flow == "bup-full", wram)
     elif args.flow == "audio":
         checks = check_audio(d, args.cart, args.build, run_dir, args.track, args.game)
     elif args.flow in SHELF_FLOWS:

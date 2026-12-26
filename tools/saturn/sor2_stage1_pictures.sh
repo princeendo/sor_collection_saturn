@@ -29,7 +29,7 @@ mkdir -p "$1"
 out=$(CDPATH='' cd -- "$1" && pwd)
 cd "$repo_dir"
 route=research/m2.2a-routes/2p-ab-brawl.txt
-export SOR2_SLICE=1 SOR2_PACKS=1 SOR2_END_MARK=1 SLICE_TRACKS=${SLICE_TRACKS-"S2_00 S2_03 S2_0A S2_0B S2_12 S2_18"}
+export SOR1_SLICE=0 SOR2_SLICE=1 SOR2_PACKS=1 SOR2_END_MARK=1 SLICE_TRACKS=${SLICE_TRACKS-"S2_00 S2_03 S2_0A S2_0B S2_12 S2_18"}
 export AUDIO_DIR=${AUDIO_DIR:-"$repo_dir/local/m22b-slice/audio"}
 export PAD_SCRIPT=${PAD_SCRIPT:-saturn/disc/gates/m22b_launch.pad}
 

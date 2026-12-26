@@ -1,0 +1,21 @@
+# M3.3-emulator: both native games in one session, on a seeded Backup RAM image.
+# SoR1 from its title into Stage 1, L+R+Start; SoR2 the same; SoR1 again, left at its
+# title. The one record must hold both games' stages (exec_gate.py --flow bup-both).
+60:-          # shelf settles (cursor 0, SOR1)
+2:A           # launch SOR1
+600:- 12:S 300:- 12:S 300:- 12:S 240:- 6:R 54:- 12:S 300:- 12:S 48:- 52:DR
+40:SM          # L+R+Start
+60:-
+2:R           # cursor -> SOR2
+10:-
+2:A           # launch SOR2
+300:-/- 300:-/- 300:-/- 12:S/- 200:-/- 12:S/- 200:-/- 12:S/- 100:-/- 6:R/- 20:-/- 6:R/- 20:-/- 48:-/- 12:S/- 300:-/- 12:S/- 200:R/- 20:RB/- 20:R/- 20:RB/- 20:R/- 20:RB/- 20:R/- 20:B/- 20:B/- 20:RB/- 20:R/- 20:RB/- 20:B/- 20:RB/- 20:R/- 20:B/- 20:RB/- 20:B/- 20:RB/- 20:B/- 40:R/- 120:R/-
+60:-
+40:SM          # L+R+Start
+60:-
+2:L           # cursor -> SOR1
+10:-
+2:A           # launch SOR1
+120:-
+30:SM         # L+R+Start at the title
+120:-
