@@ -1,6 +1,7 @@
 #!/bin/sh
 # SoR1 and SoR2 in run_mdrt: commit $1 (before the SoR3 change) against the working tree.
-# Run from the repository root with OUT exported; prints one line for each run.
+# Run from the repository root with OUT exported (a new, empty folder) and the cartridges in local/inputs;
+# prints one line for each run.
 set -eu
 D=tools/host_ref/mdrt
 mkdir "$OUT/old" "$OUT/new"
@@ -15,8 +16,9 @@ done
 compare() {
     script=$1 region=$2 rom=$3
     shift 3
+    same=1
     for v in old new; do
-        (cd "$OUT/$v" && rm -rf r && ./run --script "$R/research/$script" --no-ppm \
+        (cd "$OUT/$v" && rm -rf r w v h log && ./run --script "$R/research/$script" --no-ppm \
             --lag-free --timing exact --wram-final w --vdp-final v --frame-hash h "$@" \
             "$region" "$R/local/inputs/$rom" r >log 2>&1) || echo "$v: exit $?"
     done
@@ -26,7 +28,6 @@ compare() {
     echo "$script $* same=$same frames=$(wc -l <"$OUT/new/h" | tr -d ' ')"
 }
 R=$PWD
-same=1
 S1=streets-of-rage-world.gen
 S2=streets-of-rage-2-usa.md
 compare m2.2a-routes/2p-ab-brawl.txt ntsc-u $S2 --hold-life
