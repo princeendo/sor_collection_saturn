@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the M0 collection test disc (master plan §2.2, M0.2): LAUNCHER.BIN
-# (also 1ST_READ.BIN), stub SOR1/2/3.BIN and MANIFEST.BIN, as an ISO/CUE
+# (also 1ST_READ.BIN), native SOR1/2.BIN, stub SOR3.BIN and MANIFEST.BIN, as an ISO/CUE
 # and a Satiator MODE1/2352 BIN/CUE, in the pinned Yaul image.
 #
 # Usage: saturn/disc/build_collection.sh [LABEL]
@@ -75,7 +75,7 @@
 #   PAK_CHECK=1          SOR2.BIN loads every pack into its region and checks
 #                        it at its first boot (needs SOR2_PACKS=1)
 #   PACK_GAME=1          the stub that streams AUDIO_TRACK and runs PAK_CHECK is
-#                        SOR1.BIN, not SOR2.BIN (M3.1c; default 2)
+#                        SOR1.BIN, not SOR2.BIN (M3.1c; default 2); needs SOR1_SLICE=0
 #   AUDIO_TRACK=NAME     the .ADP SOR2.BIN streams (default S2_00.ADP)
 #   AUDIO_BENCH=n        each game first decodes n samples flat out and
 #                        records the 68EC000's time (M0.3 decode cost)

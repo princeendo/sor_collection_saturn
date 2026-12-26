@@ -1,0 +1,5 @@
+# M3.3-emulator: SoR1 from the shelf into Stage 1, one player walking and hitting, then standing still: the
+# pads' delay, read from two save states 1,354 frames apart (run_bench.sh ... 52 and 58, sor2_slice_probe).
+60:-
+2:A
+600:- 12:S 300:- 12:S 300:- 12:S 240:- 6:R 54:- 12:S 300:- 12:S 48:- 100:DR 300:RB 60:B 300:R 60:B 600:-

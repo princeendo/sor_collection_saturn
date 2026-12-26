@@ -683,15 +683,25 @@ def test_the_backup_ram_flows_on_the_shelf(full: bool) -> None:
         assert failed(diag | {"shelf_frames": 0})
 
 
-def test_both_games_save_into_one_record() -> None:
+def test_both_games_save_into_one_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _, record = _shelf_run()
-    record[712] = record[728 + 1] = 1  # SoR1 USA, SoR2 USA
+    record[:8] = bytes.fromhex("534a535600020500")
+    record[712] = record[728 + 3] = 1  # the stage of SoR1 USA, SoR2 USA
+    record[72:79] = bytes.fromhex("000186a0414141")
+    record[780] = 0x10
+
+    def sealed(data: bytes) -> bytes:
+        return data[:-4] + zlib.crc32(data[:-4]).to_bytes(4, "big")
+
     seed = _bup_image([FOREIGN])
 
     def after(mine: bytes) -> bytes:
         return _bup_image([FOREIGN, ("SOR_COLL_01", "SOR JAM", mine)])
 
-    good = after(bytes(record))
+    good_record = sealed(bytes(record))
+    good = after(good_record)
     blocks = {f.name: len(f.blocks) for f in exec_gate.bup_files(good)}
     diag = SHELF_DIAG | {
         **{"shelf_frames": 0, "boots_sor1": 2, "boots_sor2": 1, "boots_launcher": 4},
@@ -704,10 +714,26 @@ def test_both_games_save_into_one_record() -> None:
         return [n for n, ok, _ in exec_gate.check_both(d, seed, image) if not ok]
 
     assert not failed(diag)
-    for at in (712, 729):  # one game's stage is gone
-        lost = bytearray(record)
-        lost[at] = 0
-        assert len(failed(diag, after(bytes(lost)))) == 1, at
+    # a stage lost, another edition's row filled, a score table lost or misplaced
+    for at in (712, 731, 720, 73, 152 + 80, 780, 940):
+        wrong = bytearray(record)
+        wrong[at] ^= 1 if wrong[at] != 0x10 else 0x10
+        assert len(failed(diag, after(sealed(bytes(wrong))))) == 1, at
+    crossed = bytearray(record)
+    crossed[712:720], crossed[728:736] = record[728:736], record[712:720]
+    assert len(failed(diag, after(sealed(bytes(crossed))))) == 1
+    assert len(failed(diag, after(bytes(record)))) == 1  # its CRC is wrong
     assert failed(diag | {"boots_sor1": 1})
     assert failed(diag | {"crc_fails": 1})
     assert failed(diag, seed)  # nothing written
+    other = _bup_image(
+        [("OTHER", "X", bytes(64)), ("SOR_COLL_01", "SOR JAM", good_record)]
+    )
+    assert failed(diag, other)  # the foreign save is gone: check_bup's part
+
+    # the command line's --flow bup-both is this check
+    (tmp_path / "bkr-before.bkr").write_bytes(seed)
+    monkeypatch.setattr(exec_gate, "read_diag", lambda _: diag)
+    for image, code in ((good, 0), (after(sealed(bytes(crossed))), 1)):
+        monkeypatch.setattr(exec_gate, "run_evidence", lambda _, i=image: (b"", i))
+        assert exec_gate.main(["check", str(tmp_path), "--flow", "bup-both"]) == code

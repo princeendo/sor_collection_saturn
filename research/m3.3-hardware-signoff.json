@@ -32,7 +32,7 @@
         {
           "number": "2",
           "title": "SoR1 starts",
-          "how": "Press A on Streets of Rage, then Start. The game reaches its title with music. Start a 1-player game.",
+          "how": "Press A on Streets of Rage: the launch card opens. Set EDITION to USA, START AT to TITLE, AUDIO to STREAMED and DISPLAY to SMOOTH (the card remembers the last choice), then press Start. The game reaches its title with music. Start a 1-player game.",
           "image": "SOR1-M33",
           "cart": "no cartridge"
         },
@@ -54,7 +54,7 @@
         {
           "number": "5",
           "title": "Music and effects (Streamed)",
-          "how": "Hits and voices play over the music. Stay in one place until the song has gone round (a minute or two): no gap or click there. Songs start up to about half a second late; that is known.",
+          "how": "In play, hits and voices sound over the music. Songs start up to about half a second late; that is known. Then the loop: on the shelf press Down, open the Sound Room, press Z until STREETS OF RAGE is shown and play Big Boss for a little over a minute, until LOOP counts up. No gap or click there.",
           "image": "SOR1-M33",
           "cart": "no cartridge"
         },
@@ -75,7 +75,7 @@
         {
           "number": "7",
           "title": "Synthesized sound",
-          "how": "On the launch card set AUDIO to SYNTH and play Round 1. Note wrong notes, silence or a hang. Then pause, change AUDIO to STREAMED, resume; and back. The music starts again and effects keep playing.",
+          "how": "On the launch card set AUDIO to SYNTH and play Round 1. Note wrong notes, silence or a hang. Then pause, change AUDIO to STREAMED, resume; and back. The music starts again and effects keep playing. Afterwards set AUDIO back to STREAMED on the card.",
           "image": "SOR1-M33",
           "cart": "no cartridge",
           "tall": true
@@ -83,14 +83,14 @@
         {
           "number": "8",
           "title": "Original display",
-          "how": "Set DISPLAY to ORIGINAL. In crowded fights sprites flicker or lose slices as on the Genesis. No garbage, and a clean bottom edge.",
+          "how": "Set DISPLAY to ORIGINAL. In crowded fights sprites flicker or lose slices as on the Genesis. No garbage, and a clean bottom edge. Afterwards set DISPLAY back to SMOOTH.",
           "image": "SOR1-M33",
           "cart": "no cartridge"
         },
         {
           "number": "9",
           "title": "Japanese edition",
-          "how": "Set EDITION to JAPAN. Bare Knuckle's title and texts appear. Play a little of Round 1.",
+          "how": "Set EDITION to JAPAN. Bare Knuckle's title and texts appear. Play a little of Round 1. Afterwards set EDITION back to USA: Japan has its own score table.",
           "image": "SOR1-M33",
           "cart": "no cartridge"
         },

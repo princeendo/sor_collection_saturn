@@ -736,11 +736,13 @@
             </p>
             <pre class="code-box">./setup_venv.sh
 ./invenv.sh pytest
-SOR2_PACKS=1 AUDIO_DIR=local/m23-audio \
+SOR1_PACKS=1 SOR2_PACKS=1 AUDIO_DIR=local/m33-audio \
   sh saturn/disc/build_collection.sh my-disc</pre>
             <p style="margin: 0.65rem 0 0; font-size: 0.84rem; color: var(--text-dim);">
               Uses pinned Yaul 1.0.0 (<code>sh2eb-elf</code> GCC 11.2.0) in Docker.
               <code>MANIFEST.BIN</code> enables only the editions found on disk.
+              Without a <em>Streets of Rage</em> or <em>Streets of Rage 2</em> cartridge, build with
+              <code>SOR1_SLICE=0</code> or <code>SOR2_SLICE=0</code> and leave out its <code>_PACKS</code>.
             </p>
             <div class="btn-row">
               <a class="arcade-btn arcade-btn-gold" href="https://github.com/princeendo/sor_collection_saturn/blob/main/docs/sonic_jam_master_plan.md" target="_blank" rel="noopener">Master Plan</a>

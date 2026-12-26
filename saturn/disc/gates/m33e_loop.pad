@@ -1,0 +1,28 @@
+# M3.3-emulator: SoR1's Big Boss (S1_90: 29.9 s loop after a 34.7 s intro) three times
+# round in the Sound Room, then Synthesized and back while it is stopped, and once round
+# again (audio_gate S1_90.ADP --wraps 3 1
+# --search-from 27; exec_gate --flow room-loop). m13_loop.pad is SoR2's.
+60:-
+2:D
+10:-
+2:A           # the room
+90:-
+2:A 100:-     # a SoR2 song
+2:Z           # SoR1
+120:-
+2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:-
+2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:- 2:D 4:-
+2:S
+60:-
+2:A
+8100:-        # 135 s
+2:S
+60:-
+2:Y
+60:-
+2:Y
+90:-
+2:A
+4380:-        # 73 s
+2:S
+120:-

@@ -392,10 +392,11 @@ def test_without_sips_the_message_says_so(
     assert "needs macOS (sips)" in capsys.readouterr().err
 
 
-def run_script(cwd: Path, art_dir: str) -> str:
+def run_script(cwd: Path, art_dir: str, **slices: str) -> str:
     """build_collection.sh up to a failure before the container starts."""
-    env = {k: v for k, v in os.environ.items() if k != "AUDIO_DIR"}
-    env |= {"SOR1_SLICE": "0", "SOR2_SLICE": "0"}
+    drop = ("AUDIO_DIR", "SOR1_SLICE", "SOR2_SLICE")
+    env = {k: v for k, v in os.environ.items() if k not in drop}
+    env |= slices or {"SOR1_SLICE": "0", "SOR2_SLICE": "0"}
     env |= {"ART_DIR": art_dir, "SOR2_PACKS": "", "SOR1_PACKS": ""}
     run = subprocess.run(
         ["sh", str(SCRIPT), "arttest"],
@@ -417,6 +418,43 @@ def test_the_build_script_takes_art_dir_from_the_callers_folder(tmp_path: Path) 
     message = run_script(tmp_path, "mine")
     assert f"{(tmp_path / 'mine' / 'galery').resolve()}: the art folder" in message
     assert "ART_DIR: no such folder: absent" in run_script(tmp_path, "absent")
+
+
+def test_the_native_games_are_the_default_and_need_their_packs(tmp_path: Path) -> None:
+    needs = "the native {}.BIN needs its packs"
+    assert needs.format("SOR1") in run_script(tmp_path, "absent", SOR2_SLICE="0")
+    assert needs.format("SOR2") in run_script(tmp_path, "absent", SOR1_SLICE="0")
+
+
+def test_the_makefile_builds_the_native_games_unless_told(tmp_path: Path) -> None:
+    make = shutil.which("make")
+    if make is None:
+        pytest.skip("make not available")
+    (tmp_path / "share").mkdir()
+    (tmp_path / "share" / "pre.common.mk").write_text("")
+    (tmp_path / "share" / "post.common.mk").write_text(
+        "print:\n\t@echo $(SH_SRCS)\n.PHONY: print\n"
+    )
+    for name in ("sor1_sat_main.c", "sor2_sat_main.c"):
+        (tmp_path / name).touch()
+
+    def sources(*args: str) -> str:
+        makefile = str(REPO / "saturn" / "disc" / "Makefile")
+        command = [make, "-f", makefile, f"YAUL_INSTALL_ROOT={tmp_path}", *args]
+        return subprocess.run(
+            [*command, "print"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    for game in ("sor1", "sor2"):
+        native, stub = f"{game}_sat_main.c", "stub_game_main.c"
+        text = sources(f"TARGET={game}")
+        assert native in text and stub not in text
+        text = sources(f"TARGET={game}", f"{game.upper()}_SLICE=0")
+        assert stub in text and native not in text
 
 
 def test_equal_entries_are_stored_once_only_when_asked() -> None:
