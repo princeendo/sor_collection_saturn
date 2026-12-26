@@ -242,3 +242,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 15 | `b92c2ef6` (branch) | 2: an effect on the wrong PSG channel; the star scores | 0 | No | Fixed on the branch, with five of the same kind the author found |
 | `M4.1a-ref` | 16 | `4ab12128` (branch) | 1: the last life takes all the stars, not one | 2: three songs use the PSG tones later than the probe ran; request 1 fades the music, it does not stop it | No | Sent to the author |
 | `M4.1a-ref` | 17 | `88fb85e3` (branch) | 1: a refused `$2xx` answers 0, not -1 | 2: `$320` left out of the effects; a fade figure true only early in the song | No | Sent to the author; the driver's inner behaviour moved to a list for `M4.1d-sound` |
+| `M4.1a-ref` | 18 | `5ae020eb` (branch) | 1: examples of where the game stops or fades its music read as the whole list | 1: the same | No | Fixed on the branch |
