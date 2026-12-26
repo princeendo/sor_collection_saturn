@@ -360,10 +360,7 @@ main(void)
             if (edition != SHELF_NONE) {
                 ui_shelf_frame(&s_shelf, &s_save, "LOADING", NULL);
                 s_shelf.message = launch(edition, false); /* still on the shelf (§3.1) */
-                problem = ui_shelf_reload(); /* the staging area held part of the covers */
-                if (problem != NULL) {
-                    s_shelf.message = problem;
-                }
+                (void)ui_shelf_reload(); /* the staging area held part of the covers; the launch's message stays */
             }
             if (s_shelf.screen == SHELF_SOUND) {
                 s_shelf.screen = SHELF_TABS;

@@ -57,11 +57,13 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
 - a whole read (`sat_cd_read`: files, directories) that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
   The last two go without the filter's range, which no read that worked on the console has used, and pause the drive first instead. If they work,
   that program's later plays do the same. So a disc that gives nothing takes about 20 seconds a read before the error shows;
-- a pack read while the music plays (*SoR2*) is asked for again at most 3 times, or, where the game waits for it, finished as a whole read. A refused sector
-  of the music is asked for again in the next frame, but its play is not started again. No read waits for ever for a sector;
-- every screen that reports a failed read shows the first and the last fault: the step (numbers in `sat_cd.h`, `n` = without the range), the block's
-  answer to that command, its flags, the place on the disc; then the counts of faults, of commands sent again and of flags that did not come. The
-  drawn shelf has room for the first fault only.
+- a pack read while the music plays (*SoR2*) is asked for again at most 3 times (a play that brings nothing before the music must have the CD back
+  counts too), or, where the game waits for it, finished as a whole read. A sector of the playing music that is refused is asked for again in the next
+  frame, for at most about 5 ms a frame (as libyaul's failure, it costs the music and not the game's speed); its play is not started again. A song whose
+  first sectors fail is not started, as before. A drive that stays silent under the music leaves it silent;
+- the red screen, "Cannot load LAUNCHER.BIN" and the stop screens of *SoR1* and *SoR2* show the first and the last fault: the step (numbers in
+  `sat_cd.h`, `n` = without the range), the block's answer to that command, its flags, the place on the disc; then the counts of faults, of commands
+  sent again and of flags that did not come. The drawn shelf (a game that cannot be read) and the Sound Room have one line, with the first fault.
 
 ## Test
 

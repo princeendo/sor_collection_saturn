@@ -511,7 +511,7 @@ static void stream_resume(void);
  * sectors while `started`; the stream's next_sector waits. */
 static struct {
     bool on, started, failed;
-    uint32_t fad, sectors, done, faults;
+    uint32_t fad, sectors, done, from, faults;
     uint8_t *dst;
 } s_pak;
 
@@ -905,7 +905,8 @@ stream_resume(void)
     }
 }
 
-/* The stream takes the CD; the pack asks again for its next sector, a few times. */
+/* The stream takes the CD; the pack asks again for its next sector, a few times. The stream
+ * claims it back sooner than sat_cd_take calls a play silent, so that a play that brought nothing counts. */
 static bool
 pak_fault(void)
 {
@@ -930,6 +931,7 @@ pak_step(void)
         if (!s_pak.started) {
             return pak_fault();
         }
+        s_pak.from = s_pak.done;
     }
     for (uint32_t moved = 0u; s_pak.done < s_pak.sectors && moved < FRAME_SECTOR_LIMIT; moved++) {
         const int got = sat_cd_take(s_pak.dst + s_pak.done * ADP_SECTOR);
@@ -947,6 +949,9 @@ pak_step(void)
         return false;
     }
     if (s_bgm.on && s_bgm.count * ADP_SECTOR + s_fill < PAK_RESUME_BYTES) {
+        if (s_pak.done == s_pak.from) {
+            return pak_fault();
+        }
         s_pak.started = false; /* the stream refills, then the read goes on */
         stream_resume();
         return false;

@@ -44,7 +44,7 @@ int sat_cd_take(void *dst) {
 }
 void sat_cd_stop(void) {}
 bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst) {
-    (void)dst;
+    memset(dst, 0xA6, sectors * 2048u);
     g_reads_fad = fad, g_reads_sectors = sectors, g_cd_reads++;
     return true;
 }
@@ -168,7 +168,7 @@ static void mode_changes(void) {
 static void refused_sectors(void) {
     static uint8_t pack[4u * 2048u];
     static const signed char k_once[] = { 1, -1, 1, 1, 1, 0 }, k_under[] = { 1, 0, 1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    static const signed char k_never[] = { -1, -1, -1, -1, 0 }, k_music[] = { 1, -1, 0, 0 };
+    static const signed char k_never[] = { -1, -1, -1, -1, 0 }, k_music[] = { 1, -1, 0, 0 }, k_one[] = { 1, 0 };
     g_takes = k_once;
     assert(sat_audio_pak_request(500u, sizeof pack, pack));
     for (unsigned n = 0; n < 2u; n++) sat_audio_update();
@@ -179,11 +179,31 @@ static void refused_sectors(void) {
     assert(sat_audio_pak_status() == 1);
     sat_audio_update();
     assert(sat_audio_pak_status() == -1);
-    /* Under music: the rest is read whole. */
+    /* Under music: a play that brings nothing before the stream must have the CD back is a fault. */
+    memset(&s_bgm, 0, sizeof s_bgm);
+    g_takes = NULL;
+    assert(sat_audio_pak_request(500u, sizeof pack, pack));
+    s_bgm.on = true;
+    s_bgm.count = PAK_START_RING;
+    s_fill = PAK_START_FIFO;
+    assert(pak_step() && s_pak.started && s_pak.faults == 0u);
+    s_bgm.count = s_fill = 0u;
+    assert(!pak_step() && !s_pak.started && s_pak.faults == 1u);
+    /* One that brought some is not. */
+    s_bgm.count = PAK_START_RING;
+    s_fill = PAK_START_FIFO;
+    g_takes = k_one;
+    assert(pak_step() && s_pak.done == 1u);
+    s_bgm.count = s_fill = 0u;
+    g_takes = NULL;
+    assert(!pak_step() && !s_pak.started && s_pak.faults == 1u);
+    sat_audio_pak_cancel();
+    /* And one that the game waits for: the rest is read whole. */
     memset(&s_bgm, 0, sizeof s_bgm);
     s_bgm.on = true;
     g_takes = k_under;
     assert(sat_audio_pak_read(500u, sizeof pack, pack) && g_cd_reads == 1u && g_reads_fad == 502u && g_reads_sectors == 2u);
+    assert(pack[2u * 2048u - 1u] == 0x5Au && pack[2u * 2048u] == 0xA6u);
     /* The music itself. */
     memset(&s_bgm, 0, sizeof s_bgm);
     s_bgm.end_sector = 9u;

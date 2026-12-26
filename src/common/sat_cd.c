@@ -18,6 +18,7 @@ enum {
     SECTOR_WORDS = 1024,
     SECOND = 210000,        /* in FRT/128 ticks */
     STEP_TICKS = SECOND / 2,
+    TAKE_TICKS = SECOND / 200, /* a refused take: the music asks again in the next frame */
     ESEL_TICKS = SECOND / 20,
     SILENT_TICKS = (int)SAT_CD_SILENT_S * SECOND,
     READ_TRIES = 4,
@@ -29,6 +30,7 @@ void SAT_CD_NOTE_PLAY(uint32_t fad); /* a game counts its reads */
 
 static sat_cd_faults_t s_f;
 static uint32_t s_fad;
+static uint32_t s_patience = STEP_TICKS; /* how long a refused command is sent again */
 static bool s_no_range; /* plays go without the filter's range: the last way tried */
 
 const sat_cd_faults_t *
@@ -94,7 +96,7 @@ command(sat_cd_step_t step, uint16_t done, const uint16_t cr[4], uint16_t *cr4)
     wait_t w = wait_start();
     uint16_t cr1;
     do {
-        if (!hirq_wait(HIRQ_CMOK, STEP_TICKS)) {
+        if (!hirq_wait(HIRQ_CMOK, s_patience)) {
             cr1 = MEMORY_READ(16, CD_CR1);
             break;
         }
@@ -102,7 +104,7 @@ command(sat_cd_step_t step, uint16_t done, const uint16_t cr[4], uint16_t *cr4)
         for (unsigned i = 0; i < 4u; i++) {
             MEMORY_WRITE(16, CD_CR1 + 4u * i, cr[i]);
         }
-        const bool answered = hirq_wait(HIRQ_CMOK, STEP_TICKS);
+        const bool answered = hirq_wait(HIRQ_CMOK, s_patience);
         cr1 = MEMORY_READ(16, CD_CR1);
         const uint16_t last = MEMORY_READ(16, CD_CR1 + 12u);
         if (answered && ((cr1 >> 8) & STATUS_WAIT) == 0u) {
@@ -123,7 +125,7 @@ command(sat_cd_step_t step, uint16_t done, const uint16_t cr[4], uint16_t *cr4)
             return true;
         }
         s_f.waits++;
-    } while (!wait_over(&w, STEP_TICKS));
+    } while (!wait_over(&w, s_patience));
     fault(step, cr1);
     return false;
 }
@@ -152,8 +154,8 @@ sat_cd_play(uint32_t fad, uint32_t sectors)
         COMMAND(SAT_CD_PLAY, 0u, 0x1080u | fad_high, (uint16_t)fad, 0x0080u | count_high, (uint16_t)sectors);
 }
 
-int
-sat_cd_take(void *dst)
+static int
+take(void *dst)
 {
     uint16_t ready = 0u;
     if (!command(SAT_CD_COUNT, 0u, (const uint16_t[4]){ 0x5100u, 0u, 0u, 0u }, &ready)) {
@@ -178,6 +180,15 @@ sat_cd_take(void *dst)
     /* A sector taken is taken: if this fails, so does the next get. */
     (void)COMMAND(SAT_CD_QUIET, 0u, 0x0600u, 0u, 0u, 0u);
     return got ? 1 : -1;
+}
+
+int
+sat_cd_take(void *dst)
+{
+    s_patience = TAKE_TICKS;
+    const int got = take(dst);
+    s_patience = STEP_TICKS;
+    return got;
 }
 
 void
@@ -212,6 +223,16 @@ sat_cd_fault_text(void)
     return text;
 }
 
+const char *
+sat_cd_fault_line(void)
+{
+    static char text[41];
+    const sat_cd_fault_t *const f = &s_f.first;
+    snprintf(text, sizeof text, "CD read failed: %u %04X %04X at %lu", (unsigned)f->step, f->cr1, f->hirq,
+        (unsigned long)f->fad);
+    return text;
+}
+
 bool
 sat_cd_read(uint32_t fad, uint32_t sectors, void *dst)
 {
@@ -227,7 +248,7 @@ sat_cd_read(uint32_t fad, uint32_t sectors, void *dst)
             continue;
         }
         while (done < sectors) {
-            const int got = sat_cd_take((uint8_t *)dst + 2048u * done);
+            const int got = take((uint8_t *)dst + 2048u * done);
             if (got < 0) {
                 break;
             }

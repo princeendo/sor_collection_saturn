@@ -1,6 +1,5 @@
 #include "sat_exec.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include <yaul.h>
@@ -35,13 +34,7 @@ sat_exec_err_name(sat_exec_err_t err)
     switch (err) {
     case SAT_EXEC_ERR_HANDOFF: return "no handoff entry";
     case SAT_EXEC_ERR_SIZE: return "bad size";
-    case SAT_EXEC_ERR_READ: { /* the graphical shelf has one line for it */
-        static char text[40];
-        const sat_cd_fault_t *const f = &sat_cd_faults()->first;
-        snprintf(text, sizeof text, "CD read failed: %u %04X %04X at %lu", (unsigned)f->step, f->cr1, f->hirq,
-            (unsigned long)f->fad);
-        return text;
-    }
+    case SAT_EXEC_ERR_READ: return sat_cd_fault_line();
     case SAT_EXEC_ERR_CRC: return "CRC mismatch";
     }
     return "?";

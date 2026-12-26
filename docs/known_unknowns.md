@@ -442,16 +442,15 @@ the Saturn. All 26 are rendered again without it
 
 ## A CD read that never gets its sector (M1.2 review, 2026-12-24)
 
-**Mostly mended (EXP-0102, 2026-12-26):** a file read now gives up after four tries of 8 seconds without a sector, and shows an error. Only *SoR2*'s pack read under playing music
-still has no limit. Before:
+**Mostly mended (EXP-0102, 2026-12-26):** a file read now gives up after four tries of 5 seconds without a sector, and shows an error. *SoR2*'s pack read under playing music
+gives up too. Not seen on the console. Before:
 
 `sat_pak_read` (`src/common/sat_pak.c`) used Yaul's `cd_block_sectors_read`, which waits for sectors with no time limit
 ([discoveries](discoveries.md)). If the CD block takes the command and then delivers nothing, for example with the lid open,
 the launcher or a game would stay on its loading screen and show no message.
 
 - **Not shown:** it comes from reading the code. In Mednafen a damaged sector is still delivered, and the CRC check then stops the load as it should.
-- **To settle:** open the lid during a load on the Saturn, when a console run is planned anyway (`M3.3-hardware` at the latest). If it hangs, give the
-  last read a time limit too.
+- **To settle:** open the lid during a load on the Saturn, when a console run is planned anyway (`M3.3-hardware` at the latest). If it hangs, the limits do not work there.
 
 ## *SoR2*'s commits longer than a VBlank (M3.3-video, 2026-12-25)
 

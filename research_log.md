@@ -2,7 +2,7 @@
 
 ## 2026-12-26 — M3.3-hardware: the console could not read the collection's first file (Hardware, then Emulator)
 
-- Colin ran `SOR1-M33` on the Saturn: the program starts, finds its cartridge and Backup RAM and lists the disc, then says `MANIFEST.BIN unreadable` ([EXP-0102](research/experiments/EXP-0102/README.md)).
+- Colin ran `SOR1-M33` on the Saturn: the program starts, finds its cartridge and Backup RAM and reads the disc's root directory, then says `MANIFEST.BIN unreadable` ([EXP-0102](research/experiments/EXP-0102/README.md)).
 - libyaul's filter commands return too early (D-154). That fits the failure but is not proven to be its cause.
 - `src/common/sat_cd.c` does every read now: it waits for each command, tries again, and shows the failing step on the error screen.
 - Next: Colin's run of the new kit.

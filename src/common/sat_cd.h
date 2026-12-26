@@ -13,7 +13,8 @@
  * unless reads work only without it (sat_cd_read): then the drive is paused first. */
 bool sat_cd_play(uint32_t fad, uint32_t sectors);
 /* The next sector of the play into dst (2,048 bytes): 1 taken, 0 none has come yet,
- * -1 the CD block refused it, or none came for SAT_CD_SILENT_S seconds. Never waits for the disc. */
+ * -1 the CD block refused it, or none came for SAT_CD_SILENT_S seconds. Never waits for the disc,
+ * and hardly for a block that refuses: the caller may ask again. */
 int sat_cd_take(void *dst);
 /* Drop what is in the buffer. */
 void sat_cd_stop(void);
@@ -53,7 +54,8 @@ typedef struct {
     sat_cd_fault_t first, last;
 } sat_cd_faults_t;
 const sat_cd_faults_t *sat_cd_faults(void);
-/* The same as three lines of text. */
+/* The same as three lines of text; and the first fault alone in one, at most 40 characters. */
 const char *sat_cd_fault_text(void);
+const char *sat_cd_fault_line(void);
 
 #endif

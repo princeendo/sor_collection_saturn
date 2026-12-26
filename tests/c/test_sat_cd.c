@@ -193,6 +193,17 @@ int main(void) {
     power_on(); /* nothing yet is not a fault */
     assert(sat_cd_play(300u, 1u) && sat_cd_take(to) == 0 && f->faults == 0u);
 
+    power_on(); /* the music's take: a refusal costs little of the frame */
+    assert(sat_cd_play(300u, 9u));
+    b.seek_until = 0u;
+    b.stuck = 1u;
+    uint32_t since = b.time;
+    assert(sat_cd_take(to) == -1 && f->last.step == SAT_CD_GET && b.time - since < SECOND / 60u);
+    b.dead = 1u;
+    since = b.time;
+    assert(sat_cd_take(to) == -1 && f->last.step == SAT_CD_COUNT && b.time - since < SECOND / 60u);
+    assert(strcmp(sat_cd_fault_line(), "CD read failed: 7 FF00 0041 at 300") == 0);
+
     power_on(); /* a block that refuses everything */
     b.dead = 1u;
     assert(!sat_cd_read(400u, 1u, to) && sat_cd_take(to) == -1 && f->last.step == SAT_CD_COUNT);
