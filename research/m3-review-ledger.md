@@ -196,3 +196,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-audio` | 6 | `e9e8adbd` (branch) | 1: the record gives three stage loads to the wrong mode | 3: the same; no check sees FM channel 4 lost over a stream; none sees the timer read without its mask | No | Fixed on the branch, tests and record only |
 | `M3.3-audio` | 7 | `854f658e` (branch) | 0 | 3: no run chose Synthesized on the launch card and no check judged the mode; none judged the live effects' waveform; none judged the pause menu's letters | No | Fixed on the branch: tests, one check, record |
 | `M3.3-audio` | 8 | `957a8e7b` (branch) | 0 | 2: no test starts a mode over the other mode's state; none judges the white noise's contents | No | Fixed on the branch: tests and record |
+| `M3.3-audio` | 9 | `9be0fbac` (branch) | 0 | 0 | Yes | |
