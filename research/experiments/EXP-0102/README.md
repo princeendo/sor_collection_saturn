@@ -2,7 +2,7 @@
 
 - **Date** 2026-12-26
 - **Task** M3.3-hardware (Colin: "SOR1-M33 doesn't work on the Saturn", with a photo)
-- **Evidence** Hardware for the symptom; Host test and Emulator for the change. The change has not run on the console
+- **Evidence** Hardware for the symptom; Host test and Emulator for the change. Since then Hardware: `SOR1-M33B` with this change reads the disc on the same console and plays (one console; its fault counts were not shown)
 
 ## Symptom (tier: Hardware)
 
@@ -56,7 +56,7 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
   music takes a sector; the answer to a command that was sent is waited for half a second in every case;
 - of the answer only WAIT and the refusal count, not the repeat count;
 - a whole read (`sat_cd_read`: files, directories) that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
-  The last two go without the filter's range, which no read that worked on the console has used, and pause the drive first instead. If they work,
+  The last two go without the filter's range, which no read that had worked on the console used when this was written, and pause the drive first instead. If they work,
   that program's later plays do the same. So a disc that gives nothing takes about 20 seconds a read before the error shows;
 - a pack read while the music plays (*SoR2*) is asked for again at most 3 times (a play that brings nothing before the music must have the CD back
   counts too), or, where the game waits for it, finished as a whole read. While the block does not say how many sectors have come (busy,
@@ -66,7 +66,8 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
 - the red screen, "Cannot load LAUNCHER.BIN" and the stop screens of *SoR1* and *SoR2* show the first and the last fault: the step (numbers in
   `sat_cd.h`, `n` = without the range), the block's answer to that command, its flags, the place on the disc; then the counts of faults, of commands
   sent again and of flags that did not come. The drawn shelf has one line for a game that cannot be read, with the first fault since the
-  program started. The Sound Room's messages show no fault.
+  program started. The Sound Room's messages show no fault. "Cannot load LAUNCHER.BIN" was not visible after play in either game
+  until the review of `M3.3-console` (the renderer's registers and maps hid the text, in `SOR1-M33` to `SOR1-M33C`); `sat_video_text_again` gives the text layer its registers back.
 
 ## Test
 
@@ -86,6 +87,7 @@ Mednafen 1.32.1, final code of this change (`eb9a445a`, kit `SOR1-M33B`), but fo
 | Boot, 4 MiB cartridge | the shelf |
 | Boot of a damaged copy (`MANIFEST.BIN`'s directory entry points to LBA 120,000, past the disc's end); code of `baa64847` | after 4 tries the red screen: `cd first 8 0100 0DD7 at 120150`, `cd last 8n 0100 0DD7 at 120150`, `faults 4 waits 0 late 0`; all of it readable |
 | `exec_gate` flows `switch` (three games, 6 switches) and `bup-both` (saves of both games over a seeded Backup RAM), each without and with the 4 MiB cartridge | four times `GATE PASS`, no switch failed or was tried again |
+| `FAULT_LAUNCHER=1 FAULT_GAME=6`, `m02_fault.pad` (*SoR2*) and `m33u_fault.pad` (*SoR1*) with 1,200 ticks on each retry screen, after `sat_video_text_again` | pictures every 8 seconds: both retry screens readable in both games, then the shelf |
 | *SoR1* whole, `2p-good-ending`, 178,465 frames | last picture 0 of 71,680 dots off, 0 bytes of work RAM differ, 42 late frames (20 on the lit screen), 0 sprite lists dropped, 0 stream starves, 0 CD errors |
 | *SoR1* whole again, the same route, code of `bb53e484` (with D-155's and D-157's changes) | last picture 0 of 71,680 dots off, 0 bytes of work RAM differ, 42 late frames (20 on the lit screen), 1 sprite list dropped (frame 916, at a screen change), 0 stream starves, 0 CD errors |
 | *SoR2* whole, `2p-ab-brawl`, 141,300 frames, code of `bb53e484` (with D-155's and D-157's changes; the run on `eb9a445a` was stopped for it) | last picture 0 of 71,680 dots off, 48 late frames as before, 8 sprite lists dropped (4 before D-155's change), 0 stream starves, 0 CD errors |

@@ -28,6 +28,7 @@ static volatile uint16_t s_vin_ticks; /* timer when the last commit's VBlank cam
 #endif
 static vdp1_cmdt_t s_base[3] __aligned(32);
 static bool s_text;
+static vdp2_registers_t s_text_regs; /* VDP2 as the first sat_video_text_init left it */
 static bool s_v1_at_commit; /* Yaul's variable interval: plot at the commit */
 static bool s_v1_swap_due;  /* the plot had ended at the last VBlank-in: its frame change comes at the next VBlank-out */
 
@@ -405,7 +406,17 @@ sat_video_text_init(void)
     dbgio_init();
     dbgio_dev_default_init(DBGIO_DEV_VDP2_ASYNC);
     dbgio_dev_font_load();
+    if (!s_text) s_text_regs = *vdp2_regs_get();
     s_text = true;
+}
+
+void
+sat_video_text_again(void)
+{
+    *vdp2_regs_get() = s_text_regs;
+    vdp2_scrn_display_clear();
+    sat_video_init();
+    sat_video_text_init();
 }
 
 void

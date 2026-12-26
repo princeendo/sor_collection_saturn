@@ -93,7 +93,6 @@ static sor_fiber_t s_fiber;
 static volatile bool s_in_fiber;
 static bool s_in_handler, s_pads_due, s_extra_wait;
 static volatile uint32_t s_frame_counter; /* for sat_exec */
-static vdp2_registers_t s_text_vdp2; /* as the text console set them */
 static struct {
     sor2_sat_stop_t why;
     uint32_t addr, len;
@@ -211,10 +210,7 @@ static __attribute__((noreturn)) void halt_loop(void) {
     note_disc();
     end_mark('S', g_sor2_probe.frames);
     sor1_sat_sound_end();
-    *vdp2_regs_get() = s_text_vdp2; /* the renderer's screens off, the console back */
-    vdp2_scrn_display_clear();
-    sat_video_init();
-    sat_video_text_init();
+    sat_video_text_again();
     sat_video_backdrop(0x8000u | 20u);
     for (;;) {
         scu_ihr_guard();
@@ -485,7 +481,6 @@ int main(void) {
     sat_video_init();
     sat_video_text_init();
     sat_video_backdrop(0x8000u);
-    s_text_vdp2 = *vdp2_regs_get();
     if (!boot_handoff_valid(h) || h->target != EXEC_TARGET_SOR1 || d->magic != SAT_DIAG_MAGIC ||
         h->extram_mb != s_hw.extram_mb) {
         sor2_sat_stop(SOR2_SAT_BOOT, 0u, 0u);

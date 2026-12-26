@@ -72,6 +72,9 @@ const sat_video_stats_t *sat_video_stats(void);
 
 /* Text console (Yaul dbgio font, the executable's own .rodata). */
 void sat_video_text_init(void);
+/* The console back after a renderer had VDP1 and VDP2: its layout, cycle
+ * patterns, maps and priorities would hide the text (A15). */
+void sat_video_text_again(void);
 void sat_video_text_clear(void);
 void sat_video_text_puts(const char *s);
 void sat_video_text_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

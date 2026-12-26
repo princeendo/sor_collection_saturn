@@ -138,6 +138,9 @@ retry_screen(sat_exec_err_t err)
 {
     sat_diag_t *const d = sat_diag();
     d->retry_screens++;
+    static bool s_text_up; /* the game's renderer had the VDPs until now */
+    if (!s_text_up) sat_video_text_again();
+    s_text_up = true;
     sat_video_unmask();
     sat_video_backdrop(0x8000u | (8u << 10)); /* dark blue */
     sat_video_text_clear();

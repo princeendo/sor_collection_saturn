@@ -244,7 +244,7 @@ sat_cd_read(uint32_t fad, uint32_t sectors, void *dst)
         if (tries != 0u) {
             sat_cd_reset();
         }
-        /* No read that worked on the console has used the range. */
+        /* The first console run failed right after the range was set (EXP-0102). */
         s_no_range = was || tries >= READ_TRIES / 2u;
         if (!sat_cd_play(fad + done, sectors - done)) {
             continue;

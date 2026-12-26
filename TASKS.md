@@ -18,13 +18,9 @@ Colin's console run from `build/hardware-m33c-sor1/README.txt`. On the kit befor
   gates pass on both carts.
 - **Accepted by Colin:** the remaining VDP1 dropped lists, a
   Saturn-only one-frame sprite hold (D-137).
-- **Next:** `M2.3-hardware` is Ready for sign-off again: Colin's console run
-  from `build/hardware-m23-sor2/README.txt`
-  ([sign-off record](research/m2.3-hardware-signoff.md)). The 2026-12-11
-  kit did not load on the console; EXP-0101 changed the boot (CD block
-  reset, MANIFEST.BIN on every boot, D-138) and the kit was re-staged
-  2026-12-17 with a `SOR2-M23-TRACE` image for diagnosis, and on 2026-12-23
-  with the songs rendered again (no step at their start; same programs).
+- **Next:** `SOR1-M33C` holds the present *SoR2* and is Colin's to run (`M3.3-hardware`). `M2.3-hardware`'s own kit
+  ([record](research/m2.3-hardware-signoff.md)) is overtaken: its images read files the way `SOR1-M33` did when it
+  failed on the console.
 
 **2026-12-12:** See [process checks](docs/project_checks.md). The full kit is
 archived on the homelab. This checkout has the verified base pair only.
@@ -117,7 +113,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `M2.3-region` | Done (Host + Emulator, 2026-12-10; D-132, D-133; [record](research/m2.3-region.md)) | `M2.2c`, `INV-002` | [JP/EU native fidelity](docs/agent_execution_plan.md#m23-region-verify-and-implement-jp-and-europe-behavior); `Q-001` (A): separate `SOR2_JP` and `SOR2_EU`; standalone non-USA pack verified. |
 | `M2.3-user` | Done 2026-12-10, Host + Emulator ([record](research/m2.3-user.md), D-134–D-136; plan: [2026-12-10](docs/superpowers/plans/2026-12-10-m2.3-user.md)) | `M2.2c`, `INV-002` | [Controls, launch options and real saves](docs/agent_execution_plan.md#m23-user-bind-controls-and-persistent-player-progress); Colin chose `Q-001` (A) and `Q-002` (d) on 2026-12-10. |
 | `M2.3-verify` | **Done** (2026-12-11): native SoR2 default build, coverage 100%, host US/JP/EU/EU50, switch and save gates on both carts, candidate staged; VDP1 drops (Streamed 4, Synthesized 16, Original ~270) accepted by Colin as an open item ([record](research/m2.3-sor2-verification.md), D-137) | `M2.3-load`, `M2.3-video`, `M2.3-audio`, `M2.3-region`, `M2.3-user` | [Merged full-title acceptance](docs/agent_execution_plan.md#m23-verify-integrate-and-accept-the-full-sor2-candidate); default `SOR2.BIN` build, 100% `2,232`-entry + JP/EU coverage, live-SFX 60 fps gate. |
-| `M2.3-hardware` | **Ready for sign-off** (re-staged 2026-12-23 with the songs rendered again; same programs as 2026-12-17): the 2026-12-11 kit did not load on the console; after [EXP-0101](research/experiments/EXP-0101/README.md) (D-138), six images and the run sheet in `build/hardware-m23-sor2/` ([record](research/m2.3-hardware-signoff.md)) | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
+| `M2.3-hardware` | **Ready for sign-off, its kit overtaken:** the images in `build/hardware-m23-sor2/` read files the way `SOR1-M33` did when it failed on the console (EXP-0102), and have the two picture faults (D-155, D-157), so they are not worth running. Colin played *SoR2* through on `SOR1-M33B` (2026-12-26); `SOR1-M33C` holds the present *SoR2*. Open: whether he closes the row from that, or wants this kit's checks made again on it. Before: (re-staged 2026-12-23 with the songs rendered again; same programs as 2026-12-17): the 2026-12-11 kit did not load on the console; after [EXP-0101](research/experiments/EXP-0101/README.md) (D-138), six images and the run sheet in `build/hardware-m23-sor2/` ([record](research/m2.3-hardware-signoff.md)) | `M2.3-verify` | [Colin's native SoR2 sign-off](docs/agent_execution_plan.md#m23-hardware-obtain-native-sor2-console-acceptance); agents stop at `Ready for sign-off`. |
 | `M1.3-gallery` | Ready | `M1.2` | [Pan/zoom gallery and no-art fallback](docs/agent_execution_plan.md#m13-gallery-implement-the-gallery-experience). |
 | `M1.3-sound` | Done (Emulator, 2026-12-24, 13 review rounds) | `M1.2`, `M2.3-audio` | [Record](research/m1.3-sound.md). [SoR2 Sound Room](docs/agent_execution_plan.md#m13-sound-implement-the-sor2-sound-room); provenanced `bgm_tables.json` metadata; later-title providers join in `M3.3`/`M4.3`. |
 | `M3.1a` | Done (Host, 2026-12-19) | `M2.3-verify` | [SoR1 tooling prep & Nemesis decompressor](docs/agent_execution_plan.md#m31a-prepare-sor1-nemesis-decompressor-and-decomp-hooks): `tools/pack/nemesis.py`, `callgraph`/`verify_coverage` `sor1` hooks, unbanked `$019B` DAC test. Evidence: `pytest` 600 passed / 2 macOS skips (`invenv.sh` via CLANG64), `ruff check`/`format`, `mypy` (150 files), `project_check board` all exit 0. |
