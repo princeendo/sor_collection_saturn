@@ -53,7 +53,7 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
 
 - the flag of a filter or buffer command is cleared before it and waited for after it, at most 50 ms: a flag that never comes is counted, not a
   fault. A command answered WAIT or refused is sent again, for half a second, or for about 5 ms when the music or a pack under
-  music takes a sector;
+  music takes a sector; the answer to a command that was sent is waited for half a second in every case;
 - of the answer only WAIT and the refusal count, not the repeat count;
 - a whole read (`sat_cd_read`: files, directories) that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
   The last two go without the filter's range, which no read that worked on the console has used, and pause the drive first instead. If they work,
@@ -78,11 +78,12 @@ together, and a dead block, and for the music's takes a block that is busy after
 
 ## Emulator results
 
-Mednafen 1.32.1. These rows are of `baa64847`; the later changes touch only what happens after a failed or refused command.
+Mednafen 1.32.1, final code (`eb9a445a`), but for the third row. Kit `SOR1-M33B` is this build.
 
 | Run | Result |
 |---|---|
 | Boot, no cartridge | the shelf |
 | Boot, 4 MiB cartridge | the shelf |
-| Boot of a damaged copy (`MANIFEST.BIN`'s directory entry points to LBA 120,000, past the disc's end) | after 4 tries the red screen: `cd first 8 0100 0DD7 at 120150`, `cd last 8n 0100 0DD7 at 120150`, `faults 4 waits 0 late 0`; all of it readable |
-| Switching the games, saves, *SoR1*'s and *SoR2*'s whole routes | still running |
+| Boot of a damaged copy (`MANIFEST.BIN`'s directory entry points to LBA 120,000, past the disc's end); code of `baa64847` | after 4 tries the red screen: `cd first 8 0100 0DD7 at 120150`, `cd last 8n 0100 0DD7 at 120150`, `faults 4 waits 0 late 0`; all of it readable |
+| `exec_gate` flows `switch` (three games, 6 switches) and `bup-both` (saves of both games over a seeded Backup RAM), each without and with the 4 MiB cartridge | four times `GATE PASS`, no switch failed or was tried again |
+| *SoR1*'s and *SoR2*'s whole routes | still running |
