@@ -259,27 +259,27 @@ def test_native_routines_and_their_replay_tool_compile(tmp_path: Path) -> None:
             assert res.returncode == 0, res.stderr
 
 
-@pytest.mark.parametrize(
-    ("argument", "before", "want"),
-    [("4", 0x0A, 3), ("8", 0x0A, 7), ("4", 0x12, 0), ("9", 0x0A, 0)],
-)
-def test_run_mdrt_start_stage_on_sor1(
-    tmp_path: Path, argument: str, before: int, want: int
-) -> None:
-    """--start-stage sets SoR1's stage word when the menu (mode $10) opens, but not
-    on the way back from the options (mode $12). The cartridge here is made up: it
-    waits out some frames in mode `before`, then sets mode $10 and stays there."""
+def _build_host_tool(tmp_path: Path, name: str, *more: str) -> Path:
     compiler = _find_c_compiler()
     if compiler is None:
         pytest.skip("C compiler not available")
-    exe = tmp_path / "run_mdrt"
-    names = ("run_mdrt", "m68k", "md_bus", "md_vdp", "md_render", "md_dac")
-    sources = [str(MDRT_DIR / f"{name}.c") for name in names]
+    exe = tmp_path / name
+    names = (name, "m68k", "md_bus", "md_vdp", "md_dac", *more)
+    sources = [str(MDRT_DIR / f"{source}.c") for source in names]
     cmd = [compiler, "-std=c11", "-O2", f"-I{MDRT_DIR}", *sources, "-o", str(exe)]
     res = subprocess.run(cmd, capture_output=True, text=True, check=False)
     assert res.returncode == 0, res.stderr
+    return exe
 
+
+def _write_rom(
+    tmp_path: Path, before: int = 0x0A, game: bytes = b"MK 00001019-"
+) -> Path:
+    """A made-up cartridge under a game's code. It keeps the console's version
+    register at $FF0000, waits out some frames in SoR1's mode `before`, then sets
+    mode $10 (the menu) and stays there."""
     code = bytes.fromhex(
+        "13F900A1000100FF0000"  # move.b $A10001,$FF0000
         f"33FC{before:04X}00FFFF00"  # move.w #before,$FFFF00
         "203C00080000"  # move.l #$80000,d0
         "538066FC"  # subq.l #1,d0; bne: several frames
@@ -288,37 +288,86 @@ def test_run_mdrt_start_stage_on_sor1(
     )
     rom = bytearray(0x1000)
     rom[0:8] = (0x00FF0000).to_bytes(4, "big") + (0x200).to_bytes(4, "big")
-    rom[0x180:0x18C] = b"MK 00001019-"
+    rom[0x180 : 0x180 + len(game)] = game
     rom[0x200 : 0x200 + len(code)] = code
-    (tmp_path / "rom").write_bytes(rom)
+    path = tmp_path / "rom"
+    path.write_bytes(rom)
+    return path
+
+
+# The version register ($A10001): bit 7 overseas, bit 6 PAL.
+USA, JAPAN, EUROPE = 0x80, 0x00, 0xC0
+
+
+@pytest.mark.parametrize(
+    ("region", "argument", "before", "want", "version"),
+    [
+        ("ntsc-u", "4", 0x0A, 3, USA),
+        ("ntsc-j", "8", 0x0A, 7, JAPAN),
+        ("pal", "4", 0x12, 0, EUROPE),
+        ("ntsc-u", "9", 0x0A, 0, USA),
+    ],
+)
+def test_run_mdrt_start_stage_and_region(
+    tmp_path: Path, region: str, argument: str, before: int, want: int, version: int
+) -> None:
+    """--start-stage sets SoR1's stage word when the menu (mode $10) opens, but not
+    on the way back from the options (mode $12); the region picks the console."""
+    exe = _build_host_tool(tmp_path, "run_mdrt", "md_render")
+    rom = _write_rom(tmp_path, before)
     final = tmp_path / "wram"
     cmd = [str(exe), "--start-stage", argument, "--no-ppm", "--wram-final", str(final)]
-    cmd += ["ntsc-u", str(tmp_path / "rom"), str(tmp_path / "run"), "200:-"]
+    cmd += [region, str(rom), str(tmp_path / "run"), "200:-"]
     res = subprocess.run(cmd, capture_output=True, text=True, check=False)
     assert res.returncode == 0, res.stdout + res.stderr
-    assert final.read_bytes()[0xFF00:0xFF04] == bytes([0, 0x10, 0, want])
+    wram = final.read_bytes()
+    assert wram[0xFF00:0xFF04] == bytes([0, 0x10, 0, want])
+    assert wram[0] & 0xC0 == version
 
 
-def test_bot_server_start_stage_is_1_to_8(tmp_path: Path) -> None:
-    """--start-stage takes 1 to 8 and refuses anything else, not only 9."""
-    compiler = _find_c_compiler()
-    if compiler is None:
-        pytest.skip("C compiler not available")
-    exe = tmp_path / "bot_server"
-    names = ("bot_server", "m68k", "md_bus", "md_vdp", "md_dac")
-    sources = [str(MDRT_DIR / f"{name}.c") for name in names]
-    cmd = [compiler, "-std=c11", "-O1", f"-I{MDRT_DIR}", *sources, "-o", str(exe)]
+def test_run_mdrt_start_stage_refuses_other_games(tmp_path: Path) -> None:
+    exe = _build_host_tool(tmp_path, "run_mdrt", "md_render")
+    rom = _write_rom(tmp_path, game=b"GM MK-1563 -00")
+    cmd = [str(exe), "--start-stage", "4", "--no-ppm"]
+    cmd += ["ntsc-u", str(rom), str(tmp_path / "run"), "1:-"]
     res = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    assert res.returncode == 0, res.stderr
-    rom = bytearray(0x1000)
-    rom[0:8] = (0x00FF0000).to_bytes(4, "big") + (0x200).to_bytes(4, "big")
-    rom[0x180:0x18C] = b"MK 00001019-"
-    rom[0x200:0x202] = bytes.fromhex("60FE")
-    (tmp_path / "rom").write_bytes(rom)
-    codes = {}
-    for value in ("1", "8", "0", "9", "x", "3x", "-1", "18", ""):
-        cmd = [str(exe), "--start-stage", value, str(tmp_path / "rom")]
-        res = subprocess.run(cmd, input="", capture_output=True, text=True, check=False)
-        codes[value] = res.returncode
-    assert codes.pop("1") == codes.pop("8") == 0
-    assert set(codes.values()) == {2}, codes
+    assert res.returncode != 0
+    assert "--start-stage" in res.stderr
+
+
+def test_bot_server_switches(tmp_path: Path) -> None:
+    """Each switch reaches the console, and bad ones are refused."""
+    exe = _build_host_tool(tmp_path, "bot_server")
+    rom = _write_rom(tmp_path)
+    wram = tmp_path / "wram"
+
+    def serve(*switches: str, spans: str = "200:-") -> tuple[int, list[str]]:
+        cmd = [str(exe), *switches, str(rom)]
+        talk = f"run {spans}\nwram {wram}\nquit\n"
+        res = subprocess.run(
+            cmd, input=talk, capture_output=True, text=True, check=False
+        )
+        return res.returncode, res.stdout.splitlines()
+
+    for switches, version, stage in (
+        ((), USA, 0),
+        (("--japan",), JAPAN, 0),
+        (("--europe",), EUROPE, 0),
+        (("--start-stage", "7"), USA, 6),
+    ):
+        code, lines = serve(*switches)
+        assert code == 0 and lines[0].startswith("ok 200 0 "), (switches, lines)
+        got = wram.read_bytes()
+        assert got[0] & 0xC0 == version, switches
+        assert got[0xFF00:0xFF04] == bytes([0, 0x10, 0, stage]), switches
+
+    # X is a button of the six-button pad only.
+    assert serve(spans="1:X")[1][0] == "error span"
+    assert serve("--six-button", spans="1:X")[1][0].startswith("ok 1 0 ")
+
+    assert serve("--japan", "--europe") == (2, [])
+    # --start-stage takes 1 to 8 and refuses anything else, not only 9.
+    for value in ("0", "9", "x", "3x", "-1", "18", ""):
+        assert serve("--start-stage", value) == (2, []), value
+    for value in ("1", "8"):
+        assert serve("--start-stage", value, spans="1:-")[0] == 0, value

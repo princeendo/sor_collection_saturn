@@ -174,6 +174,15 @@ static void test_pads_and_region(void) {
             read_pad(sys, port, got, 7u);
             assert(got[6] == extra[i].bits);
         }
+        /* TH moved by the control port, data 0: high as an input, low as an output. */
+        md_system_set_pad(sys, port, MD_BTN_UP | MD_BTN_A | MD_BTN_C | MD_BTN_X | MD_BTN_MODE);
+        bus->write8(bus->bus_ctx, 0xA10003u + 2u * port, 0x00u);
+        pass(sys, 12000u);
+        for (unsigned i = 0u; i < 9u; i++) {
+            pass(sys, 20u);
+            bus->write8(bus->bus_ctx, 0xA10009u + 2u * port, (i & 1u) != 0u ? 0x40u : 0x00u);
+            assert((bus->read8(bus->bus_ctx, 0xA10003u + 2u * port) & 0x7Fu) == six[i]);
+        }
     }
 
     assert((bus->read16(bus->bus_ctx, 0xC00004u) & 1u) == 0u);
