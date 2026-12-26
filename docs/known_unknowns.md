@@ -473,3 +473,8 @@ shelf's own sound reset, and on a retry or halt screen for as long as it stays. 
 
 - **Not shown for *SoR2*:** it comes from reading the code; *SoR1*'s was heard in a recording.
 - **To settle:** call the same few writes in *SoR2*. That changes its game code, so not before `M2.3-hardware` is signed off.
+
+## An option that plays every *SoR2* effect (Colin's idea, 2026-12-26)
+
+The cartridge leaves out about a fifth of its hit sounds (D-156). Four effects at once would fit in Streamed mode and be enough on one route, by a model.
+Open: the time it takes in the busiest frames, the level, and whether voices should overlap. [Study](../research/all-sounds-option.md).
