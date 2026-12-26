@@ -254,3 +254,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 27 | `eabe5909` (branch) | 0 | 1: a rule on choosing a character to continue is not Japan's | No | Fixed; every pair of USA and Japan addresses in the record is compared before round 28 |
 | `M4.1a-ref` | 28 | `4742b6a2` (branch) | 1: 7.3 does not end with the initials in Japan, and 6.4 does in the USA and Europe | 1: the same line | No | Fixed on the branch |
 | `M4.1a-ref` | 29 | `ee954b70` (branch) | 0, but a note with a wrong figure (457 frames, not 460) | 1: the initials also come at the early end after 4.7 | No | Fixed; `claims.py early_end` added, which shows them at option 4 only |
+| `M4.1a-ref` | 30 | `9c61fbce` (branch) | 0 | 0 | Yes | First of the two in a row (4 clean in total); round 31 on the same files |
