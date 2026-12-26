@@ -16,6 +16,7 @@
 - Two clean builds are the same byte for byte, and a reviewer's own build was the kit's image.
 - Review: 11 rounds. Late finds: two figures from runs before the last program change, and a console check that opened the lid where no data is read.
 - Not run on a Saturn. Next: `M3.3-hardware` (Colin), and `M4.1`.
+- The kit is on the homelab for Colin's test: `Archives/StreetsOfRageCollection-Saturn-2026-12-26-m33-sor1-test` ([sign-off record](research/m3.3-hardware-signoff.md)).
 
 ## 2026-12-26 — M3.3-audio: *SoR1*'s music and effects, both ways, in the game and the Sound Room (Emulator)
 
