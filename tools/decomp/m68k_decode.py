@@ -47,6 +47,10 @@ class Insn:
     pc_index_read: tuple[int, int] | None = None
     # Address operands: (kind, address), kind "abs" or "pcrel" or "imm32".
     addresses: tuple[tuple[str, int], ...] = ()
+    # Where each address is written: (kind, byte offset, bytes, address). Kinds as
+    # above, "pcidx" (the d8 of d8(PC,Xn)) and "branch" (Bcc, DBcc, BRA, BSR); and
+    # "index", no address: the byte that names the index register of d8(An/PC,Xn).
+    operands: tuple[tuple[str, int, int, int], ...] = ()
 
     @property
     def falls_through(self) -> bool:
@@ -106,7 +110,13 @@ class _Builder:
         self.rom, self.pc, self.op = rom, pc, op
         self.length = 2
         self.addresses: list[tuple[str, int]] = []
+        self.operands: list[tuple[str, int, int, int]] = []
         self.ok = True
+
+    def address(self, kind: str, at: int, size: int, value: int) -> None:
+        self.operands.append((kind, at - self.pc, size, value & 0xFFFFFF))
+        if kind != "pcidx":
+            self.addresses.append((kind, value & 0xFFFFFF))
 
     def ea(self, field: int, size: int, cls: str) -> tuple[int, int]:
         mode, reg = (field >> 3) & 7, field & 7
@@ -117,19 +127,19 @@ class _Builder:
         if mode == 7 and reg == 0:
             w = _u16(self.rom, ext)
             if w is not None:
-                self.addresses.append(("abs", _s16(w) & 0xFFFFFF))
+                self.address("abs", ext, 2, _s16(w))
         elif mode == 7 and reg == 1:
             v = _u32(self.rom, ext)
             if v is not None:
-                self.addresses.append(("abs", v & 0xFFFFFF))
+                self.address("abs", ext, 4, v)
         elif mode == 7 and reg == 2:
             w = _u16(self.rom, ext)
             if w is not None:
-                self.addresses.append(("pcrel", (ext + _s16(w)) & 0xFFFFFF))
+                self.address("pcrel", ext, 2, ext + _s16(w))
         elif mode == 7 and reg == 4 and size == 4:
             v = _u32(self.rom, ext)
             if v is not None:
-                self.addresses.append(("imm32", v & 0xFFFFFF))
+                self.address("imm32", ext, 4, v)
         elif mode == 7 and reg == 4 and size == 1:
             w = _u16(self.rom, ext)
             if w is not None and (w >> 8) not in (0x00, 0xFF):
@@ -138,10 +148,15 @@ class _Builder:
             ext_w = _u16(self.rom, ext)
             if ext_w is not None and (ext_w & 0x0700) != 0:
                 self.ok = False  # 68020 full or scaled extension
+            elif ext_w is not None:
+                self.operands.append(("index", ext - self.pc, 1, ext_w >> 8))
+                self.address("pcidx", ext + 1, 1, ext + _s8(ext_w & 0xFF))
         if mode == 6:
             ext_w = _u16(self.rom, ext)
             if ext_w is not None and (ext_w & 0x0700) != 0:
                 self.ok = False
+            elif ext_w is not None:
+                self.operands.append(("index", ext - self.pc, 1, ext_w >> 8))
         self.length += ea_len(mode, reg, size)
         return mode, reg
 
@@ -198,7 +213,7 @@ def decode(rom: bytes, pc: int) -> Insn | None:
                 size = SIZES[ss]
                 value = b.imm(size)
                 if size == 4 and value is not None:
-                    b.addresses.append(("imm32", value & 0xFFFFFF))
+                    b.address("imm32", pc + 2, 4, value)
                 b.ea(ea6, size, DATA_ALT)
             else:
                 b.ok = False
@@ -280,7 +295,7 @@ def decode(rom: bytes, pc: int) -> Insn | None:
                     if mode == 7 and reg == 2:
                         w = _u16(rom, pc + 4)
                         if w is not None:
-                            b.addresses.append(("pcrel", (pc + 4 + _s16(w)) & 0xFFFFFF))
+                            b.address("pcrel", pc + 4, 2, pc + 4 + _s16(w))
             elif not (mode == 4 or ea_ok(mode, reg, CTRL_ALT)):
                 b.ok = False
             else:
@@ -298,6 +313,7 @@ def decode(rom: bytes, pc: int) -> Insn | None:
                 b.length = 4
                 kind = KIND_BRANCH
                 target = (pc + 2 + _s16(d)) & 0xFFFFFF if d is not None else None
+                b.operands.append(("branch", 2, 2, target or 0))
             else:  # Scc
                 b.ea(ea6, 1, DATA_ALT)
         else:  # ADDQ / SUBQ
@@ -314,6 +330,7 @@ def decode(rom: bytes, pc: int) -> Insn | None:
         else:
             disp = _s8(d8)
         target = (pc + 2 + disp) & 0xFFFFFF
+        b.operands.append(("branch", *((2, 2) if d8 == 0 else (1, 1)), target))
         cc = (op >> 8) & 0xF
         kind = KIND_JUMP if cc == 0 else KIND_CALL if cc == 1 else KIND_BRANCH
     elif hi == 0x7:
@@ -377,5 +394,13 @@ def decode(rom: bytes, pc: int) -> Insn | None:
     if b.pc + b.length > len(rom):
         return None
     return Insn(
-        pc, b.length, op, kind, target, pc_index_base, pc_index_read, tuple(b.addresses)
+        pc,
+        b.length,
+        op,
+        kind,
+        target,
+        pc_index_base,
+        pc_index_read,
+        tuple(b.addresses),
+        tuple(b.operands),
     )

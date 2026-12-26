@@ -74,6 +74,7 @@ from tools.decomp.m68k_decode import (
     KIND_BRANCH,
     KIND_CALL,
     KIND_JUMP,
+    KIND_PLAIN,
     KIND_RETURN,
     KIND_STOP,
     Insn,
@@ -91,9 +92,14 @@ DATA_REGIONS: dict[str, list[tuple[int, int]]] = {
     "sor1": [(0x000000, 0x000200)],
     "sor2": [(0x000000, 0x000200)],
 }
-
+# Ranges whose longwords are read as pointers to code, per game (default: all).
+# SoR3's program and its tables end at $04D400; what follows is art, maps and the
+# Z80's data (M4.1b), and among 2.8 MB of those thousands of longwords point into
+# the program by chance.
+POINTER_REGIONS: dict[str, tuple[int, int]] = {"sor3": (0x000200, 0x04D400)}
 
 MAX_TABLE = 256
+MAX_UNUSED_SLOTS = 8
 # Table entries whose reader adds $10000 (BSET #16 at $00AE26): the last kinds of
 # SoR1's objects. $90-$95 are unused.
 BANKED = {"sor1": range(0x00B236 + 2 * 0x96, 0x00B236 + 2 * 0x9A, 2)}
@@ -166,6 +172,7 @@ class Graph:
         self.size = len(rom)
         self.game = game
         self.data_regions = DATA_REGIONS.get(game, [(0, 0x200)])
+        self.pointers_in = POINTER_REGIONS.get(game, (0x200, len(rom)))
         self._decoded: dict[int, Insn | None] = {}
         self.routines: dict[int, Routine] = {}
         self.code: dict[int, int] = {}  # instruction start -> length
@@ -175,6 +182,17 @@ class Graph:
         self._checking = 0  # inside a plausibility walk
         self.sweep = True  # step 5: pointer runs in data
         self.dispatcher: dict[int, bool] = {}
+        self.known: set[int] = set()  # code the current walk reached
+        self.table_ends: set[int] = set()  # ends of the longword tables jumps read
+        self.data_bases: set[int] = set()  # tables that code reads: not code
+        self.read_into: dict[tuple[int, int], int] = {}  # table read -> its An
+        # Stricter rules, from SoR3 on (the manifests of SoR1 and SoR2 are pinned
+        # from before them): a table ends where the walk already found code; an
+        # entry that is not sound code is an unused slot; a longword table read
+        # serves only a jump through the register it loaded; and a pointer in data
+        # or in an operand makes a routine only where one can start (``starts``),
+        # not in the middle of known code.
+        self.strict = game not in ("sor1", "sor2")
 
     def decode(self, pc: int) -> Insn | None:
         if pc not in self._decoded:
@@ -187,6 +205,21 @@ class Graph:
 
     def in_rom(self, addr: int) -> bool:
         return 0x200 <= addr < self.size and (addr & 1) == 0
+
+    def met(self, addr: int) -> bool:
+        return self.strict and addr in self.known
+
+    def starts(self, t: int, alone: bool = False) -> bool:
+        """Strict: t is not the middle of known code. ``alone``: no table names
+        it, so an ending instruction or a table must also come right before it."""
+        return not self.strict or (
+            t not in self.data_bases
+            and (
+                self.after_terminator(t)
+                or t in self.table_ends
+                or (not alone and self.covered[t] != 2)
+            )
+        )
 
     def note_table(
         self, base: int, kind: str, targets: Sequence[int], site: int
@@ -202,13 +235,17 @@ class Graph:
         """Entries e + s16(word at e) of self-relative word tables at bases."""
         out: set[int] = set()
         for base in bases:
+            self.data_bases.add(base)
             bound = None
             e = base
             for _ in range(MAX_TABLE):
                 w = self.rom.u16(e)
-                if w is None or (bound is not None and e >= bound):
+                if w is None or (bound is not None and e >= bound) or self.met(e):
                     break
                 t = (e + _s16(w)) & 0xFFFFFF
+                if self.strict and bound is not None and not self.rom.u16(t):
+                    e += 2  # an unused slot: a zero word, or one leading to it
+                    continue
                 if not self.in_rom(t) or w == 0:
                     break
                 out.add(t)
@@ -227,6 +264,8 @@ class Graph:
             w = self.rom.u16(e)
             if w is None or w == 0 or (bound is not None and e >= bound):
                 break
+            if self.met(e):
+                break
             t = (base + _s16(w)) & 0xFFFFFF
             if not self.in_rom(t) or self.decode(t) is None:
                 break
@@ -235,6 +274,34 @@ class Graph:
                 bound = t if bound is None else min(bound, t)
             e += 2
         return out
+
+    def first_slot(self, base: int) -> int:
+        """The first entry of a longword table: the slots before it, which no
+        object kind uses, may lie over the code or data in front."""
+        for e in range(base, base + 4 * MAX_UNUSED_SLOTS, 4):
+            if self.sound(self.rom.u32(e) or 0):
+                return e
+        return base
+
+    def nested_table(self, base: int) -> list[int]:
+        """SoR3's stage x section jumps: ``MOVE.W t(PC,D0.W),D0`` / ``LEA
+        t(PC,D0.W),A1`` / ``ADDA.W 0(A1,D0.W),A1`` / ``JMP (A1)``. The words at t
+        lead to one word table each, whose words lead from it to the code."""
+        inner: set[int] = set()
+        e = base
+        while e < min(inner, default=self.size) and (w := self.rom.u16(e)):
+            inner.add(base + w)
+            e += 2
+        out: set[int] = set()
+        for b, after in zip(sorted(inner), [*sorted(inner)[1:], None], strict=True):
+            e = b
+            while (after is None or e < after) and e < min(out, default=self.size):
+                t = b + _s16(self.rom.u16(e) or 0)
+                if self.sound(t):
+                    out.add(t)
+                e += 2
+        self.data_bases.add(base)
+        return sorted(out)
 
     def sound(self, t: int) -> bool:
         """Straight-line code at t to its first jump or return: it decodes, stays
@@ -265,7 +332,7 @@ class Graph:
                 bound = None
                 for e in range(table, table + 2 * MAX_TABLE, 2):
                     w = self.rom.u16(e)
-                    if w is None or (bound is not None and e >= bound):
+                    if w is None or (bound is not None and e >= bound) or self.met(e):
                         break
                     if w == 0:
                         if bound is None:
@@ -472,7 +539,8 @@ class Graph:
                 t for t in ((x + d) & 0xFFFFFF for x in xs) if self.routine_start(t)
             )
         if kind == "const":
-            return sorted((x + d) & 0xFFFFFF for x in xs)
+            found = sorted((x + d) & 0xFFFFFF for x in xs)
+            return [t for t in found if not self.strict or self.sound(t)]
         return sorted(self.branch_table((x + d) & 0xFFFFFF for x in xs))
 
     # -- one routine ------------------------------------------------------
@@ -496,6 +564,8 @@ class Graph:
         jumping routine: case arms its C switch holds."""
         if insn.pc_index_read is not None:
             pending.append(insn.pc_index_read)
+            into = (insn.op >> 9) & 7 if (insn.op >> 6) & 7 == 1 else -1
+            self.read_into[insn.pc_index_read] = into
         nxt = insn.pc + insn.length
         if insn.kind in (KIND_RETURN, KIND_STOP):
             return [], []
@@ -519,15 +589,34 @@ class Graph:
                 insn.op & 0x38
             ) == 0x10 and pending:  # (An) after a MOVE d8(PC,Xn) table read
                 targets = []
+                reg = insn.op & 7
+                nested = self.rom.u16(insn.pc - 4) == 0xD0F0 | reg << 9 | reg
                 for esz, base in pending:
+                    if self.strict and (nested or self.read_into[esz, base] != reg):
+                        if nested and esz == 2:
+                            found = self.nested_table(base)
+                            self.note_table(base, "nested16", found, insn.pc)
+                            r.jump_tables.add(base)
+                            targets.extend(found)
+                        continue
+                    if self.strict:
+                        base = self.first_slot(base)
                     found = _scan_ptr_jump_table(self.rom, base, esz)
                     if esz == 4:
-                        found = [t for t in found if self.routine_start(t)]
+                        if self.strict and base + 4 * len(found) in found:
+                            self.table_ends.add(base + 4 * len(found))
+                        found = [
+                            t
+                            for t in found
+                            if self.routine_start(t) or t in self.table_ends
+                        ]
                     self.note_table(base, f"ptr{esz * 8}", found, insn.pc)
                     r.jump_tables.add(base)
                     targets.extend(found)
                     own_roots = own_roots or esz == 4
                 pending.clear()
+                if self.strict and not targets:
+                    r.dynamic_sites.add(insn.pc)
             else:
                 targets = [
                     t
@@ -592,6 +681,13 @@ class Graph:
 
     def walk(self, start: int, limit: int = MAX_ROUTINE_INSNS) -> tuple[Routine, bool]:
         """Decode one routine; (routine, every reachable instruction legal)."""
+        outer, self.known = self.known, {start}
+        try:
+            return self._walk(start, limit)
+        finally:
+            self.known = outer
+
+    def _walk(self, start: int, limit: int) -> tuple[Routine, bool]:
         r = Routine(start, "")
         work: list[tuple[int, list[tuple[int, int]], dict[int, AVal]]] = [
             (start, [], {})
@@ -605,6 +701,12 @@ class Graph:
                     ok = False
                     break
                 r.insns.add(pc)
+                self.known.add(pc)
+                if insn.op & 0x3F == 0x3B and insn.kind == KIND_PLAIN:
+                    ext = self.rom.u16(pc + 2) or 0  # <op> t(PC,Xn): t is a table
+                    self.data_bases.add(pc + 2 + _s8(ext & 0xFF))
+                if insn.kind == KIND_BRANCH and insn.target is not None:
+                    self.known.add(insn.target)
                 if len(r.insns) > limit:
                     return r, False
                 intra, calls = self.successors(insn, pending, regs, r)
@@ -710,22 +812,23 @@ class Graph:
                     continue
                 seen.add(addr)
                 table = self.pointer_table(addr)
-                if table and all(self.plausible(t) for t in table):
+                if table and all(self.starts(t) and self.plausible(t) for t in table):
                     self.note_table(addr, "ptr32", table, pc)
                     for t in table:
                         self.add_root(t, "pointer", None, queue)
-                elif self.plausible(addr):
+                elif self.starts(addr, alone=True) and self.plausible(addr):
                     self.add_root(addr, "pointer", None, queue)
 
     def pointer_runs(self) -> list[tuple[int, list[int]]]:
         """Every run of MIN_POINTER_TABLE or more longwords (on even
         addresses, outside known code) that all point into the cartridge."""
         runs: list[tuple[int, list[int]]] = []
+        first, end = self.pointers_in
         for phase in (0, 2):
-            a = 0x200 + phase
+            a = first + phase
             cur: list[int] = []
             start = a
-            while a + 4 <= self.size:
+            while a + 4 <= end:
                 v = self.rom.u32(a)
                 if (
                     v is not None
@@ -763,6 +866,7 @@ class Graph:
                 t
                 for t in entries
                 if (self.covered[t] == 2 or self.after_terminator(t))
+                and self.starts(t)
                 and self.plausible(t)
             ]
             if good:
@@ -775,7 +879,8 @@ class Graph:
         even addresses, grouped while each is within CLUSTER_GAP bytes of
         the previous: the pointer fields of one data record."""
         found: list[tuple[int, int]] = []
-        for a in range(0x200, self.size - 3, 2):
+        first, end = self.pointers_in
+        for a in range(first, end - 3, 2):
             if self.covered[a]:
                 continue
             v = self.rom.u32(a)
@@ -802,7 +907,7 @@ class Graph:
                 self.covered[t] == 2 or self.after_terminator(t) for t in targets
             ):
                 continue
-            good = [t for t in targets if self.plausible(t)]
+            good = [t for t in targets if self.starts(t) and self.plausible(t)]
             if good:
                 self.note_table(cluster[0][0], "record-ptr32", good, cluster[0][0])
             for t in good:
@@ -818,6 +923,7 @@ class Graph:
                 and insn.kind in (KIND_RETURN, KIND_JUMP, KIND_STOP)
                 and after < self.size
                 and self.covered[after] == 0
+                and self.starts(after)
                 and self.plausible(after)
             ):
                 self.add_root(after, "after-return", None, queue)
