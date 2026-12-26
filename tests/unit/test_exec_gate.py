@@ -356,7 +356,7 @@ def _fake_emulator(
         encoding="utf-8",
     )
     fake.chmod(0o755)
-    # A test run started with `&` ignores SIGINT, and so would the fake, which has no handler.
+    # A test run started with `&` ignores SIGINT, and so would the fake.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     monkeypatch.setattr(exec_gate, "MEDNAFEN", str(fake))
     monkeypatch.setattr(exec_gate, "QUIET_HOME", home)
