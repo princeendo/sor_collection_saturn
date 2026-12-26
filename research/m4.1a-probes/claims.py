@@ -152,7 +152,9 @@ def twice():
 
 
 def cont():
-    """Which button takes "CONTINUE" (state $5E), and the continues at first."""
+    """Which button takes "CONTINUE" (state $5E), and the continues at first. Then the
+    states from the last life to "GAME OVER" and mode $34, by score and continues, with
+    no button and with C in state $62: state, +$A0, $FFF518, frames after the last life."""
     for g in "uej":
         lab = boot(g)
         print(g, "continues at first", lab.h(0xDFA0), end=" ")
@@ -187,6 +189,26 @@ def cont():
         while lab.h(0xDF00) == 0x5E and lab.f < start + 4000:
             lab.run("1:-")
         print("no button", f"{lab.h(0xDF00):02X} after", lab.f - start)
+        lab = boot(g)
+        lab.run("60:-")
+        state = lab.save()
+        for score, left, pad in itertools.product((10000, 10001), range(4), "-C"):
+            lab.load(state)
+            lab.poke(0xDF80, *score.to_bytes(4, "big"))
+            lab.poke(0xDFA0, 0, left)
+            lab.poke(0xDF8A, 0, 0)
+            while lab.h(0xDF00) < 0x5A:
+                lab.poke(0xDF6C, min(lab.b(0xDF6C), 1))
+                lab.run("1:-")
+            begin, seen = lab.f, []
+            while lab.h(0xFB00) == 0x0E and lab.f < begin + 9000:
+                now = f"${lab.h(0xDF00):02X} {lab.sh(0xDFA0)} {lab.b(0xF518)}"
+                if not seen or not seen[-1].startswith(now):
+                    seen.append(f"{now} at {lab.f - begin}")
+                typing = lab.h(0xDF00) == 0x62 and lab.f % 40 < 4
+                lab.run(f"1:{pad if typing else '-'}")
+            print(g, "score", score, "continues", left, "pad", pad, end=": ")
+            print("; ".join(seen), f"; mode ${lab.h(0xFB00):02X} at", lab.f - begin)
 
 
 def difficulty():
@@ -1150,16 +1172,17 @@ def judge():
 
         watch("attract", Lab(g))
         for two in (False, True):
-            for left in (0, 3):
+            for left, score in itertools.product((0, 1, 3), (0, 20000)):
                 lab = boot(g, two=two)
                 for a in (0xDF00, 0xE000)[: 1 + two]:
+                    lab.poke(a + 0x80, *score.to_bytes(4, "big"))
                     lab.poke(a + 0x8A, 0, 0)
                     lab.poke(a + 0xA0, 0, left)
                 while lab.h(0xDF00) < 0x5A or lab.h(0xE000) < 0x5A:
                     for a in (0xDF00, 0xE000):
                         lab.poke(a + 0x6C, min(lab.b(a + 0x6C), 1))
                     lab.run("10:R/R 10:-")
-                watch(f"loss, {1 + two} players, {left} continues", lab)
+                watch(f"loss, {1 + two} players, {left} continues, {score}", lab)
         lab = boot(g)
         state = lab.save()
         cases = [(6, 0), (6, 1), (7, 0)] + [(0xE, 0)] * (g != "j")
