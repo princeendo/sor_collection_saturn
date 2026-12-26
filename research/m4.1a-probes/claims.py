@@ -154,7 +154,26 @@ def twice():
 def cont():
     """Which button takes "CONTINUE" (state $5E), and the continues at first. Then the
     states from the last life to "GAME OVER" and mode $34, by score and continues, with
-    no button and with C in state $62: state, +$A0, $FFF518, frames after the last life."""
+    no button and with C in state $62: state, +$A0, $FFF518, frames after the last life.
+    Last, two orders of play: continued and lost again with score 0; Down, then C, at
+    "CONTINUE"."""
+
+    def lose(lab):
+        lab.poke(0xDF8A, 0, 0)
+        while lab.h(0xDF00) < 0x5A:
+            lab.poke(0xDF6C, min(lab.b(0xDF6C), 1))
+            lab.run("1:-")
+
+    def trail(lab, name, pad="-"):
+        begin, seen = lab.f, []
+        while lab.h(0xFB00) == 0x0E and lab.f < begin + 9000:
+            now = f"${lab.h(0xDF00):02X} {lab.sh(0xDFA0)} {lab.b(0xF518)}"
+            if not seen or not seen[-1].startswith(now):
+                seen.append(f"{now} at {lab.f - begin}")
+            typing = lab.h(0xDF00) == 0x62 and lab.f % 40 < 4
+            lab.run(f"1:{pad if typing else '-'}")
+        print(name, "; ".join(seen), f"; mode ${lab.h(0xFB00):02X} at", lab.f - begin)
+
     for g in "uej":
         lab = boot(g)
         print(g, "continues at first", lab.h(0xDFA0), end=" ")
@@ -196,19 +215,28 @@ def cont():
             lab.load(state)
             lab.poke(0xDF80, *score.to_bytes(4, "big"))
             lab.poke(0xDFA0, 0, left)
-            lab.poke(0xDF8A, 0, 0)
-            while lab.h(0xDF00) < 0x5A:
-                lab.poke(0xDF6C, min(lab.b(0xDF6C), 1))
-                lab.run("1:-")
-            begin, seen = lab.f, []
-            while lab.h(0xFB00) == 0x0E and lab.f < begin + 9000:
-                now = f"${lab.h(0xDF00):02X} {lab.sh(0xDFA0)} {lab.b(0xF518)}"
-                if not seen or not seen[-1].startswith(now):
-                    seen.append(f"{now} at {lab.f - begin}")
-                typing = lab.h(0xDF00) == 0x62 and lab.f % 40 < 4
-                lab.run(f"1:{pad if typing else '-'}")
-            print(g, "score", score, "continues", left, "pad", pad, end=": ")
-            print("; ".join(seen), f"; mode ${lab.h(0xFB00):02X} at", lab.f - begin)
+            lose(lab)
+            trail(lab, f"{g} score {score} continues {left} pad {pad}:", pad)
+        for score, again in itertools.product((0, 20000), (True, False)):
+            lab.load(state)
+            lab.poke(0xDF80, *score.to_bytes(4, "big"))
+            lab.poke(0xDFA0, 0, 2 if again else 3)
+            lose(lab)
+            while lab.h(0xDF00) != 0x5E:
+                lab.run("4:C 16:-")
+            lab.run("60:-")
+            if again:
+                while lab.h(0xDF00) >= 0x58:
+                    lab.run("4:C 16:-")
+                lab.run("100:-")
+                now, best = lab.q(0xDF80), lab.q(0xFB36)
+                name = f"{g} score {score}, continued, lost with {now} (best {best}):"
+                lose(lab)
+            else:
+                lab.run("4:D 10:-")
+                name = f"{g} score {score} continues 3, Down (+$68 {lab.b(0xDF68)}), C:"
+                lab.run("4:C 10:-")
+            trail(lab, name)
 
 
 def difficulty():
