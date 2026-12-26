@@ -3,143 +3,143 @@
     sor1: {
       usa: {
         title: "Streets of Rage",
-        year: "1991 · SOR1.BIN",
-        region: "USA ($A0)",
-        statusLabel: "Whole Game in Mednafen · M3",
+        year: "1991 · 1 to 2 Players",
+        region: "USA (Genesis)",
+        statusLabel: "Playable in Mednafen",
         statusClass: "tag-slice",
         front: "media/covers/SOR1.png",
         spine: "media/covers/SOR1_spine.png",
         back: "media/covers/SOR1_back.png",
-        timing: "60 Hz NTSC",
-        audio: "Streamed + Live SFX / Synthesized FM",
-        display: "Smooth Saturn / Original Limits",
-        pad: "6-Button QoL (X = B+C) / Classic / Custom",
-        save: "SOR_COLL_01 (Scores and stage unlocks)",
+        timing: "60 Hz Full Speed",
+        audio: "Studio Stream / Live FM Synth",
+        display: "Smooth (No Flicker) / Original",
+        pad: "6-Button QoL / Classic / Custom",
+        save: "Top 10 High Scores & Stage Select",
         blurb:
-          "All four .PAK archives load at boot, so Axel, Blaze, and Adam fight through the whole campaign while only the music reads the CD.",
+          "Team up as Adam, Axel, and Blaze across all 8 stages, call in the police cruiser rocket barrage, and chase both endings.",
       },
       jp: {
         title: "Bare Knuckle",
-        year: "1991 · SOR1.BIN",
-        region: "JAPAN ($20)",
-        statusLabel: "Whole Game in Mednafen · M3",
+        year: "1991 · 1 to 2 Players",
+        region: "Japan (Mega Drive)",
+        statusLabel: "Playable in Mednafen",
         statusClass: "tag-slice",
         front: "media/covers/SOR1_JP.png",
         spine: "media/covers/SOR1_JP_spine.png",
         back: "media/covers/SOR1_back.png",
-        timing: "60 Hz NTSC",
-        audio: "Streamed + Live SFX / Synthesized FM",
-        display: "Smooth Saturn / Original Limits",
-        pad: "6-Button QoL (X = B+C) / Classic / Custom",
-        save: "SOR_COLL_01 (Scores and stage unlocks)",
+        timing: "60 Hz Full Speed",
+        audio: "Studio Stream / Live FM Synth",
+        display: "Smooth (No Flicker) / Original",
+        pad: "6-Button QoL / Classic / Custom",
+        save: "Separate Japanese High Scores",
         blurb:
-          "Japanese title screen and script selected from the World cartridge via version byte $20.",
+          "Switch over to the original Japanese release with the Bare Knuckle title screen, Japanese script, and classic cover art.",
       },
     },
     sor2: {
       usa: {
         title: "Streets of Rage 2",
-        year: "1992 · SOR2.BIN",
-        region: "USA ($A0)",
-        statusLabel: "HW Kit Staged · M2.3",
+        year: "1992 · Co-Op & 1v1 Duel",
+        region: "USA (Genesis)",
+        statusLabel: "Playable Now",
         statusClass: "tag-live",
         front: "media/covers/SOR2.png",
         spine: "media/covers/SOR2_spine.png",
         back: "media/covers/SOR2_back.png",
-        timing: "60 Hz NTSC",
-        audio: "Streamed + Live SFX / Synthesized FM",
-        display: "Smooth Saturn / Original Limits",
-        pad: "6-Button QoL (X = B+C) / Classic / Custom",
-        save: "SOR_COLL_01 (Scores and Stages 2 to 8)",
+        timing: "60 Hz Full Speed",
+        audio: "Studio Stream / Live FM Synth",
+        display: "Smooth (No Flicker) / Original",
+        pad: "6-Button QoL / Classic / Custom",
+        save: "Top 10 High Scores & Stage Select",
         blurb:
-          "All 8 stages, 2-player co-op, Duel mode, live FM/PSG effects, and 26 gapless music streams. Staged for physical Saturn sign-off.",
+          "All 8 stages, two-player co-op, 1v1 Duel arenas, and 26 classic tracks ready to play straight from the shelf.",
       },
       jp: {
         title: "Bare Knuckle II",
-        year: "1992 · SOR2.BIN",
-        region: "JAPAN ($20)",
-        statusLabel: "HW Kit Staged · M2.3",
+        year: "1992 · Co-Op & 1v1 Duel",
+        region: "Japan (Mega Drive)",
+        statusLabel: "Playable Now",
         statusClass: "tag-live",
         front: "media/covers/SOR2_JP.png",
         spine: "media/covers/SOR2_JP_spine.png",
         back: "media/covers/SOR2_back.png",
-        timing: "60 Hz NTSC",
-        audio: "Streamed + Live SFX / Synthesized FM",
-        display: "Smooth Saturn / Original Limits",
-        pad: "6-Button QoL (X = B+C) / Classic / Custom",
-        save: "SOR_COLL_01 (Separate JP high scores)",
+        timing: "60 Hz Full Speed",
+        audio: "Studio Stream / Live FM Synth",
+        display: "Smooth (No Flicker) / Original",
+        pad: "6-Button QoL / Classic / Custom",
+        save: "Separate Japanese High Scores",
         blurb:
-          "Play as Sammy with the original Japanese sprites and text, and flip straight to the Bare Knuckle II clamshell cover.",
+          "Play as Sammy with the original Japanese names, intro story, and fiery Bare Knuckle II cover right on the shelf.",
       },
       eu: {
         title: "Streets of Rage 2",
-        year: "1992 · SOR2.BIN",
-        region: "EUROPE ($E0)",
-        statusLabel: "HW Kit Staged · M2.3",
+        year: "1992 · Co-Op & 1v1 Duel",
+        region: "Europe (Mega Drive)",
+        statusLabel: "Playable Now",
         statusClass: "tag-live",
         front: "media/covers/SOR2.png",
         spine: "media/covers/SOR2_spine.png",
         back: "media/covers/SOR2_back.png",
-        timing: "60 Hz default / 50 Hz pacing option",
-        audio: "Streamed + Live SFX / Synthesized FM",
-        display: "Smooth Saturn / Original Limits",
-        pad: "6-Button QoL (X = B+C) / Classic / Custom",
-        save: "SOR_COLL_01 (Separate EU high scores)",
+        timing: "60 Hz default / 50 Hz PAL option",
+        audio: "Studio Stream / Live FM Synth",
+        display: "Smooth (No Flicker) / Original",
+        pad: "6-Button QoL / Classic / Custom",
+        save: "Separate European High Scores",
         blurb:
-          "Runs at full 60 Hz by default, with a 50 Hz pacing toggle right on the launch card.",
+          "Play the European release at full 60 Hz speed out of the box, or flip to 50 Hz PAL pacing anytime on the launch card.",
       },
     },
     sor3: {
       usa: {
         title: "Streets of Rage 3",
-        year: "1994 · SOR3.BIN",
-        region: "USA ($A0)",
-        statusLabel: "Planned · M4",
+        year: "1994 · Branching Routes",
+        region: "USA (Genesis)",
+        statusLabel: "In Development",
         statusClass: "tag-next",
         front: "media/covers/SOR3.png",
         spine: "media/covers/SOR3_spine.png",
         back: "media/covers/SOR3_back.png",
-        timing: "60 Hz NTSC",
-        audio: "Planned: Streamed .ADP + Native Z80 Synth",
-        display: "Smooth Saturn / Original Limits",
+        timing: "60 Hz Full Speed",
+        audio: "Planned: Studio Stream / Live Synth",
+        display: "Smooth (No Flicker) / Original",
         pad: "6-Button QoL / Classic / Custom",
-        save: "SOR_COLL_01 (Scores and stage progress)",
+        save: "Top 10 High Scores & Stage Select",
         blurb:
-          "Target M4 port: 7 playable and unlockable fighters (Axel, Blaze, Skate, Zan, Roo, Shiva, Ash), sprint, roll, blitz upgrades, and 4 endings.",
+          "Planned next: sprints, dodge rolls, upgradable Blitz moves, 7 fighters including Zan, Roo, and Shiva, and 4 endings.",
       },
       jp: {
         title: "Bare Knuckle III",
-        year: "1994 · SOR3.BIN",
-        region: "JAPAN ($20)",
-        statusLabel: "Planned · M4",
+        year: "1994 · Branching Routes",
+        region: "Japan (Mega Drive)",
+        statusLabel: "In Development",
         statusClass: "tag-next",
         front: "media/covers/SOR3_JP.png",
         spine: "media/covers/SOR3_JP_spine.png",
         back: "media/covers/SOR3_back.png",
-        timing: "60 Hz NTSC",
-        audio: "Planned: Streamed .ADP + Native Z80 Synth",
-        display: "Smooth Saturn / Original Limits",
+        timing: "60 Hz Full Speed",
+        audio: "Planned: Studio Stream / Live Synth",
+        display: "Smooth (No Flicker) / Original",
         pad: "6-Button QoL / Classic / Custom",
-        save: "SOR_COLL_01 (Separate JP high scores)",
+        save: "Separate Japanese High Scores",
         blurb:
-          "Planned Japanese release with its original difficulty curve, cut story scenes, and Ash included alongside Western SoR3.",
+          "Uncensored Japanese edition with its fairer original difficulty balance, complete story scenes, original outfits, and Ash.",
       },
       eu: {
         title: "Streets of Rage 3",
-        year: "1994 · SOR3.BIN",
-        region: "EUROPE ($E0)",
-        statusLabel: "Planned · M4",
+        year: "1994 · Branching Routes",
+        region: "Europe (Mega Drive)",
+        statusLabel: "In Development",
         statusClass: "tag-next",
         front: "media/covers/SOR3.png",
         spine: "media/covers/SOR3_spine.png",
         back: "media/covers/SOR3_back.png",
-        timing: "60 Hz default / 50 Hz speed option",
-        audio: "Planned: Streamed .ADP + Native Z80 Synth",
-        display: "Smooth Saturn / Original Limits",
+        timing: "60 Hz default / 50 Hz PAL option",
+        audio: "Planned: Studio Stream / Live Synth",
+        display: "Smooth (No Flicker) / Original",
         pad: "6-Button QoL / Classic / Custom",
-        save: "SOR_COLL_01 (Separate EU high scores)",
+        save: "Separate European High Scores",
         blurb:
-          "Planned European edition with 60 Hz default playback and an optional 50 Hz speed setting.",
+          "Planned European release running at smooth 60 Hz speed by default with an optional 50 Hz PAL speed toggle.",
       },
     },
   };
@@ -151,7 +151,7 @@
       sprite: "media/fighters/fighter-max.png",
       stats: { power: 3, tech: 2, speed: 1, jump: 1, stamina: 3 },
       blurb:
-        "Max carries the largest sprite pack in Streets of Rage 2 (157,696 B in whole sectors), fitting comfortably inside the 160 KiB player slot.",
+        "Heavyweight wrecker built for throws. Grab a punk into a spinning backbreaker, atomic drop, or thunder tackle to clear the whole lane.",
     },
     axel: {
       name: "Axel Stone",
@@ -159,7 +159,7 @@
       sprite: "media/fighters/fighter-axel.png",
       stats: { power: 2, tech: 3, speed: 2, jump: 1, stamina: 2 },
       blurb:
-        "Default fighter across all three games. His Dragon Wing and Grand Upper hit cleanly in Smooth Saturn Mode with zero sprite flicker.",
+        "The balanced hero across all three games. Throw Dragon Wings and Grand Uppers cleanly in Smooth mode with zero flickering sprites.",
     },
     blaze: {
       name: "Blaze Fielding",
@@ -167,7 +167,7 @@
       sprite: "media/fighters/fighter-blaze.png",
       stats: { power: 2, tech: 2, speed: 2, jump: 2, stamina: 2 },
       blurb:
-        "Fast combos, reliable throws, and the highest mobility of the returning trio across SoR1, SoR2, and SoR3.",
+        "Quick combos, sharp suplex throws, and nimble footing across the whole trilogy.",
     },
     skate: {
       name: "Skate / Sammy",
@@ -175,34 +175,34 @@
       sprite: "media/fighters/fighter-skate.png",
       stats: { power: 1, tech: 2, speed: 3, jump: 3, stamina: 1 },
       blurb:
-        "Named Skate in USA/Europe and Sammy in Japan. Selecting the Japan edition on the launch card restores his original nameplate.",
+        "Called Skate in the West and Sammy in Japan. Flip the edition switch to Japan on the launch card to restore his original nameplate.",
     },
   };
 
   const PAD_MAPS = {
     qol: {
-      X: { title: "X button: Back Attack (B+C)", desc: "Triggers the Genesis B+C back attack with a single thumb press." },
-      Y: { title: "Y button: Unassigned (free to remap)", desc: "Leave open or bind any action from the launch card's custom remap screen." },
-      Z: { title: "Z button: Unassigned (free to remap)", desc: "Available for custom per-port bindings saved in SOR_COLL_01." },
-      A: { title: "A button: Special / Police Call", desc: "Fires your defensive or forward special (and calls the police car in SoR1)." },
+      X: { title: "X button: Back Attack", desc: "Pulls off the spin-around back attack with one easy thumb press." },
+      Y: { title: "Y button: Free to remap", desc: "Assign any move you like from the launch card's custom control setup." },
+      Z: { title: "Z button: Free to remap", desc: "Save your favorite layout separately for Player 1 and Player 2." },
+      A: { title: "A button: Special / Police Call", desc: "Fires your crowd-clearing special (and calls the police cruiser in SoR1)." },
       B: { title: "B button: Attack / Pick Up", desc: "Main combo punch, weapon swing, and item pickup button." },
       C: { title: "C button: Jump", desc: "Vertical jump, jump kick, and air control." },
-      L: { title: "L trigger: Hold with R+Start to exit", desc: "Return to the 3D box shelf from anywhere inside a running game." },
-      R: { title: "R trigger: Hold with L+Start to exit", desc: "Saves progress to Backup RAM and reloads LAUNCHER.BIN cleanly." },
+      L: { title: "L trigger: Hold with R+Start to exit", desc: "Head straight back to the 3D box shelf from inside any game." },
+      R: { title: "R trigger: Hold with L+Start to exit", desc: "Saves your scores and returns cleanly to the collection menu." },
     },
     classic: {
-      X: { title: "X button: Special (mirrors A)", desc: "Matches the 3-button Genesis controller layout on a 6-button Saturn pad." },
-      Y: { title: "Y button: Attack (mirrors B)", desc: "Classic duplicate binding for players used to upper-row punch layouts." },
-      Z: { title: "Z button: Jump (mirrors C)", desc: "Classic duplicate binding for players used to upper-row jump layouts." },
-      A: { title: "A button: Special / Police Call", desc: "Original Genesis A button behavior with zero extra macros." },
-      B: { title: "B button: Attack / Pick Up", desc: "Original Genesis B button behavior. Press B+C together for back attacks." },
-      C: { title: "C button: Jump", desc: "Original Genesis C button behavior." },
-      L: { title: "L trigger: Hold with R+Start to exit", desc: "Hold L + R + Start at any time to return to LAUNCHER.BIN." },
-      R: { title: "R trigger: Hold with L+Start to exit", desc: "Hold L + R + Start at any time to return to LAUNCHER.BIN." },
+      X: { title: "X button: Special (mirrors A)", desc: "Matches the classic 3-button Genesis controller layout on your Saturn pad." },
+      Y: { title: "Y button: Attack (mirrors B)", desc: "Duplicate punch button if you prefer the upper row." },
+      Z: { title: "Z button: Jump (mirrors C)", desc: "Duplicate jump button if you prefer the upper row." },
+      A: { title: "A button: Special / Police Call", desc: "Classic special attack button with no extra shortcuts." },
+      B: { title: "B button: Attack / Pick Up", desc: "Classic attack button. Press B and C together for back attacks." },
+      C: { title: "C button: Jump", desc: "Classic jump button." },
+      L: { title: "L trigger: Hold with R+Start to exit", desc: "Hold L + R + Start anytime to jump back to the 3D shelf." },
+      R: { title: "R trigger: Hold with L+Start to exit", desc: "Hold L + R + Start anytime to jump back to the 3D shelf." },
     },
   };
 
-  // --- Interactive 3D Clamshell Shelf ---
+  // --- Interactive 3D Game Shelf ---
   let activeGame = "sor2";
   let activeRegion = "usa";
   let activeAngle = "front";
@@ -236,15 +236,15 @@
 
     if (frontImg) {
       frontImg.src = data.front;
-      frontImg.alt = `${data.title} (${data.region}) clean-room front cover`;
+      frontImg.alt = `${data.title} (${data.region}) front cover`;
     }
     if (spineImg) {
       spineImg.src = data.spine;
-      spineImg.alt = `${data.title} (${data.region}) clean-room spine`;
+      spineImg.alt = `${data.title} (${data.region}) spine`;
     }
     if (backImg) {
       backImg.src = data.back;
-      backImg.alt = `${data.title} clean-room back cover`;
+      backImg.alt = `${data.title} back cover`;
     }
     if (box) {
       box.setAttribute("data-angle", activeAngle);

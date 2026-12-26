@@ -1,9 +1,10 @@
 """Sync, generate, and validate curated showcase media under ``site/media/``.
 
-Clean-room covers are copied verbatim from ``assets/launcher/covers/`` (never
-from untracked ``local/art/covers/``). Authentic Sega Saturn backgrounds,
-title logos, fighter sprites, portraits, and hub icons are generated
-deterministically using only the Python standard library.
+Web-sized box covers are resized from ``local/art/covers/`` when present
+(falling back to committed clean-room covers in ``assets/launcher/covers/`` on
+clean checkouts). Authentic Sega Saturn backgrounds, title logos, fighter
+sprites, portraits, and hub icons are built using only the Python standard
+library and ``ffmpeg``.
 
 Usage:
     ./invenv.sh python -m tools.site.build_media --sync-covers --build-art --check
@@ -15,6 +16,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import struct
+import subprocess
 import sys
 import zlib
 from pathlib import Path
@@ -23,6 +25,7 @@ from tools.pack import make_launcher_art as mla
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ASSETS_COVERS = REPO_ROOT / "assets" / "launcher" / "covers"
+LOCAL_COVERS = REPO_ROOT / "local" / "art" / "covers"
 ASSETS_ICONS = REPO_ROOT / "assets" / "launcher" / "icons.png"
 BUILD_DIR = REPO_ROOT / "build"
 
@@ -34,23 +37,26 @@ CLIPS_DIR = MEDIA_DIR / "clips"
 ART_DIR = MEDIA_DIR / "art"
 FIGHTERS_DIR = MEDIA_DIR / "fighters"
 
-COVER_FILES: tuple[str, ...] = (
-    "SOR1.png",
-    "SOR1_spine.png",
-    "SOR1_back.png",
-    "SOR1_JP.png",
-    "SOR1_JP_spine.png",
-    "SOR2.png",
-    "SOR2_spine.png",
-    "SOR2_back.png",
-    "SOR2_JP.png",
-    "SOR2_JP_spine.png",
-    "SOR3.png",
-    "SOR3_spine.png",
-    "SOR3_back.png",
-    "SOR3_JP.png",
-    "SOR3_JP_spine.png",
-)
+COVER_SOURCES: dict[str, tuple[str, int, int]] = {
+    "SOR1.png": ("SOR1_USA.png", 384, 528),
+    "SOR1_spine.png": ("SOR1_USA_spine.png", 72, 528),
+    "SOR1_back.png": ("SOR1_USA_back.png", 384, 528),
+    "SOR1_JP.png": ("SOR1_JP.png", 384, 528),
+    "SOR1_JP_spine.png": ("SOR1_JP_spine.png", 72, 528),
+    "SOR2.png": ("SOR2_USA.png", 384, 528),
+    "SOR2_spine.png": ("SOR2_USA_spine.png", 72, 528),
+    "SOR2_back.png": ("SOR2_USA_back.png", 384, 528),
+    "SOR2_JP.png": ("SOR2_JP.png", 384, 528),
+    "SOR2_JP_spine.png": ("SOR2_JP_spine.png", 72, 528),
+    "SOR3.png": ("SOR3_USA.png", 384, 528),
+    "SOR3_spine.png": ("SOR3_USA_spine.png", 72, 528),
+    "SOR3_back.png": ("SOR3_USA_back.png", 384, 528),
+    "SOR3_JP.png": ("SOR3_JP.png", 384, 528),
+    "SOR3_JP_spine.png": ("SOR3_JP_spine.png", 72, 528),
+}
+
+COVER_FILES: tuple[str, ...] = tuple(COVER_SOURCES.keys())
+MAX_COVER_BYTES = 512 * 1024
 
 EXPECTED_ART_FILES: tuple[str, ...] = (
     "bg-cobble-tile.png",
@@ -448,8 +454,39 @@ def _build_city_banner() -> ImageRGBA:
     return _scale_nn((w, h, rows), 2)
 
 
+def _extract_franchise_logo(src_path: Path) -> ImageRGBA:
+    """Extract painted STREETS OF RAGE logo from ``local/art/covers/SOR1_USA.png``."""
+    src = decode_png_rgba(src_path)
+    cropped = _crop(src, 18, 602, 548, 718)
+    w, h, rows = cropped
+    out: list[bytearray] = []
+    for row in rows:
+        nr = bytearray(w * 4)
+        for x in range(w):
+            i = x * 4
+            r, g, b = row[i], row[i + 1], row[i + 2]
+            mx = max(r, g, b)
+            mn = min(r, g, b)
+            chroma = mx - mn
+            if chroma < 18 and mx < 96:
+                continue
+            if mn >= 96 or chroma >= 56:
+                nr[i], nr[i + 1], nr[i + 2], nr[i + 3] = r, g, b, 255
+            else:
+                alpha = (chroma - 18) * 255 // 38
+                nr[i] = min(255, r * 255 // max(alpha, 1))
+                nr[i + 1] = min(255, g * 255 // max(alpha, 1))
+                nr[i + 2] = min(255, b * 255 // max(alpha, 1))
+                nr[i + 3] = alpha
+        out.append(nr)
+    return _trim_alpha((w, h, out), pad=4)
+
+
 def _build_collection_logo() -> ImageRGBA:
-    """Clean-room slanted arcade STREETS OF RAGE marquee via make_launcher_art."""
+    """Painted STREETS OF RAGE logo from local cover art, or clean-room fallback."""
+    sor1_cover = LOCAL_COVERS / "SOR1_USA.png"
+    if sor1_cover.is_file():
+        return _extract_franchise_logo(sor1_cover)
     canvas = mla.Canvas(320, 102, mla.KEY)
     edge = (8, 12, 36)
     flame = mla.bands((255, 244, 112), (240, 96, 24), 8, 52, 7)
@@ -498,9 +535,11 @@ def build_art() -> bool:
     ART_DIR.mkdir(parents=True, exist_ok=True)
     FIGHTERS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Always build clean-room launcher art (no ROMs or build/ inputs needed).
+    # Always build launcher art (extract painted logo when local cover exists).
     encode_png_rgba(_build_city_banner(), ART_DIR / "bg-city-banner.png")
-    encode_png_rgba(_build_collection_logo(), ART_DIR / "logo-collection.png")
+    logo_path = ART_DIR / "logo-collection.png"
+    if (LOCAL_COVERS / "SOR1_USA.png").is_file() or not logo_path.is_file():
+        encode_png_rgba(_build_collection_logo(), logo_path)
     _build_icons()
 
     src_bar = BUILD_DIR / "jpn" / "pic" / "saturn-3000.png"
@@ -598,9 +637,46 @@ def build_art() -> bool:
     return True
 
 
+def _resize_cover(src: Path, dst: Path, width: int, height: int) -> None:
+    """Resize a cover image smoothly via ffmpeg Lanczos into an optimized PNG."""
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        str(src),
+        "-vf",
+        f"scale={width}:{height}:flags=lanczos",
+        "-pix_fmt",
+        "rgb24",
+        "-compression_level",
+        "9",
+        str(dst),
+    ]
+    subprocess.run(cmd, check=True)
+
+
 def sync_covers() -> int:
-    """Copy committed clean-room cover art into ``site/media/covers/``."""
+    """Resize real covers from ``local/art/covers/`` into ``site/media/covers/``."""
     COVERS_DIR.mkdir(parents=True, exist_ok=True)
+    has_local = LOCAL_COVERS.is_dir() and all(
+        (LOCAL_COVERS / src_name).is_file() for src_name, _, _ in COVER_SOURCES.values()
+    )
+    if has_local:
+        if shutil.which("ffmpeg") is None:
+            raise RuntimeError("ffmpeg is required to resize local cover art")
+        for dst_name, (src_name, width, height) in COVER_SOURCES.items():
+            _resize_cover(LOCAL_COVERS / src_name, COVERS_DIR / dst_name, width, height)
+        return len(COVER_SOURCES)
+
+    if all((COVERS_DIR / name).is_file() for name in COVER_FILES):
+        print(
+            "local/art/covers/ absent; keeping existing site/media/covers/ PNGs",
+            file=sys.stderr,
+        )
+        return 0
+
     copied = 0
     for name in COVER_FILES:
         src = ASSETS_COVERS / name
@@ -616,13 +692,22 @@ def check_media() -> list[str]:
     errors: list[str] = []
 
     for name in COVER_FILES:
-        src = ASSETS_COVERS / name
         dst = COVERS_DIR / name
         if not dst.is_file():
             errors.append(f"Missing cover in site/media/covers/: {name}")
             continue
-        if dst.read_bytes() != src.read_bytes():
-            errors.append(f"Cover differs from clean-room assets/launcher/: {name}")
+        size = dst.stat().st_size
+        if size == 0:
+            errors.append(f"Empty cover in site/media/covers/: {name}")
+            continue
+        if size > MAX_COVER_BYTES:
+            errors.append(
+                f"site/media/covers/{name}: {size} B exceeds {MAX_COVER_BYTES} B limit"
+            )
+        try:
+            read_png_info(dst)
+        except ValueError as exc:
+            errors.append(str(exc))
 
     for extra in sorted(COVERS_DIR.glob("*.png")) if COVERS_DIR.is_dir() else ():
         if extra.name not in COVER_FILES:
@@ -693,7 +778,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("specify --sync-covers, --build-art, and/or --check")
     if args.sync_covers:
         count = sync_covers()
-        print(f"Synced {count} clean-room covers into site/media/covers/")
+        print(f"Synced {count} covers into site/media/covers/")
     if args.build_art:
         built_all = build_art()
         note = "all art" if built_all else "clean-room art only"

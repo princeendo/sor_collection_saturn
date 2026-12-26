@@ -41,6 +41,7 @@ example path and description with the actual file and release.
 
 ## Project guides
 
+- [Building a bootable Saturn disc from your own cartridges](docs/building.md)
 - [Master architecture and execution plan](docs/sonic_jam_master_plan.md)
 - [Current state and milestones](TASKS.md) and [agent execution contracts](docs/agent_execution_plan.md)
 - [Agent instructions](AGENTS.md) and [research protocol](docs/research_protocol.md)

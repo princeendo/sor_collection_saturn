@@ -60,10 +60,10 @@ from separate output paths under `local/` or `build/`.
   proprietary inputs, firmware, and emulator installation.
 - Keep source media, BIOS files, extracted assets (`.PAK`, `.ADP`), local cover
   or manual scans, raw screenshots, captures, and generated playable builds out of
-  version control. Curated, web-optimized showcase media (clean-room covers,
+  version control. Curated, web-optimized showcase media (web-sized box covers,
   native Saturn screenshots, and compressed gameplay clips) under `site/media/`
-  for the GitHub Pages showcase is tracked intentionally (never local cover or
-  manual scans). Track non-sensitive metadata, clean-room default launcher
+  for the GitHub Pages showcase is tracked intentionally (keep raw high-res
+  scans under `local/art/` untracked). Track non-sensitive metadata, clean-room
   assets, documented verification records, and synthetic fixtures.
 - Keep the working folder small. When a milestone's figures are recorded, delete
   temporary build folders (`build/<program>.XXXXXX`), emulator captures (`.mov`,

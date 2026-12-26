@@ -89,13 +89,38 @@ def test_html_css_and_js_local_refs_exist() -> None:
         assert target.stat().st_size > 0, f"Empty CSS asset: {ref}"
 
 
-def test_no_local_art_scans_in_site_covers() -> None:
-    """Ensure every cover in site/media/covers/ is byte-identical to clean-room art."""
+def test_site_covers_are_valid_web_pngs() -> None:
+    """Ensure every cover in site/media/covers/ is a valid, web-sized PNG."""
     for name in build_media.COVER_FILES:
-        clean_src = build_media.ASSETS_COVERS / name
         shipped = build_media.COVERS_DIR / name
-        assert shipped.is_file()
-        assert shipped.read_bytes() == clean_src.read_bytes()
+        assert shipped.is_file(), f"Missing cover: {name}"
+        size = shipped.stat().st_size
+        assert 0 < size <= build_media.MAX_COVER_BYTES, (
+            f"Cover {name} size out of bounds: {size} B"
+        )
+        width, height = build_media.read_png_info(shipped)
+        assert width > 0 and height > 0, f"Invalid dimensions for {name}"
+
+
+def test_build_guide_linked_and_no_plumbing_jargon() -> None:
+    """Link out to docs/building.md and keep player-facing copy free of internals."""
+    html_text = INDEX_HTML.read_text(encoding="utf-8")
+    assert "docs/building.md" in html_text
+    assert "sh saturn/disc/build_collection.sh" not in html_text
+
+    for path in (INDEX_HTML, APP_JS):
+        text = path.read_text(encoding="utf-8")
+        for token in (
+            "VDP2",
+            "68000",
+            "157,696",
+            "943,097",
+            "SOR_COLL_01",
+            "$A0",
+            "$20",
+            "$E0",
+        ):
+            assert token not in text, f"{path.name} contains internal term {token!r}"
 
 
 def test_no_em_or_en_dashes_in_site_copy() -> None:
