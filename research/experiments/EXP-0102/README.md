@@ -52,7 +52,8 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
 `natbench` and `audio_bench`, which are not on it, still use libyaul's:
 
 - the flag of a filter or buffer command is cleared before it and waited for after it, at most 50 ms: a flag that never comes is counted, not a
-  fault. A command answered WAIT or refused is sent again, for half a second;
+  fault. A command answered WAIT or refused is sent again, for half a second, or for about 5 ms when the music or a pack under
+  music takes a sector;
 - of the answer only WAIT and the refusal count, not the repeat count;
 - a whole read (`sat_cd_read`: files, directories) that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
   The last two go without the filter's range, which no read that worked on the console has used, and pause the drive first instead. If they work,
@@ -64,8 +65,8 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
   sectors are refused or never come is not started, as before. A drive that stays silent under the music leaves it silent;
 - the red screen, "Cannot load LAUNCHER.BIN" and the stop screens of *SoR1* and *SoR2* show the first and the last fault: the step (numbers in
   `sat_cd.h`, `n` = without the range), the block's answer to that command, its flags, the place on the disc; then the counts of faults, of commands
-  sent again and of flags that did not come. The drawn shelf (a game that cannot be read) and the Sound Room (a song, the effects, the
-  synthesized sound) have one line, with the first fault since the program started.
+  sent again and of flags that did not come. The drawn shelf has one line for a game that cannot be read, with the first fault since the
+  program started. The Sound Room's messages show no fault.
 
 ## Test
 
@@ -77,7 +78,7 @@ together, and a dead block, and for the music's takes a block that is busy after
 
 ## Emulator results
 
-Mednafen 1.32.1, final code (`baa64847`). Kit `SOR1-M33B` is this build.
+Mednafen 1.32.1. These rows are of `baa64847`; the later changes touch only what happens after a failed or refused command.
 
 | Run | Result |
 |---|---|

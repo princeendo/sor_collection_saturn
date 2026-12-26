@@ -7,7 +7,6 @@
 
 #include "jukebox_model.h"
 #include "sat_audio.h"
-#include "sat_cd.h"
 #include "sat_diag.h"
 #include "sat_hw.h"
 #include "sat_pad.h"
@@ -108,13 +107,6 @@ note_song(void)
     d->room_slips = e.slips;
 }
 
-/* The CD block's fault says more, and a photo of it helps. */
-static const char *
-unread(const char *what)
-{
-    return sat_cd_faults()->faults != 0u ? sat_cd_fault_line() : what;
-}
-
 /* The full reset into the room's mode. */
 static void
 change_mode(void)
@@ -122,7 +114,7 @@ change_mode(void)
     sat_diag_t *const d = sat_diag();
     if (s_room.mode == SAT_AUDIO_SYNTHESIZED && !have_core(&s_room.games[s_room.game])) {
         s_room.mode = SAT_AUDIO_STREAMED; /* stay: the song starts again */
-        s_room.message = unread("SYNTHESIZED SOUND CANNOT BE READ");
+        s_room.message = "SYNTHESIZED SOUND CANNOT BE READ";
     }
     const uint32_t v0 = sat_video_stats()->vblank_in;
     sat_audio_mode_report_t rep;
@@ -136,7 +128,7 @@ change_mode(void)
         d->room_pak_crc = rep.pak_crc;
         ok = rep.bank_bytes != 0u && rep.bank_crc == rep.pak_crc;
         if (!ok) {
-            s_room.message = unread("SFX.PAK CANNOT BE READ");
+            s_room.message = "SFX.PAK CANNOT BE READ";
             s_provider.sfx_count = 0u;
         }
     }
@@ -434,7 +426,6 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
     noted &= (what & ROOM_DO_PLAY) == 0u;
     const uint32_t waited = s_room.frames;
     if (room_frame(&s_room, sat_audio_bgm_state(), &st)) {
-        s_room.message = unread(s_room.message);
         sat_sound_audition_stop(&s_provider);
         d->room_fails++;
     } else if (s_room.mode == SAT_AUDIO_STREAMED && was == ROOM_STARTING && s_room.state != ROOM_STARTING) {

@@ -215,6 +215,9 @@ int main(void) {
     while ((got = sat_cd_take(to)) == 0) {}
     assert(got == 1 && f->faults == 0u);
     check(to, 300u, 1u);
+    b.busy_until = b.now + 1000u; /* a play still waits longer than a take */
+    since = b.time;
+    assert(sat_cd_play(300u, 9u) && b.time - since > SECOND / 60u);
     b.dead = 1u; /* and then for ever: the silence ends it */
     while ((got = sat_cd_take(to)) == 0) {}
     assert(got == -1 && f->faults == 1u && f->first.step == SAT_CD_SILENT && f->first.cr1 == 0xFF00u);

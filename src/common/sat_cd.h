@@ -54,7 +54,7 @@ typedef struct {
     sat_cd_fault_t first, last;
 } sat_cd_faults_t;
 const sat_cd_faults_t *sat_cd_faults(void);
-/* The same as three lines of text; and the first fault alone in one, at most 40 characters. */
+/* The same as three lines of text; and the first fault alone in one, at most 40 characters, for a read that failed. */
 const char *sat_cd_fault_text(void);
 const char *sat_cd_fault_line(void);
 
