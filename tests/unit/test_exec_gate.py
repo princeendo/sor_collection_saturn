@@ -726,8 +726,9 @@ def test_both_games_save_into_one_record(
     assert len(failed(diag, after(bytes(record)))) == 1  # its CRC is wrong
     for name in ("boots_sor1", "boots_sor2", "boots_launcher"):
         assert failed(diag | {name: diag[name] + 1}), name
+    for name in ("crc_fails", "crc_checks", "retry_screens", "shelf_failures"):
+        assert failed(diag | {name: diag[name] + 1}), name
     assert failed(diag | {"switches": 7, "crc_checks": 7})
-    assert failed(diag | {"crc_fails": 1})
     assert failed(diag, seed)  # nothing written
     other = _bup_image(
         [("OTHER", "X", bytes(64)), ("SOR_COLL_01", "SOR JAM", good_record)]
