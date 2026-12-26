@@ -1,0 +1,103 @@
+"""Sections 2, 3, 4 and 6 of the record: the figures that are not in the JSON."""
+
+from __future__ import annotations
+
+from collections import Counter
+
+from common import aligned, second_controls
+from tools.decomp.editions import RAM
+
+
+def main() -> None:
+    al = aligned("usa", "jp")
+    a, b, rows = al.a, al.b, al.rows()
+    alone_a, alone_b = set(a.owner), set(b.owner)
+    for x, y in al.pairs.items():
+        for p, q in al.matches(x, y):
+            alone_a.discard(p)
+            alone_b.discard(q)
+    for p, alone in ((a, alone_a), (b, alone_b)):
+        size = sum(p.graph.code[pc] for pc in alone)
+        print(f"{p.name}: no partner {len(alone)} instructions, {size} B")
+
+    def shapes(p, alone):  # every 8 instructions in a row without a partner
+        for pc in alone:
+            row = [pc]
+            while len(row) < 8 and (n := row[-1] + p.graph.code[row[-1]]) in alone:
+                row.append(n)
+            if len(row) == 8:
+                yield tuple(p.tokens[r].shape for r in row), row
+
+    sides = [(a, list(shapes(a, alone_a))), (b, list(shapes(b, alone_b)))]
+    both = {k for k, _ in sides[0][1]} & {k for k, _ in sides[1][1]}
+    for p, found in sides:
+        twins = {pc for k, row in found if k in both for pc in row}
+        print(f"{p.name}: of them like code elsewhere", end=" ")
+        print(sum(p.graph.code[pc] for pc in twins), "B")
+
+    changed = [r for r in rows if r["class"] == "changed"]
+    new = [r["a_new"] + r["b_new"] for r in changed]
+    print("changed:", len(changed), "only by where a branch goes", new.count(0))
+    print("  others under 20 B without a partner", sum(0 < n < 20 for n in new))
+    size = sorted(changed, key=lambda r: -max(r["a_bytes"], r["b_bytes"]))[:22]
+    alone = sorted(changed, key=lambda r: -r["a_new"] - r["b_new"])[:25]
+    read = {r["a"]: r for r in size + alone}
+    print("largest by size or by code without a partner:", len(read))
+    for r in sorted(read.values(), key=lambda r: -max(r["a_bytes"], r["b_bytes"])):
+        print(f"  {r['a']:06X} {r['b']:06X}", end=" ")
+        print(f"{r['a_bytes']}/{r['b_bytes']} {r['a_new']}/{r['b_new']}")
+
+    routines, here = second_controls(al)
+    print(f"second controls: {routines} routines name the pad's kind;", end=" ")
+    print(len(here), "instructions,", sum(a.graph.code[pc] for pc in here), "B")
+
+    pixels, edge = 0, 0
+    kinds, rom, other = al.data_classes()[0], a.rom, b.rom
+    for x in range(0x50000, 0xB4000):
+        if kinds[x] == 4:
+            for p, q in zip(divmod(rom[x], 16), divmod(other[al.place[x]], 16)):  # noqa: B905
+                pixels, edge = pixels + (p != q), edge + ((p == 0) != (q == 0))
+    print("changed pixels in 050000-0B3FFF:", pixels, "of them at an edge:", edge)
+
+    ram = {x: y for x, y in al.refs.items() if x >= RAM}
+    moved = [f"{x:06X}>{y:06X}" for x, y in sorted(ram.items()) if x != y]
+    print("work RAM addresses", len(ram), "that differ", len(moved), *moved)
+    uses: Counter[tuple[int, int]] = Counter()
+    for pc, q in al.code.items():
+        if a.tokens[pc].shape == b.tokens[q].shape:
+            for (kind, x), (_, y) in zip(
+                a.tokens[pc].refs, b.tokens[q].refs, strict=True
+            ):
+                uses[x, y] += kind == "data"
+    once = [(x, y) for x, y in al.refs.items() if x != y and uses[x, y] == 1]
+    print("  resting on one instruction", sum(x >= RAM for x, _ in once))
+    lone = sum(x < RAM and al.place[x] != y for x, y in once)
+    print("  table addresses resting on one instruction", lone)
+
+    places, named, moves = 0, set(), set()
+    for t in a.tokens.values():
+        for kind, x in t.refs:
+            y = al.refs.get(x, al.place[x]) if 0x200 <= x < len(rom) else -1
+            if 0x200 <= x < len(rom) and (
+                kind == "data" or (kind == "imm32" and y >= 0)
+            ):
+                places += 1
+                named.add(x)
+                if y >= 0 and y != x:
+                    moves.add(x)
+    print("cartridge data named at", places, "places,", len(named), end=" ")
+    print("addresses,", len(moves), "of them elsewhere in Japan")
+    for p in (a, b):
+        how = Counter(r.how for r in p.graph.routines.values())
+        print(p.name, "entries reached by tables or pointers", end=" ")
+        print(len(p.graph.routines) - how["call"] - how["vector"])
+
+    usa, extra = len(a.owner), len(alone_b)
+    print("\nC bytes per instruction, editions, C, image, left for the core pack")
+    for rate in (7.45, 8.36, 8.91):
+        for label, n in (("USA", usa), ("all", usa + extra)):
+            c = round(rate * n)
+            print(f"  {rate} {label} {c} {c + 77_914} {999_424 - 325_488 - c - 77_914}")
+
+
+main()
