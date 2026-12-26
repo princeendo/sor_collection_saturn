@@ -2222,3 +2222,10 @@ At 328 cycles a row the console erases for about 3 lines less than Mednafen's 38
 **Verified (Host, the cartridge's driver and ours side by side, 0 of 31,803 calls differ).** All FM effects share one channel, and a request is refused while an effect of higher priority sounds (D-126). In `1p-brawl` to tick 15,490, 94 of 498
 FM effect requests are refused and 13 more are replaced in the same tick. A combo's hit (`$25`, priority 2) refuses the next swings (`$21`, `$22`, priority 0). Axel's Grand Upper asks for a voice, `$56` twice and `$26`
 (priority 3); all three effects are refused while `$39` (the timer's warning, priority 5) sounds. A voice always replaces the one before it.
+
+## D-157 — A console draws a background layer 8 dots too far right when its VDP2 character read breaks table 3.4 (M3.3-hardware, 2026-12-26)
+
+**Observed (Hardware, one console, two photos of *SoR2*).** Our cycle pattern read plane A's names (NBG0) at T1 and its characters at T4. The VDP2 User's Manual, table 3.4, allows T0-T3 and T5-T7 after T1. On Colin's Saturn plane A is 8 dots too far
+right: Stage 2's truck, with the leftmost 8 dots uncovered so that the player shows behind it, and the CLEAR BONUS and LEVEL BONUS rows against the cartridge's. TIME BONUS, on plane B (names at T0, characters at T4, allowed), is
+where the cartridge has it. Mednafen counts the reads and does not check their slots, so no emulator run shows it. Each layer also had a second name read that a 1x layer does not need.
+The renderer of both games (`setup_vdp2`) now has one read of each kind in allowed slots, and CPU slots that both banks of a pair share after a slot without access; `tests/test_vdp2_cycle_pattern.py` checks this. **Not covered:** a console run of the change.

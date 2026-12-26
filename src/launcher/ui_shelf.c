@@ -639,8 +639,10 @@ setup_video(const uint8_t *font, const uint8_t *icons)
         .vram_mode = VDP2_VRAM_CTL_MODE_PART_BANK_BOTH,
     };
 #define RW VDP2_VRAM_CYCP_CPU_RW
+/* No access before the CPU's slots, as the VDP2 manual's section 3.3 asks. */
+#define NA VDP2_VRAM_CYCP_NO_ACCESS
 #define BANK(name, cell) \
-    { .t0 = (name), .t1 = RW, .t2 = RW, .t3 = RW, .t4 = (cell), .t5 = RW, .t6 = RW, .t7 = RW }
+    { .t0 = (name), .t1 = NA, .t2 = RW, .t3 = RW, .t4 = (cell), .t5 = NA, .t6 = RW, .t7 = RW }
     const vdp2_vram_cycp_t cycp = { .pt = {
         BANK(VDP2_VRAM_CYCP_PNDR_NBG0, RW),
         BANK(VDP2_VRAM_CYCP_PNDR_NBG1, RW),
@@ -648,6 +650,7 @@ setup_video(const uint8_t *font, const uint8_t *icons)
         BANK(RW, VDP2_VRAM_CYCP_CHPNDR_NBG1),
     } };
 #undef BANK
+#undef NA
 #undef RW
     vdp2_vram_control_set(&ctl);
     vdp2_vram_cycp_set(&cycp);
