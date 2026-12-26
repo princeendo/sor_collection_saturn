@@ -59,8 +59,11 @@ from separate output paths under `local/` or `build/`.
 - Use `./invenv.sh` for Python tooling. Keep ordinary tests independent of
   proprietary inputs, firmware, and emulator installation.
 - Keep source media, BIOS files, extracted assets (`.PAK`, `.ADP`), local cover
-  or manual scans, screenshots, captures, and generated playable builds out of
-  version control. Track non-sensitive metadata, clean-room default launcher
+  or manual scans, raw screenshots, captures, and generated playable builds out of
+  version control. Curated, web-optimized showcase media (clean-room covers,
+  native Saturn screenshots, and compressed gameplay clips) under `site/media/`
+  for the GitHub Pages showcase is tracked intentionally (never local cover or
+  manual scans). Track non-sensitive metadata, clean-room default launcher
   assets, documented verification records, and synthetic fixtures.
 - Keep the working folder small. When a milestone's figures are recorded, delete
   temporary build folders (`build/<program>.XXXXXX`), emulator captures (`.mov`,

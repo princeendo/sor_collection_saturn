@@ -9,6 +9,9 @@ hardware with optional 4 MiB RAM-cart caching. *Streets of Rage 4* is out of
 scope. The [source catalog](references/README.md) identifies six retail
 cartridge images.
 
+**Showcase page:** <https://princeendo.github.io/sor_collection_saturn/>
+(built from [`site/`](site/) via GitHub Pages).
+
 See [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) for the
 complete architectural blueprint and milestone plan.
 
