@@ -2179,3 +2179,19 @@ tick: in the walk into a stage the game keeps the press in `$FFFA47` and pauses 
 The ten best scores (`$FFFF4A`, 12 bytes each) fit `SOR_COLL_01`'s `scores[edition]`, with the stage and the level in the fourth byte of the name; its
 layout and version are unchanged. A name given after Stage 8 has `$FF` for the stage (`$0189D6` puts `$FE` in the stage word), kept as 15. **Not covered:** a console.
 Record: [m3.3-user.md](../research/m3.3-user.md).
+
+## D-150 — SCSP: a key off and a key on within one sample leave a slot that has ended silent (M3.3-audio, 2026-12-25)
+
+**Verified (Mednafen's source, and recordings in it).** The chip looks at the key once a sample, and keys on only a slot in its release phase. A slot whose sample has ended and that is keyed off and on again between
+two looks stays silent. In Streamed mode two of three effect samples were lost that way, in both games and the launcher. `sat_audio.c` waits one sample (7 ticks of 4.76 us) before the key on. **Not covered:** a console.
+Record: [m3.3-audio.md](../research/m3.3-audio.md).
+
+## D-151 — SCSP: a stream must clear a slot's modulation words that Synthesized used (M3.3-audio, 2026-12-25)
+
+**Verified (Emulator).** After a change from Synthesized to Streamed, words `0x0E`, `0x12` and `0x14` of slots 0 and 1 still held the operators' modulation, and the music was noise at full level. Streamed's loader now clears them.
+Record: [m3.3-audio.md](../research/m3.3-audio.md).
+
+## D-152 — A stop of the stream takes the sound CPU over two Timer A overflows, and the pending bit holds one (M3.3-audio, 2026-12-25)
+
+**Verified (Host test and Emulator).** Clearing both rings takes longer than two overflows, so the sound program's play position fell behind the slots at each stop. After 13 commands it was 2,262 samples behind, of 4,096, and the next song's first 23 to 46 ms were not heard,
+with every counter at 0. The clearing now counts the overflows. Record: [m3.3-audio.md](../research/m3.3-audio.md).
