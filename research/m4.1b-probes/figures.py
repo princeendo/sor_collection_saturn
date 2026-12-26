@@ -119,11 +119,11 @@ def main() -> None:
         "\nan image may be", CAP, "(footprint.x) and", roof, "(__end, least core pack);"
     )
     print("rate, editions, bytes over: footprint.x, the staging area, __end;")
-    print("instructions to keep out of the image, out of High WRAM; without screens")
+    print("instructions to keep out for each of the three; and with the screens' out")
     for rate in (7.0, 7.45, 8.36, 8.91, 9.04):
         for label, n in (("USA", usa), ("all", usa + extra)):
             image = round(rate * n) + 77_914
-            out = [n - int((limit - 77_914) / rate) for limit in (CAP, roof)]
+            out = [n - int((limit - 77_914) / rate) for limit in (CAP, STAGE, roof)]
             print(
                 f"  {rate} {label}", *(image - x for x in (CAP, STAGE, roof)), end=" "
             )
@@ -131,7 +131,11 @@ def main() -> None:
     for p, side in ((a, "a"), (b, "b")):
         own = [r[side] for r in rows if side in r and r["class"] in ("changed", "only")]
         print(p.name, "changed and only, whole routines:", end=" ")
-        print(sum(len(p.own[x]) for x in own), "instructions of", len(p.owner))
+        whole = sum(len(p.own[x]) for x in own)
+        print(whole, "instructions of", len(p.owner), end="; the image without them, ")
+        rest = len(p.owner) - whole
+        rates = (7.0, 7.45, 8.36, 8.73, 8.91, 9.04)
+        print("by rate:", *(round(rate * rest) + 77_914 for rate in rates))
 
     a.named = b.named = []  # every table runs on to the next code
     wide = Counter(r["class"] for r in al.rows())
