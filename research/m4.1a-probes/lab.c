@@ -10,7 +10,12 @@ typedef struct{uint32_t frame,pc,d[8],a[8],caller;}hit; static hit *H; static ui
 static uint16_t wa[64];static uint8_t wv[64];static int nw; static uint32_t lastpc;
 static uint8_t *iow; /* first pcs touching */
 static void chk(uint32_t pc){for(int i=0;i<nw;i++)if(W[wa[i]]!=wv[i]){if(nE<200000)E[nE++]=(ev){frame,pc,wa[i],wv[i],W[wa[i]]};wv[i]=W[wa[i]];}}
-void mdrt_trace_insn(const m68k_t *c){uint32_t pc=c->pc&0xffffff;if(nw)chk(lastpc);lastpc=pc;
+/* instructions and cycles outside the frame wait: [0] in the sound driver, [1] in all */
+static uint64_t ni[2],nc[2],cyc;static int in[2];
+static void cost(const m68k_t*c,uint32_t pc){uint64_t d=c->cycles-cyc;cyc=c->cycles;for(int k=0;k<2;k++)if(in[k]&&d<100000)nc[k]+=d;
+ in[0]=pc>=0x1a8000&&pc<0x1d000a;in[1]=!((pc>=0x11b8&&pc<0x11d0)||(pc>=0x2202&&pc<0x221a));for(int k=0;k<2;k++)ni[k]+=in[k];}
+uint64_t lab_cost(int k){return k<2?ni[k]:nc[k-2];}
+void mdrt_trace_insn(const m68k_t *c){uint32_t pc=c->pc&0xffffff;cost(c,pc);if(nw)chk(lastpc);lastpc=pc;
  if(cov&&pc<0x400000)cov[pc]=1;
  if(brk&&pc<0x400000&&brk[pc]&&nH<400000){hit*h=&H[nH++];h->frame=frame;h->pc=pc;memcpy(h->d,c->d,32);memcpy(h->a,c->a,32);uint32_t sp=(c->a[7]+(pc==0x92e||pc==0x1be0?2:0))&0xffff;h->caller=(uint32_t)W[sp]<<24|W[(sp+1)&0xffff]<<16|W[(sp+2)&0xffff]<<8|W[(sp+3)&0xffff];}}
 void lab_init(const uint8_t*rom,uint32_t n,int region,int six,int lagfree){md_system_init(&S,W,V,rom,n,region==1);if(region==2)md_system_set_pal(&S);S.six_button=six;md_system_set_no_lag(&S,lagfree);

@@ -799,7 +799,7 @@ interpreted one, so the remaining interpreted instructions (about 30 a frame
 on average, up to 150) are the largest single cost left. See
 [EXP-0068](../research/experiments/EXP-0068/README.md).
 
-## D-062 — The third game does 10–17% more 68000 work than the second, and its music runs on the Z80
+## D-062 — The third game does 10–17% more 68000 work than the second, and its music runs on the Z80 (corrected: on the 68000)
 
 **Confirmed, host.** The host runtime plays the third game's title, attract
 demos and Stage 1 without a fault. Its frame wait (`$0011B8`, `TST.B
@@ -815,6 +815,19 @@ boot. It uses per-cell and per-line horizontal scroll, no window plane, a
 3 MiB ROM and no SRAM. EXP-0068's cost model puts it at about 64% speed with
 the second game's coverage and no natives, and 84–87% fully translated (Modelled).
 See [EXP-0070](../research/experiments/EXP-0070/README.md).
+
+**Corrected, 2026-12-26 (Confirmed, code and host runs, `M4.1a-ref`): the
+music runs on the 68000, not on the Z80.** The driver at `$1A8000` reads the
+songs and effects, works out every FM register value and writes the PSG
+itself. The Z80 program only copies the FM values to the YM2612 and plays
+samples. The four YM2612 writes above came from a stalled driver: it hands
+over a block of FM values and waits until the Z80 clears a flag (`$0004`), and
+`run_mdrt` has no Z80. With the flag cleared each frame, the 68000 handed
+over FM notes in 5,999 of 6,000 frames of play. So the load figures above are
+too low: in that run the driver took 13,743 cycles a frame in play and 8,711
+in attract, against about 530 when stalled (USA, exact timing). The figures
+above were not measured again. See
+[the *SoR3* reference](../research/m4.1a-sor3-ref.md#sound) (`claims.py driver`).
 
 ## D-063 — Four cuts bring 22 of 24 whole-game windows under the gate's mean
 

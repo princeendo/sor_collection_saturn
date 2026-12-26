@@ -151,12 +151,20 @@ def cont():
                 break
             lab.run("1:-")
         lab.run("30:-")
-        print("state", hex(lab.h(0xDF00)), end=" ")
+        print("state", hex(lab.h(0xDF00)), "lives", lab.sh(0xDF8A), end=" ")
         state = lab.save()
         for pad in "SABC":
             lab.load(state)
             lab.run(f"4:{pad} 10:-")
             print(pad, f"{lab.h(0xDF00):02X}", "continues", lab.h(0xDFA0), end="; ")
+        lab.load(state)
+        lab.run("4:C 40:-")
+        states = [f"{lab.h(0xDF00):02X}"]
+        while states[-1] != "02" and lab.f < 20000:
+            lab.run("1:C" if lab.f % 40 < 4 and lab.h(0xDF00) == 0x5A else "1:-")
+            if states[-1] != f"{lab.h(0xDF00):02X}":
+                states.append(f"{lab.h(0xDF00):02X}")
+        print("a character chosen:", states, "lives", lab.sh(0xDF8A), end="; ")
         lab.load(state)
         start = lab.f
         while lab.h(0xDF00) == 0x5E and lab.f < start + 4000:
@@ -557,6 +565,234 @@ def lives():
         print("  states before", {a: sorted(b) for a, b in sorted(before.items())})
 
 
+def block(z80):
+    """The block the 68000 handed to the Z80: [(track, command, bytes)], read as the Z80
+    program does (its $0360 and $0430). Tracks: 0 samples, 1 to 5 the music's five FM
+    channels, 6 the effects' FM channel."""
+    out, at, track = [], 0x17, 0
+    while track < 7:
+        command = z80[at]
+        at += 1
+        if command == 0xFF:
+            track += 1
+            continue
+        size = {0: 1, 1: 2, 2: 26, 3: 2, 0x10: 1, 0x11: 1}[command]
+        out.append((track, command, bytes(z80[at : at + size])))
+        at += size
+    return out
+
+
+def driver():
+    """Who does what: the driver called with one request, 200 ticks, the Z80's flag
+    cleared after each; then what it costs and hands over in attract and in play."""
+    for g in "uej":
+        lab = Lab(g)
+        lab.run("200:-")
+        z80, rest = lab.l.lab_z(), lab.save()
+
+        def call(pc, d0=0, lab=lab):
+            regs = [(C.c_uint32 * 8)() for _ in range(3)]
+            regs[0][0] = d0
+            assert lab.l.lab_call(pc, *regs)
+
+        for number in (0x101, 0x211, 0x00300341, 0x003004A0):
+            lab.load(rest)
+            call(0x1A8004, 0)
+            call(0x1A8004, number)
+            z80[4], psg, seen = 0, lab.l.lab_stat(5), collections.Counter()
+            for _ in range(200):
+                call(0x1A8000)
+                for track, command, data in block(z80) if z80[4] else ():
+                    note = command in (1, 3) and 0xA0 <= data[0] < 0xA8
+                    kind = "note" if note else f"command {command:X}"
+                    seen[f"track {track} {kind}"] += 1
+                    if track == 0 and command >= 0x10:
+                        seen[f"sample {data[0]:X}"] += 1
+                z80[4] = 0
+            psg = lab.l.lab_stat(5) - psg
+            print(
+                g, f"${number & 0xFFFF:X}: PSG writes {psg}", dict(sorted(seen.items()))
+            )
+
+        for name in ("attract", "play"):
+            for answered in (False, True):
+                lab = Lab(g, lagfree=0) if name == "attract" else boot(g, lagfree=0)
+                z80, first = lab.l.lab_z(), lab.f
+                lab.l.lab_cost.restype = C.c_uint64
+                was = [lab.l.lab_cost(k) for k in range(4)]
+                count = collections.Counter()
+                random.seed(5)
+                for i in range(6000):
+                    if i % 8 == 0:
+                        pad = random.choice(BUTTONS) if name == "play" else "-"
+                    if name == "play":
+                        lab.poke(0xDF6C, 52)
+                    lab.run("1:" + pad)
+                    if answered and z80[0] == 0xC3 and z80[4]:  # the program is there
+                        seen = block(z80)
+                        count["blocks"] += 1
+                        count["with FM notes"] += any(
+                            c in (1, 3) and 0xA0 <= d[0] < 0xA8 for _, c, d in seen
+                        )
+                        count["samples"] += sum(c >= 0x10 for t, c, _ in seen if t == 0)
+                        z80[4] = 0
+                cost = [
+                    (lab.l.lab_cost(k) - was[k]) // (lab.f - first) for k in range(4)
+                ]
+                print(g, name, "Z80 answers" if answered else "Z80 silent", end=": ")
+                print("a frame, driver / all outside the wait: instructions", end=" ")
+                print(
+                    cost[0], "/", cost[1], "cycles", cost[2], "/", cost[3], dict(count)
+                )
+
+
+def judge():
+    """What came before mode $34: losses, each ending, attract."""
+    for g in "uej":
+
+        def watch(name, lab, g=g):
+            before, over = lab.h(0xFB00), 0
+            for _ in range(30000):
+                now = lab.h(0xFB00)
+                if now == 0x34:
+                    break
+                before, over = now, over | lab.b(0xF518)
+                lab.run("1:-")
+            states = f"{lab.h(0xDF00):02X} {lab.h(0xE000):02X}"
+            print(g, f"{name}: ${lab.h(0xFB00):02X} after ${before:02X}", end=", ")
+            print(f"scene {lab.h(0x88EC):X}, players {states}, $FFF518 was {over}")
+
+        watch("attract", Lab(g))
+        for two in (False, True):
+            for left in (0, 3):
+                lab = boot(g, two=two)
+                for a in (0xDF00, 0xE000)[: 1 + two]:
+                    lab.poke(a + 0x8A, 0, 0)
+                    lab.poke(a + 0xA0, 0, left)
+                while lab.h(0xDF00) < 0x5A or lab.h(0xE000) < 0x5A:
+                    for a in (0xDF00, 0xE000):
+                        lab.poke(a + 0x6C, min(lab.b(a + 0x6C), 1))
+                    lab.run("10:R/R 10:-")
+                watch(f"loss, {1 + two} players, {left} continues", lab)
+        lab = boot(g)
+        state = lab.save()
+        cases = [(6, 0), (6, 1), (7, 0)] + [(0xE, 0)] * (g != "j")
+        for scene, flag in cases:
+            lab.load(state)
+            lab.poke(0x88EC, 0, scene)
+            lab.poke(0x88F2, flag)
+            lab.poke(0xFB00, 0, 0x24)
+            watch(f"scene {scene:X}" + "+" * flag, lab)
+
+
+def ways():
+    """The four places in 4.0 that choose the way: $FF8823 set, the player walks."""
+    table = {"u": 0x2CD4, "e": 0x2CD4, "j": 0x3C1A}
+    for g in "uej":
+        lab = boot(g)
+        lab.poke(0xFB02, 0, 0, 0, 4)
+        lab.poke(0xFB06, 0, 0)
+        lab.poke(0xFB00, 0, 0x0C)
+        while lab.h(0xFB00) != 0x0E:
+            lab.run("1:-")
+        lab.run("60:-")
+        state = lab.save()
+        lab.poke(0x8823, 1)
+        start = lab.f
+        while not lab.h(0xFB02):
+            lab.run("1:-")
+        print(g, "no choice: after", lab.f - start, "frames on to 4.", lab.h(0xFB02))
+        for way in range(4):
+            at = table[g] + 14 * way
+            left, right, near, far = (
+                int.from_bytes(ROM[g][at + 2 * i : at + 2 * i + 2], "big")
+                for i in range(4)
+            )
+            x, y = (left + right) // 2, (max(near, 168) + far) // 2
+            y = 165 if way == 0 else y
+            lab.load(state)
+            lab.poke(0x8823, 1)
+            for _ in range(410):
+                place, depth = lab.sh(0xDF40), lab.sh(0xDF44)
+                pad = "R" * (place < x - 3) + "L" * (place > x + 3)
+                pad += "D" * (depth < y - 1) + "U" * (depth > y + 1)
+                if not pad:
+                    break
+                lab.run("1:" + pad)
+            there, out = lab.save(), []
+            for pad in "BAC-":
+                lab.load(there)
+                lab.run(f"4:{pad} 4:-")
+                out.append(f"{pad}: {lab.b(0xFB08)}")
+            print(
+                g, f"place {left} to {right - 1}, depth {near} to {far - 1};", end=" "
+            )
+            print("at", place, depth, "way after", out, end=" ")
+            lab.load(there)
+            lab.run("4:B")
+            while not lab.h(0xFB02):
+                lab.run("1:-")
+            print("B leads to 4.", lab.h(0xFB02))
+
+
+def enemies():
+    """How slots $FFE100 to $FFE600 come free, in 14 sections, life held."""
+    places = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 2)]
+    places += [(3, 2), (4, 0), (4, 6), (5, 0), (6, 1), (7, 1), (7, 3)]
+    for g in "uej":
+        lab = boot(g)
+        state = lab.save()
+        free, after, low = (collections.Counter() for _ in range(3))
+        equal, frames, bars = 0, 0, []
+        for stage, section in places:
+            place = f"{stage}.{section}"
+            lab.load(state)
+            random.seed(stage * 8 + section)
+            lab.poke(0xFB02, 0, section, 0, stage)
+            lab.poke(0xFB06, 0, 0)
+            lab.poke(0xFB00, 0, 0x0C)
+            while lab.h(0xFB00) != 0x0E:
+                lab.run("1:-")
+            was = {}
+            for i in range(5000):
+                if i % 8 == 0:
+                    pad = random.choice([*BUTTONS, "B", "B", "R"])
+                if lab.h(0xDF00) < 0x58:
+                    lab.poke(0xDF6C, 52)
+                lab.run("1:" + pad)
+                if lab.h(0xFB00) != 0x0E:
+                    break
+                used = 0
+                for a in range(0xE100, 0xE700, 0x100):
+                    now, kind = lab.h(a), lab.h(a + 0x0C)
+                    life, more = lab.b(a + 0x6C), lab.h(a + 0x8A)
+                    used += now != 0
+                    old = was.get(a, (0, 0, 0, 0))
+                    if old[0] and not now:
+                        free[f"{old[0]:02X}"] += 1
+                    if old[0] in (6, 8) and now != old[0]:
+                        dead = "life 0" if old[2] == 0 or old[2] > 200 else "life left"
+                        after[f"{old[0]:02X}, {dead} -> {now:02X}"] += 1
+                    if now not in (0, 6, 8) and life == 0:
+                        low[f"{kind:02X} in {now:02X}"] += 1
+                    if old[0] and now and old[1] == kind and more == old[3] - 1:
+                        bars.append(f"{place} {kind:02X}: {old[2]} to {life}, {more}")
+                    was[a] = (now, kind, life, more)
+                frames += 1
+                equal += used == lab.b(0xF55C)
+        lab.load(state)
+        lab.run("300:-")
+        there = [a for a in range(0xE100, 0xE700, 0x100) if lab.h(a)]
+        for a in there:
+            lab.poke(a + 0x6C, 0)
+        lab.run("600:-")
+        print(g, "life set to 0 by hand, 600 frames later: states", end=" ")
+        print([f"{lab.h(a):02X}" for a in there])
+        print(g, "slot free after state", dict(free), "after 6 and 8", dict(after))
+        print("  frames with life 0 in another state", dict(low), "life bars", bars)
+        print("   $FFF55C is the count of used slots in", equal, "of", frames, "frames")
+
+
 def scene_ends():
     """What each scene leads to with no button pressed ($FF88F2 = 1 after the +)."""
     for g in "uej":
@@ -673,6 +909,10 @@ ALL += [
     stage_select,
     fields,
     lives,
+    enemies,
+    ways,
+    judge,
+    driver,
     scene_ends,
     countdown,
     readers,
