@@ -43,17 +43,20 @@ and any refused command ends the read. A block that does not accept the range at
 
 `src/common/sat_cd.c` sends the CD block's commands itself, and every program's reads go through it (files, directories, the music):
 
-- the flag is cleared before a command and waited for after it; a command answered WAIT or refused is sent again, for half a second;
-- a read that fails, or gets no sector for 8 seconds, resets the block's filters and goes on from the first missing sector, at most 4 times;
-  the last two tries, and that program's later plays, go without the filter's range, which no read that worked on the console has used;
-  No read of a file waits for ever any more, but one: a pack read while the music plays (*SoR2*) has no limit if no sector comes;
-- the emergency screen shows the step that failed (`cd step`, numbers in `sat_cd.h`), the block's last answer (`cr1`), its flags (`hirq`), the place on the
-  disc (`fad`), and the numbers of faults and of commands sent again (`waits`). *SoR1*'s own error screen shows the same.
+- the flag of a filter or buffer command is cleared before it and waited for after it, at most 50 ms: a flag that never comes is counted, not a
+  fault. A command answered WAIT or refused is sent again, for half a second;
+- a read that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
+  The last two go without the filter's range, which no read that worked on the console has used, and pause the drive first instead. If they work,
+  that program's later plays do the same. So a disc that gives nothing takes about 20 seconds a read before the error shows;
+- a pack read while the music plays (*SoR2*) is asked for again too, and no read waits for ever for a sector;
+- every screen that reports a failed read shows the first and the last fault: the step (numbers in `sat_cd.h`, `n` = without the range), the block's
+  answer to that command, its flags, the place on the disc; then the counts of faults, of commands sent again and of flags that did not come. The
+  drawn shelf has room for the first fault only.
 
 ## Test
 
 `tests/c/test_sat_cd.c`: a model of a block that works on after its answer, answers WAIT meanwhile and leaves ESEL set. The read passes with no command
-sent twice. With the clearing of the flag taken out, as in libyaul, the test fails. It also plants a refused sector, a play that brings nothing, a block without ranges, and a dead block.
+sent twice. With the clearing of the flag taken out, as in libyaul, the test fails. It also plants a refused sector (for a while, for longer, for ever), a flag that never comes, a play that brings nothing, a block without ranges, that and silence together, and a dead block.
 The model is this record's reading of the block, not a measurement of one.
 
 ## Emulator results

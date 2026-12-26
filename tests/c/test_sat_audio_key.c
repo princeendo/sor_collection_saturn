@@ -34,6 +34,7 @@ bool sat_pak_read(uint32_t fad, uint32_t size, void *dst) { (void)fad, (void)siz
 bool sat_cd_play(uint32_t fad, uint32_t sectors) { (void)fad, (void)sectors; return true; }
 int sat_cd_take(void *dst) { (void)dst; return 0; }
 void sat_cd_stop(void) {}
+bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst) { (void)fad, (void)sectors, (void)dst; return false; }
 
 enum { SAMPLE_TICKS = 5 }; /* 1/44,100 s in FRT/128 ticks of 4.76 us, rounded up */
 static bool g_on[32], g_execute, g_bit[32];

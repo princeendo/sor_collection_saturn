@@ -1,9 +1,11 @@
 #include "sat_exec.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include <yaul.h>
 
+#include "sat_cd.h"
 #include "sat_crc32.h"
 #include "sat_diag.h"
 #include "sat_hw.h"
@@ -33,7 +35,13 @@ sat_exec_err_name(sat_exec_err_t err)
     switch (err) {
     case SAT_EXEC_ERR_HANDOFF: return "no handoff entry";
     case SAT_EXEC_ERR_SIZE: return "bad size";
-    case SAT_EXEC_ERR_READ: return "CD read failed";
+    case SAT_EXEC_ERR_READ: { /* the graphical shelf has one line for it */
+        static char text[40];
+        const sat_cd_fault_t *const f = &sat_cd_faults()->first;
+        snprintf(text, sizeof text, "CD read failed: %u %04X %04X at %lu", (unsigned)f->step, f->cr1, f->hirq,
+            (unsigned long)f->fad);
+        return text;
+    }
     case SAT_EXEC_ERR_CRC: return "CRC mismatch";
     }
     return "?";
@@ -142,6 +150,8 @@ retry_screen(sat_exec_err_t err)
     sat_video_text_clear();
     sat_video_text_printf("\n\n  Cannot load LAUNCHER.BIN\n\n  (%s)\n\n  A: retry\n",
         sat_exec_err_name(err));
+    sat_video_text_puts("\n");
+    sat_video_text_puts(sat_cd_fault_text());
     const boot_handoff_t *const h = sat_exec_handoff();
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof(pad));

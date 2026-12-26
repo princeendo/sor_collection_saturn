@@ -122,6 +122,7 @@
 #include "boot_handoff.h"
 #include "sat_audio.h"
 #include "sat_bup.h"
+#include "sat_cd.h"
 #include "sat_diag.h"
 #include "sat_exec.h"
 #include "sat_heap.h"
@@ -433,6 +434,9 @@ static void halt_loop(void) {
         sat_video_text_clear();
         sat_video_text_printf("\n  SOR2 SLICE STOPPED\n\n  %s $%06lX (%lu)\n\n", stop_name(s_stop.why),
                               (unsigned long)s_stop.addr, (unsigned long)s_stop.len);
+        if (sat_cd_faults()->faults != 0u) {
+            sat_video_text_puts(sat_cd_fault_text());
+        }
         print_state();
         sat_video_text_puts("\n  hold L+R+Start to return\n");
         sat_pad_script_cursor_t cur = { d->script_line, d->script_used, d->script_tick };

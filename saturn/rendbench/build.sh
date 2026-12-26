@@ -52,8 +52,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     "$sdk_image" /bin/sh -ec '
         cp /bench/Makefile /bench/main.c /bench/rendbench.h /bench/rendbench_replay.h .
-        cp /src/common/sat_video.c /src/common/sat_video.h /src/common/sat_hw.c /src/common/sat_hw.h /src/common/sat_cd.c /src/common/sat_cd.h \
-            /src/common/sat_pak.c /src/common/sat_pak_table.c /src/common/sat_pak.h .
+        cp /src/common/sat_video.c /src/common/sat_video.h /src/common/sat_pak.c /src/common/sat_pak_table.c /src/common/sat_pak.h .
         cp /src/sor2/render/sor2_vdp_port.c /src/sor2/render/sor2_vdp_port.h \
             /src/sor2/render/sor2_draw.c /src/sor2/render/sor2_draw.h \
             /src/sor2/render/sor2_rnd.c /src/sor2/render/sor2_rnd.h .

@@ -25,7 +25,7 @@
         {
           "number": "1",
           "title": "Boot",
-          "how": "Before you start, look at the saves in the Saturn's memory manager. Cold boot: the shelf appears. If a red screen with text appears instead, take a photo of the whole screen: its two cd lines name the step that failed. If it stays black, note that.",
+          "how": "Before you start, look at the saves in the Saturn's memory manager. Cold boot: the shelf appears. If the screen stays black, wait a full minute before you switch off. If a red screen with text appears, take a photo of the whole screen: its three cd lines name the step that failed.",
           "image": "SOR1-M33B",
           "cart": "no cartridge"
         },

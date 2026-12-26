@@ -52,7 +52,8 @@ sat_pak_init(void)
                    "listing fits the scratch");
     cdfs_filelist_t list;
     s_ready = false;
-    s_unread = !sat_cd_reset();
+    s_unread = false;
+    sat_cd_reset();
     sat_pak_table_reset();
     cdfs_filelist_init(&list, entries, list_sector_read, SAT_PAK_LIST_MAX);
     cdfs_filelist_root_read(&list);

@@ -511,7 +511,7 @@ static void stream_resume(void);
  * sectors while `started`; the stream's next_sector waits. */
 static struct {
     bool on, started, failed;
-    uint32_t fad, sectors, done;
+    uint32_t fad, sectors, done, faults;
     uint8_t *dst;
 } s_pak;
 
@@ -905,6 +905,19 @@ stream_resume(void)
     }
 }
 
+/* The stream takes the CD; the pack asks again for its next sector, a few times. */
+static bool
+pak_fault(void)
+{
+    s_pak.started = false;
+    if (++s_pak.faults == 4u) {
+        s_pak.on = false;
+        s_pak.failed = true;
+    }
+    stream_resume();
+    return false;
+}
+
 /* This frame's share of a pack read; true while the pack holds the CD. */
 static bool
 pak_step(void)
@@ -915,10 +928,7 @@ pak_step(void)
         }
         s_pak.started = sat_cd_play(s_pak.fad + s_pak.done, s_pak.sectors - s_pak.done);
         if (!s_pak.started) {
-            s_pak.on = false;
-            s_pak.failed = true;
-            stream_resume();
-            return false;
+            return pak_fault();
         }
     }
     for (uint32_t moved = 0u; s_pak.done < s_pak.sectors && moved < FRAME_SECTOR_LIMIT; moved++) {
@@ -927,9 +937,7 @@ pak_step(void)
             break;
         }
         if (got < 0) {
-            s_pak.failed = true;
-            s_pak.done = s_pak.sectors;
-            break;
+            return pak_fault();
         }
         s_pak.done++;
     }
@@ -961,6 +969,7 @@ sat_audio_pak_request(uint32_t fad, uint32_t size, void *dst)
     s_pak.fad = fad;
     s_pak.sectors = sat_pak_sector_round(size) / ADP_SECTOR;
     s_pak.done = 0u;
+    s_pak.faults = 0u;
     s_pak.dst = dst;
     s_pak.failed = false;
     s_pak.started = false;
@@ -1104,7 +1113,8 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
         s_pak_reading = true;
         const uint32_t sectors = sat_pak_sector_round(size) / ADP_SECTOR;
         ok = sat_cd_play(fad, sectors);
-        for (uint32_t done = 0u; ok && done < sectors;) {
+        uint32_t done = 0u;
+        while (ok && done < sectors) {
             const int got = sat_cd_take((uint8_t *)dst + done * ADP_SECTOR);
             ok = got >= 0;
             done += got > 0;
@@ -1113,6 +1123,8 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
                 s_bgm.st.fifo_min = fill;
             }
         }
+        /* Better a gap in the music than no pack. */
+        ok = ok || sat_cd_read(fad + done, sectors - done, (uint8_t *)dst + done * ADP_SECTOR);
         s_pak_reading = false;
         stream_resume();
     }

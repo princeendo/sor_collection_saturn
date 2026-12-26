@@ -4,7 +4,7 @@ include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 # (src/sor2/game) and the common sources flat into the work directory and
 # puts LIFT.BIN and CORE_US.PAK on the disc. No 68000 code.
 SH_PROGRAM := saturn-liftbench
-SH_SRCS := main.c sor_game_mem.c sat_hw.c sat_cd.c sat_pak.c sat_pak_table.c sat_spak.c sat_crc32.c $(sort $(wildcard sor2_*.c))
+SH_SRCS := main.c sor_game_mem.c sat_pak.c sat_pak_table.c sat_spak.c sat_crc32.c $(sort $(wildcard sor2_*.c))
 SH_CFLAGS += -O2 -I. $(EXTRA_CFLAGS)
 
 IP_VERSION := V1.000

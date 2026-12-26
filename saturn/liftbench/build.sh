@@ -43,8 +43,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     "$sdk_image" /bin/sh -ec '
         cp /bench/Makefile /bench/main.c /bench/liftbench.h .
-        cp /src/common/sor_game_mem.c /src/common/sor_game_mem.h /src/common/sat_hw.c /src/common/sat_hw.h /src/common/sat_cd.c /src/common/sat_cd.h \
-            /src/common/sat_pak.c /src/common/sat_pak_table.c \
+        cp /src/common/sor_game_mem.c /src/common/sor_game_mem.h /src/common/sat_pak.c /src/common/sat_pak_table.c \
             /src/common/sat_pak.h /src/common/sat_spak.c /src/common/sat_crc32.c /src/common/sat_crc32.h .
         cp /src/sor2/game/*.c /src/sor2/game/*.h /src/sor2/render/*.c /src/sor2/render/*.h .
         mkdir -p cd
