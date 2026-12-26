@@ -167,7 +167,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   COMMON.PAK                   # Stage cards and HUD art every stage loads, read with each stage's base pack (§3.2)
 /SOR3/
   CORE_US.PAK, CORE_JP.PAK, CORE_EU.PAK
-  SFX.PAK, Z80DRV.BIN
+  SFX.PAK, Z80DRV.BIN  # Z80DRV.BIN only if M4.1d-sound finds that the Z80 program is needed
   P_AXEL.PAK, P_BLAZE.PAK, P_SKATE.PAK, P_ZAN.PAK, P_ROO.PAK, P_SHIVA.PAK, P_ASH.PAK
   STG1.PAK .. STG8.PAK
 /AUDIO/
@@ -550,7 +550,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
 
 ### Milestone `M4` — *Streets of Rage 3 / Bare Knuckle III* Standalone Native C Port (Stock 2 MiB + Optional 4 MiB)
 - **`M4.1` Offline *SoR3* Multi-Edition Packer (`tools/pack/pack_sor3.py`):**
-  - Extract compressed art (`$00149E` bitstream decompressor + Kosinski/Nemesis variants), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
+  - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
 - **`M4.2` 100% Static C Decompilation of *SoR3* (`src/sor3/`):**
   - Enumerate 100% of *SoR3*'s code & jump tables (`gsaurus/sor-disassemblies` read-only lead) across USA, Japan (*Bare Knuckle III*), and Europe editions; isolate regional logic/table deltas cleanly behind `edition_id`.
   - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching Stage 4–7 routes, 4 endings), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).

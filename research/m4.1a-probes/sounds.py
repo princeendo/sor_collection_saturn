@@ -53,6 +53,8 @@ def menu():
 
 menu()
 m = L.save()
+take()
+seen = set(D)  # attract and the menu; the sound test below is left out
 # sound test wrap
 while L.h(0xF61E) != 4:
     go("4:D 20:-")
@@ -106,3 +108,5 @@ print(
 )
 print(" queue longs", sorted(map(hex, Q)))
 print(" where", sorted(W))
+seen |= set(D)
+print(" music seen", g + ":", *(f"{n:X}" for n in sorted(seen) if n >> 8 == 1))
