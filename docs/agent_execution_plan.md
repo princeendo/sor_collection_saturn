@@ -852,14 +852,14 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M4.1 Measure and build multi-edition SoR3 packs
 
 - **Purpose & requirement served:** Measure all three *Streets of Rage 3 / Bare Knuckle III* retail cartridges (`USA` `streets-of-rage-3-usa.bin`, `JP` `bare-knuckle-iii-japan.md`, `EU` `streets-of-rage-3-europe.md` — three genuinely distinct ROM binaries in `references/source_inventory.json`) against stock 2 MiB §3.2 budgets, probe the Z80 music/SFX driver (`D-062`), and implement `tools/pack/pack_sor3.py` plus *SoR3* `.ADP` stream rendering (`R1`, `R2`, `R4`, `R8`).
-- **Current status:** `Blocked (planning gate)`.
+- **Current status:** `In progress`, split into five rows ([plan](superpowers/plans/2026-12-26-m4.1-sor3-split.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Run a 3-cartridge size & delta census across `USA`, `JP` (*BK III*), and `EU`: measure playable + unlockable character packs (`P_AXEL`, `P_BLAZE`, `P_SKATE`, `P_ZAN`, `P_ROO`, `P_SHIVA`, `P_ASH` — including JP-exclusive Ash and edition sprite/palette diffs) against the `160 KiB` per-player slot, branching Stage 1–7 (`4A`/`4B`..`7A`/`7B`) + 4-ending packs and section `OBJ*.PAK` splits against the `508 KiB` stage region, `CORE_US.PAK` / `CORE_JP.PAK` / `CORE_EU.PAK` against `g_core_pak` (`352–416 KiB`), and `SFX.PAK` + `Z80DRV.BIN` against the `352 KiB` (`0x08000`–`0x5FFFF`) `Streamed` and `Synthesized` Sound RAM layouts; audit *SoR3*'s Z80 music/PCM driver (`D-062`, where the 68000 writes YM2612 only 4 times in 60,000 frames and all music/SFX sequence logic runs on the Z80) so `Synthesized` mode's compact native C Z80-sequencer lift (or 68EC000 translation) is sized before `M4.3`; populate `"sor3"` in `tools/pack/bgm_tables.json` (covering any `JP` vs. `USA/EU` track table differences) and verify `.ADP` streams + total trilogy disc budget (`<= 700 MiB` CD-R); implement `tools/pack/pack_sor3.py` (`$00149E` / Kosinski / Nemesis offline decompression, graceful 1-of-3 / 2-of-3 / 3-of-3 ROM subset builds) and wire `SOR3_PACKS=1` into `build_collection.sh`.
   - *Exclusions:* Gameplay C decompilation is `M4.2`; Saturn VDP2/SCSP runtime binding is `M4.3-emulator`.
   - *Deliverables:* `research/m4.1-sor3-census-and-packer.{md,json}` (proposed), `tools/pack/pack_sor3.py` (proposed), `"sor3"` entries in `tools/pack/bgm_tables.json`, and subset-build + Mednafen pack/stream verification tests.
 - **Relevant files, modules, interfaces & reference documents:** `local/inputs/{streets-of-rage-3-usa.bin,bare-knuckle-iii-japan.md,streets-of-rage-3-europe.md}`, `references/source_inventory.json`, `tools/pack/{rom_catalog.py,render_bgm_streams.py,bgm_tables.json}`, `src/common/{sor_game_mem.h,sat_audio_layout.h}`, `docs/sonic_jam_master_plan.md` (§2.2, §3.2, §4.1, §4.2), `docs/discoveries.md` (`D-062`).
 - **Prerequisites & dependency IDs:**
-  - `M3.3`: Completes *SoR1* hardware sign-off before opening the largest (`3` distinct 3 MiB ROMs, Z80-driven audio, branching stages) title in the trilogy.
+  - `M3.3-emulator` (Colin, 2026-12-25: not the console sign-off) before opening the largest (`3` distinct 3 MiB ROMs, Z80-driven audio, branching stages) title in the trilogy.
 - **Concrete implementation guidance:**
   - Verify single-ROM builds independently for **each** of the three *SoR3* files (`USA`-only, `JP`-only, `EU`-only) as well as all three together (`R8`); never let `pack_sor3.py` assume `streets-of-rage-3-usa.bin` exists when building *Bare Knuckle III* (`JP`).
   - Check cumulative `/AUDIO/S1_*.ADP` + `S2_*.ADP` + `S3_*.ADP` + `.PAK` + `.BIN` byte total early in `M4.1` so any 25-pass retuned track analogous to *SoR2*'s `34.3 MiB` `S2_17` cannot push the final collection ISO over standard `700 MiB` (`333,000`–`360,000` sectors) CD-R media.
@@ -869,7 +869,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1` (`pytest` including 1/2/3-ROM subset matrix), `render_bgm_streams.py check --game sor3`, and Mednafen pack/audio loader checks on `none` and `extram4` -> all `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** If *SoR3*'s `CORE_US/JP/EU.PAK` exceeds *SoR2*'s `352 KiB` trim (`D-117`), `sor_game_mem.h` is compiled per-executable (`SOR3.BIN` links separately from `SOR2.BIN`), so `SOR3.BIN` may size `g_core_pak` up to `416 KiB` provided `SOR3.BIN` `__end <= 0x060F8000` holds!
 - **Known uncertainties & replanning conditions:** Exact structural diff between `USA`, `JP` (*BK III*), and `EU` 68000 code binaries (single unified `SOR3.BIN` with edition tables vs. shared core + edition data modules) is measured in `M4.1`/`M4.2` census before worker lifting starts.
-- **Execution readiness & blockers:** **Blocked (planning gate)** on `M3.3`.
+- **Execution readiness & blockers:** The first two rows are ready.
 
 ### M4.2 Enumerate and lift complete SoR3 gameplay
 
