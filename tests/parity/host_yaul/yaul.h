@@ -116,7 +116,11 @@ static inline void vdp1_cmdt_param_char_base_set(vdp1_cmdt_t *c, uint32_t at) { 
 static inline void vdp1_cmdt_param_size_set(vdp1_cmdt_t *c, unsigned w, unsigned h) {
     c->pair[2] = (c->pair[2] & 0xFFFF0000u) | w / 8u << 8 | h;
 }
-static inline void vdp1_cmdt_param_vertex_set(vdp1_cmdt_t *c, int k, const int16_vec2_t *v) { (void)c; (void)k; (void)v; }
-static inline void vdp1_cmdt_param_vertices_set(vdp1_cmdt_t *c, const int16_vec2_t *v) { (void)c; (void)v; }
+static inline void vdp1_cmdt_param_vertex_set(vdp1_cmdt_t *c, int k, const int16_vec2_t *v) {
+    c->pair[3 + k] = (uint32_t)(uint16_t)v->x << 16 | (uint16_t)v->y;
+}
+static inline void vdp1_cmdt_param_vertices_set(vdp1_cmdt_t *c, const int16_vec2_t *v) {
+    for (int k = 0; k < 4; k++) vdp1_cmdt_param_vertex_set(c, k, &v[k]);
+}
 
 #endif

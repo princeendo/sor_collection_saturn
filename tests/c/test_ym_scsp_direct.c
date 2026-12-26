@@ -54,14 +54,28 @@ int main(void)
     const uint32_t noise = 0x4E7D0u; /* in the SFX bank, past 64 KiB */
     const ym_scsp_direct_t d = { 1u << SAT_AUDIO_FX_FM_CH, SAT_AUDIO_PSG_SLOT0, SAT_AUDIO_FX_SINE,
         SAT_AUDIO_PSG_SQUARE, SAT_AUDIO_FX_PERIODIC, noise };
-    memset(g_regs, 0xA5, sizeof g_regs); /* what another program left */
+    static ym_scsp_t fresh;
+    ym_scsp_init_direct(&fresh, &io, &d);
+    memset(&s, 0xA5, sizeof s); /* what Synthesized left, and another program */
+    memset(g_regs, 0xA5, sizeof g_regs);
+    memset(g_ram, 0xA5, sizeof g_ram);
+    g_touched = 0u;
     ym_scsp_init_direct(&s, &io, &d);
+    assert(memcmp(&s, &fresh, sizeof s) == 0); /* nothing of the old state stays */
+    for (unsigned k = 0; k < 4u; k++) {
+        assert((s.slot[SAT_AUDIO_PSG_SLOT0 + k][0] & 0x1000u) == 0u); /* a later control word is no key execute */
+    }
     const uint32_t mine = (1u << 2) | (1u << 8) | (1u << 14) | (1u << 20) | (0xFu << SAT_AUDIO_PSG_SLOT0);
     assert(g_touched == mine);
     assert(rec_ram_read16(NULL, SAT_AUDIO_FX_SINE + 2u * 256u) > 0x7000u); /* the sine's peak */
     assert(g_ram[noise] == 0x60u || g_ram[noise] == 0xA0u);
     assert(g_ram[SAT_AUDIO_FX_PERIODIC] == 0x60u && g_ram[SAT_AUDIO_FX_PERIODIC + 1u] == 0xA0u);
 
+    /* White noise: the SN76489's 16-bit register from $8000, taps 0 and 3, a period of 57,337. */
+    for (uint32_t i = 0, r = 0x8000u; i < 57337u; i++) {
+        r = r >> 1 | ((r ^ r >> 3) & 1u) << 15;
+        assert(g_ram[noise + i] == ((r & 1u) != 0u ? 0x60u : 0xA0u));
+    }
     /* What each slot plays before any write: control, SA, LSA, LEA, TL, LFO, ISEL and send. */
     for (unsigned k = 0; k < 8u; k++) {
         const bool fm = k < 4u;

@@ -12,7 +12,8 @@
 static void bus_write(uint32_t at, uint16_t value);
 static uint16_t frt(void);
 #undef MEMORY_READ
-#define MEMORY_READ(size, at)       ((uint16_t)((at) & 0u))
+static uint16_t bus_read(uint32_t at);
+#define MEMORY_READ(size, at)       bus_read((uint32_t)(at))
 #define MEMORY_WRITE(size, at, v)   bus_write((uint32_t)(at), (uint16_t)(v))
 #define cpu_frt_count_get           only_through_sat_hw_frt /* interrupts masked */
 typedef uint32_t fad_t;
@@ -22,12 +23,18 @@ typedef uint32_t fad_t;
 #define cd_block_cmd_sector_number_get(a)     0
 #define cd_block_transfer_data(a, b, c, d)    ((void)(c), 0)
 
+#include "sat_audio.h"
+#include "boot_handoff.h"
+static uint16_t g_low_scratch[0x4000];
+#undef SAT_LOW_SCRATCH_ADDR
+#define SAT_LOW_SCRATCH_ADDR ((uintptr_t)g_low_scratch)
 #include "../../src/common/sat_audio.c"
 
 uint16_t sat_hw_frt(void) { return frt(); }
-/* not used here */
-uint32_t sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx) { (void)load, (void)ctx; return 0u; }
-void sat_hw_sound_load_program(const uint8_t *prog, size_t size) { (void)prog, (void)size; }
+static uint32_t g_tries; /* the sound CPU's start: 0, it never signed */
+static const uint8_t *g_program;
+uint32_t sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx) { load(ctx); return g_tries; }
+void sat_hw_sound_load_program(const uint8_t *prog, size_t size) { g_program = size == sizeof k_scsp_drv68k ? prog : NULL; }
 bool sat_pak_find(const char *name, sat_pak_loc_t *loc) { (void)name, (void)loc; return false; }
 bool sat_pak_read(uint32_t fad, uint32_t size, void *dst) { (void)fad, (void)size, (void)dst; return false; }
 void sat_pak_cd_range(uint32_t fad, uint32_t sectors) { (void)fad, (void)sectors; }
@@ -39,6 +46,12 @@ static uint16_t g_time, g_words[32][16];
 static uint16_t g_last; /* the value before: a queued register write is its offset, then its value */
 static uint16_t g_pcm[12];
 static unsigned g_pcm_writes;
+static uint16_t g_sound[0x40000]; /* Sound RAM; read as 0 unless g_reads */
+static bool g_reads;
+
+static uint16_t bus_read(uint32_t at) {
+    return g_reads && at >= SOUND_RAM && at < SOUND_RAM + 0x80000u ? g_sound[(at - SOUND_RAM) / 2u] : 0u;
+}
 
 static void bus_write(uint32_t at, uint16_t value) {
     if (at < SCSP_REGS && at % 8u == 6u) { /* the sound CPU's queue of register writes */
@@ -46,6 +59,7 @@ static void bus_write(uint32_t at, uint16_t value) {
         if (word < 12u) g_pcm[word] = value, g_pcm_writes++;
     }
     g_last = value;
+    if (at >= SOUND_RAM && at < SOUND_RAM + 0x80000u) g_sound[(at - SOUND_RAM) / 2u] = value;
     const uint32_t reg = at - SCSP_REGS;
     if (reg >= 32u * 0x20u) return;
     g_words[reg / 0x20u][(reg & 0x1Fu) / 2u] = value;
@@ -73,7 +87,75 @@ static void entry_plays(const uint16_t *w, const sat_sfx_entry_t *e, uint32_t ba
     assert(w[R_EG1 / 2] == 0x1Fu && w[R_EG2 / 2] == 0x1Fu && w[R_TL / 2] == TL_DIRECT && w[R_MIX / 2] == e->level << 13); /* full level, both sides */
 }
 
+/* A change of mode, over whatever the other mode left: the sound program, its tables and mailbox,
+ * the stream's slots, and this side's state. (The bank's bytes: the gates compare their CRC.) */
+static void mode_changes(void) {
+    sat_audio_mode_report_t rep;
+    /* The bank moves whole between the modes' places, which overlap, both ways. */
+    g_reads = true;
+    s_sfx_bytes = 0x21235u;
+    s_bank_at = SAT_AUDIO_SFX_BANK;
+    for (uint32_t i = 0; i < 0x21236u / 2u; i++) g_sound[SAT_AUDIO_SFX_BANK / 2u + i] = (uint16_t)(i * 40503u >> 3);
+    for (unsigned n = 0; n < 2u; n++) {
+        const uint32_t base = n == 0u ? SAT_AUDIO_SYNTH_SFX_BANK : SAT_AUDIO_SFX_BANK;
+        assert(sfx_bank_load(base) && s_bank_at == base);
+        for (uint32_t i = 0; i < 0x21236u / 2u; i++) assert(g_sound[base / 2u + i] == (uint16_t)(i * 40503u >> 3));
+    }
+    g_reads = false;
+    s_sfx_ok = true;
+    s_sfx_crc = 0x12345678u;
+    s_sfx_bytes = 64u;
+    s_bank_at = SAT_AUDIO_SFX_BANK;
+    g_tries = 1u;
+    memset(g_sound, 0xA5, sizeof g_sound);
+    memset(g_words, 0xA5, sizeof g_words);
+    s_bgm.on = s_ack_pending = true;
+    s_sfx_next = 3u;
+    assert(sat_audio_set_mode(SAT_AUDIO_STREAMED, &rep) && sat_audio_mode() == SAT_AUDIO_STREAMED);
+    assert(rep.tries == 1u && rep.pak_crc == 0x12345678u && rep.bank_bytes == 64u && rep.bank_crc == sat_audio_bank_crc());
+    assert(!s_bgm.on && !s_ack_pending && s_sfx_next == 0u && s_fx && g_program == k_scsp_drv68k);
+    for (uint32_t i = 0; i < sizeof k_scsp_drv68k_table; i += 2u) {
+        assert(g_sound[(SAT_AUDIO_TABLE + i) / 2u] == (k_scsp_drv68k_table[i] << 8 | k_scsp_drv68k_table[i + 1u]));
+    }
+    for (uint32_t i = 0; i < 0x100u; i += 2u) { /* the mailbox: only the tick's length, 185.75 samples */
+        assert(g_sound[(SAT_AUDIO_DRV_MAILBOX + i) / 2u] == (i == 0x2Cu ? 0x00B9u : i == 0x2Eu ? 0xC000u : 0u));
+    }
+    for (unsigned i = 0; i < 32u; i++) assert(g_sound[SAT_AUDIO_PSG_SQUARE / 2u + i] == (i < 16u ? 0x6000u : 0xA000u));
+    for (unsigned k = 0; k < 2u; k++) { /* 16-bit loops over the rings, no envelope, full level, hard left and right */
+        const uint16_t *const w = g_words[k];
+        assert(w[0] == 0x0020u && w[1] == (k == 0u ? 0x2000u : 0x4100u) && w[2] == 0u && w[3] == 4096u && w[4] == 0x1Fu && w[5] == 0x1Fu);
+        assert(w[6] == 0x100u && w[8] == 0x79CEu && w[11] == (k == 0u ? 0xFF00u : 0xEF00u));
+    }
+
+    s_ym_end = s_ym_frac = s_pcm_left = 9u;
+    s_pcm_next = 9u;
+    s_sfx_next = 3u;
+    assert(sat_audio_set_mode(SAT_AUDIO_SYNTHESIZED, &rep) && sat_audio_mode() == SAT_AUDIO_SYNTHESIZED);
+    assert(rep.tries == 1u && rep.bank_bytes == 64u && rep.bank_crc == 0u && !s_fx && s_synth_bank && s_bank_at == SAT_AUDIO_SYNTH_SFX_BANK);
+    assert(s_ym_end == 0u && s_ym_frac == 0u && s_pcm_left == 0u && s_pcm_next == 0u && s_sfx_next == 0u);
+    /* Its time: a frame is 888 and 936/1,008 of the YM's samples, and each flush says where it ends. */
+    for (unsigned n = 1; n <= 1100u; n++) {
+        sat_audio_fx_flush();
+        assert(s_ym_end == n * 888u + n * 936u / 1008u && s_ym.frame_ym == s_ym_end);
+    }
+    sat_audio_fx_psg(0x9Au);
+    assert(s_ym.psg_atten[0] == 10u);
+    /* No start: an error, and Sound RAM's bank is not trusted again. */
+    s_bank_at = SAT_AUDIO_SFX_BANK;
+    g_tries = 0u;
+    assert(!sat_audio_set_mode(SAT_AUDIO_STREAMED, &rep) && rep.tries == 0u && s_bank_at == 0u);
+    /* No bank: Streamed says so; Synthesized plays its music without samples, over where the bank was. */
+    g_tries = 1u;
+    s_sfx_ok = false;
+    s_sfx_bytes = 100u;
+    assert(!sat_audio_set_mode(SAT_AUDIO_STREAMED, &rep) && rep.bank_bytes == 0u);
+    s_bank_at = SAT_AUDIO_SFX_BANK;
+    assert(sat_audio_set_mode(SAT_AUDIO_SYNTHESIZED, NULL) && !s_synth_bank && s_bank_at == 0u);
+    s_sfx_bytes = 0u;
+}
+
 int main(void) {
+    mode_changes();
     static const sat_sfx_entry_t k_bank[1] = { { .samples = 100u, .level = 5u } };
     memcpy(s_sfx_table, k_bank, sizeof k_bank);
     s_sfx_count = 1u;
@@ -125,7 +207,7 @@ int main(void) {
     load_synth(&ok);
     s_synth_bank = true;
     unsigned frames = 0u;
-    assert(sat_audio_fx_sample(0u));
+    assert(sat_audio_fx_sample(0u) && sat_audio_fx_sample_playing()); /* from the request on */
     for (sat_audio_fx_flush(); sat_audio_fx_sample_playing(); sat_audio_fx_flush()) frames++;
     assert(frames == 10u); /* 9.6 */
     for (unsigned n = 0; n < 2u; n++) {

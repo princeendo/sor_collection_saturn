@@ -15,7 +15,8 @@
 #   START_STAGE=n      both games start at stage n, as from the launch card
 #   SOR1_SYNTH=1  Synthesized sound from the start; SOR1_SYNTH=card: chosen on the launch card
 #              (not with what DISPLAY_MODE=original excludes, nor with it). Streamed counts its songs
-#              and Synthesized has none: checked from tick 1,500, by which the title's has begun
+#              and Synthesized has none: checked from tick 1,500, by which the
+#              title's has begun. A SAT_SCRIPT that changes the mode in the pause menu needs another check
 #   KEEP=1     keep the build (350 MB with every song)
 #   BUILD=DIR  a build kept from the same route, tick and mode, for the other cart
 #

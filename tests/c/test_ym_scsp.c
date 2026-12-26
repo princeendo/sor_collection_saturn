@@ -959,10 +959,19 @@ static void test_init_sets_every_slot_and_table(void)
         { 31u, 31u, { 0u, NOT, NOT, NOT, NOT, NOT, 0xFFu, NOT, 0u, 0u, 0u } },
     };
     static const uint8_t k_word[11] = { 0u, 1u, 2u, 3u, 4u, 5u, 6u, 8u, 9u, 10u, 11u };
+    static ym_scsp_t fresh;
+    ym_scsp_init(&fresh, &io);
+    memset(&s, 0xA5, sizeof(s)); /* what the other mode left */
     memset(g_regs, 0xA5, sizeof(g_regs));
     memset(g_ram, 0xA5, sizeof(g_ram));
     const unsigned waits = g_waits;
     ym_scsp_init(&s, &io);
+    assert(memcmp(&s, &fresh, sizeof(s)) == 0);
+    assert(s.psg_dirty && s.dac_value == 0x80u && s.dac_filled == 1800u && s.seq_wait_left == 64u);
+    assert(s.slot[29][0] == 0x0820u); /* the clock's key bit, for the next execute */
+    for (unsigned i = 0; i < 24u; i++) {
+        assert(s.step[i] == 0xFFFFFFFFu && s.psg_pitch[i % 4u] == 0x4000u && s.psg_atten[i % 4u] == 15u);
+    }
     assert(g_waits == waits + 1u);
     for (unsigned k = 0; k < sizeof(k_slots) / sizeof(k_slots[0]); k++) {
         for (unsigned slot = k_slots[k].first; slot <= k_slots[k].last; slot++) {
@@ -982,6 +991,11 @@ static void test_init_sets_every_slot_and_table(void)
     }
     for (unsigned i = 0; i < 32u; i++) {
         assert(be16(0x1800u + 2u * i) == (i < 16u ? 0x6000u : 0xA000u) && (i >= 16u || g_ram[0x1900u + i] == (i == 0u ? 0x60u : 0xA0u)));
+    }
+    /* White noise: the SN76489's 16-bit register from $8000, taps 0 and 3, a period of 57,337. */
+    for (uint32_t i = 0, r = 0x8000u; i < 57337u; i++) {
+        r = r >> 1 | ((r ^ r >> 3) & 1u) << 15;
+        assert(g_ram[0x3000u + i] == ((r & 1u) != 0u ? 0x60u : 0xA0u));
     }
     assert(be16(0x1000u) == 0u && be16(0x1000u + 512u) == 32767u && (int16_t)be16(0x1000u + 1536u) == -32767);
     /* The control words and the player's state are zero but the ring's lead, the guard and what waits in the queue. */

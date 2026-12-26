@@ -50,10 +50,18 @@ static void menu(const uint8_t profile[2]) {
     assert(rows == ROWS);
     for (unsigned n = 0; n < rows; n++) {
         sor2_rnd_text(&lines[n], 1u, 1u); /* not the chosen row: no cursor */
+        memset(s_cmdts, 0x25, sizeof s_cmdts); /* what the last list left */
         const vdp1_cmdt_t *c = &s_cmdts[1]; /* after the box */
         const unsigned count = ov_put(0u);
+        static const uint32_t k_box[8] = { 0x00040000u, 0x0080u << 16 | 0x4000u | 66u, 0u,
+            72u << 16 | 66u, 248u << 16 | 66u, 248u << 16 | 94u, 72u << 16 | 94u, 0u }; /* a polygon in the box's colour */
+        assert(memcmp(&s_cmdts[0], k_box, sizeof k_box) == 0);
         for (const char *t = lines[n]; *t != '\0'; t++) {
             if (*t == ' ') continue;
+            /* eight dots a letter, 14 lines a row, the chosen row in the other colours */
+            assert(c->pair[3] == ((uint32_t)(88 + 8 * (int)(t - lines[n])) << 16 | 76u));
+            assert(c->pair[0] == 0u && c->pair[1] == (0x0080u << 16 | 0x4000u | 64u)); /* a sprite, 16 colours */
+            assert((c->pair[2] & 0xFFFFu) == 0x0108u && (c->pair[4] | c->pair[5] | c->pair[6] | c->pair[7]) == 0u); /* 8 by 8 */
             const uint8_t *const glyph = &g_sat.vdp1[(c++->pair[2] >> 16) * 8u];
             unsigned k = 0u;
             while (k < sizeof k_letters / sizeof k_letters[0] && k_letters[k].ch != *t) k++;
@@ -67,12 +75,22 @@ static void menu(const uint8_t profile[2]) {
                 }
             }
         }
-        assert(c == &s_cmdts[count - 1u]); /* and nothing more than the end */
+        assert(c == &s_cmdts[count - 1u] && (c->pair[0] & 0x80000000u) != 0u); /* and nothing more than the end */
     }
+    /* The chosen row: a cursor 12 dots before it, and the other colours; the next row is as before. */
+    sor2_rnd_text(lines, 2u, 0u);
+    (void)ov_put(0u);
+    assert(s_cmdts[1].pair[3] == (76u << 16 | 76u));
+    const unsigned first = (unsigned)strlen(lines[0]); /* RESUME: no space */
+    assert(s_cmdts[1].pair[2] >> 16 == (0x30000u + 32u) / 8u); /* '>', the second glyph */
+    for (unsigned k = 1u; k <= 1u + first; k++) assert((s_cmdts[k].pair[1] & 0xFFFFu) == (0x4000u | 80u));
+    assert(s_cmdts[2].pair[3] == (88u << 16 | 76u) && s_cmdts[2u + first].pair[3] == (88u << 16 | 90u));
+    assert((s_cmdts[2u + first].pair[1] & 0xFFFFu) == (0x4000u | 64u));
 }
 
 int main(void) {
     ov_setup();
+    assert(g_sat.cram[65] == 0xFFFFu && g_sat.cram[66] == 0xB062u && g_sat.cram[81] == 0x939Fu); /* white, navy, yellow */
     for (uint8_t k = 0; k < 3u; k++) {
         const uint8_t profile[2] = { k, (uint8_t)((k + 1u) % 3u) };
 #ifdef SOR1_SLICE
