@@ -788,7 +788,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-audio Integrate SoR1 dual-mode audio and Sound Room
 
 - **Purpose & requirement served:** Deliver complete *SoR1* Dual-Mode Audio (`Streamed` default + `Synthesized` toggle) and wire the *SoR1* Sound Room provider in `LAUNCHER.BIN` (`D-126`, `D-128`, `D-129`, `D-130`, `R4`, `R5`).
-- **Current status:** `In progress`.
+- **Current status:** `Done` (Emulator, 2026-12-26; [record](../research/m3.3-audio.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Native C lift of *SoR1*'s 68000 sound driver (`src/sor1/sound/`, zero `m68k_t`, call-for-call WRAM & device-write parity against cartridge driver per `D-129`); `Streamed` mode (`.ADP` + `SFX.PAK` (11 samples, 16 requests) + live FM/PSG SFX via direct SCSP slot writes per `D-126`/`D-130` if `M3.1b` shows live is required); stop-ack before FIFO reset and TL fade with SDIR off (`D-128`); `Synthesized` mode (`ym_scsp.c`); `LAUNCHER.BIN` `ui_jukebox.c` *SoR1* `sat_sound_provider_t`.
   - *Deliverables:* `src/sor1/sound/**`, `src/sor1/saturn/sor1_sat_sound.c` (proposed), updated `src/launcher/ui_jukebox.c` (*SoR1* provider), and host + Mednafen audio verification.
@@ -797,7 +797,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
   - Native sound driver matches reference call-for-call (`0` diffs); Streamed wraps/rejoins seamless under live SFX; Streamed ↔ Synthesized switches pass `0x5351` handshake and restore `SFX.PAK` CRC on both carts; Sound Room auditions *SoR1* tracks with live `Y` toggle.
 - **Validation commands & expected results:** `V1`, `V5` (sound driver parity), `V8`, `V10` (`audio_gate.py` on `none` & `extram4`) -> `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Check `LAUNCHER.BIN` `__end <= 0x060F8000` with *SoR2* + *SoR1* providers linked. On the cartridge the title song `$83` holds for 35 frames right after its first driver tick (`attract` replay, `M3.1c` review, round 13; cause not traced), and the stream does not: check that the title picture and music stay together. `S1_87` alone peaks 0.3 dB under Mednafen's output clip: measure it with effects over it.
-- **Execution readiness & blockers:** Ready: all prerequisites are Done.
+- **Execution readiness & blockers:** None: done.
 
 ### M3.3-user Bind SoR1 controls editions and saves
 
@@ -816,7 +816,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-emulator Integrate and verify native SoR1
 
 - **Purpose & requirement served:** Merge `M3.3-load`, `M3.3-video`, `M3.3-audio`, and `M3.3-user`, flip `TARGET=sor1` to build native `SOR1.BIN` by default (replacing `stub_game_main.c`), verify full-title gates on both carts/editions/audio modes, and stage the console kit for Colin (`R1`–`R10`, `D-137`, `D-138`, `DOC-001`, `QA-003`).
-- **Current status:** `Blocked` on `M3.3-audio` (the other three are done).
+- **Current status:** `In progress`.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Default `TARGET=sor1` in `saturn/disc/Makefile` (`SOR1_SLICE=0` retains stub if needed); `--wrap` `-fno-lto` pad step at frame start (1.08-frame latency) and sound step after commit (`D-137`); verify `EXP-0101` CD block reset (`D-138`) + `MANIFEST.BIN` reload + `Stack-S = 0x06001E00`; full 1P & 2P Stages 1–8 + police-car bazooka/napalm specials on `-ss.cart none` and `extram4` in both `Streamed` and `Synthesized` modes and both `USA` & `JP` editions; `QA-003` footprint/performance JSON record; stage clean `MODE1/2352` `BIN/CUE` under `build/hardware-m33-sor1/` with `signoff_forms.py` (`DOC-001`).
   - *Exclusions:* Physical Saturn console sign-off is `M3.3-hardware`.
@@ -830,7 +830,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `V3`, `V6`, `V7`, `V8`, `V9`, `V10`, `V12`, `project_check footprint`, and `signoff_forms check` -> all `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Any regression reopens its owning `M3.3-*` child task with a single-hypothesis test.
 - **Known uncertainties & replanning conditions:** Hardware verification waits for `M3.3-hardware`.
-- **Execution readiness & blockers:** `Blocked` on `M3.3-audio` (the other three are done).
+- **Execution readiness & blockers:** Ready: all prerequisites are Done.
 
 ### M3.3-hardware Obtain native SoR1 console acceptance
 

@@ -197,3 +197,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-audio` | 7 | `854f658e` (branch) | 0 | 3: no run chose Synthesized on the launch card and no check judged the mode; none judged the live effects' waveform; none judged the pause menu's letters | No | Fixed on the branch: tests, one check, record |
 | `M3.3-audio` | 8 | `957a8e7b` (branch) | 0 | 2: no test starts a mode over the other mode's state; none judges the white noise's contents | No | Fixed on the branch: tests and record |
 | `M3.3-audio` | 9 | `9be0fbac` (branch) | 0 | 0 | Yes | |
+| `M3.3-audio` | 10 | `9be0fbac` (branch) | 0 | 0 | Yes | Done: rounds 4, 9 and 10 clean |

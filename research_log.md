@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-26 — M3.3-audio: *SoR1*'s music and effects, both ways, in the game and the Sound Room (Emulator)
+
+- The cartridge's sound driver runs in the game: Streamed plays the songs from the disc with live effects over them; Synthesized makes everything on the Saturn's sound chip.
+  The pause menu changes between them, and the Sound Room plays *SoR1*'s 58 entries both ways ([record](research/m3.3-audio.md)).
+- Three findings about the sound chip and its processor: D-150, D-151, D-152. The shared fixes are in *SoR2* as well.
+- A reviewer found that every read of the timer could be torn by an interrupt; each wait now reads it with interrupts masked.
+- Not run on a Saturn. Review: 10 rounds. Next: `M3.3-emulator`.
+
 ## 2026-12-25 — M3.3-video and M3.3-user: *SoR1*'s pictures, controls, editions and saves (Emulator)
 
 - No late frame in play in three whole games, `Smooth` and `Original`; 780,736 host pictures and 59 emulator checkpoints right ([record](research/m3.3-video.md), D-148).
