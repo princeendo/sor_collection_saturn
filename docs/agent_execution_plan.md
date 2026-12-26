@@ -816,7 +816,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M3.3-emulator Integrate and verify native SoR1
 
 - **Purpose & requirement served:** Merge `M3.3-load`, `M3.3-video`, `M3.3-audio`, and `M3.3-user`, flip `TARGET=sor1` to build native `SOR1.BIN` by default (replacing `stub_game_main.c`), verify full-title gates on both carts/editions/audio modes, and stage the console kit for Colin (`R1`–`R10`, `D-137`, `D-138`, `DOC-001`, `QA-003`).
-- **Current status:** `In progress`.
+- **Current status:** `Done` (Emulator, 2026-12-26; [record](../research/m3.3-sor1-verification.md)). Late ticks and VDP1 overruns wait for Colin.
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Default `TARGET=sor1` in `saturn/disc/Makefile` (`SOR1_SLICE=0` retains stub if needed); `--wrap` `-fno-lto` pad step at frame start (1.08-frame latency) and sound step after commit (`D-137`); verify `EXP-0101` CD block reset (`D-138`) + `MANIFEST.BIN` reload + `Stack-S = 0x06001E00`; full 1P & 2P Stages 1–8 + police-car bazooka/napalm specials on `-ss.cart none` and `extram4` in both `Streamed` and `Synthesized` modes and both `USA` & `JP` editions; `QA-003` footprint/performance JSON record; stage clean `MODE1/2352` `BIN/CUE` under `build/hardware-m33-sor1/` with `signoff_forms.py` (`DOC-001`).
   - *Exclusions:* Physical Saturn console sign-off is `M3.3-hardware`.
@@ -830,12 +830,12 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V1`, `V3`, `V6`, `V7`, `V8`, `V9`, `V10`, `V12`, `project_check footprint`, and `signoff_forms check` -> all `PASS`.
 - **Failure cases, compatibility concerns & recovery needs:** Any regression reopens its owning `M3.3-*` child task with a single-hypothesis test.
 - **Known uncertainties & replanning conditions:** Hardware verification waits for `M3.3-hardware`.
-- **Execution readiness & blockers:** Ready: all prerequisites are Done.
+- **Execution readiness & blockers:** Done.
 
 ### M3.3-hardware Obtain native SoR1 console acceptance
 
 - **Purpose & requirement served:** Certify **Physical Saturn Satiator Sign-Off #2** on Colin's physical Sega Saturn (stock 2 MiB and 4 MiB RAM cart) for native `SOR1.BIN` + Launcher integration (`R2`, `R3`, `R4`, `R7`, `R10`).
-- **Current status:** `Blocked`.
+- **Current status:** `Ready for sign-off` (2026-12-26; [checks](../research/m3.3-hardware-signoff.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Stage `M3.3-emulator`'s hash-verified `MODE1/2352` `BIN/CUE` + hardware checklist (`USA` & `JP` boot, 2P co-op + team throw + police bazooka/napalm special, `Streamed` & `Synthesized` audio + Sound Room, `Smooth`/`Original` display, `L+R+Start` shelf switch between `SOR1.BIN` and `SOR2.BIN`, `SOR_COLL_01` save persistence on stock 2 MiB and 4 MiB cart), set status to `Ready for sign-off`, and record Colin's hardware report.
   - *Exclusions:* Agents never set `M3.3-hardware` or `M3.3` to `Done` without Colin's physical console sign-off (`V11`).
@@ -847,7 +847,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Validation commands & expected results:** `V11` SHA-256 verification against `M3.3-emulator`.
 - **Failure cases, compatibility concerns & recovery needs:** Any hardware defect reopens `M3.3-emulator` with a single-hypothesis diagnostic test.
 - **Known uncertainties & replanning conditions:** None beyond physical hardware run.
-- **Execution readiness & blockers:** **Blocked** on `M3.3-emulator`.
+- **Execution readiness & blockers:** Ready: waits for Colin's console run.
 
 ### M4.1 Measure and build multi-edition SoR3 packs
 

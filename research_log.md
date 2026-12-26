@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-26 — M3.3-emulator: *SoR1* whole in the emulator, and its console kit (Emulator)
+
+- `SOR1.BIN` is the native game by default. 15 whole games to an ending, both editions, sound modes and cartridge settings: work RAM and picture equal to the
+  reference's, no audio starve, no late frame in a stage ([record](research/m3.3-sor1-verification.md)).
+- For Colin to accept: 38 to 51 late ticks a game at screen changes, and a few VDP1 overruns.
+- Two clean builds are the same byte for byte, and a reviewer's own build was the kit's image.
+- Review: 11 rounds. Late finds: two figures from runs before the last program change, and a console check that opened the lid where no data is read.
+- Not run on a Saturn. Next: `M3.3-hardware` (Colin), and `M4.1`.
+
 ## 2026-12-26 — M3.3-audio: *SoR1*'s music and effects, both ways, in the game and the Sound Room (Emulator)
 
 - The cartridge's sound driver runs in the game: Streamed plays the songs from the disc with live effects over them; Synthesized makes everything on the Saturn's sound chip.
