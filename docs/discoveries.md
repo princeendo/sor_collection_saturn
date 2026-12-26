@@ -2222,6 +2222,7 @@ At 328 cycles a row the console erases for about 3 lines less than Mednafen's 38
 **Verified (Host, the cartridge's driver and ours side by side, 0 of 31,803 calls differ).** All FM effects share one channel, and a request is refused while an effect of higher priority sounds (D-126). In `1p-brawl` to tick 15,490, 94 of 498
 FM effect requests are refused and 13 more are replaced in the same tick. A combo's hit (`$25`, priority 2) refuses the next swings (`$21`, `$22`, priority 0). Axel's Grand Upper asks for a voice, `$56` twice and `$26`
 (priority 3); all three effects are refused while `$39` (the timer's warning, priority 5) sounds. A voice always replaces the one before it.
+Ours loses none besides (Emulator): in a recording of the same fight with silent music, each of the 735 key-ons that ymfm renders loud enough to judge sounds. **Not covered:** a console's sound.
 
 ## D-157 — A console draws a background layer 8 dots too far right when its VDP2 character read breaks table 3.4 (M3.3-hardware, 2026-12-26)
 

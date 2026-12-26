@@ -78,7 +78,7 @@ together, and a dead block, and for the music's takes a block that is busy after
 
 ## Emulator results
 
-Mednafen 1.32.1, final code (`eb9a445a`), but for the third row. Kit `SOR1-M33B` is this build.
+Mednafen 1.32.1, final code of this change (`eb9a445a`, kit `SOR1-M33B`), but for the third and the last row.
 
 | Run | Result |
 |---|---|
@@ -86,4 +86,5 @@ Mednafen 1.32.1, final code (`eb9a445a`), but for the third row. Kit `SOR1-M33B`
 | Boot, 4 MiB cartridge | the shelf |
 | Boot of a damaged copy (`MANIFEST.BIN`'s directory entry points to LBA 120,000, past the disc's end); code of `baa64847` | after 4 tries the red screen: `cd first 8 0100 0DD7 at 120150`, `cd last 8n 0100 0DD7 at 120150`, `faults 4 waits 0 late 0`; all of it readable |
 | `exec_gate` flows `switch` (three games, 6 switches) and `bup-both` (saves of both games over a seeded Backup RAM), each without and with the 4 MiB cartridge | four times `GATE PASS`, no switch failed or was tried again |
-| *SoR1*'s and *SoR2*'s whole routes | still running |
+| *SoR1* whole, `2p-good-ending`, 178,465 frames | last picture 0 of 71,680 dots off, 0 bytes of work RAM differ, 42 late frames (20 on the lit screen), 0 sprite lists dropped, 0 stream starves, 0 CD errors |
+| *SoR2* whole, `2p-ab-brawl`, 141,300 frames, code of `bb53e484` (with D-155's and D-157's changes; the run on `eb9a445a` was stopped for it) | last picture 0 of 71,680 dots off, 48 late frames as before, 8 sprite lists dropped (4 before D-155's change), 0 stream starves, 0 CD errors |
