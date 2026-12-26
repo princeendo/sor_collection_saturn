@@ -257,3 +257,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 30 | `9c61fbce` (branch) | 0 | 0 | Yes | First of the two in a row (4 clean in total); round 31 on the same files |
 | `M4.1a-ref` | 31 | `9c61fbce` (branch) | 2: the runners' README left out *SoR3*; the driver's load in the execution plan was not Europe's | 1: Japan's screen says "ROUND n START" | No | Fixed on the branch, with the notes |
 | `M4.1a-ref` | 32 | `fde58612` (branch) | 2: two more of Japan's words ("ROUND 5", "OPTION") | 2: tracks of three songs end while the rest loop; "ROUND 5" too | No | Fixed on the branch; `claims.py channels` names those tracks |
+| `M4.1a-ref` | 33 | `92ff44ca` (branch) | 0 | 0 | Yes | First of the two in a row (5 clean in total); round 34 on the same files |
