@@ -263,6 +263,29 @@ def difficulty():
             print(" ".join(f"{m:02X}" for m in modes), "at", place)
 
 
+def early_end():
+    """Mode and state of player 1 from the end of 4.7 on: the initials ($62) or none."""
+    for g in "uej":
+        for option in (2, 4, 6):
+            for pad in "-C":
+                lab = boot(g)
+                lab.poke(0xFF08, 0, option)
+                lab.poke(0xDF80, *(20000).to_bytes(4, "big"))
+                lab.poke(0xFB02, 0, 7, 0, 4)
+                lab.poke(0xFB09, 0)
+                lab.poke(0xFB00, 0, 0x20)
+                seen = []
+                for i in range(6000):
+                    lab.run("1:C" if pad == "C" and i % 40 < 4 else "1:-")
+                    now = f"{lab.h(0xFB00):02X}/{lab.h(0xDF00):02X}"
+                    if not seen or seen[-1][1] != now:
+                        seen.append((i, now))
+                    if lab.h(0xFB00) in (0x0E, 0x34):
+                        break
+                print(g, "option", option, "pad", pad, end=": ")
+                print(" ".join(f"{i}:{now}" for i, now in seen), flush=True)
+
+
 def pause():
     for g in "uej":
         lab = boot(g)
@@ -1617,7 +1640,19 @@ def priority():
             print(g, name, "over $40:", "; ".join(out), "| queued at $30: sends", sends)
 
 
-ALL = [rom, regions, setup, seed, inputs, twice, cont, difficulty, pause, gauge]
+ALL = [
+    rom,
+    regions,
+    setup,
+    seed,
+    inputs,
+    twice,
+    cont,
+    difficulty,
+    early_end,
+    pause,
+    gauge,
+]
 ALL += [
     objects,
     maps,
