@@ -80,7 +80,7 @@ def kit(folder: Path, partial: bool = False, pin: Path = PIN) -> list[str]:
 
 # Of a clean build: __end and the file, each with its size when it was accepted.
 FOOTPRINTS = {
-    "SOR1": (0x060F8000, 0x060F8000, 353894, 353894),
+    "SOR1": (0x060F8000, 0x060C6EB0, 353894, 314608),
     "SOR2": (0x060F8000, 0x060F6850, 353894, 332000),
 }
 

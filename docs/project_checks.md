@@ -86,10 +86,10 @@ preservation of existing saves. Only Colin closes physical acceptance.
 ## QA-003
 
 ```sh
-./invenv.sh python -m tools.project_check footprint "$kit/SOR2-M23/footprint.txt"
+./invenv.sh python -m tools.project_check footprint build/hardware-m33-sor1/SOR1-M33/footprint.txt
 ```
 
-Use a freshly generated footprint for each clean build. The command checks
+Use a freshly generated footprint for each clean build. The command checks, for *SoR1* and *SoR2*,
 two independent limits and reports deltas from the base build. It does
 not prove the file belongs to an image. Inspect build flags and map to
 reject test-only allowances. Retain route digest, ticks, mode, cart,
