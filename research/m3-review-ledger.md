@@ -209,3 +209,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1b-editions` | 2 | `d98489ac` (branch) | 2: small data tables listed as code; tables named by a base inside code not compared | 3: one of Europe's tables misread; an old sum; commits that no branch holds | No | Being fixed |
 | `M3.3-emulator` | 5 | `6317d268` (branch) | 1: two overrun figures from runs before the last change of the programs | 0 | No | Both run again on the final programs: 4 and 10 lines |
 | `M3.3-emulator` | 6 | `9210b182` (branch) | 1: "Not checked" did not know the new run of `Original` with Synthesized | 1: the same | No | Fixed on the branch |
+| `M4.1a-ref` | 4 | `fbaf0020` (branch) | 1: the stage select by its menu marked as run for all three, with a probe that does not use the menu | 0 | No | Being fixed (the statement itself holds) |
