@@ -219,9 +219,11 @@ class Graph:
 
     def starts(self, t: int, alone: bool = False) -> bool:
         """Strict: t is not the middle of known code. ``alone``: no table names
-        it, so an ending instruction must also come right before it."""
+        it, so an ending instruction must also come right before it. (SoR3's
+        sound code, beyond its pointers, is reached by calls.)"""
         return not self.strict or (
-            t not in self.data_bases
+            t < self.pointers_in[1]
+            and t not in self.data_bases
             and (self.after_terminator(t) or (not alone and self.covered[t] != 2))
         )
 

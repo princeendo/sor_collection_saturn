@@ -377,3 +377,14 @@ def test_pointers_of_sor3_are_read_below_its_art_only() -> None:
             "sor3",
         )
         assert ({0x600, 0x610} <= set(g.routines)) is found
+    # Nor does one lead into the art.
+    g = code_of(
+        {
+            0x200: words(RTS),
+            0x5FE: ENDED,
+            0x4DFFE: ENDED,
+            0x4000: longs(0x600, 0x4E000),
+        },
+        "sor3",
+    )
+    assert set(g.routines) & {0x600, 0x4E000} == {0x600}
