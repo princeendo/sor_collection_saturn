@@ -227,3 +227,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 8 | `e386ce92` (branch) | 1: the rule for enemies stalls a bot on those that wait behind the wall | 2: two documents still give the Z80 the music; the driver's cost missing from the limits | No | Being fixed |
 | `M4.1b-editions` | 9 | `c06367e3` (branch) | 0 | 1: two details with no source named (the 1,268 *SoR2* instructions; the two readers of code as data) | No | Being fixed |
 | `M4.1b-editions` | 10 | `a2c9f290` (branch) | 0 | 0 | Yes (1st) | — |
+| `M4.1b-editions` | 11 | `1f8a8037` (branch) | 2: gaps in the tests: *SoR1*'s and *SoR2*'s rules in `callgraph.py`; two rules of `editions.py` | 2: padding counted as data; four rows of section 3 leave out differences | No | Being fixed |
