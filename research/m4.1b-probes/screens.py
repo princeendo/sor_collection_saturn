@@ -86,7 +86,12 @@ def main() -> None:
             (out() / f"{key}.used").unlink(missing_ok=True)
     listed = set(p.owner)
     print("runs", len(todo) + 2, "with a fault (not counted)", faults)
-    print("ran", len(modes), "not listed", len(set(modes) - listed))
+    print(
+        "ran",
+        len(modes),
+        "not listed",
+        [f"{x:06X}" for x in sorted(set(modes) - listed)],
+    )
     seen = 0
     for bits in modes.values():
         seen |= bits
@@ -95,13 +100,16 @@ def main() -> None:
     routines = p.graph.routines
     called: dict[int, set[int]] = {s: set() for s in routines}
     sites: dict[int, set[int]] = {}
+    table = [
+        int.from_bytes(p.rom[a : a + 4], "big") for a in range(MODES, MODES + 152, 4)
+    ]
+    # That the main loop calls every mode's handler is no evidence that play does.
+    loop = p.graph.tables[MODES]["sites"]
     for t, r in routines.items():
-        for site in r.callers:
+        for site in r.callers - (loop if t in table else set()):
             sites.setdefault(site, set()).add(t)
     for s, r in routines.items():
-        called[s] = {t for pc in r.insns for t in sites.get(pc, ())} | (
-            {t for t in r.calls if t in routines}
-        )
+        called[s] = {t for pc in r.insns for t in sites.get(pc, ())}
 
     def reach(roots: set[int]) -> set[int]:
         done: set[int] = set()
@@ -114,12 +122,8 @@ def main() -> None:
 
     screen = sum(1 << m for m in SCREEN)
     in_play = {pc for pc, bits in modes.items() if bits & ~screen}
-    table = [
-        int.from_bytes(p.rom[a : a + 4], "big") for a in range(MODES, MODES + 152, 4)
-    ]
     play = {h for m, h in enumerate(table) if m not in SCREEN}
     vectors = {s for s, r in routines.items() if r.how == "vector"}
-    # The main loop calls every handler through the table, not by name.
     resident = in_play | reach(play | vectors | (in_play & set(routines)))
     size = Counter[str]()
     for pc in listed:

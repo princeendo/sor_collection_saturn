@@ -53,10 +53,13 @@ Method (cartridge bytes only; no symbol file):
 before them). An inline table ends where the walk has already found code. A
 slot that leads to no code is unused, also in front of the first used one. A
 longword table read serves only the jump through the register it loaded. A
-two-level table (``nested_table``) is followed. A table that code reads is not
-code, and a pointer makes a routine only where one can start (``starts``).
-*SoR3*'s pointers are read from its program and tables only
-(``POINTER_REGIONS``).
+two-level table (``nested_table``) is followed. Every entry of a longword table
+that a jump reads is code (``long_table``). A cluster of step 7 counts only
+when at least half of its longwords lead right after an ending
+instruction: pairs of numbers look like pointers one at a time, not together. A
+table that code reads is not code, and a pointer makes a routine only where one
+can start (``starts``). *SoR3*'s pointers are read from its program and tables
+only (``POINTER_REGIONS``).
 
 "Plausible code": every instruction reachable inside the routine is a
 legal 68000 instruction, every branch stays in the cartridge on an even
@@ -289,10 +292,30 @@ class Graph:
                 return e
         return base
 
+    def long_table(self, base: int) -> list[int]:
+        """A longword table that a jump reads: every entry is code. It ends at the
+        lowest of its targets above it or at the first entry that is no code; a zero
+        before a target above it is an unused slot."""
+        out: list[int] = []
+        bound = self.size
+        for e in range(base, base + 4 * MAX_TABLE, 4):
+            t = self.rom.u32(e)
+            if t is None or e >= bound:
+                break
+            if t == 0 and bound < self.size:
+                continue
+            if not self.sound(t):
+                break
+            out.append(t)
+            if t > base:
+                bound = min(bound, t)
+        return out
+
     def nested_table(self, base: int) -> list[int]:
         """SoR3's stage x section jumps: ``MOVE.W t(PC,D0.W),D0`` / ``LEA
-        t(PC,D0.W),A1`` / ``ADDA.W 0(A1,D0.W),A1`` / ``JMP (A1)``. The words at t
-        lead to one word table each, whose words lead from it to the code."""
+        t(PC,D0.W),A1`` / ``ADDA.W 0(A1,D0.W),A1`` / ``JMP (A1)`` or, at $002A00,
+        ``MOVE.W 0(A1,D0.W),D0`` / ``JMP 0(A1,D0.W)``. The words at t lead to one
+        word table each, whose words lead from it to the code; a zero is unused."""
         inner: set[int] = set()
         e = base
         while e < min(inner, default=self.size) and (w := self.rom.u16(e)):
@@ -302,8 +325,9 @@ class Graph:
         for b, after in zip(sorted(inner), [*sorted(inner)[1:], None], strict=True):
             e = b
             while (after is None or e < after) and e < min(out, default=self.size):
-                t = b + _s16(self.rom.u16(e) or 0)
-                if self.sound(t):
+                w = self.rom.u16(e) or 0
+                t = b + _s16(w)
+                if w and self.sound(t):
                     out.add(t)
                 e += 2
         self.data_bases.add(base)
@@ -536,6 +560,8 @@ class Graph:
             return sorted(
                 self.word_table(word[1], {x + _s8(ext & 0xFF) for x in regs[reg][1]})
             )
+        if self.strict and mode == 6 and regs.get(reg, ("",))[0] == "indexed":
+            return [t for base in regs[reg][1] for t in self.nested_table(base)]
         if mode not in (2, 5) or reg not in regs:
             return []
         kind, xs, _ = regs[reg]
@@ -607,10 +633,12 @@ class Graph:
                         continue
                     if self.strict:
                         base = self.first_slot(base)
-                    found = _scan_ptr_jump_table(self.rom, base, esz)
-                    if esz == 4:
-                        end = base + 4 * len(found) if self.strict else None
-                        found = [t for t in found if self.routine_start(t) or t == end]
+                    if self.strict and esz == 4:
+                        found = self.long_table(base)
+                    else:
+                        found = _scan_ptr_jump_table(self.rom, base, esz)
+                        if esz == 4:
+                            found = [t for t in found if self.routine_start(t)]
                     self.note_table(base, f"ptr{esz * 8}", found, insn.pc)
                     r.jump_tables.add(base)
                     targets.extend(found)
@@ -904,9 +932,12 @@ class Graph:
     def sweep_clusters(self, queue: list[int]) -> None:
         for cluster in self.pointer_clusters():
             targets = [v for _, v in cluster]
-            if not any(
-                self.covered[t] == 2 or self.after_terminator(t) for t in targets
-            ):
+            known = [self.after_terminator(t) for t in targets]
+            if self.strict:  # numbers can look like a pointer or two, not like most
+                enough = 2 * sum(known) >= len(known)
+            else:
+                enough = any(known) or any(self.covered[t] == 2 for t in targets)
+            if not enough:
                 continue
             good = [t for t in targets if self.starts(t) and self.plausible(t)]
             if good:

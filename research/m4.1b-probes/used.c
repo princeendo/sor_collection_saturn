@@ -1,5 +1,5 @@
 /*
- * M4.1b: run_mdrt of the branch m41-ref, which also records, for every address of
+ * M4.1b: run_mdrt (its commit is in build.sh), which also records, for every address of
  * the cartridge, in USED_OUT (little-endian, one entry per byte of 4 MiB each):
  *   u64  the modes ($FFFB00 / 2) in which the instruction there started;
  *   u32  the instruction that last read the byte as data;

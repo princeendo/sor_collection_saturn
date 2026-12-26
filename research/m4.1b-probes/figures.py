@@ -94,7 +94,7 @@ def main() -> None:
 
     usa, extra = len(a.owner), len(alone_b)
     print("\nC bytes per instruction, editions, C, image, left for the core pack")
-    for rate in (7.45, 8.36, 8.91):
+    for rate in (7.0, 7.45, 8.36, 8.73, 8.91, 9.04):
         for label, n in (("USA", usa), ("all", usa + extra)):
             c = round(rate * n)
             print(f"  {rate} {label} {c} {c + 77_914} {999_424 - 325_488 - c - 77_914}")

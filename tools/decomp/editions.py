@@ -17,10 +17,16 @@ this repeats until neither changes. Each pair then has one class:
 
 - ``same``: the same bytes, and each reference agrees with the map;
 - ``moved``: only addresses differ, and each agrees with the map;
+- ``tables``: as ``same`` or ``moved``, but a table that an instruction names has
+  other content in the other edition;
 - ``constants``: the same shape; a constant, or a data or work RAM reference
   that the map does not explain, differs;
 - ``changed``: the shape differs, or a branch or call goes elsewhere;
 - ``only``: a routine with no partner.
+
+A table is taken to run from the address that an instruction names to the next one
+that any instruction names, or to code (``table_differs``). What is reached only
+through a pointer in data, or through a register set elsewhere, is not looked at.
 
 Data (what is no routine's code) is compared by content: equal runs at the same
 or at another address; within what is left, pointers and offsets that agree with
@@ -41,6 +47,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from functools import cached_property
 from itertools import combinations
 from pathlib import Path
 from typing import Any
@@ -49,7 +56,7 @@ from tools.decomp.callgraph import Graph
 from tools.decomp.m68k_decode import Insn
 
 RAM = 0xE00000
-CLASSES = ("same", "moved", "constants", "changed", "only")
+CLASSES = ("same", "moved", "tables", "constants", "changed", "only")
 DATA_CLASSES = ("same", "moved", "pointers", "changed", "only")
 MAX_ROUNDS = 40
 MIN_SIMILAR = 0.5  # of the instructions, for a pair the map does not name
@@ -85,7 +92,6 @@ def token(rom: bytes, insn: Insn) -> Token:
     refs: list[tuple[str, int]] = []
     if op & 0xFB80 == 0x4880 and op & 0x38:  # MOVEM: its register list
         layout.append(int.from_bytes(raw[:2], "big"))
-        raw[:2] = b"\0\0"
     for kind, at, size, address in insn.operands:
         if kind == "index":
             layout.append(address)
@@ -123,9 +129,21 @@ class Program:
             if (insn := self.graph.decode(pc)) is not None
         }
         self.starts = [s for s in self.starts if self.own[s]]
+        self.named = sorted(
+            {x for t in self.tokens.values() for kind, x in t.refs if kind != "code"}
+        )
 
     def size(self, start: int) -> int:
         return sum(self.graph.code[pc] for pc in self.own[start])
+
+    def table_end(self, x: int) -> int:
+        """The end of the table at x: the next address that an instruction names,
+        or code."""
+        after = bisect_right(self.named, x)
+        named = self.named[after] if after < len(self.named) else len(self.rom)
+        end = min(named, len(self.rom))
+        code = self.graph.covered
+        return next((e for e in range(x, end) if code[e]), max(end, x))
 
     def code(self, start: int) -> bytes:
         return b"".join(
@@ -234,6 +252,14 @@ class Alignment:
             self._matches[x, y] = found
         return self._matches[x, y]
 
+    def alike(self, x: int, y: int) -> int:
+        """How many of these agree in their constants too: what tells two routines
+        of one shape apart."""
+        return sum(
+            self.a.tokens[p].constants == self.b.tokens[q].constants
+            for p, q in self.matches(x, y)
+        )
+
     # -- the fixed point --------------------------------------------------
     def _align(self) -> None:
         self._by_order()
@@ -279,7 +305,7 @@ class Alignment:
             for (kind, x), (kind_b, y) in zip(p.refs, q.refs, strict=True):
                 if "number" in (kind, kind_b):
                     continue
-                if kind == "code" or (x in self.a.owner and y in self.b.owner):
+                if kind == "code":
                     calls.add(x, y)
                 if kind == "data":  # a table's base may lie over code
                     data.add(x, y)
@@ -293,16 +319,15 @@ class Alignment:
 
     def _by_votes(self, calls: Votes) -> None:
         for x, y in sorted(calls.table().items()):
-            if x not in self.a.own or y not in self.b.own or self.pairs.get(x) == y:
-                continue
-            if not self.a.own[x] or not self.b.own[y]:
+            if not self.a.own.get(x) or not self.b.own.get(y) or self.pairs.get(x) == y:
                 continue
             new = self.similar(x, y)
             rivals = [(x, self.pairs[x])] if x in self.pairs else []
             rivals += [(k, v) for k, v in self.pairs.items() if v == y]
-            if all(new >= self.similar(*r) for r in rivals) and (
-                rivals or new >= MIN_SIMILAR / 2
-            ):
+            if all(
+                (new, self.alike(x, y)) >= (self.similar(*r), self.alike(*r))
+                for r in rivals
+            ) and (rivals or new >= MIN_SIMILAR / 2):
                 self._pair(x, y)
 
     def _by_neighbours(self) -> None:
@@ -316,7 +341,7 @@ class Alignment:
                 gap.append(s)
                 continue
             here = there[self.pairs[s]] if s is not None else len(self.b.starts)
-            if gap and 0 < here - last <= 60:
+            if gap:
                 free = [y for y in self.b.starts[last + 1 : here] if y not in taken]
                 scored = sorted(
                     ((self.similar(x, y), -i, -j) for i, x in enumerate(gap)
@@ -325,8 +350,7 @@ class Alignment:
                 for score, ni, nj in scored:
                     if score < MIN_SIMILAR:
                         break
-                    if all((ni < p) == (nj < q) and ni != p and nj != q
-                           for p, q in done):  # fmt: skip
+                    if all(ni != p and nj != q for p, q in done):
                         done.append((ni, nj))
                         self.pairs[gap[-ni]] = free[-nj]
             gap = []
@@ -415,12 +439,16 @@ class Alignment:
             if place[at] >= 0:
                 v = int.from_bytes(a[at : at + 4], "big")
                 w = int.from_bytes(b[place[at] : place[at] + 4], "big")
-                if 0x200 <= v < len(a) and w in (place[v], self.refs.get(v)):
+                if 0x200 <= v < len(a) and w == place[v]:
                     return True
         at = x & ~1  # an offset from its own address
         v = at + int.from_bytes(a[at : at + 2], "big", signed=True)
         w = place[at] + int.from_bytes(b[place[at] : place[at] + 2], "big", signed=True)
         return 0x200 <= v < len(a) and self.code.get(v) == w
+
+    @cached_property
+    def kinds(self) -> tuple[bytearray, bytearray]:
+        return self.data_classes()
 
     def data_classes(self) -> tuple[bytearray, bytearray]:
         """Per byte: 0 code, else 1 + index in DATA_CLASSES, for a and for b."""
@@ -449,11 +477,12 @@ class Alignment:
             return True
         if self.code.get(x) == y:
             return True
-        if kind == "code":
-            return False
-        data = x < len(self.a.rom) and not self.a.graph.covered[x]
-        if data and self.place[x] >= 0:  # its content says where
-            return self.place[x] == y or self.a.rom[x : x + 8] == self.b.rom[y : y + 8]
+        if x >= len(self.a.rom):
+            return self.refs.get(x) == y
+        if self.a.graph.covered[x]:  # a base that lies inside code
+            return self.place[x] == y or self.refs.get(x) == y
+        if self.place[x] >= 0:  # its content says where
+            return self.place[x] == y
         return self.refs.get(x) == y
 
     def differences(self, x: int, y: int) -> list[tuple[int, int, str]]:
@@ -474,6 +503,29 @@ class Alignment:
                     out.append((pc, other, what))
         return out
 
+    def table_differs(self, x: int, y: int) -> bool:
+        """The table at x and its partner at y do not hold the same."""
+        other = {DATA_CLASSES.index("changed") + 1, DATA_CLASSES.index("only") + 1}
+        return any(
+            other & set(kinds[at : p.table_end(at)])
+            for p, at, kinds in zip((self.a, self.b), (x, y), self.kinds, strict=True)
+        )
+
+    def tables(self, x: int, y: int) -> list[tuple[int, int]]:
+        """The tables that the paired instructions of x and y name and that differ."""
+        named = {
+            (r, t)
+            for pc, other in self.matches(x, y)
+            for (kind, r), (_, t) in zip(
+                self.a.tokens[pc].refs, self.b.tokens[other].refs, strict=True
+            )
+            # MOVEA.L #n,An takes an address; another equal number may be a number
+            if kind == "data" or r != t or self.a.tokens[pc].shape[0] & 0xF1FF == 0x207C
+            if kind in ("data", "imm32")
+            if 0x200 <= r < len(self.a.rom) and 0x200 <= t < len(self.b.rom)
+        }
+        return sorted(p for p in named if self.table_differs(*p))
+
     def classify(self, x: int, y: int) -> str:
         found = self.matches(x, y)
         if not len(found) == len(self.a.own[x]) == len(self.b.own[y]):
@@ -483,6 +535,8 @@ class Alignment:
             return "changed"
         if what:
             return "constants"
+        if self.tables(x, y):
+            return "tables"
         return "same" if self.a.code(x) == self.b.code(y) else "moved"
 
     def rows(self) -> list[dict[str, Any]]:
@@ -564,7 +618,7 @@ def summary(al: Alignment) -> dict[str, Any]:
         }
         for c in CLASSES
     }
-    here, there = al.data_classes()
+    here, there = al.kinds
     data = {}
     for i, c in enumerate(DATA_CLASSES):
         data[c] = {"a_bytes": here.count(i + 1), "b_bytes": there.count(i + 1)}
