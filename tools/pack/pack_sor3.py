@@ -25,7 +25,13 @@ p is
     3  the streams used in play
 
 The packs with streams have kind "stage", the uncompressed ones "object", "player" or
-"core", as ``sor2_data.c`` tells them apart. Nothing is written unless every pack fits
+"core", as ``sor2_data.c`` tells them apart.
+
+For the loader: give ``sat_spak_open_index`` the whole file's size, though only the
+first two sectors are in memory, and look a pack up with ``sat_spak_entry``. For an id
+that is not there ``sat_spak_lookup`` gives the pack before it.
+
+Nothing is written unless every pack fits
 its region.
 """
 

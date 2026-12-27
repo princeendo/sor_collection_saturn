@@ -125,7 +125,7 @@ sor_collection_saturn/
 │   │   ├── nemesis.py / kosinski.py # Offline Genesis art/map decompressors per game
 │   │   ├── pack_sor2.py             # Builds /SOR2/*.PAK (US + optional JP/EU deltas)
 │   │   ├── pack_sor1.py             # Builds /SOR1/*.PAK (World US/JP)
-│   │   ├── pack_sor3.py             # Builds /SOR3/*.PAK (US + optional JP/EU deltas)
+│   │   ├── pack_sor3.py             # Builds /SOR3/*.PAK (any of US, JP, EU; each whole)
 │   │   ├── render_bgm_streams.py    # ymfm host renderer -> loop-exact 32 kHz 4-bit ADPCM .ADP
 │   │   └── pack_gallery.py          # Converts committed + local/art/ PNGs -> RGB1555 .PAK
 │   ├── decomp/                      # Static analysis & C-lifting verification helpers
@@ -551,7 +551,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
 
 ### Milestone `M4` — *Streets of Rage 3 / Bare Knuckle III* Standalone Native C Port (Stock 2 MiB + Optional 4 MiB)
 - **`M4.1` Offline *SoR3* Multi-Edition Packer (`tools/pack/pack_sor3.py`):**
-  - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
+  - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and one file of packs for each edition (`US.PAK`, `JP.PAK`, `EU.PAK`, the core pack in each; D-163) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
 - **`M4.2` 100% Static C Decompilation of *SoR3* (`src/sor3/`):**
   - Enumerate 100% of *SoR3*'s code & jump tables (`gsaurus/sor-disassemblies` read-only lead) across USA, Japan (*Bare Knuckle III*), and Europe editions; isolate regional logic/table deltas cleanly behind `edition_id`.
   - **Before the bulk lift** come the larger image (§3.2) and the size and speed gate promised to Colin, both in the [`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay).

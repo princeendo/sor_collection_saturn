@@ -12,8 +12,9 @@ PACK_OUT is pack_sor3.py's. For each cartridge in DIR:
   that are there with it, and beside the next section read ahead;
 - every byte of the cartridge is in a pack, or in the layout's lists of code, blank
   bytes and bytes that belong to no pack;
-- each sample is what the cartridge's own sound program writes to the DAC
-  (``sor3_sound_log.c``), at a rate within 1% of its mean.
+- all 44 samples are there, at the level of the other two games' effects, and each is
+  what the cartridge's own sound program writes to the DAC (``sor3_sound_log.c``), at a
+  rate within 1% of its mean.
 
 A set without an edition whose cartridge is there fails, and so does a file too many.
 """
@@ -61,6 +62,8 @@ from tools.pack.sor3_budget import (
 )
 
 BUDGET = REPO / "research" / "m4.1e-sor3-budget.json"
+# The number of samples (M4.1d) and their level: not taken from the packer.
+SAMPLES, LEVEL = 44, 5
 # Nemesis to RAM and Enigma (M4.1a).
 ROUTINES = {
     "us": ("1464", "1592"),
@@ -116,15 +119,15 @@ def play(rom: bytes, numbers: Sequence[int]) -> Played:
     }
 
 
-def check_sfx(blob: bytes, rom: bytes, played: Played) -> list[str]:
+def check_sfx(blob: bytes, rom: bytes, played: Played, count: int) -> list[str]:
     try:
         head, entries = sfx_pak.parse(blob)
     except ValueError as exc:
         return [str(exc)]
     data = blob[head["data_offset"] :][: head["data_bytes"]]
     numbers = [*samples(rom)]
-    if not (len(entries) == len(numbers) == len(played)):
-        return [f"{len(entries)} of {len(numbers)} samples, {len(played)} played"]
+    if not (len(entries) == len(numbers) == len(played) == count):
+        return [f"{len(entries)} of {count} samples, {len(played)} played"]
     out = []
     for n, e in zip(numbers, entries, strict=True):
         want, rate = played.get(n, (b"", 1.0))
@@ -133,6 +136,8 @@ def check_sfx(blob: bytes, rom: bytes, played: Played) -> list[str]:
         pitch = sfx_pak.SCSP_RATE * 2.0**octave * (1 + (e["pitch"] & 0x3FF) / 1024)
         if got != want or e["flags"] or abs(pitch / rate - 1) > 0.01:
             out.append(f"sample {n:02X} is not what the cartridge plays")
+        if e["level"] != LEVEL:
+            out.append(f"sample {n:02X}: level {e['level']}, not {LEVEL}")
     return out
 
 
@@ -141,6 +146,8 @@ def check_pack(
 ) -> list[str]:
     """One pack's entries against the cartridge."""
     out, raw, found = [], [], set()
+    if any((pak.data_offset + at) % 4 for _, _, at, _ in pak.index):
+        out.append("an entry that is not on a longword, as SCU DMA needs")
     by_address = {a: s for (_, a), s in streams.items()}
     for a, packed, at, length in pak.index:
         data = pak.data[at : at + length]
@@ -220,8 +227,6 @@ def check_sizes(
         in_play = [place_id(one) | p for p in (FIRST, PLAIN, PLAY)]
         ahead = [place_id(two) | p for p in range(4)]
         taken = sum(sectors(sizes.get(i, 0)) for i in [*in_play, *ahead])
-        # The budget counts three packs here for a place in two steps, which has four.
-        free -= SECTOR * sum("two_steps" in places[x] for x in (one, two))
         if (left := low["end"] - low["section"] - taken) < free:
             out.append(f"{two} ahead in {one}: {left:,} B free, {free:,} in the budget")
     return out
@@ -272,6 +277,7 @@ def check(
     budget: Mapping[str, Any],
     unpack: Unpack = unpack,
     play: Play = play,
+    count: int = SAMPLES,
 ) -> list[str]:
     """What is wrong with the files, for the cartridges that are there."""
     wanted = {f for n in roms for f in (EDITIONS[n].file, EDITIONS[n].sfx)}
@@ -286,7 +292,7 @@ def check(
             faults = check_edition(files[file], rom, layout, name, figures, streams)
             out += [f"{file}: {x}" for x in faults]
         if sfx in files:
-            faults = check_sfx(files[sfx], rom, play(rom, [*samples(rom)]))
+            faults = check_sfx(files[sfx], rom, play(rom, [*samples(rom)]), count)
             out += [f"{sfx} ({name}): {x}" for x in faults]
     return out
 

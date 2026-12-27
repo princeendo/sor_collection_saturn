@@ -114,7 +114,7 @@ BUDGET = {
         "mode 1C": row(32, 0, 9),
         "6.0": row(0, 0, 4),
     },
-    "free_with_the_next_section": [[26624 - 5 * 2048, "2.2", "0.0"]],
+    "free_with_the_next_section": [[26624 - 6 * 2048, "2.2", "0.0"]],
 }
 LOW_WRAM = {"player 1": "00200000", "player 2": "00200800", "core": "00201000"}
 LOW_WRAM |= {"section": "00201800", "end": "00208000"}
@@ -150,7 +150,7 @@ def check(
     files: Mapping[str, bytes], roms: Mapping[str, bytes], layout: Any
 ) -> list[str]:
     budget = {"editions": dict.fromkeys(roms, BUDGET)}
-    return verify_sor3_packs.check(files, roms, layout, budget, unpack, play)
+    return verify_sor3_packs.check(files, roms, layout, budget, unpack, play, 2)
 
 
 @pytest.mark.parametrize(
@@ -339,13 +339,45 @@ def test_the_samples_and_a_wrong_one(roms: dict[str, bytes]) -> None:
     fault = "SFX.PAK (us): sample 12 is not what the cartridge plays"
     for wrong, hz in ((pcm[1][:-1] + b"\x01", 10_300), (pcm[1], 11_100)):
         both = [
-            sfx_pak.Sfx(pcm[0], pack_sor3.decode(pack_sor3.samples(roms["us"])[0])[1]),
-            sfx_pak.Sfx(wrong, hz),
+            sfx_pak.Sfx(
+                pcm[0], pack_sor3.decode(pack_sor3.samples(roms["us"])[0])[1], level=5
+            ),
+            sfx_pak.Sfx(wrong, hz, level=5),
         ]
         assert check(files | {"SFX.PAK": sfx_pak.build(both)}, mine, layout) == [fault]
     fewer = sfx_pak.build([sfx_pak.Sfx(pcm[0], 10_300)])
     problems = check(files | {"SFX.PAK": fewer}, mine, layout)
     assert problems == ["SFX.PAK (us): 1 of 2 samples, 2 played"]
+
+
+def test_the_check_has_its_own_number_of_samples_and_level(
+    roms: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mistake in the packer's list or level is in both tools (review round 1)."""
+    layout, rom = made_up(roms), roms["us"]
+    sfx = pack_sor3.build({"us": rom}, layout)["SFX.PAK"]
+    assert verify_sor3_packs.check_sfx(sfx, rom, play(rom, ()), 2) == []
+    problems = verify_sor3_packs.check_sfx(sfx, rom, play(rom, ()), 44)
+    assert problems == ["2 of 44 samples, 2 played"]
+    monkeypatch.setattr(pack_sor3, "VOICE_LEVEL", 0)
+    sfx = pack_sor3.build({"us": rom}, layout)["SFX.PAK"]
+    problems = verify_sor3_packs.check_sfx(sfx, rom, play(rom, ()), 2)
+    assert problems == [f"sample {n:02X}: level 0, not 5" for n in play(rom, ())]
+
+
+def test_the_check_finds_an_entry_off_a_longword() -> None:
+    rom = bytes(range(16))
+    entries = [spak.Entry(0, 2, rom[:2]), spak.Entry(8, 4, rom[8:12])]
+    faults = [
+        verify_sor3_packs.check_pack(
+            spak.parse(spak.build(spak.KIND_OBJECT, 0, entries, align)),
+            rom,
+            {},
+            [(0, 2), (8, 12)],
+        )
+        for align in (4, 2)
+    ]
+    assert faults == [[], ["an entry that is not on a longword, as SCU DMA needs"]]
 
 
 def test_an_enigma_map_with_an_index_of_no_bits() -> None:

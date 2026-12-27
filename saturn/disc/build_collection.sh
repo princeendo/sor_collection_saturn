@@ -51,8 +51,8 @@
 #                        (M4.1e-packs), for whichever of the three cartridges are
 #                        there; verify_sor3_packs.py reads them back, and AUDIO_DIR
 #                        must have given an .ADP for every SoR3 music request. A
-#                        failure stops the build. SOR3.BIN is a stub: nothing reads
-#                        them yet
+#                        failure stops the build. The launcher's Sound Room plays
+#                        SFX.PAK and the songs; SOR3.BIN is a stub and reads nothing
 #   SOR_INPUTS=DIR       the inputs folder instead of local/inputs/ (in the
 #                        repository; a test uses one cartridge's links)
 #   PAD_PROFILE=n        verification: a scripted run's port profile (0 QoL,
@@ -239,8 +239,8 @@ if [ -n "${SOR3_PACKS-}" ]; then
     rm -rf "$output_dir/audio/SOR3" # not beside an older set from AUDIO_DIR
     cp -R "$output_dir/packs-sor3/SOR3" "$output_dir/audio/SOR3"
     # Yaul's cdfs loses a directory record that ends exactly on a sector's end, as the
-    # 46th song's does; this one's longer name moves them (D-164).
-    # shortcut: until the launcher reads directories without that fault
+    # 45th song's does; this one's longer name moves them (D-164).
+    # shortcut: until M4.1f-disc repairs the reader in sat_pak.c
     echo "keeps the songs' directory readable" > "$output_dir/audio/AUDIO/00FILLER.TXT"
 fi
 if [ -n "${PAK_CHECK-}" ] && { [ ! -f "$gen_dir/sat_pak_check.inc" ] ||
