@@ -2223,3 +2223,9 @@ Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editi
 timer `$FF88EA` is still above 0 there, the game goes to stage 6; at 0 it goes to stage 7 (USA and Europe `$03CE46` to `$03CE92`, Japan `$03E0FC` to `$03E148`; `rules.py`). The other doors are not needed.
 The timer starts at `$C00`, `$A00` or `$800` ticks for the difficulty option `$FFFF08` at 4, 6 and 8 (Japan's 2: `$E00`) and runs only in 5.0 itself, not in the rooms.
 Seven recorded routes came in time and four late. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).
+
+## D-160 — *SoR3*: an enemy's life of 208 or more is stored wrong, and stays so (M4.1c-routes, 2026-12-26)
+
+**Confirmed (Host: runs and code, USA and Europe; Japan computes life another way).** The routine at `$04948E` to `$0494AA` rounds what is left over an enemy's full life bars (52 each) up to a multiple of 4.
+From four bars on its `DIVU` overflows, and the rest r becomes (r + 1) x 4: a life of 240 becomes 340 (seen in `us-2p` and `eu-2p`; `rules.py`).
+A port must compute the same. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).
