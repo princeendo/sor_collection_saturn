@@ -2220,6 +2220,6 @@ Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editi
 ## D-159 — *SoR3*: the countdown of 5.0 chooses the last stage (M4.1c-routes, 2026-12-26)
 
 **Confirmed (Host: runs and code, all three cartridges).** When both machines behind doors 2 and 5 of 5.0 are broken and the player walks to scroll `$500` of floor 1, a talk starts. If the
-timer `$FF88EA` is still above 0 there, the game goes to stage 6; at 0 it goes to stage 7 (USA and Europe `$03CE46` to `$03CE92`, Japan `$03E0FC` to `$03E148`). The other doors are not needed.
-The timer starts at `$C00`, `$A00` or `$800` ticks for the levels 4, 6 and 8 (Japan's level 2: `$E00`) and runs only in 5.0 itself, not in the rooms.
+timer `$FF88EA` is still above 0 there, the game goes to stage 6; at 0 it goes to stage 7 (USA and Europe `$03CE46` to `$03CE92`, Japan `$03E0FC` to `$03E148`; `rules.py`). The other doors are not needed.
+The timer starts at `$C00`, `$A00` or `$800` ticks for the difficulty option `$FFFF08` at 4, 6 and 8 (Japan's 2: `$E00`) and runs only in 5.0 itself, not in the rooms.
 Seven recorded routes came in time and four late. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).

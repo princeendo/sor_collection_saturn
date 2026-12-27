@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "research/m4.1c-probes"))
 
 from cover import split  # type: ignore[import-not-found]  # noqa: E402
 from replay import ROUTES, header  # type: ignore[import-not-found]  # noqa: E402
+from rules import enemy, skipped  # type: ignore[import-not-found]  # noqa: E402
 from whole import P1, Ram, act, mask, spans  # type: ignore[import-not-found]  # noqa: E402
 
 
@@ -70,3 +71,32 @@ def test_code_is_split_by_the_stages_it_ran_in() -> None:
         "several stages": [6, 0],
         "all eight stages": [8, 0],
     }
+
+
+def entry(**fields: int) -> bytes:
+    data = bytearray(26)
+    for name, value in fields.items():
+        data[int(name[1:])] = value
+    return bytes(data)
+
+
+def test_an_entry_is_for_two_players_when_bit_0_of_byte_8_is_set() -> None:
+    assert skipped(entry(b8=1), 6, two=False)
+    assert not skipped(entry(b8=1), 6, two=True)
+    assert not skipped(entry(b8=2), 6, two=False)
+    assert skipped(entry(b7=4), 6, two=True)
+    assert not skipped(entry(b7=3), 6, two=True)
+
+
+def test_an_enemys_life_from_its_entry() -> None:
+    one = entry(b9=3, b18=1, b19=30)  # 82
+    assert enemy(one, 4, False, False, 0, b"") == (3, 84)  # up to a multiple of 4
+    assert enemy(one, 6, True, False, 0, b"") == (5, 164)  # and twice the half
+    big = entry(b18=1, b19=44)  # 96; 240 with three halves: 4 bars and 32
+    assert enemy(big, 8, True, False, 0, b"") == (3, 208 + 132)
+    assert enemy(one, 6, True, True, 0, b"") == (4, 52 + 34)
+    assert enemy(entry(b19=5), 2, False, True, 0, b"") == (0, 4)
+    assert enemy(entry(b5=0x1B, b18=1, b19=52), 8, False, True, 2, b"") == (2, 106)
+    table = bytes(range(200))
+    boss = entry(b5=0x21, b24=0x40)
+    assert enemy(boss, 4, True, False, 7, table) == (0, 124 + 52 + 52 * 125)
