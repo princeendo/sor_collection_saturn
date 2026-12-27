@@ -8,6 +8,7 @@ the project's (local/retroarch/genesis/core-src) that also keeps its YM2612 writ
 The FM writes must be the same bytes in the same order. So must the samples, but for the
 bytes of a sample that the next one cuts off: "cuts" counts the places where one side
 plays more of them, "bytes" how many in all, "elsewhere" those not at a sample's start.
+The PSG's writes are not kept: $4xx effects are refused.
 """
 
 import bisect
@@ -113,6 +114,8 @@ def cuts(a: bytes, b: bytes, starts: list[int]) -> tuple[int, int, int]:
 def main() -> None:
     core, host, log = build()
     frames = sys.argv[1]
+    if any(int(request, 16) >> 8 not in (1, 2, 3) for request in sys.argv[2:]):
+        raise SystemExit("only $1xx, $2xx and $3xx: the PSG's writes are not kept")
     for request in sys.argv[2:]:
         rom = bytearray(ROM.read_bytes())
         code = bytes.fromhex(PROGRAM.format(int(request, 16)))
