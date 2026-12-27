@@ -2049,8 +2049,9 @@ Original about 270 dropped lists. Colin accepted these on 2026-12-11
 
 **2026-12-26:** the same runs on the code of the kit `SOR1-M33D`: Streamed 8, Synthesized 24,
 Original 276; every last picture 0 of 71,680 dots off. The day before it was 4, 16 and 163.
-One run for each change ([EXP-0102](../research/experiments/EXP-0102/README.md)): D-155's taller
-clearing is most of the rise, the new disc reads some of it, D-157 none.
+One run for each change ([EXP-0102](../research/experiments/EXP-0102/README.md)): with
+Display Original D-155's taller clearing adds 94 and the new disc reads 29; in Streamed each adds 2.
+D-157 adds none. Synthesized was not run at each step.
 Told to Colin that day; his acceptance was of the older figures. Not run again with the 4 MiB cartridge.
 
 Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.md).
