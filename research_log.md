@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-27 — M4.1e-budget: does *SoR3* fit, and how? (Host)
+
+- [Record](research/m4.1e-sor3-budget.md). `tools/pack/sor3_budget.py` plays the 22 games of M4.1c and 595 short asked-for runs, and lists every asset with its users in the three editions.
+- It fits: 819,200 of 847,872 B of Low WRAM at the worst moment (2.2 with Zan and Blaze). Axel's and Blaze's art is larger than a slot of 160 KiB (D-161).
+- With the tables in Low WRAM too, one program for all editions has 20,653 B to spare at 9.04 B of C an instruction (Modelled). No overlay is needed.
+- An effect plays at most 21,001 of the white noise's 57,337 samples (D-162). With 16,384 of them at `0x7C000` all 44 samples fit in every edition.
+- Colin decides the code's layout, the noise and the Low WRAM regions. No Saturn build was made.
+
 ## 2026-12-26 — M4.1c-routes: recorded games of *SoR3* (Host)
 
 A look-ahead bot recorded 22 routes from power-on (`research/m4.1c-routes/`); `replay.py` reproduces each one's work RAM twice, with 0 faults. Together they run 51,047 of 60,227 instructions (USA), 51,176 of 59,870 (Japan) and 47,289 of 60,227 (Europe). The timer in 5.0 chooses stage 6 or 7. The source of `+$DF` was read in the code. 5.3 was not reached: walls stop the players before doors 7 and 8. `us-shiva` finishes the game without held life.

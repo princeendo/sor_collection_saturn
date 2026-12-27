@@ -2270,3 +2270,15 @@ Seven recorded routes came in time and four late. Record: [m4.1c-routes.md](../r
 From four bars on its `DIVU` overflows, and the rest r becomes (r + 1) x 4: a life of 240 becomes 340 (seen in `us-2p` and `eu-2p`; `rules.py`).
 Special entries (bit 6 of byte `$18` set) do not come here: their life is from a table (`$049538`) and is stored right.
 A port must compute the same. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).
+
+## D-161 — *SoR3*: Axel's and Blaze's art is larger than *SoR2*'s player slot, yet the game fits 2 MiB (M4.1e-budget, 2026-12-27)
+
+**Confirmed (Host: code, all three cartridges; the runs sent art of all seven players and nothing contradicts the list, section 3 of the record).** The frames of kinds whose art goes to VRAM by DMA hold the VDP's source registers, so all their art can be listed. Axel has 200,992 B (Japan 201,056) and Blaze 193,824 B, against a slot of 163,840 B.
+Four enemies use a player's art: `$36` Axel's, `$48` Roo's, `$42` Shiva's, `$3E` Ash's.
+**Modelled:** with slots of 214 KiB every section fits with any pair of players; the worst, 2.2, needs 819,200 of 847,872 B of Low WRAM with the program's tables there too. High WRAM then holds one program for all three editions at the rates of both finished games.
+Record: [m4.1e-sor3-budget.md](../research/m4.1e-sor3-budget.md).
+
+## D-162 — *SoR3*'s effects play at most 21,001 samples of the white noise (M4.1e-budget, 2026-12-27)
+
+**Confirmed (Host: the driver alone, USA; the driver and its data are the same in all editions, D-158).** The chip starts its noise again at every write of the noise register. Of the six effects that make noise, `$4A4` plays the longest piece after a start, 21,001 samples; the others at most 16,218.
+The 57,337 samples that we keep in Sound RAM are the whole sequence. Record: [m4.1e-sor3-budget.md](../research/m4.1e-sor3-budget.md).

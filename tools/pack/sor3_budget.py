@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tools.pack import enigma, nemesis
+from tools.pack import enigma, nemesis, spak
 from tools.pack.sor2_census import fill_runs
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -139,6 +139,7 @@ SECTOR = 2048
 PLACE = [f"{s}.{x}" for s, n in enumerate(SECTIONS) for x in range(n)]
 PLACE += ["battle", "demos", *(f"mode {4 * i:02X}" for i in range(25))]
 IN_PLAY = 37  # the sections come first
+DEMOS = PLACE.index("demos")
 BOOT = PLACE.index("mode 00")  # reads the whole cartridge for its checksum
 PLAYERS = {0: "Ash", 2: "Shiva", 4: "Zan", 6: "Axel", 8: "Blaze", 0xA: "Skate"}
 PLAYERS[0xC] = "Roo"
@@ -316,8 +317,8 @@ def unpacked(rom: bytes, stream: Stream) -> tuple[int, int] | None:
 
 # Low WRAM, up to the stream's ring: two slots for players, the program's tables, the
 # section. A slot takes the largest player, a section what is left.
-SLOT = 106 * SECTOR
-CORE = 33 * SECTOR
+SLOT = 107 * SECTOR
+CORE = 40 * SECTOR
 REGIONS = {"player 1": 0x00200000, "player 2": 0x00200000 + SLOT}
 REGIONS["core"] = REGIONS["player 2"] + SLOT
 REGIONS["section"] = REGIONS["core"] + CORE
@@ -351,6 +352,7 @@ class Section:
     data: int  # plain data read there: object lists, palettes, block maps
     frames: int  # animation data of its kinds, players left out
     art: list[Span]  # DMA art of its kinds, players left out
+    index: int = 0  # the pack's header and one entry for each of these
 
     def bytes_in_play(self) -> int:
         """What must stay once the set-up's streams are in VRAM and work RAM."""
@@ -360,11 +362,18 @@ class Section:
         """Less the enemy's art that a player's pack already holds."""
         have = merge(x for p in players for x in p.art)
         plain = self.load + self.play + self.moving + self.data + self.frames
+        plain += self.index
         return plain + size(without(merge(self.art), have))
 
 
+def index(entries: int) -> int:
+    """The header and entries of a SPAK, and 3 bytes for each entry's alignment."""
+    return spak.HEADER + (spak.ENTRY + 3) * entries
+
+
 def pack(player: Animations) -> int:
-    return size(player.art) + size(player.data)
+    entries = len(merge(player.art)) + len(merge(player.data))
+    return size(player.art) + size(player.data) + index(entries)
 
 
 def worst(section: Section, players: Mapping[int, Animations]) -> tuple[int, int, int]:
@@ -477,11 +486,14 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         here = [x for x in sizes if p in streams[x]["routes"] | streams[x]["pokes"]]
         during = [x for x in here if p in streams[x]["play"]]
         own = sorted(k for k in there[p] if k in of and k not in PLAYERS)
-        other = [s for s in merge(moved[p]) if not inside(all_art, *s)]
-        dma = without(other, merge([*all_art, SOUND]))
+        # In play and in the demos the players' packs are there; a screen has none.
+        packs = all_art if p <= DEMOS else []
+        other = [s for s in merge(moved[p]) if not inside(packs, *s)]
+        dma = without(other, merge([*packs, SOUND]))
         data = (
             [] if p == BOOT else without(spans_of(read, 1 << p), merge([*known, *dma]))
         )
+        data = near(data)  # with the gaps, or a table read in part is many spans
         if not (here or own or dma or data):
             continue
         part = Section(
@@ -491,6 +503,8 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             size(x for k in own for x in of[k].data),
             merge(x for k in own for x in of[k].art),
         )
+        spans = [part.art, merge(x for k in own for x in of[k].data), dma, data]
+        part.index = index(len(here) + sum(len(x) for x in spans))
         sections[label] = part
         row: dict[str, Any] = {
             "load": part.load,
@@ -499,6 +513,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             "data": part.data,
             "animations": part.frames,
             "enemy_art": size(part.art),
+            "index": part.index,
             "sum": part.bytes(),
             "sum_in_play": part.bytes_in_play(),
             "packed_streams": sum(sizes[x][0] for x in here),
@@ -516,7 +531,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             "in_play": [f"{x[1]:06X}" for x in sorted(during)],
             "kinds": [f"{k:X}" for k in own],
             "moving_art": hexes(dma),
-            "data": hexes(near(data)),
+            "data": hexes(data),
         }
 
     unread = without(
@@ -542,6 +557,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             PLAYERS[k]: {
                 "art": size(a.art),
                 "animations": size(a.data),
+                "pack": pack(a),
                 "art_seen": shown(a, moved),
             }
             for k, a in players.items()
@@ -551,7 +567,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         "never_read_not_blank": size(
             without(never, [(a, a + n) for a, n in fill_runs(rom).ranges()])
         ),
-        "free_with_the_next_section": followed(sections)[:6],
+        "free_with_the_next_section": followed(sections)[:12],
         "reads_by_stage": by_stage(read, all_data, all_art, known),
         "packs_on_disc": sum(sectors(x.bytes()) for x in sections.values())
         + sum(sectors(pack(x)) for x in players.values())

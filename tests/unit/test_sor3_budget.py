@@ -69,9 +69,9 @@ def player(start: int, art: int) -> Animations:
 
 def test_the_worst_pair_counts_a_shared_enemy_once_and_a_double_once() -> None:
     players = {0: player(0, 9000), 2: player(100_000, 5000)}
-    assert pack(players[0]) == 9100
+    assert pack(players[0]) == 9100 + 32 + 2 * 19
     # An enemy with player 0's art: dearest when two others play, or he with someone.
-    foe = Section(10, 20, 30, 40, 50, [(0, 9000)])
+    foe = Section(10, 20, 30, 40, 40, [(0, 9000)], 10)
     assert (foe.bytes(), foe.bytes([players[0]])) == (9150, 150)
     assert foe.bytes_in_play() == 9140
     assert worst(foe, players) == ((5 + 3 + 1) * SECTOR, 0, 2)

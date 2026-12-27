@@ -492,3 +492,10 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 
 - **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
 - **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.
+
+## *SoR3*: what the budget rests on and nobody has measured (M4.1e-budget, 2026-12-27)
+
+- **B of C for each 68000 instruction.** The program fits up to 9.36 with all editions in it; *SoR2* and *SoR1* came to 8.36 and 9.04. **To settle:** build the first few hundred lifted instructions of `M4.2` for the Saturn.
+- **The price of tables in Low WRAM.** Modelled from the cache lines that the 68000's reads would touch: 0.5% of a frame on average, 1.4% at most. **To settle:** time the first slice on the Saturn with the tables in either place.
+- **Data that no run read:** 83,907 B that are not blank (USA; Japan 75,804, Europe 85,426), outside code, sound, streams, animations and DMA art. **To settle:** `M4.1e-packs` keeps them on the disc, and the program stops with a message when it asks for a byte that is in no pack.
+- **Whether a noise loop of 16,384 samples can be heard as one.** It comes round after 2.3 s at 7 kHz. **To settle:** listen to `$4A4` and `$4A3` with both.
