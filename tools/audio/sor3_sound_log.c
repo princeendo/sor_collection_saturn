@@ -5,13 +5,15 @@
  * Usage: sor3_sound_log ROM FRAMES OUT.snd [FRAME:REQUEST ...]
  *
  * The cartridge's own driver runs, nothing else of the game: its start at
- * $1A8008, then once a frame the requests due ($1A8004, all of
- * D0 in hexadecimal: the queue's long) and the tick ($1A8000). The 68000 is
+ * $1A8008, then once a frame the tick ($1A8000), and half a frame before it the
+ * requests due for it ($1A8004, all of D0 in hexadecimal: the queue's long). Not
+ * right before it: at a song's start the Z80 releases all keys, then drops a block
+ * that came meanwhile ($02EF). The game asks for songs early enough. The 68000 is
  * tools/host_ref/mdrt/m68k.c. Unlike run_mdrt this also has a Z80, because the
  * driver hands every FM write to it: the instructions that the driver's Z80
  * program uses, with their T-states, and a stop on any other. Writes of the
  * YM2612's register $2A are logged as port 5, like run_mdrt's samples, and each
- * sample's start as port 6 with its number.
+ * sample's start as port 6 with its number; port 7 is the start of a tick's FM writes.
  * Frames count from FIRST_FRAME. Prints the DAC writes; the hand-overs that waited
  * for the Z80 and the longest wait; the mean T-states between DAC writes while no FM
  * block is copied; and how often each sample was started, by a song (command
@@ -244,6 +246,7 @@ static void z80_to(int64_t t) {
         return;
     }
     while (nowz < t) {
+        if (z.pc == COPY) fprintf(out, "%lld 7 0\n", (long long)nowz);
         if (z.pc >= COPY && z.pc < COPY_END) idle = false;
         if (z.pc == PLAY_SONG || z.pc == PLAY_EFFECT) {
             const uint8_t n = zram[rp(2) & 0x1FFF];
@@ -350,13 +353,16 @@ int main(int argc, char **argv) {
     const long frames = atol(argv[2]);
     for (long f = FIRST_FRAME; f < frames; f++) {
         const int64_t t = f * (int64_t)FRAME_MCLK;
+        for (int i = 4; i < argc; i++) {
+            char *end;
+            if (strtol(argv[i], &end, 10) != f || *end != ':') continue;
+            if (now68 < t - FRAME_MCLK / 2) now68 = t - FRAME_MCLK / 2;
+            z80_to(now68);
+            call(0x1A8004, (uint32_t)strtoul(end + 1, NULL, 16));
+        }
         if (now68 > t) fail("a tick longer than its frame", 0x1A8000);
         z80_to(t);
         now68 = t;
-        for (int i = 4; i < argc; i++) {
-            char *end;
-            if (strtol(argv[i], &end, 10) == f && *end == ':') call(0x1A8004, (uint32_t)strtoul(end + 1, NULL, 16));
-        }
         call(0x1A8000, 0);
     }
     z80_to(frames * (int64_t)FRAME_MCLK);

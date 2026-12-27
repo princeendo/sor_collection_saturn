@@ -2,7 +2,8 @@
 
     OUT=/new/folder ./invenv.sh python research/m4.1d-probes/requests.py
 
-Each row: the requests as FRAME:D0, and what the log holds from a frame on.
+First, that every song's and effect's log is the same in the three editions. Then each
+row: the requests as FRAME:D0, and what the log holds from a frame on.
 """
 
 import os
@@ -14,6 +15,7 @@ from tools.pack.render_bgm_streams import FRAME_MCLK, read_log, tools_dir
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(os.environ["OUT"])
 ROM = ROOT / "local/inputs/streets-of-rage-3-usa.md"
+JAPAN = "bare-knuckle-3-japan"
 CASES = (
     ("an effect ends by itself", "60:101 300:340", 700),
     ("0 during an effect, then 2", "60:101 300:340 305:0 400:2", 700),
@@ -37,8 +39,26 @@ CASES = (
 )
 
 
+def editions(tool: Path) -> None:
+    """Each song and effect for 1,200 frames on the three cartridges."""
+    rom, logs = ROM.read_bytes(), []
+    table = [rom[0x1AA6E4 + 4 * n :][:4] for n in range(256)]
+    for n in (n for n in range(256) if any(table[n])):
+        request = n + (0x100 if n < 0x40 else 0x300 if n < 0xA0 else 0x400)
+        logs.append(set())
+        for name in ("streets-of-rage-3-usa", "streets-of-rage-3-europe", JAPAN):
+            log = OUT / "one.snd"
+            cart = ROM.with_name(f"{name}.md")
+            run = [str(tool), str(cart), "1200", str(log), f"60:{request:X}"]
+            subprocess.run(run, check=True, capture_output=True)
+            logs[-1].add(log.read_bytes())
+    same = sum(len(x) == 1 for x in logs)
+    print(f"{len(logs)} songs and effects, {same} with the same log in all editions")
+
+
 def main() -> None:
     tool = tools_dir(OUT) / "sor3_sound_log"
+    editions(tool)
     for title, requests, since in CASES:
         log = OUT / "one.snd"
         run = [str(tool), str(ROM), "3000", str(log), *requests.split()]

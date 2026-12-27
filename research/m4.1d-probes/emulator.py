@@ -2,13 +2,14 @@
 
     OUT=/folder ./invenv.sh python research/m4.1d-probes/emulator.py FRAMES REQUEST...
 
-A copy of the cartridge gets a program at $000400 that starts the driver, asks for the
-request 60 ticks later and then only runs the tick once a VBlank. The core is a copy of
-the project's (local/retroarch/genesis/core-src) that also keeps its YM2612 writes.
+A copy of the cartridge gets a program at $000400 that starts the driver, runs the
+tick once a VBlank, and asks for the request half a frame before the 60th, which waits
+for that. The core is a copy of the project's (local/retroarch/genesis/core-src) that
+also keeps the sound writes.
 The FM writes must be the same bytes in the same order. So must the samples, but for the
 bytes of a sample that the next one cuts off: "cuts" counts the places where one side
 plays more of them, "bytes" how many in all, "elsewhere" those not at a sample's start.
-The PSG's writes are not kept: $4xx effects are refused.
+The PSG's must be the same bytes in the same order from the request on.
 """
 
 import bisect
@@ -25,19 +26,59 @@ MDRT = ROOT / "tools/host_ref/mdrt"
 ROM = ROOT / "local/inputs/streets-of-rage-3-usa.md"
 LIBRARY = "genesis_plus_gx_libretro.dylib"
 FRAME = 262 * 3420
-KEEP = """unsigned fm_log[8000000][4]; long fm_log_count, fm_log_frame;
-static void YM2612_Write(unsigned int cycles, unsigned int a, unsigned int v)
+WRITE = """static void YM2612_Write(unsigned int cycles, unsigned int a, unsigned int v)
+{
+"""
+KEEP = """void fm_keep(unsigned a, unsigned b, unsigned c)
 {
   if (fm_log_count < 8000000) {
     unsigned *e = fm_log[fm_log_count++];
-    e[0] = fm_log_frame; e[1] = cycles; e[2] = a; e[3] = v;
+    e[0] = fm_log_frame; e[1] = a; e[2] = b; e[3] = c;
   }
+}
 """
+# Kept: the YM2612's writes, and those to the Z80's $0003 (the 68000's orders, with its
+# D0) and $0004 (a block waits), by the 68000 as ports 16 and 17, by the Z80 as 18 (its
+# address), and the PSG's, port 19.
+PATCHES = (
+    (
+        "sound/psg.c",
+        "void psg_write(unsigned int clocks, unsigned int data)\n{\n",
+        "extern void fm_keep(unsigned, unsigned, unsigned);\n"
+        "void psg_write(unsigned int clocks, unsigned int data)\n{\n"
+        "  fm_keep(clocks, 19, data);\n",
+    ),
+    (
+        "sound/sound.c",
+        WRITE,
+        "unsigned fm_log[8000000][4]; long fm_log_count, fm_log_frame;\n"
+        + KEEP
+        + WRITE
+        + "  fm_keep(cycles, a, v);\n",
+    ),
+    (
+        "mem68k.c",
+        "      zram[address & 0x1FFF] = data;\n",
+        """      extern void fm_keep(unsigned, unsigned, unsigned);
+      zram[address & 0x1FFF] = data;
+      if ((address & 0x1FFF) == 3) fm_keep(m68k.cycles, 16, m68k.dar[0] << 8 | data);
+      if ((address & 0x1FFF) == 4) fm_keep(m68k.cycles, 17, data);
+""",
+    ),
+    (
+        "memz80.c",
+        "      zram[address & 0x1FFF] = data;\n",
+        """      extern void fm_keep(unsigned, unsigned, unsigned);
+      zram[address & 0x1FFF] = data;
+      if ((address & 0x1FFF) == 4) fm_keep(Z80.cycles, 18, Z80.pc.w.l);
+""",
+    ),
+)
 PROGRAM = """46FC2700 4FF900FFF800 427900FF0000 33FC800400C00004 33FC815400C00004
 33FC8C8100C00004 33FC8F0200C00004 4EB9001A8008
 303900C00004 08000003 66F4 303900C00004 08000003 67F4
-527900FF0000 0C79003C00FF0000 6600000E 203C{:08X} 4EB9001A8004
-4EB9001A8000 6000FFC8"""
+527900FF0000 0C79003C00FF0000 66000016 203C{:08X} 4EB9001A8004
+303C{:04X} 51C8FFFE 4EB9001A8000 6000FFC0"""
 
 
 def build() -> tuple[Path, Path, Path]:
@@ -47,11 +88,10 @@ def build() -> tuple[Path, Path, Path]:
         shutil.copytree(SOURCE, core, dirs_exist_ok=True)
         for o in core.rglob("*.o"):
             o.unlink()
-        sound = core / "core/sound/sound.c"
-        head = KEEP.split("\n", 1)[1].split("{\n", 1)[0] + "{\n"
-        text = sound.read_text()
-        assert text.count(head) == 1
-        sound.write_text(text.replace(head, KEEP))
+        for name, old, new in PATCHES:
+            text = (core / "core" / name).read_text()
+            assert text.count(old) == 1
+            (core / "core" / name).write_text(text.replace(old, new))
         make = ["make", "-C", str(core), "-f", "Makefile.libretro", "platform=osx"]
         subprocess.run([*make, "-j4"], check=True, capture_output=True)
     include = core / "libretro/libretro-common/include"
@@ -64,10 +104,19 @@ def build() -> tuple[Path, Path, Path]:
     return core / LIBRARY, host, log
 
 
-def writes(path: Path, emulator: bool) -> tuple[list, bytes, list[int]]:
+def cartridge(request: int, delay: int = 0x1900) -> bytes:
+    """PROGRAM in a copy of the cartridge; 0x1900 turns take half a frame."""
+    rom = bytearray(ROM.read_bytes())
+    code = bytes.fromhex(PROGRAM.format(request, delay))
+    rom[0x400 : 0x400 + len(code)] = code
+    rom[0:8] = bytes.fromhex("00FFF80000000400")
+    return bytes(rom)
+
+
+def writes(path: Path, emulator: bool) -> tuple[list, bytes, list[int], bytes]:
     """[(time, half, register, value)] without $2A; the values of $2A; the index in
-    those of each sample's start (our log alone has them, port 6)."""
-    out, dac, reg, starts = [], bytearray(), [0, 0], []
+    those of each sample's start (our log alone has them, port 6); the PSG's bytes."""
+    out, dac, reg, starts, psg = [], bytearray(), [0, 0], [], bytearray()
     for line in path.read_text().splitlines():
         a, b, *c = line.split()
         t, p, v = (
@@ -75,7 +124,9 @@ def writes(path: Path, emulator: bool) -> tuple[list, bytes, list[int]]:
             if emulator
             else (int(a), int(b), int(c[0], 16))
         )
-        if p == 5 or (p == 1 and reg[0] == 0x2A):
+        if p == (19 if emulator else 4) and t > 59 * FRAME:
+            psg.append(v)
+        elif p == 5 or (p == 1 and reg[0] == 0x2A):
             dac.append(v)
         elif p == 6 and not emulator:
             starts.append(len(dac))
@@ -83,7 +134,7 @@ def writes(path: Path, emulator: bool) -> tuple[list, bytes, list[int]]:
             reg[p // 2] = v
         elif p in (1, 3):
             out.append((t, p // 2, reg[p // 2], v))
-    return out, bytes(dac), starts
+    return out, bytes(dac), starts, bytes(psg)
 
 
 def cuts(a: bytes, b: bytes, starts: list[int]) -> tuple[int, int, int]:
@@ -114,26 +165,25 @@ def cuts(a: bytes, b: bytes, starts: list[int]) -> tuple[int, int, int]:
 def main() -> None:
     core, host, log = build()
     frames = sys.argv[1]
-    if any(int(request, 16) >> 8 not in (1, 2, 3) for request in sys.argv[2:]):
-        raise SystemExit("only $1xx, $2xx and $3xx: the PSG's writes are not kept")
     for request in sys.argv[2:]:
-        rom = bytearray(ROM.read_bytes())
-        code = bytes.fromhex(PROGRAM.format(int(request, 16)))
-        rom[0x400 : 0x400 + len(code)] = code
-        rom[0:8] = bytes.fromhex("00FFF80000000400")
         cart, a, b = OUT / "cart.md", OUT / "emulator.txt", OUT / "ours.snd"
-        cart.write_bytes(rom)
+        cart.write_bytes(cartridge(int(request, 16)))
         run = [str(host), str(core), str(cart), frames, str(a)]
         loudest = subprocess.run(run, check=True, capture_output=True, text=True).stdout
         run = [str(log), str(ROM), frames, str(b), f"60:{request}"]
         subprocess.run(run, check=True, capture_output=True)
-        fm, dac, _ = writes(a, True)
-        our_fm, our_dac, starts = writes(b, False)
+        fm, dac, _, psg = writes(a, True)
+        our_fm, our_dac, starts, our_psg = writes(b, False)
+        k = min(len(psg), len(our_psg))
+        tones = "the same" if psg[:k] == our_psg[:k] else "DIFFER"
         n = min(len(fm), len(our_fm))
         same = [x[1:] for x in fm[:n]] == [x[1:] for x in our_fm[:n]]
-        late = (fm[n - 1][0] - fm[3][0]) - (our_fm[n - 1][0] - our_fm[3][0])
+        # from soon after the request to the last write
+        first = next((i for i in range(n) if our_fm[i][0] > 70 * FRAME), n - 1)
+        late = (fm[n - 1][0] - fm[first][0]) - (our_fm[n - 1][0] - our_fm[first][0])
         print(
             f"${request}: {n} FM writes {'the same' if same else 'DIFFER'},",
+            f"{k} PSG writes {tones},",
             "{} DAC writes, {} samples, {} cuts, {} bytes, {} elsewhere;".format(
                 len(our_dac), len(starts), *cuts(dac, our_dac, starts)
             ),
@@ -143,4 +193,5 @@ def main() -> None:
         )
 
 
-main()
+if __name__ == "__main__":
+    main()

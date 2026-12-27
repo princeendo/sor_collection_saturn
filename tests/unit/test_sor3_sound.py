@@ -12,27 +12,26 @@ from pathlib import Path
 
 import pytest
 
-from tools.pack import adp
 from tools.pack import render_bgm_streams as bgm
 
 REPO = Path(__file__).resolve().parents[2]
 F = bgm.FRAME_MCLK
-# Samples from frame 1049's begin to its write (moving_log's `late`).
-NOTE = 1049 * 7919 % 300000 * 32000 // bgm.MCLK_HZ
 
 # A driver with SoR3's entries: the start loads a Z80 program, a request keeps
-# D0's low byte, a tick hands it over at Z80 $0017 with flag $0004 and writes the PSG.
+# D0's low byte and writes the PSG, a tick hands it over at Z80 $0017 with flag $0004
+# and writes the PSG.
 START = """33FC0100 00A11100 33FC0100 00A11200 43F9001A 8100 45F900A0 0000 303C07FF
 14D9 51C8FFFC 33FC0000 00A11200 33FC0000 00A11100 33FC0100 00A11200 4E75"""
-REQUEST = "13C000FF 9F08 4E75"
+REQUEST = "13C000FF 9F08 13FC00BF 00C00011 4E75"
 TICK = """33FC0100 00A11100 13F900FF 9F0800A0 0017 50F900A0 0004 33FC0000 00A11100
 13FC009F 00C00011 4E75"""
 # Bank $1D0000 bit by bit, then a loop: waits for the flag, plays the number at $0017
 # (below $60: the number to $28, then the cartridge's first byte of the bank to the DAC,
 # each once the chip is not busy) and is busy for more than a frame. The player is at
-# $0490, where the log looks for a song's sample.
+# $0490, where the log looks for a song's sample, the way there leads through $0331,
+# where it looks for a tick's FM writes.
 Z80 = """31F01F FD210040 210080 D9 3E3A 0609 320060 0F 10FA
-3A0400 B7 28FA 211700 C39004"""
+3A0400 B7 28FA C33103"""
 PLAY = """7E FE60 3017 FD360028 FD7701 FDCB007E 20FA FD36002A D9 7E D9 FD7701
 0E13 0600 10FE 0D 20F9 AF 320400 C33500"""
 
@@ -40,7 +39,7 @@ PLAY = """7E FE60 3017 FD360028 FD7701 FDCB007E 20FA FD36002A D9 7E D9 FD7701
 def cartridge() -> bytes:
     rom = bytearray(0x200000)
     at = {0x1A8020: START, 0x1A8080: REQUEST, 0x1A8090: TICK}
-    at |= {0x1A8120: Z80, 0x1A8590: PLAY, 0x1D0000: "C5"}
+    at |= {0x1A8120: Z80, 0x1A8431: "211700 C39004", 0x1A8590: PLAY, 0x1D0000: "C5"}
     for a, code in at.items():
         b = bytes.fromhex(code)
         rom[a : a + len(b)] = b
@@ -64,30 +63,35 @@ def test_the_log_of_a_made_up_driver(tmp_path: Path) -> None:
     out = subprocess.run(args, check=True, capture_output=True, text=True).stdout
     assert {"waits 7", "song_00 6", "song_55 1", "song_60 1"} <= set(out.splitlines())
     events = bgm.read_log(log)
-    assert [v for _, p, v in events if p == 4] == [0x9F] * 8  # one a tick
+    psg = [(m, v) for m, p, v in events if p == 4]
+    assert [v for _, v in psg] == [0x9F] * 6 + [0xBF, 0x9F] * 2  # one a tick
+    for frame, k in ((10, 6), (11, 8)):  # the request half a frame before its tick
+        assert 0 < psg[k][0] - (frame * F - F // 2) < F // 100
     starts = [m for m, p, _ in events if p == 6]
     assert starts[-1] > 11 * F + 7 * 3000 * 15  # each tick waits for the one before
+    copies = [m for m, p, _ in events if p == 7]
+    assert [at - m for at, m in zip(starts, copies, strict=True)] == [20 * 15] * 8
     want = []
     for at, number in zip(starts, [0] * 6 + [0x55, 0x60], strict=True):
         want.append((at, 6, number))
         if number < 0x60:  # T-states: the chip is busy for 89.6 after 56, seen at 139
             want += [(at + 37 * 15, 0, 0x28), (at + 56 * 15, 1, number)]
             want.append((at + 235 * 15, 5, 0xC5))
-    assert [e for e in events if e[1] != 4] == want
+    assert [e for e in events if e[1] not in (4, 7)] == want
     rom.write_bytes(bytes(0x200000))
     assert subprocess.run(args, check=False, capture_output=True).returncode == 1
 
 
-def moving_log(end: int = 3000) -> list[tuple[int, int, int]]:
+def moving_log() -> list[tuple[int, int, int]]:
     """A start of 250 frames, then a loop of 700. Its FM writes repeat after 350; only
-    the samples' numbers tell the halves apart."""
+    the samples' numbers tell the halves apart. Some writes come after the frame."""
     events = []
-    for f in range(100, end):
+    for f in range(100, 3000):
         phase = f - 100 if f < 350 else 250 + (f - 350) % 700
         half = phase if phase < 250 else 250 + phase % 350
-        late = f * 7919 % 300000  # the Z80 is between two steps of a sample
-        events += [(f * F + late, 0, half % 256), (f * F + late, 1, half * 7 % 256)]
-        events.append((f * F + late, 6, phase // 350))
+        copy = f * F + 150000 + f * 7919 % 60000  # the Z80 is between two steps
+        events += [(copy, 7, 0), (copy, 0, half % 256)]
+        events += [(copy + 700000, 1, half * 7 % 256), (copy + 700000, 6, phase // 350)]
     return events
 
 
@@ -99,30 +103,23 @@ def test_loops_of_a_log_whose_writes_move_in_the_frame() -> None:
 
 
 @pytest.mark.parametrize(
-    ("rule", "end", "silent", "first", "start"),
-    [
-        ("exact", 3000, 0, 100, 250),
-        ("musical", 0, 0, 100, 0),
-        ("exact", 3000, 400, 1049, 1),
-        ("exact", 3000, 1100, "no two passes sound alike", 0),
-        ("exact", 2000, 400, "run one pass longer", 0),
-    ],
+    ("rule", "silent", "start"),
+    [("exact", 0, 250), ("musical", 0, 0), ("exact", 400, None)],
 )
 def test_a_game_whose_driver_runs_alone_is_rendered(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     rule: str,
-    end: int,
     silent: int,
-    first: int | str,
-    start: int,
+    start: int | None,
 ) -> None:
-    """render_track takes the rules above for it, by `driver_alone`. A stream whose
-    loop's first pass is ``silent`` begins with the second pass, never the third."""
+    """render_track takes the rules above for it, by `driver_alone`, and begins at the
+    request's tick. A loop whose first pass is ``silent`` for a while is refused."""
     (tmp_path / "local/inputs").mkdir(parents=True)
     (tmp_path / "local/inputs/rom").write_bytes(b"")
     log = tmp_path / "log"
-    events = moving_log(end) if rule == "exact" else notes(400, 5, 1)
+    events = moving_log() if rule == "exact" else notes(400, 5, 1)
+    events.insert(0, (99 * F + F // 2, 0, 0x28))  # the request
     log.write_text("".join(f"{m} {p} {v:X}\n" for m, p, v in events))
     monkeypatch.setattr(bgm, "REPO", tmp_path)
     monkeypatch.setattr(bgm, "tools_dir", lambda work: work)
@@ -131,11 +128,8 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
     def pcm(*a: object) -> tuple[array[int], array[int], dict[str, int]]:
         length = int(str(a[3]))
         wave = array("h", (k * 37 % 2000 - 1000 for k in range(length)))
-        until = 100 + silent - int(str(a[2])) // F  # frames after the render's start
-        quiet = max(0, until * F * 32000 // bgm.MCLK_HZ)
+        quiet = silent * F * 32000 // bgm.MCLK_HZ
         wave[:quiet] = array("h", bytes(2 * quiet))
-        if until < 0:  # the second pass: a sound that rings, and a note at its start
-            wave[:500] = array("h", [-6000] * NOTE + [9000] * (500 - NOTE))
         return wave, wave[:], {}
 
     monkeypatch.setattr(bgm, "render_pcm", pcm)
@@ -143,18 +137,12 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
     period = 700 if rule == "exact" else 400
     track = {"name": "X", "request": "0x101", "frames": 1, "period_frames": period}
     game = {"rom": "rom", "inject_frame": 100, "driver_alone": True}
-    if isinstance(first, str):
-        with pytest.raises(ValueError, match=first):
+    if start is None:
+        with pytest.raises(ValueError, match="the loop's passes differ"):
             bgm.render_track(track | {"loop": rule}, game, tmp_path, tmp_path)
         return
     report = bgm.render_track(track | {"loop": rule}, game, tmp_path, tmp_path)
-    assert (report["first_frame"], report["start_frame"]) == (first, start)
-    if start == 1:  # faded in, and the note whole
-        body = adp.parse((tmp_path / "AUDIO/X.ADP").read_bytes())[2]
-        sides = adp.decode_stereo(body, adp.ChannelState(), adp.ChannelState())
-        for side in sides:
-            assert max(map(abs, side[: NOTE // 8])) < 1000
-            assert min(side[:NOTE]) < -4500 and min(side[NOTE + 60 : 490]) > 8000
+    assert (report["first_frame"], report["start_frame"]) == (100, start)
     assert report["loop_samples"] == round(period * F * 32000 / bgm.MCLK_HZ)
 
 
@@ -210,7 +198,7 @@ def test_a_note_may_cross_a_frames_end() -> None:
 def test_the_table() -> None:
     table = json.loads(bgm.TABLES.read_text())["sor3"]
     assert table["driver_alone"]
-    asked = {0x100 + n for n in range(1, 0x24)} - {0x11A, 0x11B, 0x121}
+    asked = {0x100 + n for n in range(1, 0x24)} - {0x11B}
     assert [int(t["request"], 16) for t in table["tracks"]] == sorted(asked)
     for t in table["tracks"]:
         assert t["name"] == f"S3_{t['request'][-2:]}"

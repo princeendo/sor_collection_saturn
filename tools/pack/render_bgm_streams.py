@@ -8,7 +8,8 @@ For each track in `tools/pack/bgm_tables.json`:
    injects the track's sound request (`--snd-inject`). The register log then
    holds that track alone. SoR3's Z80 makes the FM writes, so its log comes from
    `tools/audio/sor3_sound_log.c`, which runs the driver without the game
-   (`driver_alone`); a write's place in its frame does not repeat there.
+   (`driver_alone`), with the request half a
+   frame before the tick; a write's place in its frame does not repeat there.
 2. The loop is found in the log: per frame, the YM2612/PSG writes with their
    in-frame master-clock offsets are hashed; the loop is the shortest period P
    after which every frame repeats to the end of the run, from the earliest
@@ -22,9 +23,8 @@ For each track in `tools/pack/bgm_tables.json`:
    second iteration. The two iterations are compared at the rejoin point;
    when they differ by more than the ADPCM error there, the head's last
    CROSSFADE samples fade into the first iteration, so the rejoin is
-   continuous. A musical loop whose passes differ in sound is refused; an exact
-   one's stream then begins a frame before the second pass, faded in,
-   and is refused if the next two differ too.
+   continuous. A loop whose passes differ in sound is
+   refused.
 
     python -m tools.pack.render_bgm_streams [--game G] survey FIRST LAST [--frames N]
     python -m tools.pack.render_bgm_streams [--game G] render OUT_DIR [--track X ...]
@@ -168,15 +168,22 @@ def find_loop(
 ) -> dict[str, Any]:
     """Shortest period P (frames) and earliest start S with every frame
     from S repeating P frames later, to the end of the log. Not ``timed``: the
-    same writes in the same order, but at any time in the frame. (SoR3's Z80
-    copies the FM writes between its samples' steps, so that a write may come up
-    to a step earlier or later in the next pass.)"""
+    same writes in the same order, but at any time. (SoR3's Z80 copies a tick's
+    FM writes between its samples' steps, so that a write may come earlier or
+    later in the next pass, even across a frame's end: they count to the frame
+    in which their copy began, port 7.)"""
     last_frame = events[-1][0] // FRAME_MCLK
     n = last_frame - first_frame + 1
     fm: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]
     dac: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]
+    block = None
     for m, p, v in events:
         f = m // FRAME_MCLK - first_frame
+        if p == 7:
+            block = f
+            continue
+        if block is not None and p not in (4, 5):
+            f = block
         if 0 <= f < n:
             at = m - (f + first_frame) * FRAME_MCLK if timed else 0
             (dac if p == 5 else fm)[f].append((p, v, at))
@@ -341,7 +348,7 @@ def survey(
     for req in range(first, last + 1):
         log = sound_log(bin_dir, game, req, frames, work)
         events = read_log(log)
-        f0 = first_music_frame(events, game["inject_frame"])
+        f0 = first_music_frame(events, game)
         row: dict[str, Any] = {"request": f"0x{req:04x}", "events": len(events)}
         timed = not game.get("driver_alone")
         try:
@@ -379,8 +386,10 @@ def survey(
 
 
 def first_music_frame(
-    events: list[tuple[int, int, int]], inject_frame: int
+    events: list[tuple[int, int, int]], game: dict[str, Any]
 ) -> int | None:
+    # SoR3's log has the request half a frame before its tick: begin at the tick.
+    inject_frame = game["inject_frame"] + bool(game.get("driver_alone"))
     for m, _, _ in events:
         if m >= (inject_frame - 1) * FRAME_MCLK:
             return m // FRAME_MCLK
@@ -622,8 +631,8 @@ def pass_difference(
     }
 
 
-# The largest difference of an exact loop's two passes: at most 8.5 dB (S3_05) in
-# 43 of the 44 of the three games, 64.2 in S3_19's first pair (2026-12-26).
+# The largest difference of an exact loop's two passes: at most 9.4 dB (S3_05) in the
+# 45 of the three games; 64.2 where a pass had lost its first notes (2026-12-26).
 PASS_MAX_DB = 12.0
 
 
@@ -646,7 +655,7 @@ def render_track(
     req = int(track["request"], 16)
     log = sound_log(bin_dir, game, req, track["frames"], work)
     events = read_log(log)
-    f0 = first_music_frame(events, game["inject_frame"])
+    f0 = first_music_frame(events, game)
     if f0 is None:
         raise ValueError(f"{track['name']}: request {track['request']} played nothing")
     if track.get("oneshot"):
@@ -663,51 +672,29 @@ def render_track(
     period_mclk = loop["period_frames"] * FRAME_MCLK
     loop_len = round(period_mclk * adp.RATE / MCLK_HZ)
     num, den = period_mclk, loop_len  # master clocks per output sample
-    musical = loop.get("rule") == "musical"
-    while True:
-        start_mclk = loop["start_frame"] * FRAME_MCLK
-        loop_start = -(-start_mclk * den // num)  # first whole sample at or after S
-        loop_end = loop_start + loop_len
-        head_bytes = adp.loop_head_bytes(loop_start)
-        total = loop_end + max(loop_len, head_bytes + SPLICE_WINDOW)  # two passes
-        left, right, stats = render_pcm(
-            bin_dir,
-            log,
-            f0 * FRAME_MCLK,
-            total,
-            num,
-            den,
-            work / f"{track['name']}.raw",
+    start_mclk = loop["start_frame"] * FRAME_MCLK
+    loop_start = -(-start_mclk * den // num)  # first whole sample at or after S
+    loop_end = loop_start + loop_len
+    head_bytes = adp.loop_head_bytes(loop_start)
+    total = loop_end + max(loop_len, head_bytes + SPLICE_WINDOW)  # two passes
+    left, right, stats = render_pcm(
+        bin_dir,
+        log,
+        f0 * FRAME_MCLK,
+        total,
+        num,
+        den,
+        work / f"{track['name']}.raw",
+    )
+    diff = loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
+    if loop.get("rule") == "musical":
+        check_pass_difference(track["name"], diff)
+    elif diff["max_db"] > PASS_MAX_DB:
+        # The writes repeat but the sound does not: notes on what the chip held before.
+        raise ValueError(
+            f"{track['name']}: the loop's passes differ by {diff['max_db']} dB, over "
+            f"{PASS_MAX_DB} dB (PASS_MAX_DB)"
         )
-        loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
-        if musical:
-            check_pass_difference(track["name"], loop["pass_difference"])
-        elif loop["pass_difference"]["max_db"] > PASS_MAX_DB:
-            # The writes repeat but the sound does not: the first pass plays notes on
-            # what the chip held before the song (S3_19), here nothing. In the game
-            # that is the last song's instruments, so begin with the next pass. One
-            # frame sooner: a loop's start may lie a frame after its first notes.
-            if "first_pass_differs" in loop:
-                raise ValueError(f"{track['name']}: no two passes sound alike")
-            loop["first_pass_differs"] = loop["pass_difference"]
-            f0 += loop["start_frame"] + loop["period_frames"] - 1
-            loop["start_frame"] = 1
-            loop["verified_frames"] -= loop["period_frames"]
-            if loop["verified_frames"] < loop["period_frames"]:
-                raise ValueError(
-                    f"{track['name']}: the first pass sounds different from the "
-                    "second: run one pass longer (frames)"
-                )
-            continue
-        break
-    if "first_pass_differs" in loop:
-        # The last notes of the pass before still ring: up to the first write.
-        begin = f0 * FRAME_MCLK
-        write = next(m for m, _, _ in events if m >= begin)
-        fade = min((write - begin) * den // num, loop_start)
-        for ch in (left, right):
-            for i in range(fade):
-                ch[i] = ch[i] * i // fade
     rejoin = loop_start + head_bytes
     splice = max(
         max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))

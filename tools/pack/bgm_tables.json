@@ -475,13 +475,13 @@
   "rom": "streets-of-rage-3-usa.md",
   "driver_alone": true,
   "inject_frame": 60,
-  "note": "One table for the three cartridges: the driver, the songs and the two samples the songs play ($00, $01) are the same in all (M4.1d-sound). `driver_alone`: tools/audio/sor3_sound_log.c runs the sound driver and its Z80 program without the game. `label` is the number in the options' sound test. `note` names the sections that play a song; other code may ask for it too (M4.1a). No titles yet, so the Sound Room leaves these songs out. Not here: $011A and $0121, which set no instrument, so that they sound as the song before left the chip, and $0100 and $011B, which neither the game nor the sound test asks for.",
+  "note": "One table for the three cartridges: the driver, the songs and the two samples the songs play ($00, $01) are the same in all (M4.1d-sound). `driver_alone`: tools/audio/sor3_sound_log.c runs the sound driver and its Z80 program without the game. `label` is the number in the options' sound test. `note` names the sections that play a song; other code may ask for it too (M4.1a). No titles yet, so the Sound Room leaves these songs out. Not here: $0100 and $011B, which neither the game nor the sound test asks for.",
   "tracks": [
    {
     "name": "S3_01",
     "label": "MUSIC 2",
     "request": "0x0101",
-    "adp_sha256": "5f1542729011c8749b1b9a7978f008fb77d5e6d7391282168632af39d955168f",
+    "adp_sha256": "3367f279cedd2ccc3ad2106b13736786e048a7365be202e1024a1ec38af94a0d",
     "frames": 11160,
     "period_frames": 4608,
     "note": "76.9 s loop after a 22.4 s intro; stage 0, section 0; stage 5, sections 0 to 6"
@@ -490,7 +490,7 @@
     "name": "S3_02",
     "label": "MUSIC 7",
     "request": "0x0102",
-    "adp_sha256": "124efc657c67b9352333226811146be3b5dd494de4e21340e375f0ad5ba25cf2",
+    "adp_sha256": "2c14bd5b6da3db7a876ec9f919f82eb0083d29b30c129a48040fd96c073815e9",
     "frames": 9816,
     "period_frames": 4224,
     "note": "70.5 s loop after a 12.8 s intro; stage 2, section 1"
@@ -499,7 +499,7 @@
     "name": "S3_03",
     "label": "MUSIC 5",
     "request": "0x0103",
-    "adp_sha256": "da4667d47a9f7a7ae6c60a7c1a1d6e68386c1d48eb2ff3fc70d11b377dfcd399",
+    "adp_sha256": "4477847be45b970976345dce8769c5f84119778a4b736785ead12ed70ee44d05",
     "frames": 12025,
     "period_frames": 4608,
     "note": "76.9 s loop after a 36.9 s intro; stage 1, section 2"
@@ -508,7 +508,7 @@
     "name": "S3_04",
     "label": "MUSIC 6",
     "request": "0x0104",
-    "adp_sha256": "1c1bbff810464ad41c2fcdf5446accf12db54ba514a2abfd53d08ce3c4a569a8",
+    "adp_sha256": "647810a38fc82a73ca4dfc1ccc0a7d6b16aa6c46d6216b1124388fb9411c2e5a",
     "frames": 12400,
     "period_frames": 4608,
     "note": "76.9 s loop after a 43.1 s intro; stage 2, section 0"
@@ -517,16 +517,16 @@
     "name": "S3_05",
     "label": "MUSIC 13",
     "request": "0x0105",
-    "adp_sha256": "765e31e405ee75f09aeafadcbe6f6b5f3570e451a3fa9478e301d2a1f29391f5",
+    "adp_sha256": "8da9f23adccd238a98b7f5853329bd33b0f4551a54f38c7bae7a8167584ccc15",
     "frames": 15802,
     "period_frames": 7040,
-    "note": "117.5 s loop after a 18.7 s intro; stage 4, section 6"
+    "note": "117.5 s loop after a 15.4 s intro; stage 4, section 6"
    },
    {
     "name": "S3_06",
     "label": "MUSIC 20",
     "request": "0x0106",
-    "adp_sha256": "ca083a69601420249be57260e7da55139d25f03aa67c982d889e9d95b1036079",
+    "adp_sha256": "9168547d2141b9974fbfedd8a3dd93bf0773cdfc1ab87ff513d6b3e5f076b3d8",
     "frames": 11866,
     "period_frames": 5632,
     "note": "94.0 s loop after a 0.0 s intro; stage 7, sections 1 and 2"
@@ -535,16 +535,16 @@
     "name": "S3_07",
     "label": "MUSIC 22",
     "request": "0x0107",
-    "adp_sha256": "ba99f91d5b3881d3693b149f548f6a80b092e004dae0f0e859e5247b38dfb8ce",
+    "adp_sha256": "3f9e8bcfe0dafe3c123f30821f5156d16b9ed2bdb50caf52c0e9853d7bcf7120",
     "frames": 14426,
     "period_frames": 6144,
-    "note": "102.5 s loop after a 25.7 s intro; stage 1, section 0; stage 4, section 7"
+    "note": "102.5 s loop after a 8.5 s intro; stage 1, section 0; stage 4, section 7"
    },
    {
     "name": "S3_08",
     "label": "MUSIC 19",
     "request": "0x0108",
-    "adp_sha256": "cd95bd6d7339173f82b37b9d9df8c5a4951d52e38d9796930f83bec9751ed201",
+    "adp_sha256": "c0c9e87443c68f6afe0cc503589717fc719250a712fd7316d86dc24baa9e2369",
     "frames": 18954,
     "period_frames": 8960,
     "note": "149.5 s loop after a 7.2 s intro; stage 0, section 2; stage 6, section 1"
@@ -553,7 +553,7 @@
     "name": "S3_09",
     "label": "MUSIC 0",
     "request": "0x0109",
-    "adp_sha256": "8123b311306795878b4a6deade0490efb15e4439bfe3daffdfe5aa5fcf9a2a28",
+    "adp_sha256": "db84cf00b37203e0f9e14d424a7622ea237e1eb23f0ea2b7e451dd96c5883e40",
     "frames": 12702,
     "period_frames": 5472,
     "note": "91.3 s loop after a 19.3 s intro; stage 0, section 1"
@@ -562,25 +562,25 @@
     "name": "S3_0A",
     "label": "MUSIC 24",
     "request": "0x010A",
-    "adp_sha256": "c0f91b447e3606ac9f64e59d3dc9baadcb99b6b2c3fe4789a72ba00ca40c9c69",
+    "adp_sha256": "c8116a53fe677579cb10b476d200171d8697e2c96c443eb35b6f06f07d9b7f7a",
     "frames": 13694,
     "period_frames": 5376,
-    "note": "89.7 s loop after a 39.1 s intro; stage 6, section 2"
+    "note": "89.7 s loop after a 38.4 s intro; stage 6, section 2"
    },
    {
     "name": "S3_0B",
     "label": "MUSIC 10",
     "request": "0x010B",
-    "adp_sha256": "cbc0dbc9d86f0c7a52a5ee3ef027f034bab22dc7449de2ce5de95ed7c57b502b",
+    "adp_sha256": "743624bc7948d441b436b7393c91638661b5b2fe49d9cb9bcf39531501478c0c",
     "frames": 31580,
     "period_frames": 13824,
-    "note": "230.7 s loop after a 55.6 s intro; stage 6, section 3"
+    "note": "230.7 s loop after a 51.9 s intro; stage 6, section 3"
    },
    {
     "name": "S3_0C",
     "label": "MUSIC 9",
     "request": "0x010C",
-    "adp_sha256": "83ae29903d36748f615873ec71b3ba0486c5114fc41ca19743fb44ebce883041",
+    "adp_sha256": "ceb1492ae53fec414711db85333bfb4a4c2c41114172c4b63800b6259ca9d998",
     "loop": "musical",
     "period_frames": 5376,
     "frames": 22125,
@@ -590,7 +590,7 @@
     "name": "S3_0D",
     "label": "MUSIC 12",
     "request": "0x010D",
-    "adp_sha256": "46bb8c1c2ea13736446197c43ba13b1d1a139ae7477c297fcfe46fbf10c94ae8",
+    "adp_sha256": "b7833c1f7b5a4df56a248fcb00da8adcf632f9c733d6c823357646f6a7156b96",
     "loop": "musical",
     "period_frames": 1152,
     "frames": 5232,
@@ -600,7 +600,7 @@
     "name": "S3_0E",
     "label": "MUSIC 4",
     "request": "0x010E",
-    "adp_sha256": "756e137f6cc8f7f76c251805054234f907822960653f2a3c3476071b1486c7f0",
+    "adp_sha256": "471efa682b26e73180de8a8a9b98a50d26e4dcb20a62cd5087d8514e97f3d356",
     "frames": 26905,
     "period_frames": 1152,
     "note": "19.2 s loop after a 400.5 s intro; stage 1, section 1"
@@ -609,16 +609,16 @@
     "name": "S3_0F",
     "label": "MUSIC 26",
     "request": "0x010F",
-    "adp_sha256": "49673fe60895f447e0b8669676d88279cdafc5da3b35cdce915b617082cb0643",
+    "adp_sha256": "7e9906ef3d811b2c544a2f2a381fb75475d188c83be48c8a569cea1bde51232b",
     "frames": 3866,
     "period_frames": 1536,
-    "note": "25.6 s loop after a 3.2 s intro"
+    "note": "25.6 s loop after a 0.0 s intro"
    },
    {
     "name": "S3_10",
     "label": "MUSIC 8",
     "request": "0x0110",
-    "adp_sha256": "4b06c1711312dc0c938cf70969b5c2cc4c4575b76263beed4e2a7b01cb3a1e0a",
+    "adp_sha256": "b7659dc2589b2475bf78be151c5a9c2232ffc002680e697c6fb824459dab96f1",
     "loop": "musical",
     "period_frames": 4480,
     "frames": 18520,
@@ -628,16 +628,16 @@
     "name": "S3_11",
     "label": "MUSIC 11",
     "request": "0x0111",
-    "adp_sha256": "55883aa5a466346a261bf317cbaaa98cdb1c2b397be1000465e9b82d82cffc2c",
+    "adp_sha256": "3535f7c9b7583720fb60c5d63d93c484ecfc8d31ac30e1d341fecbab456e5779",
     "frames": 14042,
     "period_frames": 6144,
-    "note": "102.5 s loop after a 19.3 s intro; stage 3, section 2"
+    "note": "102.5 s loop after a 0.3 s intro; stage 3, section 2"
    },
    {
     "name": "S3_12",
     "label": "MUSIC 16",
     "request": "0x0112",
-    "adp_sha256": "ab85a953c5920910e3ab672ade1b94923a529ddab73f7a8809404f085fda86bc",
+    "adp_sha256": "8d33a3e944fe30cebf301bb40dee83c52c60ee74c283f21b9206002dba146ca9",
     "loop": "musical",
     "period_frames": 1152,
     "frames": 5208,
@@ -647,7 +647,7 @@
     "name": "S3_13",
     "label": "MUSIC 14",
     "request": "0x0113",
-    "adp_sha256": "10ef38d7cdd66b886a44e377fb19171fedc82f967c60205e3a749424031054cc",
+    "adp_sha256": "2911eea23d50b121c22279efb8d6b92f81bc8f8ea764c0d44036c5e08923aaf0",
     "loop": "musical",
     "period_frames": 7680,
     "frames": 31320,
@@ -657,7 +657,7 @@
     "name": "S3_14",
     "label": "MUSIC 1",
     "request": "0x0114",
-    "adp_sha256": "1c579e51bc5c04f8fd7a92946f8d4eeae66717ba6354248d1379adafcdf76ae4",
+    "adp_sha256": "2afa0eee939cba50d538d0f553826632bc5a71071f6842e86baaf84e92162d1e",
     "loop": "musical",
     "period_frames": 1536,
     "frames": 6762,
@@ -667,7 +667,7 @@
     "name": "S3_15",
     "label": "MUSIC 25",
     "request": "0x0115",
-    "adp_sha256": "b1e2888919690aba017e6b49a5e34f6025aca68ffeaf0a0a58115ff34cbcb10b",
+    "adp_sha256": "643c3d3976100366ba752ae8dbc7b84a9ec872b192bd55074a6c3426096ecaf4",
     "frames": 2000,
     "oneshot": true,
     "note": "no loop"
@@ -676,7 +676,7 @@
     "name": "S3_16",
     "label": "MUSIC 28",
     "request": "0x0116",
-    "adp_sha256": "42d5cea56eada86852113905781131fe30033f0d7bf93b6a130c4646da0e7b66",
+    "adp_sha256": "68b7bdf1ea8810ccc65407ad69b402f97f01a366c8aa97291c42b57484efaa55",
     "frames": 1800,
     "oneshot": true,
     "note": "no loop; GAME OVER"
@@ -685,7 +685,7 @@
     "name": "S3_17",
     "label": "MUSIC 18",
     "request": "0x0117",
-    "adp_sha256": "b725f917061aa94536cf04e94b5986106a7816a9975ec5be6aac0771c1c6f7ad",
+    "adp_sha256": "68362722823bc13eba81e5411774960e7999e4a08131036cdda1ec0aaa77e851",
     "frames": 28396,
     "period_frames": 10240,
     "note": "170.9 s loop after a 122.1 s intro; stage 4, sections 0 to 5"
@@ -694,25 +694,34 @@
     "name": "S3_18",
     "label": "MUSIC 3",
     "request": "0x0118",
-    "adp_sha256": "85a068a28efc91145d0de036e7269c28df16b09d93e70edcba83326bfdb058a1",
+    "adp_sha256": "46fdec8456072c20d610c6bd12107f8b91600480311bf355d6220625d4cc5ccc",
     "frames": 23642,
     "period_frames": 6912,
-    "note": "115.3 s loop after a 153.8 s intro"
+    "note": "115.3 s loop after a 115.4 s intro"
    },
    {
     "name": "S3_19",
     "label": "MUSIC 15",
     "request": "0x0119",
-    "adp_sha256": "a2ff7f1765205dd65c06dc61001ac801097206853db1c9000513b173b0f676ae",
+    "adp_sha256": "a75cf4693beffcfef910994d28621a3fde66fa07c4f41643805dd6aa3d28e7a2",
     "frames": 9817,
     "period_frames": 3072,
-    "note": "51.3 s loop, begun at its second pass: the first plays 6 s on the instruments of the song before"
+    "note": "51.3 s loop after a 0.0 s intro"
+   },
+   {
+    "name": "S3_1A",
+    "label": "MUSIC 21",
+    "request": "0x011A",
+    "adp_sha256": "b75a7371dff3d5ea7b6d4a1e524fa6b615684568571159fe146c782a7ce9262b",
+    "frames": 37465,
+    "period_frames": 18432,
+    "note": "307.6 s loop after a 0.0 s intro; an ending text and two scenes"
    },
    {
     "name": "S3_1C",
     "label": "MUSIC 29",
     "request": "0x011C",
-    "adp_sha256": "b51fe05e37ce806ca068a8d1fc4dc2c57a3c60bafdf11df64dd5be8927eeb981",
+    "adp_sha256": "327c4dece3848e7e390346541c28701b306f361128c8ec9f0e77767efba56c3e",
     "frames": 1800,
     "oneshot": true,
     "note": "no loop; the sound test only"
@@ -721,7 +730,7 @@
     "name": "S3_1D",
     "label": "MUSIC 30",
     "request": "0x011D",
-    "adp_sha256": "ddfbaa33651be33d9cc66c5400a737ae1d3031bf069a195d80aea25e69be739a",
+    "adp_sha256": "94ec44675a1e105e0a8d1e3029835861c0091dda0a2e1ec696461701f4dbe0f6",
     "frames": 1800,
     "oneshot": true,
     "note": "no loop; Japan's game; elsewhere the sound test only"
@@ -730,7 +739,7 @@
     "name": "S3_1E",
     "label": "MUSIC 31",
     "request": "0x011E",
-    "adp_sha256": "ba82708db9363d03e4f81557a1ebfe291ab7e7d323f92b9be5d9a55bbdcd2ce0",
+    "adp_sha256": "809b50a2ab44e1ee6061e870be54b3aa44a154b008ed355cabe31c130df7ace9",
     "frames": 51200,
     "oneshot": true,
     "note": "no loop; the sound test only"
@@ -739,7 +748,7 @@
     "name": "S3_1F",
     "label": "MUSIC 32",
     "request": "0x011F",
-    "adp_sha256": "9653bb68c06544ea22ad7287c1c24132bac3fe5c977e50ee62cd7a99915bc6a1",
+    "adp_sha256": "8d9914c5d8f2b75603c243c696200481e3fad085eac4dff9e5366bdcc7b1d8f2",
     "frames": 1800,
     "oneshot": true,
     "note": "no loop"
@@ -748,16 +757,25 @@
     "name": "S3_20",
     "label": "MUSIC 33",
     "request": "0x0120",
-    "adp_sha256": "5867101154d4eeb5c40fec4d41d08892152d8ba687e40a22032409e67d80ee15",
+    "adp_sha256": "901871c67558eed7af8775a2697f0ed102e1a517a8c4803558b7683b9659282c",
     "frames": 3000,
     "oneshot": true,
     "note": "no loop"
    },
    {
+    "name": "S3_21",
+    "label": "MUSIC 34",
+    "request": "0x0121",
+    "adp_sha256": "77b0ef0fbf310b673986348bc6ee11be6ae0ee8d23b1e285d51ef59fb26dc651",
+    "frames": 3000,
+    "oneshot": true,
+    "note": "no loop; Japan's game; elsewhere the sound test only"
+   },
+   {
     "name": "S3_22",
     "label": "MUSIC 35",
     "request": "0x0122",
-    "adp_sha256": "e68f0f6ef6d182af4acf1e1b27da92716e752c81e1da7d8f3d31f1ef5fd4bb8e",
+    "adp_sha256": "c6480e4670b0363865ff38a2150f2799d328ae5f3b6e6a8e722b8a9c617e7da5",
     "frames": 6745,
     "period_frames": 3072,
     "note": "51.3 s loop after a 0.0 s intro; the sound test only"
@@ -766,7 +784,7 @@
     "name": "S3_23",
     "label": "MUSIC 36",
     "request": "0x0123",
-    "adp_sha256": "2c37062711b65f6e4a9361e6ae63793c8e47153134993fa24382ef53e6304e9a",
+    "adp_sha256": "b2037341c8e7069ad4ce49e807dd490f239d045a38ebf975ea9673bd058bbb6e",
     "frames": 2000,
     "oneshot": true,
     "note": "no loop"
