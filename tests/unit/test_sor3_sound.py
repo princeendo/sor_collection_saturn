@@ -4,6 +4,7 @@ rules that log needs, and the table of songs."""
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from array import array
@@ -56,15 +57,15 @@ def test_the_log_of_a_made_up_driver(tmp_path: Path) -> None:
     src = [str(REPO / "tools/audio/sor3_sound_log.c"), str(mdrt / "m68k.c")]
     subprocess.run(["clang", *flags, *src, "-o", str(exe)], check=True)
     rom.write_bytes(cartridge())
-    args = [str(exe), str(rom), "12", str(log), "10:300155", "11:300161"]
+    args = [str(exe), str(rom), "12", str(log), "10:300155", "11:300160"]
     out = subprocess.run(args, check=True, capture_output=True, text=True).stdout
-    assert {"waits 7", "song_00 6", "song_55 1", "song_61 1"} <= set(out.splitlines())
+    assert {"waits 7", "song_00 6", "song_55 1", "song_60 1"} <= set(out.splitlines())
     events = bgm.read_log(log)
     assert [v for _, p, v in events if p == 4] == [0x9F] * 8  # one a tick
     starts = [m for m, p, _ in events if p == 6]
     assert starts[-1] > 11 * F + 7 * 3000 * 15  # each tick waits for the one before
     want = []
-    for at, number in zip(starts, [0] * 6 + [0x55, 0x61], strict=True):
+    for at, number in zip(starts, [0] * 6 + [0x55, 0x60], strict=True):
         want.append((at, 6, number))
         if number < 0x60:  # T-states: the chip is busy for 89.6 after 56, seen at 139
             want += [(at + 37 * 15, 0, 0x28), (at + 56 * 15, 1, number)]
@@ -74,11 +75,11 @@ def test_the_log_of_a_made_up_driver(tmp_path: Path) -> None:
     assert subprocess.run(args, check=False, capture_output=True).returncode == 1
 
 
-def moving_log() -> list[tuple[int, int, int]]:
+def moving_log(end: int = 3000) -> list[tuple[int, int, int]]:
     """A start of 250 frames, then a loop of 700. Its FM writes repeat after 350; only
     the samples' numbers tell the halves apart."""
     events = []
-    for f in range(100, 3000):
+    for f in range(100, end):
         phase = f - 100 if f < 350 else 250 + (f - 350) % 700
         half = phase if phase < 250 else 250 + phase % 350
         late = f * 7919 % 5000  # the Z80 is between two steps of a sample
@@ -95,22 +96,30 @@ def test_loops_of_a_log_whose_writes_move_in_the_frame() -> None:
 
 
 @pytest.mark.parametrize(
-    ("rule", "silent", "start"),
-    [("exact", 0, 250), ("musical", 0, 0), ("exact", 400, 950), ("exact", 1100, None)],
+    ("rule", "end", "silent", "first", "start"),
+    [
+        ("exact", 3000, 0, 100, 250),
+        ("musical", 0, 0, 100, 0),
+        ("exact", 3000, 400, 1050, 0),
+        ("exact", 3000, 1100, "no two passes sound alike", 0),
+        ("exact", 2000, 400, "run one pass longer", 0),
+    ],
 )
 def test_a_game_whose_driver_runs_alone_is_rendered(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     rule: str,
+    end: int,
     silent: int,
-    start: int | None,
+    first: int | str,
+    start: int,
 ) -> None:
-    """render_track takes the rules above for it, by `driver_alone`. A loop
-    whose first pass begins ``silent`` starts one pass later, and never two."""
+    """render_track takes the rules above for it, by `driver_alone`. A stream whose
+    loop's first pass is ``silent`` begins with the second pass, never the third."""
     (tmp_path / "local/inputs").mkdir(parents=True)
     (tmp_path / "local/inputs/rom").write_bytes(b"")
     log = tmp_path / "log"
-    events = moving_log() if rule == "exact" else notes(400, 5, 1)
+    events = moving_log(end) if rule == "exact" else notes(400, 5, 1)
     log.write_text("".join(f"{m} {p} {v:X}\n" for m, p, v in events))
     monkeypatch.setattr(bgm, "REPO", tmp_path)
     monkeypatch.setattr(bgm, "tools_dir", lambda work: work)
@@ -119,7 +128,8 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
     def pcm(*a: object) -> tuple[array[int], array[int], dict[str, int]]:
         length = int(str(a[3]))
         wave = array("h", (k * 37 % 2000 - 1000 for k in range(length)))
-        quiet = silent * F * 32000 // bgm.MCLK_HZ
+        until = 100 + silent - int(str(a[2])) // F  # frames after the render's start
+        quiet = max(0, until * F * 32000 // bgm.MCLK_HZ)
         wave[:quiet] = array("h", bytes(2 * quiet))
         return wave, wave[:], {}
 
@@ -128,12 +138,12 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
     period = 700 if rule == "exact" else 400
     track = {"name": "X", "request": "0x101", "frames": 1, "period_frames": period}
     game = {"rom": "rom", "inject_frame": 100, "driver_alone": True}
-    if start is None:
-        with pytest.raises(ValueError, match="no two passes sound alike"):
+    if isinstance(first, str):
+        with pytest.raises(ValueError, match=first):
             bgm.render_track(track | {"loop": rule}, game, tmp_path, tmp_path)
         return
     report = bgm.render_track(track | {"loop": rule}, game, tmp_path, tmp_path)
-    assert report["start_frame"] == start
+    assert (report["first_frame"], report["start_frame"]) == (first, start)
     assert report["loop_samples"] == round(period * F * 32000 / bgm.MCLK_HZ)
 
 
@@ -151,6 +161,21 @@ def test_the_render_leaves_a_samples_number_out(tmp_path: Path) -> None:
         heard.append(bgm.render_pcm(tools, log, 0, 600, 1678, 1, tmp_path / "raw"))
     assert heard[0] == heard[1]
     assert len(set(heard[0][0])) > 100
+
+
+def test_a_tool_is_built_again_when_a_source_changed(tmp_path: Path) -> None:
+    source, exe, log = tmp_path / "a.c", tmp_path / "a", tmp_path / "runs"
+    tool = tmp_path / "cc"
+    tool.write_text(f'#!/bin/sh\necho >> "{log}"\ntouch "$2"\n')
+    tool.chmod(0o755)
+    for text in ("old", "old", "new", "new"):
+        source.write_text(text)
+        os.utime(source, (0, 0))  # its date says nothing
+        bgm.build_tool(exe, [source], str(tool))
+    assert log.read_text() == "\n\n"
+    exe.with_name("a.sources").unlink()  # built before the check
+    bgm.build_tool(exe, [source], str(tool))
+    assert log.read_text() == "\n\n\n"
 
 
 def notes(period: int, passes: int, move: int) -> list[tuple[int, int, int]]:

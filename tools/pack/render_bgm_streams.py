@@ -23,7 +23,8 @@ For each track in `tools/pack/bgm_tables.json`:
    when they differ by more than the ADPCM error there, the head's last
    CROSSFADE samples fade into the first iteration, so the rejoin is
    continuous. A musical loop whose passes differ in sound is refused; an exact
-   one then starts one pass later, and is refused if the next two differ too.
+   one's stream then begins with the second pass, without intro or first pass,
+   and is refused if the next two differ too.
 
     python -m tools.pack.render_bgm_streams [--game G] survey FIRST LAST [--frames N]
     python -m tools.pack.render_bgm_streams [--game G] render OUT_DIR [--track X ...]
@@ -64,91 +65,48 @@ ONESHOT_FADE = 0.1  # seconds from the level a one-shot ends on to zero
 ONESHOT_SILENCE = 15.0  # the log must run this long past it, ending silent
 
 
+def build_tool(exe: Path, sources: Sequence[Path], *command: str) -> None:
+    """Run ``command`` for ``exe`` unless its ``.sources`` file has the SHA-256 of
+    ``sources``. Dates would not do: several checkouts share the default --work."""
+    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(sources)))
+    stamp = exe.with_name(exe.name + ".sources")
+    if exe.exists() and stamp.exists() and stamp.read_text() == digest.hexdigest():
+        return
+    stamp.unlink(missing_ok=True)  # a build that fails leaves none
+    subprocess.run([*command, "-o", str(exe)], check=True)
+    stamp.write_text(digest.hexdigest())
+
+
 def tools_dir(work: Path) -> Path:
-    """Build run_sound and render_stream into work/bin if missing."""
+    """Build run_sound, sor3_sound_log and render_stream into work/bin, each if
+    missing or built from other sources."""
     out = work / "bin"
     out.mkdir(parents=True, exist_ok=True)
-    run_sound = out / "run_sound"
-    if not run_sound.exists():
-        mdrt = REPO / "tools" / "host_ref" / "mdrt"
-        subprocess.run(
-            [
-                "clang",
-                "-std=c11",
-                "-O2",
-                f"-I{mdrt}",
-                "-DMDRT_SOUND_LOG",
-                *(
-                    str(mdrt / f)
-                    for f in (
-                        "run_mdrt.c",
-                        "m68k.c",
-                        "md_bus.c",
-                        "md_vdp.c",
-                        "md_render.c",
-                        "md_dac.c",
-                    )
-                ),
-                "-o",
-                str(run_sound),
-            ],
-            check=True,
-        )
-    sor3_log = out / "sor3_sound_log"
-    if not sor3_log.exists():
-        mdrt = REPO / "tools" / "host_ref" / "mdrt"
-        subprocess.run(
-            [
-                "clang",
-                "-std=c11",
-                "-O2",
-                f"-I{mdrt}",
-                str(REPO / "tools/audio/sor3_sound_log.c"),
-                str(mdrt / "m68k.c"),
-                "-o",
-                str(sor3_log),
-            ],
-            check=True,
-        )
-    render = out / "render_stream"
-    if not render.exists():
-        ymfm = REPO / "local" / "vendor-src" / "ymfm" / "src"
-        if not ymfm.is_dir():
-            raise FileNotFoundError(
-                f"{ymfm}: ymfm sources (docs/references.md, EXP-0028)"
-            )
-        subprocess.run(
-            [
-                "clang",
-                "-x",
-                "c",
-                "-std=c11",
-                "-O2",
-                "-c",
-                str(REPO / "src/audio/sn76489.c"),
-                "-o",
-                str(out / "sn76489.o"),
-            ],
-            check=True,
-        )
-        subprocess.run(
-            [
-                "clang++",
-                "-std=c++17",
-                "-O2",
-                f"-I{ymfm}",
-                f"-I{REPO / 'src/audio'}",
-                str(REPO / "tools/audio/render_stream.cpp"),
-                *(
-                    str(ymfm / f)
-                    for f in ("ymfm_opn.cpp", "ymfm_adpcm.cpp", "ymfm_ssg.cpp")
-                ),
-                str(out / "sn76489.o"),
-                "-o",
-                str(render),
-            ],
-            check=True,
-        )
+    mdrt = REPO / "tools" / "host_ref" / "mdrt"
+    ymfm = REPO / "local" / "vendor-src" / "ymfm" / "src"
+    if not ymfm.is_dir():
+        raise FileNotFoundError(f"{ymfm}: ymfm sources (docs/references.md, EXP-0028)")
+    core = [*mdrt.glob("*.[ch]")]
+    c = ("clang", "-std=c11", "-O2", f"-I{mdrt}")
+    names = ("run_mdrt", "m68k", "md_bus", "md_vdp", "md_render", "md_dac")
+    build_tool(
+        out / "run_sound",
+        core,
+        *(*c, "-DMDRT_SOUND_LOG", *(str(mdrt / f"{n}.c") for n in names)),
+    )
+    log = REPO / "tools/audio/sor3_sound_log.c"
+    build_tool(out / "sor3_sound_log", [log, *core], *c, str(log), str(mdrt / "m68k.c"))
+    psg = REPO / "src/audio/sn76489.c"
+    psg_o = out / "sn76489.o"
+    build_tool(psg_o, [psg, psg.with_suffix(".h")], *c, "-c", str(psg))
+    render = REPO / "tools/audio/render_stream.cpp"
+    chips = (str(ymfm / f"ymfm_{n}.cpp") for n in ("opn", "adpcm", "ssg"))
+    build_tool(
+        out / "render_stream",
+        [render, psg, psg.with_suffix(".h"), *ymfm.iterdir()],
+        *("clang++", "-std=c++17", "-O2", f"-I{ymfm}", f"-I{psg.parent}"),
+        *(str(render), *chips, str(psg_o)),
+    )
     return out
 
 
@@ -725,12 +683,14 @@ def render_track(
         if musical:
             check_pass_difference(track["name"], loop["pass_difference"])
         elif loop["pass_difference"]["max_db"] > PASS_MAX_DB:
-            # The writes repeat but the sound does not: the first pass began with
-            # what the chip held before the song (S3_19). Loop the next one.
+            # The writes repeat but the sound does not: the first pass plays notes on
+            # what the chip held before the song (S3_19), here nothing. In the game
+            # that is the last song's instruments, so begin with the next pass.
             if "first_pass_differs" in loop:
                 raise ValueError(f"{track['name']}: no two passes sound alike")
             loop["first_pass_differs"] = loop["pass_difference"]
-            loop["start_frame"] += loop["period_frames"]
+            f0 += loop["start_frame"] + loop["period_frames"]
+            loop["start_frame"] = 0
             loop["verified_frames"] -= loop["period_frames"]
             if loop["verified_frames"] < loop["period_frames"]:
                 raise ValueError(

@@ -55,6 +55,7 @@ def scan(path: Path) -> tuple[dict, dict]:
         elif a == 0x28 and v & 0xF0:
             c, part = v & 3, mem[v >> 2 & 1]
             found["key-ons"] += 1
+            found["key-ons before the channel's instrument"] += 0xB0 + c not in part
             found["key-ons, not all operators"] += v & 0xF0 != 0xF0
             values["algorithm"].add(part.get(0xB0 + c, 0) & 7)
             values["feedback"].add(part.get(0xB0 + c, 0) >> 3 & 7)
@@ -83,7 +84,7 @@ def main() -> None:
             found, seen = scan(log)
             total += found
             for k in found:
-                who[k].append(f"{n:X}")
+                who[k].append(f"{n:X}:{found[k]}")
             for k, v in seen.items():
                 values[k] |= v
         print(f"{len(numbers)} {title}")

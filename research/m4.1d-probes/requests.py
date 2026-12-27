@@ -26,6 +26,9 @@ CASES = (
     ("1 during a high one, then a low one", "60:50367 70:1 600:10367", 600),
     ("the same, then an equal one", "60:50367 70:1 600:50367", 600),
     ("the same, a 0 between", "60:50367 70:1 500:0 600:10367", 600),
+    ("PSG: a high one, 1, then a low one", "60:504A3 60:1 600:104A3", 600),
+    ("the same, then an equal one", "60:504A3 60:1 600:504A3", 600),
+    ("the same, a 0 between", "60:504A3 60:1 500:0 600:104A3", 600),
     ("1", "60:101 300:1", 300),
     ("1, a 0 and a 2 during the fade", "60:101 300:1 400:0 410:2", 300),
     ("3", "60:101 300:3", 600),
@@ -40,7 +43,7 @@ def main() -> None:
         log = OUT / "one.snd"
         run = [str(tool), str(ROM), "3000", str(log), *requests.split()]
         subprocess.run(run, check=True, capture_output=True)
-        reg = keys = fm = tone = drums = last = 0
+        reg = keys = fm = tone = noise = drums = last = 0
         level = set()
         for mclk, port, v in read_log(log):
             frame = mclk // FRAME_MCLK
@@ -51,6 +54,7 @@ def main() -> None:
             fm += port == 3 or (port == 1 and reg != 0x27)
             keys += port == 1 and reg == 0x28 and v & 0xF7 == 0xF2
             tone += port == 4 and v & 0xF0 == 0xD0 and v != 0xDF
+            noise += port == 4 and v & 0xF0 == 0xF0 and v != 0xFF
             drums += port == 6
             if (port == 1 and reg == 0x28 and v & 0xF0) or port == 6:
                 last = frame
@@ -58,7 +62,8 @@ def main() -> None:
                 level.add(v)
         print(
             f"{title}: {requests}; from {since}: {fm} FM writes, {keys} notes of FM 3,",
-            f"{tone} levels of tone 3, {drums} samples, last note {last},",
+            f"{tone} levels of tone 3, {noise} of noise, {drums} samples,",
+            f"last note {last},",
             f"FM 3 level {min(level, default=0)}-{max(level, default=0)}",
         )
 

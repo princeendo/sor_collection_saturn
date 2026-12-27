@@ -3,7 +3,7 @@
 ## 2026-12-26 — M4.1d-sound: *SoR3*'s sound driver, songs and samples (Host)
 
 - [Record](research/m4.1d-sor3-sound.md). `tools/audio/sor3_sound_log.c` runs the cartridge's driver and its Z80 program alone. In 37 requests, 9,000 frames each, its FM writes are the same as Genesis Plus GX's.
-- One driver, one set of songs for all three editions (D-158). The 32 songs with sound are rendered and checked: 124.1 MiB. `$11A` and `$121` are silent.
+- One driver, one set of songs for all three editions (D-158). 32 songs are rendered and checked: 122.5 MiB. `$11A` and `$121` set no instrument and sound as the song before left the chip: no stream yet.
 - Open for `M4.1e-packs`: the samples do not all fit beside the white noise.
 
 ## 2026-12-26 — M4.1a-ref: what a tool must know to drive the three *SoR3* cartridges (Host)

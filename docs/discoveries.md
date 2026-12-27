@@ -2219,6 +2219,6 @@ Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editi
 
 ## D-158 — *SoR3*'s sound is the same in all editions, but its samples and the white noise do not fit the effect bank together (M4.1d-sound, 2026-12-26)
 
-**Confirmed (Host); size in C Modelled.** Driver, Z80 program, songs and effects are the same bytes in the three cartridges; 8 of 44 samples differ in Japan, none of them used by a song. 32 songs make 124.1 MiB of streams for all editions.
+**Confirmed (Host); size in C Modelled.** Driver, Z80 program, songs and effects are the same bytes in the three cartridges; 8 of 44 samples differ in Japan, none of them used by a song. 32 songs make 122.5 MiB of streams for all editions. `$11A` and `$121` have none yet: they set no instrument, so they sound with those of the song before.
 All samples take 320,978 B (Japan 344,304 B) as 8-bit samples; with the 57,337 B of white noise that is 17,867 B (41,193 B) over the `Streamed` bank of 352 KiB, and `sat_audio.c` then turns the live effects off.
 Record: [m4.1d-sor3-sound.md](../research/m4.1d-sor3-sound.md).

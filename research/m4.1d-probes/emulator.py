@@ -22,6 +22,7 @@ OUT = Path(os.environ["OUT"])
 SOURCE = ROOT / "local/retroarch/genesis/core-src"
 MDRT = ROOT / "tools/host_ref/mdrt"
 ROM = ROOT / "local/inputs/streets-of-rage-3-usa.md"
+LIBRARY = "genesis_plus_gx_libretro.dylib"
 FRAME = 262 * 3420
 KEEP = """unsigned fm_log[8000000][4]; long fm_log_count, fm_log_frame;
 static void YM2612_Write(unsigned int cycles, unsigned int a, unsigned int v)
@@ -41,8 +42,8 @@ PROGRAM = """46FC2700 4FF900FFF800 427900FF0000 33FC800400C00004 33FC815400C0000
 def build() -> tuple[Path, Path, Path]:
     core = OUT / "core"
     host, log = OUT / "host", OUT / "log"
-    if not host.exists():
-        shutil.copytree(SOURCE, core)
+    if not (core / LIBRARY).exists():
+        shutil.copytree(SOURCE, core, dirs_exist_ok=True)
         for o in core.rglob("*.o"):
             o.unlink()
         sound = core / "core/sound/sound.c"
@@ -52,14 +53,14 @@ def build() -> tuple[Path, Path, Path]:
         sound.write_text(text.replace(head, KEEP))
         make = ["make", "-C", str(core), "-f", "Makefile.libretro", "platform=osx"]
         subprocess.run([*make, "-j4"], check=True, capture_output=True)
-        include = core / "libretro/libretro-common/include"
-        here = Path(__file__).with_name("host.c")
-        subprocess.run(
-            ["clang", "-O2", f"-I{include}", str(here), "-o", str(host)], check=True
-        )
-        src = [str(ROOT / "tools/audio/sor3_sound_log.c"), str(MDRT / "m68k.c")]
-        subprocess.run(["clang", "-O2", f"-I{MDRT}", *src, "-o", str(log)], check=True)
-    return core / "genesis_plus_gx_libretro.dylib", host, log
+    include = core / "libretro/libretro-common/include"
+    here = Path(__file__).with_name("host.c")
+    subprocess.run(
+        ["clang", "-O2", f"-I{include}", str(here), "-o", str(host)], check=True
+    )
+    src = [str(ROOT / "tools/audio/sor3_sound_log.c"), str(MDRT / "m68k.c")]
+    subprocess.run(["clang", "-O2", f"-I{MDRT}", *src, "-o", str(log)], check=True)
+    return core / LIBRARY, host, log
 
 
 def writes(path: Path, emulator: bool) -> tuple[list, bytes, list[int]]:
