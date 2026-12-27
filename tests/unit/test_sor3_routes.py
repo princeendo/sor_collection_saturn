@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research/m4.1c-probes"))
 
 from cover import split  # type: ignore[import-not-found]  # noqa: E402
+from plant import PLANTS, planted  # type: ignore[import-not-found]  # noqa: E402
 from replay import ROUTES, header  # type: ignore[import-not-found]  # noqa: E402
 from rules import enemy, skipped  # type: ignore[import-not-found]  # noqa: E402
 from whole import P1, Ram, act, mask, spans  # type: ignore[import-not-found]  # noqa: E402
@@ -100,3 +101,8 @@ def test_an_enemys_life_from_its_entry() -> None:
     table = bytes(range(200))
     boss = entry(b5=0x21, b24=0x40)
     assert enemy(boss, 4, True, False, 7, table) == (0, 124 + 52 + 52 * 125)
+
+
+def test_each_planted_mistake_still_fits_the_rules() -> None:
+    for name in PLANTS:
+        planted(name)  # fails when its text is not there exactly once

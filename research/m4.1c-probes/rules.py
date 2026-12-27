@@ -4,25 +4,29 @@ rules.py [NAME...] replays the routes in the probes' library with breakpoints an
 watches, and compares: which entries of a wave are skipped; +$DF and the life of each
 enemy; the pillar and the timer of 5.0, its lift and its choice of the last stage; the
 countdown of 6.4. Exit 1 when something differs.
-rules.py line: where floor 1 of 5.0 stops the players while $FF88E0 is 0 (us-2p).
+rules.py calls: the same rules where no route goes, by calls of the game's routines with
+made-up entries and by pokes; and the line that closes floor 1 of 5.0.
+plant.py shows that a wrong rule is caught.
 """
 
 from __future__ import annotations
 
 import ctypes
+import itertools
 import sys
 from collections import Counter
+from collections.abc import Iterable
 
 from reached import BY_REGION
 from replay import ROUTES, header
-from whole import PLAY, Bot, mask, unpack
+from whole import P1, P2, PLAY, Bot, mask, unpack
 
 PILLAR = {2: 0x70, 4: 0x60, 6: 0x50, 8: 0x40}  # by the option $FFFF08, BCD
 TIMER = {2: 0xE00, 4: 0xC00, 6: 0xA00, 8: 0x800}
 # An entry's test begins, has the players less one in D0, goes on, is skipped; the
 # players less one in D1 (usual, special); +$DF in D0; the life in D0 (and D0 or D3
 # before it: the bars); the end; a blow at a button of the lift (the object in A0);
-# the choice of stage 6, of stage 7.
+# the choice of stage 6, of stage 7; the timer falls; the ten waits at a section's end.
 WEST = {
     0x049042: "test",
     0x04905C: "players",
@@ -40,6 +44,8 @@ WEST = {
     0x03EABC: "lift up",
     0x034170: "stage 6",
     0x034216: "stage 7",
+    0x03EC88: "tick",
+    0x032C56: "wait",
 }
 JAPAN = {
     0x0499F4: "test",
@@ -55,8 +61,10 @@ JAPAN = {
     0x03FD0C: "lift up",
     0x035430: "stage 6",
     0x0354D6: "stage 7",
+    0x03FED8: "tick",
+    0x033F0C: "wait",
 }
-WATCH = (0x88E2, 0x88EA, 0x88EB, 0x8894, 0x8814, 0x88F2, 0x886D, 0x88E0, 0x88E1)
+WATCH = (0x88E2, 0x8894, 0x8814, 0x88F2, 0x886D, 0x88E0, 0x88E1, 0x881A)
 
 
 def skipped(entry: bytes, level: int, two: bool) -> bool:
@@ -87,6 +95,10 @@ def bcd(value: int) -> int:
     return (value >> 4) * 10 + (value & 15)
 
 
+Hit = tuple[int, int, list[int], list[int], int]
+Event = tuple[int, int, int, int, int]
+
+
 class Check:
     def __init__(self, name: str) -> None:
         text = (ROUTES / f"{name}.txt").read_text()
@@ -104,6 +116,9 @@ class Check:
         self.moving = False  # play in 5.0 already in the frame before
         self.fell, self.falls, self.lift = 0, 0, 0
         self.talk, self.began, self.choice = -1, 0, 0
+        self.ticks, self.waits, self.left, self.talking = 0, 0, 0, False
+        self.ran, self.fallen = 0, 0  # frames of a stretch, and the timer's ticks in it
+        self.place, self.mode, self.late, self.chosen = (0, 0), 0, False, False
 
     def tally(self, what: str, good: bool, detail: object = "") -> None:
         self.count[what] += 1
@@ -152,11 +167,22 @@ class Check:
             self.lift = 1 if name == "lift up" else -1
             button = a[0] & 0xFFFF
             place = ram.h(button + 0x40), ram.h(button + 0x44)
-            self.tally(name, place == ((60, 176) if name == "lift up" else (20, 216)))
+            good = place == ((60, 176) if name == "lift up" else (20, 216))
+            self.tally(name, good and ram.b(0x881A) == 4)
+        elif name == "tick":
+            self.ticks += 1
+            good = ram.place() == (5, 0) and ram.h(0xFB00) == PLAY
+            good &= ram.b(0x881A) == 4 and not self.talking and not self.waits
+            self.tally("tick of the timer", good, ram.place())
+        elif name == "wait":
+            self.waits += 1
         elif name.startswith("stage"):
             self.choice = int(name[-1])
             left = ram.h(0x88EA)
-            self.tally("choice of the last stage", (left > 0) == (self.choice == 6))
+            good = (left > 0) == (self.choice == 6) and left == self.talk
+            good &= ram.h(0x884A) == (3 if left else 4)
+            good &= ram.b(0x88F1) == (left > 0)
+            self.tally("choice of the last stage", good, left)
             self.notes.append(f"{left} left (talk: {self.talk}), {name}")
 
     def event(self, at: int, old: int, new: int) -> None:
@@ -175,9 +201,10 @@ class Check:
         elif at in (0x88E0, 0x88E1) and new:
             whole = ram.h(0x88E4 if at == 0x88E0 else 0x88E6)
             self.tally("machine broken", place == (5, 5) and whole == 0, whole)
-        elif at == 0x88EB and old - new in (1, -255):
-            good = place == (5, 0) and ram.b(0x881A) == 4
-            self.tally("tick of the timer", good, place)
+            door = 2 if at == 0x88E0 else 5
+            self.tally("its door", ram.b(0x88E3) == door)
+        elif at == 0x881A and (old, new) == (3, 4):
+            self.tally("end of the pillar", ram.b(0x88E2) == 0)
         elif at == 0x886D and new == 4 and place == (5, 0):
             self.talk = ram.h(0x88EA)
             both = ram.b(0x88E0) and ram.b(0x88E1) and ram.b(0x8894) == 1
@@ -187,42 +214,77 @@ class Check:
             self.tally("floor of the lift", new - old == self.lift, (old, new))
         elif at == 0x8814 and place == (6, 4):
             if new == 3:
-                self.began = 0
+                self.tally("start of the countdown", ram.h(0x8850) == 0)
             elif old == 3:
                 self.began = self.frame
         elif at == 0x88F2 and new and place == (6, 4):
             self.tally("end of the countdown", ram.h(0x8850) == 0)
-            self.notes.append(f"6.4: {self.frame - self.began} frames from 3:00 to 0")
+            took = self.frame - self.began
+            self.tally("length of the countdown", abs(took - 9000) <= 1, took)
 
-    def run(self) -> None:
-        lab, lib = self.bot.lab, self.bot.lib
-        for at in {**WEST, **JAPAN}:  # the library keeps those of the last route
-            lib.lab_brk()[at] = at in self.names
-        lab.watch(*WATCH)
-        hits, events = ctypes.c_uint32(), ctypes.c_uint32()
-        late = chosen = False
-        for one, two in unpack(self.body):
-            self.bot.step(one, two)
-            self.frame += 1
-            lib.lab_hit(ctypes.byref(hits))
-            lib.lab_ev(ctypes.byref(events))
-            if hits.value:
-                for _, pc, d, a, _ in lab.hits():
-                    self.hit(self.names[pc], d, a)
-            if events.value:
-                for _, _, at, old, new in lab.ev():
-                    self.event(at, old, new)
-            if hits.value or events.value:
-                lib.lab_clr()
-            self.moving = self.ram.place() == (5, 0) and self.ram.h(0xFB00) == PLAY
-            late |= self.ram.b(0x88F2) != 0
-            if self.choice and self.ram.h(0xFB04) > 5 and not chosen:
-                self.tally("stage after 5.7", self.ram.h(0xFB04) == self.choice)
-                chosen = True
-            if self.ram.h(0xFB00) in (0x3C, 0x3E) and self.choice:
-                good = late == (self.ram.h(0xFB00) == 0x3C)
-                self.tally("ending of stage 6", good, late)
-                self.choice = 0
+    def after(self, hits: list[Hit], events: list[Event]) -> None:
+        """One frame has run, with these breakpoints and changes."""
+        ram = self.ram
+        self.frame += 1
+        self.ticks = 0
+        for _, pc, d, a, _ in hits:
+            self.hit(self.names[pc], d, a)
+        for _, _, at, old, new in events:
+            self.event(at, old, new)
+        place, mode, left = ram.place(), ram.h(0xFB00), ram.h(0x88EA)
+        play = place == (5, 0) and mode == PLAY
+        if mode == self.mode == PLAY and place == self.place:
+            fell = self.left - left
+            self.tally("fall of the timer", fell == self.ticks, (fell, self.ticks))
+        self.talking = ram.h(0x886C) != 0
+        going = play and ram.b(0x881A) == 4 and left > 0
+        if going and not self.talking and not self.waits:
+            self.ran, self.fallen = self.ran + 1, self.fallen + self.ticks
+            # it begins one frame late, and a tick can end just after its frame
+            good = abs(self.ran - self.fallen) <= 2
+            self.tally("one tick a frame", good, (self.ran, self.fallen))
+        else:
+            self.ran = self.fallen = 0
+        if self.mode == PLAY != mode:
+            if self.waits:
+                self.tally("wait at the end of a section", self.waits == 10, self.waits)
+            self.waits = 0
+        if self.place == (5, 0) != place and self.talk >= 0:
+            self.tally("section after the talk", place == (5, 7), place)
+        self.moving, self.left, self.place, self.mode = play, left, place, mode
+        self.late |= ram.b(0x88F2) != 0
+        if self.choice and place[0] > 5 and not self.chosen:
+            self.tally("stage after 5.7", place[0] == self.choice)
+            self.chosen = True
+        if mode in (0x3C, 0x3E) and self.choice:
+            self.tally("ending of stage 6", self.late == (mode == 0x3C), self.late)
+            self.choice = 0
+
+
+def only(bot: Bot, breakpoints: Iterable[int]) -> None:
+    """These breakpoints, and none that the library still has from before."""
+    for at in {**WEST, **JAPAN}:
+        bot.lib.lab_brk()[at] = 0
+    bot.lab.brk(*breakpoints)
+    bot.lib.lab_clr()
+
+
+def replay(checks: list[Check]) -> None:
+    """The route, once, for all the checks; they share the first one's machine."""
+    bot, names = checks[0].bot, checks[0].names
+    only(bot, names)
+    bot.lab.watch(*WATCH)
+    hits, events = ctypes.c_uint32(), ctypes.c_uint32()
+    for one, two in unpack(checks[0].body):
+        bot.step(one, two)
+        bot.lib.lab_hit(ctypes.byref(hits))
+        bot.lib.lab_ev(ctypes.byref(events))
+        seen = bot.lab.hits() if hits.value else []
+        changed = bot.lab.ev() if events.value else []
+        for check in checks:
+            check.after(seen, changed)
+        if seen or changed:
+            bot.lib.lab_clr()
 
 
 def line() -> int:
@@ -232,7 +294,8 @@ def line() -> int:
     bot, ram = check.bot, check.ram
     for one, two in list(unpack(check.body))[:268539]:
         bot.step(one, two)
-    bot.lab.brk(0x002F88)
+    only(bot, [0x002F88])
+    closed = 0
     for t in range(1300):
         # jump, hit what stands in the way, and keep to the back
         pad = mask("R" + "C" * (t % 40 < 4) + "U" * (t % 60 < 8))
@@ -240,19 +303,141 @@ def line() -> int:
         bot.step(pad, pad)
         for _, _, d, a, _ in bot.lab.hits():
             x, y = d[0] & 0xFFFF, ram.s((a[0] & 0xFFFF) + 0x44)
-            wrong += not (x - 8 < 1056 + y < x and ram.b(0x88E0) == 0)
+            wrong += not (x - 48 <= 1056 + y < x and ram.b(0x88E0) == 0)
+            closed += 1
             print(f"closed at place {x}, depth {y}")
         bot.lib.lab_clr()
+    return wrong + (closed == 0)
+
+
+# Where the routines are: the enemy of an entry (usual, special, which Japan tells apart
+# in one), the test of an entry, the start of the pillar, the line of floor 1.
+ROUTINES = {
+    "u": (0x04942C, 0x049034, 0x04872C, 0x002F40),
+    "e": (0x04942C, 0x049034, 0x04872C, 0x002F40),
+    "j": (0x049DDE, 0x0499E6, 0x0490DC, 0x003E86),
+}
+ENTRY, SLOT = 0x9000, 0xE100  # in work RAM; the routines take any address
+
+
+def called(route: str) -> int:
+    check = Check(route)
+    bot, ram, japan = check.bot, check.ram, check.japan
+    lab = bot.lab
+    enemies, tests, start, closed = ROUTINES[lab.g]
+    for one, two in list(unpack(check.body))[:900]:
+        bot.step(one, two)
+    ready = lab.save()
+    rng = bot.rng
+
+    def call(at: int, d: tuple[int, int] = (0, 0), a: tuple[int, ...] = (0,)) -> bool:
+        longs = ctypes.c_uint32 * 8
+        bases = [0xFF0000 | x for x in a] + [0] * (8 - len(a))
+        return bool(lab.l.lab_call(at, longs(*d), longs(*bases), longs()))
+
+    def word(at: int, value: int) -> None:
+        lab.poke(at, value >> 8 & 255, value & 255)
+
+    bad = Counter[str]()
+    for n in range(20000):
+        entry = bytearray(rng.randrange(256) for _ in range(26))
+        entry[18], entry[19] = rng.randrange(7), rng.randrange(1, 200)
+        entry[24] &= 0xBF
+        if rng.random() < 0.3:  # special: of the kinds that the table has
+            entry[5], entry[24] = 0x1B + rng.randrange(7), entry[24] | 0x40
+        level, two = rng.choice((2, 4, 6, 8) if japan else (4, 6, 8)), n % 2 == 1
+        stage = rng.randrange(8)
+        lab.poke(ENTRY, *entry)
+        lab.poke(SLOT, *bytes(0x100))
+        word(0xFB14, level)
+        word(0xFB04, stage)
+        word(P1, 2)
+        word(P2, 2 if two else 0)
+        back = call(enemies, a=(0, ENTRY, SLOT))
+        table = lab.rom[0x49538:0x49600]
+        want = enemy(bytes(entry), level, two, japan, stage, table)
+        got = ram.b(SLOT + 0xDF), ram.life(SLOT)
+        bad["enemy"] += not back or got != want
+        if got != want and bad["enemy"] < 4:
+            print("  !", entry.hex(), level, two, stage, "is", got, "not", want)
+    only(bot, [at for at, name in check.names.items() if name in ("go", "skip")])
+    for seven, eight, level, two in itertools.product(
+        range(8), range(4), (2, 4, 6, 8), (False, True)
+    ):
+        lab.load(ready)
+        entry = bytearray(26)
+        entry[7], entry[8] = seven, eight
+        lab.poke(ENTRY, *entry)
+        word(0xFB14, level)
+        word(0xF55E, 0)
+        word(P1, 2)
+        word(P2, 2 if two else 0)
+        bot.lib.lab_clr()
+        call(tests, a=(0, ENTRY, SLOT))
+        first = check.names[lab.hits()[0][1]]
+        bad["skip"] += (first == "skip") != skipped(bytes(entry), level, two)
+    for option in PILLAR:
+        lab.load(ready)
+        word(0xFF08, option)
+        call(start)
+        begun = ram.b(0x88E2), ram.h(0x88EA)
+        bad["pillar"] += begun != (PILLAR[option], TIMER[option])
+    for past, broken in itertools.product((0, 1, 2, 47, 48, 49), (0, 1)):
+        for y in (160, 172, 205):
+            lab.load(ready)
+            lab.poke(0xFB02, 0, 0, 0, 5)
+            lab.poke(0x88E0, broken)
+            lab.poke(0x8894, 1)
+            word(P1, 2)
+            word(P1 + 0x5C, 0)
+            lab.poke(P1 + 0x58, 0x80)
+            call(closed, (1056 + y + past, y), (P1,))
+            thrown = bool(ram.b(P1 + 0x58) & 4)
+            bad["line"] += thrown != (1 <= past <= 48 and not broken)
+    print(route[:2], "calls that differ:", dict(bad))
+    return bad.total()
+
+
+def calls() -> int:
+    return sum(called(x) for x in ("us-battle", "eu-attract", "jp-battle")) + talks()
+
+
+def talks() -> int:
+    """Near the right end of floor 1, with the scroll and the machines' flags set by
+    hand before each frame: is there a talk?"""
+    wrong = 0
+    for route in ("eu-late", "jp-1p-sammy"):
+        check = Check(route)
+        bot, ram = check.bot, check.ram
+        for one, two in unpack(check.body):
+            bot.step(one, two)
+            flags = ram.b(0x88E0) and ram.b(0x88E1)
+            if flags and ram.place() == (5, 0) and ram.h(0x8880) >= 0x4E0:
+                break
+        ready = bot.lab.save()
+        for scroll in (0x4FF, 0x500):  # the camera drifts, so nothing beyond $508
+            for flags in itertools.product((0, 1), (0, 1)):
+                bot.lab.load(ready)
+                began = False
+                for _ in range(5):
+                    bot.lab.poke(0x88E0, *flags)
+                    bot.lab.poke(0x8880, scroll >> 8, scroll & 255)
+                    bot.step(0)
+                    began |= ram.h(0x886C) != 0
+                right = began == (scroll >= 0x500 and flags == (1, 1))
+                wrong += not right
+                if began or not right:
+                    print(f"{route}: scroll {scroll:X}, flags {flags}: talk {began}")
     return wrong
 
 
 def main() -> None:
-    if sys.argv[1:] == ["line"]:
-        sys.exit(line() > 0)
+    if sys.argv[1:] == ["calls"]:
+        sys.exit(calls() + line() > 0)
     wrong = 0
     for name in sys.argv[1:] or sorted(p.stem for p in ROUTES.glob("*.txt")):
         check = Check(name)
-        check.run()
+        replay([check])
         wrong += len(check.bad)
         print(f"{name}: {len(check.bad)} differ", *check.bad[:5], sep="\n  ! ")
         for what, n in sorted(check.count.items()):
