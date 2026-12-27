@@ -301,3 +301,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1c-routes` | 4 | `cf53adf2` (branch) | 1: the hold at a section's end is eleven frame waits, not ten | 0 | No | With the author |
 | `M4.1d-sound` | 10 | `fb4b9ac2` (branch) | 0 | 1: most resting tones stay silent in a fade | No | Fixed on the branch |
 | `M4.1c-routes` | 5 | `1873350b` (branch) | 0 | 0 | Yes (1 in all) | A's lead on doors 7 to 9 added to the open questions |
+| `M4.1d-sound` | 11 | `84f0d673` (branch) | 1: a fade step does not write a tone that has a note | 1: the same, and it adds an eighth of the fade | No | Fixed on the branch |
