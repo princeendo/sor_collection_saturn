@@ -91,5 +91,18 @@ Mednafen 1.32.1. Final code of this change (`eb9a445a`, kit `SOR1-M33B`), but wh
 | *SoR1* whole, `2p-good-ending`, 178,465 frames | last picture 0 of 71,680 dots off, 0 bytes of work RAM differ, 42 late frames (20 on the lit screen), 0 sprite lists dropped, 0 stream starves, 0 CD errors |
 | Boots, and the flows `switch` and `bup-both`, as above, code of `d435c235` | the shelf twice; four times `GATE PASS`, 6 switches each, no failure or retry |
 | *SoR1* whole again, the same route, code of `d435c235` (kit `SOR1-M33D`, with D-155's and D-157's changes; the same figures on `bb53e484`) | last picture 0 of 71,680 dots off, 0 bytes of work RAM differ, 42 late frames (20 on the lit screen), 1 sprite list dropped (frame 916, at a screen change), 0 stream starves, 0 CD errors |
-| *SoR2* whole, `2p-ab-brawl`, 141,300 frames, code of `d435c235` (the same figures on `bb53e484`; the run on `eb9a445a` was stopped for it) | last picture 0 of 71,680 dots off, 48 late frames as before, 8 sprite lists dropped (4 before D-155's change), 0 stream starves, 0 CD errors |
-| The same route in Synthesized (`SOR2_SYNTH=1`) and with Display Original (`SOR2_SPRITE_MODE=1`), the same code, `none` | last pictures 0 of 71,680 dots off; 24 and 276 sprite lists dropped (16 in `M3.3-emulator`'s run, about 270 on 2026-12-11), 47 and 60 late frames |
+| *SoR2* whole, `2p-ab-brawl`, 141,300 frames, code of `d435c235` (the same figures on `bb53e484`; the run on `eb9a445a` was stopped for it) | last picture 0 of 71,680 dots off, 48 late frames as before, 8 sprite lists dropped (4 the day before; the table below), 0 stream starves, 0 CD errors |
+| The same route in Synthesized (`SOR2_SYNTH=1`) and with Display Original (`SOR2_SPRITE_MODE=1`), the same code, `none` | last pictures 0 of 71,680 dots off; 24 and 276 sprite lists dropped (16 and 163 the day before), 47 and 60 late frames |
+
+**Which change drops more of *SoR2*'s sprite lists.** The same route built at each step, `none`, one run each; all last pictures 0 of 71,680 dots off:
+
+| Code | Streamed | Streamed, Display Original |
+| --- | ---: | ---: |
+| `80f9b5ab`, `main` before the kit's changes | 4 (`M3.3-emulator`'s run) | 163 |
+| `5fd5fda2`, the new disc reads | 6 | 192 |
+| `ede027a5`, D-155's clearing from row 176 | 8 | 286 |
+| `bb53e484`, D-157's cycle pattern | 8 | 286 |
+| `d435c235`, the kit | 8 | 276 |
+| the kit's code with the clearing from row 184, not kept | 7 | 234 |
+
+Why the kit has 10 fewer than `bb53e484` was not looked into.

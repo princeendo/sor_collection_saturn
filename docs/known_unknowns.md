@@ -355,7 +355,9 @@ about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
 | Synthesized | 16 and 16 | 24 and 24 |
 | Display Original | 287 and 270 | 299 and 276 |
 
-The clearing polygon that starts higher (D-155) is the change since; `M3.3-emulator`'s tree, without it, still dropped 4 and 16 (Original was not run on it).
+The day before the kit's changes it was 4, 16 and 163 dropped lists. D-155's clearing polygon, which starts higher, is most of the rise, the new disc reads some of it (D-137).
+- **To try once the kit has shown on the console that row 176 leaves no line:** a clearing from row 184, still 7 rows above the line at 191. In the
+  emulator the kit's code then drops 7 lists in Streamed (8) and 234 with Display Original (276).
 
 **Accepted by Colin (2026-12-11)** as an open item.
 - A drop holds the sprites for one frame and skips one pose. It is

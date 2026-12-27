@@ -2047,10 +2047,11 @@ Left on the whole route, stock cart: Streamed 4, Synthesized 16,
 Original about 270 dropped lists. Colin accepted these on 2026-12-11
 (a Saturn-only one-frame sprite hold).
 
-**2026-12-26:** the same runs on the code of the kit `SOR1-M33D`, with D-155's taller
-clearing: Streamed 8, Synthesized 24, Original 276; every last picture 0 of 71,680 dots off.
+**2026-12-26:** the same runs on the code of the kit `SOR1-M33D`: Streamed 8, Synthesized 24,
+Original 276; every last picture 0 of 71,680 dots off. The day before it was 4, 16 and 163.
+One run for each change ([EXP-0102](../research/experiments/EXP-0102/README.md)): D-155's taller
+clearing is most of the rise, the new disc reads some of it, D-157 none.
 Told to Colin that day; his acceptance was of the older figures. Not run again with the 4 MiB cartridge.
-`M3.3-emulator`'s tree, before D-155's change, still had 4 and 16 ([record](../research/m3.3-sor1-verification.md)); Original was not run on it.
 
 Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.md).
 
@@ -2220,7 +2221,7 @@ On Colin's Saturn the collection's first file read failed right after two filter
 
 **Observed (Hardware, one console, one video).** In *SoR2* on Colin's Saturn one line of old sprite pixels stays across the whole screen, just above our clearing polygon, which began at row 192 (D-113). In a still of the
 video, set straight by its corners, the line's middle is at 192.1 rows from the top, and the status panel's known rows read 0 to 1 row too low: row 191. A photo of *SoR1*'s Round 1 shows such a line too, at the figures' feet and knees (its row was not measured). Mednafen erases rows 0 to 196, so no emulator run shows it.
-That is 6 rows fewer than Mednafen's: 1,968 cycles at 328 a row, about 1.2 lines of 1,703 cycles. The polygon now begins at row 176 (`V1_CLEAR_FIRST_ROW`), 15 rows above. The taller polygon takes drawing time: *SoR2* drops more sprite lists (D-137). **Not covered:** other consoles, PAL, and a console run of the change.
+That is 6 rows fewer than Mednafen's: 1,968 cycles at 328 a row, about 1.2 lines of 1,703 cycles. The polygon now begins at row 176 (`V1_CLEAR_FIRST_ROW`), 15 rows above. The taller polygon takes drawing time, about 3 lines: *SoR2* drops more sprite lists (D-137). **Not covered:** other consoles, PAL, and a console run of the change.
 
 ## D-156 — *SoR2* itself leaves out about a fifth of its hit sounds (M3.3-hardware, 2026-12-26)
 
