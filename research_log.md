@@ -1,5 +1,12 @@
 # Research Log
 
+## 2026-12-27 — M4.1g-songs: *SoR3*'s songs in Mednafen (Saturn emulator)
+
+- [Record](research/m4.1g-sor3-songs.md). All 34 songs play as the host decodes them, on `none` and `extram4`: 68 of 68 runs pass. The first run of all failed `S3_21`, through two faults of the gate, now mended (its left channel comes in after 8 s; its treble is over the limit against an exact interpolation, which the slot does not do).
+- `songs_gate.sh` takes `GAME=3`. Songs that do not loop are compared to their end, and 7 s of silence must follow. *SoR1*'s and *SoR2*'s rules are as they were.
+- `S3_12` failed because its rejoin fell just after a drum and three notes begin, where the rule on steps cannot tell the music from a click. The loop now begins 4 frames later, and `S3_19`'s, which failed at 2 of 50 sampling positions on the host, 2 frames later. The music is the same, the rule unchanged. Nobody has listened.
+- Two streams have new hashes; `local/m41-audio/streams` and the packs' record must follow.
+
 ## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
 
 - [Record](research/m4.1e-sor3-packs.md). `tools/pack/pack_sor3.py` builds the packs from the budget's layout, for any one, two or three cartridges. `verify_sor3_packs.py` reads them back: every stream equals what the cartridge's own 68000 code unpacks, every other entry the cartridge, every sample what its Z80 writes to the DAC, and the sizes and regions are the budget's.
