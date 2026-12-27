@@ -2285,3 +2285,14 @@ Record: [m4.1e-sor3-budget.md](../research/m4.1e-sor3-budget.md).
 
 **Confirmed (Host: the driver alone, USA; the driver and its data are the same in all editions, D-158).** The chip starts its noise again at every write of the noise register. Of the six effects that make noise, `$4A4` plays the longest piece after a start, 21,001 samples; the others at most 16,218.
 The 57,337 samples that we keep in Sound RAM are the whole sequence. Record: [m4.1e-sor3-budget.md](../research/m4.1e-sor3-budget.md).
+
+## D-163 — *SoR3*'s packs cannot be files of their own on the disc (M4.1e-packs, 2026-12-27)
+
+**Confirmed (Host: counted, and `manifest.py` refuses it).** An edition has 142 packs. `MANIFEST.BIN` may have 8,192 B and takes 32 B for a file, and `sat_pak.h` holds 384 files and 7 folders. With all songs and the other two games' packs not even one edition's packs fit the manifest, and three editions' are more than 384 files.
+So each edition's packs lie in one file, each on a sector, and the loader must read a part of a file. Record: [m4.1e-sor3-packs.md](../research/m4.1e-sor3-packs.md).
+
+## D-164 — Yaul's directory reader loses a file whose record ends exactly on a sector's end (M4.1e-packs, 2026-12-27)
+
+**Confirmed (Saturn emulator for the fault, Host for the reason: the code of `cdfs.o` in the pinned image).** `_dirent_walk` goes on to the next sector when a record's offset and length together are more than 2,047; it should be more than 2,048. Such a record is never listed.
+In `AUDIO` this is the 46th song: 68 + 45 × 44 = 2,048. With all three games' songs it is `S3_02.ADP`, and the launcher stops at `DISC PROBLEM: not on the disc: AUDIO/S3_02.ADP`. It does not depend on *SoR3*'s packs: a build with the 77 songs and without them has the same directory. The first two games have 43 songs together, so their discs do not meet it.
+`SOR3_PACKS=1` puts `AUDIO/00FILLER.TXT` on the disc, whose longer name moves the records. **The repair belongs in `sat_pak.c`,** which is Saturn code and was not in this task. Until then a disc with 46 songs or more needs that option, and any other directory can meet the same fault. Record: [m4.1e-sor3-packs.md](../research/m4.1e-sor3-packs.md), section 6.

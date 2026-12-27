@@ -65,10 +65,10 @@ def rest(rom: bytes, taken: Sequence[tuple[int, int]]) -> list[spak.Entry]:
 
 
 def reference(
-    rom_path: Path, streams: Sequence[Sequence[str]]
+    rom_path: Path, streams: Sequence[Sequence[str]], routines: Sequence[str] = ()
 ) -> list[tuple[bytes, int]]:
     """Each stream unpacked by the cartridge's own code, and how many packed bytes
-    it read."""
+    it read. ``routines``: another game's Nemesis and Enigma routines."""
     mdrt = REPO / "tools" / "host_ref" / "mdrt"
     with tempfile.TemporaryDirectory() as tmp:
         tool = Path(tmp) / "sor1_unpack_ref"
@@ -83,7 +83,7 @@ def reference(
             check=True,
         )
         blob = subprocess.run(
-            [str(tool), str(rom_path)],
+            [str(tool), str(rom_path), *routines],
             input="".join(f"{k} {a}\n" for k, a in streams).encode(),
             check=True,
             capture_output=True,

@@ -249,3 +249,15 @@ def test_the_table() -> None:
         assert t["name"] == f"S3_{t['request'][-2:]}"
         assert t.get("oneshot", False) == ("period_frames" not in t)
         assert len(t["adp_sha256"]) == 64
+
+
+def test_songs_render_from_any_of_the_three_cartridges(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="sor3: no cartridge"):
+        bgm.game_table("sor3", tmp_path)
+    for name in (
+        "streets-of-rage-3-europe.md",
+        "bare-knuckle-3-japan.md",
+        "streets-of-rage-3-usa.md",
+    ):  # each goes before the ones already there
+        (tmp_path / name).touch()
+        assert bgm.game_table("sor3", tmp_path)["rom"] == name

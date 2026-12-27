@@ -1,5 +1,14 @@
 # Research Log
 
+## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
+
+- [Record](research/m4.1e-sor3-packs.md). `tools/pack/pack_sor3.py` builds the packs from the budget's layout, for any one, two or three cartridges. `verify_sor3_packs.py` reads them back: every stream equals what the cartridge's own 68000 code unpacks, every other entry the cartridge, every sample what its Z80 writes to the DAC, and the sizes and regions are the budget's.
+- An edition's 142 packs do not fit the disc's file table and manifest as files, so each edition is one file (D-163).
+- The budget's four rows for 2.2 with the next section read ahead are 2,048 B too good, because 2.2 has four packs; none of its conclusions changes.
+- *SoR3*'s songs can now be rendered from any of the three cartridges, not the USA's only; three songs were tried from the other two and are the same bytes.
+- The disc with everything on it is 335.4 MiB of 700. Without `SOR3_PACKS=1` a build is the same bytes as before. No *SoR3* code has read a pack yet.
+- The launcher could not read the first disc with all 77 songs: Yaul's directory reader loses a record that ends exactly on a sector's end (D-164). `SOR3_PACKS=1` adds a small file that moves the records, and the switch check then passes in Mednafen without a cart. The repair in `sat_pak.c` is still to do.
+
 ## 2026-12-27 — M4.1e-budget: does *SoR3* fit, and how? (Host)
 
 - [Record](research/m4.1e-sor3-budget.md). `tools/pack/sor3_budget.py` plays the 22 games of M4.1c and 596 short asked-for runs, and lists every asset with its users in the three editions. It fails if a run used a byte at a place whose packs do not have it, if a place uses art or animations of a kind that it does not name, or if a byte of the cartridge is in no pack and no list.

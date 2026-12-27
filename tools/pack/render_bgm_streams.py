@@ -112,6 +112,16 @@ def tools_dir(work: Path) -> Path:
     return out
 
 
+def game_table(name: str, inputs: Path = REPO / "local" / "inputs") -> dict[str, Any]:
+    """The game's table, with the first cartridge that is there: ``other_roms``
+    have the same driver, songs and samples as ``rom``."""
+    game: dict[str, Any] = json.loads(TABLES.read_text())[name]
+    for rom in (game["rom"], *game.get("other_roms", ())):
+        if (inputs / rom).is_file():
+            return game | {"rom": rom}
+    raise FileNotFoundError(f"{name}: no cartridge to render from in {inputs}")
+
+
 def sound_log(
     bin_dir: Path,
     game: dict[str, Any],
@@ -350,7 +360,7 @@ def find_musical_loop(
 def survey(
     first: int, last: int, frames: int, work: Path, name: str = "sor2"
 ) -> list[dict[str, Any]]:
-    game = json.loads(TABLES.read_text())[name]
+    game = game_table(name)
     bin_dir = tools_dir(work)
     out = []
     for req in range(first, last + 1):
@@ -858,7 +868,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "survey":
         survey(args.first, args.last, args.frames, args.work, args.game)
         return 0
-    table = json.loads(TABLES.read_text())[args.game]
+    table = game_table(args.game)
     reports = []
     for track in table["tracks"]:
         if args.track and track["name"] not in args.track:

@@ -1,8 +1,10 @@
 /*
  * Unpack Streets of Rage 1 streams with the cartridge's own 68000 code
- * (M3.1c): the reference tools/pack/pack_sor1.py is checked against.
+ * (M3.1c): the reference tools/pack/pack_sor1.py is checked against. Also SoR3's
+ * (tools/pack/verify_sor3_packs.py), whose routines take the same registers.
  *
- * Usage: sor1_unpack_ref ROM < LIST > OUT
+ * Usage: sor1_unpack_ref ROM [NEM ENI] < LIST > OUT
+ * NEM and ENI are the routines' addresses, SoR1's by default.
  * LIST has "nem|eni|kos HEX_ADDRESS" lines. OUT has, for each, the unpacked
  * and packed lengths (big-endian longwords), then the unpacked bytes.
  * The packed length is how far the routine read (its highest A0): with its
@@ -15,12 +17,12 @@
 #include "m68k.h"
 
 enum {
-    ROM_SIZE = 0x80000, WRAM = 0xFF0000, WRAM_SIZE = 0x10000,
-    OUT_BASE = 0x200000, OUT_SIZE = 0x40000, /* not a Mega Drive address: unpacked data only */
+    ROM_MAX = 0x400000, WRAM = 0xFF0000, WRAM_SIZE = 0x10000,
+    OUT_BASE = 0x600000, OUT_SIZE = 0x40000, /* not a Mega Drive address: unpacked data only */
     RETURN_PC = 0x200, STACK = 0xFFFE00
 };
-static uint8_t g_rom[ROM_SIZE], g_wram[WRAM_SIZE], g_out[OUT_SIZE];
-static uint32_t g_out_end;
+static uint8_t g_rom[ROM_MAX], g_wram[WRAM_SIZE], g_out[OUT_SIZE];
+static uint32_t g_rom_size, g_out_end;
 
 static uint8_t *at(uint32_t addr, int write) {
     addr &= 0xFFFFFFu;
@@ -29,7 +31,7 @@ static uint8_t *at(uint32_t addr, int write) {
         if (write && addr + 1u - OUT_BASE > g_out_end) g_out_end = addr + 1u - OUT_BASE;
         return &g_out[addr - OUT_BASE];
     }
-    if (!write && addr < ROM_SIZE) return &g_rom[addr];
+    if (!write && addr < g_rom_size) return &g_rom[addr];
     fprintf(stderr, "%s outside the unpackers' memory: %06X\n", write ? "write" : "read", (unsigned)addr);
     exit(EXIT_FAILURE);
 }
@@ -45,12 +47,17 @@ static void put32(uint32_t v) {
 }
 
 int main(int argc, char **argv) {
-    FILE *f = argc == 2 ? fopen(argv[1], "rb") : NULL;
-    if (f == NULL || fread(g_rom, 1, ROM_SIZE, f) != ROM_SIZE) {
-        fputs("Usage: sor1_unpack_ref ROM < LIST > OUT\n", stderr);
+    FILE *f = argc == 2 || argc == 4 ? fopen(argv[1], "rb") : NULL;
+    if (f != NULL) {
+        g_rom_size = (uint32_t)fread(g_rom, 1, ROM_MAX, f);
+        fclose(f);
+    }
+    if (g_rom_size == 0u) {
+        fputs("Usage: sor1_unpack_ref ROM [NEM ENI] < LIST > OUT\n", stderr);
         return EXIT_FAILURE;
     }
-    fclose(f);
+    const uint32_t nem_pc = argc == 4 ? (uint32_t)strtoul(argv[2], NULL, 16) : 0x81A4u;
+    const uint32_t eni_pc = argc == 4 ? (uint32_t)strtoul(argv[3], NULL, 16) : 0x82D6u;
     m68k_bus_t bus;
     memset(&bus, 0, sizeof(bus));
     bus.read8 = r8; bus.read16 = r16; bus.read32 = r32;
@@ -68,8 +75,8 @@ int main(int argc, char **argv) {
         cpu.a[0] = src;
         const int nem = strcmp(kind, "nem") == 0;
         cpu.a[nem ? 4 : 1] = OUT_BASE;
-        cpu.pc = nem ? 0x81A4u : strcmp(kind, "eni") == 0 ? 0x82D6u : 0x85A2u;
-        /* $81A4 and $82D6 put A0 back on return: note it at its highest. */
+        cpu.pc = nem ? nem_pc : strcmp(kind, "eni") == 0 ? eni_pc : 0x85A2u;
+        /* The Nemesis and Enigma routines put A0 back on return: note it at its highest. */
         uint32_t source_end = src;
         w32(NULL, STACK, RETURN_PC);
         for (unsigned n = 0; cpu.pc != RETURN_PC; n++) {
@@ -78,7 +85,7 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "%s %06X: did not return\n", kind, src);
                 return EXIT_FAILURE;
             }
-            if (cpu.pc != RETURN_PC && cpu.a[0] > source_end && cpu.a[0] < ROM_SIZE) source_end = cpu.a[0];
+            if (cpu.pc != RETURN_PC && cpu.a[0] > source_end && cpu.a[0] < g_rom_size) source_end = cpu.a[0];
         }
         put32(g_out_end);
         put32(source_end - src);

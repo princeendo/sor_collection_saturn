@@ -6,7 +6,8 @@ pak data``) and reads the unpacked bytes at the entry's offset. Big-endian:
 
     0   "SPAK"
     4   u16 version (1)
-    6   u8  kind (KIND_*)       7  u8 edition (0 USA, 1 JP/EU)
+    6   u8  kind (KIND_*)       7  u8 edition (0 USA, 1 JP/EU;
+                                 SoR3: 0 USA, 1 Japan, 2 Europe)
     8   u16 entries             10 u16 data alignment (bytes)
     12  u32 data_offset (from the file's start)
     16  u32 data_bytes
@@ -48,6 +49,7 @@ KIND_CORE, KIND_PLAYER, KIND_STAGE, KIND_COMMON, KIND_OBJECT, KIND_MENU = (
 KIND_ENDING = 7  # the ending's LZ streams (M2.2a follow-up, Colin's decision)
 # /GALLERY (pack_gallery.py: ids, not addresses)
 KIND_COVERS, KIND_GALLERY, KIND_SOUND_ROOM = 8, 9, 10
+KIND_SOR3 = 11  # /SOR3: one edition's packs (pack_sor3.py: ids, not addresses)
 KINDS = {
     KIND_CORE: "core",
     KIND_PLAYER: "player",
@@ -59,6 +61,7 @@ KINDS = {
     KIND_COVERS: "covers",
     KIND_GALLERY: "gallery",
     KIND_SOUND_ROOM: "sound room",
+    KIND_SOR3: "SoR3 edition",
 }
 
 

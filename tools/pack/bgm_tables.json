@@ -473,6 +473,7 @@
  },
  "sor3": {
   "rom": "streets-of-rage-3-usa.md",
+  "other_roms": ["bare-knuckle-3-japan.md", "streets-of-rage-3-europe.md"],
   "driver_alone": true,
   "inject_frame": 60,
   "note": "One table for the three cartridges: the driver, the songs and the two samples the songs play ($00, $01) are the same in all (M4.1d-sound). `driver_alone`: tools/audio/sor3_sound_log.c runs the sound driver and its Z80 program without the game. `label` is the number in the options' sound test. `note` names the sections that play a song; other code may ask for it too (M4.1a). No titles yet, so the Sound Room leaves these songs out. Not here: $0100 and $011B, which neither the game nor the sound test asks for.",

@@ -166,10 +166,8 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   ENDING.PAK                   # LZ streams the ending unpacks after Stage 8, read into the stage region once Stage 8's packs are freed (M2.2a, Colin's decision)
   COMMON.PAK                   # Stage cards and HUD art every stage loads, read with each stage's base pack (§3.2)
 /SOR3/
-  CORE_US.PAK, CORE_JP.PAK, CORE_EU.PAK
-  SFX.PAK
-  P_AXEL.PAK, P_BLAZE.PAK, P_SKATE.PAK, P_ZAN.PAK, P_ROO.PAK, P_SHIVA.PAK, P_ASH.PAK
-  STG1.PAK .. STG8.PAK
+  US.PAK, JP.PAK, EU.PAK       # One for each cartridge supplied: all its packs (core, 7 players, places) in one file, each on a sector (M4.1e-packs, D-163)
+  SFX.PAK, SFX_JP.PAK          # The 44 samples: USA and Europe; Japan
 /AUDIO/
   S1_xx.ADP ..             # 32 kHz 4-bit Stereo ADPCM: header sector, loop-head sectors, body from 0x8800 (§4.1);
                            # xx = the low byte of the track's sound request, hex (S2_13 = request $0113)

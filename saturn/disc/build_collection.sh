@@ -47,6 +47,12 @@
 #                        enough: with JP/EU only the image comes from
 #                        tools/pack/sor2_jpeu_recipe.json, there is no
 #                        /SOR2 and SOR2_EDITION defaults to 3.
+#   SOR3_PACKS=1         run tools/pack/pack_sor3.py and put /SOR3/*.PAK on the disc
+#                        (M4.1e-packs), for whichever of the three cartridges are
+#                        there; verify_sor3_packs.py reads them back, and AUDIO_DIR
+#                        must have given an .ADP for every SoR3 music request. A
+#                        failure stops the build. SOR3.BIN is a stub: nothing reads
+#                        them yet
 #   SOR_INPUTS=DIR       the inputs folder instead of local/inputs/ (in the
 #                        repository; a test uses one cartridge's links)
 #   PAD_PROFILE=n        verification: a scripted run's port profile (0 QoL,
@@ -225,6 +231,17 @@ if [ -n "${SOR1_PACKS-}" ]; then
     rm -rf "$output_dir/packs-sor1/work"
     [ "${PACK_GAME-}" != 1 ] || cp "$output_dir/packs-sor1/pak_check.inc" "$gen_dir/sat_pak_check.inc"
     (cd "$repo_dir" && ./invenv.sh python -m tools.pack.render_bgm_streams --game sor1 check "$output_dir/audio") >&2
+fi
+if [ -n "${SOR3_PACKS-}" ]; then
+    (cd "$repo_dir" && ./invenv.sh python -m tools.pack.pack_sor3 "$output_dir/packs-sor3") >&2
+    (cd "$repo_dir" && ./invenv.sh python -m tools.pack.verify_sor3_packs "$output_dir/packs-sor3") >&2
+    (cd "$repo_dir" && ./invenv.sh python -m tools.pack.render_bgm_streams --game sor3 check "$output_dir/audio") >&2
+    rm -rf "$output_dir/audio/SOR3" # not beside an older set from AUDIO_DIR
+    cp -R "$output_dir/packs-sor3/SOR3" "$output_dir/audio/SOR3"
+    # Yaul's cdfs loses a directory record that ends exactly on a sector's end, as the
+    # 46th song's does; this one's longer name moves them (D-164).
+    # shortcut: until the launcher reads directories without that fault
+    echo "keeps the songs' directory readable" > "$output_dir/audio/AUDIO/00FILLER.TXT"
 fi
 if [ -n "${PAK_CHECK-}" ] && { [ ! -f "$gen_dir/sat_pak_check.inc" ] ||
     { [ "${PACK_GAME-}" = 1 ] && [ -z "${SOR1_PACKS-}" ]; }; }; then
