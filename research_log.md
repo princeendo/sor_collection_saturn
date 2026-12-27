@@ -2,7 +2,7 @@
 
 ## 2026-12-26 — M4.1c-routes: recorded games of *SoR3* (Host)
 
-A look-ahead bot recorded 22 routes from power-on (`research/m4.1c-routes/`); `replay.py` reproduces each one's work RAM twice, with 0 faults. Together they run 51,066 of 60,227 instructions (USA), 51,181 of 59,870 (Japan) and 47,289 of 60,227 (Europe). The timer in 5.0 chooses stage 6 or 7. The source of `+$DF` was read in the code. 5.3 was not reached: walls stop the players before doors 7 and 8. `us-shiva` finishes the game without held life.
+A look-ahead bot recorded 22 routes from power-on (`research/m4.1c-routes/`); `replay.py` reproduces each one's work RAM twice, with 0 faults. Together they run 51,047 of 60,227 instructions (USA), 51,176 of 59,870 (Japan) and 47,289 of 60,227 (Europe). The timer in 5.0 chooses stage 6 or 7. The source of `+$DF` was read in the code. 5.3 was not reached: walls stop the players before doors 7 and 8. `us-shiva` finishes the game without held life.
 
 ## 2026-12-26 — M4.1a-ref: what a tool must know to drive the three *SoR3* cartridges (Host)
 
