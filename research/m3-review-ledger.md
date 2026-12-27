@@ -313,3 +313,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 5 | `b7225fee` (branch) | 3, in what the packer gets: three maps in 6.0 and 7.0 need another unpacker; the span format is not said; streams and plain data need two packs | 1: the opening calls two recommendations necessities (mended in `c980c383`) | No | With the author |
 | `M4.1e-budget` | 6 | `8bcee832` (branch) | 1: what only 6.0 and 7.0 hold is in no list once they are left out | 1: a search cost in `known_unknowns.md` on its old basis | No | With the author |
 | `M4.1e-budget` | 7 | `cfddb63e` (branch) | 1: program code that 6.0 and 7.0 read as data is in neither list (mended in `028db05a`) | none | No | Text mended |
+| `M4.1e-budget` | 8 | `028db05a` (branch) | none | none | Yes (1) | First clean round |
