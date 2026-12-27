@@ -122,6 +122,7 @@
 #include "boot_handoff.h"
 #include "sat_audio.h"
 #include "sat_bup.h"
+#include "sat_cd.h"
 #include "sat_diag.h"
 #include "sat_exec.h"
 #include "sat_heap.h"
@@ -245,6 +246,7 @@ enum {
 
 static void game_logic(void *arg) {
     (void)arg;
+    g_sor2_all_levels = true;
     sor2_reset(); /* never returns: it ends in sor2_main_loop ($00046A) */
 }
 
@@ -402,22 +404,6 @@ static const char *stop_name(sor2_sat_stop_t why) {
     }
 }
 
-/*
- * The renderer owns VDP1 and VDP2 while the game runs; the halt screen
- * takes them back for the text console: the renderer's screens off, an
- * empty VDP1 list, then the console (sat_video_init, sat_video_text_init).
- */
-static vdp2_registers_t s_text_vdp2; /* VDP2's registers as the text console set them, before the renderer */
-
-static void text_screen(void) {
-    /* The renderer's VRAM layout, cycle patterns, maps and special
-     * priority would hide the console (A15): its registers go back first. */
-    *vdp2_regs_get() = s_text_vdp2;
-    vdp2_scrn_display_clear();
-    sat_video_init();
-    sat_video_text_init();
-}
-
 static void halt_loop(void) {
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof(pad));
@@ -426,13 +412,16 @@ static void halt_loop(void) {
     const uint8_t *const profile = h->pad_profile;
     end_mark('S', s_t.frames); /* first: the route run's halt has hung before its loop */
     sat_audio_bgm_stop();
-    text_screen();
+    sat_video_text_again();
     sat_video_backdrop(0x8000u | 20u);
     for (;;) {
         scu_ihr_guard();
         sat_video_text_clear();
         sat_video_text_printf("\n  SOR2 SLICE STOPPED\n\n  %s $%06lX (%lu)\n\n", stop_name(s_stop.why),
                               (unsigned long)s_stop.addr, (unsigned long)s_stop.len);
+        if (sat_cd_faults()->faults != 0u) {
+            sat_video_text_puts(sat_cd_fault_text());
+        }
         print_state();
         sat_video_text_puts("\n  hold L+R+Start to return\n");
         sat_pad_script_cursor_t cur = { d->script_line, d->script_used, d->script_tick };
@@ -863,7 +852,6 @@ int main(void) {
     sor2_sat_io_set_version((uint8_t)(sor2_sat_version_for(h->edition_id) | (s_pal ? 0x40u : 0u)));
     sor2_sat_io_set_clock(frt);
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) (rule 3) */
-    s_text_vdp2 = *vdp2_regs_get();
     sor2_rnd_init(); /* the renderer takes VDP1 and VDP2 from the text console */
 #ifdef SOR2_SPRITE_MODE
     sor2_rnd_set_original(SOR2_SPRITE_MODE == 1); /* a picture check's build: the launcher has no option yet */

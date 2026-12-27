@@ -4,6 +4,7 @@
 
 #include <yaul.h>
 
+#include "sat_cd.h"
 #include "sat_crc32.h"
 #include "sat_diag.h"
 #include "sat_hw.h"
@@ -33,7 +34,7 @@ sat_exec_err_name(sat_exec_err_t err)
     switch (err) {
     case SAT_EXEC_ERR_HANDOFF: return "no handoff entry";
     case SAT_EXEC_ERR_SIZE: return "bad size";
-    case SAT_EXEC_ERR_READ: return "CD read failed";
+    case SAT_EXEC_ERR_READ: return sat_cd_fault_line();
     case SAT_EXEC_ERR_CRC: return "CRC mismatch";
     }
     return "?";
@@ -137,11 +138,16 @@ retry_screen(sat_exec_err_t err)
 {
     sat_diag_t *const d = sat_diag();
     d->retry_screens++;
+    static bool s_text_up; /* the game's renderer had the VDPs until now */
+    if (!s_text_up) sat_video_text_again();
+    s_text_up = true;
     sat_video_unmask();
     sat_video_backdrop(0x8000u | (8u << 10)); /* dark blue */
     sat_video_text_clear();
     sat_video_text_printf("\n\n  Cannot load LAUNCHER.BIN\n\n  (%s)\n\n  A: retry\n",
         sat_exec_err_name(err));
+    sat_video_text_puts("\n");
+    sat_video_text_puts(sat_cd_fault_text());
     const boot_handoff_t *const h = sat_exec_handoff();
     sat_pad_state_t pad;
     memset(&pad, 0, sizeof(pad));

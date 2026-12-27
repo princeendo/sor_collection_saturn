@@ -133,6 +133,8 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
             ),
         ),
         ("tests/c/test_sat_hw_frt.c", ()),
+        ("tests/c/test_sat_cd.c", ()),
+        ("tests/c/test_sat_pak.c", ("src/common/sat_pak_table.c",)),
         ("tests/c/test_ov_text.c", ("src/common/sor_game_mem.c",)),
         (
             "tests/c/test_ov_text.c",
@@ -141,6 +143,7 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
         ("tests/c/test_sor1_sat_sound.c", ("src/common/sor_game_mem.c",)),
         ("tests/c/test_sor1_sat_provider.c", ("src/common/sor_game_mem.c",)),
         ("tests/c/test_sor2_sat_provider.c", ()),
+        ("tests/c/test_sor2_options_levels.c", ("src/common/sor_game_mem.c",)),
         (
             "tests/c/test_sor1_sat_load.c",
             (

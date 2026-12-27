@@ -6,7 +6,12 @@ For each track in `tools/pack/bgm_tables.json`:
    `-DMDRT_SOUND_LOG`) runs the table's route to a point where the
    game plays and requests no sound (SoR2: Stage 1 paused; SoR1: a menu), and
    injects the track's sound request (`--snd-inject`). The register log then
-   holds that track alone.
+   holds that track alone. SoR3's Z80 makes the FM writes, so its log comes from
+   `tools/audio/sor3_sound_log.c`, which runs the driver without the game
+   (`driver_alone`), with the request half a
+   frame before the tick; a write's place in its frame does not repeat there.
+   A track's `before` (S3_0B, S3_15) is what the game asks for ahead of it, as
+   FRAMES:REQUEST: a song that sounds with what that leaves in the chip or the driver.
 2. The loop is found in the log: per frame, the YM2612/PSG writes with their
    in-frame master-clock offsets are hashed; the loop is the shortest period P
    after which every frame repeats to the end of the run, from the earliest
@@ -20,14 +25,16 @@ For each track in `tools/pack/bgm_tables.json`:
    second iteration. The two iterations are compared at the rejoin point;
    when they differ by more than the ADPCM error there, the head's last
    CROSSFADE samples fade into the first iteration, so the rejoin is
-   continuous.
+   continuous. A loop whose passes differ in sound is
+   refused.
 
-    python -m tools.pack.render_bgm_streams [--game sor1] survey FIRST LAST [--frames N]
-    python -m tools.pack.render_bgm_streams [--game sor1] render OUT_DIR [--track X ...]
-    python -m tools.pack.render_bgm_streams [--game sor1] check OUT_DIR [--track X ...]
+    python -m tools.pack.render_bgm_streams [--game G] survey FIRST LAST [--frames N]
+    python -m tools.pack.render_bgm_streams [--game G] render OUT_DIR [--track X ...]
+    python -m tools.pack.render_bgm_streams [--game G] check OUT_DIR [--track X ...]
 
-`render` writes OUT_DIR/AUDIO/<name>.ADP and OUT_DIR/AUDIO/<name>.json, and
-OUT_DIR/bgm-report.json. Inputs and outputs are untracked (local/, build/).
+G is sor1, sor2 (the default) or sor3. `render` writes OUT_DIR/AUDIO/<name>.ADP,
+OUT_DIR/AUDIO/<name>.json and OUT_DIR/bgm-report.json. Inputs and outputs are
+untracked (local/, build/).
 """
 
 from __future__ import annotations
@@ -60,82 +67,74 @@ ONESHOT_FADE = 0.1  # seconds from the level a one-shot ends on to zero
 ONESHOT_SILENCE = 15.0  # the log must run this long past it, ending silent
 
 
+def build_tool(exe: Path, sources: Sequence[Path], *command: str) -> None:
+    """Run ``command`` for ``exe`` unless its ``.sources`` file has the SHA-256 of
+    ``sources``. Dates would not do: several checkouts share the default --work."""
+    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(sources)))
+    stamp = exe.with_name(exe.name + ".sources")
+    if exe.exists() and stamp.exists() and stamp.read_text() == digest.hexdigest():
+        return
+    stamp.unlink(missing_ok=True)  # a build that fails leaves none
+    subprocess.run([*command, "-o", str(exe)], check=True)
+    stamp.write_text(digest.hexdigest())
+
+
 def tools_dir(work: Path) -> Path:
-    """Build run_sound and render_stream into work/bin if missing."""
+    """Build run_sound, sor3_sound_log and render_stream into work/bin, each if
+    missing or built from other sources."""
     out = work / "bin"
     out.mkdir(parents=True, exist_ok=True)
-    run_sound = out / "run_sound"
-    if not run_sound.exists():
-        mdrt = REPO / "tools" / "host_ref" / "mdrt"
-        subprocess.run(
-            [
-                "clang",
-                "-std=c11",
-                "-O2",
-                f"-I{mdrt}",
-                "-DMDRT_SOUND_LOG",
-                *(
-                    str(mdrt / f)
-                    for f in (
-                        "run_mdrt.c",
-                        "m68k.c",
-                        "md_bus.c",
-                        "md_vdp.c",
-                        "md_render.c",
-                        "md_dac.c",
-                    )
-                ),
-                "-o",
-                str(run_sound),
-            ],
-            check=True,
-        )
-    render = out / "render_stream"
-    if not render.exists():
-        ymfm = REPO / "local" / "vendor-src" / "ymfm" / "src"
-        if not ymfm.is_dir():
-            raise FileNotFoundError(
-                f"{ymfm}: ymfm sources (docs/references.md, EXP-0028)"
-            )
-        subprocess.run(
-            [
-                "clang",
-                "-x",
-                "c",
-                "-std=c11",
-                "-O2",
-                "-c",
-                str(REPO / "src/audio/sn76489.c"),
-                "-o",
-                str(out / "sn76489.o"),
-            ],
-            check=True,
-        )
-        subprocess.run(
-            [
-                "clang++",
-                "-std=c++17",
-                "-O2",
-                f"-I{ymfm}",
-                f"-I{REPO / 'src/audio'}",
-                str(REPO / "tools/audio/render_stream.cpp"),
-                *(
-                    str(ymfm / f)
-                    for f in ("ymfm_opn.cpp", "ymfm_adpcm.cpp", "ymfm_ssg.cpp")
-                ),
-                str(out / "sn76489.o"),
-                "-o",
-                str(render),
-            ],
-            check=True,
-        )
+    mdrt = REPO / "tools" / "host_ref" / "mdrt"
+    ymfm = REPO / "local" / "vendor-src" / "ymfm" / "src"
+    if not ymfm.is_dir():
+        raise FileNotFoundError(f"{ymfm}: ymfm sources (docs/references.md, EXP-0028)")
+    core = [*mdrt.glob("*.[ch]")]
+    c = ("clang", "-std=c11", "-O2", f"-I{mdrt}")
+    names = ("run_mdrt", "m68k", "md_bus", "md_vdp", "md_render", "md_dac")
+    build_tool(
+        out / "run_sound",
+        core,
+        *(*c, "-DMDRT_SOUND_LOG", *(str(mdrt / f"{n}.c") for n in names)),
+    )
+    log = REPO / "tools/audio/sor3_sound_log.c"
+    build_tool(out / "sor3_sound_log", [log, *core], *c, str(log), str(mdrt / "m68k.c"))
+    psg = REPO / "src/audio/sn76489.c"
+    psg_o = out / "sn76489.o"
+    build_tool(psg_o, [psg, psg.with_suffix(".h")], *c, "-c", str(psg))
+    render = REPO / "tools/audio/render_stream.cpp"
+    chips = (str(ymfm / f"ymfm_{n}.cpp") for n in ("opn", "adpcm", "ssg"))
+    build_tool(
+        out / "render_stream",
+        [render, psg, psg.with_suffix(".h"), *ymfm.iterdir()],
+        *("clang++", "-std=c++17", "-O2", f"-I{ymfm}", f"-I{psg.parent}"),
+        *(str(render), *chips, str(psg_o)),
+    )
     return out
 
 
 def sound_log(
-    bin_dir: Path, game: dict[str, Any], request: int, frames: int, work: Path
+    bin_dir: Path,
+    game: dict[str, Any],
+    request: int,
+    frames: int,
+    work: Path,
+    before: Sequence[tuple[int, str]] = (),
 ) -> Path:
     log = work / f"req{request:04x}.snd"
+    if game.get("driver_alone"):
+        subprocess.run(
+            [
+                str(bin_dir / "sor3_sound_log"),
+                str(REPO / "local" / "inputs" / game["rom"]),
+                str(game["inject_frame"] + frames),
+                str(log),
+                *(f"{game['inject_frame'] - n}:{asked}" for n, asked in before),
+                f"{game['inject_frame']}:{request:x}",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return log
     run = work / f"run{request:04x}"
     route = [*game["route"].split(), f"{frames}:-"]
     shutil.rmtree(run, ignore_errors=True)  # run_mdrt makes a new run directory
@@ -172,17 +171,30 @@ def read_log(path: Path) -> list[tuple[int, int, int]]:
     return out
 
 
-def find_loop(events: list[tuple[int, int, int]], first_frame: int) -> dict[str, Any]:
+def find_loop(
+    events: list[tuple[int, int, int]], first_frame: int, timed: bool = True
+) -> dict[str, Any]:
     """Shortest period P (frames) and earliest start S with every frame
-    from S repeating P frames later, to the end of the log."""
+    from S repeating P frames later, to the end of the log. Not ``timed``: the
+    same writes in the same order, but at any time. (SoR3's Z80 copies a tick's
+    FM writes between its samples' steps, so that a write may come earlier or
+    later in the next pass, even across a frame's end: they count to the frame
+    in which their copy began, port 7.)"""
     last_frame = events[-1][0] // FRAME_MCLK
     n = last_frame - first_frame + 1
     fm: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]
     dac: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]
+    block = None
     for m, p, v in events:
         f = m // FRAME_MCLK - first_frame
+        if p == 7:
+            block = f
+            continue
+        if block is not None and p not in (4, 5):
+            f = block
         if 0 <= f < n:
-            (fm if p < 5 else dac)[f].append((p, v, m - (f + first_frame) * FRAME_MCLK))
+            at = m - (f + first_frame) * FRAME_MCLK if timed else 0
+            (dac if p == 5 else fm)[f].append((p, v, at))
     keys = [hash(tuple(x)) for x in fm]
     # The run's last frame may be cut short: leave it out.
     keys = keys[:-1]
@@ -220,7 +232,8 @@ def note_ons(
     events: list[tuple[int, int, int]],
 ) -> list[tuple[int, tuple[Any, ...]]]:
     """(frame, note) of every YM2612 key-on (the key byte and the channel's
-    frequency registers at that moment) and PSG volume latch other than off."""
+    frequency registers at that moment), PSG volume latch other than off, and
+    sample started (port 6, logged for SoR3 alone)."""
     addr = [0, 0]
     freq: dict[tuple[int, int], int] = {}
     out: list[tuple[int, tuple[Any, ...]]] = []
@@ -247,11 +260,16 @@ def note_ons(
                 )
         elif p == 4 and v & 0x90 == 0x90 and v & 0x0F != 0x0F:
             out.append((f, ("psg", v)))
+        elif p == 6:
+            out.append((f, ("sample", v)))
     return out
 
 
 def find_musical_loop(
-    events: list[tuple[int, int, int]], first_frame: int, window: int = MUSICAL_WINDOW
+    events: list[tuple[int, int, int]],
+    first_frame: int,
+    window: int = MUSICAL_WINDOW,
+    slack: int = 0,
 ) -> dict[str, Any]:
     """The musical loop (master plan §4.1, M2.1b): the note-on sequence
     (``note_ons``) repeats with period T notes from note S to the end of the
@@ -264,7 +282,9 @@ def find_musical_loop(
     first iteration as long as the one after it, so the seam drifts by 0
     frames when the run has such a pair. Notes match with their frequency
     registers: a track that retunes a channel each pass (`$0117`) loops only
-    when the pitch comes round, so its run must hold two such periods."""
+    when the pitch comes round, so its run must hold two such periods. A note may
+    be ``slack`` frames early or late: SoR3's Z80 copies a tick's writes for up to
+    a frame, so that a note may fall on either side of a frame's end."""
     notes = [(f, k) for f, k in note_ons(events) if f >= first_frame]
     keys = [hash(k) for _, k in notes]
     n = len(keys)
@@ -306,7 +326,7 @@ def find_musical_loop(
     off_frame = sum(
         1
         for i in range(s + first * t, n - t)
-        if notes[i + t][0] - notes[i][0] != period
+        if abs(notes[i + t][0] - notes[i][0] - period) > slack
     )
     if off_frame:
         raise ValueError(
@@ -336,20 +356,24 @@ def survey(
     for req in range(first, last + 1):
         log = sound_log(bin_dir, game, req, frames, work)
         events = read_log(log)
-        f0 = first_music_frame(events, game["inject_frame"])
+        f0 = first_music_frame(events, game)
         row: dict[str, Any] = {"request": f"0x{req:04x}", "events": len(events)}
+        timed = not game.get("driver_alone")
         try:
-            loop = find_loop(events, f0) if f0 is not None else None
+            loop = find_loop(events, f0, timed) if f0 is not None else None
             if loop:
                 row.update(
                     loop,
                     seconds=round(loop["period_frames"] * FRAME_MCLK / MCLK_HZ, 2),
                     intro_s=round(loop["start_frame"] * FRAME_MCLK / MCLK_HZ, 2),
                 )
+                if loop["start_frame"] > loop["frames_logged"] / 2:
+                    row["doubt"] = "repeats only late: maybe a short figure, run longer"
         except ValueError as exc:
             row["error"] = str(exc)
         try:
-            mus = find_musical_loop(events, f0) if f0 is not None else None
+            slack = int(not timed)
+            mus = find_musical_loop(events, f0, slack=slack) if f0 is not None else None
             if mus:
                 row["musical"] = {
                     k: mus[k]
@@ -372,8 +396,10 @@ def survey(
 
 
 def first_music_frame(
-    events: list[tuple[int, int, int]], inject_frame: int
+    events: list[tuple[int, int, int]], game: dict[str, Any]
 ) -> int | None:
+    # SoR3's log has the request half a frame before its tick: begin at the tick.
+    inject_frame = game["inject_frame"] + bool(game.get("driver_alone"))
     for m, _, _ in events:
         if m >= (inject_frame - 1) * FRAME_MCLK:
             return m // FRAME_MCLK
@@ -615,6 +641,11 @@ def pass_difference(
     }
 
 
+# The largest difference of an exact loop's two passes: at most 9.4 dB (S3_05) in the
+# 45 of the three games; 64.2 where a pass had lost its first notes (2026-12-26).
+PASS_MAX_DB = 12.0
+
+
 def check_pass_difference(name: str, diff: dict[str, Any]) -> None:
     """Fail a musical loop whose second pass differs from its first by more
     than PASS_MEDIAN_MAX_DB median, or by more than half the control."""
@@ -632,17 +663,22 @@ def render_track(
 ) -> dict[str, Any]:
     bin_dir = tools_dir(work)
     req = int(track["request"], 16)
-    log = sound_log(bin_dir, game, req, track["frames"], work)
+    pairs = (x.split(":") for x in track.get("before", "").split())
+    before = [(int(n), asked) for n, asked in pairs]
+    if before:  # the song comes that much later in the log
+        lead = max(n for n, _ in before)
+        game = game | {"inject_frame": game["inject_frame"] + lead}
+    log = sound_log(bin_dir, game, req, track["frames"], work, before)
     events = read_log(log)
-    f0 = first_music_frame(events, game["inject_frame"])
+    f0 = first_music_frame(events, game)
     if f0 is None:
         raise ValueError(f"{track['name']}: request {track['request']} played nothing")
     if track.get("oneshot"):
         return render_oneshot(track, game, out_dir, work, bin_dir, log, events, f0)
     if track.get("loop") == "musical":
-        loop = find_musical_loop(events, f0)
+        loop = find_musical_loop(events, f0, slack=int(bool(game.get("driver_alone"))))
     else:
-        loop = find_loop(events, f0)
+        loop = find_loop(events, f0, not game.get("driver_alone"))
     if "period_frames" in track and loop["period_frames"] != track["period_frames"]:
         raise ValueError(
             f"{track['name']}: loop of {loop['period_frames']} frames, the survey's "
@@ -655,15 +691,25 @@ def render_track(
     loop_start = -(-start_mclk * den // num)  # first whole sample at or after S
     loop_end = loop_start + loop_len
     head_bytes = adp.loop_head_bytes(loop_start)
-    total = loop_end + head_bytes + SPLICE_WINDOW
-    if loop.get("rule") == "musical":
-        total = max(total, loop_end + loop_len)  # the whole second pass, to compare
+    total = loop_end + max(loop_len, head_bytes + SPLICE_WINDOW)  # two passes
     left, right, stats = render_pcm(
-        bin_dir, log, f0 * FRAME_MCLK, total, num, den, work / f"{track['name']}.raw"
+        bin_dir,
+        log,
+        f0 * FRAME_MCLK,
+        total,
+        num,
+        den,
+        work / f"{track['name']}.raw",
     )
+    diff = loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
     if loop.get("rule") == "musical":
-        loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
-        check_pass_difference(track["name"], loop["pass_difference"])
+        check_pass_difference(track["name"], diff)
+    elif diff["max_db"] > PASS_MAX_DB:
+        # The writes repeat but the sound does not: notes on what the chip held before.
+        raise ValueError(
+            f"{track['name']}: the loop's passes differ by {diff['max_db']} dB, over "
+            f"{PASS_MAX_DB} dB (PASS_MAX_DB)"
+        )
     rejoin = loop_start + head_bytes
     splice = max(
         max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))
@@ -777,7 +823,7 @@ def check_streams(
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--game", choices=("sor1", "sor2"), default="sor2")
+    ap.add_argument("--game", choices=("sor1", "sor2", "sor3"), default="sor2")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sv = sub.add_parser("survey")
     sv.add_argument("first", type=lambda s: int(s, 0))

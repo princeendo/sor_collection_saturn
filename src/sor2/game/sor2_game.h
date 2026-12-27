@@ -118,6 +118,9 @@ const uint8_t *sor2_data(uint32_t addr, uint32_t len);
  * code (INV-002 §2). `g_sor2_lock_bypass`: Europe at 60 Hz passes the
  * JP/EU region lock (D-132). The platform sets both before the reset. */
 extern bool g_sor2_jpeu, g_sor2_lock_bypass;
+/* The options offer VERY EASY and MANIA without the cartridge's button code
+ * (Colin, 2026-12-26). The Saturn sets it; host runs keep the cartridge's list. */
+extern bool g_sor2_all_levels;
 /* sor2_data without the fault: NULL when nothing holds all `len` bytes. */
 const uint8_t *sor2_data_or_null(uint32_t addr, uint32_t len);
 /* sor2_data without the fault: NULL when nothing holds all `len` bytes. */

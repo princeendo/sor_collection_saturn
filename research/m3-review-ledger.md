@@ -275,3 +275,34 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 43 | `490d1e3f` (branch) | 0 | 0 | Yes (7 in all, 1 in a row) | |
 | `M4.1a-ref` | 44 | `490d1e3f` (branch) | 0 | 0 | Yes (8 in all, 2 in a row) | **Done**; rebased onto main without a change to its files |
 | `M3.3-console` | 1 | `c5edb446` (branch) | 4: D-155's figure, *SoR1*'s dropped list not recorded, a code comment on CPU slots, where the line was seen | 7: two of the same; a stale open question, D-157's name reads, two figures of the all-sounds study, the first kit called present | No | Records corrected on the branch; the comment follows once the builds end |
+| `M3.3-console` | 2 | `73e222d7` (branch) | 0 | 0 | Yes (1 in all, 1 in a row) | |
+| `M3.3-console` | 3 | `73e222d7` (branch) | 1: when the shelf cannot be read after play, its error screen is not visible | 6: stale statements (EXP-0102, the M2.3 kit, a path), two gaps in the console checks | No | Being fixed on the branch |
+| `M4.1d-sound` | 1 | `9dba445b` (branch) | 7: request 0 and a fade during an effect, rests, the samples' commands, the Z80's command byte, a comment, a weak test | 1: `S3_19` repeats a silent first pass | No | With the author |
+| `M4.1d-sound` | 2 | `96e88043` (branch) | 4: a stale tool is used again, the drum notes' second byte, `$119`'s start, two gaps in the test | 2: `$119`'s start, a probe that did not run all that the record says | No | With the author |
+| `M4.1d-sound` | 3 | `804e6f43` (branch) | 1: only one of three places that ask for `$11A` is named | 1: `S3_19` starts inside its first notes, with a click | No | With the author |
+| `M3.3-console` | 4 | `aa648841` (branch) | 3: notes that name an older kit | 5: the same, and two notes that the kits made stale | No | Fixed on the branch |
+| `M4.1d-sound` | 4 | `ea90393c` (branch) | 1: the emulator probe fails on `$4xx` effects | 0 | No | Fixed on the branch |
+| `M3.3-console` | 5 | `e1cff285` (branch) | 0 | 5: states in older records that these results made stale | No | Fixed on the branch |
+| `M3.3-console` | 6 | `0b55a90c` (branch) | 1: the matrix limits the Sound Room's Synthesized to *SoR2* | 1: the same | No | Fixed on the branch |
+| `M4.1d-sound` | 5 | `04d5ab7b` (branch) | 0 | 0 | Yes (1) | |
+| `M3.3-console` | 7 | `ae2b964d` (branch) | 0 | 1: the matrix understates Europe at 50 Hz (text of 2026-12-12) | No | Fixed on the branch |
+| `M4.1d-sound` | 6 | `04d5ab7b` (branch) | 1: the log tool asks for a song at the one moment that loses its first instruments; six songs, two called silent | 0 | No | With the author |
+| `M3.3-console` | 8 | `dd5e70a6` (branch) | 0 | 1: D-155 doubles the dropped lists Colin accepted for *SoR2* (4 to 8), D-137 does not say so; two modes not measured | No | Measuring, then the record |
+| `M3.3-console` | 9 | `0b620a98` (branch) | 1: the open entry on *SoR2*'s dropped lists kept the old figures | 2: Original had 163 the day before, not about 270; the cause of the rise is not separated | No | Measuring each change by itself |
+| `M4.1c-routes` | 1 | `89bc3496` (branch) | 8: byte count of what did not run, the options routes miss the stage select, X never pressed, wording | 11: the same two, `+$DF` in Japan, the pillar's countdown, the split by stage missing, others | No | With the author; all 22 scripts replay |
+| `M4.1d-sound` | 7 | `6b1f7a6a` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M4.1d-sound` | 8 | `6b1f7a6a` (branch) | 1: `S3_0B` lacks three notes that sound with the song before's instruments | 3: a drum clears the running effect's flags, tones go on in mid-note after a pause, special mode stays on in two songs | No | With the author |
+| `M4.1c-routes` | 2 | `206b8017` (branch) | 2: the skip rule for one player is reversed; a wrong variable's name | 2: the closed line of 5.0 is slanted; Japan's further life bars left out | No | With the author |
+| `M3.3-console` | 10 | `4b52dc5a` (branch) | 1: the cause of the dropped lists is shown for Original only | 0 | No | Fixed on the branch |
+| `M3.3-console` | 11 | `b21e894c` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M3.3-console` | 12 | `b21e894c` (branch) | 0 | 0 | Yes (3 in all, 2 in a row) | **Done**; merged with main, 913 tests passed |
+| `M4.1d-sound` | 9 | `28a63be6` (branch) | 1: `S3_15` equals the game in 2 of 109 requests, not 75 | 2: the same; one command's byte the wrong way round | No | With the author |
+| `M4.1c-routes` | 3 | `4b56d21a` (branch) | 3: D-160 claims too much; a bound off by one; rules marked as run that `rules.py` does not test | 1: D-160, the same | No | With the author |
+| `M4.1c-routes` | 4 | `cf53adf2` (branch) | 1: the hold at a section's end is eleven frame waits, not ten | 0 | No | With the author |
+| `M4.1d-sound` | 10 | `fb4b9ac2` (branch) | 0 | 1: most resting tones stay silent in a fade | No | Fixed on the branch |
+| `M4.1c-routes` | 5 | `1873350b` (branch) | 0 | 0 | Yes (1 in all) | A's lead on doors 7 to 9 added to the open questions |
+| `M4.1d-sound` | 11 | `84f0d673` (branch) | 1: a fade step does not write a tone that has a note | 1: the same, and it adds an eighth of the fade | No | Fixed on the branch |
+| `M4.1d-sound` | 12 | `296c7735` (branch) | 0 | 0 | Yes (3 in all, 1 in a row) | |
+| `M4.1c-routes` | 6 | `4d1e1c34` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M4.1d-sound` | 13 | `296c7735` (branch) | 0 | 0 | Yes (4 in all, 2 in a row) | **Done**; to be merged with main |
+| `M4.1c-routes` | 7 | `4d1e1c34` (branch) | 0 | 0 | Yes (3 in all, 2 in a row) | **Done**; to be merged with main |

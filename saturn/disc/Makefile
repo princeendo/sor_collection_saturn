@@ -3,7 +3,7 @@
 # work directory by the script (flat), as the diagnostic builds do.
 include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 
-COMMON_SRCS := sat_crc32.c sat_hw.c sat_video.c sat_pad.c sat_pak.c sat_pak_table.c sat_spak.c sat_bup.c sat_save.c \
+COMMON_SRCS := sat_crc32.c sat_hw.c sat_video.c sat_pad.c sat_cd.c sat_pak.c sat_pak_table.c sat_spak.c sat_bup.c sat_save.c \
 	sat_exec.c sat_heap.c exec_switch.sx
 # Games: dual-mode audio (M0.3); ym_scsp.c is the Synthesized backend (§4.2).
 GAME_SRCS := sat_audio.c ym_scsp.c sat_sound_provider.c
@@ -32,9 +32,7 @@ SH_CFLAGS += -DSOR_GAME_ID=1 -DSOR1_SLICE -DSOR1_RENDER -DSOR2_SAT_IO_NO_BOUNDAR
 	-DSAT_VIDEO_WHILE_PLOTTING=sor1_sat_sound_work \
 	-DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
 SH_LDFLAGS += $(NOLTO_OBJS) -Wl,--wrap=sor1_pads_read
-# Every start of a disc read goes through sor1_sat_cd.c, which counts it.
-SH_CFLAGS += $(foreach f,cd_block_cmd_disk_play cd_block_sectors_read cdfs_filelist_root_read \
-	cdfs_filelist_read,-D$(f)=sor1_$(f))
+SH_CFLAGS += -DSAT_CD_NOTE_PLAY=sor1_sat_load_note_read # counts the starts of a disc read
 else
 SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=1

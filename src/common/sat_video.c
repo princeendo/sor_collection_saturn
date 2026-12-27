@@ -28,22 +28,24 @@ static volatile uint16_t s_vin_ticks; /* timer when the last commit's VBlank cam
 #endif
 static vdp1_cmdt_t s_base[3] __aligned(32);
 static bool s_text;
+static vdp2_registers_t s_text_regs; /* VDP2 as the first sat_video_text_init left it */
 static bool s_v1_at_commit; /* Yaul's variable interval: plot at the commit */
 static bool s_v1_swap_due;  /* the plot had ended at the last VBlank-in: its frame change comes at the next VBlank-out */
 
 /*
  * Yaul's variable interval erases the VDP1 frame buffer only in VBlank
- * (TVMR.VBE with FBCR 3): a 320-wide erase gets through about 197 of the
- * 224 lines before the VBlank ends (D-113), and the rows below keep old
- * sprites. Manual mode cannot also erase during display on the VBlank that
- * changes the buffers. So in that mode a list starts with a polygon that
- * clears the bottom rows (from V1_CLEAR_FIRST_ROW, a margin over the
- * VBlank erase), in the erase colour (0, transparent to VDP2), whenever the
- * list last plotted into the same buffer reached those rows. A list that
- * did not leaves them clear, and the polygon's VDP1 time is saved (title
- * and menu frames, where a frame near 100% busy commits late).
+ * (TVMR.VBE with FBCR 3): before the VBlank ends, a 320-wide erase gets
+ * through about 197 of the 224 lines in Mednafen (D-113) and about 191 on
+ * a console (D-155), and the rows below keep old sprites. Manual mode
+ * cannot also erase during display on the VBlank that changes the buffers.
+ * So in that mode a list starts with a polygon that clears the bottom rows
+ * (from V1_CLEAR_FIRST_ROW: 15 rows, about 3 lines of time, above the
+ * console's end), in the erase colour (0, transparent to VDP2), whenever
+ * the list last plotted into the same buffer reached those rows. A list
+ * that did not leaves them clear, and the polygon's VDP1 time is saved
+ * (title and menu frames, where a frame near 100% busy commits late).
  */
-#define V1_CLEAR_FIRST_ROW 192
+#define V1_CLEAR_FIRST_ROW 176
 #define V1_CLEAR_CMDS      3u
 static vdp1_cmdt_t s_v1_clear[V1_CLEAR_CMDS] __aligned(32);
 static int16_t s_v1_bottom[2]; /* lowest row each buffer's last list reached */
@@ -404,7 +406,17 @@ sat_video_text_init(void)
     dbgio_init();
     dbgio_dev_default_init(DBGIO_DEV_VDP2_ASYNC);
     dbgio_dev_font_load();
+    if (!s_text) s_text_regs = *vdp2_regs_get();
     s_text = true;
+}
+
+void
+sat_video_text_again(void)
+{
+    *vdp2_regs_get() = s_text_regs;
+    vdp2_scrn_display_clear();
+    sat_video_init();
+    sat_video_text_init();
 }
 
 void

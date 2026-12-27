@@ -254,8 +254,8 @@ list whenever the buffer's previous list reached those rows. The held
 pictures at 7462 and 15000 now match the reference in every pixel, and
 rule 3's same-frame sprites are kept. The gate now checks pictures during Stage 1
 play (`stage1_pictures_match`: ticks 4260, 7462 and 15230, all 0 differ).
-Still open: how far a console's VBlank erase reaches (row 192 is 5 rows
-above Mednafen's 197).
+On Colin's console it reaches about row 190 (D-155, 2026-12-26), so the
+polygon now starts at row 176. Still open: that this is enough there.
 [Review](../research/m2.2b-sor2-slice.md#review-2026-12-06-m22b-reopened).
 
 ## Two accepted late Stage 1 commits (M2.2b, tracked)
@@ -347,13 +347,17 @@ about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
 
 ## SoR2 VDP1 plot margin in crowded frames (M2.3-verify, 2026-12-10)
 
-**Open (Emulator).** On the whole 2P route, VDP1 overruns and drops lists:
-- Streamed: 5 overruns, 4 dropped lists;
-- Synthesized: 16 and 16;
-- Display Original: 287 and 270.
+**Open (Emulator).** On the whole 2P route (stock cartridge), VDP1 overruns and drops lists:
 
-(These are the figures after this session's two fixes, against 18/12,
-~46/39 and 338/304 before.)
+| Mode | Accepted 2026-12-11 | On the kit `SOR1-M33D` (2026-12-26, D-137) |
+| --- | --- | --- |
+| Streamed | 5 overruns, 4 dropped lists | 8 and 8 |
+| Synthesized | 16 and 16 | 24 and 24 |
+| Display Original | 287 and 270 | 299 and 276 |
+
+The day before the kit's changes it was 4, 16 and 163 dropped lists. D-155's clearing polygon, which starts higher, and the new disc reads take the time: with Display Original mostly the polygon, in Streamed both alike (D-137).
+- **To try once the kit has shown on the console that row 176 leaves no line:** a clearing from row 184, still 7 rows above the line at 191. In the
+  emulator the kit's code then drops 7 lists in Streamed (8) and 234 with Display Original (276).
 
 **Accepted by Colin (2026-12-11)** as an open item.
 - A drop holds the sprites for one frame and skips one pose. It is
@@ -376,7 +380,10 @@ Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.
 
 ## Why the collection disc did not load on the console (EXP-0101, 2026-12-17)
 
-**Open (Emulator).** The M2.3-hardware kit did not load on Colin's Saturn
+**Partly settled (Hardware, 2026-12-26).** `SOR1-M33`, which has the reset, starts on Colin's Saturn and reads the disc's root directory; it then failed
+to read its first file (the next section). No console run compares it with the build that had no reset. What was open before:
+
+The M2.3-hardware kit did not load on Colin's Saturn
 with a Satiator, but it boots in Mednafen (US and JP BIOS) and in Emir. The
 leading cause (H1) is CD block state left by the BIOS or the Satiator menu:
 the collection never reset the CD block, and libyaul's sector read assumes
@@ -387,11 +394,20 @@ table (`bins[]` is rebuilt from MANIFEST.BIN on every boot) (H3), and
 Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
 - Also open (H6): libyaul fails a command whose reply has a non-zero
   play repeat count in CR1's low nibble, so every read would fail; the
-  console's value after the BIOS boot is unknown. The directory read
+  console's value after the BIOS boot is unknown. (2026-12-26: 0 when the
+  root was read, or that read would never have ended. `sat_cd.c` ignores it.) The directory read
   would then never end; `SOR2-M23-TRACE` shows it as grey instead of
   blue.
-- Settles with: `SOR2-M23` on the console. If it stays black, boot
+- No longer worth a run: that kit is overtaken by the kit of `M3.3-hardware`. What would settle it: `SOR2-M23` on the console. If it stays black, boot
   `SOR2-M23-TRACE` and note the back-screen colour (the boot stage).
+
+## Which fault kept the collection from reading a file on the console (EXP-0102, 2026-12-26)
+
+**Open (Hardware: the symptom, and that the rewritten reads cure it).** On Colin's Saturn the first file read, `MANIFEST.BIN`, failed, after the root directory had been read. Several causes are possible, among them
+that libyaul sends the next command while the CD block still works on a filter command ([EXP-0102](../research/experiments/EXP-0102/README.md), D-154).
+The reads were rewritten against all but a drive that does not deliver the place, and that code reads the disc on the same console (`SOR1-M33B`). Which part of the change cured it is not known.
+- Settles with (if it still matters): kits with one part of the change each, on the console.
+- A CD block ROM image would let Ymir run the block's own program; there is none here.
 
 ## SoR1's own crash on hit type $0A (M3.1b-routes, 2026-12-22)
 
@@ -426,31 +442,33 @@ the Saturn. All 26 are rendered again without it
 - The new files are in `local/m23-audio` and `local/m22b-slice/audio`. `bgm_tables.json` has their
   SHA-256, so a disc build refuses a copy of the old ones.
 - **Done 2026-12-23:** the 25 looping songs pass in Mednafen on both carts, all 26 files start at zero,
-  and the `M2.3-hardware` kit holds them ([record](../research/m2.3-hardware-signoff.md)). Not heard on the Saturn yet.
+  and the `M2.3-hardware` kit holds them ([record](../research/m2.3-hardware-signoff.md)). Colin has played *SoR2* through with these files (`SOR1-M33B`, 2026-12-26); nobody has listened for the step itself on the console.
 
 ## A CD read that never gets its sector (M1.2 review, 2026-12-24)
 
-`sat_pak_read` (`src/common/sat_pak.c`) uses Yaul's `cd_block_sectors_read`, which waits for sectors with no time limit
+**Mostly mended (EXP-0102, 2026-12-26):** a file read now gives up after four tries of 5 seconds without a sector, and shows an error. *SoR2*'s pack read under playing music
+gives up too. Not seen on the console. Before:
+
+`sat_pak_read` (`src/common/sat_pak.c`) used Yaul's `cd_block_sectors_read`, which waits for sectors with no time limit
 ([discoveries](discoveries.md)). If the CD block takes the command and then delivers nothing, for example with the lid open,
 the launcher or a game would stay on its loading screen and show no message.
 
 - **Not shown:** it comes from reading the code. In Mednafen a damaged sector is still delivered, and the CRC check then stops the load as it should.
-- **To settle:** open the lid during a load on the Saturn, when a console run is planned anyway (`M3.3-hardware` at the latest). If it hangs, give the
-  shared read a time limit; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+- **To settle:** open the lid during a load on the Saturn, when a console run is planned anyway (`M3.3-hardware` at the latest). If it hangs, the limits do not work there.
 
 ## *SoR2*'s commits longer than a VBlank (M3.3-video, 2026-12-25)
 
 *SoR1* queued more VDP2 words than a VBlank can take at 16 screen changes a game, so the end of the writing ran into the shown picture; its build now has the display off for that frame
 ([record](../research/m3.3-video.md)). *SoR2* uses the same queue without that rule, and its loads were not measured.
 
-- **To settle:** count `queue_spill` and the display flag over *SoR2*'s two-player route. If a lit frame is hit, compile the rule for *SoR2* too; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+- **To settle:** count `queue_spill` and the display flag over *SoR2*'s two-player route. If a lit frame is hit, compile the rule for *SoR2* too; that changes `SOR2.BIN`, so not while Colin tests the present kit.
 
 ## A save that the BIOS cannot read is replaced (M3.3-user review, 2026-12-25)
 
 `sat_bup_load` starts with the defaults when the read of an existing `SOR_COLL_01` fails, as it does without a record, and the next save then overwrites the record. This is older than `M3.3-user` and the same in every program.
 
 - **Not shown:** it comes from reading the code; no BIOS read error was made.
-- **To settle:** decide whether a read error should stop saving for the session. That changes `LAUNCHER.BIN` and `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+- **To settle:** decide whether a read error should stop saving for the session. That changes `LAUNCHER.BIN` and `SOR2.BIN`, so not while Colin tests the present kit.
 
 ## *SoR2* leaves held notes sounding while it returns to the shelf (M3.3-audio review, 2026-12-25)
 
@@ -458,7 +476,12 @@ the launcher or a game would stay on its loading screen and show no message.
 shelf's own sound reset, and on a retry or halt screen for as long as it stays. *SoR1* had the same and now ends them (`sor1_sat_sound_end`).
 
 - **Not shown for *SoR2*:** it comes from reading the code; *SoR1*'s was heard in a recording.
-- **To settle:** call the same few writes in *SoR2*. That changes its game code, so not before `M2.3-hardware` is signed off.
+- **To settle:** call the same few writes in *SoR2*. That changes its game code, so not while Colin tests the present kit.
+
+## An option that plays every *SoR2* effect (Colin's idea, 2026-12-26)
+
+The cartridge leaves out about a fifth of its hit sounds (D-156). Four effects at once would fit in Streamed mode and be enough on one route, by a model.
+Open: the time it takes in the busiest frames, the level, and whether voices should overlap. [Study](../research/all-sounds-option.md).
 
 ## *SoR3*: doors 7 and 8 of 5.0, and section 5.3 behind door 8 (M4.1c-routes, 2026-12-26)
 
