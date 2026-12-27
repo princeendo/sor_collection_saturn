@@ -2,19 +2,19 @@
   "milestone": "M3.3-hardware",
   "title": "native SoR1 console sign-off",
   "staged_date": "2026-12-26",
-  "source_commit": "251fd636, EXP-0102's fix, D-155's and D-157's, all SoR2 levels",
-  "kit_dir": "build/hardware-m33c-sor1/",
+  "source_commit": "d435c235, EXP-0102's fix, D-155's and D-157's, all SoR2 levels, readable retry screen",
+  "kit_dir": "build/hardware-m33d-sor1/",
   "signoff_record": "research/m3.3-hardware-signoff.md",
   "caveat": "One image holds everything: the edition, sound and display are chosen on the launch card. SoR3 is a placeholder. Satiator read times say nothing about a pressed CD's.",
   "images": [
     {
-      "folder": "SOR1-M33C",
+      "folder": "SOR1-M33D",
       "starts_as": "the whole collection: SoR1 and SoR2 native, USA, Streamed, Smooth",
       "build_setting": "none",
-      "bin_sha256": "41516b03c0d17be3c717399432ae8d0ea6e2ae784efade8e24c3df83b933d881",
+      "bin_sha256": "ed23c559b7988c698c51bc9fe22f8ec5748675e290ea6d3e3ac84dce2e4680cf",
       "cue_sha256": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
-      "game_bin_sha256": "4e981c685cb5e8de95284e54714af333c6274fe1288c152fef7b50fa432a9713",
-      "launcher_bin_sha256": "484b5939ebbacea40bbc8539151fe14f8a87a5964eb18fd10b6c1bb15b7b6bf2"
+      "game_bin_sha256": "47cf0e71e4a4b7e5639a8f10af2dcee60b678fe8a1d4bd5bfaebce9d841f920c",
+      "launcher_bin_sha256": "1082b57708e1513f135444cdeb56c0c607fa57a5c75e0377add7cde534e7bd5f"
     }
   ],
   "groups": [
@@ -26,28 +26,28 @@
           "number": "1",
           "title": "Boot",
           "how": "Before you start, look at the saves in the Saturn's memory manager. Cold boot: the shelf appears. If the screen stays black, wait a full minute before you switch off. If a red screen with text appears, take a photo of the whole screen: its three cd lines name the step that failed.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "2",
           "title": "SoR1 starts",
           "how": "Press A on Streets of Rage: the launch card opens. Set EDITION to USA, START AT to TITLE, AUDIO to STREAMED and DISPLAY to SMOOTH (the card remembers the choices a game was last started with), then press Start. Note roughly how many seconds pass until the game's first picture. The game reaches its title with music. Start a 1-player game.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "3",
           "title": "Pads and pause",
-          "how": "Play Round 1. Start opens a menu: Resume, 1P PAD, 2P PAD, AUDIO, Return to shelf. With 1P PAD on QOL, X does the back attack (B+C). Resume continues at once.",
-          "image": "SOR1-M33C",
+          "how": "Play Round 1. Start opens a menu: Resume, 1P PAD, 2P PAD, AUDIO, Return to shelf. With 1P PAD on QOL, X does the back attack (B+C). Resume continues at once. No broken line runs across the picture near its bottom, at the figures' feet: the kit SOR1-M33B had one.",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "4",
           "title": "Two players",
           "how": "Press Start on pad 2 in Round 1 (or start a 2-player game). Both pads answer. Throw your partner once. Each player calls the police once (A): two different weapons. Note any slowdown, missing sprites or lost sound.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge",
           "tall": true
         },
@@ -55,14 +55,14 @@
           "number": "5",
           "title": "Music and effects (Streamed)",
           "how": "In play, hits and voices sound over the music. Songs start up to about half a second late; that is known. Then the loop: on the shelf press Down, open the Sound Room, press Z until STREETS OF RAGE is shown and play Big Boss for a little over a minute, until LOOP counts up. No gap or click there.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "6",
           "title": "Between stages",
-          "how": "Finish Round 1, or more. The bonus and the next stage come up. The picture holds for a moment at a screen change; note any hold longer than about a quarter of a second, or garbage.",
-          "image": "SOR1-M33C",
+          "how": "Finish Round 1 and play a little of Round 2, or more. The bonus and the next stage come up. The picture holds for a moment at a screen change; note any hold longer than about a quarter of a second, or garbage. On Round 2's street look at the left edge: the wall and the pavement reach it, with no open strip. SOR1-M33B had one, 8 dots wide.",
+          "image": "SOR1-M33D",
           "cart": "no cartridge",
           "tall": true
         }
@@ -76,7 +76,7 @@
           "number": "7",
           "title": "Synthesized sound",
           "how": "On the launch card set AUDIO to SYNTH and play Round 1. Note wrong notes, silence or a hang. Then pause, change AUDIO to STREAMED, resume; and back. The music starts again and effects keep playing. Afterwards set AUDIO back to STREAMED on the card.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge",
           "tall": true
         },
@@ -84,21 +84,21 @@
           "number": "8",
           "title": "Original display",
           "how": "Set DISPLAY to ORIGINAL. In crowded fights sprites flicker or lose slices as on the Genesis. No garbage, and a clean bottom edge. Afterwards set DISPLAY back to SMOOTH.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "9",
           "title": "Japanese edition",
           "how": "Set EDITION to JAPAN. Bare Knuckle's title and texts appear. Play a little of Round 1. Afterwards set EDITION back to USA and start the game once, so that the choice is kept: Japan has its own score table.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "10",
           "title": "Sound Room",
           "how": "On the shelf press Down, choose Sound Room. A plays a song, Y changes streamed and synthesized while it plays, X plays an effect or sample, Z changes the game. B goes back.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         }
       ]
@@ -111,21 +111,21 @@
           "number": "11",
           "title": "Return to the shelf",
           "how": "In a stage hold L+R+Start: the shelf comes back. Try Return to shelf in the pause menu as well. No note goes on sounding.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "12",
           "title": "SoR1 to SoR2 and back",
-          "how": "Start SoR2 from the shelf, play a little, L+R+Start, start SoR1 again. Do it twice. Both play normally with their music. In SoR2 look for the two faults of the kit before: no broken line runs across the picture near its bottom, and at STAGE CLEAR the three bonus rows end at the same column. SoR2's OPTIONS offer VERY EASY and MANIA without a button code.",
-          "image": "SOR1-M33C",
+          "how": "Start SoR2 from the shelf, play a little, L+R+Start, start SoR1 again. Do it twice. Both play normally with their music. In one of the SoR2 games finish Stage 1 and look for the two faults of SOR1-M33B: no broken line runs across the picture near its bottom, and at STAGE CLEAR the three bonus rows end at the same column. SoR2's OPTIONS offer VERY EASY and MANIA without a button code.",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         },
         {
           "number": "13",
           "title": "Saves",
           "how": "Get a score on SoR1's table, and note the stage reached. Power off and on. HIGH SCORES on the launch card and the game's own table show it; START AT offers the stage. SoR2's scores are still there, and the memory manager still shows every other save.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge",
           "tall": true
         }
@@ -139,14 +139,14 @@
           "number": "14",
           "title": "Boot and play",
           "how": "Repeat checks 1, 2 and 4, and go through one stage change.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "4 MiB cartridge"
         },
         {
           "number": "15",
           "title": "Saves and switching",
           "how": "Repeat checks 11 to 13.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "4 MiB cartridge"
         }
       ]
@@ -159,7 +159,7 @@
           "number": "16",
           "title": "Lid open during a load",
           "how": "Only if your setup lets you. Start SoR1 from its launch card and open the lid at once, while LOADING shows or on the screen after it, before the game's first picture. (Later is too late: the game reads all its data here, and then only music.) Wait 10 seconds, close it, and give it two minutes. Note what happens: it goes on, an error screen, or it hangs. Any answer is useful; this is not a pass or fail of the game.",
-          "image": "SOR1-M33C",
+          "image": "SOR1-M33D",
           "cart": "no cartridge"
         }
       ]

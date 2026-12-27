@@ -394,7 +394,7 @@ Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
   root was read, or that read would never have ended. `sat_cd.c` ignores it.) The directory read
   would then never end; `SOR2-M23-TRACE` shows it as grey instead of
   blue.
-- No longer worth a run: that kit is overtaken by `SOR1-M33C`. What would settle it: `SOR2-M23` on the console. If it stays black, boot
+- No longer worth a run: that kit is overtaken by `SOR1-M33D`. What would settle it: `SOR2-M23` on the console. If it stays black, boot
   `SOR2-M23-TRACE` and note the back-screen colour (the boot stage).
 
 ## Which fault kept the collection from reading a file on the console (EXP-0102, 2026-12-26)
