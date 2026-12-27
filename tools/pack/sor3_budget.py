@@ -428,21 +428,23 @@ class Section:
     art: list[Span]  # DMA art of its kinds, players left out
     entries: tuple[int, int, int, int] = 0, 0, 0, 0  # load, play, data, all other
 
-    def packs(self, players: Iterable[Animations] = ()) -> list[int]:
+    def packs(self) -> list[int]:
         """Its packs: the set-up's streams, which can go once they are in VRAM and work
-        RAM; the streams of play; what is uncompressed, less the enemy's art that a
-        player's pack already holds. sor2_data.c looks for streams and for cartridge
-        bytes in different packs, by their kind."""
-        have = merge(x for p in players for x in p.art)
+        RAM; the streams of play; what is uncompressed, an enemy's art too that a
+        player's pack also holds. sor2_data.c looks for streams and for cartridge bytes
+        in different packs, by their kind."""
         load, play, data, other = self.entries
-        plain = self.moving + self.data + self.frames
-        plain += size(without(merge(self.art), have))
+        plain = self.moving + self.data + self.frames + size(merge(self.art))
         parts = (self.load, load), (self.play, play), (plain, data + other)
         return [n + index(many) if n else 0 for n, many in parts]
 
-    def taken(self, players: Iterable[Animations] = (), first: int = 0) -> int:
-        """Its packs in whole sectors, or those from `first` on."""
-        return sum(sectors(n) for n in self.packs(players)[first:])
+    def taken(self, in_play: bool = False) -> int:
+        """Its packs in whole sectors: all, or what is left after the set-up."""
+        every = [sectors(n) for n in self.packs()]
+        if sum(every) > ROOM:  # its data is a fourth pack
+            steps = self.two_steps()
+            return steps["in_play"] if in_play else steps["first"] + steps["second"]
+        return sum(every[in_play:])
 
     def two_steps(self) -> dict[str, int]:
         """Of a place that does not fit at once, in whole sectors: what its set-up
@@ -474,8 +476,7 @@ def worst(section: Section, players: Mapping[int, Animations]) -> tuple[int, int
     and which: a second player of the same kind uses the first one's pack."""
     return max(
         (
-            sum(sectors(pack(players[k])) for k in {a, b})
-            + section.taken(players[k] for k in {a, b}),
+            sum(sectors(pack(players[k])) for k in {a, b}) + section.taken(),
             *(a, b),
         )
         for a in players
@@ -487,7 +488,7 @@ def worst(section: Section, players: Mapping[int, Animations]) -> tuple[int, int
 def followed(sections: Mapping[str, Section]) -> list[tuple[int, str, str]]:
     """What a section leaves free, in play, with another of its stage read ahead."""
     return sorted(
-        (ROOM - a.taken(first=1) - b.taken(), one, two)
+        (ROOM - a.taken(in_play=True) - b.taken(), one, two)
         for one, a in sections.items()
         for two, b in sections.items()
         if one != two and one[0] == two[0] and "." in one and "." in two

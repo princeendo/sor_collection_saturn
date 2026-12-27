@@ -23,6 +23,7 @@ from tools.pack.sor3_budget import (
     cartridges,
     crowd,
     faults,
+    followed,
     left_over,
     main,
     missing,
@@ -32,6 +33,7 @@ from tools.pack.sor3_budget import (
     program,
     ready,
     record,
+    sectors,
     span_list,
     spans_of,
     uses,
@@ -118,23 +120,33 @@ def player(start: int, art: int) -> Animations:
     return Animations([0], 1, [(0, 100)], [(start, start + art)])
 
 
-def test_the_worst_pair_counts_a_shared_enemy_once_and_a_double_once() -> None:
+def test_the_worst_pair_counts_a_shared_enemy_twice_and_a_double_once() -> None:
     players = {0: player(0, 9000), 2: player(100_000, 5000)}
     assert pack(players[0]) == 9100 + 32 + 2 * 19
-    # An enemy with player 0's art: dearest when two others play, or he with someone.
+    # An enemy with player 0's art: the section's pack holds it, whoever plays.
     foe = Section(10, 20, 30, 40, 40, [(0, 9000)], (1, 2, 3, 4))
     # Three packs, each with its header and its entries.
     assert foe.packs() == [10 + 51, 20 + 70, 9110 + 165]
-    assert foe.packs([players[0]]) == [61, 90, 110 + 165]
-    assert (foe.taken(), foe.taken(first=1)) == (7 * SECTOR, 6 * SECTOR)
+    assert (foe.taken(), foe.taken(in_play=True)) == (7 * SECTOR, 6 * SECTOR)
     assert Section(0, 0, 0, 40, 0, [], (0, 0, 1, 0)).packs() == [0, 0, 91]
-    assert worst(foe, players) == ((5 + 3 + 3) * SECTOR, 0, 2)
+    assert worst(foe, players) == ((5 + 3 + 7) * SECTOR, 0, 2)
     assert worst(foe, {2: players[2]}) == ((3 + 7) * SECTOR, 2, 2)
     # Uncompressed data with the set-up's streams, the rest after it.
     foe.art = [(0, 2 * SECTOR)]
     assert foe.two_steps() == {
         **{"first": 2 * SECTOR, "second": (3 + 1) * SECTOR, "in_play": 5 * SECTOR},
     }
+    # So many bytes that it needs the two steps: the data's own pack counts everywhere.
+    foe.art = [(0, ROOM)]
+    steps = foe.two_steps()
+    assert foe.taken() == steps["first"] + steps["second"]
+    assert foe.taken(in_play=True) == steps["in_play"]
+    assert foe.taken() == sum(map(sectors, foe.packs())) + SECTOR
+    small = Section(0, 0, 0, 40, 0, [], (0, 0, 1, 0))
+    assert followed({"2.0": small, "2.2": foe}) == [
+        (ROOM - SECTOR - foe.taken(), "2.0", "2.2"),
+        (ROOM - steps["in_play"] - SECTOR, "2.2", "2.0"),
+    ]
 
 
 def test_the_regions_meet_and_high_wram_adds_up() -> None:

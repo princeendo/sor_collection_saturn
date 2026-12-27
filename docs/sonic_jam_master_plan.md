@@ -556,7 +556,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
 - **`M4.2` 100% Static C Decompilation of *SoR3* (`src/sor3/`):**
   - Enumerate 100% of *SoR3*'s code & jump tables (`gsaurus/sor-disassemblies` read-only lead) across USA, Japan (*Bare Knuckle III*), and Europe editions; isolate regional logic/table deltas cleanly behind `edition_id`.
-  - **Gate before the bulk lift** (promised to Colin, 2026-12-27): raise the 400 KiB image limit for *SoR3* (§3.2), build the first few hundred lifted instructions for the Saturn, and measure the bytes an instruction and the speed with the tables in Low WRAM and the list of spans in High WRAM. If either misses the [budget's](../research/m4.1e-sor3-budget.md) estimate, ask Colin before going further.
+  - **Before the bulk lift** come the larger image (§3.2) and the size and speed gate promised to Colin, both in the [`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay).
   - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching routes (stage words 4 to 7), 4 endings (3 in Japan)), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
 - **`M4.3` Saturn Video, Dual-Mode Audio (Streamed + Synth) & QoL:**
   - Map *SoR3*'s per-cell (`reg 11 = $02`) and per-line (`$03`) scrolling onto VDP2 `NBG0`/`NBG1`.
