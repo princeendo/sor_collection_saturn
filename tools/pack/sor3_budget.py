@@ -3,15 +3,17 @@
     OUT=/new/folder ./invenv.sh python -m tools.pack.sor3_budget [STEP ...]
 
 `record` builds sor3_budget.c and runs the 22 games of M4.1c and, apart from them, every
-section, scene and screen asked for by writing work RAM ("asked for"). `spans` reads
+section, scene and screen asked for by writing work RAM ("asked for"). `sound` asks the
+sound driver alone for every song and effect, and notes what it reads. `spans` reads
 what they left in OUT and the three cartridges, and notes the packs' spans there.
 `searches` plays the 22 games once more and counts how often a read leaves the span of
 the read before. `report` reads it all and writes sor3_layout.json and
-research/m4.1e-sor3-budget.json. Without a word: all four. It stops at a cartridge that
-is not the known one, a run that does not end as expected, a step left out, and when the
-record and the layout do not agree (missing(), faults(), partition(), STRAY and the
-holes that animations() finds). Constants that other records measured are named with
-their record.
+research/m4.1e-sor3-budget.json. Without a word: all five. It stops at a cartridge or
+a route that is missing, a cartridge that is not the known one, a run that does not end
+as expected, a step left out, a pack larger than its region, and when the
+record and the layout do not agree (missing(), faults(), partition(), unheard(), STRAY
+and the holes that animations() finds). Constants that other records measured are named
+with their record.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import json
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 from array import array
@@ -38,6 +41,11 @@ from tools.pack.sor2_census import fill_runs
 
 ROOT = Path(__file__).resolve().parents[2]
 ROUTES = ROOT / "research/m4.1c-routes"
+RECORDED = {
+    "us": "1p-axel 1p-roo 1p-skate 2p attract battle join options shiva",
+    "jp": "1p-axel 1p-roo 1p-sammy 2p ash-shiva attract battle join options",
+    "eu": "1p-axel 2p attract late",
+}
 EDITIONS = {
     "us": ("ntsc-u", "streets-of-rage-3-usa.md"),
     "jp": ("ntsc-j", "bare-knuckle-3-japan.md"),
@@ -50,7 +58,7 @@ SHA256 = {
 }
 # Asked-for runs in which the 68000 faults: the game never enters 6.0 (M4.1a).
 FAULTS = {(e, f"play-6.0-{pair}") for e in ("us", "eu") for pair in "6A"}
-STEPS = ("record", "spans", "searches", "report")
+STEPS = ("record", "sound", "spans", "searches", "report")
 SECTIONS = (3, 3, 3, 3, 8, 8, 5, 4)
 MENU = "250:- 6:S 114:- 6:S 114:- 6:S 114:- 6:S 114:- 60:-"  # 790 frames
 POKE = 791
@@ -65,9 +73,10 @@ def build(out: Path) -> None:
         for n in ["m68k", "md_bus", "md_vdp", "md_render", "md_dac"]
     ]
     flags = "-std=c11 -Wall -Wextra -Werror -O2 -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN"
-    source = str(ROOT / "tools/pack/sor3_budget.c")
-    command = ["clang", *flags.split(), f"-I{core}", source, *parts]
-    subprocess.run([*command, "-o", str(out / "budget")], check=True)
+    for name, others in (("budget", parts), ("budget_sound", parts[:1])):
+        source = str(ROOT / f"tools/pack/sor3_{name}.c")
+        command = ["clang", *flags.split(), f"-I{core}", source, *others]
+        subprocess.run([*command, "-o", str(out / name)], check=True)
 
 
 def presses(frames: int, buttons: str, seed: int) -> str:
@@ -110,7 +119,10 @@ def pokes(edition: str) -> Iterator[tuple[str, list[str], str]]:
 
 
 def routes(edition: str) -> Iterator[tuple[str, list[str], str]]:
-    for path in sorted(ROUTES.glob(f"{edition}-*.txt")):
+    for name in RECORDED[edition].split():
+        path = ROUTES / f"{edition}-{name}.txt"
+        if not path.is_file():
+            raise SystemExit(f"{path}: this route is missing")
         found = re.search(r"^# options: (.*)$", path.read_text(), re.M)
         assert found, path
         options = found[1].split()[:-1]  # the last is the console
@@ -124,6 +136,36 @@ def cartridges(folder: Path) -> None:
             raise SystemExit(f"{path}: this cartridge is missing")
         if hashlib.sha256(path.read_bytes()).hexdigest() != SHA256[edition]:
             raise SystemExit(f"{path}: not the known cartridge (SHA-256)")
+
+
+def listen(out: Path) -> None:
+    """Every song and effect alone, and then the six commands, on the driver alone:
+    what the 68000 reads, a line for each run. The USA's cartridge: edition() stops
+    when another has other bytes there."""
+    cart = ROOT / "local/inputs" / EDITIONS["us"][1]
+    used = [n for n, _ in entries(cart.read_bytes())]
+    songs = [n for n in used if n < FIRST_EFFECT]
+    # As research/m4.1d-probes/features.py: $11E loops late, $4xx are the PSG's.
+    jobs = [(n, 52_000 if n == 0x1E else 30_000, f"60:{0x100 + n:X}") for n in songs]
+    jobs += [
+        (n, 3_000, f"60:{(0x400 if n >= 0xA0 else 0x300) + n:X}")
+        for n in used
+        if n >= FIRST_EFFECT
+    ]
+    commands = "60:101 300:340 300:4A0 310:0 400:2 500:3 800:4 1100:5 1200:102 1300:1"
+
+    def heard(job: tuple[int, int, str]) -> str:
+        n, frames, asked = job
+        command = [str(out / "budget_sound"), str(cart), str(frames), "/dev/null"]
+        done = subprocess.run(
+            [*command, *asked.split()], capture_output=True, text=True, check=True
+        )
+        read = [x.split()[1:] for x in done.stdout.splitlines() if x[:5] == "read "]
+        return " ".join([str(n), *(f"{a}+{length}" for a, length in read)])
+
+    with ThreadPoolExecutor(3) as pool:
+        lines = list(pool.map(heard, [*jobs, (-1, 3_000, commands)]))
+    (out / "sound.txt").write_text("\n".join(lines) + "\n")
 
 
 def as_expected(edition: str, name: str, status: int, line: str) -> bool:
@@ -202,7 +244,19 @@ PLAYERS = {0: "Ash", 2: "Shiva", 4: "Zan", 6: "Axel", 8: "Blaze", 0xA: "Skate"}
 PLAYERS[0xC] = "Roo"
 PICTURES = {"us": 0x1D4A, "eu": 0x1D4A, "jp": 0x2D1C}  # animation bases by kind * 2
 PROGRAM = 0x50000  # code and its tables lie below
+# The sound's part: the driver, the Z80's program, the table of requests; then the songs
+# and the effects. NUMBERS, read in the driver's code (M4.1d, 2): the carriers of an
+# algorithm; volumes, pitches, periods and envelopes. The rest between its code is not
+# data for C: jump tables, a name.
 SOUND = 0x1A8000, 0x200000
+NUMBERS = [(0x1A9084, 0x1A908C), (0x1A9EFA, 0x1A9FAE)]
+Z80 = 0x1A9FAE
+REQUESTS = 0x1AA6E4
+FIRST_EFFECT = 0x40
+# Levels of the "instrument" at address 0, which is what a track has after the driver's
+# start. $100, $102, $103, $105 and $10B read them when no other song came before.
+NO_INSTRUMENT = 4, 8
+BANKS = 0x1D0000  # the samples
 
 
 def merge(spans: Iterable[Span]) -> list[Span]:
@@ -370,14 +424,16 @@ def unpacked(rom: bytes, stream: Stream) -> tuple[int, int] | None:
 
 # ------------------------------------------------------------------------ the budget
 
-# Low WRAM, up to the stream's ring: two slots for players, the program's tables, the
-# section. A slot takes the largest player, a section what is left.
+# Low WRAM, up to the stream's ring: two slots for players, the core (the program's
+# tables and the sound's, without the songs), the section. A slot takes the largest
+# player, a section what is left. In Synthesized the songs lie in the ring.
 SLOT = 107 * SECTOR
-CORE = 46 * SECTOR
+CORE = 48 * SECTOR
+RING = 64 * SECTOR  # SAT_LOW_STREAM_SIZE
 REGIONS = {"player 1": 0x00200000, "player 2": 0x00200000 + SLOT}
 REGIONS["core"] = REGIONS["player 2"] + SLOT
 REGIONS["section"] = REGIONS["core"] + CORE
-REGIONS["end"] = 0x002CF000
+REGIONS["end"] = REGIONS["songs"] = 0x002CF000
 ROOM = REGIONS["end"] - REGIONS["section"]
 HIGH = 0x060F8000 - 0x06004000  # High WRAM up to the limit of __end
 WORK = 325_488  # SoR2's use of it without its image and core pack (M4.1b, 6)
@@ -407,6 +463,13 @@ NOTE = [
     "streams lie last in the region, so that what they free is in one piece.",
     "2.2 does not fit at once: its data is a pack of its own, read with the set-up's "
     "streams; the other two are read after the set-up.",
+    "The core has the sound driver's tables, its table of requests and its effects "
+    "too, for both audio modes. songs is a pack of its own, for Synthesized alone: it "
+    "is read whole into the stream's ring (128 KiB), after the stream has stopped. "
+    "These bytes are the same in the three editions.",
+    "not_in_packs is what the program never asks a pack for: the vectors and the "
+    "header; the sound driver's jump tables with its name and 6 B of dead code, and "
+    "the Z80's program, which are C in the port; and the samples, which SFX.PAK has.",
     "No packs for the places of left_out: the game's own order never enters them "
     "(M4.1a). What only they use is in in_no_pack and streams_in_no_place, but for "
     "program code that they read as data, which is in code. These two lists go on the "
@@ -496,11 +559,82 @@ def followed(sections: Mapping[str, Section]) -> list[tuple[int, str, str]]:
     )
 
 
-def core(rom: bytes) -> list[Span]:
-    """What is not code below $050000: tables, scripts, texts and hit boxes."""
+def program_code(rom: bytes) -> list[Span]:
     graph = Graph(rom, "sor3")
     graph.build()
-    return without([(0x200, PROGRAM)], spans_of(graph.covered, 0xFF))
+    return spans_of(graph.covered, 0xFF)
+
+
+def core(code: list[Span]) -> list[Span]:
+    """What is not code below $050000: tables, scripts, texts and hit boxes."""
+    return without([(0x200, PROGRAM)], code)
+
+
+def entries(rom: bytes) -> list[tuple[int, int]]:
+    """The songs and effects of the table of requests: number, address."""
+    table = struct.unpack_from(">256L", rom, REQUESTS)
+    return [(n, REQUESTS + at) for n, at in enumerate(table) if at]
+
+
+def sound(rom: bytes, code: list[Span]) -> dict[str, list[Span]]:
+    """The sound's part of the cartridge, each byte once but for the fill between the
+    last effect and the samples. A song or an effect ends where the next one starts."""
+    end = REQUESTS + len(rom[REQUESTS:BANKS].rstrip(b"\xff"))
+    starts = [at for _, at in entries(rom)]
+    split = next(at for n, at in entries(rom) if n >= FIRST_EFFECT)
+    if starts != sorted({*starts}) or starts[-1] >= end:
+        raise SystemExit("the songs and effects are not in the order of their numbers")
+    mine = without([(SOUND[0], Z80)], without([(SOUND[0], Z80)], code))
+    out = {
+        "driver": mine,
+        "tables": NUMBERS,
+        "jump tables": without([(SOUND[0], Z80)], merge([*mine, *NUMBERS])),
+        "Z80": [(Z80, REQUESTS)],
+        "requests": [(REQUESTS, REQUESTS + 1024)],
+        "songs": [(starts[0], split)],
+        "effects": [(split, end)],
+        "samples": [(BANKS, SOUND[1])],
+    }
+    parts = [x for spans in out.values() for x in spans]
+    if sum(b - a for a, b in parts) != size(parts) or without(
+        [(SOUND[0], end), (BANKS, SOUND[1])], merge(parts)
+    ):
+        raise SystemExit("the sound's parts overlap or leave a hole")
+    return out
+
+
+def unheard(
+    text: str, starts: list[tuple[int, int]], parts: Mapping[str, list[Span]]
+) -> tuple[list[str], dict[str, int]]:
+    """Of listen()'s record: what a song or an effect read outside itself and the
+    driver's own tables, and by class how many bytes any run read."""
+    last = parts["effects"][-1][1]
+    ends = [at for _, at in starts[1:]] + [last]
+    own = {n: (at, end) for (n, at), end in zip(starts, ends, strict=True)}
+    shared = [NO_INSTRUMENT, *parts["tables"], *parts["requests"]]
+    shared += parts["jump tables"]
+    strange, everything, heard = [], [], set()
+    for line in text.splitlines():
+        n, *spans = line.split()
+        read = merge(shape_of(spans))
+        everything += read
+        heard.add(int(n))
+        mine = [own[int(n)]] if int(n) >= 0 else [*parts["songs"], *parts["effects"]]
+        out = without(read, merge([*shared, *mine]))
+        strange += [f"{int(n):02X} read {x}" for x in hexes(out)]
+    strange += [f"{n:02X} was not asked for" for n in sorted({*own, -1} - heard)]
+    return strange, {
+        k: size(v) - size(without(merge(v), merge(everything)))
+        for k, v in parts.items()
+        if k not in ("driver", "Z80", "samples")  # not for the 68000 to read as data
+    }
+
+
+def outgrown(players: Mapping[str, int], core: int, songs: int) -> list[str]:
+    """The packs (bytes with index) that are larger than their regions."""
+    rooms = {**dict.fromkeys(players, SLOT), "core": CORE, "songs": RING}
+    packs = {**players, "core": core, "songs": songs}
+    return [f"{k}: {n} B for {rooms[k]}" for k, n in packs.items() if n > rooms[k]]
 
 
 # Kinds' bytes that a place uses without the kind: a metasprite that others draw too;
@@ -537,7 +671,7 @@ def missing(
     """What was read or sent at a place, and unpacked, and is in none of the packs that
     the layout gives to the place, nor in those of the players (kinds, in hex)."""
     here = layout["places"].get(place, {})
-    have = shape_of([*layout["core"], *layout["not_in_packs"]])
+    have = shape_of([*layout["core"], *layout["songs"], *layout["not_in_packs"]])
     for part in ("other_art", "data"):
         have += shape_of(here.get(part, []))
     tables = {k: t for key, t in layout["kinds"].items() for k in key.split()}
@@ -574,7 +708,8 @@ def partition(
 ) -> list[Span]:
     """The bytes of the cartridge that are in no pack, no stream and no list. Of the
     streams (`packed`) only those count that a pack or streams_in_no_place has."""
-    parts = [*layout["core"], *layout["code"], *layout["not_in_packs"]]
+    parts = [*layout["core"], *layout["songs"], *layout["code"]]
+    parts += [*layout["not_in_packs"]]
     parts += [*layout["blank"], *layout["in_no_pack"], *in_packs(layout)]
     listed = {x for _, x in layout["streams_in_no_place"]}
     for label, here in layout["places"].items():
@@ -640,12 +775,13 @@ def crowd(layout: Mapping[str, Any]) -> dict[str, Any]:
     for label, here in layout["places"].items():
         if "kinds" not in here:
             continue
-        own = shape_of([*layout["core"], *here["other_art"], *here["data"]])
+        own = [*layout["core"], *layout["songs"], *here["other_art"], *here["data"]]
         for a in here["players"]:
             for b in here["players"]:
                 if a > b:
                     continue
-                spans = span_list([own, *(tables[k] for k in {*here["kinds"], a, b})])
+                kinds = {*here["kinds"], a, b}
+                spans = span_list([shape_of(own), *(tables[k] for k in kinds)])
                 page = max(Counter(x >> 12 for x, _ in spans).values()) + 1
                 longest = max(longest, (len(spans), label, f"{a} {b}"))
                 most = max(most, (page, label, f"{a} {b}"))
@@ -723,7 +859,11 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     all_art = merge(x for a in kinds for x in a.art)
     all_data = merge(x for a in kinds for x in a.data)
     packed = [(x[1], x[1] + n[0]) for x, n in sizes.items()]
-    tables = core(rom)
+    code_spans = program_code(rom)
+    program_tables = core(code_spans)
+    parts = sound(rom, code_spans)
+    heard = [*parts["tables"], *parts["requests"], *parts["effects"]]
+    tables = merge([NO_INSTRUMENT, *program_tables, *heard])
     known = merge([*all_art, *all_data, *packed, (0, PROGRAM), SOUND])
     read = plane(out / f"{name}.routes")
     more = plane(out / f"{name}.pokes")
@@ -745,8 +885,15 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             for a in kinds
         },
         "core": hexes(tables),
-        # The vectors, header and code are the program's; the sound is M4.1d's.
-        "not_in_packs": hexes([(0, 0x200), SOUND]),
+        "songs": hexes(parts["songs"]),
+        "not_in_packs": hexes(
+            merge(
+                [
+                    *without([(0, 0x200)], [NO_INSTRUMENT]),
+                    *(*parts["jump tables"], *parts["Z80"], *parts["samples"]),
+                ]
+            )
+        ),
         "streams_in_no_place": [
             [x[0], f"{x[1]:06X}"]
             for x in sorted(sizes, key=lambda x: x[1])
@@ -857,8 +1004,8 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     for label in PLACE[:SCREEN]:
         if label not in figures:
             lost[label] = ["no run gave anything for it"]
-    if size(tables) != TABLES[name]:
-        lost["core"] = [f"{size(tables)} B, not {TABLES[name]}"]
+    if size(program_tables) != TABLES[name]:
+        lost["core"] = [f"{size(program_tables)} B, not {TABLES[name]}"]
     stray = [f"{x[1]:06X}" for x in sizes if not streams_at(streams[x], ANY)]
     if len(stray) != STRAY[name]:
         lost["no place"] = stray
@@ -869,7 +1016,9 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     unread = without([(PROGRAM, len(rom))], merge(taken))
     never = without(unread, spans_of(read, ~0))
     blank = [(a, a + n) for a, n in fill_runs(rom).ranges()]
-    layout["code"] = hexes(without([(0x200, PROGRAM)], tables))
+    layout["code"] = hexes(
+        [*without([(0x200, PROGRAM)], program_tables), *parts["driver"]]
+    )
     left = left_over(layout)
     layout["blank"], layout["in_no_pack"] = [], hexes(left)
     rest = partition(layout, packed, len(rom))
@@ -883,10 +1032,13 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     unpacked_rest = [
         n[1] for x, n in sizes.items() if not streams_at(streams[x], PACKED)
     ]
-    single = [filled(size(x), len(x)) for x in (tables, rest)]
+    single = [filled(size(x), len(x)) for x in (tables, parts["songs"], rest)]
+    of_players = {PLAYERS[k]: pack(a) for k, a in players.items()}
+    if large := outgrown(of_players, single[0], single[1]):
+        raise SystemExit(f"{name}: larger than their regions: {large}")
     single += [
         filled(sum(unpacked_rest), len(unpacked_rest)),
-        *map(pack, players.values()),
+        *of_players.values(),
     ]
     met = {k for kinds_there in there.values() for k in kinds_there}
     result = {
@@ -916,7 +1068,10 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         "core": {
             "bytes": size(tables),
             "with_index": filled(size(tables), len(tables)),
+            "program_tables": size(program_tables),
         },
+        "songs": {"bytes": size(parts["songs"]), "with_index": single[1]},
+        "sound": {k: size(v) for k, v in parts.items()},
         "players": {
             PLAYERS[k]: {
                 "art": size(a.art),
@@ -966,16 +1121,18 @@ def streams_at(users: Mapping[str, set[int]], at: set[int]) -> bool:
 
 def reads(text: str) -> tuple[dict[int, list[int]], dict[int, list[int]]]:
     """By place: frames; then words, most, lines, most, for tables and the rest; then
-    searches, most, for both. By span: searches and lines."""
+    searches, most, for both; then for Streamed and for Synthesized: the sound driver's
+    words, most, and lines, most, searches, most of game and driver together. By span:
+    searches and lines."""
     cpu: dict[int, list[int]] = {}
     hot: dict[int, list[int]] = {}
     for line in text.splitlines():
         f = line.split()
         if f[0] == "cpu":
-            v, old = [int(x) for x in f[2:]], cpu.get(int(f[1]), [0] * 13)
-            add = (0, 1, 3, 5, 7, 9, 11)
+            v, old = [int(x) for x in f[2:]], cpu.get(int(f[1]), [0] * 25)
             cpu[int(f[1])] = [
-                old[i] + v[i] if i in add else max(old[i], v[i]) for i in range(13)
+                old[i] + v[i] if i == 0 or i % 2 else max(old[i], v[i])
+                for i in range(25)
             ]
         elif f[0] == "span":
             two = hot.get(int(f[1]), [0, 0])
@@ -985,7 +1142,7 @@ def reads(text: str) -> tuple[dict[int, list[int]], dict[int, list[int]]]:
 
 def write_spans(path: Path, layout: Mapping[str, Any]) -> None:
     """For BUDGET_SPANS: the core's spans from 1, then everyone else's."""
-    parts = [layout["core"]]
+    parts = [layout["core"], layout["songs"]]
     for t in layout["kinds"].values():
         parts += [t["animations"], t["art"]]
     for place in layout["places"].values():
@@ -1072,8 +1229,18 @@ def ready(out: Path, steps: Iterable[str]) -> None:
 
 def report(out: Path) -> None:
     ready(out, ("routes", "pokes", "searches"))
+    if not (out / "sound.txt").is_file():
+        raise SystemExit(f"{out / 'sound.txt'}: missing, so step sound was not run")
+    files = [ROOT / "local/inputs" / name for _, name in EDITIONS.values()]
+    us, *others = [path.read_bytes() for path in files]
+    if any(rom[SOUND[0] : BANKS] != us[SOUND[0] : BANKS] for rom in others):
+        raise SystemExit("the editions' sound differs outside the samples")
+    text = (out / "sound.txt").read_text()
+    strange, heard = unheard(text, entries(us), sound(us, program_code(us)))
+    if strange:
+        raise SystemExit(f"the sound driver's reads: {strange}")
     code = census(out)
-    figures: dict[str, Any] = {"editions": {}}
+    figures: dict[str, Any] = {"sound_read": heard, "editions": {}}
     layout: dict[str, Any] = {
         "note": NOTE,
         "left_out": [*LEFT_OUT],
@@ -1083,7 +1250,8 @@ def report(out: Path) -> None:
         figures["editions"][name], layout["editions"][name] = edition(
             out, name, code[name]
         )
-    tables = max(e["core"]["bytes"] for e in figures["editions"].values())
+    # The sound's data, like the animations, is in Low WRAM whatever the tables do.
+    tables = max(e["core"]["program_tables"] for e in figures["editions"].values())
     # A list in High WRAM of the open packs' spans (address, size, where it lies).
     listed = 12 * max(e["span_list"]["spans"][0] for e in figures["editions"].values())
     figures["span_list"] = listed
@@ -1118,6 +1286,8 @@ def main() -> None:
     out = Path(os.environ["OUT"])
     out.mkdir(parents=True, exist_ok=True)
     cartridges(ROOT / "local/inputs")
+    for name in EDITIONS:
+        list(routes(name))  # each is there
     for what in steps:
         if what == "report":
             report(out)
@@ -1129,6 +1299,9 @@ def main() -> None:
                 edition(out, name, code[name])
             continue
         build(out)
+        if what == "sound":
+            listen(out)
+            continue
         parts = ("routes", "pokes") if what == "record" else ("searches",)
         stop = Event()
         with ThreadPoolExecutor(3) as pool:
