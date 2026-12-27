@@ -22,12 +22,15 @@ def scan(path: Path) -> tuple[dict, dict]:
     """(feature: writes or key-ons, {register group: values}) of one log."""
     found, values = collections.Counter(), collections.defaultdict(set)
     reg, mem = [0, 0], [{}, {}]
-    since = special = 0  # register $27's channel 3 mode
+    since = last = special = 0  # register $27's channel 3 mode
+    tick, kept = 0, collections.Counter()
     for line in path.open():
         mclk, port, byte = line.split()
         p, v = int(port), int(byte, 16)
         if p == 4 and v & 0xF0 == 0xE0:
             values["PSG noise"].add(v & 7)
+        if p == 7:  # a tick's FM writes begin
+            tick = int(mclk) // FRAME_MCLK
         if p in (0, 2):
             reg[p // 2] = v
         if p not in (1, 3):
@@ -39,11 +42,10 @@ def scan(path: Path) -> tuple[dict, dict]:
             values["LFO rate"].add(v & 7)
         elif a == 0x27:
             found["CSM"] += v & 0xC0 == 0x80
-            now = int(mclk) if v & 0x40 else 0
-            if since and not now:
-                special += int(mclk) - since
-            since = now if not since else since if now else 0
-            found["channel 3 special mode"] += bool(now)
+            special += int(mclk) - last if since else 0
+            last, since = int(mclk), v & 0x40
+            kept[tick] = bool(since)
+            found["channel 3 special mode"] += bool(since)
         elif 0x60 <= a < 0x70 and v & 0x80:
             found["AM bit"] += 1
         elif 0x90 <= a < 0xA0:
@@ -61,7 +63,8 @@ def scan(path: Path) -> tuple[dict, dict]:
             for op in range(4):
                 values["detune"].add(part.get(0x30 + 4 * op + c, 0) >> 4 & 7)
     if special:
-        found["special mode, frames"] = round(special / FRAME_MCLK)
+        found["special mode, frames up to the last $27"] = round(special / FRAME_MCLK)
+        found["special mode, ticks that leave it on"] = kept.total()
     return +found, values
 
 

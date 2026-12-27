@@ -571,7 +571,8 @@
     "name": "S3_0B",
     "label": "MUSIC 10",
     "request": "0x010B",
-    "adp_sha256": "743624bc7948d441b436b7393c91638661b5b2fe49d9cb9bcf39531501478c0c",
+    "adp_sha256": "14b2c4751422a376dbe71d272e3cd0398bd89aa984d799f66aeae15569f0124c",
+    "before": "14091:10A 44:1 4:0",
     "frames": 31580,
     "period_frames": 13824,
     "note": "230.7 s loop after a 51.9 s intro; stage 6, section 3"

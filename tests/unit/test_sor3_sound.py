@@ -84,7 +84,8 @@ def test_the_log_of_a_made_up_driver(tmp_path: Path) -> None:
 
 def moving_log() -> list[tuple[int, int, int]]:
     """A start of 250 frames, then a loop of 700. Its FM writes repeat after 350; only
-    the samples' numbers tell the halves apart. Some writes come after the frame."""
+    the samples' numbers tell the halves apart. Some writes come after the frame; the
+    PSG's come before the copy, and those of the loop's first 10 frames differ."""
     events = []
     for f in range(100, 3000):
         phase = f - 100 if f < 350 else 250 + (f - 350) % 700
@@ -92,19 +93,20 @@ def moving_log() -> list[tuple[int, int, int]]:
         copy = f * F + 150000 + f * 7919 % 60000  # the Z80 is between two steps
         events += [(copy, 7, 0), (copy, 0, half % 256)]
         events += [(copy + 700000, 1, half * 7 % 256), (copy + 700000, 6, phase // 350)]
-    return events
+        events.append((f * F + 1000, 4, half * 5 % 256 ^ (f < 360)))
+    return sorted(events, key=lambda e: e[0])
 
 
 def test_loops_of_a_log_whose_writes_move_in_the_frame() -> None:
     with pytest.raises(ValueError, match="no loop"):
         bgm.find_loop(moving_log(), 100)
     loop = bgm.find_loop(moving_log(), 100, timed=False)
-    assert (loop["period_frames"], loop["start_frame"]) == (700, 250)
+    assert (loop["period_frames"], loop["start_frame"]) == (700, 260)
 
 
 @pytest.mark.parametrize(
     ("rule", "silent", "start"),
-    [("exact", 0, 250), ("musical", 0, 0), ("exact", 400, None)],
+    [("exact", 0, 260), ("musical", 0, 0), ("exact", 400, None)],
 )
 def test_a_game_whose_driver_runs_alone_is_rendered(
     tmp_path: Path,
@@ -195,11 +197,53 @@ def test_a_note_may_cross_a_frames_end() -> None:
         bgm.find_musical_loop(notes(400, 5, 2), 100, slack=1)
 
 
+def test_the_survey_doubts_a_figure_at_the_runs_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(bgm, "tools_dir", lambda work: work)
+    for unlike, doubted in ((1500, True), (300, False)):
+        log = tmp_path / "log"
+        phases = [*range(unlike), *(5000 + k % 330 for k in range(700))]
+        lines = (f"{(100 + f) * F} 1 {p % 251:X}\n" for f, p in enumerate(phases))
+        log.write_text("".join(lines))
+        monkeypatch.setattr(bgm, "sound_log", lambda *a, log=log: log)
+        row = bgm.survey(0x101, 0x101, 1, tmp_path, "sor3")[0]
+        assert (row["period_frames"], "doubt" in row) == (330, doubted)
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("before", ["", "400:10A 44:1 4:0"])
+def test_what_the_log_tool_is_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: str
+) -> None:
+    """`before` moves the song back by its longest wait and is asked for ahead of it."""
+    asked: list[str] = []
+
+    def run(args: list[str], **_: object) -> None:
+        asked.extend(args[2:])
+        Path(args[3]).write_text(f"{int(args[-1].split(':')[0]) * F} 0 28\n")
+
+    monkeypatch.setattr(bgm, "tools_dir", lambda work: work)
+    monkeypatch.setattr(subprocess, "run", run)
+    seen: list[object] = []
+    monkeypatch.setattr(bgm, "render_oneshot", lambda *a: seen.append(a[-1]))
+    track = {"name": "X", "request": "0x10B", "frames": 9, "oneshot": True}
+    game = {"rom": "rom", "inject_frame": 60, "driver_alone": True}
+    bgm.render_track(track | {"before": before}, game, tmp_path, tmp_path)
+    first = 460 if before else 60
+    ahead = ["60:10A", "416:1", "456:0"] if before else []
+    log = str(tmp_path / "req010b.snd")
+    assert asked == [str(first + 9), log, *ahead, f"{first}:10b"]
+    assert seen == [first]
+
+
 def test_the_table() -> None:
     table = json.loads(bgm.TABLES.read_text())["sor3"]
     assert table["driver_alone"]
     asked = {0x100 + n for n in range(1, 0x24)} - {0x11B}
     assert [int(t["request"], 16) for t in table["tracks"]] == sorted(asked)
+    # The one song whose first notes sound with what the song before has left.
+    assert [t["name"] for t in table["tracks"] if "before" in t] == ["S3_0B"]
     for t in table["tracks"]:
         assert t["name"] == f"S3_{t['request'][-2:]}"
         assert t.get("oneshot", False) == ("period_frames" not in t)

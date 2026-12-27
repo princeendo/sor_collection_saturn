@@ -10,6 +10,8 @@ For each track in `tools/pack/bgm_tables.json`:
    `tools/audio/sor3_sound_log.c`, which runs the driver without the game
    (`driver_alone`), with the request half a
    frame before the tick; a write's place in its frame does not repeat there.
+   A track's `before` (S3_0B) is what the game asks for ahead of it, as
+   FRAMES:REQUEST: a song whose first notes sound on what that leaves in the chip.
 2. The loop is found in the log: per frame, the YM2612/PSG writes with their
    in-frame master-clock offsets are hashed; the loop is the shortest period P
    after which every frame repeats to the end of the run, from the earliest
@@ -111,7 +113,12 @@ def tools_dir(work: Path) -> Path:
 
 
 def sound_log(
-    bin_dir: Path, game: dict[str, Any], request: int, frames: int, work: Path
+    bin_dir: Path,
+    game: dict[str, Any],
+    request: int,
+    frames: int,
+    work: Path,
+    before: Sequence[tuple[int, str]] = (),
 ) -> Path:
     log = work / f"req{request:04x}.snd"
     if game.get("driver_alone"):
@@ -121,6 +128,7 @@ def sound_log(
                 str(REPO / "local" / "inputs" / game["rom"]),
                 str(game["inject_frame"] + frames),
                 str(log),
+                *(f"{game['inject_frame'] - n}:{asked}" for n, asked in before),
                 f"{game['inject_frame']}:{request:x}",
             ],
             check=True,
@@ -359,6 +367,8 @@ def survey(
                     seconds=round(loop["period_frames"] * FRAME_MCLK / MCLK_HZ, 2),
                     intro_s=round(loop["start_frame"] * FRAME_MCLK / MCLK_HZ, 2),
                 )
+                if loop["start_frame"] > loop["frames_logged"] / 2:
+                    row["doubt"] = "repeats only late: maybe a short figure, run longer"
         except ValueError as exc:
             row["error"] = str(exc)
         try:
@@ -653,7 +663,12 @@ def render_track(
 ) -> dict[str, Any]:
     bin_dir = tools_dir(work)
     req = int(track["request"], 16)
-    log = sound_log(bin_dir, game, req, track["frames"], work)
+    pairs = (x.split(":") for x in track.get("before", "").split())
+    before = [(int(n), asked) for n, asked in pairs]
+    if before:  # the song comes that much later in the log
+        lead = max(n for n, _ in before)
+        game = game | {"inject_frame": game["inject_frame"] + lead}
+    log = sound_log(bin_dir, game, req, track["frames"], work, before)
     events = read_log(log)
     f0 = first_music_frame(events, game)
     if f0 is None:
