@@ -105,7 +105,7 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
     silent: int,
     start: int | None,
 ) -> None:
-    """render_track takes the rules above for it, from the table's `driver_alone`. A loop
+    """render_track takes the rules above for it, by `driver_alone`. A loop
     whose first pass begins ``silent`` starts one pass later, and never two."""
     (tmp_path / "local/inputs").mkdir(parents=True)
     (tmp_path / "local/inputs/rom").write_bytes(b"")
