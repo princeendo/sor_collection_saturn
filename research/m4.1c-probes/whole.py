@@ -80,6 +80,7 @@ class Ram:
 
 # A plan: (what, which target, a number from 0 to 7 that varies it)
 Plan = tuple[str, int, int]
+Goal = tuple[int, int, str] | None
 FIGHT = ("combo", "combo", "special", "ahead", "dash", "jump", "throw", "knee")
 SIX = ("why", "zed")
 WALK = ("R", "L", "U", "D", "RU", "RD", "LU", "LD", "run", "roll", "wait", "hop")
@@ -136,7 +137,7 @@ def fight(ram: Ram, p: int, a: int, what: str, n: int, t: int) -> str:
     return {"why": "Y", "zed": "Z"}.get(what, "B") * tap or "-"
 
 
-def act(ram: Ram, p: int, plan: Plan, t: int, goal: tuple[int, int, str] | None) -> str:
+def act(ram: Ram, p: int, plan: Plan, t: int, goal: Goal) -> str:
     what, which, n = plan
     if not ram.playing(p):
         return "C" if ram.h(p) >= 0x5A and t % 30 < 3 and what != "wait" else "-"
@@ -197,6 +198,7 @@ class Bot:
         self.dull = 0
         self.doors: set[int] = set()  # of stage 5, that were taken
         self.door = 0  # the one to take next
+        self.next = 0xFF  # the character to continue with
         self.fault = False
 
     def step(self, a: int, b: int = 0) -> None:
@@ -216,7 +218,7 @@ class Bot:
         self.frames.append((a, b))
 
     def look(
-        self, plans: tuple[Plan, Plan] | None, goal: tuple[int, int, str] | None
+        self, plans: tuple[Plan, Plan] | None, goals: tuple[Goal, Goal]
     ) -> tuple[float, list[tuple[int, int]]]:
         """Try the plans (None: go on with the last pads) and say how good that was."""
         ram, rng = self.ram, self.rng
@@ -232,8 +234,8 @@ class Bot:
             if plans is None:
                 a, b = self.last[t] if t < len(self.last) else (0, 0)
             else:
-                a = mask(act(ram, P1, plans[0], t, goal))
-                b = mask(act(ram, P2, plans[1], t, goal)) if self.two else 0
+                a = mask(act(ram, P1, plans[0], t, goals[0]))
+                b = mask(act(ram, P2, plans[1], t, goals[1])) if self.two else 0
             self.step(a, b)
             if self.fault:
                 self.fault = False
@@ -265,7 +267,7 @@ class Bot:
         if whole:
             score += 10 * (whole - machine(ram))
         score += 40 * len(cells - self.seen)
-        for p, n, life in zip(players, lives, start, strict=True):
+        for p, n, life, goal in zip(players, lives, start, goals, strict=False):
             if ram.h(p + 0x8A) != n and mode == PLAY:
                 score -= 8000
             if not self.hold and mode == PLAY:
@@ -273,7 +275,7 @@ class Bot:
             if goal and ram.playing(p):
                 score -= abs(goal[0] - ram.s(p + 64)) + abs(goal[1] - ram.s(p + 68))
         foes = ram.foes()
-        if foes and not goal:
+        if foes and not any(goals):
             for p in players:
                 x, y = ram.s(p + 0x40), ram.s(p + 0x44)
                 score -= 0.4 * min(
@@ -281,7 +283,7 @@ class Bot:
                 )
         return score + rng.random(), pads
 
-    def pick(self, goal: tuple[int, int, str] | None) -> Plan:
+    def pick(self, goal: Goal) -> Plan:
         rng = self.rng
         if goal and rng.random() < 0.5:
             return "goal", 0, rng.choice((0, 0, 1, 2, 3, 4, 6, 7))
@@ -290,7 +292,7 @@ class Bot:
             moves = WALK
         return rng.choice(moves), rng.choice((0, 0, 1, 2)), rng.randrange(8)
 
-    def decide(self, goal: tuple[int, int, str] | None, tries: int = 10) -> None:
+    def decide(self, goals: tuple[Goal, Goal], tries: int = 10) -> None:
         """Play the next KEEP frames."""
         if self.ram.place() != self.at:
             self.at, self.last, self.dull = self.ram.place(), [], 0
@@ -298,23 +300,30 @@ class Bot:
         self.lib.lab_save(self.state)
         found = []
         for i in range(tries):
-            plans = (self.pick(goal), self.pick(goal)) if i or not self.last else None
-            found.append((*self.look(plans, goal), plans))
+            plans = (self.pick(goals[0]), self.pick(goals[1])) if i or not self.last else None
+            found.append((*self.look(plans, goals), plans))
             self.lib.lab_load(self.state)
         found.sort(key=lambda f: -f[0])
         self.dull = 0 if found[0][0] > 60 else self.dull + 1
-        if self.dull > 12 and not goal:  # nothing helps: something long, by chance
+        if self.dull > 12 and not any(goals):  # nothing helps: something long, by chance
             found = found[: 1 + len(found) // 2]
             self.rng.shuffle(found)
-        pads = found[0][1]
+        pads, cleared = found[0][1], self.ram.b(0x8823)
         for a, b in pads[:KEEP]:
             self.keep(a, b)
-            if self.ram.h(0xFB00) != PLAY:
+            if self.ram.h(0xFB00) != PLAY or self.ram.b(0x8823) != cleared:
                 break
         self.last = pads[KEEP:]
         x, y = self.ram.screen()
         self.seen.add((x >> 4, y >> 4))
         self.seen.add((x + 8 >> 4, y >> 4))
+
+
+    def wander(self) -> None:
+        """Move about without a fight."""
+        plan = self.rng.choice(WALK), 0, self.rng.randrange(5)
+        for t in range(KEEP):
+            self.keep(mask(act(self.ram, P1, plan, t, None)), 0)
 
 
 def write(bot: Bot, path: Path, head: str) -> None:
