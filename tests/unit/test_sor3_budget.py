@@ -63,23 +63,23 @@ def test_animations_follow_offsets_both_ways_and_leave_out_art_in_work_ram() -> 
 
 def test_every_byte_used_at_a_place_must_be_in_its_packs() -> None:
     layout = {
-        "core": ["000200+100"],
-        "not_in_packs": ["000000+200"],
+        "core": ["000200+256"],
+        "not_in_packs": ["000000+512"],
         "kinds": {
-            "6 36": {"art": ["050000+40"], "animations": ["100000+20"]},
-            "8": {"art": ["060000+40"], "animations": []},
+            "6 36": {"art": ["050000+64"], "animations": ["100000+32"]},
+            "8": {"art": ["060000+64"], "animations": []},
         },
         "places": {
             "2.2": {
                 **{"nem": ["200000"], "eni": [], "kinds": ["36"]},
-                **{"other_art": ["070000+20"], "data": ["180000+8"]},
+                **{"other_art": ["070000+32"], "data": ["180000+8"]},
             },
             "mode 14": {"animations_of": ["6"]},
         },
     }
     used = [(0x0, 0x300), (0x50000, 0x50040), (0x70010, 0x70020), (0x180000, 0x180008)]
     assert missing(layout, "2.2", used, ["200000"]) == []
-    assert missing(layout, "2.2", [(0x60000, 0x60010)], []) == ["060000+10"]
+    assert missing(layout, "2.2", [(0x60000, 0x60010)], []) == ["060000+16"]
     assert missing(layout, "2.2", [(0x60000, 0x60010)], [], ["8"]) == []  # his player
     assert missing(layout, "2.2", [(0x18000, 0x180009)], ["2B0000"])[-1] == "2B0000"
     assert missing(layout, "2.2", [(0x17FFFE, 0x180009)], []) == [
@@ -112,11 +112,19 @@ def test_the_worst_pair_counts_a_shared_enemy_once_and_a_double_once() -> None:
     players = {0: player(0, 9000), 2: player(100_000, 5000)}
     assert pack(players[0]) == 9100 + 32 + 2 * 19
     # An enemy with player 0's art: dearest when two others play, or he with someone.
-    foe = Section(10, 20, 30, 40, 40, [(0, 9000)], 10)
-    assert (foe.bytes(), foe.bytes([players[0]])) == (9150, 150)
-    assert foe.bytes_in_play() == 9140
-    assert worst(foe, players) == ((5 + 3 + 1) * SECTOR, 0, 2)
-    assert worst(foe, {2: players[2]}) == ((3 + 5) * SECTOR, 2, 2)
+    foe = Section(10, 20, 30, 40, 40, [(0, 9000)], (1, 2, 3, 4))
+    # Three packs, each with its header and its entries.
+    assert foe.packs() == [10 + 51, 20 + 70, 9110 + 165]
+    assert foe.packs([players[0]]) == [61, 90, 110 + 165]
+    assert (foe.taken(), foe.taken(first=1)) == (7 * SECTOR, 6 * SECTOR)
+    assert Section(0, 0, 0, 40, 0, [], (0, 0, 1, 0)).packs() == [0, 0, 91]
+    assert worst(foe, players) == ((5 + 3 + 3) * SECTOR, 0, 2)
+    assert worst(foe, {2: players[2]}) == ((3 + 7) * SECTOR, 2, 2)
+    # Uncompressed data with the set-up's streams, the rest after it.
+    foe.art = [(0, 2 * SECTOR)]
+    assert foe.two_steps() == {
+        **{"first": 2 * SECTOR, "second": (3 + 1) * SECTOR, "in_play": 5 * SECTOR},
+    }
 
 
 def test_the_regions_meet_and_high_wram_adds_up() -> None:
@@ -130,19 +138,19 @@ def hall() -> dict[str, Any]:
     """A section that names an enemy with player 6's art, and not player 8's."""
     return {
         "players": {"Axel": "6", "Blaze": "8"},
-        "core": ["000200+100"],
-        "code": ["000300+4FD00"],
-        "not_in_packs": ["000000+200"],
+        "core": ["000200+256"],
+        "code": ["000300+326912"],
+        "not_in_packs": ["000000+512"],
         "blank": [],
-        "in_no_pack": ["060040+10"],
+        "in_no_pack": ["060040+16"],
         "kinds": {
-            "6 36": {"art": ["050000+40"], "animations": ["050040+20"]},
-            "8": {"art": ["060000+40"], "animations": []},
+            "6 36": {"art": ["050000+64"], "animations": ["050040+32"]},
+            "8": {"art": ["060000+64"], "animations": []},
         },
         "places": {
             "2.2": {
                 **{"players": ["6", "8"], "kinds": ["36"]},
-                **{"other_art": ["050060+20"], "data": []},
+                **{"other_art": ["050060+32"], "data": []},
             }
         },
     }
@@ -152,15 +160,15 @@ def test_an_enemy_that_the_place_does_not_name_is_found() -> None:
     layout = hall()
     here = layout["places"]["2.2"]
     assert faults(layout, "2.2") == []
-    here["other_art"] = ["050010+80"]  # Axel's art, his animations and nobody's
-    assert faults(layout, "2.2") == ["050010+50 of a kind not named"]
-    assert faults(layout, "2.2", ["050010+30"]) == ["050040+20 of a kind not named"]
-    here["data"] = ["000400+2B"]  # code read as data, or a table that the core lost
+    here["other_art"] = ["050010+128"]  # Axel's art, his animations and nobody's
+    assert faults(layout, "2.2") == ["050010+80 of a kind not named"]
+    assert faults(layout, "2.2", ["050010+48"]) == ["050040+32 of a kind not named"]
+    here["data"] = ["000400+43"]  # code read as data, or a table that the core lost
     assert faults(layout, "2.2")[-1] == "43 B of tables that the core lacks"
-    here["data"] = ["000400+2A"]
-    assert faults(layout, "2.2") == ["050010+50 of a kind not named"]
+    here["data"] = ["000400+42"]
+    assert faults(layout, "2.2") == ["050010+80 of a kind not named"]
     del here["kinds"]  # a screen may show a player, but must name his animations
-    assert faults(layout, "2.2") == ["050040+20 of a kind not named"]
+    assert faults(layout, "2.2") == ["050040+32 of a kind not named"]
 
 
 def test_every_byte_of_the_cartridge_is_in_a_pack_or_a_list() -> None:
