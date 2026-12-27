@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
-from whole import DOORS, P1, P2, PLAY, SLOTS, WAYS, Bot, Goal, machine, write
+from short import SHORT
+from whole import DOORS, P1, P2, PLAY, SLOTS, WAYS, Bot, Goal, Route, machine, write
 
 # Pads from the menu on. Down moves its cursor, on the select screen Right the character.
 ONE = " 6:S 180:- "
@@ -20,28 +20,13 @@ ZAN_BLAZE = "4:R 26:- 4:R 26:- "
 EVERY = (1, 4, 6, 7, 8, 2, 3, 5)  # the doors of stage 5: the countdown runs out
 
 
-@dataclass(frozen=True)
-class Route:
-    cartridge: str
-    what: str
-    start: str = ONE + AXEL  # pads from the menu to the choice of the character
-    roo: bool = False  # the title's code
-    two: bool = False
-    six: bool = False
-    hold: bool = True
-    way: int = 2  # through stage 4
-    doors: tuple[int, ...] = (5, 2)
-    late: bool = False  # let the time of 6.4 run out
-    walk: tuple[tuple[int, int, str], ...] = ()  # button held at the end of a section
-    die: tuple[int, int] | None = None  # lose there until a hidden character is taken
-    then: tuple[int, ...] = ()  # characters to continue with
-    frames: int = 400000
-
-
 def whole_games(g: str) -> dict[str, Route]:
-    """The three whole games that every cartridge gets."""
+    """One player in time, one player late, and two players at the hardest level."""
+    # Two players at the hardest level meet the most enemies ($049050 to $049072).
+    leave, right = ("4:S", 2) if g == "j" else ("4:B", 1)
+    hardest = OPTIONS + "4:R 12:- " * right + leave + MENU
     return {
-        "1p-axel": Route(g, "Axel, way 2, in time in 5.0 and 6.4"),
+        "1p-axel": Route(g, "Axel, way 2, in time in 5.0 and 6.4", ONE + AXEL),
         "1p-roo": Route(
             g,
             "Roo, way 3, in time in 5.0, late in 6.4",
@@ -52,8 +37,8 @@ def whole_games(g: str) -> dict[str, Route]:
         ),
         "2p": Route(
             g,
-            "Zan and Blaze, way 4, every door of stage 5, late in 5.0, stage 7",
-            start=TWO + ZAN_BLAZE,
+            "Zan and Blaze, hardest level, way 4, every door of stage 5, late in 5.0, stage 7",
+            start=hardest + TWO + ZAN_BLAZE,
             two=True,
             way=4,
             doors=EVERY,
@@ -69,12 +54,13 @@ def easy(g: str, what: str, leave: str) -> Route:
 def hidden(g: str, what: str, walk: str, then: tuple[int, ...]) -> Route:
     """Lives by the pads alone: a hidden character after CONTINUE in 1.0."""
     held = tuple((0, 2 - i, c) for i, c in enumerate(reversed(walk)))
-    return Route(g, what, hold=False, walk=held, die=(1, 0), then=then)
+    return Route(g, what, ONE + AXEL, hold=False, walk=held, die=(1, 0), then=then)
 
 
 ROUTES = {f"us-{k}": r for k, r in whole_games("u").items()}
 ROUTES |= {f"jp-{k}": r for k, r in whole_games("j").items()}
 ROUTES |= {f"eu-{k}": r for k, r in whole_games("e").items() if k != "1p-roo"}
+ROUTES |= SHORT
 ROUTES |= {
     "us-1p-skate": easy("u", "Skate, six buttons, EASY, way 1, the early end", "B"),
     "jp-1p-sammy": easy("j", "Sammy, six buttons, EASY, way 1, stage 7", "S"),
@@ -94,7 +80,9 @@ def goals(bot: Bot, route: Route) -> tuple[Goal, Goal]:
     ram, both = bot.ram, None
     if ram.place() == (4, 0) and ram.b(0x8823) and not ram.b(0xFB08):
         return (*WAYS[route.way], "B"), None
-    if ram.place() == (5, 0):
+    if ram.place() == (2, 1) and ram.foes():  # lead the digger left, through the walls
+        both = 8, ram.s(P1 + 0x44), "B"
+    elif ram.place() == (5, 0):
         both = corridor(bot, route)
     elif ram.place() == (5, 5) and machine(ram):
         both = (250, 190, "B")
@@ -138,7 +126,10 @@ def turn(bot: Bot, route: Route) -> None:
             bot.press(f"1:{button}")
             return
     if ram.place() == route.die and ram.h(P1 + 0x0C) not in route.then:
-        bot.press("30:-")
+        if ram.foes():
+            bot.press("30:-")
+        else:
+            bot.wander()
     elif route.late and ram.place() == (6, 4) and not ram.b(0x88F2):
         bot.wander()
     else:
@@ -185,7 +176,9 @@ def play(bot: Bot, route: Route, log: TextIO, until: int) -> None:
         now = ram.h(P1 + 0x0C) << 16 | ram.h(P1 + 0x8A) << 8 | ram.h(P1 + 0xA0)
         if now != who and ram.playing(P1):
             who = now
-            note("character, lives, continues", *(ram.h(P1 + a) for a in (12, 138, 160)))
+            note(
+                "character, lives, continues", *(ram.h(P1 + a) for a in (12, 138, 160))
+            )
             if ram.h(P1 + 0x0C) == bot.next and then:
                 bot.next = then.pop(0)
         turn(bot, route)
@@ -200,7 +193,10 @@ def play(bot: Bot, route: Route, log: TextIO, until: int) -> None:
 
 def run(route: Route, name: str, seed: int, out: Path) -> None:
     bot = Bot(route.cartridge, route.six, route.hold, route.two, seed)
-    menus(bot, route)
-    with (out / f"{name}.log").open("w") as log:
-        play(bot, route, log, route.frames)
+    if route.play:
+        route.play(bot)
+    else:
+        menus(bot, route)
+        with (out / f"{name}.log").open("w") as log:
+            play(bot, route, log, route.frames)
     write(bot, out / f"{name}.txt", route.what)

@@ -10,11 +10,13 @@ frames each from the same state, and keeps the one that scores best.
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import itertools
 import os
 import random
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "m4.1a-probes"))
@@ -35,8 +37,10 @@ def mask(buttons: str) -> int:
 
 def spans(frames: list[tuple[int, int]]) -> Iterator[str]:
     """run_mdrt's script: TICKS:P1 or TICKS:P1/P2 for each run of equal pads."""
-    names = ["".join(c for i, c in enumerate(BUTTONS) if m >> i & 1) or "-"
-             for m in range(1 << 12)]
+    names = [
+        "".join(c for i, c in enumerate(BUTTONS) if m >> i & 1) or "-"
+        for m in range(1 << 12)
+    ]
     for (a, b), run in itertools.groupby(frames):
         both = names[a] + (f"/{names[b]}" if b else "")
         yield f"{sum(1 for _ in run)}:{both}"
@@ -76,6 +80,25 @@ class Ram:
 
     def screen(self) -> tuple[int, int]:
         return self.s(0xF710), self.s(0xF718)
+
+
+@dataclass(frozen=True)
+class Route:
+    cartridge: str
+    what: str
+    start: str = ""  # pads from the menu to the choice of the character
+    roo: bool = False  # the title's code
+    two: bool = False
+    six: bool = False
+    hold: bool = True
+    way: int = 2  # through stage 4
+    doors: tuple[int, ...] = (5, 2)
+    late: bool = False  # let the time of 6.4 run out
+    walk: tuple[tuple[int, int, str], ...] = ()  # button held at the end of a section
+    die: tuple[int, int] | None = None  # lose there until a hidden character is taken
+    then: tuple[int, ...] = ()  # characters to continue with
+    frames: int = 400000
+    play: Callable[[Bot], None] | None = None  # a short route's own pads
 
 
 # A plan: (what, which target, a number from 0 to 7 that varies it)
@@ -300,12 +323,18 @@ class Bot:
         self.lib.lab_save(self.state)
         found = []
         for i in range(tries):
-            plans = (self.pick(goals[0]), self.pick(goals[1])) if i or not self.last else None
+            plans = (
+                (self.pick(goals[0]), self.pick(goals[1]))
+                if i or not self.last
+                else None
+            )
             found.append((*self.look(plans, goals), plans))
             self.lib.lab_load(self.state)
         found.sort(key=lambda f: -f[0])
         self.dull = 0 if found[0][0] > 60 else self.dull + 1
-        if self.dull > 12 and not any(goals):  # nothing helps: something long, by chance
+        if self.dull > 12 and not any(
+            goals
+        ):  # nothing helps: something long, by chance
             found = found[: 1 + len(found) // 2]
             self.rng.shuffle(found)
         pads, cleared = found[0][1], self.ram.b(0x8823)
@@ -318,7 +347,6 @@ class Bot:
         self.seen.add((x >> 4, y >> 4))
         self.seen.add((x + 8 >> 4, y >> 4))
 
-
     def wander(self) -> None:
         """Move about without a fight."""
         plan = self.rng.choice(WALK), 0, self.rng.randrange(5)
@@ -326,9 +354,18 @@ class Bot:
             self.keep(mask(act(self.ram, P1, plan, t, None)), 0)
 
 
-def write(bot: Bot, path: Path, head: str) -> None:
-    lines = [f"# {line}" for line in head.splitlines()]
-    path.write_text("\n".join([*lines, " ".join(spans(bot.frames))]) + "\n")
+REGIONS = {"u": "ntsc-u", "j": "ntsc-j", "e": "pal"}
+
+
+def write(bot: Bot, path: Path, what: str) -> None:
+    """The script, headed by what replay.py needs: run_mdrt's options and the end."""
+    options = " --hold-life" * bot.hold + " --six-button" * bot.six
+    ram = hashlib.sha256(bot.ram.m).hexdigest()[:8]
+    head = f"""# {what}
+# options: --lag-free --timing exact{options} {REGIONS[bot.lab.g]}
+# end: {len(bot.frames)} frames, work RAM {ram}
+"""
+    path.write_text(head + " ".join(spans(bot.frames)) + "\n")
 
 
 def main() -> None:
