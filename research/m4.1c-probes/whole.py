@@ -184,8 +184,8 @@ def act(ram: Ram, p: int, plan: Plan, t: int, goal: Goal) -> str:
             y = (y, 172, 205, 222)[n & 3]
             return toward(ram, p, x, y, 3) + "B" * (n > 5 and t % 12 < 3)
         go = toward(ram, p, x, y, 3)
-        if press == "lift":  # its buttons are on the left, and want a blow
-            press = "L" if ram.b(p + 0x0F) & 1 else "B"
+        if press in ("lift", "right"):  # its buttons want a blow from their side
+            press = "B" if ram.b(p + 0x0F) & 1 == (press == "right") else "RL"[press == "lift"]
             go = "" if len(go) < 2 and go in "LR" else go
         return go or press * (t % 8 < 3) or "-"
     if what in FIGHT or what in SIX:

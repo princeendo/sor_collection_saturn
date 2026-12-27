@@ -31,16 +31,25 @@ STAGES = " 4:D 20:- 4:D 20:- 4:D 20:- 10:UB 6:UBS 120:- " + "4:D 12:- " * 6
 MENU = " 180:- 4:U 20:- 4:U 20:- "  # back from the options, to ONE PLAYER
 AXEL, BLAZE, SKATE, ZAN, ROO = ("4:R 26:- " * n + "4:- " for n in range(5))
 ZAN_BLAZE = "4:R 26:- 4:R 26:- "
-EVERY = (1, 4, 6, 7, 8, 2, 3, 5)  # the doors of stage 5: the countdown runs out
+# The doors of 5.0. A wall parts floor 2: 7 and 8 are reached by the lift at the right
+# end, past the block on floor 1 that the machine behind door 2 opens. The countdown
+# runs out.
+EVERY = (1, 4, 6, 2, 3, 8, 7, 5)
 
 
 def whole_games(g: str) -> dict[str, Route]:
     """One player in time, one player late, and two players at the hardest level."""
     # Two players at the hardest level meet the most enemies ($049050 to $049072).
     leave, right = ("4:S", 2) if g == "j" else ("4:B", 1)
+    way = 4 if g == "u" else 2
     hardest = OPTIONS + "4:R 12:- " * right + leave + MENU
     return {
-        "1p-axel": Route(g, "Axel, way 2, in time in 5.0 and 6.4", ONE + AXEL),
+        "1p-axel": Route(
+            g,
+            f"Axel, way {way}, in time in 5.0 and 6.4",
+            start=ONE + AXEL,
+            way=way,
+        ),
         "1p-roo": Route(
             g,
             "Roo, way 3, in time in 5.0, late in 6.4",
@@ -99,7 +108,8 @@ def goals(bot: Bot, route: Route) -> tuple[Goal, Goal]:
     elif ram.place() == (5, 0):
         both = corridor(bot, route)
     elif ram.place() == (5, 5) and machine(ram):
-        both = (250, 190, "B")
+        # Not one place alone: its corner stops who comes from below.
+        both = bot.rng.choice(((250, 190, "B"), (200, 180, ""), (240, 176, "B")))
     return both, both
 
 
@@ -108,14 +118,19 @@ def corridor(bot: Bot, route: Route) -> Goal:
     ram = bot.ram
     left = [d for d in route.doors if d not in bot.doors]
     bot.door = left[0] if left else 9
-    if ram.foes():
+    late = ram.h(0x88EA) == 0
+    if ram.foes() and (late or not route.hold or ram.b(0x881A) != 4):
         return None
     if ram.b(0x881A) != 4:  # the lift does not work yet
         return 100, 200, ""
     x, floor = DOORS[left[0]] if left else (1450, 1)
-    if ram.b(0x8894) != floor:
-        return (100, 178, "lift") if ram.b(0x8894) < floor else (60, 214, "lift")
-    there = abs(x - ram.s(P1 + 0x40)) < 12
+    here, now = ram.b(0x8894), ram.s(P1 + 0x40)
+    right = now > 1064 if here == 2 else bool(left) and left[0] > 6  # which lift
+    if here != floor or (floor == 2 and right != (left[0] > 6)):
+        side = "right" if right else "lift"
+        near, far = (1948, 1988) if right else (100, 60)
+        return (near, 178, side) if here < floor else (far, 214, side)
+    there = abs(x - now) < 12
     return x, 166 if left and there else 190, "U" if left else "R"
 
 
