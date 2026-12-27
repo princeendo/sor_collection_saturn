@@ -217,6 +217,7 @@ static void test_limit(void) {
     files(1u, 9);
     (void)close_dir();
     assert(!sat_pak_init());
+    check_handed_over();
 }
 
 static void test_failures(void) {
