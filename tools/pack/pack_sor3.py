@@ -8,7 +8,7 @@ content, and each gives, from ``sor3_layout.json``, in OUT_DIR/SOR3/:
 
 - ``US.PAK``, ``JP.PAK`` or ``EU.PAK``: all the edition's packs in one file, each an
   SPAK of its own on a sector. The file is an SPAK too: its index has each pack's id
-  instead of a cartridge address. One file, because an edition has 143 packs, and the
+  instead of a cartridge address. One file, because an edition has 145 packs, and the
   disc's file table (``sat_pak.h``) and MANIFEST.BIN (8 KiB) have no room for them;
 - ``SFX.PAK`` (USA and Europe, the same bytes) or ``SFX_JP.PAK``: the 44 samples, 8-bit
   PCM, in the order of their numbers. ``effect`` in OUT_DIR/pack-report-sor3.json maps

@@ -3,14 +3,15 @@
 ## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
 
 - [Record](research/m4.1e-sor3-packs.md). `tools/pack/pack_sor3.py` builds the packs from the budget's layout, for any one, two or three cartridges. `verify_sor3_packs.py` reads them back: every stream equals what the cartridge's own 68000 code unpacks, every other entry the cartridge, every sample what its Z80 writes to the DAC, and the sizes and regions are the budget's.
-- An edition's 143 packs do not fit the disc's file table and manifest as files, so each edition is one file (D-163).
+- An edition's 145 packs do not fit the disc's file table and manifest as files, so each edition is one file (D-163).
 - Two faults in the budget's JSON were found and mended there (2.2's fourth pack, and art left out of the most with two players); no conclusion changed.
 - *SoR3*'s songs can now be rendered from any of the three cartridges, not the USA's only; three songs were tried from the other two and are the same bytes.
-- The disc with everything on it is 335.7 MiB of 700. Without `SOR3_PACKS=1` a build is the same bytes as before. Nothing on the Saturn has read `US.PAK`, `JP.PAK` or `EU.PAK` yet.
+- The disc with everything on it was 335.7 MiB of 700 at the layout of `be4b04fc`. Without `SOR3_PACKS=1` a build is the same bytes as before. Nothing on the Saturn has read `US.PAK`, `JP.PAK` or `EU.PAK` yet.
 - The launcher could not read the first disc with all 77 songs: Yaul's directory reader loses a record that ends exactly on a sector's end (D-164). `SOR3_PACKS=1` adds a small file that moves the records, and the switch check then passes in Mednafen without a cart. The repair in `sat_pak.c` is `M4.1f-disc`'s.
 - Review round 1 corrected: the fault begins with the 45th song, not the 46th; the check had its number of samples and their level from the packer, and now has its own; the launcher does read `SFX.PAK` and the songs, which the Sound Room run shows (44 samples, 34 songs started, no error; `audio_gate.py` passes `S3_0D` and `S3_14`, and fails `S3_12` by its rule on steps at the join of its loop; the step is the song's own, but the same place passes without the seam, and nobody has listened); with Japan's cartridge alone it finds no samples (`M4.1f-disc`).
-- Review round 2: the M4.1 card wants all 34 songs through `audio_gate.py` on both cart settings, which no task had: `M4.1g-songs`. On the disc the packs are 6,144 to 18,432 B below the budget's corrected sums. The sound program's own data (`$1A8000`-`$1CFFFF`) was in no pack; the budget's review found it.
+- Review round 2: the M4.1 card wants all 34 songs through `audio_gate.py` on both cart settings, which no task had: `M4.1g-songs`. On the disc the packs were then 6,144 to 18,432 B below the budget's corrected sums. The sound program's own data (`$1A8000`-`$1CFFFF`) was in no pack; the budget's review found it.
 - Then the packer followed the budget's new layout: the sound driver's tables, table of requests and 92 effects are in the core, its 36 songs in a pack of their own for the ring. All 128 equal the cartridge in each edition. The check had believed the layout's list of what no pack needs; now each span of it, of the code and of the blank bytes must show its reason in the cartridge, and nine planted losses were found.
+- The budget's review round 22 changed many places' packs and added the sixth demo: 145 packs an edition instead of 143. Core, players and songs are the same bytes. All seven sets of cartridges were packed and checked again; the packs are 14,336 to 18,432 B below the budget's sums. The disc and the runs in Mednafen wait for the budget's last layout.
 
 ## 2026-12-27 — M4.1e-budget: does *SoR3* fit, and how? (Host)
 
