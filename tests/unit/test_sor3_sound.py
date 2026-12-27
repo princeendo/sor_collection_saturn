@@ -70,6 +70,7 @@ def test_the_log_of_a_made_up_driver(tmp_path: Path) -> None:
     starts = [m for m, p, _ in events if p == 6]
     assert starts[-1] > 11 * F + 7 * 3000 * 15  # each tick waits for the one before
     copies = [m for m, p, _ in events if p == 7]
+    assert [v for _, p, v in events if p == 7] == list(range(4, 12))
     assert [at - m for at, m in zip(starts, copies, strict=True)] == [20 * 15] * 8
     want = []
     for at, number in zip(starts, [0] * 6 + [0x55, 0x60], strict=True):
@@ -242,8 +243,8 @@ def test_the_table() -> None:
     assert table["driver_alone"]
     asked = {0x100 + n for n in range(1, 0x24)} - {0x11B}
     assert [int(t["request"], 16) for t in table["tracks"]] == sorted(asked)
-    # The one song whose first notes sound with what the song before has left.
-    assert [t["name"] for t in table["tracks"] if "before" in t] == ["S3_0B"]
+    # The songs that sound with what the ones before have left.
+    assert [t["name"] for t in table["tracks"] if "before" in t] == ["S3_0B", "S3_15"]
     for t in table["tracks"]:
         assert t["name"] == f"S3_{t['request'][-2:]}"
         assert t.get("oneshot", False) == ("period_frames" not in t)

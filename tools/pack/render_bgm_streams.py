@@ -10,8 +10,8 @@ For each track in `tools/pack/bgm_tables.json`:
    `tools/audio/sor3_sound_log.c`, which runs the driver without the game
    (`driver_alone`), with the request half a
    frame before the tick; a write's place in its frame does not repeat there.
-   A track's `before` (S3_0B) is what the game asks for ahead of it, as
-   FRAMES:REQUEST: a song whose first notes sound on what that leaves in the chip.
+   A track's `before` (S3_0B, S3_15) is what the game asks for ahead of it, as
+   FRAMES:REQUEST: a song that sounds with what that leaves in the chip or the driver.
 2. The loop is found in the log: per frame, the YM2612/PSG writes with their
    in-frame master-clock offsets are hashed; the loop is the shortest period P
    after which every frame repeats to the end of the run, from the earliest

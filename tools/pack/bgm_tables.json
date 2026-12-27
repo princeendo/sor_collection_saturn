@@ -668,7 +668,8 @@
     "name": "S3_15",
     "label": "MUSIC 25",
     "request": "0x0115",
-    "adp_sha256": "643c3d3976100366ba752ae8dbc7b84a9ec872b192bd55074a6c3426096ecaf4",
+    "adp_sha256": "9e2cbbfa11094982279f29e5518209a4f6ca307f2a430740d5bea067465d6e77",
+    "before": "2502:101 549:1",
     "frames": 2000,
     "oneshot": true,
     "note": "no loop"

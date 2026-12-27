@@ -5,7 +5,7 @@
 - [Record](research/m4.1d-sor3-sound.md). `tools/audio/sor3_sound_log.c` runs the cartridge's driver and its Z80 program alone. In 43 requests, 9,000 frames each, its FM and PSG writes are the same as Genesis Plus GX's.
 - One driver, one set of songs for all three editions (D-158). All 34 songs that are asked for are rendered and checked: 130.0 MiB.
 - Corrected in review: `$11A` and `$121` seemed silent, and other songs lost their first instruments, because the log tool asked right before a tick; the Z80 then drops the first block. The game asks earlier.
-- `S3_0B` is rendered after `$10A`, as in the game: three of its notes sound with what the song before left in the chip. The record's "As it is" lists what a C driver must copy, such as drums that restart an effect's fade.
+- `S3_0B` is rendered after `$10A`, as in the game: three of its notes sound with what the song before left in the chip. `S3_15` is rendered after `$101`: older songs leave the vibrato of its first notes, in 28 ways in 109 recorded starts; the stream has the commonest (24). The other 29 songs that the recorded games ask for sound as in their streams, up to a fade or pause (`chain.py`). The record's "As it is" lists what a C driver must copy, such as drums that restart an effect's fade.
 - Open for `M4.1e-packs`: the samples do not all fit beside the white noise.
 
 ## 2026-12-26 — M4.1a-ref: what a tool must know to drive the three *SoR3* cartridges (Host)

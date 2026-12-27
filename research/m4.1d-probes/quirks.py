@@ -12,7 +12,8 @@ pause: what sounds again after a 0 and a 2, and the drums when a 1 came before.
 level: the first levels of $340 and $4A0 by the request's highest byte.
 left: what a song takes over from the one before. Each song 600 frames after each other:
 the FM writes that are not those of the song alone, by tick and channel. Left out: the
-pitch of a channel before its first note.
+pitch of a channel before its first note. It cannot see what a song further back left,
+or one that played for longer: chain.py does that with the recorded games.
 """
 
 import collections

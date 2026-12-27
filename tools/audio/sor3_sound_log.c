@@ -13,7 +13,8 @@
  * driver hands every FM write to it: the instructions that the driver's Z80
  * program uses, with their T-states, and a stop on any other. Writes of the
  * YM2612's register $2A are logged as port 5, like run_mdrt's samples, and each
- * sample's start as port 6 with its number; port 7 is the start of a tick's FM writes.
+ * sample's start as port 6 with its number; port 7 is the start of a tick's FM writes,
+ * with the low byte of the tick's frame.
  * Frames count from FIRST_FRAME. Prints the DAC writes; the hand-overs that waited
  * for the Z80 and the longest wait; the mean T-states between DAC writes while no FM
  * block is copied; and how often each sample was started, by a song (command
@@ -48,6 +49,7 @@ static uint32_t bank;
 static unsigned long dac_writes, idle_gaps;
 static int64_t idle_mclk, longest;
 static unsigned waits;
+static long tick;
 static bool idle;
 static unsigned played[2][256];
 
@@ -246,7 +248,7 @@ static void z80_to(int64_t t) {
         return;
     }
     while (nowz < t) {
-        if (z.pc == COPY) fprintf(out, "%lld 7 0\n", (long long)nowz);
+        if (z.pc == COPY) fprintf(out, "%lld 7 %02lX\n", (long long)nowz, tick & 0xFF);
         if (z.pc >= COPY && z.pc < COPY_END) idle = false;
         if (z.pc == PLAY_SONG || z.pc == PLAY_EFFECT) {
             const uint8_t n = zram[rp(2) & 0x1FFF];
@@ -360,9 +362,11 @@ int main(int argc, char **argv) {
             z80_to(now68);
             call(0x1A8004, (uint32_t)strtoul(end + 1, NULL, 16));
         }
-        if (now68 > t) fail("a tick longer than its frame", 0x1A8000);
-        z80_to(t);
-        now68 = t;
+        /* A request that had to wait for the Z80's bus may end after t: the tick is late then. */
+        if (now68 > t + FRAME_MCLK * 3 / 4) fail("a tick longer than its frame", 0x1A8000);
+        if (now68 < t) now68 = t;
+        z80_to(now68);
+        tick = f;
         call(0x1A8000, 0);
     }
     z80_to(frames * (int64_t)FRAME_MCLK);
