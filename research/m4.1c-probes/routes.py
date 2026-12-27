@@ -32,7 +32,7 @@ MENU = " 180:- 4:U 20:- 4:U 20:- "  # back from the options, to ONE PLAYER
 AXEL, BLAZE, SKATE, ZAN, ROO = ("4:R 26:- " * n + "4:- " for n in range(5))
 ZAN_BLAZE = "4:R 26:- 4:R 26:- "
 # The doors of 5.0 that can be reached: walls stop the players at 1,068 on floor 2 and
-# at 1,712 on floor 1, before doors 7 and 8 and the right lift. The countdown runs out.
+# about 1,660 on floor 1, before doors 7 and 8. The countdown runs out.
 EVERY = (1, 4, 6, 2, 3, 5)
 
 

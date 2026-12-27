@@ -2,7 +2,7 @@
 
 reached.py [NAME...]: replays the scripts in the probes' library and prints, for each,
 the sections with the frame they begin at, the modes and scenes, the characters, the
-kinds of enemy, the lives lost, and the choices.
+kinds of enemy, the weapons held ($011B50), the lives lost, and the choices.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ def reach(name: str) -> None:
     ram = bot.ram
     sections, modes, scenes = [], [], []
     who = (set[int](), set[int]())
-    kinds, states = set[int](), set[int]()
+    kinds, states, arms = set[int](), set[int](), set[int]()
     lost, was = [0, 0], [0, 0]
     ways, doors, over = set[int](), [], 0
     place = None
@@ -55,6 +55,10 @@ def reach(name: str) -> None:
                 lives = ram.h(p + 0x8A)
                 lost[i] += (was[i] - lives) & 0xFFFF == 1
                 was[i] = lives
+        for a in range(0xE700, 0xF100, 0x80):  # a weapon in the hand is in state 4
+            kind, owned = ram.h(a + 12), ram.h(a + 0x70) in (P1, P2)
+            if ram.h(a) == 4 and owned and 0x58 <= kind <= 0x64:
+                arms.add(kind)
         kinds |= {ram.h(s + 0x0C) for s in SLOTS if ram.h(s)}
     print(f"{name}: {frame} frames")
     print("  sections", " ".join(f"{s}.{n}:{f}" for (s, n), f in sections))
@@ -64,7 +68,8 @@ def reach(name: str) -> None:
     print("  modes", " ".join(f"{m:02X}" for m in sorted(set(modes))))
     print("  characters", *(sorted(w) for w in who), "lives lost", *lost, end=" | ")
     print("player states", " ".join(f"{s:X}" for s in sorted(states)))
-    print("  kinds", " ".join(f"{k:X}" for k in sorted(kinds)), flush=True)
+    print("  kinds", " ".join(f"{k:X}" for k in sorted(kinds)), end=" | ")
+    print("weapons held", " ".join(f"{k:X}" for k in sorted(arms)), flush=True)
 
 
 if __name__ == "__main__":
