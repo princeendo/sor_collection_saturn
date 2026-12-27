@@ -17,6 +17,7 @@ from tools.pack.sor3_budget import (
     animations,
     crowd,
     faults,
+    left_over,
     missing,
     near,
     pack,
@@ -143,6 +144,7 @@ def hall() -> dict[str, Any]:
         "not_in_packs": ["000000+512"],
         "blank": [],
         "in_no_pack": ["060040+16"],
+        "streams_in_no_place": [],
         "kinds": {
             "6 36": {"art": ["050000+64"], "animations": ["050040+32"]},
             "8": {"art": ["060000+64"], "animations": []},
@@ -151,6 +153,7 @@ def hall() -> dict[str, Any]:
             "2.2": {
                 **{"players": ["6", "8"], "kinds": ["36"]},
                 **{"other_art": ["050060+32"], "data": []},
+                **{"nem": ["050080"], "eni": []},
             }
         },
     }
@@ -179,6 +182,23 @@ def test_every_byte_of_the_cartridge_is_in_a_pack_or_a_list() -> None:
     ]
     layout["places"]["2.2"]["other_art"] = []
     assert partition(layout, [(0x50080, 0x60000)], 0x60050) == [(0x50060, 0x50080)]
+    layout["places"]["2.2"]["nem"] = []
+    assert partition(layout, [(0x50080, 0x60000)], 0x60050) == [(0x50060, 0x60000)]
+
+
+def test_what_only_a_place_without_packs_uses_is_listed() -> None:
+    layout = hall()
+    layout["kinds"]["B4"] = {"art": [], "animations": ["050090+8"]}  # inside a stream
+    seven = {"players": [], "kinds": ["36", "B4"], "nem": ["060060"], "eni": []}
+    seven |= {"other_art": ["060040+32"], "data": ["000300+64"]}  # his data is code
+    layout["places"]["7.0"] = seven
+    left = [(0x50090, 0x50098), (0x60040, 0x60060)]
+    assert left_over(layout) == left
+    streams = [(0x50080, 0x60000), (0x60060, 0x60070)]
+    layout["in_no_pack"] = ["050090+8", "060040+32"]
+    assert partition(layout, streams, 0x60070) == [(0x60060, 0x60070)]
+    layout["streams_in_no_place"] = [["nem", "060060"]]
+    assert partition(layout, streams, 0x60070) == []
 
 
 def test_the_list_finds_the_span_that_reaches_furthest() -> None:

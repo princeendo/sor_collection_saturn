@@ -152,6 +152,9 @@ PLACE += [*(f"mode {4 * i:02X}" for i in range(19)), "demo start"]
 IN_PLAY = 37  # the sections come first
 SCREEN = PLACE.index("mode 00")  # from here on no player's pack is there
 ANY = set(range(len(PLACE)))
+# Places without packs: the game's own order never enters them (M4.1a).
+LEFT_OUT = ("6.0", "7.0")
+PACKED = ANY - {PLACE.index(x) for x in LEFT_OUT}
 BOOT = SCREEN  # reads the whole cartridge for its checksum
 PLAYERS = {0: "Ash", 2: "Shiva", 4: "Zan", 6: "Axel", 8: "Blaze", 0xA: "Skate"}
 PLAYERS[0xC] = "Roo"
@@ -362,8 +365,10 @@ NOTE = [
     "streams lie last in the region, so that what they free is in one piece.",
     "2.2 does not fit at once: its data is a pack of its own, read with the set-up's "
     "streams; the other two are read after the set-up.",
-    "Leave out 6.0 and 7.0: the game's own order never enters them (M4.1a). Only they "
-    "use the maps of enigma_index0. enigma.py does not give the game's bytes for them; "
+    "No packs for the places of left_out: the game's own order never enters them "
+    "(M4.1a). What only they use is in in_no_pack and streams_in_no_place. These two "
+    "go on the disc too, uncompressed and unpacked, in packs apart.",
+    "enigma.py does not give the game's bytes for the maps of enigma_index0; "
     "unpack0() in research/m4.1a-probes/enigma_index0.py does.",
 ]
 
@@ -522,10 +527,16 @@ def faults(
 def partition(
     layout: Mapping[str, Any], packed: Iterable[Span], end: int
 ) -> list[Span]:
-    """The bytes of the cartridge that are in no pack, no stream and no list."""
+    """The bytes of the cartridge that are in no pack, no stream and no list. Of the
+    streams (`packed`) only those count that a pack or streams_in_no_place has."""
     parts = [*layout["core"], *layout["code"], *layout["not_in_packs"]]
     parts += [*layout["blank"], *layout["in_no_pack"], *in_packs(layout)]
-    return without([(0, end)], merge([*shape_of(parts), *packed]))
+    listed = {x for _, x in layout["streams_in_no_place"]}
+    for label, here in layout["places"].items():
+        if label not in LEFT_OUT:
+            listed |= {*here["nem"], *here["eni"]}
+    streams = [(a, b) for a, b in packed if f"{a:06X}" in listed]
+    return without([(0, end)], merge([*shape_of(parts), *streams]))
 
 
 def in_packs(layout: Mapping[str, Any]) -> list[str]:
@@ -537,13 +548,27 @@ def in_packs(layout: Mapping[str, Any]) -> list[str]:
         for part in tables[k].values()
         for x in part
     ]
-    for here in layout["places"].values():
+    for label, here in layout["places"].items():
+        if label in LEFT_OUT:
+            continue
         out += [*here["other_art"], *here["data"]]
         for k in here.get("kinds", []):
             out += [*tables[k]["art"], *tables[k]["animations"]]
         for k in here.get("animations_of", []):
             out += tables[k]["animations"]
     return out
+
+
+def left_over(layout: Mapping[str, Any]) -> list[Span]:
+    """What the layout names uncompressed and no pack has: kinds that no packed place
+    names, and what only LEFT_OUT reads. partition() cannot see all of it, for some lies
+    inside a stream, which is stored unpacked."""
+    named = [x for t in layout["kinds"].values() for part in t.values() for x in part]
+    for here in layout["places"].values():
+        named += [*here["other_art"], *here["data"]]
+    have = [*layout["core"], *layout["code"], *layout["not_in_packs"]]
+    have += in_packs(layout)
+    return without(merge(shape_of(named)), merge(shape_of(have)))
 
 
 def span_list(packs: Iterable[Iterable[Span]]) -> list[Span]:
@@ -680,7 +705,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         "streams_in_no_place": [
             [x[0], f"{x[1]:06X}"]
             for x in sorted(sizes, key=lambda x: x[1])
-            if not streams_at(streams[x], ANY)
+            if not streams_at(streams[x], PACKED)
         ],
         "places": {},
     }
@@ -786,8 +811,9 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             lost[label] = gone
     if size(tables) != TABLES[name]:
         lost["core"] = [f"{size(tables)} B, not {TABLES[name]}"]
-    if len(layout["streams_in_no_place"]) != STRAY[name]:
-        lost["no place"] = [x for _, x in layout["streams_in_no_place"]]
+    stray = [f"{x[1]:06X}" for x in sizes if not streams_at(streams[x], ANY)]
+    if len(stray) != STRAY[name]:
+        lost["no place"] = stray
     if lost:
         raise SystemExit(f"{name}: used at a place, and not in its packs: {lost}")
 
@@ -796,10 +822,11 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     never = without(unread, spans_of(read, ~0))
     blank = [(a, a + n) for a, n in fill_runs(rom).ranges()]
     layout["code"] = hexes(without([(0x200, PROGRAM)], tables))
-    layout["blank"], layout["in_no_pack"] = [], []
+    left = left_over(layout)
+    layout["blank"], layout["in_no_pack"] = [], hexes(left)
     rest = partition(layout, packed, len(rom))
     layout["blank"] = hexes(without(rest, without(rest, blank)))
-    layout["in_no_pack"] = hexes(without(rest, blank))
+    layout["in_no_pack"] = hexes(merge([*left, *without(rest, blank)]))
     if gap := partition(layout, packed, len(rom)):
         raise SystemExit(f"{name}: in no list: {hexes(gap)}")
     write_spans(out / f"{name}.spans", layout)
@@ -853,7 +880,8 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             if not {f"{k:X}" for k in a.kinds}
             & {
                 k
-                for x in layout["places"].values()
+                for label, x in layout["places"].items()
+                if label not in LEFT_OUT
                 for k in [
                     *x["players"],
                     *x.get("kinds", []),
@@ -863,11 +891,13 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         ],
         "in_no_pack": size(shape_of(layout["in_no_pack"])),
         "hot_tables": warmest(layout, hot),
-        "packs_on_disc": sum(x.taken() for x in sections.values())
+        "packs_on_disc": sum(
+            x.taken() for k, x in sections.items() if k not in LEFT_OUT
+        )
         + sum(sectors(pack(x)) for x in players.values())
         + CORE
         + sectors(size(shape_of(layout["in_no_pack"])))
-        + sectors(sum(sizes[x][1] for x in sizes if not streams_at(streams[x], ANY)))
+        + sectors(sum(sizes[x][1] for x in sizes if not streams_at(streams[x], PACKED)))
         + sectors(SAMPLES[name]),
     }
     return result, layout
@@ -979,7 +1009,11 @@ def rows(value: Any, depth: int = 0) -> str:
 def report(out: Path) -> None:
     code = census(out)
     figures: dict[str, Any] = {"editions": {}}
-    layout: dict[str, Any] = {"note": NOTE, "editions": {}}
+    layout: dict[str, Any] = {
+        "note": NOTE,
+        "left_out": [*LEFT_OUT],
+        "editions": {},
+    }
     for name in EDITIONS:
         figures["editions"][name], layout["editions"][name] = edition(
             out, name, code[name]
