@@ -694,6 +694,8 @@ def render_track(
             f"{track['name']}: loop of {loop['period_frames']} frames, the survey's "
             f"{track['period_frames']}"
         )
+    # The same loop, begun later: S3_12's and S3_19's seams fell on a note's attack.
+    loop["start_frame"] += track.get("start_later", 0)
     period_mclk = loop["period_frames"] * FRAME_MCLK
     loop_len = round(period_mclk * adp.RATE / MCLK_HZ)
     num, den = period_mclk, loop_len  # master clocks per output sample

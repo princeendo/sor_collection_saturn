@@ -23,6 +23,10 @@ stream starts. At each seam, tau is fitted again just before and just after
 it: a dropped or repeated stream sample moves it by 1 / SLOT_STEP output
 samples. Pure Python; it reads only windows around the seams.
 
+A song that does not loop (M4.1g-songs, *SoR3*) has no seams: ``--wraps 0``
+compares it from its start to its end, where the last sound in each channel
+must be the host decode's, with silence for TAIL seconds after it.
+
     python -m tools.saturn.audio_gate CAPTURE.wav STREAM.ADP --wraps 3 1 [--effects]
     python -m tools.saturn.audio_gate soak STATE.mca CAPTURE.wav [--seconds 400]
 
@@ -45,9 +49,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import struct
 import sys
 import wave
+from array import array
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -79,13 +83,15 @@ SIDE_RATIO = (
 STOP_LEVEL = 16
 
 
-def read_wav(path: Path) -> tuple[list[int], list[int]]:
+def read_wav(path: Path) -> tuple[array[int], array[int]]:
     with wave.open(str(path)) as w:
         if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, RATE):
             raise ValueError(f"{path}: want 16-bit stereo at {RATE} Hz")
         raw = w.readframes(w.getnframes())
-    pcm = struct.unpack(f"<{len(raw) // 2}h", raw)
-    return list(pcm[0::2]), list(pcm[1::2])
+    pcm = array("h", raw)  # not a list: 27 minutes of ints take 5 GB
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    return pcm[0::2], pcm[1::2]
 
 
 def model(ch: Sequence[int], n: float, tau: float) -> float:
@@ -149,11 +155,11 @@ def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
     return int(onset - ref_first / SLOT_STEP)
 
 
-def both(left: Sequence[int], right: Sequence[int]) -> list[int]:
+def both(left: Sequence[int], right: Sequence[int]) -> array[int]:
     """The quieter channel's level, sample by sample. The flow's effects are in one
     channel, so find_play sees only the stream: the press that launches the game
     also plays an effect, while a song may still be silent (S1_91, 0.65 s)."""
-    return [min(abs(a), abs(b)) for a, b in zip(left, right, strict=False)]
+    return array("H", (min(abs(a), abs(b)) for a, b in zip(left, right, strict=False)))
 
 
 def locate_play(
@@ -193,6 +199,14 @@ def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
     return min(ends, default=n)
 
 
+def last_sound(ch: Sequence[int], tau: float, gain: float, n0: int, n1: int) -> int:
+    """The last output sample in [n0, n1) where the model is over STOP_LEVEL."""
+    for i in range(n1 - 1, n0, -1):
+        if abs(gain * model(ch, i, tau)) > STOP_LEVEL:
+            return i
+    return n0
+
+
 def residual_holds(before: float, after: float) -> bool:
     """The fit is no worse after a seam: within 6 dB, or below the fit window's
     own -40 dB. S1_90's notes after its rejoin rise 5.7 dB where there is no
@@ -202,12 +216,12 @@ def residual_holds(before: float, after: float) -> bool:
 
 
 def check_play(
-    cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
+    cl: Sequence[int], cr: Sequence[int], blob: bytes, start: int, wraps: int
 ) -> dict[str, Any]:
     hdr, _, _ = adp.parse(blob)
     # One wrap more than is checked: the scan reaches the play's end, which
     # may lie past the last checked seam.
-    left, right = adp.playback(blob, wraps + 1)
+    left, right = (array("h", ch) for ch in adp.playback(blob, wraps + 1))
     loop = hdr.loop_end - hdr.loop_start
     out: dict[str, Any] = {"start": start, "seams": []}
     taus = {}
@@ -290,6 +304,33 @@ def check_play(
     )
     out["seamless"] = out["locked"] and all(r["seamless"] for r in out["seams"])
     # The SFX scan covers the whole play: from its start to where it stops.
+    if not hdr.looping:
+        tau0 = max(t for t, _ in taus.values())
+        end = math.ceil(tau0 + len(left) / SLOT_STEP)
+        quiet = end + round(TAIL * RATE)
+        ends = {
+            name: (
+                last_sound(ref, *taus[name], start, end),
+                next(
+                    (
+                        i
+                        for i in range(min(quiet, len(cap)) - 1, start, -1)
+                        if abs(cap[i]) > STOP_LEVEL
+                    ),
+                    start,
+                ),
+            )
+            for name, ref, cap in (("left", left, cl), ("right", right, cr))
+        }
+        out["play_end"] = end
+        out["last_sound"] = ends  # of the host decode, of the capture
+        out["scan_complete"] = quiet <= min(len(cl), len(cr))
+        out["stops_early"] = any(b < a - END_OFF for a, b in ends.values())
+        out["sounds_on"] = any(b > a + END_OFF for a, b in ends.values())
+        out["seamless"] = out["locked"] and not out["sounds_on"]
+        # two blocks more: the last whole block in the scan holds the song's end
+        out.update(scan_events(cl, cr, left, right, taus, start, end + 2 * WIN))
+        return out
     last = seams[-1][2] if seams else hdr.loop_end
     tau0 = min(t for t, _ in taus.values())
     end = play_end(cl, cr, round(tau0 + last / SLOT_STEP) + WIN)
@@ -398,6 +439,9 @@ TAIL = 7.0  # seconds: songs_gate.sh lets a song play 8 s past its last wrap
 MATCH_DB = -40  # a play whose residual is above this does not match
 
 
+END_OFF = 441  # output samples (10 ms) by which a one-shot's last sound may differ
+
+
 def plays_match(plays: Sequence[dict[str, Any]], keyed: int) -> bool:
     """The channels are together and match the host decode to each play's end,
     which is not early, and the only differences heard are the effects keyed:
@@ -405,6 +449,7 @@ def plays_match(plays: Sequence[dict[str, Any]], keyed: int) -> bool:
     events = [e for p in plays for e in p["events"]]
     return (
         all(p["locked"] and p["scan_complete"] and not p["stops_early"] for p in plays)
+        and not any(p.get("sounds_on") for p in plays)
         and all(max(p["left_resid_db"], p["right_resid_db"]) < MATCH_DB for p in plays)
         and len(events) == keyed
         and all(
