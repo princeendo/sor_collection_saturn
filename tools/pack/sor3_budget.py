@@ -247,9 +247,10 @@ PROGRAM = 0x50000  # code and its tables lie below
 # The sound's part: the driver, the Z80's program, the table of requests; then the songs
 # and the effects. NUMBERS, read in the driver's code (M4.1d, 2): the carriers of an
 # algorithm; volumes, pitches, periods and envelopes. The rest between its code is not
-# data for C: jump tables, a name.
+# data for C: jump tables, a name, 6 B of dead code (JUMP_TABLES bytes).
 SOUND = 0x1A8000, 0x200000
 NUMBERS = [(0x1A9084, 0x1A908C), (0x1A9EFA, 0x1A9FAE)]
+JUMP_TABLES = 288
 Z80 = 0x1A9FAE
 REQUESTS = 0x1AA6E4
 FIRST_EFFECT = 0x40
@@ -1236,7 +1237,11 @@ def report(out: Path) -> None:
     if any(rom[SOUND[0] : BANKS] != us[SOUND[0] : BANKS] for rom in others):
         raise SystemExit("the editions' sound differs outside the samples")
     text = (out / "sound.txt").read_text()
-    strange, heard = unheard(text, entries(us), sound(us, program_code(us)))
+    parts = sound(us, program_code(us))
+    # A table that NUMBERS loses would be among the jump tables.
+    if size(parts["jump tables"]) != JUMP_TABLES:
+        raise SystemExit("the sound driver's jump tables have not their known size")
+    strange, heard = unheard(text, entries(us), parts)
     if strange:
         raise SystemExit(f"the sound driver's reads: {strange}")
     code = census(out)
