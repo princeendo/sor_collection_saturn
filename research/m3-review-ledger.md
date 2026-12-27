@@ -304,3 +304,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1d-sound` | 11 | `84f0d673` (branch) | 1: a fade step does not write a tone that has a note | 1: the same, and it adds an eighth of the fade | No | Fixed on the branch |
 | `M4.1d-sound` | 12 | `296c7735` (branch) | 0 | 0 | Yes (3 in all, 1 in a row) | |
 | `M4.1c-routes` | 6 | `4d1e1c34` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M4.1d-sound` | 13 | `296c7735` (branch) | 0 | 0 | Yes (4 in all, 2 in a row) | **Done**; to be merged with main |
