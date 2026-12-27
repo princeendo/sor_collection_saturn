@@ -327,3 +327,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 17 | `752c4332` (branch) | none | none | Yes | Clean rounds: 8 and 17 |
 | `M4.1e-budget` | 18 | `752c4332` (branch) | 1: the sound program's own data (songs, effects, tables) is in no pack, no region and no sum | none | No | With the author; the plan changes |
 | `M4.1e-budget` | 19 | `be4b04fc` (branch) | 1: a sum in the record is 162 B too low | 2: the same; the packs named as counted too high are the wrong ones | No | Mended; the tool now knows the size of the jump tables |
+| `M4.1e-budget` | 20 | `cb674841` (branch) | 2: *SoR2* does not switch the audio mode in play; the M4.3 card lacks the record and the test left to it | 1: what Colin was told is out of date | No | Text mended |
