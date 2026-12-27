@@ -280,3 +280,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1d-sound` | 1 | `9dba445b` (branch) | 7: request 0 and a fade during an effect, rests, the samples' commands, the Z80's command byte, a comment, a weak test | 1: `S3_19` repeats a silent first pass | No | With the author |
 | `M4.1d-sound` | 2 | `96e88043` (branch) | 4: a stale tool is used again, the drum notes' second byte, `$119`'s start, two gaps in the test | 2: `$119`'s start, a probe that did not run all that the record says | No | With the author |
 | `M4.1d-sound` | 3 | `804e6f43` (branch) | 1: only one of three places that ask for `$11A` is named | 1: `S3_19` starts inside its first notes, with a click | No | With the author |
+| `M3.3-console` | 4 | `aa648841` (branch) | 3: notes that name an older kit | 5: the same, and two notes that the kits made stale | No | Fixed on the branch |
