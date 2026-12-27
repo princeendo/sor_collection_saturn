@@ -336,3 +336,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1f-disc` | 3 | `fe1582c9` (branch) | none | none | Yes | First clean round |
 | `M4.1f-disc` | 4 | `fe1582c9` (branch) | none | 1: the discs' hashes depend on the covers, which the record does not name | No | Mended |
 | `M4.1f-disc` | 5 | `7074627f` (branch) | none | none | Yes | Clean rounds: 3 and 5 |
+| `M4.1f-disc` | 6 | `7074627f` (branch) | 2: a run that the record has is called not run; a comment with the wrong sum | none | No | Mended |
