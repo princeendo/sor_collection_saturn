@@ -81,7 +81,7 @@ PLANTS = {
         "self.fallen + self.ticks\n",
         "self.fallen + 2 * self.ticks\n",
     ),
-    "wait of nine frames": ("self.waits == 10", "self.waits == 9"),
+    "wait of ten frames": ("self.waits == 11", "self.waits == 10"),
     "lift: buttons the other way": (
         '(60, 176) if name == "lift up" else (20, 216)',
         '(20, 216) if name == "lift up" else (60, 176)',
@@ -122,6 +122,8 @@ PLANTS = {
     "line: 49 wide": ("1 <= past <= 48", "1 <= past <= 49"),
     "line: at 1,057": ("1 <= past <= 48", "2 <= past <= 49"),
     "line: whatever the flag": ("<= 48 and not broken", "<= 48"),
+    "line: whatever +$5C": ("flags & 0x80 and not held", "flags & 0x80"),
+    "line: whatever +$58": ("flags & 0x80 and not held", "not held"),
 }
 CALLS = ("skip", "+$DF", "life", "pillar, ", "timer, ", "line", "talk")
 

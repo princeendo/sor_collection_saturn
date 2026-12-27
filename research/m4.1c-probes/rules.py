@@ -26,7 +26,8 @@ TIMER = {2: 0xE00, 4: 0xC00, 6: 0xA00, 8: 0x800}
 # An entry's test begins, has the players less one in D0, goes on, is skipped; the
 # players less one in D1 (usual, special); +$DF in D0; the life in D0 (and D0 or D3
 # before it: the bars); the end; a blow at a button of the lift (the object in A0);
-# the choice of stage 6, of stage 7; the timer falls; the ten waits at a section's end.
+# the choice of stage 6, of stage 7; the timer falls; the calls of the
+# frame wait at a section's end, one that runs ten times and one more.
 WEST = {
     0x049042: "test",
     0x04905C: "players",
@@ -45,7 +46,8 @@ WEST = {
     0x034170: "stage 6",
     0x034216: "stage 7",
     0x03EC88: "tick",
-    0x032C56: "wait",
+    0x032C50: "wait",
+    0x032C62: "wait",
 }
 JAPAN = {
     0x0499F4: "test",
@@ -62,7 +64,8 @@ JAPAN = {
     0x035430: "stage 6",
     0x0354D6: "stage 7",
     0x03FED8: "tick",
-    0x033F0C: "wait",
+    0x033F06: "wait",
+    0x033F18: "wait",
 }
 WATCH = (0x88E2, 0x8894, 0x8814, 0x88F2, 0x886D, 0x88E0, 0x88E1, 0x881A)
 
@@ -247,7 +250,7 @@ class Check:
             self.ran = self.fallen = 0
         if self.mode == PLAY != mode:
             if self.waits:
-                self.tally("wait at the end of a section", self.waits == 10, self.waits)
+                self.tally("wait at the end of a section", self.waits == 11, self.waits)
             self.waits = 0
         if self.place == (5, 0) != place and self.talk >= 0:
             self.tally("section after the talk", place == (5, 7), place)
@@ -383,17 +386,19 @@ def called(route: str) -> int:
         begun = ram.b(0x88E2), ram.h(0x88EA)
         bad["pillar"] += begun != (PILLAR[option], TIMER[option])
     for past, broken in itertools.product((0, 1, 2, 47, 48, 49), (0, 1)):
-        for y in (160, 172, 205):
+        states = (0, 0x80), (0, 0), (1, 0x80)  # +$5C, +$58
+        for y, (held, flags) in itertools.product((160, 172, 205), states):
             lab.load(ready)
             lab.poke(0xFB02, 0, 0, 0, 5)
             lab.poke(0x88E0, broken)
             lab.poke(0x8894, 1)
             word(P1, 2)
-            word(P1 + 0x5C, 0)
-            lab.poke(P1 + 0x58, 0x80)
+            word(P1 + 0x5C, held)
+            lab.poke(P1 + 0x58, flags)
             call(closed, (1056 + y + past, y), (P1,))
             thrown = bool(ram.b(P1 + 0x58) & 4)
-            bad["line"] += thrown != (1 <= past <= 48 and not broken)
+            free = flags & 0x80 and not held
+            bad["line"] += thrown != bool(1 <= past <= 48 and not broken and free)
     print(route[:2], "calls that differ:", dict(bad))
     return bad.total()
 
