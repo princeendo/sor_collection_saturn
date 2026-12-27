@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from array import array
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -22,14 +23,19 @@ from tools.pack.sor3_budget import (
     SLOT,
     Animations,
     Section,
+    Seen,
+    Use,
     animations,
     as_expected,
     cartridges,
     crowd,
+    drawn,
     faults,
     filled,
     followed,
     left_over,
+    lent,
+    listed,
     main,
     missing,
     near,
@@ -281,8 +287,9 @@ def test_what_only_a_place_without_packs_uses_is_listed() -> None:
 
 
 def test_the_list_finds_the_span_that_reaches_furthest() -> None:
-    # Blaze's $162A12-$16F332 and an enemy's two parts of it, one with the same start;
-    # one that overlaps the end; one in a pack twice.
+    # The enemy $42's art, $162A12-$16F332, and two parts of it that Shiva, a
+    # player, has, one with the same start: a plain sorted list loses what is behind.
+    # One that overlaps the end; one in a pack twice.
     packs = [
         [(0x162A12, 0x16F332), (0x1000, 0x1010)],
         [(0x162A12, 0x16ABB2), (0x16B152, 0x16DFD2), (0x16F000, 0x170000)],
@@ -400,3 +407,61 @@ def test_an_unknown_step_stops_the_tool_before_anything_runs(
     ):
         main()
     assert not (tmp_path / "new").exists()
+
+
+def put(rom: bytearray, at: int, *words: int) -> None:
+    for i, w in enumerate(words):
+        rom[at + 2 * i : at + 2 * i + 2] = w.to_bytes(2, "big")
+
+
+def test_the_lists_of_a_section_name_its_kinds() -> None:
+    rom = bytearray(0x22C000)
+    enemy = [0xFFE0, 0, 0x10, 0x1700, *[0] * 9]  # kind $20
+    put(rom, 0x22A802, 0x2E)  # stage 1: $22A830
+    put(rom, 0x22A834, 0x22, 0xB000)  # section 1
+    put(rom, 0x22B000, 0x22, 0xB100, 0x22, 0xB200, 0x22, 0xB300, 0x22, 0xB320)
+    put(rom, 0x22B100, 0x22, 0xB110, 0xFFFF)
+    # A control entry of each length, an enemy; then the wave is over before its count.
+    wave = [9, 0xFFFB, 0, 0xFFFC, 0, 0, 0xFFFD, 0, 0, 0, *enemy, 0xFFFE, *enemy]
+    put(rom, 0x22B110, *wave)
+    put(rom, 0x22B200, 1, 0, 0, 0x2F, *[0] * 10)  # kind $5E
+    put(rom, 0x22B300, 1, 0x52, 0, 0, 0, 0, 3, 0x54, 0, 0, 0, 0, 0xFFFF)  # 1 of 3
+    put(rom, 0x22B320, 1, 0x6C, 0, 0, 0, 0, 0xFFFF)
+    assert listed(bytes(rom), 0, 1, 1) == ({0x20, 0x5E, 0x52, 0x54, 0x6C}, set())
+
+
+def test_what_one_editions_runs_used_counts_in_the_others() -> None:
+    # Kinds $20 in both editions' lists of 0.0, $3E only in the other's. The other's
+    # $50000-$50060 is at $50010 here, but for the byte at $50008.
+    here = Animations([0x20], 1, [(0x50010, 0x50020)], [])
+    there = Animations([0x20], 1, [(0x50000, 0x50010)], [])
+    only = Animations([0x3E], 1, [(0x50020, 0x50030)], [(0x50030, 0x50040)])
+    twin = array("i", [-1]) * 0x50060
+    for x in range(0x50000, 0x50060):
+        twin[x] = x + 0x10 if x != 0x50008 else -1
+
+    def seen(kinds: list[Animations], lists: set[int]) -> Seen:
+        read = array("Q", [0]) * 0x50080
+        return Seen(bytes(0x50080), kinds, {}, {}, {}, {}, read, {0: (lists, set())})
+
+    one, other = seen([here], {0x20}), seen([there, only], {0x20, 0x3E})
+    other.there = {0: {0x20, 0x3E, 0x52}, 28: {0x20}}  # 28: 6.0, which has no packs
+    for x in range(0x50000, 0x50060):
+        other.read[x] = 1 | 1 << 28 | 1 << 1
+    other.uses = {"routes": [Use("a", "dma", 0, 0x50028, 0x30, True, (6, 8))]}
+    out = lent(one, other, twin)
+    assert out.there == {0: {0x20, 0x52}}
+    assert spans_of(out.read, 1) == [
+        *((0x50010, 0x50018), (0x50019, 0x50030)),
+        (0x50050, 0x50070),
+    ]
+    assert spans_of(out.read, 2) == [(0x50010, 0x50018), (0x50019, 0x50070)]
+    assert spans_of(out.read, 1 << 28) == []
+    assert [(u.source, u.length) for u in out.uses["lent"]] == [(0x50050, 0x18)]
+
+
+def test_a_player_who_only_shares_what_was_read_is_not_drawn() -> None:
+    shiva = Animations([2], 1, [(100, 120), (200, 210)], [])
+    enemy = Animations([0x42], 1, [(110, 130)], [])
+    assert not drawn(2, [shiva, enemy], [(110, 125)])
+    assert drawn(2, [shiva, enemy], [(110, 125), (204, 205)])

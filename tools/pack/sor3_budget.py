@@ -7,13 +7,15 @@ section, scene and screen asked for by writing work RAM ("asked for"). `sound` a
 sound driver alone for every song and effect, and notes what it reads. `spans` reads
 what they left in OUT and the three cartridges, and notes the packs' spans there.
 `searches` plays the 22 games once more and counts how often a read leaves the span of
-the read before. `report` reads it all and writes sor3_layout.json and
-research/m4.1e-sor3-budget.json. Without a word: all five. It stops at a cartridge or
-a route that is missing, a cartridge that is not the known one, a run that does not end
-as expected, a step left out, a pack larger than its region, and when the
-record and the layout do not agree (missing(), faults(), partition(), unheard(), STRAY
-and the holes that animations() finds). Constants that other records measured are named
-with their record.
+the read before. A place's packs have what the runs of any of the three editions used
+there, as far as the cartridge has the same bytes (lent()), and the kinds that the
+section's own lists name (listed()). `report` reads it all and writes sor3_layout.json
+and research/m4.1e-sor3-budget.json. Without a word: all five. It stops at a cartridge
+or a route that is missing, a cartridge that is not the known one, a run that does not
+end as expected, a step left out, a pack larger than its region, and when the record and
+the layout do not agree (missing(), faults(), partition(), unheard(), STRAY and the
+holes that animations() finds). Constants that other records measured are named with
+their record.
 """
 
 from __future__ import annotations
@@ -28,14 +30,16 @@ import subprocess
 import sys
 from array import array
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import permutations
 from pathlib import Path
 from threading import Event
 from typing import Any
 
 from tools.decomp.callgraph import Graph
+from tools.decomp.editions import Alignment, Program
 from tools.pack import enigma, nemesis, rom_catalog, spak
 from tools.pack.sor2_census import fill_runs
 
@@ -114,8 +118,19 @@ def pokes(edition: str) -> Iterator[tuple[str, list[str], str]]:
     for mode in SCREENS:
         for label, script in (("slow", slow), ("menus", menus)):
             yield f"mode-{mode:02X}-{label}", script, poke((0xFB00, mode))
-    if edition == "jp":  # its fifth demo begins after the end of the attract route
-        yield "attract", ["33000:-"], ""
+    # The character select with Roo's flag ($FF88EF) and the one for two of a kind
+    # ($FF88F0): both players move so many steps, wait, and choose. $FFFB0C and $FFFB0D,
+    # Ash's and Shiva's flags at "CONTINUE", are set to show that they do nothing here.
+    given = (0x88EE, 1), (0x88F0, 0x100), (0xFB0C, 0x101), (0xFF1A, 8)
+    for steps in range(5):
+        moves = f"200:- {'4:R/R 26:- ' * steps}600:- 6:C/C 300:-"
+        yield (
+            f"select-{steps}",
+            [*MENU.split(), *moves.split()],
+            poke(*given, (0xFB00, 0x14)),
+        )
+    # The attract mode's six demos, in a row; its route ends before the sixth.
+    yield "attract", ["45000:-"], ""
 
 
 def routes(edition: str) -> Iterator[tuple[str, list[str], str]]:
@@ -166,6 +181,11 @@ def listen(out: Path) -> None:
     with ThreadPoolExecutor(3) as pool:
         lines = list(pool.map(heard, [*jobs, (-1, 3_000, commands)]))
     (out / "sound.txt").write_text("\n".join(lines) + "\n")
+
+
+def carried(spans: Iterable[Span], twin: Sequence[int]) -> list[Span]:
+    """Where these bytes are in the other edition; what it lacks is left out."""
+    return merge((y, y + 1) for a, b in spans for y in twin[a:b] if y >= 0)
 
 
 def as_expected(edition: str, name: str, status: int, line: str) -> bool:
@@ -230,8 +250,8 @@ Span = tuple[int, int]  # start, end
 Stream = tuple[str, int]  # "nem" or "eni", address
 SECTOR = 2048
 PLACE = [f"{s}.{x}" for s, n in enumerate(SECTIONS) for x in range(n)]
-PLACE += ["battle", "demo 0.2", "demo 1.1", "demo 1.2", "demo 2.1", "demo 4.0"]
-DEMOS = PLACE[-5:]
+DEMOS = [f"demo {x}" for x in ("0.0", "0.2", "1.1", "1.2", "2.1", "4.0")]
+PLACE += ["battle", *DEMOS]
 PLACE += [*(f"mode {4 * i:02X}" for i in range(19)), "demo start"]
 IN_PLAY = 37  # the sections come first
 SCREEN = PLACE.index("mode 00")  # from here on no player's pack is there
@@ -247,9 +267,10 @@ PROGRAM = 0x50000  # code and its tables lie below
 # The sound's part: the driver, the Z80's program, the table of requests; then the songs
 # and the effects. NUMBERS, read in the driver's code (M4.1d, 2): the carriers of an
 # algorithm; volumes, pitches, periods and envelopes. The rest between its code is not
-# data for C: jump tables, a name.
+# data for C: jump tables, a name, 6 B of dead code (JUMP_TABLES bytes).
 SOUND = 0x1A8000, 0x200000
 NUMBERS = [(0x1A9084, 0x1A908C), (0x1A9EFA, 0x1A9FAE)]
+JUMP_TABLES = 288
 Z80 = 0x1A9FAE
 REQUESTS = 0x1AA6E4
 FIRST_EFFECT = 0x40
@@ -257,6 +278,70 @@ FIRST_EFFECT = 0x40
 # start. $100, $102, $103, $105 and $10B read them when no other song came before.
 NO_INSTRUMENT = 4, 8
 BANKS = 0x1D0000  # the samples
+
+
+# The object lists of the sections: a table with a row for each stage, a long for each
+# section, and there four pointers, to waves, start list, items and scenery. 5.0 has
+# eight rows of its own, by floor and by half, with the stream of its tiles (the code:
+# $048CD4, $049014, $0495EA, $049832).
+LISTS = 0x22A800
+FLOORS = {"us": 0x22AFE4, "jp": 0x22B014, "eu": 0x22AFE4}
+CONTROL = {0xFFFB: 4, 0xFFFC: 6, 0xFFFD: 8}  # bytes of a wave's entries without object
+
+
+def listed(
+    rom: bytes, floors: int, stage: int, section: int
+) -> tuple[set[int], set[Stream]]:
+    """The kinds that a section's own lists name, and the streams of 5.0's floors."""
+    kinds: set[int] = set()
+
+    def wave(at: int) -> int:
+        left = word(rom, at)
+        at += 2
+        while left and word(rom, at) != 0xFFFE:
+            if word(rom, at) not in CONTROL:
+                kinds.add(2 * rom[at + 5])
+            at += CONTROL.get(word(rom, at), 26)
+            left -= 1
+        return at
+
+    def items(at: int) -> int | None:
+        """One group. The list may end before its count is up (Japan, 3.2)."""
+        left = word(rom, at)
+        if left == 0xFFFF:
+            return None
+        at += 2
+        while left and word(rom, at) != 0xFFFF:
+            kinds.add(word(rom, at))
+            at += 10
+            left -= 1
+        return at
+
+    def long(at: int) -> int:
+        return int.from_bytes(rom[at : at + 4], "big")
+
+    of_stage = LISTS + 2 * stage
+    row = long(of_stage + word(rom, of_stage) + 4 * section)
+    lists = [[long(row + 4 * i) for i in range(4)]]
+    streams = set()
+    if five := (stage, section) == (5, 0):
+        rows = [floors + 26 * i for i in range(8)]
+        lists = [[long(at + i) for i in (0, 4, 12, 8)] for at in rows]
+        streams = {("nem", long(at + 16)) for at in rows}
+    for waves, first, more, scenery in lists:
+        while word(rom, waves) != 0xFFFF:
+            if five:
+                waves = wave(waves)
+            else:
+                wave(long(waves))
+                waves += 4
+        if word(rom, first) != 0xFFFF:
+            kinds |= {2 * rom[first + 7 + 26 * i] for i in range(word(rom, first))}
+        at: int | None = more
+        while at is not None:
+            at = items(at)
+        items(scenery)
+    return kinds, streams
 
 
 def merge(spans: Iterable[Span]) -> list[Span]:
@@ -455,6 +540,8 @@ FRAME = 26_874_000 // 60  # SH-2 cycles in a frame
 NOTE = [
     "Generated by tools/pack/sor3_budget.py; see research/m4.1e-sor3-budget.md.",
     "ADDRESS+LENGTH is a span of the cartridge: address hexadecimal, length decimal.",
+    "A place has what the runs of any of the three editions used there, as far as this "
+    "cartridge has it, and every kind that its own object lists name.",
     "nem, eni, in_play, enigma_index0: addresses of streams, hexadecimal.",
     "A place has a pack for its streams of set-up (nem and eni without in_play), one "
     "for those of in_play, and one for all that is uncompressed: other_art, data, and "
@@ -652,7 +739,7 @@ TABLES = {"us": 78_312, "jp": 79_134, "eu": 78_312}
 ODD = 42
 ASTRAY = {("jp", "6.0"): 4_177, ("jp", "7.0"): 4_062}
 # How many streams only the code names. More would mean that a record is lost.
-STRAY = {"us": 3, "jp": 5, "eu": 3}
+STRAY = {"us": 3, "jp": 4, "eu": 3}
 
 
 def shape_of(spans: Iterable[str]) -> list[Span]:
@@ -812,34 +899,23 @@ def hexes(spans: Iterable[Span]) -> list[str]:
     return [f"{a:06X}+{b - a}" for a, b in spans]
 
 
-def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
-    """The figures and the layout of one edition."""
+@dataclass
+class Seen:
+    """What an edition's runs did, by place."""
+
+    rom: bytes
+    kinds: list[Animations]
+    uses: dict[str, list[Use]]  # routes, pokes
+    there: dict[int, set[int]]  # kinds of object
+    live: dict[int, set[int]]  # those that were there in play
+    vdp: dict[int, list[int]]
+    read: array[int]
+    lists: dict[int, tuple[set[int], set[Stream]]]  # what the sections' lists name
+
+
+def observed(out: Path, name: str) -> Seen:
     rom = (ROOT / "local/inputs" / EDITIONS[name][1]).read_bytes()
-    kinds = animations(rom, PICTURES[name])
-    of = {k: a for a in kinds for k in a.kinds}
-    players = {k: of[k] for k in PLAYERS}
     text = {w: (out / f"{name}.{w}.txt").read_text() for w in ("routes", "pokes")}
-    seen = {w: list(uses(t.splitlines())) for w, t in text.items()}
-    start = PLACE.index("demo start")  # read before each demo
-
-    streams: dict[Stream, dict[str, set[int]]] = {
-        x: {"routes": set(), "pokes": set(), "play": set()} for x in code
-    }
-    moved: dict[int, list[Span]] = defaultdict(list)
-    for how, many in seen.items():
-        for use in many:
-            key = use.kind, use.source
-            if use.kind in ("nem", "eni"):
-                at = streams.setdefault(
-                    key, {"routes": set(), "pokes": set(), "play": set()}
-                )
-                at[how].add(use.place)
-                if use.in_play:
-                    at["play"].add(use.place)
-            elif use.kind == "dma":
-                moved[use.place].append((use.source, use.source + use.length))
-    sizes = {x: n for x in streams if (n := unpacked(rom, x)) is not None}
-
     there: dict[int, set[int]] = defaultdict(set)
     live: dict[int, set[int]] = defaultdict(set)
     vdp: dict[int, list[int]] = {}
@@ -852,6 +928,163 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         elif f[0] == "vdp":
             old = vdp.get(int(f[1]), [0] * 6)
             vdp[int(f[1])] = [max(a, int(b)) for a, b in zip(old, f[2:], strict=True)]
+    read = plane(out / f"{name}.routes")
+    more = plane(out / f"{name}.pokes")
+    where = [(stage, x) for stage, n in enumerate(SECTIONS) for x in range(n)]
+    return Seen(
+        rom,
+        animations(rom, PICTURES[name]),
+        {w: list(uses(t.splitlines())) for w, t in text.items()},
+        *(there, live, vdp),
+        array("Q", (a | b for a, b in zip(read, more, strict=True))),
+        {
+            p: listed(rom, FLOORS[name], *at)
+            for p, at in enumerate(where)
+            if PLACE[p] not in LEFT_OUT
+        },
+    )
+
+
+def drawn(kind: int, kinds: Iterable[Animations], read: list[Span]) -> bool:
+    """Did a run read a byte of this kind's animations that no other kind has? Only
+    that shows it: $42 has metasprites of the player Shiva's."""
+    mine = [x for a in kinds if kind in a.kinds for x in a.data]
+    others = merge(x for a in kinds if kind not in a.kinds for x in a.data)
+    alone = without(mine, others)
+    return size(without(alone, read)) < size(alone)
+
+
+def tables_of(seen: Seen) -> list[tuple[int, ...]]:
+    """For each byte the kinds whose art or animations it is, a table by its first."""
+    out: list[tuple[int, ...]] = [()] * len(seen.rom)
+    for table in seen.kinds:
+        for a, b in merge([*table.art, *table.data]):
+            for x in range(a, b):
+                out[x] += (table.kinds[0],)
+    return out
+
+
+def twins(runs: Mapping[str, Seen]) -> dict[tuple[str, str], array[int]]:
+    """For each pair of editions: where each byte of the first from $050000 on is in the
+    second, or -1 where that has no such byte. M4.1b's alignment, which can take a blank
+    tile for another's: so a kind's bytes must be the same kind's in both. Japan and
+    Europe go through the USA, so what Japan's runs used is alike in the other two."""
+    programs = {name: Program(name, x.rom, "sor3") for name, x in runs.items()}
+    of = {name: tables_of(x) for name, x in runs.items()}
+    rom = {name: x.rom for name, x in runs.items()}
+    out = {(a, b): array("i", [-1]) * len(rom[a]) for a, b in permutations(runs, 2)}
+    first, *others = runs
+    for b in others:
+        for x, y in enumerate(Alignment(programs[first], programs[b]).place):
+            if min(x, y) < PROGRAM or rom[first][x] != rom[b][y]:
+                continue
+            if of[first][x] == of[b][y]:
+                out[first, b][x], out[b, first][y] = y, x
+    for a, b in permutations(others, 2):
+        for x, middle in enumerate(out[a, first]):
+            if middle >= 0:
+                out[a, b][x] = out[first, b][middle]
+    return out
+
+
+def lent(one: Seen, other: Seen, twin: Sequence[int]) -> Seen:
+    """What the runs of `other` did at each place, at the addresses of `one` (`twin`:
+    from other's to one's), as far as `one` has the same bytes. A kind that the lists of
+    a section name in `other` and not in `one` is left out, with its art and animations;
+    so are the places that get no packs."""
+    of = {k: a for a in other.kinds for k in a.kinds}
+    gone = {p: kinds - one.lists[p][0] for p, (kinds, _) in other.lists.items()}
+    barred = {
+        p: merge(x for k in kinds if k in of for x in [*of[k].art, *of[k].data])
+        for p, kinds in gone.items()
+    }
+    read = array("Q", [0]) * len(one.rom)
+    kept = sum(1 << p for p in PACKED)
+    away = {
+        x: sum(1 << q for q, spans in barred.items() if inside(spans, x, x + 1))
+        for spans in barred.values()
+        for a, b in spans
+        for x in range(a, b)
+    }
+    for x, bits in enumerate(other.read):
+        if bits and twin[x] >= 0:
+            read[twin[x]] = bits & kept & ~away.get(x, 0)
+    many = []
+    for use in (u for x in other.uses.values() for u in x if u.place in PACKED):
+        spans = [(use.source, use.source + use.length)]
+        if use.kind == "dma":
+            spans = carried(without(spans, barred.get(use.place, [])), twin)
+        elif to := unpacked(other.rom, (use.kind, use.source)):
+            # A stream is there only as a whole.
+            spans = carried([(use.source, use.source + to[0])], twin)
+            spans = [x for x in spans if x[1] - x[0] == to[0]]
+        else:
+            spans = []
+        for a, b in spans:
+            length = b - a if use.kind == "dma" else use.length
+            many.append(replace(use, source=a, length=length))
+
+    def those(kinds: Mapping[int, set[int]]) -> dict[int, set[int]]:
+        return {p: k - gone.get(p, set()) for p, k in kinds.items() if p in PACKED}
+
+    return replace(
+        one,
+        uses={"lent": many},
+        there=those(other.there),
+        live=those(other.live),
+        read=read,
+    )
+
+
+def edition(
+    out: Path,
+    name: str,
+    code: set[Stream],
+    runs: Mapping[str, Seen],
+    twin: Mapping[tuple[str, str], Sequence[int]],
+) -> tuple[Any, Any]:
+    """The figures and the layout of one edition. A place gets what the runs of any
+    edition used there, if this cartridge has it (lent())."""
+    own_runs = runs[name]
+    borrowed = [lent(own_runs, runs[e], twin[e, name]) for e in runs if e != name]
+    rom, kinds, vdp = own_runs.rom, own_runs.kinds, own_runs.vdp
+    of = {k: a for a in kinds for k in a.kinds}
+    players = {k: of[k] for k in PLAYERS}
+    seen = {**own_runs.uses, "lent": [u for x in borrowed for u in x.uses["lent"]]}
+    start = PLACE.index("demo start")  # read before each demo
+
+    streams: dict[Stream, dict[str, set[int]]] = {
+        x: {"routes": set(), "pokes": set(), "lent": set(), "play": set()} for x in code
+    }
+    for p, (_, named) in own_runs.lists.items():
+        for x in named:  # a floor's tiles: unpacked in play, on the way out of a room
+            at = streams.setdefault(x, {w: set() for w in ("routes", "pokes", "play")})
+            at.setdefault("lent", set()).add(p)
+            at["play"].add(p)
+    moved: dict[int, list[Span]] = defaultdict(list)
+    borrowed_art: dict[int, list[Span]] = defaultdict(list)
+    for how, many in seen.items():
+        for use in many:
+            key = use.kind, use.source
+            if use.kind in ("nem", "eni"):
+                at = streams.setdefault(
+                    key, {w: set() for w in ("routes", "pokes", "lent", "play")}
+                )
+                at[how].add(use.place)
+                if use.in_play:
+                    at["play"].add(use.place)
+            elif use.kind == "dma":
+                to = moved if how != "lent" else borrowed_art
+                to[use.place].append((use.source, use.source + use.length))
+    sizes = {x: n for x in streams if (n := unpacked(rom, x)) is not None}
+
+    there: dict[int, set[int]] = defaultdict(set)
+    live: dict[int, set[int]] = defaultdict(set)
+    for runs_of in (own_runs, *borrowed):
+        for p, k in runs_of.there.items():
+            there[p] |= k
+        for p, k in runs_of.live.items():
+            live[p] |= k
     # `searches` counted the same frames, and the searches; `spans` comes before it.
     counted = out / f"{name}.searches.txt"
     cpu, hot = reads(counted.read_text() if counted.exists() else "")
@@ -865,9 +1098,11 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     heard = [*parts["tables"], *parts["requests"], *parts["effects"]]
     tables = merge([NO_INSTRUMENT, *program_tables, *heard])
     known = merge([*all_art, *all_data, *packed, (0, PROGRAM), SOUND])
-    read = plane(out / f"{name}.routes")
-    more = plane(out / f"{name}.pokes")
-    read = array("Q", (a | b for a, b in zip(read, more, strict=True)))
+    read = own_runs.read
+    everyone = array("Q", read)
+    for lender in borrowed:
+        for i, value in enumerate(lender.read):
+            everyone[i] |= value
 
     figures: dict[str, Any] = {}
     sections: dict[str, Section] = {}
@@ -906,13 +1141,14 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         if p == start:
             continue
         also = {p, start} if label in DEMOS else {p}
-        here = [x for x in sizes if also & (streams[x]["routes"] | streams[x]["pokes"])]
+        here = [x for x in sizes if streams_at(streams[x], also)]
         during = [x for x in here if p in streams[x]["play"]]
         kinds_here = {k for q in also for k in there[q]}
-        mine = {k: players[k] for k in players if k in kinds_here or p <= IN_PLAY}
-        if p >= SCREEN:
-            mine = {}
-        bits = spans_of(read, sum(1 << q for q in also))
+        bits = spans_of(everyone, sum(1 << q for q in also))
+        # On a demo or a screen, players of the game before still lie in work RAM.
+        playing = {k for k in players if p <= IN_PLAY or drawn(k, kinds, bits)}
+        mine = {k: players[k] for k in players if k in playing and p < SCREEN}
+        sent = merge(s for q in also for s in [*moved[q], *borrowed_art[q]])
         # Before play, objects of the place before lie in work RAM: they read nothing.
         own = sorted(
             k
@@ -920,7 +1156,9 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             if k in of
             and k not in mine
             and (k in live[p] or size(without(of[k].data, bits)) < size(of[k].data))
+            and (k in playing or k not in players)
         )
+        own = sorted({*own, *(own_runs.lists.get(p, [()])[0])} & {*of} - {*mine})
         frames = merge(x for k in own for x in of[k].data)
         art = merge(x for k in own for x in of[k].art) if p < SCREEN else []
         # Everything else that was sent or read there, in no pack so far.
@@ -931,7 +1169,6 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
                 *(s for a in mine.values() for s in [*a.art, *a.data]),
             ]
         )
-        sent = merge(s for q in also for s in moved[q])
         # A player's art is in his pack only if he plays.
         dmas = {
             (u.source, u.source + u.length, u.players)
@@ -1040,13 +1277,15 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         filled(sum(unpacked_rest), len(unpacked_rest)),
         *of_players.values(),
     ]
-    met = {k for kinds_there in there.values() for k in kinds_there}
+    met = {k for kinds_there in own_runs.there.values() for k in kinds_there}
     result = {
         "streams": [
             [
                 *(x[0], f"{x[1]:06X}", *(sizes.get(x) or (0, 0))),
                 places(streams[x]["routes"]),
                 places(streams[x]["pokes"] - streams[x]["routes"]),
+                # only by another edition's runs, or by this one's lists for 5.0
+                places(streams[x]["lent"] - streams[x]["routes"] - streams[x]["pokes"]),
             ]
             for x in sorted(streams, key=lambda x: x[1])
         ],
@@ -1116,7 +1355,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
 
 
 def streams_at(users: Mapping[str, set[int]], at: set[int]) -> bool:
-    return bool(at & (users["routes"] | users["pokes"]))
+    return bool(at & (users["routes"] | users["pokes"] | users["lent"]))
 
 
 def reads(text: str) -> tuple[dict[int, list[int]], dict[int, list[int]]]:
@@ -1236,7 +1475,11 @@ def report(out: Path) -> None:
     if any(rom[SOUND[0] : BANKS] != us[SOUND[0] : BANKS] for rom in others):
         raise SystemExit("the editions' sound differs outside the samples")
     text = (out / "sound.txt").read_text()
-    strange, heard = unheard(text, entries(us), sound(us, program_code(us)))
+    parts = sound(us, program_code(us))
+    # A table that NUMBERS loses would be among the jump tables.
+    if size(parts["jump tables"]) != JUMP_TABLES:
+        raise SystemExit("the sound driver's jump tables have not their known size")
+    strange, heard = unheard(text, entries(us), parts)
     if strange:
         raise SystemExit(f"the sound driver's reads: {strange}")
     code = census(out)
@@ -1246,9 +1489,11 @@ def report(out: Path) -> None:
         "left_out": [*LEFT_OUT],
         "editions": {},
     }
+    runs = {name: observed(out, name) for name in EDITIONS}
+    twin = twins(runs)
     for name in EDITIONS:
         figures["editions"][name], layout["editions"][name] = edition(
-            out, name, code[name]
+            out, name, code[name], runs, twin
         )
     # The sound's data, like the animations, is in Low WRAM whatever the tables do.
     tables = max(e["core"]["program_tables"] for e in figures["editions"].values())
@@ -1295,8 +1540,10 @@ def main() -> None:
         if what == "spans":
             ready(out, ("routes", "pokes"))
             code = census(out)
+            runs = {name: observed(out, name) for name in EDITIONS}
+            twin = twins(runs)
             for name in EDITIONS:
-                edition(out, name, code[name])
+                edition(out, name, code[name], runs, twin)
             continue
         build(out)
         if what == "sound":
