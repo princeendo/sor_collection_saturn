@@ -1,5 +1,12 @@
 # Research Log
 
+## 2026-12-27 — M4.1f-disc: the launcher reads every disc (Host, Saturn emulator)
+
+- [Record](research/m4.1f-disc.md). Yaul's directory walk drops a record that ends exactly on a sector's end (D-164). `list_sector_read` in `sat_pak.c` now makes such a record's length one byte less, which keeps it; a sector without one is handed over unchanged. The host test walks a synthetic ISO 9660 disc and fails on the old reader.
+- In Mednafen discs with 45 and 77 songs pass the switch check without the filler file, which is out of `build_collection.sh`; the 45-song disc with the old reader stops at `AUDIO/S3_02.ADP`. The 43-song disc without `SOR3_PACKS` passes as before.
+- `jukebox_model.c` knows `SOR3/SFX_JP.PAK`: with Japan's *SoR3* cartridge alone the Sound Room plays all 44 samples.
+- `saturn/liftbench` and `saturn/rendbench` do not build, and did not before this change: their scripts do not copy `boot_handoff.h`.
+
 ## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
 
 - [Record](research/m4.1e-sor3-packs.md). `tools/pack/pack_sor3.py` builds the packs from the budget's layout, for any one, two or three cartridges. `verify_sor3_packs.py` reads them back: every stream equals what the cartridge's own 68000 code unpacks, every other entry the cartridge, every sample what its Z80 writes to the DAC, and the sizes and regions are the budget's.
