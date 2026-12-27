@@ -493,6 +493,11 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 - **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
 - **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.
 
+## *SoR3*: can the join of `S3_12`'s loop be heard? (M4.1e-packs, 2026-12-27)
+
+- **Unknown.** In Mednafen `audio_gate.py` fails `S3_12` at two of three rejoins: the step there is larger than any within 100 ms (3,278 against 3,021; 3,306 against 3,086). The step is the song's own (5,407 in the source, 5,405 at the rejoin, stream units), and the seam adds no error against the source. But the same place passes on the first time round, without a seam. So neither the rule nor the join is shown to be at fault ([record](../research/m4.1e-sor3-packs.md), section 6).
+- **To settle:** `M4.1g-songs`: listen to the join and to the same place without it, then change the join or the rule, or accept it.
+
 ## *SoR3*: what the budget rests on and nobody has measured (M4.1e-budget, 2026-12-27)
 
 - **B of C for each 68000 instruction.** The program fits up to 9.17 with all editions in it, 9.69 with one; *SoR2* and *SoR1* came to 8.36 and 9.04. **To settle:** the gate in the [`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay).
