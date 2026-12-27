@@ -242,7 +242,7 @@ The stub does not talk to the CD block. An earlier draft had it read the image o
 
 ### 3.2 Byte-Accurate Stock 2 MiB Memory Map (During Gameplay)
 
-**This map is *SoR1*'s and *SoR2*'s. *SoR3* has its own** ([budget](../research/m4.1e-sor3-budget.md), sections 4 to 6; Modelled; Colin said yes to its plan on 2026-12-27). Its core pack lies in Low WRAM (92 KiB at `0x0026B000`) with a list of the packs' spans in High WRAM, its players have 214 KiB each and its section 308 KiB from `0x00282000`, and in `Streamed` its white noise lies at `0x7C000` of Sound RAM.
+**This map is *SoR1*'s and *SoR2*'s. *SoR3* has its own** ([budget](../research/m4.1e-sor3-budget.md), sections 4 to 6; Modelled; Colin said yes to its plan on 2026-12-27). Its core pack lies in Low WRAM (96 KiB at `0x0026B000`, with the sound driver's tables and effects) with a list of the packs' spans in High WRAM, its players have 214 KiB each and its section 304 KiB from `0x00283000`. The ring at `0x002CF000` is the music's in `Streamed`; in `Synthesized` it holds the sequence data of all its songs (113,774 B), read by the game or the Sound Room at each switch to that mode. In `Streamed` its white noise lies at `0x7C000` of Sound RAM.
 Its program may fill High WRAM up to the `__end` limit, beyond 400 KiB: up to 653,283 B at *SoR1*'s code size. That larger image and its staging from `0x00200000` (§3.1) are not built yet: today every image over 400 KiB is refused. `M4.2` raises the limit for *SoR3*.
 
 **Budgets measured (`M2.1a`, 2026-12-03, Host; [census record](../research/m2.1a-sor2-size-census.md)).** These figures are for *SoR2* USA; *SoR1* and *SoR3* are measured by their own packers (`M3.1`, `M4.1`).
@@ -272,7 +272,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | --- | ---: | --- |
 | `0x00200000` – `0x0024FFFF` | 320 KiB | **Active Player 1 & Player 2 Packs** (`P1.PAK` @ `+0x00000`, `P2.PAK` @ `+0x28000`, 160 KiB each: pre-converted VDP1 4bpp sprite tiles for every animation frame of the active characters) |
 | `0x00250000` – `0x002CEFFF` | 508 KiB | **Active Stage Pack + section object packs** (`STG<n>.PAK` for the whole stage: LZ-unpacked VDP2 tiles, block-map chunks, enemy VDP1 4bpp sheets, palettes, spawn/camera scripts, ≤ 130.0 KiB as built; `COMMON.PAK`, 128.0 KiB; then the `OBJ<k>.PAK` sets the current and next object-showing section show, loaded at each section change; ≤ 412.0 KiB in all; figures as read in whole sectors, `M2.1b` packer) |
-| `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (64 whole sectors, ~4.1 seconds of 32 kHz stereo ADPCM ahead of the Sound RAM FIFO, so minor CD seeks never underrun BGM) |
+| `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (64 whole sectors, ~4.1 seconds of 32 kHz stereo ADPCM ahead of the Sound RAM FIFO, so minor CD seeks never underrun BGM). *SoR3* in `Synthesized`: its songs' sequence data (planned) |
 | `0x002EF000` – `0x002F4FFF` | 24 KiB | BIOS Backup RAM library area (16 KiB) + work area (8 KiB) for `sat_bup.c` (§6.3; sizes are a *Lead*) |
 | `0x002F5000` – `0x002FDFFF` | 36 KiB | Temporary load / decompression scratch |
 | `0x002FE000` – `0x002FFFFF` | 8 KiB | `sat_diag_t` gate evidence block (`0x002FE000`, 412 B as of `M2.1b`) + the switch stub's stack (top `0x002FEE00`; the stub pushes nothing) + persistent `boot_handoff_t` (`0x002FEF00`, 92 B) + `exec_switch_stub` (`0x002FF000`) |

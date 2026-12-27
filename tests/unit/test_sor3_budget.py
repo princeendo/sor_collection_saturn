@@ -10,9 +10,13 @@ import pytest
 
 from tools.pack import sor3_budget
 from tools.pack.sor3_budget import (
+    BANKS,
+    CORE,
     EDITIONS,
     HIGH,
     REGIONS,
+    REQUESTS,
+    RING,
     ROOM,
     SECTOR,
     SLOT,
@@ -29,14 +33,18 @@ from tools.pack.sor3_budget import (
     main,
     missing,
     near,
+    outgrown,
     pack,
     partition,
     program,
     ready,
     record,
+    routes,
     sectors,
+    sound,
     span_list,
     spans_of,
+    unheard,
     uses,
     without,
     worst,
@@ -77,6 +85,7 @@ def test_animations_follow_offsets_both_ways_and_leave_out_art_in_work_ram() -> 
 def test_every_byte_used_at_a_place_must_be_in_its_packs() -> None:
     layout = {
         "core": ["000200+256"],
+        "songs": ["1B0000+16"],
         "not_in_packs": ["000000+512"],
         "kinds": {
             "6 36": {"art": ["050000+64"], "animations": ["100000+32"]},
@@ -102,6 +111,8 @@ def test_every_byte_used_at_a_place_must_be_in_its_packs() -> None:
     both = [(0x50000, 0x50001), (0x100000, 0x100001)]
     assert missing(layout, "mode 14", both, []) == ["050000+1"]
     assert missing(layout, "3.0", [(0x200, 0x301)], []) == ["000300+1"]
+    # The sound driver runs everywhere.
+    assert missing(layout, "3.0", [(0x1B0000, 0x1B0011)], []) == ["1B0010+1"]
 
 
 def test_spans() -> None:
@@ -152,10 +163,51 @@ def test_the_worst_pair_counts_a_shared_enemy_twice_and_a_double_once() -> None:
 
 
 def test_the_regions_meet_and_high_wram_adds_up() -> None:
-    assert REGIONS["player 2"] - REGIONS["player 1"] == SLOT
-    assert REGIONS["section"] + ROOM == 0x002CF000
+    assert REGIONS["player 2"] - REGIONS["player 1"] == SLOT == 107 * SECTOR
+    assert REGIONS["core"] - REGIONS["player 2"] == SLOT
+    assert REGIONS["section"] - REGIONS["core"] == CORE == 48 * SECTOR
+    assert REGIONS["section"] + ROOM == REGIONS["end"] == REGIONS["songs"] == 0x002CF000
     assert program(8.0, 1000, 500) - program(8.0, 0, 0) == -8500
     assert program(8.0, 0, 0) == HIGH - 325_488 - 77_914
+
+
+def test_a_pack_larger_than_its_region_is_named() -> None:
+    assert outgrown({"Axel": SLOT, "Roo": 1}, CORE, RING) == []
+    assert outgrown({"Axel": SLOT + 1, "Roo": 1}, CORE + 1, RING + 1) == [
+        *(f"Axel: {SLOT + 1} B for {SLOT}", f"core: {CORE + 1} B for {CORE}"),
+        f"songs: {RING + 1} B for {RING}",
+    ]
+
+
+def test_every_byte_of_the_sound_has_one_use_and_the_runs_agree() -> None:
+    rom = bytearray(b"\xff" * BANKS)
+    rom[REQUESTS : REQUESTS + 1024 + 30] = bytes(1024 + 30)
+    # Songs 0 and 1 of 10 and 8 bytes, effect $40 of 12.
+    for n, at in ((0, 1024), (1, 1034), (0x40, 1042)):
+        rom[REQUESTS + 4 * n + 2 : REQUESTS + 4 * n + 4] = at.to_bytes(2, "big")
+    first = REQUESTS + 1024
+    parts = sound(bytes(rom), [(0x200, 0x300), (0x1A8000, 0x1A9000)])
+    assert parts["driver"] == [(0x1A8000, 0x1A9000)]
+    assert parts["songs"] == [(first, first + 18)]
+    assert parts["effects"] == [(first + 18, first + 30)]
+    starts = [(0, first), (1, first + 10), (0x40, first + 18)]
+    assert sor3_budget.entries(bytes(rom)) == starts
+    whole = f"{first:X}+30"
+    text = f"0 {first:X}+10\n1 4+4 {REQUESTS:X}+8\n64 1A9EFA+36\n-1 {whole}"
+    strange, heard = unheard(text, starts, parts)
+    assert (strange, heard["songs"], heard["effects"]) == ([], 18, 12)
+    assert heard["requests"] == 8
+    text = f"0 {first:X}+11\n1 8+1\n-1 {whole}"
+    assert unheard(text, starts, parts)[0] == [
+        *(f"00 read {first + 10:06X}+1", "01 read 000008+1", "40 was not asked for"),
+    ]
+    rom[REQUESTS + 4 + 2 : REQUESTS + 8] = (1024).to_bytes(2, "big")  # 1 is 0
+    with pytest.raises(SystemExit, match="order of their numbers"):
+        sound(bytes(rom), [])
+    rom[REQUESTS + 4 + 2 : REQUESTS + 8] = (1034).to_bytes(2, "big")
+    rom[REQUESTS + 2 : REQUESTS + 4] = (1026).to_bytes(2, "big")  # nobody's 2 bytes
+    with pytest.raises(SystemExit, match="overlap or leave a hole"):
+        sound(bytes(rom), [])
 
 
 def hall() -> dict[str, Any]:
@@ -163,6 +215,7 @@ def hall() -> dict[str, Any]:
     return {
         "players": {"Axel": "6", "Blaze": "8"},
         "core": ["000200+256"],
+        "songs": [],
         "code": ["000300+326912"],
         "not_in_packs": ["000000+512"],
         "blank": [],
@@ -203,6 +256,9 @@ def test_every_byte_of_the_cartridge_is_in_a_pack_or_a_list() -> None:
     assert partition(layout, [(0x50080, 0x5FFFF)], 0x60051) == [
         *((0x5FFFF, 0x60000), (0x60050, 0x60051)),
     ]
+    layout["not_in_packs"] = ["000000+256"]  # the songs are listed too
+    layout["songs"] = ["000100+256"]
+    assert partition(layout, [(0x50080, 0x60000)], 0x60050) == []
     layout["places"]["2.2"]["other_art"] = []
     assert partition(layout, [(0x50080, 0x60000)], 0x60050) == [(0x50060, 0x50080)]
     layout["places"]["2.2"]["nem"] = []
@@ -287,6 +343,15 @@ def test_a_missing_or_wrong_cartridge_and_a_step_left_out_stop_the_tool(
         ready(tmp_path, ["routes", "searches"])
 
 
+def test_a_missing_route_stops_the_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert [len(list(routes(e))) for e in EDITIONS] == [9, 9, 4]
+    monkeypatch.setattr(sor3_budget, "ROUTES", tmp_path)
+    with pytest.raises(SystemExit, match=r"eu-1p-axel\.txt: this route is missing"):
+        list(routes("eu"))
+
+
 def test_only_the_known_runs_may_fault() -> None:
     good, bad = "mdrt pal, 9 frames, faulted=0, x", "mdrt pal, 9 frames, faulted=1, x"
     assert as_expected("us", "us-2p", 0, good)
@@ -330,6 +395,8 @@ def test_an_unknown_step_stops_the_tool_before_anything_runs(
 ) -> None:
     monkeypatch.setenv("OUT", str(tmp_path / "new"))
     monkeypatch.setattr("sys.argv", ["sor3_budget", "record", "reprot"])
-    with pytest.raises(SystemExit, match="reprot: not a step; they are record, spans"):
+    with pytest.raises(
+        SystemExit, match="reprot: not a step; they are record, sound, spans"
+    ):
         main()
     assert not (tmp_path / "new").exists()

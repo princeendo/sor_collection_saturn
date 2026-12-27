@@ -19,7 +19,8 @@
  * (reads()).
  *
  * BUDGET_SPANS is a file with a u16 for each byte of the cartridge: the span of a pack that
- * holds it, 0 for none. With it "cpu" also has the searches for a span, and "span" lines
+ * holds it, 0 for none. With it "cpu" also has the searches for a span, and what the native
+ * sound driver adds in each audio mode (s_sound below); "span" lines
  * say how often each was searched for and how many cache lines it gave.
  *
  * BUDGET_POKE="FRAME ADDR WORD ..." (FRAME decimal, the rest hex) writes words to work RAM
@@ -63,6 +64,23 @@ static uint16_t s_span[ROM_MAX], s_last;
 static uint32_t s_last_from;
 static uint32_t s_found[CLASSES], s_span_found[1u << 16], s_span_lines[1u << 16];
 
+/* The frame with the sound driver in it: 0 Streamed, where it runs the effects only, 1
+ * Synthesized. The driver's own words; the cache lines and the searches of all. Its
+ * reads from no span are its jump tables: code in C. */
+enum { MODES = 2u, DRIVER = 0x1A8000u };
+typedef struct {
+    uint32_t words, lines, found;
+} count_t;
+static struct {
+    uint32_t line[ROM_MAX / 16u], last_from;
+    uint16_t last;
+    count_t now;
+    struct {
+        uint64_t words, lines, found;
+        count_t most;
+    } at[PLACES];
+} s_sound[MODES];
+
 static unsigned word(uint32_t at) { return (unsigned)(s_sys->wram[at] << 8 | s_sys->wram[at + 1u]); }
 
 static unsigned place(void) {
@@ -101,13 +119,39 @@ static void use(char kind, uint32_t src, uint32_t dst, uint32_t len) {
     }
 }
 
+/* Whether the driver reads for an effect: its two tracks (A6), or its entry in the table
+ * at a request. A song's start still has the A6 of the tick before. */
+static bool for_effect(const m68k_t *cpu) {
+    const uint32_t track = cpu->a[6] & 0xFFFFu;
+    if (s_pc >= 0x1A84F8u && s_pc < 0x1A8634u) return false;
+    return track == 0xA4B8u || track == 0xA55Cu || s_pc == 0x1A863Eu || s_pc == 0x1A86A2u;
+}
+
+static void on_read_with_sound(const m68k_t *cpu, uint32_t addr, uint32_t size) {
+    const uint16_t span = s_span[addr];
+    const bool driver = s_pc >= DRIVER;
+    if (driver && span == 0u) return;
+    for (unsigned m = driver && !for_effect(cpu); m < MODES; m++) {
+        if (driver) s_sound[m].now.words += (size + 1u) / 2u;
+        if (span != 0u && (span != s_sound[m].last || addr < s_sound[m].last_from)) {
+            s_sound[m].now.found++;
+            s_sound[m].last = span;
+            s_sound[m].last_from = addr;
+        }
+        for (uint32_t l = addr / 16u; l <= (addr + size - 1u) / 16u; l++) {
+            s_sound[m].now.lines += s_sound[m].line[l] != s_frame;
+            s_sound[m].line[l] = s_frame;
+        }
+    }
+}
+
 static void on_read(const m68k_t *cpu, uint32_t addr, uint32_t size) {
-    (void)cpu;
     const uint32_t pc = s_pc - s_shift; /* the unpackers, at the USA's addresses */
     const bool packed = (pc >= 0x1452u && pc < 0x1710u) || (pc >= 0x1786u && pc < 0x1860u);
     const uint64_t bit = UINT64_C(1) << place();
     const bool play = word(0xFB00u) == 0x0Eu;
-    if (play && !packed && s_pc < 0x1A8000u && addr < ROM_MAX) {
+    if (play && !packed && addr < ROM_MAX) on_read_with_sound(cpu, addr, size);
+    if (play && !packed && s_pc < DRIVER && addr < ROM_MAX) {
         const unsigned k = addr >= NEAR;
         s_words[k] += (size + 1u) / 2u;
         const uint16_t span = s_span[addr];
@@ -215,6 +259,7 @@ static void reads(void) {
         memset(s_words, 0, sizeof s_words);
         memset(s_lines, 0, sizeof s_lines);
         memset(s_found, 0, sizeof s_found);
+        for (unsigned m = 0; m < MODES; m++) s_sound[m].now = (count_t){ 0 };
         return;
     }
     s_cpu[here].frames++;
@@ -226,6 +271,16 @@ static void reads(void) {
         s_cpu[here].found[k] += s_found[k];
         most(&s_cpu[here].most_found[k], s_found[k]);
         s_words[k] = s_lines[k] = s_found[k] = 0u;
+    }
+    for (unsigned m = 0; m < MODES; m++) {
+        const count_t now = s_sound[m].now;
+        s_sound[m].at[here].words += now.words;
+        s_sound[m].at[here].lines += now.lines;
+        s_sound[m].at[here].found += now.found;
+        most(&s_sound[m].at[here].most.words, now.words);
+        most(&s_sound[m].at[here].most.lines, now.lines);
+        most(&s_sound[m].at[here].most.found, now.found);
+        s_sound[m].now = (count_t){ 0 };
     }
 }
 
@@ -292,6 +347,10 @@ bool mdrt_whole_end(md_system_t *sys, unsigned frame) {
                         s_cpu[p].lines[k], s_cpu[p].most_lines[k]);
             for (unsigned k = 0; k < CLASSES; k++)
                 fprintf(list, " %" PRIu64 " %u", s_cpu[p].found[k], s_cpu[p].most_found[k]);
+            for (unsigned m = 0; m < MODES; m++)
+                fprintf(list, " %" PRIu64 " %u %" PRIu64 " %u %" PRIu64 " %u", s_sound[m].at[p].words,
+                        s_sound[m].at[p].most.words, s_sound[m].at[p].lines, s_sound[m].at[p].most.lines,
+                        s_sound[m].at[p].found, s_sound[m].at[p].most.found);
             fputc('\n', list);
         }
         for (unsigned play = 0; play < 2u; play++) {
