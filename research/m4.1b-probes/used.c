@@ -8,6 +8,9 @@
  * RAM before a frame: it starts a section or a scene. USED_PAL=1 is a European
  * console. USED_LIFE=1 holds both players' life full. The Z80's answer to the sound
  * driver is always given. The Z80's own reads are not recorded. Built by build.sh.
+ * -DUSED_STAGES (M4.1c) records stages in the u64 instead of modes: bit 0 to 7 the stage
+ * ($FFFB04) in a section's set-up, play and end (modes $0C, $0E, $20, $22), bit 8 battle,
+ * bit 9 the demos, bit 10 any other mode.
  */
 #define main run_mdrt_main
 #define mdrt_trace_insn run_mdrt_trace_insn
@@ -43,7 +46,16 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     if (s_sys == NULL || cpu != &s_sys->cpu) return;
     s_pc = cpu->pc & 0xFFFFFFu;
     const unsigned mode = (unsigned)(s_sys->wram[0xFB00u] << 8 | s_sys->wram[0xFB01u]) / 2u;
-    if (s_pc < ROM_MAX) s_modes[s_pc] |= UINT64_C(1) << (mode < 63u ? mode : 63u);
+#ifdef USED_STAGES
+    const bool play = mode == 6u || mode == 7u || mode == 16u || mode == 17u;
+    const unsigned bit = play                         ? s_sys->wram[0xFB05u] & 7u
+                         : mode >= 24u && mode <= 25u ? 8u
+                         : mode >= 36u && mode <= 37u ? 9u
+                                                      : 10u;
+#else
+    const unsigned bit = mode < 63u ? mode : 63u;
+#endif
+    if (s_pc < ROM_MAX) s_modes[s_pc] |= UINT64_C(1) << bit;
 }
 
 /* Life is the byte +$6C of the objects $FFDF00 and $FFE000, full at the byte +$6D. Held

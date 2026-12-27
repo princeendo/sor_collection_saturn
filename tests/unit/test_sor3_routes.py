@@ -1,4 +1,4 @@
-"""M4.1c: the SoR3 bot's reading of work RAM and pads, and the recorded scripts.
+"""M4.1c: the SoR3 bot's reading of work RAM and pads, the recorded scripts, the split.
 
 No cartridge: synthetic work RAM, and the pad scripts themselves.
 """
@@ -13,6 +13,7 @@ from tools.saturn.pad_script import parse, total_ticks
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research/m4.1c-probes"))
 
+from cover import split  # type: ignore[import-not-found]  # noqa: E402
 from replay import ROUTES, header  # type: ignore[import-not-found]  # noqa: E402
 from whole import P1, Ram, act, mask, spans  # type: ignore[import-not-found]  # noqa: E402
 
@@ -58,3 +59,14 @@ def test_every_script_is_as_long_as_its_header_says() -> None:
         options, frames, _ = header(text)
         assert total_ticks(parse(text)) == frames, script.name
         assert options[:3] == ["--lag-free", "--timing", "exact"], script.name
+
+
+def test_code_is_split_by_the_stages_it_ran_in() -> None:
+    battle = 1 << 8
+    bits = {0: 1 << 3, 2: 1 << 3 | battle, 4: 0b11, 6: 0xFF, 8: battle, 99: 1}
+    rows = split(bits, {0: 2, 2: 4, 4: 6, 6: 8, 8: 10})
+    assert {name: n for name, n in rows.items() if n != [0, 0]} == {
+        "stage 3 only": [2, 4],
+        "several stages": [6, 0],
+        "all eight stages": [8, 0],
+    }

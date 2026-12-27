@@ -459,3 +459,11 @@ shelf's own sound reset, and on a retry or halt screen for as long as it stays. 
 
 - **Not shown for *SoR2*:** it comes from reading the code; *SoR1*'s was heard in a recording.
 - **To settle:** call the same few writes in *SoR2*. That changes its game code, so not before `M2.3-hardware` is signed off.
+
+## *SoR3*: doors 7 and 8 of 5.0, and section 5.3 behind door 8 (M4.1c-routes, 2026-12-26)
+
+No recorded game of the three cartridges enters doors 7 and 8. In trial runs on the USA cartridge the players stopped before them: at place 1,068 on floor 2, about 1,660 on floor 1 and 804 on floor 0, while the
+doors stand at 1,224 and 1,488 on floor 2. The game has the doors, the rooms and a second lift at the right end that answers only at scroll `$6C0`. M4.1a entered 5.3 only by writing the section.
+
+- **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
+- **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.

@@ -33,7 +33,7 @@ AXEL, BLAZE, SKATE, ZAN, ROO = ("4:R 26:- " * n + "4:- " for n in range(5))
 ZAN_BLAZE = "4:R 26:- 4:R 26:- "
 # The doors of 5.0 that can be reached: walls stop the players at 1,068 on floor 2 and
 # about 1,660 on floor 1, before doors 7 and 8. The countdown runs out.
-EVERY = (1, 4, 6, 2, 3, 5)
+SIX_DOORS = (1, 4, 6, 2, 3, 5)
 
 
 def whole_games(g: str) -> dict[str, Route]:
@@ -59,11 +59,11 @@ def whole_games(g: str) -> dict[str, Route]:
         ),
         "2p": Route(
             g,
-            "Zan and Blaze, hardest level, way 4, every door of 5.0, late, stage 7",
+            "Zan and Blaze, hardest level, way 4, six doors of 5.0, late, stage 7",
             start=hardest + TWO + ZAN_BLAZE,
             two=True,
             way=4,
-            doors=EVERY,
+            doors=SIX_DOORS,
         ),
     }
 

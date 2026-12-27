@@ -17,23 +17,24 @@ def menu(bot: Bot) -> None:
 
 
 def options(bot: Bot) -> None:
-    """Every row in both directions, the sound tests, the hidden stage select."""
+    """Every row in both directions, the sound tests, the hidden stage select; out by
+    EXIT."""
     menu(bot)
-    leave = "S" if bot.lab.g == "j" else "B"
+    japan = bot.lab.g == "j"
     bot.press("4:D 20:- 4:D 20:- 4:D 20:- 10:UB 6:UBS 120:-")
-    for row in range(8):
+    for row in range(7):
         if 2 <= row <= 4:  # play some of each
             bot.press("4:A 90:- 4:R 12:- 4:A 90:- 4:L 12:- 4:L 12:- 4:A 90:-")
-        elif row == 5:  # the button layouts are a screen of their own
-            bot.press("4:A 60:- " + "4:R 20:- " * 3 + "4:D 20:- " + "4:R 20:- " * 10)
-            bot.press("4:L 20:- 4:D 20:- 4:D 20:- 4:A 60:-")
-        else:
+        elif row != 5:
             bot.press("4:R 12:- " * 6 + "4:L 12:- " * 6)
+        elif japan:  # one screen for both kinds of pad; Up and Down choose the layout
+            bot.press("4:A 120:- 4:D 20:- 4:D 20:- 4:U 20:- 4:R 20:- ")
+            bot.press("4:D 20:- " * 9 + "4:U 20:- " * 9 + "4:L 20:- 4:S 90:-")
+        else:  # each player's own pad
+            bot.press("4:A 120:- 4:R 20:- 4:R 20:- 4:L 20:-")
+            bot.press("4:-/R 20:- 4:-/R 20:- 4:-/L 20:- 4:B 90:-")
         bot.press("4:D 12:-")
-    bot.press("4:U 12:- " * 3 + f"4:{leave} 180:-")
-    if bot.ram.h(0xFB00) != 0x1A:  # from the last row
-        bot.press("4:D 12:- " * 3 + "4:S 180:-")
-    bot.press("4:U 20:- " * 3 + "60:-")
+    bot.press("6:S 180:-")
 
 
 def battle(bot: Bot) -> None:

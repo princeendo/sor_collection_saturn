@@ -2216,3 +2216,10 @@ constants in 28 routines and 111 other bytes. Japan has 3,420 instructions of it
 *SoR3* has 60,227 instructions, 2.0 times *SoR2*'s. At the rates of the two finished games (8.36 and 9.04 B of C an instruction) the USA's image is 172 to 213 KB over the 400 KiB
 limit, and 92 to 133 KB over the end of High WRAM. With the code of screens loaded only when needed and the image limit raised to 508 KiB, 42 to 79 KB are still missing.
 Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editions.md).
+
+## D-159 — *SoR3*: the countdown of 5.0 chooses the last stage (M4.1c-routes, 2026-12-26)
+
+**Confirmed (Host: runs and code, all three cartridges).** When both machines behind doors 2 and 5 of 5.0 are broken and the player walks to scroll `$500` of floor 1, a talk starts. If the
+timer `$FF88EA` is still above 0 there, the game goes to stage 6; at 0 it goes to stage 7 (USA and Europe `$03CE46` to `$03CE92`, Japan `$03E0FC` to `$03E148`). The other doors are not needed.
+The timer starts at `$C00`, `$A00` or `$800` ticks for the levels 4, 6 and 8 (Japan's level 2: `$E00`) and runs only in 5.0 itself, not in the rooms.
+Seven recorded routes came in time and four late. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).
