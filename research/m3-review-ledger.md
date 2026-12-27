@@ -314,3 +314,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 6 | `8bcee832` (branch) | 1: what only 6.0 and 7.0 hold is in no list once they are left out | 1: a search cost in `known_unknowns.md` on its old basis | No | With the author |
 | `M4.1e-budget` | 7 | `cfddb63e` (branch) | 1: program code that 6.0 and 7.0 read as data is in neither list (mended in `028db05a`) | none | No | Text mended |
 | `M4.1e-budget` | 8 | `028db05a` (branch) | none | none | Yes (1) | First clean round |
+| `M4.1e-budget` | 9 | `028db05a` (branch) | 2: a failed run is dropped without a word; the command needs its folder to exist | 1: the same command | No | With the author; figures unchanged by a new recording |
