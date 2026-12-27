@@ -119,7 +119,7 @@ def test_c_suite(tmp_path: Path) -> None:
         for t in TABLES[g]["tracks"]
     ]
     editions = ((1, 1, True, 0), (2, 2, False, 0))
-    packs3 = [("SOR3/SFX_JP.PAK", b"j"), ("SOR3/SFX.PAK", b"x")]
+    packs3 = [("SOR3/SFX.PAK", b"x"), ("SOR3/SFX_JP.PAK", b"j")]
     three = manifest.build([("LAUNCHER.BIN", b"l")], [*songs, *s3, *packs3], editions)
     (tmp_path / "three").write_bytes(three)
     (tmp_path / "japan").write_bytes(disc(("sor3",), ("SOR3/SFX_JP.PAK",)))
