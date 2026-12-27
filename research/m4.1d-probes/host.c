@@ -1,6 +1,6 @@
 /* Runs a cartridge in the Genesis Plus GX core built by emulator.py:
  * host CORE ROM FRAMES WRITES. Writes the YM2612 writes (frame, master clock in it, port,
- * byte) that the patched core keeps, and prints the loudest sample after 2 s. */
+ * byte) that the patched core keeps, and prints the loudest sample after 1 s (the request comes at 60 frames). */
 #include <dlfcn.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -9,7 +9,7 @@
 static long samples;
 static int loudest;
 static void audio1(int16_t l, int16_t r) {
-    if (samples++ > 88200) {
+    if (samples++ > 44100) {
         loudest = abs(l) > loudest ? abs(l) : loudest;
         loudest = abs(r) > loudest ? abs(r) : loudest;
     }

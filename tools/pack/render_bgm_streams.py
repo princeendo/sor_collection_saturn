@@ -22,7 +22,8 @@ For each track in `tools/pack/bgm_tables.json`:
    second iteration. The two iterations are compared at the rejoin point;
    when they differ by more than the ADPCM error there, the head's last
    CROSSFADE samples fade into the first iteration, so the rejoin is
-   continuous.
+   continuous. A musical loop whose passes differ in sound is refused; an exact
+   one then starts one pass later, and is refused if the next two differ too.
 
     python -m tools.pack.render_bgm_streams [--game G] survey FIRST LAST [--frames N]
     python -m tools.pack.render_bgm_streams [--game G] render OUT_DIR [--track X ...]
@@ -663,6 +664,11 @@ def pass_difference(
     }
 
 
+# The largest difference of an exact loop's two passes: at most 8.5 dB (S3_05) in
+# 43 of the 44 of the three games, 64.2 in S3_19's first pair (2026-12-26).
+PASS_MAX_DB = 12.0
+
+
 def check_pass_difference(name: str, diff: dict[str, Any]) -> None:
     """Fail a musical loop whose second pass differs from its first by more
     than PASS_MEDIAN_MAX_DB median, or by more than half the control."""
@@ -699,19 +705,40 @@ def render_track(
     period_mclk = loop["period_frames"] * FRAME_MCLK
     loop_len = round(period_mclk * adp.RATE / MCLK_HZ)
     num, den = period_mclk, loop_len  # master clocks per output sample
-    start_mclk = loop["start_frame"] * FRAME_MCLK
-    loop_start = -(-start_mclk * den // num)  # first whole sample at or after S
-    loop_end = loop_start + loop_len
-    head_bytes = adp.loop_head_bytes(loop_start)
-    total = loop_end + head_bytes + SPLICE_WINDOW
-    if loop.get("rule") == "musical":
-        total = max(total, loop_end + loop_len)  # the whole second pass, to compare
-    left, right, stats = render_pcm(
-        bin_dir, log, f0 * FRAME_MCLK, total, num, den, work / f"{track['name']}.raw"
-    )
-    if loop.get("rule") == "musical":
+    musical = loop.get("rule") == "musical"
+    while True:
+        start_mclk = loop["start_frame"] * FRAME_MCLK
+        loop_start = -(-start_mclk * den // num)  # first whole sample at or after S
+        loop_end = loop_start + loop_len
+        head_bytes = adp.loop_head_bytes(loop_start)
+        total = loop_end + max(loop_len, head_bytes + SPLICE_WINDOW)  # two passes
+        left, right, stats = render_pcm(
+            bin_dir,
+            log,
+            f0 * FRAME_MCLK,
+            total,
+            num,
+            den,
+            work / f"{track['name']}.raw",
+        )
         loop["pass_difference"] = pass_difference(left, right, loop_start, loop_len)
-        check_pass_difference(track["name"], loop["pass_difference"])
+        if musical:
+            check_pass_difference(track["name"], loop["pass_difference"])
+        elif loop["pass_difference"]["max_db"] > PASS_MAX_DB:
+            # The writes repeat but the sound does not: the first pass began with
+            # what the chip held before the song (S3_19). Loop the next one.
+            if "first_pass_differs" in loop:
+                raise ValueError(f"{track['name']}: no two passes sound alike")
+            loop["first_pass_differs"] = loop["pass_difference"]
+            loop["start_frame"] += loop["period_frames"]
+            loop["verified_frames"] -= loop["period_frames"]
+            if loop["verified_frames"] < loop["period_frames"]:
+                raise ValueError(
+                    f"{track['name']}: the first pass sounds different from the "
+                    "second: run one pass longer (frames)"
+                )
+            continue
+        break
     rejoin = loop_start + head_bytes
     splice = max(
         max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))

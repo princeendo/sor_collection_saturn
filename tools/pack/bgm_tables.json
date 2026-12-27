@@ -703,10 +703,10 @@
     "name": "S3_19",
     "label": "MUSIC 15",
     "request": "0x0119",
-    "adp_sha256": "ef440dd67138a65fbcfafe50bd9815af5872a328600d3af843dbf9664908bca1",
-    "frames": 6745,
+    "adp_sha256": "815f76f5bd715165098771742aa2bcc41c85865953e4b6bee0074b702b58a7a1",
+    "frames": 9817,
     "period_frames": 3072,
-    "note": "51.3 s loop after a 0.0 s intro"
+    "note": "51.3 s loop, from its second pass on: the first begins with 6 s of silence"
    },
    {
     "name": "S3_1C",

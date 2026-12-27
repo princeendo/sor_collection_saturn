@@ -94,11 +94,19 @@ def test_loops_of_a_log_whose_writes_move_in_the_frame() -> None:
     assert (loop["period_frames"], loop["start_frame"]) == (700, 250)
 
 
-@pytest.mark.parametrize("rule", ["exact", "musical"])
+@pytest.mark.parametrize(
+    ("rule", "silent", "start"),
+    [("exact", 0, 250), ("musical", 0, 0), ("exact", 400, 950), ("exact", 1100, None)],
+)
 def test_a_game_whose_driver_runs_alone_is_rendered(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rule: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    rule: str,
+    silent: int,
+    start: int | None,
 ) -> None:
-    """render_track takes the rules above for it, from the table's `driver_alone`."""
+    """render_track takes the rules above for it, from the table's `driver_alone`. A loop
+    whose first pass begins ``silent`` starts one pass later, and never two."""
     (tmp_path / "local/inputs").mkdir(parents=True)
     (tmp_path / "local/inputs/rom").write_bytes(b"")
     log = tmp_path / "log"
@@ -111,6 +119,8 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
     def pcm(*a: object) -> tuple[array[int], array[int], dict[str, int]]:
         length = int(str(a[3]))
         wave = array("h", (k * 37 % 2000 - 1000 for k in range(length)))
+        quiet = silent * F * 32000 // bgm.MCLK_HZ
+        wave[:quiet] = array("h", bytes(2 * quiet))
         return wave, wave[:], {}
 
     monkeypatch.setattr(bgm, "render_pcm", pcm)
@@ -118,7 +128,12 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
     period = 700 if rule == "exact" else 400
     track = {"name": "X", "request": "0x101", "frames": 1, "period_frames": period}
     game = {"rom": "rom", "inject_frame": 100, "driver_alone": True}
+    if start is None:
+        with pytest.raises(ValueError, match="no two passes sound alike"):
+            bgm.render_track(track | {"loop": rule}, game, tmp_path, tmp_path)
+        return
     report = bgm.render_track(track | {"loop": rule}, game, tmp_path, tmp_path)
+    assert report["start_frame"] == start
     assert report["loop_samples"] == round(period * F * 32000 / bgm.MCLK_HZ)
 
 

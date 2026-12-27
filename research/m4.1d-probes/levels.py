@@ -20,7 +20,8 @@ for track in json.loads(TABLES.read_text())["sor3"]["tracks"]:
     sides = adp.decode_stereo(body, adp.ChannelState(), adp.ChannelState())
     peak = max(max(map(abs, side)) for side in sides)
     half = [
-        max(map(abs, sides[0][i : i + 16000])) for i in range(0, len(sides[0]), 16000)
+        max(max(map(abs, side[i : i + 16000])) for side in sides)
+        for i in range(0, len(sides[0]), 16000)
     ]
     quiet = max(
         (len(list(g)) for q, g in groupby(p < 100 for p in half) if q), default=0
