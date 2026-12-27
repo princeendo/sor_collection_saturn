@@ -335,3 +335,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1f-disc` | 2 | `dec9c9b5` (branch) | 1: the new test leaves out one more disc than the record says | 1: a reviewer's run cited too widely | No | Mended |
 | `M4.1f-disc` | 3 | `fe1582c9` (branch) | none | none | Yes | First clean round |
 | `M4.1f-disc` | 4 | `fe1582c9` (branch) | none | 1: the discs' hashes depend on the covers, which the record does not name | No | Mended |
+| `M4.1f-disc` | 5 | `7074627f` (branch) | none | none | Yes | Clean rounds: 3 and 5 |
