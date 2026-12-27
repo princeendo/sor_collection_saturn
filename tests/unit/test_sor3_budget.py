@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from threading import Event
 from typing import Any
 
 import pytest
 
+from tools.pack import sor3_budget
 from tools.pack.sor3_budget import (
+    EDITIONS,
     HIGH,
     REGIONS,
     ROOM,
@@ -15,6 +19,8 @@ from tools.pack.sor3_budget import (
     Animations,
     Section,
     animations,
+    as_expected,
+    cartridges,
     crowd,
     faults,
     left_over,
@@ -23,6 +29,8 @@ from tools.pack.sor3_budget import (
     pack,
     partition,
     program,
+    ready,
+    record,
     span_list,
     spans_of,
     uses,
@@ -240,3 +248,63 @@ def test_a_hole_between_two_pictures_stops_the_tool() -> None:
         rom[at : at + 2] = w.to_bytes(2, "big")
     with pytest.raises(ValueError, match="100102"):
         animations(bytes(rom), 0, 1)
+
+
+def test_a_missing_or_wrong_cartridge_and_a_step_left_out_stop_the_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    names = [name for _, name in EDITIONS.values()]
+    for name in names[:2]:
+        (tmp_path / name).write_bytes(b"")
+    empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    monkeypatch.setattr(sor3_budget, "SHA256", dict.fromkeys(EDITIONS, empty))
+    with pytest.raises(SystemExit, match=f"{names[2]}: this cartridge is missing"):
+        cartridges(tmp_path)
+    (tmp_path / names[2]).write_bytes(b"x")
+    with pytest.raises(SystemExit, match=f"{names[2]}: not the known"):
+        cartridges(tmp_path)
+    (tmp_path / names[2]).write_bytes(b"")
+    cartridges(tmp_path)
+    for edition in EDITIONS:
+        (tmp_path / f"{edition}.routes.txt").touch()
+    ready(tmp_path, ["routes"])
+    with pytest.raises(SystemExit, match=r"us\.searches\.txt: missing"):
+        ready(tmp_path, ["routes", "searches"])
+
+
+def test_only_the_known_runs_may_fault() -> None:
+    good, bad = "mdrt pal, 9 frames, faulted=0, x", "mdrt pal, 9 frames, faulted=1, x"
+    assert as_expected("us", "us-2p", 0, good)
+    assert as_expected("eu", "play-6.0-A", 1, bad)
+    assert not as_expected("us", "us-2p", 1, bad)
+    assert not as_expected("us", "us-2p", 1, good)  # its record could not be written
+    assert not as_expected("us", "us-2p", 2, "BUDGET_OUT cannot be read")
+    assert not as_expected("jp", "play-6.0-A", 1, bad)
+    assert not as_expected("eu", "play-6.0-A", 0, good)
+
+
+def test_a_failed_run_leaves_no_record_and_no_older_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def runs(edition: str) -> list[tuple[str, list[str], str]]:
+        return [("one", [], ""), ("two", [], "")]
+
+    monkeypatch.setattr(sor3_budget, "routes", runs)
+    recorder = tmp_path / "budget"
+    recorder.write_text(
+        '#!/bin/sh\n: >> "$BUDGET_OUT"\necho "run $BUDGET_NAME" >> "$BUDGET_OUT.txt"\n'
+        'echo "mdrt faulted=0"\n[ "$BUDGET_NAME" != "$FAIL" ]\n'
+    )
+    recorder.chmod(0o755)
+    kept = tmp_path / "us.routes.txt"
+    counts = tmp_path / "us.searches.txt"
+    counts.touch()
+    record(tmp_path, "us", "routes", Event())
+    assert kept.read_text() == "run one\nrun two\n"
+    assert not counts.exists()
+    monkeypatch.setenv("FAIL", "two")
+    stop = Event()
+    with pytest.raises(SystemExit, match="us routes: run two ended with 1"):
+        record(tmp_path, "us", "routes", stop)
+    assert stop.is_set()
+    assert not kept.exists()

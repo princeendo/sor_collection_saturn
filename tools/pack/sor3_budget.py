@@ -3,13 +3,15 @@
     OUT=/new/folder ./invenv.sh python -m tools.pack.sor3_budget [STEP ...]
 
 `record` builds sor3_budget.c and runs the 22 games of M4.1c and, apart from them, every
-section, scene and screen asked for by writing work RAM ("asked for"). `report` reads
-what they left in OUT and the three cartridges, and writes sor3_layout.json and
-research/m4.1e-sor3-budget.json; it fails when the record and the layout do not agree
-(missing(), faults(), partition(), STRAY and the holes that animations() finds).
+section, scene and screen asked for by writing work RAM ("asked for"). `spans` reads
+what they left in OUT and the three cartridges, and notes the packs' spans there.
 `searches` plays the 22 games once more and counts how often a read leaves the span of
-the read before. Without a word: record, report, searches, report. Constants that other
-records measured are named with their record.
+the read before. `report` reads it all and writes sor3_layout.json and
+research/m4.1e-sor3-budget.json. Without a word: all four. It stops at a cartridge that
+is not the known one, a run that does not end as expected, a step left out, and when the
+record and the layout do not agree (missing(), faults(), partition(), STRAY and the
+holes that animations() finds). Constants that other records measured are named with
+their record.
 """
 
 from __future__ import annotations
@@ -27,10 +29,11 @@ from collections.abc import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from tools.decomp.callgraph import Graph
-from tools.pack import enigma, nemesis, spak
+from tools.pack import enigma, nemesis, rom_catalog, spak
 from tools.pack.sor2_census import fill_runs
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +43,13 @@ EDITIONS = {
     "jp": ("ntsc-j", "bare-knuckle-3-japan.md"),
     "eu": ("pal", "streets-of-rage-3-europe.md"),
 }
+SHA256 = {
+    "us": rom_catalog.SOR3_USA,
+    "jp": rom_catalog.SOR3_JP,
+    "eu": rom_catalog.SOR3_EU,
+}
+# Asked-for runs in which the 68000 faults: the game never enters 6.0 (M4.1a).
+FAULTS = {(e, f"play-6.0-{pair}") for e in ("us", "eu") for pair in "6A"}
 SECTIONS = (3, 3, 3, 3, 8, 8, 5, 4)
 MENU = "250:- 6:S 114:- 6:S 114:- 6:S 114:- 6:S 114:- 60:-"  # 790 frames
 POKE = 791
@@ -106,22 +116,45 @@ def routes(edition: str) -> Iterator[tuple[str, list[str], str]]:
         yield path.stem, ["--script", str(path), *options], ""
 
 
-def record(out: Path, edition: str, what: str) -> None:
-    """Run every route or poke of an edition, one after the other, into one record."""
+def cartridges(folder: Path) -> None:
+    for edition, (_, name) in EDITIONS.items():
+        path = folder / name
+        if not path.is_file():
+            raise SystemExit(f"{path}: this cartridge is missing")
+        if hashlib.sha256(path.read_bytes()).hexdigest() != SHA256[edition]:
+            raise SystemExit(f"{path}: not the known cartridge (SHA-256)")
+
+
+def as_expected(edition: str, name: str, status: int, line: str) -> bool:
+    """Whether a run ended with its last line, and a fault only where one is known."""
+    fault = int((edition, name) in FAULTS)
+    return status == fault and f"faulted={fault}" in line
+
+
+def record(out: Path, edition: str, what: str, stop: Event) -> None:
+    """Run every route or poke of an edition, one after the other, into one record. It
+    gets its name when all have ended as expected. What was made from an older one
+    goes."""
     region, rom = EDITIONS[edition]
     record = out / f"{edition}.{what}"
+    part = out / f"{edition}.{what}.part"
     folder = out / f"{edition}.{what}.dir"
-    subprocess.run(
-        ["rm", "-f", str(record), f"{record}.txt", f"{record}.log"], check=True
-    )
+    old = [record, part, out / f"{edition}.searches"]
+    old = [Path(f"{x}{end}") for x in old for end in ("", ".txt")]
+    if what != "searches":
+        old.append(out / f"{edition}.spans")
+    for path in (*old, Path(f"{record}.log")):
+        path.unlink(missing_ok=True)
     env = {k: v for k, v in os.environ.items() if not k.startswith("BUDGET_")}
-    env |= {"BUDGET_OUT": str(record)} | (
+    env |= {"BUDGET_OUT": str(part)} | (
         {"BUDGET_JAPAN": "1"} if edition == "jp" else {}
     )
     if what == "searches":
         env["BUDGET_SPANS"] = str(out / f"{edition}.spans")
     jobs = pokes(edition) if what == "pokes" else routes(edition)
     for name, arguments, words in jobs:
+        if stop.is_set():  # another edition's run failed
+            return
         subprocess.run(["rm", "-rf", str(folder)], check=True)
         spans = [a for a in arguments if re.match(r"\d+:", a)]
         options = [a for a in arguments if a not in spans]
@@ -135,9 +168,17 @@ def record(out: Path, edition: str, what: str) -> None:
             capture_output=True,
             text=True,
         )
-        line = [x for x in done.stdout.splitlines() if x.startswith("mdrt")]
+        lines = [x for x in done.stdout.splitlines() if x.startswith("mdrt")]
+        line = lines[-1] if lines else done.stderr.strip()
         with Path(f"{record}.log").open("a") as log:
-            log.write(f"{name} {line[-1] if line else done.stderr}\n")
+            log.write(f"{name} {line}\n")
+        if not as_expected(edition, name, done.returncode, line):
+            stop.set()
+            raise SystemExit(
+                f"{edition} {what}: run {name} ended with {done.returncode}: {line}"
+            )
+    part.rename(record)
+    Path(f"{part}.txt").rename(f"{record}.txt")
 
 
 # ------------------------------------------------------------------ reading the record
@@ -672,9 +713,9 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         elif f[0] == "vdp":
             old = vdp.get(int(f[1]), [0] * 6)
             vdp[int(f[1])] = [max(a, int(b)) for a, b in zip(old, f[2:], strict=True)]
-    # `searches` counted the same frames, and the searches.
+    # `searches` counted the same frames, and the searches; `spans` comes before it.
     counted = out / f"{name}.searches.txt"
-    cpu, hot = reads(counted.read_text() if counted.exists() else text["routes"])
+    cpu, hot = reads(counted.read_text() if counted.exists() else "")
 
     all_art = merge(x for a in kinds for x in a.art)
     all_data = merge(x for a in kinds for x in a.data)
@@ -810,6 +851,9 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             gone.append("DMA counted, none listed")
         if gone:
             lost[label] = gone
+    for label in PLACE[:SCREEN]:
+        if label not in figures:
+            lost[label] = ["no run gave anything for it"]
     if size(tables) != TABLES[name]:
         lost["core"] = [f"{size(tables)} B, not {TABLES[name]}"]
     stray = [f"{x[1]:06X}" for x in sizes if not streams_at(streams[x], ANY)]
@@ -1007,7 +1051,15 @@ def rows(value: Any, depth: int = 0) -> str:
     return json.dumps(value)
 
 
+def ready(out: Path, steps: Iterable[str]) -> None:
+    for name in EDITIONS:
+        for what in steps:
+            if not (path := out / f"{name}.{what}.txt").is_file():
+                raise SystemExit(f"{path}: missing, so a step was not run to its end")
+
+
 def report(out: Path) -> None:
+    ready(out, ("routes", "pokes", "searches"))
     code = census(out)
     figures: dict[str, Any] = {"editions": {}}
     layout: dict[str, Any] = {
@@ -1047,16 +1099,27 @@ def report(out: Path) -> None:
 
 def main() -> None:
     out = Path(os.environ["OUT"])
-    for what in sys.argv[1:] or ["record", "report", "searches", "report"]:
+    out.mkdir(parents=True, exist_ok=True)
+    cartridges(ROOT / "local/inputs")
+    for what in sys.argv[1:] or ["record", "spans", "searches", "report"]:
         if what == "report":
             report(out)
             continue
+        if what == "spans":
+            ready(out, ("routes", "pokes"))
+            code = census(out)
+            for name in EDITIONS:
+                edition(out, name, code[name])
+            continue
         build(out)
         parts = ("routes", "pokes") if what == "record" else ("searches",)
+        stop = Event()
         with ThreadPoolExecutor(3) as pool:
-            jobs = [pool.submit(record, out, e, w) for w in parts for e in EDITIONS]
-            for done in jobs:
-                done.result()
+            jobs = [
+                pool.submit(record, out, e, w, stop) for w in parts for e in EDITIONS
+            ]
+        for done in jobs:
+            done.result()
 
 
 if __name__ == "__main__":
