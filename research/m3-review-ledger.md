@@ -283,3 +283,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-console` | 4 | `aa648841` (branch) | 3: notes that name an older kit | 5: the same, and two notes that the kits made stale | No | Fixed on the branch |
 | `M4.1d-sound` | 4 | `ea90393c` (branch) | 1: the emulator probe fails on `$4xx` effects | 0 | No | Fixed on the branch |
 | `M3.3-console` | 5 | `e1cff285` (branch) | 0 | 5: states in older records that these results made stale | No | Fixed on the branch |
+| `M3.3-console` | 6 | `0b55a90c` (branch) | 1: the matrix limits the Sound Room's Synthesized to *SoR2* | 1: the same | No | Fixed on the branch |
