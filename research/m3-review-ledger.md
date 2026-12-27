@@ -326,3 +326,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-packs` | 2 | `3993cba0` (branch) | 1: no task owns the songs not yet put through `audio_gate.py` | 3: the reading of `S3_12`'s fail is wider than its test; the same owner; a command without its path | No | With the author |
 | `M4.1e-budget` | 17 | `752c4332` (branch) | none | none | Yes | Clean rounds: 8 and 17 |
 | `M4.1e-budget` | 18 | `752c4332` (branch) | 1: the sound program's own data (songs, effects, tables) is in no pack, no region and no sum | none | No | With the author; the plan changes |
+| `M4.1e-budget` | 19 | `be4b04fc` (branch) | 1: a sum in the record is 162 B too low | 2: the same; the packs named as counted too high are the wrong ones | No | Mended; the tool now knows the size of the jump tables |
