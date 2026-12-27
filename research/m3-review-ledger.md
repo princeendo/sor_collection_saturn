@@ -285,3 +285,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-console` | 5 | `e1cff285` (branch) | 0 | 5: states in older records that these results made stale | No | Fixed on the branch |
 | `M3.3-console` | 6 | `0b55a90c` (branch) | 1: the matrix limits the Sound Room's Synthesized to *SoR2* | 1: the same | No | Fixed on the branch |
 | `M4.1d-sound` | 5 | `04d5ab7b` (branch) | 0 | 0 | Yes (1) | |
+| `M3.3-console` | 7 | `ae2b964d` (branch) | 0 | 1: the matrix understates Europe at 50 Hz (text of 2026-12-12) | No | Fixed on the branch |
