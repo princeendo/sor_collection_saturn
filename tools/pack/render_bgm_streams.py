@@ -23,7 +23,7 @@ For each track in `tools/pack/bgm_tables.json`:
    when they differ by more than the ADPCM error there, the head's last
    CROSSFADE samples fade into the first iteration, so the rejoin is
    continuous. A musical loop whose passes differ in sound is refused; an exact
-   one's stream then begins with the second pass, without intro or first pass,
+   one's stream then begins a frame before the second pass, faded in,
    and is refused if the next two differ too.
 
     python -m tools.pack.render_bgm_streams [--game G] survey FIRST LAST [--frames N]
@@ -685,12 +685,13 @@ def render_track(
         elif loop["pass_difference"]["max_db"] > PASS_MAX_DB:
             # The writes repeat but the sound does not: the first pass plays notes on
             # what the chip held before the song (S3_19), here nothing. In the game
-            # that is the last song's instruments, so begin with the next pass.
+            # that is the last song's instruments, so begin with the next pass. One
+            # frame sooner: a loop's start may lie a frame after its first notes.
             if "first_pass_differs" in loop:
                 raise ValueError(f"{track['name']}: no two passes sound alike")
             loop["first_pass_differs"] = loop["pass_difference"]
-            f0 += loop["start_frame"] + loop["period_frames"]
-            loop["start_frame"] = 0
+            f0 += loop["start_frame"] + loop["period_frames"] - 1
+            loop["start_frame"] = 1
             loop["verified_frames"] -= loop["period_frames"]
             if loop["verified_frames"] < loop["period_frames"]:
                 raise ValueError(
@@ -699,6 +700,14 @@ def render_track(
                 )
             continue
         break
+    if "first_pass_differs" in loop:
+        # The last notes of the pass before still ring: up to the first write.
+        begin = f0 * FRAME_MCLK
+        write = next(m for m, _, _ in events if m >= begin)
+        fade = min((write - begin) * den // num, loop_start)
+        for ch in (left, right):
+            for i in range(fade):
+                ch[i] = ch[i] * i // fade
     rejoin = loop_start + head_bytes
     splice = max(
         max(abs(ch[rejoin + k] - ch[rejoin + loop_len + k]) for ch in (left, right))

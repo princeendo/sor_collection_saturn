@@ -475,7 +475,7 @@
   "rom": "streets-of-rage-3-usa.md",
   "driver_alone": true,
   "inject_frame": 60,
-  "note": "One table for the three cartridges: the driver, the songs and the two samples the songs play ($00, $01) are the same in all (M4.1d-sound). `driver_alone`: tools/audio/sor3_sound_log.c runs the sound driver and its Z80 program without the game. `label` is the number in the options' sound test. No titles yet, so the Sound Room leaves these songs out. Not here: $011A and $0121, which set no instrument, so that they sound as the song before left the chip, and $0100 and $011B, which neither the game nor the sound test asks for.",
+  "note": "One table for the three cartridges: the driver, the songs and the two samples the songs play ($00, $01) are the same in all (M4.1d-sound). `driver_alone`: tools/audio/sor3_sound_log.c runs the sound driver and its Z80 program without the game. `label` is the number in the options' sound test. `note` names the sections that play a song; other code may ask for it too (M4.1a). No titles yet, so the Sound Room leaves these songs out. Not here: $011A and $0121, which set no instrument, so that they sound as the song before left the chip, and $0100 and $011B, which neither the game nor the sound test asks for.",
   "tracks": [
    {
     "name": "S3_01",
@@ -703,7 +703,7 @@
     "name": "S3_19",
     "label": "MUSIC 15",
     "request": "0x0119",
-    "adp_sha256": "3d7c1a5f742c75a223780908420926c1d51b629aaabe1e6f2e4e701a2d22d992",
+    "adp_sha256": "a2ff7f1765205dd65c06dc61001ac801097206853db1c9000513b173b0f676ae",
     "frames": 9817,
     "period_frames": 3072,
     "note": "51.3 s loop, begun at its second pass: the first plays 6 s on the instruments of the song before"

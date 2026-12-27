@@ -12,10 +12,13 @@ from pathlib import Path
 
 import pytest
 
+from tools.pack import adp
 from tools.pack import render_bgm_streams as bgm
 
 REPO = Path(__file__).resolve().parents[2]
 F = bgm.FRAME_MCLK
+# Samples from frame 1049's begin to its write (moving_log's `late`).
+NOTE = 1049 * 7919 % 300000 * 32000 // bgm.MCLK_HZ
 
 # A driver with SoR3's entries: the start loads a Z80 program, a request keeps
 # D0's low byte, a tick hands it over at Z80 $0017 with flag $0004 and writes the PSG.
@@ -82,7 +85,7 @@ def moving_log(end: int = 3000) -> list[tuple[int, int, int]]:
     for f in range(100, end):
         phase = f - 100 if f < 350 else 250 + (f - 350) % 700
         half = phase if phase < 250 else 250 + phase % 350
-        late = f * 7919 % 5000  # the Z80 is between two steps of a sample
+        late = f * 7919 % 300000  # the Z80 is between two steps of a sample
         events += [(f * F + late, 0, half % 256), (f * F + late, 1, half * 7 % 256)]
         events.append((f * F + late, 6, phase // 350))
     return events
@@ -100,7 +103,7 @@ def test_loops_of_a_log_whose_writes_move_in_the_frame() -> None:
     [
         ("exact", 3000, 0, 100, 250),
         ("musical", 0, 0, 100, 0),
-        ("exact", 3000, 400, 1050, 0),
+        ("exact", 3000, 400, 1049, 1),
         ("exact", 3000, 1100, "no two passes sound alike", 0),
         ("exact", 2000, 400, "run one pass longer", 0),
     ],
@@ -131,6 +134,8 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
         until = 100 + silent - int(str(a[2])) // F  # frames after the render's start
         quiet = max(0, until * F * 32000 // bgm.MCLK_HZ)
         wave[:quiet] = array("h", bytes(2 * quiet))
+        if until < 0:  # the second pass: a sound that rings, and a note at its start
+            wave[:500] = array("h", [-6000] * NOTE + [9000] * (500 - NOTE))
         return wave, wave[:], {}
 
     monkeypatch.setattr(bgm, "render_pcm", pcm)
@@ -144,6 +149,12 @@ def test_a_game_whose_driver_runs_alone_is_rendered(
         return
     report = bgm.render_track(track | {"loop": rule}, game, tmp_path, tmp_path)
     assert (report["first_frame"], report["start_frame"]) == (first, start)
+    if start == 1:  # faded in, and the note whole
+        body = adp.parse((tmp_path / "AUDIO/X.ADP").read_bytes())[2]
+        sides = adp.decode_stereo(body, adp.ChannelState(), adp.ChannelState())
+        for side in sides:
+            assert max(map(abs, side[: NOTE // 8])) < 1000
+            assert min(side[:NOTE]) < -4500 and min(side[NOTE + 60 : 490]) > 8000
     assert report["loop_samples"] == round(period * F * 32000 / bgm.MCLK_HZ)
 
 
