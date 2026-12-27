@@ -291,3 +291,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-console` | 9 | `0b620a98` (branch) | 1: the open entry on *SoR2*'s dropped lists kept the old figures | 2: Original had 163 the day before, not about 270; the cause of the rise is not separated | No | Measuring each change by itself |
 | `M4.1c-routes` | 1 | `89bc3496` (branch) | 8: byte count of what did not run, the options routes miss the stage select, X never pressed, wording | 11: the same two, `+$DF` in Japan, the pillar's countdown, the split by stage missing, others | No | With the author; all 22 scripts replay |
 | `M4.1d-sound` | 7 | `6b1f7a6a` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M4.1d-sound` | 8 | `6b1f7a6a` (branch) | 1: `S3_0B` lacks three notes that sound with the song before's instruments | 3: a drum clears the running effect's flags, tones go on in mid-note after a pause, special mode stays on in two songs | No | With the author |
