@@ -116,7 +116,7 @@ static uint32_t close_dir(void) {
     wr32(&g_disc[g_first][14], sectors * 2048u);
     return sectors;
 }
-/* `count` files with names of `chars` characters (a record of 34 + chars, or 35), numbered from g_n. */
+/* `count` files with names of `chars` characters (a record of 35 + chars, or 36 if chars is even), numbered from g_n. */
 static uint32_t g_n;
 static void files(uint32_t count, int chars) {
     for (uint32_t i = 0; i < count; i++, g_n++) {
