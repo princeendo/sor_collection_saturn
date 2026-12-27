@@ -50,30 +50,36 @@ def run(tool: str, name: str, *more: str) -> tuple[str, str]:
     return line, hashlib.sha256(ram.read_bytes()).hexdigest()[:8]
 
 
+def apart(name: str) -> int:
+    """Bytes of work RAM in which the two tools differ at the end, but for the sound
+    driver's own ($FF9F00 to $FFA7FF), the queue to it and the stack."""
+    out = Path(os.environ["OUT"])
+    a, b = ((out / f"{name}.{tool}.ram").read_bytes() for tool in ("run", "used"))
+    ours = {*range(0x9F00, 0xA800), 0xF52A, 0xF52B, *range(0xF790, 0xF7B0)}
+    ours |= set(range(0xFC00, 0xFF00))
+    return sum(a[i] != b[i] for i in range(0x10000) if i not in ours)
+
+
 def check(name: str) -> str:
     _, frames, want = header((ROUTES / f"{name}.txt").read_text())
     runs = [run("run", name) for _ in range(2)]
     cover = str(Path(os.environ["OUT"]) / f"{name}.cover")
-    line, sound = run("used", name, "--pc-cover", cover)
-    says = [
-        re.search(pattern, runs[0][0])
-        for pattern in (
-            r"(\d+) frames",
-            r"vdp=(\w+)",
-            r"faulted=(\d)",
-            r"giveups=(\d+)",
-        )
-    ]
-    got = [m[1] if m else "?" for m in says]
+    line, _ = run("used", name, "--pc-cover", cover)
+    wanted = (r"(\d+) frames", r"vdp=(\w+)", r"faulted=(\d)", r"giveups=(\d+)")
+    found = [re.search(pattern, runs[0][0]) for pattern in wanted]
+    got = [m[1] if m else "?" for m in found]
     same = runs[0] == runs[1] and runs[0][1] == want and got[0] == str(frames)
-    heard = "faulted=0" in line
-    return f"{name:16} {'the same' if same else 'DIFFERS'} {want} {got} {sound} {heard}"
+    sound = "no fault" if "faulted=0" in line else "FAULT"
+    says = f"{name:16} {'the same' if same else 'DIFFERS'} {want}"
+    return f"{says} {' '.join(got)} | {sound}, {apart(name)}"
 
 
 if __name__ == "__main__":
     names = sys.argv[1:] or sorted(p.stem for p in ROUTES.glob("*.txt"))
-    print("name, replay, work RAM, [frames, VDP, faults, giveups], work RAM and end")
-    print("without a fault when the sound driver is answered")
+    print(
+        "name, replay, work RAM, frames, VDP, faults, giveups | with the sound driver"
+    )
+    print("answered: fault, bytes of work RAM that differ outside the driver's")
     with ThreadPoolExecutor(4) as pool:
         for line in pool.map(check, names):
             print(line, flush=True)

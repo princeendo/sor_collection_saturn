@@ -22,8 +22,11 @@ def options(bot: Bot) -> None:
     leave = "S" if bot.lab.g == "j" else "B"
     bot.press("4:D 20:- 4:D 20:- 4:D 20:- 10:UB 6:UBS 120:-")
     for row in range(8):
-        if 2 <= row <= 4:  # play some of each, then stop them
-            bot.press("4:R 12:- 4:B 90:- 4:R 12:- 4:C 90:- 4:L 12:- 4:A 90:-")
+        if 2 <= row <= 4:  # play some of each
+            bot.press("4:A 90:- 4:R 12:- 4:A 90:- 4:L 12:- 4:L 12:- 4:A 90:-")
+        elif row == 5:  # the button layouts are a screen of their own
+            bot.press("4:A 60:- " + "4:R 20:- " * 3 + "4:D 20:- " + "4:R 20:- " * 10)
+            bot.press("4:L 20:- 4:D 20:- 4:D 20:- 4:A 60:-")
         else:
             bot.press("4:R 12:- " * 6 + "4:L 12:- " * 6)
         bot.press("4:D 12:-")
