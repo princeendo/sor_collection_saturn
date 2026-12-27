@@ -3,8 +3,8 @@
  * place in the game. Built and run by sor3_budget.py, which reads what it writes.
  *
  * A place is a bit of a u64: 0 to 36 the 37 sections (modes $0C, $0E, $20 and $22: set-up,
- * play, section end), 37 battle ($30, $32), 38 to 42 the five demos ($48, $4A), 43 to 61
- * the other modes, a bit for each pair, 62 what a demo reads before it has set its section
+ * play, section end), 37 battle ($30, $32), 38 to 43 the six demos ($48, $4A), 44 to 62
+ * the other modes, a bit for each pair, 63 what a demo reads before it has set its section
  * (PLACE in sor3_budget.py).
  *
  * BUDGET_OUT gathers over runs: what is there is read first. For each of the cartridge's
@@ -85,16 +85,19 @@ static unsigned word(uint32_t at) { return (unsigned)(s_sys->wram[at] << 8 | s_s
 
 static unsigned place(void) {
     static const uint8_t first[8] = { 0, 3, 6, 9, 12, 20, 28, 33 };
-    static const uint8_t demo[5][2] = { { 0, 2 }, { 1, 1 }, { 1, 2 }, { 2, 1 }, { 4, 0 } };
+    static const uint8_t demo[6][2] = { { 0, 0 }, { 0, 2 }, { 1, 1 }, { 1, 2 }, { 2, 1 }, { 4, 0 } };
+    static bool cleared;
     const unsigned pair = word(0xFB00u) / 4u, stage = word(0xFB04u) & 7u, section = word(0xFB02u);
     if (pair == 3u || pair == 8u) return first[stage] + (section < 8u ? section : 7u);
     if (pair == 12u) return 37u;
-    if (pair == 18u) {
-        for (unsigned i = 0; i < 5u; i++)
+    if (pair == 18u) { /* its set-up clears $FFF7B0, sets the section, then $FFF7B0, its pads */
+        cleared |= word(0xF7B0u) == 0u;
+        for (unsigned i = 0; cleared && word(0xF7B0u) != 0u && i < 6u; i++)
             if (demo[i][0] == stage && demo[i][1] == section) return 38u + i;
-        return 62u;
+        return 63u;
     }
-    return 43u + (pair < 19u ? pair : 18u);
+    cleared = false;
+    return 44u + (pair < 19u ? pair : 18u);
 }
 
 static void use(char kind, uint32_t src, uint32_t dst, uint32_t len) {
