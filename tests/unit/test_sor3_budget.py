@@ -22,6 +22,7 @@ from tools.pack.sor3_budget import (
     SECTOR,
     SLOT,
     Animations,
+    Lists,
     Section,
     Seen,
     Use,
@@ -33,10 +34,12 @@ from tools.pack.sor3_budget import (
     faults,
     filled,
     followed,
+    inside,
     left_over,
     lent,
     listed,
     main,
+    merge,
     missing,
     near,
     outgrown,
@@ -414,20 +417,57 @@ def put(rom: bytearray, at: int, *words: int) -> None:
         rom[at + 2 * i : at + 2 * i + 2] = w.to_bytes(2, "big")
 
 
-def test_the_lists_of_a_section_name_its_kinds() -> None:
+def test_the_lists_of_a_section_name_its_kinds_and_are_walked_whole() -> None:
     rom = bytearray(0x22C000)
     enemy = [0xFFE0, 0, 0x10, 0x1700, *[0] * 9]  # kind $20
     put(rom, 0x22A802, 0x2E)  # stage 1: $22A830
     put(rom, 0x22A834, 0x22, 0xB000)  # section 1
     put(rom, 0x22B000, 0x22, 0xB100, 0x22, 0xB200, 0x22, 0xB300, 0x22, 0xB320)
+    put(rom, 0x22B010, 0, 0x20, 0x1234, 0x4000, 0, 0xFFFF, 0x22, 0xB400)
+    put(rom, 0x22B400, 0x1EFE, 0x2232, 0x36BF)  # palettes: the last word is odd
+    put(rom, 0x22B410, 0x1EFF)
     put(rom, 0x22B100, 0x22, 0xB110, 0xFFFF)
     # A control entry of each length, an enemy; then the wave is over before its count.
-    wave = [9, 0xFFFB, 0, 0xFFFC, 0, 0, 0xFFFD, 0, 0, 0, *enemy, 0xFFFE, *enemy]
+    wave = [9, 0xFFFB, 0, 0xFFFC, 0x22, 0xB410, 0xFFFD, 0, 0, 0, *enemy, 0xFFFE, *enemy]
     put(rom, 0x22B110, *wave)
     put(rom, 0x22B200, 1, 0, 0, 0x2F, *[0] * 10)  # kind $5E
     put(rom, 0x22B300, 1, 0x52, 0, 0, 0, 0, 3, 0x54, 0, 0, 0, 0, 0xFFFF)  # 1 of 3
     put(rom, 0x22B320, 1, 0x6C, 0, 0, 0, 0, 0xFFFF)
-    assert listed(bytes(rom), 0, 1, 1) == ({0x20, 0x5E, 0x52, 0x54, 0x6C}, set())
+    out = listed(bytes(rom), 0, 0, 1, 1)
+    assert out.kinds == {0x20, 0x5E, 0x52, 0x54, 0x6C}
+    assert (out.streams, out.later) == ({("nem", 0x201234)}, set())
+    assert merge(out.spans) == [
+        *((0x22A802, 0x22A804), (0x22A834, 0x22A838), (0x22B000, 0x22B020)),
+        *((0x22B100, 0x22B106), (0x22B110, 0x22B110 + 2 + 18 + 26 + 2)),
+        *((0x22B200, 0x22B21C), (0x22B300, 0x22B31A), (0x22B320, 0x22B32C)),
+        *((0x22B400, 0x22B406), (0x22B410, 0x22B412)),
+    ]
+
+
+def test_the_rows_and_floors_of_5_0_name_streams_that_no_run_needs_to_meet() -> None:
+    rom = bytearray(0x22E000)
+    put(rom, 0x22A80A, 0x26)  # stage 5: $22A830
+    put(rom, 0x22A830, 0x22, 0xB000)
+    put(rom, 0x22B010, 0, 0xFFFF, 0xFFFF)
+    put(rom, 0x22B100, 0xFFFF)  # every list is empty, but the waves of row 7
+    for i in range(8):
+        lists = [0x22, 0xB110 if i == 7 else 0xB100, *[0x22, 0xB100] * 3]
+        put(rom, 0x22C000 + 26 * i, *lists, 0x20, i, 0, 0xFFFF, 0xFFFF)
+    put(rom, 0x22B110, 1, 0, 0, 0x2F, *[0] * 10, 0xFFFF)
+    for floor in range(4):
+        tiles, plan = 0x22D000 + 32 * floor, 0x22D100 + 32 * floor
+        put(rom, 0x22D80C + 2 * floor, tiles - 0x21D800)
+        put(rom, 0x22D816 + 2 * floor, plan - 0x21D800)
+        put(rom, tiles, 0, 0, 0, 0x21, floor)
+        put(rom, plan, 1, 0, 0, 0x22, floor, 0, 0, 0, 0x23, floor, 0)
+    out = listed(bytes(rom), 0x22C000, 0x22D800, 5, 0)
+    assert out.kinds == {0x5E}
+    # The section begins with the last floor; the others are for later.
+    assert out.streams == {("nem", 0x210003), ("eni", 0x220003), ("eni", 0x230003)}
+    assert ("nem", 0x200007) in out.later and ("eni", 0x230000) in out.later
+    assert len(out.later) == 8 + 3 * 3
+    for span in ((0x22C000, 0x22C0D0), (0x22B110, 0x22B12E), (0x22D000, 0x22D00A)):
+        assert inside(merge(out.spans), *span)
 
 
 def test_what_one_editions_runs_used_counts_in_the_others() -> None:
@@ -442,7 +482,16 @@ def test_what_one_editions_runs_used_counts_in_the_others() -> None:
 
     def seen(kinds: list[Animations], lists: set[int]) -> Seen:
         read = array("Q", [0]) * 0x50080
-        return Seen(bytes(0x50080), kinds, {}, {}, {}, {}, read, {0: (lists, set())})
+        return Seen(
+            bytes(0x50080),
+            kinds,
+            {},
+            {},
+            {},
+            {},
+            read,
+            {0: Lists(lists, set(), set(), [])},
+        )
 
     one, other = seen([here], {0x20}), seen([there, only], {0x20, 0x3E})
     other.there = {0: {0x20, 0x3E, 0x52}, 28: {0x20}}  # 28: 6.0, which has no packs

@@ -36,7 +36,7 @@ from dataclasses import dataclass, replace
 from itertools import permutations
 from pathlib import Path
 from threading import Event
-from typing import Any
+from typing import Any, NamedTuple
 
 from tools.decomp.callgraph import Graph
 from tools.decomp.editions import Alignment, Program
@@ -281,67 +281,123 @@ BANKS = 0x1D0000  # the samples
 
 
 # The object lists of the sections: a table with a row for each stage, a long for each
-# section, and there four pointers, to waves, start list, items and scenery. 5.0 has
-# eight rows of its own, by floor and by half, with the stream of its tiles (the code:
-# $048CD4, $049014, $0495EA, $049832).
+# section, and there four pointers, to waves, start list, items and scenery; a word,
+# streams of tiles with their VRAM addresses and a palette list. 5.0 has eight rows of
+# its own, by floor and by half (the code: $048CD4, $049014, $0495EA, $049832), and for
+# each of the four floors a list of tiles and one of tile maps ($03D478, $03D418).
 LISTS = 0x22A800
 FLOORS = {"us": 0x22AFE4, "jp": 0x22B014, "eu": 0x22AFE4}
+MAPS = {"us": 0x2B45E2, "jp": 0x2B48E8, "eu": 0x2B45E2}
 CONTROL = {0xFFFB: 4, 0xFFFC: 6, 0xFFFD: 8}  # bytes of a wave's entries without object
 
 
-def listed(
-    rom: bytes, floors: int, stage: int, section: int
-) -> tuple[set[int], set[Stream]]:
-    """The kinds that a section's own lists name, and the streams of 5.0's floors."""
-    kinds: set[int] = set()
+class Lists(NamedTuple):
+    """What the lists of a section name, and the bytes of the lists."""
 
-    def wave(at: int) -> int:
-        left = word(rom, at)
-        at += 2
-        while left and word(rom, at) != 0xFFFE:
-            if word(rom, at) not in CONTROL:
-                kinds.add(2 * rom[at + 5])
-            at += CONTROL.get(word(rom, at), 26)
-            left -= 1
-        return at
+    kinds: set[int]
+    streams: set[Stream]  # of the set-up
+    later: set[Stream]  # of 5.0's other floors, unpacked in play
+    spans: list[Span]
 
-    def items(at: int) -> int | None:
-        """One group. The list may end before its count is up (Japan, 3.2)."""
-        left = word(rom, at)
-        if left == 0xFFFF:
-            return None
-        at += 2
-        while left and word(rom, at) != 0xFFFF:
-            kinds.add(word(rom, at))
-            at += 10
-            left -= 1
-        return at
+
+def listed(rom: bytes, floors: int, maps: int, stage: int, section: int) -> Lists:
+    out = Lists(set(), set(), set(), [])
+
+    def walked(a: int, b: int) -> int:
+        out.spans.append((a, b))
+        return b
 
     def long(at: int) -> int:
         return int.from_bytes(rom[at : at + 4], "big")
 
+    def palettes(at: int) -> None:
+        """Words, the last one odd. A negative address is none."""
+        if at < len(rom):
+            end = at
+            while not word(rom, end) & 1:
+                end += 2
+            walked(at, end + 2)
+
+    def wave(at: int) -> int:
+        start, left = at, word(rom, at)
+        at += 2
+        while left and word(rom, at) != 0xFFFE:
+            if word(rom, at) not in CONTROL:
+                out.kinds.add(2 * rom[at + 5])
+            elif word(rom, at) == 0xFFFC:
+                palettes(long(at + 2))
+            at += CONTROL.get(word(rom, at), 26)
+            left -= 1
+        walked(start, at + 2 * bool(left))
+        return at
+
+    def items(at: int) -> int | None:
+        """One group. The list may end before its count is up (Japan, 3.2)."""
+        start, left = at, word(rom, at)
+        at += 2
+        if left == 0xFFFF:
+            walked(start, at)
+            return None
+        while left and word(rom, at) != 0xFFFF:
+            out.kinds.add(word(rom, at))
+            at += 10
+            left -= 1
+        walked(start, at + 2 * bool(left))
+        return at
+
+    def sources(at: int, step: int) -> set[int]:
+        """A count less one; then each time an address in RAM or VRAM and a stream."""
+        count = word(rom, at) + 1
+        walked(at, at + 2 + step * count)
+        return {long(at + 6 + step * i) for i in range(count)}
+
     of_stage = LISTS + 2 * stage
-    row = long(of_stage + word(rom, of_stage) + 4 * section)
+    at_row = of_stage + word(rom, of_stage) + 4 * section
+    row = long(at_row)
     lists = [[long(row + 4 * i) for i in range(4)]]
-    streams = set()
+    walked(of_stage, of_stage + 2)
+    walked(at_row, at_row + 4)
+    at = row + 18
+    while word(rom, at) < 0x8000:
+        out.streams.add(("nem", long(at)))
+        at += 8
+    palettes(long(at + 2))
+    # The palette list's place holds only a word if there is none.
+    walked(row, at + (4 if word(rom, at + 2) >= 0x8000 else 6))
     if five := (stage, section) == (5, 0):
         rows = [floors + 26 * i for i in range(8)]
         lists = [[long(at + i) for i in (0, 4, 12, 8)] for at in rows]
-        streams = {("nem", long(at + 16)) for at in rows}
+        walked(floors, floors + 26 * 8)
+        for at in rows:
+            out.later.add(("nem", long(at + 16)))
+            palettes(long(at + 22))
+        for floor in range(4):
+            tiles, plan = (
+                maps + word(rom, maps + i + 2 * floor) - 0x10000 for i in (12, 22)
+            )
+            # The last is the floor that the section begins with.
+            to = out.streams if floor == 3 else out.later
+            to.update(("nem", x) for x in sources(tiles, 8))
+            to.update(("eni", x) for x in sources(plan, 10))
+        out.later.difference_update(out.streams)
     for waves, first, more, scenery in lists:
+        start = waves
         while word(rom, waves) != 0xFFFF:
             if five:
                 waves = wave(waves)
             else:
                 wave(long(waves))
                 waves += 4
-        if word(rom, first) != 0xFFFF:
-            kinds |= {2 * rom[first + 7 + 26 * i] for i in range(word(rom, first))}
-        at: int | None = more
-        while at is not None:
-            at = items(at)
+        walked(start, waves + 2)
+        count = word(rom, first)
+        count = 0 if count == 0xFFFF else count
+        out.kinds.update(2 * rom[first + 7 + 26 * i] for i in range(count))
+        walked(first, first + 2 + 26 * count)
+        group: int | None = more
+        while group is not None:
+            group = items(group)
         items(scenery)
-    return kinds, streams
+    return out
 
 
 def merge(spans: Iterable[Span]) -> list[Span]:
@@ -541,7 +597,9 @@ NOTE = [
     "Generated by tools/pack/sor3_budget.py; see research/m4.1e-sor3-budget.md.",
     "ADDRESS+LENGTH is a span of the cartridge: address hexadecimal, length decimal.",
     "A place has what the runs of any of the three editions used there, as far as this "
-    "cartridge has it, and every kind that its own object lists name.",
+    "cartridge has it; its own object lists, whole, with every kind and stream that "
+    "they name; and in data the bytes between two spans up to 256 B apart, if they "
+    "belong to no kind.",
     "nem, eni, in_play, enigma_index0: addresses of streams, hexadecimal.",
     "A place has a pack for its streams of set-up (nem and eni without in_play), one "
     "for those of in_play, and one for all that is uncompressed: other_art, data, and "
@@ -739,7 +797,7 @@ TABLES = {"us": 78_312, "jp": 79_134, "eu": 78_312}
 ODD = 42
 ASTRAY = {("jp", "6.0"): 4_177, ("jp", "7.0"): 4_062}
 # How many streams only the code names. More would mean that a record is lost.
-STRAY = {"us": 3, "jp": 4, "eu": 3}
+STRAY = {"us": 1, "jp": 2, "eu": 1}
 
 
 def shape_of(spans: Iterable[str]) -> list[Span]:
@@ -910,7 +968,7 @@ class Seen:
     live: dict[int, set[int]]  # those that were there in play
     vdp: dict[int, list[int]]
     read: array[int]
-    lists: dict[int, tuple[set[int], set[Stream]]]  # what the sections' lists name
+    lists: dict[int, Lists]
 
 
 def observed(out: Path, name: str) -> Seen:
@@ -938,7 +996,7 @@ def observed(out: Path, name: str) -> Seen:
         *(there, live, vdp),
         array("Q", (a | b for a, b in zip(read, more, strict=True))),
         {
-            p: listed(rom, FLOORS[name], *at)
+            p: listed(rom, FLOORS[name], MAPS[name], *at)
             for p, at in enumerate(where)
             if PLACE[p] not in LEFT_OUT
         },
@@ -993,7 +1051,7 @@ def lent(one: Seen, other: Seen, twin: Sequence[int]) -> Seen:
     a section name in `other` and not in `one` is left out, with its art and animations;
     so are the places that get no packs."""
     of = {k: a for a in other.kinds for k in a.kinds}
-    gone = {p: kinds - one.lists[p][0] for p, (kinds, _) in other.lists.items()}
+    gone = {p: x.kinds - one.lists[p].kinds for p, x in other.lists.items()}
     barred = {
         p: merge(x for k in kinds if k in of for x in [*of[k].art, *of[k].data])
         for p, kinds in gone.items()
@@ -1056,11 +1114,14 @@ def edition(
     streams: dict[Stream, dict[str, set[int]]] = {
         x: {"routes": set(), "pokes": set(), "lent": set(), "play": set()} for x in code
     }
-    for p, (_, named) in own_runs.lists.items():
-        for x in named:  # a floor's tiles: unpacked in play, on the way out of a room
-            at = streams.setdefault(x, {w: set() for w in ("routes", "pokes", "play")})
-            at.setdefault("lent", set()).add(p)
-            at["play"].add(p)
+    for p, named in own_runs.lists.items():
+        for x in named.streams | named.later:
+            at = streams.setdefault(
+                x, {w: set() for w in ("routes", "pokes", "lent", "play")}
+            )
+            at["lent"].add(p)
+            if x in named.later:
+                at["play"].add(p)
     moved: dict[int, list[Span]] = defaultdict(list)
     borrowed_art: dict[int, list[Span]] = defaultdict(list)
     for how, many in seen.items():
@@ -1145,6 +1206,7 @@ def edition(
         during = [x for x in here if p in streams[x]["play"]]
         kinds_here = {k for q in also for k in there[q]}
         bits = spans_of(everyone, sum(1 << q for q in also))
+        lists = own_runs.lists.get(p, Lists(set(), set(), set(), []))
         # On a demo or a screen, players of the game before still lie in work RAM.
         playing = {k for k in players if p <= IN_PLAY or drawn(k, kinds, bits)}
         mine = {k: players[k] for k in players if k in playing and p < SCREEN}
@@ -1158,7 +1220,7 @@ def edition(
             and (k in live[p] or size(without(of[k].data, bits)) < size(of[k].data))
             and (k in playing or k not in players)
         )
-        own = sorted({*own, *(own_runs.lists.get(p, [()])[0])} & {*of} - {*mine})
+        own = sorted({*own, *lists.kinds} & {*of} - {*mine})
         frames = merge(x for k in own for x in of[k].data)
         art = merge(x for k in own for x in of[k].art) if p < SCREEN else []
         # Everything else that was sent or read there, in no pack so far.
@@ -1183,9 +1245,11 @@ def edition(
             for both in {both for _, _, both in dmas}
         }
         dma = merge(x for a, b, both in dmas for x in without([(a, b)], with_art[both]))
-        data = without(
-            near(without(bits, merge([*packs, *dma]))), merge([*packs, *dma])
-        )
+        # Tables and fonts are often read in part. A hole in them is filled up to 256 B,
+        # but not with what belongs to a kind or to the program.
+        used = without(merge([*bits, *lists.spans]), merge([*packs, *dma]))
+        wide = without(near(used, 256), merge([*all_art, *all_data, (0, PROGRAM)]))
+        data = without(merge([*near(used), *wide]), merge([*packs, *dma]))
         if not (here or own or dma or data):
             continue
         part = Section(
@@ -1232,7 +1296,7 @@ def edition(
         }
         asked = [f"{x[1]:06X}" for x in streams if streams_at(streams[x], also)]
         with_players = layout["places"][label]["players"]
-        gone = missing(layout, label, [*bits, *sent], asked, with_players)
+        gone = missing(layout, label, [*bits, *sent, *lists.spans], asked, with_players)
         gone += faults(layout, label, SHARED[name], ASTRAY.get((name, label), ODD))
         if p < IN_PLAY and vdp[p][5] and not dmas:
             gone.append("DMA counted, none listed")
@@ -1284,7 +1348,7 @@ def edition(
                 *(x[0], f"{x[1]:06X}", *(sizes.get(x) or (0, 0))),
                 places(streams[x]["routes"]),
                 places(streams[x]["pokes"] - streams[x]["routes"]),
-                # only by another edition's runs, or by this one's lists for 5.0
+                # only by another edition's runs, or in this one's own lists
                 places(streams[x]["lent"] - streams[x]["routes"] - streams[x]["pokes"]),
             ]
             for x in sorted(streams, key=lambda x: x[1])
