@@ -1,0 +1,85 @@
+"""M4.1e: the budget's own logic, on made-up data. No cartridge."""
+
+from __future__ import annotations
+
+from tools.pack.sor3_budget import (
+    HIGH,
+    REGIONS,
+    ROOM,
+    SECTOR,
+    SLOT,
+    Animations,
+    Section,
+    animations,
+    near,
+    pack,
+    program,
+    spans_of,
+    uses,
+    without,
+    worst,
+)
+
+
+def test_animations_follow_offsets_both_ways_and_leave_out_art_in_work_ram() -> None:
+    rom = bytearray(0x101000)
+
+    def put(at: int, *words: int) -> None:
+        for i, w in enumerate(words):
+            rom[at + 2 * i : at + 2 * i + 2] = w.to_bytes(2, "big")
+
+    table = 0x100
+    rom[table - 16 : table] = bytes(range(1, 17))  # cells by sprite size
+    put(table, 0x10, 0x0100)  # kind 0; kind 2 has none; kind 4:
+    put(table + 8, 0x10, 0x0200)
+    put(0x100100, 4, 2 + 0x40)  # two pictures, behind the table
+    # One frame each with art: metasprite $100300, source $080000 and one in work RAM.
+    put(0x100104, 1, 6, 0x0010, 0x0300, 0, 0x9500, 0x9600, 0x9704)
+    put(0x100144, 1, 6, 0x0010, 0x0301, 0, 0x9500, 0x9680, 0x977F)
+    put(0x100200, 0x10000 - 0x80, 4)  # one before the table, one behind it
+    put(0x100180, 1, 4, 0x0010, 0x0300, 0)  # 8 bytes: no art
+    put(0x100206, 1, 4, 0x0010, 0x0300, 0)
+    put(0x100300, 1, 0, 0)  # two pieces
+    rom[0x100307], rom[0x100309] = 2, 5  # size 2: 3 cells, from tile 5
+    first, second = animations(bytes(rom), table, 3)
+    assert (first.kinds, second.kinds) == ([0], [4])
+    assert (first.pictures, second.pictures) == (2, 2)
+    assert first.art == [(0x080000, 0x080000 + 8 * 32)]
+    assert (0x100300, 0x100310) in first.data
+    assert (0x100180, 0x10018A) in second.data
+    assert second.art == []
+
+
+def test_spans() -> None:
+    assert spans_of([0, 1, 3, 2, 1], 1) == [(1, 3), (4, 5)]
+    assert without([(0, 10), (20, 30)], [(2, 4), (8, 25)]) == [(0, 2), (4, 8), (25, 30)]
+    assert near([(0, 4), (10, 12), (100, 101)]) == [(0, 12), (100, 101)]
+
+
+def test_a_use_keeps_its_run_and_whether_it_was_in_play() -> None:
+    lines = ["run a", "que 3 2B0 40 0 5 1 9 99 60008", "vdp 3 1 2 3 4 5 6"]
+    (use,) = uses([*lines])
+    assert (use.run, use.kind, use.place, use.source) == ("a", "nem", 3, 0x2B0)
+    assert (use.in_play, use.players) == (True, (6, 8))
+
+
+def player(start: int, art: int) -> Animations:
+    return Animations([0], 1, [(0, 100)], [(start, start + art)])
+
+
+def test_the_worst_pair_counts_a_shared_enemy_once_and_a_double_once() -> None:
+    players = {0: player(0, 9000), 2: player(100_000, 5000)}
+    assert pack(players[0]) == 9100
+    # An enemy with player 0's art: dearest when two others play, or he with someone.
+    foe = Section(10, 20, 30, 40, 50, [(0, 9000)])
+    assert (foe.bytes(), foe.bytes([players[0]])) == (9150, 150)
+    assert foe.bytes_in_play() == 9140
+    assert worst(foe, players) == ((5 + 3 + 1) * SECTOR, 0, 2)
+    assert worst(foe, {2: players[2]}) == ((3 + 5) * SECTOR, 2, 2)
+
+
+def test_the_regions_meet_and_high_wram_adds_up() -> None:
+    assert REGIONS["player 2"] - REGIONS["player 1"] == SLOT
+    assert REGIONS["section"] + ROOM == 0x002CF000
+    assert program(8.0, 1000, 500) - program(8.0, 0, 0) == -8500
+    assert program(8.0, 0, 0) == HIGH - 325_488 - 77_914
