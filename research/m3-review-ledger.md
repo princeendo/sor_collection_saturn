@@ -297,3 +297,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-console` | 11 | `b21e894c` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
 | `M3.3-console` | 12 | `b21e894c` (branch) | 0 | 0 | Yes (3 in all, 2 in a row) | **Done**; merged with main, 913 tests passed |
 | `M4.1d-sound` | 9 | `28a63be6` (branch) | 1: `S3_15` equals the game in 2 of 109 requests, not 75 | 2: the same; one command's byte the wrong way round | No | With the author |
+| `M4.1c-routes` | 3 | `4b56d21a` (branch) | 3: D-160 claims too much; a bound off by one; rules marked as run that `rules.py` does not test | 1: D-160, the same | No | With the author |
